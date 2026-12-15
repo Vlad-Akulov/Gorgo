@@ -112,7 +112,21 @@ def check_crete(m, base):
 
     cost_of = {0: None, 1: None, 2: 1.0, 3: 1.0, 4: 1.3, 5: 1.6, 6: 3.0}
 
+    # optional rivers/roads overlay (tools/map/gen_water_roads.py): river (1) and cliff (4) tiles
+    # block foot units; road (2) and ford/bridge (3) tiles are walkable at the terrain cost.
+    ovp = os.path.join(base, "overlay.bin")
+    ov = None
+    if os.path.exists(ovp):
+        ov = open(ovp, "rb").read()
+        check(len(ov) == w * h and set(ov) <= {0, 1, 2, 3, 4}, "overlay.bin has one value 0..4 per tile")
+        check(all(ov[y * w + x] == ov[y * w + (w - 1 - x)] == ov[(h - 1 - y) * w + x] for y in range(h) for x in range(w)),
+              "overlay is 4-fold mirror symmetric")
+        check(all(cost_of[terr[i]] is not None for i, v in enumerate(ov) if v), "overlay features lie on land")
+    blocked_ov = (1, 4)
+
     def walk(x, y):
+        if ov is not None and ov[y * w + x] in blocked_ov:
+            return None
         return cost_of[terr[y * w + x]]
     # every home reaches every other home on foot
     homes = m["homes"]
@@ -129,6 +143,14 @@ def check_crete(m, base):
     # fairness: distance from each home to the centre and to the nearest neutral polis
     kx, ky = [int(v / m["tile_m"]) for v in regions["knossos"]["center"]]
     dk = {f: dist[f][ky][kx] for f in fs}
+    if ov is not None:
+        # rivers must be real barriers: with fords closed too, at least two homes lose their way to Knossos
+        nofd = dijkstra(w, h, lambda x, y: None if ov[y * w + x] == 3 else walk(x, y), [(kx, ky)])
+        need = [f for f in fs if nofd[cen[f][1]][cen[f][0]] == math.inf]
+        check(len(need) >= 2, f"{len(need)} homes need a ford to reach Knossos on foot: {', '.join(need)}")
+        if need:
+            dk0 = {f: dijkstra(w, h, lambda x, y: cost_of[terr[y * w + x]], [cen[f]])[ky][kx] for f in fs}
+            print("info foot distance to Knossos without the overlay: " + ", ".join(f"{f}={v:.0f}" for f, v in dk0.items()))
     spread = (max(dk.values()) - min(dk.values())) / max(dk.values())
     check(spread <= 0.05, f"homes are equally far from Knossos ({', '.join(f'{f}={v:.0f}' for f, v in dk.items())} tiles; spread {spread:.1%})")
     pol = [r for r in land if r["kind"] == "neutral_polis"]

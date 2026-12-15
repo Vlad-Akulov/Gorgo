@@ -174,7 +174,7 @@ Generated after the base map; none of it changes `map.json`, the three base
 layers, or `check_map.py`.
 
 - `tools/map/gen_water_roads.py` writes `roads_rivers.json` and `overlay.bin`
-  (one byte per tile: 0 none, 1 river, 2 road, 3 ford or bridge). Eight
+  (one byte per tile: 0 none, 1 river, 2 road, 3 ford or bridge, 4 cliff). Eight
   rivers (two per quadrant, from the mountains to the sea, never uphill in the
   flooded heights, 4-fold mirrored) and 36 roads (A* with terrain costs:
   home to Knossos, home to polis, ports, and links through the west and east

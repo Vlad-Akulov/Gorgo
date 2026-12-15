@@ -13,7 +13,13 @@ mirrored to the other three, so the 4-fold mirror symmetry holds by construction
 integer costs, integer heap keys, tile-centre coordinates in whole metres.
 
 Overlay values (overlay.bin, one byte per tile, same layout as terrain.bin):
-  0 none, 1 river, 2 road, 3 ford/bridge (a road tile that crosses a river).
+  0 none, 1 river, 2 road, 3 ford/bridge (a road tile that crosses a river), 4 cliff.
+
+Rivers are barriers for foot units: river (1) and cliff (4) tiles are not walkable; ford (3)
+tiles are. Each river rises against a cliff wall: a 4-connected chain of impassable cliff
+tiles (value 4) laid along the high Ida ridge from the river head to the sea. River + cliff
+wall therefore span coast to coast and cannot be walked around; the only crossings are the
+fords where the road network crosses a river. Fords are at least MIN_FORD_GAP tiles apart.
 """
 import collections
 import hashlib
@@ -25,7 +31,8 @@ import sys
 import zlib
 
 DEEP, SHALLOW, BEACH, PLAIN, FOREST, HILL, MOUNTAIN = range(7)
-NONE, RIVER, ROAD, FORD = 0, 1, 2, 3
+NONE, RIVER, ROAD, FORD, CLIFF = 0, 1, 2, 3, 4
+MIN_FORD_GAP = 6      # Chebyshev tiles between two different fords
 SEA = (DEEP, SHALLOW)
 FORMAT = 1
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -50,6 +57,7 @@ ROUTES = [
     ("home", "port", "coast"),
     ("polis", "port", "feeder"),
     ("home", "pass", "pass"),
+    ("home", "wild", "feeder"),    # crosses the western river into the pocket behind the cliff wall
 ]
 RIVER_NAMES = ("a", "b")
 RIVER_WIDTH_M = 16
@@ -110,6 +118,8 @@ def canonical_nodes(M):
     nodes["home"] = q(*[int(v) // 16 for v in c])
     c = M.regions["polis_nw"]["center"]
     nodes["polis"] = q(*[int(v) // 16 for v in c])
+    c = M.regions["wild_nw"]["center"]
+    nodes["wild"] = q(*[int(v) // 16 for v in c])
     # port: the northernmost beach tile of port_n on its column
     pc = M.regions["port_n"]["center"]
     px = int(pc[0]) // 16
@@ -226,8 +236,68 @@ def build_rivers(M, F, nodes):
     return rivers
 
 
+def route_cliff(M, nodes, src, river, targets):
+    """Cheapest 4-connected chain of hill/mountain (and final beach) tiles from src to the sea (or to an
+    existing cliff tile in targets). Integer costs favour the highest ground (the ridge)."""
+    qw, qh = M.qw, M.qh
+    INF = 1 << 30
+    keep_off = list(nodes.values())
+    for r in M.m["regions"]:
+        if r["kind"] != "sea":
+            keep_off.append(tuple(int(v) // 16 for v in r["center"]))
+    keep_off = [(min(x, M.w - 1 - x), min(y, M.h - 1 - y)) for x, y in keep_off]
+    dist = {src: 0}
+    prev = {}
+    pq = [(0, src[0], src[1])]
+    goal = None
+    while pq:
+        d, x, y = heapq.heappop(pq)
+        if d > dist[(x, y)]:
+            continue
+        if (x, y) != src and ((x, y) in targets or
+                              any(M.t(x + dx, y + dy) in SEA for dx, dy in N4 if 0 <= x + dx < M.w and 0 <= y + dy < M.h)):
+            goal = (x, y)
+            break
+        for dx, dy in N4:
+            nx, ny = x + dx, y + dy
+            if not (0 <= nx <= qw - 3 and 0 <= ny <= qh - 3) or (nx, ny) in river:
+                continue
+            if M.t(nx, ny) not in (BEACH, HILL, MOUNTAIN):
+                continue
+            if any(max(abs(nx - kx), abs(ny - ky)) <= 2 for kx, ky in keep_off):
+                continue
+            nd = d + 10 + (255 - M.ht(nx, ny)) // 10
+            if nd < dist.get((nx, ny), INF):
+                dist[(nx, ny)] = nd
+                prev[(nx, ny)] = (x, y)
+                heapq.heappush(pq, (nd, nx, ny))
+    assert goal is not None, f"no cliff route from {src}"
+    path = [goal]
+    while path[-1] != src:
+        path.append(prev[path[-1]])
+    path.reverse()
+    return path[1:]          # the head tile itself stays a river tile
+
+
+def build_cliffs(M, nodes, rivers):
+    """One cliff chain per river head; the first chain runs to the sea, later ones may end on it."""
+    river = set()
+    for _, p in rivers:
+        river.update(p)
+    cliffs, used = [], set()
+    for name, p in reversed(rivers):       # the last river (southernmost head) lays the main wall first
+        path = route_cliff(M, nodes, p[0], river, used)
+        used.update(path)
+        cliffs.append((name, path))
+    return cliffs
+
+
 # ---------------------------------------------------------------- roads ---
-def astar(M, a, b, river, road):
+def fords_of(river, road):
+    return {t for t in road if t in river}
+
+
+def astar(M, a, b, river, road, cliff=frozenset()):
     """Integer A* in the NW quadrant. Returns the tile path."""
     qw, qh = M.qw, M.qh
     INF = 1 << 30
@@ -240,7 +310,14 @@ def astar(M, a, b, river, road):
         return TERRAIN_COST[M.t(x, y)]
 
     def blocked(x, y):
-        return M.t(x, y) in SEA
+        return M.t(x, y) in SEA or (x, y) in cliff
+
+    fords = fords_of(river, road)
+
+    def ford_ok(x, y):
+        # a new ford tile must be a continuation (touching) of an existing ford or >= MIN_FORD_GAP from all
+        return all(max(abs(x - fx), abs(y - fy)) <= 1 or max(abs(x - fx), abs(y - fy)) >= MIN_FORD_GAP
+                   for fx, fy in fords)
 
     hfun = lambda x, y: ROAD_COST * max(abs(x - b[0]), abs(y - b[1]))
     g = {a: 0}
@@ -255,6 +332,8 @@ def astar(M, a, b, river, road):
         for dx, dy in N8:
             nx, ny = x + dx, y + dy
             if not (0 <= nx < qw and 0 <= ny < qh) or blocked(nx, ny):
+                continue
+            if (nx, ny) in river and (nx, ny) not in road and not ford_ok(nx, ny):
                 continue
             c = step_cost(nx, ny)
             if dx and dy:
@@ -324,10 +403,15 @@ def generate(M):
     river = set()
     for _, p in rivers_q:
         river.update(p)
+    cliffs_q = build_cliffs(M, nodes, rivers_q)
+    cliff = set()
+    for _, p in cliffs_q:
+        cliff.update(p)
     road = set()
     roads_q = []
     for fa, fb, kind in ROUTES:
-        path = astar(M, nodes[fa], nodes[fb], river, road)
+        path = astar(M, nodes[fa], nodes[fb], river, road, cliff)
+        assert not (set(path) & cliff)
         road.update(path)
         roads_q.append((fa, fb, kind, path))
 
@@ -347,6 +431,13 @@ def generate(M):
             put(tl, RIVER)
             rivers_out.append(dict(id=f"river_{name}_{qn}", width_m=RIVER_WIDTH_M,
                                    source_region="", points=to_points(simplify(tl))))
+    # cliffs
+    cliffs_out = []
+    for name, path in cliffs_q:
+        for qn, fx, fy in QUADS:
+            tl = mirror_tiles(M, path, fx, fy)
+            put(tl, CLIFF)
+            cliffs_out.append(dict(id=f"cliff_{name}_{qn}", river=f"river_{name}_{qn}", points=to_points(simplify(tl))))
     # roads
     for fa, fb, kind, path in roads_q:
         for qn, fx, fy in QUADS:
@@ -396,8 +487,9 @@ def generate(M):
         axes=M.m["axes"],
         source_sha256={k: sha(v) for k, v in M.raw.items()},
         overlay=dict(file="overlay.bin", bytes_per_tile=1, sha256=sha(bytes(overlay)),
-                     values={"0": "none", "1": "river", "2": "road", "3": "ford_or_bridge"}),
-        rivers=rivers_out, roads=roads_out, fords=fords_out)
+                     values={"0": "none", "1": "river", "2": "road", "3": "ford_or_bridge", "4": "cliff"},
+                     walkable_on_foot=[0, 2, 3], min_ford_gap_tiles=MIN_FORD_GAP),
+        rivers=rivers_out, cliffs=cliffs_out, roads=roads_out, fords=fords_out)
     return doc, bytes(overlay)
 
 
@@ -441,6 +533,8 @@ def preview(M, doc, overlay, path, scale=6):
             v = overlay[y * M.w + x]
             if v == RIVER:
                 rect(x, y, (40, 120, 235))
+            elif v == CLIFF:
+                rect(x, y, (30, 20, 20))
             elif v == ROAD:
                 rect(x, y, (120, 70, 30), 1)
             elif v == FORD:
@@ -504,7 +598,7 @@ def check(M, out):
     ok(doc["format"] == FORMAT, "format is 1")
     ok(doc["source_sha256"] == {k: sha(v) for k, v in M.raw.items()}, "built from the current map layers (sha256 match)")
     ok(len(ov) == W * H and sha(ov) == doc["overlay"]["sha256"], "overlay.bin size and sha256 match")
-    ok(set(ov) <= {0, 1, 2, 3}, "overlay values are in 0..3")
+    ok(set(ov) <= {0, 1, 2, 3, 4}, "overlay values are in 0..4")
     ok(all(ov[y * W + x] == ov[y * W + W - 1 - x] == ov[(H - 1 - y) * W + x] for y in range(H) for x in range(W)),
        "overlay is 4-fold mirror symmetric")
     # geometry symmetric (point lists mirrored as sets, direction kept for rivers)
@@ -521,6 +615,8 @@ def check(M, out):
     ok(sym, "roads are 4-fold mirror symmetric")
     ok(len({r["id"] for r in doc["rivers"]}) == len(doc["rivers"]) and len({r["id"] for r in doc["roads"]}) == len(doc["roads"]),
        "ids are unique")
+    cset = {tuple(map(tuple, r["points"])) for r in doc["cliffs"]}
+    ok(all(mir(p, fx, fy) in cset for p in cset for fx, fy in ((1, 0), (0, 1), (1, 1))), "cliffs are 4-fold mirror symmetric")
     ok(len(doc["rivers"]) == 8, f"{len(doc['rivers'])} rivers (2 per quadrant, mirrored)")
     # overlay matches the polylines
     exp = bytearray(W * H)
@@ -529,6 +625,9 @@ def check(M, out):
         for p in rasterize(r["points"]):
             exp[p[1] * W + p[0]] = RIVER
             rt[p] = r["id"]
+    for r in doc["cliffs"]:
+        for p in rasterize(r["points"]):
+            exp[p[1] * W + p[0]] = CLIFF
     for r in doc["roads"]:
         for p in rasterize(r["points"]):
             o = p[1] * W + p[0]
@@ -555,13 +654,14 @@ def check(M, out):
     ok(all(M.ht(*fold(*rasterize(r["points"])[0])) >= 90 for r in doc["rivers"]), "every river starts high on the mountain flank")
     ok(all(r["source_region"] in ("ida", "dikte") for r in doc["rivers"]), "rivers rise on Ida or Dikte")
     # roads on walkable land only
-    ok(all(M.t(x, y) >= BEACH for y in range(H) for x in range(W) if ov[y * W + x] >= ROAD), "roads and fords are on land")
+    ok(all(M.t(x, y) >= BEACH for y in range(H) for x in range(W) if ov[y * W + x] in (ROAD, FORD)), "roads and fords are on land")
+    ok(all(M.t(x, y) in (BEACH, HILL, MOUNTAIN) for y in range(H) for x in range(W) if ov[y * W + x] == CLIFF), "cliffs are on hill, mountain or coast-end beach tiles")
     ok(all(ov[y * W + x] != FORD or (x, y) in rt for y in range(H) for x in range(W)), "every ford lies on a river tile")
     ok(len(doc["fords"]) == sum(1 for v in ov if v == FORD), "fords list matches the overlay")
     # reachability with fords only as crossings
     homes = {f: tuple(int(v) // 16 for v in hm["capital"]) for f, hm in M.m["homes"].items()}
     kn = tuple(int(v) // 16 for v in M.regions["knossos"]["center"])
-    walk = lambda x, y: M.t(x, y) >= BEACH and ov[y * W + x] != RIVER
+    walk = lambda x, y: M.t(x, y) >= BEACH and ov[y * W + x] not in (RIVER, CLIFF)
     reach = flood(M, walk, [kn])
     for f, p in homes.items():
         ok(p in reach, f"{f} reaches Knossos on foot (rivers crossable at fords only)")
@@ -569,9 +669,42 @@ def check(M, out):
     lost = [r["id"] for r in land if tuple(int(v) // 16 for v in r["center"]) not in reach]
     ok(not lost, "every land region centre stays reachable" + (f" (cut: {lost})" if lost else ""))
     # information: would rivers alone cut anyone off if there were no fords?
-    nof = flood(M, lambda x, y: M.t(x, y) >= BEACH and ov[y * W + x] != RIVER and ov[y * W + x] != FORD, [kn])
+    nof = flood(M, lambda x, y: M.t(x, y) >= BEACH and ov[y * W + x] not in (RIVER, FORD, CLIFF), [kn])
     cut = [f for f, p in homes.items() if p not in nof]
     print(f"info {len(cut)} homes would need a ford to reach Knossos: {cut}")
+    ok(len(cut) >= 2, "at least two homes need a ford to reach Knossos on foot")
+    # rivers are barriers: river + cliff wall spans from the sea to the sea
+    coast = lambda x, y: any(M.t(x + dx, y + dy) in SEA for dx, dy in N4 if 0 <= x + dx < W and 0 <= y + dy < H)
+    cl = {(i % W, i // W) for i, v in enumerate(ov) if v == CLIFF}
+    walled = True
+    for r in doc["rivers"]:
+        head = rasterize(r["points"])[0]
+        seen, stack = set(), [q_ for q_ in ((head[0] + dx, head[1] + dy) for dx, dy in N4) if q_ in cl]
+        seen.update(stack)
+        while stack:
+            x, y = stack.pop()
+            for dx, dy in N4:
+                q_ = (x + dx, y + dy)
+                if q_ in cl and q_ not in seen:
+                    seen.add(q_)
+                    stack.append(q_)
+        walled &= any(coast(x, y) for x, y in seen)
+    ok(walled, "every river head is closed by a cliff wall that runs to the sea")
+    # fords: distinct fords (8-connected clusters of ford tiles) are far apart
+    ft = {(i % W, i // W) for i, v in enumerate(ov) if v == FORD}
+    clus, left = [], set(ft)
+    while left:
+        c0 = [left.pop()]
+        for t in c0:
+            for dx, dy in N8:
+                n_ = (t[0] + dx, t[1] + dy)
+                if n_ in left:
+                    left.discard(n_)
+                    c0.append(n_)
+        clus.append(c0)
+    gap = min((min(max(abs(a[0] - b[0]), abs(a[1] - b[1])) for a in c1 for b in c2)
+               for i, c1 in enumerate(clus) for c2 in clus[i + 1:]), default=99)
+    ok(gap >= MIN_FORD_GAP, f"{len(clus)} fords, closest pair {gap} tiles apart (>= {MIN_FORD_GAP})")
     # fords per route: 0-1 BFS over road tiles, counting entries into ford runs
     road = lambda x, y: ov[y * W + x] >= ROAD
     for f, p in homes.items():
