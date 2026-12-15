@@ -11,6 +11,7 @@ add_library(gorgo_game
     src/schema.cpp
     src/monsters.cpp
     src/sim.cpp
+    src/trade.cpp
     src/messages.cpp
     src/bots.cpp
     src/game_server.cpp
@@ -68,6 +69,7 @@ if(GORGO_NET_TESTS)
         tests/test_bridge_json.cpp
         tests/test_pocket_game.cpp
         tests/test_maze.cpp
+        tests/test_trade.cpp
     )
     target_include_directories(gorgo_game_tests PRIVATE ${CMAKE_SOURCE_DIR}/net/tests)
     target_compile_definitions(gorgo_game_tests PRIVATE GORGO_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/tests/data" GORGO_MAPS_DIR="${CMAKE_SOURCE_DIR}/maps" GORGO_BEHAVIOR_DIR="${CMAKE_SOURCE_DIR}/assets/behavior")

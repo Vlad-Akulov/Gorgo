@@ -9,13 +9,11 @@ namespace {
 
 constexpr float kPi = 3.14159265358979f;
 constexpr float kHeroRadius = 0.5f;
-constexpr int kHeroHp = 100;
 constexpr float kHeroSpeed = 12.0f;  // strictly faster than every unit (fastest is the runner at 10.5): a lone hero can always walk away
 constexpr float kJumpSpeed = 7.5f;
 constexpr float kGravity = 22.0f;
 constexpr float kRespawnSeconds = 5.0f;
 constexpr float kJavelinRange = 45.0f;
-constexpr int kJavelinDamage = 33;
 constexpr float kBashPeriod = 2.5f;
 constexpr float kBashTime = 0.18f;
 constexpr float kBashSpeed = 22.0f;
@@ -144,6 +142,7 @@ Sim::Sim(std::shared_ptr<const GameMap> map, const SimConfig& config) : map_(std
         n.owner = n.side == Faction::Thebes ? Faction::Thebes : Faction::None;
         nodes_[n.id] = n;
     }
+    init_trade();
 }
 
 uint8_t Sim::add_player(Faction faction, const std::string& name, bool bot) {
@@ -206,7 +205,7 @@ void Sim::spawn_hero(Player& p) {
     h.id = new_id();
     h.owner = p.index;
     h.pos = map_->nearest_walkable(map_->start("sparta") + Vec2{2.0f * float(p.index), 0});
-    h.hp = kHeroHp;
+    h.hp = hero_max_hp(p.index);
     heroes_[h.id] = h;
     p.hero = h.id;
 }
@@ -248,8 +247,9 @@ std::vector<Event> Sim::take_events() {
 CommandResult Sim::command(uint8_t player_index, const Command& c) {
     if (player_index >= players_.size()) return CommandResult::NotAllowed;
     Player& p = players_[player_index];
-    if (p.faction != Faction::Thebes) return CommandResult::NotAllowed;
     if (phase_ != kPhaseRunning) return CommandResult::MatchNotRunning;
+    if (c.type == Command::Type::Buy || c.type == Command::Type::Loot) return trade_command(player_index, c);
+    if (p.faction != Faction::Thebes) return CommandResult::NotAllowed;
 
     if (c.type == Command::Type::Sow) {
         auto it = buildings_.find(c.building);
@@ -258,6 +258,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         if (field.owner != player_index) return CommandResult::NotAllowed;
         if (field.build_left > 0) return CommandResult::Invalid;  // still being raised
         if (c.kind < UnitKind::Runner || c.kind > UnitKind::Worker) return CommandResult::Invalid;
+        if (!unit_unlocked(player_index, c.kind)) return CommandResult::Locked;
         if (field.queue.size() >= kSowQueueMax) return CommandResult::QueueFull;
         if (population(player_index) >= kPopCap) return CommandResult::PopulationCap;
         const UnitStats& s = stats_of(c.kind);
@@ -333,6 +334,7 @@ void Sim::tick() {
     tick_units(dt);
     tick_buildings(dt);
     tick_mines(dt);
+    tick_trade(dt);
     tick_economy(dt);
     tick_match(dt);
 
@@ -377,7 +379,7 @@ void Sim::tick_hero(Hero& h, float dt) {
         h.respawn_in -= dt;
         if (h.respawn_in <= 0) {
             h.alive = true;
-            h.hp = kHeroHp;
+            h.hp = hero_max_hp(h.owner);
             h.pos = map_->nearest_walkable(map_->start("sparta") + Vec2{2.0f * float(h.owner), 0});
             h.vel = {};
             h.z = h.vz = 0;
@@ -438,7 +440,7 @@ void Sim::use_portal(Hero& h) {
 }
 
 void Sim::fire_javelin(Hero& h) {
-    h.javelin_cd = kJavelinPeriod;
+    h.javelin_cd = javelin_period(h.owner);
     const Vec2 dir = direction_of(h.yaw);
     const float wall = map_->ray_distance(h.pos, dir, kJavelinRange);
 
@@ -468,7 +470,7 @@ void Sim::fire_javelin(Hero& h) {
 
     if (best.unit) {
         Unit& u = units_[best.id];
-        int dmg = kJavelinDamage;
+        int dmg = javelin_damage(h.owner);
         const float facing = dot(dir, direction_of(u.heading));
         if (u.kind == UnitKind::Shieldwall) {
             if (u.shield_broken > 0) {
@@ -482,7 +484,7 @@ void Sim::fire_javelin(Hero& h) {
         if (u.kind == UnitKind::Brute && facing > 0.5f) dmg *= 3;                          // the back is soft
         damage_unit(u, dmg, h.owner);
     } else {
-        damage_building(buildings_[best.id], kJavelinDamage, h.owner);
+        damage_building(buildings_[best.id], javelin_damage(h.owner), h.owner);
     }
 }
 
@@ -528,8 +530,10 @@ void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
     emit({Event::Type::Hit, u.id, attacker_player, u.pos, {}, amount});
     if (u.hp <= 0) {
         emit({Event::Type::Kill, u.id, attacker_player, u.pos, {}, int(u.kind)});
-        if (attacker_player < players_.size() && players_[attacker_player].faction == Faction::Sparta)
+        if (attacker_player < players_.size() && players_[attacker_player].faction == Faction::Sparta) {
             add_kleos(Faction::Sparta, stats_of(u.kind).kleos);
+            players_[attacker_player].drachma += config_.trade.kill_drachma;
+        }
     }
 }
 
@@ -708,7 +712,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                     return;
                 }
             }
-            follow_path(u, s.speed * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f), dt);
+            follow_path(u, s.speed * unit_speed_mult(u.owner) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f), dt);
             // Progress is judged on net displacement over short windows: a unit shoving into a crowd moves
             // every tick and is pushed back every tick, so per-tick movement would look like progress.
             u.stall_clock += dt;
@@ -759,7 +763,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                 u.path_index = 0;
                 u.repath_in = 0.4f;
             }
-            follow_path(u, s.speed * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f), dt);
+            follow_path(u, s.speed * unit_speed_mult(u.owner) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f), dt);
             return;
         }
     }
@@ -839,7 +843,7 @@ void Sim::tick_buildings(float dt) {
         u.owner = b.owner;
         const float angle = float(spawn_counter_++) * 2.39996f;
         u.pos = map_->nearest_walkable(b.pos + direction_of(angle) * 3.2f);
-        u.hp = stats_of(u.kind).hp;
+        u.hp = stats_of(u.kind).hp + unit_hp_bonus(b.owner, u.kind);
         u.heading = angle;
         emit({Event::Type::UnitSown, u.id, b.owner, u.pos, {}, int(u.kind)});
         units_[u.id] = u;

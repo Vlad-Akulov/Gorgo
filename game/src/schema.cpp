@@ -152,6 +152,8 @@ gorgo::net::Schema make_schema() {
     s.add(kTypeUnit, kUnitStateSize, 2.0);
     s.add(kTypeBuilding, kBuildingStateSize, 1.0);
     s.add(kTypeNode, kNodeStateSize, 0.2);
+    s.add(kTypeShrine, kNodeStateSize, 0.2);
+    s.add(kTypeShop, kNodeStateSize, 0.2);
     s.add(kTypePlayer, kPlayerStateSize, 3.0);
     s.add(kTypeMatch, kMatchStateSize, 3.0);
     s.add(kTypeAttackFx, kAttackFxSize, 1.0);  // brief and fast: refreshed every snapshot

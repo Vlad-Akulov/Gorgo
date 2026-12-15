@@ -296,3 +296,14 @@ Playtest feedback: Thebes spammed units and had no economy to manage. Now Bronze
 ## Village towers
 
 Playtest feedback: the Spartan could ransack the Theban village in one dash. Each Theban player now starts with two **towers** (building kind 3, 900 hp) on either side of the approach, 13 m off the tooth fields. A tower fires at a hero within 32 m with a clear line, 9 damage every 1.4 s (a hero has 100 hp), and can be destroyed with javelins (+15 Kleos like a field). Bots and the playtest ignore them. Client: tower model in both views. Fixed: the Worker sow button failed in the RTS view ("index 4 out of range": `MAX_HP` and the sow cost table lacked kind 4).
+
+## Seasons, objectives and the shop (build-up opening)
+
+Source: `game/include/gorgo/game/trade.h`, `game/src/trade.cpp`. Every number is in `TradeConfig` (`SimConfig::trade`); all are guesses to tune.
+
+- **Seasons.** A season lasts 180 s. Seasons 1 and 2 are the build-up (about 6 minutes). In the build-up Thebes cannot sow Shieldwalls or Brutes (`Locked`) unless it bought that drill at the shop. From season 3 everything is open.
+- **Shrines (neutral objectives).** 5 shrines on the Spartan half. The Spartan hero standing within 5 m for 6 s, with no Theban unit within 8 m, takes it: +30 drachma, +3 Kleos, then it rests 100 s. A contested shrine's progress drains. Killing a Theban unit pays 2 drachma.
+- **The shop** (a neutral trader near the chokepoint). Spartan pays drachma with the hero within 8 m: hero hp (+20, 3 levels), javelin damage (+6, 3), javelin speed (-8% cooldown, 3). Thebes pays Bronze with any living Theban unit within 8 m: Shieldwall drill, Brute drill, Forced march (+5% unit speed, 3), Bronze plates (+15% unit hp, 3). Upgrades apply to units sown afterwards. Prices go into the shop's till.
+- **Looting.** From season 4 the Spartan at the shop can send `loot`: takes 60% of the till as drachma, +10 Kleos, and the shop closes for 90 s (no buying).
+- **Wire.** Commands `{"type":"buy","item":id}` and `{"type":"loot"}`. Item ids: 1 hero hp, 2 javelin dmg, 3 javelin speed, 11 shieldwall drill, 12 brute drill, 13 forced march, 14 bronze plates. World JSON `me` carries `drachma` and the levels, plus `shrines` and `shop`. Entity types 9 (shrine) and 10 (shop) reuse `NodeState`.
+- **Not built yet:** Godot HUD/shop panel, a Theban bot that visits the shop, the Theban tower (prototype thread).

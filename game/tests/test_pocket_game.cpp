@@ -241,17 +241,18 @@ TEST(pocket_argo_hits_hurt_the_hero_in_the_disc) {
     const int hp0 = sim.heroes().begin()->second.hp;
     // The hero stands three cells inward of unit 0, in the cleared landing zone.
     CHECK(sim.teleport_hero(hero, rig.cell_m(arena, u0.cx < 32 ? u0.cx + 3 : u0.cx - 3, u0.cy)));
+    bool saw_hit = false;  // the state messages tell the Argo player about the hits; drained every round so none is trimmed away
     for (int round = 0; round < 4 && sim.heroes().begin()->second.hp == hp0; ++round) {
         PocketOrdersMsg o;
         o.unit = 0;
         o.orders = {{gorgo::pocket::OrderKind::kAttack, 0, 0, uint16_t(hero)}, {gorgo::pocket::OrderKind::kAttack, 0, 0, uint16_t(hero)}};
         rig.argo->send_pocket_orders(o);
-        rig.run(12.0);
+        for (int i = 0; i < 12; ++i) {
+            rig.run(1.0);
+            for (const auto& s : rig.argo->take_pocket_states()) saw_hit |= !s.hits.empty();
+        }
     }
     CHECK(sim.heroes().begin()->second.hp < hp0);
-    // The state messages told the Argo player about the hits, too.
-    bool saw_hit = false;
-    for (const auto& s : rig.argo->take_pocket_states()) saw_hit |= !s.hits.empty();
     CHECK(saw_hit);
 }
 
