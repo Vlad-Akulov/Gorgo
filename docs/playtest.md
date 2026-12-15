@@ -165,3 +165,38 @@ Pocket (40 seeds, damage 30, Argo win / wiped / expired % over active Argo
 strategies): sprint 42/41/17 (was 0/100/0), camp 47/19/34, snipe 69/5/26,
 cover-hug 48/35/18, in-out 73/0/27, swarm 0/100/0, still 57/0/43, loiter
 70/0/30. Only the swarm is still decided.
+
+## Roaming monsters (`playtest_match --monsters`)
+
+`playtest_match --monsters game/tests/data/arena_monsters.json --map game/tests/data/test_arena.json
+[--monster-damage-pct N]` drives the server's `MonsterHost` beside the Sim the way
+`GameServer::step_monsters` does (heroes without respawn shield and Theban units
+are targets). It reports hits on heroes and units, heroes and units killed by
+monsters, aggro starts and the longest unbroken chase and return per monster.
+First sweep (3 seeds, 216 matches per row, test arena, PR 55 on main):
+
+| | no monsters | damage 30% | damage 100% |
+|---|---|---|---|
+| Sparta / Thebes wins | 60 / 34 | 27 / 73 | 21 / 79 |
+| idle Theban wins | about 0 | 54% | 60% |
+| heroes killed by monsters / all hero deaths | | 1916 / 3435 | 3149 / 4400 |
+| units killed by monsters | | 821 | 3715 |
+| stalls over 90 s | 63 | 25 | 23 |
+
+Findings:
+
+1. Neutral monsters hand Thebes Kleos: a hero killed by a monster counts as a
+   hero kill (25 Kleos), so an idle Theban wins 54-60% of matches just by
+   waiting while the chimaera next to the Spartan start kills the hero again
+   and again. Idle versus idle is no longer a draw. At 30% damage the hero
+   still dies about 1900 times in 216 matches. (Partly the fixture: the hero
+   start is inside the near chimaera's aggro. The rule that monster kills
+   score for Thebes is a design question.)
+2. Monsters spend very long out of patrol: `chimaera_near` held one chase for
+   406 s, `wolves` 354 s, at 100% damage. Return phases are short (13-24 s), so
+   it is chasing, not stuck returning, but whether a chase that long is wanted
+   (targets keep respawning inside the leash) is for the monster owner.
+3. `harpies_roost` never entered chase in any match; it is out of reach of
+   every bot in this arena.
+4. Theban units killed by monsters stay listed at hp 0 until the next sim tick
+   (replicated clamped to 0). Harmless but visible.
