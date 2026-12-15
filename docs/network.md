@@ -260,3 +260,7 @@ These are deliberate, and each one belongs to a later pass:
 - **Pass 5: production concerns.** Encryption and authentication, rejoining a
   match after a drop, recording and replaying matches, and soak tests with bot
   clients over real networks.
+
+## Wandering monsters (entity type 7)
+
+`game/monsters.h` `MonsterHost` plans the roster from a map's `monsters[]` with `world/wander` and the match seed (the `seed` in Welcome). Each monster is a replicated entity of type 7 (`MonsterState`, 16 bytes: x/y cm, 16-bit heading, agent id, mode, flags, kind), upserted every sim tick from a 20 Hz time `tick*20/tick_hz`, and filtered by the normal interest rules (Spartan view around the hero, Theban fog). Because the seed is public and the paths are pure functions of it, clients can predict them and treat snapshots as correction. The monster map must share the sim map's coordinate frame; the prototype server has no layered map, so lairs there roam without a ground mask (the client does the same for grid maps). Start with `gorgo_server --monsters maps/<name>/map.json --behavior-dir assets/behavior`. Live demo: `game/tools/live_wander.sh <build-dir> <godot> <out-dir>`.

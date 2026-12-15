@@ -133,7 +133,7 @@ func _make_type(id: int, name: String, walkable: bool, buildable: bool, sailable
 		"sailable": sailable, "color": TERRAIN_COLORS.get(name, Color(1, 0, 1))}
 
 
-func _v2(a: Variant) -> Vector2:
+static func _v2(a: Variant) -> Vector2:
 	if typeof(a) == TYPE_ARRAY and a.size() >= 2:
 		return Vector2(float(a[0]), float(a[1]))
 	return Vector2(INF, INF)
@@ -301,22 +301,36 @@ func _parse_layers(d: Dictionary, base_dir: String) -> bool:
 		harbors.append({"id": str(h.get("id", "")), "region": str(h.get("region", "")),
 			"position": _v2(h.get("position")), "faces": str(h.get("faces", ""))})
 	storms = d["storms"] if typeof(d.get("storms")) == TYPE_DICTIONARY else {}
-	monsters.clear()
-	for m in d.get("monsters", []):
-		var route: Array[Vector2] = []
-		for w in m.get("route", []):
-			route.append(_v2(w))
-		var pos := _v2(m["position"]) if m.has("position") else Vector2(INF, INF)
-		monsters.append({"id": str(m.get("id", "")), "tier": str(m.get("tier", "")), "species": str(m.get("species", "")),
-			"behavior": str(m.get("behavior", "")),
-			"home": str(m.get("home", "")), "position": pos, "route": route,
-			"seed": str(m.get("seed", "")),
-			"closed": bool(m.get("route_closed", false)), "layer": str(m.get("layer", "surface"))})
+	monsters = _parse_monsters(d.get("monsters", []))
 	features.clear()
 	siege = {}
 	if typeof(d.get("siege")) == TYPE_DICTIONARY:
 		_parse_siege(d["siege"])
 	return true
+
+
+## The `monsters` array of a map (or of a bare monster list such as game/tests/data/arena_monsters.json) as typed dictionaries.
+static func _parse_monsters(arr: Array) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for m in arr:
+		var route: Array[Vector2] = []
+		for w in m.get("route", []):
+			route.append(_v2(w))
+		var pos := _v2(m["position"]) if m.has("position") else Vector2(INF, INF)
+		out.append({"id": str(m.get("id", "")), "tier": str(m.get("tier", "")), "species": str(m.get("species", "")),
+			"behavior": str(m.get("behavior", "")),
+			"home": str(m.get("home", "")), "position": pos, "route": route,
+			"seed": str(m.get("seed", "")),
+			"closed": bool(m.get("route_closed", false)), "layer": str(m.get("layer", "surface"))})
+	return out
+
+
+## Monsters from any JSON file with a `monsters` array (to give a map without any, like the server's test arena, a roster).
+static func monsters_from_file(path: String) -> Array[Dictionary]:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if typeof(parsed) != TYPE_DICTIONARY or typeof(parsed.get("monsters")) != TYPE_ARRAY:
+		return []
+	return _parse_monsters(parsed["monsters"])
 
 
 # ---------------------------------------------------------------- siege

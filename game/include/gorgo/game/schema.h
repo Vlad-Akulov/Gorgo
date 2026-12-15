@@ -29,6 +29,7 @@ inline constexpr uint8_t kTypeBuilding = 3;
 inline constexpr uint8_t kTypeNode = 4;
 inline constexpr uint8_t kTypePlayer = 5;  // private: only its owner receives it
 inline constexpr uint8_t kTypeMatch = 6;   // public score and clock
+inline constexpr uint8_t kTypeMonster = 7; // a roaming neutral monster (world/wander), see monsters.h
 
 enum class UnitKind : uint8_t { Runner = 1, Shieldwall = 2, Brute = 3 };
 enum class BuildingKind : uint8_t { Standard = 1, ToothField = 2 };
@@ -39,6 +40,7 @@ inline constexpr size_t kBuildingStateSize = 16;
 inline constexpr size_t kNodeStateSize = 12;
 inline constexpr size_t kPlayerStateSize = 16;
 inline constexpr size_t kMatchStateSize = 16;
+inline constexpr size_t kMonsterStateSize = 16;
 
 // Flag bits shared by units, heroes and buildings.
 inline constexpr uint8_t kFlagHurt = 0x01;      // took damage very recently (flash)
@@ -130,6 +132,20 @@ struct MatchState {
     uint8_t reserved[6] = {};
     void pack(std::span<uint8_t> out) const;
     static std::optional<MatchState> unpack(std::span<const uint8_t> in);
+};
+
+// A roaming monster: world/wander PackedState in the sim's centimetre frame, minus the tick (the snapshot
+// carries it). `id` is the monster's agent id (1 + its index in the map's monsters[]).
+struct MonsterState {
+    int32_t x_cm = 0, y_cm = 0;
+    uint16_t heading = 0;  // 65536 == a full turn, 0 = +x, turning toward +y (wander.h)
+    uint16_t id = 0;
+    uint8_t mode = 0;      // wander.h Mode: 0 patrol, 1 chase, 2 return
+    uint8_t flags = 0;     // bit0 moving
+    uint8_t kind = 0;      // 0 routed, 1 lair, 2 anchored zone
+    uint8_t reserved = 0;
+    void pack(std::span<uint8_t> out) const;
+    static std::optional<MonsterState> unpack(std::span<const uint8_t> in);
 };
 
 inline constexpr uint8_t kPhaseWaiting = 0, kPhaseRunning = 1, kPhaseOver = 2;

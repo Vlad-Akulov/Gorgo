@@ -264,6 +264,8 @@ public:
     float seconds_left() const { return seconds_left_; }
     uint64_t tick_count() const { return tick_count_; }
     uint32_t match_entity() const { return match_entity_; }
+    // Hands out `n` consecutive entity ids for objects the server replicates itself (monsters); returns the first.
+    uint32_t reserve_ids(uint32_t n) { uint32_t first = next_id_; next_id_ += n; return first; }
     // Bronze per second the Theban side earns right now.
     float bronze_income() const;
     // Test hook: hurts a hero as an enemy would (respawn protection and the diminishing reward apply).

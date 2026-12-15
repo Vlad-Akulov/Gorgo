@@ -5,7 +5,9 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-option(GORGO_WANDER_SANITIZE "Build with ASan + UBSan" ON)
+# Follows the network layer's setting (like the pocket library): the game server links this library, and an
+# ASan/UBSan library cannot be linked into a plain executable. Turn it on with -DGORGO_NET_SANITIZE=ON (CI does).
+option(GORGO_WANDER_SANITIZE "Build with ASan + UBSan" ${GORGO_NET_SANITIZE})
 
 add_library(gorgo_wander STATIC wander.cpp behavior.cpp lair.cpp)
 # Only the header-only byte_stream is used; nothing is linked.
@@ -35,6 +37,8 @@ if(GORGO_WANDER_SANITIZE AND NOT MSVC)
     target_compile_options(${t} PRIVATE -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
     target_link_options(${t} PRIVATE -fsanitize=address,undefined)
   endforeach()
+  # whoever links the library (the game server) needs the sanitizer runtime too
+  target_link_options(gorgo_wander INTERFACE -fsanitize=address,undefined)
 endif()
 
 enable_testing()

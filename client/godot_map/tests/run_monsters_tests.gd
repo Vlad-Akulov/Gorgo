@@ -587,6 +587,14 @@ func _initialize() -> void:
 	check(fe["actor"].anim.state == MonsterAnim.State.CHASE, "follow: the actor plays the chase animation from the server mode")
 	fb.update(500 + MonstersBuilder.SERVER_STALE_TICKS + 20)
 	check(fb.source_of("cretan_bull", 500 + MonstersBuilder.SERVER_STALE_TICKS + 20) == "local", "follow: silence falls back to the local stand-in")
+	# the bridge's world message: rows [agent_id, x_cm, y_cm, heading, mode, flags, kind], sim tick at 60 Hz
+	var bull_agent: int = fe["agent_id"]
+	var t_world := 600  # sim tick -> wander tick 200
+	var s200: Dictionary = froute.sample(fe["seed"], 200)
+	var wmsg := {"t": "world", "tick": t_world, "monsters": [[bull_agent, s200["pos"].x, s200["pos"].y, s200["heading"], 0, 1, 0], [9999, 1, 2, 3, 0, 0, 2]]}
+	var wt := fb.apply_world_message(wmsg, 60)
+	check(wt == 200 and fb.source_of("cretan_bull", 210) == "server", "bridge: a world message becomes server states at the 20 Hz tick (unknown agents ignored)")
+	check(fb.state_at("cretan_bull", 210)["pos"] == Vector2(froute.sample(fe["seed"], 210)["pos"]) / 100.0, "bridge: following that packet reproduces the shared path")
 	fnode.free()
 	for mp in ["troy_proto", "arcadia_proto", "archipelago_proto", "crete_proto"]:
 		var mm := MapData.load_file(repo.path_join("maps/%s/map.json" % mp))

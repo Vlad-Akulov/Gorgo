@@ -121,3 +121,7 @@ rejoins its schedule quickly); `reaggro` about 60% of `aggro` to stop ping-pong 
   naming a nonexistent entry (message has the monster id and behaviour name), a mobile behaviour with neither route nor position,
   an anchored/lair monster without a valid position, an anchored behaviour with a route, open routes, bad waypoints/start_index, and anything `Route::make`/`valid` rejects.
 - Tests: `world/wander/behavior_tests.cpp` (ctest `behavior_tests`) runs against the real assets and `maps/crete_proto/map.json` and `maps/troy_proto/map.json`.
+
+## One seed scheme
+
+A map monster with a canonical `seed` string gets route seed `effective_route_seed(seed, match_seed)` in both `plan_spawns` (C++) and the Godot builder; without one, the plan derives it from the match seed and agent id. Per-waypoint random pauses (`[min,max]`) are planned by C++ only; the Godot builder uses the minimum, so use scalar pauses for monsters that must match across both.

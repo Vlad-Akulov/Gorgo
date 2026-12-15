@@ -21,6 +21,7 @@
 
 #include "gorgo/game/bots.h"
 #include "gorgo/game/messages.h"
+#include "gorgo/game/monsters.h"
 #include "gorgo/game/sim.h"
 #include "gorgo/net/server.h"
 
@@ -40,6 +41,9 @@ struct GameServerConfig {
     float spartan_view_m = 120.0f;
     float theban_view_m = 45.0f;
     bool pocket_demo = false;             // host one Argo pocket (docs/pocket.md); see pocket_server.cpp
+    // Roaming neutral monsters (world/wander), replicated as kTypeMonster entities with the same interest rules as
+    // units. Their map must share the sim map's coordinate frame. Planned again for every match with its seed.
+    std::shared_ptr<MonsterHost> monsters;
 };
 
 class GameServer {
@@ -126,6 +130,7 @@ private:
     bool pocket_dirty_ = false;
     std::map<uint32_t, uint64_t> pocket_melee_next_;  // Thebes unit id -> sim tick it may strike an Argo unit again
     uint32_t match_seed_ = 0;
+    uint32_t monster_first_id_ = 0;  // entity id of monster 0 (consecutive after it)
 };
 
 }  // namespace gorgo::game

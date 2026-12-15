@@ -28,10 +28,12 @@ struct WorldView {
     struct H { uint32_t id; HeroState s; };
     struct B { uint32_t id; BuildingState s; };
     struct N { uint32_t id; NodeState s; };
+    struct M { uint32_t id; MonsterState s; };
     std::vector<U> units;
     std::vector<H> heroes;
     std::vector<B> buildings;
     std::vector<N> nodes;
+    std::vector<M> monsters;  // roaming monsters in interest; empty when the server hosts none
     std::optional<PlayerState> me;
     std::optional<MatchState> match;
     uint32_t tick = 0;

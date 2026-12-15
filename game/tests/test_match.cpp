@@ -4,7 +4,9 @@
 #include "gorgo/game/game_server.h"
 #include "test.h"
 
+#include <map>
 #include <memory>
+#include <set>
 
 using namespace gorgo::game;
 using namespace gorgo::net;
@@ -232,4 +234,79 @@ TEST(bots_are_deterministic_for_a_seed_and_styles_differ_between_seeds) {
     CHECK(play(5) == play(5));
     CHECK(BotStyle::from_seed(5).wave_size != BotStyle::from_seed(6).wave_size || BotStyle::from_seed(5).skill != BotStyle::from_seed(6).skill);
     CHECK(BotStyle::from_seed(0).skill == 1.0f);  // seed 0 is the reference style
+}
+
+// ---- roaming monsters ------------------------------------------------------------------
+
+namespace {
+std::shared_ptr<MonsterHost> arena_monsters() {
+    std::string err;
+    auto h = MonsterHost::load(std::string(GORGO_TEST_DATA) + "/arena_monsters.json", GORGO_BEHAVIOR_DIR, &err);
+    if (!h) gorgo::test::fail(__FILE__, __LINE__, "cannot load monsters: " + err);
+    return h;
+}
+}  // namespace
+
+TEST(match_monsters_replicate_with_interest_and_the_same_path_as_the_server) {
+    GameServerConfig cfg;
+    cfg.monsters = arena_monsters();
+    Rig rig({}, cfg);
+    GameClient& sp = rig.add(Faction::Sparta, "Leo");
+    GameClient& th = rig.add(Faction::Thebes, "Cadmus");
+    rig.run(2.0);
+    CHECK(sp.welcome().has_value() && th.welcome().has_value());
+    // Agent ids are 1 + the index in the map's monsters[]: wolves 1, near chimaera 2, harpies 3, far chimaera 4.
+    std::set<uint16_t> seen;
+    for (const auto& m : sp.world().monsters) seen.insert(m.s.id);
+    CHECK(seen == (std::set<uint16_t>{1, 2, 3}));  // the far one is outside the Spartan's 120 m
+    CHECK(th.world().monsters.empty());            // and everything is outside the Theban's fog
+    // Same path: the client plans with the welcome's match seed and must land on what the server sent.
+    auto mine = arena_monsters();
+    CHECK(mine->reset(sp.welcome()->seed));
+    auto matches_plan = [&](const GameClient& c) {
+        size_t checked = 0;
+        for (const auto& m : c.world().monsters) {
+            size_t idx = 0;
+            while (idx < mine->size() && mine->agent_id(idx) != m.s.id) ++idx;
+            if (idx == mine->size()) return false;
+            bool ok = false;  // the snapshot may carry a state a few sim ticks older than its tick
+            for (uint64_t back = 0; back < 9 && !ok; ++back) {
+                const uint64_t t20 = (uint64_t(c.world().tick) - back) * 20 / 60;
+                const MonsterState e = mine->state(idx, t20);
+                ok = e.x_cm == m.s.x_cm && e.y_cm == m.s.y_cm && e.heading == m.s.heading && e.flags == m.s.flags && e.kind == m.s.kind;
+            }
+            if (!ok) return false;
+            ++checked;
+        }
+        return checked > 0;
+    };
+    CHECK(matches_plan(sp));
+    // ... and they keep moving: after another 20 s the wolves and the chimaera are somewhere else, still on plan.
+    std::map<uint16_t, std::pair<int32_t, int32_t>> before;
+    for (const auto& m : sp.world().monsters) before[m.s.id] = {m.s.x_cm, m.s.y_cm};
+    rig.run(20.0);
+    CHECK(matches_plan(sp));
+    size_t moved = 0;
+    for (const auto& m : sp.world().monsters)
+        if (before.count(m.s.id) && before[m.s.id] != std::make_pair(m.s.x_cm, m.s.y_cm)) ++moved;
+    CHECK(moved >= 2);
+    for (const auto& m : sp.world().monsters) CHECK(m.s.kind == (m.s.id == 1 ? 0 : m.s.id == 2 ? 1 : 2));
+}
+
+TEST(match_a_new_match_gets_a_new_monster_seed) {
+    GameServerConfig cfg;
+    cfg.monsters = arena_monsters();
+    Rig rig({}, cfg);
+    GameClient& c = rig.add(Faction::Sparta, "Leo");
+    rig.run(1.0);
+    CHECK(c.welcome().has_value());
+    const uint32_t seed1 = c.welcome()->seed;
+    auto a = arena_monsters(), b = arena_monsters();
+    CHECK(a->reset(seed1) && b->reset(seed1));
+    for (size_t i = 0; i < a->size(); ++i) CHECK(a->state(i, 1234).x_cm == b->state(i, 1234).x_cm);  // deterministic
+    CHECK(b->reset(seed1 + 1));
+    size_t differ = 0;
+    for (size_t i = 0; i < a->size(); ++i)
+        if (a->state(i, 5000).x_cm != b->state(i, 5000).x_cm || a->state(i, 5000).y_cm != b->state(i, 5000).y_cm) ++differ;
+    CHECK(differ >= 2);  // another match seed sends the wolves and the chimaera elsewhere
 }
