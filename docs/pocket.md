@@ -115,7 +115,12 @@ float k = pocket->intruder_speed_pct() / 100.f;   // apply to players with `insi
 
 ## Not done
 
-- The game server does not host pockets yet (no entity type, no terrain cut).
+- Hosted as a demo only: `gorgo_server --pocket-demo` runs one mission through `PocketHost` (`game/src/pocket_host.cpp`,
+  hooks in `game/src/pocket_server.cpp`), stepped every `tick_hz / 20` sim ticks with the living heroes as intruders.
+  Clients get it through reliable `PocketArena` / `PocketState` messages (see `docs/bridge.md`, "Pocket"); it is not an
+  entity type and there is no terrain cut. Not connected yet: Argo hits on sim entities (`Sim::damage_*` is private),
+  real-time damage to Argo units, slowing real-time players during the turn (`intruder_speed_pct()` is computed and
+  sent, but the sim ignores it), an Argo faction seat, and which sites spawn missions.
 - No unit abilities beyond move, attack and overwatch.
 - Intruders hitting Argo units is the server's job through `damage_unit`.
 - Which sites on the map spawn missions, and when.
