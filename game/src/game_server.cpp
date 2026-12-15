@@ -278,6 +278,11 @@ void GameServer::publish() {
         s.slow_pct = uint8_t(std::clamp(100 - h.speed_pct, 0, 100));
         s.dash_ms = uint8_t(std::clamp(int(std::lround(std::max(0.0f, h.dash_left) * 1000.0f)), 0, 255));
         s.bash_cd_cs = uint8_t(std::clamp(int(std::lround(std::max(0.0f, h.bash_cd) * 100.0f)), 0, 255));
+        // Ability cooldowns for the HUD: high nibble war cry, low nibble volley, 15 = just used, 0 = ready.
+        const AbilityConfig& ab = config_.sim.abilities;
+        const int cry = h.cry_cd > 0 ? std::clamp(int(std::ceil(h.cry_cd / ab.cry_cooldown_s * 15.0f)), 1, 15) : 0;
+        const int vol = h.volley_cd > 0 ? std::clamp(int(std::ceil(h.volley_cd / ab.volley_cooldown_s * 15.0f)), 1, 15) : 0;
+        s.reserved = uint8_t(cry << 4 | vol);
         s.pack(out);
         upsert(id, kTypeHero, buf, kHeroStateSize, h.pos, h.owner, Faction::Sparta);
     }

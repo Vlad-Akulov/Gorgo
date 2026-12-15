@@ -1,0 +1,67 @@
+class_name UnitMotion
+extends RefCounted
+## Drives a UnitAnim from what a snapshot shows: moving (walk, faster = chase), standing in range with an attack order
+## (attack swing, repeated), losing health (stagger) and vanishing right after being hurt (death). Shared by the Spartan
+## first-person view and the Theban strategy view. An entity dictionary needs "node" (the UnitAnim), "anim" and "hp".
+
+const DEATH_LINGER_S := 1.8
+const ATTACK_ORDER := 3  # UnitState.order: attacking
+## Units seen to lose health in the last this-many seconds are assumed to have died (not just left view).
+const RECENT_HURT_MS := 700
+
+
+static func make_anim(entity: String, model: Node3D) -> UnitAnim:
+	return UnitAnim.make(entity, model)
+
+
+## Call once per frame per unit. `order` is the snapshot's order, `hp` its current health.
+static func drive(e: Dictionary, dt: float, order: int, hp: int) -> void:
+	var anim: UnitAnim = e.get("anim")
+	if anim == null or dt <= 0.0:
+		return
+	var node: Node3D = e["node"]
+	var pos := node.position
+	var last: Vector3 = e.get("last_pos", pos)
+	var speed := (pos - last).length() / dt
+	e["last_pos"] = pos
+	e["speed"] = lerpf(float(e.get("speed", 0.0)), speed, 1.0 - exp(-dt * 8.0))
+	var now := Time.get_ticks_msec()
+	var last_hp := int(e.get("last_hp", hp))
+	if hp < last_hp:
+		e["hurt_ms"] = now
+		e["stagger_until"] = now + 250
+		anim.set_state(MonsterAnim.State.STAGGER, 0.0)
+	e["last_hp"] = hp
+	if now < int(e.get("stagger_until", 0)):
+		return
+	var s: float = e["speed"]
+	if order == ATTACK_ORDER and s < 1.5:
+		if anim.state != MonsterAnim.State.ATTACK:
+			anim.set_state(MonsterAnim.State.ATTACK, 0.0)
+			e["swing_ms"] = now
+		elif now - int(e.get("swing_ms", 0)) > 900:
+			anim.trigger_attack()
+			e["swing_ms"] = now
+	elif s > 7.5:
+		anim.set_state(MonsterAnim.State.CHASE, s)
+	elif s > 0.6:
+		anim.set_state(MonsterAnim.State.WALK, s)
+	else:
+		anim.set_state(MonsterAnim.State.IDLE, 0.0)
+
+
+## True when the unit that just vanished was probably killed (so play a death instead of popping out).
+static func looks_dead(e: Dictionary) -> bool:
+	return e.get("anim") != null and Time.get_ticks_msec() - int(e.get("hurt_ms", -100000)) < RECENT_HURT_MS
+
+
+## Plays the death and frees the node a little later. The caller drops the entity from its own tables.
+static func retire(e: Dictionary, host: Node) -> void:
+	var anim: UnitAnim = e["anim"]
+	anim.set_state(MonsterAnim.State.DEAD, 0.0)
+	for child in (e["node"] as Node3D).get_children():
+		if child is Node3D and child != anim:
+			(child as Node3D).visible = false  # hp bar, selection ring
+	host.get_tree().create_timer(DEATH_LINGER_S).timeout.connect(func() -> void:
+		if is_instance_valid(e["node"]):
+			(e["node"] as Node3D).queue_free())

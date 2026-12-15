@@ -86,6 +86,8 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
         c.building = id;
         const int n = sow_counter_;
         if (style_.brute_every > 0 && n % style_.brute_every == style_.brute_every - 1) c.kind = UnitKind::Brute;
+        else if (n % 7 == 3 && sim.unit_unlocked(player, UnitKind::Slinger)) c.kind = UnitKind::Slinger;   // support troops once the build-up is over
+        else if (n % 11 == 5 && sim.unit_unlocked(player, UnitKind::Drummer)) c.kind = UnitKind::Drummer;
         else c.kind = (n % 2 == 0) ? UnitKind::Runner : UnitKind::Shieldwall;
         if (sim.command(player, c) == CommandResult::Ok) ++sow_counter_;
     }

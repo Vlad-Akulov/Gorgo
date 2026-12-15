@@ -36,6 +36,8 @@ inline constexpr int kJavelinBaseDamage = 33;
 inline constexpr uint8_t kBtnFire = 1, kBtnJump = 2, kBtnBash = 4, kBtnPlant = 8;
 // Use: on the press, enter or leave the Labyrinth at a portal within kPortalReachM (docs/labyrinth.md, "Entering").
 inline constexpr uint8_t kBtnUse = 16;
+inline constexpr uint8_t kBtnCry = 32;      // war cry (Q)
+inline constexpr uint8_t kBtnVolley = 64;   // javelin volley (R)
 
 // The Labyrinth is a second layer with its own tile map. A hero inside it keeps world positions shifted by
 // kMazeWorldX in x, so nothing on the surface (distance checks, fog, javelin rays) ever meets it, and every system
@@ -126,6 +128,7 @@ struct Event {
         ShrineTaken,      // a = shrine id, b = player, value = Drachma paid
         Bought,           // a = item id (trade.h Item), b = player, value = new level
         ShopLooted,       // b = player, value = Drachma taken
+        WarCry,           // a hero shouted: pos, value = units stunned
         ObjectiveDone,    // a beast was slain, the relic delivered or the riddle solved: a = its id, b = player, value = Drachma paid
     };
     Type type = Type::Fire;
@@ -136,6 +139,20 @@ struct Event {
 
 // ---- the world ------------------------------------------------------------------
 
+// The Spartan's own actions beyond the javelin and the bash. Guesses for the playtest to move.
+struct AbilityConfig {
+    float cry_cooldown_s = 25.0f;
+    float cry_radius = 14.0f;       // metres: Theban units this close are stunned
+    float cry_stun_s = 2.5f;
+    float volley_cooldown_s = 12.0f;
+    int volley_damage_pct = 60;     // of a javelin, per dart
+    float volley_spread = 0.16f;    // radians between the three darts
+    // Theban troops (UnitStats holds hp, speed and the rest): the drummer's aura.
+    float drum_radius = 12.0f;
+    int drum_speed_pct = 20;
+    int drum_damage_pct = 25;
+};
+
 struct SimConfig {
     double tick_hz = 60.0;
     float match_seconds = 600.0f;
@@ -143,6 +160,7 @@ struct SimConfig {
     int start_bronze = 100;
     TradeConfig trade;
     ObjectiveConfig objectives;
+    AbilityConfig abilities;
 };
 
 struct UnitStats {
@@ -177,6 +195,7 @@ struct Unit {
     bool resume_attack_move = false;  // go back to the AttackMove in `goal` when the target is gone
     float cooldown = 0;
     float hurt = 0;
+    float stun = 0;            // seconds left stunned by a war cry: no moving, no attacking
     float shield_broken = 0;   // shieldwall: seconds left with the shield knocked aside by a bash
     bool moving = false;
 };
@@ -195,6 +214,7 @@ struct Hero {
     float shield = 0;  // seconds of respawn protection left: cannot be hurt, units ignore the hero
     int deaths = 0;    // this match, for the diminishing reward
     float javelin_cd = 0, bash_cd = 0, dash_left = 0, plant_cd = 0, hurt = 0;
+    float cry_cd = 0, volley_cd = 0;  // ability cooldowns, seconds
     float since_hurt = 99.0f, regen_acc = 0;  // seconds since the last damage taken; health regained but not yet whole
     HeroInput input;           // the last input applied (held for buttons when none is waiting)
     std::deque<HeroInput> inputs;  // received, not yet applied: one is applied per tick
@@ -340,6 +360,7 @@ public:
     int item_price(uint8_t player, const ItemInfo& item, int level) const;
     float unit_speed_mult(uint8_t player) const;
     int unit_hp_bonus(uint8_t player, UnitKind kind) const;
+    bool drummed(uint32_t unit_id) const;  // inside a living drummer's aura (own side)
     const std::map<uint32_t, Shrine>& shrines() const { return shrines_; }
     const Shop& shop() const { return shop_; }
     bool shop_open() const;
@@ -360,6 +381,9 @@ private:
     void spawn_hero(Player& p);
     void tick_hero(Hero& h, float dt);
     void fire_javelin(Hero& h);
+    void fire_javelin_dir(Hero& h, Vec2 dir, int damage_pct);
+    void war_cry(Hero& h);
+    bool drum_near(const Unit& u) const;
     void bash_hit(Hero& h);
     void plant_standard(Hero& h);
     void use_portal(Hero& h);

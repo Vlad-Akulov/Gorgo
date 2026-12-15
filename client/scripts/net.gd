@@ -75,9 +75,9 @@ func use_fake_world(path: String = "", faction: int = FACTION_SPARTA) -> void:
 
 func send_input(mx: int, my: int, yaw: int, pitch: int, buttons: int) -> void:
 	## mx strafe right and my forward, -127..127; yaw 0..65535 (a full turn); pitch int16 (up is +);
-	## buttons: 1 fire, 2 jump, 4 bash, 8 plant, 16 use.
+	## buttons: 1 fire, 2 jump, 4 bash, 8 plant, 16 use, 32 war cry, 64 volley.
 	var m := {"t": "input", "mx": clampi(mx, -127, 127), "my": clampi(my, -127, 127), "yaw": yaw & 0xFFFF,
-		"pitch": clampi(pitch, -32767, 32767), "b": buttons & 31}
+		"pitch": clampi(pitch, -32767, 32767), "b": buttons & 127}
 	if fake:
 		_fake_state.on_input(m)
 	else:

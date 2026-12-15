@@ -42,8 +42,9 @@ int Sim::upgrade_level(uint8_t player, Item item) const {
 }
 
 bool Sim::unit_unlocked(uint8_t player, UnitKind kind) const {
-    if (kind != UnitKind::Shieldwall && kind != UnitKind::Brute) return true;
+    if (kind != UnitKind::Shieldwall && kind != UnitKind::Brute && kind != UnitKind::Slinger && kind != UnitKind::Drummer) return true;
     if (!in_buildup()) return true;
+    if (kind == UnitKind::Slinger || kind == UnitKind::Drummer) return false;  // the new troops arrive when the build-up ends (guess)
     return upgrade_level(player, kind == UnitKind::Shieldwall ? Item::ShieldwallDrill : Item::BruteDrill) > 0;
 }
 
