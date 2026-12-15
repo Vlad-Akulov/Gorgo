@@ -17,6 +17,8 @@ Z = y, Y = height. Heights are taken as metres (one byte each).
 | `map_data.gd` (`MapData`) | parse + validate, tile/world/Godot conversion, `terrain_type_at`, `region_at`, `height_at` (bilinear), homes, lanes, monsters, features |
 | `map_mesh.gd` (`MapMesh`) | `build_terrain()` flat-coloured per-tile ArrayMesh, `build_water()`, `build_node()` |
 | `map_overlay.gd` (`MapOverlay`) | region borders, home cities and harbours, sea lanes, monster slots and routes, proto0 features |
+| `monsters/wander_route.gd` (`WanderRoute`) | bit-exact integer port of world/wander `Route::make/sample/start_index` (checked against C++ vectors) |
+| `monsters/monsters_builder.gd` (`MonstersBuilder`) | `build(map, assets, tick)` draws roaming/stationary monsters (Minotaur skipped), `update(tick)` moves and faces them; `tests/run_monsters_tests.gd` |
 | `map_demo.tscn/.gd` | demo with orbit camera |
 | `tests/run_tests.gd` | headless tests (80 checks) |
 
