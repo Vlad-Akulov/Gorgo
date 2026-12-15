@@ -57,6 +57,27 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
     if (clock_ < next_decision_) return;
     next_decision_ = clock_ + 0.5;
 
+    // Workers first: Bronze comes from them. Four early, up to six once the mines are ours.
+    {
+        int workers = 0, queued = 0;
+        for (const auto& [id, u] : sim.units())
+            if (u.owner == player && u.kind == UnitKind::Worker) ++workers;
+        for (const auto& [id, b] : sim.buildings())
+            if (b.owner == player)
+                for (const auto& q : b.queue) queued += q == UnitKind::Worker;
+        const int want = (clock_ < 120 ? 5 : 8);
+        if (workers + queued < want) {
+            for (const auto& [id, b] : sim.buildings()) {
+                if (b.kind != BuildingKind::ToothField || b.owner != player || b.build_left > 0 || b.queue.size() >= 2) continue;
+                Command c;
+                c.type = Command::Type::Sow;
+                c.building = id;
+                c.kind = UnitKind::Worker;
+                if (sim.command(player, c) == CommandResult::Ok) break;
+            }
+        }
+    }
+
     // Mix: mostly runners and shieldwalls, a brute now and then to anchor.
     for (const auto& [id, b] : sim.buildings()) {
         if (b.kind != BuildingKind::ToothField || b.owner != player || b.build_left > 0 || b.queue.size() >= 2) continue;
@@ -171,7 +192,7 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
     // A new wave forms once enough units stand at home.
     std::vector<uint32_t> fresh;
     for (const auto& [id, u] : sim.units())
-        if (u.owner == player && !dispatched_.count(id)) fresh.push_back(id);
+        if (u.owner == player && u.kind != UnitKind::Worker && !dispatched_.count(id)) fresh.push_back(id);
     if (int(fresh.size()) < style_.wave_size) return;
 
     Wave w;

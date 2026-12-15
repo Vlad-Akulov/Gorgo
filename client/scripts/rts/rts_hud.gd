@@ -7,6 +7,7 @@ const SOW := [
 	{"kind": 1, "name": "Runner", "cost": 15, "key": "1"},
 	{"kind": 2, "name": "Shieldwall", "cost": 30, "key": "2"},
 	{"kind": 3, "name": "Brute", "cost": 60, "key": "3"},
+	{"kind": 4, "name": "Worker", "cost": 12, "key": "4"},
 ]
 
 var view
@@ -72,7 +73,7 @@ func _ready() -> void:
 	toast_label.add_theme_constant_override("outline_size", 6)
 	add_child(toast_label)
 
-	goal_label = _label("Spend Bronze on units at your tooth fields (buttons below, or keys 1 / 2 / 3). Hold the mines for income. Hunt the Spartan hero and his Standards: that is how Thebes scores Kleos.", 18, Color(1, 0.95, 0.75))
+	goal_label = _label("Spend Bronze on units at your tooth fields (buttons below, or keys 1 / 2 / 3 / 4). Bronze comes from WORKERS (key 4) standing at your mines, up to 3 per mine: they walk there by themselves. Hunt the Spartan hero and his Standards: that is how Thebes scores Kleos.", 18, Color(1, 0.95, 0.75))
 	goal_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	goal_label.position = Vector2(-420, 56)
 	goal_label.custom_minimum_size = Vector2(840, 0)
@@ -193,10 +194,10 @@ func _process(dt: float) -> void:
 	var counts = view.selection_counts()
 	var total := 0
 	var parts := []
-	for k in [1, 2, 3]:
+	for k in [1, 2, 3, 4]:
 		if counts.get(k, 0) > 0:
 			total += counts[k]
-			parts.append("%d %s" % [counts[k], ["", "Runner", "Shieldwall", "Brute"][k]])
+			parts.append("%d %s" % [counts[k], ["", "Runner", "Shieldwall", "Brute", "Worker"][k]])
 	info_label.text = ("Selected: " + ", ".join(parts)) if total > 0 else "No units selected: drag a box around units to select them"
 	if view.attack_armed:
 		info_label.text += "   [attack-move: click a target]"
@@ -236,7 +237,7 @@ func _process(dt: float) -> void:
 	elif queued >= 4:
 		sow_hint.text = "Queue full: wait for a unit to finish, or select another tooth field."
 	elif bronze < 15:
-		sow_hint.text = "Waiting for Bronze: the cheapest unit (Runner) costs 15."
+		sow_hint.text = "Waiting for Bronze: the cheapest unit (Worker) costs 12."
 	else:
 		sow_hint.text = "Sow units from this tooth field: click a button, or press 1 / 2 / 3. Click another tooth field to sow from that one."
 	build_button.disabled = not view.can_afford_build()

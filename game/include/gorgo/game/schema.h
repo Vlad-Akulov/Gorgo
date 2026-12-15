@@ -5,7 +5,7 @@
 // whole turns divided into 256 (heading) or 65536 (yaw) steps.
 //
 // Entity names for the asset stream (docs/prototype.md):
-//   Unit kind 1 theban_runner, 2 theban_shieldwall, 3 theban_brute
+//   Unit kind 1 theban_runner, 2 theban_shieldwall, 3 theban_brute, 4 theban_sower (worker)
 //   Building kind 1 lambda_standard, 2 tooth_field
 //   Hero: spartan_hero.   Node: bronze_mine.
 #pragma once
@@ -32,7 +32,7 @@ inline constexpr uint8_t kTypeMatch = 6;   // public score and clock
 inline constexpr uint8_t kTypeAttackFx = 8; // a monster's special attack in flight or just landed, see AttackFxState
 inline constexpr uint8_t kTypeMonster = 7; // a roaming neutral monster (world/wander), see monsters.h
 
-enum class UnitKind : uint8_t { Runner = 1, Shieldwall = 2, Brute = 3 };
+enum class UnitKind : uint8_t { Runner = 1, Shieldwall = 2, Brute = 3, Worker = 4 };
 enum class BuildingKind : uint8_t { Standard = 1, ToothField = 2 };
 
 inline constexpr size_t kUnitStateSize = 16;

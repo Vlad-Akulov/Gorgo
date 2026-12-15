@@ -203,8 +203,10 @@ struct PocketRig {
         thebes->send_command(sow);
         run(4.0);
         Sim& sim = server->sim_for_tests();
-        CHECK(!sim.units().empty());
-        const uint32_t id = sim.units().begin()->first;
+        uint32_t id = 0;  // the bot may have raised workers first; take the runner
+        for (const auto& [uid, u] : sim.units())
+            if (u.kind == UnitKind::Runner) id = uid;
+        CHECK(id != 0);
         CHECK(sim.teleport_unit(id, pos));
         return id;
     }

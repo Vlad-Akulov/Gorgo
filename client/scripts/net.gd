@@ -289,7 +289,7 @@ class FakeWorld:
 		units.clear()
 		for i in 9:
 			var kind := 1 if i < 5 else (2 if i < 8 else 3)
-			units.append({"id": 10 + i, "pos": hero.lerp(thebes_start, 0.35) + Vector2((i % 3) * 3.0 - 3.0, (i / 3) * 3.0), "hp": [40, 200, 400][kind - 1], "kind": kind, "phase": i * 0.7})
+			units.append({"id": 10 + i, "pos": hero.lerp(thebes_start, 0.35) + Vector2((i % 3) * 3.0 - 3.0, (i / 3) * 3.0), "hp": [40, 200, 400, 40][kind - 1], "kind": kind, "phase": i * 0.7})
 
 	func on_input(m: Dictionary) -> void:
 		mx = int(m["mx"])
@@ -309,14 +309,14 @@ class FakeWorld:
 			extra_fields.append({"id": next_id, "pos": Vector2(float(m["x"]), float(m["y"])), "built": 0.0})
 			next_id += 1
 		elif ty == "sow":
-			var kind := clampi(int(m.get("kind", 1)), 1, 3)
-			var cost: int = [15, 30, 60][kind - 1]
+			var kind := clampi(int(m.get("kind", 1)), 1, 4)
+			var cost: int = [15, 30, 60, 12][kind - 1]
 			if units.size() >= POP_CAP:
 				return "population_cap"
 			if bronze < float(cost):
 				return "cannot_afford"
 			bronze -= float(cost)
-			units.append({"id": next_id, "pos": hero.lerp(thebes_start, 0.4) + Vector2(randf() * 6.0, randf() * 6.0), "hp": [40, 200, 400][kind - 1], "kind": kind, "phase": randf() * 3.0})
+			units.append({"id": next_id, "pos": hero.lerp(thebes_start, 0.4) + Vector2(randf() * 6.0, randf() * 6.0), "hp": [40, 200, 400, 40][kind - 1], "kind": kind, "phase": randf() * 3.0})
 			next_id += 1
 		return ""
 
@@ -362,7 +362,7 @@ class FakeWorld:
 				if units[hit].hp <= 0:
 					events.append({"type": 2, "a": units[hit].id, "b": 0, "x": units[hit].pos.x, "y": units[hit].pos.y, "dx": 0, "dy": 0, "value": units[hit].kind})
 					kleos_s += 1 if units[hit].kind == 1 else 2
-					units[hit].hp = [40, 200, 400][units[hit].kind - 1]
+					units[hit].hp = [40, 200, 400, 40][units[hit].kind - 1]
 					units[hit].pos = hero.lerp(thebes_start, 0.5) + Vector2(randf() * 20.0 - 10.0, 0)
 		if (buttons & 8) and not (prev_buttons & 8) and standards.size() < 2:
 			var id := next_id
@@ -375,7 +375,7 @@ class FakeWorld:
 		for u in units:
 			var d: Vector2 = hero - u.pos
 			if d.length() > 6.0:
-				u.pos += d.normalized() * [6.0, 3.5, 2.5][u.kind - 1] * dt * 0.5
+				u.pos += d.normalized() * [6.0, 3.5, 2.5, 3.0][u.kind - 1] * dt * 0.5
 			us.append([u.id, u.pos.x, u.pos.y, u.hp, atan2(d.y, d.x), u.kind, 4, 3, 1])
 		var bs: Array = [
 			[2, thebes_start.x - 8.0, thebes_start.y + 6.0, 500, 2, 2, 40, 0, 1, 2],

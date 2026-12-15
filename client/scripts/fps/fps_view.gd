@@ -426,7 +426,7 @@ func _build_hud() -> void:
 		_intro = IntroBanner.make("You are the Spartan. Win by earning Kleos.", [
 			"Run to a Theban mine (follow the gold arrow) and stand beside it for 4 s: strips it, +3 Kleos.",
 			"Press E to plant a Standard: it earns +1 Kleos every 5 s while it stands.",
-			"Javelin (left click) Runners and Brutes; bash (right click) Shieldwalls. Do not fight crowds.",
+			"Javelin (left click) Runners, Brutes and Workers (kill the Workers at their mines: that starves Thebes); bash (right click) Shieldwalls.",
 		])
 		add_child(_intro)
 	if _args.has("help"):
@@ -526,8 +526,8 @@ func _on_world() -> void:
 	for u in w.get("units", []):
 		var id := int(u[0])
 		var kind := int(u[5])
-		var e := _ensure(id, "unit%d" % kind, func() -> Node3D: return FpsModels.make(["theban_runner", "theban_shieldwall", "theban_brute"][clampi(kind - 1, 0, 2)], func() -> Node3D: return FpsModels.unit_placeholder(kind)))
-		e["max_hp"] = [40, 200, 400][clampi(kind - 1, 0, 2)]
+		var e := _ensure(id, "unit%d" % kind, func() -> Node3D: return FpsModels.make(["theban_runner", "theban_shieldwall", "theban_brute", "theban_sower"][clampi(kind - 1, 0, 3)], func() -> Node3D: return FpsModels.unit_placeholder(kind)))
+		e["max_hp"] = [40, 200, 400, 40][clampi(kind - 1, 0, 3)]
 		_set_target(e, Vector3(float(u[1]), 0, float(u[2])), float(u[4]), int(u[3]))
 		seen[id] = true
 	for b in w.get("buildings", []):
