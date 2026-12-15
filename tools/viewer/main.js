@@ -3,6 +3,13 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
 const manifest = window.GORGO_MANIFEST, blobs = window.GORGO_MODELS;
+let bin = null; // split mode: one models.bin plus window.GORGO_INDEX {entity: [offset, length]}
+async function modelBuffer(name) {
+  if (blobs) return b64(blobs[name]);
+  bin = bin || b64(await (await fetch("models.txt")).text()); // base64 text: hosts that only serve text files
+  const [o, l] = window.GORGO_INDEX[name];
+  return bin.slice(o, o + l);
+}
 const $ = (id) => document.getElementById(id);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(devicePixelRatio);
@@ -23,11 +30,11 @@ human.position.set(0, 0.9, 0); scene.add(human);
 let cur = null, curName = "", auto = true, wire = false, sizeLoaded;
 const loader = new GLTFLoader();
 function b64(s) { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; }
-function show(name) {
+async function show(name) {
   curName = name;
   document.querySelectorAll("#list button").forEach((x) => x.classList.toggle("on", x.dataset.n === name));
   const row = manifest.find((r) => r.entity === name);
-  loader.parse(b64(blobs[name]), "", (g) => {
+  loader.parse(await modelBuffer(name), "", (g) => {
     if (cur) scene.remove(cur);
     cur = g.scene; scene.add(cur);
     cur.traverse((o) => { if (o.isMesh) o.material.wireframe = wire; });

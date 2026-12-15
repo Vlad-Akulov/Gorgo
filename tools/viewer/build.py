@@ -1,18 +1,35 @@
 #!/usr/bin/env python3
 """Build a single-file 3D asset viewer: python3 tools/viewer/build.py [out.html]
 
+Single file (default) embeds every model, which can pass 16 MB. With --split DIR it writes
+DIR/index.html + DIR/models.txt (base64) (serve DIR over http, e.g. `python3 -m http.server`).
+
 Needs node + `npm i three esbuild` in a scratch dir given by $VIEWER_NODE (default /tmp/viewer).
 Embeds every assets/models/*.glb, so the output opens by double-click, no server needed.
 """
 import base64, json, os, subprocess, sys
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 node = os.environ.get("VIEWER_NODE", "/tmp/viewer")
-out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "gorgo_viewer.html")
+split = "--split" in sys.argv
+args = [a for a in sys.argv[1:] if a != "--split"]
+out = args[0] if args else (os.path.join(ROOT, "gorgo_viewer") if split else os.path.join(ROOT, "gorgo_viewer.html"))
 js = subprocess.run([os.path.join(node, "node_modules/.bin/esbuild"), os.path.join(ROOT, "tools/viewer/main.js"),
                      "--bundle", "--minify", "--format=iife"], capture_output=True, text=True, check=True,
                     env={**os.environ, "NODE_PATH": os.path.join(node, "node_modules")}).stdout
 manifest = json.load(open(os.path.join(ROOT, "assets/manifest.json")))
-models = {r["entity"]: base64.b64encode(open(os.path.join(ROOT, "assets", r["file"]), "rb").read()).decode() for r in manifest}
+raw = {r["entity"]: open(os.path.join(ROOT, "assets", r["file"]), "rb").read() for r in manifest}
+if split:
+    index, blob = {}, bytearray()
+    for k, v in raw.items():
+        index[k] = [len(blob), len(v)]
+        blob += v
+        blob += b"\0" * (-len(blob) % 4)
+    os.makedirs(out, exist_ok=True)
+    open(os.path.join(out, "models.txt"), "w").write(base64.b64encode(bytes(blob)).decode())
+    data_js = f"window.GORGO_MANIFEST={json.dumps(manifest)};window.GORGO_INDEX={json.dumps(index)};"
+else:
+    models = {k: base64.b64encode(v).decode() for k, v in raw.items()}
+    data_js = f"window.GORGO_MANIFEST={json.dumps(manifest)};window.GORGO_MODELS={json.dumps(models)};"
 page = f"""<!doctype html><meta charset=utf-8><title>Gorgo asset viewer</title>
 <style>html,body{{margin:0;height:100%;background:#1c211a;color:#dde;font:13px system-ui}}
 #app{{display:flex;height:100%}}#side{{width:230px;display:flex;flex-direction:column;border-right:1px solid #333}}
@@ -26,7 +43,9 @@ page = f"""<!doctype html><meta charset=utf-8><title>Gorgo asset viewer</title>
 <div id=app><div id=side><input id=q type=text placeholder="search ({len(manifest)} models)"><div id=list></div></div>
 <div id=view><div id=info></div><div id=bar><label><input id=auto type=checkbox checked> spin</label> <label><input id=wire type=checkbox> wireframe</label></div>
 <div id=hint>drag: orbit &middot; wheel: zoom &middot; arrows: next/prev &middot; white capsule = 1.8 m person &middot; model faces the camera at load (-Z)</div></div></div>
-<script>window.GORGO_MANIFEST={json.dumps(manifest)};window.GORGO_MODELS={json.dumps(models)};</script>
+<script>{data_js}</script>
 <script>{js}</script>"""
+if split:
+    out = os.path.join(out, "index.html")
 open(out, "w").write(page)
-print(out, round(len(page) / 1e6, 1), "MB")
+print(out, round(len(page) / 1e6, 1), "MB html")
