@@ -394,8 +394,13 @@ void GameServer::publish() {
         // Upgrades bought: Sparta reserved[0..2] = hero HP, javelin damage, javelin speed levels. Thebes reserved[4] =
         // bit0 Shieldwall drill, bit1 Brute drill, bits2-3 forced march level, bits4-5 bronze plates level.
         if (p->faction == Faction::Sparta) {
-            s.reserved[0] = p->upgrades[size_t(Item::HeroHp)], s.reserved[1] = p->upgrades[size_t(Item::JavelinDamage)], s.reserved[2] = p->upgrades[size_t(Item::JavelinSpeed)];
+            // Levels of items 1..9, 3 bits each, little endian across reserved[0..3]; reserved[4] = the merchants' discount percent.
+            uint32_t packed = 0;
+            for (int id = 1; id <= 9; ++id) packed |= uint32_t(std::min<int>(p->upgrades[size_t(id)], 7)) << (3 * (id - 1));
+            for (int b = 0; b < 4; ++b) s.reserved[b] = uint8_t(packed >> (8 * b));
+            s.reserved[4] = uint8_t(sim_->standing_pct(i));
         } else {
+            s.standards = uint8_t(sim_->standing_pct(i));  // a Theban has no Standards: the byte carries the merchants' discount percent
             s.reserved[4] = uint8_t((p->upgrades[size_t(Item::ShieldwallDrill)] ? 1 : 0) | (p->upgrades[size_t(Item::BruteDrill)] ? 2 : 0) |
                                     (std::min<int>(p->upgrades[size_t(Item::ForcedMarch)], 3) << 2) | (std::min<int>(p->upgrades[size_t(Item::BronzePlates)], 3) << 4));
         }

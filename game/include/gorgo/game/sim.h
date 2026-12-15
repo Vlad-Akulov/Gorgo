@@ -29,6 +29,8 @@ namespace gorgo::game {
 // Hero tuning that clients also need (cooldown display).
 inline constexpr float kJavelinPeriod = 0.75f;
 inline constexpr int kHeroBaseHp = 100;
+inline constexpr float kJavelinBaseRange = 45.0f;  // metres
+inline constexpr int kBashBaseDamage = 40;
 inline constexpr int kJavelinBaseDamage = 33;
 
 inline constexpr uint8_t kBtnFire = 1, kBtnJump = 2, kBtnBash = 4, kBtnPlant = 8;
@@ -193,6 +195,7 @@ struct Hero {
     float shield = 0;  // seconds of respawn protection left: cannot be hurt, units ignore the hero
     int deaths = 0;    // this match, for the diminishing reward
     float javelin_cd = 0, bash_cd = 0, dash_left = 0, plant_cd = 0, hurt = 0;
+    float since_hurt = 99.0f, regen_acc = 0;  // seconds since the last damage taken; health regained but not yet whole
     HeroInput input;           // the last input applied (held for buttons when none is waiting)
     std::deque<HeroInput> inputs;  // received, not yet applied: one is applied per tick
     uint32_t applied_seq = 0;  // seq of the last input applied to movement
@@ -228,6 +231,7 @@ struct Player {
     std::string name;
     bool bot = false;
     double bronze = 0;
+    double spent = 0;                   // paid across the merchants' counter: earns the standing discount
     double drachma = 0;                 // Spartan money (shrines, kills), spent at the shop
     uint8_t upgrades[kItemSlots] = {};  // levels bought, indexed by Item
     uint32_t hero = 0;  // Spartan players
@@ -326,6 +330,14 @@ public:
     int hero_max_hp(uint8_t player) const;
     int javelin_damage(uint8_t player) const;
     float javelin_period(uint8_t player) const;
+    float javelin_range(uint8_t player) const;
+    int armor_pct(uint8_t player) const;
+    float regen_per_s(uint8_t player) const;
+    int bash_damage(uint8_t player) const;
+    float respawn_mult(uint8_t player) const;
+    double spartan_income(uint8_t player, int base) const;  // Drachma a Spartan earns from `base`, Merchant's eye applied
+    int standing_pct(uint8_t player) const;                 // discount at the merchants for what the player has spent
+    int item_price(uint8_t player, const ItemInfo& item, int level) const;
     float unit_speed_mult(uint8_t player) const;
     int unit_hp_bonus(uint8_t player, UnitKind kind) const;
     const std::map<uint32_t, Shrine>& shrines() const { return shrines_; }
@@ -368,7 +380,7 @@ private:
     void tick_match(float dt);
     void damage_unit(Unit& u, int amount, uint8_t attacker_player);
     void damage_building(Building& b, int amount, uint8_t attacker_player);
-    void damage_hero(Hero& h, int amount, int kleos_pct = 100);
+    void damage_hero(Hero& h, int amount, int kleos_pct = 100, bool armored = true);
     void add_kleos(Faction f, int amount);
     void emit(Event e) { events_.push_back(e); }
     void follow_path(Unit& u, float speed, float dt);

@@ -487,6 +487,7 @@ func _on_world(w) -> void:
 
 # Plain markers for the neutral shop (pink pillar) and the shrines (green rings).
 var _trade_marks := {}
+var _town: Node3D  # the merchants' trading post at the shop spot
 
 func _trade_mark(key: String, color: Color, radius: float, height: float, pos: Vector2) -> void:
 	if not _trade_marks.has(key):
@@ -504,8 +505,10 @@ func _trade_mark(key: String, color: Color, radius: float, height: float, pos: V
 
 func _update_trade_marks(w: Dictionary) -> void:
 	var shop = w.get("shop", null)
-	if shop is Dictionary:
-		_trade_mark("shop", Color(1.0, 0.5, 0.85), 1.2, 6.0, Vector2(float(shop.get("x", 0)), float(shop.get("y", 0))))
+	if shop is Dictionary and _town == null:
+		_town = MerchantTown.new()
+		add_child(_town)
+		_town.position = Vector3(float(shop.get("x", 0)), 0, float(shop.get("y", 0)))
 	for o in w.get("objectives", []):
 		var at := Vector2(float(o[2]), float(o[3]))
 		var key := "obj%d" % int(o[0])

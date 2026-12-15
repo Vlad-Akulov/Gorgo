@@ -144,11 +144,75 @@ TEST(trade_the_spartan_buys_upgrades_with_drachma_at_the_shop) {
     CHECK(r.buy(r.sp, Item::JavelinSpeed) == CommandResult::Ok);
     CHECK_EQ(r.sim.javelin_damage(r.sp), kJavelinBaseDamage + r.sim.config().trade.javelin_damage_per_level);
     CHECK(r.sim.javelin_period(r.sp) < kJavelinPeriod);
-    CHECK(r.buy(r.sp, Item::HeroHp) == CommandResult::Ok);
-    CHECK(r.buy(r.sp, Item::HeroHp) == CommandResult::Ok);
-    CHECK(r.buy(r.sp, Item::HeroHp) == CommandResult::Invalid);  // three levels
-    CHECK(r.sim.shop().till > 0);                                 // what they paid is in the till
+    CHECK(r.sim.shop().till > 0);  // what they paid is in the till
     CHECK(r.sim.player(r.sp)->drachma < 500);
+}
+
+TEST(trade_later_tiers_go_on_sale_in_later_seasons_and_cost_more) {
+    Rig r;
+    Player& p = *const_cast<Player*>(r.sim.player(r.sp));
+    CHECK(r.sim.teleport_hero(r.hero, r.shop()));
+    p.drachma = 5000;
+    CHECK(r.buy(r.sp, Item::HeroHp) == CommandResult::Ok);
+    CHECK(r.buy(r.sp, Item::HeroHp) == CommandResult::Ok);
+    CHECK(r.buy(r.sp, Item::HeroHp) == CommandResult::Locked);  // tier 3 needs season 2
+    CHECK(r.buy(r.sp, Item::Armor) == CommandResult::Ok);
+    CHECK(r.buy(r.sp, Item::Armor) == CommandResult::Locked);   // tier 2 of armor needs season 2
+    run(r.sim, 21);
+    CHECK_EQ(r.sim.season(), 2);
+    CHECK(r.buy(r.sp, Item::HeroHp) == CommandResult::Ok);
+    CHECK(r.buy(r.sp, Item::HeroHp) == CommandResult::Locked);  // tier 4: season 3
+    run(r.sim, 20);
+    CHECK(r.sim.teleport_hero(r.hero, r.shop()));
+    CHECK(r.buy(r.sp, Item::HeroHp) == CommandResult::Ok);
+    run(r.sim, 20);
+    CHECK(r.sim.teleport_hero(r.hero, r.shop()));
+    CHECK(r.buy(r.sp, Item::HeroHp) == CommandResult::Ok);
+    CHECK_EQ(r.sim.upgrade_level(r.sp, Item::HeroHp), 5);
+    CHECK(r.buy(r.sp, Item::HeroHp) == CommandResult::Invalid);  // five levels
+    CHECK(item_info(uint32_t(Item::HeroHp))->cost[4] > item_info(uint32_t(Item::HeroHp))->cost[0]);
+}
+
+TEST(trade_armor_regen_range_bash_and_respawn_upgrades_change_the_hero) {
+    Rig r;
+    Player& p = *const_cast<Player*>(r.sim.player(r.sp));
+    CHECK(r.sim.teleport_hero(r.hero, r.shop()));
+    p.drachma = 5000;
+    const TradeConfig& t = r.sim.config().trade;
+    for (Item i : {Item::Armor, Item::Regen, Item::BashPower, Item::JavelinRange, Item::Respawn}) CHECK(r.buy(r.sp, i) == CommandResult::Ok);
+    CHECK_EQ(r.sim.armor_pct(r.sp), t.armor_pct_per_level);
+    CHECK_EQ(r.sim.bash_damage(r.sp), kBashBaseDamage * (100 + t.bash_pct_per_level) / 100);
+    CHECK(r.sim.javelin_range(r.sp) > kJavelinBaseRange);
+    CHECK(r.sim.respawn_mult(r.sp) < 1.0f);
+    // Armor shaves damage taken; a hit never rounds down to nothing.
+    const int hp0 = r.sim.heroes().at(r.hero).hp;
+    r.sim.damage_hero_for_tests(r.hero, 50);
+    CHECK_EQ(r.sim.heroes().at(r.hero).hp, hp0 - 50 * (100 - t.armor_pct_per_level) / 100);
+    // Health comes back only after a quiet spell.
+    const int hurt_hp = r.sim.heroes().at(r.hero).hp;
+    run(r.sim, t.regen_delay_s - 1.0f);
+    CHECK_EQ(r.sim.heroes().at(r.hero).hp, hurt_hp);
+    run(r.sim, 6.0);
+    CHECK(r.sim.heroes().at(r.hero).hp > hurt_hp);
+}
+
+TEST(trade_merchants_eye_pays_more_and_standing_lowers_prices) {
+    Rig r;
+    Player& p = *const_cast<Player*>(r.sim.player(r.sp));
+    CHECK(r.sim.teleport_hero(r.hero, r.shop()));
+    p.drachma = 5000;
+    run(r.sim, 21);  // season 2: Merchant's eye goes on sale
+    CHECK(r.sim.teleport_hero(r.hero, r.shop()));
+    CHECK(r.buy(r.sp, Item::Spoils) == CommandResult::Ok);
+    CHECK_EQ(r.sim.spartan_income(r.sp, 30), 30.0 * (100 + r.sim.config().trade.spoils_pct_per_level) / 100.0);
+    // Standing: what has been paid lowers later prices, up to a cap.
+    CHECK_EQ(r.sim.standing_pct(r.sp), int(p.spent / r.sim.config().trade.standing_spend_per_pct));
+    p.spent = 1.0e6;
+    CHECK_EQ(r.sim.standing_pct(r.sp), r.sim.config().trade.standing_max_pct);
+    const double before = p.drachma;
+    CHECK(r.buy(r.sp, Item::JavelinDamage) == CommandResult::Ok);
+    const ItemInfo* info = item_info(uint32_t(Item::JavelinDamage));
+    CHECK_EQ(int(before - p.drachma), info->cost[0] * (100 - r.sim.config().trade.standing_max_pct) / 100);
 }
 
 TEST(trade_theban_upgrades_change_the_units_sown_afterwards) {

@@ -28,13 +28,6 @@ var sow_buttons := {}
 var build_button: Button
 var shop_label: Label
 var shop_buttons := {}
-# Shop items for Thebes (ids and prices match game/src/trade.cpp; tune there).
-const SHOP_ITEMS := [
-	{"id": 11, "name": "Shield drill", "lvl": "shield_drill", "max": 1, "cost": [150]},
-	{"id": 12, "name": "Brute drill", "lvl": "brute_drill", "max": 1, "cost": [250]},
-	{"id": 13, "name": "Forced march", "lvl": "march_lvl", "max": 3, "cost": [120, 180, 260]},
-	{"id": 14, "name": "Bronze plates", "lvl": "plates_lvl", "max": 3, "cost": [150, 220, 300]},
-]
 var minimap
 var box_layer: Control
 var _toast_time := 0.0
@@ -145,7 +138,7 @@ func _ready() -> void:
 	col.add_child(shop_label)
 	var srow := HBoxContainer.new()
 	col.add_child(srow)
-	for it in SHOP_ITEMS:
+	for it in ShopItems.THEBES:
 		var sb := Button.new()
 		sb.text = it.name
 		sb.custom_minimum_size = Vector2(100, 36)
@@ -280,7 +273,7 @@ func _update_shop(me: Dictionary, bronze: int) -> void:
 		return
 	var season := int(shop.get("season", 1))
 	var near: bool = view.unit_near_shop()
-	var head := "SEASON %d%s. " % [season, " (build-up: Shieldwalls and Brutes need their drill)" if season <= 2 else ""]
+	var head := "%s. Standing %d%% off. SEASON %d%s. " % [ShopItems.MERCHANTS, int(me.get("standing", 0)), season, " (build-up: Shieldwalls and Brutes need their drill)" if season <= 2 else ""]
 	if not bool(shop.get("open", true)):
 		head += "The shop is closed (looted)."
 	elif near:
@@ -288,12 +281,18 @@ func _update_shop(me: Dictionary, bronze: int) -> void:
 	else:
 		head += "Send a unit to the shop (G) to buy upgrades."
 	shop_label.text = head
-	for it in SHOP_ITEMS:
+	var season_now := season
+	var standing := int(me.get("standing", 0))
+	for it in ShopItems.THEBES:
 		var lv := int(me.get(it.lvl, 0))
 		var b: Button = shop_buttons[it.id]
-		if lv >= it.max:
+		if lv >= it.cost.size():
 			b.text = "%s MAX" % it.name
 			b.disabled = true
+		elif season_now < int(it.season[lv]):
+			b.text = "%s (season %d)" % [it.name, int(it.season[lv])]
+			b.disabled = true
 		else:
-			b.text = "%s %d" % [it.name, it.cost[lv]]
-			b.disabled = not near or bronze < it.cost[lv] or not bool(shop.get("open", true))
+			var p := ShopItems.price(it, lv, standing)
+			b.text = "%s %d" % [it.name, p]
+			b.disabled = not near or bronze < p or not bool(shop.get("open", true))

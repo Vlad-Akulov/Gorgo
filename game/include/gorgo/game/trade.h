@@ -40,6 +40,17 @@ struct TradeConfig {
     int javelin_cooldown_cut_pct = 8;  // per level
     int unit_speed_pct_per_level = 5;
     int unit_hp_pct_per_level = 15;
+    // The deeper Spartan tree (per level).
+    int armor_pct_per_level = 6;       // hero damage taken, except tower bolts (they punch through)
+    float regen_per_level = 1.0f;      // hp per second after `regen_delay_s` without being hurt
+    float regen_delay_s = 4.0f;
+    int bash_pct_per_level = 25;       // bash (ram) damage to units
+    int spoils_pct_per_level = 10;     // more Drachma from shrines, beasts, the relic, the riddle and kills
+    int respawn_cut_pct_per_level = 15;
+    float range_per_level = 6.0f;      // metres of javelin range
+    // The merchants' standing: every `standing_spend_per_pct` paid across their counter takes 1% off later prices, up to the cap.
+    int standing_spend_per_pct = 40;
+    int standing_max_pct = 15;
     // Overrides for tests and maps: where the shrines and the shop stand. Empty = derived from the map.
     std::vector<Vec2> shrine_spots;
     bool has_shop_spot = false;
@@ -55,14 +66,23 @@ enum class Item : uint8_t {
     BruteDrill = 12,      // Thebes
     ForcedMarch = 13,     // Thebes, 3 levels: unit speed
     BronzePlates = 14,    // Thebes, 3 levels: unit HP (for units sown afterwards)
+    // The rest of the Spartan tree (Drachma; a level can be gated to a season, see item_info)
+    Armor = 4,            // 4 levels: less damage from everything but towers
+    Regen = 5,            // 3: health comes back when not hurt
+    BashPower = 6,        // 3: the ram hits harder
+    Spoils = 7,           // 3: more Drachma from every source
+    Respawn = 8,          // 3: back on the field sooner
+    JavelinRange = 9,     // 3: longer throw
 };
 inline constexpr size_t kItemSlots = 16;
+inline constexpr int kMaxItemLevels = 5;
 
 struct ItemInfo {
     Item id;
     Faction buyer;
     int max_level;
-    int cost[3];  // per level, Drachma for Sparta and Bronze for Thebes
+    int cost[kMaxItemLevels];         // per level, Drachma for Sparta and Bronze for Thebes (before the standing discount)
+    int min_season[kMaxItemLevels];   // the season in which each level goes on sale (later tiers are pricier and come later)
     const char* name;
 };
 // nullptr for an unknown id.
