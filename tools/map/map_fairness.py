@@ -10,8 +10,85 @@ LIMIT = 0.12
 FOOT_COST = {0: None, 1: None, 2: 1.0, 3: 1.0, 4: 1.3, 5: 1.6, 6: 3.0}
 
 
+_S2 = math.sqrt(2)
+_INF = math.inf
+
+
+def pad_grid(w, h, rows):
+    """Flat cost list with a one-tile blocked (None) border, so neighbour lookups need no bounds checks.
+
+    rows: iterable of h sequences of w costs (None = blocked). Index of tile (x, y) is (y + 1) * (w + 2) + x + 1.
+    """
+    pw = w + 2
+    g = [None] * pw
+    for row in rows:
+        g.append(None)
+        g.extend(row)
+        g.append(None)
+    g.extend([None] * pw)
+    return g
+
+
+def dijkstra_flat(w, h, grid, sources, targets=None):
+    """8-neighbour shortest path over a padded flat grid (see pad_grid); corner cutting is not allowed.
+
+    sources / targets are padded indices. Returns a flat padded dist list (inf = unreached). With targets,
+    the search stops once every target is settled, so only the target entries (and settled tiles) are final.
+    Same float arithmetic as the reference version, so settled distances are bit-identical.
+    """
+    pw = w + 2
+    dist = [_INF] * len(grid)
+    pq = []
+    for s in sources:
+        dist[s] = 0.0
+        pq.append((0.0, s))
+    heapq.heapify(pq)
+    pop, push = heapq.heappop, heapq.heappush
+    ortho = (-1, 1, -pw, pw)
+    diag = ((-pw - 1, -1, -pw), (-pw + 1, 1, -pw), (pw - 1, -1, pw), (pw + 1, 1, pw))
+    left = len(set(targets)) if targets is not None else -1
+    tset = set(targets) if targets is not None else ()
+    while pq:
+        d, i = pop(pq)
+        if d > dist[i]:
+            continue
+        if left >= 0 and i in tset:
+            tset.discard(i)
+            left -= 1
+            if not left:
+                break
+        for o in ortho:
+            n = i + o
+            c = grid[n]
+            if c is not None:
+                nd = d + c
+                if nd < dist[n]:
+                    dist[n] = nd
+                    push(pq, (nd, n))
+        for o, a, b in diag:
+            n = i + o
+            c = grid[n]
+            if c is not None and grid[i + a] is not None and grid[i + b] is not None:
+                nd = d + c * _S2
+                if nd < dist[n]:
+                    dist[n] = nd
+                    push(pq, (nd, n))
+    return dist
+
+
 def dijkstra(w, h, cost, sources):
-    """8-neighbour shortest path; cost(x,y) is None for blocked. Corner cutting is not allowed."""
+    """8-neighbour shortest path; cost(x,y) is None for blocked. Corner cutting is not allowed.
+
+    Returns dist[y][x] (inf = unreached). Thin wrapper over dijkstra_flat.
+    """
+    grid = pad_grid(w, h, ([cost(x, y) for x in range(w)] for y in range(h)))
+    pw = w + 2
+    dist = dijkstra_flat(w, h, grid, [(y + 1) * pw + x + 1 for (x, y) in sources])
+    return [dist[(y + 1) * pw + 1:(y + 1) * pw + 1 + w] for y in range(h)]
+
+
+def dijkstra_reference(w, h, cost, sources):
+    """Original straightforward implementation, kept as the oracle for test_fairness.py."""
     dist = [[math.inf] * w for _ in range(h)]
     pq = []
     for (x, y) in sources:
@@ -57,19 +134,25 @@ def fairness(m, terr):
 
     def tile(p):
         return int(p[0] / tm), int(p[1] / tm)
-    grid = [[FOOT_COST[terr[y * w + x]] for x in range(w)] for y in range(h)]
+    pw = w + 2
+    cost_of = [FOOT_COST.get(i) for i in range(256)]
+    grid = pad_grid(w, h, ([cost_of[t] for t in terr[y * w:(y + 1) * w]] for y in range(h)))
     cen = {f: tile(homes[f]["capital"]) for f in fs}
-    dist = {f: dijkstra(w, h, lambda x, y: grid[y][x], [cen[f]]) for f in fs}
 
-    reach = all(dist[fs[0]][cen[g][1]][cen[g][0]] < math.inf for g in fs[1:])
+    def pidx(t):
+        return (t[1] + 1) * pw + t[0] + 1
+    rc = {r["id"]: pidx(tile(r["center"])) for r in land}
+    targets = [pidx(cen[g]) for g in fs] + list(rc.values())
+    # one search per home, stopping once every capital and region centre has been settled
+    dist = {f: dijkstra_flat(w, h, grid, [pidx(cen[f])], targets) for f in fs}
+
+    reach = all(dist[fs[0]][pidx(cen[g])] < math.inf for g in fs[1:])
     for r in land:
-        x, y = tile(r["center"])
-        if not all(dist[f][y][x] < math.inf for f in fs):
+        if not all(dist[f][rc[r["id"]]] < math.inf for f in fs):
             reach = False
 
     def at(f, rid):
-        x, y = tile(regions[rid]["center"])
-        return dist[f][y][x]
+        return dist[f][pidx(tile(regions[rid]["center"]))]
     mtn = [r["id"] for r in land if r["kind"] == "mountain"]
     pol = [r["id"] for r in land if r["kind"] == "neutral_polis"]
     v = {}
