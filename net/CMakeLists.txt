@@ -6,6 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(GORGO_NET_TESTS "Build gorgo_net tests" ON)
+option(GORGO_NET_BENCH "Build the server load benchmark" ON)
 option(GORGO_NET_SANITIZE "Build with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 option(GORGO_NET_WERROR "Treat warnings as errors" OFF)
 
@@ -55,4 +56,9 @@ if(GORGO_NET_TESTS)
     )
     target_link_libraries(gorgo_net_tests PRIVATE gorgo_net)
     add_test(NAME gorgo_net_tests COMMAND gorgo_net_tests)
+endif()
+
+if(GORGO_NET_BENCH)
+    add_executable(gorgo_net_bench bench/bench_server.cpp)
+    target_link_libraries(gorgo_net_bench PRIVATE gorgo_net)
 endif()

@@ -84,8 +84,10 @@ TEST(fuzz_mutated_real_traffic_into_server_and_client) {
         for (auto& c : sim.clients) {
             c.client->send(0, std::vector<uint8_t>(1 + rng.next() % 40, uint8_t(round)));
             c.client->send(2, std::vector<uint8_t>(8, 1));
+            if (round % 25 == 0) c.client->send(0, std::vector<uint8_t>(3500, uint8_t(round)));  // fragments
         }
         sim.server->send(0, 0, std::vector<uint8_t>(16, 2));
+        if (round % 25 == 0) sim.server->send(0, 0, std::vector<uint8_t>(3500, uint8_t(round)));
         sim.server->send(1, 1, std::vector<uint8_t>(16, 3));
 
         // Copy what is about to reach the server and the victim, mutate it,

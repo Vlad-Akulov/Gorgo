@@ -12,7 +12,13 @@ double interval_for(double rate) { return 1.0 / std::clamp(rate, kMinSendRate, k
 }  // namespace
 
 Client::Client(Transport& transport, const ClientConfig& config)
-    : transport_(transport), config_(config), send_interval_(interval_for(config.send_rate)) {}
+    : transport_(transport), config_(config), send_interval_(interval_for(config.send_rate)) {
+    config_.connection.validate();
+}
+
+void Client::set_bandwidth(double bytes_per_second) {
+    if (connection_) connection_->set_max_bytes_per_second(bytes_per_second);
+}
 
 void Client::connect(const Address& server, double now) {
     if (state_ != State::Disconnected) close(DisconnectReason::LocalRequest, true);
