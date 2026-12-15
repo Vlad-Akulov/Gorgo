@@ -1,0 +1,132 @@
+extends Node3D
+## Demo: loads a map, shows terrain + overlay, orbit camera.
+## Controls: left-drag orbit, wheel zoom, right/middle-drag or WASD pan,
+## 1 = proto0, 2 = crete_proto, O toggle overlay, H toggle height x4.
+## CLI (after --): --map=<path to proto0.json or map.json>  --shot=<out.png> (then quits)
+
+const MAPS := {
+	KEY_1: "../../maps/proto0.json",
+	KEY_2: "../../maps/crete_proto/map.json",
+}
+
+var data: MapData
+var terrain_node: Node3D
+var overlay_node: Node3D
+var cam: Camera3D
+var target := Vector3.ZERO
+var yaw := 0.6
+var pitch := -0.9
+var dist := 300.0
+var exaggeration := 1.0
+var shot_path := ""
+var label: Label
+
+
+static func resolve(rel: String) -> String:
+	if rel.is_absolute_path():
+		return rel
+	return ProjectSettings.globalize_path("res://").path_join(rel).simplify_path()
+
+
+func _ready() -> void:
+	var path := MAPS[KEY_2]
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--map="):
+			path = a.substr(6)
+		elif a.begins_with("--shot="):
+			shot_path = a.substr(7)
+	var env := WorldEnvironment.new()
+	var e := Environment.new()
+	e.background_mode = Environment.BG_COLOR
+	e.background_color = Color(0.55, 0.7, 0.9)
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color(0.7, 0.7, 0.75)
+	env.environment = e
+	add_child(env)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-55, -30, 0)
+	add_child(sun)
+	cam = Camera3D.new()
+	cam.near = 2.0
+	cam.far = 20000.0
+	add_child(cam)
+	var layer := CanvasLayer.new()
+	label = Label.new()
+	label.position = Vector2(8, 8)
+	layer.add_child(label)
+	add_child(layer)
+	_load(path)
+	if shot_path != "":
+		await get_tree().process_frame
+		await get_tree().process_frame
+		await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png(shot_path)
+		get_tree().quit()
+
+
+func _load(path: String) -> void:
+	if terrain_node:
+		terrain_node.queue_free()
+	if overlay_node:
+		overlay_node.queue_free()
+	data = MapData.load_file(resolve(path))
+	if not data.ok():
+		label.text = "LOAD FAILED:\n" + "\n".join(data.errors)
+		push_error(label.text)
+		return
+	terrain_node = MapMesh.build_node(data, exaggeration)
+	add_child(terrain_node)
+	overlay_node = MapOverlay.build(data)
+	add_child(overlay_node)
+	var s := data.size_m()
+	target = Vector3(s.x * 0.5, 0, s.y * 0.5)
+	dist = maxf(s.x, s.y) * 0.65
+	label.text = "%s  %dx%d tiles of %s m  (%s)\n1/2 switch map, O overlay, H height x4, drag to orbit" % [
+		data.map_name, data.width, data.height, data.tile_m, data.format_kind]
+	_update_cam()
+
+
+func _update_cam() -> void:
+	var dir := Vector3(cos(pitch) * sin(yaw), -sin(pitch), cos(pitch) * cos(yaw))
+	cam.position = target + dir * dist
+	cam.look_at(target, Vector3.UP)
+
+
+func _unhandled_input(ev: InputEvent) -> void:
+	if ev is InputEventMouseMotion:
+		var mm := ev as InputEventMouseMotion
+		if mm.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			yaw -= mm.relative.x * 0.005
+			pitch = clampf(pitch - mm.relative.y * 0.005, -1.5, -0.05)
+		elif mm.button_mask & (MOUSE_BUTTON_MASK_RIGHT | MOUSE_BUTTON_MASK_MIDDLE):
+			var right := cam.global_transform.basis.x
+			var fwd := Vector3(-sin(yaw), 0, -cos(yaw))
+			target += (-right * mm.relative.x + fwd * mm.relative.y) * dist * 0.002
+		_update_cam()
+	elif ev is InputEventMouseButton and ev.pressed:
+		if ev.button_index == MOUSE_BUTTON_WHEEL_UP:
+			dist *= 0.9
+		elif ev.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			dist *= 1.1
+		_update_cam()
+	elif ev is InputEventKey and ev.pressed and not ev.echo:
+		if MAPS.has(ev.keycode):
+			_load(MAPS[ev.keycode])
+		elif ev.keycode == KEY_O and overlay_node:
+			overlay_node.visible = not overlay_node.visible
+		elif ev.keycode == KEY_H:
+			exaggeration = 4.0 if exaggeration == 1.0 else 1.0
+			_load(data.source_path)
+
+
+func _process(delta: float) -> void:
+	var v := Vector3.ZERO
+	var fwd := Vector3(-sin(yaw), 0, -cos(yaw))
+	var right := Vector3(fwd.z * -1.0, 0, fwd.x)
+	if Input.is_key_pressed(KEY_W): v += fwd
+	if Input.is_key_pressed(KEY_S): v -= fwd
+	if Input.is_key_pressed(KEY_D): v += right
+	if Input.is_key_pressed(KEY_A): v -= right
+	if v != Vector3.ZERO:
+		target += v.normalized() * dist * 0.5 * delta
+		_update_cam()
