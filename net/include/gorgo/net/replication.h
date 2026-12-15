@@ -129,6 +129,10 @@ public:
     // Creates an entity. `initial` must be exactly the type's size. Returns
     // nullopt for an unknown type, a wrong size, or a full world.
     std::optional<EntityId> spawn(uint8_t type, std::span<const uint8_t> initial, uint32_t tag = 0);
+    // Like spawn, but with an id the caller chose, for a simulation that
+    // numbers its own objects. Ids must keep increasing: it fails if `id` is
+    // not greater than every id used so far, since ids are never reused.
+    std::optional<EntityId> spawn_as(EntityId id, uint8_t type, std::span<const uint8_t> initial, uint32_t tag = 0);
     bool destroy(EntityId id);
     // The entity's state, to be changed in place. Empty if there is no such entity.
     std::span<uint8_t> state(EntityId id);

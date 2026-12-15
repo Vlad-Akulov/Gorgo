@@ -1,0 +1,131 @@
+// What the server replicates: the entity types and the layout of their state.
+//
+// All positions are signed 32 bit centimetres from the map's top-left corner,
+// so there is no floating point to disagree about between machines. Angles are
+// whole turns divided into 256 (heading) or 65536 (yaw) steps.
+//
+// Entity names for the asset stream (docs/prototype.md):
+//   Unit kind 1 theban_runner, 2 theban_shieldwall, 3 theban_brute
+//   Building kind 1 lambda_standard, 2 tooth_field
+//   Hero: spartan_hero.   Node: bronze_mine.
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <span>
+
+#include "gorgo/net/replication.h"
+
+namespace gorgo::game {
+
+enum class Faction : uint8_t { None = 0, Sparta = 1, Thebes = 2 };
+const char* to_string(Faction f);
+
+// Replication entity types.
+inline constexpr uint8_t kTypeUnit = 1;
+inline constexpr uint8_t kTypeHero = 2;
+inline constexpr uint8_t kTypeBuilding = 3;
+inline constexpr uint8_t kTypeNode = 4;
+inline constexpr uint8_t kTypePlayer = 5;  // private: only its owner receives it
+inline constexpr uint8_t kTypeMatch = 6;   // public score and clock
+
+enum class UnitKind : uint8_t { Runner = 1, Shieldwall = 2, Brute = 3 };
+enum class BuildingKind : uint8_t { Standard = 1, ToothField = 2 };
+
+inline constexpr size_t kUnitStateSize = 16;
+inline constexpr size_t kHeroStateSize = 24;
+inline constexpr size_t kBuildingStateSize = 16;
+inline constexpr size_t kNodeStateSize = 8;
+inline constexpr size_t kPlayerStateSize = 16;
+inline constexpr size_t kMatchStateSize = 16;
+
+// Flag bits shared by units, heroes and buildings.
+inline constexpr uint8_t kFlagHurt = 0x01;      // took damage very recently (flash)
+inline constexpr uint8_t kFlagAttacking = 0x02; // mid attack
+inline constexpr uint8_t kFlagMoving = 0x04;
+inline constexpr uint8_t kFlagDead = 0x08;      // hero waiting to respawn
+inline constexpr uint8_t kFlagAirborne = 0x10;  // hero off the ground
+
+struct UnitState {
+    int32_t x_cm = 0, y_cm = 0;
+    uint16_t hp = 0;
+    uint8_t heading = 0;
+    uint8_t kind = 0;
+    uint8_t faction = 0;
+    uint8_t flags = 0;
+    uint8_t order = 0;  // 0 idle, 1 move, 2 attack-move, 3 attacking
+    uint8_t owner = 0;  // player index
+    void pack(std::span<uint8_t> out) const;
+    static std::optional<UnitState> unpack(std::span<const uint8_t> in);
+};
+
+struct HeroState {
+    int32_t x_cm = 0, y_cm = 0;
+    int16_t z_cm = 0;
+    uint16_t yaw = 0;
+    int16_t pitch = 0;
+    uint16_t hp = 0;
+    uint8_t rage = 0;
+    uint8_t flags = 0;
+    uint8_t cooldown = 0;  // javelin cooldown, 0 (ready) to 255 (just fired)
+    uint8_t owner = 0;
+    int16_t vx_cms = 0, vy_cms = 0;
+    void pack(std::span<uint8_t> out) const;
+    static std::optional<HeroState> unpack(std::span<const uint8_t> in);
+};
+
+struct BuildingState {
+    int32_t x_cm = 0, y_cm = 0;
+    uint16_t hp = 0;
+    uint8_t kind = 0;
+    uint8_t faction = 0;
+    uint8_t progress = 0;  // tooth field: percent of the unit being sown; standard: unused
+    uint8_t flags = 0;
+    uint8_t owner = 0;
+    uint8_t queued = 0;    // tooth field: units waiting to be sown
+    void pack(std::span<uint8_t> out) const;
+    static std::optional<BuildingState> unpack(std::span<const uint8_t> in);
+};
+
+struct NodeState {
+    int32_t x_cm = 0, y_cm = 0;
+    void pack(std::span<uint8_t> out) const;
+    static std::optional<NodeState> unpack(std::span<const uint8_t> in);
+};
+
+struct PlayerState {
+    uint32_t bronze = 0;
+    uint16_t kleos = 0;
+    uint8_t faction = 0;
+    uint8_t seat = 0;
+    uint8_t hero_alive = 0;
+    uint8_t respawn_ds = 0;  // tenths of a second until respawn
+    uint8_t standards = 0;   // Standards currently held
+    uint8_t reserved[5] = {};
+    void pack(std::span<uint8_t> out) const;
+    static std::optional<PlayerState> unpack(std::span<const uint8_t> in);
+};
+
+struct MatchState {
+    uint16_t sparta_kleos = 0;
+    uint16_t thebes_kleos = 0;
+    uint16_t seconds_left = 0;
+    uint8_t phase = 0;   // 0 waiting, 1 running, 2 over
+    uint8_t winner = 0;  // a Faction value, 0 if none
+    uint16_t kleos_goal = 0;
+    uint8_t reserved[6] = {};
+    void pack(std::span<uint8_t> out) const;
+    static std::optional<MatchState> unpack(std::span<const uint8_t> in);
+};
+
+inline constexpr uint8_t kPhaseWaiting = 0, kPhaseRunning = 1, kPhaseOver = 2;
+
+// The schema both ends must use.
+gorgo::net::Schema make_schema();
+
+// Conversions.
+inline int32_t to_cm(float meters) { return int32_t(meters * 100.0f + (meters >= 0 ? 0.5f : -0.5f)); }
+inline float from_cm(int32_t cm) { return float(cm) * 0.01f; }
+
+}  // namespace gorgo::game

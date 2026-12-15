@@ -1,0 +1,612 @@
+extends Node3D
+## The Spartan's first-person view: draws the replicated world, sends hero input.
+
+const EYE_HEIGHT := 1.6
+const MOUSE_SENS := 0.0025
+const FLAG_HURT := 1
+const FLAG_MOVING := 4
+const FLAG_DEAD := 8
+const BTN_FIRE := 1
+const BTN_JUMP := 2
+const BTN_BASH := 4
+const BTN_PLANT := 8
+
+# event types, as numbered by the server
+const EV_FIRE := 0
+const EV_HIT := 1
+const EV_KILL := 2
+const EV_PLANTED := 3
+const EV_STANDARD_LOST := 4
+const EV_HERO_DIED := 5
+const EV_HERO_RESPAWNED := 6
+const EV_SOWN := 7
+const EV_MATCH_OVER := 8
+
+var _camera: Camera3D
+var _viewmodel: Node3D
+var _entities: Dictionary = {}  # id -> {"node": Node3D, "target": Vector3, "yaw": float, "bar": MeshInstance3D, "max_hp": int}
+var _fx: Array = []             # {"node", "ttl", "life", "vel", "grow"}
+var _yaw := 0.0
+var _pitch := 0.0
+var _have_view := false
+var _eye := Vector3.ZERO
+var _recoil := 0.0
+var _fov_kick := 0.0
+var _plant_pressed := false
+var _args: Dictionary = {}
+var _frames := 0
+var _hitmarker := 0.0
+
+# HUD
+var _hp_bar: ProgressBar
+var _hp_label: Label
+var _cd_bar: ProgressBar
+var _score_label: Label
+var _clock_label: Label
+var _standards_label: Label
+var _center_label: Label
+var _status_label: Label
+var _hurt_flash: ColorRect
+var _hit_marker: Control
+var _last_dead := false
+
+
+func _ready() -> void:
+	if Net.has_meta("args"):
+		_args = Net.get_meta("args")
+	_build_world()
+	if not _args.has("nohud"):
+		_build_hud()
+	Net.world_updated.connect(_on_world)
+	Net.event_received.connect(_on_event)
+	Net.welcome_received.connect(func(_w: Dictionary) -> void: _load_map())
+	Net.status_changed.connect(func(_s: Dictionary) -> void: _refresh_status())
+	_load_map()
+	_pitch = float(_args.get("pitch", 0.0))
+	if not _args.has("shot"):
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _build_world() -> void:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.55, 0.7, 0.85)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.7, 0.75, 0.85)
+	env.ambient_light_energy = 0.45
+	env.fog_enabled = not _args.has("nofog")
+	env.fog_light_color = Color(0.7, 0.78, 0.88)
+	env.fog_density = 0.004
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-50, -35, 0)
+	sun.light_energy = 0.7
+	sun.shadow_enabled = true
+	add_child(sun)
+
+	_camera = Camera3D.new()
+	_camera.fov = 78.0
+	_camera.near = 0.05
+	_camera.far = 600.0
+	_camera.current = true
+	add_child(_camera)
+
+	_viewmodel = Node3D.new()
+	_camera.add_child(_viewmodel)
+	var shaft := CylinderMesh.new()
+	shaft.top_radius = 0.012
+	shaft.bottom_radius = 0.016
+	shaft.height = 1.3
+	var js := FpsModels.part(shaft, Color(0.5, 0.36, 0.2), Vector3.ZERO)
+	js.rotation.x = PI / 2.0
+	_viewmodel.add_child(js)
+	var tip := CylinderMesh.new()
+	tip.top_radius = 0.0
+	tip.bottom_radius = 0.035
+	tip.height = 0.22
+	var jt := FpsModels.part(tip, Color(0.85, 0.7, 0.3), Vector3(0, 0, -0.74), 0.2)
+	jt.rotation.x = -PI / 2.0
+	_viewmodel.add_child(jt)
+	_viewmodel.position = Vector3(0.32, -0.3, -0.75)
+	_viewmodel.rotation_degrees = Vector3(2, 6, 0)
+
+
+func _load_map() -> void:
+	if get_node_or_null("Map") != null:
+		return
+	var root := Net.repo_root()
+	var path := root.path_join("maps/%s.json" % Net.map_name)
+	if not FileAccess.file_exists(path):
+		path = root.path_join("game/tests/data/test_arena.json")
+	if ResourceLoader.exists("res://scripts/map_view.gd") and FileAccess.file_exists(path):
+		var script: GDScript = load("res://scripts/map_view.gd")
+		var mv: Node3D = script.new()
+		mv.name = "Map"
+		add_child(mv)
+		mv.call("load_map", path)
+		if _args.has("nowater") and mv.get_node_or_null("Water"):
+			mv.get_node("Water").visible = false
+		return
+	# stand-in until the shared MapView exists: a plain checkered plain
+	var ground := MeshInstance3D.new()
+	ground.name = "Map"
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(256, 256)
+	ground.mesh = plane
+	ground.position = Vector3(128, 0, 128)
+	var img := Image.create(64, 64, false, Image.FORMAT_RGB8)
+	for y in 64:
+		for x in 64:
+			var c := Color(0.36, 0.45, 0.25) if ((x / 32 + y / 32) % 2 == 0) else Color(0.32, 0.41, 0.22)
+			if x % 32 == 0 or y % 32 == 0:
+				c = Color(0.25, 0.32, 0.18)
+			img.set_pixel(x, y, c)
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = ImageTexture.create_from_image(img)
+	m.uv1_scale = Vector3(8, 8, 1)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	ground.material_override = m
+	add_child(ground)
+
+
+# ---- HUD ----------------------------------------------------------------------
+
+func _label(parent: Control, text: String, size: int, anchor: Control.LayoutPreset) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	l.add_theme_constant_override("outline_size", 6)
+	parent.add_child(l)
+	l.set_anchors_and_offsets_preset(anchor)
+	return l
+
+
+func _build_hud() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	var root := Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(root)
+
+	_hurt_flash = ColorRect.new()
+	_hurt_flash.color = Color(0.8, 0.0, 0.0, 0.0)
+	_hurt_flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_hurt_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_hurt_flash)
+
+	# crosshair: four ticks around the centre
+	var cross := Control.new()
+	cross.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(cross)
+	for r in [Rect2(-14, -1, 9, 2), Rect2(5, -1, 9, 2), Rect2(-1, -14, 2, 9), Rect2(-1, 5, 2, 9)]:
+		var c := ColorRect.new()
+		c.color = Color(1, 1, 1, 0.85)
+		c.position = (r as Rect2).position
+		c.size = (r as Rect2).size
+		cross.add_child(c)
+	_hit_marker = Control.new()
+	_hit_marker.visible = false
+	cross.add_child(_hit_marker)
+	for sgn in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+		var l := Line2D.new()
+		l.width = 2.5
+		l.default_color = Color(1, 0.35, 0.2)
+		l.add_point(Vector2(sgn.x * 7, sgn.y * 7))
+		l.add_point(Vector2(sgn.x * 15, sgn.y * 15))
+		_hit_marker.add_child(l)
+
+	# javelin cooldown under the crosshair
+	_cd_bar = ProgressBar.new()
+	_cd_bar.show_percentage = false
+	_cd_bar.custom_minimum_size = Vector2(90, 5)
+	_cd_bar.size = Vector2(90, 5)
+	_cd_bar.position = Vector2(-45, 28)
+	_cd_bar.max_value = 255
+	cross.add_child(_cd_bar)
+
+	# bottom left: health
+	var bl := Control.new()
+	bl.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	bl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(bl)
+	_hp_bar = ProgressBar.new()
+	_hp_bar.show_percentage = false
+	_hp_bar.max_value = 100
+	_hp_bar.position = Vector2(24, -52)
+	_hp_bar.size = Vector2(260, 22)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color(0.75, 0.12, 0.1)
+	_hp_bar.add_theme_stylebox_override("fill", fill)
+	bl.add_child(_hp_bar)
+	_hp_label = Label.new()
+	_hp_label.position = Vector2(30, -54)
+	_hp_label.add_theme_font_size_override("font_size", 16)
+	bl.add_child(_hp_label)
+	_standards_label = Label.new()
+	_standards_label.position = Vector2(24, -90)
+	_standards_label.add_theme_font_size_override("font_size", 18)
+	_standards_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	_standards_label.add_theme_constant_override("outline_size", 5)
+	bl.add_child(_standards_label)
+
+	# top centre: score and clock
+	var top := VBoxContainer.new()
+	top.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	top.anchor_left = 0.5
+	top.anchor_right = 0.5
+	top.offset_left = -200
+	top.offset_right = 200
+	top.offset_top = 10
+	top.alignment = BoxContainer.ALIGNMENT_CENTER
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(top)
+	_score_label = Label.new()
+	_score_label.add_theme_font_size_override("font_size", 22)
+	_score_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	_score_label.add_theme_constant_override("outline_size", 6)
+	_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	top.add_child(_score_label)
+	_clock_label = Label.new()
+	_clock_label.add_theme_font_size_override("font_size", 18)
+	_clock_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	_clock_label.add_theme_constant_override("outline_size", 5)
+	_clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	top.add_child(_clock_label)
+
+	_center_label = _label(root, "", 40, Control.PRESET_CENTER)
+	_center_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_center_label.custom_minimum_size = Vector2(700, 0)
+	_center_label.position = Vector2(-350, -130)
+	_status_label = _label(root, "", 16, Control.PRESET_TOP_RIGHT)
+	_status_label.position = Vector2(-320, 10)
+	_refresh_status()
+
+
+func _refresh_status() -> void:
+	if _status_label == null:
+		return
+	if Net.fake:
+		_status_label.text = "demo: no server"
+	elif not bool(Net.status.get("connected", false)):
+		_status_label.text = "waiting for the server..."
+	else:
+		_status_label.text = ""
+
+
+# ---- input ------------------------------------------------------------------------
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		var mm := event as InputEventMouseMotion
+		_yaw = wrapf(_yaw + mm.relative.x * MOUSE_SENS, 0.0, TAU)
+		_pitch = clampf(_pitch - mm.relative.y * MOUSE_SENS, -1.45, 1.45)
+	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif event is InputEventKey and (event as InputEventKey).pressed and (event as InputEventKey).keycode == KEY_ESCAPE:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _read_input() -> Dictionary:
+	var mx := 0
+	var my := 0
+	var b := 0
+	if _args.has("script-input"):
+		# scripted: walk toward the enemy side and throw javelins, for screenshots
+		var t := Time.get_ticks_msec() / 1000.0
+		my = 127 if _frames < int(_args.get("walk", 20)) else 0
+		mx = int(sin(t * 0.8) * 90.0) if _frames >= 20 else 0
+		b = BTN_FIRE if int(t * 2.0) % 2 == 0 else 0
+		if _frames == 3:
+			b |= BTN_PLANT
+		return {"mx": mx, "my": my, "b": b}
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		if Input.is_key_pressed(KEY_W): my += 127
+		if Input.is_key_pressed(KEY_S): my -= 127
+		if Input.is_key_pressed(KEY_D): mx += 127
+		if Input.is_key_pressed(KEY_A): mx -= 127
+		if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): b |= BTN_FIRE
+		if Input.is_key_pressed(KEY_SPACE): b |= BTN_JUMP
+		if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or Input.is_key_pressed(KEY_SHIFT): b |= BTN_BASH
+		if Input.is_key_pressed(KEY_E): b |= BTN_PLANT
+	return {"mx": mx, "my": my, "b": b}
+
+
+func _physics_process(_dt: float) -> void:
+	if not _have_view and not _args.has("nohud"):
+		return  # wait for our hero: until then we do not know which way it faces
+	var i := _read_input()
+	if (int(i["b"]) & BTN_BASH) != 0:
+		_fov_kick = 10.0
+	if (int(i["b"]) & BTN_FIRE) != 0:
+		pass
+	Net.send_input(int(i["mx"]), int(i["my"]), int(_yaw / TAU * 65536.0) & 0xFFFF, int(_pitch / (PI / 2.0) * 32767.0), int(i["b"]))
+
+
+# ---- world ------------------------------------------------------------------------
+
+static func _ground_yaw(sim_heading: float) -> float:
+	# model faces -Z; sim heading 0 faces +x; positive turns toward +y (= +Z)
+	return -sim_heading - PI / 2.0
+
+
+func _on_world() -> void:
+	var w: Dictionary = Net.world
+	if _args.has("noents"):
+		w = {}
+	var seen: Dictionary = {}
+	for u in w.get("units", []):
+		var id := int(u[0])
+		var kind := int(u[5])
+		var e := _ensure(id, "unit%d" % kind, func() -> Node3D: return FpsModels.make(["theban_runner", "theban_shieldwall", "theban_brute"][clampi(kind - 1, 0, 2)], func() -> Node3D: return FpsModels.unit_placeholder(kind)))
+		e["max_hp"] = [30, 150, 300][clampi(kind - 1, 0, 2)]
+		_set_target(e, Vector3(float(u[1]), 0, float(u[2])), float(u[4]), int(u[3]))
+		seen[id] = true
+	for b in w.get("buildings", []):
+		var id := int(b[0])
+		var kind := int(b[4])
+		var e := _ensure(id, "bld%d" % kind, func() -> Node3D:
+			if kind == 1:
+				return FpsModels.make("lambda_standard", FpsModels.standard_placeholder)
+			return FpsModels.make("tooth_field", FpsModels.tooth_field_placeholder))
+		e["max_hp"] = 400 if kind == 1 else 500
+		_set_target(e, Vector3(float(b[1]), 0, float(b[2])), 0.0, int(b[3]), false)
+		seen[id] = true
+	for n in w.get("nodes", []):
+		var id := int(n[0])
+		var e := _ensure(id, "node", func() -> Node3D: return FpsModels.make("bronze_mine", FpsModels.mine_placeholder))
+		_set_target(e, Vector3(float(n[1]), 0, float(n[2])), 0.0, 0, false)
+		seen[id] = true
+	var my_id := -1
+	var mine: Array = Net.my_hero()
+	if mine.size() > 0:
+		my_id = int(mine[0])
+	for h in w.get("heroes", []):
+		var id := int(h[0])
+		if id == my_id:
+			continue  # we are the camera
+		var e := _ensure(id, "hero", func() -> Node3D: return FpsModels.make("spartan_hero", FpsModels.hero_placeholder))
+		e["max_hp"] = 100
+		_set_target(e, Vector3(float(h[1]), float(h[3]), float(h[2])), float(h[4]), int(h[6]), true)
+		(e["node"] as Node3D).visible = (int(h[7]) & FLAG_DEAD) == 0
+		seen[id] = true
+	for id in _entities.keys():
+		if not seen.has(id):
+			(_entities[id]["node"] as Node3D).queue_free()
+			_entities.erase(id)
+	_update_hud(mine)
+
+
+func _ensure(id: int, tag: String, make: Callable) -> Dictionary:
+	if _entities.has(id) and _entities[id]["tag"] == tag:
+		return _entities[id]
+	if _entities.has(id):
+		(_entities[id]["node"] as Node3D).queue_free()
+	var node: Node3D = make.call()
+	add_child(node)
+	var bar := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(1.0, 0.1)
+	bar.mesh = quad
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.albedo_color = Color(0.9, 0.15, 0.1)
+	m.no_depth_test = true
+	bar.material_override = m
+	bar.visible = false
+	node.add_child(bar)
+	var e := {"node": node, "tag": tag, "target": Vector3.ZERO, "yaw": 0.0, "bar": bar, "max_hp": 1, "fresh": true}
+	_entities[id] = e
+	return e
+
+
+func _set_target(e: Dictionary, pos: Vector3, heading: float, hp: int, rotate: bool = true) -> void:
+	e["target"] = pos
+	if rotate:
+		e["yaw"] = _ground_yaw(heading)
+	var node := e["node"] as Node3D
+	if e["fresh"]:
+		node.position = pos
+		node.rotation.y = e["yaw"]
+		e["fresh"] = false
+	var bar := e["bar"] as MeshInstance3D
+	var frac := clampf(float(hp) / float(e["max_hp"]), 0.0, 1.0)
+	bar.visible = frac < 0.999 and hp > 0
+	var s := maxf(frac, 0.02)
+	bar.scale = Vector3(s, 1, 1) * (3.0 if e["tag"].begins_with("bld") else 1.5)
+	bar.position = Vector3(0, 6.0 if e["tag"] == "bld1" else (3.2 if e["tag"].begins_with("bld") else 2.5), 0)
+	bar.rotation.y = -node.rotation.y
+
+
+func _update_hud(mine: Array) -> void:
+	if _args.has("nohud"):
+		return
+	var w: Dictionary = Net.world
+	var me: Dictionary = w.get("me", {})
+	var mt: Dictionary = w.get("match", {})
+	var goal := int(mt.get("goal", 150))
+	_score_label.text = "SPARTA %d  /  %d  THEBES" % [int(mt.get("sparta", 0)), int(mt.get("thebes", 0))]
+	var left := int(mt.get("left", 0))
+	_clock_label.text = "%d:%02d     first to %d Kleos" % [left / 60, left % 60, goal]
+	_standards_label.text = "Standards  %d / 2" % int(me.get("standards", 0))
+	var hp := 0
+	var flags := 0
+	var cd := 0
+	if mine.size() > 0:
+		hp = int(mine[6])
+		flags = int(mine[7])
+		cd = int(mine[8])
+	_hp_bar.value = hp
+	_hp_label.text = "%d" % hp
+	_cd_bar.value = 255 - cd
+	var dead := (flags & FLAG_DEAD) != 0 or (mine.size() > 0 and hp <= 0)
+	if (flags & FLAG_HURT) != 0:
+		_hurt_flash.color.a = 0.35
+	if int(mt.get("phase", 1)) == 2:
+		var winner := int(mt.get("winner", 0))
+		_center_label.text = "SPARTA WINS" if winner == 1 else ("THEBES WINS" if winner == 2 else "A DRAW")
+	elif dead:
+		var rs := float(me.get("respawn_ds", 0)) / 10.0
+		_center_label.text = "FALLEN\nreturning in %.1f" % rs
+	elif int(mt.get("phase", 1)) == 0:
+		_center_label.text = "waiting to begin"
+	else:
+		_center_label.text = ""
+	if mine.size() > 0:
+		var target := Vector3(float(mine[1]), float(mine[3]) + (0.4 if dead else EYE_HEIGHT), float(mine[2]))
+		if not _have_view:
+			_eye = target
+			_yaw = wrapf(float(mine[4]), 0.0, TAU)
+			_have_view = true
+		else:
+			_eye = target  # smoothed in _process
+		if _last_dead and not dead:
+			_yaw = wrapf(float(mine[4]), 0.0, TAU)
+		_last_dead = dead
+
+
+func _on_event(ev: Dictionary) -> void:
+	var t := _event_type(ev.get("type", -1))
+	var pos := Vector3(float(ev.get("x", 0)), 1.0, float(ev.get("y", 0)))
+	var mine := int(ev.get("b", -1)) == Net.me_player
+	match t:
+		EV_FIRE:
+			var d := Vector2(float(ev.get("dx", 1)), float(ev.get("dy", 0)))
+			var dist := float(ev.get("value", 0)) / 100.0
+			var from := pos + Vector3(0, 1.4, 0)
+			if mine:
+				from = _camera.global_position + _camera.global_basis * Vector3(0.3, -0.25, -0.8)
+				_recoil = 1.0
+			var to := Vector3(pos.x + d.x * dist, 1.3, pos.z + d.y * dist)
+			_tracer(from, to)
+		EV_HIT:
+			_flash(pos, 0.35, Color(1.0, 0.6, 0.2), 0.15)
+			if mine:
+				_hitmarker = 0.18
+		EV_KILL:
+			_burst(pos)
+		EV_PLANTED:
+			_ring(pos)
+		EV_STANDARD_LOST:
+			_burst(pos)
+
+
+## The bridge names event types ("fire", "hit", ...); the fake world uses the numbers.
+func _event_type(v: Variant) -> int:
+	if typeof(v) == TYPE_STRING:
+		var names := ["fire", "hit", "kill", "standard_planted", "standard_lost", "hero_died", "hero_respawned", "unit_sown", "match_over"]
+		return names.find(str(v))
+	return int(v)
+
+
+func _fx_node(mesh: Mesh, color: Color, life: float) -> Dictionary:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = color
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mi.material_override = m
+	add_child(mi)
+	var f := {"node": mi, "ttl": life, "life": life, "vel": Vector3.ZERO, "grow": 0.0}
+	_fx.append(f)
+	return f
+
+
+func _tracer(from: Vector3, to: Vector3) -> void:
+	var len := from.distance_to(to)
+	if len < 0.1:
+		return
+	var box := BoxMesh.new()
+	box.size = Vector3(0.05, 0.05, len)
+	var f := _fx_node(box, Color(1.0, 0.9, 0.5), 0.14)
+	var n := f["node"] as MeshInstance3D
+	n.position = (from + to) * 0.5
+	n.look_at(to, Vector3.UP)
+
+
+func _flash(pos: Vector3, radius: float, color: Color, life: float) -> void:
+	var s := SphereMesh.new()
+	s.radius = radius
+	s.height = radius * 2.0
+	var f := _fx_node(s, color, life)
+	(f["node"] as Node3D).position = pos
+	f["grow"] = 3.0
+
+
+func _burst(pos: Vector3) -> void:
+	_flash(pos, 0.6, Color(1.0, 0.5, 0.15), 0.3)
+	for i in 10:
+		var s := SphereMesh.new()
+		s.radius = 0.1
+		s.height = 0.2
+		var f := _fx_node(s, Color(0.9, 0.2, 0.1), 0.6)
+		(f["node"] as Node3D).position = pos
+		f["vel"] = Vector3(randf_range(-4, 4), randf_range(2, 7), randf_range(-4, 4))
+
+
+func _ring(pos: Vector3) -> void:
+	var c := CylinderMesh.new()
+	c.top_radius = 1.2
+	c.bottom_radius = 1.2
+	c.height = 6.0
+	var f := _fx_node(c, Color(1.0, 0.85, 0.4, 0.5), 0.8)
+	(f["node"] as Node3D).position = Vector3(pos.x, 3.0, pos.z)
+
+
+func _process(dt: float) -> void:
+	_frames += 1
+	# entity smoothing toward the latest snapshot
+	var k := 1.0 - exp(-dt * 22.0)
+	for id in _entities:
+		var e: Dictionary = _entities[id]
+		var node := e["node"] as Node3D
+		node.position = node.position.lerp(e["target"], k)
+		node.rotation.y = lerp_angle(node.rotation.y, e["yaw"], k)
+	for f in _fx:
+		f["ttl"] -= dt
+		var n := f["node"] as MeshInstance3D
+		var a := clampf(f["ttl"] / f["life"], 0.0, 1.0)
+		var mat := n.material_override as StandardMaterial3D
+		mat.albedo_color.a = a * (0.6 if f["grow"] == 0.0 and f["vel"] == Vector3.ZERO and n.mesh is CylinderMesh else 1.0)
+		if f["grow"] > 0.0:
+			n.scale += Vector3.ONE * f["grow"] * dt
+		if f["vel"] != Vector3.ZERO:
+			f["vel"].y -= 18.0 * dt
+			n.position += f["vel"] * dt
+	for i in range(_fx.size() - 1, -1, -1):
+		if _fx[i]["ttl"] <= 0.0:
+			(_fx[i]["node"] as Node3D).queue_free()
+			_fx.remove_at(i)
+
+	# camera
+	if _have_view:
+		_camera.position = _camera.position.lerp(_eye, 1.0 - exp(-dt * 40.0)) if _frames > 2 else _eye
+	_camera.rotation_order = EULER_ORDER_YXZ
+	_camera.rotation = Vector3(_pitch, -_yaw - PI / 2.0, 0.0)
+	if _args.has("cam"):
+		var c: PackedStringArray = str(_args["cam"]).split(",")
+		_camera.position = Vector3(float(c[0]), float(c[1]), float(c[2]))
+	_fov_kick = move_toward(_fov_kick, 0.0, dt * 40.0)
+	_camera.fov = 78.0 + _fov_kick
+	_recoil = move_toward(_recoil, 0.0, dt * 7.0)
+	_viewmodel.position = Vector3(0.32, -0.3, -0.75 + _recoil * 0.25)
+	_hitmarker = maxf(0.0, _hitmarker - dt)
+	if _hurt_flash:
+		_hurt_flash.color.a = move_toward(_hurt_flash.color.a, 0.0, dt * 1.5)
+		_hit_marker.visible = _hitmarker > 0.0
+
+	if _args.has("shot") and _frames == int(_args.get("frames", 150)):
+		_save_shot(str(_args["shot"]))
+
+
+func _save_shot(path: String) -> void:
+	var img := get_viewport().get_texture().get_image()
+	img.save_png(path)
+	print("saved ", path, " ", img.get_size(), " cam ", _camera.global_position, " rot ", _camera.rotation, " eye ", _eye, " have ", _have_view, " map ", get_node_or_null("Map"))
+	get_tree().quit()
