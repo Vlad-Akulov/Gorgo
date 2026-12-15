@@ -1,5 +1,7 @@
 # Gorgo Godot map loader
 
+One project with the main client now: `client/project.godot` (Godot 4.5); everything here is `res://godot_map/...`.
+
 Loads both map formats described in `docs/world-map.md`:
 
 * `maps/proto0.json` (ASCII grid rows, 64x64 @ 4 m, flat)
@@ -27,10 +29,10 @@ Usage: `var d := MapData.load_file(path); if d.ok(): add_child(MapMesh.build_nod
 ## Run
 
 ```
-godot --path client/godot_map                      # demo (1/2 switch map, O overlay, H height x4, drag orbit, wheel zoom, WASD pan)
-godot --path client/godot_map -- --map=../../maps/proto0.json --shot=out.png   # render one frame to a PNG, quit
-godot --headless --path client/godot_map --import  # first time only
-godot --headless --path client/godot_map --script res://tests/run_tests.gd     # exit code 0 = pass
+godot --path client res://godot_map/map_demo.tscn                      # demo (1/2 switch map, O overlay, H height x4, drag orbit, wheel zoom, WASD pan)
+godot --path client res://godot_map/map_demo.tscn -- --map=../maps/proto0.json --shot=out.png   # render one frame to a PNG, quit
+godot --headless --path client --import  # first time only
+godot --headless --path client --script res://godot_map/tests/run_tests.gd     # exit code 0 = pass
 ```
 
 Developed and tested against Godot 4.3-stable.
@@ -52,7 +54,7 @@ import), `PropPlacer` decides what stands where (features, cities, temple, Minot
 ```
 var d := MapData.load_file(path); var sc := MapScatter.load_dir(map_dir)
 add_child(MapMesh.build_node(d)); add_child(PropsBuilder.new().build(d, "<repo>/assets", sc))
-godot --headless --path client/godot_map --script res://tests/run_props_tests.gd
+godot --headless --path client --script res://godot_map/tests/run_props_tests.gd
 ```
 
 ## Labyrinth
@@ -63,8 +65,8 @@ godot --headless --path client/godot_map --script res://tests/run_props_tests.gd
 (`LabyrinthBuilder.origin_from_map(map, map_json_dict)` gives the NW corner).
 
 ```
-godot --headless --path client/godot_map --script res://tests/run_labyrinth_tests.gd
-LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a godot --path client/godot_map --rendering-driver opengl3 --script res://labyrinth/render_labyrinth.gd -- out.png [top|angle]
+godot --headless --path client --script res://godot_map/tests/run_labyrinth_tests.gd
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a godot --path client --rendering-driver opengl3 --script res://godot_map/labyrinth/render_labyrinth.gd -- out.png [top|angle]
 ```
 
 ## Water, roads and flora

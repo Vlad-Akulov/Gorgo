@@ -1,5 +1,5 @@
 extends SceneTree
-## godot --headless --path client/godot_map --script res://tests/run_monsters_tests.gd
+## godot --headless --path client --script res://godot_map/tests/run_monsters_tests.gd
 ## Vectors below were printed by a throwaway C++ driver (g++ -std=c++20) linking
 ## world/wander/wander.cpp, using the crete_proto routes (metres -> cm via llround,
 ## 400 cm/s, 20 Hz, 400 pause ticks). Seeds are the signed view of the u64 seed.
@@ -380,7 +380,7 @@ const SPLIT := [
 
 
 func _initialize() -> void:
-	var repo := ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
+	var repo := ProjectSettings.globalize_path("res://").path_join("..").simplify_path()
 	var map := MapData.load_file(repo.path_join("maps/crete_proto/map.json"))
 	check(map.ok(), "crete_proto loads")
 	print("integer helpers vs C++")

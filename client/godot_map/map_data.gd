@@ -56,6 +56,10 @@ var monsters: Array[Dictionary] = []
 var features: Array[Dictionary] = []
 var sea_level_m: float = 0.5
 
+## Optional override of height_at(Vector2) -> float, for a host that has its own ground
+## (the prototype client's MapView), so props stand on the surface that is actually drawn.
+var height_override: Callable = Callable()
+
 var errors: PackedStringArray = PackedStringArray()
 
 
@@ -447,6 +451,8 @@ func corner_height(cx: int, cy: int) -> float:
 
 ## Bilinear terrain height (metres) at a world position; clamps to the map.
 func height_at(p: Vector2) -> float:
+	if height_override.is_valid():
+		return height_override.call(p)
 	if heights.is_empty():
 		return 0.0
 	var gx := clampf(p.x / tile_m, 0.0, float(width))
