@@ -27,6 +27,8 @@ static func build(data: MapData) -> Node3D:
 	root.add_child(build_borders(data))
 	root.add_child(build_cities(data))
 	root.add_child(build_sea_lanes(data))
+	root.add_child(build_lane_alerts(data))
+	root.add_child(build_harbors(data))
 	root.add_child(build_monsters(data))
 	root.add_child(build_features(data))
 	return root
@@ -109,14 +111,15 @@ static func build_cities(data: MapData) -> Node3D:
 		cone.bottom_radius = s * 1.5
 		cone.height = s * 5.0
 		root.add_child(_marker(cone, c, ground_pos(data, hm["capital"], cone.height * 0.5), "Home_" + f))
-		var cube := BoxMesh.new()
-		cube.size = Vector3.ONE * s * 1.2
-		root.add_child(_marker(cube, c.darkened(0.3), ground_pos(data, hm["harbor"], cube.size.y * 0.5), "Harbor_" + f))
+		if data.harbors.is_empty() and is_finite(hm["harbor"].x):
+			var cube := BoxMesh.new()
+			cube.size = Vector3.ONE * s * 1.2
+			root.add_child(_marker(cube, c.darkened(0.3), ground_pos(data, hm["harbor"], cube.size.y * 0.5), "Harbor_" + f))
 		homed[hm["region"]] = true
 	for r in data.regions:
 		if homed.has(r["id"]):
 			continue
-		if r["kind"] in ["sacred_polis", "neutral_polis", "port"]:
+		if r["kind"] in ["sacred_polis", "neutral_polis", "port", "neutral_city", "legend_island", "shrine"]:
 			var cyl := CylinderMesh.new()
 			cyl.top_radius = s * 1.2
 			cyl.bottom_radius = s * 1.2
@@ -126,16 +129,99 @@ static func build_cities(data: MapData) -> Node3D:
 	return root
 
 
+const LANE_Y := 3.0          ## lane polylines float this far above sea level
+const LANE_COLOR := Color(0.3, 0.9, 1.0)
+const LANE_ANNOUNCED_COLOR := Color(1.0, 0.55, 0.1)
+
+## Lane polylines on the water (Lane_<id>, with waypoint dots).
 static func build_sea_lanes(data: MapData) -> Node3D:
 	var root := Node3D.new()
 	root.name = "SeaLanes"
+	var y := data.sea_level_m + LANE_Y
 	for l in data.sea_lanes:
 		var wps: Array = l["waypoints"]
 		var pts := PackedVector3Array()
 		for i in range(wps.size() - 1):
-			pts.append(Vector3(wps[i].x, data.sea_level_m + 1.0, wps[i].y))
-			pts.append(Vector3(wps[i + 1].x, data.sea_level_m + 1.0, wps[i + 1].y))
-		root.add_child(_lines_instance("Lane_" + l["id"], pts, Color(0.3, 0.9, 1.0)))
+			pts.append(Vector3(wps[i].x, y, wps[i].y))
+			pts.append(Vector3(wps[i + 1].x, y, wps[i + 1].y))
+		var lane := _lines_instance("Lane_" + l["id"], pts, LANE_COLOR)
+		root.add_child(lane)
+		if lane.mesh != null:
+			lane.set_meta("mat", lane.mesh.surface_get_material(0))
+		# waypoint dots so lanes read at overview zoom
+		var dots := Node3D.new()
+		dots.name = "Dots"
+		var sph := SphereMesh.new()
+		sph.radius = data.tile_m * 0.35
+		sph.height = sph.radius * 2.0
+		for w in wps:
+			dots.add_child(_marker(sph, LANE_COLOR, Vector3(w.x, y, w.y), "Dot"))
+		lane.add_child(dots)
+	return root
+
+
+## "Announce_<id>" markers (an X over the lane's middle waypoint), hidden until apply_season marks the lane.
+static func build_lane_alerts(data: MapData) -> Node3D:
+	var root := Node3D.new()
+	root.name = "LaneAlerts"
+	var y := data.sea_level_m + LANE_Y
+	for l in data.sea_lanes:
+		var wps: Array = l["waypoints"]
+		if not wps.is_empty():
+			var mid: Vector2 = wps[wps.size() / 2]
+			var x := Node3D.new()
+			x.name = "Announce_" + l["id"]
+			x.visible = false
+			var bar := BoxMesh.new()
+			bar.size = Vector3(data.tile_m * 5.0, data.tile_m * 0.4, data.tile_m * 0.8)
+			var b1 := _marker(bar, LANE_ANNOUNCED_COLOR, Vector3.ZERO, "A")
+			b1.rotation.y = PI * 0.25
+			var b2 := _marker(bar, LANE_ANNOUNCED_COLOR, Vector3.ZERO, "B")
+			b2.rotation.y = -PI * 0.25
+			x.add_child(b1)
+			x.add_child(b2)
+			x.position = Vector3(mid.x, y + data.tile_m, mid.y)
+			root.add_child(x)
+	return root
+
+
+## Storm season `season` (wraps; < 0 = none): lanes cut that season are hidden, lanes announced as cut in the
+## next season are drawn orange with an X. Everything else is cyan.
+static func apply_season(overlay: Node3D, data: MapData, season: int) -> void:
+	var lanes := overlay.get_node_or_null("SeaLanes")
+	var alerts := overlay.get_node_or_null("LaneAlerts")
+	if lanes == null or alerts == null:
+		return
+	var cut := data.cut_lanes(season)
+	var ann := data.announced_cut_lanes(season)
+	for l in data.sea_lanes:
+		var lane := lanes.get_node_or_null("Lane_" + l["id"]) as MeshInstance3D
+		if lane == null:
+			continue
+		var id: String = l["id"]
+		lane.visible = not (id in cut)
+		var c := LANE_ANNOUNCED_COLOR if id in ann else LANE_COLOR
+		if lane.has_meta("mat"):
+			(lane.get_meta("mat") as StandardMaterial3D).albedo_color = c
+		for d in lane.get_node("Dots").get_children():
+			(d as MeshInstance3D).material_override.albedo_color = c
+		var xm := alerts.get_node_or_null("Announce_" + id)
+		if xm != null:
+			xm.visible = (id in ann) and not (id in cut)
+
+
+## Every harbour of `data.harbors` as a small box in the colour of its home faction (grey when neutral).
+static func build_harbors(data: MapData) -> Node3D:
+	var root := Node3D.new()
+	root.name = "Harbors"
+	var home_color := {}
+	for f in data.homes:
+		home_color[data.homes[f]["region"]] = FACTION_COLORS.get(f, Color.WHITE)
+	for h in data.harbors:
+		var cube := BoxMesh.new()
+		cube.size = Vector3.ONE * data.tile_m * 1.2
+		var c: Color = home_color.get(h["region"], Color(0.8, 0.8, 0.85))
+		root.add_child(_marker(cube, c.darkened(0.2), ground_pos(data, h["position"], cube.size.y * 0.5), "Harbor_" + h["id"]))
 	return root
 
 

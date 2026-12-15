@@ -179,3 +179,22 @@ What changed and why:
 Bot changes that mattered most: the Spartan bot now picks targets (runners first, and not a shield held up to it when something softer is in range), bashes whenever it is swarmed, retreats below a threshold, and aims with an error that grows as skill drops. The Theban bot now sends waves: units gather at home, march to a staging point 60 m short of the goal (so a runner and a brute arrive together instead of one at a time), runners swing wide while shields and brutes take the front, then everything attack-moves in together.
 
 Known gaps: the Spartan bot plants a Standard about once per match and does not replant (about 1.1 per match), so the Standard is a minor Kleos source in bot matches; humans will use it more. Win rates between 54 and 67% were seen between seed ranges during tuning, so a margin of a few points is noise, not signal. Client code that hard-codes unit hit points (`[30, 150, 300]` in `client/scripts/net.gd` and `fps_view.gd`) needs to become `[40, 200, 400]`.
+
+### Theban economy (round 3)
+
+What was measured first: with bots, Theban Bronze in hand stayed at 12 to 26 all match (it is spent as fast as it arrives, 4,300 per match), so income, not production, was already the limit. The 2,000 to 3,400 Bronze seen in the live RTS test came from a scripted driver that barely sowed, not from the economy. The change is therefore about choices and pressure, not about cutting a number:
+
+| Number | Before | After | Why |
+|---|---|---|---|
+| Base income | 4 / s | 3 / s | Mines should matter more than the base. |
+| Per mine owned | 2 / s, 4 mines fixed = 12 / s | 1.5 / s, starts with the Theban half's mines (9 / s with 4) | Mines can now be won and lost. |
+| Mines | Theban half's mines always Theban | Owned by Thebes or nobody. Theban units standing at a mine that is nobody's with no hero within 8 m claim it in 6 s; the hero alone at a Theban mine strips it in 4 s (Sparta +3 Kleos). Both present: nothing changes. | The far half's mines are a real expansion target, and the hero has a way to hurt the economy that is not killing units. |
+| Sow queue | 5 | 4 | Less banked production. |
+| Tooth fields | 2 fixed | `Build` command: 90 Bronze, within 30 m of an own field or unit, 10 s to raise, up to 4 fields | Spend on production capacity (a third field) or on units; a field is a target the hero can destroy. |
+
+Bot-vs-bot after the change (200 to 250 matches per seed range): Sparta 52%, 47%, 51% across three ranges (Thebes 48, 53, 49%), 380 to 395 s mean length, 1.6 hero deaths, 1.3 to 1.4 mines raided and 3.5 to 3.8 claimed per match, Bronze in hand 24 to 27 at 2 minutes and 11 to 16 later. Rush test at skill 0.6: 9 of 12. New bot behaviour: half of the Theban styles build a third field at 150 Bronze and send two runners to claim far mines; 60% of Spartan styles go and stand on Theban mines once a Standard is down (`BotStyle::expand`, `BotStyle::raid`).
+
+Wire changes: `NodeState` grows from 8 to 12 bytes (`owner`, `progress` percent toward the next change); bridge `nodes` entries are `[id, x, y, owner, progress]`; new event `mine_changed` (`a` node id, `b` new owner faction); `Command::Type::Build = 5` with `target` the position (replies: `ok`, `invalid` for a bad spot, too many fields or too far from own things, `cannot_afford`); a tooth field being raised has flag `0x20` and `progress` = percent built, and refuses `sow` until done. The Theban player's replicated state carries income in tenths of Bronze per second in `reserved[0..1]` (little endian); the bridge `me` object has it as `income` (Bronze per second).
+
+Client work this needs (not done here): the RTS HUD should show income (`me.income` in the bridge world message), a Build button with a placement click, mine owner and capture progress rings, and a flag for fields under construction. Event `mine_changed` can drive a short toast.
+

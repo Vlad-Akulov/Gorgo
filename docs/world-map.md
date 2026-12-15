@@ -169,11 +169,19 @@ each spread is within 12%; lane ends are on beaches and their waypoints are on
 water; the overlay (below) is on land, rivers and cliffs block foot units, and
 at least two homes need a ford.
 
+## Building sites, cover and the fourth setting
+
+- **Building sites and cover:** `tools/map/gen_sites.py` writes `sites.json` for Crete, Troy and Arcadia (plots by
+  size, balanced per home; cover objects for the shooter and the tactics pocket). Schema and the pocket mapping are
+  in [world-sites.md](world-sites.md). Run order is now `gen_crete`, `gen_water_roads`, `gen_sites`, `gen_scatter`
+  (decoration stays clear of plots and cover).
+- **Archipelago:** `maps/archipelago_proto/`, island setting with storms that cut sea lanes each season; see
+  [world-archipelago.md](world-archipelago.md).
+
 ## Not done yet
 
 - The Labyrinth: owned by its own thread (a seasonal generator).
 - The Argo's tactics grid cut from terrain.
-- Building sites, and cover placement. Terrain is plain, forest, hill and mountain only.
 - Other settings from the design doc (Underworld, Archipelago; Troy and Arcadia are below).
 - Region borders are Voronoi cells; a hand-drawn pass would look better.
 - Heights are in the data but prototype 0 is flat, so `proto0.json` has none.

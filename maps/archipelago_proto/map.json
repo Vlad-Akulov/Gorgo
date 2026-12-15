@@ -1,0 +1,2302 @@
+{
+ "format": 1,
+ "id": "archipelago_proto",
+ "name": "Archipelago (prototype)",
+ "seed": 31,
+ "symmetry": "none",
+ "size_tiles": [
+  192,
+  128
+ ],
+ "tile_m": 16,
+ "size_m": [
+  3072,
+  2048
+ ],
+ "axes": "x east, y south, metres from north-west corner; height in metres",
+ "layers": {
+  "terrain": {
+   "file": "terrain.bin",
+   "bytes_per_tile": 1,
+   "sha256": "63442065b4c194bf5af6e5b9ba6b1a5f7dc447873b585d5d91a8186170444c27"
+  },
+  "height": {
+   "file": "height.bin",
+   "bytes_per_tile": 1,
+   "sha256": "d5ff43fb7b37dd879bcc950ed1ae7edb16cc4f972f3f6420812583233051bead"
+  },
+  "region": {
+   "file": "region.bin",
+   "bytes_per_tile": 1,
+   "sha256": "a3fcedae3da375f7fae70d57f0759c8ab46cd58b6ad384115b6d15eab0dca4c6"
+  }
+ },
+ "overlay": {
+  "file": "overlay.bin",
+  "bytes_per_tile": 1,
+  "sha256": "1aa4a7ad04fc800692c5745251826c22fb6c75b578a4a62e0e88101de62e0090",
+  "values": {
+   "0": "none",
+   "1": "river",
+   "2": "road",
+   "3": "ford",
+   "4": "cliff"
+  }
+ },
+ "terrain_types": [
+  {
+   "id": 0,
+   "name": "deep_sea",
+   "walkable": false,
+   "buildable": false,
+   "sailable": true
+  },
+  {
+   "id": 1,
+   "name": "shallow_sea",
+   "walkable": false,
+   "buildable": false,
+   "sailable": true
+  },
+  {
+   "id": 2,
+   "name": "beach",
+   "walkable": true,
+   "buildable": true,
+   "sailable": false
+  },
+  {
+   "id": 3,
+   "name": "plain",
+   "walkable": true,
+   "buildable": true,
+   "sailable": false
+  },
+  {
+   "id": 4,
+   "name": "forest",
+   "walkable": true,
+   "buildable": true,
+   "sailable": false
+  },
+  {
+   "id": 5,
+   "name": "hill",
+   "walkable": true,
+   "buildable": false,
+   "sailable": false
+  },
+  {
+   "id": 6,
+   "name": "mountain",
+   "walkable": true,
+   "buildable": false,
+   "sailable": false
+  }
+ ],
+ "factions": [
+  "sparta",
+  "thebes",
+  "athens",
+  "argo"
+ ],
+ "goods": [
+  "grain",
+  "bronze",
+  "silver",
+  "favor"
+ ],
+ "regions": [
+  {
+   "id": "isle_center",
+   "index": 0,
+   "name": "Kraken's Crown",
+   "kind": "legend_island",
+   "center": [
+    1512.0,
+    1016.0
+   ],
+   "tiles": 676,
+   "coastal": true,
+   "neighbors": [
+    "sea_mid"
+   ],
+   "goods": {
+    "grain": 2,
+    "bronze": 4,
+    "silver": 3,
+    "favor": 3
+   }
+  },
+  {
+   "id": "home_sparta",
+   "index": 1,
+   "name": "Lakonian Landing",
+   "kind": "home",
+   "center": [
+    2472.0,
+    360.0
+   ],
+   "tiles": 344,
+   "coastal": true,
+   "neighbors": [
+    "sea_east"
+   ],
+   "goods": {
+    "grain": 3,
+    "bronze": 1,
+    "silver": 1,
+    "favor": 0
+   },
+   "faction": "sparta"
+  },
+  {
+   "id": "delos",
+   "index": 2,
+   "name": "Delos",
+   "kind": "neutral_city",
+   "center": [
+    1896.0,
+    488.0
+   ],
+   "tiles": 115,
+   "coastal": true,
+   "neighbors": [
+    "sea_mid"
+   ],
+   "goods": {
+    "grain": 1,
+    "bronze": 2,
+    "silver": 1,
+    "favor": 1
+   }
+  },
+  {
+   "id": "home_thebes",
+   "index": 3,
+   "name": "Cadmean Roads",
+   "kind": "home",
+   "center": [
+    520.0,
+    1528.0
+   ],
+   "tiles": 341,
+   "coastal": true,
+   "neighbors": [
+    "sea_west"
+   ],
+   "goods": {
+    "grain": 3,
+    "bronze": 1,
+    "silver": 1,
+    "favor": 0
+   },
+   "faction": "thebes"
+  },
+  {
+   "id": "naxos",
+   "index": 4,
+   "name": "Naxos",
+   "kind": "neutral_city",
+   "center": [
+    1080.0,
+    1400.0
+   ],
+   "tiles": 81,
+   "coastal": true,
+   "neighbors": [
+    "sea_mid",
+    "sea_west"
+   ],
+   "goods": {
+    "grain": 2,
+    "bronze": 1,
+    "silver": 0,
+    "favor": 2
+   }
+  },
+  {
+   "id": "home_athens",
+   "index": 5,
+   "name": "Piraeus Isle",
+   "kind": "home",
+   "center": [
+    520.0,
+    472.0
+   ],
+   "tiles": 338,
+   "coastal": true,
+   "neighbors": [
+    "sea_west"
+   ],
+   "goods": {
+    "grain": 3,
+    "bronze": 1,
+    "silver": 1,
+    "favor": 0
+   },
+   "faction": "athens"
+  },
+  {
+   "id": "paros",
+   "index": 6,
+   "name": "Paros",
+   "kind": "neutral_city",
+   "center": [
+    1096.0,
+    616.0
+   ],
+   "tiles": 89,
+   "coastal": true,
+   "neighbors": [
+    "sea_mid",
+    "sea_west"
+   ],
+   "goods": {
+    "grain": 3,
+    "bronze": 0,
+    "silver": 1,
+    "favor": 1
+   }
+  },
+  {
+   "id": "home_argo",
+   "index": 7,
+   "name": "Argive Strand",
+   "kind": "home",
+   "center": [
+    2424.0,
+    1624.0
+   ],
+   "tiles": 337,
+   "coastal": true,
+   "neighbors": [
+    "sea_east"
+   ],
+   "goods": {
+    "grain": 3,
+    "bronze": 1,
+    "silver": 1,
+    "favor": 0
+   },
+   "faction": "argo"
+  },
+  {
+   "id": "melos",
+   "index": 8,
+   "name": "Melos",
+   "kind": "neutral_city",
+   "center": [
+    1880.0,
+    1512.0
+   ],
+   "tiles": 75,
+   "coastal": true,
+   "neighbors": [
+    "sea_mid"
+   ],
+   "goods": {
+    "grain": 2,
+    "bronze": 1,
+    "silver": 2,
+    "favor": 0
+   }
+  },
+  {
+   "id": "samothrace",
+   "index": 9,
+   "name": "Samothrace",
+   "kind": "shrine",
+   "center": [
+    824.0,
+    1016.0
+   ],
+   "tiles": 39,
+   "coastal": true,
+   "neighbors": [
+    "sea_west"
+   ],
+   "goods": {
+    "grain": 0,
+    "bronze": 0,
+    "silver": 1,
+    "favor": 4
+   }
+  },
+  {
+   "id": "kythera",
+   "index": 10,
+   "name": "Kythera",
+   "kind": "shrine",
+   "center": [
+    2312.0,
+    1016.0
+   ],
+   "tiles": 30,
+   "coastal": true,
+   "neighbors": [
+    "sea_east"
+   ],
+   "goods": {
+    "grain": 0,
+    "bronze": 0,
+    "silver": 1,
+    "favor": 4
+   }
+  },
+  {
+   "id": "sea_west",
+   "index": 11,
+   "name": "Western Sea",
+   "kind": "sea",
+   "center": [
+    511.5,
+    1026.2
+   ],
+   "tiles": 7450,
+   "coastal": true,
+   "neighbors": [
+    "home_athens",
+    "home_thebes",
+    "naxos",
+    "paros",
+    "samothrace",
+    "sea_mid"
+   ],
+   "goods": {
+    "grain": 0,
+    "bronze": 0,
+    "silver": 0,
+    "favor": 0
+   }
+  },
+  {
+   "id": "sea_mid",
+   "index": 12,
+   "name": "Kraken Sea",
+   "kind": "sea",
+   "center": [
+    1540.3,
+    1030.3
+   ],
+   "tiles": 7180,
+   "coastal": true,
+   "neighbors": [
+    "delos",
+    "isle_center",
+    "melos",
+    "naxos",
+    "paros",
+    "sea_east",
+    "sea_west"
+   ],
+   "goods": {
+    "grain": 0,
+    "bronze": 0,
+    "silver": 0,
+    "favor": 0
+   }
+  },
+  {
+   "id": "sea_east",
+   "index": 13,
+   "name": "Eastern Sea",
+   "kind": "sea",
+   "center": [
+    2568.2,
+    1028.2
+   ],
+   "tiles": 7481,
+   "coastal": true,
+   "neighbors": [
+    "home_argo",
+    "home_sparta",
+    "kythera",
+    "sea_mid"
+   ],
+   "goods": {
+    "grain": 0,
+    "bronze": 0,
+    "silver": 0,
+    "favor": 0
+   }
+  }
+ ],
+ "homes": {
+  "sparta": {
+   "region": "home_sparta",
+   "capital": [
+    2472.0,
+    360.0
+   ],
+   "spawn_radius_m": 40,
+   "harbor": [
+    2376.0,
+    424.0
+   ],
+   "harbor_id": "harbor_home_sparta",
+   "fleet": {
+    "ships": 2,
+    "ferry": true,
+    "guess": true
+   },
+   "note": "capital is where the city-builder/RTS core sits; harbor is where the fleet starts; every home is on an island"
+  },
+  "thebes": {
+   "region": "home_thebes",
+   "capital": [
+    520.0,
+    1528.0
+   ],
+   "spawn_radius_m": 40,
+   "harbor": [
+    616.0,
+    1480.0
+   ],
+   "harbor_id": "harbor_home_thebes",
+   "fleet": {
+    "ships": 2,
+    "ferry": true,
+    "guess": true
+   },
+   "note": "capital is where the city-builder/RTS core sits; harbor is where the fleet starts; every home is on an island"
+  },
+  "athens": {
+   "region": "home_athens",
+   "capital": [
+    520.0,
+    472.0
+   ],
+   "spawn_radius_m": 40,
+   "harbor": [
+    616.0,
+    536.0
+   ],
+   "harbor_id": "harbor_home_athens",
+   "fleet": {
+    "ships": 2,
+    "ferry": true,
+    "guess": true
+   },
+   "note": "capital is where the city-builder/RTS core sits; harbor is where the fleet starts; every home is on an island"
+  },
+  "argo": {
+   "region": "home_argo",
+   "capital": [
+    2424.0,
+    1624.0
+   ],
+   "spawn_radius_m": 40,
+   "harbor": [
+    2328.0,
+    1560.0
+   ],
+   "harbor_id": "harbor_home_argo",
+   "fleet": {
+    "ships": 2,
+    "ferry": true,
+    "guess": true
+   },
+   "note": "capital is where the city-builder/RTS core sits; harbor is where the fleet starts; every home is on an island"
+  }
+ },
+ "harbors": [
+  {
+   "id": "harbor_isle_center_0",
+   "region": "isle_center",
+   "position": [
+    1752.0,
+    856.0
+   ],
+   "faces": "home_sparta"
+  },
+  {
+   "id": "harbor_isle_center_1",
+   "region": "isle_center",
+   "position": [
+    1304.0,
+    1128.0
+   ],
+   "faces": "home_thebes"
+  },
+  {
+   "id": "harbor_isle_center_2",
+   "region": "isle_center",
+   "position": [
+    1320.0,
+    920.0
+   ],
+   "faces": "home_athens"
+  },
+  {
+   "id": "harbor_isle_center_3",
+   "region": "isle_center",
+   "position": [
+    1672.0,
+    1176.0
+   ],
+   "faces": "home_argo"
+  },
+  {
+   "id": "harbor_home_sparta",
+   "region": "home_sparta",
+   "position": [
+    2376.0,
+    424.0
+   ],
+   "faces": "isle_center"
+  },
+  {
+   "id": "harbor_delos_0",
+   "region": "delos",
+   "position": [
+    1992.0,
+    456.0
+   ],
+   "faces": "home_sparta"
+  },
+  {
+   "id": "harbor_delos_1",
+   "region": "delos",
+   "position": [
+    1848.0,
+    552.0
+   ],
+   "faces": "isle_center"
+  },
+  {
+   "id": "harbor_home_thebes",
+   "region": "home_thebes",
+   "position": [
+    616.0,
+    1480.0
+   ],
+   "faces": "isle_center"
+  },
+  {
+   "id": "harbor_naxos_0",
+   "region": "naxos",
+   "position": [
+    1048.0,
+    1352.0
+   ],
+   "faces": "samothrace"
+  },
+  {
+   "id": "harbor_naxos_1",
+   "region": "naxos",
+   "position": [
+    1160.0,
+    1384.0
+   ],
+   "faces": "isle_center"
+  },
+  {
+   "id": "harbor_home_athens",
+   "region": "home_athens",
+   "position": [
+    616.0,
+    536.0
+   ],
+   "faces": "isle_center"
+  },
+  {
+   "id": "harbor_paros_0",
+   "region": "paros",
+   "position": [
+    1048.0,
+    664.0
+   ],
+   "faces": "samothrace"
+  },
+  {
+   "id": "harbor_paros_1",
+   "region": "paros",
+   "position": [
+    1160.0,
+    648.0
+   ],
+   "faces": "isle_center"
+  },
+  {
+   "id": "harbor_home_argo",
+   "region": "home_argo",
+   "position": [
+    2328.0,
+    1560.0
+   ],
+   "faces": "isle_center"
+  },
+  {
+   "id": "harbor_melos_0",
+   "region": "melos",
+   "position": [
+    1944.0,
+    1528.0
+   ],
+   "faces": "home_argo"
+  },
+  {
+   "id": "harbor_melos_1",
+   "region": "melos",
+   "position": [
+    1848.0,
+    1448.0
+   ],
+   "faces": "isle_center"
+  },
+  {
+   "id": "harbor_samothrace_0",
+   "region": "samothrace",
+   "position": [
+    840.0,
+    1064.0
+   ],
+   "faces": "naxos"
+  },
+  {
+   "id": "harbor_kythera_0",
+   "region": "kythera",
+   "position": [
+    2312.0,
+    1048.0
+   ],
+   "faces": "home_argo"
+  }
+ ],
+ "sea_lanes": [
+  {
+   "id": "lane_0",
+   "a": "isle_center",
+   "b": "melos",
+   "harbor_a": "harbor_isle_center_3",
+   "harbor_b": "harbor_melos_1",
+   "sea": "sea_mid",
+   "length_m": 328,
+   "waypoints": [
+    [
+     1672.0,
+     1176.0
+    ],
+    [
+     1784.0,
+     1304.0
+    ],
+    [
+     1848.0,
+     1448.0
+    ]
+   ]
+  },
+  {
+   "id": "lane_1",
+   "a": "home_argo",
+   "b": "melos",
+   "harbor_a": "harbor_home_argo",
+   "harbor_b": "harbor_melos_0",
+   "sea": "sea_east",
+   "length_m": 402,
+   "waypoints": [
+    [
+     2328.0,
+     1560.0
+    ],
+    [
+     2168.0,
+     1592.0
+    ],
+    [
+     2072.0,
+     1592.0
+    ],
+    [
+     1944.0,
+     1528.0
+    ]
+   ]
+  },
+  {
+   "id": "lane_2",
+   "a": "delos",
+   "b": "isle_center",
+   "harbor_a": "harbor_delos_1",
+   "harbor_b": "harbor_isle_center_0",
+   "sea": "sea_mid",
+   "length_m": 330,
+   "waypoints": [
+    [
+     1848.0,
+     552.0
+    ],
+    [
+     1784.0,
+     632.0
+    ],
+    [
+     1784.0,
+     728.0
+    ],
+    [
+     1752.0,
+     856.0
+    ]
+   ]
+  },
+  {
+   "id": "lane_3",
+   "a": "isle_center",
+   "b": "naxos",
+   "harbor_a": "harbor_isle_center_1",
+   "harbor_b": "harbor_naxos_1",
+   "sea": "sea_mid",
+   "length_m": 314,
+   "waypoints": [
+    [
+     1304.0,
+     1128.0
+    ],
+    [
+     1208.0,
+     1208.0
+    ],
+    [
+     1208.0,
+     1304.0
+    ],
+    [
+     1160.0,
+     1384.0
+    ]
+   ]
+  },
+  {
+   "id": "lane_4",
+   "a": "isle_center",
+   "b": "paros",
+   "harbor_a": "harbor_isle_center_2",
+   "harbor_b": "harbor_paros_1",
+   "sea": "sea_mid",
+   "length_m": 337,
+   "waypoints": [
+    [
+     1320.0,
+     920.0
+    ],
+    [
+     1208.0,
+     824.0
+    ],
+    [
+     1208.0,
+     728.0
+    ],
+    [
+     1160.0,
+     648.0
+    ]
+   ]
+  },
+  {
+   "id": "lane_5",
+   "a": "home_thebes",
+   "b": "naxos",
+   "harbor_a": "harbor_home_thebes",
+   "harbor_b": "harbor_naxos_0",
+   "sea": "sea_west",
+   "length_m": 537,
+   "waypoints": [
+    [
+     616.0,
+     1480.0
+    ],
+    [
+     728.0,
+     1304.0
+    ],
+    [
+     824.0,
+     1304.0
+    ],
+    [
+     920.0,
+     1304.0
+    ],
+    [
+     1048.0,
+     1352.0
+    ]
+   ]
+  },
+  {
+   "id": "lane_6",
+   "a": "home_thebes",
+   "b": "samothrace",
+   "harbor_a": "harbor_home_thebes",
+   "harbor_b": "harbor_samothrace_0",
+   "sea": "sea_west",
+   "length_m": 522,
+   "waypoints": [
+    [
+     616.0,
+     1480.0
+    ],
+    [
+     728.0,
+     1304.0
+    ],
+    [
+     728.0,
+     1208.0
+    ],
+    [
+     728.0,
+     1112.0
+    ],
+    [
+     840.0,
+     1064.0
+    ]
+   ]
+  },
+  {
+   "id": "lane_7",
+   "a": "delos",
+   "b": "home_sparta",
+   "harbor_a": "harbor_delos_0",
+   "harbor_b": "harbor_home_sparta",
+   "sea": "sea_east",
+   "length_m": 387,
+   "waypoints": [
+    [
+     1992.0,
+     456.0
+    ],
+    [
+     2072.0,
+     440.0
+    ],
+    [
+     2168.0,
+     440.0
+    ],
+    [
+     2264.0,
+     440.0
+    ],
+    [
+     2376.0,
+     424.0
+    ]
+   ]
+  },
+  {
+   "id": "lane_8",
+   "a": "naxos",
+   "b": "samothrace",
+   "harbor_a": "harbor_naxos_0",
+   "harbor_b": "harbor_samothrace_0",
+   "sea": "sea_west",
+   "length_m": 422,
+   "waypoints": [
+    [
+     1048.0,
+     1352.0
+    ],
+    [
+     920.0,
+     1304.0
+    ],
+    [
+     920.0,
+     1208.0
+    ],
+    [
+     920.0,
+     1112.0
+    ],
+    [
+     840.0,
+     1064.0
+    ]
+   ]
+  },
+  {
+   "id": "lane_9",
+   "a": "home_athens",
+   "b": "paros",
+   "harbor_a": "harbor_home_athens",
+   "harbor_b": "harbor_paros_0",
+   "sea": "sea_west",
+   "length_m": 568,
+   "waypoints": [
+    [
+     616.0,
+     536.0
+    ],
+    [
+     632.0,
+     632.0
+    ],
+    [
+     728.0,
+     728.0
+    ],
+    [
+     824.0,
+     728.0
+    ],
+    [
+     920.0,
+     728.0
+    ],
+    [
+     1048.0,
+     664.0
+    ]
+   ]
+  },
+  {
+   "id": "lane_10",
+   "a": "paros",
+   "b": "samothrace",
+   "harbor_a": "harbor_paros_0",
+   "harbor_b": "harbor_samothrace_0",
+   "sea": "sea_west",
+   "length_m": 584,
+   "waypoints": [
+    [
+     1048.0,
+     664.0
+    ],
+    [
+     1016.0,
+     824.0
+    ],
+    [
+     1016.0,
+     920.0
+    ],
+    [
+     1016.0,
+     1016.0
+    ],
+    [
+     920.0,
+     1112.0
+    ],
+    [
+     840.0,
+     1064.0
+    ]
+   ]
+  },
+  {
+   "id": "lane_11",
+   "a": "isle_center",
+   "b": "samothrace",
+   "harbor_a": "harbor_isle_center_1",
+   "harbor_b": "harbor_samothrace_0",
+   "sea": "sea_west",
+   "length_m": 546,
+   "waypoints": [
+    [
+     1304.0,
+     1128.0
+    ],
+    [
+     1208.0,
+     1208.0
+    ],
+    [
+     1112.0,
+     1208.0
+    ],
+    [
+     1016.0,
+     1112.0
+    ],
+    [
+     920.0,
+     1112.0
+    ],
+    [
+     840.0,
+     1064.0
+    ]
+   ]
+  },
+  {
+   "id": "lane_12",
+   "a": "home_argo",
+   "b": "kythera",
+   "harbor_a": "harbor_home_argo",
+   "harbor_b": "harbor_kythera_0",
+   "sea": "sea_east",
+   "length_m": 555,
+   "waypoints": [
+    [
+     2328.0,
+     1560.0
+    ],
+    [
+     2264.0,
+     1496.0
+    ],
+    [
+     2264.0,
+     1400.0
+    ],
+    [
+     2264.0,
+     1304.0
+    ],
+    [
+     2264.0,
+     1208.0
+    ],
+    [
+     2264.0,
+     1112.0
+    ],
+    [
+     2312.0,
+     1048.0
+    ]
+   ]
+  },
+  {
+   "id": "lane_13",
+   "a": "kythera",
+   "b": "melos",
+   "harbor_a": "harbor_kythera_0",
+   "harbor_b": "harbor_melos_1",
+   "sea": "sea_east",
+   "length_m": 691,
+   "waypoints": [
+    [
+     2312.0,
+     1048.0
+    ],
+    [
+     2264.0,
+     1112.0
+    ],
+    [
+     2168.0,
+     1208.0
+    ],
+    [
+     2072.0,
+     1208.0
+    ],
+    [
+     1976.0,
+     1208.0
+    ],
+    [
+     1880.0,
+     1304.0
+    ],
+    [
+     1848.0,
+     1448.0
+    ]
+   ]
+  },
+  {
+   "id": "lane_14",
+   "a": "home_sparta",
+   "b": "isle_center",
+   "harbor_a": "harbor_home_sparta",
+   "harbor_b": "harbor_isle_center_0",
+   "sea": "sea_east",
+   "length_m": 844,
+   "waypoints": [
+    [
+     2376.0,
+     424.0
+    ],
+    [
+     2360.0,
+     536.0
+    ],
+    [
+     2264.0,
+     632.0
+    ],
+    [
+     2168.0,
+     728.0
+    ],
+    [
+     2072.0,
+     824.0
+    ],
+    [
+     1976.0,
+     824.0
+    ],
+    [
+     1880.0,
+     824.0
+    ],
+    [
+     1752.0,
+     856.0
+    ]
+   ]
+  },
+  {
+   "id": "lane_15",
+   "a": "home_sparta",
+   "b": "kythera",
+   "harbor_a": "harbor_home_sparta",
+   "harbor_b": "harbor_kythera_0",
+   "sea": "sea_east",
+   "length_m": 780,
+   "waypoints": [
+    [
+     2376.0,
+     424.0
+    ],
+    [
+     2360.0,
+     536.0
+    ],
+    [
+     2360.0,
+     632.0
+    ],
+    [
+     2456.0,
+     728.0
+    ],
+    [
+     2456.0,
+     824.0
+    ],
+    [
+     2456.0,
+     920.0
+    ],
+    [
+     2456.0,
+     1016.0
+    ],
+    [
+     2312.0,
+     1048.0
+    ]
+   ]
+  },
+  {
+   "id": "lane_16",
+   "a": "home_thebes",
+   "b": "isle_center",
+   "harbor_a": "harbor_home_thebes",
+   "harbor_b": "harbor_isle_center_1",
+   "sea": "sea_west",
+   "length_m": 853,
+   "waypoints": [
+    [
+     616.0,
+     1480.0
+    ],
+    [
+     728.0,
+     1304.0
+    ],
+    [
+     824.0,
+     1304.0
+    ],
+    [
+     920.0,
+     1208.0
+    ],
+    [
+     1016.0,
+     1208.0
+    ],
+    [
+     1112.0,
+     1208.0
+    ],
+    [
+     1208.0,
+     1208.0
+    ],
+    [
+     1304.0,
+     1128.0
+    ]
+   ]
+  },
+  {
+   "id": "lane_17",
+   "a": "isle_center",
+   "b": "kythera",
+   "harbor_a": "harbor_isle_center_3",
+   "harbor_b": "harbor_kythera_0",
+   "sea": "sea_east",
+   "length_m": 716,
+   "waypoints": [
+    [
+     1672.0,
+     1176.0
+    ],
+    [
+     1784.0,
+     1208.0
+    ],
+    [
+     1880.0,
+     1208.0
+    ],
+    [
+     1976.0,
+     1208.0
+    ],
+    [
+     2072.0,
+     1208.0
+    ],
+    [
+     2168.0,
+     1208.0
+    ],
+    [
+     2264.0,
+     1112.0
+    ],
+    [
+     2312.0,
+     1048.0
+    ]
+   ]
+  },
+  {
+   "id": "lane_18",
+   "a": "home_argo",
+   "b": "isle_center",
+   "harbor_a": "harbor_home_argo",
+   "harbor_b": "harbor_isle_center_3",
+   "sea": "sea_east",
+   "length_m": 991,
+   "waypoints": [
+    [
+     2328.0,
+     1560.0
+    ],
+    [
+     2168.0,
+     1592.0
+    ],
+    [
+     2168.0,
+     1496.0
+    ],
+    [
+     2168.0,
+     1400.0
+    ],
+    [
+     2168.0,
+     1304.0
+    ],
+    [
+     2072.0,
+     1208.0
+    ],
+    [
+     1976.0,
+     1208.0
+    ],
+    [
+     1880.0,
+     1208.0
+    ],
+    [
+     1784.0,
+     1208.0
+    ],
+    [
+     1672.0,
+     1176.0
+    ]
+   ]
+  },
+  {
+   "id": "lane_19",
+   "a": "home_athens",
+   "b": "samothrace",
+   "harbor_a": "harbor_home_athens",
+   "harbor_b": "harbor_samothrace_0",
+   "sea": "sea_west",
+   "length_m": 739,
+   "waypoints": [
+    [
+     616.0,
+     536.0
+    ],
+    [
+     632.0,
+     632.0
+    ],
+    [
+     632.0,
+     728.0
+    ],
+    [
+     632.0,
+     824.0
+    ],
+    [
+     632.0,
+     920.0
+    ],
+    [
+     632.0,
+     1016.0
+    ],
+    [
+     728.0,
+     1112.0
+    ],
+    [
+     840.0,
+     1064.0
+    ]
+   ]
+  },
+  {
+   "id": "lane_20",
+   "a": "delos",
+   "b": "paros",
+   "harbor_a": "harbor_delos_1",
+   "harbor_b": "harbor_paros_1",
+   "sea": "sea_mid",
+   "length_m": 840,
+   "waypoints": [
+    [
+     1848.0,
+     552.0
+    ],
+    [
+     1784.0,
+     632.0
+    ],
+    [
+     1688.0,
+     632.0
+    ],
+    [
+     1592.0,
+     536.0
+    ],
+    [
+     1496.0,
+     536.0
+    ],
+    [
+     1400.0,
+     536.0
+    ],
+    [
+     1304.0,
+     536.0
+    ],
+    [
+     1208.0,
+     536.0
+    ],
+    [
+     1160.0,
+     648.0
+    ]
+   ]
+  },
+  {
+   "id": "lane_21",
+   "a": "home_athens",
+   "b": "home_thebes",
+   "harbor_a": "harbor_home_athens",
+   "harbor_b": "harbor_home_thebes",
+   "sea": "sea_west",
+   "length_m": 1097,
+   "waypoints": [
+    [
+     616.0,
+     536.0
+    ],
+    [
+     632.0,
+     632.0
+    ],
+    [
+     632.0,
+     728.0
+    ],
+    [
+     536.0,
+     824.0
+    ],
+    [
+     536.0,
+     920.0
+    ],
+    [
+     536.0,
+     1016.0
+    ],
+    [
+     536.0,
+     1112.0
+    ],
+    [
+     632.0,
+     1208.0
+    ],
+    [
+     728.0,
+     1304.0
+    ],
+    [
+     616.0,
+     1480.0
+    ]
+   ]
+  },
+  {
+   "id": "lane_22",
+   "a": "home_athens",
+   "b": "isle_center",
+   "harbor_a": "harbor_home_athens",
+   "harbor_b": "harbor_isle_center_2",
+   "sea": "sea_west",
+   "length_m": 900,
+   "waypoints": [
+    [
+     616.0,
+     536.0
+    ],
+    [
+     632.0,
+     632.0
+    ],
+    [
+     728.0,
+     728.0
+    ],
+    [
+     824.0,
+     728.0
+    ],
+    [
+     920.0,
+     824.0
+    ],
+    [
+     1016.0,
+     824.0
+    ],
+    [
+     1112.0,
+     824.0
+    ],
+    [
+     1208.0,
+     824.0
+    ],
+    [
+     1320.0,
+     920.0
+    ]
+   ]
+  },
+  {
+   "id": "lane_23",
+   "a": "delos",
+   "b": "kythera",
+   "harbor_a": "harbor_delos_0",
+   "harbor_b": "harbor_kythera_0",
+   "sea": "sea_east",
+   "length_m": 956,
+   "waypoints": [
+    [
+     1992.0,
+     456.0
+    ],
+    [
+     2072.0,
+     536.0
+    ],
+    [
+     2168.0,
+     536.0
+    ],
+    [
+     2264.0,
+     632.0
+    ],
+    [
+     2360.0,
+     728.0
+    ],
+    [
+     2456.0,
+     824.0
+    ],
+    [
+     2456.0,
+     920.0
+    ],
+    [
+     2456.0,
+     1016.0
+    ],
+    [
+     2312.0,
+     1048.0
+    ]
+   ]
+  },
+  {
+   "id": "lane_24",
+   "a": "delos",
+   "b": "paros",
+   "harbor_a": "harbor_delos_1",
+   "harbor_b": "harbor_paros_1",
+   "sea": "sea_mid",
+   "length_m": 1383,
+   "waypoints": [
+    [
+     1848.0,
+     552.0
+    ],
+    [
+     1784.0,
+     632.0
+    ],
+    [
+     1688.0,
+     632.0
+    ],
+    [
+     1592.0,
+     536.0
+    ],
+    [
+     1496.0,
+     440.0
+    ],
+    [
+     1496.0,
+     344.0
+    ],
+    [
+     1400.0,
+     248.0
+    ],
+    [
+     1304.0,
+     152.0
+    ],
+    [
+     1304.0,
+     248.0
+    ],
+    [
+     1304.0,
+     344.0
+    ],
+    [
+     1304.0,
+     440.0
+    ],
+    [
+     1208.0,
+     536.0
+    ],
+    [
+     1160.0,
+     648.0
+    ]
+   ]
+  },
+  {
+   "id": "lane_25",
+   "a": "home_sparta",
+   "b": "kythera",
+   "harbor_a": "harbor_home_sparta",
+   "harbor_b": "harbor_kythera_0",
+   "sea": "sea_east",
+   "length_m": 1572,
+   "waypoints": [
+    [
+     2376.0,
+     424.0
+    ],
+    [
+     2360.0,
+     536.0
+    ],
+    [
+     2360.0,
+     632.0
+    ],
+    [
+     2456.0,
+     728.0
+    ],
+    [
+     2552.0,
+     824.0
+    ],
+    [
+     2648.0,
+     824.0
+    ],
+    [
+     2744.0,
+     824.0
+    ],
+    [
+     2840.0,
+     824.0
+    ],
+    [
+     2936.0,
+     824.0
+    ],
+    [
+     2840.0,
+     920.0
+    ],
+    [
+     2744.0,
+     1016.0
+    ],
+    [
+     2648.0,
+     1016.0
+    ],
+    [
+     2552.0,
+     1016.0
+    ],
+    [
+     2456.0,
+     1016.0
+    ],
+    [
+     2312.0,
+     1048.0
+    ]
+   ]
+  },
+  {
+   "id": "lane_26",
+   "a": "home_thebes",
+   "b": "samothrace",
+   "harbor_a": "harbor_home_thebes",
+   "harbor_b": "harbor_samothrace_0",
+   "sea": "sea_west",
+   "length_m": 1642,
+   "waypoints": [
+    [
+     616.0,
+     1480.0
+    ],
+    [
+     728.0,
+     1304.0
+    ],
+    [
+     632.0,
+     1208.0
+    ],
+    [
+     536.0,
+     1112.0
+    ],
+    [
+     440.0,
+     1016.0
+    ],
+    [
+     344.0,
+     1016.0
+    ],
+    [
+     248.0,
+     1016.0
+    ],
+    [
+     152.0,
+     1016.0
+    ],
+    [
+     248.0,
+     1016.0
+    ],
+    [
+     344.0,
+     1016.0
+    ],
+    [
+     440.0,
+     1016.0
+    ],
+    [
+     536.0,
+     1112.0
+    ],
+    [
+     632.0,
+     1112.0
+    ],
+    [
+     728.0,
+     1112.0
+    ],
+    [
+     840.0,
+     1064.0
+    ]
+   ]
+  }
+ ],
+ "storms": {
+  "tick_hz": 60,
+  "season_ticks": 21600,
+  "seasons": [
+   "spring",
+   "summer",
+   "autumn",
+   "winter"
+  ],
+  "cut_min": 2,
+  "cut_max": 3,
+  "announce_ahead_seasons": 1,
+  "guess": true,
+  "schedule": [
+   {
+    "season": 0,
+    "year": 0,
+    "name": "spring",
+    "announced_tick": -21600,
+    "active_from_tick": 0,
+    "active_to_tick": 21600,
+    "cut": [
+     "lane_12",
+     "lane_26"
+    ]
+   },
+   {
+    "season": 1,
+    "year": 0,
+    "name": "summer",
+    "announced_tick": 0,
+    "active_from_tick": 21600,
+    "active_to_tick": 43200,
+    "cut": [
+     "lane_11",
+     "lane_19",
+     "lane_23"
+    ]
+   },
+   {
+    "season": 2,
+    "year": 0,
+    "name": "autumn",
+    "announced_tick": 21600,
+    "active_from_tick": 43200,
+    "active_to_tick": 64800,
+    "cut": [
+     "lane_0",
+     "lane_25"
+    ]
+   },
+   {
+    "season": 3,
+    "year": 0,
+    "name": "winter",
+    "announced_tick": 43200,
+    "active_from_tick": 64800,
+    "active_to_tick": 86400,
+    "cut": [
+     "lane_1",
+     "lane_16",
+     "lane_19"
+    ]
+   },
+   {
+    "season": 4,
+    "year": 1,
+    "name": "spring",
+    "announced_tick": 64800,
+    "active_from_tick": 86400,
+    "active_to_tick": 108000,
+    "cut": [
+     "lane_0",
+     "lane_13",
+     "lane_17"
+    ]
+   },
+   {
+    "season": 5,
+    "year": 1,
+    "name": "summer",
+    "announced_tick": 86400,
+    "active_from_tick": 108000,
+    "active_to_tick": 129600,
+    "cut": [
+     "lane_4",
+     "lane_7"
+    ]
+   },
+   {
+    "season": 6,
+    "year": 1,
+    "name": "autumn",
+    "announced_tick": 108000,
+    "active_from_tick": 129600,
+    "active_to_tick": 151200,
+    "cut": [
+     "lane_1",
+     "lane_17",
+     "lane_9"
+    ]
+   },
+   {
+    "season": 7,
+    "year": 1,
+    "name": "winter",
+    "announced_tick": 129600,
+    "active_from_tick": 151200,
+    "active_to_tick": 172800,
+    "cut": [
+     "lane_15",
+     "lane_16",
+     "lane_22"
+    ]
+   },
+   {
+    "season": 8,
+    "year": 2,
+    "name": "spring",
+    "announced_tick": 151200,
+    "active_from_tick": 172800,
+    "active_to_tick": 194400,
+    "cut": [
+     "lane_0",
+     "lane_20"
+    ]
+   },
+   {
+    "season": 9,
+    "year": 2,
+    "name": "summer",
+    "announced_tick": 172800,
+    "active_from_tick": 194400,
+    "active_to_tick": 216000,
+    "cut": [
+     "lane_18",
+     "lane_24"
+    ]
+   },
+   {
+    "season": 10,
+    "year": 2,
+    "name": "autumn",
+    "announced_tick": 194400,
+    "active_from_tick": 216000,
+    "active_to_tick": 237600,
+    "cut": [
+     "lane_17",
+     "lane_3",
+     "lane_6"
+    ]
+   },
+   {
+    "season": 11,
+    "year": 2,
+    "name": "winter",
+    "announced_tick": 216000,
+    "active_from_tick": 237600,
+    "active_to_tick": 259200,
+    "cut": [
+     "lane_19",
+     "lane_8"
+    ]
+   },
+   {
+    "season": 12,
+    "year": 3,
+    "name": "spring",
+    "announced_tick": 237600,
+    "active_from_tick": 259200,
+    "active_to_tick": 280800,
+    "cut": [
+     "lane_1",
+     "lane_9"
+    ]
+   },
+   {
+    "season": 13,
+    "year": 3,
+    "name": "summer",
+    "announced_tick": 259200,
+    "active_from_tick": 280800,
+    "active_to_tick": 302400,
+    "cut": [
+     "lane_11",
+     "lane_2"
+    ]
+   },
+   {
+    "season": 14,
+    "year": 3,
+    "name": "autumn",
+    "announced_tick": 280800,
+    "active_from_tick": 302400,
+    "active_to_tick": 324000,
+    "cut": [
+     "lane_19",
+     "lane_24",
+     "lane_9"
+    ]
+   },
+   {
+    "season": 15,
+    "year": 3,
+    "name": "winter",
+    "announced_tick": 302400,
+    "active_from_tick": 324000,
+    "active_to_tick": 345600,
+    "cut": [
+     "lane_4",
+     "lane_5"
+    ]
+   }
+  ],
+  "note": "GUESS: a season is 6 minutes (Troy siege timer). schedule[s] cuts lanes during season s; it is announced at announced_tick = active_from_tick - season_ticks (season 0 in the lobby, tick -21600). Derived from the map seed: splitmix64(seed ^ fnv1a64('storm:<season>:<try>:<k>')) picks lanes, skipping lanes cut last season, retrying until the remaining lanes connect every harbor."
+ },
+ "monsters": [
+  {
+   "id": "kraken_crown",
+   "tier": "legend",
+   "species": "kraken",
+   "behavior": "kraken_leviathan_head",
+   "home": "sea_mid",
+   "position": [
+    1640.0,
+    1016.0
+   ],
+   "layer": "sea",
+   "reward": [
+    "kraken_ink",
+    "kleos_big",
+    "lane_mastery"
+   ],
+   "note": "The great legend, coiled in the deep bay of the Kraken's Crown. Whoever fells it holds the central island's harbors."
+  },
+  {
+   "id": "cetus_a",
+   "tier": "heroic",
+   "species": "sea_serpent",
+   "behavior": "cetus_sea_beast",
+   "home": "sea_mid",
+   "position": [
+    1304.0,
+    152.0
+   ],
+   "layer": "sea",
+   "reward": [
+    "lane_open",
+    "kleos_medium"
+   ],
+   "note": "Sea serpent guarding a strait."
+  },
+  {
+   "id": "charybdis",
+   "tier": "heroic",
+   "species": "whirlpool",
+   "behavior": "charybdis",
+   "home": "sea_east",
+   "position": [
+    2936.0,
+    824.0
+   ],
+   "layer": "sea",
+   "reward": [
+    "lane_open",
+    "kleos_medium"
+   ],
+   "note": "Whirlpool in the channel; ships steer wide or are drawn in."
+  },
+  {
+   "id": "cetus_b",
+   "tier": "heroic",
+   "species": "sea_serpent",
+   "behavior": "cetus_sea_beast",
+   "home": "sea_west",
+   "position": [
+    152.0,
+    1016.0
+   ],
+   "layer": "sea",
+   "reward": [
+    "lane_open",
+    "kleos_medium"
+   ],
+   "note": "Second serpent on another strait."
+  },
+  {
+   "id": "crabs_strand",
+   "tier": "minor",
+   "species": "giant_crab",
+   "behavior": "giant_crab_karkinos",
+   "home": "delos",
+   "position": [
+    1976.0,
+    456.0
+   ],
+   "layer": "surface",
+   "reward": [
+    "favor_small"
+   ],
+   "note": "Karkinos' brood on the shore of Delos."
+  },
+  {
+   "id": "harpies_roost",
+   "tier": "minor",
+   "species": "harpy_flock",
+   "behavior": "harpy_flock_roost",
+   "home": "naxos",
+   "position": [
+    1016.0,
+    1448.0
+   ],
+   "layer": "surface",
+   "reward": [
+    "favor_small"
+   ],
+   "note": "Harpy roost on the shore of Naxos."
+  },
+  {
+   "id": "harpies_roam",
+   "tier": "minor",
+   "species": "harpy",
+   "behavior": "harpy",
+   "home": "paros",
+   "position": [
+    1016.0,
+    568.0
+   ],
+   "layer": "surface",
+   "route": [
+    [
+     1048.0,
+     568.0
+    ],
+    [
+     1016.0,
+     600.0
+    ],
+    [
+     1000.0,
+     584.0
+    ],
+    [
+     1000.0,
+     568.0
+    ],
+    [
+     1016.0,
+     552.0
+    ],
+    [
+     1048.0,
+     536.0
+    ]
+   ],
+   "route_closed": true,
+   "start_index": "seeded",
+   "seed": "17553770546613010443",
+   "reward": [
+    "favor_small"
+   ],
+   "note": "Harpies circling Paros."
+  },
+  {
+   "id": "sirens_rock",
+   "tier": "minor",
+   "species": "siren",
+   "behavior": "siren_rock",
+   "home": "melos",
+   "position": [
+    1896.0,
+    1576.0
+   ],
+   "layer": "sea",
+   "reward": [
+    "favor_small"
+   ],
+   "note": "Singing rock off Melos; lures careless ships."
+  }
+ ],
+ "hazards": [],
+ "islands": [
+  {
+   "region": "isle_center",
+   "kind": "legend_island",
+   "tiles": 676,
+   "foot_connected_to_other_islands": false
+  },
+  {
+   "region": "home_sparta",
+   "kind": "home",
+   "tiles": 344,
+   "foot_connected_to_other_islands": false
+  },
+  {
+   "region": "delos",
+   "kind": "neutral_city",
+   "tiles": 115,
+   "foot_connected_to_other_islands": false
+  },
+  {
+   "region": "home_thebes",
+   "kind": "home",
+   "tiles": 341,
+   "foot_connected_to_other_islands": false
+  },
+  {
+   "region": "naxos",
+   "kind": "neutral_city",
+   "tiles": 81,
+   "foot_connected_to_other_islands": false
+  },
+  {
+   "region": "home_athens",
+   "kind": "home",
+   "tiles": 338,
+   "foot_connected_to_other_islands": false
+  },
+  {
+   "region": "paros",
+   "kind": "neutral_city",
+   "tiles": 89,
+   "foot_connected_to_other_islands": false
+  },
+  {
+   "region": "home_argo",
+   "kind": "home",
+   "tiles": 337,
+   "foot_connected_to_other_islands": false
+  },
+  {
+   "region": "melos",
+   "kind": "neutral_city",
+   "tiles": 75,
+   "foot_connected_to_other_islands": false
+  },
+  {
+   "region": "samothrace",
+   "kind": "shrine",
+   "tiles": 39,
+   "foot_connected_to_other_islands": false
+  },
+  {
+   "region": "kythera",
+   "kind": "shrine",
+   "tiles": 30,
+   "foot_connected_to_other_islands": false
+  }
+ ],
+ "fairness": {
+  "limit": 0.12,
+  "score": 0.0431,
+  "spreads": {
+   "center_sea_m": 0.0088,
+   "city_sea_m": 0.0075,
+   "monster_sea_m": 0.0065,
+   "goods_nearest": 0.0,
+   "home_area_tiles": 0.0203
+  },
+  "values": {
+   "center_sea_m": {
+    "sparta": 742.8,
+    "thebes": 745.6,
+    "athens": 745.6,
+    "argo": 749.4
+   },
+   "city_sea_m": {
+    "sparta": 365.3,
+    "thebes": 365.3,
+    "athens": 365.3,
+    "argo": 362.5
+   },
+   "monster_sea_m": {
+    "sparta": 419.9,
+    "thebes": 419.9,
+    "athens": 419.9,
+    "argo": 422.6
+   },
+   "goods_nearest": {
+    "sparta": 15.0,
+    "thebes": 15.0,
+    "athens": 15.0,
+    "argo": 15.0
+   },
+   "home_area_tiles": {
+    "sparta": 344.0,
+    "thebes": 341.0,
+    "athens": 338.0,
+    "argo": 337.0
+   }
+  },
+  "search": {
+   "first_seed": 1,
+   "candidates": 64,
+   "passed": 53,
+   "built": 53,
+   "top": [
+    {
+     "seed": 31,
+     "score": 0.0431
+    },
+    {
+     "seed": 21,
+     "score": 0.0475
+    },
+    {
+     "seed": 6,
+     "score": 0.0483
+    },
+    {
+     "seed": 27,
+     "score": 0.0637
+    },
+    {
+     "seed": 29,
+     "score": 0.0641
+    },
+    {
+     "seed": 33,
+     "score": 0.0682
+    },
+    {
+     "seed": 8,
+     "score": 0.07
+    },
+    {
+     "seed": 56,
+     "score": 0.0717
+    }
+   ]
+  }
+ }
+}

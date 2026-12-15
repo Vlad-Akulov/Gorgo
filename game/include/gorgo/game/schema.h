@@ -36,7 +36,7 @@ enum class BuildingKind : uint8_t { Standard = 1, ToothField = 2 };
 inline constexpr size_t kUnitStateSize = 16;
 inline constexpr size_t kHeroStateSize = 32;
 inline constexpr size_t kBuildingStateSize = 16;
-inline constexpr size_t kNodeStateSize = 8;
+inline constexpr size_t kNodeStateSize = 12;
 inline constexpr size_t kPlayerStateSize = 16;
 inline constexpr size_t kMatchStateSize = 16;
 
@@ -46,6 +46,7 @@ inline constexpr uint8_t kFlagAttacking = 0x02; // mid attack
 inline constexpr uint8_t kFlagMoving = 0x04;
 inline constexpr uint8_t kFlagDead = 0x08;      // hero waiting to respawn
 inline constexpr uint8_t kFlagAirborne = 0x10;  // hero off the ground
+inline constexpr uint8_t kFlagBuilding = 0x20;  // tooth field still being raised (progress = percent built)
 
 struct UnitState {
     int32_t x_cm = 0, y_cm = 0;
@@ -98,6 +99,9 @@ struct BuildingState {
 
 struct NodeState {
     int32_t x_cm = 0, y_cm = 0;
+    uint8_t owner = 0;     // a Faction value: who is harvesting it (0 = nobody)
+    uint8_t progress = 0;  // percent toward the next change of owner
+    uint8_t reserved[2] = {};
     void pack(std::span<uint8_t> out) const;
     static std::optional<NodeState> unpack(std::span<const uint8_t> in);
 };
