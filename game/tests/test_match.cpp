@@ -125,10 +125,13 @@ TEST(match_theban_is_fogged_and_commands_work) {
     mv.target = rig.server->sim().map().start("sparta");
     const int32_t x0 = c.world().units[0].s.x_cm;
     c.send_command(mv);
-    rig.run(8.0);
+    // (the Spartan bot may shoot it down on the way, so look for it moving at any moment)
     bool moved = false;
-    for (auto& u : c.world().units)
-        if (u.id == mv.units[0]) moved = std::abs(u.s.x_cm - x0) > 1000;
+    for (int i = 0; i < 16 && !moved; ++i) {
+        rig.run(0.5);
+        for (auto& u : c.world().units)
+            if (u.id == mv.units[0]) moved = std::abs(u.s.x_cm - x0) > 1000;
+    }
     CHECK(moved);
 }
 
@@ -207,4 +210,26 @@ TEST(match_garbage_from_a_stranger_does_not_hurt_the_server) {
     rig.run(2.0);
     CHECK(c.welcome().has_value());
     CHECK_EQ(c.world().heroes.size(), size_t(1));
+}
+
+TEST(bots_are_deterministic_for_a_seed_and_styles_differ_between_seeds) {
+    auto play = [](uint64_t seed) {
+        SimConfig cfg;
+        cfg.match_seconds = 120;
+        Sim sim(arena(), cfg);
+        sim.add_player(Faction::Sparta, "s", true);
+        sim.add_player(Faction::Thebes, "t", true);
+        Bot sb(seed), tb(seed + 1);
+        sim.begin_match();
+        for (int i = 0; i < 120 * 60 && sim.phase() == kPhaseRunning; ++i) {
+            sb.think(sim, 0);
+            tb.think(sim, 1);
+            sim.tick();
+            sim.take_events();
+        }
+        return std::pair{sim.kleos(Faction::Sparta), sim.kleos(Faction::Thebes)};
+    };
+    CHECK(play(5) == play(5));
+    CHECK(BotStyle::from_seed(5).wave_size != BotStyle::from_seed(6).wave_size || BotStyle::from_seed(5).skill != BotStyle::from_seed(6).skill);
+    CHECK(BotStyle::from_seed(0).skill == 1.0f);  // seed 0 is the reference style
 }
