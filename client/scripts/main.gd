@@ -8,6 +8,7 @@ extends Control
 
 const FPS_SCENE := "res://scenes/fps/fps_view.tscn"
 const RTS_SCENE := "res://scenes/rts/rts_view.tscn"
+const POCKET_SCENE := "res://scenes/pocket/pocket_view.tscn"  # --view=pocket: the Argo pocket of a server started with --pocket-demo
 
 var _args := {}
 
@@ -54,13 +55,14 @@ func _button(parent: Control, text: String, cb: Callable) -> void:
 
 
 func _start(view: String, fake: bool) -> void:
-	var scene := FPS_SCENE if view == "fps" else RTS_SCENE
-	var faction := Net.FACTION_SPARTA if view == "fps" else Net.FACTION_THEBES
+	var scene := FPS_SCENE if view == "fps" else (POCKET_SCENE if view == "pocket" else RTS_SCENE)
+	var faction := Net.FACTION_SPARTA if view == "fps" or view == "pocket" else Net.FACTION_THEBES
 	if _args.has("faction"):
 		faction = int(_args["faction"])
 	if not ResourceLoader.exists(scene):
 		push_warning("%s is not available yet" % scene)
 		return
+	Net.set_meta("pocket_real", view == "pocket" and not fake)
 	if fake:
 		Net.use_fake_world(str(_args.get("replay", "")), faction)
 	else:

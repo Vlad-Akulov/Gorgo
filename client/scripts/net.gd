@@ -7,6 +7,8 @@ signal event_received(ev: Dictionary)
 signal welcome_received(w: Dictionary)
 signal status_changed(s: Dictionary)
 signal command_result(r: Dictionary)
+signal pocket_arena_received(a: Dictionary)
+signal pocket_state_received(s: Dictionary)
 
 const BRIDGE_PORT := 7101  # we send here (override: --bridge-port=N)
 const LISTEN_PORT := 7102  # the bridge sends here (override: --listen-port=N)
@@ -26,6 +28,7 @@ var map_name: String = "proto0"
 var status: Dictionary = {"connected": false}
 var fake: bool = false
 var tick_hz: int = 60
+var pocket_arena: Dictionary = {}  # last arena message, for a view that starts late
 var match_seed: int = 0  # from the welcome; monster routes and other cosmetic detail derive from it
 
 var interp = InterpScript.new()
@@ -96,6 +99,14 @@ func my_hero() -> Array:
 		if int(h[9]) == me_player:
 			return h
 	return []
+
+
+## Orders for one Argo unit (0..3), replacing its queue; they run at the next Argo turn. Each order is
+## {"k":"move","x":cx,"y":cy} | {"k":"attack","id":intruder_id} | {"k":"overwatch"}; at most 8. An empty array clears.
+## Only the real server hosts a pocket (start the server with --pocket-demo).
+func send_pocket_orders(unit: int, orders: Array) -> void:
+	if not fake:
+		_send({"t": "pocket_orders", "unit": unit, "orders": orders})
 
 
 ## The local player's own hero for the camera: never delayed. Uses the bridge's predicted state when
@@ -197,6 +208,11 @@ func _handle(m: Dictionary) -> void:
 			status_changed.emit(m)
 		"cmd_result":
 			command_result.emit(m)
+		"pocket_arena":
+			pocket_arena = m
+			pocket_arena_received.emit(m)
+		"pocket_state":
+			pocket_state_received.emit(m)
 
 
 static func _faction_of(v: Variant) -> int:

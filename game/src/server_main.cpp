@@ -21,12 +21,14 @@ void on_signal(int) { g_stop = 1; }
 int main(int argc, char** argv) {
     std::string map_path = "maps/proto0.json";
     int port = 7000;
+    bool pocket_demo = false;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
-        if (a == "--map" && i + 1 < argc) map_path = argv[++i];
+        if (a == "--pocket-demo") pocket_demo = true;
+        else if (a == "--map" && i + 1 < argc) map_path = argv[++i];
         else if (a == "--port" && i + 1 < argc) port = std::atoi(argv[++i]);
         else {
-            std::fprintf(stderr, "usage: gorgo_server [--map maps/proto0.json] [--port 7000]\n");
+            std::fprintf(stderr, "usage: gorgo_server [--map maps/proto0.json] [--port 7000] [--pocket-demo]\n");
             return 2;
         }
     }
@@ -46,6 +48,7 @@ int main(int argc, char** argv) {
     if (!sock) return std::fprintf(stderr, "cannot bind UDP port %d: %s\n", port, err.c_str()), 1;
 
     GameServerConfig cfg;
+    cfg.pocket_demo = pocket_demo;
     cfg.map_name = std::filesystem::path(map_path).stem().string();  // clients load maps/<name>.json
     // A real secret per run: handshake tokens cannot be forged from a previous run.
     cfg.secret = {net::secure_random_u64(), net::secure_random_u64()};
