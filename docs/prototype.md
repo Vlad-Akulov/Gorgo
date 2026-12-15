@@ -382,3 +382,11 @@ Playtest feedback: units and the hero seemed to walk inside mountains, and there
 Javelins thrown inside the Labyrinth now fly against the Labyrinth's own walls (they used the surface map before) and can hit the Minotaur (`Sim::boss`, fed its position by the server at 20 Hz). Guesses (`ObjectiveConfig`): 400 hp (about 12 base javelins); the kill pays 120 Drachma, 25 Kleos and 6 goods, and the Gods get their usual share of the Drachma as Devotion. A dead Minotaur vanishes from the clients' world and stops hunting; after 90 s it returns with 100 more hp per death (up to 5) and one escalation level stronger per death (faster, sees and hears further, recovers sooner). Tests: `maze_the_minotaur_dies_to_a_javelin_...` and `maze_a_javelin_thrown_inside_the_labyrinth_hits_the_minotaur`.
 
 The Spartan HUD shows the Gods' active curses under the Drachma line (lame foot, shop prices, Thebes bad harvest, tooth fields still).
+
+## One UI for every seat
+
+`client/scripts/ui_kit.gd` (`UiKit`) is the single source of the look, installed as the root theme in `Net._ready`: gold-bordered dark panels, one button style (normal, hover, pressed, disabled), one font scale (30 title, 20 heading, 16 body, 13 small), outlined text for anything over the 3D world.
+- **Standard layout:** a top bar (left: your purse: Drachma and Goods for the Spartan, Bronze and Pop for Thebes, Devotion for the Gods; centre: the Kleos score; right: the clock) and a one-line key hint along the bottom (`UiKit.HINTS`, one row per seat). The minimap sits bottom left in the strategy views; seat panels (Thebes' orders, the Gods' powers) sit bottom centre or bottom right; toasts and banners keep their usual spots.
+- **Esc help:** `HelpOverlay` has one table per seat (Sparta, Thebes, Gods, Merchants); it picks by seat. Controls for new buttons (Q/R, T, G, keys 5-7) were added.
+- **Menu:** the same button and blurb for each seat (Sparta, Thebes, Gods), a greyed "Merchants (coming soon)" row, the offline demo and Quit.
+- **Adding the merchants' seat:** add a row to `UiKit.HINTS` (id 5 is reserved), a table in `HelpOverlay` (a placeholder exists) and enable the menu row (`_seat(...)` in `main.gd`); build the view from `UiKit.top_bar`, `UiKit.panel_style` and `UiKit.hint_line`.

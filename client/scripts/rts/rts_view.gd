@@ -96,16 +96,17 @@ func setup(p_map_name: String = "") -> void:
 	cam.current = true
 	add_child(cam)
 
+	if net and int(net.me_faction) == Net.FACTION_GODS:  # (before the HUD, which sizes itself for the seat)
+		gods_panel = load("res://scripts/rts/gods_panel.gd").new()
+		gods_panel.view = self
+		add_child(gods_panel)
 	hud = HudScript.new()
 	hud.view = self
 	add_child(hud)
 
-	help_overlay = HelpOverlay.make(Net.FACTION_THEBES)
+	help_overlay = HelpOverlay.make(Net.FACTION_GODS if (net and int(net.me_faction) == Net.FACTION_GODS) else Net.FACTION_THEBES)
 	add_child(help_overlay)
 	if net and int(net.me_faction) == Net.FACTION_GODS:
-		gods_panel = load("res://scripts/rts/gods_panel.gd").new()
-		gods_panel.view = self
-		add_child(gods_panel)
 		hud.bottom_panel.visible = false
 	var _oa: Dictionary = Net.get_meta("args") if Net.has_meta("args") else {}
 	if not _oa.has("nointro") and gods_panel == null:
