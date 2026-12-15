@@ -19,13 +19,16 @@ func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	# the server's test arena (its sim map) plus the monster roster it was started with
 	var m := MapData.load_file(repo.path_join("game/tests/data/test_arena.json"))
-	m.monsters = MapData.monsters_from_file(repo.path_join("game/tests/data/arena_monsters.json"))
+	m.monsters = MapData.monsters_from_file(repo.path_join("game/tests/data/arena_monsters_hostile.json"))
 	var world_root := Node3D.new()
 	world_root.add_child(MapMesh.build_node(m))
 	var mb := MonstersBuilder.new()
 	mb.animated = true
 	mb.manual_step = true
 	world_root.add_child(mb.build(m, repo.path_join("assets"), 0))
+	var fxl := AttackFx.new().setup(m)
+	world_root.add_child(fxl)
+	var fx_shot := false
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-50, -35, 0)
 	world_root.add_child(sun)
@@ -75,6 +78,7 @@ func _initialize() -> void:
 			elif msg.get("t") == "world" and welcomed:
 				wander_tick = mb.apply_world_message(msg, 60)
 				last_rows = msg.get("monsters", [])
+				fxl.apply_world_message(msg)
 				n_world += 1
 		# between packets the wander clock keeps running at 20 Hz, like a client between snapshots
 		if n_world > 0:
@@ -83,6 +87,20 @@ func _initialize() -> void:
 				last_tick_ms = now
 			mb.update(clock_tick)
 		mb.advance(dt)
+		fxl.advance(dt)
+		if not fx_shot and out_dir != "":
+			for fid in fxl.nodes:  # the first breath cone: look at it from behind and above
+				if fxl.nodes[fid]["shape"] == AttackFx.SHAPE_CONE and float(fxl.nodes[fid]["age"]) > 1.0:
+					var cn: Node3D = fxl.nodes[fid]["node"]
+					var back := cn.transform.basis.z
+					cam.look_at_from_position(cn.position + back * 9.0 + Vector3(0, 7.0, 0), cn.position - back * 5.0)
+					await process_frame
+					await RenderingServer.frame_post_draw
+					var cpath := out_dir.path_join("live_fx_cone.png")
+					get_root().get_texture().get_image().save_png(cpath)
+					print("shot %s" % cpath)
+					fx_shot = true
+					break
 		var elapsed := (now - t_start) / 1000.0
 		if elapsed - last_report >= 1.0 and n_world > 0:
 			last_report = elapsed

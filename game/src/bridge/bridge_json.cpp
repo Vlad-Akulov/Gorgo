@@ -134,6 +134,16 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
         put(s, "[%u,%d,%d,%u,%u,%u,%u]", unsigned(m.s.id), int(m.s.x_cm), int(m.s.y_cm), unsigned(m.s.heading), unsigned(m.s.mode), unsigned(m.s.flags),
             unsigned(m.s.kind));
     }
+    // Monsters' special attacks: [entity_id, shape (0 projectile, 1 cone, 2 ring, 3 streak), x_cm, y_cm, heading, owner agent id,
+    // size_cm (cone length, ring radius, streak length, projectile speed cm/s), age (20 Hz ticks)].
+    s += "],\"fx\":[";
+    first = true;
+    for (const auto& f : w.fx) {
+        if (!first) s += ',';
+        first = false;
+        put(s, "[%u,%u,%d,%d,%u,%u,%u,%u]", f.id, unsigned(f.s.shape), int(f.s.x_cm), int(f.s.y_cm), unsigned(f.s.heading), unsigned(f.s.owner),
+            unsigned(f.s.size_cm), unsigned(f.s.age));
+    }
     s += "]";
     if (local) put(s, ",\"local\":{\"x\":%s,\"y\":%s,\"z\":%s,\"seq\":%u,\"corr\":%s,\"alive\":%s}", fnum(double(local->pos.x)).c_str(), fnum(double(local->pos.y)).c_str(),
                    fnum(double(local->z)).c_str(), local->seq, fnum(double(local->correction_m)).c_str(), local->alive ? "true" : "false");

@@ -29,6 +29,8 @@ struct WorldView {
     struct B { uint32_t id; BuildingState s; };
     struct N { uint32_t id; NodeState s; };
     struct M { uint32_t id; MonsterState s; };
+    struct F { uint32_t id; AttackFxState s; };
+    std::vector<F> fx;  // monsters' special attacks in sight
     std::vector<U> units;
     std::vector<H> heroes;
     std::vector<B> buildings;

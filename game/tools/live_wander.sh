@@ -10,7 +10,7 @@ ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 PORT=7300; BRIDGE=7301; GPORT=7302
 mkdir -p "$OUT"
 cd "$ROOT"
-"$BUILD/game/gorgo_server" --map game/tests/data/test_arena.json --monsters game/tests/data/arena_monsters.json --port $PORT > "$OUT/server.log" 2>&1 &
+"$BUILD/game/gorgo_server" --map game/tests/data/test_arena.json --monsters game/tests/data/arena_monsters_hostile.json --port $PORT > "$OUT/server.log" 2>&1 &
 SERVER=$!
 "$BUILD/game/gorgo_client_bridge" --server 127.0.0.1:$PORT --faction sparta --listen-port $BRIDGE --godot-port $GPORT > "$OUT/bridge.log" 2>&1 &
 BR=$!

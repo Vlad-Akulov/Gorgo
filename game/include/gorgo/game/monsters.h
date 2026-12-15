@@ -60,6 +60,22 @@ public:
     // Advances every monster to `tick20` (one tick at a time, so call it each tick; a jump is stepped through,
     // at most 400 ticks) and returns the hits that landed. Resetting restarts at tick 0.
     std::vector<Hit> step(uint64_t tick20, const std::vector<Target>& targets);
+    // A special attack's visible part (a projectile in flight, a breath cone, a stomp ring, a charge streak). The
+    // server gives it an entity id on first sight (id == 0) and replicates it until it is gone from this list.
+    struct Fx {
+        uint32_t id = 0;
+        uint8_t shape = 0;  // FxShape
+        wander::Point pos;
+        uint16_t heading = 0, owner = 0, size_cm = 0;
+        int age = 0, life = 0;
+        // projectile only (Q8 cm and Q8 cm per tick) and what it does on touching a target
+        int64_t qx = 0, qy = 0, vx = 0, vy = 0;
+        int damage = 0;
+    };
+    std::vector<Fx>& effects() { return fx_; }
+    // A chase that has lasted this long (20 Hz ticks) is given up: the monster walks home and ignores everything for
+    // kEvadeTicks, so a hero cannot be farmed by one monster forever and one cannot be kited across the map.
+    static constexpr int kMaxChaseTicks = 20 * 20, kEvadeTicks = 20 * 10;
     // Percent of the data's attack damage that lands (the data is in HP, a hero has 100). Default 100.
     void set_damage_pct(int pct) { damage_pct_ = pct; }
     // Mode of monster i right now (wander::Mode as int) and whether it is winding up a strike.
@@ -87,15 +103,24 @@ private:
         uint32_t wtarget = 0;
         bool whero = false;
         wander::Point here;           // where it was after the last step
+        wander::AggroConfig acfg;     // the data's, with the stop distance pulled in to the reach of a ranged attack
+        uint16_t aim = 0;             // direction locked when the wind-up began
+        int chase_ticks = 0;          // consecutive ticks in chase
+        int evade = 0;                // ticks left in which it ignores targets (after giving up a long chase)
+        int dash = 0;                 // ticks of charge left
+        std::vector<uint64_t> dash_hit;  // targets this charge has already hit
     };
     void step_lair(Entry& e, uint64_t tick, const Target* t);
     MonsterState pure_state(const Entry& e, uint64_t tick20) const;
+    void release(Entry& e, const std::vector<Target>& targets, std::vector<Hit>& hits);
+    int scaled(uint32_t damage) const;
     std::string map_json_;
     std::map<std::string, wander::MonsterBehavior> behaviors_;
     wander::GroundMask land_, sea_;
     bool have_ground_ = false;
     std::vector<Entry> entries_;
     uint64_t stepped_ = 0;
+    std::vector<Fx> fx_;
     int damage_pct_ = 100;
 };
 

@@ -154,6 +154,9 @@ void GameClient::rebuild_world() {
             case kTypeMonster:
                 if (auto s = MonsterState::unpack(v.data)) w.monsters.push_back({id, *s});
                 break;
+            case kTypeAttackFx:
+                if (auto s = AttackFxState::unpack(v.data)) w.fx.push_back({id, *s});
+                break;
             case kTypePlayer:
                 w.me = PlayerState::unpack(v.data);
                 break;

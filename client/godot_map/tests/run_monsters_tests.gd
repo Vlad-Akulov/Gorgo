@@ -595,6 +595,28 @@ func _initialize() -> void:
 	var wt := fb.apply_world_message(wmsg, 60)
 	check(wt == 200 and fb.source_of("cretan_bull", 210) == "server", "bridge: a world message becomes server states at the 20 Hz tick (unknown agents ignored)")
 	check(fb.state_at("cretan_bull", 210)["pos"] == Vector2(froute.sample(fe["seed"], 210)["pos"]) / 100.0, "bridge: following that packet reproduces the shared path")
+
+	# special attack effects from the bridge's `fx` fx_rows: [entity_id, shape, x_cm, y_cm, heading, owner, size_cm, age]
+	var fxl := AttackFx.new().setup(map)
+	get_root().add_child(fxl)
+	var fx_cx := 5000
+	var fx_rows := [[501, 0, fx_cx, fx_cx, 0, 2, 2400, 0], [502, 1, fx_cx, fx_cx, 16384, 4, 1000, 2], [503, 2, fx_cx, fx_cx, 0, 3, 350, 1], [504, 3, fx_cx, fx_cx, 32768, 2, 1000, 0]]
+	check(fxl.apply_world_message({"fx": fx_rows}) == 4, "fx: projectile, cone, ring and streak each get a node")
+	var fx_proj: Node3D = fxl.nodes[501]["node"]
+	var fx_p0 := fx_proj.position
+	fxl.advance(0.5)
+	check((fx_proj.position - fx_p0).length() > 11.0 and (fx_proj.position - fx_p0).length() < 13.0, "fx: a projectile flies 24 m/s along its heading between packets (%s)" % str((fx_proj.position - fx_p0).length()))
+	check(absf((fx_proj.position - fx_p0).normalized().dot(Vector3(1, 0, 0))) > 0.99, "fx: heading 0 flies along sim +x (Godot +x)")
+	var fx_cone: MeshInstance3D = fxl.nodes[502]["node"]
+	var fx_aabb := fx_cone.mesh.get_aabb()
+	check(absf(fx_aabb.size.z - 10.0) < 0.1 and fx_aabb.size.x > 9.0 and fx_aabb.size.x < 11.0, "fx: the cone is 10 m long and about 10 m wide (30 deg each side)")
+	fxl.apply_world_message({"fx": [fx_rows[1]]})  # age 2 again
+	var fx_a0 := (fx_cone.material_override as StandardMaterial3D).albedo_color.a
+	fxl.advance(0.1)
+	check((fx_cone.material_override as StandardMaterial3D).albedo_color.a < fx_a0, "fx: a cone fades as it ages")
+	check(fxl.apply_world_message({"fx": [fx_rows[1]]}) == 1 and not fxl.nodes.has(501), "fx: effects missing from the next message are dropped")
+	check(fxl.apply_world_message({}) == 0, "fx: an empty message clears everything")
+	fxl.queue_free()
 	fnode.free()
 	for mp in ["troy_proto", "arcadia_proto", "archipelago_proto", "crete_proto"]:
 		var mm := MapData.load_file(repo.path_join("maps/%s/map.json" % mp))

@@ -1,0 +1,73 @@
+{
+ "format": 1,
+ "id": "arena_attackers",
+ "note": "One monster per special attack kind for the 256 m test arena (game/tests/data/test_arena.json): ranged, charge, stomp, breath, anchored ranged and melee. Only `monsters` is read.",
+ "monsters": [
+  {
+   "id": "bird",
+   "species": "stymphalian_bird",
+   "behavior": "stymphalian_bird",
+   "layer": "surface",
+   "home": "arena",
+   "position": [
+    30,
+    30
+   ]
+  },
+  {
+   "id": "bull",
+   "species": "cretan_bull",
+   "behavior": "cretan_bull",
+   "layer": "surface",
+   "home": "arena",
+   "position": [
+    100,
+    30
+   ]
+  },
+  {
+   "id": "giant",
+   "species": "talos",
+   "behavior": "talos",
+   "layer": "surface",
+   "home": "arena",
+   "position": [
+    170,
+    30
+   ]
+  },
+  {
+   "id": "chimaera",
+   "species": "chimera",
+   "behavior": "chimera",
+   "layer": "surface",
+   "home": "arena",
+   "position": [
+    30,
+    100
+   ]
+  },
+  {
+   "id": "sirens",
+   "species": "siren_rock",
+   "behavior": "siren_rock",
+   "layer": "surface",
+   "home": "arena",
+   "position": [
+    100,
+    100
+   ]
+  },
+  {
+   "id": "lioness",
+   "species": "nemean_lion",
+   "behavior": "nemean_lion",
+   "layer": "surface",
+   "home": "arena",
+   "position": [
+    170,
+    100
+   ]
+  }
+ ]
+}

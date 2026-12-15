@@ -180,8 +180,8 @@ void GameServer::step() {
     if (sim_->phase() == kPhaseRunning)
         for (uint8_t i = 0; i < seats_.size(); ++i)
             if (!seats_[i].human() && sim_->player(i)->bot) seats_[i].bot.think(*sim_, i);
+    step_monsters();  // before the tick, so a unit it kills is swept out by this tick instead of lingering at 0 hp
     sim_->tick();
-    step_monsters();
     std::vector<Event> fresh = sim_->take_events();
     for (const Event& e : fresh) tick_events_.push_back(e);
     pocket_events(fresh, sim_->take_bashes());
@@ -311,6 +311,14 @@ void GameServer::publish() {
             const MonsterState s = config_.monsters->state(i, t20);
             s.pack(out);
             upsert(monster_first_id_ + uint32_t(i), kTypeMonster, buf, kMonsterStateSize, {from_cm(s.x_cm), from_cm(s.y_cm)}, 0, Faction::None);
+        }
+        for (MonsterHost::Fx& f : config_.monsters->effects()) {  // special attacks, until they are spent
+            if (f.id == 0) f.id = sim_->reserve_ids(1);
+            AttackFxState s;
+            s.x_cm = f.pos.x, s.y_cm = f.pos.y, s.heading = f.heading, s.owner = f.owner, s.size_cm = f.size_cm, s.shape = f.shape;
+            s.age = uint8_t(std::min(f.age, 255));
+            s.pack(out);
+            upsert(f.id, kTypeAttackFx, buf, kAttackFxSize, {from_cm(s.x_cm), from_cm(s.y_cm)}, 0, Faction::None);
         }
     }
     for (uint8_t i = 0; i < seats_.size(); ++i) {
