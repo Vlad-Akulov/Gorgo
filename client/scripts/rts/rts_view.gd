@@ -11,7 +11,7 @@ extends Node3D
 const HudScript := preload("res://scripts/rts/rts_hud.gd")
 
 const VISION_M := 45.0
-const MAX_HP := {"unit1": 40, "unit2": 200, "unit3": 400, "unit4": 40, "field": 500, "standard": 400, "tower": 900, "hero": 100}
+const MAX_HP := {"unit1": 40, "unit2": 200, "unit3": 400, "unit4": 40, "field": 500, "standard": 400, "tower": 600, "hero": 100}
 const KIND_ENTITY := {1: "theban_runner", 2: "theban_shieldwall", 3: "theban_brute", 4: "theban_sower"}
 const KIND_RADIUS := {1: 0.4, 2: 0.55, 3: 0.8, 4: 0.4}
 const OWN_COLOR := Color(0.62, 0.35, 0.85)

@@ -32,10 +32,13 @@ constexpr int kMaxStandards = 2;
 constexpr int kStandardHp = 500;
 constexpr float kStandardRadius = 1.0f;
 constexpr int kToothFieldHp = 500;
-constexpr int kTowerHp = 900;             // the village tower: a hero has to bring it down with javelins
-constexpr float kTowerRange = 32.0f;      // metres; needs a clear line to the hero
-constexpr float kTowerPeriod = 1.4f;      // seconds between shots
-constexpr int kTowerDamage = 9;           // a hero has 100 hp: standing in range is a bad idea
+constexpr float kVillageRadius = 26.0f;   // Theban-side mines are pulled to within this of the start
+constexpr int kTowerHp = 600;             // the village tower: a hero has to bring it down with javelins
+constexpr float kTowerRange = 42.0f;      // metres; needs a clear line to the hero
+constexpr float kTowerPeriod = 0.9f;      // seconds between shots
+constexpr int kTowerDamage = 40;          // a hero has 100 hp: three shots, about 2 seconds, and he is dead
+constexpr int kTowerDamageEarly = 100;    // in the build-up window a single bolt kills
+constexpr float kTowerEarlySeconds = 240.0f;
 constexpr float kToothFieldRadius = 2.0f;
 constexpr size_t kSowQueueMax = 4;
 constexpr size_t kMaxPlayers = 8;
@@ -139,6 +142,9 @@ Sim::Sim(std::shared_ptr<const GameMap> map, const SimConfig& config) : map_(std
         n.id = new_id();
         n.pos = map_->tile_center(f->tx, f->ty);
         n.side = distance(n.pos, thebes) <= distance(n.pos, sparta) ? Faction::Thebes : Faction::Sparta;
+        // The Theban mines sit close to the village, so the towers cover them and workers stay safe.
+        if (n.side == Faction::Thebes && distance(n.pos, thebes) > kVillageRadius)
+            n.pos = map_->nearest_walkable(thebes + normalized(n.pos - thebes) * kVillageRadius);
         n.owner = n.side == Faction::Thebes ? Faction::Thebes : Faction::None;
         nodes_[n.id] = n;
     }
@@ -173,13 +179,15 @@ uint8_t Sim::add_player(Faction faction, const std::string& name, bool bot) {
             buildings_[b.id] = b;
         }
         // A tower on each side of the approach keeps the village from being ransacked in one dash.
-        for (float dy : {-13.0f, 13.0f}) {
+        const Vec2 toward = normalized(map_->start("sparta") - start);  // the way the hero comes from
+        const Vec2 side{-toward.y, toward.x};
+        for (float lateral : {-13.0f, 13.0f}) {
             Building t;
             t.id = new_id();
             t.kind = BuildingKind::Tower;
             t.faction = Faction::Thebes;
             t.owner = player.index;
-            t.pos = map_->nearest_walkable(start + Vec2{4.0f, dy});
+            t.pos = map_->nearest_walkable(start + toward * 12.0f + side * lateral);
             t.hp = kTowerHp;
             t.kleos_in = kTowerPeriod;
             buildings_[t.id] = t;
@@ -828,7 +836,8 @@ void Sim::tick_buildings(float dt) {
             if (!target) { b.kleos_in = 0.2f; continue; }
             b.kleos_in = kTowerPeriod;
             emit({Event::Type::Fire, b.id, b.owner, b.pos, normalized(target->pos - b.pos), int(best * 100.0f)});
-            damage_hero(*target, kTowerDamage, 100);
+            const bool early = in_buildup() || config_.match_seconds - seconds_left_ < kTowerEarlySeconds;
+            damage_hero(*target, early ? kTowerDamageEarly : kTowerDamage, 100);
             continue;
         }
         if (b.build_left > 0) {

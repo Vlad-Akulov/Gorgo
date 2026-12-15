@@ -539,7 +539,7 @@ func _on_world() -> void:
 			if kind == 3:
 				return FpsModels.make("theban_tower", FpsModels.tower_placeholder)
 			return FpsModels.make("tooth_field", FpsModels.tooth_field_placeholder))
-		e["max_hp"] = 400 if kind == 1 else (900 if kind == 3 else 500)
+		e["max_hp"] = 400 if kind == 1 else (600 if kind == 3 else 500)
 		_set_target(e, Vector3(float(b[1]), 0, float(b[2])), 0.0, int(b[3]), false)
 		seen[id] = true
 	for n in w.get("nodes", []):

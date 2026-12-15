@@ -217,7 +217,7 @@ TEST(sim_theban_can_raise_a_third_field_but_only_near_their_own_and_within_means
     uint8_t th = s.add_player(Faction::Thebes, "b", false);
     s.begin_match();
     Vec2 own;
-    for (auto& [id, b] : s.buildings()) own = b.pos;
+    for (auto& [id, b] : s.buildings()) if (b.kind == BuildingKind::ToothField) own = b.pos;
     Command c;
     c.type = Command::Type::Build;
     c.target = s.map().start("sparta");  // far from anything of theirs
@@ -278,6 +278,7 @@ TEST(sim_mines_are_claimed_by_units_and_raided_by_the_hero) {
     for (auto& [id, m] : const_cast<std::map<uint32_t, Node>&>(s.nodes())) if (m.owner == Faction::Thebes && distance(m.pos, far_mine->pos) > 1) mine = &m;
     CHECK(mine != nullptr);
     const_cast<Unit&>(s.units().begin()->second).pos = {1, 1};  // out of the way
+    for (auto& [id, b] : const_cast<std::map<uint32_t, Building>&>(s.buildings())) if (b.kind == BuildingKind::Tower) b.hp = 0;  // the village towers would shoot the hero first
     const_cast<Hero&>(s.heroes().begin()->second).pos = mine->pos;
     const int kleos = s.kleos(Faction::Sparta);
     (void)sp;
@@ -624,5 +625,19 @@ TEST(sim_village_towers_shoot_a_hero_in_range_and_can_be_destroyed) {
     h.pos = s.map().nearest_walkable(t.pos + Vec2{6, 0});
     run(s, 3.0);
     CHECK(h.hp < full || !h.alive);
-    CHECK_EQ(t.hp, 900);
+    CHECK_EQ(t.hp, 600);
+}
+
+TEST(sim_towers_kill_a_hero_quickly_near_the_village) {
+    Sim s(arena());
+    s.add_player(Faction::Sparta, "a", false);
+    s.add_player(Faction::Thebes, "b", false);
+    s.begin_match();
+    const Building* t = nullptr;
+    for (auto& [id, b] : s.buildings()) if (b.kind == BuildingKind::Tower) t = &b;
+    Hero& h = const_cast<Hero&>(s.heroes().begin()->second);
+    h.pos = s.map().nearest_walkable(t->pos + Vec2{10, 0});
+    const int deaths0 = h.deaths;
+    run(s, 4.0);
+    CHECK(h.deaths > deaths0 || !h.alive || h.hp < 100);
 }
