@@ -8,3 +8,4 @@ __pycache__/
 
 # Godot
 client/**/*.uid
+gorgo_viewer.html
