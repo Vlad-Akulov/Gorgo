@@ -109,8 +109,8 @@ def nereid_siren_dancer(m, A, B):
 def hippocamp(m, A, B):
     w = W(m, sc=0.9)
     # barrel and chest
-    w.ell(A, (0, 1.2, 0.35), (0.52, 0.55, 0.68), rot=(-0.25, 0, 0), rings=4, seg=8)
-    w.ell(A, (0, 1.05, -0.3), (0.42, 0.44, 0.55), rot=(-0.2, 0, 0), rings=3, seg=8)
+    w.ell(A, (0, 1.2, 0.35), (0.8, 0.68, 0.72), rot=(-0.25, 0, 0), rings=4, seg=8)
+    w.ell(A, (0, 1.05, -0.3), (0.64, 0.56, 0.58), rot=(-0.2, 0, 0), rings=3, seg=8)
     # neck and head
     w.chain(A, [(0, 1.4, 0.65), (0, 1.85, 0.85), (0, 2.1, 0.95)], 0.3, 0.2, 7, ball=True)
     w.ell(A, (0, 2.22, 1.0), (0.2, 0.22, 0.26), rings=3, seg=8)
@@ -119,18 +119,18 @@ def hippocamp(m, A, B):
     for s in (-1, 1):
         w.ell(B, (s * 0.15, 2.3, 1.1), (0.04, 0.04, 0.04), rings=2, seg=5)
         w.cone(A, (s * 0.1, 2.38, 0.95), (s * 0.15, 2.65, 0.88), 0.06, 4)  # ears
-        w.obox(B, (s * 0.13, 2.28, 1.05), (s * 0.45, 2.2, 0.8), 0.18, 0.02, 0.1, 0.02, up=(0, 1, 0))  # gill fin
+        w.obox(B, (s * 0.13, 2.28, 1.05), (s * 0.45, 2.2, 0.8), 0.4, 0.03, 0.25, 0.03, up=(0, 1, 0))  # gill fin
     # mane of fins
     for i in range(7):
         t = i / 6
         p = _bez((0, 2.3, 0.88), (0, 2.3, 0.6), (0, 1.5, 0.5), t)
-        w.obox(B, p, (p[0], p[1] + 0.35, p[2] - 0.3), 0.03, 0.04, 0.03, 0.02, up=(1, 0, 0))
+        w.obox(B, p, (p[0], p[1] + 0.35, p[2] - 0.3), 0.14, 0.05, 0.22, 0.03, up=(1, 0, 0))
     w.cone(B, (0, 1.65, 0.1), (0, 1.95, -0.2), 0.05, 4)
     # front legs, bent mid-gallop
     for s in (-1, 1):
         zk = 0.9 if s > 0 else 0.55
-        w.chain(A, [(s * 0.22, 1.2, 0.7), (s * 0.28, 0.85, zk), (s * 0.25, 0.5, zk + 0.3 * (1 if s > 0 else 0.3))], 0.15, 0.07, 6, ball=True)
-        foot = (s * 0.25, 0.5, zk + 0.3 * (1 if s > 0 else 0.3))
+        w.chain(A, [(s * 0.4, 1.2, 0.7), (s * 0.45, 0.85, zk), (s * 0.4, 0.5, zk + 0.3 * (1 if s > 0 else 0.3))], 0.2, 0.09, 6, ball=True)
+        foot = (s * 0.4, 0.5, zk + 0.3 * (1 if s > 0 else 0.3))
         for q in (-0.12, 0, 0.12):  # webbed hoof fan
             w.obox(B, foot, (foot[0] + q * 2.0, foot[1] - 0.25, foot[2] + 0.28), 0.06, 0.02, 0.1, 0.02, up=(1, 0, 0))
         w.ell(B, foot, (0.1, 0.07, 0.1), rings=2, seg=6)
@@ -139,13 +139,13 @@ def hippocamp(m, A, B):
     pts = [(0, p[1], p[2]) for p in pts]
     for k, p in enumerate(pts):
         pass
-    w.chain(A, pts, 0.38, 0.08, 6, ball=True)
+    w.chain(A, pts, 0.5, 0.12, 6, ball=True)
     e = pts[-1]
     for dy, dz in ((0.5, -0.4), (0.05, -0.65), (0.5, 0.25)):
-        w.obox(B, e, (e[0], e[1] + dy, e[2] + dz), 0.05, 0.03, 0.4, 0.03, up=(1, 0, 0))
+        w.obox(B, e, (e[0], e[1] + dy, e[2] + dz), 0.18, 0.04, 0.5, 0.04, up=(1, 0, 0))
     for k in range(2, 7, 2):  # dorsal spines on tail
         p = pts[k]
-        w.cone(B, p, (p[0], p[1] + 0.35, p[2] - 0.05), 0.05, 4)
+        w.cone(B, p, (p[0], p[1] + 0.45, p[2] - 0.05), 0.09, 4)
     _ground(m)
 
 
@@ -219,12 +219,12 @@ def giant_crab_karkinos(m, A, B):
         sh = (s * 0.85, 1.0, 0.55)
         el = (s * 1.5, 1.0, 1.0)
         wr = (s * 1.75, 1.3, 1.6)
-        w.chain(A, [sh, el, wr], 0.3, 0.28, 6, ball=True)
+        w.chain(A, [sh, el, wr], 0.4, 0.38, 6, ball=True)
         # palm
-        w.ell(A, (wr[0] + s * 0.05, wr[1] + 0.05, wr[2] + 0.3), (0.5, 0.42, 0.62), rings=3, seg=8)
+        w.ell(A, (wr[0] + s * 0.05, wr[1] + 0.05, wr[2] + 0.3), (0.78, 0.66, 0.85), rings=3, seg=8)
         # fixed finger and moving finger, jagged inside
-        w.obox(A, (wr[0] + s * 0.2, wr[1] - 0.05, wr[2] + 0.5), (wr[0] + s * 0.05, wr[1] + 0.05, wr[2] + 1.35), 0.5, 0.4, 0.1, 0.08)
-        w.obox(A, (wr[0] - s * 0.1, wr[1] + 0.2, wr[2] + 0.5), (wr[0] + s * 0.05, wr[1] + 0.55, wr[2] + 1.3), 0.44, 0.34, 0.1, 0.08)
+        w.obox(A, (wr[0] + s * 0.2, wr[1] - 0.05, wr[2] + 0.5), (wr[0] + s * 0.05, wr[1] + 0.05, wr[2] + 1.4), 0.8, 0.62, 0.2, 0.14)
+        w.obox(A, (wr[0] - s * 0.1, wr[1] + 0.2, wr[2] + 0.5), (wr[0] + s * 0.05, wr[1] + 0.55, wr[2] + 1.35), 0.7, 0.5, 0.18, 0.12)
         for j in range(3):
             u = 0.3 + 0.25 * j
             p = (wr[0] + s * 0.1 - s * 0.03 * j, wr[1] + 0.12, wr[2] + 0.5 + 0.8 * u)

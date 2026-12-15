@@ -1,0 +1,27 @@
+cmake_minimum_required(VERSION 3.16)
+project(gorgo_pocket CXX)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+add_library(gorgo_pocket STATIC pocket.cpp)
+target_include_directories(gorgo_pocket PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/../../net/include)
+
+add_executable(test_pocket tests/test_pocket.cpp)
+target_link_libraries(test_pocket PRIVATE gorgo_pocket)
+
+if(NOT MSVC)
+  foreach(t gorgo_pocket test_pocket)
+    target_compile_options(${t} PRIVATE -Wall -Wextra -Wpedantic)
+  endforeach()
+  option(GORGO_POCKET_SANITIZE "Build with ASan/UBSan" ON)
+  if(GORGO_POCKET_SANITIZE)
+    foreach(t gorgo_pocket test_pocket)
+      target_compile_options(${t} PRIVATE -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
+      target_link_options(${t} PRIVATE -fsanitize=address,undefined)
+    endforeach()
+  endif()
+endif()
+
+enable_testing()
+add_test(NAME pocket COMMAND test_pocket)

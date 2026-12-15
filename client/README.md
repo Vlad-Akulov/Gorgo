@@ -32,3 +32,17 @@ a Godot node facing -Z uses `rotation.y = -yaw - PI/2`.
 `fps_view.gd` (scene `scenes/fps/fps_view.tscn`) draws the world and sends input; `models.gd` loads
 `assets/models/<entity>.glb` via `assets/manifest.json` and falls back to primitives. The camera follows
 the server's hero position (no prediction yet: that is netcode pass 4).
+
+## Monster animation (scripts/fps/monster_anim.gd, monster_actor.gd)
+The monster `.glb` files are single static meshes, so motion is procedural. `MonsterAnim` (Node3D) wraps a model
+(`setup(model, gait, height_m, windup_s)`; gait is `biped|quadruped|serpent|winged|hover|stationary|multi_headed|swimmer`)
+and moves an internal pivot, never the model's own transform. `set_state(State.IDLE|WALK|CHASE|ATTACK|STAGGER|DEAD, speed_mps)`,
+`trigger_attack()` restarts a lunge, `tick(delta)` advances it (`_process` calls it; call it by hand in tests). Amplitudes and
+frequencies scale with body size; the pivot is lifted so the model's lowest corner never goes below y = 0. Death topples sideways
+over 1.2 s and freezes (it rests on the ground, no sink).
+`MonsterActor` reads gait, `speed_mps` and `attack.{windup_s,cooldown_s}` for an entity from `assets/behavior/monsters_a.json` /
+`monsters_b.json` (default gait `biped` when absent) and exposes `apply_server_state(pos, yaw, mode, moving)` (`yaw` is sim yaw,
+`mode` is wander.h Mode): speed comes from the position delta between calls, position and yaw are smoothed, and a stationary
+chaser repeats ATTACK every `cooldown_s`. `setup()` loads `models.gd` at run time, so it works with the `Net` autoload present.
+Tests: `godot --headless --path . --script tests/test_monster_anim.gd`. Screenshots (`/tmp/monsters_a.png`, `/tmp/monsters_b.png`):
+`xvfb-run -a godot --path . --rendering-driver opengl3 -s res://tests/shot_monsters.gd`.
