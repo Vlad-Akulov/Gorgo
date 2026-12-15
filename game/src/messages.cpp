@@ -146,6 +146,7 @@ std::vector<uint8_t> encode(const Welcome& m) {
     o.w.u16(m.tick_hz);
     o.w.u16(m.kleos_goal);
     o.w.u16(m.match_seconds);
+    o.w.u32(m.seed);
     put_string(o.w, m.map, 64);
     return o.done();
 }
@@ -159,6 +160,7 @@ std::optional<Welcome> decode_welcome(std::span<const uint8_t> m) {
     w.tick_hz = r.u16();
     w.kleos_goal = r.u16();
     w.match_seconds = r.u16();
+    w.seed = r.u32();
     auto map = get_string(r, 64);
     if (!map || !r.at_end()) return std::nullopt;
     w.map = *map;

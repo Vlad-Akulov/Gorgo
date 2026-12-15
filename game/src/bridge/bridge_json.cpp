@@ -131,8 +131,8 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
 
 std::string welcome_json(const Welcome& w) {
     std::string s;
-    put(s, "{\"t\":\"welcome\",\"player\":%u,\"faction\":%u,\"map\":\"%s\",\"tick_hz\":%u,\"kleos_goal\":%u,\"match_seconds\":%u}", w.player, unsigned(w.faction),
-        escape(w.map).c_str(), w.tick_hz, w.kleos_goal, w.match_seconds);
+    put(s, "{\"t\":\"welcome\",\"player\":%u,\"faction\":%u,\"map\":\"%s\",\"tick_hz\":%u,\"kleos_goal\":%u,\"match_seconds\":%u,\"seed\":%u}", w.player, unsigned(w.faction),
+        escape(w.map).c_str(), w.tick_hz, w.kleos_goal, w.match_seconds, w.seed);
     return s;
 }
 

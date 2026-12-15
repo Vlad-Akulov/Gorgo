@@ -26,6 +26,7 @@ var map_name: String = "proto0"
 var status: Dictionary = {"connected": false}
 var fake: bool = false
 var tick_hz: int = 60
+var match_seed: int = 0  # from the welcome; monster routes and other cosmetic detail derive from it
 
 var interp = InterpScript.new()
 var show_debug := false
@@ -186,6 +187,7 @@ func _handle(m: Dictionary) -> void:
 			me_faction = _faction_of(m.get("faction", 0))
 			map_name = str(m.get("map", map_name))
 			tick_hz = int(m.get("tick_hz", 60))
+			match_seed = int(m.get("seed", 0))
 			interp.tick_hz = float(tick_hz)  # (the bridge repeats the welcome every second: do not clear here)
 			welcome_received.emit(m)
 		"status":
