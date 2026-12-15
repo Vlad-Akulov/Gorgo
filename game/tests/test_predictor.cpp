@@ -1,5 +1,6 @@
 // Client-side prediction: it must agree with the server's movement exactly, and
 // stay close, without visible jumps, over a bad network.
+#include <algorithm>
 #include "gorgo/game/game_client.h"
 #include "gorgo/game/game_server.h"
 #include "gorgo/game/predictor.h"
