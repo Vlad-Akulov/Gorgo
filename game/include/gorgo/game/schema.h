@@ -136,12 +136,14 @@ struct MatchState {
 
 // A roaming monster: world/wander PackedState in the sim's centimetre frame, minus the tick (the snapshot
 // carries it). `id` is the monster's agent id (1 + its index in the map's monsters[]).
+inline constexpr uint8_t kMonsterMoving = 1, kMonsterSwing = 2;
+
 struct MonsterState {
     int32_t x_cm = 0, y_cm = 0;
     uint16_t heading = 0;  // 65536 == a full turn, 0 = +x, turning toward +y (wander.h)
     uint16_t id = 0;
     uint8_t mode = 0;      // wander.h Mode: 0 patrol, 1 chase, 2 return
-    uint8_t flags = 0;     // bit0 moving
+    uint8_t flags = 0;     // bit0 moving, bit1 swinging (attack wind-up under way)
     uint8_t kind = 0;      // 0 routed, 1 lair, 2 anchored zone
     uint8_t reserved = 0;
     void pack(std::span<uint8_t> out) const;

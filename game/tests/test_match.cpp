@@ -266,6 +266,7 @@ TEST(match_monsters_replicate_with_interest_and_the_same_path_as_the_server) {
     auto matches_plan = [&](const GameClient& c) {
         size_t checked = 0;
         for (const auto& m : c.world().monsters) {
+            if (m.s.mode != 0) continue;  // hunting or returning: that is the server's call, not a plan
             size_t idx = 0;
             while (idx < mine->size() && mine->agent_id(idx) != m.s.id) ++idx;
             if (idx == mine->size()) return false;
@@ -291,6 +292,97 @@ TEST(match_monsters_replicate_with_interest_and_the_same_path_as_the_server) {
         if (before.count(m.s.id) && before[m.s.id] != std::make_pair(m.s.x_cm, m.s.y_cm)) ++moved;
     CHECK(moved >= 2);
     for (const auto& m : sp.world().monsters) CHECK(m.s.kind == (m.s.id == 1 ? 0 : m.s.id == 2 ? 1 : 2));
+}
+
+// The test arena's Spartan start is inside the near chimaera's aggro radius, so it hunts the hero from the first seconds.
+struct HuntLog {
+    int first_drop = 0;           // the first hit the hero took
+    bool chase = false, ret = false, home_again = false, died = false, respawned = false;
+};
+static HuntLog watch_hunt(int damage_pct) {
+    GameServerConfig cfg;
+    cfg.monsters = arena_monsters();
+    cfg.monsters->set_damage_pct(damage_pct);
+    Rig rig({}, cfg);
+    GameClient& sp = rig.add(Faction::Sparta, "Leo");
+    rig.run(1.0);
+    HuntLog log;
+    int last_hp = 100;
+    uint8_t last_mode = 0;
+    for (int i = 0; i < 40 * 4; ++i) {
+        rig.run(0.25);
+        int hp = 0;
+        for (const auto& [id, h] : rig.server->sim().heroes()) hp = h.hp;
+        if (hp < last_hp && !log.first_drop) log.first_drop = last_hp - hp;
+        if (hp == 0) log.died = true;
+        if (log.died && hp > 0) log.respawned = true;
+        last_hp = hp;
+        for (const auto& m : sp.world().monsters) {
+            if (m.s.id != 2) continue;
+            if (m.s.mode == 1) log.chase = true;
+            if (m.s.mode == 2 && log.chase) log.ret = true;
+            if (m.s.mode == 0 && log.ret) log.home_again = true;
+            last_mode = m.s.mode;
+        }
+    }
+    (void)last_mode;
+    return log;
+}
+
+TEST(match_monsters_hunt_hurt_kill_and_go_home) {
+    const HuntLog full = watch_hunt(100), half = watch_hunt(50);
+    CHECK(full.chase);
+    CHECK(full.first_drop > 0);
+    CHECK(full.died);        // it keeps swinging until the hero is down
+    CHECK(full.ret);         // then it gives up the hunt ...
+    CHECK(full.home_again);  // ... and walks home to its schedule
+    CHECK(full.respawned);
+    CHECK(half.first_drop > 0);
+    CHECK(std::abs(half.first_drop * 2 - full.first_drop) <= 1);  // the knob scales the data's damage
+}
+
+// Without a sim: step() with hand-made targets, one monster of each kind.
+TEST(monsters_host_aggro_for_routed_lair_and_anchored) {
+    auto host = arena_monsters();
+    CHECK(host->reset(7));
+    using T = MonsterHost::Target;
+    auto run = [&](std::vector<T> targets, int ticks) {
+        std::set<uint16_t> hit_by;
+        std::vector<int> modes_seen(host->size(), 0);
+        for (int t = 1; t <= ticks; ++t)
+            for (const auto& h : host->step(uint64_t(t), targets)) hit_by.insert(h.agent_id);
+        return hit_by;
+    };
+    auto pos_at = [&](size_t i, uint64_t t) { const MonsterState s = host->state(i, t); return gorgo::wander::Point{s.x_cm, s.y_cm}; };
+    // Nobody around: nobody hunts, and the state is still the pure patrol path.
+    CHECK(run({}, 400).empty());
+    for (size_t i = 0; i < host->size(); ++i) CHECK_EQ(int(host->state(i, 400).mode), 0);
+    // A target standing at the harpies' roost (anchored, agent 3): it strikes without moving.
+    CHECK(host->reset(7));
+    const gorgo::wander::Point roost = pos_at(2, 0);
+    auto hit = run({{9, true, roost}}, 200);
+    CHECK(hit.count(3) == 1);
+    CHECK_EQ(int(host->state(2, 200).mode), 0);
+    // A target beside the wolf (routed, agent 1) draws it into chase and gets bitten; the wolf leaves its path.
+    CHECK(host->reset(7));
+    gorgo::wander::Point near_wolf = pos_at(0, 0);
+    near_wolf.x += 400;
+    bool chased = false;
+    std::set<uint16_t> bitten;
+    for (int t = 1; t <= 400; ++t) {
+        for (const auto& h : host->step(uint64_t(t), {{9, true, near_wolf}})) bitten.insert(h.agent_id);
+        chased |= host->state(0, uint64_t(t)).mode == 1;
+    }
+    CHECK(chased);
+    CHECK(bitten.count(1) == 1);
+    // Target gone: it comes back to its schedule and patrols again (mode 0, on the pure path).
+    uint64_t t = 400;
+    while (t < 400 + 20 * 120 && host->state(0, t).mode != 0) host->step(++t, {});
+    CHECK_EQ(int(host->state(0, t).mode), 0);
+    CHECK(t < 400 + 20 * 120);
+    // Hits only come from monsters that are engaged: a lone far target does nothing to the lair monster.
+    CHECK(host->reset(7));
+    CHECK(run({{9, true, {23500, 24500}}}, 200).count(2) == 0);
 }
 
 TEST(match_a_new_match_gets_a_new_monster_seed) {

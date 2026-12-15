@@ -181,6 +181,7 @@ void GameServer::step() {
         for (uint8_t i = 0; i < seats_.size(); ++i)
             if (!seats_[i].human() && sim_->player(i)->bot) seats_[i].bot.think(*sim_, i);
     sim_->tick();
+    step_monsters();
     std::vector<Event> fresh = sim_->take_events();
     for (const Event& e : fresh) tick_events_.push_back(e);
     pocket_events(fresh, sim_->take_bashes());
@@ -188,6 +189,24 @@ void GameServer::step() {
     publish();
     send_snapshots();
     send_events();
+}
+
+// Monsters think at 20 Hz of match time. They hunt living heroes (not on respawn protection) and Theban units, and
+// only while the match runs; before and after that they just patrol.
+void GameServer::step_monsters() {
+    if (!config_.monsters) return;
+    const uint64_t t20 = sim_->tick_count() * 20 / uint64_t(config_.sim.tick_hz);
+    std::vector<MonsterHost::Target> targets;
+    if (sim_->phase() == kPhaseRunning) {
+        for (const auto& [id, h] : sim_->heroes())
+            if (h.alive && h.shield <= 0) targets.push_back({id, true, {to_cm(h.pos.x), to_cm(h.pos.y)}});
+        for (const auto& [id, u] : sim_->units())
+            if (u.hp > 0) targets.push_back({id, false, {to_cm(u.pos.x), to_cm(u.pos.y)}});
+    }
+    for (const MonsterHost::Hit& h : config_.monsters->step(t20, targets)) {
+        if (h.hero) sim_->hurt_hero(h.target, h.damage);
+        else sim_->hurt_unit(h.target, h.damage);
+    }
 }
 
 void GameServer::upsert(uint32_t id, uint8_t type, const uint8_t* state, size_t size, Vec2 pos, uint8_t owner, Faction f) {

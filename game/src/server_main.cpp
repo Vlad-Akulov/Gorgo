@@ -22,16 +22,18 @@ int main(int argc, char** argv) {
     std::string map_path = "maps/proto0.json";
     int port = 7000;
     bool pocket_demo = false;
+    int monster_damage_pct = 100;
     std::string monsters_path, behavior_dir = "assets/behavior";
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
         if (a == "--pocket-demo") pocket_demo = true;
         else if (a == "--map" && i + 1 < argc) map_path = argv[++i];
         else if (a == "--port" && i + 1 < argc) port = std::atoi(argv[++i]);
+        else if (a == "--monster-damage-pct" && i + 1 < argc) monster_damage_pct = std::atoi(argv[++i]);
         else if (a == "--monsters" && i + 1 < argc) monsters_path = argv[++i];
         else if (a == "--behavior-dir" && i + 1 < argc) behavior_dir = argv[++i];
         else {
-            std::fprintf(stderr, "usage: gorgo_server [--map maps/proto0.json] [--port 7000] [--pocket-demo] [--monsters maps/<name>/map.json] [--behavior-dir assets/behavior]\n");
+            std::fprintf(stderr, "usage: gorgo_server [--map maps/proto0.json] [--port 7000] [--pocket-demo] [--monsters maps/<name>/map.json] [--behavior-dir assets/behavior] [--monster-damage-pct 100]\n");
             return 2;
         }
     }
@@ -55,6 +57,7 @@ int main(int argc, char** argv) {
     if (!monsters_path.empty()) {  // roaming monsters from a map's `monsters` list; the map must share the sim map's frame
         cfg.monsters = MonsterHost::load(monsters_path, behavior_dir, &err);
         if (!cfg.monsters) return std::fprintf(stderr, "cannot load monsters %s: %s\n", monsters_path.c_str(), err.c_str()), 1;
+        cfg.monsters->set_damage_pct(monster_damage_pct);
         std::printf("gorgo_server: %zu roaming monsters from %s\n", cfg.monsters->size(), monsters_path.c_str());
     }
     cfg.map_name = std::filesystem::path(map_path).stem().string();  // clients load maps/<name>.json

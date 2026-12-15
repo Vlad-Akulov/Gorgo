@@ -98,6 +98,7 @@ private:
     void on_join(uint16_t client, const Join& j);
     void drop_client(uint16_t client);
     void step();
+    void step_monsters();
     void publish();
     void send_snapshots();
     void send_events();
