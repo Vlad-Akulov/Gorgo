@@ -1,9 +1,9 @@
 extends SceneTree
 ## LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a godot --path client/godot_map --rendering-driver opengl3 \
-##   --script res://monsters/render_monsters.gd -- <out.png> [monster_id] [tick]
+##   --script res://godot_map/monsters/render_monsters.gd -- <out.png> [monster_id] [tick]
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
-	var repo := ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
+	var repo := ProjectSettings.globalize_path("res://").path_join("..").simplify_path()
 	var m := MapData.load_file(repo.path_join("maps/crete_proto/map.json"))
 	var root := MapMesh.build_node(m)
 	var mb := MonstersBuilder.new()
