@@ -1,0 +1,1649 @@
+{
+ "minotaur": {
+  "tier": "legend",
+  "gait": "biped",
+  "habitat": {
+   "terrain": [
+    "hill",
+    "mountain"
+   ],
+   "regions": [
+    "knossos",
+    "labyrinth"
+   ],
+   "water": "none",
+   "nocturnal": false
+  },
+  "group": {
+   "min": 1,
+   "max": 1,
+   "flock": false
+  },
+  "speed_mps": {
+   "patrol": 1.6,
+   "chase": 5.5,
+   "return": 3.5
+  },
+  "aggro": {
+   "aggro_m": 22,
+   "leash_m": 40,
+   "tether_m": 60,
+   "reaggro_m": 18,
+   "melee_m": 2.4
+  },
+  "pause_s": 6,
+  "attack": {
+   "kind": "melee",
+   "range_m": 2.6,
+   "windup_s": 1.0,
+   "cooldown_s": 2.5,
+   "damage": 120
+  },
+  "health": 14000,
+  "notes": "Labyrinth guardian that hunts hard and rarely lets go."
+ },
+ "cretan_bull": {
+  "tier": "heroic",
+  "gait": "quadruped",
+  "habitat": {
+   "terrain": [
+    "plain",
+    "hill"
+   ],
+   "regions": [
+    "wild_",
+    "polis_"
+   ],
+   "water": "none",
+   "nocturnal": false
+  },
+  "group": {
+   "min": 1,
+   "max": 1,
+   "flock": false
+  },
+  "speed_mps": {
+   "patrol": 2.0,
+   "chase": 9.0,
+   "return": 5.0
+  },
+  "aggro": {
+   "aggro_m": 25,
+   "leash_m": 45,
+   "tether_m": 70,
+   "reaggro_m": 20,
+   "melee_m": 2.7
+  },
+  "pause_s": 5,
+  "attack": {
+   "kind": "charge",
+   "range_m": 4.0,
+   "windup_s": 1.2,
+   "cooldown_s": 4.0,
+   "damage": 70
+  },
+  "health": 4500,
+  "notes": "Raging bull that charges in straight lines."
+ },
+ "talos": {
+  "tier": "heroic",
+  "gait": "biped",
+  "habitat": {
+   "terrain": [
+    "beach",
+    "hill",
+    "plain"
+   ],
+   "regions": [
+    "knossos",
+    "port_",
+    "polis_"
+   ],
+   "water": "shore",
+   "nocturnal": false
+  },
+  "group": {
+   "min": 1,
+   "max": 1,
+   "flock": false
+  },
+  "speed_mps": {
+   "patrol": 1.0,
+   "chase": 4.0,
+   "return": 2.5
+  },
+  "aggro": {
+   "aggro_m": 30,
+   "leash_m": 50,
+   "tether_m": 90,
+   "reaggro_m": 25,
+   "melee_m": 3.5
+  },
+  "pause_s": 8,
+  "attack": {
+   "kind": "stomp",
+   "range_m": 3.5,
+   "windup_s": 1.5,
+   "cooldown_s": 4.0,
+   "damage": 90
+  },
+  "health": 7500,
+  "notes": "Bronze giant patrolling the coast, slow but relentless."
+ },
+ "nemean_lion": {
+  "tier": "heroic",
+  "gait": "quadruped",
+  "habitat": {
+   "terrain": [
+    "plain",
+    "hill",
+    "forest"
+   ],
+   "regions": [
+    "wild_",
+    "ida"
+   ],
+   "water": "none",
+   "nocturnal": false
+  },
+  "group": {
+   "min": 1,
+   "max": 1,
+   "flock": false
+  },
+  "speed_mps": {
+   "patrol": 1.8,
+   "chase": 8.5,
+   "return": 4.0
+  },
+  "aggro": {
+   "aggro_m": 20,
+   "leash_m": 38,
+   "tether_m": 55,
+   "reaggro_m": 16,
+   "melee_m": 2.3
+  },
+  "pause_s": 6,
+  "attack": {
+   "kind": "melee",
+   "range_m": 2.2,
+   "windup_s": 0.6,
+   "cooldown_s": 2.0,
+   "damage": 85
+  },
+  "health": 5500,
+  "notes": "Lion with impervious hide, ambushes from cover."
+ },
+ "lernaean_hydra_small": {
+  "tier": "heroic",
+  "gait": "multi_headed",
+  "habitat": {
+   "terrain": [
+    "forest",
+    "plain",
+    "beach"
+   ],
+   "regions": [
+    "wild_"
+   ],
+   "water": "shore",
+   "nocturnal": false
+  },
+  "group": {
+   "min": 1,
+   "max": 1,
+   "flock": false
+  },
+  "speed_mps": {
+   "patrol": 0.8,
+   "chase": 3.5,
+   "return": 2.0
+  },
+  "aggro": {
+   "aggro_m": 22,
+   "leash_m": 40,
+   "tether_m": 50,
+   "reaggro_m": 18,
+   "melee_m": 3.0
+  },
+  "pause_s": 7,
+  "attack": {
+   "kind": "melee",
+   "range_m": 3.0,
+   "windup_s": 0.8,
+   "cooldown_s": 2.0,
+   "damage": 65
+  },
+  "health": 4000,
+  "notes": "Marsh-dwelling many-headed serpent that lunges at close range."
+ },
+ "chimera_young": {
+  "tier": "minor",
+  "gait": "quadruped",
+  "habitat": {
+   "terrain": [
+    "hill",
+    "mountain"
+   ],
+   "regions": [
+    "wild_",
+    "ida",
+    "dikte"
+   ],
+   "water": "none",
+   "nocturnal": false
+  },
+  "group": {
+   "min": 1,
+   "max": 2,
+   "flock": false
+  },
+  "speed_mps": {
+   "patrol": 1.8,
+   "chase": 7.0,
+   "return": 3.5
+  },
+  "aggro": {
+   "aggro_m": 18,
+   "leash_m": 32,
+   "tether_m": 45,
+   "reaggro_m": 14,
+   "melee_m": 2.1
+  },
+  "pause_s": 4,
+  "attack": {
+   "kind": "melee",
+   "range_m": 2.0,
+   "windup_s": 0.7,
+   "cooldown_s": 2.2,
+   "damage": 35
+  },
+  "health": 380,
+  "notes": "Juvenile chimera with weak fire spit and fast bite."
+ },
+ "cyclops_wanderer": {
+  "tier": "minor",
+  "gait": "biped",
+  "habitat": {
+   "terrain": [
+    "hill",
+    "forest",
+    "plain"
+   ],
+   "regions": [
+    "wild_",
+    "polis_"
+   ],
+   "water": "none",
+   "nocturnal": false
+  },
+  "group": {
+   "min": 1,
+   "max": 1,
+   "flock": false
+  },
+  "speed_mps": {
+   "patrol": 1.3,
+   "chase": 4.0,
+   "return": 2.5
+  },
+  "aggro": {
+   "aggro_m": 18,
+   "leash_m": 34,
+   "tether_m": 50,
+   "reaggro_m": 14,
+   "melee_m": 2.3
+  },
+  "pause_s": 9,
+  "attack": {
+   "kind": "melee",
+   "range_m": 2.4,
+   "windup_s": 1.3,
+   "cooldown_s": 3.0,
+   "damage": 50
+  },
+  "health": 400,
+  "notes": "Lone one-eyed brute that wanders between hills."
+ },
+ "giant_boar_erymanthian": {
+  "tier": "minor",
+  "gait": "quadruped",
+  "habitat": {
+   "terrain": [
+    "forest",
+    "hill"
+   ],
+   "regions": [
+    "wild_",
+    "ida"
+   ],
+   "water": "none",
+   "nocturnal": false
+  },
+  "group": {
+   "min": 1,
+   "max": 2,
+   "flock": false
+  },
+  "speed_mps": {
+   "patrol": 1.7,
+   "chase": 8.0,
+   "return": 4.0
+  },
+  "aggro": {
+   "aggro_m": 16,
+   "leash_m": 30,
+   "tether_m": 42,
+   "reaggro_m": 12,
+   "melee_m": 1.9
+  },
+  "pause_s": 5,
+  "attack": {
+   "kind": "charge",
+   "range_m": 3.0,
+   "windup_s": 0.8,
+   "cooldown_s": 3.0,
+   "damage": 40
+  },
+  "health": 320,
+  "notes": "Tusked boar that charges whatever disturbs it."
+ },
+ "scylla": {
+  "tier": "heroic",
+  "gait": "multi_headed",
+  "habitat": {
+   "terrain": [
+    "shallow_sea",
+    "beach"
+   ],
+   "regions": [
+    "sea_"
+   ],
+   "water": "sea",
+   "nocturnal": false
+  },
+  "group": {
+   "min": 1,
+   "max": 1,
+   "flock": false
+  },
+  "speed_mps": {
+   "patrol": 0,
+   "chase": 0,
+   "return": 0.5
+  },
+  "aggro": {
+   "aggro_m": 26,
+   "leash_m": 42,
+   "tether_m": 42,
+   "reaggro_m": 26,
+   "melee_m": 4.5
+  },
+  "pause_s": 0,
+  "attack": {
+   "kind": "melee",
+   "range_m": 6.0,
+   "windup_s": 1.0,
+   "cooldown_s": 3.5,
+   "damage": 100
+  },
+  "health": 6500,
+  "notes": "Six-headed cliff-side horror; fixed hazard, aggro radius is its strike zone."
+ },
+ "charybdis": {
+  "tier": "legend",
+  "gait": "stationary",
+  "habitat": {
+   "terrain": [
+    "deep_sea",
+    "shallow_sea"
+   ],
+   "regions": [
+    "sea_"
+   ],
+   "water": "sea",
+   "nocturnal": false
+  },
+  "group": {
+   "min": 1,
+   "max": 1,
+   "flock": false
+  },
+  "speed_mps": {
+   "patrol": 0,
+   "chase": 0,
+   "return": 0.5
+  },
+  "aggro": {
+   "aggro_m": 40,
+   "leash_m": 60,
+   "tether_m": 60,
+   "reaggro_m": 40,
+   "melee_m": 8.0
+  },
+  "pause_s": 0,
+  "attack": {
+   "kind": "none",
+   "range_m": 0,
+   "windup_s": 0,
+   "cooldown_s": 5.0,
+   "damage": 150
+  },
+  "health": 20000,
+  "notes": "Whirlpool hazard; aggro radius is the drowning zone."
+ },
+ "harpy": {
+  "tier": "minor",
+  "gait": "winged",
+  "habitat": {
+   "terrain": [
+    "hill",
+    "mountain",
+    "beach"
+   ],
+   "regions": [
+    "wild_",
+    "polis_",
+    "ida"
+   ],
+   "water": "shore",
+   "nocturnal": false
+  },
+  "group": {
+   "min": 2,
+   "max": 4,
+   "flock": true
+  },
+  "speed_mps": {
+   "patrol": 3.5,
+   "chase": 9.0,
+   "return": 6.0
+  },
+  "aggro": {
+   "aggro_m": 24,
+   "leash_m": 40,
+   "tether_m": 60,
+   "reaggro_m": 18,
+   "melee_m": 1.8
+  },
+  "pause_s": 3,
+  "attack": {
+   "kind": "melee",
+   "range_m": 1.6,
+   "windup_s": 0.4,
+   "cooldown_s": 1.8,
+   "damage": 18
+  },
+  "health": 130,
+  "notes": "Fast skittish flier that swoops in packs and breaks off."
+ },
+ "harpy_perched": {
+  "tier": "minor",
+  "gait": "stationary",
+  "habitat": {
+   "terrain": [
+    "mountain",
+    "hill"
+   ],
+   "regions": [
+    "wild_",
+    "ida",
+    "dikte"
+   ],
+   "water": "none",
+   "nocturnal": false
+  },
+  "group": {
+   "min": 1,
+   "max": 3,
+   "flock": false
+  },
+  "speed_mps": {
+   "patrol": 0,
+   "chase": 7.0,
+   "return": 4.0
+  },
+  "aggro": {
+   "aggro_m": 14,
+   "leash_m": 26,
+   "tether_m": 26,
+   "reaggro_m": 10,
+   "melee_m": 1.5
+  },
+  "pause_s": 0,
+  "attack": {
+   "kind": "melee",
+   "range_m": 1.5,
+   "windup_s": 0.5,
+   "cooldown_s": 2.0,
+   "damage": 20
+  },
+  "health": 110,
+  "notes": "Perched harpy that launches when a target gets close, then returns to its roost."
+ },
+ "harpy_flock_roost": {
+  "tier": "minor",
+  "gait": "stationary",
+  "habitat": {
+   "terrain": [
+    "mountain",
+    "hill"
+   ],
+   "regions": [
+    "wild_",
+    "ida"
+   ],
+   "water": "none",
+   "nocturnal": false
+  },
+  "group": {
+   "min": 1,
+   "max": 1,
+   "flock": false
+  },
+  "speed_mps": {
+   "patrol": 0,
+   "chase": 0,
+   "return": 0.5
+  },
+  "aggro": {
+   "aggro_m": 20,
+   "leash_m": 34,
+   "tether_m": 34,
+   "reaggro_m": 20,
+   "melee_m": 3.8
+  },
+  "pause_s": 0,
+  "attack": {
+   "kind": "melee",
+   "range_m": 3.5,
+   "windup_s": 0.6,
+   "cooldown_s": 3.0,
+   "damage": 25
+  },
+  "health": 400,
+  "notes": "Static roost marking where a harpy flock spawns and returns."
+ },
+ "stymphalian_bird": {
+  "tier": "minor",
+  "gait": "winged",
+  "habitat": {
+   "terrain": [
+    "plain",
+    "forest",
+    "beach"
+   ],
+   "regions": [
+    "wild_",
+    "polis_"
+   ],
+   "water": "shore",
+   "nocturnal": false
+  },
+  "group": {
+   "min": 3,
+   "max": 6,
+   "flock": true
+  },
+  "speed_mps": {
+   "patrol": 3.0,
+   "chase": 8.5,
+   "return": 5.5
+  },
+  "aggro": {
+   "aggro_m": 22,
+   "leash_m": 38,
+   "tether_m": 55,
+   "reaggro_m": 16,
+   "melee_m": 1.7
+  },
+  "pause_s": 3,
+  "attack": {
+   "kind": "ranged",
+   "range_m": 12.0,
+   "windup_s": 0.7,
+   "cooldown_s": 2.5,
+   "damage": 22
+  },
+  "health": 150,
+  "notes": "Bronze-feathered flock bird that throws metal quills."
+ },
+ "satyr_raider": {
+  "tier": "common",
+  "gait": "biped",
+  "habitat": {
+   "terrain": [
+    "forest",
+    "plain"
+   ],
+   "regions": [
+    "wild_",
+    "polis_"
+   ],
+   "water": "none",
+   "nocturnal": false
+  },
+  "group": {
+   "min": 2,
+   "max": 5,
+   "flock": true
+  },
+  "speed_mps": {
+   "patrol": 2.0,
+   "chase": 5.5,
+   "return": 3.5
+  },
+  "aggro": {
+   "aggro_m": 16,
+   "leash_m": 28,
+   "tether_m": 40,
+   "reaggro_m": 12,
+   "melee_m": 1.5
+  },
+  "pause_s": 4,
+  "attack": {
+   "kind": "melee",
+   "range_m": 1.4,
+   "windup_s": 0.5,
+   "cooldown_s": 1.5,
+   "damage": 14
+  },
+  "health": 100,
+  "notes": "Raucous raider in loose bands that harasses travellers."
+ },
+ "kraken_tentacle_cluster": {
+  "tier": "heroic",
+  "gait": "stationary",
+  "habitat": {
+   "terrain": [
+    "deep_sea",
+    "shallow_sea"
+   ],
+   "regions": [
+    "sea_"
+   ],
+   "water": "sea",
+   "nocturnal": false
+  },
+  "group": {
+   "min": 1,
+   "max": 1,
+   "flock": false
+  },
+  "speed_mps": {
+   "patrol": 0,
+   "chase": 0,
+   "return": 0.5
+  },
+  "aggro": {
+   "aggro_m": 22,
+   "leash_m": 36,
+   "tether_m": 36,
+   "reaggro_m": 22,
+   "melee_m": 5.0
+  },
+  "pause_s": 0,
+  "attack": {
+   "kind": "melee",
+   "range_m": 5.5,
+   "windup_s": 1.0,
+   "cooldown_s": 3.0,
+   "damage": 110
+  },
+  "health": 5000,
+  "notes": "Sea tentacle cluster that grabs vessels in its zone."
+ },
+ "siren_rock": {
+  "tier": "minor",
+  "gait": "stationary",
+  "habitat": {
+   "terrain": [
+    "shallow_sea",
+    "beach"
+   ],
+   "regions": [
+    "sea_",
+    "port_"
+   ],
+   "water": "sea",
+   "nocturnal": false
+  },
+  "group": {
+   "min": 1,
+   "max": 1,
+   "flock": false
+  },
+  "speed_mps": {
+   "patrol": 0,
+   "chase": 0,
+   "return": 0.5
+  },
+  "aggro": {
+   "aggro_m": 30,
+   "leash_m": 45,
+   "tether_m": 45,
+   "reaggro_m": 30,
+   "melee_m": 3.6
+  },
+  "pause_s": 0,
+  "attack": {
+   "kind": "ranged",
+   "range_m": 30.0,
+   "windup_s": 2.0,
+   "cooldown_s": 6.0,
+   "damage": 25
+  },
+  "health": 300,
+  "notes": "Lure rock; aggro radius is the song's pull range."
+ },
+ "gorgon_statue_victim": {
+  "tier": "common",
+  "gait": "stationary",
+  "habitat": {
+   "terrain": [
+    "plain",
+    "hill",
+    "beach"
+   ],
+   "regions": [
+    "wild_",
+    "polis_"
+   ],
+   "water": "none",
+   "nocturnal": false
+  },
+  "group": {
+   "min": 1,
+   "max": 1,
+   "flock": false
+  },
+  "speed_mps": {
+   "patrol": 0,
+   "chase": 0,
+   "return": 0.5
+  },
+  "aggro": {
+   "aggro_m": 2,
+   "leash_m": 4,
+   "tether_m": 4,
+   "reaggro_m": 2,
+   "melee_m": 1.2
+  },
+  "pause_s": 0,
+  "attack": {
+   "kind": "none",
+   "range_m": 0,
+   "windup_s": 0,
+   "cooldown_s": 1.0,
+   "damage": 0
+  },
+  "health": 50,
+  "notes": "Inert petrified victim; scenery that does not move or attack."
+ },
+ "medusa_gorgon": {
+  "tier": "heroic",
+  "gait": "serpent",
+  "habitat": {
+   "terrain": [
+    "hill",
+    "mountain"
+   ],
+   "regions": [
+    "wild_",
+    "ida"
+   ],
+   "water": "none",
+   "nocturnal": true
+  },
+  "group": {
+   "min": 1,
+   "max": 1,
+   "flock": false
+  },
+  "speed_mps": {
+   "patrol": 1.2,
+   "chase": 4.5,
+   "return": 3.0
+  },
+  "aggro": {
+   "aggro_m": 24,
+   "leash_m": 40,
+   "tether_m": 55,
+   "reaggro_m": 18,
+   "melee_m": 2.7
+  },
+  "pause_s": 6,
+  "attack": {
+   "kind": "ranged",
+   "range_m": 14.0,
+   "windup_s": 1.5,
+   "cooldown_s": 4.0,
+   "damage": 80
+  },
+  "health": 5500,
+  "notes": "Petrifying gaze ranged attacker, active at night."
+ },
+ "gorgon_brood_hatchling": {
+  "tier": "common",
+  "gait": "quadruped",
+  "habitat": {
+   "terrain": [
+    "hill",
+    "forest",
+    "plain"
+   ],
+   "regions": [
+    "wild_"
+   ],
+   "water": "none",
+   "nocturnal": false
+  },
+  "group": {
+   "min": 2,
+   "max": 4,
+   "flock": true
+  },
+  "speed_mps": {
+   "patrol": 1.7,
+   "chase": 5.5,
+   "return": 3.5
+  },
+  "aggro": {
+   "aggro_m": 12,
+   "leash_m": 22,
+   "tether_m": 32,
+   "reaggro_m": 9,
+   "melee_m": 1.3
+  },
+  "pause_s": 3,
+  "attack": {
+   "kind": "melee",
+   "range_m": 1.1,
+   "windup_s": 0.4,
+   "cooldown_s": 1.5,
+   "damage": 12
+  },
+  "health": 90,
+  "notes": "Small snapping hatchling clustered near its brood."
+ },
+ "cerberus": {
+  "tier": "legend",
+  "gait": "multi_headed",
+  "habitat": {
+   "terrain": [
+    "hill",
+    "mountain"
+   ],
+   "regions": [
+    "wild_",
+    "ida"
+   ],
+   "water": "none",
+   "nocturnal": true
+  },
+  "group": {
+   "min": 1,
+   "max": 1,
+   "flock": false
+  },
+  "speed_mps": {
+   "patrol": 1.8,
+   "chase": 7.0,
+   "return": 4.0
+  },
+  "aggro": {
+   "aggro_m": 30,
+   "leash_m": 50,
+   "tether_m": 70,
+   "reaggro_m": 22,
+   "melee_m": 2.7
+  },
+  "pause_s": 5,
+  "attack": {
+   "kind": "melee",
+   "range_m": 3.0,
+   "windup_s": 0.9,
+   "cooldown_s": 2.5,
+   "damage": 130
+  },
+  "health": 16000,
+  "notes": "Three-headed hound, nocturnal gatekeeper."
+ },
+ "chimera": {
+  "tier": "heroic",
+  "gait": "quadruped",
+  "habitat": {
+   "terrain": [
+    "hill",
+    "mountain"
+   ],
+   "regions": [
+    "wild_",
+    "ida",
+    "dikte"
+   ],
+   "water": "none",
+   "nocturnal": false
+  },
+  "group": {
+   "min": 1,
+   "max": 1,
+   "flock": false
+  },
+  "speed_mps": {
+   "patrol": 1.8,
+   "chase": 8.0,
+   "return": 4.5
+  },
+  "aggro": {
+   "aggro_m": 28,
+   "leash_m": 46,
+   "tether_m": 65,
+   "reaggro_m": 20,
+   "melee_m": 2.2
+  },
+  "pause_s": 5,
+  "attack": {
+   "kind": "breath",
+   "range_m": 10.0,
+   "windup_s": 1.0,
+   "cooldown_s": 4.0,
+   "damage": 75
+  },
+  "health": 5000,
+  "notes": "Lion-goat-serpent hybrid with fire breath."
+ },
+ "siren_singer": {
+  "tier": "minor",
+  "gait": "hover",
+  "habitat": {
+   "terrain": [
+    "beach",
+    "shallow_sea"
+   ],
+   "regions": [
+    "sea_",
+    "port_"
+   ],
+   "water": "shore",
+   "nocturnal": false
+  },
+  "group": {
+   "min": 1,
+   "max": 3,
+   "flock": false
+  },
+  "speed_mps": {
+   "patrol": 1.5,
+   "chase": 5.0,
+   "return": 3.0
+  },
+  "aggro": {
+   "aggro_m": 20,
+   "leash_m": 34,
+   "tether_m": 45,
+   "reaggro_m": 15,
+   "melee_m": 2.0
+  },
+  "pause_s": 4,
+  "attack": {
+   "kind": "ranged",
+   "range_m": 15.0,
+   "windup_s": 1.5,
+   "cooldown_s": 4.0,
+   "damage": 24
+  },
+  "health": 200,
+  "notes": "Winged singer that lures sailors, hovering over shoreline."
+ },
+ "empusa": {
+  "tier": "minor",
+  "gait": "biped",
+  "habitat": {
+   "terrain": [
+    "plain",
+    "forest"
+   ],
+   "regions": [
+    "wild_",
+    "polis_"
+   ],
+   "water": "none",
+   "nocturnal": true
+  },
+  "group": {
+   "min": 1,
+   "max": 1,
+   "flock": false
+  },
+  "speed_mps": {
+   "patrol": 2.5,
+   "chase": 8.0,
+   "return": 5.0
+  },
+  "aggro": {
+   "aggro_m": 16,
+   "leash_m": 30,
+   "tether_m": 42,
+   "reaggro_m": 12,
+   "melee_m": 1.4
+  },
+  "pause_s": 3,
+  "attack": {
+   "kind": "melee",
+   "range_m": 1.3,
+   "windup_s": 0.4,
+   "cooldown_s": 1.5,
+   "damage": 28
+  },
+  "health": 180,
+  "notes": "Shape-shifting night prowler, quick and fragile."
+ },
+ "lamia": {
+  "tier": "minor",
+  "gait": "serpent",
+  "habitat": {
+   "terrain": [
+    "forest",
+    "hill"
+   ],
+   "regions": [
+    "wild_",
+    "ida"
+   ],
+   "water": "none",
+   "nocturnal": true
+  },
+  "group": {
+   "min": 1,
+   "max": 1,
+   "flock": false
+  },
+  "speed_mps": {
+   "patrol": 1.8,
+   "chase": 6.5,
+   "return": 4.0
+  },
+  "aggro": {
+   "aggro_m": 18,
+   "leash_m": 32,
+   "tether_m": 45,
+   "reaggro_m": 14,
+   "melee_m": 2.0
+  },
+  "pause_s": 5,
+  "attack": {
+   "kind": "melee",
+   "range_m": 1.9,
+   "windup_s": 0.7,
+   "cooldown_s": 2.0,
+   "damage": 32
+  },
+  "health": 300,
+  "notes": "Serpent-woman that stalks the forest at night."
+ },
+ "centaur_archer": {
+  "tier": "minor",
+  "gait": "quadruped",
+  "habitat": {
+   "terrain": [
+    "plain",
+    "forest",
+    "hill"
+   ],
+   "regions": [
+    "wild_",
+    "polis_"
+   ],
+   "water": "none",
+   "nocturnal": false
+  },
+  "group": {
+   "min": 1,
+   "max": 3,
+   "flock": true
+  },
+  "speed_mps": {
+   "patrol": 2.5,
+   "chase": 9.0,
+   "return": 5.0
+  },
+  "aggro": {
+   "aggro_m": 24,
+   "leash_m": 38,
+   "tether_m": 55,
+   "reaggro_m": 18,
+   "melee_m": 2.3
+  },
+  "pause_s": 4,
+  "attack": {
+   "kind": "ranged",
+   "range_m": 18.0,
+   "windup_s": 1.0,
+   "cooldown_s": 2.5,
+   "damage": 30
+  },
+  "health": 260,
+  "notes": "Mounted archer that kites at range."
+ },
+ "centaur_brute": {
+  "tier": "minor",
+  "gait": "quadruped",
+  "habitat": {
+   "terrain": [
+    "plain",
+    "forest",
+    "hill"
+   ],
+   "regions": [
+    "wild_",
+    "polis_"
+   ],
+   "water": "none",
+   "nocturnal": false
+  },
+  "group": {
+   "min": 1,
+   "max": 3,
+   "flock": true
+  },
+  "speed_mps": {
+   "patrol": 2.3,
+   "chase": 8.5,
+   "return": 4.5
+  },
+  "aggro": {
+   "aggro_m": 18,
+   "leash_m": 32,
+   "tether_m": 45,
+   "reaggro_m": 14,
+   "melee_m": 2.5
+  },
+  "pause_s": 4,
+  "attack": {
+   "kind": "charge",
+   "range_m": 3.0,
+   "windup_s": 0.8,
+   "cooldown_s": 2.5,
+   "damage": 45
+  },
+  "health": 380,
+  "notes": "Heavy centaur that charges into melee."
+ },
+ "centaur_elder_chiron": {
+  "tier": "heroic",
+  "gait": "quadruped",
+  "habitat": {
+   "terrain": [
+    "forest",
+    "hill"
+   ],
+   "regions": [
+    "wild_",
+    "ida"
+   ],
+   "water": "none",
+   "nocturnal": false
+  },
+  "group": {
+   "min": 1,
+   "max": 1,
+   "flock": false
+  },
+  "speed_mps": {
+   "patrol": 1.6,
+   "chase": 7.0,
+   "return": 3.5
+  },
+  "aggro": {
+   "aggro_m": 14,
+   "leash_m": 28,
+   "tether_m": 40,
+   "reaggro_m": 10,
+   "melee_m": 2.4
+  },
+  "pause_s": 8,
+  "attack": {
+   "kind": "ranged",
+   "range_m": 20.0,
+   "windup_s": 1.2,
+   "cooldown_s": 3.0,
+   "damage": 60
+  },
+  "health": 4500,
+  "notes": "Wise elder centaur, aloof and defensive, only fights when provoked."
+ },
+ "gigante_serpent_legged": {
+  "tier": "heroic",
+  "gait": "biped",
+  "habitat": {
+   "terrain": [
+    "hill",
+    "mountain"
+   ],
+   "regions": [
+    "wild_",
+    "ida",
+    "dikte"
+   ],
+   "water": "none",
+   "nocturnal": false
+  },
+  "group": {
+   "min": 1,
+   "max": 1,
+   "flock": false
+  },
+  "speed_mps": {
+   "patrol": 1.1,
+   "chase": 4.0,
+   "return": 2.5
+  },
+  "aggro": {
+   "aggro_m": 30,
+   "leash_m": 50,
+   "tether_m": 80,
+   "reaggro_m": 24,
+   "melee_m": 4.5
+  },
+  "pause_s": 7,
+  "attack": {
+   "kind": "stomp",
+   "range_m": 4.0,
+   "windup_s": 1.4,
+   "cooldown_s": 4.0,
+   "damage": 100
+  },
+  "health": 7000,
+  "notes": "Giant with serpent legs, slow but heavy-hitting."
+ },
+ "laestrygonian_giant": {
+  "tier": "heroic",
+  "gait": "biped",
+  "habitat": {
+   "terrain": [
+    "forest",
+    "hill",
+    "beach"
+   ],
+   "regions": [
+    "wild_",
+    "port_"
+   ],
+   "water": "shore",
+   "nocturnal": false
+  },
+  "group": {
+   "min": 1,
+   "max": 2,
+   "flock": false
+  },
+  "speed_mps": {
+   "patrol": 1.2,
+   "chase": 4.5,
+   "return": 3.0
+  },
+  "aggro": {
+   "aggro_m": 24,
+   "leash_m": 42,
+   "tether_m": 60,
+   "reaggro_m": 18,
+   "melee_m": 2.8
+  },
+  "pause_s": 6,
+  "attack": {
+   "kind": "melee",
+   "range_m": 3.0,
+   "windup_s": 1.2,
+   "cooldown_s": 3.0,
+   "damage": 80
+  },
+  "health": 4500,
+  "notes": "Man-eating giant that lumbers after intruders, sometimes in pairs."
+ },
+ "hecatoncheir_arm_wall": {
+  "tier": "heroic",
+  "gait": "stationary",
+  "habitat": {
+   "terrain": [
+    "mountain",
+    "hill"
+   ],
+   "regions": [
+    "wild_",
+    "dikte"
+   ],
+   "water": "none",
+   "nocturnal": false
+  },
+  "group": {
+   "min": 1,
+   "max": 1,
+   "flock": false
+  },
+  "speed_mps": {
+   "patrol": 0,
+   "chase": 0,
+   "return": 0.5
+  },
+  "aggro": {
+   "aggro_m": 22,
+   "leash_m": 36,
+   "tether_m": 36,
+   "reaggro_m": 22,
+   "melee_m": 4.5
+  },
+  "pause_s": 0,
+  "attack": {
+   "kind": "melee",
+   "range_m": 5.0,
+   "windup_s": 1.0,
+   "cooldown_s": 2.5,
+   "damage": 95
+  },
+  "health": 6000,
+  "notes": "Wall of hundred arms that swats anything in its zone."
+ },
+ "typhon": {
+  "tier": "legend",
+  "gait": "multi_headed",
+  "habitat": {
+   "terrain": [
+    "mountain"
+   ],
+   "regions": [
+    "wild_",
+    "ida",
+    "dikte"
+   ],
+   "water": "none",
+   "nocturnal": false
+  },
+  "group": {
+   "min": 1,
+   "max": 1,
+   "flock": false
+  },
+  "speed_mps": {
+   "patrol": 2.5,
+   "chase": 8.0,
+   "return": 5.0
+  },
+  "aggro": {
+   "aggro_m": 60,
+   "leash_m": 100,
+   "tether_m": 150,
+   "reaggro_m": 45,
+   "melee_m": 9.0
+  },
+  "pause_s": 10,
+  "attack": {
+   "kind": "stomp",
+   "range_m": 10.0,
+   "windup_s": 2.0,
+   "cooldown_s": 5.0,
+   "damage": 150
+  },
+  "health": 30000,
+  "notes": "Ten-metre storm-father; slow gait but huge strides and reach."
+ },
+ "ladon": {
+  "tier": "legend",
+  "gait": "serpent",
+  "habitat": {
+   "terrain": [
+    "hill",
+    "mountain"
+   ],
+   "regions": [
+    "wild_",
+    "polis_"
+   ],
+   "water": "none",
+   "nocturnal": false
+  },
+  "group": {
+   "min": 1,
+   "max": 1,
+   "flock": false
+  },
+  "speed_mps": {
+   "patrol": 0.8,
+   "chase": 5.0,
+   "return": 2.5
+  },
+  "aggro": {
+   "aggro_m": 26,
+   "leash_m": 42,
+   "tether_m": 42,
+   "reaggro_m": 22,
+   "melee_m": 4.2
+  },
+  "pause_s": 8,
+  "attack": {
+   "kind": "melee",
+   "range_m": 5.0,
+   "windup_s": 1.0,
+   "cooldown_s": 3.0,
+   "damage": 110
+  },
+  "health": 13000,
+  "notes": "Hundred-headed dragon guarding a fixed site, rarely leaves."
+ },
+ "python_delphic": {
+  "tier": "legend",
+  "gait": "serpent",
+  "habitat": {
+   "terrain": [
+    "hill",
+    "mountain"
+   ],
+   "regions": [
+    "wild_",
+    "ida"
+   ],
+   "water": "none",
+   "nocturnal": false
+  },
+  "group": {
+   "min": 1,
+   "max": 1,
+   "flock": false
+  },
+  "speed_mps": {
+   "patrol": 1.5,
+   "chase": 6.0,
+   "return": 3.5
+  },
+  "aggro": {
+   "aggro_m": 32,
+   "leash_m": 52,
+   "tether_m": 60,
+   "reaggro_m": 25,
+   "melee_m": 4.7
+  },
+  "pause_s": 8,
+  "attack": {
+   "kind": "melee",
+   "range_m": 5.5,
+   "windup_s": 1.1,
+   "cooldown_s": 3.5,
+   "damage": 130
+  },
+  "health": 15000,
+  "notes": "Giant serpent of the oracle cave, fast lunging coil."
+ },
+ "argus_panoptes": {
+  "tier": "heroic",
+  "gait": "biped",
+  "habitat": {
+   "terrain": [
+    "plain",
+    "hill"
+   ],
+   "regions": [
+    "wild_",
+    "polis_"
+   ],
+   "water": "none",
+   "nocturnal": false
+  },
+  "group": {
+   "min": 1,
+   "max": 1,
+   "flock": false
+  },
+  "speed_mps": {
+   "patrol": 1.8,
+   "chase": 6.0,
+   "return": 3.5
+  },
+  "aggro": {
+   "aggro_m": 35,
+   "leash_m": 55,
+   "tether_m": 75,
+   "reaggro_m": 28,
+   "melee_m": 2.3
+  },
+  "pause_s": 6,
+  "attack": {
+   "kind": "melee",
+   "range_m": 2.2,
+   "windup_s": 0.5,
+   "cooldown_s": 2.0,
+   "damage": 70
+  },
+  "health": 4500,
+  "notes": "All-seeing watchman with a large aggro radius."
+ },
+ "geryon": {
+  "tier": "heroic",
+  "gait": "biped",
+  "habitat": {
+   "terrain": [
+    "plain",
+    "hill"
+   ],
+   "regions": [
+    "wild_",
+    "polis_"
+   ],
+   "water": "none",
+   "nocturnal": false
+  },
+  "group": {
+   "min": 1,
+   "max": 1,
+   "flock": false
+  },
+  "speed_mps": {
+   "patrol": 1.4,
+   "chase": 5.0,
+   "return": 3.0
+  },
+  "aggro": {
+   "aggro_m": 24,
+   "leash_m": 40,
+   "tether_m": 55,
+   "reaggro_m": 18,
+   "melee_m": 3.2
+  },
+  "pause_s": 6,
+  "attack": {
+   "kind": "melee",
+   "range_m": 3.0,
+   "windup_s": 0.9,
+   "cooldown_s": 2.5,
+   "damage": 90
+  },
+  "health": 6500,
+  "notes": "Three-bodied giant herdsman that guards its cattle."
+ },
+ "sphinx": {
+  "tier": "heroic",
+  "gait": "quadruped",
+  "habitat": {
+   "terrain": [
+    "hill",
+    "mountain"
+   ],
+   "regions": [
+    "wild_",
+    "ida"
+   ],
+   "water": "none",
+   "nocturnal": false
+  },
+  "group": {
+   "min": 1,
+   "max": 1,
+   "flock": false
+  },
+  "speed_mps": {
+   "patrol": 1.5,
+   "chase": 7.0,
+   "return": 3.5
+  },
+  "aggro": {
+   "aggro_m": 20,
+   "leash_m": 34,
+   "tether_m": 40,
+   "reaggro_m": 14,
+   "melee_m": 2.4
+  },
+  "pause_s": 10,
+  "attack": {
+   "kind": "melee",
+   "range_m": 2.2,
+   "windup_s": 0.7,
+   "cooldown_s": 2.2,
+   "damage": 75
+  },
+  "health": 4000,
+  "notes": "Riddling guardian that holds a perch and pounces."
+ },
+ "griffin": {
+  "tier": "minor",
+  "gait": "winged",
+  "habitat": {
+   "terrain": [
+    "mountain",
+    "hill"
+   ],
+   "regions": [
+    "wild_",
+    "ida",
+    "dikte"
+   ],
+   "water": "none",
+   "nocturnal": false
+  },
+  "group": {
+   "min": 1,
+   "max": 2,
+   "flock": false
+  },
+  "speed_mps": {
+   "patrol": 3.0,
+   "chase": 9.0,
+   "return": 5.5
+  },
+  "aggro": {
+   "aggro_m": 24,
+   "leash_m": 40,
+   "tether_m": 55,
+   "reaggro_m": 18,
+   "melee_m": 2.0
+  },
+  "pause_s": 4,
+  "attack": {
+   "kind": "melee",
+   "range_m": 2.0,
+   "windup_s": 0.6,
+   "cooldown_s": 2.5,
+   "damage": 40
+  },
+  "health": 400,
+  "notes": "Fast flier hunting from cliffs; swoops in attacks."
+ }
+}
