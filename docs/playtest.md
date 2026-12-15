@@ -84,3 +84,66 @@ Pocket:
    swarm 100%, cover-hug 91%. The per-target damage cap absorbs 48% of Argo
    hits (focus fire and overwatch against a stationary target are mostly
    wasted).
+
+## Re-run after PR 35 (economy, contested mines) and real pocket damage
+
+Prototype 0, same bots (3 seeds, 216 matches):
+
+| | before | after |
+|---|---|---|
+| Sparta / Thebes wins | 68% / 26% | 49% / 45% |
+| Strategies that never lose | baseline, turtle, kite | none (kite 81%, baseline 77%, turtle 73%) |
+| Thebes `herohunt` | 31% | 98% overall, 0% to 17% loss only against baseline Sparta |
+| Peak Theban units alive | 444 | 730 |
+| 90 s stalls (both sides trying) | 30% | 24% |
+
+Mines now change hands (80 events in a 1v1 sweep). The balance moved from a
+hero blowout to a Theban horde that wins by hunting the hero; unit count is
+still extreme, so Bronze or sow caps are still worth a look. The harness now
+learns javelin damage from the data instead of assuming 50.
+
+Pocket, with intruders hitting for 30 (guess: 11-tick cooldown, 100 hp, 5 s
+respawn) and dying to the Argo's reported hits: sprint, cover-hug and swarm
+still wipe the Argo in 97-100% of games, and the Argo kills about 0.2
+intruders per game except against a stationary target. Added a `loiter`
+intruder (unarmed, contests the objective) so the hold reset stays covered.
+
+## Re-run after PR 38 (Argo and Minotaur rebalance) and PR 45 (pop cap, hero-kill reward)
+
+Prototype 0 (3 seeds, 216 matches): Sparta 51% / Thebes 43% (was 49 / 45).
+Peak Theban units alive fell from 730 to 160. No strategy dominates, but
+baseline Thebes beats most Sparta strategies (88% against baseline Sparta
+included), and 24% of matches still contain a 90 s stretch with no hit or kill.
+Units with a move order sat still for 708 unit-seconds in total, up from 335,
+which is worth a look at pathing around the new pop-capped crowds.
+
+Minotaur: escalation now matters. A sprinter reaches the chamber 77% of the
+time at level 0 and 52% at level 5 (was 80% to 75%); sneakers go from 72% to
+37%. Standing still at an entrance is still safe (93% uncaught), and groups of
+four reach the chamber 98% of games. The int32 overflow in `nav.cpp:301`
+remains under `--extreme`.
+
+Pocket: sprint, cover-hug and swarm intruders still wipe the Argo in 96-100%
+of games. A `wanderer` Argo strategy was added to keep "hold reset because the
+unit left" covered.
+
+## Pocket intruder damage sweep (`--shot-damage`)
+
+Intruders are killable (100 hp, 5 s respawn) and `playtest_pocket --shot-damage N`
+sets what one intruder shot does (default 30, a javelin; the first harness used
+6). Argo win / wiped / expired %, averaged over the six active Argo strategies
+(idle and spam-invalid left out), 40 seeds:
+
+| intruder | dmg 6 | dmg 30 |
+|---|---|---|
+| sprint | 37 / 46 / 18 | 0 / 100 / 0 |
+| camp | 39 / 25 / 36 | 0 / 67 / 33 |
+| snipe | 70 / 10 / 20 | 40 / 23 / 36 |
+| cover-hug | 50 / 37 / 12 | 1 / 99 / 0 |
+| in-out | 74 / 0 / 26 | 73 / 3 / 23 |
+| swarm | 0 / 100 / 0 | 0 / 100 / 0 |
+| still, loiter | 58 / 0 / 42, 73 / 0 / 27 | same |
+| degenerate | 0 / 0 / 100 | same |
+
+At 6 damage the Argo can win most fights except a swarm; at 30 any intruder who
+walks at it wins. Swarm wipes the Argo at either setting.
