@@ -37,6 +37,7 @@ struct Welcome {
     uint16_t tick_hz = 60;
     uint16_t kleos_goal = 0;
     uint16_t match_seconds = 0;
+    uint32_t seed = 0;  // this match's seed: clients derive monster routes and other cosmetic world detail from it
     std::string map;  // name of maps/<name>.json
 };
 

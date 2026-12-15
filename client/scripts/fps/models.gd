@@ -27,29 +27,8 @@ static func _load_manifest() -> void:
 
 ## A new node for `entity` (e.g. "theban_runner"), ground-centred, facing -Z.
 static func make(entity: String, fallback: Callable) -> Node3D:
-	_load_manifest()
-	if not _templates.has(entity):
-		_templates[entity] = _load_glb(entity)
-	var tmpl: Variant = _templates[entity]
-	if tmpl != null:
-		return (tmpl as Node3D).duplicate()
-	return fallback.call()
-
-
-static func _load_glb(entity: String) -> Node3D:
-	var rel := "assets/models/%s.glb" % entity
-	if _manifest.has(entity) and typeof(_manifest[entity]) == TYPE_DICTIONARY and _manifest[entity].has("file"):
-		rel = str(_manifest[entity]["file"])
-	var path := Net.repo_root().path_join(rel)
-	if not FileAccess.file_exists(path):
-		return null
-	var doc := GLTFDocument.new()
-	var state := GLTFState.new()
-	if doc.append_from_file(path, state) != OK:
-		push_warning("could not read %s" % path)
-		return null
-	var node := doc.generate_scene(state)
-	return node as Node3D
+	var n := Models.instance(entity)
+	return n if n != null else fallback.call()
 
 
 # ---- placeholders ------------------------------------------------------------

@@ -93,3 +93,20 @@ TEST(bridge_parses_input_and_commands_strictly) {
     many += "]}";
     CHECK(!parse_command(*Json::parse(many)));
 }
+
+TEST(bridge_world_json_carries_the_predicted_hero) {
+    PredictedHero p;
+    p.pos = {12.5f, 34.25f};
+    p.z = 1.5f;
+    p.seq = 77;
+    p.correction_m = 0.01f;
+    std::string err;
+    auto j = Json::parse(world_json(WorldView{}, p), &err);
+    CHECK(j.has_value());
+    const Json* local = j->find("local");
+    CHECK(local != nullptr);
+    CHECK(std::fabs(local->find("x")->as_number().value() - 12.5) < 0.001);
+    CHECK_EQ(local->find("seq")->as_int().value(), 77);
+    CHECK(local->find("alive")->as_bool().value());
+    CHECK(Json::parse(world_json(WorldView{}))->find("local") == nullptr);  // absent without prediction
+}
