@@ -2,7 +2,8 @@ extends Node3D
 ## The Spartan's first-person view: draws the replicated world, sends hero input.
 
 const EYE_HEIGHT := 1.6
-const VM_REST := Vector3(0.0, -0.32, -0.55)  # arms model origin relative to the camera
+const VM_SCALE := 1.3
+const VM_REST := Vector3(-0.10, -0.50, -0.60)  # arms model origin relative to the camera
 const MOUSE_SENS := 0.0025
 const FLAG_HURT := 1
 const FLAG_MOVING := 4
@@ -132,6 +133,7 @@ func _build_world() -> void:
 	if _vm_arms != null:
 		_vm_prim.visible = false
 		_vm_arms.name = "Arms"
+		_vm_arms.scale = Vector3.ONE * VM_SCALE
 		_viewmodel.add_child(_vm_arms)
 		_viewmodel.position = VM_REST
 		_viewmodel.rotation_degrees = Vector3.ZERO
@@ -169,6 +171,15 @@ func _animate_viewmodel(dt: float) -> void:
 
 	_vm_throw = move_toward(_vm_throw, 0.0, dt * 3.2)
 	_vm_bash = move_toward(_vm_bash, 0.0, dt * 4.5)
+	# --pose=idle|throw|bash|jump|walk freezes the viewmodel in one pose, for screenshots
+	if _args.has("pose"):
+		var pose := str(_args["pose"])
+		_vm_throw = 0.45 if pose == "throw" else 0.0
+		_vm_bash = 0.5 if pose == "bash" else 0.0
+		_vm_airborne = pose == "jump"
+		if pose == "walk":
+			_vm_bob = PI * 0.5
+			walk = 1.0
 
 	var pos := VM_REST
 	var rot := Vector3.ZERO
@@ -185,20 +196,22 @@ func _animate_viewmodel(dt: float) -> void:
 		if t > 0.7:
 			thrust = -(1.0 - t) / 0.3 * 0.12  # wind back first
 		else:
-			thrust = sin(t / 0.7 * PI) * 0.28  # then drive forward and return
+			thrust = sin(t / 0.7 * PI) * 0.2  # then drive forward and return
 		pos.z -= thrust
-		pos.y += (1.0 - t) * 0.0 + (0.04 if t > 0.7 else -0.03 * sin(t / 0.7 * PI))
-		rot.x += (0.18 if t > 0.7 else -0.22 * sin(t / 0.7 * PI))
+		pos.y += (0.05 if t > 0.7 else 0.07 * sin(t / 0.7 * PI))  # the arm rises into the throw
+		rot.x += (-0.12 if t > 0.7 else 0.16 * sin(t / 0.7 * PI))  # tip up as it is thrown
 	# bash: the shield (left) hand slams forward
 	if _vm_bash > 0.0:
 		var b := sin(_vm_bash * PI)
-		pos.z -= b * 0.25
-		pos.x -= b * 0.07
-		rot.y += b * 0.18
+		pos.z -= b * 0.2
+		pos.x -= b * 0.14
+		pos.y += b * 0.04
+		rot.y += b * 0.3
+		rot.z -= b * 0.08
 	# airborne: arms trail slightly
 	if _vm_airborne:
-		pos.y -= 0.03
-		rot.x += 0.06
+		pos.y -= 0.14
+		rot.x -= 0.08
 	_viewmodel.position = pos
 	_viewmodel.rotation = rot
 
@@ -391,7 +404,7 @@ func _read_input() -> Dictionary:
 		my = 127 if _frames < int(_args.get("walk", 20)) else 0
 		mx = int(sin(t * 0.8) * 90.0) if _frames >= 20 else 0
 		b = BTN_FIRE if int(t * 2.0) % 2 == 0 else 0
-		if _frames == 3:
+		if _frames == 3 and not _args.has("pose"):
 			b |= BTN_PLANT
 		return {"mx": mx, "my": my, "b": b}
 	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
