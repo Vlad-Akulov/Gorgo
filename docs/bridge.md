@@ -62,6 +62,22 @@ Commands (Theban player):
 
 `status`, on change and once a second: `{"t":"status","connected":true,"denied":null}`. `denied` is `"seat_taken"` when that faction already has a human (join a different faction) or `"bad_request"`.
 
+## Pocket (Argo tactics view)
+
+Only when the server runs with `--pocket-demo` (one mission near the middle of the map, for the whole match). The game
+protocol carries it as `PocketArena` (once per join), `PocketState` (about 10 Hz, at once on a hit, phase change or
+someone crossing the disc edge) and `PocketOrders` (up; `game/include/gorgo/game/pocket_wire.h`). The bridge turns them into JSON.
+
+Bridge -> Godot:
+
+- `pocket_arena`, on join and repeated with each status (so repeat copies are equal): `{"t":"pocket_arena","cx_cm","cy_cm","radius_cm","opened_tick","open_ticks","turn_ticks","ap","attack_ap","overwatch_ap","range","hit_pct","overwatch_hit_pct","cover_hit_penalty_pct","cover_damage_cut_pct","intruder_speed_pct","objective_x","objective_y","units","blocked":"<4096 chars of 0/1, row-major from the NW cell>","cover":"<4096 chars>"}`
+- `pocket_state`: `{"t":"pocket_state","status":0..3,"tick":N,"turns_held":N,"units":[{"cx","cy","hp","ap","alive","armed"}],"intruders":[{"id","cx","cy"}],"hits":[{"unit","target","damage","capped","overwatch"}]}`. `status` is open, won, wiped, expired. The clock is `clock_at(open_ticks, turn_ticks, opened_tick, tick)` at 20 ticks a second.
+
+Godot -> bridge: `{"t":"pocket_orders","unit":0..3,"orders":[{"k":"move","x":cx,"y":cy},{"k":"attack","id":intruder},{"k":"overwatch"}]}`
+replaces that unit's queue (at most 8; an empty list clears it); the queue runs at the next Argo turn. Anything malformed is dropped.
+Godot side: `Net.pocket_arena_received`, `Net.pocket_state_received`, `Net.send_pocket_orders(unit, orders)`; `PocketFeed.real(Net)`.
+Any seated human may give the Argo orders for now (a guess: there is no Argo seat yet).
+
 ## Try it without Godot
 
 `game/tools/smoke.sh <build-dir>` starts a server and a bridge and runs a python script that plays the part of Godot (joins as Sparta, walks forward, checks the hero moved). CI runs it.
