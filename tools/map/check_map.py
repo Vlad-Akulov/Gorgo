@@ -12,6 +12,9 @@ import math
 import os
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from map_fairness import dijkstra, fairness, LIMIT, FOOT_COST  # noqa: E402
+
 fails = 0
 
 
@@ -20,36 +23,6 @@ def check(ok, msg):
     print(("ok   " if ok else "FAIL ") + msg)
     if not ok:
         fails += 1
-
-
-def dijkstra(w, h, cost, sources):
-    """8-neighbour shortest path; cost(x,y) is None for blocked. Corner cutting is not allowed."""
-    dist = [[math.inf] * w for _ in range(h)]
-    pq = []
-    for (x, y) in sources:
-        dist[y][x] = 0.0
-        heapq.heappush(pq, (0.0, x, y))
-    while pq:
-        d, x, y = heapq.heappop(pq)
-        if d > dist[y][x]:
-            continue
-        for dx in (-1, 0, 1):
-            for dy in (-1, 0, 1):
-                if not dx and not dy:
-                    continue
-                nx, ny = x + dx, y + dy
-                if not (0 <= nx < w and 0 <= ny < h):
-                    continue
-                c = cost(nx, ny)
-                if c is None:
-                    continue
-                if dx and dy and (cost(x + dx, y) is None or cost(x, y + dy) is None):
-                    continue
-                nd = d + c * (math.sqrt(2) if dx and dy else 1.0)
-                if nd < dist[ny][nx]:
-                    dist[ny][nx] = nd
-                    heapq.heappush(pq, (nd, nx, ny))
-    return dist
 
 
 def check_proto0(m):
@@ -83,16 +56,48 @@ def check_proto0(m):
         cx, cy = chokes[0]["x"], chokes[0]["y"]
         ds = {n: dijkstra(w, h, walk, [tuple(m["starts"][n])])[cy][cx] for n in ("sparta", "thebes")}
         diff = abs(ds["sparta"] - ds["thebes"]) / max(ds.values())
-        check(diff <= 0.06, f"starts are about equally far from the chokepoint ({ds['sparta']:.1f} vs {ds['thebes']:.1f} tiles, {diff:.1%} apart)")
+        check(diff <= 0.12, f"starts are about equally far from the chokepoint ({ds['sparta']:.1f} vs {ds['thebes']:.1f} tiles, {diff:.1%} apart)")
     if "thebes" in m["starts"]:
         tx, ty = m["starts"]["thebes"]
         dt = dijkstra(w, h, walk, [(tx, ty)])
         near = [f for f in feats if f["type"] == "bronze_mine" and dt[f["y"]][f["x"]] <= 20]
         check(len(near) >= 2, f"{len(near)} bronze mines within 20 tiles of the Theban start")
-    # north-south mirror symmetry of terrain and regions (the fairness claim of proto0)
-    if m.get("name", "").startswith("Knossos Gate"):
-        sym = all(t[y] == t[h - 1 - y] for y in range(h))
-        check(sym, "terrain is north-south mirror symmetric")
+    if "sparta" in m["starts"]:
+        sx, sy = m["starts"]["sparta"]
+        dsp = dijkstra(w, h, walk, [(sx, sy)])
+        near_s = [f for f in feats if f["type"] == "bronze_mine" and dsp[f["y"]][f["x"]] <= 20]
+        check(len(near_s) >= 2, f"{len(near_s)} bronze mines within 20 tiles of the Spartan start")
+        # mines balance: the two nearest mines of each start are about equally far
+        if "thebes" in m["starts"]:
+            def two(d):
+                v = sorted(d[f["y"]][f["x"]] for f in feats if f["type"] == "bronze_mine")[:2]
+                return sum(v)
+            a, b = two(dt), two(dsp)
+            check(abs(a - b) / max(a, b) <= 0.15, f"two nearest mines are about equally far ({a:.1f} vs {b:.1f} tiles total)")
+    # the ridge is impassable except the pass: closing the chokepoint row splits the starts
+    if chokes and len(m["starts"]) >= 2:
+        cy = chokes[0]["y"]
+        sx, sy = m["starts"]["thebes"]
+        ox, oy = m["starts"]["sparta"]
+        dn = dijkstra(w, h, lambda x, y: None if y == cy else walk(x, y), [(sx, sy)])
+        row = [x for x in range(w) if walk(x, cy)]
+        check(dn[oy][ox] == math.inf and row == list(range(row[0], row[-1] + 1)) and chokes[0]["x"] in row,
+              "the chokepoint is the only land route between the halves (one pass through the ridge)")
+    # open area and cover per half (north = y < h/2 is Thebes, south is Sparta)
+    area, cover = [0, 0], [0, 0]
+    for y in range(h):
+        for x in range(w):
+            c = t[y][x]
+            if leg[c].get("walkable"):
+                area[y >= h // 2] += 1
+            if leg[c].get("cover"):
+                cover[y >= h // 2] += 1
+    if max(area):
+        sp = abs(area[0] - area[1]) / max(area)
+        check(sp <= 0.10, f"walkable area per half within 10% ({area[0]} vs {area[1]} tiles, {sp:.1%} apart)")
+    if max(cover):
+        sp = abs(cover[0] - cover[1]) / max(cover)
+        check(sp <= 0.20, f"cover (forest) per half within 20% ({cover[0]} vs {cover[1]} tiles, {sp:.1%} apart)")
 
 
 def check_crete(m, base):
@@ -119,8 +124,6 @@ def check_crete(m, base):
     if os.path.exists(ovp):
         ov = open(ovp, "rb").read()
         check(len(ov) == w * h and set(ov) <= {0, 1, 2, 3, 4}, "overlay.bin has one value 0..4 per tile")
-        check(all(ov[y * w + x] == ov[y * w + (w - 1 - x)] == ov[(h - 1 - y) * w + x] for y in range(h) for x in range(w)),
-              "overlay is 4-fold mirror symmetric")
         check(all(cost_of[terr[i]] is not None for i, v in enumerate(ov) if v), "overlay features lie on land")
     blocked_ov = (1, 4)
 
@@ -140,68 +143,29 @@ def check_crete(m, base):
         x, y = int(r["center"][0] / m["tile_m"]), int(r["center"][1] / m["tile_m"])
         check(all(dist[f][y][x] < math.inf for f in fs), f"{r['id']} reachable on foot from every home")
         check(types[terr[y * w + x]]["walkable"], f"{r['id']} centre is walkable")
-    # fairness: distance from each home to the centre and to the nearest neutral polis
     kx, ky = [int(v / m["tile_m"]) for v in regions["knossos"]["center"]]
-    dk = {f: dist[f][ky][kx] for f in fs}
     if ov is not None:
         # rivers must be real barriers: with fords closed too, at least two homes lose their way to Knossos
         nofd = dijkstra(w, h, lambda x, y: None if ov[y * w + x] == 3 else walk(x, y), [(kx, ky)])
         need = [f for f in fs if nofd[cen[f][1]][cen[f][0]] == math.inf]
         check(len(need) >= 2, f"{len(need)} homes need a ford to reach Knossos on foot: {', '.join(need)}")
-        if need:
-            dk0 = {f: dijkstra(w, h, lambda x, y: cost_of[terr[y * w + x]], [cen[f]])[ky][kx] for f in fs}
-            print("info foot distance to Knossos without the overlay: " + ", ".join(f"{f}={v:.0f}" for f, v in dk0.items()))
-    spread = (max(dk.values()) - min(dk.values())) / max(dk.values())
-    check(spread <= 0.05, f"homes are equally far from Knossos ({', '.join(f'{f}={v:.0f}' for f, v in dk.items())} tiles; spread {spread:.1%})")
-    pol = [r for r in land if r["kind"] == "neutral_polis"]
-    dp = {}
-    for f in fs:
-        dp[f] = min(dist[f][int(r["center"][1] / m["tile_m"])][int(r["center"][0] / m["tile_m"])] for r in pol)
-    spread = (max(dp.values()) - min(dp.values())) / max(dp.values())
-    check(spread <= 0.05, f"homes are equally far from their nearest neutral polis ({spread:.1%} spread)")
-    # goods each faction would hold if it took every region it reaches in fewer region-hops
-    # than any rival (ties split). Hops count land regions along the adjacency graph.
-    def hops(src):
-        d, frontier = {src: 0}, [src]
-        while frontier:
-            nxt = []
-            for rid in frontier:
-                for n in regions[rid]["neighbors"]:
-                    if regions[n]["kind"] != "sea" and n not in d:
-                        d[n] = d[rid] + 1
-                        nxt.append(n)
-            frontier = nxt
-        return d
-    hop = {f: hops(homes[f]["region"]) for f in fs}
-    totals = {f: 0.0 for f in fs}
-    for r in land:
-        best = min(hop[f][r["id"]] for f in fs)
-        win = [f for f in fs if hop[f][r["id"]] == best]
-        for f in win:
-            totals[f] += sum(r["goods"].values()) / len(win)
-    spread = (max(totals.values()) - min(totals.values())) / max(totals.values())
-    check(spread <= 0.05, f"goods in nearest regions are equal across factions ({', '.join(f'{f}={v:.1f}' for f, v in totals.items())}; spread {spread:.1%})")
-    # monsters keep an equal distance from every home (Euclidean, metres)
+    check(m.get("symmetry") == "none", "map declares symmetry none")
+    # fairness: recompute from the base layers and compare with the recorded object
+    fa = fairness(m, terr)
+    rec = m.get("fairness")
+    check(rec is not None, "map.json records a fairness object")
+    if rec:
+        check(rec.get("spreads") == fa["spreads"] and abs(rec.get("score", -1) - fa["score"]) < 1e-9
+              and rec.get("values") == fa["values"],
+              f"recorded fairness matches a recomputation (score {fa['score']:.3f}, seed {m.get('seed')})")
+    for k, sp in fa["spreads"].items():
+        vals = ", ".join(f"{a}={b:g}" for a, b in fa["values"][k].items())
+        check(sp <= LIMIT, f"{k} spread {sp:.1%} <= {LIMIT:.0%} ({vals})")
+    # distance from each home to each heroic/legend monster position, for the record
     for mon in m["monsters"]:
-        if mon["tier"] == "minor" or "position" not in mon:
-            continue
-        ds = [math.hypot(mon["position"][0] - homes[f]["capital"][0], mon["position"][1] - homes[f]["capital"][1]) for f in fs]
-        spread = (max(ds) - min(ds)) / max(ds)
-        if spread <= 0.05:
-            check(True, f"{mon['id']} is equally far from every home ({spread:.1%} spread)")
-            continue
-        # off-centre monsters must have a mirror-image twin of the same tier and layer
-        cx, cy = m["size_m"][0] / 2, m["size_m"][1] / 2
-        twin = [o for o in m["monsters"] if o is not mon and "position" in o and o["tier"] == mon["tier"]
-                and o["layer"] == mon["layer"]
-                and abs((o["position"][0] - cx) + (mon["position"][0] - cx)) <= 2 * m["tile_m"]
-                and abs(o["position"][1] - mon["position"][1]) <= 2 * m["tile_m"]]
-        check(bool(twin), f"{mon['id']} is off-centre and has a mirror twin ({twin[0]['id'] if twin else 'none'})")
-    # 4-fold mirror symmetry of the terrain classes
-    # the mirror axis passes between tiles at x = CX = 96.0 and y = 64.0
-    sym = all(terr[y * w + x] == terr[y * w + (w - 1 - x)] and terr[y * w + x] == terr[(h - 1 - y) * w + x]
-              for y in range(h) for x in range(w))
-    check(sym, "terrain is 4-fold mirror symmetric")
+        if mon["tier"] != "minor" and "position" in mon:
+            ds = [math.hypot(mon["position"][0] - homes[f]["capital"][0], mon["position"][1] - homes[f]["capital"][1]) for f in fs]
+            print(f"info {mon['id']} distance from homes (m): " + ", ".join(f"{d:.0f}" for d in ds))
     # lanes join real regions and their ends are on the coast
     for lane in m["sea_lanes"]:
         check(lane["a"] in regions and lane["b"] in regions and lane["sea"] in regions, f"{lane['id']} joins defined regions")

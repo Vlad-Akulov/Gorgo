@@ -8,18 +8,15 @@
 *** of any match-state checksum. Gameplay obstacles belong in the map layers.
 
 Usage:
-    gen_scatter.py [--map DIR] [--out DIR]        generate scatter.bin, kinds.json, preview.png
+    gen_scatter.py [--map DIR] [--out DIR]        generate scatter.bin, kinds.json (into --out, default map dir), preview.png (/tmp/scatter_out)
     gen_scatter.py --check [--map DIR] [--out DIR] verify an existing output
 
 Design
   * Everything is integer arithmetic. Randomness is a 32-bit integer hash
     (same family as gen_crete.hash2, but integer only). Positions are in
     decimetres (0.1 m); the map is 30720 x 20480 dm.
-  * Points are generated ONLY in the north-west quadrant (x <= centre, y <= centre)
-    and mirrored to the other three with exact integer reflection
-    (x' = W - x, y' = H - y), so the result is 4-fold mirror symmetric by
-    construction. Points keep >= footprint radius away from the mirror axes so
-    mirrored twins never overlap.
+  * Points are generated over the WHOLE island. There is no mirroring or
+    symmetry of any kind (the map itself is asymmetric).
   * Placement is dart throwing in hash-priority order over a jittered candidate
     grid (blue noise): a candidate is rejected if its footprint circle touches
     any already accepted footprint circle. Kinds are placed in passes
@@ -29,7 +26,10 @@ Design
     hills/mountains and steep ground.
   * Exclusions: sea, 40 m around every non-sea region centre (settlements),
     20 m around labyrinth gates, and any tile flagged in an optional
-    /tmp/roads_out/overlay.bin (see load_overlay).
+    tile with overlay.bin value 1..4 (river/road/ford/cliff; 1 byte per tile,
+    same layout as terrain.bin).
+  * kinds.json records sha256 of terrain/height/region/overlay (inputs_sha256);
+    --check fails as STALE if the map layers changed since generation.
 
 scatter.bin layout (little endian)
   header 28 bytes: char[4] "GSCT", u16 version(1), u16 n_kinds, u32 n_records,
@@ -57,7 +57,7 @@ REC = struct.Struct("<BHHBB")
 SETTLE_EXCL_DM = 400      # 40 m around region centres
 GATE_EXCL_DM = 200
 MAX_RECORDS = 150_000
-OVERLAY_PATH = "/tmp/roads_out/overlay.bin"
+INPUT_LAYERS = ("terrain", "height", "region", "overlay")
 
 BEACH, PLAIN, FOREST, HILL, MOUNTAIN = 2, 3, 4, 5, 6
 
@@ -140,40 +140,25 @@ class MapData:
                        if r["kind"] != "sea"]
         self.gates = [(int(g["position"][0] * 10), int(g["position"][1] * 10))
                       for g in self.doc["labyrinth"]["entrances"]]
-        self.blocked = load_overlay(self)
-
-
-def load_overlay(m):
-    """Optional road/river overlay hook. If OVERLAY_PATH exists it is read as a
-    byte grid covering the whole map with an integer scale s (s*W by s*H cells,
-    s = sqrt(size / (W*H))); any non-zero byte means 'no decoration here'.
-    Folded with the 4 mirrors (OR) so symmetry is preserved. Returns a bool
-    (H*s, W*s) array or None."""
-    if not os.path.exists(OVERLAY_PATH):
-        return None
-    raw = np.fromfile(OVERLAY_PATH, np.uint8)
-    s = int(round(math.sqrt(raw.size / (m.W * m.H))))
-    if s < 1 or s * s * m.W * m.H != raw.size:
-        print("overlay.bin ignored: size %d is not s*s*W*H" % raw.size, file=sys.stderr)
-        return None
-    g = raw.reshape(m.H * s, m.W * s) != 0
-    return g | g[:, ::-1] | g[::-1, :] | g[::-1, ::-1]
+        self.overlay = rd("overlay")
+        self.blocked = (self.overlay >= 1) & (self.overlay <= 4)     # (H, W) per tile
+        self.inputs_sha = {n: hashlib.sha256(open(os.path.join(mapdir, n + ".bin"), "rb").read()).hexdigest()
+                           for n in INPUT_LAYERS}
 
 
 # --------------------------------------------------------------------------- generate
 def generate(m):
-    cx, cy = m.w_dm // 2, m.h_dm // 2
     grid = {}        # spatial hash: (gx, gy) -> list of (x, y, r)
     GC = 128         # 12.8 m buckets
     rmax = max(k[3] for k in KINDS)
-    quad = []        # (kind, x, y, yaw, scale)
+    recs = []        # (kind, x, y, yaw, scale)
     n_by_pass = []
     for kinds in PASSES:
         cand = []
         for k in kinds:
             _, name, grp, r, slo, shi, _c = KINDS[k]
             c = CELL_DM[k]
-            nx, ny = cx // c + 1, cy // c + 1
+            nx, ny = m.w_dm // c + 1, m.h_dm // c + 1
             ii, jj = np.meshgrid(np.arange(nx, dtype=np.int64), np.arange(ny, dtype=np.int64))
             ii, jj = ii.ravel(), jj.ravel()
             h1 = hash32(ii, jj, 100 + k)
@@ -181,8 +166,7 @@ def generate(m):
             h3 = hash32(ii, jj, 300 + k)
             x = ii * c + (h1 % np.uint64(c)).astype(np.int64)
             y = jj * c + (h2 % np.uint64(c)).astype(np.int64)
-            ok = (x <= cx - r - 1) & (y <= cy - r - 1)
-            ok &= (x < m.w_dm) & (y < m.h_dm)
+            ok = (x < m.w_dm) & (y < m.h_dm)
             tx, ty = np.minimum(x // m.tile_dm, m.W - 1), np.minimum(y // m.tile_dm, m.H - 1)
             ter = m.terrain[ty, tx].astype(np.int64)
             ok &= (ter >= BEACH)
@@ -208,22 +192,11 @@ def generate(m):
                 fac = np.where(slp > 70, fac // 2, fac)
             p = base * fac // 256                        # permille
             ok &= (h3 % np.uint64(1000)).astype(np.int64) < p
-            # settlement / gate exclusion on the full-map point and its mirrors is
-            # implied by symmetry of the region list; test the NW point against
-            # all four mirrored centres to be safe.
             for (sx, sy) in m.settle:
-                for mx in (sx, m.w_dm - sx):
-                    for my in (sy, m.h_dm - sy):
-                        ok &= (x - mx) ** 2 + (y - my) ** 2 > (SETTLE_EXCL_DM + r) ** 2
+                ok &= (x - sx) ** 2 + (y - sy) ** 2 > (SETTLE_EXCL_DM + r) ** 2
             for (gx_, gy_) in m.gates:
-                for mx in (gx_, m.w_dm - gx_):
-                    for my in (gy_, m.h_dm - gy_):
-                        ok &= (x - mx) ** 2 + (y - my) ** 2 > (GATE_EXCL_DM + r) ** 2
-            if m.blocked is not None:
-                s = m.blocked.shape[1] // m.W
-                cell = m.tile_dm // s
-                ok &= ~m.blocked[np.minimum(y // cell, m.blocked.shape[0] - 1),
-                                 np.minimum(x // cell, m.blocked.shape[1] - 1)]
+                ok &= (x - gx_) ** 2 + (y - gy_) ** 2 > (GATE_EXCL_DM + r) ** 2
+            ok &= ~m.blocked[ty, tx]
             idx = np.nonzero(ok)[0]
             h4 = hash32(ii[idx], jj[idx], 600 + k)
             yaw = (h4 & np.uint64(255)).astype(np.int64)
@@ -251,16 +224,9 @@ def generate(m):
             if clash:
                 continue
             grid.setdefault((gx_, gy_), []).append((x, y, r))
-            quad.append((k, x, y, yaw, sc))
+            recs.append((k, x, y, yaw, sc))
             acc += 1
         n_by_pass.append(acc)
-    recs = []
-    W, Hh = m.w_dm, m.h_dm
-    for k, x, y, yaw, sc in quad:
-        recs.append((k, x, y, yaw, sc))
-        recs.append((k, W - x, y, (128 - yaw) & 255, sc))
-        recs.append((k, x, Hh - y, (-yaw) & 255, sc))
-        recs.append((k, W - x, Hh - y, (yaw + 128) & 255, sc))
     recs.sort(key=lambda r: (r[2], r[1], r[0]))
     return recs, n_by_pass
 
@@ -286,7 +252,7 @@ def kinds_json(m, data, recs):
                   "scale": "u8, 128 = 1.0"},
         "record": "u8 kind, u16 x_dm, u16 y_dm, u8 yaw, u8 scale (little endian)",
         "header": "char[4] GSCT, u16 version, u16 n_kinds, u32 n_records, u32 seed, u32 w_dm, u32 h_dm, u32 0",
-        "records": len(recs), "scatter_sha256": hashlib.sha256(data).hexdigest(),
+        "inputs_sha256": m.inputs_sha, "records": len(recs), "scatter_sha256": hashlib.sha256(data).hexdigest(),
         "kinds": [{"id": k[0], "name": k[1], "group": k[2], "radius_dm": k[3],
                    "scale_range": [k[4], k[5]], "count": cnt[k[0]]} for k in KINDS],
     }
@@ -333,11 +299,10 @@ def check(m, out):
     # determinism: regenerate and compare bytes
     recs2, _ = generate(m)
     rep("deterministic (regen identical)", pack(m, recs2) == data)
-    # symmetry
-    S = set(recs)
-    sym = all(((k, wdm - x, y, (128 - yw) & 255, sc) in S and (k, x, hdm - y, (-yw) & 255, sc) in S and
-               (k, wdm - x, hdm - y, (yw + 128) & 255, sc) in S) for k, x, y, yw, sc in recs)
-    rep("4-fold mirror symmetry", sym and len(S) == n, "unique=%d" % len(S))
+    meta = json.load(open(os.path.join(out, "kinds.json")))
+    stale = [n for n in INPUT_LAYERS if meta.get("inputs_sha256", {}).get(n) != m.inputs_sha[n]]
+    rep("not stale (input layer sha256)", not stale, "stale layers: %s" % stale if stale else "")
+    rep("records unique", len(set(recs)) == n)
     # overlap
     GC = 128
     grid = {}
@@ -364,11 +329,7 @@ def check(m, out):
     tx = np.minimum(arr[:, 1] // m.tile_dm, m.W - 1)
     ty = np.minimum(arr[:, 2] // m.tile_dm, m.H - 1)
     ter = m.terrain[ty, tx]
-    # a point exactly on a tile edge maps to the neighbouring tile after mirroring, so
-    # judge sea by the tile under the point nudged toward the island centre.
-    nx = np.where(arr[:, 1] * 2 < m.w_dm, arr[:, 1], arr[:, 1] - 1)
-    ny = np.where(arr[:, 2] * 2 < m.h_dm, arr[:, 2], arr[:, 2] - 1)
-    nt = m.terrain[np.minimum(ny // m.tile_dm, m.H - 1), np.minimum(nx // m.tile_dm, m.W - 1)]
+    nt = ter
     rep("none on sea", (nt >= BEACH).all(), "violations=%d" % int((nt < BEACH).sum()))
     tile_area = (m.tile_dm / 10) ** 2
     dens = {}
@@ -389,15 +350,12 @@ def check(m, out):
     for (sx, sy) in m.settle:
         near += int((((arr[:, 1] - sx) ** 2 + (arr[:, 2] - sy) ** 2) < SETTLE_EXCL_DM ** 2).sum())
     rep("none within 40 m of region centres", near == 0, "violations=%d" % near)
-    if m.blocked is not None:
-        s = m.blocked.shape[1] // m.W
-        cell = m.tile_dm // s
-        hit = int(m.blocked[np.minimum(arr[:, 2] // cell, m.blocked.shape[0] - 1),
-                            np.minimum(arr[:, 1] // cell, m.blocked.shape[1] - 1)].sum())
-        rep("none on roads/rivers overlay", hit == 0, "violations=%d" % hit)
-    else:
-        print("  (no overlay.bin present; overlay check skipped)")
-    meta = json.load(open(os.path.join(out, "kinds.json")))
+    hit = int(m.blocked[ty, tx].sum())
+    rep("none on overlay 1..4", hit == 0, "violations=%d" % hit)
+    gv = 0
+    for (gx_, gy_) in m.gates:
+        gv += int((((arr[:, 1] - gx_) ** 2 + (arr[:, 2] - gy_) ** 2) < GATE_EXCL_DM ** 2).sum())
+    rep("none within 20 m of gates", gv == 0, "violations=%d" % gv)
     rep("kinds.json hash matches", meta["scatter_sha256"] == hashlib.sha256(data).hexdigest()
         and meta["records"] == n)
     print("CHECK", "OK" if ok else "FAILED")
@@ -408,20 +366,22 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     here = os.path.dirname(os.path.abspath(__file__))
     ap.add_argument("--map", default=os.path.join(here, "..", "..", "maps", "crete_proto"))
-    ap.add_argument("--out", default="/tmp/scatter_out")
+    ap.add_argument("--out", default=None, help="scatter.bin/kinds.json dir (default: the map dir)")
+    ap.add_argument("--preview", default="/tmp/scatter_out", help="preview.png dir (never the map dir by default)")
     ap.add_argument("--check", action="store_true")
     a = ap.parse_args()
     m = MapData(a.map)
+    a.out = a.out or a.map
     if a.check:
         sys.exit(0 if check(m, a.out) else 1)
     os.makedirs(a.out, exist_ok=True)
+    os.makedirs(a.preview, exist_ok=True)
     recs, per_pass = generate(m)
     data = pack(m, recs)
     open(os.path.join(a.out, "scatter.bin"), "wb").write(data)
     json.dump(kinds_json(m, data, recs), open(os.path.join(a.out, "kinds.json"), "w"), indent=1)
-    preview(m, recs, os.path.join(a.out, "preview.png"))
-    print("wrote %d records (%d bytes); NW-quadrant per pass %s; overlay=%s"
-          % (len(recs), len(data), per_pass, "yes" if m.blocked is not None else "no"))
+    preview(m, recs, os.path.join(a.preview, "preview.png"))
+    print("wrote %d records (%d bytes); per pass %s" % (len(recs), len(data), per_pass))
 
 
 if __name__ == "__main__":

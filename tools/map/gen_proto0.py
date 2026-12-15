@@ -1,19 +1,35 @@
 #!/usr/bin/env python3
 """Generates maps/proto0.json: the 64x64 map for prototype 0 (Sparta shooter vs Thebes RTS).
 
-Format: docs/prototype.md, section "The map". The map is one grid shared by
-every faction; regions are labels on it. It is the "Knossos Gate" in small:
-Thebes holds the north, Sparta the south, and the only land route between
-them is a pass through a mountain ridge across the middle. The map is
-mirror-symmetric north to south (row y mirrors row 63-y), so the two starts
-are exactly the same walking distance from the pass.
+Usage: gen_proto0.py [out.json] [--seed N] [--candidates N]
+
+Format: docs/prototype.md, section "The map". One grid shared by every faction;
+regions are labels on it. Thebes holds the north, Sparta the south, and the only
+land route between them is one pass through a mountain ridge across the middle.
+
+The map is NOT mirrored. Each half (lake, forests, the wood and its sanctuary, mine
+sites, the shape of the ridge's two faces and the lean of the pass) is generated
+from the seed with its own hashes, so the halves differ. Fairness comes from search,
+as in gen_crete.py: candidates for seeds seed..seed+N-1 are scored, the best one that
+passes the hard rules and the balance limits is written. Integer hashing only, so
+output is reproducible.
 """
 import json
+import math
 import os
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from map_fairness import dijkstra  # noqa: E402
+
 W = H = 64
 SEED = 1
+HALF = H // 2
+STARTS = {"thebes": (32, 6), "sparta": (32, 57)}
+CHOKE = (32, 31)
+# balance limits (fractions of the larger value)
+LIM_CHOKE, LIM_AREA, LIM_COVER = 0.12, 0.10, 0.20
+MINE_RANGE = 20
 
 
 def noise(x, y, s):
@@ -22,97 +38,274 @@ def noise(x, y, s):
     return ((h ^ (h >> 16)) & 0xFFFF) / 65535.0
 
 
-def build():
-    t = [["G"] * W for _ in range(H)]
-    r = [["a"] * W for _ in range(H)]          # a: Thebes plain (north)
-    half = H // 2
-    for y in range(half):                       # build the north half, mirror later
+def rnd(seed, tag, lo, hi):
+    """Integer in [lo, hi] from (seed, tag)."""
+    return lo + int(noise(tag, tag * 31 + 7, seed + 77) * (hi - lo + 1) * 0.9999)
+
+
+class Cand:
+    """One candidate map for one seed. Half 0 is Thebes (north), half 1 is Sparta (south)."""
+
+    def __init__(self, seed):
+        self.seed = seed
+        self.t = [["G"] * W for _ in range(H)]
+        self.r = [["a"] * W for _ in range(H)]
+        self.mines = []        # (x, y, region)
+        self.sanct = []        # (x, y, region)
+        self.ok = True
+        self.build()
+
+    def y_of(self, half, u):
+        """Row for depth u from the map edge of the half (0 = outer edge)."""
+        return u if half == 0 else H - 1 - u
+
+    def build(self):
+        S, t, r = self.seed, self.t, self.r
+        # per-half salts; every parameter below is drawn per half, never copied between halves
+        salt = [S * 4 + 1, S * 4 + 2]
+        for half in (0, 1):
+            s = salt[half]
+            lo, hi = (0, HALF - 1) if half == 0 else (HALF, H - 1)
+            thr = 0.66 + 0.10 * noise(1, 1, s)             # forest threshold
+            fsc = 2 + int(noise(2, 2, s) * 2.99)            # forest patch scale 2..4
+            ox, oy = rnd(s, 3, 0, 40), rnd(s, 4, 0, 40)
+            # lake: Thebes keeps a lake near the north-west (covers 10,12); Sparta's sits on a random side
+            if half == 0:
+                lc = (12 + rnd(s, 5, -1, 1), 14 + rnd(s, 6, -1, 1))
+                lr2 = rnd(s, 7, 18, 28)
+            else:
+                lc = (rnd(s, 5, 9, 17) if noise(8, 8, s) < 0.5 else rnd(s, 5, 46, 54), rnd(s, 6, 11, 21))
+                lr2 = rnd(s, 7, 14, 26)
+            lake_sq = lambda x, u: (x - lc[0]) ** 2 + ((u - lc[1]) * (1.0 + 0.5 * (half == 1) * noise(9, 9, s))) ** 2 < lr2
+            # wood box: where region d/e lies
+            east = (half == 0) or noise(10, 10, s) < 0.5
+            bx0 = rnd(s, 11, 44, 47) if east else rnd(s, 11, 4, 7)
+            bw = rnd(s, 12, 11, 14)
+            bu0, bu1 = rnd(s, 13, 8, 11), rnd(s, 14, 22, 25)
+            for y in range(lo, hi + 1):
+                u = y if half == 0 else H - 1 - y
+                for x in range(W):
+                    edge = 2 + int(noise(x // 2, y // 2, s) * 3)
+                    if x < edge or x >= W - edge:
+                        t[y][x] = "W"
+                    elif lake_sq(x, u):
+                        t[y][x] = "W"
+                    elif noise((x + ox) // fsc, (y + oy) // fsc, s + 1) > thr and u > 8:
+                        t[y][x] = "F"
+            # wood region and its extra trees
+            reg = "d" if half == 0 else "e"
+            for u in range(bu0, bu1):
+                y = self.y_of(half, u)
+                for x in range(bx0, min(W - 1, bx0 + bw)):
+                    if t[y][x] in "GF":
+                        r[y][x] = reg
+                        if noise(x, y, s + 2) > 0.45 + 0.1 * noise(15, 15, s):
+                            t[y][x] = "F"
+            # start clearing, own size per half
+            sx, sy = STARTS["thebes" if half == 0 else "sparta"]
+            cw, ch = rnd(s, 16, 4, 6), rnd(s, 17, 3, 5)
+            for y in range(sy - ch, sy + ch + 1):
+                for x in range(sx - cw, sx + cw + 1):
+                    if 0 <= y < H:
+                        t[y][x] = "G"
+            home = "a" if half == 0 else "b"
+            # mines: three near the start, one forward by the pass
+            placed = []
+            for k in range(3):
+                for tr in range(60):
+                    mx = 32 + rnd(s, 100 + k * 60 + tr, -14, 14)
+                    mu = abs(sy - self.y_of(half, 0)) + rnd(s, 400 + k * 60 + tr, -4, 9) + (3 if abs(mx - 32) < 4 else 0)
+                    my = self.y_of(half, mu)
+                    if not (8 <= mx <= 55 and 4 <= my <= 59) or t[my][mx] == "W":
+                        continue
+                    if abs(my - sy) + abs(mx - sx) < 6 or any(abs(mx - px) + abs(my - py) < 8 for px, py in placed):
+                        continue
+                    placed.append((mx, my))
+                    break
+                else:
+                    self.ok = False
+            fx = 32 + rnd(s, 800, -8, 8)
+            fy = self.y_of(half, rnd(s, 801, 21, 23) if half == 0 else rnd(s, 801, 21, 23))
+            placed.append((fx, fy))
+            for (mx, my) in placed:
+                for dy in (-1, 0, 1):
+                    for dx in (-1, 0, 1):
+                        t[my + dy][mx + dx] = "G"
+                self.mines.append((mx, my, home))
+            # sanctuary inside the wood box
+            for tr in range(60):
+                ax = bx0 + 2 + rnd(s, 900 + tr, 0, max(0, bw - 5))
+                ay = self.y_of(half, rnd(s, 1000 + tr, bu0 + 2, bu1 - 3))
+                if t[ay][ax] != "W" and all(t[ay + d][ax + e] != "W" for d in (-1, 0, 1) for e in (-1, 0, 1)):
+                    for d in (-1, 0, 1):
+                        for e in (-1, 0, 1):
+                            t[ay + d][ax + e] = "G"
+                            r[ay + d][ax + e] = reg
+                    self.sanct.append((ax, ay, reg))
+                    break
+            else:
+                self.ok = False
+            for y in range(lo, hi + 1):                    # south half is region b outside the wood
+                if half == 1:
+                    for x in range(W):
+                        if r[y][x] == "a":
+                            r[y][x] = "b"
+        # the ridge: each column has its own north face and south face
         for x in range(W):
-            # water along the west and east edges, ragged
-            edge = 2 + int(noise(x // 2, y // 2, SEED) * 3)
-            if x < edge or x >= W - edge:
-                t[y][x] = "W"
-            # a lake in the north-west for the Thebans' river
-            elif (x - 12) ** 2 + (y - 14) ** 2 < 14:
-                t[y][x] = "W"
-            # forest patches
-            elif noise(x // 3, y // 3, SEED + 1) > 0.72 and y > 8:
-                t[y][x] = "F"
-    # the central ridge: rows 27..31 are mountain except the pass
-    for y in range(27, half):
-        for x in range(W):
-            if t[y][x] != "W":
-                t[y][x] = "M"
-    for y in range(24, half):                   # the pass, 6 tiles wide, funnelled
-        gap = 3 + max(0, (y - 24)) // 2
-        for x in range(32 - gap, 32 + gap):
-            if t[y][x] != "W":
-                t[y][x] = "G"
-    for y in range(24, half):
-        for x in range(W):
-            if r[y][x] == "a" and t[y][x] != "W" and 26 <= y and 24 <= x <= 39:
-                r[y][x] = "c"                   # c: the Gate (pass and its mouth)
-    # an eastern wood and shrine, forest region 'd'
-    for y in range(10, 24):
-        for x in range(46, 60):
-            if t[y][x] in "GF":
-                r[y][x] = "d"
-                if noise(x, y, SEED + 2) > 0.45:
-                    t[y][x] = "F"
-    # keep starts and mines clear
-    for y in range(3, 12):
-        for x in range(26, 38):
+            rt = 25 + int(noise(x // 2, 5, salt[0]) * 3.99)            # 25..28, Thebes' face
+            rb = 38 - int(noise(x // 2, 9, salt[1]) * 3.99)            # 35..38, Sparta's face
+            for y in range(rt, rb + 1):
+                if t[y][x] != "W":
+                    t[y][x] = "M"
+        # the pass: leans a different way above and below the choke, own width per side
+        lean_n, lean_s = rnd(S, 2001, -5, 5), rnd(S, 2002, -5, 5)
+        wn, ws = rnd(S, 2003, 2, 3), rnd(S, 2004, 2, 3)
+        for y in range(20, 44):
+            d = y - CHOKE[1]
+            lean, base = (lean_n, wn) if d < 0 else (lean_s, ws)
+            cx = CHOKE[0] + int(round(lean * d / 11.0))
+            hw = base + (abs(d) // 4) + (1 if noise(y, 3, S) > 0.7 else 0)
+            if d == 0:
+                cx, hw = CHOKE[0], base
+            for x in range(cx - hw, cx + hw + (1 if d % 2 else 0)):
+                if 2 <= x < W - 2 and (y not in range(0, 0)):
+                    t[y][x] = "G"
+        # region c, the Gate: pass and mouths
+        cx0, cx1 = rnd(S, 2005, 21, 24), rnd(S, 2006, 40, 43)
+        for y in range(26, 38):
+            for x in range(cx0, cx1 + 1):
+                if t[y][x] != "W":
+                    r[y][x] = "c"
+        # starts must be on clear ground; the choke on the pass
+        for (x, y) in list(STARTS.values()) + [CHOKE]:
             t[y][x] = "G"
-    for (mx, my) in MINES_N:
-        for dy in (-1, 0, 1):
-            for dx in (-1, 0, 1):
-                t[my + dy][mx + dx] = "G"
-    # mirror north half into the south half, region letters mirror too (a->b, d->e)
-    swap = {"a": "b", "d": "e", "c": "c"}
-    for y in range(half):
-        for x in range(W):
-            t[H - 1 - y][x] = t[y][x]
-            r[H - 1 - y][x] = swap[r[y][x]]
-    return ["".join(row) for row in t], ["".join(row) for row in r]
+        # make sure regions of mine/sanctuary tiles agree with what they sit on
+        for i, (x, y, g) in enumerate(self.mines):
+            self.mines[i] = (x, y, r[y][x])
+        for i, (x, y, g) in enumerate(self.sanct):
+            self.sanct[i] = (x, y, r[y][x])
+
+    # ---- scoring ----
+    def walk(self, x, y):
+        return 1.0 if self.t[y][x] in "GF" else None
+
+    def evaluate(self):
+        if not self.ok:
+            return None
+        t = self.t
+        res = {}
+        ds = {n: dijkstra(W, H, self.walk, [STARTS[n]]) for n in STARTS}
+        cx, cy = CHOKE
+        res["reach"] = ds["thebes"][STARTS["sparta"][1]][STARTS["sparta"][0]] < math.inf
+        # the pass is the only route: row 31 is one contiguous run through the choke, and closing it splits the map
+        row = [x for x in range(W) if t[cy][x] in "GF"]
+        run = bool(row) and row == list(range(row[0], row[-1] + 1)) and cx in row
+        blocked = lambda x, y: None if y == cy else self.walk(x, y)
+        dn = dijkstra(W, H, blocked, [STARTS["thebes"]])
+        res["only_pass"] = run and dn[STARTS["sparta"][1]][STARTS["sparta"][0]] == math.inf
+        res["starts_walk"] = all(t[y][x] in "GF" for x, y in STARTS.values())
+        dc = {n: ds[n][cy][cx] for n in STARTS}
+        res["choke_d"] = dc
+        mine = {}
+        for n, home in (("thebes", "a"), ("sparta", "b")):
+            mine[n] = sorted(round(ds[n][y][x], 1) for (x, y, g) in self.mines if g == home)
+        res["mines"] = mine
+        res["near"] = {n: sum(1 for d in v if d <= MINE_RANGE) for n, v in mine.items()}
+        # every mine and sanctuary reachable
+        res["feat_reach"] = all(ds["thebes"][y][x] < math.inf for (x, y, g) in self.mines + self.sanct)
+        area = {"thebes": 0, "sparta": 0}
+        cover = {"thebes": 0, "sparta": 0}
+        for y in range(H):
+            n = "thebes" if y < HALF else "sparta"
+            for x in range(W):
+                if t[y][x] in "GF":
+                    area[n] += 1
+                if t[y][x] == "F":
+                    cover[n] += 1
+        res["area"], res["cover"] = area, cover
+        sp = lambda a, b: abs(a - b) / max(a, b, 1e-9)
+        res["sp_choke"] = sp(dc["thebes"], dc["sparta"]) if max(dc.values()) < math.inf else 1.0
+        res["sp_area"] = sp(area["thebes"], area["sparta"])
+        res["sp_cover"] = sp(cover["thebes"], cover["sparta"])
+        mt, ms = mine["thebes"][:2], mine["sparta"][:2]
+        res["sp_mine"] = sp(sum(mt) or 1, sum(ms) or 1) if len(mt) == 2 and len(ms) == 2 else 1.0
+        res["sp_nearcount"] = abs(res["near"]["thebes"] - res["near"]["sparta"])
+        # the north lake must still cover (10,12), the tile the client tests pin
+        res["pin"] = t[12][10] == "W"
+        res["pass_hard"] = (res["reach"] and res["only_pass"] and res["starts_walk"] and res["feat_reach"]
+                            and res["near"]["thebes"] >= 2 and res["near"]["sparta"] >= 2 and res["pin"])
+        res["pass_soft"] = (res["sp_choke"] <= LIM_CHOKE and res["sp_area"] <= LIM_AREA
+                            and res["sp_cover"] <= LIM_COVER)
+        res["score"] = round(res["sp_choke"] / LIM_CHOKE + res["sp_area"] / LIM_AREA
+                             + res["sp_cover"] / LIM_COVER + res["sp_mine"] / 0.15
+                             + 0.5 * res["sp_nearcount"], 4)
+        res["ok"] = bool(res["pass_hard"] and res["pass_soft"])
+        return res
+
+    def document(self):
+        feats = [{"type": "chokepoint", "x": CHOKE[0], "y": CHOKE[1], "region": "c"}]
+        for (x, y, g) in sorted(self.mines, key=lambda m: (m[2], m[1], m[0])):
+            feats.append({"type": "bronze_mine", "x": x, "y": y, "region": g})
+        for (x, y, g) in self.sanct:
+            feats.append({"type": "sanctuary", "x": x, "y": y, "region": g})
+        return {
+            "format": 1, "name": "Knossos Gate (prototype 0)", "seed": self.seed,
+            "tile_size_m": 4, "width": W, "height": H,
+            "terrain": ["".join(row) for row in self.t],
+            "legend": {"G": {"name": "grass", "walkable": True, "cover": 0},
+                       "F": {"name": "forest", "walkable": True, "cover": 1},
+                       "M": {"name": "mountain", "walkable": False},
+                       "W": {"name": "water", "walkable": False}},
+            "regions": ["".join(row) for row in self.r],
+            "region_info": {
+                "a": {"name": "Cadmea Fields", "kind": "polis"},
+                "b": {"name": "Lakonian Plain", "kind": "polis"},
+                "c": {"name": "The Gate", "kind": "contested"},
+                "d": {"name": "Northern Wood", "kind": "wild"},
+                "e": {"name": "Southern Wood", "kind": "wild"}},
+            "starts": {"thebes": list(STARTS["thebes"]), "sparta": list(STARTS["sparta"])},
+            "features": feats,
+        }
 
 
-MINES_N = [(22, 9), (41, 10), (32, 17)]     # near the Theban start (32,6)
-SANCTUARY_N = (52, 16)
+def search(seed, n):
+    table, best = [], None
+    for s in range(seed, seed + n):
+        c = Cand(s)
+        e = c.evaluate()
+        table.append((s, e))
+        if e and e["ok"] and (best is None or e["score"] < best[1]["score"]):
+            best = (c, e)
+    if best is None:
+        raise SystemExit(f"no candidate in seeds {seed}..{seed + n - 1} passed; raise --candidates")
+    return best, table
 
 
-def main(path):
-    terrain, regions = build()
-    feats = [{"type": "chokepoint", "x": 32, "y": 31, "region": "c"}]
-    # Mines mirror too: the south ones feed Spartan upgrades. The mine at (32,22)
-    # sits just short of the pass and pulls Thebes forward; its twin does the same for Sparta.
-    for (x, y) in MINES_N + [(32, 22)]:
-        feats.append({"type": "bronze_mine", "x": x, "y": y, "region": "a"})
-        feats.append({"type": "bronze_mine", "x": x, "y": H - 1 - y, "region": "b"})
-    feats.append({"type": "sanctuary", "x": SANCTUARY_N[0], "y": SANCTUARY_N[1], "region": "d"})
-    feats.append({"type": "sanctuary", "x": SANCTUARY_N[0], "y": H - 1 - SANCTUARY_N[1], "region": "e"})
-    doc = {
-        "format": 1, "name": "Knossos Gate (prototype 0)", "seed": SEED,
-        "tile_size_m": 4, "width": W, "height": H,
-        "terrain": terrain,
-        "legend": {"G": {"name": "grass", "walkable": True, "cover": 0},
-                   "F": {"name": "forest", "walkable": True, "cover": 1},
-                   "M": {"name": "mountain", "walkable": False},
-                   "W": {"name": "water", "walkable": False}},
-        "regions": regions,
-        "region_info": {
-            "a": {"name": "Cadmea Fields", "kind": "polis"},
-            "b": {"name": "Lakonian Plain", "kind": "polis"},
-            "c": {"name": "The Gate", "kind": "contested"},
-            "d": {"name": "Northern Wood", "kind": "wild"},
-            "e": {"name": "Southern Wood", "kind": "wild"}},
-        "starts": {"thebes": [32, 6], "sparta": [32, H - 1 - 6]},
-        "features": feats,
-    }
+def main(path, seed=SEED, n=300):
+    (c, e), table = search(seed, n)
+    print(f"{sum(1 for _, x in table if x and x['ok'])}/{n} candidates passed")
+    print(f"chosen seed {c.seed} score {e['score']}")
+    print(f"choke distance  thebes {e['choke_d']['thebes']:.1f} sparta {e['choke_d']['sparta']:.1f}  spread {e['sp_choke']:.1%}")
+    print(f"mines (path tiles) thebes {e['mines']['thebes']} sparta {e['mines']['sparta']}  first-two spread {e['sp_mine']:.1%}")
+    print(f"area thebes {e['area']['thebes']} sparta {e['area']['sparta']}  spread {e['sp_area']:.1%}")
+    print(f"cover thebes {e['cover']['thebes']} sparta {e['cover']['sparta']}  spread {e['sp_cover']:.1%}")
     with open(path, "w") as f:
-        json.dump(doc, f, indent=1)
+        json.dump(c.document(), f, indent=1)
         f.write("\n")
+    for row in c.document()["terrain"]:
+        print(row)
 
 
 if __name__ == "__main__":
-    out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "maps", "proto0.json")
-    main(out)
+    args = sys.argv[1:]
+    out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "maps", "proto0.json")
+    seed, n = SEED, 300
+    while args:
+        a = args.pop(0)
+        if a == "--seed":
+            seed = int(args.pop(0))
+        elif a == "--candidates":
+            n = int(args.pop(0))
+        else:
+            out = a
+    main(out, seed, n)
