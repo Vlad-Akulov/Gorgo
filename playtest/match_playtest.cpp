@@ -467,6 +467,7 @@ Counters play(const std::shared_ptr<const GameMap>& map, const MatchSpec& spec) 
                     kind_of[e.a] = UnitKind(e.value);
                     break;
                 case Event::Type::MatchOver: break;
+                case Event::Type::MineChanged: break;  // not part of what this report counts
             }
         }
         since_combat = combat ? 0 : since_combat + sim.dt();
