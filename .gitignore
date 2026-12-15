@@ -3,8 +3,8 @@ build*/
 .vscode/
 .idea/
 *.user
+__pycache__/
+.godot/
 
 # Godot
-client/.godot/
 client/**/*.uid
-*.import
