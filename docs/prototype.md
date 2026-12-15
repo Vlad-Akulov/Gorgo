@@ -292,3 +292,7 @@ Playtest feedback: Thebes spammed units and had no economy to manage. Now Bronze
 - An idle worker walks to the nearest owned mine that has a free slot and stays. The player can still order workers around; an idle one goes back to work. Workers never aggro or fight, so the Spartan javelin kills them and that starves Thebes.
 - Bots raise 5 workers early and 8 later and keep them out of attack waves; the playtest strategies buy 6 workers first.
 - Measured (playtest_match, 1v1, 8 seeds, Release): Sparta 60%, Thebes 34%, scripted herohunt 52% (was 50% before, baseline still strongest vs. Sparta strategies).
+
+## Village towers
+
+Playtest feedback: the Spartan could ransack the Theban village in one dash. Each Theban player now starts with two **towers** (building kind 3, 900 hp) on either side of the approach, 13 m off the tooth fields. A tower fires at a hero within 32 m with a clear line, 9 damage every 1.4 s (a hero has 100 hp), and can be destroyed with javelins (+15 Kleos like a field). Bots and the playtest ignore them. Client: tower model in both views. Fixed: the Worker sow button failed in the RTS view ("index 4 out of range": `MAX_HP` and the sow cost table lacked kind 4).

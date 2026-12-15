@@ -34,6 +34,10 @@ constexpr int kMaxStandards = 2;
 constexpr int kStandardHp = 500;
 constexpr float kStandardRadius = 1.0f;
 constexpr int kToothFieldHp = 500;
+constexpr int kTowerHp = 900;             // the village tower: a hero has to bring it down with javelins
+constexpr float kTowerRange = 32.0f;      // metres; needs a clear line to the hero
+constexpr float kTowerPeriod = 1.4f;      // seconds between shots
+constexpr int kTowerDamage = 9;           // a hero has 100 hp: standing in range is a bad idea
 constexpr float kToothFieldRadius = 2.0f;
 constexpr size_t kSowQueueMax = 4;
 constexpr size_t kMaxPlayers = 8;
@@ -167,6 +171,18 @@ uint8_t Sim::add_player(Faction faction, const std::string& name, bool bot) {
             b.pos = map_->nearest_walkable(start + Vec2{-4.0f, dy});
             b.hp = kToothFieldHp;
             buildings_[b.id] = b;
+        }
+        // A tower on each side of the approach keeps the village from being ransacked in one dash.
+        for (float dy : {-13.0f, 13.0f}) {
+            Building t;
+            t.id = new_id();
+            t.kind = BuildingKind::Tower;
+            t.faction = Faction::Thebes;
+            t.owner = player.index;
+            t.pos = map_->nearest_walkable(start + Vec2{4.0f, dy});
+            t.hp = kTowerHp;
+            t.kleos_in = kTowerPeriod;
+            buildings_[t.id] = t;
         }
     }
     return player.index;
@@ -782,6 +798,25 @@ void Sim::tick_buildings(float dt) {
                 b.kleos_in += kStandardKleosPeriod;
                 add_kleos(Faction::Sparta, 1);
             }
+            continue;
+        }
+        if (b.kind == BuildingKind::Tower) {  // kleos_in doubles as the reload timer
+            b.kleos_in -= dt;
+            if (b.kleos_in > 0) continue;
+            Hero* target = nullptr;
+            float best = kTowerRange;
+            for (auto& [hid, h] : heroes_) {
+                if (!h.alive) continue;
+                const float d = distance(h.pos, b.pos);
+                if (d >= best) continue;
+                const Vec2 dir = normalized(h.pos - b.pos);
+                if (map_->ray_distance(b.pos, dir, d) < d - 0.5f) continue;  // a wall is in the way
+                best = d, target = &h;
+            }
+            if (!target) { b.kleos_in = 0.2f; continue; }
+            b.kleos_in = kTowerPeriod;
+            emit({Event::Type::Fire, b.id, b.owner, b.pos, normalized(target->pos - b.pos), int(best * 100.0f)});
+            damage_hero(*target, kTowerDamage, 100);
             continue;
         }
         if (b.build_left > 0) {

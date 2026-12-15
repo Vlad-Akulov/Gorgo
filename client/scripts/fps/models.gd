@@ -115,6 +115,21 @@ static func standard_placeholder() -> Node3D:
 	return root
 
 
+static func tower_placeholder() -> Node3D:
+	var root := Node3D.new()
+	var shaft := CylinderMesh.new()
+	shaft.top_radius = 1.0
+	shaft.bottom_radius = 1.5
+	shaft.height = 6.0
+	root.add_child(part(shaft, Color(0.45, 0.4, 0.35), Vector3(0, 3.0, 0)))
+	var top := CylinderMesh.new()
+	top.top_radius = 1.7
+	top.bottom_radius = 1.3
+	top.height = 1.0
+	root.add_child(part(top, Color(0.55, 0.15, 0.12), Vector3(0, 6.5, 0)))
+	return root
+
+
 static func tooth_field_placeholder() -> Node3D:
 	var root := Node3D.new()
 	var rng := RandomNumberGenerator.new()
