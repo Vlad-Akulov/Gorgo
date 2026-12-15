@@ -29,7 +29,7 @@ func _init() -> void:
 	var tex := mv.make_minimap_texture(64)
 	if tex.get_width() != 64:
 		print("FAIL: minimap"); fails += 1
-	if not mv.has_node("Terrain") or not mv.has_node("Trees"):
+	if not mv.has_node("Terrain") or not (mv.has_node("Trees") or mv.has_node("Props")):
 		print("FAIL: nodes"); fails += 1
 	if mv.get_child_count() > 8:
 		print("FAIL: too many nodes ", mv.get_child_count()); fails += 1
@@ -37,5 +37,22 @@ func _init() -> void:
 	var bad := MapView.new()
 	if bad.load_map("/nonexistent.json"):
 		print("FAIL: loaded nonexistent"); fails += 1
+	# model props: real .glb models stand on the drawn ground; the legacy primitives are the fallback
+	if mv.has_node("Props"):
+		var meshes := 0
+		for c in mv.get_node("Props").get_children():
+			if c is MultiMeshInstance3D:
+				meshes += (c as MultiMeshInstance3D).multimesh.instance_count
+		if meshes < 100:
+			print("FAIL: too few model props ", meshes); fails += 1
+		if mv.has_node("Trees") or mv.has_node("Features"):
+			print("FAIL: primitives drawn next to model props"); fails += 1
+	var legacy := MapView.new()
+	legacy.use_model_props = false
+	root.add_child(legacy)
+	if not legacy.load_map(path) or not legacy.has_node("Trees") or legacy.has_node("Props"):
+		print("FAIL: legacy primitives path"); fails += 1
+	if legacy.height_at(128, 128) != mv.height_at(128, 128):
+		print("FAIL: gameplay height differs between modes"); fails += 1
 	print("map_view tests: ", "ok" if fails == 0 else "%d failed" % fails)
 	quit(fails)

@@ -25,6 +25,10 @@ var starts := {}
 var _corner_h: PackedFloat32Array  # (width+1)*(height+1)
 var _walkable: PackedByteArray     # per tile
 var _loaded := false
+## Draw the placed .glb models (godot_map/) instead of the built-in primitive trees, rocks and
+## feature stand-ins. Falls back to the primitives if the models or the loader are unavailable.
+## Terrain, water and every gameplay query (height_at, is_walkable, rays) are unchanged.
+var use_model_props := true
 
 func load_map(path: String) -> bool:
 	for c in get_children():
@@ -56,9 +60,10 @@ func load_map(path: String) -> bool:
 	_build_fields()
 	_build_terrain()
 	_build_water()
-	_build_trees()
-	_build_rocks()
-	_build_features()
+	if not (use_model_props and _build_model_props(path)):
+		_build_trees()
+		_build_rocks()
+		_build_features()
 	_loaded = true
 	return true
 
@@ -328,6 +333,24 @@ func _multimesh(mesh: Mesh, xforms: Array, nm: String) -> void:
 	mi.multimesh = mm
 	add_child(mi)
 
+<<<<<<< HEAD
+func _build_model_props(map_path: String) -> bool:
+	var assets := map_path.get_base_dir().path_join("../assets").simplify_path()
+	if not FileAccess.file_exists(assets.path_join("manifest.json")):
+		return false
+	var md := MapData.load_file(map_path)
+	if not md.ok():
+		return false
+	md.height_override = func(p: Vector2) -> float: return height_at(p.x, p.y)
+	var builder := PropsBuilder.new()
+	var props := builder.build(md, assets)
+	if builder.stats.get("props_placed", 0) == 0:
+		props.free()
+		return false
+	add_child(props)
+	return true
+
+=======
 ## Spreads `xforms` over several model species (picked by hash), one MultiMesh per mesh of each.
 ## Returns false, building nothing, if none of the species has a model.
 func vs_scaled(t: Transform3D) -> Transform3D:
@@ -376,6 +399,7 @@ func _build_foliage() -> void:
 	_multimesh_species(["shrub_bush_low", "shrub_lentisk", "grass_clump_a", "grass_clump_b", "shrub_thyme_mound"], xf, "Foliage")
 
 
+>>>>>>> origin/main
 func _build_trees() -> void:
 	var xf: Array = []
 	for ty in height:
