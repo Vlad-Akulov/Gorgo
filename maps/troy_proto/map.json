@@ -2,7 +2,7 @@
  "format": 1,
  "id": "troy_proto",
  "name": "Plain of Troy (prototype)",
- "seed": 67,
+ "seed": 23,
  "symmetry": "none",
  "size_tiles": [
   192,
@@ -18,23 +18,23 @@
   "terrain": {
    "file": "terrain.bin",
    "bytes_per_tile": 1,
-   "sha256": "d38ec74a7d5fa3a617f4070e0299e458e2bb68202dbb041275f351612e52a5e8"
+   "sha256": "813fec848219d21256abb806f3693b2fa933aca277dad808de966895e9ac37a1"
   },
   "height": {
    "file": "height.bin",
    "bytes_per_tile": 1,
-   "sha256": "2ab4dfdee9c2161fd1dd14b53bc4b002654a453c2f3d567fcf9e206a2bd6182b"
+   "sha256": "1f66bdf7c060a0abf8261e56751317c89cf144f8680fb6bdb5b68d5dd9bf080d"
   },
   "region": {
    "file": "region.bin",
    "bytes_per_tile": 1,
-   "sha256": "9630543ef06693b0599198124680b34aa0116c20c3c290aae34426413bc4d34f"
+   "sha256": "4f3d44a233f9425dc99e7ad138bb77699e53968ed883a2dc5c3e209fefc21b01"
   }
  },
  "overlay": {
   "file": "overlay.bin",
   "bytes_per_tile": 1,
-  "sha256": "5b38bd5d6da12e39d61647c43fcbaefaf7b225d3ce798a006b73480f26a61731",
+  "sha256": "d5658d554deeec4294bba84f40486385759ed0c419f72de93988f1fa1a7cb45e",
   "values": {
    "0": "none",
    "1": "river",
@@ -113,17 +113,18 @@
    "name": "Troy (Ilion)",
    "kind": "siege_city",
    "center": [
-    1832.0,
-    984.0
+    1848.0,
+    920.0
    ],
-   "tiles": 1629,
+   "tiles": 2105,
    "coastal": false,
    "neighbors": [
-    "dardania",
+    "home_sparta",
     "ida",
+    "lyrnessus",
     "scamander_flats",
-    "thymbra",
-    "zeleia"
+    "simois_vale",
+    "thymbra"
    ],
    "goods": {
     "grain": 2,
@@ -139,10 +140,10 @@
    "name": "Achaean Beachhead",
    "kind": "beachhead",
    "center": [
-    712.0,
-    856.0
+    584.0,
+    888.0
    ],
-   "tiles": 259,
+   "tiles": 509,
    "coastal": true,
    "neighbors": [
     "home_athens",
@@ -164,14 +165,15 @@
    "name": "Lakonian Camp",
    "kind": "home",
    "center": [
-    1960.0,
-    232.0
+    1736.0,
+    456.0
    ],
-   "tiles": 878,
+   "tiles": 723,
    "coastal": false,
    "neighbors": [
-    "ida",
-    "simois_vale"
+    "dardania",
+    "simois_vale",
+    "troy"
    ],
    "goods": {
     "grain": 3,
@@ -187,15 +189,15 @@
    "name": "Cadmea Landing",
    "kind": "home",
    "center": [
-    1176.0,
-    1912.0
+    1064.0,
+    1896.0
    ],
-   "tiles": 883,
+   "tiles": 729,
    "coastal": false,
    "neighbors": [
-    "dardania",
     "home_argo",
-    "scamander_flats"
+    "lyrnessus",
+    "zeleia"
    ],
    "goods": {
     "grain": 3,
@@ -211,16 +213,16 @@
    "name": "Athenian Emporion",
    "kind": "home",
    "center": [
-    680.0,
-    280.0
+    648.0,
+    328.0
    ],
-   "tiles": 878,
+   "tiles": 708,
    "coastal": true,
    "neighbors": [
     "achaean_camp",
+    "dardania",
     "sea_aegean",
     "sea_hellespont",
-    "simois_vale",
     "thymbra"
    ],
    "goods": {
@@ -237,13 +239,12 @@
    "name": "Argo Harbor",
    "kind": "home",
    "center": [
-    632.0,
-    1688.0
+    712.0,
+    1736.0
    ],
-   "tiles": 876,
+   "tiles": 730,
    "coastal": true,
    "neighbors": [
-    "dardania",
     "home_thebes",
     "lyrnessus",
     "sea_aegean"
@@ -262,16 +263,15 @@
    "name": "Zeleia",
    "kind": "neutral_city",
    "center": [
-    1784.0,
-    632.0
+    1576.0,
+    1880.0
    ],
-   "tiles": 1112,
+   "tiles": 936,
    "coastal": false,
    "neighbors": [
-    "ida",
-    "simois_vale",
-    "thymbra",
-    "troy"
+    "home_thebes",
+    "lyrnessus",
+    "scamander_flats"
    ],
    "goods": {
     "grain": 3,
@@ -286,18 +286,17 @@
    "name": "Dardania",
    "kind": "neutral_city",
    "center": [
-    1240.0,
-    1464.0
+    1256.0,
+    360.0
    ],
-   "tiles": 1483,
-   "coastal": false,
+   "tiles": 860,
+   "coastal": true,
    "neighbors": [
-    "home_argo",
-    "home_thebes",
-    "lyrnessus",
-    "scamander_flats",
-    "thymbra",
-    "troy"
+    "home_athens",
+    "home_sparta",
+    "sea_hellespont",
+    "simois_vale",
+    "thymbra"
    ],
    "goods": {
     "grain": 3,
@@ -312,19 +311,17 @@
    "name": "Thymbra",
    "kind": "neutral_city",
    "center": [
-    1016.0,
-    632.0
+    1096.0,
+    520.0
    ],
-   "tiles": 1707,
+   "tiles": 1064,
    "coastal": false,
    "neighbors": [
     "achaean_camp",
     "dardania",
     "home_athens",
     "lyrnessus",
-    "simois_vale",
-    "troy",
-    "zeleia"
+    "troy"
    ],
    "goods": {
     "grain": 3,
@@ -339,17 +336,20 @@
    "name": "Lyrnessus",
    "kind": "neutral_city",
    "center": [
-    680.0,
-    1320.0
+    1064.0,
+    1352.0
    ],
-   "tiles": 663,
+   "tiles": 1961,
    "coastal": true,
    "neighbors": [
     "achaean_camp",
-    "dardania",
     "home_argo",
+    "home_thebes",
+    "scamander_flats",
     "sea_aegean",
-    "thymbra"
+    "thymbra",
+    "troy",
+    "zeleia"
    ],
    "goods": {
     "grain": 3,
@@ -364,10 +364,10 @@
    "name": "Tenedos",
    "kind": "island_city",
    "center": [
-    152.0,
-    1208.0
+    168.0,
+    1128.0
    ],
-   "tiles": 102,
+   "tiles": 108,
    "coastal": true,
    "neighbors": [
     "sea_aegean"
@@ -386,17 +386,15 @@
    "name": "Mount Ida",
    "kind": "mountain",
    "center": [
-    2824.0,
-    888.0
+    2808.0,
+    856.0
    ],
-   "tiles": 5347,
+   "tiles": 5275,
    "coastal": false,
    "neighbors": [
-    "home_sparta",
     "scamander_flats",
     "simois_vale",
-    "troy",
-    "zeleia"
+    "troy"
    ],
    "goods": {
     "grain": 0,
@@ -411,17 +409,17 @@
    "name": "Simois Vale",
    "kind": "wild",
    "center": [
-    1896.0,
-    312.0
+    1912.0,
+    216.0
    ],
-   "tiles": 1162,
-   "coastal": false,
+   "tiles": 1533,
+   "coastal": true,
    "neighbors": [
-    "home_athens",
+    "dardania",
     "home_sparta",
     "ida",
-    "thymbra",
-    "zeleia"
+    "sea_hellespont",
+    "troy"
    ],
    "goods": {
     "grain": 1,
@@ -436,16 +434,16 @@
    "name": "Scamander Flats",
    "kind": "wild",
    "center": [
-    1896.0,
-    1640.0
+    1912.0,
+    1688.0
    ],
-   "tiles": 2789,
+   "tiles": 2525,
    "coastal": false,
    "neighbors": [
-    "dardania",
-    "home_thebes",
     "ida",
-    "troy"
+    "lyrnessus",
+    "troy",
+    "zeleia"
    ],
    "goods": {
     "grain": 1,
@@ -460,14 +458,16 @@
    "name": "Hellespont",
    "kind": "sea",
    "center": [
-    378.7,
-    240.3
+    471.9,
+    226.3
    ],
-   "tiles": 1523,
+   "tiles": 1817,
    "coastal": true,
    "neighbors": [
+    "dardania",
     "home_athens",
-    "sea_aegean"
+    "sea_aegean",
+    "simois_vale"
    ],
    "goods": {
     "grain": 0,
@@ -482,10 +482,10 @@
    "name": "Aegean Sea",
    "kind": "sea",
    "center": [
-    302.7,
-    1280.1
+    276.8,
+    1353.0
    ],
-   "tiles": 3285,
+   "tiles": 2993,
    "coastal": true,
    "neighbors": [
     "achaean_camp",
@@ -507,8 +507,8 @@
   "sparta": {
    "region": "home_sparta",
    "capital": [
-    1960.0,
-    232.0
+    1736.0,
+    456.0
    ],
    "spawn_radius_m": 40,
    "harbor": null,
@@ -517,8 +517,8 @@
   "thebes": {
    "region": "home_thebes",
    "capital": [
-    1176.0,
-    1912.0
+    1064.0,
+    1896.0
    ],
    "spawn_radius_m": 40,
    "harbor": null,
@@ -527,26 +527,26 @@
   "athens": {
    "region": "home_athens",
    "capital": [
-    680.0,
-    280.0
+    648.0,
+    328.0
    ],
    "spawn_radius_m": 40,
    "harbor": [
-    648.0,
-    232.0
+    616.0,
+    280.0
    ],
    "note": "capital is where the city-builder/RTS core sits; harbor is where ships dock (null: inland home)"
   },
   "argo": {
    "region": "home_argo",
    "capital": [
-    632.0,
-    1688.0
+    712.0,
+    1736.0
    ],
    "spawn_radius_m": 40,
    "harbor": [
-    536.0,
-    1688.0
+    664.0,
+    1768.0
    ],
    "note": "capital is where the city-builder/RTS core sits; harbor is where ships dock (null: inland home)"
   }
@@ -557,19 +557,19 @@
    "a": "home_athens",
    "b": "achaean_camp",
    "sea": "sea_aegean",
-   "length_m": 32,
+   "length_m": 39,
    "waypoints": [
     [
-     584.0,
-     648.0
+     552.0,
+     696.0
     ],
     [
-     584.0,
-     664.0
+     536.0,
+     696.0
     ],
     [
-     600.0,
-     664.0
+     552.0,
+     712.0
     ]
    ]
   },
@@ -578,47 +578,23 @@
    "a": "home_argo",
    "b": "achaean_camp",
    "sea": "sea_aegean",
-   "length_m": 630,
+   "length_m": 81,
    "waypoints": [
     [
-     584.0,
-     1480.0
-    ],
-    [
-     568.0,
-     1464.0
-    ],
-    [
      504.0,
-     1400.0
+     1256.0
     ],
     [
-     440.0,
-     1336.0
-    ],
-    [
-     440.0,
-     1272.0
+     488.0,
+     1240.0
     ],
     [
      504.0,
      1208.0
     ],
     [
-     568.0,
-     1144.0
-    ],
-    [
-     632.0,
-     1080.0
-    ],
-    [
-     680.0,
-     1032.0
-    ],
-    [
-     696.0,
-     1016.0
+     520.0,
+     1192.0
     ]
    ]
   },
@@ -627,47 +603,43 @@
    "a": "home_athens",
    "b": "tenedos",
    "sea": "sea_aegean",
-   "length_m": 654,
+   "length_m": 520,
    "waypoints": [
     [
-     584.0,
-     648.0
+     552.0,
+     696.0
     ],
     [
-     568.0,
-     664.0
+     536.0,
+     712.0
     ],
     [
-     504.0,
-     728.0
+     472.0,
+     776.0
     ],
     [
-     440.0,
-     792.0
+     408.0,
+     840.0
     ],
     [
-     376.0,
-     856.0
+     344.0,
+     904.0
     ],
     [
-     312.0,
-     920.0
+     280.0,
+     968.0
     ],
     [
-     248.0,
-     984.0
+     216.0,
+     1032.0
     ],
     [
-     184.0,
+     232.0,
      1048.0
     ],
     [
-     168.0,
-     1112.0
-    ],
-    [
-     184.0,
-     1128.0
+     248.0,
+     1064.0
     ]
    ]
   },
@@ -676,39 +648,35 @@
    "a": "home_argo",
    "b": "tenedos",
    "sea": "sea_aegean",
-   "length_m": 479,
+   "length_m": 357,
    "waypoints": [
     [
-     584.0,
-     1480.0
-    ],
-    [
-     568.0,
-     1464.0
-    ],
-    [
      504.0,
-     1400.0
+     1256.0
     ],
     [
-     440.0,
-     1336.0
-    ],
-    [
-     376.0,
-     1272.0
-    ],
-    [
-     312.0,
-     1208.0
-    ],
-    [
-     248.0,
+     488.0,
      1240.0
     ],
     [
+     424.0,
+     1176.0
+    ],
+    [
+     360.0,
+     1112.0
+    ],
+    [
+     296.0,
+     1160.0
+    ],
+    [
+     248.0,
+     1192.0
+    ],
+    [
      232.0,
-     1256.0
+     1192.0
     ]
    ]
   },
@@ -717,47 +685,31 @@
    "a": "achaean_camp",
    "b": "tenedos",
    "sea": "sea_aegean",
-   "length_m": 646,
+   "length_m": 247,
    "waypoints": [
     [
-     696.0,
-     1016.0
+     456.0,
+     1128.0
     ],
     [
-     680.0,
-     1000.0
-    ],
-    [
-     616.0,
-     936.0
-    ],
-    [
-     552.0,
-     872.0
-    ],
-    [
-     488.0,
-     920.0
-    ],
-    [
-     424.0,
-     984.0
-    ],
-    [
-     360.0,
-     1048.0
-    ],
-    [
-     296.0,
+     440.0,
      1112.0
     ],
     [
-     248.0,
-     1160.0
+     376.0,
+     1048.0
     ],
     [
-     232.0,
-     1176.0
+     312.0,
+     1032.0
+    ],
+    [
+     280.0,
+     1064.0
+    ],
+    [
+     264.0,
+     1080.0
     ]
    ]
   }
@@ -767,10 +719,11 @@
    "id": "xanthus",
    "tier": "legend",
    "species": "river_god",
+   "behavior": "river_god_xanthus",
    "home": "scamander",
    "position": [
-    2312.0,
-    1352.0
+    1896.0,
+    1336.0
    ],
    "layer": "surface",
    "reward": [
@@ -784,10 +737,11 @@
    "id": "chimaera",
    "tier": "heroic",
    "species": "chimaera",
+   "behavior": "chimera",
    "home": "ida",
    "position": [
-    2808.0,
-    1096.0
+    2792.0,
+    888.0
    ],
    "layer": "surface",
    "reward": [
@@ -800,10 +754,11 @@
    "id": "porkes",
    "tier": "heroic",
    "species": "sea_serpent",
+   "behavior": "cetus_sea_beast",
    "home": "sea_hellespont",
    "position": [
-    680.0,
-    168.0
+    40.0,
+    104.0
    ],
    "layer": "sea",
    "reward": [
@@ -816,10 +771,11 @@
    "id": "ketos",
    "tier": "heroic",
    "species": "sea_serpent",
+   "behavior": "cetus_sea_beast",
    "home": "sea_aegean",
    "position": [
-    456.0,
-    1592.0
+    40.0,
+    1832.0
    ],
    "layer": "sea",
    "reward": [
@@ -832,10 +788,11 @@
    "id": "wolves_ida",
    "tier": "minor",
    "species": "wolf_pack",
+   "behavior": "wolf_pack_wolf",
    "home": "lair_sparta",
    "position": [
-    2488.0,
-    440.0
+    2280.0,
+    280.0
    ],
    "layer": "surface",
    "reward": [
@@ -844,41 +801,43 @@
    "note": "Neutral lair, one near each home so no faction has the legends to itself.",
    "route": [
     [
-     2568.0,
-     472.0
+     2360.0,
+     312.0
     ],
     [
-     2488.0,
-     504.0
+     2280.0,
+     344.0
     ],
     [
-     2392.0,
-     472.0
+     2184.0,
+     312.0
     ],
     [
-     2392.0,
-     392.0
+     2184.0,
+     232.0
     ],
     [
-     2472.0,
-     360.0
+     2264.0,
+     200.0
     ],
     [
-     2568.0,
-     392.0
+     2360.0,
+     232.0
     ]
    ],
    "route_closed": true,
-   "start_index": "seeded"
+   "start_index": "seeded",
+   "seed": "10931588685898523641"
   },
   {
    "id": "harpies_ida",
    "tier": "minor",
    "species": "harpy_flock",
+   "behavior": "harpy",
    "home": "lair_thebes",
    "position": [
-    1656.0,
-    1624.0
+    1496.0,
+    1512.0
    ],
    "layer": "surface",
    "reward": [
@@ -887,40 +846,42 @@
    "note": "Neutral lair, one near each home so no faction has the legends to itself.",
    "route": [
     [
-     1592.0,
-     1688.0
+     1432.0,
+     1576.0
     ],
     [
-     1560.0,
-     1608.0
+     1400.0,
+     1496.0
     ],
     [
-     1608.0,
-     1544.0
+     1448.0,
+     1432.0
     ],
     [
-     1704.0,
-     1544.0
+     1544.0,
+     1432.0
     ],
     [
-     1736.0,
-     1624.0
+     1576.0,
+     1512.0
     ],
     [
-     1688.0,
-     1688.0
+     1528.0,
+     1576.0
     ]
    ],
    "route_closed": true,
-   "start_index": "seeded"
+   "start_index": "seeded",
+   "seed": "16051406910964669784"
   },
   {
    "id": "harpies_cliff",
    "tier": "minor",
    "species": "harpy_flock",
+   "behavior": "harpy_flock_roost",
    "home": "lair_athens",
    "position": [
-    1240.0,
+    1192.0,
     152.0
    ],
    "layer": "surface",
@@ -933,10 +894,11 @@
    "id": "crabs_marsh",
    "tier": "minor",
    "species": "giant_crab",
+   "behavior": "giant_crab_karkinos",
    "home": "lair_argo",
    "position": [
-    936.0,
-    1208.0
+    1224.0,
+    1336.0
    ],
    "layer": "surface",
    "reward": [
@@ -950,133 +912,133 @@
   "city": "troy",
   "region": "troy",
   "center": [
-   1832.0,
-   984.0
+   1848.0,
+   920.0
   ],
   "walls": {
    "polygon": [
     [
-     1957.1,
-     983.5
+     1987.4,
+     918.7
     ],
     [
-     1955.7,
-     1005.7
+     1980.1,
+     955.4
     ],
     [
-     1946.3,
-     1028.6
+     1961.0,
+     973.3
     ],
     [
-     1940.2,
-     1062.5
+     1948.9,
+     1001.6
     ],
     [
-     1915.4,
-     1076.6
+     1935.7,
+     1020.5
     ],
     [
-     1893.8,
-     1106.2
+     1906.9,
+     1030.5
     ],
     [
-     1868.8,
-     1101.9
+     1885.7,
+     1051.1
     ],
     [
-     1840.0,
-     1108.4
+     1855.9,
+     1065.3
     ],
     [
-     1809.9,
-     1115.0
+     1826.6,
+     1056.5
     ],
     [
-     1785.6,
-     1108.5
+     1801.2,
+     1044.5
     ],
     [
-     1751.5,
-     1102.0
+     1772.7,
+     1042.1
     ],
     [
-     1734.7,
-     1079.0
+     1749.9,
+     1024.2
     ],
     [
-     1709.8,
-     1055.8
+     1734.9,
+     999.3
     ],
     [
-     1691.8,
-     1032.2
+     1721.2,
+     982.8
     ],
     [
-     1703.3,
-     1001.4
+     1711.7,
+     954.2
     ],
     [
-     1702.8,
-     977.9
+     1702.2,
+     923.2
     ],
     [
-     1703.1,
-     952.3
+     1701.0,
+     890.0
     ],
     [
-     1704.0,
-     928.0
+     1718.9,
+     867.2
     ],
     [
-     1721.7,
-     908.7
-    ],
-    [
-     1735.3,
-     878.2
-    ],
-    [
-     1753.4,
-     859.7
-    ],
-    [
-     1789.6,
-     850.5
-    ],
-    [
-     1815.4,
-     828.6
-    ],
-    [
-     1839.7,
-     831.1
-    ],
-    [
-     1868.1,
+     1741.0,
      848.6
     ],
     [
-     1896.5,
-     864.7
+     1749.7,
+     823.5
     ],
     [
-     1911.8,
-     886.0
+     1773.3,
+     806.5
     ],
     [
-     1939.3,
-     899.8
+     1804.9,
+     793.0
     ],
     [
-     1941.0,
-     922.8
+     1827.7,
+     789.9
     ],
     [
-     1967.5,
-     945.4
+     1863.2,
+     792.4
+    ],
+    [
+     1883.3,
+     792.0
+    ],
+    [
+     1908.3,
+     814.4
+    ],
+    [
+     1931.8,
+     826.6
+    ],
+    [
+     1951.3,
+     842.8
+    ],
+    [
+     1970.5,
+     867.5
+    ],
+    [
+     1983.3,
+     889.5
     ]
    ],
-   "tiles": 58,
+   "tiles": 60,
    "overlay_value": 4,
    "height_m": 12,
    "note": "Wall tiles are overlay 4 (they block foot units like cliffs); the gate cells are road (2)."
@@ -1087,26 +1049,30 @@
     "name": "Scaean Gate",
     "position": [
      1704.0,
-     984.0
+     936.0
     ],
     "approach": [
      1656.0,
-     984.0
+     936.0
     ],
-    "facing_deg": 179.0,
+    "facing_deg": 174.5,
     "width_tiles": 3,
     "tiles": [
      [
       106,
-      60
+      57
      ],
      [
       106,
-      61
+      58
      ],
      [
-      106,
-      62
+      107,
+      58
+     ],
+     [
+      107,
+      59
      ]
     ]
    },
@@ -1114,35 +1080,31 @@
     "id": "dardanian",
     "name": "Dardanian Gate",
     "position": [
-     1880.0,
-     856.0
-    ],
-    "approach": [
      1896.0,
      824.0
     ],
-    "facing_deg": 295.7,
+    "approach": [
+     1912.0,
+     792.0
+    ],
+    "facing_deg": 296.9,
     "width_tiles": 3,
     "tiles": [
      [
-      116,
-      52
-     ],
-     [
-      116,
-      53
-     ],
-     [
       117,
-      53
+      50
      ],
      [
       118,
-      53
+      50
      ],
      [
       118,
-      54
+      51
+     ],
+     [
+      119,
+      51
      ]
     ]
    },
@@ -1150,31 +1112,31 @@
     "id": "trojan",
     "name": "Trojan Gate",
     "position": [
-     1912.0,
-     1112.0
+     1960.0,
+     1032.0
     ],
     "approach": [
-     1928.0,
-     1144.0
+     1992.0,
+     1064.0
     ],
-    "facing_deg": 57.1,
+    "facing_deg": 44.9,
     "width_tiles": 3,
     "tiles": [
      [
-      118,
-      69
+      121,
+      64
      ],
      [
-      119,
-      68
+      122,
+      63
      ],
      [
-      119,
-      69
+      122,
+      64
      ],
      [
-      120,
-      68
+      123,
+      63
      ]
     ]
    }
@@ -1211,68 +1173,68 @@
   {
    "id": "simois",
    "name": "Simois",
-   "tiles": 192,
+   "tiles": 188,
    "mouth": [
-    552.0,
-    584.0
+    536.0,
+    520.0
    ]
   },
   {
    "id": "scamander",
    "name": "Scamander",
-   "tiles": 198,
+   "tiles": 205,
    "mouth": [
-    568.0,
-    1416.0
+    504.0,
+    1320.0
    ]
   }
  ],
  "fords": [
   {
    "river": "simois",
-   "column": 81,
-   "x_m": 1304
+   "column": 72,
+   "x_m": 1160
   },
   {
    "river": "scamander",
-   "column": 51,
-   "x_m": 824
+   "column": 76,
+   "x_m": 1224
   },
   {
    "river": "scamander",
-   "column": 123,
-   "x_m": 1976
+   "column": 132,
+   "x_m": 2120
   }
  ],
  "fairness": {
   "limit": 0.12,
-  "score": 0.0799,
+  "score": 0.1978,
   "spreads": {
-   "troy_path": 0.0183,
-   "city_path": 0.0262,
-   "lair_path": 0.0241,
+   "troy_path": 0.0188,
+   "city_path": 0.0299,
+   "lair_path": 0.0938,
    "goods_nearest": 0.0,
-   "monster_mean_m": 0.0034,
-   "home_area_tiles": 0.0079
+   "monster_mean_m": 0.0252,
+   "home_area_tiles": 0.0301
   },
   "values": {
    "troy_path": {
-    "sparta": 92.411,
-    "thebes": 93.909,
-    "athens": 92.193,
-    "argo": 92.235
+    "sparta": 92.132,
+    "thebes": 90.403,
+    "athens": 92.027,
+    "argo": 92.021
    },
    "city_path": {
-    "sparta": 29.342,
-    "thebes": 29.743,
-    "athens": 30.133,
-    "argo": 29.88
+    "sparta": 31.971,
+    "thebes": 32.957,
+    "athens": 31.981,
+    "argo": 32.698
    },
    "lair_path": {
-    "sparta": 36.971,
-    "thebes": 37.79,
-    "athens": 36.899,
-    "argo": 36.88
+    "sparta": 37.742,
+    "thebes": 37.1,
+    "athens": 37.142,
+    "argo": 40.941
    },
    "goods_nearest": {
     "sparta": 18.0,
@@ -1281,55 +1243,39 @@
     "argo": 18.0
    },
    "monster_mean_m": {
-    "sparta": 1423.486,
-    "thebes": 1423.057,
-    "athens": 1418.666,
-    "argo": 1422.4
+    "sparta": 1487.876,
+    "thebes": 1523.339,
+    "athens": 1522.59,
+    "argo": 1484.931
    },
    "home_area_tiles": {
-    "sparta": 878.0,
-    "thebes": 883.0,
-    "athens": 878.0,
-    "argo": 876.0
+    "sparta": 723.0,
+    "thebes": 729.0,
+    "athens": 708.0,
+    "argo": 730.0
    }
   },
   "search": {
    "first_seed": 1,
-   "candidates": 200,
-   "passed": 9,
-   "built": 38,
+   "candidates": 192,
+   "passed": 4,
+   "built": 23,
    "top": [
     {
-     "seed": 67,
-     "score": 0.0799
-    },
-    {
-     "seed": 78,
-     "score": 0.1849
-    },
-    {
      "seed": 23,
-     "score": 0.2027
-    },
-    {
-     "seed": 113,
-     "score": 0.254
-    },
-    {
-     "seed": 13,
-     "score": 0.2605
+     "score": 0.1978
     },
     {
      "seed": 70,
-     "score": 0.265
+     "score": 0.2951
     },
     {
-     "seed": 184,
-     "score": 0.3602
+     "seed": 168,
+     "score": 0.3468
     },
     {
      "seed": 60,
-     "score": 0.3642
+     "score": 0.404
     }
    ]
   }
