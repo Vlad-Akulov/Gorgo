@@ -1016,6 +1016,7 @@
    "id": "minotaur",
    "tier": "legend",
    "species": "minotaur",
+   "behavior": "minotaur",
    "home": "labyrinth",
    "position": [
     1560.0,
@@ -1033,6 +1034,7 @@
    "id": "cretan_bull",
    "tier": "heroic",
    "species": "cretan_bull",
+   "behavior": "cretan_bull",
    "home": "polis_ring",
    "route": [
     [
@@ -1064,6 +1066,7 @@
    "id": "talos",
    "tier": "heroic",
    "species": "talos",
+   "behavior": "talos",
    "home": "coast",
    "route": [
     [
@@ -1143,6 +1146,7 @@
    "id": "scylla",
    "tier": "heroic",
    "species": "scylla",
+   "behavior": "scylla",
    "home": "sea_w",
    "position": [
     202.4,
@@ -1159,6 +1163,7 @@
    "id": "harpies_nw",
    "tier": "minor",
    "species": "harpy_flock",
+   "behavior": "harpy_flock_roost",
    "home": "wild_nw",
    "position": [
     488.0,
@@ -1174,6 +1179,7 @@
    "id": "harpies_ne",
    "tier": "minor",
    "species": "harpy_flock",
+   "behavior": "harpy_flock_roost",
    "home": "wild_ne",
    "position": [
     2568.0,
@@ -1189,6 +1195,7 @@
    "id": "harpies_sw",
    "tier": "minor",
    "species": "harpy_flock",
+   "behavior": "harpy_flock_roost",
    "home": "wild_sw",
    "position": [
     536.0,
@@ -1204,6 +1211,7 @@
    "id": "harpies_se",
    "tier": "minor",
    "species": "harpy_flock",
+   "behavior": "harpy_flock_roost",
    "home": "wild_se",
    "position": [
     2488.0,
@@ -1219,6 +1227,7 @@
    "id": "charybdis",
    "tier": "heroic",
    "species": "charybdis",
+   "behavior": "charybdis",
    "home": "sea_e",
    "position": [
     2879.0,

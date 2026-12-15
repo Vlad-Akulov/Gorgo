@@ -767,6 +767,7 @@
    "id": "xanthus",
    "tier": "legend",
    "species": "river_god",
+   "behavior": "river_god_xanthus",
    "home": "scamander",
    "position": [
     2312.0,
@@ -784,6 +785,7 @@
    "id": "chimaera",
    "tier": "heroic",
    "species": "chimaera",
+   "behavior": "chimera",
    "home": "ida",
    "position": [
     2808.0,
@@ -800,6 +802,7 @@
    "id": "porkes",
    "tier": "heroic",
    "species": "sea_serpent",
+   "behavior": "cetus_sea_beast",
    "home": "sea_hellespont",
    "position": [
     680.0,
@@ -816,6 +819,7 @@
    "id": "ketos",
    "tier": "heroic",
    "species": "sea_serpent",
+   "behavior": "cetus_sea_beast",
    "home": "sea_aegean",
    "position": [
     456.0,
@@ -832,6 +836,7 @@
    "id": "wolves_ida",
    "tier": "minor",
    "species": "wolf_pack",
+   "behavior": "wolf_pack_wolf",
    "home": "lair_sparta",
    "position": [
     2488.0,
@@ -875,6 +880,7 @@
    "id": "harpies_ida",
    "tier": "minor",
    "species": "harpy_flock",
+   "behavior": "harpy",
    "home": "lair_thebes",
    "position": [
     1656.0,
@@ -918,6 +924,7 @@
    "id": "harpies_cliff",
    "tier": "minor",
    "species": "harpy_flock",
+   "behavior": "harpy_flock_roost",
    "home": "lair_athens",
    "position": [
     1240.0,
@@ -933,6 +940,7 @@
    "id": "crabs_marsh",
    "tier": "minor",
    "species": "giant_crab",
+   "behavior": "giant_crab_karkinos",
    "home": "lair_argo",
    "position": [
     936.0,
