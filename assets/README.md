@@ -10,3 +10,5 @@ Entities with `"prototype0": true` in the manifest are the ones prototype 0 need
 `spartan_hero` height includes the raised spear. `spartan_spear_fp` is a
 first-person viewmodel, not ground-based. The rest (Athens, Argo, Minotaur,
 Labyrinth, props) are extras for later maps.
+
+Cerberus (`packs/monsters_cerberus.py`) was added on top of the monsters in `monsters_a/b`.
