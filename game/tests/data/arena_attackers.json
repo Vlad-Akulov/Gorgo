@@ -68,6 +68,17 @@
     170,
     100
    ]
+  },
+  {
+   "id": "siren_wall",
+   "species": "siren_rock",
+   "behavior": "siren_rock",
+   "layer": "surface",
+   "home": "arena",
+   "position": [
+    112,
+    60
+   ]
   }
  ]
 }

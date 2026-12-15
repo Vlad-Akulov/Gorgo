@@ -21,6 +21,7 @@
 #include <string>
 #include <vector>
 
+#include "gorgo/game/map.h"
 #include "gorgo/game/schema.h"
 #include "behavior.h"
 
@@ -73,9 +74,12 @@ public:
         int damage = 0;
     };
     std::vector<Fx>& effects() { return fx_; }
-    // A chase that has lasted this long (20 Hz ticks) is given up: the monster walks home and ignores everything for
+    // Chasing for this long (20 Hz ticks, counted across return-and-reaggro until it is back on patrol) is given up: the monster walks home and ignores everything for
     // kEvadeTicks, so a hero cannot be farmed by one monster forever and one cannot be kited across the map.
     static constexpr int kMaxChaseTicks = 20 * 20, kEvadeTicks = 20 * 10;
+    // The sim's map (blocked terrain stops projectiles, breath and charges; water does not stop sight). Without one,
+    // attacks ignore terrain. The map must share the monsters' frame (centimetres from the NW corner).
+    void set_map(std::shared_ptr<const GameMap> map) { map_ = std::move(map); }
     // Percent of the data's attack damage that lands (the data is in HP, a hero has 100). Default 100.
     void set_damage_pct(int pct) { damage_pct_ = pct; }
     // Mode of monster i right now (wander::Mode as int) and whether it is winding up a strike.
@@ -114,12 +118,14 @@ private:
     MonsterState pure_state(const Entry& e, uint64_t tick20) const;
     void release(Entry& e, const std::vector<Target>& targets, std::vector<Hit>& hits);
     int scaled(uint32_t damage) const;
+    bool clear_line(wander::Point a, wander::Point b) const;
     std::string map_json_;
     std::map<std::string, wander::MonsterBehavior> behaviors_;
     wander::GroundMask land_, sea_;
     bool have_ground_ = false;
     std::vector<Entry> entries_;
     uint64_t stepped_ = 0;
+    std::shared_ptr<const GameMap> map_;
     std::vector<Fx> fx_;
     int damage_pct_ = 100;
 };

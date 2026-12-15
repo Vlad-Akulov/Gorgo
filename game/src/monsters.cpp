@@ -200,7 +200,19 @@ std::vector<MonsterHost::Hit> MonsterHost::step(uint64_t tick20, const std::vect
         for (Fx& f : fx_) {
             ++f.age;
             if (f.shape != uint8_t(FxShape::Projectile)) continue;
-            const int64_t nx = f.qx + f.vx, ny = f.qy + f.vy;
+            int64_t nx = f.qx + f.vx, ny = f.qy + f.vy;
+            bool walled = false;
+            if (map_) {  // a wall or a hill in the way stops it where it meets the terrain
+                const Vec2 a{float(f.qx) / 25600.0f, float(f.qy) / 25600.0f};
+                const double len = std::hypot(double(f.vx), double(f.vy)) / 25600.0;  // metres this tick
+                const Vec2 dir{float(double(f.vx) / 25600.0 / len), float(double(f.vy) / 25600.0 / len)};
+                const float reach = map_->ray_distance(a, dir, float(len));
+                if (reach < float(len) - 1e-4f) {
+                    nx = f.qx + int64_t(std::llround(double(dir.x) * double(reach) * 25600.0));
+                    ny = f.qy + int64_t(std::llround(double(dir.y) * double(reach) * 25600.0));
+                    walled = true;
+                }
+            }
             const Target* hit = nullptr;
             double best = double(kProjectileRadiusCm);
             for (const Target& c : targets) {
@@ -212,6 +224,8 @@ std::vector<MonsterHost::Hit> MonsterHost::step(uint64_t tick20, const std::vect
             if (hit) {
                 hits.push_back({hit->id, hit->hero, f.damage, f.owner});
                 f.age = f.life;  // spent
+            } else if (walled) {
+                f.age = f.life;  // splintered on the terrain
             }
         }
         fx_.erase(std::remove_if(fx_.begin(), fx_.end(), [](const Fx& f) { return f.age >= f.life; }), fx_.end());
@@ -234,7 +248,7 @@ std::vector<MonsterHost::Hit> MonsterHost::step(uint64_t tick20, const std::vect
                 }
                 step_lair(e, t, tg);
             }
-            e.chase_ticks = e.mode == 1 ? e.chase_ticks + 1 : 0;
+            e.chase_ticks = e.mode == 1 ? e.chase_ticks + 1 : e.mode == 0 ? 0 : e.chase_ticks;  // returning and re-aggroing keeps the clock running
             if (e.chase_ticks > kMaxChaseTicks) {  // too long: give up, go home, and ignore everyone for a while
                 e.chase_ticks = 0, e.evade = kEvadeTicks, e.windup = 0, e.dash = 0;
                 if (e.agent) e.agent->force_return(), e.mode = int(e.agent->mode());
@@ -247,7 +261,7 @@ std::vector<MonsterHost::Hit> MonsterHost::step(uint64_t tick20, const std::vect
                 const double rad = double(e.aim) * 6.283185307179586 / 65536.0;
                 const wander::Point np{int32_t(std::lround(double(e.here.x) + std::cos(rad) * double(kChargeCmps) / kHz)),
                                        int32_t(std::lround(double(e.here.y) + std::sin(rad) * double(kChargeCmps) / kHz))};
-                if (e.ground && !e.ground->at(np)) {
+                if ((e.ground && !e.ground->at(np)) || (map_ && !map_->walkable({from_cm(np.x), from_cm(np.y)}))) {
                     e.dash = 0;  // the ground ends here
                 } else {
                     if (e.agent) e.agent->set_position(np), e.agent->set_heading(e.aim);
@@ -300,6 +314,15 @@ std::vector<MonsterHost::Hit> MonsterHost::step(uint64_t tick20, const std::vect
     return hits;
 }
 
+// Whether terrain that blocks sight lies between two points (water does not).
+bool MonsterHost::clear_line(wander::Point a, wander::Point b) const {
+    if (!map_) return true;
+    const Vec2 from{from_cm(a.x), from_cm(a.y)}, to{from_cm(b.x), from_cm(b.y)};
+    const float d = distance(from, to);
+    if (d < 0.01f) return true;
+    return map_->ray_distance(from, (to - from) * (1.0f / d), d) >= d - 0.3f;
+}
+
 int MonsterHost::scaled(uint32_t damage) const { return int(uint64_t(damage) * uint64_t(damage_pct_) / 100); }
 
 // The end of a wind-up: what the attack kind does.
@@ -324,7 +347,7 @@ void MonsterHost::release(Entry& e, const std::vector<Target>& targets, std::vec
         case wander::AttackKind::kBreath:
             add_fx(FxShape::Cone, uint16_t(std::min<uint32_t>(at.range_cm, 65535)), kFxTicks);
             for (const Target& c : targets)
-                if (in_cone(e.here, e.aim, at.range_cm, c.pos)) hits.push_back({c.id, c.hero, scaled(at.damage), e.agent_id});
+                if (in_cone(e.here, e.aim, at.range_cm, c.pos) && clear_line(e.here, c.pos)) hits.push_back({c.id, c.hero, scaled(at.damage), e.agent_id});
             break;
         case wander::AttackKind::kStomp:
             add_fx(FxShape::Ring, uint16_t(std::min<uint32_t>(at.range_cm, 65535)), kFxTicks);
