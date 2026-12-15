@@ -153,8 +153,9 @@ Sim::Sim(std::shared_ptr<const GameMap> map, const SimConfig& config) : map_(std
 }
 
 uint8_t Sim::add_player(Faction faction, const std::string& name, bool bot) {
-    if (players_.size() >= kMaxPlayers || (faction != Faction::Sparta && faction != Faction::Thebes)) return 255;
-    if (!map_->has_start(to_string(faction))) return 255;
+    if (players_.size() >= kMaxPlayers || (faction != Faction::Sparta && faction != Faction::Thebes && faction != Faction::Gods)) return 255;
+    if (faction != Faction::Gods && !map_->has_start(to_string(faction))) return 255;
+    if (faction == Faction::Gods && has_gods()) return 255;  // one set of gods
     Player p;
     p.index = uint8_t(players_.size());
     p.faction = faction;
@@ -164,6 +165,10 @@ uint8_t Sim::add_player(Faction faction, const std::string& name, bool bot) {
     p.entity = new_id();
     players_.push_back(p);
     Player& player = players_.back();
+    if (faction == Faction::Gods) {
+        player.devotion = config_.gods.start_devotion;
+        return player.index;
+    }
     const Vec2 start = map_->start(to_string(faction));
     if (faction == Faction::Sparta) {
         spawn_hero(player);
@@ -258,6 +263,8 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
     Player& p = players_[player_index];
     if (phase_ != kPhaseRunning) return CommandResult::MatchNotRunning;
     if (c.type == Command::Type::Buy || c.type == Command::Type::Loot) return trade_command(player_index, c);
+    if (c.type == Command::Type::Power) return god_command(player_index, c);
+    if (c.type == Command::Type::Sell) return CommandResult::Invalid;
     if (p.faction != Faction::Thebes) return CommandResult::NotAllowed;
 
     if (c.type == Command::Type::Sow) {
@@ -347,6 +354,7 @@ void Sim::tick() {
     tick_mines(dt);
     tick_trade(dt);
     tick_objectives(dt);
+    tick_gods(dt);
     tick_economy(dt);
     tick_match(dt);
 
@@ -416,7 +424,7 @@ void Sim::tick_hero(Hero& h, float dt) {
         h.inputs.pop_front();
         h.applied_seq = h.input.seq;
         HeroBody body{h.pos, h.z, h.vz, h.dash_left, h.bash_cd};
-        const HeroStep r = hero_step_in(*map_, maze_.get(), body, with_speed(h.input, h.speed_pct), dt);
+        const HeroStep r = hero_step_in(*map_, maze_.get(), body, with_speed(h.input, hero_speed_pct(h)), dt);
         h.pos = body.pos, h.z = body.z, h.vz = body.vz, h.dash_left = body.dash_left, h.bash_cd = body.bash_cd;
         h.vel = r.vel;
         bash |= r.bash_started;
@@ -575,6 +583,7 @@ void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
     emit({Event::Type::Hit, u.id, attacker_player, u.pos, {}, amount});
     if (u.hp <= 0) {
         emit({Event::Type::Kill, u.id, attacker_player, u.pos, {}, int(u.kind)});
+        add_devotion(-config_.gods.per_follower_lost);  // a follower lost
         if (attacker_player < players_.size() && players_[attacker_player].faction == Faction::Sparta) {
             add_kleos(Faction::Sparta, stats_of(u.kind).kleos);
             players_[attacker_player].drachma += spartan_income(attacker_player, config_.trade.kill_drachma);
@@ -917,6 +926,7 @@ void Sim::tick_buildings(float dt) {
             b.sow_left = stats_of(b.queue.front()).sow_time;
             continue;
         }
+        if (stillness_left_ > 0) continue;  // the Gods hold every field still
         b.sow_left -= dt;
         if (b.sow_left > 0) continue;
         Unit u;
@@ -928,6 +938,7 @@ void Sim::tick_buildings(float dt) {
         u.hp = stats_of(u.kind).hp + unit_hp_bonus(b.owner, u.kind);
         u.heading = angle;
         emit({Event::Type::UnitSown, u.id, b.owner, u.pos, {}, int(u.kind)});
+        add_devotion(config_.gods.per_new_follower);  // a new follower for the Gods
         units_[u.id] = u;
         b.queue.pop_front();
         b.sow_left = 0;
@@ -947,7 +958,7 @@ float Sim::bronze_income() const {
     float income = kBaseBronzePerSecond;
     for (const auto& [id, n] : nodes_)
         if (n.owner == Faction::Thebes) income += kBronzePerWorker * float(std::min(workers_at(n), kWorkersPerMine));
-    return income;
+    return harvest_left_ > 0 ? income * float(config_.gods.harvest_income_pct) / 100.0f : income;
 }
 
 void Sim::tick_economy(float dt) {
@@ -1014,6 +1025,8 @@ void Sim::tick_match(float dt) {
     phase_ = kPhaseOver;
     const int s = kleos_[size_t(Faction::Sparta)], t = kleos_[size_t(Faction::Thebes)];
     winner_ = s == t ? Faction::None : (s > t ? Faction::Sparta : Faction::Thebes);
+    // The gods want nothing to change: if the clock ran out before either side reached the goal, they win.
+    if (!sparta_goal && !thebes_goal && has_gods()) winner_ = Faction::Gods;
     emit({Event::Type::MatchOver, 0, 0, {}, {}, int(winner_)});
 }
 

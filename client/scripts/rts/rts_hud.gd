@@ -31,6 +31,7 @@ var build_button: Button
 var shop_label: Label
 var shop_buttons := {}
 var minimap
+var bottom_panel: Control  # the Theban order panel (hidden for the Gods)
 var box_layer: Control
 var _toast_time := 0.0
 var _panel_bg_style: StyleBoxFlat
@@ -106,6 +107,7 @@ func _ready() -> void:
 	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	panel.offset_bottom = -10
+	bottom_panel = panel
 	add_child(panel)
 	var col := VBoxContainer.new()
 	col.custom_minimum_size = Vector2(430, 0)
@@ -210,7 +212,7 @@ func _process(dt: float) -> void:
 		0: banner.text = "Waiting for the match"
 		2:
 			var w := int(m.get("winner", 0))
-			banner.text = "Draw" if w == 0 else ("Thebes win" if w == 2 else "Sparta wins")
+			banner.text = "Draw" if w == 0 else ("Thebes win" if w == 2 else ("The Gods win" if w == 4 else "Sparta wins"))
 		_: banner.text = ""
 
 	var counts = view.selection_counts()
@@ -233,7 +235,7 @@ func _process(dt: float) -> void:
 	if not field.is_empty() and field.get("building", false):
 		field_label.text = "Tooth field being raised"
 	_age += dt
-	goal_label.visible = _age < 60.0 and int(m.get("phase", 1)) != 2
+	goal_label.visible = view.gods_panel == null and _age < 60.0 and int(m.get("phase", 1)) != 2
 	var queued: int = int(field.get("queued", 0)) if not field.is_empty() else 0
 	var season_n := int((view._world.get("shop", {}) as Dictionary).get("season", 3)) if view._world.get("shop", null) is Dictionary else 3
 	for s in SOW:

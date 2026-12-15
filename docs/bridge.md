@@ -26,6 +26,7 @@ Commands (Theban player):
 {"t":"cmd","type":"move|attack_move","units":[ids],"x":metres,"y":metres}
 {"t":"cmd","type":"stop","units":[ids]}
 {"t":"cmd","type":"sow","building":id,"kind":1}
+{"t":"cmd","type":"power","id":4,"x":120.0,"y":90.0}   (Gods seat; id 1..6, x/y for Earthquake and Summon only)
 ```
 `units`: 1 to 64 entity ids. `kind`: 1 runner, 2 shieldwall, 3 brute, 4 worker (mines Bronze, cannot fight). Every command is answered by a `cmd_result`.
 

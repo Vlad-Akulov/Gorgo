@@ -70,7 +70,10 @@ int Sim::standing_pct(uint8_t player) const {
     if (player >= players_.size()) return 0;
     return std::min(config_.trade.standing_max_pct, int(players_[player].spent / std::max(1, config_.trade.standing_spend_per_pct)));
 }
-int Sim::item_price(uint8_t player, const ItemInfo& item, int level) const { return std::max(1, item.cost[level] * (100 - standing_pct(player)) / 100); }
+int Sim::item_price(uint8_t player, const ItemInfo& item, int level) const {
+    const int fever = market_left_ > 0 ? 100 + config_.gods.market_price_pct : 100;  // Market fever
+    return std::max(1, item.cost[level] * (100 - standing_pct(player)) * fever / 10000);
+}
 
 bool Sim::shop_open() const { return shop_.exists() && shop_.closed <= 0; }
 
@@ -124,6 +127,7 @@ void Sim::tick_trade(float dt) {
         s.progress = 0;
         s.cooldown = t.shrine_cooldown_s;
         if (taker->owner < players_.size()) players_[taker->owner].drachma += spartan_income(taker->owner, t.shrine_drachma);
+        gods_share(t.shrine_drachma);
         add_kleos(Faction::Sparta, t.shrine_kleos);
         emit({Event::Type::ShrineTaken, s.id, taker->owner, s.pos, {}, t.shrine_drachma});
     }

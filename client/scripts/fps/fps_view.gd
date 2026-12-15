@@ -717,7 +717,7 @@ func _update_hud(mine: Array) -> void:
 		_hurt_flash.color.a = 0.35
 	if int(mt.get("phase", 1)) == 2:
 		var winner := int(mt.get("winner", 0))
-		_center_label.text = "SPARTA WINS" if winner == 1 else ("THEBES WINS" if winner == 2 else "A DRAW")
+		_center_label.text = "SPARTA WINS" if winner == 1 else ("THEBES WINS" if winner == 2 else ("THE GODS WIN" if winner == 4 else "A DRAW"))
 	elif dead:
 		var rs := float(me.get("respawn_ds", 0)) / 10.0
 		_center_label.text = "FALLEN\nreturning in %.1f" % rs
