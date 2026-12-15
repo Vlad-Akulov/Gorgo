@@ -235,3 +235,40 @@ Not done, on purpose:
   not verify that per match. A real fix needs a reason for a trying turtle to leave home, which is a design call.
 - Once a Theban player hits the cap, Bronze piles up (24 / 28 / 208 / 471 in hand at 120 / 240 / 360 / 480 s in
   bot matches). The player should have something to spend on; options are upgrades or more tooth fields.
+
+## Units that never finished a move order
+
+The playtest harness (`docs/playtest.md`) counts unit-seconds a unit has a Move/AttackMove order and is not moving
+(335 before the population cap, 571 to 727 after). Instrumenting a scratch run (1v1, 4 seeds, all strategies) gave
+these causes, in unit-seconds of not moving with an open order:
+
+| Cause | Before fix |
+|---|---|
+| Path finished 1.5-6 m from a walkable goal that other units already stand on (crowd at the goal) | 364 |
+| Within 1.5 m of the goal but the order was never closed (the early `return` while waiting to repath skipped the arrival check for 1.0-1.5 m) | 136 |
+| Goal inside a wall, water or off the map: path ends at the nearest ground, which is never within 1.5 m, so the order stayed open and A* ran every 0.5 s forever | 109 |
+| Path finished far from the goal, repath due | 40 |
+
+Fixes (`game/src/sim.cpp`):
+
+- The goal is snapped to the nearest walkable ground when the order is given.
+- The arrival check comes first, before any repath wait.
+- A unit that makes less than a quarter of its nominal speed in net displacement over 0.4 s windows is stalled
+  (net displacement, because a unit shoving into a crowd moves every tick and is pushed back every tick). Stalled for
+  1.2 s within 10 m of its goal counts as arrived (the destination is full); stalled for 4 s anywhere gives the order up.
+
+Result: stretches of 2 s or longer with an open order and no movement went from many (52 s even at the 3 s threshold,
+and 11 of 60 brutes still open after 150 s in the crowd test) to none. The harness figure also counts the 1.2 s each
+unit now waits before it accepts that the destination is full, so a small residual is expected. Regression tests:
+`sim_a_crowd_ordered_through_the_chokepoint_arrives_and_nobody_is_stuck` (60 mixed units to the chokepoint, all done
+in 29 s; fails on the old code) and `sim_a_move_order_into_a_wall_ends_at_the_nearest_ground`.
+
+Side effect: with units finishing their orders and re-aggroing (Idle units look 30 m, AttackMove units 20 m) and
+no longer standing in crowds, the Thebans got stronger. `gorgo_balance --matches 150` over seed ranges 1, 5000 and
+9000 went from Sparta 48 / 46 / 50% to 37 / 37 / 43%. The hero javelin damage went from 30 to 33 to compensate: 43 /
+47 / 50%. Runner time-to-kill is unchanged (40 hp, two javelins); a Shieldwall front-block hit now takes 13 instead
+of 12, a Brute needs the same number of hits (400 hp from the back, ×3).
+
+Harness (`playtest_match --seeds 6 --format 1v1`, same build with and without the fix): unit-seconds with an open
+move order and no movement 901 before, 397 after; the stall figure is unchanged (54 of 216 matches), so it is not a
+pathing problem.
