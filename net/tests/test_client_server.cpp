@@ -1,6 +1,7 @@
 // End-to-end client/server behaviour over a simulated network.
 #include <array>
 #include <map>
+#include <stdexcept>
 #include <vector>
 
 #include "sim.h"
@@ -299,4 +300,104 @@ TEST(sequence_numbers_wrap_cleanly) {
     }
     CHECK_EQ(got, kTotal);
     CHECK(sim.server->client_stats(0)->packets_received > 65536);
+}
+
+// ---- pass 2 ----------------------------------------------------------------
+
+TEST(large_messages_cross_a_lossy_link_in_both_directions) {
+    LinkConditioner::Settings bad;
+    bad.latency = 0.05;
+    bad.jitter = 0.02;
+    bad.loss = 0.15;
+    bad.duplicate = 0.03;
+    Sim sim(8, bad, 21);
+    auto& c = sim.add_client();
+    c.client->connect(sim.server_addr, sim.now);
+    CHECK(sim.run_until([&] { return sim.all_connected(); }, 5.0));
+
+    // A late joiner's world state, for example: 200 KB down, 50 KB up.
+    std::vector<uint8_t> down(200000), up(50000);
+    for (size_t i = 0; i < down.size(); ++i) down[i] = uint8_t(i * 7 + (i >> 8));
+    for (size_t i = 0; i < up.size(); ++i) up[i] = uint8_t(i * 13 + (i >> 8));
+    CHECK(sim.server->send(0, 0, down));
+    CHECK(c.client->send(0, up));
+
+    std::vector<uint8_t> got_down, got_up, m;
+    bool have_down = false, have_up = false;
+    CHECK(sim.run_until(
+        [&] {
+            if (!have_down && c.client->receive(0, m)) { got_down = m; have_down = true; }
+            if (!have_up && sim.server->receive(0, 0, m)) { got_up = m; have_up = true; }
+            return have_down && have_up;
+        },
+        60.0));
+    CHECK(got_down == down);
+    CHECK(got_up == up);
+    CHECK(sim.all_connected());
+}
+
+TEST(handshake_flood_is_rate_limited_and_real_clients_still_connect) {
+    Sim sim;
+    auto& c = sim.add_client();
+    // Each packet is a valid, correctly padded request from a different
+    // spoofed address, which is all an attacker needs to make the server reply.
+    Rng rng(4);
+    auto flood = [&](int count) {
+        for (int i = 0; i < count; ++i) {
+            std::array<uint8_t, kHandshakePaddedSize> buf{};
+            ByteWriter w(buf);
+            begin_packet(w, PacketType::ConnectionRequest);
+            w.u64(rng.next());
+            w.zeros(w.remaining());
+            sim.network.deliver(Address::ipv4(66, 1, uint8_t(i >> 8), uint8_t(i), 9), sim.server_addr,
+                                finish_packet(w, gorgo::test::kTestProtocol));
+        }
+    };
+    flood(20000);
+    for (int i = 0; i < 6; ++i) sim.step();  // the server reads at most 4096 packets per update
+    // The server answered about its configured burst (1000), not 20,000.
+    CHECK(sim.server->handshake_replies_dropped() >= 18000);
+    // The tokens refill, so a real client gets through within a second or two.
+    c.client->connect(sim.server_addr, sim.now);
+    CHECK(sim.run_until([&] { return sim.all_connected(); }, 3.0));
+}
+
+TEST(server_bandwidth_limit_applies_per_client) {
+    Sim sim;
+    auto& limited = sim.add_client();
+    auto& free = sim.add_client();
+    limited.client->connect(sim.server_addr, sim.now);
+    free.client->connect(sim.server_addr, sim.now);
+    CHECK(sim.run_until([&] { return sim.all_connected(); }, 1.0));
+    sim.server->set_bandwidth(0, 10000);
+
+    std::vector<uint8_t> m;
+    const auto b0 = sim.server->client_stats(0)->bytes_sent;
+    const auto f0 = sim.server->client_stats(1)->bytes_sent;
+    for (int i = 0; i < 60 * 5; ++i) {
+        for (uint16_t id = 0; id < 2; ++id)
+            for (int k = 0; k < 5; ++k) sim.server->send(id, 1, std::vector<uint8_t>(300, 1));
+        sim.step();
+        while (limited.client->receive(1, m)) {}
+        while (free.client->receive(1, m)) {}
+    }
+    const double limited_rate = double(sim.server->client_stats(0)->bytes_sent - b0) / 5.0;
+    const double free_rate = double(sim.server->client_stats(1)->bytes_sent - f0) / 5.0;
+    CHECK(limited_rate < 10000.0 * 1.1);
+    CHECK(limited_rate > 9000.0);
+    CHECK(free_rate > 50000.0);
+}
+
+TEST(bad_connection_config_is_refused_at_startup) {
+    Sim sim;
+    ServerConfig sc;
+    sc.protocol_id = gorgo::test::kTestProtocol;
+    sc.connection.channels.clear();
+    bool threw = false;
+    try {
+        Server s(*sim.server_link, sc);
+    } catch (const std::invalid_argument&) {
+        threw = true;
+    }
+    CHECK(threw);
 }

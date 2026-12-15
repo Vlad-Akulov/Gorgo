@@ -55,7 +55,7 @@ The transport and reliability layer. It has no game knowledge.
   drives the resend timeout.
 - **Channels.** Reliable (in order, exactly once), unreliable, and unreliable
   sequenced (newest only). Channels are configured per game, and both ends use
-  the same list.
+  the same list. Each channel has a priority (see pass 2).
 - **Timeouts and disconnects.** Both sides time out after 10 s of silence.
   Disconnects are sent three times, because they are not acknowledged. A client
   that restarts on the same address replaces its old session.
@@ -65,6 +65,53 @@ The transport and reliability layer. It has no game knowledge.
 
 All time is passed in by the caller. The library never reads a clock, so every
 test is deterministic and can simulate minutes of play in milliseconds.
+
+## What pass 2 added
+
+- **Channel priorities.** Each channel has a priority. When several have data
+  waiting, packet space is shared in proportion to priority, using an
+  accumulator: every packet each waiting channel adds its priority to its
+  score, and the highest score is packed first, then resets. So a flood on one
+  channel (for example a big reliable transfer) cannot starve another, and a
+  priority 3 channel gets about three times the space of a priority 1 channel.
+- **Bandwidth limit.** `max_bytes_per_second` per connection, enforced with a
+  token bucket that holds at most 0.1 s of budget, so bursts stay small. The
+  limit counts everything on the wire, including headers. Packets that carry
+  only acks still go out, and their cost is charged against the next messages.
+  `Server::set_bandwidth` changes it per client while connected, so a strategy
+  client can be given a lower ceiling than a shooter client.
+- **Large reliable messages.** Up to 256 KB. They are split into 1 KB fragments,
+  each sent as an ordinary reliable message with its own id, so loss, resend
+  and ordering come for free. The receiver joins them, and rejects anything
+  inconsistent (skipped or out-of-range fragments, a short fragment in the
+  middle, a message inside a message) by failing the connection. A message is
+  only accepted if all its fragments fit in the send window at once, so a large
+  send either queues completely or not at all.
+- **Handshake flood limit.** The server answers at most 1,000 handshake replies
+  per second (configurable), across all addresses. A flood of fake requests can
+  no longer make the server spend unbounded CPU and bandwidth replying to them,
+  and real clients, which retry, still get through.
+- **Config validation.** Bad channel lists, priorities and limits throw at
+  startup instead of misbehaving mid-match.
+- **Benchmark.** `gorgo_net_bench [clients] [seconds] [hz]` runs the real server
+  and clients in one process over the in-memory network with game-shaped
+  traffic.
+
+Numbers on one core of the build machine (Release, GCC 13, 60 Hz, each client
+sends 24-byte inputs 60 times a second and receives 300-byte snapshots 60 times
+a second):
+
+| Clients | Server CPU per tick (mean / p99) | Share of a 16.7 ms tick |
+|---|---|---|
+| 8 | 9 / 21 us | 0.1% |
+| 64 | 91 / 134 us | 0.5% |
+| 256 | 627 / 1,037 us | 3.8% |
+
+Each client costs about 20 kB/s down and 3 kB/s up in this scenario. The
+snapshots themselves are 18 kB/s of that, so headers and acks add under 10%. The benchmark does not
+include the operating system's socket calls, which will add to the real cost
+per packet. Measuring those means running the benchmark over real UDP, which is
+left for a later pass.
 
 ## How we know it works
 
@@ -77,6 +124,13 @@ UndefinedBehaviorSanitizer, and Clang), macOS and Windows (MSVC).
   and no connection may drop.
 - **Wraparound.** 70,000 reliable messages over a lossy link, so both 16-bit
   counters wrap.
+- **Large messages.** Messages from 1 KB up to the 256 KB maximum, including
+  every size boundary, cross a 15-20% loss link in both directions intact. Each
+  kind of broken fragment sequence is rejected.
+- **Priorities and limits.** The 3:1 split between channels holds within a
+  tolerance, a reliable flood leaves an unreliable channel its share, the
+  bandwidth limit is never exceeded over 10 s, and a 20,000-packet handshake
+  flood is cut to about 1,000 replies.
 - **Fuzzing.** Random bytes into the parser, mutated real traffic injected into
   live connections (with correct checksums, so it reaches the parsers), and
   random packets of every type. A bystander client must stay connected.
@@ -95,29 +149,29 @@ cmake --build build
 ./build/gorgo_net_tests            # or pass a name filter
 ```
 
-## Known limits of pass 1
+## Known limits
 
 These are deliberate, and each one belongs to a later pass:
 
-1. **No bandwidth budget or channel priority.** Reliable messages are packed
-   first. A reliable flood can delay unreliable traffic. Pass 2 adds
-   per-connection byte budgets and channel priorities.
-2. **Messages are limited to 1 KB.** Late joiners will need the full world
-   state, so pass 2 adds fragmentation for large reliable blocks.
-3. **No encryption.** Sessions stop off-path attackers, but anyone on the path
+1. **No encryption.** Sessions stop off-path attackers, but anyone on the path
    can read and change traffic. Pass 4 decides on encryption, which probably
    means libsodium with keys exchanged by a matchmaking service.
-4. **Messages are copied into `std::vector`.** This is simple and correct. Pass
-   2 measures it and moves to pooled buffers if profiling shows it matters.
-5. **Send rates are clamped to 10–128 Hz.** Acks cover 33 packets, so neither
+2. **Messages are copied into `std::vector`.** This is simple and correct.
+   The benchmark shows the server is nowhere near CPU-bound at 256 clients, so
+   pooled buffers wait until a measurement says they matter.
+3. **Send rates are clamped to 10-128 Hz.** Acks cover 33 packets, so neither
    side may send more than 33 packets for every one it receives.
+4. **The bandwidth limit does not adapt.** It is a fixed number set by the
+   application. Congestion-aware throttling from the measured loss and RTT is
+   a possible later addition.
+5. **Reliable messages share one window per channel.** A very large transfer
+   delays other messages on the same channel (not other channels). Give bulk
+   transfers their own channel.
+6. **The benchmark runs in memory.** It measures our code, not the sockets.
 
 ## Roadmap
 
-- **Pass 2: transport hardening.** Bandwidth budgets and channel priorities,
-  fragmentation of large messages, connection rate limiting, a benchmark
-  harness (packets per second, bytes per client), and buffer pooling if the
-  numbers call for it.
+- **Pass 2: transport hardening.** Done: see above.
 - **Pass 3: replication.** A shared world model, delta-compressed snapshots
   acknowledged per client (the Quake 3 model), and interest management per
   faction. Each genre gets its own profile: shooter prediction and lag

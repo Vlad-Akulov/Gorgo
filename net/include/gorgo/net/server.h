@@ -60,6 +60,11 @@ struct ServerConfig {
     double send_rate = 60.0; // default packets per second to each client (see kMinSendRate)
     // Key for challenge tokens. Left at zero, a random key is generated.
     SipKey secret{};
+    // Cap on handshake replies (challenges, denials, repeated accepts) per
+    // second, across all addresses. Bounds the CPU and outgoing traffic a
+    // flood of fake connection requests can cost. Real clients retry, so
+    // under a flood they connect a little more slowly instead of not at all.
+    double max_handshake_replies_per_second = 1000.0;
 };
 
 class Server {
@@ -82,11 +87,16 @@ public:
     // second while a strategy client gets 10. Clamped to [kMinSendRate, kMaxSendRate].
     void set_send_rate(uint16_t client, double packets_per_second);
 
+    // Per-client bandwidth limit in bytes per second, overhead included. 0 removes it.
+    void set_bandwidth(uint16_t client, double bytes_per_second);
+
     bool is_connected(uint16_t client) const;
     size_t connected_count() const;
     uint16_t max_clients() const { return config_.max_clients; }
     const Address* client_address(uint16_t client) const;
     const ConnectionStats* client_stats(uint16_t client) const;
+    // Handshake replies skipped because of max_handshake_replies_per_second.
+    uint64_t handshake_replies_dropped() const { return handshake_replies_dropped_; }
 
 private:
     enum class SlotState : uint8_t { Free, Connected, Closing };
@@ -114,6 +124,7 @@ private:
     void send_payload(Slot& slot);
     void close_slot(uint16_t index, DisconnectReason reason, bool notify_peer);
     Slot* find_session(const Address& from, uint64_t session, uint16_t* index_out = nullptr);
+    bool take_handshake_token();
 
     Transport& transport_;
     ServerConfig config_;
@@ -121,6 +132,9 @@ private:
     std::vector<Slot> slots_;
     std::unordered_map<Address, uint16_t, AddressHash> by_address_;
     std::deque<NetEvent> events_;
+    double handshake_tokens_ = 0.0;
+    double handshake_refill_time_ = 0.0;
+    uint64_t handshake_replies_dropped_ = 0;
 };
 
 }  // namespace gorgo::net

@@ -23,7 +23,22 @@ Server::Server(Transport& transport, const ServerConfig& config) : transport_(tr
     if (config_.secret.k0 == 0 && config_.secret.k1 == 0) {
         config_.secret = SipKey{secure_random_u64(), secure_random_u64()};
     }
+    config_.connection.validate();
     slots_.resize(config_.max_clients);
+    handshake_tokens_ = config_.max_handshake_replies_per_second;
+}
+
+bool Server::take_handshake_token() {
+    const double rate = config_.max_handshake_replies_per_second;
+    if (rate <= 0.0) return true;
+    handshake_tokens_ = std::min(rate, handshake_tokens_ + rate * std::max(0.0, now_ - handshake_refill_time_));
+    handshake_refill_time_ = now_;
+    if (handshake_tokens_ < 1.0) {
+        ++handshake_replies_dropped_;
+        return false;
+    }
+    handshake_tokens_ -= 1.0;
+    return true;
 }
 
 void Server::update(double now) {
@@ -84,6 +99,10 @@ void Server::disconnect(uint16_t client) {
     if (is_connected(client)) close_slot(client, DisconnectReason::LocalRequest, true);
 }
 
+void Server::set_bandwidth(uint16_t client, double bytes_per_second) {
+    if (is_connected(client)) slots_[client].connection->set_max_bytes_per_second(bytes_per_second);
+}
+
 void Server::set_send_rate(uint16_t client, double packets_per_second) {
     if (!is_connected(client)) return;
     Slot& s = slots_[client];
@@ -127,6 +146,7 @@ void Server::on_connection_request(const Address& from, ByteReader& r, size_t da
     const uint64_t client_salt = r.u64();
     if (!r.ok()) return;
 
+    if (!take_handshake_token()) return;
     if (connected_count() >= config_.max_clients && !by_address_.contains(from)) {
         send_denied(from, client_salt, DenyReason::ServerFull);
         return;
@@ -156,7 +176,7 @@ void Server::on_challenge_response(const Address& from, ByteReader& r, size_t da
         Slot& existing = slots_[it->second];
         if (existing.client_salt == client_salt) {
             // Our ConnectionAccepted was lost; say it again.
-            send_accepted(existing, it->second);
+            if (take_handshake_token()) send_accepted(existing, it->second);
             return;
         }
         // Same address, new salt: the client restarted. Replace the old session.
@@ -166,7 +186,7 @@ void Server::on_challenge_response(const Address& from, ByteReader& r, size_t da
     uint16_t index = 0;
     while (index < slots_.size() && slots_[index].state != SlotState::Free) ++index;
     if (index == slots_.size()) {
-        send_denied(from, client_salt, DenyReason::ServerFull);
+        if (take_handshake_token()) send_denied(from, client_salt, DenyReason::ServerFull);
         return;
     }
 

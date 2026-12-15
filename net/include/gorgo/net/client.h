@@ -44,6 +44,9 @@ public:
     bool receive(size_t channel, std::vector<uint8_t>& out);
 
     void set_send_rate(double packets_per_second);
+    // Bandwidth limit in bytes per second, overhead included. 0 removes it.
+    // Applies to the current connection; later connections use the config value.
+    void set_bandwidth(double bytes_per_second);
 
     State state() const { return state_; }
     bool connected() const { return state_ == State::Connected; }
