@@ -13,6 +13,7 @@ import math
 import os
 
 LIMIT = 0.12
+GATE_ON_WALL_M = 0.5     # a gate position must lie this close to the wall polygon
 SERPENT_HOME_M = 600.0
 SERPENT_OFFSHORE_M = 400.0
 FOOT = {0: None, 1: None, 2: 1.0, 3: 1.0, 4: 1.3, 5: 1.6, 6: 3.0}
@@ -198,6 +199,24 @@ def check_troy(m, base, check):
         check(walkable(g["position"]), f"gate {g['id']} is on walkable land")
         check(walkable(g["approach"]), f"gate {g['id']} approach is on walkable land")
     poly = S["walls"]["polygon"]
+    for g in S["gates"]:
+        d, tang = _poly_dist(poly, g["position"])
+        check(d <= GATE_ON_WALL_M, f"gate {g['id']} lies on the wall polygon (off by {d:.2f} m, limit {GATE_ON_WALL_M})")
+        gt = tile(g["position"])
+        check(ov[gt[1] * w + gt[0]] == 2, f"gate {g['id']} tile {tuple(gt)} is overlay 2 (gate)")
+        cells = {tuple(c) for c in g["tiles"]}
+        check(tuple(gt) in cells and all(ov[c[1] * w + c[0]] == 2 for c in cells), f"gate {g['id']} cells are all overlay 2 and include its tile")
+        # the wall continues on both sides: wall tiles (4) touch the gate cells, one set ahead of the
+        # gate point along the wall and one set behind it
+        side = {1: 0, -1: 0}
+        for (cx, cy) in cells:
+            for dx, dy in DIRS:
+                nx, ny = cx + dx, cy + dy
+                if (nx, ny) not in cells and 0 <= nx < w and 0 <= ny < h and ov[ny * w + nx] == 4:
+                    dot = ((nx + .5) * tm - g["position"][0]) * tang[0] + ((ny + .5) * tm - g["position"][1]) * tang[1]
+                    side[1 if dot > 0 else -1] += 1
+        for sgn in (1, -1):
+            check(side[sgn] > 0, f"gate {g['id']}: a wall tile (4) flanks the gate cells along the wall ({sgn:+d})")
     check(len(poly) >= 12 and all(0 <= p[0] < w * tm and 0 <= p[1] < h * tm for p in poly), "wall polygon is inside the map")
     wall_n = sum(1 for v in ov if v == 4)
     check(wall_n == S["walls"]["tiles"], f"wall tile count matches overlay ({wall_n})")
@@ -261,3 +280,19 @@ def check_troy(m, base, check):
 def _gate_cells(S, tm, w):
     """Tiles that make up each gate opening (recorded in the siege object)."""
     return [tuple(c) for g in S["gates"] for c in g["tiles"]]
+
+
+def _poly_dist(poly, pt):
+    """(distance in metres from pt to the closed polygon, unit tangent of the nearest edge)."""
+    best = None
+    for k in range(len(poly)):
+        ax, ay = poly[k]
+        bx, by = poly[(k + 1) % len(poly)]
+        dx, dy = bx - ax, by - ay
+        L2 = dx * dx + dy * dy
+        t = max(0.0, min(1.0, ((pt[0] - ax) * dx + (pt[1] - ay) * dy) / L2)) if L2 else 0.0
+        d = math.hypot(ax + t * dx - pt[0], ay + t * dy - pt[1])
+        if best is None or d < best[0]:
+            L = math.sqrt(L2) or 1.0
+            best = (d, (dx / L, dy / L))
+    return best

@@ -34,7 +34,7 @@
  "overlay": {
   "file": "overlay.bin",
   "bytes_per_tile": 1,
-  "sha256": "d5658d554deeec4294bba84f40486385759ed0c419f72de93988f1fa1a7cb45e",
+  "sha256": "7b9ef816e4fd87d85a0923250cbc97566b814f10027f4ad002fbcb6db2ddf3a7",
   "values": {
    "0": "none",
    "1": "river",
@@ -1048,8 +1048,8 @@
     "id": "scaean",
     "name": "Scaean Gate",
     "position": [
-     1704.0,
-     936.0
+     1705.9,
+     935.4
     ],
     "approach": [
      1656.0,
@@ -1080,20 +1080,16 @@
     "id": "dardanian",
     "name": "Dardanian Gate",
     "position": [
-     1896.0,
-     824.0
+     1906.2,
+     812.6
     ],
     "approach": [
-     1912.0,
-     792.0
+     1928.0,
+     760.0
     ],
     "facing_deg": 296.9,
     "width_tiles": 3,
     "tiles": [
-     [
-      117,
-      50
-     ],
      [
       118,
       50
@@ -1104,6 +1100,14 @@
      ],
      [
       119,
+      50
+     ],
+     [
+      119,
+      51
+     ],
+     [
+      120,
       51
      ]
     ]
@@ -1112,16 +1116,24 @@
     "id": "trojan",
     "name": "Trojan Gate",
     "position": [
-     1960.0,
-     1032.0
+     1938.3,
+     1016.8
     ],
     "approach": [
-     1992.0,
-     1064.0
+     1976.0,
+     1048.0
     ],
     "facing_deg": 44.9,
     "width_tiles": 3,
     "tiles": [
+     [
+      120,
+      64
+     ],
+     [
+      121,
+      63
+     ],
      [
       121,
       64
@@ -1133,10 +1145,6 @@
      [
       122,
       64
-     ],
-     [
-      123,
-      63
      ]
     ]
    }
@@ -1259,7 +1267,7 @@
    "first_seed": 1,
    "candidates": 192,
    "passed": 4,
-   "built": 23,
+   "built": 22,
    "top": [
     {
      "seed": 23,

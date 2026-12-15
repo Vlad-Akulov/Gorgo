@@ -26,6 +26,24 @@ func expect(raw: Dictionary, tick: int) -> Dictionary:
 		"season": sec % tm["seasons"].size()}
 
 
+## Gate `i` of the raw siege dict moved `dist` metres perpendicular to its wall edge (off the polygon).
+func _off_wall(s: Dictionary, i: int, dist: float) -> Array:
+	var poly: Array = s["walls"]["polygon"]
+	var p := Vector2(float(s["gates"][i]["position"][0]), float(s["gates"][i]["position"][1]))
+	var best := 1e18
+	var nrm := Vector2.ZERO
+	for k in poly.size():
+		var a := Vector2(float(poly[k][0]), float(poly[k][1]))
+		var b := Vector2(float(poly[(k + 1) % poly.size()][0]), float(poly[(k + 1) % poly.size()][1]))
+		var q := Geometry2D.get_closest_point_to_segment(p, a, b)
+		if p.distance_to(q) < best:
+			best = p.distance_to(q)
+			var e := (b - a).normalized()
+			nrm = Vector2(-e.y, e.x)
+	var out := p + nrm * dist
+	return [out.x, out.y]
+
+
 func _initialize() -> void:
 	var repo := ProjectSettings.globalize_path("res://").path_join("..").simplify_path()
 	var path := repo.path_join("maps/troy_proto/map.json")
@@ -36,6 +54,11 @@ func _initialize() -> void:
 	check(d.has_siege(), "has_siege")
 	check(d.siege["polygon"].size() == rs["walls"]["polygon"].size() and d.siege["polygon"].size() >= 3, "polygon points %d" % d.siege["polygon"].size())
 	check(d.siege["gates"].size() == rs["gates"].size() and d.siege["gates"].size() == 3, "gates %d" % d.siege["gates"].size())
+	var on_wall := true
+	for g in d.siege["gates"]:
+		var nd: float = MapData.ring_nearest(d.siege["polygon"], g["position"])["dist"]
+		on_wall = on_wall and nd <= MapData.SIEGE_GATE_TOLERANCE_M
+	check(on_wall, "every gate lies on the wall polygon within %.1f m" % MapData.SIEGE_GATE_TOLERANCE_M)
 	check(d.siege["breach_ticks"] == [32400, 48600, 58320] and d.siege["fall_tick"] == 64800, "timer ticks")
 	check(is_equal_approx(d.siege["wall_height_m"], float(rs["walls"]["height_m"])), "wall height from map")
 	for m in ["crete_proto", "arcadia_proto", "archipelago_proto"]:
@@ -66,6 +89,7 @@ func _initialize() -> void:
 	var bad := [
 		["polygon too short", func(s): s["walls"]["polygon"] = s["walls"]["polygon"].slice(0, 2)],
 		["gate far from wall", func(s): s["gates"][0]["position"] = [100.0, 100.0]],
+		["gate 5 m off the wall", func(s): s["gates"][0]["position"] = _off_wall(s, 0, 5.0)],
 		["fall before breach", func(s): s["timer"]["fall_tick"] = 50000],
 		["stages unordered", func(s): s["timer"]["breach_stages_tick"] = [48600, 32400, 58320]],
 		["stages count", func(s): s["timer"]["breach_stages_tick"] = [32400, 48600]],
@@ -110,9 +134,9 @@ func _initialize() -> void:
 			gates_ok = false
 			continue
 		var p2 := Vector2(gn.position.x, gn.position.z)
-		gates_ok = gates_ok and p2.distance_to(g["position"]) <= MapData.SIEGE_GATE_TOLERANCE_TILES * d.tile_m \
+		gates_ok = gates_ok and p2.distance_to(g["position"]) < 0.01 \
 			and gn.get_node_or_null("Posts") != null and gn.get_node_or_null("Marker") != null
-	check(gates_ok, "a gate node with posts and marker within tolerance of each gate position")
+	check(gates_ok, "a gate node with posts and marker at each exact gate position")
 	var pal := root.get_node("Palladion") as Node3D
 	check(Vector2(pal.position.x, pal.position.z).distance_to(d.siege["center"]) < 0.01, "palladion at the city centre")
 	check((root.get_node("Label") as Label3D).text.contains("SIEGED"), "label at tick 0: " + (root.get_node("Label") as Label3D).text.replace("\n", " | "))

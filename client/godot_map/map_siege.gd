@@ -11,8 +11,8 @@ extends RefCounted
 ##    Thickness 3 m, base sunk 1 m below the terrain so it hugs slopes. The wall is a ribbon sampled every
 ##    ~6 m along the polygon, each sample at the terrain height there.
 ##  * Towers (8-sided prisms, radius 4.5 m, 1.35 x wall height) on every polygon corner and at least every 48 m.
-##  * Gates: the opening is half of width_tiles * tile_m (24 m for 3 tiles) centred on the point of the wall nearest
-##    to the gate position (positions are tile-snapped, so up to ~27 m off the polygon). Two posts of 1.5 x wall height,
+##  * Gates: the opening is half of width_tiles * tile_m (24 m for 3 tiles) centred on the gate position
+##    (which lies on the wall polygon, validated within 0.5 m; the arc and tangent come from the nearest edge). Two posts of 1.5 x wall height,
 ##    and a tall gold marker pole. Node "Gate_<id>" sits on the wall at the opening; meta json_position is the map's.
 ##  * Breach stages (stage key 1..3): a section of 25 / 50 / 75 percent of the wall length, centred on the
 ##    "weakest" gate (the first gate in the list, Scaean for Troy), is lowered to rubble (18 percent of the height)
@@ -69,7 +69,7 @@ static func layout(data: MapData) -> Dictionary:
 		var nr := MapData.ring_nearest(poly, g["position"])
 		var e := _tangent_at(poly, nr["arc"])
 		gates.append({"id": g["id"], "arc": nr["arc"], "half": g["width_tiles"] * data.tile_m * GATE_OPEN_FRAC * 0.5,
-			"pos": nr["point"], "tangent": e, "ground": data.height_at(nr["point"])})
+			"pos": g["position"], "tangent": e, "ground": data.height_at(g["position"])})
 	return {"samples": samples, "length": acc, "height": data.siege["wall_height_m"], "gates": gates,
 		"weak_arc": gates[0]["arc"] if not gates.is_empty() else 0.0}
 

@@ -62,9 +62,9 @@ var storms: Dictionary = {}
 ## Parsed `siege` object (Troy), {} if the map has none; see _parse_siege() for the keys.
 var siege: Dictionary = {}
 
-## A gate counts as "on the wall" when it is within this many tiles of the polygon (the generator snaps
-## gate positions to tile centres, which puts them up to about 1.7 tiles off the smoothed polygon).
-const SIEGE_GATE_TOLERANCE_TILES := 2.0
+## A gate counts as "on the wall" when it is within this many metres of the polygon (the generator
+## places each gate exactly on a polygon edge, rounded to 0.1 m).
+const SIEGE_GATE_TOLERANCE_M := 0.5
 const SIEGE_PHASES := ["sieged", "breaching", "fallen"]
 
 ## Optional override of height_at(Vector2) -> float, for a host that has its own ground
@@ -412,9 +412,9 @@ func _validate_siege() -> void:
 			_fail("siege: gate %s width_tiles must be positive" % g["id"])
 		if not _in_world(g["position"], size) or not _in_world(g["approach"], size):
 			_fail("siege: gate %s outside the map" % g["id"])
-		elif poly.size() >= 3 and ring_nearest(poly, g["position"])["dist"] > SIEGE_GATE_TOLERANCE_TILES * tile_m:
+		elif poly.size() >= 3 and ring_nearest(poly, g["position"])["dist"] > SIEGE_GATE_TOLERANCE_M:
 			_fail("siege: gate %s is %.1f m from the wall polygon (max %.1f)" % [
-				g["id"], ring_nearest(poly, g["position"])["dist"], SIEGE_GATE_TOLERANCE_TILES * tile_m])
+				g["id"], ring_nearest(poly, g["position"])["dist"], SIEGE_GATE_TOLERANCE_M])
 	var br: Array = siege["breach_ticks"]
 	if siege["tick_hz"] <= 0 or siege["season_ticks"] <= 0:
 		_fail("siege: tick_hz and season_ticks must be positive")

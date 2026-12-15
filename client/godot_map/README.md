@@ -116,8 +116,8 @@ xvfb-run -a godot --path client/godot_map --rendering-driver opengl3 -- --map=..
 ## Troy siege (walls, gates, breach stages)
 
 `MapData.siege` is the typed `siege` object (polygon, gates, tick timer, prize); it is validated on load (polygon >= 3 distinct points
-inside the map, gates within 2 tiles of the wall, strictly increasing breach ticks, `fall_tick` after the last stage and equal to
-`fall_after_seasons * season_ticks`). The gates in the current Troy data sit 2 to 27 m off the polygon (tile-snapped), so the tolerance is 2 tiles, not 1.
+inside the map, gates within 0.5 m of the wall polygon, strictly increasing breach ticks, `fall_tick` after the last stage and equal to
+`fall_after_seasons * season_ticks`). The generator puts each gate exactly on a polygon edge (`MapData.SIEGE_GATE_TOLERANCE_M`, 0.5 m); gate nodes are placed at the gate position without snapping.
 `MapData.siege_state(tick)` gives `{phase: sieged|breaching|fallen, breach_stage 0..3, wall_integrity (1, .75, .5, .25, fallen 0), season, season_number, ticks_to_fall}` from the timer ticks only.
 `map_siege.gd` (`MapSiege`) draws it: a wall ribbon on the terrain (height from the map, `height_m` 12 for Troy, 4 m if absent; 3 m thick), 8-sided towers at every corner and at least every 48 m,
 gate openings (half of `width_tiles * tile_m`) with two posts, a lintel while the wall stands and a gold marker pole, a palladion at the city centre and a billboard label (phase, wall percent, season, countdown).
