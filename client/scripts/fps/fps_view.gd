@@ -560,6 +560,7 @@ func _on_world() -> void:
 		_set_target(e, Vector3(float(h[1]), float(h[3]), float(h[2])), float(h[4]), int(h[6]), true)
 		(e["node"] as Node3D).visible = (int(h[7]) & FLAG_DEAD) == 0
 		seen[id] = true
+	_update_objectives(w, seen)
 	_update_maze(mine)
 	for id in _entities.keys():
 		if not seen.has(id):
@@ -636,6 +637,34 @@ func _set_target(e: Dictionary, pos: Vector3, heading: float, hp: int, rotate: b
 	bar.scale = Vector3(s, 1, 1) * (3.0 if e["tag"].begins_with("bld") else 1.5)
 	bar.position = Vector3(0, 6.0 if e["tag"] == "bld1" else (3.2 if e["tag"].begins_with("bld") else 2.5), 0)
 	bar.rotation.y = -node.rotation.y
+
+
+## Beasts, the relic and the riddle stones: [id, kind, x, y, progress, aux0, aux1] (docs/prototype.md).
+func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
+	for o in w.get("objectives", []):
+		var id := int(o[0])
+		var kind := int(o[1])
+		var pos := Vector3(float(o[2]), 0, float(o[3]))
+		var e: Dictionary
+		match kind:
+			1:
+				e = _ensure(id, "beast", func() -> Node3D: return FpsModels.make("objective_beast", FpsModels.beast_placeholder))
+				e["max_hp"] = 100
+				var prev: Vector3 = e["target"]
+				var d := pos - prev
+				if d.length() > 0.05 and not e["fresh"]:
+					e["yaw"] = atan2(-d.x, -d.z)
+				_set_target(e, pos, 0.0, int(o[4]), false)
+				(e["node"] as Node3D).visible = int(o[5]) == 0
+			2:
+				e = _ensure(id, "relic", func() -> Node3D: return FpsModels.make("objective_relic", FpsModels.relic_placeholder))
+				_set_target(e, pos, 0.0, 100, false)
+				(e["node"] as Node3D).visible = int(o[5]) == 0 and int(o[4]) == 0
+			3:
+				var lit := int(o[5]) == 1
+				e = _ensure(id, "stone%d" % (1 if lit else 0), func() -> Node3D: return FpsModels.make("objective_stone", FpsModels.stone_placeholder.bind(lit)))
+				_set_target(e, pos, 0.0, 100, false)
+		seen[id] = true
 
 
 func _update_hud(mine: Array) -> void:

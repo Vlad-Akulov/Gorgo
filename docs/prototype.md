@@ -309,6 +309,16 @@ Source: `game/include/gorgo/game/trade.h`, `game/src/trade.cpp`. Every number is
 - **Client:** Spartan HUD shows drachma, season, shrine and shop markers and the buy list near the shop (keys 1 2 3, L loots). Thebes has shop buttons under the field panel and G sends the selected units to the shop.
 - **Not built yet:** a Theban bot that visits the shop, the Theban tower (prototype thread).
 
+## More neutral objectives (beasts, relic, riddle)
+
+Source: `game/include/gorgo/game/objectives.h`, `game/src/objectives.cpp`; all numbers in `ObjectiveConfig` (`SimConfig::objectives`), all guesses. They pay the Spartan hero Drachma and Kleos, in the build-up and after. The server's roaming `MonsterHost` monsters stay decoration: their state is a pure function of (seed, tick) and nothing can hurt them, so killable beasts live in the sim instead.
+
+- **Bounty beasts** (4): pace around their home, charge a hero within 12 m (leash 28 m from home), bite 8 hp every 1.2 s within 2 m. Speed 6 m/s, a hero runs at 12. 90 hp (three javelins). Kill: +15 Drachma, +1 Kleos; back after 60 s. A beast's bite never gives Thebes Kleos.
+- **Relic** (fetch quest): a golden relic in a nook of the mountains on the east side (opens to the south). Touch it to carry it (dying drops it; it goes home after 20 s on the ground). Bring it to the open shop: +60 Drachma, +5 Kleos, then it rests 120 s.
+- **Riddle** (puzzle): three stones in a row on the west side, stepped on in order 1, 2, 3 within 45 s. A wrong stone or the timeout starts over. Solved: +80 Drachma, +5 Kleos, rests 150 s.
+- **Wire:** entity type 11 (`NodeState` layout, `owner` = kind: 1 beast, 2 relic, 3 stone). Beast: progress = hp %, aux0 = dead, aux1 = chasing. Relic: progress = carried, aux0 = resting. Stone: progress = its number, aux0 = lit, aux1 = riddle resting. Bridge world JSON `"objectives":[[id,kind,x,y,progress,aux0,aux1],...]`; event `objective_done`.
+- **Client:** Spartan HUD markers (red beasts with hp, cyan relic, numbered stones) with 3D placeholders, a carry prompt; Thebes sees plain markers on the map. Live check: `client/tests/e2e_objectives.gd` (walks to the relic and delivers it).
+
 Tower strength (round 2): after the first playtest the Spartan still raided the village within 15 s, so towers hit hard now: 42 m range, 40 damage every 0.9 s (a hero dies in three shots), and 100 damage (one bolt) while the trade build-up seasons run or in the first 240 s. Towers have 600 hp; a javelin reaches 45 m, so a hero can still chip at one from just outside its range. The Theban mines are inside tower cover, so stripping a mine means first dealing with the towers. The playtest bots do not know this and the scripted Spartan strategies lose more (harness: Sparta 41% / Thebes 52%); the neutral objectives and shop (Labyrinth thread) are the Spartan's early game now.
 
 Compact village: Theban-side mines are pulled to within 26 m of the Theban start when the match is created (`kVillageRadius`), and the towers now stand 12 m out toward the Spartan start, 13 m to either side, so they cover the approach, the mines and the fields. Checked live through the bridge: three workers sown through `kind 4` walk to the mine at the village and income rises to 6.5 Bronze/s (2 flat + 3 x 1.5).

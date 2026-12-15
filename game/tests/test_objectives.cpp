@@ -1,0 +1,154 @@
+// Bounty beasts, the relic and the riddle (objectives.h).
+#include <cmath>
+#include <memory>
+
+#include "gorgo/game/sim.h"
+#include "test.h"
+
+using namespace gorgo::game;
+
+namespace {
+
+std::shared_ptr<const GameMap> arena() {
+    std::string err;
+    auto m = GameMap::load_file(std::string(GORGO_TEST_DATA) + "/test_arena.json", &err);
+    if (!m) gorgo::test::fail(__FILE__, __LINE__, "cannot load arena: " + err);
+    return std::make_shared<const GameMap>(std::move(*m));
+}
+
+void run(Sim& s, double seconds) {
+    for (int i = 0, n = int(seconds * s.config().tick_hz); i < n; ++i) s.tick();
+}
+
+struct Rig {
+    Sim sim;
+    uint8_t sp = 0;
+    uint32_t hero = 0;
+    // The arena's Theban village is on the east edge, where the default relic spot would be inside tower range.
+    static SimConfig safe(SimConfig c) {
+        c.match_seconds = 600.0f;
+        c.objectives.has_relic_spot = true;
+        c.objectives.relic_spot = {110.0f, 40.0f};
+        return c;
+    }
+    explicit Rig(SimConfig c = SimConfig{}) : sim(arena(), safe(c)) {
+        sp = sim.add_player(Faction::Sparta, "s", false);
+        sim.add_player(Faction::Thebes, "t", false);
+        sim.begin_match();
+        hero = sim.player(sp)->hero;
+    }
+    const Beast& beast() const { return sim.beasts().begin()->second; }
+};
+
+}  // namespace
+
+TEST(objectives_a_beast_dies_to_javelins_and_pays_a_bounty_then_returns) {
+    Rig r;
+    const Beast b = r.beast();
+    const uint32_t id = b.id;
+    const double d0 = r.sim.player(r.sp)->drachma;
+    const int k0 = r.sim.kleos(Faction::Sparta);
+    const int hp = r.sim.config().objectives.beast_hp;
+    int hits = 0;
+    while (r.sim.beasts().at(id).hp > 0 && hits < 20) {
+        const Beast& cur = r.sim.beasts().at(id);
+        CHECK(r.sim.teleport_hero(r.hero, cur.pos + Vec2{-12.0f, 0}));
+        HeroInput in;
+        in.yaw = 0;
+        in.buttons = kBtnFire;
+        r.sim.set_hero_input(r.sp, in);
+        run(r.sim, 0.6);
+        ++hits;
+    }
+    CHECK(r.sim.beasts().at(id).hp <= 0);
+    CHECK(hits >= hp / r.sim.javelin_damage(r.sp));
+    CHECK_EQ(r.sim.player(r.sp)->drachma, d0 + r.sim.config().objectives.beast_drachma);
+    CHECK_EQ(r.sim.kleos(Faction::Sparta), k0 + r.sim.config().objectives.beast_kleos);
+    HeroInput idle;
+    r.sim.set_hero_input(r.sp, idle);
+    run(r.sim, r.sim.config().objectives.beast_respawn_s + 1);
+    CHECK(r.sim.beasts().at(id).hp > 0);
+}
+
+TEST(objectives_a_beast_bites_a_close_hero_but_never_catches_a_runner) {
+    Rig r;
+    const Beast b = r.beast();
+    CHECK(r.sim.teleport_hero(r.hero, b.pos + Vec2{1.0f, 0}));
+    const int hp0 = r.sim.heroes().at(r.hero).hp;
+    run(r.sim, 3);
+    CHECK(r.sim.heroes().at(r.hero).hp < hp0);
+    CHECK(r.sim.config().objectives.beast_chase_speed < 12.0f);  // kHeroSpeed: a hero always outruns it
+}
+
+TEST(objectives_the_relic_is_carried_to_the_shop_for_a_reward) {
+    Rig r;
+    const Relic& rel = r.sim.relic();
+    CHECK(rel.id != 0);
+    const double d0 = r.sim.player(r.sp)->drachma;
+    CHECK(r.sim.teleport_hero(r.hero, rel.pos));
+    run(r.sim, 0.2);
+    CHECK(r.sim.relic().carrier == r.hero);
+    run(r.sim, 1.0);
+    CHECK_EQ(r.sim.player(r.sp)->drachma, d0);  // not paid before the delivery
+    CHECK(r.sim.teleport_hero(r.hero, r.sim.shop().pos));
+    run(r.sim, 0.2);
+    CHECK_EQ(r.sim.player(r.sp)->drachma, d0 + r.sim.config().objectives.relic_drachma);
+    CHECK(r.sim.relic().carrier == 0);
+    CHECK(r.sim.relic().cooldown > 0);
+    // It stays home while resting: standing on it picks nothing up.
+    CHECK(r.sim.teleport_hero(r.hero, r.sim.relic().home));
+    run(r.sim, 0.5);
+    CHECK(r.sim.relic().carrier == 0);
+}
+
+TEST(objectives_a_dropped_relic_goes_home_after_a_while) {
+    Rig r;
+    const Vec2 home = r.sim.relic().home;
+    CHECK(r.sim.teleport_hero(r.hero, home));
+    run(r.sim, 0.2);
+    CHECK(r.sim.relic().carrier == r.hero);
+    CHECK(r.sim.teleport_hero(r.hero, home + Vec2{-30.0f, 0}));
+    run(r.sim, 0.2);
+    CHECK(r.sim.hurt_hero(r.hero, 10000, 0));  // dies carrying it
+    run(r.sim, 0.2);
+    CHECK(r.sim.relic().carrier == 0);
+    CHECK(distance(r.sim.relic().pos, home) > 5.0f);
+    run(r.sim, r.sim.config().objectives.relic_drop_return_s + 1);
+    CHECK(distance(r.sim.relic().pos, home) < 1.0f);
+}
+
+TEST(objectives_the_riddle_wants_the_stones_in_order) {
+    Rig r;
+    const auto& st = r.sim.stones();
+    CHECK_EQ(st.size(), size_t(3));
+    const double d0 = r.sim.player(r.sp)->drachma;
+    auto step = [&](int i) {
+        CHECK(r.sim.teleport_hero(r.hero, r.sim.stones()[size_t(i)].pos));
+        run(r.sim, 0.2);
+    };
+    step(0);
+    step(2);  // wrong: starts over
+    CHECK_EQ(r.sim.riddle_next(), 1);
+    CHECK(!r.sim.stones()[0].lit);
+    step(0);
+    step(1);
+    CHECK_EQ(r.sim.riddle_next(), 3);
+    CHECK_EQ(r.sim.player(r.sp)->drachma, d0);
+    step(2);
+    CHECK_EQ(r.sim.player(r.sp)->drachma, d0 + r.sim.config().objectives.riddle_drachma);
+    CHECK_EQ(r.sim.riddle_next(), 1);
+    CHECK(r.sim.riddle_cooldown() > 0);
+    step(0);  // resting: nothing lights
+    CHECK(!r.sim.stones()[0].lit);
+}
+
+TEST(objectives_the_riddle_times_out) {
+    Rig r;
+    CHECK(r.sim.teleport_hero(r.hero, r.sim.stones()[0].pos));
+    run(r.sim, 0.2);
+    CHECK(r.sim.stones()[0].lit);
+    CHECK(r.sim.teleport_hero(r.hero, r.sim.stones()[0].pos + Vec2{0, -40.0f}));
+    run(r.sim, r.sim.config().objectives.riddle_window_s + 1);
+    CHECK(!r.sim.stones()[0].lit);
+    CHECK_EQ(r.sim.riddle_next(), 1);
+}

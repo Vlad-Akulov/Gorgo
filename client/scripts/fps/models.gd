@@ -167,3 +167,45 @@ static func mine_placeholder() -> Node3D:
 	ore.height = 0.8
 	root.add_child(part(ore, Color(0.9, 0.55, 0.15), Vector3(0, 1.6, 0), 0.6))
 	return root
+
+
+# Neutral objectives (placeholders until real models exist).
+static func beast_placeholder() -> Node3D:
+	var root := Node3D.new()
+	var body := BoxMesh.new()
+	body.size = Vector3(1.0, 0.9, 1.8)
+	root.add_child(part(body, Color(0.45, 0.22, 0.15), Vector3(0, 0.8, 0)))
+	var head := BoxMesh.new()
+	head.size = Vector3(0.7, 0.7, 0.7)
+	root.add_child(part(head, Color(0.55, 0.28, 0.2), Vector3(0, 1.0, -1.1)))
+	for sx in [-0.45, 0.45]:
+		var horn := CylinderMesh.new()
+		horn.top_radius = 0.02
+		horn.bottom_radius = 0.1
+		horn.height = 0.6
+		root.add_child(part(horn, Color(0.9, 0.85, 0.7), Vector3(sx, 1.55, -1.1)))
+	return root
+
+
+static func relic_placeholder() -> Node3D:
+	var root := Node3D.new()
+	var c := CylinderMesh.new()
+	c.top_radius = 0.25
+	c.bottom_radius = 0.4
+	c.height = 1.0
+	root.add_child(part(c, Color(0.95, 0.8, 0.3), Vector3(0, 1.3, 0), 0.8))
+	var s := SphereMesh.new()
+	s.radius = 0.3
+	s.height = 0.6
+	root.add_child(part(s, Color(0.4, 0.9, 1.0), Vector3(0, 2.1, 0), 1.0))
+	return root
+
+
+static func stone_placeholder(lit: bool) -> Node3D:
+	var root := Node3D.new()
+	var c := CylinderMesh.new()
+	c.top_radius = 0.9
+	c.bottom_radius = 1.1
+	c.height = 0.6
+	root.add_child(part(c, Color(0.9, 0.85, 0.4) if lit else Color(0.5, 0.5, 0.55), Vector3(0, 0.3, 0), 1.2 if lit else 0.0))
+	return root

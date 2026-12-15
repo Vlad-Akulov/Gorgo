@@ -506,6 +506,18 @@ func _update_trade_marks(w: Dictionary) -> void:
 	var shop = w.get("shop", null)
 	if shop is Dictionary:
 		_trade_mark("shop", Color(1.0, 0.5, 0.85), 1.2, 6.0, Vector2(float(shop.get("x", 0)), float(shop.get("y", 0))))
+	for o in w.get("objectives", []):
+		var at := Vector2(float(o[2]), float(o[3]))
+		var key := "obj%d" % int(o[0])
+		match int(o[1]):
+			1:
+				_trade_mark(key, Color(0.9, 0.3, 0.25), 0.8, 1.6, at)
+				(_trade_marks[key] as Node3D).visible = int(o[5]) == 0
+			2:
+				_trade_mark(key, Color(0.4, 0.9, 1.0), 0.5, 3.0, at)
+				(_trade_marks[key] as Node3D).visible = int(o[5]) == 0
+			3:
+				_trade_mark(key, Color(1.0, 0.95, 0.5) if int(o[5]) == 1 else Color(0.55, 0.55, 0.6), 1.0, 0.8, at)
 	for r in w.get("shrines", []):
 		_trade_mark("shrine%d" % int(r[0]), Color(0.5, 1.0, 0.5) if int(r[4]) == 0 else Color(0.5, 0.5, 0.5), 0.9, 3.0, Vector2(float(r[1]), float(r[2])))
 

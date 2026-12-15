@@ -1,0 +1,74 @@
+// Neutral objectives beyond the shrines (docs/prototype.md, "More neutral objectives"): bounty beasts, a relic to
+// fetch to the shop, and a stepping-stone riddle. They pay Drachma and Kleos to the Spartan hero in the build-up and
+// after. Every number is a guess for the playtest to move; `*_spots` override where things stand (tests, maps).
+#pragma once
+
+#include <cstdint>
+#include <vector>
+
+#include "gorgo/game/map.h"
+
+namespace gorgo::game {
+
+struct ObjectiveConfig {
+    // Beasts: neutral animals that pace around their home, charge a hero that comes close and bite. Javelins kill them.
+    int beast_count = 4;
+    int beast_hp = 90;                 // three javelins with the base 33
+    float beast_pace_radius = 5.0f;    // metres around home
+    float beast_pace_speed = 2.5f;
+    float beast_aggro = 12.0f;
+    float beast_leash = 28.0f;         // gives up and walks home beyond this from home
+    float beast_chase_speed = 6.0f;    // a hero (12 m/s) always outruns one
+    float beast_reach = 2.0f;
+    int beast_bite = 8;                // hp per bite
+    float beast_bite_period = 1.2f;
+    int beast_drachma = 15;
+    int beast_kleos = 1;
+    float beast_respawn_s = 60.0f;
+    // Relic: touch it to carry it, bring it to the shop. It goes home if dropped, then comes back after a delivery.
+    bool relic_enabled = true;
+    float relic_pickup = 2.5f;
+    float relic_drop_return_s = 20.0f;
+    int relic_drachma = 60;
+    int relic_kleos = 5;
+    float relic_cooldown_s = 120.0f;
+    // Riddle: three stones, lit in order 1 2 3 (numbers on the markers). A wrong stone, or running out the window,
+    // starts over.
+    bool riddle_enabled = true;
+    float riddle_stone_radius = 2.5f;
+    float riddle_window_s = 45.0f;
+    int riddle_drachma = 80;
+    int riddle_kleos = 5;
+    float riddle_cooldown_s = 150.0f;
+    std::vector<Vec2> beast_spots;     // empty = fixed fractions of the map
+    bool has_relic_spot = false;
+    Vec2 relic_spot;
+    std::vector<Vec2> riddle_spots;    // three, in order; empty = derived
+};
+
+struct Beast {
+    uint32_t id = 0;
+    Vec2 pos, home;
+    int hp = 0;
+    float respawn = 0;      // seconds until it is back (0 = alive)
+    float bite_cd = 0;
+    float angle = 0;        // pacing phase
+    bool chasing = false;
+};
+
+struct Relic {
+    uint32_t id = 0;
+    Vec2 pos, home;
+    uint32_t carrier = 0;   // hero id, 0 = lying on the ground
+    float dropped = 0;      // seconds since it was dropped away from home
+    float cooldown = 0;     // after a delivery
+};
+
+struct Stone {
+    uint32_t id = 0;
+    Vec2 pos;
+    int order = 0;          // 1..3
+    bool lit = false;
+};
+
+}  // namespace gorgo::game
