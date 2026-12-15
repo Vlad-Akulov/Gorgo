@@ -1,0 +1,241 @@
+// Projectiles, melee weapons and their effects (see weapons.h and docs/prototype.md, "Weapons and projectiles").
+#include <algorithm>
+#include <cmath>
+
+#include "gorgo/game/sim.h"
+
+namespace gorgo::game {
+
+namespace {
+constexpr float kPi = 3.14159265358979f;
+constexpr float kEyeHeight = 1.5f;            // projectiles leave the hero at this height above his feet
+constexpr float kProjMaxAge = 6.0f;
+constexpr float kProjStep = 0.35f;            // metres per physics sub-step, small enough not to tunnel through a unit
+constexpr float kShieldGuardMaxDescent = 6.0f;  // a shot falling faster than this comes down over the shield
+constexpr int kShieldFrontPct = 55;
+constexpr float kBurnSeconds = 3.0f, kBurnDps = 6.0f;
+constexpr float kChillSeconds = 3.0f;
+constexpr float kHeavyKnock = 4.0f, kHeavyStun = 0.6f;
+constexpr float kWhirlRadius = 3.5f;
+constexpr int kWhirlPct = 60;
+constexpr float kShieldBreak = 3.0f;
+constexpr int kPierceMax = 3;
+
+Vec2 dir_of(float a) { return {std::cos(a), std::sin(a)}; }
+float dot2(Vec2 a, Vec2 b) { return a.x * b.x + a.y * b.y; }
+float unit_height(float radius) { return radius * 3.6f + 0.3f; }
+}  // namespace
+
+WeaponDef Sim::hero_weapon(const Hero& h) const {
+    if (h.weapon == 0 || h.weapon > kWeaponOffers) return {};
+    return weapon_on_sale(int(h.weapon) - 1);
+}
+
+void Sim::cycle_weapon(Hero& h) {
+    if (h.owner >= players_.size()) return;
+    const uint8_t owned = players_[h.owner].weapons_owned;
+    for (int i = 1; i <= kWeaponOffers + 1; ++i) {
+        const int next = (int(h.weapon) + i) % (kWeaponOffers + 1);
+        if (next == 0 || (owned & (1u << (next - 1)))) {
+            h.weapon = uint8_t(next);
+            return;
+        }
+    }
+}
+
+void Sim::use_weapon(Hero& h) {
+    const WeaponDef w = hero_weapon(h);
+    const WeaponStats& s = weapon_stats(w.base);
+    // upgrades that speed the throw speed every weapon up by the same ratio
+    h.javelin_cd = s.period * javelin_period(h.owner) / kJavelinPeriod;
+    if (s.melee) swing_weapon(h, w);
+    else launch_projectile(h, w, h.yaw, 100);
+}
+
+void Sim::launch_projectile(Hero& h, const WeaponDef& w, float yaw, int damage_pct) {
+    const WeaponStats& s = weapon_stats(w.base);
+    Projectile p;
+    p.id = next_projectile_++;
+    p.owner = h.owner;
+    p.weapon = w;
+    const float range_scale = javelin_range(h.owner) / kJavelinBaseRange;  // the range upgrade makes every throw faster
+    const float speed = s.speed * std::sqrt(range_scale);
+    const float pitch = std::clamp(h.pitch, -0.6f, 1.2f);
+    const Vec2 d = dir_of(yaw);
+    p.pos = h.pos + d * 0.8f;
+    p.z = h.z + kEyeHeight;
+    p.vel = d * (std::cos(pitch) * speed);
+    p.vz = std::sin(pitch) * speed;
+    p.damage = javelin_damage(h.owner) * s.damage_pct / 100 * damage_pct / 100;
+    projectiles_.push_back(p);
+    // The hitscan-era Fire event stays: the Argo pocket's disc and the harness read it. Its length is the flat range.
+    emit({Event::Type::Fire, h.id, h.owner, h.pos, d, int(std::lround(map_->ray_distance(h.pos, d, javelin_range(h.owner)) * 100.0f))});
+    const int pitch_code = int(std::lround(pitch * 180.0f / kPi * 10.0f)) + 900;
+    emit({Event::Type::ProjLaunch, p.id, weapon_code(w), p.pos, d, (pitch_code << 16) | int(std::lround(speed * 10.0f))});
+}
+
+// What a hit does to a Theban unit beyond the damage: shields, the back, and the weapon's effect.
+void Sim::apply_weapon_hit(Unit& u, const WeaponDef& w, int dmg, Vec2 dir, uint8_t owner, bool guarded) {
+    const WeaponStats& s = weapon_stats(w.base);
+    const float facing = dot2(dir, dir_of(u.heading));
+    if (u.kind == UnitKind::Shieldwall && u.shield_broken <= 0) {
+        if (guarded && facing < -0.5f) dmg = std::max(1, dmg * kShieldFrontPct / 100);
+        else if (facing > 0.5f) dmg *= 2;  // the back is open
+    } else if (u.kind == UnitKind::Shieldwall && facing > 0.5f) {
+        dmg *= 2;
+    }
+    if (u.kind == UnitKind::Brute && facing > 0.5f) dmg *= 3;  // the back is soft
+    if (w.base == WeaponBase::Maul && u.kind == UnitKind::Shieldwall) u.shield_broken = kShieldBreak;  // a maul smashes the shield aside
+    damage_unit(u, dmg, owner);
+    if (u.hp <= 0) return;
+    float knock = s.knock;
+    switch (w.effect) {
+        case WeaponEffect::Burn: u.burn = kBurnSeconds, u.burn_owner = owner; break;
+        case WeaponEffect::Chill: u.chill = kChillSeconds; break;
+        case WeaponEffect::Heavy: knock += kHeavyKnock, u.stun = std::max(u.stun, kHeavyStun); break;
+        default: break;
+    }
+    if (knock > 0) {
+        u.pos = map_->move_and_slide(u.pos, dir * knock, stats_of(u.kind).radius);
+        u.path.clear();
+    }
+}
+
+void Sim::splash(Vec2 at, float radius, int damage, const WeaponDef& w, uint8_t owner, uint32_t except) {
+    for (auto& [id, u] : units_) {
+        if (u.hp <= 0 || id == except) continue;
+        const float d = distance(u.pos, at);
+        if (d > radius + stats_of(u.kind).radius) continue;
+        const Vec2 away = d > 0.01f ? normalized(u.pos - at) : Vec2{1, 0};
+        WeaponDef plain = w;
+        plain.effect = w.effect == WeaponEffect::Whirl ? WeaponEffect::None : w.effect;
+        apply_weapon_hit(u, plain, damage, away, owner, false);
+    }
+}
+
+void Sim::swing_weapon(Hero& h, const WeaponDef& w) {
+    const WeaponStats& s = weapon_stats(w.base);
+    const Vec2 dir = dir_of(h.yaw);
+    const float reach = s.reach * (w.effect == WeaponEffect::Pierce ? 1.35f : 1.0f);
+    const bool full_circle = w.effect == WeaponEffect::Whirl;
+    const float half_cos = full_circle ? -2.0f : std::cos(s.arc_deg * 0.5f * kPi / 180.0f);
+    const int damage = javelin_damage(h.owner) * s.damage_pct / 100;
+    emit({Event::Type::Swing, h.id, weapon_code(w), h.pos, dir, int(std::lround(reach * 100.0f))});
+    auto in_arc = [&](Vec2 at, float radius) {
+        const Vec2 v = at - h.pos;
+        const float d = length(v);
+        if (d > reach + radius) return false;
+        return d < 0.3f || dot2(normalized(v), dir) >= half_cos;
+    };
+    for (auto& [id, u] : units_) {
+        if (u.hp <= 0 || !in_arc(u.pos, stats_of(u.kind).radius)) continue;
+        const Vec2 away = normalized(u.pos - h.pos);
+        // a swing guarded by a shield from the front: a sword is turned aside, a maul is not
+        apply_weapon_hit(u, w, damage, full_circle ? away : dir, h.owner, w.base != WeaponBase::Maul);
+    }
+    for (auto& [id, b] : beasts_)
+        if (b.hp > 0 && in_arc(b.pos, 0.9f)) hit_beast(id, damage, h.owner);
+    for (auto& [id, b] : buildings_)
+        if (b.hp > 0 && b.faction == Faction::Thebes && in_arc(b.pos, 2.0f)) damage_building(b, damage, h.owner);
+}
+
+void Sim::tick_status(float dt) {
+    for (auto& [id, u] : units_) {
+        if (u.hp <= 0) continue;
+        u.chill = std::max(0.0f, u.chill - dt);
+        if (u.burn > 0) {
+            u.burn -= dt;
+            u.burn_acc += kBurnDps * dt;
+            if (u.burn_acc >= 3.0f) {
+                const int dmg = int(u.burn_acc);
+                u.burn_acc -= float(dmg);
+                damage_unit(u, dmg, u.burn_owner);
+            }
+        } else {
+            u.burn_acc = 0;
+        }
+    }
+}
+
+void Sim::tick_projectiles(float dt) {
+    for (size_t i = 0; i < projectiles_.size();) {
+        Projectile& p = projectiles_[i];
+        const WeaponStats& s = weapon_stats(p.weapon.base);
+        const float speed = std::max(1.0f, std::sqrt(p.vel.x * p.vel.x + p.vel.y * p.vel.y + p.vz * p.vz));
+        const int steps = std::max(1, int(std::ceil(speed * dt / kProjStep)));
+        const float h = dt / float(steps);
+        bool done = false;
+        int what = 0;
+        uint32_t hit_unit = 0;
+        for (int k = 0; k < steps && !done; ++k) {
+            p.vz -= s.gravity * h;
+            p.pos = p.pos + p.vel * h;
+            p.z += p.vz * h;
+            p.age += h;
+            const Vec2 flat = normalized(p.vel);
+            if (p.age > kProjMaxAge || p.pos.x < 0 || p.pos.y < 0 || p.pos.x > map_->world_width() || p.pos.y > map_->world_height()) {
+                done = true, what = 0;
+                break;
+            }
+            if (p.z <= map_->ground_height(p.pos)) {
+                done = true, what = 0;
+                break;
+            }
+            if (p.z < map_->blocker_height_tile(map_->tile_of(p.pos.x), map_->tile_of(p.pos.y))) {
+                done = true, what = 1;
+                break;
+            }
+            for (auto& [id, u] : units_) {
+                if (u.hp <= 0 || u.owner == p.owner) continue;
+                const float r = stats_of(u.kind).radius + 0.3f;
+                if (std::fabs(u.pos.x - p.pos.x) > r || std::fabs(u.pos.y - p.pos.y) > r || distance(u.pos, p.pos) > r) continue;
+                if (p.z - map_->ground_height(u.pos) > unit_height(stats_of(u.kind).radius)) continue;  // sailed over its head
+                if (std::find(p.passed.begin(), p.passed.end(), id) != p.passed.end()) continue;
+                int dmg = p.damage;
+                bool blocked = false;
+                const bool flat_shot = p.vz > -kShieldGuardMaxDescent;
+                const float rise = p.z - map_->ground_height(u.pos);  // height above the unit's feet
+                if (u.kind == UnitKind::Shieldwall && u.shield_broken <= 0 && flat_shot && dot2(flat, dir_of(u.heading)) < -0.5f && rise > 0.2f &&
+                    rise < 2.0f && p.weapon.base == WeaponBase::Bow) {
+                    blocked = true;  // an arrow cannot get through a shield wall
+                }
+                if (blocked) {
+                    emit({Event::Type::Hit, id, p.owner, u.pos, {}, 0});
+                    done = true, what = 3;
+                    break;
+                }
+                // javelins and axes into a raised shield lose part of their force (apply_weapon_hit); lobs come over the top
+                apply_weapon_hit(u, p.weapon, dmg, flat, p.owner, flat_shot);
+                hit_unit = id;
+                p.passed.push_back(id);
+                if (p.weapon.effect == WeaponEffect::Pierce && ++p.pierced < kPierceMax) continue;
+                done = true, what = 2;
+                break;
+            }
+            if (done) break;
+            for (auto& [id, b] : buildings_) {
+                if (b.hp <= 0 || b.faction != Faction::Thebes || p.z - map_->ground_height(b.pos) > 5.0f) continue;
+                if (distance(b.pos, p.pos) > 2.2f) continue;
+                damage_building(b, p.damage, p.owner);
+                done = true, what = 4;
+                break;
+            }
+            if (done) break;
+            for (auto& [id, b] : beasts_) {
+                if (b.hp <= 0 || p.z - map_->ground_height(b.pos) > 2.5f || distance(b.pos, p.pos) > 1.2f) continue;
+                hit_beast(id, p.damage, p.owner);
+                done = true, what = 5;
+                break;
+            }
+        }
+        if (!done) {
+            ++i;
+            continue;
+        }
+        if (p.weapon.effect == WeaponEffect::Whirl) splash(p.pos, kWhirlRadius, p.damage * kWhirlPct / 100, p.weapon, p.owner, hit_unit);
+        emit({Event::Type::ProjLand, p.id, uint32_t(what), p.pos, {}, int(std::lround(std::max(0.0f, p.z) * 100.0f))});
+        projectiles_.erase(projectiles_.begin() + std::ptrdiff_t(i));
+    }
+}
+
+}  // namespace gorgo::game

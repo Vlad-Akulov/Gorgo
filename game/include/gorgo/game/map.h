@@ -74,6 +74,14 @@ public:
     // stopping dead. Never ends inside a blocked tile or outside the map.
     Vec2 move_and_slide(Vec2 from, Vec2 delta, float radius) const;
 
+    // The height of the ground at a point, in metres: 0 on grass, hills rise to a few metres and slope smoothly (the
+    // height of each tile corner is the mean of the WALKABLE tiles that meet there, so the foot of a mountain is at the
+    // level of the land beside it, and everything that stands on the ground follows it). The client builds the same surface.
+    float ground_height(Vec2 p) const;
+    float corner_height(int cx, int cy) const;
+    // How high the obstacle on a tile stands, in metres: 0 for open ground (and water, which you can throw across), a
+    // few metres for forest (a lob clears it), a great deal for mountains.
+    float blocker_height_tile(int tx, int ty) const;
     // Whether the tile stops sight lines and javelins: blocked terrain except
     // water (you can see and throw across a river).
     bool blocks_sight_tile(int tx, int ty) const;

@@ -45,7 +45,7 @@ inline constexpr size_t kUnitStateSize = 16;
 inline constexpr size_t kHeroStateSize = 32;
 inline constexpr size_t kBuildingStateSize = 16;
 inline constexpr size_t kNodeStateSize = 12;
-inline constexpr size_t kPlayerStateSize = 16;
+inline constexpr size_t kPlayerStateSize = 17;
 inline constexpr size_t kMatchStateSize = 16;
 inline constexpr size_t kMonsterStateSize = 16;
 inline constexpr size_t kAttackFxSize = 16;
@@ -127,6 +127,7 @@ struct PlayerState {
     uint8_t respawn_ds = 0;  // tenths of a second until respawn
     uint8_t standards = 0;   // Standards currently held
     uint8_t reserved[5] = {};
+    uint8_t goods = 0;       // a Spartan's carried goods (monster materials)
     void pack(std::span<uint8_t> out) const;
     static std::optional<PlayerState> unpack(std::span<const uint8_t> in);
 };

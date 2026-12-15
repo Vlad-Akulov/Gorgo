@@ -115,14 +115,18 @@ HeroStep hero_step(const GameMap& map, HeroBody& b, const HeroInput& in, float d
         b.dash_left -= dt;
         vel = forward * kBashSpeed;
     }
-    const bool grounded = b.z <= 0.0f && b.vz <= 0.0f;
+    // z is the height above sea level: the hero stands on the ground, which rises and falls under hills.
+    const bool grounded = b.z <= map.ground_height(b.pos) + 0.05f && b.vz <= 0.0f;
     if (grounded && (in.buttons & kBtnJump)) b.vz = kJumpSpeed;
-    if (!grounded || b.vz > 0) {
+    b.pos = map.move_and_slide(b.pos, vel * dt, kHeroRadius);
+    const float ground = map.ground_height(b.pos);
+    if (grounded && b.vz <= 0) {
+        b.z = ground, b.vz = 0;  // walking: follow the slope
+    } else {
         b.vz -= kGravity * dt;
         b.z += b.vz * dt;
-        if (b.z <= 0) b.z = 0, b.vz = 0;
+        if (b.z <= ground) b.z = ground, b.vz = 0;
     }
-    b.pos = map.move_and_slide(b.pos, vel * dt, kHeroRadius);
     if ((in.buttons & kBtnBash) && b.bash_cd <= 0) {
         b.bash_cd = kBashPeriod;
         b.dash_left = kBashTime;
@@ -347,7 +351,9 @@ void Sim::tick() {
     const float dt = float(1.0 / config_.tick_hz);
     ++tick_count_;
     for (auto& [id, h] : heroes_) tick_hero(h, dt);
+    tick_projectiles(dt);
     tick_units(dt);
+    tick_status(dt);
     tick_buildings(dt);
     tick_mines(dt);
     tick_trade(dt);
@@ -400,7 +406,7 @@ void Sim::tick_hero(Hero& h, float dt) {
             h.hp = hero_max_hp(h.owner);
             h.pos = map_->nearest_walkable(map_->start("sparta") + Vec2{2.0f * float(h.owner), 0});
             h.vel = {};
-            h.z = h.vz = 0;
+            h.z = in_maze(h.pos) ? 0.0f : map_->ground_height(h.pos), h.vz = 0;
             h.shield = kRespawnShield;
             emit({Event::Type::HeroRespawned, h.id, h.owner, h.pos, {}, 0});
         }
@@ -436,7 +442,13 @@ void Sim::tick_hero(Hero& h, float dt) {
 
     h.cry_cd = std::max(0.0f, h.cry_cd - dt);
     h.volley_cd = std::max(0.0f, h.volley_cd - dt);
-    if ((in.buttons & kBtnFire) && h.javelin_cd <= 0) fire_javelin(h);
+    const bool next_down = (in.buttons & kBtnNextWeapon) != 0;
+    if (next_down && !h.next_weapon_was_down) cycle_weapon(h);
+    h.next_weapon_was_down = next_down;
+    if ((in.buttons & kBtnFire) && h.javelin_cd <= 0) {
+        if (in_maze(h.pos)) fire_javelin(h);  // the Labyrinth keeps its own flat throw
+        else use_weapon(h);
+    }
     if ((in.buttons & kBtnCry) && h.cry_cd <= 0 && !in_maze(h.pos)) war_cry(h);
     if ((in.buttons & kBtnVolley) && h.volley_cd <= 0 && !in_maze(h.pos)) {
         h.volley_cd = config_.abilities.volley_cooldown_s;
@@ -477,6 +489,10 @@ void Sim::fire_javelin(Hero& h) {
 }
 
 void Sim::fire_javelin_dir(Hero& h, Vec2 dir, int damage_pct) {
+    if (!in_maze(h.pos)) {  // on the surface the volley's javelins are real projectiles too
+        launch_projectile(h, WeaponDef{}, std::atan2(dir.y, dir.x), damage_pct);
+        return;
+    }
     const float wall = map_->ray_distance(h.pos, dir, javelin_range(h.owner));
 
     struct Hit {
@@ -792,7 +808,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                     return;
                 }
             }
-            follow_path(u, s.speed * beat_speed * unit_speed_mult(u.owner) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f), dt);
+            follow_path(u, s.speed * beat_speed * unit_speed_mult(u.owner) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f) * (u.chill > 0 ? 0.5f : 1.0f), dt);
             // Progress is judged on net displacement over short windows: a unit shoving into a crowd moves
             // every tick and is pushed back every tick, so per-tick movement would look like progress.
             u.stall_clock += dt;
@@ -846,7 +862,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                 u.path_index = 0;
                 u.repath_in = 0.4f;
             }
-            follow_path(u, s.speed * beat_speed * unit_speed_mult(u.owner) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f), dt);
+            follow_path(u, s.speed * beat_speed * unit_speed_mult(u.owner) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f) * (u.chill > 0 ? 0.5f : 1.0f), dt);
             return;
         }
     }

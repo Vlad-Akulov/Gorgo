@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "gorgo/game/map.h"
+#include "gorgo/game/weapons.h"
 #include "gorgo/game/schema.h"
 #include "gorgo/game/gods.h"
 #include "gorgo/game/objectives.h"
@@ -39,6 +40,7 @@ inline constexpr uint8_t kBtnFire = 1, kBtnJump = 2, kBtnBash = 4, kBtnPlant = 8
 inline constexpr uint8_t kBtnUse = 16;
 inline constexpr uint8_t kBtnCry = 32;      // war cry (Q)
 inline constexpr uint8_t kBtnVolley = 64;   // javelin volley (R)
+inline constexpr uint8_t kBtnNextWeapon = 128;  // cycle to the next weapon you own (rising edge)
 
 // The Labyrinth is a second layer with its own tile map. A hero inside it keeps world positions shifted by
 // kMazeWorldX in x, so nothing on the surface (distance checks, fog, javelin rays) ever meets it, and every system
@@ -135,6 +137,9 @@ struct Event {
         WarCry,           // a hero shouted: pos, value = units stunned
         GodPower,         // a = Power id, b = the Gods' player, pos = where (targeted powers), value = units hit or beasts summoned
         ObjectiveDone,    // a beast was slain, the relic delivered or the riddle solved: a = its id, b = player, value = Drachma paid
+        ProjLaunch,       // a projectile left a hero: a = projectile id, b = weapon code, pos, dir = flat direction, value = pitch (0.1 deg + 900) << 16 | speed (dm/s)
+        ProjLand,         // it stopped: a = projectile id, b = what (0 ground, 1 terrain, 2 unit, 3 blocked by a shield, 4 building, 5 beast), pos, value = height in cm
+        Swing,            // a melee weapon swung: a = hero id, b = weapon code, pos, dir, value = reach in cm
     };
     Type type = Type::Fire;
     uint32_t a = 0, b = 0;
@@ -164,6 +169,7 @@ struct SimConfig {
     int kleos_goal = 180;
     int start_bronze = 100;
     TradeConfig trade;
+    uint32_t weapon_seed = 0;  // the match seed: picks the three weapons the shop sells
     ObjectiveConfig objectives;
     AbilityConfig abilities;
     GodConfig gods;
@@ -202,9 +208,25 @@ struct Unit {
     float cooldown = 0;
     float hurt = 0;
     float stun = 0;            // seconds left stunned by a war cry: no moving, no attacking
+    float burn = 0, burn_acc = 0;  // seconds of burning left, and damage not yet dealt
+    uint8_t burn_owner = 0;
+    float chill = 0;           // seconds left slowed to half speed
     float shield_broken = 0;   // shieldwall: seconds left with the shield knocked aside by a bash
     bool moving = false;
     int cargo = 0;             // goods a Trader carries
+};
+
+// A thrown weapon in flight: it has a position in the air, falls, and hits what it meets.
+struct Projectile {
+    uint32_t id = 0;
+    uint8_t owner = 0;
+    WeaponDef weapon;
+    Vec2 pos, vel;        // metres, m/s along the ground
+    float z = 0, vz = 0;  // height and vertical speed
+    int damage = 0;
+    float age = 0;
+    int pierced = 0;      // targets already passed through (Piercing)
+    std::vector<uint32_t> passed;
 };
 
 struct Hero {
@@ -222,6 +244,8 @@ struct Hero {
     int deaths = 0;    // this match, for the diminishing reward
     float javelin_cd = 0, bash_cd = 0, dash_left = 0, plant_cd = 0, hurt = 0;
     float cry_cd = 0, volley_cd = 0;  // ability cooldowns, seconds
+    uint8_t weapon = 0;               // 0 = javelin, 1..kWeaponOffers = the bought weapon of that shop slot
+    bool next_weapon_was_down = false;
     float since_hurt = 99.0f, regen_acc = 0;  // seconds since the last damage taken; health regained but not yet whole
     HeroInput input;           // the last input applied (held for buttons when none is waiting)
     std::deque<HeroInput> inputs;  // received, not yet applied: one is applied per tick
@@ -263,6 +287,7 @@ struct Player {
     int goods = 0;                      // monster materials the Spartan carries
     double drachma = 0;                 // Spartan money (shrines, kills), spent at the shop
     uint8_t upgrades[kItemSlots] = {};  // levels bought, indexed by Item
+    uint8_t weapons_owned = 0;          // bit n set: the shop's weapon in slot n is bought
     uint32_t hero = 0;  // Spartan players
     uint32_t entity = 0;  // id of the player's private state entity
     int standards = 0;
@@ -388,6 +413,8 @@ public:
     int effective_speed_pct(uint32_t hero_id) const { auto it = heroes_.find(hero_id); return it == heroes_.end() ? 100 : hero_speed_pct(it->second); }
     // ---- bounty beasts, the relic and the riddle (objectives.h, game/src/objectives.cpp)
     const std::map<uint32_t, Beast>& beasts() const { return beasts_; }
+    const std::vector<Projectile>& projectiles() const { return projectiles_; }
+    WeaponDef weapon_on_sale(int slot) const { return weapon_offer(config_.weapon_seed, slot); }
     const Relic& relic() const { return relic_; }
     const std::vector<Stone>& stones() const { return stones_; }
     int riddle_next() const { return riddle_next_; }  // the stone to step on next (1..3)
@@ -403,6 +430,16 @@ private:
     void spawn_hero(Player& p);
     void tick_hero(Hero& h, float dt);
     void fire_javelin(Hero& h);
+    // combat.cpp: projectiles, melee weapons and their effects
+    void use_weapon(Hero& h);
+    void launch_projectile(Hero& h, const WeaponDef& w, float yaw, int damage_pct);
+    void swing_weapon(Hero& h, const WeaponDef& w);
+    void tick_projectiles(float dt);
+    void tick_status(float dt);
+    void apply_weapon_hit(Unit& u, const WeaponDef& w, int damage, Vec2 dir, uint8_t owner, bool flat_front_block);
+    void splash(Vec2 at, float radius, int damage, const WeaponDef& w, uint8_t owner, uint32_t except);
+    void cycle_weapon(Hero& h);
+    WeaponDef hero_weapon(const Hero& h) const;
     void fire_javelin_dir(Hero& h, Vec2 dir, int damage_pct);
     void war_cry(Hero& h);
     bool drum_near(const Unit& u) const;
@@ -463,6 +500,8 @@ private:
     Port port_;
     std::vector<Event> events_;
     std::vector<BashRam> bashes_;
+    std::vector<Projectile> projectiles_;
+    uint32_t next_projectile_ = 1;
     int kleos_[5] = {0, 0, 0, 0, 0};
     uint32_t next_id_ = 1;
     uint8_t phase_ = kPhaseWaiting;
