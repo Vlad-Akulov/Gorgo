@@ -48,6 +48,7 @@ void GameServer::reset_match() {
     over_since_ = empty_since_ = -1;
     tick_clock_ = -1;
     ++matches_started_;
+    pocket_reset();
 }
 
 void GameServer::update(double now) {
@@ -127,6 +128,7 @@ void GameServer::on_join(uint16_t client, const Join& j) {
         w.map = config_.map_name;
         server_.send(client, kChannelReliable, encode(w));
         server_.set_send_rate(client, j.faction == Faction::Sparta ? 60.0 : 30.0);
+        pocket_welcome(client);
         if (sim_->phase() == kPhaseWaiting) sim_->begin_match();
         return;
     }
@@ -145,6 +147,8 @@ void GameServer::handle_messages(uint16_t client) {
             else server_.send(client, kChannelReliable, encode_denied(DenyReason::BadRequest));
         } else if (*kind == uint8_t(UpMessage::Command) && peer.player != kNone) {
             if (auto c = decode_command(m)) server_.send(client, kChannelReliable, encode_command_reply(sim_->command(peer.player, *c)));
+        } else if (*kind == uint8_t(UpMessage::PocketOrders) && peer.player != kNone) {
+            pocket_orders(client, m);
         }
     }
     for (int n = 0; n < 16 && server_.receive(client, kChannelInput, m); ++n) {
@@ -168,6 +172,7 @@ void GameServer::step() {
         for (uint8_t i = 0; i < seats_.size(); ++i)
             if (!seats_[i].human() && sim_->player(i)->bot) seats_[i].bot.think(*sim_, i);
     sim_->tick();
+    pocket_tick();
     for (Event& e : sim_->take_events()) tick_events_.push_back(e);
     publish();
     send_snapshots();

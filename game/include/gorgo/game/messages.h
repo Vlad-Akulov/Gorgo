@@ -23,8 +23,8 @@ inline constexpr uint32_t kProtocolId = 0x474F5247;  // "GORG"
 inline constexpr size_t kChannelReliable = 0, kChannelInput = 1, kChannelSnapshot = 2;
 std::vector<net::ChannelConfig> game_channels();
 
-enum class UpMessage : uint8_t { Join = 1, Command = 2, Input = 3 };
-enum class DownMessage : uint8_t { Welcome = 1, CommandReply = 2, Events = 3, Denied = 4 };
+enum class UpMessage : uint8_t { Join = 1, Command = 2, Input = 3, PocketOrders = 4 };
+enum class DownMessage : uint8_t { Welcome = 1, CommandReply = 2, Events = 3, Denied = 4, PocketArena = 5, PocketState = 6 };
 
 struct Join {
     Faction faction = Faction::Sparta;

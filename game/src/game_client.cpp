@@ -26,6 +26,8 @@ void GameClient::reset_for_new_connection() {
     reader_ = std::make_unique<net::ReplicationReader>(schema_);
     welcome_.reset();
     denied_.reset();
+    pocket_arena_.reset();
+    pocket_states_.clear();
     world_ = {};
     joined_sent_ = false;
     recent_inputs_.clear();
@@ -87,6 +89,13 @@ void GameClient::on_reliable(const std::vector<uint8_t>& m) {
         case DownMessage::Denied:
             denied_ = decode_denied(m);
             break;
+        case DownMessage::PocketArena:
+            if (auto a = decode_pocket_arena(m)) pocket_arena_ = std::move(*a);
+            break;
+        case DownMessage::PocketState:
+            // Only meaningful once the arena is known; a backlog is bounded.
+            if (auto st = decode_pocket_state(m); st && pocket_arena_ && pocket_states_.size() < 64) pocket_states_.push_back(std::move(*st));
+            break;
     }
 }
 
@@ -129,6 +138,16 @@ void GameClient::set_input(HeroInput input) {
 
 void GameClient::send_command(const Command& c) {
     if (client_.connected() && welcome_) client_.send(kChannelReliable, encode_command(c));
+}
+
+void GameClient::send_pocket_orders(const PocketOrdersMsg& m) {
+    if (client_.connected() && welcome_) client_.send(kChannelReliable, encode(m));
+}
+
+std::vector<PocketStateMsg> GameClient::take_pocket_states() {
+    std::vector<PocketStateMsg> out;
+    out.swap(pocket_states_);
+    return out;
 }
 
 std::vector<Event> GameClient::take_events() {

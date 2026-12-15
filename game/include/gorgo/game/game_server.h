@@ -25,6 +25,8 @@
 
 namespace gorgo::game {
 
+class PocketHost;
+
 struct GameServerConfig {
     SimConfig sim;
     std::string map_name = "proto0";
@@ -35,6 +37,7 @@ struct GameServerConfig {
     bool bots_fill_seats = true;
     float spartan_view_m = 120.0f;
     float theban_view_m = 45.0f;
+    bool pocket_demo = false;             // host one Argo pocket (docs/pocket.md); see pocket_server.cpp
 };
 
 class GameServer {
@@ -75,6 +78,11 @@ private:
     };
 
     void reset_match();
+    // Argo pocket hosting, all in pocket_server.cpp.
+    void pocket_reset();
+    void pocket_welcome(uint16_t client);
+    void pocket_tick();
+    void pocket_orders(uint16_t client, const std::vector<uint8_t>& m);
     void handle_net_events();
     void handle_messages(uint16_t client);
     void on_join(uint16_t client, const Join& j);
@@ -107,6 +115,9 @@ private:
     std::vector<Event> tick_events_;
     double now_ = 0, tick_clock_ = -1, over_since_ = -1, empty_since_ = -1;
     uint64_t matches_started_ = 0;
+    std::shared_ptr<PocketHost> pocket_;
+    uint32_t pocket_ticks_ = 0;
+    bool pocket_dirty_ = false;
 };
 
 }  // namespace gorgo::game
