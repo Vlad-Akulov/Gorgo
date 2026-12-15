@@ -104,15 +104,18 @@ std::vector<int16_t> distance_field(const Pocket& p, C goal) {
 
 // ---- strategies -----------------------------------------------------------------------------
 
-enum class Argo { Rusher, OverwatchTurtle, CoverAdvance, FocusFire, Split, Idle, SpamInvalid, kCount };
-enum class Intr { Sprint, Camp, Snipe, CoverHug, InOut, Swarm, Still, Degenerate, kCount };
+enum class Argo { Rusher, OverwatchTurtle, CoverAdvance, FocusFire, Split, Idle, SpamInvalid, Wanderer, kCount };
+enum class Intr { Sprint, Camp, Snipe, CoverHug, InOut, Swarm, Still, Loiter, Degenerate, kCount };
 constexpr size_t kArgo = static_cast<size_t>(Argo::kCount), kIntr = static_cast<size_t>(Intr::kCount);
-const char* const kArgoName[] = {"rusher", "ow-turtle", "cover-adv", "focus-fire", "split", "idle", "spam-invalid"};
-const char* const kIntrName[] = {"sprint", "camp", "snipe", "cover-hug", "in-out", "swarm", "still", "degenerate"};
+const char* const kArgoName[] = {"rusher", "ow-turtle", "cover-adv", "focus-fire", "split", "idle", "spam-invalid", "wanderer"};
+const char* const kIntrName[] = {"sprint", "camp", "snipe", "cover-hug", "in-out", "swarm", "still", "loiter", "degenerate"};
 
-// Intruder combat (guess): 6 damage every 10 ticks (0.5 s) at 60% to the nearest Argo unit in
-// range 12 cells with sight. Walking speed 30 cm/tick = 6 m/s at 20 Hz.
-constexpr int kShotCooldown = 10, kShotDamage = 6, kShotPct = 60, kWalkCmPerTick = 30, kShotRange = 12;
+// Intruder combat (guess): a javelin-like 30 damage every 11 ticks (0.55 s) at 60% to the nearest Argo
+// unit in range 12 cells with sight. Intruders have 100 hp (the hero's) and die when the Argo's
+// reported hits (after the damage cap) bring them to 0; a dead intruder is out of the world for
+// kRespawnTicks (5 s, as a hero) and then returns at its entry point. Walking speed 30 cm/tick = 6 m/s at 20 Hz.
+constexpr int kShotCooldown = 11, kShotDamage = 30, kShotPct = 60, kWalkCmPerTick = 30, kShotRange = 12;
+constexpr int kIntruderHp = 100, kRespawnTicks = 100;
 constexpr uint32_t kPlanAt = 100;  // Argo plans this many ticks into the open window (guess)
 
 // ---- reporting -------------------------------------------------------------------------------
@@ -128,7 +131,7 @@ struct Coverage {
 struct Stat {
     int games = 0, won = 0, wiped = 0, expired = 0;
     uint64_t ticks_closed = 0;
-    long argo_damage = 0, intruder_damage = 0, argo_hits = 0, capped_hits = 0;
+    long argo_damage = 0, intruder_damage = 0, argo_hits = 0, capped_hits = 0, intruder_deaths = 0;
 };
 
 struct Report {
@@ -173,6 +176,9 @@ struct Actor {
     int64_t home_x = 0, home_y = 0;  // outside the disc
     bool shoots = true;
     int cd = 0;
+    int hp = kIntruderHp;
+    int respawn_in = 0;  // > 0 while dead
+    bool dead() const { return respawn_in > 0; }
 };
 
 class Game {
@@ -199,7 +205,7 @@ private:
     std::map<std::pair<uint64_t, uint16_t>, int32_t> dealt_;  // (round, target) -> damage reported
     C snipe_spot_, hug_spot_;
     uint64_t t_ = 0;  // ticks played
-    long argo_dmg_ = 0, intr_dmg_ = 0, hits_ = 0, capped_ = 0;
+    long argo_dmg_ = 0, intr_dmg_ = 0, hits_ = 0, capped_ = 0, deaths_ = 0;
     int spam_round_ = 0;
 
     Pocket& pocket() { return mission_->pocket(); }
@@ -207,6 +213,7 @@ private:
     C objective() { return {mission_->arena().objective_x, mission_->arena().objective_y}; }
     C unit_cell(size_t i) { return {pocket().units()[i].cx, pocket().units()[i].cy}; }
     void fail(const std::string& what) { rep_.fail(tag_ + ": " + what); }
+    void apply_hits(const StepEvents& ev);
 
     const std::vector<int16_t>& field(C goal) {
         auto it = fields_.find(idx(goal));
@@ -283,6 +290,11 @@ void Game::setup_actors() {
         }
     hug_spot_ = nearest_cover(obj, N, obj).value_or(C{obj.x + 4, obj.y});
     switch (intr_) {
+        case Intr::Loiter: {  // unarmed, stands on the objective: contests the hold without fighting
+            Actor a = outside(1, false);
+            actors_.push_back(a);
+            break;
+        }
         case Intr::Sprint: case Intr::Camp: case Intr::Snipe: case Intr::CoverHug: case Intr::InOut:
             actors_.push_back(outside(1, true));
             break;
@@ -301,6 +313,7 @@ void Game::setup_actors() {
             a.id = 1;
             a.shoots = false;
             centre_of(cfg(), c, a.x, a.y);
+            a.home_x = a.x, a.home_y = a.y;
             actors_.push_back(a);
             break;
         }
@@ -366,6 +379,10 @@ void Game::move_intruders() {
         return;
     }
     for (Actor& a : actors_) {
+        if (a.dead()) {
+            if (--a.respawn_in == 0) a.hp = kIntruderHp, a.x = a.home_x, a.y = a.home_y;
+            continue;
+        }
         const auto me = cell_of_actor(a);
         switch (intr_) {
             case Intr::Sprint: case Intr::Swarm: {
@@ -373,7 +390,7 @@ void Game::move_intruders() {
                 if (auto u = nearest_alive_unit(from); u && !(me && cheb(*me, *u) <= 3)) walk_to_cell(a, *u, speed);
                 break;
             }
-            case Intr::Camp: walk_to_cell(a, {obj.x + 2, obj.y}, speed); break;
+            case Intr::Camp: case Intr::Loiter: walk_to_cell(a, {obj.x + 2, obj.y}, speed); break;
             case Intr::Snipe: walk_to_cell(a, snipe_spot_, speed); break;
             case Intr::CoverHug: {
                 if (t_ % 120 == 0)  // hop to the cover cell nearest the Argo
@@ -392,9 +409,20 @@ void Game::move_intruders() {
     }
 }
 
+// Real-time players are not the pocket's to kill, so the harness applies what the pocket reports.
+void Game::apply_hits(const StepEvents& ev) {
+    if (intr_ == Intr::Degenerate) return;  // its ids are nonsense on purpose
+    for (const Hit& h : ev.hits)
+        for (Actor& a : actors_) {
+            if (a.id != h.target || a.dead()) continue;
+            a.hp -= h.damage;
+            if (a.hp <= 0) a.respawn_in = kRespawnTicks, ++deaths_;
+        }
+}
+
 void Game::intruders_shoot() {
     for (Actor& a : actors_) {
-        if (!a.shoots) continue;
+        if (!a.shoots || a.dead()) continue;
         const auto me = cell_of_actor(a);
         if (!me || !pocket().inside(clamp32(a.x), clamp32(a.y))) continue;
         if (--a.cd > 0) continue;
@@ -494,6 +522,15 @@ void Game::plan_argo() {
                 break;
             }
             case Argo::Split: send(u, u < 2 ? rush(u, vis) : turtle(u, vis)); break;
+            case Argo::Wanderer: {  // takes the objective, then walks back to the landing zone once a turn has been held
+                if (mission_->turns_held() > 0) {
+                    const auto& st = mission_->arena().starts[u];
+                    send(u, {mv({st.first, st.second})});
+                } else {
+                    send(u, rush(u, vis));
+                }
+                break;
+            }
             case Argo::Idle: break;
             case Argo::SpamInvalid: {
                 // Every submit error in turn, on every unit; every third round also a real advance.
@@ -638,6 +675,7 @@ GameResult Game::play(Stat* stat) {
         Before b{p.tick(), p.status(), mission_->turns_held(), {p.units().begin(), p.units().end()}, {}, now.phase};
         for (size_t i = 0; i < p.units().size(); ++i) b.armed.push_back(p.unit_armed(i));
         const StepEvents ev = mission_->step(out_);
+        apply_hits(ev);
         check(ev, b);
         fold(p.state_hash());
         fold(ev.hits.size() * 1000003 + mission_->turns_held());
@@ -680,6 +718,7 @@ GameResult Game::play(Stat* stat) {
         stat->ticks_closed += res.ticks;
         stat->argo_damage += argo_dmg_;
         stat->intruder_damage += intr_dmg_;
+        stat->intruder_deaths += deaths_;
         stat->argo_hits += hits_;
         stat->capped_hits += capped_;
     }
@@ -910,6 +949,12 @@ int main(int argc, char** argv) {
             const double n = s.games ? s.games : 1;
             std::printf("%3.0f/%3.0f/%3.0f %4.0f  ", 100 * s.won / n, 100 * s.wiped / n, 100 * s.expired / n, static_cast<double>(s.ticks_closed) / n);
         }
+        std::printf("\n");
+    }
+    std::printf("\nIntruder deaths per game (the Argo killing real-time players)\n");
+    for (size_t a = 0; a < kArgo; ++a) {
+        std::printf("%-13s", kArgoName[a]);
+        for (size_t i = 0; i < kIntr; ++i) std::printf("%-17.2f", static_cast<double>(rep.stats[a][i].intruder_deaths) / (rep.stats[a][i].games ? rep.stats[a][i].games : 1));
         std::printf("\n");
     }
     std::printf("\nDamage per game (Argo dealt / intruders dealt to Argo), capped hits per game\n");

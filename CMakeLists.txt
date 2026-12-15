@@ -9,4 +9,7 @@ add_subdirectory(game)
 add_subdirectory(world/labyrinth)
 add_subdirectory(world/wander)
 add_subdirectory(world/pocket)
-add_subdirectory(playtest)
+# Bot playtests use GCC/Clang extensions; they are developer tools, not shipped.
+if(NOT MSVC)
+    add_subdirectory(playtest)
+endif()
