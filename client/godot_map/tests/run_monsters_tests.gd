@@ -539,5 +539,66 @@ func _initialize() -> void:
 	var sc2: MonsterActor = am.entries["scylla"]["actor"]
 	check(sc2.anim.state == MonsterAnim.State.IDLE, "animated: an anchored monster idles")
 	anode.free()
+	# lair wander (position-only mobile monsters) and the other maps
+	var lw := LairWander.make(Vector2(100, 100), 20.0, 2.0, 40, 12345)
+	var lw2 := LairWander.make(Vector2(100, 100), 20.0, 2.0, 40, 12345)
+	var lw3 := LairWander.make(Vector2(100, 100), 20.0, 2.0, 40, 999)
+	var linside := true
+	var lmoved := 0.0
+	var lsame := true
+	var ldiffers := false
+	var llast := Vector2(100, 100)
+	for t in range(0, 6000, 7):
+		var la: Dictionary = lw.sample(t)
+		var lb: Dictionary = lw2.sample(t)
+		if (la["pos"] as Vector2).distance_to(Vector2(100, 100)) > 20.001: linside = false
+		if la["pos"] != lb["pos"]: lsame = false
+		if la["pos"] != lw3.sample(t)["pos"]: ldiffers = true
+		lmoved += (la["pos"] as Vector2).distance_to(llast)
+		llast = la["pos"]
+	check(linside, "lair: stays within the wander radius")
+	check(lsame and ldiffers, "lair: pure function of (seed, tick); another seed differs")
+	check(lmoved > 100.0, "lair: actually roams (%.0f m over 300 s)" % lmoved)
+	check(lw.sample(10)["pos"] == lw2.sample(10)["pos"] and lw.sample(5000)["pos"] == lw2.sample(5000)["pos"], "lair: sampling backwards restarts cleanly")
+	var no_sea := LairWander.make(Vector2(0, 0), 50.0, 2.0, 0, 7, func(p: Vector2) -> bool: return p.x < 10.0)
+	var ok_valid := true
+	for t in range(0, 4000, 11):
+		if (no_sea.sample(t)["pos"] as Vector2).x >= 10.0: ok_valid = false
+	check(ok_valid, "lair: never leaves valid ground")
+	for mp in ["troy_proto", "arcadia_proto", "archipelago_proto"]:
+		var mm := MapData.load_file(repo.path_join("maps/%s/map.json" % mp))
+		check(mm.ok(), "%s loads" % mp)
+		var tb := MonstersBuilder.new()
+		tb.animated = true
+		tb.manual_step = true
+		var tn := tb.build(mm, repo.path_join("assets"), 0)
+		check(tb.missing.is_empty(), "%s: every monster has a model (%s)" % [mp, str(tb.missing)])
+		var roam := 0
+		var lairs := 0
+		for id in tb.entries:
+			var en: Dictionary = tb.entries[id]
+			if en["route"] != null: roam += 1
+			if en["lair"] != null: lairs += 1
+		check(roam + lairs > 0, "%s: %d routed and %d lair roamers" % [mp, roam, lairs])
+		for t in range(1, 401):
+			tb.update(t)
+			tb.advance(0.05)
+		for id in tb.entries:
+			var en2: Dictionary = tb.entries[id]
+			if en2["lair"] == null:
+				continue
+			var l: LairWander = en2["lair"]
+			var worst := 0.0
+			for t in range(0, 20000, 53):
+				worst = maxf(worst, (l.sample(t)["pos"] as Vector2).distance_to(l.center))
+			check(worst <= l.radius_m + 0.01, "%s/%s: lair roam stays within %.0f m of its lair" % [mp, id, l.radius_m])
+			var sea: bool = en2["layer"] == "sea"
+			var grounded := true
+			for t in range(0, 20000, 97):
+				var q: Vector2 = l.sample(t)["pos"]
+				var tile := mm.world_to_tile(q)
+				if mm.is_sea_id(mm.terrain_id_at(tile)) != sea: grounded = false
+			check(grounded, "%s/%s: stays on %s tiles" % [mp, id, "sea" if sea else "land"])
+		tn.free()
 	print("RESULT: ", "PASS" if failures == 0 else "%d FAILED" % failures)
 	quit(failures)

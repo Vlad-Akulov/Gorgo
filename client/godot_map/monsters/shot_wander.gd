@@ -28,7 +28,7 @@ func _initialize() -> void:
 	var ids: PackedStringArray = (args[2] as String).split(",") if args.size() > 2 and args[2] != "" else PackedStringArray()
 	if ids.is_empty():
 		for id in mb.entries:
-			if mb.entries[id]["route"] != null:
+			if mb.entries[id]["route"] != null or mb.entries[id]["lair"] != null:
 				ids.append(id)
 	var shots := int(args[3]) if args.size() > 3 else 6
 	var gap_s := float(args[4]) if args.size() > 4 else 6.0
