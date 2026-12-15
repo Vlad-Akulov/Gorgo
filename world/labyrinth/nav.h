@@ -66,17 +66,17 @@ struct Intruder {
 };
 
 struct MinotaurConfig {
-    uint32_t patrol_cm_per_tick = 18;   // 3.6 m/s at 20 Hz
+    uint32_t patrol_cm_per_tick = 22;   // 3.6 m/s at 20 Hz
     uint32_t track_cm_per_tick = 28;
     uint32_t charge_cm_per_tick = 60;
-    int sight_cells = 12;               // straight open corridor
-    int hear_quiet_cells = 6;           // path distance
+    int sight_cells = 14;               // straight open corridor
+    int hear_quiet_cells = 10;           // path distance
     int hear_loud_cells = 13;
     uint32_t track_memory_ticks = 240;  // keep hunting a noise this long
     uint32_t stun_ticks = 30;           // after charging into a wall
     uint32_t feed_ticks = 40;           // pause after catching someone
     uint32_t melee_cm = 130;
-    int patrol_max_depth = 60;          // patrol targets within this many steps of the chamber
+    int patrol_max_depth = 40;          // patrol targets within this many steps of the chamber
 };
 
 // The config at escalation `level` (0..kMaxLevel): each level is 10% faster,

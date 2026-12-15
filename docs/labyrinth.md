@@ -222,6 +222,11 @@ entrance), patrol 3.6 m/s, track 5.6 m/s, charge 12 m/s, sees 12 cells, hears 6 
 for 12 s, recovers faster. Sprinters now get through about 72% at level 0 and 55% at level 5; sneakers 80%, groups 97%.
 Still open: idle at an entrance stays mostly safe (5% caught), and the groups finding is about the scripted strategies.
 
+**Second pass.** Patrol 4.4 m/s (22 cm/tick), sees 14 cells, hears 10 (quiet), patrol range 40 steps. Idle caught 5% -> 15%,
+group goal 97% -> 87%, sprinters at level 5 55% -> 42% but level 0 72% -> 82% (guess: acceptable, escalation is the lever).
+Idling stays a mostly safe wait; closing that fully needs the Minotaur to sweep entrances, which made sprinters win more
+last time, so it was not repeated. The rule tests pin their own sight and hearing.
+
 ### Hosting it in the game server (interface for the prototype thread)
 
 ```cpp

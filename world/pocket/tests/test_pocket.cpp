@@ -19,6 +19,7 @@ static Config base_cfg() {
     c.hit_pct = 100;
     // The rule tests below assume these numbers; the shipped defaults are tuned separately (docs/pocket.md).
     c.ap_per_turn = 6;
+    c.damage = 25;
     c.unit_hp = 100;
     c.cover_damage_cut_pct = 25;
     c.max_damage_per_target_per_round = 50;

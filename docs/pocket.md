@@ -32,7 +32,7 @@ ticks), repeating until the mission ends. **(guess: all timings)**
 
 ## Action points
 
-Each living Argo unit (150 HP **(guess, playtest)**) gets **8 AP** at the start of every turn **(guess)**. A move
+Each living Argo unit (400 HP **(guess, playtest)**) gets **8 AP** at the start of every turn **(guess)**. A move
 costs 1 AP per cell and takes 5 ticks per cell (8 m/s, a runner's pace). An
 attack costs 2 AP and takes 10 ticks. A move too long for the AP left goes as far as the AP allow. Other orders that are
 impossible when their turn comes (no path, no AP, target gone, out of range, no line
@@ -83,7 +83,7 @@ guaranteed hit. The per-target damage cap applies, so overwatch cannot stack pas
 ## Tuning (2026-12-15, `playtest_pocket`)
 
 The first harness run had the real-time side wiping the Argo in 97% of games against a sprinter and 100% against a swarm,
-and the cap swallowing 48% of Argo hits. Changes: unit HP 100 to 150, AP 6 to 8, cap 50 to 70, an attack on a target already
+and the cap swallowing 48% of Argo hits. Changes: unit HP 100 to 150 (now 400, see below), AP 6 to 8, cap 50 to 70 (now 120), an attack on a target already
 at the cap is skipped for free (wasted hits fell to about a third), cover cut 25% to 40%, turn slow 60% to 50%. Now the best
 Argo strategy (`cover-adv`) beats a sprinter in about 80% of games and a cover-hugger in over 90%, while four shooters and a
 stationary camper still beat it (the harness does not kill intruders, so the Argo cannot dislodge a camper there). No Argo
@@ -144,3 +144,11 @@ float k = pocket->intruder_speed_pct() / 100.f;   // apply to players with `insi
 - No unit abilities beyond move, attack and overwatch.
 - Intruders hitting Argo units is the server's job through `damage_unit`.
 - Which sites on the map spawn missions, and when.
+
+**Second pass (killable intruders, 100 hp, 5 s respawn).** At 30-damage shots the Argo was wiped by sprint, camp and
+cover-hug 67-100%. Now: unit HP 400, Argo damage 40, cap 120 per target per round, cover cut 60%, intruder shot and Argo
+javelin hit 20 (guess: armour). Good Argo strategies (cover-advance) now win about 87% vs sprint, 60% vs camp, 97% vs cover-hug;
+rusher 50/83/57. Swarm (4 intruders at once) still wipes the Argo 100% at any numbers tried, up to 700 HP: the bot strategies
+deal almost no damage to a swarm. Not fixed **(guess: a 4-player rush should usually beat 4 Argo units, but 0% means the
+Argo needs a mechanic against groups, e.g. a smaller intruder count, or smarter bots)**. Raising the HP mattered more than
+the cap or the turn length; a longer turn with a shorter window made things worse (intruders won everything).

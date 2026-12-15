@@ -47,7 +47,7 @@ balance.
 
 ## Findings from the first run (2026-12-15, main at 55ffe43)
 
-Follow-up: findings 1 and 2 (overflows) are fixed, with regression tests that fail under UBSan without the fix, and `--extreme`
+Follow-up: findings 1 and 2 (overflows) are fixed (the harness no longer prints them without `--extreme`; 100 `--extreme` seeds run clean under UBSan), with regression tests that fail under UBSan without the fix, and `--extreme`
 now runs clean. Findings 8 and 9 were tuned, see "Tuning" in `docs/pocket.md` and `docs/labyrinth.md`.
 
 Bugs:

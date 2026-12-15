@@ -700,9 +700,6 @@ int main(int argc, char** argv) {
         g_report.finding(fmt("%d of %d entrances sit deeper than patrol_max_depth (%d), so the Minotaur never patrols near them and only hears intruders there", far_entrances, entrances_total, cfg.patrol_max_depth));
     if (stun_bad)
         g_report.finding(fmt("%d of %d feed pauses differ from the configured feed_ticks by more than 2 ticks", stun_bad, stun_total));
-    if (!g_extreme)
-        g_report.finding("Minotaur::step() overflows int32 (nav.cpp:301, `in.x_cm - s_.x`) for intruder coordinates near INT32_MIN/MAX: signed-overflow UB, "
-                         "found by `--extreme` under UBSan. Harmless only while the server clamps positions; worth widening to int64 or clamping.");
 
     std::printf("\n== FINDINGS ==\n");
     if (g_report.findings.empty()) std::printf("(none)\n");

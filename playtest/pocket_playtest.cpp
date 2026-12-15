@@ -115,7 +115,7 @@ const char* const kIntrName[] = {"sprint", "camp", "snipe", "cover-hug", "in-out
 // reported hits (after the damage cap) bring them to 0; a dead intruder is out of the world for
 // kRespawnTicks (5 s, as a hero) and then returns at its entry point. Walking speed 30 cm/tick = 6 m/s at 20 Hz.
 constexpr int kShotCooldown = 11, kShotPct = 60, kWalkCmPerTick = 30, kShotRange = 12;
-int g_shot_damage = 30;  // --shot-damage N (the old harness used 6)
+int g_shot_damage = 20;  // --shot-damage N (the old harness used 6)
 constexpr int kIntruderHp = 100, kRespawnTicks = 100;
 constexpr uint32_t kPlanAt = 100;  // Argo plans this many ticks into the open window (guess)
 
@@ -1040,9 +1040,6 @@ int main(int argc, char** argv) {
     const double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
     std::printf("\nFailures: %d (determinism %d)\n", rep.failures, determinism_failures);
     for (const std::string& m : rep.messages) std::printf("  FAIL %s\n", m.c_str());
-    if (!g_extreme)
-        findings.push_back("Pocket::inside() (pocket.cpp:84) overflows int64 for intruders near INT32_MIN/MAX (UBSan aborts: `playtest_pocket --extreme`). "
-                           "Harmless only while the server clamps positions; compute with __int128 or clamp.");
     std::printf("\nFINDINGS\n");
     if (findings.empty()) std::printf("  none\n");
     for (const std::string& f : findings) std::printf("  - %s\n", f.c_str());
