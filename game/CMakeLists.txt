@@ -66,7 +66,7 @@ if(GORGO_NET_TESTS)
         tests/test_pocket_game.cpp
     )
     target_include_directories(gorgo_game_tests PRIVATE ${CMAKE_SOURCE_DIR}/net/tests)
-    target_compile_definitions(gorgo_game_tests PRIVATE GORGO_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/tests/data")
+    target_compile_definitions(gorgo_game_tests PRIVATE GORGO_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/tests/data" GORGO_MAPS_DIR="${CMAKE_SOURCE_DIR}/maps")
     target_link_libraries(gorgo_game_tests PRIVATE gorgo_game gorgo_bridge_json)
     add_test(NAME gorgo_game_tests COMMAND gorgo_game_tests)
 endif()

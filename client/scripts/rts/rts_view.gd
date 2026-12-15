@@ -99,7 +99,7 @@ func setup(p_map_name: String = "") -> void:
 
 	_load_map(p_map_name if p_map_name != "" else "proto0")
 	_build_fog()
-	if net and net.has_meta("args") and (net.get_meta("args").has("script-rts") or net.get_meta("args").has("script-live")):
+	if net and net.has_meta("args") and (net.get_meta("args").has("script-rts") or net.get_meta("args").has("script-live") or net.get_meta("args").has("script-pop")):
 		driver = load("res://scripts/rts/rts_driver.gd").new()
 		driver.view = self
 		add_child(driver)

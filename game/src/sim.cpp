@@ -15,7 +15,7 @@ constexpr float kJumpSpeed = 7.5f;
 constexpr float kGravity = 22.0f;
 constexpr float kRespawnSeconds = 5.0f;
 constexpr float kJavelinRange = 45.0f;
-constexpr int kJavelinDamage = 30;
+constexpr int kJavelinDamage = 33;
 constexpr float kBashPeriod = 2.5f;
 constexpr float kBashTime = 0.18f;
 constexpr float kBashSpeed = 22.0f;
@@ -34,6 +34,14 @@ constexpr size_t kMaxPlayers = 8;
 constexpr float kAggroIdle = 30.0f;
 constexpr float kAggroAttackMove = 20.0f;
 constexpr float kLeash = 60.0f;
+// A Move/AttackMove ends when the unit is this close to its goal, or when it has been unable to make
+// progress for kStallTime seconds while within kCrowdArrive of it (a crowd fills the destination, so
+// the rear units can never get within kArriveRadius), or for kGiveUpTime seconds anywhere else.
+constexpr float kArriveRadius = 1.5f;
+constexpr float kCrowdArrive = 10.0f;
+constexpr float kStallTime = 1.2f;
+constexpr float kStallWindow = 0.4f;
+constexpr float kGiveUpTime = 4.0f;
 constexpr float kBaseBronzePerSecond = 3.0f;
 constexpr float kBronzePerMine = 1.5f;
 constexpr float kMineRadius = 8.0f;        // who is "at" a mine
@@ -269,7 +277,11 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
             u->order = Unit::Order::Idle;
         } else {
             u->order = c.type == Command::Type::Move ? Unit::Order::Move : Unit::Order::AttackMove;
-            u->goal = target;
+            // A goal inside a wall, water or off the map would never be reached: aim at the nearest ground.
+            u->goal = map_->nearest_walkable(target);
+            u->stall = 0;
+            u->stall_clock = 0;
+            u->stall_ref = u->pos;
             u->repath_in = 0;
         }
         ++applied;
@@ -295,6 +307,17 @@ void Sim::tick() {
 }
 
 void Sim::add_kleos(Faction f, int amount) { kleos_[size_t(f)] += amount; }
+
+uint32_t Sim::spawn_unit_for_tests(uint8_t owner, UnitKind kind, Vec2 pos) {
+    Unit u;
+    u.id = new_id();
+    u.kind = kind;
+    u.owner = owner;
+    u.pos = map_->nearest_walkable(pos);
+    u.hp = stats_of(kind).hp;
+    units_[u.id] = u;
+    return u.id;
+}
 
 void Sim::damage_hero_for_tests(uint32_t hero_id, int amount) {
     if (auto it = heroes_.find(hero_id); it != heroes_.end()) damage_hero(it->second, amount);
@@ -595,8 +618,13 @@ void Sim::tick_unit(Unit& u, float dt) {
             return;
         case Unit::Order::Move:
         case Unit::Order::AttackMove: {
-            if (u.path_index >= u.path.size() && distance(u.pos, u.goal) > 1.0f) {
-                if (u.repath_in > 0) return;
+            const float to_goal = distance(u.pos, u.goal);
+            if (to_goal <= kArriveRadius) {
+                u.order = Unit::Order::Idle;
+                u.path.clear();
+                return;
+            }
+            if (u.path_index >= u.path.size() && u.repath_in <= 0) {
                 u.path = map_->find_path(u.pos, u.goal);
                 u.path_index = 0;
                 u.repath_in = 0.5f;
@@ -606,7 +634,20 @@ void Sim::tick_unit(Unit& u, float dt) {
                 }
             }
             follow_path(u, s.speed, dt);
-            if (u.path_index >= u.path.size() && distance(u.pos, u.goal) <= 1.5f) u.order = Unit::Order::Idle;
+            // Progress is judged on net displacement over short windows: a unit shoving into a crowd moves
+            // every tick and is pushed back every tick, so per-tick movement would look like progress.
+            u.stall_clock += dt;
+            if (u.stall_clock >= kStallWindow) {
+                if (distance(u.pos, u.stall_ref) < 0.25f * s.speed * u.stall_clock) u.stall += u.stall_clock;
+                else u.stall = 0;
+                u.stall_clock = 0;
+                u.stall_ref = u.pos;
+            }
+            if (u.stall >= kGiveUpTime || (u.stall >= kStallTime && distance(u.pos, u.goal) <= kCrowdArrive)) {
+                u.order = Unit::Order::Idle;
+                u.path.clear();
+                u.stall = 0;
+            }
             return;
         }
         case Unit::Order::Attack: {
@@ -624,6 +665,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                 u.path.clear();
                 u.order = u.resume_attack_move ? Unit::Order::AttackMove : Unit::Order::Idle;
                 u.repath_in = 0;
+                u.stall = 0;
                 return;
             }
             const float edge = distance(u.pos, tpos) - tradius - s.radius;

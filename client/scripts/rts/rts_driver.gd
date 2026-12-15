@@ -18,6 +18,9 @@ func _ready() -> void:
 	if args.has("script-live"):
 		set_process(false)
 		_live.call_deferred()
+	elif args.has("script-pop"):
+		set_process(false)
+		_pop_live.call_deferred()
 
 func _now() -> float:
 	return Time.get_ticks_msec() / 1000.0 - t0
@@ -369,3 +372,61 @@ func _mine_owner(id: int) -> int:
 
 func _mine_state(id: int) -> String:
 	return "owner=%d prog=%d" % [_mine_owner(id), _mine_prog(id)]
+
+
+# ---- live population-cap check: sow with the real buttons until the server refuses ----------------
+# Run with: -- --view=rts --faction=2 --script-pop --shot-prefix=PATH --listen-port=N --bridge-port=M
+# against a server whose cap is small (a scratch build) or with plenty of Bronze.
+
+func _pop_live() -> void:
+	_toast_logger()
+	if not await _until(func(): return view.own_fields().size() > 0 and not view.me().is_empty(), 60.0):
+		print("POP FAIL: no world from the server")
+		get_tree().quit()
+		return
+	await get_tree().create_timer(1.0).timeout
+	var me0: Dictionary = view.me()
+	print("POP start: pop ", me0.get("pop"), "/", me0.get("pop_cap"), " bronze ", me0.get("bronze"), " hud '", view.hud.pop_label.text, "'")
+	await _shot("1_start")
+	var results: Array = []
+	view.net.command_result.connect(func(r): results.append(str(r.get("result", r))))
+	var seen_disabled := false
+	var tracked := 0
+	var mismatches := 0
+	for i in 80:
+		var kind := 1
+		_click(view.hud.sow_buttons[kind].get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
+		await get_tree().create_timer(0.6).timeout
+		var me: Dictionary = view.me()
+		var want := "Pop  %d/%d" % [int(me.get("pop", 0)), int(me.get("pop_cap", 0))]
+		var ok: bool = view.hud.pop_label.text == want
+		if not ok:
+			mismatches += 1
+		tracked += 1
+		var dis: bool = int(me.get("pop_cap", 0)) > 0 and int(me.get("pop", 0)) >= int(me.get("pop_cap", 0)) and view.hud.sow_buttons[1].disabled
+		print("POP click %d: server pop %s/%s hud '%s' (%s) runner button disabled=%s bronze=%s" % [i, me.get("pop"), me.get("pop_cap"), view.hud.pop_label.text, "match" if ok else "MISMATCH", dis, me.get("bronze")])
+		if dis and not seen_disabled:
+			seen_disabled = true
+			await _shot("2_cap_reached")
+		if seen_disabled:
+			break
+	# the hotkey still sends nothing and shows the toast at the cap; also force a raw sow to see the server refuse
+	for pressed in [true, false]:
+		var kev := InputEventKey.new()
+		kev.keycode = KEY_1
+		kev.physical_keycode = KEY_1
+		kev.pressed = pressed
+		Input.parse_input_event(kev)
+	await get_tree().create_timer(0.4).timeout
+	await _shot("3_hotkey_toast")
+	var field: int = view.own_fields()[0]
+	view.net.send_command({"t": "cmd", "type": "sow", "building": field, "kind": 1})
+	await get_tree().create_timer(1.0).timeout
+	print("POP raw sow results: ", results)
+	await _shot("4_server_refusal")
+	# units die or finish: the cap frees up again and the buttons come back
+	var freed: bool = await _until(func(): return int(view.me().get("pop", 0)) < int(view.me().get("pop_cap", 0)) and not view.hud.sow_buttons[1].disabled, 90.0)
+	print("POP buttons re-enabled after units died/finished: ", freed, " pop ", view.me().get("pop"), "/", view.me().get("pop_cap"))
+	await _shot("5_after")
+	print("POP SUMMARY clicks=%d mismatches=%d saw_disabled=%s refusal_seen=%s" % [tracked, mismatches, seen_disabled, results.has("population_cap")])
+	get_tree().quit()
