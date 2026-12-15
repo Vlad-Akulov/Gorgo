@@ -51,16 +51,17 @@ func build(m: MapData, assets_dir: String, tick: int = 0, seeds: Dictionary = {}
 	root = Node3D.new()
 	root.name = "Monsters"
 	var skipped := 0
+	var mon_idx := -1
 	for mon in m.monsters:
+		mon_idx += 1
 		if str(mon["layer"]) == "labyrinth":
 			skipped += 1
 			continue
 		var species := str(mon["species"])
-		var entity: String = SPECIES_ENTITY.get(species, "")
-		if entity == "":
-			# not in the table: the map's own `behavior` key names the model entity (archipelago), else the species
-			var bh := str(mon.get("behavior", ""))
-			entity = bh if bh != "" and lib.manifest.has(bh) else species
+		# The map's own `behavior` key names the entity (the server loader looks it up the same way);
+		# maps without it fall back to the species table, then the species itself.
+		var bh0 := str(mon.get("behavior", ""))
+		var entity: String = bh0 if bh0 != "" and lib.manifest.has(bh0) else SPECIES_ENTITY.get(species, species)
 		var parts := lib.parts(entity)
 		var node := Node3D.new()
 		node.name = str(mon["id"])
@@ -99,6 +100,17 @@ func build(m: MapData, assets_dir: String, tick: int = 0, seeds: Dictionary = {}
 				behavior.speed_cmps(entity, WanderRoute.DEFAULT_SPEED_CMPS),
 				WanderRoute.DEFAULT_TICK_HZ,
 				behavior.pause_ticks(entity, WanderRoute.DEFAULT_TICK_HZ, WanderRoute.DEFAULT_PAUSE_TICKS))
+		# Position-only mobile monster: a lair it wanders around (radius = tether), like the server's LairSpec.
+		var lair: LairWander = null
+		var agent_id := mon_idx + 1  # same numbering as world/wander/behavior.cpp
+		if route == null and rpts.size() < 2:
+			var bd: Dictionary = behavior.entries.get(entity, {})
+			var patrol := float(bd.get("speed_mps", {}).get("patrol", 0.0))
+			if patrol > 0.0:
+				var tether := float(bd.get("aggro", {}).get("tether_m", 30.0))
+				var ptk := behavior.pause_ticks(entity, WanderRoute.DEFAULT_TICK_HZ, 100)
+				lair = LairWander.make(mon["position"], tether, patrol, ptk, _lair_seed(agent_id),
+					_ground_ok.bind(str(mon["layer"]) == "sea"))
 		var base: Variant = null
 		if str(mon.get("seed", "")) != "":
 			base = WanderRoute.parse_seed(str(mon["seed"]))
@@ -111,16 +123,37 @@ func build(m: MapData, assets_dir: String, tick: int = 0, seeds: Dictionary = {}
 			sd = WanderRoute.effective_route_seed(base, match_seed)
 		else:
 			sd = WanderRoute.seed_from_string(str(mon["id"]))
-		entries[mon["id"]] = {"node": node, "actor": actor, "route": route, "seed": sd, "base": base, "species": species,
+		entries[mon["id"]] = {"node": node, "actor": actor, "lair": lair, "agent_id": agent_id, "route": route, "seed": sd, "base": base, "species": species,
 			"entity": entity, "behavior": behavior.entries.get(entity, {}), "layer": str(mon["layer"]), "position": mon["position"]}
 	stats = {"drawn": entries.size(), "skipped_labyrinth": skipped, "missing": missing,
-		"roamers": entries.values().filter(func(e): return e["route"] != null).size()}
+		"roamers": entries.values().filter(func(e): return e["route"] != null).size(),
+		"lair_roamers": entries.values().filter(func(e): return e["lair"] != null).size()}
 	update(tick)
 	return root
 
 
+## Lair wander seed: same derivation as the server's LairSpec::seed (splitmix64(seed ^ splitmix64(agent_id * golden))).
+func _lair_seed(agent_id: int) -> int:
+	return WanderRoute.splitmix64(match_seed ^ WanderRoute.splitmix64(agent_id * -0x61C8864680B583EB))
+
+
+## Ground a lair monster may walk on: sea tiles for sea-layer monsters, dry walkable tiles otherwise.
+func _ground_ok(p: Vector2, sea: bool) -> bool:
+	var t := _map.world_to_tile(p)
+	if not _map.in_bounds(t):
+		return false
+	if sea:
+		return _map.is_sea_id(_map.terrain_id_at(t))
+	return _map.is_walkable(t) and not _map.is_sea_id(_map.terrain_id_at(t))
+
+
 func set_match_seed(value: int) -> void:
 	match_seed = value
+	for id in entries:
+		var l: LairWander = entries[id]["lair"]
+		if l != null:
+			l.seed_value = _lair_seed(entries[id]["agent_id"])
+			l.reset()
 	for id in entries:
 		var e: Dictionary = entries[id]
 		if e["base"] != null:
@@ -130,6 +163,9 @@ func set_match_seed(value: int) -> void:
 ## Position (metres, sim plane) and heading (turns) of a monster at `tick`.
 func state_at(id: String, tick: int) -> Dictionary:
 	var e: Dictionary = entries[id]
+	if e["lair"] != null:
+		var ls: Dictionary = (e["lair"] as LairWander).sample(tick)
+		return {"pos": ls["pos"], "heading": ls["heading"], "moving": ls["moving"]}
 	if e["route"] != null:
 		var s: Dictionary = (e["route"] as WanderRoute).sample(e["seed"], tick)
 		var p: Vector2i = s["pos"]
@@ -149,13 +185,14 @@ func update(tick: int) -> void:
 			h = maxf(h, _map.sea_level_m)
 		var node: Node3D = e["node"]
 		var actor: MonsterActor = e["actor"]
+		var mobile: bool = e["route"] != null or e["lair"] != null
 		if actor != null:
 			# the actor smooths position and yaw, and picks idle / walk from `moving` and its own speed
-			var yaw: float = WanderRoute.heading_rad(st["heading"]) if e["route"] != null else -(node.rotation.y + PI * 0.5)
+			var yaw: float = WanderRoute.heading_rad(st["heading"]) if mobile else -(node.rotation.y + PI * 0.5)
 			actor.apply_server_state(_map.to_godot(pos, h), yaw, 0, st["moving"])
 			continue
 		node.position = _map.to_godot(pos, h)
-		if e["route"] != null:
+		if mobile:
 			node.rotation = Vector3(0.0, WanderRoute.yaw_for_heading(st["heading"]), 0.0)
 
 
