@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <vector>
 
 #include "gorgo/net/byte_stream.h"
@@ -35,6 +36,14 @@ inline constexpr uint32_t kMaxTickHz = 1000;
 // Integer helpers (exposed for tests).
 uint64_t isqrt(uint64_t v);                    // floor(sqrt(v))
 uint64_t splitmix64(uint64_t x);               // seed scrambler
+// Per-match route seed: splitmix64(base ^ match_seed). `base` is the map.json
+// per-monster `seed`; `match_seed` is chosen by the server per match and shared
+// with clients. Server and clients must feed this value to Route::sample.
+uint64_t effective_route_seed(uint64_t base, uint64_t match_seed);
+// Strict parse of a canonical decimal u64 (as stored in map.json): digits only,
+// no sign, no whitespace, no leading zeros except "0" itself, value <= 2^64-1.
+// Sets *ok (if non-null) and returns 0 on failure.
+uint64_t parse_seed(std::string_view decimal, bool* ok = nullptr);
 uint16_t atan2_turns(int64_t dy, int64_t dx);  // 65536 == full turn, 0 == +x, CCW
 void heading_dir(uint16_t heading, int32_t& cx, int32_t& cy);  // unit vector, Q14
 

@@ -48,10 +48,13 @@ Clock clock_at(const Config& cfg, uint64_t opened_tick, uint64_t tick) {
 
 std::optional<Pocket> Pocket::open(const Config& cfg, uint64_t seed, uint64_t opened_tick,
                                    std::vector<uint8_t> blocked,
-                                   std::span<const std::pair<uint8_t, uint8_t>> start) {
+                                   std::span<const std::pair<uint8_t, uint8_t>> start,
+                                   std::vector<uint8_t> cover) {
     if (cfg.open_ticks == 0 || cfg.argo_turn_ticks == 0 || cfg.radius_cm <= 0 || cfg.radius_cm > kGrid / 2 * kCellCm ||
         cfg.move_ticks_per_cell == 0 || cfg.attack_ticks == 0 || cfg.hit_pct > 100 || cfg.intruder_speed_pct_during_turn > 100 ||
-        cfg.unit_hp <= 0 || blocked.size() != static_cast<size_t>(N) * N || start.empty() || start.size() > kMaxUnits)
+        cfg.unit_hp <= 0 || cfg.cover_hit_penalty_pct > 100 || cfg.cover_damage_cut_pct > 100 ||
+        cfg.overwatch_hit_pct > 100 || cfg.overwatch_arm_ticks == 0 || (!cover.empty() && cover.size() != static_cast<size_t>(N) * N) ||
+        blocked.size() != static_cast<size_t>(N) * N || start.empty() || start.size() > kMaxUnits)
         return std::nullopt;
     Pocket p;
     p.cfg_ = cfg;
@@ -59,6 +62,7 @@ std::optional<Pocket> Pocket::open(const Config& cfg, uint64_t seed, uint64_t op
     p.opened_ = opened_tick;
     p.tick_ = opened_tick;
     p.blocked_ = std::move(blocked);
+    p.cover_ = cover.empty() ? std::vector<uint8_t>(static_cast<size_t>(N) * N, 0) : std::move(cover);
     for (int gy = 0; gy < N; ++gy)
         for (int gx = 0; gx < N; ++gx) {
             int64_t dx = (gx - N / 2) * kCellCm + kCellCm / 2, dy = (gy - N / 2) * kCellCm + kCellCm / 2;
@@ -82,6 +86,10 @@ bool Pocket::inside(int32_t x_cm, int32_t y_cm) const {
 
 bool Pocket::walkable(int cx, int cy) const {
     return cx >= 0 && cy >= 0 && cx < N && cy < N && !blocked_[static_cast<size_t>(cy) * N + cx];
+}
+
+bool Pocket::covered(int cx, int cy) const {
+    return cx >= 0 && cy >= 0 && cx < N && cy < N && cover_[static_cast<size_t>(cy) * N + cx] != 0;
 }
 
 std::optional<std::pair<int, int>> Pocket::cell_of(int32_t x_cm, int32_t y_cm) const {
@@ -150,9 +158,10 @@ uint32_t Pocket::intruder_speed_pct() const {
 void Pocket::damage_unit(unsigned unit, int32_t amount) {
     if (unit >= units_.size() || amount <= 0 || status_ != Status::kOpen) return;
     Unit& u = units_[unit];
+    if (covered(u.cx, u.cy)) amount = amount * static_cast<int32_t>(100 - cfg_.cover_damage_cut_pct) / 100;
     int32_t hp = u.hp - amount;
     u.hp = static_cast<int16_t>(std::max<int32_t>(hp, 0));
-    if (!u.alive()) { exec_[unit].queue.clear(); exec_[unit].pending.clear(); exec_[unit].path.clear(); exec_[unit].timer = 0; }
+    if (!u.alive()) { exec_[unit].queue.clear(); exec_[unit].pending.clear(); exec_[unit].path.clear(); exec_[unit].timer = 0; exec_[unit].armed = false; exec_[unit].ow_timer = 0; }
     bool any = false;
     for (const Unit& v : units_) any = any || v.alive();
     if (!any) status_ = Status::kWiped;
@@ -160,6 +169,62 @@ void Pocket::damage_unit(unsigned unit, int32_t amount) {
 
 void Pocket::complete() {
     if (status_ == Status::kOpen) status_ = Status::kWon;
+}
+
+void Pocket::resolve_shot(size_t i, const Intruder& t, uint32_t hit_pct, bool overwatch, StepEvents& ev) {
+    const Unit& u = units_[i];
+    if (!inside(t.x_cm, t.y_cm)) return;
+    auto c = cell_of(t.x_cm, t.y_cm);
+    if (!c || std::max(std::abs(c->first - u.cx), std::abs(c->second - u.cy)) > cfg_.range_cells ||
+        !line_of_sight(u.cx, u.cy, c->first, c->second))
+        return;
+    uint32_t pct = hit_pct;
+    if (covered(c->first, c->second)) pct = pct > cfg_.cover_hit_penalty_pct ? pct - cfg_.cover_hit_penalty_pct : 0;
+    uint64_t roll = mix(seed_ ^ (tick_ * 0xD6E8FEB86659FD93ull) ^ (static_cast<uint64_t>(i) << 40) ^ t.id ^ (overwatch ? 0xA5A5ull << 48 : 0)) % 100;
+    if (roll >= pct) return;
+    auto it = std::lower_bound(dealt_.begin(), dealt_.end(), std::make_pair(t.id, int32_t(INT32_MIN)));
+    if (it == dealt_.end() || it->first != t.id) it = dealt_.insert(it, {t.id, 0});
+    int32_t room = std::max<int32_t>(cfg_.max_damage_per_target_per_round - it->second, 0);
+    int32_t dmg = std::min(cfg_.damage, room);
+    it->second += dmg;
+    ev.hits.push_back({static_cast<uint16_t>(i), t.id, dmg, dmg < cfg_.damage, overwatch});
+}
+
+// Overwatch runs in every phase. A ready unit reacts to the first intruder (lowest id) that
+// moved to a new cell this tick inside its range and sight; the shot lands after a short delay
+// and only if the target is still in sight then. One shot per arming.
+void Pocket::run_overwatch(std::span<const Intruder> intruders, StepEvents& ev) {
+    for (size_t i = 0; i < units_.size(); ++i) {
+        Unit& u = units_[i];
+        Exec& e = exec_[i];
+        if (!u.alive()) continue;
+        if (e.ow_timer > 0) {
+            if (--e.ow_timer == 0)
+                for (const Intruder& t : intruders)
+                    if (t.id == e.ow_target) { resolve_shot(i, t, cfg_.overwatch_hit_pct, true, ev); break; }
+            continue;
+        }
+        if (!e.armed) continue;
+        const Intruder* pick = nullptr;
+        for (const Intruder& t : intruders) {
+            if (!inside(t.x_cm, t.y_cm) || (pick != nullptr && t.id >= pick->id)) continue;
+            auto c = cell_of(t.x_cm, t.y_cm);
+            if (!c) continue;
+            uint16_t cell = static_cast<uint16_t>(c->second * N + c->first);
+            auto prev = std::lower_bound(last_cell_.begin(), last_cell_.end(), std::make_pair(t.id, uint16_t(0)));
+            bool moved = prev == last_cell_.end() || prev->first != t.id || prev->second != cell;
+            if (!moved) continue;
+            if (std::max(std::abs(c->first - u.cx), std::abs(c->second - u.cy)) > cfg_.range_cells ||
+                !line_of_sight(u.cx, u.cy, c->first, c->second))
+                continue;
+            pick = &t;
+        }
+        if (pick != nullptr) {
+            e.armed = false;
+            e.ow_target = pick->id;
+            e.ow_timer = std::max<uint32_t>(cfg_.overwatch_delay_ticks, 1);
+        }
+    }
 }
 
 void Pocket::run_turn_tick(std::span<const Intruder> intruders, StepEvents& ev) {
@@ -173,24 +238,13 @@ void Pocket::run_turn_tick(std::span<const Intruder> intruders, StepEvents& ev) 
         if (!u.alive()) continue;
         if (e.timer > 0) {
             if (--e.timer > 0) continue;
-            if (e.attacking) {
+            if (e.arming) {
+                e.arming = false;
+                e.armed = true;
+            } else if (e.attacking) {
                 e.attacking = false;
                 const Intruder* t = find(e.attack_target);
-                if (t != nullptr && inside(t->x_cm, t->y_cm)) {
-                    auto c = cell_of(t->x_cm, t->y_cm);
-                    if (c && std::max(std::abs(c->first - u.cx), std::abs(c->second - u.cy)) <= cfg_.range_cells &&
-                        line_of_sight(u.cx, u.cy, c->first, c->second)) {
-                        uint64_t roll = mix(seed_ ^ (tick_ * 0xD6E8FEB86659FD93ull) ^ (static_cast<uint64_t>(i) << 40) ^ t->id) % 100;
-                        if (roll < cfg_.hit_pct) {
-                            auto it = std::lower_bound(dealt_.begin(), dealt_.end(), std::make_pair(t->id, int32_t(INT32_MIN)));
-                            if (it == dealt_.end() || it->first != t->id) it = dealt_.insert(it, {t->id, 0});
-                            int32_t room = std::max<int32_t>(cfg_.max_damage_per_target_per_round - it->second, 0);
-                            int32_t dmg = std::min(cfg_.damage, room);
-                            it->second += dmg;
-                            ev.hits.push_back({static_cast<uint16_t>(i), t->id, dmg, dmg < cfg_.damage});
-                        }
-                    }
-                }
+                if (t != nullptr) resolve_shot(i, *t, cfg_.hit_pct, false, ev);
             } else if (!e.path.empty()) {
                 int c = e.path.front();
                 int nx = c % N, ny = c / N;
@@ -210,10 +264,18 @@ void Pocket::run_turn_tick(std::span<const Intruder> intruders, StepEvents& ev) 
             const Order o = e.queue[e.head++];
             if (o.kind == OrderKind::kMove) {
                 auto path = find_path(u.cx, u.cy, o.cx, o.cy, static_cast<int>(i));
-                if (path.empty() || path.size() > u.ap) continue;
+                if (path.empty() || u.ap == 0) continue;
+                if (path.size() > u.ap) path.resize(u.ap);   // go as far as the AP allow
                 u.ap = static_cast<uint8_t>(u.ap - path.size());
                 e.path = std::move(path);
                 e.timer = cfg_.move_ticks_per_cell;
+                break;
+            }
+            if (o.kind == OrderKind::kOverwatch) {
+                if (u.ap < cfg_.overwatch_ap || e.armed) continue;
+                u.ap = static_cast<uint8_t>(u.ap - cfg_.overwatch_ap);
+                e.arming = true;
+                e.timer = cfg_.overwatch_arm_ticks;
                 break;
             }
             const Intruder* t = find(o.target);
@@ -243,7 +305,8 @@ StepEvents Pocket::step(std::span<const Intruder> intruders) {
         ev.phase_changed = true;
         for (size_t i = 0; i < units_.size(); ++i) {
             Exec& e = exec_[i];
-            e.queue.clear(); e.head = 0; e.path.clear(); e.timer = 0; e.attacking = false;
+            e.queue.clear(); e.head = 0; e.path.clear(); e.timer = 0; e.attacking = false; e.arming = false;
+            if (c.phase == Phase::kArgoTurn) { e.armed = false; e.ow_timer = 0; }
             if (c.phase == Phase::kArgoTurn && units_[i].alive()) {
                 units_[i].ap = cfg_.ap_per_turn;
                 e.queue = std::move(e.pending);
@@ -261,6 +324,12 @@ StepEvents Pocket::step(std::span<const Intruder> intruders) {
     inside_ids_ = std::move(now);
 
     if (c.phase == Phase::kArgoTurn) run_turn_tick(intruders, ev);
+    run_overwatch(intruders, ev);
+    last_cell_.clear();
+    for (const Intruder& in : intruders)
+        if (auto cc = cell_of(in.x_cm, in.y_cm); cc && inside(in.x_cm, in.y_cm))
+            last_cell_.push_back({in.id, static_cast<uint16_t>(cc->second * N + cc->first)});
+    std::sort(last_cell_.begin(), last_cell_.end());
     return ev;
 }
 
@@ -271,13 +340,14 @@ uint64_t Pocket::state_hash() const {
         const Unit& u = units_[i];
         const Exec& e = exec_[i];
         f.u(u.cx, 1); f.u(u.cy, 1); f.u(static_cast<uint16_t>(u.hp), 2); f.u(u.ap, 1);
-        f.u(e.head, 2); f.u(e.timer, 4); f.u(e.attacking, 1); f.u(e.attack_target, 2);
+        f.u(e.head, 2); f.u(e.timer, 4); f.u(e.attacking, 1); f.u(e.attack_target, 2); f.u(e.arming, 1); f.u(e.armed, 1); f.u(e.ow_timer, 4); f.u(e.ow_target, 2);
         for (uint16_t p : e.path) f.u(p, 2);
         for (const Order& o : e.queue) { f.u(static_cast<uint64_t>(o.kind), 1); f.u(o.cx, 1); f.u(o.cy, 1); f.u(o.target, 2); }
         for (const Order& o : e.pending) { f.u(static_cast<uint64_t>(o.kind), 1); f.u(o.cx, 1); f.u(o.cy, 1); f.u(o.target, 2); }
     }
     for (auto& d : dealt_) { f.u(d.first, 2); f.u(static_cast<uint32_t>(d.second), 4); }
     for (uint16_t id : inside_ids_) f.u(id, 2);
+    for (auto& l : last_cell_) { f.u(l.first, 2); f.u(l.second, 2); }
     return f.h;
 }
 

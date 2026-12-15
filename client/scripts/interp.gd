@@ -1,0 +1,180 @@
+extends RefCounted
+## Snapshot interpolation for remote entities (see Net.render_world).
+##
+## Snapshots are placed on the *server's* clock (tick / tick_hz), not on the clock of when they
+## happened to arrive, so network jitter does not become motion jitter. We render a little in the
+## past (the "delay"), always between two snapshots we already have, and only extrapolate (for at
+## most MAX_EXTRAPOLATION) when the network starves us.
+
+const WINDOW := 1.0           # seconds of snapshots kept
+const MIN_DELAY := 0.05
+const MAX_DELAY := 0.25
+const MAX_EXTRAPOLATION := 0.1
+const TELEPORT_M := 10.0
+
+# Entity sections of a world message: name -> {angle indices, extra scalar-lerp indices}.
+# Positions are always indices 1 and 2.
+const SECTIONS := {
+	"units": {"angles": [4], "lerp": []},
+	"heroes": {"angles": [4], "lerp": [3, 5, 10, 11]},   # yaw; z, pitch, vx, vy
+	"buildings": {"angles": [], "lerp": []},
+	"nodes": {"angles": [], "lerp": []},
+}
+
+var tick_hz := 60.0
+var fixed_delay := -1.0       # >= 0 forces a delay in seconds (tests, debugging)
+
+var snaps: Array = []          # oldest first: {t, arrival, w, idx}
+var last_tick := -1
+# network statistics
+var interval := 0.0            # EMA of the gap between snapshot arrivals
+var jitter := 0.0              # EMA of how late a snapshot is versus the fastest recent one
+var delay := 0.1               # the delay currently used
+var offset := 0.0              # arrival time minus server time for the fastest recent snapshot
+var _have_offset := false
+var _last_arrival := -1.0
+
+
+func clear() -> void:
+	snaps.clear()
+	last_tick = -1
+	_have_offset = false
+	_last_arrival = -1.0
+	interval = 0.0
+	jitter = 0.0
+
+
+func depth() -> int:
+	return snaps.size()
+
+
+func rate() -> float:
+	return 1.0 / interval if interval > 0.0 else 0.0
+
+
+## `world` is a world message; `arrival` is the local time it arrived, in seconds.
+func push(world: Dictionary, arrival: float) -> void:
+	var tick := int(world.get("tick", 0))
+	if last_tick >= 0 and tick < last_tick - 120:
+		clear()  # the match restarted
+	if tick <= last_tick:
+		return    # duplicate or late: we already moved past it
+	last_tick = tick
+	var t := float(tick) / tick_hz
+	var o := arrival - t
+	if not _have_offset:
+		offset = o
+		_have_offset = true
+	elif o < offset:
+		offset = o                      # a faster packet than any seen: trust it
+	else:
+		offset += (o - offset) * 0.002  # creep up slowly so a permanent slowdown is followed
+	jitter += ((o - offset) - jitter) * 0.05
+	if _last_arrival >= 0.0:
+		var gap := arrival - _last_arrival
+		interval = gap if interval == 0.0 else interval + (gap - interval) * 0.05
+	_last_arrival = arrival
+	var idx := {}
+	for s in SECTIONS:
+		var m := {}
+		for e in world.get(s, []):
+			m[int(e[0])] = e
+		idx[s] = m
+	snaps.append({"t": t, "arrival": arrival, "w": world, "idx": idx})
+	while snaps.size() > 2 and t - float(snaps[0].t) > WINDOW:
+		snaps.pop_front()
+	# delay: two snapshot gaps plus a margin for jitter (in server time the gap is the tick gap)
+	var gap_s := maxf(interval, 1.0 / tick_hz)
+	var want := clampf(2.0 * gap_s + 2.0 * jitter, MIN_DELAY, MAX_DELAY)
+	delay += (want - delay) * 0.1
+
+
+func current_delay() -> float:
+	return fixed_delay if fixed_delay >= 0.0 else delay
+
+
+## The world as it should be drawn at local time `now`.
+func compute(now: float) -> Dictionary:
+	if snaps.is_empty():
+		return {}
+	var rt := now - offset - current_delay()   # render time on the server's clock
+	var n := snaps.size()
+	var last: Dictionary = snaps[n - 1]
+	if n == 1 or rt <= float(snaps[0].t):
+		return _copy_of(snaps[0].w)
+	if rt >= float(last.t):
+		return _extrapolate(snaps[n - 2], last, minf(rt - float(last.t), MAX_EXTRAPOLATION))
+	var i := n - 2
+	while i > 0 and float(snaps[i].t) > rt:
+		i -= 1
+	var a: Dictionary = snaps[i]
+	var b: Dictionary = snaps[i + 1]
+	var span := float(b.t) - float(a.t)
+	var alpha := clampf((rt - float(a.t)) / span, 0.0, 1.0) if span > 0.0 else 1.0
+	return _blend(a, b, alpha)
+
+
+func _copy_of(w: Dictionary) -> Dictionary:
+	return w  # callers treat it as read-only
+
+
+func _blend(a: Dictionary, b: Dictionary, alpha: float) -> Dictionary:
+	var out: Dictionary = (b.w if alpha >= 0.5 else a.w).duplicate()  # scalars and sections from the nearer snapshot
+	for s in SECTIONS:
+		var spec: Dictionary = SECTIONS[s]
+		var arr: Array = []
+		var ai: Dictionary = a.idx[s]
+		var bi: Dictionary = b.idx[s]
+		for id in bi:
+			var eb: Array = bi[id]
+			if not ai.has(id):
+				# appears when its snapshot's time is reached, not before
+				if alpha >= 1.0:
+					arr.append(eb)
+				continue
+			arr.append(_lerp_entity(ai[id], eb, alpha, spec))
+		for id in ai:
+			if not bi.has(id) and alpha < 1.0:
+				arr.append(ai[id])   # still there until the snapshot that dropped it
+		out[s] = arr
+	return out
+
+
+func _lerp_entity(ea: Array, eb: Array, alpha: float, spec: Dictionary) -> Array:
+	var near: Array = eb if alpha >= 0.5 else ea
+	var r := near.duplicate()
+	var pa := Vector2(float(ea[1]), float(ea[2]))
+	var pb := Vector2(float(eb[1]), float(eb[2]))
+	if pa.distance_to(pb) > TELEPORT_M:
+		return r   # a jump (respawn, spawn point): do not slide across the map
+	var p := pa.lerp(pb, alpha)
+	r[1] = p.x
+	r[2] = p.y
+	for k in spec.angles:
+		r[k] = lerp_angle(float(ea[k]), float(eb[k]), alpha)
+	for k in spec.lerp:
+		if k < ea.size() and k < eb.size():
+			r[k] = lerpf(float(ea[k]), float(eb[k]), alpha)
+	return r
+
+
+## Past the newest snapshot: continue at the velocity seen between the last two, for a short time.
+func _extrapolate(a: Dictionary, b: Dictionary, ahead: float) -> Dictionary:
+	var out: Dictionary = b.w.duplicate()
+	var span := float(b.t) - float(a.t)
+	if ahead <= 0.0 or span <= 0.0:
+		return out
+	for s in SECTIONS:
+		var ai: Dictionary = a.idx[s]
+		var arr: Array = []
+		for e in b.idx[s].values():
+			var r: Array = e.duplicate()
+			if ai.has(int(e[0])):
+				var ea: Array = ai[int(e[0])]
+				var d := Vector2(float(e[1]) - float(ea[1]), float(e[2]) - float(ea[2]))
+				if d.length() <= TELEPORT_M:
+					r[1] = float(e[1]) + d.x / span * ahead
+					r[2] = float(e[2]) + d.y / span * ahead
+			arr.append(r)
+		out[s] = arr
+	return out
