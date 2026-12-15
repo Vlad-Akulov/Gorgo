@@ -48,6 +48,7 @@ void GameServer::reset_match() {
     over_since_ = empty_since_ = -1;
     tick_clock_ = -1;
     ++matches_started_;
+    match_seed_ = uint32_t((uint64_t(config_.base_seed) * 2654435761u + matches_started_ * 40503u) & 0xFFFFFFFFu);
 }
 
 void GameServer::update(double now) {
@@ -124,6 +125,7 @@ void GameServer::on_join(uint16_t client, const Join& j) {
         w.tick_hz = uint16_t(config_.sim.tick_hz);
         w.kleos_goal = uint16_t(config_.sim.kleos_goal);
         w.match_seconds = uint16_t(config_.sim.match_seconds);
+        w.seed = match_seed_;
         w.map = config_.map_name;
         server_.send(client, kChannelReliable, encode(w));
         server_.set_send_rate(client, j.faction == Faction::Sparta ? 60.0 : 30.0);

@@ -32,7 +32,7 @@ Commands (Theban player):
 ## Bridge -> Godot
 
 `welcome` (on join):
-`{"t":"welcome","player":0,"faction":1,"map":"proto0","tick_hz":60,"kleos_goal":150,"match_seconds":600}`. `faction`: 1 Sparta, 2 Thebes. Load the terrain from `maps/<map>.json`.
+`{"t":"welcome","player":0,"faction":1,"map":"proto0","tick_hz":60,"kleos_goal":150,"match_seconds":600,"seed":1234}`. `faction`: 1 Sparta, 2 Thebes. Load the terrain from `maps/<map>.json`.
 
 `world` (up to ~60 per second, when a new snapshot arrived):
 ```json
