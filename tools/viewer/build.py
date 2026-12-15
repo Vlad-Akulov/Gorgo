@@ -17,6 +17,13 @@ js = subprocess.run([os.path.join(node, "node_modules/.bin/esbuild"), os.path.jo
                      "--bundle", "--minify", "--format=iife"], capture_output=True, text=True, check=True,
                     env={**os.environ, "NODE_PATH": os.path.join(node, "node_modules")}).stdout
 manifest = json.load(open(os.path.join(ROOT, "assets/manifest.json")))
+behavior = {}
+for fn in sorted(os.listdir(os.path.join(ROOT, "assets/behavior"))):
+    if fn.startswith("monsters_") and fn.endswith(".json"):
+        for k, v in json.load(open(os.path.join(ROOT, "assets/behavior", fn))).items():
+            sp, at = v.get("speed_mps", {}), v.get("attack", {})
+            behavior[k] = {"gait": v.get("gait", "biped"), "speed_mps": {"patrol": sp.get("patrol"), "chase": sp.get("chase")},
+                           "attack": {"windup_s": at.get("windup_s"), "cooldown_s": at.get("cooldown_s")}}
 raw = {r["entity"]: open(os.path.join(ROOT, "assets", r["file"]), "rb").read() for r in manifest}
 if split:
     index, blob = {}, bytearray()
@@ -26,10 +33,10 @@ if split:
         blob += b"\0" * (-len(blob) % 4)
     os.makedirs(out, exist_ok=True)
     open(os.path.join(out, "models.txt"), "w").write(base64.b64encode(bytes(blob)).decode())
-    data_js = f"window.GORGO_MANIFEST={json.dumps(manifest)};window.GORGO_INDEX={json.dumps(index)};"
+    data_js = f"window.GORGO_MANIFEST={json.dumps(manifest)};window.GORGO_INDEX={json.dumps(index)};window.GORGO_BEHAVIOR={json.dumps(behavior)};"
 else:
     models = {k: base64.b64encode(v).decode() for k, v in raw.items()}
-    data_js = f"window.GORGO_MANIFEST={json.dumps(manifest)};window.GORGO_MODELS={json.dumps(models)};"
+    data_js = f"window.GORGO_MANIFEST={json.dumps(manifest)};window.GORGO_MODELS={json.dumps(models)};window.GORGO_BEHAVIOR={json.dumps(behavior)};"
 page = f"""<!doctype html><meta charset=utf-8><title>Gorgo asset viewer</title>
 <style>html,body{{margin:0;height:100%;background:#1c211a;color:#dde;font:13px system-ui}}
 #app{{display:flex;height:100%}}#side{{width:230px;display:flex;flex-direction:column;border-right:1px solid #333}}
@@ -41,7 +48,7 @@ page = f"""<!doctype html><meta charset=utf-8><title>Gorgo asset viewer</title>
 #bar{{position:absolute;right:10px;top:10px;background:#000a;padding:6px 10px;border-radius:6px}}
 #hint{{position:absolute;left:10px;bottom:8px;color:#9a9;font-size:12px}}</style>
 <div id=app><div id=side><input id=q type=text placeholder="search ({len(manifest)} models)"><div id=list></div></div>
-<div id=view><div id=info></div><div id=bar><label><input id=auto type=checkbox checked> spin</label> <label><input id=wire type=checkbox> wireframe</label></div>
+<div id=view><div id=info></div><div id=bar><label><input id=auto type=checkbox checked> spin</label> <label><input id=wire type=checkbox> wireframe</label> <label><input id=motion type=checkbox> motion</label> <select id=state><option>idle<option>walk<option>chase<option>attack<option>stagger<option>dead</select></div>
 <div id=hint>drag: orbit &middot; wheel: zoom &middot; arrows: next/prev &middot; white capsule = 1.8 m person &middot; model faces the camera at load (-Z)</div></div></div>
 <script>{data_js}</script>
 <script>{js}</script>"""
