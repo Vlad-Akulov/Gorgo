@@ -197,3 +197,38 @@ each reads the previous one's output and refuses stale input.
   cliffs and city centres. **Cosmetic and client-side only. The server must
   never load, replicate or checksum it.**
 - All scripts are deterministic and use integer hashing only.
+
+## The Plain of Troy (second setting)
+
+`maps/troy_proto/`, made by `tools/map/gen_troy.py` (seed 67 of 200 searched, about
+50 s on 4 cores), checked by `tools/map/check_troy.py` through `check_map.py`.
+Same format as Crete (192x128 tiles of 16 m, three layers) plus `overlay.bin` written
+by the generator (0 none, 1 river, 2 road, 3 ford, 4 cliff **or wall**) and a `siege`
+object. **Not symmetric**: the Aegean is on the west, Mount Ida on the east, the
+Hellespont wedge cuts the north-west corner.
+
+- **Geography.** The rivers Simois (north) and Scamander (south) run from Ida to
+  the sea; three fords in all (1 + 2, which river gets two is seeded). Troy stands on
+  its hill near the centre-east inside a wobbly wall ring with three gates (Scaean,
+  Dardanian, Trojan). The Achaean beachhead is on the shore between the rivers.
+  Two homes lie north of the Simois and two south of the Scamander, so every faction
+  crosses a ford to reach Troy. Athens and Argo have a coast; the other two are inland.
+- **Regions.** Troy, the beachhead, 4 homes, 4 neutral cities (Zeleia, Dardania,
+  Thymbra, Lyrnessus, named west to east after the seeded layout) and Tenedos on an offshore
+  island (sea only, five sea lanes), Ida, two wild vales, two seas.
+- **Monsters.** Legend: Xanthus, river-god of the Scamander. Heroic: the Chimaera (Ida)
+  and the sea serpents Porkes and Ketos (north and south of the beachhead). Minor: harpies
+  and crabs near the coast, wolves and harpies on the Ida side (those two roam a loop).
+- **Siege object.** `walls.polygon`, `gates` (position, approach, cells), `timer`, `prize`.
+  Wall tiles block foot units; the gates are open (road). **(guess)** the timer: 60 Hz,
+  a season is 21,600 ticks (6 min), the walls fall at tick 64,800 (end of autumn) and
+  crack at 50, 75 and 90%. **(guess)** the prize: 60 Kleos (proto0's goal is 150) to the
+  faction holding the most control of Troy at `fall_tick`; holding it earlier pays nothing.
+- **Fairness by construction, then search.** Per seed the four homes sit at the same
+  foot distance from Troy, each gets a neutral city and a monster lair at one common
+  distance, and the serpents slide along the shore to level the monster distances. The seed
+  search then keeps the best of the candidates within 12% on: foot distance to Troy, to the
+  nearest neutral city, to the nearest lair; goods of the four nearest regions; mean
+  straight distance to the fixed legends; home area. Seed 67: all spreads at or below 2.6%.
+  Tenedos is excluded from the foot metrics (ships only). **(guess)** Porkes sits 112 m from
+  Athens' coast, so the sea factions meet it first.
