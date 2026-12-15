@@ -1,0 +1,178 @@
+#include "gorgo/game/schema.h"
+#include "gorgo/game/sim.h"
+#include "test.h"
+
+#include <memory>
+
+using namespace gorgo::game;
+
+static std::shared_ptr<const GameMap> arena() {
+    std::string err;
+    auto m = GameMap::load_file(std::string(GORGO_TEST_DATA) + "/test_arena.json", &err);
+    if (!m) gorgo::test::fail(__FILE__, __LINE__, "cannot load arena: " + err);
+    return std::make_shared<const GameMap>(std::move(*m));
+}
+
+static void run(Sim& s, double seconds) {
+    for (int i = 0, n = int(seconds * s.config().tick_hz); i < n; ++i) s.tick();
+}
+
+TEST(sim_players_get_their_starting_pieces) {
+    Sim s(arena());
+    uint8_t sp = s.add_player(Faction::Sparta, "a", false);
+    uint8_t th = s.add_player(Faction::Thebes, "b", false);
+    CHECK_EQ(s.heroes().size(), size_t(1));
+    CHECK_EQ(s.buildings().size(), size_t(2));
+    CHECK_EQ(s.nodes().size(), size_t(4));
+    CHECK(s.player(sp)->faction == Faction::Sparta);
+    CHECK(s.player(th)->bronze > 0);
+    CHECK_EQ(s.add_player(Faction::None, "x", false), uint8_t(255));
+}
+
+TEST(sim_does_nothing_until_the_match_begins) {
+    Sim s(arena());
+    s.add_player(Faction::Sparta, "a", false);
+    const Vec2 before = s.heroes().begin()->second.pos;
+    HeroInput in;
+    in.move_y = 127;
+    s.set_hero_input(0, in);
+    run(s, 1);
+    CHECK(distance(before, s.heroes().begin()->second.pos) < 0.001f);
+}
+
+TEST(sim_sowing_costs_bronze_and_makes_units) {
+    Sim s(arena());
+    s.add_player(Faction::Sparta, "a", false);
+    uint8_t th = s.add_player(Faction::Thebes, "b", false);
+    s.begin_match();
+    const uint32_t field = s.buildings().begin()->first;
+    const double before = s.player(th)->bronze;
+    Command c;
+    c.type = Command::Type::Sow;
+    c.building = field;
+    c.kind = UnitKind::Runner;
+    CHECK(s.command(th, c) == CommandResult::Ok);
+    CHECK(s.player(th)->bronze < before);
+    run(s, 2.5);
+    CHECK_EQ(s.units().size(), size_t(1));
+    // the other faction cannot give orders, and nobody can sow beyond their means
+    CHECK(s.command(0, c) == CommandResult::NotAllowed);
+    c.kind = UnitKind::Brute;
+    int accepted = 0;
+    for (int i = 0; i < 20; ++i) accepted += s.command(th, c) == CommandResult::Ok;
+    CHECK(accepted <= 5);
+}
+
+TEST(sim_units_cannot_be_ordered_by_a_stranger) {
+    Sim s(arena());
+    s.add_player(Faction::Sparta, "a", false);
+    uint8_t t1 = s.add_player(Faction::Thebes, "b", false);
+    uint8_t t2 = s.add_player(Faction::Thebes, "c", false);
+    s.begin_match();
+    Command sow;
+    sow.type = Command::Type::Sow;
+    sow.building = s.buildings().begin()->first;
+    sow.kind = UnitKind::Runner;
+    CHECK(s.command(t1, sow) == CommandResult::Ok);
+    run(s, 2.5);
+    CHECK_EQ(s.units().size(), size_t(1));
+    Command mv;
+    mv.type = Command::Type::Move;
+    mv.units = {s.units().begin()->first};
+    mv.target = {10, 10};
+    CHECK(s.command(t2, mv) != CommandResult::Ok);
+    CHECK(s.command(t1, mv) == CommandResult::Ok);
+}
+
+TEST(sim_hero_javelin_kills_a_runner_and_scores_kleos) {
+    Sim s(arena());
+    uint8_t sp = s.add_player(Faction::Sparta, "a", false);
+    uint8_t th = s.add_player(Faction::Thebes, "b", false);
+    s.begin_match();
+    Command sow;
+    sow.type = Command::Type::Sow;
+    sow.building = s.buildings().begin()->first;
+    sow.kind = UnitKind::Runner;
+    CHECK(s.command(th, sow) == CommandResult::Ok);
+    run(s, 2.0);
+    CHECK_EQ(s.units().size(), size_t(1));
+    // Stand the runner in front of the hero and fire.
+    Unit& u = const_cast<Unit&>(s.units().begin()->second);
+    Hero& h = const_cast<Hero&>(s.heroes().begin()->second);
+    u.pos = h.pos + Vec2{10, 0};
+    u.order = Unit::Order::Idle;
+    HeroInput in;
+    in.yaw = 0;  // +x
+    in.buttons = kBtnFire;
+    s.set_hero_input(sp, in);
+    const int kleos_before = s.kleos(Faction::Sparta);
+    run(s, 0.1);
+    CHECK(s.units().empty() || s.units().begin()->second.hp < 30);
+    run(s, 1.0);
+    CHECK(s.units().empty());
+    CHECK(s.kleos(Faction::Sparta) > kleos_before);
+}
+
+TEST(sim_hero_can_plant_but_not_too_many_or_too_close) {
+    Sim s(arena());
+    uint8_t sp = s.add_player(Faction::Sparta, "a", false);
+    s.begin_match();
+    auto standards = [&] {
+        int n = 0;
+        for (auto& [id, b] : s.buildings()) n += b.kind == BuildingKind::Standard;
+        return n;
+    };
+    HeroInput in;
+    in.buttons = kBtnPlant;
+    s.set_hero_input(sp, in);
+    run(s, 0.1);
+    CHECK_EQ(standards(), 1);
+    in.buttons = 0;
+    s.set_hero_input(sp, in);
+    run(s, 0.1);
+    in.buttons = kBtnPlant;  // pressed again in the same spot, cooling down
+    s.set_hero_input(sp, in);
+    run(s, 0.1);
+    CHECK_EQ(standards(), 1);
+}
+
+TEST(sim_match_ends_with_a_winner_and_a_draw) {
+    SimConfig cfg;
+    cfg.match_seconds = 3;
+    Sim s(arena(), cfg);
+    s.add_player(Faction::Sparta, "a", false);
+    s.add_player(Faction::Thebes, "b", false);
+    s.begin_match();
+    run(s, 4);
+    CHECK_EQ(int(s.phase()), int(kPhaseOver));
+    CHECK(s.winner() == Faction::None);  // nothing happened: a draw
+}
+
+TEST(sim_is_deterministic) {
+    auto make = [] {
+        auto s = std::make_unique<Sim>(arena());
+        s->add_player(Faction::Sparta, "a", false);
+        uint8_t th = s->add_player(Faction::Thebes, "b", false);
+        s->begin_match();
+        Command sow;
+        sow.type = Command::Type::Sow;
+        sow.building = s->buildings().begin()->first;
+        sow.kind = UnitKind::Runner;
+        s->command(th, sow);
+        return s;
+    };
+    auto a = make(), b = make();
+    HeroInput in;
+    in.move_y = 100;
+    in.buttons = kBtnFire;
+    for (int i = 0; i < 1200; ++i) {
+        in.yaw = uint16_t(i * 37);
+        a->set_hero_input(0, in);
+        b->set_hero_input(0, in);
+        a->tick();
+        b->tick();
+    }
+    CHECK(distance(a->heroes().begin()->second.pos, b->heroes().begin()->second.pos) == 0.0f);
+    CHECK_EQ(a->kleos(Faction::Sparta), b->kleos(Faction::Sparta));
+    CHECK_EQ(a->units().size(), b->units().size());
+}

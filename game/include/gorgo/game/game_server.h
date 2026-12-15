@@ -1,0 +1,112 @@
+// The authoritative game server: a Sim driven at a fixed rate, the network
+// layer, and the rules for who sees what.
+//
+// What each player is told (interest management):
+//   Spartan  all buildings, heroes, nodes, match state; units within 120 m of
+//            their hero (or of their Standards).
+//   Theban   all of their own units and tooth fields; the Spartan hero and
+//            Standards only while within 45 m of one of their units or
+//            buildings (fog of war).
+// Snapshot rates: Spartan 60 Hz, Theban 20 Hz.
+//
+// Empty seats are played by bots. A person who joins takes a bot's seat; if
+// they leave the bot takes it back.
+#pragma once
+
+#include <array>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "gorgo/game/bots.h"
+#include "gorgo/game/messages.h"
+#include "gorgo/game/sim.h"
+#include "gorgo/net/server.h"
+
+namespace gorgo::game {
+
+struct GameServerConfig {
+    SimConfig sim;
+    std::string map_name = "proto0";
+    uint16_t max_clients = 8;
+    net::SipKey secret{};
+    double result_screen_seconds = 10.0;  // how long a finished match stays up before the next one
+    double join_timeout = 5.0;            // a connection that does not say who it is gets dropped
+    bool bots_fill_seats = true;
+    float spartan_view_m = 120.0f;
+    float theban_view_m = 45.0f;
+};
+
+class GameServer {
+public:
+    GameServer(net::Transport& transport, std::shared_ptr<const GameMap> map, const GameServerConfig& config);
+
+    // Call often (every frame or every millisecond or two). Runs the network
+    // and as many fixed ticks as `now` calls for (at most a few, so that one
+    // slow moment cannot turn into a spiral).
+    void update(double now);
+
+    const Sim& sim() const { return *sim_; }
+    Sim& sim_for_tests() { return *sim_; }
+    net::Server& net() { return server_; }
+    size_t humans() const;
+    uint64_t matches_started() const { return matches_started_; }
+    const net::ReplicationWriterStats& replication_stats() const { return writer_->stats(); }
+
+private:
+    static constexpr uint8_t kNone = 255;
+    struct Vis {
+        uint8_t type = 0;
+        Vec2 pos;
+        uint8_t owner = 0;
+        Faction faction = Faction::None;
+    };
+    struct Seat {
+        uint16_t client = 0xFFFF;
+        bool human() const { return client != 0xFFFF; }
+        Bot bot;
+    };
+    struct Peer {
+        bool connected = false;
+        double connected_at = 0;
+        uint8_t player = kNone;
+        uint32_t last_input = 0;
+        bool have_input = false;
+    };
+
+    void reset_match();
+    void handle_net_events();
+    void handle_messages(uint16_t client);
+    void on_join(uint16_t client, const Join& j);
+    void drop_client(uint16_t client);
+    void step();
+    void publish();
+    void send_snapshots();
+    void send_events();
+    bool interested(uint16_t client, const net::EntityInfo& e) const;
+    struct Pending {
+        uint32_t id = 0;
+        uint8_t type = 0;
+        uint32_t tag = 0;
+        std::vector<uint8_t> state;
+    };
+    void flush_pending();
+    void upsert(uint32_t id, uint8_t type, const uint8_t* state, size_t size, Vec2 pos, uint8_t owner, Faction f);
+
+    std::shared_ptr<const GameMap> map_;
+    GameServerConfig config_;
+    net::Schema schema_;
+    net::Server server_;
+    std::unique_ptr<Sim> sim_;
+    std::unique_ptr<net::ReplicationWriter> writer_;
+    std::vector<Seat> seats_;
+    std::vector<Peer> peers_;
+    std::vector<Vis> vis_;  // rebuilt every tick; an entity's tag indexes into it
+    std::vector<uint32_t> live_, previous_live_;
+    std::vector<Pending> pending_;
+    std::vector<Event> tick_events_;
+    double now_ = 0, tick_clock_ = -1, over_since_ = -1, empty_since_ = -1;
+    uint64_t matches_started_ = 0;
+};
+
+}  // namespace gorgo::game

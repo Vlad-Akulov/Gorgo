@@ -5,3 +5,7 @@ build*/
 *.user
 __pycache__/
 .godot/
+
+# Godot
+client/**/*.uid
+gorgo_viewer.html

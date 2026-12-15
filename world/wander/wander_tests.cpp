@@ -20,10 +20,10 @@ static int g_fail = 0;
 // Talos route from maps/crete_proto/map.json, metres -> cm.
 static std::vector<Point> talos_points() {
     static const double m[16][2] = {
-        {2590.5, 1133.9}, {2430.0, 1336.9}, {2133.3, 1492.3}, {1745.8, 1576.4},
-        {1326.2, 1576.4}, {938.7, 1492.3},  {642.0, 1336.9},  {481.5, 1133.9},
-        {481.5, 914.1},   {642.0, 711.1},   {938.7, 555.7},   {1326.2, 471.6},
-        {1745.8, 471.6},  {2133.3, 555.7},  {2430.0, 711.1},  {2590.5, 914.1}};
+        {2676.9, 1147.6}, {2454.7, 1353.9}, {2046.2, 1435.5}, {1729.5, 1556.5},
+        {1300.3, 1639.8}, {906.7, 1521.3}, {558.8, 1370.7}, {496.6, 1135.8},
+        {541.6, 922.8}, {596.9, 696.6}, {906.7, 532.6}, {1324.9, 479.5},
+        {1742.9, 461.6}, {2154.4, 532.6}, {2511.9, 679.7}, {2710.6, 902.6}};
     std::vector<Point> p;
     for (auto& a : m) p.push_back({int32_t(std::llround(a[0] * 100)), int32_t(std::llround(a[1] * 100))});
     return p;
@@ -93,20 +93,21 @@ static void test_validation() {
     CHECK(Route::make(c, &e) && e == RouteError::kOk);
 }
 
-// Golden values cross-checked against the independent Python model (check_routes.py).
+// Golden values from the independent Python model (check_routes.py, print_goldens),
+// for the asymmetric crete_proto (seed 32) Talos route.
 static void test_golden() {
     Route r = talos();
-    CHECK(r.cycle_ticks() == 32602);
-    CHECK(r.segment_ticks(0) == 1294 && r.segment_ticks(1) == 1675 && r.segment_ticks(2) == 1983 &&
-          r.segment_ticks(3) == 2098 && r.segment_ticks(7) == 1099);
+    CHECK(r.cycle_ticks() == 34009);
+    CHECK(r.segment_ticks(0) == 1517 && r.segment_ticks(1) == 2083 && r.segment_ticks(2) == 1696 &&
+          r.segment_ticks(3) == 2187 && r.segment_ticks(7) == 1089);
     CHECK(r.start_index(7) == 7 && r.start_index(1) == 1 && r.start_index(42) == 5 && r.start_index(12345) == 0);
     struct G { uint64_t tick; int32_t x, y; bool moving; } g[] = {
-        {0, 48150, 113390, true},
-        {1, 48150, 113370, true},
-        {1000, 48150, 93390, true},
-        {32602, 48150, 113390, true},
-        {32602ull * 1000 + 12345, 213330, 55570, false},
-        {(1ull << 40) + 5, 259050, 97770, true},
+        {0, 49660, 113580, true},
+        {1, 49664, 113561, true},
+        {1000, 53792, 94021, true},
+        {34009, 49660, 113580, true},
+        {34009ull * 1000 + 12345, 215440, 53260, false},
+        {(1ull << 40) + 5, 201940, 50930, true},
     };
     for (auto& e : g) {
         Sample s = r.sample(7, e.tick);

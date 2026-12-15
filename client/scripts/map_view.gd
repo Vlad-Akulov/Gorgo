@@ -1,0 +1,427 @@
+class_name MapView
+extends Node3D
+## Builds a shared-world map (maps/<name>.json) as a low-poly 3D landscape.
+## Sim coordinates: x,y in metres from the top-left; here x -> Godot X, y -> Godot Z.
+## One terrain mesh + a few MultiMeshes; never a node per tile.
+
+const COL_GRASS := Color("8a9a5b")
+const COL_GRASS2 := Color("7c8d50")
+const COL_FOREST := Color("73904a")
+const COL_MOUNTAIN := Color("a39a8a")
+const COL_MOUNTAIN_TOP := Color("cfc6b4")
+const COL_WATER_BED := Color("4f7f8c")
+const COL_SAND := Color("c9b27c")
+
+var map_name := ""
+var tile_size := 4.0
+var width := 0
+var height := 0
+var terrain: PackedStringArray
+var legend := {}
+var features: Array = []
+var starts := {}
+var _corner_h: PackedFloat32Array  # (width+1)*(height+1)
+var _walkable: PackedByteArray     # per tile
+var _loaded := false
+
+func load_map(path: String) -> bool:
+	for c in get_children():
+		c.queue_free()
+	_loaded = false
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		push_error("MapView: cannot open %s" % path)
+		return false
+	var data = JSON.parse_string(f.get_as_text())
+	if typeof(data) != TYPE_DICTIONARY or int(data.get("format", 0)) != 1:
+		push_error("MapView: bad map file %s" % path)
+		return false
+	map_name = str(data.get("name", ""))
+	tile_size = float(data.get("tile_size_m", 4.0))
+	width = int(data.get("width", 0))
+	height = int(data.get("height", 0))
+	terrain = PackedStringArray(data.get("terrain", []))
+	legend = data.get("legend", {})
+	features = data.get("features", [])
+	starts = data.get("starts", {})
+	if width <= 0 or height <= 0 or terrain.size() != height:
+		push_error("MapView: bad size in %s" % path)
+		return false
+	for row in terrain:
+		if row.length() != width:
+			push_error("MapView: ragged terrain row in %s" % path)
+			return false
+	_build_fields()
+	_build_terrain()
+	_build_water()
+	_build_trees()
+	_build_rocks()
+	_build_features()
+	_loaded = true
+	return true
+
+# ---- queries ---------------------------------------------------------------
+
+func world_size() -> Vector2:
+	return Vector2(width * tile_size, height * tile_size)
+
+func _kind(tx: int, ty: int) -> String:
+	if tx < 0 or ty < 0 or tx >= width or ty >= height:
+		return "water"
+	var ch := terrain[ty][tx]
+	var e = legend.get(ch, null)
+	return str(e.get("name", "grass")) if e != null else "grass"
+
+func is_walkable(x: float, y: float) -> bool:
+	var tx := int(floor(x / tile_size))
+	var ty := int(floor(y / tile_size))
+	if tx < 0 or ty < 0 or tx >= width or ty >= height:
+		return false
+	return _walkable[ty * width + tx] == 1
+
+func height_at(x: float, y: float) -> float:
+	if not _loaded:
+		return 0.0
+	var fx := clampf(x / tile_size, 0.0, float(width) - 0.001)
+	var fy := clampf(y / tile_size, 0.0, float(height) - 0.001)
+	var ix := int(fx)
+	var iy := int(fy)
+	var tx := fx - ix
+	var ty := fy - iy
+	var w := width + 1
+	var a := _corner_h[iy * w + ix]
+	var b := _corner_h[iy * w + ix + 1]
+	var c := _corner_h[(iy + 1) * w + ix]
+	var d := _corner_h[(iy + 1) * w + ix + 1]
+	return lerpf(lerpf(a, b, tx), lerpf(c, d, tx), ty)
+
+func make_minimap_texture(px: int = 256) -> ImageTexture:
+	var img := Image.create(px, px, false, Image.FORMAT_RGB8)
+	for j in px:
+		for i in px:
+			var tx := clampi(int(float(i) / px * width), 0, width - 1)
+			var ty := clampi(int(float(j) / px * height), 0, height - 1)
+			img.set_pixel(i, j, _tile_color(tx, ty, 0.0).darkened(0.05))
+	return ImageTexture.create_from_image(img)
+
+## Intersection of a ray with the terrain (marched), or null.
+func ground_point_from_ray(origin: Vector3, dir: Vector3):
+	if not _loaded or dir.length() < 0.0001:
+		return null
+	dir = dir.normalized()
+	var p := origin
+	var step := tile_size * 0.5
+	var max_dist := 2.0 * (world_size().length() + absf(origin.y))
+	var t := 0.0
+	var prev_t := 0.0
+	while t < max_dist:
+		p = origin + dir * t
+		if p.x >= 0.0 and p.z >= 0.0 and p.x < world_size().x and p.z < world_size().y:
+			if p.y <= height_at(p.x, p.z):
+				# refine by bisection between prev_t and t
+				var lo := prev_t
+				var hi := t
+				for _i in 12:
+					var mid := (lo + hi) * 0.5
+					var q := origin + dir * mid
+					if q.y <= height_at(q.x, q.z):
+						hi = mid
+					else:
+						lo = mid
+				var r := origin + dir * hi
+				return Vector3(r.x, height_at(r.x, r.z), r.z)
+		prev_t = t
+		t += step
+	return null
+
+# ---- building ---------------------------------------------------------------
+
+func _tile_height(tx: int, ty: int) -> float:
+	match _kind(tx, ty):
+		"mountain": return 13.0
+		"water": return -1.6
+		"forest": return 0.15
+	return 0.0
+
+func _hash(a: int, b: int, s: int = 0) -> float:
+	var h := (a * 374761393 + b * 668265263 + s * 2147483647) & 0x7fffffff
+	h = ((h ^ (h >> 13)) * 1274126177) & 0x7fffffff
+	return float(h & 0xffff) / 65535.0
+
+func _build_fields() -> void:
+	_walkable = PackedByteArray()
+	_walkable.resize(width * height)
+	for ty in height:
+		for tx in width:
+			var e = legend.get(terrain[ty][tx], null)
+			_walkable[ty * width + tx] = 1 if (e != null and bool(e.get("walkable", false))) else 0
+	# corner heights: average of the 4 tiles around the corner, so mountains slope
+	var w := width + 1
+	_corner_h = PackedFloat32Array()
+	_corner_h.resize(w * (height + 1))
+	for cy in height + 1:
+		for cx in w:
+			var s := 0.0
+			var n := 0
+			for oy in [-1, 0]:
+				for ox in [-1, 0]:
+					var tx: int = cx + ox
+					var ty: int = cy + oy
+					if tx < 0 or ty < 0 or tx >= width or ty >= height:
+						s += _tile_height(-1, -1) if _kind(tx, ty) == "water" else 0.0
+					else:
+						s += _tile_height(tx, ty)
+					n += 1
+			var hgt := s / n
+			# craggy variation on mountains, gentle undulation on land
+			if hgt > 1.0:
+				hgt += (_hash(cx, cy, 3) - 0.5) * 3.2
+			elif hgt > -0.5:
+				hgt += (_hash(cx, cy, 5) - 0.5) * 0.35
+			_corner_h[cy * w + cx] = hgt
+
+func _tile_color(tx: int, ty: int, hgt: float) -> Color:
+	var k := _kind(tx, ty)
+	var v := _hash(tx, ty, 11)
+	match k:
+		"mountain":
+			return COL_MOUNTAIN.lerp(COL_MOUNTAIN_TOP, clampf(hgt / 14.0, 0.0, 1.0)).darkened(v * 0.12)
+		"water":
+			return COL_WATER_BED
+		"forest":
+			return COL_FOREST.darkened(v * 0.1)
+	# grass, sandy near water
+	var near_water := false
+	for o in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		if _kind(tx + o.x, ty + o.y) == "water":
+			near_water = true
+	if near_water:
+		return COL_SAND.darkened(v * 0.05)
+	return COL_GRASS.lerp(COL_GRASS2, v)
+
+func _build_terrain() -> void:
+	var verts := PackedVector3Array()
+	var cols := PackedColorArray()
+	var norms := PackedVector3Array()
+	var w := width + 1
+	var cs := tile_size
+	for ty in height:
+		for tx in width:
+			var h00 := _corner_h[ty * w + tx]
+			var h10 := _corner_h[ty * w + tx + 1]
+			var h01 := _corner_h[(ty + 1) * w + tx]
+			var h11 := _corner_h[(ty + 1) * w + tx + 1]
+			var p00 := Vector3(tx * cs, h00, ty * cs)
+			var p10 := Vector3((tx + 1) * cs, h10, ty * cs)
+			var p01 := Vector3(tx * cs, h01, (ty + 1) * cs)
+			var p11 := Vector3((tx + 1) * cs, h11, (ty + 1) * cs)
+			var avg := (h00 + h10 + h01 + h11) * 0.25
+			var col := _tile_color(tx, ty, avg)
+			var tris: Array
+			# split along the diagonal that keeps the shape smoother
+			if absf(h00 - h11) < absf(h10 - h01):
+				tris = [p00, p10, p11, p00, p11, p01]
+			else:
+				tris = [p00, p10, p01, p10, p11, p01]
+			for i in 2:
+				var a: Vector3 = tris[i * 3]
+				var b: Vector3 = tris[i * 3 + 1]
+				var c: Vector3 = tris[i * 3 + 2]
+				var n := (b - a).cross(c - a).normalized()
+				if n.y < 0:
+					n = -n
+				for p in [a, b, c]:
+					verts.append(p)
+					cols.append(col)
+					norms.append(n)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = norms
+	arrays[Mesh.ARRAY_COLOR] = cols
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 1.0
+	mesh.surface_set_material(0, mat)
+	var mi := MeshInstance3D.new()
+	mi.name = "Terrain"
+	mi.mesh = mesh
+	add_child(mi)
+
+func _build_water() -> void:
+	var has_water := false
+	for row in terrain:
+		for ch in row:
+			var e = legend.get(ch, null)
+			if e != null and str(e.get("name", "")) == "water":
+				has_water = true
+	if not has_water:
+		return
+	var plane := PlaneMesh.new()
+	plane.size = world_size() + Vector2(8, 8)
+	plane.subdivide_width = 1
+	plane.subdivide_depth = 1
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.22, 0.5, 0.62, 0.62)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.roughness = 0.25
+	mat.metallic_specular = 0.8
+	plane.material = mat
+	var mi := MeshInstance3D.new()
+	mi.name = "Water"
+	mi.mesh = plane
+	mi.position = Vector3(world_size().x * 0.5, -0.45, world_size().y * 0.5)
+	add_child(mi)
+
+func _flat_mat(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = 1.0
+	return m
+
+func _make_tree_mesh() -> ArrayMesh:
+	# olive/cypress-ish: trunk + two stacked cones, vertex-coloured
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_add_cone(st, Vector3(0, 0, 0), 0.22, 0.22, 1.2, 5, Color("6b4a2f"))
+	_add_cone(st, Vector3(0, 0.9, 0), 1.5, 0.15, 3.4, 6, Color("6f9a45"))
+	_add_cone(st, Vector3(0, 2.4, 0), 1.1, 0.0, 2.6, 6, Color("86ad52"))
+	st.generate_normals()
+	var mesh := st.commit()
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 1.0
+	mesh.surface_set_material(0, mat)
+	return mesh
+
+func _add_cone(st: SurfaceTool, base: Vector3, r0: float, r1: float, h: float, seg: int, col: Color) -> void:
+	for i in seg:
+		var a0 := TAU * i / seg
+		var a1 := TAU * (i + 1) / seg
+		var b0 := base + Vector3(cos(a0) * r0, 0, sin(a0) * r0)
+		var b1 := base + Vector3(cos(a1) * r0, 0, sin(a1) * r0)
+		var t0 := base + Vector3(cos(a0) * r1, h, sin(a0) * r1)
+		var t1 := base + Vector3(cos(a1) * r1, h, sin(a1) * r1)
+		for v in [b0, t0, b1, b1, t0, t1]:
+			st.set_color(col)
+			st.add_vertex(v)
+		if r0 > 0.01:  # underside, so low cones are not hollow
+			for v in [base, b1, b0]:
+				st.set_color(col.darkened(0.3))
+				st.add_vertex(v)
+
+func _multimesh(mesh: Mesh, xforms: Array, nm: String) -> void:
+	if xforms.is_empty():
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = xforms.size()
+	for i in xforms.size():
+		mm.set_instance_transform(i, xforms[i])
+	var mi := MultiMeshInstance3D.new()
+	mi.name = nm
+	mi.multimesh = mm
+	add_child(mi)
+
+func _build_trees() -> void:
+	var xf: Array = []
+	for ty in height:
+		for tx in width:
+			var k := _kind(tx, ty)
+			var count := 0
+			if k == "forest":
+				count = 3
+			elif k == "grass" and _hash(tx, ty, 21) < 0.04:
+				count = 1  # lone trees
+			for i in count:
+				var x := (tx + 0.15 + 0.7 * _hash(tx, ty, 31 + i)) * tile_size
+				var z := (ty + 0.15 + 0.7 * _hash(tx, ty, 41 + i)) * tile_size
+				var s := 0.8 + 0.7 * _hash(tx, ty, 51 + i)
+				var b := Basis().rotated(Vector3.UP, _hash(tx, ty, 61 + i) * TAU).scaled(Vector3(s, s * (0.9 + 0.4 * _hash(tx, ty, 71 + i)), s))
+				xf.append(Transform3D(b, Vector3(x, height_at(x, z) - 0.05, z)))
+	_multimesh(_make_tree_mesh(), xf, "Trees")
+
+func _build_rocks() -> void:
+	var xf: Array = []
+	for ty in height:
+		for tx in width:
+			var k := _kind(tx, ty)
+			if k == "water" or k == "mountain":
+				continue
+			var near_mtn := false
+			for o in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				if _kind(tx + o.x, ty + o.y) == "mountain":
+					near_mtn = true
+			var chance := 0.45 if near_mtn else 0.025
+			if _hash(tx, ty, 91) >= chance:
+				continue
+			var x := (tx + 0.2 + 0.6 * _hash(tx, ty, 92)) * tile_size
+			var z := (ty + 0.2 + 0.6 * _hash(tx, ty, 93)) * tile_size
+			var s := 0.5 + 1.3 * _hash(tx, ty, 94)
+			var b := Basis().rotated(Vector3.UP, _hash(tx, ty, 95) * TAU).scaled(Vector3(s, s * 0.7, s))
+			xf.append(Transform3D(b, Vector3(x, height_at(x, z) + 0.1, z)))
+	var rock := SphereMesh.new()
+	rock.radius = 0.9
+	rock.height = 1.4
+	rock.radial_segments = 5
+	rock.rings = 3
+	rock.material = _flat_mat(Color("8d8678"))
+	_multimesh(rock, xf, "Rocks")
+
+func _build_features() -> void:
+	var root := Node3D.new()
+	root.name = "Features"
+	add_child(root)
+	var bronze := _flat_mat(Color("c98a3a"))
+	bronze.metallic = 0.6
+	bronze.roughness = 0.5
+	var stone := _flat_mat(Color("a89f8e"))
+	for f in features:
+		var t := str(f.get("type", ""))
+		var x := (float(f.get("x", 0)) + 0.5) * tile_size
+		var z := (float(f.get("y", 0)) + 0.5) * tile_size
+		var y := height_at(x, z)
+		if t == "bronze_mine":
+			var base := MeshInstance3D.new()
+			var cyl := CylinderMesh.new()
+			cyl.top_radius = 2.2
+			cyl.bottom_radius = 2.8
+			cyl.height = 1.0
+			cyl.radial_segments = 8
+			cyl.material = stone
+			base.mesh = cyl
+			base.position = Vector3(x, y + 0.5, z)
+			root.add_child(base)
+			for i in 3:
+				var ore := MeshInstance3D.new()
+				var m := BoxMesh.new()
+				m.size = Vector3(1.1, 1.3, 1.1)
+				m.material = bronze
+				ore.mesh = m
+				var a := TAU * i / 3.0 + 0.5
+				ore.position = Vector3(x + cos(a) * 0.9, y + 1.4 + 0.2 * i, z + sin(a) * 0.9)
+				ore.rotation = Vector3(0.3 * i, a, 0.2)
+				root.add_child(ore)
+		elif t == "chokepoint":
+			for sgn in [-1.0, 1.0]:
+				var pillar := MeshInstance3D.new()
+				var c := CylinderMesh.new()
+				c.top_radius = 0.7
+				c.bottom_radius = 0.9
+				c.height = 5.0
+				c.radial_segments = 8
+				c.material = _flat_mat(Color("d8d0bd"))
+				pillar.mesh = c
+				pillar.position = Vector3(x + sgn * 7.0, y + 2.5, z)
+				root.add_child(pillar)
+		elif t == "sanctuary":
+			var s := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(3.5, 0.6, 3.5)
+			bm.material = _flat_mat(Color("e6dfcc"))
+			s.mesh = bm
+			s.position = Vector3(x, y + 0.3, z)
+			root.add_child(s)

@@ -1,0 +1,220 @@
+{
+ "format": 1,
+ "name": "test_arena",
+ "seed": 1,
+ "tile_size_m": 4,
+ "width": 64,
+ "height": 64,
+ "terrain": [
+  "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+  "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGFFFFFFGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGFFFFFFGGGGGGGGGG",
+  "GGGGGGGGGGFFFFFFGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGFFFFFFGGGGGGGGGG",
+  "GGGGGGGGGGFFFFFFGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGFFFFFFGGGGGGGGGG",
+  "GGGGGGGGGGFFFFFFGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGFFFFFFGGGGGGGGGG",
+  "GGGGGGGGGGFFFFFFGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGFFFFFFGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGFFFGGGGGGGMMMMGGGGGGGFFFGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGFFFGGGGGGGMMMMGGGGGGGFFFGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGFFFGGGGGGGMMMMGGGGGGGFFFGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGFFFFFGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGFFFFFGGGGGGGGGGGG",
+  "GGGGGGGGGGGGFFFFFGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGFFFFFGGGGGGGGGGGG",
+  "GGGGGGGGGGGGFFFFFGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGFFFFFGGGGGGGGGGGG",
+  "GGGGGGGGGGGGFFFFFGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGFFFFFGGGGGGGGGGGG",
+  "GGGGGGGGGGGGFFFFFGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGFFFFFGGGGGGGGGGGG",
+  "GGGGGGGGGGGGFFFFFGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGFFFFFGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGMMMMGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+  "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"
+ ],
+ "legend": {
+  "G": {
+   "name": "grass",
+   "walkable": true,
+   "cover": 0
+  },
+  "F": {
+   "name": "forest",
+   "walkable": true,
+   "cover": 1
+  },
+  "M": {
+   "name": "mountain",
+   "walkable": false
+  },
+  "W": {
+   "name": "water",
+   "walkable": false
+  }
+ },
+ "regions": [
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwcccceeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwcccceeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwcccceeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwcccceeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwcccceeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwcccceeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+ ],
+ "region_info": {
+  "w": {
+   "name": "West plain",
+   "kind": "wilds"
+  },
+  "e": {
+   "name": "East plain",
+   "kind": "wilds"
+  },
+  "g": {
+   "name": "The wall",
+   "kind": "wilds"
+  },
+  "c": {
+   "name": "The pass",
+   "kind": "chokepoint"
+  }
+ },
+ "starts": {
+  "sparta": [
+   8,
+   32
+  ],
+  "thebes": [
+   55,
+   32
+  ]
+ },
+ "features": [
+  {
+   "type": "chokepoint",
+   "x": 32,
+   "y": 32,
+   "region": "c"
+  },
+  {
+   "type": "bronze_mine",
+   "x": 50,
+   "y": 24,
+   "region": "e"
+  },
+  {
+   "type": "bronze_mine",
+   "x": 50,
+   "y": 40,
+   "region": "e"
+  },
+  {
+   "type": "bronze_mine",
+   "x": 13,
+   "y": 24,
+   "region": "w"
+  },
+  {
+   "type": "bronze_mine",
+   "x": 13,
+   "y": 40,
+   "region": "w"
+  }
+ ]
+}

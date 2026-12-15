@@ -18,8 +18,13 @@ def main():
     pack, out = sys.argv[1], sys.argv[2]
     core = importlib.import_module("packs.core")
     mod = importlib.import_module("packs." + pack)
+    import json
+    from registry import OUT
     core_names = {a["name"] for a in ASSETS if a["fn"].__module__ == core.__name__}
+    with open(os.path.join(OUT, "manifest.json")) as f:  # names already taken by merged packs
+        core_names |= {r["entity"] for r in json.load(f)}
     mine = [a for a in ASSETS if a["fn"].__module__ == mod.__name__]
+    core_names -= {a["name"] for a in mine}  # re-running your own pack is fine
     if not mine:
         sys.exit("no assets registered by packs." + pack)
     os.makedirs(out, exist_ok=True)

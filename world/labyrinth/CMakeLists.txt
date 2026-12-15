@@ -20,3 +20,8 @@ target_compile_options(test_labyrinth PRIVATE -Wall -Wextra -Wpedantic)
 
 enable_testing()
 add_test(NAME labyrinth COMMAND test_labyrinth)
+
+find_package(Python3 COMPONENTS Interpreter)
+if(Python3_Interpreter_FOUND)
+  add_test(NAME labyrinth_map_gates COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/check_map_gates.py)
+endif()
