@@ -24,7 +24,7 @@ ticks), repeating until the mission ends. **(guess: all timings)**
   orders per unit (`kMove` to a cell, `kAttack` on an intruder id). Planning
   overlaps real time, so the Argo never stands idle while others act.
 - **Argo turn.** The queued orders run, deterministically, in unit order. During
-  it, real-time players inside the disc move at **60%** speed **(guess)**: slowed,
+  it, real-time players inside the disc move at **50%** speed **(guess)**: slowed,
   never frozen, and they can still shoot, take cover and act.
 - **No stalls.** Orders unfinished when the turn ends are dropped, an empty plan
   just means a quiet turn, and submitting late only means "next turn". The
@@ -32,11 +32,11 @@ ticks), repeating until the mission ends. **(guess: all timings)**
 
 ## Action points
 
-Each living Argo unit gets **6 AP** at the start of every turn **(guess)**. A move
+Each living Argo unit (150 HP **(guess, playtest)**) gets **8 AP** at the start of every turn **(guess)**. A move
 costs 1 AP per cell and takes 5 ticks per cell (8 m/s, a runner's pace). An
 attack costs 2 AP and takes 10 ticks. A move too long for the AP left goes as far as the AP allow. Other orders that are
 impossible when their turn comes (no path, no AP, target gone, out of range, no line
-of sight) are skipped and cost nothing, so a stale plan cannot waste a unit's whole turn.
+of sight, target already at the damage cap) are skipped and cost nothing, so a stale plan cannot waste a unit's whole turn.
 An attack is re-checked when it lands: if the target has moved out of range or
 sight, the shot is lost and the AP stays spent. Range is 12 cells (24 m), sight
 is an integer Bresenham line over the grid, and walls block it.
@@ -47,8 +47,8 @@ These are the rules that stop the pocket becoming a pause button for one side.
 All numbers are **(guess)** and meant to be tuned in playtests.
 
 1. **Slowed, not frozen** (above): intruders always have agency.
-2. **Per-target damage cap**: all Argo attacks together can deal at most 50
-   damage to one intruder per round, so five units focusing a player cannot
+2. **Per-target damage cap**: all Argo attacks together can deal at most 70
+   damage (a full-health player, 100 HP, never dies in one turn) to one intruder per round, so five units focusing a player cannot
    delete them during a turn they barely saw coming. Hits over the cap are
    reported with `damage == 0, capped == true` so clients can show them.
 3. **Deterministic, order-independent hits**: the roll is a hash of (seed, tick,
@@ -66,7 +66,7 @@ All numbers are **(guess)** and meant to be tuned in playtests.
 
 `Pocket::open` takes an optional cover mask (low walls, rubble: walkable, no effect
 on sight). It applies to **both sides equally**: a shot at anything standing in a
-cover cell loses 25 points of hit chance, and `damage_unit()` takes 25% off damage
+cover cell loses 25 points of hit chance, and `damage_unit()` takes 40% off damage
 to an Argo unit in cover **(guess)**. Real-time players are in cover when their
 cell is.
 
@@ -79,6 +79,15 @@ at 50% **(guess: all of it)**, and the arming is spent either way. It lapses whe
 next Argo turn starts. So standing still or ducking out of sight beats it, and
 sprinting across a kill zone does not: the counter is a player decision, never a
 guaranteed hit. The per-target damage cap applies, so overwatch cannot stack past it.
+
+## Tuning (2026-12-15, `playtest_pocket`)
+
+The first harness run had the real-time side wiping the Argo in 97% of games against a sprinter and 100% against a swarm,
+and the cap swallowing 48% of Argo hits. Changes: unit HP 100 to 150, AP 6 to 8, cap 50 to 70, an attack on a target already
+at the cap is skipped for free (wasted hits fell to about a third), cover cut 25% to 40%, turn slow 60% to 50%. Now the best
+Argo strategy (`cover-adv`) beats a sprinter in about 80% of games and a cover-hugger in over 90%, while four shooters and a
+stationary camper still beat it (the harness does not kill intruders, so the Argo cannot dislodge a camper there). No Argo
+strategy wins against everything. The harness's intruders hit for 6 where a javelin does 30, so these are relative numbers.
 
 ## Missions
 
@@ -118,9 +127,20 @@ float k = pocket->intruder_speed_pct() / 100.f;   // apply to players with `insi
 - Hosted as a demo only: `gorgo_server --pocket-demo` runs one mission through `PocketHost` (`game/src/pocket_host.cpp`,
   hooks in `game/src/pocket_server.cpp`), stepped every `tick_hz / 20` sim ticks with the living heroes as intruders.
   Clients get it through reliable `PocketArena` / `PocketState` messages (see `docs/bridge.md`, "Pocket"); it is not an
-  entity type and there is no terrain cut. Not connected yet: Argo hits on sim entities (`Sim::damage_*` is private),
-  real-time damage to Argo units, slowing real-time players during the turn (`intruder_speed_pct()` is computed and
-  sent, but the sim ignores it), an Argo faction seat, and which sites spawn missions.
+  entity type and there is no terrain cut.
+  Connected to the sim: the Argo seat (`Faction::Argo`, no sim player, the only one who may order); Argo hits hurt the
+  intruder hero (`Sim::hurt_hero`); a javelin from a hero inside the disc that passes within 1 m of a unit's cell centre
+  does 30 to it (guess: no armour; cover cut applies in the pocket); heroes inside the disc move at
+  `intruder_speed_pct` during the turn (`Sim::set_hero_speed_pct`, `with_speed()` scales the move axes). The slow travels in
+  `HeroState::slow_pct`, and the hero predictor applies it to new and replayed inputs, so steady state has no corrections;
+  at the moment it switches on or off, inputs in flight are replayed at the new value (a small smoothed correction).
+  Thebes units standing in the disc are intruders too: the Argo can shoot them (`Sim::hurt_unit`), and a Thebes unit in
+  contact with an Argo unit (its reach plus both radii) strikes it for its normal damage once per attack period
+  **(guess: they do not chase Argo units by themselves, the Thebes player has to send them there)**. A hero's bash that
+  reaches an Argo unit (same reach and cone as against sim units, via `Sim::take_bashes`) rams it for 40 **(guess: no
+  knockback, units sit on grid cells)**. At most 64 Thebes units are passed to the pocket and ids above 65535 are left out.
+  Not connected yet: which sites spawn missions, Argo units blocking sim units' movement.
+  Server-level tests cover the seat, orders, Argo hits on the hero and on Thebes units, javelins, bash and Thebes strikes on Argo units, and the predictor with the slow.
 - No unit abilities beyond move, attack and overwatch.
 - Intruders hitting Argo units is the server's job through `damage_unit`.
 - Which sites on the map spawn missions, and when.

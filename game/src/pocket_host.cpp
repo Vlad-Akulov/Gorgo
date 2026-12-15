@@ -21,6 +21,7 @@ bool PocketHost::step(std::span<const pocket::Intruder> intruders) {
     inside_.clear();
     for (const auto& i : intruders)
         if (p.inside(i.x_cm, i.y_cm)) inside_.push_back(i);
+    fresh_hits_ = ev.hits;
     for (const auto& h : ev.hits) hits_.push_back(h);
     return !ev.hits.empty() || ev.phase_changed || !ev.entered.empty() || !ev.left.empty();
 }
@@ -72,6 +73,18 @@ PocketStateMsg PocketHost::take_state_msg() {
     }
     hits_.clear();
     return m;
+}
+
+std::pair<int32_t, int32_t> PocketHost::cell_centre_cm(int cx, int cy) const {
+    const pocket::Config& c = mission_.pocket().config();
+    const int half = pocket::kGrid / 2;
+    return {c.centre_x_cm + (cx - half) * pocket::kCellCm + pocket::kCellCm / 2, c.centre_y_cm + (cy - half) * pocket::kCellCm + pocket::kCellCm / 2};
+}
+
+std::optional<std::pair<int32_t, int32_t>> PocketHost::unit_pos_cm(unsigned unit) const {
+    const auto units = mission_.pocket().units();
+    if (unit >= units.size() || !units[unit].alive()) return std::nullopt;
+    return cell_centre_cm(units[unit].cx, units[unit].cy);
 }
 
 pocket::Submit PocketHost::submit(const PocketOrdersMsg& m) { return mission_.pocket().submit(m.unit, m.orders); }

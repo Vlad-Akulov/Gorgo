@@ -14,6 +14,7 @@
 #pragma once
 
 #include <array>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -76,6 +77,7 @@ private:
         uint8_t player = kNone;
         uint32_t last_input = 0;
         bool have_input = false;
+        bool argo = false;  // the Argo seat: no sim player, only pocket messages
     };
 
     void reset_match();
@@ -84,6 +86,9 @@ private:
     void pocket_welcome(uint16_t client);
     void pocket_tick();
     void pocket_orders(uint16_t client, const std::vector<uint8_t>& m);
+    void pocket_join_argo(uint16_t client);
+    void pocket_events(const std::vector<Event>& events, const std::vector<Sim::BashRam>& bashes);
+    void pocket_melee();
     void handle_net_events();
     void handle_messages(uint16_t client);
     void on_join(uint16_t client, const Join& j);
@@ -119,6 +124,7 @@ private:
     std::shared_ptr<PocketHost> pocket_;
     uint32_t pocket_ticks_ = 0;
     bool pocket_dirty_ = false;
+    std::map<uint32_t, uint64_t> pocket_melee_next_;  // Thebes unit id -> sim tick it may strike an Argo unit again
     uint32_t match_seed_ = 0;
 };
 

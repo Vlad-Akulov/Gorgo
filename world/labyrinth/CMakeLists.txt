@@ -4,7 +4,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-option(GORGO_LABYRINTH_SANITIZE "Build with ASan/UBSan" OFF)
+option(GORGO_LABYRINTH_SANITIZE "Build with ASan/UBSan" ${GORGO_NET_SANITIZE})
 if(GORGO_LABYRINTH_SANITIZE AND NOT MSVC)
   add_compile_options(-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
   add_link_options(-fsanitize=address,undefined)
