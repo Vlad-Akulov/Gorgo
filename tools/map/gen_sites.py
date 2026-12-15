@@ -51,7 +51,8 @@ CLASSES = {
     "troy_inner": (3, 10, 24, 160, 20, False),
     "troy_camp": (1, 6, 14, 150, 0, True),
 }
-DOCKS = {"home": 4, "port": 6, "camp": 6}
+DOCKS = {"home": 4, "port": 6, "camp": 6, "neutral": 3, "centre": 3, "shrine": 2}   # per harbor
+DOCK_REACH_M = 40            # archipelago: docks within 40 m of their harbor
 
 COVER = {  # kind: (w range dm, d range dm, h range dm)
     "low_wall": ((30, 80), (6, 8), (8, 10)),
@@ -130,7 +131,9 @@ class World:
             ok = np.isin(self.terr, ALLOWED[name]) & (self.ov == 0) & (self.slope <= SLOPE_LIMIT[name])
             self.prefix[s] = self._prefix(~ok)
         self.cover_ok = np.isin(self.terr, (2, 3, 5, 6)) & (self.ov == 0)
+        self.islands = "storms" in d          # archipelago: separate land masses, harbors and docks
         self.lairs = self._lairs()
+        self.avoid = self._avoid()
         self.rclass = {r["id"]: self._rclass(r) for r in d["regions"] if r["kind"] not in ("sea", "lake")}
 
     def _prefix(self, bad):
@@ -142,6 +145,7 @@ class World:
     def _rclass(r):
         return {"home": "home", "sacred_polis": "centre", "centre_city": "centre", "siege_city": "centre",
                 "neutral_polis": "neutral", "neutral_city": "neutral", "island_city": "island", "port": "port",
+                "legend_island": "centre", "shrine": "island",
                 "beachhead": "camp", "wild": "wild", "mountain": "mountain"}.get(r["kind"], "wild")
 
     def tile_at(self, x_m, y_m):
@@ -162,6 +166,14 @@ class World:
         P = self.prefix[s]
         bad = P[y1c + 1, x1c + 1] - P[y0c, x1c + 1] - P[y1c + 1, x0c] + P[y0c, x0c]
         return inb & (bad == 0)
+
+    def _avoid(self):
+        """Lairs plus (archipelago) the positions of sea monsters: plots and cover keep 20-30 m clear of all."""
+        out = set(self.lairs)
+        if self.islands:
+            out |= {(int(mo["position"][0] * 10), int(mo["position"][1] * 10)) for mo in self.doc.get("monsters", [])
+                    if "position" in mo}
+        return sorted(out)
 
     def _lairs(self):
         """Lair centres and roaming-route points on land, decimetres (labyrinth monsters have none)."""
@@ -233,10 +245,12 @@ def build_sites(W):
             f = r["faction"]
             hb = homes[f].get("harbor")
             add("home_" + f, "home", rid, c, owner=f, harbor=[int(hb[0]), int(hb[1])] if hb else None)
-        elif k in ("sacred_polis", "centre_city"):
+        elif k in ("sacred_polis", "centre_city", "legend_island"):
             add(rid, "centre", rid, c)
         elif k in ("neutral_polis", "neutral_city"):
             add(rid, "neutral", rid, c)
+        elif k == "shrine":
+            add("shrine_" + rid, "shrine", rid, c, snap=True)
         elif k == "island_city":
             add(rid, "island", rid, c)
         elif k == "port":
@@ -251,6 +265,15 @@ def build_sites(W):
         add("shrine_" + s["id"], "shrine", s["region"], [int(s["position"][0]), int(s["position"][1])], snap=True)
     for s in d.get("mines", []):
         add("mine_" + s["id"], "mine", s["region"], [int(s["position"][0]), int(s["position"][1])], snap=True)
+    if W.islands:       # every harbor listed in map.json gets docks; home harbors are the capital ones
+        for s in sites:
+            hs = [h["position"] for h in d.get("harbors", []) if h["region"] == s["region"]]
+            if s["class"] == "home" and s["harbor"]:
+                hs = [s["harbor"]] + [h for h in hs if [int(h[0]), int(h[1])] != s["harbor"]]
+            hs = [[int(h[0]), int(h[1])] for h in hs]
+            if hs:
+                s["harbor"] = hs[0]
+                s["harbors"] = hs
     if poly_dm(d):
         sg = d["siege"]
         c = [int(sg["center"][0]), int(sg["center"][1])]
@@ -306,7 +329,7 @@ def site_candidates(W, site, size, rmax, poly):
     tx, ty = np.clip(X // TILE, 0, W.W - 1), np.clip(Y // TILE, 0, W.H - 1)
     ok = W.reg[ty, tx] == W.rindex[site["region"]]
     X, Y, d2 = X[ok], Y[ok], d2[ok]
-    for (lx, ly) in W.lairs:
+    for (lx, ly) in W.avoid:
         ok = (X * 10 - lx) ** 2 + (Y * 10 - ly) ** 2 >= (LAIR_PLOT_CLEAR_M * 10 + s * 5) ** 2
         X, Y, d2 = X[ok], Y[ok], d2[ok]
     if site.get("poly") and poly:
@@ -338,9 +361,9 @@ def snap_anchor(W, site, poly):
     return True
 
 
-def dock_candidates(W, site):
+def dock_candidates(W, site, harbor=None):
     """Beach tiles of the site region next to sailable water, nearest the harbor first: (x, y, yaw)."""
-    hx, hy = site["harbor"]
+    hx, hy = harbor or site["harbor"]
     out = []
     ys, xs = np.nonzero((W.terr == 2) & (W.reg == W.rindex[site["region"]]) & (W.ov == 0))
     for tx, ty in zip(xs.tolist(), ys.tolist()):
@@ -359,6 +382,11 @@ def dock_candidates(W, site):
         cx, cy = tx * TILE + TILE // 2, ty * TILE + TILE // 2
         if not W.fits(12, np.array([cx]), np.array([cy]))[0]:
             continue
+        if harbor and (cx - hx) ** 2 + (cy - hy) ** 2 > DOCK_REACH_M ** 2:
+            continue
+        if harbor and any((cx * 10 - lx) ** 2 + (cy * 10 - ly) ** 2 < (LAIR_PLOT_CLEAR_M * 10 + 60) ** 2
+                          for lx, ly in W.avoid):
+            continue
         out.append(((cx - hx) ** 2 + (cy - hy) ** 2, cx, cy, face))
     out.sort()
     return [(cx, cy, face) for _, cx, cy, face in out]
@@ -371,6 +399,27 @@ def place_plots(W, sites, targets, dock_targets, poly):
     for site in sites:
         r0 = CLASSES[site["class"]][3]
         res = {}
+        def do_docks(res=res, site=site):
+            res["dock"] = []
+            res["dock_by"] = []
+            for hb in site.get("harbors", ()):      # archipelago: dock_targets is per harbor
+                n0 = len(res["dock"])
+                for cx, cy, face in dock_candidates(W, site, hb):
+                    if len(res["dock"]) - n0 >= dock_targets[site["id"]]:
+                        break
+                    if plots.free(cx - 6, cy - 6, cx + 6, cy + 6):
+                        plots.add(cx - 6, cy - 6, cx + 6, cy + 6)
+                        res["dock"].append((cx, cy, face))
+                res["dock_by"].append(len(res["dock"]) - n0)
+            if site.get("harbor") and not site.get("harbors"):
+                for cx, cy, face in dock_candidates(W, site):
+                    if len(res["dock"]) >= dock_targets[site["id"]]:
+                        break
+                    if plots.free(cx - 6, cy - 6, cx + 6, cy + 6):
+                        plots.add(cx - 6, cy - 6, cx + 6, cy + 6)
+                        res["dock"].append((cx, cy, face))
+        if W.islands:        # docks first so the plots do not take the few beach tiles at the harbor
+            do_docks()
         for size in ("large", "medium", "small"):
             want = targets[site["id"]][size]
             res[size] = []
@@ -384,14 +433,8 @@ def place_plots(W, sites, targets, dock_targets, poly):
                     res[size].append((x, y))
                     if len(res[size]) >= want:
                         break
-        res["dock"] = []
-        if site.get("harbor"):
-            for cx, cy, face in dock_candidates(W, site):
-                if len(res["dock"]) >= dock_targets[site["id"]]:
-                    break
-                if plots.free(cx - 6, cy - 6, cx + 6, cy + 6):
-                    plots.add(cx - 6, cy - 6, cx + 6, cy + 6)
-                    res["dock"].append((cx, cy, face))
+        if not W.islands:
+            do_docks()
         got[site["id"]] = res
     return got, plots
 
@@ -418,8 +461,9 @@ def balanced_plots(W, sites, poly):
                         targets[s["id"]][size] = m
                         changed = True
             ds = [s for s in ss if s.get("harbor")]
-            if cls in DOCKS and ds:
-                m = min(len(got[s["id"]]["dock"]) for s in ds)
+            if cls in ("home", "port", "camp") and ds:
+                m = min([min(got[s["id"]]["dock_by"]) if s.get("harbors") else len(got[s["id"]]["dock"])
+                         for s in ds])
                 for s in ds:
                     if dtargets[s["id"]] != m:
                         dtargets[s["id"]] = m
@@ -521,7 +565,7 @@ class CoverBuilder:
                     return False
         if self.occ[(y - rb) // 10:(y + rb) // 10 + 1, (x - rb) // 10:(x + rb) // 10 + 1].any():
             return False
-        for (lx, ly) in W.lairs:
+        for (lx, ly) in W.avoid:
             if (x - lx) ** 2 + (y - ly) ** 2 < (LAIR_CLEAR_DM + rb) ** 2:
                 return False
         for (ox, oy, orr) in self.open_pts:
@@ -618,6 +662,10 @@ def build_cover(W, sites, plots):
         cb.ring(lx, ly, LAIR_CLEAR_DM + 20, 700, 8, "lair", MIX["lair"], 1200 + i)
     for i, (fx, fy) in enumerate(ford_centres(W)):
         cb.ring(fx * 10, fy * 10, 140, 700, 8 * mult(W.region_of(fx, fy))[0] // 100 + 2, "ford", MIX["ford"], 1300 + i)
+    if W.islands:        # harbor / dock clusters stand in for fords and gates
+        for i, hb in enumerate(doc.get("harbors", [])):
+            cb.ring(int(hb["position"][0] * 10), int(hb["position"][1] * 10), 140, 600,
+                    5 * mult(hb["region"])[0] // 100 + 1, "settle", MIX["settle"], 1350 + i * 3)
     for i, s in enumerate(sites):
         m = 100 if s["class"].startswith("troy") else mult(s["region"])[0]
         cb.ring(s["anchor"][0] * 10, s["anchor"][1] * 10, 300, (CLASSES[s["class"]][3] + 40) * 10,
@@ -760,7 +808,7 @@ def generate(base):
                               "effect on sight, hit chance -25); full -> blocked cell (wall: no walking, blocks sight). "
                               "Plots are not cut by the pocket.",
         },
-        "sites": [{k: v for k, v in s.items() if k != "snap"} for s in sites],
+        "sites": [{k: v for k, v in s.items() if k not in ("snap", "harbors")} for s in sites],
         "plots": plots, "cover": cover,
         "counts": {"plots": len(plots), "cover": len(cover), "regions": count_by_region(W, plots, cover)},
         "fairness": home_fairness(W, plots, cover, before),
