@@ -18,6 +18,34 @@ var _mine_t: Vector3 = Vector3.ZERO
 var _mine_valid := false
 var _mine_dist := 0.0
 var _standards: Array = []
+var _shrines: Array = []   # [Vector3 pos, capture_pct, cooldown_s]
+var _shop_valid := false
+var _shop_t := Vector3.ZERO
+var _shop_dist := 1e9
+var _shop_text := ""       # the buy list, shown while near an open shop
+var _money: Label
+
+# Shop items (ids and prices match game/src/trade.cpp; guesses to tune there).
+const SHOP_ITEMS := [
+	{"id": 1, "key": KEY_1, "name": "Hero HP +20", "lvl": "hp_lvl", "cost": [40, 70, 110]},
+	{"id": 2, "key": KEY_2, "name": "Javelin damage +6", "lvl": "dmg_lvl", "cost": [50, 80, 120]},
+	{"id": 3, "key": KEY_3, "name": "Javelin speed +8%", "lvl": "spd_lvl", "cost": [40, 70, 110]},
+]
+const SHOP_REACH := 8.0
+const SHRINE_RADIUS := 5.0
+const SHRINE_COL := Color(0.6, 1.0, 0.6)
+const SHOP_COL := Color(1.0, 0.6, 0.9)
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	var k := event as InputEventKey
+	if k == null or not k.pressed or k.echo or not _shop_valid or _shop_dist > SHOP_REACH:
+		return
+	for it in SHOP_ITEMS:
+		if k.keycode == it.key:
+			Net.send_command({"t": "cmd", "type": "buy", "item": it.id})
+			return
+	if k.keycode == KEY_L:
+		Net.send_command({"t": "cmd", "type": "loot"})
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -36,8 +64,16 @@ func _ready() -> void:
 	_objective = Label.new()
 	_objective.add_theme_font_size_override("font_size", 14)
 	_objective.add_theme_color_override("font_color", Color(0.95, 0.95, 1))
-	_objective.text = "OBJECTIVE\n- Strip Theban mines: stand beside one 4 s (+3 Kleos)\n- Plant Standards (E): +1 Kleos / 5 s each\n- Esc: controls and help"
+	_objective.text = "OBJECTIVE\n- Take the green shrines: stand 6 s (+30 drachma, +3 Kleos)\n- Spend drachma at the pink shop (keys 1 2 3)\n- Strip Theban mines: stand beside one 4 s (+3 Kleos)\n- Plant Standards (E): +1 Kleos / 5 s each\n- Esc: controls and help"
 	panel.add_child(_objective)
+	_money = Label.new()
+	_money.position = Vector2(24, 596)
+	_money.add_theme_font_size_override("font_size", 20)
+	_money.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	_money.add_theme_color_override("font_outline_color", Color.BLACK)
+	_money.add_theme_constant_override("outline_size", 5)
+	_money.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_money)
 
 	_prompt = Label.new()
 	_prompt.set_anchors_preset(Control.PRESET_CENTER)
@@ -57,6 +93,13 @@ func _process(_dt: float) -> void:
 	var me: Dictionary = w.get("me", {})
 	_mine_valid = false
 	_standards.clear()
+	_shrines.clear()
+	_shop_valid = false
+	var shop = w.get("shop", null)
+	var season := 1
+	if shop is Dictionary:
+		season = int(shop.get("season", 1))
+	_money.text = "Drachma %d     Season %d%s" % [int(me.get("drachma", 0)), season, "  (build-up)" if season <= 2 else ""]
 	if hero.size() < 8:
 		_prompt.text = ""
 		queue_redraw()
@@ -88,8 +131,33 @@ func _process(_dt: float) -> void:
 		if int(b[4]) == 1 and int(b[8]) == Net.me_player:
 			_standards.append(Vector3(float(b[1]), 3.0, float(b[2])))
 
+	for r in w.get("shrines", []):
+		if hp.distance_to(Vector2(float(r[1]), float(r[2]))) > 90.0 and int(r[4]) > 0:
+			continue
+		_shrines.append([Vector3(float(r[1]), 2.5, float(r[2])), int(r[3]), int(r[4])])
+	if shop is Dictionary:
+		_shop_valid = true
+		_shop_t = Vector3(float(shop.get("x", 0)), 3.0, float(shop.get("y", 0)))
+		_shop_dist = hp.distance_to(Vector2(_shop_t.x, _shop_t.z))
 	var prompt := ""
-	if best != null and best_d <= MINE_RADIUS:
+	var near_shrine = null
+	for r in _shrines:
+		if hp.distance_to(Vector2(r[0].x, r[0].z)) <= SHRINE_RADIUS:
+			near_shrine = r
+	if _shop_valid and _shop_dist <= SHOP_REACH:
+		if not bool(shop.get("open", true)):
+			prompt = "The shop is closed (looted)"
+		else:
+			var parts: Array = []
+			for it in SHOP_ITEMS:
+				var lv := int(me.get(it.lvl, 0))
+				parts.append("%s %s" % [char(it.key), (it.name + "  " + str(it.cost[lv]) if lv < 3 else it.name + "  MAX")])
+			prompt = "SHOP   " + "   |   ".join(parts)
+			if season >= 4:
+				prompt += "\nL: loot the till (%d)" % int(shop.get("till", 0))
+	elif near_shrine != null:
+		prompt = "Shrine resting: %d s" % near_shrine[2] if near_shrine[2] > 0 else "Taking the shrine: %d%%" % near_shrine[1]
+	elif best != null and best_d <= MINE_RADIUS:
 		var blockers := 0
 		for u in w.get("units", []):
 			if hp.distance_to(Vector2(float(u[1]), float(u[2]))) <= MINE_RADIUS + 1.0 and Vector2(float(u[1]), float(u[2])).distance_to(Vector2(float(best[1]), float(best[2]))) <= MINE_RADIUS:
@@ -111,6 +179,10 @@ func _process(_dt: float) -> void:
 func _draw() -> void:
 	if camera == null:
 		return
+	for r in _shrines:
+		_marker(r[0], SHRINE_COL if r[2] == 0 else Color(0.5, 0.5, 0.5), "SHRINE %s" % ("" if r[2] == 0 else "(rests)"))
+	if _shop_valid:
+		_marker(_shop_t, SHOP_COL, "SHOP  %dm" % int(_shop_dist))
 	if _mine_valid and _mine_dist > MINE_RADIUS:
 		_marker(_mine_t, GOLD, "MINE  %dm" % int(_mine_dist))
 	var hero: Array = Net.local_hero()

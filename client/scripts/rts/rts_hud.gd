@@ -26,6 +26,15 @@ var field_label: Label
 var field_bar: ProgressBar
 var sow_buttons := {}
 var build_button: Button
+var shop_label: Label
+var shop_buttons := {}
+# Shop items for Thebes (ids and prices match game/src/trade.cpp; tune there).
+const SHOP_ITEMS := [
+	{"id": 11, "name": "Shield drill", "lvl": "shield_drill", "max": 1, "cost": [150]},
+	{"id": 12, "name": "Brute drill", "lvl": "brute_drill", "max": 1, "cost": [250]},
+	{"id": 13, "name": "Forced march", "lvl": "march_lvl", "max": 3, "cost": [120, 180, 260]},
+	{"id": 14, "name": "Bronze plates", "lvl": "plates_lvl", "max": 3, "cost": [150, 220, 300]},
+]
 var minimap
 var box_layer: Control
 var _toast_time := 0.0
@@ -131,6 +140,23 @@ func _ready() -> void:
 	build_button.custom_minimum_size = Vector2(135, 44)
 	build_button.pressed.connect(func(): view.start_build())
 	brow.add_child(build_button)
+	shop_label = _label("", 14, Color(1.0, 0.7, 0.95))
+	shop_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(shop_label)
+	var srow := HBoxContainer.new()
+	col.add_child(srow)
+	for it in SHOP_ITEMS:
+		var sb := Button.new()
+		sb.text = it.name
+		sb.custom_minimum_size = Vector2(100, 36)
+		sb.pressed.connect(func(): view.buy(it.id))
+		srow.add_child(sb)
+		shop_buttons[it.id] = sb
+	var go := Button.new()
+	go.text = "Send selected to shop (G)"
+	go.custom_minimum_size = Vector2(150, 36)
+	go.pressed.connect(func(): view.send_to_shop())
+	srow.add_child(go)
 	hint_label = _label("LMB select / drag box   RMB move   A+click attack-move   S stop   F all   arrows pan   wheel zoom", 13, Color(0.7, 0.7, 0.8))
 	col.add_child(hint_label)
 
@@ -171,6 +197,7 @@ func _process(dt: float) -> void:
 	var bronze: int = int(me.get("bronze", 0))
 	var income = me.get("income", null)
 	bronze_label.text = "Bronze  %d" % bronze if income == null else "Bronze  %d  (+%.1f/s)" % [bronze, float(income)]
+	_update_shop(me, bronze)
 	var pop: int = int(me.get("pop", 0))
 	var pop_cap: int = int(me.get("pop_cap", 0))
 	var capped: bool = pop_cap > 0 and pop >= pop_cap
@@ -244,3 +271,29 @@ func _process(dt: float) -> void:
 	build_button.tooltip_text = "Raise another tooth field (90 Bronze, up to 4). Click a green spot near your units." if not build_button.disabled else "Need 90 Bronze, and fewer than 4 tooth fields."
 	if view.build_mode:
 		info_label.text = "Placing a tooth field: click a green spot, Esc cancels"
+
+
+func _update_shop(me: Dictionary, bronze: int) -> void:
+	var shop = view._world.get("shop", null)
+	if not (shop is Dictionary):
+		shop_label.text = ""
+		return
+	var season := int(shop.get("season", 1))
+	var near: bool = view.unit_near_shop()
+	var head := "SEASON %d%s. " % [season, " (build-up: Shieldwalls and Brutes need their drill)" if season <= 2 else ""]
+	if not bool(shop.get("open", true)):
+		head += "The shop is closed (looted)."
+	elif near:
+		head += "A unit of yours is at the shop: buy upgrades (apply to units sown afterwards)."
+	else:
+		head += "Send a unit to the shop (G) to buy upgrades."
+	shop_label.text = head
+	for it in SHOP_ITEMS:
+		var lv := int(me.get(it.lvl, 0))
+		var b: Button = shop_buttons[it.id]
+		if lv >= it.max:
+			b.text = "%s MAX" % it.name
+			b.disabled = true
+		else:
+			b.text = "%s %d" % [it.name, it.cost[lv]]
+			b.disabled = not near or bronze < it.cost[lv] or not bool(shop.get("open", true))

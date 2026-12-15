@@ -471,6 +471,7 @@ func _on_world(w) -> void:
 		var prog := int(row[4]) if row.size() > 4 else 0
 		_update_mine(e, owner, prog)
 		seen[id] = true
+	_update_trade_marks(w)
 	for id in ents.keys():
 		if not seen.has(id):
 			_remove(id)
@@ -483,6 +484,30 @@ func _on_world(w) -> void:
 				zoom = 36.0
 				_focused_once = true
 				break
+
+# Plain markers for the neutral shop (pink pillar) and the shrines (green rings).
+var _trade_marks := {}
+
+func _trade_mark(key: String, color: Color, radius: float, height: float, pos: Vector2) -> void:
+	if not _trade_marks.has(key):
+		var m := CylinderMesh.new()
+		m.top_radius = radius
+		m.bottom_radius = radius
+		m.height = height
+		var n := _part(m, color, Vector3(0, height * 0.5, 0))
+		n.material_override = _mat(color, 0.5)
+		var root := Node3D.new()
+		root.add_child(n)
+		add_child(root)
+		_trade_marks[key] = root
+	(_trade_marks[key] as Node3D).position = Vector3(pos.x, 0, pos.y)
+
+func _update_trade_marks(w: Dictionary) -> void:
+	var shop = w.get("shop", null)
+	if shop is Dictionary:
+		_trade_mark("shop", Color(1.0, 0.5, 0.85), 1.2, 6.0, Vector2(float(shop.get("x", 0)), float(shop.get("y", 0))))
+	for r in w.get("shrines", []):
+		_trade_mark("shrine%d" % int(r[0]), Color(0.5, 1.0, 0.5) if int(r[4]) == 0 else Color(0.5, 0.5, 0.5), 0.9, 3.0, Vector2(float(r[1]), float(r[2])))
 
 func _ghost(e: Dictionary, on: bool) -> void:
 	if e.get("ghosted", false) == on:
@@ -1061,6 +1086,35 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_2: sow(2)
 			KEY_3: sow(3)
 			KEY_4: sow(4)
+			KEY_G: send_to_shop()
+
+# ---- shop -------------------------------------------------------------------------------
+
+func shop_pos() -> Vector2:
+	var shop = _world.get("shop", null)
+	if shop is Dictionary:
+		return Vector2(float(shop.get("x", 0)), float(shop.get("y", 0)))
+	return Vector2(-1e9, -1e9)
+
+func unit_near_shop() -> bool:
+	var sp := shop_pos()
+	for id in ents:
+		var e = ents[id]
+		if e.own and e.group == "unit" and Vector2(e.target.x, e.target.z).distance_to(sp) <= 8.0:
+			return true
+	return false
+
+func send_to_shop() -> void:
+	if net == null or shop_pos().x < -1e8:
+		return
+	if selected.is_empty():
+		hud.toast("Select a unit first")
+		return
+	command("move", shop_pos())
+
+func buy(item: int) -> void:
+	if net != null:
+		net.send_command({"t": "cmd", "type": "buy", "item": item})
 
 # ---- commands -------------------------------------------------------------------------
 
