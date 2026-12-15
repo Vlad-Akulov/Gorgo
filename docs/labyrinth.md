@@ -173,6 +173,44 @@ shafts blue, doors red).
 - `hash32` in `place.py` is for decoration; a client port may choose different
   torch positions without a desync, but keep it the same for matching screenshots.
 
+## Server play: navigation and the Minotaur
+
+`world/labyrinth/nav.{h,cpp}` (C++, integer only, tests in `tests/test_nav.cpp`).
+
+- **NavGraph** is built from a `fair::Layout`: open edges per cell, a BFS
+  distance field to any goal, straight-corridor line of sight, and each cell's
+  depth from the chamber. Cell `(cx, cy)` has its centre at
+  `(cx*400+200, cy*400+200)` cm in the Labyrinth's local frame (the same frame as
+  the placement list's `pos_m`, times 100).
+- **Minotaur** moves only along the lines joining neighbouring cell centres and
+  decides only when it stands on a centre. Modes:
+  - *Patrol*: walks to a seeded random cell within 40 steps of the chamber, then
+    picks another.
+  - *Track*: heard someone (3 steps away quietly, 9 if loud: sprinting or
+    shooting). It heads for the noise and keeps hunting for 8 s after the last
+    one.
+  - *Charge*: sees someone down a straight open corridor (up to 10 cells). It
+    runs at 9 m/s **(guess: speeds and ranges are tuning placeholders)** and cannot
+    turn mid-corridor except at cell centres, where it follows the target round a
+    corner if still in line of sight. Losing sight, it runs on blind until a
+    wall, then is stunned for 2 s, then tracks, then gives up and patrols.
+  - A catch (within 1.3 m) is reported as `hit`; it then pauses 3 s to feed and
+    cannot be caught or catch during that pause.
+- **Replication**: `MinotaurState` is one 34-byte entity block (tick, rng,
+  position, goal, target id, timer, mode, direction). `unpack` rejects any field
+  out of range; `Minotaur::restore` additionally rejects states that are not on
+  an open centre line. A restored copy given the same intruder inputs stays
+  identical to the original forever (tested for 6,000 ticks). Clients that do
+  not run the AI use `extrapolate()`, which walks to the next centre and stops.
+- **Inputs** are the intruder list per tick (id, position in cm, loud flag), in
+  any order; the result does not depend on order (tested). The layout and the
+  spawn come from `(match_seed, season)`; a new season respawns the Minotaur in
+  the chamber with a fresh generator, so only the season number and the
+  Minotaur state need replicating.
+- Not done: the game server does not host a Minotaur yet (no entity type, no
+  intruder collection from the sim), and the "grows stronger with each failed
+  attempt" rule from `docs/world-map.md` is not implemented.
+
 ## Not done
 
 - Godot scene that consumes the placement list; colliders for the kit.
