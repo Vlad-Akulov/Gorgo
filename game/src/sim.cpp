@@ -114,14 +114,18 @@ HeroStep hero_step(const GameMap& map, HeroBody& b, const HeroInput& in, float d
         b.dash_left -= dt;
         vel = forward * kBashSpeed;
     }
-    const bool grounded = b.z <= 0.0f && b.vz <= 0.0f;
+    // z is the height above sea level: the hero stands on the ground, which rises and falls under hills.
+    const bool grounded = b.z <= map.ground_height(b.pos) + 0.05f && b.vz <= 0.0f;
     if (grounded && (in.buttons & kBtnJump)) b.vz = kJumpSpeed;
-    if (!grounded || b.vz > 0) {
+    b.pos = map.move_and_slide(b.pos, vel * dt, kHeroRadius);
+    const float ground = map.ground_height(b.pos);
+    if (grounded && b.vz <= 0) {
+        b.z = ground, b.vz = 0;  // walking: follow the slope
+    } else {
         b.vz -= kGravity * dt;
         b.z += b.vz * dt;
-        if (b.z <= 0) b.z = 0, b.vz = 0;
+        if (b.z <= ground) b.z = ground, b.vz = 0;
     }
-    b.pos = map.move_and_slide(b.pos, vel * dt, kHeroRadius);
     if ((in.buttons & kBtnBash) && b.bash_cd <= 0) {
         b.bash_cd = kBashPeriod;
         b.dash_left = kBashTime;
@@ -402,7 +406,7 @@ void Sim::tick_hero(Hero& h, float dt) {
             h.hp = hero_max_hp(h.owner);
             h.pos = map_->nearest_walkable(map_->start("sparta") + Vec2{2.0f * float(h.owner), 0});
             h.vel = {};
-            h.z = h.vz = 0;
+            h.z = in_maze(h.pos) ? 0.0f : map_->ground_height(h.pos), h.vz = 0;
             h.shield = kRespawnShield;
             emit({Event::Type::HeroRespawned, h.id, h.owner, h.pos, {}, 0});
         }

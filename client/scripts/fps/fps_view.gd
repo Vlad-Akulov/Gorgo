@@ -276,6 +276,7 @@ func _load_map() -> void:
 	if ResourceLoader.exists("res://scripts/map_view.gd") and FileAccess.file_exists(path):
 		var script: GDScript = load("res://scripts/map_view.gd")
 		var mv: Node3D = script.new()
+		_map_view = mv
 		mv.name = "Map"
 		add_child(mv)
 		mv.call("load_map", path)
@@ -540,7 +541,7 @@ func _on_world() -> void:
 		e["max_hp"] = [40, 200, 400, 40, 30, 80][clampi(kind - 1, 0, 5)]
 		e["order"] = int(u[7])
 		e["hp_now"] = int(u[3])
-		_set_target(e, Vector3(float(u[1]), 0, float(u[2])), float(u[4]), int(u[3]))
+		_set_target(e, Vector3(float(u[1]), _gy(float(u[1]), float(u[2])), float(u[2])), float(u[4]), int(u[3]))
 		seen[id] = true
 	for b in w.get("buildings", []):
 		var id := int(b[0])
@@ -552,12 +553,12 @@ func _on_world() -> void:
 				return FpsModels.make("theban_tower", FpsModels.tower_placeholder)
 			return FpsModels.make("tooth_field", FpsModels.tooth_field_placeholder))
 		e["max_hp"] = 400 if kind == 1 else (600 if kind == 3 else 500)
-		_set_target(e, Vector3(float(b[1]), 0, float(b[2])), 0.0, int(b[3]), false)
+		_set_target(e, Vector3(float(b[1]), _gy(float(b[1]), float(b[2])), float(b[2])), 0.0, int(b[3]), false)
 		seen[id] = true
 	for n in w.get("nodes", []):
 		var id := int(n[0])
 		var e := _ensure(id, "node", func() -> Node3D: return FpsModels.make("bronze_mine", FpsModels.mine_placeholder))
-		_set_target(e, Vector3(float(n[1]), 0, float(n[2])), 0.0, 0, false)
+		_set_target(e, Vector3(float(n[1]), _gy(float(n[1]), float(n[2])), float(n[2])), 0.0, 0, false)
 		seen[id] = true
 	var my_id := -1
 	var mine: Array = Net.local_hero()  # the camera is never delayed
@@ -664,7 +665,7 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 	if shop is Dictionary and _town == null:
 		_town = MerchantTown.new()
 		add_child(_town)
-		_town.position = Vector3(float(shop.get("x", 0)), 0, float(shop.get("y", 0)))
+		_town.position = Vector3(float(shop.get("x", 0)), _gy(float(shop.get("x", 0)), float(shop.get("y", 0))), float(shop.get("y", 0)))
 	for o in w.get("objectives", []):
 		var id := int(o[0])
 		var kind := int(o[1])
@@ -781,8 +782,13 @@ func _on_event(ev: Dictionary) -> void:
 
 
 ## The bridge names event types ("fire", "hit", ...); the fake world uses the numbers.
+func _gy(x: float, y: float) -> float:
+	return _map_view.call("height_at", x, y) if _map_view != null else 0.0
+
+
 # ---- thrown weapons -----------------------------------------------------------------
 
+var _map_view: Node3D = null
 var _proj: Dictionary = {}   # projectile id -> {"node", "vel", "g", "age"}
 
 
@@ -806,7 +812,7 @@ func _proj_launch(ev: Dictionary) -> void:
 		mat.albedo_color = Color(1.0, 0.5, 0.15)
 	elif e == 4:
 		mat.albedo_color = Color(0.55, 0.85, 1.0)
-	n.position = Vector3(float(ev.get("x", 0)), 1.5, float(ev.get("y", 0)))
+	n.position = Vector3(float(ev.get("x", 0)), _gy(float(ev.get("x", 0)), float(ev.get("y", 0))) + 1.5, float(ev.get("y", 0)))
 	f["pv"] = Vector3(d.x * cos(pitch) * speed, sin(pitch) * speed, d.y * cos(pitch) * speed)
 	f["g"] = float(WeaponNames.GRAVITY[base])
 	f["spin"] = base == 2 or e == 1
@@ -833,6 +839,11 @@ func _swing(ev: Dictionary) -> void:
 	var reach := float(ev.get("value", 200)) / 100.0
 	var pos := Vector3(float(ev.get("x", 0)), 1.0, float(ev.get("y", 0)))
 	var code := int(ev.get("b", 0))
+	var lh: Array = Net.local_hero()
+	if lh.size() > 0 and int(lh[0]) == int(ev.get("a", -1)):
+		_vm_bash = 1.0       # our own swing: reuse the arm's bash lunge
+		_fov_kick = 6.0
+		_recoil = 0.6
 	var col := Color(1.0, 0.9, 0.7, 0.8)
 	match WeaponNames.effect_of(code):
 		3: col = Color(1.0, 0.5, 0.2, 0.8)

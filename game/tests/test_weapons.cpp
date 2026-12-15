@@ -234,3 +234,42 @@ TEST(weapons_burning_keeps_hurting_after_the_hit) {
     }
     CHECK(false);
 }
+
+TEST(terrain_hills_rise_the_hero_walks_over_them_and_mountain_feet_are_level) {
+    std::string err;
+    auto m = GameMap::load_file(std::string(GORGO_MAPS_DIR) + "/proto0.json", &err);
+    if (!m) gorgo::test::fail(__FILE__, __LINE__, "cannot load proto0: " + err);
+    GameMap map = std::move(*m);
+    // find a hill tile and the grass beside it
+    int hx = -1, hy = -1;
+    for (int ty = 0; ty < map.height() && hx < 0; ++ty)
+        for (int tx = 0; tx < map.width(); ++tx)
+            if (map.terrain_at_tile(tx, ty) && map.terrain_at_tile(tx, ty)->name == "hill" && map.terrain_at_tile(tx + 1, ty) && map.terrain_at_tile(tx + 2, ty) &&
+                map.terrain_at_tile(tx - 1, ty) && map.terrain_at_tile(tx - 2, ty) && map.terrain_at_tile(tx - 2, ty)->name == "grass" &&
+                map.terrain_at_tile(tx + 2, ty)->name == "hill") {
+                hx = tx, hy = ty;
+                break;
+            }
+    CHECK(hx >= 0);
+    const float top = map.ground_height(map.tile_center(hx, hy));
+    const float low = map.ground_height(map.tile_center(hx - 3, hy));
+    CHECK(top > 1.0f && low < 0.5f);
+    // walk a hero from the grass up the slope
+    HeroBody b{map.tile_center(hx - 3, hy), 0, 0, 0, 0};
+    HeroInput in;
+    in.move_y = 127;
+    in.yaw = 0;  // +x
+    float peak = 0;
+    for (int i = 0; i < 60 * 2; ++i) {
+        hero_step(map, b, in, 1.0f / 60.0f);
+        peak = std::max(peak, b.z);
+        CHECK(std::fabs(b.z - map.ground_height(b.pos)) < 0.01f);  // always standing on the ground
+    }
+    CHECK(peak > 1.5f);
+    // the foot of a mountain is at the level of the land beside it: no ramp up into the rock
+    for (int ty = 1; ty < map.height() - 1; ++ty)
+        for (int tx = 1; tx < map.width() - 1; ++tx)
+            if (map.walkable_tile(tx, ty) && map.terrain_at_tile(tx, ty)->name == "grass" && map.terrain_at_tile(tx + 1, ty) && !map.walkable_tile(tx + 1, ty) &&
+                map.terrain_at_tile(tx + 1, ty)->name == "mountain" && map.terrain_at_tile(tx - 1, ty)->name == "grass")
+                CHECK(std::fabs(map.ground_height(map.tile_center(tx, ty)) - 0.0f) < 0.01f);
+}

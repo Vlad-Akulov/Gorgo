@@ -354,3 +354,12 @@ A fourth, optional seat (`Faction::Gods` = 4): no units, no hero, it sees the wh
 - **Godot:** the Theban camera view with fog off and `scripts/rts/gods_panel.gd` (keys 1-6, click to aim; Esc cancels). Live check `client/tests/e2e_gods.gd`.
 - **Not built:** the Spartan "kills the Minotaur" share (the Minotaur cannot be killed yet); curse indicators on the Spartan HUD (he feels the slow, the shop shows the price); a "think of other stuff" list of more powers.
 - **Fixed on the way:** the bridge only allowed sow kinds 1..4, so Slingers and Drummers (kinds 5, 6, PR 71) could not be sown from the Godot client through the bridge; it is 1..7 now.
+
+## Hills and ground height
+
+Playtest feedback: units and the hero seemed to walk inside mountains, and there was no elevation. The ground now has a height the sim knows about.
+
+- `GameMap::ground_height(p)` (bilinear over tile corners). A corner's height is the mean of the **walkable** tiles that meet there, so the foot of a mountain is level with the land beside it: nothing walks up into the rock, and the mountain face rises inside the blocked tile. New terrain `hill` (legend `H`, walkable, 3 m): proto0 has nine small hills that slope smoothly into the grass.
+- Hero `z` is now the height above sea level: he follows the slope, jumps from it and lands on it (shared with the client predictor through `hero_step`). Projectiles hit the real ground, so a throw from a hilltop flies farther and a lob over a ridge lands lower. Heights in unit hit tests are measured from the unit's own feet.
+- The client builds the same surface (`map_view.gd` uses the same corner rule, craggy noise only inside mountains where nothing stands) and puts units, buildings, the shop and projectiles on it. Not done: units' speed on slopes, tower line of sight over hills, cover from high ground.
+- Melee swings use the bash arm animation for the local hero plus a flash; no dedicated swing animation yet.

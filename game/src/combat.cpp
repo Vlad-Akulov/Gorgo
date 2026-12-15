@@ -177,7 +177,7 @@ void Sim::tick_projectiles(float dt) {
                 done = true, what = 0;
                 break;
             }
-            if (p.z <= 0) {
+            if (p.z <= map_->ground_height(p.pos)) {
                 done = true, what = 0;
                 break;
             }
@@ -189,13 +189,14 @@ void Sim::tick_projectiles(float dt) {
                 if (u.hp <= 0 || u.owner == p.owner) continue;
                 const float r = stats_of(u.kind).radius + 0.3f;
                 if (std::fabs(u.pos.x - p.pos.x) > r || std::fabs(u.pos.y - p.pos.y) > r || distance(u.pos, p.pos) > r) continue;
-                if (p.z > unit_height(stats_of(u.kind).radius)) continue;  // sailed over its head
+                if (p.z - map_->ground_height(u.pos) > unit_height(stats_of(u.kind).radius)) continue;  // sailed over its head
                 if (std::find(p.passed.begin(), p.passed.end(), id) != p.passed.end()) continue;
                 int dmg = p.damage;
                 bool blocked = false;
                 const bool flat_shot = p.vz > -kShieldGuardMaxDescent;
-                if (u.kind == UnitKind::Shieldwall && u.shield_broken <= 0 && flat_shot && dot2(flat, dir_of(u.heading)) < -0.5f && p.z > 0.2f &&
-                    p.z < 2.0f && p.weapon.base == WeaponBase::Bow) {
+                const float rise = p.z - map_->ground_height(u.pos);  // height above the unit's feet
+                if (u.kind == UnitKind::Shieldwall && u.shield_broken <= 0 && flat_shot && dot2(flat, dir_of(u.heading)) < -0.5f && rise > 0.2f &&
+                    rise < 2.0f && p.weapon.base == WeaponBase::Bow) {
                     blocked = true;  // an arrow cannot get through a shield wall
                 }
                 if (blocked) {
@@ -213,7 +214,7 @@ void Sim::tick_projectiles(float dt) {
             }
             if (done) break;
             for (auto& [id, b] : buildings_) {
-                if (b.hp <= 0 || b.faction != Faction::Thebes || p.z > 5.0f) continue;
+                if (b.hp <= 0 || b.faction != Faction::Thebes || p.z - map_->ground_height(b.pos) > 5.0f) continue;
                 if (distance(b.pos, p.pos) > 2.2f) continue;
                 damage_building(b, p.damage, p.owner);
                 done = true, what = 4;
@@ -221,7 +222,7 @@ void Sim::tick_projectiles(float dt) {
             }
             if (done) break;
             for (auto& [id, b] : beasts_) {
-                if (b.hp <= 0 || p.z > 2.5f || distance(b.pos, p.pos) > 1.2f) continue;
+                if (b.hp <= 0 || p.z - map_->ground_height(b.pos) > 2.5f || distance(b.pos, p.pos) > 1.2f) continue;
                 hit_beast(id, p.damage, p.owner);
                 done = true, what = 5;
                 break;
