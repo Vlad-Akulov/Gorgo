@@ -124,6 +124,16 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
         first = false;
         put(s, "[%u,%s,%s,%u,%u]", n.id, metres(n.s.x_cm).c_str(), metres(n.s.y_cm).c_str(), n.s.owner, n.s.progress);
     }
+    // Roaming monsters: [agent_id, x_cm, y_cm, heading (65536 = a turn), mode, flags, kind], integers so the client
+    // feeds them to its wander code unchanged. Wander time is 20 Hz: tick * 20 / tick_hz.
+    s += "],\"monsters\":[";
+    first = true;
+    for (const auto& m : w.monsters) {
+        if (!first) s += ',';
+        first = false;
+        put(s, "[%u,%d,%d,%u,%u,%u,%u]", unsigned(m.s.id), int(m.s.x_cm), int(m.s.y_cm), unsigned(m.s.heading), unsigned(m.s.mode), unsigned(m.s.flags),
+            unsigned(m.s.kind));
+    }
     s += "]";
     if (local) put(s, ",\"local\":{\"x\":%s,\"y\":%s,\"z\":%s,\"seq\":%u,\"corr\":%s,\"alive\":%s}", fnum(double(local->pos.x)).c_str(), fnum(double(local->pos.y)).c_str(),
                    fnum(double(local->z)).c_str(), local->seq, fnum(double(local->correction_m)).c_str(), local->alive ? "true" : "false");

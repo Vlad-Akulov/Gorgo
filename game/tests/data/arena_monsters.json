@@ -1,0 +1,12 @@
+{
+  "format": 1,
+  "id": "arena_monsters",
+  "note": "Monster list for the 256 m test arena (game/tests/data/test_arena.json), same frame. Only `monsters` is read.",
+  "monsters": [
+    {"id": "wolves", "species": "wolf_pack", "behavior": "wolf_pack_wolf", "layer": "surface", "home": "arena",
+     "route": [[70, 110], [110, 110], [110, 150], [70, 150]], "route_closed": true, "start_index": "seeded", "seed": "10068515067245865239"},
+    {"id": "chimaera_near", "species": "chimaera", "behavior": "chimera", "layer": "surface", "home": "arena", "position": [50, 135]},
+    {"id": "harpies_roost", "species": "harpy_flock", "behavior": "harpy_flock_roost", "layer": "surface", "home": "arena", "position": [40, 40]},
+    {"id": "chimaera_far", "species": "chimaera", "behavior": "chimera", "layer": "surface", "home": "arena", "position": [235, 245]}
+  ]
+}

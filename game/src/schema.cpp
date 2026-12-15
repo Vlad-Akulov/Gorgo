@@ -115,6 +115,21 @@ std::optional<MatchState> MatchState::unpack(std::span<const uint8_t> in) {
     return r.ok() ? std::optional<MatchState>(s) : std::nullopt;
 }
 
+void MonsterState::pack(std::span<uint8_t> out) const {
+    ByteWriter w(out);
+    put_i32(w, x_cm); put_i32(w, y_cm);
+    w.u16(heading); w.u16(id); w.u8(mode); w.u8(flags); w.u8(kind); w.u8(reserved);
+}
+std::optional<MonsterState> MonsterState::unpack(std::span<const uint8_t> in) {
+    if (in.size() != kMonsterStateSize) return std::nullopt;
+    ByteReader r(in);
+    MonsterState s;
+    s.x_cm = get_i32(r); s.y_cm = get_i32(r);
+    s.heading = r.u16(); s.id = r.u16(); s.mode = r.u8(); s.flags = r.u8(); s.kind = r.u8(); s.reserved = r.u8();
+    if (s.mode > 2 || s.kind > 2 || (s.flags & ~1u) != 0) return std::nullopt;
+    return r.ok() ? std::optional<MonsterState>(s) : std::nullopt;
+}
+
 gorgo::net::Schema make_schema() {
     gorgo::net::Schema s;
     // Heroes and units are what the shooter most needs fresh, so they carry the most weight.
@@ -124,6 +139,7 @@ gorgo::net::Schema make_schema() {
     s.add(kTypeNode, kNodeStateSize, 0.2);
     s.add(kTypePlayer, kPlayerStateSize, 3.0);
     s.add(kTypeMatch, kMatchStateSize, 3.0);
+    s.add(kTypeMonster, kMonsterStateSize, 0.5);  // slow movers: low weight, refreshed when there is room
     return s;
 }
 

@@ -511,6 +511,15 @@ bool plan_spawns(const std::string& map_json_path, const std::map<std::string, M
         s.route_cfg.tick_hz = kSpawnTickHz;
         // Per-monster seed: independent of array order changes elsewhere only via agent_id.
         s.seed = splitmix64(seed ^ splitmix64(uint64_t(agent_id) * 0x9E3779B97F4A7C15ull));
+        // A monster with a canonical `seed` string in map.json uses the shared per-match scheme
+        // (splitmix64(base ^ match_seed), `seed` here being the match seed): that is the value the Godot
+        // client derives from the welcome's match seed, so server and client walk the same route.
+        if (const JV* ms = m.get("seed")) {
+            bool seed_ok = false;
+            uint64_t base = ms->t == JV::kStr ? parse_seed(ms->s, &seed_ok) : 0;
+            if (!seed_ok) return fail(label + ": 'seed' must be a canonical decimal u64 string");
+            s.seed = effective_route_seed(base, seed);
+        }
         auto ticks = [](uint32_t cs) { return uint32_t((uint64_t(cs) * kSpawnTickHz + 50) / 100); };
         uint32_t lo = ticks(b->pause_min_cs), hi = ticks(b->pause_max_cs);
         if (lo == hi) {

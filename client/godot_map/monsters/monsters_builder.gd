@@ -145,6 +145,10 @@ func _lair_seed(agent_id: int) -> int:
 
 ## Ground masks for lair monsters, built once per map (sea monsters swim, the rest walk).
 func _ground(sea: bool) -> LairGround:
+	# Grid maps (proto0, the server's test arena) have no terrain layer the server could mask with, so lairs roam
+	# freely there on both sides; layered maps get the mask world/wander builds from terrain.bin.
+	if _map.format_kind != MapData.FORMAT_LAYERS:
+		return null
 	if not _grounds.has(sea):
 		_grounds[sea] = LairGround.from_map(_map, sea)
 	return _grounds[sea]
@@ -168,6 +172,25 @@ func set_match_seed(value: int) -> void:
 func apply_server_state(id: String, st: Dictionary) -> void:
 	if entries.has(id):
 		server_states[id] = st
+
+
+## Feed the client bridge's "world" message (docs/bridge.md): its `monsters` rows are
+## [agent_id, x_cm, y_cm, heading, mode, flags, kind]. Wander time is 20 Hz: the message's sim tick * 20 / tick_hz;
+## returns that tick so the caller can update(tick) with it. Agent ids are 1 + the index in the map's monsters[].
+func apply_world_message(world: Dictionary, tick_hz: int = 60) -> int:
+	var t20 := int(world.get("tick", 0)) * WanderRoute.DEFAULT_TICK_HZ / maxi(tick_hz, 1)
+	for row in world.get("monsters", []):
+		var id := _id_of_agent(int(row[0]))
+		if id != "":
+			apply_server_state(id, {"tick": t20, "x": int(row[1]), "y": int(row[2]), "heading": int(row[3]), "mode": int(row[4]), "flags": int(row[5])})
+	return t20
+
+
+func _id_of_agent(agent_id: int) -> String:
+	for id in entries:
+		if entries[id]["agent_id"] == agent_id:
+			return id
+	return ""
 
 
 ## "server" while the monster follows a fresh server state, else "local".

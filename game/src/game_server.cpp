@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <iterator>
 
 namespace gorgo::game {
@@ -49,6 +50,11 @@ void GameServer::reset_match() {
     tick_clock_ = -1;
     ++matches_started_;
     match_seed_ = uint32_t((uint64_t(config_.base_seed) * 2654435761u + matches_started_ * 40503u) & 0xFFFFFFFFu);
+    if (config_.monsters) {
+        std::string err;
+        if (!config_.monsters->reset(match_seed_, &err)) std::fprintf(stderr, "monsters: %s\n", err.c_str());
+        monster_first_id_ = sim_->reserve_ids(uint32_t(config_.monsters->size()));
+    }
     pocket_reset();
 }
 
@@ -278,6 +284,15 @@ void GameServer::publish() {
         s.progress = uint8_t(std::clamp(int(n.capture / (n.owner == Faction::Thebes ? 4.0f : 6.0f) * 100.0f), 0, 100));
         s.pack(out);
         upsert(id, kTypeNode, buf, kNodeStateSize, n.pos, 0, Faction::None);
+    }
+    if (config_.monsters) {
+        // Wander runs at 20 Hz: the state changes every third sim tick at 60 Hz, which delta coding makes free.
+        const uint64_t t20 = sim_->tick_count() * 20 / uint64_t(config_.sim.tick_hz);
+        for (size_t i = 0; i < config_.monsters->size(); ++i) {
+            const MonsterState s = config_.monsters->state(i, t20);
+            s.pack(out);
+            upsert(monster_first_id_ + uint32_t(i), kTypeMonster, buf, kMonsterStateSize, {from_cm(s.x_cm), from_cm(s.y_cm)}, 0, Faction::None);
+        }
     }
     for (uint8_t i = 0; i < seats_.size(); ++i) {
         const Player* p = sim_->player(i);

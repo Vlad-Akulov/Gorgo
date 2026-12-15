@@ -131,3 +131,7 @@ Test: `tests/run_siege_tests.gd` (headless prints harmless dummy-renderer `mesh_
 ```
 xvfb-run -a godot --path client --rendering-driver opengl3 res://godot_map/map_demo.tscn -- --map=../maps/troy_proto/map.json --nooverlay --tick=48600 --cam=1848,920,420,0.5,-0.75 --shot=/tmp/troy_75.png
 ```
+
+## Following the server live
+
+`MonstersBuilder.apply_world_message(world, tick_hz)` takes the bridge's `world` JSON (`monsters` rows) and feeds `apply_server_state`; call `set_match_seed` with the welcome seed first. `monsters/live_wander.gd` is a standalone client that does this over UDP; `game/tools/live_wander.sh` starts server, bridge and client together. Grid maps use no lair ground mask (matching the server).

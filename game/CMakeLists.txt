@@ -9,6 +9,7 @@ add_library(gorgo_game
     src/json.cpp
     src/map.cpp
     src/schema.cpp
+    src/monsters.cpp
     src/sim.cpp
     src/messages.cpp
     src/bots.cpp
@@ -21,7 +22,7 @@ add_library(gorgo_game
 )
 add_library(gorgo::game ALIAS gorgo_game)
 target_include_directories(gorgo_game PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(gorgo_game PUBLIC gorgo_net gorgo_pocket)
+target_link_libraries(gorgo_game PUBLIC gorgo_net gorgo_pocket gorgo_wander)
 if(MSVC)
     target_compile_options(gorgo_game PRIVATE /W4 /permissive-)
     if(GORGO_NET_WERROR)
@@ -66,7 +67,7 @@ if(GORGO_NET_TESTS)
         tests/test_pocket_game.cpp
     )
     target_include_directories(gorgo_game_tests PRIVATE ${CMAKE_SOURCE_DIR}/net/tests)
-    target_compile_definitions(gorgo_game_tests PRIVATE GORGO_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/tests/data" GORGO_MAPS_DIR="${CMAKE_SOURCE_DIR}/maps")
+    target_compile_definitions(gorgo_game_tests PRIVATE GORGO_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/tests/data" GORGO_MAPS_DIR="${CMAKE_SOURCE_DIR}/maps" GORGO_BEHAVIOR_DIR="${CMAKE_SOURCE_DIR}/assets/behavior")
     target_link_libraries(gorgo_game_tests PRIVATE gorgo_game gorgo_bridge_json)
     add_test(NAME gorgo_game_tests COMMAND gorgo_game_tests)
 endif()

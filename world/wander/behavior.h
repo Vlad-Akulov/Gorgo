@@ -119,7 +119,9 @@ struct SpawnPlan {
     std::vector<LairSpec> lairs;
 };
 
-// Plans spawns for every monster of the map. Each monster must carry a string
+// Plans spawns for every monster of the map. `seed` is the match seed. A routed monster whose map entry has a
+// `seed` string gets effective_route_seed(that, seed) (what map clients compute); otherwise a seed derived from
+// `seed` and the agent id. Each monster must carry a string
 // `behavior` field naming an entry of `behaviors` (looked up directly, no
 // guessing); a missing field or unknown name is an error naming the monster id
 // and the behaviour. Then: labyrinth-layer -> `labyrinth`; route -> `spawns`
