@@ -37,13 +37,13 @@ struct Config {
     int range_cells = 12;
     // Fairness knobs (all guesses, see docs/pocket.md).
     uint32_t hit_pct = 70;
-    int32_t damage = 25;
-    int32_t max_damage_per_target_per_round = 70;
+    int32_t damage = 40;
+    int32_t max_damage_per_target_per_round = 120;
     uint32_t intruder_speed_pct_during_turn = 50;
-    int16_t unit_hp = 150;
+    int16_t unit_hp = 400;
     // Cover (low walls, rubble): applies to both sides equally.
     uint32_t cover_hit_penalty_pct = 25;   // off the hit chance of anything shooting at a unit in cover
-    uint32_t cover_damage_cut_pct = 40;    // off damage_unit() amounts for an Argo unit in cover
+    uint32_t cover_damage_cut_pct = 60;    // off damage_unit() amounts for an Argo unit in cover
     // Overwatch: spend AP to watch; the first mover that comes into sight gets one reaction shot.
     uint8_t overwatch_ap = 2;
     uint32_t overwatch_arm_ticks = 5;

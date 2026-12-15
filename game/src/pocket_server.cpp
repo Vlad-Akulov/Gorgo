@@ -21,7 +21,7 @@
 namespace gorgo::game {
 
 namespace {
-constexpr int kJavelinDamageOnArgo = 30;  // same as the javelin's damage in sim.cpp (guess: no armour)
+constexpr int kJavelinDamageOnArgo = 20;  // below the javelin's 30 in sim.cpp: armour (guess, tuned in playtest)
 constexpr float kUnitHitRadiusM = 1.0f;   // a javelin passing within this of a unit's cell centre hits it
 constexpr size_t kMaxPocketIntruders = 64;
 constexpr float kArgoUnitRadiusM = 0.7f;  // melee reach is measured to the edge of this

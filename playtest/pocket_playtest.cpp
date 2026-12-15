@@ -114,7 +114,7 @@ const char* const kIntrName[] = {"sprint", "camp", "snipe", "cover-hug", "in-out
 // unit in range 12 cells with sight. Intruders have 100 hp (the hero's) and die when the Argo's
 // reported hits (after the damage cap) bring them to 0; a dead intruder is out of the world for
 // kRespawnTicks (5 s, as a hero) and then returns at its entry point. Walking speed 30 cm/tick = 6 m/s at 20 Hz.
-constexpr int kShotCooldown = 11, kShotDamage = 30, kShotPct = 60, kWalkCmPerTick = 30, kShotRange = 12;
+constexpr int kShotCooldown = 11, kShotDamage = 20, kShotPct = 60, kWalkCmPerTick = 30, kShotRange = 12;
 constexpr int kIntruderHp = 100, kRespawnTicks = 100;
 constexpr uint32_t kPlanAt = 100;  // Argo plans this many ticks into the open window (guess)
 
