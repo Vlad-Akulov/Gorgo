@@ -1,9 +1,9 @@
 extends SceneTree
 ## LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a godot --path client/godot_map --rendering-driver opengl3 \
-##   --script res://labyrinth/render_labyrinth.gd -- <out.png> [top|angle] [seed] [season] [ortho_size] [centre_x_m] [centre_z_m]
+##   --script res://godot_map/labyrinth/render_labyrinth.gd -- <out.png> [top|angle] [seed] [season] [ortho_size] [centre_x_m] [centre_z_m]
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
-	var repo := ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
+	var repo := ProjectSettings.globalize_path("res://").path_join("..").simplify_path()
 	var lab := FairLabyrinthGen.generate(int(args[2]) if args.size() > 2 else 12345, int(args[3]) if args.size() > 3 else 7)
 	var root := Node3D.new()
 	get_root().add_child(root)

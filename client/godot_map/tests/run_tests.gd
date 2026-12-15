@@ -1,6 +1,6 @@
 extends SceneTree
 ## Headless tests. Run from client/godot_map:
-##   godot --headless --path . --script res://tests/run_tests.gd
+##   godot --headless --path client --script res://godot_map/tests/run_tests.gd
 ## Exit code 0 = all passed.
 
 var failures := 0
@@ -16,7 +16,7 @@ func check(cond: bool, msg: String) -> void:
 
 
 func _init() -> void:
-	var root := ProjectSettings.globalize_path("res://").path_join("../../maps").simplify_path()
+	var root := ProjectSettings.globalize_path("res://").path_join("../maps").simplify_path()
 	test_proto0(root.path_join("proto0.json"))
 	test_crete(root.path_join("crete_proto/map.json"))
 	test_tamper(root.path_join("crete_proto"))
