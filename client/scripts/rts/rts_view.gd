@@ -111,7 +111,7 @@ func setup(p_map_name: String = "") -> void:
 		intro_banner.top_y = 190.0
 		add_child(intro_banner)
 	if _oa.has("help"):
-		help_overlay.open.call_deferred()
+		get_tree().create_timer(1.0).timeout.connect(help_overlay.open)
 
 	_load_map(p_map_name if p_map_name != "" else "proto0")
 	_build_fog()
