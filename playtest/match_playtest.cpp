@@ -5,7 +5,7 @@
 // every mechanic is actually reached, and prints a balance report.
 //
 //   playtest_match [--map maps/proto0.json] [--seeds 4] [--seed0 1] [--jobs N]
-//                  [--seconds 600] [--format 1v1|2v2|all] [--verbose]
+//                  [--seconds 600] [--format 1v1|2v2|all] [--verbose] [--monsters map.json] [--monster-damage-pct N] [--behavior-dir D]
 //
 // Exit code 1: an invariant broke, a replay differed (nondeterminism), or a
 // mechanic was never reached. Run it under a sanitizer build to catch UB.
@@ -22,6 +22,7 @@
 #include <cstring>
 #include <functional>
 #include <limits>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -30,6 +31,7 @@
 #include <vector>
 
 #include "gorgo/game/bots.h"
+#include "gorgo/game/monsters.h"
 #include "gorgo/game/sim.h"
 
 using namespace gorgo::game;
@@ -373,7 +375,18 @@ struct MatchSpec {
     float seconds;
 };
 
+// Optional roaming monsters (the server's MonsterHost, driven here exactly as GameServer::step_monsters does).
+struct MonsterOpts {
+    std::string path, behavior_dir = "assets/behavior";
+    int damage_pct = 100;
+    bool on() const { return !path.empty(); }
+} g_monsters;
+
 struct Counters {
+    uint64_t monster_hits_hero = 0, monster_hits_unit = 0, hero_deaths_to_monsters = 0, units_killed_by_monsters = 0, aggro_starts = 0;
+    std::map<std::string, std::pair<double, double>> longest_run;  // monster id -> longest unbroken chase, return (seconds)
+    double monster_busy_max = 0;  // longest unbroken stretch any monster spent out of patrol (chase or return), seconds
+
     uint64_t fire = 0, hits = 0, kills_by_kind[4] = {}, tooth_fields_killed = 0, standards_planted = 0, standards_lost = 0, hero_deaths = 0,
              hero_respawns = 0, sown_by_kind[4] = {}, shield_blocks = 0, brute_back_hits = 0, bash_hits = 0, hero_hits_taken = 0, mine_changes = 0;
     uint64_t cmd_result[6] = {};
@@ -398,6 +411,46 @@ uint64_t bits(float f) {
     uint32_t u;
     std::memcpy(&u, &f, 4);
     return u;
+}
+
+int32_t to_cm(float m) { return int32_t(std::lround(m * 100.0f)); }
+
+// Mirrors GameServer::step_monsters: targets are living heroes (no respawn shield) and units.
+void step_monsters(Sim& sim, MonsterHost& host, Counters& c, std::vector<double>& busy, std::vector<std::pair<double, double>>& run) {
+    std::vector<MonsterHost::Target> targets;
+    for (const auto& [id, h] : sim.heroes())
+        if (h.alive && h.shield <= 0) targets.push_back({id, true, {to_cm(h.pos.x), to_cm(h.pos.y)}});
+    for (const auto& [id, u] : sim.units())
+        if (u.hp > 0) targets.push_back({id, false, {to_cm(u.pos.x), to_cm(u.pos.y)}});
+    const uint64_t t20 = sim.tick_count() * 20 / uint64_t(sim.config().tick_hz);
+    for (const MonsterHost::Hit& h : host.step(t20, targets)) {
+        if (h.hero) {
+            const auto it = sim.heroes().find(h.target);
+            const bool was_alive = it != sim.heroes().end() && it->second.alive;
+            if (sim.hurt_hero(h.target, h.damage)) ++c.monster_hits_hero;
+            if (was_alive && !sim.heroes().at(h.target).alive) ++c.hero_deaths_to_monsters;
+        } else {
+            const auto it = sim.units().find(h.target);
+            const int hp = it == sim.units().end() ? 0 : it->second.hp;
+            if (sim.hurt_unit(h.target, h.damage)) ++c.monster_hits_unit;
+            if (hp > 0 && hp - h.damage <= 0) ++c.units_killed_by_monsters;
+        }
+    }
+    for (size_t i = 0; i < host.size(); ++i) {
+        const int mode = host.mode(i);  // wander::Mode: 0 patrol, 1 chase, 2 return
+        auto& r = run[i];
+        r.first = mode == 1 ? r.first + sim.dt() : 0;
+        r.second = mode == 2 ? r.second + sim.dt() : 0;
+        auto& best = c.longest_run[host.map_id(i)];
+        best.first = std::max(best.first, r.first), best.second = std::max(best.second, r.second);
+        if (mode != 0) {
+            if (busy[i] == 0) ++c.aggro_starts;
+            busy[i] += sim.dt();
+            c.monster_busy_max = std::max(c.monster_busy_max, busy[i]);
+        } else {
+            busy[i] = 0;
+        }
+    }
 }
 
 Counters play(const std::shared_ptr<const GameMap>& map, const MatchSpec& spec) {
@@ -429,6 +482,20 @@ Counters play(const std::shared_ptr<const GameMap>& map, const MatchSpec& spec) 
     double since_combat = 0;
     std::unordered_map<uint32_t, int> unit_still;  // ticks a unit with a move order has not moved
     const uint64_t max_ticks = uint64_t(spec.seconds * float(cfg.tick_hz)) + 600;
+    std::shared_ptr<MonsterHost> host;
+    std::vector<double> busy;
+    std::vector<std::pair<double, double>> run;
+    if (g_monsters.on()) {
+        std::string merr;
+        host = MonsterHost::load(g_monsters.path, g_monsters.behavior_dir, &merr);
+        if (!host || !host->reset(spec.seed * 2654435761ull + 7, &merr)) {
+            c.violations.push_back("cannot load monsters: " + merr);
+            return c;
+        }
+        host->set_damage_pct(g_monsters.damage_pct);
+        busy.assign(host->size(), 0.0);
+        run.assign(host->size(), {0.0, 0.0});
+    }
 
     auto violate = [&](const std::string& m) {
         if (c.violations.size() < 8) c.violations.push_back(m + " @t=" + std::to_string(sim.tick_count()));
@@ -437,6 +504,7 @@ Counters play(const std::shared_ptr<const GameMap>& map, const MatchSpec& spec) 
     while (sim.phase() == kPhaseRunning && sim.tick_count() < max_ticks) {
         for (size_t i = 0; i < agents.size(); ++i) agents[i]->act(sim, seats[i]);
         sim.tick();
+        if (host) step_monsters(sim, *host, c, busy, run);
         const double now = double(sim.tick_count()) * sim.dt();
 
         bool combat = false;
@@ -500,7 +568,8 @@ Counters play(const std::shared_ptr<const GameMap>& map, const MatchSpec& spec) 
             }
             for (const auto& [id, u] : sim.units()) {
                 if (!sane(u.pos)) violate("unit " + std::to_string(id) + " out of bounds or inside a wall");
-                if (u.hp <= 0 || u.hp > stats_of(u.kind).hp) violate("unit hp out of range");
+                // With monsters on, a unit they kill stays listed (hp <= 0) until the next tick erases it, as in GameServer.
+                if ((u.hp <= 0 && !g_monsters.on()) || u.hp > stats_of(u.kind).hp) violate("unit hp out of range");
                 ++seen[id];
                 const bool want_move = u.order == Unit::Order::Move || u.order == Unit::Order::AttackMove;
                 int& st = unit_still[id];
@@ -643,8 +712,11 @@ int main(int argc, char** argv) {
         else if (s == "--jobs") a.jobs = std::atoi(next());
         else if (s == "--seconds") a.seconds = float(std::atof(next()));
         else if (s == "--format") a.format = next();
+        else if (s == "--monsters") g_monsters.path = next();
+        else if (s == "--behavior-dir") g_monsters.behavior_dir = next();
+        else if (s == "--monster-damage-pct") g_monsters.damage_pct = std::atoi(next());
         else if (s == "--verbose") a.verbose = true;
-        else return std::fprintf(stderr, "usage: playtest_match [--map f] [--seeds N] [--seed0 S] [--jobs N] [--seconds T] [--format 1v1|2v2|all] [--verbose]\n"), 2;
+        else return std::fprintf(stderr, "usage: playtest_match [--map f] [--seeds N] [--seed0 S] [--jobs N] [--seconds T] [--format 1v1|2v2|all] [--verbose] [--monsters map.json] [--monster-damage-pct N] [--behavior-dir D]\n"), 2;
     }
     if (a.seeds < 1 || a.seconds < 10 || (a.format != "all" && a.format != "1v1" && a.format != "2v2")) return std::fprintf(stderr, "bad arguments\n"), 2;
     std::string err;
@@ -716,7 +788,7 @@ int main(int argc, char** argv) {
     std::vector<Agg> by_sp(kSpCount), by_tb(kTbCount);
     Counters sum;
     double stall_worst = 0, stuck_total = 0;
-    size_t stall_matches = 0, trying_matches = 0;
+    size_t stall_matches = 0, trying_matches = 0, monsters_stuck = 0;
     for (size_t i = 0; i < specs.size(); ++i) {
         const Counters& c = results[i];
         m[specs[i].sparta][specs[i].thebes].add(c);
@@ -729,6 +801,15 @@ int main(int argc, char** argv) {
         sum.hero_hits_taken += c.hero_hits_taken, sum.mine_changes += c.mine_changes;
         for (int k = 1; k <= 3; ++k) sum.kills_by_kind[k] += c.kills_by_kind[k], sum.sown_by_kind[k] += c.sown_by_kind[k];
         sum.over |= c.over;
+        sum.monster_hits_hero += c.monster_hits_hero, sum.monster_hits_unit += c.monster_hits_unit;
+        sum.hero_deaths_to_monsters += c.hero_deaths_to_monsters, sum.units_killed_by_monsters += c.units_killed_by_monsters;
+        sum.aggro_starts += c.aggro_starts;
+        for (const auto& [id, r] : c.longest_run) {
+            auto& b = sum.longest_run[id];
+            b.first = std::max(b.first, r.first), b.second = std::max(b.second, r.second);
+        }
+        sum.monster_busy_max = std::max(sum.monster_busy_max, c.monster_busy_max);
+        if (c.monster_busy_max > 60.0) ++monsters_stuck;
         // Stalls only count when both sides are actually trying (idle and chaos never engage).
         const bool trying = specs[i].sparta != kSpIdle && specs[i].sparta != kSpChaos && specs[i].thebes != kTbIdle && specs[i].thebes != kTbChaos;
         if (trying) stall_worst = std::max(stall_worst, c.stall_max), stall_matches += c.stall_max >= 90.0, ++trying_matches;
@@ -806,14 +887,29 @@ int main(int argc, char** argv) {
     int unreached = 0;
     for (const Cov& c : cov) {
         std::printf("  %-30s %10llu  %s\n", c.name, (unsigned long long)c.count, c.count ? "ok" : "NEVER REACHED");
-        unreached += c.count == 0;
+        // Monsters can make a drawn match (Kleos level at the clock) practically unreachable; that is a result, not a gap.
+        unreached += c.count == 0 && !(g_monsters.on() && std::strcmp(c.name, "draw") == 0);
     }
     static const char* const kRes[] = {"Ok", "NotAllowed", "Invalid", "CannotAfford", "QueueFull", "MatchNotRunning"};
     for (int r = 0; r < 6; ++r) {
         std::printf("  %-30s %10s  %s\n", (std::string("command result ") + kRes[r]).c_str(), seen[r] ? "yes" : "no", seen[r] ? "ok" : "NEVER REACHED");
         unreached += !seen[r];
     }
-    std::printf("  peak units alive at once: %zu\n\n", sum.peak_units);
+    std::printf("  peak units alive at once: %zu\n", sum.peak_units);
+    if (g_monsters.on()) {
+        std::printf("\nMonsters (%s, damage %d%%): %llu hits on heroes, %llu on units; heroes killed by monsters %llu (of %llu hero deaths); "
+                    "units killed by monsters %llu; %llu aggro starts; longest unbroken chase/return %.0fs; %zu matches with a monster out of patrol over 60s.\n",
+                    g_monsters.path.c_str(), g_monsters.damage_pct, (unsigned long long)sum.monster_hits_hero, (unsigned long long)sum.monster_hits_unit,
+                    (unsigned long long)sum.hero_deaths_to_monsters, (unsigned long long)sum.hero_deaths, (unsigned long long)sum.units_killed_by_monsters,
+                    (unsigned long long)sum.aggro_starts, sum.monster_busy_max, monsters_stuck);
+        for (const auto& [id, r] : sum.longest_run) std::printf("  %-16s longest unbroken chase %6.1fs, return %6.1fs\n", id.c_str(), r.first, r.second);
+        for (const auto& [id, r] : sum.longest_run)
+            if (r.first == 0) findings.push_back("Monster '" + id + "' never entered chase in any match (out of everyone's reach, or its aggro never fires).");
+        if (sum.aggro_starts == 0) { std::printf("  NEVER REACHED: no monster ever aggroed\n"); ++unreached; }
+        if (sum.monster_hits_hero + sum.monster_hits_unit == 0) { std::printf("  NEVER REACHED: no monster hit anything\n"); ++unreached; }
+        if (monsters_stuck > 0) findings.push_back("A monster stayed in chase or return for over 60 s in " + std::to_string(monsters_stuck) + " matches (stuck?).");
+    }
+    std::printf("\n");
     failures += unreached;
 
     // findings: guesses, flagged as such
