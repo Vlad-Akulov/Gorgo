@@ -21,3 +21,6 @@ cell and rotate in 90 degree steps (see the `nature_cliffs.py` docstring). `clif
 pieces are open-backed shells. Overlaps in purpose with `trees_a`, `foliage` and `rocks_a`
 (from the head-start commit); names do not collide. Check one pack with
 `python3 tools/assets/check_pack.py nature_<name> /tmp/out`. Not yet viewed in Godot.
+
+## Viewer
+`python3 tools/viewer/build.py` writes a single-file `gorgo_viewer.html` (all models embedded, three.js bundled; needs node and `npm i three esbuild` in `$VIEWER_NODE`, default /tmp/viewer). Spin, orbit, wireframe, 1.8 m person reference.
