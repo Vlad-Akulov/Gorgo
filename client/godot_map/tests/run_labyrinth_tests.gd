@@ -1,5 +1,5 @@
 extends SceneTree
-## godot --headless --path client/godot_map --script res://tests/run_labyrinth_tests.gd
+## godot --headless --path client --script res://godot_map/tests/run_labyrinth_tests.gd
 var failures := 0
 
 # [match_seed (two's complement for >= 2^63), season, fnv1a64 hex], from world/labyrinth/fair_golden.txt
@@ -24,7 +24,7 @@ func check(c: bool, msg: String) -> void:
 
 
 func _initialize() -> void:
-	var repo := ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
+	var repo := ProjectSettings.globalize_path("res://").path_join("..").simplify_path()
 	print("golden vectors (fair_golden.txt)")
 	for v in GOLDEN:
 		var l := FairLabyrinthGen.generate(v[0], v[1])

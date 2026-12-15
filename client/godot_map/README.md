@@ -1,5 +1,7 @@
 # Gorgo Godot map loader
 
+One project with the main client now: `client/project.godot` (Godot 4.5); everything here is `res://godot_map/...`.
+
 Loads both map formats described in `docs/world-map.md`:
 
 * `maps/proto0.json` (ASCII grid rows, 64x64 @ 4 m, flat)
@@ -19,18 +21,20 @@ Z = y, Y = height. Heights are taken as metres (one byte each).
 | `map_overlay.gd` (`MapOverlay`) | region borders, home cities and harbours, sea lanes, monster slots and routes, proto0 features |
 | `monsters/wander_route.gd` (`WanderRoute`) | bit-exact integer port of world/wander `Route::make/sample/start_index` (checked against C++ vectors) |
 | `monsters/monsters_builder.gd` (`MonstersBuilder`) | `build(map, assets, tick)` draws roaming/stationary monsters (Minotaur skipped), `update(tick)` moves and faces them; `tests/run_monsters_tests.gd` |
+| `map_sites.gd` (`MapSites`) | `sites.json` plots and cover (sha256-checked), `plots_in_region`, `cover_in_radius`, flat-box MultiMesh drawing |
 | `map_demo.tscn/.gd` | demo with orbit camera |
 | `tests/run_tests.gd` | headless tests (80 checks) |
+| `tests/run_sites_tests.gd`, `tests/run_archipelago_tests.gd` | sites and Archipelago tests |
 
 Usage: `var d := MapData.load_file(path); if d.ok(): add_child(MapMesh.build_node(d)); add_child(MapOverlay.build(d))`.
 
 ## Run
 
 ```
-godot --path client/godot_map                      # demo (1/2 switch map, O overlay, H height x4, drag orbit, wheel zoom, WASD pan)
-godot --path client/godot_map -- --map=../../maps/proto0.json --shot=out.png   # render one frame to a PNG, quit
-godot --headless --path client/godot_map --import  # first time only
-godot --headless --path client/godot_map --script res://tests/run_tests.gd     # exit code 0 = pass
+godot --path client res://godot_map/map_demo.tscn                      # demo (1-5 or N switch map, O overlay, H height x4, G sites, [ ] storm season, K storms off, drag orbit, wheel zoom, WASD pan)
+godot --path client res://godot_map/map_demo.tscn -- --map=../maps/proto0.json --shot=out.png   # render one frame to a PNG, quit
+godot --headless --path client --import  # first time only
+godot --headless --path client --script res://godot_map/tests/run_tests.gd     # exit code 0 = pass
 ```
 
 Developed and tested against Godot 4.3-stable.
@@ -52,7 +56,7 @@ import), `PropPlacer` decides what stands where (features, cities, temple, Minot
 ```
 var d := MapData.load_file(path); var sc := MapScatter.load_dir(map_dir)
 add_child(MapMesh.build_node(d)); add_child(PropsBuilder.new().build(d, "<repo>/assets", sc))
-godot --headless --path client/godot_map --script res://tests/run_props_tests.gd
+godot --headless --path client --script res://godot_map/tests/run_props_tests.gd
 ```
 
 ## Labyrinth
@@ -63,8 +67,8 @@ godot --headless --path client/godot_map --script res://tests/run_props_tests.gd
 (`LabyrinthBuilder.origin_from_map(map, map_json_dict)` gives the NW corner).
 
 ```
-godot --headless --path client/godot_map --script res://tests/run_labyrinth_tests.gd
-LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a godot --path client/godot_map --rendering-driver opengl3 --script res://labyrinth/render_labyrinth.gd -- out.png [top|angle]
+godot --headless --path client --script res://godot_map/tests/run_labyrinth_tests.gd
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a godot --path client --rendering-driver opengl3 --script res://godot_map/labyrinth/render_labyrinth.gd -- out.png [top|angle]
 ```
 
 ## Water, roads and flora
@@ -82,3 +86,29 @@ water plane, which removed the striping (`height_at` still returns the data heig
 sim tick and `w.show_labyrinth(true)` to look under Knossos. `map_demo` uses it (keys: L Labyrinth, M monsters; `--labyrinth` to start there).
 Monster route speed and pause come from `assets/behavior/*.json` through `BehaviorData`. Test: `tests/run_world_tests.gd`.
 The main prototype client (`client/scripts/map_view.gd`) plays proto0, which has no monsters or Labyrinth, so it is not wired.
+
+## Archipelago and storms
+
+`maps/archipelago_proto/map.json` loads like Crete/Troy (no labyrinth, no roads_rivers.json). `MapData` adds `harbors`, `storms`,
+`season_count()`, `cut_lanes(i)` and `announced_cut_lanes(i)` (season wraps modulo the schedule; i < 0 = no storm). The overlay draws
+every harbour (`Harbors`), lane polylines with waypoint dots on the water (`SeaLanes/Lane_<id>`) and hidden X markers (`LaneAlerts`).
+`MapWorld.set_season(i)` hides the lanes cut in season i and shows an orange X and orange line on lanes announced as cut next
+season (needs `MapWorld.add_overlay()`, which the demo uses; the static form is `MapOverlay.apply_season(overlay, data, i)`).
+Sea monsters use the same `MonstersBuilder`; the model comes from the species table, else the monster's `behavior` key
+(`kraken_leviathan_head`, `cetus_sea_beast`, `charybdis`, `giant_crab_karkinos`, `harpy`, `siren_rock`, all present). A species with no model
+gets a magenta box and is listed in `MonstersBuilder.missing`. Inland homes (Troy: Sparta, Thebes) have no harbour (INF) and are accepted.
+
+## Sites (plots and cover)
+
+`MapSites.load_dir(map_dir)` reads `sites.json` after checking its `source_sha256` (terrain, height, region against map.json; overlay
+against the overlay.bin file) and `map_json_sha256` (against map.json). A mismatch gives `errors`, empty lists, no crash; `MapWorld` then
+loads the map without sites and appends the reason to `MapWorld.errors`. `MapWorld.show_sites = true` draws plots as flat 0.6 m slabs
+(small yellow, medium orange, large red) and cover as boxes (half green, full purple), one `MultiMeshInstance3D` each (3,700 cover, 350 plots
+tested). Queries (also on `MapWorld`): `plots_in_region(region_id)` and `cover_in_radius(Vector2 pos_m, r)` (cover centre within r; a 64 m
+grid index). `plot_xform` / `cover_xform` give the box transforms (yaw clockwise from east, as in the schema).
+
+```
+godot --headless --path client/godot_map --script res://tests/run_sites_tests.gd
+godot --headless --path client/godot_map --script res://tests/run_archipelago_tests.gd
+xvfb-run -a godot --path client/godot_map --rendering-driver opengl3 -- --map=../../maps/troy_proto/map.json --sites --nooverlay --cam=1848,920,330 --shot=/tmp/shots/troy.png
+```

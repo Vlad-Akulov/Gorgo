@@ -66,10 +66,10 @@ inline HeroInput with_speed(HeroInput in, int speed_pct) {
 }
 
 struct Command {
-    enum class Type : uint8_t { Move = 1, AttackMove = 2, Stop = 3, Sow = 4 };
+    enum class Type : uint8_t { Move = 1, AttackMove = 2, Stop = 3, Sow = 4, Build = 5 };
     Type type = Type::Stop;
     std::vector<uint32_t> units;  // for Move, AttackMove, Stop
-    Vec2 target;                  // metres, for Move and AttackMove
+    Vec2 target;                  // metres, for Move and AttackMove; for Build, where the new tooth field goes
     uint32_t building = 0;        // for Sow: the tooth field
     UnitKind kind = UnitKind::Runner;  // for Sow
 };
@@ -96,6 +96,7 @@ struct Event {
         HeroRespawned,    // a = hero id, b = player
         UnitSown,         // a = unit id, pos
         MatchOver,        // value = winning Faction (0 for a draw)
+        MineChanged,      // a = node id, b = new owner Faction (0 = nobody), pos
     };
     Type type = Type::Fire;
     uint32_t a = 0, b = 0;
@@ -173,12 +174,15 @@ struct Building {
     std::deque<UnitKind> queue;  // tooth field
     float sow_left = 0;
     float kleos_in = 5.0f;       // standard: time until it next earns Kleos
+    float build_left = 0;        // tooth field: seconds until it can sow (a new one is raised, not bought finished)
 };
 
 struct Node {
     uint32_t id = 0;
     Vec2 pos;
-    Faction side = Faction::None;  // whose half it is in; those players harvest it
+    Faction side = Faction::None;  // whose half it is in; Theban-side mines start owned by Thebes
+    Faction owner = Faction::None; // who is harvesting it now: Thebes, or nobody
+    float capture = 0;             // seconds of uncontested presence toward the next change of owner
 };
 
 struct Player {
@@ -242,6 +246,8 @@ public:
     float seconds_left() const { return seconds_left_; }
     uint64_t tick_count() const { return tick_count_; }
     uint32_t match_entity() const { return match_entity_; }
+    // Bronze per second the Theban side earns right now.
+    float bronze_income() const;
     double dt() const { return 1.0 / config_.tick_hz; }
 
     // Whether any entity with this id exists, and where.
@@ -260,6 +266,7 @@ private:
     void tick_unit(Unit& u, float dt);
     void tick_buildings(float dt);
     void tick_economy(float dt);
+    void tick_mines(float dt);
     void tick_match(float dt);
     void damage_unit(Unit& u, int amount, uint8_t attacker_player);
     void damage_building(Building& b, int amount, uint8_t attacker_player);

@@ -1,0 +1,269 @@
+class_name UnitAnim
+extends MonsterAnim
+## Procedural animation for faction units (infantry, riders, beasts, boats, carts, siege machines) on
+## static one-mesh .glb models. Same pivot/ground-clamp contract as MonsterAnim, plus per-entity profiles
+## from assets/behavior/units.json:
+##   {"gait", "march_hz", "run_hz", "lean_deg", "bob", "sway", "attack", "die", "lurch"(opt), "notes"}
+## MARCH / RUN play at the profile's fixed step rates (steps per second) so a formation with the same
+## `phase` moves in lockstep; WALK / CHASE keep MonsterAnim's speed-derived stride.
+## Attack styles: thrust|swing|shoot|cast|ram|none. Die styles: collapse|topple|sink|crumble|none.
+
+const PROFILE_FILE := "assets/behavior/units.json"
+const ATTACKS := ["thrust", "swing", "shoot", "cast", "ram", "none"]
+const DIES := ["collapse", "topple", "sink", "crumble", "none"]
+const DEFAULT_WINDUP := {"thrust": 0.25, "swing": 0.4, "shoot": 0.35, "cast": 0.5, "ram": 0.5, "none": 0.2}
+
+static var _cache: Dictionary = {}
+static var _loaded := false
+
+var entity := ""
+var march_hz := 1.8
+var run_hz := 3.0
+var lean_deg := 12.0
+var bob := 1.0
+var sway := 0.5
+var lurch := 0.0
+var attack_style := "thrust"
+var die_style := "collapse"
+
+
+## All profiles keyed by entity (loaded once).
+static func profiles() -> Dictionary:
+	if not _loaded:
+		_loaded = true
+		var path := ProjectSettings.globalize_path("res://").path_join("..").simplify_path().path_join(PROFILE_FILE)
+		if FileAccess.file_exists(path):
+			var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+			if typeof(data) == TYPE_DICTIONARY and typeof((data as Dictionary).get("units")) == TYPE_DICTIONARY:
+				_cache = (data as Dictionary)["units"]
+	return _cache
+
+
+static func profile_for(entity_name: String) -> Dictionary:
+	var p: Variant = profiles().get(entity_name)
+	return p if typeof(p) == TYPE_DICTIONARY else {}
+
+
+## Build an animator for `entity` around `model_node` (profile defaults to a plain biped if missing).
+static func make(entity_name: String, model_node: Node3D) -> UnitAnim:
+	var u := UnitAnim.new()
+	u.entity = entity_name
+	u.apply_profile(profile_for(entity_name))
+	u.setup(model_node, u.gait, _model_height(model_node), DEFAULT_WINDUP.get(u.attack_style, 0.3))
+	return u
+
+
+func apply_profile(p: Dictionary) -> UnitAnim:
+	gait = str(p.get("gait", "biped")) if str(p.get("gait", "biped")) in GAITS else "biped"
+	march_hz = clampf(float(p.get("march_hz", 1.8)), 0.1, 6.0)
+	run_hz = clampf(float(p.get("run_hz", 3.0)), 0.1, 8.0)
+	lean_deg = clampf(float(p.get("lean_deg", 12.0)), 0.0, 40.0)
+	bob = clampf(float(p.get("bob", 1.0)), 0.0, 3.0)
+	sway = clampf(float(p.get("sway", 0.5)), 0.0, 3.0)
+	lurch = clampf(float(p.get("lurch", 0.0)), 0.0, 2.0)
+	var a := str(p.get("attack", "thrust"))
+	attack_style = a if a in ATTACKS else "thrust"
+	var d := str(p.get("die", "collapse"))
+	die_style = d if d in DIES else "collapse"
+	return self
+
+
+static func _model_height(n: Node3D) -> float:
+	var top := 0.0
+	var stack: Array = [[n, n.transform]]
+	while not stack.is_empty():
+		var it: Array = stack.pop_back()
+		var node: Node3D = it[0]
+		var xf: Transform3D = it[1]
+		if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+			top = maxf(top, (xf * (node as MeshInstance3D).get_aabb()).end.y)
+		for ch in node.get_children():
+			if ch is Node3D:
+				stack.append([ch, xf * (ch as Node3D).transform])
+	return top if top > 0.05 else 2.0
+
+
+## Steps per second for the current state.
+func _step_hz() -> float:
+	if state == State.MARCH:
+		return march_hz
+	if state == State.RUN:
+		return run_hz
+	return lerpf(march_hz, run_hz, _chase_amt) if speed_mps <= 0.0 and _walk_amt > 0.01 else _stride_hz()
+
+
+func _apply() -> void:
+	var h := height_m
+	var t := _t + phase
+	var pos := Vector3.ZERO
+	var rot := Vector3.ZERO      # x pitch (+ = top leans back), y yaw, z roll
+	var scl := Vector3.ONE
+	var dead := state == State.DEAD
+	var w := 0.0 if dead else _walk_amt
+	var c := 0.0 if dead else _chase_amt
+	var run := 1.0 + 0.5 * c
+	var lean := deg_to_rad(lean_deg)
+
+	var breath_hz := clampf(0.45 / sqrt(h), 0.12, 0.6)
+	if not dead:
+		var breath := 0.5 + 0.5 * sin(TAU * breath_hz * t)
+		var amp := 0.012 * (1.0 - 0.7 * w)
+		scl.y += amp * breath
+		scl.x += amp * 0.4 * breath
+
+	var f := _step_hz()
+	var ph := TAU * f * t
+	if not dead:
+		match gait:
+			"biped", "multi_headed":
+				pos.y += absf(sin(ph * 0.5)) * 0.03 * h * bob * w * run
+				rot.z += sin(ph * 0.5) * 0.05 * sway * w * run
+				rot.x -= lean * c * w
+				if lurch > 0.0:
+					# uneven, dragging step: second harmonic + lagging yaw twist
+					rot.x += lurch * 0.05 * w * sin(ph + 0.8 * sin(ph * 0.5))
+					rot.y += lurch * 0.06 * w * sin(ph * 0.5 + 1.0)
+					pos.y += lurch * 0.01 * h * w * maxf(0.0, sin(ph * 1.5))
+				if gait == "multi_headed":
+					rot.y += sin(TAU * 0.35 * t / sqrt(h) * 2.0) * 0.06 * (0.4 + w)
+			"quadruped":
+				pos.y += absf(sin(ph * 0.5)) * 0.02 * h * bob * w * run
+				rot.x += sin(ph) * 0.04 * bob * w * run
+				rot.z += sin(ph * 0.5) * 0.02 * sway * w
+				rot.x -= lean * 0.5 * c * w
+				if lurch > 0.0:
+					rot.y += lurch * 0.05 * w * sin(ph * 0.5 + 1.0)
+			"serpent", "swimmer":
+				var a := lerpf(0.35, 1.0, w) * (1.0 if gait == "serpent" else 0.8) * sway * 2.0
+				var sh := TAU * maxf(f, 0.5 / sqrt(h)) * t
+				rot.y += sin(sh) * 0.12 * a
+				pos.x += sin(sh + PI * 0.5) * 0.04 * h * a
+				if gait == "swimmer":
+					rot.x += sin(sh * 0.5) * 0.04 * a
+					pos.y += (0.5 + 0.5 * sin(sh * 0.5)) * 0.03 * h
+			"winged":
+				var fp := TAU * clampf(3.0 / sqrt(h), 0.6, 4.0) * (1.0 + 0.3 * c) * t
+				pos.y += 0.08 * h + sin(fp) * 0.04 * h * bob
+				rot.z += sin(fp * 0.5) * 0.08 * sway * 2.0
+				rot.x -= lean * c * w
+			"hover":
+				var hp := TAU * 0.6 / sqrt(h) * t
+				pos.y += 0.10 * h + sin(hp) * 0.03 * h * bob
+				rot.z += sin(hp * 0.7) * 0.04 * sway * 2.0
+				rot.x += sin(hp * 0.5) * 0.03 - lean * c * w
+			"stationary":
+				rot.z += sin(TAU * breath_hz * 0.5 * t) * 0.01 * sway
+				if lurch > 0.0:     # springing sprout: slow pulse upwards
+					scl.y += lurch * 0.06 * (0.5 + 0.5 * sin(TAU * 0.7 * t))
+			"rowed_boat":
+				# Rocks on the water: roll + pitch at slow, size-scaled rates; heave only ever lifts (no dip
+				# below the waterline), the ground clamp handles the rest.
+				var rk := clampf(0.55 / pow(h, 0.35), 0.15, 0.7)
+				var act := lerpf(0.6, 1.0, w)
+				rot.z += sin(TAU * rk * t) * 0.07 * sway * act
+				rot.x += sin(TAU * rk * 0.73 * t + 1.1) * 0.035 * sway * act
+				pos.y += (0.5 + 0.5 * sin(TAU * rk * 1.4 * t)) * 0.012 * h * bob * act
+				if w > 0.0:     # oar stroke: small periodic yaw/pitch kick at step rate
+					rot.x += sin(ph) * 0.012 * w
+					rot.y += sin(ph * 0.5) * 0.01 * w
+			"wheeled":
+				# Axle bumps: positive-only hops and a deterministic jitter on pitch/roll.
+				pos.y += absf(sin(ph * 0.5)) * 0.018 * h * bob * w * run
+				pos.y += maxf(0.0, sin(ph * 1.7 + 0.6)) * 0.008 * h * bob * w
+				rot.x += (sin(ph * 2.3) + 0.6 * sin(ph * 5.1)) * 0.018 * bob * w
+				rot.z += sin(ph * 0.5) * 0.02 * sway * w + sin(ph * 3.3) * 0.008 * w
+			"siege":
+				pos.y += absf(sin(ph * 0.5)) * 0.01 * h * bob * w
+				rot.x += sin(ph) * 0.012 * w
+				rot.z += sin(ph * 0.5) * 0.015 * sway * w
+				rot.y += lurch * 0.03 * w * sin(ph * 0.5 + 1.0)
+
+	if _attack_t >= 0.0 and not dead:
+		_apply_attack(pos, rot, h, t)
+		pos = _p
+		rot = _r
+
+	if _stagger_t >= 0.0 and not dead:
+		var d := 1.0 - _stagger_t / STAGGER_S
+		rot.x += 0.25 * d * d
+		rot.z += sin(_stagger_t * 55.0) * 0.07 * d
+		pos.z += 0.06 * h * d
+
+	if dead and die_style != "none":
+		var p := _ease(clampf(_dead_t / DEATH_S, 0.0, 1.0))
+		match die_style:
+			"collapse":      # legs buckle, then fall forward
+				var p1 := _ease(clampf(p / 0.4, 0.0, 1.0))
+				var p2 := _ease(clampf((p - 0.4) / 0.6, 0.0, 1.0))
+				scl.y = 1.0 - 0.3 * p1
+				rot.x -= p2 * 1.45
+				pos.z -= 0.05 * h * p2
+			"topple":        # stiff, falls like a felled tree onto its side
+				rot.z += p * (PI * 0.5)
+				rot.x += sin(p * PI) * 0.1
+				pos.z += 0.02 * h * p
+			"sink":          # lists, bows down, settles low (ground clamp keeps the hull at y >= 0)
+				rot.z += p * 0.7
+				rot.x -= p * 0.5
+				scl.y = 1.0 - 0.45 * p
+			"crumble":       # shakes, flattens and spreads like a heap of bones
+				scl.y = 1.0 - 0.8 * p
+				scl.x = 1.0 + 0.25 * p
+				scl.z = 1.0 + 0.25 * p
+				rot.z += sin(_dead_t * 45.0) * 0.05 * (1.0 - p)
+	elif dead:
+		scl = Vector3.ONE
+
+	var b := Basis.from_euler(Vector3(rot.x, rot.y, rot.z)) * Basis.from_scale(scl)
+	var min_y := 0.0
+	for k in _corners:
+		min_y = minf(min_y, (b * k).y)
+	pos.y = maxf(pos.y, -min_y)
+	pivot.transform = Transform3D(b, pos)
+
+
+var _p := Vector3.ZERO
+var _r := Vector3.ZERO
+
+
+## Adds the attack offsets for the profile's style onto pos/rot (results in _p/_r).
+## wnd = draw-back 0..1 during the windup; k = strike extent: 0 -> 1 in the strike, eases back to 0.
+func _apply_attack(pos: Vector3, rot: Vector3, h: float, t: float) -> void:
+	var a := _attack_t
+	var wnd := 0.0
+	var k := 0.0
+	if a < windup_s:
+		wnd = _ease(a / windup_s)
+	elif a < windup_s + STRIKE_S:
+		var u := _ease((a - windup_s) / STRIKE_S)
+		wnd = 1.0 - u
+		k = u
+	else:
+		k = 1.0 - _ease((a - windup_s - STRIKE_S) / RECOIL_S)
+	match attack_style:
+		"thrust":       # quick forward jab
+			pos.z += 0.04 * h * wnd - 0.28 * h * k
+			rot.x += 0.06 * wnd - 0.08 * k
+		"swing":        # overhead arc: lean back, whip forward
+			rot.x += 0.40 * wnd - 0.35 * k
+			rot.y -= 0.30 * k - 0.15 * wnd
+			pos.z -= 0.06 * h * k
+		"shoot":        # steady draw, kick back on release
+			rot.x -= 0.03 * wnd
+			pos.z += 0.05 * h * k
+			rot.x += 0.14 * k
+		"cast":         # rise and tremble
+			var lift := wnd + k
+			pos.y += 0.12 * h * lift
+			rot.z += sin(t * 55.0) * 0.035 * lift
+			rot.x += 0.06 * lift
+		"ram":          # back off, then surge
+			pos.z += 0.18 * h * wnd - 0.42 * h * k
+			rot.x += 0.10 * wnd - 0.10 * k
+		_:
+			pass
+	if gait == "siege":  # recoil of the machine itself
+		pos.z += 0.06 * h * k
+		rot.x += 0.05 * k
+	_p = pos
+	_r = rot

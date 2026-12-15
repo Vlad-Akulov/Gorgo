@@ -30,6 +30,8 @@ BotStyle BotStyle::from_seed(uint64_t seed) {
     b.order_period = 2.0f + 2.0f * unit(s);
     b.flank = unit(s) < 0.6f;
     b.brute_every = unit(s) < 0.15f ? 0 : 3 + int(unit(s) * 3.0f);
+    b.expand = unit(s) < 0.5f;
+    b.raid = unit(s) < 0.6f;
     return b;
 }
 
@@ -57,7 +59,7 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
 
     // Mix: mostly runners and shieldwalls, a brute now and then to anchor.
     for (const auto& [id, b] : sim.buildings()) {
-        if (b.kind != BuildingKind::ToothField || b.owner != player || b.queue.size() >= 2) continue;
+        if (b.kind != BuildingKind::ToothField || b.owner != player || b.build_left > 0 || b.queue.size() >= 2) continue;
         Command c;
         c.type = Command::Type::Sow;
         c.building = id;
@@ -65,6 +67,52 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
         if (style_.brute_every > 0 && n % style_.brute_every == style_.brute_every - 1) c.kind = UnitKind::Brute;
         else c.kind = (n % 2 == 0) ? UnitKind::Runner : UnitKind::Shieldwall;
         if (sim.command(player, c) == CommandResult::Ok) ++sow_counter_;
+    }
+
+    // Expand: a third tooth field once there is Bronze to spare, beside the first one.
+    if (style_.expand && sim.player(player)->bronze >= 150) {
+        size_t fields = 0;
+        Vec2 anchor;
+        for (const auto& [id, b] : sim.buildings())
+            if (b.kind == BuildingKind::ToothField && b.owner == player) ++fields, anchor = b.pos;
+        if (fields >= 2 && fields < 3) {
+            Command c;
+            c.type = Command::Type::Build;
+            c.target = sim.map().nearest_walkable(anchor + Vec2{noise() > 0 ? 9.0f : -9.0f, 8.0f});
+            sim.command(player, c);
+        }
+    }
+
+    // Claim: a pair of runners walks to the nearest mine that is nobody's (the far half of the map).
+    if (style_.expand) {
+        for (auto it = claimers_.begin(); it != claimers_.end();)
+            it = sim.units().count(*it) ? std::next(it) : claimers_.erase(it);
+        const Vec2 home0 = sim.map().start("thebes");
+        const Node* target = nullptr;
+        for (const auto& [id, n] : sim.nodes())
+            if (n.owner != Faction::Thebes && (!target || distance(n.pos, home0) < distance(target->pos, home0))) target = &n;
+        if (target && claimers_.size() < 2) {
+            for (const auto& [id, u] : sim.units())
+                if (u.owner == player && u.kind == UnitKind::Runner && !dispatched_.count(id) && claimers_.size() < 2) {
+                    claimers_.insert(id);
+                    dispatched_.insert(id);
+                }
+        }
+        if (target && !claimers_.empty()) {
+            Command c;
+            c.type = Command::Type::Move;
+            c.target = target->pos;
+            c.units.assign(claimers_.begin(), claimers_.end());
+            sim.command(player, c);
+        } else if (!target && !claimers_.empty()) {
+            Command c;  // everything is claimed: come home and join the next wave
+            c.type = Command::Type::Move;
+            c.target = sim.map().start("thebes");
+            c.units.assign(claimers_.begin(), claimers_.end());
+            sim.command(player, c);
+            for (uint32_t id : claimers_) dispatched_.erase(id);
+            claimers_.clear();
+        }
     }
 
     if (clock_ < next_orders_) return;
@@ -238,6 +286,13 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
     // Standards worth defending: stay near the one we hold, if any.
     for (const auto& [id, b] : sim.buildings())
         if (b.kind == BuildingKind::Standard && b.owner == player) goal = b.pos + normalized(map.start("sparta") - b.pos) * 3.0f;
+    // Raid: with a Standard down, go and stand on the nearest Theban mine until it is stripped.
+    if (style_.raid && !hurt && sim.player(player)->standards > 0) {
+        const Node* mine = nullptr;
+        for (const auto& [id, n] : sim.nodes())
+            if (n.owner == Faction::Thebes && (!mine || distance(n.pos, h.pos) < distance(mine->pos, h.pos))) mine = &n;
+        if (mine) goal = mine->pos;
+    }
     goal = map.nearest_walkable(goal);
 
     if (distance(h.pos, goal) < 4.0f) {

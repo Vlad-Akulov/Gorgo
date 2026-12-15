@@ -16,6 +16,17 @@ var terrain_node: Node3D
 var props_node: Node3D
 var monsters_node: Node3D
 var errors: PackedStringArray = PackedStringArray()
+var sites: MapSites          ## null when the map has no sites.json or it was refused (see `errors`)
+var sites_node: Node3D
+var overlay_node: Node3D     ## created by add_overlay()
+## Draw plots and cover (flat boxes). Set before or after load_map.
+var show_sites: bool = false:
+	set(v):
+		show_sites = v
+		if sites_node != null:
+			sites_node.visible = v
+## Storm season shown on the overlay's sea lanes (-1 = none); see set_season().
+var season: int = -1
 ## Vertical exaggeration of the terrain mesh only (a viewing aid; props keep true height).
 var exaggeration: float = 1.0
 
@@ -31,6 +42,18 @@ func load_map(map_path: String, assets_dir: String, match_seed: int = 1, season:
 	terrain_node = MapMesh.build_node(data, exaggeration)
 	add_child(terrain_node)
 	var dir := map_path.get_base_dir()
+	sites = null
+	sites_node = null
+	overlay_node = null
+	if FileAccess.file_exists(dir.path_join("sites.json")):
+		var ms := MapSites.load_dir(dir)
+		if ms.ok():
+			sites = ms
+			sites_node = ms.build_node(data)
+			sites_node.visible = show_sites
+			add_child(sites_node)
+		else:
+			errors.append_array(ms.errors)  # refused: the map is still usable without sites
 	var sc: MapScatter = null
 	if FileAccess.file_exists(dir.path_join("scatter.bin")):
 		sc = MapScatter.load_dir(dir)
@@ -56,6 +79,32 @@ func load_map(map_path: String, assets_dir: String, match_seed: int = 1, season:
 			labyrinth_node.visible = false
 			add_child(labyrinth_node)
 	return errors.is_empty()
+
+
+## Builds the overlay (borders, cities, harbours, lanes, monsters) as a child and applies the current season.
+func add_overlay() -> Node3D:
+	if overlay_node != null:
+		overlay_node.queue_free()
+	overlay_node = MapOverlay.build(data)
+	add_child(overlay_node)
+	MapOverlay.apply_season(overlay_node, data, season)
+	return overlay_node
+
+
+## Storm season i (0..season_count-1, wraps; -1 shows every lane): lanes cut in season i are hidden, lanes
+## announced as cut next season are marked. Affects the overlay made by add_overlay().
+func set_season(i: int) -> void:
+	season = i
+	if overlay_node != null and data != null:
+		MapOverlay.apply_season(overlay_node, data, i)
+
+
+func plots_in_region(id: String) -> Array:
+	return sites.plots_in_region(id) if sites != null else []
+
+
+func cover_in_radius(pos: Vector2, r: float) -> Array:
+	return sites.cover_in_radius(pos, r) if sites != null else []
 
 
 func set_tick(tick: int) -> void:
