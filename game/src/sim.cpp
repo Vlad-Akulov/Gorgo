@@ -318,7 +318,7 @@ void Sim::tick_hero(Hero& h, float dt) {
         h.inputs.pop_front();
         h.applied_seq = h.input.seq;
         HeroBody body{h.pos, h.z, h.vz, h.dash_left, h.bash_cd};
-        const HeroStep r = hero_step(*map_, body, h.input, dt);
+        const HeroStep r = hero_step(*map_, body, with_speed(h.input, h.speed_pct), dt);
         h.pos = body.pos, h.z = body.z, h.vz = body.vz, h.dash_left = body.dash_left, h.bash_cd = body.bash_cd;
         h.vel = r.vel;
         bash |= r.bash_started;
@@ -437,6 +437,28 @@ void Sim::damage_building(Building& b, int amount, uint8_t attacker_player) {
         add_kleos(Faction::Sparta, kKleosToothFieldKill);
         emit({Event::Type::Kill, b.id, attacker_player, b.pos, {}, 100 + int(b.kind)});
     }
+}
+
+bool Sim::hurt_hero(uint32_t hero_id, int amount) {
+    auto it = heroes_.find(hero_id);
+    if (it == heroes_.end()) return false;
+    damage_hero(it->second, std::max(0, amount));
+    return true;
+}
+
+bool Sim::teleport_hero(uint32_t hero_id, Vec2 pos) {
+    auto it = heroes_.find(hero_id);
+    if (it == heroes_.end()) return false;
+    it->second.pos = pos;
+    it->second.vel = {};
+    return true;
+}
+
+bool Sim::set_hero_speed_pct(uint32_t hero_id, int pct) {
+    auto it = heroes_.find(hero_id);
+    if (it == heroes_.end()) return false;
+    it->second.speed_pct = std::clamp(pct, 0, 100);
+    return true;
 }
 
 void Sim::damage_hero(Hero& h, int amount) {

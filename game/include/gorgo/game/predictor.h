@@ -79,6 +79,7 @@ private:
     std::deque<Entry> history_;
     uint32_t next_seq_ = 1;
     bool ready_ = false, alive_ = true;
+    int speed_pct_ = 100;  // the server's latest slow for this hero (HeroState::slow_pct)
     float last_correction_ = 0, max_correction_ = 0;
 };
 

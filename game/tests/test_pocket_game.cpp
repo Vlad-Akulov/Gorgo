@@ -101,18 +101,35 @@ TEST(pocket_hosted_in_game_server_orders_move_a_unit) {
     GameServer server(smem, std::make_shared<const GameMap>(std::move(*map)), cfg);
     MemoryTransport cmem(net, Address::ipv4(10, 0, 1, 1, 9000));
     GameClientConfig cc;
-    cc.faction = Faction::Sparta;
+    cc.faction = Faction::Argo;
     GameClient client(cmem, cc);
     client.connect(saddr, 0);
+    GameClientConfig sc;
+    sc.faction = Faction::Sparta;
+    MemoryTransport smem2(net, Address::ipv4(10, 0, 1, 2, 9000));
+    GameClient sparta(smem2, sc);
+    sparta.connect(saddr, 0);
+    GameClientConfig ac2;
+    ac2.faction = Faction::Argo;
+    ac2.auto_rejoin = false;
+    MemoryTransport smem3(net, Address::ipv4(10, 0, 1, 3, 9000));
+    GameClient argo2(smem3, ac2);
+    argo2.connect(saddr, 0);
     double now = 0;
     auto run = [&](double s) {
         for (int i = 0, n = int(s * 120); i < n; ++i) {
             now += 1.0 / 120.0;
             server.update(now);
             client.update(now);
+            sparta.update(now);
+            argo2.update(now);
         }
     };
     run(2.0);
+    // One Argo seat: the second Argo client is refused; the Argo seat has no sim player.
+    CHECK(client.welcome().has_value() && client.welcome()->faction == Faction::Argo);
+    CHECK(argo2.denied().has_value());
+    CHECK(client.world().heroes.empty());
     CHECK(client.pocket_arena().has_value());
     const PocketArenaMsg arena = *client.pocket_arena();
     auto states = client.take_pocket_states();
@@ -131,6 +148,11 @@ TEST(pocket_hosted_in_game_server_orders_move_a_unit) {
             }
         }
     CHECK(found);
+    sparta.send_pocket_orders(o);  // only the Argo seat may order
+    run(14.0);
+    states = client.take_pocket_states();
+    CHECK(!states.empty());
+    CHECK(states.back().units[0].cx == u0.cx && states.back().units[0].cy == u0.cy);  // nothing moved
     client.send_pocket_orders(o);
     run(16.0);  // a full round: the open window, then the Argo turn
     states = client.take_pocket_states();
@@ -138,4 +160,129 @@ TEST(pocket_hosted_in_game_server_orders_move_a_unit) {
     const PocketUnitMsg u1 = states.back().units[0];
     CHECK(u1.cx == o.orders[0].cx && u1.cy == o.orders[0].cy);
     // Without the demo flag nothing is hosted.
+}
+
+namespace {
+
+// A server hosting a pocket, an Argo client and a Sparta client, all on the memory network.
+struct PocketRig {
+    MemoryNetwork net;
+    Address saddr = Address::ipv4(10, 0, 0, 1, 7000);
+    MemoryTransport smem{net, saddr}, amem{net, Address::ipv4(10, 0, 1, 1, 9000)}, pmem{net, Address::ipv4(10, 0, 1, 2, 9000)};
+    std::unique_ptr<GameServer> server;
+    std::unique_ptr<GameClient> argo, sparta;
+    double now = 0;
+
+    PocketRig() {
+        std::string err;
+        auto map = GameMap::load_file(std::string(GORGO_TEST_DATA) + "/test_arena.json", &err);
+        if (!map) gorgo::test::fail(__FILE__, __LINE__, "cannot load arena: " + err);
+        GameServerConfig cfg;
+        cfg.pocket_demo = true;
+        server = std::make_unique<GameServer>(smem, std::make_shared<const GameMap>(std::move(*map)), cfg);
+        GameClientConfig ac, pc;
+        ac.faction = Faction::Argo;
+        pc.faction = Faction::Sparta;
+        argo = std::make_unique<GameClient>(amem, ac);
+        sparta = std::make_unique<GameClient>(pmem, pc);
+        argo->connect(saddr, 0);
+        sparta->connect(saddr, 0);
+    }
+    void run(double seconds, const HeroInput* input = nullptr) {
+        for (int i = 0, n = int(seconds * 120); i < n; ++i) {
+            now += 1.0 / 120.0;
+            server->update(now);
+            if (input) sparta->set_input(*input);
+            argo->update(now);
+            sparta->update(now);
+        }
+    }
+    // World position (metres) of a cell centre.
+    gorgo::game::Vec2 cell_m(const PocketArenaMsg& a, int cx, int cy) const {
+        return {float(a.centre_x_cm + (cx - 32) * 200 + 100) / 100.0f, float(a.centre_y_cm + (cy - 32) * 200 + 100) / 100.0f};
+    }
+};
+
+}  // namespace
+
+TEST(pocket_argo_hits_hurt_the_hero_in_the_disc) {
+    PocketRig rig;
+    rig.run(2.0);
+    CHECK(rig.argo->pocket_arena().has_value());
+    const PocketArenaMsg arena = *rig.argo->pocket_arena();
+    auto states = rig.argo->take_pocket_states();
+    CHECK(!states.empty());
+    const PocketUnitMsg u0 = states.back().units[0];
+    Sim& sim = rig.server->sim_for_tests();
+    const uint32_t hero = sim.heroes().begin()->first;
+    const int hp0 = sim.heroes().begin()->second.hp;
+    // The hero stands three cells inward of unit 0, in the cleared landing zone.
+    CHECK(sim.teleport_hero(hero, rig.cell_m(arena, u0.cx < 32 ? u0.cx + 3 : u0.cx - 3, u0.cy)));
+    for (int round = 0; round < 4 && sim.heroes().begin()->second.hp == hp0; ++round) {
+        PocketOrdersMsg o;
+        o.unit = 0;
+        o.orders = {{gorgo::pocket::OrderKind::kAttack, 0, 0, uint16_t(hero)}, {gorgo::pocket::OrderKind::kAttack, 0, 0, uint16_t(hero)}};
+        rig.argo->send_pocket_orders(o);
+        rig.run(12.0);
+    }
+    CHECK(sim.heroes().begin()->second.hp < hp0);
+    // The state messages told the Argo player about the hits, too.
+    bool saw_hit = false;
+    for (const auto& s : rig.argo->take_pocket_states()) saw_hit |= !s.hits.empty();
+    CHECK(saw_hit);
+}
+
+TEST(pocket_a_javelin_from_the_disc_hurts_an_argo_unit) {
+    PocketRig rig;
+    rig.run(2.0);
+    const PocketArenaMsg arena = *rig.argo->pocket_arena();
+    auto states = rig.argo->take_pocket_states();
+    const PocketUnitMsg u0 = states.back().units[0];
+    Sim& sim = rig.server->sim_for_tests();
+    const uint32_t hero = sim.heroes().begin()->first;
+    // Three cells inward of unit 0, facing it (yaw 0 faces +x, half a turn faces -x).
+    const bool west_edge = u0.cx < 32;
+    CHECK(sim.teleport_hero(hero, rig.cell_m(arena, west_edge ? u0.cx + 3 : u0.cx - 3, u0.cy)));
+    HeroInput in;
+    in.yaw = west_edge ? 32768 : 0;
+    in.buttons = kBtnFire;
+    rig.run(0.5, &in);
+    states = rig.argo->take_pocket_states();
+    CHECK(!states.empty());
+    // The javelin hits the first unit on its line only (units start side by side), once.
+    int hurt = 0;
+    for (const auto& u : states.back().units) hurt += u.hp < 100 ? 1 : 0;
+    CHECK_EQ(hurt, 1);
+}
+
+TEST(pocket_predictor_knows_the_turn_slow) {
+    std::string err;
+    auto map = GameMap::load_file(std::string(GORGO_TEST_DATA) + "/test_arena.json", &err);
+    CHECK(map.has_value());
+    auto shared = std::make_shared<const GameMap>(std::move(*map));
+    Sim sim(shared);
+    sim.add_player(Faction::Sparta, "a", false);
+    sim.begin_match();
+    const uint32_t hero = sim.heroes().begin()->first;
+    HeroPredictor pred(shared, sim.config().tick_hz);
+    auto state_of = [&](int slow) {
+        const Hero& h = sim.heroes().begin()->second;
+        HeroState s;
+        s.x_cm = to_cm(h.pos.x), s.y_cm = to_cm(h.pos.y), s.z_cm = to_cm(h.z);
+        s.input_seq = uint16_t(h.applied_seq & 0xFFFF);
+        s.slow_pct = uint8_t(slow);
+        return s;
+    };
+    pred.reconcile(state_of(50));
+    sim.set_hero_speed_pct(hero, 50);
+    const Vec2 from = sim.heroes().begin()->second.pos;
+    for (int i = 0; i < 180; ++i) {
+        HeroInput in;
+        in.move_y = 127;
+        sim.set_hero_input(0, pred.step(in));
+        sim.tick();
+        if (i % 6 == 5) pred.reconcile(state_of(50));
+    }
+    CHECK(distance(from, sim.heroes().begin()->second.pos) > 2.0f);
+    CHECK(pred.max_correction() < 0.03f);
 }

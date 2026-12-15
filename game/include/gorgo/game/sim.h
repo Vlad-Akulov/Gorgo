@@ -56,6 +56,14 @@ struct HeroStep {
 // Advances `body` by one input of `dt` seconds: walking, jumping, gravity, the
 // bash dash and its cooldown. Pure: depends only on its arguments.
 HeroStep hero_step(const GameMap& map, HeroBody& body, const HeroInput& input, float dt);
+// The input as the hero sees it when slowed to `speed_pct` percent (the Argo pocket's turn): the move axes are
+// scaled. Server and client predictor both call this, so they stay in step.
+inline HeroInput with_speed(HeroInput in, int speed_pct) {
+    if (speed_pct >= 100) return in;
+    in.move_x = int8_t(in.move_x * speed_pct / 100);
+    in.move_y = int8_t(in.move_y * speed_pct / 100);
+    return in;
+}
 
 struct Command {
     enum class Type : uint8_t { Move = 1, AttackMove = 2, Stop = 3, Sow = 4, Build = 5 };
@@ -146,6 +154,7 @@ struct Hero {
     int hp = 0;
     int rage = 0;
     bool alive = true;
+    int speed_pct = 100;  // movement axes are scaled by this (the Argo pocket's turn slows heroes inside it)
     float respawn_in = 0;
     float javelin_cd = 0, bash_cd = 0, dash_left = 0, plant_cd = 0, hurt = 0;
     HeroInput input;           // the last input applied (held for buttons when none is waiting)
@@ -213,6 +222,12 @@ public:
     // arrived, which is what lets the owner's client predict it exactly.
     void set_hero_input(uint8_t player, const HeroInput& input);
     CommandResult command(uint8_t player, const Command& command);
+    // Hooks for the Argo pocket (game/src/pocket_server.cpp): damage from outside the sim's own rules,
+    // and a movement slow for one hero. Both ignore unknown ids and return whether the hero exists.
+    bool hurt_hero(uint32_t hero_id, int amount);
+    bool set_hero_speed_pct(uint32_t hero_id, int pct);
+    // Puts a hero somewhere (tests, and later mission drop-ins); clears its velocity.
+    bool teleport_hero(uint32_t hero_id, Vec2 pos);
 
     // Advances the world by one tick (1 / tick_hz seconds).
     void tick();
