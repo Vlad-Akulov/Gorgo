@@ -113,31 +113,65 @@ def laestrygonian(m, A, B):
        (0.36, 0.44, 0.58), (0.95, 0.80, 0.30), 3.5)
 def hecatoncheir(m, A, B):
     w = W(m)
-    # seated/kneeling massive base
-    w.obox(A, (0, 0, -0.4), (0, 3.2, -0.2), 3.2, 5.0, 2.8, 4.0)
-    w.ell(A, (0, 1.2, 0.3), (2.6, 1.2, 1.6), rings=3, seg=8)
-    # torso
-    w.obox(A, (0, 3.0, -0.2), (0, 6.4, 0), 2.6, 4.4, 2.4, 5.6)
-    w.ell(A, (0, 6.2, -0.1), (2.8, 0.6, 1.2), rings=2, seg=8)
-    # three rows of arms
+    # kneeling base: knees, shins, hips
+    for s in (-1, 1):
+        w.ell(A, (s * 2.1, 1.1, 0.9), (1.3, 1.1, 1.9), rings=3, seg=8)
+        w.ell(A, (s * 2.3, 0.8, 2.3), (0.9, 0.8, 0.9), rings=2, seg=7)
+    w.ell(A, (0, 2.0, -0.4), (3.0, 1.7, 2.3), rings=4, seg=10)
+    # waist, belly, belt
+    w.ell(A, (0, 3.3, -0.1), (2.0, 1.5, 1.6), rings=3, seg=10)
+    w.obox(B, (0, 2.9, -0.1), (0, 2.9, 0.1), 4.2, 0.5, 3.4, 0.6)
+    w.ell(B, (0, 2.85, 1.4), (0.5, 0.45, 0.2), rings=2, seg=6)
+    # barrel chest with pec masses and back
+    w.ell(A, (0, 5.2, -0.1), (2.7, 2.1, 1.9), rings=4, seg=12)
+    for s in (-1, 1):
+        w.ell(A, (s * 1.25, 5.5, 1.0), (1.3, 1.0, 1.0), rings=3, seg=8)
+        w.ell(B, (s * 1.2, 5.55, 1.95), (0.18, 0.18, 0.1), rings=2, seg=5)
+    w.ell(A, (0, 4.2, 1.2), (1.2, 1.0, 0.7), rings=2, seg=8)
+    # shoulder yoke, trapezius, pauldrons
+    w.ell(A, (0, 6.9, -0.2), (3.7, 0.95, 1.5), rings=3, seg=12)
+    w.limb(A, (0, 6.4, -0.1), (0, 7.5, 0.0), 1.5, 0.9, 8, caps=False)
+    for s in (-1, 1):
+        w.ell(A, (s * 3.2, 6.6, 0.0), (1.2, 0.95, 1.2), rings=3, seg=8)
+        w.obox(B, (s * 2.6, 7.35, 0.0), (s * 3.9, 6.75, 0.0), 1.1, 0.22, 1.5, 0.22)
+        for k in range(3):
+            w.cone(B, (s * (2.9 + 0.45 * k), 7.1 - 0.2 * k, 0.0), (s * (3.0 + 0.5 * k), 7.9 - 0.25 * k, -0.1), 0.18, 4)
+    # staggered rows of arms: (elbow offset, hand offset from elbow) per pose, x mirrored
+    poses = (
+        ((0.9, 0.0, 1.5), (0.3, 0.3, 1.5)),     # reach forward
+        ((1.2, -0.7, 0.8), (0.3, -1.4, 0.9)),   # slammed down
+        ((1.9, 0.3, 0.2), (1.7, 0.0, 0.6)),     # flung wide
+        ((1.0, 0.2, 1.0), (-0.9, 0.5, 1.1)),    # guard across
+        ((1.3, 1.0, 0.5), (0.5, 1.6, 0.3)),     # raised
+    )
+    rows = ((3.9, (1, 3, 2)), (5.2, (4, 0, 3)), (6.3, (2, 4, 0)))
     n = 0
-    for row, (y, reach, drop) in enumerate(((4.0, 3.6, -0.6), (5.2, 4.0, 0.2), (6.2, 3.6, 1.1))):
-        for i in range(4):
-            u = (i - 1.5) / 1.5
-            s = 1 if u >= 0 else -1
-            sh = (u * 2.5, y, 0.8)
-            el = (u * 3.4, y + drop * 0.4 + 0.2, 1.9)
-            hd = (u * 3.9 + 0.3 * _jit(n), y + drop + 0.2 * _jit(n, 3), 0.8 + reach * 0.6)
-            w.limb(A, sh, el, 0.36, 0.3, 5, caps=False)
-            w.limb(A, el, hd, 0.3, 0.24, 5)
-            w.ell(B, hd, (0.42, 0.32, 0.42), rings=2, seg=6)  # open hand
-            n += 1
-    # heads: one big centre, ring of smaller ones on a head ridge
-    head(w, A, B, (0, 7.4, 0.3), 0.95)
-    for i in range(6):
-        a = math.pi * (0.1 + 0.8 * i / 5)
-        c = (3.0 * math.cos(a) * 0.0 + 1.6 * math.cos(a), 7.0 + 0.9 * math.sin(a) + 0.3 * (i % 2), 0.0 - 0.1 * i % 2)
-        w.ell(A, c, 0.62, rings=2, seg=6)
+    for r, (y, ps) in enumerate(rows):
         for s in (-1, 1):
-            w.ell(B, (c[0] + s * 0.17, c[1], c[2] + 0.43), 0.1, rings=2, seg=4)
+            for k in range(3):
+                pe, ph = poses[ps[(k + (r if s > 0 else 2 * r + 1)) % 3]]
+                sh = (s * (2.3 + 0.25 * k + 0.2 * r), y + 0.3 * k, -0.4 + 0.7 * k)
+                el = (sh[0] + s * pe[0] + 0.12 * _jit(n), sh[1] + pe[1], sh[2] + pe[2])
+                hd = (el[0] + s * ph[0], el[1] + ph[1] + 0.1 * _jit(n, 3), el[2] + ph[2])
+                w.ell(A, sh, 0.62, rings=2, seg=6)
+                w.limb(A, sh, el, 0.62, 0.5, 6, caps=False)
+                w.ell(A, el, 0.56, rings=2, seg=6)
+                w.limb(A, el, hd, 0.5, 0.4, 6)
+                w.ell(A, hd, (0.66, 0.55, 0.66), rings=2, seg=6)  # fist
+                d = (hd[0] - el[0], hd[1] - el[1], hd[2] - el[2])
+                L = math.sqrt(sum(c * c for c in d)) or 1.0
+                kn = (hd[0] + d[0] / L * 0.4, hd[1] + d[1] / L * 0.4, hd[2] + d[2] / L * 0.4)
+                w.ell(B, kn, (0.44, 0.26, 0.44), rings=2, seg=5)  # knuckle plate
+                n += 1
+    # central head, much larger, with golden crown
+    head(w, A, B, (0, 8.7, 0.7), 1.45)
+    w.obox(B, (0, 9.95, 0.3), (0, 10.0, 0.9), 2.0, 0.2, 1.5, 0.2)
+    for k in (-1, 0, 1):
+        w.cone(B, (k * 0.6, 10.0, 0.6), (k * 0.7, 10.9 - 0.2 * abs(k), 0.6), 0.2, 4)
+    # head cluster: two rows of lesser heads fanned behind and beside
+    cl = ((-1.9, 8.1, 0.1, 0.8), (1.9, 8.1, 0.1, 0.8), (-3.1, 7.9, -0.3, 0.7), (3.1, 7.9, -0.3, 0.7),
+          (-1.1, 9.5, -0.6, 0.7), (1.1, 9.5, -0.6, 0.7), (-2.4, 9.2, -0.8, 0.6), (2.4, 9.2, -0.8, 0.6))
+    for c in cl:
+        head(w, A, B, (c[0], c[1], c[2]), c[3])
+        w.limb(A, (c[0] * 0.6, 7.0, -0.2), (c[0], c[1] - c[3] * 0.7, c[2]), 0.55, 0.4, 5, caps=False)
     _ground(m)

@@ -105,6 +105,7 @@ def charon_ferryman(m, A, B):
         for s in (-1, 1):
             w.obox(A, (s * wd, 0.2, z0), (s * wd, 0.2 + 0.24 + 0.4 * lift0 * 0, z1), 0.1, 0.1, 0.1, 0.1)
             w.obox(A, (s * wd * 0.95, 0.18 + 0.22 * lift0, z0), (s * wd * 0.95, 0.18 + 0.22 * lift0, z1), 0.1, 0.34, 0.1, 0.34)
+        w.obox(B, (s * wd * 1.0, 0.4 + 0.22 * lift0, z0), (s * wd * 1.0, 0.4 + 0.22 * lift0, z1), 0.07, 0.07, 0.07, 0.07)  # glowing gunwale trim
     w.limb(A, (0, 0.3, 1.55), (0, 0.9, 1.9), 0.09, 0.07, 5)   # curled prow
     w.limb(A, (0, 0.3, -1.55), (0, 0.8, -1.8), 0.09, 0.07, 5)  # stern
     w.ell(B, (0, 0.95, 1.92), (0.1, 0.1, 0.1), rings=2, seg=6)  # soul-lantern
@@ -119,6 +120,12 @@ def charon_ferryman(m, A, B):
     w.cone(A, (0, base + 1.85, zf + 0.25), (0, base + 2.1, zf + 0.35), 0.22, 7)    # hood peak
     w.ell(A, (0, base + 1.72, zf + 0.28), (0.24, 0.26, 0.26), rings=3, seg=8)      # hood
     w.ell(B, (0, base + 1.7, zf + 0.42), (0.14, 0.15, 0.06), rings=2, seg=6)       # glowing face void
+    w.ell(B, (0, base + 1.5, zf + 0.12), (0.4, 0.05, 0.3), rings=2, seg=8)         # glowing cowl collar
+    w.limb(B, (0, base + 1.2, zf + 0.28), (0, base + 0.15, zf + 0.34), 0.07, 0.07, 4)  # sash down front
+    w.ell(B, (0, base + 0.1, zf), (0.38, 0.04, 0.3), rings=2, seg=8)               # robe hem band
+    w.ell(B, (0, base + 1.99, zf + 0.3), (0.06, 0.06, 0.06), rings=2, seg=5)       # hood peak gem
+    for s in (-1, 1):
+        w.limb(B, (s * 0.2, base + 1.55, zf + 0.35), (s * 0.24, base + 1.95, zf + 0.5), 0.035, 0.035, 4)  # hood rim
     w.ell(A, (0, base + 1.72, zf + 0.46), (0.1, 0.1, 0.03), rings=2, seg=5)        # shadow nose
     # pole planted at the starboard side, gripped by both hands
     top = (0.6, 2.38, zf + 0.45)
@@ -193,22 +200,22 @@ def hecate_torchbearer(m, A, B):
     w.limb(A, (0, 1.3, 0), (0, 1.82, 0), 0.26, 0.34, 8)
     w.ell(A, (0, 1.8, 0), (0.4, 0.17, 0.26))                           # shoulders
     w.limb(A, (0, 1.9, 0), (0, 2.1, 0), 0.1, 0.09, 6)                  # neck
-    # three heads around a common neck, one facing +Z, two angled back
+    # three clearly separate faces around one head, 120 degrees apart
+    w.ell(A, (0, 2.3, 0), (0.26, 0.2, 0.26), rings=3, seg=8)            # shared skull core
     for k in range(3):
         a = k * 2 * math.pi / 3
-        ca, sa = math.sin(a), math.cos(a)  # k=0 faces +Z
-        hx, hz = 0.1 * ca, 0.1 * sa
-        w.ell(A, (hx, 2.3, hz), (0.14, 0.18, 0.15), rings=3, seg=8)
-        w.ell(A, (hx * 1.4, 2.4, hz * 1.4), (0.15, 0.14, 0.15), rings=2, seg=8)   # hair/veil cap
-        for s in (-1, 1):
-            ex = hx + 0.17 * sa * 0 + (0.06 * s) * sa + 0.16 * ca * 0.9
-            ez = hz - (0.06 * s) * ca + 0.16 * sa * 0.9
-            w.ell(B, (ex, 2.33, ez), (0.028, 0.02, 0.02), rings=2, seg=5)
-        w.cone(A, (hx * 1.6, 2.35, hz * 1.6), (hx * 3.0, 2.38, hz * 3.0), 0.04, 4)  # nose
-    # crown of points above
-    for i in range(6):
-        a = i * math.pi / 3
-        w.cone(B, (0.1 * math.cos(a), 2.5, 0.1 * math.sin(a)), (0.17 * math.cos(a), 2.62, 0.17 * math.sin(a)), 0.03, 4)
+        dx, dz = math.sin(a), math.cos(a)        # k=0 faces +Z
+        px, pz = dz, -dx                          # sideways on the face
+        cx, cz = 0.3 * dx, 0.3 * dz
+        w.ell(A, (cx, 2.32, cz), (0.19, 0.26, 0.19), rings=3, seg=8)  # head
+        w.ell(B, (cx + 0.13 * dx, 2.3, cz + 0.13 * dz), (0.16, 0.22, 0.08), rings=2, seg=6,
+              rot=(0, a, 0))                                           # glowing mask plate
+        for s_ in (-1, 1):
+            ex, ez = cx + 0.2 * dx + 0.08 * s_ * px, cz + 0.2 * dz + 0.08 * s_ * pz
+            w.ell(A, (ex, 2.36, ez), (0.045, 0.03, 0.03), rings=2, seg=5, rot=(0, a, 0))  # dark eye sockets
+        w.cone(A, (cx + 0.15 * dx, 2.28, cz + 0.15 * dz), (cx + 0.27 * dx, 2.25, cz + 0.27 * dz), 0.045, 4)  # nose
+        w.ell(A, (cx - 0.02 * dx, 2.5, cz - 0.02 * dz), (0.17, 0.1, 0.17), rings=2, seg=8)  # veil cap
+        w.cone(B, (cx, 2.55, cz), (cx * 1.2, 2.85, cz * 1.2), 0.06, 4)  # crown spike per face
     # arms out with torches
     for s in (-1, 1):
         sh = (s * 0.38, 1.82, 0)
