@@ -122,6 +122,7 @@ int main(int argc, char** argv) {
             was_connected = connected;
             last_denied = client.denied();
             last_status = now;
+            sent_welcome = false;  // repeat the welcome with each status, so a Godot started later still gets it
         }
         if (connected && client.world().tick != last_tick && now - last_world >= 1.0 / 60.0 - 0.001) {
             send_text(bridge::world_json(client.world()));
