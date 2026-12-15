@@ -25,12 +25,7 @@ void GameServer::maze_reset() {
     maze_entity_ = sim_->reserve_ids(1);
     const std::vector<Vec2> inside = maze_->entrance_positions();
     std::vector<Vec2> surface = config_.maze_gates;
-    if (surface.empty()) {  // around the chokepoint, one per entrance (guess: placement is the map's job later)
-        Vec2 c = {map_->world_width() * 0.5f, map_->world_height() * 0.5f};
-        if (auto f = map_->features_of("chokepoint"); !f.empty()) c = map_->tile_center(f[0]->tx, f[0]->ty);
-        const Vec2 offs[6] = {{0, -16}, {0, 16}, {-16, -16}, {16, -16}, {16, 16}, {-16, 16}};
-        for (const Vec2& o : offs) surface.push_back(map_->nearest_walkable(c + o));
-    }
+    if (surface.empty()) surface = default_maze_gates(*map_, inside.size());  // (guess: placement belongs to the map later)
     std::vector<MazePortal> portals;
     for (size_t i = 0; i < inside.size() && i < surface.size(); ++i) portals.push_back({surface[i], inside[i]});
     sim_->set_maze(maze_->map(), std::move(portals));

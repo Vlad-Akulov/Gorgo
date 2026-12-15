@@ -1,4 +1,5 @@
 #include "gorgo/game/game_client.h"
+#include "gorgo/game/maze_host.h"
 
 namespace gorgo::game {
 
@@ -119,7 +120,10 @@ void GameClient::on_reliable(const std::vector<uint8_t>& m) {
     if (!kind) return;
     switch (DownMessage(*kind)) {
         case DownMessage::Welcome:
-            if (auto w = decode_welcome(m)) welcome_ = *w;
+            if (auto w = decode_welcome(m)) {
+                welcome_ = *w;
+                set_maze(w->maze ? build_maze_map(labyrinth::fair::generate(w->seed, w->maze_season)) : nullptr);
+            }
             break;
         case DownMessage::CommandReply:
             if (auto r = decode_command_reply(m)) results_.push_back(*r);

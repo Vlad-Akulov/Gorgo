@@ -148,6 +148,8 @@ std::vector<uint8_t> encode(const Welcome& m) {
     o.w.u16(m.match_seconds);
     o.w.u32(m.seed);
     put_string(o.w, m.map, 64);
+    o.w.u8(m.maze ? 1 : 0);
+    o.w.u32(m.maze_season);
     return o.done();
 }
 
@@ -162,8 +164,11 @@ std::optional<Welcome> decode_welcome(std::span<const uint8_t> m) {
     w.match_seconds = r.u16();
     w.seed = r.u32();
     auto map = get_string(r, 64);
-    if (!map || !r.at_end()) return std::nullopt;
+    const uint8_t maze = r.u8();
+    w.maze_season = r.u32();
+    if (!map || maze > 1 || !r.at_end()) return std::nullopt;
     w.map = *map;
+    w.maze = maze == 1;
     return w;
 }
 

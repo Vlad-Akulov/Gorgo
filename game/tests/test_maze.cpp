@@ -5,7 +5,9 @@
 #include <cstdlib>
 #include <memory>
 
+#include "bridge_json.h"
 #include "gorgo/game/game_server.h"
+#include "gorgo/game/messages.h"
 #include "test.h"
 #include "gorgo/game/maze_host.h"
 #include "gorgo/game/predictor.h"
@@ -171,3 +173,24 @@ TEST(maze_monster_entity_is_replicated_far_from_the_surface) {
     CHECK(back && back->x_cm == m.x_cm && back->y_cm == m.y_cm);
 }
 
+
+TEST(maze_welcome_and_bridge_message_carry_the_layer) {
+    Welcome w;
+    w.seed = 77;
+    w.map = "test_arena";
+    w.maze = true;
+    w.maze_season = 2;
+    auto back = decode_welcome(encode(w));
+    CHECK(back && back->maze && back->maze_season == 2 && back->seed == 77);
+    auto off = decode_welcome(encode(Welcome{}));
+    CHECK(off && !off->maze);
+    auto map = arena();
+    CHECK(bridge::maze_json(Welcome{}, *map).empty());  // no maze, no message
+    const std::string text = bridge::maze_json(w, *map);
+    auto j = Json::parse(text);
+    CHECK(j.has_value());
+    CHECK(j->find("walls")->as_string()->size() == size_t(41 * 41 * 2));
+    CHECK(j->find("portals")->as_array()->size() == 4);
+    const auto& p = (*j->find("portals")->as_array())[0];
+    CHECK(*(*p.as_array())[2].as_number() > kMazeWorldX);  // inside is shifted
+}

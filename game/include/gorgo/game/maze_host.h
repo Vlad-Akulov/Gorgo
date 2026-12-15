@@ -30,6 +30,10 @@ struct MazeCell { int x = 0, y = 0; };
 inline Vec2 maze_to_world_pos(Vec2 local) { return {local.x + kMazeWorldX, local.y}; }
 inline Vec2 maze_cell_centre(int cx, int cy) { return {4.0f * float(cx) + 3.0f, 4.0f * float(cy) + 3.0f}; }
 
+// Where the entrances stand on the surface when the server is not told: spread around the map's chokepoint (or its
+// middle), `n` of them, in maze_entrances() order. Server and client bridge both use it, so both agree.
+std::vector<Vec2> default_maze_gates(const GameMap& map, size_t n);
+
 // The tile map of a layout. Never null for a valid layout.
 std::shared_ptr<const GameMap> build_maze_map(const labyrinth::fair::Layout& layout);
 // The entrance cells in a fixed order: gate N, gate S, then each open shaft (NW, NE, SE, SW).
