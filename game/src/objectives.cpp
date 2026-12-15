@@ -165,6 +165,8 @@ bool Sim::hit_beast(uint32_t id, int damage, uint8_t attacker) {
     if (b.hp <= 0) {
         b.hp = 0, b.respawn = config_.objectives.beast_respawn_s, b.chasing = false;
         pay_spartan(attacker, config_.objectives.beast_drachma, config_.objectives.beast_kleos);
+        if (attacker < players_.size() && players_[attacker].faction == Faction::Sparta)
+            players_[attacker].goods = std::min(config_.trade.goods_cap, players_[attacker].goods + config_.trade.goods_per_beast);
         emit({Event::Type::ObjectiveDone, id, attacker, b.pos, {}, config_.objectives.beast_drachma});
     }
     return true;

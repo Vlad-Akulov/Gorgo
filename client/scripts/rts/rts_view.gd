@@ -11,9 +11,9 @@ extends Node3D
 const HudScript := preload("res://scripts/rts/rts_hud.gd")
 
 const VISION_M := 45.0
-const MAX_HP := {"unit1": 40, "unit2": 200, "unit3": 400, "unit4": 40, "unit5": 30, "unit6": 80, "field": 500, "standard": 400, "tower": 600, "hero": 100}
-const KIND_ENTITY := {1: "theban_runner", 2: "theban_shieldwall", 3: "theban_brute", 4: "theban_sower", 5: "theban_bone_slinger", 6: "theban_war_drum_carrier"}
-const KIND_RADIUS := {1: 0.4, 2: 0.55, 3: 0.8, 4: 0.4, 5: 0.4, 6: 0.5}
+const MAX_HP := {"unit1": 40, "unit2": 200, "unit3": 400, "unit4": 40, "unit5": 30, "unit6": 80, "unit7": 60, "field": 500, "standard": 400, "tower": 600, "hero": 100}
+const KIND_ENTITY := {1: "theban_runner", 2: "theban_shieldwall", 3: "theban_brute", 4: "theban_sower", 5: "theban_bone_slinger", 6: "theban_war_drum_carrier", 7: "theban_sower"}
+const KIND_RADIUS := {1: 0.4, 2: 0.55, 3: 0.8, 4: 0.4, 5: 0.4, 6: 0.5, 7: 0.45}
 const OWN_COLOR := Color(0.62, 0.35, 0.85)
 const ENEMY_COLOR := Color(0.85, 0.15, 0.12)
 const BUILD_COST := 90
@@ -531,6 +531,9 @@ func _update_trade_marks(w: Dictionary) -> void:
 				(_trade_marks[key] as Node3D).visible = int(o[5]) == 0
 			3:
 				_trade_mark(key, Color(1.0, 0.95, 0.5) if int(o[5]) == 1 else Color(0.55, 0.55, 0.6), 1.0, 0.8, at)
+	var port = w.get("port", null)
+	if port is Dictionary:  # the neutral port: a blue pillar Thebes traders walk to
+		_trade_mark("port", Color(0.3, 0.6, 1.0), 2.2, 4.0, Vector2(float(port.get("x", 0)), float(port.get("y", 0))))
 	for r in w.get("shrines", []):
 		_trade_mark("shrine%d" % int(r[0]), Color(0.5, 1.0, 0.5) if int(r[4]) == 0 else Color(0.5, 0.5, 0.5), 0.9, 3.0, Vector2(float(r[1]), float(r[2])))
 
@@ -1130,6 +1133,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_4: sow(4)
 			KEY_5: sow(5)
 			KEY_6: sow(6)
+			KEY_7: sow(7)
 			KEY_G: send_to_shop()
 
 # ---- shop -------------------------------------------------------------------------------
@@ -1182,7 +1186,7 @@ func sow(kind: int) -> void:
 	var f := active_field()
 	if f.is_empty() or net == null or f.get("building", false):
 		return
-	var cost: int = {1: 15, 2: 30, 3: 60, 4: 12, 5: 40, 6: 70}[kind]
+	var cost: int = {1: 15, 2: 30, 3: 60, 4: 12, 5: 40, 6: 70, 7: 25}[kind]
 	if int(me().get("bronze", 0)) < cost:
 		hud.toast("Not enough Bronze")
 		return

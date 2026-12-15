@@ -129,6 +129,8 @@ struct Event {
         MineChanged,      // a = node id, b = new owner Faction (0 = nobody), pos
         ShrineTaken,      // a = shrine id, b = player, value = Drachma paid
         Bought,           // a = item id (trade.h Item), b = player, value = new level
+        PortSale,         // a = trader unit id, value = Bronze paid (pos = the port)
+        GoodsSold,        // a = buyer (0 shop, else Trader id), b = player, value = Drachma paid
         ShopLooted,       // b = player, value = Drachma taken
         WarCry,           // a hero shouted: pos, value = units stunned
         GodPower,         // a = Power id, b = the Gods' player, pos = where (targeted powers), value = units hit or beasts summoned
@@ -202,6 +204,7 @@ struct Unit {
     float stun = 0;            // seconds left stunned by a war cry: no moving, no attacking
     float shield_broken = 0;   // shieldwall: seconds left with the shield knocked aside by a bash
     bool moving = false;
+    int cargo = 0;             // goods a Trader carries
 };
 
 struct Hero {
@@ -257,6 +260,7 @@ struct Player {
     double bronze = 0;
     double devotion = 0;                // the Gods' purse (gods.h)
     double spent = 0;                   // paid across the merchants' counter: earns the standing discount
+    int goods = 0;                      // monster materials the Spartan carries
     double drachma = 0;                 // Spartan money (shrines, kills), spent at the shop
     uint8_t upgrades[kItemSlots] = {};  // levels bought, indexed by Item
     uint32_t hero = 0;  // Spartan players
@@ -341,6 +345,8 @@ public:
     // Test hook: hurts a hero as an enemy would (respawn protection and the diminishing reward apply).
     void damage_hero_for_tests(uint32_t hero_id, int amount);
     // Puts a unit on the map without going through a tooth field (tests only).
+    void give_goods_for_tests(uint8_t player, int n) { if (player < players_.size()) players_[player].goods = n; }
+    bool hit_beast_for_tests(uint32_t id, int damage, uint8_t attacker) { return hit_beast(id, damage, attacker); }
     uint32_t spawn_unit_for_tests(uint8_t owner, UnitKind kind, Vec2 pos);
     // Live plus queued units of a Theban player, and the cap Sow enforces.
     size_t population(uint8_t player) const;
@@ -368,6 +374,8 @@ public:
     bool drummed(uint32_t unit_id) const;  // inside a living drummer's aura (own side)
     const std::map<uint32_t, Shrine>& shrines() const { return shrines_; }
     const Shop& shop() const { return shop_; }
+    const Port& port() const { return port_; }
+    int goods(uint8_t player) const { return player < players_.size() ? players_[player].goods : 0; }
     bool shop_open() const;
     // ---- the Gods
     bool has_gods() const;
@@ -402,6 +410,7 @@ private:
     void plant_standard(Hero& h);
     void use_portal(Hero& h);
     void init_trade();
+    void tick_trader(Unit& u);
     void init_objectives();
     // ---- the Gods (gods.h, game/src/gods.cpp)
     void tick_gods(float dt);
@@ -451,6 +460,7 @@ private:
     int riddle_next_ = 1;
     float riddle_time_ = 0, riddle_cooldown_ = 0;
     Shop shop_;
+    Port port_;
     std::vector<Event> events_;
     std::vector<BashRam> bashes_;
     int kleos_[5] = {0, 0, 0, 0, 0};

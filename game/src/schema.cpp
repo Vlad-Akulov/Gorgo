@@ -156,6 +156,7 @@ gorgo::net::Schema make_schema() {
     s.add(kTypeShrine, kNodeStateSize, 0.2);
     s.add(kTypeObjective, kNodeStateSize, 0.2);
     s.add(kTypeGodFx, kNodeStateSize, 0.2);
+    s.add(kTypePort, kNodeStateSize, 0.2);
     s.add(kTypeShop, kNodeStateSize, 0.2);
     s.add(kTypePlayer, kPlayerStateSize, 3.0);
     s.add(kTypeMatch, kMatchStateSize, 3.0);

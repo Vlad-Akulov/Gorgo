@@ -66,6 +66,8 @@ const char* event_name(Event::Type t) {
         case Event::Type::WarCry: return "war_cry";
         case Event::Type::GodPower: return "god_power";
         case Event::Type::Bought: return "bought";
+        case Event::Type::PortSale: return "port_sale";
+        case Event::Type::GoodsSold: return "goods_sold";
         case Event::Type::ShopLooted: return "shop_looted";
     }
     return "unknown";
@@ -104,7 +106,7 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
             const uint32_t packed = uint32_t(m.reserved[0]) | uint32_t(m.reserved[1]) << 8 | uint32_t(m.reserved[2]) << 16 | uint32_t(m.reserved[3]) << 24;
             s += ",\"lv\":[";
             for (int id = 1; id <= 9; ++id) put(s, "%s%u", id > 1 ? "," : "", unsigned((packed >> (3 * (id - 1))) & 7));
-            put(s, "],\"standing\":%u", unsigned(m.reserved[4]));
+            put(s, "],\"standing\":%u,\"goods\":%u", unsigned(m.reserved[4]), unsigned(packed >> 27));
         } else if (!gods) put(s, ",\"standing\":%u,\"shield_drill\":%u,\"brute_drill\":%u,\"march_lvl\":%u,\"plates_lvl\":%u", unsigned(m.standards), unsigned(m.reserved[4] & 1), unsigned((m.reserved[4] >> 1) & 1), unsigned((m.reserved[4] >> 2) & 3), unsigned((m.reserved[4] >> 4) & 3));
         if (gods) {  // `bronze` carried Devotion; reserved[0..4] power cooldowns (seconds) for powers 1..5, `standards` the sixth
             put(s, ",\"devotion\":%u,\"cd\":[%u,%u,%u,%u,%u,%u]", m.bronze, unsigned(m.reserved[0]), unsigned(m.reserved[1]), unsigned(m.reserved[2]), unsigned(m.reserved[3]),
@@ -112,6 +114,7 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
         }
         s += "}";
     }
+    if (w.port) put(s, ",\"port\":{\"x\":%s,\"y\":%s}", metres(w.port->x_cm).c_str(), metres(w.port->y_cm).c_str());
     if (w.godfx) put(s, ",\"curses\":{\"lame\":%s,\"harvest\":%s,\"market\":%u,\"stillness\":%u}", fnum(double(w.godfx->x_cm) / 100.0).c_str(), fnum(double(w.godfx->y_cm) / 100.0).c_str(),
                          unsigned(w.godfx->owner), unsigned(w.godfx->progress));
     if (w.match) {
@@ -292,6 +295,7 @@ std::optional<Command> parse_command(const Json& j) {
     else if (ty == "build") c.type = Command::Type::Build;
     else if (ty == "buy") c.type = Command::Type::Buy;
     else if (ty == "loot") c.type = Command::Type::Loot;
+    else if (ty == "sell") c.type = Command::Type::Sell;
     else if (ty == "power") c.type = Command::Type::Power;
     else return std::nullopt;
 
@@ -301,6 +305,15 @@ std::optional<Command> parse_command(const Json& j) {
         if (!id) return std::nullopt;
         c.building = uint32_t(*id);
         if (auto x = num_in(j, "x"), y = num_in(j, "y"); x && y) c.target = {float(*x), float(*y)};
+        return c;
+    }
+    if (c.type == Command::Type::Sell) {  // {"type":"sell"}: all goods to the shop; {"type":"sell","target":unit_id}: to that Trader
+        c.building = 0;
+        if (j.find("target")) {
+            auto tgt = int_in(j, "target", 1, 0xFFFFFFFFLL);
+            if (!tgt) return std::nullopt;
+            c.building = uint32_t(*tgt);
+        }
         return c;
     }
     if (c.type == Command::Type::Buy) {  // {"type":"buy","item":id}: at the shop (trade.h Item)

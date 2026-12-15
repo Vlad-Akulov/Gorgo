@@ -42,6 +42,7 @@ int Sim::upgrade_level(uint8_t player, Item item) const {
 }
 
 bool Sim::unit_unlocked(uint8_t player, UnitKind kind) const {
+    if (kind == UnitKind::Trader) return true;
     if (kind != UnitKind::Shieldwall && kind != UnitKind::Brute && kind != UnitKind::Slinger && kind != UnitKind::Drummer) return true;
     if (!in_buildup()) return true;
     if (kind == UnitKind::Slinger || kind == UnitKind::Drummer) return false;  // the new troops arrive when the build-up ends (guess)
@@ -93,6 +94,8 @@ void Sim::init_trade() {
         sh.pos = map_->nearest_walkable(s);
         shrines_[sh.id] = sh;
     }
+    port_.id = new_id();
+    port_.pos = map_->nearest_walkable(t.has_port_spot ? t.port_spot : Vec2{0.1f * map_->world_width(), 0.42f * map_->world_height()});
     shop_.id = new_id();
     if (t.has_shop_spot) {
         shop_.pos = map_->nearest_walkable(t.shop_spot);
@@ -164,6 +167,37 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
         return CommandResult::Ok;
     }
 
+    if (c.type == Command::Type::Sell) {  // {building = 0: the shop, else a Trader's unit id}
+        if (p.faction != Faction::Sparta) return CommandResult::NotAllowed;
+        const Hero* h = hero_of(player_index);
+        if (!h || !h->alive || in_maze(h->pos) || p.goods <= 0) return CommandResult::Invalid;
+        if (c.building == 0) {
+            if (!present) return CommandResult::OutOfReach;
+            if (shop_.closed > 0) return CommandResult::ShopClosed;
+            const int pay = p.goods * t.shop_goods_drachma;
+            p.goods = 0;
+            p.drachma += spartan_income(player_index, pay);
+            gods_share(pay);
+            emit({Event::Type::GoodsSold, 0, player_index, shop_.pos, {}, pay});
+            return CommandResult::Ok;
+        }
+        auto it = units_.find(c.building);
+        if (it == units_.end() || it->second.kind != UnitKind::Trader || it->second.hp <= 0) return CommandResult::Invalid;
+        Unit& tr = it->second;
+        if (distance(tr.pos, h->pos) > t.trader_reach) return CommandResult::OutOfReach;
+        Player& buyer = players_[tr.owner];
+        int n = std::min({p.goods, t.trader_cargo_cap - tr.cargo, int(buyer.bronze) / std::max(1, t.trader_buy_bronze)});
+        if (n <= 0) return tr.cargo >= t.trader_cargo_cap ? CommandResult::Invalid : CommandResult::CannotAfford;
+        buyer.bronze -= double(n * t.trader_buy_bronze);
+        p.goods -= n;
+        tr.cargo += n;
+        const int pay = n * t.trader_goods_drachma;
+        p.drachma += spartan_income(player_index, pay);
+        gods_share(pay);
+        emit({Event::Type::GoodsSold, tr.id, player_index, tr.pos, {}, pay});
+        return CommandResult::Ok;
+    }
+
     const ItemInfo* item = item_info(c.building);
     if (!item || item->buyer != p.faction) return CommandResult::Invalid;
     if (!present) return CommandResult::OutOfReach;
@@ -185,6 +219,30 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
     }
     emit({Event::Type::Bought, uint32_t(item->id), player_index, shop_.pos, {}, level});
     return CommandResult::Ok;
+}
+
+}  // namespace gorgo::game
+
+namespace gorgo::game {
+
+// A Trader never fights. Loaded and idle it walks to the neutral port and sells there; empty near the port it
+// walks home. (Orders from the player still win: this only acts on an idle trader.)
+void Sim::tick_trader(Unit& u) {
+    if (u.order != Unit::Order::Idle || !port_.exists()) return;
+    const TradeConfig& t = config_.trade;
+    if (u.cargo > 0) {
+        if (distance(u.pos, port_.pos) <= t.port_reach) {
+            const int pay = u.cargo * t.port_bronze;
+            players_[u.owner].bronze += double(pay);
+            port_.sold += u.cargo;
+            u.cargo = 0;
+            emit({Event::Type::PortSale, u.id, u.owner, port_.pos, {}, pay});
+        } else {
+            u.order = Unit::Order::Move, u.goal = port_.pos, u.path.clear(), u.repath_in = 0;
+        }
+    } else if (distance(u.pos, port_.pos) <= t.port_reach + 8.0f) {
+        u.order = Unit::Order::Move, u.goal = map_->nearest_walkable(map_->start("thebes") + Vec2{0, 8.0f}), u.path.clear(), u.repath_in = 0;
+    }
 }
 
 }  // namespace gorgo::game

@@ -256,7 +256,7 @@ void GameServer::publish() {
         s.heading = uint8_t(int(std::lround((u.heading < 0 ? u.heading + 6.2831853f : u.heading) * (255.0f / 6.2831853f))) & 0xFF);
         s.kind = uint8_t(u.kind);
         s.faction = uint8_t(Faction::Thebes);
-        s.flags = (u.hurt > 0 ? kFlagHurt : 0) | (u.moving ? kFlagMoving : 0) | (u.order == Unit::Order::Attack && u.cooldown > 0 ? kFlagAttacking : 0);
+        s.flags = (u.hurt > 0 ? kFlagHurt : 0) | (u.moving ? kFlagMoving : 0) | (u.cargo > 0 ? kFlagLoaded : 0) | (u.order == Unit::Order::Attack && u.cooldown > 0 ? kFlagAttacking : 0);
         s.order = uint8_t(u.order);
         s.owner = u.owner;
         s.pack(out);
@@ -355,6 +355,12 @@ void GameServer::publish() {
         s.pack(out);
         upsert(st.id, kTypeObjective, buf, kNodeStateSize, st.pos, 0, Faction::None);
     }
+    if (sim_->port().exists()) {
+        NodeState s;
+        s.x_cm = to_cm(sim_->port().pos.x), s.y_cm = to_cm(sim_->port().pos.y);
+        s.pack(out);
+        upsert(sim_->port().id, kTypePort, buf, kNodeStateSize, sim_->port().pos, 0, Faction::None);
+    }
     if (sim_->shop().exists()) {
         const Shop& sp = sim_->shop();
         NodeState s;
@@ -418,6 +424,7 @@ void GameServer::publish() {
             // Levels of items 1..9, 3 bits each, little endian across reserved[0..3]; reserved[4] = the merchants' discount percent.
             uint32_t packed = 0;
             for (int id = 1; id <= 9; ++id) packed |= uint32_t(std::min<int>(p->upgrades[size_t(id)], 7)) << (3 * (id - 1));
+            packed |= uint32_t(std::clamp(p->goods, 0, 31)) << 27;  // 5 bits left over: the goods carried
             for (int b = 0; b < 4; ++b) s.reserved[b] = uint8_t(packed >> (8 * b));
             s.reserved[4] = uint8_t(sim_->standing_pct(i));
         } else {
@@ -461,7 +468,7 @@ bool GameServer::interested(uint16_t client, const net::EntityInfo& e) const {
     const Peer& peer = peers_[client];
     if (peer.player == kNone || e.tag >= vis_.size()) return false;
     const Vis& v = vis_[e.tag];
-    if (v.type == kTypeMatch || v.type == kTypeNode || v.type == kTypeShrine || v.type == kTypeShop || v.type == kTypeObjective || v.type == kTypeGodFx) return true;
+    if (v.type == kTypeMatch || v.type == kTypeNode || v.type == kTypeShrine || v.type == kTypeShop || v.type == kTypePort || v.type == kTypeObjective || v.type == kTypeGodFx) return true;
     if (v.type == kTypePlayer) return v.owner == peer.player;
     const Faction mine = sim_->player(peer.player)->faction;
     if (mine == Faction::Gods) return true;  // the gods see everything

@@ -10,6 +10,7 @@ const SOW := [
 	{"kind": 4, "name": "Worker", "cost": 12, "key": "4"},
 	{"kind": 5, "name": "Slinger", "cost": 40, "key": "5"},
 	{"kind": 6, "name": "Drummer", "cost": 70, "key": "6"},
+	{"kind": 7, "name": "Trader", "cost": 25, "key": "7"},
 ]
 
 var view
