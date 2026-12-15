@@ -147,3 +147,21 @@ sets what one intruder shot does (default 30, a javelin; the first harness used
 
 At 6 damage the Argo can win most fights except a swarm; at 30 any intruder who
 walks at it wins. Swarm wipes the Argo at either setting.
+
+## Re-run on main 434a6ce (PRs 46, 48, 49: pocket balance, move-order fix, javelin 33)
+
+Prototype 0 (3 seeds, 216 matches): Sparta 53% / Thebes 41% (was 51 / 43).
+Stalls: 22% of matches have a 90 s stretch with no hit or kill (was 24%).
+Unit-seconds stuck with a move order fell from 708 to 308. Peak units alive 160.
+Baseline Sparta now beats baseline Thebes 50% (was 0%). No strategy is
+flagged dominant; no mechanic is unreached.
+
+Minotaur: the idle and group "dominant" findings are gone. Sprinter reaches
+the chamber 83% at level 0 and 48% at level 5; sneaker 77% to 12%, so
+escalation now punishes the quiet approach hardest. 6 of 240 entrances sit
+deeper than `patrol_max_depth`.
+
+Pocket (40 seeds, damage 30, Argo win / wiped / expired % over active Argo
+strategies): sprint 42/41/17 (was 0/100/0), camp 47/19/34, snipe 69/5/26,
+cover-hug 48/35/18, in-out 73/0/27, swarm 0/100/0, still 57/0/43, loiter
+70/0/30. Only the swarm is still decided.
