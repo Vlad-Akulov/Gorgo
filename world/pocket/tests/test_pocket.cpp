@@ -93,11 +93,11 @@ static void test_submit_rules() {
 static void test_moves_and_ap() {
     Config c = base_cfg();
     Pocket p = make(c, open_ground(), {{32, 32}});
-    std::array<Order, 1> far{{{OrderKind::kMove, 32 + 7, 32, 0}}};   // 7 cells > 6 AP
+    std::array<Order, 1> far{{{OrderKind::kMove, 32 + 7, 32, 0}}};   // 7 cells > 6 AP: goes as far as it can
     CHECK(p.submit(0, far) == Submit::kOk);
     run_until(p, Phase::kArgoTurn);
     for (int i = 0; i < 90; ++i) p.step({});
-    CHECK(p.units()[0].cx == 32 && p.units()[0].ap == c.ap_per_turn);  // impossible order costs nothing
+    CHECK(p.units()[0].cx == 38 && p.units()[0].ap == 0);             // 6 cells, then out of AP
 
     std::array<Order, 2> two{{{OrderKind::kMove, 32 + 4, 32, 0}, {OrderKind::kMove, 32 + 4, 32 + 2, 0}}};
     p = make(c, open_ground(), {{32, 32}});

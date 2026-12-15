@@ -41,6 +41,14 @@ struct Config {
     int32_t max_damage_per_target_per_round = 50;
     uint32_t intruder_speed_pct_during_turn = 60;
     int16_t unit_hp = 100;
+    // Cover (low walls, rubble): applies to both sides equally.
+    uint32_t cover_hit_penalty_pct = 25;   // off the hit chance of anything shooting at a unit in cover
+    uint32_t cover_damage_cut_pct = 25;    // off damage_unit() amounts for an Argo unit in cover
+    // Overwatch: spend AP to watch; the first mover that comes into sight gets one reaction shot.
+    uint8_t overwatch_ap = 2;
+    uint32_t overwatch_arm_ticks = 5;
+    uint32_t overwatch_delay_ticks = 6;    // 0.3 s between trigger and shot: a chance to duck out
+    uint32_t overwatch_hit_pct = 50;
 };
 
 enum class Phase : uint8_t { kOpen = 0, kArgoTurn = 1 };
@@ -60,7 +68,7 @@ struct Intruder {
     int32_t x_cm = 0, y_cm = 0;  // world position
 };
 
-enum class OrderKind : uint8_t { kMove = 0, kAttack = 1 };
+enum class OrderKind : uint8_t { kMove = 0, kAttack = 1, kOverwatch = 2 };
 struct Order {
     OrderKind kind = OrderKind::kMove;
     uint8_t cx = 0, cy = 0;   // kMove: destination cell
@@ -75,6 +83,7 @@ struct Hit {
     uint16_t target = 0;
     int32_t damage = 0;      // after the per-round cap; may be 0 when capped
     bool capped = false;
+    bool overwatch = false;
 };
 
 struct StepEvents {
@@ -97,7 +106,8 @@ public:
     // disc are always blocked. `start` gives each unit's cell (1..kMaxUnits).
     static std::optional<Pocket> open(const Config& cfg, uint64_t seed, uint64_t opened_tick,
                                       std::vector<uint8_t> blocked,
-                                      std::span<const std::pair<uint8_t, uint8_t>> start);
+                                      std::span<const std::pair<uint8_t, uint8_t>> start,
+                                      std::vector<uint8_t> cover = {});
 
     // Queue orders for a unit (replaces its queue). Allowed any time while open;
     // they start running when the next Argo turn begins.
@@ -106,7 +116,7 @@ public:
     // Advance one tick with every intruder currently anywhere in the world.
     StepEvents step(std::span<const Intruder> intruders);
 
-    // The server reports damage the real-time side did to an Argo unit.
+    // The server reports damage the real-time side did to an Argo unit (cover cuts it).
     void damage_unit(unsigned unit, int32_t amount);
     // Mission objective reached.
     void complete();
@@ -121,6 +131,8 @@ public:
     std::span<const Unit> units() const { return units_; }
     bool inside(int32_t x_cm, int32_t y_cm) const;
     bool walkable(int cx, int cy) const;
+    bool covered(int cx, int cy) const;      // low cover: no effect on movement or sight
+    bool unit_armed(unsigned unit) const { return unit < exec_.size() && exec_[unit].armed; }
     std::optional<std::pair<int, int>> cell_of(int32_t x_cm, int32_t y_cm) const;
     uint64_t state_hash() const;
     const Config& config() const { return cfg_; }
@@ -129,13 +141,15 @@ public:
 private:
     Pocket() = default;
     void run_turn_tick(std::span<const Intruder> intruders, StepEvents& ev);
+    void resolve_shot(size_t unit, const Intruder& t, uint32_t hit_pct, bool overwatch, StepEvents& ev);
+    void run_overwatch(std::span<const Intruder> intruders, StepEvents& ev);
     bool line_of_sight(int ax, int ay, int bx, int by) const;
     std::vector<uint16_t> find_path(int sx, int sy, int dx, int dy, int self) const;  // cell indices, excludes start
 
     Config cfg_;
     uint64_t seed_ = 0, opened_ = 0, tick_ = 0;
     Status status_ = Status::kOpen;
-    std::vector<uint8_t> blocked_;
+    std::vector<uint8_t> blocked_, cover_;
     std::vector<Unit> units_;
     struct Exec {
         std::vector<Order> pending;  // submitted, starts at the next Argo turn
@@ -144,10 +158,15 @@ private:
         std::vector<uint16_t> path;  // remaining cell indices
         uint32_t timer = 0;          // ticks until the current action finishes a step
         bool attacking = false;
+        bool arming = false;
         uint16_t attack_target = 0;
+        bool armed = false;          // overwatch ready
+        uint32_t ow_timer = 0;       // ticks until a triggered reaction shot lands
+        uint16_t ow_target = 0;
     };
     std::vector<Exec> exec_;
     std::vector<uint16_t> inside_ids_;                     // sorted
+    std::vector<std::pair<uint16_t, uint16_t>> last_cell_; // intruder id -> grid cell last tick, sorted
     std::vector<std::pair<uint16_t, int32_t>> dealt_;      // (target, damage this round), sorted by target
     uint64_t dealt_round_ = 0;
 };
