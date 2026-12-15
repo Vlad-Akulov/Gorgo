@@ -91,6 +91,21 @@ def line4(x0, y0, x1, y1):
     return pts
 
 
+def nearest_on_polygon(poly_m, pt):
+    """Closest point (rounded to 0.1 m) of the closed polygon `poly_m` to `pt`."""
+    best = None
+    for k in range(len(poly_m)):
+        ax, ay = poly_m[k]
+        bx, by = poly_m[(k + 1) % len(poly_m)]
+        dx, dy = bx - ax, by - ay
+        t = max(0.0, min(1.0, ((pt[0] - ax) * dx + (pt[1] - ay) * dy) / (dx * dx + dy * dy)))
+        q = (round(ax + t * dx, 1), round(ay + t * dy, 1))
+        d = math.hypot(q[0] - pt[0], q[1] - pt[1])
+        if best is None or d < best[0]:
+            best = (d, q)
+    return best[1]
+
+
 class Gen:
     def __init__(self, seed):
         self.seed = seed
@@ -231,6 +246,7 @@ class Gen:
             a = 2 * math.pi * k / nv + self.jit("wa%d" % k, 0.04)
             r = WALL_R * (1 + 0.16 * (fbm(math.cos(a) * 1.7 + 5, math.sin(a) * 1.7 + 5, S + 61) * 2 - 1)) + self.jit("wr%d" % k, 0.5)
             poly.append((tx + r * math.cos(a), ty + r * math.sin(a)))
+        poly_m = [(round(px * TILE_M, 1), round(py * TILE_M, 1)) for px, py in poly]
         wall = []
         pts = [(int(round(px)), int(round(py))) for px, py in poly]
         for k in range(nv):
@@ -247,11 +263,18 @@ class Gen:
                              ("trojan", "Trojan Gate", a2)):
             # the wall point nearest to the ray at angle a
             gx, gy = min(wall, key=lambda p: (abs(((math.atan2(p[1] + .5 - ty, p[0] + .5 - tx) - a + math.pi) % (2 * math.pi)) - math.pi), p))
+            # the gate sits exactly ON the wall polygon: project the wall tile's centre onto the
+            # nearest polygon edge (the polygon as stored, in metres at 0.1 m); the tile that
+            # contains that point is the gate tile.
+            pos = nearest_on_polygon(poly_m, ((gx + .5) * TILE_M, (gy + .5) * TILE_M))
+            gx, gy = int(pos[0] // TILE_M), int(pos[1] // TILE_M)
             cells = [p for p in wall if math.hypot(p[0] - gx, p[1] - gy) <= 1.6]
+            if (gx, gy) not in cells:
+                cells.append((gx, gy))
             cells.sort()
             ox = tx + (math.hypot(gx + .5 - tx, gy + .5 - ty) + 2.6) * math.cos(a)
             oy = ty + (math.hypot(gx + .5 - tx, gy + .5 - ty) + 2.6) * math.sin(a)
-            gates.append(dict(id=gid, name=name, cells=cells, centre=(gx, gy), approach=(int(ox), int(oy)), angle=a))
+            gates.append(dict(id=gid, name=name, cells=cells, centre=(gx, gy), approach=(int(ox), int(oy)), angle=a, pos_m=pos))
         for g in gates:
             for c in g["cells"]:
                 wallset.discard(c)
@@ -763,7 +786,7 @@ class Gen:
         tx, ty = self.tx, self.ty
         for g in self.gates:
             gx, gy = g["centre"]
-            sg.append(dict(id=g["id"], name=g["name"], position=tile_m((gx + .5, gy + .5)),
+            sg.append(dict(id=g["id"], name=g["name"], position=list(g["pos_m"]),
                            approach=tile_m((g["approach"][0] + .5, g["approach"][1] + .5)),
                            facing_deg=round(math.degrees(g["angle"]) % 360, 1), width_tiles=3,
                            tiles=[list(c) for c in g["cells"]]))

@@ -2,8 +2,11 @@ extends Node3D
 ## The Spartan's first-person view: draws the replicated world, sends hero input.
 
 const EYE_HEIGHT := 1.6
-const VM_SCALE := 1.3
-const VM_REST := Vector3(-0.10, -0.50, -0.60)  # arms model origin relative to the camera
+# First-person viewmodel: two models, animated apart (tools/assets/packs/viewmodel_fp.py is where these
+# offsets come from; it is built for a 78 degree vertical FOV, -Z forward).
+const SHIELD_REST := Vector3(-0.07, 0.02, -0.62)  # origin = centre of the aspis face
+const SPEAR_REST := Vector3(0.30, -0.19, -0.55)   # origin = the grip (fist)
+const PRIM_REST := Vector3(0.32, -0.3, -0.75)     # primitive javelin, only if the spear model is missing
 const MOUSE_SENS := 0.0025
 const FLAG_HURT := 1
 const FLAG_MOVING := 4
@@ -34,8 +37,10 @@ var _pitch := 0.0
 var _have_view := false
 var _eye := Vector3.ZERO
 var _recoil := 0.0
-var _vm_arms: Node3D          # the real first-person arms model, if it loaded
-var _vm_prim: Node3D          # primitive javelin, used only when the model is missing
+var _vm_shield: Node3D        # left hand and aspis (spartan_fp_shield), if it loaded
+var _vm_spear: Node3D         # right hand and spear (spartan_fp_spear) or the primitive javelin
+var _vm_spear_rest := SPEAR_REST
+var _vm_prim: Node3D          # primitive javelin, used only when the spear model is missing
 var _vm_throw := 0.0          # 1 at the moment of a throw, decays to 0
 var _vm_bash := 0.0           # 1 at the start of a bash lunge
 var _vm_bob := 0.0            # walk-cycle phase
@@ -110,40 +115,45 @@ func _build_world() -> void:
 
 	_viewmodel = Node3D.new()
 	_camera.add_child(_viewmodel)
-	_vm_prim = Node3D.new()
-	_viewmodel.add_child(_vm_prim)
-	var shaft := CylinderMesh.new()
-	shaft.top_radius = 0.012
-	shaft.bottom_radius = 0.016
-	shaft.height = 1.3
-	var js := FpsModels.part(shaft, Color(0.5, 0.36, 0.2), Vector3.ZERO)
-	js.rotation.x = PI / 2.0
-	_vm_prim.add_child(js)
-	var tip := CylinderMesh.new()
-	tip.top_radius = 0.0
-	tip.bottom_radius = 0.035
-	tip.height = 0.22
-	var jt := FpsModels.part(tip, Color(0.85, 0.7, 0.3), Vector3(0, 0, -0.74), 0.2)
-	jt.rotation.x = -PI / 2.0
-	_vm_prim.add_child(jt)
-	_viewmodel.position = Vector3(0.32, -0.3, -0.75)
-	_viewmodel.rotation_degrees = Vector3(2, 6, 0)
-	# The real arms (forearms holding spear and aspis, pointing -Z). Falls back to the javelin above.
-	_vm_arms = Models.instance("spartan_hero_fp_arms")
-	if _vm_arms != null:
-		_vm_prim.visible = false
-		_vm_arms.name = "Arms"
-		_vm_arms.scale = Vector3.ONE * VM_SCALE
-		_viewmodel.add_child(_vm_arms)
-		_viewmodel.position = VM_REST
-		_viewmodel.rotation_degrees = Vector3.ZERO
-		# draw over the world: never clipped by walls/trees the camera is next to
-		for mi in _vm_arms.find_children("*", "MeshInstance3D", true, false):
+	_vm_spear = Models.instance("spartan_fp_spear")
+	if _vm_spear != null:
+		_vm_spear.name = "Spear"
+		_vm_spear_rest = SPEAR_REST
+	else:
+		# primitive javelin stand-in
+		_vm_spear = Node3D.new()
+		_vm_spear.name = "SpearPrim"
+		_vm_prim = _vm_spear
+		var shaft := CylinderMesh.new()
+		shaft.top_radius = 0.012
+		shaft.bottom_radius = 0.016
+		shaft.height = 1.3
+		var js := FpsModels.part(shaft, Color(0.5, 0.36, 0.2), Vector3.ZERO)
+		js.rotation.x = PI / 2.0
+		_vm_spear.add_child(js)
+		var tip := CylinderMesh.new()
+		tip.top_radius = 0.0
+		tip.bottom_radius = 0.035
+		tip.height = 0.22
+		var jt := FpsModels.part(tip, Color(0.85, 0.7, 0.3), Vector3(0, 0, -0.74), 0.2)
+		jt.rotation.x = -PI / 2.0
+		_vm_spear.add_child(jt)
+		_vm_spear_rest = PRIM_REST
+	_viewmodel.add_child(_vm_spear)
+	_vm_shield = Models.instance("spartan_fp_shield")
+	if _vm_shield != null:
+		_vm_shield.name = "Shield"
+		_viewmodel.add_child(_vm_shield)
+	# draw without shadows: a viewmodel never needs to shadow the world it is held in
+	for n in [_vm_spear, _vm_shield]:
+		if n == null:
+			continue
+		for mi in (n as Node3D).find_children("*", "MeshInstance3D", true, false):
 			(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-## Procedural first-person animation: walk bob, turn sway, throw, bash lunge, jump drop. The arms
-## glb has no animation tracks, so all motion is transforms on the viewmodel root.
+## Procedural first-person animation: walk bob, turn sway, throw (spear), bash lunge and block sway
+## (shield), jump drop. The glbs have no animation tracks, so it is all transforms on the two nodes.
 func _animate_viewmodel(dt: float) -> void:
 	if _vm_dead:
 		_viewmodel.visible = false
@@ -181,15 +191,25 @@ func _animate_viewmodel(dt: float) -> void:
 			_vm_bob = PI * 0.5
 			walk = 1.0
 
-	var pos := VM_REST
-	var rot := Vector3.ZERO
-	# bob: figure of eight, scaled by speed
-	pos.x += sin(_vm_bob) * 0.012 * walk + _vm_sway.x
-	pos.y += absf(cos(_vm_bob)) * 0.016 * walk - 0.008 * walk + _vm_sway.y
-	rot.z += sin(_vm_bob) * 0.01 * walk
+	# Both pieces start from their rest offsets and are moved apart.
+	var sp := _vm_spear_rest   # spear (right hand)
+	var sh := SHIELD_REST      # shield (left hand)
+	var sp_rot := Vector3.ZERO
+	var sh_rot := Vector3.ZERO
+	# walk bob: figure of eight, the hands a half-step apart
+	sp.x += sin(_vm_bob) * 0.012 * walk + _vm_sway.x
+	sp.y += absf(cos(_vm_bob)) * 0.016 * walk - 0.008 * walk + _vm_sway.y
+	sp_rot.z += sin(_vm_bob) * 0.01 * walk
+	sh.x += sin(_vm_bob + PI) * 0.010 * walk + _vm_sway.x * 0.8
+	sh.y += absf(sin(_vm_bob)) * 0.014 * walk - 0.006 * walk + _vm_sway.y * 0.8
+	sh_rot.z += sin(_vm_bob + PI) * 0.012 * walk
 	# idle breathing
-	pos.y += sin(Time.get_ticks_msec() / 1000.0 * 1.6) * 0.003
-	# throw: draw back, then thrust forward and recover (t goes 1 -> 0)
+	var breath := sin(Time.get_ticks_msec() / 1000.0 * 1.6) * 0.003
+	sp.y += breath
+	sh.y += breath * 0.8
+	# block sway: the shield leans slightly into the direction of travel
+	sh_rot.y += _vm_sway.x * 1.2
+	# throw (spear): draw back, then thrust forward and recover (t goes 1 -> 0)
 	var t := _vm_throw
 	if t > 0.0:
 		var thrust := 0.0
@@ -197,23 +217,30 @@ func _animate_viewmodel(dt: float) -> void:
 			thrust = -(1.0 - t) / 0.3 * 0.12  # wind back first
 		else:
 			thrust = sin(t / 0.7 * PI) * 0.2  # then drive forward and return
-		pos.z -= thrust
-		pos.y += (0.05 if t > 0.7 else 0.07 * sin(t / 0.7 * PI))  # the arm rises into the throw
-		rot.x += (-0.12 if t > 0.7 else 0.16 * sin(t / 0.7 * PI))  # tip up as it is thrown
-	# bash: the shield (left) hand slams forward
+		sp.z -= thrust
+		sp.y += (0.05 if t > 0.7 else 0.07 * sin(t / 0.7 * PI))  # the arm rises into the throw
+		sp_rot.x += (-0.12 if t > 0.7 else 0.16 * sin(t / 0.7 * PI))  # tip up as it is thrown
+		sh.z += 0.02 * sin(clampf(1.0 - t, 0.0, 1.0) * PI)  # the off hand steadies
+	# bash (shield): slam the aspis forward and across
 	if _vm_bash > 0.0:
 		var b := sin(_vm_bash * PI)
-		pos.z -= b * 0.2
-		pos.x -= b * 0.14
-		pos.y += b * 0.04
-		rot.y += b * 0.3
-		rot.z -= b * 0.08
-	# airborne: arms trail slightly
+		sh.z -= b * 0.2
+		sh.x -= b * 0.03  # forward and a touch left: never across the crosshair
+		sh.y += b * 0.03
+		sh_rot.y -= b * 0.3
+		sh_rot.z += b * 0.08
+		sp.z += b * 0.04  # the spear hand pulls back a touch
+	# airborne: both trail slightly
 	if _vm_airborne:
-		pos.y -= 0.14
-		rot.x -= 0.08
-	_viewmodel.position = pos
-	_viewmodel.rotation = rot
+		sp.y -= 0.14
+		sh.y -= 0.14
+		sp_rot.x -= 0.08
+		sh_rot.x -= 0.08
+	_vm_spear.position = sp
+	_vm_spear.rotation = sp_rot
+	if _vm_shield != null:
+		_vm_shield.position = sh
+		_vm_shield.rotation = sh_rot
 
 
 func _load_map() -> void:

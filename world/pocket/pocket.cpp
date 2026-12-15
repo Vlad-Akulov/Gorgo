@@ -81,6 +81,8 @@ std::optional<Pocket> Pocket::open(const Config& cfg, uint64_t seed, uint64_t op
 
 bool Pocket::inside(int32_t x_cm, int32_t y_cm) const {
     int64_t dx = static_cast<int64_t>(x_cm) - cfg_.centre_x_cm, dy = static_cast<int64_t>(y_cm) - cfg_.centre_y_cm;
+    // Differences of two int32 can reach 2^32: reject far points before squaring, which would overflow int64.
+    if (dx > cfg_.radius_cm || dx < -static_cast<int64_t>(cfg_.radius_cm) || dy > cfg_.radius_cm || dy < -static_cast<int64_t>(cfg_.radius_cm)) return false;
     return dx * dx + dy * dy <= static_cast<int64_t>(cfg_.radius_cm) * cfg_.radius_cm;
 }
 
@@ -169,6 +171,11 @@ void Pocket::damage_unit(unsigned unit, int32_t amount) {
 
 void Pocket::complete() {
     if (status_ == Status::kOpen) status_ = Status::kWon;
+}
+
+bool Pocket::at_cap(uint16_t id) const {
+    auto it = std::lower_bound(dealt_.begin(), dealt_.end(), std::make_pair(id, int32_t(INT32_MIN)));
+    return it != dealt_.end() && it->first == id && it->second >= cfg_.max_damage_per_target_per_round;
 }
 
 void Pocket::resolve_shot(size_t i, const Intruder& t, uint32_t hit_pct, bool overwatch, StepEvents& ev) {
@@ -279,7 +286,7 @@ void Pocket::run_turn_tick(std::span<const Intruder> intruders, StepEvents& ev) 
                 break;
             }
             const Intruder* t = find(o.target);
-            if (t == nullptr || u.ap < cfg_.attack_ap || !inside(t->x_cm, t->y_cm)) continue;
+            if (t == nullptr || u.ap < cfg_.attack_ap || !inside(t->x_cm, t->y_cm) || at_cap(o.target)) continue;  // at the cap: the shot would be wasted, so it costs nothing
             auto c = cell_of(t->x_cm, t->y_cm);
             if (!c || std::max(std::abs(c->first - u.cx), std::abs(c->second - u.cy)) > cfg_.range_cells ||
                 !line_of_sight(u.cx, u.cy, c->first, c->second))
