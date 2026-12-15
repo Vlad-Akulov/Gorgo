@@ -6,9 +6,9 @@ extends RefCounted
 var stats: Dictionary = {}
 
 
-func build(m: MapData, assets_dir: String, scatter: MapScatter = null) -> Node3D:
+func build(m: MapData, assets_dir: String, scatter: MapScatter = null, water_roads: WaterRoads = null) -> Node3D:
 	var lib := PropLibrary.new(assets_dir)
-	var placements := PropPlacer.place(m, scatter)
+	var placements := PropPlacer.place(m, scatter, water_roads)
 	var by_entity := {}
 	for p in placements:
 		if not by_entity.has(p["entity"]):

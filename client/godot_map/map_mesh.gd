@@ -6,6 +6,37 @@ extends RefCounted
 ## so MapData.height_at() agrees with the mesh surface.
 
 ## Vertical exaggeration applied to metres of height (1.0 = true scale).
+## Sea floor is drawn below the water plane so the two surfaces are never
+## within depth-buffer precision of each other (they striped at distance when
+## the floor sat at 0 m and the plane at 0.5 m). Gameplay height_at() is untouched.
+const SHALLOW_FLOOR_M := -2.0
+const DEEP_FLOOR_M := -8.0
+
+
+static func _visual_tile_height(data: MapData, t: Vector2i) -> float:
+	var tt: Dictionary = data.terrain_type_at(t)
+	match tt.get("name", ""):
+		"deep_sea":
+			return DEEP_FLOOR_M
+		"shallow_sea", "water":
+			return SHALLOW_FLOOR_M
+	return data.tile_height(t)
+
+
+static func _visual_corner_height(data: MapData, cx: int, cy: int) -> float:
+	if data.heights.is_empty():
+		return 0.0
+	var s := 0.0
+	var n := 0
+	for dy in [-1, 0]:
+		for dx in [-1, 0]:
+			var t := Vector2i(cx + dx, cy + dy)
+			if data.in_bounds(t):
+				s += _visual_tile_height(data, t)
+				n += 1
+	return s / n if n > 0 else 0.0
+
+
 static func build_terrain(data: MapData, height_exaggeration: float = 1.0) -> ArrayMesh:
 	var w := data.width
 	var h := data.height
@@ -15,7 +46,7 @@ static func build_terrain(data: MapData, height_exaggeration: float = 1.0) -> Ar
 	ch.resize((w + 1) * (h + 1))
 	for cy in h + 1:
 		for cx in w + 1:
-			ch[cy * (w + 1) + cx] = data.corner_height(cx, cy) * height_exaggeration
+			ch[cy * (w + 1) + cx] = _visual_corner_height(data, cx, cy) * height_exaggeration
 	var color_by_id := {}
 	for tt in data.terrain_types:
 		color_by_id[tt["id"]] = tt["color"]

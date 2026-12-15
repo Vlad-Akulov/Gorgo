@@ -8,7 +8,8 @@ func _initialize() -> void:
 	var root := MapMesh.build_node(m)
 	var dir: String = args[0].get_base_dir()
 	var sc: MapScatter = MapScatter.load_dir(dir) if FileAccess.file_exists(dir.path_join("scatter.bin")) else null
-	root.add_child(PropsBuilder.new().build(m, repo.path_join("assets"), sc))
+	var wr: WaterRoads = WaterRoads.load_dir(dir, m) if FileAccess.file_exists(dir.path_join("roads_rivers.json")) else null
+	root.add_child(PropsBuilder.new().build(m, repo.path_join("assets"), sc, wr))
 	get_root().add_child(root)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55, -30, 0)
