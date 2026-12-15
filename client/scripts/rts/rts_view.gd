@@ -44,6 +44,8 @@ var model_cache := {}   # entity name -> Node3D (template) or null
 var _setup_done := false
 var _world := {}
 var _last_toast := ""
+var _focused_once := false
+var driver
 
 func _ready() -> void:
 	setup()
@@ -64,12 +66,14 @@ func setup(p_map_name: String = "") -> void:
 	e.background_color = Color(0.05, 0.05, 0.08)
 	e.ambient_light_color = Color(0.75, 0.78, 0.9)
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_energy = 0.7
+	e.ambient_light_energy = 0.5
+	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	e.tonemap_exposure = 0.8
 	env.environment = e
 	add_child(env)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55, -35, 0)
-	sun.light_energy = 1.1
+	sun.light_energy = 0.85
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 150.0
 	add_child(sun)
@@ -86,11 +90,19 @@ func setup(p_map_name: String = "") -> void:
 
 	_load_map(p_map_name if p_map_name != "" else "proto0")
 	_build_fog()
+	if net and net.has_meta("args") and net.get_meta("args").has("script-rts"):
+		driver = load("res://scripts/rts/rts_driver.gd").new()
+		driver.view = self
+		add_child(driver)
 
 	if net:
-		net.world_updated.connect(func(): _on_world(net.world))
+		net.world_updated.connect(func(): _on_world(net.render_world if "render_world" in net else net.world))
 		net.event_received.connect(_on_event)
 		net.welcome_received.connect(_on_welcome)
+		if net.has_signal("command_result"):
+			net.command_result.connect(_on_command_result)
+		if net.has_signal("status_changed"):
+			net.status_changed.connect(_on_status)
 		if "me_player" in net:
 			my_player = int(net.me_player)
 		if "map_name" in net and str(net.map_name) != map_name:
@@ -132,6 +144,7 @@ func _load_map(name: String) -> void:
 	if ResourceLoader.exists("res://scripts/map_view.gd"):
 		var script = load("res://scripts/map_view.gd")
 		map_view = script.new()
+		map_view.vegetation_scale = 0.55  # seen from above, full-size canopies would hide the units
 		add_child(map_view)
 		map_view.load_map(path)
 	else:
@@ -200,8 +213,8 @@ void fragment() {
 		float d = distance(wp.xz, circles[i].xy);
 		vis = max(vis, 1.0 - smoothstep(circles[i].z - 8.0, circles[i].z, d));
 	}
-	ALBEDO = vec3(0.02, 0.02, 0.06);
-	ALPHA = 0.62 * (1.0 - vis);
+	ALBEDO = vec3(0.01, 0.02, 0.08);
+	ALPHA = 0.72 * (1.0 - vis);
 }
 """
 
@@ -264,9 +277,9 @@ func _template(entity: String) -> Node3D:
 	return node
 
 func _make_model(entity: String, color: Color) -> Node3D:
-	var t := _template(entity)
-	if t:
-		return t.duplicate()
+	var m := Models.instance(entity)
+	if m:
+		return m
 	return _primitive(entity, color)
 
 func _mat(color: Color, emission := 0.0) -> StandardMaterial3D:
@@ -350,6 +363,22 @@ func _on_welcome(w) -> void:
 	if m != "" and m != map_name:
 		_load_map(m)
 
+func _on_command_result(r) -> void:
+	var res := str(r.get("result", "ok")) if r is Dictionary else "ok"
+	match res:
+		"cannot_afford": hud.toast("Not enough Bronze")
+		"queue_full": hud.toast("Queue is full")
+		"not_allowed", "invalid": hud.toast("The server refused that order")
+		"match_not_running": hud.toast("The match has not started")
+
+func _on_status(s) -> void:
+	if not (s is Dictionary):
+		return
+	if s.get("denied", null) != null:
+		hud.toast("Seat taken: someone else is playing Thebes")
+	elif not bool(s.get("connected", false)):
+		hud.toast("Connecting to the server...")
+
 func _on_world(w) -> void:
 	if not (w is Dictionary):
 		return
@@ -389,14 +418,36 @@ func _on_world(w) -> void:
 		if not seen.has(id):
 			_remove(id)
 	_update_fog()
+	if not _focused_once:
+		# start looking at our own base
+		for id in ents:
+			if ents[id].group == "field" and ents[id].own:
+				focus_on(Vector2(ents[id].target.x, ents[id].target.z + 14.0))
+				zoom = 36.0
+				_focused_once = true
+				break
 
 func _ensure(id: int, group: String, kind: int, entity: String, color: Color, own: bool) -> Dictionary:
 	if ents.has(id):
 		return ents[id]
 	var node := Node3D.new()
 	var model := _make_model(entity, color)
+	if group == "unit":
+		model.scale = Vector3.ONE * 1.3  # readable from the strategy camera
 	node.add_child(model)
 	add_child(node)
+	if group == "unit" or group == "field" or group == "standard" or group == "hero":
+		var disc := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		var dr := (float(KIND_RADIUS.get(kind, 0.5)) + 0.25) if group == "unit" else (3.1 if group == "field" else 1.3)
+		cyl.top_radius = dr
+		cyl.bottom_radius = dr
+		cyl.height = 0.05
+		disc.mesh = cyl
+		disc.material_override = _mat(color.darkened(0.15), 0.0)
+		disc.position.y = 0.04
+		disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.add_child(disc)
 	var ring := MeshInstance3D.new()
 	var torus := TorusMesh.new()
 	var r := 0.9 if group == "unit" else (3.4 if group == "field" else 1.6)
@@ -413,9 +464,7 @@ func _ensure(id: int, group: String, kind: int, entity: String, color: Color, ow
 	var bar := _make_bar(group)
 	node.add_child(bar)
 	var e := {"node": node, "model": model, "ring": ring, "bar": bar, "kind": kind, "group": group, "own": own,
-		"target": Vector3.ZERO, "heading": 0.0, "hp": 0, "max_hp": 1, "first": true, "progress": 0.0, "queued": 0, "dead": false, "radius": r}
-	if group == "unit" or group == "hero":
-		bar.visible = true
+		"target": Vector3.ZERO, "heading": 0.0, "hp": 0, "max_hp": 1, "first": true, "progress": 0.0, "queued": 0, "dead": false, "radius": r, "damaged": false}
 	ents[id] = e
 	return e
 
@@ -429,7 +478,7 @@ func _make_bar(group: String) -> Node3D:
 		"unit": h = 2.2
 	bar.position.y = h
 	var back := MeshInstance3D.new()
-	var q := QuadMesh.new(); q.size = Vector2(1.4, 0.16)
+	var q := QuadMesh.new(); q.size = Vector2(1.5, 0.2)
 	back.mesh = q
 	var bm := StandardMaterial3D.new()
 	bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -440,7 +489,7 @@ func _make_bar(group: String) -> Node3D:
 	back.material_override = bm
 	bar.add_child(back)
 	var fill := MeshInstance3D.new()
-	var q2 := QuadMesh.new(); q2.size = Vector2(1.36, 0.1)
+	var q2 := QuadMesh.new(); q2.size = Vector2(1.44, 0.14)
 	fill.mesh = q2
 	var fm := StandardMaterial3D.new()
 	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -468,10 +517,10 @@ func _set_state(e: Dictionary, pos: Vector3, heading: float, hp: int, max_hp: in
 	var frac := clampf(float(hp) / float(max_hp), 0.0, 1.0)
 	var fill: MeshInstance3D = e.bar.get_meta("fill")
 	fill.scale.x = maxf(frac, 0.001)
-	fill.position.x = -0.68 * (1.0 - frac)
+	fill.position.x = -0.72 * (1.0 - frac)
 	var mat: StandardMaterial3D = fill.material_override
 	mat.albedo_color = Color(0.3, 0.9, 0.3).lerp(Color(0.95, 0.2, 0.15), 1.0 - frac)
-	e.bar.visible = (e.group in ["unit", "hero"] or e.group == "field" or e.group == "standard") and frac < 0.999 or e.group == "unit"
+	e.damaged = frac < 0.999
 	if (flags & 1) != 0:
 		_flash(e)
 
@@ -568,7 +617,7 @@ func _process(dt: float) -> void:
 		return
 	_pan(dt)
 	_apply_camera()
-	var k := 1.0 - exp(-14.0 * dt)
+	var k := 1.0 - exp(-60.0 * dt)  # Net.render_world is already interpolated
 	for id in ents:
 		var e = ents[id]
 		var n: Node3D = e.node
@@ -576,6 +625,7 @@ func _process(dt: float) -> void:
 		if e.group == "unit" or e.group == "hero":
 			n.rotation.y = lerp_angle(n.rotation.y, _yaw_for(e.heading), 1.0 - exp(-12.0 * dt))
 		e.ring.visible = selected.has(id) or (e.group == "field" and selected_field == id)
+		e.bar.visible = e.damaged or selected.has(id)
 	if hud and hud.minimap:
 		hud.minimap.view = self
 
@@ -747,7 +797,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if ev is InputEventMouseButton:
 		var mb: InputEventMouseButton = ev
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
-			zoom = clampf(zoom * 0.9, 18.0, 140.0)
+			zoom = clampf(zoom * 0.9, 14.0, 140.0)
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
 			zoom = clampf(zoom * 1.1, 18.0, 140.0)
 		elif mb.button_index == MOUSE_BUTTON_LEFT:

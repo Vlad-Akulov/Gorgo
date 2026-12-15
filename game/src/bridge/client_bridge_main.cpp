@@ -2,6 +2,7 @@
 // game protocol to the server and JSON datagrams on loopback to Godot.
 // Protocol: docs/bridge.md.
 #include <chrono>
+#include <memory>
 #include <csignal>
 #include <cstdlib>
 #include <cstdio>
@@ -23,7 +24,7 @@ void on_signal(int) { g_stop = 1; }
 double seconds_since(Clock::time_point t0) { return std::chrono::duration<double>(Clock::now() - t0).count(); }
 
 void usage() {
-    std::fprintf(stderr, "usage: gorgo_client_bridge --server host:port [--faction sparta|thebes] [--listen-port 7101] [--godot-port 7102] [--name NAME]\n");
+    std::fprintf(stderr, "usage: gorgo_client_bridge --server host:port [--faction sparta|thebes] [--listen-port 7101] [--godot-port 7102] [--name NAME] [--maps-dir maps]\n");
 }
 }  // namespace
 
@@ -31,6 +32,7 @@ int main(int argc, char** argv) {
     std::string server = "127.0.0.1:7000", name = "player";
     Faction faction = Faction::Sparta;
     int listen_port = 7101, godot_port = 7102;
+    std::string maps_dir = "maps";
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
         auto next = [&]() -> const char* { return i + 1 < argc ? argv[++i] : (usage(), std::exit(2), nullptr); };
@@ -43,6 +45,7 @@ int main(int argc, char** argv) {
         } else if (a == "--listen-port") listen_port = std::atoi(next());
         else if (a == "--godot-port") godot_port = std::atoi(next());
         else if (a == "--name") name = next();
+        else if (a == "--maps-dir") maps_dir = next();
         else return usage(), 2;
     }
     auto server_addr = net::Address::parse(server);
@@ -70,6 +73,8 @@ int main(int argc, char** argv) {
         if (s.size() < 60000) local_sock->send(godot, {reinterpret_cast<const uint8_t*>(s.data()), s.size()});
     };
 
+    bool map_loaded = false, map_failed = false;
+    uint32_t last_pred_seq = ~0u;
     HeroInput last_input;
     bool have_input = false, was_connected = false, sent_welcome = false;
     double last_input_sent = 0, last_world = 0, last_status = -10;
@@ -110,6 +115,20 @@ int main(int argc, char** argv) {
             last_input_sent = now;
         }
 
+        // The hero is predicted locally, which needs the map the server named.
+        if (client.welcome() && !map_loaded && !map_failed) {
+            std::string error;
+            const std::string path = maps_dir + "/" + client.welcome()->map + ".json";
+            if (auto m = GameMap::load_file(path, &error)) {
+                client.set_map(std::make_shared<const GameMap>(std::move(*m)));
+                map_loaded = true;
+            } else {
+                std::fprintf(stderr, "bridge: cannot load %s (%s); hero prediction is off\n", path.c_str(), error.c_str());
+                map_failed = true;
+            }
+        }
+        if (!client.welcome()) map_loaded = map_failed = false;  // a new match may use another map
+
         // To Godot.
         const bool connected = client.connected() && client.welcome().has_value();
         if (client.welcome() && !sent_welcome) {
@@ -124,9 +143,12 @@ int main(int argc, char** argv) {
             last_status = now;
             sent_welcome = false;  // repeat the welcome with each status, so a Godot started later still gets it
         }
-        if (connected && client.world().tick != last_tick && now - last_world >= 1.0 / 60.0 - 0.001) {
-            send_text(bridge::world_json(client.world()));
+        const auto local = client.predicted_hero();
+        const uint32_t pred_seq = local ? local->seq : 0;
+        if (connected && (client.world().tick != last_tick || pred_seq != last_pred_seq) && now - last_world >= 1.0 / 60.0 - 0.001) {
+            send_text(bridge::world_json(client.world(), local));
             last_tick = client.world().tick;
+            last_pred_seq = pred_seq;
             last_world = now;
         }
         if (auto ev = client.take_events(); !ev.empty()) send_text(bridge::events_json(ev));

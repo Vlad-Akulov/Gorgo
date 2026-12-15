@@ -74,7 +74,7 @@ const char* result_name(CommandResult r) {
     return "invalid";
 }
 
-std::string world_json(const WorldView& w) {
+std::string world_json(const WorldView& w, const std::optional<PredictedHero>& local) {
     std::string s;
     s.reserve(4096);
     put(s, "{\"t\":\"world\",\"tick\":%u", w.tick);
@@ -122,7 +122,10 @@ std::string world_json(const WorldView& w) {
         first = false;
         put(s, "[%u,%s,%s]", n.id, metres(n.s.x_cm).c_str(), metres(n.s.y_cm).c_str());
     }
-    s += "]}";
+    s += "]";
+    if (local) put(s, ",\"local\":{\"x\":%s,\"y\":%s,\"z\":%s,\"seq\":%u,\"corr\":%s,\"alive\":%s}", fnum(double(local->pos.x)).c_str(), fnum(double(local->pos.y)).c_str(),
+                   fnum(double(local->z)).c_str(), local->seq, fnum(double(local->correction_m)).c_str(), local->alive ? "true" : "false");
+    s += "}";
     return s;
 }
 

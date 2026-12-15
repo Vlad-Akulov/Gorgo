@@ -229,10 +229,14 @@ void GameServer::publish() {
         s.hp = uint16_t(std::max(0, h.hp));
         s.rage = uint8_t(std::clamp(h.rage, 0, 255));
         s.flags = (h.hurt > 0 ? kFlagHurt : 0) | (h.alive ? 0 : kFlagDead) | (h.z > 0.05f ? kFlagAirborne : 0) | (length(h.vel) > 0.5f ? kFlagMoving : 0);
-        s.cooldown = uint8_t(std::clamp(int(h.javelin_cd / 0.55f * 255.0f), 0, 255));
+        s.cooldown = uint8_t(std::clamp(int(h.javelin_cd / kJavelinPeriod * 255.0f), 0, 255));
         s.owner = h.owner;
         s.vx_cms = int16_t(std::clamp(to_cm(h.vel.x), -32000, 32000));
         s.vy_cms = int16_t(std::clamp(to_cm(h.vel.y), -32000, 32000));
+        s.input_seq = uint16_t(h.applied_seq & 0xFFFF);
+        s.vz_cms = int16_t(std::clamp(to_cm(h.vz), -32000, 32000));
+        s.dash_ms = uint8_t(std::clamp(int(std::lround(std::max(0.0f, h.dash_left) * 1000.0f)), 0, 255));
+        s.bash_cd_cs = uint8_t(std::clamp(int(std::lround(std::max(0.0f, h.bash_cd) * 100.0f)), 0, 255));
         s.pack(out);
         upsert(id, kTypeHero, buf, kHeroStateSize, h.pos, h.owner, Faction::Sparta);
     }
