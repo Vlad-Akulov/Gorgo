@@ -1,15 +1,13 @@
 class_name LabyrinthBuilder
 extends RefCounted
-## Lays a LabyrinthGen maze out in 4 m cells using the labyrinth_* models from
+## Lays a FairLabyrinthGen maze out in 4 m cells using the labyrinth_* models from
 ## assets/manifest.json, one MultiMesh per model part. The result is its own
 ## layer node, placed under the Knossos region centre at y_offset (default -20 m).
 ##
 ## Usage: add_child(LabyrinthBuilder.new().build(lab, "<repo>/assets", LabyrinthBuilder.origin_from_map(map, map_json)))
 ##
-## Model orientation (measured from the glb bounds; the manifest role text lists the
-## arms mirrored, i.e. in Blender axes): in Godot space with the arms as imported,
-## wall_corner joins -X and -Z, wall_tee joins -X +X -Z, wall_end joins -X (stub
-## towards +X), wall / doorway / gate_bronze run along X. Grid y is Godot +Z.
+## Walls are 4 x 1 m segments (labyrinth_wall runs along X) laid on the cell edges; a pillar
+## caps every lattice vertex a wall touches. Grid y is Godot +Z.
 
 const CELL := 4.0
 const Y_OFFSET := -20.0
@@ -18,11 +16,6 @@ const N := 0
 const E := 1
 const S := 2
 const W := 3
-## Connections of each wall piece as imported.
-const BASE_CORNER := [N, W]
-const BASE_TEE := [N, E, W]
-const BASE_END := [W]
-const BASE_STRAIGHT := [E, W]
 const DIRS := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 
 var y_offset := Y_OFFSET
@@ -38,7 +31,7 @@ static func origin_from_map(m: MapData, map_json: Dictionary = {}) -> Vector2:
 	for r in m.regions:
 		if r["id"] == "knossos":
 			centre = r["center"]
-	var cells := LabyrinthGen.DEFAULT_SIZE
+	var cells := FairLabyrinthGen.SIZE
 	var cell_m := CELL
 	var lj: Dictionary = map_json.get("labyrinth", {})
 	if lj.has("size_cells"):
@@ -48,24 +41,41 @@ static func origin_from_map(m: MapData, map_json: Dictionary = {}) -> Vector2:
 	return centre - Vector2(cells, cells) * cell_m * 0.5
 
 
-func build(lab: LabyrinthGen, assets_dir: String, origin_m: Vector2) -> Node3D:
+func build(lab: FairLabyrinthGen, assets_dir: String, origin_m: Vector2) -> Node3D:
 	var lib := PropLibrary.new(assets_dir)
 	_placements.clear()
 	var node := Node3D.new()
 	node.name = "Labyrinth"
 	node.position = Vector3(origin_m.x, y_offset, origin_m.y)
-	if lab.size == 0:
-		stats = {"walls": 0, "floors": 0, "gates": 0, "altar": 0, "missing_models": lib.missing}
-		return node
-	_seed_base = ("0x" + lab.hash_hex().substr(0, 8)).hex_to_int()
-	var counts := {"walls": 0, "floors": 0, "gates": 0, "altar": 0, "shafts": 0, "dressing": 0}
-	var n := lab.size
+	_seed_base = ("0x" + lab.hash().substr(0, 8)).hex_to_int()
+	var counts := {"walls": 0, "floors": 0, "gates": 0, "altar": 0, "shafts": 0, "dressing": 0, "pillars": 0}
+	var n := FairLabyrinthGen.SIZE
+	var gates := FairLabyrinthGen.gate_cells()
+	var post := PackedByteArray()  # lattice vertices (n+1)^2 touched by a wall segment
+	post.resize((n + 1) * (n + 1))
+	# walls: one segment per closed cell edge (each interior edge once), plus the outer ring
 	for y in n:
 		for x in n:
-			if lab.is_floor(x, y):
-				_place_floor(lab, x, y, counts)
-			else:
-				_place_wall(lab, x, y, counts)
+			if y == 0 and Vector2i(x, y) != gates[0]:
+				_wall(x, y, N, counts, post)
+			if y == n - 1 and Vector2i(x, y) != gates[1]:
+				_wall(x, y, S, counts, post)
+			if x == 0:
+				_wall(x, y, W, counts, post)
+			if x == n - 1:
+				_wall(x, y, E, counts, post)
+			if x < n - 1 and not lab.passage(x, y, E):
+				_wall(x, y, E, counts, post)
+			if y < n - 1 and not lab.passage(x, y, S):
+				_wall(x, y, S, counts, post)
+	for vy in n + 1:
+		for vx in n + 1:
+			if post[vy * (n + 1) + vx]:
+				_add("labyrinth_pillar_cretan", Vector3(vx * CELL, 0, vy * CELL), _h(vx, vy, 9) * 0.001)
+				counts["pillars"] += 1
+	for y in n:
+		for x in n:
+			_place_floor(lab, x, y, counts)
 	_place_special(lab, counts)
 	for entity in _placements:
 		var parts := lib.parts(entity)
@@ -86,7 +96,7 @@ func build(lab: LabyrinthGen, assets_dir: String, origin_m: Vector2) -> Node3D:
 			node.add_child(mmi)
 	var altar := OmniLight3D.new()
 	altar.name = "AltarLight"
-	altar.position = _cell_pos(lab.centre.x, lab.centre.y, 4.5)
+	altar.position = _cell_pos(FairLabyrinthGen.CENTRE, FairLabyrinthGen.CENTRE, 4.5)
 	altar.light_color = Color(1.0, 0.7, 0.4)
 	altar.omni_range = 18.0
 	node.add_child(altar)
@@ -111,71 +121,53 @@ func _add(entity: String, pos: Vector3, yaw: float = 0.0) -> void:
 ## Deterministic hash of a cell and a salt, 0..2^31-1.
 func _h(x: int, y: int, salt: int) -> int:
 	var st := [(_seed_base ^ (x * 73856093) ^ (y * 19349663) ^ (salt * 83492791)) + salt]
-	LabyrinthGen.splitmix64(st)
-	return LabyrinthGen.splitmix64(st) & 0x7FFFFFFF
+	FairLabyrinthGen.splitmix64(st)
+	return FairLabyrinthGen.splitmix64(st) & 0x7FFFFFFF
 
 
-## Yaw (multiple of 90 degrees) turning a piece with imported connections `base` into `want`.
-static func yaw_for(base: Array, want: Array) -> float:
-	for k in 4:
-		var rot := {}
-		for d in base:
-			rot[(int(d) - k) & 3] = true
-		if rot.size() == want.size() and want.all(func(d): return rot.has(d)):
-			return k * PI * 0.5
-	return 0.0
-
-
-func _wall_mask(lab: LabyrinthGen, x: int, y: int) -> Array:
-	var out := []
-	for d in 4:
-		var p: Vector2i = Vector2i(x, y) + DIRS[d]
-		if lab.in_bounds(p.x, p.y) and not lab.is_floor(p.x, p.y):
-			out.append(d)
-	return out
-
-
-func _place_wall(lab: LabyrinthGen, x: int, y: int, counts: Dictionary) -> void:
-	var m := _wall_mask(lab, x, y)
-	var pos := _cell_pos(x, y)
-	var entity := ""
-	var base: Array = []
-	match m.size():
-		0:
-			entity = "labyrinth_pillar_cretan"
-		1:
-			entity = "labyrinth_wall_end"
-			base = BASE_END
-		2:
-			if (m.has(N) and m.has(S)) or (m.has(E) and m.has(W)):
-				base = BASE_STRAIGHT
-				var r := _h(x, y, 1) % 100
-				entity = "labyrinth_wall_cracked" if r < 8 else ("labyrinth_wall_murals" if r < 20 else "labyrinth_wall")
-			else:
-				entity = "labyrinth_wall_corner"
-				base = BASE_CORNER
-		3:
-			entity = "labyrinth_wall_tee"
-			base = BASE_TEE
+## A 4 m wall segment (the model is 4 x 1 m along X) on side d of cell (x, y);
+## marks its two end vertices for a pillar.
+func _wall(x: int, y: int, d: int, counts: Dictionary, post: PackedByteArray) -> void:
+	var n := FairLabyrinthGen.SIZE
+	var v0: Vector2i
+	var v1: Vector2i
+	match d:
+		N:
+			v0 = Vector2i(x, y)
+			v1 = Vector2i(x + 1, y)
+		S:
+			v0 = Vector2i(x, y + 1)
+			v1 = Vector2i(x + 1, y + 1)
+		W:
+			v0 = Vector2i(x, y)
+			v1 = Vector2i(x, y + 1)
 		_:
-			entity = "labyrinth_wall_cross"
-	_add(entity, pos, yaw_for(base, m) if not base.is_empty() else 0.0)
+			v0 = Vector2i(x + 1, y)
+			v1 = Vector2i(x + 1, y + 1)
+	post[v0.y * (n + 1) + v0.x] = 1
+	post[v1.y * (n + 1) + v1.x] = 1
+	var mid := (Vector2(v0) + Vector2(v1)) * 0.5 * CELL
+	var r := _h(x, y, 1 + d) % 100
+	var entity := "labyrinth_wall_cracked" if r < 8 else ("labyrinth_wall_murals" if r < 20 else "labyrinth_wall")
+	_add(entity, Vector3(mid.x, 0, mid.y), 0.0 if v0.y == v1.y else PI * 0.5)
 	counts["walls"] += 1
 
 
-func _place_floor(lab: LabyrinthGen, x: int, y: int, counts: Dictionary) -> void:
+func _place_floor(lab: FairLabyrinthGen, x: int, y: int, counts: Dictionary) -> void:
 	counts["floors"] += 1
 	var pos := _cell_pos(x, y)
 	var cell := Vector2i(x, y)
-	if lab.shafts.has(cell):
-		_add("labyrinth_floor_tile", pos)
-		_add("labyrinth_stairs_down", pos)
-		counts["shafts"] += 1
-		return
-	var in_chamber := x >= lab.chamber_x0 and x <= lab.chamber_x1 and y >= lab.chamber_y0 and y <= lab.chamber_y1
-	if in_chamber:
-		var dx := absi(x - lab.centre.x)
-		var dy := absi(y - lab.centre.y)
+	var shafts := FairLabyrinthGen.shaft_cells()
+	for i in 4:
+		if shafts[i] == cell:
+			_add("labyrinth_floor_tile", pos)
+			if lab.shaft_open[i]:
+				_add("labyrinth_stairs_down", pos)
+				counts["shafts"] += 1
+			return
+	if FairLabyrinthGen.in_chamber(x, y):
+		var dx := absi(x - FairLabyrinthGen.CENTRE)
+		var dy := absi(y - FairLabyrinthGen.CENTRE)
 		if dx == 2 and dy == 2:
 			_add("labyrinth_floor_tile", pos)
 			_add("labyrinth_brazier_large", pos + Vector3(0, FLOOR_TOP, 0), _h(x, y, 2) * 0.001)
@@ -186,16 +178,13 @@ func _place_floor(lab: LabyrinthGen, x: int, y: int, counts: Dictionary) -> void
 			_add("labyrinth_floor_tile", pos)
 		return
 	_add("labyrinth_floor_tile", pos)
-	var walls := _wall_mask(lab, x, y)
-	# count open neighbours (out of bounds counts as wall)
-	var open := 0
+	var closed := []
 	for d in 4:
-		var p: Vector2i = cell + DIRS[d]
-		if lab.is_floor(p.x, p.y):
-			open += 1
+		if not lab.passage(x, y, d):
+			closed.append(d)
 	var top := pos + Vector3(0, FLOOR_TOP, 0)
 	var r := _h(x, y, 3) % 1000
-	if open == 1:  # dead end
+	if closed.size() == 3:  # dead end
 		if r < 450:
 			_add("labyrinth_bone_pile", top + Vector3((_h(x, y, 4) % 100) * 0.01 - 0.5, 0, (_h(x, y, 5) % 100) * 0.01 - 0.5), _h(x, y, 6) * 0.001)
 		elif r < 600:
@@ -205,8 +194,8 @@ func _place_floor(lab: LabyrinthGen, x: int, y: int, counts: Dictionary) -> void
 		else:
 			_add("labyrinth_rubble_pile", top, _h(x, y, 6) * 0.001)
 		counts["dressing"] += 1
-	elif not walls.is_empty() and r < 110:  # torch on a post beside a wall
-		var d: int = walls[_h(x, y, 8) % walls.size()]
+	elif not closed.is_empty() and r < 110:  # torch on a post beside a wall
+		var d: int = closed[_h(x, y, 8) % closed.size()]
 		_add("labyrinth_torch_sconce", top + Vector3(DIRS[d].x, 0, DIRS[d].y) * 1.45)
 		counts["dressing"] += 1
 	elif r > 975:
@@ -214,24 +203,16 @@ func _place_floor(lab: LabyrinthGen, x: int, y: int, counts: Dictionary) -> void
 		counts["dressing"] += 1
 
 
-func _place_special(lab: LabyrinthGen, counts: Dictionary) -> void:
-	_add("labyrinth_minotaur_throne_altar", _cell_pos(lab.centre.x, lab.centre.y, FLOOR_TOP), PI)
+func _place_special(_lab: FairLabyrinthGen, counts: Dictionary) -> void:
+	var c := FairLabyrinthGen.CENTRE
+	_add("labyrinth_minotaur_throne_altar", _cell_pos(c, c, FLOOR_TOP), PI)
 	counts["altar"] = 1
-	for g in [lab.gate_n, lab.gate_s]:
-		# the gate spans the corridor: along X if the corridor runs N-S
-		var yaw := 0.0
-		if lab.is_floor(g.x - 1, g.y) and lab.is_floor(g.x + 1, g.y) and not (lab.is_floor(g.x, g.y - 1) and lab.is_floor(g.x, g.y + 1)):
-			yaw = PI * 0.5
-		_add("labyrinth_gate_bronze", _cell_pos(g.x, g.y, FLOOR_TOP), yaw)
+	var n := FairLabyrinthGen.SIZE
+	var gates := FairLabyrinthGen.gate_cells()
+	# gates close the openings in the outer wall: north edge of gates[0], south edge of gates[1]
+	for i in 2:
+		var g: Vector2i = gates[i]
+		var edge := Vector3((g.x + 0.5) * CELL, FLOOR_TOP, (0.0 if i == 0 else float(n)) * CELL)
+		_add("labyrinth_gate_bronze", edge)
 		_add("labyrinth_thread_spool", _cell_pos(g.x, g.y, FLOOR_TOP) + Vector3(1.2, 0, 1.2))
 		counts["gates"] += 1
-	# doorways into the goal chamber where the approach corridor is one cell wide
-	for side in 4:
-		var d: Vector2i = DIRS[side]
-		var c := lab.centre + d * 3
-		if not lab.is_floor(c.x, c.y):
-			continue
-		var perp: Vector2i = Vector2i(-d.y, d.x)
-		if lab.is_floor(c.x + perp.x, c.y + perp.y) or lab.is_floor(c.x - perp.x, c.y - perp.y):
-			continue
-		_add("labyrinth_doorway", _cell_pos(c.x, c.y, FLOOR_TOP), 0.0 if d.x == 0 else PI * 0.5)

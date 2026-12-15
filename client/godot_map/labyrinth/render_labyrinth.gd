@@ -1,10 +1,10 @@
 extends SceneTree
 ## LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a godot --path client/godot_map --rendering-driver opengl3 \
-##   --script res://labyrinth/render_labyrinth.gd -- <out.png> [top|angle] [seed] [season]
+##   --script res://labyrinth/render_labyrinth.gd -- <out.png> [top|angle] [seed] [season] [ortho_size] [centre_x_m] [centre_z_m]
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	var repo := ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
-	var lab := LabyrinthGen.generate(int(args[2]) if args.size() > 2 else 12345, int(args[3]) if args.size() > 3 else 7)
+	var lab := FairLabyrinthGen.generate(int(args[2]) if args.size() > 2 else 12345, int(args[3]) if args.size() > 3 else 7)
 	var root := Node3D.new()
 	get_root().add_child(root)
 	var b := LabyrinthBuilder.new()
@@ -24,12 +24,12 @@ func _initialize() -> void:
 	var cam := Camera3D.new()
 	cam.far = 1000.0
 	root.add_child(cam)
-	var c := Vector3(82, 0, 82)
+	var c := Vector3(float(args[5]) if args.size() > 5 else 82.0, 0, float(args[6]) if args.size() > 6 else 82.0)
 	if args.size() > 1 and args[1] == "angle":
 		cam.look_at_from_position(c + Vector3(0, 70, 95), c + Vector3(0, 0, 10))
 	else:
 		cam.projection = Camera3D.PROJECTION_ORTHOGONAL
-		cam.size = 175.0
+		cam.size = float(args[4]) if args.size() > 4 else 175.0
 		cam.look_at_from_position(c + Vector3(0, 200, 0.01), c)
 	cam.current = true
 	get_root().size = Vector2i(1200, 1200)

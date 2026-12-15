@@ -57,9 +57,9 @@ godot --headless --path client/godot_map --script res://tests/run_props_tests.gd
 
 ## Labyrinth
 
-`labyrinth/labyrinth_gen.gd` (`LabyrinthGen`) is an exact GDScript port of `world/labyrinth/labyrinth.cpp` (same hash and
-floor count as the C++ for the test vectors). `labyrinth/labyrinth_builder.gd` (`LabyrinthBuilder`) lays it out in 4 m cells
-from the `labyrinth_*` models as its own layer node under Knossos at y = -20 m
+`labyrinth/fair_labyrinth_gen.gd` (`FairLabyrinthGen`) is an exact GDScript port of the fair seasonal generator
+`world/labyrinth/fair_labyrinth.cpp` (passage bits per cell; matches every hash in `fair_golden.txt`). `labyrinth/labyrinth_builder.gd`
+(`LabyrinthBuilder`) draws wall segments on the closed cell edges in 4 m cells, with only the season's open shafts, from the `labyrinth_*` models as its own layer node under Knossos at y = -20 m
 (`LabyrinthBuilder.origin_from_map(map, map_json_dict)` gives the NW corner).
 
 ```

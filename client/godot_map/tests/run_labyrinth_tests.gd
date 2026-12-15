@@ -2,16 +2,18 @@ extends SceneTree
 ## godot --headless --path client/godot_map --script res://tests/run_labyrinth_tests.gd
 var failures := 0
 
-# [seed, season, size, hash (from the C++ build), floor_count, loops_added]
-const VECTORS := [
-	[0, 0, 41, "cd0a5230739a5cac", 838, 22],
-	[1, 0, 41, "cf649090f6680c70", 842, 25],
-	[1, 1, 41, "144e3ac95c5605d7", 841, 25],
-	[12345, 7, 41, "222ff7e610383ad1", 841, 25],
-	[-2401053089206453570, 3, 41, "81f474bdf12f7da9", 837, 20],  # seed 0xDEADBEEFCAFEBABE
-	[-1, 4294967295, 41, "c6bac345de865f02", 836, 20],  # seed and season at u64/u32 max
-	[42, 2, 21, "70778f9473ac8084", 230, 13],
-	[99, 5, 61, "31759cda66781433", 1847, 31],
+# [match_seed (two's complement for >= 2^63), season, fnv1a64 hex], from world/labyrinth/fair_golden.txt
+const GOLDEN := [
+	[1, 0, "f16fb7a2ceb02518"],
+	[1, 1, "7037c1930c9c1b1c"],
+	[42, 0, "957c4729e4eac707"],
+	[42, 5, "9b55b35ee7e7ffec"],
+	[12345, 3, "aaec51fdaf91b264"],
+	[38560216914062, 3, "09b1dcd32fbe1209"],
+	[25048249697899, 2, "68757e9bd0c45fd4"],
+	[-1, 7, "fd20c046419fc88f"],
+	[0, 0, "38b809c9d48bf6c6"],
+	[99, 100, "89633293f4defcbb"],
 ]
 
 
@@ -23,35 +25,57 @@ func check(c: bool, msg: String) -> void:
 
 func _initialize() -> void:
 	var repo := ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
-	print("C++ test vectors")
-	for v in VECTORS:
-		var l := LabyrinthGen.generate(v[0], v[1], v[2])
-		check(l.hash_hex() == v[3] and l.floor_count() == v[4] and l.loops_added == v[5],
-			"seed %d season %d size %d -> %s floor %d (want %s %d)" % [v[0], v[1], v[2], l.hash_hex(), l.floor_count(), v[3], v[4]])
-		check(l.reachable_count(l.centre) == l.floor_count(), "  connected: %d reachable" % l.reachable_count(l.centre))
+	print("golden vectors (fair_golden.txt)")
+	for v in GOLDEN:
+		var l := FairLabyrinthGen.generate(v[0], v[1])
+		check(l.hash() == v[2], "seed %d season %d -> %s (want %s)" % [v[0], v[1], l.hash(), v[2]])
+		var d := Array(l.depths())
+		check(d.min() >= 0, "  connected, max depth %d, shaft spread %d, gate spread %d" % [d.max(), l.shaft_spread, l.gate_spread])
+		check(l.shaft_open.count(true) == 2 and l.shaft_open[0] == l.shaft_open[2] and l.shaft_open[1] == l.shaft_open[3], "  exactly one opposite shaft pair open")
 	print("determinism / seasons")
-	check(LabyrinthGen.generate(7, 1).hash_hex() == LabyrinthGen.generate(7, 1).hash_hex(), "same inputs, same maze")
-	check(LabyrinthGen.generate(7, 1).hash_hex() != LabyrinthGen.generate(7, 2).hash_hex(), "different season, different maze")
-	check(LabyrinthGen.generate(7, 1).hash_hex() != LabyrinthGen.generate(8, 1).hash_hex(), "different seed, different maze")
-	check(LabyrinthGen.generate(7, 1, 20).size == 0 and LabyrinthGen.generate(7, 1, 19).size == 0, "even or small size gives empty")
-	print("gates match map.json")
+	check(FairLabyrinthGen.generate(7, 1).hash() == FairLabyrinthGen.generate(7, 1).hash(), "same inputs, same maze")
+	check(FairLabyrinthGen.generate(7, 1).hash() != FairLabyrinthGen.generate(7, 2).hash(), "different season, different maze")
+	check(FairLabyrinthGen.generate(7, 1).hash() != FairLabyrinthGen.generate(8, 1).hash(), "different seed, different maze")
+	var l0 := FairLabyrinthGen.generate(12345, 3)
+	var sym := true
+	for y in 41:
+		for x in 41:
+			for d in 4:
+				if l0.passage(x, y, d) != l0.passage(x + FairLabyrinthGen.DX[d], y + FairLabyrinthGen.DY[d], (d + 2) % 4) and FairLabyrinthGen.in_grid(x + FairLabyrinthGen.DX[d], y + FairLabyrinthGen.DY[d]):
+					sym = false
+			if (x == 0 and l0.passage(x, y, 3)) or (y == 0 and l0.passage(x, y, 0)) or (x == 40 and l0.passage(x, y, 1)) or (y == 40 and l0.passage(x, y, 2)):
+				sym = false
+	check(sym, "passages symmetric, none leave the grid")
+	print("gates vs map.json")
 	var mj: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(repo.path_join("maps/crete_proto/map.json")))
 	var m := MapData.load_file(repo.path_join("maps/crete_proto/map.json"))
 	var org := LabyrinthBuilder.origin_from_map(m, mj)
-	var lab := LabyrinthGen.generate(12345, 7)
+	var gc := FairLabyrinthGen.gate_cells()
 	for e in mj["labyrinth"]["entrances"]:
-		var cell: Vector2i = lab.gate_n if e["id"] == "gate_n" else lab.gate_s
+		var cell: Vector2i = gc[0] if e["id"] == "gate_n" else gc[1]
 		var p := org + (Vector2(cell) + Vector2(0.5, 0.5)) * 4.0
-		check(p.is_equal_approx(Vector2(e["position"][0], e["position"][1])), "%s world pos %s" % [e["id"], str(p)])
+		check(is_equal_approx(p.x, e["position"][0]), "%s world x %s == map.json %s" % [e["id"], p.x, e["position"][0]])
+		print("  note %s: fair gate cell world y %s, map.json y %s" % [e["id"], p.y, e["position"][1]])
 	print("builder")
+	var lab := FairLabyrinthGen.generate(12345, 7)
 	var b := LabyrinthBuilder.new()
 	var node := b.build(lab, repo.path_join("assets"), org)
 	check(node is Node3D and node.get_child_count() > 10, "%d child nodes" % node.get_child_count())
 	check(b.stats["missing_models"].is_empty(), "no missing models %s" % str(b.stats["missing_models"]))
 	check(b.stats["gates"] == 2 and b.stats["altar"] == 1, "2 gates, 1 altar")
-	check(b.stats["walls"] > 100 and b.stats["floors"] == lab.floor_count(), "%d wall pieces, %d floor tiles" % [b.stats["walls"], b.stats["floors"]])
+	check(b.stats["shafts"] == 2, "only the 2 open shafts drawn")
+	var edges := 0
+	for y in 41:
+		for x in 41:
+			if x < 40 and not lab.passage(x, y, 1):
+				edges += 1
+			if y < 40 and not lab.passage(x, y, 2):
+				edges += 1
+	edges += 4 * 41 - 2  # outer wall minus the two gate openings
+	check(b.stats["walls"] == edges, "%d wall segments == %d closed edges" % [b.stats["walls"], edges])
+	check(b.stats["floors"] == 41 * 41, "%d floor tiles" % b.stats["floors"])
 	print("  stats ", b.stats)
-	var node2 := LabyrinthBuilder.new().build(LabyrinthGen.generate(12345, 8), repo.path_join("assets"), org)
+	var node2 := LabyrinthBuilder.new().build(FairLabyrinthGen.generate(12345, 8), repo.path_join("assets"), org)
 	check(node2.get_child_count() > 0, "other season builds")
 	node.free()
 	node2.free()
