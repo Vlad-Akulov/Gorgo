@@ -50,7 +50,11 @@ func _init() -> void:
 	var legacy := MapView.new()
 	legacy.use_model_props = false
 	root.add_child(legacy)
-	if not legacy.load_map(path) or not legacy.has_node("Trees") or legacy.has_node("Props"):
+	var has_trees := false
+	if legacy.load_map(path):
+		for c in legacy.get_children():
+			has_trees = has_trees or str(c.name).begins_with("Trees")
+	if not has_trees or legacy.has_node("Props"):
 		print("FAIL: legacy primitives path"); fails += 1
 	if legacy.height_at(128, 128) != mv.height_at(128, 128):
 		print("FAIL: gameplay height differs between modes"); fails += 1

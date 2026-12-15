@@ -7,6 +7,8 @@ signal event_received(ev: Dictionary)
 signal welcome_received(w: Dictionary)
 signal status_changed(s: Dictionary)
 signal command_result(r: Dictionary)
+signal pocket_arena_received(a: Dictionary)
+signal pocket_state_received(s: Dictionary)
 
 const BRIDGE_PORT := 7101  # we send here (override: --bridge-port=N)
 const LISTEN_PORT := 7102  # the bridge sends here (override: --listen-port=N)
@@ -26,6 +28,7 @@ var map_name: String = "proto0"
 var status: Dictionary = {"connected": false}
 var fake: bool = false
 var tick_hz: int = 60
+var pocket_arena: Dictionary = {}  # last arena message, for a view that starts late
 var match_seed: int = 0  # from the welcome; monster routes and other cosmetic detail derive from it
 
 var interp = InterpScript.new()
@@ -96,6 +99,14 @@ func my_hero() -> Array:
 		if int(h[9]) == me_player:
 			return h
 	return []
+
+
+## Orders for one Argo unit (0..3), replacing its queue; they run at the next Argo turn. Each order is
+## {"k":"move","x":cx,"y":cy} | {"k":"attack","id":intruder_id} | {"k":"overwatch"}; at most 8. An empty array clears.
+## Only the real server hosts a pocket (start the server with --pocket-demo).
+func send_pocket_orders(unit: int, orders: Array) -> void:
+	if not fake:
+		_send({"t": "pocket_orders", "unit": unit, "orders": orders})
 
 
 ## The local player's own hero for the camera: never delayed. Uses the bridge's predicted state when
@@ -197,6 +208,11 @@ func _handle(m: Dictionary) -> void:
 			status_changed.emit(m)
 		"cmd_result":
 			command_result.emit(m)
+		"pocket_arena":
+			pocket_arena = m
+			pocket_arena_received.emit(m)
+		"pocket_state":
+			pocket_state_received.emit(m)
 
 
 static func _faction_of(v: Variant) -> int:
@@ -236,6 +252,8 @@ class FakeWorld:
 
 	var thebes_start := Vector2(130, 26)
 	var mines: Array = []
+	var bronze := 400.0
+	var extra_fields: Array = []  # {id, pos, built}: fields raised with the Build command
 
 	func setup(path: String, f: int, map: String) -> void:
 		faction = f
@@ -272,8 +290,12 @@ class FakeWorld:
 		pitch = float(int(m["pitch"])) / 32767.0 * (PI / 2.0)
 		buttons = int(m["b"])
 
-	func on_command(_m: Dictionary) -> void:
-		pass
+	func on_command(m: Dictionary) -> void:
+		# the fake world understands Build only, so the placement UI can be shown offline
+		if str(m.get("type", "")) == "build" and bronze >= 90.0 and extra_fields.size() < 2:
+			bronze -= 90.0
+			extra_fields.append({"id": next_id, "pos": Vector2(float(m["x"]), float(m["y"])), "built": 0.0})
+			next_id += 1
 
 	func step(dt: float) -> Dictionary:
 		t += dt
@@ -338,13 +360,20 @@ class FakeWorld:
 		]
 		for s in standards:
 			bs.append([s.id, s.pos.x, s.pos.y, 400, 1, 1, 0, 0, 0, 0])
+		for f in extra_fields:
+			f.built = minf(100.0, f.built + dt * 10.0)  # 10 s to raise
+			bs.append([f.id, f.pos.x, f.pos.y, 500, 2, 2, int(f.built), 0x20 if f.built < 100.0 else 0, 1, 0])
+		bronze += dt * 9.0
 		var nodes: Array = []
 		for i in mines.size():
-			nodes.append([4 + i, mines[i].x, mines[i].y])
+			# [id, x, y, owner, progress]: the first two are Theban, the next is being claimed, the rest are nobody's
+			var owner := 2 if i < 2 else 0
+			var prog := int(fposmod(t * 12.0, 100.0)) if i == 2 else 0
+			nodes.append([4 + i, mines[i].x, mines[i].y, owner, prog])
 		var h := [1, hero.x, hero.y, z, yaw, pitch, 100, 4 if (mx != 0 or my != 0) else 0, int(cooldown / 0.55 * 255.0), 0, 0, 0]
 		var w := {
 			"t": "world", "tick": tick,
-			"me": {"bronze": 0, "kleos": kleos_s, "faction": faction, "seat": 0, "hero_alive": 1, "respawn_ds": 0, "standards": standards.size()},
+			"me": {"bronze": int(bronze), "income": 9.0, "kleos": kleos_s, "faction": faction, "seat": 0, "hero_alive": 1, "respawn_ds": 0, "standards": standards.size()},
 			"match": {"sparta": kleos_s, "thebes": kleos_t, "left": maxi(0, 600 - int(t)), "phase": 1, "winner": 0, "goal": 150},
 			"units": us, "heroes": [h], "buildings": bs,
 			"nodes": nodes,

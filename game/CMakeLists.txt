@@ -14,11 +14,14 @@ add_library(gorgo_game
     src/bots.cpp
     src/game_server.cpp
     src/game_client.cpp
+    src/pocket_wire.cpp
+    src/pocket_host.cpp
+    src/pocket_server.cpp
     src/predictor.cpp
 )
 add_library(gorgo::game ALIAS gorgo_game)
 target_include_directories(gorgo_game PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(gorgo_game PUBLIC gorgo_net)
+target_link_libraries(gorgo_game PUBLIC gorgo_net gorgo_pocket)
 if(MSVC)
     target_compile_options(gorgo_game PRIVATE /W4 /permissive-)
     if(GORGO_NET_WERROR)
@@ -32,7 +35,7 @@ else()
 endif()
 
 # Executables: the server and the bridge the Godot client talks to.
-add_library(gorgo_bridge_json STATIC src/bridge/bridge_json.cpp)
+add_library(gorgo_bridge_json STATIC src/bridge/bridge_json.cpp src/bridge/bridge_pocket.cpp)
 target_include_directories(gorgo_bridge_json PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/bridge)
 target_link_libraries(gorgo_bridge_json PUBLIC gorgo_game)
 add_executable(gorgo_server src/server_main.cpp)
@@ -60,6 +63,7 @@ if(GORGO_NET_TESTS)
         tests/test_match.cpp
         tests/test_predictor.cpp
         tests/test_bridge_json.cpp
+        tests/test_pocket_game.cpp
     )
     target_include_directories(gorgo_game_tests PRIVATE ${CMAKE_SOURCE_DIR}/net/tests)
     target_compile_definitions(gorgo_game_tests PRIVATE GORGO_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/tests/data")
