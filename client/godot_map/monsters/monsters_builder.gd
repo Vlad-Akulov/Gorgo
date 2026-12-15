@@ -20,6 +20,12 @@ const SPECIES_ENTITY := {
 	"calydonian_boar": "calydonian_boar",
 }
 
+## true: each monster is a MonsterActor (procedural walk / idle animation from the behaviour
+## data's gait) instead of a static model. `e["node"]` is then the actor itself.
+var animated := false
+## true: actors and their animators do not tick themselves; call advance(dt) (deterministic
+## screenshots and tests).
+var manual_step := false
 var stats: Dictionary = {}
 var missing: PackedStringArray = PackedStringArray()
 var root: Node3D
@@ -75,6 +81,16 @@ func build(m: MapData, assets_dir: String, tick: int = 0, seeds: Dictionary = {}
 			mi.mesh = parts[pi]["mesh"]
 			mi.transform = parts[pi]["xform"]
 			node.add_child(mi)
+		var actor: MonsterActor = null
+		if animated and not parts.is_empty():
+			var bh: Dictionary = behavior.entries.get(entity, {}).duplicate()
+			bh["height_m"] = float(lib.manifest.get(entity, {}).get("height_m", 2.0))
+			actor = MonsterActor.new().setup(entity, Callable(), bh, node)
+			actor.name = str(mon["id"])
+			if manual_step:
+				actor.set_process(false)
+				actor.anim.set_process(false)
+			node = actor
 		root.add_child(node)
 		var route: WanderRoute = null
 		var rpts: Array = mon["route"]
@@ -95,7 +111,7 @@ func build(m: MapData, assets_dir: String, tick: int = 0, seeds: Dictionary = {}
 			sd = WanderRoute.effective_route_seed(base, match_seed)
 		else:
 			sd = WanderRoute.seed_from_string(str(mon["id"]))
-		entries[mon["id"]] = {"node": node, "route": route, "seed": sd, "base": base, "species": species,
+		entries[mon["id"]] = {"node": node, "actor": actor, "route": route, "seed": sd, "base": base, "species": species,
 			"entity": entity, "behavior": behavior.entries.get(entity, {}), "layer": str(mon["layer"]), "position": mon["position"]}
 	stats = {"drawn": entries.size(), "skipped_labyrinth": skipped, "missing": missing,
 		"roamers": entries.values().filter(func(e): return e["route"] != null).size()}
@@ -132,6 +148,21 @@ func update(tick: int) -> void:
 		else:
 			h = maxf(h, _map.sea_level_m)
 		var node: Node3D = e["node"]
+		var actor: MonsterActor = e["actor"]
+		if actor != null:
+			# the actor smooths position and yaw, and picks idle / walk from `moving` and its own speed
+			var yaw: float = WanderRoute.heading_rad(st["heading"]) if e["route"] != null else -(node.rotation.y + PI * 0.5)
+			actor.apply_server_state(_map.to_godot(pos, h), yaw, 0, st["moving"])
+			continue
 		node.position = _map.to_godot(pos, h)
 		if e["route"] != null:
 			node.rotation = Vector3(0.0, WanderRoute.yaw_for_heading(st["heading"]), 0.0)
+
+
+## Step every actor and animator by dt seconds (only with manual_step).
+func advance(dt: float) -> void:
+	for id in entries:
+		var a: MonsterActor = entries[id]["actor"]
+		if a != null:
+			a.step(dt)
+			a.anim.tick(dt)

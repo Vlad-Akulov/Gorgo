@@ -73,6 +73,7 @@ func load_map(map_path: String, assets_dir: String, match_seed: int = 1, season:
 		props_node = PropsBuilder.new().build(data, assets_dir, sc, wr)
 		add_child(props_node)
 		monsters = MonstersBuilder.new()
+		monsters.animated = true
 		monsters_node = monsters.build(data, assets_dir, tick)
 		add_child(monsters_node)
 		var map_json: Variant = JSON.parse_string(FileAccess.get_file_as_string(map_path))
