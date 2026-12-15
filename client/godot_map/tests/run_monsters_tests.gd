@@ -521,5 +521,23 @@ func _initialize() -> void:
 	check((Basis(Vector3.UP, bull.rotation.y) * Vector3(0, 0, -1)).distance_to(Vector3(cos(hh), 0, sin(hh))) < 1e-4, "node faces route heading")
 	check(absf(node.get_node("scylla").position.y - map.sea_level_m) < 1e-4, "scylla at sea level")
 	node.free()
+	# animated mode: MonsterActors driven by the same route samples
+	var am := MonstersBuilder.new()
+	am.animated = true
+	am.manual_step = true
+	var anode := am.build(map, repo.path_join("assets"), 0)
+	var abull: MonsterActor = am.entries["cretan_bull"]["actor"]
+	check(abull != null and abull == am.entries["cretan_bull"]["node"], "animated: bull is a MonsterActor")
+	check(abull.behavior.get("gait", "") == "quadruped", "animated: gait comes from the behaviour data")
+	check(am.entries["scylla"]["actor"] != null, "animated: anchored monsters get an actor too")
+	for t in range(1, 41):
+		am.update(t)
+		am.advance(0.05)
+	check(abull.anim.state == MonsterAnim.State.WALK, "animated: a moving roamer walks")
+	var exp2 := Vector2((am.entries["cretan_bull"]["route"] as WanderRoute).sample(am.entries["cretan_bull"]["seed"], 40)["pos"]) / 100.0
+	check(Vector2(abull.position.x, abull.position.z).distance_to(exp2) < 1.0, "animated: actor follows the route sample (smoothing lag < 1 m)")
+	var sc2: MonsterActor = am.entries["scylla"]["actor"]
+	check(sc2.anim.state == MonsterAnim.State.IDLE, "animated: an anchored monster idles")
+	anode.free()
 	print("RESULT: ", "PASS" if failures == 0 else "%d FAILED" % failures)
 	quit(failures)
