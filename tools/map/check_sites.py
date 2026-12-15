@@ -71,9 +71,17 @@ def check_sites(m, base, check):
                     abs(a["y"] - b["y"]) < (a["w"] + b["w"]) // 2 + G.PLOT_GAP_M:
                 over += 1
     check(over == 0, f"plots keep a {G.PLOT_GAP_M} m gap, no overlaps ({over} violations)")
-    lair_bad = sum(1 for p in plots for (lx, ly) in W.lairs
+    lair_bad = sum(1 for p in plots for (lx, ly) in W.avoid
                    if (p["x"] * 10 - lx) ** 2 + (p["y"] * 10 - ly) ** 2 < (G.LAIR_PLOT_CLEAR_M * 10) ** 2)
     check(lair_bad == 0, "no plot within 30 m of a lair")
+    if W.islands:       # archipelago: every harbor has docks within 40 m, none of the islands is empty
+        for h in m["harbors"]:
+            near = [p for p in plots if p["kind"] == "dock" and p["region"] == h["region"] and
+                    math.hypot(p["x"] - h["position"][0], p["y"] - h["position"][1]) <= G.DOCK_REACH_M + 8]
+            hid = any(math.hypot(h["position"][0] - mo["position"][0], h["position"][1] - mo["position"][1]) < 60
+                      for mo in m["monsters"] if "position" in mo)
+            if h["region"] != "isle_center" and not hid:   # steep Crown coast / a monster at the harbor may leave none
+                check(near, "harbor %s has a dock within 40 m" % h["id"])
     # balance per home (non-dock plots per size class) within 10 %
     fair = {}
     for f in m["homes"]:
@@ -126,8 +134,8 @@ def check_sites(m, base, check):
             cbad.append(c["id"] + " region mismatch")
     check(not cbad, "cover is on dry land off overlay tiles, sizes in range, value rule holds"
           + (f" ({len(cbad)} bad, e.g. {cbad[0]})" if cbad else ""))
-    lv = min([math.hypot(c["x"] - lx / 10, c["y"] - ly / 10) for c in cover for (lx, ly) in W.lairs] or [999])
-    check(lv >= 20, f"no cover within 20 m of a lair centre (nearest {lv:.1f} m, {len(W.lairs)} lair points)")
+    lv = min([math.hypot(c["x"] - lx / 10, c["y"] - ly / 10) for c in cover for (lx, ly) in W.avoid] or [999])
+    check(lv >= 20, f"no cover within 20 m of a lair centre (nearest {lv:.1f} m, {len(W.avoid)} lair / monster points)")
     pv = 0
     for c in cover:
         r = math.hypot(c["w"], c["d"]) / 2

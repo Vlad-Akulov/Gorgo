@@ -112,3 +112,19 @@ godot --headless --path client/godot_map --script res://tests/run_sites_tests.gd
 godot --headless --path client/godot_map --script res://tests/run_archipelago_tests.gd
 xvfb-run -a godot --path client/godot_map --rendering-driver opengl3 -- --map=../../maps/troy_proto/map.json --sites --nooverlay --cam=1848,920,330 --shot=/tmp/shots/troy.png
 ```
+
+## Troy siege (walls, gates, breach stages)
+
+`MapData.siege` is the typed `siege` object (polygon, gates, tick timer, prize); it is validated on load (polygon >= 3 distinct points
+inside the map, gates within 2 tiles of the wall, strictly increasing breach ticks, `fall_tick` after the last stage and equal to
+`fall_after_seasons * season_ticks`). The gates in the current Troy data sit 2 to 27 m off the polygon (tile-snapped), so the tolerance is 2 tiles, not 1.
+`MapData.siege_state(tick)` gives `{phase: sieged|breaching|fallen, breach_stage 0..3, wall_integrity (1, .75, .5, .25, fallen 0), season, season_number, ticks_to_fall}` from the timer ticks only.
+`map_siege.gd` (`MapSiege`) draws it: a wall ribbon on the terrain (height from the map, `height_m` 12 for Troy, 4 m if absent; 3 m thick), 8-sided towers at every corner and at least every 48 m,
+gate openings (half of `width_tiles * tile_m`) with two posts, a lintel while the wall stands and a gold marker pole, a palladion at the city centre and a billboard label (phase, wall percent, season, countdown).
+Breach stages lower a 25 / 50 / 75 percent section of the wall around the first gate (Scaean, the "weakest") to rubble; fallen lowers all of it. Siege camps are `troy_camp` plots drawn by `MapSites` (G).
+`MapWorld.add_siege(tick)` builds it, `set_siege_tick(tick)` updates (redraws only when the stage changes). Demo: key T cycles tick 0 / 50 / 75 / 90 percent / fall, `--tick=N` starts at tick N.
+Test: `tests/run_siege_tests.gd` (headless prints harmless dummy-renderer `mesh_get_surface_count` errors when the node rebuilds meshes).
+
+```
+xvfb-run -a godot --path client --rendering-driver opengl3 res://godot_map/map_demo.tscn -- --map=../maps/troy_proto/map.json --nooverlay --tick=48600 --cam=1848,920,420,0.5,-0.75 --shot=/tmp/troy_75.png
+```

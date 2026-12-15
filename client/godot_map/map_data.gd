@@ -59,6 +59,13 @@ var sea_level_m: float = 0.5
 var harbors: Array[Dictionary] = []
 ## Raw `storms` object of the map (archipelago): tick_hz, season_ticks, seasons, schedule[]. Empty if none.
 var storms: Dictionary = {}
+## Parsed `siege` object (Troy), {} if the map has none; see _parse_siege() for the keys.
+var siege: Dictionary = {}
+
+## A gate counts as "on the wall" when it is within this many tiles of the polygon (the generator snaps
+## gate positions to tile centres, which puts them up to about 1.7 tiles off the smoothed polygon).
+const SIEGE_GATE_TOLERANCE_TILES := 2.0
+const SIEGE_PHASES := ["sieged", "breaching", "fallen"]
 
 ## Optional override of height_at(Vector2) -> float, for a host that has its own ground
 ## (the prototype client's MapView), so props stand on the surface that is actually drawn.
@@ -306,7 +313,144 @@ func _parse_layers(d: Dictionary, base_dir: String) -> bool:
 			"seed": str(m.get("seed", "")),
 			"closed": bool(m.get("route_closed", false)), "layer": str(m.get("layer", "surface"))})
 	features.clear()
+	siege = {}
+	if typeof(d.get("siege")) == TYPE_DICTIONARY:
+		_parse_siege(d["siege"])
 	return true
+
+
+# ---------------------------------------------------------------- siege
+
+## Typed copy of the raw `siege` object:
+## {city, region, center:Vector2, polygon:PackedVector2Array (open: the closing edge last->first is implied),
+##  wall_height_m, gates:Array[{id,name,position,approach:Vector2,facing_deg,width_tiles,tiles:Array[Vector2i]}],
+##  tick_hz, season_ticks, seasons:Array[String], fall_tick, breach_ticks:Array[int], prize_kleos, prize_relic}
+func _parse_siege(sd: Dictionary) -> void:
+	var walls: Dictionary = sd.get("walls", {}) if typeof(sd.get("walls")) == TYPE_DICTIONARY else {}
+	var poly := PackedVector2Array()
+	for p in walls.get("polygon", []):
+		poly.append(_v2(p))
+	if poly.size() > 1 and poly[0].is_equal_approx(poly[poly.size() - 1]):
+		poly.remove_at(poly.size() - 1)  # an explicitly closed ring is stored open
+	var gates: Array[Dictionary] = []
+	for g in sd.get("gates", []):
+		var tiles: Array[Vector2i] = []
+		for t in g.get("tiles", []):
+			tiles.append(Vector2i(int(t[0]), int(t[1])))
+		gates.append({"id": str(g.get("id", "")), "name": str(g.get("name", "")), "position": _v2(g.get("position")),
+			"approach": _v2(g.get("approach")), "facing_deg": float(g.get("facing_deg", 0.0)),
+			"width_tiles": int(g.get("width_tiles", 0)), "tiles": tiles})
+	var tm: Dictionary = sd.get("timer", {}) if typeof(sd.get("timer")) == TYPE_DICTIONARY else {}
+	var br: Array[int] = []
+	for t in tm.get("breach_stages_tick", []):
+		br.append(int(t))
+	var seasons: Array[String] = []
+	for t in tm.get("seasons", []):
+		seasons.append(str(t))
+	var prize: Dictionary = sd.get("prize", {}) if typeof(sd.get("prize")) == TYPE_DICTIONARY else {}
+	siege = {"city": str(sd.get("city", "")), "region": str(sd.get("region", "")), "center": _v2(sd.get("center")),
+		"polygon": poly, "wall_height_m": float(walls.get("height_m", 4.0)), "gates": gates,
+		"tick_hz": int(tm.get("tick_hz", 0)), "season_ticks": int(tm.get("season_ticks", 0)), "seasons": seasons,
+		"fall_after_seasons": int(tm.get("fall_after_seasons", 0)),
+		"fall_tick": int(tm.get("fall_tick", 0)), "breach_ticks": br,
+		"prize_kleos": int(prize.get("kleos", 0)), "prize_relic": str(prize.get("relic", ""))}
+
+
+func has_siege() -> bool:
+	return not siege.is_empty()
+
+
+## Nearest point of the closed polygon ring to p: {dist: metres, arc: arc length from point 0 to it, point: Vector2}.
+static func ring_nearest(poly: PackedVector2Array, p: Vector2) -> Dictionary:
+	var best := {"dist": INF, "arc": 0.0, "point": p}
+	var acc := 0.0
+	for i in poly.size():
+		var a := poly[i]
+		var b := poly[(i + 1) % poly.size()]
+		var ab := b - a
+		var l2 := ab.length_squared()
+		var t := clampf((p - a).dot(ab) / l2, 0.0, 1.0) if l2 > 0.0 else 0.0
+		var q := a + ab * t
+		var d := p.distance_to(q)
+		if d < best["dist"]:
+			best = {"dist": d, "arc": acc + ab.length() * t, "point": q}
+		acc += ab.length()
+	return best
+
+
+func _validate_siege() -> void:
+	if siege.is_empty():
+		return
+	var size := size_m()
+	var poly: PackedVector2Array = siege["polygon"]
+	if poly.size() < 3:
+		_fail("siege: wall polygon needs at least 3 points, has %d" % poly.size())
+	else:
+		var area := 0.0
+		for i in poly.size():
+			var a := poly[i]
+			var b := poly[(i + 1) % poly.size()]
+			if not _in_world(a, size):
+				_fail("siege: wall point %s outside the map" % str(a))
+			if a.is_equal_approx(b):
+				_fail("siege: wall has a zero-length edge at point %d" % i)
+			area += a.cross(b)
+		if absf(area) < 1.0:
+			_fail("siege: wall polygon has no area")
+	if not _in_world(siege["center"], size):
+		_fail("siege: city centre outside the map")
+	if siege["wall_height_m"] <= 0.0:
+		_fail("siege: wall height must be positive")
+	var ids := {}
+	if siege["gates"].is_empty():
+		_fail("siege: no gates")
+	for g in siege["gates"]:
+		if g["id"].is_empty() or ids.has(g["id"]):
+			_fail("siege: gate id '%s' empty or duplicated" % g["id"])
+		ids[g["id"]] = true
+		if g["width_tiles"] <= 0:
+			_fail("siege: gate %s width_tiles must be positive" % g["id"])
+		if not _in_world(g["position"], size) or not _in_world(g["approach"], size):
+			_fail("siege: gate %s outside the map" % g["id"])
+		elif poly.size() >= 3 and ring_nearest(poly, g["position"])["dist"] > SIEGE_GATE_TOLERANCE_TILES * tile_m:
+			_fail("siege: gate %s is %.1f m from the wall polygon (max %.1f)" % [
+				g["id"], ring_nearest(poly, g["position"])["dist"], SIEGE_GATE_TOLERANCE_TILES * tile_m])
+	var br: Array = siege["breach_ticks"]
+	if siege["tick_hz"] <= 0 or siege["season_ticks"] <= 0:
+		_fail("siege: tick_hz and season_ticks must be positive")
+	if siege["seasons"].is_empty():
+		_fail("siege: no season names")
+	if br.size() != 3:
+		_fail("siege: expected 3 breach stage ticks, got %d" % br.size())
+	else:
+		if br[0] <= 0 or br[1] <= br[0] or br[2] <= br[1]:
+			_fail("siege: breach stage ticks %s are not strictly increasing and positive" % str(br))
+		if siege["fall_tick"] <= br[2]:
+			_fail("siege: fall_tick %d must be after the last breach stage %d" % [siege["fall_tick"], br[2]])
+	if siege["fall_after_seasons"] > 0 and siege["fall_tick"] != siege["fall_after_seasons"] * siege["season_ticks"]:
+		_fail("siege: fall_tick %d != fall_after_seasons * season_ticks" % siege["fall_tick"])
+
+
+## Siege state at a sim tick, from the timer alone (no wall clock). Keys: phase ("sieged" before the first breach
+## stage, "breaching" from it until fall_tick, "fallen" from fall_tick on), breach_stage 0..3 (3 once fallen),
+## wall_integrity (1.0, 0.75, 0.5, 0.25 for stages 0..3, 0.0 fallen), season (index into the season names, wraps),
+## season_number (absolute, from 0), ticks_to_fall (0 once fallen), tick (clamped to >= 0). {} without siege.
+func siege_state(tick: int) -> Dictionary:
+	if siege.is_empty():
+		return {}
+	tick = maxi(tick, 0)
+	var stage := 0
+	for t in siege["breach_ticks"]:
+		if tick >= t:
+			stage += 1
+	var fallen: bool = tick >= siege["fall_tick"]
+	if fallen:
+		stage = 3
+	var sn: int = tick / siege["season_ticks"]
+	return {"phase": "fallen" if fallen else ("breaching" if stage > 0 else "sieged"),
+		"breach_stage": stage, "wall_integrity": 0.0 if fallen else 1.0 - 0.25 * stage,
+		"season": sn % siege["seasons"].size(), "season_number": sn,
+		"ticks_to_fall": 0 if fallen else siege["fall_tick"] - tick, "tick": tick}
 
 
 # ---------------------------------------------------------------- validation
@@ -347,6 +491,7 @@ func validate() -> bool:
 		if r["index"] != regions.find(r):
 			_fail("regions out of order at index %d" % r["index"])
 	var size := size_m()
+	_validate_siege()
 	for h in harbors:
 		if not _in_world(h["position"], size):
 			_fail("harbor %s outside the map" % h["id"])

@@ -1,7 +1,7 @@
 # Building sites and cover (`sites.json`)
 
 `tools/map/gen_sites.py` writes `sites.json` (format 1) next to the layers of a map (done for `crete_proto`,
-`troy_proto`, `arcadia_proto`; not `proto0.json`). It is deterministic and integer only, has no mirror symmetry,
+`troy_proto`, `arcadia_proto`, `archipelago_proto`; not `proto0.json`). It is deterministic and integer only, has no mirror symmetry,
 and records `source_sha256` of terrain/height/region/overlay plus `map_json_sha256`, so a stale file fails
 `tools/map/check_sites.py` (called by `check_map.py` when the file exists). Pipeline order: `gen_crete`,
 `gen_water_roads`, `gen_sites`, `gen_scatter` (scatter keeps clear of plots and cover; its `kinds.json`
@@ -46,3 +46,11 @@ rectangle, rotated by `yaw` and grown by 1 m on every side; the cell holding the
 `half` objects set the pocket **cover mask** (walkable, no effect on sight, -25 hit chance, see `docs/pocket.md`);
 `full` objects set the **blocked** mask (a wall: no walking, blocks the line of sight, so it also works for
 overwatch). Plots are not cut. `world/pocket` is unchanged: this file only feeds the two masks `Pocket::open` takes.
+
+## Archipelago
+
+Islands are separate land masses (no scatter for this map). Each home island (4) and each neutral city island (4) gets
+the same plot counts per size class (the minimum the worst island hosts); the Kraken's Crown is a `centre` site, the two
+shrine islets are unbalanced `shrine` sites. Every harbor in `map.json` gets small `dock` plots on beach tiles beside
+the water within 40 m (docks are placed before the other plots; a harbor next to a monster or a steep coast may get
+none). Cover keeps 20 m clear of lairs and of every monster position; harbors act as settlement clusters.
