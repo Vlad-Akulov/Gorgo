@@ -2,6 +2,7 @@
 // AddressSanitizer and UndefinedBehaviorSanitizer (the CI "sanitize" job does).
 // Without them they still catch crashes and broken invariants.
 #include <array>
+#include <iterator>
 #include <vector>
 
 #include "gorgo/net/connection.h"

@@ -1,5 +1,6 @@
 // The same client and server over real UDP sockets on the loopback interface.
 #include <chrono>
+#include <cstdio>
 #include <thread>
 
 #include "gorgo/net/client.h"

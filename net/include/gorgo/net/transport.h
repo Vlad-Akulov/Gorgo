@@ -72,6 +72,10 @@ private:
 // Wraps another transport and makes its outgoing traffic worse, in a
 // reproducible way (seeded). Incoming traffic passes through unchanged, so put
 // a conditioner on both ends to degrade both directions.
+//
+// Delayed packets are released from update(), so even with zero latency a
+// packet leaves on the owner's next update. In tests that is one tick of
+// extra delay per direction.
 class LinkConditioner final : public Transport {
 public:
     struct Settings {
