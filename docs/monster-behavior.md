@@ -106,7 +106,15 @@ rejoins its schedule quickly); `reaggro` about 60% of `aggro` to stop ping-pong 
   - `labyrinth`: monsters on the `labyrinth` layer/home (the minotaur), `LabyrinthSpec` with `labyrinth = true`.
   - `lairs`: position-only monsters whose behaviour is mobile (patrol > 0, no `route`): `LairSpec{pos, wander_radius_cm =
     tether radius, seed}`. The monster lives at the lair and wanders within its tether radius of it (e.g. chimaera, sea serpents,
-    giant crab on troy_proto). Seed derived like routed spawns.
+    giant crab on troy_proto). Seed derived like routed spawns. See Lair wander below for how they move.
+- Lair wander (`world/wander/lair.h`): `make_lair(LairSpec, ground, &err)` builds a `LairWander`, an integer-only pure function of
+  (config, seed, tick) like `Route`. One round trip per fixed slot: out to a seeded point inside the wander radius (rejection
+  sampling in the disc, up to 16 tries), pause (the behaviour's minimum `pause_s`), back, then rest at the centre until the
+  slot ends; slot = 2 * (ceil(radius * hz / speed) + pause) ticks, and each monster has a seeded phase. With a `GroundMask`
+  (`load_ground_mask(map.json, kLand | kSea, ...)`: sea monsters on `sailable` tiles, land monsters on walkable, non-sailable
+  tiles) every leg is probed each metre, so a monster stays on its ground to within 1 m. `lair_state(...)` packs the result
+  as a `PackedState` (patrol mode). The Godot client mirrors it bit for bit (`client/godot_map/monsters/lair_wander.gd`);
+  `lair_tests --vectors` prints the vector table that `lair_vectors.inc` and `run_monsters_tests.gd` both pin.
 - Behaviour lookup: each map monster's `behavior` field names its entry in `assets/behavior` directly; there is no
   species/id guessing.
 - Errors (return false, never crash): unreadable/malformed files, a monster with a missing/non-string `behavior` field or one

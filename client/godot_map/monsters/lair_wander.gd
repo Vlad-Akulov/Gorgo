@@ -1,103 +1,113 @@
 class_name LairWander
 extends RefCounted
-## Wandering for a position-only (non-anchored) map monster: it lives at a lair and roams to
-## seeded random points within `radius_m` of it (the loader sets that to the behaviour's tether
-## radius, see world/wander/behavior.h LairSpec), pausing between legs.
-##
-## The C++ server only plans lairs so far (LairSpec: centre, tether radius, seed); it has no lair
-## wander step yet, so this is the Godot client's deterministic stand-in: a pure function of
-## (seed, tick) using the same splitmix64 as WanderRoute, so two clients agree. When the server
-## gets its own lair wander it should replace this, like WanderRoute mirrors world/wander.
-##
-## Targets stay on tiles `valid` accepts (the whole leg is sampled), so land monsters do not
-## walk into the sea and sea monsters stay on water. No valid target: the monster stays put.
+## Lair wandering for position-only (non-anchored) map monsters: bit-exact integer port of
+## world/wander/lair.cpp (LairWander). A trip is out to a seeded point inside the wander radius, a
+## pause, and back, one per fixed-length slot; the monster rests at the centre for the rest of the
+## slot. Pure function of (config, seed, tick); the vectors in tests/run_monsters_tests.gd are
+## printed by the C++ `lair_tests --vectors`, so server and client agree.
+## All positions are integer centimetres (Vector2i); metres are the caller's business.
 
 const TICK_HZ := 20
-const TRIES := 8
+const MAX_SPEED_CMPS := 100000
+const MAX_PAUSE_TICKS := 1 << 30
+const COORD_LIMIT := 1 << 22
+const GOLDEN := -0x61C8864680B583EB        # 0x9E3779B97F4A7C15
+const ATTEMPT_MUL := -0x2E4AB5CD2E6D12FD   # 0xD1B54A32D192ED03
+const PHASE_SALT := 0x1A15
+const TRIES := 16
+const PROBE_CM := 100
 
-var center := Vector2.ZERO
-var radius_m := 30.0
-var speed_mps := 1.0
-var pause_ticks := 100
-var seed_value := 0
-var valid: Callable = Callable()  ## (Vector2 metres) -> bool; empty means everywhere is valid
+var center := Vector2i.ZERO
+var radius_cm := 0
+var speed_cmps := 0
+var tick_hz := TICK_HZ
+var pause_ticks := 0
+var ground: LairGround = null   ## null: anywhere
+var seed_value := 0              ## signed view of the u64 seed
 
-var _t0 := 0
-var _from := Vector2.ZERO
-var _to := Vector2.ZERO
-var _travel := 0
-var _heading := 0
-var _k := 0
+var _slot := 0
 
 
-static func make(center_m: Vector2, radius: float, speed: float, pause_t: int, seed_v: int, valid_fn: Callable = Callable()) -> LairWander:
+## null on a config the C++ side refuses (radius, speed, hz, pause or range).
+static func make(center_cm: Vector2i, radius: int, speed: int, hz: int, pause_t: int, seed_v: int, g: LairGround = null) -> LairWander:
+	if radius <= 0 or radius > COORD_LIMIT or speed <= 0 or speed > MAX_SPEED_CMPS:
+		return null
+	if hz <= 0 or hz > 1000 or pause_t < 0 or pause_t > MAX_PAUSE_TICKS:
+		return null
+	if absi(center_cm.x) + radius > COORD_LIMIT or absi(center_cm.y) + radius > COORD_LIMIT:
+		return null
 	var w := LairWander.new()
-	w.center = center_m
-	w.radius_m = maxf(radius, 0.0)
-	w.speed_mps = maxf(speed, 0.01)
-	w.pause_ticks = maxi(pause_t, 0)
+	w.center = center_cm
+	w.radius_cm = radius
+	w.speed_cmps = speed
+	w.tick_hz = hz
+	w.pause_ticks = pause_t
 	w.seed_value = seed_v
-	w.valid = valid_fn
-	w.reset()
+	w.ground = g
+	var leg_max := maxi(1, WanderRoute.ceili_div(radius * hz, speed))
+	w._slot = 2 * (leg_max + pause_t)
 	return w
 
 
-func reset() -> void:
-	_k = 0
-	_t0 = 0
-	_from = center
-	_heading = 0
-	_begin()
+func slot_ticks() -> int:
+	return _slot
 
 
-func _unit(k: int, salt: int) -> float:
-	var x := WanderRoute.splitmix64(seed_value + k * 0x1F3D5B79 + salt * 0x51ED)
-	return float((x >> 11) & 0x1FFFFFFFFFFFFF) / 9007199254740992.0
+static func _dist_cm(dx: int, dy: int) -> int:  # ceil(sqrt(dx^2 + dy^2))
+	var d2 := dx * dx + dy * dy
+	var len := WanderRoute.isqrt(d2)
+	if len * len < d2:
+		len += 1
+	return len
 
 
-func _ok(p: Vector2) -> bool:
-	return not valid.is_valid() or valid.call(p)
-
-
-func _leg_ok(a: Vector2, b: Vector2) -> bool:
-	var n := maxi(1, ceili(a.distance_to(b) / 3.0))  # a tile is 16 m: never skip over a thin strip
-	for i in range(1, n + 1):
-		if not _ok(a.lerp(b, float(i) / n)):
-			return false
-	return true
-
-
-## Target of leg k, starting at `from`: a seeded point in the lair disc on valid ground, else `from`.
-func pick_target(k: int, from: Vector2) -> Vector2:
+## Far point of trip k (the centre if no valid point was found).
+@warning_ignore("integer_division")
+func target(k: int) -> Vector2i:
+	var c := center
+	var R := radius_cm
+	if ground != null and not ground.at(c):
+		return c
 	for a in TRIES:
-		var r := radius_m * sqrt(_unit(k, a * 2 + 1))
-		var ang := _unit(k, a * 2 + 2) * TAU
-		var p := center + Vector2(cos(ang), sin(ang)) * r
-		if _leg_ok(from, p):
-			return p
-	return from
+		var h := WanderRoute.splitmix64(seed_value + k * GOLDEN + a * ATTEMPT_MUL)
+		var x := (h & 0xFFFFFFFF) % (2 * R + 1) - R
+		var y := ((h >> 32) & 0xFFFFFFFF) % (2 * R + 1) - R
+		if x * x + y * y > R * R:
+			continue
+		if ground != null:
+			var n := maxi(1, WanderRoute.ceili_div(_dist_cm(x, y), PROBE_CM))
+			var good := true
+			for i in range(1, n + 1):
+				if not ground.at(Vector2i(c.x + x * i / n, c.y + y * i / n)):
+					good = false
+					break
+			if not good:
+				continue
+		return Vector2i(c.x + x, c.y + y)
+	return c
 
 
-func _begin() -> void:
-	_to = pick_target(_k, _from)
-	var d := _from.distance_to(_to)
-	_travel = ceili(d / speed_mps * TICK_HZ) if d > 0.01 else 0
-	if _travel > 0:
-		var turns := atan2(_to.y - _from.y, _to.x - _from.x) / TAU
-		_heading = int(round(fposmod(turns, 1.0) * 65536.0)) & 0xFFFF
-
-
-## {pos: Vector2 metres, heading: turns (u16, 0 = +x, turning toward +y), moving: bool} at `tick`.
-## Cheap when called with increasing ticks; going back restarts from tick 0.
+## {pos: Vector2i (cm), heading: u16 turns, moving: bool} at `tick` (0 <= tick < 2^40).
+@warning_ignore("integer_division")
 func sample(tick: int) -> Dictionary:
-	if tick < _t0:
-		reset()
-	while tick >= _t0 + _travel + pause_ticks and (_travel + pause_ticks) > 0:
-		_t0 += _travel + pause_ticks
-		_from = _to
-		_k += 1
-		_begin()
-	var dt := tick - _t0
-	if dt < _travel:
-		return {"pos": _from.lerp(_to, float(dt) / float(_travel)), "heading": _heading, "moving": true}
-	return {"pos": _to, "heading": _heading, "moving": false}
+	var phase := WanderRoute.umod(WanderRoute.splitmix64(seed_value ^ PHASE_SALT), _slot)
+	var t := tick + phase
+	var k := t / _slot
+	var o := t % _slot
+	var c := center
+	var p := target(k)
+	var dx := p.x - c.x
+	var dy := p.y - c.y
+	if dx == 0 and dy == 0:
+		return {"pos": c, "heading": 0, "moving": false}
+	var T := maxi(1, WanderRoute.ceili_div(_dist_cm(dx, dy) * tick_hz, speed_cmps))
+	var out := WanderRoute.atan2_turns(dy, dx)
+	var back := WanderRoute.atan2_turns(-dy, -dx)
+	if o < T:
+		return {"pos": Vector2i(c.x + dx * o / T, c.y + dy * o / T), "heading": out, "moving": true}
+	if o < T + pause_ticks:
+		return {"pos": p, "heading": out, "moving": false}
+	if o < 2 * T + pause_ticks:
+		var r := o - T - pause_ticks
+		return {"pos": Vector2i(p.x - dx * r / T, p.y - dy * r / T), "heading": back, "moving": true}
+	return {"pos": c, "heading": back, "moving": false}
