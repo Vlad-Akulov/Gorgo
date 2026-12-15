@@ -1,0 +1,224 @@
+#include "bridge_json.h"
+
+#include <cmath>
+#include <cstdarg>
+#include <cstdio>
+
+namespace gorgo::game::bridge {
+
+namespace {
+
+constexpr double kTwoPi = 6.283185307179586;
+
+#if defined(__GNUC__)
+void put(std::string& s, const char* fmt, ...) __attribute__((format(printf, 2, 3)));
+#endif
+void put(std::string& s, const char* fmt, ...) {
+    char buf[256];
+    va_list ap;
+    va_start(ap, fmt);
+    const int n = vsnprintf(buf, sizeof buf, fmt, ap);
+    va_end(ap);
+    if (n > 0) s.append(buf, size_t(std::min<int>(n, sizeof buf - 1)));
+}
+
+std::string metres(int32_t cm) {
+    char b[32];
+    snprintf(b, sizeof b, "%.2f", double(cm) / 100.0);
+    return b;
+}
+
+std::string fnum(double v) {
+    if (!std::isfinite(v)) v = 0;
+    char b[32];
+    snprintf(b, sizeof b, "%.4f", v);
+    return b;
+}
+
+std::string escape(const std::string& in) {
+    std::string out;
+    for (unsigned char c : in) {
+        if (c == '"' || c == '\\') out += '\\', out += char(c);
+        else if (c < 0x20) put(out, "\\u%04x", c);
+        else out += char(c);
+    }
+    return out;
+}
+
+}  // namespace
+
+const char* event_name(Event::Type t) {
+    switch (t) {
+        case Event::Type::Fire: return "fire";
+        case Event::Type::Hit: return "hit";
+        case Event::Type::Kill: return "kill";
+        case Event::Type::StandardPlanted: return "standard_planted";
+        case Event::Type::StandardLost: return "standard_lost";
+        case Event::Type::HeroDied: return "hero_died";
+        case Event::Type::HeroRespawned: return "hero_respawned";
+        case Event::Type::UnitSown: return "unit_sown";
+        case Event::Type::MatchOver: return "match_over";
+    }
+    return "unknown";
+}
+
+const char* result_name(CommandResult r) {
+    switch (r) {
+        case CommandResult::Ok: return "ok";
+        case CommandResult::NotAllowed: return "not_allowed";
+        case CommandResult::Invalid: return "invalid";
+        case CommandResult::CannotAfford: return "cannot_afford";
+        case CommandResult::QueueFull: return "queue_full";
+        case CommandResult::MatchNotRunning: return "match_not_running";
+    }
+    return "invalid";
+}
+
+std::string world_json(const WorldView& w) {
+    std::string s;
+    s.reserve(4096);
+    put(s, "{\"t\":\"world\",\"tick\":%u", w.tick);
+    if (w.me) {
+        const PlayerState& m = *w.me;
+        put(s, ",\"me\":{\"bronze\":%u,\"kleos\":%u,\"faction\":%u,\"standards\":%u,\"hero_alive\":%u,\"respawn_ds\":%u}", m.bronze, m.kleos, m.faction, m.standards,
+            m.hero_alive, m.respawn_ds);
+    }
+    if (w.match) {
+        const MatchState& m = *w.match;
+        put(s, ",\"match\":{\"sparta\":%u,\"thebes\":%u,\"left\":%u,\"phase\":%u,\"winner\":%u,\"goal\":%u}", m.sparta_kleos, m.thebes_kleos, m.seconds_left, m.phase,
+            m.winner, m.kleos_goal);
+    }
+    s += ",\"units\":[";
+    bool first = true;
+    for (const auto& u : w.units) {
+        const UnitState& v = u.s;
+        if (!first) s += ',';
+        first = false;
+        put(s, "[%u,%s,%s,%u,%s,%u,%u,%u,%u]", u.id, metres(v.x_cm).c_str(), metres(v.y_cm).c_str(), v.hp, fnum(double(v.heading) * kTwoPi / 256.0).c_str(), v.kind,
+            v.flags, v.order, v.owner);
+    }
+    s += "],\"heroes\":[";
+    first = true;
+    for (const auto& h : w.heroes) {
+        const HeroState& v = h.s;
+        if (!first) s += ',';
+        first = false;
+        put(s, "[%u,%s,%s,%s,%s,%s,%u,%u,%u,%u,%s,%s]", h.id, metres(v.x_cm).c_str(), metres(v.y_cm).c_str(), metres(v.z_cm).c_str(),
+            fnum(double(v.yaw) * kTwoPi / 65536.0).c_str(), fnum(double(v.pitch) * (kTwoPi / 4.0) / 32767.0).c_str(), v.hp, v.flags, v.cooldown, v.owner,
+            metres(v.vx_cms).c_str(), metres(v.vy_cms).c_str());
+    }
+    s += "],\"buildings\":[";
+    first = true;
+    for (const auto& b : w.buildings) {
+        const BuildingState& v = b.s;
+        if (!first) s += ',';
+        first = false;
+        put(s, "[%u,%s,%s,%u,%u,%u,%u,%u,%u,%u]", b.id, metres(v.x_cm).c_str(), metres(v.y_cm).c_str(), v.hp, v.kind, v.faction, v.progress, v.flags, v.owner, v.queued);
+    }
+    s += "],\"nodes\":[";
+    first = true;
+    for (const auto& n : w.nodes) {
+        if (!first) s += ',';
+        first = false;
+        put(s, "[%u,%s,%s]", n.id, metres(n.s.x_cm).c_str(), metres(n.s.y_cm).c_str());
+    }
+    s += "]}";
+    return s;
+}
+
+std::string welcome_json(const Welcome& w) {
+    std::string s;
+    put(s, "{\"t\":\"welcome\",\"player\":%u,\"faction\":%u,\"map\":\"%s\",\"tick_hz\":%u,\"kleos_goal\":%u,\"match_seconds\":%u}", w.player, unsigned(w.faction),
+        escape(w.map).c_str(), w.tick_hz, w.kleos_goal, w.match_seconds);
+    return s;
+}
+
+std::string events_json(const std::vector<Event>& events) {
+    std::string s = "{\"t\":\"events\",\"list\":[";
+    bool first = true;
+    for (const Event& e : events) {
+        if (!first) s += ',';
+        first = false;
+        put(s, "{\"type\":\"%s\",\"a\":%u,\"b\":%u,\"x\":%s,\"y\":%s,\"dx\":%s,\"dy\":%s,\"value\":%d}", event_name(e.type), e.a, e.b, fnum(e.pos.x).c_str(),
+            fnum(e.pos.y).c_str(), fnum(e.dir.x).c_str(), fnum(e.dir.y).c_str(), e.value);
+    }
+    s += "]}";
+    return s;
+}
+
+std::string cmd_result_json(CommandResult r) {
+    std::string s;
+    put(s, "{\"t\":\"cmd_result\",\"result\":\"%s\"}", result_name(r));
+    return s;
+}
+
+std::string status_json(bool connected, std::optional<DenyReason> denied) {
+    std::string s;
+    put(s, "{\"t\":\"status\",\"connected\":%s,\"denied\":%s}", connected ? "true" : "false", denied ? (*denied == DenyReason::SeatTaken ? "\"seat_taken\"" : "\"bad_request\"") : "null");
+    return s;
+}
+
+namespace {
+std::optional<long long> int_in(const Json& j, const char* key, long long lo, long long hi) {
+    const Json* v = j.find(key);
+    if (!v) return std::nullopt;
+    auto n = v->as_int();
+    if (!n || *n < lo || *n > hi) return std::nullopt;
+    return n;
+}
+std::optional<double> num_in(const Json& j, const char* key) {
+    const Json* v = j.find(key);
+    if (!v) return std::nullopt;
+    auto n = v->as_number();
+    if (!n || !std::isfinite(*n) || std::fabs(*n) > 1e6) return std::nullopt;
+    return n;
+}
+}  // namespace
+
+std::optional<HeroInput> parse_input(const Json& j) {
+    auto mx = int_in(j, "mx", -127, 127), my = int_in(j, "my", -127, 127), yaw = int_in(j, "yaw", 0, 65535), pitch = int_in(j, "pitch", -32767, 32767),
+         b = int_in(j, "b", 0, 255);
+    if (!mx || !my || !yaw || !pitch || !b) return std::nullopt;
+    HeroInput in;
+    in.move_x = int8_t(*mx);
+    in.move_y = int8_t(*my);
+    in.yaw = uint16_t(*yaw);
+    in.pitch = int16_t(*pitch);
+    in.buttons = uint8_t(*b);
+    return in;
+}
+
+std::optional<Command> parse_command(const Json& j) {
+    const Json* t = j.find("type");
+    if (!t || !t->as_string()) return std::nullopt;
+    Command c;
+    const std::string& ty = *t->as_string();
+    if (ty == "move") c.type = Command::Type::Move;
+    else if (ty == "attack_move") c.type = Command::Type::AttackMove;
+    else if (ty == "stop") c.type = Command::Type::Stop;
+    else if (ty == "sow") c.type = Command::Type::Sow;
+    else return std::nullopt;
+
+    if (c.type == Command::Type::Sow) {
+        auto b = int_in(j, "building", 1, 0xFFFFFFFFLL), k = int_in(j, "kind", 1, 3);
+        if (!b || !k) return std::nullopt;
+        c.building = uint32_t(*b);
+        c.kind = UnitKind(*k);
+        return c;
+    }
+    const Json* us = j.find("units");
+    if (!us || !us->as_array() || us->as_array()->empty() || us->as_array()->size() > 64) return std::nullopt;
+    for (const Json& u : *us->as_array()) {
+        auto id = u.as_int();
+        if (!id || *id < 1 || *id > 0xFFFFFFFFLL) return std::nullopt;
+        c.units.push_back(uint32_t(*id));
+    }
+    if (c.type != Command::Type::Stop) {
+        auto x = num_in(j, "x"), y = num_in(j, "y");
+        if (!x || !y) return std::nullopt;
+        c.target = {float(*x), float(*y)};
+    }
+    return c;
+}
+
+}  // namespace gorgo::game::bridge
