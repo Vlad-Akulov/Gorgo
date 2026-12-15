@@ -1,0 +1,54 @@
+name: net
+
+on:
+  push:
+    paths: ["net/**", ".github/workflows/net.yml"]
+  pull_request:
+    paths: ["net/**", ".github/workflows/net.yml"]
+
+jobs:
+  build-and-test:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-gcc-sanitize
+            os: ubuntu-latest
+            cc: gcc
+            cxx: g++
+            config: Debug
+            sanitize: "ON"
+          - name: linux-clang-release
+            os: ubuntu-latest
+            cc: clang
+            cxx: clang++
+            config: Release
+            sanitize: "OFF"
+          - name: macos-clang
+            os: macos-latest
+            cc: clang
+            cxx: clang++
+            config: Release
+            sanitize: "OFF"
+          - name: windows-msvc
+            os: windows-latest
+            config: Release
+            sanitize: "OFF"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        shell: bash
+        env:
+          CC: ${{ matrix.cc }}
+          CXX: ${{ matrix.cxx }}
+        run: >
+          cmake -S net -B build
+          -DCMAKE_BUILD_TYPE=${{ matrix.config }}
+          -DGORGO_NET_WERROR=ON
+          -DGORGO_NET_SANITIZE=${{ matrix.sanitize }}
+      - name: Build
+        run: cmake --build build --config ${{ matrix.config }} --parallel
+      - name: Test
+        run: ctest --test-dir build -C ${{ matrix.config }} --output-on-failure
