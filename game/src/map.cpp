@@ -219,6 +219,14 @@ Vec2 GameMap::move_and_slide(Vec2 from, Vec2 delta, float radius) const {
     return p;
 }
 
+float GameMap::blocker_height_tile(int tx, int ty) const {
+    const TerrainType* t = terrain_at_tile(tx, ty);
+    if (!t) return 100.0f;
+    if (t->name == "mountain") return 40.0f;
+    if (t->name == "forest") return 6.0f;
+    return t->walkable ? 0.0f : (t->name == "water" ? 0.0f : 40.0f);
+}
+
 bool GameMap::blocks_sight_tile(int tx, int ty) const {
     const TerrainType* t = terrain_at_tile(tx, ty);
     if (!t) return true;  // the edge of the world

@@ -108,7 +108,7 @@ TEST(sim_hero_javelin_kills_a_runner_and_scores_kleos) {
     in.buttons = kBtnFire;
     s.set_hero_input(sp, in);
     const int kleos_before = s.kleos(Faction::Sparta);
-    run(s, 0.1);
+    run(s, 0.4);  // the javelin takes about a sixth of a second to cross 10 m
     CHECK(s.units().empty() || s.units().begin()->second.hp < 30);
     run(s, 1.0);
     CHECK(s.units().empty());
@@ -560,7 +560,7 @@ TEST(sim_a_bash_breaks_the_shield_for_a_few_seconds) {
     const int hp_before = u2.hp;
     in.buttons = kBtnFire;
     s.set_hero_input(sp, in);
-    run(s, 0.1);
+    run(s, 0.4);
     const int taken = hp_before - s.units().at(id).hp;
     CHECK(taken >= 33);
     // ... and the shield comes back

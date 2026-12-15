@@ -160,6 +160,23 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
         return CommandResult::Ok;
     }
 
+    if (c.building >= kWeaponItemBase && c.building < kWeaponItemBase + kWeaponOffers) {  // one of the match's weapons
+        if (p.faction != Faction::Sparta) return CommandResult::Invalid;
+        if (!present) return CommandResult::OutOfReach;
+        if (shop_.closed > 0) return CommandResult::ShopClosed;
+        const int slot = int(c.building - kWeaponItemBase);
+        if (p.weapons_owned & (1u << slot)) return CommandResult::Invalid;
+        static constexpr int kWeaponPrice[kWeaponOffers] = {70, 110, 150};
+        const int price = kWeaponPrice[slot];
+        if (p.drachma < price) return CommandResult::CannotAfford;
+        p.drachma -= price;
+        p.spent += price;
+        shop_.till += price;
+        p.weapons_owned = uint8_t(p.weapons_owned | (1u << slot));
+        if (Hero* h = hero_of(player_index)) h->weapon = uint8_t(slot + 1);  // bought weapons go straight into the hand
+        emit({Event::Type::Bought, c.building, player_index, shop_.pos, {}, 1});
+        return CommandResult::Ok;
+    }
     const ItemInfo* item = item_info(c.building);
     if (!item || item->buyer != p.faction) return CommandResult::Invalid;
     if (!present) return CommandResult::OutOfReach;

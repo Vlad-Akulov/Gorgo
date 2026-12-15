@@ -1,0 +1,46 @@
+// The Spartan's weapons (docs/prototype.md, "Weapons and projectiles").
+//
+// Everything the hero throws is a real projectile that flies on a gravity arc, takes time to arrive, can be lobbed over
+// trees and shields, and stops at mountains. Everything he swings is a short sweep that physically shoves what it hits.
+// A weapon is a base (how it moves) plus an effect (what it adds). The shop sells three weapons per match; WHICH three
+// is drawn from the match seed, so every game's loadout differs and a client can show it without being told.
+#pragma once
+
+#include <cstdint>
+#include <string>
+
+namespace gorgo::game {
+
+enum class WeaponBase : uint8_t { Javelin = 0, Bow = 1, Axe = 2, Maul = 3, Sword = 4, Spear = 5 };
+enum class WeaponEffect : uint8_t { None = 0, Whirl = 1, Pierce = 2, Burn = 3, Chill = 4, Heavy = 5 };
+inline constexpr int kWeaponBases = 6, kWeaponEffects = 6;
+inline constexpr int kWeaponOffers = 3;   // weapons for sale per match, bought with item ids kWeaponItemBase + slot
+inline constexpr uint32_t kWeaponItemBase = 21;
+
+struct WeaponDef {
+    WeaponBase base = WeaponBase::Javelin;
+    WeaponEffect effect = WeaponEffect::None;
+    friend bool operator==(const WeaponDef&, const WeaponDef&) = default;
+};
+
+struct WeaponStats {
+    const char* name;
+    bool melee;
+    float period;      // seconds between uses (before upgrades)
+    int damage_pct;    // of the hero's base damage (33 plus upgrades)
+    float speed;       // ranged: launch speed in m/s at the base range
+    float gravity;     // ranged: m/s^2 pulling it down
+    float reach;       // melee: metres from the hero
+    float arc_deg;     // melee: full width of the sweep
+    float knock;       // metres a hit unit is shoved
+};
+const WeaponStats& weapon_stats(WeaponBase base);
+const char* effect_name(WeaponEffect effect);
+std::string weapon_name(const WeaponDef& def);        // "Spinning Maul", "Burning Bow", "Javelin"
+uint8_t weapon_code(const WeaponDef& def);            // base * 8 + effect, what the wire carries
+WeaponDef weapon_from_code(uint8_t code);
+// The weapon on sale in `slot` (0..kWeaponOffers-1) for this seed. Slot 0 is always ranged, slot 1 melee, slot 2 either;
+// the three bases differ and the three effects differ.
+WeaponDef weapon_offer(uint32_t seed, int slot);
+
+}  // namespace gorgo::game
