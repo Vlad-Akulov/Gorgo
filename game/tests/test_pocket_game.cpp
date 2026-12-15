@@ -238,6 +238,7 @@ TEST(pocket_a_javelin_from_the_disc_hurts_an_argo_unit) {
     const PocketArenaMsg arena = *rig.argo->pocket_arena();
     auto states = rig.argo->take_pocket_states();
     const PocketUnitMsg u0 = states.back().units[0];
+    const int16_t start_hp = u0.hp;
     Sim& sim = rig.server->sim_for_tests();
     const uint32_t hero = sim.heroes().begin()->first;
     // Three cells inward of unit 0, facing it (yaw 0 faces +x, half a turn faces -x).
@@ -251,7 +252,7 @@ TEST(pocket_a_javelin_from_the_disc_hurts_an_argo_unit) {
     CHECK(!states.empty());
     // The javelin hits the first unit on its line only (units start side by side), once.
     int hurt = 0;
-    for (const auto& u : states.back().units) hurt += u.hp < 100 ? 1 : 0;
+    for (const auto& u : states.back().units) hurt += u.hp < start_hp ? 1 : 0;
     CHECK_EQ(hurt, 1);
 }
 

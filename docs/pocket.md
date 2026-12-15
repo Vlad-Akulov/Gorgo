@@ -24,7 +24,7 @@ ticks), repeating until the mission ends. **(guess: all timings)**
   orders per unit (`kMove` to a cell, `kAttack` on an intruder id). Planning
   overlaps real time, so the Argo never stands idle while others act.
 - **Argo turn.** The queued orders run, deterministically, in unit order. During
-  it, real-time players inside the disc move at **60%** speed **(guess)**: slowed,
+  it, real-time players inside the disc move at **50%** speed **(guess)**: slowed,
   never frozen, and they can still shoot, take cover and act.
 - **No stalls.** Orders unfinished when the turn ends are dropped, an empty plan
   just means a quiet turn, and submitting late only means "next turn". The
@@ -32,11 +32,11 @@ ticks), repeating until the mission ends. **(guess: all timings)**
 
 ## Action points
 
-Each living Argo unit gets **6 AP** at the start of every turn **(guess)**. A move
+Each living Argo unit (150 HP **(guess, playtest)**) gets **8 AP** at the start of every turn **(guess)**. A move
 costs 1 AP per cell and takes 5 ticks per cell (8 m/s, a runner's pace). An
 attack costs 2 AP and takes 10 ticks. A move too long for the AP left goes as far as the AP allow. Other orders that are
 impossible when their turn comes (no path, no AP, target gone, out of range, no line
-of sight) are skipped and cost nothing, so a stale plan cannot waste a unit's whole turn.
+of sight, target already at the damage cap) are skipped and cost nothing, so a stale plan cannot waste a unit's whole turn.
 An attack is re-checked when it lands: if the target has moved out of range or
 sight, the shot is lost and the AP stays spent. Range is 12 cells (24 m), sight
 is an integer Bresenham line over the grid, and walls block it.
@@ -47,8 +47,8 @@ These are the rules that stop the pocket becoming a pause button for one side.
 All numbers are **(guess)** and meant to be tuned in playtests.
 
 1. **Slowed, not frozen** (above): intruders always have agency.
-2. **Per-target damage cap**: all Argo attacks together can deal at most 50
-   damage to one intruder per round, so five units focusing a player cannot
+2. **Per-target damage cap**: all Argo attacks together can deal at most 70
+   damage (a full-health player, 100 HP, never dies in one turn) to one intruder per round, so five units focusing a player cannot
    delete them during a turn they barely saw coming. Hits over the cap are
    reported with `damage == 0, capped == true` so clients can show them.
 3. **Deterministic, order-independent hits**: the roll is a hash of (seed, tick,
@@ -66,7 +66,7 @@ All numbers are **(guess)** and meant to be tuned in playtests.
 
 `Pocket::open` takes an optional cover mask (low walls, rubble: walkable, no effect
 on sight). It applies to **both sides equally**: a shot at anything standing in a
-cover cell loses 25 points of hit chance, and `damage_unit()` takes 25% off damage
+cover cell loses 25 points of hit chance, and `damage_unit()` takes 40% off damage
 to an Argo unit in cover **(guess)**. Real-time players are in cover when their
 cell is.
 
@@ -79,6 +79,15 @@ at 50% **(guess: all of it)**, and the arming is spent either way. It lapses whe
 next Argo turn starts. So standing still or ducking out of sight beats it, and
 sprinting across a kill zone does not: the counter is a player decision, never a
 guaranteed hit. The per-target damage cap applies, so overwatch cannot stack past it.
+
+## Tuning (2026-12-15, `playtest_pocket`)
+
+The first harness run had the real-time side wiping the Argo in 97% of games against a sprinter and 100% against a swarm,
+and the cap swallowing 48% of Argo hits. Changes: unit HP 100 to 150, AP 6 to 8, cap 50 to 70, an attack on a target already
+at the cap is skipped for free (wasted hits fell to about a third), cover cut 25% to 40%, turn slow 60% to 50%. Now the best
+Argo strategy (`cover-adv`) beats a sprinter in about 80% of games and a cover-hugger in over 90%, while four shooters and a
+stationary camper still beat it (the harness does not kill intruders, so the Argo cannot dislodge a camper there). No Argo
+strategy wins against everything. The harness's intruders hit for 6 where a javelin does 30, so these are relative numbers.
 
 ## Missions
 

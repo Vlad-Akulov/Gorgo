@@ -283,7 +283,20 @@ static void test_escalation() {
     CHECK(back && back->level() == 1);
 }
 
+// Intruder coordinates anywhere in int32 (a bad or hostile position) must not overflow: UBSan aborts if they do.
+static void test_extreme_intruder_coordinates() {
+    World w(42);
+    const int32_t hi = INT32_MAX, lo = INT32_MIN;
+    std::array<Intruder, 4> far{{{1, hi, hi, true}, {2, lo, lo, true}, {3, lo, hi, false}, {4, hi, lo, false}}};
+    Minotaur m(&w.graph, w.cfg, 5);
+    for (int t = 0; t < 400; ++t) {
+        auto r = m.step(far);
+        CHECK(!r.hit.has_value());   // nobody that far away is ever caught
+    }
+}
+
 int main() {
+    test_extreme_intruder_coordinates();
     test_escalation();
     test_patrol_soak();
     test_determinism_and_restore();
