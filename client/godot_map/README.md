@@ -66,3 +66,11 @@ from the `labyrinth_*` models as its own layer node under Knossos at y = -20 m
 godot --headless --path client/godot_map --script res://tests/run_labyrinth_tests.gd
 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a godot --path client/godot_map --rendering-driver opengl3 --script res://labyrinth/render_labyrinth.gd -- out.png [top|angle]
 ```
+
+## Water, roads and flora
+
+`props/water_roads.gd` (`WaterRoads`) loads `roads_rivers.json` + `overlay.bin` (sha256-checked, refused on mismatch).
+`props/flora_placer.gd` dresses it: reeds and lily pads on rivers, stone/wooden bridges at fords, herms and cypresses
+along roads, cliff faces on cliff tiles, wheat/vineyards/barley/lavender round the poleis, driftwood on beaches.
+Pass the `WaterRoads` as the last argument of `PropsBuilder.build`. The sea floor is now drawn at -2 m / -8 m, below the
+water plane, which removed the striping (`height_at` still returns the data height).
