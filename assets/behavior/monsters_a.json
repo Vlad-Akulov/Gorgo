@@ -782,7 +782,7 @@
  },
  "medusa_gorgon": {
   "tier": "heroic",
-  "gait": "biped",
+  "gait": "serpent",
   "habitat": {
    "terrain": [
     "hill",
@@ -1041,7 +1041,7 @@
  },
  "lamia": {
   "tier": "minor",
-  "gait": "biped",
+  "gait": "serpent",
   "habitat": {
    "terrain": [
     "forest",
@@ -1346,7 +1346,7 @@
  },
  "typhon": {
   "tier": "legend",
-  "gait": "biped",
+  "gait": "multi_headed",
   "habitat": {
    "terrain": [
     "mountain"
