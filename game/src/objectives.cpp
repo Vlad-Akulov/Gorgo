@@ -42,9 +42,19 @@ void Sim::init_objectives() {
     }
 }
 
+void Sim::summon_beast(Vec2 at) {
+    Beast b;
+    b.id = new_id();
+    b.home = b.pos = at;
+    b.hp = config_.objectives.beast_hp;
+    b.summoned = true;
+    beasts_[b.id] = b;
+}
+
 void Sim::pay_spartan(uint8_t player, int drachma, int kleos) {
     if (player >= players_.size()) return;
     players_[player].drachma += spartan_income(player, drachma);
+    gods_share(drachma);
     add_kleos(players_[player].faction, kleos);
 }
 
@@ -83,6 +93,7 @@ void Sim::tick_objectives(float dt) {
         const float len = length(d);
         if (len > 0.05f && !(prey && best <= c.beast_reach * 0.8f)) b.pos = map_->move_and_slide(b.pos, d * (std::min(len, speed * dt) / len), 0.6f);
     }
+    for (auto it = beasts_.begin(); it != beasts_.end();) it = (it->second.summoned && it->second.hp <= 0) ? beasts_.erase(it) : std::next(it);
     // ---- relic
     if (relic_.id) {
         relic_.cooldown = std::max(0.0f, relic_.cooldown - dt);

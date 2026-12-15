@@ -19,6 +19,7 @@
 
 #include "gorgo/game/map.h"
 #include "gorgo/game/schema.h"
+#include "gorgo/game/gods.h"
 #include "gorgo/game/objectives.h"
 #include "gorgo/game/trade.h"
 
@@ -90,7 +91,7 @@ inline HeroInput with_speed(HeroInput in, int speed_pct) {
 }
 
 struct Command {
-    enum class Type : uint8_t { Move = 1, AttackMove = 2, Stop = 3, Sow = 4, Build = 5, Buy = 6, Loot = 7 };  // Buy: the item id in `building`
+    enum class Type : uint8_t { Move = 1, AttackMove = 2, Stop = 3, Sow = 4, Build = 5, Buy = 6, Loot = 7, Sell = 8, Power = 9 };  // Buy: the item id in `building`
     Type type = Type::Stop;
     std::vector<uint32_t> units;  // for Move, AttackMove, Stop
     Vec2 target;                  // metres, for Move and AttackMove; for Build, where the new tooth field goes
@@ -109,6 +110,7 @@ enum class CommandResult : uint8_t {
     Locked,         // not available yet: a unit still locked in the build-up, or a loot before the loot season
     OutOfReach,     // Buy or Loot: nobody of yours is at the shop
     ShopClosed,     // the shop is shut after a loot, or has nothing to take
+    OnCooldown,     // a god power that is still resting
 };
 
 // ---- what the sim reports ------------------------------------------------------
@@ -129,6 +131,7 @@ struct Event {
         Bought,           // a = item id (trade.h Item), b = player, value = new level
         ShopLooted,       // b = player, value = Drachma taken
         WarCry,           // a hero shouted: pos, value = units stunned
+        GodPower,         // a = Power id, b = the Gods' player, pos = where (targeted powers), value = units hit or beasts summoned
         ObjectiveDone,    // a beast was slain, the relic delivered or the riddle solved: a = its id, b = player, value = Drachma paid
     };
     Type type = Type::Fire;
@@ -161,6 +164,7 @@ struct SimConfig {
     TradeConfig trade;
     ObjectiveConfig objectives;
     AbilityConfig abilities;
+    GodConfig gods;
 };
 
 struct UnitStats {
@@ -251,6 +255,7 @@ struct Player {
     std::string name;
     bool bot = false;
     double bronze = 0;
+    double devotion = 0;                // the Gods' purse (gods.h)
     double spent = 0;                   // paid across the merchants' counter: earns the standing discount
     double drachma = 0;                 // Spartan money (shrines, kills), spent at the shop
     uint8_t upgrades[kItemSlots] = {};  // levels bought, indexed by Item
@@ -364,6 +369,15 @@ public:
     const std::map<uint32_t, Shrine>& shrines() const { return shrines_; }
     const Shop& shop() const { return shop_; }
     bool shop_open() const;
+    // ---- the Gods
+    bool has_gods() const;
+    double devotion() const;
+    float god_cooldown(Power p) const { return god_cd_[size_t(p)]; }
+    float lame_left() const { return lame_left_; }
+    float harvest_left() const { return harvest_left_; }
+    float market_left() const { return market_left_; }
+    float stillness_left() const { return stillness_left_; }
+    int effective_speed_pct(uint32_t hero_id) const { auto it = heroes_.find(hero_id); return it == heroes_.end() ? 100 : hero_speed_pct(it->second); }
     // ---- bounty beasts, the relic and the riddle (objectives.h, game/src/objectives.cpp)
     const std::map<uint32_t, Beast>& beasts() const { return beasts_; }
     const Relic& relic() const { return relic_; }
@@ -389,6 +403,15 @@ private:
     void use_portal(Hero& h);
     void init_trade();
     void init_objectives();
+    // ---- the Gods (gods.h, game/src/gods.cpp)
+    void tick_gods(float dt);
+    CommandResult god_command(uint8_t player_index, const Command& c);
+    void add_devotion(double amount);
+    void gods_share(int drachma);
+    void summon_beast(Vec2 at);
+    int hero_speed_pct(const Hero& h) const;
+    float god_cd_[8] = {};
+    float lame_left_ = 0, harvest_left_ = 0, market_left_ = 0, stillness_left_ = 0;
     void tick_objectives(float dt);
     void riddle_reset();
     bool hit_beast(uint32_t id, int damage, uint8_t attacker);
@@ -430,7 +453,7 @@ private:
     Shop shop_;
     std::vector<Event> events_;
     std::vector<BashRam> bashes_;
-    int kleos_[3] = {0, 0, 0};
+    int kleos_[5] = {0, 0, 0, 0, 0};
     uint32_t next_id_ = 1;
     uint8_t phase_ = kPhaseWaiting;
     Faction winner_ = Faction::None;

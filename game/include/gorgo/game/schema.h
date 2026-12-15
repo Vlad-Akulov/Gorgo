@@ -19,7 +19,7 @@
 
 namespace gorgo::game {
 
-enum class Faction : uint8_t { None = 0, Sparta = 1, Thebes = 2, Argo = 3 };  // Argo: the pocket's turn-based player; has no sim player, see docs/pocket.md
+enum class Faction : uint8_t { None = 0, Sparta = 1, Thebes = 2, Argo = 3, Gods = 4 };  // Argo: the pocket's turn-based player; has no sim player, see docs/pocket.md
 const char* to_string(Faction f);
 
 // Replication entity types.
@@ -32,6 +32,7 @@ inline constexpr uint8_t kTypeMatch = 6;   // public score and clock
 inline constexpr uint8_t kTypeAttackFx = 8; // a monster's special attack in flight or just landed, see AttackFxState
 inline constexpr uint8_t kTypeShrine = 9;  // a neutral objective, NodeState layout: progress = capture percent, reserved[0] = cooldown seconds left (cap 255)
 inline constexpr uint8_t kTypeShop = 10;   // the neutral trading post, NodeState layout: owner = 1 when open, progress = season (cap 255), reserved = the till (u16 little endian, cap 65535)
+inline constexpr uint8_t kTypeGodFx = 12;     // the Gods' lingering effects, NodeState layout: x_cm = lame foot cs left, y_cm = bad harvest cs left, owner = market fever s left (cap 255), progress = stillness s left (cap 100)
 inline constexpr uint8_t kTypeObjective = 11; // bounty beast / relic / riddle stone, NodeState layout: owner = ObjectiveKind, progress and reserved by kind (see game_server.cpp publish)
 inline constexpr uint8_t kObjBeast = 1, kObjRelic = 2, kObjStone = 3;
 inline constexpr uint8_t kTypeMonster = 7; // a roaming neutral monster (world/wander), see monsters.h

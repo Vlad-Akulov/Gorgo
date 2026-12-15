@@ -35,6 +35,7 @@ struct WorldView {
     std::vector<H> heroes;
     std::vector<B> buildings;
     std::vector<N> nodes;
+    std::optional<NodeState> godfx;  // lingering god effects (kTypeGodFx)
     std::vector<N> objectives;  // beasts, the relic and riddle stones (kTypeObjective)
     std::vector<N> shrines;  // neutral objectives (kTypeShrine)
     std::optional<NodeState> shop;  // the trading post (kTypeShop)

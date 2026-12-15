@@ -40,9 +40,10 @@ void GameServer::reset_match() {
     sim_ = std::make_unique<Sim>(map_, config_.sim);
     writer_ = std::make_unique<net::ReplicationWriter>(schema_);
     seats_.clear();
-    seats_.resize(2);
+    seats_.resize(3);
     sim_->add_player(Faction::Sparta, "Sparta", true);
     sim_->add_player(Faction::Thebes, "Thebes", true);
+    sim_->add_player(Faction::Gods, "Gods", true);
     for (Peer& p : peers_) p = Peer{};
     live_.clear();
     previous_live_.clear();
@@ -56,6 +57,7 @@ void GameServer::reset_match() {
         if (!config_.monsters->reset(match_seed_, &err)) std::fprintf(stderr, "monsters: %s\n", err.c_str());
         monster_first_id_ = sim_->reserve_ids(uint32_t(config_.monsters->size()));
     }
+    god_fx_id_ = sim_->reserve_ids(1);
     pocket_reset();
     maze_reset();
 }
@@ -183,7 +185,7 @@ void GameServer::handle_messages(uint16_t client) {
 void GameServer::step() {
     if (sim_->phase() == kPhaseRunning)
         for (uint8_t i = 0; i < seats_.size(); ++i)
-            if (!seats_[i].human() && sim_->player(i)->bot) seats_[i].bot.think(*sim_, i);
+            if (!seats_[i].human() && sim_->player(i)->bot && (config_.gods_bot || sim_->player(i)->faction != Faction::Gods)) seats_[i].bot.think(*sim_, i);
     step_monsters();  // before the tick, so a unit it kills is swept out by this tick instead of lingering at 0 hp
     sim_->tick();
     std::vector<Event> fresh = sim_->take_events();
@@ -275,7 +277,7 @@ void GameServer::publish() {
         s.vy_cms = int16_t(std::clamp(to_cm(h.vel.y), -32000, 32000));
         s.input_seq = uint16_t(h.applied_seq & 0xFFFF);
         s.vz_cms = int16_t(std::clamp(to_cm(h.vz), -32000, 32000));
-        s.slow_pct = uint8_t(std::clamp(100 - h.speed_pct, 0, 100));
+        s.slow_pct = uint8_t(std::clamp(100 - sim_->effective_speed_pct(id), 0, 100));  // the pocket's slow and Lame foot
         s.dash_ms = uint8_t(std::clamp(int(std::lround(std::max(0.0f, h.dash_left) * 1000.0f)), 0, 255));
         s.bash_cd_cs = uint8_t(std::clamp(int(std::lround(std::max(0.0f, h.bash_cd) * 100.0f)), 0, 255));
         // Ability cooldowns for the HUD: high nibble war cry, low nibble volley, 15 = just used, 0 = ready.
@@ -364,6 +366,14 @@ void GameServer::publish() {
         s.pack(out);
         upsert(sp.id, kTypeShop, buf, kNodeStateSize, sp.pos, 0, Faction::None);
     }
+    {  // the Gods' lingering effects, public so every HUD can show them
+        NodeState s;
+        s.x_cm = int32_t(std::lround(sim_->lame_left() * 100.0f)), s.y_cm = int32_t(std::lround(sim_->harvest_left() * 100.0f));
+        s.owner = uint8_t(std::clamp(int(std::ceil(sim_->market_left())), 0, 255));
+        s.progress = uint8_t(std::clamp(int(std::ceil(sim_->stillness_left())), 0, 100));
+        s.pack(out);
+        upsert(god_fx_id_, kTypeGodFx, buf, kNodeStateSize, {0, 0}, 0, Faction::None);
+    }
     maze_publish();
     if (config_.monsters) {
         // Wander runs at 20 Hz: the state changes every third sim tick at 60 Hz, which delta coding makes free.
@@ -395,6 +405,12 @@ void GameServer::publish() {
             s.reserved[0] = uint8_t(tenths & 0xFF), s.reserved[1] = uint8_t((tenths >> 8) & 0xFF);
             s.reserved[2] = uint8_t(std::min<size_t>(sim_->population(i), 255));  // live plus queued units
             s.reserved[3] = uint8_t(std::min<size_t>(sim_->population_cap(), 255));
+        }
+        if (p->faction == Faction::Gods) {
+            // Devotion rides in `bronze`; reserved[0..4] = seconds of cooldown left on powers 1..5, `standards` = power 6.
+            s.bronze = uint32_t(std::max(0.0, p->devotion));
+            for (int k = 1; k <= 5; ++k) s.reserved[size_t(k - 1)] = uint8_t(std::clamp(int(std::ceil(sim_->god_cooldown(Power(k)))), 0, 255));
+            s.standards = uint8_t(std::clamp(int(std::ceil(sim_->god_cooldown(Power::Stillness))), 0, 255));
         }
         // Upgrades bought: Sparta reserved[0..2] = hero HP, javelin damage, javelin speed levels. Thebes reserved[4] =
         // bit0 Shieldwall drill, bit1 Brute drill, bits2-3 forced march level, bits4-5 bronze plates level.
@@ -445,9 +461,10 @@ bool GameServer::interested(uint16_t client, const net::EntityInfo& e) const {
     const Peer& peer = peers_[client];
     if (peer.player == kNone || e.tag >= vis_.size()) return false;
     const Vis& v = vis_[e.tag];
-    if (v.type == kTypeMatch || v.type == kTypeNode || v.type == kTypeShrine || v.type == kTypeShop || v.type == kTypeObjective) return true;
+    if (v.type == kTypeMatch || v.type == kTypeNode || v.type == kTypeShrine || v.type == kTypeShop || v.type == kTypeObjective || v.type == kTypeGodFx) return true;
     if (v.type == kTypePlayer) return v.owner == peer.player;
     const Faction mine = sim_->player(peer.player)->faction;
+    if (mine == Faction::Gods) return true;  // the gods see everything
 
     if (mine == Faction::Sparta) {
         if (v.type == kTypeBuilding || v.type == kTypeHero) return true;
@@ -502,7 +519,9 @@ void GameServer::send_events() {
             }
             // cosmetic: only what this player could see
             bool near = false;
-            if (mine == Faction::Sparta) {
+            if (mine == Faction::Gods) {
+                near = true;
+            } else if (mine == Faction::Sparta) {
                 for (const auto& [id, h] : sim_->heroes())
                     if (h.owner == peer.player && distance(h.pos, e.pos) <= config_.spartan_view_m) near = true;
             } else {

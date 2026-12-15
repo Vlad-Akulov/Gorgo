@@ -12,6 +12,7 @@ const char* to_string(Faction f) {
         case Faction::Sparta: return "sparta";
         case Faction::Thebes: return "thebes";
         case Faction::Argo: return "argo";
+        case Faction::Gods: return "gods";
         case Faction::None: break;
     }
     return "none";
@@ -154,6 +155,7 @@ gorgo::net::Schema make_schema() {
     s.add(kTypeNode, kNodeStateSize, 0.2);
     s.add(kTypeShrine, kNodeStateSize, 0.2);
     s.add(kTypeObjective, kNodeStateSize, 0.2);
+    s.add(kTypeGodFx, kNodeStateSize, 0.2);
     s.add(kTypeShop, kNodeStateSize, 0.2);
     s.add(kTypePlayer, kPlayerStateSize, 3.0);
     s.add(kTypeMatch, kMatchStateSize, 3.0);
