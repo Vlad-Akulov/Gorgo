@@ -31,6 +31,34 @@ def timeline(pts_cm, speed=SPEED_CMPS, hz=TICK_HZ, pause=PAUSE_TICKS):
     return lens, ticks, cum
 
 
+def sample(pts_cm, seed, tick, speed=SPEED_CMPS, hz=TICK_HZ, pause=PAUSE_TICKS):
+    """Independent model of Route::sample: returns (x, y, moving). Integer truncation
+    toward zero for the interpolation, as in C++ (int64 division)."""
+    n = len(pts_cm)
+    _, ticks, cum = timeline(pts_cm, speed, hz, pause)
+    cycle = cum[n]
+    t = (tick % cycle + cum[splitmix64(seed) % n]) % cycle
+    i = max(k for k in range(n) if cum[k] <= t)
+    ins = t - cum[i]
+    a, b = pts_cm[i], pts_cm[(i + 1) % n]
+    if ins < ticks[i]:
+        def lerp(p, q):
+            num = (q - p) * ins
+            return p + (abs(num) // ticks[i]) * (1 if num >= 0 else -1)
+        return lerp(a[0], b[0]), lerp(a[1], b[1]), True
+    return b[0], b[1], False
+
+
+def print_goldens(pts):
+    """Values pasted into wander_tests.cpp test_golden (talos route)."""
+    lens, ticks, cum = timeline(pts)
+    n = len(pts)
+    print("  cycle", cum[-1], "segment ticks 0,1,2,3,7:", [ticks[k] for k in (0, 1, 2, 3, 7)])
+    print("  start_index 7,1,42,12345:", [splitmix64(s) % n for s in (7, 1, 42, 12345)])
+    for t in (0, 1, 1000, cum[-1], cum[-1] * 1000 + 12345, (1 << 40) + 5):
+        print("  sample(seed 7, tick %d) = %s" % (t, sample(pts, 7, t)))
+
+
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(here, "..", "..", "maps", "crete_proto", "map.json")
@@ -74,6 +102,7 @@ def main():
                 fails.append(f"talos loop {loop_min:.1f} min outside sane 10..90 range")
             seed = 12345
             print(f"  golden: seed {seed} start_index {splitmix64(seed) % n}, segment ticks {ticks[:4]}..., cycle {cum[-1]}")
+            print_goldens(pts)
             print(f"  talos patrol loop time: {loop_min:.1f} minutes")
     if fails:
         print("FAIL"); [print(" -", f) for f in fails]; return 1

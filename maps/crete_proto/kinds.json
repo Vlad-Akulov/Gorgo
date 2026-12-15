@@ -15,8 +15,14 @@
  },
  "record": "u8 kind, u16 x_dm, u16 y_dm, u8 yaw, u8 scale (little endian)",
  "header": "char[4] GSCT, u16 version, u16 n_kinds, u32 n_records, u32 seed, u32 w_dm, u32 h_dm, u32 0",
- "records": 99608,
- "scatter_sha256": "385a8ae06b0318d9dd53a2860b3bf1241896e2f02e4a05f7cbb13bdf09552734",
+ "inputs_sha256": {
+  "terrain": "dc3162cb2919790b31f3254fc410e83027b58a40493d66de2613a147a314f985",
+  "height": "736d823975cc222b14673201c20545f4c43a09de0a30df087b7bcc74ea023bcf",
+  "region": "ef8504b35196b374cde83d0e5d1f797fba40e046b78e4370e9afa255cf40366c",
+  "overlay": "998ff9645aeb87e108f0f3bfcc827e26e8440278573cddffa55c564cf2082fca"
+ },
+ "records": 126583,
+ "scatter_sha256": "5ab4bb8adf931d6d661e79c318b03c2cd5631d5362385609f71b23821906bb84",
  "kinds": [
   {
    "id": 0,
@@ -27,7 +33,7 @@
     100,
     150
    ],
-   "count": 4920
+   "count": 6429
   },
   {
    "id": 1,
@@ -38,7 +44,7 @@
     110,
     170
    ],
-   "count": 4000
+   "count": 5540
   },
   {
    "id": 2,
@@ -49,7 +55,7 @@
     100,
     160
    ],
-   "count": 2616
+   "count": 3317
   },
   {
    "id": 3,
@@ -60,7 +66,7 @@
     100,
     150
    ],
-   "count": 2932
+   "count": 4099
   },
   {
    "id": 4,
@@ -71,7 +77,7 @@
     90,
     150
    ],
-   "count": 8704
+   "count": 11543
   },
   {
    "id": 5,
@@ -82,7 +88,7 @@
     80,
     140
    ],
-   "count": 19644
+   "count": 24408
   },
   {
    "id": 6,
@@ -93,7 +99,7 @@
     80,
     150
    ],
-   "count": 43168
+   "count": 54583
   },
   {
    "id": 7,
@@ -104,7 +110,7 @@
     70,
     190
    ],
-   "count": 2724
+   "count": 3439
   },
   {
    "id": 8,
@@ -126,7 +132,7 @@
     80,
     140
    ],
-   "count": 10292
+   "count": 12617
   }
  ]
 }
