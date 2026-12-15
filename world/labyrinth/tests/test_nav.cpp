@@ -28,7 +28,11 @@ struct World {
     fair::Layout layout;
     NavGraph graph;
     MinotaurConfig cfg;
-    explicit World(uint64_t seed, uint32_t season = 0) : layout(fair::generate(seed, season)), graph(layout) {}
+    explicit World(uint64_t seed, uint32_t season = 0) : layout(fair::generate(seed, season)), graph(layout) {
+        // The rule tests pin their own hearing so retuning the defaults cannot break them.
+        cfg.hear_quiet_cells = 6;
+        cfg.sight_cells = 12;
+    }
 };
 
 // A cell with an open straight run of at least `len` cells to the east.

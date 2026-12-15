@@ -115,7 +115,9 @@ const char* const kIntrName[] = {"sprint", "camp", "snipe", "cover-hug", "in-out
 // reported hits (after the damage cap) bring them to 0; a dead intruder is out of the world for
 // kRespawnTicks (5 s, as a hero) and then returns at its entry point. Walking speed 30 cm/tick = 6 m/s at 20 Hz.
 constexpr int kShotCooldown = 11, kShotPct = 60, kWalkCmPerTick = 30, kShotRange = 12;
-int g_shot_damage = 30;  // --shot-damage N (the old harness used 6)
+int g_shot_damage = 20;
+int g_swarm_size = 4;   // --swarm-size N (entry cap prototype)
+int g_splash_pct = 0;   // --splash PCT: Argo hits also hurt intruders within 3 cells for PCT% (area attack prototype)  // --shot-damage N (the old harness used 6)
 constexpr int kIntruderHp = 100, kRespawnTicks = 100;
 constexpr uint32_t kPlanAt = 100;  // Argo plans this many ticks into the open window (guess)
 
@@ -300,7 +302,7 @@ void Game::setup_actors() {
             actors_.push_back(outside(1, true));
             break;
         case Intr::Swarm:
-            for (uint16_t i = 1; i <= 4; ++i) actors_.push_back(outside(i, true));
+            for (uint16_t i = 1; i <= static_cast<uint16_t>(g_swarm_size); ++i) actors_.push_back(outside(i, true));
             break;
         case Intr::Still: {  // 8 steps from the landing zone along the way to the objective; never shoots
             const auto& f = field(obj);
@@ -418,6 +420,16 @@ void Game::apply_hits(const StepEvents& ev) {
             if (a.id != h.target || a.dead()) continue;
             a.hp -= h.damage;
             if (a.hp <= 0) a.respawn_in = kRespawnTicks, ++deaths_;
+            if (g_splash_pct > 0 && h.damage > 0) {
+                const auto at = cell_of_actor(a);
+                for (Actor& o : actors_) {
+                    if (&o == &a || o.dead() || !at) continue;
+                    const auto oc = cell_of_actor(o);
+                    if (!oc || cheb(*at, *oc) > 3) continue;
+                    o.hp -= h.damage * g_splash_pct / 100;
+                    if (o.hp <= 0) o.respawn_in = kRespawnTicks, ++deaths_;
+                }
+            }
         }
 }
 
@@ -900,9 +912,11 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(argv[i], "--seed0") && i + 1 < argc) seed0 = std::strtoull(argv[++i], nullptr, 10);
         else if (!std::strcmp(argv[i], "--verbose")) verbose = true;
         else if (!std::strcmp(argv[i], "--extreme")) g_extreme = true;
+        else if (!std::strcmp(argv[i], "--swarm-size") && i + 1 < argc) g_swarm_size = std::atoi(argv[++i]);
+        else if (!std::strcmp(argv[i], "--splash") && i + 1 < argc) g_splash_pct = std::atoi(argv[++i]);
         else if (!std::strcmp(argv[i], "--shot-damage") && i + 1 < argc) g_shot_damage = std::atoi(argv[++i]);
         else {
-            std::fprintf(stderr, "usage: playtest_pocket [--seeds N] [--seed0 S] [--verbose] [--extreme] [--shot-damage N]\n");
+            std::fprintf(stderr, "usage: playtest_pocket [--seeds N] [--seed0 S] [--verbose] [--extreme] [--shot-damage N] [--swarm-size N] [--splash PCT]\n");
             return 2;
         }
     }
@@ -1040,9 +1054,6 @@ int main(int argc, char** argv) {
     const double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
     std::printf("\nFailures: %d (determinism %d)\n", rep.failures, determinism_failures);
     for (const std::string& m : rep.messages) std::printf("  FAIL %s\n", m.c_str());
-    if (!g_extreme)
-        findings.push_back("Pocket::inside() (pocket.cpp:84) overflows int64 for intruders near INT32_MIN/MAX (UBSan aborts: `playtest_pocket --extreme`). "
-                           "Harmless only while the server clamps positions; compute with __int128 or clamp.");
     std::printf("\nFINDINGS\n");
     if (findings.empty()) std::printf("  none\n");
     for (const std::string& f : findings) std::printf("  - %s\n", f.c_str());

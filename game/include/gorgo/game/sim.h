@@ -139,6 +139,9 @@ struct Unit {
     std::vector<Vec2> path;
     size_t path_index = 0;
     float repath_in = 0;
+    float stall = 0;           // seconds spent unable to make progress toward a Move/AttackMove goal
+    float stall_clock = 0;     // progress is checked in windows: time since this window began
+    Vec2 stall_ref;            // where the unit was when this window began
     uint32_t target = 0;       // while attacking
     bool resume_attack_move = false;  // go back to the AttackMove in `goal` when the target is gone
     float cooldown = 0;
@@ -265,6 +268,8 @@ public:
     float bronze_income() const;
     // Test hook: hurts a hero as an enemy would (respawn protection and the diminishing reward apply).
     void damage_hero_for_tests(uint32_t hero_id, int amount);
+    // Puts a unit on the map without going through a tooth field (tests only).
+    uint32_t spawn_unit_for_tests(uint8_t owner, UnitKind kind, Vec2 pos);
     // Live plus queued units of a Theban player, and the cap Sow enforces.
     size_t population(uint8_t player) const;
     size_t population_cap() const;

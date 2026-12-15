@@ -345,3 +345,79 @@ TEST(sim_hero_kill_reward_shrinks_and_respawn_is_protected) {
     }
     CHECK(first > last);  // later deaths are worth less
 }
+
+// A crowd ordered through the chokepoint must all arrive and finish its order. Before the fix units
+// that could not get within 1.5 m of a crowded goal (or whose goal was a wall) kept their order forever.
+TEST(sim_a_crowd_ordered_through_the_chokepoint_arrives_and_nobody_is_stuck) {
+    std::string err;
+    auto m = GameMap::load_file(std::string(GORGO_MAPS_DIR) + "/proto0.json", &err);
+    if (!m) gorgo::test::fail(__FILE__, __LINE__, "cannot load proto0: " + err);
+    auto map = std::make_shared<const GameMap>(std::move(*m));
+    Sim s(map);
+    uint8_t th = s.add_player(Faction::Thebes, "t", false);
+    s.begin_match();
+    const Vec2 start = map->start("thebes");
+    const UnitKind kinds[] = {UnitKind::Runner, UnitKind::Shieldwall, UnitKind::Brute};
+    Command c;
+    c.type = Command::Type::Move;
+    for (int i = 0; i < 60; ++i) {
+        const Vec2 p = start + Vec2{float(i % 10) * 1.6f - 8.0f, float(i / 10) * 1.6f + 6.0f};
+        c.units.push_back(s.spawn_unit_for_tests(th, kinds[i % 3], p));
+    }
+    // across the chokepoint, on the Spartan side of the ridge
+    const Vec2 choke = map->tile_center(map->features_of("chokepoint")[0]->tx, map->features_of("chokepoint")[0]->ty);
+    c.target = choke;
+    CHECK(s.command(th, c) == CommandResult::Ok);
+
+    std::map<uint32_t, int> still;  // consecutive ticks without moving while the order is open
+    int worst_still = 0;
+    double all_idle_at = -1;
+    for (int t = 0; t < 150 * 60; ++t) {
+        s.tick();
+        bool open = false;
+        for (const auto& [id, u] : s.units()) {
+            const bool want = u.order == Unit::Order::Move;
+            open |= want;
+            int& n = still[id];
+            n = (want && !u.moving) ? n + 1 : 0;
+            worst_still = std::max(worst_still, n);
+        }
+        if (!open && all_idle_at < 0) {
+            all_idle_at = double(t) / 60.0;
+            break;
+        }
+    }
+    CHECK(all_idle_at > 0 && all_idle_at < 90);  // every order finished, and not slowly
+    CHECK(worst_still < 3 * 60);            // nobody stood with an open order for 3 s or more
+    for (uint32_t id : c.units) {
+        const Unit& u = s.units().at(id);
+        CHECK(distance(u.pos, c.target) <= 12.0f);  // all of them got there
+    }
+    std::printf("      crowd of 60 finished in %.0f s, longest idle wait with an open order %.1f s\n", all_idle_at, double(worst_still) / 60.0);
+}
+
+TEST(sim_a_move_order_into_a_wall_ends_at_the_nearest_ground) {
+    std::string err;
+    auto m = GameMap::load_file(std::string(GORGO_MAPS_DIR) + "/proto0.json", &err);
+    if (!m) gorgo::test::fail(__FILE__, __LINE__, "cannot load proto0: " + err);
+    auto map = std::make_shared<const GameMap>(std::move(*m));
+    Sim s(map);
+    uint8_t th = s.add_player(Faction::Thebes, "t", false);
+    s.begin_match();
+    // find a blocked tile near the middle of the map to aim at
+    Vec2 wall{};
+    bool found = false;
+    for (int ty = 20; ty < 44 && !found; ++ty)
+        for (int tx = 4; tx < 60 && !found; ++tx)
+            if (!map->walkable_tile(tx, ty)) wall = map->tile_center(tx, ty), found = true;
+    CHECK(found);
+    const uint32_t id = s.spawn_unit_for_tests(th, UnitKind::Runner, map->start("thebes") + Vec2{0, 8.0f});
+    Command c;
+    c.type = Command::Type::AttackMove;
+    c.units = {id};
+    c.target = wall;
+    CHECK(s.command(th, c) == CommandResult::Ok);
+    for (int t = 0; t < 60 * 60 && s.units().at(id).order != Unit::Order::Idle; ++t) s.tick();
+    CHECK(s.units().at(id).order == Unit::Order::Idle);
+    CHECK(distance(s.units().at(id).pos, wall) < 12.0f);
+}
