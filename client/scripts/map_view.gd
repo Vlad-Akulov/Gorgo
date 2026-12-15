@@ -148,6 +148,7 @@ func _tile_height(tx: int, ty: int) -> float:
 		"mountain": return 13.0
 		"water": return -1.6
 		"forest": return 0.15
+		"hill": return 3.0
 	return 0.0
 
 func _hash(a: int, b: int, s: int = 0) -> float:
@@ -168,23 +169,31 @@ func _build_fields() -> void:
 	_corner_h.resize(w * (height + 1))
 	for cy in height + 1:
 		for cx in w:
+			# Same rule as the server (GameMap::corner_height): the mean of the WALKABLE tiles that meet at the corner, so the
+			# foot of a mountain is level with the land beside it and what walks there matches the ground; a corner with no
+			# walkable tile (deep mountain, open water) takes the mean of all four.
 			var s := 0.0
 			var n := 0
+			var sw := 0.0
+			var nw := 0
 			for oy in [-1, 0]:
 				for ox in [-1, 0]:
 					var tx: int = cx + ox
 					var ty: int = cy + oy
+					var th := 0.0
 					if tx < 0 or ty < 0 or tx >= width or ty >= height:
-						s += _tile_height(-1, -1) if _kind(tx, ty) == "water" else 0.0
+						th = _tile_height(-1, -1) if _kind(tx, ty) == "water" else 0.0
 					else:
-						s += _tile_height(tx, ty)
+						th = _tile_height(tx, ty)
+						if _walkable[ty * width + tx] == 1:
+							sw += th
+							nw += 1
+					s += th
 					n += 1
-			var hgt := s / n
-			# craggy variation on mountains, gentle undulation on land
-			if hgt > 1.0:
+			var hgt := (sw / nw) if nw > 0 else (s / n)
+			# craggy variation inside mountains only: never where anything can stand
+			if nw == 0 and hgt > 1.0:
 				hgt += (_hash(cx, cy, 3) - 0.5) * 3.2
-			elif hgt > -0.5:
-				hgt += (_hash(cx, cy, 5) - 0.5) * 0.35
 			_corner_h[cy * w + cx] = hgt
 
 func _tile_color(tx: int, ty: int, hgt: float) -> Color:
@@ -197,6 +206,8 @@ func _tile_color(tx: int, ty: int, hgt: float) -> Color:
 			return COL_WATER_BED
 		"forest":
 			return COL_FOREST.darkened(v * 0.1)
+		"hill":
+			return COL_GRASS.lerp(Color("b4b87c"), 0.55 + 0.2 * v)
 	# grass, sandy near water
 	var near_water := false
 	for o in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:

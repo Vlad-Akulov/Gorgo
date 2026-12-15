@@ -12,6 +12,8 @@ add_library(gorgo_game
     src/monsters.cpp
     src/sim.cpp
     src/trade.cpp
+    src/weapons.cpp
+    src/combat.cpp
     src/objectives.cpp
     src/gods.cpp
     src/messages.cpp
@@ -74,6 +76,7 @@ if(GORGO_NET_TESTS)
         tests/test_trade.cpp
         tests/test_objectives.cpp
         tests/test_troops.cpp
+        tests/test_weapons.cpp
         tests/test_gods.cpp
         tests/test_goods.cpp
     )

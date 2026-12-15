@@ -442,7 +442,7 @@ func _on_world(w) -> void:
 		var owner := int(row[8])
 		var own := my_player < 0 or owner == my_player
 		var e := _ensure(id, "unit", kind, KIND_ENTITY.get(kind, "theban_runner"), OWN_COLOR if own else Color(0.45, 0.4, 0.5), own)
-		_set_state(e, Vector3(float(row[1]), 0, float(row[2])), float(row[4]), int(row[3]), MAX_HP["unit%d" % kind], int(row[6]))
+		_set_state(e, Vector3(float(row[1]), _gy(float(row[1]), float(row[2])), float(row[2])), float(row[4]), int(row[3]), MAX_HP["unit%d" % kind], int(row[6]))
 		e["order"] = int(row[7])
 		seen[id] = true
 	for row in w.get("buildings", []):
@@ -453,7 +453,7 @@ func _on_world(w) -> void:
 		var group := "field" if is_field else ("tower" if bk == 3 else "standard")
 		var entity := "tooth_field" if is_field else ("theban_tower" if bk == 3 else "lambda_standard")
 		var e := _ensure(id, group, bk, entity, OWN_COLOR if own else ENEMY_COLOR, own)
-		_set_state(e, Vector3(float(row[1]), 0, float(row[2])), 0.0, int(row[3]), MAX_HP[group], int(row[7]))
+		_set_state(e, Vector3(float(row[1]), _gy(float(row[1]), float(row[2])), float(row[2])), 0.0, int(row[3]), MAX_HP[group], int(row[7]))
 		e.progress = float(row[6])
 		e.queued = int(row[9])
 		var raising: bool = is_field and (int(row[7]) & 0x20) != 0   # still being built: progress is percent built
@@ -476,7 +476,7 @@ func _on_world(w) -> void:
 	for row in w.get("nodes", []):
 		var id := int(row[0])
 		var e := _ensure(id, "node", 0, "bronze_mine", Color(0.8, 0.55, 0.2), false)
-		_set_state(e, Vector3(float(row[1]), 0, float(row[2])), 0.0, 1, 1, 0)
+		_set_state(e, Vector3(float(row[1]), _gy(float(row[1]), float(row[2])), float(row[2])), 0.0, 1, 1, 0)
 		var owner := int(row[3]) if row.size() > 3 else 0
 		var prog := int(row[4]) if row.size() > 4 else 0
 		_update_mine(e, owner, prog)
@@ -518,7 +518,7 @@ func _update_trade_marks(w: Dictionary) -> void:
 	if shop is Dictionary and _town == null:
 		_town = MerchantTown.new()
 		add_child(_town)
-		_town.position = Vector3(float(shop.get("x", 0)), 0, float(shop.get("y", 0)))
+		_town.position = Vector3(float(shop.get("x", 0)), _gy(float(shop.get("x", 0)), float(shop.get("y", 0))), float(shop.get("y", 0)))
 	for o in w.get("objectives", []):
 		var at := Vector2(float(o[2]), float(o[3]))
 		var key := "obj%d" % int(o[0])
@@ -755,6 +755,10 @@ func _make_bar(group: String) -> Node3D:
 	bar.set_meta("fill", fill)
 	bar.visible = false
 	return bar
+
+func _gy(x: float, y: float) -> float:
+	return map_view.height_at(x, y) if map_view else 0.0
+
 
 func _set_state(e: Dictionary, pos: Vector3, heading: float, hp: int, max_hp: int, flags: int) -> void:
 	e.target = pos

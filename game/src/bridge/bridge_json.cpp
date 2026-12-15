@@ -69,6 +69,9 @@ const char* event_name(Event::Type t) {
         case Event::Type::PortSale: return "port_sale";
         case Event::Type::GoodsSold: return "goods_sold";
         case Event::Type::ShopLooted: return "shop_looted";
+        case Event::Type::ProjLaunch: return "proj_launch";
+        case Event::Type::ProjLand: return "proj_land";
+        case Event::Type::Swing: return "swing";
     }
     return "unknown";
 }
@@ -106,7 +109,7 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
             const uint32_t packed = uint32_t(m.reserved[0]) | uint32_t(m.reserved[1]) << 8 | uint32_t(m.reserved[2]) << 16 | uint32_t(m.reserved[3]) << 24;
             s += ",\"lv\":[";
             for (int id = 1; id <= 9; ++id) put(s, "%s%u", id > 1 ? "," : "", unsigned((packed >> (3 * (id - 1))) & 7));
-            put(s, "],\"standing\":%u,\"goods\":%u", unsigned(m.reserved[4]), unsigned(packed >> 27));
+            put(s, "],\"weapon\":%u,\"owned\":%u,\"standing\":%u,\"goods\":%u", unsigned((packed >> 27) & 3), unsigned((packed >> 29) & 7), unsigned(m.reserved[4]), unsigned(m.goods));
         } else if (!gods) put(s, ",\"standing\":%u,\"shield_drill\":%u,\"brute_drill\":%u,\"march_lvl\":%u,\"plates_lvl\":%u", unsigned(m.standards), unsigned(m.reserved[4] & 1), unsigned((m.reserved[4] >> 1) & 1), unsigned((m.reserved[4] >> 2) & 3), unsigned((m.reserved[4] >> 4) & 3));
         if (gods) {  // `bronze` carried Devotion; reserved[0..4] power cooldowns (seconds) for powers 1..5, `standards` the sixth
             put(s, ",\"devotion\":%u,\"cd\":[%u,%u,%u,%u,%u,%u]", m.bronze, unsigned(m.reserved[0]), unsigned(m.reserved[1]), unsigned(m.reserved[2]), unsigned(m.reserved[3]),
@@ -204,8 +207,9 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
 
 std::string welcome_json(const Welcome& w) {
     std::string s;
-    put(s, "{\"t\":\"welcome\",\"player\":%u,\"faction\":%u,\"map\":\"%s\",\"tick_hz\":%u,\"kleos_goal\":%u,\"match_seconds\":%u,\"seed\":%u,\"maze\":%u,\"maze_season\":%u}", w.player,
-        unsigned(w.faction), escape(w.map).c_str(), w.tick_hz, w.kleos_goal, w.match_seconds, w.seed, w.maze ? 1u : 0u, w.maze_season);
+    put(s, "{\"t\":\"welcome\",\"player\":%u,\"faction\":%u,\"map\":\"%s\",\"tick_hz\":%u,\"kleos_goal\":%u,\"match_seconds\":%u,\"seed\":%u,\"maze\":%u,\"maze_season\":%u,\"weapons\":[%u,%u,%u]}", w.player,
+        unsigned(w.faction), escape(w.map).c_str(), w.tick_hz, w.kleos_goal, w.match_seconds, w.seed, w.maze ? 1u : 0u, w.maze_season,
+        unsigned(weapon_code(weapon_offer(w.seed, 0))), unsigned(weapon_code(weapon_offer(w.seed, 1))), unsigned(weapon_code(weapon_offer(w.seed, 2))));
     return s;
 }
 
