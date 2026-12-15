@@ -271,11 +271,13 @@ These are deliberate, and each one belongs to a later pass:
 
 A monster in chase (an anchored one: anything within `attack.range_m`) with a target within `range_m` (+1 m) starts a swing (`windup_s`, flag bit1 of `MonsterState.flags` while it runs). When the wind-up ends the hit lands only if the target is still within range + 3 m (stepping away dodges), for `attack.damage` HP (`--monster-damage-pct` scales it; a hero has 100 HP, units less), then `cooldown_s` passes. Hits go through `Sim::hurt_hero` and `Sim::hurt_unit`, so respawn rules and kill events are the sim's own. `attack.kind` picks the strike, all aimed at the target's direction when the wind-up *starts* (moving out of it dodges; the swing flag shows the wind-up):
 - melee: hits the chosen target if it is still within `range_m` + 3 m.
-- ranged: a projectile (entity type 8, `AttackFxState`, 24 m/s, 1 m hit radius, flies range + 3 m, ignores terrain) along the locked line; it hits the first target it touches.
-- breath: a 30 degree cone `range_m` long hits every target inside it at the end of the wind-up.
+- ranged: a projectile (entity type 8, `AttackFxState`, 24 m/s, 1 m hit radius, flies range + 3 m, stops at terrain that blocks sight, i.e. blocked tiles but not water) along the locked line; it hits the first target it touches.
+- breath: a 30 degree cone `range_m` long hits every target inside it with a clear line (no blocked terrain between) at the end of the wind-up.
 - stomp: every target within `range_m` of the monster at the end of the wind-up.
-- charge: starts from up to 2 x `range_m` away; after the wind-up the monster dashes along the locked line 2.5 x `range_m` at 14 m/s and hits each target it brushes (within 2 m) once.
+- charge: starts from up to 2 x `range_m` away; after the wind-up the monster dashes along the locked line 2.5 x `range_m` at 14 m/s and hits each target it brushes (within 2 m) once; it stops at blocked tiles.
 - none never strikes. Anchored monsters (no legs) use the same rules; an anchored charge degrades to melee.
 Ranged, breath and stomp monsters stop closing in at 70% of their range instead of at `melee_m`. Cones, rings and streaks are replicated for half a second, projectiles until they hit or run out of range.
 
 A chase that has lasted 20 s is given up: the monster walks home and ignores every target for 10 s (`MonsterHost::kMaxChaseTicks/kEvadeTicks`), so one monster cannot farm a hero forever or be kited across the map. Hits are applied before the sim tick, so a unit a monster kills is swept out by that same tick.
+
+The server hands its sim map to the `MonsterHost` (`set_map`), so these checks use the sim's own terrain (the prototype maps have no height field, only blocked tiles). `--monster-kleos-pct N` scales the Kleos Thebes earns when a monster kills a hero (default 100); see docs/monster-design-calls.md.

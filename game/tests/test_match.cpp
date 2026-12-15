@@ -446,6 +446,31 @@ TEST(monsters_special_attacks_can_be_dodged_by_moving_during_the_windup) {
     CHECK(run_kind(0, 60, true).swings >= 2);  // ... though it keeps trying
 }
 
+TEST(monsters_projectiles_stop_at_walls) {
+    // siren_wall (agent 7) is an anchored 30 m shooter at x = 112 m; the arena's mountain wall spans x = 120..136 m, and the
+    // target stands behind it at x = 140 m, 28 m away: in range, but not in the line of fire.
+    auto run = [](bool with_map) {
+        std::string err;
+        auto host = MonsterHost::load(std::string(GORGO_TEST_DATA) + "/arena_attackers.json", GORGO_BEHAVIOR_DIR, &err);
+        if (!host) gorgo::test::fail(__FILE__, __LINE__, "cannot load attackers: " + err);
+        host->reset(3);
+        if (with_map) host->set_map(arena());
+        int hits = 0, shots = 0;
+        std::set<uint32_t> ids;
+        for (int t = 1; t <= 400; ++t) {
+            for (const auto& h : host->step(uint64_t(t), {{9, true, {14000, 6000}}}))
+                if (h.agent_id == 7) ++hits;
+            for (const auto& f : host->effects())
+                if (f.owner == 7 && f.shape == uint8_t(FxShape::Projectile) && ids.insert(f.age * 1000 + uint32_t(ids.size())).second && f.age == 1) ++shots;
+        }
+        return std::make_pair(hits, shots);
+    };
+    const auto walled = run(true), open = run(false);
+    CHECK(open.first > 0);    // without terrain it lands
+    CHECK(walled.second >= 2);  // it keeps firing ...
+    CHECK_EQ(walled.first, 0);  // ... and the wall eats every shot
+}
+
 TEST(match_special_attack_effects_are_replicated_to_clients) {
     GameServerConfig cfg;
     cfg.monsters = arena_monsters("arena_monsters_hostile.json");  // the near chimaera breathes at the hero on its start

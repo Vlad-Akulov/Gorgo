@@ -44,6 +44,8 @@ struct GameServerConfig {
     // Roaming neutral monsters (world/wander), replicated as kTypeMonster entities with the same interest rules as
     // units. Their map must share the sim map's coordinate frame. Planned again for every match with its seed.
     std::shared_ptr<MonsterHost> monsters;
+    // Percent of the usual Kleos Thebes earns when a monster kills a hero (design call: 100 = counts as a hero kill).
+    int monster_hero_kill_kleos_pct = 100;
 };
 
 class GameServer {

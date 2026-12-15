@@ -484,10 +484,10 @@ void Sim::damage_building(Building& b, int amount, uint8_t attacker_player) {
     }
 }
 
-bool Sim::hurt_hero(uint32_t hero_id, int amount) {
+bool Sim::hurt_hero(uint32_t hero_id, int amount, int kleos_pct) {
     auto it = heroes_.find(hero_id);
     if (it == heroes_.end()) return false;
-    damage_hero(it->second, std::max(0, amount));
+    damage_hero(it->second, std::max(0, amount), kleos_pct);
     return true;
 }
 
@@ -527,7 +527,7 @@ bool Sim::set_hero_speed_pct(uint32_t hero_id, int pct) {
     return true;
 }
 
-void Sim::damage_hero(Hero& h, int amount) {
+void Sim::damage_hero(Hero& h, int amount, int kleos_pct) {
     if (!h.alive || h.shield > 0) return;
     h.hp -= amount;
     h.hurt = 0.2f;
@@ -538,7 +538,7 @@ void Sim::damage_hero(Hero& h, int amount) {
         h.respawn_in = std::min(12.0f, kRespawnSeconds + 1.5f * float(h.deaths));  // slower each time
         h.vel = {};
         h.dash_left = 0;
-        add_kleos(Faction::Thebes, std::max(kKleosHeroKillMin, kKleosHeroKill - kKleosHeroKillStep * h.deaths));
+        add_kleos(Faction::Thebes, std::max(kKleosHeroKillMin, kKleosHeroKill - kKleosHeroKillStep * h.deaths) * std::clamp(kleos_pct, 0, 100) / 100);
         ++h.deaths;
         emit({Event::Type::HeroDied, h.id, h.owner, h.pos, {}, 0});
     }

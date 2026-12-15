@@ -52,6 +52,7 @@ void GameServer::reset_match() {
     match_seed_ = uint32_t((uint64_t(config_.base_seed) * 2654435761u + matches_started_ * 40503u) & 0xFFFFFFFFu);
     if (config_.monsters) {
         std::string err;
+        config_.monsters->set_map(map_);
         if (!config_.monsters->reset(match_seed_, &err)) std::fprintf(stderr, "monsters: %s\n", err.c_str());
         monster_first_id_ = sim_->reserve_ids(uint32_t(config_.monsters->size()));
     }
@@ -204,7 +205,7 @@ void GameServer::step_monsters() {
             if (u.hp > 0) targets.push_back({id, false, {to_cm(u.pos.x), to_cm(u.pos.y)}});
     }
     for (const MonsterHost::Hit& h : config_.monsters->step(t20, targets)) {
-        if (h.hero) sim_->hurt_hero(h.target, h.damage);
+        if (h.hero) sim_->hurt_hero(h.target, h.damage, config_.monster_hero_kill_kleos_pct);
         else sim_->hurt_unit(h.target, h.damage);
     }
 }

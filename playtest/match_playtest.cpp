@@ -5,7 +5,7 @@
 // every mechanic is actually reached, and prints a balance report.
 //
 //   playtest_match [--map maps/proto0.json] [--seeds 4] [--seed0 1] [--jobs N]
-//                  [--seconds 600] [--format 1v1|2v2|all] [--verbose] [--monsters map.json] [--monster-damage-pct N] [--behavior-dir D]
+//                  [--seconds 600] [--format 1v1|2v2|all] [--verbose] [--monsters map.json] [--monster-damage-pct N] [--monster-kleos-pct N] [--behavior-dir D]
 //
 // Exit code 1: an invariant broke, a replay differed (nondeterminism), or a
 // mechanic was never reached. Run it under a sanitizer build to catch UB.
@@ -378,7 +378,7 @@ struct MatchSpec {
 // Optional roaming monsters (the server's MonsterHost, driven here exactly as GameServer::step_monsters does).
 struct MonsterOpts {
     std::string path, behavior_dir = "assets/behavior";
-    int damage_pct = 100;
+    int damage_pct = 100, kleos_pct = 100;  // damage scale; percent of the hero-kill Kleos a monster kill gives Thebes
     bool on() const { return !path.empty(); }
 } g_monsters;
 
@@ -427,7 +427,7 @@ void step_monsters(Sim& sim, MonsterHost& host, Counters& c, std::vector<double>
         if (h.hero) {
             const auto it = sim.heroes().find(h.target);
             const bool was_alive = it != sim.heroes().end() && it->second.alive;
-            if (sim.hurt_hero(h.target, h.damage)) ++c.monster_hits_hero;
+            if (sim.hurt_hero(h.target, h.damage, g_monsters.kleos_pct)) ++c.monster_hits_hero;
             if (was_alive && !sim.heroes().at(h.target).alive) ++c.hero_deaths_to_monsters;
         } else {
             const auto it = sim.units().find(h.target);
@@ -493,6 +493,7 @@ Counters play(const std::shared_ptr<const GameMap>& map, const MatchSpec& spec) 
             return c;
         }
         host->set_damage_pct(g_monsters.damage_pct);
+        host->set_map(map);
         busy.assign(host->size(), 0.0);
         run.assign(host->size(), {0.0, 0.0});
     }
@@ -503,8 +504,8 @@ Counters play(const std::shared_ptr<const GameMap>& map, const MatchSpec& spec) 
 
     while (sim.phase() == kPhaseRunning && sim.tick_count() < max_ticks) {
         for (size_t i = 0; i < agents.size(); ++i) agents[i]->act(sim, seats[i]);
+        if (host) step_monsters(sim, *host, c, busy, run);  // before the tick, as GameServer does: a unit it kills is swept by that tick
         sim.tick();
-        if (host) step_monsters(sim, *host, c, busy, run);
         const double now = double(sim.tick_count()) * sim.dt();
 
         bool combat = false;
@@ -568,8 +569,7 @@ Counters play(const std::shared_ptr<const GameMap>& map, const MatchSpec& spec) 
             }
             for (const auto& [id, u] : sim.units()) {
                 if (!sane(u.pos)) violate("unit " + std::to_string(id) + " out of bounds or inside a wall");
-                // With monsters on, a unit they kill stays listed (hp <= 0) until the next tick erases it, as in GameServer.
-                if ((u.hp <= 0 && !g_monsters.on()) || u.hp > stats_of(u.kind).hp) violate("unit hp out of range");
+                if (u.hp <= 0 || u.hp > stats_of(u.kind).hp) violate("unit hp out of range");
                 ++seen[id];
                 const bool want_move = u.order == Unit::Order::Move || u.order == Unit::Order::AttackMove;
                 int& st = unit_still[id];
@@ -715,8 +715,9 @@ int main(int argc, char** argv) {
         else if (s == "--monsters") g_monsters.path = next();
         else if (s == "--behavior-dir") g_monsters.behavior_dir = next();
         else if (s == "--monster-damage-pct") g_monsters.damage_pct = std::atoi(next());
+        else if (s == "--monster-kleos-pct") g_monsters.kleos_pct = std::atoi(next());
         else if (s == "--verbose") a.verbose = true;
-        else return std::fprintf(stderr, "usage: playtest_match [--map f] [--seeds N] [--seed0 S] [--jobs N] [--seconds T] [--format 1v1|2v2|all] [--verbose] [--monsters map.json] [--monster-damage-pct N] [--behavior-dir D]\n"), 2;
+        else return std::fprintf(stderr, "usage: playtest_match [--map f] [--seeds N] [--seed0 S] [--jobs N] [--seconds T] [--format 1v1|2v2|all] [--verbose] [--monsters map.json] [--monster-damage-pct N] [--monster-kleos-pct N] [--behavior-dir D]\n"), 2;
     }
     if (a.seeds < 1 || a.seconds < 10 || (a.format != "all" && a.format != "1v1" && a.format != "2v2")) return std::fprintf(stderr, "bad arguments\n"), 2;
     std::string err;

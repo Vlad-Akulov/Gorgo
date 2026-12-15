@@ -230,7 +230,8 @@ public:
     CommandResult command(uint8_t player, const Command& command);
     // Hooks for the Argo pocket (game/src/pocket_server.cpp): damage from outside the sim's own rules,
     // and a movement slow for one hero. Both ignore unknown ids and return whether the hero exists.
-    bool hurt_hero(uint32_t hero_id, int amount);
+    // `kleos_pct` scales the Kleos Thebes earns if this kills the hero (100 = a normal hero kill; monsters pass their setting).
+    bool hurt_hero(uint32_t hero_id, int amount, int kleos_pct = 100);
     bool set_hero_speed_pct(uint32_t hero_id, int pct);
     // Puts a hero somewhere (tests, and later mission drop-ins); clears its velocity.
     bool teleport_hero(uint32_t hero_id, Vec2 pos);
@@ -297,7 +298,7 @@ private:
     void tick_match(float dt);
     void damage_unit(Unit& u, int amount, uint8_t attacker_player);
     void damage_building(Building& b, int amount, uint8_t attacker_player);
-    void damage_hero(Hero& h, int amount);
+    void damage_hero(Hero& h, int amount, int kleos_pct = 100);
     void add_kleos(Faction f, int amount);
     void emit(Event e) { events_.push_back(e); }
     void follow_path(Unit& u, float speed, float dt);
