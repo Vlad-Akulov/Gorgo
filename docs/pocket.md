@@ -34,9 +34,9 @@ ticks), repeating until the mission ends. **(guess: all timings)**
 
 Each living Argo unit gets **6 AP** at the start of every turn **(guess)**. A move
 costs 1 AP per cell and takes 5 ticks per cell (8 m/s, a runner's pace). An
-attack costs 2 AP and takes 10 ticks. Orders that are impossible when their turn
-comes (no path, not enough AP, target gone, out of range, no line of sight) are
-skipped and cost nothing, so a stale plan cannot waste a unit's whole turn.
+attack costs 2 AP and takes 10 ticks. A move too long for the AP left goes as far as the AP allow. Other orders that are
+impossible when their turn comes (no path, no AP, target gone, out of range, no line
+of sight) are skipped and cost nothing, so a stale plan cannot waste a unit's whole turn.
 An attack is re-checked when it lands: if the target has moved out of range or
 sight, the shot is lost and the AP stays spent. Range is 12 cells (24 m), sight
 is an integer Bresenham line over the grid, and walls block it.
@@ -62,6 +62,38 @@ All numbers are **(guess)** and meant to be tuned in playtests.
    pocket as `kWiped`. `complete()` marks the objective `kWon`; after 3 minutes
    it closes as `kExpired`. A closed pocket does nothing.
 
+## Cover
+
+`Pocket::open` takes an optional cover mask (low walls, rubble: walkable, no effect
+on sight). It applies to **both sides equally**: a shot at anything standing in a
+cover cell loses 25 points of hit chance, and `damage_unit()` takes 25% off damage
+to an Argo unit in cover **(guess)**. Real-time players are in cover when their
+cell is.
+
+## Overwatch
+
+`kOverwatch` costs 2 AP and takes 5 ticks to arm. An armed unit reacts to the first
+intruder (lowest id) that moves to a new cell inside its range and sight, in **any**
+phase. The shot lands 6 ticks (0.3 s) later and only if the target is still in sight,
+at 50% **(guess: all of it)**, and the arming is spent either way. It lapses when the
+next Argo turn starts. So standing still or ducking out of sight beats it, and
+sprinting across a kill zone does not: the counter is a player decision, never a
+guaranteed hit. The per-target damage cap applies, so overwatch cannot stack past it.
+
+## Missions
+
+`world/pocket/mission.{h,cpp}`. `generate_arena(seed, cfg, units)` is a pure
+function: wall clusters (random walks, each kept only if every walkable cell stays
+connected to the objective), cover scattered beside walls, an objective at the centre
+and a landing zone on one of 8 compass directions about 24 cells out. 5x5 around the
+objective and the landing zone are always clear. `Mission::spawn({seed, site, tick,
+units, objective_turns})` builds the arena and opens the pocket at the site.
+Objective **(guess)**: end two Argo turns in a row with a living unit on the objective
+cell and no real-time player within 3 cells of it; the pocket then completes as
+`kWon`. A real-time player camping the objective stops the win, which is exactly the
+interaction the pocket is for. The map layer decides where and when to spawn one
+(not done).
+
 ## Replication
 
 `PublicState` is one 24-byte block, public to everyone ("Pocket: few,
@@ -84,6 +116,6 @@ float k = pocket->intruder_speed_pct() / 100.f;   // apply to players with `insi
 ## Not done
 
 - The game server does not host pockets yet (no entity type, no terrain cut).
-- No unit abilities beyond move and attack, no cover bonus, no overwatch.
+- No unit abilities beyond move, attack and overwatch.
 - Intruders hitting Argo units is the server's job through `damage_unit`.
-- How an Argo mission is chosen and spawned on the map layer.
+- Which sites on the map spawn missions, and when.
