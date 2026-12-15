@@ -87,7 +87,9 @@ func send_command(cmd: Dictionary) -> void:
 	var m := cmd.duplicate()
 	m["t"] = "cmd"
 	if fake:
-		_fake_state.on_command(m)
+		var res: String = _fake_state.on_command(m)
+		if res != "":
+			command_result.emit({"t": "cmd_result", "result": res})
 	else:
 		_send(m)
 
@@ -290,12 +292,27 @@ class FakeWorld:
 		pitch = float(int(m["pitch"])) / 32767.0 * (PI / 2.0)
 		buttons = int(m["b"])
 
-	func on_command(m: Dictionary) -> void:
-		# the fake world understands Build only, so the placement UI can be shown offline
-		if str(m.get("type", "")) == "build" and bronze >= 90.0 and extra_fields.size() < 2:
+	const POP_CAP := 12  # small on purpose, so the cap shows up offline
+
+	## Returns a command result name worth reporting ("" for ok).
+	func on_command(m: Dictionary) -> String:
+		# the fake world understands Build and Sow only, so the placement and cap UI can be shown offline
+		var ty := str(m.get("type", ""))
+		if ty == "build" and bronze >= 90.0 and extra_fields.size() < 2:
 			bronze -= 90.0
 			extra_fields.append({"id": next_id, "pos": Vector2(float(m["x"]), float(m["y"])), "built": 0.0})
 			next_id += 1
+		elif ty == "sow":
+			var kind := clampi(int(m.get("kind", 1)), 1, 3)
+			var cost: int = [15, 30, 60][kind - 1]
+			if units.size() >= POP_CAP:
+				return "population_cap"
+			if bronze < float(cost):
+				return "cannot_afford"
+			bronze -= float(cost)
+			units.append({"id": next_id, "pos": hero.lerp(thebes_start, 0.4) + Vector2(randf() * 6.0, randf() * 6.0), "hp": [40, 200, 400][kind - 1], "kind": kind, "phase": randf() * 3.0})
+			next_id += 1
+		return ""
 
 	func step(dt: float) -> Dictionary:
 		t += dt
@@ -373,7 +390,7 @@ class FakeWorld:
 		var h := [1, hero.x, hero.y, z, yaw, pitch, 100, 4 if (mx != 0 or my != 0) else 0, int(cooldown / 0.55 * 255.0), 0, 0, 0]
 		var w := {
 			"t": "world", "tick": tick,
-			"me": {"bronze": int(bronze), "income": 9.0, "kleos": kleos_s, "faction": faction, "seat": 0, "hero_alive": 1, "respawn_ds": 0, "standards": standards.size()},
+			"me": {"bronze": int(bronze), "income": 9.0, "kleos": kleos_s, "faction": faction, "seat": 0, "hero_alive": 1, "respawn_ds": 0, "standards": standards.size(), "pop": units.size(), "pop_cap": POP_CAP},
 			"match": {"sparta": kleos_s, "thebes": kleos_t, "left": maxi(0, 600 - int(t)), "phase": 1, "winner": 0, "goal": 150},
 			"units": us, "heroes": [h], "buildings": bs,
 			"nodes": nodes,

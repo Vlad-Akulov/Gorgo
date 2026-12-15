@@ -73,6 +73,7 @@ enum class CommandResult : uint8_t {
     CannotAfford,
     QueueFull,
     MatchNotRunning,
+    PopulationCap,  // Sow refused: live plus queued units are at the cap (Sim::population_cap())
 };
 
 // ---- what the sim reports ------------------------------------------------------
@@ -147,6 +148,8 @@ struct Hero {
     int rage = 0;
     bool alive = true;
     float respawn_in = 0;
+    float shield = 0;  // seconds of respawn protection left: cannot be hurt, units ignore the hero
+    int deaths = 0;    // this match, for the diminishing reward
     float javelin_cd = 0, bash_cd = 0, dash_left = 0, plant_cd = 0, hurt = 0;
     HeroInput input;           // the last input applied (held for buttons when none is waiting)
     std::deque<HeroInput> inputs;  // received, not yet applied: one is applied per tick
@@ -233,6 +236,11 @@ public:
     uint32_t match_entity() const { return match_entity_; }
     // Bronze per second the Theban side earns right now.
     float bronze_income() const;
+    // Test hook: hurts a hero as an enemy would (respawn protection and the diminishing reward apply).
+    void damage_hero_for_tests(uint32_t hero_id, int amount);
+    // Live plus queued units of a Theban player, and the cap Sow enforces.
+    size_t population(uint8_t player) const;
+    size_t population_cap() const;
     double dt() const { return 1.0 / config_.tick_hz; }
 
     // Whether any entity with this id exists, and where.

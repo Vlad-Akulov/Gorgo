@@ -21,6 +21,7 @@ TEST(bridge_world_json_is_valid_json_with_the_right_numbers) {
     w.nodes.push_back({6, NodeState{1000, 2000}});
     PlayerState p;
     p.bronze = 80, p.kleos = 12;
+    p.reserved[2] = 41, p.reserved[3] = 80;  // pop, pop_cap
     w.me = p;
     MatchState m;
     m.sparta_kleos = 7, m.seconds_left = 540, m.kleos_goal = 150;
@@ -32,6 +33,8 @@ TEST(bridge_world_json_is_valid_json_with_the_right_numbers) {
     CHECK(*j->find("t")->as_string() == "world");
     CHECK_EQ(j->find("tick")->as_int().value(), 77);
     CHECK_EQ(j->find("me")->find("bronze")->as_int().value(), 80);
+    CHECK_EQ(j->find("me")->find("pop")->as_int().value(), 41);
+    CHECK_EQ(j->find("me")->find("pop_cap")->as_int().value(), 80);
     CHECK_EQ(j->find("match")->find("left")->as_int().value(), 540);
     const auto& unit = (*j->find("units")->as_array())[0].as_array();
     CHECK(unit && unit->size() == 9);

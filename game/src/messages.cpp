@@ -172,7 +172,7 @@ std::vector<uint8_t> encode_command_reply(CommandResult res) {
 }
 
 std::optional<CommandResult> decode_command_reply(std::span<const uint8_t> m) {
-    if (m.size() != 2 || m[0] != uint8_t(DownMessage::CommandReply) || m[1] > uint8_t(CommandResult::MatchNotRunning)) return std::nullopt;
+    if (m.size() != 2 || m[0] != uint8_t(DownMessage::CommandReply) || m[1] > uint8_t(CommandResult::PopulationCap)) return std::nullopt;
     return CommandResult(m[1]);
 }
 
