@@ -168,7 +168,9 @@ std::string maze_json(const Welcome& w, const GameMap& surface) {
     std::string s = "{\"t\":\"maze\",\"size\":" + std::to_string(labyrinth::fair::kSize) + ",\"walls\":\"";
     static const char* hex = "0123456789abcdef";
     for (uint8_t b : layout.walls) s += hex[b >> 4], s += hex[b & 15];
-    put(s, "\",\"chamber\":[%d,%d,%d],\"portals\":[", labyrinth::fair::kCentre, labyrinth::fair::kCentre, labyrinth::fair::kChamberR);
+    put(s, "\",\"chamber\":[%d,%d,%d],\"entrances\":[", labyrinth::fair::kCentre, labyrinth::fair::kCentre, labyrinth::fair::kChamberR);
+    for (size_t i = 0; i < entrances.size(); ++i) put(s, "%s[%d,%d]", i ? "," : "", entrances[i].x, entrances[i].y);
+    s += "],\"portals\":[";
     for (size_t i = 0; i < entrances.size() && i < gates.size(); ++i) {
         const Vec2 in = maze_to_world_pos(maze_cell_centre(entrances[i].x, entrances[i].y));
         put(s, "%s[%s,%s,%s,%s]", i ? "," : "", fnum(gates[i].x).c_str(), fnum(gates[i].y).c_str(), fnum(in.x).c_str(), fnum(in.y).c_str());

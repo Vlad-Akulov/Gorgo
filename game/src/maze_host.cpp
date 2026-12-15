@@ -11,21 +11,27 @@ using labyrinth::fair::kCentre;
 using labyrinth::fair::kChamberR;
 using labyrinth::fair::kSize;
 
-constexpr int kTiles = 2 * kSize + 1;
-constexpr float kNavOffsetM = 1.0f;  // map frame minus this = the Minotaur's frame
+constexpr int kTiles = 4 * kSize + 1;  // 1 m tiles: 165 x 165
+constexpr float kNavOffsetM = 0.5f;    // map frame minus this = the Minotaur's frame (= the kit's frame)
 }  // namespace
 
+// The kit's geometry exactly (docs/labyrinth.md, "Kit and conventions"): wall posts on the 4 m lattice 1 m thick, so a
+// cell's clear floor is the 3 x 3 tiles 4x+1..4x+3, and an open passage is the 3 tiles of the lattice line between two
+// cells. The lattice posts and every closed segment stay wall. The map is the kit frame shifted by half a metre.
 std::shared_ptr<const GameMap> build_maze_map(const labyrinth::fair::Layout& l) {
     if (l.walls.size() != size_t(kSize) * kSize) return nullptr;
     std::vector<std::string> rows(size_t(kTiles), std::string(size_t(kTiles), '#'));
     auto open_bit = [&](int cx, int cy, int bit) { return (l.walls[size_t(cy * kSize + cx)] >> bit) & 1; };
     for (int cy = 0; cy < kSize; ++cy)
         for (int cx = 0; cx < kSize; ++cx) {
-            rows[size_t(2 * cy + 1)][size_t(2 * cx + 1)] = '.';
-            if (cx + 1 < kSize && open_bit(cx, cy, 1)) rows[size_t(2 * cy + 1)][size_t(2 * cx + 2)] = '.';
-            if (cy + 1 < kSize && open_bit(cx, cy, 2)) rows[size_t(2 * cy + 2)][size_t(2 * cx + 1)] = '.';
+            for (int dy = 1; dy <= 3; ++dy)
+                for (int dx = 1; dx <= 3; ++dx) rows[size_t(4 * cy + dy)][size_t(4 * cx + dx)] = '.';
+            if (cx + 1 < kSize && open_bit(cx, cy, 1))
+                for (int d = 1; d <= 3; ++d) rows[size_t(4 * cy + d)][size_t(4 * cx + 4)] = '.';
+            if (cy + 1 < kSize && open_bit(cx, cy, 2))
+                for (int d = 1; d <= 3; ++d) rows[size_t(4 * cy + 4)][size_t(4 * cx + d)] = '.';
         }
-    std::string text = "{\"format\":1,\"name\":\"Labyrinth\",\"tile_size_m\":2,\"width\":" + std::to_string(kTiles) +
+    std::string text = "{\"format\":1,\"name\":\"Labyrinth\",\"tile_size_m\":1,\"width\":" + std::to_string(kTiles) +
                        ",\"height\":" + std::to_string(kTiles) +
                        ",\"legend\":{\".\":{\"name\":\"floor\",\"walkable\":true},\"#\":{\"name\":\"wall\",\"walkable\":false,\"cover\":3}}"
                        ",\"terrain\":[";

@@ -263,8 +263,10 @@ The person asked (2026-12-15) for a Minotaur maze you can walk into, **voluntari
 - **Entrances.** Gate N, gate S, then each open shaft of the season (NW, NE, SE, SW), as in the fair layout, so the walking
   distances stay fair. Surface spots come from `GameServerConfig::maze_gates`; empty spreads them 16 m around the chokepoint
   **(guess: placement belongs to the map; `sites.json` can carry it)**.
-- **Geometry.** A 83 x 83 tile map, 2 m tiles: cell (x, y) is tile (2x+1, 2y+1), open passages are floor, corridors 2 m
-  wide, a cell is 4 m, centre at (4x+3, 4y+3) m. Heroes inside use that map's walls and the same bash and jump code.
+- **Geometry.** The tile map is the kit's geometry exactly: 1 m tiles, 165 x 165; wall posts 1 m thick on the 4 m lattice, so
+  a cell's clear floor is 3 x 3 tiles (4x+1..4x+3) and an open passage is the 3 tiles of the lattice line between two cells;
+  posts and closed segments are wall. The map is the kit frame shifted 0.5 m, so a cell centre is (4x+2.5, 4y+2.5) m.
+  Heroes inside use that map's walls and the same bash and jump code.
 - **Where a hero is inside.** Its world position is shifted by +4096 m in x (`kMazeWorldX`), so surface distance checks,
   fog and javelin rays never meet it, and `hero_step_in` picks the map from the position. Clients call
   `GameClient::set_maze(build_maze_map(fair::generate(Welcome::seed, season)))` so prediction holds inside the walls.
@@ -274,14 +276,15 @@ The person asked (2026-12-15) for a Minotaur maze you can walk into, **voluntari
   (`maze_season`); the match seed drives the layout, so every match has a new maze.
 - **Reward.** The first time each hero steps into the 5x5 chamber it earns the Spartans 30 Kleos (`maze_chamber_kleos`,
   guess). Surface Thebes units and the pocket never see the maze.
-- **Godot.** `client/scripts/fps/maze_view.gd` builds the walls (one MultiMesh of 2 m blocks), floor, ceiling, a glowing
-  chamber floor, an arch at each surface gate and a floor disc at each entrance inside, from the bridge's `maze` message
-  (walls as hex passage bits, chamber, portals). `fps_view.gd` draws the Minotaur (monster kind 3), darkens the sky and
-  adds a warm light on the camera underground, and the prompt "F enter / leave the Labyrinth" shows within 3.5 m of a
-  gate. The Welcome carries `maze` and `maze_season` so the client knows whether and which maze to build. Live check:
-  `client/tests/e2e_maze.gd` (server `--maze`, sparta bridge; walks to a gate, enters, leaves). Gate spots are
-  `default_maze_gates()` (both sides compute them), so a server given other `maze_gates` would put the prompt in the wrong
-  place **(limit)**. The kit's real props are not placed yet: the walls are plain blocks.
+- **Godot.** `client/scripts/fps/maze_view.gd` ports `tools/labyrinth/place.py` and draws the real kit
+  (`labyrinth_kit_*`: wall posts, floors, chamber slab and pillars, torches, doors, open shafts) as one MultiMesh per
+  piece, from the passage bits in the bridge's `maze` message, plus a ceiling, a bronze gate at each surface entrance
+  and a glowing disc at each entrance inside. `fps_view.gd` draws the Minotaur with `MonsterActor` (the `minotaur` model
+  and its monster animation, from `assets/behavior`), goes dark with a warm lamp on the camera underground, and shows
+  "F enter / leave the Labyrinth" within 3.5 m of a gate. The Welcome carries `maze` and `maze_season`. Live check:
+  `client/tests/e2e_maze.gd` (server `--maze`, sparta bridge): walks to a gate, enters, sees the Minotaur replicated,
+  leaves. Gate spots are `default_maze_gates()` (both sides compute them), so a server given other `maze_gates` would put
+  the prompt in the wrong place **(limit)**. If the kit models are missing it falls back to plain 1 m blocks.
 - **Not here yet:** the Argo/Thebes view of it, loot, the god power, the maze's own sounds, a minimap.
 
 ## Not done

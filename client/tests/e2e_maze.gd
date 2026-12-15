@@ -48,6 +48,18 @@ func _initialize() -> void:
 	if inside.is_empty() or float(inside[1]) < 4096.0:
 		print("e2e: Use did not take the hero into the maze: ", inside); quit(1); return
 	print("e2e: inside the maze at ", Vector2(float(inside[1]), float(inside[2])))
+	# The server shows the Minotaur (monster kind 3) to a hero inside; it starts at the chamber, 80 m from this gate.
+	var boss := []
+	for i in 60:
+		for mo in net.world.get("monsters", []):
+			if int(mo[6]) == 3:
+				boss = mo
+		if not boss.is_empty():
+			break
+		await process_frame
+	if boss.is_empty():
+		print("e2e: the Minotaur was never replicated"); quit(1); return
+	print("e2e: Minotaur at ", Vector2(float(boss[1]) / 100.0, float(boss[2]) / 100.0), " mode ", boss[4])
 	var scene: PackedScene = load("res://scenes/fps/fps_view.tscn") if ResourceLoader.exists("res://scenes/fps/fps_view.tscn") else null
 	if scene != null:
 		var view := scene.instantiate()

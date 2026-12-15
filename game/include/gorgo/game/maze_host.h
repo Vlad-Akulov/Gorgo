@@ -1,10 +1,11 @@
 // The Labyrinth layer: the fair seasonal maze (world/labyrinth) as a second tile map heroes can enter on purpose,
 // and the Minotaur that hunts them in it. See docs/labyrinth.md, "Entering the Labyrinth".
 //
-// Geometry: the maze is a 41x41 cell grid of 4 m cells. The tile map is 2 m tiles, 83 x 83: cell (x, y) is tile
-// (2x+1, 2y+1), and the tile between two cells is floor where the passage is open, so corridors are 2 m wide and walls
-// 2 m thick, and a cell centre is at (4x+3, 4y+3) m. The Minotaur's own frame (centimetres, origin at the NW corner of
-// cell 0) is the map's minus 1 m.
+// Geometry: the maze is a 41x41 cell grid of 4 m cells, built exactly like the kit (docs/labyrinth.md): 1 m wall posts
+// on the 4 m lattice, 3 m clear passages. The tile map is 1 m tiles, 165 x 165: cell (x, y) is the 3 x 3 floor tiles
+// 4x+1..4x+3, 4y+1..4y+3, an open passage is the 3 tiles of the lattice line between two cells, everything else is wall.
+// The map is the kit's frame shifted by half a metre (so tiles line up), so a cell centre is at (4x+2.5, 4y+2.5) m, and
+// the Minotaur's own frame (centimetres, origin at the NW corner of cell 0) is the map's minus 0.5 m.
 #pragma once
 
 #include <cstdint>
@@ -28,7 +29,7 @@ struct MazeCell { int x = 0, y = 0; };
 
 // Local (unshifted) map position of a cell's centre, metres.
 inline Vec2 maze_to_world_pos(Vec2 local) { return {local.x + kMazeWorldX, local.y}; }
-inline Vec2 maze_cell_centre(int cx, int cy) { return {4.0f * float(cx) + 3.0f, 4.0f * float(cy) + 3.0f}; }
+inline Vec2 maze_cell_centre(int cx, int cy) { return {4.0f * float(cx) + 2.5f, 4.0f * float(cy) + 2.5f}; }
 
 // Where the entrances stand on the surface when the server is not told: spread around the map's chokepoint (or its
 // middle), `n` of them, in maze_entrances() order. Server and client bridge both use it, so both agree.
