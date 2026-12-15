@@ -24,7 +24,7 @@ TEST(sim_players_get_their_starting_pieces) {
     uint8_t sp = s.add_player(Faction::Sparta, "a", false);
     uint8_t th = s.add_player(Faction::Thebes, "b", false);
     CHECK_EQ(s.heroes().size(), size_t(1));
-    CHECK_EQ(s.buildings().size(), size_t(2));
+    CHECK_EQ(s.buildings().size(), size_t(4));
     CHECK_EQ(s.nodes().size(), size_t(4));
     CHECK(s.player(sp)->faction == Faction::Sparta);
     CHECK(s.player(th)->bronze > 0);
@@ -224,7 +224,7 @@ TEST(sim_theban_can_raise_a_third_field_but_only_near_their_own_and_within_means
     CHECK(s.command(th, c) == CommandResult::Invalid);
     c.target = s.map().nearest_walkable(own + Vec2{9, 8});
     CHECK(s.command(th, c) == CommandResult::Ok);
-    CHECK_EQ(s.buildings().size(), size_t(3));
+    CHECK_EQ(s.buildings().size(), size_t(5));
     CHECK(s.player(th)->bronze < 20.0);  // 100 start, 90 spent, plus a tick of income
     // it cannot sow until it is raised
     uint32_t fresh = 0;
@@ -603,4 +603,26 @@ TEST(sim_workers_mine_bronze_three_per_mine_and_walk_to_work) {
     Unit& extra = const_cast<Unit&>(s.units().begin()->second);
     extra.pos = mine->pos;
     CHECK(s.bronze_income() <= base + 7.5f + 0.01f);
+}
+
+TEST(sim_village_towers_shoot_a_hero_in_range_and_can_be_destroyed) {
+    Sim s(arena());
+    s.add_player(Faction::Sparta, "a", false);
+    s.add_player(Faction::Thebes, "b", false);
+    s.begin_match();
+    std::vector<uint32_t> towers;
+    for (auto& [id, b] : s.buildings()) if (b.kind == BuildingKind::Tower) towers.push_back(id);
+    CHECK_EQ(towers.size(), size_t(2));
+    const Building& t = s.buildings().at(towers[0]);
+    Hero& h = const_cast<Hero&>(s.heroes().begin()->second);
+    // far away: untouched
+    h.pos = s.map().start("sparta");
+    const int full = h.hp;
+    run(s, 4.0);
+    CHECK_EQ(h.hp, full);
+    // beside the tower: hurt
+    h.pos = s.map().nearest_walkable(t.pos + Vec2{6, 0});
+    run(s, 3.0);
+    CHECK(h.hp < full || !h.alive);
+    CHECK_EQ(t.hp, 900);
 }

@@ -33,7 +33,7 @@ inline constexpr uint8_t kTypeAttackFx = 8; // a monster's special attack in fli
 inline constexpr uint8_t kTypeMonster = 7; // a roaming neutral monster (world/wander), see monsters.h
 
 enum class UnitKind : uint8_t { Runner = 1, Shieldwall = 2, Brute = 3, Worker = 4 };
-enum class BuildingKind : uint8_t { Standard = 1, ToothField = 2 };
+enum class BuildingKind : uint8_t { Standard = 1, ToothField = 2, Tower = 3 };
 
 inline constexpr size_t kUnitStateSize = 16;
 inline constexpr size_t kHeroStateSize = 32;

@@ -106,7 +106,7 @@ TEST(match_theban_is_fogged_and_commands_work) {
     CHECK(c.welcome().has_value());
     CHECK(c.world().me.has_value());
     CHECK(c.world().me->bronze > 0);
-    CHECK_EQ(c.world().buildings.size(), size_t(2));  // own tooth fields; the Spartan's Standards are far away
+    CHECK_EQ(c.world().buildings.size(), size_t(4));  // own tooth fields; the Spartan's Standards are far away
     CHECK(c.world().heroes.empty());                  // the enemy hero is out of sight
 
     uint32_t field = c.world().buildings[0].id;

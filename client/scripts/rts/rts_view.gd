@@ -11,9 +11,9 @@ extends Node3D
 const HudScript := preload("res://scripts/rts/rts_hud.gd")
 
 const VISION_M := 45.0
-const MAX_HP := {"unit1": 40, "unit2": 200, "unit3": 400, "field": 500, "standard": 400, "hero": 100}
+const MAX_HP := {"unit1": 40, "unit2": 200, "unit3": 400, "unit4": 40, "field": 500, "standard": 400, "tower": 900, "hero": 100}
 const KIND_ENTITY := {1: "theban_runner", 2: "theban_shieldwall", 3: "theban_brute", 4: "theban_sower"}
-const KIND_RADIUS := {1: 0.4, 2: 0.55, 3: 0.8}
+const KIND_RADIUS := {1: 0.4, 2: 0.55, 3: 0.8, 4: 0.4}
 const OWN_COLOR := Color(0.62, 0.35, 0.85)
 const ENEMY_COLOR := Color(0.85, 0.15, 0.12)
 const BUILD_COST := 90
@@ -368,6 +368,11 @@ func _primitive(entity: String, color: Color) -> Node3D:
 				var a := TAU * i / 9.0
 				var cone := CylinderMesh.new(); cone.top_radius = 0.0; cone.bottom_radius = 0.28; cone.height = 1.1 + 0.3 * (i % 3)
 				root.add_child(_part(cone, Color(0.9, 0.88, 0.78), Vector3(cos(a) * 1.7, 0.7, sin(a) * 1.7)))
+		"theban_tower":
+			var shaft := CylinderMesh.new(); shaft.top_radius = 1.0; shaft.bottom_radius = 1.5; shaft.height = 6.0
+			root.add_child(_part(shaft, Color(0.45, 0.4, 0.35), Vector3(0, 3.0, 0)))
+			var top := CylinderMesh.new(); top.top_radius = 1.7; top.bottom_radius = 1.3; top.height = 1.0
+			root.add_child(_part(top, color, Vector3(0, 6.5, 0)))
 		"bronze_mine":
 			for i in 5:
 				var rock := BoxMesh.new(); rock.size = Vector3(1.2, 1.0 + 0.3 * (i % 3), 1.1)
@@ -435,8 +440,10 @@ func _on_world(w) -> void:
 		var bk := int(row[4])
 		var own := int(row[5]) == 2 and (my_player < 0 or int(row[8]) == my_player)
 		var is_field := bk == 2
-		var e := _ensure(id, "field" if is_field else "standard", bk, "tooth_field" if is_field else "lambda_standard", OWN_COLOR if own else ENEMY_COLOR, own)
-		_set_state(e, Vector3(float(row[1]), 0, float(row[2])), 0.0, int(row[3]), MAX_HP["field" if is_field else "standard"], int(row[7]))
+		var group := "field" if is_field else ("tower" if bk == 3 else "standard")
+		var entity := "tooth_field" if is_field else ("theban_tower" if bk == 3 else "lambda_standard")
+		var e := _ensure(id, group, bk, entity, OWN_COLOR if own else ENEMY_COLOR, own)
+		_set_state(e, Vector3(float(row[1]), 0, float(row[2])), 0.0, int(row[3]), MAX_HP[group], int(row[7]))
 		e.progress = float(row[6])
 		e.queued = int(row[9])
 		var raising: bool = is_field and (int(row[7]) & 0x20) != 0   # still being built: progress is percent built
@@ -1077,7 +1084,7 @@ func sow(kind: int) -> void:
 	var f := active_field()
 	if f.is_empty() or net == null or f.get("building", false):
 		return
-	var cost: int = {1: 15, 2: 30, 3: 60}[kind]
+	var cost: int = {1: 15, 2: 30, 3: 60, 4: 12}[kind]
 	if int(me().get("bronze", 0)) < cost:
 		hud.toast("Not enough Bronze")
 		return
