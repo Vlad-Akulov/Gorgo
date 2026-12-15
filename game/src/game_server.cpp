@@ -137,6 +137,8 @@ void GameServer::on_join(uint16_t client, const Join& j) {
         w.match_seconds = uint16_t(config_.sim.match_seconds);
         w.seed = match_seed_;
         w.map = config_.map_name;
+        w.maze = maze_ != nullptr;
+        w.maze_season = config_.maze_season;
         server_.send(client, kChannelReliable, encode(w));
         server_.set_send_rate(client, j.faction == Faction::Sparta ? 60.0 : 30.0);
         pocket_welcome(client);

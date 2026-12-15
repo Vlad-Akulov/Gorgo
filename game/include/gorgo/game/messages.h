@@ -39,6 +39,8 @@ struct Welcome {
     uint16_t match_seconds = 0;
     uint32_t seed = 0;  // this match's seed: clients derive monster routes and other cosmetic world detail from it
     std::string map;  // name of maps/<name>.json
+    bool maze = false;       // the Labyrinth layer is on: clients build its map from `seed` and `maze_season`
+    uint32_t maze_season = 0;
 };
 
 enum class DenyReason : uint8_t { SeatTaken = 1, BadRequest = 2 };

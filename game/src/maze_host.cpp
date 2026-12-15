@@ -42,6 +42,15 @@ std::shared_ptr<const GameMap> build_maze_map(const labyrinth::fair::Layout& l) 
     return std::make_shared<const GameMap>(std::move(*m));
 }
 
+std::vector<Vec2> default_maze_gates(const GameMap& map, size_t n) {
+    Vec2 c = {map.world_width() * 0.5f, map.world_height() * 0.5f};
+    if (auto f = map.features_of("chokepoint"); !f.empty()) c = map.tile_center(f[0]->tx, f[0]->ty);
+    const Vec2 offs[6] = {{0, -16}, {0, 16}, {-16, -16}, {16, -16}, {16, 16}, {-16, 16}};
+    std::vector<Vec2> out;
+    for (size_t i = 0; i < n && i < 6; ++i) out.push_back(map.nearest_walkable(c + offs[i]));
+    return out;
+}
+
 std::vector<MazeCell> maze_entrances(const labyrinth::fair::Layout& l) {
     const int last = kSize - 1;
     std::vector<MazeCell> out{{kCentre, 0}, {kCentre, last}};

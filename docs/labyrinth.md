@@ -274,8 +274,15 @@ The person asked (2026-12-15) for a Minotaur maze you can walk into, **voluntari
   (`maze_season`); the match seed drives the layout, so every match has a new maze.
 - **Reward.** The first time each hero steps into the 5x5 chamber it earns the Spartans 30 Kleos (`maze_chamber_kleos`,
   guess). Surface Thebes units and the pocket never see the maze.
-- **Not here yet:** a Godot scene for the maze (the kit exists, `placement list` below), a HUD hint for the gate prompt,
-  the Argo/Thebes view of it, loot, and the god power.
+- **Godot.** `client/scripts/fps/maze_view.gd` builds the walls (one MultiMesh of 2 m blocks), floor, ceiling, a glowing
+  chamber floor, an arch at each surface gate and a floor disc at each entrance inside, from the bridge's `maze` message
+  (walls as hex passage bits, chamber, portals). `fps_view.gd` draws the Minotaur (monster kind 3), darkens the sky and
+  adds a warm light on the camera underground, and the prompt "F enter / leave the Labyrinth" shows within 3.5 m of a
+  gate. The Welcome carries `maze` and `maze_season` so the client knows whether and which maze to build. Live check:
+  `client/tests/e2e_maze.gd` (server `--maze`, sparta bridge; walks to a gate, enters, leaves). Gate spots are
+  `default_maze_gates()` (both sides compute them), so a server given other `maze_gates` would put the prompt in the wrong
+  place **(limit)**. The kit's real props are not placed yet: the walls are plain blocks.
+- **Not here yet:** the Argo/Thebes view of it, loot, the god power, the maze's own sounds, a minimap.
 
 ## Not done
 

@@ -9,6 +9,7 @@ signal status_changed(s: Dictionary)
 signal command_result(r: Dictionary)
 signal pocket_arena_received(a: Dictionary)
 signal pocket_state_received(s: Dictionary)
+signal maze_received(m: Dictionary)
 
 const BRIDGE_PORT := 7101  # we send here (override: --bridge-port=N)
 const LISTEN_PORT := 7102  # the bridge sends here (override: --listen-port=N)
@@ -22,6 +23,8 @@ var world: Dictionary = {}          # the newest world message, as received
 ## The world to draw: remote entities interpolated between snapshots a little in the past (see
 ## scripts/interp.gd). Same shape as `world`. Views should read this, not `world`, for positions.
 var render_world: Dictionary = {}
+## The Labyrinth layer's description from the bridge (walls, chamber, portals), empty when the server has none.
+var maze: Dictionary = {}
 var me_faction: int = 0
 var me_player: int = -1
 var map_name: String = "proto0"
@@ -210,6 +213,9 @@ func _handle(m: Dictionary) -> void:
 			status_changed.emit(m)
 		"cmd_result":
 			command_result.emit(m)
+		"maze":
+			maze = m
+			maze_received.emit(m)
 		"pocket_arena":
 			pocket_arena = m
 			pocket_arena_received.emit(m)
