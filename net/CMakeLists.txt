@@ -16,6 +16,7 @@ add_library(gorgo_net
     src/connection.cpp
     src/hash.cpp
     src/protocol.cpp
+    src/replication.cpp
     src/server.cpp
     src/transport.cpp
     src/udp_socket.cpp
@@ -52,6 +53,7 @@ if(GORGO_NET_TESTS)
         tests/test_connection.cpp
         tests/test_client_server.cpp
         tests/test_fuzz.cpp
+        tests/test_replication.cpp
         tests/test_udp.cpp
     )
     target_link_libraries(gorgo_net_tests PRIVATE gorgo_net)
@@ -61,4 +63,6 @@ endif()
 if(GORGO_NET_BENCH)
     add_executable(gorgo_net_bench bench/bench_server.cpp)
     target_link_libraries(gorgo_net_bench PRIVATE gorgo_net)
+    add_executable(gorgo_net_bench_replication bench/bench_replication.cpp)
+    target_link_libraries(gorgo_net_bench_replication PRIVATE gorgo_net)
 endif()

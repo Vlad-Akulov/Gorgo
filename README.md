@@ -6,5 +6,5 @@ tactics, economy) in one shared world.
 
 ## Layout
 
-- `net/`: the network layer (C++20). Transport, handshake, reliability. See [docs/network.md](docs/network.md).
+- `net/`: the network layer (C++20). Transport, handshake, reliability, replication. See [docs/network.md](docs/network.md).
 - `docs/`: design documents.
