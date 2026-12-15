@@ -56,6 +56,7 @@ var _fov_kick := 0.0
 var _plant_pressed := false
 var _args: Dictionary = {}
 var _maze: MazeView
+var _minotaur: MonsterActor  # the Labyrinth's Minotaur, once the server shows it
 var _maze_light: OmniLight3D  # follows the camera inside the maze, where the sun does not reach
 var _env: Environment
 var _frames := 0
@@ -526,7 +527,7 @@ func _on_world() -> void:
 		_set_target(e, Vector3(float(h[1]), float(h[3]), float(h[2])), float(h[4]), int(h[6]), true)
 		(e["node"] as Node3D).visible = (int(h[7]) & FLAG_DEAD) == 0
 		seen[id] = true
-	_update_maze(seen, mine)
+	_update_maze(mine)
 	for id in _entities.keys():
 		if not seen.has(id):
 			(_entities[id]["node"] as Node3D).queue_free()
@@ -535,16 +536,17 @@ func _on_world() -> void:
 
 
 ## The Labyrinth: the Minotaur (a monster entity of kind 3), the gate prompt, and the lighting that suits being underground.
-func _update_maze(seen: Dictionary, mine: Array) -> void:
+func _update_maze(mine: Array) -> void:
 	for mo in Net.world.get("monsters", []):
 		if int(mo[6]) != 3:
 			continue  # roaming monsters of the surface are drawn by their own view
-		var id := int(mo[0]) + 1000000
-		var e := _ensure(id, "minotaur", func() -> Node3D: return FpsModels.make("minotaur", FpsModels.hero_placeholder))
-		e["max_hp"] = 1
-		_set_target(e, Vector3(float(mo[1]) / 100.0, 0, float(mo[2]) / 100.0), float(mo[3]) * TAU / 65536.0, 1)
-		(_entities[id]["node"] as Node3D).scale = Vector3.ONE * (1.0 if int(mo[4]) != 2 else 1.15)  # a charge looms
-		seen[id] = true
+		if _minotaur == null:
+			_minotaur = MonsterActor.new().setup("minotaur", FpsModels.hero_placeholder)
+			add_child(_minotaur)
+		# nav.h Mode: 0 patrol, 1 track, 2 charge, 3 stunned. The monster animator knows patrol / chase / return.
+		var nav_mode := int(mo[4])
+		_minotaur.apply_server_state(Vector3(float(mo[1]) / 100.0, 0, float(mo[2]) / 100.0), float(mo[3]) * TAU / 65536.0,
+			0 if nav_mode == 0 or nav_mode == 3 else 1, (int(mo[5]) & 1) != 0)
 	var hx := 0.0
 	var hy := 0.0
 	if mine.size() > 2:

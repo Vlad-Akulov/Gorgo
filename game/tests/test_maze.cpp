@@ -60,7 +60,7 @@ TEST(maze_maze_map_shape) {
     const auto layout = gorgo::labyrinth::fair::generate(5, 0);
     auto map = build_maze_map(layout);
     CHECK(map != nullptr);
-    CHECK(map->width() == 83 && map->height() == 83);
+    CHECK(map->width() == 165 && map->height() == 165);
     // Every entrance cell is floor and can walk to the chamber centre.
     const Vec2 centre = maze_cell_centre(20, 20);
     for (const MazeCell& e : maze_entrances(layout)) {
@@ -74,10 +74,16 @@ TEST(maze_maze_map_shape) {
     for (int cy = 0; cy < 41; ++cy)
         for (int cx = 0; cx + 1 < 41; ++cx)
             if (!((layout.walls[size_t(cy * 41 + cx)] >> 1) & 1)) {
-                CHECK(!map->walkable_tile(2 * cx + 2, 2 * cy + 1));
+                for (int d = 1; d <= 3; ++d) CHECK(!map->walkable_tile(4 * cx + 4, 4 * cy + d));
                 ++walls;
             }
     CHECK(walls > 0);
+    // An open passage is 3 m wide, a post is solid.
+    for (int cy = 0; cy < 41; ++cy)
+        for (int cx = 0; cx + 1 < 41; ++cx)
+            if ((layout.walls[size_t(cy * 41 + cx)] >> 1) & 1)
+                for (int d = 1; d <= 3; ++d) CHECK(map->walkable_tile(4 * cx + 4, 4 * cy + d));
+    CHECK(!map->walkable_tile(0, 0) && !map->walkable_tile(4, 4));
 }
 
 TEST(maze_enter_and_leave_by_choice) {
@@ -120,7 +126,7 @@ TEST(maze_walls_hold_inside) {
     for (int i = 0; i < 120; ++i) sim.set_hero_input(0, north), sim.tick();
     const Hero& h = sim.heroes().begin()->second;
     CHECK(in_maze(h.pos));
-    CHECK(h.pos.y > 2.0f);  // never past the outer wall tile
+    CHECK(h.pos.y > 1.0f);  // never past the outer wall tile
     // Walking east or west from a cell with a wall each side stays between the walls, and the predictor agrees.
     auto maze = sim.portals().empty() ? nullptr : std::shared_ptr<const GameMap>(r.sim().maze(), [](const GameMap*) {});
     HeroPredictor pred(arena(), 60.0);
@@ -129,7 +135,7 @@ TEST(maze_walls_hold_inside) {
     s.x_cm = int32_t(portal.inside.x * 100.0f), s.y_cm = int32_t(portal.inside.y * 100.0f);
     pred.reconcile(s);
     for (int i = 0; i < 120; ++i) pred.step(north);
-    CHECK(pred.view().pos.y > 2.0f);
+    CHECK(pred.view().pos.y > 1.0f);
     CHECK(pred.view().pos.x > 4000.0f);
 }
 
