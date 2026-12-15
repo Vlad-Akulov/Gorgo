@@ -1,4 +1,6 @@
+#include <cmath>
 #include "gorgo/game/schema.h"
+#include <cmath>
 #include "gorgo/game/sim.h"
 #include "test.h"
 
@@ -270,7 +272,7 @@ TEST(sim_mines_are_claimed_by_units_and_raided_by_the_hero) {
     u.order = Unit::Order::Idle;
     run(s, 7.0);
     CHECK_EQ(owned_by_thebes(), 3);
-    CHECK(s.bronze_income() > base);
+    CHECK(s.bronze_income() == base);  // owning a mine pays nothing by itself: it needs workers
     // the hero alone at a Theban mine strips it, and Sparta scores
     Node* mine = nullptr;
     for (auto& [id, m] : const_cast<std::map<uint32_t, Node>&>(s.nodes())) if (m.owner == Faction::Thebes && distance(m.pos, far_mine->pos) > 1) mine = &m;
@@ -565,4 +567,40 @@ TEST(sim_a_bash_breaks_the_shield_for_a_few_seconds) {
     s.set_hero_input(sp, in);
     run(s, 4.0);
     CHECK(s.units().at(id).shield_broken <= 0);
+}
+
+TEST(sim_workers_mine_bronze_three_per_mine_and_walk_to_work) {
+    Sim s(arena());
+    s.add_player(Faction::Sparta, "a", false);
+    const uint8_t th = s.add_player(Faction::Thebes, "b", false);
+    s.begin_match();
+    const float base = s.bronze_income();
+    CHECK(base < 2.5f);  // a trickle, not an economy
+    const Node* mine = nullptr;
+    for (auto& [id, m] : s.nodes()) if (m.owner == Faction::Thebes) mine = &m;
+    CHECK(mine != nullptr);
+    const_cast<Player*>(s.player(th))->bronze = 1000;
+    Command sow;
+    sow.type = Command::Type::Sow;
+    sow.building = s.buildings().begin()->first;
+    sow.kind = UnitKind::Worker;
+    for (int i = 0; i < 5; ++i) {
+        CHECK(s.command(th, sow) == CommandResult::Ok);
+        run(s, 2.0);
+    }
+    CHECK_EQ(s.population(th), 5);
+    // idle workers take themselves to an owned mine, and stay there
+    run(s, 40.0);
+    CHECK(s.workers_at(*mine) <= 3);  // never more than three per mine; the rest went to the other one
+    // each mine pays for its first three workers only
+    int at_mines = 0;
+    for (auto& [id, m] : s.nodes()) if (m.owner == Faction::Thebes) at_mines += std::min(s.workers_at(m), 3);
+    CHECK_EQ(at_mines, 5);
+    CHECK(std::abs(s.bronze_income() - (base + 7.5f)) < 0.01f);
+    // workers cannot fight and a hero kills them
+    for (const auto& [id, u] : s.units()) CHECK_EQ(stats_of(u.kind).damage, 0);
+    // a fourth worker at a full mine adds nothing
+    Unit& extra = const_cast<Unit&>(s.units().begin()->second);
+    extra.pos = mine->pos;
+    CHECK(s.bronze_income() <= base + 7.5f + 0.01f);
 }

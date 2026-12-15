@@ -282,3 +282,13 @@ Playtest feedback: the hero could not out-run enemies and a single Shieldwall wa
 - Client constants that mirror hero speed (fake-world movement in `net.gd`, viewmodel bob in `fps_view.gd`) are updated.
 
 Measured with `playtest_match` (1v1, 8 seeds, Release): Sparta 58%, Thebes 36%. Thebes herohunt win rate stays at 50% (was 50% on 3 seeds), so scripted herohunt was already not at 90%; the human complaint is mostly unit spam, which the workers/economy redesign addresses next.
+
+## Balance round 6: workers and the mine economy
+
+Playtest feedback: Thebes spammed units and had no economy to manage. Now Bronze comes from workers.
+
+- New unit **Worker** (kind 4, key 4): 12 Bronze, 40 hp, speed 5.5, no attack, counts toward the pop cap of 80. Model `theban_sower`.
+- Income = 2 Bronze/s flat + 1.5 Bronze/s for each worker standing within 8 m of a Theban-owned mine, at most 3 workers paying per mine. Owning a mine pays nothing by itself.
+- An idle worker walks to the nearest owned mine that has a free slot and stays. The player can still order workers around; an idle one goes back to work. Workers never aggro or fight, so the Spartan javelin kills them and that starves Thebes.
+- Bots raise 5 workers early and 8 later and keep them out of attack waves; the playtest strategies buy 6 workers first.
+- Measured (playtest_match, 1v1, 8 seeds, Release): Sparta 60%, Thebes 34%, scripted herohunt 52% (was 50% before, baseline still strongest vs. Sparta strategies).

@@ -48,8 +48,9 @@ constexpr float kCrowdArrive = 10.0f;
 constexpr float kStallTime = 1.2f;
 constexpr float kStallWindow = 0.4f;
 constexpr float kGiveUpTime = 4.0f;
-constexpr float kBaseBronzePerSecond = 3.0f;
-constexpr float kBronzePerMine = 1.5f;
+constexpr float kBaseBronzePerSecond = 2.0f;   // a trickle: real income comes from workers
+constexpr float kBronzePerWorker = 1.5f;       // per worker mining at an owned mine
+constexpr int kWorkersPerMine = 3;             // more than this at one mine add nothing
 constexpr float kMineRadius = 8.0f;        // who is "at" a mine
 constexpr float kMineClaimTime = 6.0f;     // Thebans alone at a mine that is nobody's
 constexpr float kMineRaidTime = 4.0f;      // the hero alone at a Theban mine
@@ -76,6 +77,7 @@ const UnitStats kStats[] = {
     {40, 10.5f, 0.4f, 10, 0.45f, 0.5f, 15, 1.5f, 1},     // runner: fast and fragile
     {200, 4.5f, 0.55f, 12, 0.9f, 0.6f, 30, 3.0f, 1},   // shieldwall: hold ground
     {400, 3.5f, 0.8f, 30, 1.4f, 0.8f, 60, 5.0f, 2},    // brute: slow anchor
+    {40, 5.5f, 0.4f, 0, 1.0f, 0.5f, 12, 1.5f, 1},      // worker: mines Bronze, cannot fight
 };
 
 float yaw_to_radians(uint16_t yaw) { return float(yaw) * (2.0f * kPi / 65536.0f); }
@@ -239,7 +241,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         Building& field = it->second;
         if (field.owner != player_index) return CommandResult::NotAllowed;
         if (field.build_left > 0) return CommandResult::Invalid;  // still being raised
-        if (c.kind < UnitKind::Runner || c.kind > UnitKind::Brute) return CommandResult::Invalid;
+        if (c.kind < UnitKind::Runner || c.kind > UnitKind::Worker) return CommandResult::Invalid;
         if (field.queue.size() >= kSowQueueMax) return CommandResult::QueueFull;
         if (population(player_index) >= kPopCap) return CommandResult::PopulationCap;
         const UnitStats& s = stats_of(c.kind);
@@ -650,7 +652,16 @@ void Sim::tick_unit(Unit& u, float dt) {
     u.repath_in -= dt;
     u.moving = false;
 
-    if (u.order == Unit::Order::Idle || u.order == Unit::Order::AttackMove) {
+    if (u.kind == UnitKind::Worker) {  // workers never fight: no aggro, they go to work when idle
+        if (u.order == Unit::Order::Idle) {
+            u.cooldown -= 0;  // (cooldown unused by workers; the repath timer paces the search)
+            if (u.repath_in <= 0) {
+                assign_worker(u);
+                u.repath_in = 1.0f;
+            }
+            if (u.order == Unit::Order::Idle) return;
+        }
+    } else if (u.order == Unit::Order::Idle || u.order == Unit::Order::AttackMove) {
         uint32_t t;
         if (find_target(u, u.order == Unit::Order::Idle ? kAggroIdle : kAggroAttackMove, t)) {
             u.resume_attack_move = u.order == Unit::Order::AttackMove;
@@ -802,17 +813,51 @@ void Sim::tick_buildings(float dt) {
     }
 }
 
+// Workers standing at a Theban-owned mine produce Bronze; the third worker at a mine is the last
+// that adds anything. Everything else is a small flat trickle.
+int Sim::workers_at(const Node& n, uint32_t except) const {
+    int count = 0;
+    for (const auto& [id, u] : units_)
+        if (id != except && u.kind == UnitKind::Worker && u.hp > 0 && distance(u.pos, n.pos) <= kMineRadius) ++count;
+    return count;
+}
+
 float Sim::bronze_income() const {
-    float mines = 0;
+    float income = kBaseBronzePerSecond;
     for (const auto& [id, n] : nodes_)
-        if (n.owner == Faction::Thebes) mines += 1;
-    return kBaseBronzePerSecond + kBronzePerMine * mines;
+        if (n.owner == Faction::Thebes) income += kBronzePerWorker * float(std::min(workers_at(n), kWorkersPerMine));
+    return income;
 }
 
 void Sim::tick_economy(float dt) {
     const float income = bronze_income();
     for (Player& p : players_)
         if (p.faction == Faction::Thebes) p.bronze += double(income * dt);
+}
+
+// An idle worker walks to the nearest Theban mine with a free slot and stays there. Players can
+// still move workers wherever they like; once idle somewhere useless they go back to work.
+void Sim::assign_worker(Unit& u) {
+    const Node* best = nullptr;
+    int best_load = 0;
+    for (const auto& [id, n] : nodes_) {
+        if (n.owner != Faction::Thebes) continue;
+        int load = workers_at(n, u.id);
+        for (const auto& [uid, o] : units_)  // workers already heading there count too
+            if (uid != u.id && o.kind == UnitKind::Worker && o.hp > 0 && o.order == Unit::Order::Move && distance(o.goal, n.pos) <= kMineRadius &&
+                distance(o.pos, n.pos) > kMineRadius)
+                ++load;
+        if (load >= kWorkersPerMine) continue;
+        if (!best || distance(u.pos, n.pos) < distance(u.pos, best->pos)) best = &n, best_load = load;
+    }
+    if (!best) return;
+    if (distance(u.pos, best->pos) <= kMineRadius) return;  // already there
+    const float angle = float(best_load) * 2.1f;
+    u.order = Unit::Order::Move;
+    u.goal = map_->nearest_walkable(best->pos + direction_of(angle) * 3.0f);
+    u.path.clear();
+    u.path_index = 0;
+    u.repath_in = 0;
 }
 
 // A mine belongs to the Thebans while nobody has taken it. Theban units standing at a mine that is

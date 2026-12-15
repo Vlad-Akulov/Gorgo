@@ -27,7 +27,7 @@ Commands (Theban player):
 {"t":"cmd","type":"stop","units":[ids]}
 {"t":"cmd","type":"sow","building":id,"kind":1}
 ```
-`units`: 1 to 64 entity ids. `kind`: 1 runner, 2 shieldwall, 3 brute. Every command is answered by a `cmd_result`.
+`units`: 1 to 64 entity ids. `kind`: 1 runner, 2 shieldwall, 3 brute, 4 worker (mines Bronze, cannot fight). Every command is answered by a `cmd_result`.
 
 ## Bridge -> Godot
 
@@ -46,7 +46,7 @@ Commands (Theban player):
 ```
 - `me` is private to you. `bronze` only means something for Thebes; `respawn_ds` is tenths of a second. `pop` is live plus queued Theban units and `pop_cap` the most Sow allows (80); a Sow over the cap is answered `population_cap`.
 - `match`: kleos of each side, seconds `left`, `phase` 0 waiting / 1 running / 2 over, `winner` 0 none (draw) / 1 Sparta / 2 Thebes.
-- Unit `kind`: 1 runner, 2 shieldwall, 3 brute. `order`: 0 idle, 1 move, 2 attack-move, 3 attacking.
+- Unit `kind`: 1 runner, 2 shieldwall, 3 brute, 4 worker. `order`: 0 idle, 1 move, 2 attack-move, 3 attacking.
 - Building `kind`: 1 Standard, 2 tooth field. `progress`: percent of the unit being sown. `queued`: units waiting.
 - `flags` bits: 1 hurt (flash), 2 attacking, 4 moving, 8 dead (hero waiting to respawn), 16 airborne (hero).
 - Hero `cooldown`: 0 ready, 255 just fired. `x,y,z` metres, `vx,vy` m/s.

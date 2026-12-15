@@ -75,6 +75,11 @@ static func unit_placeholder(kind: int) -> Node3D:
 			var s := part(shield, Color(0.75, 0.55, 0.2), Vector3(0, 1.0, -0.55))
 			s.rotation.x = PI / 2.0
 			root.add_child(s)
+		4:  # worker: small and unarmed, a pick on the shoulder
+			root.add_child(part(capsule(0.3, 1.4), Color(0.6, 0.5, 0.3), Vector3(0, 0.7, 0)))
+			var pick := BoxMesh.new()
+			pick.size = Vector3(0.08, 0.08, 1.0)
+			root.add_child(part(pick, Color(0.35, 0.3, 0.25), Vector3(0.3, 1.2, 0)))
 		_:  # brute: broad and tall
 			root.add_child(part(capsule(0.8, 2.8), Color(0.4, 0.15, 0.12), Vector3(0, 1.4, 0)))
 			var club := BoxMesh.new()

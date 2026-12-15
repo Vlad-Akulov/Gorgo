@@ -293,6 +293,7 @@ public:
     uint32_t reserve_ids(uint32_t n) { uint32_t first = next_id_; next_id_ += n; return first; }
     // Bronze per second the Theban side earns right now.
     float bronze_income() const;
+    int workers_at(const Node& mine, uint32_t except = 0) const;  // workers within a mine's radius
     // Test hook: hurts a hero as an enemy would (respawn protection and the diminishing reward apply).
     void damage_hero_for_tests(uint32_t hero_id, int amount);
     // Puts a unit on the map without going through a tooth field (tests only).
@@ -319,6 +320,7 @@ private:
     void tick_unit(Unit& u, float dt);
     void tick_buildings(float dt);
     void tick_economy(float dt);
+    void assign_worker(Unit& u);
     void tick_mines(float dt);
     void tick_match(float dt);
     void damage_unit(Unit& u, int amount, uint8_t attacker_player);

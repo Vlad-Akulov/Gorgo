@@ -12,7 +12,7 @@ const HudScript := preload("res://scripts/rts/rts_hud.gd")
 
 const VISION_M := 45.0
 const MAX_HP := {"unit1": 40, "unit2": 200, "unit3": 400, "field": 500, "standard": 400, "hero": 100}
-const KIND_ENTITY := {1: "theban_runner", 2: "theban_shieldwall", 3: "theban_brute"}
+const KIND_ENTITY := {1: "theban_runner", 2: "theban_shieldwall", 3: "theban_brute", 4: "theban_sower"}
 const KIND_RADIUS := {1: 0.4, 2: 0.55, 3: 0.8}
 const OWN_COLOR := Color(0.62, 0.35, 0.85)
 const ENEMY_COLOR := Color(0.85, 0.15, 0.12)
@@ -105,7 +105,7 @@ func setup(p_map_name: String = "") -> void:
 	if not _oa.has("nointro"):
 		intro_banner = IntroBanner.make("You command Thebes. Win by earning Kleos.", [
 			"Drag a box to select units, right click to move them. Send some to every bronze mine.",
-			"Press B to build a tooth field, then 1 / 2 / 3 to sow Runners, Shieldwalls and Brutes from it.",
+			"Press B to build a tooth field, then 4 to sow Workers (they mine Bronze at your mines) and 1 / 2 / 3 for Runners, Shieldwalls and Brutes.",
 			"Hold the mines for income, and corner the lone Spartan: killing the hero and its Standards is how you win.",
 		])
 		intro_banner.top_y = 190.0
@@ -1053,6 +1053,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_1: sow(1)
 			KEY_2: sow(2)
 			KEY_3: sow(3)
+			KEY_4: sow(4)
 
 # ---- commands -------------------------------------------------------------------------
 

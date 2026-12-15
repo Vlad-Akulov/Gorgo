@@ -245,7 +245,7 @@ struct ThebesAgent : Agent {
     static std::vector<uint32_t> own_units(const Sim& sim, uint8_t player, size_t cap = 64, bool only_kind = false, UnitKind kind = UnitKind::Runner) {
         std::vector<uint32_t> ids;
         for (const auto& [id, u] : sim.units())
-            if (u.owner == player && ids.size() < cap && (!only_kind || u.kind == kind)) ids.push_back(id);
+            if (u.owner == player && u.kind != UnitKind::Worker && ids.size() < cap && (!only_kind || u.kind == kind)) ids.push_back(id);
         return ids;
     }
     static void sow(Sim& sim, uint8_t player, UnitKind kind, size_t max_queue = 3) {
@@ -284,6 +284,13 @@ struct ThebesAgent : Agent {
         bool found = false;
         const Vec2 hero = hero_pos(sim, found);
 
+        {   // every non-baseline Theban strategy buys the same worker crew first
+            int workers = 0;
+            for (const auto& [id, u] : sim.units()) workers += (u.owner == player && u.kind == UnitKind::Worker);
+            for (const auto& [id, b] : sim.buildings())
+                if (b.owner == player) for (const auto& q : b.queue) workers += q == UnitKind::Worker;
+            if (workers < 6) sow(sim, player, UnitKind::Worker, 2);
+        }
         switch (strat) {
             case kTbRush:
                 sow(sim, player, UnitKind::Runner, 4);
