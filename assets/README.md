@@ -24,3 +24,5 @@ pieces are open-backed shells. Overlaps in purpose with `trees_a`, `foliage` and
 
 ## Viewer
 `python3 tools/viewer/build.py` writes a single-file `gorgo_viewer.html` (all models embedded, three.js bundled; needs node and `npm i three esbuild` in `$VIEWER_NODE`, default /tmp/viewer). Spin, orbit, wireframe, 1.8 m person reference.
+
+Cerberus (`packs/monsters_cerberus.py`) was added on top of the monsters in `monsters_a/b`.
