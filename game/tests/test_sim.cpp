@@ -176,3 +176,78 @@ TEST(sim_is_deterministic) {
     CHECK_EQ(a->kleos(Faction::Sparta), b->kleos(Faction::Sparta));
     CHECK_EQ(a->units().size(), b->units().size());
 }
+
+TEST(sim_theban_can_raise_a_third_field_but_only_near_their_own_and_within_means) {
+    Sim s(arena());
+    s.add_player(Faction::Sparta, "a", false);
+    uint8_t th = s.add_player(Faction::Thebes, "b", false);
+    s.begin_match();
+    Vec2 own;
+    for (auto& [id, b] : s.buildings()) own = b.pos;
+    Command c;
+    c.type = Command::Type::Build;
+    c.target = s.map().start("sparta");  // far from anything of theirs
+    CHECK(s.command(th, c) == CommandResult::Invalid);
+    c.target = s.map().nearest_walkable(own + Vec2{9, 8});
+    CHECK(s.command(th, c) == CommandResult::Ok);
+    CHECK_EQ(s.buildings().size(), size_t(3));
+    CHECK(s.player(th)->bronze < 20.0);  // 100 start, 90 spent, plus a tick of income
+    // it cannot sow until it is raised
+    uint32_t fresh = 0;
+    for (auto& [id, b] : s.buildings()) if (b.build_left > 0) fresh = id;
+    Command sow;
+    sow.type = Command::Type::Sow;
+    sow.building = fresh;
+    sow.kind = UnitKind::Runner;
+    CHECK(s.command(th, sow) == CommandResult::Invalid);
+    run(s, 11);
+    CHECK(s.command(th, sow) != CommandResult::Invalid);
+    // two more fields reach the cap of four; a fifth is refused
+    const_cast<Player*>(s.player(th))->bronze = 1000;
+    Command more;
+    more.type = Command::Type::Build;
+    int ok = 0;
+    for (float dx : {-9.0f, 9.0f, 18.0f, -18.0f}) {
+        more.target = s.map().nearest_walkable(own + Vec2{dx, -8});
+        ok += s.command(th, more) == CommandResult::Ok;
+    }
+    CHECK_EQ(ok, 1);
+}
+
+TEST(sim_mines_are_claimed_by_units_and_raided_by_the_hero) {
+    Sim s(arena());
+    uint8_t sp = s.add_player(Faction::Sparta, "a", false);
+    uint8_t th = s.add_player(Faction::Thebes, "b", false);
+    s.begin_match();
+    const float base = s.bronze_income();
+    auto owned_by_thebes = [&] { int n = 0; for (auto& [id, m] : s.nodes()) n += m.owner == Faction::Thebes; return n; };
+    CHECK_EQ(owned_by_thebes(), 2);  // only the mines on their own half start theirs
+    // a Theban unit standing alone at a far mine claims it after a few seconds
+    Command sow;
+    sow.type = Command::Type::Sow;
+    sow.building = s.buildings().begin()->first;
+    sow.kind = UnitKind::Runner;
+    CHECK(s.command(th, sow) == CommandResult::Ok);
+    run(s, 2.0);
+    CHECK_EQ(s.units().size(), size_t(1));
+    const Node* far_mine = nullptr;
+    for (auto& [id, m] : s.nodes()) if (m.owner != Faction::Thebes) far_mine = &m;
+    CHECK(far_mine != nullptr);
+    Unit& u = const_cast<Unit&>(s.units().begin()->second);
+    u.pos = far_mine->pos;
+    u.order = Unit::Order::Idle;
+    run(s, 7.0);
+    CHECK_EQ(owned_by_thebes(), 3);
+    CHECK(s.bronze_income() > base);
+    // the hero alone at a Theban mine strips it, and Sparta scores
+    Node* mine = nullptr;
+    for (auto& [id, m] : const_cast<std::map<uint32_t, Node>&>(s.nodes())) if (m.owner == Faction::Thebes && distance(m.pos, far_mine->pos) > 1) mine = &m;
+    CHECK(mine != nullptr);
+    const_cast<Unit&>(s.units().begin()->second).pos = {1, 1};  // out of the way
+    const_cast<Hero&>(s.heroes().begin()->second).pos = mine->pos;
+    const int kleos = s.kleos(Faction::Sparta);
+    (void)sp;
+    run(s, 5.0);
+    CHECK_EQ(mine->owner == Faction::Thebes, false);
+    CHECK(s.kleos(Faction::Sparta) > kleos);
+}

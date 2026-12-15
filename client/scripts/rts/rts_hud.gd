@@ -20,6 +20,7 @@ var toast_label: Label
 var field_label: Label
 var field_bar: ProgressBar
 var sow_buttons := {}
+var build_button: Button
 var minimap
 var box_layer: Control
 var _toast_time := 0.0
@@ -104,6 +105,11 @@ func _ready() -> void:
 		b.pressed.connect(func(): view.sow(s.kind))
 		brow.add_child(b)
 		sow_buttons[s.kind] = b
+	build_button = Button.new()
+	build_button.text = "Build field (B)  90"
+	build_button.custom_minimum_size = Vector2(135, 44)
+	build_button.pressed.connect(func(): view.start_build())
+	brow.add_child(build_button)
 	hint_label = _label("LMB select / drag box   RMB move   A+click attack-move   S stop   F all   arrows pan   wheel zoom", 13, Color(0.7, 0.7, 0.8))
 	col.add_child(hint_label)
 
@@ -142,7 +148,8 @@ func _process(dt: float) -> void:
 	var me: Dictionary = view.me()
 	var m: Dictionary = view.match_state()
 	var bronze: int = int(me.get("bronze", 0))
-	bronze_label.text = "Bronze  %d" % bronze
+	var income = me.get("income", null)
+	bronze_label.text = "Bronze  %d" % bronze if income == null else "Bronze  %d  (+%.1f/s)" % [bronze, float(income)]
 	var goal: int = int(m.get("goal", 0))
 	score_label.text = "Kleos   Sparta %d   |   Thebes %d   (goal %d)" % [int(m.get("sparta", 0)), int(m.get("thebes", 0)), goal]
 	var left: int = int(m.get("left", 0))
@@ -169,7 +176,12 @@ func _process(dt: float) -> void:
 	field_label.visible = not field.is_empty()
 	field_bar.visible = not field.is_empty()
 	if not field.is_empty():
-		field_label.text = "Tooth field   queued %d / 5   hp %d" % [int(field.queued), int(field.hp)]
+		field_label.text = "Tooth field   queued %d / 4   hp %d" % [int(field.queued), int(field.hp)]
 		field_bar.value = field.progress
+	if not field.is_empty() and field.get("building", false):
+		field_label.text = "Tooth field being raised"
 	for s in SOW:
-		sow_buttons[s.kind].disabled = field.is_empty() or bronze < s.cost or int(field.get("queued", 0)) >= 5
+		sow_buttons[s.kind].disabled = field.is_empty() or field.get("building", false) or bronze < s.cost or int(field.get("queued", 0)) >= 4
+	build_button.disabled = not view.can_afford_build()
+	if view.build_mode:
+		info_label.text = "Placing a tooth field: click a green spot, Esc cancels"

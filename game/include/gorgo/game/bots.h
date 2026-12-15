@@ -23,11 +23,13 @@ struct BotStyle {
     float hold_min = 14.0f;      // back off when an enemy is closer than this
     float hold_max = 28.0f;      // close in when farther than this
     bool plant_first = true;     // head for the chokepoint and plant before fighting
+    bool raid = true;            // once a Standard is down, go and strip Theban mines
     // Theban
     int wave_size = 7;           // units gathered before the wave leaves
     float order_period = 3.0f;   // seconds between orders
     bool flank = true;           // runners swing wide while shields and brutes hold the front
     int brute_every = 5;         // every Nth unit raised is a brute (0 = never)
+    bool expand = true;          // raise a third tooth field and send runners to claim mines on the far half
 
     static BotStyle from_seed(uint64_t seed);
 };
@@ -65,6 +67,7 @@ private:
         bool launched = false;
     };
     std::vector<Wave> waves_;
+    std::set<uint32_t> claimers_;    // runners sent to claim mines
     std::set<uint32_t> dispatched_;  // Theban units already sent out
     float aim_error_ = 0;
     double aim_resample_ = 0;

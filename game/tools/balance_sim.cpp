@@ -20,6 +20,8 @@ struct Result {
     int kills = 0, hero_deaths = 0, standards = 0, standards_lost = 0, bronze_spent = 0;
     int kleos_s = 0, kleos_t = 0;
     bool by_goal = false;
+    double held[4] = {0, 0, 0, 0};  // Bronze in hand at 120, 240, 360, 480 s
+    int mines_claimed = 0, mines_raided = 0;
 };
 
 static Result play(std::shared_ptr<const GameMap> map, uint64_t seed_s, uint64_t seed_t, float seconds, int goal) {
@@ -34,6 +36,7 @@ static Result play(std::shared_ptr<const GameMap> map, uint64_t seed_s, uint64_t
     Result r;
     const int max_ticks = int(seconds * 60) + 120;
     for (int i = 0; i < max_ticks && sim.phase() == kPhaseRunning; ++i) {
+        if (i % (120 * 60) == 0 && i > 0 && i / (120 * 60) <= 4) r.held[i / (120 * 60) - 1] = sim.player(1)->bronze;
         sb.think(sim, 0);
         tb.think(sim, 1);
         sim.tick();
@@ -42,6 +45,7 @@ static Result play(std::shared_ptr<const GameMap> map, uint64_t seed_s, uint64_t
             if (e.type == Event::Type::HeroDied) ++r.hero_deaths;
             if (e.type == Event::Type::StandardPlanted) ++r.standards;
             if (e.type == Event::Type::StandardLost) ++r.standards_lost;
+            if (e.type == Event::Type::MineChanged) (e.b == uint32_t(Faction::Thebes) ? r.mines_claimed : r.mines_raided)++;
             if (e.type == Event::Type::UnitSown) r.bronze_spent += stats_of(UnitKind(e.value)).cost;
         }
     }
@@ -171,6 +175,7 @@ int main(int argc, char** argv) {
     }
 
     int sparta = 0, thebes = 0, draws = 0, by_goal = 0;
+    double held[4] = {0, 0, 0, 0}, claimed = 0, raided = 0;
     double secs = 0, kills = 0, hd = 0, st = 0, stl = 0, bronze = 0, ks = 0, kt = 0;
     for (int i = 0; i < matches; ++i) {
         const Result r = play(map, seed0 + uint64_t(i), seed0 + 1000 + uint64_t(i), seconds, goal);
@@ -180,11 +185,15 @@ int main(int argc, char** argv) {
         by_goal += r.by_goal;
         secs += r.seconds, kills += r.kills, hd += r.hero_deaths, st += r.standards, stl += r.standards_lost, bronze += r.bronze_spent;
         ks += r.kleos_s, kt += r.kleos_t;
+        for (int k = 0; k < 4; ++k) held[k] += r.held[k];
+        claimed += r.mines_claimed, raided += r.mines_raided;
     }
     const double n = double(matches);
     std::printf("%d matches on %s (goal %d, clock %.0f s)\n", matches, map_path.c_str(), goal, double(seconds));
     std::printf("  wins: Sparta %.0f%%  Thebes %.0f%%  draws %.0f%%   (ended by Kleos goal: %.0f%%)\n", 100.0 * sparta / n, 100.0 * thebes / n, 100.0 * draws / n, 100.0 * by_goal / n);
     std::printf("  mean length %.0f s   kills %.1f   hero deaths %.1f   standards planted %.1f lost %.1f   bronze spent %.0f   kleos S %.0f T %.0f\n", secs / n, kills / n, hd / n, st / n,
                 stl / n, bronze / n, ks / n, kt / n);
+    std::printf("  mines claimed by Thebes %.1f  raided by the hero %.1f per match\n", claimed / n, raided / n);
+    std::printf("  Theban Bronze in hand at 120/240/360/480 s: %.0f / %.0f / %.0f / %.0f\n", held[0] / n, held[1] / n, held[2] / n, held[3] / n);
     return 0;
 }

@@ -11,11 +11,14 @@ extends Node3D
 const HudScript := preload("res://scripts/rts/rts_hud.gd")
 
 const VISION_M := 45.0
-const MAX_HP := {"unit1": 30, "unit2": 150, "unit3": 300, "field": 500, "standard": 400, "hero": 100}
+const MAX_HP := {"unit1": 40, "unit2": 200, "unit3": 400, "field": 500, "standard": 400, "hero": 100}
 const KIND_ENTITY := {1: "theban_runner", 2: "theban_shieldwall", 3: "theban_brute"}
 const KIND_RADIUS := {1: 0.4, 2: 0.55, 3: 0.8}
 const OWN_COLOR := Color(0.62, 0.35, 0.85)
 const ENEMY_COLOR := Color(0.85, 0.15, 0.12)
+const BUILD_COST := 90
+const BUILD_RANGE_M := 30.0   # a new field must be this close to one of our fields or units
+const MAX_FIELDS := 4
 
 var net
 var my_player := -1
@@ -46,6 +49,12 @@ var _world := {}
 var _last_toast := ""
 var _focused_once := false
 var driver
+var build_mode := false
+var build_valid := false
+var _build_ghost: Node3D
+var _build_pos := Vector2.ZERO
+var _mouse := Vector2.ZERO    # last pointer position seen in input events (also works for synthetic input)
+var _build_pending := false   # the last command sent was a Build (to explain a refusal)
 
 func _ready() -> void:
 	setup()
@@ -137,6 +146,7 @@ func _load_map(name: String) -> void:
 	hud.minimap.map_size = map_size
 	hud.minimap.terrain_tex = terrain_tex
 	hud.minimap.view = self
+	hud.minimap.reset_fog()
 	if map_view:
 		map_view.queue_free()
 		map_view = null
@@ -237,15 +247,21 @@ func _build_fog() -> void:
 	_fog_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_fog_mesh)
 
-func _update_fog() -> void:
+## Vision circles (x, y, radius in metres; sim coordinates) of everything of ours that sees.
+## The main-view fog shader and the minimap fog both use these, so they always agree.
+func vision_circles() -> PackedVector4Array:
 	var circles := PackedVector4Array()
 	for id in ents:
 		var en = ents[id]
 		if not en.own or not (en.group == "unit" or en.group == "field"):
 			continue
-		if circles.size() >= 96:
-			break
 		circles.append(Vector4(en.target.x, en.target.z, VISION_M, 0))
+	return circles
+
+func _update_fog() -> void:
+	var circles := vision_circles()
+	if circles.size() > 96:
+		circles.resize(96)
 	if circles.is_empty():
 		circles.append(Vector4(-1000, -1000, 1, 0))
 	fog_mat.set_shader_parameter("circles", circles)
@@ -368,8 +384,13 @@ func _on_command_result(r) -> void:
 	match res:
 		"cannot_afford": hud.toast("Not enough Bronze")
 		"queue_full": hud.toast("Queue is full")
-		"not_allowed", "invalid": hud.toast("The server refused that order")
+		"not_allowed", "invalid":
+			if _build_pending:
+				hud.toast("Cannot build a field there (too far, blocked, or too many fields)")
+			else:
+				hud.toast("The server refused that order")
 		"match_not_running": hud.toast("The match has not started")
+	_build_pending = false
 
 func _on_status(s) -> void:
 	if not (s is Dictionary):
@@ -401,6 +422,15 @@ func _on_world(w) -> void:
 		_set_state(e, Vector3(float(row[1]), 0, float(row[2])), 0.0, int(row[3]), MAX_HP["field" if is_field else "standard"], int(row[7]))
 		e.progress = float(row[6])
 		e.queued = int(row[9])
+		var raising: bool = is_field and (int(row[7]) & 0x20) != 0   # still being built: progress is percent built
+		e.building = raising
+		_ghost(e, raising)
+		if raising:
+			var fill: MeshInstance3D = e.bar.get_meta("fill")
+			var f := clampf(e.progress / 100.0, 0.001, 1.0)
+			fill.scale.x = f
+			fill.position.x = -0.72 * (1.0 - f)
+			(fill.material_override as StandardMaterial3D).albedo_color = Color(0.45, 0.65, 1.0)
 		seen[id] = true
 	for row in w.get("heroes", []):
 		var id := int(row[0])
@@ -413,6 +443,9 @@ func _on_world(w) -> void:
 		var id := int(row[0])
 		var e := _ensure(id, "node", 0, "bronze_mine", Color(0.8, 0.55, 0.2), false)
 		_set_state(e, Vector3(float(row[1]), 0, float(row[2])), 0.0, 1, 1, 0)
+		var owner := int(row[3]) if row.size() > 3 else 0
+		var prog := int(row[4]) if row.size() > 4 else 0
+		_update_mine(e, owner, prog)
 		seen[id] = true
 	for id in ents.keys():
 		if not seen.has(id):
@@ -426,6 +459,142 @@ func _on_world(w) -> void:
 				zoom = 36.0
 				_focused_once = true
 				break
+
+func _ghost(e: Dictionary, on: bool) -> void:
+	if e.get("ghosted", false) == on:
+		return
+	e["ghosted"] = on
+	for mi in e.model.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).transparency = 0.55 if on else 0.0
+
+func _arc_mesh(radius: float, frac: float) -> ArrayMesh:
+	# a flat ring segment from 12 o'clock clockwise, `frac` of a full turn
+	var n := maxi(2, int(ceil(48.0 * frac)))
+	var pts := PackedVector3Array()
+	var idx := PackedInt32Array()
+	for i in n + 1:
+		var a := -PI / 2.0 + TAU * frac * float(i) / float(n)
+		pts.append(Vector3(cos(a) * (radius - 0.35), 0.1, sin(a) * (radius - 0.35)))
+		pts.append(Vector3(cos(a) * (radius + 0.35), 0.1, sin(a) * (radius + 0.35)))
+	for i in n:
+		var b := i * 2
+		idx.append_array([b, b + 1, b + 2, b + 1, b + 3, b + 2])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = pts
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return m
+
+func _update_mine(e: Dictionary, owner: int, progress: int) -> void:
+	# ownership ring: Theban-coloured if ours, grey if nobody's, enemy-coloured if Spartan
+	if not e.has("own_ring"):
+		var ring := MeshInstance3D.new()
+		var torus := TorusMesh.new()
+		torus.inner_radius = 3.3
+		torus.outer_radius = 3.7
+		ring.mesh = torus
+		ring.scale = Vector3(1, 0.12, 1)
+		ring.position.y = 0.1
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		e.node.add_child(ring)
+		e["own_ring"] = ring
+		e["own_owner"] = -1
+		var arc := MeshInstance3D.new()
+		arc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		e.node.add_child(arc)
+		e["arc"] = arc
+		e["arc_prog"] = -1
+	if e.own_owner != owner:
+		e.own_owner = owner
+		var c := Color(0.55, 0.55, 0.58) if owner == 0 else (OWN_COLOR if owner == 2 else ENEMY_COLOR)
+		e.own_ring.material_override = _mat(c, 1.2)
+	if e.arc_prog != progress:
+		e.arc_prog = progress
+		var arc: MeshInstance3D = e.arc
+		arc.visible = progress > 0
+		if progress > 0:
+			arc.mesh = _arc_mesh(4.6, clampf(float(progress) / 100.0, 0.02, 1.0))
+			# claiming (nobody's mine) is ours-coloured; a raid on our mine is enemy-coloured
+			arc.material_override = _mat(OWN_COLOR if owner == 0 else ENEMY_COLOR, 2.0)
+
+func own_fields() -> Array:
+	var out := []
+	for id in ents:
+		if ents[id].group == "field" and ents[id].own:
+			out.append(id)
+	return out
+
+func can_afford_build() -> bool:
+	return int(me().get("bronze", 0)) >= BUILD_COST and own_fields().size() < MAX_FIELDS
+
+func start_build() -> void:
+	if build_mode:
+		return
+	if own_fields().size() >= MAX_FIELDS:
+		hud.toast("You already have %d tooth fields" % MAX_FIELDS)
+		return
+	if int(me().get("bronze", 0)) < BUILD_COST:
+		hud.toast("A tooth field costs %d Bronze" % BUILD_COST)
+		return
+	build_mode = true
+	attack_armed = false
+	if _build_ghost == null:
+		_build_ghost = Node3D.new()
+		var m := _make_model("tooth_field", OWN_COLOR)
+		_build_ghost.add_child(m)
+		for mi in m.find_children("*", "MeshInstance3D", true, false):
+			(mi as MeshInstance3D).transparency = 0.5
+		var disc := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 3.3
+		cyl.bottom_radius = 3.3
+		cyl.height = 0.08
+		disc.mesh = cyl
+		disc.name = "disc"
+		disc.position.y = 0.06
+		disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_build_ghost.add_child(disc)
+		add_child(_build_ghost)
+	_build_ghost.visible = true
+
+func cancel_build() -> void:
+	build_mode = false
+	if _build_ghost:
+		_build_ghost.visible = false
+
+func _near_own(p: Vector2) -> bool:
+	for id in ents:
+		var e = ents[id]
+		if e.own and (e.group == "field" or e.group == "unit") and Vector2(e.target.x, e.target.z).distance_to(p) <= BUILD_RANGE_M:
+			return true
+	return false
+
+func _update_build_ghost() -> void:
+	if not build_mode or _build_ghost == null:
+		return
+	var g = ground_point(_mouse)
+	if g == null:
+		return
+	_build_pos = Vector2(g.x, g.z)
+	var walk := true
+	if map_view and map_view.has_method("is_walkable"):
+		walk = map_view.is_walkable(g.x, g.z)
+	build_valid = walk and _near_own(_build_pos) and can_afford_build()
+	var h := 0.0
+	if map_view and map_view.has_method("height_at"):
+		h = map_view.height_at(g.x, g.z)
+	_build_ghost.position = Vector3(g.x, h, g.z)
+	(_build_ghost.get_node("disc") as MeshInstance3D).material_override = _mat(Color(0.3, 1, 0.35) if build_valid else Color(1, 0.25, 0.2), 1.0)
+
+func confirm_build() -> void:
+	if not build_valid or net == null:
+		hud.toast("Cannot build a field there")
+		return
+	_build_pending = true
+	net.send_command({"t": "cmd", "type": "build", "x": _build_pos.x, "y": _build_pos.y})
+	cancel_build()
 
 func _ensure(id: int, group: String, kind: int, entity: String, color: Color, own: bool) -> Dictionary:
 	if ents.has(id):
@@ -562,7 +731,11 @@ func _on_event(ev) -> void:
 		return
 	var t := str(ev.get("type", ev.get("t", ""))).to_lower()
 	var p := _event_xy(ev)
-	if t.contains("fire"):
+	if t == "mine_changed":
+		var owner := int(ev.get("b", 0))
+		hud.toast("A bronze mine was claimed by Thebes" if owner == 2 else "A bronze mine was stripped by the Spartan")
+		_burst(p, OWN_COLOR if owner == 2 else ENEMY_COLOR, 3.0)
+	elif t.contains("fire"):
 		_javelin(p, ev)
 	elif t.contains("hit"):
 		_burst(p, Color(1, 0.85, 0.4), 0.7)
@@ -625,7 +798,8 @@ func _process(dt: float) -> void:
 		if e.group == "unit" or e.group == "hero":
 			n.rotation.y = lerp_angle(n.rotation.y, _yaw_for(e.heading), 1.0 - exp(-12.0 * dt))
 		e.ring.visible = selected.has(id) or (e.group == "field" and selected_field == id)
-		e.bar.visible = e.damaged or selected.has(id)
+		e.bar.visible = e.damaged or selected.has(id) or e.get("building", false) or (e.group == "node" and int(e.get("arc_prog", 0)) > 0)
+	_update_build_ghost()
 	if hud and hud.minimap:
 		hud.minimap.view = self
 
@@ -709,13 +883,13 @@ func active_field() -> Dictionary:
 	if id == 0 or not ents.has(id):
 		id = 0
 		for i in ents:
-			if ents[i].group == "field" and ents[i].own:
+			if ents[i].group == "field" and ents[i].own and not ents[i].get("building", false):
 				id = i
 				break
 	if id == 0:
 		return {}
 	var e = ents[id]
-	return {"id": id, "queued": e.queued, "progress": e.progress, "hp": e.hp}
+	return {"id": id, "queued": e.queued, "progress": e.progress, "hp": e.hp, "building": e.get("building", false)}
 
 # ---- picking and selection --------------------------------------------------------------
 
@@ -794,12 +968,18 @@ func _click_select(screen: Vector2, additive: bool) -> void:
 func _unhandled_input(ev: InputEvent) -> void:
 	if cam == null:
 		return
+	if ev is InputEventMouseMotion or ev is InputEventMouseButton:
+		_mouse = ev.position
 	if ev is InputEventMouseButton:
 		var mb: InputEventMouseButton = ev
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
 			zoom = clampf(zoom * 0.9, 14.0, 140.0)
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
 			zoom = clampf(zoom * 1.1, 18.0, 140.0)
+		elif mb.button_index == MOUSE_BUTTON_LEFT and build_mode:
+			if mb.pressed:
+				_update_build_ghost()
+				confirm_build()
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
 				drag_active = true
@@ -816,7 +996,9 @@ func _unhandled_input(ev: InputEvent) -> void:
 				else:
 					_select_box(r, mb.shift_pressed)
 		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
-			if attack_armed:
+			if build_mode:
+				cancel_build()
+			elif attack_armed:
 				attack_armed = false
 			else:
 				issue_at(mb.position, "move")
@@ -827,7 +1009,9 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_A: attack_armed = true
 			KEY_S: command("stop", Vector2.ZERO)
 			KEY_F: select_all_own()
+			KEY_B: start_build()
 			KEY_ESCAPE:
+				cancel_build()
 				attack_armed = false
 				selected.clear()
 				selected_field = 0
@@ -855,13 +1039,13 @@ func command(type: String, target: Vector2) -> void:
 
 func sow(kind: int) -> void:
 	var f := active_field()
-	if f.is_empty() or net == null:
+	if f.is_empty() or net == null or f.get("building", false):
 		return
 	var cost: int = {1: 15, 2: 30, 3: 60}[kind]
 	if int(me().get("bronze", 0)) < cost:
 		hud.toast("Not enough Bronze")
 		return
-	if int(f.queued) >= 5:
+	if int(f.queued) >= 4:
 		hud.toast("Queue is full")
 		return
 	net.send_command({"t": "cmd", "type": "sow", "building": f.id, "kind": kind})
