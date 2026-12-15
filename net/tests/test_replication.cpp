@@ -287,6 +287,21 @@ TEST(a_late_ack_from_before_an_entity_left_does_not_become_its_base) {
     expect_in_sync(p.writer, p.readers[0], {e, other}, interest, 0);
 }
 
+TEST(spawn_as_uses_the_callers_ids_and_never_reuses_one) {
+    Schema schema = make_schema();
+    ReplicationWriter w(schema);
+    std::vector<uint8_t> data(16);
+    CHECK(!w.spawn_as(0, kSmall, data).has_value());       // 0 is never an id
+    CHECK_EQ(*w.spawn_as(10, kSmall, data), EntityId(10));
+    CHECK(!w.spawn_as(10, kSmall, data).has_value());      // already used
+    CHECK(!w.spawn_as(7, kSmall, data).has_value());       // older than one already used
+    CHECK(!w.spawn_as(11, 99, data).has_value());          // unknown type
+    CHECK_EQ(*w.spawn_as(25, kSmall, data), EntityId(25));
+    CHECK_EQ(*w.spawn(kSmall, data), EntityId(26));        // automatic ids continue after it
+    CHECK(w.destroy(25));
+    CHECK(!w.spawn_as(25, kSmall, data).has_value());      // not even after it is destroyed
+}
+
 TEST(destroyed_entities_are_removed) {
     Schema schema = make_schema();
     Pair p(schema);

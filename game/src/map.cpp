@@ -1,0 +1,402 @@
+#include "gorgo/game/map.h"
+
+#include <algorithm>
+#include <cmath>
+#include <fstream>
+#include <functional>
+#include <queue>
+#include <sstream>
+
+namespace gorgo::game {
+
+float length(Vec2 v) { return std::sqrt(v.x * v.x + v.y * v.y); }
+float distance(Vec2 a, Vec2 b) { return length(a - b); }
+Vec2 normalized(Vec2 v) {
+    const float l = length(v);
+    return l < 1e-6f ? Vec2{} : Vec2{v.x / l, v.y / l};
+}
+
+namespace {
+
+bool fail(std::string* error, const std::string& message) {
+    if (error) *error = message;
+    return false;
+}
+
+std::optional<int> int_member(const Json& obj, std::string_view key) {
+    const Json* v = obj.find(key);
+    if (!v) return std::nullopt;
+    auto n = v->as_int();
+    if (!n || *n < INT32_MIN || *n > INT32_MAX) return std::nullopt;
+    return int(*n);
+}
+
+}  // namespace
+
+std::optional<GameMap> GameMap::parse(const Json& json, std::string* error) {
+    GameMap m;
+    auto bad = [&](const std::string& message) -> std::optional<GameMap> {
+        fail(error, message);
+        return std::nullopt;
+    };
+
+    if (!json.is_object()) return bad("the map must be a JSON object");
+    if (int_member(json, "format") != 1) return bad("\"format\" must be 1");
+    if (const Json* n = json.find("name")) {
+        const std::string* s = n->as_string();
+        if (!s) return bad("\"name\" must be a string");
+        m.name_ = *s;
+    }
+    if (const Json* s = json.find("seed")) {
+        auto v = s->as_int();
+        if (!v || *v < 0) return bad("\"seed\" must be a non-negative whole number");
+        m.seed_ = uint64_t(*v);
+    }
+    if (const Json* t = json.find("tile_size_m")) {
+        auto v = t->as_number();
+        if (!v || !(*v >= 0.5) || *v > 64.0) return bad("\"tile_size_m\" must be a number from 0.5 to 64");
+        m.tile_size_ = float(*v);
+    }
+    auto w = int_member(json, "width");
+    auto h = int_member(json, "height");
+    if (!w || !h || *w < 1 || *h < 1 || *w > kMaxSize || *h > kMaxSize)
+        return bad("\"width\" and \"height\" must be whole numbers from 1 to 256");
+    m.width_ = *w;
+    m.height_ = *h;
+
+    // Legend first: the terrain rows are checked against it.
+    const Json* legend = json.find("legend");
+    if (!legend || !legend->is_object()) return bad("\"legend\" must be an object");
+    for (const auto& [key, val] : *legend->as_object()) {
+        if (key.size() != 1) return bad("legend keys must be single characters, got \"" + key + "\"");
+        const auto idx = static_cast<unsigned char>(key[0]);
+        const Json* name = val.find("name");
+        const Json* walk = val.find("walkable");
+        if (!val.is_object() || !name || !name->as_string() || !walk || !walk->as_bool())
+            return bad("legend entry \"" + key + "\" needs a \"name\" string and a \"walkable\" boolean");
+        TerrainType t;
+        t.name = *name->as_string();
+        t.walkable = *walk->as_bool();
+        if (const Json* c = val.find("cover")) {
+            auto v = c->as_int();
+            if (!v || *v < 0 || *v > 3) return bad("legend entry \"" + key + "\": \"cover\" must be 0 to 3");
+            t.cover = int(*v);
+        }
+        m.legend_[idx] = std::move(t);
+        m.in_legend_[idx] = true;
+    }
+
+    auto read_rows = [&](const char* field, std::vector<char>& out) -> bool {
+        const Json* rows = json.find(field);
+        const Json::Array* a = rows ? rows->as_array() : nullptr;
+        if (!a || int(a->size()) != m.height_)
+            return fail(error, std::string("\"") + field + "\" must be an array of " + std::to_string(m.height_) + " strings");
+        out.reserve(size_t(m.width_) * size_t(m.height_));
+        for (size_t y = 0; y < a->size(); ++y) {
+            const std::string* row = (*a)[y].as_string();
+            if (!row || int(row->size()) != m.width_)
+                return fail(error, std::string("\"") + field + "\" row " + std::to_string(y) + " must be a string of " +
+                                       std::to_string(m.width_) + " characters");
+            out.insert(out.end(), row->begin(), row->end());
+        }
+        return true;
+    };
+    if (!read_rows("terrain", m.terrain_) || !read_rows("regions", m.regions_)) return std::nullopt;
+    for (size_t i = 0; i < m.terrain_.size(); ++i) {
+        if (!m.in_legend_[static_cast<unsigned char>(m.terrain_[i])])
+            return bad(std::string("terrain character '") + m.terrain_[i] + "' at tile (" + std::to_string(i % size_t(m.width_)) +
+                       ", " + std::to_string(i / size_t(m.width_)) + ") is not in the legend");
+    }
+
+    if (const Json* info = json.find("region_info")) {
+        if (!info->is_object()) return bad("\"region_info\" must be an object");
+        for (const auto& [key, val] : *info->as_object()) {
+            if (key.size() != 1) return bad("region_info keys must be single characters");
+            const Json* name = val.find("name");
+            const Json* kind = val.find("kind");
+            if (!name || !name->as_string() || !kind || !kind->as_string())
+                return bad("region_info entry \"" + key + "\" needs \"name\" and \"kind\" strings");
+            m.region_info_[static_cast<unsigned char>(key[0])] = {*name->as_string(), *kind->as_string()};
+        }
+    }
+    for (char c : m.regions_) {
+        if (m.region_info_[static_cast<unsigned char>(c)].name.empty())
+            return bad(std::string("region character '") + c + "' is used but has no entry in \"region_info\"");
+    }
+
+    const Json* starts = json.find("starts");
+    if (!starts || !starts->is_object()) return bad("\"starts\" must be an object");
+    for (const auto& [faction, pos] : *starts->as_object()) {
+        const Json::Array* a = pos.as_array();
+        if (!a || a->size() != 2 || !(*a)[0].as_int() || !(*a)[1].as_int())
+            return bad("start \"" + faction + "\" must be [x, y] in tiles");
+        const int tx = int(*(*a)[0].as_int()), ty = int(*(*a)[1].as_int());
+        if (!m.walkable_tile(tx, ty)) return bad("start \"" + faction + "\" is not on a walkable tile");
+        m.starts_.push_back({faction, {tx, ty}});
+    }
+
+    if (const Json* feats = json.find("features")) {
+        const Json::Array* a = feats->as_array();
+        if (!a) return bad("\"features\" must be an array");
+        for (const Json& f : *a) {
+            const Json* type = f.find("type");
+            auto x = int_member(f, "x");
+            auto y = int_member(f, "y");
+            if (!type || !type->as_string() || !x || !y) return bad("each feature needs \"type\" (string), \"x\" and \"y\" (whole numbers)");
+            if (!m.in_bounds_tile(*x, *y)) return bad("feature \"" + *type->as_string() + "\" is outside the map");
+            Feature feature{*type->as_string(), *x, *y, 0};
+            if (const Json* r = f.find("region")) {
+                const std::string* rs = r->as_string();
+                if (!rs || rs->size() != 1) return bad("a feature's \"region\" must be a single character");
+                feature.region = (*rs)[0];
+            }
+            m.features_.push_back(std::move(feature));
+        }
+    }
+    return m;
+}
+
+std::optional<GameMap> GameMap::parse_text(std::string_view text, std::string* error) {
+    std::string json_error;
+    auto json = Json::parse(text, &json_error);
+    if (!json) {
+        fail(error, "not valid JSON: " + json_error);
+        return std::nullopt;
+    }
+    return parse(*json, error);
+}
+
+std::optional<GameMap> GameMap::load_file(const std::string& path, std::string* error) {
+    std::ifstream in(path, std::ios::binary);
+    if (!in) {
+        fail(error, "cannot open " + path);
+        return std::nullopt;
+    }
+    std::ostringstream ss;
+    ss << in.rdbuf();
+    return parse_text(ss.str(), error);
+}
+
+char GameMap::terrain_char(int tx, int ty) const { return in_bounds_tile(tx, ty) ? terrain_[size_t(ty) * size_t(width_) + size_t(tx)] : 0; }
+char GameMap::region_at_tile(int tx, int ty) const { return in_bounds_tile(tx, ty) ? regions_[size_t(ty) * size_t(width_) + size_t(tx)] : 0; }
+
+const TerrainType* GameMap::terrain_at_tile(int tx, int ty) const {
+    if (!in_bounds_tile(tx, ty)) return nullptr;
+    return &legend_[static_cast<unsigned char>(terrain_char(tx, ty))];
+}
+bool GameMap::walkable_tile(int tx, int ty) const {
+    const TerrainType* t = terrain_at_tile(tx, ty);
+    return t && t->walkable;
+}
+std::string GameMap::region_name(char r) const { return region_info_[static_cast<unsigned char>(r)].name; }
+std::string GameMap::region_kind(char r) const { return region_info_[static_cast<unsigned char>(r)].kind; }
+
+int GameMap::tile_of(float meters) const { return int(std::floor(meters / tile_size_)); }
+Vec2 GameMap::tile_center(int tx, int ty) const { return {(float(tx) + 0.5f) * tile_size_, (float(ty) + 0.5f) * tile_size_}; }
+
+namespace {
+// True if a circle at p with the given radius touches only walkable tiles.
+bool fits(const GameMap& m, Vec2 p, float r) {
+    const int x0 = m.tile_of(p.x - r), x1 = m.tile_of(p.x + r);
+    const int y0 = m.tile_of(p.y - r), y1 = m.tile_of(p.y + r);
+    for (int ty = y0; ty <= y1; ++ty)
+        for (int tx = x0; tx <= x1; ++tx)
+            if (!m.walkable_tile(tx, ty)) return false;
+    return true;
+}
+}  // namespace
+
+Vec2 GameMap::move_and_slide(Vec2 from, Vec2 delta, float radius) const {
+    // Small steps, so a fast mover cannot jump over a thin obstacle.
+    const float step_max = std::max(0.1f, tile_size_ * 0.25f);
+    const int steps = std::max(1, int(std::ceil(length(delta) / step_max)));
+    const Vec2 step = delta * (1.0f / float(steps));
+    Vec2 p = from;
+    for (int i = 0; i < steps; ++i) {
+        if (fits(*this, {p.x + step.x, p.y}, radius)) p.x += step.x;
+        if (fits(*this, {p.x, p.y + step.y}, radius)) p.y += step.y;
+    }
+    return p;
+}
+
+bool GameMap::blocks_sight_tile(int tx, int ty) const {
+    const TerrainType* t = terrain_at_tile(tx, ty);
+    if (!t) return true;  // the edge of the world
+    return !t->walkable && t->name != "water";
+}
+
+float GameMap::ray_distance(Vec2 from, Vec2 dir, float max_distance) const {
+    const float step = tile_size_ * 0.25f;
+    for (float d = 0; d < max_distance; d += step) {
+        const Vec2 p = from + dir * d;
+        if (blocks_sight_tile(tile_of(p.x), tile_of(p.y))) return std::max(0.0f, d - step);
+    }
+    return max_distance;
+}
+
+Vec2 GameMap::nearest_walkable(Vec2 p) const {
+    const int cx = std::clamp(tile_of(p.x), 0, width_ - 1), cy = std::clamp(tile_of(p.y), 0, height_ - 1);
+    if (walkable(p)) return p;
+    for (int ring = 0; ring < std::max(width_, height_); ++ring) {
+        float best = 1e30f;
+        Vec2 best_pos = p;
+        bool found = false;
+        for (int ty = cy - ring; ty <= cy + ring; ++ty) {
+            for (int tx = cx - ring; tx <= cx + ring; ++tx) {
+                if (std::max(std::abs(tx - cx), std::abs(ty - cy)) != ring || !walkable_tile(tx, ty)) continue;
+                const Vec2 c = tile_center(tx, ty);
+                if (distance(c, p) < best) {
+                    best = distance(c, p);
+                    best_pos = c;
+                    found = true;
+                }
+            }
+        }
+        if (found) return best_pos;
+    }
+    return p;
+}
+
+std::vector<Vec2> GameMap::find_path(Vec2 from, Vec2 to) const {
+    const int sx = tile_of(from.x), sy = tile_of(from.y);
+    if (!walkable_tile(sx, sy)) return {};
+    const bool target_ok = walkable(to);
+    const Vec2 goal = target_ok ? to : nearest_walkable(to);
+    const int gx = tile_of(goal.x), gy = tile_of(goal.y);
+    if (!walkable_tile(gx, gy)) return {};
+    if (sx == gx && sy == gy) return {goal};
+
+    const size_t n = size_t(width_) * size_t(height_);
+    std::vector<float> cost(n, 1e30f);
+    std::vector<int> parent(n, -1);
+    struct Node {
+        float f;
+        int idx;
+        bool operator>(const Node& o) const { return f > o.f; }
+    };
+    std::priority_queue<Node, std::vector<Node>, std::greater<>> open;
+    auto index = [&](int x, int y) { return size_t(y) * size_t(width_) + size_t(x); };
+    auto heuristic = [&](int x, int y) {
+        const float dx = float(std::abs(x - gx)), dy = float(std::abs(y - gy));
+        return (dx + dy) + (1.41421356f - 2.0f) * std::min(dx, dy);
+    };
+    cost[index(sx, sy)] = 0;
+    open.push({heuristic(sx, sy), int(index(sx, sy))});
+    bool found = false;
+    while (!open.empty()) {
+        const Node cur = open.top();
+        open.pop();
+        const int cx = cur.idx % width_, cy = cur.idx / width_;
+        if (cx == gx && cy == gy) {
+            found = true;
+            break;
+        }
+        if (cur.f - heuristic(cx, cy) > cost[size_t(cur.idx)] + 1e-3f) continue;  // an older, worse entry
+        for (int dy = -1; dy <= 1; ++dy) {
+            for (int dx = -1; dx <= 1; ++dx) {
+                if (dx == 0 && dy == 0) continue;
+                const int nx = cx + dx, ny = cy + dy;
+                if (!walkable_tile(nx, ny)) continue;
+                // No cutting corners: a diagonal step needs both side tiles open.
+                if (dx != 0 && dy != 0 && (!walkable_tile(cx + dx, cy) || !walkable_tile(cx, cy + dy))) continue;
+                const float c = cost[size_t(cur.idx)] + (dx != 0 && dy != 0 ? 1.41421356f : 1.0f);
+                if (c < cost[index(nx, ny)]) {
+                    cost[index(nx, ny)] = c;
+                    parent[index(nx, ny)] = cur.idx;
+                    open.push({c + heuristic(nx, ny), int(index(nx, ny))});
+                }
+            }
+        }
+    }
+    if (!found) return {};
+
+    std::vector<Vec2> tiles;
+    for (int i = int(index(gx, gy)); i != -1; i = parent[size_t(i)]) tiles.push_back(tile_center(i % width_, i / width_));
+    std::reverse(tiles.begin(), tiles.end());
+    tiles.erase(tiles.begin());  // the start tile
+    if (target_ok && !tiles.empty()) tiles.back() = goal;
+
+    // String pulling: skip waypoints that can be passed over in a straight line.
+    auto clear_line = [&](Vec2 a, Vec2 b) {
+        const float len = distance(a, b);
+        const int steps = std::max(1, int(std::ceil(len / (tile_size_ * 0.25f))));
+        for (int i = 1; i <= steps; ++i) {
+            const Vec2 p = a + (b - a) * (float(i) / float(steps));
+            if (!fits(*this, p, 0.5f)) return false;
+        }
+        return true;
+    };
+    std::vector<Vec2> out;
+    Vec2 anchor = from;
+    size_t i = 0;
+    while (i < tiles.size()) {
+        size_t far = i;
+        for (size_t j = i; j < tiles.size(); ++j)
+            if (clear_line(anchor, tiles[j])) far = j;
+        out.push_back(tiles[far]);
+        anchor = tiles[far];
+        i = far + 1;
+    }
+    return out;
+}
+
+float GameMap::path_length(Vec2 from, Vec2 to) const {
+    auto path = find_path(from, to);
+    if (path.empty()) return -1.0f;
+    float len = 0;
+    Vec2 prev = from;
+    for (Vec2 p : path) {
+        len += distance(prev, p);
+        prev = p;
+    }
+    return len;
+}
+
+bool GameMap::has_start(const std::string& faction) const {
+    return std::any_of(starts_.begin(), starts_.end(), [&](const auto& s) { return s.first == faction; });
+}
+Vec2 GameMap::start(const std::string& faction) const {
+    for (const auto& [name, pos] : starts_)
+        if (name == faction) return tile_center(pos.first, pos.second);
+    return {};
+}
+std::vector<const Feature*> GameMap::features_of(std::string_view type) const {
+    std::vector<const Feature*> out;
+    for (const Feature& f : features_)
+        if (f.type == type) out.push_back(&f);
+    return out;
+}
+
+std::vector<std::string> GameMap::prototype_problems() const {
+    std::vector<std::string> problems;
+    if (!has_start("sparta") || !has_start("thebes")) {
+        problems.push_back("the map needs starts for both \"sparta\" and \"thebes\"");
+        return problems;
+    }
+    const Vec2 sparta = start("sparta"), thebes = start("thebes");
+    if (path_length(sparta, thebes) < 0) problems.push_back("the Spartan and Theban starts are not connected by a walkable route");
+
+    auto chokepoints = features_of("chokepoint");
+    if (chokepoints.empty()) {
+        problems.push_back("the map has no \"chokepoint\" feature");
+    } else {
+        const Vec2 choke = tile_center(chokepoints[0]->tx, chokepoints[0]->ty);
+        const float a = path_length(sparta, choke), b = path_length(thebes, choke);
+        if (a < 0 || b < 0) {
+            problems.push_back("a start cannot reach the chokepoint");
+        } else if (std::fabs(a - b) > 0.15f * std::max(a, b)) {
+            problems.push_back("the starts are not about equally far from the chokepoint (" + std::to_string(int(a)) + " m and " +
+                               std::to_string(int(b)) + " m; they may differ by at most 15%)");
+        }
+    }
+
+    int near_mines = 0;
+    for (const Feature* f : features_of("bronze_mine")) {
+        const float len = path_length(thebes, tile_center(f->tx, f->ty));
+        if (len >= 0 && len <= 30.0f * tile_size_) ++near_mines;
+    }
+    if (near_mines < 2) problems.push_back("fewer than two \"bronze_mine\" features are within 30 tiles of the Theban start");
+    return problems;
+}
+
+}  // namespace gorgo::game
