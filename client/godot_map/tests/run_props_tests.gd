@@ -25,7 +25,9 @@ func _initialize() -> void:
 	var c := MapData.load_file(dir.path_join("map.json"))
 	var sc := MapScatter.load_dir(dir)
 	check(sc.ok(), "scatter verified: %s" % ", ".join(sc.errors))
-	check(sc.records.size() == 99608, "99608 scatter records")
+	var kinds_doc: Variant = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join("kinds.json")))
+	var want: int = int(kinds_doc["records"]) if kinds_doc is Dictionary and kinds_doc.has("records") else -1
+	check(want > 0 and sc.records.size() == want, "%d scatter records match kinds.json" % sc.records.size())
 	var cb := PropsBuilder.new()
 	var cn := cb.build(c, assets, sc)
 	check(cb.stats["props_placed"] > 90000 and cb.stats["props_placed"] == cb.stats["props_requested"], "%d props placed" % cb.stats["props_placed"])

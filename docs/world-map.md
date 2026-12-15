@@ -15,7 +15,7 @@ only that the map is shared and that factions interact on it.
 | `maps/proto0.json` | Prototype 0: Sparta (shooter) vs Thebes (RTS) on 64x64 tiles of 4 m, in the format of `docs/prototype.md`. This is the map the first playable loads. |
 | `maps/crete_proto/` | The full-size design map, the real target. 192x128 tiles of 16 m (3072 m x 2048 m), 17 land regions, 4 seas, 4 home cities, 7 legendary monsters, sea lanes, the Labyrinth. `map.json` plus three raw byte layers (`terrain.bin`, `height.bin`, `region.bin`, one byte per tile, row-major from the north-west). `preview.png` is a picture of it. |
 | `tools/map/gen_proto0.py`, `gen_crete.py` | Generators. The committed maps are their output (integer hashing only, no randomness from the platform). |
-| `tools/map/check_map.py` | Checker for both formats: sizes and hashes, reachability, equal distances, equal resources, symmetry. `python3 tools/map/check_map.py maps/proto0.json maps/crete_proto/map.json` |
+| `tools/map/check_map.py` | Checker for both formats: sizes and hashes, reachability, fairness spreads, rivers and fords. `python3 tools/map/check_map.py maps/proto0.json maps/crete_proto/map.json` |
 
 Coordinates: x east, y south, metres from the north-west corner; height in
 metres. This is why `proto0.json` can use tiles and the server can use
@@ -23,9 +23,16 @@ centimetres: both are the same plane. For Godot, x maps to X and y to Z.
 
 ## The world (Crete, full map)
 
-An island, mirror-symmetric in both axes **(guess: fair by construction beats
-interesting asymmetry for a first playable; later maps can break it, and
-`symmetry` in `map.json` says which kind a map is)**.
+An island, **not symmetric** (the person's decision: a little unfairness is
+fine, and hand-made maps must never be symmetric). Instead the map is
+procedural and fair by search: `gen_crete.py` jitters the coast, the two
+mountain massifs and every region's position from a seed, scores each
+candidate (foot distance from every home to Knossos, to its nearest neutral
+city and to the nearest mountain; goods in the nearest regions; distance to
+the monsters; region areas), and keeps the best one that stays within 12%
+spread. The chosen seed and its scores are recorded in `map.json`
+(`symmetry: "none"`, `fairness`), and the checker recomputes them, so a stale
+map fails. Roughly 1 candidate in 30 passes at the current jitter.
 
 ```
         Thebes (NW)    Heraklion Harbor (N)   Athens (NE)
@@ -146,44 +153,47 @@ strong, who is moving and who is threatened.
 
 ## Rules the checker enforces
 
-Prototype 0: dimensions and row lengths match; every character is in the
-legend; starts are walkable and connected; a chokepoint exists; the starts are
-within 6% of each other in walking distance to it (here 26 and 25 tiles, which
-cannot be made exact on an even-sized grid); at least two bronze mines lie
-within 20 tiles of the Theban start (there are four); the terrain is exactly
-mirror symmetric.
+No rule asks for symmetry. Fairness is a set of soft limits that the
+generators search for.
 
-Crete: layer sizes and hashes; every home reaches every region on foot; homes
-are within 5% of each other in distance to Knossos and to the nearest neutral
-city; goods in the nearest regions are equal; monsters are equally far from
-every home or have a mirror twin; the terrain is exactly 4-fold symmetric;
-lane ends are on beaches and their waypoints are on water.
+Prototype 0: dimensions and row lengths match; every character is in the
+legend; starts are walkable and connected; the chokepoint row is the only
+land route between the halves; the starts are within 12% of each other in
+walking distance to the chokepoint; each half has at least two bronze mines
+within 20 tiles of its start, and the two nearest mines are within 15%;
+walkable area per half is within 10% and forest cover within 20%.
+
+Crete: layer sizes and hashes; every home reaches every region on foot
+(through fords); the recorded `fairness` scores match a recomputation and
+each spread is within 12%; lane ends are on beaches and their waypoints are on
+water; the overlay (below) is on land, rivers and cliffs block foot units, and
+at least two homes need a ford.
 
 ## Not done yet
 
-- The Labyrinth generator and the Argo's grid cut from terrain.
-- Roads, rivers, buildings sites, and cover placement. Terrain is plain, forest, hill and mountain only.
+- The Labyrinth: owned by its own thread (a seasonal generator).
+- The Argo's tactics grid cut from terrain.
+- Building sites, and cover placement. Terrain is plain, forest, hill and mountain only.
 - Other settings from the design doc (Underworld, Troy, Arcadia, Archipelago).
-- A way to show the map in game: the Godot reader for `map.json` and the byte layers.
 - Region borders are Voronoi cells; a hand-drawn pass would look better.
-- Heights are in the data but `prototype.md` says prototype 0 is flat, so `proto0.json` has none.
+- Heights are in the data but prototype 0 is flat, so `proto0.json` has none.
 
-## Rivers, roads and scatter (round 2)
+## Rivers, roads and scatter
 
-Generated after the base map; none of it changes `map.json`, the three base
-layers, or `check_map.py`.
+Generated after the base map; they do not change `map.json` or the base layers.
+Run `gen_crete.py`, then `gen_water_roads.py`, then `gen_scatter.py`, because
+each reads the previous one's output and refuses stale input.
 
 - `tools/map/gen_water_roads.py` writes `roads_rivers.json` and `overlay.bin`
-  (one byte per tile: 0 none, 1 river, 2 road, 3 ford or bridge, 4 cliff). Eight
-  rivers (two per quadrant, from the mountains to the sea, never uphill in the
-  flooded heights, 4-fold mirrored) and 36 roads (A* with terrain costs:
-  home to Knossos, home to polis, ports, and links through the west and east
-  passes). Four fords. Every home reaches Knossos crossing at most one river.
-  Run `--check` after regenerating. Known weakness: the rivers are a mild
-  obstacle, not a barrier; no home needs a ford to reach Knossos. Four rivers
-  also rise by 1 m (tile quantisation) along part of their course.
-- `tools/map/gen_scatter.py` writes `scatter.bin` and `kinds.json`: 106k
-  trees, shrubs and rocks, mirrored, placed by blue noise and kept off roads,
-  rivers and city centres. **Cosmetic and client-side only. The server must
+  (one byte per tile: 0 none, 1 river, 2 road, 3 ford or bridge, 4 cliff).
+  Rivers (1) and cliffs (4) block foot units; fords (3) and roads (2) do not.
+  Each home gets a barrier river rising on its massif, closed at the head by a
+  cliff wall running to the coast, so it cannot be walked around, plus a few
+  extra rivers. Roads are A* routes between homes, Knossos, cities, ports and
+  wilds. Soft fairness goals: each home needs the same number of fords to
+  reach Knossos, and road lengths to Knossos stay within 15%.
+- `tools/map/gen_scatter.py` writes `scatter.bin` and `kinds.json`: about
+  127k trees, shrubs and rocks placed by blue noise, kept off roads, rivers,
+  cliffs and city centres. **Cosmetic and client-side only. The server must
   never load, replicate or checksum it.**
-- Both scripts are deterministic and use integer hashing only.
+- All scripts are deterministic and use integer hashing only.

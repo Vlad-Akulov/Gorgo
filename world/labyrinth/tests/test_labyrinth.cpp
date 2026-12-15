@@ -40,7 +40,8 @@ static void check_invariants(const Labyrinth& l, int size) {
 }
 
 int main() {
-    // map.json gates: centre 1536,1024 m; gates at 976 / 1072 -> +-48 m = +-12 cells.
+    // Gate offsets: map.json gives gate_n/gate_s at Knossos centre -/+ 48 m in y, cell_m 4 -> +-12 cells
+    // (verified against the real map by check_map_gates.py, so no map position is hard-coded here).
     {
         Labyrinth l = generate(1, 1);
         CHECK(l.gate_n == (Cell{20, 8}));
