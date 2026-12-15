@@ -420,15 +420,6 @@ bool load_behavior_dir(const std::string& dir, std::map<std::string, MonsterBeha
     return true;
 }
 
-const MonsterBehavior* find_behavior(const std::map<std::string, MonsterBehavior>& b, const std::string& id,
-                                     const std::string& species) {
-    for (const std::string& k : {species, id, species + "_roost"}) {
-        auto it = b.find(k);
-        if (it != b.end()) return &it->second;
-    }
-    return nullptr;
-}
-
 namespace {
 
 bool point_cm(const JV& v, Point& p) {
@@ -468,13 +459,11 @@ bool plan_spawns(const std::string& map_json_path, const std::map<std::string, M
         const uint16_t agent_id = uint16_t(idx + 1);
         const JV* route = m.get("route");
         const JV* position = m.get("position");
-        const MonsterBehavior* b = find_behavior(behaviors, id, species);
-
-        if (!b) {
-            if (route) return fail(label + ": has a route but no behavior entry");
-            plan.unmatched.push_back(label);
-            continue;
-        }
+        const JV* bf = m.get("behavior");
+        if (!bf || bf->t != JV::kStr || bf->s.empty()) return fail(label + ": missing 'behavior' field");
+        auto bit = behaviors.find(bf->s);
+        if (bit == behaviors.end()) return fail(label + ": unknown behavior '" + bf->s + "'");
+        const MonsterBehavior* b = &bit->second;
 
         if (layer == "labyrinth" || home == "labyrinth") {
             Point p;
@@ -484,9 +473,14 @@ bool plan_spawns(const std::string& map_json_path, const std::map<std::string, M
         }
 
         if (!route) {
-            if (!b->anchored) return fail(label + ": behavior '" + b->name + "' roams (patrol speed > 0) but the map has no route");
             Point p;
-            if (!position || !point_cm(*position, p)) return fail(label + ": anchored monster needs a valid position");
+            if (!position || !point_cm(*position, p)) return fail(label + ": monster without a route needs a valid position");
+            if (!b->anchored) {
+                // Position-only mobile monster: a lair it wanders around within its tether radius.
+                uint64_t lseed = splitmix64(seed ^ splitmix64(uint64_t(agent_id) * 0x9E3779B97F4A7C15ull));
+                plan.lairs.push_back({agent_id, id, species, b->name, layer, p, b->aggro.tether_radius_cm, lseed, *b});
+                continue;
+            }
             plan.zones.push_back({agent_id, id, species, b->name, layer, p, b->aggro.aggro_radius_cm, *b});
             continue;
         }

@@ -21,6 +21,7 @@ static int g_fail = 0;
 static const std::string kRoot = GORGO_REPO_ROOT;
 static const std::string kBehaviorDir = kRoot + "/assets/behavior";
 static const std::string kMap = kRoot + "/maps/crete_proto/map.json";
+static const std::string kTroyMap = kRoot + "/maps/troy_proto/map.json";
 
 static std::map<std::string, MonsterBehavior> load_real() {
     std::map<std::string, MonsterBehavior> b;
@@ -98,7 +99,6 @@ static void test_plan_real() {
     bool ok = plan_spawns(kMap, b, 42, plan, &err);
     if (!ok) std::printf("plan error: %s\n", err.c_str());
     CHECK(ok);
-    for (auto& u : plan.unmatched) std::printf("  unmatched map monster: %s\n", u.c_str());
 
     std::set<std::string> routed;
     for (auto& s : plan.spawns) {
@@ -133,7 +133,8 @@ static void test_plan_real() {
     CHECK(zones.count("harpies_nw") && zones.count("harpies_se"));  // species harpy_flock -> harpy_flock_roost
     CHECK(plan.labyrinth.size() == 1 && plan.labyrinth[0].map_id == "minotaur" && plan.labyrinth[0].labyrinth);
     CHECK(plan.labyrinth[0].pos == (Point{156000, 100000}));
-    CHECK(plan.unmatched.empty());
+    CHECK(plan.lairs.empty());
+    CHECK(plan.spawns.size() == 2 && plan.zones.size() == 6);
 
     // Determinism and seed sensitivity.
     SpawnPlan again, other;
@@ -154,6 +155,42 @@ static void test_plan_real() {
     CHECK(differs);
     // Distinct monsters get distinct seeds.
     if (plan.spawns.size() > 1) CHECK(plan.spawns[0].seed != plan.spawns[1].seed);
+}
+
+static void test_plan_troy() {
+    auto b = load_real();
+    SpawnPlan plan;
+    std::string err;
+    bool ok = plan_spawns(kTroyMap, b, 42, plan, &err);
+    if (!ok) std::printf("troy plan error: %s\n", err.c_str());
+    CHECK(ok);
+    std::set<std::string> routed, zones, lairs;
+    for (auto& s : plan.spawns) routed.insert(s.map_id);
+    for (auto& z : plan.zones) zones.insert(z.map_id);
+    for (auto& l : plan.lairs) lairs.insert(l.map_id);
+    CHECK(routed == (std::set<std::string>{"wolves_ida", "harpies_ida"}));
+    CHECK(zones == (std::set<std::string>{"xanthus", "harpies_cliff"}));
+    CHECK(lairs == (std::set<std::string>{"chimaera", "porkes", "ketos", "crabs_marsh"}));
+    CHECK(plan.labyrinth.empty());
+    for (auto& s : plan.spawns) {
+        CHECK(valid(s.aggro, *s.route));
+        CHECK(s.route_cfg.points.size() == 6);
+    }
+    for (auto& l : plan.lairs) {
+        CHECK(!l.behavior.anchored);
+        CHECK(l.wander_radius_cm == l.behavior.aggro.tether_radius_cm && l.wander_radius_cm > 0);
+        CHECK(l.seed != 0);
+        if (l.map_id == "chimaera") {
+            CHECK(l.behavior_name == "chimera" && l.pos == (Point{280800, 109600}) && l.wander_radius_cm == 6500);
+        } else if (l.map_id == "porkes" || l.map_id == "ketos") {
+            CHECK(l.behavior_name == "cetus_sea_beast" && l.layer == "sea" && l.wander_radius_cm == 21000);
+        } else if (l.map_id == "crabs_marsh") {
+            CHECK(l.behavior_name == "giant_crab_karkinos" && l.wander_radius_cm == 5100);
+        }
+    }
+    CHECK(plan.lairs.size() == 4);
+    for (auto& l : plan.lairs) CHECK(l.agent_id != 0);
+    CHECK(plan.lairs[0].seed != plan.lairs[1].seed);
 }
 
 static void test_load_errors() {
@@ -249,28 +286,37 @@ static void test_plan_errors() {
     CHECK(!run("{\"monsters\":3}"));
     CHECK(!run("{\"monsters\":[1]}"));
     CHECK(!run(mon("\"id\":\"x\"")));
-    // Route with no behaviour entry.
-    CHECK(!run(mon("\"id\":\"zz\",\"species\":\"zz\",\"route\":[[0,0],[10,0]]")) && err.find("no behavior") != std::string::npos);
-    // Unknown monster without route is only reported.
-    CHECK(run(mon("\"id\":\"zz\",\"species\":\"zz\",\"position\":[1,2]")) && plan.unmatched.size() == 1);
+    // Missing / unknown / non-string behavior: error naming the monster id and behavior.
+    CHECK(!run(mon("\"id\":\"zz\",\"species\":\"talos\",\"position\":[1,2]")) && err.find("zz") != std::string::npos &&
+          err.find("behavior") != std::string::npos);
+    CHECK(!run(mon("\"id\":\"zz\",\"species\":\"talos\",\"behavior\":\"nope\",\"route\":[[0,0],[10,0]]")) &&
+          err.find("zz") != std::string::npos && err.find("'nope'") != std::string::npos);
+    CHECK(!run(mon("\"id\":\"zz\",\"species\":\"talos\",\"behavior\":7,\"position\":[1,2]")));
+    // The species is not used as a fallback.
+    CHECK(!run(mon("\"id\":\"talos\",\"species\":\"talos\",\"behavior\":\"harpy_flock\",\"position\":[1,2]")));
+    // Position-only mobile monster -> lair; no position -> error.
+    CHECK(run(mon("\"id\":\"c\",\"species\":\"x\",\"behavior\":\"talos\",\"position\":[1,2]")) &&
+          plan.lairs.size() == 1 && plan.spawns.empty() && plan.zones.empty() &&
+          plan.lairs[0].wander_radius_cm == plan.lairs[0].behavior.aggro.tether_radius_cm && plan.lairs[0].pos == (Point{100, 200}));
+    CHECK(!run(mon("\"id\":\"c\",\"species\":\"x\",\"behavior\":\"talos\"")));
     // Zero-length segment.
-    CHECK(!run(mon("\"id\":\"talos\",\"species\":\"talos\",\"route\":[[0,0],[0,0]]")) && err.find("zero-length") != std::string::npos);
+    CHECK(!run(mon("\"id\":\"talos\",\"species\":\"talos\",\"behavior\":\"talos\",\"route\":[[0,0],[0,0]]")) && err.find("zero-length") != std::string::npos);
     // Too few points.
-    CHECK(!run(mon("\"id\":\"talos\",\"species\":\"talos\",\"route\":[[0,0]]")));
+    CHECK(!run(mon("\"id\":\"talos\",\"species\":\"talos\",\"behavior\":\"talos\",\"route\":[[0,0]]")));
     // Out of range coordinate.
-    CHECK(!run(mon("\"id\":\"talos\",\"species\":\"talos\",\"route\":[[0,0],[1e9,0]]")));
+    CHECK(!run(mon("\"id\":\"talos\",\"species\":\"talos\",\"behavior\":\"talos\",\"route\":[[0,0],[1e9,0]]")));
     // Bad waypoint.
-    CHECK(!run(mon("\"id\":\"talos\",\"species\":\"talos\",\"route\":[[0,0],[1]]")));
+    CHECK(!run(mon("\"id\":\"talos\",\"species\":\"talos\",\"behavior\":\"talos\",\"route\":[[0,0],[1]]")));
     // Anchored behaviour with a route; roaming behaviour without one; open route.
-    CHECK(!run(mon("\"id\":\"s\",\"species\":\"scylla\",\"route\":[[0,0],[10,0]]")));
-    CHECK(!run(mon("\"id\":\"t\",\"species\":\"talos\",\"position\":[1,2]")));
-    CHECK(!run(mon("\"id\":\"t\",\"species\":\"talos\",\"route\":[[0,0],[10,0]],\"route_closed\":false")));
+    CHECK(!run(mon("\"id\":\"s\",\"species\":\"scylla\",\"behavior\":\"scylla\",\"route\":[[0,0],[10,0]]")));
+    CHECK(run(mon("\"id\":\"t\",\"species\":\"talos\",\"behavior\":\"talos\",\"position\":[1,2]")) && plan.lairs.size() == 1);
+    CHECK(!run(mon("\"id\":\"t\",\"species\":\"talos\",\"behavior\":\"talos\",\"route\":[[0,0],[10,0]],\"route_closed\":false")));
     // Explicit and invalid start_index.
-    CHECK(run(mon("\"id\":\"t\",\"species\":\"talos\",\"route\":[[0,0],[10,0],[10,10]],\"start_index\":2")));
+    CHECK(run(mon("\"id\":\"t\",\"species\":\"talos\",\"behavior\":\"talos\",\"route\":[[0,0],[10,0],[10,10]],\"start_index\":2")));
     CHECK(plan.spawns.size() == 1 && plan.spawns[0].start_index == 2 && plan.spawns[0].route->start_index(plan.spawns[0].seed) == 2);
-    CHECK(!run(mon("\"id\":\"t\",\"species\":\"talos\",\"route\":[[0,0],[10,0]],\"start_index\":5")));
+    CHECK(!run(mon("\"id\":\"t\",\"species\":\"talos\",\"behavior\":\"talos\",\"route\":[[0,0],[10,0]],\"start_index\":5")));
     // Labyrinth without position.
-    CHECK(!run(mon("\"id\":\"minotaur\",\"species\":\"minotaur\",\"layer\":\"labyrinth\"")));
+    CHECK(!run(mon("\"id\":\"minotaur\",\"species\":\"minotaur\",\"behavior\":\"minotaur\",\"layer\":\"labyrinth\"")));
     fs::remove_all(d);
 }
 
@@ -278,6 +324,7 @@ int main() {
     test_rounding();
     test_load_real();
     test_plan_real();
+    test_plan_troy();
     test_load_errors();
     test_plan_errors();
     if (g_fail) { std::printf("%d check(s) FAILED\n", g_fail); return 1; }

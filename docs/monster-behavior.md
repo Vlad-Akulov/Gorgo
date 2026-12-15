@@ -104,8 +104,12 @@ rejoins its schedule quickly); `reaggro` about 60% of `aggro` to stop ping-pong 
     `"seeded"`, or the literal index, found by deterministically re-deriving the seed). `agent_id` = 1 + index in `monsters[]`.
   - `zones`: anchored behaviours (patrol 0) with a `position`: `ZoneSpec{pos, radius_cm = aggro radius}`.
   - `labyrinth`: monsters on the `labyrinth` layer/home (the minotaur), `LabyrinthSpec` with `labyrinth = true`.
-  - `unmatched`: map monsters with no behaviour entry and no route (reported, not an error).
-- Behaviour lookup per map monster: `species`, then `id`, then `species + "_roost"` (so `harpy_flock` -> `harpy_flock_roost`).
-- Errors (return false, never crash): unreadable/malformed files, a route with no behaviour entry, a roaming behaviour with no
-  route, an anchored behaviour with a route, open routes, bad waypoints/start_index, and anything `Route::make`/`valid` rejects.
-- Tests: `world/wander/behavior_tests.cpp` (ctest `behavior_tests`) runs against the real assets and `maps/crete_proto/map.json`.
+  - `lairs`: position-only monsters whose behaviour is mobile (patrol > 0, no `route`): `LairSpec{pos, wander_radius_cm =
+    tether radius, seed}`. The monster lives at the lair and wanders within its tether radius of it (e.g. chimaera, sea serpents,
+    giant crab on troy_proto). Seed derived like routed spawns.
+- Behaviour lookup: each map monster's `behavior` field names its entry in `assets/behavior` directly; there is no
+  species/id guessing.
+- Errors (return false, never crash): unreadable/malformed files, a monster with a missing/non-string `behavior` field or one
+  naming a nonexistent entry (message has the monster id and behaviour name), a mobile behaviour with neither route nor position,
+  an anchored/lair monster without a valid position, an anchored behaviour with a route, open routes, bad waypoints/start_index, and anything `Route::make`/`valid` rejects.
+- Tests: `world/wander/behavior_tests.cpp` (ctest `behavior_tests`) runs against the real assets and `maps/crete_proto/map.json` and `maps/troy_proto/map.json`.

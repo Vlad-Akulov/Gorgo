@@ -99,24 +99,31 @@ struct LabyrinthSpec {
     bool labyrinth = true;
 };
 
+// Mobile (non-anchored) monster with only a `position` and no route: it lives at
+// the lair and wanders within `wander_radius_cm` (= the behaviour's tether radius)
+// of it. The server picks wander targets from `seed`.
+struct LairSpec {
+    uint16_t agent_id = 0;
+    std::string map_id, species, behavior_name, layer;
+    Point pos;                     // cm, lair centre
+    uint32_t wander_radius_cm = 0; // = behavior.aggro.tether_radius_cm
+    uint64_t seed = 0;             // same derivation as SpawnSpec::seed
+    MonsterBehavior behavior;
+};
+
 struct SpawnPlan {
     std::vector<SpawnSpec> spawns;
     std::vector<ZoneSpec> zones;
     std::vector<LabyrinthSpec> labyrinth;
-    // Map monsters with no behaviour entry (not an error): "id (species)".
-    std::vector<std::string> unmatched;
+    std::vector<LairSpec> lairs;
 };
 
-// Behaviour lookup for a map monster: species, then id, then species + "_roost".
-// Returns nullptr if none matches.
-const MonsterBehavior* find_behavior(const std::map<std::string, MonsterBehavior>& b,
-                                     const std::string& id, const std::string& species);
-
-// Plans spawns for every monster of the map. Routed monsters need a behaviour
-// entry (else error), positioned ones become zones (anchored) or are an error
-// (roaming behaviour but no route), labyrinth-layer ones go to `labyrinth`.
-// Monsters with no behaviour entry and no route are listed in `unmatched`.
-// Deterministic for (map, behaviors, seed).
+// Plans spawns for every monster of the map. Each monster must carry a string
+// `behavior` field naming an entry of `behaviors` (looked up directly, no
+// guessing); a missing field or unknown name is an error naming the monster id
+// and the behaviour. Then: labyrinth-layer -> `labyrinth`; route -> `spawns`
+// (error if the behaviour is anchored); position only -> `zones` if anchored,
+// else `lairs`. Deterministic for (map, behaviors, seed).
 bool plan_spawns(const std::string& map_json_path, const std::map<std::string, MonsterBehavior>& behaviors,
                  uint64_t seed, SpawnPlan& out, std::string* err);
 
