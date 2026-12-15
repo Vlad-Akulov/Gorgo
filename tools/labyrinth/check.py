@@ -20,6 +20,9 @@ DEAD_END_RANGE = (0.02, 0.30)   # share of non-chamber cells with one opening
 MIN_SEASON_DIFF = 0.30
 
 
+FAIR_TOL = 4  # steps; the documented fairness tolerance (gen.FAIR_TOL)
+
+
 def bfs(lab, sources):
     n = lab["size"][0]
     w = lab["walls"]
@@ -75,12 +78,12 @@ def check_layout(lab, tag=""):
         return errs
     # gates
     gd = [dist[g["cell"][1] * n + g["cell"][0]] for g in lab["gates"]]
-    if len(set(gd)) != 1:
-        bad(f"gate distances to chamber differ: {gd}")
+    if max(gd) - min(gd) > FAIR_TOL:
+        bad(f"gate distances to chamber differ by more than {FAIR_TOL}: {gd}")
     # shafts
     sd = [dist[s["cell"][1] * n + s["cell"][0]] for s in lab["shafts"]]
-    if len(sd) != 4 or len(set(sd)) != 1:
-        bad(f"shaft distances to chamber differ: {sd}")
+    if len(sd) != 4 or max(sd) - min(sd) > FAIR_TOL:
+        bad(f"shaft distances to chamber differ by more than {FAIR_TOL}: {sd}")
     opened = [s for s in lab["shafts"] if s["open"]]
     if len(opened) != 2:
         bad(f"{len(opened)} shafts open, want 2")

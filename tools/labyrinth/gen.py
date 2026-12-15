@@ -8,20 +8,18 @@ Determinism: integer arithmetic only (splitmix64 by hand, row-major scans, no
 floats, no `random`, no dict-order dependence), so a C++ port gives identical
 bytes. The server replicates only `season`; clients regenerate the maze.
 
-Fairness: the maze has exact 4-fold rotational symmetry about the centre cell
-(rotating 90 degrees maps the maze onto itself). So the four shafts (grid
-corners) have identical walking distance to the centre chamber, and so do the
-gates (N, S). Growth is randomised Prim over one quarter ("fundamental domain")
-with all four rotated copies carved together; the quarter's cross-boundary
-edges make the quotient graph a pinwheel, so the result still looks like a
-maze. The centre chamber is one open 5x5 room that acts as the root.
+Fairness (by generation, not by symmetry): the maze is an ordinary asymmetric
+randomised-Prim maze rooted at the chamber, braided a little, depth-capped. A
+repair pass then adds single shortcuts on the far members until the four shafts
+are within FAIR_TOL steps of each other (and under SHAFT_CAP), and the two gates
+likewise (GATE_CAP). Repair can stall in a local minimum, so generate() retries
+up to ATTEMPTS sub-seeds and keeps the first that is fair (else the fairest).
 
 Constants:
   SIZE 41 cells, CELL_M 4 m, CHAMBER 5x5 (cells 18..22).
-  BRAID_NUM/BRAID_DEN: share of dead-end orbits that get one extra opening
-      (a few loops; dead ends still remain). 1/5.
-  MAX_DEPTH 60: after braiding, any cell farther than this many steps from the
-      chamber gets shortcuts (symmetric) until none is.
+  BRAID_NUM/BRAID_DEN: share of dead ends that get one extra opening (1/5).
+  MAX_DEPTH 60: any cell farther than this from the chamber gets shortcuts.
+  FAIR_TOL 4: max step spread among shafts, and among gates.
 Bits in `walls`: N=1, E=2, S=4, W=8, set = passage open. x east, y south.
 Shafts open per season: a mirrored pair, nw+se or ne+sw, alternating by
 season, phase set by the seed, so each pair opens equally over two seasons.
@@ -34,6 +32,10 @@ C = SIZE // 2            # centre cell index (20)
 CELL_M = 4
 CHAMBER_R = 2            # chamber covers centre +- 2 cells
 MAX_DEPTH = 60
+FAIR_TOL = 4             # max spread (steps) between the shafts, and between the gates
+SHAFT_CAP, GATE_CAP = 60, 36
+REPAIR_LIMIT = 600
+ATTEMPTS = 8             # sub-seeds tried when the repair cannot reach FAIR_TOL
 BRAID_NUM, BRAID_DEN = 1, 5
 M64 = (1 << 64) - 1
 DX = (0, 1, 0, -1)       # N E S W
@@ -61,32 +63,6 @@ def in_chamber(x, y):
     return abs(x - C) <= CHAMBER_R and abs(y - C) <= CHAMBER_R
 
 
-def rot(x, y, k=1):
-    """Rotate k quarter turns about the centre: (dx,dy) -> (-dy,dx)."""
-    dx, dy = x - C, y - C
-    for _ in range(k % 4):
-        dx, dy = -dy, dx
-    return C + dx, C + dy
-
-
-def in_domain(x, y):
-    """Fundamental domain: dx >= 1, dy >= 0. One image of every non-centre cell."""
-    return x - C >= 1 and y - C >= 0
-
-
-def orbit_id(x, y):
-    if in_chamber(x, y):
-        return -1
-    return min(yy * SIZE + xx for xx, yy in (rot(x, y, k) for k in range(4)))
-
-
-def domain_cell(x, y):
-    for k in range(4):
-        p = rot(x, y, k)
-        if in_domain(*p):
-            return p
-
-
 class Maze:
     def __init__(self):
         self.w = [0] * (SIZE * SIZE)
@@ -95,21 +71,18 @@ class Maze:
         return bool(self.w[y * SIZE + x] & BIT[d])
 
     def open(self, x, y, d):
-        """Open (x,y)-d and its three rotated copies."""
-        for k in range(4):
-            px, py = rot(x, y, k)
-            dd = (d + k) % 4
-            self.w[py * SIZE + px] |= BIT[dd]
-            self.w[(py + DY[dd]) * SIZE + px + DX[dd]] |= BIT[(dd + 2) % 4]
+        self.w[y * SIZE + x] |= BIT[d]
+        self.w[(y + DY[d]) * SIZE + x + DX[d]] |= BIT[(d + 2) % 4]
 
-    def depths(self):
+    def depths(self, sources=None):
+        """Walking distance in steps from the chamber (or from `sources`)."""
         dist = [-1] * (SIZE * SIZE)
         q = []
-        for y in range(SIZE):
-            for x in range(SIZE):
-                if in_chamber(x, y):
-                    dist[y * SIZE + x] = 0
-                    q.append((x, y))
+        if sources is None:
+            sources = [(x, y) for y in range(SIZE) for x in range(SIZE) if in_chamber(x, y)]
+        for x, y in sources:
+            dist[y * SIZE + x] = 0
+            q.append((x, y))
         i = 0
         while i < len(q):
             x, y = q[i]
@@ -126,27 +99,85 @@ class Maze:
         return bin(self.w[y * SIZE + x]).count("1")
 
 
-def makes_block(m, x, y, d):
-    """True if opening (x,y)-d (with its rotated copies) would close an open 2x2 block."""
-    for k in range(4):
-        px, py = rot(x, y, k)
-        dd = (d + k) % 4
-        qx, qy = px + DX[dd], py + DY[dd]
-        for side in (1, 3):
-            sd = (dd + side) % 4
-            ax, ay, bx, by = px + DX[sd], py + DY[sd], qx + DX[sd], qy + DY[sd]
-            if not (0 <= ax < SIZE and 0 <= ay < SIZE and 0 <= bx < SIZE and 0 <= by < SIZE):
-                continue
-            if m.has(px, py, sd) and m.has(qx, qy, sd) and m.has(ax, ay, dd):
-                return True
-    return False
-
-
 def neighbours(x, y):
     for d in range(4):
         nx, ny = x + DX[d], y + DY[d]
         if 0 <= nx < SIZE and 0 <= ny < SIZE:
             yield d, nx, ny
+
+
+def makes_block(m, x, y, d):
+    """True if opening (x,y)-d would close an open 2x2 block."""
+    qx, qy = x + DX[d], y + DY[d]
+    for side in (1, 3):
+        sd = (d + side) % 4
+        ax, ay, bx, by = x + DX[sd], y + DY[sd], qx + DX[sd], qy + DY[sd]
+        if not (0 <= ax < SIZE and 0 <= ay < SIZE and 0 <= bx < SIZE and 0 <= by < SIZE):
+            continue
+        if m.has(x, y, sd) and m.has(qx, qy, sd) and m.has(ax, ay, d):
+            return True
+    return False
+
+
+def fairness_groups():
+    last = SIZE - 1
+    shafts = [(0, 0), (last, 0), (last, last), (0, last)]
+    gates = [(C, 0), (C, last)]
+    return [(shafts, SHAFT_CAP), (gates, GATE_CAP)]
+
+
+def spread(m):
+    """Worst spread (steps from the chamber) over the shaft group and the gate group."""
+    dist = m.depths()
+    worst = 0
+    for cells, _ in fairness_groups():
+        ds = [dist[y * SIZE + x] for x, y in cells]
+        worst = max(worst, max(ds) - min(ds))
+    return worst
+
+
+def repair(m):
+    """Shorten the too-far members of each group until the spread is <= FAIR_TOL.
+
+    A shortcut is one new opening (p -> q) on the far target's side; its effect
+    on the target is dist_target[p] + 1 + depth[q], computed exactly from two
+    BFS runs. Chooses, deterministically, the one that lands closest to the
+    group's limit without dropping below the group's shortest member.
+    """
+    for _ in range(REPAIR_LIMIT):
+        dist = m.depths()
+        moved = False
+        for cells, cap in fairness_groups():
+            ds = [dist[y * SIZE + x] for x, y in cells]
+            lo = min(ds)
+            limit = min(cap, lo + FAIR_TOL) if lo <= cap else cap
+            far = max(range(len(cells)), key=lambda i: (ds[i], -i))
+            if ds[far] <= limit:
+                continue
+            tx, ty = cells[far]
+            dt = m.depths([(tx, ty)])
+            floor_d = min(lo, limit)
+            best = None
+            for y in range(SIZE):
+                for x in range(SIZE):
+                    for d, nx, ny in neighbours(x, y):
+                        if d > 1 or m.has(x, y, d):
+                            continue
+                        for (px, py, qx, qy) in ((x, y, nx, ny), (nx, ny, x, y)):
+                            nd = dt[py * SIZE + px] + 1 + dist[qy * SIZE + qx]
+                            if nd >= ds[far]:
+                                continue
+                            key = (0 if nd >= floor_d else 1, abs(nd - limit), y, x, d)
+                            if best is None or key < best[0]:
+                                if not makes_block(m, x, y, d):
+                                    best = (key, x, y, d)
+            if best is None:
+                continue
+            m.open(best[1], best[2], best[3])
+            moved = True
+            break
+        if not moved:
+            break
 
 
 def build(rng):
@@ -155,53 +186,48 @@ def build(rng):
     for y in range(C - CHAMBER_R, C + CHAMBER_R + 1):
         for x in range(C - CHAMBER_R, C + CHAMBER_R + 1):
             if x < C + CHAMBER_R:
-                m.w[y * SIZE + x] |= 2
-                m.w[y * SIZE + x + 1] |= 8
+                m.open(x, y, 1)
             if y < C + CHAMBER_R:
-                m.w[y * SIZE + x] |= 4
-                m.w[(y + 1) * SIZE + x] |= 1
-    visited = set([-1])
+                m.open(x, y, 2)
+    # Randomised Prim from the chamber over the whole grid (no symmetry).
+    seen = [in_chamber(x, y) for y in range(SIZE) for x in range(SIZE)]
     frontier = []
 
-    def visit(oid, cells):
-        visited.add(oid)
-        for (x, y) in cells:
-            for d, nx, ny in neighbours(x, y):
+    def visit(x, y):
+        for d, nx, ny in neighbours(x, y):
+            if not seen[ny * SIZE + nx]:
                 frontier.append((x, y, d))
 
-    chamber_dom = [(x, y) for y in range(SIZE) for x in range(SIZE)
-                   if in_chamber(x, y) and in_domain(x, y)]
-    visit(-1, chamber_dom)
+    for y in range(SIZE):
+        for x in range(SIZE):
+            if in_chamber(x, y):
+                visit(x, y)
     while frontier:
         i = rng.below(len(frontier))
         frontier[i], frontier[-1] = frontier[-1], frontier[i]
         x, y, d = frontier.pop()
         nx, ny = x + DX[d], y + DY[d]
-        oid = orbit_id(nx, ny)
-        if oid in visited:
+        if seen[ny * SIZE + nx]:
             continue
+        seen[ny * SIZE + nx] = True
         m.open(x, y, d)
-        visit(oid, [domain_cell(nx, ny)])
+        visit(nx, ny)
     # Braid: some dead ends get one extra opening (a loop).
     for y in range(SIZE):
         for x in range(SIZE):
-            if in_domain(x, y) and not in_chamber(x, y) and m.degree(x, y) == 1:
-                if rng.below(BRAID_DEN) < BRAID_NUM:
-                    cand = [(d, nx, ny) for d, nx, ny in neighbours(x, y)
-                            if not m.has(x, y, d) and not in_chamber(nx, ny)
-                            and not makes_block(m, x, y, d)]
-                    if cand:
-                        d, _, _ = cand[rng.below(len(cand))]
-                        m.open(x, y, d)
-    # Cap the walking depth with symmetric shortcuts.
+            if not in_chamber(x, y) and m.degree(x, y) == 1 and rng.below(BRAID_DEN) < BRAID_NUM:
+                cand = [d for d, nx, ny in neighbours(x, y)
+                        if not m.has(x, y, d) and not in_chamber(nx, ny) and not makes_block(m, x, y, d)]
+                if cand:
+                    m.open(x, y, cand[rng.below(len(cand))])
+    # Cap the walking depth with shortcuts.
     for _ in range(4000):
         dist = m.depths()
         worst = None
         for y in range(SIZE):
             for x in range(SIZE):
-                if in_domain(x, y) and dist[y * SIZE + x] > MAX_DEPTH:
-                    if worst is None or dist[y * SIZE + x] > dist[worst[1] * SIZE + worst[0]]:
-                        worst = (x, y)
+                if dist[y * SIZE + x] > MAX_DEPTH and (worst is None or dist[y * SIZE + x] > dist[worst[1] * SIZE + worst[0]]):
+                    worst = (x, y)
         if worst is None:
             break
         x, y = worst
@@ -210,16 +236,22 @@ def build(rng):
             if not m.has(x, y, d) and not in_chamber(nx, ny) and not makes_block(m, x, y, d):
                 if best is None or dist[ny * SIZE + nx] < best[0]:
                     best = (dist[ny * SIZE + nx], d)
-        if best is None:  # boxed in by open sides: relax from a neighbour instead
+        if best is None:
             break
         m.open(x, y, best[1])
+    repair(m)
     return m
 
 
 def generate(match_seed, season):
     seed = Rng(Rng((match_seed & M64) ^ 0xA5A5A5A5C0FFEE11).next() ^ Rng(season + 0x1000193).next()).next()
-    rng = Rng(seed)
-    m = build(rng)
+    m = None
+    for attempt in range(ATTEMPTS):      # rejection sampling: a repair can stall in a local minimum
+        cand = build(Rng(seed + attempt * 0x9E3779B97F4A7C15))
+        if m is None or spread(cand) < spread(m):
+            m = cand
+        if spread(m) <= FAIR_TOL:
+            break
     phase = Rng(match_seed & M64).next() & 1
     pair = (season + phase) & 1          # 0: nw+se, 1: ne+sw
     last = SIZE - 1

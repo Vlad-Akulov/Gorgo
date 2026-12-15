@@ -41,20 +41,18 @@ Rules that keep this true:
 
 ## Fairness
 
-1. **Four-fold rotational symmetry.** Rotating the maze 90 degrees about the
-   centre cell maps it onto itself, wall for wall. The four home factions are
-   in the four corners of the island, and each of the four shafts is at a grid
-   corner, so every shaft is exactly the same walking distance from the chamber.
-   The two gates (north and south) are mirror images and equally far as well.
-   This is the same "fair by construction" choice as the surface map **(guess:
-   fair beats interesting for a first playable; a later season mode could break
-   symmetry on purpose)**.
+1. **Fair by generation, not by symmetry.** The maze is asymmetric; the
+   generator measures walking distance from each shaft and each gate to the
+   chamber and shortens the far ones (single shortcuts) until the four shafts are
+   within 4 steps of each other and the two gates likewise, with a cap on the
+   distance (60 steps for shafts, 36 for gates). If that stalls, it retries with
+   another sub-seed (up to 8). A little unfairness (up to 4 steps) is accepted
+   by design, as the person asked: no mirrored or rotated mazes, and the same
+   approach carries to non-symmetric surface maps. The checker enforces the tolerance.
 2. **Connected.** Every cell reaches the chamber; the generator grows a spanning
-   tree from the chamber (randomised Prim over one quarter, all four rotated
-   copies carved together), so no pocket is sealed off.
+   tree from the chamber (randomised Prim over the whole grid), so no pocket is sealed off.
 3. **Not a pure tree, not too deep.** A fifth of dead ends are braided (one extra
-   opening), and any cell farther than 60 steps from the chamber gets symmetric
-   shortcuts, so no season produces a 400-step crawl.
+   opening), and any cell farther than 60 steps from the chamber gets shortcuts, so no season produces a 400-step crawl.
 4. **Each shaft pair opens equally often.** Two of the four shafts are open each
    season, `nw + se` or `ne + sw`, alternating by season; which pair goes first
    depends on the match seed. Over any two seasons every shaft is open once. A
@@ -180,5 +178,5 @@ shafts blue, doors red).
 - Godot scene that consumes the placement list; colliders for the kit.
 - The C++ port of the generator and the replicated `season` field.
 - Monsters and loot inside the maze (spawn points on dead ends are an obvious
-  use of the same symmetric layout) **(guess)**.
+  use of the same layout) **(guess)**.
 - Argo mission grids reusing the generator at a smaller size.
