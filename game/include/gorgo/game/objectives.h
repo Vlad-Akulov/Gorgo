@@ -25,6 +25,12 @@ struct ObjectiveConfig {
     int beast_drachma = 15;
     int beast_kleos = 1;
     float beast_respawn_s = 60.0f;
+    // The Labyrinth's Minotaur can be killed with javelins (guesses). It comes back, stronger, after a while.
+    int minotaur_hp = 400;
+    int minotaur_drachma = 120;
+    int minotaur_kleos = 25;
+    int minotaur_goods = 6;
+    float minotaur_respawn_s = 90.0f;
     // Relic: touch it to carry it, bring it to the shop. It goes home if dropped, then comes back after a delivery.
     bool relic_enabled = true;
     float relic_pickup = 2.5f;

@@ -16,6 +16,7 @@ namespace gorgo::game {
 void GameServer::maze_reset() {
     maze_.reset();
     maze_entity_ = 0;
+    maze_boss_alive_ = true;
     if (!config_.maze) return;
     maze_ = std::make_shared<MazeHost>(match_seed_, config_.maze_season);
     if (!maze_->map()) {
@@ -35,6 +36,13 @@ void GameServer::maze_tick() {
     if (!maze_ || sim_->phase() != kPhaseRunning) return;
     const uint64_t every = std::max<uint64_t>(1, uint64_t(config_.sim.tick_hz / 20.0));
     if (sim_->tick_count() % every != 0) return;
+    // The Minotaur is a javelin target (Sim::boss): the sim learns where it stands; when it was killed and comes back,
+    // the host builds a new one (a level stronger for each death).
+    if (sim_->boss().alive && !maze_boss_alive_) maze_->respawn(sim_->boss().deaths);
+    maze_boss_alive_ = sim_->boss().alive;
+    const MonsterState ms = maze_->monster_state();
+    sim_->set_boss_pos({from_cm(ms.x_cm), from_cm(ms.y_cm)});
+    if (!maze_boss_alive_) return;
     std::vector<MazeHost::Body> bodies;
     for (const auto& [id, h] : sim_->heroes())
         if (h.alive && h.shield <= 0 && in_maze(h.pos)) bodies.push_back({id, h.pos, h.javelin_cd > kJavelinPeriod * 0.5f || h.dash_left > 0});
@@ -44,7 +52,7 @@ void GameServer::maze_tick() {
 }
 
 void GameServer::maze_publish() {
-    if (!maze_) return;
+    if (!maze_ || !maze_boss_alive_) return;  // (a dead Minotaur vanishes from the clients' world)
     uint8_t buf[net::kMaxEntityStateSize];
     const MonsterState s = maze_->monster_state();
     s.pack(std::span<uint8_t>(buf, net::kMaxEntityStateSize));

@@ -34,6 +34,7 @@ const EV_MATCH_OVER := 8
 
 var _camera: Camera3D
 var _help: HelpOverlay
+var _money_label: Label  # in the top bar; SpartanHints fills it
 var _intro: IntroBanner
 var _viewmodel: Node3D
 var _entities: Dictionary = {}  # id -> {"node": Node3D, "target": Vector3, "yaw": float, "bar": MeshInstance3D, "max_hp": int}
@@ -388,29 +389,13 @@ func _build_hud() -> void:
 	_standards_label.add_theme_constant_override("outline_size", 5)
 	bl.add_child(_standards_label)
 
-	# top centre: score and clock
-	var top := VBoxContainer.new()
-	top.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	top.anchor_left = 0.5
-	top.anchor_right = 0.5
-	top.offset_left = -200
-	top.offset_right = 200
-	top.offset_top = 10
-	top.alignment = BoxContainer.ALIGNMENT_CENTER
-	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(top)
+	# top bar (the standard layout shared with the strategy views): purse, score, clock
 	_score_label = Label.new()
-	_score_label.add_theme_font_size_override("font_size", 22)
-	_score_label.add_theme_color_override("font_outline_color", Color.BLACK)
-	_score_label.add_theme_constant_override("outline_size", 6)
-	_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	top.add_child(_score_label)
 	_clock_label = Label.new()
-	_clock_label.add_theme_font_size_override("font_size", 18)
-	_clock_label.add_theme_color_override("font_outline_color", Color.BLACK)
-	_clock_label.add_theme_constant_override("outline_size", 5)
-	_clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	top.add_child(_clock_label)
+	_money_label = Label.new()
+	_money_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	root.add_child(UiKit.top_bar(_money_label, _score_label, _clock_label))
+	root.add_child(UiKit.hint_line(Net.FACTION_SPARTA))
 
 	_center_label = _label(root, "", 40, Control.PRESET_CENTER)
 	_center_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -423,6 +408,7 @@ func _build_hud() -> void:
 	# onboarding: objective box, prompts, markers, first-run banner, Esc help
 	var hints := SpartanHints.new()
 	hints.camera = _camera
+	hints.money_label = _money_label
 	root.add_child(hints)
 	_help = HelpOverlay.make(Net.FACTION_SPARTA)
 	add_child(_help)

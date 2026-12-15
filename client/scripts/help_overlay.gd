@@ -1,7 +1,6 @@
 class_name HelpOverlay
 extends CanvasLayer
-# Escape help screen shared by the Spartan (first person) and Theban (strategy)
-# views. It never pauses anything: the server keeps running behind it.
+# Escape help screen shared by every view (Spartan, Thebes, Gods, the merchants' seat). One table per seat above. It never pauses anything: the server keeps running behind it.
 # Usage: var h := HelpOverlay.make(Net.FACTION_SPARTA); add_child(h); h.toggle()
 
 signal opened
@@ -19,6 +18,8 @@ const SPARTA := {
 		["F1 F2 F3", "At the shop: buy this match's three weapons (they change every game)"],
 		["Right click / Shift", "Shield bash"],
 		["E", "Plant a Standard (max 2, 20 m apart)"],
+		["Q / R", "War cry (roots nearby Thebans) / javelin volley"],
+		["1-9 / L / T", "At the shop: buy upgrades / loot the till (from season 4) / sell goods"],
 		["Esc", "This help (the game keeps running)"],
 	],
 	"tips": [
@@ -41,6 +42,8 @@ const THEBES := {
 		["F", "Select all your units"],
 		["B", "Build a tooth field (then click to place; right click cancels)"],
 		["1 / 2 / 3 / 4", "Sow a Runner / Shieldwall / Brute / Worker from the selected field"],
+		["5 / 6 / 7", "Sow a Slinger / Drummer (after the build-up) / Trader (carries the Spartan's goods to the port)"],
+		["G", "Send the selected units to the shop (drills and upgrades)"],
 		["Arrows / Ctrl+WASD / screen edge", "Pan the camera"],
 		["Mouse wheel", "Zoom"],
 		["Click minimap", "Jump the camera"],
@@ -51,6 +54,37 @@ const THEBES := {
 		"Do not spend everything on units at once. Fields cost Bronze too, and a big army without income stalls.",
 		"A lone Spartan loses to a crowd, but chasing across the map loses to its speed. Corner them near a mine or a Standard.",
 		"Destroy planted Standards: each one you kill is a big Kleos swing for Thebes.",
+	],
+}
+
+const GODS := {
+	"title": "THE GODS: stall the match",
+	"goal": "You are the gods of the world. You have no army and no hero: you see the whole map and spend Devotion on powers that slow the Spartan, wreck Thebes or feed the monsters. Devotion comes from Theban followers (a trickle for every living unit, a lump for each one sown, a loss for each one killed) and from a share of what the Spartan earns from shrines, beasts, the relic, the riddle and the Minotaur. If the clock runs out and nobody reached the Kleos goal, the Gods win.",
+	"controls": [
+		["1 - 6", "Cast Lame foot / Bad harvest / Market fever / Earthquake / Summon beast / Stillness"],
+		["Click a power", "Same as the key; Earthquake and Summon then wait for a click on the map"],
+		["Left click (aiming)", "Choose the point for Earthquake or Summon"],
+		["Esc", "Cancel aiming; press again for this help"],
+		["Arrows / Ctrl+WASD / screen edge", "Pan the camera"],
+		["Mouse wheel", "Zoom"],
+		["Click minimap", "Jump the camera"],
+	],
+	"tips": [
+		"Curse whoever is ahead: Lame foot and Market fever hurt the Spartan, Bad harvest and Stillness hurt Thebes.",
+		"Earthquake needs a crowd. Summon beast works best near the Spartan's route.",
+		"Devotion is capped, so spend it; powers rest for a while after each use.",
+	],
+}
+
+const MERCHANTS := {
+	"title": "THE MERCHANTS",
+	"goal": "The merchants' own seat is being built. For now they are the neutral shop in the middle of the map, which both sides use, and the Theban Traders that carry the Spartan's goods to the port.",
+	"controls": [
+		["Esc", "This help"],
+	],
+	"tips": [
+		"Spartan: stand at the shop and press 1-9 to buy upgrades, F1-F3 for this match's weapons, T to sell goods.",
+		"Thebes: send units to the shop (G) to buy drills and upgrades; sow a Trader (7) to buy the Spartan's goods.",
 	],
 }
 
@@ -66,7 +100,7 @@ func _ready() -> void:
 	layer = 60
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
-	var data: Dictionary = THEBES if faction == 2 else SPARTA
+	var data: Dictionary = {1: SPARTA, 2: THEBES, 4: GODS, 5: MERCHANTS}.get(faction, SPARTA)
 
 	var dim := ColorRect.new()
 	dim.color = Color(0.03, 0.02, 0.06, 0.78)
@@ -78,11 +112,7 @@ func _ready() -> void:
 	add_child(center)
 
 	_panel = PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.1, 0.08, 0.13, 0.96)
-	sb.border_color = Color(0.85, 0.7, 0.35)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(8)
+	var sb := UiKit.panel_style(0.96)
 	sb.set_content_margin_all(16)
 	_panel.add_theme_stylebox_override("panel", sb)
 	center.add_child(_panel)
@@ -92,13 +122,13 @@ func _ready() -> void:
 	col.add_theme_constant_override("separation", 5)
 	_panel.add_child(col)
 
-	col.add_child(_label(data.title, 30, Color(0.95, 0.8, 0.4)))
+	col.add_child(_label(data.title, 30, UiKit.GOLD_TEXT))
 	var goal := _label(data.goal, 16, Color(0.92, 0.92, 0.95))
 	goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	goal.custom_minimum_size = Vector2(760, 0)
 	col.add_child(goal)
 
-	col.add_child(_label("Controls", 20, Color(0.95, 0.8, 0.4)))
+	col.add_child(_label("Controls", 20, UiKit.GOLD_TEXT))
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 24)
@@ -108,7 +138,7 @@ func _ready() -> void:
 		grid.add_child(_label(row[0], 14, Color(1, 0.9, 0.55)))
 		grid.add_child(_label(row[1], 14, Color(0.88, 0.88, 0.92)))
 
-	col.add_child(_label("Tips", 20, Color(0.95, 0.8, 0.4)))
+	col.add_child(_label("Tips", 20, UiKit.GOLD_TEXT))
 	for t in data.tips:
 		var l := _label("- " + t, 14, Color(0.85, 0.88, 0.92))
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

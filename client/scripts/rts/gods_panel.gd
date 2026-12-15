@@ -23,20 +23,17 @@ var _toast := 0.0
 func _ready() -> void:
 	layer = 11
 	var panel := PanelContainer.new()
-	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0.1, 0.07, 0.16, 0.9)
-	st.border_color = Color(0.95, 0.85, 0.45)
-	st.set_border_width_all(2)
-	st.set_corner_radius_all(6)
-	st.set_content_margin_all(8)
-	panel.add_theme_stylebox_override("panel", st)
-	panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	panel.position = Vector2(12, -330)
+	panel.add_theme_stylebox_override("panel", UiKit.panel_style())
+	panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)  # the minimap keeps the bottom left, like in the Thebes view
+	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	panel.offset_right = -12
+	panel.offset_bottom = -28
 	add_child(panel)
+	add_child(UiKit.hint_line(Net.FACTION_GODS))
 	var col := VBoxContainer.new()
 	panel.add_child(col)
-	devotion_label = _label("Devotion 0", 24, Color(0.98, 0.9, 0.5))
-	col.add_child(devotion_label)
+	devotion_label = _label("", 1, Color.WHITE)  # (the top bar shows Devotion)
 	curse_label = _label("", 14, Color(1, 0.6, 0.5))
 	col.add_child(curse_label)
 	for p in POWERS:
@@ -46,7 +43,7 @@ func _ready() -> void:
 		b.tooltip_text = str(p.what)
 		col.add_child(b)
 		buttons[int(p.id)] = b
-	hint_label = _label("Keys 1-6. Stall the match: if the clock runs out, the Gods win.", 13, Color(0.8, 0.8, 0.9))
+	hint_label = _label("Stall the match: if the clock runs out, the Gods win.", UiKit.FONT_SMALL, UiKit.MUTED)
 	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint_label.custom_minimum_size = Vector2(300, 0)
 	col.add_child(hint_label)
@@ -63,7 +60,6 @@ func _process(dt: float) -> void:
 		return
 	var me: Dictionary = view.me()
 	var dev := int(me.get("devotion", 0))
-	devotion_label.text = "Devotion  %d" % dev
 	var cd: Array = me.get("cd", [])
 	for p in POWERS:
 		var left := int(cd[int(p.id) - 1]) if cd.size() >= int(p.id) else 0
@@ -85,7 +81,7 @@ func _process(dt: float) -> void:
 	if _toast > 0:
 		_toast -= dt
 		if _toast <= 0:
-			hint_label.text = "Keys 1-6. Stall the match: if the clock runs out, the Gods win."
+			hint_label.text = "Stall the match: if the clock runs out, the Gods win."
 
 func _pick(id: int) -> void:
 	var info: Dictionary = POWERS[id - 1]

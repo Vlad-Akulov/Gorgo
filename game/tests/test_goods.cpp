@@ -1,6 +1,7 @@
 // Goods: beasts drop them, the Spartan sells them to the shop or to a Theban Trader, loaded Traders walk to the port.
 #include <memory>
 
+#include "gorgo/game/bots.h"
 #include "gorgo/game/sim.h"
 #include "test.h"
 
@@ -113,4 +114,19 @@ TEST(goods_killing_a_loaded_trader_is_plunder) {
     CHECK_EQ(r.sim.goods(r.sp), 0);
     r.sim.hurt_unit(tr, 100000, r.sp);
     CHECK_EQ(r.sim.goods(r.sp), 3);
+}
+
+TEST(goods_the_theban_bot_raises_a_trader) {
+    Sim sim(arena(), Rig::cfg());
+    sim.add_player(Faction::Sparta, "s", false);
+    const uint8_t th = sim.add_player(Faction::Thebes, "t", true);
+    sim.begin_match();
+    Bot bot(3);
+    int traders = 0;
+    for (int i = 0; i < 60 * 240 && traders == 0; ++i) {
+        bot.think(sim, th);
+        sim.tick();
+        for (const auto& [id, u] : sim.units()) traders += u.kind == UnitKind::Trader;
+    }
+    CHECK(traders > 0);
 }
