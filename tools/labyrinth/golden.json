@@ -1,0 +1,32 @@
+[
+ {
+  "seed": 1,
+  "season": 0,
+  "hash": "07fd5dda33bf3e8598515ea27d42ac1e26dda4ae7bbc5981029716d1fc5de6be"
+ },
+ {
+  "seed": 1,
+  "season": 1,
+  "hash": "04a861bd1f7d9dd33943552f6934bf561fed701d98652430bb7a567b7aba1e95"
+ },
+ {
+  "seed": 42,
+  "season": 0,
+  "hash": "077f16b8635fb0039c688add00ee740fbaf77ca0f81552adbee1953d69c79140"
+ },
+ {
+  "seed": 42,
+  "season": 5,
+  "hash": "909b4eb50d6d6e9adacc21af05c58b5253027b5efea98e34889627aa07c867ac"
+ },
+ {
+  "seed": 123456789,
+  "season": 3,
+  "hash": "76f5fcb9f2c00166bec2024016986c6df3eb8128186399afdf2e19322353ecc6"
+ },
+ {
+  "seed": 9223372036854775813,
+  "season": 9,
+  "hash": "711c6c9c687b4cdacbff11eddbdf252f17c8f6a8579e9f0d018df1b2096054ef"
+ }
+]
