@@ -55,6 +55,10 @@ var monsters: Array[Dictionary] = []
 ## Generic point features in metres: {type, position:Vector2, region:String}
 var features: Array[Dictionary] = []
 var sea_level_m: float = 0.5
+## Array of {id:String, region:String, position:Vector2, faces:String} (archipelago and later maps).
+var harbors: Array[Dictionary] = []
+## Raw `storms` object of the map (archipelago): tick_hz, season_ticks, seasons, schedule[]. Empty if none.
+var storms: Dictionary = {}
 
 var errors: PackedStringArray = PackedStringArray()
 
@@ -212,6 +216,8 @@ func _parse_grid(d: Dictionary) -> bool:
 		features.append({"type": str(fe.get("type", "")), "position": fp, "region": str(fe.get("region", ""))})
 	sea_lanes.clear()
 	monsters.clear()
+	harbors.clear()
+	storms = {}
 	return true
 
 
@@ -279,6 +285,11 @@ func _parse_layers(d: Dictionary, base_dir: String) -> bool:
 		for w in l.get("waypoints", []):
 			wps.append(_v2(w))
 		sea_lanes.append({"id": str(l.get("id", "")), "a": str(l.get("a", "")), "b": str(l.get("b", "")), "waypoints": wps})
+	harbors.clear()
+	for h in d.get("harbors", []):
+		harbors.append({"id": str(h.get("id", "")), "region": str(h.get("region", "")),
+			"position": _v2(h.get("position")), "faces": str(h.get("faces", ""))})
+	storms = d["storms"] if typeof(d.get("storms")) == TYPE_DICTIONARY else {}
 	monsters.clear()
 	for m in d.get("monsters", []):
 		var route: Array[Vector2] = []
@@ -286,6 +297,7 @@ func _parse_layers(d: Dictionary, base_dir: String) -> bool:
 			route.append(_v2(w))
 		var pos := _v2(m["position"]) if m.has("position") else Vector2(INF, INF)
 		monsters.append({"id": str(m.get("id", "")), "tier": str(m.get("tier", "")), "species": str(m.get("species", "")),
+			"behavior": str(m.get("behavior", "")),
 			"home": str(m.get("home", "")), "position": pos, "route": route,
 			"seed": str(m.get("seed", "")),
 			"closed": bool(m.get("route_closed", false)), "layer": str(m.get("layer", "surface"))})
@@ -331,8 +343,21 @@ func validate() -> bool:
 		if r["index"] != regions.find(r):
 			_fail("regions out of order at index %d" % r["index"])
 	var size := size_m()
+	for h in harbors:
+		if not _in_world(h["position"], size):
+			_fail("harbor %s outside the map" % h["id"])
+	if not storms.is_empty():
+		var lane_ids := {}
+		for l in sea_lanes:
+			lane_ids[l["id"]] = true
+		for e in storms.get("schedule", []):
+			for lid in e.get("cut", []):
+				if not lane_ids.has(str(lid)):
+					_fail("storm season %s cuts unknown lane %s" % [str(e.get("season")), str(lid)])
 	for f in homes:
 		for k in ["capital", "harbor"]:
+			if k == "harbor" and not is_finite(homes[f][k].x):
+				continue  # inland home (Troy, Arcadia): no harbour, stored as INF
 			if not _in_world(homes[f][k], size):
 				_fail("home %s %s %s outside the map" % [f, k, str(homes[f][k])])
 	for fe in features:
@@ -353,6 +378,32 @@ func validate() -> bool:
 
 func _in_world(p: Vector2, size: Vector2) -> bool:
 	return is_finite(p.x) and is_finite(p.y) and p.x >= 0.0 and p.y >= 0.0 and p.x <= size.x and p.y <= size.y
+
+
+# ---------------------------------------------------------------- storms
+
+## Number of seasons in the storm schedule (0 if the map has no storms).
+func season_count() -> int:
+	return (storms.get("schedule", []) as Array).size()
+
+
+## Lane ids cut (impassable) during season `i`. The schedule wraps (i mod season_count);
+## i < 0 means "no season selected": nothing is cut.
+func cut_lanes(i: int) -> PackedStringArray:
+	var out := PackedStringArray()
+	var n := season_count()
+	if i < 0 or n == 0:
+		return out
+	for lid in (storms["schedule"] as Array)[i % n].get("cut", []):
+		out.append(str(lid))
+	return out
+
+
+## Lane ids announced during season `i` as cut in the next one (announce_ahead_seasons >= 1).
+func announced_cut_lanes(i: int) -> PackedStringArray:
+	if i < 0 or season_count() == 0 or int(storms.get("announce_ahead_seasons", 0)) < 1:
+		return PackedStringArray()
+	return cut_lanes(i + 1)
 
 
 # ---------------------------------------------------------------- queries
