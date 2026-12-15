@@ -21,9 +21,11 @@ struct JV {
     double n = 0;
     std::string s;
     std::vector<JV> a;
-    std::vector<std::pair<std::string, JV>> o;
+    // Object members as two parallel vectors: std::pair<std::string, JV> would need JV complete here.
+    std::vector<std::string> ok;
+    std::vector<JV> ov;
     const JV* get(const std::string& k) const {
-        for (auto& p : o) if (p.first == k) return &p.second;
+        for (size_t i = 0; i < ok.size(); ++i) if (ok[i] == k) return &ov[i];
         return nullptr;
     }
 };
@@ -174,12 +176,13 @@ private:
             if (pos_ >= s_.size() || s_[pos_] != '"') return fail("expected string key");
             std::string k;
             if (!string(k)) return false;
-            for (auto& p : v.o) if (p.first == k) return fail("duplicate key");
+            for (auto& key : v.ok) if (key == k) return fail("duplicate key");
             ws();
             if (pos_ >= s_.size() || s_[pos_] != ':') return fail("expected :");
             ++pos_;
-            v.o.emplace_back(std::move(k), JV{});
-            if (!value(v.o.back().second, depth + 1)) return false;
+            v.ok.push_back(std::move(k));
+            v.ov.emplace_back();
+            if (!value(v.ov.back(), depth + 1)) return false;
             ws();
             if (pos_ >= s_.size()) return fail("unterminated object");
             if (s_[pos_] == ',') { ++pos_; continue; }
@@ -404,16 +407,18 @@ bool load_behavior_dir(const std::string& dir, std::map<std::string, MonsterBeha
         std::string fname = p.filename().string();
         if (!parse_file(p.string(), root, e)) { if (err) *err = e; return false; }
         if (root.t != JV::kObj) { if (err) *err = fname + ": top level must be an object"; return false; }
-        for (auto& kv : root.o) {
-            if (owner.count(kv.first)) {
-                if (err) *err = fname + ": " + kv.first + ": duplicate (also in " + owner[kv.first] + ")";
+        for (size_t i = 0; i < root.ok.size(); ++i) {
+            const std::string& key = root.ok[i];
+            const JV& val = root.ov[i];
+            if (owner.count(key)) {
+                if (err) *err = fname + ": " + key + ": duplicate (also in " + owner[key] + ")";
                 return false;
             }
-            owner[kv.first] = fname;
-            Ctx c{fname + ": " + kv.first, &e};
+            owner[key] = fname;
+            Ctx c{fname + ": " + key, &e};
             MonsterBehavior m;
-            if (!parse_entry(c, kv.first, kv.second, m)) { if (err) *err = e; return false; }
-            res.emplace(kv.first, std::move(m));
+            if (!parse_entry(c, key, val, m)) { if (err) *err = e; return false; }
+            res.emplace(key, std::move(m));
         }
     }
     out = std::move(res);
