@@ -207,6 +207,7 @@ TEST(sim_pocket_hooks_hurt_and_slow_a_hero) {
     const float full = walked(100), half = walked(50);
     CHECK(full > 1.0f);
     CHECK(half < full * 0.7f && half > full * 0.3f);
+}
 
 TEST(sim_theban_can_raise_a_third_field_but_only_near_their_own_and_within_means) {
     Sim s(arena());
