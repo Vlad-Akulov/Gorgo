@@ -1,0 +1,173 @@
+// The enterable Labyrinth layer: the tile map, entering and leaving by choice, prediction inside the walls, and the
+// Minotaur's reach into the sim through the server.
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <memory>
+
+#include "gorgo/game/game_server.h"
+#include "test.h"
+#include "gorgo/game/maze_host.h"
+#include "gorgo/game/predictor.h"
+
+using namespace gorgo::game;
+using namespace gorgo::net;
+
+namespace {
+
+std::shared_ptr<const GameMap> arena() {
+    std::string err;
+    auto m = GameMap::load_file(std::string(GORGO_TEST_DATA) + "/test_arena.json", &err);
+    if (!m) { std::fprintf(stderr, "cannot load arena: %s\n", err.c_str()); std::abort(); }
+    return std::make_shared<const GameMap>(std::move(*m));
+}
+
+HeroInput walk(float dir_x, float dir_y, uint8_t buttons = 0) {
+    HeroInput in;
+    in.buttons = buttons;
+    const float yaw = std::atan2(dir_y, dir_x);
+    in.yaw = uint16_t(int(std::lround(yaw * (65536.0f / 6.2831853f))) & 0xFFFF);
+    in.move_y = 127;
+    return in;
+}
+
+// A running server with one human Spartan, driven by hand through the sim (no network needed for hero input).
+struct MazeRig {
+    MemoryNetwork net;
+    MemoryTransport smem{net, Address::ipv4(10, 0, 0, 1, 7000)};
+    std::unique_ptr<GameServer> server;
+    MazeRig() {
+        GameServerConfig cfg;
+        cfg.maze = true;
+        server = std::make_unique<GameServer>(smem, arena(), cfg);
+        server->sim_for_tests().set_bot(0, false);
+        server->sim_for_tests().set_bot(1, false);
+        server->sim_for_tests().begin_match();
+    }
+    Sim& sim() { return server->sim_for_tests(); }
+    void run(int ticks) {
+        double t = 0;
+        for (int i = 0; i < ticks; ++i) server->update(t += 1.0 / 60.0);
+    }
+    uint32_t hero() { return sim().heroes().begin()->first; }
+};
+
+}  // namespace
+
+TEST(maze_maze_map_shape) {
+    const auto layout = gorgo::labyrinth::fair::generate(5, 0);
+    auto map = build_maze_map(layout);
+    CHECK(map != nullptr);
+    CHECK(map->width() == 83 && map->height() == 83);
+    // Every entrance cell is floor and can walk to the chamber centre.
+    const Vec2 centre = maze_cell_centre(20, 20);
+    for (const MazeCell& e : maze_entrances(layout)) {
+        const Vec2 p = maze_cell_centre(e.x, e.y);
+        CHECK(map->walkable(p));
+        CHECK(map->path_length(p, centre) > 0);
+    }
+    CHECK(maze_entrances(layout).size() == 4);  // two gates and two open shafts
+    // A closed edge is a wall: the tile between two cells whose passage bit is clear.
+    int walls = 0;
+    for (int cy = 0; cy < 41; ++cy)
+        for (int cx = 0; cx + 1 < 41; ++cx)
+            if (!((layout.walls[size_t(cy * 41 + cx)] >> 1) & 1)) {
+                CHECK(!map->walkable_tile(2 * cx + 2, 2 * cy + 1));
+                ++walls;
+            }
+    CHECK(walls > 0);
+}
+
+TEST(maze_enter_and_leave_by_choice) {
+    MazeRig r;
+    Sim& sim = r.sim();
+    CHECK(sim.maze() != nullptr && sim.portals().size() == 4);
+    const MazePortal portal = sim.portals()[0];
+    const Hero& h = sim.heroes().begin()->second;
+    // Far from a portal, Use does nothing.
+    HeroInput use = walk(1, 0, kBtnUse);
+    use.move_y = 0;
+    sim.set_hero_input(0, use);
+    sim.tick();
+    CHECK(!in_maze(h.pos));
+    // Next to one it takes the hero in, on the entrance cell. Holding Use does not bounce it straight back out.
+    CHECK(sim.teleport_hero(r.hero(), portal.surface));
+    HeroInput idle = use;
+    idle.buttons = 0;
+    sim.set_hero_input(0, idle);
+    sim.tick();
+    for (int i = 0; i < 3; ++i) sim.set_hero_input(0, use), sim.tick();
+    CHECK(in_maze(h.pos));
+    CHECK(distance(h.pos, portal.inside) < 0.5f);
+    CHECK(sim.teleport_hero(r.hero(), portal.inside));  // (the hero may have moved a hair)
+    // Leaving needs a fresh press at an entrance.
+    sim.set_hero_input(0, idle);
+    sim.tick();
+    sim.set_hero_input(0, use);
+    for (int i = 0; i < 2; ++i) sim.tick();
+    CHECK(!in_maze(h.pos));
+    CHECK(distance(h.pos, portal.surface) < 0.5f);
+}
+
+TEST(maze_walls_hold_inside) {
+    MazeRig r;
+    Sim& sim = r.sim();
+    const MazePortal portal = sim.portals()[0];  // gate N: the top edge of the maze
+    CHECK(sim.teleport_hero(r.hero(), portal.inside));
+    HeroInput north = walk(0, -1);  // straight into the outer wall
+    for (int i = 0; i < 120; ++i) sim.set_hero_input(0, north), sim.tick();
+    const Hero& h = sim.heroes().begin()->second;
+    CHECK(in_maze(h.pos));
+    CHECK(h.pos.y > 2.0f);  // never past the outer wall tile
+    // Walking east or west from a cell with a wall each side stays between the walls, and the predictor agrees.
+    auto maze = sim.portals().empty() ? nullptr : std::shared_ptr<const GameMap>(r.sim().maze(), [](const GameMap*) {});
+    HeroPredictor pred(arena(), 60.0);
+    pred.set_maze(maze);
+    HeroState s;
+    s.x_cm = int32_t(portal.inside.x * 100.0f), s.y_cm = int32_t(portal.inside.y * 100.0f);
+    pred.reconcile(s);
+    for (int i = 0; i < 120; ++i) pred.step(north);
+    CHECK(pred.view().pos.y > 2.0f);
+    CHECK(pred.view().pos.x > 4000.0f);
+}
+
+TEST(maze_minotaur_catch_and_chamber_reward) {
+    MazeRig r;
+    Sim& sim = r.sim();
+    CHECK(sim.maze() != nullptr);
+    const int kleos0 = sim.kleos(Faction::Sparta);
+    // Stepping into the chamber pays once.
+    const Vec2 chamber = maze_to_world_pos(maze_cell_centre(20, 20));
+    CHECK(sim.teleport_hero(r.hero(), chamber));
+    r.run(60);
+    const int after = sim.kleos(Faction::Sparta);
+    CHECK(after == kleos0 + 30);
+    CHECK(sim.teleport_hero(r.hero(), maze_to_world_pos(maze_cell_centre(20, 21))));
+    CHECK(sim.teleport_hero(r.hero(), chamber));
+    r.run(60);
+    CHECK(sim.kleos(Faction::Sparta) == after);
+    // The Minotaur lives in the chamber at the start; a hero there is within its reach soon enough to be killed.
+    const Hero& h = sim.heroes().begin()->second;
+    for (int i = 0; i < 20 * 60 && h.alive; ++i) {
+        sim.teleport_hero(r.hero(), chamber);
+        r.run(1);
+    }
+    CHECK(!h.alive);
+    // A dead hero comes back on the surface.
+    r.run(60 * 12);
+    CHECK(h.alive);
+    CHECK(!in_maze(h.pos));
+}
+
+TEST(maze_monster_entity_is_replicated_far_from_the_surface) {
+    MazeRig r;
+    MazeHost host(1, 0);
+    const MonsterState m = host.monster_state();
+    CHECK(m.kind == kMonsterKindMinotaur && m.id == kMinotaurMonsterId);
+    CHECK(from_cm(m.x_cm) >= kMazeWorldX && from_cm(m.x_cm) < kMazeWorldX + 170.0f);
+    uint8_t buf[kMonsterStateSize];
+    m.pack(buf);
+    auto back = MonsterState::unpack(buf);
+    CHECK(back && back->x_cm == m.x_cm && back->y_cm == m.y_cm);
+}
+

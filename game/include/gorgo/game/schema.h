@@ -146,7 +146,7 @@ struct MonsterState {
     uint16_t id = 0;
     uint8_t mode = 0;      // wander.h Mode: 0 patrol, 1 chase, 2 return
     uint8_t flags = 0;     // bit0 moving, bit1 swinging (attack wind-up under way)
-    uint8_t kind = 0;      // 0 routed, 1 lair, 2 anchored zone
+    uint8_t kind = 0;      // 0 routed, 1 lair, 2 anchored zone, 3 the Labyrinth's Minotaur (shifted frame, maze_host.h; mode is nav.h Mode)
     uint8_t reserved = 0;
     void pack(std::span<uint8_t> out) const;
     static std::optional<MonsterState> unpack(std::span<const uint8_t> in);

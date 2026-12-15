@@ -18,11 +18,13 @@ add_library(gorgo_game
     src/pocket_wire.cpp
     src/pocket_host.cpp
     src/pocket_server.cpp
+    src/maze_host.cpp
+    src/maze_server.cpp
     src/predictor.cpp
 )
 add_library(gorgo::game ALIAS gorgo_game)
 target_include_directories(gorgo_game PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(gorgo_game PUBLIC gorgo_net gorgo_pocket gorgo_wander)
+target_link_libraries(gorgo_game PUBLIC gorgo_net gorgo_pocket gorgo_wander gorgo_labyrinth)
 if(MSVC)
     target_compile_options(gorgo_game PRIVATE /W4 /permissive-)
     if(GORGO_NET_WERROR)
@@ -65,6 +67,7 @@ if(GORGO_NET_TESTS)
         tests/test_predictor.cpp
         tests/test_bridge_json.cpp
         tests/test_pocket_game.cpp
+        tests/test_maze.cpp
     )
     target_include_directories(gorgo_game_tests PRIVATE ${CMAKE_SOURCE_DIR}/net/tests)
     target_compile_definitions(gorgo_game_tests PRIVATE GORGO_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/tests/data" GORGO_MAPS_DIR="${CMAKE_SOURCE_DIR}/maps" GORGO_BEHAVIOR_DIR="${CMAKE_SOURCE_DIR}/assets/behavior")

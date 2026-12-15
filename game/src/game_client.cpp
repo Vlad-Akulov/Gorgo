@@ -89,9 +89,15 @@ void GameClient::update(double now) {
     }
 }
 
+void GameClient::set_maze(std::shared_ptr<const GameMap> maze) {
+    maze_ = std::move(maze);
+    if (predictor_) predictor_->set_maze(maze_);
+}
+
 void GameClient::set_map(std::shared_ptr<const GameMap> map) {
     map_ = std::move(map);
     predictor_ = map_ ? std::make_unique<HeroPredictor>(map_, welcome_ ? double(welcome_->tick_hz) : 60.0) : nullptr;
+    if (predictor_) predictor_->set_maze(maze_);
 }
 
 void GameClient::reconcile_hero() {
