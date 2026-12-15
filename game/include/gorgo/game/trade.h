@@ -54,6 +54,19 @@ struct TradeConfig {
     // Overrides for tests and maps: where the shrines and the shop stand. Empty = derived from the map.
     std::vector<Vec2> shrine_spots;
     bool has_shop_spot = false;
+    // Goods and the port (guesses): beasts drop goods; the Spartan sells them to the shop (worse) or to a Theban
+    // Trader (better, the Thebes pay Bronze); a loaded Trader walks to the neutral port and sells for Bronze there.
+    int goods_per_beast = 2;
+    int goods_cap = 30;              // what a Spartan can carry (5 bits on the wire)
+    int shop_goods_drachma = 4;      // per good at the shop
+    int trader_goods_drachma = 7;    // per good to a Trader
+    int trader_buy_bronze = 6;       // what the Thebes pay for each good they take
+    int port_bronze = 12;            // what the port pays Thebes per good
+    int trader_cargo_cap = 8;
+    float trader_reach = 6.0f;       // how close the hero must be to sell to a Trader
+    float port_reach = 4.0f;
+    bool has_port_spot = false;
+    Vec2 port_spot;
     Vec2 shop_spot;
 };
 
@@ -93,6 +106,13 @@ struct Shrine {
     Vec2 pos;
     float progress = 0;    // seconds of uncontested presence toward the reward
     float cooldown = 0;    // seconds until it can be taken again (0 = ready)
+};
+
+struct Port {
+    uint32_t id = 0;
+    Vec2 pos;
+    int sold = 0;          // goods sold here so far
+    bool exists() const { return id != 0; }
 };
 
 struct Shop {

@@ -355,6 +355,18 @@ A fourth, optional seat (`Faction::Gods` = 4): no units, no hero, it sees the wh
 - **Not built:** the Spartan "kills the Minotaur" share (the Minotaur cannot be killed yet); curse indicators on the Spartan HUD (he feels the slow, the shop shows the price); a "think of other stuff" list of more powers.
 - **Fixed on the way:** the bridge only allowed sow kinds 1..4, so Slingers and Drummers (kinds 5, 6, PR 71) could not be sown from the Godot client through the bridge; it is 1..7 now.
 
+## Goods, Theban traders and the neutral port
+
+Monster materials move between the sides (all numbers guesses, `TradeConfig` in `trade.h`):
+
+- **Goods:** every beast the Spartan kills drops 2 goods (he carries at most 30). A Theban Trader killed while loaded drops its cargo to the killer.
+- **Selling:** `{"type":"sell"}` at the shop pays 4 Drachma per good (the worse price); `{"type":"sell","target":trader_id}` within 6 m of a Theban **Trader** pays 7 per good, but it feeds Thebes: the Thebes pay 6 Bronze per good out of their purse (refused when they cannot afford it) and the Trader holds at most 8. Godot: key **T** sells to the nearest trader, else to the shop. Part of the price goes to the Gods' Devotion like any Spartan earnings.
+- **Trader** (unit kind 7, 25 Bronze, 60 hp, 5.5 m/s, never fights, sown from a tooth field with key 7): once it carries goods and is idle it walks to the **port** and the port pays 12 Bronze per good; it then walks home. A move order from the player overrides this while it lasts. The Spartan can intercept the walk (the port sits far from both starts; default tile fraction 0.1 x 0.42) or just kill it for the cargo.
+- **Port:** a neutral building (`kTypePort`, public NodeState: x, y; JSON `port:{x,y}`; a blue pillar in both views). No seafaring faction yet.
+- **Wire:** Sparta's goods ride in `PlayerState.goods` (a new byte, `me.goods`); a loaded Trader sets `kFlagLoaded` (0x40) in the unit row; events `goods_sold` and `port_sale`.
+- **Not built:** bots do not trade (the Theban bot does not sow Traders and the Spartan bot does not sell), no loaded-trader marker, no per-monster goods types, and the Spartan cannot sell to the port directly.
+- Checks: `game/tests/test_goods.cpp`; live `client/tests/e2e_goods.gd` (javelins a beast, walks to the shop, sells); a Thebes bridge sow of kind 7 showed the Trader in the world.
+
 ## Hills and ground height
 
 Playtest feedback: units and the hero seemed to walk inside mountains, and there was no elevation. The ground now has a height the sim knows about.

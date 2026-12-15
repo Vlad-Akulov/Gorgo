@@ -83,6 +83,7 @@ const UnitStats kStats[] = {
     {40, 5.5f, 0.4f, 0, 1.0f, 0.5f, 12, 1.5f, 1},      // worker: mines Bronze, cannot fight
     {30, 7.5f, 0.4f, 11, 1.6f, 15.0f, 40, 2.5f, 2},    // slinger: fragile, hits from 15 m (needs a clear line)
     {80, 5.0f, 0.5f, 0, 1.0f, 0.5f, 70, 4.0f, 3},      // drummer: no attack, its beat speeds and strengthens the units near it
+    {60, 5.5f, 0.45f, 0, 1.0f, 0.5f, 25, 3.0f, 2},     // trader: buys goods from the Spartan and carries them to the port
 };
 
 float yaw_to_radians(uint16_t yaw) { return float(yaw) * (2.0f * kPi / 65536.0f); }
@@ -266,9 +267,8 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
     if (player_index >= players_.size()) return CommandResult::NotAllowed;
     Player& p = players_[player_index];
     if (phase_ != kPhaseRunning) return CommandResult::MatchNotRunning;
-    if (c.type == Command::Type::Buy || c.type == Command::Type::Loot) return trade_command(player_index, c);
+    if (c.type == Command::Type::Buy || c.type == Command::Type::Loot || c.type == Command::Type::Sell) return trade_command(player_index, c);
     if (c.type == Command::Type::Power) return god_command(player_index, c);
-    if (c.type == Command::Type::Sell) return CommandResult::Invalid;
     if (p.faction != Faction::Thebes) return CommandResult::NotAllowed;
 
     if (c.type == Command::Type::Sow) {
@@ -277,7 +277,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         Building& field = it->second;
         if (field.owner != player_index) return CommandResult::NotAllowed;
         if (field.build_left > 0) return CommandResult::Invalid;  // still being raised
-        if (c.kind < UnitKind::Runner || c.kind > UnitKind::Drummer) return CommandResult::Invalid;
+        if (c.kind < UnitKind::Runner || c.kind > UnitKind::Trader) return CommandResult::Invalid;
         if (!unit_unlocked(player_index, c.kind)) return CommandResult::Locked;
         if (field.queue.size() >= kSowQueueMax) return CommandResult::QueueFull;
         if (population(player_index) >= kPopCap) return CommandResult::PopulationCap;
@@ -589,6 +589,9 @@ void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
         emit({Event::Type::Kill, u.id, attacker_player, u.pos, {}, int(u.kind)});
         add_devotion(-config_.gods.per_follower_lost);  // a follower lost
         if (attacker_player < players_.size() && players_[attacker_player].faction == Faction::Sparta) {
+            Player& sp = players_[attacker_player];
+            sp.goods = std::min(config_.trade.goods_cap, sp.goods + u.cargo);  // a loaded trader's cargo is plunder
+            u.cargo = 0;
             add_kleos(Faction::Sparta, stats_of(u.kind).kleos);
             players_[attacker_player].drachma += spartan_income(attacker_player, config_.trade.kill_drachma);
         }
@@ -772,6 +775,8 @@ void Sim::tick_unit(Unit& u, float dt) {
             }
             if (u.order == Unit::Order::Idle) return;
         }
+    } else if (u.kind == UnitKind::Trader) {  // traders never fight; loaded and idle they go to the port
+        tick_trader(u);
     } else if (u.kind != UnitKind::Drummer && (u.order == Unit::Order::Idle || u.order == Unit::Order::AttackMove)) {
         uint32_t t;
         if (find_target(u, u.order == Unit::Order::Idle ? kAggroIdle : kAggroAttackMove, t)) {

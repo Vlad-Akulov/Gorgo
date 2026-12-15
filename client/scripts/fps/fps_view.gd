@@ -533,12 +533,12 @@ func _on_world() -> void:
 	for u in w.get("units", []):
 		var id := int(u[0])
 		var kind := int(u[5])
-		var names := ["theban_runner", "theban_shieldwall", "theban_brute", "theban_sower", "theban_bone_slinger", "theban_war_drum_carrier"]
+		var names := ["theban_runner", "theban_shieldwall", "theban_brute", "theban_sower", "theban_bone_slinger", "theban_war_drum_carrier", "theban_sower"]
 		var e := _ensure(id, "unit%d" % kind, func() -> Node3D:
-			var ent: String = names[clampi(kind - 1, 0, 5)]
+			var ent: String = names[clampi(kind - 1, 0, 6)]
 			return UnitMotion.make_anim(ent, FpsModels.make(ent, func() -> Node3D: return FpsModels.unit_placeholder(kind))))
 		e["anim"] = e["node"]
-		e["max_hp"] = [40, 200, 400, 40, 30, 80][clampi(kind - 1, 0, 5)]
+		e["max_hp"] = [40, 200, 400, 40, 30, 80, 60][clampi(kind - 1, 0, 6)]
 		e["order"] = int(u[7])
 		e["hp_now"] = int(u[3])
 		_set_target(e, Vector3(float(u[1]), _gy(float(u[1]), float(u[2])), float(u[2])), float(u[4]), int(u[3]))
@@ -657,10 +657,27 @@ func _set_target(e: Dictionary, pos: Vector3, heading: float, hp: int, rotate: b
 
 
 var _town: Node3D  # the merchants' trading post at the shop spot
+var _port_mark: MeshInstance3D
 
 
 ## Beasts, the relic and the riddle stones: [id, kind, x, y, progress, aux0, aux1] (docs/prototype.md).
 func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
+	var port = w.get("port", null)
+	if port is Dictionary:  # the neutral port: a blue pillar
+		if _port_mark == null:
+			var m := CylinderMesh.new()
+			m.top_radius = 2.2
+			m.bottom_radius = 2.2
+			m.height = 5.0
+			_port_mark = MeshInstance3D.new()
+			_port_mark.mesh = m
+			var mat := StandardMaterial3D.new()
+			mat.albedo_color = Color(0.3, 0.6, 1.0)
+			mat.emission_enabled = true
+			mat.emission = Color(0.2, 0.4, 0.9)
+			_port_mark.material_override = mat
+			add_child(_port_mark)
+		_port_mark.position = Vector3(float(port.get("x", 0)), 2.5, float(port.get("y", 0)))
 	var shop = w.get("shop", null)
 	if shop is Dictionary and _town == null:
 		_town = MerchantTown.new()

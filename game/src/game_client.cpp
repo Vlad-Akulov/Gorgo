@@ -164,6 +164,9 @@ void GameClient::rebuild_world() {
             case kTypeShrine:
                 if (auto s = NodeState::unpack(v.data)) w.shrines.push_back({id, *s});
                 break;
+            case kTypePort:
+                w.port = NodeState::unpack(v.data);
+                break;
             case kTypeGodFx:
                 w.godfx = NodeState::unpack(v.data);
                 break;
