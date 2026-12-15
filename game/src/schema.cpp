@@ -1,0 +1,124 @@
+#include "gorgo/game/schema.h"
+
+#include "gorgo/net/byte_stream.h"
+
+namespace gorgo::game {
+
+using gorgo::net::ByteReader;
+using gorgo::net::ByteWriter;
+
+const char* to_string(Faction f) {
+    switch (f) {
+        case Faction::Sparta: return "sparta";
+        case Faction::Thebes: return "thebes";
+        case Faction::None: break;
+    }
+    return "none";
+}
+
+namespace {
+void put_i32(ByteWriter& w, int32_t v) { w.u32(uint32_t(v)); }
+void put_i16(ByteWriter& w, int16_t v) { w.u16(uint16_t(v)); }
+int32_t get_i32(ByteReader& r) { return int32_t(r.u32()); }
+int16_t get_i16(ByteReader& r) { return int16_t(r.u16()); }
+}  // namespace
+
+void UnitState::pack(std::span<uint8_t> out) const {
+    ByteWriter w(out);
+    put_i32(w, x_cm); put_i32(w, y_cm);
+    w.u16(hp); w.u8(heading); w.u8(kind); w.u8(faction); w.u8(flags); w.u8(order); w.u8(owner);
+}
+std::optional<UnitState> UnitState::unpack(std::span<const uint8_t> in) {
+    if (in.size() != kUnitStateSize) return std::nullopt;
+    ByteReader r(in);
+    UnitState s;
+    s.x_cm = get_i32(r); s.y_cm = get_i32(r);
+    s.hp = r.u16(); s.heading = r.u8(); s.kind = r.u8(); s.faction = r.u8(); s.flags = r.u8(); s.order = r.u8(); s.owner = r.u8();
+    return r.ok() ? std::optional<UnitState>(s) : std::nullopt;
+}
+
+void HeroState::pack(std::span<uint8_t> out) const {
+    ByteWriter w(out);
+    put_i32(w, x_cm); put_i32(w, y_cm); put_i16(w, z_cm);
+    w.u16(yaw); put_i16(w, pitch); w.u16(hp);
+    w.u8(rage); w.u8(flags); w.u8(cooldown); w.u8(owner);
+    put_i16(w, vx_cms); put_i16(w, vy_cms);
+}
+std::optional<HeroState> HeroState::unpack(std::span<const uint8_t> in) {
+    if (in.size() != kHeroStateSize) return std::nullopt;
+    ByteReader r(in);
+    HeroState s;
+    s.x_cm = get_i32(r); s.y_cm = get_i32(r); s.z_cm = get_i16(r);
+    s.yaw = r.u16(); s.pitch = get_i16(r); s.hp = r.u16();
+    s.rage = r.u8(); s.flags = r.u8(); s.cooldown = r.u8(); s.owner = r.u8();
+    s.vx_cms = get_i16(r); s.vy_cms = get_i16(r);
+    return r.ok() ? std::optional<HeroState>(s) : std::nullopt;
+}
+
+void BuildingState::pack(std::span<uint8_t> out) const {
+    ByteWriter w(out);
+    put_i32(w, x_cm); put_i32(w, y_cm);
+    w.u16(hp); w.u8(kind); w.u8(faction); w.u8(progress); w.u8(flags); w.u8(owner); w.u8(queued);
+}
+std::optional<BuildingState> BuildingState::unpack(std::span<const uint8_t> in) {
+    if (in.size() != kBuildingStateSize) return std::nullopt;
+    ByteReader r(in);
+    BuildingState s;
+    s.x_cm = get_i32(r); s.y_cm = get_i32(r);
+    s.hp = r.u16(); s.kind = r.u8(); s.faction = r.u8(); s.progress = r.u8(); s.flags = r.u8(); s.owner = r.u8(); s.queued = r.u8();
+    return r.ok() ? std::optional<BuildingState>(s) : std::nullopt;
+}
+
+void NodeState::pack(std::span<uint8_t> out) const {
+    ByteWriter w(out);
+    put_i32(w, x_cm); put_i32(w, y_cm);
+}
+std::optional<NodeState> NodeState::unpack(std::span<const uint8_t> in) {
+    if (in.size() != kNodeStateSize) return std::nullopt;
+    ByteReader r(in);
+    NodeState s;
+    s.x_cm = get_i32(r); s.y_cm = get_i32(r);
+    return r.ok() ? std::optional<NodeState>(s) : std::nullopt;
+}
+
+void PlayerState::pack(std::span<uint8_t> out) const {
+    ByteWriter w(out);
+    w.u32(bronze); w.u16(kleos); w.u8(faction); w.u8(seat); w.u8(hero_alive); w.u8(respawn_ds); w.u8(standards);
+    for (uint8_t b : reserved) w.u8(b);
+}
+std::optional<PlayerState> PlayerState::unpack(std::span<const uint8_t> in) {
+    if (in.size() != kPlayerStateSize) return std::nullopt;
+    ByteReader r(in);
+    PlayerState s;
+    s.bronze = r.u32(); s.kleos = r.u16(); s.faction = r.u8(); s.seat = r.u8(); s.hero_alive = r.u8(); s.respawn_ds = r.u8(); s.standards = r.u8();
+    for (auto& b : s.reserved) b = r.u8();
+    return r.ok() ? std::optional<PlayerState>(s) : std::nullopt;
+}
+
+void MatchState::pack(std::span<uint8_t> out) const {
+    ByteWriter w(out);
+    w.u16(sparta_kleos); w.u16(thebes_kleos); w.u16(seconds_left); w.u8(phase); w.u8(winner); w.u16(kleos_goal);
+    for (uint8_t b : reserved) w.u8(b);
+}
+std::optional<MatchState> MatchState::unpack(std::span<const uint8_t> in) {
+    if (in.size() != kMatchStateSize) return std::nullopt;
+    ByteReader r(in);
+    MatchState s;
+    s.sparta_kleos = r.u16(); s.thebes_kleos = r.u16(); s.seconds_left = r.u16(); s.phase = r.u8(); s.winner = r.u8(); s.kleos_goal = r.u16();
+    for (auto& b : s.reserved) b = r.u8();
+    return r.ok() ? std::optional<MatchState>(s) : std::nullopt;
+}
+
+gorgo::net::Schema make_schema() {
+    gorgo::net::Schema s;
+    // Heroes and units are what the shooter most needs fresh, so they carry the most weight.
+    s.add(kTypeHero, kHeroStateSize, 4.0);
+    s.add(kTypeUnit, kUnitStateSize, 2.0);
+    s.add(kTypeBuilding, kBuildingStateSize, 1.0);
+    s.add(kTypeNode, kNodeStateSize, 0.2);
+    s.add(kTypePlayer, kPlayerStateSize, 3.0);
+    s.add(kTypeMatch, kMatchStateSize, 3.0);
+    return s;
+}
+
+}  // namespace gorgo::game

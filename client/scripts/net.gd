@@ -1,0 +1,283 @@
+extends Node
+## Connection to the local bridge (gorgo_client_bridge) and the latest world.
+## Autoload name: Net. See client/README.md for the API and the message format.
+
+signal world_updated
+signal event_received(ev: Dictionary)
+signal welcome_received(w: Dictionary)
+signal status_changed(s: Dictionary)
+signal command_result(r: Dictionary)
+
+const BRIDGE_PORT := 7101  # we send here
+const LISTEN_PORT := 7102  # the bridge sends here
+
+const FACTION_SPARTA := 1
+const FACTION_THEBES := 2
+
+var world: Dictionary = {}
+var me_faction: int = 0
+var me_player: int = -1
+var map_name: String = "proto0"
+var status: Dictionary = {"connected": false}
+var fake: bool = false
+var tick_hz: int = 60
+
+var _udp := PacketPeerUDP.new()
+var _listening := false
+var _fake_state := FakeWorld.new()
+
+
+## Starts talking to the bridge on localhost. `faction` is the seat you want (1 Sparta, 2 Thebes);
+## the bridge decides what it actually joined as and tells us in the welcome.
+func start_real(faction: int = FACTION_SPARTA, bridge_host: String = "127.0.0.1") -> void:
+	fake = false
+	me_faction = faction
+	if not _listening:
+		var err := _udp.bind(LISTEN_PORT, "127.0.0.1")
+		if err != OK:
+			push_warning("Net: cannot listen on %d (%s); is another client running?" % [LISTEN_PORT, error_string(err)])
+		_udp.set_dest_address(bridge_host, BRIDGE_PORT)
+		_listening = true
+	# The bridge is started with its own --faction and tells us in the welcome what we are.
+	_send({"t": "hello", "faction": faction})  # ignored by the bridge; harmless
+
+
+## No server: plays a synthetic world, or, if `path` is a JSON file holding an array of
+## world messages, replays it in a loop. Your own input moves the fake hero.
+func use_fake_world(path: String = "", faction: int = FACTION_SPARTA) -> void:
+	fake = true
+	me_faction = faction
+	me_player = 0 if faction == FACTION_SPARTA else 1
+	_fake_state.setup(path, faction, map_name)
+	status = {"connected": true, "fake": true}
+	status_changed.emit(status)
+	var w := {"t": "welcome", "player": me_player, "faction": faction, "map": map_name, "tick_hz": 60, "kleos_goal": 150}
+	welcome_received.emit(w)
+
+
+func send_input(mx: int, my: int, yaw: int, pitch: int, buttons: int) -> void:
+	## mx strafe right and my forward, -127..127; yaw 0..65535 (a full turn); pitch int16 (up is +);
+	## buttons: 1 fire, 2 jump, 4 bash, 8 plant.
+	var m := {"t": "input", "mx": clampi(mx, -127, 127), "my": clampi(my, -127, 127), "yaw": yaw & 0xFFFF,
+		"pitch": clampi(pitch, -32767, 32767), "b": buttons & 15}
+	if fake:
+		_fake_state.on_input(m)
+	else:
+		_send(m)
+
+
+## Commands for the RTS side. `cmd` is {"type": "move"|"attack_move"|"stop"|"sow", "units": [ids],
+## "x": m, "y": m, "building": id, "kind": 1..3}.
+func send_command(cmd: Dictionary) -> void:
+	var m := cmd.duplicate()
+	m["t"] = "cmd"
+	if fake:
+		_fake_state.on_command(m)
+	else:
+		_send(m)
+
+
+## The hero of the local player as an Array (see README), or an empty array.
+func my_hero() -> Array:
+	var heroes: Array = world.get("heroes", [])
+	for h in heroes:
+		if int(h[9]) == me_player:
+			return h
+	return []
+
+
+func _send(m: Dictionary) -> void:
+	if _listening:
+		_udp.put_packet(JSON.stringify(m).to_utf8_buffer())
+
+
+func _process(delta: float) -> void:
+	if fake:
+		var out := _fake_state.step(delta)
+		for ev in out.events:
+			event_received.emit(ev)
+		world = out.world
+		world_updated.emit()
+		return
+	if not _listening:
+		return
+	while _udp.get_available_packet_count() > 0:
+		var text := _udp.get_packet().get_string_from_utf8()
+		var parsed: Variant = JSON.parse_string(text)
+		if typeof(parsed) != TYPE_DICTIONARY:
+			continue
+		_handle(parsed)
+
+
+func _handle(m: Dictionary) -> void:
+	match str(m.get("t", "")):
+		"world":
+			world = m
+			world_updated.emit()
+		"events":
+			for ev in m.get("list", []):
+				event_received.emit(ev)
+		"welcome":
+			me_player = int(m.get("player", -1))
+			me_faction = _faction_of(m.get("faction", 0))
+			map_name = str(m.get("map", map_name))
+			tick_hz = int(m.get("tick_hz", 60))
+			welcome_received.emit(m)
+		"status":
+			status = m
+			status_changed.emit(m)
+		"cmd_result":
+			command_result.emit(m)
+
+
+static func _faction_of(v: Variant) -> int:
+	if typeof(v) == TYPE_STRING:
+		return FACTION_SPARTA if str(v).to_lower() == "sparta" else (FACTION_THEBES if str(v).to_lower() == "thebes" else 0)
+	return int(v)
+
+
+## Absolute path of the repository's top folder (where maps/ and assets/ live).
+static func repo_root() -> String:
+	return ProjectSettings.globalize_path("res://").path_join("..").simplify_path()
+
+
+## A synthetic match so views can be built and screenshotted without a server.
+class FakeWorld:
+	var hero := Vector2(36, 130)
+	var yaw := 0.0
+	var pitch := 0.0
+	var z := 0.0
+	var vz := 0.0
+	var buttons := 0
+	var prev_buttons := 0
+	var mx := 0
+	var my := 0
+	var t := 0.0
+	var tick := 0
+	var cooldown := 0.0
+	var faction := 1
+	var units: Array = []  # {id, pos, hp, kind, phase}
+	var standards: Array = []
+	var next_id := 100
+	var replay: Array = []
+	var replay_i := 0.0
+	var events: Array = []
+	var kleos_s := 12
+	var kleos_t := 7
+
+	var thebes_start := Vector2(130, 26)
+	var mines: Array = []
+
+	func setup(path: String, f: int, map: String) -> void:
+		faction = f
+		replay = []
+		# lay the fake match out on the real map, so it fits what MapView draws
+		var mp := Net.repo_root().path_join("maps/%s.json" % map)
+		if FileAccess.file_exists(mp):
+			var m: Variant = JSON.parse_string(FileAccess.get_file_as_string(mp))
+			if typeof(m) == TYPE_DICTIONARY:
+				var ts: float = float(m.get("tile_size_m", 4.0))
+				var st: Dictionary = m.get("starts", {})
+				if st.has("sparta"):
+					hero = Vector2((float(st["sparta"][0]) + 0.5) * ts, (float(st["sparta"][1]) + 0.5) * ts)
+				if st.has("thebes"):
+					thebes_start = Vector2((float(st["thebes"][0]) + 0.5) * ts, (float(st["thebes"][1]) + 0.5) * ts)
+				mines.clear()
+				for ft in m.get("features", []):
+					if str(ft.get("type", "")) == "bronze_mine" and mines.size() < 6:
+						mines.append(Vector2((float(ft["x"]) + 0.5) * ts, (float(ft["y"]) + 0.5) * ts))
+		yaw = -PI / 2.0 if hero.y > thebes_start.y else PI / 2.0
+		if path != "" and FileAccess.file_exists(path):
+			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+			if typeof(parsed) == TYPE_ARRAY:
+				replay = parsed
+		units.clear()
+		for i in 9:
+			var kind := 1 if i < 5 else (2 if i < 8 else 3)
+			units.append({"id": 10 + i, "pos": hero.lerp(thebes_start, 0.35) + Vector2((i % 3) * 3.0 - 3.0, (i / 3) * 3.0), "hp": [30, 150, 300][kind - 1], "kind": kind, "phase": i * 0.7})
+
+	func on_input(m: Dictionary) -> void:
+		mx = int(m["mx"])
+		my = int(m["my"])
+		yaw = float(int(m["yaw"])) / 65536.0 * TAU
+		pitch = float(int(m["pitch"])) / 32767.0 * (PI / 2.0)
+		buttons = int(m["b"])
+
+	func on_command(_m: Dictionary) -> void:
+		pass
+
+	func step(dt: float) -> Dictionary:
+		t += dt
+		tick += 1
+		events = []
+		if replay.size() > 0:
+			replay_i += dt * 60.0
+			return {"world": replay[int(replay_i) % replay.size()], "events": []}
+		# hero movement
+		var fwd := Vector2(cos(yaw), sin(yaw))
+		var right := Vector2(-fwd.y, fwd.x)
+		var wish := fwd * (my / 127.0) + right * (mx / 127.0)
+		if wish.length() > 1.0:
+			wish = wish.normalized()
+		hero += wish * 9.0 * dt
+		hero = hero.clamp(Vector2(2, 2), Vector2(250, 250))
+		if z <= 0.0 and (buttons & 2) and not (prev_buttons & 2):
+			vz = 7.5
+		if z > 0.0 or vz > 0.0:
+			vz -= 22.0 * dt
+			z += vz * dt
+			if z <= 0.0:
+				z = 0.0
+				vz = 0.0
+		cooldown = maxf(0.0, cooldown - dt)
+		if (buttons & 1) and cooldown <= 0.0:
+			cooldown = 0.55
+			var dir := fwd
+			var best := 45.0
+			var hit := -1
+			for i in units.size():
+				var v: Vector2 = units[i].pos - hero
+				var along := v.dot(dir)
+				if along > 0.0 and along < best and absf(v.x * dir.y - v.y * dir.x) < 1.0:
+					best = along
+					hit = i
+			events.append({"type": 0, "a": 1, "b": 0, "x": hero.x, "y": hero.y, "dx": dir.x, "dy": dir.y, "value": int(best * 100.0)})
+			if hit >= 0:
+				units[hit].hp -= 50
+				events.append({"type": 1, "a": units[hit].id, "b": 0, "x": units[hit].pos.x, "y": units[hit].pos.y, "dx": 0, "dy": 0, "value": 50})
+				if units[hit].hp <= 0:
+					events.append({"type": 2, "a": units[hit].id, "b": 0, "x": units[hit].pos.x, "y": units[hit].pos.y, "dx": 0, "dy": 0, "value": units[hit].kind})
+					kleos_s += 1 if units[hit].kind == 1 else 2
+					units[hit].hp = [30, 150, 300][units[hit].kind - 1]
+					units[hit].pos = hero.lerp(thebes_start, 0.5) + Vector2(randf() * 20.0 - 10.0, 0)
+		if (buttons & 8) and not (prev_buttons & 8) and standards.size() < 2:
+			var id := next_id
+			next_id += 1
+			standards.append({"id": id, "pos": hero + fwd * 1.5})
+			events.append({"type": 3, "a": id, "b": 0, "x": hero.x, "y": hero.y, "dx": 0, "dy": 0, "value": 0})
+		prev_buttons = buttons
+		# the fake Thebans mill about and advance slowly toward the hero
+		var us: Array = []
+		for u in units:
+			var d: Vector2 = hero - u.pos
+			if d.length() > 6.0:
+				u.pos += d.normalized() * [6.0, 3.5, 2.5][u.kind - 1] * dt * 0.5
+			us.append([u.id, u.pos.x, u.pos.y, u.hp, atan2(d.y, d.x), u.kind, 4, 3, 1])
+		var bs: Array = [
+			[2, thebes_start.x - 8.0, thebes_start.y + 6.0, 500, 2, 2, 40, 0, 1, 2],
+			[3, thebes_start.x + 8.0, thebes_start.y + 6.0, 500, 2, 2, 0, 0, 1, 0],
+		]
+		for s in standards:
+			bs.append([s.id, s.pos.x, s.pos.y, 400, 1, 1, 0, 0, 0, 0])
+		var nodes: Array = []
+		for i in mines.size():
+			nodes.append([4 + i, mines[i].x, mines[i].y])
+		var h := [1, hero.x, hero.y, z, yaw, pitch, 100, 4 if (mx != 0 or my != 0) else 0, int(cooldown / 0.55 * 255.0), 0, 0, 0]
+		var w := {
+			"t": "world", "tick": tick,
+			"me": {"bronze": 0, "kleos": kleos_s, "faction": faction, "seat": 0, "hero_alive": 1, "respawn_ds": 0, "standards": standards.size()},
+			"match": {"sparta": kleos_s, "thebes": kleos_t, "left": maxi(0, 600 - int(t)), "phase": 1, "winner": 0, "goal": 150},
+			"units": us, "heroes": [h], "buildings": bs,
+			"nodes": nodes,
+		}
+		return {"world": w, "events": events}

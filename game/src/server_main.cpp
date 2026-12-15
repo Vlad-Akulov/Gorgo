@@ -1,0 +1,76 @@
+// gorgo_server: the authoritative game server over UDP.
+#include <chrono>
+#include <csignal>
+#include <cstdio>
+#include <filesystem>
+#include <string>
+#include <thread>
+
+#include "gorgo/game/game_server.h"
+#include "gorgo/net/udp_socket.h"
+
+using namespace gorgo;
+using namespace gorgo::game;
+using Clock = std::chrono::steady_clock;
+
+namespace {
+volatile std::sig_atomic_t g_stop = 0;
+void on_signal(int) { g_stop = 1; }
+}  // namespace
+
+int main(int argc, char** argv) {
+    std::string map_path = "maps/proto0.json";
+    int port = 7000;
+    for (int i = 1; i < argc; ++i) {
+        const std::string a = argv[i];
+        if (a == "--map" && i + 1 < argc) map_path = argv[++i];
+        else if (a == "--port" && i + 1 < argc) port = std::atoi(argv[++i]);
+        else {
+            std::fprintf(stderr, "usage: gorgo_server [--map maps/proto0.json] [--port 7000]\n");
+            return 2;
+        }
+    }
+    if (port < 1 || port > 65535) return std::fprintf(stderr, "bad port\n"), 2;
+    if (!std::filesystem::exists(map_path) && map_path == "maps/proto0.json") {
+        std::fprintf(stderr, "maps/proto0.json not found, using game/tests/data/test_arena.json\n");
+        map_path = "game/tests/data/test_arena.json";
+    }
+    std::string err;
+    auto map = GameMap::load_file(map_path, &err);
+    if (!map) return std::fprintf(stderr, "cannot load map %s: %s\n", map_path.c_str(), err.c_str()), 1;
+    for (const auto& p : map->prototype_problems()) std::fprintf(stderr, "map warning: %s\n", p.c_str());
+
+    net::UdpSocket::Options opts;
+    opts.dual_stack = false;
+    auto sock = net::UdpSocket::open(net::Address::ipv4(0, 0, 0, 0, uint16_t(port)), opts, &err);
+    if (!sock) return std::fprintf(stderr, "cannot bind UDP port %d: %s\n", port, err.c_str()), 1;
+
+    GameServerConfig cfg;
+    cfg.map_name = std::filesystem::path(map_path).stem().string();  // clients load maps/<name>.json
+    // A real secret per run: handshake tokens cannot be forged from a previous run.
+    cfg.secret = {net::secure_random_u64(), net::secure_random_u64()};
+    GameServer server(*sock, std::make_shared<const GameMap>(std::move(*map)), cfg);
+
+    std::signal(SIGINT, on_signal);
+    std::signal(SIGTERM, on_signal);
+    std::printf("gorgo_server: map '%s' on UDP port %d\n", cfg.map_name.c_str(), port);
+    std::fflush(stdout);
+
+    const auto t0 = Clock::now();
+    double next_status = 10;
+    while (!g_stop) {
+        const double now = std::chrono::duration<double>(Clock::now() - t0).count();
+        server.update(now);
+        if (now >= next_status) {
+            next_status += 10;
+            const Sim& s = server.sim();
+            std::printf("[%6.0fs] humans=%zu phase=%u tick=%llu units=%zu kleos S=%d T=%d matches=%llu\n", now, server.humans(), s.phase(),
+                        (unsigned long long)s.tick_count(), s.units().size(), s.kleos(Faction::Sparta), s.kleos(Faction::Thebes),
+                        (unsigned long long)server.matches_started());
+            std::fflush(stdout);
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    std::printf("gorgo_server: shutting down\n");
+    return 0;
+}

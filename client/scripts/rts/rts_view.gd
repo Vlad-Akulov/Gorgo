@@ -1,0 +1,817 @@
+extends Node3D
+# The Theban (RTS) view of the shared world.
+#
+# Reads the world the server sends through the `Net` autoload, draws it from a
+# top-down camera, and turns clicks into commands. The server decides what this
+# player may see: anything it does not send is simply not drawn, and a dark
+# overlay marks ground outside our units' sight.
+#
+# World units are metres. Sim (x, y) is Godot (x, 0, y).
+
+const HudScript := preload("res://scripts/rts/rts_hud.gd")
+
+const VISION_M := 45.0
+const MAX_HP := {"unit1": 30, "unit2": 150, "unit3": 300, "field": 500, "standard": 400, "hero": 100}
+const KIND_ENTITY := {1: "theban_runner", 2: "theban_shieldwall", 3: "theban_brute"}
+const KIND_RADIUS := {1: 0.4, 2: 0.55, 3: 0.8}
+const OWN_COLOR := Color(0.62, 0.35, 0.85)
+const ENEMY_COLOR := Color(0.85, 0.15, 0.12)
+
+var net
+var my_player := -1
+var map_name := ""
+var map_size := Vector2(256, 256)
+var map_data := {}
+var terrain_tex: ImageTexture
+var map_view: Node3D
+
+var cam: Camera3D
+var focus := Vector3(128, 0, 128)
+var zoom := 70.0
+const PITCH := deg_to_rad(-58.0)
+
+var ents := {}          # id -> {node, kind, group, owner, target, heading, hp, own, px, pz}
+var selected := {}      # unit id -> true
+var selected_field := 0
+var attack_armed := false
+var drag_active := false
+var drag_from := Vector2.ZERO
+var drag_to := Vector2.ZERO
+var hud
+var fog_mat: ShaderMaterial
+var asset_files := {}   # entity name -> absolute file path
+var model_cache := {}   # entity name -> Node3D (template) or null
+var _setup_done := false
+var _world := {}
+var _last_toast := ""
+
+func _ready() -> void:
+	setup()
+
+# Called by the menu after instancing, or by _ready when run on its own.
+func setup(p_map_name: String = "") -> void:
+	if _setup_done:
+		if p_map_name != "" and p_map_name != map_name:
+			_load_map(p_map_name)
+		return
+	_setup_done = true
+	net = get_node_or_null("/root/Net")
+	_load_manifest()
+
+	var env := WorldEnvironment.new()
+	var e := Environment.new()
+	e.background_mode = Environment.BG_COLOR
+	e.background_color = Color(0.05, 0.05, 0.08)
+	e.ambient_light_color = Color(0.75, 0.78, 0.9)
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_energy = 0.7
+	env.environment = e
+	add_child(env)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-55, -35, 0)
+	sun.light_energy = 1.1
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 150.0
+	add_child(sun)
+
+	cam = Camera3D.new()
+	cam.fov = 45
+	cam.far = 600
+	cam.current = true
+	add_child(cam)
+
+	hud = HudScript.new()
+	hud.view = self
+	add_child(hud)
+
+	_load_map(p_map_name if p_map_name != "" else "proto0")
+	_build_fog()
+
+	if net:
+		net.world_updated.connect(func(): _on_world(net.world))
+		net.event_received.connect(_on_event)
+		net.welcome_received.connect(_on_welcome)
+		if "me_player" in net:
+			my_player = int(net.me_player)
+		if "map_name" in net and str(net.map_name) != map_name:
+			_load_map(str(net.map_name))
+		if "world" in net and net.world is Dictionary and not net.world.is_empty():
+			_on_world(net.world)
+	else:
+		hud.toast("No Net autoload: nothing to show")
+
+# ---- map -------------------------------------------------------------------------------
+
+func repo_root() -> String:
+	return ProjectSettings.globalize_path("res://").path_join("..").simplify_path()
+
+func _load_map(name: String) -> void:
+	map_name = name
+	var path := repo_root().path_join("maps").path_join(name + ".json")
+	if not FileAccess.file_exists(path):
+		hud.toast("Map not found: " + name)
+		_fallback_ground()
+		return
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not (parsed is Dictionary):
+		hud.toast("Bad map file")
+		_fallback_ground()
+		return
+	map_data = parsed
+	var ts := float(map_data.get("tile_size_m", 4.0))
+	map_size = Vector2(float(map_data.get("width", 64)) * ts, float(map_data.get("height", 64)) * ts)
+	focus = Vector3(map_size.x * 0.5, 0, map_size.y * 0.5)
+	terrain_tex = _terrain_texture()
+	hud.minimap.map_size = map_size
+	hud.minimap.terrain_tex = terrain_tex
+	hud.minimap.view = self
+	if map_view:
+		map_view.queue_free()
+		map_view = null
+	# Prefer the shared terrain renderer when it exists.
+	if ResourceLoader.exists("res://scripts/map_view.gd"):
+		var script = load("res://scripts/map_view.gd")
+		map_view = script.new()
+		add_child(map_view)
+		map_view.load_map(path)
+	else:
+		_fallback_ground()
+	_build_fog()
+
+func _terrain_colour(ch: String) -> Color:
+	var info = map_data.get("legend", {}).get(ch, {})
+	var name := str(info.get("name", "")).to_lower()
+	if name.contains("water") or name.contains("river") or name.contains("sea"):
+		return Color(0.18, 0.35, 0.65)
+	if name.contains("mount") or name.contains("rock") or name.contains("cliff"):
+		return Color(0.45, 0.43, 0.42)
+	if name.contains("forest") or name.contains("wood"):
+		return Color(0.15, 0.38, 0.18)
+	if name.contains("sand") or name.contains("road") or name.contains("dirt"):
+		return Color(0.7, 0.62, 0.42)
+	if not bool(info.get("walkable", true)):
+		return Color(0.35, 0.33, 0.33)
+	return Color(0.38, 0.55, 0.28)
+
+func _terrain_texture() -> ImageTexture:
+	var rows: Array = map_data.get("terrain", [])
+	var w := int(map_data.get("width", 0))
+	var h := rows.size()
+	if w <= 0 or h <= 0:
+		return null
+	var img := Image.create(w, h, false, Image.FORMAT_RGB8)
+	for y in h:
+		var row: String = rows[y]
+		for x in min(w, row.length()):
+			img.set_pixel(x, y, _terrain_colour(row[x]))
+	return ImageTexture.create_from_image(img)
+
+var _ground: MeshInstance3D
+
+func _fallback_ground() -> void:
+	if _ground:
+		_ground.queue_free()
+	_ground = MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = map_size
+	_ground.mesh = plane
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.38, 0.55, 0.28)
+	if terrain_tex:
+		m.albedo_texture = terrain_tex
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	_ground.material_override = m
+	_ground.position = Vector3(map_size.x * 0.5, -0.02, map_size.y * 0.5)
+	add_child(_ground)
+
+# ---- fog of war ------------------------------------------------------------------------
+
+const FOG_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+uniform vec4 circles[96];
+uniform int count = 0;
+varying vec3 wp;
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+	float vis = 0.0;
+	for (int i = 0; i < 96; i++) {
+		if (i >= count) break;
+		float d = distance(wp.xz, circles[i].xy);
+		vis = max(vis, 1.0 - smoothstep(circles[i].z - 8.0, circles[i].z, d));
+	}
+	ALBEDO = vec3(0.02, 0.02, 0.06);
+	ALPHA = 0.62 * (1.0 - vis);
+}
+"""
+
+var _fog_mesh: MeshInstance3D
+
+func _build_fog() -> void:
+	if _fog_mesh:
+		_fog_mesh.queue_free()
+	_fog_mesh = MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = map_size
+	_fog_mesh.mesh = plane
+	var sh := Shader.new()
+	sh.code = FOG_SHADER
+	fog_mat = ShaderMaterial.new()
+	fog_mat.shader = sh
+	fog_mat.render_priority = 10
+	_fog_mesh.material_override = fog_mat
+	_fog_mesh.position = Vector3(map_size.x * 0.5, 0.9, map_size.y * 0.5)
+	_fog_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_fog_mesh)
+
+func _update_fog() -> void:
+	var circles := PackedVector4Array()
+	for id in ents:
+		var en = ents[id]
+		if not en.own or not (en.group == "unit" or en.group == "field"):
+			continue
+		if circles.size() >= 96:
+			break
+		circles.append(Vector4(en.target.x, en.target.z, VISION_M, 0))
+	if circles.is_empty():
+		circles.append(Vector4(-1000, -1000, 1, 0))
+	fog_mat.set_shader_parameter("circles", circles)
+	fog_mat.set_shader_parameter("count", circles.size())
+
+# ---- assets ----------------------------------------------------------------------------
+
+func _load_manifest() -> void:
+	var path := repo_root().path_join("assets").path_join("manifest.json")
+	if not FileAccess.file_exists(path):
+		return
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if parsed is Array:
+		for entry in parsed:
+			if entry is Dictionary and entry.has("entity") and entry.has("file"):
+				asset_files[str(entry.entity)] = repo_root().path_join("assets").path_join(str(entry.file)) if not str(entry.file).begins_with("assets/") else repo_root().path_join(str(entry.file))
+
+func _template(entity: String) -> Node3D:
+	if model_cache.has(entity):
+		return model_cache[entity]
+	var node: Node3D = null
+	var file: String = asset_files.get(entity, repo_root().path_join("assets/models/%s.glb" % entity))
+	if FileAccess.file_exists(file):
+		var doc := GLTFDocument.new()
+		var state := GLTFState.new()
+		if doc.append_from_file(file, state) == OK:
+			node = doc.generate_scene(state)
+	model_cache[entity] = node
+	return node
+
+func _make_model(entity: String, color: Color) -> Node3D:
+	var t := _template(entity)
+	if t:
+		return t.duplicate()
+	return _primitive(entity, color)
+
+func _mat(color: Color, emission := 0.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.roughness = 0.8
+	if emission > 0:
+		m.emission_enabled = true
+		m.emission = color
+		m.emission_energy_multiplier = emission
+	return m
+
+func _part(mesh: Mesh, color: Color, pos: Vector3, rot := Vector3.ZERO) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = _mat(color)
+	mi.position = pos
+	mi.rotation_degrees = rot
+	return mi
+
+# Stand-ins used until a real model for the entity exists. Models face -Z.
+func _primitive(entity: String, color: Color) -> Node3D:
+	var root := Node3D.new()
+	match entity:
+		"theban_runner":
+			var c := CapsuleMesh.new(); c.radius = 0.28; c.height = 1.5
+			root.add_child(_part(c, color, Vector3(0, 0.8, 0)))
+			var spear := CylinderMesh.new(); spear.top_radius = 0.02; spear.bottom_radius = 0.03; spear.height = 2.0
+			root.add_child(_part(spear, Color(0.7, 0.6, 0.4), Vector3(0.3, 1.0, -0.2), Vector3(70, 0, 0)))
+		"theban_shieldwall":
+			var c := CapsuleMesh.new(); c.radius = 0.4; c.height = 1.7
+			root.add_child(_part(c, color, Vector3(0, 0.9, 0)))
+			var s := BoxMesh.new(); s.size = Vector3(1.3, 1.6, 0.14)
+			root.add_child(_part(s, Color(0.75, 0.55, 0.2), Vector3(0, 0.9, -0.5)))
+		"theban_brute":
+			var c := CapsuleMesh.new(); c.radius = 0.7; c.height = 2.6
+			root.add_child(_part(c, color, Vector3(0, 1.3, 0)))
+			var club := CylinderMesh.new(); club.top_radius = 0.22; club.bottom_radius = 0.08; club.height = 1.8
+			root.add_child(_part(club, Color(0.4, 0.28, 0.18), Vector3(0.8, 1.6, -0.3), Vector3(30, 0, -25)))
+		"spartan_hero":
+			var c := CapsuleMesh.new(); c.radius = 0.45; c.height = 1.9
+			root.add_child(_part(c, ENEMY_COLOR, Vector3(0, 1.0, 0)))
+			var cape := CylinderMesh.new(); cape.top_radius = 0.3; cape.bottom_radius = 0.7; cape.height = 1.4
+			root.add_child(_part(cape, Color(0.55, 0.05, 0.05), Vector3(0, 0.9, 0.35), Vector3(-10, 0, 0)))
+		"lambda_standard":
+			var pole := CylinderMesh.new(); pole.top_radius = 0.07; pole.bottom_radius = 0.1; pole.height = 4.5
+			root.add_child(_part(pole, Color(0.5, 0.4, 0.3), Vector3(0, 2.25, 0)))
+			var flag := BoxMesh.new(); flag.size = Vector3(1.6, 1.1, 0.05)
+			root.add_child(_part(flag, ENEMY_COLOR, Vector3(0.85, 3.8, 0)))
+		"tooth_field":
+			var disc := CylinderMesh.new(); disc.top_radius = 2.6; disc.bottom_radius = 2.8; disc.height = 0.2
+			root.add_child(_part(disc, Color(0.28, 0.2, 0.15), Vector3(0, 0.1, 0)))
+			for i in 9:
+				var a := TAU * i / 9.0
+				var cone := CylinderMesh.new(); cone.top_radius = 0.0; cone.bottom_radius = 0.28; cone.height = 1.1 + 0.3 * (i % 3)
+				root.add_child(_part(cone, Color(0.9, 0.88, 0.78), Vector3(cos(a) * 1.7, 0.7, sin(a) * 1.7)))
+		"bronze_mine":
+			for i in 5:
+				var rock := BoxMesh.new(); rock.size = Vector3(1.2, 1.0 + 0.3 * (i % 3), 1.1)
+				root.add_child(_part(rock, Color(0.8, 0.55, 0.2), Vector3(cos(i * 1.3) * 0.9, 0.5, sin(i * 1.3) * 0.9), Vector3(0, i * 37, 0)))
+		_:
+			var b := BoxMesh.new()
+			root.add_child(_part(b, color, Vector3(0, 0.5, 0)))
+	return root
+
+# ---- world sync ------------------------------------------------------------------------
+
+func me() -> Dictionary:
+	var m = _world.get("me", {})
+	return m if m is Dictionary else {}
+
+func match_state() -> Dictionary:
+	var m = _world.get("match", {})
+	return m if m is Dictionary else {}
+
+func _on_welcome(w) -> void:
+	if not (w is Dictionary):
+		return
+	my_player = int(w.get("player", my_player))
+	var m := str(w.get("map", ""))
+	if m != "" and m != map_name:
+		_load_map(m)
+
+func _on_world(w) -> void:
+	if not (w is Dictionary):
+		return
+	_world = w
+	var seen := {}
+	for row in w.get("units", []):
+		var id := int(row[0])
+		var kind := int(row[5])
+		var owner := int(row[8])
+		var own := my_player < 0 or owner == my_player
+		var e := _ensure(id, "unit", kind, KIND_ENTITY.get(kind, "theban_runner"), OWN_COLOR if own else Color(0.45, 0.4, 0.5), own)
+		_set_state(e, Vector3(float(row[1]), 0, float(row[2])), float(row[4]), int(row[3]), MAX_HP["unit%d" % kind], int(row[6]))
+		seen[id] = true
+	for row in w.get("buildings", []):
+		var id := int(row[0])
+		var bk := int(row[4])
+		var own := int(row[5]) == 2 and (my_player < 0 or int(row[8]) == my_player)
+		var is_field := bk == 2
+		var e := _ensure(id, "field" if is_field else "standard", bk, "tooth_field" if is_field else "lambda_standard", OWN_COLOR if own else ENEMY_COLOR, own)
+		_set_state(e, Vector3(float(row[1]), 0, float(row[2])), 0.0, int(row[3]), MAX_HP["field" if is_field else "standard"], int(row[7]))
+		e.progress = float(row[6])
+		e.queued = int(row[9])
+		seen[id] = true
+	for row in w.get("heroes", []):
+		var id := int(row[0])
+		var e := _ensure(id, "hero", 0, "spartan_hero", ENEMY_COLOR, false)
+		_set_state(e, Vector3(float(row[1]), float(row[3]), float(row[2])), float(row[4]), int(row[6]), MAX_HP.hero, int(row[7]))
+		e.dead = (int(row[7]) & 8) != 0
+		e.node.visible = not e.dead
+		seen[id] = true
+	for row in w.get("nodes", []):
+		var id := int(row[0])
+		var e := _ensure(id, "node", 0, "bronze_mine", Color(0.8, 0.55, 0.2), false)
+		_set_state(e, Vector3(float(row[1]), 0, float(row[2])), 0.0, 1, 1, 0)
+		seen[id] = true
+	for id in ents.keys():
+		if not seen.has(id):
+			_remove(id)
+	_update_fog()
+
+func _ensure(id: int, group: String, kind: int, entity: String, color: Color, own: bool) -> Dictionary:
+	if ents.has(id):
+		return ents[id]
+	var node := Node3D.new()
+	var model := _make_model(entity, color)
+	node.add_child(model)
+	add_child(node)
+	var ring := MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	var r := 0.9 if group == "unit" else (3.4 if group == "field" else 1.6)
+	if group == "unit":
+		r = float(KIND_RADIUS.get(kind, 0.5)) + 0.45
+	torus.inner_radius = r - 0.1
+	torus.outer_radius = r
+	ring.mesh = torus
+	ring.scale = Vector3(1, 0.1, 1)
+	ring.position.y = 0.06
+	ring.material_override = _mat(Color(0.5, 1, 0.45), 1.5)
+	ring.visible = false
+	node.add_child(ring)
+	var bar := _make_bar(group)
+	node.add_child(bar)
+	var e := {"node": node, "model": model, "ring": ring, "bar": bar, "kind": kind, "group": group, "own": own,
+		"target": Vector3.ZERO, "heading": 0.0, "hp": 0, "max_hp": 1, "first": true, "progress": 0.0, "queued": 0, "dead": false, "radius": r}
+	if group == "unit" or group == "hero":
+		bar.visible = true
+	ents[id] = e
+	return e
+
+func _make_bar(group: String) -> Node3D:
+	var bar := Node3D.new()
+	var h := 3.0
+	match group:
+		"field": h = 3.2
+		"standard": h = 5.2
+		"hero": h = 2.7
+		"unit": h = 2.2
+	bar.position.y = h
+	var back := MeshInstance3D.new()
+	var q := QuadMesh.new(); q.size = Vector2(1.4, 0.16)
+	back.mesh = q
+	var bm := StandardMaterial3D.new()
+	bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bm.albedo_color = Color(0, 0, 0, 0.8)
+	bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	bm.no_depth_test = true
+	back.material_override = bm
+	bar.add_child(back)
+	var fill := MeshInstance3D.new()
+	var q2 := QuadMesh.new(); q2.size = Vector2(1.36, 0.1)
+	fill.mesh = q2
+	var fm := StandardMaterial3D.new()
+	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fm.albedo_color = Color(0.3, 0.9, 0.3)
+	fm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	fm.no_depth_test = true
+	fm.render_priority = 1
+	fill.material_override = fm
+	fill.name = "fill"
+	bar.add_child(fill)
+	bar.set_meta("fill", fill)
+	bar.visible = false
+	return bar
+
+func _set_state(e: Dictionary, pos: Vector3, heading: float, hp: int, max_hp: int, flags: int) -> void:
+	e.target = pos
+	e.heading = heading
+	e.hp = hp
+	e.max_hp = max_hp
+	e.flags = flags
+	if e.first:
+		e.first = false
+		e.node.position = pos
+		e.node.rotation.y = _yaw_for(heading)
+	var frac := clampf(float(hp) / float(max_hp), 0.0, 1.0)
+	var fill: MeshInstance3D = e.bar.get_meta("fill")
+	fill.scale.x = maxf(frac, 0.001)
+	fill.position.x = -0.68 * (1.0 - frac)
+	var mat: StandardMaterial3D = fill.material_override
+	mat.albedo_color = Color(0.3, 0.9, 0.3).lerp(Color(0.95, 0.2, 0.15), 1.0 - frac)
+	e.bar.visible = (e.group in ["unit", "hero"] or e.group == "field" or e.group == "standard") and frac < 0.999 or e.group == "unit"
+	if (flags & 1) != 0:
+		_flash(e)
+
+func _yaw_for(h: float) -> float:
+	# models face -Z; sim heading is atan2(dy, dx) over (x, z)
+	return atan2(-cos(h), -sin(h))
+
+func _flash(e: Dictionary) -> void:
+	var model: Node3D = e.model
+	if model.has_meta("flash") and model.get_meta("flash") > Time.get_ticks_msec():
+		return
+	model.set_meta("flash", Time.get_ticks_msec() + 120)
+	var t := create_tween()
+	model.scale = Vector3.ONE * 1.12
+	t.tween_property(model, "scale", Vector3.ONE, 0.12)
+
+func _remove(id: int) -> void:
+	var e = ents[id]
+	if e.group == "unit" and e.own:
+		_burst(e.node.position, Color(0.8, 0.5, 1.0), 1.4)
+	elif e.group == "standard":
+		_burst(e.node.position, Color(1, 0.4, 0.2), 2.5)
+	e.node.queue_free()
+	ents.erase(id)
+	selected.erase(id)
+	if selected_field == id:
+		selected_field = 0
+
+# ---- events and effects ----------------------------------------------------------------
+
+func _event_xy(ev: Dictionary) -> Vector3:
+	var p = ev.get("pos", null)
+	if p is Array and p.size() >= 2:
+		return Vector3(float(p[0]), 0.8, float(p[1]))
+	return Vector3(float(ev.get("x", 0)), 0.8, float(ev.get("y", 0)))
+
+func _on_event(ev) -> void:
+	if not (ev is Dictionary):
+		return
+	var t := str(ev.get("type", ev.get("t", ""))).to_lower()
+	var p := _event_xy(ev)
+	if t.contains("fire"):
+		_javelin(p, ev)
+	elif t.contains("hit"):
+		_burst(p, Color(1, 0.85, 0.4), 0.7)
+	elif t.contains("kill"):
+		_burst(p, Color(1, 0.4, 0.3), 1.6)
+	elif t.contains("plant") or t.contains("standard"):
+		_burst(p, Color(1, 0.3, 0.2), 3.0)
+	elif t.contains("hero"):
+		_burst(p, Color(1, 0.9, 0.3), 2.5)
+	elif t.contains("sown"):
+		_burst(p, Color(0.8, 0.6, 1.0), 2.0)
+
+func _burst(pos: Vector3, color: Color, size: float) -> void:
+	var mi := MeshInstance3D.new()
+	var s := SphereMesh.new(); s.radius = 0.5; s.height = 1.0
+	mi.mesh = s
+	var m := _mat(color, 2.0)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mi.material_override = m
+	mi.position = pos + Vector3(0, 0.6, 0)
+	mi.scale = Vector3.ONE * 0.2
+	add_child(mi)
+	var t := create_tween()
+	t.set_parallel(true)
+	t.tween_property(mi, "scale", Vector3.ONE * size, 0.35)
+	t.tween_property(m, "albedo_color:a", 0.0, 0.35)
+	t.chain().tween_callback(mi.queue_free)
+
+func _javelin(from: Vector3, ev: Dictionary) -> void:
+	var dir := Vector3(float(ev.get("dx", ev.get("dir_x", 1.0))), 0, float(ev.get("dy", ev.get("dir_y", 0.0))))
+	if dir.length() < 0.01:
+		return
+	dir = dir.normalized()
+	var length := float(ev.get("value", 3000)) / 100.0
+	var mi := MeshInstance3D.new()
+	var b := BoxMesh.new(); b.size = Vector3(0.08, 0.08, length)
+	mi.mesh = b
+	var m := _mat(Color(1, 0.9, 0.6), 3.0)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mi.material_override = m
+	mi.position = from + dir * (length * 0.5)
+	mi.look_at_from_position(mi.position, mi.position + dir, Vector3.UP)
+	add_child(mi)
+	var t := create_tween()
+	t.tween_property(m, "albedo_color:a", 0.0, 0.25)
+	t.tween_callback(mi.queue_free)
+
+# ---- frame update ----------------------------------------------------------------------
+
+func _process(dt: float) -> void:
+	if cam == null:
+		return
+	_pan(dt)
+	_apply_camera()
+	var k := 1.0 - exp(-14.0 * dt)
+	for id in ents:
+		var e = ents[id]
+		var n: Node3D = e.node
+		n.position = n.position.lerp(e.target, k)
+		if e.group == "unit" or e.group == "hero":
+			n.rotation.y = lerp_angle(n.rotation.y, _yaw_for(e.heading), 1.0 - exp(-12.0 * dt))
+		e.ring.visible = selected.has(id) or (e.group == "field" and selected_field == id)
+	if hud and hud.minimap:
+		hud.minimap.view = self
+
+func _pan(dt: float) -> void:
+	# Arrow keys and screen edges pan. A and S are commands (attack-move, stop),
+	# so WASD is not used for the camera; hold Ctrl to pan with WASD anyway.
+	var dir := Vector2.ZERO
+	var ctrl := Input.is_key_pressed(KEY_CTRL)
+	if Input.is_key_pressed(KEY_UP) or (ctrl and Input.is_key_pressed(KEY_W)): dir.y -= 1
+	if Input.is_key_pressed(KEY_DOWN) or (ctrl and Input.is_key_pressed(KEY_S)): dir.y += 1
+	if Input.is_key_pressed(KEY_LEFT) or (ctrl and Input.is_key_pressed(KEY_A)): dir.x -= 1
+	if Input.is_key_pressed(KEY_RIGHT) or (ctrl and Input.is_key_pressed(KEY_D)): dir.x += 1
+	var vp := get_viewport()
+	if vp and DisplayServer.window_is_focused() and not drag_active:
+		var mp := vp.get_mouse_position()
+		var sz := vp.get_visible_rect().size
+		if mp.x >= 0 and mp.y >= 0 and mp.x <= sz.x and mp.y <= sz.y:
+			if mp.x < 6: dir.x -= 1
+			if mp.x > sz.x - 6: dir.x += 1
+			if mp.y < 6: dir.y -= 1
+			if mp.y > sz.y - 6: dir.y += 1
+	if dir != Vector2.ZERO:
+		focus += Vector3(dir.x, 0, dir.y).normalized() * zoom * 0.9 * dt
+		focus.x = clampf(focus.x, 0, map_size.x)
+		focus.z = clampf(focus.z, 0, map_size.y)
+
+func _apply_camera() -> void:
+	var back := Vector3(0, -sin(PITCH), cos(PITCH)) * zoom   # behind and above
+	cam.position = focus + back
+	cam.look_at(focus, Vector3.UP)
+
+func focus_on(world: Vector2) -> void:
+	focus = Vector3(clampf(world.x, 0, map_size.x), 0, clampf(world.y, 0, map_size.y))
+
+# ---- queries used by the HUD ----------------------------------------------------------
+
+func minimap_nodes() -> Array:
+	return _positions("node", false, false)
+
+func minimap_fields() -> Array:
+	return _positions("field", true, true)
+
+func minimap_units(own_only: bool) -> Array:
+	return _positions("unit", own_only, true)
+
+func minimap_enemies() -> Array:
+	var out := _positions("hero", false, false)
+	out.append_array(_positions("standard", false, false))
+	return out
+
+func _positions(group: String, own_only: bool, own_value: bool) -> Array:
+	var out := []
+	for id in ents:
+		var e = ents[id]
+		if e.group == group and (not own_only or e.own == own_value):
+			out.append(Vector2(e.target.x, e.target.z))
+	return out
+
+func camera_footprint() -> PackedVector2Array:
+	var poly := PackedVector2Array()
+	if cam == null:
+		return poly
+	var sz := get_viewport().get_visible_rect().size
+	for c in [Vector2(0, 0), Vector2(sz.x, 0), Vector2(sz.x, sz.y), Vector2(0, sz.y)]:
+		var g = ground_point(c)
+		if g == null:
+			return PackedVector2Array()
+		poly.append(Vector2(clampf(g.x, 0, map_size.x), clampf(g.z, 0, map_size.y)))
+	return poly
+
+func selection_counts() -> Dictionary:
+	var d := {}
+	for id in selected:
+		if ents.has(id):
+			var k: int = ents[id].kind
+			d[k] = d.get(k, 0) + 1
+	return d
+
+func active_field() -> Dictionary:
+	var id := selected_field
+	if id == 0 or not ents.has(id):
+		id = 0
+		for i in ents:
+			if ents[i].group == "field" and ents[i].own:
+				id = i
+				break
+	if id == 0:
+		return {}
+	var e = ents[id]
+	return {"id": id, "queued": e.queued, "progress": e.progress, "hp": e.hp}
+
+# ---- picking and selection --------------------------------------------------------------
+
+func ground_point(screen: Vector2):
+	var from := cam.project_ray_origin(screen)
+	var d := cam.project_ray_normal(screen)
+	if absf(d.y) < 1e-4:
+		return null
+	var t := -from.y / d.y
+	if t < 0:
+		return null
+	return from + d * t
+
+func drag_rect() -> Rect2:
+	return Rect2(drag_from, drag_to - drag_from).abs()
+
+func _own_units() -> Array:
+	var out := []
+	for id in ents:
+		if ents[id].group == "unit" and ents[id].own:
+			out.append(id)
+	return out
+
+func select_all_own() -> void:
+	selected.clear()
+	selected_field = 0
+	for id in _own_units():
+		selected[id] = true
+
+func _pick_at(screen: Vector2) -> int:
+	var g = ground_point(screen)
+	if g == null:
+		return 0
+	var best := 0
+	var best_d := 1e9
+	for id in ents:
+		var e = ents[id]
+		if not e.own or not (e.group == "unit" or e.group == "field"):
+			continue
+		var reach: float = e.radius + (0.6 if e.group == "unit" else 0.0)
+		var d := Vector2(e.node.position.x - g.x, e.node.position.z - g.z).length()
+		if d < reach and d < best_d:
+			best = id
+			best_d = d
+	return best
+
+func _select_box(r: Rect2, additive: bool) -> void:
+	if not additive:
+		selected.clear()
+	var found := false
+	for id in _own_units():
+		var p := cam.unproject_position(ents[id].node.position + Vector3(0, 0.8, 0))
+		if r.has_point(p):
+			selected[id] = true
+			found = true
+	if found:
+		selected_field = 0
+
+func _click_select(screen: Vector2, additive: bool) -> void:
+	var id := _pick_at(screen)
+	if id == 0:
+		if not additive:
+			selected.clear()
+			selected_field = 0
+		return
+	var e = ents[id]
+	if e.group == "field":
+		selected.clear()
+		selected_field = id
+	else:
+		if not additive:
+			selected.clear()
+		selected_field = 0
+		selected[id] = true
+
+func _unhandled_input(ev: InputEvent) -> void:
+	if cam == null:
+		return
+	if ev is InputEventMouseButton:
+		var mb: InputEventMouseButton = ev
+		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
+			zoom = clampf(zoom * 0.9, 18.0, 140.0)
+		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
+			zoom = clampf(zoom * 1.1, 18.0, 140.0)
+		elif mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				drag_active = true
+				drag_from = mb.position
+				drag_to = mb.position
+			elif drag_active:
+				drag_active = false
+				var r := drag_rect()
+				if attack_armed and r.size.length() < 6:
+					issue_at(mb.position, "attack_move")
+					attack_armed = false
+				elif r.size.length() < 6:
+					_click_select(mb.position, mb.shift_pressed)
+				else:
+					_select_box(r, mb.shift_pressed)
+		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
+			if attack_armed:
+				attack_armed = false
+			else:
+				issue_at(mb.position, "move")
+	elif ev is InputEventMouseMotion and drag_active:
+		drag_to = ev.position
+	elif ev is InputEventKey and ev.pressed and not ev.echo and not ev.ctrl_pressed:
+		match ev.keycode:
+			KEY_A: attack_armed = true
+			KEY_S: command("stop", Vector2.ZERO)
+			KEY_F: select_all_own()
+			KEY_ESCAPE:
+				attack_armed = false
+				selected.clear()
+				selected_field = 0
+			KEY_1: sow(1)
+			KEY_2: sow(2)
+			KEY_3: sow(3)
+
+# ---- commands -------------------------------------------------------------------------
+
+func issue_at(screen: Vector2, type: String) -> void:
+	var g = ground_point(screen)
+	if g == null:
+		return
+	command(type, Vector2(g.x, g.z))
+	_burst(Vector3(g.x, 0, g.z), Color(0.5, 1, 0.5) if type == "move" else Color(1, 0.5, 0.3), 0.8)
+
+func command(type: String, target: Vector2) -> void:
+	var ids := []
+	for id in selected:
+		if ents.has(id) and ids.size() < 64:
+			ids.append(id)
+	if ids.is_empty() or net == null:
+		return
+	net.send_command({"t": "cmd", "type": type, "units": ids, "x": target.x, "y": target.y})
+
+func sow(kind: int) -> void:
+	var f := active_field()
+	if f.is_empty() or net == null:
+		return
+	var cost: int = {1: 15, 2: 30, 3: 60}[kind]
+	if int(me().get("bronze", 0)) < cost:
+		hud.toast("Not enough Bronze")
+		return
+	if int(f.queued) >= 5:
+		hud.toast("Queue is full")
+		return
+	net.send_command({"t": "cmd", "type": "sow", "building": f.id, "kind": kind})

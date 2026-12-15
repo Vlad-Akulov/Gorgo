@@ -1,0 +1,95 @@
+#include <cmath>
+
+#include "bridge_json.h"
+#include "test.h"
+
+using namespace gorgo::game;
+using namespace gorgo::game::bridge;
+
+TEST(bridge_world_json_is_valid_json_with_the_right_numbers) {
+    WorldView w;
+    w.tick = 77;
+    UnitState u;
+    u.x_cm = 12345, u.y_cm = -50, u.hp = 30, u.heading = 64, u.kind = 1, u.owner = 1;
+    w.units.push_back({9, u});
+    HeroState h;
+    h.x_cm = 100, h.y_cm = 200, h.z_cm = 50, h.yaw = 16384, h.hp = 100, h.cooldown = 255, h.vx_cms = -300;
+    w.heroes.push_back({3, h});
+    BuildingState b;
+    b.kind = 2, b.queued = 4;
+    w.buildings.push_back({5, b});
+    w.nodes.push_back({6, NodeState{1000, 2000}});
+    PlayerState p;
+    p.bronze = 80, p.kleos = 12;
+    w.me = p;
+    MatchState m;
+    m.sparta_kleos = 7, m.seconds_left = 540, m.kleos_goal = 150;
+    w.match = m;
+
+    std::string err;
+    auto j = Json::parse(world_json(w), &err);
+    CHECK(j.has_value());
+    CHECK(*j->find("t")->as_string() == "world");
+    CHECK_EQ(j->find("tick")->as_int().value(), 77);
+    CHECK_EQ(j->find("me")->find("bronze")->as_int().value(), 80);
+    CHECK_EQ(j->find("match")->find("left")->as_int().value(), 540);
+    const auto& unit = (*j->find("units")->as_array())[0].as_array();
+    CHECK(unit && unit->size() == 9);
+    CHECK_EQ((*unit)[0].as_int().value(), 9);
+    CHECK(std::fabs(*(*unit)[1].as_number() - 123.45) < 1e-6);
+    CHECK(std::fabs(*(*unit)[2].as_number() + 0.5) < 1e-6);
+    CHECK(std::fabs(*(*unit)[4].as_number() - 1.5708) < 1e-3);  // 64/256 of a turn
+    const auto& hero = (*j->find("heroes")->as_array())[0].as_array();
+    CHECK(hero && hero->size() == 12);
+    CHECK(std::fabs(*(*hero)[4].as_number() - 1.5708) < 1e-3);  // 16384/65536 of a turn
+    CHECK_EQ((*hero)[8].as_int().value(), 255);
+    CHECK(std::fabs(*(*hero)[10].as_number() + 3.0) < 1e-6);
+    CHECK_EQ((*(*j->find("buildings")->as_array())[0].as_array())[9].as_int().value(), 4);
+    CHECK_EQ((*j->find("nodes")->as_array())[0].as_array()->size(), size_t(3));
+    // an empty world is still valid
+    CHECK(Json::parse(world_json(WorldView{})).has_value());
+}
+
+TEST(bridge_other_messages_are_valid_json) {
+    Welcome w;
+    w.map = "pro\"to\\0";
+    w.player = 1;
+    auto j = Json::parse(welcome_json(w));
+    CHECK(j && *j->find("map")->as_string() == "pro\"to\\0");
+
+    Event e;
+    e.type = Event::Type::StandardPlanted, e.a = 4, e.pos = {1.5f, 2.5f}, e.dir = {0, 1}, e.value = -3;
+    auto ev = Json::parse(events_json({e, e}));
+    CHECK(ev && ev->find("list")->as_array()->size() == 2);
+    CHECK(*(*ev->find("list")->as_array())[0].find("type")->as_string() == "standard_planted");
+    CHECK_EQ((*ev->find("list")->as_array())[0].find("value")->as_int().value(), -3);
+
+    CHECK(*Json::parse(cmd_result_json(CommandResult::CannotAfford))->find("result")->as_string() == "cannot_afford");
+    auto st = Json::parse(status_json(false, DenyReason::SeatTaken));
+    CHECK(st && st->find("connected")->as_bool() == false && *st->find("denied")->as_string() == "seat_taken");
+    CHECK(Json::parse(status_json(true, std::nullopt))->find("denied")->is_null());
+}
+
+TEST(bridge_parses_input_and_commands_strictly) {
+    auto in = parse_input(*Json::parse(R"({"t":"input","mx":-127,"my":127,"yaw":65535,"pitch":-32767,"b":9})"));
+    CHECK(in && in->move_x == -127 && in->move_y == 127 && in->yaw == 65535 && in->pitch == -32767 && in->buttons == 9);
+    CHECK(!parse_input(*Json::parse(R"({"mx":128,"my":0,"yaw":0,"pitch":0,"b":0})")));
+    CHECK(!parse_input(*Json::parse(R"({"mx":0,"my":0,"yaw":65536,"pitch":0,"b":0})")));
+    CHECK(!parse_input(*Json::parse(R"({"mx":0.5,"my":0,"yaw":0,"pitch":0,"b":0})")));
+    CHECK(!parse_input(*Json::parse(R"({"mx":0})")));
+
+    auto c = parse_command(*Json::parse(R"({"t":"cmd","type":"attack_move","units":[4,5],"x":10.5,"y":20})"));
+    CHECK(c && c->type == Command::Type::AttackMove && c->units.size() == 2 && c->target.x == 10.5f);
+    auto s = parse_command(*Json::parse(R"({"type":"sow","building":7,"kind":3})"));
+    CHECK(s && s->type == Command::Type::Sow && s->building == 7 && s->kind == UnitKind::Brute);
+    CHECK(parse_command(*Json::parse(R"({"type":"stop","units":[1]})")).has_value());
+    CHECK(!parse_command(*Json::parse(R"({"type":"sow","building":7,"kind":4})")));
+    CHECK(!parse_command(*Json::parse(R"({"type":"move","units":[],"x":1,"y":1})")));
+    CHECK(!parse_command(*Json::parse(R"({"type":"move","units":["a"],"x":1,"y":1})")));
+    CHECK(!parse_command(*Json::parse(R"({"type":"move","units":[1],"x":1})")));
+    CHECK(!parse_command(*Json::parse(R"({"type":"fly","units":[1]})")));
+    std::string many = R"({"type":"stop","units":[)";
+    for (int i = 1; i <= 65; ++i) many += (i > 1 ? "," : "") + std::to_string(i);
+    many += "]}";
+    CHECK(!parse_command(*Json::parse(many)));
+}

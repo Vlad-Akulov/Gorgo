@@ -47,9 +47,15 @@ ReplicationWriter::ReplicationWriter(const Schema& schema, const ReplicationWrit
 }
 
 std::optional<EntityId> ReplicationWriter::spawn(uint8_t type, std::span<const uint8_t> initial, uint32_t tag) {
+    if (next_id_ == 0) return std::nullopt;  // ids exhausted
+    return spawn_as(next_id_, type, initial, tag);
+}
+
+std::optional<EntityId> ReplicationWriter::spawn_as(EntityId id, uint8_t type, std::span<const uint8_t> initial, uint32_t tag) {
     if (schema_.size_of(type) == 0 || initial.size() != schema_.size_of(type)) return std::nullopt;
-    if (slot_of_.size() >= config_.max_entities || next_id_ == 0) return std::nullopt;
-    const EntityId id = next_id_++;  // never reused; 0 is never handed out
+    if (slot_of_.size() >= config_.max_entities) return std::nullopt;
+    if (id == 0 || id < next_id_) return std::nullopt;  // never reused; 0 is never handed out
+    next_id_ = id + 1;  // wraps to 0 after the last id, which spawn() treats as exhausted
     uint32_t slot;
     if (!free_slots_.empty()) {
         slot = free_slots_.back();
