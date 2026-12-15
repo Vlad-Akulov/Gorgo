@@ -1,0 +1,132 @@
+{
+ "format": 1,
+ "cosmetic_only": true,
+ "server_must_never_replicate": "Purely visual client-side decoration. No collision, pathing, vision or resource meaning. The server must not load, send, or checksum it.",
+ "seed": 7,
+ "map": "crete_proto",
+ "size_dm": [
+  30720,
+  20480
+ ],
+ "units": {
+  "position": "decimetres from NW corner (x east, y south)",
+  "yaw": "u8, 256 = 360 deg",
+  "scale": "u8, 128 = 1.0"
+ },
+ "record": "u8 kind, u16 x_dm, u16 y_dm, u8 yaw, u8 scale (little endian)",
+ "header": "char[4] GSCT, u16 version, u16 n_kinds, u32 n_records, u32 seed, u32 w_dm, u32 h_dm, u32 0",
+ "records": 99608,
+ "scatter_sha256": "385a8ae06b0318d9dd53a2860b3bf1241896e2f02e4a05f7cbb13bdf09552734",
+ "kinds": [
+  {
+   "id": 0,
+   "name": "olive",
+   "group": "tree",
+   "radius_dm": 30,
+   "scale_range": [
+    100,
+    150
+   ],
+   "count": 4920
+  },
+  {
+   "id": 1,
+   "name": "cypress",
+   "group": "tree",
+   "radius_dm": 16,
+   "scale_range": [
+    110,
+    170
+   ],
+   "count": 4000
+  },
+  {
+   "id": 2,
+   "name": "stone_pine",
+   "group": "tree",
+   "radius_dm": 35,
+   "scale_range": [
+    100,
+    160
+   ],
+   "count": 2616
+  },
+  {
+   "id": 3,
+   "name": "oak",
+   "group": "tree",
+   "radius_dm": 40,
+   "scale_range": [
+    100,
+    150
+   ],
+   "count": 2932
+  },
+  {
+   "id": 4,
+   "name": "maquis_shrub",
+   "group": "shrub",
+   "radius_dm": 18,
+   "scale_range": [
+    90,
+    150
+   ],
+   "count": 8704
+  },
+  {
+   "id": 5,
+   "name": "phrygana",
+   "group": "shrub",
+   "radius_dm": 10,
+   "scale_range": [
+    80,
+    140
+   ],
+   "count": 19644
+  },
+  {
+   "id": 6,
+   "name": "herb_tuft",
+   "group": "tuft",
+   "radius_dm": 5,
+   "scale_range": [
+    80,
+    150
+   ],
+   "count": 43168
+  },
+  {
+   "id": 7,
+   "name": "boulder",
+   "group": "rock",
+   "radius_dm": 15,
+   "scale_range": [
+    70,
+    190
+   ],
+   "count": 2724
+  },
+  {
+   "id": 8,
+   "name": "outcrop",
+   "group": "rock",
+   "radius_dm": 30,
+   "scale_range": [
+    90,
+    170
+   ],
+   "count": 608
+  },
+  {
+   "id": 9,
+   "name": "scree",
+   "group": "rock",
+   "radius_dm": 12,
+   "scale_range": [
+    80,
+    140
+   ],
+   "count": 10292
+  }
+ ]
+}
