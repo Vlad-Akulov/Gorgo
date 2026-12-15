@@ -8,13 +8,19 @@ namespace gorgo::game {
 
 namespace {
 const ItemInfo kItems[] = {
-    {Item::HeroHp, Faction::Sparta, 3, {40, 70, 110}, "Linothorax"},
-    {Item::JavelinDamage, Faction::Sparta, 3, {50, 80, 120}, "Whetted javelin"},
-    {Item::JavelinSpeed, Faction::Sparta, 3, {40, 70, 110}, "Throwing strap"},
-    {Item::ShieldwallDrill, Faction::Thebes, 1, {150, 0, 0}, "Shieldwall drill"},
-    {Item::BruteDrill, Faction::Thebes, 1, {250, 0, 0}, "Brute drill"},
-    {Item::ForcedMarch, Faction::Thebes, 3, {120, 180, 260}, "Forced march"},
-    {Item::BronzePlates, Faction::Thebes, 3, {150, 220, 300}, "Bronze plates"},
+    {Item::HeroHp, Faction::Sparta, 5, {40, 70, 110, 170, 250}, {1, 1, 2, 3, 4}, "Linothorax"},
+    {Item::JavelinDamage, Faction::Sparta, 5, {50, 80, 120, 180, 260}, {1, 1, 2, 3, 4}, "Whetted javelin"},
+    {Item::JavelinSpeed, Faction::Sparta, 5, {40, 70, 110, 170, 250}, {1, 1, 2, 3, 4}, "Throwing strap"},
+    {Item::Armor, Faction::Sparta, 4, {60, 100, 160, 240, 0}, {1, 2, 3, 4, 0}, "Bronze greaves"},
+    {Item::Regen, Faction::Sparta, 3, {70, 120, 190, 0, 0}, {1, 2, 3, 0, 0}, "Healing salve"},
+    {Item::BashPower, Faction::Sparta, 3, {50, 90, 150, 0, 0}, {1, 2, 3, 0, 0}, "Ram shield"},
+    {Item::Spoils, Faction::Sparta, 3, {60, 110, 180, 0, 0}, {2, 3, 4, 0, 0}, "Merchant's eye"},
+    {Item::Respawn, Faction::Sparta, 3, {50, 90, 150, 0, 0}, {1, 2, 3, 0, 0}, "Hearth vow"},
+    {Item::JavelinRange, Faction::Sparta, 3, {50, 90, 150, 0, 0}, {1, 2, 3, 0, 0}, "Long cord"},
+    {Item::ShieldwallDrill, Faction::Thebes, 1, {150, 0, 0, 0, 0}, {1, 0, 0, 0, 0}, "Shieldwall drill"},
+    {Item::BruteDrill, Faction::Thebes, 1, {250, 0, 0, 0, 0}, {1, 0, 0, 0, 0}, "Brute drill"},
+    {Item::ForcedMarch, Faction::Thebes, 3, {120, 180, 260, 0, 0}, {1, 1, 2, 0, 0}, "Forced march"},
+    {Item::BronzePlates, Faction::Thebes, 3, {150, 220, 300, 0, 0}, {1, 1, 2, 0, 0}, "Bronze plates"},
 };
 }  // namespace
 
@@ -51,6 +57,19 @@ float Sim::unit_speed_mult(uint8_t player) const { return 1.0f + 0.01f * float(c
 int Sim::unit_hp_bonus(uint8_t player, UnitKind kind) const {
     return stats_of(kind).hp * config_.trade.unit_hp_pct_per_level * upgrade_level(player, Item::BronzePlates) / 100;
 }
+
+float Sim::javelin_range(uint8_t player) const { return kJavelinBaseRange + config_.trade.range_per_level * float(upgrade_level(player, Item::JavelinRange)); }
+int Sim::armor_pct(uint8_t player) const { return std::min(80, config_.trade.armor_pct_per_level * upgrade_level(player, Item::Armor)); }
+float Sim::regen_per_s(uint8_t player) const { return config_.trade.regen_per_level * float(upgrade_level(player, Item::Regen)); }
+int Sim::bash_damage(uint8_t player) const { return kBashBaseDamage * (100 + config_.trade.bash_pct_per_level * upgrade_level(player, Item::BashPower)) / 100; }
+float Sim::respawn_mult(uint8_t player) const { return float(100 - std::min(80, config_.trade.respawn_cut_pct_per_level * upgrade_level(player, Item::Respawn))) / 100.0f; }
+// Drachma earned by a Spartan, with Merchant's eye applied.
+double Sim::spartan_income(uint8_t player, int base) const { return double(base) * (100 + config_.trade.spoils_pct_per_level * upgrade_level(player, Item::Spoils)) / 100.0; }
+int Sim::standing_pct(uint8_t player) const {
+    if (player >= players_.size()) return 0;
+    return std::min(config_.trade.standing_max_pct, int(players_[player].spent / std::max(1, config_.trade.standing_spend_per_pct)));
+}
+int Sim::item_price(uint8_t player, const ItemInfo& item, int level) const { return std::max(1, item.cost[level] * (100 - standing_pct(player)) / 100); }
 
 bool Sim::shop_open() const { return shop_.exists() && shop_.closed <= 0; }
 
@@ -103,7 +122,7 @@ void Sim::tick_trade(float dt) {
         if (s.progress < t.shrine_capture_s) continue;
         s.progress = 0;
         s.cooldown = t.shrine_cooldown_s;
-        if (taker->owner < players_.size()) players_[taker->owner].drachma += t.shrine_drachma;
+        if (taker->owner < players_.size()) players_[taker->owner].drachma += spartan_income(taker->owner, t.shrine_drachma);
         add_kleos(Faction::Sparta, t.shrine_kleos);
         emit({Event::Type::ShrineTaken, s.id, taker->owner, s.pos, {}, t.shrine_drachma});
     }
@@ -148,10 +167,12 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
     if (level >= item->max_level) return CommandResult::Invalid;
     // A drill is pointless once the build-up is over (everything is unlocked): refuse rather than waste Bronze.
     if ((item->id == Item::ShieldwallDrill || item->id == Item::BruteDrill) && !in_buildup()) return CommandResult::Invalid;
-    const int cost = item->cost[level];
+    if (season() < item->min_season[level]) return CommandResult::Locked;  // this tier is not on sale yet
+    const int cost = item_price(player_index, *item, level);
     double& purse = p.faction == Faction::Sparta ? p.drachma : p.bronze;
     if (purse < cost) return CommandResult::CannotAfford;
     purse -= cost;
+    p.spent += cost;
     shop_.till += cost;
     ++level;
     if (item->id == Item::HeroHp) {  // the extra health arrives at once, not at the next respawn

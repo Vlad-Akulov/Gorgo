@@ -95,8 +95,13 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
         put(s, ",\"me\":{\"bronze\":%u,\"drachma\":%u,\"kleos\":%u,\"faction\":%u,\"standards\":%u,\"hero_alive\":%u,\"respawn_ds\":%u,\"income\":%s,\"pop\":%u,\"pop_cap\":%u", sparta ? 0u : m.bronze,
             sparta ? m.bronze : 0u, m.kleos, m.faction, m.standards, m.hero_alive, m.respawn_ds,
             sparta ? "0" : fnum(double(m.reserved[0] | (m.reserved[1] << 8)) / 10.0).c_str(), sparta ? 0u : unsigned(m.reserved[2]), sparta ? 0u : unsigned(m.reserved[3]));
-        if (sparta) put(s, ",\"hp_lvl\":%u,\"dmg_lvl\":%u,\"spd_lvl\":%u", unsigned(m.reserved[0]), unsigned(m.reserved[1]), unsigned(m.reserved[2]));
-        else put(s, ",\"shield_drill\":%u,\"brute_drill\":%u,\"march_lvl\":%u,\"plates_lvl\":%u", unsigned(m.reserved[4] & 1), unsigned((m.reserved[4] >> 1) & 1), unsigned((m.reserved[4] >> 2) & 3), unsigned((m.reserved[4] >> 4) & 3));
+        if (sparta) {
+            // Levels of the Spartan shop items 1..9 (3 bits each in reserved[0..3]) and the merchants' discount percent.
+            const uint32_t packed = uint32_t(m.reserved[0]) | uint32_t(m.reserved[1]) << 8 | uint32_t(m.reserved[2]) << 16 | uint32_t(m.reserved[3]) << 24;
+            s += ",\"lv\":[";
+            for (int id = 1; id <= 9; ++id) put(s, "%s%u", id > 1 ? "," : "", unsigned((packed >> (3 * (id - 1))) & 7));
+            put(s, "],\"standing\":%u", unsigned(m.reserved[4]));
+        } else put(s, ",\"standing\":%u,\"shield_drill\":%u,\"brute_drill\":%u,\"march_lvl\":%u,\"plates_lvl\":%u", unsigned(m.standards), unsigned(m.reserved[4] & 1), unsigned((m.reserved[4] >> 1) & 1), unsigned((m.reserved[4] >> 2) & 3), unsigned((m.reserved[4] >> 4) & 3));
         s += "}";
     }
     if (w.match) {

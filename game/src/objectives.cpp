@@ -44,7 +44,7 @@ void Sim::init_objectives() {
 
 void Sim::pay_spartan(uint8_t player, int drachma, int kleos) {
     if (player >= players_.size()) return;
-    players_[player].drachma += drachma;
+    players_[player].drachma += spartan_income(player, drachma);
     add_kleos(players_[player].faction, kleos);
 }
 

@@ -13,12 +13,10 @@ constexpr float kHeroSpeed = 12.0f;  // strictly faster than every unit (fastest
 constexpr float kJumpSpeed = 7.5f;
 constexpr float kGravity = 22.0f;
 constexpr float kRespawnSeconds = 5.0f;
-constexpr float kJavelinRange = 45.0f;
 constexpr float kBashPeriod = 2.5f;
 constexpr float kBashTime = 0.18f;
 constexpr float kBashSpeed = 22.0f;
 constexpr float kBashReach = 3.0f;
-constexpr int kBashDamage = 40;
 // Shieldwall counterplay: the shield stops 45% of a javelin from the front, a bash breaks it for a while
 // (full damage and slowed), and a hit in the back does double.
 constexpr int kShieldFrontPercent = 55;
@@ -398,6 +396,12 @@ void Sim::tick_hero(Hero& h, float dt) {
         }
         return;
     }
+    h.since_hurt += dt;
+    if (h.since_hurt >= config_.trade.regen_delay_s && h.hp < hero_max_hp(h.owner)) {
+        h.regen_acc += regen_per_s(h.owner) * dt;
+        const int whole = int(h.regen_acc);
+        if (whole > 0) h.hp = std::min(hero_max_hp(h.owner), h.hp + whole), h.regen_acc -= float(whole);
+    }
 
     // Movement: one queued input per tick (extra ones when a backlog has built up).
     size_t steps = h.inputs.empty() ? 0 : 1;
@@ -452,7 +456,7 @@ void Sim::use_portal(Hero& h) {
 void Sim::fire_javelin(Hero& h) {
     h.javelin_cd = javelin_period(h.owner);
     const Vec2 dir = direction_of(h.yaw);
-    const float wall = map_->ray_distance(h.pos, dir, kJavelinRange);
+    const float wall = map_->ray_distance(h.pos, dir, javelin_range(h.owner));
 
     struct Hit {
         float t = 1e30f;
@@ -506,7 +510,7 @@ void Sim::fire_javelin(Hero& h) {
 
 void Sim::bash_hit(Hero& h) {
     const Vec2 dir = direction_of(h.yaw);
-    bashes_.push_back({h.id, h.pos, dir, kBashReach, kBashDamage});
+    bashes_.push_back({h.id, h.pos, dir, kBashReach, bash_damage(h.owner)});
     for (auto& [id, u] : units_) {
         if (u.hp <= 0) continue;
         const Vec2 v = u.pos - h.pos;
@@ -515,7 +519,7 @@ void Sim::bash_hit(Hero& h) {
         u.pos = map_->move_and_slide(u.pos, dir * kBashKnockback, stats_of(u.kind).radius);
         u.path.clear();
         if (u.kind == UnitKind::Shieldwall) u.shield_broken = kShieldBreakTime;  // rammed: the shield is knocked aside
-        damage_unit(u, kBashDamage, h.owner);  // a shield does not help against being rammed
+        damage_unit(u, bash_damage(h.owner), h.owner);  // a shield does not help against being rammed
     }
 }
 
@@ -548,7 +552,7 @@ void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
         emit({Event::Type::Kill, u.id, attacker_player, u.pos, {}, int(u.kind)});
         if (attacker_player < players_.size() && players_[attacker_player].faction == Faction::Sparta) {
             add_kleos(Faction::Sparta, stats_of(u.kind).kleos);
-            players_[attacker_player].drachma += config_.trade.kill_drachma;
+            players_[attacker_player].drachma += spartan_income(attacker_player, config_.trade.kill_drachma);
         }
     }
 }
@@ -612,15 +616,18 @@ bool Sim::set_hero_speed_pct(uint32_t hero_id, int pct) {
     return true;
 }
 
-void Sim::damage_hero(Hero& h, int amount, int kleos_pct) {
+void Sim::damage_hero(Hero& h, int amount, int kleos_pct, bool armored) {
     if (!h.alive || h.shield > 0) return;
+    if (armored && amount > 0) amount = std::max(1, amount * (100 - armor_pct(h.owner)) / 100);
+    h.since_hurt = 0;
+    h.regen_acc = 0;
     h.hp -= amount;
     h.hurt = 0.2f;
     emit({Event::Type::Hit, h.id, 255, h.pos, {}, amount});
     if (h.hp <= 0) {
         h.alive = false;
         h.hp = 0;
-        h.respawn_in = std::min(12.0f, kRespawnSeconds + 1.5f * float(h.deaths));  // slower each time
+        h.respawn_in = std::min(12.0f, kRespawnSeconds + 1.5f * float(h.deaths)) * respawn_mult(h.owner);  // slower each time
         h.vel = {};
         h.dash_left = 0;
         add_kleos(Faction::Thebes, std::max(kKleosHeroKillMin, kKleosHeroKill - kKleosHeroKillStep * h.deaths) * std::clamp(kleos_pct, 0, 100) / 100);
@@ -837,7 +844,7 @@ void Sim::tick_buildings(float dt) {
             b.kleos_in = kTowerPeriod;
             emit({Event::Type::Fire, b.id, b.owner, b.pos, normalized(target->pos - b.pos), int(best * 100.0f)});
             const bool early = in_buildup() || config_.match_seconds - seconds_left_ < kTowerEarlySeconds;
-            damage_hero(*target, early ? kTowerDamageEarly : kTowerDamage, 100);
+            damage_hero(*target, early ? kTowerDamageEarly : kTowerDamage, 100, false);  // bronze bolts punch through armor
             continue;
         }
         if (b.build_left > 0) {

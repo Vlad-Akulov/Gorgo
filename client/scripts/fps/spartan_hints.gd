@@ -24,15 +24,10 @@ var _carrying := false
 var _shop_valid := false
 var _shop_t := Vector3.ZERO
 var _shop_dist := 1e9
-var _shop_text := ""       # the buy list, shown while near an open shop
+var _shop_text := ""       # the catalogue lines, shown while near an open shop
 var _money: Label
+var _shop_panel: Label
 
-# Shop items (ids and prices match game/src/trade.cpp; guesses to tune there).
-const SHOP_ITEMS := [
-	{"id": 1, "key": KEY_1, "name": "Hero HP +20", "lvl": "hp_lvl", "cost": [40, 70, 110]},
-	{"id": 2, "key": KEY_2, "name": "Javelin damage +6", "lvl": "dmg_lvl", "cost": [50, 80, 120]},
-	{"id": 3, "key": KEY_3, "name": "Javelin speed +8%", "lvl": "spd_lvl", "cost": [40, 70, 110]},
-]
 const SHOP_REACH := 8.0
 const SHRINE_RADIUS := 5.0
 const BEAST_COL := Color(1.0, 0.45, 0.35)
@@ -45,7 +40,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var k := event as InputEventKey
 	if k == null or not k.pressed or k.echo or not _shop_valid or _shop_dist > SHOP_REACH:
 		return
-	for it in SHOP_ITEMS:
+	for it in ShopItems.SPARTAN:
 		if k.keycode == it.key:
 			Net.send_command({"t": "cmd", "type": "buy", "item": it.id})
 			return
@@ -69,8 +64,16 @@ func _ready() -> void:
 	_objective = Label.new()
 	_objective.add_theme_font_size_override("font_size", 14)
 	_objective.add_theme_color_override("font_color", Color(0.95, 0.95, 1))
-	_objective.text = "OBJECTIVE\n- Take the green shrines: stand 6 s (+30 drachma, +3 Kleos)\n- Spend drachma at the pink shop (keys 1 2 3)\n- Slay beasts for drachma, fetch the cyan relic to the shop,\n  step on the numbered stones in order 1 2 3\n- Strip Theban mines: stand beside one 4 s (+3 Kleos)\n- Plant Standards (E): +1 Kleos / 5 s each\n- Esc: controls and help"
+	_objective.text = "OBJECTIVE\n- Take the green shrines: stand 6 s (+30 drachma, +3 Kleos)\n- Spend drachma at the pink shop (keys 1-9, the more you spend the cheaper)\n- Slay beasts for drachma, fetch the cyan relic to the shop,\n  step on the numbered stones in order 1 2 3\n- Strip Theban mines: stand beside one 4 s (+3 Kleos)\n- Plant Standards (E): +1 Kleos / 5 s each\n- Esc: controls and help"
 	panel.add_child(_objective)
+	_shop_panel = Label.new()
+	_shop_panel.position = Vector2(14, 230)
+	_shop_panel.add_theme_font_size_override("font_size", 15)
+	_shop_panel.add_theme_color_override("font_color", Color(1.0, 0.85, 0.95))
+	_shop_panel.add_theme_color_override("font_outline_color", Color.BLACK)
+	_shop_panel.add_theme_constant_override("outline_size", 5)
+	_shop_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_shop_panel)
 	_money = Label.new()
 	_money.position = Vector2(24, 596)
 	_money.add_theme_font_size_override("font_size", 20)
@@ -99,6 +102,9 @@ func _process(_dt: float) -> void:
 	_mine_valid = false
 	_standards.clear()
 	_shrines.clear()
+	_shop_text = ""
+	_shop_panel.text = ""
+	_shop_panel.position = Vector2(get_viewport_rect().size.x - 520.0, 330)
 	_objs.clear()
 	_carrying = false
 	_shop_valid = false
@@ -175,11 +181,11 @@ func _process(_dt: float) -> void:
 		if not bool(shop.get("open", true)):
 			prompt = "The shop is closed (looted)"
 		else:
-			var parts: Array = []
-			for it in SHOP_ITEMS:
-				var lv := int(me.get(it.lvl, 0))
-				parts.append("%s %s" % [char(it.key), (it.name + "  " + str(it.cost[lv]) if lv < 3 else it.name + "  MAX")])
-			prompt = "SHOP   " + "   |   ".join(parts)
+			prompt = "THE CORINTHIAN EXCHANGE   (keys 1-9 buy)   standing %d%% off" % int(me.get("standing", 0))
+			var lv: Array = me.get("lv", [])
+			for it in ShopItems.SPARTAN:
+				var level := int(lv[it.id - 1]) if lv.size() >= it.id else 0
+				_shop_text += "\n" + ShopItems.spartan_line(it, level, int(me.get("standing", 0)), season, int(me.get("drachma", 0)))
 			if season >= 4:
 				prompt += "\nL: loot the till (%d)" % int(shop.get("till", 0))
 	elif near_shrine != null:
@@ -201,6 +207,7 @@ func _process(_dt: float) -> void:
 	elif best != null:
 		prompt = "Follow the gold arrow to a Theban mine and stand beside it"
 	_prompt.text = prompt
+	_shop_panel.text = _shop_text
 	queue_redraw()
 
 func _draw() -> void:

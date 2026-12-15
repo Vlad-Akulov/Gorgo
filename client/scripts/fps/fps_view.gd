@@ -639,8 +639,16 @@ func _set_target(e: Dictionary, pos: Vector3, heading: float, hp: int, rotate: b
 	bar.rotation.y = -node.rotation.y
 
 
+var _town: Node3D  # the merchants' trading post at the shop spot
+
+
 ## Beasts, the relic and the riddle stones: [id, kind, x, y, progress, aux0, aux1] (docs/prototype.md).
 func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
+	var shop = w.get("shop", null)
+	if shop is Dictionary and _town == null:
+		_town = MerchantTown.new()
+		add_child(_town)
+		_town.position = Vector3(float(shop.get("x", 0)), 0, float(shop.get("y", 0)))
 	for o in w.get("objectives", []):
 		var id := int(o[0])
 		var kind := int(o[1])

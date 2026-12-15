@@ -61,10 +61,10 @@ func _initialize() -> void:
 		print("e2e: never reached the shop"); quit(1); return
 	net.send_command({"t": "cmd", "type": "buy", "item": 1})
 	t0 = Time.get_ticks_msec()
-	while int(net.world["me"].get("hp_lvl", 0)) < 1:
+	while int((net.world["me"].get("lv", [0]) as Array)[0]) < 1:
 		await process_frame
 		if Time.get_ticks_msec() - t0 > 5000:
-			print("e2e: buy did not raise hp_lvl; drachma ", net.world["me"].get("drachma"), " (shrine paid ", money, ")"); quit(1); return
+			print("e2e: buy did not raise the hero hp level; drachma ", net.world["me"].get("drachma"), " (shrine paid ", money, ")"); quit(1); return
 	print("e2e: bought hero hp, drachma now ", net.world["me"]["drachma"])
 	var scene: PackedScene = load("res://scenes/fps/fps_view.tscn") if ResourceLoader.exists("res://scenes/fps/fps_view.tscn") else null
 	if scene != null:
