@@ -1,0 +1,67 @@
+# Godot bridge protocol
+
+`gorgo_client_bridge` is a normal game client (UDP, the game protocol) that the Godot front end talks to over **loopback UDP with JSON text datagrams**. Godot never speaks the game protocol itself.
+
+```
+gorgo_server --map maps/proto0.json --port 7000
+gorgo_client_bridge --server 127.0.0.1:7000 --faction sparta --listen-port 7101 --godot-port 7102 [--name NAME]
+```
+
+- Godot sends to `127.0.0.1:<listen-port>` (default 7101) and receives on `127.0.0.1:<godot-port>` (default 7102; Godot must bind it).
+- The bridge only accepts datagrams from `127.0.0.1`. One JSON object per datagram, UTF-8, under 60,000 bytes. Unknown or malformed messages are ignored.
+- Units: metres and radians. Positions are from the map's top-left corner, as in the sim: yaw 0 faces +x, positive yaw turns toward +y.
+- If the match ends the server disconnects everyone and restarts; the bridge reconnects by itself and sends a new `welcome`.
+
+## Godot -> bridge
+
+Input, every frame. The bridge repeats the last input every 16 ms if none arrives.
+
+```json
+{"t":"input","mx":-127..127,"my":-127..127,"yaw":0..65535,"pitch":-32767..32767,"b":0..255}
+```
+`mx` strafe (+ right), `my` forward, `yaw` 65536 steps per turn, `pitch` -32767..32767 = -90..+90 degrees. `b` bits: 1 fire, 2 jump, 4 bash, 8 plant. Out-of-range values: the whole message is dropped.
+
+Commands (Theban player):
+```json
+{"t":"cmd","type":"move|attack_move","units":[ids],"x":metres,"y":metres}
+{"t":"cmd","type":"stop","units":[ids]}
+{"t":"cmd","type":"sow","building":id,"kind":1}
+```
+`units`: 1 to 64 entity ids. `kind`: 1 runner, 2 shieldwall, 3 brute. Every command is answered by a `cmd_result`.
+
+## Bridge -> Godot
+
+`welcome` (on join):
+`{"t":"welcome","player":0,"faction":1,"map":"proto0","tick_hz":60,"kleos_goal":150,"match_seconds":600}`. `faction`: 1 Sparta, 2 Thebes. Load the terrain from `maps/<map>.json`.
+
+`world` (up to ~60 per second, when a new snapshot arrived):
+```json
+{"t":"world","tick":n,
+ "me":{"bronze","kleos","faction","standards","hero_alive","respawn_ds"},
+ "match":{"sparta","thebes","left","phase","winner","goal"},
+ "units":[[id,x,y,hp,heading_rad,kind,flags,order,owner]],
+ "heroes":[[id,x,y,z,yaw_rad,pitch_rad,hp,flags,cooldown,owner,vx,vy]],
+ "buildings":[[id,x,y,hp,kind,faction,progress,flags,owner,queued]],
+ "nodes":[[id,x,y]]}
+```
+- `me` is private to you. `bronze` only means something for Thebes; `respawn_ds` is tenths of a second.
+- `match`: kleos of each side, seconds `left`, `phase` 0 waiting / 1 running / 2 over, `winner` 0 none (draw) / 1 Sparta / 2 Thebes.
+- Unit `kind`: 1 runner, 2 shieldwall, 3 brute. `order`: 0 idle, 1 move, 2 attack-move, 3 attacking.
+- Building `kind`: 1 Standard, 2 tooth field. `progress`: percent of the unit being sown. `queued`: units waiting.
+- `flags` bits: 1 hurt (flash), 2 attacking, 4 moving, 8 dead (hero waiting to respawn), 16 airborne (hero).
+- Hero `cooldown`: 0 ready, 255 just fired. `x,y,z` metres, `vx,vy` m/s.
+- The world is what the server shows *you*: the Theban only sees what is within fog range; the Spartan sees units near their hero. An entity that is missing was not removed, it may just be out of sight until the next message that contains it - treat a `world` message as the complete current picture.
+
+`events` (cosmetic ones may be lost; they are batched):
+```json
+{"t":"events","list":[{"type":"fire","a":heroId,"b":player,"x":m,"y":m,"dx":dirx,"dy":diry,"value":cm_travelled}]}
+```
+`type`: `fire` (value = distance in cm), `hit` (a = victim id, value = damage), `kill` (a = victim id, b = killer player, value = unit kind, or 100+building kind), `standard_planted`, `standard_lost`, `hero_died`, `hero_respawned`, `unit_sown` (value = kind), `match_over` (value = winning faction, 0 draw).
+
+`cmd_result`: `{"t":"cmd_result","result":"ok|not_allowed|invalid|cannot_afford|queue_full|match_not_running"}`
+
+`status`, on change and once a second: `{"t":"status","connected":true,"denied":null}`. `denied` is `"seat_taken"` when that faction already has a human (join a different faction) or `"bad_request"`.
+
+## Try it without Godot
+
+`game/tools/smoke.sh <build-dir>` starts a server and a bridge and runs a python script that plays the part of Godot (joins as Sparta, walks forward, checks the hero moved). CI runs it.

@@ -60,6 +60,7 @@ const UnitStats& stats_of(UnitKind kind) { return kStats[size_t(kind)]; }
 
 Sim::Sim(std::shared_ptr<const GameMap> map, const SimConfig& config) : map_(std::move(map)), config_(config) {
     seconds_left_ = config_.match_seconds;
+    match_entity_ = new_id();
     const Vec2 sparta = map_->start("sparta"), thebes = map_->start("thebes");
     for (const Feature* f : map_->features_of("bronze_mine")) {
         Node n;
@@ -79,6 +80,7 @@ uint8_t Sim::add_player(Faction faction, const std::string& name, bool bot) {
     p.name = name;
     p.bot = bot;
     p.bronze = config_.start_bronze;
+    p.entity = new_id();
     players_.push_back(p);
     Player& player = players_.back();
     const Vec2 start = map_->start(to_string(faction));

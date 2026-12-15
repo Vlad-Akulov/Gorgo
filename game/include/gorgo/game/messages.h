@@ -1,0 +1,68 @@
+// What the game says over the network layer, and how it is encoded.
+//
+// Channels (both ends use the same list):
+//   0  Reliable             Join/Welcome, RTS commands and their replies, key events.
+//   1  UnreliableSequenced  Hero input going up (last 3 repeated); cosmetic events going down.
+//   2  UnreliableSequenced  Snapshots going down; snapshot acks going up.
+//
+// Decoders never trust the bytes: they return nullopt for anything malformed.
+#pragma once
+
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string>
+#include <vector>
+
+#include "gorgo/game/sim.h"
+#include "gorgo/net/connection.h"
+
+namespace gorgo::game {
+
+inline constexpr uint32_t kProtocolId = 0x474F5247;  // "GORG"
+inline constexpr size_t kChannelReliable = 0, kChannelInput = 1, kChannelSnapshot = 2;
+std::vector<net::ChannelConfig> game_channels();
+
+enum class UpMessage : uint8_t { Join = 1, Command = 2, Input = 3 };
+enum class DownMessage : uint8_t { Welcome = 1, CommandReply = 2, Events = 3, Denied = 4 };
+
+struct Join {
+    Faction faction = Faction::Sparta;
+    std::string name;  // at most 24 bytes
+};
+
+struct Welcome {
+    uint8_t player = 0;
+    Faction faction = Faction::None;
+    uint16_t tick_hz = 60;
+    uint16_t kleos_goal = 0;
+    uint16_t match_seconds = 0;
+    std::string map;  // name of maps/<name>.json
+};
+
+enum class DenyReason : uint8_t { SeatTaken = 1, BadRequest = 2 };
+
+// The most hero inputs one message carries (the newest, plus repeats for loss).
+inline constexpr size_t kInputRepeats = 3;
+inline constexpr size_t kMaxEventsPerMessage = 40;
+
+std::vector<uint8_t> encode(const Join& m);
+std::vector<uint8_t> encode_command(const Command& c);
+std::vector<uint8_t> encode_inputs(std::span<const HeroInput> newest_last);
+std::vector<uint8_t> encode(const Welcome& m);
+std::vector<uint8_t> encode_command_reply(CommandResult r);
+std::vector<uint8_t> encode_denied(DenyReason r);
+std::vector<uint8_t> encode_events(std::span<const Event> events);
+
+// First byte of any message, or nullopt if empty.
+std::optional<uint8_t> message_kind(std::span<const uint8_t> m);
+
+std::optional<Join> decode_join(std::span<const uint8_t> m);
+std::optional<Command> decode_command(std::span<const uint8_t> m);
+std::optional<std::vector<HeroInput>> decode_inputs(std::span<const uint8_t> m);
+std::optional<Welcome> decode_welcome(std::span<const uint8_t> m);
+std::optional<CommandResult> decode_command_reply(std::span<const uint8_t> m);
+std::optional<DenyReason> decode_denied(std::span<const uint8_t> m);
+std::optional<std::vector<Event>> decode_events(std::span<const uint8_t> m);
+
+}  // namespace gorgo::game

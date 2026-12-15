@@ -155,6 +155,7 @@ struct Player {
     bool bot = false;
     double bronze = 0;
     uint32_t hero = 0;  // Spartan players
+    uint32_t entity = 0;  // id of the player's private state entity
     int standards = 0;
 };
 
@@ -196,6 +197,7 @@ public:
     Faction winner() const { return winner_; }
     float seconds_left() const { return seconds_left_; }
     uint64_t tick_count() const { return tick_count_; }
+    uint32_t match_entity() const { return match_entity_; }
     double dt() const { return 1.0 / config_.tick_hz; }
 
     // Whether any entity with this id exists, and where.
@@ -203,6 +205,7 @@ public:
 
 private:
     uint32_t new_id() { return next_id_++; }
+    uint32_t match_entity_ = 0;
     Hero* hero_of(uint8_t player);
     void spawn_hero(Player& p);
     void tick_hero(Hero& h, float dt);

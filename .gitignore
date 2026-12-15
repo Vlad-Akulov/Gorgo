@@ -3,3 +3,8 @@ build*/
 .vscode/
 .idea/
 *.user
+
+# Godot
+client/.godot/
+client/**/*.uid
+*.import

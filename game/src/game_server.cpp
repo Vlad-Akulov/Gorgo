@@ -1,0 +1,382 @@
+#include "gorgo/game/game_server.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace gorgo::game {
+
+namespace {
+net::ServerConfig make_net_config(const GameServerConfig& c) {
+    net::ServerConfig n;
+    n.protocol_id = kProtocolId;
+    n.max_clients = c.max_clients;
+    n.secret = c.secret;
+    n.connection.channels = game_channels();
+    n.send_rate = 60.0;
+    return n;
+}
+constexpr double kThebanSnapshotHz = 20.0;
+}  // namespace
+
+GameServer::GameServer(net::Transport& transport, std::shared_ptr<const GameMap> map, const GameServerConfig& config)
+    : transport_(transport), map_(std::move(map)), config_(config), schema_(make_schema()), server_(transport, make_net_config(config)) {
+    peers_.resize(config_.max_clients);
+    reset_match();
+}
+
+size_t GameServer::humans() const {
+    size_t n = 0;
+    for (const Seat& s : seats_) n += s.human();
+    return n;
+}
+
+void GameServer::reset_match() {
+    // A new world. Anyone still connected is disconnected: they reconnect and are
+    // welcomed into the new match, which keeps old and new snapshots apart.
+    for (uint16_t c = 0; c < peers_.size(); ++c)
+        if (peers_[c].connected) server_.disconnect(c);
+    sim_ = std::make_unique<Sim>(map_, config_.sim);
+    writer_ = std::make_unique<net::ReplicationWriter>(schema_);
+    seats_.clear();
+    seats_.resize(2);
+    sim_->add_player(Faction::Sparta, "Sparta", true);
+    sim_->add_player(Faction::Thebes, "Thebes", true);
+    for (Peer& p : peers_) p = Peer{};
+    live_.clear();
+    previous_live_.clear();
+    over_since_ = empty_since_ = -1;
+    tick_clock_ = -1;
+    ++matches_started_;
+}
+
+void GameServer::update(double now) {
+    now_ = now;
+    server_.update(now);
+    handle_net_events();
+    for (uint16_t c = 0; c < peers_.size(); ++c) {
+        if (!peers_[c].connected) continue;
+        handle_messages(c);
+        if (peers_[c].player == kNone && now - peers_[c].connected_at > config_.join_timeout) server_.disconnect(c);
+    }
+
+    if (tick_clock_ < 0) tick_clock_ = now;
+    const double dt = sim_->dt();
+    int steps = 0;
+    while (now - tick_clock_ >= dt) {
+        tick_clock_ += dt;
+        if (++steps > 5) {  // we fell behind: drop the backlog rather than chase it
+            tick_clock_ = now;
+            break;
+        }
+        step();
+    }
+
+    if (sim_->phase() == kPhaseOver) {
+        if (over_since_ < 0) over_since_ = now;
+        if (now - over_since_ >= config_.result_screen_seconds) reset_match();
+    }
+    if (humans() == 0 && sim_->phase() != kPhaseWaiting) {
+        if (empty_since_ < 0) empty_since_ = now;
+        if (now - empty_since_ > 15.0) reset_match();  // nobody is watching: start fresh
+    } else {
+        empty_since_ = -1;
+    }
+}
+
+void GameServer::handle_net_events() {
+    net::NetEvent e;
+    while (server_.poll_event(e)) {
+        if (e.client >= peers_.size()) continue;
+        if (e.type == net::NetEvent::Type::Connected) {
+            peers_[e.client] = Peer{};
+            peers_[e.client].connected = true;
+            peers_[e.client].connected_at = now_;
+        } else {
+            drop_client(e.client);
+        }
+    }
+}
+
+void GameServer::drop_client(uint16_t client) {
+    Peer& p = peers_[client];
+    if (p.player != kNone) {
+        seats_[p.player].client = 0xFFFF;
+        sim_->set_bot(p.player, config_.bots_fill_seats);
+        writer_->remove_client(client);
+    }
+    p = Peer{};
+}
+
+void GameServer::on_join(uint16_t client, const Join& j) {
+    Peer& peer = peers_[client];
+    if (peer.player != kNone) return;  // already seated
+    for (uint8_t i = 0; i < seats_.size(); ++i) {
+        const Player* pl = sim_->player(i);
+        if (pl->faction != j.faction || seats_[i].human()) continue;
+        seats_[i].client = client;
+        peer.player = i;
+        sim_->set_bot(i, false);
+        writer_->add_client(client);
+        Welcome w;
+        w.player = i;
+        w.faction = j.faction;
+        w.tick_hz = uint16_t(config_.sim.tick_hz);
+        w.kleos_goal = uint16_t(config_.sim.kleos_goal);
+        w.match_seconds = uint16_t(config_.sim.match_seconds);
+        w.map = config_.map_name;
+        server_.send(client, kChannelReliable, encode(w));
+        server_.set_send_rate(client, j.faction == Faction::Sparta ? 60.0 : 30.0);
+        if (sim_->phase() == kPhaseWaiting) sim_->begin_match();
+        return;
+    }
+    server_.send(client, kChannelReliable, encode_denied(DenyReason::SeatTaken));
+}
+
+void GameServer::handle_messages(uint16_t client) {
+    std::vector<uint8_t> m;
+    Peer& peer = peers_[client];
+    // Reliable: join and commands. A flood is bounded by the net layer; we also cap per call.
+    for (int n = 0; n < 64 && server_.receive(client, kChannelReliable, m); ++n) {
+        const auto kind = message_kind(m);
+        if (!kind) continue;
+        if (*kind == uint8_t(UpMessage::Join)) {
+            if (auto j = decode_join(m)) on_join(client, *j);
+            else server_.send(client, kChannelReliable, encode_denied(DenyReason::BadRequest));
+        } else if (*kind == uint8_t(UpMessage::Command) && peer.player != kNone) {
+            if (auto c = decode_command(m)) server_.send(client, kChannelReliable, encode_command_reply(sim_->command(peer.player, *c)));
+        }
+    }
+    for (int n = 0; n < 16 && server_.receive(client, kChannelInput, m); ++n) {
+        if (peer.player == kNone) continue;
+        auto inputs = decode_inputs(m);
+        if (!inputs) continue;
+        // Each message repeats recent inputs; apply the newest one we have not applied.
+        for (const HeroInput& in : *inputs) {
+            if (peer.have_input && int32_t(in.seq - peer.last_input) <= 0) continue;
+            peer.have_input = true;
+            peer.last_input = in.seq;
+            sim_->set_hero_input(peer.player, in);
+        }
+    }
+    for (int n = 0; n < 16 && server_.receive(client, kChannelSnapshot, m); ++n)
+        if (peer.player != kNone) writer_->on_ack(client, m);
+}
+
+void GameServer::step() {
+    if (sim_->phase() == kPhaseRunning)
+        for (uint8_t i = 0; i < seats_.size(); ++i)
+            if (!seats_[i].human() && sim_->player(i)->bot) seats_[i].bot.think(*sim_, i);
+    sim_->tick();
+    for (Event& e : sim_->take_events()) tick_events_.push_back(e);
+    publish();
+    send_snapshots();
+    send_events();
+}
+
+void GameServer::upsert(uint32_t id, uint8_t type, const uint8_t* state, size_t size, Vec2 pos, uint8_t owner, Faction f) {
+    const uint32_t tag = uint32_t(vis_.size());
+    vis_.push_back({type, pos, owner, f});
+    live_.push_back(id);
+    Pending p;
+    p.id = id, p.type = type, p.tag = tag;
+    p.state.assign(state, state + size);
+    pending_.push_back(std::move(p));
+}
+
+void GameServer::flush_pending() {
+    // New entities must be created in increasing id order (ids are never reused,
+    // and spawn_as refuses to go backwards), so apply everything sorted by id.
+    std::sort(pending_.begin(), pending_.end(), [](const Pending& a, const Pending& b) { return a.id < b.id; });
+    for (const Pending& p : pending_) {
+        if (!writer_->info(p.id)) {
+            writer_->spawn_as(p.id, p.type, p.state, p.tag);
+        } else {
+            auto dst = writer_->state(p.id);
+            std::copy(p.state.begin(), p.state.end(), dst.begin());
+            writer_->set_tag(p.id, p.tag);
+        }
+    }
+    pending_.clear();
+}
+
+void GameServer::publish() {
+    vis_.clear();
+    previous_live_.swap(live_);
+    live_.clear();
+    uint8_t buf[net::kMaxEntityStateSize];
+    std::span<uint8_t> out(buf, net::kMaxEntityStateSize);
+
+    for (const auto& [id, u] : sim_->units()) {
+        UnitState s;
+        s.x_cm = to_cm(u.pos.x), s.y_cm = to_cm(u.pos.y);
+        s.hp = uint16_t(std::max(0, u.hp));
+        s.heading = uint8_t(int(std::lround((u.heading < 0 ? u.heading + 6.2831853f : u.heading) * (255.0f / 6.2831853f))) & 0xFF);
+        s.kind = uint8_t(u.kind);
+        s.faction = uint8_t(Faction::Thebes);
+        s.flags = (u.hurt > 0 ? kFlagHurt : 0) | (u.moving ? kFlagMoving : 0) | (u.order == Unit::Order::Attack && u.cooldown > 0 ? kFlagAttacking : 0);
+        s.order = uint8_t(u.order);
+        s.owner = u.owner;
+        s.pack(out);
+        upsert(id, kTypeUnit, buf, kUnitStateSize, u.pos, u.owner, Faction::Thebes);
+    }
+    for (const auto& [id, h] : sim_->heroes()) {
+        HeroState s;
+        s.x_cm = to_cm(h.pos.x), s.y_cm = to_cm(h.pos.y);
+        s.z_cm = int16_t(std::clamp(to_cm(h.z), -32000, 32000));
+        s.yaw = uint16_t(int(std::lround(h.yaw * (65536.0f / 6.2831853f))) & 0xFFFF);
+        s.pitch = int16_t(std::clamp(int(h.pitch * (32767.0f / 1.5707963f)), -32767, 32767));
+        s.hp = uint16_t(std::max(0, h.hp));
+        s.rage = uint8_t(std::clamp(h.rage, 0, 255));
+        s.flags = (h.hurt > 0 ? kFlagHurt : 0) | (h.alive ? 0 : kFlagDead) | (h.z > 0.05f ? kFlagAirborne : 0) | (length(h.vel) > 0.5f ? kFlagMoving : 0);
+        s.cooldown = uint8_t(std::clamp(int(h.javelin_cd / 0.55f * 255.0f), 0, 255));
+        s.owner = h.owner;
+        s.vx_cms = int16_t(std::clamp(to_cm(h.vel.x), -32000, 32000));
+        s.vy_cms = int16_t(std::clamp(to_cm(h.vel.y), -32000, 32000));
+        s.pack(out);
+        upsert(id, kTypeHero, buf, kHeroStateSize, h.pos, h.owner, Faction::Sparta);
+    }
+    for (const auto& [id, b] : sim_->buildings()) {
+        BuildingState s;
+        s.x_cm = to_cm(b.pos.x), s.y_cm = to_cm(b.pos.y);
+        s.hp = uint16_t(std::max(0, b.hp));
+        s.kind = uint8_t(b.kind);
+        s.faction = uint8_t(b.faction);
+        if (b.kind == BuildingKind::ToothField && !b.queue.empty()) {
+            const float total = stats_of(b.queue.front()).sow_time;
+            s.progress = uint8_t(std::clamp(int((1.0f - std::max(0.0f, b.sow_left) / total) * 100.0f), 0, 100));
+        }
+        s.flags = b.hurt > 0 ? kFlagHurt : 0;
+        s.owner = b.owner;
+        s.queued = uint8_t(std::min<size_t>(b.queue.size(), 255));
+        s.pack(out);
+        upsert(id, kTypeBuilding, buf, kBuildingStateSize, b.pos, b.owner, b.faction);
+    }
+    for (const auto& [id, n] : sim_->nodes()) {
+        NodeState s;
+        s.x_cm = to_cm(n.pos.x), s.y_cm = to_cm(n.pos.y);
+        s.pack(out);
+        upsert(id, kTypeNode, buf, kNodeStateSize, n.pos, 0, Faction::None);
+    }
+    for (uint8_t i = 0; i < seats_.size(); ++i) {
+        const Player* p = sim_->player(i);
+        PlayerState s;
+        s.bronze = uint32_t(std::max(0.0, p->bronze));
+        s.kleos = uint16_t(std::clamp(sim_->kleos(p->faction), 0, 65535));
+        s.faction = uint8_t(p->faction);
+        s.seat = i;
+        s.standards = uint8_t(p->standards);
+        if (p->faction == Faction::Sparta) {
+            auto h = sim_->heroes().find(p->hero);
+            if (h != sim_->heroes().end()) {
+                s.hero_alive = h->second.alive;
+                s.respawn_ds = uint8_t(std::clamp(int(h->second.respawn_in * 10.0f), 0, 255));
+            }
+        }
+        s.pack(out);
+        upsert(p->entity, kTypePlayer, buf, kPlayerStateSize, {}, i, p->faction);
+    }
+    {
+        MatchState s;
+        s.sparta_kleos = uint16_t(std::clamp(sim_->kleos(Faction::Sparta), 0, 65535));
+        s.thebes_kleos = uint16_t(std::clamp(sim_->kleos(Faction::Thebes), 0, 65535));
+        s.seconds_left = uint16_t(std::clamp(int(std::ceil(sim_->seconds_left())), 0, 65535));
+        s.phase = sim_->phase();
+        s.winner = uint8_t(sim_->winner());
+        s.kleos_goal = uint16_t(sim_->config().kleos_goal);
+        s.pack(out);
+        upsert(sim_->match_entity(), kTypeMatch, buf, kMatchStateSize, {}, 0, Faction::None);
+    }
+
+    flush_pending();
+
+    // Anything that was there last tick and is not now is gone.
+    std::sort(live_.begin(), live_.end());
+    std::sort(previous_live_.begin(), previous_live_.end());
+    std::vector<uint32_t> gone;
+    std::set_difference(previous_live_.begin(), previous_live_.end(), live_.begin(), live_.end(), std::back_inserter(gone));
+    for (uint32_t id : gone) writer_->destroy(id);
+}
+
+bool GameServer::interested(uint16_t client, const net::EntityInfo& e) const {
+    const Peer& peer = peers_[client];
+    if (peer.player == kNone || e.tag >= vis_.size()) return false;
+    const Vis& v = vis_[e.tag];
+    if (v.type == kTypeMatch || v.type == kTypeNode) return true;
+    if (v.type == kTypePlayer) return v.owner == peer.player;
+    const Faction mine = sim_->player(peer.player)->faction;
+
+    if (mine == Faction::Sparta) {
+        if (v.type == kTypeBuilding || v.type == kTypeHero) return true;
+        // units: near our hero, or near one of our Standards
+        const float r2 = config_.spartan_view_m * config_.spartan_view_m;
+        const Player* me = sim_->player(peer.player);
+        auto h = sim_->heroes().find(me->hero);
+        if (h != sim_->heroes().end()) {
+            const Vec2 d = v.pos - h->second.pos;
+            if (d.x * d.x + d.y * d.y <= r2) return true;
+        }
+        for (const auto& [id, b] : sim_->buildings())
+            if (b.kind == BuildingKind::Standard && b.owner == peer.player && distance(b.pos, v.pos) <= 45.0f) return true;
+        return false;
+    }
+
+    // Thebes: own things always; everything else only inside the fog radius of something of ours.
+    if ((v.type == kTypeUnit || v.type == kTypeBuilding) && v.faction == Faction::Thebes) return true;
+    const float r = config_.theban_view_m;
+    for (const Vis& o : vis_) {
+        if ((o.type != kTypeUnit && o.type != kTypeBuilding) || o.faction != Faction::Thebes) continue;
+        const Vec2 d = v.pos - o.pos;
+        if (d.x * d.x + d.y * d.y <= r * r) return true;
+    }
+    return false;
+}
+
+void GameServer::send_snapshots() {
+    const uint64_t t = sim_->tick_count();
+    const uint64_t theban_every = std::max<uint64_t>(1, uint64_t(std::lround(config_.sim.tick_hz / kThebanSnapshotHz)));
+    for (uint16_t c = 0; c < peers_.size(); ++c) {
+        const Peer& peer = peers_[c];
+        if (peer.player == kNone) continue;
+        if (sim_->player(peer.player)->faction == Faction::Thebes && (t + c) % theban_every != 0) continue;
+        auto snap = writer_->build_snapshot(c, uint32_t(t), [this](uint16_t client, const net::EntityInfo& e) { return interested(client, e); });
+        if (!snap.empty()) server_.send(c, kChannelSnapshot, snap);
+    }
+}
+
+void GameServer::send_events() {
+    if (tick_events_.empty()) return;
+    for (uint16_t c = 0; c < peers_.size(); ++c) {
+        const Peer& peer = peers_[c];
+        if (peer.player == kNone) continue;
+        const Faction mine = sim_->player(peer.player)->faction;
+        std::vector<Event> reliable, cosmetic;
+        for (const Event& e : tick_events_) {
+            const bool important = e.type != Event::Type::Fire && e.type != Event::Type::Hit;
+            if (important) {
+                reliable.push_back(e);
+                continue;
+            }
+            // cosmetic: only what this player could see
+            bool near = false;
+            if (mine == Faction::Sparta) {
+                for (const auto& [id, h] : sim_->heroes())
+                    if (h.owner == peer.player && distance(h.pos, e.pos) <= config_.spartan_view_m) near = true;
+            } else {
+                for (const Vis& o : vis_)
+                    if (o.faction == Faction::Thebes && distance(o.pos, e.pos) <= config_.theban_view_m) { near = true; break; }
+            }
+            if (near) cosmetic.push_back(e);
+        }
+        if (!reliable.empty()) {
+            if (reliable.size() > kMaxEventsPerMessage) reliable.resize(kMaxEventsPerMessage);
+            server_.send(c, kChannelReliable, encode_events(reliable));
+        }
+        if (!cosmetic.empty()) {
+            if (cosmetic.size() > kMaxEventsPerMessage) cosmetic.resize(kMaxEventsPerMessage);
+            server_.send(c, kChannelInput, encode_events(cosmetic));
+        }
+    }
+    tick_events_.clear();
+}
+
+}  // namespace gorgo::game
