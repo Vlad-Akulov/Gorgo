@@ -64,7 +64,9 @@ struct Report {
 Report g_report;
 bool g_extreme = false;  // --extreme: huge-coordinate intruders use the full int32 range
 
+#if defined(__GNUC__)
 std::string fmt(const char* f, ...) __attribute__((format(printf, 1, 2)));
+#endif
 std::string fmt(const char* f, ...) {
     char buf[512];
     va_list ap;
