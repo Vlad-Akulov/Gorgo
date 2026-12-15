@@ -8,8 +8,9 @@ extends Node3D
 ## Rotation about the feet would sink one side into the ground, so the pivot is lifted until the lowest
 ## corner of the model's bounding box sits at y >= 0 (the body never clips the terrain).
 
-enum State { IDLE, WALK, CHASE, ATTACK, STAGGER, DEAD }
-const GAITS := ["biped", "quadruped", "serpent", "winged", "hover", "stationary", "multi_headed", "swimmer"]
+enum State { IDLE, WALK, CHASE, ATTACK, STAGGER, DEAD, MARCH, RUN }   # MARCH/RUN used by UnitAnim
+const GAITS := ["biped", "quadruped", "serpent", "winged", "hover", "stationary", "multi_headed", "swimmer",
+		"rowed_boat", "wheeled", "siege"]   # last three: UnitAnim only (monsters ignore them)
 
 const STRIKE_S := 0.12      ## time of the forward surge
 const RECOIL_S := 0.35      ## return to rest after the surge
@@ -103,9 +104,9 @@ func tick(delta: float) -> void:
 		_t += delta
 		var w_target := 0.0
 		var c_target := 0.0
-		if state == State.WALK or state == State.CHASE:
+		if state == State.WALK or state == State.CHASE or state == State.MARCH or state == State.RUN:
 			w_target = 1.0
-			c_target = 1.0 if state == State.CHASE else 0.0
+			c_target = 1.0 if (state == State.CHASE or state == State.RUN) else 0.0
 		var k := minf(delta * 5.0, 1.0)
 		_walk_amt += (w_target - _walk_amt) * k
 		_chase_amt += (c_target - _chase_amt) * k

@@ -5,8 +5,8 @@ extends Node3D
 ## CLI (after --): --map=<path to proto0.json or map.json>  --shot=<out.png> (then quits)  --labyrinth (start in the Labyrinth view)
 
 const MAPS := {
-	KEY_1: "../../maps/proto0.json",
-	KEY_2: "../../maps/crete_proto/map.json",
+	KEY_1: "../maps/proto0.json",
+	KEY_2: "../maps/crete_proto/map.json",
 }
 
 var data: MapData
