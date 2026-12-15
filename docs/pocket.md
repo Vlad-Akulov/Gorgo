@@ -144,3 +144,9 @@ float k = pocket->intruder_speed_pct() / 100.f;   // apply to players with `insi
 - No unit abilities beyond move, attack and overwatch.
 - Intruders hitting Argo units is the server's job through `damage_unit`.
 - Which sites on the map spawn missions, and when.
+
+**Playtest at 30-damage intruders.** `playtest_pocket --shot-damage 30` matches the real javelin. Sprint, cover-hug and swarm
+still wipe the Argo 96-100% there, and raising unit hp to 250 with 55% cover barely moves it (sprint 100% -> 97%). The harness
+intruders never die, so camp and swarm cannot be won by any Argo; sprint and cover-hug numbers are the only usable signal, and
+only huge unit hp (800+) changes them. Defaults left as they are **(guess: the harness, not the rules, is the limit; make the
+harness intruders killable before tuning further)**.

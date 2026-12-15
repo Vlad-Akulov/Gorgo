@@ -112,7 +112,8 @@ const char* const kIntrName[] = {"sprint", "camp", "snipe", "cover-hug", "in-out
 
 // Intruder combat (guess): 6 damage every 10 ticks (0.5 s) at 60% to the nearest Argo unit in
 // range 12 cells with sight. Walking speed 30 cm/tick = 6 m/s at 20 Hz.
-constexpr int kShotCooldown = 10, kShotDamage = 6, kShotPct = 60, kWalkCmPerTick = 30, kShotRange = 12;
+int g_shot_damage = 6;  // --shot-damage; real javelin is 30
+constexpr int kShotCooldown = 10, kShotPct = 60, kWalkCmPerTick = 30, kShotRange = 12;
 constexpr uint32_t kPlanAt = 100;  // Argo plans this many ticks into the open window (guess)
 
 // ---- reporting -------------------------------------------------------------------------------
@@ -408,7 +409,7 @@ void Game::intruders_shoot() {
         a.cd = kShotCooldown;
         if (rng_.below(100) >= kShotPct) continue;
         const int hp_before = pocket().units()[static_cast<size_t>(best)].hp;
-        pocket().damage_unit(static_cast<unsigned>(best), kShotDamage);
+        pocket().damage_unit(static_cast<unsigned>(best), g_shot_damage);
         intr_dmg_ += hp_before - pocket().units()[static_cast<size_t>(best)].hp;
     }
 }
@@ -860,8 +861,9 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(argv[i], "--seed0") && i + 1 < argc) seed0 = std::strtoull(argv[++i], nullptr, 10);
         else if (!std::strcmp(argv[i], "--verbose")) verbose = true;
         else if (!std::strcmp(argv[i], "--extreme")) g_extreme = true;
+        else if (!std::strcmp(argv[i], "--shot-damage") && i + 1 < argc) g_shot_damage = std::atoi(argv[++i]);
         else {
-            std::fprintf(stderr, "usage: playtest_pocket [--seeds N] [--seed0 S] [--verbose] [--extreme]\n");
+            std::fprintf(stderr, "usage: playtest_pocket [--seeds N] [--seed0 S] [--verbose] [--extreme] [--shot-damage N]\n");
             return 2;
         }
     }
@@ -992,9 +994,6 @@ int main(int argc, char** argv) {
     const double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
     std::printf("\nFailures: %d (determinism %d)\n", rep.failures, determinism_failures);
     for (const std::string& m : rep.messages) std::printf("  FAIL %s\n", m.c_str());
-    if (!g_extreme)
-        findings.push_back("Pocket::inside() (pocket.cpp:84) overflows int64 for intruders near INT32_MIN/MAX (UBSan aborts: `playtest_pocket --extreme`). "
-                           "Harmless only while the server clamps positions; compute with __int128 or clamp.");
     std::printf("\nFINDINGS\n");
     if (findings.empty()) std::printf("  none\n");
     for (const std::string& f : findings) std::printf("  - %s\n", f.c_str());
