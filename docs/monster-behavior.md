@@ -88,3 +88,28 @@ Typical ranges (see the checker table for the current data):
 General rules: keep `return > chase` ratio irrelevant but `return > patrol` mandatory (use ~1.5-2x patrol so the monster
 rejoins its schedule quickly); `reaggro` about 60% of `aggro` to stop ping-pong at the boundary; `tether` about 1.2-2x
 `leash`; `melee_m` about model radius + 0.5-1.5 m (reach), `attack.range_m` for melee at or just above `melee_m`.
+
+## Server loader (`world/wander/behavior.h`)
+
+- `load_behavior_dir(dir, map<string, MonsterBehavior>&, &err)` reads every `monsters_*.json` in `dir` with a strict built-in
+  JSON parser (no trailing garbage/commas, duplicate keys rejected, depth limit 64). Metres/seconds become integers via
+  `to_hundredths` (round half away from zero; same as `to_cm` in `check_behavior.py` except exact .5 ties, which Python rounds
+  to even and no data value hits). Non-anchored entries must pass `valid(AggroConfig, Route)`; the first problem is returned in
+  `err` as `file: entity: message`. Only the JSON-to-integer step uses floating point; `MonsterBehavior` is all integers
+  (speeds cm/s, radii cm, attack windup/cooldown and pause in hundredths of a second).
+- `plan_spawns(map.json, behaviors, seed, SpawnPlan&, &err)` returns a `SpawnPlan`:
+  - `spawns`: map monsters with a `route` -> `RouteConfig` (waypoints m -> cm, speed = `speed_mps.patrol`, `tick_hz` 20,
+    pause = `pause_s * 20` ticks; a `[min,max]` pause becomes seeded `pause_per_waypoint`), `AggroConfig`, validated `Route`,
+    per-monster `seed` (`splitmix64(seed ^ splitmix64(agent_id * golden)`) and `start_index` (`Route::start_index(seed)` for
+    `"seeded"`, or the literal index, found by deterministically re-deriving the seed). `agent_id` = 1 + index in `monsters[]`.
+  - `zones`: anchored behaviours (patrol 0) with a `position`: `ZoneSpec{pos, radius_cm = aggro radius}`.
+  - `labyrinth`: monsters on the `labyrinth` layer/home (the minotaur), `LabyrinthSpec` with `labyrinth = true`.
+  - `lairs`: position-only monsters whose behaviour is mobile (patrol > 0, no `route`): `LairSpec{pos, wander_radius_cm =
+    tether radius, seed}`. The monster lives at the lair and wanders within its tether radius of it (e.g. chimaera, sea serpents,
+    giant crab on troy_proto). Seed derived like routed spawns.
+- Behaviour lookup: each map monster's `behavior` field names its entry in `assets/behavior` directly; there is no
+  species/id guessing.
+- Errors (return false, never crash): unreadable/malformed files, a monster with a missing/non-string `behavior` field or one
+  naming a nonexistent entry (message has the monster id and behaviour name), a mobile behaviour with neither route nor position,
+  an anchored/lair monster without a valid position, an anchored behaviour with a route, open routes, bad waypoints/start_index, and anything `Route::make`/`valid` rejects.
+- Tests: `world/wander/behavior_tests.cpp` (ctest `behavior_tests`) runs against the real assets and `maps/crete_proto/map.json` and `maps/troy_proto/map.json`.

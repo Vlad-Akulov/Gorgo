@@ -7,7 +7,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(GORGO_WANDER_SANITIZE "Build with ASan + UBSan" ON)
 
-add_library(gorgo_wander STATIC wander.cpp)
+add_library(gorgo_wander STATIC wander.cpp behavior.cpp)
 # Only the header-only byte_stream is used; nothing is linked.
 target_include_directories(gorgo_wander PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}
                                                ${CMAKE_CURRENT_SOURCE_DIR}/../../net/include)
@@ -20,8 +20,14 @@ endif()
 add_executable(wander_tests wander_tests.cpp)
 target_link_libraries(wander_tests PRIVATE gorgo_wander)
 
+add_executable(behavior_tests behavior_tests.cpp)
+target_link_libraries(behavior_tests PRIVATE gorgo_wander)
+# Repo root = two levels above this directory; tests read the real assets and map.
+get_filename_component(GORGO_REPO_ROOT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
+target_compile_definitions(behavior_tests PRIVATE GORGO_REPO_ROOT="${GORGO_REPO_ROOT_DIR}")
+
 if(GORGO_WANDER_SANITIZE AND NOT MSVC)
-  foreach(t gorgo_wander wander_tests)
+  foreach(t gorgo_wander wander_tests behavior_tests)
     target_compile_options(${t} PRIVATE -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
     target_link_options(${t} PRIVATE -fsanitize=address,undefined)
   endforeach()
@@ -29,3 +35,4 @@ endif()
 
 enable_testing()
 add_test(NAME wander_tests COMMAND wander_tests)
+add_test(NAME behavior_tests COMMAND behavior_tests)
