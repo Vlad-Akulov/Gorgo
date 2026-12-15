@@ -78,6 +78,16 @@ float dot(Vec2 a, Vec2 b) { return a.x * b.x + a.y * b.y; }
 
 }  // namespace
 
+HeroStep hero_step_in(const GameMap& surface, const GameMap* maze, HeroBody& b, const HeroInput& in, float dt) {
+    if (maze && in_maze(b.pos)) {
+        b.pos.x -= kMazeWorldX;
+        const HeroStep r = hero_step(*maze, b, in, dt);
+        b.pos.x += kMazeWorldX;
+        return r;
+    }
+    return hero_step(surface, b, in, dt);
+}
+
 HeroStep hero_step(const GameMap& map, HeroBody& b, const HeroInput& in, float dt) {
     HeroStep out;
     b.bash_cd = std::max(0.0f, b.bash_cd - dt);
@@ -362,7 +372,7 @@ void Sim::tick_hero(Hero& h, float dt) {
         h.inputs.pop_front();
         h.applied_seq = h.input.seq;
         HeroBody body{h.pos, h.z, h.vz, h.dash_left, h.bash_cd};
-        const HeroStep r = hero_step(*map_, body, with_speed(h.input, h.speed_pct), dt);
+        const HeroStep r = hero_step_in(*map_, maze_.get(), body, with_speed(h.input, h.speed_pct), dt);
         h.pos = body.pos, h.z = body.z, h.vz = body.vz, h.dash_left = body.dash_left, h.bash_cd = body.bash_cd;
         h.vel = r.vel;
         bash |= r.bash_started;
@@ -377,8 +387,30 @@ void Sim::tick_hero(Hero& h, float dt) {
     if ((in.buttons & kBtnFire) && h.javelin_cd <= 0) fire_javelin(h);
     if (bash) bash_hit(h);
     const bool plant_down = (in.buttons & kBtnPlant) != 0;
-    if (plant_down && !h.plant_was_down) plant_standard(h);
+    if (plant_down && !h.plant_was_down && !in_maze(h.pos)) plant_standard(h);
     h.plant_was_down = plant_down;
+    const bool use_down = (in.buttons & kBtnUse) != 0;
+    if (use_down && !h.use_was_down) use_portal(h);
+    h.use_was_down = use_down;
+}
+
+void Sim::set_maze(std::shared_ptr<const GameMap> maze, std::vector<MazePortal> portals) {
+    maze_ = std::move(maze);
+    portals_ = std::move(portals);
+}
+
+// Voluntary: only on a press, only within reach of a portal. Entering lands on the Labyrinth's entrance cell, leaving
+// on the surface spot of the portal. Either way the hero's dash and velocity stop; its health and cooldowns stay.
+void Sim::use_portal(Hero& h) {
+    if (!maze_) return;
+    const bool inside = in_maze(h.pos);
+    for (const MazePortal& p : portals_) {
+        if (distance(h.pos, inside ? p.inside : p.surface) > kPortalReachM) continue;
+        h.pos = inside ? p.surface : p.inside;
+        h.vel = {};
+        h.dash_left = 0;
+        return;
+    }
 }
 
 void Sim::fire_javelin(Hero& h) {

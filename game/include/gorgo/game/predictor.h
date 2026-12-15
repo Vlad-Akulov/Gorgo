@@ -48,6 +48,9 @@ public:
 
     HeroPredictor(std::shared_ptr<const GameMap> map, double tick_hz);
 
+    // The Labyrinth's map (local coordinates), so a hero inside it is predicted against the maze's walls.
+    void set_maze(std::shared_ptr<const GameMap> maze) { maze_ = std::move(maze); }
+
     // Stamps `input` with the next sequence number and applies it to the
     // predicted hero. Returns the stamped input, to be sent to the server.
     HeroInput step(HeroInput input);
@@ -71,7 +74,7 @@ private:
         HeroInput input;
     };
 
-    std::shared_ptr<const GameMap> map_;
+    std::shared_ptr<const GameMap> map_, maze_;
     float dt_;
     HeroBody body_;
     Vec2 offset_;

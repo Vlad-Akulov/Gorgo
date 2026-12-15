@@ -16,6 +16,7 @@ const BTN_FIRE := 1
 const BTN_JUMP := 2
 const BTN_BASH := 4
 const BTN_PLANT := 8
+const BTN_USE := 16  # F: enter or leave the Labyrinth at a gate (needs the server's --maze)
 
 # event types, as numbered by the server
 const EV_FIRE := 0
@@ -443,6 +444,7 @@ func _read_input() -> Dictionary:
 		if Input.is_key_pressed(KEY_SPACE): b |= BTN_JUMP
 		if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or Input.is_key_pressed(KEY_SHIFT): b |= BTN_BASH
 		if Input.is_key_pressed(KEY_E): b |= BTN_PLANT
+		if Input.is_key_pressed(KEY_F): b |= BTN_USE
 	return {"mx": mx, "my": my, "b": b}
 
 

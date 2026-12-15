@@ -250,6 +250,33 @@ if (r.hit) apply_damage(*r.hit);                  // r.hit is the intruder id
 - On the shaft shortcut or a gate teleport the intruder's local position is
   the shaft or door cell centre; nothing else is needed.
 
+## Entering the Labyrinth (the enterable layer)
+
+The person asked (2026-12-15) for a Minotaur maze you can walk into, **voluntarily**, as a second layer under the map.
+`gorgo_server --maze` (or `GameServerConfig::maze`) turns it on. Code: `game/src/maze_host.cpp` (tile map, Minotaur),
+`game/src/maze_server.cpp` (hooks), `Sim::use_portal` / `set_maze`, `game/tests/test_maze.cpp`.
+
+- **Entering and leaving is a choice.** Stand within 3.5 m of a portal and press Use (bit 16 of the input buttons,
+  F in the Godot client). Nothing pulls a hero in, and holding the key does not bounce it back out. The same press at an
+  entrance cell inside leads back to that portal's surface spot. A later god power that throws a hero or an area of units
+  in would call the same teleport **(not built)**.
+- **Entrances.** Gate N, gate S, then each open shaft of the season (NW, NE, SE, SW), as in the fair layout, so the walking
+  distances stay fair. Surface spots come from `GameServerConfig::maze_gates`; empty spreads them 16 m around the chokepoint
+  **(guess: placement belongs to the map; `sites.json` can carry it)**.
+- **Geometry.** A 83 x 83 tile map, 2 m tiles: cell (x, y) is tile (2x+1, 2y+1), open passages are floor, corridors 2 m
+  wide, a cell is 4 m, centre at (4x+3, 4y+3) m. Heroes inside use that map's walls and the same bash and jump code.
+- **Where a hero is inside.** Its world position is shifted by +4096 m in x (`kMazeWorldX`), so surface distance checks,
+  fog and javelin rays never meet it, and `hero_step_in` picks the map from the position. Clients call
+  `GameClient::set_maze(build_maze_map(fair::generate(Welcome::seed, season)))` so prediction holds inside the walls.
+- **The Minotaur** runs at 20 Hz on the heroes inside (loud while one throws or bashes). A catch kills the hero (it respawns on
+  the surface; Thebes earns no Kleos: `kleos_pct 0`, guess) and the Minotaur gets stronger (nav.h levels). It is replicated
+  as a `kTypeMonster` entity with `MonsterState::kind` 3, mode = `nav.h` Mode, in the shifted frame. Season is 0 for now
+  (`maze_season`); the match seed drives the layout, so every match has a new maze.
+- **Reward.** The first time each hero steps into the 5x5 chamber it earns the Spartans 30 Kleos (`maze_chamber_kleos`,
+  guess). Surface Thebes units and the pocket never see the maze.
+- **Not here yet:** a Godot scene for the maze (the kit exists, `placement list` below), a HUD hint for the gate prompt,
+  the Argo/Thebes view of it, loot, and the god power.
+
 ## Not done
 
 - Godot scene that consumes the placement list; colliders for the kit.

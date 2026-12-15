@@ -55,6 +55,8 @@ public:
     // The map, for predicting the local hero. Without it the hero is shown where the
     // server last said it was. Can be called any time; takes effect from the next snapshot.
     void set_map(std::shared_ptr<const GameMap> map);
+    // The Labyrinth layer's map (maze_layer.h builds it from the match seed in the Welcome), so prediction holds inside it.
+    void set_maze(std::shared_ptr<const GameMap> maze);
 
     // Hero input: call whenever it changes, or every frame. It is the held input; the client
     // samples it at the tick rate (60 Hz), stamps each sample with a sequence number, predicts
@@ -98,7 +100,7 @@ private:
     bool have_input_ = false;
     double next_input_tick_ = 0, last_update_ = 0;
     std::unique_ptr<HeroPredictor> predictor_;
-    std::shared_ptr<const GameMap> map_;
+    std::shared_ptr<const GameMap> map_, maze_;
     uint32_t input_seq_ = 0;
     std::vector<Event> events_;
     std::vector<CommandResult> results_;

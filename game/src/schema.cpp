@@ -126,7 +126,7 @@ std::optional<MonsterState> MonsterState::unpack(std::span<const uint8_t> in) {
     MonsterState s;
     s.x_cm = get_i32(r); s.y_cm = get_i32(r);
     s.heading = r.u16(); s.id = r.u16(); s.mode = r.u8(); s.flags = r.u8(); s.kind = r.u8(); s.reserved = r.u8();
-    if (s.mode > 2 || s.kind > 2 || (s.flags & ~3u) != 0) return std::nullopt;
+    if (s.kind > 3 || s.mode > (s.kind == 3 ? 3 : 2) || (s.flags & ~3u) != 0) return std::nullopt;  // kind 3 is the Labyrinth Minotaur (modes 0..3)
     return r.ok() ? std::optional<MonsterState>(s) : std::nullopt;
 }
 
