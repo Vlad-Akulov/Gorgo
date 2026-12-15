@@ -185,6 +185,9 @@ def main(paths):
         m = json.load(open(p))
         if "terrain" in m:
             check_proto0(m)
+        elif m.get("id", "").startswith("troy"):
+            import check_troy
+            check_troy.check_troy(m, os.path.dirname(p), check)
         elif "layers" in m:
             check_crete(m, os.path.dirname(p))
         else:

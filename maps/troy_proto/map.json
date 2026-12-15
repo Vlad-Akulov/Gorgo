@@ -1,0 +1,1337 @@
+{
+ "format": 1,
+ "id": "troy_proto",
+ "name": "Plain of Troy (prototype)",
+ "seed": 67,
+ "symmetry": "none",
+ "size_tiles": [
+  192,
+  128
+ ],
+ "tile_m": 16,
+ "size_m": [
+  3072,
+  2048
+ ],
+ "axes": "x east, y south, metres from north-west corner; height in metres",
+ "layers": {
+  "terrain": {
+   "file": "terrain.bin",
+   "bytes_per_tile": 1,
+   "sha256": "d38ec74a7d5fa3a617f4070e0299e458e2bb68202dbb041275f351612e52a5e8"
+  },
+  "height": {
+   "file": "height.bin",
+   "bytes_per_tile": 1,
+   "sha256": "2ab4dfdee9c2161fd1dd14b53bc4b002654a453c2f3d567fcf9e206a2bd6182b"
+  },
+  "region": {
+   "file": "region.bin",
+   "bytes_per_tile": 1,
+   "sha256": "9630543ef06693b0599198124680b34aa0116c20c3c290aae34426413bc4d34f"
+  }
+ },
+ "overlay": {
+  "file": "overlay.bin",
+  "bytes_per_tile": 1,
+  "sha256": "5b38bd5d6da12e39d61647c43fcbaefaf7b225d3ce798a006b73480f26a61731",
+  "values": {
+   "0": "none",
+   "1": "river",
+   "2": "road",
+   "3": "ford",
+   "4": "cliff or wall"
+  }
+ },
+ "terrain_types": [
+  {
+   "id": 0,
+   "name": "deep_sea",
+   "walkable": false,
+   "buildable": false,
+   "sailable": true
+  },
+  {
+   "id": 1,
+   "name": "shallow_sea",
+   "walkable": false,
+   "buildable": false,
+   "sailable": true
+  },
+  {
+   "id": 2,
+   "name": "beach",
+   "walkable": true,
+   "buildable": true,
+   "sailable": false
+  },
+  {
+   "id": 3,
+   "name": "plain",
+   "walkable": true,
+   "buildable": true,
+   "sailable": false
+  },
+  {
+   "id": 4,
+   "name": "forest",
+   "walkable": true,
+   "buildable": true,
+   "sailable": false
+  },
+  {
+   "id": 5,
+   "name": "hill",
+   "walkable": true,
+   "buildable": false,
+   "sailable": false
+  },
+  {
+   "id": 6,
+   "name": "mountain",
+   "walkable": true,
+   "buildable": false,
+   "sailable": false
+  }
+ ],
+ "factions": [
+  "sparta",
+  "thebes",
+  "athens",
+  "argo"
+ ],
+ "goods": [
+  "grain",
+  "bronze",
+  "silver",
+  "favor"
+ ],
+ "regions": [
+  {
+   "id": "troy",
+   "index": 0,
+   "name": "Troy (Ilion)",
+   "kind": "siege_city",
+   "center": [
+    1832.0,
+    984.0
+   ],
+   "tiles": 1629,
+   "coastal": false,
+   "neighbors": [
+    "dardania",
+    "ida",
+    "scamander_flats",
+    "thymbra",
+    "zeleia"
+   ],
+   "goods": {
+    "grain": 2,
+    "bronze": 2,
+    "silver": 1,
+    "favor": 4
+   },
+   "note": "Walled neutral city on its hill. Whoever holds it when the walls fall takes the prize."
+  },
+  {
+   "id": "achaean_camp",
+   "index": 1,
+   "name": "Achaean Beachhead",
+   "kind": "beachhead",
+   "center": [
+    712.0,
+    856.0
+   ],
+   "tiles": 259,
+   "coastal": true,
+   "neighbors": [
+    "home_athens",
+    "lyrnessus",
+    "sea_aegean",
+    "thymbra"
+   ],
+   "goods": {
+    "grain": 1,
+    "bronze": 0,
+    "silver": 0,
+    "favor": 2
+   },
+   "note": "The ships drawn up on the shore; the first foothold for the sea factions."
+  },
+  {
+   "id": "home_sparta",
+   "index": 2,
+   "name": "Lakonian Camp",
+   "kind": "home",
+   "center": [
+    1960.0,
+    232.0
+   ],
+   "tiles": 878,
+   "coastal": false,
+   "neighbors": [
+    "ida",
+    "simois_vale"
+   ],
+   "goods": {
+    "grain": 3,
+    "bronze": 1,
+    "silver": 1,
+    "favor": 0
+   },
+   "faction": "sparta"
+  },
+  {
+   "id": "home_thebes",
+   "index": 3,
+   "name": "Cadmea Landing",
+   "kind": "home",
+   "center": [
+    1176.0,
+    1912.0
+   ],
+   "tiles": 883,
+   "coastal": false,
+   "neighbors": [
+    "dardania",
+    "home_argo",
+    "scamander_flats"
+   ],
+   "goods": {
+    "grain": 3,
+    "bronze": 1,
+    "silver": 1,
+    "favor": 0
+   },
+   "faction": "thebes"
+  },
+  {
+   "id": "home_athens",
+   "index": 4,
+   "name": "Athenian Emporion",
+   "kind": "home",
+   "center": [
+    680.0,
+    280.0
+   ],
+   "tiles": 878,
+   "coastal": true,
+   "neighbors": [
+    "achaean_camp",
+    "sea_aegean",
+    "sea_hellespont",
+    "simois_vale",
+    "thymbra"
+   ],
+   "goods": {
+    "grain": 3,
+    "bronze": 1,
+    "silver": 1,
+    "favor": 0
+   },
+   "faction": "athens"
+  },
+  {
+   "id": "home_argo",
+   "index": 5,
+   "name": "Argo Harbor",
+   "kind": "home",
+   "center": [
+    632.0,
+    1688.0
+   ],
+   "tiles": 876,
+   "coastal": true,
+   "neighbors": [
+    "dardania",
+    "home_thebes",
+    "lyrnessus",
+    "sea_aegean"
+   ],
+   "goods": {
+    "grain": 3,
+    "bronze": 1,
+    "silver": 1,
+    "favor": 0
+   },
+   "faction": "argo"
+  },
+  {
+   "id": "zeleia",
+   "index": 6,
+   "name": "Zeleia",
+   "kind": "neutral_city",
+   "center": [
+    1784.0,
+    632.0
+   ],
+   "tiles": 1112,
+   "coastal": false,
+   "neighbors": [
+    "ida",
+    "simois_vale",
+    "thymbra",
+    "troy"
+   ],
+   "goods": {
+    "grain": 3,
+    "bronze": 0,
+    "silver": 1,
+    "favor": 1
+   }
+  },
+  {
+   "id": "dardania",
+   "index": 7,
+   "name": "Dardania",
+   "kind": "neutral_city",
+   "center": [
+    1240.0,
+    1464.0
+   ],
+   "tiles": 1483,
+   "coastal": false,
+   "neighbors": [
+    "home_argo",
+    "home_thebes",
+    "lyrnessus",
+    "scamander_flats",
+    "thymbra",
+    "troy"
+   ],
+   "goods": {
+    "grain": 3,
+    "bronze": 0,
+    "silver": 1,
+    "favor": 1
+   }
+  },
+  {
+   "id": "thymbra",
+   "index": 8,
+   "name": "Thymbra",
+   "kind": "neutral_city",
+   "center": [
+    1016.0,
+    632.0
+   ],
+   "tiles": 1707,
+   "coastal": false,
+   "neighbors": [
+    "achaean_camp",
+    "dardania",
+    "home_athens",
+    "lyrnessus",
+    "simois_vale",
+    "troy",
+    "zeleia"
+   ],
+   "goods": {
+    "grain": 3,
+    "bronze": 0,
+    "silver": 1,
+    "favor": 1
+   }
+  },
+  {
+   "id": "lyrnessus",
+   "index": 9,
+   "name": "Lyrnessus",
+   "kind": "neutral_city",
+   "center": [
+    680.0,
+    1320.0
+   ],
+   "tiles": 663,
+   "coastal": true,
+   "neighbors": [
+    "achaean_camp",
+    "dardania",
+    "home_argo",
+    "sea_aegean",
+    "thymbra"
+   ],
+   "goods": {
+    "grain": 3,
+    "bronze": 0,
+    "silver": 1,
+    "favor": 1
+   }
+  },
+  {
+   "id": "tenedos",
+   "index": 10,
+   "name": "Tenedos",
+   "kind": "island_city",
+   "center": [
+    152.0,
+    1208.0
+   ],
+   "tiles": 102,
+   "coastal": true,
+   "neighbors": [
+    "sea_aegean"
+   ],
+   "goods": {
+    "grain": 1,
+    "bronze": 0,
+    "silver": 3,
+    "favor": 1
+   },
+   "note": "Island city off the shore; reached by ship only."
+  },
+  {
+   "id": "ida",
+   "index": 11,
+   "name": "Mount Ida",
+   "kind": "mountain",
+   "center": [
+    2824.0,
+    888.0
+   ],
+   "tiles": 5347,
+   "coastal": false,
+   "neighbors": [
+    "home_sparta",
+    "scamander_flats",
+    "simois_vale",
+    "troy",
+    "zeleia"
+   ],
+   "goods": {
+    "grain": 0,
+    "bronze": 4,
+    "silver": 3,
+    "favor": 0
+   }
+  },
+  {
+   "id": "simois_vale",
+   "index": 12,
+   "name": "Simois Vale",
+   "kind": "wild",
+   "center": [
+    1896.0,
+    312.0
+   ],
+   "tiles": 1162,
+   "coastal": false,
+   "neighbors": [
+    "home_athens",
+    "home_sparta",
+    "ida",
+    "thymbra",
+    "zeleia"
+   ],
+   "goods": {
+    "grain": 1,
+    "bronze": 1,
+    "silver": 0,
+    "favor": 1
+   }
+  },
+  {
+   "id": "scamander_flats",
+   "index": 13,
+   "name": "Scamander Flats",
+   "kind": "wild",
+   "center": [
+    1896.0,
+    1640.0
+   ],
+   "tiles": 2789,
+   "coastal": false,
+   "neighbors": [
+    "dardania",
+    "home_thebes",
+    "ida",
+    "troy"
+   ],
+   "goods": {
+    "grain": 1,
+    "bronze": 1,
+    "silver": 0,
+    "favor": 1
+   }
+  },
+  {
+   "id": "sea_hellespont",
+   "index": 14,
+   "name": "Hellespont",
+   "kind": "sea",
+   "center": [
+    378.7,
+    240.3
+   ],
+   "tiles": 1523,
+   "coastal": true,
+   "neighbors": [
+    "home_athens",
+    "sea_aegean"
+   ],
+   "goods": {
+    "grain": 0,
+    "bronze": 0,
+    "silver": 0,
+    "favor": 0
+   }
+  },
+  {
+   "id": "sea_aegean",
+   "index": 15,
+   "name": "Aegean Sea",
+   "kind": "sea",
+   "center": [
+    302.7,
+    1280.1
+   ],
+   "tiles": 3285,
+   "coastal": true,
+   "neighbors": [
+    "achaean_camp",
+    "home_argo",
+    "home_athens",
+    "lyrnessus",
+    "sea_hellespont",
+    "tenedos"
+   ],
+   "goods": {
+    "grain": 0,
+    "bronze": 0,
+    "silver": 0,
+    "favor": 0
+   }
+  }
+ ],
+ "homes": {
+  "sparta": {
+   "region": "home_sparta",
+   "capital": [
+    1960.0,
+    232.0
+   ],
+   "spawn_radius_m": 40,
+   "harbor": null,
+   "note": "capital is where the city-builder/RTS core sits; harbor is where ships dock (null: inland home)"
+  },
+  "thebes": {
+   "region": "home_thebes",
+   "capital": [
+    1176.0,
+    1912.0
+   ],
+   "spawn_radius_m": 40,
+   "harbor": null,
+   "note": "capital is where the city-builder/RTS core sits; harbor is where ships dock (null: inland home)"
+  },
+  "athens": {
+   "region": "home_athens",
+   "capital": [
+    680.0,
+    280.0
+   ],
+   "spawn_radius_m": 40,
+   "harbor": [
+    648.0,
+    232.0
+   ],
+   "note": "capital is where the city-builder/RTS core sits; harbor is where ships dock (null: inland home)"
+  },
+  "argo": {
+   "region": "home_argo",
+   "capital": [
+    632.0,
+    1688.0
+   ],
+   "spawn_radius_m": 40,
+   "harbor": [
+    536.0,
+    1688.0
+   ],
+   "note": "capital is where the city-builder/RTS core sits; harbor is where ships dock (null: inland home)"
+  }
+ },
+ "sea_lanes": [
+  {
+   "id": "lane_0",
+   "a": "home_athens",
+   "b": "achaean_camp",
+   "sea": "sea_aegean",
+   "length_m": 32,
+   "waypoints": [
+    [
+     584.0,
+     648.0
+    ],
+    [
+     584.0,
+     664.0
+    ],
+    [
+     600.0,
+     664.0
+    ]
+   ]
+  },
+  {
+   "id": "lane_1",
+   "a": "home_argo",
+   "b": "achaean_camp",
+   "sea": "sea_aegean",
+   "length_m": 630,
+   "waypoints": [
+    [
+     584.0,
+     1480.0
+    ],
+    [
+     568.0,
+     1464.0
+    ],
+    [
+     504.0,
+     1400.0
+    ],
+    [
+     440.0,
+     1336.0
+    ],
+    [
+     440.0,
+     1272.0
+    ],
+    [
+     504.0,
+     1208.0
+    ],
+    [
+     568.0,
+     1144.0
+    ],
+    [
+     632.0,
+     1080.0
+    ],
+    [
+     680.0,
+     1032.0
+    ],
+    [
+     696.0,
+     1016.0
+    ]
+   ]
+  },
+  {
+   "id": "lane_2",
+   "a": "home_athens",
+   "b": "tenedos",
+   "sea": "sea_aegean",
+   "length_m": 654,
+   "waypoints": [
+    [
+     584.0,
+     648.0
+    ],
+    [
+     568.0,
+     664.0
+    ],
+    [
+     504.0,
+     728.0
+    ],
+    [
+     440.0,
+     792.0
+    ],
+    [
+     376.0,
+     856.0
+    ],
+    [
+     312.0,
+     920.0
+    ],
+    [
+     248.0,
+     984.0
+    ],
+    [
+     184.0,
+     1048.0
+    ],
+    [
+     168.0,
+     1112.0
+    ],
+    [
+     184.0,
+     1128.0
+    ]
+   ]
+  },
+  {
+   "id": "lane_3",
+   "a": "home_argo",
+   "b": "tenedos",
+   "sea": "sea_aegean",
+   "length_m": 479,
+   "waypoints": [
+    [
+     584.0,
+     1480.0
+    ],
+    [
+     568.0,
+     1464.0
+    ],
+    [
+     504.0,
+     1400.0
+    ],
+    [
+     440.0,
+     1336.0
+    ],
+    [
+     376.0,
+     1272.0
+    ],
+    [
+     312.0,
+     1208.0
+    ],
+    [
+     248.0,
+     1240.0
+    ],
+    [
+     232.0,
+     1256.0
+    ]
+   ]
+  },
+  {
+   "id": "lane_4",
+   "a": "achaean_camp",
+   "b": "tenedos",
+   "sea": "sea_aegean",
+   "length_m": 646,
+   "waypoints": [
+    [
+     696.0,
+     1016.0
+    ],
+    [
+     680.0,
+     1000.0
+    ],
+    [
+     616.0,
+     936.0
+    ],
+    [
+     552.0,
+     872.0
+    ],
+    [
+     488.0,
+     920.0
+    ],
+    [
+     424.0,
+     984.0
+    ],
+    [
+     360.0,
+     1048.0
+    ],
+    [
+     296.0,
+     1112.0
+    ],
+    [
+     248.0,
+     1160.0
+    ],
+    [
+     232.0,
+     1176.0
+    ]
+   ]
+  }
+ ],
+ "monsters": [
+  {
+   "id": "xanthus",
+   "tier": "legend",
+   "species": "river_god",
+   "home": "scamander",
+   "position": [
+    2312.0,
+    1352.0
+   ],
+   "layer": "surface",
+   "reward": [
+    "river_crown",
+    "kleos_big",
+    "ford_mastery"
+   ],
+   "note": "The river-god of the Scamander, roused by the war. Floods the fords while he lives."
+  },
+  {
+   "id": "chimaera",
+   "tier": "heroic",
+   "species": "chimaera",
+   "home": "ida",
+   "position": [
+    2808.0,
+    1096.0
+   ],
+   "layer": "surface",
+   "reward": [
+    "fire_relic",
+    "kleos_medium"
+   ],
+   "note": "Lion, goat and serpent on the slopes of Ida."
+  },
+  {
+   "id": "porkes",
+   "tier": "heroic",
+   "species": "sea_serpent",
+   "home": "sea_hellespont",
+   "position": [
+    680.0,
+    168.0
+   ],
+   "layer": "sea",
+   "reward": [
+    "lane_open",
+    "kleos_medium"
+   ],
+   "note": "Sea serpent north of the beachhead. Twin of Ketos; the lanes to the camp are only safe if both are down."
+  },
+  {
+   "id": "ketos",
+   "tier": "heroic",
+   "species": "sea_serpent",
+   "home": "sea_aegean",
+   "position": [
+    456.0,
+    1592.0
+   ],
+   "layer": "sea",
+   "reward": [
+    "lane_open",
+    "kleos_medium"
+   ],
+   "note": "Sea serpent south of the beachhead."
+  },
+  {
+   "id": "wolves_ida",
+   "tier": "minor",
+   "species": "wolf_pack",
+   "home": "lair_sparta",
+   "position": [
+    2488.0,
+    440.0
+   ],
+   "layer": "surface",
+   "reward": [
+    "favor_small"
+   ],
+   "note": "Neutral lair, one near each home so no faction has the legends to itself.",
+   "route": [
+    [
+     2568.0,
+     472.0
+    ],
+    [
+     2488.0,
+     504.0
+    ],
+    [
+     2392.0,
+     472.0
+    ],
+    [
+     2392.0,
+     392.0
+    ],
+    [
+     2472.0,
+     360.0
+    ],
+    [
+     2568.0,
+     392.0
+    ]
+   ],
+   "route_closed": true,
+   "start_index": "seeded"
+  },
+  {
+   "id": "harpies_ida",
+   "tier": "minor",
+   "species": "harpy_flock",
+   "home": "lair_thebes",
+   "position": [
+    1656.0,
+    1624.0
+   ],
+   "layer": "surface",
+   "reward": [
+    "favor_small"
+   ],
+   "note": "Neutral lair, one near each home so no faction has the legends to itself.",
+   "route": [
+    [
+     1592.0,
+     1688.0
+    ],
+    [
+     1560.0,
+     1608.0
+    ],
+    [
+     1608.0,
+     1544.0
+    ],
+    [
+     1704.0,
+     1544.0
+    ],
+    [
+     1736.0,
+     1624.0
+    ],
+    [
+     1688.0,
+     1688.0
+    ]
+   ],
+   "route_closed": true,
+   "start_index": "seeded"
+  },
+  {
+   "id": "harpies_cliff",
+   "tier": "minor",
+   "species": "harpy_flock",
+   "home": "lair_athens",
+   "position": [
+    1240.0,
+    152.0
+   ],
+   "layer": "surface",
+   "reward": [
+    "favor_small"
+   ],
+   "note": "Neutral lair, one near each home so no faction has the legends to itself."
+  },
+  {
+   "id": "crabs_marsh",
+   "tier": "minor",
+   "species": "giant_crab",
+   "home": "lair_argo",
+   "position": [
+    936.0,
+    1208.0
+   ],
+   "layer": "surface",
+   "reward": [
+    "favor_small"
+   ],
+   "note": "Neutral lair, one near each home so no faction has the legends to itself."
+  }
+ ],
+ "hazards": [],
+ "siege": {
+  "city": "troy",
+  "region": "troy",
+  "center": [
+   1832.0,
+   984.0
+  ],
+  "walls": {
+   "polygon": [
+    [
+     1957.1,
+     983.5
+    ],
+    [
+     1955.7,
+     1005.7
+    ],
+    [
+     1946.3,
+     1028.6
+    ],
+    [
+     1940.2,
+     1062.5
+    ],
+    [
+     1915.4,
+     1076.6
+    ],
+    [
+     1893.8,
+     1106.2
+    ],
+    [
+     1868.8,
+     1101.9
+    ],
+    [
+     1840.0,
+     1108.4
+    ],
+    [
+     1809.9,
+     1115.0
+    ],
+    [
+     1785.6,
+     1108.5
+    ],
+    [
+     1751.5,
+     1102.0
+    ],
+    [
+     1734.7,
+     1079.0
+    ],
+    [
+     1709.8,
+     1055.8
+    ],
+    [
+     1691.8,
+     1032.2
+    ],
+    [
+     1703.3,
+     1001.4
+    ],
+    [
+     1702.8,
+     977.9
+    ],
+    [
+     1703.1,
+     952.3
+    ],
+    [
+     1704.0,
+     928.0
+    ],
+    [
+     1721.7,
+     908.7
+    ],
+    [
+     1735.3,
+     878.2
+    ],
+    [
+     1753.4,
+     859.7
+    ],
+    [
+     1789.6,
+     850.5
+    ],
+    [
+     1815.4,
+     828.6
+    ],
+    [
+     1839.7,
+     831.1
+    ],
+    [
+     1868.1,
+     848.6
+    ],
+    [
+     1896.5,
+     864.7
+    ],
+    [
+     1911.8,
+     886.0
+    ],
+    [
+     1939.3,
+     899.8
+    ],
+    [
+     1941.0,
+     922.8
+    ],
+    [
+     1967.5,
+     945.4
+    ]
+   ],
+   "tiles": 58,
+   "overlay_value": 4,
+   "height_m": 12,
+   "note": "Wall tiles are overlay 4 (they block foot units like cliffs); the gate cells are road (2)."
+  },
+  "gates": [
+   {
+    "id": "scaean",
+    "name": "Scaean Gate",
+    "position": [
+     1704.0,
+     984.0
+    ],
+    "approach": [
+     1656.0,
+     984.0
+    ],
+    "facing_deg": 179.0,
+    "width_tiles": 3,
+    "tiles": [
+     [
+      106,
+      60
+     ],
+     [
+      106,
+      61
+     ],
+     [
+      106,
+      62
+     ]
+    ]
+   },
+   {
+    "id": "dardanian",
+    "name": "Dardanian Gate",
+    "position": [
+     1880.0,
+     856.0
+    ],
+    "approach": [
+     1896.0,
+     824.0
+    ],
+    "facing_deg": 295.7,
+    "width_tiles": 3,
+    "tiles": [
+     [
+      116,
+      52
+     ],
+     [
+      116,
+      53
+     ],
+     [
+      117,
+      53
+     ],
+     [
+      118,
+      53
+     ],
+     [
+      118,
+      54
+     ]
+    ]
+   },
+   {
+    "id": "trojan",
+    "name": "Trojan Gate",
+    "position": [
+     1912.0,
+     1112.0
+    ],
+    "approach": [
+     1928.0,
+     1144.0
+    ],
+    "facing_deg": 57.1,
+    "width_tiles": 3,
+    "tiles": [
+     [
+      118,
+      69
+     ],
+     [
+      119,
+      68
+     ],
+     [
+      119,
+      69
+     ],
+     [
+      120,
+      68
+     ]
+    ]
+   }
+  ],
+  "timer": {
+   "tick_hz": 60,
+   "season_ticks": 21600,
+   "seasons": [
+    "spring",
+    "summer",
+    "autumn",
+    "winter"
+   ],
+   "start_season": "spring",
+   "fall_after_seasons": 3,
+   "fall_tick": 64800,
+   "breach_stages_tick": [
+    32400,
+    48600,
+    58320
+   ],
+   "guess": true,
+   "note": "GUESS: a season is 6 minutes at 60 Hz, the walls fall at the end of autumn (18 minutes), and crack in three public stages at 50%, 75% and 90%."
+  },
+  "prize": {
+   "kleos": 60,
+   "guess": true,
+   "relic": "palladion",
+   "holder_rule": "the faction with the most control of region 'troy' at fall_tick (ties: nobody)",
+   "note": "GUESS: 60 Kleos is 40% of proto0's goal of 150, so holding Troy decides a match but does not end it alone. Holding it earlier pays nothing, which is what forces the alliances and then the betrayal."
+  }
+ },
+ "rivers": [
+  {
+   "id": "simois",
+   "name": "Simois",
+   "tiles": 192,
+   "mouth": [
+    552.0,
+    584.0
+   ]
+  },
+  {
+   "id": "scamander",
+   "name": "Scamander",
+   "tiles": 198,
+   "mouth": [
+    568.0,
+    1416.0
+   ]
+  }
+ ],
+ "fords": [
+  {
+   "river": "simois",
+   "column": 81,
+   "x_m": 1304
+  },
+  {
+   "river": "scamander",
+   "column": 51,
+   "x_m": 824
+  },
+  {
+   "river": "scamander",
+   "column": 123,
+   "x_m": 1976
+  }
+ ],
+ "fairness": {
+  "limit": 0.12,
+  "score": 0.0799,
+  "spreads": {
+   "troy_path": 0.0183,
+   "city_path": 0.0262,
+   "lair_path": 0.0241,
+   "goods_nearest": 0.0,
+   "monster_mean_m": 0.0034,
+   "home_area_tiles": 0.0079
+  },
+  "values": {
+   "troy_path": {
+    "sparta": 92.411,
+    "thebes": 93.909,
+    "athens": 92.193,
+    "argo": 92.235
+   },
+   "city_path": {
+    "sparta": 29.342,
+    "thebes": 29.743,
+    "athens": 30.133,
+    "argo": 29.88
+   },
+   "lair_path": {
+    "sparta": 36.971,
+    "thebes": 37.79,
+    "athens": 36.899,
+    "argo": 36.88
+   },
+   "goods_nearest": {
+    "sparta": 18.0,
+    "thebes": 18.0,
+    "athens": 18.0,
+    "argo": 18.0
+   },
+   "monster_mean_m": {
+    "sparta": 1423.486,
+    "thebes": 1423.057,
+    "athens": 1418.666,
+    "argo": 1422.4
+   },
+   "home_area_tiles": {
+    "sparta": 878.0,
+    "thebes": 883.0,
+    "athens": 878.0,
+    "argo": 876.0
+   }
+  },
+  "search": {
+   "first_seed": 1,
+   "candidates": 200,
+   "passed": 9,
+   "built": 38,
+   "top": [
+    {
+     "seed": 67,
+     "score": 0.0799
+    },
+    {
+     "seed": 78,
+     "score": 0.1849
+    },
+    {
+     "seed": 23,
+     "score": 0.2027
+    },
+    {
+     "seed": 113,
+     "score": 0.254
+    },
+    {
+     "seed": 13,
+     "score": 0.2605
+    },
+    {
+     "seed": 70,
+     "score": 0.265
+    },
+    {
+     "seed": 184,
+     "score": 0.3602
+    },
+    {
+     "seed": 60,
+     "score": 0.3642
+    }
+   ]
+  }
+ }
+}
