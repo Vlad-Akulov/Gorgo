@@ -2,7 +2,7 @@ extends Control
 ## Start screen. Command line (after `--`):
 ##   --fake             play a synthetic world, no server
 ##   --view=fps|rts     skip the menu
-##   --faction=1|2      seat to ask for (1 Sparta, 2 Thebes)
+##   --faction=1|2|4    seat to ask for (1 Sparta, 2 Thebes, 4 the Gods; --view=gods picks 4)
 ##   --shot=PATH        (fps view) save a screenshot after a moment and quit
 ##   --script-input     (fps view) drive the hero with scripted input, for screenshots
 
@@ -44,6 +44,8 @@ func _build_menu() -> void:
 	_desc(box, "One Spartan hero. Strip Theban mines, plant Standards, earn Kleos.")
 	_button(box, "Thebes: the Sown Men (strategy)", func() -> void: _start("rts", false))
 	_desc(box, "Command the army. Hold the mines, sow units, hunt the hero.")
+	_button(box, "The Gods (stall the match)", func() -> void: _start("gods", false))
+	_desc(box, "Earn Devotion from Thebes' followers and Spartan deeds; curse both sides. If time runs out, you win.")
 	_button(box, "Demo: Sparta, no server", func() -> void: _start("fps", true))
 	_desc(box, "Try the Spartan offline against a scripted world.")
 	_button(box, "Quit", func() -> void: get_tree().quit())
@@ -80,6 +82,8 @@ func _button(parent: Control, text: String, cb: Callable) -> void:
 func _start(view: String, fake: bool) -> void:
 	var scene := FPS_SCENE if view == "fps" else (POCKET_SCENE if view == "pocket" else RTS_SCENE)
 	var faction := Net.FACTION_SPARTA if view == "fps" or view == "pocket" else Net.FACTION_THEBES
+	if view == "gods":
+		faction = Net.FACTION_GODS  # the Gods use the strategy camera with their own panel
 	if _args.has("faction"):
 		faction = int(_args["faction"])
 	if not ResourceLoader.exists(scene):
