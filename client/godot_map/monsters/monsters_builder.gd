@@ -50,13 +50,26 @@ func build(m: MapData, assets_dir: String, tick: int = 0, seeds: Dictionary = {}
 			skipped += 1
 			continue
 		var species := str(mon["species"])
-		var entity: String = SPECIES_ENTITY.get(species, species)
+		var entity: String = SPECIES_ENTITY.get(species, "")
+		if entity == "":
+			# not in the table: the map's own `behavior` key names the model entity (archipelago), else the species
+			var bh := str(mon.get("behavior", ""))
+			entity = bh if bh != "" and lib.manifest.has(bh) else species
 		var parts := lib.parts(entity)
-		if parts.is_empty():
-			missing.append("%s (%s)" % [mon["id"], entity])
-			continue
 		var node := Node3D.new()
 		node.name = str(mon["id"])
+		if parts.is_empty():
+			# no model for this species: a magenta box placeholder, reported in `missing`
+			missing.append("%s (%s)" % [mon["id"], entity])
+			var pm := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(3, 4, 3)
+			pm.mesh = bm
+			pm.position = Vector3(0, 2, 0)
+			var mat := StandardMaterial3D.new()
+			mat.albedo_color = Color(1, 0, 1)
+			pm.material_override = mat
+			node.add_child(pm)
 		for pi in parts.size():
 			var mi := MeshInstance3D.new()
 			mi.mesh = parts[pi]["mesh"]

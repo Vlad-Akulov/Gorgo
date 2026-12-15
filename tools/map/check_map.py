@@ -206,11 +206,17 @@ def main(paths):
         elif m.get("id", "").startswith("arcadia"):
             import check_arcadia
             check_arcadia.check_arcadia(m, os.path.dirname(p), check)
+        elif m.get("id", "").startswith("archipelago"):
+            import check_archipelago
+            check_archipelago.check_archipelago(m, os.path.dirname(p), check)
         elif "layers" in m:
             check_crete(m, os.path.dirname(p))
         else:
             check(False, "unknown map format")
         check_monster_seeds(m)
+        if os.path.exists(os.path.join(os.path.dirname(p), "sites.json")):
+            from check_sites import check_sites
+            check_sites(m, os.path.dirname(p), check)
     print("FAILED" if fails else "all checks passed")
     return 1 if fails else 0
 
