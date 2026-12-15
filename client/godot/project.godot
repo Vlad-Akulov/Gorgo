@@ -1,0 +1,9 @@
+; Gorgo Godot client project. The map loader lives in gorgo_map/.
+config_version=5
+
+[application]
+config/name="Gorgo"
+config/features=PackedStringArray("4.4")
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
