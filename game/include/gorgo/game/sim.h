@@ -21,6 +21,7 @@
 #include "gorgo/game/weapons.h"
 #include "gorgo/game/schema.h"
 #include "gorgo/game/gods.h"
+#include "gorgo/game/merchants.h"
 #include "gorgo/game/objectives.h"
 #include "gorgo/game/trade.h"
 
@@ -93,11 +94,11 @@ inline HeroInput with_speed(HeroInput in, int speed_pct) {
 }
 
 struct Command {
-    enum class Type : uint8_t { Move = 1, AttackMove = 2, Stop = 3, Sow = 4, Build = 5, Buy = 6, Loot = 7, Sell = 8, Power = 9 };  // Buy: the item id in `building`
+    enum class Type : uint8_t { Move = 1, AttackMove = 2, Stop = 3, Sow = 4, Build = 5, Buy = 6, Loot = 7, Sell = 8, Power = 9, Trade = 10 };  // Buy: the item id in `building`
     Type type = Type::Stop;
     std::vector<uint32_t> units;  // for Move, AttackMove, Stop
     Vec2 target;                  // metres, for Move and AttackMove; for Build, where the new tooth field goes
-    uint32_t building = 0;        // for Sow: the tooth field
+    uint32_t building = 0;        // for Trade: the action (merchants.h); for Sow: the tooth field
     UnitKind kind = UnitKind::Runner;  // for Sow
 };
 
@@ -171,6 +172,7 @@ struct SimConfig {
     ObjectiveConfig objectives;
     AbilityConfig abilities;
     GodConfig gods;
+    MerchantConfig merchants;
 };
 
 struct UnitStats {
@@ -394,6 +396,10 @@ public:
     const std::map<uint32_t, Shrine>& shrines() const { return shrines_; }
     const Shop& shop() const { return shop_; }
     bool shop_open() const;
+    // ---- the Merchants (merchants.h)
+    bool has_merchants() const;
+    const MerchantState& merchant() const { return merchant_; }
+    int merchant_guards() const { return merchant_.guards; }
     // ---- the Gods
     bool has_gods() const;
     double devotion() const;
@@ -440,6 +446,13 @@ private:
     void use_portal(Hero& h);
     void init_trade();
     void init_objectives();
+    // ---- the Merchants (merchants.h, game/src/merchants.cpp)
+    void tick_merchants(float dt);
+    CommandResult merchant_command(uint8_t player_index, const Command& c);
+    void merchant_sale(int paid);                    // the counter took `paid`: the merchants keep their cut
+    int markup_pct(bool weapon, Faction buyer) const;  // the merchants' price setting for what that buyer wants (100 = list price)
+    bool withheld(bool weapon, int slot, Faction buyer) const;
+    MerchantState merchant_;
     // ---- the Gods (gods.h, game/src/gods.cpp)
     void tick_gods(float dt);
     CommandResult god_command(uint8_t player_index, const Command& c);
@@ -492,7 +505,7 @@ private:
     std::vector<BashRam> bashes_;
     std::vector<Projectile> projectiles_;
     uint32_t next_projectile_ = 1;
-    int kleos_[5] = {0, 0, 0, 0, 0};
+    int kleos_[6] = {0, 0, 0, 0, 0, 0};
     uint32_t next_id_ = 1;
     uint8_t phase_ = kPhaseWaiting;
     Faction winner_ = Faction::None;

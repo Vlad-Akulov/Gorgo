@@ -1,0 +1,48 @@
+// The Corinthian merchants: a fourth seat that runs the shop (docs/prototype.md, "The Merchants").
+//
+// They own the counter. They set the markup on three groups of goods (Spartan upgrades, Theban upgrades, the match's three
+// weapons), can withhold any group (a boycott costs them sales but starves a side), keep a cut of everything paid over the
+// counter, send cargo ships to the neutral port for a profit, and hire guards that blunt a Spartan loot. Their Deed is
+// profit: every `silver_per_kleos` earned (cuts and ship profits) is one Kleos, and reaching the goal first wins.
+// Every number is a guess for the playtest to move.
+#pragma once
+
+#include <cstdint>
+#include <vector>
+
+namespace gorgo::game {
+
+struct MerchantConfig {
+    float start_silver = 150.0f;
+    int cut_pct = 40;               // of every price paid at the counter
+    int min_markup_pct = 50, max_markup_pct = 200;
+    int ship_cost = 80;
+    int ship_pay = 120;             // paid on return: profit is the difference
+    float ship_s = 60.0f;
+    int max_ships = 2;
+    int guard_cost = 70;
+    int max_guards = 3;
+    int guard_loot_cut_pct = 20;    // each guard takes this much off a loot
+    int loot_loss_pct = 50;         // of what the Spartan takes, the merchants lose from their purse too (never below 0)
+    int silver_per_kleos = 20;
+};
+
+// Command::building values for Command::Type::Trade; the arguments ride in Command::target.
+enum class MerchantAction : uint8_t {
+    SetPrice = 1,  // target.x = group (1 Spartan upgrades, 2 Theban upgrades, 3 weapons), target.y = percent
+    Withhold = 2,  // target.x = bit (0..2 weapon slots, 3 Spartan upgrades, 4 Theban upgrades), target.y = 1 withhold, 0 sell again
+    Ship = 3,      // send a cargo ship to the port
+    Guard = 4,     // hire a guard for the counter
+};
+
+struct MerchantState {
+    int price_pct[4] = {100, 100, 100, 100};  // indexed by group 1..3
+    uint8_t withheld = 0;                     // bits as in MerchantAction::Withhold
+    int guards = 0;
+    std::vector<float> ships;                 // seconds left on each sailing
+    double earned = 0;                        // profit so far
+    double kleos_carry = 0;
+    int trips = 0;
+};
+
+}  // namespace gorgo::game

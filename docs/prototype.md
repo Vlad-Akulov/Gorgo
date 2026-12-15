@@ -355,6 +355,16 @@ A fourth, optional seat (`Faction::Gods` = 4): no units, no hero, it sees the wh
 - **Not built:** the Spartan "kills the Minotaur" share (the Minotaur cannot be killed yet); curse indicators on the Spartan HUD (he feels the slow, the shop shows the price); a "think of other stuff" list of more powers.
 - **Fixed on the way:** the bridge only allowed sow kinds 1..4, so Slingers and Drummers (kinds 5, 6, PR 71) could not be sown from the Godot client through the bridge; it is 1..7 now.
 
+## The Merchants (fifth seat)
+
+The Corinthian merchants own the shop counter and are now a seat (`Faction::Merchants` = 5): no units, no hero, sees the whole map, a bot plays it when nobody is seated. Their purse is **Silver**, their Deed is **profit** (every 20 Silver earned is 1 Kleos; first to the Kleos goal ahead of both sides wins, `MerchantConfig` in `game/include/gorgo/game/merchants.h`, all guesses).
+
+- **Income:** 40% of every price paid over the counter (Spartan Drachma, Theban Bronze, weapons) goes to them; cargo ships (80 Silver, back after 60 s with 120, two at sea at most) are the steady earner.
+- **Decisions:** markup 50-200% per group (Spartan upgrades, Theban upgrades, the match's three weapons; the markup multiplies the price, the standing discount and Market fever); **withhold** any group or any single weapon slot (a boycott: `shop_closed` for that buyer); **guards** (70 Silver, 3 at most) each take 20% off a Spartan loot, and a loot also costs them half of what it takes from their purse.
+- **Bot:** list prices, keeps two ships out, hires two guards once the till holds 150.
+- **Wire:** command type 10 `Trade` (`building` = action 1 SetPrice, 2 Withhold, 3 Ship, 4 Guard; `target.x/.y` the arguments). Bridge: `--faction merchants`, `{"type":"trade","act":1,"a":3,"b":140}`; `me` carries `silver`, `price[3]`, `withheld` (bits 0-2 weapons, 3 Spartan, 4 Theban), `ship_s`, `guards`, `ships`, `trips`. Godot: `scripts/rts/merchants_panel.gd` on the Theban camera view (S ship, G guard).
+- **Not built:** buying Spartan monster goods and reselling to Thebes (there are no monster goods in the sim yet), ship piracy and routes, visible ships at the port.
+
 ## Hills and ground height
 
 Playtest feedback: units and the hero seemed to walk inside mountains, and there was no elevation. The ground now has a height the sim knows about.

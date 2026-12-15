@@ -17,6 +17,7 @@ const LISTEN_PORT := 7102  # the bridge sends here (override: --listen-port=N)
 const FACTION_SPARTA := 1
 const FACTION_THEBES := 2
 const FACTION_GODS := 4
+const FACTION_MERCHANTS := 5
 
 const InterpScript := preload("res://scripts/interp.gd")
 
@@ -229,7 +230,7 @@ func _handle(m: Dictionary) -> void:
 static func _faction_of(v: Variant) -> int:
 	if typeof(v) == TYPE_STRING:
 		var s := str(v).to_lower()
-		return FACTION_SPARTA if s == "sparta" else (FACTION_THEBES if s == "thebes" else (FACTION_GODS if s == "gods" else 0))
+		return FACTION_SPARTA if s == "sparta" else (FACTION_THEBES if s == "thebes" else (FACTION_GODS if s == "gods" else (FACTION_MERCHANTS if s == "merchants" else 0)))
 	return int(v)
 
 
