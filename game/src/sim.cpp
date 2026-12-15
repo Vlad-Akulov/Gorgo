@@ -25,7 +25,7 @@ constexpr float kBashKnockback = 3.0f;
 constexpr float kPlantPeriod = 8.0f;
 constexpr float kStandardSpacing = 20.0f;
 constexpr int kMaxStandards = 2;
-constexpr int kStandardHp = 400;
+constexpr int kStandardHp = 500;
 constexpr float kStandardRadius = 1.0f;
 constexpr int kToothFieldHp = 500;
 constexpr float kToothFieldRadius = 2.0f;
@@ -44,8 +44,12 @@ constexpr int kFieldCost = 90;
 constexpr float kFieldBuildTime = 10.0f;
 constexpr size_t kMaxFields = 4;           // tooth fields per Theban player, the two starting ones included
 constexpr float kFieldReach = 30.0f;       // a new field goes up within this of something already theirs
-constexpr int kKleosHeroKill = 60;
-constexpr int kKleosStandardKill = 25;
+constexpr int kKleosHeroKill = 40;        // first hero death; each later one is worth kKleosHeroKillStep less ...
+constexpr int kKleosHeroKillStep = 14;
+constexpr int kKleosHeroKillMin = 4;      // ... down to this, so hunting the hero is not a quick win
+constexpr float kRespawnShield = 3.0f;    // seconds a respawned hero cannot be hurt
+constexpr size_t kPopCap = 80;            // live plus queued Theban units per player
+constexpr int kKleosStandardKill = 50;
 constexpr int kKleosToothFieldKill = 15;
 constexpr float kStandardKleosPeriod = 5.0f;
 constexpr size_t kMaxCommandUnits = 64;
@@ -213,6 +217,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         if (field.build_left > 0) return CommandResult::Invalid;  // still being raised
         if (c.kind < UnitKind::Runner || c.kind > UnitKind::Brute) return CommandResult::Invalid;
         if (field.queue.size() >= kSowQueueMax) return CommandResult::QueueFull;
+        if (population(player_index) >= kPopCap) return CommandResult::PopulationCap;
         const UnitStats& s = stats_of(c.kind);
         if (p.bronze < s.cost) return CommandResult::CannotAfford;
         p.bronze -= s.cost;
@@ -291,8 +296,23 @@ void Sim::tick() {
 
 void Sim::add_kleos(Faction f, int amount) { kleos_[size_t(f)] += amount; }
 
+void Sim::damage_hero_for_tests(uint32_t hero_id, int amount) {
+    if (auto it = heroes_.find(hero_id); it != heroes_.end()) damage_hero(it->second, amount);
+}
+
+size_t Sim::population(uint8_t player) const {
+    size_t n = 0;
+    for (const auto& [id, u] : units_) n += u.owner == player && u.hp > 0;
+    for (const auto& [id, b] : buildings_)
+        if (b.kind == BuildingKind::ToothField && b.owner == player) n += b.queue.size();
+    return n;
+}
+
+size_t Sim::population_cap() const { return kPopCap; }
+
 void Sim::tick_hero(Hero& h, float dt) {
     h.hurt = std::max(0.0f, h.hurt - dt);
+    h.shield = std::max(0.0f, h.shield - dt);
     if (!h.alive) {
         // The player's inputs keep arriving; discard them but keep the sequence number current.
         for (const HeroInput& in : h.inputs) h.applied_seq = in.seq, h.input = in;
@@ -304,6 +324,7 @@ void Sim::tick_hero(Hero& h, float dt) {
             h.pos = map_->nearest_walkable(map_->start("sparta") + Vec2{2.0f * float(h.owner), 0});
             h.vel = {};
             h.z = h.vz = 0;
+            h.shield = kRespawnShield;
             emit({Event::Type::HeroRespawned, h.id, h.owner, h.pos, {}, 0});
         }
         return;
@@ -484,17 +505,18 @@ bool Sim::set_hero_speed_pct(uint32_t hero_id, int pct) {
 }
 
 void Sim::damage_hero(Hero& h, int amount) {
-    if (!h.alive) return;
+    if (!h.alive || h.shield > 0) return;
     h.hp -= amount;
     h.hurt = 0.2f;
     emit({Event::Type::Hit, h.id, 255, h.pos, {}, amount});
     if (h.hp <= 0) {
         h.alive = false;
         h.hp = 0;
-        h.respawn_in = kRespawnSeconds;
+        h.respawn_in = std::min(12.0f, kRespawnSeconds + 1.5f * float(h.deaths));  // slower each time
         h.vel = {};
         h.dash_left = 0;
-        add_kleos(Faction::Thebes, kKleosHeroKill);
+        add_kleos(Faction::Thebes, std::max(kKleosHeroKillMin, kKleosHeroKill - kKleosHeroKillStep * h.deaths));
+        ++h.deaths;
         emit({Event::Type::HeroDied, h.id, h.owner, h.pos, {}, 0});
     }
 }
@@ -505,7 +527,7 @@ bool Sim::find_target(const Unit& u, float range, uint32_t& out) const {
     float best = 1e30f;
     bool found = false;
     for (const auto& [id, h] : heroes_) {
-        if (!h.alive) continue;
+        if (!h.alive || h.shield > 0) continue;
         const float d = distance(u.pos, h.pos) - kHeroRadius;
         if (d <= range && d < best) best = d, out = id, found = true;
     }

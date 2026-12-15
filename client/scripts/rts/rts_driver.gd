@@ -61,6 +61,16 @@ func _process(_dt: float) -> void:
 					_click(view.hud.sow_buttons[k].get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
 					await get_tree().create_timer(0.4).timeout
 				await _shot("1_sown_queued")
+				# at the population cap the hotkey must refuse with a toast
+				for pressed in [true, false]:
+					var kev := InputEventKey.new()
+					kev.keycode = KEY_3
+					kev.physical_keycode = KEY_3
+					kev.pressed = pressed
+					Input.parse_input_event(kev)
+				await get_tree().create_timer(0.4).timeout
+				print("pop ", view.me().get("pop"), "/", view.me().get("pop_cap"))
+				await _shot("1b_pop_cap")
 				t0 = Time.get_ticks_msec() / 1000.0
 		1:
 			if t > 16.0:

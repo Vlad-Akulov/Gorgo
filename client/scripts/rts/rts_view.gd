@@ -384,6 +384,7 @@ func _on_command_result(r) -> void:
 	match res:
 		"cannot_afford": hud.toast("Not enough Bronze")
 		"queue_full": hud.toast("Queue is full")
+		"population_cap": hud.toast("Population cap reached")
 		"not_allowed", "invalid":
 			if _build_pending:
 				hud.toast("Cannot build a field there (too far, blocked, or too many fields)")
@@ -1049,5 +1050,9 @@ func sow(kind: int) -> void:
 		return
 	if int(f.queued) >= 4:
 		hud.toast("Queue is full")
+		return
+	var cap: int = int(me().get("pop_cap", 0))
+	if cap > 0 and int(me().get("pop", 0)) >= cap:
+		hud.toast("Population cap reached")
 		return
 	net.send_command({"t": "cmd", "type": "sow", "building": f.id, "kind": kind})

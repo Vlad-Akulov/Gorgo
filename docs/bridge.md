@@ -37,14 +37,14 @@ Commands (Theban player):
 `world` (up to ~60 per second, when a new snapshot arrived):
 ```json
 {"t":"world","tick":n,
- "me":{"bronze","kleos","faction","standards","hero_alive","respawn_ds"},
+ "me":{"bronze","kleos","faction","standards","hero_alive","respawn_ds","income","pop","pop_cap"},
  "match":{"sparta","thebes","left","phase","winner","goal"},
  "units":[[id,x,y,hp,heading_rad,kind,flags,order,owner]],
  "heroes":[[id,x,y,z,yaw_rad,pitch_rad,hp,flags,cooldown,owner,vx,vy]],
  "buildings":[[id,x,y,hp,kind,faction,progress,flags,owner,queued]],
  "nodes":[[id,x,y]]}
 ```
-- `me` is private to you. `bronze` only means something for Thebes; `respawn_ds` is tenths of a second.
+- `me` is private to you. `bronze` only means something for Thebes; `respawn_ds` is tenths of a second. `pop` is live plus queued Theban units and `pop_cap` the most Sow allows (80); a Sow over the cap is answered `population_cap`.
 - `match`: kleos of each side, seconds `left`, `phase` 0 waiting / 1 running / 2 over, `winner` 0 none (draw) / 1 Sparta / 2 Thebes.
 - Unit `kind`: 1 runner, 2 shieldwall, 3 brute. `order`: 0 idle, 1 move, 2 attack-move, 3 attacking.
 - Building `kind`: 1 Standard, 2 tooth field. `progress`: percent of the unit being sown. `queued`: units waiting.
@@ -59,7 +59,7 @@ Commands (Theban player):
 ```
 `type`: `fire` (value = distance in cm), `hit` (a = victim id, value = damage), `kill` (a = victim id, b = killer player, value = unit kind, or 100+building kind), `standard_planted`, `standard_lost`, `hero_died`, `hero_respawned`, `unit_sown` (value = kind), `match_over` (value = winning faction, 0 draw).
 
-`cmd_result`: `{"t":"cmd_result","result":"ok|not_allowed|invalid|cannot_afford|queue_full|match_not_running"}`
+`cmd_result`: `{"t":"cmd_result","result":"ok|not_allowed|invalid|cannot_afford|queue_full|match_not_running|population_cap"}`
 
 `status`, on change and once a second: `{"t":"status","connected":true,"denied":null}`. `denied` is `"seat_taken"` when that faction already has a human (join a different faction) or `"bad_request"`.
 

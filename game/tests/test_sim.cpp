@@ -283,3 +283,65 @@ TEST(sim_mines_are_claimed_by_units_and_raided_by_the_hero) {
     CHECK_EQ(mine->owner == Faction::Thebes, false);
     CHECK(s.kleos(Faction::Sparta) > kleos);
 }
+
+TEST(sim_theban_population_is_capped_and_visible) {
+    Sim s(arena());
+    s.add_player(Faction::Sparta, "a", false);
+    uint8_t th = s.add_player(Faction::Thebes, "b", false);
+    s.begin_match();
+    CHECK(s.population_cap() > 0);
+    // Fill with queued runners across fields (Bronze is topped up so only the cap can refuse).
+    size_t accepted = 0;
+    CommandResult last = CommandResult::Ok;
+    for (int round = 0; round < 400 && last != CommandResult::PopulationCap; ++round) {
+        const_cast<Player*>(s.player(th))->bronze = 10000;
+        for (const auto& [id, b] : s.buildings()) {
+            if (b.kind != BuildingKind::ToothField) continue;
+            Command c;
+            c.type = Command::Type::Sow;
+            c.building = id;
+            c.kind = UnitKind::Runner;
+            last = s.command(th, c);
+            accepted += last == CommandResult::Ok;
+            if (last == CommandResult::PopulationCap) break;
+        }
+        run(s, 1.5);
+    }
+    CHECK(last == CommandResult::PopulationCap);
+    CHECK_EQ(accepted, s.population_cap());
+    CHECK_EQ(s.population(th), s.population_cap());
+    // Losing units frees room again.
+    uint32_t victim = s.units().begin()->first;
+    const_cast<Unit&>(s.units().at(victim)).hp = 0;
+    s.tick();
+    CHECK(s.population(th) < s.population_cap());
+}
+
+TEST(sim_hero_kill_reward_shrinks_and_respawn_is_protected) {
+    Sim s(arena());
+    s.add_player(Faction::Sparta, "a", false);
+    s.add_player(Faction::Thebes, "b", false);
+    s.begin_match();
+    Hero& h = const_cast<Hero&>(s.heroes().begin()->second);
+    int previous = 1000, first = 0, last = 0;
+    for (int death = 0; death < 8; ++death) {
+        const int before = s.kleos(Faction::Thebes);
+        s.damage_hero_for_tests(h.id, 1000);
+        const int reward = s.kleos(Faction::Thebes) - before;
+        CHECK(reward <= previous);
+        CHECK(reward >= 1);
+        if (death == 0) first = reward;
+        last = reward;
+        previous = reward;
+        CHECK(!h.alive);
+        for (int i = 0; i < 60 * 13 && !h.alive; ++i) s.tick();
+        CHECK(h.alive);
+        CHECK(h.shield > 0);  // protected right after respawning
+        const int hp = h.hp;
+        s.damage_hero_for_tests(h.id, 50);
+        CHECK_EQ(h.hp, hp);  // and the protection really absorbs damage
+        run(s, 3.5);          // it wears off
+        CHECK(h.shield <= 0);
+    }
+    CHECK(first > last);  // later deaths are worth less
+}

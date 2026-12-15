@@ -71,6 +71,7 @@ const char* result_name(CommandResult r) {
         case CommandResult::CannotAfford: return "cannot_afford";
         case CommandResult::QueueFull: return "queue_full";
         case CommandResult::MatchNotRunning: return "match_not_running";
+        case CommandResult::PopulationCap: return "population_cap";
     }
     return "invalid";
 }
@@ -81,8 +82,8 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
     put(s, "{\"t\":\"world\",\"tick\":%u", w.tick);
     if (w.me) {
         const PlayerState& m = *w.me;
-        put(s, ",\"me\":{\"bronze\":%u,\"kleos\":%u,\"faction\":%u,\"standards\":%u,\"hero_alive\":%u,\"respawn_ds\":%u,\"income\":%s}", m.bronze, m.kleos, m.faction, m.standards,
-            m.hero_alive, m.respawn_ds, fnum(double(m.reserved[0] | (m.reserved[1] << 8)) / 10.0).c_str());
+        put(s, ",\"me\":{\"bronze\":%u,\"kleos\":%u,\"faction\":%u,\"standards\":%u,\"hero_alive\":%u,\"respawn_ds\":%u,\"income\":%s,\"pop\":%u,\"pop_cap\":%u}", m.bronze, m.kleos, m.faction, m.standards,
+            m.hero_alive, m.respawn_ds, fnum(double(m.reserved[0] | (m.reserved[1] << 8)) / 10.0).c_str(), unsigned(m.reserved[2]), unsigned(m.reserved[3]));
     }
     if (w.match) {
         const MatchState& m = *w.match;

@@ -290,6 +290,8 @@ void GameServer::publish() {
         if (p->faction == Faction::Thebes) {  // Bronze income per second, tenths, in reserved[0..1] (little endian)
             const int tenths = int(std::lround(sim_->bronze_income() * 10.0f));
             s.reserved[0] = uint8_t(tenths & 0xFF), s.reserved[1] = uint8_t((tenths >> 8) & 0xFF);
+            s.reserved[2] = uint8_t(std::min<size_t>(sim_->population(i), 255));  // live plus queued units
+            s.reserved[3] = uint8_t(std::min<size_t>(sim_->population_cap(), 255));
         }
         if (p->faction == Faction::Sparta) {
             auto h = sim_->heroes().find(p->hero);
