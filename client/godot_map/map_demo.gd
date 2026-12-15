@@ -1,8 +1,8 @@
 extends Node3D
 ## Demo: loads a map, shows terrain + overlay, orbit camera.
 ## Controls: left-drag orbit, wheel zoom, right/middle-drag or WASD pan,
-## 1 = proto0, 2 = crete_proto, O toggle overlay, H toggle height x4.
-## CLI (after --): --map=<path to proto0.json or map.json>  --shot=<out.png> (then quits)
+## 1 = proto0, 2 = crete_proto, O toggle overlay, H toggle height x4, L Labyrinth (under Knossos), M monsters.
+## CLI (after --): --map=<path to proto0.json or map.json>  --shot=<out.png> (then quits)  --labyrinth (start in the Labyrinth view)
 
 const MAPS := {
 	KEY_1: "../../maps/proto0.json",
@@ -11,6 +11,10 @@ const MAPS := {
 
 var data: MapData
 var terrain_node: Node3D
+var world: MapWorld
+var tick := 0
+var tick_accum := 0.0
+var start_in_labyrinth := false
 var overlay_node: Node3D
 var cam: Camera3D
 var target := Vector3.ZERO
@@ -35,6 +39,8 @@ func _ready() -> void:
 			path = a.substr(6)
 		elif a.begins_with("--shot="):
 			shot_path = a.substr(7)
+		elif a == "--labyrinth":
+			start_in_labyrinth = true
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
 	e.background_mode = Environment.BG_COLOR
@@ -65,17 +71,27 @@ func _ready() -> void:
 
 
 func _load(path: String) -> void:
-	if terrain_node:
-		terrain_node.queue_free()
+	if world:
+		world.queue_free()
 	if overlay_node:
 		overlay_node.queue_free()
-	data = MapData.load_file(resolve(path))
+	var map_path := resolve(path)
+	world = MapWorld.new()
+	world.exaggeration = exaggeration
+	add_child(world)
+	var assets := map_path.get_base_dir().path_join("../../assets").simplify_path()
+	if map_path.ends_with("proto0.json"):
+		assets = map_path.get_base_dir().path_join("../assets").simplify_path()
+	world.load_map(map_path, assets, 1, 0, tick)
+	data = world.data
 	if not data.ok():
 		label.text = "LOAD FAILED:\n" + "\n".join(data.errors)
 		push_error(label.text)
 		return
-	terrain_node = MapMesh.build_node(data, exaggeration)
-	add_child(terrain_node)
+	if not world.errors.is_empty():
+		push_warning("map loaded with problems: " + "; ".join(world.errors))
+	if start_in_labyrinth and world.labyrinth_node != null:
+		world.show_labyrinth(true)
 	overlay_node = MapOverlay.build(data)
 	add_child(overlay_node)
 	var s := data.size_m()
@@ -114,12 +130,22 @@ func _unhandled_input(ev: InputEvent) -> void:
 			_load(MAPS[ev.keycode])
 		elif ev.keycode == KEY_O and overlay_node:
 			overlay_node.visible = not overlay_node.visible
+		elif ev.keycode == KEY_L and world and world.labyrinth_node:
+			world.show_labyrinth(not world.labyrinth_node.visible)
+		elif ev.keycode == KEY_M and world and world.monsters_node:
+			world.monsters_node.visible = not world.monsters_node.visible
 		elif ev.keycode == KEY_H:
 			exaggeration = 4.0 if exaggeration == 1.0 else 1.0
 			_load(data.source_path)
 
 
 func _process(delta: float) -> void:
+	tick_accum += delta
+	while tick_accum >= 0.05:  # 20 Hz sim ticks drive the roaming monsters
+		tick_accum -= 0.05
+		tick += 1
+		if world:
+			world.set_tick(tick)
 	var v := Vector3.ZERO
 	var fwd := Vector3(-sin(yaw), 0, -cos(yaw))
 	var right := Vector3(fwd.z * -1.0, 0, fwd.x)

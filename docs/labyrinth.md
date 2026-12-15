@@ -173,10 +173,74 @@ shafts blue, doors red).
 - `hash32` in `place.py` is for decoration; a client port may choose different
   torch positions without a desync, but keep it the same for matching screenshots.
 
+## Server play: navigation and the Minotaur
+
+`world/labyrinth/nav.{h,cpp}` (C++, integer only, tests in `tests/test_nav.cpp`).
+
+- **NavGraph** is built from a `fair::Layout`: open edges per cell, a BFS
+  distance field to any goal, straight-corridor line of sight, and each cell's
+  depth from the chamber. Cell `(cx, cy)` has its centre at
+  `(cx*400+200, cy*400+200)` cm in the Labyrinth's local frame (the same frame as
+  the placement list's `pos_m`, times 100).
+- **Minotaur** moves only along the lines joining neighbouring cell centres and
+  decides only when it stands on a centre. Modes:
+  - *Patrol*: walks to a seeded random cell within 40 steps of the chamber, then
+    picks another.
+  - *Track*: heard someone (3 steps away quietly, 9 if loud: sprinting or
+    shooting). It heads for the noise and keeps hunting for 8 s after the last
+    one.
+  - *Charge*: sees someone down a straight open corridor (up to 10 cells). It
+    runs at 9 m/s **(guess: speeds and ranges are tuning placeholders)** and cannot
+    turn mid-corridor except at cell centres, where it follows the target round a
+    corner if still in line of sight. Losing sight, it runs on blind until a
+    wall, then is stunned for 2 s, then tracks, then gives up and patrols.
+  - A catch (within 1.3 m) is reported as `hit`; it then pauses 3 s to feed and
+    cannot be caught or catch during that pause.
+- **Replication**: `MinotaurState` is one 35-byte entity block (tick, rng,
+  position, goal, target id, timer, mode, direction, failed attempts). `unpack` rejects any field
+  out of range; `Minotaur::restore` additionally rejects states that are not on
+  an open centre line. A restored copy given the same intruder inputs stays
+  identical to the original forever (tested for 6,000 ticks). Clients that do
+  not run the AI use `extrapolate()`, which walks to the next centre and stops.
+- **Inputs** are the intruder list per tick (id, position in cm, loud flag), in
+  any order; the result does not depend on order (tested). The layout and the
+  spawn come from `(match_seed, season)`; a new season respawns the Minotaur in
+  the chamber with a fresh generator, so only the season number and the
+  Minotaur state need replicating.
+- **Stronger after each failed attempt.** `attempts` counts failures; every
+  catch adds one automatically and the server calls `fail_attempt()` when a
+  party is wiped out elsewhere or retreats. Each level (up to 5) is 8% faster,
+  sees and hears one cell further, and recovers 8 ticks sooner (never under 10).
+  Level 5 and above are identical. It resets with the season (new Minotaur)
+  **(guess: a new season is a new hunt)**.
+
+### Hosting it in the game server (interface for the prototype thread)
+
+```cpp
+NavGraph graph(fair::generate(match_seed, season));        // once per season
+Minotaur boss(&graph, MinotaurConfig{}, match_seed ^ season);
+// every sim tick, after movement, before replication:
+std::vector<Intruder> in;   // everyone inside the Labyrinth layer, any order
+in.push_back({entity_id16, x_cm, y_cm, loud});  // local frame: subtract origin_world_m*100
+StepResult r = boss.step(in);
+if (r.hit) apply_damage(*r.hit);                  // r.hit is the intruder id
+// replicate: pack(boss.state()) as a 35-byte entity block, type "minotaur"
+```
+
+- One Minotaur per match, public to everyone (docs/world-map.md: the Labyrinth
+  row is public); send its block whenever the client's interest includes the
+  Labyrinth layer, at 20 Hz while chasing and once a second while patrolling.
+- `loud` is the server's call: sprinting, firing, fighting, or a placed Standard.
+- Players leaving the layer are simply dropped from `in`; it then loses sight,
+  runs on blind and gives up (tested).
+- On a new season: rebuild the graph and the Minotaur; keep nothing else.
+- On the shaft shortcut or a gate teleport the intruder's local position is
+  the shaft or door cell centre; nothing else is needed.
+
 ## Not done
 
 - Godot scene that consumes the placement list; colliders for the kit.
 - The C++ port of the generator and the replicated `season` field.
-- Monsters and loot inside the maze (spawn points on dead ends are an obvious
+- Loot inside the maze (spawn points on dead ends are an obvious
   use of the same layout) **(guess)**.
 - Argo mission grids reusing the generator at a smaller size.

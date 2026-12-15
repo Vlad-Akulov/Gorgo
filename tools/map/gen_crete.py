@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Procedurally generates the full-size Crete design map (maps/crete_proto/).
 
-Usage: gen_crete.py [outdir] [--seed N] [--candidates N]
+Usage: gen_crete.py [outdir] [--seed N] [--candidates N] [--jobs N]
 
 Each seed jitters the coast, mountains, forests and every region seed point, so no
 two seeds give the same island and nothing is mirrored. Fairness comes from search:
@@ -16,6 +16,7 @@ corner of the world. Height is metres above sea level. A tile is TILE_M metres.
 import hashlib
 import json
 import math
+import multiprocessing
 import os
 import struct
 import sys
@@ -143,10 +144,10 @@ class Gen:
         # procedural balancing: nudge Voronoi weights so the four homes (and the four poleis)
         # own similar areas whatever the coast did; the seed still decides where everything is
         for _ in range(5):
-            self.render()
+            self.assign_regions()
             for group in ("home", "neutral_polis"):
                 rs = [r for r in land_defs if r["kind"] == group]
-                tiles = {r["id"]: sum(1 for v in self.region if v == self.ridx[r["id"]]) for r in rs}
+                tiles = {r["id"]: self.region.count(self.ridx[r["id"]]) for r in rs}
                 mean = sum(tiles.values()) / len(rs)
                 for r in rs:
                     r["weight"] *= (mean / max(tiles[r["id"]], 1)) ** 0.5
@@ -158,73 +159,123 @@ class Gen:
         c, s = math.cos(self.tilt), math.sin(self.tilt)
         return math.hypot((dx * c + dy * s) / self.RX, (-dx * s + dy * c) / self.RY)
 
-    def render(self):
+    def _prepare(self):
+        """Everything render() needs that does not depend on the Voronoi weights (computed once per candidate).
+
+        The land mask, noise, coast flags, massif heights and the sea layers are pure functions of the seed
+        and the (fixed) region seed points; only the weights change between balancing passes.
+        """
+        if getattr(self, "_prep", None):
+            return
         S, LAND = self.seed, self.LAND
         CX, CY = self.CX, self.CY
-        land_ids = [r["id"] for r in LAND]
-        sea_ids = [s["id"] for s in SEAS]
-        self.region_ids = region_ids = land_ids + sea_ids
-        ridx = {rid: i for i, rid in enumerate(region_ids)}
-        terrain = bytearray(W * H); height = bytearray(W * H); region = bytearray(W * H)
+        w2, w3 = self.jit("w2", 6.28), self.jit("w3", 6.28)
+        seeds = [r["seed"] for r in LAND]
         land = [[False] * W for _ in range(H)]
         for y in range(H):
+            fy = y + 0.5
+            lrow = land[y]
             for x in range(W):
-                fx, fy = x + 0.5, y + 0.5
+                fx = x + 0.5
                 rim = 0.95 + 0.30 * (fbm(fx * 0.07, fy * 0.09, S + 7) - 0.5)
                 a = math.atan2(fy - CY, fx - CX)
-                rim += 0.07 * math.sin(2 * a + self.jit("w2", 6.28)) + 0.05 * math.sin(3 * a + self.jit("w3", 6.28))
+                rim += 0.07 * math.sin(2 * a + w2) + 0.05 * math.sin(3 * a + w3)
                 ok = self.ell(fx, fy) < rim
                 if not ok:  # land is always present under every region seed
-                    for r in LAND:
-                        if math.hypot(fx - r["seed"][0], fy - r["seed"][1]) < 4.0:
+                    for sx, sy in seeds:
+                        if math.hypot(fx - sx, fy - sy) < 4.0:
                             ok = True
                             break
-                land[y][x] = ok
+                lrow[x] = ok
         self.land = land
-
-        def is_land(x, y):
-            return 0 <= x < W and 0 <= y < H and land[y][x]
+        ridx = {rid: i for i, rid in enumerate([r["id"] for r in LAND] + [s["id"] for s in SEAS])}
+        sea_idx = [ridx[s["id"]] for s in SEAS]
+        pi = math.pi
+        tiles = []       # land tiles: (i, fx, fy, hypot to every region seed, coast, n, hmt, forest)
+        sea_region = {}  # i -> region index
+        sea_terrain = {}
         for y in range(H):
+            fy = y + 0.5
             for x in range(W):
                 i = y * W + x
-                fx, fy = x + 0.5, y + 0.5
+                fx = x + 0.5
                 if land[y][x]:
-                    best, bd = None, 1e9
-                    for r in LAND:
-                        sx, sy = r["seed"]
-                        d = math.hypot(fx - sx, (fy - sy) * 1.25) / r["weight"]
-                        if d < bd:
-                            best, bd = r, d
-                    region[i] = ridx[best["id"]]
-                    coast = any(not is_land(x + dx, y + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+                    coast = False
+                    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                        nx, ny = x + dx, y + dy
+                        if not (0 <= nx < W and 0 <= ny < H and land[ny][nx]):
+                            coast = True
+                            break
                     n = fbm(fx * 0.12, fy * 0.12, S + 1)
                     hmt = 0.0
                     for (sx, sy), sig, peak in self.massifs:
                         d = math.hypot(fx - sx, (fy - sy) * 1.2)
                         hmt = max(hmt, peak * math.exp(-(d / sig) ** 2))
-                    h = 8 + 110 * max(0.0, n - 0.25) + hmt
-                    if best["kind"] in ("home", "sacred_polis", "neutral_polis", "port"):
-                        h = 4 + 10 * n + hmt * 0.3
-                    if coast:
-                        t, h = BEACH, min(h, 3)
-                    elif h > 120:
-                        t = MOUNTAIN
-                    elif h > 48:
-                        t = HILL
-                    elif hash2(int(fx * 0.35), int(fy * 0.35), S + 3) > 0.45 and fbm(fx * 0.2, fy * 0.2, S + 5) > 0.5:
-                        t = FOREST
-                    else:
-                        t = PLAIN
-                    terrain[i], height[i] = t, int(min(255, h))
+                    forest = hash2(int(fx * 0.35), int(fy * 0.35), S + 3) > 0.45 and fbm(fx * 0.2, fy * 0.2, S + 5) > 0.5
+                    ds = tuple(math.hypot(fx - sx, (fy - sy) * 1.25) for sx, sy in seeds)
+                    tiles.append((i, ds, coast, n, hmt, forest))
                 else:
                     a = math.atan2((fy - CY) / self.RY, (fx - CX) / self.RX)
-                    sector = ("sea_e" if -math.pi / 4 <= a < math.pi / 4 else
-                              "sea_s" if math.pi / 4 <= a < 3 * math.pi / 4 else
-                              "sea_n" if -3 * math.pi / 4 <= a < -math.pi / 4 else "sea_w")
-                    region[i] = ridx[sector]
-                    near = any(is_land(x + dx, y + dy) for dx in range(-3, 4) for dy in range(-3, 4))
-                    terrain[i] = SHALLOW if near else DEEP
-        self.terrain, self.height, self.region, self.ridx = terrain, height, region, ridx
+                    sector = (0 if -pi / 4 <= a < pi / 4 else
+                              1 if pi / 4 <= a < 3 * pi / 4 else
+                              2 if -3 * pi / 4 <= a < -pi / 4 else 3)
+                    # sea order in SEAS: n, s, w, e
+                    name = ("sea_e", "sea_s", "sea_n", "sea_w")[sector]
+                    sea_region[i] = ridx[name]
+                    near = False
+                    for dx in range(-3, 4):
+                        for dy in range(-3, 4):
+                            nx, ny = x + dx, y + dy
+                            if 0 <= nx < W and 0 <= ny < H and land[ny][nx]:
+                                near = True
+                                break
+                        if near:
+                            break
+                    sea_terrain[i] = SHALLOW if near else DEEP
+        self._prep = (tiles, sea_region, sea_terrain, ridx)
+        self.ridx = ridx
+        self.region_ids = [r["id"] for r in LAND] + [s["id"] for s in SEAS]
+
+    def assign_regions(self):
+        """Region layer only (all the balancing loop needs)."""
+        self._prepare()
+        tiles, sea_region, _, ridx = self._prep
+        ws = [r["weight"] for r in self.LAND]
+        region = bytearray(W * H)
+        for i, v in sea_region.items():
+            region[i] = v
+        for t in tiles:
+            vals = [d / wt for d, wt in zip(t[1], ws)]
+            region[t[0]] = vals.index(min(vals))
+        self.region = region
+        return region
+
+    def render(self):
+        self.assign_regions()
+        tiles, _, sea_terrain, ridx = self._prep
+        region = self.region
+        LAND = self.LAND
+        kinds = [r["kind"] for r in LAND]
+        terrain = bytearray(W * H); height = bytearray(W * H)
+        for i, t in sea_terrain.items():
+            terrain[i] = t
+        for i, ds, coast, n, hmt, forest in tiles:
+            kind = kinds[region[i]]
+            h = 8 + 110 * max(0.0, n - 0.25) + hmt
+            if kind in ("home", "sacred_polis", "neutral_polis", "port"):
+                h = 4 + 10 * n + hmt * 0.3
+            if coast:
+                t, h = BEACH, min(h, 3)
+            elif h > 120:
+                t = MOUNTAIN
+            elif h > 48:
+                t = HILL
+            elif forest:
+                t = FOREST
+            else:
+                t = PLAIN
+            terrain[i], height[i] = t, int(min(255, h))
+        self.terrain, self.height = terrain, height
 
     def coast_radius(self, a):
         """Distance (tiles, in the elliptic frame) from the centre to the last land tile along angle a."""
@@ -394,22 +445,45 @@ class Gen:
             monsters=monsters, hazards=[], labyrinth=labyrinth)
 
 
-def search(seed, n, quiet=False):
-    """Score candidates seed..seed+n-1; return (best_gen, best_doc, table)."""
-    table, best = [], None
-    for s in range(seed, seed + n):
-        g = Gen(s)
-        try:
-            doc = g.build()
-            f = map_fairness.fairness(doc, g.terrain)
-        except ValueError as e:
-            table.append(dict(seed=s, score=None, ok=False, note=str(e)))
-            continue
-        sp = f["spreads"]
-        table.append(dict(seed=s, score=f["score"], ok=f["ok"], reachable=f["reachable"], spreads=sp))
-        if f["ok"] and (best is None or f["score"] < best[2]["score"]):
-            best = (g, doc, f)
-    return best, table
+def score_seed(s):
+    """Build and score one candidate. Returns (table_row, fairness_or_None); pure function of s."""
+    g = Gen(s)
+    try:
+        doc = g.build()
+        f = map_fairness.fairness(doc, g.terrain)
+    except ValueError as e:
+        return dict(seed=s, score=None, ok=False, note=str(e)), None
+    return dict(seed=s, score=f["score"], ok=f["ok"], reachable=f["reachable"], spreads=f["spreads"]), f
+
+
+def _score_row(s):
+    return score_seed(s)[0]
+
+
+def search(seed, n, quiet=False, jobs=None):
+    """Score candidates seed..seed+n-1; return (best_gen, best_doc, best_fairness) and the table.
+
+    Candidates are scored in worker processes (jobs, default cpu count; 1 = serial in-process). The result
+    does not depend on jobs: rows come back in seed order and the first lowest-scoring passing seed wins.
+    The winner is rebuilt in this process so no large objects cross process boundaries.
+    """
+    seeds = list(range(seed, seed + n))
+    jobs = max(1, min(jobs or os.cpu_count() or 1, len(seeds)))
+    if jobs == 1:
+        table = [_score_row(s) for s in seeds]
+    else:
+        with multiprocessing.Pool(jobs) as pool:
+            table = pool.map(_score_row, seeds, chunksize=1)
+    best_row = None
+    for row in table:
+        if row["ok"] and (best_row is None or row["score"] < best_row["score"]):
+            best_row = row
+    if best_row is None:
+        return None, table
+    g = Gen(best_row["seed"])
+    doc = g.build()
+    f = map_fairness.fairness(doc, g.terrain)
+    return (g, doc, f), table
 
 
 def print_table(table, chosen):
@@ -423,8 +497,8 @@ def print_table(table, chosen):
               f"{'Y' if t['ok'] else 'n'}{'*' if t['seed'] == chosen else ' '} {cells}")
 
 
-def main(outdir, seed=SEED, n=64):
-    best, table = search(seed, n)
+def main(outdir, seed=SEED, n=64, jobs=None):
+    best, table = search(seed, n, jobs=jobs)
     if best is None:
         print_table(table, None)
         sys.exit("no candidate passed the hard limits; widen --candidates")
@@ -503,15 +577,17 @@ def write_preview(path, terrain, height, region, doc, scale=5):
 
 if __name__ == "__main__":
     args = sys.argv[1:]
-    seed, n, out = SEED, 64, None
+    seed, n, out, jobs = SEED, 64, None, None
     while args:
         a = args.pop(0)
         if a == "--seed":
             seed = int(args.pop(0))
         elif a == "--candidates":
             n = int(args.pop(0))
+        elif a == "--jobs":
+            jobs = int(args.pop(0))
         else:
             out = a
     out = out or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "maps", "crete_proto")
     os.makedirs(out, exist_ok=True)
-    main(out, seed, n)
+    main(out, seed, n, jobs)

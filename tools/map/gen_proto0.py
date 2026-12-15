@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generates maps/proto0.json: the 64x64 map for prototype 0 (Sparta shooter vs Thebes RTS).
 
-Usage: gen_proto0.py [out.json] [--seed N] [--candidates N]
+Usage: gen_proto0.py [out.json] [--seed N] [--candidates N] [--jobs N]
 
 Format: docs/prototype.md, section "The map". One grid shared by every faction;
 regions are labels on it. Thebes holds the north, Sparta the south, and the only
@@ -16,11 +16,12 @@ output is reproducible.
 """
 import json
 import math
+import multiprocessing
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from map_fairness import dijkstra  # noqa: E402
+from map_fairness import dijkstra_flat, pad_grid  # noqa: E402
 
 W = H = 64
 SEED = 1
@@ -186,52 +187,62 @@ class Cand:
             self.sanct[i] = (x, y, r[y][x])
 
     # ---- scoring ----
-    def walk(self, x, y):
-        return 1.0 if self.t[y][x] in "GF" else None
-
-    def evaluate(self):
+    def evaluate(self, prune=False):
+        """Score the candidate. With prune=True, return None as soon as a hard rule or soft limit that
+        the dijkstra-free metrics already decide fails: such a candidate can never be chosen or counted
+        as passed, so nothing observable changes."""
         if not self.ok:
             return None
         t = self.t
         res = {}
-        ds = {n: dijkstra(W, H, self.walk, [STARTS[n]]) for n in STARTS}
         cx, cy = CHOKE
-        res["reach"] = ds["thebes"][STARTS["sparta"][1]][STARTS["sparta"][0]] < math.inf
-        # the pass is the only route: row 31 is one contiguous run through the choke, and closing it splits the map
-        row = [x for x in range(W) if t[cy][x] in "GF"]
-        run = bool(row) and row == list(range(row[0], row[-1] + 1)) and cx in row
-        blocked = lambda x, y: None if y == cy else self.walk(x, y)
-        dn = dijkstra(W, H, blocked, [STARTS["thebes"]])
-        res["only_pass"] = run and dn[STARTS["sparta"][1]][STARTS["sparta"][0]] == math.inf
         res["starts_walk"] = all(t[y][x] in "GF" for x, y in STARTS.values())
-        dc = {n: ds[n][cy][cx] for n in STARTS}
-        res["choke_d"] = dc
-        mine = {}
-        for n, home in (("thebes", "a"), ("sparta", "b")):
-            mine[n] = sorted(round(ds[n][y][x], 1) for (x, y, g) in self.mines if g == home)
-        res["mines"] = mine
-        res["near"] = {n: sum(1 for d in v if d <= MINE_RANGE) for n, v in mine.items()}
-        # every mine and sanctuary reachable
-        res["feat_reach"] = all(ds["thebes"][y][x] < math.inf for (x, y, g) in self.mines + self.sanct)
+        res["pin"] = t[12][10] == "W"      # the north lake must still cover (10,12), the tile the client tests pin
         area = {"thebes": 0, "sparta": 0}
         cover = {"thebes": 0, "sparta": 0}
         for y in range(H):
             n = "thebes" if y < HALF else "sparta"
-            for x in range(W):
-                if t[y][x] in "GF":
-                    area[n] += 1
-                if t[y][x] == "F":
-                    cover[n] += 1
+            row = t[y]
+            area[n] += row.count("G") + row.count("F")
+            cover[n] += row.count("F")
         res["area"], res["cover"] = area, cover
         sp = lambda a, b: abs(a - b) / max(a, b, 1e-9)
-        res["sp_choke"] = sp(dc["thebes"], dc["sparta"]) if max(dc.values()) < math.inf else 1.0
         res["sp_area"] = sp(area["thebes"], area["sparta"])
         res["sp_cover"] = sp(cover["thebes"], cover["sparta"])
+        # the pass is the only route: row 31 is one contiguous run through the choke
+        row = [x for x in range(W) if t[cy][x] in "GF"]
+        run = bool(row) and row == list(range(row[0], row[-1] + 1)) and cx in row
+        if prune and not (res["starts_walk"] and res["pin"] and run
+                          and res["sp_area"] <= LIM_AREA and res["sp_cover"] <= LIM_COVER):
+            return None
+        pw = W + 2
+        walk = [1.0 if c in "GF" else None for row_ in t for c in row_]
+        grid = pad_grid(W, H, (walk[y * W:(y + 1) * W] for y in range(H)))
+        pid = lambda x, y: (y + 1) * pw + x + 1
+        st = {n: pid(*STARTS[n]) for n in STARTS}
+        targets = [st["sparta"], pid(cx, cy)] + [pid(x, y) for (x, y, g) in self.mines + self.sanct]
+        dist = {n: dijkstra_flat(W, H, grid, [st[n]], targets) for n in STARTS}
+        ds = {n: (lambda d: (lambda x, y: d[pid(x, y)]))(dist[n]) for n in STARTS}
+        res["reach"] = ds["thebes"](*STARTS["sparta"]) < math.inf
+        # closing row 31 must split the map
+        blocked = list(grid)
+        for x in range(W):
+            blocked[pid(x, cy)] = None
+        dn = dijkstra_flat(W, H, blocked, [st["thebes"]], [st["sparta"]])
+        res["only_pass"] = run and dn[st["sparta"]] == math.inf
+        dc = {n: ds[n](cx, cy) for n in STARTS}
+        res["choke_d"] = dc
+        mine = {}
+        for n, home in (("thebes", "a"), ("sparta", "b")):
+            mine[n] = sorted(round(ds[n](x, y), 1) for (x, y, g) in self.mines if g == home)
+        res["mines"] = mine
+        res["near"] = {n: sum(1 for d in v if d <= MINE_RANGE) for n, v in mine.items()}
+        # every mine and sanctuary reachable
+        res["feat_reach"] = all(ds["thebes"](x, y) < math.inf for (x, y, g) in self.mines + self.sanct)
+        res["sp_choke"] = sp(dc["thebes"], dc["sparta"]) if max(dc.values()) < math.inf else 1.0
         mt, ms = mine["thebes"][:2], mine["sparta"][:2]
         res["sp_mine"] = sp(sum(mt) or 1, sum(ms) or 1) if len(mt) == 2 and len(ms) == 2 else 1.0
         res["sp_nearcount"] = abs(res["near"]["thebes"] - res["near"]["sparta"])
-        # the north lake must still cover (10,12), the tile the client tests pin
-        res["pin"] = t[12][10] == "W"
         res["pass_hard"] = (res["reach"] and res["only_pass"] and res["starts_walk"] and res["feat_reach"]
                             and res["near"]["thebes"] >= 2 and res["near"]["sparta"] >= 2 and res["pin"])
         res["pass_soft"] = (res["sp_choke"] <= LIM_CHOKE and res["sp_area"] <= LIM_AREA
@@ -268,21 +279,33 @@ class Cand:
         }
 
 
-def search(seed, n):
-    table, best = [], None
-    for s in range(seed, seed + n):
-        c = Cand(s)
-        e = c.evaluate()
-        table.append((s, e))
+def _eval_seed(s):
+    """Build and score one candidate (pure function of s). Returns the evaluation or None."""
+    return Cand(s).evaluate(prune=True)
+
+
+def search(seed, n, jobs=None):
+    """Score seeds seed..seed+n-1 (in worker processes unless jobs == 1); the first lowest-scoring
+    passing seed wins, independent of jobs. The winner is rebuilt in this process."""
+    seeds = list(range(seed, seed + n))
+    jobs = max(1, min(jobs or os.cpu_count() or 1, len(seeds)))
+    if jobs == 1:
+        results = [_eval_seed(s) for s in seeds]
+    else:
+        with multiprocessing.Pool(jobs) as pool:
+            results = pool.map(_eval_seed, seeds, chunksize=4)
+    table, best = list(zip(seeds, results)), None
+    for s, e in table:
         if e and e["ok"] and (best is None or e["score"] < best[1]["score"]):
-            best = (c, e)
+            best = (s, e)
     if best is None:
         raise SystemExit(f"no candidate in seeds {seed}..{seed + n - 1} passed; raise --candidates")
-    return best, table
+    c = Cand(best[0])
+    return (c, c.evaluate()), table
 
 
-def main(path, seed=SEED, n=300):
-    (c, e), table = search(seed, n)
+def main(path, seed=SEED, n=300, jobs=None):
+    (c, e), table = search(seed, n, jobs)
     print(f"{sum(1 for _, x in table if x and x['ok'])}/{n} candidates passed")
     print(f"chosen seed {c.seed} score {e['score']}")
     print(f"choke distance  thebes {e['choke_d']['thebes']:.1f} sparta {e['choke_d']['sparta']:.1f}  spread {e['sp_choke']:.1%}")
@@ -299,13 +322,15 @@ def main(path, seed=SEED, n=300):
 if __name__ == "__main__":
     args = sys.argv[1:]
     out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "maps", "proto0.json")
-    seed, n = SEED, 300
+    seed, n, jobs = SEED, 300, None
     while args:
         a = args.pop(0)
         if a == "--seed":
             seed = int(args.pop(0))
         elif a == "--candidates":
             n = int(args.pop(0))
+        elif a == "--jobs":
+            jobs = int(args.pop(0))
         else:
             out = a
-    main(out, seed, n)
+    main(out, seed, n, jobs)
