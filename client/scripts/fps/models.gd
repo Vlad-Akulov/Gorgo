@@ -85,6 +85,22 @@ static func unit_placeholder(kind: int) -> Node3D:
 			var club := BoxMesh.new()
 			club.size = Vector3(0.3, 0.3, 1.8)
 			root.add_child(part(club, Color(0.3, 0.25, 0.2), Vector3(0.9, 1.4, -0.6)))
+		5:  # slinger: thin, a sling over the shoulder
+			root.add_child(part(capsule(0.3, 1.6), Color(0.55, 0.5, 0.35), Vector3(0, 0.8, 0)))
+			root.add_child(part(SphereMesh.new(), Color(0.85, 0.6, 0.4), Vector3(0, 1.75, 0)))
+			(root.get_child(1) as MeshInstance3D).scale = Vector3.ONE * 0.4
+			var sling := BoxMesh.new()
+			sling.size = Vector3(0.05, 0.05, 1.0)
+			root.add_child(part(sling, Color(0.35, 0.25, 0.15), Vector3(0.4, 1.3, -0.4)))
+		6:  # drummer: a barrel drum on the belly
+			root.add_child(part(capsule(0.45, 1.8), Color(0.45, 0.2, 0.45), Vector3(0, 0.9, 0)))
+			var drum := CylinderMesh.new()
+			drum.top_radius = 0.55
+			drum.bottom_radius = 0.55
+			drum.height = 0.6
+			var d := part(drum, Color(0.85, 0.7, 0.3), Vector3(0, 1.0, -0.5))
+			d.rotation.x = PI / 2.0
+			root.add_child(d)
 	return root
 
 

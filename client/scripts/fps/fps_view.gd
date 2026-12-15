@@ -16,6 +16,8 @@ const BTN_FIRE := 1
 const BTN_JUMP := 2
 const BTN_BASH := 4
 const BTN_PLANT := 8
+const BTN_CRY := 32   # Q: war cry, roots nearby Theban units
+const BTN_VOLLEY := 64  # R: three javelins in a fan
 const BTN_USE := 16  # F: enter or leave the Labyrinth at a gate (needs the server's --maze)
 
 # event types, as numbered by the server
@@ -493,6 +495,8 @@ func _read_input() -> Dictionary:
 		if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or Input.is_key_pressed(KEY_SHIFT): b |= BTN_BASH
 		if Input.is_key_pressed(KEY_E): b |= BTN_PLANT
 		if Input.is_key_pressed(KEY_F): b |= BTN_USE
+		if Input.is_key_pressed(KEY_Q): b |= BTN_CRY
+		if Input.is_key_pressed(KEY_R): b |= BTN_VOLLEY
 	return {"mx": mx, "my": my, "b": b}
 
 
@@ -526,8 +530,14 @@ func _on_world() -> void:
 	for u in w.get("units", []):
 		var id := int(u[0])
 		var kind := int(u[5])
-		var e := _ensure(id, "unit%d" % kind, func() -> Node3D: return FpsModels.make(["theban_runner", "theban_shieldwall", "theban_brute", "theban_sower"][clampi(kind - 1, 0, 3)], func() -> Node3D: return FpsModels.unit_placeholder(kind)))
-		e["max_hp"] = [40, 200, 400, 40][clampi(kind - 1, 0, 3)]
+		var names := ["theban_runner", "theban_shieldwall", "theban_brute", "theban_sower", "theban_bone_slinger", "theban_war_drum_carrier"]
+		var e := _ensure(id, "unit%d" % kind, func() -> Node3D:
+			var ent: String = names[clampi(kind - 1, 0, 5)]
+			return UnitMotion.make_anim(ent, FpsModels.make(ent, func() -> Node3D: return FpsModels.unit_placeholder(kind))))
+		e["anim"] = e["node"]
+		e["max_hp"] = [40, 200, 400, 40, 30, 80][clampi(kind - 1, 0, 5)]
+		e["order"] = int(u[7])
+		e["hp_now"] = int(u[3])
 		_set_target(e, Vector3(float(u[1]), 0, float(u[2])), float(u[4]), int(u[3]))
 		seen[id] = true
 	for b in w.get("buildings", []):
@@ -564,7 +574,11 @@ func _on_world() -> void:
 	_update_maze(mine)
 	for id in _entities.keys():
 		if not seen.has(id):
-			(_entities[id]["node"] as Node3D).queue_free()
+			var gone: Dictionary = _entities[id]
+			if gone.has("anim") and UnitMotion.looks_dead(gone):
+				UnitMotion.retire(gone, self)  # falls instead of popping out
+			else:
+				(gone["node"] as Node3D).queue_free()
 			_entities.erase(id)
 	_update_hud(mine)
 
@@ -726,6 +740,10 @@ func _update_hud(mine: Array) -> void:
 func _on_event(ev: Dictionary) -> void:
 	var t := _event_type(ev.get("type", -1))
 	var pos := Vector3(float(ev.get("x", 0)), 1.0, float(ev.get("y", 0)))
+	if str(ev.get("type", "")) == "war_cry":  # a Spartan roared: a gold shockwave
+		_ring(pos)
+		_flash(pos + Vector3(0, 1.0, 0), 9.0, Color(1.0, 0.8, 0.3), 0.45)
+		return
 	var mine := int(ev.get("b", -1)) == Net.me_player
 	match t:
 		EV_FIRE:
@@ -822,6 +840,8 @@ func _process(dt: float) -> void:
 		var node := e["node"] as Node3D
 		node.position = node.position.lerp(e["target"], k)
 		node.rotation.y = lerp_angle(node.rotation.y, e["yaw"], k)
+		if e.has("anim") and e["anim"] != null:
+			UnitMotion.drive(e, dt, int(e.get("order", 0)), int(e.get("hp_now", 1)))
 	for f in _fx:
 		f["ttl"] -= dt
 		var n := f["node"] as MeshInstance3D

@@ -36,7 +36,7 @@ inline constexpr uint8_t kTypeObjective = 11; // bounty beast / relic / riddle s
 inline constexpr uint8_t kObjBeast = 1, kObjRelic = 2, kObjStone = 3;
 inline constexpr uint8_t kTypeMonster = 7; // a roaming neutral monster (world/wander), see monsters.h
 
-enum class UnitKind : uint8_t { Runner = 1, Shieldwall = 2, Brute = 3, Worker = 4 };
+enum class UnitKind : uint8_t { Runner = 1, Shieldwall = 2, Brute = 3, Worker = 4, Slinger = 5, Drummer = 6 };
 enum class BuildingKind : uint8_t { Standard = 1, ToothField = 2, Tower = 3 };
 
 inline constexpr size_t kUnitStateSize = 16;

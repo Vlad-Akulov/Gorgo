@@ -43,7 +43,7 @@ TEST(bridge_world_json_is_valid_json_with_the_right_numbers) {
     CHECK(std::fabs(*(*unit)[2].as_number() + 0.5) < 1e-6);
     CHECK(std::fabs(*(*unit)[4].as_number() - 1.5708) < 1e-3);  // 64/256 of a turn
     const auto& hero = (*j->find("heroes")->as_array())[0].as_array();
-    CHECK(hero && hero->size() == 12);
+    CHECK(hero && hero->size() == 13);
     CHECK(std::fabs(*(*hero)[4].as_number() - 1.5708) < 1e-3);  // 16384/65536 of a turn
     CHECK_EQ((*hero)[8].as_int().value(), 255);
     CHECK(std::fabs(*(*hero)[10].as_number() + 3.0) < 1e-6);

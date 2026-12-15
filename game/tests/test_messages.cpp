@@ -76,3 +76,12 @@ TEST(messages_command_reply_carries_the_population_cap_result) {
     std::vector<uint8_t> bad = {uint8_t(DownMessage::CommandReply), uint8_t(uint8_t(CommandResult::ShopClosed) + 1)};
     CHECK(!decode_command_reply(bad).has_value());
 }
+
+TEST(messages_hero_input_keeps_the_ability_buttons) {
+    std::vector<HeroInput> in(1);
+    in[0].seq = 1;
+    in[0].buttons = kBtnFire | kBtnCry | kBtnVolley;
+    auto back = decode_inputs(encode_inputs(in));
+    CHECK(back && !back->empty());
+    CHECK_EQ(int(back->back().buttons), int(kBtnFire | kBtnCry | kBtnVolley));
+}

@@ -8,6 +8,8 @@ const SOW := [
 	{"kind": 2, "name": "Shieldwall", "cost": 30, "key": "2"},
 	{"kind": 3, "name": "Brute", "cost": 60, "key": "3"},
 	{"kind": 4, "name": "Worker", "cost": 12, "key": "4"},
+	{"kind": 5, "name": "Slinger", "cost": 40, "key": "5"},
+	{"kind": 6, "name": "Drummer", "cost": 70, "key": "6"},
 ]
 
 var view
@@ -124,7 +126,7 @@ func _ready() -> void:
 	for s in SOW:
 		var b := Button.new()
 		b.text = "%s (%s)  %d Bronze" % [s.name, s.key, s.cost]
-		b.custom_minimum_size = Vector2(135, 44)
+		b.custom_minimum_size = Vector2(100, 44)
 		b.pressed.connect(func(): view.sow(s.kind))
 		brow.add_child(b)
 		sow_buttons[s.kind] = b
@@ -233,6 +235,7 @@ func _process(dt: float) -> void:
 	_age += dt
 	goal_label.visible = _age < 60.0 and int(m.get("phase", 1)) != 2
 	var queued: int = int(field.get("queued", 0)) if not field.is_empty() else 0
+	var season_n := int((view._world.get("shop", {}) as Dictionary).get("season", 3)) if view._world.get("shop", null) is Dictionary else 3
 	for s in SOW:
 		var why := ""
 		if field.is_empty():
@@ -243,6 +246,8 @@ func _process(dt: float) -> void:
 			why = "Population cap reached (%d/%d)." % [pop, pop_cap]
 		elif queued >= 4:
 			why = "This tooth field's queue is full (4)."
+		elif _locked(s.kind, me, season_n):
+			why = "%s: %s" % [s.name, _locked_why(s.kind)]
 		elif bronze < s.cost:
 			why = "Not enough Bronze: %s costs %d, you have %d." % [s.name, s.cost, bronze]
 		sow_buttons[s.kind].disabled = why != ""
@@ -296,3 +301,19 @@ func _update_shop(me: Dictionary, bronze: int) -> void:
 			var p := ShopItems.price(it, lv, standing)
 			b.text = "%s %d" % [it.name, p]
 			b.disabled = not near or bronze < p or not bool(shop.get("open", true))
+
+
+## Troops that are not available yet: Shieldwalls and Brutes need their drill in the build-up (the shop sells them),
+## Slingers and Drummers arrive when the build-up ends (season 3).
+func _locked(kind: int, me: Dictionary, season: int) -> bool:
+	if season > 2:
+		return false
+	match kind:
+		2: return int(me.get("shield_drill", 0)) == 0
+		3: return int(me.get("brute_drill", 0)) == 0
+		5, 6: return true
+	return false
+
+
+func _locked_why(kind: int) -> String:
+	return "arrives when the build-up ends (season 3)." if kind >= 5 else "buy its drill at the Corinthian Exchange (G sends a unit there)."

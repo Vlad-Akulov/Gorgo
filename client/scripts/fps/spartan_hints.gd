@@ -26,8 +26,11 @@ var _shop_t := Vector3.ZERO
 var _shop_dist := 1e9
 var _shop_text := ""       # the catalogue lines, shown while near an open shop
 var _money: Label
+var _abilities: Label
 var _shop_panel: Label
 
+const CRY_COOLDOWN := 25.0     # seconds, game/include/gorgo/game/sim.h AbilityConfig
+const VOLLEY_COOLDOWN := 12.0
 const SHOP_REACH := 8.0
 const SHRINE_RADIUS := 5.0
 const BEAST_COL := Color(1.0, 0.45, 0.35)
@@ -64,7 +67,7 @@ func _ready() -> void:
 	_objective = Label.new()
 	_objective.add_theme_font_size_override("font_size", 14)
 	_objective.add_theme_color_override("font_color", Color(0.95, 0.95, 1))
-	_objective.text = "OBJECTIVE\n- Take the green shrines: stand 6 s (+30 drachma, +3 Kleos)\n- Spend drachma at the pink shop (keys 1-9, the more you spend the cheaper)\n- Slay beasts for drachma, fetch the cyan relic to the shop,\n  step on the numbered stones in order 1 2 3\n- Strip Theban mines: stand beside one 4 s (+3 Kleos)\n- Plant Standards (E): +1 Kleos / 5 s each\n- Esc: controls and help"
+	_objective.text = "OBJECTIVE\n- Take the green shrines: stand 6 s (+30 drachma, +3 Kleos)\n- Spend drachma at the pink shop (keys 1-9, the more you spend the cheaper)\n- Slay beasts for drachma, fetch the cyan relic to the shop,\n  step on the numbered stones in order 1 2 3\n- Strip Theban mines: stand beside one 4 s (+3 Kleos)\n- Plant Standards (E): +1 Kleos / 5 s each\n- Q war cry roots nearby Thebans, R javelin volley\n- Esc: controls and help"
 	panel.add_child(_objective)
 	_shop_panel = Label.new()
 	_shop_panel.position = Vector2(14, 230)
@@ -74,6 +77,14 @@ func _ready() -> void:
 	_shop_panel.add_theme_constant_override("outline_size", 5)
 	_shop_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_shop_panel)
+	_abilities = Label.new()
+	_abilities.position = Vector2(24, 560)
+	_abilities.add_theme_font_size_override("font_size", 17)
+	_abilities.add_theme_color_override("font_color", Color(0.95, 0.95, 1.0))
+	_abilities.add_theme_color_override("font_outline_color", Color.BLACK)
+	_abilities.add_theme_constant_override("outline_size", 5)
+	_abilities.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_abilities)
 	_money = Label.new()
 	_money.position = Vector2(24, 596)
 	_money.add_theme_font_size_override("font_size", 20)
@@ -118,6 +129,11 @@ func _process(_dt: float) -> void:
 		queue_redraw()
 		return
 	var hp := Vector2(float(hero[1]), float(hero[2]))
+	if hero.size() > 12:  # [..., reserved]: high nibble war cry, low nibble volley (15 = just used)
+		var packed := int(hero[12])
+		var cry := (packed >> 4) & 15
+		var vol := packed & 15
+		_abilities.text = "Q  War cry  %s     R  Volley  %s     Shift  Bash" % ["ready" if cry == 0 else "%d s" % ceili(cry / 15.0 * CRY_COOLDOWN), "ready" if vol == 0 else "%d s" % ceili(vol / 15.0 * VOLLEY_COOLDOWN)]
 	var dead := (int(hero[7]) & 8) != 0 or int(hero[6]) <= 0
 	if dead:
 		_prompt.text = "Respawning in %d" % int(ceil(float(me.get("respawn_ds", 0)) / 10.0))

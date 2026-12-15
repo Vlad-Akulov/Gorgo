@@ -81,6 +81,8 @@ const UnitStats kStats[] = {
     {200, 4.5f, 0.55f, 12, 0.9f, 0.6f, 30, 3.0f, 1},   // shieldwall: hold ground
     {400, 3.5f, 0.8f, 30, 1.4f, 0.8f, 60, 5.0f, 2},    // brute: slow anchor
     {40, 5.5f, 0.4f, 0, 1.0f, 0.5f, 12, 1.5f, 1},      // worker: mines Bronze, cannot fight
+    {30, 7.5f, 0.4f, 11, 1.6f, 15.0f, 40, 2.5f, 2},    // slinger: fragile, hits from 15 m (needs a clear line)
+    {80, 5.0f, 0.5f, 0, 1.0f, 0.5f, 70, 4.0f, 3},      // drummer: no attack, its beat speeds and strengthens the units near it
 };
 
 float yaw_to_radians(uint16_t yaw) { return float(yaw) * (2.0f * kPi / 65536.0f); }
@@ -264,7 +266,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         Building& field = it->second;
         if (field.owner != player_index) return CommandResult::NotAllowed;
         if (field.build_left > 0) return CommandResult::Invalid;  // still being raised
-        if (c.kind < UnitKind::Runner || c.kind > UnitKind::Worker) return CommandResult::Invalid;
+        if (c.kind < UnitKind::Runner || c.kind > UnitKind::Drummer) return CommandResult::Invalid;
         if (!unit_unlocked(player_index, c.kind)) return CommandResult::Locked;
         if (field.queue.size() >= kSowQueueMax) return CommandResult::QueueFull;
         if (population(player_index) >= kPopCap) return CommandResult::PopulationCap;
@@ -424,7 +426,15 @@ void Sim::tick_hero(Hero& h, float dt) {
     h.javelin_cd = std::max(0.0f, h.javelin_cd - dt);
     h.plant_cd = std::max(0.0f, h.plant_cd - dt);
 
+    h.cry_cd = std::max(0.0f, h.cry_cd - dt);
+    h.volley_cd = std::max(0.0f, h.volley_cd - dt);
     if ((in.buttons & kBtnFire) && h.javelin_cd <= 0) fire_javelin(h);
+    if ((in.buttons & kBtnCry) && h.cry_cd <= 0 && !in_maze(h.pos)) war_cry(h);
+    if ((in.buttons & kBtnVolley) && h.volley_cd <= 0 && !in_maze(h.pos)) {
+        h.volley_cd = config_.abilities.volley_cooldown_s;
+        const float a = h.yaw, spread = config_.abilities.volley_spread;
+        for (float off : {-spread, 0.0f, spread}) fire_javelin_dir(h, direction_of(a + off), config_.abilities.volley_damage_pct);
+    }
     if (bash) bash_hit(h);
     const bool plant_down = (in.buttons & kBtnPlant) != 0;
     if (plant_down && !h.plant_was_down && !in_maze(h.pos)) plant_standard(h);
@@ -455,7 +465,10 @@ void Sim::use_portal(Hero& h) {
 
 void Sim::fire_javelin(Hero& h) {
     h.javelin_cd = javelin_period(h.owner);
-    const Vec2 dir = direction_of(h.yaw);
+    fire_javelin_dir(h, direction_of(h.yaw), 100);
+}
+
+void Sim::fire_javelin_dir(Hero& h, Vec2 dir, int damage_pct) {
     const float wall = map_->ray_distance(h.pos, dir, javelin_range(h.owner));
 
     struct Hit {
@@ -487,10 +500,10 @@ void Sim::fire_javelin(Hero& h) {
     if (!best.id) return;
 
     if (best.beast) {
-        hit_beast(best.id, javelin_damage(h.owner), h.owner);
+        hit_beast(best.id, javelin_damage(h.owner) * damage_pct / 100, h.owner);
     } else if (best.unit) {
         Unit& u = units_[best.id];
-        int dmg = javelin_damage(h.owner);
+        int dmg = javelin_damage(h.owner) * damage_pct / 100;
         const float facing = dot(dir, direction_of(u.heading));
         if (u.kind == UnitKind::Shieldwall) {
             if (u.shield_broken > 0) {
@@ -504,7 +517,7 @@ void Sim::fire_javelin(Hero& h) {
         if (u.kind == UnitKind::Brute && facing > 0.5f) dmg *= 3;                          // the back is soft
         damage_unit(u, dmg, h.owner);
     } else {
-        damage_building(buildings_[best.id], javelin_damage(h.owner), h.owner);
+        damage_building(buildings_[best.id], javelin_damage(h.owner) * damage_pct / 100, h.owner);
     }
 }
 
@@ -686,14 +699,44 @@ void Sim::tick_units(float dt) {
     separate_units();
 }
 
+bool Sim::drum_near(const Unit& u) const {
+    if (u.kind == UnitKind::Drummer) return false;
+    const float r = config_.abilities.drum_radius;
+    for (const auto& [id, d] : units_)
+        if (d.kind == UnitKind::Drummer && d.hp > 0 && d.owner == u.owner && distance(d.pos, u.pos) <= r) return true;
+    return false;
+}
+
+bool Sim::drummed(uint32_t unit_id) const {
+    auto it = units_.find(unit_id);
+    return it != units_.end() && drum_near(it->second);
+}
+
+void Sim::war_cry(Hero& h) {
+    h.cry_cd = config_.abilities.cry_cooldown_s;
+    int stunned = 0;
+    for (auto& [id, u] : units_) {
+        if (u.hp <= 0 || distance(u.pos, h.pos) > config_.abilities.cry_radius) continue;
+        u.stun = config_.abilities.cry_stun_s;
+        u.path.clear();
+        ++stunned;
+    }
+    emit({Event::Type::WarCry, h.id, h.owner, h.pos, {}, stunned});
+}
+
 void Sim::tick_unit(Unit& u, float dt) {
     if (u.hp <= 0) return;
     const UnitStats& s = stats_of(u.kind);
     u.cooldown = std::max(0.0f, u.cooldown - dt);
     u.hurt = std::max(0.0f, u.hurt - dt);
     u.shield_broken = std::max(0.0f, u.shield_broken - dt);
+    u.stun = std::max(0.0f, u.stun - dt);
     u.repath_in -= dt;
     u.moving = false;
+    if (u.stun > 0) return;  // a war cry rooted it
+    const bool beat = drum_near(u);  // inside a friendly drummer's aura
+    const float beat_speed = beat ? 1.0f + 0.01f * float(config_.abilities.drum_speed_pct) : 1.0f;
+    const int beat_damage = beat ? s.damage * (100 + config_.abilities.drum_damage_pct) / 100 : s.damage;
 
     if (u.kind == UnitKind::Worker) {  // workers never fight: no aggro, they go to work when idle
         if (u.order == Unit::Order::Idle) {
@@ -704,7 +747,7 @@ void Sim::tick_unit(Unit& u, float dt) {
             }
             if (u.order == Unit::Order::Idle) return;
         }
-    } else if (u.order == Unit::Order::Idle || u.order == Unit::Order::AttackMove) {
+    } else if (u.kind != UnitKind::Drummer && (u.order == Unit::Order::Idle || u.order == Unit::Order::AttackMove)) {
         uint32_t t;
         if (find_target(u, u.order == Unit::Order::Idle ? kAggroIdle : kAggroAttackMove, t)) {
             u.resume_attack_move = u.order == Unit::Order::AttackMove;
@@ -735,7 +778,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                     return;
                 }
             }
-            follow_path(u, s.speed * unit_speed_mult(u.owner) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f), dt);
+            follow_path(u, s.speed * beat_speed * unit_speed_mult(u.owner) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f), dt);
             // Progress is judged on net displacement over short windows: a unit shoving into a crowd moves
             // every tick and is pushed back every tick, so per-tick movement would look like progress.
             u.stall_clock += dt;
@@ -771,12 +814,15 @@ void Sim::tick_unit(Unit& u, float dt) {
                 return;
             }
             const float edge = distance(u.pos, tpos) - tradius - s.radius;
-            if (edge <= s.reach) {
+            // A ranged unit (slinger) needs a clear line; the others reach only a few steps.
+            const bool clear = s.reach < 4.0f || map_->ray_distance(u.pos, normalized(tpos - u.pos), distance(u.pos, tpos)) >= distance(u.pos, tpos) - 0.1f;
+            if (edge <= s.reach && clear) {
                 u.heading = std::atan2(tpos.y - u.pos.y, tpos.x - u.pos.x);
                 if (u.cooldown <= 0) {
                     u.cooldown = s.period;
-                    if (hero) damage_hero(*hero, s.damage);
-                    else damage_building(*building, s.damage, 255);
+                    if (s.reach >= 4.0f) emit({Event::Type::Fire, u.id, u.owner, u.pos, normalized(tpos - u.pos), int(distance(u.pos, tpos) * 100.0f)});  // the sling stone, for the client's tracer
+                    if (hero) damage_hero(*hero, beat_damage);
+                    else damage_building(*building, beat_damage, 255);
                 }
                 return;
             }
@@ -786,7 +832,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                 u.path_index = 0;
                 u.repath_in = 0.4f;
             }
-            follow_path(u, s.speed * unit_speed_mult(u.owner) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f), dt);
+            follow_path(u, s.speed * beat_speed * unit_speed_mult(u.owner) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f), dt);
             return;
         }
     }

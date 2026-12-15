@@ -11,9 +11,9 @@ extends Node3D
 const HudScript := preload("res://scripts/rts/rts_hud.gd")
 
 const VISION_M := 45.0
-const MAX_HP := {"unit1": 40, "unit2": 200, "unit3": 400, "unit4": 40, "field": 500, "standard": 400, "tower": 600, "hero": 100}
-const KIND_ENTITY := {1: "theban_runner", 2: "theban_shieldwall", 3: "theban_brute", 4: "theban_sower"}
-const KIND_RADIUS := {1: 0.4, 2: 0.55, 3: 0.8, 4: 0.4}
+const MAX_HP := {"unit1": 40, "unit2": 200, "unit3": 400, "unit4": 40, "unit5": 30, "unit6": 80, "field": 500, "standard": 400, "tower": 600, "hero": 100}
+const KIND_ENTITY := {1: "theban_runner", 2: "theban_shieldwall", 3: "theban_brute", 4: "theban_sower", 5: "theban_bone_slinger", 6: "theban_war_drum_carrier"}
+const KIND_RADIUS := {1: 0.4, 2: 0.55, 3: 0.8, 4: 0.4, 5: 0.4, 6: 0.5}
 const OWN_COLOR := Color(0.62, 0.35, 0.85)
 const ENEMY_COLOR := Color(0.85, 0.15, 0.12)
 const BUILD_COST := 90
@@ -434,6 +434,7 @@ func _on_world(w) -> void:
 		var own := my_player < 0 or owner == my_player
 		var e := _ensure(id, "unit", kind, KIND_ENTITY.get(kind, "theban_runner"), OWN_COLOR if own else Color(0.45, 0.4, 0.5), own)
 		_set_state(e, Vector3(float(row[1]), 0, float(row[2])), float(row[4]), int(row[3]), MAX_HP["unit%d" % kind], int(row[6]))
+		e["order"] = int(row[7])
 		seen[id] = true
 	for row in w.get("buildings", []):
 		var id := int(row[0])
@@ -668,7 +669,12 @@ func _ensure(id: int, group: String, kind: int, entity: String, color: Color, ow
 	var model := _make_model(entity, color)
 	if group == "unit":
 		model.scale = Vector3.ONE * 1.3  # readable from the strategy camera
-	node.add_child(model)
+	var anim: UnitAnim = null
+	if group == "unit":
+		anim = UnitMotion.make_anim(entity, model)  # walk, attack and death animation around the model
+		node.add_child(anim)
+	else:
+		node.add_child(model)
 	add_child(node)
 	if group == "unit" or group == "field" or group == "standard" or group == "hero":
 		var disc := MeshInstance3D.new()
@@ -698,7 +704,7 @@ func _ensure(id: int, group: String, kind: int, entity: String, color: Color, ow
 	var bar := _make_bar(group)
 	node.add_child(bar)
 	var e := {"node": node, "model": model, "ring": ring, "bar": bar, "kind": kind, "group": group, "own": own,
-		"target": Vector3.ZERO, "heading": 0.0, "hp": 0, "max_hp": 1, "first": true, "progress": 0.0, "queued": 0, "dead": false, "radius": r, "damaged": false}
+		"target": Vector3.ZERO, "heading": 0.0, "hp": 0, "max_hp": 1, "first": true, "progress": 0.0, "queued": 0, "dead": false, "radius": r, "damaged": false, "anim": anim, "order": 0}
 	ents[id] = e
 	return e
 
@@ -777,7 +783,10 @@ func _remove(id: int) -> void:
 		_burst(e.node.position, Color(0.8, 0.5, 1.0), 1.4)
 	elif e.group == "standard":
 		_burst(e.node.position, Color(1, 0.4, 0.2), 2.5)
-	e.node.queue_free()
+	if e.group == "unit" and UnitMotion.looks_dead(e):
+		UnitMotion.retire(e, self)  # lingers and falls instead of popping out
+	else:
+		e.node.queue_free()
 	ents.erase(id)
 	selected.erase(id)
 	if selected_field == id:
@@ -862,6 +871,8 @@ func _process(dt: float) -> void:
 		n.position = n.position.lerp(e.target, k)
 		if e.group == "unit" or e.group == "hero":
 			n.rotation.y = lerp_angle(n.rotation.y, _yaw_for(e.heading), 1.0 - exp(-12.0 * dt))
+		if e.group == "unit":
+			UnitMotion.drive(e, dt, int(e.order), int(e.hp))
 		e.ring.visible = selected.has(id) or (e.group == "field" and selected_field == id)
 		e.bar.visible = e.damaged or selected.has(id) or e.get("building", false) or (e.group == "node" and int(e.get("arc_prog", 0)) > 0)
 	_update_build_ghost()
@@ -1101,6 +1112,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_2: sow(2)
 			KEY_3: sow(3)
 			KEY_4: sow(4)
+			KEY_5: sow(5)
+			KEY_6: sow(6)
 			KEY_G: send_to_shop()
 
 # ---- shop -------------------------------------------------------------------------------
@@ -1153,7 +1166,7 @@ func sow(kind: int) -> void:
 	var f := active_field()
 	if f.is_empty() or net == null or f.get("building", false):
 		return
-	var cost: int = {1: 15, 2: 30, 3: 60, 4: 12}[kind]
+	var cost: int = {1: 15, 2: 30, 3: 60, 4: 12, 5: 40, 6: 70}[kind]
 	if int(me().get("bronze", 0)) < cost:
 		hud.toast("Not enough Bronze")
 		return

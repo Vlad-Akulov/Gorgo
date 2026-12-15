@@ -63,6 +63,7 @@ const char* event_name(Event::Type t) {
         case Event::Type::MineChanged: return "mine_changed";
         case Event::Type::ShrineTaken: return "shrine_taken";
         case Event::Type::ObjectiveDone: return "objective_done";
+        case Event::Type::WarCry: return "war_cry";
         case Event::Type::Bought: return "bought";
         case Event::Type::ShopLooted: return "shop_looted";
     }
@@ -124,9 +125,9 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
         const HeroState& v = h.s;
         if (!first) s += ',';
         first = false;
-        put(s, "[%u,%s,%s,%s,%s,%s,%u,%u,%u,%u,%s,%s]", h.id, metres(v.x_cm).c_str(), metres(v.y_cm).c_str(), metres(v.z_cm).c_str(),
+        put(s, "[%u,%s,%s,%s,%s,%s,%u,%u,%u,%u,%s,%s,%u]", h.id, metres(v.x_cm).c_str(), metres(v.y_cm).c_str(), metres(v.z_cm).c_str(),
             fnum(double(v.yaw) * kTwoPi / 65536.0).c_str(), fnum(double(v.pitch) * (kTwoPi / 4.0) / 32767.0).c_str(), v.hp, v.flags, v.cooldown, v.owner,
-            metres(v.vx_cms).c_str(), metres(v.vy_cms).c_str());
+            metres(v.vx_cms).c_str(), metres(v.vy_cms).c_str(), unsigned(v.reserved));
     }
     s += "],\"buildings\":[";
     first = true;
