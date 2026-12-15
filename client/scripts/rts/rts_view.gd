@@ -99,7 +99,7 @@ func setup(p_map_name: String = "") -> void:
 
 	_load_map(p_map_name if p_map_name != "" else "proto0")
 	_build_fog()
-	if net and net.has_meta("args") and net.get_meta("args").has("script-rts"):
+	if net and net.has_meta("args") and (net.get_meta("args").has("script-rts") or net.get_meta("args").has("script-live")):
 		driver = load("res://scripts/rts/rts_driver.gd").new()
 		driver.view = self
 		add_child(driver)
@@ -492,10 +492,10 @@ func _update_mine(e: Dictionary, owner: int, progress: int) -> void:
 	if not e.has("own_ring"):
 		var ring := MeshInstance3D.new()
 		var torus := TorusMesh.new()
-		torus.inner_radius = 3.3
-		torus.outer_radius = 3.7
+		torus.inner_radius = 3.1
+		torus.outer_radius = 3.9
 		ring.mesh = torus
-		ring.scale = Vector3(1, 0.12, 1)
+		ring.scale = Vector3(1, 0.16, 1)
 		ring.position.y = 0.1
 		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		e.node.add_child(ring)
@@ -508,8 +508,9 @@ func _update_mine(e: Dictionary, owner: int, progress: int) -> void:
 		e["arc_prog"] = -1
 	if e.own_owner != owner:
 		e.own_owner = owner
-		var c := Color(0.55, 0.55, 0.58) if owner == 0 else (OWN_COLOR if owner == 2 else ENEMY_COLOR)
-		e.own_ring.material_override = _mat(c, 1.2)
+		# low emission: a bright ring washes out to white on the pale ground and owned/unowned look alike
+		var c := Color(0.25, 0.25, 0.3) if owner == 0 else (OWN_COLOR if owner == 2 else ENEMY_COLOR)
+		e.own_ring.material_override = _mat(c, 0.35)
 	if e.arc_prog != progress:
 		e.arc_prog = progress
 		var arc: MeshInstance3D = e.arc
@@ -987,6 +988,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 				drag_to = mb.position
 			elif drag_active:
 				drag_active = false
+				drag_to = mb.position  # the release position is authoritative (a fast drag may have no motion event in between)
 				var r := drag_rect()
 				if attack_armed and r.size.length() < 6:
 					issue_at(mb.position, "attack_move")
