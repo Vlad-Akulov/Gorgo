@@ -17,6 +17,9 @@ var clock_label: Label
 var banner: Label
 var info_label: Label
 var hint_label: Label
+var sow_hint: Label     # says what the panel is for, and why a button is greyed out
+var goal_label: Label   # the objective, shown for the first minute
+var _age := 0.0
 var toast_label: Label
 var field_label: Label
 var field_bar: ProgressBar
@@ -69,6 +72,16 @@ func _ready() -> void:
 	toast_label.add_theme_constant_override("outline_size", 6)
 	add_child(toast_label)
 
+	goal_label = _label("Spend Bronze on units at your tooth fields (buttons below, or keys 1 / 2 / 3). Hold the mines for income. Hunt the Spartan hero and his Standards: that is how Thebes scores Kleos.", 18, Color(1, 0.95, 0.75))
+	goal_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	goal_label.position = Vector2(-420, 56)
+	goal_label.custom_minimum_size = Vector2(840, 0)
+	goal_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	goal_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	goal_label.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.08))
+	goal_label.add_theme_constant_override("outline_size", 6)
+	add_child(goal_label)
+
 	# Minimap, bottom left
 	var mm_frame := PanelContainer.new()
 	mm_frame.add_theme_stylebox_override("panel", _panel_bg_style)
@@ -100,6 +113,9 @@ func _ready() -> void:
 	field_bar.custom_minimum_size = Vector2(0, 12)
 	field_bar.show_percentage = false
 	col.add_child(field_bar)
+	sow_hint = _label("", 14, Color(1, 0.9, 0.6))
+	sow_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(sow_hint)
 	var brow := HBoxContainer.new()
 	col.add_child(brow)
 	for s in SOW:
@@ -181,7 +197,7 @@ func _process(dt: float) -> void:
 		if counts.get(k, 0) > 0:
 			total += counts[k]
 			parts.append("%d %s" % [counts[k], ["", "Runner", "Shieldwall", "Brute"][k]])
-	info_label.text = ("Selected: " + ", ".join(parts)) if total > 0 else "Nothing selected"
+	info_label.text = ("Selected: " + ", ".join(parts)) if total > 0 else "No units selected: drag a box around units to select them"
 	if view.attack_armed:
 		info_label.text += "   [attack-move: click a target]"
 
@@ -193,9 +209,37 @@ func _process(dt: float) -> void:
 		field_bar.value = field.progress
 	if not field.is_empty() and field.get("building", false):
 		field_label.text = "Tooth field being raised"
+	_age += dt
+	goal_label.visible = _age < 60.0 and int(m.get("phase", 1)) != 2
+	var queued: int = int(field.get("queued", 0)) if not field.is_empty() else 0
 	for s in SOW:
-		sow_buttons[s.kind].disabled = field.is_empty() or field.get("building", false) or bronze < s.cost or int(field.get("queued", 0)) >= 4 or capped
-		sow_buttons[s.kind].tooltip_text = "Population cap reached (%d/%d)" % [pop, pop_cap] if capped else ""
+		var why := ""
+		if field.is_empty():
+			why = "You have no tooth field. Press B to build one."
+		elif field.get("building", false):
+			why = "This tooth field is still being raised."
+		elif capped:
+			why = "Population cap reached (%d/%d)." % [pop, pop_cap]
+		elif queued >= 4:
+			why = "This tooth field's queue is full (4)."
+		elif bronze < s.cost:
+			why = "Not enough Bronze: %s costs %d, you have %d." % [s.name, s.cost, bronze]
+		sow_buttons[s.kind].disabled = why != ""
+		sow_buttons[s.kind].tooltip_text = why
+	# One line that always says what to do, or what is in the way.
+	if field.is_empty():
+		sow_hint.text = "You have no tooth field. Press B and click a green spot near your base to build one (90 Bronze)."
+	elif field.get("building", false):
+		sow_hint.text = "This tooth field is still being raised; units can be sown from it when the bar fills."
+	elif capped:
+		sow_hint.text = "Population cap reached (%d/%d): no more units until some fall." % [pop, pop_cap]
+	elif queued >= 4:
+		sow_hint.text = "Queue full: wait for a unit to finish, or select another tooth field."
+	elif bronze < 15:
+		sow_hint.text = "Waiting for Bronze: the cheapest unit (Runner) costs 15."
+	else:
+		sow_hint.text = "Sow units from this tooth field: click a button, or press 1 / 2 / 3. Click another tooth field to sow from that one."
 	build_button.disabled = not view.can_afford_build()
+	build_button.tooltip_text = "Raise another tooth field (90 Bronze, up to 4). Click a green spot near your units." if not build_button.disabled else "Need 90 Bronze, and fewer than 4 tooth fields."
 	if view.build_mode:
 		info_label.text = "Placing a tooth field: click a green spot, Esc cancels"

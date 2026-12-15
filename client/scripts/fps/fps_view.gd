@@ -29,6 +29,8 @@ const EV_SOWN := 7
 const EV_MATCH_OVER := 8
 
 var _camera: Camera3D
+var _help: HelpOverlay
+var _intro: IntroBanner
 var _viewmodel: Node3D
 var _entities: Dictionary = {}  # id -> {"node": Node3D, "target": Vector3, "yaw": float, "bar": MeshInstance3D, "max_hp": int}
 var _fx: Array = []             # {"node", "ttl", "life", "vel", "grow"}
@@ -396,6 +398,22 @@ func _build_hud() -> void:
 	_status_label.position = Vector2(-320, 10)
 	_refresh_status()
 
+	# onboarding: objective box, prompts, markers, first-run banner, Esc help
+	var hints := SpartanHints.new()
+	hints.camera = _camera
+	root.add_child(hints)
+	_help = HelpOverlay.make(Net.FACTION_SPARTA)
+	add_child(_help)
+	if not _args.has("nointro"):
+		_intro = IntroBanner.make("You are the Spartan. Win by earning Kleos.", [
+			"Run to a Theban mine (follow the gold arrow) and stand beside it for 4 s: strips it, +3 Kleos.",
+			"Press E to plant a Standard: it earns +1 Kleos every 5 s while it stands.",
+			"Javelin (left click) Runners and Brutes; bash (right click) Shieldwalls. Do not fight crowds.",
+		])
+		add_child(_intro)
+	if _args.has("help"):
+		_help.open.call_deferred()
+
 
 func _refresh_status() -> void:
 	if _status_label == null:
@@ -415,10 +433,23 @@ func _input(event: InputEvent) -> void:
 		var mm := event as InputEventMouseMotion
 		_yaw = wrapf(_yaw + mm.relative.x * MOUSE_SENS, 0.0, TAU)
 		_pitch = clampf(_pitch - mm.relative.y * MOUSE_SENS, -1.45, 1.45)
-	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not (_help != null and _help.is_open()):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	elif event is InputEventKey and (event as InputEventKey).pressed and (event as InputEventKey).keycode == KEY_ESCAPE:
+	elif event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo and (event as InputEventKey).keycode == KEY_ESCAPE:
+		_toggle_help()
+		get_viewport().set_input_as_handled()
+
+
+func _toggle_help() -> void:
+	if _help == null:
+		return
+	_help.toggle()
+	if _help.is_open():
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		if _intro != null and is_instance_valid(_intro):
+			_intro.dismiss()
+	elif not _args.has("shot"):
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func _read_input() -> Dictionary:

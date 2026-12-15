@@ -28,7 +28,7 @@ func _build_menu() -> void:
 	var box := VBoxContainer.new()
 	box.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	box.custom_minimum_size = Vector2(360, 0)
-	box.position -= Vector2(180, 150)
+	box.position -= Vector2(180, 230)
 	box.add_theme_constant_override("separation", 12)
 	add_child(box)
 	var title := Label.new()
@@ -37,13 +37,36 @@ func _build_menu() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
 	var sub := Label.new()
-	sub.text = "one world, two ways to play it"
+	sub.text = "one world, many ways to play it"
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(sub)
 	_button(box, "Sparta: the hero (first person)", func() -> void: _start("fps", false))
+	_desc(box, "One Spartan hero. Strip Theban mines, plant Standards, earn Kleos.")
 	_button(box, "Thebes: the Sown Men (strategy)", func() -> void: _start("rts", false))
+	_desc(box, "Command the army. Hold the mines, sow units, hunt the hero.")
 	_button(box, "Demo: Sparta, no server", func() -> void: _start("fps", true))
+	_desc(box, "Try the Spartan offline against a scripted world.")
 	_button(box, "Quit", func() -> void: get_tree().quit())
+
+
+func _desc(parent: Control, text: String) -> void:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", 13)
+	l.add_theme_color_override("font_color", Color(0.75, 0.75, 0.85))
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	parent.add_child(l)
+
+
+func _note(parent: Control, text: String) -> void:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", 13)
+	l.add_theme_color_override("font_color", Color(0.75, 0.75, 0.85))
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	parent.add_child(l)
 
 
 func _button(parent: Control, text: String, cb: Callable) -> void:

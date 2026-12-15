@@ -1,0 +1,155 @@
+class_name SpartanHints
+extends Control
+# Onboarding layer for the Spartan: an always-visible objective box, contextual
+# prompts (stripping a mine, plant a Standard, respawn), and markers / edge
+# arrows pointing at the nearest Theban mine and the player's own Standards.
+# Numbers match docs/prototype.md: mine strip 4 s alone within 8 m (+3 Kleos),
+# a held Standard +1 Kleos per 5 s, max 2 Standards.
+
+const MINE_RADIUS := 8.0
+const RAID_TIME := 4.0
+const GOLD := Color(1.0, 0.82, 0.35)
+const STANDARD_COL := Color(0.45, 0.8, 1.0)
+
+var camera: Camera3D
+var _objective: Label
+var _prompt: Label
+var _mine_t: Vector3 = Vector3.ZERO
+var _mine_valid := false
+var _mine_dist := 0.0
+var _standards: Array = []
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var panel := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.06, 0.05, 0.09, 0.72)
+	sb.border_color = GOLD
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(5)
+	sb.set_content_margin_all(8)
+	panel.add_theme_stylebox_override("panel", sb)
+	panel.position = Vector2(14, 14)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(panel)
+	_objective = Label.new()
+	_objective.add_theme_font_size_override("font_size", 14)
+	_objective.add_theme_color_override("font_color", Color(0.95, 0.95, 1))
+	_objective.text = "OBJECTIVE\n- Strip Theban mines: stand beside one 4 s (+3 Kleos)\n- Plant Standards (E): +1 Kleos / 5 s each\n- Esc: controls and help"
+	panel.add_child(_objective)
+
+	_prompt = Label.new()
+	_prompt.set_anchors_preset(Control.PRESET_CENTER)
+	_prompt.position = Vector2(-300, 90)
+	_prompt.custom_minimum_size = Vector2(600, 0)
+	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_prompt.add_theme_font_size_override("font_size", 24)
+	_prompt.add_theme_color_override("font_color", GOLD)
+	_prompt.add_theme_color_override("font_outline_color", Color.BLACK)
+	_prompt.add_theme_constant_override("outline_size", 7)
+	_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_prompt)
+
+func _process(_dt: float) -> void:
+	var hero: Array = Net.local_hero()
+	var w: Dictionary = Net.world
+	var me: Dictionary = w.get("me", {})
+	_mine_valid = false
+	_standards.clear()
+	if hero.size() < 8:
+		_prompt.text = ""
+		queue_redraw()
+		return
+	var hp := Vector2(float(hero[1]), float(hero[2]))
+	var dead := (int(hero[7]) & 8) != 0 or int(hero[6]) <= 0
+	if dead:
+		_prompt.text = "Respawning in %d" % int(ceil(float(me.get("respawn_ds", 0)) / 10.0))
+		queue_redraw()
+		return
+
+	# nearest Theban-owned mine
+	var best = null
+	var best_d := 1e9
+	for n in w.get("nodes", []):
+		if int(n[3]) != 2:
+			continue
+		var d := hp.distance_to(Vector2(float(n[1]), float(n[2])))
+		if d < best_d:
+			best_d = d
+			best = n
+	if best != null:
+		_mine_valid = true
+		_mine_dist = best_d
+		_mine_t = Vector3(float(best[1]), 2.5, float(best[2]))
+
+	# own Standards (building kind 1 owned by me)
+	for b in w.get("buildings", []):
+		if int(b[4]) == 1 and int(b[8]) == Net.me_player:
+			_standards.append(Vector3(float(b[1]), 3.0, float(b[2])))
+
+	var prompt := ""
+	if best != null and best_d <= MINE_RADIUS:
+		var blockers := 0
+		for u in w.get("units", []):
+			if hp.distance_to(Vector2(float(u[1]), float(u[2]))) <= MINE_RADIUS + 1.0 and Vector2(float(u[1]), float(u[2])).distance_to(Vector2(float(best[1]), float(best[2]))) <= MINE_RADIUS:
+				blockers += 1
+		if blockers > 0:
+			prompt = "Thebans are guarding this mine: clear them (%d near) to strip it" % blockers
+		else:
+			var secs := float(best[4]) * RAID_TIME / 100.0
+			prompt = "Stripping the mine: %.1f / %.0f s" % [secs, RAID_TIME]
+	elif int(me.get("standards", 0)) < 2:
+		prompt = "Press E to plant a Standard"
+		if best != null:
+			prompt += "   |   follow the gold arrow to a Theban mine"
+	elif best != null:
+		prompt = "Follow the gold arrow to a Theban mine and stand beside it"
+	_prompt.text = prompt
+	queue_redraw()
+
+func _draw() -> void:
+	if camera == null:
+		return
+	if _mine_valid and _mine_dist > MINE_RADIUS:
+		_marker(_mine_t, GOLD, "MINE  %dm" % int(_mine_dist))
+	var hero: Array = Net.local_hero()
+	for s in _standards:
+		var d := 0.0
+		if hero.size() > 2:
+			d = Vector2(float(hero[1]), float(hero[2])).distance_to(Vector2(s.x, s.z))
+		_marker(s, STANDARD_COL, "STANDARD  %dm" % int(d))
+
+func _marker(p: Vector3, col: Color, text: String) -> void:
+	var sz := get_viewport_rect().size
+	var behind := camera.is_position_behind(p)
+	var sp := camera.unproject_position(p)
+	var margin := 48.0
+	var on_screen := not behind and sp.x > margin and sp.x < sz.x - margin and sp.y > margin and sp.y < sz.y - margin
+	var font := ThemeDB.fallback_font
+	if on_screen:
+		# diamond over the target plus a label
+		var pts := PackedVector2Array([sp + Vector2(0, -14), sp + Vector2(10, 0), sp + Vector2(0, 14), sp + Vector2(-10, 0)])
+		draw_colored_polygon(pts, col)
+		draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[3], pts[0]]), Color.BLACK, 2.0)
+		draw_string_outline(font, sp + Vector2(-50, -22), text, HORIZONTAL_ALIGNMENT_CENTER, 100, 14, 5, Color.BLACK)
+		draw_string(font, sp + Vector2(-50, -22), text, HORIZONTAL_ALIGNMENT_CENTER, 100, 14, col)
+		return
+	# off screen: arrow on the screen edge toward the target
+	var dir := sp - sz * 0.5
+	if behind:
+		dir = -dir
+	if dir.length() < 1.0:
+		dir = Vector2(0, 1)
+	dir = dir.normalized()
+	var half := sz * 0.5 - Vector2(margin, margin)
+	var k := minf(half.x / maxf(absf(dir.x), 0.001), half.y / maxf(absf(dir.y), 0.001))
+	var pos := sz * 0.5 + dir * k
+	var side := Vector2(-dir.y, dir.x)
+	var tri := PackedVector2Array([pos + dir * 18, pos - dir * 10 + side * 14, pos - dir * 10 - side * 14])
+	draw_colored_polygon(tri, col)
+	draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2], tri[0]]), Color.BLACK, 2.0)
+	var tp := pos - dir * 34 - Vector2(50, -5)
+	tp.x = clampf(tp.x, 4.0, sz.x - 104.0)
+	draw_string_outline(font, tp, text, HORIZONTAL_ALIGNMENT_CENTER, 100, 14, 5, Color.BLACK)
+	draw_string(font, tp, text, HORIZONTAL_ALIGNMENT_CENTER, 100, 14, col)

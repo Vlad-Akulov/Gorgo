@@ -41,6 +41,8 @@ var drag_active := false
 var drag_from := Vector2.ZERO
 var drag_to := Vector2.ZERO
 var hud
+var help_overlay: HelpOverlay
+var intro_banner: IntroBanner
 var fog_mat: ShaderMaterial
 var asset_files := {}   # entity name -> absolute file path
 var model_cache := {}   # entity name -> Node3D (template) or null
@@ -97,9 +99,22 @@ func setup(p_map_name: String = "") -> void:
 	hud.view = self
 	add_child(hud)
 
+	help_overlay = HelpOverlay.make(Net.FACTION_THEBES)
+	add_child(help_overlay)
+	var _oa: Dictionary = Net.get_meta("args") if Net.has_meta("args") else {}
+	if not _oa.has("nointro"):
+		intro_banner = IntroBanner.make("You command Thebes. Win by earning Kleos.", [
+			"Drag a box to select units, right click to move them. Send some to every bronze mine.",
+			"Press B to build a tooth field, then 1 / 2 / 3 to sow Runners, Shieldwalls and Brutes from it.",
+			"Hold the mines for income, and corner the lone Spartan: killing the hero and its Standards is how you win.",
+		])
+		add_child(intro_banner)
+	if _oa.has("help"):
+		help_overlay.open.call_deferred()
+
 	_load_map(p_map_name if p_map_name != "" else "proto0")
 	_build_fog()
-	if net and net.has_meta("args") and (net.get_meta("args").has("script-rts") or net.get_meta("args").has("script-live") or net.get_meta("args").has("script-pop")):
+	if net and net.has_meta("args") and (net.get_meta("args").has("script-rts") or net.get_meta("args").has("script-live") or net.get_meta("args").has("script-pop") or net.get_meta("args").has("script-newbie")):
 		driver = load("res://scripts/rts/rts_driver.gd").new()
 		driver.view = self
 		add_child(driver)
@@ -969,6 +984,22 @@ func _click_select(screen: Vector2, additive: bool) -> void:
 
 func _unhandled_input(ev: InputEvent) -> void:
 	if cam == null:
+		return
+	if ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode == KEY_ESCAPE:
+		# Esc: close help, else cancel what is active, else open help
+		if help_overlay.is_open():
+			help_overlay.close()
+		elif build_mode or attack_armed or not selected.is_empty() or selected_field != 0:
+			cancel_build()
+			attack_armed = false
+			selected.clear()
+			selected_field = 0
+		else:
+			help_overlay.open()
+			if is_instance_valid(intro_banner):
+				intro_banner.dismiss()
+		return
+	if help_overlay != null and help_overlay.is_open():
 		return
 	if ev is InputEventMouseMotion or ev is InputEventMouseButton:
 		_mouse = ev.position
