@@ -433,33 +433,42 @@ def siren_rock(m, A, B):
 
 # ---- Petrified warrior ---------------------------------------------------------------------------
 
-@asset("gorgon_statue_victim", NEUTRAL, "Grey petrified warrior caught mid-flight, shield up against the gaze",
-       (0.60, 0.60, 0.62), (0.42, 0.42, 0.45), 0.95)
+@asset("gorgon_statue_victim", NEUTRAL, "Grey petrified warrior frozen in terror, shield up, amber light glowing in the cracks",
+       (0.62, 0.62, 0.64), (1.0, 0.55, 0.15), 0.95)
 def gorgon_statue_victim(m, A, B):
-    m.box(A, (0, 0, 0), (1.4, 0.15, 2.0))
-    w = W(m, (0, 0.15, 0.1))
-    # legs mid-stride, back foot propped on a stump
-    w.chain(A, [(-0.12, 0.95, 0), (-0.15, 0.65, 0.4), (-0.15, 0.1, 0.55)], 0.12, 0.07, 6, ball=True)
-    w.ell(A, (-0.15, 0.05, 0.62), (0.08, 0.06, 0.18), rings=2, seg=6)
-    w.chain(A, [(0.12, 0.95, 0), (0.14, 0.6, -0.3), (0.14, 0.22, -0.7)], 0.12, 0.07, 6, ball=True)
-    w.ell(A, (0.14, 0.14, -0.78), (0.08, 0.06, 0.16), rot=(0.8, 0, 0), rings=2, seg=6)
-    w.limb(B, (0.14, -0.15, -0.88), (0.14, 0.1, -0.84), 0.12, 0.08, 6)
-    w.limb(A, (0, 0.72, 0), (0, 1.05, 0), 0.3, 0.2, 7)  # chiton skirt
-    w.ell(A, (0, 1.05, 0.0), (0.22, 0.14, 0.16), rings=3, seg=7)
-    w.ell(A, (0, 1.4, -0.02), (0.25, 0.32, 0.16), rot=(-0.25, 0, 0))
-    w.limb(A, (0, 1.65, -0.06), (0, 1.75, -0.08), 0.07, 0.06, 5)
-    w.ell(A, (0, 1.85, -0.1), (0.13, 0.15, 0.14), rot=(-0.4, 0, 0), rings=3, seg=7)
-    w.ell(B, (0, 1.92, -0.1), (0.15, 0.12, 0.16), rot=(-0.4, 0, 0), rings=3, seg=7)  # helmet
-    w.obox(B, (0, 2.0, -0.28), (0, 2.1, 0.12), 0.05, 0.18, 0.04, 0.08)  # crest
-    w.obox(A, (0, 1.6, -0.2), (0, 1.0, -0.9), 0.5, 0.04, 0.4, 0.04)  # cloak streaming back
-    # shield arm up, warding the face
-    w.chain(A, [(0.3, 1.55, 0.0), (0.5, 1.75, 0.2), (0.28, 1.95, 0.4)], 0.08, 0.06, 6, ball=True)
-    w.limb(B, (0.25, 1.9, 0.5), (0.25, 1.9, 0.56), 0.42, 0.42, 10)
-    w.ell(B, (0.25, 1.9, 0.6), (0.12, 0.12, 0.05), rings=2, seg=6)
-    # spear arm trailing
-    w.chain(A, [(-0.3, 1.5, 0.0), (-0.45, 1.35, -0.3), (-0.45, 1.25, -0.55)], 0.08, 0.06, 6, ball=True)
-    w.limb(B, (-0.45, 1.25, -0.9), (-0.45, 1.25, 0.8), 0.03, 0.03, 5)
-    w.cone(B, (-0.45, 1.25, 0.8), (-0.45, 1.25, 1.0), 0.06, 5)
+    m.box(A, (0, 0, 0), (1.5, 0.14, 2.0))
+    w = W(m, (0, 0.14, 0.0))
+    # recoiling stance: weight on back leg, front foot lifted
+    w.chain(A, [(-0.14, 0.95, -0.1), (-0.17, 0.55, -0.3), (-0.17, 0.1, -0.5)], 0.15, 0.09, 6, ball=True)
+    w.ell(A, (-0.17, 0.05, -0.42), (0.1, 0.06, 0.22), rings=2, seg=6)
+    w.chain(A, [(0.14, 0.95, -0.1), (0.16, 0.7, 0.2), (0.16, 0.38, 0.12)], 0.15, 0.09, 6, ball=True)
+    w.ell(A, (0.16, 0.3, 0.2), (0.1, 0.06, 0.2), rot=(0.5, 0, 0), rings=2, seg=6)
+    w.limb(A, (0, 0.7, -0.1), (0, 1.1, -0.1), 0.34, 0.24, 8)  # skirt
+    w.ell(A, (0, 1.1, -0.1), (0.25, 0.14, 0.18), rings=3, seg=8)
+    w.ell(A, (0, 1.42, -0.18), (0.3, 0.36, 0.2), rot=(-0.3, 0, 0))  # chest leaning back
+    w.limb(A, (0, 1.7, -0.25), (0, 1.8, -0.3), 0.1, 0.09, 6)
+    # head thrown back, mouth open in a scream
+    w.ell(A, (0, 1.95, -0.3), (0.17, 0.2, 0.18), rot=(-0.5, 0, 0), rings=3, seg=8)
+    w.ell(A, (0, 2.02, -0.32), (0.19, 0.12, 0.2), rot=(-0.5, 0, 0), rings=2, seg=8)  # helmet
+    w.obox(A, (0, 2.12, -0.5), (0, 2.2, 0.0), 0.06, 0.2, 0.05, 0.1)  # crest
+    for sx in (-1, 1):
+        w.ell(B, (sx * 0.075, 1.98, -0.16), (0.05, 0.04, 0.04), rings=2, seg=5)  # glowing eyes
+    w.ell(B, (0, 1.82, -0.17), (0.045, 0.06, 0.03), rings=2, seg=5)  # open mouth
+    w.obox(A, (0, 1.7, -0.35), (0, 1.0, -0.95), 0.55, 0.05, 0.4, 0.05)  # cloak flung back
+    # shield arm flung out to the side, shield held high
+    w.chain(A, [(0.32, 1.6, -0.15), (0.6, 1.75, 0.05), (0.6, 2.0, 0.25)], 0.1, 0.08, 6, ball=True)
+    w.limb(A, (0.62, 1.95, 0.3), (0.62, 1.95, 0.38), 0.4, 0.4, 10)
+    w.ell(A, (0.62, 1.95, 0.42), (0.12, 0.12, 0.06), rings=2, seg=6)
+    # other hand clawing at the face
+    w.chain(A, [(-0.32, 1.6, -0.15), (-0.5, 1.85, 0.0), (-0.3, 2.0, 0.08)], 0.1, 0.07, 6, ball=True)
+    w.ell(A, (-0.27, 2.02, 0.1), (0.07, 0.06, 0.05), rings=2, seg=5)
+    # dropped spear pinned under the back foot
+    w.limb(A, (-0.5, 0.1, -0.9), (-0.45, 0.2, 0.6), 0.04, 0.04, 5)
+    w.cone(A, (-0.45, 0.2, 0.6), (-0.44, 0.22, 0.85), 0.08, 5)
+    # warm cracks glowing through the stone
+    w.obox(B, (-0.05, 1.62, 0.0), (0.12, 1.2, 0.02), 0.03, 0.03)
+    w.obox(B, (0.12, 1.2, 0.02), (0.04, 1.05, 0.02), 0.03, 0.03)
+    w.obox(B, (0.17, 0.7, 0.25), (0.15, 0.45, 0.2), 0.03, 0.03)
     _ground(m)
 
 
@@ -493,10 +502,10 @@ def medusa_gorgon(m, A, B):
     w.ell(B, (0, 2.12, 0.14), (0.41, 0.15, 0.2), rot=(0.1, 0, 0), rings=3, seg=8)  # gold breastband
     w.ell(B, (0, 1.62, 0.1), (0.36, 0.07, 0.27), rings=2, seg=8)  # gold belt
     w.limb(A, (0, 2.35, 0.02), (0, 2.5, 0.07), 0.1, 0.08, 6)
-    w.ell(A, (0, 2.68, 0.1), (0.2, 0.24, 0.2), rings=4, seg=8)
+    w.ell(A, (0, 2.7, 0.1), (0.26, 0.3, 0.25), rings=4, seg=8)
     for s in (-1, 1):
-        w.ell(B, (s * 0.085, 2.7, 0.27), (0.055, 0.04, 0.03), rings=2, seg=5)  # glowing eyes
-        w.cone(B, (s * 0.06, 2.55, 0.28), (s * 0.06, 2.4, 0.3), 0.03, 4)  # fangs
+        w.ell(B, (s * 0.11, 2.74, 0.33), (0.075, 0.05, 0.04), rings=2, seg=5)  # glowing eyes
+        w.cone(B, (s * 0.08, 2.55, 0.3), (s * 0.08, 2.35, 0.32), 0.04, 4)  # fangs
         # arms: one out and open, one holding a golden crook
         w.chain(A, [(s * 0.45, 2.25, 0.0), (s * 0.7, 2.0, 0.25), (s * 0.7, 1.95 if s < 0 else 2.3, 0.7)], 0.1, 0.07, 6, ball=True)
         w.limb(B, (s * 0.7, 2.0 if s < 0 else 2.12, 0.42), (s * 0.7, 1.98 if s < 0 else 2.26, 0.55), 0.1, 0.09, 6)  # bracer
@@ -505,13 +514,13 @@ def medusa_gorgon(m, A, B):
             w.cone(B, hand, (hand[0] + q, hand[1] + (-0.03 if s < 0 else 0.0), hand[2] + 0.22), 0.025, 4)  # claws
         # golden wings, fanned up behind
         for k in range(5):
-            tip = (s * (0.4 + 0.2 * k), 3.0 + 0.1 * math.sin(k * 0.9) - 0.1 * k, -0.5 - 0.05 * k)
-            w.obox(B, (s * 0.2, 2.3, -0.2), tip, 0.34, 0.04, 0.16, 0.03, up=(0, 0, 1))
+            tip = (s * (0.5 + 0.28 * k), 3.3 + 0.1 * math.sin(k * 0.9) - 0.2 * k, -0.5 - 0.05 * k)
+            w.obox(B, (s * 0.2, 2.3, -0.2), tip, 0.5, 0.05, 0.22, 0.04, up=(0, 0, 1))
     # snake hair
     for i in range(10):
         ph = i * 2 * math.pi / 10
         u = (math.cos(ph), math.sin(ph))
-        base = (0.12 * u[0], 2.84, 0.04 + 0.12 * u[1])
+        base = (0.16 * u[0], 2.9, 0.06 + 0.15 * u[1])
         pts = []
         for k in range(5):
             d = 0.05 + 0.17 * k
@@ -536,9 +545,9 @@ def gorgon_brood_hatchling(m, A, B):
     for s in (-1, 1):
         for z in (-0.15, 0.17):
             w.chain(A, [(s * 0.14, 0.25, z), (s * 0.3, 0.2, z + 0.03), (s * 0.34, 0.02, z + 0.08)], 0.05, 0.035, 5)
-        w.ell(B, (s * 0.09, 0.4, 0.43), (0.06, 0.07, 0.05), rings=2, seg=6)  # big eyes
+        w.ell(B, (s * 0.1, 0.4, 0.47), (0.08, 0.09, 0.06), rings=2, seg=6)  # big eyes
         w.cone(B, (s * 0.07, 0.3, 0.53), (s * 0.07, 0.24, 0.55), 0.015, 3)
-    w.ell(A, (0, 0.33, 0.4), (0.13, 0.1, 0.17), rings=3, seg=7)
+    w.ell(A, (0, 0.33, 0.4), (0.17, 0.14, 0.19), rings=3, seg=7)
     w.obox(A, (0, 0.27, 0.45), (0, 0.25, 0.65), 0.12, 0.08, 0.08, 0.05)  # snout
     w.chain(A, [(0, 0.24, -0.25), (0.08, 0.2, -0.5), (0.22, 0.14, -0.7), (0.32, 0.08, -0.88)], 0.1, 0.02, 5)
     for k in range(4):
