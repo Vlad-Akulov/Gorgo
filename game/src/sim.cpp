@@ -347,7 +347,9 @@ void Sim::tick() {
     const float dt = float(1.0 / config_.tick_hz);
     ++tick_count_;
     for (auto& [id, h] : heroes_) tick_hero(h, dt);
+    tick_projectiles(dt);
     tick_units(dt);
+    tick_status(dt);
     tick_buildings(dt);
     tick_mines(dt);
     tick_trade(dt);
@@ -436,7 +438,13 @@ void Sim::tick_hero(Hero& h, float dt) {
 
     h.cry_cd = std::max(0.0f, h.cry_cd - dt);
     h.volley_cd = std::max(0.0f, h.volley_cd - dt);
-    if ((in.buttons & kBtnFire) && h.javelin_cd <= 0) fire_javelin(h);
+    const bool next_down = (in.buttons & kBtnNextWeapon) != 0;
+    if (next_down && !h.next_weapon_was_down) cycle_weapon(h);
+    h.next_weapon_was_down = next_down;
+    if ((in.buttons & kBtnFire) && h.javelin_cd <= 0) {
+        if (in_maze(h.pos)) fire_javelin(h);  // the Labyrinth keeps its own flat throw
+        else use_weapon(h);
+    }
     if ((in.buttons & kBtnCry) && h.cry_cd <= 0 && !in_maze(h.pos)) war_cry(h);
     if ((in.buttons & kBtnVolley) && h.volley_cd <= 0 && !in_maze(h.pos)) {
         h.volley_cd = config_.abilities.volley_cooldown_s;
@@ -477,6 +485,10 @@ void Sim::fire_javelin(Hero& h) {
 }
 
 void Sim::fire_javelin_dir(Hero& h, Vec2 dir, int damage_pct) {
+    if (!in_maze(h.pos)) {  // on the surface the volley's javelins are real projectiles too
+        launch_projectile(h, WeaponDef{}, std::atan2(dir.y, dir.x), damage_pct);
+        return;
+    }
     const float wall = map_->ray_distance(h.pos, dir, javelin_range(h.owner));
 
     struct Hit {
@@ -787,7 +799,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                     return;
                 }
             }
-            follow_path(u, s.speed * beat_speed * unit_speed_mult(u.owner) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f), dt);
+            follow_path(u, s.speed * beat_speed * unit_speed_mult(u.owner) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f) * (u.chill > 0 ? 0.5f : 1.0f), dt);
             // Progress is judged on net displacement over short windows: a unit shoving into a crowd moves
             // every tick and is pushed back every tick, so per-tick movement would look like progress.
             u.stall_clock += dt;
@@ -841,7 +853,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                 u.path_index = 0;
                 u.repath_in = 0.4f;
             }
-            follow_path(u, s.speed * beat_speed * unit_speed_mult(u.owner) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f), dt);
+            follow_path(u, s.speed * beat_speed * unit_speed_mult(u.owner) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f) * (u.chill > 0 ? 0.5f : 1.0f), dt);
             return;
         }
     }

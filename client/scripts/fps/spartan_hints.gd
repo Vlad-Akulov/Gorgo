@@ -26,6 +26,7 @@ var _shop_t := Vector3.ZERO
 var _shop_dist := 1e9
 var _shop_text := ""       # the catalogue lines, shown while near an open shop
 var _money: Label
+var _weapon: Label
 var _abilities: Label
 var _shop_panel: Label
 
@@ -43,6 +44,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var k := event as InputEventKey
 	if k == null or not k.pressed or k.echo or not _shop_valid or _shop_dist > SHOP_REACH:
 		return
+	for slot in 3:
+		if k.keycode == KEY_F1 + slot:
+			Net.send_command({"t": "cmd", "type": "buy", "item": 21 + slot})
+			return
 	for it in ShopItems.SPARTAN:
 		if k.keycode == it.key:
 			Net.send_command({"t": "cmd", "type": "buy", "item": it.id})
@@ -94,6 +99,15 @@ func _ready() -> void:
 	_money.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_money)
 
+	_weapon = Label.new()
+	_weapon.position = Vector2(24, 632)
+	_weapon.add_theme_font_size_override("font_size", 18)
+	_weapon.add_theme_color_override("font_color", Color(0.85, 1.0, 0.85))
+	_weapon.add_theme_color_override("font_outline_color", Color.BLACK)
+	_weapon.add_theme_constant_override("outline_size", 5)
+	_weapon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_weapon)
+
 	_prompt = Label.new()
 	_prompt.set_anchors_preset(Control.PRESET_CENTER)
 	_prompt.position = Vector2(-300, 90)
@@ -123,6 +137,11 @@ func _process(_dt: float) -> void:
 	var season := 1
 	if shop is Dictionary:
 		season = int(shop.get("season", 1))
+	var wcur := int(me.get("weapon", 0))
+	var owned := int(me.get("owned", 0))
+	var offers: Array = Net.weapon_offers
+	var held := "Javelin" if wcur == 0 or offers.size() < wcur else WeaponNames.weapon_name(int(offers[wcur - 1]))
+	_weapon.text = "Weapon: %s%s" % [held, "     [Tab] next weapon" if owned != 0 else "     (buy more at the shop)"]
 	_money.text = "Drachma %d     Season %d%s" % [int(me.get("drachma", 0)), season, "  (build-up)" if season <= 2 else ""]
 	if hero.size() < 8:
 		_prompt.text = ""
@@ -202,6 +221,10 @@ func _process(_dt: float) -> void:
 			for it in ShopItems.SPARTAN:
 				var level := int(lv[it.id - 1]) if lv.size() >= it.id else 0
 				_shop_text += "\n" + ShopItems.spartan_line(it, level, int(me.get("standing", 0)), season, int(me.get("drachma", 0)))
+			_shop_text += "\nWEAPONS (this match's stock, F1-F3):"
+			for slot in mini(3, Net.weapon_offers.size()):
+				var have := (int(me.get("owned", 0)) >> slot) & 1
+				_shop_text += "\n  F%d  %s   %s" % [slot + 1, WeaponNames.describe(int(Net.weapon_offers[slot])), "(bought)" if have == 1 else "%d drachma" % WeaponNames.PRICES[slot]]
 			if season >= 4:
 				prompt += "\nL: loot the till (%d)" % int(shop.get("till", 0))
 	elif near_shrine != null:

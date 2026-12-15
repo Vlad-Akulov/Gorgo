@@ -120,7 +120,7 @@ TEST(spartan_volley_throws_three_weaker_darts) {
     in.yaw = 0;
     in.buttons = kBtnVolley;
     r.sim.set_hero_input(r.sp, in);
-    run(r.sim, 0.1);
+    run(r.sim, 0.6);  // 20 m of flight
     const int hp = r.sim.units().at(a).hp;
     CHECK(hp < stats_of(UnitKind::Brute).hp);  // the centre dart landed
     CHECK(stats_of(UnitKind::Brute).hp - hp <= r.sim.javelin_damage(r.sp) * 3);

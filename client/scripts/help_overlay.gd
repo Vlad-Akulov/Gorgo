@@ -14,7 +14,9 @@ const SPARTA := {
 		["W A S D", "Move"],
 		["Mouse", "Look"],
 		["Space", "Jump"],
-		["Left click", "Throw javelin"],
+		["Left click", "Use your weapon (a thrown one flies on an arc: aim a little high and lead moving targets)"],
+		["Tab", "Next weapon you own"],
+		["F1 F2 F3", "At the shop: buy this match's three weapons (they change every game)"],
 		["Right click / Shift", "Shield bash"],
 		["E", "Plant a Standard (max 2, 20 m apart)"],
 		["Esc", "This help (the game keeps running)"],
@@ -22,7 +24,8 @@ const SPARTA := {
 	"tips": [
 		"Follow the gold arrow to a Theban mine and stand beside it, alone, until it is stripped.",
 		"Plant a Standard, then go raiding: it earns Kleos while it stands.",
-		"Shieldwalls block javelins from the front: bash them or flank them.",
+		"Shieldwalls block javelins from the front (arrows not at all): bash them, flank them, or lob a throw over the shield.",
+		"Thrown weapons clear trees if you aim up; mountains stop everything.",
 		"If a crowd forms, run: you outpace any single Theban.",
 	],
 }

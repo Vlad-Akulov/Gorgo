@@ -37,7 +37,11 @@ void GameServer::reset_match() {
     // welcomed into the new match, which keeps old and new snapshots apart.
     for (uint16_t c = 0; c < peers_.size(); ++c)
         if (peers_[c].connected) server_.disconnect(c);
-    sim_ = std::make_unique<Sim>(map_, config_.sim);
+    ++matches_started_;
+    match_seed_ = uint32_t((uint64_t(config_.base_seed) * 2654435761u + matches_started_ * 40503u) & 0xFFFFFFFFu);
+    SimConfig match_config = config_.sim;
+    match_config.weapon_seed = match_seed_;  // the shop's weapons differ every match
+    sim_ = std::make_unique<Sim>(map_, match_config);
     writer_ = std::make_unique<net::ReplicationWriter>(schema_);
     seats_.clear();
     seats_.resize(3);
@@ -49,8 +53,6 @@ void GameServer::reset_match() {
     previous_live_.clear();
     over_since_ = empty_since_ = -1;
     tick_clock_ = -1;
-    ++matches_started_;
-    match_seed_ = uint32_t((uint64_t(config_.base_seed) * 2654435761u + matches_started_ * 40503u) & 0xFFFFFFFFu);
     if (config_.monsters) {
         std::string err;
         config_.monsters->set_map(map_);
@@ -418,6 +420,9 @@ void GameServer::publish() {
             // Levels of items 1..9, 3 bits each, little endian across reserved[0..3]; reserved[4] = the merchants' discount percent.
             uint32_t packed = 0;
             for (int id = 1; id <= 9; ++id) packed |= uint32_t(std::min<int>(p->upgrades[size_t(id)], 7)) << (3 * (id - 1));
+            // Bits 27-28: the weapon in hand (0 javelin, 1..3 shop slot); bits 29-31: which shop weapons are bought.
+            if (auto hh = sim_->heroes().find(p->hero); hh != sim_->heroes().end()) packed |= uint32_t(hh->second.weapon & 3) << 27;
+            packed |= uint32_t(p->weapons_owned & 7) << 29;
             for (int b = 0; b < 4; ++b) s.reserved[b] = uint8_t(packed >> (8 * b));
             s.reserved[4] = uint8_t(sim_->standing_pct(i));
         } else {
@@ -512,7 +517,8 @@ void GameServer::send_events() {
         const Faction mine = sim_->player(peer.player)->faction;
         std::vector<Event> reliable, cosmetic;
         for (const Event& e : tick_events_) {
-            const bool important = e.type != Event::Type::Fire && e.type != Event::Type::Hit;
+            const bool important = e.type != Event::Type::Fire && e.type != Event::Type::Hit && e.type != Event::Type::ProjLaunch &&
+                                   e.type != Event::Type::ProjLand && e.type != Event::Type::Swing;
             if (important) {
                 reliable.push_back(e);
                 continue;

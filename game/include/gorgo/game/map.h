@@ -74,6 +74,9 @@ public:
     // stopping dead. Never ends inside a blocked tile or outside the map.
     Vec2 move_and_slide(Vec2 from, Vec2 delta, float radius) const;
 
+    // How high the obstacle on a tile stands, in metres: 0 for open ground (and water, which you can throw across), a
+    // few metres for forest (a lob clears it), a great deal for mountains.
+    float blocker_height_tile(int tx, int ty) const;
     // Whether the tile stops sight lines and javelins: blocked terrain except
     // water (you can see and throw across a river).
     bool blocks_sight_tile(int tx, int ty) const;

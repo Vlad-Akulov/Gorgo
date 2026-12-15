@@ -552,7 +552,8 @@ Counters play(const std::shared_ptr<const GameMap>& map, const MatchSpec& spec) 
                 case Event::Type::GodPower:
             case Event::Type::WarCry:
             case Event::Type::ObjectiveDone:
-            case Event::Type::ShrineTaken: case Event::Type::Bought: case Event::Type::ShopLooted: break;
+            case Event::Type::ShrineTaken: case Event::Type::Bought: case Event::Type::ShopLooted:
+            case Event::Type::ProjLaunch: case Event::Type::ProjLand: case Event::Type::Swing: break;
             }
         }
         since_combat = combat ? 0 : since_combat + sim.dt();

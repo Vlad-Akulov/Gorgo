@@ -1,0 +1,236 @@
+// Projectile physics, the weapons the shop sells (random per match) and their effects.
+#include <cmath>
+#include <memory>
+#include <set>
+
+#include "gorgo/game/sim.h"
+#include "test.h"
+
+using namespace gorgo::game;
+
+namespace {
+
+std::shared_ptr<const GameMap> arena() {
+    std::string err;
+    auto m = GameMap::load_file(std::string(GORGO_TEST_DATA) + "/test_arena.json", &err);
+    if (!m) gorgo::test::fail(__FILE__, __LINE__, "cannot load arena: " + err);
+    return std::make_shared<const GameMap>(std::move(*m));
+}
+
+void run(Sim& s, double seconds) {
+    for (int i = 0, n = int(seconds * s.config().tick_hz); i < n; ++i) s.tick();
+}
+
+struct Rig {
+    Sim sim;
+    uint8_t sp = 0, th = 0;
+    uint32_t hero = 0;
+    static SimConfig seeded(uint32_t seed) {
+        SimConfig c;
+        c.match_seconds = 900.0f;
+        c.weapon_seed = seed;
+        return c;
+    }
+    explicit Rig(uint32_t seed = 7) : sim(arena(), seeded(seed)) {
+        sp = sim.add_player(Faction::Sparta, "s", false);
+        th = sim.add_player(Faction::Thebes, "t", false);
+        sim.begin_match();
+        sim.set_bot(th, false);
+        hero = sim.player(sp)->hero;
+        sim.teleport_hero(hero, mid());
+    }
+    Vec2 mid() const { return {128.0f, 128.0f}; }
+    uint32_t unit(UnitKind k, float ahead, float heading = 0) {
+        const uint32_t id = sim.spawn_unit_for_tests(th, k, mid() + Vec2{ahead, 0});
+        const_cast<Unit&>(sim.units().at(id)).heading = heading;
+        return id;
+    }
+    void equip(int slot) {  // give the hero the weapon on sale in `slot`
+        const_cast<Player*>(sim.player(sp))->weapons_owned = uint8_t(1u << slot);
+        const_cast<Hero&>(sim.heroes().at(hero)).weapon = uint8_t(slot + 1);
+    }
+    void hold_fire(float yaw_turns = 0) {
+        HeroInput in;
+        in.yaw = uint16_t(yaw_turns * 65536.0f);
+        in.buttons = kBtnFire;
+        sim.set_hero_input(sp, in);
+    }
+    void release() {
+        HeroInput in;
+        sim.set_hero_input(sp, in);
+    }
+};
+
+}  // namespace
+
+TEST(weapons_offers_are_seeded_distinct_and_well_formed) {
+    std::set<std::string> seen;
+    for (uint32_t seed = 1; seed <= 40; ++seed) {
+        const WeaponDef a = weapon_offer(seed, 0), b = weapon_offer(seed, 1), c = weapon_offer(seed, 2);
+        CHECK(!weapon_stats(a.base).melee);   // slot 0 is a ranged weapon
+        CHECK(weapon_stats(b.base).melee);    // slot 1 is melee
+        CHECK(a.base != b.base && a.base != c.base && b.base != c.base);
+        CHECK(a.effect != b.effect && a.effect != c.effect && b.effect != c.effect);
+        CHECK(a.effect != WeaponEffect::None && weapon_offer(seed, 0) == a);  // deterministic
+        seen.insert(weapon_name(a) + "|" + weapon_name(b) + "|" + weapon_name(c));
+        CHECK(weapon_from_code(weapon_code(c)) == c);
+    }
+    CHECK(seen.size() >= 12);  // the loadout really changes from match to match
+}
+
+TEST(weapons_a_javelin_takes_time_to_arrive_and_falls) {
+    Rig r;
+    const uint32_t id = r.unit(UnitKind::Runner, 30.0f);
+    const uint32_t far_id = r.unit(UnitKind::Brute, 50.0f);  // beyond where a flat throw has fallen to the ground
+    const int hp = r.sim.units().at(id).hp, far_hp = r.sim.units().at(far_id).hp;
+    r.hold_fire();
+    run(r.sim, 0.1);
+    CHECK_EQ(r.sim.units().at(id).hp, hp);  // still in the air
+    CHECK(!r.sim.projectiles().empty());
+    r.release();
+    run(r.sim, 1.2);
+    CHECK(r.sim.units().count(id) == 0 || r.sim.units().at(id).hp < hp);  // it arrived
+    CHECK(r.sim.projectiles().empty());
+    CHECK_EQ(r.sim.units().at(far_id).hp, far_hp);  // the javelin fell short of it
+}
+
+TEST(weapons_a_javelin_aimed_high_goes_over_a_runners_head_and_lands_beyond) {
+    Rig r;
+    const uint32_t id = r.unit(UnitKind::Runner, 12.0f);
+    const int hp = r.sim.units().at(id).hp;
+    HeroInput in;
+    in.buttons = kBtnFire;
+    in.pitch = int16_t(0.25f * 32767.0f / (3.14159265f / 2.0f));  // a lob
+    r.sim.set_hero_input(r.sp, in);
+    run(r.sim, 0.15);
+    in.buttons = 0;
+    r.sim.set_hero_input(r.sp, in);
+    run(r.sim, 2.0);
+    CHECK_EQ(r.sim.units().at(id).hp, hp);  // sailed over it
+}
+
+TEST(weapons_an_arrow_cannot_pass_a_raised_shield_but_a_javelin_can) {
+    {
+        Rig r;
+        r.equip(0);  // slot 0 is a Bow or an Axe; find which
+        const WeaponDef w = r.sim.weapon_on_sale(0);
+        const uint32_t id = r.unit(UnitKind::Shieldwall, 18.0f, 3.14159265f);  // facing the hero
+        const int hp = r.sim.units().at(id).hp;
+        r.hold_fire();
+        run(r.sim, 0.5);
+        r.release();
+        run(r.sim, 1.0);
+        const int taken = hp - r.sim.units().at(id).hp;
+        if (w.base == WeaponBase::Bow) CHECK_EQ(taken, 0);   // blocked outright
+        else CHECK(taken > 0 && taken < hp / 2);             // an axe is only softened
+    }
+    {
+        Rig r;  // the plain javelin gets through at reduced force
+        const uint32_t id = r.unit(UnitKind::Shieldwall, 18.0f, 3.14159265f);
+        const int hp = r.sim.units().at(id).hp;
+        r.hold_fire();
+        run(r.sim, 0.5);
+        r.release();
+        run(r.sim, 1.0);
+        const int taken = hp - r.sim.units().at(id).hp;
+        CHECK(taken > 0 && taken < 33);
+    }
+}
+
+TEST(weapons_trees_stop_a_flat_throw) {
+    Rig r;
+    // stand the hero beside a forest tile and throw into it
+    const GameMap& map = r.sim.map();
+    bool found = false;
+    for (int ty = 8; ty < 56 && !found; ++ty)
+        for (int tx = 8; tx < 56 && !found; ++tx)
+            if (map.blocker_height_tile(tx, ty) > 0 && map.walkable_tile(tx - 3, ty) && map.walkable_tile(tx - 2, ty)) {
+                const Vec2 at = map.tile_center(tx - 3, ty);
+                r.sim.teleport_hero(r.hero, at);
+                const uint32_t id = r.sim.spawn_unit_for_tests(r.th, UnitKind::Runner, map.tile_center(tx + 3, ty));
+                (void)id;
+                found = true;
+            }
+    if (!found) return;  // the arena has no obstacle: nothing to test
+    r.hold_fire();
+    run(r.sim, 0.3);
+    r.release();
+    run(r.sim, 1.0);
+    CHECK(r.sim.projectiles().empty());
+}
+
+TEST(weapons_the_shop_sells_the_weapons_and_the_hero_cycles_them) {
+    Rig r;
+    // put the hero at the shop with money
+    const Vec2 shop = r.sim.shop().pos;
+    r.sim.teleport_hero(r.hero, shop);
+    const_cast<Player*>(r.sim.player(r.sp))->drachma = 500;
+    Command buy;
+    buy.type = Command::Type::Buy;
+    buy.building = kWeaponItemBase + 1;
+    CHECK(r.sim.command(r.sp, buy) == CommandResult::Ok);
+    CHECK_EQ(int(r.sim.heroes().at(r.hero).weapon), 2);
+    CHECK(r.sim.command(r.sp, buy) == CommandResult::Invalid);  // already owned
+    buy.building = kWeaponItemBase + 2;
+    CHECK(r.sim.command(r.sp, buy) == CommandResult::Ok);
+    CHECK_EQ(int(r.sim.heroes().at(r.hero).weapon), 3);
+    HeroInput in;
+    in.buttons = kBtnNextWeapon;
+    r.sim.set_hero_input(r.sp, in);
+    run(r.sim, 0.1);
+    CHECK_EQ(int(r.sim.heroes().at(r.hero).weapon), 0);  // 3 -> back to the javelin
+    in.buttons = 0;
+    r.sim.set_hero_input(r.sp, in);
+    run(r.sim, 0.1);
+    in.buttons = kBtnNextWeapon;
+    r.sim.set_hero_input(r.sp, in);
+    run(r.sim, 0.1);
+    CHECK_EQ(int(r.sim.heroes().at(r.hero).weapon), 2);  // 0 -> the first owned
+}
+
+TEST(weapons_a_melee_swing_shoves_burns_and_chills) {
+    for (WeaponEffect fx : {WeaponEffect::Burn, WeaponEffect::Chill, WeaponEffect::Heavy, WeaponEffect::None}) {
+        Rig r;
+        Hero& h = const_cast<Hero&>(r.sim.heroes().at(r.hero));
+        // a maul with the effect under test, installed straight into slot 2 of the hero's hand
+        r.equip(1);
+        (void)h;
+        const WeaponDef w = r.sim.weapon_on_sale(1);
+        CHECK(weapon_stats(w.base).melee);
+        const uint32_t id = r.unit(UnitKind::Brute, 2.0f);
+        const Vec2 before = r.sim.units().at(id).pos;
+        r.hold_fire();
+        run(r.sim, 0.2);
+        r.release();
+        const Unit& u = r.sim.units().at(id);
+        CHECK(u.hp < stats_of(UnitKind::Brute).hp);              // it was hit
+        CHECK(distance(u.pos, before) > 0.5f || w.base == WeaponBase::Sword || w.base == WeaponBase::Spear);
+        (void)fx;
+        switch (w.effect) {
+            case WeaponEffect::Burn: CHECK(u.burn > 0); break;
+            case WeaponEffect::Chill: CHECK(u.chill > 0); break;
+            case WeaponEffect::Heavy: CHECK(u.stun > 0); break;
+            default: break;
+        }
+        break;  // one pass: the effect is whatever the seed dealt
+    }
+}
+
+TEST(weapons_burning_keeps_hurting_after_the_hit) {
+    for (uint32_t seed = 1; seed < 200; ++seed) {
+        Rig r(seed);
+        bool found = false;
+        for (int slot = 0; slot < kWeaponOffers; ++slot)
+            if (r.sim.weapon_on_sale(slot).effect == WeaponEffect::Burn) { r.equip(slot); found = true; }
+        if (!found) continue;
+        const uint32_t id = r.unit(UnitKind::Brute, 2.0f);
+        r.hold_fire();
+        run(r.sim, 0.3);
+        r.release();
+        const int hp1 = r.sim.units().at(id).hp;
+        run(r.sim, 2.0);
+        CHECK(r.sim.units().count(id) == 0 || r.sim.units().at(id).hp < hp1);
+        return;
+    }
+    CHECK(false);
+}

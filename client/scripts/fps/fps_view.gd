@@ -18,6 +18,7 @@ const BTN_BASH := 4
 const BTN_PLANT := 8
 const BTN_CRY := 32   # Q: war cry, roots nearby Theban units
 const BTN_VOLLEY := 64  # R: three javelins in a fan
+const BTN_NEXT := 128  # Tab: next weapon you own
 const BTN_USE := 16  # F: enter or leave the Labyrinth at a gate (needs the server's --maze)
 
 # event types, as numbered by the server
@@ -497,6 +498,7 @@ func _read_input() -> Dictionary:
 		if Input.is_key_pressed(KEY_F): b |= BTN_USE
 		if Input.is_key_pressed(KEY_Q): b |= BTN_CRY
 		if Input.is_key_pressed(KEY_R): b |= BTN_VOLLEY
+		if Input.is_key_pressed(KEY_TAB): b |= BTN_NEXT
 	return {"mx": mx, "my": my, "b": b}
 
 
@@ -744,6 +746,16 @@ func _on_event(ev: Dictionary) -> void:
 		_ring(pos)
 		_flash(pos + Vector3(0, 1.0, 0), 9.0, Color(1.0, 0.8, 0.3), 0.45)
 		return
+	var etype := str(ev.get("type", ""))
+	if etype == "proj_launch":
+		_proj_launch(ev)
+		return
+	if etype == "proj_land":
+		_proj_land(ev)
+		return
+	if etype == "swing":
+		_swing(ev)
+		return
 	var mine := int(ev.get("b", -1)) == Net.me_player
 	match t:
 		EV_FIRE:
@@ -754,8 +766,8 @@ func _on_event(ev: Dictionary) -> void:
 				from = _camera.global_position + _camera.global_basis * Vector3(0.3, -0.25, -0.8)
 				_recoil = 1.0
 				_vm_throw = 1.0
-			var to := Vector3(pos.x + d.x * dist, 1.3, pos.z + d.y * dist)
-			_tracer(from, to)
+			# (no tracer: the projectile itself is drawn flying, see proj_launch)
+			var _unused := [d, dist, from]
 		EV_HIT:
 			_flash(pos, 0.35, Color(1.0, 0.6, 0.2), 0.15)
 			if mine:
@@ -769,6 +781,86 @@ func _on_event(ev: Dictionary) -> void:
 
 
 ## The bridge names event types ("fire", "hit", ...); the fake world uses the numbers.
+# ---- thrown weapons -----------------------------------------------------------------
+
+var _proj: Dictionary = {}   # projectile id -> {"node", "vel", "g", "age"}
+
+
+func _proj_launch(ev: Dictionary) -> void:
+	var code := int(ev.get("b", 0))
+	var value := int(ev.get("value", 0))
+	var speed := float(value & 0xFFFF) / 10.0
+	var pitch := deg_to_rad(float((value >> 16) - 900) / 10.0)
+	var d := Vector2(float(ev.get("dx", 1)), float(ev.get("dy", 0)))
+	var base := WeaponNames.base_of(code)
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.07, 0.07, 1.7) if base == 0 else (Vector3(0.04, 0.04, 0.9) if base == 1 else Vector3(0.5, 0.12, 0.5))
+	var f := _fx_node(mesh, Color(0.95, 0.85, 0.55) if base != 2 else Color(0.7, 0.7, 0.75), 6.0)
+	var n := f["node"] as MeshInstance3D
+	var mat := n.material_override as StandardMaterial3D
+	mat.albedo_color = Color(0.95, 0.85, 0.55) if base != 2 else Color(0.75, 0.75, 0.8)
+	f["grow"] = 0.0
+	f["proj"] = true
+	var e := WeaponNames.effect_of(code)
+	if e == 3:
+		mat.albedo_color = Color(1.0, 0.5, 0.15)
+	elif e == 4:
+		mat.albedo_color = Color(0.55, 0.85, 1.0)
+	n.position = Vector3(float(ev.get("x", 0)), 1.5, float(ev.get("y", 0)))
+	f["pv"] = Vector3(d.x * cos(pitch) * speed, sin(pitch) * speed, d.y * cos(pitch) * speed)
+	f["g"] = float(WeaponNames.GRAVITY[base])
+	f["spin"] = base == 2 or e == 1
+	_proj[int(ev.get("a", 0))] = f
+
+
+func _proj_land(ev: Dictionary) -> void:
+	var id := int(ev.get("a", 0))
+	if _proj.has(id):
+		_proj[id]["ttl"] = 0.0
+		_proj.erase(id)
+	var pos := Vector3(float(ev.get("x", 0)), float(ev.get("value", 0)) / 100.0, float(ev.get("y", 0)))
+	match int(ev.get("b", 0)):
+		3:
+			_flash(pos, 0.4, Color(0.8, 0.85, 1.0), 0.2)   # blocked by a shield: a pale spark
+		1:
+			_flash(pos, 0.25, Color(0.6, 0.55, 0.45), 0.25)  # stuck in a tree or rock
+		0:
+			_flash(Vector3(pos.x, 0.2, pos.z), 0.2, Color(0.5, 0.4, 0.3), 0.3)
+
+
+func _swing(ev: Dictionary) -> void:
+	var d := Vector2(float(ev.get("dx", 1)), float(ev.get("dy", 0)))
+	var reach := float(ev.get("value", 200)) / 100.0
+	var pos := Vector3(float(ev.get("x", 0)), 1.0, float(ev.get("y", 0)))
+	var code := int(ev.get("b", 0))
+	var col := Color(1.0, 0.9, 0.7, 0.8)
+	match WeaponNames.effect_of(code):
+		3: col = Color(1.0, 0.5, 0.2, 0.8)
+		4: col = Color(0.6, 0.85, 1.0, 0.8)
+	_flash(pos + Vector3(d.x, 0, d.y) * reach * 0.6, reach * 0.45, col, 0.18)
+	if int(ev.get("b", 0)) / 8 == 3:   # a maul: a ring on the ground
+		_ring(pos)
+
+
+func _step_projectiles(dt: float) -> void:
+	for id in _proj.keys():
+		var f: Dictionary = _proj[id]
+		var n := f["node"] as MeshInstance3D
+		var v: Vector3 = f["pv"]
+		v.y -= float(f["g"]) * dt
+		f["pv"] = v
+		n.position += v * dt
+		if v.length() > 0.1:
+			if bool(f.get("spin", false)):
+				n.rotation.z += 18.0 * dt
+			else:
+				n.look_at(n.position + v, Vector3.UP)
+		f["ttl"] = 6.0
+		if n.position.y < -0.5:
+			f["ttl"] = 0.0
+			_proj.erase(id)
+
+
 func _event_type(v: Variant) -> int:
 	if typeof(v) == TYPE_STRING:
 		var names := ["fire", "hit", "kill", "standard_planted", "standard_lost", "hero_died", "hero_respawned", "unit_sown", "match_over"]
@@ -833,6 +925,7 @@ func _ring(pos: Vector3) -> void:
 
 func _process(dt: float) -> void:
 	_frames += 1
+	_step_projectiles(dt)
 	# entity smoothing toward the latest snapshot
 	var k := 1.0 - exp(-dt * 90.0)  # Net.render_world is already interpolated; this only absorbs frame noise
 	for id in _entities:
