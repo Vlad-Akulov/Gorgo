@@ -41,6 +41,24 @@ uint64_t splitmix64(uint64_t x) {
     return x ^ (x >> 31);
 }
 
+uint64_t effective_route_seed(uint64_t base, uint64_t match_seed) {
+    return splitmix64(base ^ match_seed);
+}
+
+uint64_t parse_seed(std::string_view d, bool* ok) {
+    auto fail = [&]() { if (ok) *ok = false; return uint64_t(0); };
+    if (d.empty() || d.size() > 20 || (d.size() > 1 && d[0] == '0')) return fail();
+    uint64_t v = 0;
+    for (char c : d) {
+        if (c < '0' || c > '9') return fail();
+        uint64_t digit = uint64_t(c - '0');
+        if (v > (UINT64_MAX - digit) / 10) return fail();
+        v = v * 10 + digit;
+    }
+    if (ok) *ok = true;
+    return v;
+}
+
 uint16_t atan2_turns(int64_t dy, int64_t dx) {
     if (dx == 0 && dy == 0) return 0;
     // Inputs are limited to ~2^32 by callers; scale up for precision.

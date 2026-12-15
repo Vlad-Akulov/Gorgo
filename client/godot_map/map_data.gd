@@ -287,6 +287,7 @@ func _parse_layers(d: Dictionary, base_dir: String) -> bool:
 		var pos := _v2(m["position"]) if m.has("position") else Vector2(INF, INF)
 		monsters.append({"id": str(m.get("id", "")), "tier": str(m.get("tier", "")), "species": str(m.get("species", "")),
 			"home": str(m.get("home", "")), "position": pos, "route": route,
+			"seed": str(m.get("seed", "")),
 			"closed": bool(m.get("route_closed", false)), "layer": str(m.get("layer", "surface"))})
 	features.clear()
 	return true

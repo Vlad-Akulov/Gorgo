@@ -280,7 +280,10 @@ shallow, both sailable, neither walkable; shore marsh is terrain 2).
   matching the formula.
 - Note: the old client default `WanderRoute.seed_from_string(id)` (plain FNV-1a 64 of the id) is not this value; the
   C++ `wander::splitmix64` and the client must both implement `splitmix64(base ^ match_seed)` on the u64 parsed from
-  the string. Until the client reads `seed` it still falls back to the id hash (offline/preview only).
+  the string. **Implemented:** C++ `wander::effective_route_seed` and `wander::parse_seed`, and the Godot
+  `WanderRoute.effective_route_seed` and `parse_seed`, with the same known-answer tests. The client's `match_seed`
+  defaults to 0 until the server's match-start message carries the real one (protocol not changed yet). The id hash is
+  only the fallback for maps without a `seed` field.
 - Route speed and pause come from `assets/behavior/*.json` on both sides (docs/monster-behavior.md).
 
 Crete labyrinth gates: the fair Labyrinth puts its gates at cells (20,0) and (20,40) of the 41x41 grid, 20 cells =
