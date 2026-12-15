@@ -196,8 +196,8 @@ shafts blue, doors red).
     wall, then is stunned for 2 s, then tracks, then gives up and patrols.
   - A catch (within 1.3 m) is reported as `hit`; it then pauses 3 s to feed and
     cannot be caught or catch during that pause.
-- **Replication**: `MinotaurState` is one 34-byte entity block (tick, rng,
-  position, goal, target id, timer, mode, direction). `unpack` rejects any field
+- **Replication**: `MinotaurState` is one 35-byte entity block (tick, rng,
+  position, goal, target id, timer, mode, direction, failed attempts). `unpack` rejects any field
   out of range; `Minotaur::restore` additionally rejects states that are not on
   an open centre line. A restored copy given the same intruder inputs stays
   identical to the original forever (tested for 6,000 ticks). Clients that do
@@ -207,14 +207,40 @@ shafts blue, doors red).
   spawn come from `(match_seed, season)`; a new season respawns the Minotaur in
   the chamber with a fresh generator, so only the season number and the
   Minotaur state need replicating.
-- Not done: the game server does not host a Minotaur yet (no entity type, no
-  intruder collection from the sim), and the "grows stronger with each failed
-  attempt" rule from `docs/world-map.md` is not implemented.
+- **Stronger after each failed attempt.** `attempts` counts failures; every
+  catch adds one automatically and the server calls `fail_attempt()` when a
+  party is wiped out elsewhere or retreats. Each level (up to 5) is 8% faster,
+  sees and hears one cell further, and recovers 8 ticks sooner (never under 10).
+  Level 5 and above are identical. It resets with the season (new Minotaur)
+  **(guess: a new season is a new hunt)**.
+
+### Hosting it in the game server (interface for the prototype thread)
+
+```cpp
+NavGraph graph(fair::generate(match_seed, season));        // once per season
+Minotaur boss(&graph, MinotaurConfig{}, match_seed ^ season);
+// every sim tick, after movement, before replication:
+std::vector<Intruder> in;   // everyone inside the Labyrinth layer, any order
+in.push_back({entity_id16, x_cm, y_cm, loud});  // local frame: subtract origin_world_m*100
+StepResult r = boss.step(in);
+if (r.hit) apply_damage(*r.hit);                  // r.hit is the intruder id
+// replicate: pack(boss.state()) as a 35-byte entity block, type "minotaur"
+```
+
+- One Minotaur per match, public to everyone (docs/world-map.md: the Labyrinth
+  row is public); send its block whenever the client's interest includes the
+  Labyrinth layer, at 20 Hz while chasing and once a second while patrolling.
+- `loud` is the server's call: sprinting, firing, fighting, or a placed Standard.
+- Players leaving the layer are simply dropped from `in`; it then loses sight,
+  runs on blind and gives up (tested).
+- On a new season: rebuild the graph and the Minotaur; keep nothing else.
+- On the shaft shortcut or a gate teleport the intruder's local position is
+  the shaft or door cell centre; nothing else is needed.
 
 ## Not done
 
 - Godot scene that consumes the placement list; colliders for the kit.
 - The C++ port of the generator and the replicated `season` field.
-- Monsters and loot inside the maze (spawn points on dead ends are an obvious
+- Loot inside the maze (spawn points on dead ends are an obvious
   use of the same layout) **(guess)**.
 - Argo mission grids reusing the generator at a smaller size.

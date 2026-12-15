@@ -242,7 +242,49 @@ static void test_extrapolate_stays_on_line() {
     CHECK(extrapolate(w.cfg, s, 0) == s);  // never rewinds
 }
 
+static void test_escalation() {
+    World w(42);
+    auto distance_in = [&](Minotaur& m, int ticks) {  // total cm walked in `ticks` of patrol
+        int64_t total = 0;
+        MinotaurState prev = m.state();
+        for (int t = 0; t < ticks; ++t) {
+            m.step({});
+            total += std::abs(m.state().x - prev.x) + std::abs(m.state().y - prev.y);
+            prev = m.state();
+        }
+        return total;
+    };
+    Minotaur m0(&w.graph, w.cfg, 5), m5(&w.graph, w.cfg, 5), m50(&w.graph, w.cfg, 5);
+    for (int i = 0; i < 5; ++i) m5.fail_attempt();
+    for (int i = 0; i < 50; ++i) m50.fail_attempt();
+    CHECK(m5.level() == 5 && m50.level() == 5 && m50.state().attempts == 50);
+    int64_t d0 = distance_in(m0, 600), d5 = distance_in(m5, 600), d50 = distance_in(m50, 600);
+    CHECK(d5 > d0 + d0 / 5);  // clearly faster
+    CHECK(d5 == d50);         // saturates
+    MinotaurConfig c5 = scaled(w.cfg, 5);
+    CHECK(c5.sight_cells == w.cfg.sight_cells + 5 && c5.stun_ticks < w.cfg.stun_ticks && c5.stun_ticks >= 10);
+    CHECK(scaled(w.cfg, 0).charge_cm_per_tick == w.cfg.charge_cm_per_tick);
+    CHECK(scaled(w.cfg, 99).patrol_cm_per_tick == c5.patrol_cm_per_tick);
+
+    // Every catch counts as a failed attempt, and the count survives replication.
+    int a = 0, b = 0;
+    CHECK(find_run(w.graph, 6, a, b));
+    auto m = Minotaur::restore(&w.graph, w.cfg, at_cell(a, Mode::kPatrol, 1));
+    Intruder in = at_cell_intruder(b, 7);
+    for (int t = 0; t < 400 && m->state().attempts == 0; ++t) m->step(std::span<const Intruder>(&in, 1));
+    CHECK(m->state().attempts == 1);
+    std::array<uint8_t, 64> buf{};
+    gorgo::net::ByteWriter wr(buf);
+    pack(m->state(), wr);
+    gorgo::net::ByteReader rd(std::span<const uint8_t>(buf.data(), wr.size()));
+    MinotaurState got;
+    CHECK(unpack(rd, got) && got.attempts == 1);
+    auto back = Minotaur::restore(&w.graph, w.cfg, got);
+    CHECK(back && back->level() == 1);
+}
+
 int main() {
+    test_escalation();
     test_patrol_soak();
     test_determinism_and_restore();
     test_wire_rejects_garbage();

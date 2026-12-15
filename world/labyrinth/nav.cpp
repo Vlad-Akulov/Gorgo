@@ -111,6 +111,7 @@ void pack(const MinotaurState& s, gorgo::net::ByteWriter& w) {
     w.u32(s.timer);
     w.u8(static_cast<uint8_t>(s.mode));
     w.u8(s.dir);
+    w.u8(s.attempts);
 }
 
 bool unpack(gorgo::net::ByteReader& r, MinotaurState& out) {
@@ -124,6 +125,7 @@ bool unpack(gorgo::net::ByteReader& r, MinotaurState& out) {
     s.timer = r.u32();
     uint8_t mode = r.u8();
     s.dir = r.u8();
+    s.attempts = r.u8();
     if (!r.ok() || mode > static_cast<uint8_t>(Mode::kStunned) || s.dir > 3) return false;
     if (s.x < 0 || s.x >= kExtentCm || s.y < 0 || s.y >= kExtentCm) return false;
     if (s.goal != kNoCell && s.goal >= kCells) return false;
@@ -155,9 +157,9 @@ bool plausible(const NavGraph& g, const MinotaurConfig&, const MinotaurState& s)
 // ---- agent -------------------------------------------------------------------
 
 Minotaur::Minotaur(const NavGraph* g, const MinotaurConfig& c, const MinotaurState& s, std::vector<uint16_t> patrol)
-    : g_(g), cfg_(c), s_(s), patrol_(std::move(patrol)) {}
+    : g_(g), cfg_(c), eff_(scaled(c, s.attempts)), s_(s), patrol_(std::move(patrol)) {}
 
-Minotaur::Minotaur(const NavGraph* graph, const MinotaurConfig& cfg, uint64_t seed) : g_(graph), cfg_(cfg) {
+Minotaur::Minotaur(const NavGraph* graph, const MinotaurConfig& cfg, uint64_t seed) : g_(graph), cfg_(cfg), eff_(cfg) {
     int centre = cell_index(fair::kCentre, fair::kCentre);
     s_.x = cell_centre_cm(centre % N);
     s_.y = cell_centre_cm(centre / N);
@@ -170,7 +172,29 @@ std::optional<Minotaur> Minotaur::restore(const NavGraph* graph, const MinotaurC
     if (!plausible(*graph, cfg, s)) return std::nullopt;
     Minotaur m(graph, cfg, 0);
     m.s_ = s;
+    m.eff_ = scaled(cfg, s.attempts);
     return m;
+}
+
+MinotaurConfig scaled(const MinotaurConfig& b, unsigned level) {
+    if (level > kMaxLevel) level = kMaxLevel;
+    MinotaurConfig c = b;
+    auto pct = [&](uint32_t v) { return static_cast<uint32_t>((static_cast<uint64_t>(v) * (100 + 8 * level)) / 100); };
+    c.patrol_cm_per_tick = pct(b.patrol_cm_per_tick);
+    c.track_cm_per_tick = pct(b.track_cm_per_tick);
+    c.charge_cm_per_tick = pct(b.charge_cm_per_tick);
+    c.sight_cells = b.sight_cells + static_cast<int>(level);
+    c.hear_quiet_cells = b.hear_quiet_cells + static_cast<int>(level);
+    c.hear_loud_cells = b.hear_loud_cells + static_cast<int>(level);
+    auto sooner = [&](uint32_t v) { uint32_t cut = 8 * level; return v > cut + 10 ? v - cut : (v < 10 ? v : 10u); };
+    c.stun_ticks = sooner(b.stun_ticks);
+    c.feed_ticks = sooner(b.feed_ticks);
+    return c;
+}
+
+void Minotaur::fail_attempt() {
+    if (s_.attempts < 255) ++s_.attempts;
+    eff_ = scaled(cfg_, s_.attempts);
 }
 
 uint64_t Minotaur::rand() { return splitmix_next(s_.rng); }
@@ -179,9 +203,9 @@ bool Minotaur::at_centre() const { return on_centre(s_.x, s_.y); }
 
 uint32_t Minotaur::speed() const {
     switch (s_.mode) {
-        case Mode::kPatrol: return cfg_.patrol_cm_per_tick;
-        case Mode::kTrack: return cfg_.track_cm_per_tick;
-        case Mode::kCharge: return cfg_.charge_cm_per_tick;
+        case Mode::kPatrol: return eff_.patrol_cm_per_tick;
+        case Mode::kTrack: return eff_.track_cm_per_tick;
+        case Mode::kCharge: return eff_.charge_cm_per_tick;
         default: return 0;
     }
 }
@@ -208,12 +232,12 @@ void Minotaur::decide(std::span<const Intruder> intruders, StepResult& res) {
     if (!intruders.empty()) field = g_->distance_field(me);
     for (const Intruder& in : intruders) {
         int ic = cell_of_cm(in.x_cm, in.y_cm);
-        if (g_->line_of_sight(me, ic, cfg_.sight_cells)) {
+        if (g_->line_of_sight(me, ic, eff_.sight_cells)) {
             int len = std::abs(me % N - ic % N) + std::abs(me / N - ic / N);
             if (len < seen_len || (len == seen_len && in.id < seen->id)) { seen = &in; seen_len = len; }
         }
         int pd = field[static_cast<size_t>(ic)];
-        int reach = in.loud ? cfg_.hear_loud_cells : cfg_.hear_quiet_cells;
+        int reach = in.loud ? eff_.hear_loud_cells : eff_.hear_quiet_cells;
         if (pd >= 0 && pd <= reach && (pd < heard_len || (pd == heard_len && in.id < heard->id))) {
             heard = &in;
             heard_len = pd;
@@ -230,9 +254,9 @@ void Minotaur::decide(std::span<const Intruder> intruders, StepResult& res) {
         s_.dir = static_cast<uint8_t>(d);
     } else if (s_.mode == Mode::kCharge) {
         // Lost sight: keep running straight until a wall stops the charge.
-        if (g_->neighbour(me, s_.dir) < 0 || s_.timer >= static_cast<uint32_t>(cfg_.sight_cells) + 4) {
+        if (g_->neighbour(me, s_.dir) < 0 || s_.timer >= static_cast<uint32_t>(eff_.sight_cells) + 4) {
             s_.mode = Mode::kStunned;
-            s_.timer = cfg_.stun_ticks;
+            s_.timer = eff_.stun_ticks;
         } else {
             ++s_.timer;  // cells run blind
         }
@@ -240,7 +264,7 @@ void Minotaur::decide(std::span<const Intruder> intruders, StepResult& res) {
         s_.goal = static_cast<uint16_t>(cell_of_cm(heard->x_cm, heard->y_cm));
         s_.target_id = heard->id;
         s_.mode = Mode::kTrack;
-        s_.timer = cfg_.track_memory_ticks;
+        s_.timer = eff_.track_memory_ticks;
     } else if (s_.mode == Mode::kTrack) {
         if (s_.timer > 0) --s_.timer;
         if (s_.timer == 0 || me == s_.goal) { s_.mode = Mode::kPatrol; s_.goal = kNoCell; }
@@ -265,22 +289,23 @@ StepResult Minotaur::step(std::span<const Intruder> intruders) {
     // Feed pause or stun: it can be neither hit by nor hit anyone until the timer runs out.
     if (s_.mode == Mode::kStunned) {
         if (s_.timer > 0) --s_.timer;
-        if (s_.timer == 0) { s_.mode = Mode::kTrack; s_.timer = cfg_.track_memory_ticks; res.mode_changed = true; }
+        if (s_.timer == 0) { s_.mode = Mode::kTrack; s_.timer = eff_.track_memory_ticks; res.mode_changed = true; }
         return res;
     }
 
     // Catch: anyone inside melee range gets hit, then the Minotaur pauses to feed.
     {
         const Intruder* best = nullptr;
-        int64_t best_d2 = static_cast<int64_t>(cfg_.melee_cm) * cfg_.melee_cm;
+        int64_t best_d2 = static_cast<int64_t>(eff_.melee_cm) * eff_.melee_cm;
         for (const Intruder& in : intruders) {
             int64_t dx = in.x_cm - s_.x, dy = in.y_cm - s_.y, d2 = dx * dx + dy * dy;
             if (d2 <= best_d2 && (best == nullptr || d2 < best_d2 || in.id < best->id)) { best = &in; best_d2 = d2; }
         }
         if (best != nullptr) {
             res.hit = best->id;
+            fail_attempt();
             s_.mode = Mode::kStunned;
-            s_.timer = cfg_.feed_ticks;
+            s_.timer = eff_.feed_ticks;
             res.mode_changed = true;
             return res;
         }
@@ -296,7 +321,7 @@ StepResult Minotaur::step(std::span<const Intruder> intruders) {
     if (at_centre() && g_->neighbour(cell(), s_.dir) < 0) {
         if (s_.mode == Mode::kCharge) {  // ran into a wall
             s_.mode = Mode::kStunned;
-            s_.timer = cfg_.stun_ticks;
+            s_.timer = eff_.stun_ticks;
             res.mode_changed = true;
         }
         return res;

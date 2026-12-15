@@ -2,7 +2,7 @@
 //
 // Everything is integer and a pure function of (layout, seed, inputs per tick),
 // so the server and a replaying test agree bit for bit. The server replicates
-// MinotaurState (34 bytes, one entity block per docs/network.md); a client can
+// MinotaurState (35 bytes, one entity block per docs/network.md); a client can
 // restore an Agent from it and carry on, or dead-reckon with extrapolate().
 //
 // Space: cell (cx, cy) has its centre at (cx*400+200, cy*400+200) cm in the
@@ -79,6 +79,10 @@ struct MinotaurConfig {
     int patrol_max_depth = 40;          // patrol targets within this many steps of the chamber
 };
 
+// The config at escalation `level` (0..kMaxLevel): each level is 8% faster,
+// sees and hears one cell further, and recovers 8 ticks sooner (never below 10).
+MinotaurConfig scaled(const MinotaurConfig& base, unsigned level);
+
 struct MinotaurState {
     uint64_t tick = 0;
     uint64_t rng = 0;
@@ -88,9 +92,11 @@ struct MinotaurState {
     uint32_t timer = 0;       // track memory, stun or feed ticks left
     Mode mode = Mode::kPatrol;
     uint8_t dir = 0;          // current movement / facing direction 0..3
+    uint8_t attempts = 0;     // failed attempts against it so far (saturates at 255)
     friend bool operator==(const MinotaurState&, const MinotaurState&) = default;
 };
-inline constexpr size_t kStateBytes = 34;
+inline constexpr size_t kStateBytes = 35;
+inline constexpr uint8_t kMaxLevel = 5;  // attempts beyond this change nothing
 
 void pack(const MinotaurState& s, gorgo::net::ByteWriter& w);
 // False (out untouched) on a short buffer or any field outside its range.
@@ -113,6 +119,11 @@ public:
     // Advance exactly one tick. `intruders` may be in any order.
     StepResult step(std::span<const Intruder> intruders);
 
+    // A failed attempt (a catch counts automatically; the server also calls this
+    // when a party is wiped out elsewhere or gives up). Makes it stronger, up to kMaxLevel.
+    void fail_attempt();
+    unsigned level() const { return s_.attempts < kMaxLevel ? s_.attempts : kMaxLevel; }
+
     const MinotaurState& state() const { return s_; }
     int cell() const { return cell_of_cm(s_.x, s_.y); }
 
@@ -125,7 +136,8 @@ private:
     uint64_t rand();
 
     const NavGraph* g_;
-    MinotaurConfig cfg_;
+    MinotaurConfig cfg_;   // base values
+    MinotaurConfig eff_;   // base values at the current level
     MinotaurState s_;
     std::vector<uint16_t> patrol_;  // cells eligible as patrol goals, ascending
 };
