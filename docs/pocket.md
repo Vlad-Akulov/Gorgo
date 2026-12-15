@@ -1,0 +1,121 @@
+# The Argo pocket (server rules)
+
+Code: `world/pocket/` (C++, integer only, `tests/test_pocket.cpp`). Context:
+`docs/world-map.md`, "The turn-based problem". A mission opens a **pocket**: a
+disc of 64 m around the site, drawn on the map for everyone. Inside it the Argo
+player plays on a 2 m grid (64 x 64 cells, the terrain cut out around the site,
+cells outside the disc or on walls blocked). Anyone may walk in. Nothing outside
+the disc is affected.
+
+## The main rule: nobody is frozen
+
+The first design froze the region for the whole mission, which broke the shared
+world. Here the pocket is a **clock, not a pause**. The server never stops or
+moves a real-time player; it only reports a speed factor, who is inside, and
+damage events. The clock is a pure function of the tick and `opened_tick`, so
+clients draw the same countdown without being sent it.
+
+## Round
+
+A round is an **open window** (7 s, 140 ticks) then an **Argo turn** (5 s, 100
+ticks), repeating until the mission ends. **(guess: all timings)**
+
+- **Open window.** The world runs at full speed. The Argo player plans: up to 8
+  orders per unit (`kMove` to a cell, `kAttack` on an intruder id). Planning
+  overlaps real time, so the Argo never stands idle while others act.
+- **Argo turn.** The queued orders run, deterministically, in unit order. During
+  it, real-time players inside the disc move at **60%** speed **(guess)**: slowed,
+  never frozen, and they can still shoot, take cover and act.
+- **No stalls.** Orders unfinished when the turn ends are dropped, an empty plan
+  just means a quiet turn, and submitting late only means "next turn". The
+  pocket cannot wait on anyone.
+
+## Action points
+
+Each living Argo unit gets **6 AP** at the start of every turn **(guess)**. A move
+costs 1 AP per cell and takes 5 ticks per cell (8 m/s, a runner's pace). An
+attack costs 2 AP and takes 10 ticks. A move too long for the AP left goes as far as the AP allow. Other orders that are
+impossible when their turn comes (no path, no AP, target gone, out of range, no line
+of sight) are skipped and cost nothing, so a stale plan cannot waste a unit's whole turn.
+An attack is re-checked when it lands: if the target has moved out of range or
+sight, the shot is lost and the AP stays spent. Range is 12 cells (24 m), sight
+is an integer Bresenham line over the grid, and walls block it.
+
+## Fairness against real-time players
+
+These are the rules that stop the pocket becoming a pause button for one side.
+All numbers are **(guess)** and meant to be tuned in playtests.
+
+1. **Slowed, not frozen** (above): intruders always have agency.
+2. **Per-target damage cap**: all Argo attacks together can deal at most 50
+   damage to one intruder per round, so five units focusing a player cannot
+   delete them during a turn they barely saw coming. Hits over the cap are
+   reported with `damage == 0, capped == true` so clients can show them.
+3. **Deterministic, order-independent hits**: the roll is a hash of (seed, tick,
+   unit, target), 70% to hit, so a replay with the same inputs gives the same
+   result and nobody can fish for a lucky ordering.
+4. **No free information**: the Argo sees what its units see; the pocket module
+   never tells an Argo unit where a hidden intruder is. The server decides who
+   goes in the intruder list per unit (it may filter by sight).
+5. **The Argo can lose**: the server applies real-time damage with
+   `damage_unit()`; a unit at 0 HP drops its orders; all four dead closes the
+   pocket as `kWiped`. `complete()` marks the objective `kWon`; after 3 minutes
+   it closes as `kExpired`. A closed pocket does nothing.
+
+## Cover
+
+`Pocket::open` takes an optional cover mask (low walls, rubble: walkable, no effect
+on sight). It applies to **both sides equally**: a shot at anything standing in a
+cover cell loses 25 points of hit chance, and `damage_unit()` takes 25% off damage
+to an Argo unit in cover **(guess)**. Real-time players are in cover when their
+cell is.
+
+## Overwatch
+
+`kOverwatch` costs 2 AP and takes 5 ticks to arm. An armed unit reacts to the first
+intruder (lowest id) that moves to a new cell inside its range and sight, in **any**
+phase. The shot lands 6 ticks (0.3 s) later and only if the target is still in sight,
+at 50% **(guess: all of it)**, and the arming is spent either way. It lapses when the
+next Argo turn starts. So standing still or ducking out of sight beats it, and
+sprinting across a kill zone does not: the counter is a player decision, never a
+guaranteed hit. The per-target damage cap applies, so overwatch cannot stack past it.
+
+## Missions
+
+`world/pocket/mission.{h,cpp}`. `generate_arena(seed, cfg, units)` is a pure
+function: wall clusters (random walks, each kept only if every walkable cell stays
+connected to the objective), cover scattered beside walls, an objective at the centre
+and a landing zone on one of 8 compass directions about 24 cells out. 5x5 around the
+objective and the landing zone are always clear. `Mission::spawn({seed, site, tick,
+units, objective_turns})` builds the arena and opens the pocket at the site.
+Objective **(guess)**: end two Argo turns in a row with a living unit on the objective
+cell and no real-time player within 3 cells of it; the pocket then completes as
+`kWon`. A real-time player camping the objective stops the win, which is exactly the
+interaction the pocket is for. The map layer decides where and when to spawn one
+(not done).
+
+## Replication
+
+`PublicState` is one 24-byte block, public to everyone ("Pocket: few,
+centre, radius, turn state, clock", `docs/world-map.md`): centre, radius,
+`opened_tick`, status, and a mask of living units. Round, phase and time left
+are derived with `clock_at(cfg, opened_tick, tick)`. Per-unit positions and HP
+are normal entities. `unpack` rejects out-of-range fields.
+
+## Hosting it
+
+```cpp
+auto pocket = Pocket::open(cfg, seed, now, blocked_cells, start_cells);
+// each sim tick, with every real-time player in the world (the pocket decides who is inside):
+StepEvents ev = pocket->step(intruders);   // entered / left / hits / phase_changed
+float k = pocket->intruder_speed_pct() / 100.f;   // apply to players with `inside` true
+// Argo input:  pocket->submit(unit, orders);
+// real-time damage to Argo units:  pocket->damage_unit(unit, amount);
+```
+
+## Not done
+
+- The game server does not host pockets yet (no entity type, no terrain cut).
+- No unit abilities beyond move, attack and overwatch.
+- Intruders hitting Argo units is the server's job through `damage_unit`.
+- Which sites on the map spawn missions, and when.
