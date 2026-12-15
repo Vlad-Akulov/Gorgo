@@ -349,12 +349,12 @@ func _build_model_props(map_path: String) -> bool:
 	add_child(props)
 	return true
 
-## Spreads `xforms` over several model species (picked by hash), one MultiMesh per mesh of each.
-## Returns false, building nothing, if none of the species has a model.
-func vs_scaled(t: Transform3D) -> Transform3D:
+func vs_scaled(_t: Transform3D) -> Transform3D:
 	return Transform3D(Basis.from_scale(Vector3.ONE * vegetation_scale), Vector3.ZERO)
 
 
+## Spreads `xforms` over several model species (picked by hash), one MultiMesh per mesh of each.
+## Returns false, building nothing, if none of the species has a model.
 func _multimesh_species(species: Array, xforms: Array, nm: String) -> bool:
 	var avail: Array = []
 	for sp in species:
