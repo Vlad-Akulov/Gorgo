@@ -11,7 +11,7 @@ import re
 import sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-FILES = ["assets/behavior/monsters_a.json", "assets/behavior/monsters_b.json"]
+FILES = ["assets/behavior/monsters_a.json", "assets/behavior/monsters_b.json", "assets/behavior/monsters_map.json"]
 TIERS = ["legend", "heroic", "minor", "common"]
 GAITS = {"biped", "quadruped", "serpent", "winged", "hover", "stationary",
          "multi_headed", "swimmer"}
@@ -212,10 +212,13 @@ def main():
     with open(os.path.join(ROOT, "assets/manifest.json")) as f:
         manifest = json.load(f)
     man = {e["entity"]: e for e in manifest}
-    with open(os.path.join(ROOT, "maps/crete_proto/map.json")) as f:
-        mp = json.load(f)
+    maps = {}
+    for mpath in sorted(glob.glob(os.path.join(ROOT, "maps/*/map.json"))):
+        with open(mpath) as f:
+            maps[os.path.basename(os.path.dirname(mpath))] = json.load(f)
+    mp = maps["crete_proto"]
     terrains = {t["name"] for t in mp["terrain_types"]}
-    region_ids = [r["id"] for r in mp["regions"]]
+    region_ids = [r["id"] for m in maps.values() for r in m["regions"]]
     expected = neutral_monsters(manifest)
 
     data, owner = {}, {}
@@ -247,6 +250,22 @@ def main():
         check_entry(rel, k, v, terrains, region_ids, man)
     for k in sorted(expected - set(data)):
         err("coverage", f"{k}: neutral monster model has no behavior entry")
+
+    # every map monster names its behaviour entry explicitly (no guessing from species)
+    for mname, m in maps.items():
+        for mon in m["monsters"]:
+            tag = f"maps/{mname}: monster {mon['id']}"
+            b = mon.get("behavior")
+            if not isinstance(b, str):
+                err("maps", f"{tag}: missing 'behavior' field"); continue
+            if b not in data:
+                err("maps", f"{tag}: behavior {b!r} has no entry in assets/behavior"); continue
+            e = data[b][1]
+            anchored = isinstance(e, dict) and isinstance(e.get("speed_mps"), dict) and e["speed_mps"].get("patrol") == 0
+            if "route" in mon and anchored:
+                err("maps", f"{tag}: has a route but behavior {b!r} is anchored (patrol speed 0)")
+            if "route" not in mon and "position" not in mon:
+                err("maps", f"{tag}: needs a route or a position")
 
     # per-tier summary
     rows = {t: [] for t in TIERS}

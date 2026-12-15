@@ -142,3 +142,40 @@ prototype's ground is flat.
    virtual display so its output can be checked.
 3. Match flow: bots filling empty seats, Kleos, the public goal.
 4. Replace placeholder art with whatever the asset stream has produced.
+
+## Hero prediction (netcode pass 4, first part)
+
+The Spartan's own hero is predicted on the client with the same `hero_step()` the server runs (`game/src/sim.cpp`), so there is a single movement implementation. The server applies the hero's inputs one per tick *in sequence order* (a few extra per second when a backlog has built up, at most about 17% faster than real time; with an empty queue the hero stands still and its buttons stay held), so movement depends on the input sequence and never on arrival times. The hero's replicated state (`HeroState`, now 32 bytes) carries the last applied input seq and the movement state not otherwise visible (vertical speed, dash time left, bash cooldown). `HeroPredictor` (`game/predictor.h`) stamps one input per local 60 Hz tick, and on each snapshot replays the inputs the server has not applied yet on top of the server's state: an error under 2 cm is ignored, under 1.5 m is slid away over about 100 ms, larger snaps. Measured over an 80 ms round trip with 3% loss, a jittery link and 40 s of walking, jumping and bashing: worst correction 0.9 cm, no frame moved more than a bash dash, final gap to the server 0.0 cm. Not covered yet: prediction of firing effects, lag compensation for hits (server rewind), the RTS side.
+Known limitations: a client that sends inputs faster than real time gains the drain allowance (about 17%); proper rate limiting belongs to the later anti-cheat pass.
+
+## Balance
+
+Measured with `gorgo_balance` (`game/tools/balance_sim.cpp`), which plays bot-vs-bot matches headless on `maps/proto0.json`:
+
+    gorgo_balance --matches 200 [--seed0 N]        win rates, kills, length, hero deaths, Standards, Bronze
+    gorgo_balance --rush --skill 0.3 [--wave 8]    one Theban wave against a hero of the given skill
+
+Bots are deterministic per seed. A seed picks a playstyle (`BotStyle`): Spartan aim skill, retreat threshold, hold distances, plant-first or hunt; Theban wave size (6 to 10), order period, flank or not, how often a brute is raised. Seed 0 is the reference style.
+
+Before tuning (40 matches, the original numbers): the Spartan won 100% of matches, the hero died 0 times, and even a careless hero cleared a Theban wave of 8 every time.
+
+Current results (480 matches over four seed ranges, goal 180 Kleos, 600 s clock): Sparta 54%, Thebes 46%, mean length about 400 s (68% end on the Kleos goal, the rest on the clock), about 80 kills, 1.4 hero deaths, 1.1 Standards planted. Rush of 8 mixed units against the Spartan bot: skill 1.0 survives and kills at least three quarters in 10 of 12 trials, skill 0.6 in 9 of 12, skill 0.3 in 5 of 12.
+
+What changed and why:
+
+| Number | Before | After | Why |
+|---|---|---|---|
+| Javelin damage / period | 50 / 0.55 s | 30 / 0.75 s | At 50 the hero one-shot runners from across the map and never died. |
+| Shield stops from the front | x0.25 | x0.4 | The block is still real but the shieldwall can be worn down. |
+| Bash cooldown | 1.8 s | 2.5 s | Bash is the answer to a swarm and to shields; it should be a decision. |
+| Runner | hp 30, 7.5 m/s, 8 dmg | hp 40, 10.5 m/s, 10 dmg | Faster than the hero (9 m/s) so it cannot be kited, takes two javelins. The Doom rush. |
+| Shieldwall hp | 150 | 200 | Holds a line for several javelins. |
+| Brute hp | 300 | 400 | Anchor: slow (3.5 m/s) but worth a bash and a flank. |
+| Spartan Kleos per kill | 1 / 2 / 4 | 1 / 1 / 2 | Farming units was most of the score and made the Spartan win by killing alone. |
+| Kleos for killing the hero / a Standard | 25 / 10 | 60 / 25 | The Thebans' route to the goal is catching the hero. |
+| Kleos goal | 150 | 180 | Longer matches, closer finishes. |
+| Theban base Bronze | 3 / s | 4 / s | Little effect: production (two tooth fields) is the limit, not Bronze. |
+
+Bot changes that mattered most: the Spartan bot now picks targets (runners first, and not a shield held up to it when something softer is in range), bashes whenever it is swarmed, retreats below a threshold, and aims with an error that grows as skill drops. The Theban bot now sends waves: units gather at home, march to a staging point 60 m short of the goal (so a runner and a brute arrive together instead of one at a time), runners swing wide while shields and brutes take the front, then everything attack-moves in together.
+
+Known gaps: the Spartan bot plants a Standard about once per match and does not replant (about 1.1 per match), so the Standard is a minor Kleos source in bot matches; humans will use it more. Win rates between 54 and 67% were seen between seed ranges during tuning, so a margin of a few points is noise, not signal. Client code that hard-codes unit hit points (`[30, 150, 300]` in `client/scripts/net.gd` and `fps_view.gd`) needs to become `[40, 200, 400]`.

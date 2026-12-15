@@ -1,0 +1,89 @@
+{
+ "wolf_pack_wolf": {
+  "tier": "minor",
+  "gait": "quadruped",
+  "habitat": {
+   "terrain": [
+    "hill",
+    "forest",
+    "mountain"
+   ],
+   "regions": [
+    "ida",
+    "wild_"
+   ],
+   "water": "none",
+   "nocturnal": true
+  },
+  "group": {
+   "min": 3,
+   "max": 5,
+   "flock": true
+  },
+  "speed_mps": {
+   "patrol": 2.2,
+   "chase": 8.5,
+   "return": 4.8
+  },
+  "aggro": {
+   "aggro_m": 22,
+   "leash_m": 40,
+   "tether_m": 65,
+   "reaggro_m": 16,
+   "melee_m": 1.75
+  },
+  "pause_s": 4,
+  "attack": {
+   "kind": "melee",
+   "range_m": 1.4,
+   "windup_s": 0.3,
+   "cooldown_s": 1.5,
+   "damage": 18
+  },
+  "health": 160,
+  "notes": "Mountain wolf pack; one model per wolf, the server places 3 to 5 around the pack's route."
+ },
+ "river_god_xanthus": {
+  "tier": "legend",
+  "gait": "stationary",
+  "habitat": {
+   "terrain": [
+    "plain",
+    "beach"
+   ],
+   "regions": [
+    "scamander",
+    "simois"
+   ],
+   "water": "shore",
+   "nocturnal": false
+  },
+  "group": {
+   "min": 1,
+   "max": 1,
+   "flock": false
+  },
+  "speed_mps": {
+   "patrol": 0,
+   "chase": 0,
+   "return": 0.5
+  },
+  "aggro": {
+   "aggro_m": 45,
+   "leash_m": 80,
+   "tether_m": 80,
+   "reaggro_m": 45,
+   "melee_m": 5.0
+  },
+  "pause_s": 0,
+  "attack": {
+   "kind": "stomp",
+   "range_m": 8.0,
+   "windup_s": 1.6,
+   "cooldown_s": 6.0,
+   "damage": 140
+  },
+  "health": 16000,
+  "notes": "River-god of the Scamander. Anchored: floods the fords while he lives, and the aggro radius is the flood zone."
+ }
+}

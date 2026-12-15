@@ -99,6 +99,33 @@ static func seed_from_string(s: String) -> int:
 	return h
 
 
+## Strict parse of a canonical decimal u64 (map.json per-monster `seed`): digits
+## only, no sign/whitespace, no leading zeros except "0", value <= 2^64-1.
+## Returns the signed reinterpretation of the u64 (wraps above 2^63; `int(str)`
+## would not), or null on any violation.
+static func parse_seed(s: String) -> Variant:
+	var n := s.length()
+	if n == 0 or n > 20 or (n > 1 and s[0] == "0"):
+		return null
+	for i in n:
+		var c := s.unicode_at(i)
+		if c < 48 or c > 57:
+			return null
+	if n == 20 and s > "18446744073709551615":  # same length: lexicographic == numeric
+		return null
+	var v := 0
+	for i in n:
+		v = v * 10 + (s.unicode_at(i) - 48)  # wraps mod 2^64
+	return v
+
+
+## Per-match route seed: splitmix64(base ^ match_seed) (all signed views of u64).
+## The server picks match_seed per match and must send it to clients in its
+## match-start message (protocol not defined here); default 0 until then.
+static func effective_route_seed(base: int, match_seed: int) -> int:
+	return splitmix64(base ^ match_seed)
+
+
 # ------------------------------------------------------------------- building
 
 ## cfg: points (Array of Vector2i, cm), speed_cmps, tick_hz, pause_ticks,

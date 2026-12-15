@@ -25,12 +25,19 @@ var missing: PackedStringArray = PackedStringArray()
 var root: Node3D
 ## id -> {node, route (WanderRoute or null), seed, species, entity}
 var entries: Dictionary = {}
+## Per-match seed (signed view of u64). The server picks it per match and must
+## send it in its match-start message; 0 until then. Effective route seed is
+## WanderRoute.effective_route_seed(map seed field, match_seed). Change it with
+## set_match_seed() after build().
+var match_seed: int = 0
 var _map: MapData
 var behavior: BehaviorData
 
 
-## `seeds` optionally maps monster id -> unsigned-64 seed (as signed int); the
-## default is WanderRoute.seed_from_string(id).
+## `seeds` optionally maps monster id -> final route seed (signed u64), overriding
+## everything. Otherwise a monster's map.json `seed` (decimal u64 string) is
+## mixed with match_seed; maps without it fall back to
+## WanderRoute.seed_from_string(id) (legacy, not mixed with match_seed).
 func build(m: MapData, assets_dir: String, tick: int = 0, seeds: Dictionary = {}) -> Node3D:
 	_map = m
 	var lib := PropLibrary.new(assets_dir)
@@ -63,13 +70,32 @@ func build(m: MapData, assets_dir: String, tick: int = 0, seeds: Dictionary = {}
 				behavior.speed_cmps(entity, WanderRoute.DEFAULT_SPEED_CMPS),
 				WanderRoute.DEFAULT_TICK_HZ,
 				behavior.pause_ticks(entity, WanderRoute.DEFAULT_TICK_HZ, WanderRoute.DEFAULT_PAUSE_TICKS))
-		var sd: int = seeds.get(mon["id"], WanderRoute.seed_from_string(str(mon["id"])))
-		entries[mon["id"]] = {"node": node, "route": route, "seed": sd, "species": species,
+		var base: Variant = null
+		if str(mon.get("seed", "")) != "":
+			base = WanderRoute.parse_seed(str(mon["seed"]))
+			if base == null:
+				push_error("monster %s: non-canonical seed '%s'; using id hash" % [mon["id"], mon["seed"]])
+		var sd: int
+		if seeds.has(mon["id"]):
+			sd = seeds[mon["id"]]
+		elif base != null:
+			sd = WanderRoute.effective_route_seed(base, match_seed)
+		else:
+			sd = WanderRoute.seed_from_string(str(mon["id"]))
+		entries[mon["id"]] = {"node": node, "route": route, "seed": sd, "base": base, "species": species,
 			"entity": entity, "behavior": behavior.entries.get(entity, {}), "layer": str(mon["layer"]), "position": mon["position"]}
 	stats = {"drawn": entries.size(), "skipped_labyrinth": skipped, "missing": missing,
 		"roamers": entries.values().filter(func(e): return e["route"] != null).size()}
 	update(tick)
 	return root
+
+
+func set_match_seed(value: int) -> void:
+	match_seed = value
+	for id in entries:
+		var e: Dictionary = entries[id]
+		if e["base"] != null:
+			e["seed"] = WanderRoute.effective_route_seed(e["base"], match_seed)
 
 
 ## Position (metres, sim plane) and heading (turns) of a monster at `tick`.

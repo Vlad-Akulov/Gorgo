@@ -397,6 +397,28 @@ func _initialize() -> void:
 		if WanderRoute.splitmix64(r[0]) != r[1]: bad += 1
 	check(bad == 0, "splitmix64 (u64 wrap): %d vectors" % SPLIT.size())
 
+	print("per-monster seeds (known answers computed in Python, tools/map/seedutil.py)")
+	var P := WanderRoute.parse_seed
+	check(P.call("18446744073709551615") == -1, "parse max u64 -> -1 (wraps)")
+	check(P.call("0") == 0 and P.call("9223372036854775808") == -9223372036854775808, "parse 0 and 2^63")
+	check(P.call("10068515067245865239") == -8378229006463686377, "parse bull seed wraps")
+	for bs in ["18446744073709551616", "99999999999999999999", "184467440737095516150", "", "+1", "-1", "01", " 1", "1 ", "1a"]:
+		check(P.call(bs) == null, "parse rejects %s" % bs)
+	var BULL: int = P.call("10068515067245865239")
+	var TAL: int = P.call("12312590129566531529")
+	var MS := [0, 1, -2401053089206439923]  # 0xDEADBEEFCAFEF00D
+	var EB := ["9768554983242368267", "17468528862071450936", "14349321108921733384"]
+	var ET := ["4047119577194751077", "13859456100931161585", "14364048470981542494"]
+	for k in 3:
+		check(WanderRoute.effective_route_seed(BULL, MS[k]) == P.call(EB[k]), "bull effective seed match %d" % k)
+		check(WanderRoute.effective_route_seed(TAL, MS[k]) == P.call(ET[k]), "talos effective seed match %d" % k)
+	var mb0 := MonstersBuilder.new()
+	var nd0 := mb0.build(map, repo.path_join("assets"), 0)
+	check(mb0.entries["cretan_bull"]["seed"] == P.call(EB[0]), "builder uses map seed field (match_seed 0)")
+	mb0.set_match_seed(MS[2])
+	check(mb0.entries["talos"]["seed"] == P.call(ET[2]), "set_match_seed re-mixes")
+	nd0.free()
+
 	var routes := {}
 	for mon in map.monsters:
 		if mon["id"] in ["cretan_bull", "talos"]:

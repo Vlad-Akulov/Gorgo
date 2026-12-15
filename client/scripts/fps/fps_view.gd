@@ -335,7 +335,7 @@ static func _ground_yaw(sim_heading: float) -> float:
 
 
 func _on_world() -> void:
-	var w: Dictionary = Net.world
+	var w: Dictionary = Net.render_world  # remote entities, interpolated
 	if _args.has("noents"):
 		w = {}
 	var seen: Dictionary = {}
@@ -343,7 +343,7 @@ func _on_world() -> void:
 		var id := int(u[0])
 		var kind := int(u[5])
 		var e := _ensure(id, "unit%d" % kind, func() -> Node3D: return FpsModels.make(["theban_runner", "theban_shieldwall", "theban_brute"][clampi(kind - 1, 0, 2)], func() -> Node3D: return FpsModels.unit_placeholder(kind)))
-		e["max_hp"] = [30, 150, 300][clampi(kind - 1, 0, 2)]
+		e["max_hp"] = [40, 200, 400][clampi(kind - 1, 0, 2)]
 		_set_target(e, Vector3(float(u[1]), 0, float(u[2])), float(u[4]), int(u[3]))
 		seen[id] = true
 	for b in w.get("buildings", []):
@@ -362,7 +362,7 @@ func _on_world() -> void:
 		_set_target(e, Vector3(float(n[1]), 0, float(n[2])), 0.0, 0, false)
 		seen[id] = true
 	var my_id := -1
-	var mine: Array = Net.my_hero()
+	var mine: Array = Net.local_hero()  # the camera is never delayed
 	if mine.size() > 0:
 		my_id = int(mine[0])
 	for h in w.get("heroes", []):
@@ -562,7 +562,7 @@ func _ring(pos: Vector3) -> void:
 func _process(dt: float) -> void:
 	_frames += 1
 	# entity smoothing toward the latest snapshot
-	var k := 1.0 - exp(-dt * 22.0)
+	var k := 1.0 - exp(-dt * 90.0)  # Net.render_world is already interpolated; this only absorbs frame noise
 	for id in _entities:
 		var e: Dictionary = _entities[id]
 		var node := e["node"] as Node3D
