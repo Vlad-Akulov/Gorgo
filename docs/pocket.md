@@ -152,3 +152,29 @@ rusher 50/83/57. Swarm (4 intruders at once) still wipes the Argo 100% at any nu
 deal almost no damage to a swarm. Not fixed **(guess: a 4-player rush should usually beat 4 Argo units, but 0% means the
 Argo needs a mechanic against groups, e.g. a smaller intruder count, or smarter bots)**. Raising the HP mattered more than
 the cap or the turn length; a longer turn with a shorter window made things worse (intruders won everything).
+
+## Swarm options (for the person to choose; nothing built)
+
+**Problem.** Four intruders at once wipe the Argo 100% of the time at any numbers tried (even 700 HP units). It is not the
+group size alone: two intruders already wipe the Argo 80-97% where one wins 87%, because damage taken doubles while the
+Argo kills at the same speed (a Lanchester effect). Rough rates below come from `playtest_pocket --swarm-size N --splash PCT`
+(30 seeds, intruders 100 HP with 5 s respawn, Argo win / wiped / expired for the best strategies; harness guesses throughout).
+
+| Option | What it is | Swarm of 4 | Swarm of 2 |
+|---|---|---|---|
+| Baseline | current rules | cover-adv 0/100/0 | cover-adv 10/90/0 |
+| A. Entry cap | at most N intruders in the disc at once; the rest wait outside | N=3: 0/100 (ow-turtle 3% expire). N=2: cover-adv 10% win, ow-turtle 20% expire | same as N=2 |
+| B. Area attack | Argo hit also hurts intruders within 6 m (3 cells) | 100% splash: still 0/100/0; with cap 2: cover-adv 17% win, ow-turtle 23% expire | cover-adv 17/83/0 |
+| C. Stronger overwatch | overwatch always hits, costs 1 AP | 0/100/0 | ow-turtle 0/50/50, others 90-100% wiped |
+| D. More Argo power | 14 AP, overwatch as C, damage 60 | cover-adv 7/93/0 | cover-adv 67/33/0, rusher 27/73/0, split 37/37/27 |
+| E. Smarter Argo bots | not prototyped | | |
+
+**Reading it.** Only a cap plus big Argo power moves the result (D with N=2: 67% win). A or B alone barely move it; slowing
+intruders to 10% in the turn or 14 AP alone get cover-adv to 23% and 47% at N=2 and nothing at N=4. A 4-player rush
+beating a lone AI is arguably right for a mission **(guess)**, so the cheap honest choice is A with N=2 or 3 and accept that
+a full group usually wins; D is what makes the Argo a real fight but is a large buff against solo intruders (not re-measured).
+Option E would need a bot that kites and focuses the nearest intruder; the pocket has no AI of its own, so it matters
+only for the harness and any Argo bot we ship.
+
+**Suggested pick (guess):** A (cap 3 intruders, the cheapest rule, enforced in `pocket_server.cpp` at entry) plus a moderate
+D (AP 10, overwatch 1 AP), then re-run the harness. The person's call.
