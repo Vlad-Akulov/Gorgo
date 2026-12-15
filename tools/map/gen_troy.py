@@ -31,6 +31,7 @@ import zlib
 from collections import deque
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import seedutil  # noqa: E402
 import check_troy as ct  # noqa: E402
 
 SEED = 1
@@ -588,6 +589,7 @@ class Gen:
                 m["route"] = [tm_(q) for q in self.loop(p[0], p[1], 6, 5, 6, ph)]
                 m["route_closed"] = True
                 m["start_index"] = "seeded"
+                m["seed"] = seedutil.monster_seed(S, mid)  # base seed; runtime: splitmix64(base ^ match_seed)
             mons.append(m)
         return mons
 

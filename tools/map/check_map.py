@@ -179,6 +179,21 @@ def check_crete(m, base):
         check(ok, f"{lane['id']} offshore waypoints are on water")
 
 
+def check_monster_seeds(m):
+    """Every monster with a route carries a decimal-string u64 base seed == splitmix64(map seed ^ fnv1a64(id))."""
+    import seedutil
+    if "seed" not in m:
+        return  # proto0 has no routes
+    for mo in m.get("monsters", []):
+        if len(mo.get("route", [])) < 2:
+            continue
+        sd = mo.get("seed")
+        ok = isinstance(sd, str) and sd.isdigit() and int(sd) < 1 << 64 and sd == str(int(sd))
+        check(ok, f"monster {mo['id']}: seed is a canonical decimal-string u64")
+        check(ok and sd == seedutil.monster_seed(m["seed"], mo["id"]),
+              f"monster {mo['id']}: seed == splitmix64(map seed {m['seed']} ^ fnv1a64(id))")
+
+
 def main(paths):
     for p in paths:
         print(f"== {p}")
@@ -195,6 +210,7 @@ def main(paths):
             check_crete(m, os.path.dirname(p))
         else:
             check(False, "unknown map format")
+        check_monster_seeds(m)
     print("FAILED" if fails else "all checks passed")
     return 1 if fails else 0
 

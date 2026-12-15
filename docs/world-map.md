@@ -265,16 +265,24 @@ shallow, both sailable, neither walkable; shore marsh is terrain 2).
   candidate sets to level mean monster distance. Seed 46: all spreads at or below 8.0% (city path),
   goods 4.3%, the rest at or below 2%.
 
-## Proposal: per-monster seed in map.json (not decided)
+## Per-monster seed in map.json (adopted)
 
-`start_index` is "seeded", but `map.json` carries no seed, so the C++ server and the Godot client each have to
-invent one. The client currently uses FNV-1a 64 of the monster `id` (`WanderRoute.seed_from_string`), which only
-matches the server if the server does the same. Proposal: put the seed in the data, one `"seed"` (unsigned 64-bit
-as a decimal string, since JSON numbers lose precision above 2^53) on every roaming entry of `monsters`,
-derived once by the map generator from `splitmix64(match-independent map seed ^ fnv1a64(id))`. Then the server and
-every client read the same number and nothing needs agreeing in code. Route speed and pause already come from
-`assets/behavior/*.json` on both sides (docs/monster-behavior.md). Until this lands the client falls back to the id hash.
+`start_index` is "seeded", so server and clients must derive the same start point. Spec:
 
-Also found while porting: the fair Labyrinth puts its gates at cells (20,0) and (20,40), world y = 920 and 1080 for
-Crete, but `map.json` `labyrinth.entrances` still says y = 952 and 1048 (from the old generator). The client draws
-the fair cells; `map.json` should be regenerated to match.
+- Every monster with a `route` carries `"seed"`: an unsigned 64-bit **base seed** as a canonical decimal string (JSON
+  numbers lose precision above 2^53). The generator sets it to `splitmix64(map_seed ^ fnv1a64(id))`
+  (`tools/map/seedutil.py`; `map_seed` is the map's own `seed` field). It is a pure function of the map and the id.
+- The effective route seed at runtime is `route_seed = splitmix64(base ^ match_seed)`, with `match_seed` the u64 the
+  server announces for the match. The map therefore does not fix where roamers start: each match gets its own
+  starting points (so no faction is set up next to a roamer by the map), while server and all clients agree because
+  they share `(base, match_seed)`. Same map and same match seed always reproduce the same roaming.
+- `tools/map/check_map.py` verifies that every routed monster in every `maps/*/map.json` has a canonical decimal seed
+  matching the formula.
+- Note: the old client default `WanderRoute.seed_from_string(id)` (plain FNV-1a 64 of the id) is not this value; the
+  C++ `wander::splitmix64` and the client must both implement `splitmix64(base ^ match_seed)` on the u64 parsed from
+  the string. Until the client reads `seed` it still falls back to the id hash (offline/preview only).
+- Route speed and pause come from `assets/behavior/*.json` on both sides (docs/monster-behavior.md).
+
+Crete labyrinth gates: the fair Labyrinth puts its gates at cells (20,0) and (20,40) of the 41x41 grid, 20 cells =
+80 m from the Knossos centre, so `labyrinth.entrances` are now regenerated to y = 920 and 1080 (x = Knossos centre
+x 1560). The old 952/1048 came from the old generator. `world/labyrinth/check_map_gates.py` checks this.

@@ -678,6 +678,7 @@
    "id": "ladon",
    "tier": "legend",
    "species": "hundred_headed_dragon",
+   "behavior": "ladon",
    "home": "ladon_gorge",
    "position": [
     1944.0,
@@ -695,6 +696,7 @@
    "id": "erymanthian_boar",
    "tier": "heroic",
    "species": "giant_boar",
+   "behavior": "giant_boar_erymanthian",
    "home": "roaming",
    "position": [
     2088.0,
@@ -733,12 +735,14 @@
     "boar_tusk",
     "kleos_medium"
    ],
-   "note": "Roams a loop of the uplands between the rivers."
+   "note": "Roams a loop of the uplands between the rivers.",
+   "seed": "9937320443671997089"
   },
   {
    "id": "nemean_lion",
    "tier": "heroic",
    "species": "lion",
+   "behavior": "nemean_lion",
    "home": "lair_hill",
    "position": [
     1864.0,
@@ -755,6 +759,7 @@
    "id": "stymphalian_birds",
    "tier": "heroic",
    "species": "bronze_bird_flock",
+   "behavior": "stymphalian_bird",
    "home": "lake_marsh",
    "position": [
     904.0,
@@ -771,6 +776,7 @@
    "id": "wolves_cyllene",
    "tier": "minor",
    "species": "wolf_pack",
+   "behavior": "wolf_pack_wolf",
    "home": "lair_sparta",
    "position": [
     2136.0,
@@ -808,12 +814,14 @@
     ]
    ],
    "route_closed": true,
-   "start_index": "seeded"
+   "start_index": "seeded",
+   "seed": "18079596713930410557"
   },
   {
    "id": "maenads",
    "tier": "minor",
    "species": "maenad_band",
+   "behavior": "maenad_frenzied",
    "home": "lair_thebes",
    "position": [
     2456.0,
@@ -851,12 +859,14 @@
     ]
    ],
    "route_closed": true,
-   "start_index": "seeded"
+   "start_index": "seeded",
+   "seed": "13134500460884631195"
   },
   {
    "id": "satyrs_lake",
    "tier": "minor",
    "species": "satyr_pack",
+   "behavior": "satyr_raider",
    "home": "lair_athens",
    "position": [
     1384.0,
@@ -872,6 +882,7 @@
    "id": "satyrs_maenalus",
    "tier": "minor",
    "species": "satyr_pack",
+   "behavior": "satyr_raider",
    "home": "lair_argo",
    "position": [
     1320.0,

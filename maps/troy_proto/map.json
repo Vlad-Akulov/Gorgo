@@ -826,7 +826,8 @@
     ]
    ],
    "route_closed": true,
-   "start_index": "seeded"
+   "start_index": "seeded",
+   "seed": "10931588685898523641"
   },
   {
    "id": "harpies_ida",
@@ -870,7 +871,8 @@
     ]
    ],
    "route_closed": true,
-   "start_index": "seeded"
+   "start_index": "seeded",
+   "seed": "16051406910964669784"
   },
   {
    "id": "harpies_cliff",

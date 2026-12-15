@@ -31,6 +31,7 @@ import zlib
 from collections import deque
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import seedutil  # noqa: E402
 import check_arcadia as ca  # noqa: E402
 import map_fairness as mf  # noqa: E402
 
@@ -515,29 +516,34 @@ class Gen:
     def monsters(self):
         lion, birds, boar, bl = self.lion, self.birds, self.boar, self.boar_loop
         mons = [
-            dict(id="ladon", tier="legend", species="hundred_headed_dragon", home="ladon_gorge", position=tm_(self.ledge),
+            dict(id="ladon", tier="legend", species="hundred_headed_dragon", behavior="ladon", home="ladon_gorge", position=tm_(self.ledge),
                  layer="surface", reward=["dragon_scales", "kleos_big", "river_mastery"],
                  note="The hundred-headed dragon of the Ladon gorge; it guards the golden apples and the river's passes."),
-            dict(id="erymanthian_boar", tier="heroic", species="giant_boar", home="roaming", position=tm_(bl[0]),
+            dict(id="erymanthian_boar", tier="heroic", species="giant_boar", behavior="giant_boar_erymanthian", home="roaming", position=tm_(bl[0]),
                  layer="surface", route=[tm_(q) for q in bl], route_closed=True, start_index="seeded",
                  reward=["boar_tusk", "kleos_medium"], note="Roams a loop of the uplands between the rivers."),
-            dict(id="nemean_lion", tier="heroic", species="lion", home="lair_hill", position=tm_(lion),
+            dict(id="nemean_lion", tier="heroic", species="lion", behavior="nemean_lion", home="lair_hill", position=tm_(lion),
                  layer="surface", reward=["lion_pelt", "kleos_medium"], note="Lairs on a hill; its hide turns bronze."),
-            dict(id="stymphalian_birds", tier="heroic", species="bronze_bird_flock", home="lake_marsh", position=tm_(birds),
+            dict(id="stymphalian_birds", tier="heroic", species="bronze_bird_flock", behavior="stymphalian_bird", home="lake_marsh", position=tm_(birds),
                  layer="surface", reward=["bronze_feathers", "kleos_medium"], note="A flock in the marsh on the lake shore."),
         ]
-        spec = {"sparta": ("wolves_cyllene", "wolf_pack", True, 0.5), "thebes": ("maenads", "maenad_band", True, 2.1),
-                "athens": ("satyrs_lake", "satyr_pack", False, 0.0), "argo": ("satyrs_maenalus", "satyr_pack", False, 0.0)}
+        spec = {"sparta": ("wolves_cyllene", "wolf_pack", "wolf_pack_wolf", True, 0.5),
+                "thebes": ("maenads", "maenad_band", "maenad_frenzied", True, 2.1),
+                "athens": ("satyrs_lake", "satyr_pack", "satyr_raider", False, 0.0),
+                "argo": ("satyrs_maenalus", "satyr_pack", "satyr_raider", False, 0.0)}
         for f in FACTIONS:
-            mid, sp, roam, ph = spec[f]
+            mid, sp, beh, roam, ph = spec[f]
             p = self.lairs[f]
-            m = dict(id=mid, tier="minor", species=sp, home=f"lair_{f}", position=tm_(p), layer="surface",
+            m = dict(id=mid, tier="minor", species=sp, behavior=beh, home=f"lair_{f}", position=tm_(p), layer="surface",
                      reward=["favor_small"], note="Neutral lair, one near each home so no faction has the legends to itself.")
             if roam:
                 m["route"] = [tm_(q) for q in self.loop(p[0], p[1], 6, 5, 6, ph)]
                 m["route_closed"] = True
                 m["start_index"] = "seeded"
             mons.append(m)
+        for m in mons:
+            if "route" in m:
+                m["seed"] = seedutil.monster_seed(self.seed, m["id"])
         return mons
 
     # ------------------------------------------------------------------ ferries
