@@ -1,0 +1,247 @@
+// The authoritative game simulation: the shared world, with no networking in it.
+//
+// Both factions act on these same objects. The Spartan's javelins damage the
+// units the Theban commands; the Theban's units attack the Standard the
+// Spartan planted. Everything here is deterministic given the same inputs and
+// map, which makes it testable without any network.
+//
+// Units: metres and seconds, positions from the map's top-left corner. Angles
+// are radians; yaw 0 faces +x, and a positive yaw turns toward +y (clockwise
+// on a map drawn with y down).
+#pragma once
+
+#include <cstdint>
+#include <deque>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "gorgo/game/map.h"
+#include "gorgo/game/schema.h"
+
+namespace gorgo::game {
+
+// ---- what players send ------------------------------------------------------
+
+inline constexpr uint8_t kBtnFire = 1, kBtnJump = 2, kBtnBash = 4, kBtnPlant = 8;
+
+struct HeroInput {
+    int8_t move_x = 0;  // strafe: +127 is full right
+    int8_t move_y = 0;  // forward: +127 is full forward
+    uint16_t yaw = 0;   // 65536 steps to a turn
+    int16_t pitch = 0;
+    uint8_t buttons = 0;
+    uint32_t seq = 0;
+};
+
+struct Command {
+    enum class Type : uint8_t { Move = 1, AttackMove = 2, Stop = 3, Sow = 4 };
+    Type type = Type::Stop;
+    std::vector<uint32_t> units;  // for Move, AttackMove, Stop
+    Vec2 target;                  // metres, for Move and AttackMove
+    uint32_t building = 0;        // for Sow: the tooth field
+    UnitKind kind = UnitKind::Runner;  // for Sow
+};
+
+enum class CommandResult : uint8_t {
+    Ok,
+    NotAllowed,    // the player is not the right faction, or does not own what it named
+    Invalid,       // malformed, or names nothing that exists
+    CannotAfford,
+    QueueFull,
+    MatchNotRunning,
+};
+
+// ---- what the sim reports ------------------------------------------------------
+
+struct Event {
+    enum class Type : uint8_t {
+        Fire,             // a hero threw a javelin: pos, dir, value = distance travelled
+        Hit,              // something was hit: a = victim id, value = damage
+        Kill,             // a = victim id, b = killer player (255 if none), value = victim kind
+        StandardPlanted,  // a = building id, pos
+        StandardLost,     // a = building id, pos
+        HeroDied,         // a = hero id, b = player
+        HeroRespawned,    // a = hero id, b = player
+        UnitSown,         // a = unit id, pos
+        MatchOver,        // value = winning Faction (0 for a draw)
+    };
+    Type type = Type::Fire;
+    uint32_t a = 0, b = 0;
+    Vec2 pos, dir;
+    int value = 0;
+};
+
+// ---- the world ------------------------------------------------------------------
+
+struct SimConfig {
+    double tick_hz = 60.0;
+    float match_seconds = 600.0f;
+    int kleos_goal = 150;
+    int start_bronze = 100;
+};
+
+struct UnitStats {
+    int hp;
+    float speed;    // metres per second
+    float radius;
+    int damage;
+    float period;   // seconds between attacks
+    float reach;    // how close the edges must be to attack
+    int cost;       // Bronze
+    float sow_time; // seconds to raise
+    int kleos;      // what the Spartan earns for killing one
+};
+const UnitStats& stats_of(UnitKind kind);
+
+struct Unit {
+    uint32_t id = 0;
+    UnitKind kind = UnitKind::Runner;
+    uint8_t owner = 0;
+    Vec2 pos;
+    float heading = 0;
+    int hp = 0;
+    enum class Order : uint8_t { Idle = 0, Move = 1, AttackMove = 2, Attack = 3 } order = Order::Idle;
+    Vec2 goal;                 // where a Move or AttackMove is going
+    std::vector<Vec2> path;
+    size_t path_index = 0;
+    float repath_in = 0;
+    uint32_t target = 0;       // while attacking
+    bool resume_attack_move = false;  // go back to the AttackMove in `goal` when the target is gone
+    float cooldown = 0;
+    float hurt = 0;
+    bool moving = false;
+};
+
+struct Hero {
+    uint32_t id = 0;
+    uint8_t owner = 0;
+    Vec2 pos, vel;
+    float z = 0, vz = 0;
+    float yaw = 0, pitch = 0;
+    int hp = 0;
+    int rage = 0;
+    bool alive = true;
+    float respawn_in = 0;
+    float javelin_cd = 0, bash_cd = 0, dash_left = 0, plant_cd = 0, hurt = 0;
+    HeroInput input;
+    bool plant_was_down = false;
+};
+
+struct Building {
+    uint32_t id = 0;
+    BuildingKind kind = BuildingKind::Standard;
+    Faction faction = Faction::None;
+    uint8_t owner = 0;
+    Vec2 pos;
+    int hp = 0;
+    float hurt = 0;
+    std::deque<UnitKind> queue;  // tooth field
+    float sow_left = 0;
+    float kleos_in = 5.0f;       // standard: time until it next earns Kleos
+};
+
+struct Node {
+    uint32_t id = 0;
+    Vec2 pos;
+    Faction side = Faction::None;  // whose half it is in; those players harvest it
+};
+
+struct Player {
+    uint8_t index = 0;
+    Faction faction = Faction::None;
+    std::string name;
+    bool bot = false;
+    double bronze = 0;
+    uint32_t hero = 0;  // Spartan players
+    uint32_t entity = 0;  // id of the player's private state entity
+    int standards = 0;
+};
+
+class Sim {
+public:
+    Sim(std::shared_ptr<const GameMap> map, const SimConfig& config = {});
+
+    const GameMap& map() const { return *map_; }
+    const SimConfig& config() const { return config_; }
+
+    // Adds a player. Spartans get a hero; Thebans get two tooth fields and
+    // Bronze. Returns the player index, or 255 if the match is full or the
+    // map has no start for that faction.
+    uint8_t add_player(Faction faction, const std::string& name, bool bot);
+    // Turns a human's seat into a bot's (they left), or back.
+    void set_bot(uint8_t player, bool bot);
+    const Player* player(uint8_t index) const;
+    size_t player_count() const { return players_.size(); }
+
+    // Starts the clock. Until then the world is built but nothing moves.
+    void begin_match();
+
+    void set_hero_input(uint8_t player, const HeroInput& input);
+    CommandResult command(uint8_t player, const Command& command);
+
+    // Advances the world by one tick (1 / tick_hz seconds).
+    void tick();
+
+    // Events since the last call.
+    std::vector<Event> take_events();
+
+    // ---- read access -------------------------------------------------------------
+    const std::map<uint32_t, Unit>& units() const { return units_; }
+    const std::map<uint32_t, Hero>& heroes() const { return heroes_; }
+    const std::map<uint32_t, Building>& buildings() const { return buildings_; }
+    const std::map<uint32_t, Node>& nodes() const { return nodes_; }
+    int kleos(Faction f) const { return kleos_[size_t(f)]; }
+    uint8_t phase() const { return phase_; }
+    Faction winner() const { return winner_; }
+    float seconds_left() const { return seconds_left_; }
+    uint64_t tick_count() const { return tick_count_; }
+    uint32_t match_entity() const { return match_entity_; }
+    double dt() const { return 1.0 / config_.tick_hz; }
+
+    // Whether any entity with this id exists, and where.
+    bool locate(uint32_t id, Vec2& out) const;
+
+private:
+    uint32_t new_id() { return next_id_++; }
+    uint32_t match_entity_ = 0;
+    Hero* hero_of(uint8_t player);
+    void spawn_hero(Player& p);
+    void tick_hero(Hero& h, float dt);
+    void fire_javelin(Hero& h);
+    void bash(Hero& h);
+    void plant_standard(Hero& h);
+    void tick_units(float dt);
+    void tick_unit(Unit& u, float dt);
+    void tick_buildings(float dt);
+    void tick_economy(float dt);
+    void tick_match(float dt);
+    void damage_unit(Unit& u, int amount, uint8_t attacker_player);
+    void damage_building(Building& b, int amount, uint8_t attacker_player);
+    void damage_hero(Hero& h, int amount);
+    void add_kleos(Faction f, int amount);
+    void emit(Event e) { events_.push_back(e); }
+    void follow_path(Unit& u, float speed, float dt);
+    bool find_target(const Unit& u, float range, uint32_t& out) const;
+    void separate_units();
+    Unit* find_unit(uint32_t id);
+
+    std::shared_ptr<const GameMap> map_;
+    SimConfig config_;
+    std::vector<Player> players_;
+    std::map<uint32_t, Unit> units_;
+    std::map<uint32_t, Hero> heroes_;
+    std::map<uint32_t, Building> buildings_;
+    std::map<uint32_t, Node> nodes_;
+    std::vector<Event> events_;
+    int kleos_[3] = {0, 0, 0};
+    uint32_t next_id_ = 1;
+    uint8_t phase_ = kPhaseWaiting;
+    Faction winner_ = Faction::None;
+    float seconds_left_ = 0;
+    uint64_t tick_count_ = 0;
+    uint32_t spawn_counter_ = 0;
+};
+
+}  // namespace gorgo::game

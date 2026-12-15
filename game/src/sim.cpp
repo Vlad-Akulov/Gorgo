@@ -1,0 +1,597 @@
+#include "gorgo/game/sim.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace gorgo::game {
+
+namespace {
+
+constexpr float kPi = 3.14159265358979f;
+constexpr float kHeroRadius = 0.5f;
+constexpr int kHeroHp = 100;
+constexpr float kHeroSpeed = 9.0f;
+constexpr float kJumpSpeed = 7.5f;
+constexpr float kGravity = 22.0f;
+constexpr float kRespawnSeconds = 5.0f;
+constexpr float kJavelinRange = 45.0f;
+constexpr int kJavelinDamage = 50;
+constexpr float kJavelinPeriod = 0.55f;
+constexpr float kBashPeriod = 1.8f;
+constexpr float kBashTime = 0.18f;
+constexpr float kBashSpeed = 22.0f;
+constexpr float kBashReach = 3.0f;
+constexpr int kBashDamage = 40;
+constexpr float kBashKnockback = 3.0f;
+constexpr float kPlantPeriod = 8.0f;
+constexpr float kStandardSpacing = 20.0f;
+constexpr int kMaxStandards = 2;
+constexpr int kStandardHp = 400;
+constexpr float kStandardRadius = 1.0f;
+constexpr int kToothFieldHp = 500;
+constexpr float kToothFieldRadius = 2.0f;
+constexpr size_t kSowQueueMax = 5;
+constexpr size_t kMaxPlayers = 8;
+constexpr float kAggroIdle = 30.0f;
+constexpr float kAggroAttackMove = 20.0f;
+constexpr float kLeash = 60.0f;
+constexpr float kBaseBronzePerSecond = 3.0f;
+constexpr float kBronzePerMine = 2.0f;
+constexpr int kKleosHeroKill = 25;
+constexpr int kKleosStandardKill = 10;
+constexpr int kKleosToothFieldKill = 15;
+constexpr float kStandardKleosPeriod = 5.0f;
+constexpr size_t kMaxCommandUnits = 64;
+
+const UnitStats kStats[] = {
+    {},                                                // index 0 unused
+    {30, 7.5f, 0.4f, 8, 0.45f, 0.5f, 15, 1.5f, 1},     // runner: fast and fragile
+    {150, 4.5f, 0.55f, 12, 0.9f, 0.6f, 30, 3.0f, 2},   // shieldwall: hold ground
+    {300, 3.5f, 0.8f, 30, 1.4f, 0.8f, 60, 5.0f, 4},    // brute: slow anchor
+};
+
+float yaw_to_radians(uint16_t yaw) { return float(yaw) * (2.0f * kPi / 65536.0f); }
+Vec2 direction_of(float angle) { return {std::cos(angle), std::sin(angle)}; }
+float dot(Vec2 a, Vec2 b) { return a.x * b.x + a.y * b.y; }
+
+}  // namespace
+
+const UnitStats& stats_of(UnitKind kind) { return kStats[size_t(kind)]; }
+
+Sim::Sim(std::shared_ptr<const GameMap> map, const SimConfig& config) : map_(std::move(map)), config_(config) {
+    seconds_left_ = config_.match_seconds;
+    match_entity_ = new_id();
+    const Vec2 sparta = map_->start("sparta"), thebes = map_->start("thebes");
+    for (const Feature* f : map_->features_of("bronze_mine")) {
+        Node n;
+        n.id = new_id();
+        n.pos = map_->tile_center(f->tx, f->ty);
+        n.side = distance(n.pos, thebes) <= distance(n.pos, sparta) ? Faction::Thebes : Faction::Sparta;
+        nodes_[n.id] = n;
+    }
+}
+
+uint8_t Sim::add_player(Faction faction, const std::string& name, bool bot) {
+    if (players_.size() >= kMaxPlayers || (faction != Faction::Sparta && faction != Faction::Thebes)) return 255;
+    if (!map_->has_start(to_string(faction))) return 255;
+    Player p;
+    p.index = uint8_t(players_.size());
+    p.faction = faction;
+    p.name = name;
+    p.bot = bot;
+    p.bronze = config_.start_bronze;
+    p.entity = new_id();
+    players_.push_back(p);
+    Player& player = players_.back();
+    const Vec2 start = map_->start(to_string(faction));
+    if (faction == Faction::Sparta) {
+        spawn_hero(player);
+    } else {
+        for (float dy : {-6.0f, 6.0f}) {
+            Building b;
+            b.id = new_id();
+            b.kind = BuildingKind::ToothField;
+            b.faction = Faction::Thebes;
+            b.owner = player.index;
+            b.pos = map_->nearest_walkable(start + Vec2{-4.0f, dy});
+            b.hp = kToothFieldHp;
+            buildings_[b.id] = b;
+        }
+    }
+    return player.index;
+}
+
+void Sim::set_bot(uint8_t player, bool bot) {
+    if (player < players_.size()) players_[player].bot = bot;
+}
+
+const Player* Sim::player(uint8_t index) const { return index < players_.size() ? &players_[index] : nullptr; }
+
+void Sim::begin_match() {
+    if (phase_ == kPhaseWaiting) {
+        phase_ = kPhaseRunning;
+        seconds_left_ = config_.match_seconds;
+    }
+}
+
+void Sim::spawn_hero(Player& p) {
+    Hero h;
+    h.id = new_id();
+    h.owner = p.index;
+    h.pos = map_->nearest_walkable(map_->start("sparta") + Vec2{2.0f * float(p.index), 0});
+    h.hp = kHeroHp;
+    heroes_[h.id] = h;
+    p.hero = h.id;
+}
+
+Hero* Sim::hero_of(uint8_t player) {
+    if (player >= players_.size() || players_[player].faction != Faction::Sparta) return nullptr;
+    auto it = heroes_.find(players_[player].hero);
+    return it == heroes_.end() ? nullptr : &it->second;
+}
+
+void Sim::set_hero_input(uint8_t player, const HeroInput& input) {
+    if (Hero* h = hero_of(player)) h->input = input;
+}
+
+Unit* Sim::find_unit(uint32_t id) {
+    auto it = units_.find(id);
+    return it == units_.end() ? nullptr : &it->second;
+}
+
+bool Sim::locate(uint32_t id, Vec2& out) const {
+    if (auto it = units_.find(id); it != units_.end()) return out = it->second.pos, true;
+    if (auto it = heroes_.find(id); it != heroes_.end()) return out = it->second.pos, true;
+    if (auto it = buildings_.find(id); it != buildings_.end()) return out = it->second.pos, true;
+    if (auto it = nodes_.find(id); it != nodes_.end()) return out = it->second.pos, true;
+    return false;
+}
+
+std::vector<Event> Sim::take_events() {
+    std::vector<Event> out;
+    out.swap(events_);
+    return out;
+}
+
+// ---- commands ------------------------------------------------------------------
+
+CommandResult Sim::command(uint8_t player_index, const Command& c) {
+    if (player_index >= players_.size()) return CommandResult::NotAllowed;
+    Player& p = players_[player_index];
+    if (p.faction != Faction::Thebes) return CommandResult::NotAllowed;
+    if (phase_ != kPhaseRunning) return CommandResult::MatchNotRunning;
+
+    if (c.type == Command::Type::Sow) {
+        auto it = buildings_.find(c.building);
+        if (it == buildings_.end() || it->second.kind != BuildingKind::ToothField) return CommandResult::Invalid;
+        Building& field = it->second;
+        if (field.owner != player_index) return CommandResult::NotAllowed;
+        if (c.kind < UnitKind::Runner || c.kind > UnitKind::Brute) return CommandResult::Invalid;
+        if (field.queue.size() >= kSowQueueMax) return CommandResult::QueueFull;
+        const UnitStats& s = stats_of(c.kind);
+        if (p.bronze < s.cost) return CommandResult::CannotAfford;
+        p.bronze -= s.cost;
+        field.queue.push_back(c.kind);
+        return CommandResult::Ok;
+    }
+
+    if (c.type != Command::Type::Move && c.type != Command::Type::AttackMove && c.type != Command::Type::Stop) return CommandResult::Invalid;
+    if (c.units.empty() || c.units.size() > kMaxCommandUnits) return CommandResult::Invalid;
+    if (c.type != Command::Type::Stop && (!std::isfinite(c.target.x) || !std::isfinite(c.target.y))) return CommandResult::Invalid;
+
+    Vec2 target{std::clamp(c.target.x, 0.0f, map_->world_width() - 0.01f), std::clamp(c.target.y, 0.0f, map_->world_height() - 0.01f)};
+    int applied = 0;
+    for (uint32_t id : c.units) {
+        Unit* u = find_unit(id);
+        if (!u || u->owner != player_index) continue;  // not theirs: ignored, never an error that leaks what exists
+        u->target = 0;
+        u->resume_attack_move = false;
+        u->path.clear();
+        u->path_index = 0;
+        if (c.type == Command::Type::Stop) {
+            u->order = Unit::Order::Idle;
+        } else {
+            u->order = c.type == Command::Type::Move ? Unit::Order::Move : Unit::Order::AttackMove;
+            u->goal = target;
+            u->repath_in = 0;
+        }
+        ++applied;
+    }
+    return applied > 0 ? CommandResult::Ok : CommandResult::Invalid;
+}
+
+// ---- the tick ------------------------------------------------------------------
+
+void Sim::tick() {
+    if (phase_ != kPhaseRunning) return;
+    const float dt = float(1.0 / config_.tick_hz);
+    ++tick_count_;
+    for (auto& [id, h] : heroes_) tick_hero(h, dt);
+    tick_units(dt);
+    tick_buildings(dt);
+    tick_economy(dt);
+    tick_match(dt);
+
+    for (auto it = units_.begin(); it != units_.end();) it = it->second.hp <= 0 ? units_.erase(it) : std::next(it);
+    for (auto it = buildings_.begin(); it != buildings_.end();) it = it->second.hp <= 0 ? buildings_.erase(it) : std::next(it);
+}
+
+void Sim::add_kleos(Faction f, int amount) { kleos_[size_t(f)] += amount; }
+
+void Sim::tick_hero(Hero& h, float dt) {
+    h.hurt = std::max(0.0f, h.hurt - dt);
+    if (!h.alive) {
+        h.respawn_in -= dt;
+        if (h.respawn_in <= 0) {
+            h.alive = true;
+            h.hp = kHeroHp;
+            h.pos = map_->nearest_walkable(map_->start("sparta") + Vec2{2.0f * float(h.owner), 0});
+            h.vel = {};
+            h.z = h.vz = 0;
+            emit({Event::Type::HeroRespawned, h.id, h.owner, h.pos, {}, 0});
+        }
+        return;
+    }
+
+    const HeroInput& in = h.input;
+    h.yaw = yaw_to_radians(in.yaw);
+    h.pitch = float(in.pitch) * (kPi / 2.0f / 32767.0f);
+    h.javelin_cd = std::max(0.0f, h.javelin_cd - dt);
+    h.bash_cd = std::max(0.0f, h.bash_cd - dt);
+    h.plant_cd = std::max(0.0f, h.plant_cd - dt);
+
+    const Vec2 forward = direction_of(h.yaw);
+    const Vec2 right{-forward.y, forward.x};
+    Vec2 wish = forward * (float(std::max<int>(in.move_y, -127)) / 127.0f) + right * (float(std::max<int>(in.move_x, -127)) / 127.0f);
+    if (length(wish) > 1.0f) wish = normalized(wish);
+    h.vel = wish * kHeroSpeed;
+    if (h.dash_left > 0) {
+        h.dash_left -= dt;
+        h.vel = forward * kBashSpeed;
+    }
+
+    const bool grounded = h.z <= 0.0f && h.vz <= 0.0f;
+    if (grounded && (in.buttons & kBtnJump)) h.vz = kJumpSpeed;
+    if (!grounded || h.vz > 0) {
+        h.vz -= kGravity * dt;
+        h.z += h.vz * dt;
+        if (h.z <= 0) h.z = 0, h.vz = 0;
+    }
+    h.pos = map_->move_and_slide(h.pos, h.vel * dt, kHeroRadius);
+
+    if ((in.buttons & kBtnFire) && h.javelin_cd <= 0) fire_javelin(h);
+    if ((in.buttons & kBtnBash) && h.bash_cd <= 0) bash(h);
+    const bool plant_down = (in.buttons & kBtnPlant) != 0;
+    if (plant_down && !h.plant_was_down) plant_standard(h);
+    h.plant_was_down = plant_down;
+}
+
+void Sim::fire_javelin(Hero& h) {
+    h.javelin_cd = kJavelinPeriod;
+    const Vec2 dir = direction_of(h.yaw);
+    const float wall = map_->ray_distance(h.pos, dir, kJavelinRange);
+
+    struct Hit {
+        float t = 1e30f;
+        uint32_t id = 0;
+        bool unit = false;
+    } best;
+    auto consider = [&](uint32_t id, Vec2 center, float radius, bool is_unit) {
+        const Vec2 v = center - h.pos;
+        const float t = dot(v, dir);
+        if (t < 0 || t > wall) return;
+        const float perp = std::fabs(v.x * dir.y - v.y * dir.x);
+        const float reach = radius + 0.25f;  // a little forgiveness
+        if (perp > reach) return;
+        const float hit_t = t - std::sqrt(reach * reach - perp * perp);
+        if (hit_t < best.t) best = {std::max(0.0f, hit_t), id, is_unit};
+    };
+    for (auto& [id, u] : units_)
+        if (u.hp > 0) consider(id, u.pos, stats_of(u.kind).radius, true);
+    for (auto& [id, b] : buildings_)
+        if (b.hp > 0 && b.faction == Faction::Thebes) consider(id, b.pos, kToothFieldRadius, false);
+
+    const float travelled = best.id ? best.t : wall;
+    emit({Event::Type::Fire, h.id, h.owner, h.pos, dir, int(travelled * 100.0f)});
+    if (!best.id) return;
+
+    if (best.unit) {
+        Unit& u = units_[best.id];
+        int dmg = kJavelinDamage;
+        const float facing = dot(dir, direction_of(u.heading));
+        if (u.kind == UnitKind::Shieldwall && facing < -0.5f) dmg = std::max(1, dmg / 4);  // a shield stops it
+        if (u.kind == UnitKind::Brute && facing > 0.5f) dmg *= 3;                          // the back is soft
+        damage_unit(u, dmg, h.owner);
+    } else {
+        damage_building(buildings_[best.id], kJavelinDamage, h.owner);
+    }
+}
+
+void Sim::bash(Hero& h) {
+    h.bash_cd = kBashPeriod;
+    h.dash_left = kBashTime;
+    const Vec2 dir = direction_of(h.yaw);
+    for (auto& [id, u] : units_) {
+        if (u.hp <= 0) continue;
+        const Vec2 v = u.pos - h.pos;
+        const float d = length(v);
+        if (d > kBashReach + stats_of(u.kind).radius || dot(normalized(v), dir) < 0.35f) continue;
+        u.pos = map_->move_and_slide(u.pos, dir * kBashKnockback, stats_of(u.kind).radius);
+        u.path.clear();
+        damage_unit(u, kBashDamage, h.owner);  // a shield does not help against being rammed
+    }
+}
+
+void Sim::plant_standard(Hero& h) {
+    Player& p = players_[h.owner];
+    if (h.plant_cd > 0 || p.standards >= kMaxStandards) return;
+    if (!map_->walkable(h.pos)) return;
+    for (auto& [id, b] : buildings_)
+        if (b.kind == BuildingKind::Standard && distance(b.pos, h.pos) < kStandardSpacing) return;
+    Building b;
+    b.id = new_id();
+    b.kind = BuildingKind::Standard;
+    b.faction = Faction::Sparta;
+    b.owner = h.owner;
+    b.pos = h.pos + direction_of(h.yaw) * 1.5f;
+    if (!map_->walkable(b.pos)) b.pos = h.pos;
+    b.hp = kStandardHp;
+    h.plant_cd = kPlantPeriod;
+    ++p.standards;
+    emit({Event::Type::StandardPlanted, b.id, h.owner, b.pos, {}, 0});
+    buildings_[b.id] = b;
+}
+
+void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
+    if (u.hp <= 0) return;
+    u.hp -= amount;
+    u.hurt = 0.15f;
+    emit({Event::Type::Hit, u.id, attacker_player, u.pos, {}, amount});
+    if (u.hp <= 0) {
+        emit({Event::Type::Kill, u.id, attacker_player, u.pos, {}, int(u.kind)});
+        if (attacker_player < players_.size() && players_[attacker_player].faction == Faction::Sparta)
+            add_kleos(Faction::Sparta, stats_of(u.kind).kleos);
+    }
+}
+
+void Sim::damage_building(Building& b, int amount, uint8_t attacker_player) {
+    if (b.hp <= 0) return;
+    b.hp -= amount;
+    b.hurt = 0.15f;
+    emit({Event::Type::Hit, b.id, attacker_player, b.pos, {}, amount});
+    if (b.hp > 0) return;
+    if (b.kind == BuildingKind::Standard) {
+        if (b.owner < players_.size()) players_[b.owner].standards = std::max(0, players_[b.owner].standards - 1);
+        add_kleos(Faction::Thebes, kKleosStandardKill);
+        emit({Event::Type::StandardLost, b.id, b.owner, b.pos, {}, 0});
+    } else {
+        add_kleos(Faction::Sparta, kKleosToothFieldKill);
+        emit({Event::Type::Kill, b.id, attacker_player, b.pos, {}, 100 + int(b.kind)});
+    }
+}
+
+void Sim::damage_hero(Hero& h, int amount) {
+    if (!h.alive) return;
+    h.hp -= amount;
+    h.hurt = 0.2f;
+    emit({Event::Type::Hit, h.id, 255, h.pos, {}, amount});
+    if (h.hp <= 0) {
+        h.alive = false;
+        h.hp = 0;
+        h.respawn_in = kRespawnSeconds;
+        h.vel = {};
+        h.dash_left = 0;
+        add_kleos(Faction::Thebes, kKleosHeroKill);
+        emit({Event::Type::HeroDied, h.id, h.owner, h.pos, {}, 0});
+    }
+}
+
+// ---- units ---------------------------------------------------------------------
+
+bool Sim::find_target(const Unit& u, float range, uint32_t& out) const {
+    float best = 1e30f;
+    bool found = false;
+    for (const auto& [id, h] : heroes_) {
+        if (!h.alive) continue;
+        const float d = distance(u.pos, h.pos) - kHeroRadius;
+        if (d <= range && d < best) best = d, out = id, found = true;
+    }
+    for (const auto& [id, b] : buildings_) {
+        if (b.faction != Faction::Sparta || b.hp <= 0) continue;
+        const float d = distance(u.pos, b.pos) - kStandardRadius;
+        if (d <= range && d < best) best = d, out = id, found = true;
+    }
+    return found;
+}
+
+void Sim::follow_path(Unit& u, float speed, float dt) {
+    float budget = speed * dt;
+    u.moving = false;
+    while (budget > 1e-4f && u.path_index < u.path.size()) {
+        const Vec2 wp = u.path[u.path_index];
+        const Vec2 to = wp - u.pos;
+        const float d = length(to);
+        if (d <= 0.05f) {
+            ++u.path_index;
+            continue;
+        }
+        const float step = std::min(budget, d);
+        const Vec2 dir = to * (1.0f / d);
+        const Vec2 next = map_->move_and_slide(u.pos, dir * step, stats_of(u.kind).radius);
+        u.heading = std::atan2(dir.y, dir.x);
+        u.moving = true;
+        if (distance(next, u.pos) < step * 0.25f) {  // blocked: ask for a new path soon
+            u.repath_in = std::min(u.repath_in, 0.1f);
+            u.pos = next;
+            return;
+        }
+        u.pos = next;
+        budget -= step;
+        if (step >= d - 1e-4f) ++u.path_index;
+    }
+}
+
+void Sim::tick_units(float dt) {
+    for (auto& [id, u] : units_) tick_unit(u, dt);
+    separate_units();
+}
+
+void Sim::tick_unit(Unit& u, float dt) {
+    if (u.hp <= 0) return;
+    const UnitStats& s = stats_of(u.kind);
+    u.cooldown = std::max(0.0f, u.cooldown - dt);
+    u.hurt = std::max(0.0f, u.hurt - dt);
+    u.repath_in -= dt;
+    u.moving = false;
+
+    if (u.order == Unit::Order::Idle || u.order == Unit::Order::AttackMove) {
+        uint32_t t;
+        if (find_target(u, u.order == Unit::Order::Idle ? kAggroIdle : kAggroAttackMove, t)) {
+            u.resume_attack_move = u.order == Unit::Order::AttackMove;
+            u.order = Unit::Order::Attack;
+            u.target = t;
+            u.path.clear();
+            u.repath_in = 0;
+        }
+    }
+
+    switch (u.order) {
+        case Unit::Order::Idle:
+            return;
+        case Unit::Order::Move:
+        case Unit::Order::AttackMove: {
+            if (u.path_index >= u.path.size() && distance(u.pos, u.goal) > 1.0f) {
+                if (u.repath_in > 0) return;
+                u.path = map_->find_path(u.pos, u.goal);
+                u.path_index = 0;
+                u.repath_in = 0.5f;
+                if (u.path.empty()) {
+                    u.order = Unit::Order::Idle;  // no way there
+                    return;
+                }
+            }
+            follow_path(u, s.speed, dt);
+            if (u.path_index >= u.path.size() && distance(u.pos, u.goal) <= 1.5f) u.order = Unit::Order::Idle;
+            return;
+        }
+        case Unit::Order::Attack: {
+            Vec2 tpos;
+            float tradius = 0;
+            Hero* hero = nullptr;
+            Building* building = nullptr;
+            if (auto h = heroes_.find(u.target); h != heroes_.end() && h->second.alive) {
+                hero = &h->second, tpos = hero->pos, tradius = kHeroRadius;
+            } else if (auto b = buildings_.find(u.target); b != buildings_.end() && b->second.hp > 0) {
+                building = &b->second, tpos = building->pos, tradius = kStandardRadius;
+            }
+            if ((!hero && !building) || distance(u.pos, tpos) > kLeash) {
+                u.target = 0;
+                u.path.clear();
+                u.order = u.resume_attack_move ? Unit::Order::AttackMove : Unit::Order::Idle;
+                u.repath_in = 0;
+                return;
+            }
+            const float edge = distance(u.pos, tpos) - tradius - s.radius;
+            if (edge <= s.reach) {
+                u.heading = std::atan2(tpos.y - u.pos.y, tpos.x - u.pos.x);
+                if (u.cooldown <= 0) {
+                    u.cooldown = s.period;
+                    if (hero) damage_hero(*hero, s.damage);
+                    else damage_building(*building, s.damage, 255);
+                }
+                return;
+            }
+            if (u.repath_in <= 0 || u.path_index >= u.path.size()) {
+                // A straight line is the common case; only use the grid search when something is in the way.
+                u.path = map_->find_path(u.pos, tpos);
+                u.path_index = 0;
+                u.repath_in = 0.4f;
+            }
+            follow_path(u, s.speed, dt);
+            return;
+        }
+    }
+}
+
+void Sim::separate_units() {
+    // Units must not stack on one point: push overlapping pairs apart.
+    std::vector<Unit*> list;
+    list.reserve(units_.size());
+    for (auto& [id, u] : units_)
+        if (u.hp > 0) list.push_back(&u);
+    for (size_t i = 0; i < list.size(); ++i) {
+        for (size_t j = i + 1; j < list.size(); ++j) {
+            Unit &a = *list[i], &b = *list[j];
+            const float min_d = stats_of(a.kind).radius + stats_of(b.kind).radius;
+            Vec2 d = b.pos - a.pos;
+            const float dist = length(d);
+            if (dist >= min_d) continue;
+            d = dist < 1e-4f ? Vec2{1, 0} : d * (1.0f / dist);
+            const float push = (min_d - dist) * 0.5f;
+            a.pos = map_->move_and_slide(a.pos, d * -push, stats_of(a.kind).radius);
+            b.pos = map_->move_and_slide(b.pos, d * push, stats_of(b.kind).radius);
+        }
+    }
+}
+
+// ---- buildings, economy, match ----------------------------------------------------
+
+void Sim::tick_buildings(float dt) {
+    for (auto& [id, b] : buildings_) {
+        b.hurt = std::max(0.0f, b.hurt - dt);
+        if (b.hp <= 0) continue;
+        if (b.kind == BuildingKind::Standard) {
+            b.kleos_in -= dt;
+            if (b.kleos_in <= 0) {
+                b.kleos_in += kStandardKleosPeriod;
+                add_kleos(Faction::Sparta, 1);
+            }
+            continue;
+        }
+        if (b.queue.empty()) {
+            b.sow_left = 0;
+            continue;
+        }
+        if (b.sow_left <= 0) {
+            b.sow_left = stats_of(b.queue.front()).sow_time;
+            continue;
+        }
+        b.sow_left -= dt;
+        if (b.sow_left > 0) continue;
+        Unit u;
+        u.id = new_id();
+        u.kind = b.queue.front();
+        u.owner = b.owner;
+        const float angle = float(spawn_counter_++) * 2.39996f;
+        u.pos = map_->nearest_walkable(b.pos + direction_of(angle) * 3.2f);
+        u.hp = stats_of(u.kind).hp;
+        u.heading = angle;
+        emit({Event::Type::UnitSown, u.id, b.owner, u.pos, {}, int(u.kind)});
+        units_[u.id] = u;
+        b.queue.pop_front();
+        b.sow_left = 0;
+    }
+}
+
+void Sim::tick_economy(float dt) {
+    float mines = 0;
+    for (const auto& [id, n] : nodes_)
+        if (n.side == Faction::Thebes) mines += 1;
+    for (Player& p : players_)
+        if (p.faction == Faction::Thebes) p.bronze += double((kBaseBronzePerSecond + kBronzePerMine * mines) * dt);
+}
+
+void Sim::tick_match(float dt) {
+    seconds_left_ -= dt;
+    const bool sparta_goal = kleos_[size_t(Faction::Sparta)] >= config_.kleos_goal;
+    const bool thebes_goal = kleos_[size_t(Faction::Thebes)] >= config_.kleos_goal;
+    if (!sparta_goal && !thebes_goal && seconds_left_ > 0) return;
+
+    seconds_left_ = std::max(0.0f, seconds_left_);
+    phase_ = kPhaseOver;
+    const int s = kleos_[size_t(Faction::Sparta)], t = kleos_[size_t(Faction::Thebes)];
+    winner_ = s == t ? Faction::None : (s > t ? Faction::Sparta : Faction::Thebes);
+    emit({Event::Type::MatchOver, 0, 0, {}, {}, int(winner_)});
+}
+
+}  // namespace gorgo::game
