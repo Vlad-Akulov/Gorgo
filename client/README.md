@@ -68,5 +68,6 @@ objective and the round clock. Keys: 1 move, 2 attack, 3 overwatch, Tab next uni
 Scene `scenes/pocket/pocket_view.tscn`. Against a real server: start `gorgo_server --pocket-demo`, the bridge, then Godot with `-- --view=pocket`
 (`PocketFeed.real(Net)`; left click adds an order for the selected unit in the current mode, right click clears its queue).
 Labyrinth: `scripts/fps/maze_view.gd`, live check `tests/e2e_maze.gd` (header explains how; server needs `--maze`).
+Build-up and shop: HUD in `scripts/fps/spartan_hints.gd` (Spartan: keys 1 2 3 buy, L loots) and `scripts/rts/rts_hud.gd` (Thebes shop buttons, G sends the selection to the shop); live check `tests/e2e_trade.gd` (header explains how).
 Pocket live check: `tests/e2e_pocket.gd` (header explains how). Tests: `godot --headless --path . --script tests/test_pocket_model.gd`.
 Screenshots: `xvfb-run -a godot --path . --rendering-driver opengl3 -s res://tests/shot_pocket.gd -- out.png [mode] [x,y] [unit] [near]`.
