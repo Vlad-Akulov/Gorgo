@@ -22,7 +22,7 @@ func _copy(src: String, dst: String) -> void:
 func _initialize() -> void:
 	var repo := ProjectSettings.globalize_path("res://").path_join("..").simplify_path()
 	var assets := repo.path_join("assets")
-	for m in ["crete_proto", "troy_proto", "arcadia_proto"]:
+	for m in ["crete_proto", "troy_proto", "arcadia_proto", "archipelago_proto"]:
 		var dir := repo.path_join("maps/" + m)
 		var raw := _json(dir.path_join("sites.json"))
 		print(m)
@@ -128,7 +128,11 @@ func _initialize() -> void:
 	f.close()
 	bad = MapSites.load_dir(tdir)
 	check(not bad.ok() and "map_json_sha256" in bad.errors[0], "edited map.json makes sites stale: %s" % str(bad.errors))
-	check(not MapSites.load_dir(repo.path_join("maps/archipelago_proto")).ok(), "no sites.json is an error, not a crash")
+	var empty := OS.get_cache_dir().path_join("gorgo_sites_empty")
+	DirAccess.make_dir_recursive_absolute(empty)
+	if FileAccess.file_exists(empty.path_join("sites.json")):
+		DirAccess.remove_absolute(empty.path_join("sites.json"))
+	check(not MapSites.load_dir(empty).ok(), "no sites.json is an error, not a crash")
 
 	print("MapWorld")
 	var w := MapWorld.new()

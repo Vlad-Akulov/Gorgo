@@ -228,7 +228,7 @@ Hellespont wedge cuts the north-west corner.
   and the sea serpents Porkes and Ketos (north and south of the beachhead). Minor: harpies
   and crabs near the coast, wolves and harpies on the Ida side (those two roam a loop).
 - **Siege object.** `walls.polygon`, `gates` (position, approach, cells), `timer`, `prize`.
-  Wall tiles block foot units; the gates are open (road). **(guess)** the timer: 60 Hz,
+  Wall tiles block foot units; the gates are open (road). Each gate `position` lies on a polygon edge (within 0.5 m, checked). **(guess)** the timer: 60 Hz,
   a season is 21,600 ticks (6 min), the walls fall at tick 64,800 (end of autumn) and
   crack at 50, 75 and 90%. **(guess)** the prize: 60 Kleos (proto0's goal is 150) to the
   faction holding the most control of Troy at `fall_tick`; holding it earlier pays nothing.
