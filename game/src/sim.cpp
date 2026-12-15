@@ -280,12 +280,7 @@ void Sim::tick_hero(Hero& h, float dt) {
         h.inputs.pop_front();
         h.applied_seq = h.input.seq;
         HeroBody body{h.pos, h.z, h.vz, h.dash_left, h.bash_cd};
-        HeroInput applied = h.input;
-        if (h.speed_pct != 100) {
-            applied.move_x = int8_t(applied.move_x * h.speed_pct / 100);
-            applied.move_y = int8_t(applied.move_y * h.speed_pct / 100);
-        }
-        const HeroStep r = hero_step(*map_, body, applied, dt);
+        const HeroStep r = hero_step(*map_, body, with_speed(h.input, h.speed_pct), dt);
         h.pos = body.pos, h.z = body.z, h.vz = body.vz, h.dash_left = body.dash_left, h.bash_cd = body.bash_cd;
         h.vel = r.vel;
         bash |= r.bash_started;
@@ -410,6 +405,14 @@ bool Sim::hurt_hero(uint32_t hero_id, int amount) {
     auto it = heroes_.find(hero_id);
     if (it == heroes_.end()) return false;
     damage_hero(it->second, std::max(0, amount));
+    return true;
+}
+
+bool Sim::teleport_hero(uint32_t hero_id, Vec2 pos) {
+    auto it = heroes_.find(hero_id);
+    if (it == heroes_.end()) return false;
+    it->second.pos = pos;
+    it->second.vel = {};
     return true;
 }
 

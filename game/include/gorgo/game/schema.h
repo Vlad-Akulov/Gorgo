@@ -78,7 +78,8 @@ struct HeroState {
     int16_t vz_cms = 0;      // vertical speed, cm/s
     uint8_t dash_ms = 0;     // time left in a bash dash, milliseconds
     uint8_t bash_cd_cs = 0;  // bash cooldown left, centiseconds (0..180)
-    uint8_t reserved[2] = {};
+    uint8_t slow_pct = 0;  // movement slow in percent (0 = none), e.g. inside an Argo turn; the predictor applies it too
+    uint8_t reserved = 0;
     void pack(std::span<uint8_t> out) const;
     static std::optional<HeroState> unpack(std::span<const uint8_t> in);
 };

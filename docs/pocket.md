@@ -122,10 +122,11 @@ float k = pocket->intruder_speed_pct() / 100.f;   // apply to players with `insi
   Connected to the sim: the Argo seat (`Faction::Argo`, no sim player, the only one who may order); Argo hits hurt the
   intruder hero (`Sim::hurt_hero`); a javelin from a hero inside the disc that passes within 1 m of a unit's cell centre
   does 30 to it (guess: no armour; cover cut applies in the pocket); heroes inside the disc move at
-  `intruder_speed_pct` during the turn (`Sim::set_hero_speed_pct`, scales the move axes). Predicted movement on the hero's
-  own client does not know about the slow yet, so expect small corrections during a turn.
+  `intruder_speed_pct` during the turn (`Sim::set_hero_speed_pct`, `with_speed()` scales the move axes). The slow travels in
+  `HeroState::slow_pct`, and the hero predictor applies it to new and replayed inputs, so steady state has no corrections;
+  at the moment it switches on or off, inputs in flight are replayed at the new value (a small smoothed correction).
   Not connected yet: which sites spawn missions, Argo units blocking or being hit by Thebes units, hero melee (bash)
-  on Argo units. Server-level tests cover the seat and orders; the hit and javelin paths are only checked live by hand.
+  on Argo units. Server-level tests cover the seat, orders, Argo hits on the hero, javelins on Argo units, and the predictor with the slow.
 - No unit abilities beyond move, attack and overwatch.
 - Intruders hitting Argo units is the server's job through `damage_unit`.
 - Which sites on the map spawn missions, and when.

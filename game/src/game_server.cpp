@@ -245,6 +245,7 @@ void GameServer::publish() {
         s.vy_cms = int16_t(std::clamp(to_cm(h.vel.y), -32000, 32000));
         s.input_seq = uint16_t(h.applied_seq & 0xFFFF);
         s.vz_cms = int16_t(std::clamp(to_cm(h.vz), -32000, 32000));
+        s.slow_pct = uint8_t(std::clamp(100 - h.speed_pct, 0, 100));
         s.dash_ms = uint8_t(std::clamp(int(std::lround(std::max(0.0f, h.dash_left) * 1000.0f)), 0, 255));
         s.bash_cd_cs = uint8_t(std::clamp(int(std::lround(std::max(0.0f, h.bash_cd) * 100.0f)), 0, 255));
         s.pack(out);

@@ -44,7 +44,7 @@ void HeroState::pack(std::span<uint8_t> out) const {
     w.u16(yaw); put_i16(w, pitch); w.u16(hp);
     w.u8(rage); w.u8(flags); w.u8(cooldown); w.u8(owner);
     put_i16(w, vx_cms); put_i16(w, vy_cms);
-    w.u16(input_seq); put_i16(w, vz_cms); w.u8(dash_ms); w.u8(bash_cd_cs); w.u8(reserved[0]); w.u8(reserved[1]);
+    w.u16(input_seq); put_i16(w, vz_cms); w.u8(dash_ms); w.u8(bash_cd_cs); w.u8(slow_pct); w.u8(reserved);
 }
 std::optional<HeroState> HeroState::unpack(std::span<const uint8_t> in) {
     if (in.size() != kHeroStateSize) return std::nullopt;
@@ -54,7 +54,8 @@ std::optional<HeroState> HeroState::unpack(std::span<const uint8_t> in) {
     s.yaw = r.u16(); s.pitch = get_i16(r); s.hp = r.u16();
     s.rage = r.u8(); s.flags = r.u8(); s.cooldown = r.u8(); s.owner = r.u8();
     s.vx_cms = get_i16(r); s.vy_cms = get_i16(r);
-    s.input_seq = r.u16(); s.vz_cms = get_i16(r); s.dash_ms = r.u8(); s.bash_cd_cs = r.u8(); s.reserved[0] = r.u8(); s.reserved[1] = r.u8();
+    s.input_seq = r.u16(); s.vz_cms = get_i16(r); s.dash_ms = r.u8(); s.bash_cd_cs = r.u8(); s.slow_pct = r.u8(); s.reserved = r.u8();
+    if (s.slow_pct > 100) return std::nullopt;
     return r.ok() ? std::optional<HeroState>(s) : std::nullopt;
 }
 

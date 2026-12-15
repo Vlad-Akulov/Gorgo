@@ -56,6 +56,14 @@ struct HeroStep {
 // Advances `body` by one input of `dt` seconds: walking, jumping, gravity, the
 // bash dash and its cooldown. Pure: depends only on its arguments.
 HeroStep hero_step(const GameMap& map, HeroBody& body, const HeroInput& input, float dt);
+// The input as the hero sees it when slowed to `speed_pct` percent (the Argo pocket's turn): the move axes are
+// scaled. Server and client predictor both call this, so they stay in step.
+inline HeroInput with_speed(HeroInput in, int speed_pct) {
+    if (speed_pct >= 100) return in;
+    in.move_x = int8_t(in.move_x * speed_pct / 100);
+    in.move_y = int8_t(in.move_y * speed_pct / 100);
+    return in;
+}
 
 struct Command {
     enum class Type : uint8_t { Move = 1, AttackMove = 2, Stop = 3, Sow = 4 };
@@ -214,6 +222,8 @@ public:
     // and a movement slow for one hero. Both ignore unknown ids and return whether the hero exists.
     bool hurt_hero(uint32_t hero_id, int amount);
     bool set_hero_speed_pct(uint32_t hero_id, int pct);
+    // Puts a hero somewhere (tests, and later mission drop-ins); clears its velocity.
+    bool teleport_hero(uint32_t hero_id, Vec2 pos);
 
     // Advances the world by one tick (1 / tick_hz seconds).
     void tick();
