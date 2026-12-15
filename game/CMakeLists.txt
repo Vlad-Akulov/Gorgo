@@ -17,6 +17,7 @@ add_library(gorgo_game
     src/pocket_wire.cpp
     src/pocket_host.cpp
     src/pocket_server.cpp
+    src/predictor.cpp
 )
 add_library(gorgo::game ALIAS gorgo_game)
 target_include_directories(gorgo_game PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -41,7 +42,9 @@ add_executable(gorgo_server src/server_main.cpp)
 target_link_libraries(gorgo_server PRIVATE gorgo_game)
 add_executable(gorgo_client_bridge src/bridge/client_bridge_main.cpp)
 target_link_libraries(gorgo_client_bridge PRIVATE gorgo_bridge_json)
-foreach(t gorgo_bridge_json gorgo_server gorgo_client_bridge)
+add_executable(gorgo_balance tools/balance_sim.cpp)
+target_link_libraries(gorgo_balance PRIVATE gorgo_game)
+foreach(t gorgo_balance gorgo_bridge_json gorgo_server gorgo_client_bridge)
     if(NOT MSVC)
         target_compile_options(${t} PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wno-sign-conversion)
         if(GORGO_NET_WERROR)
@@ -58,6 +61,7 @@ if(GORGO_NET_TESTS)
         tests/test_sim.cpp
         tests/test_messages.cpp
         tests/test_match.cpp
+        tests/test_predictor.cpp
         tests/test_bridge_json.cpp
         tests/test_pocket_game.cpp
     )

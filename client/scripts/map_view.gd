@@ -19,6 +19,8 @@ var height := 0
 var terrain: PackedStringArray
 var legend := {}
 var features: Array = []
+## Multiplies the size of trees, foliage and rocks (the RTS camera wants them smaller).
+var vegetation_scale := 1.0
 var starts := {}
 var _corner_h: PackedFloat32Array  # (width+1)*(height+1)
 var _walkable: PackedByteArray     # per tile
@@ -326,6 +328,54 @@ func _multimesh(mesh: Mesh, xforms: Array, nm: String) -> void:
 	mi.multimesh = mm
 	add_child(mi)
 
+## Spreads `xforms` over several model species (picked by hash), one MultiMesh per mesh of each.
+## Returns false, building nothing, if none of the species has a model.
+func vs_scaled(t: Transform3D) -> Transform3D:
+	return Transform3D(Basis.from_scale(Vector3.ONE * vegetation_scale), Vector3.ZERO)
+
+
+func _multimesh_species(species: Array, xforms: Array, nm: String) -> bool:
+	var avail: Array = []
+	for sp in species:
+		if not Models.meshes(sp).is_empty():
+			avail.append(sp)
+	if avail.is_empty():
+		return false
+	var buckets: Dictionary = {}
+	for i in xforms.size():
+		var sp: String = avail[int(_hash(i, 7, 5) * avail.size()) % avail.size()]
+		if not buckets.has(sp):
+			buckets[sp] = []
+		buckets[sp].append(xforms[i])
+	for sp in buckets:
+		var k := 0
+		for entry in Models.meshes(sp):
+			var local: Transform3D = entry["xform"]
+			var list: Array = []
+			for t in buckets[sp]:
+				list.append((t as Transform3D) * vs_scaled(t as Transform3D) * local)
+			_multimesh(entry["mesh"], list, "%s_%s_%d" % [nm, sp, k])
+			k += 1
+	return true
+
+
+## Small ground cover scattered on grass and forest floors.
+func _build_foliage() -> void:
+	var xf: Array = []
+	for ty in height:
+		for tx in width:
+			var k := _kind(tx, ty)
+			if k != "grass" and k != "forest":
+				continue
+			if _hash(tx, ty, 111) >= (0.5 if k == "forest" else 0.12):
+				continue
+			var x := (tx + 0.1 + 0.8 * _hash(tx, ty, 112)) * tile_size
+			var z := (ty + 0.1 + 0.8 * _hash(tx, ty, 113)) * tile_size
+			var s := 0.8 + 0.5 * _hash(tx, ty, 114)
+			xf.append(Transform3D(Basis().rotated(Vector3.UP, _hash(tx, ty, 115) * TAU).scaled(Vector3(s, s, s)), Vector3(x, height_at(x, z), z)))
+	_multimesh_species(["shrub_bush_low", "shrub_lentisk", "grass_clump_a", "grass_clump_b", "shrub_thyme_mound"], xf, "Foliage")
+
+
 func _build_trees() -> void:
 	var xf: Array = []
 	for ty in height:
@@ -342,7 +392,9 @@ func _build_trees() -> void:
 				var s := 0.8 + 0.7 * _hash(tx, ty, 51 + i)
 				var b := Basis().rotated(Vector3.UP, _hash(tx, ty, 61 + i) * TAU).scaled(Vector3(s, s * (0.9 + 0.4 * _hash(tx, ty, 71 + i)), s))
 				xf.append(Transform3D(b, Vector3(x, height_at(x, z) - 0.05, z)))
-	_multimesh(_make_tree_mesh(), xf, "Trees")
+	if not _multimesh_species(["pine_stone", "pine_aleppo", "olive_tree", "cypress_tall", "pine_young"], xf, "Trees"):
+		_multimesh(_make_tree_mesh(), xf, "Trees")
+	_build_foliage()
 
 func _build_rocks() -> void:
 	var xf: Array = []
@@ -369,7 +421,8 @@ func _build_rocks() -> void:
 	rock.radial_segments = 5
 	rock.rings = 3
 	rock.material = _flat_mat(Color("8d8678"))
-	_multimesh(rock, xf, "Rocks")
+	if not _multimesh_species(["boulder_medium_a", "boulder_medium_b", "rock_medium", "rock_large", "boulder_mossy"], xf, "Rocks"):
+		_multimesh(rock, xf, "Rocks")
 
 func _build_features() -> void:
 	var root := Node3D.new()
@@ -384,6 +437,11 @@ func _build_features() -> void:
 		var x := (float(f.get("x", 0)) + 0.5) * tile_size
 		var z := (float(f.get("y", 0)) + 0.5) * tile_size
 		var y := height_at(x, z)
+		if t == "bronze_mine" and Models.has("bronze_mine"):
+			var mine := Models.instance("bronze_mine")
+			mine.position = Vector3(x, y, z)
+			root.add_child(mine)
+			continue
 		if t == "bronze_mine":
 			var base := MeshInstance3D.new()
 			var cyl := CylinderMesh.new()

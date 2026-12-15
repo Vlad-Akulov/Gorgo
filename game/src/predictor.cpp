@@ -1,0 +1,128 @@
+#include "gorgo/game/predictor.h"
+
+#include <cmath>
+
+namespace gorgo::game {
+
+HeroBody body_from_state(const HeroState& s) {
+    HeroBody b;
+    b.pos = {from_cm(s.x_cm), from_cm(s.y_cm)};
+    b.z = from_cm(s.z_cm);
+    b.vz = float(s.vz_cms) * 0.01f;
+    b.dash_left = float(s.dash_ms) * 0.001f;
+    b.bash_cd = float(s.bash_cd_cs) * 0.01f;
+    return b;
+}
+
+HeroPredictor::HeroPredictor(std::shared_ptr<const GameMap> map, double tick_hz) : map_(std::move(map)), dt_(float(1.0 / tick_hz)) {}
+
+void HeroPredictor::reset() {
+    history_.clear();
+    offset_ = {};
+    offset_z_ = 0;
+    ready_ = false;
+    alive_ = true;
+    last_correction_ = max_correction_ = 0;
+    // next_seq_ keeps counting: a new connection never reuses numbers the server might still hold.
+}
+
+HeroInput HeroPredictor::step(HeroInput input) {
+    input.seq = next_seq_++;
+    if (ready_ && alive_) hero_step(*map_, body_, input, dt_);
+    history_.push_back({input.seq, input});
+    while (history_.size() > kHistory) history_.pop_front();
+    return input;
+}
+
+void HeroPredictor::reconcile(const HeroState& s) {
+    const HeroBody server = body_from_state(s);
+    const bool alive = (s.flags & kFlagDead) == 0;
+
+    auto adopt = [&](const HeroBody& b) {
+        body_ = b;
+        offset_ = {};
+        offset_z_ = 0;
+        ready_ = true;
+    };
+
+    if (!alive || !ready_) {
+        // Dead heroes do not move, and the first state we ever see is simply the truth.
+        alive_ = alive;
+        adopt(server);
+        history_.clear();
+        last_correction_ = 0;
+        return;
+    }
+    alive_ = true;
+
+    // Which of our inputs did the server's state include?
+    size_t covered = 0;
+    bool found = false;
+    for (size_t i = history_.size(); i-- > 0;) {
+        if (uint16_t(history_[i].seq & 0xFFFF) == s.input_seq) {
+            covered = i + 1;
+            found = true;
+            break;
+        }
+    }
+    if (!found && !history_.empty() && s.input_seq == uint16_t((history_.front().seq - 1) & 0xFFFF)) found = true;  // just before the oldest we kept: replay all
+    if (!found) {
+        // Either the server has applied none of our inputs yet (nothing to compare), or it is so far
+        // behind or ahead that we cannot replay: then take its word.
+        if (!history_.empty() && s.input_seq != 0) {
+            const float jump = distance(body_.pos, server.pos);
+            last_correction_ = jump;
+            max_correction_ = std::max(max_correction_, jump);
+            adopt(server);
+            history_.clear();
+        }
+        return;
+    }
+
+    // Covered inputs stay in the history (the ring trims it): the server repeats a seq whenever it
+    // had no new input to apply, and a later snapshot may name an older one than the last.
+    HeroBody replay = server;
+    for (size_t i = covered; i < history_.size(); ++i) hero_step(*map_, replay, history_[i].input, dt_);
+
+    const Vec2 dp = body_.pos - replay.pos;
+    const float dz = body_.z - replay.z;
+    const float err = std::sqrt(dp.x * dp.x + dp.y * dp.y + dz * dz);
+    last_correction_ = err;
+    max_correction_ = std::max(max_correction_, err);
+    if (err > kSnapMeters) {
+        body_ = replay;
+        offset_ = {};
+        offset_z_ = 0;
+    } else if (err >= kDeadbandMeters) {
+        // Move to the replayed state, but keep showing where the hero was.
+        offset_ = offset_ + dp;
+        offset_z_ += dz;
+        body_ = replay;
+    } else {
+        // Agrees: keep our own state (they differ only by the snapshot's rounding). Carry over
+        // the discrete parts the server tracks exactly so they cannot drift.
+        body_.dash_left = replay.dash_left;
+        body_.bash_cd = replay.bash_cd;
+        body_.vz = replay.vz;
+    }
+}
+
+void HeroPredictor::advance_view(double dt) {
+    const float k = std::exp(-float(dt) / kSmoothingSeconds);
+    offset_ = offset_ * k;
+    offset_z_ *= k;
+    if (length(offset_) < 0.001f) offset_ = {};
+    if (std::fabs(offset_z_) < 0.001f) offset_z_ = 0;
+}
+
+PredictedHero HeroPredictor::view() const {
+    PredictedHero v;
+    v.pos = body_.pos + offset_;
+    v.z = std::max(0.0f, body_.z + offset_z_);
+    v.seq = next_seq_ - 1;
+    v.correction_m = last_correction_;
+    v.alive = alive_;
+    return v;
+}
+
+}  // namespace gorgo::game

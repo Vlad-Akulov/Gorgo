@@ -35,6 +35,7 @@ struct GameServerConfig {
     double result_screen_seconds = 10.0;  // how long a finished match stays up before the next one
     double join_timeout = 5.0;            // a connection that does not say who it is gets dropped
     bool bots_fill_seats = true;
+    uint32_t base_seed = 1;  // match n gets a seed derived from this and n
     float spartan_view_m = 120.0f;
     float theban_view_m = 45.0f;
     bool pocket_demo = false;             // host one Argo pocket (docs/pocket.md); see pocket_server.cpp
@@ -118,6 +119,7 @@ private:
     std::shared_ptr<PocketHost> pocket_;
     uint32_t pocket_ticks_ = 0;
     bool pocket_dirty_ = false;
+    uint32_t match_seed_ = 0;
 };
 
 }  // namespace gorgo::game

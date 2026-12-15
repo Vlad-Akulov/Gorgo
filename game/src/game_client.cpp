@@ -31,10 +31,15 @@ void GameClient::reset_for_new_connection() {
     world_ = {};
     joined_sent_ = false;
     recent_inputs_.clear();
+    have_input_ = false;
+    next_input_tick_ = 0;
+    if (predictor_) predictor_->reset();
     applied_ticks_seen_ = ~0u;
 }
 
 void GameClient::update(double now) {
+    const double elapsed = std::max(0.0, now - last_update_);
+    last_update_ = now;
     now_ = now;
     client_.update(now);
     net::NetEvent ev;
@@ -65,12 +70,42 @@ void GameClient::update(double now) {
 
     bool changed = false;
     while (client_.receive(kChannelSnapshot, m)) changed |= reader_->apply(m);
+    if (predictor_) predictor_->advance_view(elapsed);
+
+    if (welcome_ && have_input_) {
+        const double dt = 1.0 / double(welcome_->tick_hz);
+        if (next_input_tick_ <= 0 || now - next_input_tick_ > 0.25) next_input_tick_ = now;
+        for (int steps = 0; now - next_input_tick_ >= dt && steps < 6; ++steps) {
+            next_input_tick_ += dt;
+            input_tick();
+        }
+    }
     if (changed) {
         rebuild_world();
+        reconcile_hero();
         uint8_t ack[16];
         const size_t n = reader_->make_ack(ack);
         if (n) client_.send(kChannelSnapshot, {ack, n});
     }
+}
+
+void GameClient::set_map(std::shared_ptr<const GameMap> map) {
+    map_ = std::move(map);
+    predictor_ = map_ ? std::make_unique<HeroPredictor>(map_, welcome_ ? double(welcome_->tick_hz) : 60.0) : nullptr;
+}
+
+void GameClient::reconcile_hero() {
+    if (!predictor_ || !welcome_) return;
+    for (const auto& h : world_.heroes)
+        if (h.s.owner == welcome_->player) {
+            predictor_->reconcile(h.s);
+            return;
+        }
+}
+
+std::optional<PredictedHero> GameClient::predicted_hero() const {
+    if (!predictor_ || !predictor_->ready()) return std::nullopt;
+    return predictor_->view();
 }
 
 void GameClient::on_reliable(const std::vector<uint8_t>& m) {
@@ -128,9 +163,17 @@ void GameClient::rebuild_world() {
 }
 
 void GameClient::set_input(HeroInput input) {
-    if (!client_.connected() || !welcome_) return;
-    input.seq = ++input_seq_;
-    recent_inputs_.push_back(input);
+    held_input_ = input;
+    have_input_ = true;
+}
+
+// One input sample per tick, whatever the frame rate: the server applies exactly one input per
+// tick, so predicting at the same rate keeps the two in step.
+void GameClient::input_tick() {
+    HeroInput in = held_input_;
+    if (predictor_) in = predictor_->step(in);
+    else in.seq = ++input_seq_;
+    recent_inputs_.push_back(in);
     while (recent_inputs_.size() > kInputRepeats) recent_inputs_.pop_front();
     const std::vector<HeroInput> v(recent_inputs_.begin(), recent_inputs_.end());
     client_.send(kChannelInput, encode_inputs(v));
