@@ -170,7 +170,8 @@ struct PocketRig {
     Address saddr = Address::ipv4(10, 0, 0, 1, 7000);
     MemoryTransport smem{net, saddr}, amem{net, Address::ipv4(10, 0, 1, 1, 9000)}, pmem{net, Address::ipv4(10, 0, 1, 2, 9000)};
     std::unique_ptr<GameServer> server;
-    std::unique_ptr<GameClient> argo, sparta;
+    MemoryTransport tmem{net, Address::ipv4(10, 0, 1, 3, 9000)};
+    std::unique_ptr<GameClient> argo, sparta, thebes;
     double now = 0;
 
     PocketRig() {
@@ -188,6 +189,25 @@ struct PocketRig {
         argo->connect(saddr, 0);
         sparta->connect(saddr, 0);
     }
+    // A Thebes player, who sows a runner and stands it at `pos`. Returns the unit's id.
+    uint32_t add_thebes_runner(gorgo::game::Vec2 pos) {
+        GameClientConfig tc;
+        tc.faction = Faction::Thebes;
+        thebes = std::make_unique<GameClient>(tmem, tc);
+        thebes->connect(saddr, now);
+        run(1.0);
+        Command sow;
+        sow.type = Command::Type::Sow;
+        sow.building = server->sim_for_tests().buildings().begin()->first;
+        sow.kind = UnitKind::Runner;
+        thebes->send_command(sow);
+        run(4.0);
+        Sim& sim = server->sim_for_tests();
+        CHECK(!sim.units().empty());
+        const uint32_t id = sim.units().begin()->first;
+        CHECK(sim.teleport_unit(id, pos));
+        return id;
+    }
     void run(double seconds, const HeroInput* input = nullptr) {
         for (int i = 0, n = int(seconds * 120); i < n; ++i) {
             now += 1.0 / 120.0;
@@ -195,6 +215,7 @@ struct PocketRig {
             if (input) sparta->set_input(*input);
             argo->update(now);
             sparta->update(now);
+            if (thebes) thebes->update(now);
         }
     }
     // World position (metres) of a cell centre.
@@ -286,4 +307,66 @@ TEST(pocket_predictor_knows_the_turn_slow) {
     }
     CHECK(distance(from, sim.heroes().begin()->second.pos) > 2.0f);
     CHECK(pred.max_correction() < 0.03f);
+}
+
+TEST(pocket_a_bash_rams_an_argo_unit) {
+    PocketRig rig;
+    rig.run(2.0);
+    const PocketArenaMsg arena = *rig.argo->pocket_arena();
+    auto states = rig.argo->take_pocket_states();
+    const PocketUnitMsg u0 = states.back().units[0];
+    const int16_t start_hp = u0.hp;
+    Sim& sim = rig.server->sim_for_tests();
+    const bool west_edge = u0.cx < 32;
+    // One cell (2 m) inward of unit 0, facing it, bashing.
+    CHECK(sim.teleport_hero(sim.heroes().begin()->first, rig.cell_m(arena, west_edge ? u0.cx + 1 : u0.cx - 1, u0.cy)));
+    HeroInput in;
+    in.yaw = west_edge ? 32768 : 0;
+    in.buttons = kBtnBash;
+    rig.run(0.3, &in);
+    states = rig.argo->take_pocket_states();
+    CHECK(!states.empty());
+    CHECK_EQ(int(states.back().units[0].hp), int(start_hp) - 40);   // the bash damage, no cover on the landing zone
+}
+
+TEST(pocket_thebes_units_strike_argo_units_in_contact) {
+    PocketRig rig;
+    rig.run(2.0);
+    const PocketArenaMsg arena = *rig.argo->pocket_arena();
+    auto states = rig.argo->take_pocket_states();
+    const PocketUnitMsg u0 = states.back().units[0];
+    const int16_t start_hp = u0.hp;
+    const bool west_edge = u0.cx < 32;
+    rig.add_thebes_runner(rig.cell_m(arena, west_edge ? u0.cx + 1 : u0.cx - 1, u0.cy));
+    rig.argo->take_pocket_states();
+    rig.run(1.5);
+    states = rig.argo->take_pocket_states();
+    CHECK(!states.empty());
+    // The nearest Argo unit takes the blow (units start side by side), not necessarily unit 0.
+    bool any_hurt = false;
+    for (const auto& s : states) for (const auto& u : s.units) any_hurt |= u.hp < start_hp;
+    CHECK(any_hurt);
+}
+
+TEST(pocket_argo_can_shoot_a_thebes_unit) {
+    PocketRig rig;
+    rig.run(2.0);
+    const PocketArenaMsg arena = *rig.argo->pocket_arena();
+    auto states = rig.argo->take_pocket_states();
+    const PocketUnitMsg u0 = states.back().units[0];
+    const bool west_edge = u0.cx < 32;
+    const uint32_t id = rig.add_thebes_runner(rig.cell_m(arena, west_edge ? u0.cx + 4 : u0.cx - 4, u0.cy));
+    Sim& sim = rig.server->sim_for_tests();
+    const int hp0 = sim.units().at(id).hp;
+    for (int round = 0; round < 4; ++round) {
+        auto it = sim.units().find(id);
+        if (it == sim.units().end() || it->second.hp < hp0) break;
+        PocketOrdersMsg o;
+        o.unit = 0;
+        o.orders = {{gorgo::pocket::OrderKind::kAttack, 0, 0, uint16_t(id)}, {gorgo::pocket::OrderKind::kAttack, 0, 0, uint16_t(id)}};
+        rig.argo->send_pocket_orders(o);
+        rig.run(12.0);
+    }
+    auto it = sim.units().find(id);
+    CHECK(it == sim.units().end() || it->second.hp < hp0);
 }

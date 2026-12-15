@@ -177,7 +177,7 @@ void GameServer::step() {
     sim_->tick();
     std::vector<Event> fresh = sim_->take_events();
     for (const Event& e : fresh) tick_events_.push_back(e);
-    pocket_events(fresh);
+    pocket_events(fresh, sim_->take_bashes());
     pocket_tick();
     publish();
     send_snapshots();

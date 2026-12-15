@@ -380,6 +380,7 @@ void Sim::fire_javelin(Hero& h) {
 
 void Sim::bash_hit(Hero& h) {
     const Vec2 dir = direction_of(h.yaw);
+    bashes_.push_back({h.id, h.pos, dir, kBashReach, kBashDamage});
     for (auto& [id, u] : units_) {
         if (u.hp <= 0) continue;
         const Vec2 v = u.pos - h.pos;
@@ -452,6 +453,27 @@ bool Sim::teleport_hero(uint32_t hero_id, Vec2 pos) {
     it->second.pos = pos;
     it->second.vel = {};
     return true;
+}
+
+bool Sim::teleport_unit(uint32_t unit_id, Vec2 pos) {
+    auto it = units_.find(unit_id);
+    if (it == units_.end()) return false;
+    it->second.pos = pos;
+    it->second.path.clear();
+    return true;
+}
+
+bool Sim::hurt_unit(uint32_t unit_id, int amount, uint8_t attacker_player) {
+    auto it = units_.find(unit_id);
+    if (it == units_.end() || it->second.hp <= 0) return false;
+    damage_unit(it->second, std::max(0, amount), attacker_player);
+    return true;
+}
+
+std::vector<Sim::BashRam> Sim::take_bashes() {
+    std::vector<BashRam> out;
+    out.swap(bashes_);
+    return out;
 }
 
 bool Sim::set_hero_speed_pct(uint32_t hero_id, int pct) {
