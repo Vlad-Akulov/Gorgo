@@ -27,5 +27,5 @@ pieces are open-backed shells. Overlaps in purpose with `trees_a`, `foliage` and
 
 Cerberus (`packs/monsters_cerberus.py`) was added on top of the monsters in `monsters_a/b`.
 
-Godot load check (verified on 4.3, all models): `godot --headless --path <any project> -s tools/assets/godot_load_check.gd`.
+Godot load check (verified on 4.3 and 4.5, all models): `godot --headless --path <any project> -s tools/assets/godot_load_check.gd`.
 Single-file viewer passes 16 MB with ~390 models, so use `python3 tools/viewer/build.py --split DIR` (index.html + models.txt, serve over http).
