@@ -24,6 +24,7 @@ import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import map_fairness  # noqa: E402
+import seedutil  # noqa: E402
 
 SEED = 1
 JITTER = 0.6             # scales every seed-point / shape jitter; 1.0 = wild islands the search cannot balance
@@ -418,11 +419,17 @@ class Gen:
                              position=by_id["sea_e"]["center"], layer="sea",
                              reward=["lane_open", "kleos_medium"],
                              note="Whirlpool guarding the Eastern Strait; its tide cycle is public, so the lane is timed."))
+        for mo in monsters:
+            if "route" in mo:
+                mo["seed"] = seedutil.monster_seed(S, mo["id"])  # base seed; runtime: splitmix64(base ^ match_seed)
         kc = by_id["knossos"]["center"]
+        # Fair labyrinth (world/labyrinth/fair_labyrinth.cpp, client fair_labyrinth_gen.gd gate_cells): gates at
+        # cells (20,0) and (20,40) of the 41x41 grid, i.e. 20 cells = 80 m north and south of the centre cell.
+        gate_off = 20 * 4
         labyrinth = dict(
             layer="labyrinth", entrances=[
-                dict(id="gate_n", position=[kc[0], round(kc[1] - 3 * TILE_M, 1)]),
-                dict(id="gate_s", position=[kc[0], round(kc[1] + 3 * TILE_M, 1)])],
+                dict(id="gate_n", position=[kc[0], round(kc[1] - gate_off, 1)]),
+                dict(id="gate_s", position=[kc[0], round(kc[1] + gate_off, 1)])],
             size_cells=[41, 41], cell_m=4,
             reshuffle="each season; the maze is a pure function of (match_seed, season), so the server "
                       "replicates only the season number and every client regenerates the same maze",

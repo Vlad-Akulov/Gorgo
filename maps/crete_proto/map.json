@@ -1060,7 +1060,8 @@
     "tusk_relic",
     "kleos_medium"
    ],
-   "note": "Roams the four neutral poleis; whoever it tramples loses the city's output for a season. Bait that pulls every genre into one fight."
+   "note": "Roams the four neutral poleis; whoever it tramples loses the city's output for a season. Bait that pulls every genre into one fight.",
+   "seed": "10068515067245865239"
   },
   {
    "id": "talos",
@@ -1140,7 +1141,8 @@
     "bronze_haul",
     "ichor_relic"
    ],
-   "note": "Bronze giant that circles the coast on a fixed schedule; the schedule is public."
+   "note": "Bronze giant that circles the coast on a fixed schedule; the schedule is public.",
+   "seed": "12312590129566531529"
   },
   {
    "id": "scylla",
@@ -1249,14 +1251,14 @@
     "id": "gate_n",
     "position": [
      1560.0,
-     952.0
+     920.0
     ]
    },
    {
     "id": "gate_s",
     "position": [
      1560.0,
-     1048.0
+     1080.0
     ]
    }
   ],

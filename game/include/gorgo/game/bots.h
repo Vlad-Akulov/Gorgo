@@ -1,23 +1,53 @@
 // Server-side players for empty seats. They use the same inputs and commands a
 // person would (set_hero_input, command), so a bot can never do anything a
 // human cannot; they only see the whole world instead of one screen of it.
+//
+// A bot is deterministic for a given seed. The seed picks a playstyle (how big
+// a wave the Theban gathers, how often the Spartan plants first, how good the
+// aim is), so the balance tool can measure the game against a spread of
+// opponents instead of one script.
 #pragma once
 
+#include <cstdint>
+#include <set>
 #include <vector>
 
 #include "gorgo/game/sim.h"
 
 namespace gorgo::game {
 
+struct BotStyle {
+    // Spartan
+    float skill = 1.0f;          // 0..1: aim error shrinks and decisions get sharper as it grows
+    float retreat_hp = 35.0f;    // fall back toward our Standards/start below this hp
+    float hold_min = 14.0f;      // back off when an enemy is closer than this
+    float hold_max = 28.0f;      // close in when farther than this
+    bool plant_first = true;     // head for the chokepoint and plant before fighting
+    // Theban
+    int wave_size = 7;           // units gathered before the wave leaves
+    float order_period = 3.0f;   // seconds between orders
+    bool flank = true;           // runners swing wide while shields and brutes hold the front
+    int brute_every = 5;         // every Nth unit raised is a brute (0 = never)
+
+    static BotStyle from_seed(uint64_t seed);
+};
+
 class Bot {
 public:
+    explicit Bot(uint64_t seed = 0) : style_(BotStyle::from_seed(seed)), rng_(seed * 0x9E3779B97F4A7C15ull + 0x1234567ull) {}
+    explicit Bot(const BotStyle& style, uint64_t seed = 0) : style_(style), rng_(seed * 0x9E3779B97F4A7C15ull + 0x1234567ull) {}
+    const BotStyle& style() const { return style_; }
+
     // Call once per sim tick, before Sim::tick(), for a seat held by a bot.
     void think(Sim& sim, uint8_t player);
 
 private:
     void think_sparta(Sim& sim, uint8_t player);
     void think_thebes(Sim& sim, uint8_t player);
+    float noise();  // uniform in [-1, 1], deterministic
 
+    BotStyle style_;
+    uint64_t rng_;
     double clock_ = 0;
     double next_decision_ = 0;
     double next_orders_ = 0;
@@ -28,6 +58,16 @@ private:
     size_t route_index_ = 0;
     Vec2 route_goal_;
     double route_age_ = 0;
+    struct Wave {
+        std::vector<uint32_t> anchors, swarm;  // shields and brutes hold the front; runners swing wide
+        Vec2 stage, stage_flank;
+        double t0 = 0;
+        bool launched = false;
+    };
+    std::vector<Wave> waves_;
+    std::set<uint32_t> dispatched_;  // Theban units already sent out
+    float aim_error_ = 0;
+    double aim_resample_ = 0;
 };
 
 uint16_t yaw_for(Vec2 direction);

@@ -174,7 +174,7 @@ at least two homes need a ford.
 - The Labyrinth: owned by its own thread (a seasonal generator).
 - The Argo's tactics grid cut from terrain.
 - Building sites, and cover placement. Terrain is plain, forest, hill and mountain only.
-- Other settings from the design doc (Underworld, Troy, Arcadia, Archipelago).
+- Other settings from the design doc (Underworld, Archipelago; Troy and Arcadia are below).
 - Region borders are Voronoi cells; a hand-drawn pass would look better.
 - Heights are in the data but prototype 0 is flat, so `proto0.json` has none.
 
@@ -200,8 +200,8 @@ each reads the previous one's output and refuses stale input.
 
 ## The Plain of Troy (second setting)
 
-`maps/troy_proto/`, made by `tools/map/gen_troy.py` (seed 67 of 200 searched, about
-50 s on 4 cores), checked by `tools/map/check_troy.py` through `check_map.py`.
+`maps/troy_proto/`, made by `tools/map/gen_troy.py` (seed 23 of 192 searched, about
+32 s on 4 cores), checked by `tools/map/check_troy.py` through `check_map.py`.
 Same format as Crete (192x128 tiles of 16 m, three layers) plus `overlay.bin` written
 by the generator (0 none, 1 river, 2 road, 3 ford, 4 cliff **or wall**) and a `siege`
 object. **Not symmetric**: the Aegean is on the west, Mount Ida on the east, the
@@ -226,23 +226,66 @@ Hellespont wedge cuts the north-west corner.
   faction holding the most control of Troy at `fall_tick`; holding it earlier pays nothing.
 - **Fairness by construction, then search.** Per seed the four homes sit at the same
   foot distance from Troy, each gets a neutral city and a monster lair at one common
-  distance, and the serpents slide along the shore to level the monster distances. The seed
+  distance, and the serpents are berthed in open water (at least 600 m from every capital and
+  harbor, 400 m offshore), choosing the berths that level the monster distances. The seed
   search then keeps the best of the candidates within 12% on: foot distance to Troy, to the
   nearest neutral city, to the nearest lair; goods of the four nearest regions; mean
-  straight distance to the fixed legends; home area. Seed 67: all spreads at or below 2.6%.
-  Tenedos is excluded from the foot metrics (ships only). **(guess)** Porkes sits 112 m from
-  Athens' coast, so the sea factions meet it first.
+  straight distance to the fixed legends; home area. Seed 23: all spreads at or below 9.4% (nearest-lair distance is the widest).
+  Tenedos is excluded from the foot metrics (ships only). Porkes is 602 m from Athens' harbor and
+  Ketos 627 m from Argo's, so the sea factions meet them first.
 
-## Proposal: per-monster seed in map.json (not decided)
+## Arcadia (third setting)
 
-`start_index` is "seeded", but `map.json` carries no seed, so the C++ server and the Godot client each have to
-invent one. The client currently uses FNV-1a 64 of the monster `id` (`WanderRoute.seed_from_string`), which only
-matches the server if the server does the same. Proposal: put the seed in the data, one `"seed"` (unsigned 64-bit
-as a decimal string, since JSON numbers lose precision above 2^53) on every roaming entry of `monsters`,
-derived once by the map generator from `splitmix64(match-independent map seed ^ fnv1a64(id))`. Then the server and
-every client read the same number and nothing needs agreeing in code. Route speed and pause already come from
-`assets/behavior/*.json` on both sides (docs/monster-behavior.md). Until this lands the client falls back to the id hash.
+`maps/arcadia_proto/`, made by `tools/map/gen_arcadia.py` (seed 46 of 96 searched, about
+35 s on 4 cores; `--jobs/--seed/--candidates`), checked by `tools/map/check_arcadia.py`
+through `check_map.py`. Same format as Troy (192x128 tiles of 16 m; terrain, height, region and
+`overlay.bin`: 0 none, 1 river, 2 road, 3 ford, 4 cliff). **Landlocked and not symmetric**: no sea
+and no `sea_lanes`. The one body of water is Lake Stymphalia in the west (terrain 0 deep and 1
+shallow, both sailable, neither walkable; shore marsh is terrain 2).
 
-Also found while porting: the fair Labyrinth puts its gates at cells (20,0) and (20,40), world y = 920 and 1080 for
-Crete, but `map.json` `labyrinth.entrances` still says y = 952 and 1048 (from the old generator). The client draws
-the fair cells; `map.json` should be regenerated to match.
+- **Geography.** A high plateau with Megalopolis (the centre city) in the middle; Mount Cyllene
+  (north-east) and Mount Maenalus (south) massifs; the Ladon (north) and Alpheus (south) run from the
+  east edge into the lake, two fords each. The Ladon gorge is a stretch with cliffs (4) on both banks and
+  one open ledge, the dragon's lair. Two homes lie north of the Ladon and two south of the Alpheus, so
+  every faction crosses a ford to reach Megalopolis.
+- **Homes.** Athens and Argo sit on the lake shore with a harbor and `lake_lanes` (ferries: Athens-Argo,
+  and each to Stymphalos); Sparta and Thebes hold highland valleys (no harbor).
+- **Regions.** Megalopolis, 4 homes, neutral cities Stymphalos (lake shore), Tegea, Mantinea,
+  Orchomenus, the two massifs, Ladon Gorge, two pastoral vales (grain), the Grove of Pan (favor), the
+  Lykaion Mines, and the lake. `shrines` (of Pan, favor) and `mines` list positions.
+- **Monsters.** Legend: Ladon, the hundred-headed dragon (gorge). Heroic: the Erymanthian Boar
+  (roams a closed loop), the Nemean Lion (hill lair), the Stymphalian Birds (marsh on the lake shore).
+  Minor, one near each home: wolves and Maenads (both roam a loop) and two satyr packs. Every lair and
+  route point is at least 400 m from every home (checked).
+- **Rules (guess).** The design doc names no Arcadia twist, so `rules` holds a guess: in winter,
+  tiles above 120 m close to wagons and cost foot units double (the passes shut); the holder of a shrine of
+  Pan may spend Favor once a season to panic enemy units within 120 m.
+- **Fairness.** Same construction and seed search as Troy: homes at one foot distance from Megalopolis,
+  one neutral city and one minor lair per home at one common distance, heroic lairs chosen from
+  candidate sets to level mean monster distance. Seed 46: all spreads at or below 8.0% (city path),
+  goods 4.3%, the rest at or below 2%.
+
+## Per-monster seed in map.json (adopted)
+
+`start_index` is "seeded", so server and clients must derive the same start point. Spec:
+
+- Every monster with a `route` carries `"seed"`: an unsigned 64-bit **base seed** as a canonical decimal string (JSON
+  numbers lose precision above 2^53). The generator sets it to `splitmix64(map_seed ^ fnv1a64(id))`
+  (`tools/map/seedutil.py`; `map_seed` is the map's own `seed` field). It is a pure function of the map and the id.
+- The effective route seed at runtime is `route_seed = splitmix64(base ^ match_seed)`, with `match_seed` the u64 the
+  server announces for the match. The map therefore does not fix where roamers start: each match gets its own
+  starting points (so no faction is set up next to a roamer by the map), while server and all clients agree because
+  they share `(base, match_seed)`. Same map and same match seed always reproduce the same roaming.
+- `tools/map/check_map.py` verifies that every routed monster in every `maps/*/map.json` has a canonical decimal seed
+  matching the formula.
+- Note: the old client default `WanderRoute.seed_from_string(id)` (plain FNV-1a 64 of the id) is not this value; the
+  C++ `wander::splitmix64` and the client must both implement `splitmix64(base ^ match_seed)` on the u64 parsed from
+  the string. **Implemented:** C++ `wander::effective_route_seed` and `wander::parse_seed`, and the Godot
+  `WanderRoute.effective_route_seed` and `parse_seed`, with the same known-answer tests. The client's `match_seed`
+  defaults to 0 until the server's match-start message carries the real one (protocol not changed yet). The id hash is
+  only the fallback for maps without a `seed` field.
+- Route speed and pause come from `assets/behavior/*.json` on both sides (docs/monster-behavior.md).
+
+Crete labyrinth gates: the fair Labyrinth puts its gates at cells (20,0) and (20,40) of the 41x41 grid, 20 cells =
+80 m from the Knossos centre, so `labyrinth.entrances` are now regenerated to y = 920 and 1080 (x = Knossos centre
+x 1560). The old 952/1048 came from the old generator. `world/labyrinth/check_map_gates.py` checks this.

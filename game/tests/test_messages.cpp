@@ -61,3 +61,11 @@ TEST(messages_reject_garbage_and_never_crash) {
     bad[1] = 9;
     CHECK(!decode_join(bad).has_value());
 }
+
+TEST(messages_welcome_carries_the_match_seed) {
+    Welcome w;
+    w.map = "proto0";
+    w.seed = 0xDEADBEEF;
+    auto d = decode_welcome(encode(w));
+    CHECK(d && d->seed == 0xDEADBEEFu);
+}

@@ -2,9 +2,13 @@
 """Sanity-check monster routes in maps/crete_proto/map.json and cross-check the
 integer timeline model used by wander.cpp (independent Python implementation).
 
-Usage: python3 -I check_routes.py [path/to/map.json]
+Also checks the per-monster `seed` field of every maps/*/map.json (canonical
+decimal u64) and the effective route seed splitmix64(base ^ match_seed) used by
+wander.cpp effective_route_seed().
+
+Usage: python3 -I check_routes.py [path/to/map.json ...]   (default: all maps/*/map.json)
 """
-import json, math, os, sys
+import glob, json, math, os, re, sys
 
 M = (1 << 64) - 1
 TICK_HZ, SPEED_CMPS, PAUSE_TICKS = 20, 400, 400  # 4 m/s, 20 s pause at each waypoint
@@ -49,6 +53,31 @@ def sample(pts_cm, seed, tick, speed=SPEED_CMPS, hz=TICK_HZ, pause=PAUSE_TICKS):
     return b[0], b[1], False
 
 
+MATCH_SEEDS = (0, 1, 0xDEADBEEFCAFEF00D)
+# Known answers (also in wander_tests.cpp test_seeds), independent of this file's splitmix64.
+KNOWN_EFFECTIVE = {  # (base seed, match seed) -> effective seed
+    (10068515067245865239, 0): 9768554983242368267,
+    (10068515067245865239, 1): 17468528862071450936,
+    (10068515067245865239, 0xDEADBEEFCAFEF00D): 14349321108921733384,
+    (12312590129566531529, 0): 4047119577194751077,
+    (12312590129566531529, 1): 13859456100931161585,
+    (12312590129566531529, 0xDEADBEEFCAFEF00D): 14364048470981542494,
+}
+CANON_U64 = re.compile(r"(0|[1-9][0-9]*)\Z")
+
+
+def parse_seed(v):
+    """Canonical decimal u64 string -> int, else None (mirrors wander.cpp parse_seed)."""
+    if not isinstance(v, str) or not v.isascii() or not CANON_U64.match(v):
+        return None
+    n = int(v)
+    return n if n <= M else None
+
+
+def effective_seed(base, match_seed):
+    return splitmix64(base ^ match_seed)
+
+
 def print_goldens(pts):
     """Values pasted into wander_tests.cpp test_golden (talos route)."""
     lens, ticks, cum = timeline(pts)
@@ -59,18 +88,20 @@ def print_goldens(pts):
         print("  sample(seed 7, tick %d) = %s" % (t, sample(pts, 7, t)))
 
 
-def main():
-    here = os.path.dirname(os.path.abspath(__file__))
-    path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(here, "..", "..", "maps", "crete_proto", "map.json")
+def check_map(path):
     with open(path) as f:
         m = json.load(f)
     w, h = m["size_m"]
     fails = []
+    print(f"== {path}")
     for mon in m["monsters"]:
         route = mon.get("route")
         if not route:
             continue
         name = mon["id"]
+        base = parse_seed(mon.get("seed"))
+        if base is None:
+            fails.append(f"{name}: seed {mon.get('seed')!r} missing or not a canonical decimal u64")
         if not mon.get("route_closed"):
             fails.append(f"{name}: route not closed")
         pts = [(round(x * 100), round(y * 100)) for x, y in route]
@@ -88,6 +119,19 @@ def main():
                 fails.append(f"{name}: segment {i} degenerate ({d:.2f} m)")
             lens_m.append(d)
         lens, ticks, cum = timeline(pts)
+        if base is not None and len(pts) >= 2:
+            for ms in MATCH_SEEDS:
+                eff = effective_seed(base, ms)
+                want = splitmix64(eff) % n
+                got = sample(pts, eff, 0)[:2]
+                # sample at tick 0 sits at the start waypoint (or on its segment)
+                t0 = cum[want]
+                i0 = max(k for k in range(n) if cum[k] <= t0 % cum[n])
+                if i0 != want or got != pts[want]:
+                    fails.append(f"{name}: match_seed {ms:#x}: sample start != waypoint {want}")
+                if (base, ms) in KNOWN_EFFECTIVE and KNOWN_EFFECTIVE[(base, ms)] != eff:
+                    fails.append(f"{name}: effective seed mismatch for match_seed {ms:#x}")
+                print(f"  match_seed {ms:#x}: effective {eff} start_index {want}")
         for i in range(n):  # integer model agrees with float model to < 1 cm + rounding of inputs
             if abs(lens[i] / 100 - lens_m[i]) > 0.03:
                 fails.append(f"{name}: segment {i} length mismatch {lens[i]/100} vs {lens_m[i]}")
@@ -104,6 +148,17 @@ def main():
             print(f"  golden: seed {seed} start_index {splitmix64(seed) % n}, segment ticks {ticks[:4]}..., cycle {cum[-1]}")
             print_goldens(pts)
             print(f"  talos patrol loop time: {loop_min:.1f} minutes")
+    return fails
+
+
+def main():
+    here = os.path.dirname(os.path.abspath(__file__))
+    paths = sys.argv[1:] or sorted(glob.glob(os.path.join(here, "..", "..", "maps", "*", "map.json")))
+    if not paths:
+        print("FAIL\n - no map.json found"); return 1
+    fails = []
+    for p in paths:
+        fails += check_map(p)
     if fails:
         print("FAIL"); [print(" -", f) for f in fails]; return 1
     print("OK"); return 0

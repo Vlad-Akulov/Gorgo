@@ -14,8 +14,8 @@ the Simois, two south of the Scamander, so every faction must cross a ford to re
 
 No mirror symmetry anywhere. Fairness is procedural: for each seed, the four homes are placed
 at (about) the same foot distance from Troy, each home gets a neutral city and a monster lair at
-the same distance, the two sea serpents slide along the shore until the mean monster distances
-level out; then a seed search scores the rest (goods, areas, what the construction cannot fix)
+the same distance, the two sea serpents sit in open water (600 m from every capital and harbor, 400 m offshore) at the berths
+that level out the mean monster distances; then a seed search scores the rest (goods, areas, what the construction cannot fix)
 and keeps the best candidate within the 12% limits. Integer hashing only, so output is
 reproducible and independent of the number of worker processes.
 """
@@ -31,6 +31,7 @@ import zlib
 from collections import deque
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import seedutil  # noqa: E402
 import check_troy as ct  # noqa: E402
 
 SEED = 1
@@ -46,6 +47,8 @@ HOME_NAME = {"sparta": "Lakonian Camp", "thebes": "Cadmea Landing", "athens": "A
              "argo": "Argo Harbor"}
 CITY_NAMES = ["Zeleia", "Dardania", "Thymbra", "Lyrnessus"]   # assigned by west-east order, east first
 WALL_R = 8.5
+SERPENT_HOME_M = 600.0       # sea serpents stay this far from every capital and harbor
+SERPENT_OFFSHORE_M = 400.0    # and this far from any non-sea tile
 SEASONS = ["spring", "summer", "autumn", "winter"]
 
 
@@ -514,21 +517,44 @@ class Gen:
         if not cands:
             raise ValueError("no mountain for the Chimaera")
         chim = min(cands, key=lambda p: (math.hypot(p[0] - tgt[0], p[1] - tgt[1]), p))
-        # Porkes and Ketos: berths along the shore, slid until each home's mean distance evens out
+        # Porkes and Ketos: open-water berths. Each must be at least SERPENT_HOME_M from every capital and harbor
+        # and SERPENT_OFFSHORE_M from any non-sea tile (so it sits in deep water); among those, the north and
+        # south berths are chosen so that each home's mean monster distance evens out.
         caps = {f: ((self.caps[f][0] + .5) * TILE_M, (self.caps[f][1] + .5) * TILE_M) for f in FACTIONS}
+        keep = list(caps.values()) + [(h[0], h[1]) for h in getattr(self, "harbors", [])]
         yc = self.camp[1]
+        near = deque()
+        land_d = [-1] * (W * H)
+        for i, t in enumerate(self.terr):
+            if t > SHALLOW:
+                land_d[i] = 0
+                near.append(i)
+        while near:                      # chessboard-free 4-neighbour flood: tiles to the nearest land
+            i = near.popleft()
+            x, y = i % W, i // W
+            for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if 0 <= nx < W and 0 <= ny < H and land_d[ny * W + nx] < 0:
+                    land_d[ny * W + nx] = land_d[i] + 1
+                    near.append(ny * W + nx)
+        sea_n, sea_s = [], []
+        for y in range(max(2, yc - 60), min(H - 2, yc + 61), 2):
+            for x in range(2, W // 2, 2):
+                i = y * W + x
+                if self.terr[i] != DEEP or land_d[i] < 0 or land_d[i] * TILE_M < SERPENT_OFFSHORE_M:
+                    continue
+                p = tm_((x, y))
+                if min(math.hypot(p[0] - k[0], p[1] - k[1]) for k in keep) < SERPENT_HOME_M:
+                    continue
+                (sea_n if y < yc else sea_s).append(((x, y), p))
         best = None
         for xanthus in xcands:
-            for y1 in range(max(6, yc - 50), yc - 6, 2):
-                for y2 in range(yc + 6, min(H - 6, yc + 50), 2):
-                    try:
-                        p1, p2 = self.sea_pos(y1), self.sea_pos(y2)
-                    except ValueError:
-                        continue
-                    ps = [tm_(xanthus), tm_(chim), tm_(p1), tm_(p2)]
+            base = [tm_(xanthus), tm_(chim)]
+            for p1, m1 in sea_n:
+                for p2, m2 in sea_s:
+                    ps = base + [m1, m2]
                     means = [sum(math.hypot(p[0] - c[0], p[1] - c[1]) for p in ps) / 4 for c in caps.values()]
                     sp = (max(means) - min(means)) / max(means)
-                    key = (round(sp, 4), xanthus[0], y1, y2)
+                    key = (round(sp, 4), xanthus[0], p1[1], p2[1], p1[0], p2[0])
                     if best is None or key < best[0]:
                         best = (key, p1, p2, xanthus)
         if best is None:
@@ -563,6 +589,7 @@ class Gen:
                 m["route"] = [tm_(q) for q in self.loop(p[0], p[1], 6, 5, 6, ph)]
                 m["route_closed"] = True
                 m["start_index"] = "seeded"
+                m["seed"] = seedutil.monster_seed(S, mid)  # base seed; runtime: splitmix64(base ^ match_seed)
             mons.append(m)
         return mons
 
@@ -730,6 +757,7 @@ class Gen:
                             harbor=tile_m(b) if b else None,
                             note="capital is where the city-builder/RTS core sits; harbor is where ships dock (null: inland home)")
         lanes = self.lanes(by_id)
+        self.harbors = [h["harbor"] for h in homes.values() if h["harbor"]]
         mons = self.monsters(TILE_M)
         sg = []
         tx, ty = self.tx, self.ty
@@ -897,7 +925,7 @@ def main(outdir, seed, n, jobs):
 
 if __name__ == "__main__":
     args = sys.argv[1:]
-    seed, n, out, jobs = SEED, 96, None, min(os.cpu_count() or 1, 8)
+    seed, n, out, jobs = SEED, 192, None, min(os.cpu_count() or 1, 8)
     while args:
         a = args.pop(0)
         if a == "--seed":

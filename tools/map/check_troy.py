@@ -13,6 +13,8 @@ import math
 import os
 
 LIMIT = 0.12
+SERPENT_HOME_M = 600.0
+SERPENT_OFFSHORE_M = 400.0
 FOOT = {0: None, 1: None, 2: 1.0, 3: 1.0, 4: 1.3, 5: 1.6, 6: 3.0}
 SQ2 = math.sqrt(2)
 DIRS = [(-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1)]
@@ -239,6 +241,17 @@ def check_troy(m, base, check):
             check(terr[y * w + x] == 2, f"{lane['id']} endpoint is on a beach")
         ok = all(types[terr[tile(p)[1] * w + tile(p)[0]]]["sailable"] for p in lane["waypoints"][1:-1])
         check(ok, f"{lane['id']} offshore waypoints are on water")
+    keep = [(f, "capital", homes[f]["capital"]) for f in fs] + [(f, "harbor", homes[f]["harbor"]) for f in fs if homes[f].get("harbor")]
+    for x in m["monsters"]:
+        if x.get("species") == "sea_serpent":
+            px, py = tile(x["position"])
+            near = min((math.hypot(x["position"][0] - p[0], x["position"][1] - p[1]), f"{f} {k}") for f, k, p in keep)
+            check(near[0] >= SERPENT_HOME_M, f"{x['id']} is {near[0]:.0f} m from the nearest home capital/harbor ({near[1]}), >= {SERPENT_HOME_M:.0f}")
+            off = min((math.hypot((i + .5) * tm - x["position"][0], (j + .5) * tm - x["position"][1])
+                       for j in range(max(0, py - 30), min(h, py + 31)) for i in range(max(0, px - 30), min(w, px + 31))
+                       if not types[terr[j * w + i]]["sailable"]), default=30.0 * tm)
+            check(terr[py * w + px] == 0 and off >= SERPENT_OFFSHORE_M,
+                  f"{x['id']} is in deep water {off:.0f} m from the nearest non-sea tile, >= {SERPENT_OFFSHORE_M:.0f}")
     for mon in m["monsters"]:
         if mon["tier"] != "minor" and "position" in mon:
             ds = [math.hypot(mon["position"][0] - homes[f]["capital"][0], mon["position"][1] - homes[f]["capital"][1]) for f in fs]
