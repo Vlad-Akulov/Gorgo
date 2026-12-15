@@ -11,7 +11,8 @@
 
 namespace gorgo::game::bridge {
 
-std::string world_json(const WorldView& w);
+// `local`, when given, is the client's prediction of its own hero: sent as a "local" object.
+std::string world_json(const WorldView& w, const std::optional<PredictedHero>& local = std::nullopt);
 std::string welcome_json(const Welcome& w);
 std::string events_json(const std::vector<Event>& events);
 std::string cmd_result_json(CommandResult r);
