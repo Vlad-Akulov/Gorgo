@@ -49,11 +49,16 @@ bool MonsterHost::reset(uint64_t match_seed, std::string* err) {
     std::sort(out.begin(), out.end(), [](const Entry& a, const Entry& b) { return a.agent_id < b.agent_id; });
     entries_ = std::move(out);  // (the labyrinth monster is not roaming: left to the labyrinth code)
     for (Entry& e : entries_) {  // after the sort: an Agent points at its own entry's route
+        e.acfg = e.beh.aggro;
+        const wander::AttackKind k = e.beh.attack.kind;
+        if (k == wander::AttackKind::kRanged || k == wander::AttackKind::kBreath || k == wander::AttackKind::kStomp)  // stop at reach
+            e.acfg.melee_radius_cm = std::min<uint32_t>(std::max(e.acfg.melee_radius_cm, e.beh.attack.range_cm * 7 / 10), e.acfg.aggro_radius_cm * 9 / 10);
         const MonsterState s0 = pure_state(e, 0);
         e.here = {s0.x_cm, s0.y_cm};
-        if (e.route) e.agent.emplace(&*e.route, e.seed, e.agent_id, e.beh.aggro, 0);
+        if (e.route) e.agent.emplace(&*e.route, e.seed, e.agent_id, e.acfg, 0);
     }
     stepped_ = 0;
+    fx_.clear();
     return true;
 }
 
@@ -74,7 +79,7 @@ uint64_t dist_cm(wander::Point a, wander::Point b) {
 // The Agent's machine (wander.cpp), around a lair's schedule instead of a Route. Floating point is fine here: only
 // the server computes chase, clients are sent the result.
 void MonsterHost::step_lair(Entry& e, uint64_t tick, const Target* t) {
-    const wander::AggroConfig& a = e.beh.aggro;
+    const wander::AggroConfig& a = e.acfg;
     const wander::LairSample sched = e.lair->sample(e.seed, tick);
     auto cur = [&] { return wander::Point{int32_t(e.qx >> 8), int32_t(e.qy >> 8)}; };
     auto toward = [&](wander::Point g, uint32_t speed, uint32_t stop) {
@@ -155,66 +160,191 @@ MonsterState MonsterHost::pure_state(const Entry& e, uint64_t tick20) const {
     return s;
 }
 
+namespace {
+constexpr int kHz = 20;
+constexpr int64_t kProjectileCmps = 2400;   // a thrown or shot projectile: 24 m/s
+constexpr uint32_t kProjectileRadiusCm = 100;
+constexpr uint32_t kConeHalfTurns = 5461;   // 30 degrees either side of the aim
+constexpr uint32_t kChargeCmps = 1400;      // a charge runs at 14 m/s ...
+constexpr uint32_t kChargeContactCm = 200;  // ... and hits what it brushes within 2 m
+constexpr int kFxTicks = 10;                // cones, rings and streaks stay half a second
+
+uint64_t key_of(uint32_t id, bool hero) { return uint64_t(id) | (hero ? (1ull << 32) : 0); }
+
+uint16_t heading_to(wander::Point from, wander::Point to) { return wander::atan2_turns(int64_t(to.y) - from.y, int64_t(to.x) - from.x); }
+
+bool in_cone(wander::Point apex, uint16_t aim, uint32_t len_cm, wander::Point p) {
+    if (dist_cm(apex, p) > uint64_t(len_cm) + 50) return false;
+    if (apex.x == p.x && apex.y == p.y) return true;
+    const uint32_t d = uint16_t(heading_to(apex, p) - aim);
+    return std::min(d, 65536 - d) <= kConeHalfTurns;
+}
+
+// Distance (cm) from p to the segment a..b, all in Q8.
+double seg_dist_cm(int64_t ax, int64_t ay, int64_t bx, int64_t by, wander::Point p) {
+    const double px = double(p.x) * 256, py = double(p.y) * 256;
+    const double dx = double(bx - ax), dy = double(by - ay);
+    const double l2 = dx * dx + dy * dy;
+    double t = l2 > 0 ? ((px - double(ax)) * dx + (py - double(ay)) * dy) / l2 : 0;
+    t = std::clamp(t, 0.0, 1.0);
+    return std::hypot(px - (double(ax) + t * dx), py - (double(ay) + t * dy)) / 256.0;
+}
+}  // namespace
+
 std::vector<MonsterHost::Hit> MonsterHost::step(uint64_t tick20, const std::vector<Target>& targets) {
     std::vector<Hit> hits;
     if (tick20 <= stepped_) return hits;
     if (tick20 - stepped_ > 400) stepped_ = tick20 - 400;
-    constexpr int kHz = 20;
     for (uint64_t t = stepped_ + 1; t <= tick20; ++t) {
+        // projectiles in flight first: they were launched on an earlier tick
+        for (Fx& f : fx_) {
+            ++f.age;
+            if (f.shape != uint8_t(FxShape::Projectile)) continue;
+            const int64_t nx = f.qx + f.vx, ny = f.qy + f.vy;
+            const Target* hit = nullptr;
+            double best = double(kProjectileRadiusCm);
+            for (const Target& c : targets) {
+                const double d = seg_dist_cm(f.qx, f.qy, nx, ny, c.pos);
+                if (d <= best) best = d, hit = &c;
+            }
+            f.qx = nx, f.qy = ny;
+            f.pos = {int32_t(nx >> 8), int32_t(ny >> 8)};
+            if (hit) {
+                hits.push_back({hit->id, hit->hero, f.damage, f.owner});
+                f.age = f.life;  // spent
+            }
+        }
+        fx_.erase(std::remove_if(fx_.begin(), fx_.end(), [](const Fx& f) { return f.age >= f.life; }), fx_.end());
+
         for (Entry& e : entries_) {
             const wander::Attack& at = e.beh.attack;
             const wander::Point here = e.here;
             // what it hunts: the nearest target for a mobile monster; an anchored one only what is within reach
-            const Target* tg = nearest(targets, here, e.kind == 2 ? uint64_t(at.range_cm) : UINT64_MAX);
+            const Target* tg = e.evade > 0 ? nullptr : nearest(targets, here, e.kind == 2 ? uint64_t(at.range_cm) : UINT64_MAX);
+            if (e.evade > 0) --e.evade;
             if (e.agent) {
                 std::optional<wander::Point> tp;
                 if (tg) tp = tg->pos;
                 e.agent->step(tp);
                 e.mode = int(e.agent->mode());
-                if (e.mode != 0) {
-                    const wander::PackedState ps = e.agent->pack_state();
-                    e.cur = pure_state(e, t);
-                    e.cur.x_cm = ps.x, e.cur.y_cm = ps.y, e.cur.heading = ps.heading, e.cur.mode = uint8_t(e.mode);
-                    e.cur.flags = (ps.flags & wander::kFlagMoving) ? kMonsterMoving : 0;
-                }
             } else if (e.lair) {
                 if (e.mode == 0) {  // not engaged: the lair's pure position
                     const wander::LairSample p = e.lair->sample(e.seed, t);
                     e.qx = int64_t(p.pos.x) * 256, e.qy = int64_t(p.pos.y) * 256;
                 }
                 step_lair(e, t, tg);
-                if (e.mode != 0) {
+            }
+            e.chase_ticks = e.mode == 1 ? e.chase_ticks + 1 : 0;
+            if (e.chase_ticks > kMaxChaseTicks) {  // too long: give up, go home, and ignore everyone for a while
+                e.chase_ticks = 0, e.evade = kEvadeTicks, e.windup = 0, e.dash = 0;
+                if (e.agent) e.agent->force_return(), e.mode = int(e.agent->mode());
+                else e.mode = 2;
+            }
+            // a charge overrides where the chase put it
+            if (e.dash > 0 && e.mode != 1) e.dash = 0;
+            if (e.dash > 0) {
+                --e.dash;
+                const double rad = double(e.aim) * 6.283185307179586 / 65536.0;
+                const wander::Point np{int32_t(std::lround(double(e.here.x) + std::cos(rad) * double(kChargeCmps) / kHz)),
+                                       int32_t(std::lround(double(e.here.y) + std::sin(rad) * double(kChargeCmps) / kHz))};
+                if (e.ground && !e.ground->at(np)) {
+                    e.dash = 0;  // the ground ends here
+                } else {
+                    if (e.agent) e.agent->set_position(np), e.agent->set_heading(e.aim);
+                    else e.qx = int64_t(np.x) * 256, e.qy = int64_t(np.y) * 256, e.heading = e.aim;
+                    e.here = np;
+                    for (const Target& c : targets)
+                        if (dist_cm(np, c.pos) <= kChargeContactCm && std::find(e.dash_hit.begin(), e.dash_hit.end(), key_of(c.id, c.hero)) == e.dash_hit.end()) {
+                            e.dash_hit.push_back(key_of(c.id, c.hero));
+                            hits.push_back({c.id, c.hero, scaled(at.damage), e.agent_id});
+                        }
+                }
+            }
+            if (e.mode != 0) {
+                if (e.agent) {
+                    const wander::PackedState ps = e.agent->pack_state();
+                    e.cur = pure_state(e, t);
+                    e.cur.x_cm = ps.x, e.cur.y_cm = ps.y, e.cur.heading = ps.heading, e.cur.mode = uint8_t(e.mode);
+                    e.cur.flags = (ps.flags & wander::kFlagMoving) ? kMonsterMoving : 0;
+                } else {
                     e.cur = pure_state(e, t);
                     e.cur.x_cm = int32_t(e.qx >> 8), e.cur.y_cm = int32_t(e.qy >> 8), e.cur.heading = e.heading;
                     e.cur.mode = uint8_t(e.mode), e.cur.flags = e.moving ? kMonsterMoving : 0;
                 }
+                if (e.dash > 0) e.cur.flags = kMonsterMoving, e.cur.heading = e.aim;
             }
             const MonsterState now = e.mode != 0 ? e.cur : pure_state(e, t);
             e.here = {now.x_cm, now.y_cm};
 
             // the strike cycle: only a monster in chase (or an anchored one) swings
             if (e.cooldown > 0) --e.cooldown;
-            if (at.kind == wander::AttackKind::kNone || at.damage == 0) continue;
+            if (at.kind == wander::AttackKind::kNone || at.damage == 0 || e.dash > 0) continue;
             if (e.windup > 0) {
                 if (--e.windup == 0) {
-                    const Target* victim = nullptr;  // still there? reach plus 3 m of grace: stepping away dodges it
-                    for (const Target& c : targets)
-                        if (c.id == e.wtarget && c.hero == e.whero) victim = &c;
-                    if (victim && dist_cm(e.here, victim->pos) <= uint64_t(at.range_cm) + 300)
-                        hits.push_back({victim->id, victim->hero, int(uint64_t(at.damage) * uint64_t(damage_pct_) / 100), e.agent_id});
+                    release(e, targets, hits);
                     e.cooldown = int((uint64_t(at.cooldown_cs) * kHz + 99) / 100);
                 }
                 continue;
             }
             const bool can = e.kind == 2 || e.mode == 1;
             if (!can || !tg || e.cooldown > 0) continue;
-            if (dist_cm(e.here, tg->pos) > uint64_t(at.range_cm) + 100) continue;
+            const bool charge = at.kind == wander::AttackKind::kCharge && e.kind != 2;  // a charge wants a run-up
+            const uint64_t reach = charge ? uint64_t(at.range_cm) * 2 : uint64_t(at.range_cm) + 100;
+            if (dist_cm(e.here, tg->pos) > reach) continue;
             e.windup = int(std::max<uint64_t>(1, (uint64_t(at.windup_cs) * kHz + 99) / 100));
             e.wtarget = tg->id, e.whero = tg->hero;
+            e.aim = heading_to(e.here, tg->pos);  // the direction is committed now: moving out of it dodges
         }
+        stepped_ = t;
     }
-    stepped_ = tick20;
     return hits;
+}
+
+int MonsterHost::scaled(uint32_t damage) const { return int(uint64_t(damage) * uint64_t(damage_pct_) / 100); }
+
+// The end of a wind-up: what the attack kind does.
+void MonsterHost::release(Entry& e, const std::vector<Target>& targets, std::vector<Hit>& hits) {
+    const wander::Attack& at = e.beh.attack;
+    auto add_fx = [&](FxShape shape, uint16_t size, int life) {
+        Fx f;
+        f.shape = uint8_t(shape), f.pos = e.here, f.heading = e.aim, f.owner = e.agent_id, f.size_cm = size, f.life = life;
+        fx_.push_back(f);
+        return &fx_.back();
+    };
+    switch (at.kind) {
+        case wander::AttackKind::kRanged: {
+            Fx* f = add_fx(FxShape::Projectile, uint16_t(kProjectileCmps), int((uint64_t(at.range_cm) + 300) * kHz / uint64_t(kProjectileCmps)) + 2);
+            const double rad = double(e.aim) * 6.283185307179586 / 65536.0;
+            f->qx = int64_t(e.here.x) * 256, f->qy = int64_t(e.here.y) * 256;
+            f->vx = int64_t(std::lround(std::cos(rad) * double(kProjectileCmps) * 256 / kHz));
+            f->vy = int64_t(std::lround(std::sin(rad) * double(kProjectileCmps) * 256 / kHz));
+            f->damage = scaled(at.damage);
+            break;
+        }
+        case wander::AttackKind::kBreath:
+            add_fx(FxShape::Cone, uint16_t(std::min<uint32_t>(at.range_cm, 65535)), kFxTicks);
+            for (const Target& c : targets)
+                if (in_cone(e.here, e.aim, at.range_cm, c.pos)) hits.push_back({c.id, c.hero, scaled(at.damage), e.agent_id});
+            break;
+        case wander::AttackKind::kStomp:
+            add_fx(FxShape::Ring, uint16_t(std::min<uint32_t>(at.range_cm, 65535)), kFxTicks);
+            for (const Target& c : targets)
+                if (dist_cm(e.here, c.pos) <= uint64_t(at.range_cm) + 50) hits.push_back({c.id, c.hero, scaled(at.damage), e.agent_id});
+            break;
+        case wander::AttackKind::kCharge:
+            if (e.kind != 2) {  // an anchored one cannot run: it strikes what is in reach like a melee monster
+                const uint32_t len = at.range_cm * 5 / 2;
+                e.dash = int((uint64_t(len) * kHz + kChargeCmps - 1) / kChargeCmps);
+                e.dash_hit.clear();
+                add_fx(FxShape::Streak, uint16_t(std::min<uint32_t>(len, 65535)), kFxTicks);
+                break;
+            }
+            [[fallthrough]];
+        default:  // melee: the target may have stepped away during the wind-up (reach plus 3 m of grace)
+            for (const Target& c : targets)
+                if (c.id == e.wtarget && c.hero == e.whero && dist_cm(e.here, c.pos) <= uint64_t(at.range_cm) + 300)
+                    hits.push_back({c.id, c.hero, scaled(at.damage), e.agent_id});
+    }
 }
 
 }  // namespace gorgo::game

@@ -29,6 +29,7 @@ inline constexpr uint8_t kTypeBuilding = 3;
 inline constexpr uint8_t kTypeNode = 4;
 inline constexpr uint8_t kTypePlayer = 5;  // private: only its owner receives it
 inline constexpr uint8_t kTypeMatch = 6;   // public score and clock
+inline constexpr uint8_t kTypeAttackFx = 8; // a monster's special attack in flight or just landed, see AttackFxState
 inline constexpr uint8_t kTypeMonster = 7; // a roaming neutral monster (world/wander), see monsters.h
 
 enum class UnitKind : uint8_t { Runner = 1, Shieldwall = 2, Brute = 3 };
@@ -41,6 +42,7 @@ inline constexpr size_t kNodeStateSize = 12;
 inline constexpr size_t kPlayerStateSize = 16;
 inline constexpr size_t kMatchStateSize = 16;
 inline constexpr size_t kMonsterStateSize = 16;
+inline constexpr size_t kAttackFxSize = 16;
 
 // Flag bits shared by units, heroes and buildings.
 inline constexpr uint8_t kFlagHurt = 0x01;      // took damage very recently (flash)
@@ -148,6 +150,20 @@ struct MonsterState {
     uint8_t reserved = 0;
     void pack(std::span<uint8_t> out) const;
     static std::optional<MonsterState> unpack(std::span<const uint8_t> in);
+};
+
+// A monster's special attack, for the client to draw (the damage itself is applied on the server). Short-lived:
+// a projectile lives until it hits or runs out of range, the others half a second.
+enum class FxShape : uint8_t { Projectile = 0, Cone = 1, Ring = 2, Streak = 3 };
+struct AttackFxState {
+    int32_t x_cm = 0, y_cm = 0;  // projectile: where it is now; cone/streak: the apex; ring: the centre
+    uint16_t heading = 0;        // direction of travel / of the cone / of the streak (65536 == a turn)
+    uint16_t owner = 0;          // agent id of the monster that made it
+    uint16_t size_cm = 0;        // cone: length; ring: radius; streak: length; projectile: speed in cm/s
+    uint8_t shape = 0;           // FxShape
+    uint8_t age = 0;             // 20 Hz ticks since it appeared (saturates at 255)
+    void pack(std::span<uint8_t> out) const;
+    static std::optional<AttackFxState> unpack(std::span<const uint8_t> in);
 };
 
 inline constexpr uint8_t kPhaseWaiting = 0, kPhaseRunning = 1, kPhaseOver = 2;

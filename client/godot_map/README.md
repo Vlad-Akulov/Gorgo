@@ -135,3 +135,5 @@ xvfb-run -a godot --path client --rendering-driver opengl3 res://godot_map/map_d
 ## Following the server live
 
 `MonstersBuilder.apply_world_message(world, tick_hz)` takes the bridge's `world` JSON (`monsters` rows) and feeds `apply_server_state`; call `set_match_seed` with the welcome seed first. `monsters/live_wander.gd` is a standalone client that does this over UDP; `game/tools/live_wander.sh` starts server, bridge and client together. Grid maps use no lair ground mask (matching the server).
+
+`monsters/attack_fx.gd` (`AttackFx`) draws the monsters' special attacks from the bridge's `fx` rows with placeholder meshes (ball, fan, disc, strip); `live_wander.gd` uses it. `game/tools/live_wander.sh` runs against `arena_monsters_hostile.json`, where the near chimaera hunts the hero from the start.

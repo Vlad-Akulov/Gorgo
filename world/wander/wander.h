@@ -152,6 +152,11 @@ public:
     // Advance exactly one tick. `target` is the nearest threat, if any.
     void step(std::optional<Point> target);
 
+    // Moves the monster (a dash, a knock-back); the schedule is unaffected, so it still returns to it from here.
+    void set_position(Point p) { qx_ = int64_t(p.x) * 256, qy_ = int64_t(p.y) * 256; }
+    // Gives up a chase now (no-op otherwise): the monster walks back to its schedule like a leash break.
+    void force_return() { if (mode_ == Mode::kChase) mode_ = Mode::kReturn; }
+    void set_heading(uint16_t h) { heading_ = h; }
     uint64_t tick() const { return tick_; }
     Mode mode() const { return mode_; }
     Point position() const { return {int32_t(qx_ >> 8), int32_t(qy_ >> 8)}; }

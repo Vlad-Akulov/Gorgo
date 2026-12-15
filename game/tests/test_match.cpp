@@ -239,9 +239,9 @@ TEST(bots_are_deterministic_for_a_seed_and_styles_differ_between_seeds) {
 // ---- roaming monsters ------------------------------------------------------------------
 
 namespace {
-std::shared_ptr<MonsterHost> arena_monsters() {
+std::shared_ptr<MonsterHost> arena_monsters(const char* file = "arena_monsters.json") {
     std::string err;
-    auto h = MonsterHost::load(std::string(GORGO_TEST_DATA) + "/arena_monsters.json", GORGO_BEHAVIOR_DIR, &err);
+    auto h = MonsterHost::load(std::string(GORGO_TEST_DATA) + "/" + file, GORGO_BEHAVIOR_DIR, &err);
     if (!h) gorgo::test::fail(__FILE__, __LINE__, "cannot load monsters: " + err);
     return h;
 }
@@ -294,14 +294,14 @@ TEST(match_monsters_replicate_with_interest_and_the_same_path_as_the_server) {
     for (const auto& m : sp.world().monsters) CHECK(m.s.kind == (m.s.id == 1 ? 0 : m.s.id == 2 ? 1 : 2));
 }
 
-// The test arena's Spartan start is inside the near chimaera's aggro radius, so it hunts the hero from the first seconds.
+// arena_monsters_hostile.json puts the near chimaera inside aggro range of the Spartan start: it hunts the hero at once.
 struct HuntLog {
     int first_drop = 0;           // the first hit the hero took
     bool chase = false, ret = false, home_again = false, died = false, respawned = false;
 };
 static HuntLog watch_hunt(int damage_pct) {
     GameServerConfig cfg;
-    cfg.monsters = arena_monsters();
+    cfg.monsters = arena_monsters("arena_monsters_hostile.json");
     cfg.monsters->set_damage_pct(damage_pct);
     Rig rig({}, cfg);
     GameClient& sp = rig.add(Faction::Sparta, "Leo");
@@ -383,6 +383,104 @@ TEST(monsters_host_aggro_for_routed_lair_and_anchored) {
     // Hits only come from monsters that are engaged: a lone far target does nothing to the lair monster.
     CHECK(host->reset(7));
     CHECK(run({{9, true, {23500, 24500}}}, 200).count(2) == 0);
+}
+
+// ---- special attacks -------------------------------------------------------------------------------------------
+
+namespace {
+struct KindRun {
+    int hits = 0;
+    std::set<int> shapes;
+    int swings = 0;
+    bool dashed_far = false;
+};
+// One monster of fixture arena_attackers (agent id = 1 + index) against a target that stands `ahead_pct` percent of the
+// monster's attack range in front of it; with `sidestep`, the target jumps 15 m aside while the monster winds up.
+KindRun run_kind(int idx, int ahead_pct, bool sidestep, int ticks = 800) {
+    std::string err;
+    auto host = MonsterHost::load(std::string(GORGO_TEST_DATA) + "/arena_attackers.json", GORGO_BEHAVIOR_DIR, &err);
+    if (!host) gorgo::test::fail(__FILE__, __LINE__, "cannot load attackers: " + err);
+    host->reset(3);
+    const auto p0 = host->state(size_t(idx), 0);
+    const std::map<int, int> range_cm = {{0, 1200}, {1, 400}, {2, 350}, {3, 1000}, {4, 3000}, {5, 300}};
+    gorgo::wander::Point tp{p0.x_cm + range_cm.at(idx) * ahead_pct / 100, p0.y_cm};
+    const gorgo::wander::Point home = tp;
+    KindRun run;
+    bool was_swinging = false;
+    for (int t = 1; t <= ticks; ++t) {
+        const bool swinging = (host->state(size_t(idx), uint64_t(t - 1)).flags & kMonsterSwing) != 0;
+        if (swinging && !was_swinging) ++run.swings;
+        was_swinging = swinging;
+        bool fx_alive = false;
+        for (const auto& f : host->effects()) fx_alive |= f.owner == idx + 1;
+        tp = sidestep && (swinging || fx_alive) ? gorgo::wander::Point{home.x, home.y + 1500} : home;
+        for (const auto& h : host->step(uint64_t(t), {{9, true, tp}}))
+            if (h.agent_id == idx + 1) ++run.hits;
+        for (const auto& f : host->effects())
+            if (f.owner == idx + 1) run.shapes.insert(int(f.shape));
+        const auto st = host->state(size_t(idx), uint64_t(t));
+        if (std::abs(st.x_cm - p0.x_cm) > 1500 && idx == 1) run.dashed_far = true;
+    }
+    return run;
+}
+}  // namespace
+
+TEST(monsters_special_attacks_projectile_cone_ring_streak_and_melee) {
+    const KindRun bird = run_kind(0, 60, false), bull = run_kind(1, 150, false), giant = run_kind(2, 60, false);
+    const KindRun chim = run_kind(3, 60, false), sirens = run_kind(4, 60, false), lion = run_kind(5, 60, false);
+    CHECK(bird.hits > 0 && bird.shapes.count(int(FxShape::Projectile)) == 1);   // ranged: a projectile that lands
+    CHECK(bull.hits > 0 && bull.shapes.count(int(FxShape::Streak)) == 1);       // charge: a streak, and the run hits
+    CHECK(giant.hits > 0 && giant.shapes.count(int(FxShape::Ring)) == 1);       // stomp: a ring
+    CHECK(chim.hits > 0 && chim.shapes.count(int(FxShape::Cone)) == 1);         // breath: a cone
+    CHECK(sirens.hits > 0 && sirens.shapes.count(int(FxShape::Projectile)) == 1);  // anchored ranged from 30 m reach
+    CHECK(lion.hits > 0 && lion.shapes.empty());                                // melee draws nothing
+    CHECK(bird.swings >= 2);
+}
+
+TEST(monsters_special_attacks_can_be_dodged_by_moving_during_the_windup) {
+    // The aim, the ring and the cone are fixed when the wind-up starts: a target that steps away is missed.
+    CHECK_EQ(run_kind(0, 60, true).hits, 0);  // projectile flies along the locked line
+    CHECK_EQ(run_kind(2, 60, true).hits, 0);  // stomp ring
+    CHECK_EQ(run_kind(3, 60, true).hits, 0);  // breath cone
+    CHECK_EQ(run_kind(5, 60, true).hits, 0);  // melee swing
+    CHECK(run_kind(0, 60, true).swings >= 2);  // ... though it keeps trying
+}
+
+TEST(match_special_attack_effects_are_replicated_to_clients) {
+    GameServerConfig cfg;
+    cfg.monsters = arena_monsters("arena_monsters_hostile.json");  // the near chimaera breathes at the hero on its start
+    Rig rig({}, cfg);
+    GameClient& sp = rig.add(Faction::Sparta, "Leo");
+    std::set<int> shapes;
+    rig.run(1.0);
+    for (int i = 0; i < 400; ++i) {
+        rig.run(0.05);
+        for (const auto& f : sp.world().fx) {
+            CHECK_EQ(int(f.s.owner), 2);
+            shapes.insert(int(f.s.shape));
+        }
+    }
+    CHECK(shapes.count(int(FxShape::Cone)) == 1);
+}
+
+TEST(monsters_give_up_a_chase_that_lasts_too_long_and_ignore_the_target_for_a_while) {
+    auto host = arena_monsters();
+    CHECK(host->reset(7));
+    const auto w0 = host->state(0, 0);
+    const gorgo::wander::Point tp{w0.x_cm + 400, w0.y_cm};  // stands next to the wolf, which can never shake it off by leash
+    int run = 0, longest = 0, chases = 0;
+    bool was = false;
+    for (int t = 1; t <= 20 * 90; ++t) {
+        host->step(uint64_t(t), {{9, true, tp}});
+        const bool chasing = host->state(0, uint64_t(t)).mode == 1;
+        run = chasing ? run + 1 : 0;
+        longest = std::max(longest, run);
+        if (chasing && !was) ++chases;
+        was = chasing;
+    }
+    CHECK(longest <= MonsterHost::kMaxChaseTicks + 2);  // never longer than the cap
+    CHECK(longest > 20 * 5);                            // but it does hunt for a good while
+    CHECK(chases >= 2);                                 // and hunts again after the evade window
 }
 
 TEST(match_a_new_match_gets_a_new_monster_seed) {

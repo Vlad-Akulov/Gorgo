@@ -128,4 +128,4 @@ A map monster with a canonical `seed` string gets route seed `effective_route_se
 
 ## Server behaviour (aggro)
 
-`game/monsters.h` `MonsterHost::step` drives the aggro numbers above: `aggro_m`, `leash_m`, `tether_m`, `reaggro_m`, `melee_m` and the three speeds select patrol/chase/return as in `wander::Agent`; `attack.range_m/windup_s/cooldown_s/damage` set the strike cycle (see docs/network.md). Lair monsters use the same machine around their lair schedule. Anchored monsters (patrol 0) strike anything within `attack.range_m` of their position; `aggro_m` is only their zone radius for clients.
+`game/monsters.h` `MonsterHost::step` drives the aggro numbers above: `aggro_m`, `leash_m`, `tether_m`, `reaggro_m`, `melee_m` and the three speeds select patrol/chase/return as in `wander::Agent`; `attack.kind/range_m/windup_s/cooldown_s/damage` set the strike cycle and its shape (projectile, cone, ring, charge; see docs/network.md). Lair monsters use the same machine around their lair schedule. Anchored monsters (patrol 0) strike anything within `attack.range_m` of their position; `aggro_m` is only their zone radius for clients.
