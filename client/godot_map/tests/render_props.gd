@@ -1,9 +1,9 @@
 extends SceneTree
 ## Renders a top-down view to a PNG (needs a display or xvfb):
-## godot --path client/godot -s tests/render_map.gd -- <map.json> <out.png> [height_m]
+## godot --path client --script res://godot_map/tests/render_props.gd -- <map.json> <out.png> [height_m]
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
-	var repo := ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
+	var repo := ProjectSettings.globalize_path("res://").path_join("..").simplify_path()
 	var m := MapData.load_file(args[0])
 	var root := MapMesh.build_node(m)
 	var dir: String = args[0].get_base_dir()
