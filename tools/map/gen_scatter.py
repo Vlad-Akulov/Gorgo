@@ -28,8 +28,11 @@ Design
     20 m around labyrinth gates, and any tile flagged in an optional
     tile with overlay.bin value 1..4 (river/road/ford/cliff; 1 byte per tile,
     same layout as terrain.bin).
-  * kinds.json records sha256 of terrain/height/region/overlay (inputs_sha256);
-    --check fails as STALE if the map layers changed since generation.
+  * If the map dir has sites.json (tools/map/gen_sites.py; order: gen_crete, gen_water_roads, gen_sites,
+    gen_scatter) nothing is placed on a building plot (grown by 3 m) or on a cover object (its bounding
+    circle grown by 2 m), footprint radius included.
+  * kinds.json records sha256 of terrain/height/region/overlay and, if present, sites.json (inputs_sha256);
+    --check fails as STALE if any of them changed since generation.
 
 scatter.bin layout (little endian)
   header 28 bytes: char[4] "GSCT", u16 version(1), u16 n_kinds, u32 n_records,
@@ -58,6 +61,8 @@ SETTLE_EXCL_DM = 400      # 40 m around region centres
 GATE_EXCL_DM = 200
 MAX_RECORDS = 150_000
 INPUT_LAYERS = ("terrain", "height", "region", "overlay")
+SITE_PLOT_MARGIN_M = 3
+SITE_COVER_MARGIN_M = 2
 
 BEACH, PLAIN, FOREST, HILL, MOUNTAIN = 2, 3, 4, 5, 6
 
@@ -144,6 +149,32 @@ class MapData:
         self.blocked = (self.overlay >= 1) & (self.overlay <= 4)     # (H, W) per tile
         self.inputs_sha = {n: hashlib.sha256(open(os.path.join(mapdir, n + ".bin"), "rb").read()).hexdigest()
                            for n in INPUT_LAYERS}
+        self.sites = None          # plot rects (x0, y0, x1, y1 m) and cover circles (x, y, r m) from sites.json
+        sp = os.path.join(mapdir, "sites.json")
+        if os.path.exists(sp):
+            raw = open(sp, "rb").read()
+            self.inputs_sha["sites"] = hashlib.sha256(raw).hexdigest()
+            sj = json.loads(raw)
+            self.sites = ([(p["x"] - p["w"] // 2, p["y"] - p["w"] // 2, p["x"] + p["w"] // 2, p["y"] + p["w"] // 2)
+                           for p in sj["plots"]],
+                          [(c["x"], c["y"], math.hypot(c["w"], c["d"]) / 2) for c in sj["cover"]])
+        self._excl = {}
+
+    def site_mask(self, extra_dm):
+        """(h_m, w_m) bool raster, 1 m cells: True where a footprint of radius extra_dm would touch a plot or cover."""
+        if self.sites is None:
+            return None
+        if extra_dm not in self._excl:
+            ex = -(-extra_dm // 10)
+            mk = np.zeros((self.h_dm // 10, self.w_dm // 10), bool)
+            for x0, y0, x1, y1 in self.sites[0]:
+                m_ = SITE_PLOT_MARGIN_M + ex
+                mk[max(0, y0 - m_):y1 + m_, max(0, x0 - m_):x1 + m_] = True
+            for x, y, r in self.sites[1]:
+                m_ = int(r) + 1 + SITE_COVER_MARGIN_M + ex
+                mk[max(0, int(y) - m_):int(y) + m_ + 1, max(0, int(x) - m_):int(x) + m_ + 1] = True
+            self._excl[extra_dm] = mk
+        return self._excl[extra_dm]
 
 
 # --------------------------------------------------------------------------- generate
@@ -197,6 +228,9 @@ def generate(m):
             for (gx_, gy_) in m.gates:
                 ok &= (x - gx_) ** 2 + (y - gy_) ** 2 > (GATE_EXCL_DM + r) ** 2
             ok &= ~m.blocked[ty, tx]
+            sm = m.site_mask(r)
+            if sm is not None:
+                ok &= ~sm[np.minimum(y // 10, sm.shape[0] - 1), np.minimum(x // 10, sm.shape[1] - 1)]
             idx = np.nonzero(ok)[0]
             h4 = hash32(ii[idx], jj[idx], 600 + k)
             yaw = (h4 & np.uint64(255)).astype(np.int64)
@@ -300,7 +334,8 @@ def check(m, out):
     recs2, _ = generate(m)
     rep("deterministic (regen identical)", pack(m, recs2) == data)
     meta = json.load(open(os.path.join(out, "kinds.json")))
-    stale = [n for n in INPUT_LAYERS if meta.get("inputs_sha256", {}).get(n) != m.inputs_sha[n]]
+    stale = [n for n in m.inputs_sha if meta.get("inputs_sha256", {}).get(n) != m.inputs_sha[n]]
+    stale += [n for n in meta.get("inputs_sha256", {}) if n not in m.inputs_sha]
     rep("not stale (input layer sha256)", not stale, "stale layers: %s" % stale if stale else "")
     rep("records unique", len(set(recs)) == n)
     # overlap
@@ -356,6 +391,13 @@ def check(m, out):
     for (gx_, gy_) in m.gates:
         gv += int((((arr[:, 1] - gx_) ** 2 + (arr[:, 2] - gy_) ** 2) < GATE_EXCL_DM ** 2).sum())
     rep("none within 20 m of gates", gv == 0, "violations=%d" % gv)
+    if m.sites is not None:
+        sv = 0
+        for k, x, y, _a, _b in recs:
+            r = KINDS[k][3]
+            mk = m.site_mask(r)
+            sv += int(mk[min(y // 10, mk.shape[0] - 1), min(x // 10, mk.shape[1] - 1)])
+        rep("none on a plot or cover object", sv == 0, "violations=%d" % sv)
     rep("kinds.json hash matches", meta["scatter_sha256"] == hashlib.sha256(data).hexdigest()
         and meta["records"] == n)
     print("CHECK", "OK" if ok else "FAILED")
