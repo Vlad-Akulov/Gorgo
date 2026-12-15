@@ -52,3 +52,15 @@ var d := MapData.load_file(path); var sc := MapScatter.load_dir(map_dir)
 add_child(MapMesh.build_node(d)); add_child(PropsBuilder.new().build(d, "<repo>/assets", sc))
 godot --headless --path client/godot_map --script res://tests/run_props_tests.gd
 ```
+
+## Labyrinth
+
+`labyrinth/labyrinth_gen.gd` (`LabyrinthGen`) is an exact GDScript port of `world/labyrinth/labyrinth.cpp` (same hash and
+floor count as the C++ for the test vectors). `labyrinth/labyrinth_builder.gd` (`LabyrinthBuilder`) lays it out in 4 m cells
+from the `labyrinth_*` models as its own layer node under Knossos at y = -20 m
+(`LabyrinthBuilder.origin_from_map(map, map_json_dict)` gives the NW corner).
+
+```
+godot --headless --path client/godot_map --script res://tests/run_labyrinth_tests.gd
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a godot --path client/godot_map --rendering-driver opengl3 --script res://labyrinth/render_labyrinth.gd -- out.png [top|angle]
+```
