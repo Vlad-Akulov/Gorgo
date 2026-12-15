@@ -108,6 +108,7 @@ func setup(p_map_name: String = "") -> void:
 			"Press B to build a tooth field, then 1 / 2 / 3 to sow Runners, Shieldwalls and Brutes from it.",
 			"Hold the mines for income, and corner the lone Spartan: killing the hero and its Standards is how you win.",
 		])
+		intro_banner.top_y = 190.0
 		add_child(intro_banner)
 	if _oa.has("help"):
 		help_overlay.open.call_deferred()

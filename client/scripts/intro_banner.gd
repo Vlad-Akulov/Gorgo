@@ -6,6 +6,7 @@ extends CanvasLayer
 var title := ""
 var lines: Array = []
 var duration := 20.0
+var top_y := 140.0
 var _t := 0.0
 var _box: PanelContainer
 
@@ -28,7 +29,7 @@ func _ready() -> void:
 	_box.add_theme_stylebox_override("panel", sb)
 	_box.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_box.position.y = 140
+	_box.position.y = top_y
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_box)
 	var col := VBoxContainer.new()

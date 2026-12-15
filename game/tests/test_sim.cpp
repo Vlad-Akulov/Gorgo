@@ -421,3 +421,148 @@ TEST(sim_a_move_order_into_a_wall_ends_at_the_nearest_ground) {
     CHECK(s.units().at(id).order == Unit::Order::Idle);
     CHECK(distance(s.units().at(id).pos, wall) < 12.0f);
 }
+
+// ---- balance round 5: the hero outruns everything, shields have counterplay ----------------------------
+
+namespace {
+// A wide open field: 200 x 16 tiles of 4 m (800 m x 64 m), Spartan start at the west end.
+std::shared_ptr<const GameMap> open_field() {
+    std::string terrain, regions;
+    for (int y = 0; y < 16; ++y) {
+        terrain += std::string(200, 'G') + (y < 15 ? "\n" : "");
+        regions += std::string(200, 'w') + (y < 15 ? "\n" : "");
+    }
+    auto rows = [](const std::string& s) {
+        std::string out = "[";
+        size_t from = 0;
+        bool first = true;
+        while (from <= s.size()) {
+            size_t to = s.find('\n', from);
+            if (to == std::string::npos) to = s.size();
+            out += (first ? "\"" : ",\"") + s.substr(from, to - from) + "\"";
+            first = false;
+            from = to + 1;
+        }
+        return out + "]";
+    };
+    const std::string json = R"({"format":1,"name":"open_field","seed":1,"tile_size_m":4,"width":200,"height":16,"terrain":)" + rows(terrain) +
+                             R"(,"legend":{"G":{"name":"grass","walkable":true,"cover":0}},"regions":)" + rows(regions) +
+                             R"(,"region_info":{"w":{"name":"Field","kind":"wilds"}},"starts":{"sparta":[4,8],"thebes":[195,8]},"features":[]})";
+    std::string err;
+    auto m = GameMap::parse_text(json, &err);
+    if (!m) gorgo::test::fail(__FILE__, __LINE__, "cannot build the open field: " + err);
+    return std::make_shared<const GameMap>(std::move(*m));
+}
+}  // namespace
+
+TEST(sim_the_hero_is_faster_than_every_unit_kind) {
+    HeroBody body;
+    body.pos = {10, 32};
+    HeroInput in;
+    in.move_y = 127;
+    const auto map = open_field();
+    float travelled = 0;
+    for (int i = 0; i < 60; ++i) {
+        const Vec2 before = body.pos;
+        hero_step(*map, body, in, 1.0f / 60.0f);
+        travelled += distance(before, body.pos);
+    }
+    for (UnitKind k : {UnitKind::Runner, UnitKind::Shieldwall, UnitKind::Brute}) CHECK(travelled > stats_of(k).speed * 1.1f);
+}
+
+TEST(sim_a_hero_walking_away_cannot_be_caught_by_any_single_unit) {
+    for (UnitKind kind : {UnitKind::Runner, UnitKind::Shieldwall, UnitKind::Brute}) {
+        Sim s(open_field());
+        const uint8_t sp = s.add_player(Faction::Sparta, "s", false);
+        const uint8_t th = s.add_player(Faction::Thebes, "t", false);
+        s.begin_match();
+        const Hero& hero = s.heroes().begin()->second;
+        // a unit right behind the hero, which starts running along +x (yaw 0) at the same moment
+        const uint32_t id = s.spawn_unit_for_tests(th, kind, hero.pos - Vec2{2.5f, 0});
+        HeroInput in;
+        in.move_y = 127;
+        float start_gap = -1, end_gap = 0;
+        for (int t = 0; t < 10 * 60; ++t) {
+            in.seq = uint32_t(t + 1);
+            s.set_hero_input(sp, in);
+            s.tick();
+            auto u = s.units().find(id);
+            CHECK(u != s.units().end());
+            const float gap = distance(u->second.pos, s.heroes().begin()->second.pos);
+            if (start_gap < 0) start_gap = gap;
+            end_gap = gap;
+            CHECK_EQ(s.heroes().begin()->second.hp, 100);  // never even touched
+        }
+        CHECK(end_gap > start_gap + 1.0f);  // the gap only grew
+        CHECK_EQ(int(s.heroes().begin()->second.alive), 1);
+    }
+}
+
+TEST(sim_a_lone_shieldwall_is_killable_but_not_trivial) {
+    auto kill_time = [](const char* style) {
+        Sim s(open_field());
+        const uint8_t sp = s.add_player(Faction::Sparta, "s", false);
+        const uint8_t th = s.add_player(Faction::Thebes, "t", false);
+        s.begin_match();
+        const Hero& hero = s.heroes().begin()->second;
+        const uint32_t id = s.spawn_unit_for_tests(th, UnitKind::Shieldwall, hero.pos + Vec2{14, 0});
+        // the shieldwall faces the hero (shield toward the javelin) and stays put
+        Unit& u = const_cast<Unit&>(s.units().at(id));
+        u.heading = 3.14159265f;
+        u.order = Unit::Order::Idle;
+        double t = 0;
+        const std::string mode = style;
+        HeroInput in;
+        in.yaw = 0;
+        for (int i = 0; i < 40 * 60 && s.units().count(id); ++i, t += 1.0 / 60.0) {
+            Unit* up = const_cast<Unit*>(&s.units().at(id));
+            up->order = Unit::Order::Idle;  // a lone, unmoving target
+            up->heading = (mode == "back") ? 0.0f : 3.14159265f;
+            in.buttons = kBtnFire;
+            if (mode == "bash" && up->shield_broken <= 0 && s.heroes().begin()->second.bash_cd <= 0 && distance(up->pos, s.heroes().begin()->second.pos) < 3.5f)
+                in.buttons |= kBtnBash;
+            s.set_hero_input(sp, in);
+            s.tick();
+        }
+        return s.units().count(id) ? 99.0 : t;
+    };
+    const double front = kill_time("front");
+    const double back = kill_time("back");
+    std::printf("      lone shieldwall: front-on javelins %.1f s, from behind %.1f s\n", front, back);
+    CHECK(front < 20.0);  // killable by one hero
+    CHECK(front > 4.0);   // not trivial
+    CHECK(back < front * 0.6);  // flanking pays
+}
+
+TEST(sim_a_bash_breaks_the_shield_for_a_few_seconds) {
+    Sim s(open_field());
+    const uint8_t sp = s.add_player(Faction::Sparta, "s", false);
+    const uint8_t th = s.add_player(Faction::Thebes, "t", false);
+    s.begin_match();
+    const Hero& hero = s.heroes().begin()->second;
+    const uint32_t id = s.spawn_unit_for_tests(th, UnitKind::Shieldwall, hero.pos + Vec2{2.5f, 0});
+    Unit& u = const_cast<Unit&>(s.units().at(id));
+    u.heading = 3.14159265f;
+    u.order = Unit::Order::Idle;
+    HeroInput in;
+    in.buttons = kBtnBash;
+    s.set_hero_input(sp, in);
+    run(s, 0.6);
+    CHECK(s.units().at(id).shield_broken > 0);
+    // while the shield is down a javelin does full damage
+    Unit& u2 = const_cast<Unit&>(s.units().at(id));
+    u2.order = Unit::Order::Idle;
+    u2.pos = hero.pos + Vec2{10, 0};
+    u2.heading = 3.14159265f;
+    const int hp_before = u2.hp;
+    in.buttons = kBtnFire;
+    s.set_hero_input(sp, in);
+    run(s, 0.1);
+    const int taken = hp_before - s.units().at(id).hp;
+    CHECK(taken >= 33);
+    // ... and the shield comes back
+    in.buttons = 0;
+    s.set_hero_input(sp, in);
+    run(s, 4.0);
+    CHECK(s.units().at(id).shield_broken <= 0);
+}

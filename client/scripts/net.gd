@@ -327,7 +327,7 @@ class FakeWorld:
 		var wish := fwd * (my / 127.0) + right * (mx / 127.0)
 		if wish.length() > 1.0:
 			wish = wish.normalized()
-		hero += wish * 9.0 * dt
+		hero += wish * 12.0 * dt
 		hero = hero.clamp(Vector2(2, 2), Vector2(250, 250))
 		if z <= 0.0 and (buttons & 2) and not (prev_buttons & 2):
 			vz = 7.5

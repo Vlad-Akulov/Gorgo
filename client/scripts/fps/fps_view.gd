@@ -170,7 +170,7 @@ func _animate_viewmodel(dt: float) -> void:
 	_vm_speed = lerpf(_vm_speed, spd, 1.0 - exp(-dt * 10.0))
 	_vm_airborne = air
 	_vm_bob += dt * (6.0 + _vm_speed * 0.6) * (1.0 if not air else 0.0)
-	var walk := clampf(_vm_speed / 9.0, 0.0, 1.0) * (0.0 if air else 1.0)
+	var walk := clampf(_vm_speed / 12.0, 0.0, 1.0) * (0.0 if air else 1.0)
 
 	# turn sway: the arms lag a little behind the view and settle
 	var dyaw := wrapf(_yaw - _vm_prev_yaw, -PI, PI)
