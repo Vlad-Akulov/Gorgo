@@ -7,11 +7,11 @@ extends Node3D
 ##   --sites  --nooverlay  --season=N  --cam=x,y,dist[,yaw,pitch]  (look at world point x,y metres from dist metres; angles in radians)
 
 const MAPS := {
-	KEY_1: "../../maps/proto0.json",
-	KEY_2: "../../maps/crete_proto/map.json",
-	KEY_3: "../../maps/troy_proto/map.json",
-	KEY_4: "../../maps/arcadia_proto/map.json",
-	KEY_5: "../../maps/archipelago_proto/map.json",
+	KEY_1: "../maps/proto0.json",
+	KEY_2: "../maps/crete_proto/map.json",
+	KEY_3: "../maps/troy_proto/map.json",
+	KEY_4: "../maps/arcadia_proto/map.json",
+	KEY_5: "../maps/archipelago_proto/map.json",
 }
 const MAP_ORDER := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5]
 

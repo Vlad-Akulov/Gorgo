@@ -1,5 +1,5 @@
 extends SceneTree
-## godot --headless --path client/godot_map --script res://tests/run_archipelago_tests.gd
+## godot --headless --path client --script res://godot_map/tests/run_archipelago_tests.gd
 var failures := 0
 
 
@@ -10,7 +10,7 @@ func check(c: bool, msg: String) -> void:
 
 
 func _initialize() -> void:
-	var repo := ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
+	var repo := ProjectSettings.globalize_path("res://").path_join("..").simplify_path()
 	var assets := repo.path_join("assets")
 	var path := repo.path_join("maps/archipelago_proto/map.json")
 	var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))

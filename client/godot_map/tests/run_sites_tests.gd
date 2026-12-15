@@ -1,5 +1,5 @@
 extends SceneTree
-## godot --headless --path client/godot_map --script res://tests/run_sites_tests.gd
+## godot --headless --path client --script res://godot_map/tests/run_sites_tests.gd
 var failures := 0
 
 
@@ -20,7 +20,7 @@ func _copy(src: String, dst: String) -> void:
 
 
 func _initialize() -> void:
-	var repo := ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
+	var repo := ProjectSettings.globalize_path("res://").path_join("..").simplify_path()
 	var assets := repo.path_join("assets")
 	for m in ["crete_proto", "troy_proto", "arcadia_proto"]:
 		var dir := repo.path_join("maps/" + m)
