@@ -162,6 +162,7 @@ struct Unit {
     bool resume_attack_move = false;  // go back to the AttackMove in `goal` when the target is gone
     float cooldown = 0;
     float hurt = 0;
+    float shield_broken = 0;   // shieldwall: seconds left with the shield knocked aside by a bash
     bool moving = false;
 };
 

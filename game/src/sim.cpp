@@ -10,7 +10,7 @@ namespace {
 constexpr float kPi = 3.14159265358979f;
 constexpr float kHeroRadius = 0.5f;
 constexpr int kHeroHp = 100;
-constexpr float kHeroSpeed = 9.0f;
+constexpr float kHeroSpeed = 12.0f;  // strictly faster than every unit (fastest is the runner at 10.5): a lone hero can always walk away
 constexpr float kJumpSpeed = 7.5f;
 constexpr float kGravity = 22.0f;
 constexpr float kRespawnSeconds = 5.0f;
@@ -21,6 +21,12 @@ constexpr float kBashTime = 0.18f;
 constexpr float kBashSpeed = 22.0f;
 constexpr float kBashReach = 3.0f;
 constexpr int kBashDamage = 40;
+// Shieldwall counterplay: the shield stops 45% of a javelin from the front, a bash breaks it for a while
+// (full damage and slowed), and a hit in the back does double.
+constexpr int kShieldFrontPercent = 55;
+constexpr float kShieldBreakTime = 3.0f;
+constexpr float kBrokenSpeedFactor = 0.5f;
+constexpr int kShieldBackMultiplier = 2;
 constexpr float kBashKnockback = 3.0f;
 constexpr float kPlantPeriod = 8.0f;
 constexpr float kStandardSpacing = 20.0f;
@@ -446,7 +452,15 @@ void Sim::fire_javelin(Hero& h) {
         Unit& u = units_[best.id];
         int dmg = kJavelinDamage;
         const float facing = dot(dir, direction_of(u.heading));
-        if (u.kind == UnitKind::Shieldwall && facing < -0.5f) dmg = std::max(1, dmg * 2 / 5);  // a shield stops most of it
+        if (u.kind == UnitKind::Shieldwall) {
+            if (u.shield_broken > 0) {
+                // shield is down: full damage
+            } else if (facing < -0.5f) {
+                dmg = std::max(1, dmg * kShieldFrontPercent / 100);  // a shield stops part of it
+            } else if (facing > 0.5f) {
+                dmg *= kShieldBackMultiplier;                         // the back is open
+            }
+        }
         if (u.kind == UnitKind::Brute && facing > 0.5f) dmg *= 3;                          // the back is soft
         damage_unit(u, dmg, h.owner);
     } else {
@@ -464,6 +478,7 @@ void Sim::bash_hit(Hero& h) {
         if (d > kBashReach + stats_of(u.kind).radius || dot(normalized(v), dir) < 0.35f) continue;
         u.pos = map_->move_and_slide(u.pos, dir * kBashKnockback, stats_of(u.kind).radius);
         u.path.clear();
+        if (u.kind == UnitKind::Shieldwall) u.shield_broken = kShieldBreakTime;  // rammed: the shield is knocked aside
         damage_unit(u, kBashDamage, h.owner);  // a shield does not help against being rammed
     }
 }
@@ -631,6 +646,7 @@ void Sim::tick_unit(Unit& u, float dt) {
     const UnitStats& s = stats_of(u.kind);
     u.cooldown = std::max(0.0f, u.cooldown - dt);
     u.hurt = std::max(0.0f, u.hurt - dt);
+    u.shield_broken = std::max(0.0f, u.shield_broken - dt);
     u.repath_in -= dt;
     u.moving = false;
 
@@ -665,7 +681,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                     return;
                 }
             }
-            follow_path(u, s.speed, dt);
+            follow_path(u, s.speed * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f), dt);
             // Progress is judged on net displacement over short windows: a unit shoving into a crowd moves
             // every tick and is pushed back every tick, so per-tick movement would look like progress.
             u.stall_clock += dt;
@@ -716,7 +732,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                 u.path_index = 0;
                 u.repath_in = 0.4f;
             }
-            follow_path(u, s.speed, dt);
+            follow_path(u, s.speed * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f), dt);
             return;
         }
     }

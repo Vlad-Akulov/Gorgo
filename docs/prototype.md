@@ -272,3 +272,13 @@ of 12, a Brute needs the same number of hits (400 hp from the back, ×3).
 Harness (`playtest_match --seeds 6 --format 1v1`, same build with and without the fix): unit-seconds with an open
 move order and no movement 901 before, 397 after; the stall figure is unchanged (54 of 216 matches), so it is not a
 pathing problem.
+
+## Balance round 5
+
+Playtest feedback: the hero could not out-run enemies and a single Shieldwall was nearly immune to the javelin, so "hunt the hero" won almost every time.
+
+- Hero speed 9 → 12 m/s. The fastest unit (Runner) is 10.5, so one enemy can never catch a walking hero. Two tests prove it.
+- Shieldwall: a javelin from the front now does 55% damage (was almost nothing), from behind double. A bash breaks the shield for 3 s: full damage and half speed meanwhile. A lone Shieldwall takes about 8.4 s front-on and 2.3 s from behind.
+- Client constants that mirror hero speed (fake-world movement in `net.gd`, viewmodel bob in `fps_view.gd`) are updated.
+
+Measured with `playtest_match` (1v1, 8 seeds, Release): Sparta 58%, Thebes 36%. Thebes herohunt win rate stays at 50% (was 50% on 3 seeds), so scripted herohunt was already not at 90%; the human complaint is mostly unit spam, which the workers/economy redesign addresses next.

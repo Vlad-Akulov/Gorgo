@@ -21,6 +21,9 @@ func _ready() -> void:
 	elif args.has("script-pop"):
 		set_process(false)
 		_pop_live.call_deferred()
+	elif args.has("script-newbie"):
+		set_process(false)
+		_newbie.call_deferred()
 
 func _now() -> float:
 	return Time.get_ticks_msec() / 1000.0 - t0
@@ -429,4 +432,28 @@ func _pop_live() -> void:
 	print("POP buttons re-enabled after units died/finished: ", freed, " pop ", view.me().get("pop"), "/", view.me().get("pop_cap"))
 	await _shot("5_after")
 	print("POP SUMMARY clicks=%d mismatches=%d saw_disabled=%s refusal_seen=%s" % [tracked, mismatches, seen_disabled, results.has("population_cap")])
+	get_tree().quit()
+
+
+# Run with: -- --view=rts --faction=2 --script-newbie --shot-prefix=PATH --listen-port=N --bridge-port=M
+# What a first-time player sees and can do, against a real server: no knowledge of the UI, just the
+# first things anyone tries (look around, click the sow buttons, press the number keys).
+func _newbie() -> void:
+	_toast_logger()
+	if not await _until(func(): return not view.me().is_empty(), 60.0):
+		print("NEWBIE FAIL: no world from the server")
+		get_tree().quit()
+		return
+	await get_tree().create_timer(2.0).timeout
+	print("NEWBIE start: bronze ", view.me().get("bronze"), " fields ", view.own_fields().size(), " units ", view.ents.values().filter(func(e): return e.group == "unit").size(), " field panel visible ", view.hud.field_label.visible)
+	await _shot("1_first_look")
+	for kind in [1, 2, 3]:
+		var b: Button = view.hud.sow_buttons[kind]
+		print("NEWBIE button ", kind, " disabled=", b.disabled, " tooltip='", b.tooltip_text, "'")
+	_click(view.hud.sow_buttons[1].get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
+	await get_tree().create_timer(1.5).timeout
+	await _shot("2_clicked_runner")
+	_click(view.hud.sow_buttons[3].get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
+	await get_tree().create_timer(1.5).timeout
+	await _shot("3_clicked_brute")
 	get_tree().quit()

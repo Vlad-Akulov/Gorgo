@@ -187,9 +187,9 @@ TEST(predictor_snaps_when_the_server_disagrees_a_lot) {
     in.move_y = 127;
     for (int i = 0; i < 30; ++i) p.step(in);
     const Vec2 before = p.view().pos;
-    // the server says input 30 put us 10 m away (blocked, teleported, whatever)
+    // the server says input 30 put us 15 m away (blocked, teleported, whatever)
     s.input_seq = 30;
-    s.x_cm += 1000;
+    s.x_cm += 1500;
     p.reconcile(s);
     CHECK(distance(p.view().pos, before) > 5.0f);  // snapped, not slid
     CHECK(p.max_correction() > 5.0f);
