@@ -375,7 +375,7 @@ struct MatchSpec {
 
 struct Counters {
     uint64_t fire = 0, hits = 0, kills_by_kind[4] = {}, tooth_fields_killed = 0, standards_planted = 0, standards_lost = 0, hero_deaths = 0,
-             hero_respawns = 0, sown_by_kind[4] = {}, shield_blocks = 0, brute_back_hits = 0, bash_hits = 0, hero_hits_taken = 0;
+             hero_respawns = 0, sown_by_kind[4] = {}, shield_blocks = 0, brute_back_hits = 0, bash_hits = 0, hero_hits_taken = 0, mine_changes = 0;
     uint64_t cmd_result[6] = {};
     bool kleos_goal_end = false, timeout_end = false, over = false;
     double first_blood = -1, duration = 0;
@@ -421,6 +421,8 @@ Counters play(const std::shared_ptr<const GameMap>& map, const MatchSpec& spec) 
     sim.begin_match();
 
     std::unordered_map<uint32_t, UnitKind> kind_of;
+    std::unordered_map<int, int> runner_hits;
+    std::vector<int> shield_hits, brute_hits;
     int last_kleos_s = 0, last_kleos_t = 0;
     float last_seconds = sim.seconds_left();
     uint8_t last_phase = sim.phase();
@@ -444,10 +446,13 @@ Counters play(const std::shared_ptr<const GameMap>& map, const MatchSpec& spec) 
                 case Event::Type::Hit: {
                     ++c.hits;
                     combat = true;
+                    // Javelin damage is balance data, so it is learned rather than hard-coded: it is the
+                    // value most often seen on Runners (nothing modifies it there). Shield and back hits
+                    // are the Shieldwall hits below it and the Brute hits above twice it (see Sim::fire_javelin).
                     if (auto k = kind_of.find(e.a); k != kind_of.end()) {
-                        if (k->second == UnitKind::Shieldwall && e.value == 12) ++c.shield_blocks;  // 50 / 4 (see Sim::fire_javelin)
-                        if (k->second == UnitKind::Brute && e.value == 150) ++c.brute_back_hits;
-                        if (e.value == 40) ++c.bash_hits;
+                        if (k->second == UnitKind::Runner) ++runner_hits[e.value];
+                        else if (k->second == UnitKind::Shieldwall) shield_hits.push_back(e.value);
+                        else if (k->second == UnitKind::Brute) brute_hits.push_back(e.value);
                     }
                     if (sim.heroes().count(e.a)) ++c.hero_hits_taken;
                     break;
@@ -467,6 +472,7 @@ Counters play(const std::shared_ptr<const GameMap>& map, const MatchSpec& spec) 
                     kind_of[e.a] = UnitKind(e.value);
                     break;
                 case Event::Type::MatchOver: break;
+                case Event::Type::MineChanged: ++c.mine_changes; break;
             }
         }
         since_combat = combat ? 0 : since_combat + sim.dt();
@@ -530,6 +536,16 @@ Counters play(const std::shared_ptr<const GameMap>& map, const MatchSpec& spec) 
         if (e.type == Event::Type::MatchOver) c.over = true;
     if (sim.phase() == kPhaseOver) c.over = true;
 
+    {
+        int base = 0, best = 0;
+        for (const auto& [v, n] : runner_hits)
+            if (n > best) best = n, base = v;
+        if (base > 0) {
+            for (int v : shield_hits) c.shield_blocks += v < base;
+            for (int v : brute_hits) c.brute_back_hits += v >= 2 * base;
+            for (int v : shield_hits) c.bash_hits += v == 40;  // Sim::bash damage; shown on Shieldwalls as it ignores shields
+        }
+    }
     c.duration = double(sim.tick_count()) * sim.dt();
     c.kleos_s = sim.kleos(Faction::Sparta), c.kleos_t = sim.kleos(Faction::Thebes);
     c.winner = sim.winner();
@@ -710,7 +726,7 @@ int main(int argc, char** argv) {
         sum.fire += c.fire, sum.hits += c.hits, sum.tooth_fields_killed += c.tooth_fields_killed, sum.standards_planted += c.standards_planted;
         sum.standards_lost += c.standards_lost, sum.hero_deaths += c.hero_deaths, sum.hero_respawns += c.hero_respawns;
         sum.shield_blocks += c.shield_blocks, sum.brute_back_hits += c.brute_back_hits, sum.bash_hits += c.bash_hits;
-        sum.hero_hits_taken += c.hero_hits_taken;
+        sum.hero_hits_taken += c.hero_hits_taken, sum.mine_changes += c.mine_changes;
         for (int k = 1; k <= 3; ++k) sum.kills_by_kind[k] += c.kills_by_kind[k], sum.sown_by_kind[k] += c.sown_by_kind[k];
         sum.over |= c.over;
         // Stalls only count when both sides are actually trying (idle and chaos never engage).
@@ -779,6 +795,7 @@ int main(int argc, char** argv) {
         {"brute hit in the back (x3)", sum.brute_back_hits},
         {"shield bash landed", sum.bash_hits},
         {"hero took damage", sum.hero_hits_taken},
+        {"mine changed hands", sum.mine_changes},
         {"Sparta won", uint64_t(all.sparta_wins)},
         {"Thebes won", uint64_t(all.thebes_wins)},
         {"draw", uint64_t(all.draws)},

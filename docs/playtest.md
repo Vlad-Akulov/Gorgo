@@ -81,3 +81,26 @@ Pocket:
    swarm 100%, cover-hug 91%. The per-target damage cap absorbs 48% of Argo
    hits (focus fire and overwatch against a stationary target are mostly
    wasted).
+
+## Re-run after PR 35 (economy, contested mines) and real pocket damage
+
+Prototype 0, same bots (3 seeds, 216 matches):
+
+| | before | after |
+|---|---|---|
+| Sparta / Thebes wins | 68% / 26% | 49% / 45% |
+| Strategies that never lose | baseline, turtle, kite | none (kite 81%, baseline 77%, turtle 73%) |
+| Thebes `herohunt` | 31% | 98% overall, 0% to 17% loss only against baseline Sparta |
+| Peak Theban units alive | 444 | 730 |
+| 90 s stalls (both sides trying) | 30% | 24% |
+
+Mines now change hands (80 events in a 1v1 sweep). The balance moved from a
+hero blowout to a Theban horde that wins by hunting the hero; unit count is
+still extreme, so Bronze or sow caps are still worth a look. The harness now
+learns javelin damage from the data instead of assuming 50.
+
+Pocket, with intruders hitting for 30 (guess: 11-tick cooldown, 100 hp, 5 s
+respawn) and dying to the Argo's reported hits: sprint, cover-hug and swarm
+still wipe the Argo in 97-100% of games, and the Argo kills about 0.2
+intruders per game except against a stationary target. Added a `loiter`
+intruder (unarmed, contests the objective) so the hold reset stays covered.
