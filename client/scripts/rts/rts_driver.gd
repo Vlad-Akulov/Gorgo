@@ -100,8 +100,49 @@ func _process(_dt: float) -> void:
 			if t > 2.0:
 				step = 7
 				await _shot("5_closeup")
+				await _build_demo()
 				view.zoom = 130.0
 				view.focus_on(Vector2(view.map_size.x * 0.5, view.map_size.y * 0.3))
 				await get_tree().create_timer(2.0).timeout
 				await _shot("6_fog_zoomed_out")
 				get_tree().quit()
+
+func _mouse_to(pos: Vector2) -> void:
+	var mv := InputEventMouseMotion.new()
+	mv.position = pos
+	mv.global_position = pos
+	Input.parse_input_event(mv)
+
+## Economy UI: place a new tooth field with the real input path (B, move, click) and watch it rise.
+func _build_demo() -> void:
+	var fields: Array = view.own_fields()
+	if fields.is_empty():
+		return
+	var base: Vector3 = view.ents[fields[0]].target
+	view.focus_on(Vector2(base.x, base.z + 10.0))
+	view.zoom = 40.0
+	await get_tree().create_timer(1.0).timeout
+	var sz := get_viewport().get_visible_rect().size
+	var key := InputEventKey.new()
+	key.keycode = KEY_B
+	key.pressed = true
+	Input.parse_input_event(key)
+	await get_tree().create_timer(0.3).timeout
+	_mouse_to(Vector2(sz.x * 0.62, sz.y * 0.42))
+	await get_tree().create_timer(1.2).timeout
+	print("build valid ", view.build_valid, " mode ", view.build_mode)
+	await _shot("7_build_placing")
+	_click(Vector2(sz.x * 0.62, sz.y * 0.42), MOUSE_BUTTON_LEFT)
+	await get_tree().create_timer(4.0).timeout
+	await _shot("8_field_rising")
+	# also place somewhere too far: must be refused as invalid (red ghost)
+	key.pressed = true
+	Input.parse_input_event(key)
+	await get_tree().create_timer(0.3).timeout
+	view.zoom = 110.0
+	await get_tree().create_timer(0.5).timeout
+	_mouse_to(Vector2(sz.x * 0.95, sz.y * 0.15))
+	await get_tree().create_timer(1.2).timeout
+	print("far build valid ", view.build_valid)
+	await _shot("9_build_too_far")
+	view.cancel_build()

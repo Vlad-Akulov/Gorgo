@@ -29,13 +29,21 @@ constexpr int kStandardHp = 400;
 constexpr float kStandardRadius = 1.0f;
 constexpr int kToothFieldHp = 500;
 constexpr float kToothFieldRadius = 2.0f;
-constexpr size_t kSowQueueMax = 5;
+constexpr size_t kSowQueueMax = 4;
 constexpr size_t kMaxPlayers = 8;
 constexpr float kAggroIdle = 30.0f;
 constexpr float kAggroAttackMove = 20.0f;
 constexpr float kLeash = 60.0f;
-constexpr float kBaseBronzePerSecond = 4.0f;
-constexpr float kBronzePerMine = 2.0f;
+constexpr float kBaseBronzePerSecond = 3.0f;
+constexpr float kBronzePerMine = 1.5f;
+constexpr float kMineRadius = 8.0f;        // who is "at" a mine
+constexpr float kMineClaimTime = 6.0f;     // Thebans alone at a mine that is nobody's
+constexpr float kMineRaidTime = 4.0f;      // the hero alone at a Theban mine
+constexpr int kKleosMineRaid = 3;
+constexpr int kFieldCost = 90;
+constexpr float kFieldBuildTime = 10.0f;
+constexpr size_t kMaxFields = 4;           // tooth fields per Theban player, the two starting ones included
+constexpr float kFieldReach = 30.0f;       // a new field goes up within this of something already theirs
 constexpr int kKleosHeroKill = 60;
 constexpr int kKleosStandardKill = 25;
 constexpr int kKleosToothFieldKill = 15;
@@ -99,6 +107,7 @@ Sim::Sim(std::shared_ptr<const GameMap> map, const SimConfig& config) : map_(std
         n.id = new_id();
         n.pos = map_->tile_center(f->tx, f->ty);
         n.side = distance(n.pos, thebes) <= distance(n.pos, sparta) ? Faction::Thebes : Faction::Sparta;
+        n.owner = n.side == Faction::Thebes ? Faction::Thebes : Faction::None;
         nodes_[n.id] = n;
     }
 }
@@ -201,12 +210,40 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         if (it == buildings_.end() || it->second.kind != BuildingKind::ToothField) return CommandResult::Invalid;
         Building& field = it->second;
         if (field.owner != player_index) return CommandResult::NotAllowed;
+        if (field.build_left > 0) return CommandResult::Invalid;  // still being raised
         if (c.kind < UnitKind::Runner || c.kind > UnitKind::Brute) return CommandResult::Invalid;
         if (field.queue.size() >= kSowQueueMax) return CommandResult::QueueFull;
         const UnitStats& s = stats_of(c.kind);
         if (p.bronze < s.cost) return CommandResult::CannotAfford;
         p.bronze -= s.cost;
         field.queue.push_back(c.kind);
+        return CommandResult::Ok;
+    }
+
+    if (c.type == Command::Type::Build) {
+        if (!std::isfinite(c.target.x) || !std::isfinite(c.target.y) || !map_->walkable(c.target)) return CommandResult::Invalid;
+        size_t fields = 0;
+        bool near_own = false;
+        for (const auto& [id, b] : buildings_) {
+            if (b.kind != BuildingKind::ToothField || b.owner != player_index || b.hp <= 0) continue;
+            ++fields;
+            near_own |= distance(b.pos, c.target) <= kFieldReach;
+        }
+        for (const auto& [id, u] : units_) near_own |= u.owner == player_index && u.hp > 0 && distance(u.pos, c.target) <= kFieldReach;
+        if (fields >= kMaxFields || !near_own) return CommandResult::Invalid;
+        for (const auto& [id, b] : buildings_)
+            if (b.hp > 0 && distance(b.pos, c.target) < 2.0f * kToothFieldRadius + 1.0f) return CommandResult::Invalid;  // not on top of something
+        if (p.bronze < kFieldCost) return CommandResult::CannotAfford;
+        p.bronze -= kFieldCost;
+        Building b;
+        b.id = new_id();
+        b.kind = BuildingKind::ToothField;
+        b.faction = Faction::Thebes;
+        b.owner = player_index;
+        b.pos = c.target;
+        b.hp = kToothFieldHp;
+        b.build_left = kFieldBuildTime;
+        buildings_[b.id] = b;
         return CommandResult::Ok;
     }
 
@@ -244,6 +281,7 @@ void Sim::tick() {
     for (auto& [id, h] : heroes_) tick_hero(h, dt);
     tick_units(dt);
     tick_buildings(dt);
+    tick_mines(dt);
     tick_economy(dt);
     tick_match(dt);
 
@@ -579,6 +617,10 @@ void Sim::tick_buildings(float dt) {
             }
             continue;
         }
+        if (b.build_left > 0) {
+            b.build_left -= dt;
+            continue;
+        }
         if (b.queue.empty()) {
             b.sow_left = 0;
             continue;
@@ -604,12 +646,40 @@ void Sim::tick_buildings(float dt) {
     }
 }
 
-void Sim::tick_economy(float dt) {
+float Sim::bronze_income() const {
     float mines = 0;
     for (const auto& [id, n] : nodes_)
-        if (n.side == Faction::Thebes) mines += 1;
+        if (n.owner == Faction::Thebes) mines += 1;
+    return kBaseBronzePerSecond + kBronzePerMine * mines;
+}
+
+void Sim::tick_economy(float dt) {
+    const float income = bronze_income();
     for (Player& p : players_)
-        if (p.faction == Faction::Thebes) p.bronze += double((kBaseBronzePerSecond + kBronzePerMine * mines) * dt);
+        if (p.faction == Faction::Thebes) p.bronze += double(income * dt);
+}
+
+// A mine belongs to the Thebans while nobody has taken it. Theban units standing at a mine that is
+// nobody's, with no hero there, claim it; the hero standing alone at a Theban mine raids it (the
+// Thebans lose the income and Sparta earns Kleos). If both are there, nothing changes hands.
+void Sim::tick_mines(float dt) {
+    for (auto& [id, n] : nodes_) {
+        bool theban = false, hero = false;
+        for (const auto& [uid, u] : units_) theban |= u.hp > 0 && distance(u.pos, n.pos) <= kMineRadius;
+        for (const auto& [hid, h] : heroes_) hero |= h.alive && distance(h.pos, n.pos) <= kMineRadius;
+        const bool claiming = theban && !hero && n.owner != Faction::Thebes;
+        const bool raiding = hero && !theban && n.owner == Faction::Thebes;
+        if (!claiming && !raiding) {
+            n.capture = std::max(0.0f, n.capture - 0.5f * dt);
+            continue;
+        }
+        n.capture += dt;
+        if (n.capture < (claiming ? kMineClaimTime : kMineRaidTime)) continue;
+        n.capture = 0;
+        n.owner = claiming ? Faction::Thebes : Faction::None;
+        if (raiding) add_kleos(Faction::Sparta, kKleosMineRaid);
+        emit({Event::Type::MineChanged, n.id, uint32_t(n.owner), n.pos, {}, 0});
+    }
 }
 
 void Sim::tick_match(float dt) {
