@@ -6,10 +6,6 @@
 
 namespace gorgo::game {
 
-namespace {
-constexpr float kPi = 3.14159265f;
-}
-
 void Sim::init_objectives() {
     const ObjectiveConfig& c = config_.objectives;
     const float w = map_->world_width(), h = map_->world_height();
