@@ -114,7 +114,8 @@ const char* const kIntrName[] = {"sprint", "camp", "snipe", "cover-hug", "in-out
 // unit in range 12 cells with sight. Intruders have 100 hp (the hero's) and die when the Argo's
 // reported hits (after the damage cap) bring them to 0; a dead intruder is out of the world for
 // kRespawnTicks (5 s, as a hero) and then returns at its entry point. Walking speed 30 cm/tick = 6 m/s at 20 Hz.
-constexpr int kShotCooldown = 11, kShotDamage = 30, kShotPct = 60, kWalkCmPerTick = 30, kShotRange = 12;
+constexpr int kShotCooldown = 11, kShotPct = 60, kWalkCmPerTick = 30, kShotRange = 12;
+int g_shot_damage = 30;  // --shot-damage N (the old harness used 6)
 constexpr int kIntruderHp = 100, kRespawnTicks = 100;
 constexpr uint32_t kPlanAt = 100;  // Argo plans this many ticks into the open window (guess)
 
@@ -436,7 +437,7 @@ void Game::intruders_shoot() {
         a.cd = kShotCooldown;
         if (rng_.below(100) >= kShotPct) continue;
         const int hp_before = pocket().units()[static_cast<size_t>(best)].hp;
-        pocket().damage_unit(static_cast<unsigned>(best), kShotDamage);
+        pocket().damage_unit(static_cast<unsigned>(best), g_shot_damage);
         intr_dmg_ += hp_before - pocket().units()[static_cast<size_t>(best)].hp;
     }
 }
@@ -899,11 +900,13 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(argv[i], "--seed0") && i + 1 < argc) seed0 = std::strtoull(argv[++i], nullptr, 10);
         else if (!std::strcmp(argv[i], "--verbose")) verbose = true;
         else if (!std::strcmp(argv[i], "--extreme")) g_extreme = true;
+        else if (!std::strcmp(argv[i], "--shot-damage") && i + 1 < argc) g_shot_damage = std::atoi(argv[++i]);
         else {
-            std::fprintf(stderr, "usage: playtest_pocket [--seeds N] [--seed0 S] [--verbose] [--extreme]\n");
+            std::fprintf(stderr, "usage: playtest_pocket [--seeds N] [--seed0 S] [--verbose] [--extreme] [--shot-damage N]\n");
             return 2;
         }
     }
+    if (g_shot_damage < 1 || g_shot_damage > 1000) return std::fprintf(stderr, "--shot-damage must be 1..1000\n"), 2;
     if (seeds < 1) return std::fprintf(stderr, "--seeds must be at least 1\n"), 2;
 
     const auto t0 = std::chrono::steady_clock::now();
