@@ -107,3 +107,22 @@ respawn) and dying to the Argo's reported hits: sprint, cover-hug and swarm
 still wipe the Argo in 97-100% of games, and the Argo kills about 0.2
 intruders per game except against a stationary target. Added a `loiter`
 intruder (unarmed, contests the objective) so the hold reset stays covered.
+
+## Re-run after PR 38 (Argo and Minotaur rebalance) and PR 45 (pop cap, hero-kill reward)
+
+Prototype 0 (3 seeds, 216 matches): Sparta 51% / Thebes 43% (was 49 / 45).
+Peak Theban units alive fell from 730 to 160. No strategy dominates, but
+baseline Thebes beats most Sparta strategies (88% against baseline Sparta
+included), and 24% of matches still contain a 90 s stretch with no hit or kill.
+Units with a move order sat still for 708 unit-seconds in total, up from 335,
+which is worth a look at pathing around the new pop-capped crowds.
+
+Minotaur: escalation now matters. A sprinter reaches the chamber 77% of the
+time at level 0 and 52% at level 5 (was 80% to 75%); sneakers go from 72% to
+37%. Standing still at an entrance is still safe (93% uncaught), and groups of
+four reach the chamber 98% of games. The int32 overflow in `nav.cpp:301`
+remains under `--extreme`.
+
+Pocket: sprint, cover-hug and swarm intruders still wipe the Argo in 96-100%
+of games. A `wanderer` Argo strategy was added to keep "hold reset because the
+unit left" covered.

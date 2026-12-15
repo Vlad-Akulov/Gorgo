@@ -104,10 +104,10 @@ std::vector<int16_t> distance_field(const Pocket& p, C goal) {
 
 // ---- strategies -----------------------------------------------------------------------------
 
-enum class Argo { Rusher, OverwatchTurtle, CoverAdvance, FocusFire, Split, Idle, SpamInvalid, kCount };
+enum class Argo { Rusher, OverwatchTurtle, CoverAdvance, FocusFire, Split, Idle, SpamInvalid, Wanderer, kCount };
 enum class Intr { Sprint, Camp, Snipe, CoverHug, InOut, Swarm, Still, Loiter, Degenerate, kCount };
 constexpr size_t kArgo = static_cast<size_t>(Argo::kCount), kIntr = static_cast<size_t>(Intr::kCount);
-const char* const kArgoName[] = {"rusher", "ow-turtle", "cover-adv", "focus-fire", "split", "idle", "spam-invalid"};
+const char* const kArgoName[] = {"rusher", "ow-turtle", "cover-adv", "focus-fire", "split", "idle", "spam-invalid", "wanderer"};
 const char* const kIntrName[] = {"sprint", "camp", "snipe", "cover-hug", "in-out", "swarm", "still", "loiter", "degenerate"};
 
 // Intruder combat (guess): a javelin-like 30 damage every 11 ticks (0.55 s) at 60% to the nearest Argo
@@ -522,6 +522,15 @@ void Game::plan_argo() {
                 break;
             }
             case Argo::Split: send(u, u < 2 ? rush(u, vis) : turtle(u, vis)); break;
+            case Argo::Wanderer: {  // takes the objective, then walks back to the landing zone once a turn has been held
+                if (mission_->turns_held() > 0) {
+                    const auto& st = mission_->arena().starts[u];
+                    send(u, {mv({st.first, st.second})});
+                } else {
+                    send(u, rush(u, vis));
+                }
+                break;
+            }
             case Argo::Idle: break;
             case Argo::SpamInvalid: {
                 // Every submit error in turn, on every unit; every third round also a real advance.
