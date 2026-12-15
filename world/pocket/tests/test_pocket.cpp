@@ -17,6 +17,12 @@ static Config base_cfg() {
     c.centre_x_cm = kCx;
     c.centre_y_cm = kCy;
     c.hit_pct = 100;
+    // The rule tests below assume these numbers; the shipped defaults are tuned separately (docs/pocket.md).
+    c.ap_per_turn = 6;
+    c.unit_hp = 100;
+    c.cover_damage_cut_pct = 25;
+    c.max_damage_per_target_per_round = 50;
+    c.intruder_speed_pct_during_turn = 60;
     return c;
 }
 
@@ -203,6 +209,35 @@ static void test_damage_cap_per_target() {
     CHECK(total2 == c.max_damage_per_target_per_round);
 }
 
+static void test_capped_target_costs_no_ap() {
+    Config c = base_cfg();   // cap 50: two hits of 25
+    Pocket p = make(c, open_ground(), {{30, 32}, {30, 33}, {30, 31}}, 1);
+    std::array<Intruder, 1> in{{at(9, 38, 32)}};
+    std::array<Order, 1> atk{{{OrderKind::kAttack, 0, 0, 9}}};
+    CHECK(p.submit(0, atk) == Submit::kOk);
+    CHECK(p.submit(1, atk) == Submit::kOk);
+    // Unit 2 walks first, so its attack starts after units 0 and 1 landed theirs: the target is at the cap.
+    std::array<Order, 4> late{{{OrderKind::kMove, 30, 30, 0}, {OrderKind::kMove, 31, 30, 0}, {OrderKind::kMove, 32, 30, 0}, {OrderKind::kAttack, 0, 0, 9}}};
+    CHECK(p.submit(2, late) == Submit::kOk);
+    run_until(p, Phase::kArgoTurn, in);
+    int total = 0;
+    for (int i = 0; i < 80; ++i) for (auto h : p.step(in).hits) total += h.damage;
+    CHECK(total == c.max_damage_per_target_per_round);
+    CHECK(p.units()[2].ap == c.ap_per_turn - 3 - 0);   // three moves, and no AP spent on the wasted shot
+}
+
+static void test_extreme_coordinates() {
+    Config c = base_cfg();
+    Pocket p = make(c, open_ground(), {{32, 32}});
+    CHECK(!p.inside(INT32_MAX, INT32_MAX));
+    CHECK(!p.inside(INT32_MIN, INT32_MIN));
+    CHECK(!p.inside(INT32_MIN, INT32_MAX));
+    CHECK(!p.inside(c.centre_x_cm + c.radius_cm, c.centre_y_cm + 1));
+    CHECK(p.inside(c.centre_x_cm + c.radius_cm, c.centre_y_cm));
+    std::array<Intruder, 3> far{{{1, INT32_MAX, INT32_MAX}, {2, INT32_MIN, INT32_MIN}, {3, INT32_MIN, INT32_MAX}}};
+    for (int i = 0; i < 400; ++i) p.step(far);
+}
+
 static void test_intruders_are_never_touched() {
     Config c = base_cfg();
     Pocket p = make(c, open_ground(), {{32, 32}});
@@ -302,6 +337,8 @@ int main() {
     test_turn_end_discards_and_never_stalls();
     test_attack_rules();
     test_damage_cap_per_target();
+    test_capped_target_costs_no_ap();
+    test_extreme_coordinates();
     test_intruders_are_never_touched();
     test_determinism_and_seeds();
     test_close_conditions();
