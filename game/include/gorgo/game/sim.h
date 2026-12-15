@@ -228,6 +228,18 @@ public:
     bool set_hero_speed_pct(uint32_t hero_id, int pct);
     // Puts a hero somewhere (tests, and later mission drop-ins); clears its velocity.
     bool teleport_hero(uint32_t hero_id, Vec2 pos);
+    bool teleport_unit(uint32_t unit_id, Vec2 pos);
+    // A Thebes unit hurt from outside (the Argo's shots); false for an unknown id.
+    bool hurt_unit(uint32_t unit_id, int amount, uint8_t attacker_player = 255);
+    // Bashes since the last call: the sim applies them to its own units, and this lets the Argo pocket (which the
+    // sim knows nothing about) apply the same ram to Argo units. Not replicated.
+    struct BashRam {
+        uint32_t hero = 0;
+        Vec2 pos, dir;   // dir is a unit vector
+        float reach = 0; // metres from the hero (the target's own radius is extra)
+        int damage = 0;
+    };
+    std::vector<BashRam> take_bashes();
 
     // Advances the world by one tick (1 / tick_hz seconds).
     void tick();
@@ -286,6 +298,7 @@ private:
     std::map<uint32_t, Building> buildings_;
     std::map<uint32_t, Node> nodes_;
     std::vector<Event> events_;
+    std::vector<BashRam> bashes_;
     int kleos_[3] = {0, 0, 0};
     uint32_t next_id_ = 1;
     uint8_t phase_ = kPhaseWaiting;

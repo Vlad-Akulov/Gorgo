@@ -134,8 +134,13 @@ float k = pocket->intruder_speed_pct() / 100.f;   // apply to players with `insi
   `intruder_speed_pct` during the turn (`Sim::set_hero_speed_pct`, `with_speed()` scales the move axes). The slow travels in
   `HeroState::slow_pct`, and the hero predictor applies it to new and replayed inputs, so steady state has no corrections;
   at the moment it switches on or off, inputs in flight are replayed at the new value (a small smoothed correction).
-  Not connected yet: which sites spawn missions, Argo units blocking or being hit by Thebes units, hero melee (bash)
-  on Argo units. Server-level tests cover the seat, orders, Argo hits on the hero, javelins on Argo units, and the predictor with the slow.
+  Thebes units standing in the disc are intruders too: the Argo can shoot them (`Sim::hurt_unit`), and a Thebes unit in
+  contact with an Argo unit (its reach plus both radii) strikes it for its normal damage once per attack period
+  **(guess: they do not chase Argo units by themselves, the Thebes player has to send them there)**. A hero's bash that
+  reaches an Argo unit (same reach and cone as against sim units, via `Sim::take_bashes`) rams it for 40 **(guess: no
+  knockback, units sit on grid cells)**. At most 64 Thebes units are passed to the pocket and ids above 65535 are left out.
+  Not connected yet: which sites spawn missions, Argo units blocking sim units' movement.
+  Server-level tests cover the seat, orders, Argo hits on the hero and on Thebes units, javelins, bash and Thebes strikes on Argo units, and the predictor with the slow.
 - No unit abilities beyond move, attack and overwatch.
 - Intruders hitting Argo units is the server's job through `damage_unit`.
 - Which sites on the map spawn missions, and when.
