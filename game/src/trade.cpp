@@ -1,0 +1,164 @@
+// The Sim's seasons, Shrines and shop. See trade.h.
+#include <algorithm>
+#include <cmath>
+
+#include "gorgo/game/sim.h"
+
+namespace gorgo::game {
+
+namespace {
+const ItemInfo kItems[] = {
+    {Item::HeroHp, Faction::Sparta, 3, {40, 70, 110}, "Linothorax"},
+    {Item::JavelinDamage, Faction::Sparta, 3, {50, 80, 120}, "Whetted javelin"},
+    {Item::JavelinSpeed, Faction::Sparta, 3, {40, 70, 110}, "Throwing strap"},
+    {Item::ShieldwallDrill, Faction::Thebes, 1, {150, 0, 0}, "Shieldwall drill"},
+    {Item::BruteDrill, Faction::Thebes, 1, {250, 0, 0}, "Brute drill"},
+    {Item::ForcedMarch, Faction::Thebes, 3, {120, 180, 260}, "Forced march"},
+    {Item::BronzePlates, Faction::Thebes, 3, {150, 220, 300}, "Bronze plates"},
+};
+}  // namespace
+
+const ItemInfo* item_info(uint32_t id) {
+    for (const ItemInfo& i : kItems)
+        if (uint32_t(i.id) == id) return &i;
+    return nullptr;
+}
+
+int Sim::season() const {
+    const float elapsed = std::max(0.0f, config_.match_seconds - seconds_left_);
+    return 1 + int(elapsed / std::max(1.0f, config_.trade.season_seconds));
+}
+
+bool Sim::in_buildup() const { return season() <= config_.trade.buildup_seasons; }
+
+int Sim::upgrade_level(uint8_t player, Item item) const {
+    return player < players_.size() ? players_[player].upgrades[size_t(item)] : 0;
+}
+
+bool Sim::unit_unlocked(uint8_t player, UnitKind kind) const {
+    if (kind != UnitKind::Shieldwall && kind != UnitKind::Brute) return true;
+    if (!in_buildup()) return true;
+    return upgrade_level(player, kind == UnitKind::Shieldwall ? Item::ShieldwallDrill : Item::BruteDrill) > 0;
+}
+
+int Sim::hero_max_hp(uint8_t player) const { return kHeroBaseHp + config_.trade.hero_hp_per_level * upgrade_level(player, Item::HeroHp); }
+int Sim::javelin_damage(uint8_t player) const { return kJavelinBaseDamage + config_.trade.javelin_damage_per_level * upgrade_level(player, Item::JavelinDamage); }
+float Sim::javelin_period(uint8_t player) const {
+    const int cut = std::min(60, config_.trade.javelin_cooldown_cut_pct * upgrade_level(player, Item::JavelinSpeed));
+    return kJavelinPeriod * float(100 - cut) / 100.0f;
+}
+float Sim::unit_speed_mult(uint8_t player) const { return 1.0f + 0.01f * float(config_.trade.unit_speed_pct_per_level * upgrade_level(player, Item::ForcedMarch)); }
+int Sim::unit_hp_bonus(uint8_t player, UnitKind kind) const {
+    return stats_of(kind).hp * config_.trade.unit_hp_pct_per_level * upgrade_level(player, Item::BronzePlates) / 100;
+}
+
+bool Sim::shop_open() const { return shop_.exists() && shop_.closed <= 0; }
+
+// Shrines and the shop stand where the map says, or at fixed fractions of the map: shrines on the Spartan's half, the
+// shop on the middle line near the chokepoint (guess: the contested ground, so the Thebes caravan has to cross it).
+void Sim::init_trade() {
+    const TradeConfig& t = config_.trade;
+    std::vector<Vec2> spots = t.shrine_spots;
+    if (spots.empty()) {
+        const float w = map_->world_width(), h = map_->world_height();
+        const Vec2 frac[] = {{0.25f, 0.72f}, {0.75f, 0.72f}, {0.5f, 0.62f}, {0.2f, 0.45f}, {0.8f, 0.45f}, {0.5f, 0.85f}, {0.35f, 0.55f}, {0.65f, 0.55f}};
+        for (int i = 0; i < t.shrine_count && i < 8; ++i) spots.push_back({frac[i].x * w, frac[i].y * h});
+    }
+    for (const Vec2& s : spots) {
+        Shrine sh;
+        sh.id = new_id();
+        sh.pos = map_->nearest_walkable(s);
+        shrines_[sh.id] = sh;
+    }
+    shop_.id = new_id();
+    if (t.has_shop_spot) {
+        shop_.pos = map_->nearest_walkable(t.shop_spot);
+    } else {
+        Vec2 c = {map_->world_width() * 0.5f, map_->world_height() * 0.5f};
+        if (auto f = map_->features_of("chokepoint"); !f.empty()) c = map_->tile_center(f[0]->tx, f[0]->ty);
+        shop_.pos = map_->nearest_walkable(c + Vec2{0, 14.0f});
+    }
+}
+
+void Sim::tick_trade(float dt) {
+    const TradeConfig& t = config_.trade;
+    shop_.closed = std::max(0.0f, shop_.closed - dt);
+    for (auto& [id, s] : shrines_) {
+        if (s.cooldown > 0) {
+            s.cooldown = std::max(0.0f, s.cooldown - dt);
+            continue;
+        }
+        const Hero* taker = nullptr;
+        for (const auto& [hid, h] : heroes_)
+            if (h.alive && !in_maze(h.pos) && distance(h.pos, s.pos) <= t.shrine_radius) taker = &h;
+        bool contested = false;
+        for (const auto& [uid, u] : units_)
+            if (u.hp > 0 && distance(u.pos, s.pos) <= t.shrine_radius + 3.0f) contested = true;
+        if (taker && !contested) {
+            s.progress += dt;
+        } else {
+            s.progress = std::max(0.0f, s.progress - 0.5f * dt);  // leaving lets it drift back, slowly
+            continue;
+        }
+        if (s.progress < t.shrine_capture_s) continue;
+        s.progress = 0;
+        s.cooldown = t.shrine_cooldown_s;
+        if (taker->owner < players_.size()) players_[taker->owner].drachma += t.shrine_drachma;
+        add_kleos(Faction::Sparta, t.shrine_kleos);
+        emit({Event::Type::ShrineTaken, s.id, taker->owner, s.pos, {}, t.shrine_drachma});
+    }
+}
+
+CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
+    Player& p = players_[player_index];
+    const TradeConfig& t = config_.trade;
+    if (!shop_.exists()) return CommandResult::Invalid;
+    // Who is at the shop: a Spartan's hero, or any living Theban unit (the caravan).
+    bool present = false;
+    if (p.faction == Faction::Sparta) {
+        const Hero* h = hero_of(player_index);
+        present = h && h->alive && !in_maze(h->pos) && distance(h->pos, shop_.pos) <= t.shop_reach;
+    } else if (p.faction == Faction::Thebes) {
+        for (const auto& [id, u] : units_)
+            if (u.owner == player_index && u.hp > 0 && distance(u.pos, shop_.pos) <= t.shop_reach) present = true;
+    } else {
+        return CommandResult::NotAllowed;
+    }
+
+    if (c.type == Command::Type::Loot) {
+        if (p.faction != Faction::Sparta) return CommandResult::NotAllowed;
+        if (season() < t.loot_season) return CommandResult::Locked;
+        if (!present) return CommandResult::OutOfReach;
+        if (shop_.closed > 0 || shop_.till <= 0) return CommandResult::ShopClosed;
+        const int take = shop_.till * t.loot_percent / 100;
+        shop_.till -= take;
+        shop_.closed = t.shop_closed_s;
+        ++shop_.loots;
+        p.drachma += take;
+        add_kleos(Faction::Sparta, t.loot_kleos);
+        emit({Event::Type::ShopLooted, shop_.id, player_index, shop_.pos, {}, take});
+        return CommandResult::Ok;
+    }
+
+    const ItemInfo* item = item_info(c.building);
+    if (!item || item->buyer != p.faction) return CommandResult::Invalid;
+    if (!present) return CommandResult::OutOfReach;
+    if (shop_.closed > 0) return CommandResult::ShopClosed;
+    uint8_t& level = p.upgrades[size_t(item->id)];
+    if (level >= item->max_level) return CommandResult::Invalid;
+    // A drill is pointless once the build-up is over (everything is unlocked): refuse rather than waste Bronze.
+    if ((item->id == Item::ShieldwallDrill || item->id == Item::BruteDrill) && !in_buildup()) return CommandResult::Invalid;
+    const int cost = item->cost[level];
+    double& purse = p.faction == Faction::Sparta ? p.drachma : p.bronze;
+    if (purse < cost) return CommandResult::CannotAfford;
+    purse -= cost;
+    shop_.till += cost;
+    ++level;
+    if (item->id == Item::HeroHp) {  // the extra health arrives at once, not at the next respawn
+        if (Hero* h = hero_of(player_index)) h->hp += config_.trade.hero_hp_per_level;
+    }
+    emit({Event::Type::Bought, uint32_t(item->id), player_index, shop_.pos, {}, level});
+    return CommandResult::Ok;
+}
+
+}  // namespace gorgo::game

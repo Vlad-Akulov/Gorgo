@@ -61,6 +61,9 @@ const char* event_name(Event::Type t) {
         case Event::Type::UnitSown: return "unit_sown";
         case Event::Type::MatchOver: return "match_over";
         case Event::Type::MineChanged: return "mine_changed";
+        case Event::Type::ShrineTaken: return "shrine_taken";
+        case Event::Type::Bought: return "bought";
+        case Event::Type::ShopLooted: return "shop_looted";
     }
     return "unknown";
 }
@@ -74,6 +77,9 @@ const char* result_name(CommandResult r) {
         case CommandResult::QueueFull: return "queue_full";
         case CommandResult::MatchNotRunning: return "match_not_running";
         case CommandResult::PopulationCap: return "population_cap";
+        case CommandResult::Locked: return "locked";
+        case CommandResult::OutOfReach: return "out_of_reach";
+        case CommandResult::ShopClosed: return "shop_closed";
     }
     return "invalid";
 }
@@ -84,8 +90,13 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
     put(s, "{\"t\":\"world\",\"tick\":%u", w.tick);
     if (w.me) {
         const PlayerState& m = *w.me;
-        put(s, ",\"me\":{\"bronze\":%u,\"kleos\":%u,\"faction\":%u,\"standards\":%u,\"hero_alive\":%u,\"respawn_ds\":%u,\"income\":%s,\"pop\":%u,\"pop_cap\":%u}", m.bronze, m.kleos, m.faction, m.standards,
-            m.hero_alive, m.respawn_ds, fnum(double(m.reserved[0] | (m.reserved[1] << 8)) / 10.0).c_str(), unsigned(m.reserved[2]), unsigned(m.reserved[3]));
+        const bool sparta = m.faction == uint8_t(Faction::Sparta);  // a Spartan's reserved bytes are upgrade levels (game_server.cpp), not income and pop
+        put(s, ",\"me\":{\"bronze\":%u,\"drachma\":%u,\"kleos\":%u,\"faction\":%u,\"standards\":%u,\"hero_alive\":%u,\"respawn_ds\":%u,\"income\":%s,\"pop\":%u,\"pop_cap\":%u", sparta ? 0u : m.bronze,
+            sparta ? m.bronze : 0u, m.kleos, m.faction, m.standards, m.hero_alive, m.respawn_ds,
+            sparta ? "0" : fnum(double(m.reserved[0] | (m.reserved[1] << 8)) / 10.0).c_str(), sparta ? 0u : unsigned(m.reserved[2]), sparta ? 0u : unsigned(m.reserved[3]));
+        if (sparta) put(s, ",\"hp_lvl\":%u,\"dmg_lvl\":%u,\"spd_lvl\":%u", unsigned(m.reserved[0]), unsigned(m.reserved[1]), unsigned(m.reserved[2]));
+        else put(s, ",\"shield_drill\":%u,\"brute_drill\":%u,\"march_lvl\":%u,\"plates_lvl\":%u", unsigned(m.reserved[4] & 1), unsigned((m.reserved[4] >> 1) & 1), unsigned((m.reserved[4] >> 2) & 3), unsigned((m.reserved[4] >> 4) & 3));
+        s += "}";
     }
     if (w.match) {
         const MatchState& m = *w.match;
@@ -126,9 +137,20 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
         first = false;
         put(s, "[%u,%s,%s,%u,%u]", n.id, metres(n.s.x_cm).c_str(), metres(n.s.y_cm).c_str(), n.s.owner, n.s.progress);
     }
+    // Neutral objectives: [id, x, y, capture percent, cooldown seconds left]; the shop: {x, y, open, season, till}.
+    s += "],\"shrines\":[";
+    first = true;
+    for (const auto& n : w.shrines) {
+        if (!first) s += ',';
+        first = false;
+        put(s, "[%u,%s,%s,%u,%u]", n.id, metres(n.s.x_cm).c_str(), metres(n.s.y_cm).c_str(), n.s.progress, unsigned(n.s.reserved[0]));
+    }
+    s += "]";
+    if (w.shop) put(s, ",\"shop\":{\"x\":%s,\"y\":%s,\"open\":%u,\"season\":%u,\"till\":%u}", metres(w.shop->x_cm).c_str(), metres(w.shop->y_cm).c_str(), unsigned(w.shop->owner),
+                    unsigned(w.shop->progress), unsigned(w.shop->reserved[0] | (w.shop->reserved[1] << 8)));
     // Roaming monsters: [agent_id, x_cm, y_cm, heading (65536 = a turn), mode, flags, kind], integers so the client
     // feeds them to its wander code unchanged. Wander time is 20 Hz: tick * 20 / tick_hz.
-    s += "],\"monsters\":[";
+    s += ",\"monsters\":[";
     first = true;
     for (const auto& m : w.monsters) {
         if (!first) s += ',';
@@ -244,7 +266,17 @@ std::optional<Command> parse_command(const Json& j) {
     else if (ty == "stop") c.type = Command::Type::Stop;
     else if (ty == "sow") c.type = Command::Type::Sow;
     else if (ty == "build") c.type = Command::Type::Build;
+    else if (ty == "buy") c.type = Command::Type::Buy;
+    else if (ty == "loot") c.type = Command::Type::Loot;
     else return std::nullopt;
+
+    if (c.type == Command::Type::Loot) return c;
+    if (c.type == Command::Type::Buy) {  // {"type":"buy","item":id}: at the shop (trade.h Item)
+        auto it = int_in(j, "item", 1, 255);
+        if (!it) return std::nullopt;
+        c.building = uint32_t(*it);
+        return c;
+    }
 
     if (c.type == Command::Type::Build) {  // {"type":"build","x":m,"y":m}: a new tooth field there
         const Json* x = j.find("x");

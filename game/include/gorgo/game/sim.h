@@ -19,6 +19,7 @@
 
 #include "gorgo/game/map.h"
 #include "gorgo/game/schema.h"
+#include "gorgo/game/trade.h"
 
 namespace gorgo::game {
 
@@ -26,6 +27,8 @@ namespace gorgo::game {
 
 // Hero tuning that clients also need (cooldown display).
 inline constexpr float kJavelinPeriod = 0.75f;
+inline constexpr int kHeroBaseHp = 100;
+inline constexpr int kJavelinBaseDamage = 33;
 
 inline constexpr uint8_t kBtnFire = 1, kBtnJump = 2, kBtnBash = 4, kBtnPlant = 8;
 // Use: on the press, enter or leave the Labyrinth at a portal within kPortalReachM (docs/labyrinth.md, "Entering").
@@ -82,7 +85,7 @@ inline HeroInput with_speed(HeroInput in, int speed_pct) {
 }
 
 struct Command {
-    enum class Type : uint8_t { Move = 1, AttackMove = 2, Stop = 3, Sow = 4, Build = 5 };
+    enum class Type : uint8_t { Move = 1, AttackMove = 2, Stop = 3, Sow = 4, Build = 5, Buy = 6, Loot = 7 };  // Buy: the item id in `building`
     Type type = Type::Stop;
     std::vector<uint32_t> units;  // for Move, AttackMove, Stop
     Vec2 target;                  // metres, for Move and AttackMove; for Build, where the new tooth field goes
@@ -98,6 +101,9 @@ enum class CommandResult : uint8_t {
     QueueFull,
     MatchNotRunning,
     PopulationCap,  // Sow refused: live plus queued units are at the cap (Sim::population_cap())
+    Locked,         // not available yet: a unit still locked in the build-up, or a loot before the loot season
+    OutOfReach,     // Buy or Loot: nobody of yours is at the shop
+    ShopClosed,     // the shop is shut after a loot, or has nothing to take
 };
 
 // ---- what the sim reports ------------------------------------------------------
@@ -114,6 +120,9 @@ struct Event {
         UnitSown,         // a = unit id, pos
         MatchOver,        // value = winning Faction (0 for a draw)
         MineChanged,      // a = node id, b = new owner Faction (0 = nobody), pos
+        ShrineTaken,      // a = shrine id, b = player, value = Drachma paid
+        Bought,           // a = item id (trade.h Item), b = player, value = new level
+        ShopLooted,       // b = player, value = Drachma taken
     };
     Type type = Type::Fire;
     uint32_t a = 0, b = 0;
@@ -128,6 +137,7 @@ struct SimConfig {
     float match_seconds = 600.0f;
     int kleos_goal = 180;
     int start_bronze = 100;
+    TradeConfig trade;
 };
 
 struct UnitStats {
@@ -215,6 +225,8 @@ struct Player {
     std::string name;
     bool bot = false;
     double bronze = 0;
+    double drachma = 0;                 // Spartan money (shrines, kills), spent at the shop
+    uint8_t upgrades[kItemSlots] = {};  // levels bought, indexed by Item
     uint32_t hero = 0;  // Spartan players
     uint32_t entity = 0;  // id of the player's private state entity
     int standards = 0;
@@ -303,6 +315,20 @@ public:
     size_t population_cap() const;
     double dt() const { return 1.0 / config_.tick_hz; }
 
+    // ---- seasons, shrines and the shop (trade.h, game/src/trade.cpp) ----------------
+    int season() const;        // 1-based
+    bool in_buildup() const;
+    bool unit_unlocked(uint8_t player, UnitKind kind) const;
+    int upgrade_level(uint8_t player, Item item) const;
+    int hero_max_hp(uint8_t player) const;
+    int javelin_damage(uint8_t player) const;
+    float javelin_period(uint8_t player) const;
+    float unit_speed_mult(uint8_t player) const;
+    int unit_hp_bonus(uint8_t player, UnitKind kind) const;
+    const std::map<uint32_t, Shrine>& shrines() const { return shrines_; }
+    const Shop& shop() const { return shop_; }
+    bool shop_open() const;
+
     // Whether any entity with this id exists, and where.
     bool locate(uint32_t id, Vec2& out) const;
 
@@ -316,6 +342,9 @@ private:
     void bash_hit(Hero& h);
     void plant_standard(Hero& h);
     void use_portal(Hero& h);
+    void init_trade();
+    void tick_trade(float dt);
+    CommandResult trade_command(uint8_t player, const Command& c);
     void tick_units(float dt);
     void tick_unit(Unit& u, float dt);
     void tick_buildings(float dt);
@@ -342,6 +371,8 @@ private:
     std::map<uint32_t, Hero> heroes_;
     std::map<uint32_t, Building> buildings_;
     std::map<uint32_t, Node> nodes_;
+    std::map<uint32_t, Shrine> shrines_;
+    Shop shop_;
     std::vector<Event> events_;
     std::vector<BashRam> bashes_;
     int kleos_[3] = {0, 0, 0};

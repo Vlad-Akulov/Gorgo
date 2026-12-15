@@ -309,6 +309,25 @@ void GameServer::publish() {
         s.pack(out);
         upsert(id, kTypeNode, buf, kNodeStateSize, n.pos, 0, Faction::None);
     }
+    for (const auto& [id, sh] : sim_->shrines()) {
+        NodeState s;
+        s.x_cm = to_cm(sh.pos.x), s.y_cm = to_cm(sh.pos.y);
+        s.progress = uint8_t(std::clamp(int(sh.progress / std::max(0.1f, config_.sim.trade.shrine_capture_s) * 100.0f), 0, 100));
+        s.reserved[0] = uint8_t(std::clamp(int(std::ceil(sh.cooldown)), 0, 255));
+        s.pack(out);
+        upsert(id, kTypeShrine, buf, kNodeStateSize, sh.pos, 0, Faction::None);
+    }
+    if (sim_->shop().exists()) {
+        const Shop& sp = sim_->shop();
+        NodeState s;
+        s.x_cm = to_cm(sp.pos.x), s.y_cm = to_cm(sp.pos.y);
+        s.owner = sim_->shop_open() ? 1 : 0;
+        s.progress = uint8_t(std::clamp(sim_->season(), 0, 255));
+        const int till = std::clamp(sp.till, 0, 65535);
+        s.reserved[0] = uint8_t(till & 0xFF), s.reserved[1] = uint8_t(till >> 8);
+        s.pack(out);
+        upsert(sp.id, kTypeShop, buf, kNodeStateSize, sp.pos, 0, Faction::None);
+    }
     maze_publish();
     if (config_.monsters) {
         // Wander runs at 20 Hz: the state changes every third sim tick at 60 Hz, which delta coding makes free.
@@ -330,7 +349,7 @@ void GameServer::publish() {
     for (uint8_t i = 0; i < seats_.size(); ++i) {
         const Player* p = sim_->player(i);
         PlayerState s;
-        s.bronze = uint32_t(std::max(0.0, p->bronze));
+        s.bronze = uint32_t(std::max(0.0, p->faction == Faction::Sparta ? p->drachma : p->bronze));  // a Spartan's purse is Drachma
         s.kleos = uint16_t(std::clamp(sim_->kleos(p->faction), 0, 65535));
         s.faction = uint8_t(p->faction);
         s.seat = i;
@@ -340,6 +359,14 @@ void GameServer::publish() {
             s.reserved[0] = uint8_t(tenths & 0xFF), s.reserved[1] = uint8_t((tenths >> 8) & 0xFF);
             s.reserved[2] = uint8_t(std::min<size_t>(sim_->population(i), 255));  // live plus queued units
             s.reserved[3] = uint8_t(std::min<size_t>(sim_->population_cap(), 255));
+        }
+        // Upgrades bought: Sparta reserved[0..2] = hero HP, javelin damage, javelin speed levels. Thebes reserved[4] =
+        // bit0 Shieldwall drill, bit1 Brute drill, bits2-3 forced march level, bits4-5 bronze plates level.
+        if (p->faction == Faction::Sparta) {
+            s.reserved[0] = p->upgrades[size_t(Item::HeroHp)], s.reserved[1] = p->upgrades[size_t(Item::JavelinDamage)], s.reserved[2] = p->upgrades[size_t(Item::JavelinSpeed)];
+        } else {
+            s.reserved[4] = uint8_t((p->upgrades[size_t(Item::ShieldwallDrill)] ? 1 : 0) | (p->upgrades[size_t(Item::BruteDrill)] ? 2 : 0) |
+                                    (std::min<int>(p->upgrades[size_t(Item::ForcedMarch)], 3) << 2) | (std::min<int>(p->upgrades[size_t(Item::BronzePlates)], 3) << 4));
         }
         if (p->faction == Faction::Sparta) {
             auto h = sim_->heroes().find(p->hero);
@@ -377,7 +404,7 @@ bool GameServer::interested(uint16_t client, const net::EntityInfo& e) const {
     const Peer& peer = peers_[client];
     if (peer.player == kNone || e.tag >= vis_.size()) return false;
     const Vis& v = vis_[e.tag];
-    if (v.type == kTypeMatch || v.type == kTypeNode) return true;
+    if (v.type == kTypeMatch || v.type == kTypeNode || v.type == kTypeShrine || v.type == kTypeShop) return true;
     if (v.type == kTypePlayer) return v.owner == peer.player;
     const Faction mine = sim_->player(peer.player)->faction;
 

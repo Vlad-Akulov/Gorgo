@@ -161,6 +161,12 @@ void GameClient::rebuild_world() {
             case kTypeNode:
                 if (auto s = NodeState::unpack(v.data)) w.nodes.push_back({id, *s});
                 break;
+            case kTypeShrine:
+                if (auto s = NodeState::unpack(v.data)) w.shrines.push_back({id, *s});
+                break;
+            case kTypeShop:
+                w.shop = NodeState::unpack(v.data);
+                break;
             case kTypeMonster:
                 if (auto s = MonsterState::unpack(v.data)) w.monsters.push_back({id, *s});
                 break;

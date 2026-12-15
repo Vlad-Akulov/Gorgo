@@ -35,6 +35,8 @@ struct WorldView {
     std::vector<H> heroes;
     std::vector<B> buildings;
     std::vector<N> nodes;
+    std::vector<N> shrines;  // neutral objectives (kTypeShrine)
+    std::optional<NodeState> shop;  // the trading post (kTypeShop)
     std::vector<M> monsters;  // roaming monsters in interest; empty when the server hosts none
     std::optional<PlayerState> me;
     std::optional<MatchState> match;
