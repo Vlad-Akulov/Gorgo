@@ -16,6 +16,7 @@
 #include <string>
 #include <vector>
 
+#include "lair.h"
 #include "wander.h"
 
 namespace gorgo::wander {
@@ -126,5 +127,16 @@ struct SpawnPlan {
 // else `lairs`. Deterministic for (map, behaviors, seed).
 bool plan_spawns(const std::string& map_json_path, const std::map<std::string, MonsterBehavior>& behaviors,
                  uint64_t seed, SpawnPlan& out, std::string* err);
+
+enum class GroundKind : uint8_t { kLand, kSea };
+
+// Builds the lair ground mask of a layered map (maps/<name>/map.json + terrain.bin): kSea = tiles of a
+// `sailable` terrain type, kLand = walkable tiles that are not sailable. The terrain file's length
+// must match size_tiles. Grid-format maps (proto0) have no layers and are refused.
+bool load_ground_mask(const std::string& map_json_path, GroundKind kind, GroundMask& out, std::string* err);
+
+// Lair wander for a planned lair: radius = tether, speed = patrol speed, pause = the behaviour's
+// minimum pause, seed = spec.seed. `ground` is optional (nullptr: anywhere) and must outlive the result.
+std::optional<LairWander> make_lair(const LairSpec& spec, const GroundMask* ground, std::string* err = nullptr);
 
 }  // namespace gorgo::wander

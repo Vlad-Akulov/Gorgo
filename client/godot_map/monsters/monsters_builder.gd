@@ -36,7 +36,12 @@ var entries: Dictionary = {}
 ## WanderRoute.effective_route_seed(map seed field, match_seed). Change it with
 ## set_match_seed() after build().
 var match_seed: int = 0
+## No server packet for this many ticks (5 s at 20 Hz): fall back to the local stand-in.
+const SERVER_STALE_TICKS := 100
+## id -> last PackedState-like dict {tick, x, y (cm), heading (turns), mode, flags (bit0 moving)}.
+var server_states := {}
 var _map: MapData
+var _grounds := {}
 var behavior: BehaviorData
 
 
@@ -105,12 +110,13 @@ func build(m: MapData, assets_dir: String, tick: int = 0, seeds: Dictionary = {}
 		var agent_id := mon_idx + 1  # same numbering as world/wander/behavior.cpp
 		if route == null and rpts.size() < 2:
 			var bd: Dictionary = behavior.entries.get(entity, {})
-			var patrol := float(bd.get("speed_mps", {}).get("patrol", 0.0))
-			if patrol > 0.0:
-				var tether := float(bd.get("aggro", {}).get("tether_m", 30.0))
-				var ptk := behavior.pause_ticks(entity, WanderRoute.DEFAULT_TICK_HZ, 100)
-				lair = LairWander.make(mon["position"], tether, patrol, ptk, _lair_seed(agent_id),
-					_ground_ok.bind(str(mon["layer"]) == "sea"))
+			var patrol := roundi(float(bd.get("speed_mps", {}).get("patrol", 0.0)) * 100.0)
+			if patrol > 0:
+				var tether := roundi(float(bd.get("aggro", {}).get("tether_m", 30.0)) * 100.0)
+				var ptk := behavior.pause_ticks(entity, WanderRoute.DEFAULT_TICK_HZ, 0)
+				var pos_m: Vector2 = mon["position"]
+				lair = LairWander.make(Vector2i(roundi(pos_m.x * 100.0), roundi(pos_m.y * 100.0)), tether, patrol,
+					WanderRoute.DEFAULT_TICK_HZ, ptk, _lair_seed(agent_id), _ground(str(mon["layer"]) == "sea"))
 		var base: Variant = null
 		if str(mon.get("seed", "")) != "":
 			base = WanderRoute.parse_seed(str(mon["seed"]))
@@ -137,14 +143,11 @@ func _lair_seed(agent_id: int) -> int:
 	return WanderRoute.splitmix64(match_seed ^ WanderRoute.splitmix64(agent_id * -0x61C8864680B583EB))
 
 
-## Ground a lair monster may walk on: sea tiles for sea-layer monsters, dry walkable tiles otherwise.
-func _ground_ok(p: Vector2, sea: bool) -> bool:
-	var t := _map.world_to_tile(p)
-	if not _map.in_bounds(t):
-		return false
-	if sea:
-		return _map.is_sea_id(_map.terrain_id_at(t))
-	return _map.is_walkable(t) and not _map.is_sea_id(_map.terrain_id_at(t))
+## Ground masks for lair monsters, built once per map (sea monsters swim, the rest walk).
+func _ground(sea: bool) -> LairGround:
+	if not _grounds.has(sea):
+		_grounds[sea] = LairGround.from_map(_map, sea)
+	return _grounds[sea]
 
 
 func set_match_seed(value: int) -> void:
@@ -153,19 +156,64 @@ func set_match_seed(value: int) -> void:
 		var l: LairWander = entries[id]["lair"]
 		if l != null:
 			l.seed_value = _lair_seed(entries[id]["agent_id"])
-			l.reset()
 	for id in entries:
 		var e: Dictionary = entries[id]
 		if e["base"] != null:
 			e["seed"] = WanderRoute.effective_route_seed(e["base"], match_seed)
 
 
+## Feed the server's PackedState for monster `id` (keys tick, x, y in cm, heading in turns, mode, flags).
+## While fresh, update() follows it; the local WanderRoute / LairWander only stand in when the server is
+## silent (offline demos, a lost connection) and for exact patrol extrapolation between packets.
+func apply_server_state(id: String, st: Dictionary) -> void:
+	if entries.has(id):
+		server_states[id] = st
+
+
+## "server" while the monster follows a fresh server state, else "local".
+func source_of(id: String, tick: int) -> String:
+	var st: Variant = server_states.get(id)
+	return "server" if st != null and tick - int(st["tick"]) <= SERVER_STALE_TICKS and tick >= int(st["tick"]) else "local"
+
+
+## Server state extrapolated to `tick`, like wander.cpp extrapolate(): patrol is recomputed exactly from the
+## local route / lair (same seed, so the same path) once the packet agrees with it; chase and return move
+## along the heading at the behaviour's speed. A patrol packet that disagrees with the local path by more
+## than 1 m (different match seed, say) is trusted: the monster holds the server position.
+func _from_server(e: Dictionary, st: Dictionary, tick: int) -> Dictionary:
+	var mode := int(st["mode"])
+	var moving := (int(st["flags"]) & 1) != 0
+	var pos_m := Vector2(float(st["x"]), float(st["y"])) / 100.0
+	var heading := int(st["heading"])
+	if mode == 0:
+		if e["route"] != null or e["lair"] != null:
+			var at_pkt := _local_state(e, int(st["tick"]))
+			if (at_pkt["pos"] as Vector2).distance_to(pos_m) <= 1.0:
+				var now := _local_state(e, tick)
+				now["mode"] = 0
+				return now
+		return {"pos": pos_m, "heading": heading, "moving": false, "mode": 0}
+	var sp: Dictionary = e["behavior"].get("speed_mps", {})
+	var mps := float(sp.get("chase" if mode == 1 else "return", 0.0))
+	var dt := float(tick - int(st["tick"])) / float(WanderRoute.DEFAULT_TICK_HZ)
+	var dir := Vector2.from_angle(WanderRoute.heading_rad(heading))
+	return {"pos": pos_m + dir * mps * dt, "heading": heading, "moving": moving, "mode": mode}
+
+
 ## Position (metres, sim plane) and heading (turns) of a monster at `tick`.
 func state_at(id: String, tick: int) -> Dictionary:
 	var e: Dictionary = entries[id]
+	if source_of(id, tick) == "server":
+		return _from_server(e, server_states[id], tick)
+	var l := _local_state(e, tick)
+	l["mode"] = 0
+	return l
+
+
+func _local_state(e: Dictionary, tick: int) -> Dictionary:
 	if e["lair"] != null:
 		var ls: Dictionary = (e["lair"] as LairWander).sample(tick)
-		return {"pos": ls["pos"], "heading": ls["heading"], "moving": ls["moving"]}
+		return {"pos": Vector2(ls["pos"]) / 100.0, "heading": ls["heading"], "moving": ls["moving"]}
 	if e["route"] != null:
 		var s: Dictionary = (e["route"] as WanderRoute).sample(e["seed"], tick)
 		var p: Vector2i = s["pos"]
@@ -189,7 +237,7 @@ func update(tick: int) -> void:
 		if actor != null:
 			# the actor smooths position and yaw, and picks idle / walk from `moving` and its own speed
 			var yaw: float = WanderRoute.heading_rad(st["heading"]) if mobile else -(node.rotation.y + PI * 0.5)
-			actor.apply_server_state(_map.to_godot(pos, h), yaw, 0, st["moving"])
+			actor.apply_server_state(_map.to_godot(pos, h), yaw, int(st["mode"]), st["moving"])
 			continue
 		node.position = _map.to_godot(pos, h)
 		if mobile:

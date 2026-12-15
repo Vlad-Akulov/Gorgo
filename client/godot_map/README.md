@@ -21,7 +21,8 @@ Z = y, Y = height. Heights are taken as metres (one byte each).
 | `map_overlay.gd` (`MapOverlay`) | region borders, home cities and harbours, sea lanes, monster slots and routes, proto0 features |
 | `monsters/wander_route.gd` (`WanderRoute`) | bit-exact integer port of world/wander `Route::make/sample/start_index` (checked against C++ vectors) |
 | `monsters/monsters_builder.gd` (`MonstersBuilder`) | `build(map, assets, tick)` draws roaming/stationary monsters (Minotaur skipped), `update(tick)` moves and faces them; `tests/run_monsters_tests.gd` |
-| `monsters/lair_wander.gd` (`LairWander`) | position-only mobile monsters roam to seeded points within their tether radius on valid ground (sea monsters stay on water); client stand-in until the server has its own lair wander |
+| `monsters/lair_wander.gd` (`LairWander`), `lair_ground.gd` (`LairGround`) | bit-exact integer port of `world/wander/lair.cpp`: position-only mobile monsters make seeded round trips inside their tether radius on valid ground (vectors pinned against the C++ output in `tests/run_monsters_tests.gd`) |
+| `MonstersBuilder.apply_server_state(id, {tick, x, y, heading, mode, flags})` | follow the server's `PackedState`; a patrol packet that agrees with the local route / lair is extrapolated exactly, chase and return along the heading. No packet for 100 ticks: the local route / lair stands in (offline fallback). Not wired to a transport yet: nothing in the repo sends wander state over the network |
 | `monsters/shot_wander.gd` | headless screenshot sequence of animated roamers (`MonstersBuilder.animated`, stepped without wall clock) |
 | `map_sites.gd` (`MapSites`) | `sites.json` plots and cover (sha256-checked), `plots_in_region`, `cover_in_radius`, flat-box MultiMesh drawing |
 | `map_demo.tscn/.gd` | demo with orbit camera |

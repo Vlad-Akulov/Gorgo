@@ -539,33 +539,56 @@ func _initialize() -> void:
 	var sc2: MonsterActor = am.entries["scylla"]["actor"]
 	check(sc2.anim.state == MonsterAnim.State.IDLE, "animated: an anchored monster idles")
 	anode.free()
-	# lair wander (position-only mobile monsters) and the other maps
-	var lw := LairWander.make(Vector2(100, 100), 20.0, 2.0, 40, 12345)
-	var lw2 := LairWander.make(Vector2(100, 100), 20.0, 2.0, 40, 12345)
-	var lw3 := LairWander.make(Vector2(100, 100), 20.0, 2.0, 40, 999)
-	var linside := true
-	var lmoved := 0.0
-	var lsame := true
-	var ldiffers := false
-	var llast := Vector2(100, 100)
-	for t in range(0, 6000, 7):
-		var la: Dictionary = lw.sample(t)
-		var lb: Dictionary = lw2.sample(t)
-		if (la["pos"] as Vector2).distance_to(Vector2(100, 100)) > 20.001: linside = false
-		if la["pos"] != lb["pos"]: lsame = false
-		if la["pos"] != lw3.sample(t)["pos"]: ldiffers = true
-		lmoved += (la["pos"] as Vector2).distance_to(llast)
-		llast = la["pos"]
-	check(linside, "lair: stays within the wander radius")
-	check(lsame and ldiffers, "lair: pure function of (seed, tick); another seed differs")
-	check(lmoved > 100.0, "lair: actually roams (%.0f m over 300 s)" % lmoved)
-	check(lw.sample(10)["pos"] == lw2.sample(10)["pos"] and lw.sample(5000)["pos"] == lw2.sample(5000)["pos"], "lair: sampling backwards restarts cleanly")
-	var no_sea := LairWander.make(Vector2(0, 0), 50.0, 2.0, 0, 7, func(p: Vector2) -> bool: return p.x < 10.0)
-	var ok_valid := true
-	for t in range(0, 4000, 11):
-		if (no_sea.sample(t)["pos"] as Vector2).x >= 10.0: ok_valid = false
-	check(ok_valid, "lair: never leaves valid ground")
-	for mp in ["troy_proto", "arcadia_proto", "archipelago_proto"]:
+	# lair wander: bit-exact against world/wander/lair.cpp (vectors printed by `lair_tests --vectors`)
+	var sg := _synthetic_ground()
+	var cases := {
+		"open_r30m": [false, Vector2i(51200, 51200), 3000, 150, 100],
+		"open_big_seed": [false, Vector2i(51200, 51200), 21000, 100, 400],
+		"ground_r30m": [true, Vector2i(50400, 52000), 3000, 150, 100],
+		"ground_r100m": [true, Vector2i(50400, 52000), 10000, 200, 60],
+		"ground_fast": [true, Vector2i(52000, 49500), 5000, 900, 0],
+	}
+	var vec_ok := 0
+	for v in LAIR_VEC:
+		var c: Array = cases[v[0]]
+		var lw := LairWander.make(c[1], c[2], c[3], 20, c[4], v[1], sg if c[0] else null)
+		var ls: Dictionary = lw.sample(v[2])
+		var good: bool = ls["pos"] == Vector2i(v[3], v[4]) and ls["heading"] == v[5] and ls["moving"] == (v[6] == 1)
+		if not good:
+			print("  vector %s seed=%d tick=%d: got %s h=%d m=%s" % [v[0], v[1], v[2], str(ls["pos"]), ls["heading"], str(ls["moving"])])
+		else:
+			vec_ok += 1
+	check(vec_ok == LAIR_VEC.size() and LAIR_VEC.size() == 70, "lair: all %d C++ vectors match" % LAIR_VEC.size())
+	check(LairWander.make(Vector2i.ZERO, 0, 100, 20, 0, 1) == null and LairWander.make(Vector2i.ZERO, 100, 0, 20, 0, 1) == null, "lair: bad config refused")
+	var stuck := LairWander.make(Vector2i(48000, 48000), 3000, 150, 20, 100, 3, sg)
+	check(stuck.sample(777)["pos"] == Vector2i(48000, 48000) and not stuck.sample(777)["moving"], "lair: centre on bad ground stays put")
+	# following the server: fresh PackedState wins, the local route / lair is only a stand-in
+	var fb := MonstersBuilder.new()
+	fb.animated = true
+	fb.manual_step = true
+	var fnode := fb.build(map, repo.path_join("assets"), 0)
+	var fe: Dictionary = fb.entries["cretan_bull"]
+	var froute: WanderRoute = fe["route"]
+	var fs500: Dictionary = froute.sample(fe["seed"], 500)
+	var pkt := {"tick": 500, "x": fs500["pos"].x, "y": fs500["pos"].y, "heading": fs500["heading"], "mode": 0, "flags": 1}
+	check(fb.source_of("cretan_bull", 520) == "local", "follow: offline (no packet) uses the local stand-in")
+	fb.apply_server_state("cretan_bull", pkt)
+	check(fb.source_of("cretan_bull", 520) == "server" and fb.source_of("cretan_bull", 500 + MonstersBuilder.SERVER_STALE_TICKS + 1) == "local", "follow: a fresh packet is followed, a stale one is not")
+	var fs520: Dictionary = froute.sample(fe["seed"], 520)
+	check(fb.state_at("cretan_bull", 520)["pos"] == Vector2(fs520["pos"]) / 100.0, "follow: an agreeing patrol packet extrapolates exactly along the shared path")
+	fb.apply_server_state("cretan_bull", {"tick": 500, "x": fs500["pos"].x + 5000, "y": fs500["pos"].y, "heading": 0, "mode": 0, "flags": 0})
+	check((fb.state_at("cretan_bull", 520)["pos"] as Vector2).distance_to(Vector2(fs500["pos"].x + 5000, fs500["pos"].y) / 100.0) < 1e-4, "follow: a disagreeing patrol packet is trusted (holds the server position)")
+	fb.apply_server_state("cretan_bull", {"tick": 500, "x": 100000, "y": 100000, "heading": 0, "mode": 1, "flags": 1})
+	var ch: Dictionary = fb.state_at("cretan_bull", 540)
+	var chase_mps := float(fe["behavior"]["speed_mps"]["chase"])
+	check(absf((ch["pos"] as Vector2).x - (1000.0 + chase_mps * 2.0)) < 0.01 and absf((ch["pos"] as Vector2).y - 1000.0) < 0.01, "follow: a chase packet moves along its heading at the chase speed")
+	fb.update(540)
+	fb.advance(0.05)
+	check(fe["actor"].anim.state == MonsterAnim.State.CHASE, "follow: the actor plays the chase animation from the server mode")
+	fb.update(500 + MonstersBuilder.SERVER_STALE_TICKS + 20)
+	check(fb.source_of("cretan_bull", 500 + MonstersBuilder.SERVER_STALE_TICKS + 20) == "local", "follow: silence falls back to the local stand-in")
+	fnode.free()
+	for mp in ["troy_proto", "arcadia_proto", "archipelago_proto", "crete_proto"]:
 		var mm := MapData.load_file(repo.path_join("maps/%s/map.json" % mp))
 		check(mm.ok(), "%s loads" % mp)
 		var tb := MonstersBuilder.new()
@@ -580,7 +603,7 @@ func _initialize() -> void:
 			if en["route"] != null: roam += 1
 			if en["lair"] != null: lairs += 1
 		check(roam + lairs > 0, "%s: %d routed and %d lair roamers" % [mp, roam, lairs])
-		for t in range(1, 401):
+		for t in range(1, 201):
 			tb.update(t)
 			tb.advance(0.05)
 		for id in tb.entries:
@@ -588,17 +611,107 @@ func _initialize() -> void:
 			if en2["lair"] == null:
 				continue
 			var l: LairWander = en2["lair"]
-			var worst := 0.0
-			for t in range(0, 20000, 53):
-				worst = maxf(worst, (l.sample(t)["pos"] as Vector2).distance_to(l.center))
-			check(worst <= l.radius_m + 0.01, "%s/%s: lair roam stays within %.0f m of its lair" % [mp, id, l.radius_m])
-			var sea: bool = en2["layer"] == "sea"
+			var g := l.ground
+			var worst := 0
+			var away := 0
 			var grounded := true
-			for t in range(0, 20000, 97):
-				var q: Vector2 = l.sample(t)["pos"]
-				var tile := mm.world_to_tile(q)
-				if mm.is_sea_id(mm.terrain_id_at(tile)) != sea: grounded = false
-			check(grounded, "%s/%s: stays on %s tiles" % [mp, id, "sea" if sea else "land"])
+			for t in range(0, 60000, 3):
+				var q: Vector2i = l.sample(t)["pos"]
+				worst = maxi(worst, roundi(Vector2(q - l.center).length()))
+				if q != l.center: away += 1
+				if not (g.at(q) or g.at(q + Vector2i(100, 0)) or g.at(q + Vector2i(-100, 0)) or g.at(q + Vector2i(0, 100)) or g.at(q + Vector2i(0, -100))):
+					grounded = false
+			check(worst <= l.radius_cm + 1, "%s/%s: lair roam stays within %d cm of its lair" % [mp, id, l.radius_cm])
+			check(grounded, "%s/%s: stays on its ground (within 1 m)" % [mp, id])
+			if g.at(l.center):
+				check(away > 1000, "%s/%s: a lair on valid ground roams" % [mp, id])
 		tn.free()
 	print("RESULT: ", "PASS" if failures == 0 else "%d FAILED" % failures)
 	quit(failures)
+
+
+## 60x60 tiles of 1600 cm with a hole every few tiles; identical to synthetic_mask() in lair_tests.cpp.
+func _synthetic_ground() -> LairGround:
+	var g := LairGround.new()
+	g.width = 60
+	g.height = 60
+	g.tile_cm = 1600
+	g.ok.resize(3600)
+	for ty in 60:
+		for tx in 60:
+			g.ok[ty * 60 + tx] = 1 if (tx * 7 + ty * 13) % 5 != 0 else 0
+	return g
+
+
+const LAIR_VEC := [
+	["open_r30m", 1, 0, 51200, 51200, 25701, 0],
+	["open_r30m", 1, 1, 51200, 51200, 25701, 0],
+	["open_r30m", 1, 2, 51200, 51200, 25701, 0],
+	["open_r30m", 1, 19, 51200, 51200, 25701, 0],
+	["open_r30m", 1, 20, 51200, 51200, 25701, 0],
+	["open_r30m", 1, 100, 51200, 51200, 25701, 0],
+	["open_r30m", 1, 399, 49987, 50787, 36191, 1],
+	["open_r30m", 1, 400, 49980, 50785, 36191, 1],
+	["open_r30m", 1, 1000, 51200, 51200, 3423, 0],
+	["open_r30m", 1, 4567, 51383, 48668, 49908, 1],
+	["open_r30m", 1, 12345, 51275, 52072, 15488, 1],
+	["open_r30m", 1, 99999, 51200, 51200, 27743, 0],
+	["open_r30m", 1, 1000003, 51197, 51177, 15076, 1],
+	["open_r30m", 1, 987654321, 50875, 51792, 21621, 0],
+	["open_big_seed", -1, 0, 64065, 49331, 31264, 1],
+	["open_big_seed", -1, 1, 64060, 49332, 31264, 1],
+	["open_big_seed", -1, 2, 64055, 49333, 31264, 1],
+	["open_big_seed", -1, 19, 63971, 49345, 31264, 1],
+	["open_big_seed", -1, 20, 63966, 49346, 31264, 1],
+	["open_big_seed", -1, 100, 63571, 49403, 31264, 1],
+	["open_big_seed", -1, 399, 62091, 49618, 31264, 1],
+	["open_big_seed", -1, 400, 62086, 49619, 31264, 1],
+	["open_big_seed", -1, 1000, 59117, 50050, 31264, 1],
+	["open_big_seed", -1, 4567, 48872, 48853, 41002, 0],
+	["open_big_seed", -1, 12345, 51200, 51200, 8234, 0],
+	["open_big_seed", -1, 99999, 46628, 49477, 3759, 1],
+	["open_big_seed", -1, 1000003, 51200, 51200, 6250, 0],
+	["open_big_seed", -1, 987654321, 57184, 61305, 43576, 1],
+	["ground_r30m", 7, 0, 49004, 52012, 32675, 1],
+	["ground_r30m", 7, 1, 48996, 52012, 32675, 1],
+	["ground_r30m", 7, 2, 48989, 52012, 32675, 1],
+	["ground_r30m", 7, 19, 48862, 52013, 32675, 1],
+	["ground_r30m", 7, 20, 48854, 52013, 32675, 1],
+	["ground_r30m", 7, 100, 48600, 52016, 32675, 0],
+	["ground_r30m", 7, 399, 50400, 52000, 65443, 0],
+	["ground_r30m", 7, 400, 50400, 52000, 65443, 0],
+	["ground_r30m", 7, 1000, 49585, 52160, 30746, 0],
+	["ground_r30m", 7, 4567, 50400, 52000, 63879, 0],
+	["ground_r30m", 7, 12345, 48919, 51762, 1658, 1],
+	["ground_r30m", 7, 99999, 50358, 53391, 16704, 1],
+	["ground_r30m", 7, 1000003, 50745, 53382, 13830, 1],
+	["ground_r30m", 7, 987654321, 49597, 52928, 56595, 1],
+	["ground_r100m", 123456789, 0, 50590, 54108, 48218, 1],
+	["ground_r100m", 123456789, 1, 50589, 54098, 48218, 1],
+	["ground_r100m", 123456789, 2, 50588, 54088, 48218, 1],
+	["ground_r100m", 123456789, 19, 50573, 53919, 48218, 1],
+	["ground_r100m", 123456789, 20, 50572, 53909, 48218, 1],
+	["ground_r100m", 123456789, 100, 50501, 53114, 48218, 1],
+	["ground_r100m", 123456789, 399, 50400, 52000, 48218, 0],
+	["ground_r100m", 123456789, 400, 50400, 52000, 48218, 0],
+	["ground_r100m", 123456789, 1000, 50400, 52000, 48218, 0],
+	["ground_r100m", 123456789, 4567, 52910, 56194, 43528, 1],
+	["ground_r100m", 123456789, 12345, 49725, 52279, 61450, 1],
+	["ground_r100m", 123456789, 99999, 50400, 52000, 47887, 0],
+	["ground_r100m", 123456789, 1000003, 51163, 53662, 11892, 1],
+	["ground_r100m", 123456789, 987654321, 49127, 52602, 28159, 1],
+	["ground_fast", 42, 0, 52804, 50410, 41606, 1],
+	["ground_fast", 42, 1, 52774, 50376, 41606, 1],
+	["ground_fast", 42, 2, 52744, 50342, 41606, 1],
+	["ground_fast", 42, 19, 52238, 49770, 41606, 1],
+	["ground_fast", 42, 20, 52209, 49736, 41606, 1],
+	["ground_fast", 42, 100, 52000, 49500, 50054, 0],
+	["ground_fast", 42, 399, 52000, 49500, 20591, 0],
+	["ground_fast", 42, 400, 52000, 49500, 20591, 0],
+	["ground_fast", 42, 1000, 50625, 49344, 1176, 1],
+	["ground_fast", 42, 4567, 50620, 48393, 39819, 1],
+	["ground_fast", 42, 12345, 52000, 49500, 39416, 0],
+	["ground_fast", 42, 99999, 51195, 47508, 45145, 1],
+	["ground_fast", 42, 1000003, 51696, 49656, 60606, 1],
+	["ground_fast", 42, 987654321, 52000, 49500, 49645, 0],
+]

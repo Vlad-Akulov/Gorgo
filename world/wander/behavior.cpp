@@ -544,4 +544,66 @@ bool plan_spawns(const std::string& map_json_path, const std::map<std::string, M
     return true;
 }
 
+bool load_ground_mask(const std::string& map_json_path, GroundKind kind, GroundMask& out, std::string* err) {
+    std::string e;
+    JV root;
+    auto fail = [&](const std::string& why) {
+        if (err) *err = map_json_path + ": " + why;
+        return false;
+    };
+    if (!parse_file(map_json_path, root, e)) { if (err) *err = e; return false; }
+    if (root.t != JV::kObj) return fail("not an object");
+    const JV* size = root.get("size_tiles");
+    const JV* tile_m = root.get("tile_m");
+    const JV* types = root.get("terrain_types");
+    const JV* layers = root.get("layers");
+    const JV* tl = layers && layers->t == JV::kObj ? layers->get("terrain") : nullptr;
+    const JV* file = tl && tl->t == JV::kObj ? tl->get("file") : nullptr;
+    if (!size || size->t != JV::kArr || size->a.size() != 2 || size->a[0].t != JV::kNum || size->a[1].t != JV::kNum ||
+        !tile_m || tile_m->t != JV::kNum || !types || types->t != JV::kArr || !file || file->t != JV::kStr)
+        return fail("not a layered map (needs size_tiles, tile_m, terrain_types, layers.terrain.file)");
+    const double w = size->a[0].n, h = size->a[1].n, tm = tile_m->n;
+    if (w < 1 || h < 1 || w > 4096 || h > 4096 || w != std::floor(w) || h != std::floor(h) || tm < 1 || tm > 1000 ||
+        tm != std::floor(tm))
+        return fail("bad size_tiles / tile_m");
+    std::vector<uint8_t> allowed(256, 0);
+    for (const JV& t : types->a) {
+        const JV* id = t.t == JV::kObj ? t.get("id") : nullptr;
+        const JV* wk = t.t == JV::kObj ? t.get("walkable") : nullptr;
+        const JV* sl = t.t == JV::kObj ? t.get("sailable") : nullptr;
+        if (!id || id->t != JV::kNum || id->n < 0 || id->n > 255 || !wk || wk->t != JV::kBool || !sl || sl->t != JV::kBool)
+            return fail("bad terrain_types entry");
+        allowed[size_t(id->n)] = kind == GroundKind::kSea ? sl->b : (wk->b && !sl->b);
+    }
+    const std::string name = file->s;
+    if (name.empty() || name.find('/') != std::string::npos || name.find('\\') != std::string::npos || name.find("..") != std::string::npos)
+        return fail("terrain file must be a plain relative name");
+    std::string bytes;
+    auto dir = std::filesystem::path(map_json_path).parent_path();
+    if (!read_file((dir / name).string(), bytes, e)) { if (err) *err = e; return false; }
+    if (bytes.size() != size_t(w) * size_t(h)) return fail("terrain file length does not match size_tiles");
+    GroundMask m;
+    m.width = int32_t(w);
+    m.height = int32_t(h);
+    m.tile_cm = int32_t(tm * 100);
+    m.ok.resize(bytes.size());
+    for (size_t i = 0; i < bytes.size(); ++i) m.ok[i] = allowed[uint8_t(bytes[i])];
+    out = std::move(m);
+    return true;
+}
+
+std::optional<LairWander> make_lair(const LairSpec& spec, const GroundMask* ground, std::string* err) {
+    LairConfig c;
+    c.center = spec.pos;
+    c.radius_cm = spec.wander_radius_cm;
+    c.speed_cmps = spec.behavior.patrol_cmps;
+    c.tick_hz = kSpawnTickHz;
+    c.pause_ticks = (spec.behavior.pause_min_cs * kSpawnTickHz + 50) / 100;
+    c.ground = ground;
+    LairError le = LairError::kOk;
+    auto w = LairWander::make(c, &le);
+    if (!w && err) *err = spec.map_id + ": invalid lair config (error " + std::to_string(int(le)) + ")";
+    return w;
+}
+
 }  // namespace gorgo::wander
