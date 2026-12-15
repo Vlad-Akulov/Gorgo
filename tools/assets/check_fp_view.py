@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check the first-person viewmodel stays out of the lower-left third of the screen.
 
-Projects spartan_fp_shield and spartan_fp_spear at packs/fp_viewmodel.REST_OFFSET with a
+Projects spartan_fp_shield and spartan_fp_spear at packs/viewmodel_fp.REST_OFFSET with a
 78 degree vertical fov and counts how much of the lower-left cell (x < 1/3 W, y > 2/3 H) each
 covers, at several aspect ratios. Exit 1 if either covers any of it at 16:10 or wider.
 Stdlib only:  python3 tools/assets/check_fp_view.py
@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import packs  # noqa: E402,F401
 from registry import ASSETS, build  # noqa: E402
 
-fp = importlib.import_module("packs.fp_viewmodel")
+fp = importlib.import_module("packs.viewmodel_fp")
 FOV, NEAR = 78.0, 0.05
 ASPECTS = [("4:3", 4 / 3, False), ("16:10", 16 / 10, True), ("16:9", 16 / 9, True), ("21:9", 21 / 9, True)]
 GX, GY = 160, 90
