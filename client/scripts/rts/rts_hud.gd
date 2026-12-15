@@ -63,6 +63,8 @@ func _ready() -> void:
 	toast_label = _label("", 20, Color(1, 0.6, 0.5))
 	toast_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	toast_label.position = Vector2(-120, -230)
+	toast_label.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.08))  # readable on the pale ground
+	toast_label.add_theme_constant_override("outline_size", 6)
 	add_child(toast_label)
 
 	# Minimap, bottom left
