@@ -1,0 +1,260 @@
+{
+ "format": 1,
+ "name": "Knossos Gate (prototype 0)",
+ "seed": 1,
+ "tile_size_m": 4,
+ "width": 64,
+ "height": 64,
+ "terrain": [
+  "WWWGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGWWWW",
+  "WWWGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGWWWW",
+  "WWWWGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGWWW",
+  "WWWWGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGWWW",
+  "WWWGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGWWWW",
+  "WWWGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGWWWW",
+  "WWWGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGWWW",
+  "WWWGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGWWW",
+  "WWWGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGWWWW",
+  "WWWFFFFFFGGGGGGGGGFFFGGGGGGGGGGGGGGGGGFFGGGGGGGGGGGFFFFFFGGGWWWW",
+  "WWWWFFFFFGGGGGGGGGFFFGGGGGGGGGGGGGGGGGFFGGGGGGFFFFFFFFFFFGFGWWWW",
+  "WWWWFFFFFGWWWWWGGGFFFGGGGGGGGGGGGGGGGGFFGGGGGGFGGGFFFFFFFGGGWWWW",
+  "WWWGGGGGGWWWWWWWGGGGGFFFGGGGGGFFFGGGFFFGGGGGGGGGFFFGFFFFFFGGGWWW",
+  "WWWGGGGGGWWWWWWWGGGGGFFFGGGGGGFFFGGGFFFGGGGGGGFGFFFFGFFFFFFFGWWW",
+  "WWFGGGGGGWWWWWWWGGGGGFFFGGGGGGFFFGGGFFFGGGGGGGGGFFFGFGFFFFGGWWWW",
+  "WWGGGGFFFWWWWWWWGGGGGGGGGGGGGGGGGGGGFFFGGGGGGGFFFGGGGFFFFGFGWWWW",
+  "WWWWGGFFFWWWWWWWGGGGGGGGGGGGGGGGGGGGFFFGGGGGGGFFFGGFFGFFFGFGGWWW",
+  "WWWWGGFFFGWWWWWGGGGGGGGGGGGGGGGGGGGGFFFGGGGGGGGGFFFFFFFFFGGFGWWW",
+  "WWWGGGFFFGGGGGGGGGFFFGGGGGGGGGFGGGGGFFFFFFGGGGGGGFFFFFFFFFFFWWWW",
+  "WWWGGGFFFGGGGGGGGGFFFGGGGGGGGGFFFGGGFFFFFFGGGGFGGGFFFFFFFFFFWWWW",
+  "WWFGGGFFFGGGGGGGGGFFFGGGGGGGGGFFFGGGFFFFFFGGGGFFFFFFFFFFFFFFWWWW",
+  "WWFGGGGGGGGGGGGGGGGGGGGGFFFFFFFFFGGGFFFGGGGGGGFGFGFFGFFFFGGFWWWW",
+  "WWWWGGGGGGGGGGGGGGGGGGGGFFFFFFFFFGGGFFFGGGGGGGFFGFGFFFFFFFGGGWWW",
+  "WWWWGGGGGGGGGGGGGGGGGGGGFFFFFFFFFGGGFFFGGGGGGGFGGGGFFFGFFFGFGWWW",
+  "WWWFFFFFFFFFGGGGGGGGGFFFGGGFFGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGFWWW",
+  "WWWFFFFFFFFFGGGGGGGGGFFFGGGFFGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGFWWW",
+  "WWGFFFFFFFFFGGGGGGGGGFFFGGGFGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGWWWW",
+  "WWMMMMMMMMMMMMMMMMMMMMMMMMMMGGGGGGGGMMMMMMMMMMMMMMMMMMMMMMMMWWWW",
+  "WWWWMMMMMMMMMMMMMMMMMMMMMMMGGGGGGGGGGMMMMMMMMMMMMMMMMMMMMMMMMWWW",
+  "WWWWMMMMMMMMMMMMMMMMMMMMMMMGGGGGGGGGGMMMMMMMMMMMMMMMMMMMMMMMMWWW",
+  "WWMMMMMMMMMMMMMMMMMMMMMMMMGGGGGGGGGGGGMMMMMMMMMMMMMMMMMMMMMMWWWW",
+  "WWMMMMMMMMMMMMMMMMMMMMMMMMGGGGGGGGGGGGMMMMMMMMMMMMMMMMMMMMMMWWWW",
+  "WWMMMMMMMMMMMMMMMMMMMMMMMMGGGGGGGGGGGGMMMMMMMMMMMMMMMMMMMMMMWWWW",
+  "WWMMMMMMMMMMMMMMMMMMMMMMMMGGGGGGGGGGGGMMMMMMMMMMMMMMMMMMMMMMWWWW",
+  "WWWWMMMMMMMMMMMMMMMMMMMMMMMGGGGGGGGGGMMMMMMMMMMMMMMMMMMMMMMMMWWW",
+  "WWWWMMMMMMMMMMMMMMMMMMMMMMMGGGGGGGGGGMMMMMMMMMMMMMMMMMMMMMMMMWWW",
+  "WWMMMMMMMMMMMMMMMMMMMMMMMMMMGGGGGGGGMMMMMMMMMMMMMMMMMMMMMMMMWWWW",
+  "WWGFFFFFFFFFGGGGGGGGGFFFGGGFGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGWWWW",
+  "WWWFFFFFFFFFGGGGGGGGGFFFGGGFFGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGFWWW",
+  "WWWFFFFFFFFFGGGGGGGGGFFFGGGFFGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGFWWW",
+  "WWWWGGGGGGGGGGGGGGGGGGGGFFFFFFFFFGGGFFFGGGGGGGFGGGGFFFGFFFGFGWWW",
+  "WWWWGGGGGGGGGGGGGGGGGGGGFFFFFFFFFGGGFFFGGGGGGGFFGFGFFFFFFFGGGWWW",
+  "WWFGGGGGGGGGGGGGGGGGGGGGFFFFFFFFFGGGFFFGGGGGGGFGFGFFGFFFFGGFWWWW",
+  "WWFGGGFFFGGGGGGGGGFFFGGGGGGGGGFFFGGGFFFFFFGGGGFFFFFFFFFFFFFFWWWW",
+  "WWWGGGFFFGGGGGGGGGFFFGGGGGGGGGFFFGGGFFFFFFGGGGFGGGFFFFFFFFFFWWWW",
+  "WWWGGGFFFGGGGGGGGGFFFGGGGGGGGGFGGGGGFFFFFFGGGGGGGFFFFFFFFFFFWWWW",
+  "WWWWGGFFFGWWWWWGGGGGGGGGGGGGGGGGGGGGFFFGGGGGGGGGFFFFFFFFFGGFGWWW",
+  "WWWWGGFFFWWWWWWWGGGGGGGGGGGGGGGGGGGGFFFGGGGGGGFFFGGFFGFFFGFGGWWW",
+  "WWGGGGFFFWWWWWWWGGGGGGGGGGGGGGGGGGGGFFFGGGGGGGFFFGGGGFFFFGFGWWWW",
+  "WWFGGGGGGWWWWWWWGGGGGFFFGGGGGGFFFGGGFFFGGGGGGGGGFFFGFGFFFFGGWWWW",
+  "WWWGGGGGGWWWWWWWGGGGGFFFGGGGGGFFFGGGFFFGGGGGGGFGFFFFGFFFFFFFGWWW",
+  "WWWGGGGGGWWWWWWWGGGGGFFFGGGGGGFFFGGGFFFGGGGGGGGGFFFGFFFFFFGGGWWW",
+  "WWWWFFFFFGWWWWWGGGFFFGGGGGGGGGGGGGGGGGFFGGGGGGFGGGFFFFFFFGGGWWWW",
+  "WWWWFFFFFGGGGGGGGGFFFGGGGGGGGGGGGGGGGGFFGGGGGGFFFFFFFFFFFGFGWWWW",
+  "WWWFFFFFFGGGGGGGGGFFFGGGGGGGGGGGGGGGGGFFGGGGGGGGGGGFFFFFFGGGWWWW",
+  "WWWGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGWWWW",
+  "WWWGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGWWW",
+  "WWWGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGWWW",
+  "WWWGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGWWWW",
+  "WWWGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGWWWW",
+  "WWWWGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGWWW",
+  "WWWWGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGWWW",
+  "WWWGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGWWWW",
+  "WWWGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGWWWW"
+ ],
+ "legend": {
+  "G": {
+   "name": "grass",
+   "walkable": true,
+   "cover": 0
+  },
+  "F": {
+   "name": "forest",
+   "walkable": true,
+   "cover": 1
+  },
+  "M": {
+   "name": "mountain",
+   "walkable": false
+  },
+  "W": {
+   "name": "water",
+   "walkable": false
+  }
+ },
+ "regions": [
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaddddddddddddddaaaa",
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaddddddddddddddaaaa",
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaddddddddddddddaaaa",
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaddddddddddddddaaaa",
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaddddddddddddddaaaa",
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaddddddddddddddaaaa",
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaddddddddddddddaaaa",
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaddddddddddddddaaaa",
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaddddddddddddddaaaa",
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaddddddddddddddaaaa",
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaddddddddddddddaaaa",
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaddddddddddddddaaaa",
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaddddddddddddddaaaa",
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaddddddddddddddaaaa",
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "aaaaaaaaaaaaaaaaaaaaaaaaccccccccccccccccaaaaaaaaaaaaaaaaaaaaaaaa",
+  "aaaaaaaaaaaaaaaaaaaaaaaaccccccccccccccccaaaaaaaaaaaaaaaaaaaaaaaa",
+  "aaaaaaaaaaaaaaaaaaaaaaaaccccccccccccccccaaaaaaaaaaaaaaaaaaaaaaaa",
+  "aaaaaaaaaaaaaaaaaaaaaaaaccccccccccccccccaaaaaaaaaaaaaaaaaaaaaaaa",
+  "aaaaaaaaaaaaaaaaaaaaaaaaccccccccccccccccaaaaaaaaaaaaaaaaaaaaaaaa",
+  "aaaaaaaaaaaaaaaaaaaaaaaaccccccccccccccccaaaaaaaaaaaaaaaaaaaaaaaa",
+  "bbbbbbbbbbbbbbbbbbbbbbbbccccccccccccccccbbbbbbbbbbbbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbccccccccccccccccbbbbbbbbbbbbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbccccccccccccccccbbbbbbbbbbbbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbccccccccccccccccbbbbbbbbbbbbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbccccccccccccccccbbbbbbbbbbbbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbccccccccccccccccbbbbbbbbbbbbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbeeeeeeeeeeeeeebbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbeeeeeeeeeeeeeebbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbeeeeeeeeeeeeeebbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbeeeeeeeeeeeeeebbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbeeeeeeeeeeeeeebbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbeeeeeeeeeeeeeebbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbeeeeeeeeeeeeeebbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbeeeeeeeeeeeeeebbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbeeeeeeeeeeeeeebbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbeeeeeeeeeeeeeebbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbeeeeeeeeeeeeeebbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbeeeeeeeeeeeeeebbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbeeeeeeeeeeeeeebbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbeeeeeeeeeeeeeebbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+ ],
+ "region_info": {
+  "a": {
+   "name": "Cadmea Fields",
+   "kind": "polis"
+  },
+  "b": {
+   "name": "Lakonian Plain",
+   "kind": "polis"
+  },
+  "c": {
+   "name": "The Gate",
+   "kind": "contested"
+  },
+  "d": {
+   "name": "Northern Wood",
+   "kind": "wild"
+  },
+  "e": {
+   "name": "Southern Wood",
+   "kind": "wild"
+  }
+ },
+ "starts": {
+  "thebes": [
+   32,
+   6
+  ],
+  "sparta": [
+   32,
+   57
+  ]
+ },
+ "features": [
+  {
+   "type": "chokepoint",
+   "x": 32,
+   "y": 31,
+   "region": "c"
+  },
+  {
+   "type": "bronze_mine",
+   "x": 22,
+   "y": 9,
+   "region": "a"
+  },
+  {
+   "type": "bronze_mine",
+   "x": 22,
+   "y": 54,
+   "region": "b"
+  },
+  {
+   "type": "bronze_mine",
+   "x": 41,
+   "y": 10,
+   "region": "a"
+  },
+  {
+   "type": "bronze_mine",
+   "x": 41,
+   "y": 53,
+   "region": "b"
+  },
+  {
+   "type": "bronze_mine",
+   "x": 32,
+   "y": 17,
+   "region": "a"
+  },
+  {
+   "type": "bronze_mine",
+   "x": 32,
+   "y": 46,
+   "region": "b"
+  },
+  {
+   "type": "bronze_mine",
+   "x": 32,
+   "y": 22,
+   "region": "a"
+  },
+  {
+   "type": "bronze_mine",
+   "x": 32,
+   "y": 41,
+   "region": "b"
+  },
+  {
+   "type": "sanctuary",
+   "x": 52,
+   "y": 16,
+   "region": "d"
+  },
+  {
+   "type": "sanctuary",
+   "x": 52,
+   "y": 47,
+   "region": "e"
+  }
+ ]
+}
