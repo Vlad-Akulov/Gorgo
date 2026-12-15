@@ -5,3 +5,4 @@ build*/
 *.user
 __pycache__/
 .godot/
+gorgo_viewer.html
