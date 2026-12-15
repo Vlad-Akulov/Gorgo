@@ -34,7 +34,7 @@ const SCATTER_MODELS := {
 const FOREST_MODELS := ["oak_small", "oak_holm", "pine_stone", "olive_mature", "cypress_flame"]
 
 ## `scatter` may be null; then forest tiles get hashed trees (proto0 has no scatter).
-static func place(m: MapData, scatter: MapScatter = null) -> Array:
+static func place(m: MapData, scatter: MapScatter = null, water_roads: WaterRoads = null) -> Array:
 	var out: Array = []
 	if scatter != null and scatter.ok():
 		var i := 0
@@ -47,6 +47,8 @@ static func place(m: MapData, scatter: MapScatter = null) -> Array:
 	else:
 		_forest_tiles(m, out)
 	_features(m, out)
+	if water_roads != null:
+		out.append_array(FloraPlacer.place(m, water_roads))
 	return out
 
 

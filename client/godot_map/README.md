@@ -17,6 +17,8 @@ Z = y, Y = height. Heights are taken as metres (one byte each).
 | `map_data.gd` (`MapData`) | parse + validate, tile/world/Godot conversion, `terrain_type_at`, `region_at`, `height_at` (bilinear), homes, lanes, monsters, features |
 | `map_mesh.gd` (`MapMesh`) | `build_terrain()` flat-coloured per-tile ArrayMesh, `build_water()`, `build_node()` |
 | `map_overlay.gd` (`MapOverlay`) | region borders, home cities and harbours, sea lanes, monster slots and routes, proto0 features |
+| `monsters/wander_route.gd` (`WanderRoute`) | bit-exact integer port of world/wander `Route::make/sample/start_index` (checked against C++ vectors) |
+| `monsters/monsters_builder.gd` (`MonstersBuilder`) | `build(map, assets, tick)` draws roaming/stationary monsters (Minotaur skipped), `update(tick)` moves and faces them; `tests/run_monsters_tests.gd` |
 | `map_demo.tscn/.gd` | demo with orbit camera |
 | `tests/run_tests.gd` | headless tests (80 checks) |
 
@@ -52,3 +54,31 @@ var d := MapData.load_file(path); var sc := MapScatter.load_dir(map_dir)
 add_child(MapMesh.build_node(d)); add_child(PropsBuilder.new().build(d, "<repo>/assets", sc))
 godot --headless --path client/godot_map --script res://tests/run_props_tests.gd
 ```
+
+## Labyrinth
+
+`labyrinth/fair_labyrinth_gen.gd` (`FairLabyrinthGen`) is an exact GDScript port of the fair seasonal generator
+`world/labyrinth/fair_labyrinth.cpp` (passage bits per cell; matches every hash in `fair_golden.txt`). `labyrinth/labyrinth_builder.gd`
+(`LabyrinthBuilder`) draws wall segments on the closed cell edges in 4 m cells, with only the season's open shafts, from the `labyrinth_*` models as its own layer node under Knossos at y = -20 m
+(`LabyrinthBuilder.origin_from_map(map, map_json_dict)` gives the NW corner).
+
+```
+godot --headless --path client/godot_map --script res://tests/run_labyrinth_tests.gd
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a godot --path client/godot_map --rendering-driver opengl3 --script res://labyrinth/render_labyrinth.gd -- out.png [top|angle]
+```
+
+## Water, roads and flora
+
+`props/water_roads.gd` (`WaterRoads`) loads `roads_rivers.json` + `overlay.bin` (sha256-checked, refused on mismatch).
+`props/flora_placer.gd` dresses it: reeds and lily pads on rivers, stone/wooden bridges at fords, herms and cypresses
+along roads, cliff faces on cliff tiles, wheat/vineyards/barley/lavender round the poleis, driftwood on beaches.
+Pass the `WaterRoads` as the last argument of `PropsBuilder.build`. The sea floor is now drawn at -2 m / -8 m, below the
+water plane, which removed the striping (`height_at` still returns the data height).
+
+## One call: `MapWorld`
+
+`map_world.gd` assembles terrain, props (scatter and flora), monsters and the Labyrinth:
+`var w := MapWorld.new(); add_child(w); w.load_map(map_json, assets_dir, match_seed, season, tick)`, then `w.set_tick(tick)` each
+sim tick and `w.show_labyrinth(true)` to look under Knossos. `map_demo` uses it (keys: L Labyrinth, M monsters; `--labyrinth` to start there).
+Monster route speed and pause come from `assets/behavior/*.json` through `BehaviorData`. Test: `tests/run_world_tests.gd`.
+The main prototype client (`client/scripts/map_view.gd`) plays proto0, which has no monsters or Labyrinth, so it is not wired.
