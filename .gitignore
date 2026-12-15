@@ -4,4 +4,4 @@ build*/
 .idea/
 *.user
 __pycache__/
-*.pyc
+.godot/

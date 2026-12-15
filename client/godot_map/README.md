@@ -1,0 +1,54 @@
+# Gorgo Godot map loader
+
+Loads both map formats described in `docs/world-map.md`:
+
+* `maps/proto0.json` (ASCII grid rows, 64x64 @ 4 m, flat)
+* `maps/crete_proto/map.json` + `terrain.bin`, `height.bin`, `region.bin`
+  (192x128 @ 16 m). Each layer's size and sha256 are checked against
+  `map.json`; any mismatch refuses the load (`MapData.errors`, `ok()`).
+
+Coordinates: world metres, x east, y south from the NW corner. Godot X = x,
+Z = y, Y = height. Heights are taken as metres (one byte each).
+
+## Files
+
+| File | Purpose |
+|---|---|
+| `map_data.gd` (`MapData`) | parse + validate, tile/world/Godot conversion, `terrain_type_at`, `region_at`, `height_at` (bilinear), homes, lanes, monsters, features |
+| `map_mesh.gd` (`MapMesh`) | `build_terrain()` flat-coloured per-tile ArrayMesh, `build_water()`, `build_node()` |
+| `map_overlay.gd` (`MapOverlay`) | region borders, home cities and harbours, sea lanes, monster slots and routes, proto0 features |
+| `map_demo.tscn/.gd` | demo with orbit camera |
+| `tests/run_tests.gd` | headless tests (80 checks) |
+
+Usage: `var d := MapData.load_file(path); if d.ok(): add_child(MapMesh.build_node(d)); add_child(MapOverlay.build(d))`.
+
+## Run
+
+```
+godot --path client/godot_map                      # demo (1/2 switch map, O overlay, H height x4, drag orbit, wheel zoom, WASD pan)
+godot --path client/godot_map -- --map=../../maps/proto0.json --shot=out.png   # render one frame to a PNG, quit
+godot --headless --path client/godot_map --import  # first time only
+godot --headless --path client/godot_map --script res://tests/run_tests.gd     # exit code 0 = pass
+```
+
+Developed and tested against Godot 4.3-stable.
+
+## Notes
+
+* Prototype 0 has no heights: terrain is flat, sea level 0.5 m.
+* Terrain ids for proto0 are assigned from sorted legend characters; names come from the legend.
+* Layer file names in `map.json` must be plain relative names (no `..`).
+* Labyrinth, roads and rivers are not data yet, so they are not drawn.
+
+## Props (placeholder models)
+
+`props/` places the `.glb` models from `assets/manifest.json` on the map: `PropLibrary` loads glb at run time (no editor
+import), `PropPlacer` decides what stands where (features, cities, temple, Minotaur, trees), `PropsBuilder` makes one
+`MultiMesh` per model part, `MapScatter` reads `scatter.bin` (sha256-checked against `kinds.json`; every scatter kind maps to several models in
+`PropPlacer.SCATTER_MODELS`, picked by hash).
+
+```
+var d := MapData.load_file(path); var sc := MapScatter.load_dir(map_dir)
+add_child(MapMesh.build_node(d)); add_child(PropsBuilder.new().build(d, "<repo>/assets", sc))
+godot --headless --path client/godot_map --script res://tests/run_props_tests.gd
+```

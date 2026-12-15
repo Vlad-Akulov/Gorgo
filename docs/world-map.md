@@ -167,3 +167,23 @@ lane ends are on beaches and their waypoints are on water.
 - A way to show the map in game: the Godot reader for `map.json` and the byte layers.
 - Region borders are Voronoi cells; a hand-drawn pass would look better.
 - Heights are in the data but `prototype.md` says prototype 0 is flat, so `proto0.json` has none.
+
+## Rivers, roads and scatter (round 2)
+
+Generated after the base map; none of it changes `map.json`, the three base
+layers, or `check_map.py`.
+
+- `tools/map/gen_water_roads.py` writes `roads_rivers.json` and `overlay.bin`
+  (one byte per tile: 0 none, 1 river, 2 road, 3 ford or bridge, 4 cliff). Eight
+  rivers (two per quadrant, from the mountains to the sea, never uphill in the
+  flooded heights, 4-fold mirrored) and 36 roads (A* with terrain costs:
+  home to Knossos, home to polis, ports, and links through the west and east
+  passes). Four fords. Every home reaches Knossos crossing at most one river.
+  Run `--check` after regenerating. Known weakness: the rivers are a mild
+  obstacle, not a barrier; no home needs a ford to reach Knossos. Four rivers
+  also rise by 1 m (tile quantisation) along part of their course.
+- `tools/map/gen_scatter.py` writes `scatter.bin` and `kinds.json`: 106k
+  trees, shrubs and rocks, mirrored, placed by blue noise and kept off roads,
+  rivers and city centres. **Cosmetic and client-side only. The server must
+  never load, replicate or checksum it.**
+- Both scripts are deterministic and use integer hashing only.
