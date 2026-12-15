@@ -126,3 +126,24 @@ remains under `--extreme`.
 Pocket: sprint, cover-hug and swarm intruders still wipe the Argo in 96-100%
 of games. A `wanderer` Argo strategy was added to keep "hold reset because the
 unit left" covered.
+
+## Pocket intruder damage sweep (`--shot-damage`)
+
+Intruders are killable (100 hp, 5 s respawn) and `playtest_pocket --shot-damage N`
+sets what one intruder shot does (default 30, a javelin; the first harness used
+6). Argo win / wiped / expired %, averaged over the six active Argo strategies
+(idle and spam-invalid left out), 40 seeds:
+
+| intruder | dmg 6 | dmg 30 |
+|---|---|---|
+| sprint | 37 / 46 / 18 | 0 / 100 / 0 |
+| camp | 39 / 25 / 36 | 0 / 67 / 33 |
+| snipe | 70 / 10 / 20 | 40 / 23 / 36 |
+| cover-hug | 50 / 37 / 12 | 1 / 99 / 0 |
+| in-out | 74 / 0 / 26 | 73 / 3 / 23 |
+| swarm | 0 / 100 / 0 | 0 / 100 / 0 |
+| still, loiter | 58 / 0 / 42, 73 / 0 / 27 | same |
+| degenerate | 0 / 0 / 100 | same |
+
+At 6 damage the Argo can win most fights except a swarm; at 30 any intruder who
+walks at it wins. Swarm wipes the Argo at either setting.
