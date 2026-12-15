@@ -668,7 +668,7 @@ struct Args {
 
 // Checks the CommandResult values directly on a throwaway sim (the matches only see them through the
 // chaos agent, which discards them).
-std::vector<std::string> probe_command_results(const std::shared_ptr<const GameMap>& map, bool seen[6]) {
+std::vector<std::string> probe_command_results(const std::shared_ptr<const GameMap>& map, bool seen[16]) {
     std::vector<std::string> bad;
     Sim sim(map);
     const uint8_t sp = sim.add_player(Faction::Sparta, "s", true), th = sim.add_player(Faction::Thebes, "t", true);
@@ -699,10 +699,11 @@ std::vector<std::string> probe_command_results(const std::shared_ptr<const GameM
     CommandResult last = CommandResult::Ok;
     for (int i = 0; i < 20 && last == CommandResult::Ok; ++i) last = mark(sim.command(th, sow)), ok += last == CommandResult::Ok;
     if (last != CommandResult::QueueFull && last != CommandResult::CannotAfford) bad.push_back("flooding sow orders never hit a limit");
-    for (int i = 0; i < 40; ++i) sow.kind = UnitKind::Brute, mark(sim.command(th, sow));
-    if (!seen[size_t(CommandResult::CannotAfford)]) {
+    for (int i = 0; i < 40; ++i) sow.kind = UnitKind::Runner, mark(sim.command(th, sow));
+    if (!seen[size_t(CommandResult::CannotAfford)]) {  // broke: a Runner is no longer affordable
+        const_cast<Player*>(sim.player(th))->bronze = 0;
         for (const auto& [id, b] : sim.buildings())
-            if (b.kind == BuildingKind::ToothField) { sow.building = id; sow.kind = UnitKind::Brute; for (int i = 0; i < 6; ++i) mark(sim.command(th, sow)); }
+            if (b.kind == BuildingKind::ToothField) { sow.building = id; sow.kind = UnitKind::Runner; for (int i = 0; i < 6; ++i) mark(sim.command(th, sow)); }
     }
     return bad;
 }
@@ -861,7 +862,7 @@ int main(int argc, char** argv) {
                 stall_worst, stall_matches, trying_matches, stuck_total);
 
     // coverage
-    bool seen[6] = {};
+    bool seen[16] = {};
     for (const auto& b : probe_command_results(map, seen)) std::printf("COMMAND PROBE FAILED: %s\n", b.c_str()), ++failures;
     struct Cov {
         const char* name;
