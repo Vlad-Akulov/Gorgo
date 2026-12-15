@@ -112,6 +112,7 @@ func _initialize() -> void:
 	check(is_equal_approx(kn.position.y, d.sea_level_m), "sea monster sits at sea level")
 	var roam: Dictionary = w.monsters.entries["harpies_roam"]
 	check(roam["route"] != null, "harpies_roam follows its route")
-	check(w.labyrinth_node == null and w.sites == null, "no labyrinth, no sites file")
+	check(w.labyrinth_node == null, "no labyrinth")
+	check(w.sites != null and w.sites.plots.size() > 0, "sites file loaded")
 	print("RESULT: ", "PASS" if failures == 0 else "%d FAILED" % failures)
 	quit(failures)

@@ -2,9 +2,9 @@ extends Node3D
 ## Demo: loads a map, shows terrain + overlay, orbit camera.
 ## Controls: left-drag orbit, wheel zoom, right/middle-drag or WASD pan,
 ## 1 proto0, 2 Crete, 3 Troy, 4 Arcadia, 5 Archipelago, N next map, O overlay, H height x4, L Labyrinth (under Knossos),
-## M monsters, G building sites and cover, [ and ] (or the slider) storm season (Archipelago), K storms off.
+## M monsters, G building sites and cover, [ and ] (or the slider) storm season (Archipelago), K storms off, T cycle the Troy siege (tick 0, 50 / 75 / 90 percent, fall).
 ## CLI (after --): --map=<path to proto0.json or map.json>  --shot=<out.png> (then quits)  --labyrinth (start in the Labyrinth view)
-##   --sites  --nooverlay  --season=N  --cam=x,y,dist[,yaw,pitch]  (look at world point x,y metres from dist metres; angles in radians)
+##   --tick=N (siege tick, Troy)  --sites  --nooverlay  --season=N  --cam=x,y,dist[,yaw,pitch]  (look at world point x,y metres from dist metres; angles in radians)
 
 const MAPS := {
 	KEY_1: "../maps/proto0.json",
@@ -34,6 +34,8 @@ var season_slider: HSlider
 var show_sites := false
 var hide_overlay := false
 var season := -1
+var siege_tick := 0
+var siege_step := 0
 var cam_override: Array = []
 var current_key := KEY_2
 
@@ -57,6 +59,8 @@ func _ready() -> void:
 			hide_overlay = true
 		elif a == "--sites":
 			show_sites = true
+		elif a.begins_with("--tick="):
+			siege_tick = int(a.substr(7))
 		elif a.begins_with("--season="):
 			season = int(a.substr(9))
 		elif a.begins_with("--cam="):
@@ -123,6 +127,7 @@ func _load(path: String) -> void:
 		world.show_labyrinth(true)
 	world.show_sites = show_sites
 	world.season = season
+	world.add_siege(siege_tick)
 	overlay_node = world.add_overlay()
 	overlay_node.visible = not hide_overlay
 	var s := data.size_m()
@@ -147,6 +152,10 @@ func _update_label() -> void:
 	if data.season_count() > 0:
 		t += "\nstorm season %s: cut %s, announced %s" % [
 			"none" if season < 0 else str(season), ",".join(data.cut_lanes(season)), ",".join(data.announced_cut_lanes(season))]
+	if data.has_siege():
+		var st := data.siege_state(siege_tick)
+		t += "\nsiege tick %d: %s, breach %d, walls %d%%, falls in %d ticks (T cycles)" % [
+			siege_tick, st["phase"], st["breach_stage"], roundi(st["wall_integrity"] * 100.0), st["ticks_to_fall"]]
 	if not world.errors.is_empty():
 		t += "\nPROBLEMS: " + "; ".join(world.errors)
 	label.text = t
@@ -195,6 +204,15 @@ func _unhandled_input(ev: InputEvent) -> void:
 		elif ev.keycode == KEY_G and world:
 			show_sites = not show_sites
 			world.show_sites = show_sites
+			_update_label()
+		elif ev.keycode == KEY_T and world and data.has_siege():
+			var ticks: Array[int] = [0]
+			for b in data.siege["breach_ticks"]:
+				ticks.append(b)
+			ticks.append(data.siege["fall_tick"])
+			siege_step = (siege_step + 1) % ticks.size()
+			siege_tick = ticks[siege_step]
+			world.set_siege_tick(siege_tick)
 			_update_label()
 		elif ev.keycode == KEY_BRACKETRIGHT:
 			_set_season(season + 1)
