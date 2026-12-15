@@ -28,6 +28,19 @@ namespace gorgo::game {
 inline constexpr float kJavelinPeriod = 0.75f;
 
 inline constexpr uint8_t kBtnFire = 1, kBtnJump = 2, kBtnBash = 4, kBtnPlant = 8;
+// Use: on the press, enter or leave the Labyrinth at a portal within kPortalReachM (docs/labyrinth.md, "Entering").
+inline constexpr uint8_t kBtnUse = 16;
+
+// The Labyrinth is a second layer with its own tile map. A hero inside it keeps world positions shifted by
+// kMazeWorldX in x, so nothing on the surface (distance checks, fog, javelin rays) ever meets it, and every system
+// that moves a hero picks the right map from the position alone (hero_step_in). A power of two keeps floats exact.
+inline constexpr float kMazeWorldX = 4096.0f;
+inline constexpr float kPortalReachM = 3.5f;
+inline bool in_maze(Vec2 p) { return p.x >= kMazeWorldX * 0.5f; }
+struct MazePortal {
+    Vec2 surface;  // where the entrance stands on the surface map
+    Vec2 inside;   // world position (already shifted) of the matching cell in the Labyrinth
+};
 
 struct HeroInput {
     int8_t move_x = 0;  // strafe: +127 is full right
@@ -56,6 +69,9 @@ struct HeroStep {
 // Advances `body` by one input of `dt` seconds: walking, jumping, gravity, the
 // bash dash and its cooldown. Pure: depends only on its arguments.
 HeroStep hero_step(const GameMap& map, HeroBody& body, const HeroInput& input, float dt);
+// hero_step on the map the body's position belongs to: `maze` (local coordinates, shifted by kMazeWorldX) when the
+// body is in the Labyrinth and `maze` is set, the surface map otherwise.
+HeroStep hero_step_in(const GameMap& surface, const GameMap* maze, HeroBody& body, const HeroInput& input, float dt);
 // The input as the hero sees it when slowed to `speed_pct` percent (the Argo pocket's turn): the move axes are
 // scaled. Server and client predictor both call this, so they stay in step.
 inline HeroInput with_speed(HeroInput in, int speed_pct) {
@@ -168,6 +184,7 @@ struct Hero {
     std::deque<HeroInput> inputs;  // received, not yet applied: one is applied per tick
     uint32_t applied_seq = 0;  // seq of the last input applied to movement
     bool plant_was_down = false;
+    bool use_was_down = false;
 };
 
 struct Building {
@@ -234,6 +251,12 @@ public:
     // `kleos_pct` scales the Kleos Thebes earns if this kills the hero (100 = a normal hero kill; monsters pass their setting).
     bool hurt_hero(uint32_t hero_id, int amount, int kleos_pct = 100);
     bool set_hero_speed_pct(uint32_t hero_id, int pct);
+    // Installs the Labyrinth layer (map in local coordinates) and the portals into it. Heroes use a portal with kBtnUse.
+    void set_maze(std::shared_ptr<const GameMap> maze, std::vector<MazePortal> portals);
+    const GameMap* maze() const { return maze_.get(); }
+    const std::vector<MazePortal>& portals() const { return portals_; }
+    // Kleos from outside the sim's own rules (a reward the server grants, e.g. the Labyrinth's chamber).
+    void award_kleos(Faction f, int amount) { add_kleos(f, amount); }
     // Puts a hero somewhere (tests, and later mission drop-ins); clears its velocity.
     bool teleport_hero(uint32_t hero_id, Vec2 pos);
     bool teleport_unit(uint32_t unit_id, Vec2 pos);
@@ -291,6 +314,7 @@ private:
     void fire_javelin(Hero& h);
     void bash_hit(Hero& h);
     void plant_standard(Hero& h);
+    void use_portal(Hero& h);
     void tick_units(float dt);
     void tick_unit(Unit& u, float dt);
     void tick_buildings(float dt);
@@ -308,6 +332,8 @@ private:
     Unit* find_unit(uint32_t id);
 
     std::shared_ptr<const GameMap> map_;
+    std::shared_ptr<const GameMap> maze_;
+    std::vector<MazePortal> portals_;
     SimConfig config_;
     std::vector<Player> players_;
     std::map<uint32_t, Unit> units_;

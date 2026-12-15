@@ -19,7 +19,7 @@ Input, every frame. The bridge repeats the last input every 16 ms if none arrive
 ```json
 {"t":"input","mx":-127..127,"my":-127..127,"yaw":0..65535,"pitch":-32767..32767,"b":0..255}
 ```
-`mx` strafe (+ right), `my` forward, `yaw` 65536 steps per turn, `pitch` -32767..32767 = -90..+90 degrees. `b` bits: 1 fire, 2 jump, 4 bash, 8 plant. Out-of-range values: the whole message is dropped.
+`mx` strafe (+ right), `my` forward, `yaw` 65536 steps per turn, `pitch` -32767..32767 = -90..+90 degrees. `b` bits: 1 fire, 2 jump, 4 bash, 8 plant, 16 use (enter or leave the Labyrinth, on the press). Out-of-range values: the whole message is dropped.
 
 Commands (Theban player):
 ```json

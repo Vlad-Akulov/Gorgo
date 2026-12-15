@@ -16,6 +16,7 @@ const BTN_FIRE := 1
 const BTN_JUMP := 2
 const BTN_BASH := 4
 const BTN_PLANT := 8
+const BTN_USE := 16  # F: enter or leave the Labyrinth at a gate (needs the server's --maze)
 
 # event types, as numbered by the server
 const EV_FIRE := 0
@@ -56,6 +57,10 @@ var _vm_bash_prev := false
 var _fov_kick := 0.0
 var _plant_pressed := false
 var _args: Dictionary = {}
+var _maze: MazeView
+var _minotaur: MonsterActor  # the Labyrinth's Minotaur, once the server shows it
+var _maze_light: OmniLight3D  # follows the camera inside the maze, where the sun does not reach
+var _env: Environment
 var _frames := 0
 var _hitmarker := 0.0
 
@@ -82,6 +87,12 @@ func _ready() -> void:
 	Net.world_updated.connect(_on_world)
 	Net.event_received.connect(_on_event)
 	Net.welcome_received.connect(func(_w: Dictionary) -> void: _load_map())
+	_maze = MazeView.new()
+	_maze.name = "Maze"
+	add_child(_maze)
+	Net.maze_received.connect(_maze.build)
+	if not Net.maze.is_empty():
+		_maze.build(Net.maze)
 	Net.status_changed.connect(func(_s: Dictionary) -> void: _refresh_status())
 	_load_map()
 	_pitch = float(_args.get("pitch", 0.0))
@@ -99,6 +110,7 @@ func _build_world() -> void:
 	env.fog_enabled = not _args.has("nofog")
 	env.fog_light_color = Color(0.7, 0.78, 0.88)
 	env.fog_density = 0.004
+	_env = env
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -114,6 +126,12 @@ func _build_world() -> void:
 	_camera.far = 600.0
 	_camera.current = true
 	add_child(_camera)
+	_maze_light = OmniLight3D.new()
+	_maze_light.omni_range = 20.0
+	_maze_light.light_energy = 1.6
+	_maze_light.light_color = Color(1.0, 0.82, 0.55)
+	_maze_light.visible = false
+	_camera.add_child(_maze_light)
 
 	_viewmodel = Node3D.new()
 	_camera.add_child(_viewmodel)
@@ -474,6 +492,7 @@ func _read_input() -> Dictionary:
 		if Input.is_key_pressed(KEY_SPACE): b |= BTN_JUMP
 		if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or Input.is_key_pressed(KEY_SHIFT): b |= BTN_BASH
 		if Input.is_key_pressed(KEY_E): b |= BTN_PLANT
+		if Input.is_key_pressed(KEY_F): b |= BTN_USE
 	return {"mx": mx, "my": my, "b": b}
 
 
@@ -539,11 +558,40 @@ func _on_world() -> void:
 		_set_target(e, Vector3(float(h[1]), float(h[3]), float(h[2])), float(h[4]), int(h[6]), true)
 		(e["node"] as Node3D).visible = (int(h[7]) & FLAG_DEAD) == 0
 		seen[id] = true
+	_update_maze(mine)
 	for id in _entities.keys():
 		if not seen.has(id):
 			(_entities[id]["node"] as Node3D).queue_free()
 			_entities.erase(id)
 	_update_hud(mine)
+
+
+## The Labyrinth: the Minotaur (a monster entity of kind 3), the gate prompt, and the lighting that suits being underground.
+func _update_maze(mine: Array) -> void:
+	for mo in Net.world.get("monsters", []):
+		if int(mo[6]) != 3:
+			continue  # roaming monsters of the surface are drawn by their own view
+		if _minotaur == null:
+			_minotaur = MonsterActor.new().setup("minotaur", FpsModels.hero_placeholder)
+			add_child(_minotaur)
+		# nav.h Mode: 0 patrol, 1 track, 2 charge, 3 stunned. The monster animator knows patrol / chase / return.
+		var nav_mode := int(mo[4])
+		_minotaur.apply_server_state(Vector3(float(mo[1]) / 100.0, 0, float(mo[2]) / 100.0), float(mo[3]) * TAU / 65536.0,
+			0 if nav_mode == 0 or nav_mode == 3 else 1, (int(mo[5]) & 1) != 0)
+	var hx := 0.0
+	var hy := 0.0
+	if mine.size() > 2:
+		hx = float(mine[1])
+		hy = float(mine[2])
+	var under := MazeView.inside(hx)
+	_maze_light.visible = under
+	_env.ambient_light_energy = 0.1 if under else 0.45
+	_env.background_color = Color(0.02, 0.02, 0.03) if under else Color(0.55, 0.7, 0.85)
+	_env.fog_enabled = under or not _args.has("nofog")
+	_env.fog_density = 0.03 if under else 0.004
+	_env.fog_light_color = Color(0.05, 0.04, 0.03) if under else Color(0.7, 0.78, 0.88)
+	if _maze != null:
+		_maze.update_hero(hx, hy, not _args.has("nohud") and mine.size() > 2)
 
 
 func _ensure(id: int, tag: String, make: Callable) -> Dictionary:

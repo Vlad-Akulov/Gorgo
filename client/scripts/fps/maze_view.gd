@@ -1,0 +1,333 @@
+class_name MazeView
+extends Node3D
+## The Labyrinth layer, drawn from the kit (assets/models/labyrinth_kit_*.glb) the way docs/labyrinth.md describes:
+## wall posts on the 4 m lattice (1 m thick), a floor slab per cell, the chamber slab and four pillars, torches, doors at
+## the two gates, a shaft piece where a shaft is open. Everything of one piece is one MultiMesh, so ~3,500 pieces are a
+## handful of draw calls. It is a port of tools/labyrinth/place.py (same rules, fed the passage bits the bridge sends in
+## its "maze" message, bridge_json.cpp maze_json), plus the surface gates and the "F: enter / leave" prompt.
+## Frames: the kit's local frame is x east, z south, origin at the NW corner of the grid; the sim's tile map is that
+## frame shifted by 0.5 m (so 1 m tiles line up with the 1 m posts), and the whole layer sits at x >= SHIFT
+## (kMazeWorldX in game/include/gorgo/game/sim.h), which is how the server tells layers apart.
+
+const SHIFT := 4096.0
+const TILE_OFFSET := 0.5   # map metres = kit metres + this
+const REACH := 3.5         # metres: how close a hero must stand to a gate for Use to work (kPortalReachM)
+const CELL := 4.0
+const N := 1
+const E := 2
+const S := 4
+const W := 8
+const KIT := {"labyrinth_kit_end": W, "labyrinth_kit_wall": E | W, "labyrinth_kit_corner": N | E,
+	"labyrinth_kit_tjunction": N | E | W, "labyrinth_kit_cross": N | E | S | W}
+
+var portals: Array = []  # [sx, sy, ix, iy] in world metres
+var placements: Dictionary = {}  # piece name -> Array[Transform3D] (kit frame), kept for tests
+var _prompt: Label
+var _built := false
+
+
+func _ready() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	_prompt = Label.new()
+	_prompt.add_theme_font_size_override("font_size", 28)
+	_prompt.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	_prompt.add_theme_constant_override("outline_size", 8)
+	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	layer.add_child(_prompt)
+	_prompt.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_prompt.position.y -= 140
+	_prompt.visible = false
+
+
+## Builds the scene from a "maze" message. Safe to call again with the same maze (the bridge repeats it): it does nothing.
+func build(m: Dictionary) -> void:
+	if _built:
+		return
+	var size := int(m.get("size", 41))
+	var hex := str(m.get("walls", ""))
+	if hex.length() != size * size * 2:
+		push_warning("maze message has %d wall bytes, wanted %d" % [hex.length() / 2, size * size])
+		return
+	_built = true
+	portals = m.get("portals", [])
+	placements = place(hex.hex_decode(), size, m.get("chamber", [20, 20, 2]), m.get("entrances", []))
+	var origin := Transform3D(Basis(), Vector3(SHIFT + TILE_OFFSET, 0, TILE_OFFSET))
+	var missing := false
+	for piece in placements:
+		var entries: Array = Models.meshes(piece)
+		if entries.is_empty():
+			missing = true
+			continue
+		var xs: Array = placements[piece]
+		for entry in entries:
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = entry["mesh"]
+			mm.instance_count = xs.size()
+			for i in xs.size():
+				mm.set_instance_transform(i, origin * (xs[i] as Transform3D) * (entry["xform"] as Transform3D))
+			var inst := MultiMeshInstance3D.new()
+			inst.name = piece
+			inst.multimesh = mm
+			add_child(inst)
+	if missing:
+		push_warning("maze: some labyrinth_kit models are missing; run tools/assets/gen_assets.py. Drawing plain blocks instead.")
+		_build_blocks(hex.hex_decode(), size)
+	_add_ceiling(size)
+	for p in portals:
+		_add_gate(Vector3(float(p[0]), 0, float(p[1])))
+		_add_mark(Vector3(float(p[2]), 0.03, float(p[3])))
+
+
+## Kit placements per piece, as Transform3Ds in the kit frame. A port of tools/labyrinth/place.py `place`; `walls` are
+## the passage bits (N=1 E=2 S=4 W=8, set = open), `entrances` the entrance cells (gates first, then open shafts).
+static func place(walls: PackedByteArray, size: int, chamber: Array, entrances: Array) -> Dictionary:
+	var out := {}
+	var add := func(piece: String, rot_deg: float, x: float, z: float) -> void:
+		if not out.has(piece):
+			out[piece] = []
+		out[piece].append(Transform3D(Basis(Vector3.UP, deg_to_rad(rot_deg)), Vector3(x, 0, z)))
+	var cc := int(chamber[0])
+	var r := int(chamber[2])
+	var x0 := cc - r
+	var x1 := cc + r
+	var gates := {}      # cell -> true
+	var shafts := {}     # open shaft cells
+	for i in entrances.size():
+		var c := Vector2i(int(entrances[i][0]), int(entrances[i][1]))
+		if i < 2:
+			gates[c] = true
+		else:
+			shafts[c] = true
+	var corners := [Vector2i(0, 0), Vector2i(size - 1, 0), Vector2i(size - 1, size - 1), Vector2i(0, size - 1)]
+	# floors
+	for cy in size:
+		for cx in size:
+			if cx >= x0 and cx <= x1 and cy >= x0 and cy <= x1:
+				continue
+			add.call("labyrinth_kit_shaft" if shafts.has(Vector2i(cx, cy)) else "labyrinth_kit_floor", 0.0, CELL * cx + 2.0, CELL * cy + 2.0)
+	add.call("labyrinth_kit_chamber_floor", 0.0, CELL * cc + 2.0, CELL * cc + 2.0)
+	# doors on the outer wall at the gate cells
+	var door_edges := {}
+	for g in gates:
+		var j := 0 if g.y == 0 else size
+		door_edges[Vector2i(j, g.x)] = true
+		add.call("labyrinth_kit_door", 0.0, CELL * g.x + 2.0, CELL * j)
+	# wall posts on the lattice: wall segments are every closed edge and the outer ring
+	var hw := func(j: int, i: int) -> bool:  # wall between lattice (i,j) and (i+1,j)
+		return j == 0 or j == size or (int(walls[j * size + i]) & N) == 0
+	var vw := func(i: int, j: int) -> bool:  # wall between lattice (i,j) and (i,j+1)
+		return i == 0 or i == size or (int(walls[j * size + i]) & W) == 0
+	for j in size + 1:
+		for i in size + 1:
+			var m := 0
+			if j > 0 and vw.call(i, j - 1):
+				m |= N
+			if i < size and hw.call(j, i) and not door_edges.has(Vector2i(j, i)):
+				m |= E
+			if j < size and vw.call(i, j):
+				m |= S
+			if i > 0 and hw.call(j, i - 1) and not door_edges.has(Vector2i(j, i - 1)):
+				m |= W
+			if m != 0:
+				var pick := _pick(m)
+				add.call(pick[0], pick[1], CELL * i, CELL * j)
+	# pillars in the chamber
+	for ij in [Vector2i(x0 + 1, x0 + 1), Vector2i(x1, x0 + 1), Vector2i(x0 + 1, x1), Vector2i(x1, x1)]:
+		add.call("labyrinth_kit_pillar", 0.0, CELL * ij.x, CELL * ij.y)
+	# torches: dead ends, about one corridor cell in ten, and the chamber corners
+	var dx := [0, 1, 0, -1]
+	var dy := [-1, 0, 1, 0]
+	for cy in size:
+		for cx in size:
+			if cx >= x0 and cx <= x1 and cy >= x0 and cy <= x1:
+				continue
+			var cell := Vector2i(cx, cy)
+			if gates.has(cell) or shafts.has(cell) or cell in corners:
+				continue
+			var mk := int(walls[cy * size + cx])
+			var deg := (mk & 1) + ((mk >> 1) & 1) + ((mk >> 2) & 1) + ((mk >> 3) & 1)
+			if not (deg == 1 or (deg == 2 and _hash32(cx, cy) % 10 == 0)):
+				continue
+			var d := 0
+			if deg == 2:
+				var closed: Array = []
+				for k in 4:
+					if (mk & (1 << k)) == 0:
+						closed.append(k)
+				d = closed[_hash32(cx, cy) % closed.size()]
+			else:
+				for k in 4:
+					if (mk & (1 << k)) != 0:
+						d = k ^ 2
+						break
+			add.call("labyrinth_kit_torch", 0.0, CELL * cx + 2.0 + 1.2 * dx[d], CELL * cy + 2.0 + 1.2 * dy[d])
+	for c in [Vector2i(x0, x0), Vector2i(x1, x0), Vector2i(x0, x1), Vector2i(x1, x1)]:
+		var sx := 1 if c.x == x0 else -1
+		var sy := 1 if c.y == x0 else -1
+		add.call("labyrinth_kit_torch", 0.0, CELL * c.x + 2.0 - 1.4 * sx, CELL * c.y + 2.0 - 1.4 * sy)
+	return out
+
+
+static func _rot_mask(mask: int, k: int) -> int:
+	var out := 0
+	for i in 4:
+		if (mask & (1 << i)) != 0:
+			out |= 1 << posmod(i - k, 4)
+	return out
+
+
+## [kit piece name, rotation in degrees about +Y] for a non-zero wall-arm mask.
+static func _pick(mask: int) -> Array:
+	for name in KIT:
+		for k in 4:
+			if _rot_mask(int(KIT[name]), k) == mask:
+				return [name, 90.0 * k]
+	return ["labyrinth_kit_cross", 0.0]
+
+
+## The same small integer hash as place.py (32-bit wrap), so torches land on the same cells.
+static func _hash32(a: int, b: int) -> int:
+	var x := (a * 0x9E3779B1 + b * 0x85EBCA6B + 0x27D4EB2F) & 0xFFFFFFFF
+	x ^= x >> 15
+	x = (x * 0x2C1B3C6D) & 0xFFFFFFFF
+	x ^= x >> 12
+	return x
+
+
+## Last resort when the kit models are not on disk: the sim's tile map as plain 1 m blocks.
+func _build_blocks(walls: PackedByteArray, size: int) -> void:
+	var tiles := size * 4 + 1
+	var solid: Array[Vector2i] = []
+	for ty in tiles:
+		for tx in tiles:
+			if not _tile_floor(walls, size, tx, ty):
+				solid.append(Vector2i(tx, ty))
+	var box := BoxMesh.new()
+	box.size = Vector3(1, 5, 1)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = box
+	mm.instance_count = solid.size()
+	for i in solid.size():
+		mm.set_instance_transform(i, Transform3D(Basis(), Vector3(SHIFT + solid[i].x + 0.5, 2.5, solid[i].y + 0.5)))
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.46, 0.4, 0.33)
+	var inst := MultiMeshInstance3D.new()
+	inst.name = "Blocks"
+	inst.multimesh = mm
+	inst.material_override = mat
+	add_child(inst)
+	var floor_mesh := PlaneMesh.new()
+	floor_mesh.size = Vector2(tiles, tiles)
+	var fl := MeshInstance3D.new()
+	fl.mesh = floor_mesh
+	fl.position = Vector3(SHIFT + tiles / 2.0, 0, tiles / 2.0)
+	var fm := StandardMaterial3D.new()
+	fm.albedo_color = Color(0.3, 0.27, 0.23)
+	fl.material_override = fm
+	add_child(fl)
+
+
+## The sim's tile map (1 m tiles; game/src/maze_host.cpp build_maze_map): cell floors are 3 x 3 tiles, an open passage the
+## 3 tiles of the lattice line between two cells.
+static func _tile_floor(walls: PackedByteArray, size: int, tx: int, ty: int) -> bool:
+	var mx := tx % 4
+	var my := ty % 4
+	var cx := tx / 4
+	var cy := ty / 4
+	if mx != 0 and my != 0:
+		return cx < size and cy < size
+	if mx == 0 and my == 0:
+		return false
+	if mx == 0:  # on a vertical lattice line: open if the cell to the west has an E passage
+		return cx >= 1 and cx < size and cy < size and (int(walls[cy * size + cx - 1]) & E) != 0
+	return cy >= 1 and cy < size and cx < size and (int(walls[(cy - 1) * size + cx]) & S) != 0
+
+
+func _add_ceiling(size: int) -> void:
+	var extent := float(size) * CELL + 1.0
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(extent, extent)
+	var ceil_inst := MeshInstance3D.new()
+	ceil_inst.name = "Ceiling"
+	ceil_inst.mesh = pm
+	ceil_inst.position = Vector3(SHIFT + extent / 2.0, 5.0, extent / 2.0)
+	ceil_inst.rotation.x = PI  # faces down
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.16, 0.14, 0.12)
+	ceil_inst.material_override = m
+	add_child(ceil_inst)
+
+
+## An entrance inside the maze: a glowing disc on the floor of the entrance cell.
+func _add_mark(at: Vector3) -> void:
+	var disc := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.9
+	cm.bottom_radius = 0.9
+	cm.height = 0.02
+	disc.mesh = cm
+	disc.position = at
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.9, 0.6, 0.2)
+	m.emission_enabled = true
+	m.emission = Color(0.9, 0.55, 0.15)
+	m.emission_energy_multiplier = 0.8
+	disc.material_override = m
+	add_child(disc)
+
+
+## A gate on the surface: the kit's door piece (a bronze gate) when it is there, else two pillars and a lintel.
+func _add_gate(at: Vector3) -> void:
+	var g: Node3D = Models.instance("labyrinth_gate_bronze")
+	if g == null:
+		g = Node3D.new()
+		var stone := StandardMaterial3D.new()
+		stone.albedo_color = Color(0.62, 0.58, 0.5)
+		for dx in [-1.6, 1.6]:
+			var pillar := MeshInstance3D.new()
+			var pm := BoxMesh.new()
+			pm.size = Vector3(0.7, 3.6, 0.7)
+			pillar.mesh = pm
+			pillar.position = Vector3(dx, 1.8, 0)
+			pillar.material_override = stone
+			g.add_child(pillar)
+		var lintel := MeshInstance3D.new()
+		var lm := BoxMesh.new()
+		lm.size = Vector3(4.0, 0.6, 0.8)
+		lintel.mesh = lm
+		lintel.position = Vector3(0, 3.9, 0)
+		lintel.material_override = stone
+		g.add_child(lintel)
+	g.position = at
+	var light := OmniLight3D.new()
+	light.position = Vector3(0, 2.2, 1.0)
+	light.omni_range = 9.0
+	light.light_color = Color(1.0, 0.7, 0.35)
+	light.light_energy = 1.0
+	g.add_child(light)
+	add_child(g)
+
+
+## True when a world x is inside the maze layer.
+static func inside(x: float) -> bool:
+	return x >= SHIFT * 0.5
+
+
+## The nearest gate the hero (world metres x, y) can use, as {"inside": bool}, or {} when none is in reach. Also shows
+## the prompt.
+func update_hero(x: float, y: float, show: bool) -> Dictionary:
+	var here := inside(x)
+	var best := {}
+	var best_d := REACH
+	for p in portals:
+		var d := Vector2(x - float(p[2] if here else p[0]), y - float(p[3] if here else p[1])).length()
+		if d <= best_d:
+			best_d = d
+			best = {"inside": here}
+	_prompt.visible = show and not best.is_empty()
+	if _prompt.visible:
+		_prompt.text = "F   leave the Labyrinth" if here else "F   enter the Labyrinth (the Minotaur hunts here)"
+	return best

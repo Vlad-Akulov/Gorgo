@@ -28,6 +28,7 @@
 namespace gorgo::game {
 
 class PocketHost;
+class MazeHost;
 
 struct GameServerConfig {
     SimConfig sim;
@@ -41,6 +42,13 @@ struct GameServerConfig {
     float spartan_view_m = 120.0f;
     float theban_view_m = 45.0f;
     bool pocket_demo = false;             // host one Argo pocket (docs/pocket.md); see pocket_server.cpp
+    // The enterable Labyrinth layer (docs/labyrinth.md, "Entering the Labyrinth"): heroes press Use at a gate to go in.
+    bool maze = false;
+    uint32_t maze_season = 0;
+    // Kleos the Spartans earn the first time a hero reaches the chamber each match (guess).
+    int maze_chamber_kleos = 30;
+    // Surface spots of the entrances (gate N, gate S, then the open shafts); empty = spread around the chokepoint.
+    std::vector<Vec2> maze_gates;
     // Roaming neutral monsters (world/wander), replicated as kTypeMonster entities with the same interest rules as
     // units. Their map must share the sim map's coordinate frame. Planned again for every match with its seed.
     std::shared_ptr<MonsterHost> monsters;
@@ -95,6 +103,10 @@ private:
     void pocket_join_argo(uint16_t client);
     void pocket_events(const std::vector<Event>& events, const std::vector<Sim::BashRam>& bashes);
     void pocket_melee();
+    // The Labyrinth layer, all in maze_server.cpp.
+    void maze_reset();
+    void maze_tick();
+    void maze_publish();
     void handle_net_events();
     void handle_messages(uint16_t client);
     void on_join(uint16_t client, const Join& j);
@@ -132,6 +144,8 @@ private:
     uint32_t pocket_ticks_ = 0;
     bool pocket_dirty_ = false;
     std::map<uint32_t, uint64_t> pocket_melee_next_;  // Thebes unit id -> sim tick it may strike an Argo unit again
+    std::shared_ptr<MazeHost> maze_;
+    uint32_t maze_entity_ = 0;
     uint32_t match_seed_ = 0;
     uint32_t monster_first_id_ = 0;  // entity id of monster 0 (consecutive after it)
 };

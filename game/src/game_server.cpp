@@ -57,6 +57,7 @@ void GameServer::reset_match() {
         monster_first_id_ = sim_->reserve_ids(uint32_t(config_.monsters->size()));
     }
     pocket_reset();
+    maze_reset();
 }
 
 void GameServer::update(double now) {
@@ -136,6 +137,8 @@ void GameServer::on_join(uint16_t client, const Join& j) {
         w.match_seconds = uint16_t(config_.sim.match_seconds);
         w.seed = match_seed_;
         w.map = config_.map_name;
+        w.maze = maze_ != nullptr;
+        w.maze_season = config_.maze_season;
         server_.send(client, kChannelReliable, encode(w));
         server_.set_send_rate(client, j.faction == Faction::Sparta ? 60.0 : 30.0);
         pocket_welcome(client);
@@ -187,6 +190,7 @@ void GameServer::step() {
     for (const Event& e : fresh) tick_events_.push_back(e);
     pocket_events(fresh, sim_->take_bashes());
     pocket_tick();
+    maze_tick();
     publish();
     send_snapshots();
     send_events();
@@ -305,6 +309,7 @@ void GameServer::publish() {
         s.pack(out);
         upsert(id, kTypeNode, buf, kNodeStateSize, n.pos, 0, Faction::None);
     }
+    maze_publish();
     if (config_.monsters) {
         // Wander runs at 20 Hz: the state changes every third sim tick at 60 Hz, which delta coding makes free.
         const uint64_t t20 = sim_->tick_count() * 20 / uint64_t(config_.sim.tick_hz);

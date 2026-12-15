@@ -67,5 +67,6 @@ walls, cover markers, AP pips, move path and "can reach" area, attack line with 
 objective and the round clock. Keys: 1 move, 2 attack, 3 overwatch, Tab next unit, arrows pan, mouse hover previews.
 Scene `scenes/pocket/pocket_view.tscn`. Against a real server: start `gorgo_server --pocket-demo`, the bridge, then Godot with `-- --view=pocket`
 (`PocketFeed.real(Net)`; left click adds an order for the selected unit in the current mode, right click clears its queue).
-Live check: `tests/e2e_pocket.gd` (header explains how). Tests: `godot --headless --path . --script tests/test_pocket_model.gd`.
+Labyrinth: `scripts/fps/maze_view.gd`, live check `tests/e2e_maze.gd` (header explains how; server needs `--maze`).
+Pocket live check: `tests/e2e_pocket.gd` (header explains how). Tests: `godot --headless --path . --script tests/test_pocket_model.gd`.
 Screenshots: `xvfb-run -a godot --path . --rendering-driver opengl3 -s res://tests/shot_pocket.gd -- out.png [mode] [x,y] [unit] [near]`.

@@ -14,6 +14,10 @@ namespace gorgo::game::bridge {
 // `local`, when given, is the client's prediction of its own hero: sent as a "local" object.
 std::string world_json(const WorldView& w, const std::optional<PredictedHero>& local = std::nullopt);
 std::string welcome_json(const Welcome& w);
+// The Labyrinth layer for the Godot client: the season's passage bits (hex, row-major, N=1 E=2 S=4 W=8), the chamber,
+// the entrance cells (gate N, gate S, then open shafts) and the portals as [surface x, surface y, inside x, inside y] in world metres (inside is already shifted by kMazeWorldX).
+// Empty when the server has no maze.
+std::string maze_json(const Welcome& w, const GameMap& surface);
 std::string events_json(const std::vector<Event>& events);
 std::string cmd_result_json(CommandResult r);
 std::string status_json(bool connected, std::optional<DenyReason> denied);

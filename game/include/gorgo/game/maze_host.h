@@ -1,0 +1,79 @@
+// The Labyrinth layer: the fair seasonal maze (world/labyrinth) as a second tile map heroes can enter on purpose,
+// and the Minotaur that hunts them in it. See docs/labyrinth.md, "Entering the Labyrinth".
+//
+// Geometry: the maze is a 41x41 cell grid of 4 m cells, built exactly like the kit (docs/labyrinth.md): 1 m wall posts
+// on the 4 m lattice, 3 m clear passages. The tile map is 1 m tiles, 165 x 165: cell (x, y) is the 3 x 3 floor tiles
+// 4x+1..4x+3, 4y+1..4y+3, an open passage is the 3 tiles of the lattice line between two cells, everything else is wall.
+// The map is the kit's frame shifted by half a metre (so tiles line up), so a cell centre is at (4x+2.5, 4y+2.5) m, and
+// the Minotaur's own frame (centimetres, origin at the NW corner of cell 0) is the map's minus 0.5 m.
+#pragma once
+
+#include <cstdint>
+#include <memory>
+#include <set>
+#include <vector>
+
+#include "fair_labyrinth.h"
+#include "nav.h"
+
+#include "gorgo/game/map.h"
+#include "gorgo/game/schema.h"
+#include "gorgo/game/sim.h"
+
+namespace gorgo::game {
+
+inline constexpr uint16_t kMinotaurMonsterId = 0xFFF0;  // MonsterState::id of the Labyrinth's Minotaur
+inline constexpr uint8_t kMonsterKindMinotaur = 3;      // MonsterState::kind
+
+struct MazeCell { int x = 0, y = 0; };
+
+// Local (unshifted) map position of a cell's centre, metres.
+inline Vec2 maze_to_world_pos(Vec2 local) { return {local.x + kMazeWorldX, local.y}; }
+inline Vec2 maze_cell_centre(int cx, int cy) { return {4.0f * float(cx) + 2.5f, 4.0f * float(cy) + 2.5f}; }
+
+// Where the entrances stand on the surface when the server is not told: spread around the map's chokepoint (or its
+// middle), `n` of them, in maze_entrances() order. Server and client bridge both use it, so both agree.
+std::vector<Vec2> default_maze_gates(const GameMap& map, size_t n);
+
+// The tile map of a layout. Never null for a valid layout.
+std::shared_ptr<const GameMap> build_maze_map(const labyrinth::fair::Layout& layout);
+// The entrance cells in a fixed order: gate N, gate S, then each open shaft (NW, NE, SE, SW).
+std::vector<MazeCell> maze_entrances(const labyrinth::fair::Layout& layout);
+
+class MazeHost {
+public:
+    MazeHost(uint64_t match_seed, uint32_t season);
+
+    const labyrinth::fair::Layout& layout() const { return layout_; }
+    std::shared_ptr<const GameMap> map() const { return map_; }
+    // World-frame (shifted) position of every entrance, in maze_entrances() order.
+    std::vector<Vec2> entrance_positions() const;
+
+    struct Body {
+        uint32_t id = 0;
+        Vec2 pos;          // world frame (shifted by kMazeWorldX)
+        bool loud = false; // fighting or throwing
+    };
+    struct Outcome {
+        std::vector<uint32_t> caught;   // heroes the Minotaur reached this step
+        std::vector<uint32_t> reached;  // heroes that stepped into the chamber for the first time
+    };
+    // One Minotaur tick (20 Hz).
+    Outcome step(const std::vector<Body>& heroes);
+
+    const labyrinth::MinotaurState& minotaur() const { return minotaur_->state(); }
+    unsigned level() const { return minotaur_->level(); }
+    // The Minotaur as the monster entity clients draw (world frame, centimetres).
+    MonsterState monster_state() const;
+    // Whether a world position is inside the 5x5 goal chamber.
+    bool in_chamber(Vec2 world) const;
+
+private:
+    labyrinth::fair::Layout layout_;
+    labyrinth::NavGraph graph_;
+    std::shared_ptr<const GameMap> map_;
+    std::unique_ptr<labyrinth::Minotaur> minotaur_;
+    std::set<uint32_t> rewarded_;
+};
+
+}  // namespace gorgo::game
