@@ -10,7 +10,7 @@ if(GORGO_LABYRINTH_SANITIZE)
   add_link_options(-fsanitize=address,undefined)
 endif()
 
-add_library(gorgo_labyrinth STATIC labyrinth.cpp)
+add_library(gorgo_labyrinth STATIC labyrinth.cpp fair_labyrinth.cpp)
 target_include_directories(gorgo_labyrinth PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_options(gorgo_labyrinth PRIVATE -Wall -Wextra -Wpedantic)
 
@@ -18,7 +18,13 @@ add_executable(test_labyrinth tests/test_labyrinth.cpp)
 target_link_libraries(test_labyrinth PRIVATE gorgo_labyrinth)
 target_compile_options(test_labyrinth PRIVATE -Wall -Wextra -Wpedantic)
 
+add_executable(test_fair_labyrinth tests/test_fair_labyrinth.cpp)
+target_link_libraries(test_fair_labyrinth PRIVATE gorgo_labyrinth)
+target_compile_options(test_fair_labyrinth PRIVATE -Wall -Wextra -Wpedantic)
+target_compile_definitions(test_fair_labyrinth PRIVATE GORGO_FAIR_GOLDEN="${CMAKE_CURRENT_SOURCE_DIR}/fair_golden.txt")
+
 enable_testing()
+add_test(NAME fair_labyrinth COMMAND test_fair_labyrinth)
 add_test(NAME labyrinth COMMAND test_labyrinth)
 
 find_package(Python3 COMPONENTS Interpreter)

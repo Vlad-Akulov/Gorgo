@@ -43,6 +43,20 @@ class Labyrinth(unittest.TestCase):
         self.assertNotEqual(opens[0], opens[1])
         self.assertEqual(opens[0], opens[2])
 
+    def test_cpp_golden_matches_reference(self):
+        """world/labyrinth/fair_golden.txt (checked by the C++ port) must match gen.py."""
+        path = os.path.join(HERE, "..", "..", "world", "labyrinth", "fair_golden.txt")
+        mask = (1 << 64) - 1
+        for line in open(path):
+            if not line.strip() or line.startswith("#"):
+                continue
+            seed, season, want = line.split()
+            lab = gen.generate(int(seed), int(season))
+            h = 0xcbf29ce484222325
+            for b in lab["walls"] + [1 if s["open"] else 0 for s in lab["shafts"]]:
+                h = ((h ^ b) * 0x100000001b3) & mask
+            self.assertEqual(f"{h:016x}", want, line)
+
     def test_golden(self):
         with open(GOLDEN) as f:
             golden = json.load(f)
