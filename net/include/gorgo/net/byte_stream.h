@@ -39,6 +39,16 @@ public:
         pos_ += n;
     }
 
+    // Overwrites 2 bytes at an earlier position, used to patch in a count.
+    void patch_u16(size_t at, uint16_t v) {
+        if (!ok_ || at + 2 > pos_) {
+            ok_ = false;
+            return;
+        }
+        buf_[at] = uint8_t(v);
+        buf_[at + 1] = uint8_t(v >> 8);
+    }
+
     // Overwrites 4 bytes at an earlier position, used to patch in a checksum.
     void patch_u32(size_t at, uint32_t v) {
         if (!ok_ || at + 4 > pos_) {

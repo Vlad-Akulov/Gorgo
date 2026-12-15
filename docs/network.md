@@ -113,6 +113,72 @@ include the operating system's socket calls, which will add to the real cost
 per packet. Measuring those means running the benchmark over real UDP, which is
 left for a later pass.
 
+## What pass 3 added: replication
+
+Everything above moves bytes. Replication decides which bytes: it keeps each
+client's picture of the world in step with the server's, for as little
+bandwidth as possible. It knows nothing about game rules. The world is a set
+of entities, each with an id, a type, and a fixed-size block of state bytes
+whose size comes from a `Schema` shared by server and client. What the bytes
+mean is up to each game. (`net/include/gorgo/net/replication.h` has the wire
+format and the full rules.)
+
+- **Snapshots per client.** The server builds a separate snapshot for each
+  client every tick it chooses to send one, from what that client can see and
+  what that client is known to have.
+- **Deltas against confirmed state.** Snapshots travel on an unreliable
+  sequenced channel, and a lost one is never resent. The client acknowledges
+  what it applied (7 bytes). For each entity the server remembers the last
+  state the client confirmed and sends only the bytes that differ from it. If
+  nothing is confirmed, or the client might no longer hold the confirmed
+  state, it sends the whole thing. Since the server never assumes delivery, a
+  burst of loss costs a little bandwidth and never causes drift.
+- **Interest management.** The game supplies a function saying whether a client
+  may see an entity. Entities that are not visible are never sent, so fog of
+  war cannot be cheated by reading memory or the wire. When an entity leaves a
+  client's view or is destroyed, a removal is repeated in every snapshot until
+  one carrying it is acknowledged.
+- **Byte budget with fairness.** A snapshot has a size cap (default 1000
+  bytes). When more changed than fits, the entities that have waited longest
+  go first, weighted by a per-type priority, so nothing starves and urgent
+  types stay fresher.
+- **All or nothing on the client.** A snapshot is parsed completely before any
+  of it is applied. If any part is malformed, or refers to a state the client
+  does not hold, nothing changes and it is not acknowledged.
+
+Bugs the tests caught while building this, now covered by their own tests:
+
+1. The first version only allowed a delta if the confirmed state was less than
+   16 snapshots old. An entity that sat still for a quarter of a second then
+   got its whole state resent for a one-byte change. The real limit is how many
+   newer versions the client may have received, so that is what is counted now.
+   In the lossy end-to-end test, full updates dropped from 23,637 to 840, and
+   bytes sent fell by 40%.
+2. A late acknowledgement for an old removal could cancel a newer removal of the
+   same entity, leaving a hidden entity on the client forever.
+3. A late acknowledgement from before an entity left could become the base of
+   its next delta, which the client could not apply.
+
+Numbers (Release, one core, 60 Hz; each client sees about a quarter of the
+world; 10% of entities change each tick):
+
+| Entities | Clients | Server: build every client's snapshot | Snapshot size |
+|---|---|---|---|
+| 1,000 | 4 | 63 us (0.4% of a tick) | 563 bytes |
+| 5,000 | 8 | 1.1 ms (6.7%) | 995 bytes (at the cap) |
+| 20,000 | 8 | 2.9 ms (17.5%) | 999 bytes (at the cap) |
+
+Where snapshots are at the cap, the world changes faster than a client can be
+told, and the priority rules decide who is told first. Applying a snapshot on
+the client takes 15 to 100 us.
+
+The cost grows with entities times clients (the server visits every entity for
+every client), so 5,000 entities with 64 clients costs 15 ms, which is too
+slow, but a game of this kind has a handful of players. If it ever matters,
+the next steps are a spatial grid so a client only visits entities near its
+view, and building clients' snapshots on several threads (they share nothing
+but read-only world data).
+
 ## How we know it works
 
 `net/tests` runs on every push. CI covers Linux (GCC with AddressSanitizer and
@@ -134,6 +200,14 @@ UndefinedBehaviorSanitizer, and Clang), macOS and Windows (MSVC).
 - **Fuzzing.** Random bytes into the parser, mutated real traffic injected into
   live connections (with correct checksums, so it reaches the parsers), and
   random packets of every type. A bystander client must stay connected.
+- **Replication.** Three clients with different views of a changing world (edits,
+  spawns, destroys, entities moving in and out of view) over 30% loss with
+  reordering. At every step, whatever a client holds for an entity must equal
+  exactly what the server had for that entity at the tick the client says it is
+  from. After the world freezes, every client must match the server exactly.
+  The same is repeated end to end over a real `Server`/`Client` pair, plus
+  garbage in both directions, budgets, priorities, and each rule above in a
+  hand-built scenario.
 - **Handshake.** Connects through 50% loss each way, across 20 seeds.
   Server-full, connect timeouts, link death, spoofing and restarts are all covered.
 - **Real sockets.** Loopback over UDP for IPv4, and IPv6 where available.
@@ -154,29 +228,35 @@ cmake --build build
 These are deliberate, and each one belongs to a later pass:
 
 1. **No encryption.** Sessions stop off-path attackers, but anyone on the path
-   can read and change traffic. Pass 4 decides on encryption, which probably
+   can read and change traffic. Pass 5 decides on encryption, which probably
    means libsodium with keys exchanged by a matchmaking service.
 2. **Messages are copied into `std::vector`.** This is simple and correct.
    The benchmark shows the server is nowhere near CPU-bound at 256 clients, so
    pooled buffers wait until a measurement says they matter.
 3. **Send rates are clamped to 10-128 Hz.** Acks cover 33 packets, so neither
    side may send more than 33 packets for every one it receives.
-4. **The bandwidth limit does not adapt.** It is a fixed number set by the
+4. **Replication visits every entity for every client.** See the numbers above.
+5. **Entity state is a fixed-size block of bytes per type**, up to 128 bytes.
+   Fields that change independently should be split into separate entities or
+   types, or they will be sent together.
+6. **The bandwidth limit does not adapt.** It is a fixed number set by the
    application. Congestion-aware throttling from the measured loss and RTT is
    a possible later addition.
-5. **Reliable messages share one window per channel.** A very large transfer
+7. **Reliable messages share one window per channel.** A very large transfer
    delays other messages on the same channel (not other channels). Give bulk
    transfers their own channel.
-6. **The benchmark runs in memory.** It measures our code, not the sockets.
+8. **The benchmarks run in memory.** They measure our code, not the sockets.
 
 ## Roadmap
 
-- **Pass 2: transport hardening.** Done: see above.
-- **Pass 3: replication.** A shared world model, delta-compressed snapshots
-  acknowledged per client (the Quake 3 model), and interest management per
-  faction. Each genre gets its own profile: shooter prediction and lag
-  compensation (server rewind for hit checks), RTS order streams, and
-  turn-action validation for tactics.
-- **Pass 4: production concerns.** Encryption and authentication, rejoining a
-  match after a drop, recording and replaying matches from the command log,
-  and soak tests with bot clients over real networks.
+- **Pass 2: transport hardening.** Done.
+- **Pass 3: replication.** Done: snapshots, deltas, interest, budgets.
+- **Pass 4: playing it.** What the client does with snapshots and how input
+  gets back: interpolation, shooter-style client prediction with reconciliation,
+  server-side rewind for hit checks, command streams for RTS orders, and turn
+  actions for tactics. These need decisions about the games themselves (how the
+  turn-based player shares time with the shooter), so they are best done
+  against a first playable prototype.
+- **Pass 5: production concerns.** Encryption and authentication, rejoining a
+  match after a drop, recording and replaying matches, and soak tests with bot
+  clients over real networks.

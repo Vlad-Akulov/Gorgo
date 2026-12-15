@@ -37,8 +37,8 @@ struct Register {
 
 #define CHECK_EQ(a, b)                                                                                   \
     do {                                                                                                 \
-        const auto& va_ = (a);                                                                           \
-        const auto& vb_ = (b);                                                                           \
+        const auto va_ = (a);                                                                           \
+        const auto vb_ = (b);                                                                           \
         if (!(va_ == vb_))                                                                               \
             ::gorgo::test::fail(__FILE__, __LINE__,                                                      \
                                 std::string(#a " == " #b " (") + std::to_string(va_) + " vs " + std::to_string(vb_) + ")"); \
