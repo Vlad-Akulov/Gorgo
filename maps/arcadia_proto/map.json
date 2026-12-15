@@ -1,0 +1,1116 @@
+{
+ "format": 1,
+ "id": "arcadia_proto",
+ "name": "Arcadia (prototype)",
+ "seed": 46,
+ "symmetry": "none",
+ "size_tiles": [
+  192,
+  128
+ ],
+ "tile_m": 16,
+ "size_m": [
+  3072,
+  2048
+ ],
+ "axes": "x east, y south, metres from north-west corner; height in metres",
+ "layers": {
+  "terrain": {
+   "file": "terrain.bin",
+   "bytes_per_tile": 1,
+   "sha256": "33a60b8d712e0f826d852da3231a1d97ab5097262ff96470ad07e6f15c7f38ae"
+  },
+  "height": {
+   "file": "height.bin",
+   "bytes_per_tile": 1,
+   "sha256": "a8c81b220be2da906968abbfb7942de0a65aa4e19dad57bd81750ce57438ea3a"
+  },
+  "region": {
+   "file": "region.bin",
+   "bytes_per_tile": 1,
+   "sha256": "de6e2f4c42bcdd41fef9c4ccc02f96142e8311f140a56e61fff581485dd5e256"
+  }
+ },
+ "overlay": {
+  "file": "overlay.bin",
+  "bytes_per_tile": 1,
+  "sha256": "e0ef3e3a753003686882b11caad61cd71599ca8f71c2eaa48955b4f12fc400c0",
+  "values": {
+   "0": "none",
+   "1": "river",
+   "2": "road",
+   "3": "ford",
+   "4": "cliff"
+  }
+ },
+ "terrain_types": [
+  {
+   "id": 0,
+   "name": "lake_deep",
+   "walkable": false,
+   "buildable": false,
+   "sailable": true
+  },
+  {
+   "id": 1,
+   "name": "lake_shallow",
+   "walkable": false,
+   "buildable": false,
+   "sailable": true
+  },
+  {
+   "id": 2,
+   "name": "shore",
+   "walkable": true,
+   "buildable": true,
+   "sailable": false
+  },
+  {
+   "id": 3,
+   "name": "plain",
+   "walkable": true,
+   "buildable": true,
+   "sailable": false
+  },
+  {
+   "id": 4,
+   "name": "forest",
+   "walkable": true,
+   "buildable": true,
+   "sailable": false
+  },
+  {
+   "id": 5,
+   "name": "hill",
+   "walkable": true,
+   "buildable": false,
+   "sailable": false
+  },
+  {
+   "id": 6,
+   "name": "mountain",
+   "walkable": true,
+   "buildable": false,
+   "sailable": false
+  }
+ ],
+ "factions": [
+  "sparta",
+  "thebes",
+  "athens",
+  "argo"
+ ],
+ "goods": [
+  "grain",
+  "bronze",
+  "silver",
+  "favor"
+ ],
+ "regions": [
+  {
+   "id": "megalopolis",
+   "index": 0,
+   "name": "Megalopolis",
+   "kind": "centre_city",
+   "center": [
+    1688.0,
+    1000.0
+   ],
+   "tiles": 3031,
+   "coastal": false,
+   "neighbors": [
+    "alpheus_vale",
+    "home_argo",
+    "home_athens",
+    "home_sparta",
+    "home_thebes",
+    "ladon_gorge",
+    "lykaion_mines",
+    "maenalus",
+    "pan_grove",
+    "pheneos_vale",
+    "stymphalos"
+   ],
+   "goods": {
+    "grain": 2,
+    "bronze": 2,
+    "silver": 1,
+    "favor": 3
+   },
+   "note": "Great city on the high plateau; the common goal, a ford away from every home."
+  },
+  {
+   "id": "home_sparta",
+   "index": 1,
+   "name": "Spartan Highland Camp",
+   "kind": "home",
+   "center": [
+    2728.0,
+    440.0
+   ],
+   "tiles": 1423,
+   "coastal": false,
+   "neighbors": [
+    "cyllene",
+    "home_athens",
+    "lykaion_mines",
+    "megalopolis",
+    "pheneos_vale",
+    "tegea"
+   ],
+   "goods": {
+    "grain": 3,
+    "bronze": 1,
+    "silver": 1,
+    "favor": 0
+   },
+   "faction": "sparta"
+  },
+  {
+   "id": "tegea",
+   "index": 2,
+   "name": "Tegea",
+   "kind": "neutral_city",
+   "center": [
+    2616.0,
+    872.0
+   ],
+   "tiles": 830,
+   "coastal": false,
+   "neighbors": [
+    "home_sparta",
+    "lykaion_mines",
+    "mantinea"
+   ],
+   "goods": {
+    "grain": 3,
+    "bronze": 0,
+    "silver": 1,
+    "favor": 1
+   }
+  },
+  {
+   "id": "home_thebes",
+   "index": 3,
+   "name": "Cadmean Upland Hold",
+   "kind": "home",
+   "center": [
+    2184.0,
+    1960.0
+   ],
+   "tiles": 1400,
+   "coastal": false,
+   "neighbors": [
+    "alpheus_vale",
+    "maenalus",
+    "mantinea",
+    "megalopolis"
+   ],
+   "goods": {
+    "grain": 3,
+    "bronze": 1,
+    "silver": 1,
+    "favor": 0
+   },
+   "faction": "thebes"
+  },
+  {
+   "id": "mantinea",
+   "index": 4,
+   "name": "Mantinea",
+   "kind": "neutral_city",
+   "center": [
+    2568.0,
+    1624.0
+   ],
+   "tiles": 1560,
+   "coastal": false,
+   "neighbors": [
+    "alpheus_vale",
+    "home_thebes",
+    "lykaion_mines",
+    "tegea"
+   ],
+   "goods": {
+    "grain": 3,
+    "bronze": 0,
+    "silver": 1,
+    "favor": 1
+   }
+  },
+  {
+   "id": "home_athens",
+   "index": 5,
+   "name": "Athenian Lake Landing",
+   "kind": "home",
+   "center": [
+    792.0,
+    376.0
+   ],
+   "tiles": 1409,
+   "coastal": true,
+   "neighbors": [
+    "home_sparta",
+    "lake_stymphalian",
+    "megalopolis",
+    "stymphalos"
+   ],
+   "goods": {
+    "grain": 3,
+    "bronze": 1,
+    "silver": 1,
+    "favor": 0
+   },
+   "faction": "athens"
+  },
+  {
+   "id": "stymphalos",
+   "index": 6,
+   "name": "Stymphalos",
+   "kind": "neutral_city",
+   "center": [
+    424.0,
+    664.0
+   ],
+   "tiles": 2720,
+   "coastal": true,
+   "neighbors": [
+    "home_argo",
+    "home_athens",
+    "lake_stymphalian",
+    "megalopolis",
+    "orchomenus"
+   ],
+   "goods": {
+    "grain": 3,
+    "bronze": 0,
+    "silver": 1,
+    "favor": 1
+   }
+  },
+  {
+   "id": "home_argo",
+   "index": 7,
+   "name": "Argive Ferry Quay",
+   "kind": "home",
+   "center": [
+    792.0,
+    1672.0
+   ],
+   "tiles": 1402,
+   "coastal": true,
+   "neighbors": [
+    "lake_stymphalian",
+    "maenalus",
+    "megalopolis",
+    "orchomenus",
+    "pan_grove",
+    "stymphalos"
+   ],
+   "goods": {
+    "grain": 3,
+    "bronze": 1,
+    "silver": 1,
+    "favor": 0
+   },
+   "faction": "argo"
+  },
+  {
+   "id": "orchomenus",
+   "index": 8,
+   "name": "Orchomenus",
+   "kind": "neutral_city",
+   "center": [
+    392.0,
+    1976.0
+   ],
+   "tiles": 1339,
+   "coastal": false,
+   "neighbors": [
+    "home_argo",
+    "stymphalos"
+   ],
+   "goods": {
+    "grain": 3,
+    "bronze": 0,
+    "silver": 1,
+    "favor": 1
+   }
+  },
+  {
+   "id": "cyllene",
+   "index": 9,
+   "name": "Mount Cyllene",
+   "kind": "mountain",
+   "center": [
+    2600.0,
+    280.0
+   ],
+   "tiles": 670,
+   "coastal": false,
+   "neighbors": [
+    "home_sparta",
+    "pheneos_vale"
+   ],
+   "goods": {
+    "grain": 0,
+    "bronze": 4,
+    "silver": 3,
+    "favor": 0
+   },
+   "note": "North-east massif; the mines of Cyllene."
+  },
+  {
+   "id": "maenalus",
+   "index": 10,
+   "name": "Mount Maenalus",
+   "kind": "mountain",
+   "center": [
+    1544.0,
+    1816.0
+   ],
+   "tiles": 1473,
+   "coastal": false,
+   "neighbors": [
+    "home_argo",
+    "home_thebes",
+    "megalopolis",
+    "pan_grove"
+   ],
+   "goods": {
+    "grain": 0,
+    "bronze": 2,
+    "silver": 1,
+    "favor": 4
+   },
+   "note": "South massif of Pan; shrines of Pan on its slopes."
+  },
+  {
+   "id": "ladon_gorge",
+   "index": 11,
+   "name": "Ladon Gorge",
+   "kind": "wild",
+   "center": [
+    1944.0,
+    552.0
+   ],
+   "tiles": 1054,
+   "coastal": false,
+   "neighbors": [
+    "lykaion_mines",
+    "megalopolis",
+    "pheneos_vale"
+   ],
+   "goods": {
+    "grain": 0,
+    "bronze": 2,
+    "silver": 0,
+    "favor": 2
+   },
+   "note": "Cliff gorge of the Ladon; the dragon's lair."
+  },
+  {
+   "id": "pheneos_vale",
+   "index": 12,
+   "name": "Pheneos Vale",
+   "kind": "wild",
+   "center": [
+    2296.0,
+    328.0
+   ],
+   "tiles": 1380,
+   "coastal": false,
+   "neighbors": [
+    "cyllene",
+    "home_sparta",
+    "ladon_gorge",
+    "lykaion_mines",
+    "megalopolis"
+   ],
+   "goods": {
+    "grain": 4,
+    "bronze": 0,
+    "silver": 0,
+    "favor": 1
+   },
+   "note": "Pastoral valley."
+  },
+  {
+   "id": "alpheus_vale",
+   "index": 13,
+   "name": "Alpheus Vale",
+   "kind": "wild",
+   "center": [
+    2216.0,
+    1608.0
+   ],
+   "tiles": 834,
+   "coastal": false,
+   "neighbors": [
+    "home_thebes",
+    "lykaion_mines",
+    "mantinea",
+    "megalopolis"
+   ],
+   "goods": {
+    "grain": 4,
+    "bronze": 0,
+    "silver": 0,
+    "favor": 1
+   },
+   "note": "Pastoral valley."
+  },
+  {
+   "id": "pan_grove",
+   "index": 14,
+   "name": "Grove of Pan",
+   "kind": "wild",
+   "center": [
+    1240.0,
+    1592.0
+   ],
+   "tiles": 1009,
+   "coastal": false,
+   "neighbors": [
+    "home_argo",
+    "maenalus",
+    "megalopolis"
+   ],
+   "goods": {
+    "grain": 1,
+    "bronze": 0,
+    "silver": 0,
+    "favor": 4
+   },
+   "note": "Shrines of Pan among the oaks."
+  },
+  {
+   "id": "lykaion_mines",
+   "index": 15,
+   "name": "Lykaion Mines",
+   "kind": "wild",
+   "center": [
+    2504.0,
+    952.0
+   ],
+   "tiles": 1105,
+   "coastal": false,
+   "neighbors": [
+    "alpheus_vale",
+    "home_sparta",
+    "ladon_gorge",
+    "mantinea",
+    "megalopolis",
+    "pheneos_vale",
+    "tegea"
+   ],
+   "goods": {
+    "grain": 0,
+    "bronze": 3,
+    "silver": 3,
+    "favor": 0
+   },
+   "note": "Copper and silver workings between the rivers."
+  },
+  {
+   "id": "lake_stymphalian",
+   "index": 16,
+   "name": "Lake Stymphalia",
+   "kind": "lake",
+   "center": [
+    664.8,
+    1036.5
+   ],
+   "tiles": 1937,
+   "coastal": true,
+   "neighbors": [
+    "home_argo",
+    "home_athens",
+    "stymphalos"
+   ],
+   "goods": {
+    "grain": 0,
+    "bronze": 0,
+    "silver": 0,
+    "favor": 0
+   }
+  }
+ ],
+ "homes": {
+  "sparta": {
+   "region": "home_sparta",
+   "capital": [
+    2728.0,
+    440.0
+   ],
+   "spawn_radius_m": 40,
+   "harbor": null,
+   "note": "capital is where the city-builder/RTS core sits; harbor is where ferries dock (null: highland home)"
+  },
+  "thebes": {
+   "region": "home_thebes",
+   "capital": [
+    2184.0,
+    1960.0
+   ],
+   "spawn_radius_m": 40,
+   "harbor": null,
+   "note": "capital is where the city-builder/RTS core sits; harbor is where ferries dock (null: highland home)"
+  },
+  "athens": {
+   "region": "home_athens",
+   "capital": [
+    792.0,
+    376.0
+   ],
+   "spawn_radius_m": 40,
+   "harbor": [
+    744.0,
+    392.0
+   ],
+   "note": "capital is where the city-builder/RTS core sits; harbor is where ferries dock (null: highland home)"
+  },
+  "argo": {
+   "region": "home_argo",
+   "capital": [
+    792.0,
+    1672.0
+   ],
+   "spawn_radius_m": 40,
+   "harbor": [
+    760.0,
+    1656.0
+   ],
+   "note": "capital is where the city-builder/RTS core sits; harbor is where ferries dock (null: highland home)"
+  }
+ },
+ "lake_lanes": [
+  {
+   "id": "lane_0",
+   "a": "home_athens",
+   "b": "home_argo",
+   "lake": "lake_stymphalian",
+   "length_m": 562,
+   "waypoints": [
+    [
+     856.0,
+     616.0
+    ],
+    [
+     840.0,
+     632.0
+    ],
+    [
+     776.0,
+     696.0
+    ],
+    [
+     712.0,
+     760.0
+    ],
+    [
+     712.0,
+     824.0
+    ],
+    [
+     776.0,
+     888.0
+    ],
+    [
+     840.0,
+     952.0
+    ],
+    [
+     904.0,
+     1016.0
+    ],
+    [
+     920.0,
+     1032.0
+    ]
+   ]
+  },
+  {
+   "id": "lane_1",
+   "a": "home_athens",
+   "b": "stymphalos",
+   "lake": "lake_stymphalian",
+   "length_m": 32,
+   "waypoints": [
+    [
+     616.0,
+     392.0
+    ],
+    [
+     616.0,
+     408.0
+    ],
+    [
+     600.0,
+     408.0
+    ]
+   ]
+  },
+  {
+   "id": "lane_2",
+   "a": "home_argo",
+   "b": "stymphalos",
+   "lake": "lake_stymphalian",
+   "length_m": 39,
+   "waypoints": [
+    [
+     408.0,
+     1224.0
+    ],
+    [
+     424.0,
+     1208.0
+    ],
+    [
+     408.0,
+     1208.0
+    ]
+   ]
+  }
+ ],
+ "monsters": [
+  {
+   "id": "ladon",
+   "tier": "legend",
+   "species": "hundred_headed_dragon",
+   "home": "ladon_gorge",
+   "position": [
+    1944.0,
+    552.0
+   ],
+   "layer": "surface",
+   "reward": [
+    "dragon_scales",
+    "kleos_big",
+    "river_mastery"
+   ],
+   "note": "The hundred-headed dragon of the Ladon gorge; it guards the golden apples and the river's passes."
+  },
+  {
+   "id": "erymanthian_boar",
+   "tier": "heroic",
+   "species": "giant_boar",
+   "home": "roaming",
+   "position": [
+    2088.0,
+    1224.0
+   ],
+   "layer": "surface",
+   "route": [
+    [
+     2088.0,
+     1224.0
+    ],
+    [
+     1992.0,
+     1272.0
+    ],
+    [
+     1896.0,
+     1256.0
+    ],
+    [
+     1880.0,
+     1176.0
+    ],
+    [
+     1976.0,
+     1128.0
+    ],
+    [
+     2072.0,
+     1144.0
+    ]
+   ],
+   "route_closed": true,
+   "start_index": "seeded",
+   "reward": [
+    "boar_tusk",
+    "kleos_medium"
+   ],
+   "note": "Roams a loop of the uplands between the rivers."
+  },
+  {
+   "id": "nemean_lion",
+   "tier": "heroic",
+   "species": "lion",
+   "home": "lair_hill",
+   "position": [
+    1864.0,
+    856.0
+   ],
+   "layer": "surface",
+   "reward": [
+    "lion_pelt",
+    "kleos_medium"
+   ],
+   "note": "Lairs on a hill; its hide turns bronze."
+  },
+  {
+   "id": "stymphalian_birds",
+   "tier": "heroic",
+   "species": "bronze_bird_flock",
+   "home": "lake_marsh",
+   "position": [
+    904.0,
+    1240.0
+   ],
+   "layer": "surface",
+   "reward": [
+    "bronze_feathers",
+    "kleos_medium"
+   ],
+   "note": "A flock in the marsh on the lake shore."
+  },
+  {
+   "id": "wolves_cyllene",
+   "tier": "minor",
+   "species": "wolf_pack",
+   "home": "lair_sparta",
+   "position": [
+    2136.0,
+    472.0
+   ],
+   "layer": "surface",
+   "reward": [
+    "favor_small"
+   ],
+   "note": "Neutral lair, one near each home so no faction has the legends to itself.",
+   "route": [
+    [
+     2216.0,
+     504.0
+    ],
+    [
+     2136.0,
+     536.0
+    ],
+    [
+     2040.0,
+     504.0
+    ],
+    [
+     2040.0,
+     424.0
+    ],
+    [
+     2120.0,
+     392.0
+    ],
+    [
+     2216.0,
+     424.0
+    ]
+   ],
+   "route_closed": true,
+   "start_index": "seeded"
+  },
+  {
+   "id": "maenads",
+   "tier": "minor",
+   "species": "maenad_band",
+   "home": "lair_thebes",
+   "position": [
+    2456.0,
+    1432.0
+   ],
+   "layer": "surface",
+   "reward": [
+    "favor_small"
+   ],
+   "note": "Neutral lair, one near each home so no faction has the legends to itself.",
+   "route": [
+    [
+     2392.0,
+     1496.0
+    ],
+    [
+     2360.0,
+     1416.0
+    ],
+    [
+     2408.0,
+     1352.0
+    ],
+    [
+     2504.0,
+     1352.0
+    ],
+    [
+     2536.0,
+     1416.0
+    ],
+    [
+     2488.0,
+     1496.0
+    ]
+   ],
+   "route_closed": true,
+   "start_index": "seeded"
+  },
+  {
+   "id": "satyrs_lake",
+   "tier": "minor",
+   "species": "satyr_pack",
+   "home": "lair_athens",
+   "position": [
+    1384.0,
+    232.0
+   ],
+   "layer": "surface",
+   "reward": [
+    "favor_small"
+   ],
+   "note": "Neutral lair, one near each home so no faction has the legends to itself."
+  },
+  {
+   "id": "satyrs_maenalus",
+   "tier": "minor",
+   "species": "satyr_pack",
+   "home": "lair_argo",
+   "position": [
+    1320.0,
+    1608.0
+   ],
+   "layer": "surface",
+   "reward": [
+    "favor_small"
+   ],
+   "note": "Neutral lair, one near each home so no faction has the legends to itself."
+  }
+ ],
+ "hazards": [],
+ "shrines": [
+  {
+   "id": "pan_grove",
+   "region": "pan_grove",
+   "position": [
+    1288.0,
+    1544.0
+   ],
+   "favor_per_min": 3
+  },
+  {
+   "id": "pan_maenalus",
+   "region": "maenalus",
+   "position": [
+    1560.0,
+    1768.0
+   ],
+   "favor_per_min": 2
+  },
+  {
+   "id": "pan_cyllene",
+   "region": "cyllene",
+   "position": [
+    2520.0,
+    392.0
+   ],
+   "favor_per_min": 2
+  }
+ ],
+ "mines": [
+  {
+   "id": "mine_lykaion",
+   "region": "lykaion_mines",
+   "ore": "silver",
+   "position": [
+    2504.0,
+    952.0
+   ],
+   "yield_per_min": 3
+  },
+  {
+   "id": "mine_cyllene",
+   "region": "cyllene",
+   "ore": "bronze",
+   "position": [
+    2584.0,
+    392.0
+   ],
+   "yield_per_min": 4
+  },
+  {
+   "id": "mine_maenalus",
+   "region": "maenalus",
+   "ore": "bronze",
+   "position": [
+    1688.0,
+    1736.0
+   ],
+   "yield_per_min": 2
+  }
+ ],
+ "rules": {
+  "id": "pan_panic_and_snow",
+  "guess": true,
+  "note": "GUESS: the design doc names no Arcadia rule twist. Mountain country plays by two rules. Winter snow: in the winter season, tiles above snow_line_m close to wagons and caravans and cost foot units double, so the passes over Cyllene and Maenalus shut and the fords and valley roads carry all trade. Pan's panic: the faction holding a shrine of Pan may, once per season, spend Favor to panic enemy units within panic_radius_m of that shrine (they flee for panic_seconds).",
+  "winter_snow": {
+   "season": "winter",
+   "snow_line_m": 120,
+   "foot_cost_mult": 2.0,
+   "wagons_blocked": true
+  },
+  "pan_panic": {
+   "radius_m": 120,
+   "seconds": 6,
+   "favor_cost": 20,
+   "per_season": 1,
+   "shrines": [
+    "pan_grove",
+    "pan_maenalus",
+    "pan_cyllene"
+   ]
+  }
+ },
+ "rivers": [
+  {
+   "id": "ladon",
+   "name": "Ladon",
+   "tiles": 164,
+   "mouth": [
+    824.0,
+    568.0
+   ]
+  },
+  {
+   "id": "alpheus",
+   "name": "Alpheus",
+   "tiles": 161,
+   "mouth": [
+    856.0,
+    1448.0
+   ]
+  }
+ ],
+ "fords": [
+  {
+   "river": "ladon",
+   "column": 91,
+   "x_m": 1464
+  },
+  {
+   "river": "ladon",
+   "column": 164,
+   "x_m": 2632
+  },
+  {
+   "river": "alpheus",
+   "column": 89,
+   "x_m": 1432
+  },
+  {
+   "river": "alpheus",
+   "column": 141,
+   "x_m": 2264
+  }
+ ],
+ "gorge": {
+  "river": "ladon",
+  "columns": [
+   112,
+   130
+  ],
+  "overlay_value": 4,
+  "lair": [
+   1944.0,
+   552.0
+  ],
+  "note": "Cliffs on both banks except the open ledge where the dragon lairs."
+ },
+ "fairness": {
+  "limit": 0.12,
+  "score": 0.1852,
+  "spreads": {
+   "centre_path": 0.0199,
+   "city_path": 0.0795,
+   "lair_path": 0.019,
+   "goods_nearest": 0.0435,
+   "monster_mean_m": 0.0071,
+   "home_area_tiles": 0.0162
+  },
+  "values": {
+   "centre_path": {
+    "sparta": 85.7,
+    "thebes": 85.852,
+    "athens": 84.144,
+    "argo": 84.586
+   },
+   "city_path": {
+    "sparta": 31.662,
+    "thebes": 31.284,
+    "athens": 33.985,
+    "argo": 31.456
+   },
+   "lair_path": {
+    "sparta": 39.571,
+    "thebes": 40.223,
+    "athens": 40.338,
+    "argo": 39.957
+   },
+   "goods_nearest": {
+    "sparta": 23.0,
+    "thebes": 23.0,
+    "athens": 22.0,
+    "argo": 22.0
+   },
+   "monster_mean_m": {
+    "sparta": 1188.669,
+    "thebes": 1197.147,
+    "athens": 1189.983,
+    "argo": 1192.868
+   },
+   "home_area_tiles": {
+    "sparta": 1423.0,
+    "thebes": 1400.0,
+    "athens": 1409.0,
+    "argo": 1402.0
+   }
+  },
+  "search": {
+   "first_seed": 1,
+   "candidates": 96,
+   "passed": 12,
+   "built": 65,
+   "top": [
+    {
+     "seed": 46,
+     "score": 0.1852
+    },
+    {
+     "seed": 74,
+     "score": 0.1856
+    },
+    {
+     "seed": 51,
+     "score": 0.1928
+    },
+    {
+     "seed": 95,
+     "score": 0.2067
+    },
+    {
+     "seed": 43,
+     "score": 0.2231
+    },
+    {
+     "seed": 12,
+     "score": 0.2487
+    },
+    {
+     "seed": 38,
+     "score": 0.2504
+    },
+    {
+     "seed": 25,
+     "score": 0.2536
+    }
+   ]
+  }
+ }
+}

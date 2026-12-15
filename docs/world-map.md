@@ -174,7 +174,7 @@ at least two homes need a ford.
 - The Labyrinth: owned by its own thread (a seasonal generator).
 - The Argo's tactics grid cut from terrain.
 - Building sites, and cover placement. Terrain is plain, forest, hill and mountain only.
-- Other settings from the design doc (Underworld, Troy, Arcadia, Archipelago).
+- Other settings from the design doc (Underworld, Archipelago; Troy and Arcadia are below).
 - Region borders are Voronoi cells; a hand-drawn pass would look better.
 - Heights are in the data but prototype 0 is flat, so `proto0.json` has none.
 
@@ -200,8 +200,8 @@ each reads the previous one's output and refuses stale input.
 
 ## The Plain of Troy (second setting)
 
-`maps/troy_proto/`, made by `tools/map/gen_troy.py` (seed 67 of 200 searched, about
-50 s on 4 cores), checked by `tools/map/check_troy.py` through `check_map.py`.
+`maps/troy_proto/`, made by `tools/map/gen_troy.py` (seed 23 of 192 searched, about
+32 s on 4 cores), checked by `tools/map/check_troy.py` through `check_map.py`.
 Same format as Crete (192x128 tiles of 16 m, three layers) plus `overlay.bin` written
 by the generator (0 none, 1 river, 2 road, 3 ford, 4 cliff **or wall**) and a `siege`
 object. **Not symmetric**: the Aegean is on the west, Mount Ida on the east, the
@@ -226,9 +226,41 @@ Hellespont wedge cuts the north-west corner.
   faction holding the most control of Troy at `fall_tick`; holding it earlier pays nothing.
 - **Fairness by construction, then search.** Per seed the four homes sit at the same
   foot distance from Troy, each gets a neutral city and a monster lair at one common
-  distance, and the serpents slide along the shore to level the monster distances. The seed
+  distance, and the serpents are berthed in open water (at least 600 m from every capital and
+  harbor, 400 m offshore), choosing the berths that level the monster distances. The seed
   search then keeps the best of the candidates within 12% on: foot distance to Troy, to the
   nearest neutral city, to the nearest lair; goods of the four nearest regions; mean
-  straight distance to the fixed legends; home area. Seed 67: all spreads at or below 2.6%.
-  Tenedos is excluded from the foot metrics (ships only). **(guess)** Porkes sits 112 m from
-  Athens' coast, so the sea factions meet it first.
+  straight distance to the fixed legends; home area. Seed 23: all spreads at or below 9.4% (nearest-lair distance is the widest).
+  Tenedos is excluded from the foot metrics (ships only). Porkes is 602 m from Athens' harbor and
+  Ketos 627 m from Argo's, so the sea factions meet them first.
+
+## Arcadia (third setting)
+
+`maps/arcadia_proto/`, made by `tools/map/gen_arcadia.py` (seed 46 of 96 searched, about
+35 s on 4 cores; `--jobs/--seed/--candidates`), checked by `tools/map/check_arcadia.py`
+through `check_map.py`. Same format as Troy (192x128 tiles of 16 m; terrain, height, region and
+`overlay.bin`: 0 none, 1 river, 2 road, 3 ford, 4 cliff). **Landlocked and not symmetric**: no sea
+and no `sea_lanes`. The one body of water is Lake Stymphalia in the west (terrain 0 deep and 1
+shallow, both sailable, neither walkable; shore marsh is terrain 2).
+
+- **Geography.** A high plateau with Megalopolis (the centre city) in the middle; Mount Cyllene
+  (north-east) and Mount Maenalus (south) massifs; the Ladon (north) and Alpheus (south) run from the
+  east edge into the lake, two fords each. The Ladon gorge is a stretch with cliffs (4) on both banks and
+  one open ledge, the dragon's lair. Two homes lie north of the Ladon and two south of the Alpheus, so
+  every faction crosses a ford to reach Megalopolis.
+- **Homes.** Athens and Argo sit on the lake shore with a harbor and `lake_lanes` (ferries: Athens-Argo,
+  and each to Stymphalos); Sparta and Thebes hold highland valleys (no harbor).
+- **Regions.** Megalopolis, 4 homes, neutral cities Stymphalos (lake shore), Tegea, Mantinea,
+  Orchomenus, the two massifs, Ladon Gorge, two pastoral vales (grain), the Grove of Pan (favor), the
+  Lykaion Mines, and the lake. `shrines` (of Pan, favor) and `mines` list positions.
+- **Monsters.** Legend: Ladon, the hundred-headed dragon (gorge). Heroic: the Erymanthian Boar
+  (roams a closed loop), the Nemean Lion (hill lair), the Stymphalian Birds (marsh on the lake shore).
+  Minor, one near each home: wolves and Maenads (both roam a loop) and two satyr packs. Every lair and
+  route point is at least 400 m from every home (checked).
+- **Rules (guess).** The design doc names no Arcadia twist, so `rules` holds a guess: in winter,
+  tiles above 120 m close to wagons and cost foot units double (the passes shut); the holder of a shrine of
+  Pan may spend Favor once a season to panic enemy units within 120 m.
+- **Fairness.** Same construction and seed search as Troy: homes at one foot distance from Megalopolis,
+  one neutral city and one minor lair per home at one common distance, heroic lairs chosen from
+  candidate sets to level mean monster distance. Seed 46: all spreads at or below 8.0% (city path),
+  goods 4.3%, the rest at or below 2%.

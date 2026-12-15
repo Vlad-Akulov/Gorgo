@@ -188,6 +188,9 @@ def main(paths):
         elif m.get("id", "").startswith("troy"):
             import check_troy
             check_troy.check_troy(m, os.path.dirname(p), check)
+        elif m.get("id", "").startswith("arcadia"):
+            import check_arcadia
+            check_arcadia.check_arcadia(m, os.path.dirname(p), check)
         elif "layers" in m:
             check_crete(m, os.path.dirname(p))
         else:
