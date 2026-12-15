@@ -44,8 +44,8 @@ Developed and tested against Godot 4.3-stable.
 
 `props/` places the `.glb` models from `assets/manifest.json` on the map: `PropLibrary` loads glb at run time (no editor
 import), `PropPlacer` decides what stands where (features, cities, temple, Minotaur, trees), `PropsBuilder` makes one
-`MultiMesh` per model part, `MapScatter` reads `scatter.bin` (sha256-checked against `kinds.json`; tree group only, until
-shrub/rock models exist).
+`MultiMesh` per model part, `MapScatter` reads `scatter.bin` (sha256-checked against `kinds.json`; every scatter kind maps to several models in
+`PropPlacer.SCATTER_MODELS`, picked by hash).
 
 ```
 var d := MapData.load_file(path); var sc := MapScatter.load_dir(map_dir)

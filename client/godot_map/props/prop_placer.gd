@@ -16,16 +16,34 @@ static func _u(a: int, b: int, c: int, d: int) -> float:
 	return float(_hash(a, b, c, d) & 0xFFFFFF) / float(0x1000000)
 
 
+## scatter kind (kinds.json) -> candidate models; one is picked by hash, so the
+## same map always gets the same layout.
+const SCATTER_MODELS := {
+	"olive": ["olive_mature", "olive_mature", "olive_ancient", "olive_grove_tree", "olive_windswept"],
+	"cypress": ["cypress_columnar", "cypress_slim", "cypress_flame", "cypress_columnar"],
+	"stone_pine": ["pine_stone", "pine_aleppo", "pine_coastal"],
+	"oak": ["oak_holm", "oak_small", "oak_broad"],
+	"maquis_shrub": ["shrub_lentisk", "shrub_bush_low", "shrub_cistus", "shrub_broom", "shrub_myrtle_flowering"],
+	"phrygana": ["shrub_thyme_mound", "shrub_thorn", "thorn_scrub", "shrub_bush_low"],
+	"herb_tuft": ["grass_clump_a", "grass_clump_b", "grass_clump_c", "grass_clump_d", "weed_dry_tuft", "flower_wildflower_patch"],
+	"boulder": ["boulder_medium_a", "boulder_medium_b", "boulder_large_a", "rock_cluster", "boulder_mossy"],
+	"outcrop": ["boulder_large_a", "boulder_large_b", "formation_stratified_outcrop"],
+	"scree": ["rock_scree", "rock_small_a", "rock_small_b", "rock_small_c", "rock_pebble"],
+}
+## Trees used for proto0's forest tiles (no scatter file there).
+const FOREST_MODELS := ["oak_small", "oak_holm", "pine_stone", "olive_mature", "cypress_flame"]
+
 ## `scatter` may be null; then forest tiles get hashed trees (proto0 has no scatter).
-## Only tree-group scatter has a model so far (olive_tree); shrubs, tufts and
-## rocks are skipped until the asset stream makes them.
 static func place(m: MapData, scatter: MapScatter = null) -> Array:
 	var out: Array = []
 	if scatter != null and scatter.ok():
+		var i := 0
 		for r in scatter.records:
-			if r["group"] == "tree":
+			var models: Array = SCATTER_MODELS.get(r["kind"], [])
+			if not models.is_empty():
 				var p: Vector2 = r["pos"]
-				_add(m, out, "olive_tree", p, r["yaw"], r["scale"])
+				_add(m, out, models[_hash(m.seed_value, i, 0, 21) % models.size()], p, r["yaw"], r["scale"])
+			i += 1
 	else:
 		_forest_tiles(m, out)
 	_features(m, out)
@@ -47,7 +65,8 @@ static func _forest_tiles(m: MapData, out: Array) -> void:
 			var n := whole + (1 if _u(m.seed_value, tx, ty, 99) < frac else 0)
 			for k in n:
 				var p := Vector2(tx + _u(m.seed_value, tx, ty, k * 4 + 1), ty + _u(m.seed_value, tx, ty, k * 4 + 2)) * m.tile_m
-				_add(m, out, "olive_tree", p, _u(m.seed_value, tx, ty, k * 4 + 3) * TAU,
+				var model: String = FOREST_MODELS[_hash(m.seed_value, tx, ty, k + 50) % FOREST_MODELS.size()]
+				_add(m, out, model, p, _u(m.seed_value, tx, ty, k * 4 + 3) * TAU,
 					0.8 + 0.5 * _u(m.seed_value, tx, ty, k * 4 + 4))
 
 
