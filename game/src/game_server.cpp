@@ -59,7 +59,7 @@ void GameServer::update(double now) {
     for (uint16_t c = 0; c < peers_.size(); ++c) {
         if (!peers_[c].connected) continue;
         handle_messages(c);
-        if (peers_[c].player == kNone && now - peers_[c].connected_at > config_.join_timeout) server_.disconnect(c);
+        if (peers_[c].player == kNone && !peers_[c].argo && now - peers_[c].connected_at > config_.join_timeout) server_.disconnect(c);
     }
 
     if (tick_clock_ < 0) tick_clock_ = now;
@@ -112,7 +112,8 @@ void GameServer::drop_client(uint16_t client) {
 
 void GameServer::on_join(uint16_t client, const Join& j) {
     Peer& peer = peers_[client];
-    if (peer.player != kNone) return;  // already seated
+    if (peer.player != kNone || peer.argo) return;  // already seated
+    if (j.faction == Faction::Argo) return pocket_join_argo(client);
     for (uint8_t i = 0; i < seats_.size(); ++i) {
         const Player* pl = sim_->player(i);
         if (pl->faction != j.faction || seats_[i].human()) continue;
@@ -149,7 +150,7 @@ void GameServer::handle_messages(uint16_t client) {
             else server_.send(client, kChannelReliable, encode_denied(DenyReason::BadRequest));
         } else if (*kind == uint8_t(UpMessage::Command) && peer.player != kNone) {
             if (auto c = decode_command(m)) server_.send(client, kChannelReliable, encode_command_reply(sim_->command(peer.player, *c)));
-        } else if (*kind == uint8_t(UpMessage::PocketOrders) && peer.player != kNone) {
+        } else if (*kind == uint8_t(UpMessage::PocketOrders) && peer.argo) {
             pocket_orders(client, m);
         }
     }
@@ -174,8 +175,10 @@ void GameServer::step() {
         for (uint8_t i = 0; i < seats_.size(); ++i)
             if (!seats_[i].human() && sim_->player(i)->bot) seats_[i].bot.think(*sim_, i);
     sim_->tick();
+    std::vector<Event> fresh = sim_->take_events();
+    for (const Event& e : fresh) tick_events_.push_back(e);
+    pocket_events(fresh, sim_->take_bashes());
     pocket_tick();
-    for (Event& e : sim_->take_events()) tick_events_.push_back(e);
     publish();
     send_snapshots();
     send_events();
@@ -242,6 +245,7 @@ void GameServer::publish() {
         s.vy_cms = int16_t(std::clamp(to_cm(h.vel.y), -32000, 32000));
         s.input_seq = uint16_t(h.applied_seq & 0xFFFF);
         s.vz_cms = int16_t(std::clamp(to_cm(h.vz), -32000, 32000));
+        s.slow_pct = uint8_t(std::clamp(100 - h.speed_pct, 0, 100));
         s.dash_ms = uint8_t(std::clamp(int(std::lround(std::max(0.0f, h.dash_left) * 1000.0f)), 0, 255));
         s.bash_cd_cs = uint8_t(std::clamp(int(std::lround(std::max(0.0f, h.bash_cd) * 100.0f)), 0, 255));
         s.pack(out);

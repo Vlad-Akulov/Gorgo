@@ -28,7 +28,7 @@ void HeroPredictor::reset() {
 
 HeroInput HeroPredictor::step(HeroInput input) {
     input.seq = next_seq_++;
-    if (ready_ && alive_) hero_step(*map_, body_, input, dt_);
+    if (ready_ && alive_) hero_step(*map_, body_, with_speed(input, speed_pct_), dt_);
     history_.push_back({input.seq, input});
     while (history_.size() > kHistory) history_.pop_front();
     return input;
@@ -36,6 +36,7 @@ HeroInput HeroPredictor::step(HeroInput input) {
 
 void HeroPredictor::reconcile(const HeroState& s) {
     const HeroBody server = body_from_state(s);
+    speed_pct_ = 100 - s.slow_pct;  // inputs in flight are replayed at the slow the server reports now
     const bool alive = (s.flags & kFlagDead) == 0;
 
     auto adopt = [&](const HeroBody& b) {
@@ -82,7 +83,7 @@ void HeroPredictor::reconcile(const HeroState& s) {
     // Covered inputs stay in the history (the ring trims it): the server repeats a seq whenever it
     // had no new input to apply, and a later snapshot may name an older one than the last.
     HeroBody replay = server;
-    for (size_t i = covered; i < history_.size(); ++i) hero_step(*map_, replay, history_[i].input, dt_);
+    for (size_t i = covered; i < history_.size(); ++i) hero_step(*map_, replay, with_speed(history_[i].input, speed_pct_), dt_);
 
     const Vec2 dp = body_.pos - replay.pos;
     const float dz = body_.z - replay.z;

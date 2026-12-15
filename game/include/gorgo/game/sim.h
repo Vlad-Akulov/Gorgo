@@ -56,6 +56,14 @@ struct HeroStep {
 // Advances `body` by one input of `dt` seconds: walking, jumping, gravity, the
 // bash dash and its cooldown. Pure: depends only on its arguments.
 HeroStep hero_step(const GameMap& map, HeroBody& body, const HeroInput& input, float dt);
+// The input as the hero sees it when slowed to `speed_pct` percent (the Argo pocket's turn): the move axes are
+// scaled. Server and client predictor both call this, so they stay in step.
+inline HeroInput with_speed(HeroInput in, int speed_pct) {
+    if (speed_pct >= 100) return in;
+    in.move_x = int8_t(in.move_x * speed_pct / 100);
+    in.move_y = int8_t(in.move_y * speed_pct / 100);
+    return in;
+}
 
 struct Command {
     enum class Type : uint8_t { Move = 1, AttackMove = 2, Stop = 3, Sow = 4, Build = 5 };
@@ -147,6 +155,7 @@ struct Hero {
     int hp = 0;
     int rage = 0;
     bool alive = true;
+    int speed_pct = 100;  // movement axes are scaled by this (the Argo pocket's turn slows heroes inside it)
     float respawn_in = 0;
     float shield = 0;  // seconds of respawn protection left: cannot be hurt, units ignore the hero
     int deaths = 0;    // this match, for the diminishing reward
@@ -216,6 +225,24 @@ public:
     // arrived, which is what lets the owner's client predict it exactly.
     void set_hero_input(uint8_t player, const HeroInput& input);
     CommandResult command(uint8_t player, const Command& command);
+    // Hooks for the Argo pocket (game/src/pocket_server.cpp): damage from outside the sim's own rules,
+    // and a movement slow for one hero. Both ignore unknown ids and return whether the hero exists.
+    bool hurt_hero(uint32_t hero_id, int amount);
+    bool set_hero_speed_pct(uint32_t hero_id, int pct);
+    // Puts a hero somewhere (tests, and later mission drop-ins); clears its velocity.
+    bool teleport_hero(uint32_t hero_id, Vec2 pos);
+    bool teleport_unit(uint32_t unit_id, Vec2 pos);
+    // A Thebes unit hurt from outside (the Argo's shots); false for an unknown id.
+    bool hurt_unit(uint32_t unit_id, int amount, uint8_t attacker_player = 255);
+    // Bashes since the last call: the sim applies them to its own units, and this lets the Argo pocket (which the
+    // sim knows nothing about) apply the same ram to Argo units. Not replicated.
+    struct BashRam {
+        uint32_t hero = 0;
+        Vec2 pos, dir;   // dir is a unit vector
+        float reach = 0; // metres from the hero (the target's own radius is extra)
+        int damage = 0;
+    };
+    std::vector<BashRam> take_bashes();
 
     // Advances the world by one tick (1 / tick_hz seconds).
     void tick();
@@ -279,6 +306,7 @@ private:
     std::map<uint32_t, Building> buildings_;
     std::map<uint32_t, Node> nodes_;
     std::vector<Event> events_;
+    std::vector<BashRam> bashes_;
     int kleos_[3] = {0, 0, 0};
     uint32_t next_id_ = 1;
     uint8_t phase_ = kPhaseWaiting;

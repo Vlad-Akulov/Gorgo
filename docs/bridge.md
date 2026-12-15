@@ -77,7 +77,7 @@ Bridge -> Godot:
 Godot -> bridge: `{"t":"pocket_orders","unit":0..3,"orders":[{"k":"move","x":cx,"y":cy},{"k":"attack","id":intruder},{"k":"overwatch"}]}`
 replaces that unit's queue (at most 8; an empty list clears it); the queue runs at the next Argo turn. Anything malformed is dropped.
 Godot side: `Net.pocket_arena_received`, `Net.pocket_state_received`, `Net.send_pocket_orders(unit, orders)`; `PocketFeed.real(Net)`.
-Any seated human may give the Argo orders for now (a guess: there is no Argo seat yet).
+Only the Argo seat may give orders: start the bridge with `--faction argo` (one Argo client per server; it has no sim player, gets no world messages, and its welcome has `player` 255 and `faction` 3). Sparta and Thebes clients get `pocket_arena`/`pocket_state` too, so they can see the pocket.
 
 ## Try it without Godot
 

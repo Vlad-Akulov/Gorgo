@@ -177,6 +177,38 @@ TEST(sim_is_deterministic) {
     CHECK_EQ(a->units().size(), b->units().size());
 }
 
+TEST(sim_pocket_hooks_hurt_and_slow_a_hero) {
+    Sim s(arena());
+    s.add_player(Faction::Sparta, "a", false);
+    s.begin_match();
+    const uint32_t id = s.heroes().begin()->first;
+    const int hp0 = s.heroes().begin()->second.hp;
+    CHECK(s.hurt_hero(id, 25));
+    CHECK_EQ(s.heroes().begin()->second.hp, hp0 - 25);
+    CHECK(!s.hurt_hero(9999, 25));
+    CHECK(!s.set_hero_speed_pct(9999, 50));
+    // Walking forward for a second, at full speed and at 50%.
+    auto walked = [&](int pct) {
+        Sim t(arena());
+        t.add_player(Faction::Sparta, "a", false);
+        t.begin_match();
+        const uint32_t hid = t.heroes().begin()->first;
+        t.set_hero_speed_pct(hid, pct);
+        const Vec2 from = t.heroes().begin()->second.pos;
+        for (int i = 0; i < 90; ++i) {
+            HeroInput in;
+            in.move_y = 127;
+            in.seq = uint32_t(i + 1);
+            t.set_hero_input(0, in);
+            t.tick();
+        }
+        return distance(from, t.heroes().begin()->second.pos);
+    };
+    const float full = walked(100), half = walked(50);
+    CHECK(full > 1.0f);
+    CHECK(half < full * 0.7f && half > full * 0.3f);
+}
+
 TEST(sim_theban_can_raise_a_third_field_but_only_near_their_own_and_within_means) {
     Sim s(arena());
     s.add_player(Faction::Sparta, "a", false);
