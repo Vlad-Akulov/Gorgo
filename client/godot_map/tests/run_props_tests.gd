@@ -1,0 +1,50 @@
+extends SceneTree
+## godot --headless --path client/godot_map --script res://tests/run_props_tests.gd
+var failures := 0
+
+
+func check(c: bool, msg: String) -> void:
+	print("  ok   " if c else "  FAIL ", msg)
+	if not c:
+		failures += 1
+
+
+func _initialize() -> void:
+	var repo := ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
+	var assets := repo.path_join("assets")
+	print("proto0 props")
+	var p := MapData.load_file(repo.path_join("maps/proto0.json"))
+	var pb := PropsBuilder.new()
+	var pn := pb.build(p, assets)
+	check(pb.stats["props_placed"] > 0 and pb.stats["props_placed"] == pb.stats["props_requested"], "%d props placed" % pb.stats["props_placed"])
+	check(pb.stats["missing_models"].is_empty(), "no missing models")
+	check(PropPlacer.place(p) == PropPlacer.place(p), "deterministic")
+	pn.free()
+	print("crete props")
+	var dir := repo.path_join("maps/crete_proto")
+	var c := MapData.load_file(dir.path_join("map.json"))
+	var sc := MapScatter.load_dir(dir)
+	check(sc.ok(), "scatter verified: %s" % ", ".join(sc.errors))
+	check(sc.records.size() == 99608, "99608 scatter records")
+	var cb := PropsBuilder.new()
+	var cn := cb.build(c, assets, sc)
+	check(cb.stats["props_placed"] > 10000 and cb.stats["props_placed"] == cb.stats["props_requested"], "%d props placed" % cb.stats["props_placed"])
+	check(cb.stats["missing_models"].is_empty(), "no missing models %s" % str(cb.stats["missing_models"]))
+	print("  stats ", cb.stats)
+	cn.free()
+	print("tampered scatter refused")
+	var tmp := OS.get_cache_dir().path_join("gorgo_scatter_test")
+	DirAccess.make_dir_recursive_absolute(tmp)
+	for f in ["kinds.json", "scatter.bin"]:
+		DirAccess.copy_absolute(dir.path_join(f), tmp.path_join(f))
+	check(MapScatter.load_dir(tmp).ok(), "untouched copy loads")
+	var fa := FileAccess.open(tmp.path_join("scatter.bin"), FileAccess.READ_WRITE)
+	fa.seek(200)
+	var old := fa.get_8()
+	fa.seek(200)
+	fa.store_8((old + 1) & 255)
+	fa.close()
+	var bad := MapScatter.load_dir(tmp)
+	check(not bad.ok() and bad.records.is_empty() and "sha256 mismatch" in bad.errors[0], "refused: " + str(bad.errors))
+	print("RESULT: ", "PASS" if failures == 0 else "%d FAILED" % failures)
+	quit(failures)
