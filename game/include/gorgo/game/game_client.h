@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "gorgo/game/messages.h"
+#include "gorgo/game/pocket_wire.h"
 #include "gorgo/game/predictor.h"
 #include "gorgo/net/client.h"
 
@@ -65,6 +66,11 @@ public:
     // Events since the last call (hits, kills, ...); results of commands.
     std::vector<Event> take_events();
     std::vector<CommandResult> take_command_results();
+    // Argo pocket (only present when the server hosts one): the arena once per
+    // connection, then state messages. Orders replace one unit's queue.
+    const std::optional<PocketArenaMsg>& pocket_arena() const { return pocket_arena_; }
+    std::vector<PocketStateMsg> take_pocket_states();
+    void send_pocket_orders(const PocketOrdersMsg& m);
     const net::ConnectionStats* stats() const { return client_.stats(); }
 
 private:
@@ -92,6 +98,8 @@ private:
     uint32_t input_seq_ = 0;
     std::vector<Event> events_;
     std::vector<CommandResult> results_;
+    std::optional<PocketArenaMsg> pocket_arena_;
+    std::vector<PocketStateMsg> pocket_states_;
     double now_ = 0, retry_at_ = 0;
     uint32_t applied_ticks_seen_ = ~0u;
 };

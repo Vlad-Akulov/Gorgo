@@ -74,12 +74,14 @@ std::optional<BuildingState> BuildingState::unpack(std::span<const uint8_t> in) 
 void NodeState::pack(std::span<uint8_t> out) const {
     ByteWriter w(out);
     put_i32(w, x_cm); put_i32(w, y_cm);
+    w.u8(owner); w.u8(progress); w.u8(reserved[0]); w.u8(reserved[1]);
 }
 std::optional<NodeState> NodeState::unpack(std::span<const uint8_t> in) {
     if (in.size() != kNodeStateSize) return std::nullopt;
     ByteReader r(in);
     NodeState s;
     s.x_cm = get_i32(r); s.y_cm = get_i32(r);
+    s.owner = r.u8(); s.progress = r.u8(); s.reserved[0] = r.u8(); s.reserved[1] = r.u8();
     return r.ok() ? std::optional<NodeState>(s) : std::nullopt;
 }
 
