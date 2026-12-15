@@ -37,7 +37,11 @@ struct Maze {
         w[y * N + x] |= BIT[d];
         w[(y + DY[d]) * N + x + DX[d]] |= BIT[(d + 2) % 4];
     }
-    int degree(int x, int y) const { return __builtin_popcount(w[y * N + x]); }
+    int degree(int x, int y) const { 
+        int v = w[y * N + x], c = 0;
+        for (; v; v &= v - 1) ++c;
+        return c;
+    }
 };
 
 std::vector<int> bfs(const std::vector<std::uint8_t>& w, const std::vector<std::pair<int, int>>& src) {

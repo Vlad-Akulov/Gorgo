@@ -11,12 +11,16 @@ add_library(gorgo_wander STATIC wander.cpp)
 # Only the header-only byte_stream is used; nothing is linked.
 target_include_directories(gorgo_wander PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}
                                                ${CMAKE_CURRENT_SOURCE_DIR}/../../net/include)
-target_compile_options(gorgo_wander PRIVATE -Wall -Wextra -Wpedantic -fno-fast-math -ffp-contract=off)
+if(MSVC)
+  target_compile_options(gorgo_wander PRIVATE /fp:strict)
+else()
+  target_compile_options(gorgo_wander PRIVATE -Wall -Wextra -Wpedantic -fno-fast-math -ffp-contract=off)
+endif()
 
 add_executable(wander_tests wander_tests.cpp)
 target_link_libraries(wander_tests PRIVATE gorgo_wander)
 
-if(GORGO_WANDER_SANITIZE)
+if(GORGO_WANDER_SANITIZE AND NOT MSVC)
   foreach(t gorgo_wander wander_tests)
     target_compile_options(${t} PRIVATE -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
     target_link_options(${t} PRIVATE -fsanitize=address,undefined)

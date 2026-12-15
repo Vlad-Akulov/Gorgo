@@ -4,6 +4,8 @@
 
 #include "wander.h"
 
+static constexpr double kPi = 3.14159265358979323846;
+
 using namespace gorgo::wander;
 using gorgo::net::ByteReader;
 using gorgo::net::ByteWriter;
@@ -51,7 +53,7 @@ static void test_math() {
     for (int i = 0; i < 20000; ++i) {
         int64_t dx = int64_t(rng() % 2000001) - 1000000, dy = int64_t(rng() % 2000001) - 1000000;
         if (!dx && !dy) continue;
-        double a = std::atan2(double(dy), double(dx)) / (2 * M_PI) * 65536.0;
+        double a = std::atan2(double(dy), double(dx)) / (2 * kPi) * 65536.0;
         int exp = int(std::llround(a)) & 0xFFFF;
         int got = atan2_turns(dy, dx);
         int diff = std::abs(got - exp);
@@ -65,7 +67,7 @@ static void test_math() {
     for (int h = 0; h < 65536; h += 37) {
         int32_t cx, cy;
         heading_dir(uint16_t(h), cx, cy);
-        double ang = h / 65536.0 * 2 * M_PI;
+        double ang = h / 65536.0 * 2 * kPi;
         CHECK(std::abs(cx - std::cos(ang) * 16384) <= 3);
         CHECK(std::abs(cy - std::sin(ang) * 16384) <= 3);
     }
