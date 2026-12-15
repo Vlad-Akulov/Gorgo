@@ -2,10 +2,12 @@ extends Node3D
 ## The Spartan's first-person view: draws the replicated world, sends hero input.
 
 const EYE_HEIGHT := 1.6
+const VM_REST := Vector3(0.0, -0.32, -0.55)  # arms model origin relative to the camera
 const MOUSE_SENS := 0.0025
 const FLAG_HURT := 1
 const FLAG_MOVING := 4
 const FLAG_DEAD := 8
+const FLAG_AIRBORNE := 16
 const BTN_FIRE := 1
 const BTN_JUMP := 2
 const BTN_BASH := 4
@@ -31,6 +33,18 @@ var _pitch := 0.0
 var _have_view := false
 var _eye := Vector3.ZERO
 var _recoil := 0.0
+var _vm_arms: Node3D          # the real first-person arms model, if it loaded
+var _vm_prim: Node3D          # primitive javelin, used only when the model is missing
+var _vm_throw := 0.0          # 1 at the moment of a throw, decays to 0
+var _vm_bash := 0.0           # 1 at the start of a bash lunge
+var _vm_bob := 0.0            # walk-cycle phase
+var _vm_speed := 0.0          # smoothed horizontal speed, m/s
+var _vm_sway := Vector2.ZERO  # lag from turning the view
+var _vm_prev_yaw := 0.0
+var _vm_prev_pitch := 0.0
+var _vm_airborne := false
+var _vm_dead := false
+var _vm_bash_prev := false
 var _fov_kick := 0.0
 var _plant_pressed := false
 var _args: Dictionary = {}
@@ -95,22 +109,98 @@ func _build_world() -> void:
 
 	_viewmodel = Node3D.new()
 	_camera.add_child(_viewmodel)
+	_vm_prim = Node3D.new()
+	_viewmodel.add_child(_vm_prim)
 	var shaft := CylinderMesh.new()
 	shaft.top_radius = 0.012
 	shaft.bottom_radius = 0.016
 	shaft.height = 1.3
 	var js := FpsModels.part(shaft, Color(0.5, 0.36, 0.2), Vector3.ZERO)
 	js.rotation.x = PI / 2.0
-	_viewmodel.add_child(js)
+	_vm_prim.add_child(js)
 	var tip := CylinderMesh.new()
 	tip.top_radius = 0.0
 	tip.bottom_radius = 0.035
 	tip.height = 0.22
 	var jt := FpsModels.part(tip, Color(0.85, 0.7, 0.3), Vector3(0, 0, -0.74), 0.2)
 	jt.rotation.x = -PI / 2.0
-	_viewmodel.add_child(jt)
+	_vm_prim.add_child(jt)
 	_viewmodel.position = Vector3(0.32, -0.3, -0.75)
 	_viewmodel.rotation_degrees = Vector3(2, 6, 0)
+	# The real arms (forearms holding spear and aspis, pointing -Z). Falls back to the javelin above.
+	_vm_arms = Models.instance("spartan_hero_fp_arms")
+	if _vm_arms != null:
+		_vm_prim.visible = false
+		_vm_arms.name = "Arms"
+		_viewmodel.add_child(_vm_arms)
+		_viewmodel.position = VM_REST
+		_viewmodel.rotation_degrees = Vector3.ZERO
+		# draw over the world: never clipped by walls/trees the camera is next to
+		for mi in _vm_arms.find_children("*", "MeshInstance3D", true, false):
+			(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Procedural first-person animation: walk bob, turn sway, throw, bash lunge, jump drop. The arms
+## glb has no animation tracks, so all motion is transforms on the viewmodel root.
+func _animate_viewmodel(dt: float) -> void:
+	if _vm_dead:
+		_viewmodel.visible = false
+		return
+	_viewmodel.visible = true
+	var hero: Array = Net.local_hero()
+	var spd := 0.0
+	var air := false
+	if hero.size() > 11:
+		spd = Vector2(float(hero[10]), float(hero[11])).length()
+		air = (int(hero[7]) & FLAG_AIRBORNE) != 0
+	_vm_speed = lerpf(_vm_speed, spd, 1.0 - exp(-dt * 10.0))
+	_vm_airborne = air
+	_vm_bob += dt * (6.0 + _vm_speed * 0.6) * (1.0 if not air else 0.0)
+	var walk := clampf(_vm_speed / 9.0, 0.0, 1.0) * (0.0 if air else 1.0)
+
+	# turn sway: the arms lag a little behind the view and settle
+	var dyaw := wrapf(_yaw - _vm_prev_yaw, -PI, PI)
+	var dpitch := _pitch - _vm_prev_pitch
+	_vm_prev_yaw = _yaw
+	_vm_prev_pitch = _pitch
+	if dt > 0.0:
+		_vm_sway.x = lerpf(_vm_sway.x, clampf(dyaw / dt * 0.004, -0.06, 0.06), 1.0 - exp(-dt * 12.0))
+		_vm_sway.y = lerpf(_vm_sway.y, clampf(dpitch / dt * 0.004, -0.05, 0.05), 1.0 - exp(-dt * 12.0))
+
+	_vm_throw = move_toward(_vm_throw, 0.0, dt * 3.2)
+	_vm_bash = move_toward(_vm_bash, 0.0, dt * 4.5)
+
+	var pos := VM_REST
+	var rot := Vector3.ZERO
+	# bob: figure of eight, scaled by speed
+	pos.x += sin(_vm_bob) * 0.012 * walk + _vm_sway.x
+	pos.y += absf(cos(_vm_bob)) * 0.016 * walk - 0.008 * walk + _vm_sway.y
+	rot.z += sin(_vm_bob) * 0.01 * walk
+	# idle breathing
+	pos.y += sin(Time.get_ticks_msec() / 1000.0 * 1.6) * 0.003
+	# throw: draw back, then thrust forward and recover (t goes 1 -> 0)
+	var t := _vm_throw
+	if t > 0.0:
+		var thrust := 0.0
+		if t > 0.7:
+			thrust = -(1.0 - t) / 0.3 * 0.12  # wind back first
+		else:
+			thrust = sin(t / 0.7 * PI) * 0.28  # then drive forward and return
+		pos.z -= thrust
+		pos.y += (1.0 - t) * 0.0 + (0.04 if t > 0.7 else -0.03 * sin(t / 0.7 * PI))
+		rot.x += (0.18 if t > 0.7 else -0.22 * sin(t / 0.7 * PI))
+	# bash: the shield (left) hand slams forward
+	if _vm_bash > 0.0:
+		var b := sin(_vm_bash * PI)
+		pos.z -= b * 0.25
+		pos.x -= b * 0.07
+		rot.y += b * 0.18
+	# airborne: arms trail slightly
+	if _vm_airborne:
+		pos.y -= 0.03
+		rot.x += 0.06
+	_viewmodel.position = pos
+	_viewmodel.rotation = rot
 
 
 func _load_map() -> void:
@@ -320,8 +410,12 @@ func _physics_process(_dt: float) -> void:
 	if not _have_view and not _args.has("nohud"):
 		return  # wait for our hero: until then we do not know which way it faces
 	var i := _read_input()
-	if (int(i["b"]) & BTN_BASH) != 0:
+	var bash_down := (int(i["b"]) & BTN_BASH) != 0
+	if bash_down:
 		_fov_kick = 10.0
+		if not _vm_bash_prev:
+			_vm_bash = 1.0
+	_vm_bash_prev = bash_down
 	if (int(i["b"]) & BTN_FIRE) != 0:
 		pass
 	Net.send_input(int(i["mx"]), int(i["my"]), int(_yaw / TAU * 65536.0) & 0xFFFF, int(_pitch / (PI / 2.0) * 32767.0), int(i["b"]))
@@ -468,6 +562,7 @@ func _update_hud(mine: Array) -> void:
 		if _last_dead and not dead:
 			_yaw = wrapf(float(mine[4]), 0.0, TAU)
 		_last_dead = dead
+		_vm_dead = dead
 
 
 func _on_event(ev: Dictionary) -> void:
@@ -482,6 +577,7 @@ func _on_event(ev: Dictionary) -> void:
 			if mine:
 				from = _camera.global_position + _camera.global_basis * Vector3(0.3, -0.25, -0.8)
 				_recoil = 1.0
+				_vm_throw = 1.0
 			var to := Vector3(pos.x + d.x * dist, 1.3, pos.z + d.y * dist)
 			_tracer(from, to)
 		EV_HIT:
@@ -595,7 +691,7 @@ func _process(dt: float) -> void:
 	_fov_kick = move_toward(_fov_kick, 0.0, dt * 40.0)
 	_camera.fov = 78.0 + _fov_kick
 	_recoil = move_toward(_recoil, 0.0, dt * 7.0)
-	_viewmodel.position = Vector3(0.32, -0.3, -0.75 + _recoil * 0.25)
+	_animate_viewmodel(dt)
 	_hitmarker = maxf(0.0, _hitmarker - dt)
 	if _hurt_flash:
 		_hurt_flash.color.a = move_toward(_hurt_flash.color.a, 0.0, dt * 1.5)

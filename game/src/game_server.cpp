@@ -253,6 +253,10 @@ void GameServer::publish() {
             s.progress = uint8_t(std::clamp(int((1.0f - std::max(0.0f, b.sow_left) / total) * 100.0f), 0, 100));
         }
         s.flags = b.hurt > 0 ? kFlagHurt : 0;
+        if (b.build_left > 0) {
+            s.flags |= kFlagBuilding;
+            s.progress = uint8_t(std::clamp(int((1.0f - b.build_left / 10.0f) * 100.0f), 0, 100));
+        }
         s.owner = b.owner;
         s.queued = uint8_t(std::min<size_t>(b.queue.size(), 255));
         s.pack(out);
@@ -261,6 +265,8 @@ void GameServer::publish() {
     for (const auto& [id, n] : sim_->nodes()) {
         NodeState s;
         s.x_cm = to_cm(n.pos.x), s.y_cm = to_cm(n.pos.y);
+        s.owner = uint8_t(n.owner);
+        s.progress = uint8_t(std::clamp(int(n.capture / (n.owner == Faction::Thebes ? 4.0f : 6.0f) * 100.0f), 0, 100));
         s.pack(out);
         upsert(id, kTypeNode, buf, kNodeStateSize, n.pos, 0, Faction::None);
     }
@@ -272,6 +278,10 @@ void GameServer::publish() {
         s.faction = uint8_t(p->faction);
         s.seat = i;
         s.standards = uint8_t(p->standards);
+        if (p->faction == Faction::Thebes) {  // Bronze income per second, tenths, in reserved[0..1] (little endian)
+            const int tenths = int(std::lround(sim_->bronze_income() * 10.0f));
+            s.reserved[0] = uint8_t(tenths & 0xFF), s.reserved[1] = uint8_t((tenths >> 8) & 0xFF);
+        }
         if (p->faction == Faction::Sparta) {
             auto h = sim_->heroes().find(p->hero);
             if (h != sim_->heroes().end()) {

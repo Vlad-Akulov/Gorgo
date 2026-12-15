@@ -92,7 +92,7 @@ std::optional<Command> decode_command(std::span<const uint8_t> m) {
     if (r.u8() != uint8_t(UpMessage::Command)) return std::nullopt;
     Command c;
     const uint8_t type = r.u8(), kind = r.u8();
-    if (type < 1 || type > 4) return std::nullopt;
+    if (type < 1 || type > 5) return std::nullopt;
     c.type = Command::Type(type);
     c.kind = UnitKind(kind);
     c.building = r.u32();
@@ -212,7 +212,7 @@ std::optional<std::vector<Event>> decode_events(std::span<const uint8_t> m) {
     std::vector<Event> out(n);
     for (Event& e : out) {
         const uint8_t t = r.u8();
-        if (t > uint8_t(Event::Type::MatchOver)) return std::nullopt;
+        if (t > uint8_t(Event::Type::MineChanged)) return std::nullopt;
         e.type = Event::Type(t);
         e.a = r.u32();
         e.b = r.u8();

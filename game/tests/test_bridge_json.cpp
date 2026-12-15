@@ -45,7 +45,7 @@ TEST(bridge_world_json_is_valid_json_with_the_right_numbers) {
     CHECK_EQ((*hero)[8].as_int().value(), 255);
     CHECK(std::fabs(*(*hero)[10].as_number() + 3.0) < 1e-6);
     CHECK_EQ((*(*j->find("buildings")->as_array())[0].as_array())[9].as_int().value(), 4);
-    CHECK_EQ((*j->find("nodes")->as_array())[0].as_array()->size(), size_t(3));
+    CHECK_EQ((*j->find("nodes")->as_array())[0].as_array()->size(), size_t(5));
     // an empty world is still valid
     CHECK(Json::parse(world_json(WorldView{})).has_value());
 }
@@ -109,4 +109,14 @@ TEST(bridge_world_json_carries_the_predicted_hero) {
     CHECK_EQ(local->find("seq")->as_int().value(), 77);
     CHECK(local->find("alive")->as_bool().value());
     CHECK(Json::parse(world_json(WorldView{}))->find("local") == nullptr);  // absent without prediction
+}
+
+TEST(bridge_parses_a_build_command) {
+    auto j = gorgo::game::Json::parse(R"({"t":"cmd","type":"build","x":120.5,"y":60})");
+    CHECK(j.has_value());
+    auto c = gorgo::game::bridge::parse_command(*j);
+    CHECK(c && c->type == gorgo::game::Command::Type::Build);
+    CHECK(c && std::fabs(c->target.x - 120.5f) < 0.01f);
+    auto bad = gorgo::game::Json::parse(R"({"t":"cmd","type":"build","x":-5,"y":1})");
+    CHECK(!gorgo::game::bridge::parse_command(*bad).has_value());
 }
