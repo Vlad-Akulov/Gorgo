@@ -24,7 +24,14 @@ struct Rig {
     Sim sim;
     uint8_t sp = 0;
     uint32_t hero = 0;
-    explicit Rig(SimConfig c = SimConfig{}) : sim(arena(), (c.match_seconds = 600.0f, c)) {
+    // The arena's Theban village is on the east edge, where the default relic spot would be inside tower range.
+    static SimConfig safe(SimConfig c) {
+        c.match_seconds = 600.0f;
+        c.objectives.has_relic_spot = true;
+        c.objectives.relic_spot = {110.0f, 40.0f};
+        return c;
+    }
+    explicit Rig(SimConfig c = SimConfig{}) : sim(arena(), safe(c)) {
         sp = sim.add_player(Faction::Sparta, "s", false);
         sim.add_player(Faction::Thebes, "t", false);
         sim.begin_match();
