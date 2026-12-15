@@ -1,4 +1,4 @@
-"""Neutral wandering monsters, set F: cerberus, stymphalian_bird, erymanthian_boar."""
+"""Cerberus: the only monster not already covered by monsters_a/monsters_b."""
 import math
 
 from registry import *  # noqa: F401,F403
@@ -100,49 +100,4 @@ def cerberus(m, A, B):
     for i in range(3):
         _fr(m, A, pts[i], pts[i + 1], rs[i], rs[i + 1], 5)
     _ell(m, B, (0, 1.95, -1.98), (0.1, 0.09, 0.14), 5, 3)  # snake head, glowing
-    _ground(m)
-
-
-@asset("stymphalian_bird", "neutral", "Bronze man-eating bird with razor feathers; flocks",
-       (0.55, 0.38, 0.14), (0.85, 0.85, 0.80), 0.7)
-def stymphalian_bird(m, A, B):
-    _ell(m, A, (0, 0.85, 0), (0.28, 0.25, 0.5), 6, 3)  # body
-    _fr(m, A, (0, 0.9, 0.35), (0, 1.25, 0.5), 0.12, 0.08, 4, cap0=False)  # neck
-    _ell(m, A, (0, 1.3, 0.52), (0.1, 0.1, 0.13), 5, 2)  # head
-    _fr(m, B, (0, 1.28, 0.62), (0, 1.2, 1.0), 0.05, 0.0, 4)  # long beak
-    for s in (-1, 1):
-        _fr(m, A, (s * 0.12, 0, 0.05), (s * 0.1, 0.65, 0.0), 0.03, 0.05, 4)  # legs
-        m.box(B, (s * 0.12, 0, 0.12), (0.06, 0.03, 0.2))  # talons
-        # wing: spread arm and fanned razor feathers
-        _fr(m, A, (s * 0.2, 1.0, 0.0), (s * 0.9, 1.05, -0.05), 0.07, 0.04, 4, cap0=False)
-        for k in range(5):
-            a = -0.5 + k * 0.55
-            _fr(m, B, (s * (0.35 + 0.12 * k), 1.02, -0.05), (s * (0.8 + 0.5 * math.cos(a)), 0.95 + 0.0 * k, -0.15 - 0.55 * math.sin(a + 0.5)), 0.045, 0.0, 3, cap0=False)
-    _fr(m, A, (0, 0.85, -0.4), (0, 0.8, -0.9), 0.1, 0.02, 3, cap0=False)  # tail
-    _ell(m, B, (0.0, 1.33, 0.6), (0.11, 0.03, 0.03), 4, 2)  # eye band
-    _ground(m)
-
-
-@asset("erymanthian_boar", "neutral", "Colossal boar with long tusks and a bristled spine",
-       (0.30, 0.20, 0.14), (0.90, 0.85, 0.70), 1.4)
-def erymanthian_boar(m, A, B):
-    _ell(m, A, (0, 1.0, -0.2), (0.8, 0.75, 1.4), 8, 4)  # barrel body
-    _ell(m, A, (0, 1.05, 0.65), (0.8, 0.7, 0.7), 8, 4)  # heavy shoulders
-    for x, z in ((-0.5, 0.7), (0.5, 0.7), (-0.5, -0.9), (0.5, -0.9)):
-        _fr(m, A, (x, 0, z), (x * 0.9, 0.9, z), 0.15, 0.24, 5)
-    # head and snout
-    _ell(m, A, (0, 0.95, 1.4), (0.48, 0.45, 0.5), 7, 3)
-    _fr(m, A, (0, 0.9, 1.6), (0, 0.7, 2.2), 0.3, 0.22, 6)
-    m.box(B, (0, 0.55, 2.2), (0.3, 0.2, 0.06))  # snout disc
-    for s in (-1, 1):
-        # tusks curving up and forward
-        _fr(m, B, (s * 0.25, 0.65, 1.95), (s * 0.4, 0.5, 2.25), 0.07, 0.05, 5)
-        _fr(m, B, (s * 0.4, 0.5, 2.25), (s * 0.38, 0.85, 2.55), 0.05, 0.0, 5, cap0=False)
-        _fr(m, A, (s * 0.25, 1.35, 1.25), (s * 0.4, 1.6, 1.15), 0.09, 0.0, 4)  # ear
-    # bristle ridge along the spine
-    for i in range(7):
-        z = 1.1 - 0.4 * i
-        y = 1.62 + 0.06 * math.sin(i * 0.5) - 0.02 * i
-        _fr(m, B, (0, y - 0.05, z), (0, y + 0.3, z - 0.1), 0.07, 0.0, 4, cap0=False)
-    _fr(m, A, (0, 1.2, -1.5), (0, 1.1, -1.9), 0.06, 0.02, 3, cap0=False)  # tail
     _ground(m)
