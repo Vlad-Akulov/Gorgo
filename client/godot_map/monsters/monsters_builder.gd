@@ -26,6 +26,7 @@ var root: Node3D
 ## id -> {node, route (WanderRoute or null), seed, species, entity}
 var entries: Dictionary = {}
 var _map: MapData
+var behavior: BehaviorData
 
 
 ## `seeds` optionally maps monster id -> unsigned-64 seed (as signed int); the
@@ -33,6 +34,7 @@ var _map: MapData
 func build(m: MapData, assets_dir: String, tick: int = 0, seeds: Dictionary = {}) -> Node3D:
 	_map = m
 	var lib := PropLibrary.new(assets_dir)
+	behavior = BehaviorData.load_dir(assets_dir)
 	root = Node3D.new()
 	root.name = "Monsters"
 	var skipped := 0
@@ -57,10 +59,13 @@ func build(m: MapData, assets_dir: String, tick: int = 0, seeds: Dictionary = {}
 		var route: WanderRoute = null
 		var rpts: Array = mon["route"]
 		if rpts.size() >= 2:
-			route = WanderRoute.from_metres(rpts)
+			route = WanderRoute.from_metres(rpts,
+				behavior.speed_cmps(entity, WanderRoute.DEFAULT_SPEED_CMPS),
+				WanderRoute.DEFAULT_TICK_HZ,
+				behavior.pause_ticks(entity, WanderRoute.DEFAULT_TICK_HZ, WanderRoute.DEFAULT_PAUSE_TICKS))
 		var sd: int = seeds.get(mon["id"], WanderRoute.seed_from_string(str(mon["id"])))
 		entries[mon["id"]] = {"node": node, "route": route, "seed": sd, "species": species,
-			"entity": entity, "layer": str(mon["layer"]), "position": mon["position"]}
+			"entity": entity, "behavior": behavior.entries.get(entity, {}), "layer": str(mon["layer"]), "position": mon["position"]}
 	stats = {"drawn": entries.size(), "skipped_labyrinth": skipped, "missing": missing,
 		"roamers": entries.values().filter(func(e): return e["route"] != null).size()}
 	update(tick)

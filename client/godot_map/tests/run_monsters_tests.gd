@@ -477,7 +477,7 @@ func _initialize() -> void:
 	mb.update(1000)
 	var p1 := bull.position
 	check(p0.distance_to(p1) > 1.0, "update(tick) moves the roamer (%.1f m)" % p0.distance_to(p1))
-	var smp: Dictionary = routes["cretan_bull"].sample(seed_bull, 1000)
+	var smp: Dictionary = (mb.entries["cretan_bull"]["route"] as WanderRoute).sample(seed_bull, 1000)
 	var exp_xz := Vector2(smp["pos"]) / 100.0
 	check(Vector2(p1.x, p1.z).distance_to(exp_xz) < 1e-4, "node sits on route sample at tick")
 	check(absf(bull.position.y - maxf(map.height_at(exp_xz), map.sea_level_m)) < 1e-4, "on terrain")
@@ -485,7 +485,7 @@ func _initialize() -> void:
 	for t in range(0, 4000, 37):
 		mb.update(t)
 		var q := Vector2(bull.position.x, bull.position.z)
-		var sm: Dictionary = routes["cretan_bull"].sample(seed_bull, t)
+		var sm: Dictionary = (mb.entries["cretan_bull"]["route"] as WanderRoute).sample(seed_bull, t)
 		var seg: int = sm["segment"]
 		var A := Vector2(rb.points[seg]) / 100.0
 		var B := Vector2(rb.points[(seg + 1) % rb.points.size()]) / 100.0
@@ -493,7 +493,7 @@ func _initialize() -> void:
 		if q.distance_to(cp) > 0.02: on_route = false
 	check(on_route, "roamer stays on its route polyline")
 	var fwd := Basis(Vector3.UP, bull.rotation.y) * Vector3(0, 0, -1)
-	var sm2: Dictionary = routes["cretan_bull"].sample(seed_bull, 3000)
+	var sm2: Dictionary = (mb.entries["cretan_bull"]["route"] as WanderRoute).sample(seed_bull, 3000)
 	mb.update(3000)
 	var hh := WanderRoute.heading_rad(sm2["heading"])
 	check((Basis(Vector3.UP, bull.rotation.y) * Vector3(0, 0, -1)).distance_to(Vector3(cos(hh), 0, sin(hh))) < 1e-4, "node faces route heading")

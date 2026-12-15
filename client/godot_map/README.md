@@ -74,3 +74,11 @@ LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a godot --path client/godot_map --rendering-dr
 along roads, cliff faces on cliff tiles, wheat/vineyards/barley/lavender round the poleis, driftwood on beaches.
 Pass the `WaterRoads` as the last argument of `PropsBuilder.build`. The sea floor is now drawn at -2 m / -8 m, below the
 water plane, which removed the striping (`height_at` still returns the data height).
+
+## One call: `MapWorld`
+
+`map_world.gd` assembles terrain, props (scatter and flora), monsters and the Labyrinth:
+`var w := MapWorld.new(); add_child(w); w.load_map(map_json, assets_dir, match_seed, season, tick)`, then `w.set_tick(tick)` each
+sim tick and `w.show_labyrinth(true)` to look under Knossos. `map_demo` uses it (keys: L Labyrinth, M monsters; `--labyrinth` to start there).
+Monster route speed and pause come from `assets/behavior/*.json` through `BehaviorData`. Test: `tests/run_world_tests.gd`.
+The main prototype client (`client/scripts/map_view.gd`) plays proto0, which has no monsters or Labyrinth, so it is not wired.
