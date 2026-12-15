@@ -19,6 +19,7 @@
 
 #include "gorgo/game/map.h"
 #include "gorgo/game/schema.h"
+#include "gorgo/game/objectives.h"
 #include "gorgo/game/trade.h"
 
 namespace gorgo::game {
@@ -123,6 +124,7 @@ struct Event {
         ShrineTaken,      // a = shrine id, b = player, value = Drachma paid
         Bought,           // a = item id (trade.h Item), b = player, value = new level
         ShopLooted,       // b = player, value = Drachma taken
+        ObjectiveDone,    // a beast was slain, the relic delivered or the riddle solved: a = its id, b = player, value = Drachma paid
     };
     Type type = Type::Fire;
     uint32_t a = 0, b = 0;
@@ -138,6 +140,7 @@ struct SimConfig {
     int kleos_goal = 180;
     int start_bronze = 100;
     TradeConfig trade;
+    ObjectiveConfig objectives;
 };
 
 struct UnitStats {
@@ -328,6 +331,12 @@ public:
     const std::map<uint32_t, Shrine>& shrines() const { return shrines_; }
     const Shop& shop() const { return shop_; }
     bool shop_open() const;
+    // ---- bounty beasts, the relic and the riddle (objectives.h, game/src/objectives.cpp)
+    const std::map<uint32_t, Beast>& beasts() const { return beasts_; }
+    const Relic& relic() const { return relic_; }
+    const std::vector<Stone>& stones() const { return stones_; }
+    int riddle_next() const { return riddle_next_; }  // the stone to step on next (1..3)
+    float riddle_cooldown() const { return riddle_cooldown_; }
 
     // Whether any entity with this id exists, and where.
     bool locate(uint32_t id, Vec2& out) const;
@@ -343,6 +352,11 @@ private:
     void plant_standard(Hero& h);
     void use_portal(Hero& h);
     void init_trade();
+    void init_objectives();
+    void tick_objectives(float dt);
+    void riddle_reset();
+    bool hit_beast(uint32_t id, int damage, uint8_t attacker);
+    void pay_spartan(uint8_t player, int drachma, int kleos);
     void tick_trade(float dt);
     CommandResult trade_command(uint8_t player, const Command& c);
     void tick_units(float dt);
@@ -372,6 +386,11 @@ private:
     std::map<uint32_t, Building> buildings_;
     std::map<uint32_t, Node> nodes_;
     std::map<uint32_t, Shrine> shrines_;
+    std::map<uint32_t, Beast> beasts_;
+    Relic relic_;
+    std::vector<Stone> stones_;
+    int riddle_next_ = 1;
+    float riddle_time_ = 0, riddle_cooldown_ = 0;
     Shop shop_;
     std::vector<Event> events_;
     std::vector<BashRam> bashes_;

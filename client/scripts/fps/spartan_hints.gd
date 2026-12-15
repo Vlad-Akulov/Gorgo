@@ -19,6 +19,8 @@ var _mine_valid := false
 var _mine_dist := 0.0
 var _standards: Array = []
 var _shrines: Array = []   # [Vector3 pos, capture_pct, cooldown_s]
+var _objs: Array = []      # [Vector3 pos, color, label]
+var _carrying := false
 var _shop_valid := false
 var _shop_t := Vector3.ZERO
 var _shop_dist := 1e9
@@ -33,6 +35,9 @@ const SHOP_ITEMS := [
 ]
 const SHOP_REACH := 8.0
 const SHRINE_RADIUS := 5.0
+const BEAST_COL := Color(1.0, 0.45, 0.35)
+const RELIC_COL := Color(0.45, 0.95, 1.0)
+const STONE_COL := Color(1.0, 0.95, 0.5)
 const SHRINE_COL := Color(0.6, 1.0, 0.6)
 const SHOP_COL := Color(1.0, 0.6, 0.9)
 
@@ -64,7 +69,7 @@ func _ready() -> void:
 	_objective = Label.new()
 	_objective.add_theme_font_size_override("font_size", 14)
 	_objective.add_theme_color_override("font_color", Color(0.95, 0.95, 1))
-	_objective.text = "OBJECTIVE\n- Take the green shrines: stand 6 s (+30 drachma, +3 Kleos)\n- Spend drachma at the pink shop (keys 1 2 3)\n- Strip Theban mines: stand beside one 4 s (+3 Kleos)\n- Plant Standards (E): +1 Kleos / 5 s each\n- Esc: controls and help"
+	_objective.text = "OBJECTIVE\n- Take the green shrines: stand 6 s (+30 drachma, +3 Kleos)\n- Spend drachma at the pink shop (keys 1 2 3)\n- Slay beasts for drachma, fetch the cyan relic to the shop,\n  step on the numbered stones in order 1 2 3\n- Strip Theban mines: stand beside one 4 s (+3 Kleos)\n- Plant Standards (E): +1 Kleos / 5 s each\n- Esc: controls and help"
 	panel.add_child(_objective)
 	_money = Label.new()
 	_money.position = Vector2(24, 596)
@@ -94,6 +99,8 @@ func _process(_dt: float) -> void:
 	_mine_valid = false
 	_standards.clear()
 	_shrines.clear()
+	_objs.clear()
+	_carrying = false
 	_shop_valid = false
 	var shop = w.get("shop", null)
 	var season := 1
@@ -135,6 +142,24 @@ func _process(_dt: float) -> void:
 		if hp.distance_to(Vector2(float(r[1]), float(r[2]))) > 90.0 and int(r[4]) > 0:
 			continue
 		_shrines.append([Vector3(float(r[1]), 2.5, float(r[2])), int(r[3]), int(r[4])])
+	var stone_next := 1
+	var riddle_rest := false
+	for o in w.get("objectives", []):
+		var kind := int(o[1])
+		var p3 := Vector3(float(o[2]), 2.5, float(o[3]))
+		var d := hp.distance_to(Vector2(p3.x, p3.z))
+		if kind == 3:
+			riddle_rest = int(o[6]) == 1
+			if int(o[5]) == 1:
+				stone_next = maxi(stone_next, int(o[4]) + 1)
+			if not riddle_rest and d < 70.0:
+				_objs.append([p3, STONE_COL if int(o[5]) == 0 else Color(0.6, 0.6, 0.6), "STONE %d%s" % [int(o[4]), " (done)" if int(o[5]) == 1 else ""]])
+		elif kind == 1 and int(o[5]) == 0 and d < 60.0:
+			_objs.append([p3, BEAST_COL, "BEAST %d%%" % int(o[4])])
+		elif kind == 2:
+			_carrying = int(o[4]) == 1
+			if int(o[5]) == 0 and not _carrying:
+				_objs.append([p3, RELIC_COL, "RELIC  %dm" % int(d)])
 	if shop is Dictionary:
 		_shop_valid = true
 		_shop_t = Vector3(float(shop.get("x", 0)), 3.0, float(shop.get("y", 0)))
@@ -144,7 +169,9 @@ func _process(_dt: float) -> void:
 	for r in _shrines:
 		if hp.distance_to(Vector2(r[0].x, r[0].z)) <= SHRINE_RADIUS:
 			near_shrine = r
-	if _shop_valid and _shop_dist <= SHOP_REACH:
+	if _carrying and not (_shop_valid and _shop_dist <= SHOP_REACH):
+		prompt = "Carrying the relic: take it to the shop (pink)  - dying drops it"
+	elif _shop_valid and _shop_dist <= SHOP_REACH:
 		if not bool(shop.get("open", true)):
 			prompt = "The shop is closed (looted)"
 		else:
@@ -181,6 +208,8 @@ func _draw() -> void:
 		return
 	for r in _shrines:
 		_marker(r[0], SHRINE_COL if r[2] == 0 else Color(0.5, 0.5, 0.5), "SHRINE %s" % ("" if r[2] == 0 else "(rests)"))
+	for ob in _objs:
+		_marker(ob[0], ob[1], ob[2])
 	if _shop_valid:
 		_marker(_shop_t, SHOP_COL, "SHOP  %dm" % int(_shop_dist))
 	if _mine_valid and _mine_dist > MINE_RADIUS:

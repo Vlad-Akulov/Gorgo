@@ -1,0 +1,166 @@
+// Bounty beasts, the relic and the riddle (objectives.h).
+#include <algorithm>
+#include <cmath>
+
+#include "gorgo/game/sim.h"
+
+namespace gorgo::game {
+
+namespace {
+constexpr float kPi = 3.14159265f;
+}
+
+void Sim::init_objectives() {
+    const ObjectiveConfig& c = config_.objectives;
+    const float w = map_->world_width(), h = map_->world_height();
+    std::vector<Vec2> beasts = c.beast_spots;
+    if (beasts.empty()) {
+        const Vec2 frac[] = {{0.15f, 0.8f}, {0.85f, 0.8f}, {0.3f, 0.62f}, {0.7f, 0.6f}, {0.5f, 0.74f}, {0.1f, 0.55f}};
+        for (int i = 0; i < c.beast_count && i < 6; ++i) beasts.push_back({frac[i].x * w, frac[i].y * h});
+    }
+    for (const Vec2& s : beasts) {
+        Beast b;
+        b.id = new_id();
+        b.home = b.pos = map_->nearest_walkable(s);
+        b.hp = c.beast_hp;
+        b.angle = float(beasts_.size()) * 1.7f;
+        beasts_[b.id] = b;
+    }
+    if (c.relic_enabled) {
+        relic_.id = new_id();
+        relic_.home = relic_.pos = map_->nearest_walkable(c.has_relic_spot ? c.relic_spot : Vec2{0.9f * w, 0.5f * h});
+    }
+    if (c.riddle_enabled) {
+        std::vector<Vec2> spots = c.riddle_spots;
+        if (spots.size() != 3) {
+            const Vec2 o = {0.12f * w, 0.62f * h};
+            spots = {o, o + Vec2{7.0f, 4.0f}, o + Vec2{14.0f, -1.0f}};
+        }
+        for (int i = 0; i < 3; ++i) {
+            Stone s;
+            s.id = new_id();
+            s.pos = map_->nearest_walkable(spots[size_t(i)]);
+            s.order = i + 1;
+            stones_.push_back(s);
+        }
+    }
+}
+
+void Sim::pay_spartan(uint8_t player, int drachma, int kleos) {
+    if (player >= players_.size()) return;
+    players_[player].drachma += drachma;
+    add_kleos(players_[player].faction, kleos);
+}
+
+void Sim::tick_objectives(float dt) {
+    const ObjectiveConfig& c = config_.objectives;
+    // ---- beasts
+    for (auto& [id, b] : beasts_) {
+        if (b.hp <= 0) {
+            b.respawn -= dt;
+            if (b.respawn <= 0) b.hp = c.beast_hp, b.pos = b.home, b.respawn = 0, b.chasing = false;
+            continue;
+        }
+        b.bite_cd = std::max(0.0f, b.bite_cd - dt);
+        Hero* prey = nullptr;
+        float best = c.beast_aggro;
+        for (auto& [hid, h] : heroes_) {
+            if (!h.alive || h.shield > 0 || in_maze(h.pos)) continue;
+            const float d = distance(h.pos, b.pos);
+            if (d < best && distance(h.pos, b.home) < c.beast_leash) best = d, prey = &h;
+        }
+        b.chasing = prey != nullptr;
+        Vec2 target;
+        float speed;
+        if (prey) {
+            target = prey->pos, speed = c.beast_chase_speed;
+            if (best <= c.beast_reach && b.bite_cd <= 0) {
+                b.bite_cd = c.beast_bite_period;
+                hurt_hero(prey->id, c.beast_bite, 0);  // an animal's kill gives Thebes nothing
+            }
+        } else {
+            b.angle += 0.4f * dt;
+            target = b.home + Vec2{std::cos(b.angle), std::sin(b.angle)} * c.beast_pace_radius;
+            speed = c.beast_pace_speed;
+        }
+        const Vec2 d = target - b.pos;
+        const float len = length(d);
+        if (len > 0.05f && !(prey && best <= c.beast_reach * 0.8f)) b.pos = map_->move_and_slide(b.pos, d * (std::min(len, speed * dt) / len), 0.6f);
+    }
+    // ---- relic
+    if (relic_.id) {
+        relic_.cooldown = std::max(0.0f, relic_.cooldown - dt);
+        auto carrier = heroes_.find(relic_.carrier);
+        if (relic_.carrier && (carrier == heroes_.end() || !carrier->second.alive || in_maze(carrier->second.pos))) {
+            if (carrier != heroes_.end()) relic_.pos = carrier->second.pos;
+            relic_.carrier = 0, relic_.dropped = 0;
+        } else if (relic_.carrier) {
+            relic_.pos = carrier->second.pos;
+            if (shop_open() && distance(relic_.pos, shop_.pos) <= config_.trade.shop_reach) {
+                pay_spartan(carrier->second.owner, c.relic_drachma, c.relic_kleos);
+                emit({Event::Type::ObjectiveDone, relic_.id, carrier->second.owner, relic_.pos, {}, c.relic_drachma});
+                relic_.carrier = 0, relic_.pos = relic_.home, relic_.cooldown = c.relic_cooldown_s, relic_.dropped = 0;
+            }
+        } else if (relic_.cooldown <= 0) {
+            if (distance(relic_.pos, relic_.home) > 0.5f) {
+                relic_.dropped += dt;
+                if (relic_.dropped >= c.relic_drop_return_s) relic_.pos = relic_.home;
+            }
+            for (auto& [hid, h] : heroes_)
+                if (h.alive && !in_maze(h.pos) && distance(h.pos, relic_.pos) <= c.relic_pickup) {
+                    relic_.carrier = hid;
+                    break;
+                }
+        }
+    }
+    // ---- riddle
+    if (!stones_.empty()) {
+        riddle_cooldown_ = std::max(0.0f, riddle_cooldown_ - dt);
+        if (riddle_cooldown_ > 0) return;
+        if (riddle_next_ > 1) {
+            riddle_time_ += dt;
+            if (riddle_time_ > c.riddle_window_s) riddle_reset();
+        }
+        for (auto& [hid, h] : heroes_) {
+            if (!h.alive || in_maze(h.pos)) continue;
+            for (Stone& s : stones_) {
+                if (distance(h.pos, s.pos) > c.riddle_stone_radius) continue;
+                if (s.order == riddle_next_) {
+                    s.lit = true;
+                    if (++riddle_next_ > 3) {
+                        pay_spartan(h.owner, c.riddle_drachma, c.riddle_kleos);
+                        emit({Event::Type::ObjectiveDone, s.id, h.owner, s.pos, {}, c.riddle_drachma});
+                        riddle_reset();
+                        riddle_cooldown_ = c.riddle_cooldown_s;
+                    }
+                } else if (!s.lit) {
+                    riddle_reset();  // a wrong stone: back to the start
+                }
+                break;
+            }
+        }
+    }
+}
+
+void Sim::riddle_reset() {
+    for (Stone& s : stones_) s.lit = false;
+    riddle_next_ = 1;
+    riddle_time_ = 0;
+}
+
+// A javelin that hit beast `id`: returns true if it was a beast.
+bool Sim::hit_beast(uint32_t id, int damage, uint8_t attacker) {
+    auto it = beasts_.find(id);
+    if (it == beasts_.end() || it->second.hp <= 0) return false;
+    Beast& b = it->second;
+    b.hp -= damage;
+    emit({Event::Type::Hit, id, attacker, b.pos, {}, damage});
+    if (b.hp <= 0) {
+        b.hp = 0, b.respawn = config_.objectives.beast_respawn_s, b.chasing = false;
+        pay_spartan(attacker, config_.objectives.beast_drachma, config_.objectives.beast_kleos);
+        emit({Event::Type::ObjectiveDone, id, attacker, b.pos, {}, config_.objectives.beast_drachma});
+    }
+    return true;
+}
+
+}  // namespace gorgo::game

@@ -317,6 +317,37 @@ void GameServer::publish() {
         s.pack(out);
         upsert(id, kTypeShrine, buf, kNodeStateSize, sh.pos, 0, Faction::None);
     }
+    // Objectives: owner = kind. Beast: progress = hp percent, reserved[0] = 1 while it is dead (waiting to return),
+    // reserved[1] = 1 while it chases. Relic: progress = 1 when carried, reserved[0] = 1 while hidden (cooldown).
+    // Stone: progress = its number 1..3, reserved[0] = 1 when lit, reserved[1] = 1 while the riddle rests.
+    for (const auto& [id, b] : sim_->beasts()) {
+        NodeState s;
+        s.x_cm = to_cm(b.pos.x), s.y_cm = to_cm(b.pos.y);
+        s.owner = kObjBeast;
+        s.progress = uint8_t(std::clamp(b.hp * 100 / std::max(1, config_.sim.objectives.beast_hp), 0, 100));
+        s.reserved[0] = b.hp <= 0, s.reserved[1] = b.chasing;
+        s.pack(out);
+        upsert(id, kTypeObjective, buf, kNodeStateSize, b.pos, 0, Faction::None);
+    }
+    if (sim_->relic().id) {
+        const Relic& r = sim_->relic();
+        NodeState s;
+        s.x_cm = to_cm(r.pos.x), s.y_cm = to_cm(r.pos.y);
+        s.owner = kObjRelic;
+        s.progress = r.carrier != 0;
+        s.reserved[0] = r.cooldown > 0;
+        s.pack(out);
+        upsert(r.id, kTypeObjective, buf, kNodeStateSize, r.pos, 0, Faction::None);
+    }
+    for (const Stone& st : sim_->stones()) {
+        NodeState s;
+        s.x_cm = to_cm(st.pos.x), s.y_cm = to_cm(st.pos.y);
+        s.owner = kObjStone;
+        s.progress = uint8_t(st.order);
+        s.reserved[0] = st.lit, s.reserved[1] = sim_->riddle_cooldown() > 0;
+        s.pack(out);
+        upsert(st.id, kTypeObjective, buf, kNodeStateSize, st.pos, 0, Faction::None);
+    }
     if (sim_->shop().exists()) {
         const Shop& sp = sim_->shop();
         NodeState s;
@@ -404,7 +435,7 @@ bool GameServer::interested(uint16_t client, const net::EntityInfo& e) const {
     const Peer& peer = peers_[client];
     if (peer.player == kNone || e.tag >= vis_.size()) return false;
     const Vis& v = vis_[e.tag];
-    if (v.type == kTypeMatch || v.type == kTypeNode || v.type == kTypeShrine || v.type == kTypeShop) return true;
+    if (v.type == kTypeMatch || v.type == kTypeNode || v.type == kTypeShrine || v.type == kTypeShop || v.type == kTypeObjective) return true;
     if (v.type == kTypePlayer) return v.owner == peer.player;
     const Faction mine = sim_->player(peer.player)->faction;
 

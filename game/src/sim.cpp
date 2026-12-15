@@ -143,6 +143,7 @@ Sim::Sim(std::shared_ptr<const GameMap> map, const SimConfig& config) : map_(std
         nodes_[n.id] = n;
     }
     init_trade();
+    init_objectives();
 }
 
 uint8_t Sim::add_player(Faction faction, const std::string& name, bool bot) {
@@ -335,6 +336,7 @@ void Sim::tick() {
     tick_buildings(dt);
     tick_mines(dt);
     tick_trade(dt);
+    tick_objectives(dt);
     tick_economy(dt);
     tick_match(dt);
 
@@ -448,8 +450,9 @@ void Sim::fire_javelin(Hero& h) {
         float t = 1e30f;
         uint32_t id = 0;
         bool unit = false;
+        bool beast = false;
     } best;
-    auto consider = [&](uint32_t id, Vec2 center, float radius, bool is_unit) {
+    auto consider = [&](uint32_t id, Vec2 center, float radius, bool is_unit, bool is_beast = false) {
         const Vec2 v = center - h.pos;
         const float t = dot(v, dir);
         if (t < 0 || t > wall) return;
@@ -457,18 +460,23 @@ void Sim::fire_javelin(Hero& h) {
         const float reach = radius + 0.25f;  // a little forgiveness
         if (perp > reach) return;
         const float hit_t = t - std::sqrt(reach * reach - perp * perp);
-        if (hit_t < best.t) best = {std::max(0.0f, hit_t), id, is_unit};
+        if (hit_t < best.t) best = {std::max(0.0f, hit_t), id, is_unit, is_beast};
     };
     for (auto& [id, u] : units_)
         if (u.hp > 0) consider(id, u.pos, stats_of(u.kind).radius, true);
     for (auto& [id, b] : buildings_)
         if (b.hp > 0 && b.faction == Faction::Thebes) consider(id, b.pos, kToothFieldRadius, false);
 
+    for (auto& [id, b] : beasts_)
+        if (b.hp > 0) consider(id, b.pos, 0.9f, false, true);
+
     const float travelled = best.id ? best.t : wall;
     emit({Event::Type::Fire, h.id, h.owner, h.pos, dir, int(travelled * 100.0f)});
     if (!best.id) return;
 
-    if (best.unit) {
+    if (best.beast) {
+        hit_beast(best.id, javelin_damage(h.owner), h.owner);
+    } else if (best.unit) {
         Unit& u = units_[best.id];
         int dmg = javelin_damage(h.owner);
         const float facing = dot(dir, direction_of(u.heading));

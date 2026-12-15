@@ -308,3 +308,13 @@ Source: `game/include/gorgo/game/trade.h`, `game/src/trade.cpp`. Every number is
 - **Wire.** Commands `{"type":"buy","item":id}` and `{"type":"loot"}`. Item ids: 1 hero hp, 2 javelin dmg, 3 javelin speed, 11 shieldwall drill, 12 brute drill, 13 forced march, 14 bronze plates. World JSON `me` carries `drachma` and the levels, plus `shrines` and `shop`. Entity types 9 (shrine) and 10 (shop) reuse `NodeState`.
 - **Client:** Spartan HUD shows drachma, season, shrine and shop markers and the buy list near the shop (keys 1 2 3, L loots). Thebes has shop buttons under the field panel and G sends the selected units to the shop.
 - **Not built yet:** a Theban bot that visits the shop, the Theban tower (prototype thread).
+
+## More neutral objectives (beasts, relic, riddle)
+
+Source: `game/include/gorgo/game/objectives.h`, `game/src/objectives.cpp`; all numbers in `ObjectiveConfig` (`SimConfig::objectives`), all guesses. They pay the Spartan hero Drachma and Kleos, in the build-up and after. The server's roaming `MonsterHost` monsters stay decoration: their state is a pure function of (seed, tick) and nothing can hurt them, so killable beasts live in the sim instead.
+
+- **Bounty beasts** (4): pace around their home, charge a hero within 12 m (leash 28 m from home), bite 8 hp every 1.2 s within 2 m. Speed 6 m/s, a hero runs at 12. 90 hp (three javelins). Kill: +15 Drachma, +1 Kleos; back after 60 s. A beast's bite never gives Thebes Kleos.
+- **Relic** (fetch quest): a golden relic in a nook of the mountains on the east side (opens to the south). Touch it to carry it (dying drops it; it goes home after 20 s on the ground). Bring it to the open shop: +60 Drachma, +5 Kleos, then it rests 120 s.
+- **Riddle** (puzzle): three stones in a row on the west side, stepped on in order 1, 2, 3 within 45 s. A wrong stone or the timeout starts over. Solved: +80 Drachma, +5 Kleos, rests 150 s.
+- **Wire:** entity type 11 (`NodeState` layout, `owner` = kind: 1 beast, 2 relic, 3 stone). Beast: progress = hp %, aux0 = dead, aux1 = chasing. Relic: progress = carried, aux0 = resting. Stone: progress = its number, aux0 = lit, aux1 = riddle resting. Bridge world JSON `"objectives":[[id,kind,x,y,progress,aux0,aux1],...]`; event `objective_done`.
+- **Client:** Spartan HUD markers (red beasts with hp, cyan relic, numbered stones) with 3D placeholders, a carry prompt; Thebes sees plain markers on the map. Live check: `client/tests/e2e_objectives.gd` (walks to the relic and delivers it).

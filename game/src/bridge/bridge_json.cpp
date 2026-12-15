@@ -62,6 +62,7 @@ const char* event_name(Event::Type t) {
         case Event::Type::MatchOver: return "match_over";
         case Event::Type::MineChanged: return "mine_changed";
         case Event::Type::ShrineTaken: return "shrine_taken";
+        case Event::Type::ObjectiveDone: return "objective_done";
         case Event::Type::Bought: return "bought";
         case Event::Type::ShopLooted: return "shop_looted";
     }
@@ -144,6 +145,14 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
         if (!first) s += ',';
         first = false;
         put(s, "[%u,%s,%s,%u,%u]", n.id, metres(n.s.x_cm).c_str(), metres(n.s.y_cm).c_str(), n.s.progress, unsigned(n.s.reserved[0]));
+    }
+    // Beasts, relic, riddle stones: [id, kind (1 beast, 2 relic, 3 stone), x, y, progress, aux0, aux1] (game_server.cpp publish).
+    s += "],\"objectives\":[";
+    first = true;
+    for (const auto& n : w.objectives) {
+        if (!first) s += ',';
+        first = false;
+        put(s, "[%u,%u,%s,%s,%u,%u,%u]", n.id, unsigned(n.s.owner), metres(n.s.x_cm).c_str(), metres(n.s.y_cm).c_str(), unsigned(n.s.progress), unsigned(n.s.reserved[0]), unsigned(n.s.reserved[1]));
     }
     s += "]";
     if (w.shop) put(s, ",\"shop\":{\"x\":%s,\"y\":%s,\"open\":%u,\"season\":%u,\"till\":%u}", metres(w.shop->x_cm).c_str(), metres(w.shop->y_cm).c_str(), unsigned(w.shop->owner),
