@@ -1,6 +1,7 @@
 #include "gorgo/game/bots.h"
 
 #include <cmath>
+#include <iterator>
 
 namespace gorgo::game {
 

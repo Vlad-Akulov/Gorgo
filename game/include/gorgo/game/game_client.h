@@ -62,7 +62,6 @@ private:
     void rebuild_world();
     void reset_for_new_connection();
 
-    net::Transport& transport_;
     GameClientConfig config_;
     net::Schema schema_;
     net::Client client_;

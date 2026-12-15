@@ -93,7 +93,6 @@ private:
     void flush_pending();
     void upsert(uint32_t id, uint8_t type, const uint8_t* state, size_t size, Vec2 pos, uint8_t owner, Faction f);
 
-    net::Transport& transport_;
     std::shared_ptr<const GameMap> map_;
     GameServerConfig config_;
     net::Schema schema_;

@@ -19,7 +19,7 @@ constexpr double kThebanSnapshotHz = 20.0;
 }  // namespace
 
 GameServer::GameServer(net::Transport& transport, std::shared_ptr<const GameMap> map, const GameServerConfig& config)
-    : transport_(transport), map_(std::move(map)), config_(config), schema_(make_schema()), server_(transport, make_net_config(config)) {
+    : map_(std::move(map)), config_(config), schema_(make_schema()), server_(transport, make_net_config(config)) {
     peers_.resize(config_.max_clients);
     reset_match();
 }

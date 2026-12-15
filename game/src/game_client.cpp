@@ -12,7 +12,7 @@ net::ClientConfig make_net_config() {
 }  // namespace
 
 GameClient::GameClient(net::Transport& transport, const GameClientConfig& config)
-    : transport_(transport), config_(config), schema_(make_schema()), client_(transport, make_net_config()), reader_(std::make_unique<net::ReplicationReader>(schema_)) {}
+    : config_(config), schema_(make_schema()), client_(transport, make_net_config()), reader_(std::make_unique<net::ReplicationReader>(schema_)) {}
 
 void GameClient::connect(const net::Address& server, double now) {
     server_ = server;

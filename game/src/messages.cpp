@@ -1,5 +1,6 @@
 #include "gorgo/game/messages.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include "gorgo/net/byte_stream.h"
