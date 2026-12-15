@@ -67,7 +67,7 @@ std::vector<MazeCell> maze_entrances(const labyrinth::fair::Layout& l) {
 }
 
 MazeHost::MazeHost(uint64_t match_seed, uint32_t season)
-    : layout_(labyrinth::fair::generate(match_seed, season)), graph_(layout_), map_(build_maze_map(layout_)) {
+    : layout_(labyrinth::fair::generate(match_seed, season)), graph_(layout_), map_(build_maze_map(layout_)), match_seed_(match_seed), layout_season_(season) {
     minotaur_ = std::make_unique<labyrinth::Minotaur>(&graph_, labyrinth::MinotaurConfig{}, match_seed ^ season);
 }
 
@@ -75,6 +75,12 @@ std::vector<Vec2> MazeHost::entrance_positions() const {
     std::vector<Vec2> out;
     for (const MazeCell& c : maze_entrances(layout_)) out.push_back(maze_to_world_pos(maze_cell_centre(c.x, c.y)));
     return out;
+}
+
+void MazeHost::respawn(int deaths) {
+    ++respawns_;
+    minotaur_ = std::make_unique<labyrinth::Minotaur>(&graph_, labyrinth::MinotaurConfig{}, match_seed_ ^ layout_season_ ^ (uint64_t(respawns_) << 32));
+    for (int i = 0; i < deaths && i < int(labyrinth::kMaxLevel); ++i) minotaur_->fail_attempt();
 }
 
 bool MazeHost::in_chamber(Vec2 world) const {

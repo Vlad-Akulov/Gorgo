@@ -65,6 +65,8 @@ public:
     unsigned level() const { return minotaur_->level(); }
     // The Minotaur as the monster entity clients draw (world frame, centimetres).
     MonsterState monster_state() const;
+    // A new Minotaur (after a kill), `deaths` levels stronger.
+    void respawn(int deaths);
     // Whether a world position is inside the 5x5 goal chamber.
     bool in_chamber(Vec2 world) const;
 
@@ -74,6 +76,8 @@ private:
     std::shared_ptr<const GameMap> map_;
     std::unique_ptr<labyrinth::Minotaur> minotaur_;
     std::set<uint32_t> rewarded_;
+    uint64_t match_seed_ = 0, layout_season_ = 0;
+    uint32_t respawns_ = 0;
 };
 
 }  // namespace gorgo::game

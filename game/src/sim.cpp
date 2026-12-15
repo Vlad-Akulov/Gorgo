@@ -83,6 +83,7 @@ const UnitStats kStats[] = {
     {40, 5.5f, 0.4f, 0, 1.0f, 0.5f, 12, 1.5f, 1},      // worker: mines Bronze, cannot fight
     {30, 7.5f, 0.4f, 11, 1.6f, 15.0f, 40, 2.5f, 2},    // slinger: fragile, hits from 15 m (needs a clear line)
     {80, 5.0f, 0.5f, 0, 1.0f, 0.5f, 70, 4.0f, 3},      // drummer: no attack, its beat speeds and strengthens the units near it
+    {60, 5.5f, 0.45f, 0, 1.0f, 0.5f, 25, 3.0f, 2},     // trader: buys goods from the Spartan and carries them to the port
 };
 
 float yaw_to_radians(uint16_t yaw) { return float(yaw) * (2.0f * kPi / 65536.0f); }
@@ -271,10 +272,9 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
     if (player_index >= players_.size()) return CommandResult::NotAllowed;
     Player& p = players_[player_index];
     if (phase_ != kPhaseRunning) return CommandResult::MatchNotRunning;
-    if (c.type == Command::Type::Buy || c.type == Command::Type::Loot) return trade_command(player_index, c);
+    if (c.type == Command::Type::Buy || c.type == Command::Type::Loot || c.type == Command::Type::Sell) return trade_command(player_index, c);
     if (c.type == Command::Type::Power) return god_command(player_index, c);
     if (c.type == Command::Type::Trade) return merchant_command(player_index, c);
-    if (c.type == Command::Type::Sell) return CommandResult::Invalid;
     if (p.faction != Faction::Thebes) return CommandResult::NotAllowed;
 
     if (c.type == Command::Type::Sow) {
@@ -283,7 +283,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         Building& field = it->second;
         if (field.owner != player_index) return CommandResult::NotAllowed;
         if (field.build_left > 0) return CommandResult::Invalid;  // still being raised
-        if (c.kind < UnitKind::Runner || c.kind > UnitKind::Drummer) return CommandResult::Invalid;
+        if (c.kind < UnitKind::Runner || c.kind > UnitKind::Trader) return CommandResult::Invalid;
         if (!unit_unlocked(player_index, c.kind)) return CommandResult::Locked;
         if (field.queue.size() >= kSowQueueMax) return CommandResult::QueueFull;
         if (population(player_index) >= kPopCap) return CommandResult::PopulationCap;
@@ -474,6 +474,8 @@ void Sim::tick_hero(Hero& h, float dt) {
 void Sim::set_maze(std::shared_ptr<const GameMap> maze, std::vector<MazePortal> portals) {
     maze_ = std::move(maze);
     portals_ = std::move(portals);
+    boss_ = Boss{};
+    boss_.hp = config_.objectives.minotaur_hp;
 }
 
 // Voluntary: only on a press, only within reach of a portal. Entering lands on the Labyrinth's entrance cell, leaving
@@ -500,15 +502,18 @@ void Sim::fire_javelin_dir(Hero& h, Vec2 dir, int damage_pct) {
         launch_projectile(h, WeaponDef{}, std::atan2(dir.y, dir.x), damage_pct);
         return;
     }
-    const float wall = map_->ray_distance(h.pos, dir, javelin_range(h.owner));
+    // Inside the Labyrinth javelins are still instant rays, against the Labyrinth's own (shifted) walls.
+    const bool inside = maze_ != nullptr;
+    const float wall = inside ? maze_->ray_distance(h.pos - Vec2{kMazeWorldX, 0}, dir, javelin_range(h.owner)) : map_->ray_distance(h.pos, dir, javelin_range(h.owner));
 
     struct Hit {
         float t = 1e30f;
         uint32_t id = 0;
         bool unit = false;
         bool beast = false;
+        bool boss = false;
     } best;
-    auto consider = [&](uint32_t id, Vec2 center, float radius, bool is_unit, bool is_beast = false) {
+    auto consider = [&](uint32_t id, Vec2 center, float radius, bool is_unit, bool is_beast = false, bool is_boss = false) {
         const Vec2 v = center - h.pos;
         const float t = dot(v, dir);
         if (t < 0 || t > wall) return;
@@ -516,7 +521,7 @@ void Sim::fire_javelin_dir(Hero& h, Vec2 dir, int damage_pct) {
         const float reach = radius + 0.25f;  // a little forgiveness
         if (perp > reach) return;
         const float hit_t = t - std::sqrt(reach * reach - perp * perp);
-        if (hit_t < best.t) best = {std::max(0.0f, hit_t), id, is_unit, is_beast};
+        if (hit_t < best.t) best = {std::max(0.0f, hit_t), id, is_unit, is_beast, is_boss};
     };
     for (auto& [id, u] : units_)
         if (u.hp > 0) consider(id, u.pos, stats_of(u.kind).radius, true);
@@ -526,11 +531,15 @@ void Sim::fire_javelin_dir(Hero& h, Vec2 dir, int damage_pct) {
     for (auto& [id, b] : beasts_)
         if (b.hp > 0) consider(id, b.pos, 0.9f, false, true);
 
+    if (inside && boss_.alive && boss_.hp > 0) consider(kMinotaurEventId, boss_.pos, 0.9f, false, false, true);
+
     const float travelled = best.id ? best.t : wall;
     emit({Event::Type::Fire, h.id, h.owner, h.pos, dir, int(travelled * 100.0f)});
     if (!best.id) return;
 
-    if (best.beast) {
+    if (best.boss) {
+        hit_boss(javelin_damage(h.owner) * damage_pct / 100, h.owner);
+    } else if (best.beast) {
         hit_beast(best.id, javelin_damage(h.owner) * damage_pct / 100, h.owner);
     } else if (best.unit) {
         Unit& u = units_[best.id];
@@ -596,6 +605,9 @@ void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
         emit({Event::Type::Kill, u.id, attacker_player, u.pos, {}, int(u.kind)});
         add_devotion(-config_.gods.per_follower_lost);  // a follower lost
         if (attacker_player < players_.size() && players_[attacker_player].faction == Faction::Sparta) {
+            Player& sp = players_[attacker_player];
+            sp.goods = std::min(config_.trade.goods_cap, sp.goods + u.cargo);  // a loaded trader's cargo is plunder
+            u.cargo = 0;
             add_kleos(Faction::Sparta, stats_of(u.kind).kleos);
             players_[attacker_player].drachma += spartan_income(attacker_player, config_.trade.kill_drachma);
         }
@@ -779,6 +791,8 @@ void Sim::tick_unit(Unit& u, float dt) {
             }
             if (u.order == Unit::Order::Idle) return;
         }
+    } else if (u.kind == UnitKind::Trader) {  // traders never fight; loaded and idle they go to the port
+        tick_trader(u);
     } else if (u.kind != UnitKind::Drummer && (u.order == Unit::Order::Idle || u.order == Unit::Order::AttackMove)) {
         uint32_t t;
         if (find_target(u, u.order == Unit::Order::Idle ? kAggroIdle : kAggroAttackMove, t)) {

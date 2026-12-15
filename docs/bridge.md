@@ -26,6 +26,7 @@ Commands (Theban player):
 {"t":"cmd","type":"move|attack_move","units":[ids],"x":metres,"y":metres}
 {"t":"cmd","type":"stop","units":[ids]}
 {"t":"cmd","type":"sow","building":id,"kind":1}
+{"t":"cmd","type":"sell"}   (Spartan: all goods to the shop; add "target":trader_unit_id to sell to a Theban Trader within 6 m)
 {"t":"cmd","type":"power","id":4,"x":120.0,"y":90.0}   (Gods seat; id 1..6, x/y for Earthquake and Summon only)
 {"t":"cmd","type":"trade","act":1,"a":3,"b":140}   (Merchants seat; act 1 price group a to b%, 2 withhold bit a on/off b, 3 ship, 4 guard)
 ```

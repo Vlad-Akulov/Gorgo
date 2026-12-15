@@ -550,6 +550,8 @@ Counters play(const std::shared_ptr<const GameMap>& map, const MatchSpec& spec) 
                 case Event::Type::MatchOver: break;
                 case Event::Type::MineChanged: ++c.mine_changes; break;
                 case Event::Type::GodPower:
+                case Event::Type::PortSale:
+                case Event::Type::GoodsSold:
             case Event::Type::WarCry:
             case Event::Type::ObjectiveDone:
             case Event::Type::ShrineTaken: case Event::Type::Bought: case Event::Type::ShopLooted:

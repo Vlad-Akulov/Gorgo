@@ -40,8 +40,19 @@ const STONE_COL := Color(1.0, 0.95, 0.5)
 const SHRINE_COL := Color(0.6, 1.0, 0.6)
 const SHOP_COL := Color(1.0, 0.6, 0.9)
 
+const TRADER_REACH := 6.0
+var money_label: Label  # set by the view before this node is added
+var _trader_id := 0   # a Theban Trader within reach (0 = none)
+var _goods := 0
+
 func _unhandled_key_input(event: InputEvent) -> void:
 	var k := event as InputEventKey
+	if k != null and k.pressed and not k.echo and k.keycode == KEY_T and _goods > 0:
+		if _trader_id != 0:
+			Net.send_command({"t": "cmd", "type": "sell", "target": _trader_id})
+		elif _shop_valid and _shop_dist <= SHOP_REACH:
+			Net.send_command({"t": "cmd", "type": "sell"})
+		return
 	if k == null or not k.pressed or k.echo or not _shop_valid or _shop_dist > SHOP_REACH:
 		return
 	for slot in 3:
@@ -59,23 +70,17 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var panel := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.06, 0.05, 0.09, 0.72)
-	sb.border_color = GOLD
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(5)
-	sb.set_content_margin_all(8)
-	panel.add_theme_stylebox_override("panel", sb)
-	panel.position = Vector2(14, 14)
+	panel.add_theme_stylebox_override("panel", UiKit.panel_style(0.72))
+	panel.position = Vector2(14, 64)  # under the standard top bar
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(panel)
 	_objective = Label.new()
 	_objective.add_theme_font_size_override("font_size", 14)
 	_objective.add_theme_color_override("font_color", Color(0.95, 0.95, 1))
-	_objective.text = "OBJECTIVE\n- Take the green shrines: stand 6 s (+30 drachma, +3 Kleos)\n- Spend drachma at the pink shop (keys 1-9, the more you spend the cheaper)\n- Slay beasts for drachma, fetch the cyan relic to the shop,\n  step on the numbered stones in order 1 2 3\n- Strip Theban mines: stand beside one 4 s (+3 Kleos)\n- Plant Standards (E): +1 Kleos / 5 s each\n- Q war cry roots nearby Thebans, R javelin volley\n- Esc: controls and help"
+	_objective.text = "OBJECTIVE\n- Take the green shrines: stand 6 s (+30 drachma, +3 Kleos)\n- Spend drachma at the pink shop (keys 1-9, the more you spend the cheaper)\n- Slay beasts for drachma and goods (T sells goods; Theban traders pay more), fetch the cyan relic to the shop,\n  step on the numbered stones in order 1 2 3\n- Strip Theban mines: stand beside one 4 s (+3 Kleos)\n- Plant Standards (E): +1 Kleos / 5 s each\n- Q war cry roots nearby Thebans, R javelin volley\n- Esc: controls and help"
 	panel.add_child(_objective)
 	_shop_panel = Label.new()
-	_shop_panel.position = Vector2(14, 230)
+	_shop_panel.position = Vector2(14, 290)
 	_shop_panel.add_theme_font_size_override("font_size", 15)
 	_shop_panel.add_theme_color_override("font_color", Color(1.0, 0.85, 0.95))
 	_shop_panel.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -90,17 +95,10 @@ func _ready() -> void:
 	_abilities.add_theme_constant_override("outline_size", 5)
 	_abilities.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_abilities)
-	_money = Label.new()
-	_money.position = Vector2(24, 596)
-	_money.add_theme_font_size_override("font_size", 20)
-	_money.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
-	_money.add_theme_color_override("font_outline_color", Color.BLACK)
-	_money.add_theme_constant_override("outline_size", 5)
-	_money.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_money)
+	_money = money_label  # the standard top bar's purse (made by the view)
 
 	_weapon = Label.new()
-	_weapon.position = Vector2(24, 632)
+	_weapon.position = Vector2(24, 596)
 	_weapon.add_theme_font_size_override("font_size", 18)
 	_weapon.add_theme_color_override("font_color", Color(0.85, 1.0, 0.85))
 	_weapon.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -142,7 +140,17 @@ func _process(_dt: float) -> void:
 	var offers: Array = Net.weapon_offers
 	var held := "Javelin" if wcur == 0 or offers.size() < wcur else WeaponNames.weapon_name(int(offers[wcur - 1]))
 	_weapon.text = "Weapon: %s%s" % [held, "     [Tab] next weapon" if owned != 0 else "     (buy more at the shop)"]
-	_money.text = "Drachma %d     Season %d%s" % [int(me.get("drachma", 0)), season, "  (build-up)" if season <= 2 else ""]
+	_goods = int(me.get("goods", 0))
+	_money.text = "Drachma %d     Goods %d     Season %d%s" % [int(me.get("drachma", 0)), _goods, season, "  (build-up)" if season <= 2 else ""]
+	var cur = w.get("curses", null)
+	if cur is Dictionary:  # the Gods' curses on the match: the slow is on you, the others on Thebes and the shop
+		var bits := []
+		if float(cur.get("lame", 0)) > 0: bits.append("LAME FOOT %ds" % ceili(float(cur.lame)))
+		if int(cur.get("market", 0)) > 0: bits.append("shop prices up %ds" % int(cur.market))
+		if float(cur.get("harvest", 0)) > 0: bits.append("Thebes bad harvest %ds" % ceili(float(cur.harvest)))
+		if int(cur.get("stillness", 0)) > 0: bits.append("tooth fields still %ds" % int(cur.stillness))
+		if not bits.is_empty():
+			_money.text += "\nThe gods: " + ", ".join(bits)
 	if hero.size() < 8:
 		_prompt.text = ""
 		queue_redraw()
@@ -206,17 +214,25 @@ func _process(_dt: float) -> void:
 		_shop_t = Vector3(float(shop.get("x", 0)), 3.0, float(shop.get("y", 0)))
 		_shop_dist = hp.distance_to(Vector2(_shop_t.x, _shop_t.z))
 	var prompt := ""
+	_trader_id = 0
+	for u in w.get("units", []):
+		if int(u[5]) == 7 and hp.distance_to(Vector2(float(u[1]), float(u[2]))) <= TRADER_REACH:
+			_trader_id = int(u[0])
 	var near_shrine = null
 	for r in _shrines:
 		if hp.distance_to(Vector2(r[0].x, r[0].z)) <= SHRINE_RADIUS:
 			near_shrine = r
-	if _carrying and not (_shop_valid and _shop_dist <= SHOP_REACH):
+	if _trader_id != 0 and _goods > 0:
+		prompt = "A Theban trader: T sells %d goods for 7 drachma each (it feeds the Thebes; kill it loaded to take the cargo)" % _goods
+	elif _carrying and not (_shop_valid and _shop_dist <= SHOP_REACH):
 		prompt = "Carrying the relic: take it to the shop (pink)  - dying drops it"
 	elif _shop_valid and _shop_dist <= SHOP_REACH:
 		if not bool(shop.get("open", true)):
 			prompt = "The shop is closed (looted)"
 		else:
 			prompt = "THE CORINTHIAN EXCHANGE   (keys 1-9 buy)   standing %d%% off" % int(me.get("standing", 0))
+			if _goods > 0:
+				prompt += "\nT: sell %d goods (4 drachma each; Thebes traders pay more)" % _goods
 			var lv: Array = me.get("lv", [])
 			for it in ShopItems.SPARTAN:
 				var level := int(lv[it.id - 1]) if lv.size() >= it.id else 0

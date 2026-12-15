@@ -140,6 +140,7 @@ func _send(m: Dictionary) -> void:
 
 
 func _ready() -> void:
+	UiKit.install(get_tree().root)  # one theme for every screen
 	var layer := CanvasLayer.new()
 	layer.layer = 100
 	_debug_label = Label.new()

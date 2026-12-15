@@ -34,6 +34,7 @@ const EV_MATCH_OVER := 8
 
 var _camera: Camera3D
 var _help: HelpOverlay
+var _money_label: Label  # in the top bar; SpartanHints fills it
 var _intro: IntroBanner
 var _viewmodel: Node3D
 var _entities: Dictionary = {}  # id -> {"node": Node3D, "target": Vector3, "yaw": float, "bar": MeshInstance3D, "max_hp": int}
@@ -388,29 +389,13 @@ func _build_hud() -> void:
 	_standards_label.add_theme_constant_override("outline_size", 5)
 	bl.add_child(_standards_label)
 
-	# top centre: score and clock
-	var top := VBoxContainer.new()
-	top.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	top.anchor_left = 0.5
-	top.anchor_right = 0.5
-	top.offset_left = -200
-	top.offset_right = 200
-	top.offset_top = 10
-	top.alignment = BoxContainer.ALIGNMENT_CENTER
-	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(top)
+	# top bar (the standard layout shared with the strategy views): purse, score, clock
 	_score_label = Label.new()
-	_score_label.add_theme_font_size_override("font_size", 22)
-	_score_label.add_theme_color_override("font_outline_color", Color.BLACK)
-	_score_label.add_theme_constant_override("outline_size", 6)
-	_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	top.add_child(_score_label)
 	_clock_label = Label.new()
-	_clock_label.add_theme_font_size_override("font_size", 18)
-	_clock_label.add_theme_color_override("font_outline_color", Color.BLACK)
-	_clock_label.add_theme_constant_override("outline_size", 5)
-	_clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	top.add_child(_clock_label)
+	_money_label = Label.new()
+	_money_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	root.add_child(UiKit.top_bar(_money_label, _score_label, _clock_label))
+	root.add_child(UiKit.hint_line(Net.FACTION_SPARTA))
 
 	_center_label = _label(root, "", 40, Control.PRESET_CENTER)
 	_center_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -423,6 +408,7 @@ func _build_hud() -> void:
 	# onboarding: objective box, prompts, markers, first-run banner, Esc help
 	var hints := SpartanHints.new()
 	hints.camera = _camera
+	hints.money_label = _money_label
 	root.add_child(hints)
 	_help = HelpOverlay.make(Net.FACTION_SPARTA)
 	add_child(_help)
@@ -533,12 +519,12 @@ func _on_world() -> void:
 	for u in w.get("units", []):
 		var id := int(u[0])
 		var kind := int(u[5])
-		var names := ["theban_runner", "theban_shieldwall", "theban_brute", "theban_sower", "theban_bone_slinger", "theban_war_drum_carrier"]
+		var names := ["theban_runner", "theban_shieldwall", "theban_brute", "theban_sower", "theban_bone_slinger", "theban_war_drum_carrier", "theban_sower"]
 		var e := _ensure(id, "unit%d" % kind, func() -> Node3D:
-			var ent: String = names[clampi(kind - 1, 0, 5)]
+			var ent: String = names[clampi(kind - 1, 0, 6)]
 			return UnitMotion.make_anim(ent, FpsModels.make(ent, func() -> Node3D: return FpsModels.unit_placeholder(kind))))
 		e["anim"] = e["node"]
-		e["max_hp"] = [40, 200, 400, 40, 30, 80][clampi(kind - 1, 0, 5)]
+		e["max_hp"] = [40, 200, 400, 40, 30, 80, 60][clampi(kind - 1, 0, 6)]
 		e["order"] = int(u[7])
 		e["hp_now"] = int(u[3])
 		_set_target(e, Vector3(float(u[1]), _gy(float(u[1]), float(u[2])), float(u[2])), float(u[4]), int(u[3]))
@@ -657,10 +643,27 @@ func _set_target(e: Dictionary, pos: Vector3, heading: float, hp: int, rotate: b
 
 
 var _town: Node3D  # the merchants' trading post at the shop spot
+var _port_mark: MeshInstance3D
 
 
 ## Beasts, the relic and the riddle stones: [id, kind, x, y, progress, aux0, aux1] (docs/prototype.md).
 func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
+	var port = w.get("port", null)
+	if port is Dictionary:  # the neutral port: a blue pillar
+		if _port_mark == null:
+			var m := CylinderMesh.new()
+			m.top_radius = 2.2
+			m.bottom_radius = 2.2
+			m.height = 5.0
+			_port_mark = MeshInstance3D.new()
+			_port_mark.mesh = m
+			var mat := StandardMaterial3D.new()
+			mat.albedo_color = Color(0.3, 0.6, 1.0)
+			mat.emission_enabled = true
+			mat.emission = Color(0.2, 0.4, 0.9)
+			_port_mark.material_override = mat
+			add_child(_port_mark)
+		_port_mark.position = Vector3(float(port.get("x", 0)), 2.5, float(port.get("y", 0)))
 	var shop = w.get("shop", null)
 	if shop is Dictionary and _town == null:
 		_town = MerchantTown.new()

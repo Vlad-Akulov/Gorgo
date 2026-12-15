@@ -32,19 +32,20 @@ inline constexpr uint8_t kTypeMatch = 6;   // public score and clock
 inline constexpr uint8_t kTypeAttackFx = 8; // a monster's special attack in flight or just landed, see AttackFxState
 inline constexpr uint8_t kTypeShrine = 9;  // a neutral objective, NodeState layout: progress = capture percent, reserved[0] = cooldown seconds left (cap 255)
 inline constexpr uint8_t kTypeShop = 10;   // the neutral trading post, NodeState layout: owner = 1 when open, progress = season (cap 255), reserved = the till (u16 little endian, cap 65535)
+inline constexpr uint8_t kTypePort = 13;      // the neutral port, NodeState layout: x_cm, y_cm
 inline constexpr uint8_t kTypeGodFx = 12;     // the Gods' lingering effects, NodeState layout: x_cm = lame foot cs left, y_cm = bad harvest cs left, owner = market fever s left (cap 255), progress = stillness s left (cap 100)
 inline constexpr uint8_t kTypeObjective = 11; // bounty beast / relic / riddle stone, NodeState layout: owner = ObjectiveKind, progress and reserved by kind (see game_server.cpp publish)
 inline constexpr uint8_t kObjBeast = 1, kObjRelic = 2, kObjStone = 3;
 inline constexpr uint8_t kTypeMonster = 7; // a roaming neutral monster (world/wander), see monsters.h
 
-enum class UnitKind : uint8_t { Runner = 1, Shieldwall = 2, Brute = 3, Worker = 4, Slinger = 5, Drummer = 6 };
+enum class UnitKind : uint8_t { Runner = 1, Shieldwall = 2, Brute = 3, Worker = 4, Slinger = 5, Drummer = 6, Trader = 7 };
 enum class BuildingKind : uint8_t { Standard = 1, ToothField = 2, Tower = 3 };
 
 inline constexpr size_t kUnitStateSize = 16;
 inline constexpr size_t kHeroStateSize = 32;
 inline constexpr size_t kBuildingStateSize = 16;
 inline constexpr size_t kNodeStateSize = 12;
-inline constexpr size_t kPlayerStateSize = 16;
+inline constexpr size_t kPlayerStateSize = 17;
 inline constexpr size_t kMatchStateSize = 16;
 inline constexpr size_t kMonsterStateSize = 16;
 inline constexpr size_t kAttackFxSize = 16;
@@ -55,6 +56,7 @@ inline constexpr uint8_t kFlagAttacking = 0x02; // mid attack
 inline constexpr uint8_t kFlagMoving = 0x04;
 inline constexpr uint8_t kFlagDead = 0x08;      // hero waiting to respawn
 inline constexpr uint8_t kFlagAirborne = 0x10;  // hero off the ground
+inline constexpr uint8_t kFlagLoaded = 0x40;    // trader carrying goods
 inline constexpr uint8_t kFlagBuilding = 0x20;  // tooth field still being raised (progress = percent built)
 
 struct UnitState {
@@ -125,6 +127,7 @@ struct PlayerState {
     uint8_t respawn_ds = 0;  // tenths of a second until respawn
     uint8_t standards = 0;   // Standards currently held
     uint8_t reserved[5] = {};
+    uint8_t goods = 0;       // a Spartan's carried goods (monster materials)
     void pack(std::span<uint8_t> out) const;
     static std::optional<PlayerState> unpack(std::span<const uint8_t> in);
 };

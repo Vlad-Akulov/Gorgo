@@ -93,6 +93,7 @@ void PlayerState::pack(std::span<uint8_t> out) const {
     ByteWriter w(out);
     w.u32(bronze); w.u16(kleos); w.u8(faction); w.u8(seat); w.u8(hero_alive); w.u8(respawn_ds); w.u8(standards);
     for (uint8_t b : reserved) w.u8(b);
+    w.u8(goods);
 }
 std::optional<PlayerState> PlayerState::unpack(std::span<const uint8_t> in) {
     if (in.size() != kPlayerStateSize) return std::nullopt;
@@ -100,6 +101,7 @@ std::optional<PlayerState> PlayerState::unpack(std::span<const uint8_t> in) {
     PlayerState s;
     s.bronze = r.u32(); s.kleos = r.u16(); s.faction = r.u8(); s.seat = r.u8(); s.hero_alive = r.u8(); s.respawn_ds = r.u8(); s.standards = r.u8();
     for (auto& b : s.reserved) b = r.u8();
+    s.goods = r.u8();
     return r.ok() ? std::optional<PlayerState>(s) : std::nullopt;
 }
 
@@ -157,6 +159,7 @@ gorgo::net::Schema make_schema() {
     s.add(kTypeShrine, kNodeStateSize, 0.2);
     s.add(kTypeObjective, kNodeStateSize, 0.2);
     s.add(kTypeGodFx, kNodeStateSize, 0.2);
+    s.add(kTypePort, kNodeStateSize, 0.2);
     s.add(kTypeShop, kNodeStateSize, 0.2);
     s.add(kTypePlayer, kPlayerStateSize, 3.0);
     s.add(kTypeMatch, kMatchStateSize, 3.0);

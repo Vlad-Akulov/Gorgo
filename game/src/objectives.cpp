@@ -59,6 +59,7 @@ void Sim::pay_spartan(uint8_t player, int drachma, int kleos) {
 }
 
 void Sim::tick_objectives(float dt) {
+    tick_boss(dt);
     const ObjectiveConfig& c = config_.objectives;
     // ---- beasts
     for (auto& [id, b] : beasts_) {
@@ -165,9 +166,34 @@ bool Sim::hit_beast(uint32_t id, int damage, uint8_t attacker) {
     if (b.hp <= 0) {
         b.hp = 0, b.respawn = config_.objectives.beast_respawn_s, b.chasing = false;
         pay_spartan(attacker, config_.objectives.beast_drachma, config_.objectives.beast_kleos);
+        if (attacker < players_.size() && players_[attacker].faction == Faction::Sparta)
+            players_[attacker].goods = std::min(config_.trade.goods_cap, players_[attacker].goods + config_.trade.goods_per_beast);
         emit({Event::Type::ObjectiveDone, id, attacker, b.pos, {}, config_.objectives.beast_drachma});
     }
     return true;
+}
+
+// The Minotaur: killed by javelins, pays the Spartan, shares with the Gods, then returns after a while (the server
+// rebuilds it a level stronger per death when `alive` flips back).
+bool Sim::hit_boss(int damage, uint8_t attacker) {
+    if (!maze_ || !boss_.alive || boss_.hp <= 0) return false;
+    boss_.hp -= damage;
+    emit({Event::Type::Hit, kMinotaurEventId, attacker, boss_.pos, {}, damage});
+    if (boss_.hp > 0) return true;
+    boss_.hp = 0, boss_.alive = false, boss_.respawn = config_.objectives.minotaur_respawn_s;
+    ++boss_.deaths;
+    const ObjectiveConfig& c = config_.objectives;
+    pay_spartan(attacker, c.minotaur_drachma, c.minotaur_kleos);  // (shares with the Gods, like every deed)
+    if (attacker < players_.size() && players_[attacker].faction == Faction::Sparta)
+        players_[attacker].goods = std::min(config_.trade.goods_cap, players_[attacker].goods + c.minotaur_goods);
+    emit({Event::Type::ObjectiveDone, kMinotaurEventId, attacker, boss_.pos, {}, c.minotaur_drachma});
+    return true;
+}
+
+void Sim::tick_boss(float dt) {
+    if (!maze_ || boss_.alive) return;
+    boss_.respawn -= dt;
+    if (boss_.respawn <= 0) boss_.alive = true, boss_.hp = config_.objectives.minotaur_hp + 100 * std::min(boss_.deaths, 5);
 }
 
 }  // namespace gorgo::game

@@ -1,8 +1,8 @@
 extends Control
 ## Start screen. Command line (after `--`):
 ##   --fake             play a synthetic world, no server
-##   --view=fps|rts     skip the menu
-##   --faction=1|2      seat to ask for (1 Sparta, 2 Thebes)
+##   --view=fps|rts|gods  skip the menu
+##   --faction=1|2|4    seat to ask for (1 Sparta, 2 Thebes, 4 the Gods; --view=gods picks 4)
 ##   --shot=PATH        (fps view) save a screenshot after a moment and quit
 ##   --script-input     (fps view) drive the hero with scripted input, for screenshots
 
@@ -25,35 +25,47 @@ func _ready() -> void:
 
 
 func _build_menu() -> void:
+	var bg := ColorRect.new()
+	bg.color = Color(0.05, 0.04, 0.08)
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(bg)
 	var box := VBoxContainer.new()
 	box.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	box.custom_minimum_size = Vector2(360, 0)
-	box.position -= Vector2(180, 230)
-	box.add_theme_constant_override("separation", 12)
+	box.custom_minimum_size = Vector2(440, 0)
+	box.position -= Vector2(220, 340)
+	box.add_theme_constant_override("separation", 10)
 	add_child(box)
-	var title := Label.new()
-	title.text = "GORGO"
-	title.add_theme_font_size_override("font_size", 56)
+	var title := UiKit.label("GORGO", 56, UiKit.GOLD_TEXT)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
-	var sub := Label.new()
-	sub.text = "one world, many ways to play it"
+	var sub := UiKit.label("one world, many ways to play it", UiKit.FONT_BODY, UiKit.MUTED)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(sub)
-	_button(box, "Sparta: the hero (first person)", func() -> void: _start("fps", false))
-	_desc(box, "One Spartan hero. Strip Theban mines, plant Standards, earn Kleos.")
-	_button(box, "Thebes: the Sown Men (strategy)", func() -> void: _start("rts", false))
-	_desc(box, "Command the army. Hold the mines, sow units, hunt the hero.")
-	_button(box, "Demo: Sparta, no server", func() -> void: _start("fps", true))
-	_desc(box, "Try the Spartan offline against a scripted world.")
+	# One row per seat: the same button and blurb for every one. The merchants' seat has its slot, greyed out until it exists.
+	_seat(box, "Sparta: the hero (first person)", "One Spartan hero. Strip Theban mines, plant Standards, earn Kleos.", func() -> void: _start("fps", false))
+	_seat(box, "Thebes: the Sown Men (strategy)", "Command the army. Hold the mines, sow units, hunt the hero.", func() -> void: _start("rts", false))
+	_seat(box, "The Gods (stall the match)", "Earn Devotion from Thebes' followers and Spartan deeds; curse both sides. If time runs out, you win.", func() -> void: _start("gods", false))
+	_seat(box, "The Merchants (coming soon)", "A seat of their own for the traders. For now the shop is neutral: both sides use it.", Callable())
+	box.add_child(HSeparator.new())
+	_seat(box, "Demo: Sparta, no server", "Try the Spartan offline against a scripted world.", func() -> void: _start("fps", true))
 	_button(box, "Quit", func() -> void: get_tree().quit())
+	var hint := UiKit.label("Esc opens the help for your seat once you are in a match.", UiKit.FONT_SMALL, UiKit.MUTED)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(hint)
+
+
+func _seat(parent: Control, text: String, blurb: String, cb: Callable) -> void:
+	_button(parent, text, cb)
+	if cb.is_null():
+		(parent.get_child(parent.get_child_count() - 1) as Button).disabled = true
+	_desc(parent, blurb)
 
 
 func _desc(parent: Control, text: String) -> void:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_size_override("font_size", 13)
-	l.add_theme_color_override("font_color", Color(0.75, 0.75, 0.85))
+	l.add_theme_font_size_override("font_size", UiKit.FONT_SMALL)
+	l.add_theme_color_override("font_color", UiKit.MUTED)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	parent.add_child(l)
@@ -73,13 +85,16 @@ func _button(parent: Control, text: String, cb: Callable) -> void:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(0, 48)
-	b.pressed.connect(cb)
+	if not cb.is_null():
+		b.pressed.connect(cb)
 	parent.add_child(b)
 
 
 func _start(view: String, fake: bool) -> void:
 	var scene := FPS_SCENE if view == "fps" else (POCKET_SCENE if view == "pocket" else RTS_SCENE)
 	var faction := Net.FACTION_SPARTA if view == "fps" or view == "pocket" else Net.FACTION_THEBES
+	if view == "gods":
+		faction = Net.FACTION_GODS  # the Gods use the strategy camera with their own panel
 	if _args.has("faction"):
 		faction = int(_args["faction"])
 	if not ResourceLoader.exists(scene):

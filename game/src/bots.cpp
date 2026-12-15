@@ -140,6 +140,24 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
         }
     }
 
+    // Trade: one Trader to carry the Spartan's goods to the port, once there is Bronze to spare.
+    if (sim.player(player)->bronze >= 60 && sim.port().exists()) {
+        bool have = false;
+        for (const auto& [uid, u] : sim.units()) have |= u.owner == player && u.hp > 0 && u.kind == UnitKind::Trader;
+        for (const auto& [bid, b] : sim.buildings())
+            if (b.owner == player)
+                for (const auto& q : b.queue) have |= q == UnitKind::Trader;
+        if (!have)
+            for (const auto& [id, b] : sim.buildings()) {
+                if (b.kind != BuildingKind::ToothField || b.owner != player || b.build_left > 0 || b.queue.size() >= 2) continue;
+                Command c;
+                c.type = Command::Type::Sow;
+                c.building = id;
+                c.kind = UnitKind::Trader;
+                if (sim.command(player, c) == CommandResult::Ok) break;
+            }
+    }
+
     // Mix: mostly runners and shieldwalls, a brute now and then to anchor.
     for (const auto& [id, b] : sim.buildings()) {
         if (b.kind != BuildingKind::ToothField || b.owner != player || b.build_left > 0 || b.queue.size() >= 2) continue;
@@ -304,6 +322,16 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
     if (hit == sim.heroes().end() || !hit->second.alive) return;
     const Hero& h = hit->second;
     const GameMap& map = sim.map();
+
+    // Goods: sell to a Trader in reach, else at the shop if standing at it (the bot does not hunt for goods itself:
+    // they come from plundered cargo).
+    if (p.goods > 0) {
+        Command c;
+        c.type = Command::Type::Sell;
+        for (const auto& [uid, u] : sim.units())
+            if (u.kind == UnitKind::Trader && u.hp > 0 && distance(u.pos, h.pos) <= sim.config().trade.trader_reach) c.building = uid;
+        sim.command(player, c);  // refusals (not at the shop, nothing to buy with) are fine
+    }
 
     HeroInput in;
     in.seq = uint32_t(sim.tick_count());

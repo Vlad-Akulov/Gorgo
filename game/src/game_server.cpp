@@ -259,7 +259,7 @@ void GameServer::publish() {
         s.heading = uint8_t(int(std::lround((u.heading < 0 ? u.heading + 6.2831853f : u.heading) * (255.0f / 6.2831853f))) & 0xFF);
         s.kind = uint8_t(u.kind);
         s.faction = uint8_t(Faction::Thebes);
-        s.flags = (u.hurt > 0 ? kFlagHurt : 0) | (u.moving ? kFlagMoving : 0) | (u.order == Unit::Order::Attack && u.cooldown > 0 ? kFlagAttacking : 0);
+        s.flags = (u.hurt > 0 ? kFlagHurt : 0) | (u.moving ? kFlagMoving : 0) | (u.cargo > 0 ? kFlagLoaded : 0) | (u.order == Unit::Order::Attack && u.cooldown > 0 ? kFlagAttacking : 0);
         s.order = uint8_t(u.order);
         s.owner = u.owner;
         s.pack(out);
@@ -358,6 +358,12 @@ void GameServer::publish() {
         s.pack(out);
         upsert(st.id, kTypeObjective, buf, kNodeStateSize, st.pos, 0, Faction::None);
     }
+    if (sim_->port().exists()) {
+        NodeState s;
+        s.x_cm = to_cm(sim_->port().pos.x), s.y_cm = to_cm(sim_->port().pos.y);
+        s.pack(out);
+        upsert(sim_->port().id, kTypePort, buf, kNodeStateSize, sim_->port().pos, 0, Faction::None);
+    }
     if (sim_->shop().exists()) {
         const Shop& sp = sim_->shop();
         NodeState s;
@@ -403,6 +409,7 @@ void GameServer::publish() {
         s.faction = uint8_t(p->faction);
         s.seat = i;
         s.standards = uint8_t(p->standards);
+        s.goods = uint8_t(std::clamp(p->goods, 0, 255));
         if (p->faction == Faction::Thebes) {  // Bronze income per second, tenths, in reserved[0..1] (little endian)
             const int tenths = int(std::lround(sim_->bronze_income() * 10.0f));
             s.reserved[0] = uint8_t(tenths & 0xFF), s.reserved[1] = uint8_t((tenths >> 8) & 0xFF);
@@ -478,7 +485,7 @@ bool GameServer::interested(uint16_t client, const net::EntityInfo& e) const {
     const Peer& peer = peers_[client];
     if (peer.player == kNone || e.tag >= vis_.size()) return false;
     const Vis& v = vis_[e.tag];
-    if (v.type == kTypeMatch || v.type == kTypeNode || v.type == kTypeShrine || v.type == kTypeShop || v.type == kTypeObjective || v.type == kTypeGodFx) return true;
+    if (v.type == kTypeMatch || v.type == kTypeNode || v.type == kTypeShrine || v.type == kTypeShop || v.type == kTypePort || v.type == kTypeObjective || v.type == kTypeGodFx) return true;
     if (v.type == kTypePlayer) return v.owner == peer.player;
     const Faction mine = sim_->player(peer.player)->faction;
     if (mine == Faction::Gods || mine == Faction::Merchants) return true;  // the gods see everything, and the merchants see the whole road

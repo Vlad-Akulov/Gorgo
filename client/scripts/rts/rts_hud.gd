@@ -10,6 +10,7 @@ const SOW := [
 	{"kind": 4, "name": "Worker", "cost": 12, "key": "4"},
 	{"kind": 5, "name": "Slinger", "cost": 40, "key": "5"},
 	{"kind": 6, "name": "Drummer", "cost": 70, "key": "6"},
+	{"kind": 7, "name": "Trader", "cost": 25, "key": "7"},
 ]
 
 var view
@@ -38,30 +39,18 @@ var _panel_bg_style: StyleBoxFlat
 
 func _ready() -> void:
 	layer = 10
-	_panel_bg_style = StyleBoxFlat.new()
-	_panel_bg_style.bg_color = Color(0.08, 0.06, 0.1, 0.85)
-	_panel_bg_style.border_color = Color(0.85, 0.7, 0.35)
-	_panel_bg_style.set_border_width_all(2)
-	_panel_bg_style.set_corner_radius_all(6)
-	_panel_bg_style.set_content_margin_all(8)
+	_panel_bg_style = UiKit.panel_style()
 
-	# Top bar
-	var top := PanelContainer.new()
-	top.add_theme_stylebox_override("panel", _panel_bg_style)
-	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(top)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 40)
-	top.add_child(row)
+	# Top bar (the standard layout: purse, score, clock)
 	bronze_label = _label("Bronze 0", 22, Color(0.95, 0.75, 0.3))
 	pop_label = _label("Pop 0/80", 22, Color(0.85, 0.9, 1))
 	score_label = _label("Kleos", 20, Color(1, 1, 1))
 	clock_label = _label("10:00", 22, Color(0.9, 0.9, 1))
-	for l in [bronze_label, pop_label, score_label, clock_label]:
-		row.add_child(l)
-	score_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var purse := HBoxContainer.new()
+	purse.add_theme_constant_override("separation", 24)
+	purse.add_child(bronze_label)
+	purse.add_child(pop_label)
+	add_child(UiKit.top_bar(purse, score_label, clock_label))
 
 	banner = _label("", 54, Color(1, 0.9, 0.5))
 	banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -154,7 +143,7 @@ func _ready() -> void:
 	go.custom_minimum_size = Vector2(150, 36)
 	go.pressed.connect(func(): view.send_to_shop())
 	srow.add_child(go)
-	hint_label = _label("LMB select / drag box   RMB move   A+click attack-move   S stop   F all   arrows pan   wheel zoom", 13, Color(0.7, 0.7, 0.8))
+	hint_label = _label(UiKit.hint_for(Net.FACTION_GODS if view.gods_panel != null else Net.FACTION_THEBES), UiKit.FONT_SMALL, UiKit.MUTED)
 	col.add_child(hint_label)
 
 	box_layer = Control.new()
@@ -193,7 +182,10 @@ func _process(dt: float) -> void:
 	var m: Dictionary = view.match_state()
 	var bronze: int = int(me.get("bronze", 0))
 	var income = me.get("income", null)
-	bronze_label.text = "Bronze  %d" % bronze if income == null else "Bronze  %d  (+%.1f/s)" % [bronze, float(income)]
+	if view.gods_panel != null:
+		bronze_label.text = "Devotion  %d" % int(me.get("devotion", 0))
+	else:
+		bronze_label.text = "Bronze  %d" % bronze if income == null else "Bronze  %d  (+%.1f/s)" % [bronze, float(income)]
 	_update_shop(me, bronze)
 	var pop: int = int(me.get("pop", 0))
 	var pop_cap: int = int(me.get("pop_cap", 0))

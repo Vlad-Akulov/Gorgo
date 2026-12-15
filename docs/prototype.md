@@ -352,7 +352,7 @@ A fourth, optional seat (`Faction::Gods` = 4): no units, no hero, it sees the wh
 - **Powers** (cost / cooldown): 1 Lame foot 40/20 (Spartan at 55% speed for 8 s); 2 Bad harvest 60/45 (Theban income halved for 30 s); 3 Market fever 40/40 (shop prices x1.5 for 45 s); 4 Earthquake 80/30 at a point (units 45, hero 25, buildings 80 damage in 14 m, units stunned 2 s); 5 Summon beast 70/25 at a point (an extra hostile beast, at most 4 alive, same bounty); 6 Stillness 60/40 (tooth fields stop sowing for 10 s). Server checks cost, cooldown and aim; refusals are `cannot_afford`, `on_cooldown`, `invalid`.
 - **Wire:** command type 9 `Power` (id, point); the new `GodFx` entity (type 12, public) carries the curse timers so the other seats can show them; the Gods' PlayerState carries Devotion in `bronze` and the cooldowns in `reserved`. Bridge: `--faction gods`, `{"type":"power","id":4,"x":..,"y":..}`, world `me.devotion`/`me.cd[6]` and `curses`.
 - **Godot:** the Theban camera view with fog off and `scripts/rts/gods_panel.gd` (keys 1-6, click to aim; Esc cancels). Live check `client/tests/e2e_gods.gd`.
-- **Not built:** the Spartan "kills the Minotaur" share (the Minotaur cannot be killed yet); curse indicators on the Spartan HUD (he feels the slow, the shop shows the price); a "think of other stuff" list of more powers.
+- **Not built:** a "think of other stuff" list of more powers. (The Minotaur kill share and the Spartan HUD curse line are in "The Minotaur can be killed" below.)
 - **Fixed on the way:** the bridge only allowed sow kinds 1..4, so Slingers and Drummers (kinds 5, 6, PR 71) could not be sown from the Godot client through the bridge; it is 1..7 now.
 
 ## The Merchants (fifth seat)
@@ -364,6 +364,18 @@ The Corinthian merchants own the shop counter and are now a seat (`Faction::Merc
 - **Bot:** list prices, keeps two ships out, hires two guards once the till holds 150.
 - **Wire:** command type 10 `Trade` (`building` = action 1 SetPrice, 2 Withhold, 3 Ship, 4 Guard; `target.x/.y` the arguments). Bridge: `--faction merchants`, `{"type":"trade","act":1,"a":3,"b":140}`; `me` carries `silver`, `price[3]`, `withheld` (bits 0-2 weapons, 3 Spartan, 4 Theban), `ship_s`, `guards`, `ships`, `trips`. Godot: `scripts/rts/merchants_panel.gd` on the Theban camera view (S ship, G guard).
 - **Not built:** buying Spartan monster goods and reselling to Thebes (there are no monster goods in the sim yet), ship piracy and routes, visible ships at the port.
+## Goods, Theban traders and the neutral port
+
+Monster materials move between the sides (all numbers guesses, `TradeConfig` in `trade.h`):
+
+- **Goods:** every beast the Spartan kills drops 2 goods (he carries at most 30). A Theban Trader killed while loaded drops its cargo to the killer.
+- **Selling:** `{"type":"sell"}` at the shop pays 4 Drachma per good (the worse price); `{"type":"sell","target":trader_id}` within 6 m of a Theban **Trader** pays 7 per good, but it feeds Thebes: the Thebes pay 6 Bronze per good out of their purse (refused when they cannot afford it) and the Trader holds at most 8. Godot: key **T** sells to the nearest trader, else to the shop. Part of the price goes to the Gods' Devotion like any Spartan earnings.
+- **Trader** (unit kind 7, 25 Bronze, 60 hp, 5.5 m/s, never fights, sown from a tooth field with key 7): once it carries goods and is idle it walks to the **port** and the port pays 12 Bronze per good; it then walks home. A move order from the player overrides this while it lasts. The Spartan can intercept the walk (the port sits far from both starts; default tile fraction 0.1 x 0.42) or just kill it for the cargo.
+- **Port:** a neutral building (`kTypePort`, public NodeState: x, y; JSON `port:{x,y}`; a blue pillar in both views). No seafaring faction yet.
+- **Wire:** Sparta's goods ride in `PlayerState.goods` (a new byte, `me.goods`); a loaded Trader sets `kFlagLoaded` (0x40) in the unit row; events `goods_sold` and `port_sale`.
+- **Bots:** the Theban bot sows one Trader once it has 60 Bronze to spare; the Spartan bot does not hunt goods but sells plundered goods to a Trader in reach (the shop only if it stands there).
+- **Not built:** no loaded-trader marker, no per-monster goods types, and the Spartan cannot sell to the port directly.
+- Checks: `game/tests/test_goods.cpp`; live `client/tests/e2e_goods.gd` (javelins a beast, walks to the shop, sells); a Thebes bridge sow of kind 7 showed the Trader in the world.
 
 ## Hills and ground height
 
@@ -373,3 +385,17 @@ Playtest feedback: units and the hero seemed to walk inside mountains, and there
 - Hero `z` is now the height above sea level: he follows the slope, jumps from it and lands on it (shared with the client predictor through `hero_step`). Projectiles hit the real ground, so a throw from a hilltop flies farther and a lob over a ridge lands lower. Heights in unit hit tests are measured from the unit's own feet.
 - The client builds the same surface (`map_view.gd` uses the same corner rule, craggy noise only inside mountains where nothing stands) and puts units, buildings, the shop and projectiles on it. Not done: units' speed on slopes, tower line of sight over hills, cover from high ground.
 - Melee swings use the bash arm animation for the local hero plus a flash; no dedicated swing animation yet.
+
+## The Minotaur can be killed
+
+Javelins thrown inside the Labyrinth now fly against the Labyrinth's own walls (they used the surface map before) and can hit the Minotaur (`Sim::boss`, fed its position by the server at 20 Hz). Guesses (`ObjectiveConfig`): 400 hp (about 12 base javelins); the kill pays 120 Drachma, 25 Kleos and 6 goods, and the Gods get their usual share of the Drachma as Devotion. A dead Minotaur vanishes from the clients' world and stops hunting; after 90 s it returns with 100 more hp per death (up to 5) and one escalation level stronger per death (faster, sees and hears further, recovers sooner). Tests: `maze_the_minotaur_dies_to_a_javelin_...` and `maze_a_javelin_thrown_inside_the_labyrinth_hits_the_minotaur`.
+
+The Spartan HUD shows the Gods' active curses under the Drachma line (lame foot, shop prices, Thebes bad harvest, tooth fields still).
+
+## One UI for every seat
+
+`client/scripts/ui_kit.gd` (`UiKit`) is the single source of the look, installed as the root theme in `Net._ready`: gold-bordered dark panels, one button style (normal, hover, pressed, disabled), one font scale (30 title, 20 heading, 16 body, 13 small), outlined text for anything over the 3D world.
+- **Standard layout:** a top bar (left: your purse: Drachma and Goods for the Spartan, Bronze and Pop for Thebes, Devotion for the Gods; centre: the Kleos score; right: the clock) and a one-line key hint along the bottom (`UiKit.HINTS`, one row per seat). The minimap sits bottom left in the strategy views; seat panels (Thebes' orders, the Gods' powers) sit bottom centre or bottom right; toasts and banners keep their usual spots.
+- **Esc help:** `HelpOverlay` has one table per seat (Sparta, Thebes, Gods, Merchants); it picks by seat. Controls for new buttons (Q/R, T, G, keys 5-7) were added.
+- **Menu:** the same button and blurb for each seat (Sparta, Thebes, Gods), a greyed "Merchants (coming soon)" row, the offline demo and Quit.
+- **Adding the merchants' seat:** add a row to `UiKit.HINTS` (id 5 is reserved), a table in `HelpOverlay` (a placeholder exists) and enable the menu row (`_seat(...)` in `main.gd`); build the view from `UiKit.top_bar`, `UiKit.panel_style` and `UiKit.hint_line`.

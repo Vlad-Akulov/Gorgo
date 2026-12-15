@@ -41,6 +41,8 @@ struct MazeRig {
     MazeRig() {
         GameServerConfig cfg;
         cfg.maze = true;
+        cfg.sim.objectives.minotaur_hp = 20;  // one javelin
+        cfg.sim.objectives.minotaur_respawn_s = 5.0f;
         server = std::make_unique<GameServer>(smem, arena(), cfg);
         server->sim_for_tests().set_bot(0, false);
         server->sim_for_tests().set_bot(1, false);
@@ -199,4 +201,43 @@ TEST(maze_welcome_and_bridge_message_carry_the_layer) {
     CHECK(j->find("portals")->as_array()->size() == 4);
     const auto& p = (*j->find("portals")->as_array())[0];
     CHECK(*(*p.as_array())[2].as_number() > kMazeWorldX);  // inside is shifted
+}
+
+TEST(maze_the_minotaur_dies_to_a_javelin_pays_the_spartan_and_comes_back_stronger) {
+    MazeRig r;
+    Sim& sim = r.sim();
+    r.run(10);  // the server tells the sim where the Minotaur stands
+    CHECK(sim.boss().alive);
+    const Vec2 minotaur = sim.boss().pos;
+    const Vec2 cell = maze_cell_centre(20, 20);
+    CHECK(std::fabs(minotaur.x - (cell.x + kMazeWorldX)) < 8.0f);
+    // Stand in the chamber, in line with it, and throw.
+    const float drachma0 = float(sim.player(0)->drachma);
+    const int kleos0 = sim.kleos(Faction::Sparta);
+    const Vec2 from = {minotaur.x - 6.0f, minotaur.y};
+    CHECK(sim.teleport_hero(r.hero(), from));
+    CHECK(sim.hit_boss_for_tests(1, 0));  // a scratch is not a kill
+    CHECK(sim.boss().alive);
+    CHECK(sim.hit_boss_for_tests(100000, 0));
+    CHECK(!sim.boss().alive);
+    CHECK(sim.player(0)->drachma >= drachma0 + sim.config().objectives.minotaur_drachma);
+    CHECK(sim.kleos(Faction::Sparta) == kleos0 + sim.config().objectives.minotaur_kleos);
+    CHECK(sim.goods(0) == sim.config().objectives.minotaur_goods);
+    CHECK(!sim.hit_boss_for_tests(1, 0));  // already dead
+    r.run(60 * 6);
+    CHECK(sim.boss().alive);  // back, with more health
+    CHECK(sim.boss().hp > sim.config().objectives.minotaur_hp);
+}
+
+TEST(maze_a_javelin_thrown_inside_the_labyrinth_hits_the_minotaur) {
+    MazeRig r;
+    Sim& sim = r.sim();
+    r.run(10);
+    const Vec2 m = sim.boss().pos;
+    CHECK(sim.teleport_hero(r.hero(), {m.x - 6.0f, m.y}));
+    const Hero& h = sim.heroes().begin()->second;
+    CHECK(in_maze(h.pos));
+    for (int i = 0; i < 3 && sim.boss().alive; ++i) sim.set_hero_input(0, walk(1.0f, 0.0f, 1)), sim.tick();
+    CHECK(h.alive);
+    CHECK(!sim.boss().alive);
 }
