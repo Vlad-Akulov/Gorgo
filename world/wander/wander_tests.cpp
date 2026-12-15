@@ -73,6 +73,30 @@ static void test_math() {
     }
 }
 
+static void test_seeds() {
+    // Known answers computed independently in Python (tools/map/seedutil.py splitmix64).
+    const uint64_t bull = 10068515067245865239ull, talos_base = 12312590129566531529ull;
+    const uint64_t ms[3] = {0, 1, 0xDEADBEEFCAFEF00Dull};
+    const uint64_t eb[3] = {9768554983242368267ull, 17468528862071450936ull, 14349321108921733384ull};
+    const uint64_t et[3] = {4047119577194751077ull, 13859456100931161585ull, 14364048470981542494ull};
+    for (int i = 0; i < 3; ++i) {
+        CHECK(effective_route_seed(bull, ms[i]) == eb[i]);
+        CHECK(effective_route_seed(talos_base, ms[i]) == et[i]);
+    }
+    bool ok = false;
+    CHECK(parse_seed("10068515067245865239", &ok) == bull && ok);
+    CHECK(parse_seed("12312590129566531529", &ok) == talos_base && ok);
+    CHECK(parse_seed("0", &ok) == 0 && ok);
+    CHECK(parse_seed("18446744073709551615", &ok) == UINT64_MAX && ok);
+    const char* bad[] = {"18446744073709551616", "99999999999999999999", "184467440737095516150", "",
+                         "+1", "-1", "01", "00", " 1", "1 ", "1\n", "1a", "0x10", "\xD9\xA1"};
+    for (const char* b : bad) {
+        ok = true;
+        CHECK(parse_seed(b, &ok) == 0 && !ok);
+    }
+    CHECK(parse_seed("5") == 5);  // ok pointer optional
+}
+
 static void test_validation() {
     RouteError e;
     RouteConfig c;
@@ -375,6 +399,7 @@ static void test_fuzz() {
 
 int main() {
     test_math();
+    test_seeds();
     test_validation();
     test_golden();
     test_wraparound_and_purity();
