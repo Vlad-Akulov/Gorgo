@@ -19,7 +19,7 @@
 
 namespace gorgo::game {
 
-enum class Faction : uint8_t { None = 0, Sparta = 1, Thebes = 2 };
+enum class Faction : uint8_t { None = 0, Sparta = 1, Thebes = 2, Argo = 3 };  // Argo: the pocket's turn-based player; has no sim player, see docs/pocket.md
 const char* to_string(Faction f);
 
 // Replication entity types.

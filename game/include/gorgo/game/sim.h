@@ -145,6 +145,7 @@ struct Hero {
     int hp = 0;
     int rage = 0;
     bool alive = true;
+    int speed_pct = 100;  // movement axes are scaled by this (the Argo pocket's turn slows heroes inside it)
     float respawn_in = 0;
     float javelin_cd = 0, bash_cd = 0, dash_left = 0, plant_cd = 0, hurt = 0;
     HeroInput input;           // the last input applied (held for buttons when none is waiting)
@@ -209,6 +210,10 @@ public:
     // arrived, which is what lets the owner's client predict it exactly.
     void set_hero_input(uint8_t player, const HeroInput& input);
     CommandResult command(uint8_t player, const Command& command);
+    // Hooks for the Argo pocket (game/src/pocket_server.cpp): damage from outside the sim's own rules,
+    // and a movement slow for one hero. Both ignore unknown ids and return whether the hero exists.
+    bool hurt_hero(uint32_t hero_id, int amount);
+    bool set_hero_speed_pct(uint32_t hero_id, int pct);
 
     // Advances the world by one tick (1 / tick_hz seconds).
     void tick();

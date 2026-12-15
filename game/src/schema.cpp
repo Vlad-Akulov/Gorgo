@@ -11,6 +11,7 @@ const char* to_string(Faction f) {
     switch (f) {
         case Faction::Sparta: return "sparta";
         case Faction::Thebes: return "thebes";
+        case Faction::Argo: return "argo";
         case Faction::None: break;
     }
     return "none";

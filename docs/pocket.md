@@ -118,9 +118,14 @@ float k = pocket->intruder_speed_pct() / 100.f;   // apply to players with `insi
 - Hosted as a demo only: `gorgo_server --pocket-demo` runs one mission through `PocketHost` (`game/src/pocket_host.cpp`,
   hooks in `game/src/pocket_server.cpp`), stepped every `tick_hz / 20` sim ticks with the living heroes as intruders.
   Clients get it through reliable `PocketArena` / `PocketState` messages (see `docs/bridge.md`, "Pocket"); it is not an
-  entity type and there is no terrain cut. Not connected yet: Argo hits on sim entities (`Sim::damage_*` is private),
-  real-time damage to Argo units, slowing real-time players during the turn (`intruder_speed_pct()` is computed and
-  sent, but the sim ignores it), an Argo faction seat, and which sites spawn missions.
+  entity type and there is no terrain cut.
+  Connected to the sim: the Argo seat (`Faction::Argo`, no sim player, the only one who may order); Argo hits hurt the
+  intruder hero (`Sim::hurt_hero`); a javelin from a hero inside the disc that passes within 1 m of a unit's cell centre
+  does 30 to it (guess: no armour; cover cut applies in the pocket); heroes inside the disc move at
+  `intruder_speed_pct` during the turn (`Sim::set_hero_speed_pct`, scales the move axes). Predicted movement on the hero's
+  own client does not know about the slow yet, so expect small corrections during a turn.
+  Not connected yet: which sites spawn missions, Argo units blocking or being hit by Thebes units, hero melee (bash)
+  on Argo units. Server-level tests cover the seat and orders; the hit and javelin paths are only checked live by hand.
 - No unit abilities beyond move, attack and overwatch.
 - Intruders hitting Argo units is the server's job through `damage_unit`.
 - Which sites on the map spawn missions, and when.

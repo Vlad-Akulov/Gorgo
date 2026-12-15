@@ -101,18 +101,35 @@ TEST(pocket_hosted_in_game_server_orders_move_a_unit) {
     GameServer server(smem, std::make_shared<const GameMap>(std::move(*map)), cfg);
     MemoryTransport cmem(net, Address::ipv4(10, 0, 1, 1, 9000));
     GameClientConfig cc;
-    cc.faction = Faction::Sparta;
+    cc.faction = Faction::Argo;
     GameClient client(cmem, cc);
     client.connect(saddr, 0);
+    GameClientConfig sc;
+    sc.faction = Faction::Sparta;
+    MemoryTransport smem2(net, Address::ipv4(10, 0, 1, 2, 9000));
+    GameClient sparta(smem2, sc);
+    sparta.connect(saddr, 0);
+    GameClientConfig ac2;
+    ac2.faction = Faction::Argo;
+    ac2.auto_rejoin = false;
+    MemoryTransport smem3(net, Address::ipv4(10, 0, 1, 3, 9000));
+    GameClient argo2(smem3, ac2);
+    argo2.connect(saddr, 0);
     double now = 0;
     auto run = [&](double s) {
         for (int i = 0, n = int(s * 120); i < n; ++i) {
             now += 1.0 / 120.0;
             server.update(now);
             client.update(now);
+            sparta.update(now);
+            argo2.update(now);
         }
     };
     run(2.0);
+    // One Argo seat: the second Argo client is refused; the Argo seat has no sim player.
+    CHECK(client.welcome().has_value() && client.welcome()->faction == Faction::Argo);
+    CHECK(argo2.denied().has_value());
+    CHECK(client.world().heroes.empty());
     CHECK(client.pocket_arena().has_value());
     const PocketArenaMsg arena = *client.pocket_arena();
     auto states = client.take_pocket_states();
@@ -131,6 +148,11 @@ TEST(pocket_hosted_in_game_server_orders_move_a_unit) {
             }
         }
     CHECK(found);
+    sparta.send_pocket_orders(o);  // only the Argo seat may order
+    run(14.0);
+    states = client.take_pocket_states();
+    CHECK(!states.empty());
+    CHECK(states.back().units[0].cx == u0.cx && states.back().units[0].cy == u0.cy);  // nothing moved
     client.send_pocket_orders(o);
     run(16.0);  // a full round: the open window, then the Argo turn
     states = client.take_pocket_states();

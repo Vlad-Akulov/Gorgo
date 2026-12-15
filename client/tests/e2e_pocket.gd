@@ -1,6 +1,6 @@
 extends SceneTree
 ## Live check of the pocket against a real server and bridge:
-##   gorgo_server --pocket-demo & gorgo_client_bridge --server 127.0.0.1:7000 &
+##   gorgo_server --pocket-demo & gorgo_client_bridge --server 127.0.0.1:7000 --faction argo &
 ##   xvfb-run -a godot --path client --rendering-driver opengl3 -s res://tests/e2e_pocket.gd -- out.png
 ## Waits for the arena, orders unit 0 to walk a few cells, waits for the Argo turn to run it, saves a
 ## screenshot and exits 0 only if the unit really moved on the server.
