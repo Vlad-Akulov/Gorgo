@@ -219,6 +219,38 @@ Vec2 GameMap::move_and_slide(Vec2 from, Vec2 delta, float radius) const {
     return p;
 }
 
+namespace {
+float tile_ground(const TerrainType* t) {
+    if (!t) return 0.0f;
+    if (t->name == "mountain") return 13.0f;
+    if (t->name == "water") return -1.6f;
+    if (t->name == "hill") return 3.0f;
+    return 0.0f;
+}
+}  // namespace
+
+float GameMap::corner_height(int cx, int cy) const {
+    float walk = 0, all = 0;
+    int nw = 0, na = 0;
+    for (int oy = -1; oy <= 0; ++oy)
+        for (int ox = -1; ox <= 0; ++ox) {
+            const TerrainType* t = terrain_at_tile(cx + ox, cy + oy);
+            const float h = tile_ground(t);
+            all += h, ++na;
+            if (t && t->walkable) walk += h, ++nw;
+        }
+    return nw > 0 ? walk / float(nw) : all / float(na);
+}
+
+float GameMap::ground_height(Vec2 p) const {
+    const float fx = std::clamp(p.x / tile_size_, 0.0f, float(width_) - 0.001f);
+    const float fy = std::clamp(p.y / tile_size_, 0.0f, float(height_) - 0.001f);
+    const int ix = int(fx), iy = int(fy);
+    const float tx = fx - float(ix), ty = fy - float(iy);
+    const float a = corner_height(ix, iy), b = corner_height(ix + 1, iy), c = corner_height(ix, iy + 1), d = corner_height(ix + 1, iy + 1);
+    return (a + (b - a) * tx) * (1 - ty) + (c + (d - c) * tx) * ty;
+}
+
 float GameMap::blocker_height_tile(int tx, int ty) const {
     const TerrainType* t = terrain_at_tile(tx, ty);
     if (!t) return 100.0f;
