@@ -46,3 +46,26 @@ over 1.2 s and freezes (it rests on the ground, no sink).
 chaser repeats ATTACK every `cooldown_s`. `setup()` loads `models.gd` at run time, so it works with the `Net` autoload present.
 Tests: `godot --headless --path . --script tests/test_monster_anim.gd`. Screenshots (`/tmp/monsters_a.png`, `/tmp/monsters_b.png`):
 `xvfb-run -a godot --path . --rendering-driver opengl3 -s res://tests/shot_monsters.gd`.
+
+<<<<<<< HEAD
+## Unit animation (scripts/fps/unit_anim.gd)
+`UnitAnim` (extends `MonsterAnim`) animates faction units (people, riders, beasts, boats, carts, siege) on the same static
+one-mesh `.glb` models. `UnitAnim.make(entity, model_node)` looks the entity up in `assets/behavior/units.json`
+(`gait, march_hz, run_hz, lean_deg, bob, sway, attack, die`, optional `lurch`, `notes`; unknown entity = plain biped). New gaits
+`rowed_boat` (roll+pitch rocking, heave only lifts), `wheeled` (axle bumps), `siege` (recoil on attack); new states `MARCH` / `RUN`
+(appended to `State`) run at the profile's fixed steps/s, so units sharing a `phase` march in lockstep. Attacks: `thrust` jab,
+`swing` overhead arc, `shoot` recoil, `cast` rise + tremble, `ram` back off then surge. Deaths: `collapse`, `topple`, `sink`,
+`crumble`, `none` (the ground clamp still applies, so a sinking boat settles low rather than going below y = 0).
+Tests: `godot --headless --path . -s res://tests/test_unit_anim.gd`. Frames: `xvfb-run -a godot --path . --rendering-driver opengl3 -s res://tests/unit_frames.gd`
+then `python3 tools/assets/frames_to_gif.py /tmp/unit_frames out.gif 12`.
+=======
+## Argo pocket tactics view (scripts/pocket/)
+XCOM-style top-down view of the Argo's turn-based pocket (rules: `docs/pocket.md`, server: `world/pocket/`).
+`PocketModel` mirrors the pocket rules for previews only (paths, reach by AP, line of sight, shot odds with cover,
+overwatch coverage); the server stays authoritative. `PocketFeed.fake()` animates a plausible mission with the same
+snapshot dictionary the real feed will use (documented at the top of `pocket_feed.gd`). `PocketView` draws the grid,
+walls, cover markers, AP pips, move path and "can reach" area, attack line with hit % and reason, overwatch zones, the
+objective and the round clock. Keys: 1 move, 2 attack, 3 overwatch, Tab next unit, arrows pan, mouse hover previews.
+Scene `scenes/pocket/pocket_view.tscn`. Tests: `godot --headless --path . --script tests/test_pocket_model.gd`.
+Screenshots: `xvfb-run -a godot --path . --rendering-driver opengl3 -s res://tests/shot_pocket.gd -- out.png [mode] [x,y] [unit] [near]`.
+>>>>>>> origin/main

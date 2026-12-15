@@ -142,3 +142,59 @@ prototype's ground is flat.
    virtual display so its output can be checked.
 3. Match flow: bots filling empty seats, Kleos, the public goal.
 4. Replace placeholder art with whatever the asset stream has produced.
+
+## Hero prediction (netcode pass 4, first part)
+
+The Spartan's own hero is predicted on the client with the same `hero_step()` the server runs (`game/src/sim.cpp`), so there is a single movement implementation. The server applies the hero's inputs one per tick *in sequence order* (a few extra per second when a backlog has built up, at most about 17% faster than real time; with an empty queue the hero stands still and its buttons stay held), so movement depends on the input sequence and never on arrival times. The hero's replicated state (`HeroState`, now 32 bytes) carries the last applied input seq and the movement state not otherwise visible (vertical speed, dash time left, bash cooldown). `HeroPredictor` (`game/predictor.h`) stamps one input per local 60 Hz tick, and on each snapshot replays the inputs the server has not applied yet on top of the server's state: an error under 2 cm is ignored, under 1.5 m is slid away over about 100 ms, larger snaps. Measured over an 80 ms round trip with 3% loss, a jittery link and 40 s of walking, jumping and bashing: worst correction 0.9 cm, no frame moved more than a bash dash, final gap to the server 0.0 cm. Not covered yet: prediction of firing effects, lag compensation for hits (server rewind), the RTS side.
+Known limitations: a client that sends inputs faster than real time gains the drain allowance (about 17%); proper rate limiting belongs to the later anti-cheat pass.
+
+## Balance
+
+Measured with `gorgo_balance` (`game/tools/balance_sim.cpp`), which plays bot-vs-bot matches headless on `maps/proto0.json`:
+
+    gorgo_balance --matches 200 [--seed0 N]        win rates, kills, length, hero deaths, Standards, Bronze
+    gorgo_balance --rush --skill 0.3 [--wave 8]    one Theban wave against a hero of the given skill
+
+Bots are deterministic per seed. A seed picks a playstyle (`BotStyle`): Spartan aim skill, retreat threshold, hold distances, plant-first or hunt; Theban wave size (6 to 10), order period, flank or not, how often a brute is raised. Seed 0 is the reference style.
+
+Before tuning (40 matches, the original numbers): the Spartan won 100% of matches, the hero died 0 times, and even a careless hero cleared a Theban wave of 8 every time.
+
+Current results (480 matches over four seed ranges, goal 180 Kleos, 600 s clock): Sparta 54%, Thebes 46%, mean length about 400 s (68% end on the Kleos goal, the rest on the clock), about 80 kills, 1.4 hero deaths, 1.1 Standards planted. Rush of 8 mixed units against the Spartan bot: skill 1.0 survives and kills at least three quarters in 10 of 12 trials, skill 0.6 in 9 of 12, skill 0.3 in 5 of 12.
+
+What changed and why:
+
+| Number | Before | After | Why |
+|---|---|---|---|
+| Javelin damage / period | 50 / 0.55 s | 30 / 0.75 s | At 50 the hero one-shot runners from across the map and never died. |
+| Shield stops from the front | x0.25 | x0.4 | The block is still real but the shieldwall can be worn down. |
+| Bash cooldown | 1.8 s | 2.5 s | Bash is the answer to a swarm and to shields; it should be a decision. |
+| Runner | hp 30, 7.5 m/s, 8 dmg | hp 40, 10.5 m/s, 10 dmg | Faster than the hero (9 m/s) so it cannot be kited, takes two javelins. The Doom rush. |
+| Shieldwall hp | 150 | 200 | Holds a line for several javelins. |
+| Brute hp | 300 | 400 | Anchor: slow (3.5 m/s) but worth a bash and a flank. |
+| Spartan Kleos per kill | 1 / 2 / 4 | 1 / 1 / 2 | Farming units was most of the score and made the Spartan win by killing alone. |
+| Kleos for killing the hero / a Standard | 25 / 10 | 60 / 25 | The Thebans' route to the goal is catching the hero. |
+| Kleos goal | 150 | 180 | Longer matches, closer finishes. |
+| Theban base Bronze | 3 / s | 4 / s | Little effect: production (two tooth fields) is the limit, not Bronze. |
+
+Bot changes that mattered most: the Spartan bot now picks targets (runners first, and not a shield held up to it when something softer is in range), bashes whenever it is swarmed, retreats below a threshold, and aims with an error that grows as skill drops. The Theban bot now sends waves: units gather at home, march to a staging point 60 m short of the goal (so a runner and a brute arrive together instead of one at a time), runners swing wide while shields and brutes take the front, then everything attack-moves in together.
+
+Known gaps: the Spartan bot plants a Standard about once per match and does not replant (about 1.1 per match), so the Standard is a minor Kleos source in bot matches; humans will use it more. Win rates between 54 and 67% were seen between seed ranges during tuning, so a margin of a few points is noise, not signal. Client code that hard-codes unit hit points (`[30, 150, 300]` in `client/scripts/net.gd` and `fps_view.gd`) needs to become `[40, 200, 400]`.
+
+### Theban economy (round 3)
+
+What was measured first: with bots, Theban Bronze in hand stayed at 12 to 26 all match (it is spent as fast as it arrives, 4,300 per match), so income, not production, was already the limit. The 2,000 to 3,400 Bronze seen in the live RTS test came from a scripted driver that barely sowed, not from the economy. The change is therefore about choices and pressure, not about cutting a number:
+
+| Number | Before | After | Why |
+|---|---|---|---|
+| Base income | 4 / s | 3 / s | Mines should matter more than the base. |
+| Per mine owned | 2 / s, 4 mines fixed = 12 / s | 1.5 / s, starts with the Theban half's mines (9 / s with 4) | Mines can now be won and lost. |
+| Mines | Theban half's mines always Theban | Owned by Thebes or nobody. Theban units standing at a mine that is nobody's with no hero within 8 m claim it in 6 s; the hero alone at a Theban mine strips it in 4 s (Sparta +3 Kleos). Both present: nothing changes. | The far half's mines are a real expansion target, and the hero has a way to hurt the economy that is not killing units. |
+| Sow queue | 5 | 4 | Less banked production. |
+| Tooth fields | 2 fixed | `Build` command: 90 Bronze, within 30 m of an own field or unit, 10 s to raise, up to 4 fields | Spend on production capacity (a third field) or on units; a field is a target the hero can destroy. |
+
+Bot-vs-bot after the change (200 to 250 matches per seed range): Sparta 52%, 47%, 51% across three ranges (Thebes 48, 53, 49%), 380 to 395 s mean length, 1.6 hero deaths, 1.3 to 1.4 mines raided and 3.5 to 3.8 claimed per match, Bronze in hand 24 to 27 at 2 minutes and 11 to 16 later. Rush test at skill 0.6: 9 of 12. New bot behaviour: half of the Theban styles build a third field at 150 Bronze and send two runners to claim far mines; 60% of Spartan styles go and stand on Theban mines once a Standard is down (`BotStyle::expand`, `BotStyle::raid`).
+
+Wire changes: `NodeState` grows from 8 to 12 bytes (`owner`, `progress` percent toward the next change); bridge `nodes` entries are `[id, x, y, owner, progress]`; new event `mine_changed` (`a` node id, `b` new owner faction); `Command::Type::Build = 5` with `target` the position (replies: `ok`, `invalid` for a bad spot, too many fields or too far from own things, `cannot_afford`); a tooth field being raised has flag `0x20` and `progress` = percent built, and refuses `sow` until done. The Theban player's replicated state carries income in tenths of Bronze per second in `reserved[0..1]` (little endian); the bridge `me` object has it as `income` (Bronze per second).
+
+Client work this needs (not done here): the RTS HUD should show income (`me.income` in the bridge world message), a Build button with a placement click, mine owner and capture progress rings, and a flag for fields under construction. Event `mine_changed` can drive a short toast.
+

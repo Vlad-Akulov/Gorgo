@@ -58,6 +58,7 @@ const char* event_name(Event::Type t) {
         case Event::Type::HeroRespawned: return "hero_respawned";
         case Event::Type::UnitSown: return "unit_sown";
         case Event::Type::MatchOver: return "match_over";
+        case Event::Type::MineChanged: return "mine_changed";
     }
     return "unknown";
 }
@@ -74,14 +75,14 @@ const char* result_name(CommandResult r) {
     return "invalid";
 }
 
-std::string world_json(const WorldView& w) {
+std::string world_json(const WorldView& w, const std::optional<PredictedHero>& local) {
     std::string s;
     s.reserve(4096);
     put(s, "{\"t\":\"world\",\"tick\":%u", w.tick);
     if (w.me) {
         const PlayerState& m = *w.me;
-        put(s, ",\"me\":{\"bronze\":%u,\"kleos\":%u,\"faction\":%u,\"standards\":%u,\"hero_alive\":%u,\"respawn_ds\":%u}", m.bronze, m.kleos, m.faction, m.standards,
-            m.hero_alive, m.respawn_ds);
+        put(s, ",\"me\":{\"bronze\":%u,\"kleos\":%u,\"faction\":%u,\"standards\":%u,\"hero_alive\":%u,\"respawn_ds\":%u,\"income\":%s}", m.bronze, m.kleos, m.faction, m.standards,
+            m.hero_alive, m.respawn_ds, fnum(double(m.reserved[0] | (m.reserved[1] << 8)) / 10.0).c_str());
     }
     if (w.match) {
         const MatchState& m = *w.match;
@@ -120,16 +121,19 @@ std::string world_json(const WorldView& w) {
     for (const auto& n : w.nodes) {
         if (!first) s += ',';
         first = false;
-        put(s, "[%u,%s,%s]", n.id, metres(n.s.x_cm).c_str(), metres(n.s.y_cm).c_str());
+        put(s, "[%u,%s,%s,%u,%u]", n.id, metres(n.s.x_cm).c_str(), metres(n.s.y_cm).c_str(), n.s.owner, n.s.progress);
     }
-    s += "]}";
+    s += "]";
+    if (local) put(s, ",\"local\":{\"x\":%s,\"y\":%s,\"z\":%s,\"seq\":%u,\"corr\":%s,\"alive\":%s}", fnum(double(local->pos.x)).c_str(), fnum(double(local->pos.y)).c_str(),
+                   fnum(double(local->z)).c_str(), local->seq, fnum(double(local->correction_m)).c_str(), local->alive ? "true" : "false");
+    s += "}";
     return s;
 }
 
 std::string welcome_json(const Welcome& w) {
     std::string s;
-    put(s, "{\"t\":\"welcome\",\"player\":%u,\"faction\":%u,\"map\":\"%s\",\"tick_hz\":%u,\"kleos_goal\":%u,\"match_seconds\":%u}", w.player, unsigned(w.faction),
-        escape(w.map).c_str(), w.tick_hz, w.kleos_goal, w.match_seconds);
+    put(s, "{\"t\":\"welcome\",\"player\":%u,\"faction\":%u,\"map\":\"%s\",\"tick_hz\":%u,\"kleos_goal\":%u,\"match_seconds\":%u,\"seed\":%u}", w.player, unsigned(w.faction),
+        escape(w.map).c_str(), w.tick_hz, w.kleos_goal, w.match_seconds, w.seed);
     return s;
 }
 
@@ -197,7 +201,18 @@ std::optional<Command> parse_command(const Json& j) {
     else if (ty == "attack_move") c.type = Command::Type::AttackMove;
     else if (ty == "stop") c.type = Command::Type::Stop;
     else if (ty == "sow") c.type = Command::Type::Sow;
+    else if (ty == "build") c.type = Command::Type::Build;
     else return std::nullopt;
+
+    if (c.type == Command::Type::Build) {  // {"type":"build","x":m,"y":m}: a new tooth field there
+        const Json* x = j.find("x");
+        const Json* y = j.find("y");
+        if (!x || !y || !x->as_number() || !y->as_number()) return std::nullopt;
+        const double dx = *x->as_number(), dy = *y->as_number();
+        if (!(dx >= 0 && dx <= 100000 && dy >= 0 && dy <= 100000)) return std::nullopt;
+        c.target = {float(dx), float(dy)};
+        return c;
+    }
 
     if (c.type == Command::Type::Sow) {
         auto b = int_in(j, "building", 1, 0xFFFFFFFFLL), k = int_in(j, "kind", 1, 3);

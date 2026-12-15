@@ -15,9 +15,8 @@ constexpr float kJumpSpeed = 7.5f;
 constexpr float kGravity = 22.0f;
 constexpr float kRespawnSeconds = 5.0f;
 constexpr float kJavelinRange = 45.0f;
-constexpr int kJavelinDamage = 50;
-constexpr float kJavelinPeriod = 0.55f;
-constexpr float kBashPeriod = 1.8f;
+constexpr int kJavelinDamage = 30;
+constexpr float kBashPeriod = 2.5f;
 constexpr float kBashTime = 0.18f;
 constexpr float kBashSpeed = 22.0f;
 constexpr float kBashReach = 3.0f;
@@ -30,24 +29,35 @@ constexpr int kStandardHp = 400;
 constexpr float kStandardRadius = 1.0f;
 constexpr int kToothFieldHp = 500;
 constexpr float kToothFieldRadius = 2.0f;
-constexpr size_t kSowQueueMax = 5;
+constexpr size_t kSowQueueMax = 4;
 constexpr size_t kMaxPlayers = 8;
 constexpr float kAggroIdle = 30.0f;
 constexpr float kAggroAttackMove = 20.0f;
 constexpr float kLeash = 60.0f;
 constexpr float kBaseBronzePerSecond = 3.0f;
-constexpr float kBronzePerMine = 2.0f;
-constexpr int kKleosHeroKill = 25;
-constexpr int kKleosStandardKill = 10;
+constexpr float kBronzePerMine = 1.5f;
+constexpr float kMineRadius = 8.0f;        // who is "at" a mine
+constexpr float kMineClaimTime = 6.0f;     // Thebans alone at a mine that is nobody's
+constexpr float kMineRaidTime = 4.0f;      // the hero alone at a Theban mine
+constexpr int kKleosMineRaid = 3;
+constexpr int kFieldCost = 90;
+constexpr float kFieldBuildTime = 10.0f;
+constexpr size_t kMaxFields = 4;           // tooth fields per Theban player, the two starting ones included
+constexpr float kFieldReach = 30.0f;       // a new field goes up within this of something already theirs
+constexpr int kKleosHeroKill = 60;
+constexpr int kKleosStandardKill = 25;
 constexpr int kKleosToothFieldKill = 15;
 constexpr float kStandardKleosPeriod = 5.0f;
 constexpr size_t kMaxCommandUnits = 64;
+constexpr size_t kMaxQueuedInputs = 6;
+constexpr size_t kDrainAbove = 2;      // more waiting than this: apply an extra input now and then
+constexpr uint64_t kDrainEvery = 6;    // ... on every sixth tick, so at most about 17% faster than real time
 
 const UnitStats kStats[] = {
     {},                                                // index 0 unused
-    {30, 7.5f, 0.4f, 8, 0.45f, 0.5f, 15, 1.5f, 1},     // runner: fast and fragile
-    {150, 4.5f, 0.55f, 12, 0.9f, 0.6f, 30, 3.0f, 2},   // shieldwall: hold ground
-    {300, 3.5f, 0.8f, 30, 1.4f, 0.8f, 60, 5.0f, 4},    // brute: slow anchor
+    {40, 10.5f, 0.4f, 10, 0.45f, 0.5f, 15, 1.5f, 1},     // runner: fast and fragile
+    {200, 4.5f, 0.55f, 12, 0.9f, 0.6f, 30, 3.0f, 1},   // shieldwall: hold ground
+    {400, 3.5f, 0.8f, 30, 1.4f, 0.8f, 60, 5.0f, 2},    // brute: slow anchor
 };
 
 float yaw_to_radians(uint16_t yaw) { return float(yaw) * (2.0f * kPi / 65536.0f); }
@@ -55,6 +65,36 @@ Vec2 direction_of(float angle) { return {std::cos(angle), std::sin(angle)}; }
 float dot(Vec2 a, Vec2 b) { return a.x * b.x + a.y * b.y; }
 
 }  // namespace
+
+HeroStep hero_step(const GameMap& map, HeroBody& b, const HeroInput& in, float dt) {
+    HeroStep out;
+    b.bash_cd = std::max(0.0f, b.bash_cd - dt);
+    const float yaw = yaw_to_radians(in.yaw);
+    const Vec2 forward = direction_of(yaw);
+    const Vec2 right{-forward.y, forward.x};
+    Vec2 wish = forward * (float(std::max<int>(in.move_y, -127)) / 127.0f) + right * (float(std::max<int>(in.move_x, -127)) / 127.0f);
+    if (length(wish) > 1.0f) wish = normalized(wish);
+    Vec2 vel = wish * kHeroSpeed;
+    if (b.dash_left > 0) {
+        b.dash_left -= dt;
+        vel = forward * kBashSpeed;
+    }
+    const bool grounded = b.z <= 0.0f && b.vz <= 0.0f;
+    if (grounded && (in.buttons & kBtnJump)) b.vz = kJumpSpeed;
+    if (!grounded || b.vz > 0) {
+        b.vz -= kGravity * dt;
+        b.z += b.vz * dt;
+        if (b.z <= 0) b.z = 0, b.vz = 0;
+    }
+    b.pos = map.move_and_slide(b.pos, vel * dt, kHeroRadius);
+    if ((in.buttons & kBtnBash) && b.bash_cd <= 0) {
+        b.bash_cd = kBashPeriod;
+        b.dash_left = kBashTime;
+        out.bash_started = true;
+    }
+    out.vel = vel;
+    return out;
+}
 
 const UnitStats& stats_of(UnitKind kind) { return kStats[size_t(kind)]; }
 
@@ -67,6 +107,7 @@ Sim::Sim(std::shared_ptr<const GameMap> map, const SimConfig& config) : map_(std
         n.id = new_id();
         n.pos = map_->tile_center(f->tx, f->ty);
         n.side = distance(n.pos, thebes) <= distance(n.pos, sparta) ? Faction::Thebes : Faction::Sparta;
+        n.owner = n.side == Faction::Thebes ? Faction::Thebes : Faction::None;
         nodes_[n.id] = n;
     }
 }
@@ -131,7 +172,10 @@ Hero* Sim::hero_of(uint8_t player) {
 }
 
 void Sim::set_hero_input(uint8_t player, const HeroInput& input) {
-    if (Hero* h = hero_of(player)) h->input = input;
+    Hero* h = hero_of(player);
+    if (!h) return;
+    h->inputs.push_back(input);
+    while (h->inputs.size() > kMaxQueuedInputs) h->inputs.pop_front();  // a client that runs ahead loses the oldest
 }
 
 Unit* Sim::find_unit(uint32_t id) {
@@ -166,12 +210,40 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         if (it == buildings_.end() || it->second.kind != BuildingKind::ToothField) return CommandResult::Invalid;
         Building& field = it->second;
         if (field.owner != player_index) return CommandResult::NotAllowed;
+        if (field.build_left > 0) return CommandResult::Invalid;  // still being raised
         if (c.kind < UnitKind::Runner || c.kind > UnitKind::Brute) return CommandResult::Invalid;
         if (field.queue.size() >= kSowQueueMax) return CommandResult::QueueFull;
         const UnitStats& s = stats_of(c.kind);
         if (p.bronze < s.cost) return CommandResult::CannotAfford;
         p.bronze -= s.cost;
         field.queue.push_back(c.kind);
+        return CommandResult::Ok;
+    }
+
+    if (c.type == Command::Type::Build) {
+        if (!std::isfinite(c.target.x) || !std::isfinite(c.target.y) || !map_->walkable(c.target)) return CommandResult::Invalid;
+        size_t fields = 0;
+        bool near_own = false;
+        for (const auto& [id, b] : buildings_) {
+            if (b.kind != BuildingKind::ToothField || b.owner != player_index || b.hp <= 0) continue;
+            ++fields;
+            near_own |= distance(b.pos, c.target) <= kFieldReach;
+        }
+        for (const auto& [id, u] : units_) near_own |= u.owner == player_index && u.hp > 0 && distance(u.pos, c.target) <= kFieldReach;
+        if (fields >= kMaxFields || !near_own) return CommandResult::Invalid;
+        for (const auto& [id, b] : buildings_)
+            if (b.hp > 0 && distance(b.pos, c.target) < 2.0f * kToothFieldRadius + 1.0f) return CommandResult::Invalid;  // not on top of something
+        if (p.bronze < kFieldCost) return CommandResult::CannotAfford;
+        p.bronze -= kFieldCost;
+        Building b;
+        b.id = new_id();
+        b.kind = BuildingKind::ToothField;
+        b.faction = Faction::Thebes;
+        b.owner = player_index;
+        b.pos = c.target;
+        b.hp = kToothFieldHp;
+        b.build_left = kFieldBuildTime;
+        buildings_[b.id] = b;
         return CommandResult::Ok;
     }
 
@@ -209,6 +281,7 @@ void Sim::tick() {
     for (auto& [id, h] : heroes_) tick_hero(h, dt);
     tick_units(dt);
     tick_buildings(dt);
+    tick_mines(dt);
     tick_economy(dt);
     tick_match(dt);
 
@@ -221,6 +294,9 @@ void Sim::add_kleos(Faction f, int amount) { kleos_[size_t(f)] += amount; }
 void Sim::tick_hero(Hero& h, float dt) {
     h.hurt = std::max(0.0f, h.hurt - dt);
     if (!h.alive) {
+        // The player's inputs keep arriving; discard them but keep the sequence number current.
+        for (const HeroInput& in : h.inputs) h.applied_seq = in.seq, h.input = in;
+        h.inputs.clear();
         h.respawn_in -= dt;
         if (h.respawn_in <= 0) {
             h.alive = true;
@@ -233,34 +309,29 @@ void Sim::tick_hero(Hero& h, float dt) {
         return;
     }
 
+    // Movement: one queued input per tick (extra ones when a backlog has built up).
+    size_t steps = h.inputs.empty() ? 0 : 1;
+    if (h.inputs.size() > kDrainAbove && tick_count_ % kDrainEvery == 0) steps = 2;
+    bool bash = false;
+    for (size_t i = 0; i < steps && !h.inputs.empty(); ++i) {
+        h.input = h.inputs.front();
+        h.inputs.pop_front();
+        h.applied_seq = h.input.seq;
+        HeroBody body{h.pos, h.z, h.vz, h.dash_left, h.bash_cd};
+        const HeroStep r = hero_step(*map_, body, h.input, dt);
+        h.pos = body.pos, h.z = body.z, h.vz = body.vz, h.dash_left = body.dash_left, h.bash_cd = body.bash_cd;
+        h.vel = r.vel;
+        bash |= r.bash_started;
+    }
+    if (steps == 0) h.vel = {};  // nothing to apply: stand still, buttons stay held
     const HeroInput& in = h.input;
     h.yaw = yaw_to_radians(in.yaw);
     h.pitch = float(in.pitch) * (kPi / 2.0f / 32767.0f);
     h.javelin_cd = std::max(0.0f, h.javelin_cd - dt);
-    h.bash_cd = std::max(0.0f, h.bash_cd - dt);
     h.plant_cd = std::max(0.0f, h.plant_cd - dt);
 
-    const Vec2 forward = direction_of(h.yaw);
-    const Vec2 right{-forward.y, forward.x};
-    Vec2 wish = forward * (float(std::max<int>(in.move_y, -127)) / 127.0f) + right * (float(std::max<int>(in.move_x, -127)) / 127.0f);
-    if (length(wish) > 1.0f) wish = normalized(wish);
-    h.vel = wish * kHeroSpeed;
-    if (h.dash_left > 0) {
-        h.dash_left -= dt;
-        h.vel = forward * kBashSpeed;
-    }
-
-    const bool grounded = h.z <= 0.0f && h.vz <= 0.0f;
-    if (grounded && (in.buttons & kBtnJump)) h.vz = kJumpSpeed;
-    if (!grounded || h.vz > 0) {
-        h.vz -= kGravity * dt;
-        h.z += h.vz * dt;
-        if (h.z <= 0) h.z = 0, h.vz = 0;
-    }
-    h.pos = map_->move_and_slide(h.pos, h.vel * dt, kHeroRadius);
-
     if ((in.buttons & kBtnFire) && h.javelin_cd <= 0) fire_javelin(h);
-    if ((in.buttons & kBtnBash) && h.bash_cd <= 0) bash(h);
+    if (bash) bash_hit(h);
     const bool plant_down = (in.buttons & kBtnPlant) != 0;
     if (plant_down && !h.plant_was_down) plant_standard(h);
     h.plant_was_down = plant_down;
@@ -299,7 +370,7 @@ void Sim::fire_javelin(Hero& h) {
         Unit& u = units_[best.id];
         int dmg = kJavelinDamage;
         const float facing = dot(dir, direction_of(u.heading));
-        if (u.kind == UnitKind::Shieldwall && facing < -0.5f) dmg = std::max(1, dmg / 4);  // a shield stops it
+        if (u.kind == UnitKind::Shieldwall && facing < -0.5f) dmg = std::max(1, dmg * 2 / 5);  // a shield stops most of it
         if (u.kind == UnitKind::Brute && facing > 0.5f) dmg *= 3;                          // the back is soft
         damage_unit(u, dmg, h.owner);
     } else {
@@ -307,9 +378,7 @@ void Sim::fire_javelin(Hero& h) {
     }
 }
 
-void Sim::bash(Hero& h) {
-    h.bash_cd = kBashPeriod;
-    h.dash_left = kBashTime;
+void Sim::bash_hit(Hero& h) {
     const Vec2 dir = direction_of(h.yaw);
     for (auto& [id, u] : units_) {
         if (u.hp <= 0) continue;
@@ -548,6 +617,10 @@ void Sim::tick_buildings(float dt) {
             }
             continue;
         }
+        if (b.build_left > 0) {
+            b.build_left -= dt;
+            continue;
+        }
         if (b.queue.empty()) {
             b.sow_left = 0;
             continue;
@@ -573,12 +646,40 @@ void Sim::tick_buildings(float dt) {
     }
 }
 
-void Sim::tick_economy(float dt) {
+float Sim::bronze_income() const {
     float mines = 0;
     for (const auto& [id, n] : nodes_)
-        if (n.side == Faction::Thebes) mines += 1;
+        if (n.owner == Faction::Thebes) mines += 1;
+    return kBaseBronzePerSecond + kBronzePerMine * mines;
+}
+
+void Sim::tick_economy(float dt) {
+    const float income = bronze_income();
     for (Player& p : players_)
-        if (p.faction == Faction::Thebes) p.bronze += double((kBaseBronzePerSecond + kBronzePerMine * mines) * dt);
+        if (p.faction == Faction::Thebes) p.bronze += double(income * dt);
+}
+
+// A mine belongs to the Thebans while nobody has taken it. Theban units standing at a mine that is
+// nobody's, with no hero there, claim it; the hero standing alone at a Theban mine raids it (the
+// Thebans lose the income and Sparta earns Kleos). If both are there, nothing changes hands.
+void Sim::tick_mines(float dt) {
+    for (auto& [id, n] : nodes_) {
+        bool theban = false, hero = false;
+        for (const auto& [uid, u] : units_) theban |= u.hp > 0 && distance(u.pos, n.pos) <= kMineRadius;
+        for (const auto& [hid, h] : heroes_) hero |= h.alive && distance(h.pos, n.pos) <= kMineRadius;
+        const bool claiming = theban && !hero && n.owner != Faction::Thebes;
+        const bool raiding = hero && !theban && n.owner == Faction::Thebes;
+        if (!claiming && !raiding) {
+            n.capture = std::max(0.0f, n.capture - 0.5f * dt);
+            continue;
+        }
+        n.capture += dt;
+        if (n.capture < (claiming ? kMineClaimTime : kMineRaidTime)) continue;
+        n.capture = 0;
+        n.owner = claiming ? Faction::Thebes : Faction::None;
+        if (raiding) add_kleos(Faction::Sparta, kKleosMineRaid);
+        emit({Event::Type::MineChanged, n.id, uint32_t(n.owner), n.pos, {}, 0});
+    }
 }
 
 void Sim::tick_match(float dt) {

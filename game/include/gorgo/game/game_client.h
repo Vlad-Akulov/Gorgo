@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "gorgo/game/messages.h"
+#include "gorgo/game/predictor.h"
 #include "gorgo/net/client.h"
 
 namespace gorgo::game {
@@ -46,8 +47,17 @@ public:
     const std::optional<Welcome>& welcome() const { return welcome_; }
     std::optional<DenyReason> denied() const { return denied_; }
 
-    // Hero input: call every frame. Sends the newest input plus repeats of the last two.
+    // The map, for predicting the local hero. Without it the hero is shown where the
+    // server last said it was. Can be called any time; takes effect from the next snapshot.
+    void set_map(std::shared_ptr<const GameMap> map);
+
+    // Hero input: call whenever it changes, or every frame. It is the held input; the client
+    // samples it at the tick rate (60 Hz), stamps each sample with a sequence number, predicts
+    // the hero with it, and sends it (with the two before it, for loss).
     void set_input(HeroInput input);
+    // The locally predicted hero, once the first hero snapshot has arrived and a map is set.
+    std::optional<PredictedHero> predicted_hero() const;
+    const HeroPredictor* predictor() const { return predictor_.get(); }
     void send_command(const Command& c);
 
     const WorldView& world() const { return world_; }
@@ -61,6 +71,8 @@ private:
     void on_reliable(const std::vector<uint8_t>& m);
     void rebuild_world();
     void reset_for_new_connection();
+    void input_tick();
+    void reconcile_hero();
 
     GameClientConfig config_;
     net::Schema schema_;
@@ -72,6 +84,11 @@ private:
     std::optional<DenyReason> denied_;
     WorldView world_;
     std::deque<HeroInput> recent_inputs_;
+    HeroInput held_input_;
+    bool have_input_ = false;
+    double next_input_tick_ = 0, last_update_ = 0;
+    std::unique_ptr<HeroPredictor> predictor_;
+    std::shared_ptr<const GameMap> map_;
     uint32_t input_seq_ = 0;
     std::vector<Event> events_;
     std::vector<CommandResult> results_;

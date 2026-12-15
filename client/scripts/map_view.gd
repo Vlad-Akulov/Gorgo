@@ -19,10 +19,16 @@ var height := 0
 var terrain: PackedStringArray
 var legend := {}
 var features: Array = []
+## Multiplies the size of trees, foliage and rocks (the RTS camera wants them smaller).
+var vegetation_scale := 1.0
 var starts := {}
 var _corner_h: PackedFloat32Array  # (width+1)*(height+1)
 var _walkable: PackedByteArray     # per tile
 var _loaded := false
+## Draw the placed .glb models (godot_map/) instead of the built-in primitive trees, rocks and
+## feature stand-ins. Falls back to the primitives if the models or the loader are unavailable.
+## Terrain, water and every gameplay query (height_at, is_walkable, rays) are unchanged.
+var use_model_props := true
 
 func load_map(path: String) -> bool:
 	for c in get_children():
@@ -54,9 +60,10 @@ func load_map(path: String) -> bool:
 	_build_fields()
 	_build_terrain()
 	_build_water()
-	_build_trees()
-	_build_rocks()
-	_build_features()
+	if not (use_model_props and _build_model_props(path)):
+		_build_trees()
+		_build_rocks()
+		_build_features()
 	_loaded = true
 	return true
 
@@ -326,6 +333,73 @@ func _multimesh(mesh: Mesh, xforms: Array, nm: String) -> void:
 	mi.multimesh = mm
 	add_child(mi)
 
+<<<<<<< HEAD
+func _build_model_props(map_path: String) -> bool:
+	var assets := map_path.get_base_dir().path_join("../assets").simplify_path()
+	if not FileAccess.file_exists(assets.path_join("manifest.json")):
+		return false
+	var md := MapData.load_file(map_path)
+	if not md.ok():
+		return false
+	md.height_override = func(p: Vector2) -> float: return height_at(p.x, p.y)
+	var builder := PropsBuilder.new()
+	var props := builder.build(md, assets)
+	if builder.stats.get("props_placed", 0) == 0:
+		props.free()
+		return false
+	add_child(props)
+	return true
+
+=======
+## Spreads `xforms` over several model species (picked by hash), one MultiMesh per mesh of each.
+## Returns false, building nothing, if none of the species has a model.
+func vs_scaled(t: Transform3D) -> Transform3D:
+	return Transform3D(Basis.from_scale(Vector3.ONE * vegetation_scale), Vector3.ZERO)
+
+
+func _multimesh_species(species: Array, xforms: Array, nm: String) -> bool:
+	var avail: Array = []
+	for sp in species:
+		if not Models.meshes(sp).is_empty():
+			avail.append(sp)
+	if avail.is_empty():
+		return false
+	var buckets: Dictionary = {}
+	for i in xforms.size():
+		var sp: String = avail[int(_hash(i, 7, 5) * avail.size()) % avail.size()]
+		if not buckets.has(sp):
+			buckets[sp] = []
+		buckets[sp].append(xforms[i])
+	for sp in buckets:
+		var k := 0
+		for entry in Models.meshes(sp):
+			var local: Transform3D = entry["xform"]
+			var list: Array = []
+			for t in buckets[sp]:
+				list.append((t as Transform3D) * vs_scaled(t as Transform3D) * local)
+			_multimesh(entry["mesh"], list, "%s_%s_%d" % [nm, sp, k])
+			k += 1
+	return true
+
+
+## Small ground cover scattered on grass and forest floors.
+func _build_foliage() -> void:
+	var xf: Array = []
+	for ty in height:
+		for tx in width:
+			var k := _kind(tx, ty)
+			if k != "grass" and k != "forest":
+				continue
+			if _hash(tx, ty, 111) >= (0.5 if k == "forest" else 0.12):
+				continue
+			var x := (tx + 0.1 + 0.8 * _hash(tx, ty, 112)) * tile_size
+			var z := (ty + 0.1 + 0.8 * _hash(tx, ty, 113)) * tile_size
+			var s := 0.8 + 0.5 * _hash(tx, ty, 114)
+			xf.append(Transform3D(Basis().rotated(Vector3.UP, _hash(tx, ty, 115) * TAU).scaled(Vector3(s, s, s)), Vector3(x, height_at(x, z), z)))
+	_multimesh_species(["shrub_bush_low", "shrub_lentisk", "grass_clump_a", "grass_clump_b", "shrub_thyme_mound"], xf, "Foliage")
+
+
+>>>>>>> origin/main
 func _build_trees() -> void:
 	var xf: Array = []
 	for ty in height:
@@ -342,7 +416,9 @@ func _build_trees() -> void:
 				var s := 0.8 + 0.7 * _hash(tx, ty, 51 + i)
 				var b := Basis().rotated(Vector3.UP, _hash(tx, ty, 61 + i) * TAU).scaled(Vector3(s, s * (0.9 + 0.4 * _hash(tx, ty, 71 + i)), s))
 				xf.append(Transform3D(b, Vector3(x, height_at(x, z) - 0.05, z)))
-	_multimesh(_make_tree_mesh(), xf, "Trees")
+	if not _multimesh_species(["pine_stone", "pine_aleppo", "olive_tree", "cypress_tall", "pine_young"], xf, "Trees"):
+		_multimesh(_make_tree_mesh(), xf, "Trees")
+	_build_foliage()
 
 func _build_rocks() -> void:
 	var xf: Array = []
@@ -369,7 +445,8 @@ func _build_rocks() -> void:
 	rock.radial_segments = 5
 	rock.rings = 3
 	rock.material = _flat_mat(Color("8d8678"))
-	_multimesh(rock, xf, "Rocks")
+	if not _multimesh_species(["boulder_medium_a", "boulder_medium_b", "rock_medium", "rock_large", "boulder_mossy"], xf, "Rocks"):
+		_multimesh(rock, xf, "Rocks")
 
 func _build_features() -> void:
 	var root := Node3D.new()
@@ -384,6 +461,11 @@ func _build_features() -> void:
 		var x := (float(f.get("x", 0)) + 0.5) * tile_size
 		var z := (float(f.get("y", 0)) + 0.5) * tile_size
 		var y := height_at(x, z)
+		if t == "bronze_mine" and Models.has("bronze_mine"):
+			var mine := Models.instance("bronze_mine")
+			mine.position = Vector3(x, y, z)
+			root.add_child(mine)
+			continue
 		if t == "bronze_mine":
 			var base := MeshInstance3D.new()
 			var cyl := CylinderMesh.new()

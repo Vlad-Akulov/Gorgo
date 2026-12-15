@@ -48,6 +48,7 @@ void GameServer::reset_match() {
     over_since_ = empty_since_ = -1;
     tick_clock_ = -1;
     ++matches_started_;
+    match_seed_ = uint32_t((uint64_t(config_.base_seed) * 2654435761u + matches_started_ * 40503u) & 0xFFFFFFFFu);
 }
 
 void GameServer::update(double now) {
@@ -124,6 +125,7 @@ void GameServer::on_join(uint16_t client, const Join& j) {
         w.tick_hz = uint16_t(config_.sim.tick_hz);
         w.kleos_goal = uint16_t(config_.sim.kleos_goal);
         w.match_seconds = uint16_t(config_.sim.match_seconds);
+        w.seed = match_seed_;
         w.map = config_.map_name;
         server_.send(client, kChannelReliable, encode(w));
         server_.set_send_rate(client, j.faction == Faction::Sparta ? 60.0 : 30.0);
@@ -229,10 +231,14 @@ void GameServer::publish() {
         s.hp = uint16_t(std::max(0, h.hp));
         s.rage = uint8_t(std::clamp(h.rage, 0, 255));
         s.flags = (h.hurt > 0 ? kFlagHurt : 0) | (h.alive ? 0 : kFlagDead) | (h.z > 0.05f ? kFlagAirborne : 0) | (length(h.vel) > 0.5f ? kFlagMoving : 0);
-        s.cooldown = uint8_t(std::clamp(int(h.javelin_cd / 0.55f * 255.0f), 0, 255));
+        s.cooldown = uint8_t(std::clamp(int(h.javelin_cd / kJavelinPeriod * 255.0f), 0, 255));
         s.owner = h.owner;
         s.vx_cms = int16_t(std::clamp(to_cm(h.vel.x), -32000, 32000));
         s.vy_cms = int16_t(std::clamp(to_cm(h.vel.y), -32000, 32000));
+        s.input_seq = uint16_t(h.applied_seq & 0xFFFF);
+        s.vz_cms = int16_t(std::clamp(to_cm(h.vz), -32000, 32000));
+        s.dash_ms = uint8_t(std::clamp(int(std::lround(std::max(0.0f, h.dash_left) * 1000.0f)), 0, 255));
+        s.bash_cd_cs = uint8_t(std::clamp(int(std::lround(std::max(0.0f, h.bash_cd) * 100.0f)), 0, 255));
         s.pack(out);
         upsert(id, kTypeHero, buf, kHeroStateSize, h.pos, h.owner, Faction::Sparta);
     }
@@ -247,6 +253,10 @@ void GameServer::publish() {
             s.progress = uint8_t(std::clamp(int((1.0f - std::max(0.0f, b.sow_left) / total) * 100.0f), 0, 100));
         }
         s.flags = b.hurt > 0 ? kFlagHurt : 0;
+        if (b.build_left > 0) {
+            s.flags |= kFlagBuilding;
+            s.progress = uint8_t(std::clamp(int((1.0f - b.build_left / 10.0f) * 100.0f), 0, 100));
+        }
         s.owner = b.owner;
         s.queued = uint8_t(std::min<size_t>(b.queue.size(), 255));
         s.pack(out);
@@ -255,6 +265,8 @@ void GameServer::publish() {
     for (const auto& [id, n] : sim_->nodes()) {
         NodeState s;
         s.x_cm = to_cm(n.pos.x), s.y_cm = to_cm(n.pos.y);
+        s.owner = uint8_t(n.owner);
+        s.progress = uint8_t(std::clamp(int(n.capture / (n.owner == Faction::Thebes ? 4.0f : 6.0f) * 100.0f), 0, 100));
         s.pack(out);
         upsert(id, kTypeNode, buf, kNodeStateSize, n.pos, 0, Faction::None);
     }
@@ -266,6 +278,10 @@ void GameServer::publish() {
         s.faction = uint8_t(p->faction);
         s.seat = i;
         s.standards = uint8_t(p->standards);
+        if (p->faction == Faction::Thebes) {  // Bronze income per second, tenths, in reserved[0..1] (little endian)
+            const int tenths = int(std::lround(sim_->bronze_income() * 10.0f));
+            s.reserved[0] = uint8_t(tenths & 0xFF), s.reserved[1] = uint8_t((tenths >> 8) & 0xFF);
+        }
         if (p->faction == Faction::Sparta) {
             auto h = sim_->heroes().find(p->hero);
             if (h != sim_->heroes().end()) {

@@ -8,20 +8,29 @@ signal welcome_received(w: Dictionary)
 signal status_changed(s: Dictionary)
 signal command_result(r: Dictionary)
 
-const BRIDGE_PORT := 7101  # we send here
-const LISTEN_PORT := 7102  # the bridge sends here
+const BRIDGE_PORT := 7101  # we send here (override: --bridge-port=N)
+const LISTEN_PORT := 7102  # the bridge sends here (override: --listen-port=N)
 
 const FACTION_SPARTA := 1
 const FACTION_THEBES := 2
 
-var world: Dictionary = {}
+const InterpScript := preload("res://scripts/interp.gd")
+
+var world: Dictionary = {}          # the newest world message, as received
+## The world to draw: remote entities interpolated between snapshots a little in the past (see
+## scripts/interp.gd). Same shape as `world`. Views should read this, not `world`, for positions.
+var render_world: Dictionary = {}
 var me_faction: int = 0
 var me_player: int = -1
 var map_name: String = "proto0"
 var status: Dictionary = {"connected": false}
 var fake: bool = false
 var tick_hz: int = 60
+var match_seed: int = 0  # from the welcome; monster routes and other cosmetic detail derive from it
 
+var interp = InterpScript.new()
+var show_debug := false
+var _debug_label: Label
 var _udp := PacketPeerUDP.new()
 var _listening := false
 var _fake_state := FakeWorld.new()
@@ -33,10 +42,13 @@ func start_real(faction: int = FACTION_SPARTA, bridge_host: String = "127.0.0.1"
 	fake = false
 	me_faction = faction
 	if not _listening:
-		var err := _udp.bind(LISTEN_PORT, "127.0.0.1")
+		var args: Dictionary = get_meta("args", {})
+		var listen_port := int(args.get("listen-port", LISTEN_PORT))
+		var bridge_port := int(args.get("bridge-port", BRIDGE_PORT))
+		var err := _udp.bind(listen_port, "127.0.0.1")
 		if err != OK:
-			push_warning("Net: cannot listen on %d (%s); is another client running?" % [LISTEN_PORT, error_string(err)])
-		_udp.set_dest_address(bridge_host, BRIDGE_PORT)
+			push_warning("Net: cannot listen on %d (%s); is another client running?" % [listen_port, error_string(err)])
+		_udp.set_dest_address(bridge_host, bridge_port)
 		_listening = true
 	# The bridge is started with its own --faction and tells us in the welcome what we are.
 	_send({"t": "hello", "faction": faction})  # ignored by the bridge; harmless
@@ -77,7 +89,7 @@ func send_command(cmd: Dictionary) -> void:
 		_send(m)
 
 
-## The hero of the local player as an Array (see README), or an empty array.
+## The hero of the local player as an Array (see README), or an empty array. Authoritative, newest.
 func my_hero() -> Array:
 	var heroes: Array = world.get("heroes", [])
 	for h in heroes:
@@ -86,17 +98,66 @@ func my_hero() -> Array:
 	return []
 
 
+## The local player's own hero for the camera: never delayed. Uses the bridge's predicted state when
+## the world message has a "local" object ({x, y, z, seq, corr, alive}, metres; docs/bridge.md),
+## otherwise the newest authoritative hero. Look direction is not predicted: aim with the mouse.
+func local_hero() -> Array:
+	var h := my_hero()
+	if h.is_empty():
+		return h
+	var p: Variant = world.get("local", null)
+	if typeof(p) == TYPE_DICTIONARY and bool(p.get("alive", true)):
+		h = h.duplicate()
+		var keys := {"x": 1, "y": 2, "z": 3}
+		for k in keys:
+			if p.has(k):
+				h[keys[k]] = float(p[k])
+	return h
+
+
 func _send(m: Dictionary) -> void:
 	if _listening:
 		_udp.put_packet(JSON.stringify(m).to_utf8_buffer())
 
 
+func _ready() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	_debug_label = Label.new()
+	_debug_label.position = Vector2(8, 80)
+	_debug_label.add_theme_font_size_override("font_size", 14)
+	_debug_label.add_theme_color_override("font_color", Color(0.8, 1, 0.8))
+	_debug_label.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	_debug_label.add_theme_constant_override("outline_size", 4)
+	_debug_label.visible = false
+	layer.add_child(_debug_label)
+	add_child(layer)
+	if "--netdebug" in OS.get_cmdline_user_args():
+		show_debug = true
+		_debug_label.visible = true
+
+
+## Seconds on a steady local clock (used to timestamp snapshots).
+static func clock() -> float:
+	return float(Time.get_ticks_usec()) / 1000000.0
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F3:
+		show_debug = not show_debug
+		_debug_label.visible = show_debug
+
+
 func _process(delta: float) -> void:
+	if show_debug:
+		_debug_label.text = "net  interp delay %3.0f ms   snapshots %4.1f /s   jitter %4.1f ms   buffer %d" % [
+			interp.current_delay() * 1000.0, interp.rate(), interp.jitter * 1000.0, interp.depth()]
 	if fake:
 		var out := _fake_state.step(delta)
 		for ev in out.events:
 			event_received.emit(ev)
 		world = out.world
+		render_world = world   # the fake world is already smooth (it runs every frame)
 		world_updated.emit()
 		return
 	if not _listening:
@@ -107,13 +168,17 @@ func _process(delta: float) -> void:
 		if typeof(parsed) != TYPE_DICTIONARY:
 			continue
 		_handle(parsed)
+	if not interp.snaps.is_empty():
+		render_world = interp.compute(clock())
+		world_updated.emit()   # every frame: views redraw from render_world
 
 
 func _handle(m: Dictionary) -> void:
 	match str(m.get("t", "")):
 		"world":
 			world = m
-			world_updated.emit()
+			interp.tick_hz = float(tick_hz)
+			interp.push(m, clock())
 		"events":
 			for ev in m.get("list", []):
 				event_received.emit(ev)
@@ -122,9 +187,13 @@ func _handle(m: Dictionary) -> void:
 			me_faction = _faction_of(m.get("faction", 0))
 			map_name = str(m.get("map", map_name))
 			tick_hz = int(m.get("tick_hz", 60))
+			match_seed = int(m.get("seed", 0))
+			interp.tick_hz = float(tick_hz)  # (the bridge repeats the welcome every second: do not clear here)
 			welcome_received.emit(m)
 		"status":
 			status = m
+			if not bool(m.get("connected", false)):
+				interp.clear()  # the server restarted the match or we lost it: old snapshots are of another world
 			status_changed.emit(m)
 		"cmd_result":
 			command_result.emit(m)
@@ -167,6 +236,8 @@ class FakeWorld:
 
 	var thebes_start := Vector2(130, 26)
 	var mines: Array = []
+	var bronze := 400.0
+	var extra_fields: Array = []  # {id, pos, built}: fields raised with the Build command
 
 	func setup(path: String, f: int, map: String) -> void:
 		faction = f
@@ -194,7 +265,7 @@ class FakeWorld:
 		units.clear()
 		for i in 9:
 			var kind := 1 if i < 5 else (2 if i < 8 else 3)
-			units.append({"id": 10 + i, "pos": hero.lerp(thebes_start, 0.35) + Vector2((i % 3) * 3.0 - 3.0, (i / 3) * 3.0), "hp": [30, 150, 300][kind - 1], "kind": kind, "phase": i * 0.7})
+			units.append({"id": 10 + i, "pos": hero.lerp(thebes_start, 0.35) + Vector2((i % 3) * 3.0 - 3.0, (i / 3) * 3.0), "hp": [40, 200, 400][kind - 1], "kind": kind, "phase": i * 0.7})
 
 	func on_input(m: Dictionary) -> void:
 		mx = int(m["mx"])
@@ -203,8 +274,12 @@ class FakeWorld:
 		pitch = float(int(m["pitch"])) / 32767.0 * (PI / 2.0)
 		buttons = int(m["b"])
 
-	func on_command(_m: Dictionary) -> void:
-		pass
+	func on_command(m: Dictionary) -> void:
+		# the fake world understands Build only, so the placement UI can be shown offline
+		if str(m.get("type", "")) == "build" and bronze >= 90.0 and extra_fields.size() < 2:
+			bronze -= 90.0
+			extra_fields.append({"id": next_id, "pos": Vector2(float(m["x"]), float(m["y"])), "built": 0.0})
+			next_id += 1
 
 	func step(dt: float) -> Dictionary:
 		t += dt
@@ -248,7 +323,7 @@ class FakeWorld:
 				if units[hit].hp <= 0:
 					events.append({"type": 2, "a": units[hit].id, "b": 0, "x": units[hit].pos.x, "y": units[hit].pos.y, "dx": 0, "dy": 0, "value": units[hit].kind})
 					kleos_s += 1 if units[hit].kind == 1 else 2
-					units[hit].hp = [30, 150, 300][units[hit].kind - 1]
+					units[hit].hp = [40, 200, 400][units[hit].kind - 1]
 					units[hit].pos = hero.lerp(thebes_start, 0.5) + Vector2(randf() * 20.0 - 10.0, 0)
 		if (buttons & 8) and not (prev_buttons & 8) and standards.size() < 2:
 			var id := next_id
@@ -269,13 +344,20 @@ class FakeWorld:
 		]
 		for s in standards:
 			bs.append([s.id, s.pos.x, s.pos.y, 400, 1, 1, 0, 0, 0, 0])
+		for f in extra_fields:
+			f.built = minf(100.0, f.built + dt * 10.0)  # 10 s to raise
+			bs.append([f.id, f.pos.x, f.pos.y, 500, 2, 2, int(f.built), 0x20 if f.built < 100.0 else 0, 1, 0])
+		bronze += dt * 9.0
 		var nodes: Array = []
 		for i in mines.size():
-			nodes.append([4 + i, mines[i].x, mines[i].y])
+			# [id, x, y, owner, progress]: the first two are Theban, the next is being claimed, the rest are nobody's
+			var owner := 2 if i < 2 else 0
+			var prog := int(fposmod(t * 12.0, 100.0)) if i == 2 else 0
+			nodes.append([4 + i, mines[i].x, mines[i].y, owner, prog])
 		var h := [1, hero.x, hero.y, z, yaw, pitch, 100, 4 if (mx != 0 or my != 0) else 0, int(cooldown / 0.55 * 255.0), 0, 0, 0]
 		var w := {
 			"t": "world", "tick": tick,
-			"me": {"bronze": 0, "kleos": kleos_s, "faction": faction, "seat": 0, "hero_alive": 1, "respawn_ds": 0, "standards": standards.size()},
+			"me": {"bronze": int(bronze), "income": 9.0, "kleos": kleos_s, "faction": faction, "seat": 0, "hero_alive": 1, "respawn_ds": 0, "standards": standards.size()},
 			"match": {"sparta": kleos_s, "thebes": kleos_t, "left": maxi(0, 600 - int(t)), "phase": 1, "winner": 0, "goal": 150},
 			"units": us, "heroes": [h], "buildings": bs,
 			"nodes": nodes,

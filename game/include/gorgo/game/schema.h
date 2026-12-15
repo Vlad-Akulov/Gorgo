@@ -34,9 +34,9 @@ enum class UnitKind : uint8_t { Runner = 1, Shieldwall = 2, Brute = 3 };
 enum class BuildingKind : uint8_t { Standard = 1, ToothField = 2 };
 
 inline constexpr size_t kUnitStateSize = 16;
-inline constexpr size_t kHeroStateSize = 24;
+inline constexpr size_t kHeroStateSize = 32;
 inline constexpr size_t kBuildingStateSize = 16;
-inline constexpr size_t kNodeStateSize = 8;
+inline constexpr size_t kNodeStateSize = 12;
 inline constexpr size_t kPlayerStateSize = 16;
 inline constexpr size_t kMatchStateSize = 16;
 
@@ -46,6 +46,7 @@ inline constexpr uint8_t kFlagAttacking = 0x02; // mid attack
 inline constexpr uint8_t kFlagMoving = 0x04;
 inline constexpr uint8_t kFlagDead = 0x08;      // hero waiting to respawn
 inline constexpr uint8_t kFlagAirborne = 0x10;  // hero off the ground
+inline constexpr uint8_t kFlagBuilding = 0x20;  // tooth field still being raised (progress = percent built)
 
 struct UnitState {
     int32_t x_cm = 0, y_cm = 0;
@@ -71,6 +72,14 @@ struct HeroState {
     uint8_t cooldown = 0;  // javelin cooldown, 0 (ready) to 255 (just fired)
     uint8_t owner = 0;
     int16_t vx_cms = 0, vy_cms = 0;
+    // For the owner's client-side prediction (see game_client.h): the input the
+    // server last applied to this hero, and the movement state that is not
+    // visible in the fields above.
+    uint16_t input_seq = 0;  // low 16 bits of HeroInput::seq of the last input applied
+    int16_t vz_cms = 0;      // vertical speed, cm/s
+    uint8_t dash_ms = 0;     // time left in a bash dash, milliseconds
+    uint8_t bash_cd_cs = 0;  // bash cooldown left, centiseconds (0..180)
+    uint8_t reserved[2] = {};
     void pack(std::span<uint8_t> out) const;
     static std::optional<HeroState> unpack(std::span<const uint8_t> in);
 };
@@ -90,6 +99,9 @@ struct BuildingState {
 
 struct NodeState {
     int32_t x_cm = 0, y_cm = 0;
+    uint8_t owner = 0;     // a Faction value: who is harvesting it (0 = nobody)
+    uint8_t progress = 0;  // percent toward the next change of owner
+    uint8_t reserved[2] = {};
     void pack(std::span<uint8_t> out) const;
     static std::optional<NodeState> unpack(std::span<const uint8_t> in);
 };

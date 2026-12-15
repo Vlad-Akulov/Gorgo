@@ -92,7 +92,7 @@ std::optional<Command> decode_command(std::span<const uint8_t> m) {
     if (r.u8() != uint8_t(UpMessage::Command)) return std::nullopt;
     Command c;
     const uint8_t type = r.u8(), kind = r.u8();
-    if (type < 1 || type > 4) return std::nullopt;
+    if (type < 1 || type > 5) return std::nullopt;
     c.type = Command::Type(type);
     c.kind = UnitKind(kind);
     c.building = r.u32();
@@ -146,6 +146,7 @@ std::vector<uint8_t> encode(const Welcome& m) {
     o.w.u16(m.tick_hz);
     o.w.u16(m.kleos_goal);
     o.w.u16(m.match_seconds);
+    o.w.u32(m.seed);
     put_string(o.w, m.map, 64);
     return o.done();
 }
@@ -159,6 +160,7 @@ std::optional<Welcome> decode_welcome(std::span<const uint8_t> m) {
     w.tick_hz = r.u16();
     w.kleos_goal = r.u16();
     w.match_seconds = r.u16();
+    w.seed = r.u32();
     auto map = get_string(r, 64);
     if (!map || !r.at_end()) return std::nullopt;
     w.map = *map;
@@ -210,7 +212,7 @@ std::optional<std::vector<Event>> decode_events(std::span<const uint8_t> m) {
     std::vector<Event> out(n);
     for (Event& e : out) {
         const uint8_t t = r.u8();
-        if (t > uint8_t(Event::Type::MatchOver)) return std::nullopt;
+        if (t > uint8_t(Event::Type::MineChanged)) return std::nullopt;
         e.type = Event::Type(t);
         e.a = r.u32();
         e.b = r.u8();
