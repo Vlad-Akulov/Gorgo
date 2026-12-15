@@ -11,6 +11,7 @@
 #include <thread>
 
 #include "bridge_json.h"
+#include "bridge_pocket.h"
 #include "gorgo/net/udp_socket.h"
 
 using namespace gorgo;
@@ -80,6 +81,7 @@ int main(int argc, char** argv) {
     double last_input_sent = 0, last_world = 0, last_status = -10;
     uint32_t last_tick = ~0u;
     std::optional<DenyReason> last_denied;
+    std::optional<PocketArenaMsg> last_arena;
     std::vector<uint8_t> buf(2048);
 
     std::fprintf(stderr, "bridge: server %s as %s; Godot -> 127.0.0.1:%d, bridge listens on 127.0.0.1:%d\n", server.c_str(), to_string(faction), godot_port, listen_port);
@@ -107,6 +109,8 @@ int main(int argc, char** argv) {
                 }
             } else if (*t->as_string() == "cmd") {
                 if (auto c = bridge::parse_command(*j)) client.send_command(*c);
+            } else if (*t->as_string() == "pocket_orders") {
+                if (auto o = bridge::parse_pocket_orders(*j)) client.send_pocket_orders(*o);
             }
         }
         // Keep the hero moving if Godot is quiet (a stall must not drop the input stream).
@@ -141,6 +145,7 @@ int main(int argc, char** argv) {
             was_connected = connected;
             last_denied = client.denied();
             last_status = now;
+            if (client.pocket_arena()) send_text(bridge::pocket_arena_json(*client.pocket_arena()));  // likewise
             sent_welcome = false;  // repeat the welcome with each status, so a Godot started later still gets it
         }
         const auto local = client.predicted_hero();
@@ -151,6 +156,11 @@ int main(int argc, char** argv) {
             last_pred_seq = pred_seq;
             last_world = now;
         }
+        if (connected && client.pocket_arena() && client.pocket_arena() != last_arena) {
+            last_arena = client.pocket_arena();
+            send_text(bridge::pocket_arena_json(*last_arena));
+        }
+        for (const PocketStateMsg& st : client.take_pocket_states()) send_text(bridge::pocket_state_json(st));
         if (auto ev = client.take_events(); !ev.empty()) send_text(bridge::events_json(ev));
         for (CommandResult r : client.take_command_results()) send_text(bridge::cmd_result_json(r));
 

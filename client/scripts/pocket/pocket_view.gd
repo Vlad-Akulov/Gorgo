@@ -31,11 +31,30 @@ func _ready() -> void:
 	custom_minimum_size = Vector2(1280, 720)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	if feed == null:
-		feed = PocketFeed.fake()
+		var net := get_node_or_null("/root/Net")
+		if net != null and net.has_meta("pocket_real") and net.get_meta("pocket_real"):
+			feed = PocketFeed.real(net)
+		else:
+			feed = PocketFeed.fake()
 	set_process(true)
 
+var _framed := false
+
 func _process(_delta: float) -> void:
+	if not _framed and not _snap().get("waiting", false):
+		_framed = true
+		_frame_units()
 	queue_redraw()
+
+## Shows the units and the objective: the window is smaller than the 64 x 64 pocket.
+func _frame_units() -> void:
+	var lo: Vector2i = _snap()["objective"]
+	var hi := lo
+	for u in _snap()["units"]:
+		lo = Vector2i(mini(lo.x, u["cell"].x), mini(lo.y, u["cell"].y))
+		hi = Vector2i(maxi(hi.x, u["cell"].x), maxi(hi.y, u["cell"].y))
+	var mid := (lo + hi) / 2
+	view_origin = Vector2i(clampi(mid.x - VIEW / 2, 0, PocketModel.GRID - VIEW), clampi(mid.y - VIEW / 2, 0, PocketModel.GRID - VIEW))
 
 # ---- helpers -----------------------------------------------------------------------------------
 
@@ -85,11 +104,35 @@ func intruder_at(c: Vector2i) -> Dictionary:
 func _gui_input(ev: InputEvent) -> void:
 	if ev is InputEventMouseMotion:
 		hover = cell_at((ev as InputEventMouseMotion).position)
-	elif ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
-		var c := cell_at((ev as InputEventMouseButton).position)
-		for u in _snap()["units"]:
-			if u["alive"] and u["cell"] == c:
-				selected = u["id"]
+	elif ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed:
+		var mb := ev as InputEventMouseButton
+		var c := cell_at(mb.position)
+		if mb.button_index == MOUSE_BUTTON_RIGHT:
+			var su := selected_unit()
+			if not su.is_empty():
+				feed.clear_orders(su["id"])
+		elif mb.button_index == MOUSE_BUTTON_LEFT:
+			for u in _snap()["units"]:
+				if u["alive"] and u["cell"] == c:
+					selected = u["id"]
+					return
+			_give_order(c)
+
+## Adds an order for the selected unit at the clicked cell. Only the real feed sends it to the server.
+func _give_order(c: Vector2i) -> void:
+	var u := selected_unit()
+	if u.is_empty() or not u["alive"] or not _model().in_grid(c):
+		return
+	match mode:
+		"move":
+			if _model().walkable(c):
+				feed.add_order(u["id"], {"k": "move", "x": c.x, "y": c.y})
+		"attack":
+			var e := intruder_at(c)
+			if not e.is_empty():
+				feed.add_order(u["id"], {"k": "attack", "id": e["id"]})
+		"overwatch":
+			feed.add_order(u["id"], {"k": "overwatch"})
 
 func _unhandled_key_input(ev: InputEvent) -> void:
 	var k := ev as InputEventKey
@@ -136,11 +179,38 @@ func _draw() -> void:
 	_draw_grid()
 	_draw_objective()
 	_draw_intruders(font)
+	_draw_queued_orders(font)
 	_draw_units(font)
 	_draw_attack_preview(m, font)
 	_draw_roster(font)
 	_draw_clock(font)
 	_draw_help(font)
+
+## What has been ordered this round, per unit: a line through the move cells, a red line to an attack
+## target, an amber ring for overwatch. Orders run at the next Argo turn.
+func _draw_queued_orders(font: Font) -> void:
+	if _snap().get("waiting", false):
+		_tag(font, Vector2(size.x * 0.5 - 150, size.y * 0.5), "waiting for the server's pocket (--pocket-demo)", Color.WHITE, 18)
+		return
+	for u in _snap()["units"]:
+		if not u["alive"]:
+			continue
+		var at: Vector2i = u["cell"]
+		var pts := PackedVector2Array([cell_centre(at)])
+		for o in feed.queue_of(u["id"]):
+			match o["k"]:
+				"move":
+					at = Vector2i(int(o["x"]), int(o["y"]))
+					pts.append(cell_centre(at))
+					draw_circle(cell_centre(at), 3.0, Color("7fb6ff"))
+				"attack":
+					for e in _snap()["intruders"]:
+						if e["id"] == int(o["id"]):
+							draw_line(cell_centre(at), cell_centre(e["cell"]), Color(FOE, 0.8), 1.5)
+				"overwatch":
+					draw_arc(cell_centre(at), CELL * 0.6, 0, TAU, 20, Color("ffa726"), 2.0)
+		if pts.size() > 1:
+			draw_polyline(pts, Color(0.5, 0.71, 1.0, 0.7), 1.5)
 
 func _draw_ground(m: PocketModel) -> void:
 	for y in range(view_origin.y, view_origin.y + VIEW):
