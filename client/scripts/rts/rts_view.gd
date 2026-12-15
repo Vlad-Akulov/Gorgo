@@ -56,6 +56,7 @@ var build_valid := false
 var _build_ghost: Node3D
 var _build_pos := Vector2.ZERO
 var _mouse := Vector2.ZERO    # last pointer position seen in input events (also works for synthetic input)
+var gods_panel   # set when we are the Gods seat
 var _build_pending := false   # the last command sent was a Build (to explain a refusal)
 
 func _ready() -> void:
@@ -101,8 +102,13 @@ func setup(p_map_name: String = "") -> void:
 
 	help_overlay = HelpOverlay.make(Net.FACTION_THEBES)
 	add_child(help_overlay)
+	if net and int(net.me_faction) == Net.FACTION_GODS:
+		gods_panel = load("res://scripts/rts/gods_panel.gd").new()
+		gods_panel.view = self
+		add_child(gods_panel)
+		hud.bottom_panel.visible = false
 	var _oa: Dictionary = Net.get_meta("args") if Net.has_meta("args") else {}
-	if not _oa.has("nointro"):
+	if not _oa.has("nointro") and gods_panel == null:
 		intro_banner = IntroBanner.make("You command Thebes. Win by earning Kleos.", [
 			"Drag a box to select units, right click to move them. Send some to every bronze mine.",
 			"Press B to build a tooth field, then 4 to sow Workers (they mine Bronze at your mines) and 1 / 2 / 3 for Runners, Shieldwalls and Brutes.",
@@ -275,6 +281,9 @@ func vision_circles() -> PackedVector4Array:
 	return circles
 
 func _update_fog() -> void:
+	if gods_panel != null:
+		fog_mat.set_shader_parameter("count", 0)  # the Gods see the whole map
+		return
 	var circles := vision_circles()
 	if circles.size() > 96:
 		circles.resize(96)
@@ -809,6 +818,9 @@ func _on_event(ev) -> void:
 		var owner := int(ev.get("b", 0))
 		hud.toast("A bronze mine was claimed by Thebes" if owner == 2 else "A bronze mine was stripped by the Spartan")
 		_burst(p, OWN_COLOR if owner == 2 else ENEMY_COLOR, 3.0)
+	elif t == "god_power":
+		_burst(p, Color(0.95, 0.85, 0.4), 6.0)
+		hud.toast("The gods act")
 	elif t.contains("fire"):
 		_javelin(p, ev)
 	elif t.contains("hit"):
@@ -1043,6 +1055,10 @@ func _click_select(screen: Vector2, additive: bool) -> void:
 
 func _unhandled_input(ev: InputEvent) -> void:
 	if cam == null:
+		return
+	if gods_panel != null and ev is InputEventKey and ev.pressed and not ev.echo and gods_panel.key(ev.keycode):
+		return
+	if gods_panel != null and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and gods_panel.consume_click(ev.position):
 		return
 	if ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode == KEY_ESCAPE:
 		# Esc: close help, else cancel what is active, else open help

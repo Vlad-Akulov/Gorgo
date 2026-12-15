@@ -38,6 +38,7 @@ struct GameServerConfig {
     double result_screen_seconds = 10.0;  // how long a finished match stays up before the next one
     double join_timeout = 5.0;            // a connection that does not say who it is gets dropped
     bool bots_fill_seats = true;
+    bool gods_bot = true;            // an unseated Gods seat casts powers by itself (off for tests that need an undisturbed hero)
     uint32_t base_seed = 1;  // match n gets a seed derived from this and n
     float spartan_view_m = 120.0f;
     float theban_view_m = 45.0f;
@@ -147,6 +148,7 @@ private:
     std::shared_ptr<MazeHost> maze_;
     uint32_t maze_entity_ = 0;
     uint32_t match_seed_ = 0;
+    uint32_t god_fx_id_ = 0;         // the Gods' lingering-effects entity
     uint32_t monster_first_id_ = 0;  // entity id of monster 0 (consecutive after it)
 };
 

@@ -117,6 +117,7 @@ TEST(predictor_stays_with_the_server_over_a_bad_link) {
     MemoryTransport server_mem(net, server_addr);
     LinkConditioner server_link(server_mem, bad, 11);
     GameServerConfig cfg;
+    cfg.gods_bot = false;  // a power such as Lame foot would change the hero's speed mid-test
     GameServer server(server_link, arena(), cfg);
     MemoryTransport client_mem(net, Address::ipv4(10, 0, 1, 1, 9000));
     LinkConditioner client_link(client_mem, bad, 12);

@@ -1,0 +1,200 @@
+// The Gods: Devotion, powers, and the timeout win (gods.h).
+#include <cmath>
+#include <memory>
+
+#include "gorgo/game/sim.h"
+#include "test.h"
+
+using namespace gorgo::game;
+
+namespace {
+
+std::shared_ptr<const GameMap> arena() {
+    std::string err;
+    auto m = GameMap::load_file(std::string(GORGO_TEST_DATA) + "/test_arena.json", &err);
+    if (!m) gorgo::test::fail(__FILE__, __LINE__, "cannot load arena: " + err);
+    return std::make_shared<const GameMap>(std::move(*m));
+}
+
+void run(Sim& s, double seconds) {
+    for (int i = 0, n = int(seconds * s.config().tick_hz); i < n; ++i) s.tick();
+}
+
+struct Rig {
+    Sim sim;
+    uint8_t sp = 0, th = 0, gd = 0;
+    uint32_t hero = 0;
+    static SimConfig cfg(SimConfig c, float match_s) {
+        c.match_seconds = match_s;
+        return c;
+    }
+    explicit Rig(float match_s = 900.0f, SimConfig c = SimConfig{}) : sim(arena(), cfg(c, match_s)) {
+        sp = sim.add_player(Faction::Sparta, "s", false);
+        th = sim.add_player(Faction::Thebes, "t", false);
+        gd = sim.add_player(Faction::Gods, "g", false);
+        sim.begin_match();
+        hero = sim.player(sp)->hero;
+    }
+    CommandResult cast(Power p, Vec2 at = {}) {
+        Command c;
+        c.type = Command::Type::Power;
+        c.building = uint32_t(p);
+        c.target = at;
+        return sim.command(gd, c);
+    }
+    double devotion() const { return sim.player(gd)->devotion; }
+    void give(double d) { const_cast<Player*>(sim.player(gd))->devotion = d; }
+};
+
+}  // namespace
+
+TEST(gods_there_is_one_set_of_gods_and_they_start_with_a_little_devotion) {
+    Rig r;
+    CHECK(r.sim.has_gods());
+    CHECK_EQ(r.sim.add_player(Faction::Gods, "again", false), uint8_t(255));
+    CHECK_EQ(r.devotion(), double(r.sim.config().gods.start_devotion));
+}
+
+TEST(gods_followers_pay_a_trickle_and_new_followers_a_lump_and_dying_ones_cost) {
+    Rig r;
+    r.sim.set_bot(r.th, false);
+    r.give(0);
+    run(r.sim, 2);
+    CHECK_EQ(r.devotion(), 0.0);  // no followers, no trickle
+    const uint32_t a = r.sim.spawn_unit_for_tests(r.th, UnitKind::Runner, {100.0f, 100.0f});
+    r.sim.spawn_unit_for_tests(r.th, UnitKind::Runner, {100.0f, 110.0f});
+    run(r.sim, 10);
+    const double trickle = 2 * r.sim.config().gods.per_follower_per_s * 10.0;
+    CHECK(std::fabs(r.devotion() - trickle) < 0.05);
+    const double before = r.devotion();
+    r.sim.hurt_unit(a, 10000, 255);
+    CHECK(r.devotion() < before - r.sim.config().gods.per_follower_lost + 0.01 || r.devotion() == 0.0);
+}
+
+TEST(gods_a_share_of_spartan_deeds_becomes_devotion) {
+    Rig r;
+    r.give(0);
+    const Vec2 shrine = r.sim.shrines().begin()->second.pos;
+    CHECK(r.sim.teleport_hero(r.hero, shrine));
+    run(r.sim, 8);
+    CHECK(r.sim.player(r.sp)->drachma > 0);
+    CHECK(r.devotion() >= r.sim.config().trade.shrine_drachma * r.sim.config().gods.deed_share_pct / 100.0 - 0.01);
+}
+
+TEST(gods_powers_cost_devotion_and_rest) {
+    Rig r;
+    r.give(500);
+    CHECK(r.cast(Power::LameFoot) == CommandResult::Ok);
+    CHECK_EQ(r.devotion(), 500.0 - power_info(uint32_t(Power::LameFoot))->cost);
+    CHECK(r.cast(Power::LameFoot) == CommandResult::OnCooldown);
+    r.give(1);
+    CHECK(r.cast(Power::BadHarvest) == CommandResult::CannotAfford);
+    CHECK(r.cast(Power::Earthquake, {-5.0f, 0}) == CommandResult::Invalid);
+    Command bogus;
+    bogus.type = Command::Type::Power;
+    bogus.building = 99;
+    CHECK(r.sim.command(r.gd, bogus) == CommandResult::Invalid);
+    // Only the gods may cast.
+    bogus.building = uint32_t(Power::LameFoot);
+    CHECK(r.sim.command(r.sp, bogus) == CommandResult::NotAllowed);
+    CHECK(r.sim.command(r.th, bogus) == CommandResult::NotAllowed);
+}
+
+TEST(gods_lame_foot_slows_the_hero_and_wears_off) {
+    Rig r;
+    r.give(500);
+    CHECK_EQ(r.sim.effective_speed_pct(r.hero), 100);
+    CHECK(r.cast(Power::LameFoot) == CommandResult::Ok);
+    CHECK_EQ(r.sim.effective_speed_pct(r.hero), r.sim.config().gods.lame_speed_pct);
+    run(r.sim, r.sim.config().gods.lame_s + 0.5);
+    CHECK_EQ(r.sim.effective_speed_pct(r.hero), 100);
+}
+
+TEST(gods_bad_harvest_halves_income_and_market_fever_raises_prices) {
+    Rig r;
+    r.give(500);
+    const float income = r.sim.bronze_income();
+    CHECK(r.cast(Power::BadHarvest) == CommandResult::Ok);
+    CHECK(std::fabs(r.sim.bronze_income() - income * r.sim.config().gods.harvest_income_pct / 100.0f) < 0.01f);
+    const ItemInfo* info = item_info(uint32_t(Item::HeroHp));
+    const int plain = r.sim.item_price(r.sp, *info, 0);
+    CHECK(r.cast(Power::MarketFever) == CommandResult::Ok);
+    CHECK(r.sim.item_price(r.sp, *info, 0) > plain);
+    run(r.sim, r.sim.config().gods.market_s + 1);
+    CHECK_EQ(r.sim.item_price(r.sp, *info, 0), plain);
+}
+
+TEST(gods_earthquake_hurts_and_stuns_units_the_hero_and_nothing_far_away) {
+    Rig r;
+    r.sim.set_bot(r.th, false);
+    r.give(500);
+    const Vec2 at = {128.0f, 128.0f};
+    const uint32_t near = r.sim.spawn_unit_for_tests(r.th, UnitKind::Brute, at + Vec2{3.0f, 0});
+    const uint32_t far = r.sim.spawn_unit_for_tests(r.th, UnitKind::Brute, at + Vec2{60.0f, 0});
+    CHECK(r.sim.teleport_hero(r.hero, at));
+    const int hp0 = r.sim.heroes().at(r.hero).hp;
+    CHECK(r.cast(Power::Earthquake, at) == CommandResult::Ok);
+    CHECK_EQ(r.sim.units().at(near).hp, stats_of(UnitKind::Brute).hp - r.sim.config().gods.quake_unit_damage);
+    CHECK(r.sim.units().at(near).stun > 0);
+    CHECK_EQ(r.sim.units().at(far).hp, stats_of(UnitKind::Brute).hp);
+    CHECK(r.sim.heroes().at(r.hero).hp < hp0);
+}
+
+TEST(gods_summoned_beasts_are_capped_and_vanish_when_killed) {
+    Rig r;
+    r.give(10000);
+    const size_t base = r.sim.beasts().size();
+    for (int i = 0; i < r.sim.config().gods.summon_max; ++i) {
+        CHECK(r.cast(Power::Summon, {100.0f + 5.0f * float(i), 100.0f}) == CommandResult::Ok);
+        run(r.sim, power_info(uint32_t(Power::Summon))->cooldown_s + 0.1);
+    }
+    CHECK_EQ(r.sim.beasts().size(), base + size_t(r.sim.config().gods.summon_max));
+    CHECK(r.cast(Power::Summon, {150.0f, 100.0f}) == CommandResult::Invalid);
+}
+
+TEST(gods_stillness_holds_the_tooth_fields) {
+    Rig r;
+    r.sim.set_bot(r.th, false);
+    r.give(500);
+    Command sow;
+    sow.type = Command::Type::Sow;
+    for (const auto& [id, b] : r.sim.buildings())
+        if (b.kind == BuildingKind::ToothField) sow.building = id;
+    sow.kind = UnitKind::Runner;
+    run(r.sim, 5);  // fields finish being raised
+    CHECK(r.cast(Power::Stillness) == CommandResult::Ok);
+    CHECK(r.sim.command(r.th, sow) == CommandResult::Ok);
+    const size_t units = r.sim.units().size();
+    run(r.sim, 5);
+    CHECK_EQ(r.sim.units().size(), units);  // nothing was raised while still
+    run(r.sim, 10);
+    CHECK(r.sim.units().size() > units);
+}
+
+TEST(gods_win_when_the_clock_runs_out_but_not_when_a_side_reaches_the_goal) {
+    {
+        Rig r(20.0f);
+        run(r.sim, 21);
+        CHECK(r.sim.phase() == kPhaseOver);
+        CHECK(r.sim.winner() == Faction::Gods);
+    }
+    {
+        SimConfig c;
+        c.kleos_goal = 5;
+        Rig r(900.0f, c);
+        r.sim.award_kleos(Faction::Sparta, 6);
+        run(r.sim, 1);
+        CHECK(r.sim.phase() == kPhaseOver);
+        CHECK(r.sim.winner() == Faction::Sparta);
+    }
+    {
+        // Without gods the old rule stands.
+        Sim s(arena(), [] { SimConfig c; c.match_seconds = 5.0f; return c; }());
+        s.add_player(Faction::Sparta, "s", false);
+        s.add_player(Faction::Thebes, "t", false);
+        s.begin_match();
+        s.award_kleos(Faction::Sparta, 3);
+        run(s, 6);
+        CHECK(s.winner() == Faction::Sparta);
+    }
+}

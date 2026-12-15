@@ -49,6 +49,50 @@ void Bot::think(Sim& sim, uint8_t player) {
     if (!p || sim.phase() != kPhaseRunning) return;
     if (p->faction == Faction::Sparta) think_sparta(sim, player);
     else if (p->faction == Faction::Thebes) think_thebes(sim, player);
+    else if (p->faction == Faction::Gods) think_gods(sim, player);
+}
+
+// ---- Gods: wait for Devotion, then use whatever hinders the side that is winning -------------------------------------
+
+void Bot::think_gods(Sim& sim, uint8_t player) {
+    if (clock_ < next_decision_) return;
+    next_decision_ = clock_ + 2.0;
+    if (clock_ < 90.0) return;  // a grace period: the first minute and a half belong to the build-up
+    const Player* me = sim.player(player);
+    uint32_t hero_id = 0;
+    Vec2 hero_pos{};
+    bool hero_alive = false;
+    for (const auto& [id, h] : sim.heroes())
+        if (h.alive) hero_id = id, hero_pos = h.pos, hero_alive = true;
+    // Where Theban units cluster: the unit with the most neighbours within 14 m.
+    Vec2 crowd{};
+    int best = 0;
+    for (const auto& [id, u] : sim.units()) {
+        int n = 0;
+        for (const auto& [id2, v] : sim.units()) n += u.hp > 0 && v.hp > 0 && distance(u.pos, v.pos) <= 14.0f;
+        if (n > best) best = n, crowd = u.pos;
+    }
+    auto cast = [&](Power pw, Vec2 at = {}) {
+        Command c;
+        c.type = Command::Type::Power;
+        c.building = uint32_t(pw);
+        c.target = at;
+        return sim.command(player, c) == CommandResult::Ok;
+    };
+    const int s = sim.kleos(Faction::Sparta), t = sim.kleos(Faction::Thebes);
+    const bool sparta_ahead = s >= t;
+    // Hinder whoever is ahead; the dearer powers when Devotion allows.
+    if (sparta_ahead) {
+        if (hero_alive && sim.shop().exists() && distance(hero_pos, sim.shop().pos) <= 20.0f && cast(Power::MarketFever)) return;
+        if (hero_alive && cast(Power::LameFoot)) return;
+        if (hero_alive && cast(Power::Summon, hero_pos + Vec2{18.0f, 0})) return;
+    } else {
+        if (best >= 4 && cast(Power::Earthquake, crowd)) return;
+        if (cast(Power::BadHarvest)) return;
+        if (cast(Power::Stillness)) return;
+    }
+    (void)hero_id;
+    (void)me;
 }
 
 // ---- Thebes: raise units, gather a wave, send shields and brutes at the front, runners wide --------

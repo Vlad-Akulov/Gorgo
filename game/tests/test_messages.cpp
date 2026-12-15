@@ -73,7 +73,7 @@ TEST(messages_welcome_carries_the_match_seed) {
 TEST(messages_command_reply_carries_the_population_cap_result) {
     auto d = decode_command_reply(encode_command_reply(CommandResult::PopulationCap));
     CHECK(d && *d == CommandResult::PopulationCap);
-    std::vector<uint8_t> bad = {uint8_t(DownMessage::CommandReply), uint8_t(uint8_t(CommandResult::ShopClosed) + 1)};
+    std::vector<uint8_t> bad = {uint8_t(DownMessage::CommandReply), uint8_t(uint8_t(CommandResult::OnCooldown) + 1)};
     CHECK(!decode_command_reply(bad).has_value());
 }
 

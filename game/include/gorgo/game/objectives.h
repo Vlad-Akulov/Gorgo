@@ -54,6 +54,7 @@ struct Beast {
     float bite_cd = 0;
     float angle = 0;        // pacing phase
     bool chasing = false;
+    bool summoned = false;  // called by the Gods: gone for good when killed
 };
 
 struct Relic {

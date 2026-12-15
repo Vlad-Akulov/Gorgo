@@ -65,7 +65,7 @@ std::optional<Join> decode_join(std::span<const uint8_t> m) {
     if (r.u8() != uint8_t(UpMessage::Join)) return std::nullopt;
     Join j;
     const uint8_t f = r.u8();
-    if (f != uint8_t(Faction::Sparta) && f != uint8_t(Faction::Thebes) && f != uint8_t(Faction::Argo)) return std::nullopt;
+    if (f != uint8_t(Faction::Sparta) && f != uint8_t(Faction::Thebes) && f != uint8_t(Faction::Argo) && f != uint8_t(Faction::Gods)) return std::nullopt;
     j.faction = Faction(f);
     auto name = get_string(r, kMaxName);
     if (!name || !r.at_end()) return std::nullopt;
@@ -92,7 +92,7 @@ std::optional<Command> decode_command(std::span<const uint8_t> m) {
     if (r.u8() != uint8_t(UpMessage::Command)) return std::nullopt;
     Command c;
     const uint8_t type = r.u8(), kind = r.u8();
-    if (type < 1 || type > 7) return std::nullopt;
+    if (type < 1 || type > 9) return std::nullopt;
     c.type = Command::Type(type);
     c.kind = UnitKind(kind);
     c.building = r.u32();
@@ -177,7 +177,7 @@ std::vector<uint8_t> encode_command_reply(CommandResult res) {
 }
 
 std::optional<CommandResult> decode_command_reply(std::span<const uint8_t> m) {
-    if (m.size() != 2 || m[0] != uint8_t(DownMessage::CommandReply) || m[1] > uint8_t(CommandResult::ShopClosed)) return std::nullopt;
+    if (m.size() != 2 || m[0] != uint8_t(DownMessage::CommandReply) || m[1] > uint8_t(CommandResult::OnCooldown)) return std::nullopt;
     return CommandResult(m[1]);
 }
 
