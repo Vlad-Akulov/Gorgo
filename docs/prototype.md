@@ -198,3 +198,40 @@ Wire changes: `NodeState` grows from 8 to 12 bytes (`owner`, `progress` percent 
 
 Client work this needs (not done here): the RTS HUD should show income (`me.income` in the bridge world message), a Build button with a placement click, mine owner and capture progress rings, and a flag for fields under construction. Event `mine_changed` can drive a short toast.
 
+
+
+## Balance round 4
+
+Input: the bot playtest harness (`docs/playtest.md`, PR 36) after the round-3 economy. Findings: the Theban
+`herohunt` strategy won 98-100% (only baseline Sparta beat it), live Theban units peaked at 365-730, and about a
+quarter of matches had a 90 s stretch with no hit. Numbers below are `playtest_match --seeds 6 --format all`
+(432 matches) and `gorgo_balance` (100-150 matches per seed range). The scripted strategies are crude, so read the
+numbers as relative.
+
+| Change | Before | After | Why |
+|---|---|---|---|
+| Theban population cap (live plus queued) | none | 80 per player | Peak units alive 365+, Bronze piled up. Sow is refused with `PopulationCap`; `me.pop` / `me.pop_cap` tell the client. |
+| Kleos for killing the hero | 60 every time | 40, then 26, 12, then 4 (shrinks 14 per death this match) | `herohunt` farmed 3 deaths for the goal in about a minute. A reward that shrinks makes hunting the hero a tempo play, not a win condition. |
+| Hero respawn | 5 s | 5 s plus 1.5 s per earlier death (max 12 s), 3 s protection after respawning (units ignore a protected hero) | Stops a camped respawn from chaining deaths. |
+| Kleos for destroying a Standard | 35 (25 before round 3 tuning) | 50 | Gives Thebes a real objective once hero kills are worth less. |
+| Standard hp | 400 | 500 | A defended Standard should survive one wave. |
+
+Results (Sparta win rate, all strategies):
+
+| Measure | Before | After |
+|---|---|---|
+| `herohunt` win rate (all Sparta strategies) | 98-100% | 74% (50-58% against the Spartan strategies that fight) |
+| Sparta overall (harness, 1v1 and 2v2) | 50% | 52% (Thebes 42%, 6% draws) |
+| `gorgo_balance` Sparta / Thebes | 52 / 48 | 47 / 53 (seeds 1: 47, 5000: 47, 9000: 52) |
+| Peak live Theban units | 365 (1v1) | 80 per player (160 in 2v2) |
+| Strategies flagged "dominant" by the harness | herohunt | none |
+
+Not done, on purpose:
+
+- **Stalls.** I tried a Kleos trickle from held mines and a pressure multiplier that speeds up Kleos after 300 s.
+  Both made an idle Theban win 38-69% of matches by doing nothing, so I removed them. Stalls are still 102 of 432
+  matches, about 24%; that matches the share of matches where the Theban plays `idle` or `chaos` (2 of 8
+  strategies, 25%), so I believe they are matches where one side is not trying, not a flaw in the rules. I did
+  not verify that per match. A real fix needs a reason for a trying turtle to leave home, which is a design call.
+- Once a Theban player hits the cap, Bronze piles up (24 / 28 / 208 / 471 in hand at 120 / 240 / 360 / 480 s in
+  bot matches). The player should have something to spend on; options are upgrades or more tooth fields.

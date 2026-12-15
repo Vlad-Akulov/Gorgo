@@ -66,20 +66,20 @@ struct Intruder {
 };
 
 struct MinotaurConfig {
-    uint32_t patrol_cm_per_tick = 12;   // 2.4 m/s at 20 Hz
-    uint32_t track_cm_per_tick = 21;
-    uint32_t charge_cm_per_tick = 45;
-    int sight_cells = 10;               // straight open corridor
-    int hear_quiet_cells = 3;           // path distance
-    int hear_loud_cells = 9;
-    uint32_t track_memory_ticks = 160;  // keep hunting a noise this long
-    uint32_t stun_ticks = 40;           // after charging into a wall
-    uint32_t feed_ticks = 60;           // pause after catching someone
+    uint32_t patrol_cm_per_tick = 18;   // 3.6 m/s at 20 Hz
+    uint32_t track_cm_per_tick = 28;
+    uint32_t charge_cm_per_tick = 60;
+    int sight_cells = 12;               // straight open corridor
+    int hear_quiet_cells = 6;           // path distance
+    int hear_loud_cells = 13;
+    uint32_t track_memory_ticks = 240;  // keep hunting a noise this long
+    uint32_t stun_ticks = 30;           // after charging into a wall
+    uint32_t feed_ticks = 40;           // pause after catching someone
     uint32_t melee_cm = 130;
-    int patrol_max_depth = 40;          // patrol targets within this many steps of the chamber
+    int patrol_max_depth = 60;          // patrol targets within this many steps of the chamber
 };
 
-// The config at escalation `level` (0..kMaxLevel): each level is 8% faster,
+// The config at escalation `level` (0..kMaxLevel): each level is 10% faster,
 // sees and hears one cell further, and recovers 8 ticks sooner (never below 10).
 MinotaurConfig scaled(const MinotaurConfig& base, unsigned level);
 

@@ -179,7 +179,7 @@ std::optional<Minotaur> Minotaur::restore(const NavGraph* graph, const MinotaurC
 MinotaurConfig scaled(const MinotaurConfig& b, unsigned level) {
     if (level > kMaxLevel) level = kMaxLevel;
     MinotaurConfig c = b;
-    auto pct = [&](uint32_t v) { return static_cast<uint32_t>((static_cast<uint64_t>(v) * (100 + 8 * level)) / 100); };
+    auto pct = [&](uint32_t v) { return static_cast<uint32_t>((static_cast<uint64_t>(v) * (100 + 10 * level)) / 100); };
     c.patrol_cm_per_tick = pct(b.patrol_cm_per_tick);
     c.track_cm_per_tick = pct(b.track_cm_per_tick);
     c.charge_cm_per_tick = pct(b.charge_cm_per_tick);
@@ -211,8 +211,16 @@ uint32_t Minotaur::speed() const {
 }
 
 void Minotaur::pick_patrol_goal(int from) {
+    // Level 0 patrols anywhere. Each two escalation levels it draws one more candidate and takes the one
+    // farthest from the chamber, so a Minotaur that has caught people starts to lurk near the entrances
+    // (waiting there stops being safe).
+    const int draws = 1 + std::min<int>(s_.attempts, kMaxLevel) / 2;
     for (int tries = 0; tries < 8; ++tries) {
-        int c = patrol_[static_cast<size_t>(rand() % patrol_.size())];
+        int c = -1;
+        for (int d = 0; d < draws; ++d) {
+            const int cand = patrol_[static_cast<size_t>(rand() % patrol_.size())];
+            if (c < 0 || g_->depth(cand) < g_->depth(c)) c = cand;
+        }
         if (c != from) { s_.goal = static_cast<uint16_t>(c); return; }
     }
     s_.goal = patrol_.front() == from ? patrol_.back() : patrol_.front();
@@ -298,7 +306,10 @@ StepResult Minotaur::step(std::span<const Intruder> intruders) {
         const Intruder* best = nullptr;
         int64_t best_d2 = static_cast<int64_t>(eff_.melee_cm) * eff_.melee_cm;
         for (const Intruder& in : intruders) {
-            int64_t dx = in.x_cm - s_.x, dy = in.y_cm - s_.y, d2 = dx * dx + dy * dy;
+            // int64 differences, and far points rejected before squaring (int32 extremes overflow otherwise)
+            const int64_t dx = static_cast<int64_t>(in.x_cm) - s_.x, dy = static_cast<int64_t>(in.y_cm) - s_.y;
+            if (dx > eff_.melee_cm || dx < -static_cast<int64_t>(eff_.melee_cm) || dy > eff_.melee_cm || dy < -static_cast<int64_t>(eff_.melee_cm)) continue;
+            const int64_t d2 = dx * dx + dy * dy;
             if (d2 <= best_d2 && (best == nullptr || d2 < best_d2 || in.id < best->id)) { best = &in; best_d2 = d2; }
         }
         if (best != nullptr) {

@@ -18,6 +18,12 @@ static Config base_cfg() {
     c.centre_x_cm = kCx;
     c.centre_y_cm = kCy;
     c.hit_pct = 100;
+    // The rule tests below assume these numbers; the shipped defaults are tuned separately (docs/pocket.md).
+    c.ap_per_turn = 6;
+    c.unit_hp = 100;
+    c.cover_damage_cut_pct = 25;
+    c.max_damage_per_target_per_round = 50;
+    c.intruder_speed_pct_during_turn = 60;
     return c;
 }
 static std::vector<uint8_t> open_ground() { return std::vector<uint8_t>(kGrid * kGrid, 0); }

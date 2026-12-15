@@ -11,6 +11,7 @@ const SOW := [
 
 var view
 var bronze_label: Label
+var pop_label: Label
 var score_label: Label
 var clock_label: Label
 var banner: Label
@@ -45,9 +46,10 @@ func _ready() -> void:
 	row.add_theme_constant_override("separation", 40)
 	top.add_child(row)
 	bronze_label = _label("Bronze 0", 22, Color(0.95, 0.75, 0.3))
+	pop_label = _label("Pop 0/80", 22, Color(0.85, 0.9, 1))
 	score_label = _label("Kleos", 20, Color(1, 1, 1))
 	clock_label = _label("10:00", 22, Color(0.9, 0.9, 1))
-	for l in [bronze_label, score_label, clock_label]:
+	for l in [bronze_label, pop_label, score_label, clock_label]:
 		row.add_child(l)
 	score_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -152,6 +154,15 @@ func _process(dt: float) -> void:
 	var bronze: int = int(me.get("bronze", 0))
 	var income = me.get("income", null)
 	bronze_label.text = "Bronze  %d" % bronze if income == null else "Bronze  %d  (+%.1f/s)" % [bronze, float(income)]
+	var pop: int = int(me.get("pop", 0))
+	var pop_cap: int = int(me.get("pop_cap", 0))
+	var capped: bool = pop_cap > 0 and pop >= pop_cap
+	pop_label.visible = pop_cap > 0
+	pop_label.text = "Pop  %d/%d" % [pop, pop_cap]
+	var pop_col := Color(0.85, 0.9, 1)
+	if pop_cap > 0 and float(pop) >= 0.9 * float(pop_cap):
+		pop_col = Color(1, 0.45, 0.3) if capped else Color(1, 0.8, 0.3)  # warning colour from 90%, red at the cap
+	pop_label.add_theme_color_override("font_color", pop_col)
 	var goal: int = int(m.get("goal", 0))
 	score_label.text = "Kleos   Sparta %d   |   Thebes %d   (goal %d)" % [int(m.get("sparta", 0)), int(m.get("thebes", 0)), goal]
 	var left: int = int(m.get("left", 0))
@@ -183,7 +194,8 @@ func _process(dt: float) -> void:
 	if not field.is_empty() and field.get("building", false):
 		field_label.text = "Tooth field being raised"
 	for s in SOW:
-		sow_buttons[s.kind].disabled = field.is_empty() or field.get("building", false) or bronze < s.cost or int(field.get("queued", 0)) >= 4
+		sow_buttons[s.kind].disabled = field.is_empty() or field.get("building", false) or bronze < s.cost or int(field.get("queued", 0)) >= 4 or capped
+		sow_buttons[s.kind].tooltip_text = "Population cap reached (%d/%d)" % [pop, pop_cap] if capped else ""
 	build_button.disabled = not view.can_afford_build()
 	if view.build_mode:
 		info_label.text = "Placing a tooth field: click a green spot, Esc cancels"

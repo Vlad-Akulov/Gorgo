@@ -30,7 +30,7 @@ struct Config {
     uint32_t argo_turn_ticks = 100;             // 5 s
     uint32_t lifetime_ticks = 20 * 60 * 3;      // 3 minutes, as in the original design
     // Action points per unit per round, and what things cost.
-    uint8_t ap_per_turn = 6;
+    uint8_t ap_per_turn = 8;
     uint8_t attack_ap = 2;
     uint32_t move_ticks_per_cell = 5;           // 2 m per 5 ticks = 8 m/s (guess)
     uint32_t attack_ticks = 10;
@@ -38,12 +38,12 @@ struct Config {
     // Fairness knobs (all guesses, see docs/pocket.md).
     uint32_t hit_pct = 70;
     int32_t damage = 25;
-    int32_t max_damage_per_target_per_round = 50;
-    uint32_t intruder_speed_pct_during_turn = 60;
-    int16_t unit_hp = 100;
+    int32_t max_damage_per_target_per_round = 70;
+    uint32_t intruder_speed_pct_during_turn = 50;
+    int16_t unit_hp = 150;
     // Cover (low walls, rubble): applies to both sides equally.
     uint32_t cover_hit_penalty_pct = 25;   // off the hit chance of anything shooting at a unit in cover
-    uint32_t cover_damage_cut_pct = 25;    // off damage_unit() amounts for an Argo unit in cover
+    uint32_t cover_damage_cut_pct = 40;    // off damage_unit() amounts for an Argo unit in cover
     // Overwatch: spend AP to watch; the first mover that comes into sight gets one reaction shot.
     uint8_t overwatch_ap = 2;
     uint32_t overwatch_arm_ticks = 5;
@@ -141,6 +141,7 @@ public:
 private:
     Pocket() = default;
     void run_turn_tick(std::span<const Intruder> intruders, StepEvents& ev);
+    bool at_cap(uint16_t intruder) const;   // already took this round's damage cap
     void resolve_shot(size_t unit, const Intruder& t, uint32_t hit_pct, bool overwatch, StepEvents& ev);
     void run_overwatch(std::span<const Intruder> intruders, StepEvents& ev);
     bool line_of_sight(int ax, int ay, int bx, int by) const;

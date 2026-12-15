@@ -209,10 +209,18 @@ shafts blue, doors red).
   Minotaur state need replicating.
 - **Stronger after each failed attempt.** `attempts` counts failures; every
   catch adds one automatically and the server calls `fail_attempt()` when a
-  party is wiped out elsewhere or retreats. Each level (up to 5) is 8% faster,
-  sees and hears one cell further, and recovers 8 ticks sooner (never under 10).
+  party is wiped out elsewhere or retreats. Each level (up to 5) is 10% faster,
+  sees and hears one cell further, recovers 8 ticks sooner (never under 10), and patrols closer to the chamber
+  (it draws `1 + level/2` waypoints and takes the nearest one to the chamber: a Minotaur that has caught people guards
+  the centre harder). Lurking near the entrances was tried and made sprinters win more.
   Level 5 and above are identical. It resets with the season (new Minotaur)
   **(guess: a new season is a new hunt)**.
+
+**Tuning (2026-12-15, `playtest_labyrinth`).** Base values were too mild (sprinters reached the chamber 80% of the
+time, escalation moved that only to 75%, patrol never reached 3 of 80 entrances). Now: patrol range 60 steps (covers every
+entrance), patrol 3.6 m/s, track 5.6 m/s, charge 12 m/s, sees 12 cells, hears 6 (quiet) and 13 (loud), remembers a noise
+for 12 s, recovers faster. Sprinters now get through about 72% at level 0 and 55% at level 5; sneakers 80%, groups 97%.
+Still open: idle at an entrance stays mostly safe (5% caught), and the groups finding is about the scripted strategies.
 
 ### Hosting it in the game server (interface for the prototype thread)
 
