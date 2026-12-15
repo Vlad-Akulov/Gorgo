@@ -217,7 +217,7 @@ TEST(sim_theban_can_raise_a_third_field_but_only_near_their_own_and_within_means
     uint8_t th = s.add_player(Faction::Thebes, "b", false);
     s.begin_match();
     Vec2 own;
-    for (auto& [id, b] : s.buildings()) own = b.pos;
+    for (auto& [id, b] : s.buildings()) if (b.kind == BuildingKind::ToothField) own = b.pos;
     Command c;
     c.type = Command::Type::Build;
     c.target = s.map().start("sparta");  // far from anything of theirs
