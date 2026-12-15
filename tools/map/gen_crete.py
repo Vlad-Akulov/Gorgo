@@ -393,28 +393,28 @@ class Gen:
             r = 0.86 * self.coast_radius(a)
             coast_loop.append(tile_m((CX + r * self.RX * math.cos(a), CY + r * self.RY * math.sin(a))))
         monsters = [
-            dict(id="minotaur", tier="legend", species="minotaur", home="labyrinth",
+            dict(id="minotaur", tier="legend", species="minotaur", behavior="minotaur", home="labyrinth",
                  position=by_id["knossos"]["center"], layer="labyrinth",
                  reward=["horn_relic", "kleos_big", "labyrinth_victory"],
                  note="Never leaves the Labyrinth; grows stronger each failed attempt."),
-            dict(id="cretan_bull", tier="heroic", species="cretan_bull", home="polis_ring",
+            dict(id="cretan_bull", tier="heroic", species="cretan_bull", behavior="cretan_bull", home="polis_ring",
                  route=[by_id[r]["center"] for r in ring_ids], route_closed=True,
                  start_index="seeded", reward=["tusk_relic", "kleos_medium"],
                  note="Roams the four neutral poleis; whoever it tramples loses the city's output for a season. "
                       "Bait that pulls every genre into one fight."),
-            dict(id="talos", tier="heroic", species="talos", home="coast",
+            dict(id="talos", tier="heroic", species="talos", behavior="talos", home="coast",
                  route=coast_loop, route_closed=True, start_index="seeded",
                  reward=["bronze_haul", "ichor_relic"],
                  note="Bronze giant that circles the coast on a fixed schedule; the schedule is public."),
-            dict(id="scylla", tier="heroic", species="scylla", home="sea_w",
+            dict(id="scylla", tier="heroic", species="scylla", behavior="scylla", home="sea_w",
                  position=by_id["sea_w"]["center"], layer="sea",
                  reward=["lane_open", "kleos_medium"], note="Guards the Western Strait lane."),
         ]
         for c in CORNERS:
-            monsters.append(dict(id=f"harpies_{c}", tier="minor", species="harpy_flock", home=f"wild_{c}",
+            monsters.append(dict(id=f"harpies_{c}", tier="minor", species="harpy_flock", behavior="harpy_flock_roost", home=f"wild_{c}",
                                  position=by_id[f"wild_{c}"]["center"], layer="surface",
                                  reward=["favor_small"], note="Nesting flock; air-defence if allied."))
-        monsters.append(dict(id="charybdis", tier="heroic", species="charybdis", home="sea_e",
+        monsters.append(dict(id="charybdis", tier="heroic", species="charybdis", behavior="charybdis", home="sea_e",
                              position=by_id["sea_e"]["center"], layer="sea",
                              reward=["lane_open", "kleos_medium"],
                              note="Whirlpool guarding the Eastern Strait; its tide cycle is public, so the lane is timed."))

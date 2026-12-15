@@ -537,24 +537,27 @@ class Gen:
         porkes, ketos = best[1], best[2]
         lairf = self.lairs
         mons = [
-            dict(id="xanthus", tier="legend", species="river_god", home="scamander", position=tm_(xanthus),
+            dict(id="xanthus", tier="legend", species="river_god", behavior="river_god_xanthus", home="scamander", position=tm_(xanthus),
                  layer="surface", reward=["river_crown", "kleos_big", "ford_mastery"],
                  note="The river-god of the Scamander, roused by the war. Floods the fords while he lives."),
-            dict(id="chimaera", tier="heroic", species="chimaera", home="ida", position=tm_(chim), layer="surface",
+            dict(id="chimaera", tier="heroic", species="chimaera", behavior="chimera", home="ida", position=tm_(chim), layer="surface",
                  reward=["fire_relic", "kleos_medium"], note="Lion, goat and serpent on the slopes of Ida."),
-            dict(id="porkes", tier="heroic", species="sea_serpent", home="sea_hellespont" if porkes[1] < 36 else "sea_aegean",
+            dict(id="porkes", tier="heroic", species="sea_serpent", behavior="cetus_sea_beast", home="sea_hellespont" if porkes[1] < 36 else "sea_aegean",
                  position=tm_(porkes), layer="sea", reward=["lane_open", "kleos_medium"],
                  note="Sea serpent north of the beachhead. Twin of Ketos; the lanes to the camp are only safe if both are down."),
-            dict(id="ketos", tier="heroic", species="sea_serpent", home="sea_hellespont" if ketos[1] < 36 else "sea_aegean",
+            dict(id="ketos", tier="heroic", species="sea_serpent", behavior="cetus_sea_beast", home="sea_hellespont" if ketos[1] < 36 else "sea_aegean",
                  position=tm_(ketos), layer="sea", reward=["lane_open", "kleos_medium"],
                  note="Sea serpent south of the beachhead."),
         ]
-        spec = {"athens": ("harpies_cliff", "harpy_flock", False, 0.0), "argo": ("crabs_marsh", "giant_crab", False, 0.0),
-                "sparta": ("wolves_ida", "wolf_pack", True, 0.5), "thebes": ("harpies_ida", "harpy_flock", True, 2.1)}
+        # (id, species, behavior entry in assets/behavior, roams a loop, loop phase)
+        spec = {"athens": ("harpies_cliff", "harpy_flock", "harpy_flock_roost", False, 0.0),
+                "argo": ("crabs_marsh", "giant_crab", "giant_crab_karkinos", False, 0.0),
+                "sparta": ("wolves_ida", "wolf_pack", "wolf_pack_wolf", True, 0.5),
+                "thebes": ("harpies_ida", "harpy_flock", "harpy", True, 2.1)}
         for f in FACTIONS:
-            mid, sp, roam, ph = spec[f]
+            mid, sp, beh, roam, ph = spec[f]
             p = lairf[f]
-            m = dict(id=mid, tier="minor", species=sp, home=f"lair_{f}", position=tm_(p), layer="surface",
+            m = dict(id=mid, tier="minor", species=sp, behavior=beh, home=f"lair_{f}", position=tm_(p), layer="surface",
                      reward=["favor_small"], note="Neutral lair, one near each home so no faction has the legends to itself.")
             if roam:
                 m["route"] = [tm_(q) for q in self.loop(p[0], p[1], 6, 5, 6, ph)]
