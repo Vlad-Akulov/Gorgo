@@ -232,3 +232,17 @@ Hellespont wedge cuts the north-west corner.
   straight distance to the fixed legends; home area. Seed 67: all spreads at or below 2.6%.
   Tenedos is excluded from the foot metrics (ships only). **(guess)** Porkes sits 112 m from
   Athens' coast, so the sea factions meet it first.
+
+## Proposal: per-monster seed in map.json (not decided)
+
+`start_index` is "seeded", but `map.json` carries no seed, so the C++ server and the Godot client each have to
+invent one. The client currently uses FNV-1a 64 of the monster `id` (`WanderRoute.seed_from_string`), which only
+matches the server if the server does the same. Proposal: put the seed in the data, one `"seed"` (unsigned 64-bit
+as a decimal string, since JSON numbers lose precision above 2^53) on every roaming entry of `monsters`,
+derived once by the map generator from `splitmix64(match-independent map seed ^ fnv1a64(id))`. Then the server and
+every client read the same number and nothing needs agreeing in code. Route speed and pause already come from
+`assets/behavior/*.json` on both sides (docs/monster-behavior.md). Until this lands the client falls back to the id hash.
+
+Also found while porting: the fair Labyrinth puts its gates at cells (20,0) and (20,40), world y = 920 and 1080 for
+Crete, but `map.json` `labyrinth.entrances` still says y = 952 and 1048 (from the old generator). The client draws
+the fair cells; `map.json` should be regenerated to match.
