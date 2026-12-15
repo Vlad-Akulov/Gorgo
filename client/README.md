@@ -47,7 +47,6 @@ chaser repeats ATTACK every `cooldown_s`. `setup()` loads `models.gd` at run tim
 Tests: `godot --headless --path . --script tests/test_monster_anim.gd`. Screenshots (`/tmp/monsters_a.png`, `/tmp/monsters_b.png`):
 `xvfb-run -a godot --path . --rendering-driver opengl3 -s res://tests/shot_monsters.gd`.
 
-<<<<<<< HEAD
 ## Unit animation (scripts/fps/unit_anim.gd)
 `UnitAnim` (extends `MonsterAnim`) animates faction units (people, riders, beasts, boats, carts, siege) on the same static
 one-mesh `.glb` models. `UnitAnim.make(entity, model_node)` looks the entity up in `assets/behavior/units.json`
@@ -58,7 +57,7 @@ one-mesh `.glb` models. `UnitAnim.make(entity, model_node)` looks the entity up 
 `crumble`, `none` (the ground clamp still applies, so a sinking boat settles low rather than going below y = 0).
 Tests: `godot --headless --path . -s res://tests/test_unit_anim.gd`. Frames: `xvfb-run -a godot --path . --rendering-driver opengl3 -s res://tests/unit_frames.gd`
 then `python3 tools/assets/frames_to_gif.py /tmp/unit_frames out.gif 12`.
-=======
+
 ## Argo pocket tactics view (scripts/pocket/)
 XCOM-style top-down view of the Argo's turn-based pocket (rules: `docs/pocket.md`, server: `world/pocket/`).
 `PocketModel` mirrors the pocket rules for previews only (paths, reach by AP, line of sight, shot odds with cover,
@@ -70,4 +69,3 @@ Scene `scenes/pocket/pocket_view.tscn`. Against a real server: start `gorgo_serv
 (`PocketFeed.real(Net)`; left click adds an order for the selected unit in the current mode, right click clears its queue).
 Live check: `tests/e2e_pocket.gd` (header explains how). Tests: `godot --headless --path . --script tests/test_pocket_model.gd`.
 Screenshots: `xvfb-run -a godot --path . --rendering-driver opengl3 -s res://tests/shot_pocket.gd -- out.png [mode] [x,y] [unit] [near]`.
->>>>>>> origin/main
