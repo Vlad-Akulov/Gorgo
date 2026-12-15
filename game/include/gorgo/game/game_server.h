@@ -147,6 +147,7 @@ private:
     std::map<uint32_t, uint64_t> pocket_melee_next_;  // Thebes unit id -> sim tick it may strike an Argo unit again
     std::shared_ptr<MazeHost> maze_;
     uint32_t maze_entity_ = 0;
+    bool maze_boss_alive_ = true;
     uint32_t match_seed_ = 0;
     uint32_t god_fx_id_ = 0;         // the Gods' lingering-effects entity
     uint32_t monster_first_id_ = 0;  // entity id of monster 0 (consecutive after it)

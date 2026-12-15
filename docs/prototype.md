@@ -342,7 +342,7 @@ A fourth, optional seat (`Faction::Gods` = 4): no units, no hero, it sees the wh
 - **Powers** (cost / cooldown): 1 Lame foot 40/20 (Spartan at 55% speed for 8 s); 2 Bad harvest 60/45 (Theban income halved for 30 s); 3 Market fever 40/40 (shop prices x1.5 for 45 s); 4 Earthquake 80/30 at a point (units 45, hero 25, buildings 80 damage in 14 m, units stunned 2 s); 5 Summon beast 70/25 at a point (an extra hostile beast, at most 4 alive, same bounty); 6 Stillness 60/40 (tooth fields stop sowing for 10 s). Server checks cost, cooldown and aim; refusals are `cannot_afford`, `on_cooldown`, `invalid`.
 - **Wire:** command type 9 `Power` (id, point); the new `GodFx` entity (type 12, public) carries the curse timers so the other seats can show them; the Gods' PlayerState carries Devotion in `bronze` and the cooldowns in `reserved`. Bridge: `--faction gods`, `{"type":"power","id":4,"x":..,"y":..}`, world `me.devotion`/`me.cd[6]` and `curses`.
 - **Godot:** the Theban camera view with fog off and `scripts/rts/gods_panel.gd` (keys 1-6, click to aim; Esc cancels). Live check `client/tests/e2e_gods.gd`.
-- **Not built:** the Spartan "kills the Minotaur" share (the Minotaur cannot be killed yet); curse indicators on the Spartan HUD (he feels the slow, the shop shows the price); a "think of other stuff" list of more powers.
+- **Not built:** a "think of other stuff" list of more powers. (The Minotaur kill share and the Spartan HUD curse line are in "The Minotaur can be killed" below.)
 - **Fixed on the way:** the bridge only allowed sow kinds 1..4, so Slingers and Drummers (kinds 5, 6, PR 71) could not be sown from the Godot client through the bridge; it is 1..7 now.
 
 ## Goods, Theban traders and the neutral port
@@ -354,5 +354,12 @@ Monster materials move between the sides (all numbers guesses, `TradeConfig` in 
 - **Trader** (unit kind 7, 25 Bronze, 60 hp, 5.5 m/s, never fights, sown from a tooth field with key 7): once it carries goods and is idle it walks to the **port** and the port pays 12 Bronze per good; it then walks home. A move order from the player overrides this while it lasts. The Spartan can intercept the walk (the port sits far from both starts; default tile fraction 0.1 x 0.42) or just kill it for the cargo.
 - **Port:** a neutral building (`kTypePort`, public NodeState: x, y; JSON `port:{x,y}`; a blue pillar in both views). No seafaring faction yet.
 - **Wire:** Sparta's goods ride in the top 5 bits of the packed item levels (`me.goods`); a loaded Trader sets `kFlagLoaded` (0x40) in the unit row; events `goods_sold` and `port_sale`.
-- **Not built:** bots do not trade (the Theban bot does not sow Traders and the Spartan bot does not sell), no loaded-trader marker, no per-monster goods types, and the Spartan cannot sell to the port directly.
+- **Bots:** the Theban bot sows one Trader once it has 60 Bronze to spare; the Spartan bot does not hunt goods but sells plundered goods to a Trader in reach (the shop only if it stands there).
+- **Not built:** no loaded-trader marker, no per-monster goods types, and the Spartan cannot sell to the port directly.
 - Checks: `game/tests/test_goods.cpp`; live `client/tests/e2e_goods.gd` (javelins a beast, walks to the shop, sells); a Thebes bridge sow of kind 7 showed the Trader in the world.
+
+## The Minotaur can be killed
+
+Javelins thrown inside the Labyrinth now fly against the Labyrinth's own walls (they used the surface map before) and can hit the Minotaur (`Sim::boss`, fed its position by the server at 20 Hz). Guesses (`ObjectiveConfig`): 400 hp (about 12 base javelins); the kill pays 120 Drachma, 25 Kleos and 6 goods, and the Gods get their usual share of the Drachma as Devotion. A dead Minotaur vanishes from the clients' world and stops hunting; after 90 s it returns with 100 more hp per death (up to 5) and one escalation level stronger per death (faster, sees and hears further, recovers sooner). Tests: `maze_the_minotaur_dies_to_a_javelin_...` and `maze_a_javelin_thrown_inside_the_labyrinth_hits_the_minotaur`.
+
+The Spartan HUD shows the Gods' active curses under the Drachma line (lame foot, shop prices, Thebes bad harvest, tooth fields still).

@@ -44,6 +44,7 @@ inline constexpr uint8_t kBtnVolley = 64;   // javelin volley (R)
 // kMazeWorldX in x, so nothing on the surface (distance checks, fog, javelin rays) ever meets it, and every system
 // that moves a hero picks the right map from the position alone (hero_step_in). A power of two keeps floats exact.
 inline constexpr float kMazeWorldX = 4096.0f;
+inline constexpr uint32_t kMinotaurEventId = 0xFFF0;  // Event::a of the Minotaur (same as its monster id)
 inline constexpr float kPortalReachM = 3.5f;
 inline bool in_maze(Vec2 p) { return p.x >= kMazeWorldX * 0.5f; }
 struct MazePortal {
@@ -375,6 +376,17 @@ public:
     const std::map<uint32_t, Shrine>& shrines() const { return shrines_; }
     const Shop& shop() const { return shop_; }
     const Port& port() const { return port_; }
+    // The Labyrinth's Minotaur as a javelin target: the server tells the sim where it stands (world frame) at 20 Hz.
+    struct Boss {
+        Vec2 pos;
+        int hp = 0;
+        bool alive = true;
+        float respawn = 0;
+        int deaths = 0;
+    };
+    const Boss& boss() const { return boss_; }
+    void set_boss_pos(Vec2 p) { boss_.pos = p; }
+    bool hit_boss_for_tests(int damage, uint8_t attacker) { return hit_boss(damage, attacker); }
     int goods(uint8_t player) const { return player < players_.size() ? players_[player].goods : 0; }
     bool shop_open() const;
     // ---- the Gods
@@ -461,6 +473,9 @@ private:
     float riddle_time_ = 0, riddle_cooldown_ = 0;
     Shop shop_;
     Port port_;
+    Boss boss_;
+    bool hit_boss(int damage, uint8_t attacker);
+    void tick_boss(float dt);
     std::vector<Event> events_;
     std::vector<BashRam> bashes_;
     int kleos_[5] = {0, 0, 0, 0, 0};
