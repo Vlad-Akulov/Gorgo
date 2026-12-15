@@ -49,7 +49,7 @@ while time.time() < deadline:
         last = pos
         if move_from is None:
             move_from = time.time()
-        if worlds > 30 and ((last[0]-first[0])**2 + (last[1]-first[1])**2) ** 0.5 > 5.0:
+        if welcome is not None and worlds > 30 and ((last[0]-first[0])**2 + (last[1]-first[1])**2) ** 0.5 > 5.0:
             break
 
 ok = welcome is not None and first is not None
