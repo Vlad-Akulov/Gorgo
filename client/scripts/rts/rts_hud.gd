@@ -204,7 +204,7 @@ func _process(dt: float) -> void:
 		0: banner.text = "Waiting for the match"
 		2:
 			var w := int(m.get("winner", 0))
-			banner.text = "Draw" if w == 0 else ("Thebes win" if w == 2 else ("The Gods win" if w == 4 else "Sparta wins"))
+			banner.text = "Draw" if w == 0 else ("Thebes win" if w == 2 else ("The Gods win" if w == 4 else ("The Merchants win" if w == 5 else "Sparta wins")))
 		_: banner.text = ""
 
 	var counts = view.selection_counts()

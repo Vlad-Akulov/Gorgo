@@ -368,7 +368,10 @@ TEST(pocket_argo_can_shoot_a_thebes_unit) {
         o.unit = 0;
         o.orders = {{gorgo::pocket::OrderKind::kAttack, 0, 0, uint16_t(id)}, {gorgo::pocket::OrderKind::kAttack, 0, 0, uint16_t(id)}};
         rig.argo->send_pocket_orders(o);
-        rig.run(12.0);
+        for (int step = 0; step < 12; ++step) {  // the runner would chase the hero out of the disc: keep putting it back
+            sim.teleport_unit(id, rig.cell_m(arena, west_edge ? u0.cx + 4 : u0.cx - 4, u0.cy));
+            rig.run(1.0);
+        }
     }
     auto it = sim.units().find(id);
     CHECK(it == sim.units().end() || it->second.hp < hp0);

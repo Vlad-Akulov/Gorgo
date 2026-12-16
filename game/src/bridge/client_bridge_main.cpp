@@ -25,7 +25,7 @@ void on_signal(int) { g_stop = 1; }
 double seconds_since(Clock::time_point t0) { return std::chrono::duration<double>(Clock::now() - t0).count(); }
 
 void usage() {
-    std::fprintf(stderr, "usage: gorgo_client_bridge --server host:port [--faction sparta|thebes|argo|gods] [--listen-port 7101] [--godot-port 7102] [--name NAME] [--maps-dir maps]\n");
+    std::fprintf(stderr, "usage: gorgo_client_bridge --server host:port [--faction sparta|thebes|argo|gods|merchants] [--listen-port 7101] [--godot-port 7102] [--name NAME] [--maps-dir maps]\n");
 }
 }  // namespace
 
@@ -44,6 +44,7 @@ int main(int argc, char** argv) {
             else if (f == "thebes") faction = Faction::Thebes;
             else if (f == "argo") faction = Faction::Argo;
             else if (f == "gods") faction = Faction::Gods;
+            else if (f == "merchants") faction = Faction::Merchants;
             else return usage(), 2;
         } else if (a == "--listen-port") listen_port = std::atoi(next());
         else if (a == "--godot-port") godot_port = std::atoi(next());

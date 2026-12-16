@@ -99,7 +99,8 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
     put(s, "{\"t\":\"world\",\"tick\":%u", w.tick);
     if (w.me) {
         const PlayerState& m = *w.me;
-        const bool gods = m.faction == uint8_t(Faction::Gods);
+        const bool merchants = m.faction == uint8_t(Faction::Merchants);
+        const bool gods = m.faction == uint8_t(Faction::Gods) || merchants;  // both carry their own purse and counters in the reserved bytes
         const bool sparta = m.faction == uint8_t(Faction::Sparta);  // a Spartan's reserved bytes are upgrade levels (game_server.cpp), not income and pop
         put(s, ",\"me\":{\"bronze\":%u,\"drachma\":%u,\"kleos\":%u,\"faction\":%u,\"standards\":%u,\"hero_alive\":%u,\"respawn_ds\":%u,\"income\":%s,\"pop\":%u,\"pop_cap\":%u", (sparta || gods) ? 0u : m.bronze,
             sparta ? m.bronze : 0u, m.kleos, m.faction, m.standards, m.hero_alive, m.respawn_ds,
@@ -111,7 +112,10 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
             for (int id = 1; id <= 9; ++id) put(s, "%s%u", id > 1 ? "," : "", unsigned((packed >> (3 * (id - 1))) & 7));
             put(s, "],\"weapon\":%u,\"owned\":%u,\"standing\":%u,\"goods\":%u", unsigned((packed >> 27) & 3), unsigned((packed >> 29) & 7), unsigned(m.reserved[4]), unsigned(m.goods));
         } else if (!gods) put(s, ",\"standing\":%u,\"shield_drill\":%u,\"brute_drill\":%u,\"march_lvl\":%u,\"plates_lvl\":%u", unsigned(m.standards), unsigned(m.reserved[4] & 1), unsigned((m.reserved[4] >> 1) & 1), unsigned((m.reserved[4] >> 2) & 3), unsigned((m.reserved[4] >> 4) & 3));
-        if (gods) {  // `bronze` carried Devotion; reserved[0..4] power cooldowns (seconds) for powers 1..5, `standards` the sixth
+        if (merchants) {  // `bronze` carried Silver; see game_server.cpp for the byte layout
+            put(s, ",\"silver\":%u,\"price\":[%u,%u,%u],\"withheld\":%u,\"ship_s\":%u,\"guards\":%u,\"ships\":%u,\"trips\":%u", m.bronze, unsigned(m.reserved[0]), unsigned(m.reserved[1]),
+                unsigned(m.reserved[2]), unsigned(m.reserved[3]), unsigned(m.reserved[4]), unsigned(m.standards & 3), unsigned((m.standards >> 2) & 3), unsigned(m.standards >> 4));
+        } else if (gods) {  // `bronze` carried Devotion; reserved[0..4] power cooldowns (seconds) for powers 1..5, `standards` the sixth
             put(s, ",\"devotion\":%u,\"cd\":[%u,%u,%u,%u,%u,%u]", m.bronze, unsigned(m.reserved[0]), unsigned(m.reserved[1]), unsigned(m.reserved[2]), unsigned(m.reserved[3]),
                 unsigned(m.reserved[4]), unsigned(m.standards));
         }
@@ -301,9 +305,18 @@ std::optional<Command> parse_command(const Json& j) {
     else if (ty == "loot") c.type = Command::Type::Loot;
     else if (ty == "sell") c.type = Command::Type::Sell;
     else if (ty == "power") c.type = Command::Type::Power;
+    else if (ty == "trade") c.type = Command::Type::Trade;
     else return std::nullopt;
 
     if (c.type == Command::Type::Loot) return c;
+    if (c.type == Command::Type::Trade) {  // {"type":"trade","act":n,"a":x,"b":y}: a merchants' action (merchants.h MerchantAction)
+        auto act = int_in(j, "act", 1, 255);
+        if (!act) return std::nullopt;
+        c.building = uint32_t(*act);
+        auto a = num_in(j, "a"), bb = num_in(j, "b");
+        c.target = {a ? float(*a) : 0.0f, bb ? float(*bb) : 0.0f};
+        return c;
+    }
     if (c.type == Command::Type::Power) {  // {"type":"power","id":n,"x":m,"y":m}: a god power (gods.h Power); x and y for targeted ones
         auto id = int_in(j, "id", 1, 255);
         if (!id) return std::nullopt;

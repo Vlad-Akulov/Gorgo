@@ -1,0 +1,139 @@
+// The Merchants' seat: markup, boycott, cut, ships, guards, and the profit Deed (merchants.h).
+#include <cmath>
+#include <memory>
+
+#include "gorgo/game/sim.h"
+#include "test.h"
+
+using namespace gorgo::game;
+
+namespace {
+
+std::shared_ptr<const GameMap> arena() {
+    std::string err;
+    auto m = GameMap::load_file(std::string(GORGO_TEST_DATA) + "/test_arena.json", &err);
+    if (!m) gorgo::test::fail(__FILE__, __LINE__, "cannot load arena: " + err);
+    return std::make_shared<const GameMap>(std::move(*m));
+}
+
+void run(Sim& s, double seconds) {
+    for (int i = 0, n = int(seconds * s.config().tick_hz); i < n; ++i) s.tick();
+}
+
+struct Rig {
+    Sim sim;
+    uint8_t sp = 0, th = 0, mc = 0;
+    uint32_t hero = 0;
+    static SimConfig cfg(SimConfig c) {
+        c.trade.season_seconds = 20.0f;
+        c.match_seconds = 900.0f;
+        return c;
+    }
+    explicit Rig(SimConfig c = SimConfig{}) : sim(arena(), cfg(c)) {
+        sp = sim.add_player(Faction::Sparta, "s", false);
+        th = sim.add_player(Faction::Thebes, "t", false);
+        mc = sim.add_player(Faction::Merchants, "m", false);
+        sim.begin_match();
+        hero = sim.player(sp)->hero;
+    }
+    CommandResult act(MerchantAction a, float x = 0, float y = 0) {
+        Command c;
+        c.type = Command::Type::Trade;
+        c.building = uint32_t(a);
+        c.target = {x, y};
+        return sim.command(mc, c);
+    }
+    CommandResult buy(uint32_t item) {
+        Command c;
+        c.type = Command::Type::Buy;
+        c.building = item;
+        return sim.command(sp, c);
+    }
+    Player& purse(uint8_t i) { return *const_cast<Player*>(sim.player(i)); }
+    void to_shop() { CHECK(sim.teleport_hero(hero, sim.shop().pos)); }
+};
+
+}  // namespace
+
+TEST(merchants_one_seat_and_a_starting_purse) {
+    Rig r;
+    CHECK(r.sim.has_merchants());
+    CHECK_EQ(r.sim.add_player(Faction::Merchants, "again", false), uint8_t(255));
+    CHECK_EQ(r.purse(r.mc).bronze, double(r.sim.config().merchants.start_silver));
+    CHECK(r.sim.command(r.sp, [] { Command c; c.type = Command::Type::Trade; c.building = 4; return c; }()) == CommandResult::NotAllowed);
+}
+
+TEST(merchants_markup_changes_the_price_and_the_cut_pays_them) {
+    Rig r;
+    r.purse(r.sp).drachma = 2000;
+    r.to_shop();
+    const int list = item_info(uint32_t(Item::HeroHp))->cost[0];
+    CHECK(r.act(MerchantAction::SetPrice, 1, 200) == CommandResult::Ok);
+    const double silver0 = r.purse(r.mc).bronze;
+    CHECK(r.buy(uint32_t(Item::HeroHp)) == CommandResult::Ok);
+    CHECK_EQ(int(2000 - r.purse(r.sp).drachma), list * 2);
+    CHECK_EQ(int(std::lround(r.purse(r.mc).bronze - silver0)), list * 2 * r.sim.config().merchants.cut_pct / 100);
+    CHECK(r.act(MerchantAction::SetPrice, 1, 20) == CommandResult::Invalid);  // below the floor
+    CHECK(r.act(MerchantAction::SetPrice, 5, 100) == CommandResult::Invalid);  // no such group
+}
+
+TEST(merchants_can_withhold_a_group_and_a_weapon) {
+    Rig r;
+    r.purse(r.sp).drachma = 2000;
+    r.to_shop();
+    CHECK(r.act(MerchantAction::Withhold, 3, 1) == CommandResult::Ok);  // the Spartan upgrades
+    CHECK(r.buy(uint32_t(Item::HeroHp)) == CommandResult::ShopClosed);
+    CHECK(r.act(MerchantAction::Withhold, 3, 0) == CommandResult::Ok);
+    CHECK(r.buy(uint32_t(Item::HeroHp)) == CommandResult::Ok);
+    CHECK(r.act(MerchantAction::Withhold, 0, 1) == CommandResult::Ok);  // weapon slot 0
+    CHECK(r.buy(kWeaponItemBase) == CommandResult::ShopClosed);
+    CHECK(r.buy(kWeaponItemBase + 1) == CommandResult::Ok);
+}
+
+TEST(merchants_ships_cost_silver_come_home_with_profit_and_earn_kleos) {
+    Rig r;
+    const MerchantConfig& m = r.sim.config().merchants;
+    r.purse(r.mc).bronze = 1000;
+    CHECK(r.act(MerchantAction::Ship) == CommandResult::Ok);
+    CHECK(r.act(MerchantAction::Ship) == CommandResult::Ok);
+    CHECK(r.act(MerchantAction::Ship) == CommandResult::QueueFull);  // two ships at most
+    CHECK_EQ(int(r.purse(r.mc).bronze), 1000 - 2 * m.ship_cost);
+    run(r.sim, m.ship_s + 1);
+    CHECK_EQ(int(r.purse(r.mc).bronze), 1000 + 2 * (m.ship_pay - m.ship_cost));
+    CHECK_EQ(r.sim.kleos(Faction::Merchants), 2 * (m.ship_pay - m.ship_cost) / m.silver_per_kleos);
+    r.purse(r.mc).bronze = 10;
+    CHECK(r.act(MerchantAction::Ship) == CommandResult::CannotAfford);
+}
+
+TEST(merchants_guards_blunt_a_loot_and_the_loot_costs_them) {
+    Rig r;
+    r.purse(r.sp).drachma = 3000;
+    r.purse(r.mc).bronze = 500;
+    r.to_shop();
+    CHECK(r.buy(uint32_t(Item::HeroHp)) == CommandResult::Ok);
+    CHECK(r.buy(uint32_t(Item::JavelinDamage)) == CommandResult::Ok);
+    CHECK(r.act(MerchantAction::Guard) == CommandResult::Ok);
+    CHECK(r.act(MerchantAction::Guard) == CommandResult::Ok);
+    const int till = r.sim.shop().till;
+    run(r.sim, 3 * 20 + 1);
+    r.to_shop();
+    const double d0 = r.purse(r.sp).drachma, s0 = r.purse(r.mc).bronze;
+    Command c;
+    c.type = Command::Type::Loot;
+    CHECK(r.sim.command(r.sp, c) == CommandResult::Ok);
+    const int expect = till * r.sim.config().trade.loot_percent / 100 * (100 - 2 * r.sim.config().merchants.guard_loot_cut_pct) / 100;
+    CHECK_EQ(int(r.purse(r.sp).drachma - d0), expect);
+    CHECK(r.purse(r.mc).bronze < s0);
+}
+
+TEST(merchants_reaching_the_goal_in_profit_wins) {
+    SimConfig c;
+    c.kleos_goal = 4;
+    Rig r(c);
+    r.purse(r.mc).bronze = 1000;
+    r.act(MerchantAction::Ship);
+    r.act(MerchantAction::Ship);
+    run(r.sim, r.sim.config().merchants.ship_s + 1);
+    CHECK(r.sim.phase() == kPhaseOver);
+    CHECK(r.sim.winner() == Faction::Merchants);
+}

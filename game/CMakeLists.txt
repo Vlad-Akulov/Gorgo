@@ -16,6 +16,7 @@ add_library(gorgo_game
     src/combat.cpp
     src/objectives.cpp
     src/gods.cpp
+    src/merchants.cpp
     src/messages.cpp
     src/bots.cpp
     src/game_server.cpp
@@ -78,6 +79,7 @@ if(GORGO_NET_TESTS)
         tests/test_troops.cpp
         tests/test_weapons.cpp
         tests/test_gods.cpp
+        tests/test_merchants.cpp
         tests/test_goods.cpp
     )
     target_include_directories(gorgo_game_tests PRIVATE ${CMAKE_SOURCE_DIR}/net/tests)
