@@ -259,6 +259,8 @@ func _process(dt: float) -> void:
 		else:
 			var secs := float(best[4]) * RAID_TIME / 100.0
 			prompt = "Stripping the mine: %.1f / %.0f s" % [secs, RAID_TIME]
+	elif _shop_valid and int(me.get("drachma", 0)) >= 40 and bool(shop.get("open", true)):
+		prompt = "You have %d Drachma: spend it at the SHOP (pink marker, %d m)" % [int(me.get("drachma", 0)), int(_shop_dist)]
 	elif int(me.get("standards", 0)) < 2:
 		prompt = "Press E to plant a Standard"
 		if best != null:

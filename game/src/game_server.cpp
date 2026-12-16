@@ -318,7 +318,7 @@ void GameServer::publish() {
         s.hp = uint16_t(std::max(0, b.hp));
         s.kind = uint8_t(b.kind);
         s.faction = uint8_t(b.faction);
-        if (b.kind == BuildingKind::ToothField && !b.queue.empty()) {
+        if (Sim::raises_units(b.kind) && !b.queue.empty()) {
             const float total = stats_of(b.queue.front()).sow_time;
             s.progress = uint8_t(std::clamp(int((1.0f - std::max(0.0f, b.sow_left) / total) * 100.0f), 0, 100));
         }
@@ -454,6 +454,8 @@ void GameServer::publish() {
             s.reserved[0] = uint8_t(tenths & 0xFF), s.reserved[1] = uint8_t((tenths >> 8) & 0xFF);
             s.reserved[2] = uint8_t(std::min<size_t>(sim_->population(i), 255));  // live plus queued units
             s.reserved[3] = uint8_t(std::min<size_t>(sim_->population_cap(), 255));
+            const int wood = int(std::clamp(p->wood, 0.0, 65535.0));  // hero_alive and respawn_ds carry no meaning for Thebes: wood, little endian
+            s.hero_alive = uint8_t(wood & 0xFF), s.respawn_ds = uint8_t((wood >> 8) & 0xFF);
         }
         if (p->faction == Faction::Gods) {
             // Devotion rides in `bronze`. The 11 cooldowns are 5 bits each (units of 2 s, rounded up, cap 62 s),

@@ -168,6 +168,7 @@ uint8_t Sim::add_player(Faction faction, const std::string& name, bool bot) {
     p.name = name;
     p.bot = bot;
     p.bronze = config_.start_bronze;
+    if (config_.economy.tiered) p.wood = config_.economy.start_wood;
     p.entity = new_id();
     players_.push_back(p);
     Player& player = players_.back();
@@ -279,39 +280,70 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
 
     if (c.type == Command::Type::Sow) {
         auto it = buildings_.find(c.building);
-        if (it == buildings_.end() || it->second.kind != BuildingKind::ToothField) return CommandResult::Invalid;
+        if (it == buildings_.end() || !raises_units(it->second.kind)) return CommandResult::Invalid;
         Building& field = it->second;
         if (field.owner != player_index) return CommandResult::NotAllowed;
+        if (!can_make(field, c.kind)) return CommandResult::Invalid;
         if (field.build_left > 0) return CommandResult::Invalid;  // still being raised
         if (c.kind < UnitKind::Runner || c.kind > UnitKind::Trader) return CommandResult::Invalid;
         if (!unit_unlocked(player_index, c.kind)) return CommandResult::Locked;
         if (field.queue.size() >= kSowQueueMax) return CommandResult::QueueFull;
         if (population(player_index) >= kPopCap) return CommandResult::PopulationCap;
         const UnitStats& s = stats_of(c.kind);
-        if (p.bronze < s.cost) return CommandResult::CannotAfford;
+        // Tiered: the Barracks and Pit troops also cost wood (a third of the Bronze price: spears and shields are timber).
+        const bool timber = config_.economy.tiered && c.kind != UnitKind::Runner && c.kind != UnitKind::Worker && c.kind != UnitKind::Trader;
+        const double wood = timber ? double(s.cost / 3) : 0.0;
+        if (p.bronze < s.cost || p.wood < wood) return CommandResult::CannotAfford;
         p.bronze -= s.cost;
+        p.wood -= wood;
         field.queue.push_back(c.kind);
         return CommandResult::Ok;
     }
 
-    if (c.type == Command::Type::Build) {
+    if (c.type == Command::Type::Build) {  // c.building = the kind to raise (0 = a tooth field); the others need the tiered economy
         if (!std::isfinite(c.target.x) || !std::isfinite(c.target.y) || !map_->walkable(c.target)) return CommandResult::Invalid;
-        size_t fields = 0;
+        const EconomyConfig& ec = config_.economy;
+        BuildingKind kind = BuildingKind::ToothField;
+        if (c.building != 0) {
+            if (c.building < 2 || c.building > 6 || c.building == 3) return CommandResult::Invalid;
+            kind = BuildingKind(c.building);
+            if (kind != BuildingKind::ToothField && !ec.tiered) return CommandResult::Invalid;
+        }
+        size_t fields = 0, of_kind = 0;
         bool near_own = false;
         for (const auto& [id, b] : buildings_) {
-            if (b.kind != BuildingKind::ToothField || b.owner != player_index || b.hp <= 0) continue;
-            ++fields;
+            if (!raises_units(b.kind) && b.kind != BuildingKind::Sawmill) continue;
+            if (b.owner != player_index || b.hp <= 0) continue;
+            if (b.kind == BuildingKind::ToothField) ++fields;
+            if (b.kind == kind) ++of_kind;
             near_own |= distance(b.pos, c.target) <= kFieldReach;
         }
         for (const auto& [id, u] : units_) near_own |= u.owner == player_index && u.hp > 0 && distance(u.pos, c.target) <= kFieldReach;
-        if (fields >= kMaxFields || !near_own) return CommandResult::Invalid;
+        if (!near_own) return CommandResult::Invalid;
+        if (kind == BuildingKind::ToothField && fields >= kMaxFields) return CommandResult::Invalid;
+        if (kind == BuildingKind::Sawmill && int(of_kind) >= ec.max_sawmills) return CommandResult::Invalid;
+        if (kind == BuildingKind::Barracks && int(of_kind) >= ec.max_barracks) return CommandResult::Invalid;
+        if (kind == BuildingKind::Pit && int(of_kind) >= ec.max_pits) return CommandResult::Invalid;
         for (const auto& [id, b] : buildings_)
             if (b.hp > 0 && distance(b.pos, c.target) < 2.0f * kToothFieldRadius + 1.0f) return CommandResult::Invalid;  // not on top of something
-        if (p.bronze < kFieldCost) return CommandResult::CannotAfford;
-        p.bronze -= kFieldCost;
+        double bronze = kFieldCost, wood = 0;
+        if (ec.tiered) {
+            if (kind == BuildingKind::ToothField) bronze = kFieldCost, wood = ec.field_wood;
+            else if (kind == BuildingKind::Sawmill) bronze = ec.sawmill_bronze;
+            else if (kind == BuildingKind::Barracks) {
+                if (upgrade_level(player_index, Item::ShieldwallDrill) == 0) return CommandResult::Locked;  // the blueprint
+                bronze = ec.barracks_bronze, wood = ec.barracks_wood;
+            } else {
+                if (upgrade_level(player_index, Item::BruteDrill) == 0) return CommandResult::Locked;
+                bronze = ec.pit_bronze, wood = ec.pit_wood;
+            }
+        }
+        if (p.bronze < bronze || p.wood < wood) return CommandResult::CannotAfford;
+        p.bronze -= bronze;
+        p.wood -= wood;
         Building b;
         b.id = new_id();
-        b.kind = BuildingKind::ToothField;
+        b.kind = kind;
         b.faction = Faction::Thebes;
         b.owner = player_index;
         b.pos = c.target;
@@ -394,7 +426,7 @@ size_t Sim::population(uint8_t player) const {
     size_t n = 0;
     for (const auto& [id, u] : units_) n += u.owner == player && u.hp > 0;
     for (const auto& [id, b] : buildings_)
-        if (b.kind == BuildingKind::ToothField && b.owner == player) n += b.queue.size();
+        if (raises_units(b.kind) && b.owner == player) n += b.queue.size();
     return n;
 }
 
@@ -984,15 +1016,17 @@ void Sim::tick_buildings(float dt) {
 
 // Workers standing at a Theban-owned mine produce Bronze; the third worker at a mine is the last
 // that adds anything. Everything else is a small flat trickle.
-int Sim::workers_at(const Node& n, uint32_t except) const {
+int Sim::workers_near(Vec2 at, float radius, uint32_t except) const {
     int count = 0;
     for (const auto& [id, u] : units_)
-        if (id != except && u.kind == UnitKind::Worker && u.hp > 0 && distance(u.pos, n.pos) <= kMineRadius) ++count;
+        if (id != except && u.kind == UnitKind::Worker && u.hp > 0 && distance(u.pos, at) <= radius) ++count;
     return count;
 }
 
+int Sim::workers_at(const Node& n, uint32_t except) const { return workers_near(n.pos, kMineRadius, except); }
+
 float Sim::bronze_income() const {
-    float income = kBaseBronzePerSecond;
+    float income = config_.economy.tiered ? config_.economy.base_bronze : kBaseBronzePerSecond;
     for (const auto& [id, n] : nodes_)
         if (n.owner == Faction::Thebes) income += kBronzePerWorker * float(std::min(workers_at(n), kWorkersPerMine));
     return harvest_left_ > 0 ? income * float(config_.gods.harvest_income_pct) / 100.0f : income;
@@ -1001,12 +1035,60 @@ float Sim::bronze_income() const {
 void Sim::tick_economy(float dt) {
     const float income = bronze_income();
     for (Player& p : players_)
-        if (p.faction == Faction::Thebes) p.bronze += double(income * dt);
+        if (p.faction == Faction::Thebes) {
+            p.bronze += double(income * dt);
+            if (config_.economy.tiered) p.wood += double(wood_income(p.index) * dt);
+        }
+}
+
+// Workers within a Sawmill's yard cut wood: three at most per mill.
+float Sim::wood_income(uint8_t player) const {
+    const EconomyConfig& ec = config_.economy;
+    if (!ec.tiered) return 0;
+    float income = 0;
+    for (const auto& [id, b] : buildings_)
+        if (b.kind == BuildingKind::Sawmill && b.owner == player && b.hp > 0 && b.build_left <= 0)
+            income += ec.wood_per_worker * float(std::min(workers_near(b.pos, ec.sawmill_radius), ec.workers_per_sawmill));
+    return income;
+}
+
+bool Sim::can_make(const Building& b, UnitKind kind) const {
+    if (!config_.economy.tiered) return b.kind == BuildingKind::ToothField;
+    switch (b.kind) {
+        case BuildingKind::ToothField: return kind == UnitKind::Runner || kind == UnitKind::Worker || kind == UnitKind::Trader;
+        case BuildingKind::Barracks: return kind == UnitKind::Shieldwall || kind == UnitKind::Slinger;
+        case BuildingKind::Pit: return kind == UnitKind::Brute || kind == UnitKind::Drummer;
+        default: return false;
+    }
 }
 
 // An idle worker walks to the nearest Theban mine with a free slot and stays there. Players can
 // still move workers wherever they like; once idle somewhere useless they go back to work.
 void Sim::assign_worker(Unit& u) {
+    if (config_.economy.tiered) {  // wood first while it is short of the gold
+        const Player& pl = players_[u.owner];
+        const Building* mill = nullptr;
+        if (pl.wood < pl.bronze * 0.6 + 40.0) {
+            for (const auto& [bid, b] : buildings_) {
+                if (b.kind != BuildingKind::Sawmill || b.owner != u.owner || b.hp <= 0 || b.build_left > 0) continue;
+                const float r = config_.economy.sawmill_radius;
+                int load = workers_near(b.pos, r, u.id);
+                for (const auto& [uid, o] : units_)
+                    if (uid != u.id && o.kind == UnitKind::Worker && o.hp > 0 && o.order == Unit::Order::Move && distance(o.goal, b.pos) <= r && distance(o.pos, b.pos) > r) ++load;
+                if (load >= config_.economy.workers_per_sawmill) continue;
+                if (!mill || distance(u.pos, b.pos) < distance(u.pos, mill->pos)) mill = &b;
+            }
+        }
+        if (mill) {
+            if (distance(u.pos, mill->pos) <= config_.economy.sawmill_radius) return;
+            u.order = Unit::Order::Move;
+            u.goal = map_->nearest_walkable(mill->pos + direction_of(float(u.id) * 2.1f) * 3.5f);
+            u.path.clear();
+            u.path_index = 0;
+            u.repath_in = 0;
+            return;
+        }
+    }
     const Node* best = nullptr;
     int best_load = 0;
     for (const auto& [id, n] : nodes_) {
