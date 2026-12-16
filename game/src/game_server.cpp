@@ -417,10 +417,14 @@ void GameServer::publish() {
             s.reserved[3] = uint8_t(std::min<size_t>(sim_->population_cap(), 255));
         }
         if (p->faction == Faction::Gods) {
-            // Devotion rides in `bronze`; reserved[0..4] = seconds of cooldown left on powers 1..5, `standards` = power 6.
+            // Devotion rides in `bronze`. The 11 cooldowns are 5 bits each (units of 2 s, rounded up, cap 62 s),
+            // little endian across reserved[0..4], `standards` and `goods` (a Gods seat has no use for those two).
             s.bronze = uint32_t(std::max(0.0, p->devotion));
-            for (int k = 1; k <= 5; ++k) s.reserved[size_t(k - 1)] = uint8_t(std::clamp(int(std::ceil(sim_->god_cooldown(Power(k)))), 0, 255));
-            s.standards = uint8_t(std::clamp(int(std::ceil(sim_->god_cooldown(Power::Stillness))), 0, 255));
+            uint64_t bits = 0;
+            for (int k = 1; k <= kPowerCount; ++k) bits |= uint64_t(std::clamp(int(std::ceil(sim_->god_cooldown(Power(k)) / 2.0f)), 0, 31)) << (5 * (k - 1));
+            for (int b = 0; b < 5; ++b) s.reserved[size_t(b)] = uint8_t(bits >> (8 * b));
+            s.standards = uint8_t(bits >> 40);
+            s.goods = uint8_t(bits >> 48);
         }
         if (p->faction == Faction::Merchants) {
             // Silver rides in `bronze`; reserved[0..2] = markup percent for groups 1..3, [3] = withheld bits, [4] = seconds to the first ship's return;

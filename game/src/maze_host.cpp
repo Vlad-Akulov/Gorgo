@@ -83,6 +83,10 @@ void MazeHost::respawn(int deaths) {
     for (int i = 0; i < deaths && i < int(labyrinth::kMaxLevel); ++i) minotaur_->fail_attempt();
 }
 
+void MazeHost::enrage(int levels) {
+    for (int i = 0; i < levels; ++i) minotaur_->fail_attempt();
+}
+
 bool MazeHost::in_chamber(Vec2 world) const {
     const Vec2 nav = {world.x - kMazeWorldX - kNavOffsetM, world.y - kNavOffsetM};
     const int cx = int(nav.x / 4.0f), cy = int(nav.y / 4.0f);

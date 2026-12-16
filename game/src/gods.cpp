@@ -14,6 +14,11 @@ const PowerInfo kPowers[] = {
     {Power::Earthquake, 80, 30.0f, true, "Earthquake", "hurts and stuns everything in an area"},
     {Power::Summon, 70, 25.0f, true, "Summon beast", "a hostile beast appears"},
     {Power::Stillness, 60, 40.0f, false, "Stillness", "every tooth field stops raising units"},
+    {Power::RouseBeasts, 50, 40.0f, false, "Rouse the beasts", "dead beasts return and every beast hunts from farther"},
+    {Power::WakeMinotaur, 90, 60.0f, false, "Wake the Minotaur", "the Labyrinth's Minotaur returns now, stronger"},
+    {Power::Plague, 70, 45.0f, false, "Plague", "every Theban unit loses a quarter of its health"},
+    {Power::SealShrines, 50, 40.0f, false, "Seal the shrines", "every shrine rests for a minute"},
+    {Power::Smite, 60, 20.0f, true, "Smite", "a bolt lands at a point after a short warning"},
 };
 }  // namespace
 
@@ -52,6 +57,27 @@ void Sim::tick_gods(float dt) {
     harvest_left_ = std::max(0.0f, harvest_left_ - dt);
     market_left_ = std::max(0.0f, market_left_ - dt);
     stillness_left_ = std::max(0.0f, stillness_left_ - dt);
+    rouse_left_ = std::max(0.0f, rouse_left_ - dt);
+    // Smites land when their warning runs out.
+    const GodConfig& g = config_.gods;
+    for (size_t i = 0; i < smites_.size();) {
+        smites_[i].left -= dt;
+        if (smites_[i].left > 0) {
+            ++i;
+            continue;
+        }
+        const Vec2 at = smites_[i].pos;
+        smites_.erase(smites_.begin() + long(i));
+        std::vector<uint32_t> hit;
+        for (auto& [id, u] : units_)
+            if (u.hp > 0 && distance(u.pos, at) <= g.smite_radius) hit.push_back(id);
+        for (uint32_t id : hit) damage_unit(units_[id], g.smite_unit_damage, 255);
+        for (auto& [id, h] : heroes_)
+            if (h.alive && !in_maze(h.pos) && distance(h.pos, at) <= g.smite_radius) damage_hero(h, g.smite_hero_damage, 0, false);
+        for (auto& [id, b] : buildings_)
+            if (b.hp > 0 && b.faction == Faction::Thebes && distance(b.pos, at) <= g.smite_radius) damage_building(b, g.smite_building_damage, 255);
+        emit({Event::Type::GodPower, uint32_t(Power::Smite), 0, at, {}, 2});  // 2 = the bolt lands
+    }
 }
 
 // A share of what a Spartan deed pays goes to the Gods as Devotion.
@@ -94,6 +120,38 @@ CommandResult Sim::god_command(uint8_t player_index, const Command& c) {
                 if (b.hp > 0 && b.faction == Faction::Thebes && distance(b.pos, at) <= g.quake_radius) damage_building(b, g.quake_building_damage, 255);
             break;
         }
+        case Power::RouseBeasts:
+            rouse_left_ = g.rouse_s;
+            for (auto& [id, b] : beasts_) {
+                if (b.hp > 0) continue;
+                b.hp = config_.objectives.beast_hp, b.pos = b.home, b.respawn = 0, b.chasing = false;
+                ++effect;
+            }
+            break;
+        case Power::WakeMinotaur:
+            if (!maze_) return CommandResult::Invalid;
+            ++boss_.wakes;
+            if (!boss_.alive) boss_.respawn = 0;  // back at once (tick_boss)
+            effect = 1;
+            break;
+        case Power::Plague:
+            for (auto& [id, u] : units_) {
+                if (u.hp <= 0) continue;
+                damage_unit(u, std::max(1, stats_of(u.kind).hp * g.plague_pct / 100), 255);
+                ++effect;
+            }
+            break;
+        case Power::SealShrines:
+            for (auto& [id, s] : shrines_) {
+                s.cooldown = std::max(s.cooldown, g.seal_s);
+                s.progress = 0;
+                ++effect;
+            }
+            break;
+        case Power::Smite:
+            smites_.push_back({c.target, g.smite_delay_s});
+            effect = 1;
+            break;
         case Power::Summon: {
             int alive = 0;
             for (const auto& [id, b] : beasts_) alive += b.summoned && b.hp > 0;

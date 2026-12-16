@@ -86,8 +86,19 @@ void Bot::think_gods(Sim& sim, uint8_t player) {
     if (sparta_ahead) {
         if (hero_alive && sim.shop().exists() && distance(hero_pos, sim.shop().pos) <= 20.0f && cast(Power::MarketFever)) return;
         if (hero_alive && cast(Power::LameFoot)) return;
+        if (hero_alive && in_maze(hero_pos) && cast(Power::WakeMinotaur)) return;  // the Labyrinth is where he hides
+        if (hero_alive && !in_maze(hero_pos)) {
+            for (const auto& [sid, sh] : sim.shrines())
+                if (distance(sh.pos, hero_pos) <= 10.0f && sh.cooldown <= 0 && cast(Power::SealShrines)) return;
+            for (const auto& [bid, b] : sim.beasts())
+                if (b.hp > 0 && distance(b.pos, hero_pos) <= 40.0f && cast(Power::RouseBeasts)) return;
+            const auto hh = sim.heroes().find(hero_id);
+            if (hh != sim.heroes().end() && cast(Power::Smite, hero_pos + hh->second.vel * sim.config().gods.smite_delay_s)) return;  // where he will be
+        }
         if (hero_alive && cast(Power::Summon, hero_pos + Vec2{18.0f, 0})) return;
     } else {
+        if (best >= 6 && cast(Power::Plague)) return;
+        if (best >= 3 && cast(Power::Smite, crowd)) return;
         if (best >= 4 && cast(Power::Earthquake, crowd)) return;
         if (cast(Power::BadHarvest)) return;
         if (cast(Power::Stillness)) return;

@@ -185,7 +185,7 @@ func _process(dt: float) -> void:
 	if view.gods_panel != null and int(me.get("faction", 0)) == Net.FACTION_MERCHANTS:
 		bronze_label.text = "Silver  %d" % int(me.get("silver", 0))
 	elif view.gods_panel != null:
-		bronze_label.text = "Devotion  %d" % int(me.get("devotion", 0))
+		bronze_label.text = "Devotion  %d  (+%.2f/s from followers)" % [int(me.get("devotion", 0)), view.gods_panel.followers_now() * view.gods_panel.FOLLOWER_RATE]
 	else:
 		bronze_label.text = "Bronze  %d" % bronze if income == null else "Bronze  %d  (+%.1f/s)" % [bronze, float(income)]
 	_update_shop(me, bronze)

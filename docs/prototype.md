@@ -402,3 +402,20 @@ The Spartan HUD shows the Gods' active curses under the Drachma line (lame foot,
 - **Esc help:** `HelpOverlay` has one table per seat (Sparta, Thebes, Gods, Merchants); it picks by seat. Controls for new buttons (Q/R, T, G, keys 5-7) were added.
 - **Menu:** the same button and blurb for each seat (Sparta, Thebes, Gods), a greyed "Merchants (coming soon)" row, the offline demo and Quit.
 - **Adding the merchants' seat:** add a row to `UiKit.HINTS` (id 5 is reserved), a table in `HelpOverlay` (a placeholder exists) and enable the menu row (`_seat(...)` in `main.gd`); build the view from `UiKit.top_bar`, `UiKit.panel_style` and `UiKit.hint_line`.
+
+## The Gods, deeper (11 powers)
+
+More ways to earn Devotion (guesses, `GodConfig`): +15 when the Spartan dies; a 25% tithe of everything either side spends at the shop (Drachma or Bronze alike).
+
+Five more powers (cost / rest), keys 7, 8, 9, 0 and minus in the panel (the first six are as above):
+- **7 Rouse the beasts** 50/40: every dead beast returns at once and, for 30 s, beasts notice and leash from twice as far.
+- **8 Wake the Minotaur** 90/60: a dead Minotaur returns now; an alive one gets a level stronger (faster, sees and hears farther); each wake also counts for every later respawn. Refused (nothing spent) on a server without the Labyrinth.
+- **9 Plague** 70/45: every Theban unit loses 25% of its maximum health (it can kill the weak; each death still costs Devotion).
+- **10 Seal the shrines** 50/40: every shrine rests for 60 s and loses anyone's progress.
+- **11 Smite** 60/20 at a point: after a 1.2 s warning (a red spark, then the bolt) everything within 4 m is hit hard: 45 to the hero, 150 to units, 60 to Theban buildings. Aim where he is going.
+
+Wire: the 11 cooldowns are 5 bits each in steps of 2 s (ceil, cap 62 s) in the Gods' PlayerState (`reserved[0..4]`, `standards`, `goods`); bridge `me.cd` gives 11 numbers in seconds. The Gods bot uses all eleven (Smite on the hero's predicted position, Wake the Minotaur when he is inside, Seal the shrines when he is at one, Plague when Thebes is ahead and crowded).
+
+Note: an extra `reserve_ids` in `GameServer::reset_match` shifted ids and made `pocket_argo_can_shoot_a_thebes_unit` fail (the runner chased the hero out of the pocket disc); PR 76 fixed the test. The cooldowns still ride in the player state, which needs no new entity.
+
+The Gods panel lists every Devotion source with its amount and the live follower trickle; the top bar shows Devotion with the current rate. With no Theban units it warns that only the Spartan's deeds pay.

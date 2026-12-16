@@ -241,3 +241,23 @@ TEST(maze_a_javelin_thrown_inside_the_labyrinth_hits_the_minotaur) {
     CHECK(h.alive);
     CHECK(!sim.boss().alive);
 }
+
+TEST(maze_the_gods_can_wake_a_dead_minotaur_at_once_and_stronger) {
+    MazeRig r;
+    Sim& sim = r.sim();
+    r.run(10);
+    CHECK(sim.hit_boss_for_tests(100000, 0));
+    CHECK(!sim.boss().alive);
+    uint8_t gods = 255;
+    for (uint8_t i = 0; i < 4; ++i)
+        if (sim.player(i) && sim.player(i)->faction == Faction::Gods) gods = i;
+    CHECK(gods != 255);
+    const_cast<Player*>(sim.player(gods))->devotion = 300;
+    Command c;
+    c.type = Command::Type::Power;
+    c.building = uint32_t(Power::WakeMinotaur);
+    CHECK(sim.command(gods, c) == CommandResult::Ok);
+    r.run(30);
+    CHECK(sim.boss().alive);  // back within half a second, not after its 5 s respawn timer
+    CHECK(sim.boss().hp > sim.config().objectives.minotaur_hp);
+}
