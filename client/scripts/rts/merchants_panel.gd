@@ -1,0 +1,149 @@
+extends CanvasLayer
+# The Corinthian merchants' counter: Silver, the profit Deed, a markup slider per group of goods, a boycott switch per
+# group and per weapon, cargo ships to the port, guards for the shop. The server is the authority (game/src/merchants.cpp).
+# Same hooks as the Gods panel: key() and consume_click() are called by the RTS view, which shows the whole map.
+
+const GROUPS := ["Spartan upgrades", "Theban upgrades", "Weapons"]
+const MIN_PCT := 50
+const MAX_PCT := 200
+const SHIP_COST := 80
+const GUARD_COST := 70
+
+var view
+var silver_label: Label
+var deed_label: Label
+var status_label: Label
+var hint_label: Label
+var price_labels := []
+var withhold_buttons := {}  # bit -> Button
+var ship_button: Button
+var guard_button: Button
+
+func _ready() -> void:
+	layer = 11
+	var panel := PanelContainer.new()
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.09, 0.12, 0.1, 0.92)
+	st.border_color = Color(0.95, 0.75, 0.3)
+	st.set_border_width_all(2)
+	st.set_corner_radius_all(6)
+	st.set_content_margin_all(8)
+	panel.add_theme_stylebox_override("panel", st)
+	panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	panel.position = Vector2(12, -430)
+	add_child(panel)
+	var col := VBoxContainer.new()
+	panel.add_child(col)
+	silver_label = _label("Silver 0", 24, Color(0.98, 0.9, 0.5))
+	col.add_child(silver_label)
+	deed_label = _label("", 14, Color(0.8, 0.95, 0.8))
+	col.add_child(deed_label)
+	for g in range(3):
+		var row := HBoxContainer.new()
+		var minus := Button.new()
+		minus.text = "-"
+		minus.pressed.connect(_nudge.bind(g + 1, -10))
+		var plus := Button.new()
+		plus.text = "+"
+		plus.pressed.connect(_nudge.bind(g + 1, 10))
+		var lab := _label("", 15, Color.WHITE)
+		lab.custom_minimum_size = Vector2(230, 0)
+		price_labels.append(lab)
+		row.add_child(minus)
+		row.add_child(plus)
+		row.add_child(lab)
+		col.add_child(row)
+	col.add_child(_label("Withhold (a boycott costs you sales):", 13, Color(0.85, 0.85, 0.7)))
+	var wrow := HFlowContainer.new()
+	wrow.custom_minimum_size = Vector2(310, 0)
+	col.add_child(wrow)
+	for bit in [3, 4, 0, 1, 2]:
+		var b := Button.new()
+		b.toggle_mode = true
+		b.pressed.connect(_toggle.bind(bit))
+		wrow.add_child(b)
+		withhold_buttons[bit] = b
+	ship_button = Button.new()
+	ship_button.pressed.connect(_ship)
+	col.add_child(ship_button)
+	guard_button = Button.new()
+	guard_button.pressed.connect(_guard)
+	col.add_child(guard_button)
+	status_label = _label("", 14, Color(1, 0.85, 0.6))
+	col.add_child(status_label)
+	hint_label = _label("S: ship, G: guard. Win by profit: every 20 Silver earned is a Kleos.", 13, Color(0.8, 0.8, 0.9))
+	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint_label.custom_minimum_size = Vector2(310, 0)
+	col.add_child(hint_label)
+
+func _label(t: String, size: int, c: Color) -> Label:
+	var l := Label.new()
+	l.text = t
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", c)
+	return l
+
+func _weapon_name(slot: int) -> String:
+	var offers = view.net.weapon_offers if view.net != null and "weapon_offers" in view.net else []
+	if offers is Array and offers.size() > slot:
+		return WeaponNames.weapon_name(int(offers[slot]))
+	return "Weapon %d" % (slot + 1)
+
+func _process(_dt: float) -> void:
+	if view == null:
+		return
+	var me: Dictionary = view.me()
+	var silver := int(me.get("silver", 0))
+	silver_label.text = "Silver  %d" % silver
+	var match_d: Dictionary = view._world.get("match", {}) if view._world is Dictionary else {}
+	deed_label.text = "Profit Kleos  %d / %d" % [int(me.get("kleos", 0)), int(match_d.get("goal", 180))]
+	var price: Array = me.get("price", [100, 100, 100])
+	for g in range(3):
+		price_labels[g].text = "%s  %d%%" % [GROUPS[g], int(price[g]) if price.size() > g else 100]
+	var wh := int(me.get("withheld", 0))
+	for bit in withhold_buttons:
+		var b: Button = withhold_buttons[bit]
+		b.button_pressed = (wh >> bit) & 1 == 1
+		b.text = (GROUPS[0] if bit == 3 else (GROUPS[1] if bit == 4 else _weapon_name(bit)))
+	var ships := int(me.get("ships", 0))
+	var guards := int(me.get("guards", 0))
+	ship_button.text = "S  Send a ship (%d Silver, pays back 120)  %d/2 at sea" % [SHIP_COST, ships]
+	ship_button.disabled = ships >= 2 or silver < SHIP_COST
+	guard_button.text = "G  Hire a guard (%d Silver)  %d/3" % [GUARD_COST, guards]
+	guard_button.disabled = guards >= 3 or silver < GUARD_COST
+	var parts := []
+	if ships > 0: parts.append("next ship home in %ds" % int(me.get("ship_s", 0)))
+	parts.append("trips %d" % int(me.get("trips", 0)))
+	status_label.text = ", ".join(parts)
+
+func _nudge(group: int, delta: int) -> void:
+	var price: Array = view.me().get("price", [100, 100, 100])
+	var cur := int(price[group - 1]) if price.size() >= group else 100
+	_send(1, group, clampi(cur + delta, MIN_PCT, MAX_PCT))
+
+func _toggle(bit: int) -> void:
+	var wh := int(view.me().get("withheld", 0))
+	_send(2, bit, 0 if (wh >> bit) & 1 == 1 else 1)
+
+func _ship() -> void:
+	_send(3, 0, 0)
+
+func _guard() -> void:
+	_send(4, 0, 0)
+
+func _send(act: int, a: float, b: float) -> void:
+	if view.net == null:
+		return
+	view.net.send_command({"t": "cmd", "type": "trade", "act": act, "a": a, "b": b})
+
+func consume_click(_screen: Vector2) -> bool:
+	return false
+
+func key(code: int) -> bool:
+	if code == KEY_S:
+		_ship()
+		return true
+	if code == KEY_G:
+		_guard()
+		return true
+	return false

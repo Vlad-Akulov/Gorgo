@@ -44,10 +44,11 @@ void GameServer::reset_match() {
     sim_ = std::make_unique<Sim>(map_, match_config);
     writer_ = std::make_unique<net::ReplicationWriter>(schema_);
     seats_.clear();
-    seats_.resize(3);
+    seats_.resize(4);
     sim_->add_player(Faction::Sparta, "Sparta", true);
     sim_->add_player(Faction::Thebes, "Thebes", true);
     sim_->add_player(Faction::Gods, "Gods", true);
+    sim_->add_player(Faction::Merchants, "Merchants", true);
     for (Peer& p : peers_) p = Peer{};
     live_.clear();
     previous_live_.clear();
@@ -425,6 +426,17 @@ void GameServer::publish() {
             s.standards = uint8_t(bits >> 40);
             s.goods = uint8_t(bits >> 48);
         }
+        if (p->faction == Faction::Merchants) {
+            // Silver rides in `bronze`; reserved[0..2] = markup percent for groups 1..3, [3] = withheld bits, [4] = seconds to the first ship's return;
+            // `standards` = guards (bits 0-1) | ships out (bits 2-3) | trips made (bits 4-7).
+            const MerchantState& m = sim_->merchant();
+            for (int k = 1; k <= 3; ++k) s.reserved[size_t(k - 1)] = uint8_t(std::clamp(m.price_pct[k], 0, 255));
+            s.reserved[3] = m.withheld;
+            float soon = 255.0f;
+            for (float t : m.ships) soon = std::min(soon, t);
+            s.reserved[4] = m.ships.empty() ? 0 : uint8_t(std::clamp(int(std::ceil(soon)), 1, 255));
+            s.standards = uint8_t((std::min(m.guards, 3)) | (std::min<int>(int(m.ships.size()), 3) << 2) | (std::min(m.trips, 15) << 4));
+        }
         // Upgrades bought: Sparta reserved[0..2] = hero HP, javelin damage, javelin speed levels. Thebes reserved[4] =
         // bit0 Shieldwall drill, bit1 Brute drill, bits2-3 forced march level, bits4-5 bronze plates level.
         if (p->faction == Faction::Sparta) {
@@ -436,7 +448,7 @@ void GameServer::publish() {
             packed |= uint32_t(p->weapons_owned & 7) << 29;
             for (int b = 0; b < 4; ++b) s.reserved[b] = uint8_t(packed >> (8 * b));
             s.reserved[4] = uint8_t(sim_->standing_pct(i));
-        } else {
+        } else if (p->faction == Faction::Thebes) {
             s.standards = uint8_t(sim_->standing_pct(i));  // a Theban has no Standards: the byte carries the merchants' discount percent
             s.reserved[4] = uint8_t((p->upgrades[size_t(Item::ShieldwallDrill)] ? 1 : 0) | (p->upgrades[size_t(Item::BruteDrill)] ? 2 : 0) |
                                     (std::min<int>(p->upgrades[size_t(Item::ForcedMarch)], 3) << 2) | (std::min<int>(p->upgrades[size_t(Item::BronzePlates)], 3) << 4));
@@ -480,7 +492,7 @@ bool GameServer::interested(uint16_t client, const net::EntityInfo& e) const {
     if (v.type == kTypeMatch || v.type == kTypeNode || v.type == kTypeShrine || v.type == kTypeShop || v.type == kTypePort || v.type == kTypeObjective || v.type == kTypeGodFx) return true;
     if (v.type == kTypePlayer) return v.owner == peer.player;
     const Faction mine = sim_->player(peer.player)->faction;
-    if (mine == Faction::Gods) return true;  // the gods see everything
+    if (mine == Faction::Gods || mine == Faction::Merchants) return true;  // the gods see everything, and the merchants see the whole road
 
     if (mine == Faction::Sparta) {
         if (v.type == kTypeBuilding || v.type == kTypeHero) return true;
@@ -536,7 +548,7 @@ void GameServer::send_events() {
             }
             // cosmetic: only what this player could see
             bool near = false;
-            if (mine == Faction::Gods) {
+            if (mine == Faction::Gods || mine == Faction::Merchants) {
                 near = true;
             } else if (mine == Faction::Sparta) {
                 for (const auto& [id, h] : sim_->heroes())

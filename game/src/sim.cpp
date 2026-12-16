@@ -158,9 +158,10 @@ Sim::Sim(std::shared_ptr<const GameMap> map, const SimConfig& config) : map_(std
 }
 
 uint8_t Sim::add_player(Faction faction, const std::string& name, bool bot) {
-    if (players_.size() >= kMaxPlayers || (faction != Faction::Sparta && faction != Faction::Thebes && faction != Faction::Gods)) return 255;
-    if (faction != Faction::Gods && !map_->has_start(to_string(faction))) return 255;
+    if (players_.size() >= kMaxPlayers || (faction != Faction::Sparta && faction != Faction::Thebes && faction != Faction::Gods && faction != Faction::Merchants)) return 255;
+    if (faction != Faction::Gods && faction != Faction::Merchants && !map_->has_start(to_string(faction))) return 255;
     if (faction == Faction::Gods && has_gods()) return 255;  // one set of gods
+    if (faction == Faction::Merchants && has_merchants()) return 255;
     Player p;
     p.index = uint8_t(players_.size());
     p.faction = faction;
@@ -172,6 +173,10 @@ uint8_t Sim::add_player(Faction faction, const std::string& name, bool bot) {
     Player& player = players_.back();
     if (faction == Faction::Gods) {
         player.devotion = config_.gods.start_devotion;
+        return player.index;
+    }
+    if (faction == Faction::Merchants) {
+        player.bronze = config_.merchants.start_silver;
         return player.index;
     }
     const Vec2 start = map_->start(to_string(faction));
@@ -269,6 +274,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
     if (phase_ != kPhaseRunning) return CommandResult::MatchNotRunning;
     if (c.type == Command::Type::Buy || c.type == Command::Type::Loot || c.type == Command::Type::Sell) return trade_command(player_index, c);
     if (c.type == Command::Type::Power) return god_command(player_index, c);
+    if (c.type == Command::Type::Trade) return merchant_command(player_index, c);
     if (p.faction != Faction::Thebes) return CommandResult::NotAllowed;
 
     if (c.type == Command::Type::Sow) {
@@ -359,6 +365,7 @@ void Sim::tick() {
     tick_trade(dt);
     tick_objectives(dt);
     tick_gods(dt);
+    tick_merchants(dt);
     tick_economy(dt);
     tick_match(dt);
 
@@ -1038,14 +1045,17 @@ void Sim::tick_match(float dt) {
     seconds_left_ -= dt;
     const bool sparta_goal = kleos_[size_t(Faction::Sparta)] >= config_.kleos_goal;
     const bool thebes_goal = kleos_[size_t(Faction::Thebes)] >= config_.kleos_goal;
-    if (!sparta_goal && !thebes_goal && seconds_left_ > 0) return;
+    const bool merchant_goal = kleos_[size_t(Faction::Merchants)] >= config_.kleos_goal;
+    if (!sparta_goal && !thebes_goal && !merchant_goal && seconds_left_ > 0) return;
 
     seconds_left_ = std::max(0.0f, seconds_left_);
     phase_ = kPhaseOver;
     const int s = kleos_[size_t(Faction::Sparta)], t = kleos_[size_t(Faction::Thebes)];
     winner_ = s == t ? Faction::None : (s > t ? Faction::Sparta : Faction::Thebes);
     // The gods want nothing to change: if the clock ran out before either side reached the goal, they win.
-    if (!sparta_goal && !thebes_goal && has_gods()) winner_ = Faction::Gods;
+    // The merchants' Deed: profit. They win by reaching the goal ahead of both sides' Kleos.
+    if (merchant_goal && kleos_[size_t(Faction::Merchants)] > std::max(s, t)) winner_ = Faction::Merchants;
+    else if (!sparta_goal && !thebes_goal && !merchant_goal && has_gods()) winner_ = Faction::Gods;
     emit({Event::Type::MatchOver, 0, 0, {}, {}, int(winner_)});
 }
 

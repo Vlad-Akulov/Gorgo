@@ -108,6 +108,11 @@ func setup(p_map_name: String = "") -> void:
 	add_child(help_overlay)
 	if net and int(net.me_faction) == Net.FACTION_GODS:
 		hud.bottom_panel.visible = false
+	elif net and int(net.me_faction) == Net.FACTION_MERCHANTS:
+		gods_panel = load("res://scripts/rts/merchants_panel.gd").new()  # same hooks as the Gods panel: sees the whole map, no Theban orders
+		gods_panel.view = self
+		add_child(gods_panel)
+		hud.bottom_panel.visible = false
 	var _oa: Dictionary = Net.get_meta("args") if Net.has_meta("args") else {}
 	if not _oa.has("nointro") and gods_panel == null:
 		intro_banner = IntroBanner.make("You command Thebes. Win by earning Kleos.", [

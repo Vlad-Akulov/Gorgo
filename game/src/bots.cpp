@@ -50,6 +50,7 @@ void Bot::think(Sim& sim, uint8_t player) {
     if (p->faction == Faction::Sparta) think_sparta(sim, player);
     else if (p->faction == Faction::Thebes) think_thebes(sim, player);
     else if (p->faction == Faction::Gods) think_gods(sim, player);
+    else if (p->faction == Faction::Merchants) think_merchants(sim, player);
 }
 
 // ---- Gods: wait for Devotion, then use whatever hinders the side that is winning -------------------------------------
@@ -104,6 +105,23 @@ void Bot::think_gods(Sim& sim, uint8_t player) {
     }
     (void)hero_id;
     (void)me;
+}
+
+// ---- Merchants: keep a ship or two at sea, hire guards once the shop has something worth taking -------------------
+
+void Bot::think_merchants(Sim& sim, uint8_t player) {
+    if (clock_ < next_decision_) return;
+    next_decision_ = clock_ + 3.0;
+    auto act = [&](MerchantAction a, float x = 0, float y = 0) {
+        Command c;
+        c.type = Command::Type::Trade;
+        c.building = uint32_t(a);
+        c.target = {x, y};
+        return sim.command(player, c) == CommandResult::Ok;
+    };
+    // Prices stay at the list price: the bot is a fixture of the world, not a balance lever.
+    if (sim.shop().till >= 150 && sim.merchant().guards < 2 && act(MerchantAction::Guard)) return;
+    act(MerchantAction::Ship);
 }
 
 // ---- Thebes: raise units, gather a wave, send shields and brutes at the front, runners wide --------

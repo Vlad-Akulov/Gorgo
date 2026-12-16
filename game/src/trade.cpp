@@ -73,7 +73,7 @@ int Sim::standing_pct(uint8_t player) const {
 }
 int Sim::item_price(uint8_t player, const ItemInfo& item, int level) const {
     const int fever = market_left_ > 0 ? 100 + config_.gods.market_price_pct : 100;  // Market fever
-    return std::max(1, item.cost[level] * (100 - standing_pct(player)) * fever / 10000);
+    return std::max(1, int(int64_t(item.cost[level]) * (100 - standing_pct(player)) * fever * markup_pct(false, item.buyer) / 1000000));
 }
 
 bool Sim::shop_open() const { return shop_.exists() && shop_.closed <= 0; }
@@ -157,8 +157,11 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
         if (season() < t.loot_season) return CommandResult::Locked;
         if (!present) return CommandResult::OutOfReach;
         if (shop_.closed > 0 || shop_.till <= 0) return CommandResult::ShopClosed;
-        const int take = shop_.till * t.loot_percent / 100;
+        const int guarded = std::max(0, 100 - config_.merchants.guard_loot_cut_pct * merchant_.guards);
+        const int take = shop_.till * t.loot_percent / 100 * guarded / 100;
         shop_.till -= take;
+        for (Player& mp : players_)
+            if (mp.faction == Faction::Merchants) mp.bronze = std::max(0.0, mp.bronze - take * config_.merchants.loot_loss_pct / 100.0);
         shop_.closed = t.shop_closed_s;
         ++shop_.loots;
         p.drachma += take;
@@ -205,11 +208,13 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
         const int slot = int(c.building - kWeaponItemBase);
         if (p.weapons_owned & (1u << slot)) return CommandResult::Invalid;
         static constexpr int kWeaponPrice[kWeaponOffers] = {70, 110, 150};
-        const int price = kWeaponPrice[slot];
+        if (withheld(true, slot, Faction::Sparta)) return CommandResult::ShopClosed;
+        const int price = std::max(1, kWeaponPrice[slot] * markup_pct(true, Faction::Sparta) / 100);
         if (p.drachma < price) return CommandResult::CannotAfford;
         p.drachma -= price;
         p.spent += price;
         shop_.till += price;
+        merchant_sale(price);
         p.weapons_owned = uint8_t(p.weapons_owned | (1u << slot));
         if (Hero* h = hero_of(player_index)) h->weapon = uint8_t(slot + 1);  // bought weapons go straight into the hand
         emit({Event::Type::Bought, c.building, player_index, shop_.pos, {}, 1});
@@ -218,7 +223,7 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
     const ItemInfo* item = item_info(c.building);
     if (!item || item->buyer != p.faction) return CommandResult::Invalid;
     if (!present) return CommandResult::OutOfReach;
-    if (shop_.closed > 0) return CommandResult::ShopClosed;
+    if (shop_.closed > 0 || withheld(false, 0, p.faction)) return CommandResult::ShopClosed;
     uint8_t& level = p.upgrades[size_t(item->id)];
     if (level >= item->max_level) return CommandResult::Invalid;
     // A drill is pointless once the build-up is over (everything is unlocked): refuse rather than waste Bronze.
@@ -231,6 +236,7 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
     p.spent += cost;
     add_devotion(double(cost) * config_.gods.tithe_pct / 100.0);  // the gods take their tithe
     shop_.till += cost;
+    merchant_sale(cost);
     ++level;
     if (item->id == Item::HeroHp) {  // the extra health arrives at once, not at the next respawn
         if (Hero* h = hero_of(player_index)) h->hp += config_.trade.hero_hp_per_level;
