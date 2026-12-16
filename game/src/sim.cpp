@@ -863,7 +863,7 @@ void Sim::tick_unit(Unit& u, float dt) {
             const float edge = distance(u.pos, tpos) - tradius - s.radius;
             // A ranged unit (slinger) needs a clear line; the others reach only a few steps.
             const bool clear = s.reach < 4.0f || map_->ray_distance(u.pos, normalized(tpos - u.pos), distance(u.pos, tpos)) >= distance(u.pos, tpos) - 0.1f;
-            if (edge <= s.reach && clear) {
+            if (edge <= s.reach + 0.35f && clear) {  // a little slack so a crowd's shoving does not flip it between hit and step
                 u.heading = std::atan2(tpos.y - u.pos.y, tpos.x - u.pos.x);
                 if (u.cooldown <= 0) {
                     u.cooldown = s.period;
@@ -886,23 +886,34 @@ void Sim::tick_unit(Unit& u, float dt) {
 }
 
 void Sim::separate_units() {
-    // Units must not stack on one point: push overlapping pairs apart.
+    // Units must not stack on one point. Every overlap adds a push to each unit; the pushes are summed,
+    // softened and capped, then applied once. Resolving pair by pair at full strength made big crowds
+    // vibrate: each unit was shoved by many neighbours in turn and walked back the next tick.
     std::vector<Unit*> list;
     list.reserve(units_.size());
     for (auto& [id, u] : units_)
         if (u.hp > 0) list.push_back(&u);
+    std::vector<Vec2> push(list.size(), Vec2{0, 0});
     for (size_t i = 0; i < list.size(); ++i) {
         for (size_t j = i + 1; j < list.size(); ++j) {
-            Unit &a = *list[i], &b = *list[j];
+            const Unit &a = *list[i], &b = *list[j];
             const float min_d = stats_of(a.kind).radius + stats_of(b.kind).radius;
             Vec2 d = b.pos - a.pos;
+            if (std::abs(d.x) >= min_d || std::abs(d.y) >= min_d) continue;
             const float dist = length(d);
             if (dist >= min_d) continue;
             d = dist < 1e-4f ? Vec2{1, 0} : d * (1.0f / dist);
-            const float push = (min_d - dist) * 0.5f;
-            a.pos = map_->move_and_slide(a.pos, d * -push, stats_of(a.kind).radius);
-            b.pos = map_->move_and_slide(b.pos, d * push, stats_of(b.kind).radius);
+            const float p = (min_d - dist) * 0.25f;
+            push[i] = push[i] + d * -p;
+            push[j] = push[j] + d * p;
         }
+    }
+    constexpr float kMaxPush = 0.06f;  // metres per tick: a crowd drifts apart, it does not snap
+    for (size_t i = 0; i < list.size(); ++i) {
+        const float len = length(push[i]);
+        if (len < 1e-5f) continue;
+        if (len > kMaxPush) push[i] = push[i] * (kMaxPush / len);
+        list[i]->pos = map_->move_and_slide(list[i]->pos, push[i], stats_of(list[i]->kind).radius);
     }
 }
 
