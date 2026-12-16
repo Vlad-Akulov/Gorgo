@@ -518,6 +518,13 @@ func _trade_mark(key: String, color: Color, radius: float, height: float, pos: V
 		_trade_marks[key] = root
 	(_trade_marks[key] as Node3D).position = Vector3(pos.x, 0, pos.y)
 
+func _landmark(key: String, kind: String, pos: Vector2) -> void:
+	if not _trade_marks.has(key):
+		var n := Landmarks.make(kind)
+		add_child(n)
+		_trade_marks[key] = n
+	(_trade_marks[key] as Node3D).position = Vector3(pos.x, _gy(pos.x, pos.y), pos.y)
+
 func _update_trade_marks(w: Dictionary) -> void:
 	var shop = w.get("shop", null)
 	if shop is Dictionary and _town == null:
@@ -536,9 +543,12 @@ func _update_trade_marks(w: Dictionary) -> void:
 				(_trade_marks[key] as Node3D).visible = int(o[5]) == 0
 			3:
 				_trade_mark(key, Color(1.0, 0.95, 0.5) if int(o[5]) == 1 else Color(0.55, 0.55, 0.6), 1.0, 0.8, at)
+			4:  # a trade post: its crates show the stock (o[5])
+				_landmark(key, "post", at)
+				Landmarks.set_post_stock(_trade_marks[key], int(o[5]))
 	var port = w.get("port", null)
 	if port is Dictionary:  # the neutral port: a blue pillar Thebes traders walk to
-		_trade_mark("port", Color(0.3, 0.6, 1.0), 2.2, 4.0, Vector2(float(port.get("x", 0)), float(port.get("y", 0))))
+		_landmark("port", "dock", Vector2(float(port.get("x", 0)), float(port.get("y", 0))))
 	for r in w.get("shrines", []):
 		_trade_mark("shrine%d" % int(r[0]), Color(0.5, 1.0, 0.5) if int(r[4]) == 0 else Color(0.5, 0.5, 0.5), 0.9, 3.0, Vector2(float(r[1]), float(r[2])))
 

@@ -8,6 +8,7 @@ const MIN_PCT := 50
 const MAX_PCT := 200
 const SHIP_COST := 80
 const GUARD_COST := 70
+const CARAVAN_COST := 40
 
 var view
 var silver_label: Label
@@ -18,6 +19,7 @@ var price_labels := []
 var withhold_buttons := {}  # bit -> Button
 var ship_button: Button
 var guard_button: Button
+var caravan_button: Button
 
 func _ready() -> void:
 	layer = 11
@@ -63,6 +65,9 @@ func _ready() -> void:
 	ship_button = Button.new()
 	ship_button.pressed.connect(_ship)
 	col.add_child(ship_button)
+	caravan_button = Button.new()
+	caravan_button.pressed.connect(_caravan)
+	col.add_child(caravan_button)
 	guard_button = Button.new()
 	guard_button.pressed.connect(_guard)
 	col.add_child(guard_button)
@@ -108,6 +113,12 @@ func _process(_dt: float) -> void:
 	var guards := int(me.get("guards", 0))
 	ship_button.text = "S  Send a ship (%d Silver, pays back 120)  %d/2 at sea" % [SHIP_COST, ships]
 	ship_button.disabled = ships >= 2 or silver < SHIP_COST
+	var caravans := 0
+	for u in view._world.get("units", []) if view._world is Dictionary else []:
+		if int(u[8]) == int(view.net.me_player) and int(u[5]) == 7:
+			caravans += 1
+	caravan_button.text = "C  Raise a caravan (%d Silver)  %d/3 on the road" % [CARAVAN_COST, caravans]
+	caravan_button.disabled = caravans >= 3 or silver < CARAVAN_COST
 	guard_button.text = "G  Hire a guard (%d Silver)  %d/3" % [GUARD_COST, guards]
 	guard_button.disabled = guards >= 3 or silver < GUARD_COST
 	var parts := []
@@ -129,6 +140,9 @@ func _toggle(bit: int) -> void:
 func _ship() -> void:
 	_send(3, 0, 0)
 
+func _caravan() -> void:
+	_send(5, 0, 0)
+
 func _guard() -> void:
 	_send(4, 0, 0)
 
@@ -143,6 +157,9 @@ func consume_click(_screen: Vector2) -> bool:
 func key(code: int) -> bool:
 	if code == KEY_S:
 		_ship()
+		return true
+	if code == KEY_C:
+		_caravan()
 		return true
 	if code == KEY_G:
 		_guard()

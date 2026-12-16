@@ -403,6 +403,7 @@ public:
     const std::map<uint32_t, Shrine>& shrines() const { return shrines_; }
     const Shop& shop() const { return shop_; }
     const Port& port() const { return port_; }
+    const std::vector<TradePost>& posts() const { return posts_; }
     // The Labyrinth's Minotaur as a javelin target: the server tells the sim where it stands (world frame) at 20 Hz.
     struct Boss {
         Vec2 pos;
@@ -527,6 +528,7 @@ private:
     float riddle_time_ = 0, riddle_cooldown_ = 0;
     Shop shop_;
     Port port_;
+    std::vector<TradePost> posts_;
     Boss boss_;
     bool hit_boss(int damage, uint8_t attacker);
     void tick_boss(float dt);

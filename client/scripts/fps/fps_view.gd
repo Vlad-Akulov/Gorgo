@@ -643,7 +643,8 @@ func _set_target(e: Dictionary, pos: Vector3, heading: float, hp: int, rotate: b
 
 
 var _town: Node3D  # the merchants' trading post at the shop spot
-var _port_mark: MeshInstance3D
+var _port_mark: Node3D
+var _post_marks := {}   # trade post id -> its model
 
 
 ## Beasts, the relic and the riddle stones: [id, kind, x, y, progress, aux0, aux1] (docs/prototype.md).
@@ -651,19 +652,9 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 	var port = w.get("port", null)
 	if port is Dictionary:  # the neutral port: a blue pillar
 		if _port_mark == null:
-			var m := CylinderMesh.new()
-			m.top_radius = 2.2
-			m.bottom_radius = 2.2
-			m.height = 5.0
-			_port_mark = MeshInstance3D.new()
-			_port_mark.mesh = m
-			var mat := StandardMaterial3D.new()
-			mat.albedo_color = Color(0.3, 0.6, 1.0)
-			mat.emission_enabled = true
-			mat.emission = Color(0.2, 0.4, 0.9)
-			_port_mark.material_override = mat
+			_port_mark = Landmarks.make("dock")
 			add_child(_port_mark)
-		_port_mark.position = Vector3(float(port.get("x", 0)), 2.5, float(port.get("y", 0)))
+		_port_mark.position = Vector3(float(port.get("x", 0)), _gy(float(port.get("x", 0)), float(port.get("y", 0))), float(port.get("y", 0)))
 	var shop = w.get("shop", null)
 	if shop is Dictionary and _town == null:
 		_town = MerchantTown.new()
@@ -688,6 +679,14 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 				e = _ensure(id, "relic", func() -> Node3D: return FpsModels.make("objective_relic", FpsModels.relic_placeholder))
 				_set_target(e, pos, 0.0, 100, false)
 				(e["node"] as Node3D).visible = int(o[5]) == 0 and int(o[4]) == 0
+			4:  # a trade post: crates show the stock
+				if not _post_marks.has(id):
+					_post_marks[id] = Landmarks.make("post")
+					add_child(_post_marks[id])
+				(_post_marks[id] as Node3D).position = Vector3(pos.x, _gy(pos.x, pos.y), pos.z)
+				Landmarks.set_post_stock(_post_marks[id], int(o[5]))
+				seen[id] = true
+				continue
 			3:
 				var lit := int(o[5]) == 1
 				e = _ensure(id, "stone%d" % (1 if lit else 0), func() -> Node3D: return FpsModels.make("objective_stone", FpsModels.stone_placeholder.bind(lit)))

@@ -57,6 +57,12 @@ void Sim::tick_merchants(float dt) {
             if (merchant_.warehouse <= 0) break;
             if (u.kind != UnitKind::Trader || u.hp <= 0 || u.cargo >= config_.trade.trader_cargo_cap || distance(u.pos, shop_.pos) > config_.trade.shop_reach) continue;
             Player& buyer = players_[u.owner];
+            if (buyer.faction == Faction::Merchants) {  // a caravan of their own loads from the warehouse for nothing
+                const int n = std::min(config_.trade.trader_cargo_cap - u.cargo, merchant_.warehouse);
+                u.cargo += n;
+                merchant_.warehouse -= n;
+                continue;
+            }
             const int n = std::min({config_.trade.trader_cargo_cap - u.cargo, merchant_.warehouse, int(buyer.bronze) / price});
             if (n <= 0) continue;
             buyer.bronze -= double(n) * price;
@@ -100,6 +106,15 @@ CommandResult Sim::merchant_command(uint8_t player_index, const Command& c) {
             p.bronze -= m.ship_cost;
             merchant_.ships.push_back(m.ship_s);
             return CommandResult::Ok;
+        case MerchantAction::Caravan: {
+            int alive = 0;
+            for (const auto& [id, u] : units_) alive += u.owner == player_index && u.hp > 0 && u.kind == UnitKind::Trader;
+            if (alive >= m.max_caravans || !shop_.exists()) return CommandResult::QueueFull;
+            if (p.bronze < m.caravan_cost) return CommandResult::CannotAfford;
+            p.bronze -= m.caravan_cost;
+            spawn_unit_for_tests(player_index, UnitKind::Trader, shop_.pos + Vec2{3.0f, 0});
+            return CommandResult::Ok;
+        }
         case MerchantAction::Guard:
             if (merchant_.guards >= m.max_guards) return CommandResult::Invalid;
             if (p.bronze < m.guard_cost) return CommandResult::CannotAfford;

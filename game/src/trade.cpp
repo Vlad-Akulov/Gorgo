@@ -94,6 +94,21 @@ void Sim::init_trade() {
         sh.pos = map_->nearest_walkable(s);
         shrines_[sh.id] = sh;
     }
+    {
+        std::vector<Vec2> post_at = t.post_spots;
+        if (post_at.empty()) {
+            const float w = map_->world_width(), h = map_->world_height();
+            const Vec2 frac[] = {{0.3f, 0.33f}, {0.72f, 0.4f}, {0.22f, 0.66f}, {0.78f, 0.62f}};
+            for (int i = 0; i < t.post_count && i < 4; ++i) post_at.push_back({frac[i].x * w, frac[i].y * h});
+        }
+        for (const Vec2& pp : post_at) {
+            TradePost tp;
+            tp.id = new_id();
+            tp.pos = map_->nearest_walkable(pp);
+            tp.stock = t.post_stock_cap / 2;
+            posts_.push_back(tp);
+        }
+    }
     port_.id = new_id();
     port_.pos = map_->nearest_walkable(t.has_port_spot ? t.port_spot : Vec2{0.1f * map_->world_width(), 0.42f * map_->world_height()});
     shop_.id = new_id();
@@ -109,6 +124,25 @@ void Sim::init_trade() {
 void Sim::tick_trade(float dt) {
     const TradeConfig& t = config_.trade;
     shop_.closed = std::max(0.0f, shop_.closed - dt);
+    for (TradePost& tp : posts_) {  // the posts grow goods
+        // The Spartan hero walking up to a post helps himself to its goods (a raid on the trade routes).
+        if (tp.stock > 0) {
+            for (const auto& [hid, h] : heroes_) {
+                if (!h.alive || in_maze(h.pos) || distance(h.pos, tp.pos) > t.post_reach || h.owner >= players_.size()) continue;
+                Player& sp = players_[h.owner];
+                const int take = std::min(tp.stock, t.goods_cap - sp.goods);
+                if (take <= 0) continue;
+                tp.stock -= take;
+                sp.goods += take;
+                if (take >= 4) add_kleos(Faction::Sparta, t.post_raid_kleos);
+                emit({Event::Type::GoodsSold, tp.id, h.owner, tp.pos, {}, 0});  // (reused as a pickup cue: value 0 = taken, not sold)
+                break;
+            }
+        }
+        if (tp.stock >= t.post_stock_cap) continue;
+        tp.regen += dt;
+        if (tp.regen >= t.post_regen_s) tp.regen = 0, ++tp.stock;
+    }
     for (auto& [id, s] : shrines_) {
         if (s.cooldown > 0) {
             s.cooldown = std::max(0.0f, s.cooldown - dt);
@@ -265,19 +299,51 @@ namespace gorgo::game {
 void Sim::tick_trader(Unit& u) {
     if (u.order != Unit::Order::Idle || !port_.exists()) return;
     const TradeConfig& t = config_.trade;
+    const bool caravan = players_[u.owner].faction == Faction::Merchants;
+    const Vec2 home = caravan ? shop_.pos : map_->nearest_walkable(map_->start("thebes") + Vec2{0, 8.0f});
+    auto go = [&](Vec2 to) { u.order = Unit::Order::Move, u.goal = to, u.path.clear(), u.repath_in = 0; };
     if (u.cargo > 0) {
         if (distance(u.pos, port_.pos) <= t.port_reach) {
             const int pay = u.cargo * t.port_bronze;
             players_[u.owner].bronze += double(pay);
+            if (caravan) {  // what a caravan brings back beyond its cost price is the merchants' profit
+                const double profit = double(u.cargo) * std::max(0, t.port_bronze - t.post_buy_price);
+                merchant_.earned += profit;
+                merchant_.kleos_carry += profit;
+            }
             port_.sold += u.cargo;
             u.cargo = 0;
             emit({Event::Type::PortSale, u.id, u.owner, port_.pos, {}, pay});
         } else {
-            u.order = Unit::Order::Move, u.goal = port_.pos, u.path.clear(), u.repath_in = 0;
+            go(port_.pos);
         }
-    } else if (distance(u.pos, port_.pos) <= t.port_reach + 8.0f) {
-        u.order = Unit::Order::Move, u.goal = map_->nearest_walkable(map_->start("thebes") + Vec2{0, 8.0f}), u.path.clear(), u.repath_in = 0;
+        return;
     }
+    // Empty: at a post with goods, buy; else walk to the nearest post that has some; else go home. (A caravan at the shop
+    // is loaded from the warehouse by tick_merchants.)
+    Player& owner = players_[u.owner];
+    TradePost* near_post = nullptr;
+    float best = t.post_search_m;
+    for (TradePost& tp : posts_) {
+        if (tp.stock <= 0) continue;
+        const float d = distance(u.pos, tp.pos);
+        if (d < best) best = d, near_post = &tp;
+    }
+    if (near_post) {
+        if (best <= t.post_reach) {
+            const int n = std::min({near_post->stock, t.trader_cargo_cap, int(owner.bronze) / std::max(1, t.post_buy_price)});
+            if (n > 0) {
+                owner.bronze -= double(n) * t.post_buy_price;
+                near_post->stock -= n;
+                u.cargo = n;
+                return;
+            }
+        } else if (owner.bronze >= t.post_buy_price) {
+            go(near_post->pos);
+            return;
+        }
+    }
+    if (distance(u.pos, port_.pos) <= t.port_reach + 8.0f) go(home);
 }
 
 }  // namespace gorgo::game

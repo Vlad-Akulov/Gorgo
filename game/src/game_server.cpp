@@ -358,6 +358,15 @@ void GameServer::publish() {
         s.pack(out);
         upsert(st.id, kTypeObjective, buf, kNodeStateSize, st.pos, 0, Faction::None);
     }
+    for (const TradePost& tp : sim_->posts()) {
+        NodeState s;
+        s.x_cm = to_cm(tp.pos.x), s.y_cm = to_cm(tp.pos.y);
+        s.owner = kObjPost;
+        s.progress = uint8_t(std::clamp(tp.stock * 100 / std::max(1, config_.sim.trade.post_stock_cap), 0, 100));
+        s.reserved[0] = uint8_t(std::clamp(tp.stock, 0, 255));
+        s.pack(out);
+        upsert(tp.id, kTypeObjective, buf, kNodeStateSize, tp.pos, 0, Faction::None);
+    }
     if (sim_->port().exists()) {
         NodeState s;
         s.x_cm = to_cm(sim_->port().pos.x), s.y_cm = to_cm(sim_->port().pos.y);
