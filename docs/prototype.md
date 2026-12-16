@@ -413,4 +413,4 @@ Five more powers (cost / rest), keys 7, 8, 9, 0 and minus in the panel (the firs
 
 Wire: the 11 cooldowns are 5 bits each in steps of 2 s (ceil, cap 62 s) in the Gods' PlayerState (`reserved[0..4]`, `standards`, `goods`); bridge `me.cd` gives 11 numbers in seconds. The Gods bot uses all eleven (Smite on the hero's predicted position, Wake the Minotaur when he is inside, Seal the shrines when he is at one, Plague when Thebes is ahead and crowded).
 
-Note for anyone adding entities: `pocket_argo_can_shoot_a_thebes_unit` depends on the id its Thebes runner gets (id 32 fails, 31 passes) and I did not find out why, so an extra `reserve_ids` in `GameServer::reset_match` breaks it. Cooldowns therefore ride in the player state rather than a new entity.
+Note: an extra `reserve_ids` in `GameServer::reset_match` shifted ids and made `pocket_argo_can_shoot_a_thebes_unit` fail (the runner chased the hero out of the pocket disc); PR 76 fixed the test. The cooldowns still ride in the player state, which needs no new entity.
