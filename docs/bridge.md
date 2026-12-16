@@ -4,8 +4,10 @@
 
 ```
 gorgo_server --map maps/proto0.json --port 7000
-gorgo_client_bridge --server 127.0.0.1:7000 --faction sparta --listen-port 7101 --godot-port 7102 [--name NAME]
+gorgo_client_bridge --server 127.0.0.1:7000 [--faction sparta] --listen-port 7101 --godot-port 7102 [--name NAME]
 ```
+
+**One bridge, any seat.** `--faction` is optional now. Without it the bridge idles (sending `status` with `connected: false` every second) until Godot says `{"t":"hello","faction":N}` (1 Sparta, 2 Thebes, 3 Argo, 4 Gods, 5 Merchants); it then joins that seat. A hello for another seat leaves the old one and joins the new one, so the Godot menu alone picks the seat. Godot repeats its hello with every not-connected status, so either side may start first. With `--faction` the bridge joins that seat at start, and a later hello can still switch it. `tools/play.sh` starts server, bridge and Godot with one command.
 
 - Godot sends to `127.0.0.1:<listen-port>` (default 7101) and receives on `127.0.0.1:<godot-port>` (default 7102; Godot must bind it).
 - The bridge only accepts datagrams from `127.0.0.1`. One JSON object per datagram, UTF-8, under 60,000 bytes. Unknown or malformed messages are ignored.

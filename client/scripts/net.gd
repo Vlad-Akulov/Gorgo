@@ -46,7 +46,7 @@ var _fake_state := FakeWorld.new()
 
 
 ## Starts talking to the bridge on localhost. `faction` is the seat you want (1 Sparta, 2 Thebes);
-## the bridge decides what it actually joined as and tells us in the welcome.
+## the bridge joins that seat (any seat, no --faction needed) and tells us in the welcome.
 func start_real(faction: int = FACTION_SPARTA, bridge_host: String = "127.0.0.1") -> void:
 	fake = false
 	me_faction = faction
@@ -59,8 +59,9 @@ func start_real(faction: int = FACTION_SPARTA, bridge_host: String = "127.0.0.1"
 			push_warning("Net: cannot listen on %d (%s); is another client running?" % [listen_port, error_string(err)])
 		_udp.set_dest_address(bridge_host, bridge_port)
 		_listening = true
-	# The bridge is started with its own --faction and tells us in the welcome what we are.
-	_send({"t": "hello", "faction": faction})  # ignored by the bridge; harmless
+	# The bridge joins the seat we ask for (it needs no --faction); the welcome tells us what we got. The hello is repeated
+	# with every "not connected" status, so it works whichever of Godot and the bridge starts first.
+	_send({"t": "hello", "faction": faction})
 
 
 ## No server: plays a synthetic world, or, if `path` is a JSON file holding an array of
@@ -215,6 +216,7 @@ func _handle(m: Dictionary) -> void:
 			status = m
 			if not bool(m.get("connected", false)):
 				interp.clear()  # the server restarted the match or we lost it: old snapshots are of another world
+				_send({"t": "hello", "faction": me_faction})  # (re)ask the bridge for our seat; it joins it, or switches to it
 			status_changed.emit(m)
 		"cmd_result":
 			command_result.emit(m)

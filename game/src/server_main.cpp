@@ -22,7 +22,7 @@ int main(int argc, char** argv) {
     std::string map_path = "maps/proto0.json";
     int port = 7000;
     bool pocket_demo = false;
-    bool maze = false;
+    bool maze = true;  // the Labyrinth layer is on by default now (--no-maze turns it off)
     int monster_damage_pct = 100, monster_kleos_pct = 100;
     bool no_gods_bot = false;
     std::string monsters_path, behavior_dir = "assets/behavior";
@@ -30,6 +30,7 @@ int main(int argc, char** argv) {
         const std::string a = argv[i];
         if (a == "--pocket-demo") pocket_demo = true;
         else if (a == "--maze") maze = true;
+        else if (a == "--no-maze") maze = false;
         else if (a == "--no-gods-bot") no_gods_bot = true;
         else if (a == "--map" && i + 1 < argc) map_path = argv[++i];
         else if (a == "--port" && i + 1 < argc) port = std::atoi(argv[++i]);
@@ -38,7 +39,7 @@ int main(int argc, char** argv) {
         else if (a == "--monsters" && i + 1 < argc) monsters_path = argv[++i];
         else if (a == "--behavior-dir" && i + 1 < argc) behavior_dir = argv[++i];
         else {
-            std::fprintf(stderr, "usage: gorgo_server [--map maps/proto0.json] [--port 7000] [--pocket-demo] [--maze] [--monsters maps/<name>/map.json] [--behavior-dir assets/behavior] [--monster-damage-pct 100] [--monster-kleos-pct 100]\n");
+            std::fprintf(stderr, "usage: gorgo_server [--map maps/proto0.json] [--port 7000] [--pocket-demo] [--no-maze] [--no-gods-bot] [--monsters maps/<name>/map.json] [--behavior-dir assets/behavior] [--monster-damage-pct 100] [--monster-kleos-pct 100]\n");
             return 2;
         }
     }
