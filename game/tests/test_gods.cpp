@@ -264,3 +264,39 @@ TEST(gods_a_dead_spartan_and_shop_sales_feed_devotion) {
     CHECK(q.sim.command(q.sp, b) == CommandResult::Ok);
     CHECK(q.devotion() > 0.0);
 }
+
+TEST(gods_a_daimon_heals_the_wounded_then_walks_to_a_shrine_to_restore_its_aura) {
+    SimConfig c;
+    c.gods.start_devotion = 500.0f;
+    Rig r(900.0f, c);
+    const Vec2 at = r.sim.heroes().at(r.hero).pos;
+    r.sim.damage_hero_for_tests(r.hero, 60);
+    const int before = r.sim.heroes().at(r.hero).hp;
+    CHECK(r.cast(Power::Daimon, at) == CommandResult::Ok);
+    CHECK_EQ(r.sim.divines().size(), size_t(1));
+    run(r.sim, 1.0);
+    CHECK(r.sim.heroes().at(r.hero).hp > before);
+    CHECK(r.sim.divines().begin()->second.aura < r.sim.config().gods.aura_max);
+    // Sending more than the cap moves the oldest instead of adding.
+    for (int i = 0; i < 6; ++i) {
+        run(r.sim, 11.0);
+        r.cast(Power::Daimon, at);
+    }
+    CHECK(r.sim.divines().size() <= size_t(r.sim.config().gods.daimon_max));
+    // A javelin kills one and costs Devotion.
+    const uint32_t id = r.sim.divines().begin()->first;
+    const double dev = r.devotion();
+    CHECK(r.sim.hit_divine_for_tests(id, 100000));
+    CHECK(r.sim.divines().count(id) == 0);
+    CHECK(r.devotion() < dev);
+}
+
+TEST(beasts_come_in_four_kinds_with_different_strength) {
+    Rig r;
+    bool seen[4] = {};
+    for (const auto& [id, b] : r.sim.beasts()) seen[b.kind & 3] = true;
+    int kinds = 0;
+    for (bool s : seen) kinds += s;
+    CHECK(kinds >= 3);
+    CHECK(beast_kind(1).hp < beast_kind(2).hp);
+}

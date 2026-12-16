@@ -646,6 +646,9 @@ var _town: Node3D  # the merchants' trading post at the shop spot
 var _port_mark: MeshInstance3D
 
 
+var _shrine_nodes := {}
+const BEAST_MODELS := ["calydonian_boar", "wolf_pack_wolf", "nemean_lion", "lycaon_werewolf"]
+
 ## Beasts, the relic and the riddle stones: [id, kind, x, y, progress, aux0, aux1] (docs/prototype.md).
 func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 	var port = w.get("port", null)
@@ -664,6 +667,16 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 			_port_mark.material_override = mat
 			add_child(_port_mark)
 		_port_mark.position = Vector3(float(port.get("x", 0)), 2.5, float(port.get("y", 0)))
+	for r in w.get("shrines", []):  # shrines: the altar model, dimmed while sealed
+		var sid := int(r[0])
+		if not _shrine_nodes.has(sid):
+			var sn := FpsModels.make("altar_shrine", FpsModels.stone_placeholder.bind(true))
+			add_child(sn)
+			_shrine_nodes[sid] = sn
+		var shrine := _shrine_nodes[sid] as Node3D
+		shrine.position = Vector3(float(r[1]), _gy(float(r[1]), float(r[2])), float(r[2]))
+		for mi in shrine.find_children("*", "MeshInstance3D", true, false):
+			(mi as MeshInstance3D).transparency = 0.6 if int(r[4]) != 0 else 0.0
 	var shop = w.get("shop", null)
 	if shop is Dictionary and _town == null:
 		_town = MerchantTown.new()
@@ -676,7 +689,8 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 		var e: Dictionary
 		match kind:
 			1:
-				e = _ensure(id, "beast", func() -> Node3D: return FpsModels.make("objective_beast", FpsModels.beast_placeholder))
+				var bk := (int(o[6]) >> 1) & 3
+				e = _ensure(id, "beast%d" % bk, func() -> Node3D: return FpsModels.make(BEAST_MODELS[bk], FpsModels.beast_placeholder))
 				e["max_hp"] = 100
 				var prev: Vector3 = e["target"]
 				var d := pos - prev
@@ -684,6 +698,10 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 					e["yaw"] = atan2(-d.x, -d.z)
 				_set_target(e, pos, 0.0, int(o[4]), false)
 				(e["node"] as Node3D).visible = int(o[5]) == 0
+			4:  # a Daimon (shoot it: it heals the Theban side)
+				e = _ensure(id, "daimon", func() -> Node3D: return FpsModels.make("nereid_siren_dancer", FpsModels.beast_placeholder))
+				e["max_hp"] = 100
+				_set_target(e, pos, 0.0, int(o[4]), false)
 			2:
 				e = _ensure(id, "relic", func() -> Node3D: return FpsModels.make("objective_relic", FpsModels.relic_placeholder))
 				_set_target(e, pos, 0.0, 100, false)

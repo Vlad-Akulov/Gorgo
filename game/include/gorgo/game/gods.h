@@ -54,11 +54,41 @@ struct GodConfig {
     int smite_hero_damage = 45;
     int smite_unit_damage = 150;
     int smite_building_damage = 60;
+    // Daimons: divine units. Sent to a point, one stands there and blesses (heals) the most wounded unit or hero in reach, Theban
+    // or Spartan, whichever the Gods placed it beside. Each blessing spends aura; a spent Daimon walks to the nearest shrine to
+    // restore it, then returns to its post. A blessing pays a little Devotion; a Daimon slain costs some. Sending again when
+    // `daimon_max` stand moves the one that has been there longest.
+    int daimon_max = 3;
+    int daimon_hp = 120;
+    float daimon_speed = 6.0f;
+    float bless_radius = 10.0f;
+    float bless_period_s = 3.0f;
+    int bless_heal_pct = 25;            // of the target's maximum health
+    float aura_max = 100.0f;
+    float bless_aura_cost = 25.0f;
+    float aura_seek_below = 25.0f;      // go to a shrine when the aura falls under this
+    float aura_full_at = 90.0f;         // and head back at this
+    float shrine_aura_per_s = 14.0f;    // restored within `shrine_reach` of a shrine
+    float shrine_reach = 4.0f;
+    int bless_devotion = 2;
+    int daimon_lost_devotion = 10;
     float reach = 1.0e9f;               // the Gods can aim anywhere
 };
 
-enum class Power : uint8_t { LameFoot = 1, BadHarvest = 2, MarketFever = 3, Earthquake = 4, Summon = 5, Stillness = 6, RouseBeasts = 7, WakeMinotaur = 8, Plague = 9, SealShrines = 10, Smite = 11 };
-inline constexpr int kPowerCount = 11;
+enum class Power : uint8_t { LameFoot = 1, BadHarvest = 2, MarketFever = 3, Earthquake = 4, Summon = 5, Stillness = 6, RouseBeasts = 7, WakeMinotaur = 8, Plague = 9, SealShrines = 10, Smite = 11, Daimon = 12 };
+inline constexpr int kPowerCount = 12;
+
+// A divine unit (see GodConfig, Daimons). Replicated as an objective row of kind 4.
+struct Divine {
+    uint32_t id = 0;
+    Vec2 pos, post;
+    int hp = 0;
+    float aura = 100.0f;
+    float bless_cd = 0;
+    float flash = 0;      // seconds left of the blessing glow
+    float age = 0;
+    bool restoring = false;  // walking to or standing at a shrine
+};
 
 struct PowerInfo {
     Power id;

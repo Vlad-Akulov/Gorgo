@@ -82,6 +82,11 @@ void Bot::think_gods(Sim& sim, uint8_t player) {
     };
     const int s = sim.kleos(Faction::Sparta), t = sim.kleos(Faction::Thebes);
     const bool sparta_ahead = s >= t;
+    // Daimons heal the side that is behind: beside the Theban crowd when the Spartan leads, beside the hero when Thebes does.
+    if (sim.divines().size() < 2) {
+        if (sparta_ahead && best >= 2 && cast(Power::Daimon, crowd)) return;
+        if (!sparta_ahead && hero_alive && cast(Power::Daimon, hero_pos)) return;
+    }
     // Hinder whoever is ahead; the dearer powers when Devotion allows.
     if (sparta_ahead) {
         if (hero_alive && sim.shop().exists() && distance(hero_pos, sim.shop().pos) <= 20.0f && cast(Power::MarketFever)) return;

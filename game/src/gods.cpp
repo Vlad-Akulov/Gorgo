@@ -19,6 +19,7 @@ const PowerInfo kPowers[] = {
     {Power::Plague, 70, 45.0f, false, "Plague", "every Theban unit loses a quarter of its health"},
     {Power::SealShrines, 50, 40.0f, false, "Seal the shrines", "every shrine rests for a minute"},
     {Power::Smite, 60, 20.0f, true, "Smite", "a bolt lands at a point after a short warning"},
+    {Power::Daimon, 40, 10.0f, true, "Send a Daimon", "a divine unit that heals the wounded near it; it restores its aura at shrines"},
 };
 }  // namespace
 
@@ -53,6 +54,7 @@ void Sim::tick_gods(float dt) {
     for (const auto& [id, u] : units_) followers += u.hp > 0;
     add_devotion(double(followers) * config_.gods.per_follower_per_s * dt);
     for (float& c : god_cd_) c = std::max(0.0f, c - dt);
+    tick_divines(dt);
     lame_left_ = std::max(0.0f, lame_left_ - dt);
     harvest_left_ = std::max(0.0f, harvest_left_ - dt);
     market_left_ = std::max(0.0f, market_left_ - dt);
@@ -78,6 +80,71 @@ void Sim::tick_gods(float dt) {
             if (b.hp > 0 && b.faction == Faction::Thebes && distance(b.pos, at) <= g.smite_radius) damage_building(b, g.smite_building_damage, 255);
         emit({Event::Type::GodPower, uint32_t(Power::Smite), 0, at, {}, 2});  // 2 = the bolt lands
     }
+}
+
+// Daimons: bless, restore at shrines, and die to javelins.
+void Sim::tick_divines(float dt) {
+    const GodConfig& g = config_.gods;
+    for (auto& [id, d] : divines_) {
+        d.age += dt, d.bless_cd = std::max(0.0f, d.bless_cd - dt), d.flash = std::max(0.0f, d.flash - dt);
+        Vec2 goal = d.post;
+        if (d.restoring || d.aura < g.aura_seek_below) {
+            d.restoring = true;
+            const Shrine* nearest = nullptr;
+            for (const auto& [sid, sh] : shrines_)
+                if (!nearest || distance(sh.pos, d.pos) < distance(nearest->pos, d.pos)) nearest = &sh;
+            if (nearest) {
+                goal = nearest->pos;
+                if (distance(nearest->pos, d.pos) <= g.shrine_reach) d.aura = std::min(g.aura_max, d.aura + g.shrine_aura_per_s * dt);
+            } else {
+                d.aura = std::min(g.aura_max, d.aura + 2.0f * dt);  // no shrine on the map: it recovers slowly where it stands
+            }
+            if (d.aura >= g.aura_full_at) d.restoring = false;
+        }
+        const Vec2 v = goal - d.pos;
+        const float len = length(v);
+        if (len > 0.5f) d.pos = map_->move_and_slide(d.pos, v * (std::min(len, g.daimon_speed * dt) / len), 0.5f);
+        if (d.restoring || d.bless_cd > 0 || d.aura < g.bless_aura_cost) continue;
+        // The most wounded (lowest share of health) living unit or hero in reach.
+        float worst = 0.999f;
+        Unit* unit = nullptr;
+        Hero* hero = nullptr;
+        for (auto& [uid, u] : units_) {
+            if (u.hp <= 0 || distance(u.pos, d.pos) > g.bless_radius) continue;
+            const float f = float(u.hp) / float(std::max(1, stats_of(u.kind).hp + unit_hp_bonus(u.owner, u.kind)));
+            if (f < worst) worst = f, unit = &u, hero = nullptr;
+        }
+        for (auto& [hid, h] : heroes_) {
+            if (!h.alive || in_maze(h.pos) || distance(h.pos, d.pos) > g.bless_radius) continue;
+            const float f = float(h.hp) / float(std::max(1, hero_max_hp(h.owner)));
+            if (f < worst) worst = f, hero = &h, unit = nullptr;
+        }
+        if (!unit && !hero) continue;
+        if (unit) {
+            const int cap = stats_of(unit->kind).hp + unit_hp_bonus(unit->owner, unit->kind);
+            unit->hp = std::min(cap, unit->hp + cap * g.bless_heal_pct / 100);
+        } else {
+            const int cap = hero_max_hp(hero->owner);
+            hero->hp = std::min(cap, hero->hp + cap * g.bless_heal_pct / 100);
+        }
+        d.aura -= g.bless_aura_cost, d.bless_cd = g.bless_period_s, d.flash = 0.7f;
+        add_devotion(double(g.bless_devotion));
+        emit({Event::Type::GodPower, uint32_t(Power::Daimon), 0, unit ? unit->pos : hero->pos, {}, 3});  // 3 = a blessing
+    }
+}
+
+// A javelin or blow that hit Daimon `id`: returns true if it was one.
+bool Sim::hit_divine(uint32_t id, int damage, uint8_t attacker) {
+    auto it = divines_.find(id);
+    if (it == divines_.end()) return false;
+    it->second.hp -= damage;
+    emit({Event::Type::Hit, id, attacker, it->second.pos, {}, damage});
+    if (it->second.hp <= 0) {
+        add_devotion(-double(config_.gods.daimon_lost_devotion));
+        emit({Event::Type::GodPower, uint32_t(Power::Daimon), 0, it->second.pos, {}, 4});  // 4 = a Daimon fell
+        divines_.erase(it);
+    }
+    return true;
 }
 
 // A share of what a Spartan deed pays goes to the Gods as Devotion.
@@ -124,7 +191,7 @@ CommandResult Sim::god_command(uint8_t player_index, const Command& c) {
             rouse_left_ = g.rouse_s;
             for (auto& [id, b] : beasts_) {
                 if (b.hp > 0) continue;
-                b.hp = config_.objectives.beast_hp, b.pos = b.home, b.respawn = 0, b.chasing = false;
+                b.hp = int(float(config_.objectives.beast_hp) * beast_kind(b.kind).hp), b.pos = b.home, b.respawn = 0, b.chasing = false;
                 ++effect;
             }
             break;
@@ -152,6 +219,27 @@ CommandResult Sim::god_command(uint8_t player_index, const Command& c) {
             smites_.push_back({c.target, g.smite_delay_s});
             effect = 1;
             break;
+        case Power::Daimon: {
+            const Vec2 at = map_->nearest_walkable(c.target);
+            int stand = 0;
+            Divine* oldest = nullptr;
+            for (auto& [id, d] : divines_) {
+                ++stand;
+                if (!oldest || d.age > oldest->age) oldest = &d;
+            }
+            if (stand >= g.daimon_max) {
+                oldest->post = at;  // sent again: the longest-standing Daimon is moved
+                oldest->age = 0;
+            } else {
+                Divine d;
+                d.id = new_id();
+                d.pos = d.post = at;
+                d.hp = g.daimon_hp;
+                divines_[d.id] = d;
+            }
+            effect = 1;
+            break;
+        }
         case Power::Summon: {
             int alive = 0;
             for (const auto& [id, b] : beasts_) alive += b.summoned && b.hp > 0;

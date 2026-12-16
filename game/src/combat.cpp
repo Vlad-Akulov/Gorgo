@@ -135,6 +135,12 @@ void Sim::swing_weapon(Hero& h, const WeaponDef& w) {
     }
     for (auto& [id, b] : beasts_)
         if (b.hp > 0 && in_arc(b.pos, 0.9f)) hit_beast(id, damage, h.owner);
+    for (auto it = divines_.begin(); it != divines_.end();) {
+        const uint32_t did = it->first;
+        const bool hit = in_arc(it->second.pos, 0.6f);
+        ++it;  // hit_divine may erase the entry
+        if (hit) hit_divine(did, damage, h.owner);
+    }
     for (auto& [id, b] : buildings_)
         if (b.hp > 0 && b.faction == Faction::Thebes && in_arc(b.pos, 2.0f)) damage_building(b, damage, h.owner);
 }
@@ -224,6 +230,13 @@ void Sim::tick_projectiles(float dt) {
             for (auto& [id, b] : beasts_) {
                 if (b.hp <= 0 || p.z - map_->ground_height(b.pos) > 2.5f || distance(b.pos, p.pos) > 1.2f) continue;
                 hit_beast(id, p.damage, p.owner);
+                done = true, what = 5;
+                break;
+            }
+            if (done) break;
+            for (auto& [id, d] : divines_) {
+                if (p.z - map_->ground_height(d.pos) > 2.8f || distance(d.pos, p.pos) > 1.0f) continue;
+                hit_divine(id, p.damage, p.owner);
                 done = true, what = 5;
                 break;
             }

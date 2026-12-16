@@ -61,7 +61,21 @@ struct Beast {
     float angle = 0;        // pacing phase
     bool chasing = false;
     bool summoned = false;  // called by the Gods: gone for good when killed
+    uint8_t kind = 0;       // 0 boar, 1 wolf, 2 lion, 3 werewolf (kBeastKinds)
 };
+
+// Per-kind multipliers on the ObjectiveConfig beast numbers. All guesses.
+struct BeastKind {
+    const char* name;
+    float hp, bite, speed, aggro, reward;
+};
+inline constexpr BeastKind kBeastKinds[4] = {
+    {"boar", 1.0f, 1.0f, 1.0f, 1.0f, 1.0f},      // the baseline
+    {"wolf", 0.6f, 0.7f, 1.3f, 1.3f, 0.8f},      // frail but fast, notices you from afar
+    {"lion", 1.7f, 1.5f, 0.95f, 0.9f, 1.6f},     // a tough, rewarding fight
+    {"werewolf", 1.3f, 1.2f, 1.2f, 1.1f, 2.0f},  // fast and hard to kill; the best pay
+};
+inline const BeastKind& beast_kind(uint8_t k) { return kBeastKinds[k & 3]; }
 
 struct Relic {
     uint32_t id = 0;

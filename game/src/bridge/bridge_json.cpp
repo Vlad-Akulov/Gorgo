@@ -115,12 +115,13 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
         if (merchants) {  // `bronze` carried Silver; see game_server.cpp for the byte layout
             put(s, ",\"silver\":%u,\"price\":[%u,%u,%u],\"withheld\":%u,\"ship_s\":%u,\"guards\":%u,\"ships\":%u,\"trips\":%u,\"warehouse\":%u,\"goods_price\":%u", m.bronze, unsigned(m.reserved[0]), unsigned(m.reserved[1]),
                 unsigned(m.reserved[2]), unsigned(m.reserved[3]), unsigned(m.reserved[4]), unsigned(m.standards & 3), unsigned((m.standards >> 2) & 3), unsigned(m.standards >> 4), unsigned(m.hero_alive), unsigned(m.respawn_ds));
-        } else if (gods) {  // `bronze` carries Devotion; the cooldowns (powers 1..11, 5 bits each in steps of 2 s) ride in reserved/standards/goods
+        } else if (gods) {  // `bronze` carries Devotion; the cooldowns (powers 1..11, 5 bits each in steps of 2 s; bit 55 = the Daimon rests) ride in reserved/standards/goods
             put(s, ",\"devotion\":%u,\"cd\":[", m.bronze);
             uint64_t bits = 0;
             for (int b = 0; b < 5; ++b) bits |= uint64_t(m.reserved[size_t(b)]) << (8 * b);
             bits |= uint64_t(m.standards) << 40 | uint64_t(m.goods) << 48;
             for (int k = 0; k < 11; ++k) put(s, "%s%u", k ? "," : "", unsigned((bits >> (5 * k)) & 31) * 2);  // seconds, in steps of 2
+            put(s, ",%u", unsigned((bits >> 55) & 1) * 10);  // the Daimon: resting or not (about 10 s)
             s += "]";
         }
         s += "}";

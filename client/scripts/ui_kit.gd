@@ -22,7 +22,7 @@ const HINTS := {
 	1: "WASD move  ·  Mouse look  ·  Click throw  ·  Space jump  ·  RMB bash  ·  E standard  ·  Q cry  ·  R volley  ·  Tab weapon  ·  T sell  ·  Esc help",
 	2: "Drag select  ·  RMB move  ·  A attack-move  ·  S stop  ·  F all  ·  B field  ·  1-7 sow  ·  G shop  ·  Arrows pan  ·  Wheel zoom  ·  Esc help",
 	3: "Click a unit, then a tile to order  ·  Esc help",
-	4: "1-9, 0, - cast a power  ·  Click aims Earthquake, Summon and Smite  ·  Arrows pan  ·  Wheel zoom  ·  Esc help",
+	4: "1-9, 0, -, = cast a power  ·  Click aims the targeted ones  ·  Arrows pan  ·  Wheel zoom  ·  Esc help",
 	5: "S send a ship  ·  G hire a guard  ·  +/- set a markup  ·  Click a good to withhold it  ·  Arrows pan  ·  Wheel zoom  ·  Esc help",
 }
 
