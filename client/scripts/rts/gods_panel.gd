@@ -22,6 +22,8 @@ var armed := 0  # id of a targeted power waiting for a click, else 0
 var devotion_label: Label
 var curse_label: Label
 var hint_label: Label
+var sources_label: Label
+const FOLLOWER_RATE := 0.03  # Devotion per second per living Theban unit (GodConfig.per_follower_per_s)
 var buttons := {}
 var _toast := 0.0
 
@@ -52,6 +54,10 @@ func _ready() -> void:
 	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint_label.custom_minimum_size = Vector2(320, 0)
 	col.add_child(hint_label)
+	sources_label = _label("", UiKit.FONT_SMALL, UiKit.GOLD_TEXT)
+	sources_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sources_label.custom_minimum_size = Vector2(320, 0)
+	col.add_child(sources_label)
 
 func _label(t: String, size: int, c: Color) -> Label:
 	var l := Label.new()
@@ -64,6 +70,10 @@ func _process(dt: float) -> void:
 	if view == null:
 		return
 	var me: Dictionary = view.me()
+	var followers := followers_now()
+	sources_label.text = "DEVOTION comes from:\n- Thebes' followers: +%.2f/s each (%d alive now: +%.2f/s)\n- Every unit raised +2, every unit lost -4\n- Half of what the Spartan earns at shrines, beasts, the relic, the riddle, the Minotaur\n- The Spartan dying: +15\n- A quarter of every shop sale" % [FOLLOWER_RATE, followers, followers * FOLLOWER_RATE]
+	if followers == 0:
+		sources_label.text += "\nNo followers yet: Thebes has no units, so only the Spartan's deeds pay (needs a Spartan and a Theban player or bot)."
 	var dev := int(me.get("devotion", 0))
 	var cd: Array = me.get("cd", [])
 	for p in POWERS:
@@ -127,3 +137,13 @@ func key(code: int) -> bool:
 		armed = 0
 		return true
 	return false
+
+## Living Theban units: the Gods' followers.
+func followers_now() -> int:
+	var n := 0
+	var w = view._world
+	if w is Dictionary:
+		for u in w.get("units", []):
+			if int(u[3]) > 0:
+				n += 1
+	return n

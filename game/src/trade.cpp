@@ -177,8 +177,19 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
         if (c.building == 0) {
             if (!present) return CommandResult::OutOfReach;
             if (shop_.closed > 0) return CommandResult::ShopClosed;
-            const int pay = p.goods * t.shop_goods_drachma;
-            p.goods = 0;
+            int n = p.goods;
+            if (has_merchants()) {  // the merchants buy the goods into their warehouse, as much as their purse and the shelves allow
+                const MerchantConfig& mc = config_.merchants;
+                Player* mp = nullptr;
+                for (Player& q : players_)
+                    if (q.faction == Faction::Merchants) mp = &q;
+                n = std::min({n, int(mp->bronze) / std::max(1, mc.goods_buy_silver), mc.warehouse_cap - merchant_.warehouse});
+                if (n <= 0) return CommandResult::CannotAfford;
+                mp->bronze -= double(n) * mc.goods_buy_silver;
+                merchant_.warehouse += n;
+            }
+            const int pay = n * t.shop_goods_drachma;
+            p.goods -= n;
             p.drachma += spartan_income(player_index, pay);
             gods_share(pay);
             emit({Event::Type::GoodsSold, 0, player_index, shop_.pos, {}, pay});

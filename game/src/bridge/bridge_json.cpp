@@ -113,8 +113,8 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
             put(s, "],\"weapon\":%u,\"owned\":%u,\"standing\":%u,\"goods\":%u", unsigned((packed >> 27) & 3), unsigned((packed >> 29) & 7), unsigned(m.reserved[4]), unsigned(m.goods));
         } else if (!gods) put(s, ",\"standing\":%u,\"shield_drill\":%u,\"brute_drill\":%u,\"march_lvl\":%u,\"plates_lvl\":%u", unsigned(m.standards), unsigned(m.reserved[4] & 1), unsigned((m.reserved[4] >> 1) & 1), unsigned((m.reserved[4] >> 2) & 3), unsigned((m.reserved[4] >> 4) & 3));
         if (merchants) {  // `bronze` carried Silver; see game_server.cpp for the byte layout
-            put(s, ",\"silver\":%u,\"price\":[%u,%u,%u],\"withheld\":%u,\"ship_s\":%u,\"guards\":%u,\"ships\":%u,\"trips\":%u", m.bronze, unsigned(m.reserved[0]), unsigned(m.reserved[1]),
-                unsigned(m.reserved[2]), unsigned(m.reserved[3]), unsigned(m.reserved[4]), unsigned(m.standards & 3), unsigned((m.standards >> 2) & 3), unsigned(m.standards >> 4));
+            put(s, ",\"silver\":%u,\"price\":[%u,%u,%u],\"withheld\":%u,\"ship_s\":%u,\"guards\":%u,\"ships\":%u,\"trips\":%u,\"warehouse\":%u,\"goods_price\":%u", m.bronze, unsigned(m.reserved[0]), unsigned(m.reserved[1]),
+                unsigned(m.reserved[2]), unsigned(m.reserved[3]), unsigned(m.reserved[4]), unsigned(m.standards & 3), unsigned((m.standards >> 2) & 3), unsigned(m.standards >> 4), unsigned(m.hero_alive), unsigned(m.respawn_ds));
         } else if (gods) {  // `bronze` carries Devotion; the cooldowns (powers 1..11, 5 bits each in steps of 2 s) ride in reserved/standards/goods
             put(s, ",\"devotion\":%u,\"cd\":[", m.bronze);
             uint64_t bits = 0;

@@ -143,7 +143,7 @@ func _ready() -> void:
 	go.custom_minimum_size = Vector2(150, 36)
 	go.pressed.connect(func(): view.send_to_shop())
 	srow.add_child(go)
-	hint_label = _label(UiKit.hint_for(Net.FACTION_GODS if view.gods_panel != null else Net.FACTION_THEBES), UiKit.FONT_SMALL, UiKit.MUTED)
+	hint_label = _label(UiKit.hint_for(int(view.net.me_faction) if view.gods_panel != null else Net.FACTION_THEBES), UiKit.FONT_SMALL, UiKit.MUTED)
 	col.add_child(hint_label)
 
 	box_layer = Control.new()
@@ -182,8 +182,10 @@ func _process(dt: float) -> void:
 	var m: Dictionary = view.match_state()
 	var bronze: int = int(me.get("bronze", 0))
 	var income = me.get("income", null)
-	if view.gods_panel != null:
-		bronze_label.text = "Devotion  %d" % int(me.get("devotion", 0))
+	if view.gods_panel != null and int(me.get("faction", 0)) == Net.FACTION_MERCHANTS:
+		bronze_label.text = "Silver  %d" % int(me.get("silver", 0))
+	elif view.gods_panel != null:
+		bronze_label.text = "Devotion  %d  (+%.2f/s from followers)" % [int(me.get("devotion", 0)), view.gods_panel.followers_now() * view.gods_panel.FOLLOWER_RATE]
 	else:
 		bronze_label.text = "Bronze  %d" % bronze if income == null else "Bronze  %d  (+%.1f/s)" % [bronze, float(income)]
 	_update_shop(me, bronze)
@@ -198,6 +200,8 @@ func _process(dt: float) -> void:
 	pop_label.add_theme_color_override("font_color", pop_col)
 	var goal: int = int(m.get("goal", 0))
 	score_label.text = "Kleos   Sparta %d   |   Thebes %d   (goal %d)" % [int(m.get("sparta", 0)), int(m.get("thebes", 0)), goal]
+	if int(me.get("faction", 0)) == Net.FACTION_MERCHANTS:
+		score_label.text += "   |   Your profit %d" % int(me.get("kleos", 0))
 	var left: int = int(m.get("left", 0))
 	clock_label.text = "%d:%02d" % [left / 60, left % 60]
 	match int(m.get("phase", 1)):

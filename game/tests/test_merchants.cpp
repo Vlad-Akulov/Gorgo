@@ -137,3 +137,48 @@ TEST(merchants_reaching_the_goal_in_profit_wins) {
     CHECK(r.sim.phase() == kPhaseOver);
     CHECK(r.sim.winner() == Faction::Merchants);
 }
+
+TEST(merchants_buy_the_spartans_goods_and_resell_them_to_a_trader_at_the_shop) {
+    Rig r;
+    const MerchantConfig& m = r.sim.config().merchants;
+    r.to_shop();
+    r.sim.give_goods_for_tests(r.sp, 6);
+    const double silver0 = r.purse(r.mc).bronze;
+    Command sell;
+    sell.type = Command::Type::Sell;
+    sell.building = 0;
+    CHECK(r.sim.command(r.sp, sell) == CommandResult::Ok);
+    CHECK_EQ(r.sim.goods(r.sp), 0);
+    CHECK_EQ(r.sim.merchant().warehouse, 6);
+    CHECK_EQ(int(silver0 - r.purse(r.mc).bronze), 6 * m.goods_buy_silver);
+    // A Trader at the shop buys them at the goods price (markup applied) and carries them off.
+    CHECK(r.act(MerchantAction::SetPrice, 4, 150) == CommandResult::Ok);
+    r.purse(r.th).bronze = 500;
+    const uint32_t tr = r.sim.spawn_unit_for_tests(r.th, UnitKind::Trader, r.sim.shop().pos + Vec2{2.0f, 0});
+    const double silver1 = r.purse(r.mc).bronze;
+    run(r.sim, 0.5);
+    const int price = m.goods_sell_bronze * 150 / 100;
+    CHECK_EQ(r.sim.merchant().warehouse, 0);
+    CHECK_EQ(r.sim.units().at(tr).cargo, 6);
+    CHECK_EQ(int(std::lround(r.purse(r.mc).bronze - silver1)), 6 * price);
+    CHECK(r.sim.kleos(Faction::Merchants) >= 0);
+}
+
+TEST(merchants_withholding_goods_keeps_the_trader_away_and_a_poor_merchant_cannot_buy) {
+    Rig r;
+    r.to_shop();
+    r.sim.give_goods_for_tests(r.sp, 10);
+    r.purse(r.mc).bronze = 3;  // one good's worth
+    Command sell;
+    sell.type = Command::Type::Sell;
+    sell.building = 0;
+    CHECK(r.sim.command(r.sp, sell) == CommandResult::Ok);
+    CHECK_EQ(r.sim.merchant().warehouse, 1);
+    CHECK_EQ(r.sim.goods(r.sp), 9);
+    CHECK(r.sim.command(r.sp, sell) == CommandResult::CannotAfford);
+    CHECK(r.act(MerchantAction::Withhold, 5, 1) == CommandResult::Ok);
+    r.purse(r.th).bronze = 500;
+    const uint32_t tr = r.sim.spawn_unit_for_tests(r.th, UnitKind::Trader, r.sim.shop().pos + Vec2{2.0f, 0});
+    run(r.sim, 0.5);
+    CHECK_EQ(r.sim.units().at(tr).cargo, 0);
+}
