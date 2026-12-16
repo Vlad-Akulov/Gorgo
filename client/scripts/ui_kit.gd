@@ -17,13 +17,13 @@ const FONT_HEAD := 20
 const FONT_BODY := 16
 const FONT_SMALL := 13
 
-# Seat ids are Net.FACTION_*; 3 is the Argo pocket, 5 is reserved for the merchants' seat.
+# Seat ids are Net.FACTION_*; 3 is the Argo pocket, 5 is the merchants.
 const HINTS := {
 	1: "WASD move  ·  Mouse look  ·  Click throw  ·  Space jump  ·  RMB bash  ·  E standard  ·  Q cry  ·  R volley  ·  Tab weapon  ·  T sell  ·  Esc help",
 	2: "Drag select  ·  RMB move  ·  A attack-move  ·  S stop  ·  F all  ·  B field  ·  1-7 sow  ·  G shop  ·  Arrows pan  ·  Wheel zoom  ·  Esc help",
 	3: "Click a unit, then a tile to order  ·  Esc help",
 	4: "1-6 cast a power  ·  Click aims Earthquake and Summon  ·  Arrows pan  ·  Wheel zoom  ·  Esc help",
-	5: "Merchants: coming soon  ·  Esc help",
+	5: "S send a ship  ·  G hire a guard  ·  +/- set a markup  ·  Click a good to withhold it  ·  Arrows pan  ·  Wheel zoom  ·  Esc help",
 }
 
 
