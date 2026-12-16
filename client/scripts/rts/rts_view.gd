@@ -99,6 +99,8 @@ func setup(p_map_name: String = "") -> void:
 	var seat_faction := int(net.me_faction) if net else Net.FACTION_THEBES
 	if seat_faction == Net.FACTION_GODS:  # (before the HUD, which sizes itself for the seat)
 		gods_panel = load("res://scripts/rts/gods_panel.gd").new()
+	elif seat_faction == Net.FACTION_SPECTATOR:
+		gods_panel = load("res://scripts/rts/spectator_panel.gd").new()  # no fog, no orders: a free camera over an all-bot match
 	elif seat_faction == Net.FACTION_MERCHANTS:
 		gods_panel = load("res://scripts/rts/merchants_panel.gd").new()  # same hooks as the Gods panel: whole map, no Theban orders
 	if gods_panel != null:

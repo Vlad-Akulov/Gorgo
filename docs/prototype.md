@@ -440,3 +440,7 @@ All numbers are guesses (`GodConfig` in gods.h, `kBeastKinds` in objectives.h).
 - **Beast kinds**: boar, wolf (frail, fast, notices from afar), lion (tough, pays 1.6x), werewolf (fast, 1.3x hp, pays 2x). Assigned by spawn order (summoned ones by id). The kind rides in bit 1-2 of an objective row's aux1 (`aux1 >> 1 & 3`; bit 0 is still "chasing"). The client picks `calydonian_boar`, `wolf_pack_wolf`, `nemean_lion`, `lycaon_werewolf`.
 - **Textures**: `client/scripts/detail_tex.gd` gives every glb material a tiling procedural albedo (stone, fur, wood or cloth, chosen from the entity name) with triplanar mapping, applied once in `Models._template`. Shrines now draw the `altar_shrine` model (dimmed while sealed) in both the RTS and Spartan views, the port draws `athenian_harbor_dock_long`, beasts and Daimons draw models.
 - Live check: `client/tests/e2e_divine.gd` (server `--no-gods-bot`, one bridge).
+
+## Spectate
+
+Menu entry "Spectate (watch the bots)" joins as faction 6 (bridge hello `{"t":"hello","faction":6}`, or `--faction spectator`). The spectator holds no seat, sees every entity (no fog) and the four bots play the match. Keys: 1 hero, 2 Thebes base, 3 Exchange, 4 dock, F follow; free camera otherwise.

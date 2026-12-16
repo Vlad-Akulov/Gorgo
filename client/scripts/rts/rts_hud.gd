@@ -186,7 +186,9 @@ func _process(dt: float) -> void:
 	var m: Dictionary = view.match_state()
 	var bronze: int = int(me.get("bronze", 0))
 	var income = me.get("income", null)
-	if view.gods_panel != null and int(me.get("faction", 0)) == Net.FACTION_MERCHANTS:
+	if view.gods_panel != null and int(view.net.me_faction) == Net.FACTION_SPECTATOR:
+		bronze_label.text = "Spectating"
+	elif view.gods_panel != null and int(me.get("faction", 0)) == Net.FACTION_MERCHANTS:
 		bronze_label.text = "Silver  %d" % int(me.get("silver", 0))
 	elif view.gods_panel != null:
 		bronze_label.text = "Devotion  %d  (+%.2f/s from followers)" % [int(me.get("devotion", 0)), view.gods_panel.followers_now() * view.gods_panel.FOLLOWER_RATE]
