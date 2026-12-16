@@ -20,6 +20,8 @@ var withhold_buttons := {}  # bit -> Button
 var ship_button: Button
 var guard_button: Button
 var caravan_button: Button
+var _age_label: Label
+var _age := 0.0
 
 func _ready() -> void:
 	layer = 11
@@ -52,9 +54,14 @@ func _ready() -> void:
 		row.add_child(plus)
 		row.add_child(lab)
 		col.add_child(row)
-	col.add_child(_label("Withhold (a boycott costs you sales):", UiKit.FONT_SMALL, UiKit.MUTED))
+	var boycott := Button.new()
+	boycott.text = "Boycott a good  (costs you sales)"
+	boycott.toggle_mode = true
+	col.add_child(boycott)
 	var wrow := HFlowContainer.new()
 	wrow.custom_minimum_size = Vector2(310, 0)
+	wrow.visible = false
+	boycott.toggled.connect(func(on: bool) -> void: wrow.visible = on)
 	col.add_child(wrow)
 	for bit in [3, 4, 5, 0, 1, 2]:
 		var b := Button.new()
@@ -73,10 +80,11 @@ func _ready() -> void:
 	col.add_child(guard_button)
 	status_label = _label("", 14, Color(1, 0.85, 0.6))
 	col.add_child(status_label)
-	hint_label = _label("Buy the Spartan's goods at the shop, resell them to Traders. Every 20 Silver of profit is a Kleos.", UiKit.FONT_SMALL, UiKit.MUTED)
+	hint_label = _label("Every 20 Silver of profit is a Kleos.", UiKit.FONT_SMALL, UiKit.MUTED)
 	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint_label.custom_minimum_size = Vector2(310, 0)
 	col.add_child(hint_label)
+	_age_label = hint_label
 
 func _label(t: String, size: int, c: Color) -> Label:
 	var l := Label.new()
@@ -91,9 +99,11 @@ func _weapon_name(slot: int) -> String:
 		return WeaponNames.weapon_name(int(offers[slot]))
 	return "Weapon %d" % (slot + 1)
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
 	if view == null:
 		return
+	_age += dt
+	_age_label.visible = _age < 20.0
 	var me: Dictionary = view.me()
 	var silver := int(me.get("silver", 0))
 	silver_label.text = "Silver  %d" % silver
