@@ -19,6 +19,9 @@ struct GodConfig {
     float per_new_follower = 2.0f;
     float per_follower_lost = 4.0f;     // taken away when a Theban unit dies (never below 0)
     int deed_share_pct = 50;            // of the Drachma a Spartan deed pays
+    // More ways to earn: the Spartan dying pleases them, and a tithe of every shop sale.
+    int hero_death_devotion = 15;
+    int tithe_pct = 25;                 // of what either side spends at the shop
     // Lame foot: the Spartan hero is slowed.
     int lame_speed_pct = 55;
     float lame_s = 8.0f;
@@ -38,11 +41,24 @@ struct GodConfig {
     int summon_max = 4;
     // Stillness: every tooth field stops raising units.
     float stillness_s = 10.0f;
+    // Rouse the beasts: dead beasts return at once, and for a while every beast notices and chases from twice as far.
+    float rouse_s = 30.0f;
+    float rouse_aggro_mult = 2.0f;
+    // Plague: every Theban unit loses this share of its maximum health.
+    int plague_pct = 25;
+    // Seal the shrines: every shrine rests for this long (and loses anyone's progress).
+    float seal_s = 60.0f;
+    // Smite at a point: the bolt lands after a short warning, hurting a small area hard.
+    float smite_delay_s = 1.2f;
+    float smite_radius = 4.0f;
+    int smite_hero_damage = 45;
+    int smite_unit_damage = 150;
+    int smite_building_damage = 60;
     float reach = 1.0e9f;               // the Gods can aim anywhere
 };
 
-enum class Power : uint8_t { LameFoot = 1, BadHarvest = 2, MarketFever = 3, Earthquake = 4, Summon = 5, Stillness = 6 };
-inline constexpr int kPowerCount = 6;
+enum class Power : uint8_t { LameFoot = 1, BadHarvest = 2, MarketFever = 3, Earthquake = 4, Summon = 5, Stillness = 6, RouseBeasts = 7, WakeMinotaur = 8, Plague = 9, SealShrines = 10, Smite = 11 };
+inline constexpr int kPowerCount = 11;
 
 struct PowerInfo {
     Power id;

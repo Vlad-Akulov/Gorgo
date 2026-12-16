@@ -70,11 +70,11 @@ void Sim::tick_objectives(float dt) {
         }
         b.bite_cd = std::max(0.0f, b.bite_cd - dt);
         Hero* prey = nullptr;
-        float best = c.beast_aggro;
+        float best = c.beast_aggro * (rouse_left_ > 0 ? config_.gods.rouse_aggro_mult : 1.0f);
         for (auto& [hid, h] : heroes_) {
             if (!h.alive || h.shield > 0 || in_maze(h.pos)) continue;
             const float d = distance(h.pos, b.pos);
-            if (d < best && distance(h.pos, b.home) < c.beast_leash) best = d, prey = &h;
+            if (d < best && distance(h.pos, b.home) < c.beast_leash * (rouse_left_ > 0 ? config_.gods.rouse_aggro_mult : 1.0f)) best = d, prey = &h;
         }
         b.chasing = prey != nullptr;
         Vec2 target;

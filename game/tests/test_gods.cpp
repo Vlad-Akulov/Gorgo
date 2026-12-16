@@ -198,3 +198,69 @@ TEST(gods_win_when_the_clock_runs_out_but_not_when_a_side_reaches_the_goal) {
         CHECK(s.winner() == Faction::Sparta);
     }
 }
+
+TEST(gods_rouse_the_beasts_brings_dead_ones_back_and_widens_their_notice) {
+    Rig r;
+    r.give(500);
+    const uint32_t id = r.sim.beasts().begin()->first;
+    CHECK(r.sim.hit_beast_for_tests(id, 100000, r.sp));
+    CHECK(r.sim.beasts().at(id).hp <= 0);
+    CHECK(r.cast(Power::RouseBeasts) == CommandResult::Ok);
+    CHECK(r.sim.beasts().at(id).hp > 0);
+    CHECK(r.sim.rouse_left() > 0);
+}
+
+TEST(gods_seal_the_shrines_makes_every_shrine_rest) {
+    Rig r;
+    r.give(500);
+    CHECK(r.cast(Power::SealShrines) == CommandResult::Ok);
+    for (const auto& [id, s] : r.sim.shrines()) CHECK(s.cooldown >= r.sim.config().gods.seal_s - 0.01f);
+}
+
+TEST(gods_plague_takes_a_quarter_of_every_units_health) {
+    Rig r;
+    r.give(500);
+    const uint32_t u = r.sim.spawn_unit_for_tests(r.th, UnitKind::Brute, {100.0f, 100.0f});
+    const int hp0 = r.sim.units().at(u).hp;
+    CHECK(r.cast(Power::Plague) == CommandResult::Ok);
+    CHECK_EQ(r.sim.units().at(u).hp, hp0 - hp0 * r.sim.config().gods.plague_pct / 100);
+}
+
+TEST(gods_smite_lands_after_a_warning_and_only_where_aimed) {
+    Rig r;
+    r.give(500);
+    const Vec2 at = {100.0f, 100.0f};
+    const uint32_t near = r.sim.spawn_unit_for_tests(r.th, UnitKind::Runner, at);
+    const uint32_t far = r.sim.spawn_unit_for_tests(r.th, UnitKind::Runner, at + Vec2{30.0f, 0});
+    CHECK(r.cast(Power::Smite, at) == CommandResult::Ok);
+    const int hp_far = r.sim.units().at(far).hp;
+    run(r.sim, 0.5);
+    CHECK(r.sim.units().at(near).hp > 0);  // the warning: nothing yet
+    run(r.sim, 1.5);
+    CHECK(r.sim.units().find(near) == r.sim.units().end() || r.sim.units().at(near).hp <= 0);
+    CHECK_EQ(r.sim.units().at(far).hp, hp_far);
+    CHECK(r.cast(Power::Smite, at) == CommandResult::OnCooldown);
+}
+
+TEST(gods_waking_the_minotaur_needs_a_labyrinth) {
+    Rig r;
+    r.give(500);
+    CHECK(r.cast(Power::WakeMinotaur) == CommandResult::Invalid);
+    CHECK_EQ(r.devotion(), 500.0);  // nothing was spent
+}
+
+TEST(gods_a_dead_spartan_and_shop_sales_feed_devotion) {
+    Rig r;
+    r.give(0);
+    r.sim.damage_hero_for_tests(r.hero, 100000);
+    CHECK_EQ(r.devotion(), double(r.sim.config().gods.hero_death_devotion));
+    Rig q;
+    q.give(0);
+    const_cast<Player*>(q.sim.player(q.sp))->drachma = 500;
+    CHECK(q.sim.teleport_hero(q.hero, q.sim.shop().pos));
+    Command b;
+    b.type = Command::Type::Buy;
+    b.building = 1;  // hero HP
+    CHECK(q.sim.command(q.sp, b) == CommandResult::Ok);
+    CHECK(q.devotion() > 0.0);
+}

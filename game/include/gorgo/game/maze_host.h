@@ -67,6 +67,8 @@ public:
     MonsterState monster_state() const;
     // A new Minotaur (after a kill), `deaths` levels stronger.
     void respawn(int deaths);
+    // Escalate it by `levels` (the Gods woke it).
+    void enrage(int levels);
     // Whether a world position is inside the 5x5 goal chamber.
     bool in_chamber(Vec2 world) const;
 

@@ -148,6 +148,7 @@ private:
     std::shared_ptr<MazeHost> maze_;
     uint32_t maze_entity_ = 0;
     bool maze_boss_alive_ = true;
+    int maze_wakes_ = 0;  // Gods' wake-the-Minotaur casts already applied to it
     uint32_t match_seed_ = 0;
     uint32_t god_fx_id_ = 0;         // the Gods' lingering-effects entity
     uint32_t monster_first_id_ = 0;  // entity id of monster 0 (consecutive after it)
