@@ -124,10 +124,66 @@ void Bot::think_merchants(Sim& sim, uint8_t player) {
         c.target = {x, y};
         return sim.command(player, c) == CommandResult::Ok;
     };
-    // Prices stay at the list price: the bot is a fixture of the world, not a balance lever.
+    // Prices follow the race: the side that leads pays a little more (the merchants like a close game), and a Spartan about to win
+    // is refused upgrades altogether; weapons cost extra once everyone has had time to shop.
+    {
+        const int s = sim.kleos(Faction::Sparta), th = sim.kleos(Faction::Thebes), goal = sim.config().kleos_goal;
+        auto price = [&](int group, int pct) { act(MerchantAction::SetPrice, float(group), float(pct)); };
+        price(1, s > th + 10 ? 125 : 100);
+        price(2, th > s + 10 ? 125 : 100);
+        price(3, sim.season() >= 3 ? 115 : 100);
+        price(4, 100);
+        act(MerchantAction::Withhold, 3.0f, s >= goal * 8 / 10 && s > th ? 1.0f : 0.0f);
+    }
     if (sim.shop().till >= 150 && sim.merchant().guards < 2 && act(MerchantAction::Guard)) return;
     act(MerchantAction::Ship);
     if (sim.player(player)->bronze >= 100) act(MerchantAction::Caravan);  // a caravan or two keep the posts and the port busy
+}
+
+// ---- Thebes at the shop: drills and upgrades, bought by sending one unit there ----------------------------------------
+
+void Bot::thebes_shop(Sim& sim, uint8_t player) {
+    const Player& p = *sim.player(player);
+    if (!sim.shop().exists() || !sim.shop_open()) return;
+    static const Item kWishes[] = {Item::ShieldwallDrill, Item::ForcedMarch, Item::BronzePlates, Item::BruteDrill};
+    const double keep = double(100 - sim.standing_pct(player)) / 100.0;
+    const Item* wish = nullptr;
+    for (const Item& w : kWishes) {
+        const ItemInfo* it = item_info(uint32_t(w));
+        if (!it) continue;
+        const int level = p.upgrades[size_t(w)];
+        if (level >= it->max_level || sim.season() < it->min_season[level]) continue;
+        if ((w == Item::ShieldwallDrill || w == Item::BruteDrill) && !sim.in_buildup()) continue;
+        if (p.bronze >= it->cost[level] * keep + 40.0) {  // keep a little for units
+            wish = &w;
+            break;
+        }
+    }
+    if (!wish) {  // nothing to buy: the buyer goes home and joins the next wave
+        if (buyer_) dispatched_.erase(buyer_);
+        buyer_ = 0;
+        return;
+    }
+    Command buy;
+    buy.type = Command::Type::Buy;
+    buy.building = uint32_t(*wish);
+    const CommandResult r = sim.command(player, buy);
+    if (r != CommandResult::OutOfReach) return;  // bought (or refused for another reason): nothing to walk for
+    if (buyer_ && sim.units().count(buyer_) == 0) buyer_ = 0;
+    if (!buyer_)
+        for (const auto& [id, u] : sim.units())
+            if (u.owner == player && u.kind == UnitKind::Runner && u.hp > 0 && !dispatched_.count(id)) {
+                buyer_ = id;
+                dispatched_.insert(id);
+                break;
+            }
+    if (buyer_) {
+        Command mv;
+        mv.type = Command::Type::Move;
+        mv.target = sim.shop().pos;
+        mv.units = {buyer_};
+        sim.command(player, mv);
+    }
 }
 
 // ---- Thebes: raise units, gather a wave, send shields and brutes at the front, runners wide --------
@@ -157,13 +213,17 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
         }
     }
 
-    // Trade: one Trader to carry the Spartan's goods to the port, once there is Bronze to spare.
+    thebes_shop(sim, player);
+
+    // Trade: Traders run the posts and the port by themselves (and carry the Spartan's goods), once there is Bronze to spare;
+    // a second one when the purse is fat.
     if (sim.player(player)->bronze >= 60 && sim.port().exists()) {
-        bool have = false;
-        for (const auto& [uid, u] : sim.units()) have |= u.owner == player && u.hp > 0 && u.kind == UnitKind::Trader;
+        int traders = 0;
+        for (const auto& [uid, u] : sim.units()) traders += u.owner == player && u.hp > 0 && u.kind == UnitKind::Trader;
         for (const auto& [bid, b] : sim.buildings())
             if (b.owner == player)
-                for (const auto& q : b.queue) have |= q == UnitKind::Trader;
+                for (const auto& q : b.queue) traders += q == UnitKind::Trader;
+        const bool have = traders >= (sim.player(player)->bronze >= 160 ? 2 : 1);
         if (!have)
             for (const auto& [id, b] : sim.buildings()) {
                 if (b.kind != BuildingKind::ToothField || b.owner != player || b.build_left > 0 || b.queue.size() >= 2) continue;
@@ -333,6 +393,99 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
 
 // ---- Sparta: take ground, plant, fight what comes ----------------------------------
 
+namespace {
+// What the Spartan would like from the shop, in order. Tried every second while standing at it; the server refuses what is
+// locked, maxed or too dear.
+const uint32_t kSpartanWishes[] = {21, 1, 4, 2, 22, 3, 5, 7, 8, 9, 6, 23};  // weapon 1, hero hp, armor, javelin damage, weapon 2, ...
+}  // namespace
+
+// Where to go when nothing is in the way: the first of shop errands (spend, sell, loot), the relic and its delivery, shrines, the
+// riddle stones, trade posts and beasts that is worth the walk. Fighting always comes first (think_sparta handles targets).
+Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) const {
+    const Player& p = *sim.player(player);
+    const TradeConfig& t = sim.config().trade;
+    Plan plan;
+    auto at = [&](Errand k, Vec2 pos, float reach, uint32_t id = 0) {
+        plan.kind = k, plan.pos = pos, plan.reach = reach, plan.id = id;
+    };
+    const bool shop_ok = sim.shop().exists() && sim.shop_open();
+    // 1. Spend: any wished item whose next tier is on sale and affordable at the best discount.
+    if (shop_ok && clock_ >= shop_block_until_) {
+        bool can_buy = false;
+        const double keep = double(100 - sim.standing_pct(player)) / 100.0;
+        for (uint32_t id : kSpartanWishes) {
+            if (id >= kWeaponItemBase) {
+                const int slot = int(id - kWeaponItemBase);
+                static constexpr int price[kWeaponOffers] = {70, 110, 150};
+                can_buy |= !(p.weapons_owned & (1u << slot)) && p.drachma >= price[slot] * keep;
+                continue;
+            }
+            const ItemInfo* it = item_info(id);
+            if (!it) continue;
+            const int level = p.upgrades[size_t(id)];
+            if (level >= it->max_level || sim.season() < it->min_season[level]) continue;
+            can_buy |= p.drachma >= it->cost[level] * keep;
+        }
+        const bool loot = sim.season() >= t.loot_season && sim.shop().till >= 120;
+        if (can_buy || p.goods >= 6 || loot) {
+            at(Errand::Shop, sim.shop().pos, t.shop_reach * 0.6f);
+            return plan;
+        }
+    }
+    // 2. The relic: carry it to the shop, or go and pick it up.
+    const Relic& r = sim.relic();
+    if (r.id && r.carrier == p.hero && sim.shop().exists()) return at(Errand::Deliver, sim.shop().pos, t.shop_reach * 0.6f), plan;
+    if (r.id && r.carrier == 0 && r.cooldown <= 0 && distance(r.pos, h.pos) < 160.0f) return at(Errand::Relic, r.pos, 1.5f), plan;
+    // 3. Shrines ready to take (the nearest).
+    const Shrine* shrine = nullptr;
+    for (const auto& [id, s] : sim.shrines())
+        if (s.cooldown <= 0 && (!shrine || distance(s.pos, h.pos) < distance(shrine->pos, h.pos))) shrine = &s;
+    if (shrine && distance(shrine->pos, h.pos) < 150.0f) return at(Errand::Shrine, shrine->pos, 2.0f, shrine->id), plan;
+    // 4. The riddle: the next stone in order.
+    if (!sim.stones().empty() && sim.riddle_cooldown() <= 0) {
+        int lit = 0;
+        for (const Stone& s : sim.stones()) lit += s.lit;
+        for (const Stone& s : sim.stones())
+            if (s.order == lit + 1 && distance(s.pos, h.pos) < 120.0f) return at(Errand::Stone, s.pos, 1.0f, s.id), plan;
+    }
+    // 5. A trade post with goods worth taking.
+    const TradePost* post = nullptr;
+    for (const TradePost& tp : sim.posts())
+        if (tp.stock >= 4 && (!post || distance(tp.pos, h.pos) < distance(post->pos, h.pos))) post = &tp;
+    if (post && distance(post->pos, h.pos) < 130.0f) return at(Errand::Post, post->pos, 2.5f, post->id), plan;
+    // 6. A beast (goods and Drachma), shot from a distance.
+    const Beast* beast = nullptr;
+    for (const auto& [id, b] : sim.beasts())
+        if (b.respawn <= 0 && b.hp > 0 && !b.summoned && (!beast || distance(b.pos, h.pos) < distance(beast->pos, h.pos))) beast = &b;
+    if (beast && distance(beast->pos, h.pos) < 110.0f) return at(Errand::Beast, beast->pos, 22.0f, beast->id), plan;
+    return plan;
+}
+
+// Standing at the shop: buy what is wished for, sell goods, loot a full till.
+void Bot::shop_actions(Sim& sim, uint8_t player) {
+    if (clock_ < next_shop_) return;
+    next_shop_ = clock_ + 0.6;
+    bool did = false;
+    for (uint32_t id : kSpartanWishes) {
+        Command c;
+        c.type = Command::Type::Buy;
+        c.building = id;
+        if (sim.command(player, c) == CommandResult::Ok) {
+            did = true;
+            break;  // one purchase a tick keeps the order of wishes
+        }
+    }
+    Command sell;
+    sell.type = Command::Type::Sell;
+    sell.building = 0;
+    did |= sim.command(player, sell) == CommandResult::Ok;
+    Command loot;
+    loot.type = Command::Type::Loot;
+    if (sim.shop().till >= 120) did |= sim.command(player, loot) == CommandResult::Ok;
+    shop_idle_ = did ? 0.0 : shop_idle_ + 0.6;
+    if (shop_idle_ >= 4.0) shop_block_until_ = clock_ + 45.0, shop_idle_ = 0;  // nothing to be had: go and do something else
+}
+
 void Bot::think_sparta(Sim& sim, uint8_t player) {
     const Player& p = *sim.player(player);
     auto hit = sim.heroes().find(p.hero);
@@ -398,6 +551,8 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
         in.yaw = yaw_for({std::cos(ang), std::sin(ang)});
         in.buttons = kBtnFire;
         if (best < 3.5f) in.buttons |= kBtnBash;
+        if (near_count >= 3) in.buttons |= kBtnCry;  // root the crowd (the server holds the cooldown)
+        if (near_count >= 4 && best < 30.0f) in.buttons |= kBtnVolley;
         const float want_min = style_.hold_min + 3.0f * float(near_count > 3);
         if (hurt) {
             // run away from the target, toward home, firing back
@@ -412,7 +567,8 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
         return;
     }
 
-    // No enemy in sight.
+    // No enemy in sight: run an errand (shop, relic, shrines, riddle, trade posts, beasts) before the standing plan.
+    const Plan plan = hurt ? Plan{} : choose_errand(sim, player, h);
     Vec2 goal = map.start("sparta");
     const auto chokes = map.features_of("chokepoint");
     if (!hurt && style_.plant_first && !chokes.empty()) {
@@ -429,9 +585,25 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
             if (n.owner == Faction::Thebes && (!mine || distance(n.pos, h.pos) < distance(mine->pos, h.pos))) mine = &n;
         if (mine) goal = mine->pos;
     }
+    if (plan.kind != Errand::None) goal = plan.pos;
     goal = map.nearest_walkable(goal);
 
-    if (distance(h.pos, goal) < 4.0f) {
+    if (plan.kind != Errand::None && distance(h.pos, plan.pos) < plan.reach + (plan.kind == Errand::Shop || plan.kind == Errand::Deliver ? 0.0f : 0.0f)) {
+        // Arrived: do the errand's part. Shrines, posts, the relic and the stones work by standing on them.
+        if (plan.kind == Errand::Shop || plan.kind == Errand::Deliver) shop_actions(sim, player);
+        if (plan.kind == Errand::Beast) {  // shoot it from here, a little high
+            const float flight = std::min(1.0f, distance(plan.pos, h.pos) / 60.0f);
+            const Vec2 to = plan.pos - h.pos;
+            const float drop = std::max(0.0f, 0.5f * 9.0f * flight * flight - 0.4f);
+            in.pitch = int16_t(std::clamp(std::atan2(drop, std::max(1.0f, length(to))) * (32767.0f / 1.5707963f), 0.0f, 12000.0f));
+            const float ang = std::atan2(to.y, to.x) + aim_error_;
+            in.yaw = yaw_for({std::cos(ang), std::sin(ang)});
+            in.buttons = kBtnFire;
+        }
+        sim.set_hero_input(player, in);
+        return;
+    }
+    if (plan.kind == Errand::None && distance(h.pos, goal) < 4.0f) {
         in.buttons = (uint32_t(clock_ * 2.0) % 2) ? kBtnPlant : 0;
         in.yaw = yaw_for(map.start("thebes") - h.pos);
         sim.set_hero_input(player, in);
