@@ -541,7 +541,7 @@ private:
     std::vector<BashRam> bashes_;
     std::vector<Projectile> projectiles_;
     uint32_t next_projectile_ = 1;
-    int kleos_[6] = {0, 0, 0, 0, 0, 0};
+    int kleos_[7] = {0, 0, 0, 0, 0, 0, 0};
     uint32_t next_id_ = 1;
     uint8_t phase_ = kPhaseWaiting;
     Faction winner_ = Faction::None;

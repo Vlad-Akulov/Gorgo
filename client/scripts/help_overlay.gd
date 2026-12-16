@@ -78,6 +78,21 @@ const GODS := {
 	],
 }
 
+const SPECTATOR := {
+	"title": "SPECTATING",
+	"goal": "Four bots play the match and you see all of it: no fog, every unit, hero, shrine and trade route. You cannot command anything.",
+	"controls": [
+		["1 / 2 / 3 / 4", "Jump to the Spartan hero / the Theban base / the Exchange / the dock"],
+		["F", "Follow the Spartan hero"],
+		["Arrows / Ctrl+WASD / screen edge", "Pan the camera"],
+		["Wheel", "Zoom"],
+		["Esc", "This help"],
+	],
+	"tips": [
+		"When a match ends a new one starts by itself.",
+	],
+}
+
 const MERCHANTS := {
 	"title": "THE MERCHANTS",
 	"goal": "You run the Corinthian shop. Every sale across your counter pays you a cut, cargo ships earn a profit, and you buy the Spartan's beast goods cheap and resell them to Theban Traders. Every 20 Silver of profit is a Kleos: reach the goal ahead of both sides and you win.",
@@ -109,7 +124,7 @@ func _ready() -> void:
 	layer = 60
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
-	var data: Dictionary = {1: SPARTA, 2: THEBES, 4: GODS, 5: MERCHANTS}.get(faction, SPARTA)
+	var data: Dictionary = {1: SPARTA, 2: THEBES, 4: GODS, 5: MERCHANTS, 6: SPECTATOR}.get(faction, SPARTA)
 
 	var dim := ColorRect.new()
 	dim.color = Color(0.03, 0.02, 0.06, 0.78)

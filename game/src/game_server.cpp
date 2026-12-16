@@ -72,7 +72,7 @@ void GameServer::update(double now) {
     for (uint16_t c = 0; c < peers_.size(); ++c) {
         if (!peers_[c].connected) continue;
         handle_messages(c);
-        if (peers_[c].player == kNone && !peers_[c].argo && now - peers_[c].connected_at > config_.join_timeout) server_.disconnect(c);
+        if (peers_[c].player == kNone && !peers_[c].argo && !peers_[c].spectator && now - peers_[c].connected_at > config_.join_timeout) server_.disconnect(c);
     }
 
     if (tick_clock_ < 0) tick_clock_ = now;
@@ -91,7 +91,9 @@ void GameServer::update(double now) {
         if (over_since_ < 0) over_since_ = now;
         if (now - over_since_ >= config_.result_screen_seconds) reset_match();
     }
-    if (humans() == 0 && sim_->phase() != kPhaseWaiting) {
+    bool watched = humans() > 0;
+    for (const Peer& pr : peers_) watched |= pr.connected && pr.spectator;  // a spectator keeps an all-bot match going
+    if (!watched && sim_->phase() != kPhaseWaiting) {
         if (empty_since_ < 0) empty_since_ = now;
         if (now - empty_since_ > 15.0) reset_match();  // nobody is watching: start fresh
     } else {
@@ -115,6 +117,7 @@ void GameServer::handle_net_events() {
 
 void GameServer::drop_client(uint16_t client) {
     Peer& p = peers_[client];
+    if (p.spectator) writer_->remove_client(client);
     if (p.player != kNone) {
         seats_[p.player].client = 0xFFFF;
         sim_->set_bot(p.player, config_.bots_fill_seats);
@@ -125,8 +128,26 @@ void GameServer::drop_client(uint16_t client) {
 
 void GameServer::on_join(uint16_t client, const Join& j) {
     Peer& peer = peers_[client];
-    if (peer.player != kNone || peer.argo) return;  // already seated
+    if (peer.player != kNone || peer.argo || peer.spectator) return;  // already seated
     if (j.faction == Faction::Argo) return pocket_join_argo(client);
+    if (j.faction == Faction::Spectator) {  // no seat: the bots play, the spectator sees everything
+        peer.spectator = true;
+        writer_->add_client(client);
+        Welcome w;
+        w.player = 255;
+        w.faction = Faction::Spectator;
+        w.tick_hz = uint16_t(config_.sim.tick_hz);
+        w.kleos_goal = uint16_t(config_.sim.kleos_goal);
+        w.match_seconds = uint16_t(config_.sim.match_seconds);
+        w.seed = match_seed_;
+        w.map = config_.map_name;
+        w.maze = maze_ != nullptr;
+        w.maze_season = config_.maze_season;
+        server_.send(client, kChannelReliable, encode(w));
+        server_.set_send_rate(client, 30.0);
+        if (sim_->phase() == kPhaseWaiting) sim_->begin_match();
+        return;
+    }
     for (uint8_t i = 0; i < seats_.size(); ++i) {
         const Player* pl = sim_->player(i);
         if (pl->faction != j.faction || seats_[i].human()) continue;
@@ -182,7 +203,7 @@ void GameServer::handle_messages(uint16_t client) {
         }
     }
     for (int n = 0; n < 16 && server_.receive(client, kChannelSnapshot, m); ++n)
-        if (peer.player != kNone) writer_->on_ack(client, m);
+        if (peer.player != kNone || peer.spectator) writer_->on_ack(client, m);
 }
 
 void GameServer::step() {
@@ -507,6 +528,7 @@ void GameServer::publish() {
 
 bool GameServer::interested(uint16_t client, const net::EntityInfo& e) const {
     const Peer& peer = peers_[client];
+    if (peer.spectator) return e.tag < vis_.size() && vis_[e.tag].type != kTypePlayer;  // everything public; nobody's private purse
     if (peer.player == kNone || e.tag >= vis_.size()) return false;
     const Vis& v = vis_[e.tag];
     if (v.type == kTypeMatch || v.type == kTypeNode || v.type == kTypeShrine || v.type == kTypeShop || v.type == kTypePort || v.type == kTypeObjective || v.type == kTypeGodFx) return true;
@@ -545,8 +567,8 @@ void GameServer::send_snapshots() {
     const uint64_t theban_every = std::max<uint64_t>(1, uint64_t(std::lround(config_.sim.tick_hz / kThebanSnapshotHz)));
     for (uint16_t c = 0; c < peers_.size(); ++c) {
         const Peer& peer = peers_[c];
-        if (peer.player == kNone) continue;
-        if (sim_->player(peer.player)->faction == Faction::Thebes && (t + c) % theban_every != 0) continue;
+        if (peer.player == kNone && !peer.spectator) continue;
+        if (peer.player != kNone && sim_->player(peer.player)->faction == Faction::Thebes && (t + c) % theban_every != 0) continue;
         auto snap = writer_->build_snapshot(c, uint32_t(t), [this](uint16_t client, const net::EntityInfo& e) { return interested(client, e); });
         if (!snap.empty()) server_.send(c, kChannelSnapshot, snap);
     }
@@ -556,8 +578,8 @@ void GameServer::send_events() {
     if (tick_events_.empty()) return;
     for (uint16_t c = 0; c < peers_.size(); ++c) {
         const Peer& peer = peers_[c];
-        if (peer.player == kNone) continue;
-        const Faction mine = sim_->player(peer.player)->faction;
+        if (peer.player == kNone && !peer.spectator) continue;
+        const Faction mine = peer.spectator ? Faction::Gods : sim_->player(peer.player)->faction;  // (a spectator sees as the gods do)
         std::vector<Event> reliable, cosmetic;
         for (const Event& e : tick_events_) {
             const bool important = e.type != Event::Type::Fire && e.type != Event::Type::Hit && e.type != Event::Type::ProjLaunch &&

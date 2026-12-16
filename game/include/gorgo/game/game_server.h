@@ -93,6 +93,7 @@ private:
         uint32_t last_input = 0;
         bool have_input = false;
         bool argo = false;  // the Argo seat: no sim player, only pocket messages
+        bool spectator = false;  // watches everything, holds no seat, sends nothing
     };
 
     void reset_match();

@@ -23,6 +23,7 @@ const HINTS := {
 	2: "Drag select  ·  RMB move  ·  A attack-move  ·  S stop  ·  F all  ·  B field  ·  1-7 sow  ·  G shop  ·  Arrows pan  ·  Wheel zoom  ·  Esc help",
 	3: "Click a unit, then a tile to order  ·  Esc help",
 	4: "1-9, 0, -, = cast a power  ·  Click aims the targeted ones  ·  Arrows pan  ·  Wheel zoom  ·  Esc help",
+	6: "1 hero  ·  2 Thebes  ·  3 Exchange  ·  4 dock  ·  F follow  ·  Arrows pan  ·  Wheel zoom  ·  Esc help",
 	5: "S ship  ·  C caravan  ·  G guard  ·  +/- markup  ·  Esc help",
 }
 

@@ -525,3 +525,26 @@ TEST(match_a_new_match_gets_a_new_monster_seed) {
         if (a->state(i, 5000).x_cm != b->state(i, 5000).x_cm || a->state(i, 5000).y_cm != b->state(i, 5000).y_cm) ++differ;
     CHECK(differ >= 2);  // another match seed sends the wolves and the chimaera elsewhere
 }
+
+TEST(match_a_spectator_sees_everything_holds_no_seat_and_keeps_the_bots_playing) {
+    Rig rig;
+    GameClient& spec = rig.add(Faction::Spectator, "watcher");
+    rig.run(3.0);
+    CHECK(spec.welcome().has_value());
+    CHECK(spec.welcome()->faction == Faction::Spectator);
+    CHECK_EQ(rig.server->humans(), size_t(0));  // no seat taken
+    const auto& w = spec.world();
+    CHECK(!w.heroes.empty());      // the Spartan bot's hero is in view, wherever it is
+    CHECK(!w.buildings.empty());   // and the Theban fields
+    CHECK(!w.me.has_value());      // there is no private purse to send
+    // Nobody holds a seat for far longer than the usual 15 s: the match is not reset while someone watches.
+    const uint32_t tick0 = w.tick;
+    rig.run(25.0);
+    CHECK(spec.world().tick > tick0);
+    CHECK(rig.server->sim().tick_count() > 25 * 60);
+    // A spectator's commands do nothing and the server survives them.
+    Command c;
+    c.type = Command::Type::Move;
+    spec.send_command(c);
+    rig.run(1.0);
+}
