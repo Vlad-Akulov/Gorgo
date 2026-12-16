@@ -27,6 +27,7 @@ struct Rig {
     static SimConfig cfg() {
         SimConfig c;
         c.trade.has_port_spot = true;
+        c.trade.post_count = 0;  // (the trade posts are tested in test_merchants.cpp)
         c.trade.port_spot = {100.0f, 130.0f};
         return c;
     }

@@ -65,6 +65,16 @@ struct TradeConfig {
     int trader_cargo_cap = 8;
     float trader_reach = 6.0f;       // how close the hero must be to sell to a Trader
     float port_reach = 4.0f;
+    // Trade posts: neutral stalls that grow goods. A Trader (Theban or a merchants' caravan) buys them cheaply there and sells
+    // them at the port for more: a route to run, and to raid.
+    int post_count = 4;
+    int post_stock_cap = 8;
+    float post_regen_s = 12.0f;      // seconds per good
+    int post_buy_price = 4;          // Bronze (Silver for caravans) per good
+    float post_reach = 5.0f;
+    int post_raid_kleos = 1;         // the hero emptying a post of four or more goods
+    float post_search_m = 140.0f;    // how far an idle empty Trader will walk to a post
+    std::vector<Vec2> post_spots;    // overrides (tests); empty = derived from the map
     bool has_port_spot = false;
     Vec2 port_spot;
     Vec2 shop_spot;
@@ -106,6 +116,13 @@ struct Shrine {
     Vec2 pos;
     float progress = 0;    // seconds of uncontested presence toward the reward
     float cooldown = 0;    // seconds until it can be taken again (0 = ready)
+};
+
+struct TradePost {
+    uint32_t id = 0;
+    Vec2 pos;
+    int stock = 0;
+    float regen = 0;
 };
 
 struct Port {

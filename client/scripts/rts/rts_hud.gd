@@ -22,6 +22,7 @@ var banner: Label
 var info_label: Label
 var hint_label: Label
 var sow_hint: Label     # says what the panel is for, and why a button is greyed out
+var shop_row: Control   # the shop buttons, shown only while a unit stands at the shop
 var goal_label: Label   # the objective, shown for the first minute
 var _age := 0.0
 var toast_label: Label
@@ -67,7 +68,7 @@ func _ready() -> void:
 	toast_label.add_theme_constant_override("outline_size", 6)
 	add_child(toast_label)
 
-	goal_label = _label("Spend Bronze on units at your tooth fields (buttons below, or keys 1 / 2 / 3 / 4). Bronze comes from WORKERS (key 4) standing at your mines, up to 3 per mine: they walk there by themselves. Hunt the Spartan hero and his Standards: that is how Thebes scores Kleos.", 18, Color(1, 0.95, 0.75))
+	goal_label = _label("Sow Workers (4) for Bronze, then hunt the Spartan.", 20, Color(1, 0.95, 0.75))
 	goal_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	goal_label.position = Vector2(-420, 56)
 	goal_label.custom_minimum_size = Vector2(840, 0)
@@ -116,14 +117,14 @@ func _ready() -> void:
 	col.add_child(brow)
 	for s in SOW:
 		var b := Button.new()
-		b.text = "%s (%s)  %d Bronze" % [s.name, s.key, s.cost]
-		b.custom_minimum_size = Vector2(100, 44)
+		b.text = "%s %s\n%d" % [s.key, s.name, s.cost]
+		b.custom_minimum_size = Vector2(78, 46)
 		b.pressed.connect(func(): view.sow(s.kind))
 		brow.add_child(b)
 		sow_buttons[s.kind] = b
 	build_button = Button.new()
-	build_button.text = "Build field (B)  90"
-	build_button.custom_minimum_size = Vector2(135, 44)
+	build_button.text = "B Field\n90"
+	build_button.custom_minimum_size = Vector2(78, 46)
 	build_button.pressed.connect(func(): view.start_build())
 	brow.add_child(build_button)
 	shop_label = _label("", 14, Color(1.0, 0.7, 0.95))
@@ -131,6 +132,7 @@ func _ready() -> void:
 	col.add_child(shop_label)
 	var srow := HBoxContainer.new()
 	col.add_child(srow)
+	srow.visible = false
 	for it in ShopItems.THEBES:
 		var sb := Button.new()
 		sb.text = it.name
@@ -139,10 +141,12 @@ func _ready() -> void:
 		srow.add_child(sb)
 		shop_buttons[it.id] = sb
 	var go := Button.new()
-	go.text = "Send selected to shop (G)"
-	go.custom_minimum_size = Vector2(150, 36)
+	go.text = "G Shop"
+	go.custom_minimum_size = Vector2(78, 46)
+	go.tooltip_text = "Send the selected units to the Corinthian Exchange"
 	go.pressed.connect(func(): view.send_to_shop())
-	srow.add_child(go)
+	brow.add_child(go)
+	shop_row = srow
 	hint_label = _label(UiKit.hint_for(int(view.net.me_faction) if view.gods_panel != null else Net.FACTION_THEBES), UiKit.FONT_SMALL, UiKit.MUTED)
 	col.add_child(hint_label)
 
@@ -218,7 +222,7 @@ func _process(dt: float) -> void:
 		if counts.get(k, 0) > 0:
 			total += counts[k]
 			parts.append("%d %s" % [counts[k], ["", "Runner", "Shieldwall", "Brute", "Worker"][k]])
-	info_label.text = ("Selected: " + ", ".join(parts)) if total > 0 else "No units selected: drag a box around units to select them"
+	info_label.text = ("Selected: " + ", ".join(parts)) if total > 0 else ""
 	if view.attack_armed:
 		info_label.text += "   [attack-move: click a target]"
 
@@ -231,7 +235,7 @@ func _process(dt: float) -> void:
 	if not field.is_empty() and field.get("building", false):
 		field_label.text = "Tooth field being raised"
 	_age += dt
-	goal_label.visible = view.gods_panel == null and _age < 60.0 and int(m.get("phase", 1)) != 2
+	goal_label.visible = view.gods_panel == null and _age < 12.0 and int(m.get("phase", 1)) != 2
 	var queued: int = int(field.get("queued", 0)) if not field.is_empty() else 0
 	var season_n := int((view._world.get("shop", {}) as Dictionary).get("season", 3)) if view._world.get("shop", null) is Dictionary else 3
 	for s in SOW:
@@ -252,37 +256,38 @@ func _process(dt: float) -> void:
 		sow_buttons[s.kind].tooltip_text = why
 	# One line that always says what to do, or what is in the way.
 	if field.is_empty():
-		sow_hint.text = "You have no tooth field. Press B and click a green spot near your base to build one (90 Bronze)."
+		sow_hint.text = "No tooth field: press B, click a green spot (90)."
 	elif field.get("building", false):
-		sow_hint.text = "This tooth field is still being raised; units can be sown from it when the bar fills."
+		sow_hint.text = "Field being raised..."
 	elif capped:
-		sow_hint.text = "Population cap reached (%d/%d): no more units until some fall." % [pop, pop_cap]
+		sow_hint.text = "Population cap (%d/%d)." % [pop, pop_cap]
 	elif queued >= 4:
-		sow_hint.text = "Queue full: wait for a unit to finish, or select another tooth field."
-	elif bronze < 15:
-		sow_hint.text = "Waiting for Bronze: the cheapest unit (Worker) costs 12."
+		sow_hint.text = "Queue full."
 	else:
-		sow_hint.text = "Sow units from this tooth field: click a button, or press 1 / 2 / 3. Click another tooth field to sow from that one."
+		sow_hint.text = ""  # nothing in the way: say nothing
+	sow_hint.visible = sow_hint.text != ""
+	hint_label.visible = _age < 20.0
 	build_button.disabled = not view.can_afford_build()
 	build_button.tooltip_text = "Raise another tooth field (90 Bronze, up to 4). Click a green spot near your units." if not build_button.disabled else "Need 90 Bronze, and fewer than 4 tooth fields."
 	if view.build_mode:
-		info_label.text = "Placing a tooth field: click a green spot, Esc cancels"
+		info_label.text = "Click a green spot for the field (Esc cancels)"
+	info_label.visible = info_label.text != ""
 
 
 func _update_shop(me: Dictionary, bronze: int) -> void:
 	var shop = view._world.get("shop", null)
 	if not (shop is Dictionary):
 		shop_label.text = ""
+		shop_label.visible = false
+		shop_row.visible = false
 		return
 	var season := int(shop.get("season", 1))
 	var near: bool = view.unit_near_shop()
-	var head := "%s. Standing %d%% off. SEASON %d%s. " % [ShopItems.MERCHANTS, int(me.get("standing", 0)), season, " (build-up: Shieldwalls and Brutes need their drill)" if season <= 2 else ""]
+	shop_row.visible = near
+	shop_label.visible = near
+	var head := "Exchange (season %d, %d%% off)" % [season, int(me.get("standing", 0))]
 	if not bool(shop.get("open", true)):
-		head += "The shop is closed (looted)."
-	elif near:
-		head += "A unit of yours is at the shop: buy upgrades (apply to units sown afterwards)."
-	else:
-		head += "Send a unit to the shop (G) to buy upgrades."
+		head = "The Exchange is shut (looted)."
 	shop_label.text = head
 	var season_now := season
 	var standing := int(me.get("standing", 0))

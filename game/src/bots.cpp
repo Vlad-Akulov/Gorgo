@@ -122,6 +122,7 @@ void Bot::think_merchants(Sim& sim, uint8_t player) {
     // Prices stay at the list price: the bot is a fixture of the world, not a balance lever.
     if (sim.shop().till >= 150 && sim.merchant().guards < 2 && act(MerchantAction::Guard)) return;
     act(MerchantAction::Ship);
+    if (sim.player(player)->bronze >= 100) act(MerchantAction::Caravan);  // a caravan or two keep the posts and the port busy
 }
 
 // ---- Thebes: raise units, gather a wave, send shields and brutes at the front, runners wide --------

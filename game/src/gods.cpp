@@ -50,7 +50,7 @@ void Sim::add_devotion(double amount) {
 void Sim::tick_gods(float dt) {
     if (!has_gods()) return;
     int followers = 0;
-    for (const auto& [id, u] : units_) followers += u.hp > 0;
+    for (const auto& [id, u] : units_) followers += u.hp > 0 && players_[u.owner].faction == Faction::Thebes;
     add_devotion(double(followers) * config_.gods.per_follower_per_s * dt);
     for (float& c : god_cd_) c = std::max(0.0f, c - dt);
     lame_left_ = std::max(0.0f, lame_left_ - dt);

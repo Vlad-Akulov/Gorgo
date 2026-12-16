@@ -380,6 +380,17 @@ Monster materials move between the sides (all numbers guesses, `TradeConfig` in 
 - **Not built:** no loaded-trader marker, no per-monster goods types, and the Spartan cannot sell to the port directly.
 - Checks: `game/tests/test_goods.cpp`; live `client/tests/e2e_goods.gd` (javelins a beast, walks to the shop, sells); a Thebes bridge sow of kind 7 showed the Trader in the world.
 
+## Trade posts, caravans and raids
+
+More to do on the map between fights (playtest ask: traders that carry goods, trade spots to pick up and drop off at).
+
+- **Trade posts:** four neutral stalls (`TradeConfig::post_count`; map fractions 0.3/0.33, 0.72/0.4, 0.22/0.66, 0.78/0.62) that grow one good per 12 s up to 8. Replicated as objective kind 4 (`kObjPost`; progress = stock percent, reserved[0] = stock; JSON `objectives` kind 4, `aux0` = stock).
+- **Trader routes:** an idle empty Trader (Theban or a merchants' caravan) with money walks to the nearest post with goods within 140 m, buys up to 8 at 4 Bronze (Silver) each, then walks to the **dock** (the port) and sells at 12. The old loaded-and-idle-to-port rule is unchanged; a human Thebes can still order it around.
+- **Merchant caravans:** merchants action 5 (`C`): 40 Silver, up to 3, a Trader unit owned by the merchants spawned at the shop. At the shop it loads from the warehouse for free, otherwise it runs the posts; its port sales return Silver and the margin counts toward their Deed. The Spartan can kill it (cargo drops to him, like any loaded Trader).
+- **Hero raids:** the Spartan hero standing within 5 m of a post takes its goods (sell them at the shop or to a Trader); emptying four or more is +1 Kleos.
+- **Textures:** `client/scripts/landmarks.gd` draws the dock (pier, boat, sail, crates, lantern) and the trade post (striped awning, counter, crates that show the stock) with runtime textures (planks, cloth, crate boards, stone).
+- **Calmer UI:** the Thebes bar keeps unit buttons only (shop row only at the shop, one-line hints only when something blocks you, the goal line fades after 12 s, key hints after 20 s); the Spartan objective box is five short lines that fade after 30 s and the shop prompts are one line each.
+
 ## Hills and ground height
 
 Playtest feedback: units and the hero seemed to walk inside mountains, and there was no elevation. The ground now has a height the sim knows about.
