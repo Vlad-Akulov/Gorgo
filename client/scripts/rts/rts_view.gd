@@ -504,7 +504,15 @@ func _on_world(w) -> void:
 var _trade_marks := {}
 var _town: Node3D  # the merchants' trading post at the shop spot
 
-func _trade_mark(key: String, color: Color, radius: float, height: float, pos: Vector2) -> void:
+## `entity` (optional) shows that glb instead of the coloured pillar; a pillar remains the fallback.
+func _trade_mark(key: String, color: Color, radius: float, height: float, pos: Vector2, entity := "") -> void:
+	if not _trade_marks.has(key) and entity != "":
+		var model := Models.instance(entity)
+		if model != null:
+			var holder := Node3D.new()
+			holder.add_child(model)
+			add_child(holder)
+			_trade_marks[key] = holder
 	if not _trade_marks.has(key):
 		var m := CylinderMesh.new()
 		m.top_radius = radius
@@ -516,7 +524,13 @@ func _trade_mark(key: String, color: Color, radius: float, height: float, pos: V
 		root.add_child(n)
 		add_child(root)
 		_trade_marks[key] = root
-	(_trade_marks[key] as Node3D).position = Vector3(pos.x, 0, pos.y)
+	var mark := _trade_marks[key] as Node3D
+	var from := mark.position
+	mark.position = Vector3(pos.x, _gy(pos.x, pos.y) if entity != "" else 0.0, pos.y)
+	if entity != "" and from.distance_to(mark.position) > 0.05 and from != Vector3.ZERO:
+		mark.rotation.y = atan2(-(mark.position.x - from.x), -(mark.position.z - from.z))
+
+const BEAST_MODELS := ["calydonian_boar", "wolf_pack_wolf", "nemean_lion", "lycaon_werewolf"]
 
 func _landmark(key: String, kind: String, pos: Vector2) -> void:
 	if not _trade_marks.has(key):
@@ -531,12 +545,33 @@ func _update_trade_marks(w: Dictionary) -> void:
 		_town = MerchantTown.new()
 		add_child(_town)
 		_town.position = Vector3(float(shop.get("x", 0)), _gy(float(shop.get("x", 0)), float(shop.get("y", 0))), float(shop.get("y", 0)))
+	var live := {}
 	for o in w.get("objectives", []):
 		var at := Vector2(float(o[2]), float(o[3]))
 		var key := "obj%d" % int(o[0])
 		match int(o[1]):
+			5:  # a Daimon: a pale dancer in a gold halo; the halo shrinks as its aura is spent
+				key = "div%d" % int(o[0])
+				_trade_mark(key, Color(1.0, 0.95, 0.6), 0.5, 2.2, at, "nereid_siren_dancer")
+				var d := _trade_marks[key] as Node3D
+				if not d.has_node("Halo"):
+					var halo := MeshInstance3D.new()
+					halo.name = "Halo"
+					var tm := TorusMesh.new()
+					tm.inner_radius = 0.9
+					tm.outer_radius = 1.05
+					halo.mesh = tm
+					halo.material_override = _mat(Color(1.0, 0.85, 0.3), 2.0)
+					halo.position = Vector3(0, 0.15, 0)
+					d.add_child(halo)
+					Models.tint(d.get_child(0), Color(1.0, 0.95, 0.7), 0.6)
+				var aura := float(int(o[5])) / 100.0
+				(d.get_node("Halo") as Node3D).scale = Vector3.ONE * (0.4 + 0.9 * aura) * (1.6 if int(o[6]) == 1 else 1.0)
+				(d.get_node("Halo") as Node3D).position.y = 2.4 + sin(Time.get_ticks_msec() / 300.0) * 0.15 + (0.0 if int(o[6]) != 2 else 0.0)
 			1:
-				_trade_mark(key, Color(0.9, 0.3, 0.25), 0.8, 1.6, at)
+				var bk := (int(o[6]) >> 1) & 3
+				_trade_mark("%s_%d" % [key, bk], Color(0.9, 0.3, 0.25), 0.8, 1.6, at, BEAST_MODELS[bk])
+				key = "%s_%d" % [key, bk]
 				(_trade_marks[key] as Node3D).visible = int(o[5]) == 0
 			2:
 				_trade_mark(key, Color(0.4, 0.9, 1.0), 0.5, 3.0, at)
@@ -546,11 +581,21 @@ func _update_trade_marks(w: Dictionary) -> void:
 			4:  # a trade post: its crates show the stock (o[5])
 				_landmark(key, "post", at)
 				Landmarks.set_post_stock(_trade_marks[key], int(o[5]))
+	for o in w.get("objectives", []):
+		live["div%d" % int(o[0]) if int(o[1]) == 5 else "obj%d_%d" % [int(o[0]), (int(o[6]) >> 1) & 3]] = true
+		live["obj%d" % int(o[0])] = true
+	for k in _trade_marks.keys():  # Daimons and summoned beasts come and go
+		if (k.begins_with("div") or k.begins_with("obj")) and not live.has(k):
+			(_trade_marks[k] as Node3D).queue_free()
+			_trade_marks.erase(k)
 	var port = w.get("port", null)
 	if port is Dictionary:  # the neutral port: a blue pillar Thebes traders walk to
 		_landmark("port", "dock", Vector2(float(port.get("x", 0)), float(port.get("y", 0))))
 	for r in w.get("shrines", []):
-		_trade_mark("shrine%d" % int(r[0]), Color(0.5, 1.0, 0.5) if int(r[4]) == 0 else Color(0.5, 0.5, 0.5), 0.9, 3.0, Vector2(float(r[1]), float(r[2])))
+		var skey := "shrine%d" % int(r[0])
+		_trade_mark(skey, Color(0.5, 1.0, 0.5) if int(r[4]) == 0 else Color(0.5, 0.5, 0.5), 0.9, 3.0, Vector2(float(r[1]), float(r[2])), "altar_shrine")
+		for mi in (_trade_marks[skey] as Node3D).find_children("*", "MeshInstance3D", true, false):  # a sealed shrine is dimmed
+			(mi as MeshInstance3D).transparency = 0.6 if int(r[4]) != 0 else 0.0
 
 func _ghost(e: Dictionary, on: bool) -> void:
 	if e.get("ghosted", false) == on:
@@ -841,6 +886,13 @@ func _on_event(ev) -> void:
 		hud.toast("A bronze mine was claimed by Thebes" if owner == 2 else "A bronze mine was stripped by the Spartan")
 		_burst(p, OWN_COLOR if owner == 2 else ENEMY_COLOR, 3.0)
 	elif t == "god_power":
+		if int(ev.get("a", 0)) == 12:  # a Daimon: 3 = it blessed someone, 4 = one fell
+			if int(ev.get("value", 0)) == 3:
+				_burst(p, Color(1.0, 0.9, 0.4), 2.5)
+			elif int(ev.get("value", 0)) == 4:
+				_burst(p, Color(0.9, 0.9, 1.0), 4.0)
+				hud.toast("A Daimon fell")
+			return
 		if int(ev.get("a", 0)) == 11:  # smite: a small red warning, then the bolt
 			if int(ev.get("value", 0)) == 2:
 				_burst(p, Color(1.0, 1.0, 0.8), 7.0)

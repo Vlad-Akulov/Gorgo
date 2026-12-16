@@ -15,6 +15,7 @@ const POWERS := [
 	{"id": 9, "name": "Plague", "cost": 70, "aim": false, "what": "Every Theban unit loses a quarter of its health"},
 	{"id": 10, "name": "Seal the shrines", "cost": 50, "aim": false, "what": "Every shrine rests for a minute"},
 	{"id": 11, "name": "Smite", "cost": 60, "aim": true, "what": "A bolt lands at the point after a short warning"},
+	{"id": 12, "name": "Send a Daimon", "cost": 40, "aim": true, "what": "A divine unit that heals the wounded around it (either side), restores its aura at shrines; the Spartan can kill it"},
 ]
 
 var view
@@ -145,6 +146,8 @@ func key(code: int) -> bool:
 		id = 10
 	elif code == KEY_MINUS:
 		id = 11
+	elif code == KEY_EQUAL:
+		id = 12
 	if id > 0:
 		_pick(id)
 		return true

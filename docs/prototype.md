@@ -430,3 +430,13 @@ Wire: the 11 cooldowns are 5 bits each in steps of 2 s (ceil, cap 62 s) in the G
 Note: an extra `reserve_ids` in `GameServer::reset_match` shifted ids and made `pocket_argo_can_shoot_a_thebes_unit` fail (the runner chased the hero out of the pocket disc); PR 76 fixed the test. The cooldowns still ride in the player state, which needs no new entity.
 
 The Gods panel lists every Devotion source with its amount and the live follower trickle; the top bar shows Devotion with the current rate. With no Theban units it warns that only the Spartan's deeds pay.
+
+## Daimons, beast kinds and surface textures
+
+All numbers are guesses (`GodConfig` in gods.h, `kBeastKinds` in objectives.h).
+
+- **Power 12, Send a Daimon** (Devotion 40, 10 s cooldown, key `=`, click to aim): a divine unit stands at the point and blesses the most wounded unit or hero within 10 m, Theban or Spartan, whichever the Gods put it beside: +25% of maximum health, every 3 s, 25 aura each. A blessing pays the Gods 2 Devotion. At 100 aura max, a Daimon under 25 walks to the nearest shrine, restores 14 aura/s within 4 m, then returns to its post at 90. Three can stand; sending a fourth moves the oldest. Javelins and blows kill it (120 hp); each loss costs 10 Devotion. The Gods bot sends one beside the side that is behind.
+- Wire: a Daimon is an objective row of kind 5: `[id, 5, x, y, hp%, aura, mode (0 posted, 1 blessing, 2 restoring)]`. Event `god_power` with `a=12`: `value` 3 = a blessing, 4 = a Daimon fell. The Gods `cd` array has a 12th entry: 10 while the power rests (bit 55 of the packed cooldowns).
+- **Beast kinds**: boar, wolf (frail, fast, notices from afar), lion (tough, pays 1.6x), werewolf (fast, 1.3x hp, pays 2x). Assigned by spawn order (summoned ones by id). The kind rides in bit 1-2 of an objective row's aux1 (`aux1 >> 1 & 3`; bit 0 is still "chasing"). The client picks `calydonian_boar`, `wolf_pack_wolf`, `nemean_lion`, `lycaon_werewolf`.
+- **Textures**: `client/scripts/detail_tex.gd` gives every glb material a tiling procedural albedo (stone, fur, wood or cloth, chosen from the entity name) with triplanar mapping, applied once in `Models._template`. Shrines now draw the `altar_shrine` model (dimmed while sealed) in both the RTS and Spartan views, the port draws `athenian_harbor_dock_long`, beasts and Daimons draw models.
+- Live check: `client/tests/e2e_divine.gd` (server `--no-gods-bot`, one bridge).
