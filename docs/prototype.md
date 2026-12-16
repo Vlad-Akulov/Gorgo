@@ -444,3 +444,8 @@ All numbers are guesses (`GodConfig` in gods.h, `kBeastKinds` in objectives.h).
 ## Spectate
 
 Menu entry "Spectate (watch the bots)" joins as faction 6 (bridge hello `{"t":"hello","faction":6}`, or `--faction spectator`). The spectator holds no seat, sees every entity (no fog) and the four bots play the match. Keys: 1 hero, 2 Thebes base, 3 Exchange, 4 dock, F follow; free camera otherwise.
+
+### Daimons you can see, beasts that hunt Traders
+- The Gods bot sent no Daimon during its first 90 s grace and only beside a Theban crowd, so one rarely stood. It now always keeps one standing (at the shop if nothing else suits).
+- Daimons are 1.6x size with a tall gold beam in the RTS, Gods and spectator views, show on the minimap even under fog, toast on being sent, and the Spartan view draws a beam and a "DAIMON" marker within 120 m.
+- Bounty beasts now also chase and bite any Trader (Theban or a merchants' caravan) in their notice range, whichever is nearer than the hero. The roaming `kTypeMonster` wanderers are not changed.

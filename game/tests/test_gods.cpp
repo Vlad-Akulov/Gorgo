@@ -300,3 +300,12 @@ TEST(beasts_come_in_four_kinds_with_different_strength) {
     CHECK(kinds >= 3);
     CHECK(beast_kind(1).hp < beast_kind(2).hp);
 }
+
+TEST(beasts_hunt_traders) {
+    Rig r;
+    const Beast& b = r.sim.beasts().begin()->second;
+    const uint32_t tid = r.sim.spawn_unit_for_tests(r.th, UnitKind::Trader, b.pos + Vec2{3.0f, 0});
+    const int before = r.sim.units().at(tid).hp;
+    run(r.sim, 4.0);
+    CHECK(r.sim.units().count(tid) == 0 || r.sim.units().at(tid).hp < before);
+}
