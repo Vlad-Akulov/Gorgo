@@ -25,18 +25,24 @@ struct MerchantConfig {
     int guard_loot_cut_pct = 20;    // each guard takes this much off a loot
     int loot_loss_pct = 50;         // of what the Spartan takes, the merchants lose from their purse too (never below 0)
     int silver_per_kleos = 20;
+    // Goods: the Spartan sells beast goods across the counter (the merchants pay `goods_buy_silver` each, the Spartan still gets the
+    // usual shop price), and a Theban Trader standing at the shop buys from the warehouse at `goods_sell_bronze` x markup.
+    int goods_buy_silver = 3;
+    int goods_sell_bronze = 8;
+    int warehouse_cap = 120;
 };
 
 // Command::building values for Command::Type::Trade; the arguments ride in Command::target.
 enum class MerchantAction : uint8_t {
-    SetPrice = 1,  // target.x = group (1 Spartan upgrades, 2 Theban upgrades, 3 weapons), target.y = percent
-    Withhold = 2,  // target.x = bit (0..2 weapon slots, 3 Spartan upgrades, 4 Theban upgrades), target.y = 1 withhold, 0 sell again
+    SetPrice = 1,  // target.x = group (1 Spartan upgrades, 2 Theban upgrades, 3 weapons, 4 goods sold to Traders), target.y = percent
+    Withhold = 2,  // target.x = bit (0..2 weapon slots, 3 Spartan upgrades, 4 Theban upgrades, 5 goods for Traders), target.y = 1 withhold, 0 sell again
     Ship = 3,      // send a cargo ship to the port
     Guard = 4,     // hire a guard for the counter
 };
 
 struct MerchantState {
-    int price_pct[4] = {100, 100, 100, 100};  // indexed by group 1..3
+    int price_pct[5] = {100, 100, 100, 100, 100};  // indexed by group 1..4
+    int warehouse = 0;                        // goods bought from the Spartan, waiting for a Trader
     uint8_t withheld = 0;                     // bits as in MerchantAction::Withhold
     int guards = 0;
     std::vector<float> ships;                 // seconds left on each sailing

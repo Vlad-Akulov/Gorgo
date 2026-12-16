@@ -1,8 +1,8 @@
 extends Control
 ## Start screen. Command line (after `--`):
 ##   --fake             play a synthetic world, no server
-##   --view=fps|rts|gods  skip the menu
-##   --faction=1|2|4    seat to ask for (1 Sparta, 2 Thebes, 4 the Gods; --view=gods picks 4)
+##   --view=fps|rts|gods|merchants  skip the menu
+##   --faction=1|2|4|5  seat to ask for (1 Sparta, 2 Thebes, 4 the Gods, 5 the Merchants; --view=gods picks 4)
 ##   --shot=PATH        (fps view) save a screenshot after a moment and quit
 ##   --script-input     (fps view) drive the hero with scripted input, for screenshots
 
@@ -45,7 +45,7 @@ func _build_menu() -> void:
 	_seat(box, "Sparta: the hero (first person)", "One Spartan hero. Strip Theban mines, plant Standards, earn Kleos.", func() -> void: _start("fps", false))
 	_seat(box, "Thebes: the Sown Men (strategy)", "Command the army. Hold the mines, sow units, hunt the hero.", func() -> void: _start("rts", false))
 	_seat(box, "The Gods (stall the match)", "Earn Devotion from Thebes' followers and Spartan deeds; curse both sides. If time runs out, you win.", func() -> void: _start("gods", false))
-	_seat(box, "The Merchants (coming soon)", "A seat of their own for the traders. For now the shop is neutral: both sides use it.", Callable())
+	_seat(box, "The Merchants (run the shop)", "Set prices, boycott, ship cargo, buy the Spartan's goods and resell them. Win on profit.", func() -> void: _start("merchants", false))
 	box.add_child(HSeparator.new())
 	_seat(box, "Demo: Sparta, no server", "Try the Spartan offline against a scripted world.", func() -> void: _start("fps", true))
 	_button(box, "Quit", func() -> void: get_tree().quit())
@@ -95,6 +95,8 @@ func _start(view: String, fake: bool) -> void:
 	var faction := Net.FACTION_SPARTA if view == "fps" or view == "pocket" else Net.FACTION_THEBES
 	if view == "gods":
 		faction = Net.FACTION_GODS  # the Gods use the strategy camera with their own panel
+	if view == "merchants":
+		faction = Net.FACTION_MERCHANTS
 	if _args.has("faction"):
 		faction = int(_args["faction"])
 	if not ResourceLoader.exists(scene):

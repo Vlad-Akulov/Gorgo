@@ -78,13 +78,20 @@ const GODS := {
 
 const MERCHANTS := {
 	"title": "THE MERCHANTS",
-	"goal": "The merchants' own seat is being built. For now they are the neutral shop in the middle of the map, which both sides use, and the Theban Traders that carry the Spartan's goods to the port.",
+	"goal": "You run the Corinthian shop. Every sale across your counter pays you a cut, cargo ships earn a profit, and you buy the Spartan's beast goods cheap and resell them to Theban Traders. Every 20 Silver of profit is a Kleos: reach the goal ahead of both sides and you win.",
 	"controls": [
+		["S", "Send a cargo ship to the port"],
+		["G", "Hire a guard (cuts a Spartan loot)"],
+		["+ / -", "Raise or lower a markup (50% to 200%)"],
+		["Toggle a good", "Withhold it: a boycott costs you sales but starves a side"],
+		["Arrows / wheel", "Pan and zoom"],
 		["Esc", "This help"],
 	],
 	"tips": [
-		"Spartan: stand at the shop and press 1-9 to buy upgrades, F1-F3 for this match's weapons, T to sell goods.",
-		"Thebes: send units to the shop (G) to buy drills and upgrades; sow a Trader (7) to buy the Spartan's goods.",
+		"Raise the price of what the leader needs; lower it to keep the trailing side buying.",
+		"A boycott of the Spartan's upgrades or of Theban drills is strong early and costly late.",
+		"Guards pay for themselves once the till is full and the loot season (4) arrives.",
+		"Goods: the Spartan sells you goods at the shop; Theban Traders at the shop buy them from your warehouse at your goods price.",
 	],
 }
 

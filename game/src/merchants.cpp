@@ -50,6 +50,25 @@ void Sim::tick_merchants(float dt) {
         merchant_.earned += profit;
         merchant_.kleos_carry += profit;
     }
+    // A Theban Trader at the shop buys what the warehouse holds.
+    if (merchant_.warehouse > 0 && shop_.exists() && !((merchant_.withheld >> 5) & 1) && shop_.closed <= 0) {
+        const int price = std::max(1, m.goods_sell_bronze * merchant_.price_pct[4] / 100);
+        for (auto& [id, u] : units_) {
+            if (merchant_.warehouse <= 0) break;
+            if (u.kind != UnitKind::Trader || u.hp <= 0 || u.cargo >= config_.trade.trader_cargo_cap || distance(u.pos, shop_.pos) > config_.trade.shop_reach) continue;
+            Player& buyer = players_[u.owner];
+            const int n = std::min({config_.trade.trader_cargo_cap - u.cargo, merchant_.warehouse, int(buyer.bronze) / price});
+            if (n <= 0) continue;
+            buyer.bronze -= double(n) * price;
+            u.cargo += n;
+            merchant_.warehouse -= n;
+            const double profit = double(n) * std::max(0, price - m.goods_buy_silver);
+            for (Player& p : players_)
+                if (p.faction == Faction::Merchants) p.bronze += double(n) * price;  // Bronze changes hands at par for Silver
+            merchant_.earned += profit;
+            merchant_.kleos_carry += profit;
+        }
+    }
     const int k = int(merchant_.kleos_carry / std::max(1, m.silver_per_kleos));
     if (k > 0) {
         merchant_.kleos_carry -= double(k) * m.silver_per_kleos;
@@ -64,13 +83,13 @@ CommandResult Sim::merchant_command(uint8_t player_index, const Command& c) {
     switch (MerchantAction(c.building)) {
         case MerchantAction::SetPrice: {
             const int group = int(std::lround(c.target.x)), pct = int(std::lround(c.target.y));
-            if (!std::isfinite(c.target.x) || !std::isfinite(c.target.y) || group < 1 || group > 3 || pct < m.min_markup_pct || pct > m.max_markup_pct) return CommandResult::Invalid;
+            if (!std::isfinite(c.target.x) || !std::isfinite(c.target.y) || group < 1 || group > 4 || pct < m.min_markup_pct || pct > m.max_markup_pct) return CommandResult::Invalid;
             merchant_.price_pct[group] = pct;
             return CommandResult::Ok;
         }
         case MerchantAction::Withhold: {
             const int bit = int(std::lround(c.target.x));
-            if (!std::isfinite(c.target.x) || bit < 0 || bit > 4) return CommandResult::Invalid;
+            if (!std::isfinite(c.target.x) || bit < 0 || bit > 5) return CommandResult::Invalid;
             if (c.target.y >= 0.5f) merchant_.withheld = uint8_t(merchant_.withheld | (1u << bit));
             else merchant_.withheld = uint8_t(merchant_.withheld & ~(1u << bit));
             return CommandResult::Ok;

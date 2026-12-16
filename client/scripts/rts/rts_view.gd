@@ -96,22 +96,21 @@ func setup(p_map_name: String = "") -> void:
 	cam.current = true
 	add_child(cam)
 
-	if net and int(net.me_faction) == Net.FACTION_GODS:  # (before the HUD, which sizes itself for the seat)
+	var seat_faction := int(net.me_faction) if net else Net.FACTION_THEBES
+	if seat_faction == Net.FACTION_GODS:  # (before the HUD, which sizes itself for the seat)
 		gods_panel = load("res://scripts/rts/gods_panel.gd").new()
+	elif seat_faction == Net.FACTION_MERCHANTS:
+		gods_panel = load("res://scripts/rts/merchants_panel.gd").new()  # same hooks as the Gods panel: whole map, no Theban orders
+	if gods_panel != null:
 		gods_panel.view = self
 		add_child(gods_panel)
 	hud = HudScript.new()
 	hud.view = self
 	add_child(hud)
 
-	help_overlay = HelpOverlay.make(Net.FACTION_GODS if (net and int(net.me_faction) == Net.FACTION_GODS) else Net.FACTION_THEBES)
+	help_overlay = HelpOverlay.make(seat_faction if gods_panel != null else Net.FACTION_THEBES)
 	add_child(help_overlay)
-	if net and int(net.me_faction) == Net.FACTION_GODS:
-		hud.bottom_panel.visible = false
-	elif net and int(net.me_faction) == Net.FACTION_MERCHANTS:
-		gods_panel = load("res://scripts/rts/merchants_panel.gd").new()  # same hooks as the Gods panel: sees the whole map, no Theban orders
-		gods_panel.view = self
-		add_child(gods_panel)
+	if gods_panel != null:
 		hud.bottom_panel.visible = false
 	var _oa: Dictionary = Net.get_meta("args") if Net.has_meta("args") else {}
 	if not _oa.has("nointro") and gods_panel == null:

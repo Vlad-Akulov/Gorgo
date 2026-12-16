@@ -363,7 +363,10 @@ The Corinthian merchants own the shop counter and are now a seat (`Faction::Merc
 - **Decisions:** markup 50-200% per group (Spartan upgrades, Theban upgrades, the match's three weapons; the markup multiplies the price, the standing discount and Market fever); **withhold** any group or any single weapon slot (a boycott: `shop_closed` for that buyer); **guards** (70 Silver, 3 at most) each take 20% off a Spartan loot, and a loot also costs them half of what it takes from their purse.
 - **Bot:** list prices, keeps two ships out, hires two guards once the till holds 150.
 - **Wire:** command type 10 `Trade` (`building` = action 1 SetPrice, 2 Withhold, 3 Ship, 4 Guard; `target.x/.y` the arguments). Bridge: `--faction merchants`, `{"type":"trade","act":1,"a":3,"b":140}`; `me` carries `silver`, `price[3]`, `withheld` (bits 0-2 weapons, 3 Spartan, 4 Theban), `ship_s`, `guards`, `ships`, `trips`. Godot: `scripts/rts/merchants_panel.gd` on the Theban camera view (S ship, G guard).
-- **Not built:** buying Spartan monster goods and reselling to Thebes (there are no monster goods in the sim yet), ship piracy and routes, visible ships at the port.
+- **Goods:** with a merchants seat, a Spartan who sells goods at the shop sells them to the merchants (he is paid the usual 4 Drachma each; they pay 3 Silver each into a warehouse of up to 120, as many as their purse allows, else `cannot_afford`). A Theban Trader standing at the shop buys from the warehouse at 8 Bronze x the goods markup (group 4; Thebes pay Bronze, the merchants get the same in Silver, the margin over 3 Silver counts toward the Deed); withhold bit 5 stops it. The Spartan can still sell to a Trader directly at 7 Drachma.
+- **Wire (goods):** the merchants' PlayerState `hero_alive` byte carries the warehouse and `respawn_ds` the goods markup (bridge `me.warehouse`, `me.goods_price`).
+- **Godot:** the Merchants row on the menu is live (`--view=merchants`, `--faction=5`); the panel uses the shared UiKit (top bar shows Silver and profit, hint line, help table).
+- **Not built:** the Theban bot does not walk Traders to the shop (a human Thebes sends them with G), ship piracy and routes, visible ships at the port.
 ## Goods, Theban traders and the neutral port
 
 Monster materials move between the sides (all numbers guesses, `TradeConfig` in `trade.h`):

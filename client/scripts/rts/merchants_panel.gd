@@ -3,7 +3,7 @@ extends CanvasLayer
 # group and per weapon, cargo ships to the port, guards for the shop. The server is the authority (game/src/merchants.cpp).
 # Same hooks as the Gods panel: key() and consume_click() are called by the RTS view, which shows the whole map.
 
-const GROUPS := ["Spartan upgrades", "Theban upgrades", "Weapons"]
+const GROUPS := ["Spartan upgrades", "Theban upgrades", "Weapons", "Goods to Traders"]
 const MIN_PCT := 50
 const MAX_PCT := 200
 const SHIP_COST := 80
@@ -22,23 +22,20 @@ var guard_button: Button
 func _ready() -> void:
 	layer = 11
 	var panel := PanelContainer.new()
-	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0.09, 0.12, 0.1, 0.92)
-	st.border_color = Color(0.95, 0.75, 0.3)
-	st.set_border_width_all(2)
-	st.set_corner_radius_all(6)
-	st.set_content_margin_all(8)
-	panel.add_theme_stylebox_override("panel", st)
-	panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	panel.position = Vector2(12, -430)
+	panel.add_theme_stylebox_override("panel", UiKit.panel_style())
+	panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)  # the minimap keeps the bottom left, as in the Gods and Theban views
+	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	panel.offset_right = -12
+	panel.offset_bottom = -28
 	add_child(panel)
+	add_child(UiKit.hint_line(Net.FACTION_MERCHANTS))
 	var col := VBoxContainer.new()
 	panel.add_child(col)
-	silver_label = _label("Silver 0", 24, Color(0.98, 0.9, 0.5))
-	col.add_child(silver_label)
-	deed_label = _label("", 14, Color(0.8, 0.95, 0.8))
+	silver_label = _label("", 1, Color.WHITE)  # (the top bar shows Silver)
+	deed_label = _label("", UiKit.FONT_SMALL, UiKit.MUTED)
 	col.add_child(deed_label)
-	for g in range(3):
+	for g in range(4):
 		var row := HBoxContainer.new()
 		var minus := Button.new()
 		minus.text = "-"
@@ -53,11 +50,11 @@ func _ready() -> void:
 		row.add_child(plus)
 		row.add_child(lab)
 		col.add_child(row)
-	col.add_child(_label("Withhold (a boycott costs you sales):", 13, Color(0.85, 0.85, 0.7)))
+	col.add_child(_label("Withhold (a boycott costs you sales):", UiKit.FONT_SMALL, UiKit.MUTED))
 	var wrow := HFlowContainer.new()
 	wrow.custom_minimum_size = Vector2(310, 0)
 	col.add_child(wrow)
-	for bit in [3, 4, 0, 1, 2]:
+	for bit in [3, 4, 5, 0, 1, 2]:
 		var b := Button.new()
 		b.toggle_mode = true
 		b.pressed.connect(_toggle.bind(bit))
@@ -71,7 +68,7 @@ func _ready() -> void:
 	col.add_child(guard_button)
 	status_label = _label("", 14, Color(1, 0.85, 0.6))
 	col.add_child(status_label)
-	hint_label = _label("S: ship, G: guard. Win by profit: every 20 Silver earned is a Kleos.", 13, Color(0.8, 0.8, 0.9))
+	hint_label = _label("Buy the Spartan's goods at the shop, resell them to Traders. Every 20 Silver of profit is a Kleos.", UiKit.FONT_SMALL, UiKit.MUTED)
 	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint_label.custom_minimum_size = Vector2(310, 0)
 	col.add_child(hint_label)
@@ -98,13 +95,15 @@ func _process(_dt: float) -> void:
 	var match_d: Dictionary = view._world.get("match", {}) if view._world is Dictionary else {}
 	deed_label.text = "Profit Kleos  %d / %d" % [int(me.get("kleos", 0)), int(match_d.get("goal", 180))]
 	var price: Array = me.get("price", [100, 100, 100])
-	for g in range(3):
+	var goods_price := int(me.get("goods_price", 100))
+	price.append(goods_price)
+	for g in range(4):
 		price_labels[g].text = "%s  %d%%" % [GROUPS[g], int(price[g]) if price.size() > g else 100]
 	var wh := int(me.get("withheld", 0))
 	for bit in withhold_buttons:
 		var b: Button = withhold_buttons[bit]
 		b.button_pressed = (wh >> bit) & 1 == 1
-		b.text = (GROUPS[0] if bit == 3 else (GROUPS[1] if bit == 4 else _weapon_name(bit)))
+		b.text = (GROUPS[0] if bit == 3 else (GROUPS[1] if bit == 4 else (GROUPS[3] if bit == 5 else _weapon_name(bit))))
 	var ships := int(me.get("ships", 0))
 	var guards := int(me.get("guards", 0))
 	ship_button.text = "S  Send a ship (%d Silver, pays back 120)  %d/2 at sea" % [SHIP_COST, ships]
@@ -114,10 +113,12 @@ func _process(_dt: float) -> void:
 	var parts := []
 	if ships > 0: parts.append("next ship home in %ds" % int(me.get("ship_s", 0)))
 	parts.append("trips %d" % int(me.get("trips", 0)))
+	parts.append("warehouse %d goods" % int(me.get("warehouse", 0)))
 	status_label.text = ", ".join(parts)
 
 func _nudge(group: int, delta: int) -> void:
-	var price: Array = view.me().get("price", [100, 100, 100])
+	var price: Array = view.me().get("price", [100, 100, 100]).duplicate()
+	price.append(int(view.me().get("goods_price", 100)))
 	var cur := int(price[group - 1]) if price.size() >= group else 100
 	_send(1, group, clampi(cur + delta, MIN_PCT, MAX_PCT))
 
