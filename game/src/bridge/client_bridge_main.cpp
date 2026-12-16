@@ -25,13 +25,14 @@ void on_signal(int) { g_stop = 1; }
 double seconds_since(Clock::time_point t0) { return std::chrono::duration<double>(Clock::now() - t0).count(); }
 
 void usage() {
-    std::fprintf(stderr, "usage: gorgo_client_bridge --server host:port [--faction sparta|thebes|argo|gods|merchants] [--listen-port 7101] [--godot-port 7102] [--name NAME] [--maps-dir maps]\n");
+    std::fprintf(stderr, "usage: gorgo_client_bridge --server host:port [--faction sparta|thebes|argo|gods|merchants]  (omit it and Godot picks the seat with a hello message) [--listen-port 7101] [--godot-port 7102] [--name NAME] [--maps-dir maps]\n");
 }
 }  // namespace
 
 int main(int argc, char** argv) {
     std::string server = "127.0.0.1:7000", name = "player";
     Faction faction = Faction::Sparta;
+    bool have_faction = false;  // no --faction: the seat is chosen by Godot
     int listen_port = 7101, godot_port = 7102;
     std::string maps_dir = "maps";
     for (int i = 1; i < argc; ++i) {
@@ -46,6 +47,7 @@ int main(int argc, char** argv) {
             else if (f == "gods") faction = Faction::Gods;
             else if (f == "merchants") faction = Faction::Merchants;
             else return usage(), 2;
+            have_faction = true;
         } else if (a == "--listen-port") listen_port = std::atoi(next());
         else if (a == "--godot-port") godot_port = std::atoi(next());
         else if (a == "--name") name = next();
@@ -66,12 +68,20 @@ int main(int argc, char** argv) {
     if (!local_sock) return std::fprintf(stderr, "cannot listen on 127.0.0.1:%d: %s\n", listen_port, err.c_str()), 1;
     const net::Address godot = net::Address::ipv4(127, 0, 0, 1, uint16_t(godot_port));
 
-    GameClientConfig cfg;
-    cfg.faction = faction;
-    cfg.name = name;
-    GameClient client(*net_sock, cfg);
     const auto t0 = Clock::now();
-    client.connect(*server_addr, 0.0);
+    std::unique_ptr<GameClient> client_ptr;
+    auto start_client = [&](Faction f) {
+        GameClientConfig cfg;
+        cfg.faction = f;
+        cfg.name = name;
+        if (client_ptr) client_ptr->disconnect();
+        client_ptr.reset();  // drops the old connection first (the server frees the seat on timeout)
+        client_ptr = std::make_unique<GameClient>(*net_sock, cfg);
+        client_ptr->connect(*server_addr, seconds_since(t0));
+        faction = f;
+        have_faction = true;
+        std::fprintf(stderr, "bridge: joining as %s\n", to_string(f));
+    };
 
     auto send_text = [&](const std::string& s) {
         if (s.size() < 60000) local_sock->send(godot, {reinterpret_cast<const uint8_t*>(s.data()), s.size()});
@@ -89,10 +99,10 @@ int main(int argc, char** argv) {
     std::optional<PocketArenaMsg> last_arena;
     std::vector<uint8_t> buf(2048);
 
-    std::fprintf(stderr, "bridge: server %s as %s; Godot -> 127.0.0.1:%d, bridge listens on 127.0.0.1:%d\n", server.c_str(), to_string(faction), godot_port, listen_port);
+    if (have_faction) start_client(faction);
+    std::fprintf(stderr, "bridge: server %s as %s; Godot -> 127.0.0.1:%d, bridge listens on 127.0.0.1:%d\n", server.c_str(), have_faction ? to_string(faction) : "(seat chosen by Godot)", godot_port, listen_port);
     while (!g_stop) {
         const double now = seconds_since(t0);
-        client.update(now);
 
         // From Godot.
         net::Address from;
@@ -105,6 +115,25 @@ int main(int argc, char** argv) {
             if (!j || !j->is_object()) continue;
             const Json* t = j->find("t");
             if (!t || !t->as_string()) continue;
+            if (*t->as_string() == "hello") {  // {"t":"hello","faction":N}: join (or switch to) seat N
+                auto fv = j->find("faction");
+                const std::optional<double> num = fv ? fv->as_number() : std::nullopt;
+                if (num && *num >= 1 && *num <= 5 && (!client_ptr || Faction(int(*num)) != faction)) {
+                    start_client(Faction(int(*num)));
+                    map_loaded = map_failed = false;
+                    surface_map.reset();
+                    maze_text.clear();
+                    sent_welcome = was_connected = have_input = false;
+                    last_tick = ~0u;
+                    last_pred_seq = ~0u;
+                    last_denied.reset();
+                    last_arena.reset();
+                    last_status = -10;
+                }
+                continue;
+            }
+            if (!client_ptr) continue;
+            GameClient& client = *client_ptr;
             if (*t->as_string() == "input") {
                 if (auto in = bridge::parse_input(*j)) {
                     last_input = *in;
@@ -118,6 +147,16 @@ int main(int argc, char** argv) {
                 if (auto o = bridge::parse_pocket_orders(*j)) client.send_pocket_orders(*o);
             }
         }
+        if (!client_ptr) {  // no seat yet: tell Godot we are here and waiting
+            if (now - last_status >= 1.0) {
+                send_text(bridge::status_json(false, std::nullopt));
+                last_status = now;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            continue;
+        }
+        GameClient& client = *client_ptr;
+        client.update(now);
         // Keep the hero moving if Godot is quiet (a stall must not drop the input stream).
         if (have_input && now - last_input_sent >= 0.016) {
             client.set_input(last_input);

@@ -52,6 +52,7 @@ public:
 
     void connect(const net::Address& server, double now);
     void update(double now);
+    void disconnect() { client_.disconnect(); }  // leave the seat at once (the bridge does this when Godot picks another)
 
     bool connected() const { return client_.connected(); }
     const std::optional<Welcome>& welcome() const { return welcome_; }
