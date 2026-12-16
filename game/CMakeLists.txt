@@ -80,6 +80,7 @@ if(GORGO_NET_TESTS)
         tests/test_weapons.cpp
         tests/test_gods.cpp
         tests/test_merchants.cpp
+        tests/test_bots_systems.cpp
         tests/test_goods.cpp
     )
     target_include_directories(gorgo_game_tests PRIVATE ${CMAKE_SOURCE_DIR}/net/tests)
