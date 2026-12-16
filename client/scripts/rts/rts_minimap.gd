@@ -122,6 +122,9 @@ func _draw() -> void:
 		draw_rect(Rect2(_to_px(f) - Vector2(3, 3), Vector2(6, 6)), Color(0.75, 0.45, 1.0))
 	for u in view.minimap_units(true):
 		draw_circle(_to_px(u), 1.8, Color(0.7, 0.95, 0.5))
+	for d in view.minimap_daimons():  # divine units are always shown, fog or not
+		draw_circle(_to_px(d), 4.0, Color(1.0, 0.85, 0.3))
+		draw_arc(_to_px(d), 6.0, 0.0, TAU, 16, Color(1.0, 0.95, 0.6), 1.5)
 	for e in view.minimap_enemies():
 		if not is_visible_now(e):
 			continue  # last-known positions are not shown: the enemy is only on the map while we see it

@@ -79,14 +79,22 @@ void Sim::tick_objectives(float dt) {
             const float d = distance(h.pos, b.pos);
             if (d < best && distance(h.pos, b.home) < c.beast_leash * (rouse_left_ > 0 ? config_.gods.rouse_aggro_mult : 1.0f)) best = d, prey = &h;
         }
-        b.chasing = prey != nullptr;
+        // Traders (Theban or a merchants' caravan) walking the wilds are prey too: the nearest of hero or Trader wins.
+        Unit* trader = nullptr;
+        for (auto& [uid, u] : units_) {
+            if (u.kind != UnitKind::Trader || u.hp <= 0) continue;
+            const float d = distance(u.pos, b.pos);
+            if (d < best && distance(u.pos, b.home) < c.beast_leash * (rouse_left_ > 0 ? config_.gods.rouse_aggro_mult : 1.0f)) best = d, trader = &u, prey = nullptr;
+        }
+        b.chasing = prey != nullptr || trader != nullptr;
         Vec2 target;
         float speed;
-        if (prey) {
-            target = prey->pos, speed = c.beast_chase_speed * bk.speed;
+        if (prey || trader) {
+            target = prey ? prey->pos : trader->pos, speed = c.beast_chase_speed * bk.speed;
             if (best <= c.beast_reach && b.bite_cd <= 0) {
                 b.bite_cd = c.beast_bite_period;
-                hurt_hero(prey->id, int(float(c.beast_bite) * bk.bite), 0);  // an animal's kill gives Thebes nothing
+                if (prey) hurt_hero(prey->id, int(float(c.beast_bite) * bk.bite), 0);  // an animal's kill gives Thebes nothing
+                else damage_unit(*trader, int(float(c.beast_bite) * bk.bite), 255);
             }
         } else {
             b.angle += 0.4f * dt;
@@ -95,7 +103,7 @@ void Sim::tick_objectives(float dt) {
         }
         const Vec2 d = target - b.pos;
         const float len = length(d);
-        if (len > 0.05f && !(prey && best <= c.beast_reach * 0.8f)) b.pos = map_->move_and_slide(b.pos, d * (std::min(len, speed * dt) / len), 0.6f);
+        if (len > 0.05f && !((prey || trader) && best <= c.beast_reach * 0.8f)) b.pos = map_->move_and_slide(b.pos, d * (std::min(len, speed * dt) / len), 0.6f);
     }
     for (auto it = beasts_.begin(); it != beasts_.end();) it = (it->second.summoned && it->second.hp <= 0) ? beasts_.erase(it) : std::next(it);
     // ---- relic

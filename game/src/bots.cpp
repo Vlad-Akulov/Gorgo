@@ -58,7 +58,7 @@ void Bot::think(Sim& sim, uint8_t player) {
 void Bot::think_gods(Sim& sim, uint8_t player) {
     if (clock_ < next_decision_) return;
     next_decision_ = clock_ + 2.0;
-    if (clock_ < 90.0) return;  // a grace period: the first minute and a half belong to the build-up
+    const bool grace = clock_ < 90.0;  // the first minute and a half belong to the build-up, except for a Daimon
     const Player* me = sim.player(player);
     uint32_t hero_id = 0;
     Vec2 hero_pos{};
@@ -84,9 +84,11 @@ void Bot::think_gods(Sim& sim, uint8_t player) {
     const bool sparta_ahead = s >= t;
     // Daimons heal the side that is behind: beside the Theban crowd when the Spartan leads, beside the hero when Thebes does.
     if (sim.divines().size() < 2) {
-        if (sparta_ahead && best >= 2 && cast(Power::Daimon, crowd)) return;
+        if (sparta_ahead && best >= 1 && cast(Power::Daimon, crowd)) return;
         if (!sparta_ahead && hero_alive && cast(Power::Daimon, hero_pos)) return;
+        if (sim.divines().empty() && cast(Power::Daimon, sim.shop().exists() ? sim.shop().pos : (hero_alive ? hero_pos : crowd))) return;  // always one standing
     }
+    if (grace) return;
     // Hinder whoever is ahead; the dearer powers when Devotion allows.
     if (sparta_ahead) {
         if (hero_alive && sim.shop().exists() && distance(hero_pos, sim.shop().pos) <= 20.0f && cast(Power::MarketFever)) return;

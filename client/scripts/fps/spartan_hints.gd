@@ -207,6 +207,8 @@ func _process(dt: float) -> void:
 				stone_next = maxi(stone_next, int(o[4]) + 1)
 			if not riddle_rest and d < 70.0:
 				_objs.append([p3, STONE_COL if int(o[5]) == 0 else Color(0.6, 0.6, 0.6), "STONE %d%s" % [int(o[4]), " (done)" if int(o[5]) == 1 else ""]])
+		elif kind == 5 and d < 120.0:  # a Daimon: it heals what you are fighting; kill it
+			_objs.append([p3, Color(1.0, 0.9, 0.35), "DAIMON %d%% (kills heal-lock)" % int(o[4])])
 		elif kind == 1 and int(o[5]) == 0 and d < 60.0:
 			_objs.append([p3, BEAST_COL, "BEAST %d%%" % int(o[4])])
 		elif kind == 2:
