@@ -61,9 +61,9 @@ const GODS := {
 	"title": "THE GODS: stall the match",
 	"goal": "You are the gods of the world. You have no army and no hero: you see the whole map and spend Devotion on powers that slow the Spartan, wreck Thebes or feed the monsters. Devotion comes from Theban followers (a trickle for every living unit, a lump for each one sown, a loss for each one killed) and from a share of what the Spartan earns from shrines, beasts, the relic, the riddle and the Minotaur. If the clock runs out and nobody reached the Kleos goal, the Gods win.",
 	"controls": [
-		["1 - 9, 0, -", "Cast Lame foot / Bad harvest / Market fever / Earthquake / Summon beast / Stillness / Rouse the beasts / Wake the Minotaur / Plague / Seal the shrines / Smite"],
-		["Click a power", "Same as the key; Earthquake and Summon then wait for a click on the map"],
-		["Left click (aiming)", "Choose the point for Earthquake, Summon or Smite"],
+		["1 - 9, 0, -, =", "Cast Lame foot / Bad harvest / Market fever / Earthquake / Summon beast / Stillness / Rouse the beasts / Wake the Minotaur / Plague / Seal the shrines / Smite / Send a Daimon"],
+		["Click a power", "Same as the key; Earthquake, Summon and Daimon then wait for a click on the map"],
+		["Left click (aiming)", "Choose the point for Earthquake, Summon, Smite or a Daimon"],
 		["Esc", "Cancel aiming; press again for this help"],
 		["Arrows / Ctrl+WASD / screen edge", "Pan the camera"],
 		["Mouse wheel", "Zoom"],

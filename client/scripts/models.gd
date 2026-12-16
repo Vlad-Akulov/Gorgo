@@ -77,6 +77,7 @@ static func _template(entity: String) -> Node3D:
 				_fit_to_manifest(node, entity)
 				if FACTORS_ARE_SRGB:
 					_fix_colours(node)
+				DetailTex.apply(node, entity)
 	if node == null:
 		missing.append(entity)
 	_templates[entity] = node

@@ -36,6 +36,7 @@ inline constexpr uint8_t kTypePort = 13;      // the neutral port, NodeState lay
 inline constexpr uint8_t kTypeGodFx = 12;     // the Gods' lingering effects, NodeState layout: x_cm = lame foot cs left, y_cm = bad harvest cs left, owner = market fever s left (cap 255), progress = stillness s left (cap 100)
 inline constexpr uint8_t kTypeObjective = 11; // bounty beast / relic / riddle stone, NodeState layout: owner = ObjectiveKind, progress and reserved by kind (see game_server.cpp publish)
 inline constexpr uint8_t kObjBeast = 1, kObjRelic = 2, kObjStone = 3, kObjPost = 4;  // post: progress = stock percent, reserved[0] = stock
+inline constexpr uint8_t kObjDivine = 5;  // a Gods' Daimon: progress = hp percent, reserved[0] = aura, reserved[1] = mode
 inline constexpr uint8_t kTypeMonster = 7; // a roaming neutral monster (world/wander), see monsters.h
 
 enum class UnitKind : uint8_t { Runner = 1, Shieldwall = 2, Brute = 3, Worker = 4, Slinger = 5, Drummer = 6, Trader = 7 };

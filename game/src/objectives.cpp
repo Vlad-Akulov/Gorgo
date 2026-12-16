@@ -18,7 +18,8 @@ void Sim::init_objectives() {
         Beast b;
         b.id = new_id();
         b.home = b.pos = map_->nearest_walkable(s);
-        b.hp = c.beast_hp;
+        b.kind = uint8_t(beasts_.size() % 4);
+        b.hp = int(float(c.beast_hp) * beast_kind(b.kind).hp);
         b.angle = float(beasts_.size()) * 1.7f;
         beasts_[b.id] = b;
     }
@@ -46,7 +47,8 @@ void Sim::summon_beast(Vec2 at) {
     Beast b;
     b.id = new_id();
     b.home = b.pos = at;
-    b.hp = config_.objectives.beast_hp;
+    b.kind = uint8_t(b.id % 4);
+    b.hp = int(float(config_.objectives.beast_hp) * beast_kind(b.kind).hp);
     b.summoned = true;
     beasts_[b.id] = b;
 }
@@ -65,12 +67,13 @@ void Sim::tick_objectives(float dt) {
     for (auto& [id, b] : beasts_) {
         if (b.hp <= 0) {
             b.respawn -= dt;
-            if (b.respawn <= 0) b.hp = c.beast_hp, b.pos = b.home, b.respawn = 0, b.chasing = false;
+            if (b.respawn <= 0) b.hp = int(float(c.beast_hp) * beast_kind(b.kind).hp), b.pos = b.home, b.respawn = 0, b.chasing = false;
             continue;
         }
         b.bite_cd = std::max(0.0f, b.bite_cd - dt);
         Hero* prey = nullptr;
-        float best = c.beast_aggro * (rouse_left_ > 0 ? config_.gods.rouse_aggro_mult : 1.0f);
+        const BeastKind& bk = beast_kind(b.kind);
+        float best = c.beast_aggro * bk.aggro * (rouse_left_ > 0 ? config_.gods.rouse_aggro_mult : 1.0f);
         for (auto& [hid, h] : heroes_) {
             if (!h.alive || h.shield > 0 || in_maze(h.pos)) continue;
             const float d = distance(h.pos, b.pos);
@@ -80,10 +83,10 @@ void Sim::tick_objectives(float dt) {
         Vec2 target;
         float speed;
         if (prey) {
-            target = prey->pos, speed = c.beast_chase_speed;
+            target = prey->pos, speed = c.beast_chase_speed * bk.speed;
             if (best <= c.beast_reach && b.bite_cd <= 0) {
                 b.bite_cd = c.beast_bite_period;
-                hurt_hero(prey->id, c.beast_bite, 0);  // an animal's kill gives Thebes nothing
+                hurt_hero(prey->id, int(float(c.beast_bite) * bk.bite), 0);  // an animal's kill gives Thebes nothing
             }
         } else {
             b.angle += 0.4f * dt;
@@ -165,10 +168,12 @@ bool Sim::hit_beast(uint32_t id, int damage, uint8_t attacker) {
     emit({Event::Type::Hit, id, attacker, b.pos, {}, damage});
     if (b.hp <= 0) {
         b.hp = 0, b.respawn = config_.objectives.beast_respawn_s, b.chasing = false;
-        pay_spartan(attacker, config_.objectives.beast_drachma, config_.objectives.beast_kleos);
+        const float pay = beast_kind(b.kind).reward;
+        const int drachma = int(float(config_.objectives.beast_drachma) * pay);
+        pay_spartan(attacker, drachma, int(float(config_.objectives.beast_kleos) * pay));
         if (attacker < players_.size() && players_[attacker].faction == Faction::Sparta)
             players_[attacker].goods = std::min(config_.trade.goods_cap, players_[attacker].goods + config_.trade.goods_per_beast);
-        emit({Event::Type::ObjectiveDone, id, attacker, b.pos, {}, config_.objectives.beast_drachma});
+        emit({Event::Type::ObjectiveDone, id, attacker, b.pos, {}, drachma});
     }
     return true;
 }

@@ -434,6 +434,8 @@ public:
     int effective_speed_pct(uint32_t hero_id) const { auto it = heroes_.find(hero_id); return it == heroes_.end() ? 100 : hero_speed_pct(it->second); }
     // ---- bounty beasts, the relic and the riddle (objectives.h, game/src/objectives.cpp)
     const std::map<uint32_t, Beast>& beasts() const { return beasts_; }
+    const std::map<uint32_t, Divine>& divines() const { return divines_; }
+    bool hit_divine_for_tests(uint32_t id, int damage) { return hit_divine(id, damage, 0); }
     const std::vector<Projectile>& projectiles() const { return projectiles_; }
     WeaponDef weapon_on_sale(int slot) const { return weapon_offer(config_.weapon_seed, slot); }
     const Relic& relic() const { return relic_; }
@@ -491,6 +493,9 @@ private:
     void tick_objectives(float dt);
     void riddle_reset();
     bool hit_beast(uint32_t id, int damage, uint8_t attacker);
+    bool hit_divine(uint32_t id, int damage, uint8_t attacker);
+    void tick_divines(float dt);
+    std::map<uint32_t, Divine> divines_;
     void pay_spartan(uint8_t player, int drachma, int kleos);
     void tick_trade(float dt);
     CommandResult trade_command(uint8_t player, const Command& c);
