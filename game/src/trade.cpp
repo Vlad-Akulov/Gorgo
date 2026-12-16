@@ -229,6 +229,7 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
     if (purse < cost) return CommandResult::CannotAfford;
     purse -= cost;
     p.spent += cost;
+    add_devotion(double(cost) * config_.gods.tithe_pct / 100.0);  // the gods take their tithe
     shop_.till += cost;
     ++level;
     if (item->id == Item::HeroHp) {  // the extra health arrives at once, not at the next respawn

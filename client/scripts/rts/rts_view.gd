@@ -827,7 +827,13 @@ func _on_event(ev) -> void:
 		hud.toast("A bronze mine was claimed by Thebes" if owner == 2 else "A bronze mine was stripped by the Spartan")
 		_burst(p, OWN_COLOR if owner == 2 else ENEMY_COLOR, 3.0)
 	elif t == "god_power":
-		_burst(p, Color(0.95, 0.85, 0.4), 6.0)
+		if int(ev.get("a", 0)) == 11:  # smite: a small red warning, then the bolt
+			if int(ev.get("value", 0)) == 2:
+				_burst(p, Color(1.0, 1.0, 0.8), 7.0)
+			else:
+				_burst(p, Color(1.0, 0.3, 0.2), 4.0)
+		else:
+			_burst(p, Color(0.95, 0.85, 0.4), 6.0)
 		hud.toast("The gods act")
 	elif t.contains("fire"):
 		_javelin(p, ev)

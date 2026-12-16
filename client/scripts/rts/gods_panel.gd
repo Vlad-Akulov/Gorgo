@@ -10,6 +10,11 @@ const POWERS := [
 	{"id": 4, "name": "Earthquake", "cost": 80, "aim": true, "what": "Hurts and stuns at a point"},
 	{"id": 5, "name": "Summon beast", "cost": 70, "aim": true, "what": "A hostile beast at a point"},
 	{"id": 6, "name": "Stillness", "cost": 60, "aim": false, "what": "Tooth fields stop sowing"},
+	{"id": 7, "name": "Rouse the beasts", "cost": 50, "aim": false, "what": "Dead beasts return; every beast hunts from farther"},
+	{"id": 8, "name": "Wake the Minotaur", "cost": 90, "aim": false, "what": "It returns now, stronger (needs the Labyrinth)"},
+	{"id": 9, "name": "Plague", "cost": 70, "aim": false, "what": "Every Theban unit loses a quarter of its health"},
+	{"id": 10, "name": "Seal the shrines", "cost": 50, "aim": false, "what": "Every shrine rests for a minute"},
+	{"id": 11, "name": "Smite", "cost": 60, "aim": true, "what": "A bolt lands at the point after a short warning"},
 ]
 
 var view
@@ -38,14 +43,14 @@ func _ready() -> void:
 	col.add_child(curse_label)
 	for p in POWERS:
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(300, 30)
+		b.custom_minimum_size = Vector2(320, 26)
 		b.pressed.connect(_pick.bind(int(p.id)))
 		b.tooltip_text = str(p.what)
 		col.add_child(b)
 		buttons[int(p.id)] = b
 	hint_label = _label("Stall the match: if the clock runs out, the Gods win.", UiKit.FONT_SMALL, UiKit.MUTED)
 	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint_label.custom_minimum_size = Vector2(300, 0)
+	hint_label.custom_minimum_size = Vector2(320, 0)
 	col.add_child(hint_label)
 
 func _label(t: String, size: int, c: Color) -> Label:
@@ -108,8 +113,15 @@ func consume_click(screen: Vector2) -> bool:
 	return true
 
 func key(code: int) -> bool:
-	if code >= KEY_1 and code <= KEY_6:
-		_pick(code - KEY_0)
+	var id := 0
+	if code >= KEY_1 and code <= KEY_9:
+		id = code - KEY_0
+	elif code == KEY_0:
+		id = 10
+	elif code == KEY_MINUS:
+		id = 11
+	if id > 0:
+		_pick(id)
 		return true
 	if code == KEY_ESCAPE and armed != 0:
 		armed = 0

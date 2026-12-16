@@ -40,4 +40,7 @@ func _initialize() -> void:
 	var now := int(net.world["me"]["devotion"])
 	print("e2e: devotion ", now, " curses ", net.world["curses"], " cd ", net.world["me"].get("cd"))
 	root.get_viewport().get_texture().get_image().save_png(out)
+	var cds: Array = net.world["me"].get("cd", [])
+	if cds.size() != 11:
+		print("e2e: expected 11 cooldowns, got ", cds); quit(1); return
 	quit(0 if now < start else 1)

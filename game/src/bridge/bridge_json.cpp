@@ -111,9 +111,13 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
             for (int id = 1; id <= 9; ++id) put(s, "%s%u", id > 1 ? "," : "", unsigned((packed >> (3 * (id - 1))) & 7));
             put(s, "],\"weapon\":%u,\"owned\":%u,\"standing\":%u,\"goods\":%u", unsigned((packed >> 27) & 3), unsigned((packed >> 29) & 7), unsigned(m.reserved[4]), unsigned(m.goods));
         } else if (!gods) put(s, ",\"standing\":%u,\"shield_drill\":%u,\"brute_drill\":%u,\"march_lvl\":%u,\"plates_lvl\":%u", unsigned(m.standards), unsigned(m.reserved[4] & 1), unsigned((m.reserved[4] >> 1) & 1), unsigned((m.reserved[4] >> 2) & 3), unsigned((m.reserved[4] >> 4) & 3));
-        if (gods) {  // `bronze` carried Devotion; reserved[0..4] power cooldowns (seconds) for powers 1..5, `standards` the sixth
-            put(s, ",\"devotion\":%u,\"cd\":[%u,%u,%u,%u,%u,%u]", m.bronze, unsigned(m.reserved[0]), unsigned(m.reserved[1]), unsigned(m.reserved[2]), unsigned(m.reserved[3]),
-                unsigned(m.reserved[4]), unsigned(m.standards));
+        if (gods) {  // `bronze` carries Devotion; the cooldowns (powers 1..11, 5 bits each in steps of 2 s) ride in reserved/standards/goods
+            put(s, ",\"devotion\":%u,\"cd\":[", m.bronze);
+            uint64_t bits = 0;
+            for (int b = 0; b < 5; ++b) bits |= uint64_t(m.reserved[size_t(b)]) << (8 * b);
+            bits |= uint64_t(m.standards) << 40 | uint64_t(m.goods) << 48;
+            for (int k = 0; k < 11; ++k) put(s, "%s%u", k ? "," : "", unsigned((bits >> (5 * k)) & 31) * 2);  // seconds, in steps of 2
+            s += "]";
         }
         s += "}";
     }

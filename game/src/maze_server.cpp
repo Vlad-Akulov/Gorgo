@@ -17,6 +17,7 @@ void GameServer::maze_reset() {
     maze_.reset();
     maze_entity_ = 0;
     maze_boss_alive_ = true;
+    maze_wakes_ = 0;
     if (!config_.maze) return;
     maze_ = std::make_shared<MazeHost>(match_seed_, config_.maze_season);
     if (!maze_->map()) {
@@ -38,7 +39,9 @@ void GameServer::maze_tick() {
     if (sim_->tick_count() % every != 0) return;
     // The Minotaur is a javelin target (Sim::boss): the sim learns where it stands; when it was killed and comes back,
     // the host builds a new one (a level stronger for each death).
-    if (sim_->boss().alive && !maze_boss_alive_) maze_->respawn(sim_->boss().deaths);
+    if (sim_->boss().alive && !maze_boss_alive_) maze_->respawn(sim_->boss().deaths + sim_->boss().wakes);
+    else if (sim_->boss().alive && sim_->boss().wakes > maze_wakes_) maze_->enrage(sim_->boss().wakes - maze_wakes_);  // woken while alive: stronger now
+    maze_wakes_ = sim_->boss().wakes;
     maze_boss_alive_ = sim_->boss().alive;
     const MonsterState ms = maze_->monster_state();
     sim_->set_boss_pos({from_cm(ms.x_cm), from_cm(ms.y_cm)});

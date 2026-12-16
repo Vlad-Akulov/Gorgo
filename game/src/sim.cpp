@@ -682,6 +682,7 @@ void Sim::damage_hero(Hero& h, int amount, int kleos_pct, bool armored) {
         h.dash_left = 0;
         add_kleos(Faction::Thebes, std::max(kKleosHeroKillMin, kKleosHeroKill - kKleosHeroKillStep * h.deaths) * std::clamp(kleos_pct, 0, 100) / 100);
         ++h.deaths;
+        add_devotion(config_.gods.hero_death_devotion);  // the gods are pleased
         emit({Event::Type::HeroDied, h.id, h.owner, h.pos, {}, 0});
     }
 }

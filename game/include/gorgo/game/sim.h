@@ -408,6 +408,7 @@ public:
         bool alive = true;
         float respawn = 0;
         int deaths = 0;
+        int wakes = 0;  // times the Gods woke it (each makes the next Minotaur one level stronger)
     };
     const Boss& boss() const { return boss_; }
     void set_boss_pos(Vec2 p) { boss_.pos = p; }
@@ -422,6 +423,7 @@ public:
     float harvest_left() const { return harvest_left_; }
     float market_left() const { return market_left_; }
     float stillness_left() const { return stillness_left_; }
+    float rouse_left() const { return rouse_left_; }
     int effective_speed_pct(uint32_t hero_id) const { auto it = heroes_.find(hero_id); return it == heroes_.end() ? 100 : hero_speed_pct(it->second); }
     // ---- bounty beasts, the relic and the riddle (objectives.h, game/src/objectives.cpp)
     const std::map<uint32_t, Beast>& beasts() const { return beasts_; }
@@ -468,8 +470,10 @@ private:
     void gods_share(int drachma);
     void summon_beast(Vec2 at);
     int hero_speed_pct(const Hero& h) const;
-    float god_cd_[8] = {};
-    float lame_left_ = 0, harvest_left_ = 0, market_left_ = 0, stillness_left_ = 0;
+    float god_cd_[16] = {};
+    float lame_left_ = 0, harvest_left_ = 0, market_left_ = 0, stillness_left_ = 0, rouse_left_ = 0;
+    struct Smite { Vec2 pos; float left = 0; };
+    std::vector<Smite> smites_;
     void tick_objectives(float dt);
     void riddle_reset();
     bool hit_beast(uint32_t id, int damage, uint8_t attacker);

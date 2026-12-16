@@ -61,9 +61,9 @@ const GODS := {
 	"title": "THE GODS: stall the match",
 	"goal": "You are the gods of the world. You have no army and no hero: you see the whole map and spend Devotion on powers that slow the Spartan, wreck Thebes or feed the monsters. Devotion comes from Theban followers (a trickle for every living unit, a lump for each one sown, a loss for each one killed) and from a share of what the Spartan earns from shrines, beasts, the relic, the riddle and the Minotaur. If the clock runs out and nobody reached the Kleos goal, the Gods win.",
 	"controls": [
-		["1 - 6", "Cast Lame foot / Bad harvest / Market fever / Earthquake / Summon beast / Stillness"],
+		["1 - 9, 0, -", "Cast Lame foot / Bad harvest / Market fever / Earthquake / Summon beast / Stillness / Rouse the beasts / Wake the Minotaur / Plague / Seal the shrines / Smite"],
 		["Click a power", "Same as the key; Earthquake and Summon then wait for a click on the map"],
-		["Left click (aiming)", "Choose the point for Earthquake or Summon"],
+		["Left click (aiming)", "Choose the point for Earthquake, Summon or Smite"],
 		["Esc", "Cancel aiming; press again for this help"],
 		["Arrows / Ctrl+WASD / screen edge", "Pan the camera"],
 		["Mouse wheel", "Zoom"],
@@ -73,6 +73,8 @@ const GODS := {
 		"Curse whoever is ahead: Lame foot and Market fever hurt the Spartan, Bad harvest and Stillness hurt Thebes.",
 		"Earthquake needs a crowd. Summon beast works best near the Spartan's route.",
 		"Devotion is capped, so spend it; powers rest for a while after each use.",
+		"More Devotion comes from a dead Spartan, a tithe of every shop sale and a share of the Minotaur's bounty. Rouse the beasts and Wake the Minotaur put the monsters between the Spartan and his money.",
+		"Smite lands after a short warning, so aim where he is going, not where he is.",
 	],
 }
 
