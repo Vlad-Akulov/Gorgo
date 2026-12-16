@@ -31,7 +31,7 @@ func _initialize() -> void:
 	while not found:
 		await process_frame
 		for o in net.world.get("objectives", []):
-			if int(o[1]) == 4:
+			if int(o[1]) == 5:
 				found = true
 		if Time.get_ticks_msec() - t0 > 5000:
 			print("e2e: no daimon row"); quit(1); return

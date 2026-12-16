@@ -182,3 +182,70 @@ TEST(merchants_withholding_goods_keeps_the_trader_away_and_a_poor_merchant_canno
     run(r.sim, 0.5);
     CHECK_EQ(r.sim.units().at(tr).cargo, 0);
 }
+
+namespace {
+SimConfig with_post(Vec2 post, Vec2 port) {
+    SimConfig c;
+    c.trade.post_spots = {post};
+    c.trade.has_port_spot = true;
+    c.trade.port_spot = port;
+    return c;
+}
+}  // namespace
+
+TEST(posts_grow_goods_and_an_idle_trader_runs_post_to_port_for_profit) {
+    Rig r(with_post({100.0f, 100.0f}, {100.0f, 130.0f}));
+    CHECK_EQ(r.sim.posts().size(), size_t(1));
+    const TradeConfig& t = r.sim.config().trade;
+    const int start_stock = r.sim.posts()[0].stock;
+    run(r.sim, t.post_regen_s * 2 + 0.5);
+    CHECK(r.sim.posts()[0].stock > start_stock);
+    const uint32_t tr = r.sim.spawn_unit_for_tests(r.th, UnitKind::Trader, {105.0f, 100.0f});
+    r.purse(r.th).bronze = 100;
+    run(r.sim, 1.0);  // it is at the post: buys what is there
+    CHECK(r.sim.units().at(tr).cargo > 0);
+    const int bought = r.sim.units().at(tr).cargo;
+    CHECK(r.purse(r.th).bronze < 100);  // it paid (the Theban income trickles in meanwhile)
+    run(r.sim, 30.0);  // walks to the port and sells
+    CHECK(r.sim.port().sold >= bought);
+    CHECK(r.sim.port().sold >= bought);
+}
+
+TEST(merchants_caravans_are_units_that_load_at_the_shop_and_sell_at_the_port) {
+    Rig r(with_post({100.0f, 100.0f}, {100.0f, 130.0f}));
+    const MerchantConfig& m = r.sim.config().merchants;
+    r.purse(r.mc).bronze = 500;
+    CHECK(r.act(MerchantAction::Caravan) == CommandResult::Ok);
+    CHECK_EQ(int(r.purse(r.mc).bronze), 500 - m.caravan_cost);
+    int caravans = 0;
+    for (const auto& [id, u] : r.sim.units()) caravans += u.owner == r.mc && u.kind == UnitKind::Trader;
+    CHECK_EQ(caravans, 1);
+    CHECK(r.act(MerchantAction::Caravan) == CommandResult::Ok);
+    CHECK(r.act(MerchantAction::Caravan) == CommandResult::Ok);
+    CHECK(r.act(MerchantAction::Caravan) == CommandResult::QueueFull);  // three at most
+    // Goods in the warehouse ride out free and come back as Silver at the port.
+    r.sim.give_goods_for_tests(r.sp, 8);
+    r.to_shop();
+    Command sell;
+    sell.type = Command::Type::Sell;
+    CHECK(r.sim.command(r.sp, sell) == CommandResult::Ok);
+    CHECK_EQ(r.sim.merchant().warehouse, 8);
+    run(r.sim, 1.0);
+    CHECK(r.sim.merchant().warehouse < 8);
+    const double silver = r.purse(r.mc).bronze;
+    run(r.sim, 60.0);
+    CHECK(r.purse(r.mc).bronze > silver);
+    CHECK(r.sim.port().sold > 0);
+}
+
+TEST(posts_the_spartan_hero_raids_a_post_for_goods) {
+    Rig r(with_post({100.0f, 100.0f}, {100.0f, 130.0f}));
+    const int stock = r.sim.posts()[0].stock;
+    CHECK(stock >= 4);
+    const int k0 = r.sim.kleos(Faction::Sparta);
+    CHECK(r.sim.teleport_hero(r.hero, {102.0f, 100.0f}));
+    run(r.sim, 0.2);
+    CHECK_EQ(r.sim.goods(r.sp), stock);
+    CHECK_EQ(r.sim.posts()[0].stock, 0);
+    CHECK_EQ(r.sim.kleos(Faction::Sparta), k0 + r.sim.config().trade.post_raid_kleos);
+}

@@ -78,7 +78,7 @@ struct GodConfig {
 enum class Power : uint8_t { LameFoot = 1, BadHarvest = 2, MarketFever = 3, Earthquake = 4, Summon = 5, Stillness = 6, RouseBeasts = 7, WakeMinotaur = 8, Plague = 9, SealShrines = 10, Smite = 11, Daimon = 12 };
 inline constexpr int kPowerCount = 12;
 
-// A divine unit (see GodConfig, Daimons). Replicated as an objective row of kind 4.
+// A divine unit (see GodConfig, Daimons). Replicated as an objective row of kind 5.
 struct Divine {
     uint32_t id = 0;
     Vec2 pos, post;

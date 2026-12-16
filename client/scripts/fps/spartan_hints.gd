@@ -77,7 +77,7 @@ func _ready() -> void:
 	_objective = Label.new()
 	_objective.add_theme_font_size_override("font_size", 14)
 	_objective.add_theme_color_override("font_color", Color(0.95, 0.95, 1))
-	_objective.text = "OBJECTIVE\n- Take the green shrines: stand 6 s (+30 drachma, +3 Kleos)\n- Spend drachma at the pink shop (keys 1-9, the more you spend the cheaper)\n- Slay beasts for drachma and goods (T sells goods; Theban traders pay more), fetch the cyan relic to the shop,\n  step on the numbered stones in order 1 2 3\n- Strip Theban mines: stand beside one 4 s (+3 Kleos)\n- Plant Standards (E): +1 Kleos / 5 s each\n- Q war cry roots nearby Thebans, R javelin volley\n- Esc: controls and help"
+	_objective.text = "Shrines: stand 6 s\nStrip Theban mines: 4 s\nPlant Standards: E\nShop (pink): keys 1-9\nEsc: help"
 	panel.add_child(_objective)
 	_shop_panel = Label.new()
 	_shop_panel.position = Vector2(14, 290)
@@ -118,7 +118,11 @@ func _ready() -> void:
 	_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_prompt)
 
-func _process(_dt: float) -> void:
+var _age := 0.0
+
+func _process(dt: float) -> void:
+	_age += dt
+	_objective.get_parent().visible = _age < 30.0  # the reminder fades; Esc has the full list
 	var hero: Array = Net.local_hero()
 	var w: Dictionary = Net.world
 	var me: Dictionary = w.get("me", {})
@@ -223,16 +227,16 @@ func _process(_dt: float) -> void:
 		if hp.distance_to(Vector2(r[0].x, r[0].z)) <= SHRINE_RADIUS:
 			near_shrine = r
 	if _trader_id != 0 and _goods > 0:
-		prompt = "A Theban trader: T sells %d goods for 7 drachma each (it feeds the Thebes; kill it loaded to take the cargo)" % _goods
+		prompt = "Theban trader: T sells %d goods (7 each)" % _goods
 	elif _carrying and not (_shop_valid and _shop_dist <= SHOP_REACH):
-		prompt = "Carrying the relic: take it to the shop (pink)  - dying drops it"
+		prompt = "Relic: take it to the shop"
 	elif _shop_valid and _shop_dist <= SHOP_REACH:
 		if not bool(shop.get("open", true)):
 			prompt = "The shop is closed (looted)"
 		else:
-			prompt = "THE CORINTHIAN EXCHANGE   (keys 1-9 buy)   standing %d%% off" % int(me.get("standing", 0))
+			prompt = "EXCHANGE  (1-9 buy)  %d%% off" % int(me.get("standing", 0))
 			if _goods > 0:
-				prompt += "\nT: sell %d goods (4 drachma each; Thebes traders pay more)" % _goods
+				prompt += "\nT: sell %d goods (4 each)" % _goods
 			var lv: Array = me.get("lv", [])
 			for it in ShopItems.SPARTAN:
 				var level := int(lv[it.id - 1]) if lv.size() >= it.id else 0
@@ -251,16 +255,16 @@ func _process(_dt: float) -> void:
 			if hp.distance_to(Vector2(float(u[1]), float(u[2]))) <= MINE_RADIUS + 1.0 and Vector2(float(u[1]), float(u[2])).distance_to(Vector2(float(best[1]), float(best[2]))) <= MINE_RADIUS:
 				blockers += 1
 		if blockers > 0:
-			prompt = "Thebans are guarding this mine: clear them (%d near) to strip it" % blockers
+			prompt = "Clear the %d guards to strip this mine" % blockers
 		else:
 			var secs := float(best[4]) * RAID_TIME / 100.0
 			prompt = "Stripping the mine: %.1f / %.0f s" % [secs, RAID_TIME]
 	elif int(me.get("standards", 0)) < 2:
 		prompt = "Press E to plant a Standard"
 		if best != null:
-			prompt += "   |   follow the gold arrow to a Theban mine"
+			prompt += "   |   gold arrow: a mine"
 	elif best != null:
-		prompt = "Follow the gold arrow to a Theban mine and stand beside it"
+		prompt = "Follow the gold arrow to a mine"
 	_prompt.text = prompt
 	_shop_panel.text = _shop_text
 	queue_redraw()

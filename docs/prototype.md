@@ -380,6 +380,17 @@ Monster materials move between the sides (all numbers guesses, `TradeConfig` in 
 - **Not built:** no loaded-trader marker, no per-monster goods types, and the Spartan cannot sell to the port directly.
 - Checks: `game/tests/test_goods.cpp`; live `client/tests/e2e_goods.gd` (javelins a beast, walks to the shop, sells); a Thebes bridge sow of kind 7 showed the Trader in the world.
 
+## Trade posts, caravans and raids
+
+More to do on the map between fights (playtest ask: traders that carry goods, trade spots to pick up and drop off at).
+
+- **Trade posts:** four neutral stalls (`TradeConfig::post_count`; map fractions 0.3/0.33, 0.72/0.4, 0.22/0.66, 0.78/0.62) that grow one good per 12 s up to 8. Replicated as objective kind 4 (`kObjPost`; progress = stock percent, reserved[0] = stock; JSON `objectives` kind 4, `aux0` = stock).
+- **Trader routes:** an idle empty Trader (Theban or a merchants' caravan) with money walks to the nearest post with goods within 140 m, buys up to 8 at 4 Bronze (Silver) each, then walks to the **dock** (the port) and sells at 12. The old loaded-and-idle-to-port rule is unchanged; a human Thebes can still order it around.
+- **Merchant caravans:** merchants action 5 (`C`): 40 Silver, up to 3, a Trader unit owned by the merchants spawned at the shop. At the shop it loads from the warehouse for free, otherwise it runs the posts; its port sales return Silver and the margin counts toward their Deed. The Spartan can kill it (cargo drops to him, like any loaded Trader).
+- **Hero raids:** the Spartan hero standing within 5 m of a post takes its goods (sell them at the shop or to a Trader); emptying four or more is +1 Kleos.
+- **Textures:** `client/scripts/landmarks.gd` draws the dock (pier, boat, sail, crates, lantern) and the trade post (striped awning, counter, crates that show the stock) with runtime textures (planks, cloth, crate boards, stone).
+- **Calmer UI:** the Thebes bar keeps unit buttons only (shop row only at the shop, one-line hints only when something blocks you, the goal line fades after 12 s, key hints after 20 s); the Spartan objective box is five short lines that fade after 30 s and the shop prompts are one line each.
+
 ## Hills and ground height
 
 Playtest feedback: units and the hero seemed to walk inside mountains, and there was no elevation. The ground now has a height the sim knows about.
@@ -425,7 +436,7 @@ The Gods panel lists every Devotion source with its amount and the live follower
 All numbers are guesses (`GodConfig` in gods.h, `kBeastKinds` in objectives.h).
 
 - **Power 12, Send a Daimon** (Devotion 40, 10 s cooldown, key `=`, click to aim): a divine unit stands at the point and blesses the most wounded unit or hero within 10 m, Theban or Spartan, whichever the Gods put it beside: +25% of maximum health, every 3 s, 25 aura each. A blessing pays the Gods 2 Devotion. At 100 aura max, a Daimon under 25 walks to the nearest shrine, restores 14 aura/s within 4 m, then returns to its post at 90. Three can stand; sending a fourth moves the oldest. Javelins and blows kill it (120 hp); each loss costs 10 Devotion. The Gods bot sends one beside the side that is behind.
-- Wire: a Daimon is an objective row of kind 4: `[id, 4, x, y, hp%, aura, mode (0 posted, 1 blessing, 2 restoring)]`. Event `god_power` with `a=12`: `value` 3 = a blessing, 4 = a Daimon fell. The Gods `cd` array has a 12th entry: 10 while the power rests (bit 55 of the packed cooldowns).
+- Wire: a Daimon is an objective row of kind 5: `[id, 5, x, y, hp%, aura, mode (0 posted, 1 blessing, 2 restoring)]`. Event `god_power` with `a=12`: `value` 3 = a blessing, 4 = a Daimon fell. The Gods `cd` array has a 12th entry: 10 while the power rests (bit 55 of the packed cooldowns).
 - **Beast kinds**: boar, wolf (frail, fast, notices from afar), lion (tough, pays 1.6x), werewolf (fast, 1.3x hp, pays 2x). Assigned by spawn order (summoned ones by id). The kind rides in bit 1-2 of an objective row's aux1 (`aux1 >> 1 & 3`; bit 0 is still "chasing"). The client picks `calydonian_boar`, `wolf_pack_wolf`, `nemean_lion`, `lycaon_werewolf`.
 - **Textures**: `client/scripts/detail_tex.gd` gives every glb material a tiling procedural albedo (stone, fur, wood or cloth, chosen from the entity name) with triplanar mapping, applied once in `Models._template`. Shrines now draw the `altar_shrine` model (dimmed while sealed) in both the RTS and Spartan views, the port draws `athenian_harbor_dock_long`, beasts and Daimons draw models.
 - Live check: `client/tests/e2e_divine.gd` (server `--no-gods-bot`, one bridge).

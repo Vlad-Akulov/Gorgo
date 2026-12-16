@@ -532,6 +532,13 @@ func _trade_mark(key: String, color: Color, radius: float, height: float, pos: V
 
 const BEAST_MODELS := ["calydonian_boar", "wolf_pack_wolf", "nemean_lion", "lycaon_werewolf"]
 
+func _landmark(key: String, kind: String, pos: Vector2) -> void:
+	if not _trade_marks.has(key):
+		var n := Landmarks.make(kind)
+		add_child(n)
+		_trade_marks[key] = n
+	(_trade_marks[key] as Node3D).position = Vector3(pos.x, _gy(pos.x, pos.y), pos.y)
+
 func _update_trade_marks(w: Dictionary) -> void:
 	var shop = w.get("shop", null)
 	if shop is Dictionary and _town == null:
@@ -543,7 +550,7 @@ func _update_trade_marks(w: Dictionary) -> void:
 		var at := Vector2(float(o[2]), float(o[3]))
 		var key := "obj%d" % int(o[0])
 		match int(o[1]):
-			4:  # a Daimon: a pale dancer in a gold halo; the halo shrinks as its aura is spent
+			5:  # a Daimon: a pale dancer in a gold halo; the halo shrinks as its aura is spent
 				key = "div%d" % int(o[0])
 				_trade_mark(key, Color(1.0, 0.95, 0.6), 0.5, 2.2, at, "nereid_siren_dancer")
 				var d := _trade_marks[key] as Node3D
@@ -571,8 +578,11 @@ func _update_trade_marks(w: Dictionary) -> void:
 				(_trade_marks[key] as Node3D).visible = int(o[5]) == 0
 			3:
 				_trade_mark(key, Color(1.0, 0.95, 0.5) if int(o[5]) == 1 else Color(0.55, 0.55, 0.6), 1.0, 0.8, at)
+			4:  # a trade post: its crates show the stock (o[5])
+				_landmark(key, "post", at)
+				Landmarks.set_post_stock(_trade_marks[key], int(o[5]))
 	for o in w.get("objectives", []):
-		live["div%d" % int(o[0]) if int(o[1]) == 4 else "obj%d_%d" % [int(o[0]), (int(o[6]) >> 1) & 3]] = true
+		live["div%d" % int(o[0]) if int(o[1]) == 5 else "obj%d_%d" % [int(o[0]), (int(o[6]) >> 1) & 3]] = true
 		live["obj%d" % int(o[0])] = true
 	for k in _trade_marks.keys():  # Daimons and summoned beasts come and go
 		if (k.begins_with("div") or k.begins_with("obj")) and not live.has(k):
@@ -580,7 +590,7 @@ func _update_trade_marks(w: Dictionary) -> void:
 			_trade_marks.erase(k)
 	var port = w.get("port", null)
 	if port is Dictionary:  # the neutral port: a blue pillar Thebes traders walk to
-		_trade_mark("port", Color(0.3, 0.6, 1.0), 2.2, 4.0, Vector2(float(port.get("x", 0)), float(port.get("y", 0))), "athenian_harbor_dock_long")
+		_landmark("port", "dock", Vector2(float(port.get("x", 0)), float(port.get("y", 0))))
 	for r in w.get("shrines", []):
 		var skey := "shrine%d" % int(r[0])
 		_trade_mark(skey, Color(0.5, 1.0, 0.5) if int(r[4]) == 0 else Color(0.5, 0.5, 0.5), 0.9, 3.0, Vector2(float(r[1]), float(r[2])), "altar_shrine")

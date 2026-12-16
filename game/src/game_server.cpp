@@ -339,7 +339,7 @@ void GameServer::publish() {
         s.pack(out);
         upsert(id, kTypeObjective, buf, kNodeStateSize, b.pos, 0, Faction::None);
     }
-    for (const auto& [id, d] : sim_->divines()) {  // Daimons: kind 4, progress = hp percent, reserved[0] = aura, reserved[1] = mode (0 posted, 1 blessing, 2 restoring)
+    for (const auto& [id, d] : sim_->divines()) {  // Daimons: kind 5, progress = hp percent, reserved[0] = aura, reserved[1] = mode (0 posted, 1 blessing, 2 restoring)
         NodeState s;
         s.x_cm = to_cm(d.pos.x), s.y_cm = to_cm(d.pos.y);
         s.owner = kObjDivine;
@@ -366,6 +366,15 @@ void GameServer::publish() {
         s.reserved[0] = st.lit, s.reserved[1] = sim_->riddle_cooldown() > 0;
         s.pack(out);
         upsert(st.id, kTypeObjective, buf, kNodeStateSize, st.pos, 0, Faction::None);
+    }
+    for (const TradePost& tp : sim_->posts()) {
+        NodeState s;
+        s.x_cm = to_cm(tp.pos.x), s.y_cm = to_cm(tp.pos.y);
+        s.owner = kObjPost;
+        s.progress = uint8_t(std::clamp(tp.stock * 100 / std::max(1, config_.sim.trade.post_stock_cap), 0, 100));
+        s.reserved[0] = uint8_t(std::clamp(tp.stock, 0, 255));
+        s.pack(out);
+        upsert(tp.id, kTypeObjective, buf, kNodeStateSize, tp.pos, 0, Faction::None);
     }
     if (sim_->port().exists()) {
         NodeState s;

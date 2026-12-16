@@ -23,6 +23,8 @@ var armed := 0  # id of a targeted power waiting for a click, else 0
 var devotion_label: Label
 var curse_label: Label
 var hint_label: Label
+var _src_button: Button
+var _age := 0.0
 var sources_label: Label
 const FOLLOWER_RATE := 0.03  # Devotion per second per living Theban unit (GodConfig.per_follower_per_s)
 var buttons := {}
@@ -59,6 +61,14 @@ func _ready() -> void:
 	sources_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sources_label.custom_minimum_size = Vector2(320, 0)
 	col.add_child(sources_label)
+	sources_label.visible = false  # the long list hides behind V (it was a wall of text)
+	var src_btn := Button.new()
+	src_btn.text = "V  Where Devotion comes from"
+	src_btn.toggle_mode = true
+	src_btn.toggled.connect(func(on: bool) -> void: sources_label.visible = on)
+	col.add_child(src_btn)
+	_src_button = src_btn
+	hint_label.visible = true
 
 func _label(t: String, size: int, c: Color) -> Label:
 	var l := Label.new()
@@ -70,6 +80,8 @@ func _label(t: String, size: int, c: Color) -> Label:
 func _process(dt: float) -> void:
 	if view == null:
 		return
+	_age += dt
+	hint_label.visible = _age < 20.0  # the one-line goal fades
 	var me: Dictionary = view.me()
 	var followers := followers_now()
 	sources_label.text = "DEVOTION comes from:\n- Thebes' followers: +%.2f/s each (%d alive now: +%.2f/s)\n- Every unit raised +2, every unit lost -4\n- Half of what the Spartan earns at shrines, beasts, the relic, the riddle, the Minotaur\n- The Spartan dying: +15\n- A quarter of every shop sale" % [FOLLOWER_RATE, followers, followers * FOLLOWER_RATE]
@@ -124,6 +136,9 @@ func consume_click(screen: Vector2) -> bool:
 	return true
 
 func key(code: int) -> bool:
+	if code == KEY_V:
+		_src_button.button_pressed = not _src_button.button_pressed
+		return true
 	var id := 0
 	if code >= KEY_1 and code <= KEY_9:
 		id = code - KEY_0

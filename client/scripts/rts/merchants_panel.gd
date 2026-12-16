@@ -8,6 +8,7 @@ const MIN_PCT := 50
 const MAX_PCT := 200
 const SHIP_COST := 80
 const GUARD_COST := 70
+const CARAVAN_COST := 40
 
 var view
 var silver_label: Label
@@ -18,6 +19,9 @@ var price_labels := []
 var withhold_buttons := {}  # bit -> Button
 var ship_button: Button
 var guard_button: Button
+var caravan_button: Button
+var _age_label: Label
+var _age := 0.0
 
 func _ready() -> void:
 	layer = 11
@@ -50,9 +54,14 @@ func _ready() -> void:
 		row.add_child(plus)
 		row.add_child(lab)
 		col.add_child(row)
-	col.add_child(_label("Withhold (a boycott costs you sales):", UiKit.FONT_SMALL, UiKit.MUTED))
+	var boycott := Button.new()
+	boycott.text = "Boycott a good  (costs you sales)"
+	boycott.toggle_mode = true
+	col.add_child(boycott)
 	var wrow := HFlowContainer.new()
 	wrow.custom_minimum_size = Vector2(310, 0)
+	wrow.visible = false
+	boycott.toggled.connect(func(on: bool) -> void: wrow.visible = on)
 	col.add_child(wrow)
 	for bit in [3, 4, 5, 0, 1, 2]:
 		var b := Button.new()
@@ -63,15 +72,19 @@ func _ready() -> void:
 	ship_button = Button.new()
 	ship_button.pressed.connect(_ship)
 	col.add_child(ship_button)
+	caravan_button = Button.new()
+	caravan_button.pressed.connect(_caravan)
+	col.add_child(caravan_button)
 	guard_button = Button.new()
 	guard_button.pressed.connect(_guard)
 	col.add_child(guard_button)
 	status_label = _label("", 14, Color(1, 0.85, 0.6))
 	col.add_child(status_label)
-	hint_label = _label("Buy the Spartan's goods at the shop, resell them to Traders. Every 20 Silver of profit is a Kleos.", UiKit.FONT_SMALL, UiKit.MUTED)
+	hint_label = _label("Every 20 Silver of profit is a Kleos.", UiKit.FONT_SMALL, UiKit.MUTED)
 	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint_label.custom_minimum_size = Vector2(310, 0)
 	col.add_child(hint_label)
+	_age_label = hint_label
 
 func _label(t: String, size: int, c: Color) -> Label:
 	var l := Label.new()
@@ -86,9 +99,11 @@ func _weapon_name(slot: int) -> String:
 		return WeaponNames.weapon_name(int(offers[slot]))
 	return "Weapon %d" % (slot + 1)
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
 	if view == null:
 		return
+	_age += dt
+	_age_label.visible = _age < 20.0
 	var me: Dictionary = view.me()
 	var silver := int(me.get("silver", 0))
 	silver_label.text = "Silver  %d" % silver
@@ -108,6 +123,12 @@ func _process(_dt: float) -> void:
 	var guards := int(me.get("guards", 0))
 	ship_button.text = "S  Send a ship (%d Silver, pays back 120)  %d/2 at sea" % [SHIP_COST, ships]
 	ship_button.disabled = ships >= 2 or silver < SHIP_COST
+	var caravans := 0
+	for u in view._world.get("units", []) if view._world is Dictionary else []:
+		if int(u[8]) == int(view.net.me_player) and int(u[5]) == 7:
+			caravans += 1
+	caravan_button.text = "C  Raise a caravan (%d Silver)  %d/3 on the road" % [CARAVAN_COST, caravans]
+	caravan_button.disabled = caravans >= 3 or silver < CARAVAN_COST
 	guard_button.text = "G  Hire a guard (%d Silver)  %d/3" % [GUARD_COST, guards]
 	guard_button.disabled = guards >= 3 or silver < GUARD_COST
 	var parts := []
@@ -129,6 +150,9 @@ func _toggle(bit: int) -> void:
 func _ship() -> void:
 	_send(3, 0, 0)
 
+func _caravan() -> void:
+	_send(5, 0, 0)
+
 func _guard() -> void:
 	_send(4, 0, 0)
 
@@ -143,6 +167,9 @@ func consume_click(_screen: Vector2) -> bool:
 func key(code: int) -> bool:
 	if code == KEY_S:
 		_ship()
+		return true
+	if code == KEY_C:
+		_caravan()
 		return true
 	if code == KEY_G:
 		_guard()
