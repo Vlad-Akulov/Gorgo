@@ -21,7 +21,7 @@ func _ready() -> void:
 	add_child(UiKit.hint_line(Net.FACTION_SPECTATOR))
 	var col := VBoxContainer.new()
 	panel.add_child(col)
-	for jump in [["1", "Spartan hero", 1], ["2", "Thebes base", 2], ["3", "The Exchange", 3], ["4", "The dock", 4], ["F", "Follow the hero", 5]]:
+	for jump in [["1", "Spartan hero", 1], ["2", "Thebes base", 2], ["3", "The Exchange", 3], ["4", "The dock", 4], ["F", "Follow the hero", 5], ["M", "Whole map", 6]]:
 		var b := Button.new()
 		b.text = "%s  %s" % [jump[0], jump[1]]
 		b.custom_minimum_size = Vector2(220, 30)
@@ -29,6 +29,7 @@ func _ready() -> void:
 		col.add_child(b)
 	_label = UiKit.label("", UiKit.FONT_SMALL, UiKit.MUTED)
 	col.add_child(_label)
+	_go.call_deferred(6)  # open on the whole map: it is big
 	_hint = UiKit.label("Watching the bots play: no fog, nothing to command.", UiKit.FONT_SMALL, UiKit.MUTED)
 	col.add_child(_hint)
 
@@ -40,6 +41,9 @@ func _hero_pos() -> Variant:
 
 func _go(which: int) -> void:
 	match which:
+		6:  # the whole map: pulled right back
+			view.focus_on(view.map_size * 0.5)
+			view.zoom = maxf(view.map_size.x, view.map_size.y) * 1.05
 		1:
 			var h = _hero_pos()
 			if h != null:
@@ -84,5 +88,8 @@ func key(code: int) -> bool:
 		return true
 	if code == KEY_F:
 		_go(5)
+		return true
+	if code == KEY_M:
+		_go(6)
 		return true
 	return false

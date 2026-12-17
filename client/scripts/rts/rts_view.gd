@@ -99,7 +99,7 @@ func setup(p_map_name: String = "") -> void:
 
 	cam = Camera3D.new()
 	cam.fov = 45
-	cam.far = 600
+	cam.far = 1800
 	cam.current = true
 	add_child(cam)
 
@@ -1264,9 +1264,9 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if ev is InputEventMouseButton:
 		var mb: InputEventMouseButton = ev
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
-			zoom = clampf(zoom * 0.9, 14.0, 140.0)
+			zoom = clampf(zoom * 0.9, 14.0, 640.0)
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
-			zoom = clampf(zoom * 1.1, 18.0, 140.0)
+			zoom = clampf(zoom * 1.1, 18.0, 640.0)
 		elif mb.button_index == MOUSE_BUTTON_LEFT and build_mode:
 			if mb.pressed:
 				_update_build_ghost()
