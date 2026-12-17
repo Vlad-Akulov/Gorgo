@@ -12,7 +12,7 @@ const N := 1
 const E := 2
 const S := 4
 const W := 8
-const ACTS := {KEY_1: 1, KEY_2: 2, KEY_3: 3}
+const ACTS := {KEY_1: 1, KEY_2: 2, KEY_3: 3, KEY_5: 5}
 const NAMES := {1: "Spike", 2: "Snare", 3: "Alarm"}
 const COST := {1: 20, 2: 25, 3: 15, 4: 40}
 
@@ -82,7 +82,7 @@ func _draw() -> void:
 	var match_d: Dictionary = Net.world.get("match", {})
 	var f := ThemeDB.fallback_font
 	draw_string(f, Vector2(16, 28), "DAEDALUS, THE MAZE KEEPER   Cunning %d   Kleos %d / %d" % [int(me.get("bronze", 0)), int(me.get("kleos", 0)), int(match_d.get("goal", 180))], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(0.95, 0.85, 0.5))
-	draw_string(f, Vector2(16, 52), "Arrows / click: pick a cell.  1 Spike (20)  2 Snare (25)  3 Alarm (15)  4 Wake the Minotaur (40).  H: help", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.8, 0.8, 0.8))
+	draw_string(f, Vector2(16, 52), "Arrows / click: pick a cell.  1 Spike (20)  2 Snare (25)  3 Alarm (15)  5 Lure (30)  4 Wake the Minotaur (40).  H: help", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.8, 0.8, 0.8))
 	if _result != "" and Time.get_ticks_msec() / 1000.0 - _result_t < 3.0:
 		draw_string(f, Vector2(size.x - 560, 28), _result, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 0.9, 0.4))
 	if _size == 0:
@@ -108,6 +108,9 @@ func _draw() -> void:
 		if kind == 12:  # a trap of mine: reserved0 = 1 spike, 2 snare, 3 alarm
 			draw_rect(Rect2(p, Vector2(cs, cs)), Color(0.9, 0.3, 0.2, 0.8))
 			draw_string(f, p + Vector2(1, cs - 1), "SPA"[int(o[5]) - 1] if int(o[5]) >= 1 and int(o[5]) <= 3 else "?", HORIZONTAL_ALIGNMENT_LEFT, -1, int(cs), Color.WHITE)
+		elif kind == 7 and int(o[6]) == 1:  # my lure: looks like a Thread Shard to the Spartan
+			draw_circle(p + Vector2(cs, cs) / 2.0, cs * 0.45, Color(1.0, 0.45, 0.2))
+			draw_string(f, p + Vector2(1, cs - 1), "L", HORIZONTAL_ALIGNMENT_LEFT, -1, int(cs), Color.WHITE)
 		elif kind == 7 or kind == 8:
 			draw_circle(p + Vector2(cs, cs) / 2.0, cs * 0.45, Color(0.4, 0.8, 1.0))
 	for h in Net.world.get("heroes", []):
@@ -121,4 +124,4 @@ func _draw() -> void:
 		draw_rect(Rect2(60, 90, size.x - 120, 150), Color(0, 0, 0, 0.85))
 		draw_string(f, Vector2(80, 125), "Heroes (green) who enter the Labyrinth earn you Cunning and Kleos for every second inside.", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
 		draw_string(f, Vector2(80, 155), "A trap fires once when a hero comes within about 1.5 m: spike hurts, snare holds for 3 s, alarm makes them loud to the Minotaur.", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
-		draw_string(f, Vector2(80, 185), "Only 10 traps at a time, one per cell. Only you can see them. You win by reaching the Kleos goal ahead of the others.", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
+		draw_string(f, Vector2(80, 185), "A Lure (5) is a fake Thread Shard everyone sees: whoever takes it is speared, snared and made loud at once, and you earn 4 Kleos. Only 10 traps at a time, one per cell. Only you can see them. You win by reaching the Kleos goal ahead of the others.", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
