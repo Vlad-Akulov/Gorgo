@@ -24,14 +24,26 @@ void fail(const char* file, int line, const std::string& what) {
 
 }  // namespace gorgo::test
 
-// Usage: gorgo_net_tests [substring]   runs tests whose name contains substring.
+// Usage: gorgo_net_tests [substring | --shard=I/N]   runs tests whose name contains substring, or every Nth test (I in 0..N-1) so
+// ctest can run the shards in parallel.
 int main(int argc, char** argv) {
     using namespace gorgo::test;
     std::setvbuf(stdout, nullptr, _IONBF, 0);  // keep output if a sanitizer aborts
     const char* filter = argc > 1 ? argv[1] : nullptr;
+    int shard = 0, shards = 1;
+    if (filter && std::strncmp(filter, "--shard=", 8) == 0) {
+        if (std::sscanf(filter + 8, "%d/%d", &shard, &shards) != 2 || shards < 1 || shard < 0 || shard >= shards) {
+            std::fprintf(stderr, "usage: --shard=I/N with 0 <= I < N\n");
+            return 2;
+        }
+        filter = nullptr;
+    }
+    int index = -1;
     int passed = 0, failed = 0;
     for (const Case& c : registry()) {
+        ++index;
         if (filter && !std::strstr(c.name, filter)) continue;
+        if (index % shards != shard) continue;
         const auto start = std::chrono::steady_clock::now();
         try {
             c.fn();
