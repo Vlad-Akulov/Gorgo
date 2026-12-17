@@ -537,7 +537,7 @@ void Sim::tick_hero(Hero& h, float dt) {
 // sees it as a hero). Sabotage: hold Use within reach of a Theban building for heist_s to wreck part of it.
 void Sim::veil(Hero& h) {
     h.veil_left = config_.infil.veil_s;
-    h.veil_cd = config_.infil.veil_cooldown_s;
+    h.veil_cd = config_.infil.veil_cooldown_s * (players_[h.owner].descended ? 0.5f : 1.0f);
     Decoy d;
     d.id = new_id();
     d.owner = h.owner;

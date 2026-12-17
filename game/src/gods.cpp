@@ -187,7 +187,7 @@ int Sim::hero_speed_pct(const Hero& h) const {
 CommandResult Sim::god_command(uint8_t player_index, const Command& c) {
     Player& p = players_[player_index];
     if (p.faction != Faction::Gods) return CommandResult::NotAllowed;
-    if (c.building >= uint32_t(DealId::AthenasAegis) && c.building <= uint32_t(DealId::PoseidonsTide)) return deal_offer(p, c.building);
+    if (c.building >= uint32_t(DealId::AthenasAegis) && c.building <= uint32_t(DealId::OdysseusDescent)) return deal_offer(p, c.building);
     if (c.building == kDaimonMove || c.building == kDaimonHeal) {  // free orders to a standing Daimon
         if (c.units.size() != 1) return CommandResult::Invalid;
         auto it = divines_.find(c.units[0]);
@@ -333,10 +333,10 @@ int Sim::deal_progress(const Deal& d) const {
 }
 
 // The seat a deal goes to: the Spartan hero seat (not the infiltrator), the Thebes player, or the merchants.
-static int deal_target(const Sim& sim, Faction f) {
+static int deal_target(const Sim& sim, Faction f, uint8_t role) {
     for (uint8_t i = 0; i < 8; ++i) {
         const Player* p = sim.player(i);
-        if (p && p->faction == f && p->role == 0) return i;
+        if (p && p->faction == f && p->role == role) return i;
     }
     return -1;
 }
@@ -346,7 +346,8 @@ CommandResult Sim::deal_offer(Player& gods, uint32_t id) {
     for (const DealInfo& d : kDeals)
         if (uint32_t(d.id) == id) info = &d;
     if (!info) return CommandResult::Invalid;
-    const int target = deal_target(*this, info->target);
+    const int target = deal_target(*this, info->target, info->role);
+    if ((id == uint32_t(DealId::MinosDescent) || id == uint32_t(DealId::OdysseusDescent)) && portals_.empty()) return CommandResult::Invalid;  // no Labyrinth to drop into
     if (target < 0) return CommandResult::Invalid;
     for (const Deal& d : deals_)
         if (d.target == target) return CommandResult::Invalid;  // one deal at a time per seat
@@ -377,6 +378,16 @@ void Sim::apply_deal_boon(const Deal& d) {
                 if (u.owner == d.target && u.hp > 0) u.hp = stats_of(u.kind).hp + unit_hp_bonus(u.owner, u.kind);
             break;
         case DealId::PoseidonsTide: p.bronze += g.poseidon_silver; break;
+        case DealId::MinosDescent:
+        case DealId::OdysseusDescent:  // dropped into the Labyrinth at its entrance, healed, and stronger for good
+            p.descended = true;
+            if (Hero* h = hero_of(d.target); h && h->alive && !portals_.empty()) {
+                h->pos = portals_.front().inside;
+                h->vel = {};
+                h->dash_left = 0;
+                h->hp = hero_max_hp(d.target);
+            }
+            break;
     }
 }
 
