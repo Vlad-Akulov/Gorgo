@@ -486,8 +486,19 @@ public:
     bool has_gods() const;
     double devotion() const;
     float god_cooldown(Power p) const { return god_cd_[size_t(p)]; }
+    struct Deal {
+        uint32_t row = 0;       // replication id
+        DealId id = DealId::AthenasAegis;
+        uint8_t target = 0;     // player index
+        bool active = false;    // accepted: the vow is running
+        float left = 0;         // offer or vow time left
+        int kleos_at = 0;       // the seat's Kleos when it accepted
+    };
+    const std::vector<Deal>& deals() const { return deals_; }
+    int deal_progress(const Deal& d) const;  // Kleos earned toward the vow
     float lame_left() const { return lame_left_; }
     float harvest_left() const { return harvest_left_; }
+    void add_devotion_for_tests(double amount) { add_devotion(amount); }
     float market_left() const { return market_left_; }
     float stillness_left() const { return stillness_left_; }
     float rouse_left() const { return rouse_left_; }
@@ -512,6 +523,12 @@ private:
     Hero* hero_of(uint8_t player);
     void spawn_hero(Player& p);
     void tick_hero(Hero& h, float dt);
+    CommandResult deal_offer(Player& gods, uint32_t id);
+    CommandResult deal_reply(uint8_t player, bool accept);
+    void tick_deals(float dt);
+    void apply_deal_boon(const Deal& d);
+    void apply_deal_wrath(const Deal& d);
+    void end_deal(size_t index);
     void tick_infiltrator(Hero& h, float dt);
     void veil(Hero& h);
     void fire_javelin(Hero& h);
@@ -549,6 +566,8 @@ private:
     void summon_beast(Vec2 at);
     int hero_speed_pct(const Hero& h) const;
     float god_cd_[16] = {};
+    std::vector<Deal> deals_;
+    float deal_cd_ = 0;
     float lame_left_ = 0, harvest_left_ = 0, market_left_ = 0, stillness_left_ = 0, rouse_left_ = 0;
     struct Smite { Vec2 pos; float left = 0; };
     std::vector<Smite> smites_;

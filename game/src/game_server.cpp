@@ -420,6 +420,18 @@ void GameServer::publish() {
         s.pack(out);
         upsert(bc.id, kTypeObjective, buf, kNodeStateSize, bc.pos, 0, Faction::None);
     }
+    for (const Sim::Deal& d : sim_->deals()) {  // Gods deals: kind 9, x = target player, y = deal id (see schema.h)
+        NodeState s;
+        const Vec2 at{float(d.target), float(int(d.id))};
+        s.x_cm = to_cm(at.x), s.y_cm = to_cm(at.y);
+        s.owner = kObjDeal;
+        const float total = d.active ? config_.sim.gods.deal_vow_s : config_.sim.gods.deal_offer_s;
+        s.progress = uint8_t(std::clamp(int(d.left / std::max(1.0f, total) * 100.0f), 0, 100));
+        s.reserved[0] = d.active;
+        s.reserved[1] = uint8_t(std::clamp(sim_->deal_progress(d), 0, 255));
+        s.pack(out);
+        upsert(d.row, kTypeObjective, buf, kNodeStateSize, at, 0, Faction::None);
+    }
     if (sim_->port().exists()) {
         NodeState s;
         s.x_cm = to_cm(sim_->port().pos.x), s.y_cm = to_cm(sim_->port().pos.y);

@@ -119,6 +119,7 @@ func setup(p_map_name: String = "") -> void:
 
 	help_overlay = HelpOverlay.make(seat_faction if gods_panel != null else Net.FACTION_THEBES)
 	add_child(help_overlay)
+	add_child(DealPopup.new())  # the Gods' deals: Y accepts, N refuses
 	if gods_panel != null:
 		hud.bottom_panel.visible = false
 	var _oa: Dictionary = Net.get_meta("args") if Net.has_meta("args") else {}

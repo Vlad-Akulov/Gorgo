@@ -412,6 +412,7 @@ func _build_hud() -> void:
 	root.add_child(hints)
 	_help = HelpOverlay.make(Net.FACTION_ODYSSEUS if Net.me_faction == Net.FACTION_ODYSSEUS else Net.FACTION_SPARTA)
 	add_child(_help)
+	add_child(DealPopup.new())  # the Gods' deals: Y accepts, N refuses
 	if not _args.has("nointro"):
 		_intro = IntroBanner.make("You are the Spartan. Win by earning Kleos.", [
 			"Run to a Theban mine (follow the gold arrow) and stand beside it for 4 s: strips it, +3 Kleos.",
