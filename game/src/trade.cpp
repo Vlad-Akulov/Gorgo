@@ -51,7 +51,8 @@ bool Sim::unit_unlocked(uint8_t player, UnitKind kind) const {
 }
 
 int Sim::hero_max_hp(uint8_t player) const {
-    const int hp = kHeroBaseHp + config_.trade.hero_hp_per_level * upgrade_level(player, Item::HeroHp);
+    int hp = kHeroBaseHp + config_.trade.hero_hp_per_level * upgrade_level(player, Item::HeroHp);
+    if (player < players_.size() && players_[player].descended) hp = hp * (100 + config_.gods.descent_hp_pct) / 100;
     return player < players_.size() && players_[player].role == 1 ? std::max(1, hp * config_.infil.hp_pct / 100) : hp;
 }
 int Sim::javelin_damage(uint8_t player) const { return kJavelinBaseDamage + config_.trade.javelin_damage_per_level * upgrade_level(player, Item::JavelinDamage); }
