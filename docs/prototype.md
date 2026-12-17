@@ -523,6 +523,9 @@ Seat 8 (`--faction daedalus`, menu "Daedalus"). He is a tower-defense seat insid
 - **Not built**: moving walls. Clients regenerate the maze from its seed, so edits need a new sync message. Godot view is `client/scripts/daedalus/daedalus_view.gd`, not yet run under Godot.
 - Gotcha: a server with nobody connected restarts the match after 15 s, so long tests step `sim.tick()` directly.
 
+### Daedalus' lure
+
+Action 5 (30 Cunning, key 5) lays a **Lure**: a fake Thread Shard. It is published as an ordinary vault row (kind 7) to every client, so the Spartan's goal pillar and marker point at it, and only Daedalus' view tells it apart (`reserved[1] = 1`). A hero that reaches it takes spike damage, a snare and an alarm at once, and Daedalus earns 4 Kleos. It counts toward the ten-trap limit. This makes his loop about reading where the runner is heading and baiting him there, not only guarding corridors.
 ### Descent deals (the Gods)
 
 Two more deals for the solo heroes (ids 106 Minos' Descent for the Spartan, 107 Odysseus' Descent for the infiltrator; same cost, vow and wrath as the others). Accepting drops the hero at the Labyrinth's entrance, heals it, and sets `Player::descended`: +30% maximum health for the rest of the match (`GodConfig::descent_hp_pct`), and the infiltrator's Veil rests in half the time. Offering needs a Labyrinth in the match. The Gods bot does not offer these yet.

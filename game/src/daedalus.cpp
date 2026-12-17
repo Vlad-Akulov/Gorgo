@@ -15,7 +15,8 @@ bool Sim::has_daedalus() const {
 
 // Commands ride the Trade command type (the merchants' seat uses it too; the seat decides): `building` = the action,
 // `target` = the maze cell (x, y). Actions: 1 spike (damage), 2 snare (holds him), 3 alarm (loud to the Minotaur),
-// 4 roar (the Minotaur a level stronger; the cell is ignored).
+// 4 roar (the Minotaur a level stronger; the cell is ignored), 5 lure: a fake Thread Shard that looks like a real one to
+// everyone; whoever takes it is speared, snared and made loud at once, and Kleos is his.
 CommandResult Sim::daedalus_command(uint8_t player_index, const Command& c) {
     Player& p = players_[player_index];
     if (p.faction != Faction::Daedalus) return CommandResult::NotAllowed;
@@ -29,7 +30,7 @@ CommandResult Sim::daedalus_command(uint8_t player_index, const Command& c) {
         if (!boss_.alive) boss_.respawn = 0;
         return CommandResult::Ok;
     }
-    if (action < 1 || action > 3 || !std::isfinite(c.target.x) || !std::isfinite(c.target.y)) return CommandResult::Invalid;
+    if (action < 1 || action > 5 || !std::isfinite(c.target.x) || !std::isfinite(c.target.y)) return CommandResult::Invalid;
     const int cx = int(std::lround(c.target.x)), cy = int(std::lround(c.target.y));
     if (cx < 0 || cy < 0 || cx > 40 || cy > 40) return CommandResult::Invalid;
     const Vec2 local{4.0f * float(cx) + 2.5f, 4.0f * float(cy) + 2.5f};
@@ -38,13 +39,13 @@ CommandResult Sim::daedalus_command(uint8_t player_index, const Command& c) {
     if (int(traps_.size()) >= d.trap_max) return CommandResult::Invalid;
     for (const Trap& t : traps_)
         if (distance(t.pos, at) < 1.0f) return CommandResult::Invalid;  // one to a cell
-    const int cost = action == 1 ? d.spike_cost : (action == 2 ? d.snare_cost : d.alarm_cost);
+    const int cost = action == 1 ? d.spike_cost : (action == 2 ? d.snare_cost : (action == 3 ? d.alarm_cost : d.lure_cost));
     if (p.bronze < cost) return CommandResult::CannotAfford;
     p.bronze -= cost;
     Trap t;
     t.id = new_id();
     t.pos = at;
-    t.kind = uint8_t(action);
+    t.kind = uint8_t(action == 5 ? 4 : action);  // action 5 = the lure, stored as kind 4
     traps_.push_back(t);
     return CommandResult::Ok;
 }
@@ -60,6 +61,14 @@ void Sim::tick_daedalus(float dt) {
             const Trap& t = traps_[i];
             if (distance(t.pos, h.pos) > d.trap_reach_m) {
                 ++i;
+                continue;
+            }
+            if (t.kind == 4) {
+                damage_hero(h, d.spike_damage, 0, false);
+                h.snare_left = d.snare_s;
+                h.alarm_left = d.alarm_s;
+                add_kleos(Faction::Daedalus, d.lure_kleos);
+                traps_.erase(traps_.begin() + std::ptrdiff_t(i));
                 continue;
             }
             if (t.kind == 1) damage_hero(h, d.spike_damage, 0, false);
