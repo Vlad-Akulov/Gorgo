@@ -10,6 +10,7 @@ const VEIL_TIME := 5.0
 const SABOTAGE_REACH := 3.5
 const STEAL_REACH := 3.0
 const PRAY_REACH := 6.0
+const SHOP_REACH := 7.5
 const BUILDING_COL := Color(1.0, 0.45, 0.3)
 const SHRINE_COL := Color(0.6, 0.85, 1.0)
 const GOLD := Color(1.0, 0.85, 0.3)
@@ -34,7 +35,7 @@ func _ready() -> void:
 	add_child(panel)
 	_objective = Label.new()
 	_objective.add_theme_font_size_override("font_size", 14)
-	_objective.text = "Hold F at a Theban building: sabotage (3 s)\nHold F at a loaded Trader: steal goods (2 s)\nHold F at a shrine: pray (2.5 s)\nLeft click: knife a beast\nQ: Veil (hide, leave a ghost)\nThree Theban units near you pin you down\nEsc: help"
+	_objective.text = "Hold F at a Theban building: sabotage (3 s)\nHold F at a loaded Trader: steal goods (2 s)\nHold F at the shop counter: rob the till (2 s)\nHold F at a shrine: pray (2.5 s)\nLeft click: knife a beast\nQ: Veil (hide, leave a ghost)\nThree Theban units near you pin you down\nEsc: help"
 	panel.add_child(_objective)
 	_abilities = _hud_label(Vector2(24, 560), 17, Color(0.95, 0.95, 1.0))
 	_weapon = _hud_label(Vector2(24, 596), 18, Color(0.85, 1.0, 0.85))
@@ -115,15 +116,25 @@ func _process(dt: float) -> void:
 		if d < near_s:
 			near_s = d
 			near_s_pos = Vector2(float(r[1]), float(r[2]))
+	var shop = w.get("shop", null)
+	var near_shop := 1e9
+	var shop_pos := Vector2.ZERO
+	if shop is Dictionary and int(shop.get("open", 0)) != 0 and int(shop.get("till", 0)) > 0:
+		shop_pos = Vector2(float(shop.get("x", 0)), float(shop.get("y", 0)))
+		near_shop = hp.distance_to(shop_pos)
 	if near_b <= SABOTAGE_REACH:
 		prompt = "Hold F: sabotage this building"
 	elif near_t <= STEAL_REACH:
 		prompt = "Hold F: steal the Trader's goods"
+	elif near_shop <= SHOP_REACH:
+		prompt = "Hold F: rob the till (the Merchants' guards will come)"
 	elif near_s <= PRAY_REACH:
 		prompt = "Hold F: pray at the shrine"
 	_prompt.text = prompt
 	if near_b < 1e8 and near_b > SABOTAGE_REACH:
 		_marks.append([Vector3(near_b_pos.x, 3.0, near_b_pos.y), BUILDING_COL, "SABOTAGE  %dm" % int(near_b)])
+	if near_shop < 1e8 and near_shop > SHOP_REACH:
+		_marks.append([Vector3(shop_pos.x, 3.0, shop_pos.y), GOLD, "THE TILL  %dm" % int(near_shop)])
 	if near_s < 1e8 and near_s > PRAY_REACH:
 		_marks.append([Vector3(near_s_pos.x, 2.5, near_s_pos.y), SHRINE_COL, "SHRINE  %dm" % int(near_s)])
 	queue_redraw()

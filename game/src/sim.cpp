@@ -84,6 +84,7 @@ const UnitStats kStats[] = {
     {30, 7.5f, 0.4f, 11, 1.6f, 15.0f, 40, 2.5f, 2},    // slinger: fragile, hits from 15 m (needs a clear line)
     {80, 5.0f, 0.5f, 0, 1.0f, 0.5f, 70, 4.0f, 3},      // drummer: no attack, its beat speeds and strengthens the units near it
     {60, 5.5f, 0.45f, 0, 1.0f, 0.5f, 25, 3.0f, 2},     // trader: buys goods from the Spartan and carries them to the port
+    {600, 9.0f, 0.6f, 35, 0.8f, 0.8f, 70, 3.0f, 3},    // guard: the Merchants' hired blade. Tough and hits hard, quick but slower than a hero (12 m/s)
 };
 
 float yaw_to_radians(uint16_t yaw) { return float(yaw) * (2.0f * kPi / 65536.0f); }
@@ -290,7 +291,8 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
     if (c.type == Command::Type::Power && (c.building == kDealAccept || c.building == kDealRefuse)) return deal_reply(player_index, c.building == kDealAccept);
     if (c.type == Command::Type::Power) return god_command(player_index, c);
     if (c.type == Command::Type::Trade) return p.faction == Faction::Daedalus ? daedalus_command(player_index, c) : merchant_command(player_index, c);
-    if (p.faction != Faction::Thebes) return CommandResult::NotAllowed;
+    const bool orders_only = c.type == Command::Type::Move || c.type == Command::Type::AttackMove || c.type == Command::Type::Stop;
+    if (p.faction != Faction::Thebes && !(p.faction == Faction::Merchants && orders_only)) return CommandResult::NotAllowed;  // the Merchants steer their guards, nothing else
 
     if (c.type == Command::Type::Sow) {
         auto it = buildings_.find(c.building);
@@ -563,7 +565,7 @@ void Sim::tick_infiltrator(Hero& h, float dt) {
             if (be.hp > 0 && distance(be.pos, h.pos) <= nearest) nearest = distance(be.pos, h.pos), prey = &be;
         if (prey) hit_beast(prey->id, c.knife_damage * ((!prey->chasing || h.veil_left > 0) ? c.sneak_mult : 1), h.owner);
     }
-    // Use, in order: sabotage a Theban building, steal from a loaded Trader, pray at a ready shrine.
+    // Use, in order: sabotage a Theban building, steal from a loaded Trader, rob the shop's till, pray at a ready shrine.
     Building* target = nullptr;
     float best = c.heist_reach_m;
     const bool use = (b & kBtnUse) && !in_maze(h.pos);
@@ -575,15 +577,17 @@ void Sim::tick_infiltrator(Hero& h, float dt) {
         }
     Unit* mark = nullptr;
     Shrine* altar = nullptr;
+    bool till = false;
     if (use && !target) {
         float tb = c.steal_reach_m;
         for (auto& [id, u] : units_)
             if (u.kind == UnitKind::Trader && u.hp > 0 && u.cargo > 0 && distance(u.pos, h.pos) <= tb) tb = distance(u.pos, h.pos), mark = &u;
-        if (!mark)
+        if (!mark && shop_.exists() && shop_.closed <= 0 && shop_.till > 0 && distance(shop_.pos, h.pos) <= config_.trade.shop_reach) till = true;
+        if (!mark && !till)
             for (auto& [id, sh] : shrines_)
                 if (sh.cooldown <= 0 && distance(sh.pos, h.pos) <= config_.trade.shrine_radius) altar = &sh;
     }
-    if (!target && !mark && !altar) {
+    if (!target && !mark && !till && !altar) {
         h.heist = 0;
         h.deed = 0;
         return;
@@ -608,6 +612,9 @@ void Sim::tick_infiltrator(Hero& h, float dt) {
         mark->cargo = 0;
         add_kleos(Faction::Sparta, c.steal_kleos);
         emit({Event::Type::ObjectiveDone, mark->id, h.owner, mark->pos, {}, 0});
+    } else if (till && h.deed >= c.steal_s) {  // the Merchants' counter in the middle: rob the till, the same take as the Spartan's Loot
+        h.deed = 0;
+        loot_shop(h.owner);
     } else if (altar && h.deed >= c.worship_s) {
         h.deed = 0;
         altar->cooldown = config_.trade.shrine_cooldown_s;
@@ -974,7 +981,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                     return;
                 }
             }
-            follow_path(u, s.speed * beat_speed * unit_speed_mult(u.owner) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f) * (u.chill > 0 ? 0.5f : 1.0f), dt);
+            follow_path(u, s.speed * beat_speed * (u.kind == UnitKind::Guard ? 1.0f : unit_speed_mult(u.owner)) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f) * (u.chill > 0 ? 0.5f : 1.0f), dt);
             // Progress is judged on net displacement over short windows: a unit shoving into a crowd moves
             // every tick and is pushed back every tick, so per-tick movement would look like progress.
             u.stall_clock += dt;

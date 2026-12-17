@@ -36,6 +36,9 @@ void Sim::merchant_sale(int paid) {
 void Sim::tick_merchants(float dt) {
     if (!has_merchants()) return;
     const MerchantConfig& m = config_.merchants;
+    int guards = 0;  // the counter that blunts a loot is the number of guards still standing
+    for (const auto& [uid, gu] : units_) guards += gu.kind == UnitKind::Guard && gu.hp > 0;
+    merchant_.guards = guards;
     for (size_t i = 0; i < merchant_.ships.size();) {
         merchant_.ships[i] -= dt;
         if (merchant_.ships[i] > 0) {
@@ -116,9 +119,10 @@ CommandResult Sim::merchant_command(uint8_t player_index, const Command& c) {
             return CommandResult::Ok;
         }
         case MerchantAction::Guard:
-            if (merchant_.guards >= m.max_guards) return CommandResult::Invalid;
+            if (merchant_.guards >= m.max_guards || !shop_.exists()) return CommandResult::Invalid;
             if (p.bronze < m.guard_cost) return CommandResult::CannotAfford;
             p.bronze -= m.guard_cost;
+            spawn_unit_for_tests(player_index, UnitKind::Guard, shop_.pos + Vec2{-3.0f, 0});  // a real unit: the Merchants steer it like Thebes steer theirs
             ++merchant_.guards;
             return CommandResult::Ok;
     }

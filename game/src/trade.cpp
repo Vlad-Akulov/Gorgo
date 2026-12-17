@@ -193,6 +193,26 @@ void Sim::tick_trade(float dt) {
     }
 }
 
+// The shop's till, taken by whoever is standing at it (the caller checks reach): the Spartan's Loot and the infiltrator's heist.
+CommandResult Sim::loot_shop(uint8_t player_index) {
+    const TradeConfig& t = config_.trade;
+    Player& p = players_[player_index];
+    if (!shop_.exists()) return CommandResult::Invalid;
+    if (season() < t.loot_season) return CommandResult::Locked;
+    if (shop_.closed > 0 || shop_.till <= 0) return CommandResult::ShopClosed;
+    const int guarded = std::max(0, 100 - config_.merchants.guard_loot_cut_pct * merchant_.guards);
+    const int take = shop_.till * t.loot_percent / 100 * guarded / 100;
+    shop_.till -= take;
+    for (Player& mp : players_)
+        if (mp.faction == Faction::Merchants) mp.bronze = std::max(0.0, mp.bronze - take * config_.merchants.loot_loss_pct / 100.0);
+    shop_.closed = t.shop_closed_s;
+    ++shop_.loots;
+    p.drachma += take;
+    add_kleos(Faction::Sparta, t.loot_kleos);
+    emit({Event::Type::ShopLooted, shop_.id, player_index, shop_.pos, {}, take});
+    return CommandResult::Ok;
+}
+
 CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
     Player& p = players_[player_index];
     const TradeConfig& t = config_.trade;
@@ -213,18 +233,7 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
         if (p.faction != Faction::Sparta) return CommandResult::NotAllowed;
         if (season() < t.loot_season) return CommandResult::Locked;
         if (!present) return CommandResult::OutOfReach;
-        if (shop_.closed > 0 || shop_.till <= 0) return CommandResult::ShopClosed;
-        const int guarded = std::max(0, 100 - config_.merchants.guard_loot_cut_pct * merchant_.guards);
-        const int take = shop_.till * t.loot_percent / 100 * guarded / 100;
-        shop_.till -= take;
-        for (Player& mp : players_)
-            if (mp.faction == Faction::Merchants) mp.bronze = std::max(0.0, mp.bronze - take * config_.merchants.loot_loss_pct / 100.0);
-        shop_.closed = t.shop_closed_s;
-        ++shop_.loots;
-        p.drachma += take;
-        add_kleos(Faction::Sparta, t.loot_kleos);
-        emit({Event::Type::ShopLooted, shop_.id, player_index, shop_.pos, {}, take});
-        return CommandResult::Ok;
+        return loot_shop(player_index);
     }
 
     if (c.type == Command::Type::Sell) {  // {building = 0: the shop, else a Trader's unit id}

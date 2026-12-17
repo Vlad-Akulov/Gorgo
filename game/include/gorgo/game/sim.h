@@ -644,6 +644,7 @@ private:
     void tick_trade(float dt);
     void tick_beacons(float dt);
     CommandResult trade_command(uint8_t player, const Command& c);
+    CommandResult loot_shop(uint8_t player);  // the shop's till, for whoever is standing there (the Spartan's Loot, the infiltrator's heist)
     void tick_units(float dt);
     void tick_unit(Unit& u, float dt);
     void tick_buildings(float dt);

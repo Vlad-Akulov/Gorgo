@@ -249,3 +249,33 @@ TEST(posts_the_spartan_hero_raids_a_post_for_goods) {
     CHECK_EQ(r.sim.posts()[0].stock, 0);
     CHECK_EQ(r.sim.kleos(Faction::Sparta), k0 + r.sim.config().trade.post_raid_kleos);
 }
+
+TEST(merchants_guards_are_real_units_the_merchants_steer_and_they_fight_heroes) {
+    Rig r;
+    r.purse(r.mc).bronze = 500;
+    CHECK(r.act(MerchantAction::Guard) == CommandResult::Ok);
+    uint32_t gid = 0;
+    for (const auto& [id, u] : r.sim.units())
+        if (u.kind == UnitKind::Guard) gid = id;
+    CHECK(gid != 0);
+    CHECK(stats_of(UnitKind::Guard).speed < 12.0f);  // quick, but slower than a hero
+    CHECK(stats_of(UnitKind::Guard).speed > stats_of(UnitKind::Brute).speed);
+    CHECK(stats_of(UnitKind::Guard).hp > stats_of(UnitKind::Brute).hp);
+    Command mv;
+    mv.type = Command::Type::AttackMove;
+    mv.units = {gid};
+    mv.target = r.sim.units().at(gid).pos + Vec2{20.0f, 0};
+    CHECK(r.sim.command(r.mc, mv) == CommandResult::Ok);
+    CHECK(r.sim.command(r.th, mv) == CommandResult::Invalid);  // not Thebes' unit: ignored
+    Command sow;
+    sow.type = Command::Type::Sow;
+    CHECK(r.sim.command(r.mc, sow) == CommandResult::NotAllowed);  // orders only
+    const Vec2 p0 = r.sim.units().at(gid).pos;
+    run(r.sim, 3);
+    CHECK(distance(r.sim.units().at(gid).pos, p0) > 5.0f);
+    // a hero that comes close is attacked
+    CHECK(r.sim.teleport_hero(r.hero, r.sim.units().at(gid).pos + Vec2{3.0f, 0}));
+    const int hp0 = r.sim.heroes().at(r.hero).hp;
+    run(r.sim, 2);
+    CHECK(r.sim.heroes().at(r.hero).hp < hp0 || !r.sim.heroes().at(r.hero).alive);
+}
