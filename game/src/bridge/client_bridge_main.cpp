@@ -25,7 +25,7 @@ void on_signal(int) { g_stop = 1; }
 double seconds_since(Clock::time_point t0) { return std::chrono::duration<double>(Clock::now() - t0).count(); }
 
 void usage() {
-    std::fprintf(stderr, "usage: gorgo_client_bridge --server host:port [--faction sparta|thebes|argo|gods|merchants|odysseus|spectator]  (omit it and Godot picks the seat with a hello message) [--listen-port 7101] [--godot-port 7102] [--name NAME] [--maps-dir maps]\n");
+    std::fprintf(stderr, "usage: gorgo_client_bridge --server host:port [--faction sparta|thebes|argo|gods|merchants|odysseus|daedalus|spectator]  (omit it and Godot picks the seat with a hello message) [--listen-port 7101] [--godot-port 7102] [--name NAME] [--maps-dir maps]\n");
 }
 }  // namespace
 
@@ -48,6 +48,7 @@ int main(int argc, char** argv) {
             else if (f == "merchants") faction = Faction::Merchants;
             else if (f == "spectator") faction = Faction::Spectator;
             else if (f == "odysseus") faction = Faction::Odysseus;
+            else if (f == "daedalus") faction = Faction::Daedalus;
             else return usage(), 2;
             have_faction = true;
         } else if (a == "--listen-port") listen_port = std::atoi(next());
@@ -120,7 +121,7 @@ int main(int argc, char** argv) {
             if (*t->as_string() == "hello") {  // {"t":"hello","faction":N}: join (or switch to) seat N
                 auto fv = j->find("faction");
                 const std::optional<double> num = fv ? fv->as_number() : std::nullopt;
-                if (num && *num >= 1 && *num <= 7 && (!client_ptr || Faction(int(*num)) != faction)) {
+                if (num && *num >= 1 && *num <= 8 && (!client_ptr || Faction(int(*num)) != faction)) {
                     start_client(Faction(int(*num)));
                     map_loaded = map_failed = false;
                     surface_map.reset();

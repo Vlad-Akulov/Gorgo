@@ -2,11 +2,12 @@ extends Control
 ## Start screen. Command line (after `--`):
 ##   --fake             play a synthetic world, no server
 ##   --view=fps|rts|gods|merchants|spectate  skip the menu
-##   --faction=1|2|4|5|7  seat to ask for (1 Sparta, 2 Thebes, 4 the Gods, 5 the Merchants, 7 Odysseus; --view=gods picks 4)
+##   --faction=1|2|4|5|7|8  seat to ask for (8 Daedalus, 1 Sparta, 2 Thebes, 4 the Gods, 5 the Merchants, 7 Odysseus; --view=gods picks 4)
 ##   --shot=PATH        (fps view) save a screenshot after a moment and quit
 ##   --script-input     (fps view) drive the hero with scripted input, for screenshots
 
 const FPS_SCENE := "res://scenes/fps/fps_view.tscn"
+const DAEDALUS_SCENE := "res://scenes/daedalus/daedalus_view.tscn"
 const RTS_SCENE := "res://scenes/rts/rts_view.tscn"
 const POCKET_SCENE := "res://scenes/pocket/pocket_view.tscn"  # --view=pocket: the Argo pocket of a server started with --pocket-demo
 
@@ -46,6 +47,7 @@ func _build_menu() -> void:
 	_seat(box, "Thebes: the Sown Men (strategy)", "Command the army. Hold the mines, sow units, hunt the hero.", func() -> void: _start("rts", false))
 	_seat(box, "The Gods (stall the match)", "Earn Devotion from Thebes' followers and Spartan deeds; curse both sides. If time runs out, you win.", func() -> void: _start("gods", false))
 	_seat(box, "Spectate (watch the bots)", "No seat: four bots play and you see everything, no fog, with a free camera.", func() -> void: _start("spectate", false))
+	_seat(box, "Daedalus: the maze keeper (tower defense)", "Lay spikes, snares and alarms in the Labyrinth. Every second a hero spends inside pays you Kleos.", func() -> void: _start("daedalus", false))
 	_seat(box, "Odysseus: the infiltrator (stealth)", "Fast and frail, no weapons. Sneak into Theban villages and sabotage them; Q makes you a shimmer and leaves a ghost to fool them.", func() -> void: _start("odysseus", false))
 	_seat(box, "The Merchants (run the shop)", "Set prices, boycott, ship cargo, buy the Spartan's goods and resell them. Win on profit.", func() -> void: _start("merchants", false))
 	box.add_child(HSeparator.new())
@@ -93,7 +95,7 @@ func _button(parent: Control, text: String, cb: Callable) -> void:
 
 
 func _start(view: String, fake: bool) -> void:
-	var scene := FPS_SCENE if view == "fps" or view == "odysseus" else (POCKET_SCENE if view == "pocket" else RTS_SCENE)
+	var scene := DAEDALUS_SCENE if view == "daedalus" else FPS_SCENE if view == "fps" or view == "odysseus" else (POCKET_SCENE if view == "pocket" else RTS_SCENE)
 	var faction := Net.FACTION_SPARTA if view == "fps" or view == "pocket" else Net.FACTION_THEBES
 	if view == "gods":
 		faction = Net.FACTION_GODS  # the Gods use the strategy camera with their own panel
@@ -103,6 +105,8 @@ func _start(view: String, fake: bool) -> void:
 		faction = Net.FACTION_SPECTATOR
 	if view == "odysseus":
 		faction = Net.FACTION_ODYSSEUS
+	if view == "daedalus":
+		faction = Net.FACTION_DAEDALUS
 	if _args.has("faction"):
 		faction = int(_args["faction"])
 	if not ResourceLoader.exists(scene):

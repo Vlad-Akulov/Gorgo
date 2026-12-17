@@ -511,3 +511,14 @@ All numbers are guesses (`GodConfig` giant_*, whisper_*).
 - **Whisper: guide (17) and Whisper: mislead (18)**, 25 Devotion, 10 s rest, refused (nothing spent) with nobody in the Labyrinth. Each hero inside hears a chime a few metres off, toward the nearest unopened vault or the heart (guide) or toward the Minotaur (mislead). The cue rows (kind 11) are identical either way, so the runner has to decide whether to believe. Godot: `scripts/whisper_cue.gd` plays a generated chime at the spot and says which way it came from.
 - Daimon order ids 13 and 14 are taken (`kDaimonMove`, `kDaimonHeal`), so the new powers start at 15. Their cooldowns are not in the 12 packed cooldown bits: the panel only checks Devotion and the server refuses early repeats (`on_cooldown`). The Gods bot does not use them yet.
 - Tests: `test_deals.cpp` (giant, whisper).
+
+## Daedalus, the maze keeper
+
+Seat 8 (`--faction daedalus`, menu "Daedalus"). He is a tower-defense seat inside the Labyrinth, run from a top-down plan.
+
+- **Cunning** is his purse (`DaedalusConfig` in `sim.h`). It starts at 60, caps at 150, refills 0.5/s plus 2/s per hero inside the maze.
+- **Traps** (Trade command, one per maze cell, 10 at a time, hidden from everyone but him): spike 20 Cunning (40 damage), snare 25 (holds a hero 3 s), alarm 15 (the hero is loud to the Minotaur for 8 s). Each fires once when a hero comes within 1.6 m and pays 2 Kleos. Action 4 (40 Cunning) wakes the Minotaur.
+- **Points**: every 15 s of intruder time inside the maze is 1 Kleos for him. He wins by reaching the Kleos goal ahead of Sparta and Thebes. This enables kingmaking on purpose: he gains from whoever spends time inside.
+- **Bot**: a Daedalus bot lays a trap ahead of each hero in the maze when nobody sits there.
+- **Not built**: moving walls. Clients regenerate the maze from its seed, so edits need a new sync message. Godot view is `client/scripts/daedalus/daedalus_view.gd`, not yet run under Godot.
+- Gotcha: a server with nobody connected restarts the match after 15 s, so long tests step `sim.tick()` directly.

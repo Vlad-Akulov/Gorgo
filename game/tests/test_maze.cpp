@@ -46,6 +46,8 @@ struct MazeRig {
         server = std::make_unique<GameServer>(smem, arena(), cfg);
         server->sim_for_tests().set_bot(0, false);
         server->sim_for_tests().set_bot(1, false);
+        for (uint8_t i = 0; i < 8 && server->sim_for_tests().player(i); ++i)
+            if (server->sim_for_tests().player(i)->faction == Faction::Daedalus) server->sim_for_tests().set_bot(i, false);  // his bot would lay traps for the hero
         server->sim_for_tests().begin_match();
     }
     Sim& sim() { return server->sim_for_tests(); }
