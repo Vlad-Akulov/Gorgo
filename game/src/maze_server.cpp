@@ -54,7 +54,7 @@ void GameServer::maze_tick() {
     if (!maze_boss_alive_) return;
     std::vector<MazeHost::Body> bodies;
     for (const auto& [id, h] : sim_->heroes())
-        if (h.alive && h.shield <= 0 && in_maze(h.pos)) bodies.push_back({id, h.pos, h.javelin_cd > kJavelinPeriod * 0.5f || h.dash_left > 0});
+        if (h.alive && h.shield <= 0 && in_maze(h.pos)) bodies.push_back({id, h.pos, h.javelin_cd > kJavelinPeriod * 0.5f || h.dash_left > 0 || h.alarm_left > 0});
     const MazeHost::Outcome out = maze_->step(bodies);
     for (const auto& [id, v] : out.looted) {
         if (const auto it = sim_->heroes().find(id); it != sim_->heroes().end())

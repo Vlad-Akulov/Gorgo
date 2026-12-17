@@ -160,8 +160,9 @@ Sim::Sim(std::shared_ptr<const GameMap> map, const SimConfig& config) : map_(std
 uint8_t Sim::add_player(Faction faction, const std::string& name, bool bot) {
     const bool odysseus = faction == Faction::Odysseus;  // a second hero seat: a Sparta-faction player with role 1
     if (odysseus) faction = Faction::Sparta;
-    if (players_.size() >= kMaxPlayers || (faction != Faction::Sparta && faction != Faction::Thebes && faction != Faction::Gods && faction != Faction::Merchants)) return 255;
-    if (faction != Faction::Gods && faction != Faction::Merchants && !map_->has_start(to_string(faction))) return 255;
+    if (players_.size() >= kMaxPlayers || (faction != Faction::Sparta && faction != Faction::Thebes && faction != Faction::Gods && faction != Faction::Merchants && faction != Faction::Daedalus)) return 255;
+    if (faction != Faction::Gods && faction != Faction::Merchants && faction != Faction::Daedalus && !map_->has_start(to_string(faction))) return 255;
+    if (faction == Faction::Daedalus && has_daedalus()) return 255;
     if (faction == Faction::Gods && has_gods()) return 255;  // one set of gods
     if (faction == Faction::Merchants && has_merchants()) return 255;
     Player p;
@@ -181,6 +182,10 @@ uint8_t Sim::add_player(Faction faction, const std::string& name, bool bot) {
     }
     if (faction == Faction::Merchants) {
         player.bronze = config_.merchants.start_silver;
+        return player.index;
+    }
+    if (faction == Faction::Daedalus) {
+        player.bronze = config_.daedalus.start_cunning;  // Cunning
         return player.index;
     }
     const Vec2 start = map_->start(to_string(faction));
@@ -284,7 +289,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
     if (c.type == Command::Type::Buy || c.type == Command::Type::Loot || c.type == Command::Type::Sell) return trade_command(player_index, c);
     if (c.type == Command::Type::Power && (c.building == kDealAccept || c.building == kDealRefuse)) return deal_reply(player_index, c.building == kDealAccept);
     if (c.type == Command::Type::Power) return god_command(player_index, c);
-    if (c.type == Command::Type::Trade) return merchant_command(player_index, c);
+    if (c.type == Command::Type::Trade) return p.faction == Faction::Daedalus ? daedalus_command(player_index, c) : merchant_command(player_index, c);
     if (p.faction != Faction::Thebes) return CommandResult::NotAllowed;
 
     if (c.type == Command::Type::Sow) {
@@ -412,6 +417,7 @@ void Sim::tick() {
     tick_objectives(dt);
     tick_gods(dt);
     tick_merchants(dt);
+    tick_daedalus(dt);
     tick_economy(dt);
     tick_match(dt);
 
@@ -490,6 +496,8 @@ void Sim::tick_hero(Hero& h, float dt) {
     const HeroInput& in = h.input;
     h.yaw = yaw_to_radians(in.yaw);
     h.pitch = float(in.pitch) * (kPi / 2.0f / 32767.0f);
+    h.snare_left = std::max(0.0f, h.snare_left - dt);
+    h.alarm_left = std::max(0.0f, h.alarm_left - dt);
     h.javelin_cd = std::max(0.0f, h.javelin_cd - dt);
     h.plant_cd = std::max(0.0f, h.plant_cd - dt);
 
@@ -1203,7 +1211,8 @@ void Sim::tick_match(float dt) {
     const bool sparta_goal = kleos_[size_t(Faction::Sparta)] >= config_.kleos_goal;
     const bool thebes_goal = kleos_[size_t(Faction::Thebes)] >= config_.kleos_goal;
     const bool merchant_goal = kleos_[size_t(Faction::Merchants)] >= config_.kleos_goal;
-    if (!sparta_goal && !thebes_goal && !merchant_goal && seconds_left_ > 0) return;
+    const bool daedalus_goal = kleos_[size_t(Faction::Daedalus)] >= config_.kleos_goal;
+    if (!sparta_goal && !thebes_goal && !merchant_goal && !daedalus_goal && seconds_left_ > 0) return;
 
     seconds_left_ = std::max(0.0f, seconds_left_);
     phase_ = kPhaseOver;
@@ -1212,7 +1221,8 @@ void Sim::tick_match(float dt) {
     // The gods want nothing to change: if the clock ran out before either side reached the goal, they win.
     // The merchants' Deed: profit. They win by reaching the goal ahead of both sides' Kleos.
     if (merchant_goal && kleos_[size_t(Faction::Merchants)] > std::max(s, t)) winner_ = Faction::Merchants;
-    else if (!sparta_goal && !thebes_goal && !merchant_goal && has_gods()) winner_ = Faction::Gods;
+    else if (daedalus_goal && kleos_[size_t(Faction::Daedalus)] > std::max(s, t)) winner_ = Faction::Daedalus;  // time inside his maze is his Deed
+    else if (!sparta_goal && !thebes_goal && !merchant_goal && !daedalus_goal && has_gods()) winner_ = Faction::Gods;
     emit({Event::Type::MatchOver, 0, 0, {}, {}, int(winner_)});
 }
 
