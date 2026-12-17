@@ -95,12 +95,13 @@ const SPECTATOR := {
 
 const ODYSSEUS := {
 	"title": "ODYSSEUS, THE INFILTRATOR",
-	"goal": "You are as fast as the Spartan but frail, with no weapons. Slip into Theban villages and sabotage their buildings; each sabotage earns Sparta Kleos. Thebes must spot you and pin you down with several units.",
+	"goal": "You are as fast as the Spartan but frail, with no weapons. Slip into Theban villages and sabotage their buildings, knife beasts, rob Traders and pray at shrines. Thebes must spot you and pin you down with several units.",
 	"controls": [
 		["WASD / mouse", "Move and look"],
 		["Space", "Jump"],
 		["Q", "Veil: for 5 s only units within 4 m see you (you move at half speed) and a ghost of you walks off to fool the Theban player. 40 s to rest."],
-		["Hold F", "Sabotage the Theban building next to you (3 s)"],
+		["Left click", "Knife a beast within 3 m. A beast that has not noticed you (or any, while veiled) takes triple damage."],
+		["Hold F", "Next to a Theban building: sabotage it (3 s). Next to a loaded Theban Trader: steal its goods (2 s). At a ready shrine: pray (2.5 s) for Drachma, Devotion for the Gods and a rested Veil."],
 		["F at a gate", "Enter or leave the Labyrinth"],
 		["Esc", "This help"],
 	],
