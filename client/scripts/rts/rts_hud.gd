@@ -69,7 +69,7 @@ func _ready() -> void:
 	toast_label.add_theme_constant_override("outline_size", 6)
 	add_child(toast_label)
 
-	goal_label = _label("Sow Workers (4) for Bronze, then hunt the Spartan.", 20, Color(1, 0.95, 0.75))
+	goal_label = _label("Sow Workers (4) for Bronze, then hunt the Spartan. Park 4+ fighters at a watch-fire to light it.", 20, Color(1, 0.95, 0.75))
 	goal_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	goal_label.position = Vector2(-420, 56)
 	goal_label.custom_minimum_size = Vector2(840, 0)

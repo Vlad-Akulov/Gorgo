@@ -627,6 +627,9 @@ func _update_trade_marks(w: Dictionary) -> void:
 			4:  # a trade post: its crates show the stock (o[5])
 				_landmark(key, "post", at)
 				Landmarks.set_post_stock(_trade_marks[key], int(o[5]))
+			6:  # a Theban beacon: lit by four fighters standing at it, put out by a lone hero
+				_landmark(key, "beacon", at)
+				Landmarks.set_beacon(_trade_marks[key], int(o[5]) == 1, int(o[4]))
 	for o in w.get("objectives", []):
 		live["div%d" % int(o[0]) if int(o[1]) == 5 else "obj%d_%d" % [int(o[0]), (int(o[6]) >> 1) & 3]] = true
 		live["obj%d" % int(o[0])] = true

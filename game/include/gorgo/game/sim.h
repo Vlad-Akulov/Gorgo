@@ -428,6 +428,7 @@ public:
     const Shop& shop() const { return shop_; }
     const Port& port() const { return port_; }
     const std::vector<TradePost>& posts() const { return posts_; }
+    const std::vector<Beacon>& beacons() const { return beacons_; }
     // The Labyrinth's Minotaur as a javelin target: the server tells the sim where it stands (world frame) at 20 Hz.
     struct Boss {
         Vec2 pos;
@@ -522,6 +523,7 @@ private:
     std::map<uint32_t, Divine> divines_;
     void pay_spartan(uint8_t player, int drachma, int kleos);
     void tick_trade(float dt);
+    void tick_beacons(float dt);
     CommandResult trade_command(uint8_t player, const Command& c);
     void tick_units(float dt);
     void tick_unit(Unit& u, float dt);
@@ -558,6 +560,7 @@ private:
     Shop shop_;
     Port port_;
     std::vector<TradePost> posts_;
+    std::vector<Beacon> beacons_;
     Boss boss_;
     bool hit_boss(int damage, uint8_t attacker);
     void tick_boss(float dt);

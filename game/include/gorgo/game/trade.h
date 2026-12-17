@@ -17,6 +17,29 @@
 
 namespace gorgo::game {
 
+// Beacons (Thebes swarm objective, docs/prototype.md "Beacons"): neutral watch-fires. Four or more Theban fighting units standing
+// at one for `light_s` light it; a lit beacon pays the Thebes Bronze and Kleos until the Spartan hero stands at it with no Theban
+// unit near for `douse_s`. A swarm has to split to hold them and fight to keep them.
+struct BeaconConfig {
+    int count = 3;
+    float radius = 8.0f;
+    int min_units = 4;
+    float light_s = 8.0f;
+    float douse_s = 5.0f;
+    float kleos_period_s = 25.0f;     // a lit beacon gives the Thebes 1 Kleos per this
+    float bronze_per_s = 1.5f;        // and this much Bronze
+    int douse_kleos = 2;              // the Spartan's reward for putting one out
+    std::vector<Vec2> spots;          // overrides (tests); empty = derived
+};
+struct Beacon {
+    uint32_t id = 0;
+    Vec2 pos;
+    float light = 0;    // seconds of Theban presence toward lighting
+    float douse = 0;    // seconds of lone Spartan presence toward dousing
+    float tick = 0;     // toward the next Kleos
+    bool lit = false;
+};
+
 struct TradeConfig {
     float season_seconds = 180.0f;  // 3 minutes; two of them are the 6-minute build-up
     int buildup_seasons = 2;
@@ -78,6 +101,7 @@ struct TradeConfig {
     bool has_port_spot = false;
     Vec2 port_spot;
     Vec2 shop_spot;
+    BeaconConfig beacons;
 };
 
 // Item ids travel in Command::building.

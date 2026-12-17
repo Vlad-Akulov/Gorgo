@@ -88,6 +88,7 @@ static func make(kind: String) -> Node3D:
 	match kind:
 		"dock": return _dock()
 		"post": return _trade_post()
+		"beacon": return _beacon()
 	return Node3D.new()
 
 
@@ -136,6 +137,60 @@ static func _trade_post() -> Node3D:
 	for p in spots:
 		_box(crates, Vector3(0.7, 0.7, 0.7), p, "crate")
 	return root
+
+
+## A watch-fire: a stone plinth, a bronze brazier and a flame that shows when it is lit (set_beacon). A ring on the ground marks the radius.
+static func _beacon() -> Node3D:
+	var root := Node3D.new()
+	root.name = "beacon"
+	_box(root, Vector3(2.2, 0.6, 2.2), Vector3(0, 0.3, 0), "stone")
+	_box(root, Vector3(0.9, 1.6, 0.9), Vector3(0, 1.4, 0), "stone")
+	_box(root, Vector3(1.6, 0.35, 1.6), Vector3(0, 2.3, 0), "planks")
+	var flame := MeshInstance3D.new()
+	flame.name = "flame"
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.05
+	cone.bottom_radius = 0.7
+	cone.height = 2.2
+	flame.mesh = cone
+	var fm := StandardMaterial3D.new()
+	fm.albedo_color = Color(1.0, 0.6, 0.15)
+	fm.emission_enabled = true
+	fm.emission = Color(1.0, 0.5, 0.1)
+	fm.emission_energy_multiplier = 2.5
+	flame.material_override = fm
+	flame.position = Vector3(0, 3.6, 0)
+	root.add_child(flame)
+	var ring := MeshInstance3D.new()
+	ring.name = "ring"
+	var tm := TorusMesh.new()
+	tm.inner_radius = 7.6
+	tm.outer_radius = 8.0
+	ring.mesh = tm
+	var rm := StandardMaterial3D.new()
+	rm.albedo_color = Color(0.6, 0.6, 0.65)
+	rm.emission_enabled = true
+	rm.emission = Color(0.6, 0.6, 0.65)
+	ring.material_override = rm
+	ring.position.y = 0.12
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(ring)
+	set_beacon(root, false, 0)
+	return root
+
+
+## Lit: tall orange flame and a gold ring. Being lit up (percent 1..99): a small flame. Dark: no flame.
+static func set_beacon(node: Node3D, lit: bool, percent: int) -> void:
+	var flame := node.get_node_or_null("flame") as MeshInstance3D
+	var ring := node.get_node_or_null("ring") as MeshInstance3D
+	if flame == null:
+		return
+	flame.visible = lit or percent > 0
+	flame.scale = Vector3.ONE * (1.0 if lit else 0.3 + 0.5 * float(percent) / 100.0)
+	var col := Color(1.0, 0.8, 0.2) if lit else (Color(0.9, 0.9, 0.5) if percent > 0 else Color(0.6, 0.6, 0.65))
+	var rm := ring.material_override as StandardMaterial3D
+	rm.albedo_color = col
+	rm.emission = col
 
 
 ## Show one crate per two goods in stock (0 to 4 crates) and tint the flag when the post is empty.

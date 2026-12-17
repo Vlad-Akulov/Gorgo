@@ -77,7 +77,7 @@ func _ready() -> void:
 	_objective = Label.new()
 	_objective.add_theme_font_size_override("font_size", 14)
 	_objective.add_theme_color_override("font_color", Color(0.95, 0.95, 1))
-	_objective.text = "Shrines: stand 6 s\nStrip Theban mines: 4 s\nPlant Standards: E\nShop (pink): keys 1-9\nEsc: help"
+	_objective.text = "Shrines: stand 6 s\nStrip Theban mines: 4 s\nPlant Standards: E\nShop (pink): keys 1-9\nLit Theban fire: stand alone in the ring\nEsc: help"
 	panel.add_child(_objective)
 	_shop_panel = Label.new()
 	_shop_panel.position = Vector2(14, 290)

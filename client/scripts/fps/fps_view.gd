@@ -719,6 +719,14 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 				Landmarks.set_post_stock(_post_marks[id], int(o[5]))
 				seen[id] = true
 				continue
+			6:  # a Theban beacon: stand in it alone to put it out
+				if not _post_marks.has(id):
+					_post_marks[id] = Landmarks.make("beacon")
+					add_child(_post_marks[id])
+				(_post_marks[id] as Node3D).position = Vector3(pos.x, _gy(pos.x, pos.y), pos.z)
+				Landmarks.set_beacon(_post_marks[id], int(o[5]) == 1, int(o[4]))
+				seen[id] = true
+				continue
 			3:
 				var lit := int(o[5]) == 1
 				e = _ensure(id, "stone%d" % (1 if lit else 0), func() -> Node3D: return FpsModels.make("objective_stone", FpsModels.stone_placeholder.bind(lit)))

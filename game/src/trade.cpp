@@ -110,6 +110,20 @@ void Sim::init_trade() {
             posts_.push_back(tp);
         }
     }
+    {
+        std::vector<Vec2> at = t.beacons.spots;
+        if (at.empty()) {
+            const float w = map_->world_width(), h = map_->world_height();
+            const Vec2 frac[] = {{0.16f, 0.5f}, {0.84f, 0.5f}, {0.5f, 0.72f}, {0.5f, 0.3f}};
+            for (int i = 0; i < t.beacons.count && i < 4; ++i) at.push_back({frac[i].x * w, frac[i].y * h});
+        }
+        for (const Vec2& pp : at) {
+            Beacon b;
+            b.id = new_id();
+            b.pos = map_->nearest_walkable(pp);
+            beacons_.push_back(b);
+        }
+    }
     port_.id = new_id();
     port_.pos = map_->nearest_walkable(t.has_port_spot ? t.port_spot : Vec2{0.1f * map_->world_width(), 0.42f * map_->world_height()});
     shop_.id = new_id();
@@ -144,6 +158,7 @@ void Sim::tick_trade(float dt) {
         tp.regen += dt;
         if (tp.regen >= t.post_regen_s) tp.regen = 0, ++tp.stock;
     }
+    tick_beacons(dt);
     for (auto& [id, s] : shrines_) {
         if (s.cooldown > 0) {
             s.cooldown = std::max(0.0f, s.cooldown - dt);
@@ -355,6 +370,42 @@ void Sim::tick_trader(Unit& u) {
         }
     }
     if (distance(u.pos, port_.pos) <= t.port_reach + 8.0f) go(home);
+}
+
+}  // namespace gorgo::game
+
+namespace gorgo::game {
+
+// Beacons: Theban fighters light them, the lone Spartan hero puts them out; lit ones pay Bronze and Kleos.
+void Sim::tick_beacons(float dt) {
+    const BeaconConfig& bc = config_.trade.beacons;
+    for (Beacon& b : beacons_) {
+        int fighters = 0;
+        for (const auto& [uid, u] : units_)
+            fighters += u.hp > 0 && u.kind != UnitKind::Worker && u.kind != UnitKind::Trader && distance(u.pos, b.pos) <= bc.radius;
+        bool hero = false;
+        for (const auto& [hid, h] : heroes_) hero |= h.alive && !in_maze(h.pos) && distance(h.pos, b.pos) <= bc.radius;
+        if (!b.lit) {
+            if (fighters >= bc.min_units && !hero) b.light += dt;
+            else b.light = std::max(0.0f, b.light - 0.5f * dt);
+            if (b.light >= bc.light_s) {
+                b.lit = true, b.light = 0, b.douse = 0, b.tick = 0;
+                emit({Event::Type::MineChanged, b.id, uint32_t(Faction::Thebes), b.pos, {}, 1});  // (reused as a cue)
+            }
+            continue;
+        }
+        for (Player& p : players_)
+            if (p.faction == Faction::Thebes) p.bronze += double(bc.bronze_per_s * dt);
+        b.tick += dt;
+        if (b.tick >= bc.kleos_period_s) b.tick = 0, add_kleos(Faction::Thebes, 1);
+        if (hero && fighters == 0) b.douse += dt;
+        else b.douse = std::max(0.0f, b.douse - 0.5f * dt);
+        if (b.douse >= bc.douse_s) {
+            b.lit = false, b.douse = 0, b.light = 0;
+            add_kleos(Faction::Sparta, bc.douse_kleos);
+            emit({Event::Type::MineChanged, b.id, uint32_t(Faction::None), b.pos, {}, 2});
+        }
+    }
 }
 
 }  // namespace gorgo::game
