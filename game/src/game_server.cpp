@@ -424,10 +424,12 @@ void GameServer::publish() {
     for (const Sim::Trap& t : sim_->traps()) {  // Daedalus' traps: kind 12, hidden from everyone else (Vis faction Daedalus)
         NodeState s;
         s.x_cm = to_cm(t.pos.x), s.y_cm = to_cm(t.pos.y);
-        s.owner = kObjTrap;
-        s.reserved[0] = t.kind;
+        const bool lure = t.kind == 4;  // a lure shows as a Thread Shard to everyone (reserved[1] = 1 tells Daedalus it is his)
+        s.owner = lure ? kObjVault : kObjTrap;
+        s.reserved[0] = lure ? 0 : t.kind;
+        s.reserved[1] = lure ? 1 : 0;
         s.pack(out);
-        upsert(t.id, kTypeObjective, buf, kNodeStateSize, t.pos, 0, Faction::Daedalus);
+        upsert(t.id, kTypeObjective, buf, kNodeStateSize, t.pos, 0, lure ? Faction::None : Faction::Daedalus);
     }
     for (const Sim::Giant& gt : sim_->giants()) {  // the Giant: kind 10, progress = time left percent, reserved[0] = 1 when hunting
         NodeState s;
