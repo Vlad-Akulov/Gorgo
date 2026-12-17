@@ -46,20 +46,13 @@ jobs:
             sanitize: "OFF"
     steps:
       - uses: actions/checkout@v4
+      # ccache from a prebuilt binary (apt took ~30 s on the runner) with its cache saved per job name.
       - name: ccache (Linux)
         if: runner.os == 'Linux'
-        run: |
-          command -v ccache >/dev/null || sudo apt-get install -y --no-install-recommends ccache
-          echo "CCACHE_DIR=$HOME/.ccache" >> "$GITHUB_ENV"
-          echo "CCACHE_MAXSIZE=400M" >> "$GITHUB_ENV"
-          echo "CCACHE_COMPRESS=1" >> "$GITHUB_ENV"
-      - name: ccache store (Linux)
-        if: runner.os == 'Linux'
-        uses: actions/cache@v4
+        uses: hendrikmuhs/ccache-action@v1.2
         with:
-          path: ~/.ccache
-          key: ccache-${{ matrix.name }}-${{ github.sha }}
-          restore-keys: ccache-${{ matrix.name }}-
+          key: ${{ matrix.name }}
+          max-size: 400M
       - name: Configure
         shell: bash
         env:
