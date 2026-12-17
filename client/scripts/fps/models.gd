@@ -217,6 +217,18 @@ static func relic_placeholder() -> Node3D:
 	return root
 
 
+## The Gods' Giant: a very large figure with a glowing head.
+static func giant_placeholder() -> Node3D:
+	var root := Node3D.new()
+	var body := capsule(1.6, 7.0)
+	root.add_child(part(body, Color(0.55, 0.2, 0.15), Vector3(0, 4.0, 0), 0.2))
+	var s := SphereMesh.new()
+	s.radius = 1.2
+	s.height = 2.4
+	root.add_child(part(s, Color(1.0, 0.5, 0.2), Vector3(0, 8.6, 0), 1.8))
+	return root
+
+
 ## A tall glowing column with a light: the Labyrinth's shard vaults and the heart of the maze.
 static func goal_pillar(col: Color) -> Node3D:
 	var root := Node3D.new()

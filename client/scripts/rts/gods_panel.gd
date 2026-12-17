@@ -15,6 +15,10 @@ const POWERS := [
 	{"id": 9, "name": "Plague", "cost": 70, "aim": false, "what": "Every Theban unit loses a quarter of its health"},
 	{"id": 10, "name": "Seal the shrines", "cost": 50, "aim": false, "what": "Every shrine rests for a minute"},
 	{"id": 11, "name": "Smite", "cost": 60, "aim": true, "what": "A bolt lands at the point after a short warning"},
+	{"id": 15, "name": "Giant: crush", "cost": 200, "aim": true, "what": "Late game (6 min in): a giant tramples Theban units and buildings for 30 s"},
+	{"id": 16, "name": "Giant: hunt", "cost": 220, "aim": false, "what": "Late game (6 min in): a giant tracks down the Spartan for 30 s. He can outrun it, barely"},
+	{"id": 17, "name": "Whisper: guide", "cost": 25, "aim": false, "what": "A chime in the Labyrinth that points the runner at the nearest goal"},
+	{"id": 18, "name": "Whisper: mislead", "cost": 25, "aim": false, "what": "The very same chime, pointing at the Minotaur"},
 	{"id": 12, "name": "Send a Daimon", "cost": 40, "aim": true, "what": "A divine unit that heals the wounded around it (either side), restores its aura at shrines; the Spartan can kill it"},
 ]
 

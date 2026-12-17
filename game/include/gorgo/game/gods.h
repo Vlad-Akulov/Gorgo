@@ -87,9 +87,21 @@ struct GodConfig {
     int hermes_drachma = 80;
     int demeter_bronze = 120, demeter_wood = 60;
     int poseidon_silver = 100;
+    // The Giant (a late-game power): descends for giant_s seconds, cannot be hurt, and stomps every giant_stomp_s.
+    // Crush walks to the aimed point and then on to the nearest Theban units and buildings; Hunt tracks the Spartan.
+    float giant_after_s = 360.0f;       // not before this much of the match has passed
+    float giant_s = 30.0f;
+    float crush_speed = 7.0f, hunt_speed = 10.5f;  // the hero runs 12: he can outrun a Hunt he sees coming, but not by much
+    float giant_stomp_s = 0.6f;
+    float giant_radius = 4.5f;
+    int giant_unit_damage = 150, giant_building_damage = 100, giant_hero_damage = 60;
+    // Whispers: a cue (sound and a pointer) heard by the Spartan inside the Labyrinth. Guide points at the nearest goal
+    // (an unopened vault or the heart), Mislead at the Minotaur. The cue is the same either way.
+    float whisper_s = 3.0f;
+    float whisper_distance_m = 12.0f;
 };
 
-enum class Power : uint8_t { LameFoot = 1, BadHarvest = 2, MarketFever = 3, Earthquake = 4, Summon = 5, Stillness = 6, RouseBeasts = 7, WakeMinotaur = 8, Plague = 9, SealShrines = 10, Smite = 11, Daimon = 12 };
+enum class Power : uint8_t { LameFoot = 1, BadHarvest = 2, MarketFever = 3, Earthquake = 4, Summon = 5, Stillness = 6, RouseBeasts = 7, WakeMinotaur = 8, Plague = 9, SealShrines = 10, Smite = 11, Daimon = 12, GiantCrush = 15, GiantHunt = 16, Guide = 17, Mislead = 18 };
 inline constexpr int kPowerCount = 12;
 
 // Deals ride the Power command: the Gods offer with `building` = a DealId, any other seat answers with kDealAccept or

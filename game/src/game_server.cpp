@@ -420,6 +420,23 @@ void GameServer::publish() {
         s.pack(out);
         upsert(bc.id, kTypeObjective, buf, kNodeStateSize, bc.pos, 0, Faction::None);
     }
+    for (const Sim::Giant& gt : sim_->giants()) {  // the Giant: kind 10, progress = time left percent, reserved[0] = 1 when hunting
+        NodeState s;
+        s.x_cm = to_cm(gt.pos.x), s.y_cm = to_cm(gt.pos.y);
+        s.owner = kObjGiant;
+        s.progress = uint8_t(std::clamp(int(gt.left / std::max(1.0f, config_.sim.gods.giant_s) * 100.0f), 0, 100));
+        s.reserved[0] = gt.hunt;
+        s.pack(out);
+        upsert(gt.id, kTypeObjective, buf, kNodeStateSize, gt.pos, 0, Faction::None);
+    }
+    for (const Sim::Whisper& w : sim_->whispers()) {  // a Labyrinth cue: kind 11 at the place it is heard
+        NodeState s;
+        s.x_cm = to_cm(w.pos.x), s.y_cm = to_cm(w.pos.y);
+        s.owner = kObjWhisper;
+        s.progress = uint8_t(std::clamp(int(w.left / std::max(0.1f, config_.sim.gods.whisper_s) * 100.0f), 0, 100));
+        s.pack(out);
+        upsert(w.id, kTypeObjective, buf, kNodeStateSize, w.pos, 0, Faction::None);
+    }
     for (const Sim::Deal& d : sim_->deals()) {  // Gods deals: kind 9, x = target player, y = deal id (see schema.h)
         NodeState s;
         const Vec2 at{float(d.target), float(int(d.id))};
