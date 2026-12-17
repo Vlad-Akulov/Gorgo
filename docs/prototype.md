@@ -502,3 +502,12 @@ The Gods can offer a seat a boon with a vow. All numbers are guesses (`GodConfig
 - **The vow**: earn 8 Kleos within 120 s of accepting. Kept: the seat gets 2 Kleos and the Gods 45 Devotion (net +15). Broken: the oath-breaker's own curse (Spartan: Lame foot, Thebes: Bad harvest, Merchants: Market fever).
 - **Wire**: objective row kind 9 `[id, 9, target_player, deal_id, time_left_pct, vow_running, kleos_earned]` (the position carries the player and deal ids). Godot: `scripts/deal_popup.gd` on the first-person and strategy views (Y accepts, N refuses, the popup says what the deal does and what breaking it costs), five buttons and a status line on the Gods panel. The Gods bot offers the side that is behind a deal when it has 90 Devotion.
 - Tests: `test_deals.cpp`.
+
+## The Giant and the whispers (more Gods powers)
+
+All numbers are guesses (`GodConfig` giant_*, whisper_*).
+
+- **Giant: crush (15) and Giant: hunt (16)**, 200 and 220 Devotion, 240 s rest, only once 6 minutes of the match have passed, one at a time. The Giant cannot be hurt and lasts 30 s. Crush walks to the aimed point (7 m/s) and then on to the nearest Theban units and buildings; Hunt (10.5 m/s, the hero runs 12) tracks the Spartan on the surface. Every 0.6 s it stomps within 4.5 m: 150 to units, 100 to Theban buildings, 60 to a hero (two stomps kill him). Objective row kind 10 `[id, 10, x, y, time_left_pct, hunting, 0]`; stomps are `god_power` events (value 2).
+- **Whisper: guide (17) and Whisper: mislead (18)**, 25 Devotion, 10 s rest, refused (nothing spent) with nobody in the Labyrinth. Each hero inside hears a chime a few metres off, toward the nearest unopened vault or the heart (guide) or toward the Minotaur (mislead). The cue rows (kind 11) are identical either way, so the runner has to decide whether to believe. Godot: `scripts/whisper_cue.gd` plays a generated chime at the spot and says which way it came from.
+- Daimon order ids 13 and 14 are taken (`kDaimonMove`, `kDaimonHeal`), so the new powers start at 15. Their cooldowns are not in the 12 packed cooldown bits: the panel only checks Devotion and the server refuses early repeats (`on_cooldown`). The Gods bot does not use them yet.
+- Tests: `test_deals.cpp` (giant, whisper).

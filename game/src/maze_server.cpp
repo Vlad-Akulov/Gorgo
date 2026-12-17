@@ -46,6 +46,11 @@ void GameServer::maze_tick() {
     maze_boss_alive_ = sim_->boss().alive;
     const MonsterState ms = maze_->monster_state();
     sim_->set_boss_pos({from_cm(ms.x_cm), from_cm(ms.y_cm)});
+    std::vector<Vec2> goals;  // what a Guide whisper points at: unopened vaults, and the heart until someone reaches it
+    for (const auto& v : maze_->vaults())
+        if (!v.taken) goals.push_back(v.pos);
+    if (!maze_->heart_claimed()) goals.push_back(maze_->heart_pos());
+    sim_->set_maze_goals(std::move(goals));
     if (!maze_boss_alive_) return;
     std::vector<MazeHost::Body> bodies;
     for (const auto& [id, h] : sim_->heroes())

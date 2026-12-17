@@ -412,6 +412,8 @@ func _build_hud() -> void:
 	root.add_child(hints)
 	_help = HelpOverlay.make(Net.FACTION_ODYSSEUS if Net.me_faction == Net.FACTION_ODYSSEUS else Net.FACTION_SPARTA)
 	add_child(_help)
+	_whisper = WhisperCue.new()
+	add_child(_whisper)
 	add_child(DealPopup.new())  # the Gods' deals: Y accepts, N refuses
 	if not _args.has("nointro"):
 		_intro = IntroBanner.make("You are the Spartan. Win by earning Kleos.", [
@@ -668,7 +670,12 @@ func _daimon_node() -> Node3D:
 const BEAST_MODELS := ["calydonian_boar", "wolf_pack_wolf", "nemean_lion", "lycaon_werewolf"]
 
 ## Beasts, the relic and the riddle stones: [id, kind, x, y, progress, aux0, aux1] (docs/prototype.md).
+var _whisper: WhisperCue
+
+
 func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
+	if _whisper != null:
+		_whisper.listen(w, _camera, self)
 	var port = w.get("port", null)
 	if port is Dictionary:  # the neutral port: a blue pillar
 		if _port_mark == null:
@@ -730,6 +737,9 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 				Landmarks.set_beacon(_post_marks[id], int(o[5]) == 1, int(o[4]))
 				seen[id] = true
 				continue
+			10:  # the Gods' Giant: huge, red, not to be fought
+				e = _ensure(id, "giant", func() -> Node3D: return FpsModels.giant_placeholder())
+				_set_target(e, pos, 0.0, 100, false)
 			7, 8:  # Labyrinth goals: a glowing pillar (gold shard vault, red heart); gone once taken
 				e = _ensure(id, "mazegoal%d" % kind, func() -> Node3D: return FpsModels.goal_pillar(Color(1.0, 0.85, 0.3) if kind == 7 else Color(1.0, 0.3, 0.25)))
 				_set_target(e, pos, 0.0, 100, false)

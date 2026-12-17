@@ -486,6 +486,21 @@ public:
     bool has_gods() const;
     double devotion() const;
     float god_cooldown(Power p) const { return god_cd_[size_t(p)]; }
+    struct Giant {
+        uint32_t id = 0;
+        Vec2 pos, goal;
+        float left = 0, stomp = 0;
+        bool hunt = false;
+    };
+    struct Whisper {
+        uint32_t id = 0;
+        Vec2 pos;  // where the cue is heard (a few metres from the hero, toward its subject)
+        float left = 0;
+    };
+    const std::vector<Giant>& giants() const { return giants_; }
+    const std::vector<Whisper>& whispers() const { return whispers_; }
+    // Where the Labyrinth's unopened goals are (the server tells the sim each tick; world frame): what Guide points at.
+    void set_maze_goals(std::vector<Vec2> goals) { maze_goals_ = std::move(goals); }
     struct Deal {
         uint32_t row = 0;       // replication id
         DealId id = DealId::AthenasAegis;
@@ -526,6 +541,8 @@ private:
     CommandResult deal_offer(Player& gods, uint32_t id);
     CommandResult deal_reply(uint8_t player, bool accept);
     void tick_deals(float dt);
+    void tick_giants(float dt);
+    CommandResult cast_whisper(bool guide);
     void apply_deal_boon(const Deal& d);
     void apply_deal_wrath(const Deal& d);
     void end_deal(size_t index);
@@ -565,7 +582,10 @@ private:
     void gods_share(int drachma);
     void summon_beast(Vec2 at);
     int hero_speed_pct(const Hero& h) const;
-    float god_cd_[16] = {};
+    float god_cd_[24] = {};
+    std::vector<Giant> giants_;
+    std::vector<Whisper> whispers_;
+    std::vector<Vec2> maze_goals_;
     std::vector<Deal> deals_;
     float deal_cd_ = 0;
     float lame_left_ = 0, harvest_left_ = 0, market_left_ = 0, stillness_left_ = 0, rouse_left_ = 0;

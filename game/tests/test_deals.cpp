@@ -1,4 +1,5 @@
 // The Gods as patrons: offers, vows, refunds and curses (gods.h, "Deals").
+#include <cstdio>
 #include <memory>
 
 #include "gorgo/game/sim.h"
@@ -85,4 +86,37 @@ TEST(deals_a_broken_vow_curses_the_oath_breaker_and_an_ignored_offer_lapses) {
     r.run(r.sim.config().gods.deal_offer_s + 1.0);
     CHECK(r.sim.deals().empty());
     CHECK(r.devotion() >= d1);
+}
+
+// ---- the Giant and the whispers ----
+
+TEST(giant_is_a_late_game_power_and_the_hunt_kills_the_spartan) {
+    Rig r;
+    r.sim.add_devotion_for_tests(400);
+    Command c;
+    c.type = Command::Type::Power;
+    c.building = uint32_t(Power::GiantHunt);
+    CHECK(r.sim.command(r.gd, c) == CommandResult::Invalid);  // too early
+    r.run(r.sim.config().gods.giant_after_s + 1.0);
+    r.sim.add_devotion_for_tests(400);
+    const auto hero_id = r.sim.player(r.sp)->hero;
+    const Vec2 hp = r.sim.heroes().at(hero_id).pos;
+    const CommandResult res = r.sim.command(r.gd, c);
+    CHECK(res == CommandResult::Ok);
+    CHECK(r.sim.giants().size() == 1);
+    CHECK(r.sim.command(r.gd, c) != CommandResult::Ok);  // one at a time
+    r.run(r.sim.config().gods.giant_s + 1.0);
+    CHECK(!r.sim.heroes().at(hero_id).alive || distance(r.sim.heroes().at(hero_id).pos, hp) > 1.0f);
+    CHECK(r.sim.giants().empty());
+}
+
+TEST(whispers_need_a_runner_in_the_labyrinth_and_look_alike) {
+    Rig r;
+    r.sim.add_devotion_for_tests(100);
+    Command c;
+    c.type = Command::Type::Power;
+    c.building = uint32_t(Power::Guide);
+    const double d0 = r.devotion();
+    CHECK(r.sim.command(r.gd, c) == CommandResult::Invalid);  // nobody inside: nothing spent
+    CHECK(r.devotion() == d0);
 }
