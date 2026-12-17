@@ -10,6 +10,8 @@ const DEALS := {
 	103: {"name": "Demeter's Harvest", "get": "You receive 120 Bronze and 60 wood at once."},
 	104: {"name": "Ares' Banner", "get": "Every one of your units is healed to full health."},
 	105: {"name": "Poseidon's Tide", "get": "You receive 100 Silver at once."},
+	106: {"name": "Minos' Descent", "get": "You are dropped into the Labyrinth, healed, and keep 30% more health for the rest of the match."},
+	107: {"name": "Odysseus' Descent", "get": "You are dropped into the Labyrinth, healed, keep 30% more health for good, and your Veil rests in half the time."},
 }
 const WRATH := {1: "Lame foot: you are slowed for 8 seconds.", 2: "Bad harvest: your income is halved for 30 seconds.", 5: "Market fever: prices rise for 45 seconds."}
 const VOW_KLEOS := 8   # GodConfig.deal_vow_kleos
