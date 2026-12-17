@@ -537,7 +537,7 @@ void Sim::tick_hero(Hero& h, float dt) {
 // sees it as a hero). Sabotage: hold Use within reach of a Theban building for heist_s to wreck part of it.
 void Sim::veil(Hero& h) {
     h.veil_left = config_.infil.veil_s;
-    h.veil_cd = config_.infil.veil_cooldown_s;
+    h.veil_cd = config_.infil.veil_cooldown_s * (players_[h.owner].descended ? 0.5f : 1.0f);
     Decoy d;
     d.id = new_id();
     d.owner = h.owner;
@@ -553,24 +553,69 @@ void Sim::tick_infiltrator(Hero& h, float dt) {
     h.veil_cd = std::max(0.0f, h.veil_cd - dt);
     const uint8_t b = h.input.buttons;
     if ((b & kBtnCry) && h.veil_cd <= 0 && !in_maze(h.pos)) veil(h);
+    // Left click: the knife. It only works on beasts; one that has not noticed him (or any while he is veiled) takes a sneak hit.
+    h.knife_cd = std::max(0.0f, h.knife_cd - dt);
+    if ((b & kBtnFire) && h.knife_cd <= 0 && !in_maze(h.pos)) {
+        h.knife_cd = c.knife_cooldown_s;
+        Beast* prey = nullptr;
+        float nearest = c.knife_reach_m;
+        for (auto& [id, be] : beasts_)
+            if (be.hp > 0 && distance(be.pos, h.pos) <= nearest) nearest = distance(be.pos, h.pos), prey = &be;
+        if (prey) hit_beast(prey->id, c.knife_damage * ((!prey->chasing || h.veil_left > 0) ? c.sneak_mult : 1), h.owner);
+    }
+    // Use, in order: sabotage a Theban building, steal from a loaded Trader, pray at a ready shrine.
     Building* target = nullptr;
     float best = c.heist_reach_m;
-    if (b & kBtnUse && !in_maze(h.pos))
+    const bool use = (b & kBtnUse) && !in_maze(h.pos);
+    if (use)
         for (auto& [id, bd] : buildings_) {
             if (bd.faction != Faction::Thebes || bd.hp <= 0) continue;
             const float d = distance(bd.pos, h.pos);
             if (d <= best) best = d, target = &bd;
         }
-    if (!target) {
+    Unit* mark = nullptr;
+    Shrine* altar = nullptr;
+    if (use && !target) {
+        float tb = c.steal_reach_m;
+        for (auto& [id, u] : units_)
+            if (u.kind == UnitKind::Trader && u.hp > 0 && u.cargo > 0 && distance(u.pos, h.pos) <= tb) tb = distance(u.pos, h.pos), mark = &u;
+        if (!mark)
+            for (auto& [id, sh] : shrines_)
+                if (sh.cooldown <= 0 && distance(sh.pos, h.pos) <= config_.trade.shrine_radius) altar = &sh;
+    }
+    if (!target && !mark && !altar) {
         h.heist = 0;
+        h.deed = 0;
         return;
     }
-    h.heist += dt;
-    if (h.heist >= c.heist_s) {
-        h.heist = 0;
-        damage_building(*target, c.heist_damage, h.owner);
-        add_kleos(Faction::Sparta, c.heist_kleos);
-        emit({Event::Type::ObjectiveDone, target->id, h.owner, target->pos, {}, 0});
+    if (target) {
+        h.deed = 0;
+        h.heist += dt;
+        if (h.heist >= c.heist_s) {
+            h.heist = 0;
+            damage_building(*target, c.heist_damage, h.owner);
+            add_kleos(Faction::Sparta, c.heist_kleos);
+            emit({Event::Type::ObjectiveDone, target->id, h.owner, target->pos, {}, 0});
+        }
+        return;
+    }
+    h.heist = 0;
+    h.deed += dt;
+    Player& me = players_[h.owner];
+    if (mark && h.deed >= c.steal_s) {
+        h.deed = 0;
+        me.goods = std::min(config_.trade.goods_cap, me.goods + mark->cargo);
+        mark->cargo = 0;
+        add_kleos(Faction::Sparta, c.steal_kleos);
+        emit({Event::Type::ObjectiveDone, mark->id, h.owner, mark->pos, {}, 0});
+    } else if (altar && h.deed >= c.worship_s) {
+        h.deed = 0;
+        altar->cooldown = config_.trade.shrine_cooldown_s;
+        altar->progress = 0;
+        me.drachma += c.worship_drachma;
+        gods_share(c.worship_devotion);
+        h.veil_cd = 0;  // the gods look kindly on a prayer: the Veil is ready again
+        emit({Event::Type::ShrineTaken, altar->id, h.owner, altar->pos, {}, c.worship_drachma});
     }
 }
 

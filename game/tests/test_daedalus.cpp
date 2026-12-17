@@ -93,3 +93,43 @@ TEST(daedalus_earns_kleos_from_intruder_seconds) {
     CHECK(after.kleos(Faction::Daedalus) >= k0 + 1);
     CHECK(after.player(r.dd)->bronze > c0 || after.player(r.dd)->bronze >= after.config().daedalus.cap - 1e-6);
 }
+
+TEST(daedalus_lure_looks_like_a_shard_to_all_and_springs_everything_on_a_hero) {
+    Rig r;
+    Sim& sim = r.sim();
+    CHECK(r.trap(5, 20, 21) == CommandResult::Ok);
+    CHECK(sim.traps().size() == 1 && sim.traps()[0].kind == 4);
+    const int k0 = sim.kleos(Faction::Daedalus);
+    CHECK(sim.teleport_hero(r.hero(), maze_to_world_pos(maze_cell_centre(20, 21))));
+    for (int i = 0; i < 30; ++i) sim.tick();
+    const Hero& h = sim.heroes().begin()->second;
+    CHECK(sim.traps().empty());
+    CHECK(h.snare_left > 0 || h.alarm_left > 0 || !h.alive);
+    CHECK(sim.kleos(Faction::Daedalus) >= k0 + sim.config().daedalus.lure_kleos);
+}
+
+TEST(gods_descent_deals_drop_a_solo_hero_into_the_labyrinth_for_a_lasting_buff) {
+    Rig r;
+    Sim& sim = r.sim();
+    uint8_t gd = 255, sp = 255;
+    for (uint8_t i = 0; i < 8 && sim.player(i); ++i) {
+        if (sim.player(i)->faction == Faction::Gods) gd = i;
+        if (sim.player(i)->faction == Faction::Sparta && sim.player(i)->role == 0) sp = i;
+    }
+    CHECK(gd != 255 && sp != 255);
+    sim.add_devotion_for_tests(500);
+    const int hp0 = sim.hero_max_hp(sp);
+    Command offer;
+    offer.type = Command::Type::Power;
+    offer.building = uint32_t(DealId::MinosDescent);
+    CHECK(sim.command(gd, offer) == CommandResult::Ok);
+    Command yes;
+    yes.type = Command::Type::Power;
+    yes.building = kDealAccept;
+    CHECK(sim.command(sp, yes) == CommandResult::Ok);
+    const auto it = sim.heroes().find(sim.player(sp)->hero);
+    CHECK(it != sim.heroes().end());
+    CHECK(in_maze(it->second.pos));
+    CHECK(sim.hero_max_hp(sp) > hp0);
+    CHECK(sim.hero_max_hp(sp) == hp0 * (100 + sim.config().gods.descent_hp_pct) / 100);
+}

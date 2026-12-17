@@ -7,6 +7,12 @@ name: keep-prs-current
 on:
   push:
     branches: [main]
+  # a PR that gets auto-merge after main last moved was never seen by the push run, so also look when auto-merge is
+  # switched on, and every 15 minutes as a backstop
+  pull_request:
+    types: [auto_merge_enabled]
+  schedule:
+    - cron: "*/15 * * * *"
   workflow_dispatch:
 
 permissions:

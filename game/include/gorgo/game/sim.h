@@ -197,6 +197,17 @@ struct InfiltratorConfig {
     int heist_damage = 250;
     int heist_kleos = 3;           // Sparta's Kleos per sabotage
     int death_kleos_pct = 25;      // his death pays Thebes this share of a hero kill
+    // Deeds beyond sabotage (all guesses): a knife for beasts, goods stolen from Traders, prayers at shrines.
+    float knife_reach_m = 3.0f;
+    float knife_cooldown_s = 0.7f;
+    int knife_damage = 30;
+    int sneak_mult = 3;            // x damage on a beast that has not noticed him, or while veiled
+    float steal_s = 2.0f;          // hold Use beside a loaded Trader this long to take its cargo
+    float steal_reach_m = 3.0f;
+    int steal_kleos = 1;
+    float worship_s = 2.5f;        // hold Use at a ready shrine this long to pray
+    int worship_drachma = 15;
+    int worship_devotion = 30;     // the Gods earn this much Devotion from each prayer (gods_share)
 };
 
 // Daedalus, the maze keeper (docs/prototype.md): a seat without a hero that sets traps in the Labyrinth and earns Kleos
@@ -206,7 +217,8 @@ struct DaedalusConfig {
     double base_regen_per_s = 0.5;        // while the maze is empty
     double per_intruder_per_s = 2.0;      // more for every hero inside
     double intruder_s_per_kleos = 15.0;   // 15 hero-seconds in the maze = 1 Kleos
-    int spike_cost = 20, snare_cost = 25, alarm_cost = 15, roar_cost = 40;
+    int spike_cost = 20, snare_cost = 25, alarm_cost = 15, roar_cost = 40, lure_cost = 30;
+    int lure_kleos = 4;            // a hero that takes the bait: spike, snare and alarm at once, and this much Kleos
     int spike_damage = 40;
     float snare_s = 3.0f;                 // a snared hero cannot move
     float alarm_s = 8.0f;                 // an alarmed hero is loud: the Minotaur hears him from far
@@ -301,7 +313,7 @@ struct Hero {
     float javelin_cd = 0, bash_cd = 0, dash_left = 0, plant_cd = 0, hurt = 0;
     float cry_cd = 0, volley_cd = 0;  // ability cooldowns, seconds
     float snare_left = 0, alarm_left = 0;  // Daedalus' traps: cannot move, and loud to the Minotaur
-    float veil_left = 0, veil_cd = 0, heist = 0;  // the infiltrator: Veil seconds left, its cooldown, sabotage progress
+    float veil_left = 0, veil_cd = 0, heist = 0, knife_cd = 0, deed = 0;  // the infiltrator: Veil seconds left, its cooldown, sabotage progress
     uint8_t weapon = 0;               // 0 = javelin, 1..kWeaponOffers = the bought weapon of that shop slot
     bool next_weapon_was_down = false;
     float since_hurt = 99.0f, regen_acc = 0;  // seconds since the last damage taken; health regained but not yet whole
@@ -350,6 +362,7 @@ struct Player {
     uint32_t hero = 0;  // Spartan players
     uint32_t entity = 0;  // id of the player's private state entity
     int standards = 0;
+    bool descended = false;  // took a Descent deal: more health for good, and a quicker Veil
     uint8_t role = 0;  // 1 = the infiltrator (a Sparta-faction hero with other rules)
 };
 
@@ -428,7 +441,7 @@ public:
     struct Trap {
         uint32_t id = 0;
         Vec2 pos;      // world frame (shifted)
-        uint8_t kind = 1;  // 1 spike, 2 snare, 3 alarm
+        uint8_t kind = 1;  // 1 spike, 2 snare, 3 alarm, 4 lure (a fake Thread Shard)
     };
     const std::vector<Trap>& traps() const { return traps_; }
     bool has_daedalus() const;
@@ -459,6 +472,7 @@ public:
     // Puts a unit on the map without going through a tooth field (tests only).
     void give_goods_for_tests(uint8_t player, int n) { if (player < players_.size()) players_[player].goods = n; }
     bool hit_beast_for_tests(uint32_t id, int damage, uint8_t attacker) { return hit_beast(id, damage, attacker); }
+    void set_cargo_for_tests(uint32_t unit_id, int cargo) { if (auto it = units_.find(unit_id); it != units_.end()) it->second.cargo = cargo; }
     uint32_t spawn_unit_for_tests(uint8_t owner, UnitKind kind, Vec2 pos);
     // Live plus queued units of a Theban player, and the cap Sow enforces.
     size_t population(uint8_t player) const;
