@@ -85,13 +85,51 @@ static func _post(parent: Node3D, pos: Vector3, h: float, r: float = 0.18) -> vo
 
 
 static func make(kind: String) -> Node3D:
+	var n: Node3D
 	match kind:
-		"dock": return _dock()
-		"post": return _trade_post()
-		"beacon": return _beacon()
-		"gate": return _gate()
-		"lair": return _lair()
-	return Node3D.new()
+		"dock": n = _dock()
+		"post": n = _trade_post()
+		"beacon": n = _beacon()
+		"gate": n = _gate()
+		"lair": n = _lair()
+		_: return Node3D.new()
+	n.tree_entered.connect(func() -> void: _animate(n, kind), CONNECT_ONE_SHOT)
+	return n
+
+
+## Looping idle motion, started when the landmark enters the tree: flames flicker, flags flutter, sails sway,
+## the lantern breathes, lair rings pulse.
+static func _animate(root: Node3D, kind: String) -> void:
+	match kind:
+		"beacon":
+			var flame := root.get_node_or_null("flame") as Node3D
+			if flame != null:
+				_loop(root, flame, "rotation:y", 0.0, TAU, 2.2, false)
+				_loop(root, flame, "position:y", 3.5, 3.72, 0.37)
+		"post":
+			var flag := root.get_node_or_null("flag") as Node3D
+			if flag != null:
+				_loop(root, flag, "rotation:y", -0.35, 0.35, 0.9)
+		"dock":
+			var sail := root.get_node_or_null("sail") as Node3D
+			if sail != null:
+				_loop(root, sail, "rotation:y", -0.1, 0.1, 2.6)
+			var lamp := root.get_node_or_null("lamp") as OmniLight3D
+			if lamp != null:
+				_loop(root, lamp, "light_energy", 0.6, 1.0, 0.8)
+		"lair":
+			for i in 2:
+				var ring := root.get_node_or_null("ring%d" % i) as MeshInstance3D
+				if ring != null:
+					_loop(root, ring, "material_override:albedo_color:a", 1.0, 0.35, 0.9 + 0.7 * i)
+
+
+static func _loop(owner_node: Node, target: Object, prop: String, a: Variant, b: Variant, period: float, pingpong := true) -> void:
+	var tw := owner_node.create_tween().set_loops()
+	tw.set_trans(Tween.TRANS_SINE)
+	tw.tween_property(target, prop, b, period * 0.5 if pingpong else period).from(a)
+	if pingpong:
+		tw.tween_property(target, prop, a, period * 0.5)
 
 
 ## A beast's ground: a red disc out to where it gives up the chase (28 m), a bright ring at the
@@ -108,8 +146,11 @@ static func _lair() -> Node3D:
 	disc.material_override = _flat(Color(1.0, 0.2, 0.15, 0.28))
 	disc.position.y = 1.0
 	root.add_child(disc)
+	var ri := 0
 	for r in [28.0, 12.0]:
 		var ring := MeshInstance3D.new()
+		ring.name = "ring%d" % ri
+		ri += 1
 		var tm := TorusMesh.new()
 		tm.outer_radius = r
 		tm.inner_radius = r - (0.7 if r > 20.0 else 0.5)
@@ -145,10 +186,12 @@ static func _dock() -> Node3D:
 	_post(root, Vector3(0, 0.8, 4.2), 5.0, 0.15)
 	var sail := _box(root, Vector3(0.1, 3.2, 3.0), Vector3(0.1, 3.4, 4.2), "sail")
 	sail.rotation.y = 0.0
+	sail.name = "sail"
 	for p in [Vector3(-3, 0.9, 0.3), Vector3(-2.2, 0.9, -0.5), Vector3(-2.6, 1.6, 0.0)]:
 		_box(root, Vector3(0.8, 0.8, 0.8), p, "crate")
 	_box(root, Vector3(0.9, 3.4, 0.9), Vector3(4.3, 1.7, -1.8), "stone", Vector3(1, 3, 1))  # a lantern pillar
 	var lamp := OmniLight3D.new()
+	lamp.name = "lamp"
 	lamp.position = Vector3(4.3, 3.8, -1.8)
 	lamp.light_color = Color(1.0, 0.8, 0.5)
 	lamp.omni_range = 9.0
