@@ -20,6 +20,9 @@ var _mine_dist := 0.0
 var _standards: Array = []
 var _shrines: Array = []   # [Vector3 pos, capture_pct, cooldown_s]
 var _objs: Array = []      # [Vector3 pos, color, label]
+var _maze_goal := ""       # the Labyrinth goal line, empty on the surface
+const THREAD_COL := Color(1.0, 0.85, 0.3)
+const HEART_COL := Color(1.0, 0.35, 0.3)
 var _carrying := false
 var _shop_valid := false
 var _shop_t := Vector3.ZERO
@@ -134,6 +137,7 @@ func _process(dt: float) -> void:
 	_shop_panel.text = ""
 	_shop_panel.position = Vector2(get_viewport_rect().size.x - 520.0, 330)
 	_objs.clear()
+	_maze_goal = ""
 	_carrying = false
 	_shop_valid = false
 	var shop = w.get("shop", null)
@@ -197,6 +201,9 @@ func _process(dt: float) -> void:
 			continue
 		_shrines.append([Vector3(float(r[1]), 2.5, float(r[2])), int(r[3]), int(r[4])])
 	var stone_next := 1
+	var maze_rows := 0
+	var shards_total := 0
+	var shards_taken := 0
 	var riddle_rest := false
 	for o in w.get("objectives", []):
 		var kind := int(o[1])
@@ -210,12 +217,24 @@ func _process(dt: float) -> void:
 				_objs.append([p3, STONE_COL if int(o[5]) == 0 else Color(0.6, 0.6, 0.6), "STONE %d%s" % [int(o[4]), " (done)" if int(o[5]) == 1 else ""]])
 		elif kind == 5 and d < 120.0:  # a Daimon: it heals what you are fighting; kill it
 			_objs.append([p3, Color(1.0, 0.9, 0.35), "DAIMON %d%% (kills heal-lock)" % int(o[4])])
+		elif (kind == 7 or kind == 8) and d < 400.0:  # Labyrinth goals: shards (4) and the heart of the maze
+			maze_rows += 1
+			if kind == 7:
+				shards_total += 1
+				if int(o[5]) == 0:
+					_objs.append([Vector3(p3.x, 1.6, p3.z), THREAD_COL, "THREAD SHARD  %dm" % int(d)])
+				else:
+					shards_taken += 1
+			elif int(o[5]) == 0:
+				_objs.append([Vector3(p3.x, 1.6, p3.z), HEART_COL, "THE HEART  %dm  (the Minotaur lairs here)" % int(d)])
 		elif kind == 1 and int(o[5]) == 0 and d < 60.0:
 			_objs.append([p3, BEAST_COL, "BEAST %d%%" % int(o[4])])
 		elif kind == 2:
 			_carrying = int(o[4]) == 1
 			if int(o[5]) == 0 and not _carrying:
 				_objs.append([p3, RELIC_COL, "RELIC  %dm" % int(d)])
+	if maze_rows > 0:
+		_maze_goal = "LABYRINTH: open the shards (%d / %d) for loot and Kleos, reach THE HEART for a big Kleos prize. Run from the Minotaur: it hurts, then pauses to feed. Leave by a gate (F)." % [shards_taken, shards_total]
 	if shop is Dictionary:
 		_shop_valid = true
 		_shop_t = Vector3(float(shop.get("x", 0)), 3.0, float(shop.get("y", 0)))
@@ -294,6 +313,10 @@ func _draw() -> void:
 		_marker(r[0], SHRINE_COL if r[2] == 0 else Color(0.5, 0.5, 0.5), "SHRINE %s" % ("" if r[2] == 0 else "(rests)"))
 	for ob in _objs:
 		_marker(ob[0], ob[1], ob[2])
+	if _maze_goal != "":
+		var f := ThemeDB.fallback_font
+		var w := get_viewport_rect().size.x
+		draw_string(f, Vector2(24, 84), _maze_goal, HORIZONTAL_ALIGNMENT_LEFT, w - 48, 20, Color(1, 0.92, 0.6))
 	if _shop_valid:
 		_marker(_shop_t, SHOP_COL, "SHOP  %dm" % int(_shop_dist))
 	if _mine_valid and _mine_dist > MINE_RADIUS:

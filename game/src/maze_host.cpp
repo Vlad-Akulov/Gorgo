@@ -69,7 +69,31 @@ std::vector<MazeCell> maze_entrances(const labyrinth::fair::Layout& l) {
 MazeHost::MazeHost(uint64_t match_seed, uint32_t season)
     : layout_(labyrinth::fair::generate(match_seed, season)), graph_(layout_), map_(build_maze_map(layout_)), match_seed_(match_seed), layout_season_(season) {
     minotaur_ = std::make_unique<labyrinth::Minotaur>(&graph_, labyrinth::MinotaurConfig{}, match_seed ^ season);
+    // One shard vault per quarter: among that quarter's dead ends at least 18 steps from the chamber, the one the seed
+    // picks (the deepest dead end when the quarter has none that far). Never inside the chamber.
+    const std::vector<int> depth = labyrinth::fair::depths(layout_);
+    uint64_t rng = match_seed * 0x9E3779B97F4A7C15ull + season + 0x5851F42D4C957F2Dull;
+    for (int q = 0; q < 4; ++q) {
+        std::vector<int> far, any;
+        for (int cy = 0; cy < kSize; ++cy)
+            for (int cx = 0; cx < kSize; ++cx) {
+                if ((cx > kCentre ? 1 : 0) + (cy > kCentre ? 2 : 0) != q || std::abs(cx - kCentre) <= kChamberR + 1 || std::abs(cy - kCentre) <= kChamberR + 1) continue;
+                const uint8_t bits = layout_.walls[size_t(cy * kSize + cx)] & 15;
+                const int d = depth[size_t(cy * kSize + cx)];
+                if (d < 0 || (bits & (bits - 1)) != 0 || bits == 0) continue;
+                any.push_back(cy * kSize + cx);
+                if (d >= 18) far.push_back(cy * kSize + cx);
+            }
+        if (any.empty()) continue;
+        rng ^= rng >> 30, rng *= 0xBF58476D1CE4E5B9ull, rng ^= rng >> 27, rng *= 0x94D049BB133111EBull, rng ^= rng >> 31;
+        int cell;
+        if (!far.empty()) cell = far[size_t(rng % far.size())];
+        else cell = *std::max_element(any.begin(), any.end(), [&](int a, int b) { return depth[size_t(a)] < depth[size_t(b)]; });
+        vaults_.push_back({maze_to_world_pos(maze_cell_centre(cell % kSize, cell / kSize)), false});
+    }
 }
+
+Vec2 MazeHost::heart_pos() const { return maze_to_world_pos(maze_cell_centre(kCentre, kCentre)); }
 
 std::vector<Vec2> MazeHost::entrance_positions() const {
     std::vector<Vec2> out;
@@ -106,6 +130,11 @@ MazeHost::Outcome MazeHost::step(const std::vector<Body>& heroes) {
         in.push_back(i);
         ids.push_back(b.id);
         if (in_chamber(b.pos) && rewarded_.insert(b.id).second) out.reached.push_back(b.id);
+        for (size_t v = 0; v < vaults_.size(); ++v)
+            if (!vaults_[v].taken && distance(b.pos, vaults_[v].pos) <= kVaultReachM) {
+                vaults_[v].taken = true;
+                out.looted.push_back({b.id, v});
+            }
     }
     const labyrinth::StepResult r = minotaur_->step(std::span<const labyrinth::Intruder>(in.data(), in.size()));
     if (r.hit && *r.hit >= 1 && *r.hit <= ids.size()) out.caught.push_back(ids[*r.hit - 1]);

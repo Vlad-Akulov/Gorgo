@@ -54,7 +54,18 @@ public:
         Vec2 pos;          // world frame (shifted by kMazeWorldX)
         bool loud = false; // fighting or throwing
     };
+    // A Thread shard vault: one in a dead end of each quarter of the maze, deep (far from the entrances). The first hero
+    // within kVaultReachM takes it. Deterministic from the match seed and season, so the clients need nothing but the row.
+    struct Vault {
+        Vec2 pos;         // world frame (shifted)
+        bool taken = false;
+    };
+    static constexpr float kVaultReachM = 2.4f;
+    const std::vector<Vault>& vaults() const { return vaults_; }
+    Vec2 heart_pos() const;          // centre of the chamber, world frame
+    bool heart_claimed() const { return !rewarded_.empty(); }
     struct Outcome {
+        std::vector<std::pair<uint32_t, size_t>> looted;  // (hero, vault index) taken this step
         std::vector<uint32_t> caught;   // heroes the Minotaur reached this step
         std::vector<uint32_t> reached;  // heroes that stepped into the chamber for the first time
     };
@@ -78,6 +89,7 @@ private:
     std::shared_ptr<const GameMap> map_;
     std::unique_ptr<labyrinth::Minotaur> minotaur_;
     std::set<uint32_t> rewarded_;
+    std::vector<Vault> vaults_;
     uint64_t match_seed_ = 0, layout_season_ = 0;
     uint32_t respawns_ = 0;
 };

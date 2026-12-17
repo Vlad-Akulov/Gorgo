@@ -727,6 +727,10 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 				Landmarks.set_beacon(_post_marks[id], int(o[5]) == 1, int(o[4]))
 				seen[id] = true
 				continue
+			7, 8:  # Labyrinth goals: a glowing pillar (gold shard vault, red heart); gone once taken
+				e = _ensure(id, "mazegoal%d" % kind, func() -> Node3D: return FpsModels.goal_pillar(Color(1.0, 0.85, 0.3) if kind == 7 else Color(1.0, 0.3, 0.25)))
+				_set_target(e, pos, 0.0, 100, false)
+				(e["node"] as Node3D).visible = int(o[5]) == 0
 			3:
 				var lit := int(o[5]) == 1
 				e = _ensure(id, "stone%d" % (1 if lit else 0), func() -> Node3D: return FpsModels.make("objective_stone", FpsModels.stone_placeholder.bind(lit)))

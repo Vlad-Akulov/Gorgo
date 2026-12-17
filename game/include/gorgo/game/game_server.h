@@ -48,6 +48,10 @@ struct GameServerConfig {
     uint32_t maze_season = 0;
     // Kleos the Spartans earn the first time a hero reaches the chamber each match (guess).
     int maze_chamber_kleos = 30;
+    // Each Thread shard vault (four per Labyrinth): Kleos, Drachma and monster goods for the Spartan who opens it (guesses).
+    int maze_vault_kleos = 12, maze_vault_drachma = 40, maze_vault_goods = 2;
+    // A Minotaur catch takes this share of the hero's maximum health (100 = the old instant kill). It then feeds for 2 s.
+    int maze_catch_pct = 60;
     // Surface spots of the entrances (gate N, gate S, then the open shafts); empty = spread around the chokepoint.
     std::vector<Vec2> maze_gates;
     // Roaming neutral monsters (world/wander), replicated as kTypeMonster entities with the same interest rules as
@@ -68,6 +72,7 @@ public:
 
     const Sim& sim() const { return *sim_; }
     Sim& sim_for_tests() { return *sim_; }
+    const MazeHost* maze_for_tests() const { return maze_.get(); }
     net::Server& net() { return server_; }
     size_t humans() const;
     uint64_t matches_started() const { return matches_started_; }
@@ -148,6 +153,7 @@ private:
     std::map<uint32_t, uint64_t> pocket_melee_next_;  // Thebes unit id -> sim tick it may strike an Argo unit again
     std::shared_ptr<MazeHost> maze_;
     uint32_t maze_entity_ = 0;
+    uint32_t maze_vault_first_ = 0;  // ids of the four vault rows, then the heart row
     bool maze_boss_alive_ = true;
     int maze_wakes_ = 0;  // Gods' wake-the-Minotaur casts already applied to it
     uint32_t match_seed_ = 0;
