@@ -11,9 +11,9 @@ extends Node3D
 const HudScript := preload("res://scripts/rts/rts_hud.gd")
 
 const VISION_M := 45.0
-const MAX_HP := {"unit1": 40, "unit2": 200, "unit3": 400, "unit4": 40, "unit5": 30, "unit6": 80, "unit7": 60, "field": 500, "sawmill": 500, "standard": 400, "tower": 600, "hero": 100}
-const KIND_ENTITY := {1: "theban_runner", 2: "theban_shieldwall", 3: "theban_brute", 4: "theban_sower", 5: "theban_bone_slinger", 6: "theban_war_drum_carrier", 7: "theban_sower"}
-const KIND_RADIUS := {1: 0.4, 2: 0.55, 3: 0.8, 4: 0.4, 5: 0.4, 6: 0.5, 7: 0.45}
+const MAX_HP := {"unit1": 40, "unit2": 200, "unit3": 400, "unit4": 40, "unit5": 30, "unit6": 80, "unit7": 60, "unit8": 600, "field": 500, "sawmill": 500, "standard": 400, "tower": 600, "hero": 100}
+const KIND_ENTITY := {1: "theban_runner", 2: "theban_shieldwall", 3: "theban_brute", 4: "theban_sower", 5: "theban_bone_slinger", 6: "theban_war_drum_carrier", 7: "theban_sower", 8: "theban_brute"}
+const KIND_RADIUS := {1: 0.4, 2: 0.55, 3: 0.8, 4: 0.4, 5: 0.4, 6: 0.5, 7: 0.45, 8: 0.6}
 const OWN_COLOR := Color(0.62, 0.35, 0.85)
 const ENEMY_COLOR := Color(0.85, 0.15, 0.12)
 const BUILD_COST := 90

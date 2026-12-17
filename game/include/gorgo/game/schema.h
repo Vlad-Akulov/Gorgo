@@ -44,7 +44,7 @@ inline constexpr uint8_t kObjBeacon = 6, kObjDivine = 5;  // beacon (6): progres
 // (kObjDivine:) a Gods' Daimon: progress = hp percent, reserved[0] = aura, reserved[1] = mode
 inline constexpr uint8_t kTypeMonster = 7; // a roaming neutral monster (world/wander), see monsters.h
 
-enum class UnitKind : uint8_t { Runner = 1, Shieldwall = 2, Brute = 3, Worker = 4, Slinger = 5, Drummer = 6, Trader = 7 };
+enum class UnitKind : uint8_t { Runner = 1, Shieldwall = 2, Brute = 3, Worker = 4, Slinger = 5, Drummer = 6, Trader = 7, Guard = 8 };
 enum class BuildingKind : uint8_t { Standard = 1, ToothField = 2, Tower = 3, Sawmill = 4, Barracks = 5, Pit = 6 };
 
 inline constexpr size_t kUnitStateSize = 16;

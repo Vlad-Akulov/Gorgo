@@ -179,3 +179,33 @@ TEST(infiltrator_steals_a_traders_cargo_and_prays_at_a_shrine) {
     CHECK(r.sim.shrines().at(sid).cooldown > 0);
     CHECK(r.sim.player(r.od)->drachma >= d0 + r.sim.config().infil.worship_drachma);
 }
+
+TEST(infiltrator_robs_the_shops_till_by_holding_use_at_the_counter) {
+    SimConfig c;
+    c.infil.hp_pct = 100000;
+    c.trade.season_seconds = 20.0f;
+    c.match_seconds = 900.0f;
+    Rig r(c);
+    r.sim.set_bot(r.od, false);
+    const_cast<Player*>(r.sim.player(r.sp))->drachma = 3000;  // the Spartan shops, which fills the till
+    CHECK(r.sim.teleport_hero(r.sim.player(r.sp)->hero, r.sim.shop().pos));
+    Command buy;
+    buy.type = Command::Type::Buy;
+    buy.building = uint32_t(Item::HeroHp);
+    CHECK(r.sim.command(r.sp, buy) == CommandResult::Ok);
+    buy.building = uint32_t(Item::JavelinDamage);
+    CHECK(r.sim.command(r.sp, buy) == CommandResult::Ok);
+    r.run(int(61 * r.sim.config().tick_hz));  // the loot season arrives
+    CHECK(r.sim.shop().exists());
+    const int till = r.sim.shop().till;
+    CHECK(till > 0);
+    r.hold(0, 1);
+    CHECK(r.sim.teleport_hero(r.hero()->id, r.sim.shop().pos + Vec2{1.0f, 0}));
+    const double d0 = r.sim.player(r.od)->drachma;
+    for (int i = 0; i < int(3.0 * r.sim.config().tick_hz); ++i) {
+        r.sim.teleport_hero(r.hero()->id, r.sim.shop().pos + Vec2{1.0f, 0});
+        r.hold(kBtnUse, 1);
+    }
+    CHECK(r.sim.player(r.od)->drachma > d0);
+    CHECK(r.sim.shop().till < till);
+}
