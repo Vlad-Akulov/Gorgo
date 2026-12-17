@@ -573,7 +573,7 @@ func _tag(node: Node3D, text: String, height: float, col := Color(1, 0.95, 0.8))
 	tag.outline_size = 12
 	node.add_child(tag)
 
-const LANDMARK_TAGS := {"dock": ["DOCK: goods are sold here", 6.0], "post": ["TRADE POST", 5.0], "beacon": ["BEACON", 7.0]}
+const LANDMARK_TAGS := {"dock": ["DOCK: goods are sold here", 6.0], "post": ["TRADE POST", 5.0], "beacon": ["BEACON", 7.0], "lair": ["BEAST LAIR (fight inside the ring)", 4.0]}
 
 func _landmark(key: String, kind: String, pos: Vector2) -> void:
 	if not _trade_marks.has(key):
@@ -658,6 +658,9 @@ func _update_trade_marks(w: Dictionary) -> void:
 				(d.get_node("Halo") as Node3D).position.y = 2.4 + sin(Time.get_ticks_msec() / 300.0) * 0.15 + 0.0
 			1:
 				var bk := (int(o[6]) >> 1) & 3
+				var lair_key := "obj%d_lair" % int(o[0])
+				if not _trade_marks.has(lair_key):
+					_landmark(lair_key, "lair", at)  # fixed where the beast was first seen (its home)
 				_trade_mark("%s_%d" % [key, bk], Color(0.9, 0.3, 0.25), 0.8, 1.6, at, BEAST_MODELS[bk])
 				key = "%s_%d" % [key, bk]
 				(_trade_marks[key] as Node3D).visible = int(o[5]) == 0
@@ -677,6 +680,7 @@ func _update_trade_marks(w: Dictionary) -> void:
 	for o in w.get("objectives", []):
 		live["div%d" % int(o[0]) if int(o[1]) == 5 else "obj%d_%d" % [int(o[0]), (int(o[6]) >> 1) & 3]] = true
 		live["obj%d" % int(o[0])] = true
+		live["obj%d_lair" % int(o[0])] = true
 	for k in _trade_marks.keys():  # Daimons and summoned beasts come and go
 		if (k.begins_with("div") or k.begins_with("obj")) and not live.has(k):
 			(_trade_marks[k] as Node3D).queue_free()

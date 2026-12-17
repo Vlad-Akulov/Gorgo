@@ -658,6 +658,7 @@ func _set_target(e: Dictionary, pos: Vector3, heading: float, hp: int, rotate: b
 
 var _town: Node3D  # the merchants' trading post at the shop spot
 var _port_mark: Node3D
+var _lair_marks := {}   # beast id -> its lair ring, fixed where it was first seen
 var _post_marks := {}   # trade post id -> its model
 
 
@@ -714,6 +715,11 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 		match kind:
 			1:
 				var bk := (int(o[6]) >> 1) & 3
+				if not _lair_marks.has(id):
+					var lair := Landmarks.make("lair")
+					add_child(lair)
+					lair.position = Vector3(pos.x, _gy(pos.x, pos.z), pos.z)
+					_lair_marks[id] = lair
 				e = _ensure(id, "beast%d" % bk, func() -> Node3D: return FpsModels.make(BEAST_MODELS[bk], FpsModels.beast_placeholder))
 				e["max_hp"] = 100
 				var prev: Vector3 = e["target"]
