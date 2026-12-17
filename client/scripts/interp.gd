@@ -7,7 +7,7 @@ extends RefCounted
 ## most MAX_EXTRAPOLATION) when the network starves us.
 
 const WINDOW := 1.0           # seconds of snapshots kept
-const MIN_DELAY := 0.05
+const MIN_DELAY := 0.1   # never below two 20 Hz snapshot gaps, so we interpolate instead of extrapolating
 const MAX_DELAY := 0.25
 const MAX_EXTRAPOLATION := 0.1
 const TELEPORT_M := 10.0
@@ -66,7 +66,9 @@ func push(world: Dictionary, arrival: float) -> void:
 		offset = o
 		_have_offset = true
 	elif o < offset:
-		offset = o                      # a faster packet than any seen: trust it
+		# a faster packet than any seen: follow it quickly but not in one jump, because a jump
+		# pushes render time past the newest snapshot (extrapolation) and units then snap back
+		offset += (o - offset) * 0.25
 	else:
 		offset += (o - offset) * 0.002  # creep up slowly so a permanent slowdown is followed
 	jitter += ((o - offset) - jitter) * 0.05
