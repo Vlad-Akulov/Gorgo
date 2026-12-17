@@ -648,6 +648,20 @@ var _post_marks := {}   # trade post id -> its model
 
 
 var _shrine_nodes := {}
+func _daimon_node() -> Node3D:
+	var root := FpsModels.make("nereid_siren_dancer", FpsModels.beast_placeholder)
+	root.scale = Vector3.ONE * 1.5
+	var beam := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.08
+	cm.bottom_radius = 0.25
+	cm.height = 14.0
+	beam.mesh = cm
+	beam.material_override = FpsModels.mat(Color(1.0, 0.9, 0.4), 2.5)
+	beam.position = Vector3(0, 7.0, 0)
+	root.add_child(beam)
+	return root
+
 const BEAST_MODELS := ["calydonian_boar", "wolf_pack_wolf", "nemean_lion", "lycaon_werewolf"]
 
 ## Beasts, the relic and the riddle stones: [id, kind, x, y, progress, aux0, aux1] (docs/prototype.md).
@@ -690,7 +704,7 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 				_set_target(e, pos, 0.0, int(o[4]), false)
 				(e["node"] as Node3D).visible = int(o[5]) == 0
 			5:  # a Daimon (shoot it: it heals the Theban side)
-				e = _ensure(id, "daimon", func() -> Node3D: return FpsModels.make("nereid_siren_dancer", FpsModels.beast_placeholder))
+				e = _ensure(id, "daimon", func() -> Node3D: return _daimon_node())
 				e["max_hp"] = 100
 				_set_target(e, pos, 0.0, int(o[4]), false)
 			2:

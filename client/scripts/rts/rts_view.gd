@@ -562,6 +562,14 @@ func _landmark(key: String, kind: String, pos: Vector2) -> void:
 		_trade_marks[key] = n
 	(_trade_marks[key] as Node3D).position = Vector3(pos.x, _gy(pos.x, pos.y), pos.y)
 
+func minimap_daimons() -> Array:
+	var out: Array = []
+	for k in _trade_marks.keys():
+		if k.begins_with("div"):
+			var n := _trade_marks[k] as Node3D
+			out.append(Vector2(n.position.x, n.position.z))
+	return out
+
 func _update_trade_marks(w: Dictionary) -> void:
 	var shop = w.get("shop", null)
 	if shop is Dictionary and _town == null:
@@ -577,6 +585,21 @@ func _update_trade_marks(w: Dictionary) -> void:
 				key = "div%d" % int(o[0])
 				_trade_mark(key, Color(1.0, 0.95, 0.6), 0.5, 2.2, at, "nereid_siren_dancer")
 				var d := _trade_marks[key] as Node3D
+				d.scale = Vector3.ONE * 1.6  # bigger than a unit, with a tall beam: it must be seen from the camera height
+				if not d.has_node("Beam"):
+					var beam := MeshInstance3D.new()
+					beam.name = "Beam"
+					var cm := CylinderMesh.new()
+					cm.top_radius = 0.12
+					cm.bottom_radius = 0.35
+					cm.height = 16.0
+					beam.mesh = cm
+					var bm := _mat(Color(1.0, 0.9, 0.4), 2.5)
+					bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+					bm.albedo_color.a = 0.35
+					beam.material_override = bm
+					beam.position = Vector3(0, 8.0, 0)
+					d.add_child(beam)
 				if not d.has_node("Halo"):
 					var halo := MeshInstance3D.new()
 					halo.name = "Halo"
@@ -942,7 +965,10 @@ func _on_event(ev) -> void:
 		_burst(p, OWN_COLOR if owner == 2 else ENEMY_COLOR, 3.0)
 	elif t == "god_power":
 		if int(ev.get("a", 0)) == 12:  # a Daimon: 3 = it blessed someone, 4 = one fell
-			if int(ev.get("value", 0)) == 3:
+			if int(ev.get("value", 0)) == 1:
+				_burst(p, Color(1.0, 0.9, 0.4), 5.0)
+				hud.toast("The gods send a Daimon")
+			elif int(ev.get("value", 0)) == 3:
 				_burst(p, Color(1.0, 0.9, 0.4), 2.5)
 			elif int(ev.get("value", 0)) == 4:
 				_burst(p, Color(0.9, 0.9, 1.0), 4.0)
