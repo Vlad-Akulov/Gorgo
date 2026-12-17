@@ -522,3 +522,7 @@ Seat 8 (`--faction daedalus`, menu "Daedalus"). He is a tower-defense seat insid
 - **Bot**: a Daedalus bot lays a trap ahead of each hero in the maze when nobody sits there.
 - **Not built**: moving walls. Clients regenerate the maze from its seed, so edits need a new sync message. Godot view is `client/scripts/daedalus/daedalus_view.gd`, not yet run under Godot.
 - Gotcha: a server with nobody connected restarts the match after 15 s, so long tests step `sim.tick()` directly.
+
+### Descent deals (the Gods)
+
+Two more deals for the solo heroes (ids 106 Minos' Descent for the Spartan, 107 Odysseus' Descent for the infiltrator; same cost, vow and wrath as the others). Accepting drops the hero at the Labyrinth's entrance, heals it, and sets `Player::descended`: +30% maximum health for the rest of the match (`GodConfig::descent_hp_pct`), and the infiltrator's Veil rests in half the time. Offering needs a Labyrinth in the match. The Gods bot does not offer these yet.
