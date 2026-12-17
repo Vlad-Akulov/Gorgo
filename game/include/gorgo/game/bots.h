@@ -9,6 +9,7 @@
 #pragma once
 
 #include <cstdint>
+#include <map>
 #include <set>
 #include <vector>
 
@@ -70,9 +71,10 @@ private:
     };
     std::vector<Wave> waves_;
     std::set<uint32_t> claimers_;    // runners sent to claim mines
+    std::map<uint32_t, std::set<uint32_t>> beacon_squads_;  // beacon id -> units sent to hold it
     std::set<uint32_t> dispatched_;  // Theban units already sent out
     // Spartan errands: the systems beyond fighting (shop, goods, shrines, beasts, relic, riddle, trade posts).
-    enum class Errand : uint8_t { None, Shop, Shrine, Beast, Relic, Deliver, Stone, Post };
+    enum class Errand : uint8_t { None, Shop, Shrine, Beast, Relic, Deliver, Stone, Post, Beacon };
     struct Plan { Errand kind = Errand::None; Vec2 pos; float reach = 3.0f; uint32_t id = 0; };
     Plan choose_errand(const Sim& sim, uint8_t player, const Hero& h) const;
     void shop_actions(Sim& sim, uint8_t player);

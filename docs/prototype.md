@@ -458,3 +458,8 @@ On by default (`gorgo_server --classic-economy` restores the old rules). Numbers
 - Traders only carry what others make: with the tiered economy they buy the Merchants' warehouse stock at the shop and sell at the port; neutral posts are for the Merchants' caravans and the Spartan's raids.
 - Crowds: separation pushes are summed and capped per tick, so a big army spreads instead of vibrating.
 - Bridge: `{"type":"build","x","y","kind":2|4|5|6}`; `me.wood` in the Thebes view.
+
+## Beacons and the doubled map
+
+- The prototype map is now 512 m a side (`tile_size_m` 8, was 4): room for new places, but every trip takes twice as long. Hero and unit speeds are unchanged.
+- Beacons (`BeaconConfig` in trade.h, objective kind 6): three neutral watch-fires. Four or more Theban fighters (not Workers or Traders) standing at one for 8 s light it; a lit beacon pays Thebes 1.5 Bronze/s and 1 Kleos per 25 s. The Spartan hero standing in the ring alone for 5 s puts it out (+2 Kleos). A swarm has to split into squads and still answer the hero. The bots do both.

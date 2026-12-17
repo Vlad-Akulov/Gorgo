@@ -93,3 +93,31 @@ TEST(economy_a_bot_match_cuts_wood_buys_blueprints_and_raises_a_barracks) {
     CHECK(shields >= 3);
     CHECK(shields > 0);
 }
+
+TEST(beacons_theban_fighters_light_them_and_a_lone_hero_puts_them_out) {
+    SimConfig cfg;
+    cfg.trade.beacons.spots = {{100, 100}};
+    Sim sim(proto(), cfg);
+    const uint8_t sp = sim.add_player(Faction::Sparta, "s", false);
+    const uint8_t th = sim.add_player(Faction::Thebes, "t", false);
+    sim.begin_match();
+    CHECK(sim.beacons().size() == 1);
+    const Vec2 at = sim.beacons()[0].pos;
+    for (int i = 0; i < 4; ++i) sim.spawn_unit_for_tests(th, UnitKind::Shieldwall, at + Vec2{float(i), 0});
+    sim.spawn_unit_for_tests(th, UnitKind::Worker, at);  // workers do not count
+    sim.teleport_hero(sim.player(sp)->hero, {5, 5});
+    for (int i = 0; i < 60 * 12; ++i) sim.tick();
+    CHECK(sim.beacons()[0].lit);
+    const double bronze = sim.player(th)->bronze;
+    for (int i = 0; i < 60 * 4; ++i) sim.tick();
+    CHECK(sim.player(th)->bronze > bronze + 3.0);  // a lit beacon pays
+    // The fighters leave, the hero stands alone: out it goes.
+    std::vector<uint32_t> ids;
+    for (const auto& [id, u] : sim.units()) ids.push_back(id);
+    for (uint32_t id : ids) sim.teleport_unit(id, {at.x + 60, at.y});
+    sim.teleport_hero(sim.player(sp)->hero, at);
+    const int kleos = sim.kleos(Faction::Sparta);
+    for (int i = 0; i < 60 * 7; ++i) sim.tick();
+    CHECK(!sim.beacons()[0].lit);
+    CHECK(sim.kleos(Faction::Sparta) > kleos);
+}

@@ -302,6 +302,31 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
         }
     }
 
+    // Beacons: a small squad of fighters holds each one, so the swarm splits into a few posts and a main body.
+    if (!sim.beacons().empty() && clock_ > 60) {
+        for (const Beacon& bc : sim.beacons()) {
+            auto& squad = beacon_squads_[bc.id];
+            for (auto it = squad.begin(); it != squad.end();) it = (sim.units().count(*it) && sim.units().at(*it).hp > 0) ? std::next(it) : squad.erase(it);
+            for (const auto& [id, u] : sim.units()) {
+                if (squad.size() >= 5) break;
+                if (u.owner != player || u.hp <= 0 || dispatched_.count(id)) continue;
+                if (u.kind != UnitKind::Shieldwall && u.kind != UnitKind::Runner && u.kind != UnitKind::Brute) continue;
+                squad.insert(id), dispatched_.insert(id);
+            }
+            if (squad.empty()) continue;
+            Command c;
+            c.type = Command::Type::AttackMove;
+            c.target = bc.pos;
+            c.units.assign(squad.begin(), squad.end());
+            if (!bc.lit || bc.light > 0) sim.command(player, c);
+            else {  // lit: stand guard, reissued so a squad pushed off comes back
+                bool far = false;
+                for (uint32_t id : squad) far |= distance(sim.units().at(id).pos, bc.pos) > 6.0f;
+                if (far) sim.command(player, c);
+            }
+        }
+    }
+
     // Claim: a pair of runners walks to the nearest mine that is nobody's (the far half of the map).
     if (style_.expand) {
         for (auto it = claimers_.begin(); it != claimers_.end();)
@@ -487,6 +512,15 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
         for (const Stone& s : sim.stones())
             if (s.order == lit + 1 && distance(s.pos, h.pos) < 120.0f) return at(Errand::Stone, s.pos, 1.0f, s.id), plan;
     }
+    // 4b. A lit Theban beacon with no fighters beside it: put it out.
+    const Beacon* fire = nullptr;
+    for (const Beacon& bc : sim.beacons()) {
+        if (!bc.lit || distance(bc.pos, h.pos) > 140.0f) continue;
+        int fighters = 0;
+        for (const auto& [uid, u] : sim.units()) fighters += u.hp > 0 && distance(u.pos, bc.pos) <= 14.0f;
+        if (fighters <= 2 && (!fire || distance(bc.pos, h.pos) < distance(fire->pos, h.pos))) fire = &bc;
+    }
+    if (fire) return at(Errand::Beacon, fire->pos, 2.5f, fire->id), plan;
     // 5. A trade post with goods worth taking.
     const TradePost* post = nullptr;
     for (const TradePost& tp : sim.posts())

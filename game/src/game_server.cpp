@@ -397,6 +397,16 @@ void GameServer::publish() {
         s.pack(out);
         upsert(tp.id, kTypeObjective, buf, kNodeStateSize, tp.pos, 0, Faction::None);
     }
+    for (const Beacon& bc : sim_->beacons()) {
+        NodeState s;
+        s.x_cm = to_cm(bc.pos.x), s.y_cm = to_cm(bc.pos.y);
+        s.owner = kObjBeacon;
+        s.progress = uint8_t(std::clamp(int(bc.lit ? 100.0f : bc.light / std::max(0.1f, config_.sim.trade.beacons.light_s) * 100.0f), 0, 100));
+        s.reserved[0] = bc.lit;
+        s.reserved[1] = uint8_t(std::clamp(int(bc.douse / std::max(0.1f, config_.sim.trade.beacons.douse_s) * 100.0f), 0, 100));
+        s.pack(out);
+        upsert(bc.id, kTypeObjective, buf, kNodeStateSize, bc.pos, 0, Faction::None);
+    }
     if (sim_->port().exists()) {
         NodeState s;
         s.x_cm = to_cm(sim_->port().pos.x), s.y_cm = to_cm(sim_->port().pos.y);
