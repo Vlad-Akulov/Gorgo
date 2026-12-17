@@ -351,6 +351,8 @@ public:
     const std::vector<MazePortal>& portals() const { return portals_; }
     // Kleos from outside the sim's own rules (a reward the server grants, e.g. the Labyrinth's chamber).
     void award_kleos(Faction f, int amount) { add_kleos(f, amount); }
+    // A Labyrinth vault opened by the Spartan player's hero: Drachma (Gods get their share), Kleos and monster goods.
+    void pay_maze_loot(uint32_t row_id, uint8_t player, int drachma, int kleos, int goods);
     // Puts a hero somewhere (tests, and later mission drop-ins); clears its velocity.
     bool teleport_hero(uint32_t hero_id, Vec2 pos);
     bool teleport_unit(uint32_t unit_id, Vec2 pos);

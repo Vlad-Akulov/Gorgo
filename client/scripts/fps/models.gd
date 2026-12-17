@@ -217,6 +217,26 @@ static func relic_placeholder() -> Node3D:
 	return root
 
 
+## A tall glowing column with a light: the Labyrinth's shard vaults and the heart of the maze.
+static func goal_pillar(col: Color) -> Node3D:
+	var root := Node3D.new()
+	var c := CylinderMesh.new()
+	c.top_radius = 0.18
+	c.bottom_radius = 0.3
+	c.height = 2.6
+	root.add_child(part(c, col, Vector3(0, 1.3, 0), 1.6))
+	var s := SphereMesh.new()
+	s.radius = 0.4
+	s.height = 0.8
+	root.add_child(part(s, col, Vector3(0, 2.9, 0), 2.4))
+	var l := OmniLight3D.new()
+	l.light_color = col
+	l.omni_range = 7.0
+	l.position = Vector3(0, 2.0, 0)
+	root.add_child(l)
+	return root
+
+
 static func stone_placeholder(lit: bool) -> Node3D:
 	var root := Node3D.new()
 	var c := CylinderMesh.new()

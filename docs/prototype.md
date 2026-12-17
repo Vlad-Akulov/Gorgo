@@ -463,3 +463,13 @@ On by default (`gorgo_server --classic-economy` restores the old rules). Numbers
 
 - The prototype map is now 512 m a side (`tile_size_m` 8, was 4): room for new places, but every trip takes twice as long. Hero and unit speeds are unchanged.
 - Beacons (`BeaconConfig` in trade.h, objective kind 6): three neutral watch-fires. Four or more Theban fighters (not Workers or Traders) standing at one for 8 s light it; a lit beacon pays Thebes 1.5 Bronze/s and 1 Kleos per 25 s. The Spartan hero standing in the ring alone for 5 s puts it out (+2 Kleos). A swarm has to split into squads and still answer the hero. The bots do both.
+
+## What the Labyrinth is for (shards, the heart, a Minotaur that hurts)
+
+Until now the only goal inside the maze was to step into the chamber (30 Kleos once) where the Minotaur lives, and a catch killed outright. All numbers are guesses (`GameServerConfig` maze_*).
+
+- **Four Thread shard vaults** (`MazeHost::vaults`): one dead end in each quarter of the maze, at least 18 steps from the chamber, picked from the match seed and season. The first hero within 2.4 m opens one: 12 Kleos, 40 Drachma (the Gods take their share) and 2 monster goods. Each opens once per match.
+- **The heart** is the chamber (its 30 Kleos, once per hero, are unchanged).
+- **A catch hurts, it does not kill**: it takes 60% of the hero's maximum health (`maze_catch_pct`; 100 gives the old instant kill) and the Minotaur then feeds for 2 s, which is the runner's chance. A second catch kills.
+- **Wire**: objective rows of kind 7 (vault, `reserved[0]`/o[5] = 1 once taken) and kind 8 (the heart, o[5] = 1 once anyone reached it), published every tick while the Labyrinth exists (`maze_publish`). The Spartan view draws a gold or red pillar and the HUD shows markers with distance, plus a goal line while any maze row is within 400 m.
+- Later (Daedalus, the Gods' sound cues) builds on these rows.
