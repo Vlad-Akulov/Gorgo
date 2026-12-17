@@ -90,7 +90,7 @@ static func _ground_cover(m: MapData, out: Array) -> void:
 				continue
 			var near_water := false
 			for o in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-				if m.terrain_type_at(Vector2i(tx, ty) + o)["name"] == "water":
+				if m.terrain_type_at(Vector2i(tx, ty) + o).get("name", "") == "water":
 					near_water = true
 			if near_water:
 				continue
