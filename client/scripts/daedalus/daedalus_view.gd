@@ -103,7 +103,7 @@ func _draw() -> void:
 		var kind := int(o[1])
 		if o[2] < SHIFT:
 			continue
-		var c := _world_to_cell(float(o[2]), float(o[3]))
+		var c := _world_to_cell(float(o[2]), float(o[3])).floor()  # the server puts a trap at a cell's centre, so snap to that cell
 		var p := _cell_to_screen(c)
 		if kind == 12:  # a trap of mine: reserved0 = 1 spike, 2 snare, 3 alarm
 			draw_rect(Rect2(p, Vector2(cs, cs)), Color(0.9, 0.3, 0.2, 0.8))
@@ -113,7 +113,7 @@ func _draw() -> void:
 	for h in Net.world.get("heroes", []):
 		if float(h[1]) < SHIFT:
 			continue
-		var hp := _cell_to_screen(_world_to_cell(float(h[1]), float(h[2]))) + Vector2(cs, cs) / 2.0
+		var hp := _cell_to_screen(_world_to_cell(float(h[1]), float(h[2])))  # already a fractional cell position
 		draw_circle(hp, cs * 0.7, Color(0.3, 1.0, 0.4))
 	var cp := _cell_to_screen(Vector2(_cursor))
 	draw_rect(Rect2(cp, Vector2(cs, cs)), Color(1, 1, 0.3), false, 2.5)
