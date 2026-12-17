@@ -80,7 +80,7 @@ MazeHost::MazeHost(uint64_t match_seed, uint32_t season)
                 if ((cx > kCentre ? 1 : 0) + (cy > kCentre ? 2 : 0) != q || std::abs(cx - kCentre) <= kChamberR + 1 || std::abs(cy - kCentre) <= kChamberR + 1) continue;
                 const uint8_t bits = layout_.walls[size_t(cy * kSize + cx)] & 15;
                 const int d = depth[size_t(cy * kSize + cx)];
-                if (d < 0 || __builtin_popcount(bits) != 1) continue;
+                if (d < 0 || (bits & (bits - 1)) != 0 || bits == 0) continue;
                 any.push_back(cy * kSize + cx);
                 if (d >= 18) far.push_back(cy * kSize + cx);
             }
