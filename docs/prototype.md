@@ -522,3 +522,7 @@ Seat 8 (`--faction daedalus`, menu "Daedalus"). He is a tower-defense seat insid
 - **Bot**: a Daedalus bot lays a trap ahead of each hero in the maze when nobody sits there.
 - **Not built**: moving walls. Clients regenerate the maze from its seed, so edits need a new sync message. Godot view is `client/scripts/daedalus/daedalus_view.gd`, not yet run under Godot.
 - Gotcha: a server with nobody connected restarts the match after 15 s, so long tests step `sim.tick()` directly.
+
+### The infiltrator's other deeds
+
+Beyond sabotage (`InfiltratorConfig`, `tick_infiltrator`): left click is a knife (3 m, 30 damage, triple on a beast that has not noticed him or while veiled) that works on beasts only and pays like any beast kill. Holding Use next to a loaded Theban Trader for 2 s takes its cargo as goods (+1 Kleos). Holding Use at a ready shrine for 2.5 s is a prayer: 15 Drachma, Devotion for the Gods, the shrine rests, and his Veil is ready again. Use picks a building first, then a Trader, then a shrine.
