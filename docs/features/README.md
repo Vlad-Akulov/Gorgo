@@ -10,3 +10,5 @@ Rules of thumb:
 - Add a one-line pointer to your file below only if it helps; to avoid a shared edit, you may skip it.
 
 Older sections still live in `docs/prototype.md`; they can be moved out here one at a time.
+
+Example: the Daedalus Lure would be `docs/features/daedalus-lure.md`.
