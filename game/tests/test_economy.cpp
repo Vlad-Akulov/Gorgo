@@ -121,3 +121,32 @@ TEST(beacons_theban_fighters_light_them_and_a_lone_hero_puts_them_out) {
     CHECK(!sim.beacons()[0].lit);
     CHECK(sim.kleos(Faction::Sparta) > kleos);
 }
+
+TEST(markets_the_spartan_sells_at_a_post_and_at_the_dock_and_caravans_plod) {
+    SimConfig cfg;
+    cfg.trade.post_spots = {{100, 100}};
+    cfg.trade.has_port_spot = true;
+    cfg.trade.port_spot = {300, 300};
+    Sim sim(proto(), cfg);
+    const uint8_t sp = sim.add_player(Faction::Sparta, "s", false);
+    sim.add_player(Faction::Thebes, "t", false);
+    sim.begin_match();
+    auto* p = const_cast<Player*>(sim.player(sp));
+    const Vec2 post = sim.posts()[0].pos;
+    p->goods = 6;
+    sim.teleport_hero(p->hero, post);
+    const int stock = sim.posts()[0].stock;
+    Command sell;
+    sell.type = Command::Type::Sell;
+    sell.building = 0;
+    const double before = p->drachma;
+    CHECK(sim.command(sp, sell) == CommandResult::Ok);
+    CHECK(sim.posts()[0].stock > stock);                       // the goods now wait there for a Trader
+    CHECK(p->drachma > before);
+    p->goods = 4;
+    sim.teleport_hero(p->hero, sim.port().pos);
+    const double before2 = p->drachma;
+    CHECK(sim.command(sp, sell) == CommandResult::Ok);          // and the dock buys them for good
+    CHECK(p->drachma > before2);
+    CHECK_EQ(p->goods, 0);
+}

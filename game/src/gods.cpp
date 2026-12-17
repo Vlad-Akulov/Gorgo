@@ -88,7 +88,11 @@ void Sim::tick_divines(float dt) {
     for (auto& [id, d] : divines_) {
         d.age += dt, d.bless_cd = std::max(0.0f, d.bless_cd - dt), d.flash = std::max(0.0f, d.flash - dt);
         Vec2 goal = d.post;
-        if (d.restoring || d.aura < g.aura_seek_below) {
+        if (d.hurt > 0) {  // hit: run from the nearest hero or unit, blessings wait
+            d.hurt -= dt;
+            goal = d.pos + d.away * 30.0f;
+        }
+        if (d.hurt <= 0 && (d.restoring || d.aura < g.aura_seek_below)) {
             d.restoring = true;
             const Shrine* nearest = nullptr;
             for (const auto& [sid, sh] : shrines_)
@@ -104,18 +108,20 @@ void Sim::tick_divines(float dt) {
         const Vec2 v = goal - d.pos;
         const float len = length(v);
         if (len > 0.5f) d.pos = map_->move_and_slide(d.pos, v * (std::min(len, g.daimon_speed * dt) / len), 0.5f);
-        if (d.restoring || d.bless_cd > 0 || d.aura < g.bless_aura_cost) continue;
+        if (d.hurt > 0 || d.restoring || d.bless_cd > 0 || d.aura < g.bless_aura_cost) continue;
         // The most wounded (lowest share of health) living unit or hero in reach.
         float worst = 0.999f;
         Unit* unit = nullptr;
         Hero* hero = nullptr;
         for (auto& [uid, u] : units_) {
             if (u.hp <= 0 || distance(u.pos, d.pos) > g.bless_radius) continue;
+            const bool caravan = u.owner < players_.size() && players_[u.owner].faction == Faction::Merchants;
+            if (!((d.mask >> (caravan ? 2 : 0)) & 1)) continue;
             const float f = float(u.hp) / float(std::max(1, stats_of(u.kind).hp + unit_hp_bonus(u.owner, u.kind)));
             if (f < worst) worst = f, unit = &u, hero = nullptr;
         }
         for (auto& [hid, h] : heroes_) {
-            if (!h.alive || in_maze(h.pos) || distance(h.pos, d.pos) > g.bless_radius) continue;
+            if (!(d.mask & 2) || !h.alive || in_maze(h.pos) || distance(h.pos, d.pos) > g.bless_radius) continue;
             const float f = float(h.hp) / float(std::max(1, hero_max_hp(h.owner)));
             if (f < worst) worst = f, hero = &h, unit = nullptr;
         }
@@ -139,6 +145,17 @@ bool Sim::hit_divine(uint32_t id, int damage, uint8_t attacker) {
     if (it == divines_.end()) return false;
     it->second.hp -= damage;
     emit({Event::Type::Hit, id, attacker, it->second.pos, {}, damage});
+    {  // run from whatever is nearest: the Spartan hero or a Theban unit
+        Vec2 from = it->second.pos + Vec2{1, 0};
+        float best = 1e9f;
+        for (const auto& [hid, h] : heroes_)
+            if (h.alive && distance(h.pos, it->second.pos) < best) best = distance(h.pos, it->second.pos), from = h.pos;
+        for (const auto& [uid, u] : units_)
+            if (u.hp > 0 && distance(u.pos, it->second.pos) < best) best = distance(u.pos, it->second.pos), from = u.pos;
+        Vec2 away = it->second.pos - from;
+        it->second.away = length(away) < 0.05f ? Vec2{1, 0} : normalized(away);
+        it->second.hurt = config_.gods.daimon_flee_s;
+    }
     if (it->second.hp <= 0) {
         add_devotion(-double(config_.gods.daimon_lost_devotion));
         emit({Event::Type::GodPower, uint32_t(Power::Daimon), 0, it->second.pos, {}, 4});  // 4 = a Daimon fell
@@ -155,6 +172,19 @@ int Sim::hero_speed_pct(const Hero& h) const { return lame_left_ > 0 ? std::min(
 CommandResult Sim::god_command(uint8_t player_index, const Command& c) {
     Player& p = players_[player_index];
     if (p.faction != Faction::Gods) return CommandResult::NotAllowed;
+    if (c.building == kDaimonMove || c.building == kDaimonHeal) {  // free orders to a standing Daimon
+        if (c.units.size() != 1) return CommandResult::Invalid;
+        auto it = divines_.find(c.units[0]);
+        if (it == divines_.end()) return CommandResult::Invalid;
+        if (!std::isfinite(c.target.x) || !std::isfinite(c.target.y)) return CommandResult::Invalid;
+        if (c.building == kDaimonHeal) {
+            it->second.mask = uint8_t(int(c.target.x) & 7);
+        } else {
+            it->second.post = map_->nearest_walkable({std::clamp(c.target.x, 0.0f, map_->world_width() - 0.01f), std::clamp(c.target.y, 0.0f, map_->world_height() - 0.01f)});
+            it->second.restoring = false;  // an order beats the shrine walk (it will still go when the aura falls again)
+        }
+        return CommandResult::Ok;
+    }
     const PowerInfo* info = power_info(c.building);
     if (!info) return CommandResult::Invalid;
     if (info->targeted && (!std::isfinite(c.target.x) || !std::isfinite(c.target.y) || c.target.x < 0 || c.target.y < 0 || c.target.x > map_->world_width() ||

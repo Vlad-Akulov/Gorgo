@@ -59,8 +59,9 @@ struct GodConfig {
     // restore it, then returns to its post. A blessing pays a little Devotion; a Daimon slain costs some. Sending again when
     // `daimon_max` stand moves the one that has been there longest.
     int daimon_max = 3;
-    int daimon_hp = 120;
-    float daimon_speed = 6.0f;
+    int daimon_hp = 300;                // tougher than a Theban runner many times over: it takes a pack to bring one down
+    float daimon_speed = 9.5f;          // and nearly as quick as the hero (12), so a hunted one can run
+    float daimon_flee_s = 3.0f;         // after a hit it runs from whoever is near for this long
     float bless_radius = 10.0f;
     float bless_period_s = 3.0f;
     int bless_heal_pct = 25;            // of the target's maximum health
@@ -88,7 +89,11 @@ struct Divine {
     float flash = 0;      // seconds left of the blessing glow
     float age = 0;
     bool restoring = false;  // walking to or standing at a shrine
+    uint8_t mask = 7;        // whom it blesses: bit0 Theban units, bit1 the Spartan hero, bit2 the Merchants' caravans (Daimon orders, power ids 13 and 14)
+    float hurt = 0;          // seconds left of running away
+    Vec2 away;              // the direction it flees
 };
+inline constexpr uint32_t kDaimonMove = 13, kDaimonHeal = 14;  // orders to one Daimon: Command::units = {its id}; move: target = the new post; heal: target.x = the mask
 
 struct PowerInfo {
     Power id;

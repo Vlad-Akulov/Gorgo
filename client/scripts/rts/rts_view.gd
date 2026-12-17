@@ -458,6 +458,9 @@ func _on_world(w) -> void:
 		var e := _ensure(id, "unit", kind, KIND_ENTITY.get(kind, "theban_runner"), OWN_COLOR if own else Color(0.45, 0.4, 0.5), own)
 		_set_state(e, Vector3(float(row[1]), _gy(float(row[1]), float(row[2])), float(row[2])), float(row[4]), int(row[3]), MAX_HP["unit%d" % kind], int(row[6]))
 		e["order"] = int(row[7])
+		if kind == 7 and own and net != null and int(net.me_faction) == Net.FACTION_MERCHANTS and not e.has("tag"):  # a Merchants' caravan: slow, so say so
+			e["tag"] = true
+			_tag(e.node, "CARAVAN", 4.5, Color(1.0, 0.85, 0.4))
 		seen[id] = true
 	for row in w.get("buildings", []):
 		var id := int(row[0])
@@ -555,11 +558,29 @@ func _trade_mark(key: String, color: Color, radius: float, height: float, pos: V
 
 const BEAST_MODELS := ["calydonian_boar", "wolf_pack_wolf", "nemean_lion", "lycaon_werewolf"]
 
+## A floating name over a map feature so the strategy camera can tell what is what.
+func _tag(node: Node3D, text: String, height: float, col := Color(1, 0.95, 0.8)) -> void:
+	var tag := Label3D.new()
+	tag.name = "Tag"
+	tag.text = text
+	tag.font_size = 44
+	tag.pixel_size = 0.03
+	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	tag.no_depth_test = true
+	tag.position = Vector3(0, height, 0)
+	tag.modulate = col
+	tag.outline_size = 12
+	node.add_child(tag)
+
+const LANDMARK_TAGS := {"dock": ["DOCK: goods are sold here", 6.0], "post": ["TRADE POST", 5.0], "beacon": ["BEACON", 7.0]}
+
 func _landmark(key: String, kind: String, pos: Vector2) -> void:
 	if not _trade_marks.has(key):
 		var n := Landmarks.make(kind)
 		add_child(n)
 		_trade_marks[key] = n
+		if LANDMARK_TAGS.has(kind):
+			_tag(n, LANDMARK_TAGS[kind][0], LANDMARK_TAGS[kind][1])
 	(_trade_marks[key] as Node3D).position = Vector3(pos.x, _gy(pos.x, pos.y), pos.y)
 
 func minimap_daimons() -> Array:
@@ -570,11 +591,27 @@ func minimap_daimons() -> Array:
 			out.append(Vector2(n.position.x, n.position.z))
 	return out
 
+func minimap_gates() -> Array:
+	var out: Array = []
+	for p in Net.maze.get("portals", []):
+		out.append(Vector2(float(p[0]), float(p[1])))
+	return out
+
 func _update_trade_marks(w: Dictionary) -> void:
+	var tag_scale := clampf(zoom / 60.0, 1.0, 8.0)  # names stay readable when the camera is pulled right back
+	for k in _trade_marks:
+		var tg := (_trade_marks[k] as Node3D).get_node_or_null("Tag") as Node3D
+		if tg != null:
+			tg.scale = Vector3.ONE * tag_scale
+	var gi := 0
+	for p in Net.maze.get("portals", []):  # the Labyrinth's gates on the surface (the Minotaur's door)
+		_landmark("gate%d" % gi, "gate", Vector2(float(p[0]), float(p[1])))
+		gi += 1
 	var shop = w.get("shop", null)
 	if shop is Dictionary and _town == null:
 		_town = MerchantTown.new()
 		add_child(_town)
+		_tag(_town, "CORINTHIAN EXCHANGE", 9.0, Color(1.0, 0.7, 0.95))
 		_town.position = Vector3(float(shop.get("x", 0)), _gy(float(shop.get("x", 0)), float(shop.get("y", 0))), float(shop.get("y", 0)))
 	var live := {}
 	for o in w.get("objectives", []):
@@ -612,8 +649,12 @@ func _update_trade_marks(w: Dictionary) -> void:
 					d.add_child(halo)
 					Models.tint(d.get_child(0), Color(1.0, 0.95, 0.7), 0.6)
 				var aura := float(int(o[5])) / 100.0
-				(d.get_node("Halo") as Node3D).scale = Vector3.ONE * (0.4 + 0.9 * aura) * (1.6 if int(o[6]) == 1 else 1.0)
-				(d.get_node("Halo") as Node3D).position.y = 2.4 + sin(Time.get_ticks_msec() / 300.0) * 0.15 + (0.0 if int(o[6]) != 2 else 0.0)
+				if gods_panel != null and gods_panel.has_method("daimon_seen"):
+					gods_panel.daimon_seen(int(o[0]), Vector2(at.x, at.y), int(o[4]), int(o[5]), int(o[6]) >> 4)
+				(d.get_node("Halo") as Node3D).scale = Vector3.ONE * (0.4 + 0.9 * aura) * (1.6 if (int(o[6]) & 15) == 1 else 1.0)
+				if gods_panel != null and "selected_daimon" in gods_panel:
+					(d.get_node("Halo") as Node3D).scale *= 1.5 if gods_panel.selected_daimon == int(o[0]) else 1.0  # the picked one has a bigger halo
+				(d.get_node("Halo") as Node3D).position.y = 2.4 + sin(Time.get_ticks_msec() / 300.0) * 0.15 + 0.0
 			1:
 				var bk := (int(o[6]) >> 1) & 3
 				_trade_mark("%s_%d" % [key, bk], Color(0.9, 0.3, 0.25), 0.8, 1.6, at, BEAST_MODELS[bk])
@@ -643,6 +684,8 @@ func _update_trade_marks(w: Dictionary) -> void:
 	for r in w.get("shrines", []):
 		var skey := "shrine%d" % int(r[0])
 		_trade_mark(skey, Color(0.5, 1.0, 0.5) if int(r[4]) == 0 else Color(0.5, 0.5, 0.5), 0.9, 3.0, Vector2(float(r[1]), float(r[2])), "altar_shrine")
+		if not (_trade_marks[skey] as Node3D).has_node("Tag"):
+			_tag(_trade_marks[skey], "SHRINE", 5.5, Color(0.7, 1.0, 0.7))
 		for mi in (_trade_marks[skey] as Node3D).find_children("*", "MeshInstance3D", true, false):  # a sealed shrine is dimmed
 			(mi as MeshInstance3D).transparency = 0.6 if int(r[4]) != 0 else 0.0
 
@@ -1242,6 +1285,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if gods_panel != null and ev is InputEventKey and ev.pressed and not ev.echo and gods_panel.key(ev.keycode):
 		return
 	if gods_panel != null and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and gods_panel.consume_click(ev.position):
+		return
+	if gods_panel != null and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_RIGHT and gods_panel.has_method("consume_right_click") and gods_panel.consume_right_click(ev.position):
 		return
 	if ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode == KEY_ESCAPE:
 		# Esc: close help, else cancel what is active, else open help

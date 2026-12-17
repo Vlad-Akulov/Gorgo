@@ -327,6 +327,7 @@ std::optional<Command> parse_command(const Json& j) {
         if (!id) return std::nullopt;
         c.building = uint32_t(*id);
         if (auto x = num_in(j, "x"), y = num_in(j, "y"); x && y) c.target = {float(*x), float(*y)};
+        if (auto d = int_in(j, "daimon", 1, 0xFFFFFFFFLL)) c.units = {uint32_t(*d)};  // Daimon orders (ids 13 move, 14 heal mask in x)
         return c;
     }
     if (c.type == Command::Type::Sell) {  // {"type":"sell"}: all goods to the shop; {"type":"sell","target":unit_id}: to that Trader
