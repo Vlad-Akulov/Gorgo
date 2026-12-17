@@ -8,6 +8,8 @@ on:
   # No path filter on pull_request: the required checks must report on every PR,
   # otherwise asset-only PRs wait forever for checks that never start.
   pull_request:
+  # Started by keep-prs-current.yml on a PR branch it just brought up to date (a GITHUB_TOKEN push triggers no pull_request run).
+  workflow_dispatch:
 
 # A newer push to the same PR cancels the run it supersedes.
 concurrency:
