@@ -46,5 +46,5 @@ jobs:
               [ "$new" != "$sha" ] && break
             done
             if [ "$new" = "$sha" ]; then echo "::warning::#$number: no update commit appeared"; continue; fi
-            gh workflow run net.yml --ref "$ref" && echo "#$number: checks started on ${new:0:7}"
+            gh workflow run net.yml --repo "$REPO" --ref "$ref" && echo "#$number: checks started on ${new:0:7}"
           done
