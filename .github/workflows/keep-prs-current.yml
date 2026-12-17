@@ -47,4 +47,10 @@ jobs:
             done
             if [ "$new" = "$sha" ]; then echo "::warning::#$number: no update commit appeared"; continue; fi
             gh workflow run net.yml --repo "$REPO" --ref "$ref" && echo "#$number: checks started on ${new:0:7}"
+            # The update commit also starts a pull_request run, which GitHub holds behind an "Approve and run" button
+            # because the actor is a bot. Our dispatched run covers the same checks, so drop the held one.
+            sleep 10
+            gh api "repos/$REPO/actions/runs?branch=$ref&event=pull_request&per_page=20" \
+              --jq '.workflow_runs[] | select(.conclusion == "action_required") | .id' |
+            while read -r run; do gh api -X DELETE "repos/$REPO/actions/runs/$run" >/dev/null && echo "dropped held run $run"; done
           done
