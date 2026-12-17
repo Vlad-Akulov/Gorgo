@@ -351,6 +351,7 @@ struct Player {
     uint32_t hero = 0;  // Spartan players
     uint32_t entity = 0;  // id of the player's private state entity
     int standards = 0;
+    bool descended = false;  // took a Descent deal: more health for good, and a quicker Veil
     uint8_t role = 0;  // 1 = the infiltrator (a Sparta-faction hero with other rules)
 };
 
