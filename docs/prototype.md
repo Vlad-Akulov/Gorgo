@@ -449,3 +449,12 @@ Menu entry "Spectate (watch the bots)" joins as faction 6 (bridge hello `{"t":"h
 - The Gods bot sent no Daimon during its first 90 s grace and only beside a Theban crowd, so one rarely stood. It now always keeps one standing (at the shop if nothing else suits).
 - Daimons are 1.6x size with a tall gold beam in the RTS, Gods and spectator views, show on the minimap even under fog, toast on being sent, and the Spartan view draws a beam and a "DAIMON" marker within 120 m.
 - Bounty beasts now also chase and bite any Trader (Theban or a merchants' caravan) in their notice range, whichever is nearer than the hero. The roaming `kTypeMonster` wanderers are not changed.
+
+## Wood and blueprints (tiered Theban economy)
+
+On by default (`gorgo_server --classic-economy` restores the old rules). Numbers are guesses (`EconomyConfig` in sim.h).
+- Gold: a 0.5/s trickle; real Bronze comes from Workers at owned mines. Wood: Workers within 7 m of a Sawmill (3 per mill, 2 mills) cut 1.5/s each. Idle Workers go to a Sawmill while wood is short.
+- Buildings: tooth field (Runner, Worker, Trader; 90 Bronze + 30 wood, key B), Sawmill (80 Bronze, V), Barracks (Shieldwall, Slinger; 70 + 60 wood, N), Pit (Brute, Drummer; 90 + 80 wood, M). Barracks and Pit need their blueprint from the Corinthian Exchange (the old drills, bought with Bronze, any season). Shieldwalls, Brutes and the like also cost wood (a third of their Bronze price).
+- Traders only carry what others make: with the tiered economy they buy the Merchants' warehouse stock at the shop and sell at the port; neutral posts are for the Merchants' caravans and the Spartan's raids.
+- Crowds: separation pushes are summed and capped per tick, so a big army spreads instead of vibrating.
+- Bridge: `{"type":"build","x","y","kind":2|4|5|6}`; `me.wood` in the Thebes view.
