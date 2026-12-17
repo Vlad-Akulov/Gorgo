@@ -90,7 +90,46 @@ static func make(kind: String) -> Node3D:
 		"post": return _trade_post()
 		"beacon": return _beacon()
 		"gate": return _gate()
+		"lair": return _lair()
 	return Node3D.new()
+
+
+## A beast's ground: a red disc out to where it gives up the chase (28 m), a bright ring at the
+## distance where it notices you (12 m). You only fight it inside the disc.
+static func _lair() -> Node3D:
+	var root := Node3D.new()
+	var disc := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 28.0
+	cm.bottom_radius = 28.0
+	cm.height = 0.05
+	cm.radial_segments = 48
+	disc.mesh = cm
+	disc.material_override = _flat(Color(1.0, 0.2, 0.15, 0.28))
+	disc.position.y = 1.0
+	root.add_child(disc)
+	for r in [28.0, 12.0]:
+		var ring := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.outer_radius = r
+		tm.inner_radius = r - (0.7 if r > 20.0 else 0.5)
+		tm.rings = 48
+		tm.ring_segments = 4
+		ring.mesh = tm
+		ring.scale = Vector3(1, 0.05, 1)
+		ring.material_override = _flat(Color(1.0, 0.25, 0.15, 1.0 if r < 20.0 else 0.9))
+		ring.position.y = 1.2
+		root.add_child(ring)
+	return root
+
+
+static func _flat(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m
 
 
 ## A wooden pier with a moored boat, a sail and crates: where goods leave the map.
