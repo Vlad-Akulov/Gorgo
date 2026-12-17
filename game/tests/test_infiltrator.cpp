@@ -128,3 +128,54 @@ TEST(infiltrator_under_the_veil_is_ignored_by_towers_and_units) {
     r.hold(0, int(2.0 * r.sim.config().tick_hz));
     CHECK(r.hero()->alive && r.hero()->hp == hp);
 }
+
+TEST(infiltrator_knife_slays_beasts_and_a_sneak_hit_hurts_more) {
+    SimConfig c;
+    c.infil.hp_pct = 100000;
+    Rig r(c);
+    r.sim.set_bot(r.od, false);
+    CHECK(!r.sim.beasts().empty());
+    const auto& [bid, b0] = *r.sim.beasts().begin();
+    const int hp0 = b0.hp;
+    r.hold(0, 1);
+    const double drachma0 = r.sim.player(r.sp)->drachma + r.sim.player(r.od)->drachma;
+    CHECK(r.sim.teleport_hero(r.hero()->id, b0.pos + Vec2{1.5f, 0}));
+    r.hold(kBtnFire, 1);
+    const int after_one = r.sim.beasts().at(bid).hp;
+    CHECK(after_one < hp0);
+    CHECK(r.sim.config().infil.knife_damage <= hp0 - after_one);
+    for (int i = 0; i < 400 && r.sim.beasts().at(bid).hp > 0; ++i) {
+        r.sim.teleport_hero(r.hero()->id, r.sim.beasts().at(bid).pos + Vec2{1.5f, 0});
+        r.hold(kBtnFire, 5);
+    }
+    CHECK(r.sim.beasts().at(bid).hp <= 0);
+    CHECK(r.sim.player(r.sp)->drachma + r.sim.player(r.od)->drachma > drachma0);
+}
+
+TEST(infiltrator_steals_a_traders_cargo_and_prays_at_a_shrine) {
+    SimConfig c;
+    c.infil.hp_pct = 100000;
+    Rig r(c);
+    r.sim.set_bot(r.od, false);
+    r.hold(0, 1);
+    const Vec2 far{20.0f, 20.0f};
+    const uint32_t tid = r.sim.spawn_unit_for_tests(r.th, UnitKind::Trader, far);
+    r.sim.set_cargo_for_tests(tid, 3);
+    CHECK(r.sim.teleport_hero(r.hero()->id, far + Vec2{1.0f, 0}));
+    const int goods0 = r.sim.player(r.od)->goods;
+    for (int i = 0; i < int(2.5 * r.sim.config().tick_hz); ++i) {  // the Trader walks on: keep him beside the thief
+        r.sim.teleport_unit(tid, r.hero()->pos + Vec2{1.0f, 0});
+        r.hold(kBtnUse, 1);
+    }
+    CHECK(r.sim.player(r.od)->goods > goods0);
+    CHECK(r.sim.units().at(tid).cargo == 0);
+
+    CHECK(!r.sim.shrines().empty());
+    const uint32_t sid = r.sim.shrines().begin()->first;
+    const Vec2 spot = r.sim.shrines().begin()->second.pos;
+    CHECK(r.sim.teleport_hero(r.hero()->id, spot));
+    const double d0 = r.sim.player(r.od)->drachma;
+    r.hold(kBtnUse, int(r.sim.config().infil.worship_s * r.sim.config().tick_hz) + 5);
+    CHECK(r.sim.shrines().at(sid).cooldown > 0);
+    CHECK(r.sim.player(r.od)->drachma >= d0 + r.sim.config().infil.worship_drachma);
+}
