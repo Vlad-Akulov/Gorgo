@@ -47,6 +47,7 @@ static func place(m: MapData, scatter: MapScatter = null, water_roads: WaterRoad
 	else:
 		_forest_tiles(m, out)
 	_mountain_tiles(m, out)
+	_ground_cover(m, out)
 	_features(m, out)
 	if water_roads != null:
 		out.append_array(FloraPlacer.place(m, water_roads))
@@ -71,6 +72,42 @@ static func _forest_tiles(m: MapData, out: Array) -> void:
 				var model: String = FOREST_MODELS[_hash(m.seed_value, tx, ty, k + 50) % FOREST_MODELS.size()]
 				_add(m, out, model, p, _u(m.seed_value, tx, ty, k * 4 + 3) * TAU,
 					0.8 + 0.5 * _u(m.seed_value, tx, ty, k * 4 + 4))
+
+
+const COVER_LOW := ["grass_clump_a", "grass_clump_b", "grass_clump_c", "grass_clump_d", "weed_dry_tuft", "flower_wildflower_patch"]
+const COVER_SHRUB := ["shrub_lentisk", "shrub_bush_low", "shrub_cistus", "shrub_broom", "shrub_myrtle_flowering"]
+const LONE_TREES := ["olive_mature", "oak_small", "cypress_flame", "pine_stone"]
+
+
+## Grass and hills are never bare: tufts and flowers nearly everywhere, bushes in drifts (a slow hash field
+## makes them cluster instead of sprinkling evenly), the odd lone tree, and rocks only near mountains. Water's
+## edge stays clear. Same on every client because it is a pure function of the map.
+static func _ground_cover(m: MapData, out: Array) -> void:
+	for ty in m.height:
+		for tx in m.width:
+			var kind: String = m.terrain_type_at(Vector2i(tx, ty))["name"]
+			if kind != "grass" and kind != "hill":
+				continue
+			var near_water := false
+			for o in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				if m.terrain_type_at(Vector2i(tx, ty) + o)["name"] == "water":
+					near_water = true
+			if near_water:
+				continue
+			# drift: a smooth-ish value over 4x4 tile blocks
+			var drift := _u(m.seed_value, tx / 4, ty / 4, 301)
+			for k in 2:
+				if _u(m.seed_value, tx, ty, 310 + k) < 0.45:
+					var p := Vector2(tx + _u(m.seed_value, tx, ty, 320 + k), ty + _u(m.seed_value, tx, ty, 330 + k)) * m.tile_m
+					var model: String = COVER_LOW[_hash(m.seed_value, tx, ty, 340 + k) % COVER_LOW.size()]
+					_add(m, out, model, p, _u(m.seed_value, tx, ty, 350 + k) * TAU, 1.8 + 1.0 * _u(m.seed_value, tx, ty, 360 + k))
+			if drift > 0.55 and _u(m.seed_value, tx, ty, 370) < 0.5:
+				var p2 := Vector2(tx + _u(m.seed_value, tx, ty, 371), ty + _u(m.seed_value, tx, ty, 372)) * m.tile_m
+				var shrub: String = COVER_SHRUB[_hash(m.seed_value, tx, ty, 373) % COVER_SHRUB.size()]
+				_add(m, out, shrub, p2, _u(m.seed_value, tx, ty, 374) * TAU, 0.9 + 0.6 * _u(m.seed_value, tx, ty, 375))
+			if _u(m.seed_value, tx, ty, 380) < 0.03:
+				var p3 := Vector2(tx + _u(m.seed_value, tx, ty, 381), ty + _u(m.seed_value, tx, ty, 382)) * m.tile_m
+				_add(m, out, LONE_TREES[_hash(m.seed_value, tx, ty, 383) % LONE_TREES.size()], p3, _u(m.seed_value, tx, ty, 384) * TAU, 0.9 + 0.4 * _u(m.seed_value, tx, ty, 385))
 
 
 const MOUNTAIN_MODELS := ["boulder_large_a", "boulder_large_b", "formation_stratified_outcrop", "boulder_large_a", "rock_cluster"]
