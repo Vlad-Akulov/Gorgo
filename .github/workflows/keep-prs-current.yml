@@ -1,0 +1,50 @@
+# Keeps auto-merge PRs current. The branch rule "require branches to be up to date" leaves a PR stuck as "behind" every time
+# another PR merges. After each push to main this merges main into every open same-repo PR that has auto-merge on and is behind,
+# then starts the CI workflow on the new head. (A push made with GITHUB_TOKEN does not trigger pull_request workflows, so
+# without the explicit dispatch the required checks would never run on the update commit.)
+name: keep-prs-current
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: keep-prs-current
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Update behind PRs and run their checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -u
+          gh api "repos/$REPO/pulls?state=open&per_page=100" \
+            --jq '.[] | select(.auto_merge != null and .draft == false and .head.repo.full_name == "'"$REPO"'") | "\(.number) \(.head.ref) \(.head.sha)"' |
+          while read -r number ref sha; do
+            behind=$(gh api "repos/$REPO/compare/main...$sha" --jq .behind_by || echo 0)
+            if [ "$behind" = "0" ]; then echo "#$number is current"; continue; fi
+            echo "#$number ($ref) is $behind commits behind: updating"
+            if ! gh api -X PUT "repos/$REPO/pulls/$number/update-branch" -f expected_head_sha="$sha" >/dev/null; then
+              echo "::warning::#$number could not be updated (conflict, or main changed a workflow file): its author needs to merge main"
+              continue
+            fi
+            # wait for the update commit, then run the checks on it
+            new="$sha"
+            for _ in $(seq 1 30); do
+              sleep 2
+              new=$(gh api "repos/$REPO/pulls/$number" --jq .head.sha)
+              [ "$new" != "$sha" ] && break
+            done
+            if [ "$new" = "$sha" ]; then echo "::warning::#$number: no update commit appeared"; continue; fi
+            gh workflow run net.yml --ref "$ref" && echo "#$number: checks started on ${new:0:7}"
+          done
