@@ -47,6 +47,7 @@ void Bot::think(Sim& sim, uint8_t player) {
     clock_ += sim.dt();
     const Player* p = sim.player(player);
     if (!p || sim.phase() != kPhaseRunning) return;
+    if (p->role == 1) return;  // nobody plays the infiltrator for a human
     if (p->faction == Faction::Sparta) think_sparta(sim, player);
     else if (p->faction == Faction::Thebes) think_thebes(sim, player);
     else if (p->faction == Faction::Gods) think_gods(sim, player);

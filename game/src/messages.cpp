@@ -65,7 +65,7 @@ std::optional<Join> decode_join(std::span<const uint8_t> m) {
     if (r.u8() != uint8_t(UpMessage::Join)) return std::nullopt;
     Join j;
     const uint8_t f = r.u8();
-    if (f != uint8_t(Faction::Sparta) && f != uint8_t(Faction::Thebes) && f != uint8_t(Faction::Argo) && f != uint8_t(Faction::Gods) && f != uint8_t(Faction::Merchants) && f != uint8_t(Faction::Spectator)) return std::nullopt;
+    if (f != uint8_t(Faction::Sparta) && f != uint8_t(Faction::Thebes) && f != uint8_t(Faction::Argo) && f != uint8_t(Faction::Gods) && f != uint8_t(Faction::Merchants) && f != uint8_t(Faction::Spectator) && f != uint8_t(Faction::Odysseus)) return std::nullopt;
     j.faction = Faction(f);
     auto name = get_string(r, kMaxName);
     if (!name || !r.at_end()) return std::nullopt;

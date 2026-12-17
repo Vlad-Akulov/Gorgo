@@ -15,6 +15,7 @@ const char* to_string(Faction f) {
         case Faction::Gods: return "gods";
         case Faction::Merchants: return "merchants";
         case Faction::Spectator: return "spectator";
+        case Faction::Odysseus: return "odysseus";
         case Faction::None: break;
     }
     return "none";

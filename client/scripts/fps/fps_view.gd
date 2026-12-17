@@ -395,7 +395,7 @@ func _build_hud() -> void:
 	_money_label = Label.new()
 	_money_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 	root.add_child(UiKit.top_bar(_money_label, _score_label, _clock_label))
-	root.add_child(UiKit.hint_line(Net.FACTION_SPARTA))
+	root.add_child(UiKit.hint_line(Net.FACTION_ODYSSEUS if Net.me_faction == Net.FACTION_ODYSSEUS else Net.FACTION_SPARTA))
 
 	_center_label = _label(root, "", 40, Control.PRESET_CENTER)
 	_center_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -410,7 +410,7 @@ func _build_hud() -> void:
 	hints.camera = _camera
 	hints.money_label = _money_label
 	root.add_child(hints)
-	_help = HelpOverlay.make(Net.FACTION_SPARTA)
+	_help = HelpOverlay.make(Net.FACTION_ODYSSEUS if Net.me_faction == Net.FACTION_ODYSSEUS else Net.FACTION_SPARTA)
 	add_child(_help)
 	if not _args.has("nointro"):
 		_intro = IntroBanner.make("You are the Spartan. Win by earning Kleos.", [
@@ -558,6 +558,8 @@ func _on_world() -> void:
 		e["max_hp"] = 100
 		_set_target(e, Vector3(float(h[1]), float(h[3]), float(h[2])), float(h[4]), int(h[6]), true)
 		(e["node"] as Node3D).visible = (int(h[7]) & FLAG_DEAD) == 0
+		for mi in (e["node"] as Node3D).find_children("*", "MeshInstance3D", true, false):  # a veiled infiltrator shimmers
+			(mi as MeshInstance3D).transparency = 0.65 if (int(h[7]) & 0x80) != 0 else 0.0
 		seen[id] = true
 	_update_objectives(w, seen)
 	_update_maze(mine)
