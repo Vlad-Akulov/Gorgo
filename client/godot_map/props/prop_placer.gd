@@ -46,6 +46,7 @@ static func place(m: MapData, scatter: MapScatter = null, water_roads: WaterRoad
 			i += 1
 	else:
 		_forest_tiles(m, out)
+	_mountain_tiles(m, out)
 	_features(m, out)
 	if water_roads != null:
 		out.append_array(FloraPlacer.place(m, water_roads))
@@ -70,6 +71,24 @@ static func _forest_tiles(m: MapData, out: Array) -> void:
 				var model: String = FOREST_MODELS[_hash(m.seed_value, tx, ty, k + 50) % FOREST_MODELS.size()]
 				_add(m, out, model, p, _u(m.seed_value, tx, ty, k * 4 + 3) * TAU,
 					0.8 + 0.5 * _u(m.seed_value, tx, ty, k * 4 + 4))
+
+
+const MOUNTAIN_MODELS := ["boulder_large_a", "boulder_large_b", "formation_stratified_outcrop", "boulder_large_a", "rock_cluster"]
+
+
+## Every blocked mountain tile is covered in big rocks, including the flat foot of a ridge (its ground is
+## level with the land beside it), so a tile that cannot be entered never looks open.
+static func _mountain_tiles(m: MapData, out: Array) -> void:
+	var s := m.tile_m / 4.0   # model radius is about 2 m, a tile is tile_m wide
+	for ty in m.height:
+		for tx in m.width:
+			if m.terrain_type_at(Vector2i(tx, ty))["name"] != "mountain":
+				continue
+			for k in 3:
+				var p := Vector2(tx + 0.15 + 0.7 * _u(m.seed_value, tx, ty, k * 4 + 201), ty + 0.15 + 0.7 * _u(m.seed_value, tx, ty, k * 4 + 202)) * m.tile_m
+				var model: String = MOUNTAIN_MODELS[_hash(m.seed_value, tx, ty, k + 250) % MOUNTAIN_MODELS.size()]
+				_add(m, out, model, p, _u(m.seed_value, tx, ty, k * 4 + 203) * TAU,
+					s * (0.8 + 0.6 * _u(m.seed_value, tx, ty, k * 4 + 204)))
 
 
 static func _features(m: MapData, out: Array) -> void:
