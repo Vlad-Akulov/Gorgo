@@ -50,7 +50,10 @@ bool Sim::unit_unlocked(uint8_t player, UnitKind kind) const {
     return upgrade_level(player, kind == UnitKind::Shieldwall ? Item::ShieldwallDrill : Item::BruteDrill) > 0;
 }
 
-int Sim::hero_max_hp(uint8_t player) const { return kHeroBaseHp + config_.trade.hero_hp_per_level * upgrade_level(player, Item::HeroHp); }
+int Sim::hero_max_hp(uint8_t player) const {
+    const int hp = kHeroBaseHp + config_.trade.hero_hp_per_level * upgrade_level(player, Item::HeroHp);
+    return player < players_.size() && players_[player].role == 1 ? std::max(1, hp * config_.infil.hp_pct / 100) : hp;
+}
 int Sim::javelin_damage(uint8_t player) const { return kJavelinBaseDamage + config_.trade.javelin_damage_per_level * upgrade_level(player, Item::JavelinDamage); }
 float Sim::javelin_period(uint8_t player) const {
     const int cut = std::min(60, config_.trade.javelin_cooldown_cut_pct * upgrade_level(player, Item::JavelinSpeed));

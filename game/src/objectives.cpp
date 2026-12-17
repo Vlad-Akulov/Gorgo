@@ -60,6 +60,14 @@ void Sim::pay_spartan(uint8_t player, int drachma, int kleos) {
     add_kleos(players_[player].faction, kleos);
 }
 
+void Sim::pay_maze_loot(uint32_t row_id, uint8_t player, int drachma, int kleos, int goods) {
+    if (player >= players_.size()) return;
+    pay_spartan(player, drachma, kleos);
+    players_[player].goods += goods;
+    const Hero* h = hero_of(player);
+    emit({Event::Type::ObjectiveDone, row_id, player, h ? h->pos : Vec2{}, {}, drachma});
+}
+
 void Sim::tick_objectives(float dt) {
     tick_boss(dt);
     const ObjectiveConfig& c = config_.objectives;

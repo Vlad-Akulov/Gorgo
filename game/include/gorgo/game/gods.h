@@ -74,10 +74,52 @@ struct GodConfig {
     int bless_devotion = 2;
     int daimon_lost_devotion = 10;
     float reach = 1.0e9f;               // the Gods can aim anywhere
+    // Deals (Gods as patrons): the Gods offer a seat a boon with a vow. The offer costs Devotion up front, is refunded if
+    // refused or ignored, and pays more if the vow is kept; a broken vow brings a curse on the oath-breaker.
+    int deal_cost = 30;
+    int deal_kept_devotion = 45;        // paid to the Gods when the vow is kept (cost 30, so +15 net)
+    int deal_kept_kleos = 2;            // the seat's reward for keeping it
+    float deal_offer_s = 25.0f;         // how long an offer stands before it lapses
+    float deal_vow_s = 120.0f;
+    int deal_vow_kleos = 8;             // the vow: earn this much Kleos within deal_vow_s
+    float deal_cooldown_s = 15.0f;      // between offers
+    float aegis_s = 8.0f;               // Athena's Aegis: the Spartan cannot be hurt this long and is healed
+    int hermes_drachma = 80;
+    int demeter_bronze = 120, demeter_wood = 60;
+    int poseidon_silver = 100;
+    // The Giant (a late-game power): descends for giant_s seconds, cannot be hurt, and stomps every giant_stomp_s.
+    // Crush walks to the aimed point and then on to the nearest Theban units and buildings; Hunt tracks the Spartan.
+    float giant_after_s = 360.0f;       // not before this much of the match has passed
+    float giant_s = 30.0f;
+    float crush_speed = 7.0f, hunt_speed = 10.5f;  // the hero runs 12: he can outrun a Hunt he sees coming, but not by much
+    float giant_stomp_s = 0.6f;
+    float giant_radius = 4.5f;
+    int giant_unit_damage = 150, giant_building_damage = 100, giant_hero_damage = 60;
+    // Whispers: a cue (sound and a pointer) heard by the Spartan inside the Labyrinth. Guide points at the nearest goal
+    // (an unopened vault or the heart), Mislead at the Minotaur. The cue is the same either way.
+    float whisper_s = 3.0f;
+    float whisper_distance_m = 12.0f;
 };
 
-enum class Power : uint8_t { LameFoot = 1, BadHarvest = 2, MarketFever = 3, Earthquake = 4, Summon = 5, Stillness = 6, RouseBeasts = 7, WakeMinotaur = 8, Plague = 9, SealShrines = 10, Smite = 11, Daimon = 12 };
+enum class Power : uint8_t { LameFoot = 1, BadHarvest = 2, MarketFever = 3, Earthquake = 4, Summon = 5, Stillness = 6, RouseBeasts = 7, WakeMinotaur = 8, Plague = 9, SealShrines = 10, Smite = 11, Daimon = 12, GiantCrush = 15, GiantHunt = 16, Guide = 17, Mislead = 18 };
 inline constexpr int kPowerCount = 12;
+
+// Deals ride the Power command: the Gods offer with `building` = a DealId, any other seat answers with kDealAccept or
+// kDealRefuse. They replicate as objective rows of kind 9 (see schema.h).
+enum class DealId : uint8_t { AthenasAegis = 101, HermesPurse = 102, DemetersHarvest = 103, AresBanner = 104, PoseidonsTide = 105 };
+inline constexpr uint32_t kDealAccept = 200, kDealRefuse = 201;
+struct DealInfo {
+    DealId id;
+    Faction target;  // whose seat it is offered to (the Spartan hero seat, Thebes, the Merchants)
+    const char* name;
+};
+inline constexpr DealInfo kDeals[] = {
+    {DealId::AthenasAegis, Faction::Sparta, "Athena's Aegis"},
+    {DealId::HermesPurse, Faction::Sparta, "Hermes' Purse"},
+    {DealId::DemetersHarvest, Faction::Thebes, "Demeter's Harvest"},
+    {DealId::AresBanner, Faction::Thebes, "Ares' Banner"},
+    {DealId::PoseidonsTide, Faction::Merchants, "Poseidon's Tide"},
+};
 
 // A divine unit (see GodConfig, Daimons). Replicated as an objective row of kind 5.
 struct Divine {

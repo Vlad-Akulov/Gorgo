@@ -49,9 +49,9 @@ struct MazeRig {
         server->sim_for_tests().begin_match();
     }
     Sim& sim() { return server->sim_for_tests(); }
+    double t_ = 0;  // continuous, so a run(1) loop really advances the clock
     void run(int ticks) {
-        double t = 0;
-        for (int i = 0; i < ticks; ++i) server->update(t += 1.0 / 60.0);
+        for (int i = 0; i < ticks; ++i) server->update(t_ += 1.0 / 60.0);
     }
     uint32_t hero() { return sim().heroes().begin()->first; }
 };
@@ -260,4 +260,37 @@ TEST(maze_the_gods_can_wake_a_dead_minotaur_at_once_and_stronger) {
     r.run(30);
     CHECK(sim.boss().alive);  // back within half a second, not after its 5 s respawn timer
     CHECK(sim.boss().hp > sim.config().objectives.minotaur_hp);
+}
+
+TEST(maze_vaults_pay_once_and_a_catch_no_longer_kills_outright) {
+    MazeRig r;
+    Sim& sim = r.sim();
+    const MazeHost& host = *r.server->maze_for_tests();
+    CHECK(host.vaults().size() == 4);
+    // One vault per quarter, none in the chamber, all on floor the Minotaur's map can walk.
+    for (const auto& v : host.vaults()) {
+        CHECK(!host.in_chamber(v.pos));
+        CHECK(sim.maze()->walkable(v.pos - Vec2{kMazeWorldX, 0}));
+    }
+    // Opening a vault pays Kleos, Drachma and goods, once.
+    const int kleos0 = sim.kleos(Faction::Sparta);
+    const int goods0 = sim.goods(0);
+    CHECK(sim.teleport_hero(r.hero(), host.vaults()[0].pos));
+    r.run(5);
+    CHECK(sim.kleos(Faction::Sparta) == kleos0 + 12);
+    CHECK(sim.goods(0) == goods0 + 2);
+    CHECK(sim.teleport_hero(r.hero(), host.vaults()[0].pos));
+    r.run(5);
+    CHECK(sim.kleos(Faction::Sparta) == kleos0 + 12);
+    // The first catch hurts but does not kill: the hero is still alive one second after reaching the chamber.
+    const Hero& h = sim.heroes().begin()->second;
+    const Vec2 chamber = maze_to_world_pos(maze_cell_centre(20, 20));
+    int caught_at = -1;
+    for (int i = 0; i < 20 * 60 && caught_at < 0; ++i) {
+        sim.teleport_hero(r.hero(), chamber);
+        r.run(1);
+        if (h.hp < sim.hero_max_hp(0)) caught_at = i;
+    }
+    CHECK(caught_at >= 0);
+    CHECK(h.alive);
 }

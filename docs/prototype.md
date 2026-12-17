@@ -464,6 +464,15 @@ On by default (`gorgo_server --classic-economy` restores the old rules). Numbers
 - The prototype map is now 512 m a side (`tile_size_m` 8, was 4): room for new places, but every trip takes twice as long. Hero and unit speeds are unchanged.
 - Beacons (`BeaconConfig` in trade.h, objective kind 6): three neutral watch-fires. Four or more Theban fighters (not Workers or Traders) standing at one for 8 s light it; a lit beacon pays Thebes 1.5 Bronze/s and 1 Kleos per 25 s. The Spartan hero standing in the ring alone for 5 s puts it out (+2 Kleos). A swarm has to split into squads and still answer the hero. The bots do both.
 
+## What the Labyrinth is for (shards, the heart, a Minotaur that hurts)
+
+Until now the only goal inside the maze was to step into the chamber (30 Kleos once) where the Minotaur lives, and a catch killed outright. All numbers are guesses (`GameServerConfig` maze_*).
+
+- **Four Thread shard vaults** (`MazeHost::vaults`): one dead end in each quarter of the maze, at least 18 steps from the chamber, picked from the match seed and season. The first hero within 2.4 m opens one: 12 Kleos, 40 Drachma (the Gods take their share) and 2 monster goods. Each opens once per match.
+- **The heart** is the chamber (its 30 Kleos, once per hero, are unchanged).
+- **A catch hurts, it does not kill**: it takes 60% of the hero's maximum health (`maze_catch_pct`; 100 gives the old instant kill) and the Minotaur then feeds for 2 s, which is the runner's chance. A second catch kills.
+- **Wire**: objective rows of kind 7 (vault, `reserved[0]`/o[5] = 1 once taken) and kind 8 (the heart, o[5] = 1 once anyone reached it), published every tick while the Labyrinth exists (`maze_publish`). The Spartan view draws a gold or red pillar and the HUD shows markers with distance, plus a goal line while any maze row is within 400 m.
+- Later (Daedalus, the Gods' sound cues) builds on these rows.
 ## Daimon orders, markets for everyone, top-down names
 
 - Daimons now have 300 health and move at 9.5 m/s; hit, one runs from the nearest hero or unit for 3 s. The Gods click a Daimon (bigger halo) to pick it: a bottom panel toggles whom it heals (Thebans, the Spartan, Merchants) and a right-click sends it to a point. Wire: power ids 13 (move) and 14 (heal mask in x), `{"type":"power","id":14,"daimon":id,"x":mask}`; the objective row's `aux1` high nibble carries the mask.
@@ -472,3 +481,33 @@ On by default (`gorgo_server --classic-economy` restores the old rules). Numbers
 ## Match length (`--pace`)
 
 `gorgo_server --pace quick|standard|long` (or `tools/play.sh --pace quick`) sets the Kleos goal and the clock together: quick 180 Kleos / 10 min (the old testing pace, rushed matches end in about 5 minutes), standard 360 / 20 min (default), long 540 / 30 min. Earn rates are unchanged, so a bigger goal is a longer match. Tests and the headless playtests still use the library defaults (180 / 600).
+
+## The infiltrator (Odysseus, a second hero seat)
+
+A stealth seat on the first-person view (`Faction::Odysseus` = 7 for join, welcome, `--faction odysseus`, hello 7, menu row; in the sim it is a Sparta-faction player with `Player::role = 1`, so kills and Kleos credit Sparta). No bot plays it: its hero exists only while a human sits there (`Sim::set_bot`). All numbers are guesses (`InfiltratorConfig`).
+
+- **Frail, no weapons:** 45% of the Spartan's health, no javelins, war cry or Standards; his death pays Thebes only 25% of a hero kill. Same run speed as the Spartan (a faster hero cannot be predicted by the client).
+- **Pinned, not walled:** each Theban unit within 3 m slows him 25%, at most to 20% speed (four hold him still). Several units are needed; a lone one only nags.
+- **Veil (Q, 40 s rest):** for 5 s units and towers see him only within 4 m, he moves at half speed, and a ghost walks straight away from where he stood at 8 m/s. The Theban player sees the ghost as a hero (a hero entity with faction None, sent to Thebes only). Without the Veil the Theban player sees him only within 22 m of a unit or building (the Spartan: 45).
+- **Sabotage (hold Use):** within 3.5 m of a Theban building for 3 s: 250 damage and 3 Kleos for Sparta (event `objective_done`).
+- **Wire:** hero flag `kFlagVeiled` (0x80); decoys are hero rows owned by the infiltrator. Godot: menu row, Q and F already map to Veil and Use, help table and hint line for seat 7, veiled heroes draw see-through.
+- Tests: `test_infiltrator.cpp`. Not built: infiltrator HUD for the Veil cooldown, a Theban "something was sabotaged" ping, Labyrinth rewards for him (the shard rows work for him as they do for the Spartan hero).
+
+## Gods deals (the Gods as patrons)
+
+The Gods can offer a seat a boon with a vow. All numbers are guesses (`GodConfig` deal_* in gods.h).
+
+- **Offer** (Power command, `building` 101..105, `DealId`): costs 30 Devotion up front, 15 s between offers, one deal per seat at a time. Athena's Aegis (Spartan: 8 s invulnerable and healed), Hermes' Purse (Spartan: +80 Drachma), Demeter's Harvest (Thebes: +120 Bronze, +60 wood), Ares' Banner (Thebes: every unit healed), Poseidon's Tide (Merchants: +100 Silver). The infiltrator is never a target.
+- **Answer** (Power command from any other seat: `building` 200 accept, 201 refuse): refusing or letting the offer lapse (25 s) refunds the Gods. A bot seat always accepts.
+- **The vow**: earn 8 Kleos within 120 s of accepting. Kept: the seat gets 2 Kleos and the Gods 45 Devotion (net +15). Broken: the oath-breaker's own curse (Spartan: Lame foot, Thebes: Bad harvest, Merchants: Market fever).
+- **Wire**: objective row kind 9 `[id, 9, target_player, deal_id, time_left_pct, vow_running, kleos_earned]` (the position carries the player and deal ids). Godot: `scripts/deal_popup.gd` on the first-person and strategy views (Y accepts, N refuses, the popup says what the deal does and what breaking it costs), five buttons and a status line on the Gods panel. The Gods bot offers the side that is behind a deal when it has 90 Devotion.
+- Tests: `test_deals.cpp`.
+
+## The Giant and the whispers (more Gods powers)
+
+All numbers are guesses (`GodConfig` giant_*, whisper_*).
+
+- **Giant: crush (15) and Giant: hunt (16)**, 200 and 220 Devotion, 240 s rest, only once 6 minutes of the match have passed, one at a time. The Giant cannot be hurt and lasts 30 s. Crush walks to the aimed point (7 m/s) and then on to the nearest Theban units and buildings; Hunt (10.5 m/s, the hero runs 12) tracks the Spartan on the surface. Every 0.6 s it stomps within 4.5 m: 150 to units, 100 to Theban buildings, 60 to a hero (two stomps kill him). Objective row kind 10 `[id, 10, x, y, time_left_pct, hunting, 0]`; stomps are `god_power` events (value 2).
+- **Whisper: guide (17) and Whisper: mislead (18)**, 25 Devotion, 10 s rest, refused (nothing spent) with nobody in the Labyrinth. Each hero inside hears a chime a few metres off, toward the nearest unopened vault or the heart (guide) or toward the Minotaur (mislead). The cue rows (kind 11) are identical either way, so the runner has to decide whether to believe. Godot: `scripts/whisper_cue.gd` plays a generated chime at the spot and says which way it came from.
+- Daimon order ids 13 and 14 are taken (`kDaimonMove`, `kDaimonHeal`), so the new powers start at 15. Their cooldowns are not in the 12 packed cooldown bits: the panel only checks Devotion and the server refuses early repeats (`on_cooldown`). The Gods bot does not use them yet.
+- Tests: `test_deals.cpp` (giant, whisper).

@@ -20,6 +20,10 @@ const PowerInfo kPowers[] = {
     {Power::SealShrines, 50, 40.0f, false, "Seal the shrines", "every shrine rests for a minute"},
     {Power::Smite, 60, 20.0f, true, "Smite", "a bolt lands at a point after a short warning"},
     {Power::Daimon, 40, 10.0f, true, "Send a Daimon", "a divine unit that heals the wounded near it; it restores its aura at shrines"},
+    {Power::GiantCrush, 200, 240.0f, true, "Giant: crush", "a giant descends and tramples Theban units and buildings"},
+    {Power::GiantHunt, 220, 240.0f, false, "Giant: hunt", "a giant descends and tracks down the Spartan"},
+    {Power::Guide, 25, 10.0f, false, "Whisper: guide", "a cue in the Labyrinth that points at the nearest goal"},
+    {Power::Mislead, 25, 10.0f, false, "Whisper: mislead", "the same cue, pointing at the Minotaur"},
 };
 }  // namespace
 
@@ -55,6 +59,8 @@ void Sim::tick_gods(float dt) {
     add_devotion(double(followers) * config_.gods.per_follower_per_s * dt);
     for (float& c : god_cd_) c = std::max(0.0f, c - dt);
     tick_divines(dt);
+    tick_deals(dt);
+    tick_giants(dt);
     lame_left_ = std::max(0.0f, lame_left_ - dt);
     harvest_left_ = std::max(0.0f, harvest_left_ - dt);
     market_left_ = std::max(0.0f, market_left_ - dt);
@@ -167,11 +173,20 @@ bool Sim::hit_divine(uint32_t id, int damage, uint8_t attacker) {
 // A share of what a Spartan deed pays goes to the Gods as Devotion.
 void Sim::gods_share(int drachma) { add_devotion(double(drachma) * config_.gods.deed_share_pct / 100.0); }
 
-int Sim::hero_speed_pct(const Hero& h) const { return lame_left_ > 0 ? std::min(h.speed_pct, config_.gods.lame_speed_pct) : h.speed_pct; }
+int Sim::hero_speed_pct(const Hero& h) const {
+    int pct = lame_left_ > 0 ? std::min(h.speed_pct, config_.gods.lame_speed_pct) : h.speed_pct;
+    if (!is_infiltrator(h.owner)) return pct;
+    const InfiltratorConfig& c = config_.infil;
+    if (h.veil_left > 0) pct = std::min(pct, c.veil_speed_pct);
+    int pinners = 0;  // Theban units close around him hold him: it takes several, a lone soldier only nags
+    for (const auto& [id, u] : units_) pinners += u.hp > 0 && distance(u.pos, h.pos) <= c.pin_radius_m;
+    return std::min(pct, std::max(20, 100 - c.pin_slow_pct * pinners));
+}
 
 CommandResult Sim::god_command(uint8_t player_index, const Command& c) {
     Player& p = players_[player_index];
     if (p.faction != Faction::Gods) return CommandResult::NotAllowed;
+    if (c.building >= uint32_t(DealId::AthenasAegis) && c.building <= uint32_t(DealId::PoseidonsTide)) return deal_offer(p, c.building);
     if (c.building == kDaimonMove || c.building == kDaimonHeal) {  // free orders to a standing Daimon
         if (c.units.size() != 1) return CommandResult::Invalid;
         auto it = divines_.find(c.units[0]);
@@ -194,7 +209,29 @@ CommandResult Sim::god_command(uint8_t player_index, const Command& c) {
     if (p.devotion < info->cost) return CommandResult::CannotAfford;
     const GodConfig& g = config_.gods;
     int effect = 0;  // for the event: units hit, beasts summoned
+    if ((info->id == Power::GiantCrush || info->id == Power::GiantHunt) && (!giants_.empty() || config_.match_seconds - seconds_left_ < g.giant_after_s)) return CommandResult::Invalid;  // late game only, one at a time
+    if (info->id == Power::Guide || info->id == Power::Mislead) {
+        const CommandResult r = cast_whisper(info->id == Power::Guide);
+        if (r != CommandResult::Ok) return r;  // nothing spent when nobody is inside the Labyrinth
+        effect = 1;
+    }
     switch (info->id) {
+        case Power::Guide:
+        case Power::Mislead: break;
+        case Power::GiantCrush:
+        case Power::GiantHunt: {
+            Giant gt;
+            gt.id = new_id();
+            gt.hunt = info->id == Power::GiantHunt;
+            gt.goal = gt.pos = map_->nearest_walkable(c.target);
+            gt.left = g.giant_s;
+            if (gt.hunt) {  // it lands on the Spartan's side of the map, far enough to be seen coming
+                gt.pos = {map_->world_width() * 0.5f, map_->world_height() * 0.5f};
+            }
+            giants_.push_back(gt);
+            effect = 1;
+            break;
+        }
         case Power::LameFoot: lame_left_ = g.lame_s; break;
         case Power::BadHarvest: harvest_left_ = g.harvest_s; break;
         case Power::MarketFever: market_left_ = g.market_s; break;
@@ -283,6 +320,187 @@ CommandResult Sim::god_command(uint8_t player_index, const Command& c) {
     god_cd_[size_t(info->id)] = info->cooldown_s;
     emit({Event::Type::GodPower, uint32_t(info->id), player_index, c.target, {}, effect});
     return CommandResult::Ok;
+}
+
+
+
+// ---- Deals: the Gods as patrons -------------------------------------------------------------------------------------
+
+int Sim::deal_progress(const Deal& d) const {
+    if (d.target >= players_.size()) return 0;
+    return std::max(0, kleos_[size_t(players_[d.target].faction)] - d.kleos_at);
+}
+
+// The seat a deal goes to: the Spartan hero seat (not the infiltrator), the Thebes player, or the merchants.
+static int deal_target(const Sim& sim, Faction f) {
+    for (uint8_t i = 0; i < 8; ++i) {
+        const Player* p = sim.player(i);
+        if (p && p->faction == f && p->role == 0) return i;
+    }
+    return -1;
+}
+
+CommandResult Sim::deal_offer(Player& gods, uint32_t id) {
+    const DealInfo* info = nullptr;
+    for (const DealInfo& d : kDeals)
+        if (uint32_t(d.id) == id) info = &d;
+    if (!info) return CommandResult::Invalid;
+    const int target = deal_target(*this, info->target);
+    if (target < 0) return CommandResult::Invalid;
+    for (const Deal& d : deals_)
+        if (d.target == target) return CommandResult::Invalid;  // one deal at a time per seat
+    if (deal_cd_ > 0) return CommandResult::OnCooldown;
+    if (gods.devotion < config_.gods.deal_cost) return CommandResult::CannotAfford;
+    gods.devotion -= config_.gods.deal_cost;
+    deal_cd_ = config_.gods.deal_cooldown_s;
+    Deal d;
+    d.row = new_id();
+    d.id = info->id;
+    d.target = uint8_t(target);
+    d.left = config_.gods.deal_offer_s;
+    deals_.push_back(d);
+    return CommandResult::Ok;
+}
+
+void Sim::apply_deal_boon(const Deal& d) {
+    const GodConfig& g = config_.gods;
+    Player& p = players_[d.target];
+    switch (d.id) {
+        case DealId::AthenasAegis:
+            if (Hero* h = hero_of(d.target)) h->shield = std::max(h->shield, g.aegis_s), h->hp = hero_max_hp(d.target);
+            break;
+        case DealId::HermesPurse: p.drachma += g.hermes_drachma; break;
+        case DealId::DemetersHarvest: p.bronze += g.demeter_bronze, p.wood += g.demeter_wood; break;
+        case DealId::AresBanner:
+            for (auto& [id, u] : units_)
+                if (u.owner == d.target && u.hp > 0) u.hp = stats_of(u.kind).hp + unit_hp_bonus(u.owner, u.kind);
+            break;
+        case DealId::PoseidonsTide: p.bronze += g.poseidon_silver; break;
+    }
+}
+
+// A broken vow: the oath-breaker's own curse (the same ones the Gods cast by hand).
+void Sim::apply_deal_wrath(const Deal& d) {
+    const GodConfig& g = config_.gods;
+    switch (players_[d.target].faction) {
+        case Faction::Sparta: lame_left_ = std::max(lame_left_, g.lame_s); break;
+        case Faction::Thebes: harvest_left_ = std::max(harvest_left_, g.harvest_s); break;
+        default: market_left_ = std::max(market_left_, g.market_s); break;
+    }
+}
+
+void Sim::end_deal(size_t index) { deals_.erase(deals_.begin() + std::ptrdiff_t(index)); }
+
+CommandResult Sim::deal_reply(uint8_t player, bool accept) {
+    for (Deal& d : deals_) {
+        if (d.target != player || d.active) continue;
+        if (!accept) {  // refused: the Gods get their Devotion back
+            add_devotion(config_.gods.deal_cost);
+            end_deal(size_t(&d - deals_.data()));
+            return CommandResult::Ok;
+        }
+        d.active = true;
+        d.left = config_.gods.deal_vow_s;
+        d.kleos_at = kleos_[size_t(players_[player].faction)];
+        apply_deal_boon(d);
+        return CommandResult::Ok;
+    }
+    return CommandResult::Invalid;
+}
+
+void Sim::tick_deals(float dt) {
+    deal_cd_ = std::max(0.0f, deal_cd_ - dt);
+    for (size_t i = deals_.size(); i-- > 0;) {
+        Deal& d = deals_[i];
+        d.left -= dt;
+        if (!d.active) {
+            if (players_[d.target].bot) deal_reply(d.target, true);  // a bot seat always takes the offer
+            else if (d.left <= 0) add_devotion(config_.gods.deal_cost), end_deal(i);  // it lapsed: refunded
+            continue;
+        }
+        if (deal_progress(d) >= config_.gods.deal_vow_kleos) {  // kept
+            add_devotion(config_.gods.deal_kept_devotion);
+            add_kleos(players_[d.target].faction, config_.gods.deal_kept_kleos);
+            end_deal(i);
+        } else if (d.left <= 0) {  // broken
+            apply_deal_wrath(d);
+            end_deal(i);
+        }
+    }
+}
+
+
+// ---- The Giant and the whispers -------------------------------------------------------------------------------------
+
+void Sim::tick_giants(float dt) {
+    const GodConfig& g = config_.gods;
+    for (Whisper& w : whispers_) w.left -= dt;
+    whispers_.erase(std::remove_if(whispers_.begin(), whispers_.end(), [](const Whisper& w) { return w.left <= 0; }), whispers_.end());
+    for (Giant& gt : giants_) {
+        gt.left -= dt;
+        // Where it is going: Hunt, the Spartan; Crush, the aimed point and then the nearest Theban unit or building.
+        bool have = false;
+        Vec2 goal = gt.goal;
+        if (gt.hunt) {
+            float best = 1e30f;
+            for (const auto& [id, h] : heroes_)
+                if (h.alive && !in_maze(h.pos) && distance(h.pos, gt.pos) < best) best = distance(h.pos, gt.pos), goal = h.pos, have = true;
+        } else {
+            have = distance(gt.pos, gt.goal) > 2.0f;
+            if (!have) {
+                float best = 1e30f;
+                for (const auto& [id, u] : units_)
+                    if (u.hp > 0 && distance(u.pos, gt.pos) < best) best = distance(u.pos, gt.pos), goal = u.pos, have = true;
+                for (const auto& [id, b] : buildings_)
+                    if (b.hp > 0 && b.faction == Faction::Thebes && distance(b.pos, gt.pos) < best) best = distance(b.pos, gt.pos), goal = b.pos, have = true;
+                gt.goal = goal;
+            }
+        }
+        if (have) {
+            const float step = std::min(distance(goal, gt.pos), (gt.hunt ? g.hunt_speed : g.crush_speed) * dt);
+            gt.pos = gt.pos + normalized(goal - gt.pos) * step;
+        }
+        gt.stomp -= dt;
+        if (gt.stomp > 0) continue;
+        gt.stomp = g.giant_stomp_s;
+        std::vector<uint32_t> hit;
+        for (auto& [id, u] : units_)
+            if (u.hp > 0 && distance(u.pos, gt.pos) <= g.giant_radius) hit.push_back(id);
+        for (uint32_t id : hit) damage_unit(units_[id], g.giant_unit_damage, 255);
+        for (auto& [id, h] : heroes_)
+            if (h.alive && !in_maze(h.pos) && distance(h.pos, gt.pos) <= g.giant_radius) damage_hero(h, g.giant_hero_damage, 0, false);
+        for (auto& [id, b] : buildings_)
+            if (b.hp > 0 && b.faction == Faction::Thebes && distance(b.pos, gt.pos) <= g.giant_radius) damage_building(b, g.giant_building_damage, 255);
+        emit({Event::Type::GodPower, uint32_t(gt.hunt ? Power::GiantHunt : Power::GiantCrush), 0, gt.pos, {}, 2});  // 2 = a stomp
+    }
+    giants_.erase(std::remove_if(giants_.begin(), giants_.end(), [](const Giant& gt) { return gt.left <= 0; }), giants_.end());
+}
+
+// A cue for every hero inside the Labyrinth: heard a few metres off in the direction of the nearest goal (Guide) or of the
+// Minotaur (Mislead). The cue itself is the same either way: the Spartan has to decide whether to believe it.
+CommandResult Sim::cast_whisper(bool guide) {
+    bool any = false;
+    for (const auto& [id, h] : heroes_) {
+        if (!h.alive || !in_maze(h.pos)) continue;
+        Vec2 subject = boss_.pos;
+        if (guide) {
+            float best = 1e30f;
+            bool found = false;
+            for (const Vec2& goal : maze_goals_)
+                if (distance(goal, h.pos) < best) best = distance(goal, h.pos), subject = goal, found = true;
+            if (!found) continue;
+        } else if (!boss_.alive) {
+            continue;
+        }
+        if (distance(subject, h.pos) < 1.0f) continue;
+        Whisper w;
+        w.id = new_id();
+        w.pos = h.pos + normalized(subject - h.pos) * std::min(config_.gods.whisper_distance_m, distance(subject, h.pos));
+        w.left = config_.gods.whisper_s;
+        whispers_.push_back(w);
+        any = true;
+    }
+    return any ? CommandResult::Ok : CommandResult::Invalid;
 }
 
 }  // namespace gorgo::game

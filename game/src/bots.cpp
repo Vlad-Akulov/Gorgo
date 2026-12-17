@@ -47,6 +47,7 @@ void Bot::think(Sim& sim, uint8_t player) {
     clock_ += sim.dt();
     const Player* p = sim.player(player);
     if (!p || sim.phase() != kPhaseRunning) return;
+    if (p->role == 1) return;  // nobody plays the infiltrator for a human
     if (p->faction == Faction::Sparta) think_sparta(sim, player);
     else if (p->faction == Faction::Thebes) think_thebes(sim, player);
     else if (p->faction == Faction::Gods) think_gods(sim, player);
@@ -89,6 +90,13 @@ void Bot::think_gods(Sim& sim, uint8_t player) {
         if (sim.divines().empty() && cast(Power::Daimon, sim.shop().exists() ? sim.shop().pos : (hero_alive ? hero_pos : crowd))) return;  // always one standing
     }
     if (grace) return;
+    // Patron: keep the match close by offering the side that is behind a boon with a vow (it pays the Gods when kept).
+    if (sim.deals().empty() && me->devotion >= 90) {
+        Command dc;
+        dc.type = Command::Type::Power;
+        dc.building = uint32_t(sparta_ahead ? (int(clock_) % 2 ? DealId::AresBanner : DealId::DemetersHarvest) : (int(clock_) % 2 ? DealId::HermesPurse : DealId::AthenasAegis));
+        if (sim.command(player, dc) == CommandResult::Ok) return;
+    }
     // Hinder whoever is ahead; the dearer powers when Devotion allows.
     if (sparta_ahead) {
         if (hero_alive && sim.shop().exists() && distance(hero_pos, sim.shop().pos) <= 20.0f && cast(Power::MarketFever)) return;

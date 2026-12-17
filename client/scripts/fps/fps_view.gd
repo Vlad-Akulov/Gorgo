@@ -395,7 +395,7 @@ func _build_hud() -> void:
 	_money_label = Label.new()
 	_money_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 	root.add_child(UiKit.top_bar(_money_label, _score_label, _clock_label))
-	root.add_child(UiKit.hint_line(Net.FACTION_SPARTA))
+	root.add_child(UiKit.hint_line(Net.FACTION_ODYSSEUS if Net.me_faction == Net.FACTION_ODYSSEUS else Net.FACTION_SPARTA))
 
 	_center_label = _label(root, "", 40, Control.PRESET_CENTER)
 	_center_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -410,8 +410,11 @@ func _build_hud() -> void:
 	hints.camera = _camera
 	hints.money_label = _money_label
 	root.add_child(hints)
-	_help = HelpOverlay.make(Net.FACTION_SPARTA)
+	_help = HelpOverlay.make(Net.FACTION_ODYSSEUS if Net.me_faction == Net.FACTION_ODYSSEUS else Net.FACTION_SPARTA)
 	add_child(_help)
+	_whisper = WhisperCue.new()
+	add_child(_whisper)
+	add_child(DealPopup.new())  # the Gods' deals: Y accepts, N refuses
 	if not _args.has("nointro"):
 		_intro = IntroBanner.make("You are the Spartan. Win by earning Kleos.", [
 			"Run to a Theban mine (follow the gold arrow) and stand beside it for 4 s: strips it, +3 Kleos.",
@@ -558,6 +561,8 @@ func _on_world() -> void:
 		e["max_hp"] = 100
 		_set_target(e, Vector3(float(h[1]), float(h[3]), float(h[2])), float(h[4]), int(h[6]), true)
 		(e["node"] as Node3D).visible = (int(h[7]) & FLAG_DEAD) == 0
+		for mi in (e["node"] as Node3D).find_children("*", "MeshInstance3D", true, false):  # a veiled infiltrator shimmers
+			(mi as MeshInstance3D).transparency = 0.65 if (int(h[7]) & 0x80) != 0 else 0.0
 		seen[id] = true
 	_update_objectives(w, seen)
 	_update_maze(mine)
@@ -665,7 +670,12 @@ func _daimon_node() -> Node3D:
 const BEAST_MODELS := ["calydonian_boar", "wolf_pack_wolf", "nemean_lion", "lycaon_werewolf"]
 
 ## Beasts, the relic and the riddle stones: [id, kind, x, y, progress, aux0, aux1] (docs/prototype.md).
+var _whisper: WhisperCue
+
+
 func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
+	if _whisper != null:
+		_whisper.listen(w, _camera, self)
 	var port = w.get("port", null)
 	if port is Dictionary:  # the neutral port: a blue pillar
 		if _port_mark == null:
@@ -727,6 +737,13 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 				Landmarks.set_beacon(_post_marks[id], int(o[5]) == 1, int(o[4]))
 				seen[id] = true
 				continue
+			10:  # the Gods' Giant: huge, red, not to be fought
+				e = _ensure(id, "giant", func() -> Node3D: return FpsModels.giant_placeholder())
+				_set_target(e, pos, 0.0, 100, false)
+			7, 8:  # Labyrinth goals: a glowing pillar (gold shard vault, red heart); gone once taken
+				e = _ensure(id, "mazegoal%d" % kind, func() -> Node3D: return FpsModels.goal_pillar(Color(1.0, 0.85, 0.3) if kind == 7 else Color(1.0, 0.3, 0.25)))
+				_set_target(e, pos, 0.0, 100, false)
+				(e["node"] as Node3D).visible = int(o[5]) == 0
 			3:
 				var lit := int(o[5]) == 1
 				e = _ensure(id, "stone%d" % (1 if lit else 0), func() -> Node3D: return FpsModels.make("objective_stone", FpsModels.stone_placeholder.bind(lit)))

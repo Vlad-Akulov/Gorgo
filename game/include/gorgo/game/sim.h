@@ -181,6 +181,24 @@ struct EconomyConfig {
     int pit_bronze = 90, pit_wood = 80;             // Brutes and Drummers; needs the Pit blueprint
 };
 
+// The infiltrator (a second hero seat, docs/prototype.md): very quick (the Spartan's speed), frail, no weapons. All guesses.
+struct InfiltratorConfig {
+    int hp_pct = 45;               // of the Spartan's maximum health
+    float veil_s = 5.0f;           // invisible this long (only units within reveal_m see him) ...
+    float veil_cooldown_s = 40.0f;
+    int veil_speed_pct = 50;       // ... at this share of his speed
+    float reveal_m = 4.0f;         // under the Veil, units and towers notice him only this close
+    float spot_m = 22.0f;          // otherwise the Theban player sees him within this of any unit or building (Spartan: 45)
+    float pin_radius_m = 3.0f;     // each Theban unit this close slows him ...
+    int pin_slow_pct = 25;         // ... by this much, at most 80% in all (four units hold him still)
+    float decoy_speed = 8.0f;      // the Veil leaves a ghost that walks off in a straight line this fast for veil_s
+    float heist_s = 3.0f;          // hold Use this long at a Theban building to sabotage it
+    float heist_reach_m = 3.5f;
+    int heist_damage = 250;
+    int heist_kleos = 3;           // Sparta's Kleos per sabotage
+    int death_kleos_pct = 25;      // his death pays Thebes this share of a hero kill
+};
+
 struct SimConfig {
     double tick_hz = 60.0;
     float match_seconds = 600.0f;
@@ -193,6 +211,7 @@ struct SimConfig {
     GodConfig gods;
     MerchantConfig merchants;
     EconomyConfig economy;
+    InfiltratorConfig infil;
 };
 
 struct UnitStats {
@@ -264,6 +283,7 @@ struct Hero {
     int deaths = 0;    // this match, for the diminishing reward
     float javelin_cd = 0, bash_cd = 0, dash_left = 0, plant_cd = 0, hurt = 0;
     float cry_cd = 0, volley_cd = 0;  // ability cooldowns, seconds
+    float veil_left = 0, veil_cd = 0, heist = 0;  // the infiltrator: Veil seconds left, its cooldown, sabotage progress
     uint8_t weapon = 0;               // 0 = javelin, 1..kWeaponOffers = the bought weapon of that shop slot
     bool next_weapon_was_down = false;
     float since_hurt = 99.0f, regen_acc = 0;  // seconds since the last damage taken; health regained but not yet whole
@@ -312,6 +332,15 @@ struct Player {
     uint32_t hero = 0;  // Spartan players
     uint32_t entity = 0;  // id of the player's private state entity
     int standards = 0;
+    uint8_t role = 0;  // 1 = the infiltrator (a Sparta-faction hero with other rules)
+};
+
+// The ghost an infiltrator's Veil leaves for the Theban player to chase.
+struct Decoy {
+    uint32_t id = 0;
+    uint8_t owner = 0;
+    Vec2 pos, dir;
+    float left = 0;
 };
 
 class Sim {
@@ -351,6 +380,8 @@ public:
     const std::vector<MazePortal>& portals() const { return portals_; }
     // Kleos from outside the sim's own rules (a reward the server grants, e.g. the Labyrinth's chamber).
     void award_kleos(Faction f, int amount) { add_kleos(f, amount); }
+    // A Labyrinth vault opened by the Spartan player's hero: Drachma (Gods get their share), Kleos and monster goods.
+    void pay_maze_loot(uint32_t row_id, uint8_t player, int drachma, int kleos, int goods);
     // Puts a hero somewhere (tests, and later mission drop-ins); clears its velocity.
     bool teleport_hero(uint32_t hero_id, Vec2 pos);
     bool teleport_unit(uint32_t unit_id, Vec2 pos);
@@ -375,6 +406,10 @@ public:
     // ---- read access -------------------------------------------------------------
     const std::map<uint32_t, Unit>& units() const { return units_; }
     const std::map<uint32_t, Hero>& heroes() const { return heroes_; }
+    const std::vector<Decoy>& decoys() const { return decoys_; }
+    bool is_infiltrator(uint8_t player) const { return player < players_.size() && players_[player].role == 1; }
+    // Veiled and not close enough to be seen by a unit at `from` (the Theban side's view of him).
+    bool hidden_from(const Hero& h, Vec2 from) const { return h.veil_left > 0 && distance(h.pos, from) > config_.infil.reveal_m; }
     const std::map<uint32_t, Building>& buildings() const { return buildings_; }
     const std::map<uint32_t, Node>& nodes() const { return nodes_; }
     int kleos(Faction f) const { return kleos_[size_t(f)]; }
@@ -451,8 +486,34 @@ public:
     bool has_gods() const;
     double devotion() const;
     float god_cooldown(Power p) const { return god_cd_[size_t(p)]; }
+    struct Giant {
+        uint32_t id = 0;
+        Vec2 pos, goal;
+        float left = 0, stomp = 0;
+        bool hunt = false;
+    };
+    struct Whisper {
+        uint32_t id = 0;
+        Vec2 pos;  // where the cue is heard (a few metres from the hero, toward its subject)
+        float left = 0;
+    };
+    const std::vector<Giant>& giants() const { return giants_; }
+    const std::vector<Whisper>& whispers() const { return whispers_; }
+    // Where the Labyrinth's unopened goals are (the server tells the sim each tick; world frame): what Guide points at.
+    void set_maze_goals(std::vector<Vec2> goals) { maze_goals_ = std::move(goals); }
+    struct Deal {
+        uint32_t row = 0;       // replication id
+        DealId id = DealId::AthenasAegis;
+        uint8_t target = 0;     // player index
+        bool active = false;    // accepted: the vow is running
+        float left = 0;         // offer or vow time left
+        int kleos_at = 0;       // the seat's Kleos when it accepted
+    };
+    const std::vector<Deal>& deals() const { return deals_; }
+    int deal_progress(const Deal& d) const;  // Kleos earned toward the vow
     float lame_left() const { return lame_left_; }
     float harvest_left() const { return harvest_left_; }
+    void add_devotion_for_tests(double amount) { add_devotion(amount); }
     float market_left() const { return market_left_; }
     float stillness_left() const { return stillness_left_; }
     float rouse_left() const { return rouse_left_; }
@@ -477,6 +538,16 @@ private:
     Hero* hero_of(uint8_t player);
     void spawn_hero(Player& p);
     void tick_hero(Hero& h, float dt);
+    CommandResult deal_offer(Player& gods, uint32_t id);
+    CommandResult deal_reply(uint8_t player, bool accept);
+    void tick_deals(float dt);
+    void tick_giants(float dt);
+    CommandResult cast_whisper(bool guide);
+    void apply_deal_boon(const Deal& d);
+    void apply_deal_wrath(const Deal& d);
+    void end_deal(size_t index);
+    void tick_infiltrator(Hero& h, float dt);
+    void veil(Hero& h);
     void fire_javelin(Hero& h);
     // combat.cpp: projectiles, melee weapons and their effects
     void use_weapon(Hero& h);
@@ -511,7 +582,12 @@ private:
     void gods_share(int drachma);
     void summon_beast(Vec2 at);
     int hero_speed_pct(const Hero& h) const;
-    float god_cd_[16] = {};
+    float god_cd_[24] = {};
+    std::vector<Giant> giants_;
+    std::vector<Whisper> whispers_;
+    std::vector<Vec2> maze_goals_;
+    std::vector<Deal> deals_;
+    float deal_cd_ = 0;
     float lame_left_ = 0, harvest_left_ = 0, market_left_ = 0, stillness_left_ = 0, rouse_left_ = 0;
     struct Smite { Vec2 pos; float left = 0; };
     std::vector<Smite> smites_;
@@ -549,6 +625,7 @@ private:
     std::vector<Player> players_;
     std::map<uint32_t, Unit> units_;
     std::map<uint32_t, Hero> heroes_;
+    std::vector<Decoy> decoys_;
     std::map<uint32_t, Building> buildings_;
     std::map<uint32_t, Node> nodes_;
     std::map<uint32_t, Shrine> shrines_;

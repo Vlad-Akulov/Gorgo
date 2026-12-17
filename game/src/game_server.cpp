@@ -44,11 +44,12 @@ void GameServer::reset_match() {
     sim_ = std::make_unique<Sim>(map_, match_config);
     writer_ = std::make_unique<net::ReplicationWriter>(schema_);
     seats_.clear();
-    seats_.resize(4);
+    seats_.resize(5);
     sim_->add_player(Faction::Sparta, "Sparta", true);
     sim_->add_player(Faction::Thebes, "Thebes", true);
     sim_->add_player(Faction::Gods, "Gods", true);
     sim_->add_player(Faction::Merchants, "Merchants", true);
+    sim_->add_player(Faction::Odysseus, "Odysseus", true);  // the infiltrator: no hero until a human sits down
     for (Peer& p : peers_) p = Peer{};
     live_.clear();
     previous_live_.clear();
@@ -150,7 +151,9 @@ void GameServer::on_join(uint16_t client, const Join& j) {
     }
     for (uint8_t i = 0; i < seats_.size(); ++i) {
         const Player* pl = sim_->player(i);
-        if (pl->faction != j.faction || seats_[i].human()) continue;
+        const bool wants_infil = j.faction == Faction::Odysseus;
+        if (wants_infil ? !(pl->faction == Faction::Sparta && pl->role == 1) : (pl->faction != j.faction || pl->role == 1)) continue;
+        if (seats_[i].human()) continue;
         seats_[i].client = client;
         peer.player = i;
         sim_->set_bot(i, false);
@@ -166,7 +169,7 @@ void GameServer::on_join(uint16_t client, const Join& j) {
         w.maze = maze_ != nullptr;
         w.maze_season = config_.maze_season;
         server_.send(client, kChannelReliable, encode(w));
-        server_.set_send_rate(client, j.faction == Faction::Sparta ? 60.0 : 30.0);
+        server_.set_send_rate(client, j.faction == Faction::Sparta || j.faction == Faction::Odysseus ? 60.0 : 30.0);
         pocket_welcome(client);
         if (sim_->phase() == kPhaseWaiting) sim_->begin_match();
         return;
@@ -294,7 +297,7 @@ void GameServer::publish() {
         s.pitch = int16_t(std::clamp(int(h.pitch * (32767.0f / 1.5707963f)), -32767, 32767));
         s.hp = uint16_t(std::max(0, h.hp));
         s.rage = uint8_t(std::clamp(h.rage, 0, 255));
-        s.flags = (h.hurt > 0 ? kFlagHurt : 0) | (h.alive ? 0 : kFlagDead) | (h.z > sim_->map().ground_height(h.pos) + 0.05f ? kFlagAirborne : 0) | (length(h.vel) > 0.5f ? kFlagMoving : 0);
+        s.flags = (h.hurt > 0 ? kFlagHurt : 0) | (h.alive ? 0 : kFlagDead) | (h.z > sim_->map().ground_height(h.pos) + 0.05f ? kFlagAirborne : 0) | (length(h.vel) > 0.5f ? kFlagMoving : 0) | (h.veil_left > 0 ? kFlagVeiled : 0);
         s.cooldown = uint8_t(std::clamp(int(h.javelin_cd / kJavelinPeriod * 255.0f), 0, 255));
         s.owner = h.owner;
         s.vx_cms = int16_t(std::clamp(to_cm(h.vel.x), -32000, 32000));
@@ -311,6 +314,16 @@ void GameServer::publish() {
         s.reserved = uint8_t(cry << 4 | vol);
         s.pack(out);
         upsert(id, kTypeHero, buf, kHeroStateSize, h.pos, h.owner, Faction::Sparta);
+    }
+    for (const Decoy& d : sim_->decoys()) {  // the Veil's ghost: a hero-looking entity only the Theban side is shown (faction None marks it)
+        HeroState s;
+        s.x_cm = to_cm(d.pos.x), s.y_cm = to_cm(d.pos.y);
+        s.yaw = uint16_t(int(std::lround(std::atan2(d.dir.y, d.dir.x) * (65536.0f / 6.2831853f))) & 0xFFFF);
+        s.hp = uint16_t(kHeroBaseHp * config_.sim.infil.hp_pct / 100);
+        s.flags = kFlagMoving;
+        s.owner = d.owner;
+        s.pack(out);
+        upsert(d.id, kTypeHero, buf, kHeroStateSize, d.pos, d.owner, Faction::None);
     }
     for (const auto& [id, b] : sim_->buildings()) {
         BuildingState s;
@@ -406,6 +419,35 @@ void GameServer::publish() {
         s.reserved[1] = uint8_t(std::clamp(int(bc.douse / std::max(0.1f, config_.sim.trade.beacons.douse_s) * 100.0f), 0, 100));
         s.pack(out);
         upsert(bc.id, kTypeObjective, buf, kNodeStateSize, bc.pos, 0, Faction::None);
+    }
+    for (const Sim::Giant& gt : sim_->giants()) {  // the Giant: kind 10, progress = time left percent, reserved[0] = 1 when hunting
+        NodeState s;
+        s.x_cm = to_cm(gt.pos.x), s.y_cm = to_cm(gt.pos.y);
+        s.owner = kObjGiant;
+        s.progress = uint8_t(std::clamp(int(gt.left / std::max(1.0f, config_.sim.gods.giant_s) * 100.0f), 0, 100));
+        s.reserved[0] = gt.hunt;
+        s.pack(out);
+        upsert(gt.id, kTypeObjective, buf, kNodeStateSize, gt.pos, 0, Faction::None);
+    }
+    for (const Sim::Whisper& w : sim_->whispers()) {  // a Labyrinth cue: kind 11 at the place it is heard
+        NodeState s;
+        s.x_cm = to_cm(w.pos.x), s.y_cm = to_cm(w.pos.y);
+        s.owner = kObjWhisper;
+        s.progress = uint8_t(std::clamp(int(w.left / std::max(0.1f, config_.sim.gods.whisper_s) * 100.0f), 0, 100));
+        s.pack(out);
+        upsert(w.id, kTypeObjective, buf, kNodeStateSize, w.pos, 0, Faction::None);
+    }
+    for (const Sim::Deal& d : sim_->deals()) {  // Gods deals: kind 9, x = target player, y = deal id (see schema.h)
+        NodeState s;
+        const Vec2 at{float(d.target), float(int(d.id))};
+        s.x_cm = to_cm(at.x), s.y_cm = to_cm(at.y);
+        s.owner = kObjDeal;
+        const float total = d.active ? config_.sim.gods.deal_vow_s : config_.sim.gods.deal_offer_s;
+        s.progress = uint8_t(std::clamp(int(d.left / std::max(1.0f, total) * 100.0f), 0, 100));
+        s.reserved[0] = d.active;
+        s.reserved[1] = uint8_t(std::clamp(sim_->deal_progress(d), 0, 255));
+        s.pack(out);
+        upsert(d.row, kTypeObjective, buf, kNodeStateSize, at, 0, Faction::None);
     }
     if (sim_->port().exists()) {
         NodeState s;
@@ -546,6 +588,8 @@ bool GameServer::interested(uint16_t client, const net::EntityInfo& e) const {
     if (v.type == kTypeMatch || v.type == kTypeNode || v.type == kTypeShrine || v.type == kTypeShop || v.type == kTypePort || v.type == kTypeObjective || v.type == kTypeGodFx) return true;
     if (v.type == kTypePlayer) return v.owner == peer.player;
     const Faction mine = sim_->player(peer.player)->faction;
+    const bool decoy = v.type == kTypeHero && v.faction == Faction::None;  // the Veil's ghost: shown to the Theban side only
+    if (decoy && mine != Faction::Thebes) return false;
     if (mine == Faction::Gods || mine == Faction::Merchants) return true;  // the gods see everything, and the merchants see the whole road
 
     if (mine == Faction::Sparta) {
@@ -563,9 +607,18 @@ bool GameServer::interested(uint16_t client, const net::EntityInfo& e) const {
         return false;
     }
 
-    // Thebes: own things always; everything else only inside the fog radius of something of ours.
+    // Thebes: own things always; everything else only inside the fog radius of something of ours. The infiltrator is
+    // seen from a shorter way off, and from only a few metres while veiled; his ghost counts as him.
     if ((v.type == kTypeUnit || v.type == kTypeBuilding) && v.faction == Faction::Thebes) return true;
-    const float r = config_.theban_view_m;
+    float r = config_.theban_view_m;
+    if (v.type == kTypeHero && sim_->is_infiltrator(v.owner)) {
+        r = config_.sim.infil.spot_m;
+        if (!decoy) {
+            const Player* ip = sim_->player(v.owner);
+            const auto hit = ip ? sim_->heroes().find(ip->hero) : sim_->heroes().end();
+            if (hit != sim_->heroes().end() && hit->second.veil_left > 0) r = config_.sim.infil.reveal_m;
+        }
+    }
     for (const Vis& o : vis_) {
         if ((o.type != kTypeUnit && o.type != kTypeBuilding) || o.faction != Faction::Thebes) continue;
         const Vec2 d = v.pos - o.pos;

@@ -119,6 +119,7 @@ func setup(p_map_name: String = "") -> void:
 
 	help_overlay = HelpOverlay.make(seat_faction if gods_panel != null else Net.FACTION_THEBES)
 	add_child(help_overlay)
+	add_child(DealPopup.new())  # the Gods' deals: Y accepts, N refuses
 	if gods_panel != null:
 		hud.bottom_panel.visible = false
 	var _oa: Dictionary = Net.get_meta("args") if Net.has_meta("args") else {}
@@ -668,6 +669,8 @@ func _update_trade_marks(w: Dictionary) -> void:
 			4:  # a trade post: its crates show the stock (o[5])
 				_landmark(key, "post", at)
 				Landmarks.set_post_stock(_trade_marks[key], int(o[5]))
+			10:  # the Gods' Giant: a tall red pillar (no hero or unit can hurt it)
+				_trade_mark(key, Color(1.0, 0.35, 0.2), 3.0, 12.0, at)
 			6:  # a Theban beacon: lit by four fighters standing at it, put out by a lone hero
 				_landmark(key, "beacon", at)
 				Landmarks.set_beacon(_trade_marks[key], int(o[5]) == 1, int(o[4]))

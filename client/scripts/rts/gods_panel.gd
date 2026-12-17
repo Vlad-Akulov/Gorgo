@@ -15,9 +15,22 @@ const POWERS := [
 	{"id": 9, "name": "Plague", "cost": 70, "aim": false, "what": "Every Theban unit loses a quarter of its health"},
 	{"id": 10, "name": "Seal the shrines", "cost": 50, "aim": false, "what": "Every shrine rests for a minute"},
 	{"id": 11, "name": "Smite", "cost": 60, "aim": true, "what": "A bolt lands at the point after a short warning"},
+	{"id": 15, "name": "Giant: crush", "cost": 200, "aim": true, "what": "Late game (6 min in): a giant tramples Theban units and buildings for 30 s"},
+	{"id": 16, "name": "Giant: hunt", "cost": 220, "aim": false, "what": "Late game (6 min in): a giant tracks down the Spartan for 30 s. He can outrun it, barely"},
+	{"id": 17, "name": "Whisper: guide", "cost": 25, "aim": false, "what": "A chime in the Labyrinth that points the runner at the nearest goal"},
+	{"id": 18, "name": "Whisper: mislead", "cost": 25, "aim": false, "what": "The very same chime, pointing at the Minotaur"},
 	{"id": 12, "name": "Send a Daimon", "cost": 40, "aim": true, "what": "A divine unit that heals the wounded around it (either side), restores its aura at shrines; the Spartan can kill it"},
 ]
 
+const DEAL_BUTTONS := [
+	{"id": 101, "name": "Athena's Aegis", "to": "Spartan", "what": "Offer the Spartan 8 s of invulnerability and a full heal. Vow: 8 Kleos in 2 minutes, or he is slowed."},
+	{"id": 102, "name": "Hermes' Purse", "to": "Spartan", "what": "Offer the Spartan 80 Drachma. Vow: 8 Kleos in 2 minutes, or he is slowed."},
+	{"id": 103, "name": "Demeter's Harvest", "to": "Thebes", "what": "Offer Thebes 120 Bronze and 60 wood. Vow: 8 Kleos in 2 minutes, or their income is halved."},
+	{"id": 104, "name": "Ares' Banner", "to": "Thebes", "what": "Offer Thebes a full heal for every unit. Vow: 8 Kleos in 2 minutes, or their income is halved."},
+	{"id": 105, "name": "Poseidon's Tide", "to": "Merchants", "what": "Offer the Merchants 100 Silver. Vow: 8 Kleos in 2 minutes, or prices rise."},
+]
+var _deal_status: Label
+var _deal_buttons := {}
 var view
 var selected_daimon := 0        # id of the Daimon the Gods picked (click one), 0 = none
 var daimons := {}               # id -> {pos, hp, aura, mask}, refreshed from the world every frame
@@ -58,6 +71,17 @@ func _ready() -> void:
 		b.tooltip_text = str(p.what)
 		col.add_child(b)
 		buttons[int(p.id)] = b
+	col.add_child(_label("DEALS (30 Devotion, refunded if refused; +15 net if the vow is kept):", UiKit.FONT_SMALL, UiKit.GOLD_TEXT))
+	for d in DEAL_BUTTONS:
+		var db := Button.new()
+		db.custom_minimum_size = Vector2(320, 24)
+		db.text = "%s  >  %s" % [d.name, d.to]
+		db.tooltip_text = str(d.what)
+		db.pressed.connect(func() -> void: Net.send_command({"type": "power", "id": int(d.id)}))
+		col.add_child(db)
+		_deal_buttons[int(d.id)] = db
+	_deal_status = _label("", UiKit.FONT_SMALL, UiKit.MUTED)
+	col.add_child(_deal_status)
 	_daimon_box = PanelContainer.new()
 	_daimon_box.add_theme_stylebox_override("panel", UiKit.panel_style())
 	_daimon_box.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -117,6 +141,18 @@ func _process(dt: float) -> void:
 	if followers == 0:
 		sources_label.text += "\nNo followers yet: Thebes has no units, so only the Spartan's deeds pay (needs a Spartan and a Theban player or bot)."
 	var dev := int(me.get("devotion", 0))
+	var parts_d := []
+	for o in Net.world.get("objectives", []):
+		if int(o[1]) != 9:
+			continue
+		var dname := "deal"
+		for d in DEAL_BUTTONS:
+			if int(d.id) == int(o[3]):
+				dname = "%s (%s)" % [d.name, d.to]
+		parts_d.append("%s: %s" % [dname, ("vow %d/8 Kleos, %ds left" % [int(o[6]), int(float(o[4]) / 100.0 * 120.0)]) if int(o[5]) == 1 else "waiting for an answer"])
+	_deal_status.text = "\n".join(parts_d) if not parts_d.is_empty() else "No deal standing."
+	for d in DEAL_BUTTONS:
+		(_deal_buttons[int(d.id)] as Button).disabled = dev < 30
 	var cd: Array = me.get("cd", [])
 	for p in POWERS:
 		var left := int(cd[int(p.id) - 1]) if cd.size() >= int(p.id) else 0

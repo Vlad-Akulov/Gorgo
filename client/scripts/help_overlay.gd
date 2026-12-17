@@ -93,6 +93,23 @@ const SPECTATOR := {
 	],
 }
 
+const ODYSSEUS := {
+	"title": "ODYSSEUS, THE INFILTRATOR",
+	"goal": "You are as fast as the Spartan but frail, with no weapons. Slip into Theban villages and sabotage their buildings; each sabotage earns Sparta Kleos. Thebes must spot you and pin you down with several units.",
+	"controls": [
+		["WASD / mouse", "Move and look"],
+		["Space", "Jump"],
+		["Q", "Veil: for 5 s only units within 4 m see you (you move at half speed) and a ghost of you walks off to fool the Theban player. 40 s to rest."],
+		["Hold F", "Sabotage the Theban building next to you (3 s)"],
+		["F at a gate", "Enter or leave the Labyrinth"],
+		["Esc", "This help"],
+	],
+	"tips": [
+		"Several Theban units around you slow you down; keep moving and keep away from towers.",
+		"Use the Veil to cross open ground, then stand at a building while the ghost draws the hunters away.",
+	],
+}
+
 const MERCHANTS := {
 	"title": "THE MERCHANTS",
 	"goal": "You run the Corinthian shop. Every sale across your counter pays you a cut, cargo ships earn a profit, and you buy the Spartan's beast goods cheap and resell them to Theban Traders. Every 20 Silver of profit is a Kleos: reach the goal ahead of both sides and you win.",
@@ -124,7 +141,7 @@ func _ready() -> void:
 	layer = 60
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
-	var data: Dictionary = {1: SPARTA, 2: THEBES, 4: GODS, 5: MERCHANTS, 6: SPECTATOR}.get(faction, SPARTA)
+	var data: Dictionary = {1: SPARTA, 2: THEBES, 4: GODS, 5: MERCHANTS, 6: SPECTATOR, 7: ODYSSEUS}.get(faction, SPARTA)
 
 	var dim := ColorRect.new()
 	dim.color = Color(0.03, 0.02, 0.06, 0.78)
