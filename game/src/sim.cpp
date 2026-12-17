@@ -282,6 +282,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
     Player& p = players_[player_index];
     if (phase_ != kPhaseRunning) return CommandResult::MatchNotRunning;
     if (c.type == Command::Type::Buy || c.type == Command::Type::Loot || c.type == Command::Type::Sell) return trade_command(player_index, c);
+    if (c.type == Command::Type::Power && (c.building == kDealAccept || c.building == kDealRefuse)) return deal_reply(player_index, c.building == kDealAccept);
     if (c.type == Command::Type::Power) return god_command(player_index, c);
     if (c.type == Command::Type::Trade) return merchant_command(player_index, c);
     if (p.faction != Faction::Thebes) return CommandResult::NotAllowed;

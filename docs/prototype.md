@@ -492,3 +492,13 @@ A stealth seat on the first-person view (`Faction::Odysseus` = 7 for join, welco
 - **Sabotage (hold Use):** within 3.5 m of a Theban building for 3 s: 250 damage and 3 Kleos for Sparta (event `objective_done`).
 - **Wire:** hero flag `kFlagVeiled` (0x80); decoys are hero rows owned by the infiltrator. Godot: menu row, Q and F already map to Veil and Use, help table and hint line for seat 7, veiled heroes draw see-through.
 - Tests: `test_infiltrator.cpp`. Not built: infiltrator HUD for the Veil cooldown, a Theban "something was sabotaged" ping, Labyrinth rewards for him (the shard rows work for him as they do for the Spartan hero).
+
+## Gods deals (the Gods as patrons)
+
+The Gods can offer a seat a boon with a vow. All numbers are guesses (`GodConfig` deal_* in gods.h).
+
+- **Offer** (Power command, `building` 101..105, `DealId`): costs 30 Devotion up front, 15 s between offers, one deal per seat at a time. Athena's Aegis (Spartan: 8 s invulnerable and healed), Hermes' Purse (Spartan: +80 Drachma), Demeter's Harvest (Thebes: +120 Bronze, +60 wood), Ares' Banner (Thebes: every unit healed), Poseidon's Tide (Merchants: +100 Silver). The infiltrator is never a target.
+- **Answer** (Power command from any other seat: `building` 200 accept, 201 refuse): refusing or letting the offer lapse (25 s) refunds the Gods. A bot seat always accepts.
+- **The vow**: earn 8 Kleos within 120 s of accepting. Kept: the seat gets 2 Kleos and the Gods 45 Devotion (net +15). Broken: the oath-breaker's own curse (Spartan: Lame foot, Thebes: Bad harvest, Merchants: Market fever).
+- **Wire**: objective row kind 9 `[id, 9, target_player, deal_id, time_left_pct, vow_running, kleos_earned]` (the position carries the player and deal ids). Godot: `scripts/deal_popup.gd` on the first-person and strategy views (Y accepts, N refuses, the popup says what the deal does and what breaking it costs), five buttons and a status line on the Gods panel. The Gods bot offers the side that is behind a deal when it has 90 Devotion.
+- Tests: `test_deals.cpp`.
