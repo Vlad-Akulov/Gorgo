@@ -1,11 +1,18 @@
 name: net-and-game
 
+# A PR branch push already runs through the pull_request trigger; running it twice only doubled the load.
 on:
   push:
+    branches: [main]
     paths: ["net/**", "game/**", "maps/**", "CMakeLists.txt", ".github/workflows/net.yml"]
   # No path filter on pull_request: the required checks must report on every PR,
   # otherwise asset-only PRs wait forever for checks that never start.
   pull_request:
+
+# A newer push to the same PR cancels the run it supersedes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build-and-test:
@@ -39,20 +46,36 @@ jobs:
             sanitize: "OFF"
     steps:
       - uses: actions/checkout@v4
+      - name: ccache (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          command -v ccache >/dev/null || sudo apt-get install -y --no-install-recommends ccache
+          echo "CCACHE_DIR=$HOME/.ccache" >> "$GITHUB_ENV"
+          echo "CCACHE_MAXSIZE=400M" >> "$GITHUB_ENV"
+          echo "CCACHE_COMPRESS=1" >> "$GITHUB_ENV"
+      - name: ccache store (Linux)
+        if: runner.os == 'Linux'
+        uses: actions/cache@v4
+        with:
+          path: ~/.ccache
+          key: ccache-${{ matrix.name }}-${{ github.sha }}
+          restore-keys: ccache-${{ matrix.name }}-
       - name: Configure
         shell: bash
         env:
           CC: ${{ matrix.cc }}
           CXX: ${{ matrix.cxx }}
-        run: >
-          cmake -S . -B build
-          -DCMAKE_BUILD_TYPE=${{ matrix.config }}
-          -DGORGO_NET_WERROR=ON
-          -DGORGO_NET_SANITIZE=${{ matrix.sanitize }}
+        run: |
+          LAUNCHER=""
+          if [ "$RUNNER_OS" = "Linux" ]; then LAUNCHER="-DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache"; fi
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=${{ matrix.config }} \
+            -DGORGO_NET_WERROR=ON \
+            -DGORGO_NET_SANITIZE=${{ matrix.sanitize }} $LAUNCHER
       - name: Build
         run: cmake --build build --config ${{ matrix.config }} --parallel
       - name: Test
-        run: ctest --test-dir build -C ${{ matrix.config }} --output-on-failure
+        run: ctest --test-dir build -C ${{ matrix.config }} --output-on-failure --parallel 4
       - name: Smoke test (server, bridge, scripted client)
         if: runner.os != 'Windows'
         run: game/tools/smoke.sh build
