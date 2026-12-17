@@ -365,7 +365,7 @@ void GameServer::publish() {
         s.x_cm = to_cm(d.pos.x), s.y_cm = to_cm(d.pos.y);
         s.owner = kObjDivine;
         s.progress = uint8_t(std::clamp(d.hp * 100 / std::max(1, config_.sim.gods.daimon_hp), 0, 100));
-        s.reserved[0] = uint8_t(std::clamp(d.aura, 0.0f, 255.0f)), s.reserved[1] = d.flash > 0 ? 1 : (d.restoring ? 2 : 0);
+        s.reserved[0] = uint8_t(std::clamp(d.aura, 0.0f, 255.0f)), s.reserved[1] = uint8_t((d.flash > 0 ? 1 : (d.restoring ? 2 : 0)) | (d.mask << 4));  // mode in the low nibble, whom it heals above
         s.pack(out);
         upsert(id, kTypeObjective, buf, kNodeStateSize, d.pos, 0, Faction::None);
     }

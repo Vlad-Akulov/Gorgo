@@ -473,3 +473,11 @@ Until now the only goal inside the maze was to step into the chamber (30 Kleos o
 - **A catch hurts, it does not kill**: it takes 60% of the hero's maximum health (`maze_catch_pct`; 100 gives the old instant kill) and the Minotaur then feeds for 2 s, which is the runner's chance. A second catch kills.
 - **Wire**: objective rows of kind 7 (vault, `reserved[0]`/o[5] = 1 once taken) and kind 8 (the heart, o[5] = 1 once anyone reached it), published every tick while the Labyrinth exists (`maze_publish`). The Spartan view draws a gold or red pillar and the HUD shows markers with distance, plus a goal line while any maze row is within 400 m.
 - Later (Daedalus, the Gods' sound cues) builds on these rows.
+## Daimon orders, markets for everyone, top-down names
+
+- Daimons now have 300 health and move at 9.5 m/s; hit, one runs from the nearest hero or unit for 3 s. The Gods click a Daimon (bigger halo) to pick it: a bottom panel toggles whom it heals (Thebans, the Spartan, Merchants) and a right-click sends it to a point. Wire: power ids 13 (move) and 14 (heal mask in x), `{"type":"power","id":14,"daimon":id,"x":mask}`; the objective row's `aux1` high nibble carries the mask.
+- Markets: the Spartan sells goods at a trade post (5 each; they join its stock for Traders to buy) or at the dock (6 each, gone from the map) with T, within 8 m. Theban Traders buy at the posts again, and at the Merchants' warehouse. Caravans move at 65% speed.
+- Names float over the dock, posts, shrines, beacons, the Exchange and the Labyrinth gates in the strategy view (they scale with zoom), and the gates are red squares on the minimap.
+## Match length (`--pace`)
+
+`gorgo_server --pace quick|standard|long` (or `tools/play.sh --pace quick`) sets the Kleos goal and the clock together: quick 180 Kleos / 10 min (the old testing pace, rushed matches end in about 5 minutes), standard 360 / 20 min (default), long 540 / 30 min. Earn rates are unchanged, so a bigger goal is a longer match. Tests and the headless playtests still use the library defaults (180 / 600).

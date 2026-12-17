@@ -47,13 +47,14 @@ const TRADER_REACH := 6.0
 var money_label: Label  # set by the view before this node is added
 var _trader_id := 0   # a Theban Trader within reach (0 = none)
 var _goods := 0
+var _market_name := ""   # "post" or "dock" while the hero stands within sell reach of one (server: spartan_market_reach 8 m)
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	var k := event as InputEventKey
 	if k != null and k.pressed and not k.echo and k.keycode == KEY_T and _goods > 0:
 		if _trader_id != 0:
 			Net.send_command({"t": "cmd", "type": "sell", "target": _trader_id})
-		elif _shop_valid and _shop_dist <= SHOP_REACH:
+		elif (_shop_valid and _shop_dist <= SHOP_REACH) or _market_name != "":
 			Net.send_command({"t": "cmd", "type": "sell"})
 		return
 	if k == null or not k.pressed or k.echo or not _shop_valid or _shop_dist > SHOP_REACH:
@@ -247,8 +248,21 @@ func _process(dt: float) -> void:
 	for r in _shrines:
 		if hp.distance_to(Vector2(r[0].x, r[0].z)) <= SHRINE_RADIUS:
 			near_shrine = r
-	if _trader_id != 0 and _goods > 0:
-		prompt = "Theban trader: T sells %d goods (7 each)" % _goods
+	_market_name = ""
+	var market_d := 8.0
+	for o in w.get("objectives", []):
+		if int(o[1]) == 4:
+			var dd := hp.distance_to(Vector2(float(o[2]), float(o[3])))
+			if dd <= market_d:
+				market_d = dd
+				_market_name = "post"
+	var port = w.get("port", null)
+	if port is Dictionary and hp.distance_to(Vector2(float(port.get("x", 0)), float(port.get("y", 0)))) <= market_d:
+		_market_name = "dock"
+	if _market_name != "" and _goods > 0 and not (_shop_valid and _shop_dist <= SHOP_REACH):
+		prompt = "T: sell %d goods at the %s (%s)" % [_goods, _market_name, "stocks it for Traders, 5 each" if _market_name == "post" else "6 each, they leave the map"]
+	elif _trader_id != 0 and _goods > 0:
+		prompt = "Trader: T sells %d goods (7 each)" % _goods
 	elif _carrying and not (_shop_valid and _shop_dist <= SHOP_REACH):
 		prompt = "Relic: take it to the shop"
 	elif _shop_valid and _shop_dist <= SHOP_REACH:

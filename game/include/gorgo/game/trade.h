@@ -95,6 +95,11 @@ struct TradeConfig {
     float post_regen_s = 12.0f;      // seconds per good
     int post_buy_price = 4;          // Bronze (Silver for caravans) per good
     float post_reach = 5.0f;
+    int post_sell_drachma = 5;       // the Spartan sells goods at a post (they join its stock, for Traders to buy) ...
+    int port_sell_drachma = 6;       // ... or at the dock (they leave the map)
+    int post_stock_max = 16;         // how much a post will hold when goods are sold to it
+    float spartan_market_reach = 8.0f;
+    float caravan_speed_pct = 65;    // a caravan plods
     int post_raid_kleos = 1;         // the hero emptying a post of four or more goods
     float post_search_m = 140.0f;    // how far an idle empty Trader will walk to a post
     std::vector<Vec2> post_spots;    // overrides (tests); empty = derived from the map

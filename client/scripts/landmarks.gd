@@ -89,6 +89,7 @@ static func make(kind: String) -> Node3D:
 		"dock": return _dock()
 		"post": return _trade_post()
 		"beacon": return _beacon()
+		"gate": return _gate()
 	return Node3D.new()
 
 
@@ -136,6 +137,49 @@ static func _trade_post() -> Node3D:
 	var spots := [Vector3(2.4, 0.35, 0.4), Vector3(2.4, 0.35, -0.5), Vector3(2.4, 1.05, 0.0), Vector3(-2.4, 0.35, -0.2)]
 	for p in spots:
 		_box(crates, Vector3(0.7, 0.7, 0.7), p, "crate")
+	return root
+
+
+## A Labyrinth gate seen from the strategy camera: two tall stone pillars, a bronze lintel, a dark doorway and a red ring on the ground.
+static func _gate() -> Node3D:
+	var root := Node3D.new()
+	root.name = "labyrinth_gate"
+	for dx in [-3.0, 3.0]:
+		_box(root, Vector3(1.4, 8.0, 1.4), Vector3(dx, 4.0, 0), "stone", Vector3(1, 4, 1))
+	_box(root, Vector3(8.0, 1.2, 1.8), Vector3(0, 8.6, 0), "planks")
+	var door := MeshInstance3D.new()
+	var dm := BoxMesh.new()
+	dm.size = Vector3(4.6, 7.4, 0.4)
+	door.mesh = dm
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.05, 0.02, 0.02)
+	door.material_override = mat
+	door.position = Vector3(0, 3.7, 0)
+	root.add_child(door)
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 5.2
+	tm.outer_radius = 5.7
+	ring.mesh = tm
+	var rm := StandardMaterial3D.new()
+	rm.albedo_color = Color(0.9, 0.2, 0.15)
+	rm.emission_enabled = true
+	rm.emission = Color(0.9, 0.2, 0.15)
+	ring.material_override = rm
+	ring.position.y = 0.15
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(ring)
+	var tag := Label3D.new()
+	tag.name = "Tag"
+	tag.text = "LABYRINTH GATE"
+	tag.font_size = 56
+	tag.pixel_size = 0.04
+	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	tag.no_depth_test = true
+	tag.position = Vector3(0, 11.5, 0)
+	tag.modulate = Color(1.0, 0.6, 0.5)
+	tag.outline_size = 14
+	root.add_child(tag)
 	return root
 
 
