@@ -309,3 +309,41 @@ TEST(beasts_hunt_traders) {
     run(r.sim, 4.0);
     CHECK(r.sim.units().count(tid) == 0 || r.sim.units().at(tid).hp < before);
 }
+
+TEST(gods_daimon_orders_choose_whom_it_heals_and_where_it_stands_and_a_hit_makes_it_run) {
+    SimConfig c;
+    c.gods.start_devotion = 500.0f;
+    Rig r(900.0f, c);
+    const Vec2 at = r.sim.heroes().at(r.hero).pos;
+    r.sim.damage_hero_for_tests(r.hero, 60);
+    const int before = r.sim.heroes().at(r.hero).hp;
+    CHECK(r.cast(Power::Daimon, at) == CommandResult::Ok);
+    const uint32_t id = r.sim.divines().begin()->first;
+    Command heal;  // heal Thebans only: the Spartan is left alone
+    heal.type = Command::Type::Power;
+    heal.building = kDaimonHeal;
+    heal.units = {id};
+    heal.target = {1.0f, 0};
+    CHECK(r.sim.command(r.gd, heal) == CommandResult::Ok);
+    CHECK_EQ(int(r.sim.divines().at(id).mask), 1);
+    run(r.sim, 4.0);
+    CHECK_EQ(r.sim.heroes().at(r.hero).hp, before);
+    heal.target = {2.0f, 0};  // now the Spartan
+    CHECK(r.sim.command(r.gd, heal) == CommandResult::Ok);
+    run(r.sim, 4.0);
+    CHECK(r.sim.heroes().at(r.hero).hp > before);
+    Command mv;
+    mv.type = Command::Type::Power;
+    mv.building = kDaimonMove;
+    mv.units = {id};
+    mv.target = at + Vec2{20, 0};
+    CHECK(r.sim.command(r.gd, mv) == CommandResult::Ok);
+    mv.units = {9999};
+    CHECK(r.sim.command(r.gd, mv) == CommandResult::Invalid);
+    // Hit: it runs (and survives what used to kill it).
+    const Vec2 p0 = r.sim.divines().at(id).pos;
+    CHECK(r.sim.hit_divine_for_tests(id, 100));
+    run(r.sim, 1.0);
+    CHECK(r.sim.divines().count(id) == 1);
+    CHECK(distance(r.sim.divines().at(id).pos, p0) > 4.0f);
+}

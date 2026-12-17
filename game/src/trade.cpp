@@ -56,7 +56,10 @@ float Sim::javelin_period(uint8_t player) const {
     const int cut = std::min(60, config_.trade.javelin_cooldown_cut_pct * upgrade_level(player, Item::JavelinSpeed));
     return kJavelinPeriod * float(100 - cut) / 100.0f;
 }
-float Sim::unit_speed_mult(uint8_t player) const { return 1.0f + 0.01f * float(config_.trade.unit_speed_pct_per_level * upgrade_level(player, Item::ForcedMarch)); }
+float Sim::unit_speed_mult(uint8_t player) const {
+    if (player < players_.size() && players_[player].faction == Faction::Merchants) return 0.01f * config_.trade.caravan_speed_pct;  // caravans plod
+    return 1.0f + 0.01f * float(config_.trade.unit_speed_pct_per_level * upgrade_level(player, Item::ForcedMarch));
+}
 int Sim::unit_hp_bonus(uint8_t player, UnitKind kind) const {
     return stats_of(kind).hp * config_.trade.unit_hp_pct_per_level * upgrade_level(player, Item::BronzePlates) / 100;
 }
@@ -224,6 +227,30 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
         if (p.faction != Faction::Sparta) return CommandResult::NotAllowed;
         const Hero* h = hero_of(player_index);
         if (!h || !h->alive || in_maze(h->pos) || p.goods <= 0) return CommandResult::Invalid;
+        if (c.building == 0 && !present) {  // not at the shop: a post or the dock buys too
+            TradePost* tp = nullptr;
+            for (TradePost& q : posts_)
+                if (distance(q.pos, h->pos) <= t.spartan_market_reach && (!tp || distance(q.pos, h->pos) < distance(tp->pos, h->pos))) tp = &q;
+            const bool at_port = port_.exists() && distance(port_.pos, h->pos) <= t.spartan_market_reach;
+            if (!tp && !at_port) return CommandResult::OutOfReach;
+            int n = p.goods;
+            int pay = 0;
+            if (at_port && (!tp || distance(port_.pos, h->pos) < distance(tp->pos, h->pos))) {
+                pay = n * t.port_sell_drachma;
+                port_.sold += n;
+                emit({Event::Type::GoodsSold, port_.id, player_index, port_.pos, {}, pay});
+            } else {
+                n = std::min(n, t.post_stock_max - tp->stock);
+                if (n <= 0) return CommandResult::Invalid;  // the stall is full
+                tp->stock += n;
+                pay = n * t.post_sell_drachma;
+                emit({Event::Type::GoodsSold, tp->id, player_index, tp->pos, {}, pay});
+            }
+            p.goods -= n;
+            p.drachma += spartan_income(player_index, pay);
+            gods_share(pay);
+            return CommandResult::Ok;
+        }
         if (c.building == 0) {
             if (!present) return CommandResult::OutOfReach;
             if (shop_.closed > 0) return CommandResult::ShopClosed;
@@ -339,14 +366,12 @@ void Sim::tick_trader(Unit& u) {
     // is loaded from the warehouse by tick_merchants.)
     Player& owner = players_[u.owner];
     if (config_.economy.tiered && !caravan) {
-        // Traders only carry what other peoples make: the Thebes buy the merchants' warehouse stock at the shop. (The neutral
-        // posts are for the merchants' caravans and the Spartan's raids; the Spartan sells goods to a Trader by hand.)
+        // A Theban Trader also buys the Merchants' warehouse stock at the shop (tick_merchants sells to one standing there);
+        // then the posts, where the Spartan's goods and the stalls' own stock wait.
         if (has_merchants() && merchant_.warehouse > 0 && owner.bronze >= config_.merchants.goods_sell_bronze && distance(u.pos, shop_.pos) > config_.trade.shop_reach) {
-            go(shop_.pos);  // tick_merchants sells to a Trader standing at the shop
+            go(shop_.pos);
             return;
         }
-        if (distance(u.pos, port_.pos) <= t.port_reach + 8.0f) go(home);
-        return;
     }
     TradePost* near_post = nullptr;
     float best = t.post_search_m;

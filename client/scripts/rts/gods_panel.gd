@@ -19,6 +19,11 @@ const POWERS := [
 ]
 
 var view
+var selected_daimon := 0        # id of the Daimon the Gods picked (click one), 0 = none
+var daimons := {}               # id -> {pos, hp, aura, mask}, refreshed from the world every frame
+var _daimon_box: PanelContainer
+var _daimon_title: Label
+var _mask_buttons := []
 var armed := 0  # id of a targeted power waiting for a click, else 0
 var devotion_label: Label
 var curse_label: Label
@@ -53,6 +58,29 @@ func _ready() -> void:
 		b.tooltip_text = str(p.what)
 		col.add_child(b)
 		buttons[int(p.id)] = b
+	_daimon_box = PanelContainer.new()
+	_daimon_box.add_theme_stylebox_override("panel", UiKit.panel_style())
+	_daimon_box.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_daimon_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_daimon_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_daimon_box.offset_bottom = -34
+	_daimon_box.visible = false
+	add_child(_daimon_box)
+	var dcol := VBoxContainer.new()
+	_daimon_box.add_child(dcol)
+	_daimon_title = _label("", UiKit.FONT_SMALL, UiKit.GOLD_TEXT)
+	dcol.add_child(_daimon_title)
+	var drow := HBoxContainer.new()
+	dcol.add_child(drow)
+	for spec in [[1, "Heal Thebans"], [2, "Heal the Spartan"], [4, "Heal Merchants"]]:
+		var mb := Button.new()
+		mb.toggle_mode = true
+		mb.text = spec[1]
+		mb.custom_minimum_size = Vector2(150, 34)
+		mb.pressed.connect(_toggle_mask.bind(int(spec[0])))
+		drow.add_child(mb)
+		_mask_buttons.append([int(spec[0]), mb])
+	dcol.add_child(_label("Right-click the map: send it there.   Click it again or Esc: let go.", UiKit.FONT_SMALL, UiKit.MUTED))
 	hint_label = _label("Stall the match: if the clock runs out, the Gods win.", UiKit.FONT_SMALL, UiKit.MUTED)
 	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint_label.custom_minimum_size = Vector2(320, 0)
@@ -81,6 +109,7 @@ func _process(dt: float) -> void:
 	if view == null:
 		return
 	_age += dt
+	_refresh_daimon_box()
 	hint_label.visible = _age < 20.0  # the one-line goal fades
 	var me: Dictionary = view.me()
 	var followers := followers_now()
@@ -111,6 +140,21 @@ func _process(dt: float) -> void:
 		if _toast <= 0:
 			hint_label.text = "Stall the match: if the clock runs out, the Gods win."
 
+func _refresh_daimon_box() -> void:
+	var frame := Engine.get_process_frames()
+	for id in daimons.keys():
+		if frame - int(daimons[id].frame) > 30:  # gone from the world
+			daimons.erase(id)
+	if selected_daimon != 0 and not daimons.has(selected_daimon):
+		selected_daimon = 0
+	_daimon_box.visible = selected_daimon != 0
+	if selected_daimon == 0:
+		return
+	var d: Dictionary = daimons[selected_daimon]
+	_daimon_title.text = "Daimon  health %d%%   aura %d" % [int(d.hp), int(d.aura)]
+	for mb in _mask_buttons:
+		(mb[1] as Button).button_pressed = (int(d.mask) & int(mb[0])) != 0
+
 func _pick(id: int) -> void:
 	var info: Dictionary = POWERS[id - 1]
 	if bool(info.aim):
@@ -125,9 +169,47 @@ func _cast(id: int, at: Vector2) -> void:
 	view.net.send_command({"t": "cmd", "type": "power", "id": id, "x": at.x, "y": at.y})
 	view.hud.toast("%s!" % POWERS[id - 1].name)
 
-## Called by the view for a left click; true if the click was used to aim a power.
+## Called by the view while it draws a Daimon row: remembers where it stands and whom it heals.
+func daimon_seen(id: int, pos: Vector2, hp: int, aura: int, mask: int) -> void:
+	daimons[id] = {"pos": pos, "hp": hp, "aura": aura, "mask": mask, "frame": Engine.get_process_frames()}
+
+func _toggle_mask(bit: int) -> void:
+	if selected_daimon == 0 or not daimons.has(selected_daimon) or view.net == null:
+		return
+	var mask: int = int(daimons[selected_daimon].mask) ^ bit
+	view.net.send_command({"t": "cmd", "type": "power", "id": 14, "daimon": selected_daimon, "x": mask, "y": 0})
+	daimons[selected_daimon].mask = mask  # (the next snapshot confirms it)
+
+func _daimon_at(screen: Vector2) -> int:
+	var g = view.ground_point(screen)
+	if g == null:
+		return 0
+	var best := 0
+	var best_d := 5.0
+	for id in daimons:
+		var d := Vector2(g.x, g.z).distance_to(daimons[id].pos)
+		if d < best_d:
+			best_d = d
+			best = id
+	return best
+
+## Right click with a Daimon picked: it walks there.
+func consume_right_click(screen: Vector2) -> bool:
+	if selected_daimon == 0 or not daimons.has(selected_daimon) or view.net == null:
+		return false
+	var g = view.ground_point(screen)
+	if g == null:
+		return false
+	view.net.send_command({"t": "cmd", "type": "power", "id": 13, "daimon": selected_daimon, "x": g.x, "y": g.z})
+	return true
+
+## Called by the view for a left click; true if the click was used to aim a power or to pick a Daimon.
 func consume_click(screen: Vector2) -> bool:
 	if armed == 0:
+		var pick := _daimon_at(screen)
+		if pick != 0:
+			selected_daimon = 0 if pick == selected_daimon else pick
+			return true
 		return false
 	var g = view.ground_point(screen)
 	if g != null:
@@ -153,6 +235,9 @@ func key(code: int) -> bool:
 		return true
 	if code == KEY_ESCAPE and armed != 0:
 		armed = 0
+		return true
+	if code == KEY_ESCAPE and selected_daimon != 0:
+		selected_daimon = 0
 		return true
 	return false
 
