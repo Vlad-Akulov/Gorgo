@@ -522,3 +522,7 @@ Seat 8 (`--faction daedalus`, menu "Daedalus"). He is a tower-defense seat insid
 - **Bot**: a Daedalus bot lays a trap ahead of each hero in the maze when nobody sits there.
 - **Not built**: moving walls. Clients regenerate the maze from its seed, so edits need a new sync message. Godot view is `client/scripts/daedalus/daedalus_view.gd`, not yet run under Godot.
 - Gotcha: a server with nobody connected restarts the match after 15 s, so long tests step `sim.tick()` directly.
+
+### Daedalus' lure
+
+Action 5 (30 Cunning, key 5) lays a **Lure**: a fake Thread Shard. It is published as an ordinary vault row (kind 7) to every client, so the Spartan's goal pillar and marker point at it, and only Daedalus' view tells it apart (`reserved[1] = 1`). A hero that reaches it takes spike damage, a snare and an alarm at once, and Daedalus earns 4 Kleos. It counts toward the ten-trap limit. This makes his loop about reading where the runner is heading and baiting him there, not only guarding corridors.

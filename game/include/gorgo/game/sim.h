@@ -206,7 +206,8 @@ struct DaedalusConfig {
     double base_regen_per_s = 0.5;        // while the maze is empty
     double per_intruder_per_s = 2.0;      // more for every hero inside
     double intruder_s_per_kleos = 15.0;   // 15 hero-seconds in the maze = 1 Kleos
-    int spike_cost = 20, snare_cost = 25, alarm_cost = 15, roar_cost = 40;
+    int spike_cost = 20, snare_cost = 25, alarm_cost = 15, roar_cost = 40, lure_cost = 30;
+    int lure_kleos = 4;            // a hero that takes the bait: spike, snare and alarm at once, and this much Kleos
     int spike_damage = 40;
     float snare_s = 3.0f;                 // a snared hero cannot move
     float alarm_s = 8.0f;                 // an alarmed hero is loud: the Minotaur hears him from far
@@ -428,7 +429,7 @@ public:
     struct Trap {
         uint32_t id = 0;
         Vec2 pos;      // world frame (shifted)
-        uint8_t kind = 1;  // 1 spike, 2 snare, 3 alarm
+        uint8_t kind = 1;  // 1 spike, 2 snare, 3 alarm, 4 lure (a fake Thread Shard)
     };
     const std::vector<Trap>& traps() const { return traps_; }
     bool has_daedalus() const;

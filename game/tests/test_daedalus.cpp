@@ -93,3 +93,17 @@ TEST(daedalus_earns_kleos_from_intruder_seconds) {
     CHECK(after.kleos(Faction::Daedalus) >= k0 + 1);
     CHECK(after.player(r.dd)->bronze > c0 || after.player(r.dd)->bronze >= after.config().daedalus.cap - 1e-6);
 }
+
+TEST(daedalus_lure_looks_like_a_shard_to_all_and_springs_everything_on_a_hero) {
+    Rig r;
+    Sim& sim = r.sim();
+    CHECK(r.trap(5, 20, 21) == CommandResult::Ok);
+    CHECK(sim.traps().size() == 1 && sim.traps()[0].kind == 4);
+    const int k0 = sim.kleos(Faction::Daedalus);
+    CHECK(sim.teleport_hero(r.hero(), maze_to_world_pos(maze_cell_centre(20, 21))));
+    for (int i = 0; i < 30; ++i) sim.tick();
+    const Hero& h = sim.heroes().begin()->second;
+    CHECK(sim.traps().empty());
+    CHECK(h.snare_left > 0 || h.alarm_left > 0 || !h.alive);
+    CHECK(sim.kleos(Faction::Daedalus) >= k0 + sim.config().daedalus.lure_kleos);
+}
