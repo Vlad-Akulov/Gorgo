@@ -164,6 +164,8 @@ func _build_world() -> void:
 		_vm_spear.add_child(jt)
 		_vm_spear_rest = PRIM_REST
 	_viewmodel.add_child(_vm_spear)
+	if Net.me_faction == Net.FACTION_ODYSSEUS:
+		_vm_spear.visible = false  # the infiltrator carries no weapon
 	_vm_shield = Models.instance("spartan_fp_shield")
 	if _vm_shield != null:
 		_vm_shield.name = "Shield"
@@ -415,7 +417,14 @@ func _build_hud() -> void:
 	_whisper = WhisperCue.new()
 	add_child(_whisper)
 	add_child(DealPopup.new())  # the Gods' deals: Y accepts, N refuses
-	if not _args.has("nointro"):
+	if not _args.has("nointro") and Net.me_faction == Net.FACTION_ODYSSEUS:
+		_intro = IntroBanner.make("You are Odysseus, the infiltrator. You have no weapons.", [
+			"Sneak to a Theban building and hold F beside it to sabotage it (+Kleos). Three Theban units near you pin you down.",
+			"Q is the Veil: you shimmer for 5 s and a ghost of you runs off to fool the Theban player.",
+			"You are fast but frail: stay out of sight, and run when they spot you.",
+		])
+		add_child(_intro)
+	elif not _args.has("nointro"):
 		_intro = IntroBanner.make("You are the Spartan. Win by earning Kleos.", [
 			"Run to a Theban mine (follow the gold arrow) and stand beside it for 4 s: strips it, +3 Kleos.",
 			"Press E to plant a Standard: it earns +1 Kleos every 5 s while it stands.",
@@ -761,7 +770,8 @@ func _update_hud(mine: Array) -> void:
 	_score_label.text = "SPARTA %d  /  %d  THEBES" % [int(mt.get("sparta", 0)), int(mt.get("thebes", 0))]
 	var left := int(mt.get("left", 0))
 	_clock_label.text = "%d:%02d     first to %d Kleos" % [left / 60, left % 60, goal]
-	_standards_label.text = "Standards  %d / 2" % int(me.get("standards", 0))
+	_standards_label.text = "ODYSSEUS: Q Veil, hold F to sabotage" if Net.me_faction == Net.FACTION_ODYSSEUS else "Standards  %d / 2" % int(me.get("standards", 0))
+	_score_label.text = "SPARTA %d  /  %d  THEBES" % [int(mt.get("sparta", 0)), int(mt.get("thebes", 0))] if Net.me_faction != Net.FACTION_ODYSSEUS else "ODYSSEUS (infiltrator)   Sparta %d / Thebes %d" % [int(mt.get("sparta", 0)), int(mt.get("thebes", 0))]
 	var hp := 0
 	var flags := 0
 	var cd := 0

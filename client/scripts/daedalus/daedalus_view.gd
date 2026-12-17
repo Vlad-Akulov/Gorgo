@@ -20,15 +20,24 @@ var _size := 0
 var _walls := PackedByteArray()
 var _cursor := Vector2i(20, 20)
 var _help := false
+var _result := ""
+var _result_t := 0.0
 
 
 func _ready() -> void:
 	set_process(true)
-	focus_mode = Control.FOCUS_ALL
-	grab_focus()
+	focus_mode = Control.FOCUS_NONE
+	mouse_filter = Control.MOUSE_FILTER_IGNORE  # clicks and keys come through _input, so no Control eats the arrows
 	if not Net.maze.is_empty():
 		_on_maze(Net.maze)
 	Net.maze_received.connect(_on_maze)
+	Net.command_result.connect(_on_result)
+
+
+func _on_result(r: Dictionary) -> void:
+	var res := str(r.get("result", ""))
+	_result = "Placed." if res == "ok" else ("Not enough Cunning." if res == "cannot_afford" else "Can't do that there (a wall, a trap already here, or 10 traps out).")
+	_result_t = Time.get_ticks_msec() / 1000.0
 
 
 func _on_maze(m: Dictionary) -> void:
@@ -49,7 +58,7 @@ func _world_to_cell(x: float, y: float) -> Vector2:
 	return Vector2((x - SHIFT - 0.5) / CELL, (y - 0.5) / CELL)
 
 
-func _unhandled_input(ev: InputEvent) -> void:
+func _input(ev: InputEvent) -> void:
 	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and _size > 0:
 		var side := minf(size.x, size.y - 90.0)
 		var p: Vector2 = (ev.position - _cell_to_screen(Vector2.ZERO)) / (side / float(_size))
@@ -74,6 +83,8 @@ func _draw() -> void:
 	var f := ThemeDB.fallback_font
 	draw_string(f, Vector2(16, 28), "DAEDALUS, THE MAZE KEEPER   Cunning %d   Kleos %d / %d" % [int(me.get("bronze", 0)), int(me.get("kleos", 0)), int(match_d.get("goal", 180))], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(0.95, 0.85, 0.5))
 	draw_string(f, Vector2(16, 52), "Arrows / click: pick a cell.  1 Spike (20)  2 Snare (25)  3 Alarm (15)  4 Wake the Minotaur (40).  H: help", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.8, 0.8, 0.8))
+	if _result != "" and Time.get_ticks_msec() / 1000.0 - _result_t < 3.0:
+		draw_string(f, Vector2(size.x - 560, 28), _result, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 0.9, 0.4))
 	if _size == 0:
 		draw_string(f, Vector2(16, 90), "Waiting for the maze...", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color.WHITE)
 		return
