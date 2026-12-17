@@ -48,6 +48,12 @@ jobs:
             sanitize: "OFF"
     steps:
       - uses: actions/checkout@v4
+      - name: No merge conflict markers
+        shell: bash
+        run: |
+          if git grep -nE '^(<<<<<<< |>>>>>>> )' -- . ':!*.png' ':!*.glb' ':!*.jpg'; then
+            echo "::error::conflict markers are committed (see lines above)"; exit 1
+          fi
       # ccache from a prebuilt binary (apt took ~30 s on the runner) with its cache saved per job name.
       - name: ccache (Linux)
         if: runner.os == 'Linux'
