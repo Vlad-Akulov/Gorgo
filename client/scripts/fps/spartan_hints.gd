@@ -295,13 +295,13 @@ func _process(dt: float) -> void:
 			var secs := float(best[4]) * RAID_TIME / 100.0
 			prompt = "Stripping the mine: %.1f / %.0f s" % [secs, RAID_TIME]
 	elif _shop_valid and int(me.get("drachma", 0)) >= 40 and bool(shop.get("open", true)):
-		prompt = "You have %d Drachma: spend it at the SHOP (pink marker, %d m)" % [int(me.get("drachma", 0)), int(_shop_dist)]
+		prompt = "You have %d Drachma: spend it at the SHOP (the Corinthian Exchange, about %d m away)" % [int(me.get("drachma", 0)), int(_shop_dist)]
 	elif int(me.get("standards", 0)) < 2:
 		prompt = "Press E to plant a Standard"
 		if best != null:
-			prompt += "   |   gold arrow: a mine"
+			prompt += "   |   mines sit where Theban guards gather"
 	elif best != null:
-		prompt = "Follow the gold arrow to a mine"
+		prompt = "Explore for a Theban mine: guards gather around them"
 	_prompt.text = prompt
 	_shop_panel.text = _shop_text
 	queue_redraw()
@@ -326,9 +326,15 @@ func _draw() -> void:
 		var d := 0.0
 		if hero.size() > 2:
 			d = Vector2(float(hero[1]), float(hero[2])).distance_to(Vector2(s.x, s.z))
-		_marker(s, STANDARD_COL, "STANDARD  %dm" % int(d))
+		_marker(s, STANDARD_COL, "STANDARD  %dm" % int(d), true)
 
-func _marker(p: Vector3, col: Color, text: String) -> void:
+## Things in the world are found by looking, not by following arrows: a marker only appears once the thing
+## is within `sight` metres and on screen. Only the player's own Standards still get an edge arrow.
+const SIGHT := 90.0
+
+func _marker(p: Vector3, col: Color, text: String, edge_arrow := false) -> void:
+	if not edge_arrow and camera.global_position.distance_to(p) > SIGHT:
+		return
 	var sz := get_viewport_rect().size
 	var behind := camera.is_position_behind(p)
 	var sp := camera.unproject_position(p)
@@ -342,6 +348,8 @@ func _marker(p: Vector3, col: Color, text: String) -> void:
 		draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[3], pts[0]]), Color.BLACK, 2.0)
 		draw_string_outline(font, sp + Vector2(-50, -22), text, HORIZONTAL_ALIGNMENT_CENTER, 100, 14, 5, Color.BLACK)
 		draw_string(font, sp + Vector2(-50, -22), text, HORIZONTAL_ALIGNMENT_CENTER, 100, 14, col)
+		return
+	if not edge_arrow:
 		return
 	# off screen: arrow on the screen edge toward the target
 	var dir := sp - sz * 0.5
