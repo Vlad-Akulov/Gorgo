@@ -14,7 +14,7 @@ on:
 # A newer push to the same PR cancels the run it supersedes.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}  # (dispatch too: keep-prs-current starts a run per update, and a stale queued run must not block the new one)
 
 jobs:
   build-and-test:
