@@ -1,5 +1,7 @@
 # Gorgo prototype 0: one shared map, a shooter and an RTS
 
+> **Adding docs for a new feature?** Put them in `docs/features/<name>.md`, not at the end of this file (see `docs/features/README.md`). Appending here makes every parallel PR conflict.
+
 The goal of the first prototype is to find out whether the central idea works:
 two people playing different genres in the same live world, each affecting the
 other. Nothing else is in scope.
