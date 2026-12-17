@@ -71,6 +71,7 @@ var _hitmarker := 0.0
 # HUD
 var _hp_bar: ProgressBar
 var _hp_label: Label
+var _hp_max := 100
 var _cd_bar: ProgressBar
 var _score_label: Label
 var _clock_label: Label
@@ -408,10 +409,18 @@ func _build_hud() -> void:
 	_refresh_status()
 
 	# onboarding: objective box, prompts, markers, first-run banner, Esc help
-	var hints := SpartanHints.new()
-	hints.camera = _camera
-	hints.money_label = _money_label
-	root.add_child(hints)
+	if Net.me_faction == Net.FACTION_ODYSSEUS:
+		var ihints := InfiltratorHints.new()
+		ihints.camera = _camera
+		ihints.money_label = _money_label
+		root.add_child(ihints)
+		_cd_bar.visible = false  # no javelin to wait for
+		_hp_max = 0  # his own maximum (45 at the start), learned from the first full-health reading
+	else:
+		var hints := SpartanHints.new()
+		hints.camera = _camera
+		hints.money_label = _money_label
+		root.add_child(hints)
 	_help = HelpOverlay.make(Net.FACTION_ODYSSEUS if Net.me_faction == Net.FACTION_ODYSSEUS else Net.FACTION_SPARTA)
 	add_child(_help)
 	_whisper = WhisperCue.new()
@@ -785,8 +794,10 @@ func _update_hud(mine: Array) -> void:
 		hp = int(mine[6])
 		flags = int(mine[7])
 		cd = int(mine[8])
+	_hp_max = maxi(_hp_max, hp)  # the server sends no maximum: the most health seen is it (a hero spawns at full)
+	_hp_bar.max_value = maxi(_hp_max, 1)
 	_hp_bar.value = hp
-	_hp_label.text = "%d" % hp
+	_hp_label.text = "%d / %d" % [hp, _hp_max] if Net.me_faction == Net.FACTION_ODYSSEUS else "%d" % hp
 	_cd_bar.value = 255 - cd
 	var dead := (flags & FLAG_DEAD) != 0 or (mine.size() > 0 and hp <= 0)
 	if (flags & FLAG_HURT) != 0:

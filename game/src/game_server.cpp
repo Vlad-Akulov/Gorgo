@@ -313,6 +313,12 @@ void GameServer::publish() {
         const int cry = h.cry_cd > 0 ? std::clamp(int(std::ceil(h.cry_cd / ab.cry_cooldown_s * 15.0f)), 1, 15) : 0;
         const int vol = h.volley_cd > 0 ? std::clamp(int(std::ceil(h.volley_cd / ab.volley_cooldown_s * 15.0f)), 1, 15) : 0;
         s.reserved = uint8_t(cry << 4 | vol);
+        if (sim_->is_infiltrator(h.owner)) {  // his two nibbles: the Veil's rest (high) and time left (low), 15 = full
+            const InfiltratorConfig& ic = config_.sim.infil;
+            const int rest = h.veil_cd > 0 ? std::clamp(int(std::ceil(h.veil_cd / ic.veil_cooldown_s * 15.0f)), 1, 15) : 0;
+            const int left = h.veil_left > 0 ? std::clamp(int(std::ceil(h.veil_left / ic.veil_s * 15.0f)), 1, 15) : 0;
+            s.reserved = uint8_t(rest << 4 | left);
+        }
         s.pack(out);
         upsert(id, kTypeHero, buf, kHeroStateSize, h.pos, h.owner, Faction::Sparta);
     }
