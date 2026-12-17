@@ -167,7 +167,15 @@ bool Sim::hit_divine(uint32_t id, int damage, uint8_t attacker) {
 // A share of what a Spartan deed pays goes to the Gods as Devotion.
 void Sim::gods_share(int drachma) { add_devotion(double(drachma) * config_.gods.deed_share_pct / 100.0); }
 
-int Sim::hero_speed_pct(const Hero& h) const { return lame_left_ > 0 ? std::min(h.speed_pct, config_.gods.lame_speed_pct) : h.speed_pct; }
+int Sim::hero_speed_pct(const Hero& h) const {
+    int pct = lame_left_ > 0 ? std::min(h.speed_pct, config_.gods.lame_speed_pct) : h.speed_pct;
+    if (!is_infiltrator(h.owner)) return pct;
+    const InfiltratorConfig& c = config_.infil;
+    if (h.veil_left > 0) pct = std::min(pct, c.veil_speed_pct);
+    int pinners = 0;  // Theban units close around him hold him: it takes several, a lone soldier only nags
+    for (const auto& [id, u] : units_) pinners += u.hp > 0 && distance(u.pos, h.pos) <= c.pin_radius_m;
+    return std::min(pct, std::max(20, 100 - c.pin_slow_pct * pinners));
+}
 
 CommandResult Sim::god_command(uint8_t player_index, const Command& c) {
     Player& p = players_[player_index];

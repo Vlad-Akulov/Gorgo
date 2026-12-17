@@ -481,3 +481,14 @@ Until now the only goal inside the maze was to step into the chamber (30 Kleos o
 ## Match length (`--pace`)
 
 `gorgo_server --pace quick|standard|long` (or `tools/play.sh --pace quick`) sets the Kleos goal and the clock together: quick 180 Kleos / 10 min (the old testing pace, rushed matches end in about 5 minutes), standard 360 / 20 min (default), long 540 / 30 min. Earn rates are unchanged, so a bigger goal is a longer match. Tests and the headless playtests still use the library defaults (180 / 600).
+
+## The infiltrator (Odysseus, a second hero seat)
+
+A stealth seat on the first-person view (`Faction::Odysseus` = 7 for join, welcome, `--faction odysseus`, hello 7, menu row; in the sim it is a Sparta-faction player with `Player::role = 1`, so kills and Kleos credit Sparta). No bot plays it: its hero exists only while a human sits there (`Sim::set_bot`). All numbers are guesses (`InfiltratorConfig`).
+
+- **Frail, no weapons:** 45% of the Spartan's health, no javelins, war cry or Standards; his death pays Thebes only 25% of a hero kill. Same run speed as the Spartan (a faster hero cannot be predicted by the client).
+- **Pinned, not walled:** each Theban unit within 3 m slows him 25%, at most to 20% speed (four hold him still). Several units are needed; a lone one only nags.
+- **Veil (Q, 40 s rest):** for 5 s units and towers see him only within 4 m, he moves at half speed, and a ghost walks straight away from where he stood at 8 m/s. The Theban player sees the ghost as a hero (a hero entity with faction None, sent to Thebes only). Without the Veil the Theban player sees him only within 22 m of a unit or building (the Spartan: 45).
+- **Sabotage (hold Use):** within 3.5 m of a Theban building for 3 s: 250 damage and 3 Kleos for Sparta (event `objective_done`).
+- **Wire:** hero flag `kFlagVeiled` (0x80); decoys are hero rows owned by the infiltrator. Godot: menu row, Q and F already map to Veil and Use, help table and hint line for seat 7, veiled heroes draw see-through.
+- Tests: `test_infiltrator.cpp`. Not built: infiltrator HUD for the Veil cooldown, a Theban "something was sabotaged" ping, Labyrinth rewards for him (the shard rows work for him as they do for the Spartan hero).

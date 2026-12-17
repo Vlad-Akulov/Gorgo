@@ -21,6 +21,7 @@ const FONT_SMALL := 13
 const HINTS := {
 	1: "WASD move  ·  Mouse look  ·  Click throw  ·  Space jump  ·  RMB bash  ·  E standard  ·  Q cry  ·  R volley  ·  Tab weapon  ·  T sell  ·  Esc help",
 	2: "Drag select  ·  RMB move  ·  A attack-move  ·  S stop  ·  F all  ·  B field  ·  1-7 sow  ·  G shop  ·  Arrows pan  ·  Wheel zoom  ·  Esc help",
+	7: "WASD move  ·  Mouse look  ·  Space jump  ·  Q Veil (shimmer + ghost)  ·  Hold F at a Theban building to sabotage  ·  Esc help",
 	3: "Click a unit, then a tile to order  ·  Esc help",
 	4: "1-9, 0, -, = cast a power  ·  Click aims the targeted ones  ·  Arrows pan  ·  Wheel zoom  ·  Esc help",
 	6: "1 hero  ·  2 Thebes  ·  3 Exchange  ·  4 dock  ·  F follow  ·  M whole map  ·  Arrows pan  ·  Wheel zoom  ·  Esc help",

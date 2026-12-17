@@ -158,6 +158,8 @@ Sim::Sim(std::shared_ptr<const GameMap> map, const SimConfig& config) : map_(std
 }
 
 uint8_t Sim::add_player(Faction faction, const std::string& name, bool bot) {
+    const bool odysseus = faction == Faction::Odysseus;  // a second hero seat: a Sparta-faction player with role 1
+    if (odysseus) faction = Faction::Sparta;
     if (players_.size() >= kMaxPlayers || (faction != Faction::Sparta && faction != Faction::Thebes && faction != Faction::Gods && faction != Faction::Merchants)) return 255;
     if (faction != Faction::Gods && faction != Faction::Merchants && !map_->has_start(to_string(faction))) return 255;
     if (faction == Faction::Gods && has_gods()) return 255;  // one set of gods
@@ -167,6 +169,7 @@ uint8_t Sim::add_player(Faction faction, const std::string& name, bool bot) {
     p.faction = faction;
     p.name = name;
     p.bot = bot;
+    p.role = odysseus ? 1 : 0;
     p.bronze = config_.start_bronze;
     if (config_.economy.tiered) p.wood = config_.economy.start_wood;
     p.entity = new_id();
@@ -182,7 +185,7 @@ uint8_t Sim::add_player(Faction faction, const std::string& name, bool bot) {
     }
     const Vec2 start = map_->start(to_string(faction));
     if (faction == Faction::Sparta) {
-        spawn_hero(player);
+        if (!odysseus) spawn_hero(player);  // (the infiltrator's hero exists only while a human sits there: see set_bot)
     } else {
         for (float dy : {-6.0f, 6.0f}) {
             Building b;
@@ -213,7 +216,12 @@ uint8_t Sim::add_player(Faction faction, const std::string& name, bool bot) {
 }
 
 void Sim::set_bot(uint8_t player, bool bot) {
-    if (player < players_.size()) players_[player].bot = bot;
+    if (player >= players_.size()) return;
+    players_[player].bot = bot;
+    if (players_[player].role == 1) {  // no bot plays the infiltrator: his hero stands only while a human does
+        if (bot && players_[player].hero) heroes_.erase(players_[player].hero), players_[player].hero = 0;
+        else if (!bot && !players_[player].hero) spawn_hero(players_[player]);
+    }
 }
 
 const Player* Sim::player(uint8_t index) const { return index < players_.size() ? &players_[index] : nullptr; }
@@ -389,6 +397,11 @@ void Sim::tick() {
     const float dt = float(1.0 / config_.tick_hz);
     ++tick_count_;
     for (auto& [id, h] : heroes_) tick_hero(h, dt);
+    for (Decoy& d : decoys_) {  // the Veil's ghost walks straight away until it fades
+        d.left -= dt;
+        d.pos = map_->move_and_slide(d.pos, d.dir * (config_.infil.decoy_speed * dt), kHeroRadius);
+    }
+    decoys_.erase(std::remove_if(decoys_.begin(), decoys_.end(), [](const Decoy& d) { return d.left <= 0; }), decoys_.end());
     tick_projectiles(dt);
     tick_units(dt);
     tick_status(dt);
@@ -484,6 +497,13 @@ void Sim::tick_hero(Hero& h, float dt) {
     const bool next_down = (in.buttons & kBtnNextWeapon) != 0;
     if (next_down && !h.next_weapon_was_down) cycle_weapon(h);
     h.next_weapon_was_down = next_down;
+    if (is_infiltrator(h.owner)) {  // no javelins, no war cry, no standards: Q is the Veil, Use at a building sabotages it
+        tick_infiltrator(h, dt);
+        const bool use_inf = (in.buttons & kBtnUse) != 0;
+        if (use_inf && !h.use_was_down) use_portal(h);
+        h.use_was_down = use_inf;
+        return;
+    }
     if ((in.buttons & kBtnFire) && h.javelin_cd <= 0) {
         if (in_maze(h.pos)) fire_javelin(h);  // the Labyrinth keeps its own flat throw
         else use_weapon(h);
@@ -501,6 +521,48 @@ void Sim::tick_hero(Hero& h, float dt) {
     const bool use_down = (in.buttons & kBtnUse) != 0;
     if (use_down && !h.use_was_down) use_portal(h);
     h.use_was_down = use_down;
+}
+
+// The infiltrator's own rules. The Veil: Q while it is ready; for veil_s he is hidden from units and towers beyond
+// reveal_m and moves at half speed, and a ghost of him walks straight away from where he stood (the Theban player
+// sees it as a hero). Sabotage: hold Use within reach of a Theban building for heist_s to wreck part of it.
+void Sim::veil(Hero& h) {
+    h.veil_left = config_.infil.veil_s;
+    h.veil_cd = config_.infil.veil_cooldown_s;
+    Decoy d;
+    d.id = new_id();
+    d.owner = h.owner;
+    d.pos = h.pos;
+    d.dir = direction_of(h.yaw);
+    d.left = config_.infil.veil_s;
+    decoys_.push_back(d);
+}
+
+void Sim::tick_infiltrator(Hero& h, float dt) {
+    const InfiltratorConfig& c = config_.infil;
+    h.veil_left = std::max(0.0f, h.veil_left - dt);
+    h.veil_cd = std::max(0.0f, h.veil_cd - dt);
+    const uint8_t b = h.input.buttons;
+    if ((b & kBtnCry) && h.veil_cd <= 0 && !in_maze(h.pos)) veil(h);
+    Building* target = nullptr;
+    float best = c.heist_reach_m;
+    if (b & kBtnUse && !in_maze(h.pos))
+        for (auto& [id, bd] : buildings_) {
+            if (bd.faction != Faction::Thebes || bd.hp <= 0) continue;
+            const float d = distance(bd.pos, h.pos);
+            if (d <= best) best = d, target = &bd;
+        }
+    if (!target) {
+        h.heist = 0;
+        return;
+    }
+    h.heist += dt;
+    if (h.heist >= c.heist_s) {
+        h.heist = 0;
+        damage_building(*target, c.heist_damage, h.owner);
+        add_kleos(Faction::Sparta, c.heist_kleos);
+        emit({Event::Type::ObjectiveDone, target->id, h.owner, target->pos, {}, 0});
+    }
 }
 
 void Sim::set_maze(std::shared_ptr<const GameMap> maze, std::vector<MazePortal> portals) {
@@ -719,7 +781,8 @@ void Sim::damage_hero(Hero& h, int amount, int kleos_pct, bool armored) {
         h.respawn_in = std::min(12.0f, kRespawnSeconds + 1.5f * float(h.deaths)) * respawn_mult(h.owner);  // slower each time
         h.vel = {};
         h.dash_left = 0;
-        add_kleos(Faction::Thebes, std::max(kKleosHeroKillMin, kKleosHeroKill - kKleosHeroKillStep * h.deaths) * std::clamp(kleos_pct, 0, 100) / 100);
+        const int share = h.owner < players_.size() && players_[h.owner].role == 1 ? config_.infil.death_kleos_pct : 100;  // a frail infiltrator is cheap to kill
+        add_kleos(Faction::Thebes, std::max(kKleosHeroKillMin, kKleosHeroKill - kKleosHeroKillStep * h.deaths) * std::clamp(kleos_pct, 0, 100) / 100 * share / 100);
         ++h.deaths;
         add_devotion(config_.gods.hero_death_devotion);  // the gods are pleased
         emit({Event::Type::HeroDied, h.id, h.owner, h.pos, {}, 0});
@@ -732,7 +795,7 @@ bool Sim::find_target(const Unit& u, float range, uint32_t& out) const {
     float best = 1e30f;
     bool found = false;
     for (const auto& [id, h] : heroes_) {
-        if (!h.alive || h.shield > 0) continue;
+        if (!h.alive || h.shield > 0 || hidden_from(h, u.pos)) continue;
         const float d = distance(u.pos, h.pos) - kHeroRadius;
         if (d <= range && d < best) best = d, out = id, found = true;
     }
@@ -969,7 +1032,7 @@ void Sim::tick_buildings(float dt) {
             Hero* target = nullptr;
             float best = kTowerRange;
             for (auto& [hid, h] : heroes_) {
-                if (!h.alive) continue;
+                if (!h.alive || hidden_from(h, b.pos)) continue;  // a veiled infiltrator is invisible to towers
                 const float d = distance(h.pos, b.pos);
                 if (d >= best) continue;
                 const Vec2 dir = normalized(h.pos - b.pos);
