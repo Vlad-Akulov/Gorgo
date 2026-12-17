@@ -80,6 +80,7 @@ private:
     // Theban: the unit sent to the shop to buy upgrades.
     uint32_t buyer_ = 0;
     void thebes_shop(Sim& sim, uint8_t player);
+    void thebes_build(Sim& sim, uint8_t player);
     float aim_error_ = 0;
     double aim_resample_ = 0;
 };

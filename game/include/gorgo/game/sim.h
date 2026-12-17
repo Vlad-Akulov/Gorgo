@@ -165,6 +165,22 @@ struct AbilityConfig {
     int drum_damage_pct = 25;
 };
 
+// The tiered Theban economy (docs/prototype.md, "Wood and blueprints"). Off by default so the old rules keep their tests;
+// the server turns it on (--classic-economy turns it off again). Every number is a guess.
+struct EconomyConfig {
+    bool tiered = false;
+    int start_wood = 60;
+    float base_bronze = 0.5f;          // the flat trickle (2/s in the classic economy): gold now comes from workers at mines
+    float wood_per_worker = 1.5f;      // per worker at a Sawmill, per second
+    int workers_per_sawmill = 3;
+    float sawmill_radius = 7.0f;
+    int max_sawmills = 2, max_barracks = 2, max_pits = 2;
+    int field_wood = 30;               // a tooth field (Runners, Workers, Traders) costs Bronze and wood
+    int sawmill_bronze = 80;           // no wood: it is how you get wood
+    int barracks_bronze = 70, barracks_wood = 60;   // Shieldwalls and Slingers; needs the Barracks blueprint from the shop
+    int pit_bronze = 90, pit_wood = 80;             // Brutes and Drummers; needs the Pit blueprint
+};
+
 struct SimConfig {
     double tick_hz = 60.0;
     float match_seconds = 600.0f;
@@ -176,6 +192,7 @@ struct SimConfig {
     AbilityConfig abilities;
     GodConfig gods;
     MerchantConfig merchants;
+    EconomyConfig economy;
 };
 
 struct UnitStats {
@@ -285,6 +302,7 @@ struct Player {
     std::string name;
     bool bot = false;
     double bronze = 0;
+    double wood = 0;                    // tiered economy: Sawmill workers cut it, buildings cost it
     double devotion = 0;                // the Gods' purse (gods.h)
     double spent = 0;                   // paid across the merchants' counter: earns the standing discount
     int goods = 0;                      // monster materials the Spartan carries
@@ -369,6 +387,12 @@ public:
     uint32_t reserve_ids(uint32_t n) { uint32_t first = next_id_; next_id_ += n; return first; }
     // Bronze per second the Theban side earns right now.
     float bronze_income() const;
+    float wood_income(uint8_t player) const;
+    // Which buildings raise which units (tiered economy: field = Runner, Worker, Trader; Barracks = Shieldwall, Slinger;
+    // Pit = Brute, Drummer; classic: every unit comes from a tooth field).
+    bool can_make(const Building& b, UnitKind kind) const;
+    static bool raises_units(BuildingKind k) { return k == BuildingKind::ToothField || k == BuildingKind::Barracks || k == BuildingKind::Pit; }
+    int workers_near(Vec2 at, float radius, uint32_t except = 0) const;
     int workers_at(const Node& mine, uint32_t except = 0) const;  // workers within a mine's radius
     // Test hook: hurts a hero as an enemy would (respawn protection and the diminishing reward apply).
     void damage_hero_for_tests(uint32_t hero_id, int amount);

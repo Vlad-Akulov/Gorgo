@@ -11,7 +11,7 @@ extends Node3D
 const HudScript := preload("res://scripts/rts/rts_hud.gd")
 
 const VISION_M := 45.0
-const MAX_HP := {"unit1": 40, "unit2": 200, "unit3": 400, "unit4": 40, "unit5": 30, "unit6": 80, "unit7": 60, "field": 500, "standard": 400, "tower": 600, "hero": 100}
+const MAX_HP := {"unit1": 40, "unit2": 200, "unit3": 400, "unit4": 40, "unit5": 30, "unit6": 80, "unit7": 60, "field": 500, "sawmill": 500, "standard": 400, "tower": 600, "hero": 100}
 const KIND_ENTITY := {1: "theban_runner", 2: "theban_shieldwall", 3: "theban_brute", 4: "theban_sower", 5: "theban_bone_slinger", 6: "theban_war_drum_carrier", 7: "theban_sower"}
 const KIND_RADIUS := {1: 0.4, 2: 0.55, 3: 0.8, 4: 0.4, 5: 0.4, 6: 0.5, 7: 0.45}
 const OWN_COLOR := Color(0.62, 0.35, 0.85)
@@ -19,6 +19,13 @@ const ENEMY_COLOR := Color(0.85, 0.15, 0.12)
 const BUILD_COST := 90
 const BUILD_RANGE_M := 30.0   # a new field must be this close to one of our fields or units
 const MAX_FIELDS := 4
+## Tiered economy: [bronze, wood] per building kind (2 tooth field, 4 sawmill, 5 barracks, 6 pit). Mirrors EconomyConfig in game/include/gorgo/game/sim.h.
+const BUILD_COSTS := {2: [90, 30], 4: [80, 0], 5: [70, 60], 6: [90, 80]}
+const BUILD_NAMES := {2: "tooth field", 4: "sawmill", 5: "barracks", 6: "pit"}
+const BUILD_TINT := {4: Color(0.62, 0.42, 0.22), 5: Color(0.85, 0.3, 0.25), 6: Color(0.35, 0.3, 0.4)}
+const MAKES := {2: [1, 4, 7], 5: [2, 5], 6: [3, 6]}  # which troops each building raises (tiered economy)
+var build_kind := 2
+var tiered := false  # sticky: the Thebes start with wood only when the server runs the tiered economy
 
 var net
 var my_player := -1
@@ -456,14 +463,28 @@ func _on_world(w) -> void:
 		var id := int(row[0])
 		var bk := int(row[4])
 		var own := int(row[5]) == 2 and (my_player < 0 or int(row[8]) == my_player)
-		var is_field := bk == 2
-		var group := "field" if is_field else ("tower" if bk == 3 else "standard")
-		var entity := "tooth_field" if is_field else ("theban_tower" if bk == 3 else "lambda_standard")
-		var e := _ensure(id, group, bk, entity, OWN_COLOR if own else ENEMY_COLOR, own)
+		var is_field := bk == 2 or bk == 5 or bk == 6   # raises troops
+		var is_sawmill := bk == 4
+		var group := "field" if is_field else ("sawmill" if is_sawmill else ("tower" if bk == 3 else "standard"))
+		var entity := "tooth_field" if (is_field or is_sawmill) else ("theban_tower" if bk == 3 else "lambda_standard")
+		var tint: Color = BUILD_TINT[bk] if (own and BUILD_TINT.has(bk)) else (OWN_COLOR if own else ENEMY_COLOR)
+		var e := _ensure(id, group, bk, entity, tint, own)
+		if (is_field or is_sawmill) and not e.has("tag"):
+			e["tag"] = true
+			var tag := Label3D.new()
+			tag.text = BUILD_NAMES[bk].capitalize()
+			tag.font_size = 48
+			tag.pixel_size = 0.03
+			tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			tag.no_depth_test = true
+			tag.position = Vector3(0, 6.5, 0)
+			tag.modulate = Color(1, 0.95, 0.8)
+			tag.outline_size = 12
+			e.node.add_child(tag)
 		_set_state(e, Vector3(float(row[1]), _gy(float(row[1]), float(row[2])), float(row[2])), 0.0, int(row[3]), MAX_HP[group], int(row[7]))
 		e.progress = float(row[6])
 		e.queued = int(row[9])
-		var raising: bool = is_field and (int(row[7]) & 0x20) != 0   # still being built: progress is percent built
+		var raising: bool = (is_field or is_sawmill) and (int(row[7]) & 0x20) != 0   # still being built: progress is percent built
 		e.building = raising
 		_ghost(e, raising)
 		if raising:
@@ -689,18 +710,50 @@ func own_fields() -> Array:
 			out.append(id)
 	return out
 
-func can_afford_build() -> bool:
-	return int(me().get("bronze", 0)) >= BUILD_COST and own_fields().size() < MAX_FIELDS
+func is_tiered() -> bool:
+	if not tiered and int(me().get("wood", 0)) > 0:
+		tiered = true
+	return tiered
 
-func start_build() -> void:
+func count_own(bk: int) -> int:
+	var n := 0
+	for id in ents:
+		if ents[id].own and int(ents[id].kind) == bk and ents[id].group in ["field", "sawmill"]:
+			n += 1
+	return n
+
+## Why a building of this kind cannot be raised right now ("" = it can).
+func build_blocked(bk: int) -> String:
+	var cost: Array = BUILD_COSTS[bk]
+	if bk != 2 and not is_tiered():
+		return "Only the tiered economy has this building."
+	if bk == 2 and own_fields().size() >= MAX_FIELDS:
+		return "You already have %d tooth fields." % MAX_FIELDS
+	if bk == 4 and count_own(4) >= 2:
+		return "Two sawmills is the limit."
+	if bk == 5 and int(me().get("shield_drill", 0)) == 0:
+		return "Buy the Barracks blueprint at the Corinthian Exchange (G)."
+	if bk == 6 and int(me().get("brute_drill", 0)) == 0:
+		return "Buy the Pit blueprint at the Corinthian Exchange (G)."
+	if (bk == 5 or bk == 6) and count_own(bk) >= 2:
+		return "Two of these is the limit."
+	if int(me().get("bronze", 0)) < cost[0]:
+		return "Needs %d Bronze." % cost[0]
+	if is_tiered() and int(me().get("wood", 0)) < cost[1]:
+		return "Needs %d wood (build a sawmill and keep workers there)." % cost[1]
+	return ""
+
+func can_afford_build() -> bool:
+	return build_blocked(2) == ""
+
+func start_build(kind: int = 2) -> void:
 	if build_mode:
 		return
-	if own_fields().size() >= MAX_FIELDS:
-		hud.toast("You already have %d tooth fields" % MAX_FIELDS)
+	var why := build_blocked(kind)
+	if why != "":
+		hud.toast(why)
 		return
-	if int(me().get("bronze", 0)) < BUILD_COST:
-		hud.toast("A tooth field costs %d Bronze" % BUILD_COST)
-		return
+	build_kind = kind
 	build_mode = true
 	attack_armed = false
 	if _build_ghost == null:
@@ -744,7 +797,7 @@ func _update_build_ghost() -> void:
 	var walk := true
 	if map_view and map_view.has_method("is_walkable"):
 		walk = map_view.is_walkable(g.x, g.z)
-	build_valid = walk and _near_own(_build_pos) and can_afford_build()
+	build_valid = walk and _near_own(_build_pos) and build_blocked(build_kind) == ""
 	var h := 0.0
 	if map_view and map_view.has_method("height_at"):
 		h = map_view.height_at(g.x, g.z)
@@ -753,10 +806,10 @@ func _update_build_ghost() -> void:
 
 func confirm_build() -> void:
 	if not build_valid or net == null:
-		hud.toast("Cannot build a field there")
+		hud.toast("Cannot build a %s there" % BUILD_NAMES[build_kind])
 		return
 	_build_pending = true
-	net.send_command({"t": "cmd", "type": "build", "x": _build_pos.x, "y": _build_pos.y})
+	net.send_command({"t": "cmd", "type": "build", "x": _build_pos.x, "y": _build_pos.y, "kind": build_kind})
 	cancel_build()
 
 func _ensure(id: int, group: String, kind: int, entity: String, color: Color, own: bool) -> Dictionary:
@@ -1074,6 +1127,25 @@ func selection_counts() -> Dictionary:
 			d[k] = d.get(k, 0) + 1
 	return d
 
+## The building that raises this troop kind: the selected one if it can, else the first of yours that can (tiered economy).
+func field_for(kind: int) -> Dictionary:
+	if not is_tiered():
+		return active_field()
+	var best := 0
+	for id in ents:
+		var e = ents[id]
+		if e.group != "field" or not e.own or e.get("building", false) or not (MAKES.get(int(e.kind), []) as Array).has(kind):
+			continue
+		if id == selected_field:
+			best = id
+			break
+		if best == 0:
+			best = id
+	if best == 0:
+		return {}
+	var e2 = ents[best]
+	return {"id": best, "queued": e2.queued, "progress": e2.progress, "hp": e2.hp, "building": false, "bk": int(e2.kind)}
+
 func active_field() -> Dictionary:
 	var id := selected_field
 	if id == 0 or not ents.has(id):
@@ -1085,7 +1157,7 @@ func active_field() -> Dictionary:
 	if id == 0:
 		return {}
 	var e = ents[id]
-	return {"id": id, "queued": e.queued, "progress": e.progress, "hp": e.hp, "building": e.get("building", false)}
+	return {"id": id, "queued": e.queued, "progress": e.progress, "hp": e.hp, "building": e.get("building", false), "bk": int(e.kind)}
 
 # ---- picking and selection --------------------------------------------------------------
 
@@ -1226,7 +1298,10 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_A: attack_armed = true
 			KEY_S: command("stop", Vector2.ZERO)
 			KEY_F: select_all_own()
-			KEY_B: start_build()
+			KEY_B: start_build(2)
+			KEY_V: start_build(4)
+			KEY_N: start_build(5)
+			KEY_M: start_build(6)
 			KEY_ESCAPE:
 				cancel_build()
 				attack_armed = false
@@ -1288,8 +1363,10 @@ func command(type: String, target: Vector2) -> void:
 	net.send_command({"t": "cmd", "type": type, "units": ids, "x": target.x, "y": target.y})
 
 func sow(kind: int) -> void:
-	var f := active_field()
+	var f := field_for(kind)
 	if f.is_empty() or net == null or f.get("building", false):
+		if is_tiered() and net != null:
+			hud.toast("No %s yet: build one first." % ("Barracks" if kind in [2, 5] else ("Pit" if kind in [3, 6] else "tooth field")))
 		return
 	var cost: int = {1: 15, 2: 30, 3: 60, 4: 12, 5: 40, 6: 70, 7: 25}[kind]
 	if int(me().get("bronze", 0)) < cost:

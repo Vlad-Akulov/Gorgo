@@ -17,8 +17,8 @@ const ItemInfo kItems[] = {
     {Item::Spoils, Faction::Sparta, 3, {60, 110, 180, 0, 0}, {2, 3, 4, 0, 0}, "Merchant's eye"},
     {Item::Respawn, Faction::Sparta, 3, {50, 90, 150, 0, 0}, {1, 2, 3, 0, 0}, "Hearth vow"},
     {Item::JavelinRange, Faction::Sparta, 3, {50, 90, 150, 0, 0}, {1, 2, 3, 0, 0}, "Long cord"},
-    {Item::ShieldwallDrill, Faction::Thebes, 1, {150, 0, 0, 0, 0}, {1, 0, 0, 0, 0}, "Shieldwall drill"},
-    {Item::BruteDrill, Faction::Thebes, 1, {250, 0, 0, 0, 0}, {1, 0, 0, 0, 0}, "Brute drill"},
+    {Item::ShieldwallDrill, Faction::Thebes, 1, {150, 0, 0, 0, 0}, {1, 0, 0, 0, 0}, "Barracks blueprint"},
+    {Item::BruteDrill, Faction::Thebes, 1, {250, 0, 0, 0, 0}, {1, 0, 0, 0, 0}, "Pit blueprint"},
     {Item::ForcedMarch, Faction::Thebes, 3, {120, 180, 260, 0, 0}, {1, 1, 2, 0, 0}, "Forced march"},
     {Item::BronzePlates, Faction::Thebes, 3, {150, 220, 300, 0, 0}, {1, 1, 2, 0, 0}, "Bronze plates"},
 };
@@ -45,6 +45,7 @@ bool Sim::unit_unlocked(uint8_t player, UnitKind kind) const {
     if (kind == UnitKind::Trader) return true;
     if (kind != UnitKind::Shieldwall && kind != UnitKind::Brute && kind != UnitKind::Slinger && kind != UnitKind::Drummer) return true;
     if (!in_buildup()) return true;
+    if (config_.economy.tiered && (kind == UnitKind::Shieldwall || kind == UnitKind::Brute)) return true;  // the Barracks and the Pit are the gate
     if (kind == UnitKind::Slinger || kind == UnitKind::Drummer) return false;  // the new troops arrive when the build-up ends (guess)
     return upgrade_level(player, kind == UnitKind::Shieldwall ? Item::ShieldwallDrill : Item::BruteDrill) > 0;
 }
@@ -272,7 +273,7 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
     uint8_t& level = p.upgrades[size_t(item->id)];
     if (level >= item->max_level) return CommandResult::Invalid;
     // A drill is pointless once the build-up is over (everything is unlocked): refuse rather than waste Bronze.
-    if ((item->id == Item::ShieldwallDrill || item->id == Item::BruteDrill) && !in_buildup()) return CommandResult::Invalid;
+    if ((item->id == Item::ShieldwallDrill || item->id == Item::BruteDrill) && !in_buildup() && !config_.economy.tiered) return CommandResult::Invalid;
     if (season() < item->min_season[level]) return CommandResult::Locked;  // this tier is not on sale yet
     const int cost = item_price(player_index, *item, level);
     double& purse = p.faction == Faction::Sparta ? p.drachma : p.bronze;
@@ -322,6 +323,16 @@ void Sim::tick_trader(Unit& u) {
     // Empty: at a post with goods, buy; else walk to the nearest post that has some; else go home. (A caravan at the shop
     // is loaded from the warehouse by tick_merchants.)
     Player& owner = players_[u.owner];
+    if (config_.economy.tiered && !caravan) {
+        // Traders only carry what other peoples make: the Thebes buy the merchants' warehouse stock at the shop. (The neutral
+        // posts are for the merchants' caravans and the Spartan's raids; the Spartan sells goods to a Trader by hand.)
+        if (has_merchants() && merchant_.warehouse > 0 && owner.bronze >= config_.merchants.goods_sell_bronze && distance(u.pos, shop_.pos) > config_.trade.shop_reach) {
+            go(shop_.pos);  // tick_merchants sells to a Trader standing at the shop
+            return;
+        }
+        if (distance(u.pos, port_.pos) <= t.port_reach + 8.0f) go(home);
+        return;
+    }
     TradePost* near_post = nullptr;
     float best = t.post_search_m;
     for (TradePost& tp : posts_) {

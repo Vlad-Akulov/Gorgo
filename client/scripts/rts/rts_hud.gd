@@ -30,6 +30,7 @@ var field_label: Label
 var field_bar: ProgressBar
 var sow_buttons := {}
 var build_button: Button
+var house_buttons := {}  # building kind -> button (tiered economy)
 var shop_label: Label
 var shop_buttons := {}
 var minimap
@@ -123,10 +124,18 @@ func _ready() -> void:
 		brow.add_child(b)
 		sow_buttons[s.kind] = b
 	build_button = Button.new()
-	build_button.text = "B Field\n90"
+	build_button.text = "B Field\n90 + 30w"
 	build_button.custom_minimum_size = Vector2(78, 46)
-	build_button.pressed.connect(func(): view.start_build())
+	build_button.pressed.connect(func(): view.start_build(2))
 	brow.add_child(build_button)
+	for spec in [[4, "V Sawmill\n80"], [5, "N Barracks\n70 + 60w"], [6, "M Pit\n90 + 80w"]]:
+		var bb := Button.new()
+		bb.text = spec[1]
+		bb.custom_minimum_size = Vector2(86, 46)
+		var bk: int = spec[0]
+		bb.pressed.connect(func(): view.start_build(bk))
+		brow.add_child(bb)
+		house_buttons[bk] = bb
 	shop_label = _label("", 14, Color(1.0, 0.7, 0.95))
 	shop_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(shop_label)
@@ -194,6 +203,8 @@ func _process(dt: float) -> void:
 		bronze_label.text = "Devotion  %d  (+%.2f/s from followers)" % [int(me.get("devotion", 0)), view.gods_panel.followers_now() * view.gods_panel.FOLLOWER_RATE]
 	else:
 		bronze_label.text = "Bronze  %d" % bronze if income == null else "Bronze  %d  (+%.1f/s)" % [bronze, float(income)]
+		if view.is_tiered():
+			bronze_label.text += "     Wood  %d" % int(me.get("wood", 0))
 	_update_shop(me, bronze)
 	var pop: int = int(me.get("pop", 0))
 	var pop_cap: int = int(me.get("pop_cap", 0))
@@ -242,7 +253,12 @@ func _process(dt: float) -> void:
 	var season_n := int((view._world.get("shop", {}) as Dictionary).get("season", 3)) if view._world.get("shop", null) is Dictionary else 3
 	for s in SOW:
 		var why := ""
-		if field.is_empty():
+		var field_k: Dictionary = view.field_for(s.kind) if view.is_tiered() else field
+		if view.is_tiered() and field_k.is_empty():
+			why = "%s is raised at the %s: build one (%s)." % [s.name, "Barracks" if s.kind in [2, 5] else ("Pit" if s.kind in [3, 6] else "tooth field"), "N" if s.kind in [2, 5] else ("M" if s.kind in [3, 6] else "B")]
+		elif view.is_tiered() and int(field_k.queued) >= 4:
+			why = "That building's queue is full (4)."
+		elif field.is_empty() and not view.is_tiered():
 			why = "You have no tooth field. Press B to build one."
 		elif field.get("building", false):
 			why = "This tooth field is still being raised."
@@ -269,10 +285,18 @@ func _process(dt: float) -> void:
 		sow_hint.text = ""  # nothing in the way: say nothing
 	sow_hint.visible = sow_hint.text != ""
 	hint_label.visible = _age < 20.0
-	build_button.disabled = not view.can_afford_build()
-	build_button.tooltip_text = "Raise another tooth field (90 Bronze, up to 4). Click a green spot near your units." if not build_button.disabled else "Need 90 Bronze, and fewer than 4 tooth fields."
+	var tiered: bool = view.is_tiered()
+	build_button.disabled = view.build_blocked(2) != ""
+	build_button.text = "B Field\n90 + 30w" if tiered else "B Field\n90"
+	build_button.tooltip_text = view.build_blocked(2) if build_button.disabled else "Raise another tooth field (Runners, Workers, Traders). Click a green spot near your units."
+	for bk in house_buttons:
+		var hb: Button = house_buttons[bk]
+		hb.visible = tiered
+		var blocked: String = view.build_blocked(bk)
+		hb.disabled = blocked != ""
+		hb.tooltip_text = blocked if blocked != "" else "Click a green spot near your units."
 	if view.build_mode:
-		info_label.text = "Click a green spot for the field (Esc cancels)"
+		info_label.text = "Click a green spot for the %s (Esc cancels)" % view.BUILD_NAMES[view.build_kind]
 	info_label.visible = info_label.text != ""
 
 
@@ -311,6 +335,8 @@ func _update_shop(me: Dictionary, bronze: int) -> void:
 ## Troops that are not available yet: Shieldwalls and Brutes need their drill in the build-up (the shop sells them),
 ## Slingers and Drummers arrive when the build-up ends (season 3).
 func _locked(kind: int, me: Dictionary, season: int) -> bool:
+	if view.is_tiered():
+		return kind == 5 or kind == 6 if season <= 2 else false
 	if season > 2:
 		return false
 	match kind:

@@ -155,7 +155,7 @@ void Bot::thebes_shop(Sim& sim, uint8_t player) {
         if (!it) continue;
         const int level = p.upgrades[size_t(w)];
         if (level >= it->max_level || sim.season() < it->min_season[level]) continue;
-        if ((w == Item::ShieldwallDrill || w == Item::BruteDrill) && !sim.in_buildup()) continue;
+        if ((w == Item::ShieldwallDrill || w == Item::BruteDrill) && !sim.in_buildup() && !sim.config().economy.tiered) continue;
         if (p.bronze >= it->cost[level] * keep + 40.0) {  // keep a little for units
             wish = &w;
             break;
@@ -188,6 +188,32 @@ void Bot::thebes_shop(Sim& sim, uint8_t player) {
     }
 }
 
+// Tiered economy: a Sawmill first (wood), the blueprints are bought in thebes_shop, then a Barracks and a Pit once they are on offer.
+void Bot::thebes_build(Sim& sim, uint8_t player) {
+    const Player& p = *sim.player(player);
+    int count[8] = {};
+    int workers = 0;
+    Vec2 anchor = sim.map().start("thebes");
+    for (const auto& [id, b] : sim.buildings())
+        if (b.owner == player && b.hp > 0) ++count[int(b.kind) & 7], anchor = b.pos;
+    for (const auto& [id, u] : sim.units()) workers += u.owner == player && u.kind == UnitKind::Worker && u.hp > 0;
+    BuildingKind want = BuildingKind::ToothField;
+    bool any = false;
+    if (count[int(BuildingKind::Sawmill)] == 0 && workers >= 2 && p.bronze >= 80) want = BuildingKind::Sawmill, any = true;
+    else if (count[int(BuildingKind::Barracks)] == 0 && p.upgrades[size_t(Item::ShieldwallDrill)] && p.bronze >= 70 && p.wood >= 60) want = BuildingKind::Barracks, any = true;
+    else if (count[int(BuildingKind::Pit)] == 0 && p.upgrades[size_t(Item::BruteDrill)] && p.bronze >= 90 && p.wood >= 80) want = BuildingKind::Pit, any = true;
+    else if (count[int(BuildingKind::Sawmill)] == 1 && workers >= 6 && p.bronze >= 200) want = BuildingKind::Sawmill, any = true;
+    if (!any) return;
+    for (int i = 0; i < 8; ++i) {
+        Command c;
+        c.type = Command::Type::Build;
+        c.building = uint32_t(want);
+        const float ang = float(i) * 0.9f + float(sow_counter_);
+        c.target = sim.map().nearest_walkable(anchor + Vec2{std::cos(ang), std::sin(ang)} * 9.0f);
+        if (sim.command(player, c) == CommandResult::Ok) return;
+    }
+}
+
 // ---- Thebes: raise units, gather a wave, send shields and brutes at the front, runners wide --------
 
 void Bot::think_thebes(Sim& sim, uint8_t player) {
@@ -215,6 +241,7 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
         }
     }
 
+    if (sim.config().economy.tiered) thebes_build(sim, player);
     thebes_shop(sim, player);
 
     // Trade: Traders run the posts and the port by themselves (and carry the Spartan's goods), once there is Bronze to spare;
@@ -239,11 +266,21 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
 
     // Mix: mostly runners and shieldwalls, a brute now and then to anchor.
     for (const auto& [id, b] : sim.buildings()) {
-        if (b.kind != BuildingKind::ToothField || b.owner != player || b.build_left > 0 || b.queue.size() >= 2) continue;
+        if (!Sim::raises_units(b.kind) || b.owner != player || b.build_left > 0 || b.queue.size() >= 2) continue;
         Command c;
         c.type = Command::Type::Sow;
         c.building = id;
         const int n = sow_counter_;
+        if (sim.config().economy.tiered) {  // each building raises its own troops
+            if (b.kind == BuildingKind::ToothField) {
+                if ((sim.player(player)->bronze < 200 || sim.population(player) >= 36) && (sim.upgrade_level(player, Item::ShieldwallDrill) == 0 || sim.upgrade_level(player, Item::BruteDrill) == 0)) continue;  // saving for a sawmill, blueprints and troop houses
+                c.kind = UnitKind::Runner;
+            }
+            else if (b.kind == BuildingKind::Barracks) c.kind = (n % 4 == 3 && sim.unit_unlocked(player, UnitKind::Slinger)) ? UnitKind::Slinger : UnitKind::Shieldwall;
+            else c.kind = (n % 3 == 2 && sim.unit_unlocked(player, UnitKind::Drummer)) ? UnitKind::Drummer : UnitKind::Brute;
+            if (sim.command(player, c) == CommandResult::Ok) ++sow_counter_;
+            continue;
+        }
         if (style_.brute_every > 0 && n % style_.brute_every == style_.brute_every - 1) c.kind = UnitKind::Brute;
         else if (n % 7 == 3 && sim.unit_unlocked(player, UnitKind::Slinger)) c.kind = UnitKind::Slinger;   // support troops once the build-up is over
         else if (n % 11 == 5 && sim.unit_unlocked(player, UnitKind::Drummer)) c.kind = UnitKind::Drummer;

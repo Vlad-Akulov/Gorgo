@@ -111,7 +111,7 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
             s += ",\"lv\":[";
             for (int id = 1; id <= 9; ++id) put(s, "%s%u", id > 1 ? "," : "", unsigned((packed >> (3 * (id - 1))) & 7));
             put(s, "],\"weapon\":%u,\"owned\":%u,\"standing\":%u,\"goods\":%u", unsigned((packed >> 27) & 3), unsigned((packed >> 29) & 7), unsigned(m.reserved[4]), unsigned(m.goods));
-        } else if (!gods) put(s, ",\"standing\":%u,\"shield_drill\":%u,\"brute_drill\":%u,\"march_lvl\":%u,\"plates_lvl\":%u", unsigned(m.standards), unsigned(m.reserved[4] & 1), unsigned((m.reserved[4] >> 1) & 1), unsigned((m.reserved[4] >> 2) & 3), unsigned((m.reserved[4] >> 4) & 3));
+        } else if (!gods) put(s, ",\"standing\":%u,\"shield_drill\":%u,\"brute_drill\":%u,\"march_lvl\":%u,\"plates_lvl\":%u,\"wood\":%u", unsigned(m.standards), unsigned(m.reserved[4] & 1), unsigned((m.reserved[4] >> 1) & 1), unsigned((m.reserved[4] >> 2) & 3), unsigned((m.reserved[4] >> 4) & 3), unsigned(m.hero_alive | (m.respawn_ds << 8)));
         if (merchants) {  // `bronze` carried Silver; see game_server.cpp for the byte layout
             put(s, ",\"silver\":%u,\"price\":[%u,%u,%u],\"withheld\":%u,\"ship_s\":%u,\"guards\":%u,\"ships\":%u,\"trips\":%u,\"warehouse\":%u,\"goods_price\":%u", m.bronze, unsigned(m.reserved[0]), unsigned(m.reserved[1]),
                 unsigned(m.reserved[2]), unsigned(m.reserved[3]), unsigned(m.reserved[4]), unsigned(m.standards & 3), unsigned((m.standards >> 2) & 3), unsigned(m.standards >> 4), unsigned(m.hero_alive), unsigned(m.respawn_ds));
@@ -345,13 +345,14 @@ std::optional<Command> parse_command(const Json& j) {
         return c;
     }
 
-    if (c.type == Command::Type::Build) {  // {"type":"build","x":m,"y":m}: a new tooth field there
+    if (c.type == Command::Type::Build) {  // {"type":"build","x":m,"y":m,"kind":k}: a new building there (kind 2 tooth field, the default; 4 sawmill, 5 barracks, 6 pit)
         const Json* x = j.find("x");
         const Json* y = j.find("y");
         if (!x || !y || !x->as_number() || !y->as_number()) return std::nullopt;
         const double dx = *x->as_number(), dy = *y->as_number();
         if (!(dx >= 0 && dx <= 100000 && dy >= 0 && dy <= 100000)) return std::nullopt;
         c.target = {float(dx), float(dy)};
+        if (auto k = int_in(j, "kind", 2, 6)) c.building = uint32_t(*k);  // 2 field (default), 4 sawmill, 5 barracks, 6 pit
         return c;
     }
 
