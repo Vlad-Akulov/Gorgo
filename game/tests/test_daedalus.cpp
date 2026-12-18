@@ -133,3 +133,17 @@ TEST(gods_descent_deals_drop_a_solo_hero_into_the_labyrinth_for_a_lasting_buff) 
     CHECK(sim.hero_max_hp(sp) > hp0);
     CHECK(sim.hero_max_hp(sp) == hp0 * (100 + sim.config().gods.descent_hp_pct) / 100);
 }
+
+TEST(daedalus_echo_costs_cunning_is_limited_and_fades) {
+    Rig r;
+    Sim& sim = r.sim();
+    const double c0 = sim.player(r.dd)->bronze;
+    CHECK(r.trap(6, 20, 21) == CommandResult::Ok);
+    CHECK(sim.player(r.dd)->bronze < c0);
+    CHECK(sim.echoes().size() == 1);
+    CHECK(sim.traps().empty());  // an echo is not a trap
+    CHECK(r.trap(6, 22, 21) == CommandResult::Ok);
+    CHECK(r.trap(6, 24, 21) == CommandResult::Invalid);  // two at a time
+    for (int i = 0; i < int((sim.config().daedalus.echo_s + 1.0f) * 60); ++i) sim.tick();
+    CHECK(sim.echoes().empty());
+}

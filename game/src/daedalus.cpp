@@ -15,7 +15,7 @@ bool Sim::has_daedalus() const {
 
 // Commands ride the Trade command type (the merchants' seat uses it too; the seat decides): `building` = the action,
 // `target` = the maze cell (x, y). Actions: 1 spike (damage), 2 snare (holds him), 3 alarm (loud to the Minotaur),
-// 4 roar (the Minotaur a level stronger; the cell is ignored), 5 lure: a fake Thread Shard that looks like a real one to
+// 6 echo (a phantom noise in the cell: the Minotaur goes to look, and a catch anywhere pays him Kleos), 4 roar (the Minotaur a level stronger; the cell is ignored), 5 lure: a fake Thread Shard that looks like a real one to
 // everyone; whoever takes it is speared, snared and made loud at once, and Kleos is his.
 CommandResult Sim::daedalus_command(uint8_t player_index, const Command& c) {
     Player& p = players_[player_index];
@@ -30,12 +30,23 @@ CommandResult Sim::daedalus_command(uint8_t player_index, const Command& c) {
         if (!boss_.alive) boss_.respawn = 0;
         return CommandResult::Ok;
     }
-    if (action < 1 || action > 5 || !std::isfinite(c.target.x) || !std::isfinite(c.target.y)) return CommandResult::Invalid;
+    if (action < 1 || action > 6 || !std::isfinite(c.target.x) || !std::isfinite(c.target.y)) return CommandResult::Invalid;
     const int cx = int(std::lround(c.target.x)), cy = int(std::lround(c.target.y));
     if (cx < 0 || cy < 0 || cx > 40 || cy > 40) return CommandResult::Invalid;
     const Vec2 local{4.0f * float(cx) + 2.5f, 4.0f * float(cy) + 2.5f};
     if (!maze_->walkable(local)) return CommandResult::Invalid;
     const Vec2 at{local.x + kMazeWorldX, local.y};
+    if (action == 6) {  // Echo: a noise the Minotaur goes to see (not a trap, so not counted among them)
+        if (int(echoes_.size()) >= d.echo_max) return CommandResult::Invalid;
+        if (p.bronze < d.echo_cost) return CommandResult::CannotAfford;
+        p.bronze -= d.echo_cost;
+        Echo e;
+        e.id = new_id();
+        e.pos = at;
+        e.left = d.echo_s;
+        echoes_.push_back(e);
+        return CommandResult::Ok;
+    }
     if (int(traps_.size()) >= d.trap_max) return CommandResult::Invalid;
     for (const Trap& t : traps_)
         if (distance(t.pos, at) < 1.0f) return CommandResult::Invalid;  // one to a cell
@@ -54,6 +65,8 @@ void Sim::tick_daedalus(float dt) {
     if (!has_daedalus()) return;
     const DaedalusConfig& d = config_.daedalus;
     int inside = 0;
+    for (Echo& e : echoes_) e.left -= dt;
+    echoes_.erase(std::remove_if(echoes_.begin(), echoes_.end(), [](const Echo& e) { return e.left <= 0; }), echoes_.end());
     for (auto& [id, h] : heroes_) {
         if (!h.alive || !in_maze(h.pos)) continue;
         ++inside;
