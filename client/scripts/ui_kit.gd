@@ -43,7 +43,7 @@ const HINTS := {
 	7: "WASD move  ·  Mouse look  ·  Space jump  ·  Q Veil (shimmer + ghost)  ·  R Shade Step (hop ahead)  ·  Click: knife a beast  ·  Hold F at a building / Trader / shrine  ·  Esc help",
 	3: "Click a unit, then a tile to order  ·  Esc help",
 	4: "1-9, 0, -, = cast a power  ·  Click aims the targeted ones  ·  Arrows pan  ·  Wheel zoom  ·  Esc help",
-	6: "1 hero  ·  2 Thebes  ·  3 Exchange  ·  4 dock  ·  F follow  ·  M whole map  ·  Arrows pan  ·  Wheel zoom  ·  Esc help",
+	6: "1 hero  ·  2 Thebes  ·  3 Exchange  ·  4 dock  ·  5 Odysseus  ·  F follow  ·  M whole map  ·  Arrows pan  ·  Wheel zoom  ·  Esc help",
 	5: "S ship  ·  C caravan  ·  G guard  ·  +/- markup  ·  Esc help",
 }
 

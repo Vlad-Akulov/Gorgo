@@ -267,6 +267,75 @@ func _build_terrain() -> void:
 	mi.name = "Terrain"
 	mi.mesh = mesh
 	add_child(mi)
+	_build_cliffs()
+
+## A sheer rock face along every edge where a mountain meets open ground, exactly on the line that blocks movement, so
+## what you bump into is something you can see (the smooth slope alone looked walkable all the way to the edge).
+func _build_cliffs() -> void:
+	var verts := PackedVector3Array()
+	var cols := PackedColorArray()
+	var norms := PackedVector3Array()
+	var cs := tile_size
+	var w := width + 1
+	var segs := 4
+	# edge directions: neighbour offset, the two corner offsets along the edge (in tile units), outward normal
+	var edges := [
+		[Vector2i(0, -1), Vector2i(0, 0), Vector2i(1, 0), Vector3(0, 0, -1)],
+		[Vector2i(0, 1), Vector2i(0, 1), Vector2i(1, 1), Vector3(0, 0, 1)],
+		[Vector2i(-1, 0), Vector2i(0, 0), Vector2i(0, 1), Vector3(-1, 0, 0)],
+		[Vector2i(1, 0), Vector2i(1, 0), Vector2i(1, 1), Vector3(1, 0, 0)],
+	]
+	for ty in height:
+		for tx in width:
+			if _kind(tx, ty) != "mountain":
+				continue
+			for e in edges:
+				var nb: Vector2i = Vector2i(tx, ty) + (e[0] as Vector2i)
+				if _kind(nb.x, nb.y) == "mountain" or (nb.x < 0 or nb.y < 0 or nb.x >= width or nb.y >= height):
+					continue
+				var ca: Vector2i = Vector2i(tx, ty) + (e[1] as Vector2i)
+				var cb: Vector2i = Vector2i(tx, ty) + (e[2] as Vector2i)
+				var n: Vector3 = e[3]
+				var pa := Vector2(ca.x * cs, ca.y * cs)
+				var pb := Vector2(cb.x * cs, cb.y * cs)
+				var ha := _corner_h[ca.y * w + ca.x]
+				var hb := _corner_h[cb.y * w + cb.x]
+				for i in segs:
+					var t0 := float(i) / segs
+					var t1 := float(i + 1) / segs
+					var q0 := pa.lerp(pb, t0)
+					var q1 := pa.lerp(pb, t1)
+					var b0 := lerpf(ha, hb, t0)
+					var b1 := lerpf(ha, hb, t1)
+					# crags: the top edge wanders, hashed on world position so neighbouring tiles agree
+					var top0 := 14.0 + 3.0 * _hash(int(q0.x * 4.0), int(q0.y * 4.0), 41)
+					var top1 := 14.0 + 3.0 * _hash(int(q1.x * 4.0), int(q1.y * 4.0), 41)
+					var quad := [Vector3(q0.x, b0, q0.y), Vector3(q1.x, b1, q1.y), Vector3(q1.x, top1, q1.y), Vector3(q0.x, top0, q0.y)]
+					var idx := [0, 1, 2, 0, 2, 3]
+					for k in idx:
+						var v: Vector3 = quad[k]
+						verts.append(v)
+						norms.append(n)
+						var shade := clampf((v.y - 0.0) / 17.0, 0.0, 1.0)
+						cols.append(Color("6f675c").lerp(Color("b9b0a0"), shade).darkened(0.1 * _hash(int(v.x * 2.0), int(v.z * 2.0), 43)))
+	if verts.is_empty():
+		return
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = norms
+	arrays[Mesh.ARRAY_COLOR] = cols
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 1.0
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mesh.surface_set_material(0, mat)
+	var mi := MeshInstance3D.new()
+	mi.name = "Cliffs"
+	mi.mesh = mesh
+	add_child(mi)
 
 func _build_water() -> void:
 	var has_water := false

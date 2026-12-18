@@ -503,6 +503,7 @@ func _on_world(w) -> void:
 		var e := _ensure(id, "hero", 0, "spartan_hero", ENEMY_COLOR, false)
 		_set_state(e, Vector3(float(row[1]), float(row[3]), float(row[2])), float(row[4]), int(row[6]), MAX_HP.hero, int(row[7]))
 		e.dead = (int(row[7]) & 8) != 0
+		e["owner"] = int(row[9]) if row.size() > 9 else 0
 		e.node.visible = not e.dead
 		seen[id] = true
 	for row in w.get("nodes", []):
@@ -1152,6 +1153,34 @@ func minimap_fields() -> Array:
 
 func minimap_units(own_only: bool) -> Array:
 	return _positions("unit", own_only, true)
+
+## Where Odysseus is: the hero of the highest player number (his seat is added after the Spartan's), or null when
+## only one hero is in the world.
+func odysseus_pos() -> Variant:
+	var best := -1
+	var owners := {}
+	for id in ents:
+		var e = ents[id]
+		if e.group == "hero" and not e.dead:
+			owners[int(e.get("owner", 0))] = true
+	if owners.size() < 2:
+		return null
+	for o in owners.keys():
+		best = maxi(best, int(o))
+	for id in ents:
+		var e = ents[id]
+		if e.group == "hero" and not e.dead and int(e.get("owner", 0)) == best:
+			return Vector2(e.target.x, e.target.z)
+	return null
+
+## Every trader and caravan (unit kind 7), whoever owns it.
+func minimap_traders() -> Array:
+	var out := []
+	for id in ents:
+		var e = ents[id]
+		if e.group == "unit" and int(e.kind) == 7:
+			out.append(Vector2(e.target.x, e.target.z))
+	return out
 
 func minimap_enemies() -> Array:
 	var out := _positions("hero", false, false)

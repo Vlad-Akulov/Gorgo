@@ -82,7 +82,7 @@ const SPECTATOR := {
 	"title": "SPECTATING",
 	"goal": "Four bots play the match and you see all of it: no fog, every unit, hero, shrine and trade route. You cannot command anything.",
 	"controls": [
-		["1 / 2 / 3 / 4", "Jump to the Spartan hero / the Theban base / the Exchange / the dock"],
+		["1 / 2 / 3 / 4 / 5", "Jump to the Spartan hero / the Theban base / the Exchange / the dock / Odysseus"],
 		["F", "Follow the Spartan hero"],
 		["Arrows / Ctrl+WASD / screen edge", "Pan the camera"],
 		["Wheel", "Zoom"],
