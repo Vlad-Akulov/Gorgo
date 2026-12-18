@@ -218,6 +218,10 @@ struct DaedalusConfig {
     double per_intruder_per_s = 2.0;      // more for every hero inside
     double intruder_s_per_kleos = 15.0;   // 15 hero-seconds in the maze = 1 Kleos
     int spike_cost = 20, snare_cost = 25, alarm_cost = 15, roar_cost = 40, lure_cost = 30;
+    int echo_cost = 20;            // an Echo: a phantom noise in a cell that the Minotaur goes to look at
+    float echo_s = 6.0f;
+    int echo_max = 2;
+    int catch_kleos = 2;           // Daedalus earns this each time the Minotaur catches a runner
     int lure_kleos = 4;            // a hero that takes the bait: spike, snare and alarm at once, and this much Kleos
     int spike_damage = 40;
     float snare_s = 3.0f;                 // a snared hero cannot move
@@ -443,7 +447,13 @@ public:
         Vec2 pos;      // world frame (shifted)
         uint8_t kind = 1;  // 1 spike, 2 snare, 3 alarm, 4 lure (a fake Thread Shard)
     };
+    struct Echo {
+        uint32_t id = 0;
+        Vec2 pos;       // world frame (shifted)
+        float left = 0;
+    };
     const std::vector<Trap>& traps() const { return traps_; }
+    const std::vector<Echo>& echoes() const { return echoes_; }
     bool has_daedalus() const;
     bool is_infiltrator(uint8_t player) const { return player < players_.size() && players_[player].role == 1; }
     // Veiled and not close enough to be seen by a unit at `from` (the Theban side's view of him).
@@ -625,6 +635,7 @@ private:
     int hero_speed_pct(const Hero& h) const;
     float god_cd_[24] = {};
     std::vector<Trap> traps_;
+    std::vector<Echo> echoes_;
     double intruder_seconds_ = 0;
     std::vector<Giant> giants_;
     std::vector<Whisper> whispers_;

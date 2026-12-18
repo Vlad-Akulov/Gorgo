@@ -55,19 +55,24 @@ void GameServer::maze_tick() {
     std::vector<MazeHost::Body> bodies;
     for (const auto& [id, h] : sim_->heroes())
         if (h.alive && h.shield <= 0 && in_maze(h.pos)) bodies.push_back({id, h.pos, h.javelin_cd > kJavelinPeriod * 0.5f || h.dash_left > 0 || h.alarm_left > 0});
+    constexpr uint32_t kEchoBody = 0xEC000000u;  // phantom bodies: Daedalus' echoes sound like a loud runner
+    for (const auto& e : sim_->echoes()) bodies.push_back({kEchoBody + e.id, e.pos, true});
     const MazeHost::Outcome out = maze_->step(bodies);
     for (const auto& [id, v] : out.looted) {
+        if (id >= kEchoBody) continue;
         if (const auto it = sim_->heroes().find(id); it != sim_->heroes().end())
             sim_->pay_maze_loot(maze_vault_first_ + uint32_t(v), it->second.owner, config_.maze_vault_drachma, config_.maze_vault_kleos, config_.maze_vault_goods);
     }
     for (uint32_t id : out.caught) {
+        if (id >= kEchoBody) continue;  // it chased a phantom and fed on nothing
+        if (sim_->has_daedalus()) sim_->award_kleos(Faction::Daedalus, sim_->config().daedalus.catch_kleos);
         const auto it = sim_->heroes().find(id);
         if (it == sim_->heroes().end()) continue;
         const int max_hp = sim_->hero_max_hp(it->second.owner);
         const int dmg = config_.maze_catch_pct >= 100 ? 100000 : std::max(1, max_hp * config_.maze_catch_pct / 100);
         sim_->hurt_hero(id, dmg, 0);  // a catch hurts; the Minotaur then feeds for 2 s, which is the runner's chance
     }
-    for ([[maybe_unused]] uint32_t id : out.reached) sim_->award_kleos(Faction::Sparta, config_.maze_chamber_kleos);
+    for (uint32_t id : out.reached) if (id < kEchoBody) sim_->award_kleos(Faction::Sparta, config_.maze_chamber_kleos);
 }
 
 void GameServer::maze_publish() {

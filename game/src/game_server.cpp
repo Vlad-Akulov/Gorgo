@@ -437,6 +437,14 @@ void GameServer::publish() {
         s.pack(out);
         upsert(t.id, kTypeObjective, buf, kNodeStateSize, t.pos, 0, lure ? Faction::None : Faction::Daedalus);
     }
+    for (const Sim::Echo& e : sim_->echoes()) {  // Daedalus' echoes: kind 13, his eyes only
+        NodeState s;
+        s.x_cm = to_cm(e.pos.x), s.y_cm = to_cm(e.pos.y);
+        s.owner = kObjEcho;
+        s.progress = uint8_t(std::clamp(int(e.left / std::max(0.1f, config_.sim.daedalus.echo_s) * 100.0f), 0, 100));
+        s.pack(out);
+        upsert(e.id, kTypeObjective, buf, kNodeStateSize, e.pos, 0, Faction::Daedalus);
+    }
     for (const Sim::Giant& gt : sim_->giants()) {  // the Giant: kind 10, progress = time left percent, reserved[0] = 1 when hunting
         NodeState s;
         s.x_cm = to_cm(gt.pos.x), s.y_cm = to_cm(gt.pos.y);
