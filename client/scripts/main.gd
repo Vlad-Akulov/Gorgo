@@ -36,7 +36,7 @@ func _build_menu() -> void:
 	box.position -= Vector2(220, 340)
 	box.add_theme_constant_override("separation", 10)
 	add_child(box)
-	var title := UiKit.label("GORGO", 56, UiKit.GOLD_TEXT)
+	var title := UiKit.label("GORGO", 56, UiKit.accent_text())
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
 	var sub := UiKit.label("one world, many ways to play it", UiKit.FONT_BODY, UiKit.MUTED)
@@ -117,4 +117,6 @@ func _start(view: String, fake: bool) -> void:
 		Net.use_fake_world(str(_args.get("replay", "")), faction)
 	else:
 		Net.start_real(faction)
+	if view == "pocket":
+		UiKit.set_seat(get_tree().root, 3)   # the Argo seat has its own look
 	get_tree().change_scene_to_file.call_deferred(scene)

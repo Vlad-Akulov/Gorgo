@@ -139,4 +139,4 @@ func _draw() -> void:
 			px.append(_to_px(p))
 		px.append(px[0])
 		draw_polyline(px, Color(1, 1, 1, 0.9), 1.5)
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.85, 0.7, 0.35), false, 2.0)
+	draw_rect(Rect2(Vector2.ZERO, size), UiKit.accent(), false, 2.0)

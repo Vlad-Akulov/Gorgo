@@ -53,6 +53,7 @@ var _fake_state := FakeWorld.new()
 func start_real(faction: int = FACTION_SPARTA, bridge_host: String = "127.0.0.1") -> void:
 	fake = false
 	me_faction = faction
+	UiKit.set_seat(get_tree().root, faction)
 	if not _listening:
 		var args: Dictionary = get_meta("args", {})
 		var listen_port := int(args.get("listen-port", LISTEN_PORT))
@@ -72,6 +73,7 @@ func start_real(faction: int = FACTION_SPARTA, bridge_host: String = "127.0.0.1"
 func use_fake_world(path: String = "", faction: int = FACTION_SPARTA) -> void:
 	fake = true
 	me_faction = faction
+	UiKit.set_seat(get_tree().root, faction)
 	me_player = 0 if faction == FACTION_SPARTA else 1
 	_fake_state.setup(path, faction, map_name)
 	status = {"connected": true, "fake": true}

@@ -17,6 +17,26 @@ const FONT_HEAD := 20
 const FONT_BODY := 16
 const FONT_SMALL := 13
 
+# Each seat has its own palette and frame (PALETTES): Sparta crimson and sharp-edged, Thebes violet, Argo sailcloth and
+# sea blue, the Gods night-indigo with gold light, the Merchants olive green, the spectator slate, Odysseus sea-glass,
+# Daedalus bronze. `set_seat` picks one; panel_style(), top_bar() and the theme read it, so a screen built after the seat
+# is chosen is themed without styling anything by hand.
+
+# bg: panel fill; border: frame and accent line; text: headings; button: button fill; radius/width: frame shape.
+const PALETTES := {
+	0: {"bg": Color(0.08, 0.06, 0.1, 0.85), "border": Color(0.85, 0.7, 0.35), "text": Color(0.95, 0.8, 0.4), "button": Color(0.16, 0.12, 0.2), "radius": 6, "width": 2},
+	1: {"bg": Color(0.11, 0.04, 0.04, 0.88), "border": Color(0.8, 0.27, 0.16), "text": Color(1.0, 0.58, 0.38), "button": Color(0.24, 0.08, 0.07), "radius": 1, "width": 3},
+	2: {"bg": Color(0.09, 0.05, 0.14, 0.88), "border": Color(0.68, 0.45, 0.88), "text": Color(0.87, 0.7, 1.0), "button": Color(0.19, 0.1, 0.27), "radius": 4, "width": 2},
+	3: {"bg": Color(0.05, 0.09, 0.17, 0.88), "border": Color(0.92, 0.9, 0.76), "text": Color(0.98, 0.95, 0.8), "button": Color(0.09, 0.16, 0.3), "radius": 10, "width": 2},
+	4: {"bg": Color(0.07, 0.05, 0.17, 0.86), "border": Color(0.98, 0.88, 0.55), "text": Color(1.0, 0.93, 0.62), "button": Color(0.15, 0.11, 0.32), "radius": 14, "width": 2},
+	5: {"bg": Color(0.07, 0.11, 0.06, 0.88), "border": Color(0.58, 0.78, 0.3), "text": Color(0.82, 0.96, 0.5), "button": Color(0.12, 0.2, 0.1), "radius": 8, "width": 2},
+	6: {"bg": Color(0.08, 0.09, 0.11, 0.85), "border": Color(0.62, 0.67, 0.72), "text": Color(0.86, 0.89, 0.93), "button": Color(0.15, 0.17, 0.2), "radius": 6, "width": 2},
+	7: {"bg": Color(0.04, 0.1, 0.09, 0.88), "border": Color(0.55, 0.88, 0.8), "text": Color(0.75, 1.0, 0.92), "button": Color(0.07, 0.19, 0.17), "radius": 8, "width": 2},
+	8: {"bg": Color(0.13, 0.09, 0.05, 0.9), "border": Color(0.78, 0.55, 0.28), "text": Color(0.96, 0.78, 0.5), "button": Color(0.26, 0.17, 0.08), "radius": 0, "width": 3},
+}
+
+static var seat := 0
+
 # Seat ids are Net.FACTION_*; 3 is the Argo pocket, 5 is the merchants.
 const HINTS := {
 	1: "WASD move  ·  Mouse look  ·  Click throw  ·  Space jump  ·  RMB bash  ·  E standard  ·  Q cry  ·  R volley  ·  Tab weapon  ·  T sell  ·  Esc help",
@@ -33,12 +53,26 @@ static func hint_for(faction: int) -> String:
 	return str(HINTS.get(faction, "Esc help"))
 
 
+static func pal() -> Dictionary:
+	return PALETTES.get(seat, PALETTES[0])
+
+
+static func accent() -> Color:
+	return pal().border
+
+
+static func accent_text() -> Color:
+	return pal().text
+
+
 static func panel_style(alpha: float = -1.0) -> StyleBoxFlat:
+	var p := pal()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = PANEL_BG if alpha < 0.0 else Color(PANEL_BG.r, PANEL_BG.g, PANEL_BG.b, alpha)
-	sb.border_color = GOLD
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(6)
+	var bg: Color = p.bg
+	sb.bg_color = bg if alpha < 0.0 else Color(bg.r, bg.g, bg.b, alpha)
+	sb.border_color = p.border
+	sb.set_border_width_all(int(p.width))
+	sb.set_corner_radius_all(int(p.radius))
 	sb.set_content_margin_all(8)
 	return sb
 
@@ -63,7 +97,9 @@ static func outlined(l: Label, outline: int = 6) -> Label:
 ## CanvasLayer or a full-rect Control.
 static func top_bar(left: Control, centre: Label, right: Label) -> PanelContainer:
 	var top := PanelContainer.new()
-	top.add_theme_stylebox_override("panel", panel_style())
+	var bar := panel_style()
+	bar.border_width_bottom = int(pal().width) + 3   # a heavier accent line under the bar, in the seat's colour
+	top.add_theme_stylebox_override("panel", bar)
 	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var row := HBoxContainer.new()
@@ -95,26 +131,29 @@ static func hint_line(faction: int) -> Label:
 	return l
 
 
-static func _button_box(bg: Color, border: Color) -> StyleBoxFlat:
+static func _button_box(bg: Color, border: Color, radius: int = 5) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg
 	sb.border_color = border
 	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(5)
+	sb.set_corner_radius_all(mini(radius, 8))
 	sb.set_content_margin_all(6)
 	return sb
 
 
 ## One theme for every button, label and panel. Set once on the root window.
 static func make_theme() -> Theme:
+	var p := pal()
+	var btn: Color = p.button
+	var edge: Color = p.border
 	var t := Theme.new()
 	t.set_default_font_size(FONT_BODY)
 	t.set_color("font_color", "Label", TEXT)
-	t.set_stylebox("normal", "Button", _button_box(Color(0.16, 0.12, 0.2, 0.92), Color(0.55, 0.45, 0.25)))
-	t.set_stylebox("hover", "Button", _button_box(Color(0.24, 0.18, 0.28, 0.95), GOLD))
-	t.set_stylebox("pressed", "Button", _button_box(Color(0.32, 0.24, 0.12, 0.95), GOLD_TEXT))
-	t.set_stylebox("disabled", "Button", _button_box(Color(0.1, 0.09, 0.12, 0.7), Color(0.3, 0.28, 0.3)))
-	t.set_stylebox("focus", "Button", _button_box(Color(0, 0, 0, 0), GOLD_TEXT))
+	t.set_stylebox("normal", "Button", _button_box(Color(btn.r, btn.g, btn.b, 0.92), edge.darkened(0.35), int(p.radius)))
+	t.set_stylebox("hover", "Button", _button_box(btn.lightened(0.18), edge, int(p.radius)))
+	t.set_stylebox("pressed", "Button", _button_box(btn.lightened(0.35), p.text, int(p.radius)))
+	t.set_stylebox("disabled", "Button", _button_box(Color(0.1, 0.09, 0.12, 0.7), Color(0.3, 0.28, 0.3), int(p.radius)))
+	t.set_stylebox("focus", "Button", _button_box(Color(0, 0, 0, 0), p.text, int(p.radius)))
 	t.set_color("font_color", "Button", TEXT)
 	t.set_color("font_hover_color", "Button", Color(1, 1, 1))
 	t.set_color("font_disabled_color", "Button", Color(0.5, 0.5, 0.55))
@@ -123,4 +162,10 @@ static func make_theme() -> Theme:
 
 
 static func install(root: Window) -> void:
+	root.theme = make_theme()
+
+
+## Pick the seat's look. Screens built afterwards (and every button, through the window theme) use it.
+static func set_seat(root: Window, faction: int) -> void:
+	seat = faction if PALETTES.has(faction) else 0
 	root.theme = make_theme()
