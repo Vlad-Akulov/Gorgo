@@ -73,7 +73,7 @@ func _process(dt: float) -> void:
 	var hero: Array = Net.local_hero()
 	_marks.clear()
 	if money_label != null:
-		money_label.text = "Drachma %d     Goods %d" % [int(me.get("drachma", 0)), int(me.get("goods", 0))]
+		money_label.text = "Your Kleos %d / %d     Drachma %d     Goods %d" % [int(me.get("kleos", 0)), int(w.get("match", {}).get("goal", 180)), int(me.get("drachma", 0)), int(me.get("goods", 0))]
 	if hero.size() < 8:
 		_prompt.text = ""
 		queue_redraw()

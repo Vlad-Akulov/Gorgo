@@ -57,7 +57,7 @@ void Sim::pay_spartan(uint8_t player, int drachma, int kleos) {
     if (player >= players_.size()) return;
     players_[player].drachma += spartan_income(player, drachma);
     gods_share(drachma);
-    add_kleos(players_[player].faction, kleos);
+    add_kleos(kleos_faction(player), kleos);
 }
 
 void Sim::pay_maze_loot(uint32_t row_id, uint8_t player, int drachma, int kleos, int goods) {

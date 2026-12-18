@@ -502,7 +502,7 @@ void GameServer::publish() {
         const Player* p = sim_->player(i);
         PlayerState s;
         s.bronze = uint32_t(std::max(0.0, p->faction == Faction::Sparta ? p->drachma : p->bronze));  // a Spartan's purse is Drachma
-        s.kleos = uint16_t(std::clamp(sim_->kleos(p->faction), 0, 65535));
+        s.kleos = uint16_t(std::clamp(sim_->kleos(sim_->kleos_faction(i)), 0, 65535));
         s.faction = uint8_t(p->faction);
         s.seat = i;
         s.standards = uint8_t(p->standards);

@@ -590,7 +590,7 @@ void Sim::tick_infiltrator(Hero& h, float dt) {
         if (h.heist >= c.heist_s) {
             h.heist = 0;
             damage_building(*target, c.heist_damage, h.owner);
-            add_kleos(Faction::Sparta, c.heist_kleos);
+            add_kleos(kleos_faction(h.owner), c.heist_kleos);
             emit({Event::Type::ObjectiveDone, target->id, h.owner, target->pos, {}, 0});
         }
         return;
@@ -602,7 +602,7 @@ void Sim::tick_infiltrator(Hero& h, float dt) {
         h.deed = 0;
         me.goods = std::min(config_.trade.goods_cap, me.goods + mark->cargo);
         mark->cargo = 0;
-        add_kleos(Faction::Sparta, c.steal_kleos);
+        add_kleos(kleos_faction(h.owner), c.steal_kleos);
         emit({Event::Type::ObjectiveDone, mark->id, h.owner, mark->pos, {}, 0});
     } else if (till && h.deed >= c.steal_s) {  // the Merchants' counter in the middle: rob the till, the same take as the Spartan's Loot
         h.deed = 0;
@@ -755,7 +755,7 @@ void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
             Player& sp = players_[attacker_player];
             sp.goods = std::min(config_.trade.goods_cap, sp.goods + u.cargo);  // a loaded trader's cargo is plunder
             u.cargo = 0;
-            add_kleos(Faction::Sparta, stats_of(u.kind).kleos);
+            add_kleos(kleos_faction(attacker_player), stats_of(u.kind).kleos);
             players_[attacker_player].drachma += spartan_income(attacker_player, config_.trade.kill_drachma);
         }
     }
@@ -1255,7 +1255,8 @@ void Sim::tick_match(float dt) {
     const bool sparta_goal = kleos_[size_t(Faction::Sparta)] >= config_.kleos_goal;
     const bool thebes_goal = kleos_[size_t(Faction::Thebes)] >= config_.kleos_goal;
     const bool merchant_goal = kleos_[size_t(Faction::Merchants)] >= config_.kleos_goal;
-    if (!sparta_goal && !thebes_goal && !merchant_goal && seconds_left_ > 0) return;
+    const bool odysseus_goal = kleos_[size_t(Faction::Odysseus)] >= config_.kleos_goal;
+    if (!sparta_goal && !thebes_goal && !merchant_goal && !odysseus_goal && seconds_left_ > 0) return;
 
     seconds_left_ = std::max(0.0f, seconds_left_);
     phase_ = kPhaseOver;
@@ -1264,7 +1265,9 @@ void Sim::tick_match(float dt) {
     // The gods want nothing to change: if the clock ran out before either side reached the goal, they win.
     // The merchants' Deed: profit. They win by reaching the goal ahead of both sides' Kleos.
     if (merchant_goal && kleos_[size_t(Faction::Merchants)] > std::max(s, t)) winner_ = Faction::Merchants;
-    else if (!sparta_goal && !thebes_goal && !merchant_goal && has_gods()) winner_ = Faction::Gods;
+    // The infiltrator's Deed is the same race: reach the goal ahead of both sides.
+    if (odysseus_goal && kleos_[size_t(Faction::Odysseus)] > std::max(s, t) && !(merchant_goal && winner_ == Faction::Merchants)) winner_ = Faction::Odysseus;
+    else if (!sparta_goal && !thebes_goal && !merchant_goal && !odysseus_goal && has_gods()) winner_ = Faction::Gods;
     emit({Event::Type::MatchOver, 0, 0, {}, {}, int(winner_)});
 }
 
