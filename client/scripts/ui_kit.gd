@@ -18,8 +18,8 @@ const FONT_BODY := 16
 const FONT_SMALL := 13
 
 # Each seat has its own palette and frame (PALETTES): Sparta crimson and sharp-edged, Thebes violet, Argo sailcloth and
-# sea blue, the Gods night-indigo with gold light, the Merchants olive green, the spectator slate, Odysseus sea-glass,
-# Daedalus bronze. `set_seat` picks one; panel_style(), top_bar() and the theme read it, so a screen built after the seat
+# sea blue, the Gods night-indigo with gold light, the Merchants olive green, the spectator slate, Odysseus sea-glass.
+# `set_seat` picks one; panel_style(), top_bar() and the theme read it, so a screen built after the seat
 # is chosen is themed without styling anything by hand.
 
 # bg: panel fill; border: frame and accent line; text: headings; button: button fill; radius/width: frame shape.
@@ -32,7 +32,6 @@ const PALETTES := {
 	5: {"bg": Color(0.07, 0.11, 0.06, 0.88), "border": Color(0.58, 0.78, 0.3), "text": Color(0.82, 0.96, 0.5), "button": Color(0.12, 0.2, 0.1), "radius": 8, "width": 2},
 	6: {"bg": Color(0.08, 0.09, 0.11, 0.85), "border": Color(0.62, 0.67, 0.72), "text": Color(0.86, 0.89, 0.93), "button": Color(0.15, 0.17, 0.2), "radius": 6, "width": 2},
 	7: {"bg": Color(0.04, 0.1, 0.09, 0.88), "border": Color(0.55, 0.88, 0.8), "text": Color(0.75, 1.0, 0.92), "button": Color(0.07, 0.19, 0.17), "radius": 8, "width": 2},
-	8: {"bg": Color(0.13, 0.09, 0.05, 0.9), "border": Color(0.78, 0.55, 0.28), "text": Color(0.96, 0.78, 0.5), "button": Color(0.26, 0.17, 0.08), "radius": 0, "width": 3},
 }
 
 static var seat := 0

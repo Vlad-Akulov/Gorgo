@@ -52,7 +52,6 @@ void Bot::think(Sim& sim, uint8_t player) {
     else if (p->faction == Faction::Thebes) think_thebes(sim, player);
     else if (p->faction == Faction::Gods) think_gods(sim, player);
     else if (p->faction == Faction::Merchants) think_merchants(sim, player);
-    else if (p->faction == Faction::Daedalus) think_daedalus(sim, player);
 }
 
 // ---- Gods: wait for Devotion, then use whatever hinders the side that is winning -------------------------------------
@@ -121,25 +120,6 @@ void Bot::think_gods(Sim& sim, uint8_t player) {
     }
     (void)hero_id;
     (void)me;
-}
-
-// ---- Daedalus: lay a trap on the path of every hero inside, and roar when the maze is quiet -----------------------
-
-void Bot::think_daedalus(Sim& sim, uint8_t player) {
-    if (clock_ < next_decision_) return;
-    next_decision_ = clock_ + 2.5;
-    const Player* me = sim.player(player);
-    if (!me) return;
-    for (const auto& [id, h] : sim.heroes()) {
-        if (!h.alive || !in_maze(h.pos)) continue;
-        // The cell a few metres ahead of him (or the one he stands in when he is still), by turns a spike, a snare and an alarm.
-        const Vec2 ahead = length(h.vel) > 0.5f ? h.pos + normalized(h.vel) * 6.0f : h.pos;
-        Command c;
-        c.type = Command::Type::Trade;
-        c.building = uint32_t(1 + (int(clock_ / 2.5) % 3));
-        c.target = {std::floor((ahead.x - kMazeWorldX) / 4.0f), std::floor(ahead.y / 4.0f)};
-        if (sim.command(player, c) == CommandResult::Ok) return;
-    }
 }
 
 // ---- Merchants: keep a ship or two at sea, hire guards once the shop has something worth taking -------------------

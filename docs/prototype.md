@@ -474,7 +474,7 @@ Until now the only goal inside the maze was to step into the chamber (30 Kleos o
 - **The heart** is the chamber (its 30 Kleos, once per hero, are unchanged).
 - **A catch hurts, it does not kill**: it takes 60% of the hero's maximum health (`maze_catch_pct`; 100 gives the old instant kill) and the Minotaur then feeds for 2 s, which is the runner's chance. A second catch kills.
 - **Wire**: objective rows of kind 7 (vault, `reserved[0]`/o[5] = 1 once taken) and kind 8 (the heart, o[5] = 1 once anyone reached it), published every tick while the Labyrinth exists (`maze_publish`). The Spartan view draws a gold or red pillar and the HUD shows markers with distance, plus a goal line while any maze row is within 400 m.
-- Later (Daedalus, the Gods' sound cues) builds on these rows.
+- Later (the Gods' sound cues) builds on these rows.
 ## Daimon orders, markets for everyone, top-down names
 
 - Daimons now have 300 health and move at 9.5 m/s; hit, one runs from the nearest hero or unit for 3 s. The Gods click a Daimon (bigger halo) to pick it: a bottom panel toggles whom it heals (Thebans, the Spartan, Merchants) and a right-click sends it to a point. Wire: power ids 13 (move) and 14 (heal mask in x), `{"type":"power","id":14,"daimon":id,"x":mask}`; the objective row's `aux1` high nibble carries the mask.
@@ -514,24 +514,9 @@ All numbers are guesses (`GodConfig` giant_*, whisper_*).
 - Daimon order ids 13 and 14 are taken (`kDaimonMove`, `kDaimonHeal`), so the new powers start at 15. Their cooldowns are not in the 12 packed cooldown bits: the panel only checks Devotion and the server refuses early repeats (`on_cooldown`). The Gods bot does not use them yet.
 - Tests: `test_deals.cpp` (giant, whisper).
 
-## Daedalus, the maze keeper
-
-Seat 8 (`--faction daedalus`, menu "Daedalus"). He is a tower-defense seat inside the Labyrinth, run from a top-down plan.
-
-- **Cunning** is his purse (`DaedalusConfig` in `sim.h`). It starts at 60, caps at 150, refills 0.5/s plus 2/s per hero inside the maze.
-- **Traps** (Trade command, one per maze cell, 10 at a time, hidden from everyone but him): spike 20 Cunning (40 damage), snare 25 (holds a hero 3 s), alarm 15 (the hero is loud to the Minotaur for 8 s). Each fires once when a hero comes within 1.6 m and pays 2 Kleos. Action 4 (40 Cunning) wakes the Minotaur.
-- **Points**: every 15 s of intruder time inside the maze is 1 Kleos for him. He wins by reaching the Kleos goal ahead of Sparta and Thebes. This enables kingmaking on purpose: he gains from whoever spends time inside.
-- **Bot**: a Daedalus bot lays a trap ahead of each hero in the maze when nobody sits there.
-- **Not built**: moving walls. Clients regenerate the maze from its seed, so edits need a new sync message. Godot view is `client/scripts/daedalus/daedalus_view.gd`, not yet run under Godot.
-- Gotcha: a server with nobody connected restarts the match after 15 s, so long tests step `sim.tick()` directly.
-
 ### The infiltrator's other deeds
 
 Beyond sabotage (`InfiltratorConfig`, `tick_infiltrator`): left click is a knife (3 m, 30 damage, triple on a beast that has not noticed him or while veiled) that works on beasts only and pays like any beast kill. Holding Use next to a loaded Theban Trader for 2 s takes its cargo as goods (+1 Kleos). Holding Use at a ready shrine for 2.5 s is a prayer: 15 Drachma, Devotion for the Gods, the shrine rests, and his Veil is ready again. Use picks a building first, then a Trader, then a shrine.
-
-### Daedalus' lure
-
-Action 5 (30 Cunning, key 5) lays a **Lure**: a fake Thread Shard. It is published as an ordinary vault row (kind 7) to every client, so the Spartan's goal pillar and marker point at it, and only Daedalus' view tells it apart (`reserved[1] = 1`). A hero that reaches it takes spike damage, a snare and an alarm at once, and Daedalus earns 4 Kleos. It counts toward the ten-trap limit. This makes his loop about reading where the runner is heading and baiting him there, not only guarding corridors.
 
 ### Descent deals (the Gods)
 

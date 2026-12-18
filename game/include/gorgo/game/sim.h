@@ -210,27 +210,6 @@ struct InfiltratorConfig {
     int worship_devotion = 30;     // the Gods earn this much Devotion from each prayer (gods_share)
 };
 
-// Daedalus, the maze keeper (docs/prototype.md): a seat without a hero that sets traps in the Labyrinth and earns Kleos
-// from every second intruders spend inside. All guesses. Cunning is the seat's purse (Player::bronze).
-struct DaedalusConfig {
-    double start_cunning = 60.0, cap = 150.0;
-    double base_regen_per_s = 0.5;        // while the maze is empty
-    double per_intruder_per_s = 2.0;      // more for every hero inside
-    double intruder_s_per_kleos = 15.0;   // 15 hero-seconds in the maze = 1 Kleos
-    int spike_cost = 20, snare_cost = 25, alarm_cost = 15, roar_cost = 40, lure_cost = 30;
-    int echo_cost = 20;            // an Echo: a phantom noise in a cell that the Minotaur goes to look at
-    float echo_s = 6.0f;
-    int echo_max = 2;
-    int catch_kleos = 2;           // Daedalus earns this each time the Minotaur catches a runner
-    int lure_kleos = 4;            // a hero that takes the bait: spike, snare and alarm at once, and this much Kleos
-    int spike_damage = 40;
-    float snare_s = 3.0f;                 // a snared hero cannot move
-    float alarm_s = 8.0f;                 // an alarmed hero is loud: the Minotaur hears him from far
-    float trap_reach_m = 1.6f;
-    int trap_max = 10;
-    int trap_kleos = 2;                   // when one goes off
-};
-
 struct SimConfig {
     double tick_hz = 60.0;
     float match_seconds = 600.0f;
@@ -244,7 +223,6 @@ struct SimConfig {
     MerchantConfig merchants;
     EconomyConfig economy;
     InfiltratorConfig infil;
-    DaedalusConfig daedalus;
 };
 
 struct UnitStats {
@@ -316,7 +294,6 @@ struct Hero {
     int deaths = 0;    // this match, for the diminishing reward
     float javelin_cd = 0, bash_cd = 0, dash_left = 0, plant_cd = 0, hurt = 0;
     float cry_cd = 0, volley_cd = 0;  // ability cooldowns, seconds
-    float snare_left = 0, alarm_left = 0;  // Daedalus' traps: cannot move, and loud to the Minotaur
     float veil_left = 0, veil_cd = 0, heist = 0, knife_cd = 0, deed = 0;  // the infiltrator: Veil seconds left, its cooldown, sabotage progress
     uint8_t weapon = 0;               // 0 = javelin, 1..kWeaponOffers = the bought weapon of that shop slot
     bool next_weapon_was_down = false;
@@ -442,19 +419,6 @@ public:
     const std::map<uint32_t, Unit>& units() const { return units_; }
     const std::map<uint32_t, Hero>& heroes() const { return heroes_; }
     const std::vector<Decoy>& decoys() const { return decoys_; }
-    struct Trap {
-        uint32_t id = 0;
-        Vec2 pos;      // world frame (shifted)
-        uint8_t kind = 1;  // 1 spike, 2 snare, 3 alarm, 4 lure (a fake Thread Shard)
-    };
-    struct Echo {
-        uint32_t id = 0;
-        Vec2 pos;       // world frame (shifted)
-        float left = 0;
-    };
-    const std::vector<Trap>& traps() const { return traps_; }
-    const std::vector<Echo>& echoes() const { return echoes_; }
-    bool has_daedalus() const;
     bool is_infiltrator(uint8_t player) const { return player < players_.size() && players_[player].role == 1; }
     // Veiled and not close enough to be seen by a unit at `from` (the Theban side's view of him).
     bool hidden_from(const Hero& h, Vec2 from) const { return h.veil_left > 0 && distance(h.pos, from) > config_.infil.reveal_m; }
@@ -590,8 +554,6 @@ private:
     CommandResult deal_offer(Player& gods, uint32_t id);
     CommandResult deal_reply(uint8_t player, bool accept);
     void tick_deals(float dt);
-    void tick_daedalus(float dt);
-    CommandResult daedalus_command(uint8_t player, const Command& c);
     void tick_giants(float dt);
     CommandResult cast_whisper(bool guide);
     void apply_deal_boon(const Deal& d);
@@ -634,9 +596,6 @@ private:
     void summon_beast(Vec2 at);
     int hero_speed_pct(const Hero& h) const;
     float god_cd_[24] = {};
-    std::vector<Trap> traps_;
-    std::vector<Echo> echoes_;
-    double intruder_seconds_ = 0;
     std::vector<Giant> giants_;
     std::vector<Whisper> whispers_;
     std::vector<Vec2> maze_goals_;
@@ -700,7 +659,7 @@ private:
     std::vector<BashRam> bashes_;
     std::vector<Projectile> projectiles_;
     uint32_t next_projectile_ = 1;
-    int kleos_[9] = {};
+    int kleos_[8] = {};
     uint32_t next_id_ = 1;
     uint8_t phase_ = kPhaseWaiting;
     Faction winner_ = Faction::None;

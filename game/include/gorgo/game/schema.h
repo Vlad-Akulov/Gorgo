@@ -19,7 +19,7 @@
 
 namespace gorgo::game {
 
-enum class Faction : uint8_t { None = 0, Sparta = 1, Thebes = 2, Argo = 3, Gods = 4, Merchants = 5, Spectator = 6, Odysseus = 7, Daedalus = 8 };  // Odysseus: a join/welcome value only; the player is a Sparta-faction hero with Player::role = 1 (docs/prototype.md, "The infiltrator")  // Argo: the pocket's turn-based player; has no sim player, see docs/pocket.md
+enum class Faction : uint8_t { None = 0, Sparta = 1, Thebes = 2, Argo = 3, Gods = 4, Merchants = 5, Spectator = 6, Odysseus = 7 };  // Odysseus: a join/welcome value only; the player is a Sparta-faction hero with Player::role = 1 (docs/prototype.md, "The infiltrator")  // Argo: the pocket's turn-based player; has no sim player, see docs/pocket.md
 const char* to_string(Faction f);
 
 // Replication entity types.
@@ -36,8 +36,6 @@ inline constexpr uint8_t kTypePort = 13;      // the neutral port, NodeState lay
 inline constexpr uint8_t kTypeGodFx = 12;     // the Gods' lingering effects, NodeState layout: x_cm = lame foot cs left, y_cm = bad harvest cs left, owner = market fever s left (cap 255), progress = stillness s left (cap 100)
 inline constexpr uint8_t kTypeObjective = 11; // bounty beast / relic / riddle stone, NodeState layout: owner = ObjectiveKind, progress and reserved by kind (see game_server.cpp publish)
 inline constexpr uint8_t kObjBeast = 1, kObjRelic = 2, kObjStone = 3, kObjPost = 4;  // post: progress = stock percent, reserved[0] = stock
-inline constexpr uint8_t kObjEcho = 13;  // a Labyrinth echo Daedalus made (the Minotaur hears it as a loud runner); sent to Daedalus only
-inline constexpr uint8_t kObjTrap = 12;  // a Labyrinth trap: reserved[0] = kind (1 spike, 2 snare, 3 alarm); sent to Daedalus only
 inline constexpr uint8_t kObjGiant = 10, kObjWhisper = 11;  // the Gods' Giant (reserved[0] = hunting) and a Labyrinth cue heard at x, y
 inline constexpr uint8_t kObjDeal = 9;  // a Gods deal: x = the target player index (metres), y = deal id, progress = time left percent, reserved[0] = 0 offered / 1 kept-so-far (vow running), reserved[1] = Kleos earned toward the vow
 inline constexpr uint8_t kObjVault = 7, kObjHeart = 8;  // Labyrinth: a Thread shard vault (reserved[0] = 1 once taken), the chamber prize (reserved[0] = 1 once claimed)
