@@ -435,6 +435,16 @@ void GameServer::publish() {
         s.pack(out);
         upsert(gt.id, kTypeObjective, buf, kNodeStateSize, gt.pos, 0, Faction::None);
     }
+    for (const WorldEvent& we : sim_->world_events()) {  // kind 12: where and for how long, see schema.h
+        NodeState s;
+        s.x_cm = to_cm(we.pos.x), s.y_cm = to_cm(we.pos.y);
+        s.owner = kObjWorldEvent;
+        s.progress = uint8_t(std::clamp(int(we.left / std::max(1.0f, we.total) * 100.0f), 0, 100));
+        s.reserved[0] = uint8_t(we.kind);
+        s.reserved[1] = uint8_t(std::clamp(int(std::ceil(we.left)), 0, 255));
+        s.pack(out);
+        upsert(we.id, kTypeObjective, buf, kNodeStateSize, we.pos, 0, Faction::None);
+    }
     for (const Sim::Whisper& w : sim_->whispers()) {  // a Labyrinth cue: kind 11 at the place it is heard
         NodeState s;
         s.x_cm = to_cm(w.pos.x), s.y_cm = to_cm(w.pos.y);
