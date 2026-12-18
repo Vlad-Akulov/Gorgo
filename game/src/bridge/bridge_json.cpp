@@ -110,7 +110,7 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
             const uint32_t packed = uint32_t(m.reserved[0]) | uint32_t(m.reserved[1]) << 8 | uint32_t(m.reserved[2]) << 16 | uint32_t(m.reserved[3]) << 24;
             s += ",\"lv\":[";
             for (int id = 1; id <= 9; ++id) put(s, "%s%u", id > 1 ? "," : "", unsigned((packed >> (3 * (id - 1))) & 7));
-            put(s, "],\"weapon\":%u,\"owned\":%u,\"standing\":%u,\"goods\":%u", unsigned((packed >> 27) & 3), unsigned((packed >> 29) & 7), unsigned(m.reserved[4]), unsigned(m.goods));
+            put(s, "],\"weapon\":%u,\"owned\":%u,\"standing\":%u,\"maze_map\":%u,\"goods\":%u", unsigned((packed >> 27) & 3), unsigned((packed >> 29) & 7), unsigned(m.reserved[4] & 0x7f), unsigned(m.reserved[4] >> 7), unsigned(m.goods));
         } else if (!gods) put(s, ",\"standing\":%u,\"shield_drill\":%u,\"brute_drill\":%u,\"march_lvl\":%u,\"plates_lvl\":%u,\"wood\":%u", unsigned(m.standards), unsigned(m.reserved[4] & 1), unsigned((m.reserved[4] >> 1) & 1), unsigned((m.reserved[4] >> 2) & 3), unsigned((m.reserved[4] >> 4) & 3), unsigned(m.hero_alive | (m.respawn_ds << 8)));
         if (merchants) {  // `bronze` carried Silver; see game_server.cpp for the byte layout
             put(s, ",\"silver\":%u,\"price\":[%u,%u,%u],\"withheld\":%u,\"ship_s\":%u,\"guards\":%u,\"ships\":%u,\"trips\":%u,\"warehouse\":%u,\"goods_price\":%u", m.bronze, unsigned(m.reserved[0]), unsigned(m.reserved[1]),

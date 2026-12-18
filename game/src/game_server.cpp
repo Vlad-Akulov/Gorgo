@@ -548,7 +548,7 @@ void GameServer::publish() {
             if (auto hh = sim_->heroes().find(p->hero); hh != sim_->heroes().end()) packed |= uint32_t(hh->second.weapon & 3) << 27;
             packed |= uint32_t(p->weapons_owned & 7) << 29;
             for (int b = 0; b < 4; ++b) s.reserved[b] = uint8_t(packed >> (8 * b));
-            s.reserved[4] = uint8_t(sim_->standing_pct(i));
+            s.reserved[4] = uint8_t(sim_->standing_pct(i) | (p->maze_map ? 0x80 : 0));  // bit 7: holds the Labyrinth map
         } else if (p->faction == Faction::Thebes) {
             s.standards = uint8_t(sim_->standing_pct(i));  // a Theban has no Standards: the byte carries the merchants' discount percent
             s.reserved[4] = uint8_t((p->upgrades[size_t(Item::ShieldwallDrill)] ? 1 : 0) | (p->upgrades[size_t(Item::BruteDrill)] ? 2 : 0) |
