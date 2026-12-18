@@ -7,6 +7,8 @@ extends Control
 
 const VEIL_COOLDOWN := 40.0
 const VEIL_TIME := 5.0
+const SWAY_REACH := 6.0
+const STEP_COOLDOWN := 10.0  # InfiltratorConfig::step_cooldown_s
 const SABOTAGE_REACH := 3.5
 const STEAL_REACH := 3.0
 const PRAY_REACH := 6.0
@@ -19,6 +21,7 @@ var camera: Camera3D
 var money_label: Label
 var _objective: Label
 var _abilities: Label
+var _step_rest := 0.0  # Shade Step rest, tracked here (the server enforces the real one)
 var _weapon: Label
 var _prompt: Label
 var _marks: Array = []
@@ -67,6 +70,9 @@ func _hud_label(pos: Vector2, size: int, col: Color) -> Label:
 
 func _process(dt: float) -> void:
 	_age += dt
+	_step_rest = maxf(0.0, _step_rest - dt)
+	if Input.is_key_pressed(KEY_R) and _step_rest <= 0.0:
+		_step_rest = STEP_COOLDOWN
 	_objective.get_parent().visible = _age < 30.0
 	var w: Dictionary = Net.world
 	var me: Dictionary = w.get("me", {})
@@ -91,6 +97,7 @@ func _process(dt: float) -> void:
 		_abilities.text = "Q  Veil resting  %d s" % ceili(rest / 15.0 * VEIL_COOLDOWN)
 	else:
 		_abilities.text = "Q  Veil ready"
+	_abilities.text += "\nR  Shade Step ready (hop 22 m ahead)" if _step_rest <= 0.0 else "\nR  Shade Step resting  %d s" % ceili(_step_rest)
 	var hp := Vector2(float(hero[1]), float(hero[2]))
 	var prompt := ""
 	var near_b := 1e9
@@ -103,10 +110,15 @@ func _process(dt: float) -> void:
 			near_b = d
 			near_b_pos = Vector2(float(b[1]), float(b[2]))
 	var near_t := 1e9
+	var near_soldier := 1e9
 	for u in w.get("units", []):
-		if int(u[5]) != 7 or int(u[3]) <= 0:
+		if int(u[3]) <= 0:
 			continue
-		near_t = minf(near_t, hp.distance_to(Vector2(float(u[1]), float(u[2]))))
+		var ud := hp.distance_to(Vector2(float(u[1]), float(u[2])))
+		if int(u[5]) == 7:
+			near_t = minf(near_t, ud)
+		elif int(u[5]) in [1, 2, 3, 5]:  # runner, shieldwall, brute, slinger: the Sway turns some of them
+			near_soldier = minf(near_soldier, ud)
 	var near_s := 1e9
 	var near_s_pos := Vector2.ZERO
 	for r in w.get("shrines", []):
@@ -130,6 +142,8 @@ func _process(dt: float) -> void:
 		prompt = "Hold F: rob the till (the Merchants' guards will come)"
 	elif near_s <= PRAY_REACH:
 		prompt = "Hold F: pray at the shrine"
+	elif near_soldier <= SWAY_REACH:
+		prompt = "Hold F: sway the soldiers (some turn on Thebes for a while)"
 	_prompt.text = prompt
 	if near_b < 1e8 and near_b > SABOTAGE_REACH:
 		_marks.append([Vector3(near_b_pos.x, 3.0, near_b_pos.y), BUILDING_COL, "SABOTAGE  %dm" % int(near_b)])

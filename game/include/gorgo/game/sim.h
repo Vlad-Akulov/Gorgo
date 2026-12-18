@@ -210,6 +210,19 @@ struct InfiltratorConfig {
     float worship_s = 2.5f;        // hold Use at a ready shrine this long to pray
     int worship_drachma = 15;
     int worship_devotion = 30;     // the Gods earn this much Devotion from each prayer (gods_share)
+    // The Shade Step (R): slip this far ahead through anything, if the far side is walkable.
+    float step_m = 22.0f;
+    float step_cooldown_s = 10.0f;
+    // The Sway: hold Use among Theban soldiers (no building, Trader, till or shrine in reach) to turn a share of them.
+    float sway_s = 2.5f;
+    float sway_reach_m = 6.0f;     // soldiers this close are candidates
+    int sway_pct = 35;             // share of the candidates that turn (at least one)
+    int sway_max = 4;              // turned per Sway
+    int turncoats_max = 8;         // held at once
+    float sway_cooldown_s = 25.0f;
+    float turncoat_s = 75.0f;      // then the spell fades and they go back to Thebes
+    float turncoat_aggro_m = 14.0f;
+    float turncoat_follow_m = 6.0f;
 };
 
 struct SimConfig {
@@ -267,6 +280,8 @@ struct Unit {
     float shield_broken = 0;   // shieldwall: seconds left with the shield knocked aside by a bash
     bool moving = false;
     int cargo = 0;             // goods a Trader carries
+    float turncoat = 0;        // seconds left swayed to Odysseus (owner is his seat meanwhile); 0 = loyal to its own side
+    uint8_t home_owner = 0;    // who it goes back to
 };
 
 // A thrown weapon in flight: it has a position in the air, falls, and hits what it meets.
@@ -297,7 +312,7 @@ struct Hero {
     int deaths = 0;    // this match, for the diminishing reward
     float javelin_cd = 0, bash_cd = 0, dash_left = 0, plant_cd = 0, hurt = 0;
     float cry_cd = 0, volley_cd = 0;  // ability cooldowns, seconds
-    float veil_left = 0, veil_cd = 0, heist = 0, knife_cd = 0, deed = 0;  // the infiltrator: Veil seconds left, its cooldown, sabotage progress
+    float veil_left = 0, veil_cd = 0, heist = 0, knife_cd = 0, deed = 0, sway_cd = 0, step_cd = 0;  // the infiltrator: Veil seconds left, its cooldown, sabotage progress
     uint8_t weapon = 0;               // 0 = javelin, 1..kWeaponOffers = the bought weapon of that shop slot
     bool next_weapon_was_down = false;
     float since_hurt = 99.0f, regen_acc = 0;  // seconds since the last damage taken; health regained but not yet whole
@@ -569,6 +584,7 @@ private:
     void apply_deal_wrath(const Deal& d);
     void end_deal(size_t index);
     void tick_infiltrator(Hero& h, float dt);
+    void tick_turncoat(Unit& u, float dt);
     void veil(Hero& h);
     void fire_javelin(Hero& h);
     // combat.cpp: projectiles, melee weapons and their effects

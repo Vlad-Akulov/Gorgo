@@ -155,6 +155,48 @@ TEST(one_runner_cannot_run_the_infiltrator_down) {
     CHECK(c.hp_pct >= 75);
 }
 
+TEST(sway_turns_some_theban_soldiers_who_then_fight_for_odysseus_and_turn_back) {
+    SimConfig c;
+    c.infil.hp_pct = 100000;
+    Rig r(c);
+    r.sim.set_bot(r.od, false);
+    r.hold(0, 1);
+    const Vec2 at = r.hero()->pos;
+    CHECK(r.sim.teleport_hero(r.hero()->id, at));
+    std::vector<uint32_t> ids;
+    for (int i = 0; i < 6; ++i) ids.push_back(r.sim.spawn_unit_for_tests(r.th, UnitKind::Shieldwall, at + Vec2{3.0f, float(i) * 0.1f}));
+    r.sim.set_bot(r.th, false);
+    int mine = 0;
+    for (int i = 0; i < int(4.0 * r.sim.config().tick_hz) && mine == 0; ++i) {
+        r.hold(kBtnUse, 1);
+        for (uint32_t id : ids) mine += r.sim.units().at(id).owner == r.od;
+    }
+    CHECK(mine >= 1 && mine <= c.infil.sway_max && mine < 6);  // a share, not all
+    for (uint32_t id : ids)
+        if (r.sim.units().at(id).owner == r.od) CHECK(r.sim.units().at(id).turncoat > 0);
+    r.hold(0, int((c.infil.turncoat_s + 1.0f) * float(r.sim.config().tick_hz)));  // the spell fades
+    int fought = 0;  // the turned ones cut down some of their old comrades meanwhile
+    for (uint32_t id : ids) {
+        const auto it = r.sim.units().find(id);
+        if (it == r.sim.units().end()) ++fought;
+        else CHECK(it->second.owner == r.th);
+    }
+    CHECK(fought >= 1);
+}
+
+TEST(shade_step_hops_him_ahead_then_rests) {
+    Rig r;
+    r.sim.set_bot(r.od, false);
+    r.hold(0, 1);
+    const Vec2 p0 = r.hero()->pos;
+    r.hold(kBtnVolley, 1);
+    const float hopped = distance(r.hero()->pos, p0);
+    CHECK(hopped >= 4.0f && hopped <= r.sim.config().infil.step_m + 1.0f);
+    const Vec2 p1 = r.hero()->pos;
+    r.hold(kBtnVolley, 5);  // still resting
+    CHECK(distance(r.hero()->pos, p1) < 3.0f);
+}
+
 TEST(slaying_a_beast_hands_the_hero_the_labyrinth_map) {
     SimConfig c;
     c.infil.hp_pct = 100000;
