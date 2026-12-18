@@ -129,6 +129,21 @@ TEST(infiltrator_under_the_veil_is_ignored_by_towers_and_units) {
     CHECK(r.hero()->alive && r.hero()->hp == hp);
 }
 
+TEST(towers_never_shoot_the_infiltrator_even_unveiled) {
+    Rig r;
+    r.sim.set_bot(r.od, false);
+    Vec2 at;
+    bool found = false;
+    for (const auto& [id, b] : r.sim.buildings())
+        if (b.faction == Faction::Thebes && b.kind == BuildingKind::Tower) { at = b.pos, found = true; break; }
+    CHECK(found);
+    r.hold(0, 1);
+    CHECK(r.sim.teleport_hero(r.hero()->id, at + Vec2{15.0f, 0}));
+    const int hp = r.hero()->hp;
+    r.hold(0, int(3.0 * r.sim.config().tick_hz));  // no Veil: a tower would have fired by now
+    CHECK(r.hero()->alive && r.hero()->hp == hp);
+}
+
 TEST(infiltrator_knife_slays_beasts_and_a_sneak_hit_hurts_more) {
     SimConfig c;
     c.infil.hp_pct = 100000;
