@@ -47,11 +47,117 @@ void Bot::think(Sim& sim, uint8_t player) {
     clock_ += sim.dt();
     const Player* p = sim.player(player);
     if (!p || sim.phase() != kPhaseRunning) return;
-    if (p->role == 1) return;  // nobody plays the infiltrator for a human
+    answer_deals(sim, player);
+    if (p->role == 1) return think_odysseus(sim, player);
     if (p->faction == Faction::Sparta) think_sparta(sim, player);
     else if (p->faction == Faction::Thebes) think_thebes(sim, player);
     else if (p->faction == Faction::Gods) think_gods(sim, player);
     else if (p->faction == Faction::Merchants) think_merchants(sim, player);
+}
+
+// ---- Deals: a bot takes any boon the Gods offer, except a Descent (it cannot find its way in the Labyrinth) -----------
+
+void Bot::answer_deals(Sim& sim, uint8_t player) {
+    for (const auto& d : sim.deals()) {
+        if (d.target != player || d.active) continue;
+        Command c;
+        c.type = Command::Type::Power;
+        c.building = (d.id == DealId::MinosDescent || d.id == DealId::OdysseusDescent) ? kDealRefuse : kDealAccept;
+        sim.command(player, c);
+        return;
+    }
+}
+
+// ---- Odysseus: slip in veiled, sabotage and steal and pray, knife beasts, hop away when pinned ---------------------------
+
+void Bot::think_odysseus(Sim& sim, uint8_t player) {
+    const Player& p = *sim.player(player);
+    auto hit = sim.heroes().find(p.hero);
+    if (hit == sim.heroes().end() || !hit->second.alive || in_maze(hit->second.pos)) return;
+    const Hero& h = hit->second;
+    const GameMap& map = sim.map();
+    const InfiltratorConfig& c = sim.config().infil;
+    auto soldier = [&](const Unit& u) { return u.hp > 0 && u.turncoat <= 0 && sim.player(u.owner) && sim.player(u.owner)->faction == Faction::Thebes; };
+
+    // What is around him.
+    int close = 0, pinning = 0, sway_pool = 0;
+    Vec2 nearest_foe{};
+    float nearest = 1e9f;
+    for (const auto& [id, u] : sim.units()) {
+        if (!soldier(u)) continue;
+        const float d = distance(u.pos, h.pos);
+        close += d <= 14.0f;
+        pinning += d <= c.pin_radius_m + 1.0f;
+        if (u.kind != UnitKind::Trader && u.kind != UnitKind::Drummer && u.kind != UnitKind::Worker && d <= c.sway_reach_m) ++sway_pool;
+        if (d < nearest) nearest = d, nearest_foe = u.pos;
+    }
+
+    // Pick the nearest worthwhile deed twice a second.
+    if (clock_ >= ody_next_) {
+        ody_next_ = clock_ + 0.5;
+        ody_ = OdyPlan{};
+        float best = 1e9f;
+        auto consider = [&](Deed k, Vec2 pos, float reach, float weight) {
+            const float score = distance(pos, h.pos) * weight;
+            if (score < best) best = score, ody_ = OdyPlan{k, pos, reach};
+        };
+        for (const auto& [id, b] : sim.buildings())
+            if (b.faction == Faction::Thebes && b.hp > 0) consider(Deed::Sabotage, b.pos, c.heist_reach_m * 0.8f, 1.0f);
+        for (const auto& [id, u] : sim.units())
+            if (u.kind == UnitKind::Trader && u.hp > 0 && u.cargo > 0) consider(Deed::Steal, u.pos, c.steal_reach_m * 0.8f, 0.6f);
+        for (const auto& [id, s] : sim.shrines())
+            if (s.cooldown <= 0) consider(Deed::Pray, s.pos, sim.config().trade.shrine_radius * 0.8f, h.veil_cd > 5.0f ? 0.8f : 1.2f);
+        for (const auto& [id, be] : sim.beasts())
+            if (be.hp > 0) consider(Deed::Knife, be.pos, c.knife_reach_m * 0.8f, 1.4f);
+        for (const WorldEvent& e : sim.world_events())  // a fallen star pays whoever stands there first
+            if (e.kind == WorldEventKind::FallenStar && !e.claimed && e.left > 6.0f) consider(Deed::Star, e.pos, 2.5f, 0.7f);
+        if (sim.shop().exists() && sim.shop().closed <= 0 && sim.shop().till >= 80 && sim.merchant().guards == 0)
+            consider(Deed::Till, sim.shop().pos, sim.config().trade.shop_reach * 0.6f, 1.0f);
+        if (ody_.kind == Deed::None) ody_ = OdyPlan{Deed::Sabotage, map.start("thebes"), 6.0f};  // nothing to do: scout their village
+    }
+
+    HeroInput in;
+    in.seq = uint32_t(sim.tick_count());
+    // The Veil whenever Thebes is close and it is ready (a prayer refills it), then the Sway if several soldiers stand about him.
+    if (h.veil_cd <= 0 && h.veil_left <= 0 && close > 0) in.buttons |= kBtnCry;
+    // Pinned or chased: hop away from the nearest soldier.
+    const bool hop_away = pinning >= 2 && h.step_cd <= 0;
+    const Vec2 goal = map.nearest_walkable(ody_.pos);
+    const float to_goal = distance(h.pos, ody_.pos);
+
+    if (hop_away) {
+        in.yaw = yaw_for(h.pos - nearest_foe);
+        in.buttons |= kBtnVolley;
+        sim.set_hero_input(player, in);
+        return;
+    }
+    if (to_goal <= ody_.reach) {  // at the deed: do it
+        in.yaw = yaw_for(ody_.pos - h.pos);
+        if (ody_.kind != Deed::Star) in.buttons |= ody_.kind == Deed::Knife ? kBtnFire : kBtnUse;  // a star works by standing on it
+        sim.set_hero_input(player, in);
+        return;
+    }
+    if (sway_pool >= 3 && h.sway_cd <= 0 && h.veil_left > 0) {  // veiled in the middle of a squad: turn some of it
+        in.buttons |= kBtnUse;
+        sim.set_hero_input(player, in);
+        return;
+    }
+    route_age_ += sim.dt();
+    if (route_.empty() || route_index_ >= route_.size() || distance(route_goal_, goal) > 1.0f || route_age_ > 2.0) {
+        route_ = map.find_path(h.pos, goal);
+        route_index_ = 0;
+        route_goal_ = goal;
+        route_age_ = 0;
+    }
+    while (route_index_ < route_.size() && distance(h.pos, route_[route_index_]) < 1.2f) ++route_index_;
+    if (route_index_ < route_.size()) {
+        in.yaw = yaw_for(route_[route_index_] - h.pos);
+        in.move_y = 127;
+        // A long clear run: hop along it.
+        const Vec2 dir = normalized(route_[route_index_] - h.pos);
+        if (to_goal > 45.0f && h.step_cd <= 0 && map.ray_distance(h.pos, dir, c.step_m) >= c.step_m) in.buttons |= kBtnVolley;
+    }
+    sim.set_hero_input(player, in);
 }
 
 // ---- Gods: wait for Devotion, then use whatever hinders the side that is winning -------------------------------------
@@ -65,7 +171,7 @@ void Bot::think_gods(Sim& sim, uint8_t player) {
     Vec2 hero_pos{};
     bool hero_alive = false;
     for (const auto& [id, h] : sim.heroes())
-        if (h.alive) hero_id = id, hero_pos = h.pos, hero_alive = true;
+        if (h.alive && !sim.is_infiltrator(h.owner)) hero_id = id, hero_pos = h.pos, hero_alive = true;  // the Spartan, not Odysseus
     // Where Theban units cluster: the unit with the most neighbours within 14 m.
     Vec2 crowd{};
     int best = 0;
@@ -99,6 +205,8 @@ void Bot::think_gods(Sim& sim, uint8_t player) {
     }
     // Hinder whoever is ahead; the dearer powers when Devotion allows.
     if (sparta_ahead) {
+        if (cast(Power::GiantHunt)) return;  // late in the match: a giant after the leader (the server refuses it before its time)
+        if (hero_alive && in_maze(hero_pos) && cast(Power::Mislead)) return;  // a whisper that points him at the Minotaur
         if (hero_alive && sim.shop().exists() && distance(hero_pos, sim.shop().pos) <= 20.0f && cast(Power::MarketFever)) return;
         if (hero_alive && cast(Power::LameFoot)) return;
         if (hero_alive && in_maze(hero_pos) && cast(Power::WakeMinotaur)) return;  // the Labyrinth is where he hides
@@ -112,6 +220,7 @@ void Bot::think_gods(Sim& sim, uint8_t player) {
         }
         if (hero_alive && cast(Power::Summon, hero_pos + Vec2{18.0f, 0})) return;
     } else {
+        if (best >= 3 && cast(Power::GiantCrush, crowd)) return;  // Thebes leads: a giant to bring it down
         if (best >= 6 && cast(Power::Plague)) return;
         if (best >= 3 && cast(Power::Smite, crowd)) return;
         if (best >= 4 && cast(Power::Earthquake, crowd)) return;
@@ -367,6 +476,33 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
         }
     }
 
+    // Fallen star (a world event): three units walk to it and stand there for the Bronze; they rejoin the next wave afterwards.
+    {
+        for (auto it = star_squad_.begin(); it != star_squad_.end();)
+            it = sim.units().count(*it) ? std::next(it) : star_squad_.erase(it);
+        const WorldEvent* star = nullptr;
+        for (const WorldEvent& e : sim.world_events())
+            if (e.kind == WorldEventKind::FallenStar && !e.claimed && e.left > 8.0f && distance(e.pos, sim.map().start("thebes")) < distance(e.pos, sim.map().start("sparta"))) star = &e;  // only a star on its own half
+        if (star && star_squad_.size() < 3) {
+            for (const auto& [id, u] : sim.units())
+                if (u.owner == player && u.kind != UnitKind::Worker && u.kind != UnitKind::Trader && !dispatched_.count(id) && star_squad_.size() < 3 &&
+                    distance(u.pos, star->pos) < 220.0f) {
+                    star_squad_.insert(id);
+                    dispatched_.insert(id);
+                }
+        }
+        if (star && !star_squad_.empty()) {
+            Command c;
+            c.type = Command::Type::Move;
+            c.target = star->pos;
+            c.units.assign(star_squad_.begin(), star_squad_.end());
+            sim.command(player, c);
+        } else if (!star && !star_squad_.empty()) {
+            for (uint32_t id : star_squad_) dispatched_.erase(id);  // the star is gone: they are fresh recruits again
+            star_squad_.clear();
+        }
+    }
+
     if (clock_ < next_orders_) return;
     next_orders_ = clock_ + style_.order_period;
 
@@ -508,6 +644,8 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
     const Relic& r = sim.relic();
     if (r.id && r.carrier == p.hero && sim.shop().exists()) return at(Errand::Deliver, sim.shop().pos, t.shop_reach * 0.6f), plan;
     if (r.id && r.carrier == 0 && r.cooldown <= 0 && distance(r.pos, h.pos) < 160.0f) return at(Errand::Relic, r.pos, 1.5f), plan;
+    for (const WorldEvent& e : sim.world_events())  // a fallen star: the first to stand there is paid
+        if (e.kind == WorldEventKind::FallenStar && !e.claimed && e.left > 6.0f && distance(e.pos, h.pos) < 220.0f) return at(Errand::Star, e.pos, 2.5f), plan;
     // 3. Shrines ready to take (the nearest).
     const Shrine* shrine = nullptr;
     for (const auto& [id, s] : sim.shrines())
