@@ -23,6 +23,7 @@
 #include "gorgo/game/gods.h"
 #include "gorgo/game/merchants.h"
 #include "gorgo/game/objectives.h"
+#include "gorgo/game/world_events.h"
 #include "gorgo/game/trade.h"
 
 namespace gorgo::game {
@@ -142,6 +143,7 @@ struct Event {
         ProjLaunch,       // a projectile left a hero: a = projectile id, b = weapon code, pos, dir = flat direction, value = pitch (0.1 deg + 900) << 16 | speed (dm/s)
         ProjLand,         // it stopped: a = projectile id, b = what (0 ground, 1 terrain, 2 unit, 3 blocked by a shield, 4 building, 5 beast), pos, value = height in cm
         Swing,            // a melee weapon swung: a = hero id, b = weapon code, pos, dir, value = reach in cm
+        WorldEvent,       // a = WorldEventKind, pos, value = 1 began (b = seconds it lasts), 2 ended, 3 claimed (b = Faction that took it)
     };
     Type type = Type::Fire;
     uint32_t a = 0, b = 0;
@@ -231,6 +233,7 @@ struct SimConfig {
     TradeConfig trade;
     uint32_t weapon_seed = 0;  // the match seed: picks the three weapons the shop sells
     ObjectiveConfig objectives;
+    WorldEventConfig world_events;
     AbilityConfig abilities;
     GodConfig gods;
     MerchantConfig merchants;
@@ -358,6 +361,7 @@ struct Player {
     uint32_t hero = 0;  // Spartan players
     uint32_t entity = 0;  // id of the player's private state entity
     int standards = 0;
+    bool maze_map = false;   // holds Ariadne's map of the Labyrinth: the first beast slain (Spartan, Odysseus) or the till robbed
     bool descended = false;  // took a Descent deal: more health for good, and a quicker Veil
     uint8_t role = 0;  // 1 = the infiltrator (a Sparta-faction hero with other rules)
 };
@@ -494,6 +498,9 @@ public:
     const Port& port() const { return port_; }
     const std::vector<TradePost>& posts() const { return posts_; }
     const std::vector<Beacon>& beacons() const { return beacons_; }
+    const std::vector<WorldEvent>& world_events() const { return world_events_; }
+    bool world_event_active(WorldEventKind k) const;
+    void start_world_event(WorldEventKind k);  // the timer calls this; tests and tools may too
     // The Labyrinth's Minotaur as a javelin target: the server tells the sim where it stands (world frame) at 20 Hz.
     struct Boss {
         Vec2 pos;
@@ -670,6 +677,13 @@ private:
     Port port_;
     std::vector<TradePost> posts_;
     std::vector<Beacon> beacons_;
+    std::vector<WorldEvent> world_events_;
+    float next_world_event_ = 0;
+    uint64_t world_rng_ = 0;
+    uint32_t world_event_count_ = 0;
+    WorldEventKind last_world_event_ = WorldEventKind::None;
+    float world_rand();
+    void tick_world_events(float dt);
     Boss boss_;
     bool hit_boss(int damage, uint8_t attacker);
     void tick_boss(float dt);

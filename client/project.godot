@@ -11,6 +11,7 @@ config/features=PackedStringArray("4.5", "GL Compatibility")
 
 Net="*res://scripts/net.gd"
 Sfx="*res://scripts/sfx.gd"
+WorldEventsHud="*res://scripts/world_events_hud.gd"
 
 [display]
 

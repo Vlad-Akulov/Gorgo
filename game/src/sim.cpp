@@ -156,6 +156,8 @@ Sim::Sim(std::shared_ptr<const GameMap> map, const SimConfig& config) : map_(std
     }
     init_trade();
     init_objectives();
+    world_rng_ = 0x9E3779B97F4A7C15ull ^ (uint64_t(config_.weapon_seed) * 0xBF58476D1CE4E5B9ull);
+    next_world_event_ = config_.world_events.first_s;
 }
 
 uint8_t Sim::add_player(Faction faction, const std::string& name, bool bot) {
@@ -412,6 +414,7 @@ void Sim::tick() {
     tick_mines(dt);
     tick_trade(dt);
     tick_objectives(dt);
+    tick_world_events(dt);
     tick_gods(dt);
     tick_merchants(dt);
     tick_economy(dt);
@@ -1228,6 +1231,7 @@ float Sim::bronze_income() const {
     float income = config_.economy.tiered ? config_.economy.base_bronze : kBaseBronzePerSecond;
     for (const auto& [id, n] : nodes_)
         if (n.owner == Faction::Thebes) income += kBronzePerWorker * float(std::min(workers_at(n), kWorkersPerMine));
+    if (world_event_active(WorldEventKind::RichVein)) income *= float(config_.world_events.vein_pct) / 100.0f;
     return harvest_left_ > 0 ? income * float(config_.gods.harvest_income_pct) / 100.0f : income;
 }
 

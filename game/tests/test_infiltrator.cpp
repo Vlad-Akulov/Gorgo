@@ -197,6 +197,21 @@ TEST(shade_step_hops_him_ahead_then_rests) {
     CHECK(distance(r.hero()->pos, p1) < 3.0f);
 }
 
+TEST(slaying_a_beast_hands_the_hero_the_labyrinth_map) {
+    SimConfig c;
+    c.infil.hp_pct = 100000;
+    Rig r(c);
+    r.sim.set_bot(r.od, false);
+    r.hold(0, 1);
+    CHECK(!r.sim.player(r.od)->maze_map);
+    for (int i = 0; i < 600 && !r.sim.player(r.od)->maze_map; ++i) {
+        if (r.sim.beasts().empty()) break;
+        r.sim.teleport_hero(r.hero()->id, r.sim.beasts().begin()->second.pos + Vec2{1.5f, 0});
+        r.hold(kBtnFire, 5);
+    }
+    CHECK(r.sim.player(r.od)->maze_map);
+}
+
 TEST(infiltrator_knife_slays_beasts_and_a_sneak_hit_hurts_more) {
     SimConfig c;
     c.infil.hp_pct = 100000;

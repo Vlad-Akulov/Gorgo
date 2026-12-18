@@ -145,6 +145,10 @@ func _on_event(ev: Variant) -> void:
 		"proj_launch": play("whoosh", at, -3.0)
 		"proj_land": play("thud", at)
 		"swing": play("swish", at, -4.0)
+		"world_event":
+			match int(ev.get("value", 0)):
+				1: play("event_horn", null, 1.0)
+				3: play("triumph", at)
 
 
 func _on_command_result(m: Dictionary) -> void:
@@ -270,6 +274,11 @@ func _build(name: String) -> AudioStreamWAV:
 			b = _buf(0.9)
 			for i in 4:
 				_bell(b, 0.09 * i, 440.0 * pow(1.26, i), 0.35, 5.0)
+		"event_horn":  # something is happening on the map: two rising horn calls
+			b = _buf(1.1)
+			_tone(b, 0.0, 0.45, 131.0, 147.0, 0.5, 1, 2.5)
+			_tone(b, 0.5, 0.55, 165.0, 196.0, 0.5, 1, 2.2)
+			_tone(b, 0.5, 0.55, 330.0, 392.0, 0.15, 0, 3.0)
 		"horn":      # a low war horn
 			b = _buf(0.9)
 			_tone(b, 0.0, 0.85, 98.0, 110.0, 0.5, 1, 2.2)

@@ -187,6 +187,7 @@ bool Sim::hit_beast(uint32_t id, int damage, uint8_t attacker) {
         const float pay = beast_kind(b.kind).reward;
         const int drachma = int(float(config_.objectives.beast_drachma) * pay);
         pay_spartan(attacker, drachma, int(float(config_.objectives.beast_kleos) * pay));
+        if (attacker < players_.size() && players_[attacker].faction == Faction::Sparta) players_[attacker].maze_map = true;
         if (attacker < players_.size() && players_[attacker].faction == Faction::Sparta)
             players_[attacker].goods = std::min(config_.trade.goods_cap, players_[attacker].goods + config_.trade.goods_per_beast);
         emit({Event::Type::ObjectiveDone, id, attacker, b.pos, {}, drachma});
