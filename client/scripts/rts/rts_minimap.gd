@@ -122,6 +122,9 @@ func _draw() -> void:
 		draw_rect(Rect2(_to_px(f) - Vector2(3, 3), Vector2(6, 6)), Color(0.75, 0.45, 1.0))
 	for u in view.minimap_units(true):
 		draw_circle(_to_px(u), 1.8, Color(0.7, 0.95, 0.5))
+	for t in view.minimap_traders():  # traders and caravans: amber diamonds
+		var tp := _to_px(t)
+		draw_colored_polygon(PackedVector2Array([tp + Vector2(0, -3.5), tp + Vector2(3.5, 0), tp + Vector2(0, 3.5), tp + Vector2(-3.5, 0)]), Color(1.0, 0.7, 0.2))
 	for gpos in view.minimap_gates():  # the Labyrinth gates: a red door always on the map
 		draw_rect(Rect2(_to_px(gpos) - Vector2(4, 4), Vector2(8, 8)), Color(0.9, 0.2, 0.15))
 		draw_rect(Rect2(_to_px(gpos) - Vector2(4, 4), Vector2(8, 8)), Color(1, 0.9, 0.8), false, 1.0)
@@ -132,6 +135,10 @@ func _draw() -> void:
 		if not is_visible_now(e):
 			continue  # last-known positions are not shown: the enemy is only on the map while we see it
 		draw_circle(_to_px(e), 3.0, Color(1.0, 0.25, 0.2))
+	var od = view.odysseus_pos()
+	if od != null:  # Odysseus: a teal ring so he is told apart from the red Spartan
+		draw_circle(_to_px(od), 3.5, Color(0.25, 0.9, 0.85))
+		draw_arc(_to_px(od), 5.5, 0.0, TAU, 16, Color(0.8, 1.0, 0.95), 1.5)
 	var poly: PackedVector2Array = view.camera_footprint()
 	if poly.size() == 4:
 		var px := PackedVector2Array()

@@ -117,6 +117,14 @@ static func _animate(root: Node3D, kind: String) -> void:
 			var lamp := root.get_node_or_null("lamp") as OmniLight3D
 			if lamp != null:
 				_loop(root, lamp, "light_energy", 0.6, 1.0, 0.8)
+		"gate":
+			for i in 2:
+				var fire := root.get_node_or_null("fire%d" % i) as Node3D
+				if fire != null:
+					_loop(root, fire, "scale:y", 0.85, 1.25, 0.35 + 0.11 * i)
+				var glow := root.get_node_or_null("glow%d" % i) as OmniLight3D
+				if glow != null:
+					_loop(root, glow, "light_energy", 0.5, 1.0, 0.5 + 0.13 * i)
 		"lair":
 			for i in 2:
 				var ring := root.get_node_or_null("ring%d" % i) as MeshInstance3D
@@ -262,7 +270,58 @@ static func _gate() -> Node3D:
 	tag.modulate = Color(1.0, 0.6, 0.5)
 	tag.outline_size = 14
 	root.add_child(tag)
+	_gate_surroundings(root)
 	return root
+
+
+## Ground dressing so a gate reads as a place: a worn flagstone plaza, a ring of standing stones, two lit braziers
+## by the pillars and a paved approach on each side of the door.
+static func _gate_surroundings(root: Node3D) -> void:
+	var plaza := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 13.0
+	cm.bottom_radius = 13.5
+	cm.height = 0.25
+	cm.radial_segments = 24
+	plaza.mesh = cm
+	var pm := _mat("stone", Vector3(6, 1, 6))
+	pm.albedo_color = Color(0.62, 0.6, 0.57)
+	plaza.material_override = pm
+	plaza.position.y = 0.05
+	plaza.name = "plaza"
+	root.add_child(plaza)
+	for i in 10:
+		var a := float(i) / 10.0 * TAU + 0.3
+		var h := 1.6 + 1.2 * fmod(absf(sin(float(i) * 12.9898)) * 43758.5, 1.0)
+		var at := Vector3(cos(a) * 11.5, h * 0.5, sin(a) * 11.5)
+		if absf(sin(a)) < 0.18:
+			continue  # keep the doorway's approach open
+		_box(root, Vector3(1.1, h, 1.1), at, "stone", Vector3(1, 2, 1)).rotation.y = a
+	for dx in [-6.5, 6.5]:
+		_box(root, Vector3(1.3, 1.1, 1.3), Vector3(dx, 0.55, 2.0), "stone")
+		_box(root, Vector3(1.0, 0.3, 1.0), Vector3(dx, 1.25, 2.0), "planks")
+		var fire := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.55
+		sm.height = 1.5
+		fire.mesh = sm
+		var fm := StandardMaterial3D.new()
+		fm.albedo_color = Color(1.0, 0.6, 0.15)
+		fm.emission_enabled = true
+		fm.emission = Color(1.0, 0.45, 0.1)
+		fm.emission_energy_multiplier = 2.0
+		fire.material_override = fm
+		fire.position = Vector3(dx, 2.0, 2.0)
+		fire.name = "fire%d" % (0 if dx < 0 else 1)
+		fire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(fire)
+		var lamp := OmniLight3D.new()
+		lamp.name = "glow%d" % (0 if dx < 0 else 1)
+		lamp.light_color = Color(1.0, 0.55, 0.25)
+		lamp.light_energy = 0.8
+		lamp.omni_range = 14.0
+		lamp.position = Vector3(dx, 3.0, 2.0)
+		root.add_child(lamp)
 
 
 ## A watch-fire: a stone plinth, a bronze brazier and a flame that shows when it is lit (set_beacon). A ring on the ground marks the radius.
