@@ -24,36 +24,104 @@ func _ready() -> void:
 	_build_menu()
 
 
+# One card per seat: [palette seat id for its colours, title, blurb, view to start, offline demo?]. Adding a seat is one row.
+const MENU_SEATS := [
+	[1, "Sparta: the hero", "First person. Strip Theban mines, plant Standards, earn Kleos.", "fps", false],
+	[2, "Thebes: the Sown Men", "Strategy. Hold the mines, sow units, hunt the hero.", "rts", false],
+	[4, "The Gods", "Earn Devotion from Thebes' followers and Spartan deeds; curse both sides. If time runs out, you win.", "gods", false],
+	[5, "The Merchants", "Set prices, boycott, ship cargo, buy the Spartan's goods and resell them. Win on profit.", "merchants", false],
+	[7, "Odysseus: the infiltrator", "Fast and frail, no weapons. Sneak into Theban villages and sabotage them; Q leaves a ghost to fool them.", "odysseus", false],
+	[6, "Spectate", "No seat: four bots play and you see everything, with a free camera.", "spectate", false],
+	[0, "Demo: Sparta, no server", "Try the Spartan offline against a scripted world.", "fps", true],
+]
+
+var _grid: GridContainer
+
+
+## The menu always fits the window: a title, a scrolling grid of seat cards (two columns, one when the window is
+## narrow) and a footer that stays on screen.
 func _build_menu() -> void:
 	var bg := ColorRect.new()
 	bg.color = Color(0.05, 0.04, 0.08)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
-	var box := VBoxContainer.new()
-	box.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	box.custom_minimum_size = Vector2(440, 0)
-	box.position -= Vector2(220, 340)
-	box.add_theme_constant_override("separation", 10)
-	add_child(box)
-	var title := UiKit.label("GORGO", 56, UiKit.accent_text())
+	var margin := MarginContainer.new()
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 20)
+	add_child(margin)
+	var root := VBoxContainer.new()
+	root.add_theme_constant_override("separation", 8)
+	margin.add_child(root)
+	var title := UiKit.label("GORGO", 48, UiKit.accent_text())
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(title)
+	root.add_child(title)
 	var sub := UiKit.label("one world, many ways to play it", UiKit.FONT_BODY, UiKit.MUTED)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(sub)
-	# One row per seat: the same button and blurb for every one. The merchants' seat has its slot, greyed out until it exists.
-	_seat(box, "Sparta: the hero (first person)", "One Spartan hero. Strip Theban mines, plant Standards, earn Kleos.", func() -> void: _start("fps", false))
-	_seat(box, "Thebes: the Sown Men (strategy)", "Command the army. Hold the mines, sow units, hunt the hero.", func() -> void: _start("rts", false))
-	_seat(box, "The Gods (stall the match)", "Earn Devotion from Thebes' followers and Spartan deeds; curse both sides. If time runs out, you win.", func() -> void: _start("gods", false))
-	_seat(box, "Spectate (watch the bots)", "No seat: four bots play and you see everything, no fog, with a free camera.", func() -> void: _start("spectate", false))
-	_seat(box, "Odysseus: the infiltrator (stealth)", "Fast and frail, no weapons. Sneak into Theban villages and sabotage them; Q makes you a shimmer and leaves a ghost to fool them.", func() -> void: _start("odysseus", false))
-	_seat(box, "The Merchants (run the shop)", "Set prices, boycott, ship cargo, buy the Spartan's goods and resell them. Win on profit.", func() -> void: _start("merchants", false))
-	box.add_child(HSeparator.new())
-	_seat(box, "Demo: Sparta, no server", "Try the Spartan offline against a scripted world.", func() -> void: _start("fps", true))
-	_button(box, "Quit", func() -> void: get_tree().quit())
+	root.add_child(sub)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	root.add_child(scroll)
+	_grid = GridContainer.new()
+	_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_grid.add_theme_constant_override("h_separation", 14)
+	_grid.add_theme_constant_override("v_separation", 14)
+	scroll.add_child(_grid)
+	for row in MENU_SEATS:
+		_grid.add_child(_card(int(row[0]), str(row[1]), str(row[2]), str(row[3]), bool(row[4])))
+	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override("separation", 20)
+	root.add_child(foot)
 	var hint := UiKit.label("Esc opens the help for your seat once you are in a match.", UiKit.FONT_SMALL, UiKit.MUTED)
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(hint)
+	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	foot.add_child(hint)
+	var quit := Button.new()
+	quit.text = "Quit"
+	quit.custom_minimum_size = Vector2(120, 36)
+	quit.pressed.connect(func() -> void: get_tree().quit())
+	foot.add_child(quit)
+	get_viewport().size_changed.connect(_fit_columns)
+	_fit_columns()
+
+
+func _fit_columns() -> void:
+	if _grid != null:
+		_grid.columns = 2 if get_viewport().get_visible_rect().size.x >= 860.0 else 1
+
+
+## A seat card in that seat's own colours: name, blurb, a Play button.
+func _card(seat: int, title: String, blurb: String, view: String, fake: bool) -> Control:
+	var pal: Dictionary = UiKit.PALETTES.get(seat, UiKit.PALETTES[0])
+	var card := PanelContainer.new()
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.custom_minimum_size = Vector2(380, 0)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = pal.bg
+	sb.border_color = pal.border
+	sb.set_border_width_all(int(pal.width))
+	sb.set_corner_radius_all(int(pal.radius))
+	sb.set_content_margin_all(12)
+	card.add_theme_stylebox_override("panel", sb)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	card.add_child(col)
+	col.add_child(UiKit.label(title, UiKit.FONT_HEAD, pal.text))
+	var desc := UiKit.label(blurb, UiKit.FONT_SMALL, UiKit.MUTED)
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	desc.custom_minimum_size = Vector2(0, 36)
+	col.add_child(desc)
+	var b := Button.new()
+	b.text = "Play"
+	b.custom_minimum_size = Vector2(0, 36)
+	var btn: Color = pal.button
+	b.add_theme_stylebox_override("normal", UiKit._button_box(btn, (pal.border as Color).darkened(0.3), int(pal.radius)))
+	b.add_theme_stylebox_override("hover", UiKit._button_box(btn.lightened(0.2), pal.border, int(pal.radius)))
+	b.add_theme_stylebox_override("pressed", UiKit._button_box(btn.lightened(0.35), pal.text, int(pal.radius)))
+	b.pressed.connect(func() -> void: _start(view, fake))
+	col.add_child(b)
+	return card
 
 
 func _seat(parent: Control, text: String, blurb: String, cb: Callable) -> void:
