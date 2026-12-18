@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <memory>
 
+#include "gorgo/game/bots.h"
 #include "gorgo/game/sim.h"
 #include "test.h"
 
@@ -54,7 +55,21 @@ TEST(infiltrator_has_no_hero_until_a_human_sits_and_is_frail) {
     CHECK(r.hero()->hp == r.sim.hero_max_hp(r.od));
     CHECK(r.sim.hero_max_hp(r.od) < r.sim.hero_max_hp(r.sp));  // frailer than the Spartan, though he can survive a runner
     r.sim.set_bot(r.od, true);
-    CHECK(r.hero() == nullptr);
+    CHECK(r.hero() != nullptr);  // a bot plays him now (bots.cpp think_odysseus)
+}
+
+TEST(bot_odysseus_goes_out_and_earns_his_own_kleos) {
+    Rig r;
+    r.sim.set_bot(r.od, true);
+    CHECK(r.hero() != nullptr);
+    Bot bot(7);
+    const int sparta0 = r.sim.kleos(Faction::Sparta);
+    for (int i = 0; i < int(240.0 * r.sim.config().tick_hz) && r.sim.kleos(Faction::Odysseus) == 0; ++i) {
+        bot.think(r.sim, r.od);
+        r.sim.tick();
+    }
+    CHECK(r.sim.kleos(Faction::Odysseus) > 0);
+    CHECK(r.sim.kleos(Faction::Sparta) == sparta0);
 }
 
 TEST(infiltrator_veil_hides_him_leaves_a_ghost_and_rests) {
@@ -210,6 +225,22 @@ TEST(slaying_a_beast_hands_the_hero_the_labyrinth_map) {
         r.hold(kBtnFire, 5);
     }
     CHECK(r.sim.player(r.od)->maze_map);
+}
+
+TEST(bot_odysseus_hops_away_when_pinned_and_veils_when_soldiers_are_close) {
+    Rig r;
+    r.sim.set_bot(r.od, true);
+    r.hold(0, 1);
+    const Vec2 at = r.hero()->pos;
+    r.sim.spawn_unit_for_tests(r.th, UnitKind::Runner, at + Vec2{1.5f, 0});
+    r.sim.spawn_unit_for_tests(r.th, UnitKind::Runner, at + Vec2{-1.5f, 0});
+    Bot bot(3);
+    for (int i = 0; i < 3; ++i) {
+        bot.think(r.sim, r.od);
+        r.sim.tick();
+    }
+    CHECK(r.hero()->step_cd > 0);   // the Shade Step
+    CHECK(r.hero()->veil_left > 0 || r.hero()->veil_cd > 0);  // and the Veil
 }
 
 TEST(infiltrator_knife_slays_beasts_and_a_sneak_hit_hurts_more) {

@@ -49,6 +49,8 @@ private:
     void think_thebes(Sim& sim, uint8_t player);
     void think_gods(Sim& sim, uint8_t player);
     void think_merchants(Sim& sim, uint8_t player);
+    void think_odysseus(Sim& sim, uint8_t player);
+    void answer_deals(Sim& sim, uint8_t player);
     float noise();  // uniform in [-1, 1], deterministic
 
     BotStyle style_;
@@ -70,11 +72,12 @@ private:
         bool launched = false;
     };
     std::vector<Wave> waves_;
+    std::set<uint32_t> star_squad_;  // Theban units sent to a fallen star
     std::set<uint32_t> claimers_;    // runners sent to claim mines
     std::map<uint32_t, std::set<uint32_t>> beacon_squads_;  // beacon id -> units sent to hold it
     std::set<uint32_t> dispatched_;  // Theban units already sent out
     // Spartan errands: the systems beyond fighting (shop, goods, shrines, beasts, relic, riddle, trade posts).
-    enum class Errand : uint8_t { None, Shop, Shrine, Beast, Relic, Deliver, Stone, Post, Beacon };
+    enum class Errand : uint8_t { None, Shop, Shrine, Beast, Relic, Deliver, Stone, Post, Beacon, Star };
     struct Plan { Errand kind = Errand::None; Vec2 pos; float reach = 3.0f; uint32_t id = 0; };
     Plan choose_errand(const Sim& sim, uint8_t player, const Hero& h) const;
     void shop_actions(Sim& sim, uint8_t player);
@@ -83,6 +86,11 @@ private:
     uint32_t buyer_ = 0;
     void thebes_shop(Sim& sim, uint8_t player);
     void thebes_build(Sim& sim, uint8_t player);
+    // Odysseus: what he is doing about now (re-chosen twice a second).
+    enum class Deed : uint8_t { None, Sabotage, Steal, Till, Pray, Knife, Star };
+    struct OdyPlan { Deed kind = Deed::None; Vec2 pos; float reach = 3.0f; };
+    OdyPlan ody_;
+    double ody_next_ = 0;
     float aim_error_ = 0;
     double aim_resample_ = 0;
 };

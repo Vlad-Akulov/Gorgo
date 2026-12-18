@@ -188,7 +188,7 @@ uint8_t Sim::add_player(Faction faction, const std::string& name, bool bot) {
     }
     const Vec2 start = map_->start(to_string(faction));
     if (faction == Faction::Sparta) {
-        if (!odysseus) spawn_hero(player);  // (the infiltrator's hero exists only while a human sits there: see set_bot)
+        if (!odysseus) spawn_hero(player);  // (the infiltrator's hero is spawned by set_bot, for a bot or a human)
     } else {
         for (float dy : {-6.0f, 6.0f}) {
             Building b;
@@ -221,10 +221,7 @@ uint8_t Sim::add_player(Faction faction, const std::string& name, bool bot) {
 void Sim::set_bot(uint8_t player, bool bot) {
     if (player >= players_.size()) return;
     players_[player].bot = bot;
-    if (players_[player].role == 1) {  // no bot plays the infiltrator: his hero stands only while a human does
-        if (bot && players_[player].hero) heroes_.erase(players_[player].hero), players_[player].hero = 0;
-        else if (!bot && !players_[player].hero) spawn_hero(players_[player]);
-    }
+    if (players_[player].role == 1 && !players_[player].hero) spawn_hero(players_[player]);  // bot or human, he is on the field
 }
 
 const Player* Sim::player(uint8_t index) const { return index < players_.size() ? &players_[index] : nullptr; }
