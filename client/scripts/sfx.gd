@@ -1,0 +1,453 @@
+extends Node
+## Sound for the whole game, made in code (no audio files): every sound is synthesised on first use from a few
+## layers (pitched tones with a sweep, filtered noise, a decay envelope) and cached as an AudioStreamWAV.
+##
+## Added as the autoload "Sfx". It listens to Net.event_received (fire, hit, kill, shrines, shop, god powers ...)
+## and watches the world for things that make no event (beasts being hurt, Daimons arriving, beacons lighting,
+## the Spartan's own footsteps). Sounds that happen somewhere are quieter the farther they are from where the
+## camera looks (the camera itself for the shooter, the ground under the screen centre for the strategy views).
+##
+## F8 mutes everything; F9 / F10 lower / raise the volume.
+
+const RATE := 22050
+const POOL := 24
+const HEAR_M := 160.0           # beyond this distance a sound is not played
+
+var enabled := true
+var master_db := -4.0
+
+var _cache: Dictionary = {}
+var _players: Array = []
+var _next := 0
+var _rng := RandomNumberGenerator.new()
+var _ambience: AudioStreamPlayer
+var _last_play: Dictionary = {}   # name -> msec, so a crowd cannot stack one sound 50 times in a frame
+var _prev_obj: Dictionary = {}    # objective id -> [kind, hp, hidden, flag]
+var _last_tick := -1
+var _step_t := 0.0
+var _step_pos := Vector2.ZERO
+var _log := OS.get_environment("GORGO_SFX_LOG") != ""   # set it to print every sound played
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_rng.seed = 90210
+	for i in POOL:
+		var p := AudioStreamPlayer.new()
+		add_child(p)
+		_players.append(p)
+	_ambience = AudioStreamPlayer.new()
+	add_child(_ambience)
+	Net.event_received.connect(_on_event)
+	Net.command_result.connect(_on_command_result)
+	Net.world_updated.connect(_on_world)
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not (event is InputEventKey) or not event.pressed or event.echo:
+		return
+	match event.keycode:
+		KEY_F8:
+			enabled = not enabled
+			if not enabled:
+				_ambience.stop()
+				for p in _players:
+					(p as AudioStreamPlayer).stop()
+		KEY_F9:
+			master_db = maxf(master_db - 3.0, -30.0)
+		KEY_F10:
+			master_db = minf(master_db + 3.0, 6.0)
+
+
+# ---- playing ------------------------------------------------------------------------------
+
+## Play `name`; `at` is a world position (x, z in metres) or null for a sound with no place (the interface).
+func play(name: String, at: Variant = null, gain_db := 0.0) -> void:
+	if not enabled:
+		return
+	var now := Time.get_ticks_msec()
+	if now - int(_last_play.get(name, -1000)) < 45:
+		return
+	var db := gain_db + master_db
+	if at is Vector2:
+		var d := (at as Vector2).distance_to(_listener())
+		if d > HEAR_M:
+			return
+		db -= 20.0 * log(1.0 + d / 18.0) / log(10.0)
+	_last_play[name] = now
+	if _log:
+		printerr("sfx ", name, " ", snappedf(db, 0.1), " dB")
+	var p := _players[_next] as AudioStreamPlayer
+	_next = (_next + 1) % POOL
+	p.stream = _stream(name)
+	p.volume_db = db
+	p.pitch_scale = 0.94 + 0.12 * _rng.randf()
+	p.play()
+
+
+## Where the player is listening: the camera for a first-person view, the ground the camera looks at otherwise.
+func _listener() -> Vector2:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return Vector2.ZERO
+	var o := cam.global_position
+	var f := -cam.global_basis.z
+	if o.y > 6.0 and f.y < -0.2:   # high above the ground, looking down: the point it looks at
+		var t := -o.y / f.y
+		return Vector2(o.x + f.x * t, o.z + f.z * t)
+	return Vector2(o.x, o.z)
+
+
+# ---- events ------------------------------------------------------------------------------
+
+func _event_name(v: Variant) -> String:
+	if typeof(v) == TYPE_STRING:
+		return str(v)
+	var names := ["fire", "hit", "kill", "standard_planted", "standard_lost", "hero_died", "hero_respawned", "unit_sown", "match_over"]
+	var i := int(v)
+	return names[i] if i >= 0 and i < names.size() else ""
+
+
+func _on_event(ev: Variant) -> void:
+	if not (ev is Dictionary):
+		return
+	var t := _event_name(ev.get("type", ev.get("t", "")))
+	var x := float(ev.get("x", 0))
+	var y := float(ev.get("y", 0))
+	var at: Variant = Vector2(x, y) if (x != 0.0 or y != 0.0) else null
+	var value := int(ev.get("value", 0))
+	match t:
+		"fire": play("throw", at)
+		"hit": play("hit", at, -2.0)
+		"kill":
+			play("kill", at)
+			if value >= 100:
+				play("crumble", at, -2.0)
+		"standard_planted": play("plant", at)
+		"standard_lost": play("gong", at)
+		"hero_died": play("hero_down", at, 2.0)
+		"hero_respawned": play("respawn", at)
+		"unit_sown": play("horn", at, -6.0)
+		"match_over": play("fanfare", null, 2.0)
+		"mine_changed": play("pick", at)
+		"shrine_taken": play("bell", at, 1.0)
+		"objective_done": play("triumph", at)
+		"war_cry": play("roar", at, 2.0)
+		"god_power":
+			match int(ev.get("a", 0)):
+				12: play("daimon", at)
+				11: play("thunder", at, 2.0)
+				4: play("quake", at, 3.0)
+				_: play("godpower", at)
+		"bought": play("coins", null)
+		"port_sale", "goods_sold": play("coins", at)
+		"shop_looted": play("alarm", at)
+		"proj_launch": play("whoosh", at, -3.0)
+		"proj_land": play("thud", at)
+		"swing": play("swish", at, -4.0)
+
+
+func _on_command_result(m: Dictionary) -> void:
+	if str(m.get("result", "ok")) == "ok":
+		play("tick", null, -8.0)
+	else:
+		play("buzz", null, -4.0)
+
+
+# ---- watching the world ------------------------------------------------------------------
+
+func _on_world() -> void:
+	var w: Dictionary = Net.render_world
+	if w.is_empty():
+		return
+	var tick := int(w.get("tick", 0))
+	if tick == _last_tick:
+		return
+	var dt := 0.0 if _last_tick < 0 else float(tick - _last_tick) / float(maxi(Net.tick_hz, 1))
+	_last_tick = tick
+	_start_ambience()
+	var seen: Dictionary = {}
+	for o in w.get("objectives", []):
+		var id := int(o[0])
+		var kind := int(o[1])
+		var at := Vector2(float(o[2]), float(o[3]))
+		var hp := int(o[4])
+		var hidden := int(o[5]) != 0
+		seen[id] = true
+		var prev: Array = _prev_obj.get(id, [])
+		if not prev.is_empty():
+			match kind:
+				1:   # a beast: hurt when its hp falls, gone when it hides
+					if hidden and not bool(prev[2]):
+						play("beast_die", at)
+					elif hp < int(prev[1]) and not hidden:
+						play("beast_hurt", at)
+				6:   # a beacon: the flag is 1 when lit
+					if int(o[5]) == 1 and int(prev[3]) != 1:
+						play("beacon_lit", at, 1.0)
+				5:
+					pass
+		elif kind == 5:
+			play("daimon", at)
+		elif kind == 1 and int(w.get("tick", 0)) > 120 and not hidden:
+			play("beast_roar", at)
+		_prev_obj[id] = [kind, hp, hidden, int(o[5])]
+	for id in _prev_obj.keys():
+		if not seen.has(id):
+			_prev_obj.erase(id)
+	_footsteps(w, dt)
+
+
+## The Spartan's own steps, from the predicted position the bridge sends as `local`.
+func _footsteps(w: Dictionary, dt: float) -> void:
+	var l = w.get("local", null)
+	if not (l is Dictionary) or not bool(l.get("alive", false)):
+		return
+	var p := Vector2(float(l.get("x", 0)), float(l.get("y", 0)))
+	var airborne := float(l.get("z", 0)) > 0.4
+	var speed := p.distance_to(_step_pos) / maxf(dt, 0.001) if dt > 0.0 else 0.0
+	_step_pos = p
+	if speed > 14.0 or speed < 1.0 or airborne:
+		_step_t = 0.0
+		return
+	_step_t += dt
+	if _step_t >= 0.5 - clampf(speed / 40.0, 0.0, 0.18):
+		_step_t = 0.0
+		play("step", null, -10.0)
+
+
+func _start_ambience() -> void:
+	if _ambience.playing or not enabled:
+		return
+	_ambience.stream = _stream("wind")
+	_ambience.volume_db = -22.0 + master_db
+	_ambience.play()
+
+
+# ---- synthesis ---------------------------------------------------------------------------
+
+func _stream(name: String) -> AudioStreamWAV:
+	if _cache.has(name):
+		return _cache[name]
+	var s := _build(name)
+	_cache[name] = s
+	return s
+
+
+func _build(name: String) -> AudioStreamWAV:
+	var b: PackedFloat32Array
+	match name:
+		"throw":     # a javelin leaving the hand: a short rising whoosh
+			b = _buf(0.28)
+			_noise(b, 0.0, 0.26, 0.5, 0.25, 9.0, 0.05)
+			_tone(b, 0.0, 0.1, 380.0, 220.0, 0.25, 0, 14.0)
+		"hit":       # flesh and wood: a low thump with a crack on top
+			b = _buf(0.3)
+			_tone(b, 0.0, 0.22, 150.0, 55.0, 0.8, 0, 14.0)
+			_noise(b, 0.0, 0.1, 0.6, 0.55, 28.0, 0.0)
+		"kill":
+			b = _buf(0.55)
+			_tone(b, 0.0, 0.45, 200.0, 45.0, 0.8, 0, 7.0)
+			_noise(b, 0.0, 0.3, 0.5, 0.4, 12.0, 0.0)
+			_tone(b, 0.05, 0.4, 90.0, 40.0, 0.5, 1, 6.0)
+		"crumble":   # a building falling: long rumbling noise
+			b = _buf(1.0)
+			_noise(b, 0.0, 0.95, 0.9, 0.08, 3.0, 0.02)
+			_tone(b, 0.0, 0.8, 70.0, 38.0, 0.6, 0, 3.0)
+		"plant":     # a standard driven into the ground, a bronze clank
+			b = _buf(0.7)
+			_tone(b, 0.0, 0.12, 120.0, 60.0, 0.8, 0, 25.0)
+			_bell(b, 0.02, 520.0, 0.5, 5.0)
+		"gong":
+			b = _buf(1.4)
+			_bell(b, 0.0, 150.0, 0.7, 2.4)
+			_bell(b, 0.0, 227.0, 0.4, 2.8)
+		"hero_down":
+			b = _buf(1.0)
+			_tone(b, 0.0, 0.9, 330.0, 70.0, 0.6, 1, 3.2)
+			_noise(b, 0.0, 0.2, 0.4, 0.3, 12.0, 0.0)
+		"respawn":
+			b = _buf(0.9)
+			for i in 4:
+				_bell(b, 0.09 * i, 440.0 * pow(1.26, i), 0.35, 5.0)
+		"horn":      # a low war horn
+			b = _buf(0.9)
+			_tone(b, 0.0, 0.85, 98.0, 110.0, 0.5, 1, 2.2)
+			_tone(b, 0.0, 0.85, 196.0, 220.0, 0.2, 1, 2.6)
+		"fanfare":
+			b = _buf(2.0)
+			var notes := [392.0, 392.0, 523.0, 659.0, 784.0]
+			var starts := [0.0, 0.25, 0.5, 0.8, 1.15]
+			for i in notes.size():
+				_tone(b, starts[i], 0.5 if i < 4 else 0.8, notes[i], notes[i], 0.35, 1, 2.2)
+				_tone(b, starts[i], 0.5 if i < 4 else 0.8, notes[i] * 2.0, notes[i] * 2.0, 0.12, 0, 3.0)
+		"pick":      # a pick on rock: two quick clinks
+			b = _buf(0.35)
+			for i in 2:
+				_tone(b, 0.12 * i, 0.08, 1600.0, 900.0, 0.5, 0, 40.0)
+				_noise(b, 0.12 * i, 0.05, 0.5, 0.7, 50.0, 0.0)
+		"bell":
+			b = _buf(1.6)
+			_bell(b, 0.0, 660.0, 0.5, 2.6)
+			_bell(b, 0.0, 990.0, 0.3, 3.0)
+			_bell(b, 0.0, 1320.0, 0.15, 3.4)
+		"triumph":
+			b = _buf(1.1)
+			for i in 4:
+				_bell(b, 0.1 * i, 523.0 * pow(1.2599, i), 0.35, 4.0)
+		"roar":      # a war cry: growling noise under a falling saw
+			b = _buf(1.2)
+			_noise(b, 0.0, 1.0, 0.5, 0.12, 2.5, 0.08)
+			_tone(b, 0.0, 1.0, 180.0, 90.0, 0.5, 1, 2.0)
+			_tone(b, 0.0, 1.0, 94.0, 70.0, 0.4, 1, 2.0)
+		"daimon":    # a shimmering rising chime
+			b = _buf(1.2)
+			for i in 5:
+				_bell(b, 0.07 * i, 784.0 * pow(1.1225, i), 0.22, 3.5)
+		"thunder":
+			b = _buf(1.6)
+			_noise(b, 0.0, 1.5, 0.9, 0.06, 2.0, 0.05)
+			_noise(b, 0.0, 0.08, 0.9, 0.8, 40.0, 0.0)
+		"quake":
+			b = _buf(1.8)
+			_noise(b, 0.0, 1.7, 0.8, 0.04, 1.6, 0.2)
+			_tone(b, 0.0, 1.7, 45.0, 30.0, 0.8, 0, 1.4)
+		"godpower":
+			b = _buf(1.4)
+			_tone(b, 0.0, 1.2, 220.0, 880.0, 0.3, 0, 2.2)
+			_tone(b, 0.0, 1.2, 330.0, 1320.0, 0.2, 0, 2.6)
+			_noise(b, 0.0, 0.9, 0.2, 0.4, 3.0, 0.3)
+		"coins":
+			b = _buf(0.5)
+			for i in 3:
+				_tone(b, 0.07 * i, 0.12, 2400.0 + 300.0 * i, 2400.0 + 300.0 * i, 0.3, 0, 22.0)
+				_tone(b, 0.07 * i, 0.12, 3600.0 + 400.0 * i, 3600.0 + 400.0 * i, 0.15, 0, 26.0)
+		"alarm":
+			b = _buf(0.7)
+			for i in 3:
+				_tone(b, 0.22 * i, 0.16, 880.0, 880.0, 0.35, 2, 6.0)
+		"whoosh":
+			b = _buf(0.5)
+			_noise(b, 0.0, 0.5, 0.45, 0.15, 3.5, 0.2)
+		"thud":
+			b = _buf(0.4)
+			_tone(b, 0.0, 0.3, 90.0, 40.0, 0.9, 0, 10.0)
+			_noise(b, 0.0, 0.2, 0.5, 0.15, 14.0, 0.0)
+		"swish":
+			b = _buf(0.22)
+			_noise(b, 0.0, 0.2, 0.5, 0.4, 10.0, 0.03)
+		"tick":
+			b = _buf(0.06)
+			_tone(b, 0.0, 0.05, 1100.0, 1100.0, 0.4, 0, 60.0)
+		"buzz":
+			b = _buf(0.22)
+			_tone(b, 0.0, 0.2, 140.0, 120.0, 0.45, 2, 6.0)
+		"beast_hurt":
+			b = _buf(0.4)
+			_tone(b, 0.0, 0.3, 420.0, 240.0, 0.5, 1, 8.0)
+			_noise(b, 0.0, 0.2, 0.3, 0.35, 10.0, 0.0)
+		"beast_die":
+			b = _buf(0.8)
+			_tone(b, 0.0, 0.7, 330.0, 70.0, 0.55, 1, 4.0)
+			_noise(b, 0.0, 0.4, 0.3, 0.2, 6.0, 0.0)
+		"beast_roar":
+			b = _buf(0.9)
+			_noise(b, 0.0, 0.8, 0.45, 0.1, 3.0, 0.1)
+			_tone(b, 0.0, 0.8, 150.0, 100.0, 0.5, 1, 2.5)
+		"beacon_lit":
+			b = _buf(1.0)
+			_noise(b, 0.0, 0.9, 0.5, 0.06, 2.2, 0.35)
+			_tone(b, 0.0, 0.7, 150.0, 300.0, 0.3, 0, 3.0)
+			_bell(b, 0.3, 880.0, 0.25, 4.0)
+		"step":
+			b = _buf(0.12)
+			_noise(b, 0.0, 0.1, 0.5, 0.2, 30.0, 0.0)
+			_tone(b, 0.0, 0.08, 90.0, 60.0, 0.4, 0, 30.0)
+		"wind":      # a loopable bed: slow-moving low noise
+			b = _buf(6.0)
+			_noise(b, 0.0, 6.0, 0.7, 0.03, 0.0, 0.0)
+			# swell it with two slow sines and make the ends meet
+			var n := b.size()
+			for i in n:
+				var t := float(i) / RATE
+				var m := 0.6 + 0.25 * sin(TAU * t / 6.0) + 0.15 * sin(TAU * t / 3.0 + 1.0)
+				b[i] *= m
+			return _wav(b, true)
+		_:
+			b = _buf(0.1)
+	return _wav(b, false)
+
+
+func _buf(seconds: float) -> PackedFloat32Array:
+	var b := PackedFloat32Array()
+	b.resize(int(RATE * seconds))
+	return b
+
+
+## A pitched tone from `t0` for `dur` seconds, its frequency sweeping f0 to f1. shape 0 sine, 1 saw-ish (soft), 2 square-ish.
+## `decay` is the exponential fall per second; a short attack avoids clicks.
+func _tone(b: PackedFloat32Array, t0: float, dur: float, f0: float, f1: float, amp: float, shape: int, decay: float) -> void:
+	var start := int(t0 * RATE)
+	var n := int(dur * RATE)
+	var phase := 0.0
+	for i in n:
+		var k := start + i
+		if k >= b.size():
+			break
+		var u := float(i) / maxf(n - 1, 1)
+		var f := lerpf(f0, f1, u)
+		phase += f / RATE
+		var ph := phase - floorf(phase)
+		var v := sin(TAU * ph)
+		if shape == 1:
+			v = 0.6 * v + 0.4 * (2.0 * ph - 1.0) * 0.8
+		elif shape == 2:
+			v = 0.5 * v + 0.5 * (1.0 if ph < 0.5 else -1.0) * 0.6
+		var env := exp(-decay * float(i) / RATE) * minf(1.0, float(i) / (RATE * 0.004)) * minf(1.0, float(n - i) / (RATE * 0.01))
+		b[k] += v * amp * env
+
+
+## Filtered noise. `lp` 0..1 is the one-pole low-pass coefficient (small = dull and rumbling, near 1 = hissy);
+## `swell` > 0 fades it in over that many seconds, like a gust.
+func _noise(b: PackedFloat32Array, t0: float, dur: float, amp: float, lp: float, decay: float, swell: float) -> void:
+	var start := int(t0 * RATE)
+	var n := int(dur * RATE)
+	var y := 0.0
+	for i in n:
+		var k := start + i
+		if k >= b.size():
+			break
+		y += (_rng.randf() * 2.0 - 1.0 - y) * lp
+		var t := float(i) / RATE
+		var env := exp(-decay * t) * minf(1.0, float(i) / (RATE * 0.003)) * minf(1.0, float(n - i) / (RATE * 0.02))
+		if swell > 0.0:
+			env *= minf(1.0, t / swell)
+		b[k] += y * amp * env * (1.0 + 2.5 * (1.0 - lp))
+
+
+## A struck bell or bar: a fundamental and inharmonic partials, ringing out.
+func _bell(b: PackedFloat32Array, t0: float, f: float, amp: float, decay: float) -> void:
+	_tone(b, t0, 1.6, f, f, amp, 0, decay)
+	_tone(b, t0, 1.2, f * 2.76, f * 2.76, amp * 0.4, 0, decay * 1.6)
+	_tone(b, t0, 0.9, f * 5.4, f * 5.4, amp * 0.18, 0, decay * 2.4)
+
+
+func _wav(b: PackedFloat32Array, loop: bool) -> AudioStreamWAV:
+	var peak := 0.001
+	for v in b:
+		peak = maxf(peak, absf(v))
+	var gain := 0.9 / peak if peak > 0.9 else 1.0
+	var data := PackedByteArray()
+	data.resize(b.size() * 2)
+	for i in b.size():
+		data.encode_s16(i * 2, int(clampf(b[i] * gain, -1.0, 1.0) * 32767.0))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = RATE
+	w.stereo = false
+	w.data = data
+	if loop:
+		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		w.loop_begin = 0
+		w.loop_end = b.size()
+	return w
