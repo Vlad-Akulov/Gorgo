@@ -49,11 +49,12 @@ std::shared_ptr<const GameMap> build_maze_map(const labyrinth::fair::Layout& l) 
 }
 
 std::vector<Vec2> default_maze_gates(const GameMap& map, size_t n) {
-    Vec2 c = {map.world_width() * 0.5f, map.world_height() * 0.5f};
-    if (auto f = map.features_of("chokepoint"); !f.empty()) c = map.tile_center(f[0]->tx, f[0]->ty);
-    const Vec2 offs[6] = {{0, -16}, {0, 16}, {-16, -16}, {16, -16}, {16, 16}, {-16, 16}};
+    // Out on the flanks, away from the central chokepoint where the armies meet: two on the middle edges, four in the
+    // quarters. Exploring the map is what finds them (no arrows point at them).
+    const float w = map.world_width(), h = map.world_height();
+    const Vec2 spots[6] = {{0.10f, 0.50f}, {0.90f, 0.50f}, {0.22f, 0.26f}, {0.78f, 0.26f}, {0.22f, 0.74f}, {0.78f, 0.74f}};
     std::vector<Vec2> out;
-    for (size_t i = 0; i < n && i < 6; ++i) out.push_back(map.nearest_walkable(c + offs[i]));
+    for (size_t i = 0; i < n && i < 6; ++i) out.push_back(map.nearest_walkable({w * spots[i].x, h * spots[i].y}));
     return out;
 }
 
