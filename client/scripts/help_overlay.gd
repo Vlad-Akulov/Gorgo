@@ -164,13 +164,13 @@ func _ready() -> void:
 	col.add_theme_constant_override("separation", 5)
 	_panel.add_child(col)
 
-	col.add_child(_label(data.title, 30, UiKit.GOLD_TEXT))
+	col.add_child(_label(data.title, 30, UiKit.accent_text()))
 	var goal := _label(data.goal, 16, Color(0.92, 0.92, 0.95))
 	goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	goal.custom_minimum_size = Vector2(760, 0)
 	col.add_child(goal)
 
-	col.add_child(_label("Controls", 20, UiKit.GOLD_TEXT))
+	col.add_child(_label("Controls", 20, UiKit.accent_text()))
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 24)
@@ -180,7 +180,7 @@ func _ready() -> void:
 		grid.add_child(_label(row[0], 14, Color(1, 0.9, 0.55)))
 		grid.add_child(_label(row[1], 14, Color(0.88, 0.88, 0.92)))
 
-	col.add_child(_label("Tips", 20, UiKit.GOLD_TEXT))
+	col.add_child(_label("Tips", 20, UiKit.accent_text()))
 	for t in data.tips:
 		var l := _label("- " + t, 14, Color(0.85, 0.88, 0.92))
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

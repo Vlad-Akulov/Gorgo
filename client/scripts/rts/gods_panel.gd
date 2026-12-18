@@ -73,7 +73,7 @@ func _ready() -> void:
 		b.tooltip_text = str(p.what)
 		col.add_child(b)
 		buttons[int(p.id)] = b
-	col.add_child(_label("DEALS (30 Devotion, refunded if refused; +15 net if the vow is kept):", UiKit.FONT_SMALL, UiKit.GOLD_TEXT))
+	col.add_child(_label("DEALS (30 Devotion, refunded if refused; +15 net if the vow is kept):", UiKit.FONT_SMALL, UiKit.accent_text()))
 	for d in DEAL_BUTTONS:
 		var db := Button.new()
 		db.custom_minimum_size = Vector2(320, 24)
@@ -94,7 +94,7 @@ func _ready() -> void:
 	add_child(_daimon_box)
 	var dcol := VBoxContainer.new()
 	_daimon_box.add_child(dcol)
-	_daimon_title = _label("", UiKit.FONT_SMALL, UiKit.GOLD_TEXT)
+	_daimon_title = _label("", UiKit.FONT_SMALL, UiKit.accent_text())
 	dcol.add_child(_daimon_title)
 	var drow := HBoxContainer.new()
 	dcol.add_child(drow)
@@ -111,7 +111,7 @@ func _ready() -> void:
 	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint_label.custom_minimum_size = Vector2(320, 0)
 	col.add_child(hint_label)
-	sources_label = _label("", UiKit.FONT_SMALL, UiKit.GOLD_TEXT)
+	sources_label = _label("", UiKit.FONT_SMALL, UiKit.accent_text())
 	sources_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sources_label.custom_minimum_size = Vector2(320, 0)
 	col.add_child(sources_label)

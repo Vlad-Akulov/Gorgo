@@ -38,7 +38,7 @@ func _ready() -> void:
 	add_child(_panel)
 	var col := VBoxContainer.new()
 	_panel.add_child(col)
-	_title = UiKit.label("", UiKit.FONT_HEAD, UiKit.GOLD_TEXT)
+	_title = UiKit.label("", UiKit.FONT_HEAD, UiKit.accent_text())
 	col.add_child(_title)
 	_body = UiKit.label("", UiKit.FONT_SMALL, Color.WHITE)
 	_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -54,7 +54,7 @@ func _ready() -> void:
 	no.text = "N  Refuse"
 	no.pressed.connect(_reply.bind(false))
 	row.add_child(no)
-	_tracker = UiKit.label("", UiKit.FONT_SMALL, UiKit.GOLD_TEXT)
+	_tracker = UiKit.label("", UiKit.FONT_SMALL, UiKit.accent_text())
 	_tracker.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_tracker.position = Vector2(-380, 52)
 	_tracker.visible = false
