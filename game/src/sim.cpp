@@ -1085,7 +1085,7 @@ void Sim::tick_buildings(float dt) {
             Hero* target = nullptr;
             float best = kTowerRange;
             for (auto& [hid, h] : heroes_) {
-                if (!h.alive || hidden_from(h, b.pos)) continue;  // a veiled infiltrator is invisible to towers
+                if (!h.alive || is_infiltrator(h.owner) || hidden_from(h, b.pos)) continue;  // towers never shoot Odysseus, veiled or not
                 const float d = distance(h.pos, b.pos);
                 if (d >= best) continue;
                 const Vec2 dir = normalized(h.pos - b.pos);
