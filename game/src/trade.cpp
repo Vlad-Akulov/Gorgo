@@ -156,7 +156,7 @@ void Sim::tick_trade(float dt) {
                 if (take <= 0) continue;
                 tp.stock -= take;
                 sp.goods += take;
-                if (take >= 4) add_kleos(Faction::Sparta, t.post_raid_kleos);
+                if (take >= 4) add_kleos(kleos_faction(h.owner), t.post_raid_kleos);
                 emit({Event::Type::GoodsSold, tp.id, h.owner, tp.pos, {}, 0});  // (reused as a pickup cue: value 0 = taken, not sold)
                 break;
             }
@@ -188,7 +188,7 @@ void Sim::tick_trade(float dt) {
         s.cooldown = t.shrine_cooldown_s;
         if (taker->owner < players_.size()) players_[taker->owner].drachma += spartan_income(taker->owner, t.shrine_drachma);
         gods_share(t.shrine_drachma);
-        add_kleos(Faction::Sparta, t.shrine_kleos);
+        add_kleos(taker->owner < players_.size() ? kleos_faction(taker->owner) : Faction::Sparta, t.shrine_kleos);
         emit({Event::Type::ShrineTaken, s.id, taker->owner, s.pos, {}, t.shrine_drachma});
     }
 }
@@ -208,7 +208,7 @@ CommandResult Sim::loot_shop(uint8_t player_index) {
     shop_.closed = t.shop_closed_s;
     ++shop_.loots;
     p.drachma += take;
-    add_kleos(Faction::Sparta, t.loot_kleos);
+    add_kleos(kleos_faction(player_index), t.loot_kleos);
     emit({Event::Type::ShopLooted, shop_.id, player_index, shop_.pos, {}, take});
     return CommandResult::Ok;
 }

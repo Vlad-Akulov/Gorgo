@@ -183,14 +183,14 @@ struct EconomyConfig {
 
 // The infiltrator (a second hero seat, docs/prototype.md): very quick (the Spartan's speed), frail, no weapons. All guesses.
 struct InfiltratorConfig {
-    int hp_pct = 45;               // of the Spartan's maximum health
+    int hp_pct = 75;               // of the Spartan's maximum health
     float veil_s = 5.0f;           // invisible this long (only units within reveal_m see him) ...
     float veil_cooldown_s = 40.0f;
     int veil_speed_pct = 50;       // ... at this share of his speed
     float reveal_m = 4.0f;         // under the Veil, units and towers notice him only this close
     float spot_m = 22.0f;          // otherwise the Theban player sees him within this of any unit or building (Spartan: 45)
     float pin_radius_m = 3.0f;     // each Theban unit this close slows him ...
-    int pin_slow_pct = 25;         // ... by this much, at most 80% in all (four units hold him still)
+    int pin_slow_pct = 8;          // ... by this much, at most 80% in all: one runner (10.5 m/s) cannot catch him (12 m/s), a crowd still can
     float decoy_speed = 8.0f;      // the Veil leaves a ghost that walks off in a straight line this fast for veil_s
     float heist_s = 3.0f;          // hold Use this long at a Theban building to sabotage it
     float heist_reach_m = 3.5f;
@@ -419,6 +419,8 @@ public:
     const std::map<uint32_t, Unit>& units() const { return units_; }
     const std::map<uint32_t, Hero>& heroes() const { return heroes_; }
     const std::vector<Decoy>& decoys() const { return decoys_; }
+    // Whose Kleos track a player's deeds feed: the infiltrator keeps his own, like the Merchants.
+    Faction kleos_faction(uint8_t player) const { return is_infiltrator(player) ? Faction::Odysseus : players_[player].faction; }
     bool is_infiltrator(uint8_t player) const { return player < players_.size() && players_[player].role == 1; }
     // Veiled and not close enough to be seen by a unit at `from` (the Theban side's view of him).
     bool hidden_from(const Hero& h, Vec2 from) const { return h.veil_left > 0 && distance(h.pos, from) > config_.infil.reveal_m; }

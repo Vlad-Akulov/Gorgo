@@ -52,7 +52,7 @@ TEST(infiltrator_has_no_hero_until_a_human_sits_and_is_frail) {
     r.sim.set_bot(r.od, false);
     CHECK(r.hero() != nullptr);
     CHECK(r.hero()->hp == r.sim.hero_max_hp(r.od));
-    CHECK(r.sim.hero_max_hp(r.od) < r.sim.hero_max_hp(r.sp) / 2 + 1);
+    CHECK(r.sim.hero_max_hp(r.od) < r.sim.hero_max_hp(r.sp));  // frailer than the Spartan, though he can survive a runner
     r.sim.set_bot(r.od, true);
     CHECK(r.hero() == nullptr);
 }
@@ -82,10 +82,10 @@ TEST(infiltrator_is_pinned_by_several_units) {
     CHECK(r.sim.effective_speed_pct(id) == 100);
     const Vec2 at = r.hero()->pos;
     r.sim.spawn_unit_for_tests(r.th, UnitKind::Runner, at + Vec2{1.5f, 0});
-    CHECK(r.sim.effective_speed_pct(id) == 75);
+    CHECK(r.sim.effective_speed_pct(id) == 92);
     r.sim.spawn_unit_for_tests(r.th, UnitKind::Runner, at + Vec2{-1.5f, 0});
     r.sim.spawn_unit_for_tests(r.th, UnitKind::Runner, at + Vec2{0, 1.5f});
-    CHECK(r.sim.effective_speed_pct(id) == 25);
+    CHECK(r.sim.effective_speed_pct(id) == 76);
 }
 
 TEST(infiltrator_sabotage_hurts_a_theban_building_and_pays_sparta) {
@@ -103,14 +103,16 @@ TEST(infiltrator_sabotage_hurts_a_theban_building_and_pays_sparta) {
         const auto it = r.sim.buildings().find(bid);
         return it == r.sim.buildings().end() ? 0 : it->second.hp;  // destroyed buildings leave the map
     };
-    const int kleos0 = r.sim.kleos(Faction::Sparta);
+    const int kleos0 = r.sim.kleos(Faction::Odysseus);
+    const int sparta0 = r.sim.kleos(Faction::Sparta);
     r.hold(0, 1);
     CHECK(r.sim.teleport_hero(r.hero()->id, at + Vec2{1.0f, 0}));
     r.hold(kBtnUse, int(2.0 * r.sim.config().tick_hz));  // not long enough yet
     CHECK(hp_now() == hp0);
     r.hold(kBtnUse, int(1.5 * r.sim.config().tick_hz));
     CHECK(hp_now() == std::max(0, hp0 - r.sim.config().infil.heist_damage));
-    CHECK(r.sim.kleos(Faction::Sparta) >= kleos0 + r.sim.config().infil.heist_kleos);
+    CHECK(r.sim.kleos(Faction::Odysseus) >= kleos0 + r.sim.config().infil.heist_kleos);  // his own track ...
+    CHECK(r.sim.kleos(Faction::Sparta) == sparta0);                                        // ... not the Spartan's
 }
 
 TEST(infiltrator_under_the_veil_is_ignored_by_towers_and_units) {
@@ -142,6 +144,15 @@ TEST(towers_never_shoot_the_infiltrator_even_unveiled) {
     const int hp = r.hero()->hp;
     r.hold(0, int(3.0 * r.sim.config().tick_hz));  // no Veil: a tower would have fired by now
     CHECK(r.hero()->alive && r.hero()->hp == hp);
+}
+
+TEST(one_runner_cannot_run_the_infiltrator_down) {
+    Rig r;
+    r.sim.set_bot(r.od, false);
+    r.hold(0, 1);
+    const auto& c = r.sim.config().infil;
+    CHECK(12.0f * float(100 - c.pin_slow_pct) / 100.0f > 10.5f);  // pinned by one runner he is still quicker than it
+    CHECK(c.hp_pct >= 75);
 }
 
 TEST(infiltrator_knife_slays_beasts_and_a_sneak_hit_hurts_more) {
