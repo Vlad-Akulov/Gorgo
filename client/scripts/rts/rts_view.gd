@@ -674,6 +674,12 @@ func _update_trade_marks(w: Dictionary) -> void:
 				Landmarks.set_post_stock(_trade_marks[key], int(o[5]))
 			10:  # the Gods' Giant: a tall red pillar (no hero or unit can hurt it)
 				_trade_mark(key, Color(1.0, 0.35, 0.2), 3.0, 12.0, at)
+			12:  # a world event with a place (kind in o[5]; the banner and tips are in WorldEventsHud)
+				if int(o[5]) == 1 or int(o[5]) == 2 or int(o[5]) == 5:
+					var ec: Color = WorldEventsHud.COLORS.get(int(o[5]), Color.WHITE)
+					_trade_mark(key, ec, 2.5, 22.0, at)
+					if not (_trade_marks[key] as Node3D).has_node("Tag"):
+						_tag(_trade_marks[key], str(WorldEventsHud.NAMES.get(int(o[5]), "EVENT")), 26.0, ec)
 			6:  # a Theban beacon: lit by four fighters standing at it, put out by a lone hero
 				_landmark(key, "beacon", at)
 				Landmarks.set_beacon(_trade_marks[key], int(o[5]) == 1, int(o[4]))

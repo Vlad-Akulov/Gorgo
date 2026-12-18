@@ -72,6 +72,7 @@ const char* event_name(Event::Type t) {
         case Event::Type::ProjLaunch: return "proj_launch";
         case Event::Type::ProjLand: return "proj_land";
         case Event::Type::Swing: return "swing";
+        case Event::Type::WorldEvent: return "world_event";
     }
     return "unknown";
 }

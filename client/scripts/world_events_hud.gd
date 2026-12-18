@@ -1,0 +1,123 @@
+extends CanvasLayer
+## Shows the world events (server: world_events.h) to every seat: a banner under the top bar with the event, a
+## tip for what *your* seat can do about it, and the time left; a big announcement when one begins and a short one
+## when it is claimed or ends. The same text for every view, so it is an autoload.
+
+const NAMES := {
+	1: "WOLF PACK", 2: "FALLEN STAR", 3: "FESTIVAL OF THE GODS", 4: "RICH VEIN", 5: "SEA STORM",
+}
+const COLORS := {
+	1: Color(1.0, 0.45, 0.35), 2: Color(0.55, 0.9, 1.0), 3: Color(1.0, 0.85, 0.4), 4: Color(1.0, 0.7, 0.3), 5: Color(0.6, 0.7, 1.0),
+}
+const WHAT := {
+	1: "Wolves have come down on the open country.",
+	2: "A star has fallen; the crater holds a prize.",
+	3: "The shrines are blessed: they pay double.",
+	4: "A rich vein: Theban Bronze income doubles.",
+	5: "A storm has shut the port: nothing sells there.",
+}
+## What each kind of seat can do about it: [Spartan seats, Thebes, anyone else (Gods, Merchants, spectators)].
+const TIPS := {
+	1: ["Hunt them for the bounty before they reach the roads.", "Keep Traders and workers away from the pack.", "Wolves threaten caravans and Traders; the Gods can rouse them further."],
+	2: ["Be first to the crater alone: Drachma and Kleos.", "Hold the crater with three units and no hero: Bronze.", "Smite whoever reaches it, or sell to the winner."],
+	3: ["Take shrines now: double Drachma and Kleos.", "The Spartan will race the shrines: set a trap.", "Every shrine paid pays the Gods a share too."],
+	4: ["Thebes is booming: strike its mines or its army now.", "Spend the extra Bronze: sow units while it lasts.", "Thebes pays more for goods while it lasts."],
+	5: ["Keep your goods; the dock is shut until it passes.", "Traders wait at the port; hold them back or guard them.", "Ships and caravans cannot sell at the port."],
+}
+
+var _banner: PanelContainer
+var _title: Label
+var _tip: Label
+var _big: Label
+var _big_t := 0.0
+
+
+func _ready() -> void:
+	layer = 18
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_banner = PanelContainer.new()
+	_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_banner.offset_top = 64
+	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_banner.visible = false
+	add_child(_banner)
+	var col := VBoxContainer.new()
+	_banner.add_child(col)
+	_title = UiKit.label("", 20, Color.WHITE)
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(_title)
+	_tip = UiKit.label("", UiKit.FONT_SMALL, UiKit.MUTED)
+	_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(_tip)
+	_big = UiKit.label("", 40, Color.WHITE)
+	UiKit.outlined(_big, 10)
+	_big.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_big.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_big.offset_top = 150
+	_big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_big.visible = false
+	add_child(_big)
+	Net.event_received.connect(_on_event)
+	Net.world_updated.connect(_refresh)
+
+
+func _seat_group() -> int:
+	var f := int(Net.me_faction)
+	if f == Net.FACTION_SPARTA or f == Net.FACTION_ODYSSEUS:
+		return 0
+	if f == Net.FACTION_THEBES:
+		return 1
+	return 2
+
+
+func _on_event(ev: Variant) -> void:
+	if not (ev is Dictionary) or str(ev.get("type", "")) != "world_event":
+		return
+	var kind := int(ev.get("a", 0))
+	var value := int(ev.get("value", 0))
+	if not NAMES.has(kind):
+		return
+	match value:
+		1: _announce("%s!  %s" % [NAMES[kind], WHAT[kind]], COLORS[kind], 4.5)
+		2: _announce("%s is over" % str(NAMES[kind]).capitalize(), UiKit.MUTED, 2.0)
+		3:
+			var who := "Sparta" if int(ev.get("b", 0)) == 1 else "Thebes"
+			_announce("The fallen star is taken by %s" % who, COLORS[kind], 3.0)
+
+
+func _announce(text: String, col: Color, secs: float) -> void:
+	_big.text = text
+	_big.add_theme_color_override("font_color", col)
+	_big.visible = true
+	_big_t = secs
+
+
+func _process(dt: float) -> void:
+	if _big_t > 0.0:
+		_big_t -= dt
+		_big.modulate.a = clampf(_big_t / 0.6, 0.0, 1.0)
+		if _big_t <= 0.0:
+			_big.visible = false
+			_big.modulate.a = 1.0
+
+
+func _refresh() -> void:
+	var w: Dictionary = Net.render_world
+	var shown := false
+	for o in w.get("objectives", []):
+		if int(o[1]) != 12:
+			continue
+		var kind := int(o[5])
+		if not NAMES.has(kind):
+			continue
+		shown = true
+		var col: Color = COLORS[kind]
+		_title.text = "%s   %d s" % [NAMES[kind], int(o[6])]
+		_title.add_theme_color_override("font_color", col)
+		_tip.text = str((TIPS[kind] as Array)[_seat_group()])
+		var sb := UiKit.panel_style()
+		sb.border_color = col
+		_banner.add_theme_stylebox_override("panel", sb)
+		break
+	_banner.visible = shown

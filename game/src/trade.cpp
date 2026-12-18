@@ -186,10 +186,12 @@ void Sim::tick_trade(float dt) {
         if (s.progress < t.shrine_capture_s) continue;
         s.progress = 0;
         s.cooldown = t.shrine_cooldown_s;
-        if (taker->owner < players_.size()) players_[taker->owner].drachma += spartan_income(taker->owner, t.shrine_drachma);
-        gods_share(t.shrine_drachma);
-        add_kleos(taker->owner < players_.size() ? kleos_faction(taker->owner) : Faction::Sparta, t.shrine_kleos);
-        emit({Event::Type::ShrineTaken, s.id, taker->owner, s.pos, {}, t.shrine_drachma});
+        const int fest = world_event_active(WorldEventKind::Festival) ? config_.world_events.festival_pct : 100;  // a festival doubles it
+        const int drachma = t.shrine_drachma * fest / 100, kleos = t.shrine_kleos * fest / 100;
+        if (taker->owner < players_.size()) players_[taker->owner].drachma += spartan_income(taker->owner, drachma);
+        gods_share(drachma);
+        add_kleos(taker->owner < players_.size() ? kleos_faction(taker->owner) : Faction::Sparta, kleos);
+        emit({Event::Type::ShrineTaken, s.id, taker->owner, s.pos, {}, drachma});
     }
 }
 
@@ -247,6 +249,7 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
                 if (distance(q.pos, h->pos) <= t.spartan_market_reach && (!tp || distance(q.pos, h->pos) < distance(tp->pos, h->pos))) tp = &q;
             const bool at_port = port_.exists() && distance(port_.pos, h->pos) <= t.spartan_market_reach;
             if (!tp && !at_port) return CommandResult::OutOfReach;
+            if (at_port && !tp && world_event_active(WorldEventKind::SeaStorm)) return CommandResult::ShopClosed;  // the storm has shut the dock
             int n = p.goods;
             int pay = 0;
             if (at_port && (!tp || distance(port_.pos, h->pos) < distance(tp->pos, h->pos))) {
@@ -361,6 +364,7 @@ void Sim::tick_trader(Unit& u) {
     auto go = [&](Vec2 to) { u.order = Unit::Order::Move, u.goal = to, u.path.clear(), u.repath_in = 0; };
     if (u.cargo > 0) {
         if (distance(u.pos, port_.pos) <= t.port_reach) {
+            if (world_event_active(WorldEventKind::SeaStorm)) return;  // the port is shut: wait out the storm
             const int pay = u.cargo * t.port_bronze;
             players_[u.owner].bronze += double(pay);
             if (caravan) {  // what a caravan brings back beyond its cost price is the merchants' profit
