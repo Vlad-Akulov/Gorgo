@@ -31,8 +31,8 @@ struct MazeCell { int x = 0, y = 0; };
 inline Vec2 maze_to_world_pos(Vec2 local) { return {local.x + kMazeWorldX, local.y}; }
 inline Vec2 maze_cell_centre(int cx, int cy) { return {4.0f * float(cx) + 2.5f, 4.0f * float(cy) + 2.5f}; }
 
-// Where the entrances stand on the surface when the server is not told: spread around the map's chokepoint (or its
-// middle), `n` of them, in maze_entrances() order. Server and client bridge both use it, so both agree.
+// Where the entrances stand on the surface when the server is not told: out on the flanks, away from the chokepoint (
+// the map's middle), `n` of them, in maze_entrances() order. Server and client bridge both use it, so both agree.
 std::vector<Vec2> default_maze_gates(const GameMap& map, size_t n);
 
 // The tile map of a layout. Never null for a valid layout.
