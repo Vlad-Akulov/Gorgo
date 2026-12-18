@@ -184,6 +184,19 @@ TEST(sway_turns_some_theban_soldiers_who_then_fight_for_odysseus_and_turn_back) 
     CHECK(fought >= 1);
 }
 
+TEST(shade_step_hops_him_ahead_then_rests) {
+    Rig r;
+    r.sim.set_bot(r.od, false);
+    r.hold(0, 1);
+    const Vec2 p0 = r.hero()->pos;
+    r.hold(kBtnVolley, 1);
+    const float hopped = distance(r.hero()->pos, p0);
+    CHECK(hopped >= 4.0f && hopped <= r.sim.config().infil.step_m + 1.0f);
+    const Vec2 p1 = r.hero()->pos;
+    r.hold(kBtnVolley, 5);  // still resting
+    CHECK(distance(r.hero()->pos, p1) < 3.0f);
+}
+
 TEST(infiltrator_knife_slays_beasts_and_a_sneak_hit_hurts_more) {
     SimConfig c;
     c.infil.hp_pct = 100000;

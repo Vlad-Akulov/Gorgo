@@ -208,6 +208,9 @@ struct InfiltratorConfig {
     float worship_s = 2.5f;        // hold Use at a ready shrine this long to pray
     int worship_drachma = 15;
     int worship_devotion = 30;     // the Gods earn this much Devotion from each prayer (gods_share)
+    // The Shade Step (R): slip this far ahead through anything, if the far side is walkable.
+    float step_m = 22.0f;
+    float step_cooldown_s = 10.0f;
     // The Sway: hold Use among Theban soldiers (no building, Trader, till or shrine in reach) to turn a share of them.
     float sway_s = 2.5f;
     float sway_reach_m = 6.0f;     // soldiers this close are candidates
@@ -306,7 +309,7 @@ struct Hero {
     int deaths = 0;    // this match, for the diminishing reward
     float javelin_cd = 0, bash_cd = 0, dash_left = 0, plant_cd = 0, hurt = 0;
     float cry_cd = 0, volley_cd = 0;  // ability cooldowns, seconds
-    float veil_left = 0, veil_cd = 0, heist = 0, knife_cd = 0, deed = 0, sway_cd = 0;  // the infiltrator: Veil seconds left, its cooldown, sabotage progress
+    float veil_left = 0, veil_cd = 0, heist = 0, knife_cd = 0, deed = 0, sway_cd = 0, step_cd = 0;  // the infiltrator: Veil seconds left, its cooldown, sabotage progress
     uint8_t weapon = 0;               // 0 = javelin, 1..kWeaponOffers = the bought weapon of that shop slot
     bool next_weapon_was_down = false;
     float since_hurt = 99.0f, regen_acc = 0;  // seconds since the last damage taken; health regained but not yet whole

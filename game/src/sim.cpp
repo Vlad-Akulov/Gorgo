@@ -550,6 +550,18 @@ void Sim::tick_infiltrator(Hero& h, float dt) {
     // Left click: the knife. It only works on beasts; one that has not noticed him (or any while he is veiled) takes a sneak hit.
     h.knife_cd = std::max(0.0f, h.knife_cd - dt);
     h.sway_cd = std::max(0.0f, h.sway_cd - dt);
+    h.step_cd = std::max(0.0f, h.step_cd - dt);
+    if ((b & kBtnVolley) && h.step_cd <= 0 && !in_maze(h.pos)) {  // R: the Shade Step, a short hop over walls, water and crowds
+        const Vec2 dir = direction_of(h.yaw);
+        Vec2 land = h.pos + dir * c.step_m;
+        for (int i = 0; i < 12 && !map_->walkable(land); ++i) land = land - dir * 1.5f;  // come down short of a mountain
+        if (map_->walkable(land) && distance(land, h.pos) >= 4.0f) {
+            h.pos = land;
+            h.step_cd = c.step_cooldown_s;
+            h.vel = Vec2{0, 0};
+            emit({Event::Type::Fire, h.id, h.owner, h.pos, dir, 0});
+        }
+    }
     if ((b & kBtnFire) && h.knife_cd <= 0 && !in_maze(h.pos)) {
         h.knife_cd = c.knife_cooldown_s;
         Beast* prey = nullptr;

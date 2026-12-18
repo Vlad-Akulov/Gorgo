@@ -8,6 +8,7 @@ extends Control
 const VEIL_COOLDOWN := 40.0
 const VEIL_TIME := 5.0
 const SWAY_REACH := 6.0
+const STEP_COOLDOWN := 10.0  # InfiltratorConfig::step_cooldown_s
 const SABOTAGE_REACH := 3.5
 const STEAL_REACH := 3.0
 const PRAY_REACH := 6.0
@@ -20,6 +21,7 @@ var camera: Camera3D
 var money_label: Label
 var _objective: Label
 var _abilities: Label
+var _step_rest := 0.0  # Shade Step rest, tracked here (the server enforces the real one)
 var _weapon: Label
 var _prompt: Label
 var _marks: Array = []
@@ -68,6 +70,9 @@ func _hud_label(pos: Vector2, size: int, col: Color) -> Label:
 
 func _process(dt: float) -> void:
 	_age += dt
+	_step_rest = maxf(0.0, _step_rest - dt)
+	if Input.is_key_pressed(KEY_R) and _step_rest <= 0.0:
+		_step_rest = STEP_COOLDOWN
 	_objective.get_parent().visible = _age < 30.0
 	var w: Dictionary = Net.world
 	var me: Dictionary = w.get("me", {})
@@ -92,6 +97,7 @@ func _process(dt: float) -> void:
 		_abilities.text = "Q  Veil resting  %d s" % ceili(rest / 15.0 * VEIL_COOLDOWN)
 	else:
 		_abilities.text = "Q  Veil ready"
+	_abilities.text += "\nR  Shade Step ready (hop 22 m ahead)" if _step_rest <= 0.0 else "\nR  Shade Step resting  %d s" % ceili(_step_rest)
 	var hp := Vector2(float(hero[1]), float(hero[2]))
 	var prompt := ""
 	var near_b := 1e9
