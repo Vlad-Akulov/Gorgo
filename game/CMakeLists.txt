@@ -17,7 +17,6 @@ add_library(gorgo_game
     src/objectives.cpp
     src/gods.cpp
     src/merchants.cpp
-    src/daedalus.cpp
     src/messages.cpp
     src/bots.cpp
     src/game_server.cpp
@@ -86,7 +85,7 @@ if(GORGO_NET_TESTS)
         tests/test_goods.cpp
         tests/test_infiltrator.cpp
         tests/test_deals.cpp
-        tests/test_daedalus.cpp
+        tests/test_descent.cpp
     )
     target_include_directories(gorgo_game_tests PRIVATE ${CMAKE_SOURCE_DIR}/net/tests)
     target_compile_definitions(gorgo_game_tests PRIVATE GORGO_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/tests/data" GORGO_MAPS_DIR="${CMAKE_SOURCE_DIR}/maps" GORGO_BEHAVIOR_DIR="${CMAKE_SOURCE_DIR}/assets/behavior")

@@ -44,13 +44,12 @@ void GameServer::reset_match() {
     sim_ = std::make_unique<Sim>(map_, match_config);
     writer_ = std::make_unique<net::ReplicationWriter>(schema_);
     seats_.clear();
-    seats_.resize(6);
+    seats_.resize(5);
     sim_->add_player(Faction::Sparta, "Sparta", true);
     sim_->add_player(Faction::Thebes, "Thebes", true);
     sim_->add_player(Faction::Gods, "Gods", true);
     sim_->add_player(Faction::Merchants, "Merchants", true);
     sim_->add_player(Faction::Odysseus, "Odysseus", true);
-    sim_->add_player(Faction::Daedalus, "Daedalus", true);  // the maze keeper: a bot sets traps until a human sits down  // the infiltrator: no hero until a human sits down
     for (Peer& p : peers_) p = Peer{};
     live_.clear();
     previous_live_.clear();
@@ -427,24 +426,6 @@ void GameServer::publish() {
         s.pack(out);
         upsert(bc.id, kTypeObjective, buf, kNodeStateSize, bc.pos, 0, Faction::None);
     }
-    for (const Sim::Trap& t : sim_->traps()) {  // Daedalus' traps: kind 12, hidden from everyone else (Vis faction Daedalus)
-        NodeState s;
-        s.x_cm = to_cm(t.pos.x), s.y_cm = to_cm(t.pos.y);
-        const bool lure = t.kind == 4;  // a lure shows as a Thread Shard to everyone (reserved[1] = 1 tells Daedalus it is his)
-        s.owner = lure ? kObjVault : kObjTrap;
-        s.reserved[0] = lure ? 0 : t.kind;
-        s.reserved[1] = lure ? 1 : 0;
-        s.pack(out);
-        upsert(t.id, kTypeObjective, buf, kNodeStateSize, t.pos, 0, lure ? Faction::None : Faction::Daedalus);
-    }
-    for (const Sim::Echo& e : sim_->echoes()) {  // Daedalus' echoes: kind 13, his eyes only
-        NodeState s;
-        s.x_cm = to_cm(e.pos.x), s.y_cm = to_cm(e.pos.y);
-        s.owner = kObjEcho;
-        s.progress = uint8_t(std::clamp(int(e.left / std::max(0.1f, config_.sim.daedalus.echo_s) * 100.0f), 0, 100));
-        s.pack(out);
-        upsert(e.id, kTypeObjective, buf, kNodeStateSize, e.pos, 0, Faction::Daedalus);
-    }
     for (const Sim::Giant& gt : sim_->giants()) {  // the Giant: kind 10, progress = time left percent, reserved[0] = 1 when hunting
         NodeState s;
         s.x_cm = to_cm(gt.pos.x), s.y_cm = to_cm(gt.pos.y);
@@ -615,8 +596,6 @@ bool GameServer::interested(uint16_t client, const net::EntityInfo& e) const {
     const Faction mine = sim_->player(peer.player)->faction;
     const bool decoy = v.type == kTypeHero && v.faction == Faction::None;  // the Veil's ghost: shown to the Theban side only
     if (decoy && mine != Faction::Thebes) return false;
-    if (v.type == kTypeObjective && v.faction == Faction::Daedalus && mine != Faction::Daedalus) return false;  // traps are hidden
-    if (mine == Faction::Daedalus) return true;  // the keeper sees all of his maze (and the world)
     if (mine == Faction::Gods || mine == Faction::Merchants) return true;  // the gods see everything, and the merchants see the whole road
 
     if (mine == Faction::Sparta) {
@@ -682,7 +661,7 @@ void GameServer::send_events() {
             }
             // cosmetic: only what this player could see
             bool near = false;
-            if (mine == Faction::Gods || mine == Faction::Merchants || mine == Faction::Daedalus) {
+            if (mine == Faction::Gods || mine == Faction::Merchants) {
                 near = true;
             } else if (mine == Faction::Sparta) {
                 for (const auto& [id, h] : sim_->heroes())

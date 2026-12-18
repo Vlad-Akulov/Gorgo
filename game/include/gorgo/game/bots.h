@@ -49,7 +49,6 @@ private:
     void think_thebes(Sim& sim, uint8_t player);
     void think_gods(Sim& sim, uint8_t player);
     void think_merchants(Sim& sim, uint8_t player);
-    void think_daedalus(Sim& sim, uint8_t player);
     float noise();  // uniform in [-1, 1], deterministic
 
     BotStyle style_;
