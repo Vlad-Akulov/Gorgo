@@ -549,6 +549,7 @@ void Sim::tick_infiltrator(Hero& h, float dt) {
     if ((b & kBtnCry) && h.veil_cd <= 0 && !in_maze(h.pos)) veil(h);
     // Left click: the knife. It only works on beasts; one that has not noticed him (or any while he is veiled) takes a sneak hit.
     h.knife_cd = std::max(0.0f, h.knife_cd - dt);
+    h.sway_cd = std::max(0.0f, h.sway_cd - dt);
     if ((b & kBtnFire) && h.knife_cd <= 0 && !in_maze(h.pos)) {
         h.knife_cd = c.knife_cooldown_s;
         Beast* prey = nullptr;
@@ -579,7 +580,12 @@ void Sim::tick_infiltrator(Hero& h, float dt) {
             for (auto& [id, sh] : shrines_)
                 if (sh.cooldown <= 0 && distance(sh.pos, h.pos) <= config_.trade.shrine_radius) altar = &sh;
     }
-    if (!target && !mark && !till && !altar) {
+    bool sway = false;
+    if (use && !target && !mark && !till && !altar && h.sway_cd <= 0)
+        for (const auto& [id, u] : units_)
+            if (u.hp > 0 && u.turncoat <= 0 && u.kind != UnitKind::Trader && u.kind != UnitKind::Drummer && u.kind != UnitKind::Worker && u.kind != UnitKind::Guard &&
+                players_[u.owner].faction == Faction::Thebes && distance(u.pos, h.pos) <= c.sway_reach_m) { sway = true; break; }
+    if (!target && !mark && !till && !altar && !sway) {
         h.heist = 0;
         h.deed = 0;
         return;
@@ -615,7 +621,68 @@ void Sim::tick_infiltrator(Hero& h, float dt) {
         gods_share(c.worship_devotion);
         h.veil_cd = 0;  // the gods look kindly on a prayer: the Veil is ready again
         emit({Event::Type::ShrineTaken, altar->id, h.owner, altar->pos, {}, c.worship_drachma});
+    } else if (sway && h.deed >= c.sway_s) {
+        h.deed = 0;
+        h.sway_cd = c.sway_cooldown_s;
+        int held = 0, candidates = 0;
+        for (const auto& [id, u] : units_) held += u.hp > 0 && u.turncoat > 0 && u.owner == h.owner;
+        std::vector<Unit*> pool;
+        for (auto& [id, u] : units_)
+            if (u.hp > 0 && u.turncoat <= 0 && u.kind != UnitKind::Trader && u.kind != UnitKind::Drummer && u.kind != UnitKind::Worker && u.kind != UnitKind::Guard &&
+                players_[u.owner].faction == Faction::Thebes && distance(u.pos, h.pos) <= c.sway_reach_m) pool.push_back(&u), ++candidates;
+        const int turn = std::min({std::max(1, candidates * c.sway_pct / 100), c.sway_max, std::max(0, c.turncoats_max - held), candidates});
+        std::sort(pool.begin(), pool.end(), [&](const Unit* a, const Unit* b2) { return distance(a->pos, h.pos) < distance(b2->pos, h.pos); });
+        for (int i = 0; i < turn; ++i) {
+            Unit& u = *pool[size_t(i)];
+            u.home_owner = u.owner, u.owner = h.owner, u.turncoat = c.turncoat_s;
+            u.order = Unit::Order::Idle, u.path.clear(), u.target = 0, u.stun = 0;
+            emit({Event::Type::ObjectiveDone, u.id, h.owner, u.pos, {}, 0});
+        }
+        if (turn > 0) add_kleos(kleos_faction(h.owner), turn);
     }
+}
+
+// A swayed Theban soldier: it follows Odysseus and fights Thebes (units first, then buildings) until the spell fades.
+void Sim::tick_turncoat(Unit& u, float dt) {
+    const InfiltratorConfig& c = config_.infil;
+    const UnitStats& s = stats_of(u.kind);
+    u.turncoat -= dt;
+    if (u.turncoat <= 0) {  // back to its own side
+        u.turncoat = 0, u.owner = u.home_owner, u.order = Unit::Order::Idle, u.path.clear(), u.target = 0;
+        return;
+    }
+    Unit* foe = nullptr;
+    Building* wall = nullptr;
+    Vec2 at;
+    float best = c.turncoat_aggro_m;
+    for (auto& [id, o] : units_)
+        if (o.hp > 0 && o.turncoat <= 0 && players_[o.owner].faction == Faction::Thebes && distance(o.pos, u.pos) < best) best = distance(o.pos, u.pos), foe = &o, at = o.pos;
+    if (!foe)
+        for (auto& [id, b] : buildings_)
+            if (b.hp > 0 && b.faction == Faction::Thebes && distance(b.pos, u.pos) < best) best = distance(b.pos, u.pos), wall = &b, at = b.pos;
+    const Hero* boss = hero_of(u.owner);
+    if (!foe && !wall) {
+        if (!boss || !boss->alive || distance(boss->pos, u.pos) <= c.turncoat_follow_m) return;
+        at = boss->pos;
+    }
+    if (foe || wall) {
+        const float edge = distance(u.pos, at) - (foe ? stats_of(foe->kind).radius : kStandardRadius) - s.radius;
+        if (edge <= s.reach + 0.35f) {
+            u.heading = std::atan2(at.y - u.pos.y, at.x - u.pos.x);
+            if (u.cooldown <= 0 && s.damage > 0) {
+                u.cooldown = s.period;
+                if (foe) damage_unit(*foe, s.damage, u.owner);
+                else damage_building(*wall, s.damage, u.owner);
+            }
+            return;
+        }
+    }
+    if (u.repath_in <= 0 || u.path_index >= u.path.size()) {
+        u.path = map_->find_path(u.pos, at);
+        u.path_index = 0;
+        u.repath_in = 0.4f;
+    }
+    follow_path(u, s.speed, dt);
 }
 
 void Sim::set_maze(std::shared_ptr<const GameMap> maze, std::vector<MazePortal> portals) {
@@ -927,6 +994,10 @@ void Sim::tick_unit(Unit& u, float dt) {
     u.repath_in -= dt;
     u.moving = false;
     if (u.stun > 0) return;  // a war cry rooted it
+    if (u.turncoat > 0) {
+        tick_turncoat(u, dt);
+        return;
+    }
     const bool beat = drum_near(u);  // inside a friendly drummer's aura
     const float beat_speed = beat ? 1.0f + 0.01f * float(config_.abilities.drum_speed_pct) : 1.0f;
     const int beat_damage = beat ? s.damage * (100 + config_.abilities.drum_damage_pct) / 100 : s.damage;
