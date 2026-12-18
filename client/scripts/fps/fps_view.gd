@@ -62,6 +62,7 @@ var _fov_kick := 0.0
 var _plant_pressed := false
 var _args: Dictionary = {}
 var _maze: MazeView
+var _maze_map: MazeMapHud  # Ariadne's map, once the hero holds it
 var _minotaur: MonsterActor  # the Labyrinth's Minotaur, once the server shows it
 var _maze_light: OmniLight3D  # follows the camera inside the maze, where the sun does not reach
 var _env: Environment
@@ -328,6 +329,8 @@ func _build_hud() -> void:
 	var root := Control.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_maze_map = MazeMapHud.new()
+	root.add_child(_maze_map)
 	layer.add_child(root)
 
 	_hurt_flash = ColorRect.new()
@@ -619,6 +622,8 @@ func _update_maze(mine: Array) -> void:
 	_env.fog_enabled = under or not _args.has("nofog")
 	_env.fog_density = 0.03 if under else 0.004
 	_env.fog_light_color = Color(0.05, 0.04, 0.03) if under else Color(0.7, 0.78, 0.88)
+	if _maze_map != null:
+		_maze_map.update_map(int(Net.world.get("me", {}).get("maze_map", 0)) == 1 and not _args.has("nohud"), Vector2(hx, hy), Net.world)
 	if _maze != null:
 		_maze.update_hero(hx, hy, not _args.has("nohud") and mine.size() > 2)
 

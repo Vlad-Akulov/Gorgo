@@ -208,6 +208,7 @@ CommandResult Sim::loot_shop(uint8_t player_index) {
     shop_.closed = t.shop_closed_s;
     ++shop_.loots;
     p.drachma += take;
+    p.maze_map = true;  // the Exchange keeps a chart of the Labyrinth among its stock
     add_kleos(kleos_faction(player_index), t.loot_kleos);
     emit({Event::Type::ShopLooted, shop_.id, player_index, shop_.pos, {}, take});
     return CommandResult::Ok;
