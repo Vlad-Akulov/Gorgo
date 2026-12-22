@@ -243,6 +243,11 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
     if (c.type == Command::Type::Sell) {  // {building = 0: the shop, else a Trader's unit id}
         if (p.faction != Faction::Sparta) return CommandResult::NotAllowed;
         const Hero* h = hero_of(player_index);
+        if (c.building == kPeltsToThebes || c.building == kPeltsToAthens) {  // pelts: only over the Exchange's counter
+            if (!h || !h->alive || !present) return CommandResult::OutOfReach;
+            if (shop_.closed > 0) return CommandResult::ShopClosed;
+            return sell_pelts(player_index, c.building == kPeltsToThebes ? Faction::Thebes : Faction::Athens);
+        }
         if (!h || !h->alive || in_maze(h->pos) || p.goods <= 0) return CommandResult::Invalid;
         if (c.building == 0 && !present) {  // not at the shop: a post or the dock buys too
             TradePost* tp = nullptr;

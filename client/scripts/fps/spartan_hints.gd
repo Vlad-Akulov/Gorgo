@@ -69,6 +69,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			return
 	if k.keycode == KEY_L:
 		Net.send_command({"t": "cmd", "type": "loot"})
+	if k.keycode == KEY_F4 or k.keycode == KEY_F5:  # pelts: to Athens (8) or to Thebes (2)
+		Net.send_command({"t": "cmd", "type": "sell", "pelts": Net.FACTION_ATHENS if k.keycode == KEY_F4 else Net.FACTION_THEBES})
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -275,6 +277,8 @@ func _process(dt: float) -> void:
 			prompt = "EXCHANGE  (1-9 buy)  %d%% off" % int(me.get("standing", 0))
 			if _goods > 0:
 				prompt += "\nT: sell %d goods (4 each)" % _goods
+			if int(me.get("pelts", 0)) > 0:  # whoever buys them arms their spearmen with them
+				prompt += "\n%d PELTS:  F4 sell to Athens   F5 sell to Thebes   (their spearmen grow stronger)" % int(me.get("pelts", 0))
 			var lv: Array = me.get("lv", [])
 			for it in ShopItems.SPARTAN:
 				var level := int(lv[it.id - 1]) if lv.size() >= it.id else 0

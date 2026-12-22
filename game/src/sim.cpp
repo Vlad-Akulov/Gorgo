@@ -355,14 +355,14 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         const EconomyConfig& ec = config_.economy;
         BuildingKind kind = BuildingKind::ToothField;
         if (c.building != 0) {
-            if (c.building < 2 || c.building > 6 || c.building == 3) return CommandResult::Invalid;
+            if (c.building < 2 || c.building == 3 || c.building == 7 || c.building == 8 || c.building > 9) return CommandResult::Invalid;
             kind = BuildingKind(c.building);
             if (kind != BuildingKind::ToothField && !ec.tiered) return CommandResult::Invalid;
         }
         size_t fields = 0, of_kind = 0;
         bool near_own = false;
         for (const auto& [id, b] : buildings_) {
-            if (!raises_units(b.kind) && b.kind != BuildingKind::Sawmill) continue;
+            if (!raises_units(b.kind) && b.kind != BuildingKind::Sawmill && b.kind != BuildingKind::Tannery) continue;
             if (b.owner != player_index || b.hp <= 0) continue;
             if (b.kind == BuildingKind::ToothField) ++fields;
             if (b.kind == kind) ++of_kind;
@@ -372,6 +372,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         if (!near_own) return CommandResult::Invalid;
         if (kind == BuildingKind::ToothField && fields >= kMaxFields) return CommandResult::Invalid;
         if (kind == BuildingKind::Sawmill && int(of_kind) >= ec.max_sawmills) return CommandResult::Invalid;
+        if (kind == BuildingKind::Tannery && of_kind >= 1) return CommandResult::Invalid;
         if (kind == BuildingKind::Barracks && int(of_kind) >= ec.max_barracks) return CommandResult::Invalid;
         if (kind == BuildingKind::Pit && int(of_kind) >= ec.max_pits) return CommandResult::Invalid;
         for (const auto& [id, b] : buildings_)
@@ -381,6 +382,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         if (ec.tiered) {
             if (kind == BuildingKind::ToothField) bronze = field, wood = ec.field_wood;
             else if (kind == BuildingKind::Sawmill) bronze = ec.sawmill_bronze;
+            else if (kind == BuildingKind::Tannery) bronze = config_.tannery.tannery_bronze, wood = config_.tannery.tannery_wood;
             else if (kind == BuildingKind::Barracks) {
                 if (!ec.scarce && upgrade_level(player_index, Item::ShieldwallDrill) == 0) return CommandResult::Locked;  // the blueprint
                 bronze = ec.barracks_bronze, wood = ec.barracks_wood;
@@ -452,6 +454,7 @@ void Sim::tick() {
     tick_merchants(dt);
     tick_athens(dt);
     tick_doctrine(dt);
+    tick_tannery(dt);
     tick_economy(dt);
     tick_match(dt);
 
@@ -688,6 +691,7 @@ void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
         if (players_[u.owner].faction == Faction::Thebes) intel_[0] += float(amount);  // the Thebes' scouts are watching
         if (doctrine_of(u.owner) == 1) amount = std::max(1, amount * config_.doctrine.phalanx_taken_pct / 100);  // Phalanx
     }
+    if (is_spearman(u.kind)) amount = std::max(1, amount * (100 - config_.tannery.armour_pct_per_level * armour_level(u.owner)) / 100);  // leather from the Tannery
     u.hp -= amount;
     u.hurt = 0.15f;
     emit({Event::Type::Hit, u.id, attacker_player, u.pos, {}, amount});
@@ -922,7 +926,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                     return;
                 }
             }
-            follow_path(u, s.speed * beat_speed * (u.kind == UnitKind::Guard ? 1.0f : unit_speed_mult(u.owner)) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f) * (u.chill > 0 ? 0.5f : 1.0f), dt);
+            follow_path(u, s.speed * beat_speed * (u.kind == UnitKind::Guard ? 1.0f : unit_speed_mult(u.owner) * (is_spearman(u.kind) ? 1.0f + 0.01f * float(config_.tannery.march_pct_per_level * march_level(u.owner)) : 1.0f)) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f) * (u.chill > 0 ? 0.5f : 1.0f), dt);
             // Progress is judged on net displacement over short windows: a unit shoving into a crowd moves
             // every tick and is pushed back every tick, so per-tick movement would look like progress.
             u.stall_clock += dt;
@@ -976,7 +980,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                 u.path_index = 0;
                 u.repath_in = 0.4f;
             }
-            follow_path(u, s.speed * beat_speed * unit_speed_mult(u.owner) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f) * (u.chill > 0 ? 0.5f : 1.0f), dt);
+            follow_path(u, s.speed * beat_speed * unit_speed_mult(u.owner) * (is_spearman(u.kind) ? 1.0f + 0.01f * float(config_.tannery.march_pct_per_level * march_level(u.owner)) : 1.0f) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f) * (u.chill > 0 ? 0.5f : 1.0f), dt);
             return;
         }
     }

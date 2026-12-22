@@ -23,6 +23,7 @@
 #include "gorgo/game/gods.h"
 #include "gorgo/game/merchants.h"
 #include "gorgo/game/athens.h"
+#include "gorgo/game/tannery.h"
 #include "gorgo/game/objectives.h"
 #include "gorgo/game/world_events.h"
 #include "gorgo/game/trade.h"
@@ -150,6 +151,8 @@ struct Event {
         GrainSold,        // a = farm id, b = the Athenian player, value = Bronze a caravan paid for Grain
         ArmsBought,       // a = workshop id, b = the buying player, value = Bronze paid
         Raided,           // a = trader unit id, b = its owner, value = cargo lost
+        PeltsSold,        // a = how many, b = the buying Faction, value = Drachma the Spartan was paid
+        Tanned,           // a = tannery id, b = its owner, value = gear now worked (1..max)
     };
     Type type = Type::Fire;
     uint32_t a = 0, b = 0;
@@ -207,6 +210,7 @@ struct SimConfig {
     MerchantConfig merchants;
     AthensConfig athens;
     DoctrineConfig doctrine;
+    TanneryConfig tannery;
     EconomyConfig economy;
 };
 
@@ -334,6 +338,9 @@ struct Player {
     int arms = 0;                       // Thebes: Arms bought from Athens (they stand in for wood)
     uint8_t doctrine = 0;               // Thebes: the active counter doctrine (1 Phalanx, 2 Sappers, 3 Hounds), 0 none
     float doctrine_left = 0, doctrine_cd = 0;
+    int pelts = 0;                      // the Spartan: skins he carries. A city: skins waiting for its Tannery
+    int gear = 0;                       // a city: pelts its Tannery has worked into gear for its spearmen (tannery.h)
+    float tan = 0;                      // seconds worked on the next one
     double drachma = 0;                 // Spartan money (shrines, kills), spent at the shop
     uint8_t upgrades[kItemSlots] = {};  // levels bought, indexed by Item
     uint8_t weapons_owned = 0;          // bit n set: the shop's weapon in slot n is bought
@@ -424,8 +431,13 @@ public:
     // Which buildings raise which units (tiered economy: field = Runner, Worker, Trader; Barracks = Shieldwall, Slinger;
     // Pit = Brute, Drummer; classic: every unit comes from a tooth field).
     UnitPrice price_of(UnitKind kind, bool athenian) const;
+    int armour_level(uint8_t player) const;  // tannery gear on this city's spearmen
+    int march_level(uint8_t player) const;
     bool can_make(const Building& b, UnitKind kind) const;
+    static bool is_spearman(UnitKind k) { return k == UnitKind::Shieldwall || k == UnitKind::Hoplite; }
     static bool raises_units(BuildingKind k) { return k == BuildingKind::ToothField || k == BuildingKind::Barracks || k == BuildingKind::Pit || k == BuildingKind::Workshop; }
+    void tick_tannery(float dt);
+    CommandResult sell_pelts(uint8_t player, Faction to);
     int workers_near(Vec2 at, float radius, uint32_t except = 0, Faction who = Faction::Thebes) const;  // one city's workers only
     int workers_at(const Node& mine, uint32_t except = 0) const;  // workers within a mine's radius
     // Test hook: hurts a hero as an enemy would (respawn protection and the diminishing reward apply).
@@ -435,6 +447,8 @@ public:
     bool hit_beast_for_tests(uint32_t id, int damage, uint8_t attacker) { return hit_beast(id, damage, attacker); }
     void set_cargo_for_tests(uint32_t unit_id, int cargo) { if (auto it = units_.find(unit_id); it != units_.end()) it->second.cargo = cargo; }
     void give_arms_for_tests(uint8_t player, int n) { if (player < players_.size()) players_[player].arms = n; }
+    void give_pelts_for_tests(uint8_t player, int n) { players_[player].pelts = n; }
+    void give_silver_for_tests(uint8_t player, double n) { players_[player].bronze = n; }
     void damage_unit_for_tests(uint32_t id, int amount, uint8_t attacker) { if (Unit* u = find_unit(id)) damage_unit(*u, amount, attacker); }
     void damage_building_for_tests(uint32_t id, int amount, uint8_t attacker) { if (auto it = buildings_.find(id); it != buildings_.end()) damage_building(it->second, amount, attacker); }
     uint32_t spawn_unit(uint8_t owner, UnitKind kind, Vec2 pos);  // puts one on the map (starting people, tests)

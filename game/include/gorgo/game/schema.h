@@ -45,13 +45,13 @@ inline constexpr uint8_t kObjBeacon = 6, kObjDivine = 5;  // beacon (6): progres
 inline constexpr uint8_t kTypeMonster = 7; // a roaming neutral monster (world/wander), see monsters.h
 
 enum class UnitKind : uint8_t { Runner = 1, Shieldwall = 2, Brute = 3, Worker = 4, Slinger = 5, Drummer = 6, Trader = 7, Guard = 8, Hoplite = 9 };
-enum class BuildingKind : uint8_t { Standard = 1, ToothField = 2, Tower = 3, Sawmill = 4, Barracks = 5, Pit = 6, Farm = 7, Workshop = 8 };  // Farm and Workshop are Athens': BuildingState.queued = queue length (low nibble) | stock (high nibble: grain on a Farm, arms in a Workshop)
+enum class BuildingKind : uint8_t { Standard = 1, ToothField = 2, Tower = 3, Sawmill = 4, Barracks = 5, Pit = 6, Farm = 7, Workshop = 8, Tannery = 9 };  // Farm and Workshop are Athens': BuildingState.queued = queue length (low nibble) | stock (high nibble: grain on a Farm, arms in a Workshop)
 
 inline constexpr size_t kUnitStateSize = 16;
 inline constexpr size_t kHeroStateSize = 32;
 inline constexpr size_t kBuildingStateSize = 16;
 inline constexpr size_t kNodeStateSize = 12;
-inline constexpr size_t kPlayerStateSize = 17;
+inline constexpr size_t kPlayerStateSize = 18;
 inline constexpr size_t kMatchStateSize = 16;
 inline constexpr size_t kMonsterStateSize = 16;
 inline constexpr size_t kAttackFxSize = 16;
@@ -134,6 +134,7 @@ struct PlayerState {
     uint8_t standards = 0;   // Standards currently held
     uint8_t reserved[5] = {};
     uint8_t goods = 0;       // a Spartan's carried goods (monster materials)
+    uint8_t pelts = 0;       // a Spartan: pelts carried. A city: waiting pelts (low nibble, capped 15) | tannery gear (high nibble)
     void pack(std::span<uint8_t> out) const;
     static std::optional<PlayerState> unpack(std::span<const uint8_t> in);
 };

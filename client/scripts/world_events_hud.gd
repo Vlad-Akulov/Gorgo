@@ -153,6 +153,15 @@ func _on_cue(ev: Dictionary) -> void:
 				_say("Arm bought for %d silver" % value, gold)
 			elif f == Net.FACTION_ATHENS:
 				_say("Thebes bought an Arm: +%d silver" % value, gold)
+		"pelts_sold":  # `b` is the buying city's faction
+			var city := "Athens" if int(ev.get("b", 0)) == Net.FACTION_ATHENS else "Thebes"
+			var them := f == int(ev.get("b", 0))
+			_say("The Spartan sold %d pelts to %s" % [a, "you: your Tannery can work them" if them else city], gold if them or f == Net.FACTION_SPARTA else red)
+		"tanned":
+			if mine:
+				_say("Tannery: your spearmen have %s" % ("thicker leather (less damage)" if value % 2 == 1 else "marching sandals (faster)"), gold)
+			elif f == Net.FACTION_SPARTA:
+				_say("A Tannery has armed a city's spearmen", red)
 		"raided":
 			if mine:
 				_say("Your Trader was raided!" + ("  %d cargo lost" % value if value > 0 else ""), red)

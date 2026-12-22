@@ -23,6 +23,8 @@ void apply_scarce(SimConfig& c) {
     a.base_bronze = 0.05f;
     a.agora_cost = 6, a.farm_cost = 5, a.workshop_cost = 10;
     a.farm_price = 1, a.arm_price = 4, a.argo_price = 1;
+    c.tannery.pelt_price = 3;
+    c.tannery.tannery_bronze = 4, c.tannery.tannery_wood = 3, c.tannery.athens_tannery_bronze = 6;
     TradeConfig& t = c.trade;
     t.trader_buy_bronze = 1, t.port_bronze = 2, t.post_buy_price = 1;
     t.beacons.bronze_per_s = 0.1f;

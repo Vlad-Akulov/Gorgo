@@ -252,6 +252,9 @@ func _process(dt: float) -> void:
 			bronze_label.text += "     Grain  %d     Arms  %d" % [int(me.get("grain", 0)), int(me.get("arms", 0))]
 		elif view.is_tiered():
 			bronze_label.text += "     Wood  %d" % int(me.get("wood", 0)) + ("     Arms  %d" % int(me.get("arms", 0)) if int(me.get("arms", 0)) > 0 else "")
+	if view.gods_panel == null and (int(me.get("pelts", 0)) > 0 or int(me.get("gear", 0)) > 0):
+		var gear := int(me.get("gear", 0))
+		bronze_label.text += "     Pelts  %d     Spear gear: armour %d, march %d" % [int(me.get("pelts", 0)), (gear + 1) / 2, gear / 2]
 	_update_shop(me, bronze)
 	if view.gods_panel == null and not view.athens:
 		var active := int(me.get("doctrine", 0))

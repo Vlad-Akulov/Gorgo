@@ -1,4 +1,5 @@
 // The scarce economy (docs/features/scarce-economy.md): a slow start that bots can still climb out of.
+#include <cmath>
 #include <cstdio>
 #include <memory>
 
@@ -70,4 +71,44 @@ TEST(bots_climb_from_a_scarce_start_to_an_army) {
     CHECK(spears > 0);
     CHECK(sim.kleos(Faction::Athens) > 0);
     CHECK(doctrine_ticks > 0);
+}
+
+TEST(pelts_sold_to_a_city_become_gear_for_its_spearmen) {
+    Sim sim(arena(), scarce());
+    const uint8_t sp = sim.add_player(Faction::Sparta, "s", false), th = sim.add_player(Faction::Thebes, "t", false), at = sim.add_player(Faction::Athens, "a", false);
+    sim.begin_match();
+    sim.give_pelts_for_tests(sp, 3);
+    Command sell;
+    sell.type = Command::Type::Sell;
+    sell.building = kPeltsToAthens;
+    CHECK(sim.command(sp, sell) == CommandResult::OutOfReach);  // only over the Exchange's counter
+    CHECK(sim.command(th, sell) != CommandResult::Ok);          // and only the Spartan's
+    sim.teleport_hero(sim.player(sp)->hero, sim.shop().pos);
+    const double athens_before = sim.player(at)->bronze;
+    CHECK(sim.command(sp, sell) == CommandResult::Ok);
+    CHECK(sim.player(sp)->pelts < 3);
+    CHECK(sim.player(at)->bronze < athens_before);
+    const int waiting = sim.player(at)->pelts;
+    CHECK(waiting >= 1);
+    // Without a Tannery they only pile up.
+    for (int i = 0; i < 60 * 30; ++i) sim.tick();
+    CHECK(sim.player(at)->gear == 0);
+    CHECK(sim.armour_level(at) == 0);
+    sim.give_silver_for_tests(at, 20);
+    Command build;
+    build.type = Command::Type::Build;
+    build.building = uint32_t(BuildingKind::Tannery);
+    bool built = false;
+    for (const auto& [id, b] : sim.buildings()) {
+        if (b.owner != at || built) continue;
+        for (int k = 0; k < 8 && !built; ++k) {
+            build.target = b.pos + Vec2{9.0f * std::cos(float(k)), 9.0f * std::sin(float(k))};
+            built = sim.command(at, build) == CommandResult::Ok;
+        }
+    }
+    CHECK(built);
+    for (int i = 0; i < 60 * 40; ++i) sim.tick();
+    CHECK(sim.player(at)->gear >= 1);
+    CHECK(sim.armour_level(at) == 1);
+    CHECK(sim.armour_level(th) == 0);
 }

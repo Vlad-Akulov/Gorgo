@@ -190,6 +190,7 @@ bool Sim::hit_beast(uint32_t id, int damage, uint8_t attacker) {
         if (attacker < players_.size() && players_[attacker].faction == Faction::Sparta) players_[attacker].maze_map = true;
         if (attacker < players_.size() && players_[attacker].faction == Faction::Sparta)
             players_[attacker].goods = std::min(config_.trade.goods_cap, players_[attacker].goods + config_.trade.goods_per_beast);
+        if (attacker < players_.size() && players_[attacker].faction == Faction::Sparta) players_[attacker].pelts = std::min(15, players_[attacker].pelts + config_.tannery.pelts_per_beast);
         emit({Event::Type::ObjectiveDone, id, attacker, b.pos, {}, drachma});
     }
     return true;
@@ -208,6 +209,7 @@ bool Sim::hit_boss(int damage, uint8_t attacker) {
     pay_spartan(attacker, c.minotaur_drachma, c.minotaur_kleos);  // (shares with the Gods, like every deed)
     if (attacker < players_.size() && players_[attacker].faction == Faction::Sparta)
         players_[attacker].goods = std::min(config_.trade.goods_cap, players_[attacker].goods + c.minotaur_goods);
+    if (attacker < players_.size() && players_[attacker].faction == Faction::Sparta) players_[attacker].pelts = std::min(15, players_[attacker].pelts + config_.tannery.pelts_minotaur);
     emit({Event::Type::ObjectiveDone, kMinotaurEventId, attacker, boss_.pos, {}, c.minotaur_drachma});
     return true;
 }
