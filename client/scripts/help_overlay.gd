@@ -167,8 +167,10 @@ const ARGO := {
 	],
 }
 
+const TEXT_W := 1060  # wide, so the longer seats' pages stay short enough for a 720 window
 var faction := 1
 var _panel: PanelContainer
+var _center: CenterContainer
 
 static func make(f: int) -> HelpOverlay:
 	var h := HelpOverlay.new()
@@ -186,8 +188,8 @@ func _ready() -> void:
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
 
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var center := CenterContainer.new()  # sized by _fit, not anchored: it is scaled down to fit small windows
+	_center = center
 	add_child(center)
 
 	_panel = PanelContainer.new()
@@ -197,14 +199,14 @@ func _ready() -> void:
 	center.add_child(_panel)
 
 	var col := VBoxContainer.new()
-	col.custom_minimum_size = Vector2(760, 0)
+	col.custom_minimum_size = Vector2(TEXT_W, 0)
 	col.add_theme_constant_override("separation", 5)
 	_panel.add_child(col)
 
 	col.add_child(_label(data.title, 30, UiKit.accent_text()))
 	var goal := _label(data.goal, 16, Color(0.92, 0.92, 0.95))
 	goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	goal.custom_minimum_size = Vector2(760, 0)
+	goal.custom_minimum_size = Vector2(TEXT_W, 0)
 	col.add_child(goal)
 
 	col.add_child(_label("Controls", 20, UiKit.accent_text()))
@@ -215,13 +217,16 @@ func _ready() -> void:
 	col.add_child(grid)
 	for row in data.controls:
 		grid.add_child(_label(row[0], 14, Color(1, 0.9, 0.55)))
-		grid.add_child(_label(row[1], 14, Color(0.88, 0.88, 0.92)))
+		var what := _label(row[1], 14, Color(0.88, 0.88, 0.92))
+		what.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		what.custom_minimum_size = Vector2(TEXT_W - 260, 0)
+		grid.add_child(what)
 
 	col.add_child(_label("Tips", 20, UiKit.accent_text()))
 	for t in data.tips:
 		var l := _label("- " + t, 14, Color(0.85, 0.88, 0.92))
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.custom_minimum_size = Vector2(760, 0)
+		l.custom_minimum_size = Vector2(TEXT_W, 0)
 		col.add_child(l)
 
 	var btns := HBoxContainer.new()
@@ -238,6 +243,18 @@ func _ready() -> void:
 	quit.custom_minimum_size = Vector2(200, 44)
 	quit.pressed.connect(_quit)
 	btns.add_child(quit)
+	_panel.minimum_size_changed.connect(_fit)
+	get_viewport().size_changed.connect(_fit)
+	_fit()
+
+## The whole page on screen, Resume button included: full size where it fits, scaled down where it does not.
+func _fit() -> void:
+	var win := get_viewport().get_visible_rect().size
+	var need := _panel.get_combined_minimum_size() + Vector2(16, 16)
+	var f := minf(1.0, minf(win.x / need.x, win.y / need.y))
+	_center.scale = Vector2(f, f)
+	_center.position = Vector2.ZERO
+	_center.size = win / f
 
 func is_open() -> bool:
 	return visible
