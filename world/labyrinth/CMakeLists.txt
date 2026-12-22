@@ -10,7 +10,7 @@ if(GORGO_LABYRINTH_SANITIZE AND NOT MSVC)
   add_link_options(-fsanitize=address,undefined)
 endif()
 
-add_library(gorgo_labyrinth STATIC labyrinth.cpp fair_labyrinth.cpp nav.cpp)
+add_library(gorgo_labyrinth STATIC labyrinth.cpp fair_labyrinth.cpp nav.cpp rooms.cpp)
 target_include_directories(gorgo_labyrinth PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/../../net/include)
 if(NOT MSVC)
   target_compile_options(gorgo_labyrinth PRIVATE -Wall -Wextra -Wpedantic)

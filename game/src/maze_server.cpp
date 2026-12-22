@@ -25,7 +25,7 @@ void GameServer::maze_reset() {
         return;
     }
     maze_entity_ = sim_->reserve_ids(1);
-    maze_vault_first_ = sim_->reserve_ids(uint32_t(maze_->vaults().size() + 1));  // one row per vault, then the heart
+    maze_vault_first_ = sim_->reserve_ids(uint32_t(maze_->vaults().size() + 3));  // one row per vault, then heart, exit, hallways
     const std::vector<Vec2> inside = maze_->entrance_positions();
     std::vector<Vec2> surface = config_.maze_gates;
     if (surface.empty()) surface = default_maze_gates(*map_, inside.size());  // (guess: placement belongs to the map later)
@@ -49,6 +49,7 @@ void GameServer::maze_tick() {
     std::vector<Vec2> goals;  // what a Guide whisper points at: unopened vaults, and the heart until someone reaches it
     for (const auto& v : maze_->vaults())
         if (!v.taken) goals.push_back(v.pos);
+    if (!maze_->exit_resting()) goals.push_back(maze_->exit_pos());
     if (!maze_->heart_claimed()) goals.push_back(maze_->heart_pos());
     sim_->set_maze_goals(std::move(goals));
     if (!maze_boss_alive_) return;
@@ -56,6 +57,13 @@ void GameServer::maze_tick() {
     for (const auto& [id, h] : sim_->heroes())
         if (h.alive && h.shield <= 0 && in_maze(h.pos)) bodies.push_back({id, h.pos, h.javelin_cd > kJavelinPeriod * 0.5f || h.dash_left > 0});
     const MazeHost::Outcome out = maze_->step(bodies);
+    if (out.shifted) sim_->set_maze_map(maze_->map());
+    for (uint32_t id : out.escaped) {
+        const auto it = sim_->heroes().find(id);
+        if (it == sim_->heroes().end() || sim_->portals().empty()) continue;
+        sim_->pay_maze_loot(maze_vault_first_ + uint32_t(maze_->vaults().size() + 1), it->second.owner, config_.maze_exit_drachma, config_.maze_exit_kleos, config_.maze_exit_goods);
+        sim_->teleport_hero(id, sim_->portals()[sim_->tick_count() % sim_->portals().size()].surface);  // out by some door
+    }
     for (const auto& [id, v] : out.looted) {
         if (const auto it = sim_->heroes().find(id); it != sim_->heroes().end())
             sim_->pay_maze_loot(maze_vault_first_ + uint32_t(v), it->second.owner, config_.maze_vault_drachma, config_.maze_vault_kleos, config_.maze_vault_goods);
@@ -84,6 +92,18 @@ void GameServer::maze_publish() {
         s.pack(std::span<uint8_t>(vbuf, net::kMaxEntityStateSize));
         upsert(maze_vault_first_ + uint32_t(i), kTypeObjective, vbuf, kNodeStateSize, p, 0, Faction::None);
     }
+    const auto row = [&](size_t i, Vec2 at, NodeState& s) {
+        s.pack(std::span<uint8_t>(vbuf, net::kMaxEntityStateSize));
+        upsert(maze_vault_first_ + uint32_t(maze_->vaults().size() + i), kTypeObjective, vbuf, kNodeStateSize, at, 0, Faction::None);
+    };
+    NodeState exit;
+    exit.x_cm = to_cm(maze_->exit_pos().x), exit.y_cm = to_cm(maze_->exit_pos().y);
+    exit.owner = kObjExit, exit.reserved[0] = maze_->exit_resting();
+    row(1, maze_->exit_pos(), exit);
+    NodeState halls;
+    halls.owner = kObjShift;
+    links_to_row(maze_->links(), halls);
+    row(2, maze_->heart_pos(), halls);
     if (!maze_boss_alive_) return;  // (a dead Minotaur vanishes from the clients' world)
     uint8_t buf[net::kMaxEntityStateSize];
     const MonsterState s = maze_->monster_state();

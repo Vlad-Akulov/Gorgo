@@ -12,6 +12,7 @@ const PX := 252.0
 
 var _size := 0
 var _walls := PackedByteArray()
+var _hex := ""
 var _me := Vector2.ZERO
 var _goals: Array = []  # [Vector2 local metres, Color]
 var _beast := Vector2(-1, -1)
@@ -33,9 +34,11 @@ func update_map(has_map: bool, hero: Vector2, w: Dictionary) -> void:
 	if not has_map or not MazeView.inside(hero.x) or m.is_empty():
 		visible = false
 		return
-	if _size == 0:
+	if str(m.get("walls", "")) != _hex:  # the hallways moved
+		_hex = str(m.get("walls", ""))
 		_size = int(m.get("size", 41))
-		_walls = str(m.get("walls", "")).hex_decode()
+		_walls = _hex.hex_decode()
+		_exits.clear()
 		for p in m.get("portals", []):
 			_exits.append(Vector2(float(p[2]) - MazeView.SHIFT, float(p[3])))
 	if _walls.size() != _size * _size:
@@ -46,8 +49,9 @@ func update_map(has_map: bool, hero: Vector2, w: Dictionary) -> void:
 	_goals.clear()
 	for o in w.get("objectives", []):
 		var kind := int(o[1])
-		if (kind == 7 or kind == 8) and int(o[5]) == 0:
-			_goals.append([Vector2(float(o[2]) - MazeView.SHIFT, float(o[3])), Color(1, 0.85, 0.3) if kind == 7 else Color(1, 0.3, 0.25)])
+		if (kind == 7 or kind == 8 or kind == 15) and int(o[5]) == 0:
+			var colour: Color = {7: Color(1, 0.85, 0.3), 8: Color(1, 0.3, 0.25), 15: Color(0.3, 1.0, 0.75)}[kind]
+			_goals.append([Vector2(float(o[2]) - MazeView.SHIFT, float(o[3])), colour])
 	_beast = Vector2(-1, -1)
 	for mo in w.get("monsters", []):
 		if int(mo[6]) == 3:
@@ -64,16 +68,18 @@ func _draw() -> void:
 	var wc := Color(0.85, 0.7, 0.45)
 	for j in _size:
 		for i in _size:
-			var b := int(_walls[j * _size + i])
+			var b := int(_walls[j * _size + i]) & 15
 			var p := o + Vector2(i, j) * CELL * k
 			var c := CELL * k
+			if b == 0:
+				continue  # solid rock
 			if (b & N) == 0:
 				draw_line(p, p + Vector2(c, 0), wc, 1.0)
 			if (b & W) == 0:
 				draw_line(p, p + Vector2(0, c), wc, 1.0)
-			if j == _size - 1 and (b & S) == 0:
+			if (b & S) == 0:
 				draw_line(p + Vector2(0, c), p + Vector2(c, c), wc, 1.0)
-			if i == _size - 1 and (b & E) == 0:
+			if (b & E) == 0:
 				draw_line(p + Vector2(c, 0), p + Vector2(c, c), wc, 1.0)
 	for e in _exits:
 		draw_circle(o + e * k, 3.0, Color(0.5, 0.9, 1.0))
@@ -82,4 +88,4 @@ func _draw() -> void:
 	if _beast.x >= 0.0:
 		draw_circle(o + _beast * k, 4.0, Color(1.0, 0.15, 0.1))
 	draw_circle(o + _me * k, 4.0, Color(0.3, 1.0, 0.4))
-	draw_string(ThemeDB.fallback_font, o + Vector2(2, size.y - 8), "Ariadne's map   gold: shard   red: heart   blue: gates", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.9, 0.85, 0.7))
+	draw_string(ThemeDB.fallback_font, o + Vector2(2, size.y - 8), "Ariadne's map   gold: shard   red: heart   green: way out", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.9, 0.85, 0.7))

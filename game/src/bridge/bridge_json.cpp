@@ -201,6 +201,7 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
     s += "],\"objectives\":[";
     first = true;
     for (const auto& n : w.objectives) {
+        if (n.s.owner == kObjShift) continue;  // bits, not a place: it reaches Godot as a new "maze" message
         if (!first) s += ',';
         first = false;
         put(s, "[%u,%u,%s,%s,%u,%u,%u]", n.id, unsigned(n.s.owner), metres(n.s.x_cm).c_str(), metres(n.s.y_cm).c_str(), unsigned(n.s.progress), unsigned(n.s.reserved[0]), unsigned(n.s.reserved[1]));
@@ -243,9 +244,9 @@ std::string welcome_json(const Welcome& w) {
     return s;
 }
 
-std::string maze_json(const Welcome& w, const GameMap& surface) {
+std::string maze_json(const Welcome& w, const GameMap& surface, const labyrinth::rooms::Links* links) {
     if (!w.maze) return {};
-    const auto layout = labyrinth::fair::generate(w.seed, w.maze_season);
+    const auto layout = maze_layout(w.seed, w.maze_season, links ? *links : labyrinth::rooms::initial(w.seed, w.maze_season));
     const auto entrances = maze_entrances(layout);
     const auto gates = default_maze_gates(surface, entrances.size());
     std::string s = "{\"t\":\"maze\",\"size\":" + std::to_string(labyrinth::fair::kSize) + ",\"walls\":\"";

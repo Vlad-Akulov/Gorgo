@@ -122,6 +122,8 @@ public:
     // A failed attempt (a catch counts automatically; the server also calls this
     // when a party is wiped out elsewhere or gives up). Makes it stronger, up to kMaxLevel.
     void fail_attempt();
+    // The hallways moved under it (same graph object, new walls): forget the goal and patrol what is reachable now.
+    void relayout();
     unsigned level() const { return s_.attempts < kMaxLevel ? s_.attempts : kMaxLevel; }
 
     const MinotaurState& state() const { return s_; }

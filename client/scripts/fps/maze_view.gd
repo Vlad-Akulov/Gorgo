@@ -5,6 +5,8 @@ extends Node3D
 ## the two gates, a shaft piece where a shaft is open. Everything of one piece is one MultiMesh, so ~3,500 pieces are a
 ## handful of draw calls. It is a port of tools/labyrinth/place.py (same rules, fed the passage bits the bridge sends in
 ## its "maze" message, bridge_json.cpp maze_json), plus the surface gates and the "F: enter / leave" prompt.
+## The Labyrinth is rooms joined by hallways (world/labyrinth/rooms.h). The hallways move while the hero is elsewhere, and
+## each time the bridge sends a new "maze" message the walls are rebuilt. Cells with no passage at all are solid rock.
 ## Frames: the kit's local frame is x east, z south, origin at the NW corner of the grid; the sim's tile map is that
 ## frame shifted by 0.5 m (so 1 m tiles line up with the 1 m posts), and the whole layer sits at x >= SHIFT
 ## (kMazeWorldX in game/include/gorgo/game/sim.h), which is how the server tells layers apart.
@@ -17,6 +19,7 @@ const N := 1
 const E := 2
 const S := 4
 const W := 8
+const OPEN_POST := 16  # the post at this cell's south-east corner is gone (rooms.h kOpenPost)
 const KIT := {"labyrinth_kit_end": W, "labyrinth_kit_wall": E | W, "labyrinth_kit_corner": N | E,
 	"labyrinth_kit_tjunction": N | E | W, "labyrinth_kit_cross": N | E | S | W}
 
@@ -24,6 +27,9 @@ var portals: Array = []  # [sx, sy, ix, iy] in world metres
 var placements: Dictionary = {}  # piece name -> Array[Transform3D] (kit frame), kept for tests
 var _prompt: Label
 var _built := false
+var _walls_hex := ""
+var _kit: Node3D  # everything that changes when the hallways move
+var _exit: Node3D
 
 
 func _ready() -> void:
@@ -41,16 +47,21 @@ func _ready() -> void:
 	_prompt.visible = false
 
 
-## Builds the scene from a "maze" message. Safe to call again with the same maze (the bridge repeats it): it does nothing.
+## Builds the scene from a "maze" message, again when its walls differ (the bridge repeats the same one: that does nothing).
 func build(m: Dictionary) -> void:
-	if _built:
-		return
 	var size := int(m.get("size", 41))
 	var hex := str(m.get("walls", ""))
+	if hex == _walls_hex:
+		return
 	if hex.length() != size * size * 2:
 		push_warning("maze message has %d wall bytes, wanted %d" % [hex.length() / 2, size * size])
 		return
-	_built = true
+	_walls_hex = hex
+	if _kit != null:
+		_kit.free()
+	_kit = Node3D.new()
+	_kit.name = "Kit"
+	add_child(_kit)
 	portals = m.get("portals", [])
 	placements = place(hex.hex_decode(), size, m.get("chamber", [20, 20, 2]), m.get("entrances", []))
 	var origin := Transform3D(Basis(), Vector3(SHIFT + TILE_OFFSET, 0, TILE_OFFSET))
@@ -71,11 +82,14 @@ func build(m: Dictionary) -> void:
 			var inst := MultiMeshInstance3D.new()
 			inst.name = piece
 			inst.multimesh = mm
-			add_child(inst)
+			_kit.add_child(inst)
 	if missing:
 		push_warning("maze: some labyrinth_kit models are missing; run tools/assets/gen_assets.py. Drawing plain blocks instead.")
 		_build_blocks(hex.hex_decode(), size)
 	_add_ceiling(size)
+	if _built:
+		return
+	_built = true
 	for p in portals:
 		_add_gate(Vector3(float(p[0]), 0, float(p[1])))
 		_add_mark(Vector3(float(p[2]), 0.03, float(p[3])))
@@ -102,10 +116,12 @@ static func place(walls: PackedByteArray, size: int, chamber: Array, entrances: 
 		else:
 			shafts[c] = true
 	var corners := [Vector2i(0, 0), Vector2i(size - 1, 0), Vector2i(size - 1, size - 1), Vector2i(0, size - 1)]
+	var floor_at := func(cx: int, cy: int) -> bool:  # part of a room or hallway, not solid rock
+		return cx >= 0 and cy >= 0 and cx < size and cy < size and (int(walls[cy * size + cx]) & 15) != 0
 	# floors
 	for cy in size:
 		for cx in size:
-			if cx >= x0 and cx <= x1 and cy >= x0 and cy <= x1:
+			if (cx >= x0 and cx <= x1 and cy >= x0 and cy <= x1) or not floor_at.call(cx, cy):
 				continue
 			add.call("labyrinth_kit_shaft" if shafts.has(Vector2i(cx, cy)) else "labyrinth_kit_floor", 0.0, CELL * cx + 2.0, CELL * cy + 2.0)
 	add.call("labyrinth_kit_chamber_floor", 0.0, CELL * cc + 2.0, CELL * cc + 2.0)
@@ -115,10 +131,14 @@ static func place(walls: PackedByteArray, size: int, chamber: Array, entrances: 
 		var j := 0 if g.y == 0 else size
 		door_edges[Vector2i(j, g.x)] = true
 		add.call("labyrinth_kit_door", 0.0, CELL * g.x + 2.0, CELL * j)
-	# wall posts on the lattice: wall segments are every closed edge and the outer ring
+	# wall posts on the lattice: wall segments are every closed edge of a floor cell (the rock behind needs no faces)
 	var hw := func(j: int, i: int) -> bool:  # wall between lattice (i,j) and (i+1,j)
+		if not (floor_at.call(i, j - 1) or floor_at.call(i, j)):
+			return false
 		return j == 0 or j == size or (int(walls[j * size + i]) & N) == 0
 	var vw := func(i: int, j: int) -> bool:  # wall between lattice (i,j) and (i,j+1)
+		if not (floor_at.call(i - 1, j) or floor_at.call(i, j)):
+			return false
 		return i == 0 or i == size or (int(walls[j * size + i]) & W) == 0
 	for j in size + 1:
 		for i in size + 1:
@@ -134,9 +154,9 @@ static func place(walls: PackedByteArray, size: int, chamber: Array, entrances: 
 			if m != 0:
 				var pick := _pick(m)
 				add.call(pick[0], pick[1], CELL * i, CELL * j)
-	# pillars in the chamber
-	for ij in [Vector2i(x0 + 1, x0 + 1), Vector2i(x1, x0 + 1), Vector2i(x0 + 1, x1), Vector2i(x1, x1)]:
-		add.call("labyrinth_kit_pillar", 0.0, CELL * ij.x, CELL * ij.y)
+			elif i > 0 and j > 0 and i < size and j < size and floor_at.call(i - 1, j - 1) and floor_at.call(i, j) \
+					and (int(walls[(j - 1) * size + i - 1]) & OPEN_POST) == 0:
+				add.call("labyrinth_kit_pillar", 0.0, CELL * i, CELL * j)  # a free post: it stops you, so it is drawn
 	# torches: dead ends, about one corridor cell in ten, and the chamber corners
 	var dx := [0, 1, 0, -1]
 	var dy := [-1, 0, 1, 0]
@@ -147,9 +167,11 @@ static func place(walls: PackedByteArray, size: int, chamber: Array, entrances: 
 			var cell := Vector2i(cx, cy)
 			if gates.has(cell) or shafts.has(cell) or cell in corners:
 				continue
-			var mk := int(walls[cy * size + cx])
+			var mk := int(walls[cy * size + cx]) & 15
 			var deg := (mk & 1) + ((mk >> 1) & 1) + ((mk >> 2) & 1) + ((mk >> 3) & 1)
-			if not (deg == 1 or (deg == 2 and _hash32(cx, cy) % 10 == 0)):
+			# every room is lit from two opposite corners (rooms stand 6 cells apart from cell 2)
+			var room_corner: bool = deg == 2 and ((cx % 6 == 1 and cy % 6 == 1) or (cx % 6 == 3 and cy % 6 == 3))
+			if not (deg == 1 or room_corner or (deg == 2 and _hash32(cx, cy) % 10 == 0)):
 				continue
 			var d := 0
 			if deg == 2:
@@ -219,7 +241,7 @@ func _build_blocks(walls: PackedByteArray, size: int) -> void:
 	inst.name = "Blocks"
 	inst.multimesh = mm
 	inst.material_override = mat
-	add_child(inst)
+	_kit.add_child(inst)
 	var floor_mesh := PlaneMesh.new()
 	floor_mesh.size = Vector2(tiles, tiles)
 	var fl := MeshInstance3D.new()
@@ -228,7 +250,7 @@ func _build_blocks(walls: PackedByteArray, size: int) -> void:
 	var fm := StandardMaterial3D.new()
 	fm.albedo_color = Color(0.3, 0.27, 0.23)
 	fl.material_override = fm
-	add_child(fl)
+	_kit.add_child(fl)
 
 
 ## The sim's tile map (1 m tiles; game/src/maze_host.cpp build_maze_map): cell floors are 3 x 3 tiles, an open passage the
@@ -239,9 +261,9 @@ static func _tile_floor(walls: PackedByteArray, size: int, tx: int, ty: int) -> 
 	var cx := tx / 4
 	var cy := ty / 4
 	if mx != 0 and my != 0:
-		return cx < size and cy < size
+		return cx < size and cy < size and (int(walls[cy * size + cx]) & 15) != 0
 	if mx == 0 and my == 0:
-		return false
+		return cx >= 1 and cy >= 1 and cx <= size and cy <= size and (int(walls[(cy - 1) * size + cx - 1]) & OPEN_POST) != 0
 	if mx == 0:  # on a vertical lattice line: open if the cell to the west has an E passage
 		return cx >= 1 and cx < size and cy < size and (int(walls[cy * size + cx - 1]) & E) != 0
 	return cy >= 1 and cy < size and cx < size and (int(walls[(cy - 1) * size + cx]) & S) != 0
@@ -259,7 +281,7 @@ func _add_ceiling(size: int) -> void:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = Color(0.16, 0.14, 0.12)
 	ceil_inst.material_override = m
-	add_child(ceil_inst)
+	_kit.add_child(ceil_inst)
 
 
 ## An entrance inside the maze: a glowing disc on the floor of the entrance cell.
@@ -310,6 +332,49 @@ func _add_gate(at: Vector3) -> void:
 	light.light_energy = 1.0
 	g.add_child(light)
 	add_child(g)
+
+
+## The way out: a ring of light on the floor of its room, with the prize heaped in it. `at` in world metres.
+func set_exit(at: Vector3, open: bool) -> void:
+	if _exit == null:
+		_exit = Node3D.new()
+		var gold := StandardMaterial3D.new()
+		gold.albedo_color = Color(1.0, 0.78, 0.2)
+		gold.metallic = 0.8
+		gold.roughness = 0.35
+		gold.emission_enabled = true
+		gold.emission = Color(0.5, 0.35, 0.05)
+		var ring := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = 2.6
+		tm.outer_radius = 3.0
+		ring.mesh = tm
+		var glow := StandardMaterial3D.new()
+		glow.albedo_color = Color(0.4, 1.0, 0.6)
+		glow.emission_enabled = true
+		glow.emission = Color(0.3, 1.0, 0.55)
+		ring.material_override = glow
+		ring.scale.y = 0.6
+		ring.position.y = 0.12
+		_exit.add_child(ring)
+		for k in 7:
+			var piece := MeshInstance3D.new()
+			var box := BoxMesh.new()
+			box.size = Vector3.ONE * (0.45 if k == 0 else 0.28)
+			piece.mesh = box
+			piece.material_override = gold
+			piece.position = Vector3(cos(k * 1.05) * 0.55, box.size.y / 2.0, sin(k * 1.05) * 0.55) if k > 0 else Vector3(0, 0.22, 0)
+			piece.rotation.y = k * 0.7
+			_exit.add_child(piece)
+		var light := OmniLight3D.new()
+		light.position.y = 2.5
+		light.omni_range = 11.0
+		light.light_color = Color(0.5, 1.0, 0.65)
+		light.light_energy = 2.0
+		_exit.add_child(light)
+		add_child(_exit)
+	_exit.position = at
+	_exit.visible = open
 
 
 ## True when a world x is inside the maze layer.

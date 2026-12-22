@@ -137,7 +137,8 @@ int main(int argc, char** argv) {
     HeroInput last_input;
     bool have_input = false, was_connected = false, sent_welcome = false;
     std::shared_ptr<GameMap> surface_map;
-    std::string maze_text;  // the Labyrinth message, built once per match
+    std::string maze_text;  // the Labyrinth message, rebuilt when its hallways move
+    labyrinth::rooms::Links maze_text_links;
     double last_input_sent = 0, last_world = 0, last_status = -10;
     uint32_t last_tick = ~0u;
     std::optional<DenyReason> last_denied;
@@ -232,7 +233,10 @@ int main(int argc, char** argv) {
         const bool connected = client.connected() && client.welcome().has_value();
         if (client.welcome() && !sent_welcome) {
             send_text(bridge::welcome_json(*client.welcome()));
-            if (maze_text.empty() && surface_map && client.welcome()->maze) maze_text = bridge::maze_json(*client.welcome(), *surface_map);
+            if (surface_map && client.welcome()->maze && (maze_text.empty() || !(maze_text_links == client.maze_links()))) {
+                maze_text_links = client.maze_links();
+                maze_text = bridge::maze_json(*client.welcome(), *surface_map, &maze_text_links);
+            }
             if (!maze_text.empty()) send_text(maze_text);
             sent_welcome = true;
         }

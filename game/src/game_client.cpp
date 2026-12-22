@@ -136,7 +136,8 @@ void GameClient::on_reliable(const std::vector<uint8_t>& m) {
         case DownMessage::Welcome:
             if (auto w = decode_welcome(m)) {
                 welcome_ = *w;
-                set_maze(w->maze ? build_maze_map(labyrinth::fair::generate(w->seed, w->maze_season)) : nullptr);
+                maze_links_ = w->maze ? labyrinth::rooms::initial(w->seed, w->maze_season) : labyrinth::rooms::Links{};
+                set_maze(w->maze ? build_maze_map(maze_layout(w->seed, w->maze_season, maze_links_)) : nullptr);
             }
             break;
         case DownMessage::CommandReply:
@@ -188,7 +189,13 @@ void GameClient::rebuild_world() {
                 w.godfx = NodeState::unpack(v.data);
                 break;
             case kTypeObjective:
-                if (auto s = NodeState::unpack(v.data)) w.objectives.push_back({id, *s});
+                if (auto s = NodeState::unpack(v.data)) {
+                    w.objectives.push_back({id, *s});
+                    if (s->owner == kObjShift && welcome_ && welcome_->maze && !(links_from_row(*s) == maze_links_)) {
+                        maze_links_ = links_from_row(*s);  // the hallways moved: predict against the new walls
+                        set_maze(build_maze_map(maze_layout(welcome_->seed, welcome_->maze_season, maze_links_)));
+                    }
+                }
                 break;
             case kTypeShop:
                 w.shop = NodeState::unpack(v.data);

@@ -294,3 +294,42 @@ TEST(maze_vaults_pay_once_and_a_catch_no_longer_kills_outright) {
     CHECK(caught_at >= 0);
     CHECK(h.alive);
 }
+
+TEST(maze_rooms_are_joined_shift_out_of_sight_and_lead_to_a_prize) {
+    namespace rooms = gorgo::labyrinth::rooms;
+    // Every room can be walked to, whatever the seed and after many redraws; rooms are clear 11 m halls or pillared ones.
+    for (uint64_t seed = 1; seed <= 20; ++seed) {
+        rooms::Links links = rooms::initial(seed, 0);
+        for (int turn = 0; turn < 5; ++turn) {
+            auto map = build_maze_map(maze_layout(seed, 0, links));
+            CHECK(map != nullptr);
+            const Vec2 centre = maze_cell_centre(20, 20);
+            for (int room = 0; room < rooms::kRoomCount; ++room)
+                CHECK(map->path_length(maze_cell_centre(rooms::centre_cell(room % 7), rooms::centre_cell(room / 7)), centre) >= 0);
+            links = rooms::reshuffle(links, rooms::Links{}, seed * 100 + uint64_t(turn));
+        }
+    }
+    NodeState row;
+    const rooms::Links some = rooms::initial(9, 0);
+    links_to_row(some, row);
+    CHECK(links_from_row(row) == some);
+
+    // A hero walking in makes far hallways move; the ones around them stay.
+    MazeHost host(3, 0);
+    const Vec2 here = maze_to_world_pos(maze_cell_centre(rooms::centre_cell(1), rooms::centre_cell(1)));
+    const rooms::Links before = host.links();
+    const MazeHost::Outcome out = host.step({{1, here, false}});
+    CHECK(out.shifted);
+    for (int k = 0; k < rooms::kLinks; ++k) {
+        const rooms::Ends e = rooms::ends(k);
+        if (e.a == rooms::room_index(1, 1) || e.b == rooms::room_index(1, 1)) CHECK(host.links().get(k) == before.get(k));
+    }
+    // Standing still changes nothing more.
+    CHECK(!host.step({{1, here, false}}).shifted);
+    // The exit pays once, then rests somewhere else.
+    const Vec2 door = host.exit_pos();
+    CHECK(host.step({{1, door, false}}).escaped.size() == 1);
+    CHECK(host.exit_resting() && host.step({{1, door, false}}).escaped.empty());
+    for (int i = 0; i < MazeHost::kExitRestTicks; ++i) host.step({});
+    CHECK(!host.exit_resting() && distance(host.exit_pos(), door) > 10.0f);
+}

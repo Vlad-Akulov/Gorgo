@@ -197,6 +197,15 @@ void Minotaur::fail_attempt() {
     eff_ = scaled(cfg_, s_.attempts);
 }
 
+void Minotaur::relayout() {
+    patrol_.clear();
+    for (int c = 0; c < kCells; ++c)
+        if (g_->depth(c) >= 0 && g_->depth(c) <= cfg_.patrol_max_depth) patrol_.push_back(static_cast<uint16_t>(c));
+    s_.goal = kNoCell;
+    s_.timer = s_.mode == Mode::kTrack ? 0 : s_.timer;
+    if (s_.mode == Mode::kTrack) s_.mode = Mode::kPatrol;
+}
+
 uint64_t Minotaur::rand() { return splitmix_next(s_.rng); }
 
 bool Minotaur::at_centre() const { return on_centre(s_.x, s_.y); }
