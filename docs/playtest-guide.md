@@ -48,6 +48,9 @@ Look for:
 
 ## Third: Athens
 
+Thebes are now across the map from you, with the port between. Did you ever send anything to guard that road? Was the walk
+long enough to matter, or only slow?
+
 Farm, Workshop, Traders: your Arms feed the Theban doctrines. Check that you understand what to do without reading
 [features/athens.md](features/athens.md) first.
 

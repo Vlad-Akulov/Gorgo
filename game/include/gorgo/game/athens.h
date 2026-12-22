@@ -22,6 +22,7 @@ struct AthensConfig {
     int arms_cap = 10;
     int hoplite_bronze = 70;           // plus one Arm
     float reach = 7.0f;                // a Trader this close can load, unload and sell
+    float farm_search_m = 420.0f;      // how far a Theban Trader walks for Athenian Grain
     int farm_price = 5;                // Bronze a Thebes Trader pays per Grain at an Athenian Farm (Athens keeps it)
     int arm_price = 22;                // Bronze a Theban pays per Arm at a Workshop
     int theban_arms_cap = 6;           // Arms a Theban can hold

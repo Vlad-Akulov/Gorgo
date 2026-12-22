@@ -188,10 +188,13 @@ uint8_t Sim::add_player(Faction faction, const std::string& name, bool bot) {
     if (faction == Faction::Athens) {
         player.bronze = config_.athens.start_bronze;
         player.wood = 0;
-        // No hand-made start on the maps: Athens settle beside Thebes, off to the side of the road to the Spartan.
+        // A map with a start for Athens puts the two cities apart, so that what they trade has to cross open ground. On one
+        // without, Athens settle beside Thebes, off to the side of the road to the Spartan.
         const Vec2 thebes = map_->start("thebes");
-        const Vec2 toward = normalized(map_->start("sparta") - thebes);
-        const Vec2 start = map_->nearest_walkable(thebes + Vec2{-toward.y, toward.x} * 45.0f);
+        const bool own = map_->has_start("athens");
+        const Vec2 beside = normalized(map_->start("sparta") - thebes);
+        const Vec2 start = own ? map_->start("athens") : map_->nearest_walkable(thebes + Vec2{-beside.y, beside.x} * 45.0f);
+        const Vec2 toward = normalized(map_->start("sparta") - (own ? start : thebes));
         auto raise = [&](BuildingKind kind, Vec2 at, bool tower) {
             Building b;
             b.id = new_id();

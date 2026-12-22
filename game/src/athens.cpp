@@ -208,7 +208,7 @@ void Sim::tick_athenian_trader(Unit& u) {
         return;
     }
     Building* farm = nullptr;
-    float best = t.post_search_m;
+    float best = a.farm_search_m;  // from the port back to the Farms is further than a walk between posts
     for (auto& [id, b] : buildings_) {
         if (b.kind != BuildingKind::Farm || b.owner != u.owner || b.hp <= 0 || b.stock <= 0) continue;
         const float d = distance(u.pos, b.pos);
@@ -226,7 +226,7 @@ bool Sim::theban_trader_farm(Unit& u) {
     const AthensConfig& a = config_.athens;
     Player& owner = players_[u.owner];
     Building* farm = nullptr;
-    float best = config_.trade.post_search_m;
+    float best = a.farm_search_m;  // the cities are far apart: a Theban Trader will cross the map for Grain
     for (auto& [id, b] : buildings_) {
         if (b.kind != BuildingKind::Farm || b.hp <= 0 || b.stock <= 0 || b.build_left > 0) continue;
         const float d = distance(u.pos, b.pos);

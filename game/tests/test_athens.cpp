@@ -214,3 +214,19 @@ TEST(doctrines_and_raided_traders_are_announced) {
     for (const Event& e : r.sim.take_events()) raided |= e.type == Event::Type::Raided && e.b == r.at;
     CHECK(raided);
 }
+
+TEST(the_two_cities_stand_apart_with_the_port_between_them) {
+    std::string err;
+    auto loaded = GameMap::load_file(std::string(GORGO_MAPS_DIR) + "/proto0.json", &err);
+    CHECK(loaded.has_value());
+    auto map = std::make_shared<const GameMap>(std::move(*loaded));
+    CHECK(map->prototype_problems().empty());
+    const Vec2 thebes = map->start("thebes"), athens = map->start("athens");
+    CHECK(distance(thebes, athens) > 240.0f);
+    Sim sim(map, SimConfig{});
+    const Vec2 port = sim.port().pos;
+    CHECK(std::abs(distance(port, thebes) - distance(port, athens)) < 30.0f);
+    CHECK(map->path_length(thebes, athens) > 0 && map->path_length(athens, port) > 0 && map->path_length(thebes, port) > 0);
+    for (const auto& [id, n] : sim.nodes())
+        if (n.side == Faction::Thebes) CHECK(distance(n.pos, thebes) <= 30.0f);
+}

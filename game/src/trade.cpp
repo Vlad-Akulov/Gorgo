@@ -135,7 +135,9 @@ void Sim::init_trade() {
         }
     }
     port_.id = new_id();
-    port_.pos = map_->nearest_walkable(t.has_port_spot ? t.port_spot : Vec2{0.1f * map_->world_width(), 0.42f * map_->world_height()});
+    Vec2 harbour{0.1f * map_->world_width(), 0.42f * map_->world_height()};
+    if (auto f = map_->features_of("port"); !f.empty()) harbour = map_->tile_center(f[0]->tx, f[0]->ty);
+    port_.pos = map_->nearest_walkable(t.has_port_spot ? t.port_spot : harbour);
     shop_.id = new_id();
     if (t.has_shop_spot) {
         shop_.pos = map_->nearest_walkable(t.shop_spot);
