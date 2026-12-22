@@ -269,6 +269,8 @@ static func _gate() -> Node3D:
 	tag.position = Vector3(0, 11.5, 0)
 	tag.modulate = Color(1.0, 0.6, 0.5)
 	tag.outline_size = 14
+	tag.set_meta("full", tag.text)
+	tag.add_to_group("map_tags")  # the strategy view shrinks these from high up
 	root.add_child(tag)
 	_gate_surroundings(root)
 	return root
