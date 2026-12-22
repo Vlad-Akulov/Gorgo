@@ -8,6 +8,15 @@ const DEATH_LINGER_S := 1.8
 const ATTACK_ORDER := 3  # UnitState.order: attacking
 ## Units seen to lose health in the last this-many seconds are assumed to have died (not just left view).
 const RECENT_HURT_MS := 700
+const WORK_REACH_M := 7.0  # the sim's tend and sawmill radius
+
+
+## A Worker standing at a mine, sawmill or farm is working it, though the sim gives it no order for that.
+static func at_work(node: Node3D, sites: Array) -> bool:
+	for p in sites:
+		if Vector2(node.position.x - p.x, node.position.z - p.z).length() <= WORK_REACH_M:
+			return true
+	return false
 
 
 static func make_anim(entity: String, model: Node3D) -> UnitAnim:
@@ -15,7 +24,7 @@ static func make_anim(entity: String, model: Node3D) -> UnitAnim:
 
 
 ## Call once per frame per unit. `order` is the snapshot's order, `hp` its current health.
-static func drive(e: Dictionary, dt: float, order: int, hp: int) -> void:
+static func drive(e: Dictionary, dt: float, order: int, hp: int, working := false) -> void:
 	var anim: UnitAnim = e.get("anim")
 	if anim == null or dt <= 0.0:
 		return
@@ -35,7 +44,7 @@ static func drive(e: Dictionary, dt: float, order: int, hp: int) -> void:
 	if now < int(e.get("stagger_until", 0)):
 		return
 	var s: float = e["speed"]
-	if order == ATTACK_ORDER and s < 1.5:
+	if (order == ATTACK_ORDER and s < 1.5) or (working and s < 0.6):
 		if anim.state != MonsterAnim.State.ATTACK:
 			anim.set_state(MonsterAnim.State.ATTACK, 0.0)
 			e["swing_ms"] = now

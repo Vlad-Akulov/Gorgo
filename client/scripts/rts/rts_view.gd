@@ -1337,6 +1337,10 @@ func _process(dt: float) -> void:
 	_pan(dt)
 	_apply_camera()
 	var k := 1.0 - exp(-60.0 * dt)  # Net.render_world is already interpolated
+	var work_sites: Array = []  # mines, sawmills and farms that stand: idle Workers beside them swing their tools
+	for site in ents.values():
+		if site.group == "node" or (int(site.kind) in [4, 7] and site.group == "sawmill" and not site.get("building", false)):
+			work_sites.append(site.node.position)
 	for id in ents:
 		var e = ents[id]
 		var n: Node3D = e.node
@@ -1344,7 +1348,7 @@ func _process(dt: float) -> void:
 		if e.group == "unit" or e.group == "hero":
 			n.rotation.y = lerp_angle(n.rotation.y, _yaw_for(e.heading), 1.0 - exp(-12.0 * dt))
 		if e.group == "unit":
-			UnitMotion.drive(e, dt, int(e.order), int(e.hp))
+			UnitMotion.drive(e, dt, int(e.order), int(e.hp), int(e.kind) == 4 and UnitMotion.at_work(n, work_sites))
 		e.ring.visible = selected.has(id) or (e.group == "field" and selected_field == id)
 		e.bar.visible = e.damaged or selected.has(id) or e.get("building", false) or (e.group == "node" and int(e.get("arc_prog", 0)) > 0)
 	_update_build_ghost()
