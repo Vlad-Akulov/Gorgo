@@ -230,3 +230,32 @@ TEST(the_two_cities_stand_apart_with_the_port_between_them) {
     for (const auto& [id, n] : sim.nodes())
         if (n.side == Faction::Thebes) CHECK(distance(n.pos, thebes) <= 30.0f);
 }
+
+TEST(an_athenian_trader_fetches_theban_timber_and_the_workshop_makes_two_arms) {
+    Rig r;
+    const AthensConfig& a = r.sim.config().athens;
+    Building mill;
+    mill.id = 9000, mill.kind = BuildingKind::Sawmill, mill.faction = Faction::Thebes, mill.owner = r.th, mill.hp = 500;
+    uint32_t workshop = 0;
+    for (const auto& [id, b] : r.sim.buildings())
+        if (b.owner == r.at && b.kind == BuildingKind::Workshop) workshop = id;
+    CHECK(workshop != 0);
+    mill.pos = r.sim.buildings().at(workshop).pos + Vec2{0.0f, 14.0f};
+    r.sim.add_building_for_tests(mill);
+    r.sim.give_wood_for_tests(r.th, 20);
+    r.sim.give_grain_to_workshop_for_tests(workshop, 4);
+    Command keep;
+    keep.type = Command::Type::Trade;
+    keep.building = kTimberAct + 1;
+    CHECK(r.sim.command(r.th, keep) == CommandResult::Ok);
+    CHECK(r.sim.timber_refused());
+    r.sim.spawn_unit(r.at, UnitKind::Trader, mill.pos);
+    run(r.sim, 2);
+    CHECK(r.sim.athens_timber(r.at) == 0);  // Thebes keep their wood
+    keep.building = kTimberAct;
+    CHECK(r.sim.command(r.th, keep) == CommandResult::Ok);
+    const double wood = r.sim.player(r.th)->wood;
+    run(r.sim, 30);
+    CHECK(r.sim.player(r.th)->wood < wood + double(a.timber_load));  // some left the Sawmill
+    CHECK(r.sim.buildings().at(workshop).stock >= 3);                // more Arms than the 2 the Grain alone gives
+}

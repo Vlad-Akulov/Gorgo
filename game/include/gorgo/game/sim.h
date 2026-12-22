@@ -159,6 +159,7 @@ struct Event {
                           // curse lifted; Smugglers: 0)
         ArmsPolicy,       // Athens changed its mind: a = the ArmsPolicy, b = the Athenian player, value = the price (0: refused)
         KleosGoal,        // Thebes scored for growing: a = a UnitKind, or 100 + a BuildingKind, b = the Theban player, value = halves of a Kleos
+        TimberSold,       // a = sawmill id, b = the Theban player, value = Bronze Athens paid
     };
     Type type = Type::Fire;
     uint32_t a = 0, b = 0;
@@ -270,6 +271,8 @@ struct Unit {
     float shield_broken = 0;   // shieldwall: seconds left with the shield knocked aside by a bash
     bool moving = false;
     int cargo = 0;             // goods a Trader carries
+    int timber = 0;            // Theban wood an Athenian Trader carries
+    bool timber_run = false;   // ... or is on its way to fetch
 };
 
 // A thrown weapon in flight: it has a position in the air, falls, and hits what it meets.
@@ -324,6 +327,7 @@ struct Building {
     float build_left = 0;        // tooth field: seconds until it can sow (a new one is raised, not bought finished)
     int stock = 0;               // Athens: Grain on a Farm, Arms in a Workshop
     int input = 0;               // Athens: Grain a Workshop is waiting to work
+    int timber = 0;              // Athens: Theban wood a Workshop holds; each batch it uses gives two Arms
     float prod = 0;              // Athens: seconds of work toward the next Grain / Arm
 };
 
@@ -350,6 +354,7 @@ struct Player {
     float doctrine_left = 0, doctrine_cd = 0;
     ArmsPolicy arms_policy = ArmsPolicy::Fair;  // Athens: what it asks of Thebes for an Arm
     float arms_policy_cd = 0;
+    bool sells_timber = true;           // Thebes: whether Athenian Traders may buy wood at the Sawmills
     float doctrine_tally = 0;           // what the doctrine in force has achieved (Event::Type::DoctrineResult)
     int pelts = 0;                      // the Spartan: skins he carries. A city: skins waiting for its Tannery
     int gear = 0;                       // a city: pelts its Tannery has worked into gear for its spearmen (tannery.h)
@@ -472,6 +477,9 @@ public:
     void give_goods_for_tests(uint8_t player, int n) { if (player < players_.size()) players_[player].goods = n; }
     bool hit_beast_for_tests(uint32_t id, int damage, uint8_t attacker) { return hit_beast(id, damage, attacker); }
     void set_cargo_for_tests(uint32_t unit_id, int cargo) { if (auto it = units_.find(unit_id); it != units_.end()) it->second.cargo = cargo; }
+    void add_building_for_tests(const Building& b) { buildings_[b.id] = b; }
+    void give_wood_for_tests(uint8_t player, double n) { players_[player].wood = n; }
+    void give_grain_to_workshop_for_tests(uint32_t id, int n) { buildings_.at(id).input = n; }
     void give_arms_for_tests(uint8_t player, int n) { if (player < players_.size()) players_[player].arms = n; }
     void give_pelts_for_tests(uint8_t player, int n) { players_[player].pelts = n; }
     void give_adamant_for_tests(uint8_t player, int n) { players_[player].adamant = n; }
@@ -532,6 +540,8 @@ public:
     int theban_growth_halves() const { return growth_halves_; }  // Kleos from building and raising, in halves
     int manned_mines() const;                                // Theban mines with a Theban unit at them
     ArmsPolicy arms_policy() const;  // Athens' (Fair without one)
+    bool timber_refused() const;     // Thebes keep their wood
+    int athens_timber(uint8_t player) const;  // wood waiting in that player's Workshops
     int workshop_arm_price() const { return arms_policy() == ArmsPolicy::Dear ? config_.athens.dear_arm_price : config_.athens.arm_price; }
     // The Argo's provisions: with `consume` false, only whether the Farms hold enough; with true, take it and pay Athens.
     bool argo_provisions(bool consume);
@@ -635,6 +645,7 @@ private:
     // ---- Athens (athens.h, game/src/athens.cpp)
     void tick_athens(float dt);
     void tick_athenian_trader(Unit& u);
+    bool fetch_timber(Unit& u);
     CommandResult build_athenian(uint8_t player, const Command& c);
     bool athens_present() const;
     bool theban_trader_farm(Unit& u);   // a Theban Trader buys Grain at an Athenian Farm; true if it acted

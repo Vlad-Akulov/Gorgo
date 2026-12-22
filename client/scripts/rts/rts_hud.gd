@@ -15,7 +15,6 @@ const THREATS := ["All quiet. No rival needs answering.", "The hero is cutting y
 	"The hero is raiding your mines.", "The Gods have cursed your harvest.", "The Merchants are charging you more."]
 const DOCTRINE_S := 60
 const REST_S := 25
-const ARM_PRICES := [22, 33, 44]  # game/include/gorgo/game/athens.h: fair, dear, smuggled while Athens refuses
 const SOW_ATHENS := [
 	{"kind": 4, "name": "Worker", "cost": 12, "key": "1"},
 	{"kind": 7, "name": "Trader", "cost": 25, "key": "2"},
@@ -36,6 +35,7 @@ const SOW := [
 var view
 var bronze_label: Label
 var safe_button: Button
+var timber_button: Button
 var _minimap_frame: PanelContainer
 var _refresh_in := 0.0
 var _shown := ""  # the selection and order mode the panel was last drawn for
@@ -198,7 +198,7 @@ func _ready() -> void:
 	if view.athens:
 		var prow := HBoxContainer.new()
 		col.add_child(prow)
-		for spec in [[1, "Z Fair price\n22 silver"], [2, "X Dear\n33 silver"], [3, "C Refuse\nThebes"]]:
+		for spec in [[1, "Z Fair price\n%d silver" % view.arm_price(0)], [2, "X Dear\n%d silver" % view.arm_price(1)], [3, "C Refuse\nThebes"]]:
 			var pb := Button.new()
 			pb.text = spec[1]
 			pb.custom_minimum_size = Vector2(104, 42)
@@ -240,6 +240,11 @@ func _ready() -> void:
 	safe_button.tooltip_text = "While on, your fighters and towers leave a Spartan carrying pelts or adamantium alone. Bringing them to you then pays him half again, and costs you double silver. If he harms your people it lapses for 30 s."
 	safe_button.pressed.connect(func(): view.safe_passage())
 	brow.add_child(safe_button)
+	timber_button = Button.new()
+	timber_button.custom_minimum_size = Vector2(96, 46)
+	timber_button.tooltip_text = "Athenian Traders buy wood at your Sawmills (1 silver each, never below 4 wood). Athens get twice the Arms from it. It walks across the map, where the Spartan can raid it."
+	timber_button.pressed.connect(func(): view.timber_policy())
+	brow.add_child(timber_button)
 	var go := Button.new()
 	go.text = "G Shop"
 	go.custom_minimum_size = Vector2(78, 46)
@@ -352,6 +357,8 @@ func _refresh() -> void:
 		bronze_label.text = "%s  %d" % [view.coin(), bronze] if income == null else "%s  %d  (+%.1f/s)" % [view.coin(), bronze, float(income)]
 		if view.athens:
 			bronze_label.text += "   Grain  %d   Arms  %d" % [int(me.get("grain", 0)), int(me.get("arms", 0))]
+			if int(me.get("wood", 0)) > 0:
+				bronze_label.text += "   Timber  %d" % int(me.get("wood", 0))
 		elif view.is_tiered():
 			bronze_label.text += "   Wood  %d" % int(me.get("wood", 0)) + ("   Arms  %d" % int(me.get("arms", 0)) if int(me.get("arms", 0)) > 0 else "")
 	if view.gods_panel == null and int(me.get("adamant", 0)) > 0:
@@ -372,6 +379,8 @@ func _refresh() -> void:
 	var pop: int = int(me.get("pop", 0))
 	var pop_cap: int = int(me.get("pop_cap", 0))
 	safe_button.visible = view.is_scarce()
+	timber_button.visible = not view.athens and view.is_tiered()
+	timber_button.text = "Y Timber\n%s" % ("kept" if int(view.match_state().get("timber_refused", 0)) == 1 else "selling")
 	safe_button.text = "U Safe passage\n%s" % ("broken: wait" if int(me.get("conduct_broken", 0)) == 1 else ("offered" if int(me.get("conduct", 0)) == 1 else "off"))
 	var capped: bool = pop_cap > 0 and pop >= pop_cap
 	pop_label.visible = pop_cap > 0
@@ -572,8 +581,9 @@ func _update_market(me: Dictionary) -> void:
 	for i in policy_buttons.size():
 		policy_buttons[i].self_modulate = Color(0.5, 1.9, 0.6) if i == policy else Color.WHITE
 	var arms := int(me.get("arms", 0))
-	var sale: String = "Thebes pay %d silver and 1 Kleos for each they fetch from a Workshop." % ARM_PRICES[policy] if policy < 2 else "You refuse Thebes: they must smuggle Arms in through the Exchange, and you earn nothing from it."
-	doctrine_label.text = "Market: %d Arm%s ready. %s\nEvery 2 Grain sold at the port or to Thebes is 1 Kleos." % [arms, "" if arms == 1 else "s", sale]
+	var sale: String = "Thebes pay %d silver and 1 Kleos for each they fetch from a Workshop." % view.arm_price(policy) if policy < 2 else "You refuse Thebes: they must smuggle Arms in through the Exchange, and you earn nothing from it."
+	var timber: String = "Thebes keep their timber." if int(view.match_state().get("timber_refused", 0)) == 1 else "With Theban timber a Workshop gets 2 Arms from 2 Grain (your Traders fetch it)."
+	doctrine_label.text = "Market: %d Arm%s ready. %s\n%s\nEvery 2 Grain sold at the port or to Thebes is 1 Kleos." % [arms, "" if arms == 1 else "s", sale, timber]
 
 ## The scouts' report and the counter to it: what the rival is doing, which doctrine answers it, its price, and how long
 ## the one in force (or the rest after it) has left.
@@ -592,7 +602,7 @@ func _update_doctrines(me: Dictionary) -> void:
 		_was_resting = resting
 		_resting_since = now
 	var policy := clampi(int(view.match_state().get("arms_policy", 0)), 0, 2)
-	var price: int = ARM_PRICES[policy]
+	var price: int = view.arm_price(policy)
 	var source: String = ["at Athens", "at Athens (they raised it)", "smuggled at the Exchange (Athens refuses you)"][policy]
 	var lines: PackedStringArray = ["Scouts: " + THREATS[advised]]
 	if active > 0:

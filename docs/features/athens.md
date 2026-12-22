@@ -10,8 +10,8 @@ Athens win by producing and trading. Every number is a guess in `AthensConfig` (
 
 ## Athens' say over Thebes
 
-Z / X / C: Arms at 22 silver, at 33, or not at all (20 s between changes). While Athens refuses, a Theban unit at the
-Exchange buys Arms for 44 (up to the 2 a doctrine takes), which the Merchants keep, so Thebes are never cut off. Everyone's `MatchState` carries the
+Z / X / C: Arms at 4 silver (22 in the classic economy), at 6 (33), or not at all (20 s between changes). While Athens refuses, a Theban unit at the
+Exchange buys Arms for 8 (44) (up to the 2 a doctrine takes), which the Merchants keep, so Thebes are never cut off. Everyone's `MatchState` carries the
 policy. The Athens bot charges 33 while Thebes lead it by more than 30 Kleos; it never refuses.
 
 ## Where the cities are
@@ -33,6 +33,10 @@ The Theban mines moved with the village. On a map without an `athens` start Athe
 
 ## What makes it coupled
 
+- **Theban timber.** An idle Athenian Trader walks to a Theban Sawmill and buys 3 wood (1 silver each; Thebes keep at least
+  4) when a Workshop with work has none. A Workshop with timber makes 2 Arms from 2 Grain, one wood per batch. Thebes press
+  **Y** to keep their wood (or sell again); the Theban bot keeps it while Athens lead by more than 30 Kleos. The load crosses
+  the map, and the Spartan who catches it keeps it as goods.
 - A Theban unit standing at a Workshop buys Arms (22 Bronze each, Athens keep it). One Arm replaces the wood of a Barracks or
   Pit troop, so Thebes can swap wood for Athenian Bronze. Thebes hold at most 6 Arms.
 - A Theban Trader walks to an Athenian Farm and buys Grain (5 Bronze each, Athens keep it) to sell at the port.

@@ -191,10 +191,15 @@ func _on_cue(ev: Dictionary) -> void:
 					_say("%s: +%s Kleos" % [what.substr(2), points], gold)
 				else:
 					_say("Thebes raise %s: +%s Kleos" % [what, points], UiKit.MUTED)
+		"timber_sold":
+			if mine:
+				_sale("timber", "Athens bought your timber: +%d silver", value)
+			elif f == Net.FACTION_ATHENS:
+				_sale("timber_bought", "Your Trader is carrying Theban timber home (paid %d silver)", value)
 		"arms_policy":
 			if f == Net.FACTION_THEBES:
-				_say(["Athens sells you Arms at the fair price again: 22 silver", "Athens raises the price of Arms to 33 silver: your doctrines cost more",
-					"Athens refuses you Arms! H now sends units to smuggle them at the Exchange: 44 silver"][clampi(a, 0, 2)], gold if a == 0 else red, URGENT)
+				_say(["Athens sells you Arms at the fair price again: %d silver" % value, "Athens raises the price of Arms to %d silver: your doctrines cost more" % value,
+					"Athens refuses you Arms! H now sends units to smuggle them at the Exchange, at double the fair price"][clampi(a, 0, 2)], gold if a == 0 else red, URGENT)
 			elif f == Net.FACTION_ATHENS:
 				_say(["You sell Thebes Arms at the fair price", "You raise the price of Arms to Thebes", "You refuse Thebes any Arms"][clampi(a, 0, 2)], gold)
 		"arms_bought":

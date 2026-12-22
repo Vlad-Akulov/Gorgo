@@ -43,6 +43,10 @@ void Sim::end_doctrine(Player& p, bool broken) {
 // Command::Type::Trade from a Theban player: building = the doctrine (1 Phalanx, 2 Sappers, 3 Hounds, 4 Hecatomb, 5 Smugglers).
 CommandResult Sim::doctrine_command(uint8_t player_index, const Command& c) {
     Player& p = players_[player_index];
+    if (c.building == kTimberAct || c.building == kTimberAct + 1) {  // whether Athens may buy wood at the Sawmills
+        p.sells_timber = c.building == kTimberAct;
+        return CommandResult::Ok;
+    }
     if (c.building < 1 || c.building > 5) return CommandResult::Invalid;
     if (p.doctrine_left > 0 || p.doctrine_cd > 0) return CommandResult::QueueFull;
     if (p.arms < config_.doctrine.arms_cost) return CommandResult::CannotAfford;
