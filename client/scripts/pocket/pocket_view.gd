@@ -27,6 +27,9 @@ var mode := "move"          # move | attack | overwatch
 var hover := Vector2i(-1, -1)
 var view_origin := Vector2i(8, 10)   # top-left cell of the window
 
+var _help: HelpOverlay
+var _intro: IntroBanner
+
 func _ready() -> void:
 	custom_minimum_size = Vector2(1280, 720)
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -37,6 +40,15 @@ func _ready() -> void:
 		else:
 			feed = PocketFeed.fake()
 	set_process(true)
+	# the same first-run card and Esc help as every other seat
+	_help = HelpOverlay.make(3)
+	add_child(_help)
+	if not OS.get_cmdline_user_args().has("--nointro"):
+		_intro = IntroBanner.make("You lead the Argo. Win the pocket: hold the star.", [
+			"You move in turns. Give orders while the window is open; they run at the next turn.",
+			"Keys 1, 2, 3 pick move, attack or overwatch; then click the board.",
+			"Hold the star 2 turns in a row with no real-time player within 3 cells."])
+		add_child(_intro)
 
 var _framed := false
 
@@ -137,6 +149,13 @@ func _give_order(c: Vector2i) -> void:
 func _unhandled_key_input(ev: InputEvent) -> void:
 	var k := ev as InputEventKey
 	if k == null or not k.pressed:
+		return
+	if (k.keycode == KEY_ESCAPE or k.keycode == KEY_H) and not k.echo:
+		if is_instance_valid(_intro):
+			_intro.dismiss()
+		_help.toggle()
+		return
+	if _help.is_open():
 		return
 	match k.keycode:
 		KEY_LEFT: view_origin.x = clampi(view_origin.x - 4, 0, PocketModel.GRID - VIEW)
@@ -409,4 +428,4 @@ func _draw_help(font: Font) -> void:
 		draw_rect(Rect2(Vector2(x, y), Vector2(size.x - x - 12, 28)), Color(1, 1, 1, 0.14 if on else 0.05))
 		draw_string(font, Vector2(x + 10, y + 19), labels[k], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE if on else Color(1, 1, 1, 0.55))
 		y += 34
-	draw_string(font, Vector2(x, y + 14), "Tab: next unit   click: select", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1, 1, 1, 0.5))
+	draw_string(font, Vector2(x, y + 14), "Tab: next unit   right click: clear orders   Esc: help", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1, 1, 1, 0.5))

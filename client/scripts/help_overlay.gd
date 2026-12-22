@@ -149,6 +149,24 @@ const MERCHANTS := {
 	],
 }
 
+const ARGO := {
+	"title": "ARGO: the Pocket",
+	"goal": "Your crew fights in turns inside the pocket while the world outside runs in real time. Between turns you have a short window to give orders; they all run at the next turn. Hold the star for 2 turns in a row with no real-time player within 3 cells.",
+	"controls": [
+		["1 / 2 / 3", "Order type: move / attack / overwatch"],
+		["Left click a unit, or Tab", "Select it"],
+		["Left click the board", "Give the selected unit that order"],
+		["Right click", "Clear the selected unit's orders"],
+		["Arrows", "Pan the board"],
+		["Esc", "This help (the game keeps running)"],
+	],
+	"tips": [
+		"Each unit gets 8 AP a turn: a cell of movement costs 1, an attack or overwatch costs 2.",
+		"Standing by cover makes you harder to hit.",
+		"Overwatch fires at the first enemy it sees moving, until your next turn.",
+	],
+}
+
 var faction := 1
 var _panel: PanelContainer
 
@@ -161,7 +179,7 @@ func _ready() -> void:
 	layer = 60
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
-	var data: Dictionary = {1: SPARTA, 2: THEBES, 4: GODS, 5: MERCHANTS, 6: SPECTATOR, 8: ATHENS}.get(faction, SPARTA)
+	var data: Dictionary = {1: SPARTA, 2: THEBES, 3: ARGO, 4: GODS, 5: MERCHANTS, 6: SPECTATOR, 8: ATHENS}.get(faction, SPARTA)
 
 	var dim := ColorRect.new()
 	dim.color = Color(0.03, 0.02, 0.06, 0.78)
