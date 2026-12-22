@@ -293,7 +293,18 @@ func _process(dt: float) -> void:
 				tint = Color(1.9, 1.5, 0.45)
 			doctrine_buttons[id].self_modulate = tint
 			doctrine_buttons[id].text = "%s %s\n%s" % [DOCTRINES[id - 1].key, DOCTRINES[id - 1].name, "in force" if id == active else ("advised" if id == advised else "2 arms")]
-			doctrine_buttons[id].disabled = active > 0 or int(me.get("doctrine_cd", 0)) == 1 or int(me.get("arms", 0)) < 2
+			var why := ""
+			if id == active:
+				why = "In force now."
+			elif active > 0:
+				why = "Only one doctrine at a time: %s is in force." % DOCTRINES[active - 1].name
+			elif int(me.get("doctrine_cd", 0)) == 1:
+				why = "Your scholars are resting from the last doctrine."
+			elif int(me.get("arms", 0)) < 2:
+				why = "Needs 2 Arms, you have %d: select a unit and press H to buy from Athens." % int(me.get("arms", 0))
+			doctrine_buttons[id].disabled = why != ""
+			var what: String = DOCTRINES[id - 1].what
+			doctrine_buttons[id].tooltip_text = what if why == "" else "%s\n%s" % [what, why]
 	var pop: int = int(me.get("pop", 0))
 	var pop_cap: int = int(me.get("pop_cap", 0))
 	safe_button.visible = view.is_scarce()
