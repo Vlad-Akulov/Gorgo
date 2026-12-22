@@ -243,7 +243,7 @@ func _ready() -> void:
 	brow.add_child(safe_button)
 	timber_button = Button.new()
 	timber_button.custom_minimum_size = Vector2(96, 42)
-	timber_button.tooltip_text = "Athenian Traders buy wood at your Sawmills (1 silver each, never below 4 wood). Athens get twice the Arms from it. It walks across the map, where the Spartan can raid it."
+	timber_button.tooltip_text = "Athenian Traders buy wood at your Sawmills (1 silver each, never your last 2 wood). Athens get twice the Arms from it. It walks across the map, where the Spartan can raid it."
 	timber_button.pressed.connect(func(): view.timber_policy())
 	drow.add_child(timber_button)
 	rations_button = Button.new()

@@ -22,7 +22,7 @@ void apply_scarce(SimConfig& c) {
     a.start_bronze = 4;
     a.base_bronze = 0.05f;
     a.agora_cost = 6, a.farm_cost = 5, a.workshop_cost = 10;
-    a.farm_price = 1, a.arm_price = 4, a.argo_price = 1, a.timber_price = 1;
+    a.farm_price = 1, a.arm_price = 4, a.argo_price = 1, a.timber_price = 1, a.timber_reserve = 2;
     a.dear_arm_price = 6, a.smuggled_arm_price = 8;  // small change, like everything else here
     c.tannery.pelt_price = 2;
     c.tannery.tannery_bronze = 4, c.tannery.tannery_wood = 3, c.tannery.athens_tannery_bronze = 6;
