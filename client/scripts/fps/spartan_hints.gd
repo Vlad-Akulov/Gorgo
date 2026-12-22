@@ -35,6 +35,8 @@ var _shop_panel: Label
 
 const CRY_COOLDOWN := 25.0     # seconds, game/include/gorgo/game/sim.h AbilityConfig
 const VOLLEY_COOLDOWN := 12.0
+var _sale_at := -10000  # when a sale key was last pressed (ms)
+var _sale_note := ""
 const MAX_GEAR := 4  # TanneryConfig::max_gear
 const SHOP_REACH := 8.0
 const SHRINE_RADIUS := 5.0
@@ -70,6 +72,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			return
 	if k.keycode == KEY_L:
 		Net.send_command({"t": "cmd", "type": "loot"})
+	if k.keycode >= KEY_F4 and k.keycode <= KEY_F7:
+		_sale_at = Time.get_ticks_msec()
 	if k.keycode == KEY_F6 or k.keycode == KEY_F7:  # adamantium: to Athens (8) or to Thebes (2)
 		Net.send_command({"t": "cmd", "type": "sell", "adamant": Net.FACTION_ATHENS if k.keycode == KEY_F6 else Net.FACTION_THEBES})
 	if k.keycode == KEY_F4 or k.keycode == KEY_F5:  # pelts: to Athens (8) or to Thebes (2)
@@ -88,7 +92,18 @@ func _pelt_offer(me: Dictionary, key: String, city: String, i: int) -> String:
 		gains.append("tougher" if g % 2 == 1 else "faster")
 	return "%s  %s takes up to %d: spearmen get %s  (gear now %d/%d)" % [key, city, n, ", then ".join(gains), int(gear[i]), MAX_GEAR]
 
+## A refused sale says why; without this the key just seems dead.
+func _on_command_result(r: Dictionary) -> void:
+	if Time.get_ticks_msec() - _sale_at > 1500:
+		return
+	match str(r.get("result", "ok")):
+		"cannot_afford": _sale_note = "That city has no silver to pay with yet"
+		"invalid": _sale_note = "That city cannot take them"
+		"shop_closed": _sale_note = "The shop is closed"
+		"out_of_reach": _sale_note = "Stand at the counter to sell"
+
 func _ready() -> void:
+	Net.command_result.connect(_on_command_result)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var panel := PanelContainer.new()
@@ -330,6 +345,10 @@ func _process(dt: float) -> void:
 			prompt += "   |   mines sit where Theban guards gather"
 	elif best != null:
 		prompt = "Explore for a Theban mine: guards gather around them"
+	if Time.get_ticks_msec() - _sale_at < 3000 and _sale_note != "":
+		prompt += "\n" + _sale_note
+	elif Time.get_ticks_msec() - _sale_at >= 3000:
+		_sale_note = ""
 	_prompt.text = prompt
 	_shop_panel.text = _shop_text
 	queue_redraw()
