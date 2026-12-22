@@ -1,0 +1,23 @@
+# The Labyrinth: rooms, hallways that move, and a way out
+
+The Labyrinth is no longer a tight maze of corridors. It is 49 rooms joined by hallways (`world/labyrinth/rooms.h`), in
+the same 41 x 41 cell grid as before, so the tile map, the Minotaur and Ariadne's map read it unchanged.
+
+- **Rooms** are 11 m across (the middle one is the 19 m chamber where the Heart is), big enough for a shrine or a pack of
+  monsters later. About half are pillared halls; the others are clear floor. Hallways are 3 m wide. Everything else is rock.
+- **It shifts.** Each time a hero walks into another room, the server redraws every hallway more than 28 m from every
+  hero. Every room can always be reached. The Minotaur is never walled into the rock.
+- **The way out.** One room on the outer ring holds a ring of light and a hoard. The first hero to reach it gets
+  80 silver, 20 Kleos, 3 goods and adamantium, and is put back on the surface by one of the gates. The way out opens
+  again 45 s later in a different room. The rewards are guesses (`GameServerConfig::maze_exit_*`).
+- The four Thread shard vaults sit in rooms near the corners; the gates and the Heart are as before.
+
+## How clients stay in step
+
+The layout is a pure function of the match seed and the 84 open-hallway bits. The bits travel in one objective row
+(`kObjShift`); the C++ client rebuilds its prediction map from them and the bridge sends Godot a new `maze` message.
+The exit is objective row `kObjExit`. `fair_labyrinth` still supplies which corner shafts are open.
+
+## Not done
+
+Rooms hold no shrine or monsters of their own yet, and the exit prize numbers are untested in real play.

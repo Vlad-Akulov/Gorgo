@@ -9,12 +9,14 @@
 #pragma once
 
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <set>
 #include <vector>
 
 #include "fair_labyrinth.h"
 #include "nav.h"
+#include "rooms.h"
 
 #include "gorgo/game/map.h"
 #include "gorgo/game/schema.h"
@@ -37,6 +39,11 @@ std::vector<Vec2> default_maze_gates(const GameMap& map, size_t n);
 
 // The tile map of a layout. Never null for a valid layout.
 std::shared_ptr<const GameMap> build_maze_map(const labyrinth::fair::Layout& layout);
+// The room-and-hallway layout (world/labyrinth/rooms.h) for a match with these hallways open. Server and client both.
+labyrinth::fair::Layout maze_layout(uint64_t match_seed, uint32_t season, const labyrinth::rooms::Links& links);
+// The open hallways as they travel in their objective row (schema.h kObjShift).
+void links_to_row(const labyrinth::rooms::Links& links, NodeState& row);
+labyrinth::rooms::Links links_from_row(const NodeState& row);
 // The entrance cells in a fixed order: gate N, gate S, then each open shaft (NW, NE, SE, SW).
 std::vector<MazeCell> maze_entrances(const labyrinth::fair::Layout& layout);
 
@@ -68,7 +75,15 @@ public:
         std::vector<std::pair<uint32_t, size_t>> looted;  // (hero, vault index) taken this step
         std::vector<uint32_t> caught;   // heroes the Minotaur reached this step
         std::vector<uint32_t> reached;  // heroes that stepped into the chamber for the first time
+        std::vector<uint32_t> escaped;  // heroes that found the way out (the prize): the server takes them to the surface
+        bool shifted = false;           // hallways moved: map() is a new one
     };
+    static constexpr float kExitReachM = 3.0f;
+    static constexpr float kShiftKeepM = 28.0f;  // hallways this near a hero never change
+    static constexpr int kExitRestTicks = 20 * 45;
+    const labyrinth::rooms::Links& links() const { return links_; }
+    Vec2 exit_pos() const;           // the middle of the exit's room, world frame
+    bool exit_resting() const { return exit_rest_ > 0; }
     // One Minotaur tick (20 Hz).
     Outcome step(const std::vector<Body>& heroes);
 
@@ -84,6 +99,14 @@ public:
     bool in_chamber(Vec2 world) const;
 
 private:
+    // Redraws the hallways that no hero can see.
+    void shift(const std::vector<Body>& heroes);
+    void move_exit();
+    labyrinth::rooms::Links links_;
+    std::map<uint32_t, int> in_room_;  // the room each hero was last nearest to
+    std::vector<int> vault_rooms_;
+    int exit_room_ = 0, exit_rest_ = 0;
+    uint64_t rng_ = 0;
     labyrinth::fair::Layout layout_;
     labyrinth::NavGraph graph_;
     std::shared_ptr<const GameMap> map_;

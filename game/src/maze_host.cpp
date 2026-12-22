@@ -1,6 +1,7 @@
 #include "gorgo/game/maze_host.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <string>
 
@@ -10,6 +11,7 @@ namespace {
 using labyrinth::fair::kCentre;
 using labyrinth::fair::kChamberR;
 using labyrinth::fair::kSize;
+namespace rooms = labyrinth::rooms;
 
 constexpr int kTiles = 4 * kSize + 1;  // 1 m tiles: 165 x 165
 constexpr float kNavOffsetM = 0.5f;    // map frame minus this = the Minotaur's frame (= the kit's frame)
@@ -24,6 +26,8 @@ std::shared_ptr<const GameMap> build_maze_map(const labyrinth::fair::Layout& l) 
     auto open_bit = [&](int cx, int cy, int bit) { return (l.walls[size_t(cy * kSize + cx)] >> bit) & 1; };
     for (int cy = 0; cy < kSize; ++cy)
         for (int cx = 0; cx < kSize; ++cx) {
+            if ((l.walls[size_t(cy * kSize + cx)] & 15) == 0) continue;  // solid rock
+            if (l.walls[size_t(cy * kSize + cx)] & rooms::kOpenPost) rows[size_t(4 * cy + 4)][size_t(4 * cx + 4)] = '.';
             for (int dy = 1; dy <= 3; ++dy)
                 for (int dx = 1; dx <= 3; ++dx) rows[size_t(4 * cy + dy)][size_t(4 * cx + dx)] = '.';
             if (cx + 1 < kSize && open_bit(cx, cy, 1))
@@ -41,11 +45,27 @@ std::shared_ptr<const GameMap> build_maze_map(const labyrinth::fair::Layout& l) 
         reg += (y ? ",\"" : "\"") + std::string(size_t(kTiles), 'a') + "\"";
     }
     text += "]," + reg + "],\"region_info\":{\"a\":{\"name\":\"Labyrinth\",\"kind\":\"maze\"}},";
-    text += "\"starts\":{\"sparta\":[1,1],\"thebes\":[" + std::to_string(kTiles - 2) + "," + std::to_string(kTiles - 2) + "]},\"features\":[]}";
+    text += "\"starts\":{\"sparta\":[82,81],\"thebes\":[82,83]},\"features\":[]}";  // both in the chamber
     std::string err;
     auto m = GameMap::parse_text(text, &err);
     if (!m) return nullptr;
     return std::make_shared<const GameMap>(std::move(*m));
+}
+
+labyrinth::fair::Layout maze_layout(uint64_t match_seed, uint32_t season, const rooms::Links& links) {
+    return rooms::build(match_seed, labyrinth::fair::generate(match_seed, season).shaft_open, links);
+}
+
+void links_to_row(const rooms::Links& links, NodeState& row) {
+    row.x_cm = int32_t(uint32_t(links.lo)), row.y_cm = int32_t(uint32_t(links.lo >> 32));
+    row.progress = uint8_t(links.hi), row.reserved[0] = uint8_t(links.hi >> 8), row.reserved[1] = uint8_t(links.hi >> 16);
+}
+
+rooms::Links links_from_row(const NodeState& row) {
+    rooms::Links l;
+    l.lo = uint64_t(uint32_t(row.x_cm)) | (uint64_t(uint32_t(row.y_cm)) << 32);
+    l.hi = uint32_t(row.progress) | (uint32_t(row.reserved[0]) << 8) | (uint32_t(row.reserved[1]) << 16);
+    return l;
 }
 
 std::vector<Vec2> default_maze_gates(const GameMap& map, size_t n) {
@@ -86,31 +106,78 @@ std::vector<MazeCell> maze_entrances(const labyrinth::fair::Layout& l) {
     return out;
 }
 
+namespace {
+labyrinth::MinotaurConfig minotaur_config() {
+    labyrinth::MinotaurConfig c;
+    c.patrol_max_depth = 200;  // hallways make long walks; it may go anywhere it can reach
+    return c;
+}
+Vec2 room_pos(int room) {
+    return maze_to_world_pos(maze_cell_centre(rooms::centre_cell(room % rooms::kRooms), rooms::centre_cell(room / rooms::kRooms)));
+}
+uint64_t draw(uint64_t& s) {
+    s += 0x9E3779B97F4A7C15ull;
+    uint64_t z = s;
+    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
+    z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
+    return z ^ (z >> 31);
+}
+}  // namespace
+
 MazeHost::MazeHost(uint64_t match_seed, uint32_t season)
-    : layout_(labyrinth::fair::generate(match_seed, season)), graph_(layout_), map_(build_maze_map(layout_)), match_seed_(match_seed), layout_season_(season) {
-    minotaur_ = std::make_unique<labyrinth::Minotaur>(&graph_, labyrinth::MinotaurConfig{}, match_seed ^ season);
-    // One shard vault per quarter: among that quarter's dead ends at least 18 steps from the chamber, the one the seed
-    // picks (the deepest dead end when the quarter has none that far). Never inside the chamber.
-    const std::vector<int> depth = labyrinth::fair::depths(layout_);
-    uint64_t rng = match_seed * 0x9E3779B97F4A7C15ull + season + 0x5851F42D4C957F2Dull;
+    : layout_(maze_layout(match_seed, season, rooms::initial(match_seed, season))), graph_(layout_), map_(build_maze_map(layout_)), match_seed_(match_seed), layout_season_(season) {
+    links_ = rooms::initial(match_seed, season);
+    rng_ = match_seed * 0x9E3779B97F4A7C15ull + season + 0x5851F42D4C957F2Dull;
+    minotaur_ = std::make_unique<labyrinth::Minotaur>(&graph_, minotaur_config(), match_seed ^ season);
+    // One shard vault per quarter, in one of the three rooms nearest that quarter's corner (not the corner room itself,
+    // which the shaft opens into).
     for (int q = 0; q < 4; ++q) {
-        std::vector<int> far, any;
-        for (int cy = 0; cy < kSize; ++cy)
-            for (int cx = 0; cx < kSize; ++cx) {
-                if ((cx > kCentre ? 1 : 0) + (cy > kCentre ? 2 : 0) != q || std::abs(cx - kCentre) <= kChamberR + 1 || std::abs(cy - kCentre) <= kChamberR + 1) continue;
-                const uint8_t bits = layout_.walls[size_t(cy * kSize + cx)] & 15;
-                const int d = depth[size_t(cy * kSize + cx)];
-                if (d < 0 || (bits & (bits - 1)) != 0 || bits == 0) continue;
-                any.push_back(cy * kSize + cx);
-                if (d >= 18) far.push_back(cy * kSize + cx);
-            }
-        if (any.empty()) continue;
-        rng ^= rng >> 30, rng *= 0xBF58476D1CE4E5B9ull, rng ^= rng >> 27, rng *= 0x94D049BB133111EBull, rng ^= rng >> 31;
-        int cell;
-        if (!far.empty()) cell = far[size_t(rng % far.size())];
-        else cell = *std::max_element(any.begin(), any.end(), [&](int a, int b) { return depth[size_t(a)] < depth[size_t(b)]; });
-        vaults_.push_back({maze_to_world_pos(maze_cell_centre(cell % kSize, cell / kSize)), false});
+        const int i = q & 1 ? rooms::kRooms - 1 : 0, j = q & 2 ? rooms::kRooms - 1 : 0;
+        const int di = q & 1 ? -1 : 1, dj = q & 2 ? -1 : 1;
+        const int pick[3] = {rooms::room_index(i + di, j), rooms::room_index(i, j + dj), rooms::room_index(i + di, j + dj)};
+        const int room = pick[draw(rng_) % 3];
+        vault_rooms_.push_back(room);
+        vaults_.push_back({room_pos(room), false});
     }
+    move_exit();
+}
+
+// A room on the outer ring, away from the gates, the shafts, the vaults and where it was before.
+void MazeHost::move_exit() {
+    std::vector<int> can;
+    for (int room = 0; room < rooms::kRoomCount; ++room) {
+        const int i = room % rooms::kRooms, j = room / rooms::kRooms, last = rooms::kRooms - 1;
+        const bool ring = i == 0 || j == 0 || i == last || j == last;
+        const bool door = (i == 3 && (j == 0 || j == last)) || ((i == 0 || i == last) && (j == 0 || j == last));
+        if (ring && !door && room != exit_room_ && std::find(vault_rooms_.begin(), vault_rooms_.end(), room) == vault_rooms_.end()) can.push_back(room);
+    }
+    exit_room_ = can[size_t(draw(rng_) % can.size())];
+}
+
+Vec2 MazeHost::exit_pos() const { return room_pos(exit_room_); }
+
+void MazeHost::shift(const std::vector<Body>& heroes) {
+    const Vec2 beast{kMazeWorldX + kNavOffsetM + float(minotaur_->state().x) / 100.0f, kNavOffsetM + float(minotaur_->state().y) / 100.0f};
+    // Distance from a point to the straight line between a hallway's two room centres.
+    const auto near = [](Vec2 p, Vec2 a, Vec2 b) {
+        const Vec2 on{std::clamp(p.x, std::min(a.x, b.x), std::max(a.x, b.x)), std::clamp(p.y, std::min(a.y, b.y), std::max(a.y, b.y))};
+        return distance(p, on);
+    };
+    rooms::Links frozen;
+    for (int k = 0; k < rooms::kLinks; ++k) {
+        const rooms::Ends e = rooms::ends(k);
+        const Vec2 a = room_pos(e.a), b = room_pos(e.b);
+        bool keep = links_.get(k) && near(beast, a, b) < 6.0f;  // never wall the Minotaur into the rock
+        for (const Body& h : heroes) keep = keep || near(h.pos, a, b) < kShiftKeepM;
+        frozen.set(k, keep);
+    }
+    const rooms::Links next = rooms::reshuffle(links_, frozen, draw(rng_));
+    if (next == links_) return;
+    links_ = next;
+    layout_ = rooms::build(match_seed_, layout_.shaft_open, links_);
+    graph_ = labyrinth::NavGraph(layout_);
+    map_ = build_maze_map(layout_);
+    minotaur_->relayout();
 }
 
 Vec2 MazeHost::heart_pos() const { return maze_to_world_pos(maze_cell_centre(kCentre, kCentre)); }
@@ -123,7 +190,7 @@ std::vector<Vec2> MazeHost::entrance_positions() const {
 
 void MazeHost::respawn(int deaths) {
     ++respawns_;
-    minotaur_ = std::make_unique<labyrinth::Minotaur>(&graph_, labyrinth::MinotaurConfig{}, match_seed_ ^ layout_season_ ^ (uint64_t(respawns_) << 32));
+    minotaur_ = std::make_unique<labyrinth::Minotaur>(&graph_, minotaur_config(), match_seed_ ^ layout_season_ ^ (uint64_t(respawns_) << 32));
     for (int i = 0; i < deaths && i < int(labyrinth::kMaxLevel); ++i) minotaur_->fail_attempt();
 }
 
@@ -141,7 +208,15 @@ MazeHost::Outcome MazeHost::step(const std::vector<Body>& heroes) {
     Outcome out;
     std::vector<labyrinth::Intruder> in;
     std::vector<uint32_t> ids;
+    if (exit_rest_ > 0 && --exit_rest_ == 0) move_exit();
+    bool moved = false;  // a hero walked into another room (or into the Labyrinth)
+    std::map<uint32_t, int> now_in;
     for (const Body& b : heroes) {
+        const auto room_of = [](float cell_m) { return std::clamp(int(std::lround((cell_m - 10.5f) / (4.0f * rooms::kPitch))), 0, rooms::kRooms - 1); };
+        const int room = rooms::room_index(room_of(b.pos.x - kMazeWorldX), room_of(b.pos.y));
+        const auto was = in_room_.find(b.id);
+        moved = moved || was == in_room_.end() || was->second != room;
+        now_in[b.id] = room;
         labyrinth::Intruder i;
         i.id = uint16_t(ids.size() + 1);
         i.x_cm = int32_t((b.pos.x - kMazeWorldX - kNavOffsetM) * 100.0f);
@@ -155,6 +230,21 @@ MazeHost::Outcome MazeHost::step(const std::vector<Body>& heroes) {
                 vaults_[v].taken = true;
                 out.looted.push_back({b.id, v});
             }
+    }
+    for (const Body& b : heroes)
+        if (exit_rest_ == 0 && distance(b.pos, exit_pos()) <= kExitReachM) {
+            out.escaped.push_back(b.id);
+            exit_rest_ = kExitRestTicks;
+            moved = true;
+        }
+    in_room_ = std::move(now_in);
+    if (moved) {
+        const auto before = links_;
+        std::vector<Body> staying;
+        for (const Body& b : heroes)
+            if (std::find(out.escaped.begin(), out.escaped.end(), b.id) == out.escaped.end()) staying.push_back(b);
+        shift(staying);
+        out.shifted = !(links_ == before);
     }
     const labyrinth::StepResult r = minotaur_->step(std::span<const labyrinth::Intruder>(in.data(), in.size()));
     if (r.hit && *r.hit >= 1 && *r.hit <= ids.size()) out.caught.push_back(ids[*r.hit - 1]);

@@ -875,6 +875,10 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 			10:  # the Gods' Giant: huge, red, not to be fought
 				e = _ensure(id, "giant", func() -> Node3D: return FpsModels.make("gods_giant", FpsModels.giant_placeholder))
 				_set_target(e, pos, 0.0, 100, false)
+			15:  # the Labyrinth's way out: a ring of light and its prize; gone while it rests
+				if _maze != null:
+					_maze.set_exit(Vector3(pos.x, 0, pos.z), int(o[5]) == 0)
+				continue
 			7, 8:  # Labyrinth goals: a glowing pillar (gold shard vault, red heart); gone once taken
 				e = _ensure(id, "mazegoal%d" % kind, func() -> Node3D: return FpsModels.goal_pillar(Color(1.0, 0.85, 0.3) if kind == 7 else Color(1.0, 0.3, 0.25)))
 				_set_target(e, pos, 0.0, 100, false)

@@ -2,6 +2,7 @@
 // parsing of what Godot sends. Protocol: docs/bridge.md.
 #pragma once
 
+#include "rooms.h"
 #include <optional>
 #include <string>
 #include <vector>
@@ -17,7 +18,8 @@ std::string welcome_json(const Welcome& w);
 // The Labyrinth layer for the Godot client: the season's passage bits (hex, row-major, N=1 E=2 S=4 W=8), the chamber,
 // the entrance cells (gate N, gate S, then open shafts) and the portals as [surface x, surface y, inside x, inside y] in world metres (inside is already shifted by kMazeWorldX).
 // Empty when the server has no maze.
-std::string maze_json(const Welcome& w, const GameMap& surface);
+// `links`: the hallways open now; null for the ones the match started with.
+std::string maze_json(const Welcome& w, const GameMap& surface, const labyrinth::rooms::Links* links = nullptr);
 std::string events_json(const std::vector<Event>& events);
 std::string cmd_result_json(CommandResult r);
 // Bump with any change to the JSON below that Godot must follow (client/scripts/net.gd has the same number).

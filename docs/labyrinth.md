@@ -252,6 +252,8 @@ if (r.hit) apply_damage(*r.hit);                  // r.hit is the intruder id
 
 ## Entering the Labyrinth (the enterable layer)
 
+The layout played in a match is now rooms joined by shifting hallways: see [features/labyrinth-rooms.md](features/labyrinth-rooms.md).
+
 The person asked (2026-12-15) for a Minotaur maze you can walk into, **voluntarily**, as a second layer under the map.
 `gorgo_server --maze` (or `GameServerConfig::maze`) turns it on. Code: `game/src/maze_host.cpp` (tile map, Minotaur),
 `game/src/maze_server.cpp` (hooks), `Sim::use_portal` / `set_maze`, `game/tests/test_maze.cpp`.

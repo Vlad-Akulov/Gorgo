@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "rooms.h"
 #include "gorgo/game/messages.h"
 #include "gorgo/game/pocket_wire.h"
 #include "gorgo/game/predictor.h"
@@ -58,6 +59,8 @@ struct WorldView {
 
 class GameClient {
 public:
+    // Which Labyrinth hallways are open now.
+    const labyrinth::rooms::Links& maze_links() const { return maze_links_; }
     GameClient(net::Transport& transport, const GameClientConfig& config);
 
     void connect(const net::Address& server, double now);
@@ -123,6 +126,7 @@ private:
     double next_input_tick_ = 0, last_update_ = 0;
     std::unique_ptr<HeroPredictor> predictor_;
     std::shared_ptr<const GameMap> map_, maze_;
+    labyrinth::rooms::Links maze_links_;
     uint32_t input_seq_ = 0;
     std::vector<Event> events_;
     std::vector<CommandResult> results_;

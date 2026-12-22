@@ -414,6 +414,8 @@ public:
     bool hurt_hero(uint32_t hero_id, int amount, int kleos_pct = 100);
     bool set_hero_speed_pct(uint32_t hero_id, int pct);
     // Installs the Labyrinth layer (map in local coordinates) and the portals into it. Heroes use a portal with kBtnUse.
+    // The hallways moved: the same Labyrinth with other walls (portals and the Minotaur stay).
+    void set_maze_map(std::shared_ptr<const GameMap> maze) { maze_ = std::move(maze); }
     void set_maze(std::shared_ptr<const GameMap> maze, std::vector<MazePortal> portals);
     const GameMap* maze() const { return maze_.get(); }
     const std::vector<MazePortal>& maze_portals() const { return portals_; }

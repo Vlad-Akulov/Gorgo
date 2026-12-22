@@ -53,6 +53,7 @@ struct GameServerConfig {
     int maze_chamber_kleos = 30;
     // Each Thread shard vault (four per Labyrinth): Kleos, Drachma and monster goods for the Spartan who opens it (guesses).
     int maze_vault_kleos = 12, maze_vault_drachma = 40, maze_vault_goods = 2;
+    int maze_exit_kleos = 20, maze_exit_drachma = 80, maze_exit_goods = 3;  // finding the way out (guesses)
     // A Minotaur catch takes this share of the hero's maximum health (100 = the old instant kill). It then feeds for 2 s.
     int maze_catch_pct = 60;
     // Surface spots of the entrances (gate N, gate S, then the open shafts); empty = spread around the chokepoint.

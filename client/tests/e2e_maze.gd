@@ -3,7 +3,7 @@ extends SceneTree
 ##   gorgo_server --maze & gorgo_client_bridge --server 127.0.0.1:7000 --faction sparta &
 ##   xvfb-run -a godot --path client --rendering-driver opengl3 -s res://tests/e2e_maze.gd -- out.png
 ## Waits for the maze message, walks the hero to the first gate, presses F (Use), checks the hero is now inside the
-## maze (x >= 4096), saves a screenshot from inside, presses F again at the entrance cell and checks it came back.
+## maze (x >= 4096) and that the hallways it cannot see have moved, saves a screenshot from inside, presses F again at the entrance cell and checks it came back.
 ## Exits 0 only if both crossings happened on the server.
 
 func _hero(net: Node) -> Array:
@@ -13,6 +13,7 @@ func _hero(net: Node) -> Array:
 func _initialize() -> void:
 	var out: String = OS.get_cmdline_user_args()[0] if OS.get_cmdline_user_args().size() > 0 else "/tmp/maze_e2e.png"
 	root.size = Vector2i(1280, 720)
+	await process_frame  # autoloads are not ready before the first frame
 	var net := root.get_node("Net")
 	net.start_real(1)
 	var t0 := Time.get_ticks_msec()
@@ -37,6 +38,7 @@ func _initialize() -> void:
 		if Time.get_ticks_msec() - t0 > 60000:
 			print("e2e: did not reach the gate; at ", pos, " gate ", gate); quit(1); return
 	print("e2e: at the gate, pressing Use")
+	var walls_before := str(net.maze["walls"])
 	for i in 20:
 		net.send_input(0, 0, 0, 0, 16)
 		await process_frame
@@ -48,6 +50,11 @@ func _initialize() -> void:
 	if inside.is_empty() or float(inside[1]) < 4096.0:
 		print("e2e: Use did not take the hero into the maze: ", inside); quit(1); return
 	print("e2e: inside the maze at ", Vector2(float(inside[1]), float(inside[2])))
+	# Entering redraws the hallways out of sight; the bridge sends them within its next status (1 s).
+	await create_timer(1.5).timeout
+	if str(net.maze["walls"]) == walls_before:
+		print("e2e: the hallways did not move"); quit(1); return
+	print("e2e: hallways moved")
 	# The server shows the Minotaur (monster kind 3) to a hero inside; it starts at the chamber, 80 m from this gate.
 	var boss := []
 	for i in 60:
