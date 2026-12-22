@@ -145,6 +145,10 @@ func _draw() -> void:
 		if not is_visible_now(e):
 			continue  # last-known positions are not shown: the enemy is only on the map while we see it
 		draw_circle(_to_px(e), 3.0, Color(1.0, 0.25, 0.2))
+	if view.sighting_hidden:  # where the hero was last spotted
+		var at := _to_px(view.sighting)
+		draw_arc(at, 4.5, 0.0, TAU, 14, Color(1.0, 0.3, 0.22), 1.5)
+		draw_string(get_theme_default_font(), at + Vector2(-3, 4), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1.0, 0.75, 0.65))
 	var since: int = Time.get_ticks_msec() - view.raid_ms
 	if since < 6000:  # where we are being hit
 		draw_arc(_to_px(view.raid_at), 5.0 + 6.0 * fmod(since / 700.0, 1.0), 0.0, TAU, 20, Color(1.0, 0.2, 0.15), 2.0)

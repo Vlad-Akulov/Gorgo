@@ -264,7 +264,7 @@ func _process(dt: float) -> void:
 		_abilities.text = "Q  War cry  %s     R  Volley  %s     Shift  Bash" % ["ready" if cry == 0 else "%d s" % ceili(cry / 15.0 * CRY_COOLDOWN), "ready" if vol == 0 else "%d s" % ceili(vol / 15.0 * VOLLEY_COOLDOWN)]
 	var dead := (int(hero[7]) & 8) != 0 or int(hero[6]) <= 0
 	if dead:
-		_prompt.text = "Respawning in %d" % int(ceil(float(me.get("respawn_ds", 0)) / 10.0))
+		_prompt.text = ""  # the large countdown in the middle of the screen says it
 		queue_redraw()
 		return
 

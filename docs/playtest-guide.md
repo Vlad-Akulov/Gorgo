@@ -28,6 +28,9 @@ Look for:
 - Does 30 people feel like a city? Silver tends to pile up once it is full (bot matches reach 400+).
 - Did safe passage ever seem worth it?
 
+When the hero slips out of sight a red ring stays where he was last seen (also a **?** on the minimap) for a minute.
+Did it help you hunt, or was it noise?
+
 ## Second: Sparta (10 minutes)
 
 Hunt a beast, carry the pelts to the Exchange (the striped stalls) and read the two offers before pressing **F4** (Athens) or **F5**
