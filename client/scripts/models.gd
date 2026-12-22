@@ -183,7 +183,7 @@ static func tint(node: Node, color: Color, amount := 0.35) -> void:
 const ATHENS_PLAYER := 4  # its player index: the order of add_player in GameServer::reset_match
 const ATHENS_COLOR := Color(0.3, 0.55, 0.95)
 
-const THEBAN_UNITS := {1: "theban_runner", 2: "theban_shieldwall", 3: "theban_brute", 4: "theban_sower", 5: "theban_bone_slinger", 6: "theban_war_drum_carrier", 7: "theban_trader", 8: "bronze_automaton_guard",  # (7 is code-built, 8 the Exchange's hired guard)
+const THEBAN_UNITS := {1: "theban_runner", 2: "theban_shieldwall", 3: "theban_brute_heavy", 4: "theban_sower", 5: "theban_bone_slinger", 6: "theban_war_drum_carrier", 7: "theban_trader", 8: "bronze_automaton_guard",  # (7 is code-built, 8 the Exchange's hired guard)
 	 9: "theban_shieldwall"}
 const ATHENIAN_UNITS := {3: "athenian_strategos_hero", 4: "athenian_farmer_with_scythe", 5: "athenian_archer", 7: "athenian_porter", 9: "athenian_hoplite"}
 
@@ -217,6 +217,31 @@ static func built(entity: String) -> Node3D:
 			cart.scale = Vector3.ONE * 0.55
 			cart.position = Vector3(0, 0, 1.1)  # units face -z: the cart trails behind
 			root.add_child(cart)
+		return root
+	if entity == "theban_brute_heavy":  # the horned champion, with the bright back plate that says "hit me here" (x3 damage)
+		var body := instance("theban_champion")
+		if body:
+			body.scale = Vector3(1.25, 1.15, 1.25)  # broad: it has to read as the big one
+			root.add_child(body)
+			var plate := MeshInstance3D.new()
+			var slab := BoxMesh.new()
+			slab.size = Vector3(0.9, 0.95, 0.14)
+			plate.mesh = slab
+			var glow := _flat(Color(1.0, 0.65, 0.15))
+			glow.emission_enabled = true
+			glow.emission = Color(1.0, 0.55, 0.1)
+			plate.material_override = glow
+			plate.position = Vector3(0, 1.95, 0.48)  # units face -z: this is the back
+			root.add_child(plate)
+		return root
+	if entity == "gods_giant":  # the Gods' Giant: a dragon-tooth giant twice the usual size, in their angry red
+		var giant := instance("theban_dragon_tooth_giant")
+		if giant == null:
+			root.free()
+			return null
+		giant.scale = Vector3.ONE * 2.2
+		tint(giant, Color(0.75, 0.18, 0.12), 0.65)
+		root.add_child(giant)
 		return root
 	if entity == "sawmill":
 		for i in 5:
