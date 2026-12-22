@@ -227,6 +227,7 @@ func _process(dt: float) -> void:
 	_shop_panel.position = Vector2(get_viewport_rect().size.x - 550.0, 64)  # top right, clear of the sale prompt below
 	_objs.clear()
 	_maze_goal.text = ""
+	_maze_goal.visible = not is_instance_valid(intro)  # the first-run card stands in the same place
 	_carrying = false
 	_shop_valid = false
 	var shop = w.get("shop", null)
@@ -340,7 +341,7 @@ func _process(dt: float) -> void:
 			if int(o[5]) == 0 and not _carrying:
 				_objs.append([p3, RELIC_COL, "RELIC  %dm" % int(d)])
 	if maze_rows > 0:
-		_maze_goal.text = "LABYRINTH: open the shards (%d / %d) for loot and Kleos, reach THE HEART for a big Kleos prize. Find THE WAY OUT for silver, goods and adamantium. The hallways move behind you. Run from the Minotaur: it hurts, then pauses to feed. Leave by a gate (F)." % [shards_taken, shards_total]
+		_maze_goal.text = "LABYRINTH: open the shards (%d / %d) for loot and Kleos, reach THE HEART for a big Kleos prize. Find THE WAY OUT for silver, goods and adamantium. Some rooms hold beasts, shrines or treasure, and the hallways move behind you. Run from the Minotaur: it hurts, then pauses to feed. Leave by a gate (F)." % [shards_taken, shards_total]
 	if shop is Dictionary:
 		_shop_valid = true
 		_shop_t = Vector3(float(shop.get("x", 0)), 3.0, float(shop.get("y", 0)))
