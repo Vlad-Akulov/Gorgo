@@ -100,6 +100,13 @@ void Bot::think_athens(Sim& sim, uint8_t player) {
     else if (farms < 2 && p.bronze >= a.farm_cost) build(BuildingKind::Farm);
     else if (workshops < 2 && p.bronze >= a.workshop_cost + 120 * k) build(BuildingKind::Workshop);
     else if (farms < a.max_farms && p.bronze >= a.farm_cost + 150 * k) build(BuildingKind::Farm);
+    // Put silver by while the Spartan carries something worth buying.
+    bool save = false;
+    for (size_t i = 0; i < sim.player_count(); ++i) {
+        const Player& s = *sim.player(uint8_t(i));
+        if (s.faction != Faction::Sparta) continue;
+        save |= sim.config().economy.scarce && workers >= 3 && ((s.adamant > 0 && p.bronze < sim.config().adamant.price) || (s.pelts > 0 && p.bronze < sim.config().tannery.pelt_price));
+    }
     // Raise: workers for the farms, two traders, then hoplites (and now and then a slinger).
     auto sow = [&](BuildingKind at, UnitKind kind) {
         for (const auto& [id, b] : sim.buildings()) {
@@ -112,7 +119,8 @@ void Bot::think_athens(Sim& sim, uint8_t player) {
         }
         return false;
     };
-    if (traders == 0 && sim.config().economy.scarce) sow(BuildingKind::ToothField, UnitKind::Trader);  // nothing moves without one
+    if (save) {}
+    else if (traders == 0 && sim.config().economy.scarce) sow(BuildingKind::ToothField, UnitKind::Trader);  // nothing moves without one
     else if (workers < std::min(3 * farms, 8)) sow(BuildingKind::ToothField, UnitKind::Worker);
     else if (traders < 2 + (farms >= 3)) sow(BuildingKind::ToothField, UnitKind::Trader);
     else if (!(p.adamant > 0 && sow(BuildingKind::Workshop, UnitKind::Brute)) && !sow(BuildingKind::Workshop, UnitKind::Hoplite) && p.bronze > (sim.config().economy.scarce ? 12 : 250) && ++sow_counter_ % 3 == 0) sow(BuildingKind::ToothField, UnitKind::Slinger);
@@ -353,6 +361,12 @@ void Bot::thebes_build(Sim& sim, uint8_t player) {
     saving_ = ec.scarce && workers >= 2 && (count[int(BuildingKind::Sawmill)] == 0 || (count[int(BuildingKind::Barracks)] == 0 && workers >= 3));
     if (ec.scarce && p.arms < sim.config().doctrine.arms_cost && sim.population(player) >= 12 && p.bronze < 2 * sim.config().athens.arm_price + 4)  // an army stands: put the price of two Arms by
         for (const auto& [id, b] : sim.buildings()) saving_ |= b.kind == BuildingKind::Workshop && b.hp > 0 && b.stock > 0;
+    for (size_t i = 0; i < sim.player_count(); ++i) {  // and put silver by for what the Spartan is selling
+        const Player& s = *sim.player(uint8_t(i));
+        if (s.faction != Faction::Sparta || !ec.scarce || sim.population(player) < 8) continue;
+        saving_ |= (s.adamant > 0 && p.bronze < sim.config().adamant.price) || (s.pelts > 0 && p.bronze < sim.config().tannery.pelt_price);
+    }
+    if (ec.scarce && p.adamant > 0 && count[int(BuildingKind::Pit)] > 0 && p.bronze < sim.price_of(UnitKind::Brute, false).silver) saving_ = true;  // a bar waits: put a Brute's silver by
     if (!any) return;
     for (int i = 0; i < 8; ++i) {
         Command c;
@@ -419,7 +433,7 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
 
     // Mix: mostly runners and shieldwalls, a brute now and then to anchor.
     for (const auto& [id, b] : sim.buildings()) {
-        if (saving_ || !Sim::raises_units(b.kind) || b.owner != player || b.build_left > 0 || b.queue.size() >= 2) continue;
+        if ((saving_ && !(b.kind == BuildingKind::Pit && sim.player(player)->adamant > 0)) || !Sim::raises_units(b.kind) || b.owner != player || b.build_left > 0 || b.queue.size() >= 2) continue;
         Command c;
         c.type = Command::Type::Sow;
         c.building = id;
@@ -672,17 +686,10 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
             can_buy |= p.drachma >= it->cost[level] * keep;
         }
         const bool loot = sim.season() >= t.loot_season && sim.shop().till >= 120;
-        if (can_buy || p.goods >= 6 || loot || p.adamant > 0 || p.pelts >= 3) {
+        if (can_buy || p.goods >= 6 || loot ) {
             at(Errand::Shop, sim.shop().pos, t.shop_reach * 0.6f);
             return plan;
         }
-    }
-    // A bar of adamantium waits under the earth: hold a mouth of the Labyrinth for it.
-    if (p.bot && p.adamant == 0 && p.delve_cd <= 0 && !sim.portals().empty()) {
-        const MazePortal* m = nullptr;
-        for (const MazePortal& q : sim.portals())
-            if (!m || distance(q.surface, h.pos) < distance(m->surface, h.pos)) m = &q;
-        if (distance(m->surface, h.pos) < 140.0f) return at(Errand::Relic, m->surface, 2.0f), plan;
     }
     // 2. The relic: carry it to the shop, or go and pick it up.
     const Relic& r = sim.relic();
@@ -742,23 +749,6 @@ void Bot::shop_actions(Sim& sim, uint8_t player) {
     sell.type = Command::Type::Sell;
     sell.building = 0;
     did |= sim.command(player, sell) == CommandResult::Ok;
-    if (sim.player(player)->adamant > 0) {
-        const bool thebes_behind = sim.kleos(Faction::Thebes) <= sim.kleos(Faction::Athens);
-        for (const uint32_t to : {thebes_behind ? kAdamantToThebes : kAdamantToAthens, thebes_behind ? kAdamantToAthens : kAdamantToThebes}) {
-            sell.building = to;
-            if (sim.command(player, sell) == CommandResult::Ok) { did = true; break; }
-        }
-    }
-    if (sim.player(player)->pelts > 0) {  // pelts go to whichever city is behind: arming the leader would be folly
-        const bool thebes_behind = sim.kleos(Faction::Thebes) <= sim.kleos(Faction::Athens);
-        sell.building = thebes_behind ? kPeltsToThebes : kPeltsToAthens;
-        if (sim.command(player, sell) != CommandResult::Ok) {
-            sell.building = thebes_behind ? kPeltsToAthens : kPeltsToThebes;
-            did |= sim.command(player, sell) == CommandResult::Ok;
-        } else {
-            did = true;
-        }
-    }
     Command loot;
     loot.type = Command::Type::Loot;
     if (sim.shop().till >= 120) did |= sim.command(player, loot) == CommandResult::Ok;

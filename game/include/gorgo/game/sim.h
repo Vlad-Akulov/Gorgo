@@ -344,7 +344,7 @@ struct Player {
     int gear = 0;                       // a city: pelts its Tannery has worked into gear for its spearmen (tannery.h)
     float tan = 0;                      // seconds worked on the next one
     int adamant = 0;                    // bars: carried by the Spartan, or held by a city for its heaviest troops
-    float delve = 0, delve_cd = 0;      // a bot Spartan bringing a bar up at a Labyrinth mouth
+    float pelt_wait = 0, bar_wait = 0;  // a bot Spartan's timed supply (tannery.h)
     double drachma = 0;                 // Spartan money (shrines, kills), spent at the shop
     uint8_t upgrades[kItemSlots] = {};  // levels bought, indexed by Item
     uint8_t weapons_owned = 0;          // bit n set: the shop's weapon in slot n is bought
@@ -443,7 +443,7 @@ public:
     void tick_tannery(float dt);
     CommandResult sell_pelts(uint8_t player, Faction to);
     CommandResult sell_adamant(uint8_t player, Faction to);
-    void tick_delve(float dt);
+    void tick_bot_supply(float dt);
     int workers_near(Vec2 at, float radius, uint32_t except = 0, Faction who = Faction::Thebes) const;  // one city's workers only
     int workers_at(const Node& mine, uint32_t except = 0) const;  // workers within a mine's radius
     // Test hook: hurts a hero as an enemy would (respawn protection and the diminishing reward apply).

@@ -456,7 +456,7 @@ void Sim::tick() {
     tick_athens(dt);
     tick_doctrine(dt);
     tick_tannery(dt);
-    tick_delve(dt);
+    tick_bot_supply(dt);
     tick_economy(dt);
     tick_match(dt);
 

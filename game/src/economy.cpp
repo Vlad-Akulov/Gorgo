@@ -12,8 +12,8 @@ void apply_scarce(SimConfig& c) {
     e.tiered = true;
     e.start_wood = 4;
     e.base_bronze = 0.05f;          // never quite stuck: a lost town can buy a worker again in about a minute
-    e.bronze_per_worker = 0.1f;     // about one silver every ten seconds
-    e.wood_per_worker = 0.07f;
+    e.bronze_per_worker = 0.06f;    // about one silver every seventeen seconds
+    e.wood_per_worker = 0.05f;
     e.field_wood = 3;
     e.sawmill_bronze = 4;
     e.barracks_bronze = 5, e.barracks_wood = 4;
@@ -23,9 +23,9 @@ void apply_scarce(SimConfig& c) {
     a.base_bronze = 0.05f;
     a.agora_cost = 6, a.farm_cost = 5, a.workshop_cost = 10;
     a.farm_price = 1, a.arm_price = 4, a.argo_price = 1;
-    c.tannery.pelt_price = 3;
+    c.tannery.pelt_price = 2;
     c.tannery.tannery_bronze = 4, c.tannery.tannery_wood = 3, c.tannery.athens_tannery_bronze = 6;
-    c.adamant.price = 4;
+    c.adamant.price = 3;
     TradeConfig& t = c.trade;
     t.trader_buy_bronze = 1, t.port_bronze = 2, t.post_buy_price = 1;
     t.beacons.bronze_per_s = 0.1f;
