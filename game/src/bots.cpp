@@ -656,6 +656,19 @@ namespace {
 // What the Spartan would like from the shop, in order. Tried every second while standing at it; the server refuses what is
 // locked, maxed or too dear.
 const uint32_t kSpartanWishes[] = {21, 1, 4, 2, 22, 3, 5, 7, 8, 9, 6, 23};  // weapon 1, hero hp, armor, javelin damage, weapon 2, ...
+// Which city a bot Spartan would sell to (the one behind on Kleos, unless only the other can take the goods); kSpectator
+// when neither can.
+Faction buyer_of(const Sim& sim, bool bars) {
+    const Faction behind = sim.kleos(Faction::Thebes) <= sim.kleos(Faction::Athens) ? Faction::Thebes : Faction::Athens;
+    const Faction ahead = behind == Faction::Thebes ? Faction::Athens : Faction::Thebes;
+    for (const Faction f : {behind, ahead})
+        for (size_t i = 0; i < sim.player_count(); ++i) {
+            const Player& c = *sim.player(uint8_t(i));
+            if (c.faction != f) continue;
+            if (bars ? c.bronze >= sim.config().adamant.price : c.bronze >= sim.config().tannery.pelt_price && c.gear + c.pelts < sim.config().tannery.max_gear) return f;
+        }
+    return Faction::Spectator;
+}
 }  // namespace
 
 // Where to go when nothing is in the way: the first of shop errands (spend, sell, loot), the relic and its delivery, shrines, the
@@ -668,6 +681,26 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
         plan.kind = k, plan.pos = pos, plan.reach = reach, plan.id = id;
     };
     const bool shop_ok = sim.shop().exists() && sim.shop_open();
+    const bool scarce = sim.config().economy.scarce;
+    // 0. Carry pelts and bars to the Exchange and sell them.
+    if (scarce && shop_ok && ((p.pelts > 0 && buyer_of(sim, false) != Faction::Spectator) || (p.adamant > 0 && buyer_of(sim, true) != Faction::Spectator))) {
+        at(Errand::Shop, sim.shop().pos, t.shop_reach * 0.6f);
+        return plan;
+    }
+    // 0b. The scarce economy's goods are worth a long walk: hunt the nearest beast for pelts, or delve at a mouth of the
+    // Labyrinth for a bar.
+    if (scarce) {
+        const MazePortal* mouth = nullptr;
+        if (p.adamant == 0 && clock_ >= delve_next_)
+            for (const MazePortal& m : sim.maze_portals())
+                if (!mouth || distance(m.surface, h.pos) < distance(mouth->surface, h.pos)) mouth = &m;
+        if (mouth) return at(Errand::Delve, mouth->surface, kPortalReachM), plan;
+        const Beast* prey = nullptr;
+        if (p.pelts == 0)
+            for (const auto& [id, b] : sim.beasts())
+                if (b.respawn <= 0 && b.hp > 0 && !b.summoned && (!prey || distance(b.pos, h.pos) < distance(prey->pos, h.pos))) prey = &b;
+        if (prey) return at(Errand::Beast, prey->pos, 22.0f, prey->id), plan;
+    }
     // 1. Spend: any wished item whose next tier is on sale and affordable at the best discount.
     if (shop_ok && clock_ >= shop_block_until_) {
         bool can_buy = false;
@@ -749,6 +782,14 @@ void Bot::shop_actions(Sim& sim, uint8_t player) {
     sell.type = Command::Type::Sell;
     sell.building = 0;
     did |= sim.command(player, sell) == CommandResult::Ok;
+    if (sim.config().economy.scarce)
+        for (const bool bars : {true, false}) {
+            const Faction to = buyer_of(sim, bars);
+            const Player& p = *sim.player(player);
+            if (to == Faction::Spectator || (bars ? p.adamant : p.pelts) <= 0) continue;
+            sell.building = to == Faction::Thebes ? (bars ? kAdamantToThebes : kPeltsToThebes) : (bars ? kAdamantToAthens : kPeltsToAthens);
+            did |= sim.command(player, sell) == CommandResult::Ok;
+        }
     Command loot;
     loot.type = Command::Type::Loot;
     if (sim.shop().till >= 120) did |= sim.command(player, loot) == CommandResult::Ok;
@@ -803,6 +844,14 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
         if (score < best_score) best_score = score, best = d, target = &u;
     }
 
+    // A Spartan on his way for goods (or to sell them) does not stop for every fight: only for what is on top of him.
+    const bool scarce = sim.config().economy.scarce;
+    if (target && best > 12.0f && scarce) {
+        const Plan goods = choose_errand(sim, player, h);
+        const bool selling = goods.kind == Errand::Shop && (p.pelts > 0 || p.adamant > 0);
+        if (selling || goods.kind == Errand::Delve || (goods.kind == Errand::Beast && p.pelts == 0)) target = nullptr;
+    }
+
     if (clock_ > strafe_flip_) strafe_flip_ = clock_ + 0.8 + 0.8 * double(unit(rng_)), strafe_ = -strafe_;
 
     // Hurt: fall back toward home (our start), shooting whatever is in front if there is something.
@@ -838,7 +887,8 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
     }
 
     // No enemy in sight: run an errand (shop, relic, shrines, riddle, trade posts, beasts) before the standing plan.
-    const Plan plan = hurt ? Plan{} : choose_errand(sim, player, h);
+    // (A hurt one goes home, except in the scarce economy: nothing there heals him, and he would stand there all match.)
+    const Plan plan = hurt && !scarce ? Plan{} : choose_errand(sim, player, h);
     Vec2 goal = map.start("sparta");
     const auto chokes = map.features_of("chokepoint");
     if (!hurt && style_.plant_first && !chokes.empty()) {
@@ -861,6 +911,7 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
     if (plan.kind != Errand::None && distance(h.pos, plan.pos) < plan.reach + (plan.kind == Errand::Shop || plan.kind == Errand::Deliver ? 0.0f : 0.0f)) {
         // Arrived: do the errand's part. Shrines, posts, the relic and the stones work by standing on them.
         if (plan.kind == Errand::Shop || plan.kind == Errand::Deliver) shop_actions(sim, player);
+        if (plan.kind == Errand::Delve && sim.delve_at_mouth(player, sim.dt())) delve_next_ = clock_ + sim.config().adamant.bot_bar_s;
         if (plan.kind == Errand::Beast) {  // shoot it from here, a little high
             const float flight = std::min(1.0f, distance(plan.pos, h.pos) / 60.0f);
             const Vec2 to = plan.pos - h.pos;

@@ -25,8 +25,8 @@ struct AdamantConfig {
     int price = 30;                  // the buying city pays this much a bar
     int drachma = 40;                // and the Spartan is paid this much
     // A bot Spartan cannot walk the maze or plan a hunt, so while one holds the seat it is supplied on a timer.
-    float bot_pelt_s = 90.0f;        // one pelt this often
-    float bot_bar_s = 180.0f;        // one bar this often
+    float bot_delve_s = 20.0f;       // a bot stands this long at a mouth of the Labyrinth for a bar
+    float bot_bar_s = 150.0f;        // and leaves the mouths alone this long after one
 };
 
 // Command::Type::Sell with one of these as `building`: the pelts (or the adamantium) go to that city.

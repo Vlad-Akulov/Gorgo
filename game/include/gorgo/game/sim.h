@@ -344,7 +344,7 @@ struct Player {
     int gear = 0;                       // a city: pelts its Tannery has worked into gear for its spearmen (tannery.h)
     float tan = 0;                      // seconds worked on the next one
     int adamant = 0;                    // bars: carried by the Spartan, or held by a city for its heaviest troops
-    float pelt_wait = 0, bar_wait = 0;  // a bot Spartan's timed supply (tannery.h)
+    float delve = 0;                    // a bot Spartan's time spent delving at a mouth of the Labyrinth (tannery.h)
     double drachma = 0;                 // Spartan money (shrines, kills), spent at the shop
     uint8_t upgrades[kItemSlots] = {};  // levels bought, indexed by Item
     uint8_t weapons_owned = 0;          // bit n set: the shop's weapon in slot n is bought
@@ -390,6 +390,10 @@ public:
     // Installs the Labyrinth layer (map in local coordinates) and the portals into it. Heroes use a portal with kBtnUse.
     void set_maze(std::shared_ptr<const GameMap> maze, std::vector<MazePortal> portals);
     const GameMap* maze() const { return maze_.get(); }
+    const std::vector<MazePortal>& maze_portals() const { return portals_; }
+    // Bots cannot walk the Labyrinth: a bot Spartan standing at one of its mouths for long enough comes away with a bar
+    // of adamantium (true the moment it does). Anyone may catch them there.
+    bool delve_at_mouth(uint8_t player, float dt);
     const std::vector<MazePortal>& portals() const { return portals_; }
     // Kleos from outside the sim's own rules (a reward the server grants, e.g. the Labyrinth's chamber).
     void award_kleos(Faction f, int amount) { add_kleos(f, amount); }
@@ -443,7 +447,6 @@ public:
     void tick_tannery(float dt);
     CommandResult sell_pelts(uint8_t player, Faction to);
     CommandResult sell_adamant(uint8_t player, Faction to);
-    void tick_bot_supply(float dt);
     int workers_near(Vec2 at, float radius, uint32_t except = 0, Faction who = Faction::Thebes) const;  // one city's workers only
     int workers_at(const Node& mine, uint32_t except = 0) const;  // workers within a mine's radius
     // Test hook: hurts a hero as an enemy would (respawn protection and the diminishing reward apply).

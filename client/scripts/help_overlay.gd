@@ -22,6 +22,7 @@ const SPARTA := {
 		["1-9 / L / T", "At the shop: buy upgrades / loot the till (from season 4) / sell goods"],
 		["F4 / F5", "At the shop: sell beast pelts to Athens / to Thebes (their Tannery arms their spearmen with them)"],
 		["F6 / F7", "At the shop: sell adamantium from the Labyrinth to Athens / to Thebes (their heaviest troops need it)"],
+		["Death", "Dying spills half of the pelts and adamantium you carry"],
 		["Esc", "This help (the game keeps running)"],
 	],
 	"tips": [
