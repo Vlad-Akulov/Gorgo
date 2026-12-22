@@ -19,7 +19,7 @@ while [ $# -gt 0 ]; do
         --no-build) BUILD_FIRST=0 ;;
         --headless) GODOT_ARGS+=(--headless) ;;
         --pace) shift; SERVER_ARGS+=(--pace "${1:?--pace needs quick, standard or long}") ;;
-        --join) shift; JOIN="${1:?--join needs the server's IP address, IP or IP:PORT}" ;;
+        --join) shift; JOIN="${1:?--join needs the IP address of the server, IP or IP:PORT}" ;;
         --argo) SERVER_ARGS+=(--pocket-demo); ARGO=1 ;;   # the Argo's turn-based pocket, not on the menu
         --) shift; break ;;
         *) echo "unknown option $1" >&2; exit 2 ;;
