@@ -264,7 +264,7 @@ func _fallback_ground() -> void:
 
 const FOG_SHADER := """
 shader_type spatial;
-render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+render_mode unshaded, blend_mix, depth_draw_never, depth_test_disabled, cull_disabled, shadows_disabled;  // over everything: mountains rise above the sheet
 uniform vec4 circles[96];
 uniform int count = 0;
 varying vec3 wp;
@@ -312,8 +312,8 @@ func vision_circles() -> PackedVector4Array:
 	return circles
 
 func _update_fog() -> void:
+	_fog_mesh.visible = gods_panel == null  # the Gods and spectators see the whole map
 	if gods_panel != null:
-		fog_mat.set_shader_parameter("count", 0)  # the Gods see the whole map
 		return
 	var circles := vision_circles()
 	if circles.size() > 96:
@@ -571,6 +571,7 @@ func _on_world(w) -> void:
 		if not seen.has(id):
 			_remove(id)
 	_update_fog()
+	_update_tags()
 	if not _focused_once:
 		# start looking at our own base
 		for id in ents:
@@ -624,7 +625,22 @@ func _tag(node: Node3D, text: String, height: float, col := Color(1, 0.95, 0.8))
 	tag.position = Vector3(0, height, 0)
 	tag.modulate = col
 	tag.outline_size = 12
+	tag.set_meta("full", text)
+	tag.add_to_group("map_tags")
 	node.add_child(tag)
+
+## From high up (spectators, the Gods, a zoomed-out commander) map names shrink to the bare name, so they stop
+## running over each other; the hint in brackets or after the colon comes back when you zoom in.
+const FAR_ZOOM := 140.0
+
+func _update_tags() -> void:
+	var far := zoom > FAR_ZOOM
+	for tag in get_tree().get_nodes_in_group("map_tags"):
+		var full := str(tag.get_meta("full"))
+		tag.text = full.get_slice(":", 0).get_slice(" (", 0).trim_suffix(" GATE") if far else full
+		if not tag.has_meta("size"):
+			tag.set_meta("size", tag.pixel_size)
+		tag.pixel_size = float(tag.get_meta("size")) * (0.65 if far else 1.0)
 
 const LANDMARK_TAGS := {"dock": ["DOCK: goods are sold here", 6.0], "post": ["TRADE POST", 5.0], "beacon": ["BEACON", 7.0], "lair": ["BEAST LAIR (fight inside the ring)", 4.0]}
 
