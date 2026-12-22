@@ -548,6 +548,8 @@ func _on_world(w) -> void:
 		var owner := int(row[8])
 		var own := my_player < 0 or owner == my_player
 		var city := Models.ATHENS_COLOR if owner == Models.ATHENS_PLAYER else (OWN_COLOR if own else Color(0.55, 0.42, 0.66))
+		if owner == Models.MERCHANT_PLAYER:
+			city = Models.MERCHANT_COLOR
 		var e := _ensure(id, "unit", kind, Models.unit_entity(kind, owner), city, own)
 		_set_state(e, Vector3(float(row[1]), _gy(float(row[1]), float(row[2])), float(row[2])), float(row[4]), int(row[3]), MAX_HP["unit%d" % kind], int(row[6]))
 		e["order"] = int(row[7])
@@ -1390,6 +1392,7 @@ func _pan(dt: float) -> void:
 func _apply_camera() -> void:
 	var back := Vector3(0, -sin(PITCH), cos(PITCH)) * zoom   # behind and above
 	cam.position = focus + back
+	cam.near = maxf(0.05, zoom * 0.05)  # depth is precise where the near plane allows: far out, the sea showed through the land in stripes
 	cam.look_at(focus, Vector3.UP)
 
 func focus_on(world: Vector2) -> void:
