@@ -29,7 +29,7 @@ Look for:
 
 ## Second: Sparta (10 minutes)
 
-Hunt a beast, carry the pelts to the Exchange (pink) and read the two offers before pressing **F4** (Athens) or **F5**
+Hunt a beast, carry the pelts to the Exchange (the striped stalls) and read the two offers before pressing **F4** (Athens) or **F5**
 (Thebes). Adamantium is in the Labyrinth: **F6** / **F7** sell it.
 
 Look for:

@@ -593,7 +593,7 @@ func _on_world(w) -> void:
 				_focused_once = true
 				break
 
-# Plain markers for the neutral shop (pink pillar) and the shrines (green rings).
+# Plain markers for the neutral shop (striped stalls) and the shrines (green rings).
 var _trade_marks := {}
 var _town: Node3D  # the merchants' trading post at the shop spot
 
@@ -693,7 +693,7 @@ func _update_trade_marks(w: Dictionary) -> void:
 	if shop is Dictionary and _town == null:
 		_town = MerchantTown.new()
 		add_child(_town)
-		_tag(_town, "CORINTHIAN EXCHANGE", 9.0, Color(1.0, 0.7, 0.95))
+		_tag(_town, "CORINTHIAN EXCHANGE", 9.0, Color(1.0, 0.85, 0.45))
 		_town.position = Vector3(float(shop.get("x", 0)), _gy(float(shop.get("x", 0)), float(shop.get("y", 0))), float(shop.get("y", 0)))
 	var live := {}
 	for o in w.get("objectives", []):
