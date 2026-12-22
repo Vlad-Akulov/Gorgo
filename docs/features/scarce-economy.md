@@ -14,7 +14,7 @@ nothing, gather slowly and pay in small change, so every delivery matters.
 | Slinger (archer) | 3 | 1 (Athens: 0) |
 | Shieldwall (spearman) | 1 | 2 |
 | Trader | 2 (Athens 3) | 1 (Athens 0) |
-| Brute | 4 | 3 |
+| Brute | 4 | 3, and 1 adamantium |
 | Drummer | 4 | 2 |
 | Hoplite | 3 and 1 Arm | 0 |
 

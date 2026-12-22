@@ -80,6 +80,7 @@ const char* event_name(Event::Type t) {
         case Event::Type::Raided: return "raided";
         case Event::Type::PeltsSold: return "pelts_sold";
         case Event::Type::Tanned: return "tanned";
+        case Event::Type::AdamantSold: return "adamant_sold";
     }
     return "unknown";
 }
@@ -118,8 +119,8 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
             const uint32_t packed = uint32_t(m.reserved[0]) | uint32_t(m.reserved[1]) << 8 | uint32_t(m.reserved[2]) << 16 | uint32_t(m.reserved[3]) << 24;
             s += ",\"lv\":[";
             for (int id = 1; id <= 9; ++id) put(s, "%s%u", id > 1 ? "," : "", unsigned((packed >> (3 * (id - 1))) & 7));
-            put(s, "],\"weapon\":%u,\"owned\":%u,\"standing\":%u,\"maze_map\":%u,\"goods\":%u,\"pelts\":%u", unsigned((packed >> 27) & 3), unsigned((packed >> 29) & 7), unsigned(m.reserved[4] & 0x7f), unsigned(m.reserved[4] >> 7), unsigned(m.goods), unsigned(m.pelts));
-        } else if (!gods) put(s, ",\"arms\":%u,\"grain\":%u,\"pelts\":%u,\"gear\":%u", unsigned(m.goods), m.faction == uint8_t(Faction::Athens) ? unsigned(m.reserved[4]) : 0u, unsigned(m.pelts & 15), unsigned(m.pelts >> 4));
+            put(s, "],\"weapon\":%u,\"owned\":%u,\"standing\":%u,\"maze_map\":%u,\"goods\":%u,\"pelts\":%u,\"adamant\":%u", unsigned((packed >> 27) & 3), unsigned((packed >> 29) & 7), unsigned(m.reserved[4] & 0x7f), unsigned(m.reserved[4] >> 7), unsigned(m.goods), unsigned(m.pelts), unsigned(m.adamant));
+        } else if (!gods) put(s, ",\"arms\":%u,\"grain\":%u,\"pelts\":%u,\"gear\":%u,\"adamant\":%u", unsigned(m.goods), m.faction == uint8_t(Faction::Athens) ? unsigned(m.reserved[4]) : 0u, unsigned(m.pelts & 15), unsigned(m.pelts >> 4), unsigned(m.adamant));
         if (!sparta && !gods) put(s, ",\"doctrine\":%u,\"doctrine_cd\":%u,\"threat\":%u", unsigned((m.standards >> 4) & 7), unsigned(m.standards >> 7), unsigned((m.reserved[4] >> 6) | ((m.reserved[3] >> 7) << 2)));
         if (!sparta && !gods) put(s, ",\"standing\":%u,\"shield_drill\":%u,\"brute_drill\":%u,\"march_lvl\":%u,\"plates_lvl\":%u,\"wood\":%u", unsigned(m.standards & 15), unsigned(m.reserved[4] & 1), unsigned((m.reserved[4] >> 1) & 1), unsigned((m.reserved[4] >> 2) & 3), unsigned((m.reserved[4] >> 4) & 3), unsigned(m.hero_alive | (m.respawn_ds << 8)));
         if (merchants) {  // `bronze` carried Silver; see game_server.cpp for the byte layout
@@ -346,6 +347,11 @@ std::optional<Command> parse_command(const Json& j) {
             auto f = int_in(j, "pelts", 2, 8);
             if (!f || (*f != int(Faction::Thebes) && *f != int(Faction::Athens))) return std::nullopt;
             c.building = *f == int(Faction::Thebes) ? kPeltsToThebes : kPeltsToAthens;
+        }
+        if (j.find("adamant")) {
+            auto f = int_in(j, "adamant", 2, 8);
+            if (!f || (*f != int(Faction::Thebes) && *f != int(Faction::Athens))) return std::nullopt;
+            c.building = *f == int(Faction::Thebes) ? kAdamantToThebes : kAdamantToAthens;
         }
         if (j.find("target")) {
             auto tgt = int_in(j, "target", 1, 0xFFFFFFFFLL);

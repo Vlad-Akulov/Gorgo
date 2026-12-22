@@ -341,8 +341,9 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         const double wood = with_arm ? 0.0 : double(price.wood);
         const int arms_needed = athenian && c.kind == UnitKind::Hoplite ? 1 : 0;
         if (arms_needed && field.stock < arms_needed) return CommandResult::CannotAfford;
-        if (p.bronze < price.silver || p.wood < wood) return CommandResult::CannotAfford;
+        if (p.bronze < price.silver || p.wood < wood || p.adamant < price.adamant) return CommandResult::CannotAfford;
         p.bronze -= price.silver;
+        p.adamant -= price.adamant;
         p.wood -= wood;
         if (with_arm) --p.arms;
         field.stock -= arms_needed;
@@ -455,6 +456,7 @@ void Sim::tick() {
     tick_athens(dt);
     tick_doctrine(dt);
     tick_tannery(dt);
+    tick_delve(dt);
     tick_economy(dt);
     tick_match(dt);
 
@@ -1126,7 +1128,7 @@ float Sim::wood_income(uint8_t player) const {
 
 bool Sim::can_make(const Building& b, UnitKind kind) const {
     if (b.owner < players_.size() && players_[b.owner].faction == Faction::Athens) {
-        if (b.kind == BuildingKind::Workshop) return kind == UnitKind::Hoplite;
+        if (b.kind == BuildingKind::Workshop) return kind == UnitKind::Hoplite || (config_.economy.scarce && kind == UnitKind::Brute);  // Athens' champion
         return b.kind == BuildingKind::ToothField && (kind == UnitKind::Worker || kind == UnitKind::Trader || kind == UnitKind::Slinger);
     }
     if (b.kind == BuildingKind::Workshop) return false;

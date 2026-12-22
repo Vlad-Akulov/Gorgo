@@ -18,8 +18,20 @@ struct TanneryConfig {
     int tannery_bronze = 60, tannery_wood = 30, athens_tannery_bronze = 100;
 };
 
-// Command::Type::Sell with one of these as `building`: the pelts go to that city.
+// Adamantium comes only out of the earth: the Labyrinth's vaults and the Minotaur's hoard. It too is sold at the
+// Exchange, to one city, and that city alone can then raise its heaviest troops (one bar each).
+struct AdamantConfig {
+    int per_vault = 1, per_minotaur = 3;
+    int price = 30;                  // the buying city pays this much a bar
+    int drachma = 40;                // and the Spartan is paid this much
+    float bot_delve_s = 20.0f;       // a bot Spartan cannot walk the maze: it brings one bar up after this long at a mouth
+    float bot_delve_cd_s = 100.0f;
+};
+
+// Command::Type::Sell with one of these as `building`: the pelts (or the adamantium) go to that city.
 inline constexpr uint32_t kPeltsToThebes = 0xFFFFFFF2u;
 inline constexpr uint32_t kPeltsToAthens = 0xFFFFFFF8u;
+inline constexpr uint32_t kAdamantToThebes = 0xFFFFFFE2u;
+inline constexpr uint32_t kAdamantToAthens = 0xFFFFFFE8u;
 
 }  // namespace gorgo::game

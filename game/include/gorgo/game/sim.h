@@ -153,6 +153,7 @@ struct Event {
         Raided,           // a = trader unit id, b = its owner, value = cargo lost
         PeltsSold,        // a = how many, b = the buying Faction, value = Drachma the Spartan was paid
         Tanned,           // a = tannery id, b = its owner, value = gear now worked (1..max)
+        AdamantSold,      // a = bars, b = the buying Faction, value = Drachma the Spartan was paid
     };
     Type type = Type::Fire;
     uint32_t a = 0, b = 0;
@@ -211,6 +212,7 @@ struct SimConfig {
     AthensConfig athens;
     DoctrineConfig doctrine;
     TanneryConfig tannery;
+    AdamantConfig adamant;
     EconomyConfig economy;
 };
 
@@ -218,7 +220,7 @@ struct SimConfig {
 void apply_scarce(SimConfig& c);
 
 struct UnitPrice {
-    int silver = 0, wood = 0;  // (silver is the `bronze` purse)
+    int silver = 0, wood = 0, adamant = 0;  // (silver is the `bronze` purse)
 };
 
 struct UnitStats {
@@ -341,6 +343,8 @@ struct Player {
     int pelts = 0;                      // the Spartan: skins he carries. A city: skins waiting for its Tannery
     int gear = 0;                       // a city: pelts its Tannery has worked into gear for its spearmen (tannery.h)
     float tan = 0;                      // seconds worked on the next one
+    int adamant = 0;                    // bars: carried by the Spartan, or held by a city for its heaviest troops
+    float delve = 0, delve_cd = 0;      // a bot Spartan bringing a bar up at a Labyrinth mouth
     double drachma = 0;                 // Spartan money (shrines, kills), spent at the shop
     uint8_t upgrades[kItemSlots] = {};  // levels bought, indexed by Item
     uint8_t weapons_owned = 0;          // bit n set: the shop's weapon in slot n is bought
@@ -438,6 +442,8 @@ public:
     static bool raises_units(BuildingKind k) { return k == BuildingKind::ToothField || k == BuildingKind::Barracks || k == BuildingKind::Pit || k == BuildingKind::Workshop; }
     void tick_tannery(float dt);
     CommandResult sell_pelts(uint8_t player, Faction to);
+    CommandResult sell_adamant(uint8_t player, Faction to);
+    void tick_delve(float dt);
     int workers_near(Vec2 at, float radius, uint32_t except = 0, Faction who = Faction::Thebes) const;  // one city's workers only
     int workers_at(const Node& mine, uint32_t except = 0) const;  // workers within a mine's radius
     // Test hook: hurts a hero as an enemy would (respawn protection and the diminishing reward apply).
@@ -448,6 +454,7 @@ public:
     void set_cargo_for_tests(uint32_t unit_id, int cargo) { if (auto it = units_.find(unit_id); it != units_.end()) it->second.cargo = cargo; }
     void give_arms_for_tests(uint8_t player, int n) { if (player < players_.size()) players_[player].arms = n; }
     void give_pelts_for_tests(uint8_t player, int n) { players_[player].pelts = n; }
+    void give_adamant_for_tests(uint8_t player, int n) { players_[player].adamant = n; }
     void give_silver_for_tests(uint8_t player, double n) { players_[player].bronze = n; }
     void damage_unit_for_tests(uint32_t id, int amount, uint8_t attacker) { if (Unit* u = find_unit(id)) damage_unit(*u, amount, attacker); }
     void damage_building_for_tests(uint32_t id, int amount, uint8_t attacker) { if (auto it = buildings_.find(id); it != buildings_.end()) damage_building(it->second, amount, attacker); }

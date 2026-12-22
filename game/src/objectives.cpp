@@ -64,6 +64,7 @@ void Sim::pay_maze_loot(uint32_t row_id, uint8_t player, int drachma, int kleos,
     if (player >= players_.size()) return;
     pay_spartan(player, drachma, kleos);
     players_[player].goods += goods;
+    players_[player].adamant = std::min(15, players_[player].adamant + config_.adamant.per_vault);
     const Hero* h = hero_of(player);
     emit({Event::Type::ObjectiveDone, row_id, player, h ? h->pos : Vec2{}, {}, drachma});
 }
@@ -210,6 +211,7 @@ bool Sim::hit_boss(int damage, uint8_t attacker) {
     if (attacker < players_.size() && players_[attacker].faction == Faction::Sparta)
         players_[attacker].goods = std::min(config_.trade.goods_cap, players_[attacker].goods + c.minotaur_goods);
     if (attacker < players_.size() && players_[attacker].faction == Faction::Sparta) players_[attacker].pelts = std::min(15, players_[attacker].pelts + config_.tannery.pelts_minotaur);
+    if (attacker < players_.size() && players_[attacker].faction == Faction::Sparta) players_[attacker].adamant = std::min(15, players_[attacker].adamant + config_.adamant.per_minotaur);
     emit({Event::Type::ObjectiveDone, kMinotaurEventId, attacker, boss_.pos, {}, c.minotaur_drachma});
     return true;
 }

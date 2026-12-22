@@ -143,6 +143,7 @@ func _on_event(ev: Variant) -> void:
 		"doctrine": play("event_horn" if value == 1 else "gong", null, -3.0 if value == 1 else -10.0)
 		"arms_bought": play("coins", at)
 		"pelts_sold": play("coins", at, 1.0)
+		"adamant_sold": play("gong", null, -2.0)
 		"tanned":
 			if int(ev.get("b", -1)) == Net.me_player:
 				play("pick", at, -2.0)

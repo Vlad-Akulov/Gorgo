@@ -16,6 +16,7 @@ const SOW_ATHENS := [
 	{"kind": 7, "name": "Trader", "cost": 25, "key": "2"},
 	{"kind": 5, "name": "Slinger", "cost": 40, "key": "3"},
 	{"kind": 9, "name": "Hoplite", "cost": 70, "key": "4"},
+	{"kind": 3, "name": "Champion", "cost": 0, "key": "5"},
 ]
 const SOW := [
 	{"kind": 1, "name": "Runner", "cost": 15, "key": "1"},
@@ -252,6 +253,8 @@ func _process(dt: float) -> void:
 			bronze_label.text += "     Grain  %d     Arms  %d" % [int(me.get("grain", 0)), int(me.get("arms", 0))]
 		elif view.is_tiered():
 			bronze_label.text += "     Wood  %d" % int(me.get("wood", 0)) + ("     Arms  %d" % int(me.get("arms", 0)) if int(me.get("arms", 0)) > 0 else "")
+	if view.gods_panel == null and int(me.get("adamant", 0)) > 0:
+		bronze_label.text += "     Adamantium  %d" % int(me.get("adamant", 0))
 	if view.gods_panel == null and (int(me.get("pelts", 0)) > 0 or int(me.get("gear", 0)) > 0):
 		var gear := int(me.get("gear", 0))
 		bronze_label.text += "     Pelts  %d     Spear gear: armour %d, march %d" % [int(me.get("pelts", 0)), (gear + 1) / 2, gear / 2]
@@ -348,6 +351,8 @@ func _process(dt: float) -> void:
 			why = "%s: %s" % [s.name, _locked_why(s.kind)]
 		elif bronze < view.unit_price(s.kind)[0]:
 			why = "Not enough %s: %s costs %d, you have %d." % [view.coin(), s.name, view.unit_price(s.kind)[0], bronze]
+		elif view.unit_price(s.kind).size() > 2 and int(me.get("adamant", 0)) < 1:
+			why = "%s needs adamantium: the Spartan brings it out of the Labyrinth and sells it." % s.name
 		elif view.unit_price(s.kind)[1] > int(me.get("wood", 0)) and int(me.get("arms", 0)) == 0:
 			why = "Not enough wood: %s needs %d (build a sawmill)." % [s.name, view.unit_price(s.kind)[1]]
 		sow_buttons[s.kind].disabled = why != ""

@@ -248,6 +248,11 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
             if (shop_.closed > 0) return CommandResult::ShopClosed;
             return sell_pelts(player_index, c.building == kPeltsToThebes ? Faction::Thebes : Faction::Athens);
         }
+        if (c.building == kAdamantToThebes || c.building == kAdamantToAthens) {
+            if (!h || !h->alive || !present) return CommandResult::OutOfReach;
+            if (shop_.closed > 0) return CommandResult::ShopClosed;
+            return sell_adamant(player_index, c.building == kAdamantToThebes ? Faction::Thebes : Faction::Athens);
+        }
         if (!h || !h->alive || in_maze(h->pos) || p.goods <= 0) return CommandResult::Invalid;
         if (c.building == 0 && !present) {  // not at the shop: a post or the dock buys too
             TradePost* tp = nullptr;

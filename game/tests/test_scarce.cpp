@@ -112,3 +112,29 @@ TEST(pelts_sold_to_a_city_become_gear_for_its_spearmen) {
     CHECK(sim.armour_level(at) == 1);
     CHECK(sim.armour_level(th) == 0);
 }
+
+TEST(adamantium_is_sold_to_one_city_and_only_it_can_raise_heavy_troops) {
+    Sim sim(arena(), scarce());
+    const uint8_t sp = sim.add_player(Faction::Sparta, "s", false), at = sim.add_player(Faction::Athens, "a", false);
+    sim.begin_match();
+    const Building* workshop = nullptr;
+    for (const auto& [id, b] : sim.buildings())
+        if (b.owner == at && b.kind == BuildingKind::Workshop) workshop = &b;
+    CHECK(workshop != nullptr);
+    Command champion;
+    champion.type = Command::Type::Sow;
+    champion.building = workshop->id;
+    champion.kind = UnitKind::Brute;
+    sim.give_silver_for_tests(at, 20);
+    CHECK(sim.command(at, champion) == CommandResult::CannotAfford);  // no bar, no champion
+    sim.give_adamant_for_tests(sp, 1);
+    sim.teleport_hero(sim.player(sp)->hero, sim.shop().pos);
+    Command sell;
+    sell.type = Command::Type::Sell;
+    sell.building = kAdamantToAthens;
+    CHECK(sim.command(sp, sell) == CommandResult::Ok);
+    CHECK(sim.player(sp)->adamant == 0);
+    CHECK(sim.player(at)->adamant == 1);
+    CHECK(sim.command(at, champion) == CommandResult::Ok);
+    CHECK(sim.player(at)->adamant == 0);
+}

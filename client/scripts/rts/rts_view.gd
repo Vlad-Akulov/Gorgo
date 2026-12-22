@@ -23,13 +23,13 @@ const MAX_FIELDS := 4
 const BUILD_COSTS := {2: [90, 30], 4: [80, 0], 5: [70, 60], 6: [90, 80], 7: [100, 0], 8: [160, 0], 9: [60, 30]}
 # The scarce economy, the server's default (game/src/economy.cpp): [silver, wood].
 const SCARCE_BUILD := {2: [6, 3], 4: [4, 0], 5: [5, 4], 6: [9, 6], 7: [5, 0], 8: [10, 0], 9: [4, 3]}
-const SCARCE_UNIT := {1: [2, 0], 2: [1, 2], 3: [4, 3], 4: [2, 0], 5: [3, 1], 6: [4, 2], 7: [2, 1], 9: [3, 0]}
+const SCARCE_UNIT := {1: [2, 0], 2: [1, 2], 3: [4, 3, 1], 4: [2, 0], 5: [3, 1], 6: [4, 2], 7: [2, 1], 9: [3, 0]}
 const RICH_UNIT := {1: [15, 0], 2: [30, 10], 3: [60, 20], 4: [12, 0], 5: [40, 13], 6: [70, 23], 7: [25, 0], 9: [70, 0]}
 const BUILD_NAMES := {2: "tooth field", 4: "sawmill", 5: "barracks", 6: "pit", 7: "farm", 8: "workshop", 9: "tannery"}
 const ATHENS_NAMES := {2: "agora", 7: "farm", 8: "workshop", 9: "tannery"}
 var athens := false  # we are the Athens seat: same view, its own buildings and troops
 const BUILD_TINT := {7: Color(0.55, 0.75, 0.3), 8: Color(0.8, 0.55, 0.25), 4: Color(0.62, 0.42, 0.22), 5: Color(0.85, 0.3, 0.25), 6: Color(0.35, 0.3, 0.4), 9: Color(0.6, 0.45, 0.3)}
-const MAKES := {2: [1, 4, 7], 5: [2, 5], 6: [3, 6], 8: [9]}  # which troops each building raises (tiered economy)
+const MAKES := {2: [1, 4, 7], 5: [2, 5], 6: [3, 6], 8: [9, 3]}  # which troops each building raises (tiered economy)
 var build_kind := 2
 var tiered := false  # sticky: the Thebes start with wood only when the server runs the tiered economy
 
@@ -835,6 +835,8 @@ func unit_price(kind: int) -> Array:
 		return [RICH_UNIT[kind][0], 0]
 	if athens and (kind == 5 or kind == 7):
 		return [3, 0]
+	if athens and kind == 3:  # Athens' champion, raised at the Workshop
+		return [4, 0, 1]
 	return SCARCE_UNIT[kind]
 
 func build_price(bk: int) -> Array:
@@ -848,7 +850,8 @@ func build_price(bk: int) -> Array:
 func price_text(p: Array) -> String:
 	if not is_scarce():
 		return str(p[0]) if int(p[1]) == 0 else "%d + %dw" % [p[0], p[1]]
-	return "%ds" % p[0] if int(p[1]) == 0 else "%ds %dw" % [p[0], p[1]]
+	var text: String = "%ds" % p[0] if int(p[1]) == 0 else "%ds %dw" % [p[0], p[1]]
+	return text + (" %da" % p[2] if p.size() > 2 else "")
 
 func count_own(bk: int) -> int:
 	var n := 0
@@ -1481,7 +1484,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_2: sow(7 if athens else 2)
 			KEY_3: sow(5 if athens else 3)
 			KEY_4: sow(9 if athens else 4)
-			KEY_5: sow(5)
+			KEY_5: sow(3 if athens else 5)
 			KEY_6: sow(6)
 			KEY_7: sow(7)
 			KEY_G: send_to_shop()
@@ -1570,6 +1573,9 @@ func sow(kind: int) -> void:
 		return
 	if int(cost[1]) > 0 and int(me().get("wood", 0)) < cost[1] and int(me().get("arms", 0)) == 0:
 		hud.toast("Not enough wood")
+		return
+	if cost.size() > 2 and int(me().get("adamant", 0)) < cost[2]:
+		hud.toast("Needs adamantium: the Spartan brings it out of the Labyrinth and sells it")
 		return
 	if int(f.queued) >= 4:
 		hud.toast("Queue is full")

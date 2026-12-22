@@ -21,6 +21,7 @@ const SPARTA := {
 		["Q / R", "War cry (roots nearby Thebans) / javelin volley"],
 		["1-9 / L / T", "At the shop: buy upgrades / loot the till (from season 4) / sell goods"],
 		["F4 / F5", "At the shop: sell beast pelts to Athens / to Thebes (their Tannery arms their spearmen with them)"],
+		["F6 / F7", "At the shop: sell adamantium from the Labyrinth to Athens / to Thebes (their heaviest troops need it)"],
 		["Esc", "This help (the game keeps running)"],
 	],
 	"tips": [
@@ -43,6 +44,7 @@ const ATHENS := {
 		["Click a Worker", "The build menu: Agora, Farm, Workshop, Tannery (or press B / V / N / K, then click a green spot)"],
 		["1 / 2 / 3", "Raise a Worker / Trader / Slinger at an Agora"],
 		["4", "Raise a Hoplite at a Workshop (costs 3 silver and 1 Arm)"],
+		["5", "Raise a Champion at a Workshop (4 silver and 1 adamantium, which only the Spartan can bring you)"],
 		["Arrows / Ctrl+WASD / screen edge", "Pan the camera"],
 		["Mouse wheel", "Zoom"],
 		["Esc", "Clear selection; press again for this help"],
