@@ -141,6 +141,7 @@ const MERCHANTS := {
 		["C", "Raise a caravan: your own Trader, which works the posts and the port by itself (up to 3)"],
 		["G", "Hire a guard: a tough, fairly quick unit (9 m/s, heroes run 12) that attacks any hero it sees. Click it, then right-click to move it, or A and click to attack-move. Each living guard also cuts a Spartan loot."],
 		["+ / -", "Raise or lower a markup (50% to 200%)"],
+		["Space", "Look where your caravans or guards are under attack"],
 		["Toggle a good", "Withhold it: a boycott costs you sales but starves a side"],
 		["Arrows / wheel", "Pan and zoom"],
 		["Esc", "This help"],

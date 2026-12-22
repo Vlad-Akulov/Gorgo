@@ -113,9 +113,22 @@ def city_wall(m, A, B):
 
 @asset("watch_tower", "athens", "Tower with archers, 2x2 tiles", (0.93, 0.92, 0.86), (0.22, 0.38, 0.65), 1.4)
 def watch_tower(m, A, B):
-    m.box(A, (0, 0, 0), (2.2, 6, 2.2))
-    m.box(A, (0, 6, 0), (2.8, 0.6, 2.8))
-    m.cyl(B, (0, 6.6, 0), 1.6, 1.4, 4, r_top=0.0, rot=(0, math.pi / 4, 0))
+    turn = (0, math.pi / 4, 0)  # a four-sided cylinder turned square
+    m.box(A, (0, 0, 0), (2.6, 0.8, 2.6))  # plinth
+    m.cyl(A, (0, 0.8, 0), 1.56, 4.0, 4, r_top=1.3, rot=turn)  # battered shaft
+    m.box(B, (0, 0, 1.3), (0.75, 1.5, 0.16))  # door
+    for x, z, w, d in ((0, 1.02, 0.18, 0.12), (0, -1.02, 0.18, 0.12), (1.02, 0, 0.12, 0.18), (-1.02, 0, 0.12, 0.18)):
+        m.box(B, (x, 2.9, z), (w, 0.8, d))  # arrow slits
+    m.box(B, (0, 4.8, 0), (2.5, 0.3, 2.5))  # painted band
+    m.box(A, (0, 5.1, 0), (3.0, 0.5, 3.0))  # fighting deck
+    for x in (-1.25, 0, 1.25):
+        for z in (-1.25, 0, 1.25):
+            if x or z:
+                m.box(A, (x, 5.6, z), (0.5, 0.55, 0.5))  # merlons
+    for x in (-0.75, 0.75):
+        for z in (-0.75, 0.75):
+            m.box(A, (x, 5.6, z), (0.22, 1.2, 0.22))  # roof posts
+    m.cyl(B, (0, 6.8, 0), 1.5, 1.2, 4, r_top=0.0, rot=turn)
 
 
 @asset("olive_tree", "athens", "Resource node, Oil and Favor", (0.40, 0.50, 0.30), WOOD, 1.4)

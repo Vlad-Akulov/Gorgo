@@ -46,6 +46,7 @@ var _src_button: Button
 var _age := 0.0
 var sources_label: Label
 const FOLLOWER_RATE := 0.03  # Devotion per second per living Theban unit (GodConfig.per_follower_per_s)
+const GIANT_AFTER_S := 360   # no Giant before this much of the match (GodConfig.giant_after_s)
 var buttons := {}
 const KEY_OF := {1: "1", 2: "2", 3: "3", 4: "4", 5: "5", 6: "6", 7: "7", 8: "8", 9: "9", 10: "0", 11: "-", 12: "="}  # the rest are click only
 var _toast := 0.0
@@ -169,14 +170,19 @@ func _process(dt: float) -> void:
 		var left := int(cd[int(p.id) - 1]) if cd.size() >= int(p.id) else 0
 		var b: Button = buttons[int(p.id)]
 		var txt := "%s  %s  (%d)" % [KEY_OF.get(int(p.id), "   "), p.name, int(p.cost)]
+		var early := _giant_wait(int(p.id))  # the server refuses an early Giant: show the wait instead of a live button
+		if early > 0:
+			txt += "  in %d:%02d" % [early / 60, early % 60]
 		if left > 0:
 			txt += "  %ds" % left
 		if armed == int(p.id):
 			txt = "> " + txt + "  click the map"
 		b.text = txt
-		b.disabled = left > 0 or dev < int(p.cost)
+		b.disabled = left > 0 or early > 0 or dev < int(p.cost)
 		var why := ""
-		if left > 0:
+		if early > 0:
+			why = "\nThe Giants wake in %d:%02d." % [early / 60, early % 60]
+		elif left > 0:
 			why = "\nResting: %d s." % left
 		elif dev < int(p.cost):
 			why = "\nNeeds %d Devotion, you have %d." % [int(p.cost), dev]
@@ -193,6 +199,15 @@ func _process(dt: float) -> void:
 		_toast -= dt
 		if _toast <= 0:
 			hint_label.text = "Stall the match: if the clock runs out, the Gods win."
+
+## Seconds until a Giant may be sent (0 for every other power, and once it may).
+func _giant_wait(id: int) -> int:
+	if id != 15 and id != 16 or view.net == null or int(view.net.match_seconds) <= 0:
+		return 0
+	var m: Dictionary = view._world.get("match", {}) if view._world is Dictionary else {}
+	if not m.has("left"):
+		return 0
+	return maxi(0, GIANT_AFTER_S - (int(view.net.match_seconds) - int(m.left)))
 
 func _refresh_daimon_box() -> void:
 	var frame := Engine.get_process_frames()

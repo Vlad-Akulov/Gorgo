@@ -327,10 +327,21 @@ static func built(entity: String) -> Node3D:
 	root.free()
 	return null
 
-## The watch towers are Thebes': the stock model wears Athenian blue.
+## The watch towers are Thebes': the stock model wears Athenian blue. Only the blue paint turns purple; the
+## stonework stays stone, so the door, slits and parapet read.
 static func dress(node: Node3D, entity: String) -> void:
-	if entity == "watch_tower":
-		tint(node, Color(0.55, 0.3, 0.75), 0.6)
+	if entity != "watch_tower":
+		return
+	for m in node.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		for s in mi.mesh.get_surface_count():
+			var base := mi.get_active_material(s) as StandardMaterial3D
+			if base != null and base.albedo_color.b > base.albedo_color.r + 0.1:
+				var c := base.duplicate() as StandardMaterial3D
+				c.albedo_color = Color(0.45, 0.2, 0.65)
+				mi.set_surface_override_material(s, c)
 
 static func _flat(c: Color) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()

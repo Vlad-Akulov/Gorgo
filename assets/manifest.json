@@ -70,7 +70,7 @@
 {"entity": "granary", "file": "models/granary.glb", "height_m": 4.8, "radius_m": 3.0, "faction": "athens", "prototype0": false, "triangles": 60, "role": "Stores Grain, 3x3 tiles"},
 {"entity": "agora_market", "file": "models/agora_market.glb", "height_m": 3.5, "radius_m": 4.0, "faction": "athens", "prototype0": false, "triangles": 152, "role": "Trade hub for Silver/Favor, 4x4 tiles"},
 {"entity": "city_wall", "file": "models/city_wall.glb", "height_m": 4.0, "radius_m": 2.0, "faction": "athens", "prototype0": false, "triangles": 60, "role": "Wall segment, one tile long, snaps end to end"},
-{"entity": "watch_tower", "file": "models/watch_tower.glb", "height_m": 8.0, "radius_m": 1.4, "faction": "athens", "prototype0": false, "triangles": 32, "role": "Tower with archers, 2x2 tiles"},
+{"entity": "watch_tower", "file": "models/watch_tower.glb", "height_m": 8.0, "radius_m": 1.4, "faction": "athens", "prototype0": false, "triangles": 264, "role": "Tower with archers, 2x2 tiles"},
 {"entity": "olive_tree", "file": "models/olive_tree.glb", "height_m": 3.58, "radius_m": 1.4, "faction": "athens", "prototype0": false, "triangles": 52, "role": "Resource node, Oil and Favor"},
 {"entity": "argonaut", "file": "models/argonaut.glb", "height_m": 1.78, "radius_m": 0.4, "faction": "argo", "prototype0": false, "triangles": 168, "role": "Tactics unit, one grid tile"},
 {"entity": "argo_ship", "file": "models/argo_ship.glb", "height_m": 8.6, "radius_m": 3.0, "faction": "argo", "prototype0": false, "triangles": 80, "role": "The Argo vessel: mission hub and sea-map piece"},
