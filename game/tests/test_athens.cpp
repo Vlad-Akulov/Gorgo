@@ -72,6 +72,29 @@ TEST(athens_cannot_sow_thebes_troops_and_thebes_cannot_build_farms) {
     CHECK(r.sim.command(r.th, b) == CommandResult::Invalid);
 }
 
+TEST(hostile_commands_from_either_city_are_refused) {
+    Rig r;
+    const Building* agora = r.find(r.at, BuildingKind::ToothField);
+    for (int k = 0; k < 256; ++k)
+        if (k != int(UnitKind::Worker) && k != int(UnitKind::Trader) && k != int(UnitKind::Hoplite) && k != int(UnitKind::Slinger)) CHECK(r.sow(r.at, *agora, UnitKind(k)) != CommandResult::Ok);
+    CHECK(r.sow(r.th, *agora, UnitKind::Worker) != CommandResult::Ok);  // someone else's building
+    Command t;
+    t.type = Command::Type::Trade;
+    for (int act : {0, 6, 99, 255, 100000}) {
+        t.building = uint32_t(act);
+        CHECK(r.sim.command(r.th, t) != CommandResult::Ok);
+    }
+    t.building = 1;
+    CHECK(r.sim.command(r.at, t) != CommandResult::Ok);  // doctrines are Theban
+    Command b;
+    b.type = Command::Type::Build;
+    b.target = r.find(r.at, BuildingKind::Farm)->pos + Vec2{9.0f, 9.0f};
+    for (uint32_t k : {9u, 100u, 255u, 100000u}) {
+        b.building = k;
+        CHECK(r.sim.command(r.at, b) != CommandResult::Ok);
+    }
+}
+
 TEST(grain_flows_from_farm_to_workshop_to_hoplite) {
     Rig r;
     const Building* agora = r.find(r.at, BuildingKind::ToothField);
@@ -136,7 +159,8 @@ TEST(bots_run_an_athenian_economy_and_thebes_buy_its_arms) {
     CHECK(sim.kleos(Faction::Athens) > 0);  // it traded
     CHECK(hoplites > 0);
     std::printf("athens kleos %d, hoplites %d, theban arms peak %d, doctrine ticks %d\n", sim.kleos(Faction::Athens), hoplites, arms_peak, doctrine_ticks);
-    CHECK(arms_peak > 0);
+    CHECK(arms_peak >= 3);  // the Arms runner keeps fetching; the waves do not call it back
+    CHECK(doctrine_ticks > 2 * 60 * 60);  // doctrines kept coming all match, not just once
 }
 
 TEST(razing_a_stocked_workshop_gives_the_hero_its_goods) {

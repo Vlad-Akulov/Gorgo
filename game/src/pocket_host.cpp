@@ -57,9 +57,12 @@ PocketStateMsg PocketHost::take_state_msg() {
     m.status = uint8_t(p.status());
     m.tick = p.tick();
     m.turns_held = uint8_t(std::min<uint32_t>(mission_.turns_held(), 255));
+    // While planning, `ap` is what the unit will have when the turn starts (base plus provisions).
+    const bool planning = p.intruder_speed_pct() == 100 && p.status() == pocket::Status::kOpen;
     for (size_t i = 0; i < p.units().size(); ++i) {
         const pocket::Unit& u = p.units()[i];
-        m.units.push_back({u.cx, u.cy, u.hp, u.ap, uint8_t((u.alive() ? 1 : 0) | (p.unit_armed(unsigned(i)) ? 2 : 0))});
+        const uint8_t ap = planning && u.alive() ? uint8_t(p.config().ap_per_turn + p.bonus_ap()) : u.ap;
+        m.units.push_back({u.cx, u.cy, u.hp, ap, uint8_t((u.alive() ? 1 : 0) | (p.unit_armed(unsigned(i)) ? 2 : 0))});
     }
     for (const auto& e : inside_) {
         if (m.intruders.size() >= kPocketMaxIntruders) break;

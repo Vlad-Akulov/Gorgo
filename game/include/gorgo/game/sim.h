@@ -409,7 +409,7 @@ public:
     // Pit = Brute, Drummer; classic: every unit comes from a tooth field).
     bool can_make(const Building& b, UnitKind kind) const;
     static bool raises_units(BuildingKind k) { return k == BuildingKind::ToothField || k == BuildingKind::Barracks || k == BuildingKind::Pit || k == BuildingKind::Workshop; }
-    int workers_near(Vec2 at, float radius, uint32_t except = 0) const;
+    int workers_near(Vec2 at, float radius, uint32_t except = 0, Faction who = Faction::Thebes) const;  // one city's workers only
     int workers_at(const Node& mine, uint32_t except = 0) const;  // workers within a mine's radius
     // Test hook: hurts a hero as an enemy would (respawn protection and the diminishing reward apply).
     void damage_hero_for_tests(uint32_t hero_id, int amount);

@@ -78,7 +78,7 @@ func _on_state(s: Dictionary) -> void:
 	for i in (s.get("units", []) as Array).size():
 		var u: Dictionary = s["units"][i]
 		units.append({"id": i, "cell": Vector2i(int(u["cx"]), int(u["cy"])), "hp": int(u["hp"]), "ap": int(u["ap"]),
-			"armed": int(u["armed"]) == 1, "alive": int(u["alive"]) == 1})
+			"armed": int(u["armed"]) == 1, "alive": int(u["alive"]) == 1, "planned_ap": int(u["ap"])})
 	var intruders := []
 	for e in s.get("intruders", []):
 		intruders.append({"id": int(e["id"]), "cell": Vector2i(int(e["cx"]), int(e["cy"])), "faction": "", "loud": false})
@@ -110,7 +110,8 @@ func _apply_clock(tick: int) -> void:
 		# Orders are planned against the AP the units will have when the turn starts.
 		for u in _snap["units"]:
 			if u["alive"]:
-				u["ap"] = int(_arena.get("ap", 6))
+				# The server's figure while it is planning (it includes Athenian provisions); the base figure otherwise.
+				u["ap"] = maxi(int(u.get("planned_ap", 0)), int(_arena.get("ap", 6)))
 
 ## Orders typed this round for a unit (they are resent whole each time one is added).
 func queue_of(unit: int) -> Array:
