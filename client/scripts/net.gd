@@ -5,6 +5,7 @@ extends Node
 signal world_updated
 signal event_received(ev: Dictionary)
 signal welcome_received(w: Dictionary)
+signal new_match  # the welcome names another match than the one we were in: drop what belongs to the old one
 signal status_changed(s: Dictionary)
 signal command_result(r: Dictionary)
 signal pocket_arena_received(a: Dictionary)
@@ -213,7 +214,13 @@ func _handle(m: Dictionary) -> void:
 			me_faction = _faction_of(m.get("faction", 0))
 			map_name = str(m.get("map", map_name))
 			tick_hz = int(m.get("tick_hz", 60))
-			match_seed = int(m.get("seed", 0))
+			var seed_now := int(m.get("seed", 0))
+			if match_seed != 0 and seed_now != match_seed:
+				interp.clear()
+				world = {}
+				render_world = {}
+				new_match.emit()
+			match_seed = seed_now
 			weapon_offers = m.get("weapons", [])
 			match_seconds = int(m.get("match_seconds", 0))
 			interp.tick_hz = float(tick_hz)  # (the bridge repeats the welcome every second: do not clear here)

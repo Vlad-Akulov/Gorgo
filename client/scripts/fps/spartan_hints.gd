@@ -122,6 +122,9 @@ func _on_command_result(r: Dictionary) -> void:
 		"out_of_reach": _sale_note = "Stand at the counter to sell"
 
 func _ready() -> void:
+	Net.new_match.connect(func() -> void:
+		_standard_hp.clear()
+		_standard_hit.clear())
 	Net.command_result.connect(_on_command_result)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE

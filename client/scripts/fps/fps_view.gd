@@ -95,6 +95,7 @@ func _ready() -> void:
 	Net.world_updated.connect(_on_world)
 	Net.event_received.connect(_on_event)
 	Net.welcome_received.connect(func(_w: Dictionary) -> void: _load_map())
+	Net.new_match.connect(_on_new_match)
 	_maze = MazeView.new()
 	_maze.name = "Maze"
 	add_child(_maze)
@@ -595,6 +596,15 @@ func _on_world() -> void:
 				(gone["node"] as Node3D).queue_free()
 			_entities.erase(id)
 	_update_hud(mine)
+
+
+## A rematch: entity ids start again, and last match's best health and carried goods say nothing about this one.
+func _on_new_match() -> void:
+	for id in _entities:
+		(_entities[id]["node"] as Node3D).queue_free()
+	_entities.clear()
+	_hp_max = 100
+	_carried = Vector2i.ZERO
 
 
 ## The Labyrinth: the Minotaur (a monster entity of kind 3), the gate prompt, and the lighting that suits being underground.

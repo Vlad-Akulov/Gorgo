@@ -185,6 +185,7 @@ func setup(p_map_name: String = "") -> void:
 		net.world_updated.connect(func(): _on_world(net.render_world if "render_world" in net else net.world))
 		net.event_received.connect(_on_event)
 		net.welcome_received.connect(_on_welcome)
+		net.new_match.connect(_on_new_match)
 		if net.has_signal("command_result"):
 			net.command_result.connect(_on_command_result)
 		if net.has_signal("status_changed"):
@@ -486,6 +487,26 @@ func _on_welcome(w) -> void:
 	var m := str(w.get("map", ""))
 	if m != "" and m != map_name:
 		_load_map(m)
+
+## A rematch: entity ids start again, so nothing from the last match may be reused, and nothing in it "dies".
+func _on_new_match() -> void:
+	for id in ents:
+		ents[id].node.queue_free()
+	ents.clear()
+	selected.clear()
+	selected_field = 0
+	for k in _trade_marks:
+		(_trade_marks[k] as Node3D).queue_free()
+	_trade_marks.clear()
+	cancel_build()
+	attack_armed = false
+	drag_active = false
+	raid_ms = -100000
+	_focused_once = false  # look at our own base again
+	if hud != null:
+		hud.minimap.reset_fog()
+	if gods_panel != null:
+		gods_panel.forget_match()
 
 func _on_command_result(r) -> void:
 	var res := str(r.get("result", "ok")) if r is Dictionary else "ok"
