@@ -20,7 +20,7 @@ var _mine_dist := 0.0
 var _standards: Array = []
 var _shrines: Array = []   # [Vector3 pos, capture_pct, cooldown_s]
 var _objs: Array = []      # [Vector3 pos, color, label]
-var _maze_goal := ""       # the Labyrinth goal line, empty on the surface
+var _maze_goal: Label      # what to do in the Labyrinth, empty on the surface
 const THREAD_COL := Color(1.0, 0.85, 0.3)
 const HEART_COL := Color(1.0, 0.35, 0.3)
 var _carrying := false
@@ -172,13 +172,25 @@ func _ready() -> void:
 	_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_prompt)
 
+	_maze_goal = Label.new()
+	_maze_goal.position = Vector2(20, 72)  # the surface reminder's place, which is hidden down here
+	_maze_goal.size = Vector2(420, 0)
+	_maze_goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_maze_goal.add_theme_font_size_override("font_size", 17)
+	_maze_goal.add_theme_color_override("font_color", Color(1, 0.92, 0.6))
+	_maze_goal.add_theme_color_override("font_outline_color", Color.BLACK)
+	_maze_goal.add_theme_constant_override("outline_size", 6)
+	_maze_goal.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_maze_goal)
+
 var _age := 0.0
 var intro: IntroBanner  # while the first-run card is up it says all this, and the two overlapped
 
 func _process(dt: float) -> void:
 	_age += dt
-	_objective.get_parent().visible = _age < 45.0 and not is_instance_valid(intro)  # the reminder fades; Esc has the full list
 	var hero: Array = Net.local_hero()
+	var below := hero.size() > 2 and MazeView.inside(float(hero[1]))
+	_objective.get_parent().visible = _age < 45.0 and not below and not is_instance_valid(intro)  # the reminder fades; Esc has the full list
 	var w: Dictionary = Net.world
 	var me: Dictionary = w.get("me", {})
 	_mine_valid = false
@@ -188,7 +200,7 @@ func _process(dt: float) -> void:
 	_shop_panel.text = ""
 	_shop_panel.position = Vector2(get_viewport_rect().size.x - 550.0, 64)  # top right, clear of the sale prompt below
 	_objs.clear()
-	_maze_goal = ""
+	_maze_goal.text = ""
 	_carrying = false
 	_shop_valid = false
 	var shop = w.get("shop", null)
@@ -291,7 +303,7 @@ func _process(dt: float) -> void:
 			if int(o[5]) == 0 and not _carrying:
 				_objs.append([p3, RELIC_COL, "RELIC  %dm" % int(d)])
 	if maze_rows > 0:
-		_maze_goal = "LABYRINTH: open the shards (%d / %d) for loot and Kleos, reach THE HEART for a big Kleos prize. Run from the Minotaur: it hurts, then pauses to feed. Leave by a gate (F)." % [shards_taken, shards_total]
+		_maze_goal.text = "LABYRINTH: open the shards (%d / %d) for loot and Kleos, reach THE HEART for a big Kleos prize. Run from the Minotaur: it hurts, then pauses to feed. Leave by a gate (F)." % [shards_taken, shards_total]
 	if shop is Dictionary:
 		_shop_valid = true
 		_shop_t = Vector3(float(shop.get("x", 0)), 3.0, float(shop.get("y", 0)))
@@ -356,6 +368,8 @@ func _process(dt: float) -> void:
 		else:
 			var secs := float(best[4]) * RAID_TIME / 100.0
 			prompt = "Stripping the mine: %.1f / %.0f s" % [secs, RAID_TIME]
+	elif below:
+		pass  # shops, Standards and mines are all up on the surface
 	elif _shop_valid and int(me.get("drachma", 0)) >= 40 and bool(shop.get("open", true)):
 		prompt = "You have %d Drachma: spend it at the SHOP (the Corinthian Exchange, about %d m away)" % [int(me.get("drachma", 0)), int(_shop_dist)]
 	elif int(me.get("standards", 0)) < 2:
@@ -387,10 +401,6 @@ func _draw() -> void:
 		_marker(r[0], SHRINE_COL if r[2] == 0 else Color(0.5, 0.5, 0.5), "SHRINE %s" % ("" if r[2] == 0 else "(rests)"))
 	for ob in _objs:
 		_marker(ob[0], ob[1], ob[2], ob.size() > 3 and bool(ob[3]))
-	if _maze_goal != "":
-		var f := ThemeDB.fallback_font
-		var w := get_viewport_rect().size.x
-		draw_string(f, Vector2(24, 84), _maze_goal, HORIZONTAL_ALIGNMENT_LEFT, w - 48, 20, Color(1, 0.92, 0.6))
 	if _shop_valid:
 		_marker(_shop_t, SHOP_COL, "SHOP  %dm" % int(_shop_dist))
 	if _mine_valid and _mine_dist > MINE_RADIUS:
@@ -420,8 +430,8 @@ func _marker(p: Vector3, col: Color, text: String, edge_arrow := false) -> void:
 		var pts := PackedVector2Array([sp + Vector2(0, -14), sp + Vector2(10, 0), sp + Vector2(0, 14), sp + Vector2(-10, 0)])
 		draw_colored_polygon(pts, col)
 		draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[3], pts[0]]), Color.BLACK, 2.0)
-		draw_string_outline(font, sp + Vector2(-50, -22), text, HORIZONTAL_ALIGNMENT_CENTER, 100, 14, 5, Color.BLACK)
-		draw_string(font, sp + Vector2(-50, -22), text, HORIZONTAL_ALIGNMENT_CENTER, 100, 14, col)
+		draw_string_outline(font, sp + Vector2(-200, -22), text, HORIZONTAL_ALIGNMENT_CENTER, 400, 14, 5, Color.BLACK)  # wide: long names were cut off
+		draw_string(font, sp + Vector2(-200, -22), text, HORIZONTAL_ALIGNMENT_CENTER, 400, 14, col)
 		return
 	if not edge_arrow:
 		return
