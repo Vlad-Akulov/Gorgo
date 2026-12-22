@@ -180,6 +180,9 @@ struct AbilityConfig {
 // The tiered Theban economy (docs/prototype.md, "Wood and blueprints"). Off by default so the old rules keep their tests;
 // the server turns it on (--classic-economy turns it off again). Every number is a guess.
 struct EconomyConfig {
+    int scarce_pop_cap = 30;        // scarce: a city stays small, so each person (and each bar of adamantium) counts
+    int scarce_elite_room = 6;      // scarce: troops that cost adamantium may stand this far above the cap
+    float scarce_hero_regen = 2.0f; // scarce: a Spartan who gets clear heals this much a second
     bool tiered = false;
     int start_wood = 60;
     float base_bronze = 0.5f;          // the flat trickle (2/s in the classic economy): gold now comes from workers at mines

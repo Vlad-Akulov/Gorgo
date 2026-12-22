@@ -4,8 +4,11 @@ The server's default (`--classic-economy` turns it off together with the tiers).
 nothing, gather slowly and pay in small change, so every delivery matters.
 
 - **Start:** 4 silver, and three people: Thebes two Workers and a Runner, Athens two Workers and a Trader.
-- **Gathering:** about 1 silver every 17 s per Worker at a mine, wood a little slower at a Sawmill. A third of the
+- **Gathering:** about 1 silver every 22 s per Worker at a mine, wood a little slower at a Sawmill. A third of the
   Theban Workers go to the wood on their own.
+- **A small city:** 30 people at most. Troops that cost adamantium get 6 places of their own above that, so a full city
+  still has a use for a bar.
+- **The Spartan heals** 2 health a second once clear of a fight, so getting away is worth it.
 - **No blueprints:** a Barracks or a Pit only needs its silver and wood.
 
 | Unit | silver | wood |

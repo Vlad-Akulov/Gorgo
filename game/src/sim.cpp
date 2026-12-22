@@ -332,7 +332,8 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         if (c.kind < UnitKind::Runner || c.kind > UnitKind::Hoplite || c.kind == UnitKind::Guard) return CommandResult::Invalid;
         if (!unit_unlocked(player_index, c.kind)) return CommandResult::Locked;
         if (field.queue.size() >= kSowQueueMax) return CommandResult::QueueFull;
-        if (population(player_index) >= kPopCap) return CommandResult::PopulationCap;
+        const bool elite = config_.economy.scarce && price_of(c.kind, p.faction == Faction::Athens).adamant > 0;
+        if (population(player_index) >= population_cap() + (elite ? size_t(config_.economy.scarce_elite_room) : 0)) return CommandResult::PopulationCap;
         // Tiered: the Barracks and Pit troops also cost wood (a third of the Bronze price: spears and shields are timber).
         const bool athenian = p.faction == Faction::Athens;
         const UnitPrice price = price_of(c.kind, athenian);
@@ -488,7 +489,7 @@ size_t Sim::population(uint8_t player) const {
     return n;
 }
 
-size_t Sim::population_cap() const { return kPopCap; }
+size_t Sim::population_cap() const { return config_.economy.scarce ? size_t(config_.economy.scarce_pop_cap) : size_t(kPopCap); }
 
 void Sim::tick_hero(Hero& h, float dt) {
     h.hurt = std::max(0.0f, h.hurt - dt);

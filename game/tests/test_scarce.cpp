@@ -164,3 +164,27 @@ TEST(a_bot_delves_only_while_standing_at_a_mouth) {
     sim.teleport_hero(hero, mouth + Vec2{20.0f, 0.0f});
     CHECK(!sim.delve_at_mouth(sp, 100.0f));
 }
+
+TEST(a_scarce_city_stays_small_but_adamantium_troops_get_room) {
+    SimConfig c = scarce();
+    c.economy.scarce_pop_cap = 3;  // the three people it starts with
+    Sim sim(arena(), c);
+    const uint8_t at = sim.add_player(Faction::Athens, "a", false);
+    sim.begin_match();
+    uint32_t agora = 0, workshop = 0;
+    for (const auto& [id, b] : sim.buildings())
+        if (b.owner == at) {
+            if (b.kind == BuildingKind::Workshop) workshop = id;
+            if (b.kind == BuildingKind::ToothField) agora = id;
+        }
+    sim.give_silver_for_tests(at, 20);
+    sim.give_adamant_for_tests(at, 1);
+    Command sow;
+    sow.type = Command::Type::Sow;
+    sow.building = agora;
+    sow.kind = UnitKind::Worker;
+    CHECK(sim.command(at, sow) == CommandResult::PopulationCap);
+    sow.building = workshop;
+    sow.kind = UnitKind::Brute;
+    CHECK(sim.command(at, sow) == CommandResult::Ok);
+}
