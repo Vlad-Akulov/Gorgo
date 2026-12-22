@@ -158,6 +158,7 @@ struct Event {
                           // aside; Sappers: extra damage to Standards; Hounds: mines still raided; Hecatomb: seconds of
                           // curse lifted; Smugglers: 0)
         ArmsPolicy,       // Athens changed its mind: a = the ArmsPolicy, b = the Athenian player, value = the price (0: refused)
+        KleosGoal,        // Thebes scored for growing: a = a UnitKind, or 100 + a BuildingKind, b = the Theban player, value = halves of a Kleos
     };
     Type type = Type::Fire;
     uint32_t a = 0, b = 0;
@@ -528,6 +529,8 @@ public:
     bool has_merchants() const;
     bool is_rts(uint8_t player) const { return player < players_.size() && (players_[player].faction == Faction::Thebes || players_[player].faction == Faction::Athens); }  // seats that sow units
     bool has_athens() const { return athens_present(); }
+    int theban_growth_halves() const { return growth_halves_; }  // Kleos from building and raising, in halves
+    int manned_mines() const;                                // Theban mines with a Theban unit at them
     ArmsPolicy arms_policy() const;  // Athens' (Fair without one)
     int workshop_arm_price() const { return arms_policy() == ArmsPolicy::Dear ? config_.athens.dear_arm_price : config_.athens.arm_price; }
     // The Argo's provisions: with `consume` false, only whether the Farms hold enough; with true, take it and pay Athens.
@@ -670,6 +673,7 @@ private:
     void pay_spartan(uint8_t player, int drachma, int kleos);
     void tick_trade(float dt);
     void tick_beacons(float dt);
+    void tick_theban_goals(float dt);
     CommandResult trade_command(uint8_t player, const Command& c);
     CommandResult loot_shop(uint8_t player);  // the shop's till, for whoever is standing there (the Spartan's Loot, the Spartan's Loot)
     void tick_units(float dt);
@@ -708,6 +712,10 @@ private:
     Port port_;
     std::vector<TradePost> posts_;
     std::vector<Beacon> beacons_;
+    int growth_halves_ = 0;
+    int best_units_[8] = {}, best_buildings_[10] = {};  // the most of each kind Thebes have had at once
+    bool growth_started_ = false;                       // what a city starts with pays nothing
+    float mine_kleos_ = 0;  // seconds banked toward the mines' next Kleos, summed over manned mines
     std::vector<WorldEvent> world_events_;
     float next_world_event_ = 0;
     uint64_t world_rng_ = 0;

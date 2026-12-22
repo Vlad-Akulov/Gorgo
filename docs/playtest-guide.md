@@ -23,6 +23,8 @@ You start with two Workers, a Runner, 4 silver and 4 wood.
 
 Look for:
 
+- Do the points for building, training and holding (panel, top left) feel worth chasing? Too much, too little?
+
 - Is the opening slow enough, or just dull? Where did you wait with nothing to do?
 - Did you notice who got the Spartan's pelts, and did it change how you played?
 - Does 30 people feel like a city? Silver tends to pile up once it is full (bot matches reach 400+).

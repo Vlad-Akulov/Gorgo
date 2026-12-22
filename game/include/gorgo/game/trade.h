@@ -26,7 +26,7 @@ struct BeaconConfig {
     int min_units = 4;
     float light_s = 8.0f;
     float douse_s = 5.0f;
-    float kleos_period_s = 25.0f;     // a lit beacon gives the Thebes 1 Kleos per this
+    float kleos_period_s = 20.0f;     // a lit beacon gives the Thebes 1 Kleos per this
     float bronze_per_s = 1.5f;        // and this much Bronze
     int douse_kleos = 2;              // the Spartan's reward for putting one out
     std::vector<Vec2> spots;          // overrides (tests); empty = derived
@@ -38,6 +38,18 @@ struct Beacon {
     float douse = 0;    // seconds of lone Spartan presence toward dousing
     float tick = 0;     // toward the next Kleos
     bool lit = false;
+};
+
+// How Thebes score besides hunting (docs/features/thebes-scoring.md): steady Kleos for mines they keep men at, once the
+// build-up is over, and points for growing: each building finished and unit raised. Points are in halves. A side is paid
+// only for having more of a kind than it ever had, so replacing what was lost pays nothing. Every number is a guess.
+struct ThebanGoalsConfig {
+    float mine_period_s = 100.0f;  // each Theban mine with a Theban unit at it gives 1 Kleos per this
+    // Halves of a Kleos by UnitKind: -, Runner, Shieldwall, Brute (adamantium), Worker, Slinger, Drummer, Trader
+    int unit_halves[8] = {0, 1, 1, 6, 1, 2, 3, 1};
+    // Halves by BuildingKind: -, -, Tooth field, -, Sawmill, Barracks, Pit, -, -, Tannery
+    int building_halves[10] = {0, 0, 6, 0, 2, 6, 10, 0, 0, 4};
+    int buildings_paid = 3;       // only the first few of a kind, or spare silver would buy the match
 };
 
 struct TradeConfig {
@@ -107,6 +119,7 @@ struct TradeConfig {
     Vec2 port_spot;
     Vec2 shop_spot;
     BeaconConfig beacons;
+    ThebanGoalsConfig goals;
 };
 
 // Item ids travel in Command::building.

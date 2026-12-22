@@ -141,3 +141,46 @@ TEST(athens_prices_arms_and_a_refused_thebes_can_still_get_them) {
     for (int i = 0; i < 30; ++i) r.sim.tick();
     CHECK_EQ(r.sim.player(r.th)->arms, r.sim.config().doctrine.arms_cost);
 }
+
+TEST(thebes_score_for_growing_in_halves_and_not_for_replacing_what_they_lost) {
+    Rig r;
+    const Vec2 home = r.sim.map().start("thebes");
+    r.sim.tick();
+    CHECK_EQ(r.sim.theban_growth_halves(), 0);  // the city they start with pays nothing
+    CHECK_EQ(r.sim.kleos(Faction::Thebes), 0);
+    const uint32_t shield = r.sim.spawn_unit(r.th, UnitKind::Shieldwall, home);
+    r.sim.tick();
+    CHECK_EQ(r.sim.theban_growth_halves(), 1);
+    CHECK_EQ(r.sim.kleos(Faction::Thebes), 0);  // half a point is banked, not rounded up
+    r.sim.spawn_unit(r.th, UnitKind::Brute, home);
+    r.sim.tick();
+    CHECK_EQ(r.sim.theban_growth_halves(), 7);
+    CHECK_EQ(r.sim.kleos(Faction::Thebes), 3);
+    r.sim.damage_unit_for_tests(shield, 100000, r.sp);
+    r.sim.tick();
+    r.sim.spawn_unit(r.th, UnitKind::Shieldwall, home);  // a replacement
+    r.sim.tick();
+    CHECK_EQ(r.sim.theban_growth_halves(), 7);
+    r.sim.spawn_unit(r.th, UnitKind::Shieldwall, home);  // one more than ever
+    r.sim.tick();
+    CHECK_EQ(r.sim.theban_growth_halves(), 8);
+    CHECK_EQ(r.sim.kleos(Faction::Thebes), 4);
+}
+
+TEST(a_mine_pays_kleos_only_while_a_theban_unit_holds_it_after_the_build_up) {
+    SimConfig c;
+    c.match_seconds = 3000, c.kleos_goal = 100000;
+    c.trade.buildup_seasons = 0, c.trade.goals.mine_period_s = 2.0f;
+    Sim sim(arena(), c);
+    const uint8_t th = sim.add_player(Faction::Thebes, "t", false);
+    sim.begin_match();
+    CHECK_EQ(sim.manned_mines(), 0);
+    const Node* mine = nullptr;
+    for (const auto& [id, n] : sim.nodes())
+        if (n.owner == Faction::Thebes) mine = &n;
+    CHECK(mine != nullptr);
+    sim.spawn_unit(th, UnitKind::Runner, mine->pos);
+    for (int i = 0; i < int(5 * c.tick_hz); ++i) sim.tick();
+    CHECK_EQ(sim.manned_mines(), 1);
+    CHECK_EQ(sim.kleos(Faction::Thebes), 2);
+}

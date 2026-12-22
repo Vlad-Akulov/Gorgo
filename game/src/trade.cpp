@@ -442,6 +442,49 @@ void Sim::tick_trader(Unit& u) {
 
 namespace gorgo::game {
 
+constexpr float kMineHoldRadius = 8.0f;  // as near as a unit must be to hold a mine
+
+int Sim::manned_mines() const {
+    int n = 0;
+    for (const auto& [id, node] : nodes_) {
+        if (node.owner != Faction::Thebes) continue;
+        bool there = false;
+        for (const auto& [uid, u] : units_)
+            there |= u.hp > 0 && u.owner < players_.size() && players_[u.owner].faction == Faction::Thebes && distance(u.pos, node.pos) <= kMineHoldRadius;
+        n += there;
+    }
+    return n;
+}
+
+void Sim::tick_theban_goals(float dt) {
+    const ThebanGoalsConfig& g = config_.trade.goals;
+    for (const Player& p : players_) {
+        if (p.faction != Faction::Thebes) continue;
+        // The mines pay once the build-up is over and the Spartan can do something about them.
+        if (season() > config_.trade.buildup_seasons) {
+            mine_kleos_ += dt * float(manned_mines());
+            while (mine_kleos_ >= g.mine_period_s) mine_kleos_ -= g.mine_period_s, add_kleos(Faction::Thebes, 1);
+        }
+        int units[8] = {}, built[10] = {};
+        for (const auto& [id, u] : units_)
+            if (u.owner == p.index && u.hp > 0 && size_t(u.kind) < 8) ++units[size_t(u.kind)];
+        for (const auto& [id, b] : buildings_)
+            if (b.owner == p.index && b.hp > 0 && b.build_left <= 0 && size_t(b.kind) < 10) ++built[size_t(b.kind)];
+        auto grow = [&](int have, int& best, int cap, int halves, uint32_t what) {
+            for (; best < have; ++best) {
+                if (!growth_started_ || best >= cap || halves <= 0) continue;
+                const int before = growth_halves_ / 2;
+                growth_halves_ += halves;
+                add_kleos(Faction::Thebes, growth_halves_ / 2 - before);
+                emit({Event::Type::KleosGoal, what, p.index, {}, {}, halves});
+            }
+        };
+        for (int k = 0; k < 8; ++k) grow(units[k], best_units_[k], 255, g.unit_halves[k], uint32_t(k));
+        for (int k = 0; k < 10; ++k) grow(built[k], best_buildings_[k], g.buildings_paid, g.building_halves[k], uint32_t(100 + k));
+        growth_started_ = true;
+    }
+}
+
 // Beacons: Theban fighters light them, the lone Spartan hero puts them out; lit ones pay Bronze and Kleos.
 void Sim::tick_beacons(float dt) {
     const BeaconConfig& bc = config_.trade.beacons;

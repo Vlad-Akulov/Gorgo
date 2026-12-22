@@ -183,6 +183,14 @@ func _on_cue(ev: Dictionary) -> void:
 		"grain_sold":
 			if mine:
 				_sale("grain_sold", "A Theban caravan bought Grain: +%d silver", value)
+		"kleos_goal":  # Thebes scored for growing: buildings and Brutes are news, the rest shows in the score
+			if a >= 100 or a == 3:
+				var what: String = {102: "a Tooth field", 104: "a Sawmill", 105: "a Barracks", 106: "a Pit", 109: "a Tannery", 3: "a Brute"}.get(a, "a building")
+				var points := "%s%s" % [str(value / 2), ".5" if value % 2 == 1 else ""]
+				if f == Net.FACTION_THEBES:
+					_say("%s: +%s Kleos" % [what.substr(2), points], gold)
+				else:
+					_say("Thebes raise %s: +%s Kleos" % [what, points], UiKit.MUTED)
 		"arms_policy":
 			if f == Net.FACTION_THEBES:
 				_say(["Athens sells you Arms at the fair price again: 22 silver", "Athens raises the price of Arms to 33 silver: your doctrines cost more",
