@@ -347,6 +347,8 @@ struct Player {
     int gear = 0;                       // a city: pelts its Tannery has worked into gear for its spearmen (tannery.h)
     float tan = 0;                      // seconds worked on the next one
     int adamant = 0;                    // bars: carried by the Spartan, or held by a city for its heaviest troops
+    bool conduct = false;               // a city: offers a loaded Spartan safe passage (docs/features/safe-passage.md)
+    float conduct_broken = 0;           // seconds left before it will again, after he harmed its people
     float delve = 0;                    // a bot Spartan's time spent delving at a mouth of the Labyrinth (tannery.h)
     double drachma = 0;                 // Spartan money (shrines, kills), spent at the shop
     uint8_t upgrades[kItemSlots] = {};  // levels bought, indexed by Item
@@ -397,6 +399,10 @@ public:
     // Bots cannot walk the Labyrinth: a bot Spartan standing at one of its mouths for long enough comes away with a bar
     // of adamantium (true the moment it does). Anyone may catch them there.
     bool delve_at_mouth(uint8_t player, float dt);
+    // Safe passage (scarce economy): while a city offers it, its people leave a Spartan carrying pelts or adamantium
+    // alone, and pay him extra when he brings them to it.
+    bool offers_conduct(uint8_t city) const;
+    bool spares(uint8_t city, const Hero& h) const;
     const std::vector<MazePortal>& portals() const { return portals_; }
     // Kleos from outside the sim's own rules (a reward the server grants, e.g. the Labyrinth's chamber).
     void award_kleos(Faction f, int amount) { add_kleos(f, amount); }

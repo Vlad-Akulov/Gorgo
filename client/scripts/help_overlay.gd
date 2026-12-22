@@ -23,6 +23,7 @@ const SPARTA := {
 		["F4 / F5", "At the shop: sell beast pelts to Athens / to Thebes (their Tannery arms their spearmen with them)"],
 		["F6 / F7", "At the shop: sell adamantium from the Labyrinth to Athens / to Thebes (their heaviest troops need it)"],
 		["Death", "Dying spills half of the pelts and adamantium you carry"],
+		["Safe passage", "A city may offer it while you carry goods: its fighters let you by and it pays half again. Harm its people and it lapses."],
 		["Esc", "This help (the game keeps running)"],
 	],
 	"tips": [
@@ -45,6 +46,7 @@ const ATHENS := {
 		["Click a Worker", "The build menu: Agora, Farm, Workshop, Tannery (or press B / V / N / K, then click a green spot)"],
 		["1 / 2 / 3", "Raise a Worker / Trader / Slinger at an Agora"],
 		["4", "Raise a Hoplite at a Workshop (costs 3 silver and 1 Arm)"],
+		["U", "Safe passage: your fighters spare a Spartan carrying goods, so he can bring them to you"],
 		["5", "Raise a Champion at a Workshop (4 silver and 1 adamantium, which only the Spartan can bring you)"],
 		["Arrows / Ctrl+WASD / screen edge", "Pan the camera"],
 		["Mouse wheel", "Zoom"],

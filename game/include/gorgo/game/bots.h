@@ -86,7 +86,8 @@ private:
     struct Plan { Errand kind = Errand::None; Vec2 pos; float reach = 3.0f; uint32_t id = 0; };
     Plan choose_errand(const Sim& sim, uint8_t player, const Hero& h) const;
     void shop_actions(Sim& sim, uint8_t player);
-    double delve_next_ = 0;
+    double delve_next_ = 0, next_conduct_ = 0;
+    void safe_passage(Sim& sim, uint8_t player);
     double next_shop_ = 0, shop_block_until_ = 0, shop_idle_ = 0;  // (a visit that buys nothing for a while pauses shop errands)
     // Theban: the unit sent to the shop to buy upgrades.
     uint32_t buyer_ = 0;

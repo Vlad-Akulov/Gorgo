@@ -682,6 +682,8 @@ void Sim::plant_standard(Hero& h) {
     if (!map_->walkable(b.pos)) b.pos = h.pos;
     b.hp = kStandardHp;
     h.plant_cd = kPlantPeriod;
+    for (Player& q : players_)
+        if (q.conduct) q.conduct_broken = kConductBrokenS;  // a Standard is an act of war: nobody's protection covers it
     ++p.standards;
     emit({Event::Type::StandardPlanted, b.id, h.owner, b.pos, {}, 0});
     buildings_[b.id] = b;
@@ -690,6 +692,7 @@ void Sim::plant_standard(Hero& h) {
 void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
     if (u.hp <= 0) return;
     if (attacker_player < players_.size() && players_[attacker_player].faction == Faction::Sparta && u.owner < players_.size() && players_[u.owner].faction != Faction::Merchants) {
+        if (players_[u.owner].conduct) players_[u.owner].conduct_broken = kConductBrokenS;  // he drew blood under their protection
         if (players_[u.owner].faction == Faction::Thebes) intel_[0] += float(amount);  // the Thebes' scouts are watching
         if (doctrine_of(u.owner) == 1) amount = std::max(1, amount * config_.doctrine.phalanx_taken_pct / 100);  // Phalanx
     }
@@ -809,7 +812,7 @@ bool Sim::find_target(const Unit& u, float range, uint32_t& out) const {
     float best = 1e30f;
     bool found = false;
     for (const auto& [id, h] : heroes_) {
-        if (!h.alive || h.shield > 0) continue;
+        if (!h.alive || h.shield > 0 || spares(u.owner, h)) continue;
         const float d = distance(u.pos, h.pos) - kHeroRadius;
         if (d <= range && d < best) best = d, out = id, found = true;
     }
@@ -956,7 +959,7 @@ void Sim::tick_unit(Unit& u, float dt) {
             float tradius = 0;
             Hero* hero = nullptr;
             Building* building = nullptr;
-            if (auto h = heroes_.find(u.target); h != heroes_.end() && h->second.alive) {
+            if (auto h = heroes_.find(u.target); h != heroes_.end() && h->second.alive && !spares(u.owner, h->second)) {
                 hero = &h->second, tpos = hero->pos, tradius = kHeroRadius;
             } else if (auto b = buildings_.find(u.target); b != buildings_.end() && b->second.hp > 0) {
                 building = &b->second, tpos = building->pos, tradius = kStandardRadius;
@@ -1046,7 +1049,7 @@ void Sim::tick_buildings(float dt) {
             Hero* target = nullptr;
             float best = kTowerRange;
             for (auto& [hid, h] : heroes_) {
-                if (!h.alive) continue;
+                if (!h.alive || spares(b.owner, h)) continue;
                 const float d = distance(h.pos, b.pos);
                 if (d >= best) continue;
                 const Vec2 dir = normalized(h.pos - b.pos);
@@ -1264,6 +1267,9 @@ void Sim::tick_mines(float dt) {
         n.capture = 0;
         n.owner = claiming ? Faction::Thebes : Faction::None;
         if (raiding) add_kleos(Faction::Sparta, kKleosMineRaid), intel_[2] += 1.0f;
+        if (raiding)
+            for (Player& q : players_)
+                if (q.faction == Faction::Thebes && q.conduct) q.conduct_broken = kConductBrokenS;
         emit({Event::Type::MineChanged, n.id, uint32_t(n.owner), n.pos, {}, 0});
     }
 }

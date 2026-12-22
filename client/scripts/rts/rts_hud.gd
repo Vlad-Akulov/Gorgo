@@ -30,6 +30,7 @@ const SOW := [
 
 var view
 var bronze_label: Label
+var safe_button: Button
 var pop_label: Label
 var score_label: Label
 var clock_label: Label
@@ -190,6 +191,11 @@ func _ready() -> void:
 		sb.pressed.connect(func(): view.buy(it.id))
 		srow.add_child(sb)
 		shop_buttons[it.id] = sb
+	safe_button = Button.new()
+	safe_button.custom_minimum_size = Vector2(112, 46)
+	safe_button.tooltip_text = "While on, your fighters and towers leave a Spartan carrying pelts or adamantium alone. Bringing them to you then pays him half again, and costs you double silver. If he harms your people it lapses for 30 s."
+	safe_button.pressed.connect(func(): view.safe_passage())
+	brow.add_child(safe_button)
 	var go := Button.new()
 	go.text = "G Shop"
 	go.custom_minimum_size = Vector2(78, 46)
@@ -283,6 +289,8 @@ func _process(dt: float) -> void:
 			doctrine_buttons[id].disabled = active > 0 or int(me.get("doctrine_cd", 0)) == 1 or int(me.get("arms", 0)) < 2
 	var pop: int = int(me.get("pop", 0))
 	var pop_cap: int = int(me.get("pop_cap", 0))
+	safe_button.visible = view.is_scarce()
+	safe_button.text = "U Safe passage\n%s" % ("broken: wait" if int(me.get("conduct_broken", 0)) == 1 else ("offered" if int(me.get("conduct", 0)) == 1 else "off"))
 	var capped: bool = pop_cap > 0 and pop >= pop_cap
 	pop_label.visible = pop_cap > 0
 	pop_label.text = "Pop  %d/%d" % [pop, pop_cap]

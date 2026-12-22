@@ -48,11 +48,36 @@ void Bot::think(Sim& sim, uint8_t player) {
     const Player* p = sim.player(player);
     if (!p || sim.phase() != kPhaseRunning) return;
     answer_deals(sim, player);
+    if (p->faction == Faction::Thebes || p->faction == Faction::Athens) safe_passage(sim, player);
     if (p->faction == Faction::Sparta) think_sparta(sim, player);
     else if (p->faction == Faction::Thebes) think_thebes(sim, player);
     else if (p->faction == Faction::Gods) think_gods(sim, player);
     else if (p->faction == Faction::Merchants) think_merchants(sim, player);
     else if (p->faction == Faction::Athens) think_athens(sim, player);
+}
+
+// A city that is not ahead, can pay and has a use for what the Spartan carries offers him safe passage, and withdraws
+// it when any of that stops being true.
+void Bot::safe_passage(Sim& sim, uint8_t player) {
+    if (!sim.config().economy.scarce || clock_ < next_conduct_) return;
+    next_conduct_ = clock_ + 3.0;
+    const Player& p = *sim.player(player);
+    const Faction rival = p.faction == Faction::Thebes ? Faction::Athens : Faction::Thebes;
+    bool want = false;
+    for (size_t i = 0; i < sim.player_count(); ++i) {
+        const Player& s = *sim.player(uint8_t(i));
+        if (s.faction != Faction::Sparta) continue;
+        bool tannery = false;
+        for (const auto& [id, bd] : sim.buildings()) tannery |= bd.owner == player && bd.kind == BuildingKind::Tannery && bd.hp > 0;
+        want |= s.pelts > 0 && tannery && p.gear + p.pelts < sim.config().tannery.max_gear && p.bronze >= 2 * sim.config().tannery.pelt_price;
+        want |= s.adamant > 0 && p.adamant == 0 && p.bronze >= 2 * sim.config().adamant.price;
+    }
+    want &= sim.kleos(p.faction) <= sim.kleos(rival) + 10;
+    if (want == p.conduct) return;
+    Command c;
+    c.type = Command::Type::Sell;
+    c.building = kOfferConduct;
+    sim.command(player, c);
 }
 
 // ---- Athens: tend the farms, haul grain, make arms, raise hoplites, and answer a hero who comes near ----------------------
@@ -661,20 +686,21 @@ const uint32_t kSpartanWishes[] = {21, 1, 4, 2, 22, 3, 5, 7, 8, 9, 6, 23};  // w
 Faction buyer_of(const Sim& sim, bool bars) {
     const Faction behind = sim.kleos(Faction::Thebes) <= sim.kleos(Faction::Athens) ? Faction::Thebes : Faction::Athens;
     const Faction ahead = behind == Faction::Thebes ? Faction::Athens : Faction::Thebes;
+    for (const bool safe_only : {true, false})  // a city that offers safe passage pays more
     for (const Faction f : {behind, ahead})
         for (size_t i = 0; i < sim.player_count(); ++i) {
             const Player& c = *sim.player(uint8_t(i));
-            if (c.faction != f) continue;
+            if (c.faction != f || (safe_only && !sim.offers_conduct(uint8_t(i)))) continue;
             if (bars ? c.bronze >= sim.config().adamant.price : c.bronze >= sim.config().tannery.pelt_price && c.gear + c.pelts < sim.config().tannery.max_gear) return f;
         }
     return Faction::Spectator;
 }
 // Enemy fighters within `range` of a spot, and their middle.
-int crowd_at(const Sim& sim, Vec2 at, float range, Vec2* middle = nullptr) {
+int crowd_at(const Sim& sim, Vec2 at, float range, Vec2* middle = nullptr, const Hero* spared = nullptr) {
     int n = 0;
     Vec2 sum{0, 0};
     for (const auto& [id, u] : sim.units())
-        if (u.hp > 0 && u.kind != UnitKind::Worker && u.kind != UnitKind::Trader && distance(u.pos, at) < range) ++n, sum = sum + u.pos;
+        if (u.hp > 0 && u.kind != UnitKind::Worker && u.kind != UnitKind::Trader && distance(u.pos, at) < range && !(spared && sim.spares(u.owner, *spared))) ++n, sum = sum + u.pos;
     if (n > 0 && middle) *middle = sum * (1.0f / float(n));
     return n;
 }
@@ -841,6 +867,7 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
     float best = 1e30f, best_score = 1e30f;
     int near_count = 0;
     for (const auto& [id, u] : sim.units()) {
+        if (sim.spares(u.owner, h)) continue;  // under their safe passage: leave them be
         const float d = distance(u.pos, h.pos);
         if (d < 12.0f) ++near_count;
         if (d > 40.0f) continue;
@@ -858,7 +885,7 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
     // Scarce economy: no Spartan stands against an army. He is faster than anything in it, so he leaves.
     if (sim.config().economy.scarce) {
         Vec2 middle{0, 0};
-        const int crowd = crowd_at(sim, h.pos, 18.0f, &middle);
+        const int crowd = crowd_at(sim, h.pos, 18.0f, &middle, &h);
         if (crowd >= (float(h.hp) < style_.retreat_hp ? 2 : 6)) {
             const Vec2 away = normalized(h.pos - middle);
             const float base = std::atan2(away.y, away.x);
