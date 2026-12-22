@@ -19,6 +19,19 @@ bool Sim::athens_present() const {
     return false;
 }
 
+// Every sale a city makes at the port pays the Merchants a fee: their profit rides on others' trade.
+int Sim::harbour_fee(int pay) {
+    if (!has_merchants()) return pay;
+    const int fee = pay * config_.athens.harbour_fee_pct / 100;
+    for (Player& p : players_) {
+        if (p.faction != Faction::Merchants) continue;
+        p.bronze += double(fee);
+        merchant_.earned += fee;
+        merchant_.kleos_carry += fee;
+    }
+    return pay - fee;
+}
+
 // Trade the Athenian Deed counts: every `grain_per_kleos` Grain and `arms_per_kleos` Arms sold is one Kleos.
 void Sim::athens_sale(int grain, int arms) {
     if (!athens_present()) return;
@@ -128,7 +141,7 @@ void Sim::tick_athenian_trader(Unit& u) {
         if (distance(u.pos, port_.pos) > t.port_reach) return go(port_.pos);
         if (world_event_active(WorldEventKind::SeaStorm)) return;
         const int pay = u.cargo * t.port_bronze * (100 + a.port_bonus_pct) / 100;
-        owner.bronze += double(pay);
+        owner.bronze += double(harbour_fee(pay));
         port_.sold += u.cargo;
         athens_sale(u.cargo, 0);
         u.cargo = 0;

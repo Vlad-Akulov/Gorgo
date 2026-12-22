@@ -1,7 +1,6 @@
 # Athens: the City League (second strategy seat)
 
-Replaces the Odysseus seat (server seat, join value, menu row and bot are gone; the infiltrator code in `sim.cpp` is dead
-weight that tests still exercise and can be deleted later).
+Replaces the Odysseus seat, which is removed entirely (older docs that mention it are history).
 
 Athens play the same RTS view as Thebes with a different engine. Where Thebes win by sowing a horde from mines and wood,
 Athens win by producing and trading. Every number is a guess in `AthensConfig` (`game/include/gorgo/game/athens.h`).
@@ -21,7 +20,7 @@ Athens win by producing and trading. Every number is a guess in `AthensConfig` (
 - A Theban unit standing at a Workshop buys Arms (22 Bronze each, Athens keep it). One Arm replaces the wood of a Barracks or
   Pit troop, so Thebes can swap wood for Athenian Bronze. Thebes hold at most 6 Arms.
 - A Theban Trader walks to an Athenian Farm and buys Grain (5 Bronze each, Athens keep it) to sell at the port.
-- The Deed: every 5 Grain sold (port or Thebes) and every 2 Arms sold to Thebes is one Kleos; first to the goal ahead of both
+- The Deed: every 2 Grain sold (port or Thebes) and every Arm sold to Thebes is one Kleos; first to the goal ahead of both
   sides wins (`Faction::Athens` Kleos track, like the Merchants').
 - Athens' buildings carry the wire faction `Thebes`, so the Spartan hero, towers, Gods powers and fog treat them as part of the
   Theban side; the owner tells them apart. Both RTS seats share sight.
@@ -36,3 +35,9 @@ Athens win by producing and trading. Every number is a guess in `AthensConfig` (
 - Bot: `Bot::think_athens`; Theban bots send a Runner to a stocked Workshop (`Bot::thebes_arms`).
 
 Tests: `game/tests/test_athens.cpp`.
+
+## Ties to the other seats
+
+- **Sparta:** razing a Farm or Workshop turns its stored Grain and Arms into the hero's goods.
+- **Gods:** Athenian units count as followers for Devotion, as Theban ones do; a bad harvest slows the Farms.
+- **Merchants:** they take 15% of any city's sale at the port, and their caravans buy Athenian Grain.

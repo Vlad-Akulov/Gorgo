@@ -64,7 +64,7 @@ func _ready() -> void:
 
 func _seat_group() -> int:
 	var f := int(Net.me_faction)
-	if f == Net.FACTION_SPARTA or f == Net.FACTION_ODYSSEUS:
+	if f == Net.FACTION_SPARTA:
 		return 0
 	if f == Net.FACTION_THEBES:
 		return 1

@@ -89,7 +89,6 @@ if(GORGO_NET_TESTS)
         tests/test_bots_systems.cpp
         tests/test_economy.cpp
         tests/test_goods.cpp
-        tests/test_infiltrator.cpp
         tests/test_deals.cpp
         tests/test_descent.cpp
     )

@@ -40,7 +40,7 @@ TEST(gods_descent_deals_drop_a_solo_hero_into_the_labyrinth_for_a_lasting_buff) 
     uint8_t gd = 255, sp = 255;
     for (uint8_t i = 0; i < 8 && sim.player(i); ++i) {
         if (sim.player(i)->faction == Faction::Gods) gd = i;
-        if (sim.player(i)->faction == Faction::Sparta && sim.player(i)->role == 0) sp = i;
+        if (sim.player(i)->faction == Faction::Sparta) sp = i;
     }
     CHECK(gd != 255 && sp != 255);
     sim.add_devotion_for_tests(500);

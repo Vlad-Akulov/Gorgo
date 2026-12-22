@@ -28,7 +28,6 @@ const DEAL_BUTTONS := [
 	{"id": 103, "name": "Demeter's Harvest", "to": "Thebes", "what": "Offer Thebes 120 Bronze and 60 wood. Vow: 8 Kleos in 2 minutes, or their income is halved."},
 	{"id": 104, "name": "Ares' Banner", "to": "Thebes", "what": "Offer Thebes a full heal for every unit. Vow: 8 Kleos in 2 minutes, or their income is halved."},
 	{"id": 106, "name": "Minos' Descent", "to": "Spartan", "what": "Drop the Spartan into the Labyrinth with +30% health for good. Vow: 8 Kleos in 2 minutes, or he is slowed."},
-	{"id": 107, "name": "Odysseus' Descent", "to": "Odysseus", "what": "Drop the infiltrator into the Labyrinth with +30% health and a quicker Veil for good. Vow: 8 Kleos in 2 minutes, or he is slowed."},
 	{"id": 105, "name": "Poseidon's Tide", "to": "Merchants", "what": "Offer the Merchants 100 Silver. Vow: 8 Kleos in 2 minutes, or prices rise."},
 ]
 var _deal_status: Label

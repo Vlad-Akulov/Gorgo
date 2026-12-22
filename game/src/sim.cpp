@@ -162,8 +162,6 @@ Sim::Sim(std::shared_ptr<const GameMap> map, const SimConfig& config) : map_(std
 }
 
 uint8_t Sim::add_player(Faction faction, const std::string& name, bool bot) {
-    const bool odysseus = faction == Faction::Odysseus;  // a second hero seat: a Sparta-faction player with role 1
-    if (odysseus) faction = Faction::Sparta;
     if (players_.size() >= kMaxPlayers || (faction != Faction::Sparta && faction != Faction::Thebes && faction != Faction::Gods && faction != Faction::Merchants && faction != Faction::Athens)) return 255;
     if (faction != Faction::Gods && faction != Faction::Merchants && faction != Faction::Athens && !map_->has_start(to_string(faction))) return 255;
     if (faction == Faction::Athens && (athens_present() || !map_->has_start("thebes"))) return 255;
@@ -174,7 +172,6 @@ uint8_t Sim::add_player(Faction faction, const std::string& name, bool bot) {
     p.faction = faction;
     p.name = name;
     p.bot = bot;
-    p.role = odysseus ? 1 : 0;
     p.bronze = config_.start_bronze;
     if (config_.economy.tiered) p.wood = config_.economy.start_wood;
     p.entity = new_id();
@@ -215,7 +212,7 @@ uint8_t Sim::add_player(Faction faction, const std::string& name, bool bot) {
     }
     const Vec2 start = map_->start(to_string(faction));
     if (faction == Faction::Sparta) {
-        if (!odysseus) spawn_hero(player);  // (the infiltrator's hero is spawned by set_bot, for a bot or a human)
+        spawn_hero(player);
     } else {
         for (float dy : {-6.0f, 6.0f}) {
             Building b;
@@ -248,7 +245,6 @@ uint8_t Sim::add_player(Faction faction, const std::string& name, bool bot) {
 void Sim::set_bot(uint8_t player, bool bot) {
     if (player >= players_.size()) return;
     players_[player].bot = bot;
-    if (players_[player].role == 1 && !players_[player].hero) spawn_hero(players_[player]);  // bot or human, he is on the field
 }
 
 const Player* Sim::player(uint8_t index) const { return index < players_.size() ? &players_[index] : nullptr; }
@@ -434,11 +430,6 @@ void Sim::tick() {
     const float dt = float(1.0 / config_.tick_hz);
     ++tick_count_;
     for (auto& [id, h] : heroes_) tick_hero(h, dt);
-    for (Decoy& d : decoys_) {  // the Veil's ghost walks straight away until it fades
-        d.left -= dt;
-        d.pos = map_->move_and_slide(d.pos, d.dir * (config_.infil.decoy_speed * dt), kHeroRadius);
-    }
-    decoys_.erase(std::remove_if(decoys_.begin(), decoys_.end(), [](const Decoy& d) { return d.left <= 0; }), decoys_.end());
     tick_projectiles(dt);
     tick_units(dt);
     tick_status(dt);
@@ -537,13 +528,6 @@ void Sim::tick_hero(Hero& h, float dt) {
     const bool next_down = (in.buttons & kBtnNextWeapon) != 0;
     if (next_down && !h.next_weapon_was_down) cycle_weapon(h);
     h.next_weapon_was_down = next_down;
-    if (is_infiltrator(h.owner)) {  // no javelins, no war cry, no standards: Q is the Veil, Use at a building sabotages it
-        tick_infiltrator(h, dt);
-        const bool use_inf = (in.buttons & kBtnUse) != 0;
-        if (use_inf && !h.use_was_down) use_portal(h);
-        h.use_was_down = use_inf;
-        return;
-    }
     if ((in.buttons & kBtnFire) && h.javelin_cd <= 0) {
         if (in_maze(h.pos)) fire_javelin(h);  // the Labyrinth keeps its own flat throw
         else use_weapon(h);
@@ -561,177 +545,6 @@ void Sim::tick_hero(Hero& h, float dt) {
     const bool use_down = (in.buttons & kBtnUse) != 0;
     if (use_down && !h.use_was_down) use_portal(h);
     h.use_was_down = use_down;
-}
-
-// The infiltrator's own rules. The Veil: Q while it is ready; for veil_s he is hidden from units and towers beyond
-// reveal_m and moves at half speed, and a ghost of him walks straight away from where he stood (the Theban player
-// sees it as a hero). Sabotage: hold Use within reach of a Theban building for heist_s to wreck part of it.
-void Sim::veil(Hero& h) {
-    h.veil_left = config_.infil.veil_s;
-    h.veil_cd = config_.infil.veil_cooldown_s * (players_[h.owner].descended ? 0.5f : 1.0f);
-    Decoy d;
-    d.id = new_id();
-    d.owner = h.owner;
-    d.pos = h.pos;
-    d.dir = direction_of(h.yaw);
-    d.left = config_.infil.veil_s;
-    decoys_.push_back(d);
-}
-
-void Sim::tick_infiltrator(Hero& h, float dt) {
-    const InfiltratorConfig& c = config_.infil;
-    h.veil_left = std::max(0.0f, h.veil_left - dt);
-    h.veil_cd = std::max(0.0f, h.veil_cd - dt);
-    const uint8_t b = h.input.buttons;
-    if ((b & kBtnCry) && h.veil_cd <= 0 && !in_maze(h.pos)) veil(h);
-    // Left click: the knife. It only works on beasts; one that has not noticed him (or any while he is veiled) takes a sneak hit.
-    h.knife_cd = std::max(0.0f, h.knife_cd - dt);
-    h.sway_cd = std::max(0.0f, h.sway_cd - dt);
-    h.step_cd = std::max(0.0f, h.step_cd - dt);
-    if ((b & kBtnVolley) && h.step_cd <= 0 && !in_maze(h.pos)) {  // R: the Shade Step, a short hop over walls, water and crowds
-        const Vec2 dir = direction_of(h.yaw);
-        Vec2 land = h.pos + dir * c.step_m;
-        for (int i = 0; i < 12 && !map_->walkable(land); ++i) land = land - dir * 1.5f;  // come down short of a mountain
-        if (map_->walkable(land) && distance(land, h.pos) >= 4.0f) {
-            h.pos = land;
-            h.step_cd = c.step_cooldown_s;
-            h.vel = Vec2{0, 0};
-            emit({Event::Type::Fire, h.id, h.owner, h.pos, dir, 0});
-        }
-    }
-    if ((b & kBtnFire) && h.knife_cd <= 0 && !in_maze(h.pos)) {
-        h.knife_cd = c.knife_cooldown_s;
-        Beast* prey = nullptr;
-        float nearest = c.knife_reach_m;
-        for (auto& [id, be] : beasts_)
-            if (be.hp > 0 && distance(be.pos, h.pos) <= nearest) nearest = distance(be.pos, h.pos), prey = &be;
-        if (prey) hit_beast(prey->id, c.knife_damage * ((!prey->chasing || h.veil_left > 0) ? c.sneak_mult : 1), h.owner);
-    }
-    // Use, in order: sabotage a Theban building, steal from a loaded Trader, rob the shop's till, pray at a ready shrine.
-    Building* target = nullptr;
-    float best = c.heist_reach_m;
-    const bool use = (b & kBtnUse) && !in_maze(h.pos);
-    if (use)
-        for (auto& [id, bd] : buildings_) {
-            if (bd.faction != Faction::Thebes || bd.hp <= 0) continue;
-            const float d = distance(bd.pos, h.pos);
-            if (d <= best) best = d, target = &bd;
-        }
-    Unit* mark = nullptr;
-    Shrine* altar = nullptr;
-    bool till = false;
-    if (use && !target) {
-        float tb = c.steal_reach_m;
-        for (auto& [id, u] : units_)
-            if (u.kind == UnitKind::Trader && u.hp > 0 && u.cargo > 0 && distance(u.pos, h.pos) <= tb) tb = distance(u.pos, h.pos), mark = &u;
-        if (!mark && shop_.exists() && shop_.closed <= 0 && shop_.till > 0 && distance(shop_.pos, h.pos) <= config_.trade.shop_reach) till = true;
-        if (!mark && !till)
-            for (auto& [id, sh] : shrines_)
-                if (sh.cooldown <= 0 && distance(sh.pos, h.pos) <= config_.trade.shrine_radius) altar = &sh;
-    }
-    bool sway = false;
-    if (use && !target && !mark && !till && !altar && h.sway_cd <= 0)
-        for (const auto& [id, u] : units_)
-            if (u.hp > 0 && u.turncoat <= 0 && u.kind != UnitKind::Trader && u.kind != UnitKind::Drummer && u.kind != UnitKind::Worker && u.kind != UnitKind::Guard &&
-                players_[u.owner].faction == Faction::Thebes && distance(u.pos, h.pos) <= c.sway_reach_m) { sway = true; break; }
-    if (!target && !mark && !till && !altar && !sway) {
-        h.heist = 0;
-        h.deed = 0;
-        return;
-    }
-    if (target) {
-        h.deed = 0;
-        h.heist += dt;
-        if (h.heist >= c.heist_s) {
-            h.heist = 0;
-            damage_building(*target, c.heist_damage, h.owner);
-            add_kleos(kleos_faction(h.owner), c.heist_kleos);
-            emit({Event::Type::ObjectiveDone, target->id, h.owner, target->pos, {}, 0});
-        }
-        return;
-    }
-    h.heist = 0;
-    h.deed += dt;
-    Player& me = players_[h.owner];
-    if (mark && h.deed >= c.steal_s) {
-        h.deed = 0;
-        me.goods = std::min(config_.trade.goods_cap, me.goods + mark->cargo);
-        mark->cargo = 0;
-        add_kleos(kleos_faction(h.owner), c.steal_kleos);
-        emit({Event::Type::ObjectiveDone, mark->id, h.owner, mark->pos, {}, 0});
-    } else if (till && h.deed >= c.steal_s) {  // the Merchants' counter in the middle: rob the till, the same take as the Spartan's Loot
-        h.deed = 0;
-        loot_shop(h.owner);
-    } else if (altar && h.deed >= c.worship_s) {
-        h.deed = 0;
-        altar->cooldown = config_.trade.shrine_cooldown_s;
-        altar->progress = 0;
-        me.drachma += c.worship_drachma;
-        gods_share(c.worship_devotion);
-        h.veil_cd = 0;  // the gods look kindly on a prayer: the Veil is ready again
-        emit({Event::Type::ShrineTaken, altar->id, h.owner, altar->pos, {}, c.worship_drachma});
-    } else if (sway && h.deed >= c.sway_s) {
-        h.deed = 0;
-        h.sway_cd = c.sway_cooldown_s;
-        int held = 0, candidates = 0;
-        for (const auto& [id, u] : units_) held += u.hp > 0 && u.turncoat > 0 && u.owner == h.owner;
-        std::vector<Unit*> pool;
-        for (auto& [id, u] : units_)
-            if (u.hp > 0 && u.turncoat <= 0 && u.kind != UnitKind::Trader && u.kind != UnitKind::Drummer && u.kind != UnitKind::Worker && u.kind != UnitKind::Guard &&
-                players_[u.owner].faction == Faction::Thebes && distance(u.pos, h.pos) <= c.sway_reach_m) pool.push_back(&u), ++candidates;
-        const int turn = std::min({std::max(1, candidates * c.sway_pct / 100), c.sway_max, std::max(0, c.turncoats_max - held), candidates});
-        std::sort(pool.begin(), pool.end(), [&](const Unit* a, const Unit* b2) { return distance(a->pos, h.pos) < distance(b2->pos, h.pos); });
-        for (int i = 0; i < turn; ++i) {
-            Unit& u = *pool[size_t(i)];
-            u.home_owner = u.owner, u.owner = h.owner, u.turncoat = c.turncoat_s;
-            u.order = Unit::Order::Idle, u.path.clear(), u.target = 0, u.stun = 0;
-            emit({Event::Type::ObjectiveDone, u.id, h.owner, u.pos, {}, 0});
-        }
-        if (turn > 0) add_kleos(kleos_faction(h.owner), turn);
-    }
-}
-
-// A swayed Theban soldier: it follows Odysseus and fights Thebes (units first, then buildings) until the spell fades.
-void Sim::tick_turncoat(Unit& u, float dt) {
-    const InfiltratorConfig& c = config_.infil;
-    const UnitStats& s = stats_of(u.kind);
-    u.turncoat -= dt;
-    if (u.turncoat <= 0) {  // back to its own side
-        u.turncoat = 0, u.owner = u.home_owner, u.order = Unit::Order::Idle, u.path.clear(), u.target = 0;
-        return;
-    }
-    Unit* foe = nullptr;
-    Building* wall = nullptr;
-    Vec2 at;
-    float best = c.turncoat_aggro_m;
-    for (auto& [id, o] : units_)
-        if (o.hp > 0 && o.turncoat <= 0 && players_[o.owner].faction == Faction::Thebes && distance(o.pos, u.pos) < best) best = distance(o.pos, u.pos), foe = &o, at = o.pos;
-    if (!foe)
-        for (auto& [id, b] : buildings_)
-            if (b.hp > 0 && b.faction == Faction::Thebes && distance(b.pos, u.pos) < best) best = distance(b.pos, u.pos), wall = &b, at = b.pos;
-    const Hero* boss = hero_of(u.owner);
-    if (!foe && !wall) {
-        if (!boss || !boss->alive || distance(boss->pos, u.pos) <= c.turncoat_follow_m) return;
-        at = boss->pos;
-    }
-    if (foe || wall) {
-        const float edge = distance(u.pos, at) - (foe ? stats_of(foe->kind).radius : kStandardRadius) - s.radius;
-        if (edge <= s.reach + 0.35f) {
-            u.heading = std::atan2(at.y - u.pos.y, at.x - u.pos.x);
-            if (u.cooldown <= 0 && s.damage > 0) {
-                u.cooldown = s.period;
-                if (foe) damage_unit(*foe, s.damage, u.owner);
-                else damage_building(*wall, s.damage, u.owner);
-            }
-            return;
-        }
-    }
-    if (u.repath_in <= 0 || u.path_index >= u.path.size()) {
-        u.path = map_->find_path(u.pos, at);
-        u.path_index = 0;
-        u.repath_in = 0.4f;
-    }
-    follow_path(u, s.speed, dt);
 }
 
 void Sim::set_maze(std::shared_ptr<const GameMap> maze, std::vector<MazePortal> portals) {
@@ -875,7 +688,7 @@ void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
             Player& sp = players_[attacker_player];
             sp.goods = std::min(config_.trade.goods_cap, sp.goods + u.cargo);  // a loaded trader's cargo is plunder
             u.cargo = 0;
-            add_kleos(kleos_faction(attacker_player), stats_of(u.kind).kleos);
+            add_kleos(players_[attacker_player].faction, stats_of(u.kind).kleos);
             players_[attacker_player].drachma += spartan_income(attacker_player, config_.trade.kill_drachma);
         }
     }
@@ -893,6 +706,11 @@ void Sim::damage_building(Building& b, int amount, uint8_t attacker_player) {
         add_kleos(Faction::Thebes, kKleosStandardKill);
         emit({Event::Type::StandardLost, b.id, b.owner, b.pos, {}, 0});
     } else {
+        if ((b.kind == BuildingKind::Farm || b.kind == BuildingKind::Workshop) && attacker_player < players_.size() && players_[attacker_player].faction == Faction::Sparta) {
+            // The hero plunders what was stored: Grain and Arms become goods, to sell at the Exchange or back to a Theban Trader.
+            Player& sp = players_[attacker_player];
+            sp.goods = std::min(config_.trade.goods_cap, sp.goods + b.stock + b.input / 2);
+        }
         add_kleos(Faction::Sparta, kKleosToothFieldKill);
         emit({Event::Type::Kill, b.id, attacker_player, b.pos, {}, 100 + int(b.kind)});
     }
@@ -955,8 +773,7 @@ void Sim::damage_hero(Hero& h, int amount, int kleos_pct, bool armored) {
         h.respawn_in = std::min(12.0f, kRespawnSeconds + 1.5f * float(h.deaths)) * respawn_mult(h.owner);  // slower each time
         h.vel = {};
         h.dash_left = 0;
-        const int share = h.owner < players_.size() && players_[h.owner].role == 1 ? config_.infil.death_kleos_pct : 100;  // a frail infiltrator is cheap to kill
-        add_kleos(Faction::Thebes, std::max(kKleosHeroKillMin, kKleosHeroKill - kKleosHeroKillStep * h.deaths) * std::clamp(kleos_pct, 0, 100) / 100 * share / 100);
+        add_kleos(Faction::Thebes, std::max(kKleosHeroKillMin, kKleosHeroKill - kKleosHeroKillStep * h.deaths) * std::clamp(kleos_pct, 0, 100) / 100);
         ++h.deaths;
         add_devotion(config_.gods.hero_death_devotion);  // the gods are pleased
         emit({Event::Type::HeroDied, h.id, h.owner, h.pos, {}, 0});
@@ -969,7 +786,7 @@ bool Sim::find_target(const Unit& u, float range, uint32_t& out) const {
     float best = 1e30f;
     bool found = false;
     for (const auto& [id, h] : heroes_) {
-        if (!h.alive || h.shield > 0 || hidden_from(h, u.pos)) continue;
+        if (!h.alive || h.shield > 0) continue;
         const float d = distance(u.pos, h.pos) - kHeroRadius;
         if (d <= range && d < best) best = d, out = id, found = true;
     }
@@ -1048,10 +865,6 @@ void Sim::tick_unit(Unit& u, float dt) {
     u.repath_in -= dt;
     u.moving = false;
     if (u.stun > 0) return;  // a war cry rooted it
-    if (u.turncoat > 0) {
-        tick_turncoat(u, dt);
-        return;
-    }
     const bool beat = drum_near(u);  // inside a friendly drummer's aura
     const float beat_speed = beat ? 1.0f + 0.01f * float(config_.abilities.drum_speed_pct) : 1.0f;
     const int beat_damage = beat ? s.damage * (100 + config_.abilities.drum_damage_pct) / 100 : s.damage;
@@ -1210,7 +1023,7 @@ void Sim::tick_buildings(float dt) {
             Hero* target = nullptr;
             float best = kTowerRange;
             for (auto& [hid, h] : heroes_) {
-                if (!h.alive || is_infiltrator(h.owner) || hidden_from(h, b.pos)) continue;  // towers never shoot Odysseus, veiled or not
+                if (!h.alive) continue;
                 const float d = distance(h.pos, b.pos);
                 if (d >= best) continue;
                 const Vec2 dir = normalized(h.pos - b.pos);
@@ -1407,9 +1220,8 @@ void Sim::tick_match(float dt) {
     const bool sparta_goal = kleos_[size_t(Faction::Sparta)] >= config_.kleos_goal;
     const bool thebes_goal = kleos_[size_t(Faction::Thebes)] >= config_.kleos_goal;
     const bool merchant_goal = kleos_[size_t(Faction::Merchants)] >= config_.kleos_goal;
-    const bool odysseus_goal = kleos_[size_t(Faction::Odysseus)] >= config_.kleos_goal;
     const bool athens_goal = kleos_[size_t(Faction::Athens)] >= config_.kleos_goal;
-    if (!sparta_goal && !thebes_goal && !merchant_goal && !odysseus_goal && !athens_goal && seconds_left_ > 0) return;
+    if (!sparta_goal && !thebes_goal && !merchant_goal && !athens_goal && seconds_left_ > 0) return;
 
     seconds_left_ = std::max(0.0f, seconds_left_);
     phase_ = kPhaseOver;
@@ -1418,11 +1230,9 @@ void Sim::tick_match(float dt) {
     // The gods want nothing to change: if the clock ran out before either side reached the goal, they win.
     // The merchants' Deed: profit. They win by reaching the goal ahead of both sides' Kleos.
     if (merchant_goal && kleos_[size_t(Faction::Merchants)] > std::max(s, t)) winner_ = Faction::Merchants;
-    // The infiltrator's Deed is the same race: reach the goal ahead of both sides.
-    if (odysseus_goal && kleos_[size_t(Faction::Odysseus)] > std::max(s, t) && !(merchant_goal && winner_ == Faction::Merchants)) winner_ = Faction::Odysseus;
-    else if (!sparta_goal && !thebes_goal && !merchant_goal && !odysseus_goal && !athens_goal && has_gods()) winner_ = Faction::Gods;
+    if (!sparta_goal && !thebes_goal && !merchant_goal && !athens_goal && has_gods()) winner_ = Faction::Gods;
     // The Athenian Deed is trade, and the race is the same: first to the goal, ahead of both sides' Kleos.
-    if (athens_goal && kleos_[size_t(Faction::Athens)] > std::max(s, t) && winner_ != Faction::Merchants && winner_ != Faction::Odysseus) winner_ = Faction::Athens;
+    if (athens_goal && kleos_[size_t(Faction::Athens)] > std::max(s, t) && winner_ != Faction::Merchants) winner_ = Faction::Athens;
     emit({Event::Type::MatchOver, 0, 0, {}, {}, int(winner_)});
 }
 

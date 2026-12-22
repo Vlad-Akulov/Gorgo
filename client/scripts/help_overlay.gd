@@ -33,7 +33,7 @@ const SPARTA := {
 
 const ATHENS := {
 	"title": "ATHENS: the City League",
-	"goal": "You win by trade: every 5 Grain sold at the port or to Thebes and every 2 Arms sold to Thebes is a Kleos, and the first to the goal wins. You make nothing from mines. Farms grow Grain when Workers stand at them, Traders carry it to your Workshop (which turns 2 Grain into an Arm) or to the port, and Hoplites need an Arm each. Thebes pay you for Arms and Grain; the Spartan hero raids all of it.",
+	"goal": "You win by trade: every 2 Grain sold at the port or to Thebes and every Arm sold to Thebes is a Kleos, and the first to the goal wins. You make nothing from mines. Farms grow Grain when Workers stand at them, Traders carry it to your Workshop (which turns 2 Grain into an Arm) or to the port, and Hoplites need an Arm each. Thebes pay you for Arms and Grain; the Spartan hero raids all of it.",
 	"controls": [
 		["Left click / drag", "Select units, or drag a box"],
 		["Right click", "Move (or attack what is there)"],
@@ -107,7 +107,7 @@ const SPECTATOR := {
 	"title": "SPECTATING",
 	"goal": "Four bots play the match and you see all of it: no fog, every unit, hero, shrine and trade route. You cannot command anything.",
 	"controls": [
-		["1 / 2 / 3 / 4 / 5", "Jump to the Spartan hero / the Theban base / the Exchange / the dock / Odysseus"],
+		["1 / 2 / 3 / 4", "Jump to the Spartan hero / the Theban base / the Exchange / the dock"],
 		["F", "Follow the Spartan hero"],
 		["Arrows / Ctrl+WASD / screen edge", "Pan the camera"],
 		["Wheel", "Zoom"],
@@ -115,24 +115,6 @@ const SPECTATOR := {
 	],
 	"tips": [
 		"When a match ends a new one starts by itself.",
-	],
-}
-
-const ODYSSEUS := {
-	"title": "ODYSSEUS, THE INFILTRATOR",
-	"goal": "You are as fast as the Spartan but frail, with no weapons. Slip into Theban villages and sabotage their buildings, knife beasts, rob Traders and pray at shrines. Thebes must spot you and pin you down with several units.",
-	"controls": [
-		["WASD / mouse", "Move and look"],
-		["Space", "Jump"],
-		["Q", "Veil: for 5 s only units within 4 m see you (you move at half speed) and a ghost of you walks off to fool the Theban player. 40 s to rest."],
-		["Left click", "Knife a beast within 3 m. A beast that has not noticed you (or any, while veiled) takes triple damage."],
-		["Hold F", "Next to a Theban building: sabotage it (3 s). Next to a loaded Trader (Theban or Merchant caravan): steal its goods (2 s). At the shop counter: rob the till (2 s). At a ready shrine: pray (2.5 s) for Drachma, Devotion for the Gods and a rested Veil."],
-		["F at a gate", "Enter or leave the Labyrinth"],
-		["Esc", "This help"],
-	],
-	"tips": [
-		"Several Theban units around you slow you down; keep moving and keep away from towers.",
-		"Use the Veil to cross open ground, then stand at a building while the ghost draws the hunters away.",
 	],
 }
 
@@ -150,7 +132,7 @@ const MERCHANTS := {
 	"tips": [
 		"Raise the price of what the leader needs; lower it to keep the trailing side buying.",
 		"A boycott of the Spartan's upgrades or of Theban drills is strong early and costly late.",
-		"Guards are your answer to the infiltrator and the Spartan: park them at the counter, or send them after a thief. Keep them alive and they pay for themselves once the till is full and the loot season (4) arrives.",
+		"Guards are your answer to the Spartan: park them at the counter, or send them after a thief. Keep them alive and they pay for themselves once the till is full and the loot season (4) arrives.",
 		"Goods: the Spartan sells you goods at the shop; Theban Traders at the shop buy them from your warehouse at your goods price.",
 	],
 }
@@ -167,7 +149,7 @@ func _ready() -> void:
 	layer = 60
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
-	var data: Dictionary = {1: SPARTA, 2: THEBES, 4: GODS, 5: MERCHANTS, 6: SPECTATOR, 7: ODYSSEUS, 8: ATHENS}.get(faction, SPARTA)
+	var data: Dictionary = {1: SPARTA, 2: THEBES, 4: GODS, 5: MERCHANTS, 6: SPECTATOR, 8: ATHENS}.get(faction, SPARTA)
 
 	var dim := ColorRect.new()
 	dim.color = Color(0.03, 0.02, 0.06, 0.78)

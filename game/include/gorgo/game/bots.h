@@ -49,7 +49,6 @@ private:
     void think_thebes(Sim& sim, uint8_t player);
     void think_gods(Sim& sim, uint8_t player);
     void think_merchants(Sim& sim, uint8_t player);
-    void think_odysseus(Sim& sim, uint8_t player);
     void think_athens(Sim& sim, uint8_t player);
     void thebes_arms(Sim& sim, uint8_t player);  // a Theban unit walks to an Athenian Workshop to buy Arms
     void thebes_doctrine(Sim& sim, uint8_t player);
@@ -91,11 +90,6 @@ private:
     uint32_t buyer_ = 0;
     void thebes_shop(Sim& sim, uint8_t player);
     void thebes_build(Sim& sim, uint8_t player);
-    // Odysseus: what he is doing about now (re-chosen twice a second).
-    enum class Deed : uint8_t { None, Sabotage, Steal, Till, Pray, Knife, Star };
-    struct OdyPlan { Deed kind = Deed::None; Vec2 pos; float reach = 3.0f; };
-    OdyPlan ody_;
-    double ody_next_ = 0;
     float aim_error_ = 0;
     double aim_resample_ = 0;
 };

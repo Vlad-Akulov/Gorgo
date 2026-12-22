@@ -54,7 +54,7 @@ bool Sim::unit_unlocked(uint8_t player, UnitKind kind) const {
 int Sim::hero_max_hp(uint8_t player) const {
     int hp = kHeroBaseHp + config_.trade.hero_hp_per_level * upgrade_level(player, Item::HeroHp);
     if (player < players_.size() && players_[player].descended) hp = hp * (100 + config_.gods.descent_hp_pct) / 100;
-    return player < players_.size() && players_[player].role == 1 ? std::max(1, hp * config_.infil.hp_pct / 100) : hp;
+    return hp;
 }
 int Sim::javelin_damage(uint8_t player) const { return kJavelinBaseDamage + config_.trade.javelin_damage_per_level * upgrade_level(player, Item::JavelinDamage); }
 float Sim::javelin_period(uint8_t player) const {
@@ -157,7 +157,7 @@ void Sim::tick_trade(float dt) {
                 if (take <= 0) continue;
                 tp.stock -= take;
                 sp.goods += take;
-                if (take >= 4) add_kleos(kleos_faction(h.owner), t.post_raid_kleos);
+                if (take >= 4) add_kleos(players_[h.owner].faction, t.post_raid_kleos);
                 emit({Event::Type::GoodsSold, tp.id, h.owner, tp.pos, {}, 0});  // (reused as a pickup cue: value 0 = taken, not sold)
                 break;
             }
@@ -191,12 +191,12 @@ void Sim::tick_trade(float dt) {
         const int drachma = t.shrine_drachma * fest / 100, kleos = t.shrine_kleos * fest / 100;
         if (taker->owner < players_.size()) players_[taker->owner].drachma += spartan_income(taker->owner, drachma);
         gods_share(drachma);
-        add_kleos(taker->owner < players_.size() ? kleos_faction(taker->owner) : Faction::Sparta, kleos);
+        add_kleos(taker->owner < players_.size() ? players_[taker->owner].faction : Faction::Sparta, kleos);
         emit({Event::Type::ShrineTaken, s.id, taker->owner, s.pos, {}, drachma});
     }
 }
 
-// The shop's till, taken by whoever is standing at it (the caller checks reach): the Spartan's Loot and the infiltrator's heist.
+// The shop's till, taken by whoever is standing at it (the caller checks reach): the Spartan's Loot.
 CommandResult Sim::loot_shop(uint8_t player_index) {
     const TradeConfig& t = config_.trade;
     Player& p = players_[player_index];
@@ -212,7 +212,7 @@ CommandResult Sim::loot_shop(uint8_t player_index) {
     ++shop_.loots;
     p.drachma += take;
     p.maze_map = true;  // the Exchange keeps a chart of the Labyrinth among its stock
-    add_kleos(kleos_faction(player_index), t.loot_kleos);
+    add_kleos(players_[player_index].faction, t.loot_kleos);
     emit({Event::Type::ShopLooted, shop_.id, player_index, shop_.pos, {}, take});
     return CommandResult::Ok;
 }
@@ -368,7 +368,7 @@ void Sim::tick_trader(Unit& u) {
         if (distance(u.pos, port_.pos) <= t.port_reach) {
             if (world_event_active(WorldEventKind::SeaStorm)) return;  // the port is shut: wait out the storm
             const int pay = u.cargo * t.port_bronze;
-            players_[u.owner].bronze += double(pay);
+            players_[u.owner].bronze += double(caravan ? pay : harbour_fee(pay));
             if (caravan) {  // what a caravan brings back beyond its cost price is the merchants' profit
                 const double profit = double(u.cargo) * std::max(0, t.port_bronze - t.post_buy_price);
                 merchant_.earned += profit;
