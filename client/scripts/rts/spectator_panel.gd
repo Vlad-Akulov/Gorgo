@@ -21,7 +21,7 @@ func _ready() -> void:
 	add_child(UiKit.hint_line(Net.FACTION_SPECTATOR))
 	var col := VBoxContainer.new()
 	panel.add_child(col)
-	for jump in [["1", "Spartan hero", 1], ["2", "Thebes base", 2], ["3", "The Exchange", 3], ["4", "The dock", 4], ["F", "Follow the hero", 5], ["M", "Whole map", 6]]:
+	for jump in [["1", "Spartan hero", 1], ["2", "Thebes base", 2], ["3", "The Exchange", 3], ["4", "The dock", 4], ["5", "Athens city", 7], ["F", "Follow the hero", 5], ["M", "Whole map", 6]]:
 		var b := Button.new()
 		b.text = "%s  %s" % [jump[0], jump[1]]
 		b.custom_minimum_size = Vector2(220, 30)
@@ -40,6 +40,8 @@ func _hero_pos() -> Variant:
 	return null
 
 func _go(which: int) -> void:
+	if which >= 1 and which != 5 and which != 6:
+		view.zoom = minf(view.zoom, 70.0)  # from the whole map, a jump comes down close enough to see who is there
 	match which:
 		6:  # the whole map: pulled right back
 			view.focus_on(view.map_size * 0.5)
@@ -51,7 +53,7 @@ func _go(which: int) -> void:
 		2:
 			view.focus_on(view.map_size * Vector2(0.5, 0.12))  # (the Theban start is near the top of the map)
 			for b in view._world.get("buildings", []):
-				if int(b[5]) == 2:  # the first Theban building found
+				if int(b[5]) == 2 and int(b[8]) != Models.ATHENS_PLAYER:  # the first Theban building found (Athens' carry the same faction)
 					view.focus_on(Vector2(float(b[1]), float(b[2])))
 					break
 		3:
@@ -64,6 +66,11 @@ func _go(which: int) -> void:
 				view.focus_on(Vector2(float(p.get("x", 0)), float(p.get("y", 0))))
 		5:
 			_follow = not _follow
+		7:
+			for b in view._world.get("buildings", []):
+				if int(b[8]) == Models.ATHENS_PLAYER:
+					view.focus_on(Vector2(float(b[1]), float(b[2])))
+					break
 
 func _process(dt: float) -> void:
 	if view == null:
