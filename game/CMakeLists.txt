@@ -75,6 +75,7 @@ if(GORGO_NET_TESTS)
         tests/test_sim.cpp
         tests/test_messages.cpp
         tests/test_match.cpp
+        tests/test_stability.cpp
         tests/test_predictor.cpp
         tests/test_bridge_json.cpp
         tests/test_pocket_game.cpp
