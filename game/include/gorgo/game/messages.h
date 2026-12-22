@@ -19,7 +19,9 @@
 
 namespace gorgo::game {
 
-inline constexpr uint32_t kProtocolId = 0x474F5247;  // "GORG"
+// Change this whenever a message or a replicated state changes shape, so that a mismatched pair is told so instead of
+// misreading each other.
+inline constexpr uint32_t kProtocolId = 0x474F5232;  // "GOR2"
 inline constexpr size_t kChannelReliable = 0, kChannelInput = 1, kChannelSnapshot = 2;
 std::vector<net::ChannelConfig> game_channels();
 
@@ -29,6 +31,8 @@ enum class DownMessage : uint8_t { Welcome = 1, CommandReply = 2, Events = 3, De
 struct Join {
     Faction faction = Faction::Sparta;
     std::string name;  // at most 24 bytes
+    // A secret this player keeps between runs. It gets them their own seat back after a crash. 0 = none.
+    uint64_t key = 0;
 };
 
 struct Welcome {
@@ -43,7 +47,7 @@ struct Welcome {
     uint32_t maze_season = 0;
 };
 
-enum class DenyReason : uint8_t { SeatTaken = 1, BadRequest = 2 };
+enum class DenyReason : uint8_t { SeatTaken = 1, BadRequest = 2, SeatHeld = 3 };
 
 // The most hero inputs one message carries (the newest, plus repeats for loss).
 inline constexpr size_t kInputRepeats = 3;

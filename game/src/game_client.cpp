@@ -49,6 +49,13 @@ void GameClient::update(double now) {
             welcome_.reset();
             joined_sent_ = false;
             retry_at_ = now + 0.5;
+            // A clean goodbye from the server (a new match) is not a problem.
+            if (ev.reason == net::DisconnectReason::TimedOut) problem_ = LinkProblem::Lost;
+            else if (ev.reason == net::DisconnectReason::WrongVersion) problem_ = LinkProblem::WrongVersion;
+            else if (ev.reason == net::DisconnectReason::Denied) problem_ = LinkProblem::ServerFull;
+            else if (ev.reason == net::DisconnectReason::ConnectTimedOut && problem_ != LinkProblem::Lost) problem_ = LinkProblem::NoAnswer;
+        } else {
+            problem_ = LinkProblem::None;
         }
     }
     if (!client_.connected()) {
@@ -60,7 +67,7 @@ void GameClient::update(double now) {
         return;
     }
     if (!joined_sent_) {
-        client_.send(kChannelReliable, encode(Join{config_.faction, config_.name}));
+        client_.send(kChannelReliable, encode(Join{config_.faction, config_.name, config_.key}));
         joined_sent_ = true;
     }
 

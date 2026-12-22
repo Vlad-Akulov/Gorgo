@@ -8,3 +8,16 @@ tactics, economy) in one shared world.
 
 - `net/`: the network layer (C++20). Transport, handshake, reliability, replication. See [docs/network.md](docs/network.md).
 - `docs/`: design documents. To try the game, start with [docs/playtest-guide.md](docs/playtest-guide.md).
+
+## Play
+
+You need CMake 3.20+, a C++20 compiler and [Godot 4.5](https://godotengine.org/download) (set `GODOT` if it is not on
+your path as `godot`).
+
+```
+git pull
+tools/play.sh                        # builds, starts a server and a bridge, opens the menu: pick a seat
+tools/play.sh --join 192.168.1.20    # join a game someone else started (they use plain tools/play.sh; UDP port 7000)
+```
+
+Everyone needs the same version: pull before playing together. See [docs/features/joining.md](docs/features/joining.md).

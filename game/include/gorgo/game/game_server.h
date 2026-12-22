@@ -16,6 +16,7 @@
 #include <array>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -38,6 +39,8 @@ struct GameServerConfig {
     double result_screen_seconds = 10.0;  // how long a finished match stays up before the next one
     double join_timeout = 5.0;            // a connection that does not say who it is gets dropped
     bool bots_fill_seats = true;
+    // A player who drops without leaving (crash, lost network) has their seat held this long; a bot plays it meanwhile.
+    double seat_hold_seconds = 60.0;
     bool gods_bot = true;            // an unseated Gods seat casts powers by itself (off for tests that need an undisturbed hero)
     uint32_t base_seed = 1;  // match n gets a seed derived from this and n
     float spartan_view_m = 120.0f;
@@ -89,6 +92,8 @@ private:
     struct Seat {
         uint16_t client = 0xFFFF;
         bool human() const { return client != 0xFFFF; }
+        uint64_t key = 0;        // Join::key of the last person to sit here
+        double held_until = 0;   // nobody else may take it before this time
         Bot bot;
     };
     struct Peer {
@@ -99,6 +104,7 @@ private:
         bool have_input = false;
         bool argo = false;  // the Argo seat: no sim player, only pocket messages
         bool spectator = false;  // watches everything, holds no seat, sends nothing
+        std::optional<Join> waiting;  // asked for their own seat while the old connection may still be alive
     };
 
     void reset_match();
@@ -117,7 +123,7 @@ private:
     void handle_net_events();
     void handle_messages(uint16_t client);
     void on_join(uint16_t client, const Join& j);
-    void drop_client(uint16_t client);
+    void drop_client(uint16_t client, net::DisconnectReason reason);
     void step();
     void step_monsters();
     void publish();

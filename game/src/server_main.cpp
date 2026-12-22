@@ -60,7 +60,7 @@ int main(int argc, char** argv) {
     net::UdpSocket::Options opts;
     opts.dual_stack = false;
     auto sock = net::UdpSocket::open(net::Address::ipv4(0, 0, 0, 0, uint16_t(port)), opts, &err);
-    if (!sock) return std::fprintf(stderr, "cannot bind UDP port %d: %s\n", port, err.c_str()), 1;
+    if (!sock) return std::fprintf(stderr, "cannot bind UDP port %d: %s (is another server still running? try --port)\n", port, err.c_str()), 1;
 
     GameServerConfig cfg;
     cfg.pocket_demo = pocket_demo;
@@ -96,9 +96,15 @@ int main(int argc, char** argv) {
 
     const auto t0 = Clock::now();
     double next_status = 10;
+    uint64_t other_versions = 0;
     while (!g_stop) {
         const double now = std::chrono::duration<double>(Clock::now() - t0).count();
         server.update(now);
+        if (server.net().other_version_requests() > 0 && other_versions == 0) {
+            other_versions = server.net().other_version_requests();
+            std::printf("gorgo_server: a client built from a different version tried to join; pull and rebuild both\n");
+            std::fflush(stdout);
+        }
         if (now >= next_status) {
             next_status += 10;
             const Sim& s = server.sim();

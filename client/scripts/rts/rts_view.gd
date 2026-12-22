@@ -531,11 +531,10 @@ func _on_command_result(r) -> void:
 func _on_status(s) -> void:
 	if not (s is Dictionary):
 		return
-	if s.get("denied", null) != null:
-		var seat_name: String = {Net.FACTION_GODS: "the Gods", Net.FACTION_MERCHANTS: "the Merchants", Net.FACTION_ATHENS: "Athens"}.get(int(net.me_faction), "Thebes")
-		hud.toast("Seat taken: someone else is playing %s" % seat_name)
-	elif not bool(s.get("connected", false)):
-		hud.toast("Connecting to the server...")
+	var seat_name: String = {Net.FACTION_GODS: "the Gods", Net.FACTION_MERCHANTS: "the Merchants", Net.FACTION_ATHENS: "Athens"}.get(int(net.me_faction), "Thebes")
+	var text: String = net.link_text(seat_name)
+	if text != "":
+		hud.toast(text)
 
 func _on_world(w) -> void:
 	if not (w is Dictionary):

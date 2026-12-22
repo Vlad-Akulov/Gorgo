@@ -53,7 +53,7 @@ struct Seats {
     Seats(LinkConditioner::Settings l, const GameServerConfig& cfg) : server_link(server_mem, l, 99), link(l) {
         server = std::make_unique<GameServer>(server_link, proto0(), cfg);
     }
-    Player& add(Faction f) {
+    Player& add(Faction f, uint64_t key = 0) {
         auto p = std::make_unique<Player>();
         ++next_port;
         p->mem = std::make_unique<MemoryTransport>(net, Address::ipv4(10, 0, 1, uint8_t(next_port - 9000), next_port));
@@ -61,6 +61,7 @@ struct Seats {
         GameClientConfig cc;
         cc.faction = f;
         cc.name = "p";
+        cc.key = key;
         p->client = std::make_unique<GameClient>(*p->link, cc);
         p->client->connect(server_addr, now);
         players.push_back(std::move(p));
@@ -113,13 +114,13 @@ TEST(stability_end_of_match_reaches_every_seat_on_a_bad_link) {
     }
 }
 
-// A crash leaves the server holding the seat for ten seconds; the player who comes back meanwhile must still get in,
-// and must get everything the seat owns.
+// A crash leaves the old connection open for ten seconds. The player who restarts must be back in their seat almost at
+// once, with everything it owns.
 TEST(stability_a_dropped_player_rejoins_and_gets_their_state_back) {
     LinkConditioner::Settings bad;
     bad.latency = 0.05, bad.jitter = 0.01, bad.loss = 0.05;
     Seats s(bad, full_game());
-    for (Faction f : kAllSeats) s.add(f);
+    for (Faction f : kAllSeats) s.add(f, 100 + uint64_t(f));
     s.run(5.0);
     for (size_t seat : {size_t(0), size_t(1), size_t(4)}) {  // the Spartan, Thebes, Athens
         const Faction f = s.players[seat]->client->welcome()->faction;
@@ -127,9 +128,9 @@ TEST(stability_a_dropped_player_rejoins_and_gets_their_state_back) {
         s.server->sim_for_tests().give_pelts_for_tests(me, 3);
         s.server->sim_for_tests().give_adamant_for_tests(me, 2);
         s.players.erase(s.players.begin() + std::ptrdiff_t(seat));
-        s.add(f);
+        s.add(f, 100 + uint64_t(f));
         std::rotate(s.players.begin() + std::ptrdiff_t(seat), s.players.end() - 1, s.players.end());
-        s.run(20.0);
+        s.run(3.0);
         const auto& c = *s.players[seat]->client;
         CHECK(c.welcome().has_value());
         CHECK_EQ(int(c.welcome()->player), int(me));
@@ -137,6 +138,68 @@ TEST(stability_a_dropped_player_rejoins_and_gets_their_state_back) {
         CHECK_EQ(int(c.world().me->adamant), s.server->sim().player(me)->adamant);
         CHECK_EQ(int(c.world().me->pelts) & (f == Faction::Sparta ? 255 : 15), s.server->sim().player(me)->pelts);
     }
+}
+
+TEST(stability_a_crashed_players_seat_is_theirs_alone) {
+    LinkConditioner::Settings ok;
+    ok.latency = 0.03;
+    auto cfg = full_game();
+    cfg.seat_hold_seconds = 30.0;
+    Seats s(ok, cfg);
+    s.add(Faction::Sparta, 7);
+    s.run(2.0);
+    s.players.clear();  // the only person crashes
+    s.run(25.0);        // long after the connection timed out, and longer than an unwatched match lasts
+    CHECK_EQ(s.server->matches_started(), uint64_t(1));
+    auto& stranger = s.add(Faction::Sparta, 8);
+    s.run(3.0);
+    CHECK(!stranger.client->welcome().has_value());
+    CHECK(stranger.client->denied() == gorgo::game::DenyReason::SeatHeld);
+    auto& owner = s.add(Faction::Sparta, 7);
+    s.run(1.0);
+    CHECK(owner.client->welcome().has_value());
+    // A second copy with the same key does not throw out the one still playing.
+    auto& copy = s.add(Faction::Sparta, 7);
+    s.run(4.0);
+    CHECK(owner.client->welcome().has_value() && !copy.client->welcome().has_value());
+    CHECK(copy.client->denied() == gorgo::game::DenyReason::SeatTaken);
+    CHECK_EQ(s.server->humans(), size_t(1));
+}
+
+TEST(stability_a_held_seat_is_released_in_time_and_at_once_on_leaving) {
+    auto cfg = full_game();
+    cfg.seat_hold_seconds = 5.0;
+    Seats s({}, cfg);
+    s.add(Faction::Spectator);
+    s.add(Faction::Athens, 7);
+    s.run(1.0);
+    s.players.pop_back();  // crash
+    s.run(17.0);           // the connection times out (10 s), then the hold (5 s) runs out
+    auto& next = s.add(Faction::Athens, 8);
+    s.run(1.0);
+    CHECK(next.client->welcome().has_value());
+    next.client->disconnect();  // leaves on purpose
+    s.players.back()->link->update(s.now + 0.1);  // let the goodbye out before the client goes away
+    s.players.pop_back();
+    s.run(0.5);
+    auto& third = s.add(Faction::Athens, 9);
+    s.run(1.0);
+    CHECK(third.client->welcome().has_value());
+}
+
+// The bridge tells the player why they are not in the game.
+TEST(stability_the_client_says_why_it_is_not_connected) {
+    Seats s({}, full_game());
+    auto& p = s.add(Faction::Sparta, 7);
+    s.run(1.0);
+    CHECK(p.client->link_problem() == LinkProblem::None);
+    for (int i = 0; i < 12 * 60; ++i) p.client->update(s.now += 1.0 / 60.0);  // the server stops answering
+    CHECK(p.client->link_problem() == LinkProblem::Lost);
+    auto mem = std::make_unique<MemoryTransport>(s.net, Address::ipv4(10, 0, 2, 2, 9999));
+    GameClient lonely(*mem, GameClientConfig{});
+    lonely.connect(Address::ipv4(10, 9, 9, 9, 1), 0.0);
+    for (int i = 0; i < 7 * 60; ++i) lonely.update(i / 60.0);
+    CHECK(lonely.link_problem() == LinkProblem::NoAnswer);
 }
 
 // A whole army falling on one tick is more events than one message holds: none may be lost, least of all the last.

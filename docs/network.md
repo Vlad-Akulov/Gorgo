@@ -39,7 +39,9 @@ The transport and reliability layer. It has no game knowledge.
 
 - **Packet envelope.** Every packet carries a CRC-32 over the protocol id and
   its contents. The id itself is never sent, so mismatched builds and
-  corrupted packets are dropped before any parsing.
+  corrupted packets are dropped before any parsing. The one exception is a
+  connection request of another version, which is answered with a
+  `VersionNotice` (see [features/joining.md](features/joining.md)).
 - **Bounds-checked parsing.** All decoding goes through `ByteReader`, which
   cannot read out of bounds. A packet is parsed completely before any of it
   is applied, so a malformed packet has no effect at all.

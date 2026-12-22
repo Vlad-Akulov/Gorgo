@@ -57,6 +57,7 @@ std::vector<uint8_t> encode(const Join& m) {
     o.w.u8(uint8_t(UpMessage::Join));
     o.w.u8(uint8_t(m.faction));
     put_string(o.w, m.name, kMaxName);
+    o.w.u64(m.key);
     return o.done();
 }
 
@@ -68,7 +69,8 @@ std::optional<Join> decode_join(std::span<const uint8_t> m) {
     if (f != uint8_t(Faction::Sparta) && f != uint8_t(Faction::Thebes) && f != uint8_t(Faction::Argo) && f != uint8_t(Faction::Gods) && f != uint8_t(Faction::Merchants) && f != uint8_t(Faction::Spectator) && f != uint8_t(Faction::Athens)) return std::nullopt;
     j.faction = Faction(f);
     auto name = get_string(r, kMaxName);
-    if (!name || !r.at_end()) return std::nullopt;
+    j.key = r.u64();
+    if (!name || !r.ok() || !r.at_end()) return std::nullopt;
     j.name = *name;
     return j;
 }
@@ -184,7 +186,7 @@ std::optional<CommandResult> decode_command_reply(std::span<const uint8_t> m) {
 std::vector<uint8_t> encode_denied(DenyReason r) { return {uint8_t(DownMessage::Denied), uint8_t(r)}; }
 
 std::optional<DenyReason> decode_denied(std::span<const uint8_t> m) {
-    if (m.size() != 2 || m[0] != uint8_t(DownMessage::Denied) || m[1] < 1 || m[1] > 2) return std::nullopt;
+    if (m.size() != 2 || m[0] != uint8_t(DownMessage::Denied) || m[1] < 1 || m[1] > 3) return std::nullopt;
     return DenyReason(m[1]);
 }
 

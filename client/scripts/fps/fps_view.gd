@@ -452,7 +452,10 @@ func _build_hud() -> void:
 	_center_label.custom_minimum_size = Vector2(700, 0)
 	_center_label.position = Vector2(-350, -130)
 	_status_label = _label(root, "", 16, Control.PRESET_TOP_RIGHT)
-	_status_label.position = Vector2(-320, 10)
+	_status_label.position = Vector2(-430, 10)
+	_status_label.size = Vector2(420, 0)
+	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_refresh_status()
 
 	# onboarding: objective box, prompts, markers, first-run banner, Esc help
@@ -483,12 +486,8 @@ func _refresh_status() -> void:
 		return
 	if Net.fake:
 		_status_label.text = "demo: no server"
-	elif Net.status.get("denied", null) != null:
-		_status_label.text = "Seat taken: someone else is playing the Spartan"
-	elif not bool(Net.status.get("connected", false)):
-		_status_label.text = "waiting for the server..."
 	else:
-		_status_label.text = ""
+		_status_label.text = Net.link_text("the Spartan")
 
 
 # ---- input ------------------------------------------------------------------------

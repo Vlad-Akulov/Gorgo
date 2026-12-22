@@ -70,6 +70,7 @@ private:
     double connect_start_ = 0.0;
     double last_handshake_send_ = 0.0;
     bool handshake_sent_ = false;
+    bool saw_other_version_ = false;
     double last_receive_ = 0.0;
     double next_send_ = 0.0;
     double send_interval_ = 0.0;

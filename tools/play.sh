@@ -2,6 +2,7 @@
 # One command to play locally: builds if needed, starts the server and one bridge, opens Godot at the menu.
 # The bridge needs no --faction: pick Sparta, Thebes, Athens, the Gods or the Merchants in the Godot menu.
 #   tools/play.sh [--no-build] [--headless] [--pace quick|standard|long] [--argo] [-- extra Godot args, e.g. --view=gods]
+#   tools/play.sh --join IP[:PORT]        play on someone else's server (starts only the bridge and Godot)
 # Environment: GODOT (path to Godot 4.5, default `godot`), BUILD (build dir, default build), PORT (server, default 7000).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -11,12 +12,14 @@ GODOT="${GODOT:-godot}"
 BUILD_FIRST=1
 GODOT_ARGS=()
 ARGO=
+JOIN=
 SERVER_ARGS=()   # --pace: quick = 180 Kleos / 10 min (testing), standard = 360 / 20 min (default), long = 540 / 30 min
 while [ $# -gt 0 ]; do
     case "$1" in
         --no-build) BUILD_FIRST=0 ;;
         --headless) GODOT_ARGS+=(--headless) ;;
         --pace) shift; SERVER_ARGS+=(--pace "${1:?--pace needs quick, standard or long}") ;;
+        --join) shift; JOIN="${1:?--join needs the IP address of the server, IP or IP:PORT}" ;;
         --argo) SERVER_ARGS+=(--pocket-demo); ARGO=1 ;;   # the Argo's turn-based pocket, not on the menu
         --) shift; break ;;
         *) echo "unknown option $1" >&2; exit 2 ;;
@@ -25,16 +28,51 @@ while [ $# -gt 0 ]; do
 done
 
 cd "$ROOT"
+# Fail now, with the reason, rather than after a build.
+if ! command -v "$GODOT" >/dev/null 2>&1; then
+    echo "Godot 4.5 not found ('$GODOT'). Install it from https://godotengine.org/download and set GODOT=/path/to/godot" >&2
+    exit 1
+fi
+if [ "$BUILD_FIRST" = 1 ] && ! command -v cmake >/dev/null 2>&1; then
+    echo "cmake not found: install CMake 3.20 or newer and a C++20 compiler" >&2
+    exit 1
+fi
 if [ "$BUILD_FIRST" = 1 ]; then
     cmake -S . -B "$BUILD" -DCMAKE_BUILD_TYPE=Release >/dev/null
     cmake --build "$BUILD" -j"$(nproc 2>/dev/null || echo 4)" --target gorgo_server gorgo_client_bridge
 fi
 
-"$BUILD/game/gorgo_server" --port "$PORT" ${SERVER_ARGS[@]+"${SERVER_ARGS[@]}"} > /tmp/gorgo_server.log 2>&1 &
-SERVER_PID=$!
-sleep 0.5
-"$BUILD/game/gorgo_client_bridge" --server "127.0.0.1:$PORT" > /tmp/gorgo_bridge.log 2>&1 &
-BRIDGE_PID=$!
-trap 'kill $BRIDGE_PID $SERVER_PID 2>/dev/null || true; wait 2>/dev/null || true' EXIT
-echo "server pid $SERVER_PID, bridge pid $BRIDGE_PID (logs: /tmp/gorgo_server.log, /tmp/gorgo_bridge.log)"
+# A fresh clone has not imported the client yet, and it will not start right without that.
+if [ ! -f client/.godot/global_script_class_cache.cfg ]; then
+    echo "importing the Godot project (first run only)..."
+    "$GODOT" --headless --path client --import > /tmp/gorgo_import.log 2>&1 || { tail -20 /tmp/gorgo_import.log >&2; exit 1; }
+fi
+
+PIDS=()
+trap 'kill ${PIDS[@]+"${PIDS[@]}"} 2>/dev/null || true; wait 2>/dev/null || true' EXIT
+# start NAME LOG COMMAND...: run it in the background, and say why if it dies at once.
+start() {
+    local name="$1" log="$2"
+    shift 2
+    "$@" > "$log" 2>&1 &
+    PIDS+=($!)
+    sleep 0.5
+    if ! kill -0 "${PIDS[${#PIDS[@]} - 1]}" 2>/dev/null; then
+        echo "the $name did not start:" >&2
+        tail -20 "$log" >&2
+        exit 1
+    fi
+    echo "$name pid ${PIDS[${#PIDS[@]} - 1]} (log: $log)"
+}
+
+if [ -n "$JOIN" ]; then
+    case "$JOIN" in
+        *:*) SERVER="$JOIN" ;;
+        *) SERVER="$JOIN:$PORT" ;;
+    esac
+else
+    start server /tmp/gorgo_server.log "$BUILD/game/gorgo_server" --port "$PORT" ${SERVER_ARGS[@]+"${SERVER_ARGS[@]}"}
+    SERVER="127.0.0.1:$PORT"
+fi
+start bridge /tmp/gorgo_bridge.log "$BUILD/game/gorgo_client_bridge" --server "$SERVER"
 "$GODOT" --path client ${GODOT_ARGS[@]+"${GODOT_ARGS[@]}"} -- ${ARGO:+--view=pocket} "$@"

@@ -13,6 +13,7 @@ signal pocket_arena_received(a: Dictionary)
 signal pocket_state_received(s: Dictionary)
 signal maze_received(m: Dictionary)
 
+const BRIDGE_VERSION := 2  # game/src/bridge/bridge_json.h kBridgeVersion
 const BRIDGE_PORT := 7101  # we send here (override: --bridge-port=N)
 const LISTEN_PORT := 7102  # the bridge sends here (override: --listen-port=N)
 
@@ -251,6 +252,31 @@ static func _faction_of(v: Variant) -> int:
 		var s := str(v).to_lower()
 		return FACTION_SPARTA if s == "sparta" else (FACTION_THEBES if s == "thebes" else (FACTION_GODS if s == "gods" else (FACTION_MERCHANTS if s == "merchants" else (FACTION_SPECTATOR if s == "spectator" else (FACTION_ATHENS if s == "athens" else 0)))))
 	return int(v)
+
+
+## Why the game is not running, in words for the player ("" when it is). `seat` names the seat asked for.
+func link_text(seat: String) -> String:
+	if fake:
+		return ""
+	if status.has("t") and int(status.get("v", 0)) != BRIDGE_VERSION:
+		return "The bridge and this client are different versions: pull, rebuild and restart"
+	var denied: Variant = status.get("denied", null)
+	if denied == "seat_taken":
+		return "Seat taken: someone else is playing %s" % seat
+	if denied == "seat_held":
+		return "%s is held for a player who lost connection. Retrying..." % (seat.left(1).to_upper() + seat.substr(1))
+	if bool(status.get("connected", false)):
+		return ""
+	match str(status.get("problem", "")):
+		"no_answer":
+			return "No answer from the server. Is it running? Retrying..."
+		"wrong_version":
+			return "The server is a different version of the game: pull and rebuild both"
+		"lost":
+			return "Lost the server. Reconnecting..."
+		"server_full":
+			return "The server is full. Retrying..."
+	return "Connecting to the server..." if status.has("t") else "Waiting for the bridge (start it with tools/play.sh)..."
 
 
 ## Absolute path of the repository's top folder (where maps/ and assets/ live).

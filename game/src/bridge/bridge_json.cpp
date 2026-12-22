@@ -274,9 +274,15 @@ std::string cmd_result_json(CommandResult r) {
     return s;
 }
 
-std::string status_json(bool connected, std::optional<DenyReason> denied) {
+std::string status_json(bool connected, std::optional<DenyReason> denied, LinkProblem problem) {
+    const char* refused = !denied ? "null" : *denied == DenyReason::SeatTaken ? "\"seat_taken\"" : *denied == DenyReason::SeatHeld ? "\"seat_held\"" : "\"bad_request\"";
+    const char* link = problem == LinkProblem::NoAnswer      ? "\"no_answer\""
+                       : problem == LinkProblem::WrongVersion ? "\"wrong_version\""
+                       : problem == LinkProblem::Lost         ? "\"lost\""
+                       : problem == LinkProblem::ServerFull   ? "\"server_full\""
+                                                              : "null";
     std::string s;
-    put(s, "{\"t\":\"status\",\"connected\":%s,\"denied\":%s}", connected ? "true" : "false", denied ? (*denied == DenyReason::SeatTaken ? "\"seat_taken\"" : "\"bad_request\"") : "null");
+    put(s, "{\"t\":\"status\",\"v\":%d,\"connected\":%s,\"denied\":%s,\"problem\":%s}", kBridgeVersion, connected ? "true" : "false", refused, link);
     return s;
 }
 
