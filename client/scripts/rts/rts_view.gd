@@ -754,10 +754,13 @@ func _update_trade_marks(w: Dictionary) -> void:
 				key = "%s_%d" % [key, bk]
 				(_trade_marks[key] as Node3D).visible = int(o[5]) == 0
 			2:
-				_trade_mark(key, Color(0.4, 0.9, 1.0), 0.5, 3.0, at)
+				_trade_mark(key, Color(0.4, 0.9, 1.0), 0.5, 3.0, at, "objective_relic")
 				(_trade_marks[key] as Node3D).visible = int(o[5]) == 0
 			3:
-				_trade_mark(key, Color(1.0, 0.95, 0.5) if int(o[5]) == 1 else Color(0.55, 0.55, 0.6), 1.0, 0.8, at)
+				_trade_mark(key, Color(0.55, 0.55, 0.6), 1.0, 0.8, at, "objective_stone")
+				var glow := (_trade_marks[key] as Node3D).find_child("Glow", true, false) as Node3D
+				if glow:
+					glow.visible = int(o[5]) == 1
 			4:  # a trade post: its crates show the stock (o[5])
 				_landmark(key, "post", at)
 				Landmarks.set_post_stock(_trade_marks[key], int(o[5]))

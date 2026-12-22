@@ -246,10 +246,7 @@ static func built(entity: String) -> Node3D:
 			var slab := BoxMesh.new()
 			slab.size = Vector3(0.9, 0.95, 0.14)
 			plate.mesh = slab
-			var glow := _flat(Color(1.0, 0.65, 0.15))
-			glow.emission_enabled = true
-			glow.emission = Color(1.0, 0.55, 0.1)
-			plate.material_override = glow
+			plate.material_override = _glow(Color(1.0, 0.65, 0.15))
 			plate.position = Vector3(0, 1.95, 0.48)  # units face -z: this is the back
 			root.add_child(plate)
 		return root
@@ -261,6 +258,36 @@ static func built(entity: String) -> Node3D:
 		giant.scale = Vector3.ONE * 2.2
 		tint(giant, Color(0.75, 0.18, 0.12), 0.65)
 		root.add_child(giant)
+		return root
+	if entity == "objective_relic":  # the relic on its pedestal, with the pale blue light its marker uses
+		var plinth := instance("relic_pedestal")
+		if plinth:
+			plinth.scale *= 1.7
+			root.add_child(plinth)
+		var orb := MeshInstance3D.new()
+		var ball := SphereMesh.new()
+		ball.radius = 0.32
+		ball.height = 0.64
+		orb.mesh = ball
+		orb.material_override = _glow(Color(0.4, 0.9, 1.0))
+		orb.position = Vector3(0, 2.8, 0)  # floats just clear of the gold
+		root.add_child(orb)
+		return root
+	if entity == "objective_stone":  # a riddle stone: a herm; the ring at its foot ("Glow") shows once it is lit
+		var herm := instance("milestone_hermes_herm")
+		if herm:
+			herm.scale *= 1.4
+			root.add_child(herm)
+		var ring := MeshInstance3D.new()
+		ring.name = "Glow"
+		var torus := TorusMesh.new()
+		torus.inner_radius = 0.9
+		torus.outer_radius = 1.25
+		ring.mesh = torus
+		ring.material_override = _glow(Color(1.0, 0.9, 0.35))
+		ring.position.y = 0.15
+		ring.visible = false
+		root.add_child(ring)
 		return root
 	if entity == "sawmill":
 		for i in 5:
@@ -309,6 +336,12 @@ static func _flat(c: Color) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = c
 	mat.roughness = 0.85
+	return mat
+
+static func _glow(c: Color) -> StandardMaterial3D:
+	var mat := _flat(c)
+	mat.emission_enabled = true
+	mat.emission = c
 	return mat
 
 static func _box(parent: Node3D, size: Vector3, pos: Vector3, c: Color) -> void:
