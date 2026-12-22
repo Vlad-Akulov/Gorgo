@@ -45,6 +45,7 @@ func _ready() -> void:
 	_head(col, "Controls")
 	_slider(col, "Mouse look speed", 0.2, 3.0, 0.05, Settings.mouse_sens, _times,
 		func(v: float) -> void: Settings.mouse_sens = v)
+	_toggle(col, "Mouse won't lock: steer with cursor", Settings.cursor_look, func(on: bool) -> void: Settings.cursor_look = on)
 	_slider(col, "Camera scroll speed", 0.3, 3.0, 0.1, Settings.pan_speed, _times,
 		func(v: float) -> void: Settings.pan_speed = v)
 	_toggle(col, "Scroll at the screen edge", Settings.edge_scroll, func(on: bool) -> void: Settings.edge_scroll = on)

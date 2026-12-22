@@ -88,6 +88,8 @@ var _clock_label: Label
 var _standards_label: Label
 var _center_label: Label
 var _status_label: Label
+var _steer_note: Label  # how to look when the mouse is not locked
+var _cursor_out := false
 var _doctrine_label: Label  # the Theban doctrine in force, and the way to break it
 var _hurt_flash: ColorRect
 var _hit_marker: Control
@@ -114,7 +116,7 @@ func _ready() -> void:
 	_load_map()
 	_pitch = float(_args.get("pitch", 0.0))
 	if not _args.has("shot"):
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		_grab()
 
 
 func _build_world() -> void:
@@ -461,6 +463,10 @@ func _build_hud() -> void:
 	_center_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_center_label.custom_minimum_size = Vector2(700, 0)
 	_place(_center_label, -350, -130, 700)
+	_steer_note = _label(root, "Cursor steering: move it off centre to turn (arrows too)", 14, Control.PRESET_BOTTOM_RIGHT)
+	_place(_steer_note, -420, -62, 408)
+	_steer_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_steer_note.visible = false
 	_status_label = _label(root, "", 16, Control.PRESET_TOP_RIGHT)
 	_place(_status_label, -430, 58, 420)  # under the top bar
 	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -507,15 +513,50 @@ func _refresh_status() -> void:
 # ---- input ------------------------------------------------------------------------
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not Settings.cursor_look:
 		var mm := event as InputEventMouseMotion
 		_yaw = wrapf(_yaw + mm.relative.x * MOUSE_SENS * Settings.mouse_sens, 0.0, TAU)
 		_pitch = clampf(_pitch - mm.relative.y * MOUSE_SENS * Settings.mouse_sens, -1.45, 1.45)
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not (_help != null and _help.is_open()):
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		_grab()
 	elif event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo and (event as InputEventKey).keycode == KEY_ESCAPE:
 		_toggle_help()
 		get_viewport().set_input_as_handled()
+
+
+## Takes the mouse: locked to the window, or left free where it steers instead (CursorLook).
+func _grab() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if Settings.cursor_look else Input.MOUSE_MODE_CAPTURED
+
+
+## True while the keys and buttons belong to the hero (not to a menu over the game).
+func _playing() -> bool:
+	if Settings.cursor_look:
+		return (_help == null or not _help.is_open()) and get_window().has_focus()
+	return Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE  # the window system can drop the lock while we are away: take it again
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif what == NOTIFICATION_WM_MOUSE_EXIT:
+		_cursor_out = true
+	elif what == NOTIFICATION_WM_MOUSE_ENTER:
+		_cursor_out = false
+
+
+func _steer(dt: float) -> void:
+	_steer_note.visible = Settings.cursor_look and (_help == null or not _help.is_open())
+	if not _playing() or _args.has("shot"):
+		return
+	var turn := CursorLook.key_turn()
+	if Settings.cursor_look and not _cursor_out:
+		var vp := get_viewport()
+		turn += CursorLook.cursor_turn(vp.get_mouse_position(), vp.get_visible_rect().size)
+	turn *= Settings.mouse_sens * dt
+	_yaw = wrapf(_yaw + turn.x, 0.0, TAU)
+	_pitch = clampf(_pitch + turn.y, -1.45, 1.45)
 
 
 func _toggle_help() -> void:
@@ -527,7 +568,7 @@ func _toggle_help() -> void:
 		if _intro != null and is_instance_valid(_intro):
 			_intro.dismiss()
 	elif not _args.has("shot"):
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		_grab()
 
 
 func _read_input() -> Dictionary:
@@ -543,7 +584,7 @@ func _read_input() -> Dictionary:
 		if _frames == 3 and not _args.has("pose"):
 			b |= BTN_PLANT
 		return {"mx": mx, "my": my, "b": b}
-	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if _playing():
 		if Input.is_key_pressed(KEY_W): my += 127
 		if Input.is_key_pressed(KEY_S): my -= 127
 		if Input.is_key_pressed(KEY_D): mx += 127
@@ -1161,6 +1202,7 @@ func _ring(pos: Vector3) -> void:
 
 func _process(dt: float) -> void:
 	_frames += 1
+	_steer(dt)
 	_step_projectiles(dt)
 	# entity smoothing toward the latest snapshot
 	var k := 1.0 - exp(-dt * 90.0)  # Net.render_world is already interpolated; this only absorbs frame noise

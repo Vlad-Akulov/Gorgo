@@ -9,6 +9,7 @@ var path := PATH  # tests point this elsewhere
 var volume_db := -4.0
 var sound_on := true
 var mouse_sens := 1.0   # multiplies the Spartan's look speed
+var cursor_look := CursorLook.needed_here()  # steer with a free cursor instead of locking the mouse
 var pan_speed := 1.0    # multiplies the strategy camera's scroll speed
 var edge_scroll := true
 var fullscreen := false
@@ -27,6 +28,7 @@ func read() -> void:
 	volume_db = clampf(float(f.get_value("sound", "volume_db", volume_db)), -30.0, 6.0)
 	sound_on = bool(f.get_value("sound", "on", sound_on))
 	mouse_sens = clampf(float(f.get_value("controls", "mouse_sens", mouse_sens)), 0.2, 3.0)
+	cursor_look = bool(f.get_value("controls", "cursor_look", cursor_look))
 	pan_speed = clampf(float(f.get_value("controls", "pan_speed", pan_speed)), 0.3, 3.0)
 	edge_scroll = bool(f.get_value("controls", "edge_scroll", edge_scroll))
 	fullscreen = bool(f.get_value("window", "fullscreen", fullscreen))
@@ -38,6 +40,7 @@ func save() -> void:
 	f.set_value("sound", "volume_db", volume_db)
 	f.set_value("sound", "on", sound_on)
 	f.set_value("controls", "mouse_sens", mouse_sens)
+	f.set_value("controls", "cursor_look", cursor_look)
 	f.set_value("controls", "pan_speed", pan_speed)
 	f.set_value("controls", "edge_scroll", edge_scroll)
 	f.set_value("window", "fullscreen", fullscreen)
