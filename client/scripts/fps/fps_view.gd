@@ -113,7 +113,7 @@ func _build_world() -> void:
 	env.background_color = Color(0.55, 0.7, 0.85)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.7, 0.75, 0.85)
-	env.ambient_light_energy = 0.45
+	env.ambient_light_energy = SceneLight.HERO_AMBIENT
 	env.fog_enabled = not _args.has("nofog")
 	env.fog_light_color = Color(0.7, 0.78, 0.88)
 	env.fog_density = 0.004
@@ -123,7 +123,7 @@ func _build_world() -> void:
 	add_child(we)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-50, -35, 0)
-	sun.light_energy = 0.7
+	sun.light_energy = SceneLight.HERO_SUN
 	sun.shadow_enabled = true
 	add_child(sun)
 
@@ -615,7 +615,7 @@ func _update_maze(mine: Array) -> void:
 		hy = float(mine[2])
 	var under := MazeView.inside(hx)
 	_maze_light.visible = under
-	_env.ambient_light_energy = 0.1 if under else 0.45
+	_env.ambient_light_energy = 0.1 if under else SceneLight.HERO_AMBIENT
 	_env.background_color = Color(0.02, 0.02, 0.03) if under else Color(0.55, 0.7, 0.85)
 	_env.fog_enabled = under or not _args.has("nofog")
 	_env.fog_density = 0.03 if under else 0.004
