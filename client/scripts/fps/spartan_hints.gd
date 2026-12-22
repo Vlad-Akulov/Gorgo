@@ -41,6 +41,7 @@ const CRY_COOLDOWN := 25.0     # seconds, game/include/gorgo/game/sim.h AbilityC
 const VOLLEY_COOLDOWN := 12.0
 var _sale_at := -10000  # when a sale key was last pressed (ms)
 var _sale_note := ""
+var _bars := 0  # adamantium in hand, to notice the moment one is won
 var _looting := false
 var _buying := false  # the last shop key was a purchase, not a sale to a city
 const MAX_GEAR := 4  # TanneryConfig::max_gear
@@ -404,13 +405,36 @@ func _process(dt: float) -> void:
 	elif below:
 		pass  # shops, Standards and mines are all up on the surface
 	elif _shop_valid and int(me.get("drachma", 0)) >= 40 and bool(shop.get("open", true)):
-		prompt = "You have %d Drachma: spend it at the SHOP (the Corinthian Exchange, about %d m away)" % [int(me.get("drachma", 0)), int(_shop_dist)]
+		prompt = "You have %d Drachma: spend it at the SHOP (the Corinthian Exchange, %s)" % [int(me.get("drachma", 0)), _way(_shop_t)]
 	elif int(me.get("standards", 0)) < 2:
 		prompt = "Press E to plant a Standard"
 		if best != null:
 			prompt += "   |   mines sit where Theban guards gather"
 	elif best != null:
 		prompt = "Explore for a Theban mine: guards gather around them"
+	var haul := []  # what is waiting to be sold: say which way the buyers are
+	if int(me.get("pelts", 0)) > 0: haul.append("pelts")
+	if int(me.get("adamant", 0)) > 0: haul.append("adamantium")
+	if not haul.is_empty() and _shop_valid and _shop_dist > SHOP_REACH and not below and _trader_id == 0:
+		if prompt.begins_with("You have"):
+			prompt = ""  # the haul matters more than spare Drachma, and it goes to the same place
+		prompt += ("\n" if prompt != "" else "") + "Sell your %s at the Exchange (%s) or to a Theban Trader" % [" and ".join(haul), _way(_shop_t)]
+	var bars := int(me.get("adamant", 0))
+	if bars > _bars and below:
+		_sale_note = "Adamantium in hand: carry it out by a gate and sell it"
+		_sale_at = Time.get_ticks_msec()
+	_bars = bars
+	if below and bars > 0:  # the nearest way out, as the crow flies
+		var out = null
+		for p in Net.maze.get("portals", []):
+			var at := Vector2(float(p[2]), float(p[3]))
+			if out == null or hp.distance_to(at) < hp.distance_to(out):
+				out = at
+		if out != null:
+			_objs.append([Vector3(out.x, 2.0, out.y), Color(0.5, 0.9, 1.0), "WAY OUT  %dm" % int(hp.distance_to(out))])
+	if not below:
+		for p in Net.maze.get("portals", []):
+			_objs.append([Vector3(float(p[0]), 4.5, float(p[1])), Color(0.95, 0.7, 0.35), "LABYRINTH (adamantium)  %dm" % int(hp.distance_to(Vector2(float(p[0]), float(p[1]))))])
 	if int(me.get("pelts", 0)) + int(me.get("adamant", 0)) > 0:  # who would rather see him arrive than dead
 		var safe_from: Array = me.get("city_safe", [0, 0])
 		var who: Array[String] = []
@@ -427,6 +451,16 @@ func _process(dt: float) -> void:
 	_shop_panel.text = _shop_text
 	_shop_panel.visible = _shop_text != ""
 	queue_redraw()
+
+## How far and which way, in words: "about 80 m, to your left".
+func _way(at: Vector3) -> String:
+	if camera == null:
+		return ""
+	var flat := Vector2(at.x, at.z)
+	var a := CombatFx.bearing(camera, flat)
+	var side := "ahead" if absf(a) < PI * 0.25 else ("behind you" if absf(a) > PI * 0.75 else ("to your right" if a > 0.0 else "to your left"))
+	return "about %d m, %s" % [int(flat.distance_to(Vector2(camera.global_position.x, camera.global_position.z))), side]
+
 
 func _draw() -> void:
 	if camera == null:

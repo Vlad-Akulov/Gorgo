@@ -62,7 +62,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 # ---- playing ------------------------------------------------------------------------------
 
 ## Play `name`; `at` is a world position (x, z in metres) or null for a sound with no place (the interface).
-func play(name: String, at: Variant = null, gain_db := 0.0) -> void:
+func play(name: String, at: Variant = null, gain_db := 0.0, pitch := 1.0) -> void:
 	if not enabled:
 		return
 	var now := Time.get_ticks_msec()
@@ -81,7 +81,7 @@ func play(name: String, at: Variant = null, gain_db := 0.0) -> void:
 	_next = (_next + 1) % POOL
 	p.stream = _stream(name)
 	p.volume_db = db
-	p.pitch_scale = 0.94 + 0.12 * _rng.randf()
+	p.pitch_scale = pitch * (0.94 + 0.12 * _rng.randf())
 	p.play()
 
 
@@ -118,7 +118,12 @@ func _on_event(ev: Variant) -> void:
 	var value := int(ev.get("value", 0))
 	match t:
 		"fire": play("throw", at)
-		"hit": play("hit", at, -2.0)
+		"hit":
+			var hero: Array = Net.local_hero()
+			if hero.size() > 0 and int(ev.get("a", -1)) == int(hero[0]):
+				play("hurt", null, -1.0)  # the Spartan's own wound sounds unlike anyone else's
+			else:
+				play("hit", at, -2.0)
 		"kill":
 			play("kill", at)
 			if value >= 100:
@@ -157,9 +162,17 @@ func _on_event(ev: Variant) -> void:
 				play("alarm", null)
 		"port_sale", "goods_sold": play("coins", at)
 		"shop_looted": play("alarm", at)
-		"proj_launch": play("whoosh", at, -3.0)
+		"proj_launch":  # each weapon by its own sound
+			match int(ev.get("b", 0)) / 8:
+				1: play("twang", at, -3.0)
+				2: play("whoosh", at, -2.0, 0.65)
+				_: play("whoosh", at, -3.0)
 		"proj_land": play("thud", at)
-		"swing": play("swish", at, -4.0)
+		"swing":
+			match int(ev.get("b", 0)) / 8:
+				3: play("heave", at, -1.0)
+				4: play("swish", at, -4.0, 1.35)
+				_: play("swish", at, -4.0, 0.85)
 		"world_event":
 			match int(ev.get("value", 0)):
 				1: play("event_horn", null, 1.0)
@@ -269,6 +282,22 @@ func _build(name: String) -> AudioStreamWAV:
 			_tone(b, 0.0, 0.45, 200.0, 45.0, 0.8, 0, 7.0)
 			_noise(b, 0.0, 0.3, 0.5, 0.4, 12.0, 0.0)
 			_tone(b, 0.05, 0.4, 90.0, 40.0, 0.5, 1, 6.0)
+		"hurt":      # a blow landing on you: a grunt and a dull knock
+			b = _buf(0.28)
+			_tone(b, 0.0, 0.2, 190.0, 110.0, 0.6, 1, 11.0)
+			_noise(b, 0.0, 0.07, 0.7, 0.2, 30.0, 0.0)
+		"clank":     # a javelin off a shield
+			b = _buf(0.45)
+			_bell(b, 0.0, 780.0, 0.6, 9.0)
+			_noise(b, 0.0, 0.04, 0.6, 0.7, 45.0, 0.0)
+		"twang":     # a bowstring
+			b = _buf(0.3)
+			_tone(b, 0.0, 0.25, 240.0, 215.0, 0.55, 1, 14.0)
+			_noise(b, 0.0, 0.03, 0.4, 0.6, 40.0, 0.0)
+		"heave":     # a maul coming round and down
+			b = _buf(0.45)
+			_noise(b, 0.0, 0.3, 0.6, 0.12, 6.0, 0.08)
+			_tone(b, 0.18, 0.25, 110.0, 45.0, 0.7, 0, 12.0)
 		"crumble":   # a building falling: long rumbling noise
 			b = _buf(1.0)
 			_noise(b, 0.0, 0.95, 0.9, 0.08, 3.0, 0.02)
