@@ -7,7 +7,7 @@ extends CanvasLayer
 const DEALS := {
 	101: {"name": "Athena's Aegis", "get": "You cannot be hurt for 8 seconds and you are healed to full."},
 	102: {"name": "Hermes' Purse", "get": "You receive 80 Drachma at once."},
-	103: {"name": "Demeter's Harvest", "get": "You receive 120 Bronze and 60 wood at once."},
+	103: {"name": "Demeter's Harvest", "get": "You receive 15 silver and 7 wood at once."},
 	104: {"name": "Ares' Banner", "get": "Every one of your units is healed to full health."},
 	105: {"name": "Poseidon's Tide", "get": "You receive 100 Silver at once."},
 	106: {"name": "Minos' Descent", "get": "You are dropped into the Labyrinth, healed, and keep 30% more health for the rest of the match."},
