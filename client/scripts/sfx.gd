@@ -139,7 +139,7 @@ func _on_event(ev: Variant) -> void:
 			match int(ev.get("a", 0)):
 				12: play("daimon", at)
 				11: play("thunder", at, 2.0)
-				4: play("quake", at, 3.0)
+				4: play("quake", at, -1.0)  # (the densest sound: still the loudest at this gain)
 				_: play("godpower", at)
 		"bought": play("coins", null)
 		"doctrine": play("event_horn" if value == 1 else "gong", null, -3.0 if value == 1 else -10.0)
@@ -302,7 +302,7 @@ func _build(name: String) -> AudioStreamWAV:
 			b = _buf(1.8)
 			var low := [262.0, 220.0, 165.0]
 			for i in low.size():
-				_tone(b, 0.35 * i, 0.5 if i < 2 else 1.0, low[i], low[i] * 0.97, 0.35, 1, 2.0)
+				_tone(b, 0.35 * i, 0.5 if i < 2 else 1.0, low[i], low[i] * 0.97, 0.5, 1, 2.0)
 		"fanfare":
 			b = _buf(2.0)
 			var notes := [392.0, 392.0, 523.0, 659.0, 784.0]
