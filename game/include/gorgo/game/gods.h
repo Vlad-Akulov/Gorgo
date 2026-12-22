@@ -83,7 +83,7 @@ struct GodConfig {
     float deal_vow_s = 120.0f;
     int deal_vow_kleos = 8;             // the vow: earn this much Kleos within deal_vow_s
     float deal_cooldown_s = 15.0f;      // between offers
-    int descent_hp_pct = 30;            // the Descent deals: a lasting bonus to a solo hero's health, and the Veil rests in half the time
+    int descent_hp_pct = 30;            // the Descent deals: a lasting bonus to a solo hero's health
     float aegis_s = 8.0f;               // Athena's Aegis: the Spartan cannot be hurt this long and is healed
     int hermes_drachma = 80;
     int demeter_bronze = 120, demeter_wood = 60;
@@ -107,22 +107,20 @@ inline constexpr int kPowerCount = 12;
 
 // Deals ride the Power command: the Gods offer with `building` = a DealId, any other seat answers with kDealAccept or
 // kDealRefuse. They replicate as objective rows of kind 9 (see schema.h).
-enum class DealId : uint8_t { AthenasAegis = 101, HermesPurse = 102, DemetersHarvest = 103, AresBanner = 104, PoseidonsTide = 105, MinosDescent = 106, OdysseusDescent = 107 };
+enum class DealId : uint8_t { AthenasAegis = 101, HermesPurse = 102, DemetersHarvest = 103, AresBanner = 104, PoseidonsTide = 105, MinosDescent = 106 };
 inline constexpr uint32_t kDealAccept = 200, kDealRefuse = 201;
 struct DealInfo {
     DealId id;
     Faction target;  // whose seat it is offered to (the Spartan hero seat, Thebes, the Merchants)
     const char* name;
-    uint8_t role = 0;  // 1 = offered to the infiltrator's seat instead of the Spartan hero's
-};
+    };
 inline constexpr DealInfo kDeals[] = {
     {DealId::AthenasAegis, Faction::Sparta, "Athena's Aegis"},
     {DealId::HermesPurse, Faction::Sparta, "Hermes' Purse"},
     {DealId::DemetersHarvest, Faction::Thebes, "Demeter's Harvest"},
     {DealId::AresBanner, Faction::Thebes, "Ares' Banner"},
     {DealId::PoseidonsTide, Faction::Merchants, "Poseidon's Tide"},
-    {DealId::MinosDescent, Faction::Sparta, "Minos' Descent", 0},
-    {DealId::OdysseusDescent, Faction::Sparta, "Odysseus' Descent", 1},
+    {DealId::MinosDescent, Faction::Sparta, "Minos' Descent"},
 };
 
 // A divine unit (see GodConfig, Daimons). Replicated as an objective row of kind 5.

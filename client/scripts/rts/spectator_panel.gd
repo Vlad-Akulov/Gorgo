@@ -21,7 +21,7 @@ func _ready() -> void:
 	add_child(UiKit.hint_line(Net.FACTION_SPECTATOR))
 	var col := VBoxContainer.new()
 	panel.add_child(col)
-	for jump in [["1", "Spartan hero", 1], ["2", "Thebes base", 2], ["3", "The Exchange", 3], ["4", "The dock", 4], ["5", "Odysseus", 7], ["F", "Follow the hero", 5], ["M", "Whole map", 6]]:
+	for jump in [["1", "Spartan hero", 1], ["2", "Thebes base", 2], ["3", "The Exchange", 3], ["4", "The dock", 4], ["F", "Follow the hero", 5], ["M", "Whole map", 6]]:
 		var b := Button.new()
 		b.text = "%s  %s" % [jump[0], jump[1]]
 		b.custom_minimum_size = Vector2(220, 30)
@@ -62,10 +62,6 @@ func _go(which: int) -> void:
 			var p = view._world.get("port", null)
 			if p is Dictionary:
 				view.focus_on(Vector2(float(p.get("x", 0)), float(p.get("y", 0))))
-		7:
-			var od = view.odysseus_pos()
-			if od != null:
-				view.focus_on(od)
 		5:
 			_follow = not _follow
 

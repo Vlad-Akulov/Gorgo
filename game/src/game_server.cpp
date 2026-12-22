@@ -296,7 +296,7 @@ void GameServer::publish() {
         s.pitch = int16_t(std::clamp(int(h.pitch * (32767.0f / 1.5707963f)), -32767, 32767));
         s.hp = uint16_t(std::max(0, h.hp));
         s.rage = uint8_t(std::clamp(h.rage, 0, 255));
-        s.flags = (h.hurt > 0 ? kFlagHurt : 0) | (h.alive ? 0 : kFlagDead) | (h.z > sim_->map().ground_height(h.pos) + 0.05f ? kFlagAirborne : 0) | (length(h.vel) > 0.5f ? kFlagMoving : 0) | (h.veil_left > 0 ? kFlagVeiled : 0);
+        s.flags = (h.hurt > 0 ? kFlagHurt : 0) | (h.alive ? 0 : kFlagDead) | (h.z > sim_->map().ground_height(h.pos) + 0.05f ? kFlagAirborne : 0) | (length(h.vel) > 0.5f ? kFlagMoving : 0);
         s.cooldown = uint8_t(std::clamp(int(h.javelin_cd / kJavelinPeriod * 255.0f), 0, 255));
         s.owner = h.owner;
         s.vx_cms = int16_t(std::clamp(to_cm(h.vel.x), -32000, 32000));
@@ -311,24 +311,8 @@ void GameServer::publish() {
         const int cry = h.cry_cd > 0 ? std::clamp(int(std::ceil(h.cry_cd / ab.cry_cooldown_s * 15.0f)), 1, 15) : 0;
         const int vol = h.volley_cd > 0 ? std::clamp(int(std::ceil(h.volley_cd / ab.volley_cooldown_s * 15.0f)), 1, 15) : 0;
         s.reserved = uint8_t(cry << 4 | vol);
-        if (sim_->is_infiltrator(h.owner)) {  // his two nibbles: the Veil's rest (high) and time left (low), 15 = full
-            const InfiltratorConfig& ic = config_.sim.infil;
-            const int rest = h.veil_cd > 0 ? std::clamp(int(std::ceil(h.veil_cd / ic.veil_cooldown_s * 15.0f)), 1, 15) : 0;
-            const int left = h.veil_left > 0 ? std::clamp(int(std::ceil(h.veil_left / ic.veil_s * 15.0f)), 1, 15) : 0;
-            s.reserved = uint8_t(rest << 4 | left);
-        }
         s.pack(out);
         upsert(id, kTypeHero, buf, kHeroStateSize, h.pos, h.owner, Faction::Sparta);
-    }
-    for (const Decoy& d : sim_->decoys()) {  // the Veil's ghost: a hero-looking entity only the Theban side is shown (faction None marks it)
-        HeroState s;
-        s.x_cm = to_cm(d.pos.x), s.y_cm = to_cm(d.pos.y);
-        s.yaw = uint16_t(int(std::lround(std::atan2(d.dir.y, d.dir.x) * (65536.0f / 6.2831853f))) & 0xFFFF);
-        s.hp = uint16_t(kHeroBaseHp * config_.sim.infil.hp_pct / 100);
-        s.flags = kFlagMoving;
-        s.owner = d.owner;
-        s.pack(out);
-        upsert(d.id, kTypeHero, buf, kHeroStateSize, d.pos, d.owner, Faction::None);
     }
     for (const auto& [id, b] : sim_->buildings()) {
         BuildingState s;
@@ -511,7 +495,7 @@ void GameServer::publish() {
         const Player* p = sim_->player(i);
         PlayerState s;
         s.bronze = uint32_t(std::max(0.0, p->faction == Faction::Sparta ? p->drachma : p->bronze));  // a Spartan's purse is Drachma
-        s.kleos = uint16_t(std::clamp(sim_->kleos(sim_->kleos_faction(i)), 0, 65535));
+        s.kleos = uint16_t(std::clamp(sim_->kleos(sim_->player(i)->faction), 0, 65535));
         s.faction = uint8_t(p->faction);
         s.seat = i;
         s.standards = uint8_t(p->standards);
@@ -614,8 +598,6 @@ bool GameServer::interested(uint16_t client, const net::EntityInfo& e) const {
     if (v.type == kTypeMatch || v.type == kTypeNode || v.type == kTypeShrine || v.type == kTypeShop || v.type == kTypePort || v.type == kTypeObjective || v.type == kTypeGodFx) return true;
     if (v.type == kTypePlayer) return v.owner == peer.player;
     const Faction mine = sim_->player(peer.player)->faction;
-    const bool decoy = v.type == kTypeHero && v.faction == Faction::None;  // the Veil's ghost: shown to the Theban side only
-    if (decoy && mine != Faction::Thebes) return false;
     if (mine == Faction::Gods || mine == Faction::Merchants) return true;  // the gods see everything, and the merchants see the whole road
 
     if (mine == Faction::Sparta) {
@@ -633,18 +615,9 @@ bool GameServer::interested(uint16_t client, const net::EntityInfo& e) const {
         return false;
     }
 
-    // Thebes: own things always; everything else only inside the fog radius of something of ours. The infiltrator is
-    // seen from a shorter way off, and from only a few metres while veiled; his ghost counts as him.
+    // Thebes and Athens: own things always; everything else only inside the fog radius of something of theirs.
     if ((v.type == kTypeUnit || v.type == kTypeBuilding) && v.faction == Faction::Thebes) return true;
-    float r = config_.theban_view_m;
-    if (v.type == kTypeHero && sim_->is_infiltrator(v.owner)) {
-        r = config_.sim.infil.spot_m;
-        if (!decoy) {
-            const Player* ip = sim_->player(v.owner);
-            const auto hit = ip ? sim_->heroes().find(ip->hero) : sim_->heroes().end();
-            if (hit != sim_->heroes().end() && hit->second.veil_left > 0) r = config_.sim.infil.reveal_m;
-        }
-    }
+    const float r = config_.theban_view_m;
     for (const Vis& o : vis_) {
         if ((o.type != kTypeUnit && o.type != kTypeBuilding) || o.faction != Faction::Thebes) continue;
         const Vec2 d = v.pos - o.pos;

@@ -1189,25 +1189,6 @@ func minimap_fields() -> Array:
 func minimap_units(own_only: bool) -> Array:
 	return _positions("unit", own_only, true)
 
-## Where Odysseus is: the hero of the highest player number (his seat is added after the Spartan's), or null when
-## only one hero is in the world.
-func odysseus_pos() -> Variant:
-	var best := -1
-	var owners := {}
-	for id in ents:
-		var e = ents[id]
-		if e.group == "hero" and not e.dead:
-			owners[int(e.get("owner", 0))] = true
-	if owners.size() < 2:
-		return null
-	for o in owners.keys():
-		best = maxi(best, int(o))
-	for id in ents:
-		var e = ents[id]
-		if e.group == "hero" and not e.dead and int(e.get("owner", 0)) == best:
-			return Vector2(e.target.x, e.target.z)
-	return null
-
 ## Every trader and caravan (unit kind 7), whoever owns it.
 func minimap_traders() -> Array:
 	var out := []

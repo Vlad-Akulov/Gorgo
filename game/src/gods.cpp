@@ -175,18 +175,13 @@ void Sim::gods_share(int drachma) { add_devotion(double(drachma) * config_.gods.
 
 int Sim::hero_speed_pct(const Hero& h) const {
     int pct = lame_left_ > 0 ? std::min(h.speed_pct, config_.gods.lame_speed_pct) : h.speed_pct;
-    if (!is_infiltrator(h.owner)) return pct;
-    const InfiltratorConfig& c = config_.infil;
-    if (h.veil_left > 0) pct = std::min(pct, c.veil_speed_pct);
-    int pinners = 0;  // Theban units close around him hold him: it takes several, a lone soldier only nags
-    for (const auto& [id, u] : units_) pinners += u.hp > 0 && distance(u.pos, h.pos) <= c.pin_radius_m;
-    return std::min(pct, std::max(20, 100 - c.pin_slow_pct * pinners));
+    return pct;
 }
 
 CommandResult Sim::god_command(uint8_t player_index, const Command& c) {
     Player& p = players_[player_index];
     if (p.faction != Faction::Gods) return CommandResult::NotAllowed;
-    if (c.building >= uint32_t(DealId::AthenasAegis) && c.building <= uint32_t(DealId::OdysseusDescent)) return deal_offer(p, c.building);
+    if (c.building >= uint32_t(DealId::AthenasAegis) && c.building <= uint32_t(DealId::MinosDescent)) return deal_offer(p, c.building);
     if (c.building == kDaimonMove || c.building == kDaimonHeal) {  // free orders to a standing Daimon
         if (c.units.size() != 1) return CommandResult::Invalid;
         auto it = divines_.find(c.units[0]);
@@ -331,11 +326,11 @@ int Sim::deal_progress(const Deal& d) const {
     return std::max(0, kleos_[size_t(players_[d.target].faction)] - d.kleos_at);
 }
 
-// The seat a deal goes to: the Spartan hero seat (not the infiltrator), the Thebes player, or the merchants.
-static int deal_target(const Sim& sim, Faction f, uint8_t role) {
+// The seat a deal goes to: the Spartan hero seat the Thebes player, or the merchants.
+static int deal_target(const Sim& sim, Faction f) {
     for (uint8_t i = 0; i < 8; ++i) {
         const Player* p = sim.player(i);
-        if (p && p->faction == f && p->role == role) return i;
+        if (p && p->faction == f) return i;
     }
     return -1;
 }
@@ -345,8 +340,8 @@ CommandResult Sim::deal_offer(Player& gods, uint32_t id) {
     for (const DealInfo& d : kDeals)
         if (uint32_t(d.id) == id) info = &d;
     if (!info) return CommandResult::Invalid;
-    const int target = deal_target(*this, info->target, info->role);
-    if ((id == uint32_t(DealId::MinosDescent) || id == uint32_t(DealId::OdysseusDescent)) && portals_.empty()) return CommandResult::Invalid;  // no Labyrinth to drop into
+    const int target = deal_target(*this, info->target);
+    if (id == uint32_t(DealId::MinosDescent) && portals_.empty()) return CommandResult::Invalid;  // no Labyrinth to drop into
     if (target < 0) return CommandResult::Invalid;
     for (const Deal& d : deals_)
         if (d.target == target) return CommandResult::Invalid;  // one deal at a time per seat
@@ -378,7 +373,7 @@ void Sim::apply_deal_boon(const Deal& d) {
             break;
         case DealId::PoseidonsTide: p.bronze += g.poseidon_silver; break;
         case DealId::MinosDescent:
-        case DealId::OdysseusDescent:  // dropped into the Labyrinth at its entrance, healed, and stronger for good
+        // Dropped into the Labyrinth at its entrance, healed, and stronger for good
             p.descended = true;
             if (Hero* h = hero_of(d.target); h && h->alive && !portals_.empty()) {
                 h->pos = portals_.front().inside;

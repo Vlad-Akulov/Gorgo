@@ -166,8 +166,6 @@ func _build_world() -> void:
 		_vm_spear.add_child(jt)
 		_vm_spear_rest = PRIM_REST
 	_viewmodel.add_child(_vm_spear)
-	if Net.me_faction == Net.FACTION_ODYSSEUS:
-		_vm_spear.visible = false  # the infiltrator carries no weapon
 	_vm_shield = Models.instance("spartan_fp_shield")
 	if _vm_shield != null:
 		_vm_shield.name = "Shield"
@@ -401,7 +399,7 @@ func _build_hud() -> void:
 	_money_label = Label.new()
 	_money_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 	root.add_child(UiKit.top_bar(_money_label, _score_label, _clock_label))
-	root.add_child(UiKit.hint_line(Net.FACTION_ODYSSEUS if Net.me_faction == Net.FACTION_ODYSSEUS else Net.FACTION_SPARTA))
+	root.add_child(UiKit.hint_line(Net.FACTION_SPARTA))
 
 	_center_label = _label(root, "", 40, Control.PRESET_CENTER)
 	_center_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -412,31 +410,16 @@ func _build_hud() -> void:
 	_refresh_status()
 
 	# onboarding: objective box, prompts, markers, first-run banner, Esc help
-	if Net.me_faction == Net.FACTION_ODYSSEUS:
-		var ihints := InfiltratorHints.new()
-		ihints.camera = _camera
-		ihints.money_label = _money_label
-		root.add_child(ihints)
-		_cd_bar.visible = false  # no javelin to wait for
-		_hp_max = 0  # his own maximum (45 at the start), learned from the first full-health reading
-	else:
-		var hints := SpartanHints.new()
-		hints.camera = _camera
-		hints.money_label = _money_label
-		root.add_child(hints)
-	_help = HelpOverlay.make(Net.FACTION_ODYSSEUS if Net.me_faction == Net.FACTION_ODYSSEUS else Net.FACTION_SPARTA)
+	var hints := SpartanHints.new()
+	hints.camera = _camera
+	hints.money_label = _money_label
+	root.add_child(hints)
+	_help = HelpOverlay.make(Net.FACTION_SPARTA)
 	add_child(_help)
 	_whisper = WhisperCue.new()
 	add_child(_whisper)
 	add_child(DealPopup.new())  # the Gods' deals: Y accepts, N refuses
-	if not _args.has("nointro") and Net.me_faction == Net.FACTION_ODYSSEUS:
-		_intro = IntroBanner.make("You are Odysseus, the infiltrator. You have no weapons.", [
-			"Sneak to a Theban building and hold F beside it to sabotage it (+Kleos). Three Theban units near you pin you down.",
-			"Q is the Veil: you shimmer for 5 s and a ghost of you runs off to fool the Theban player.",
-			"You are fast but frail: stay out of sight, and run when they spot you.",
-		])
-		add_child(_intro)
-	elif not _args.has("nointro"):
+	if not _args.has("nointro"):
 		_intro = IntroBanner.make("You are the Spartan. Win by earning Kleos.", [
 			"Run to a Theban mine (follow the gold arrow) and stand beside it for 4 s: strips it, +3 Kleos.",
 			"Press E to plant a Standard: it earns +1 Kleos every 5 s while it stands.",
@@ -582,8 +565,6 @@ func _on_world() -> void:
 		e["max_hp"] = 100
 		_set_target(e, Vector3(float(h[1]), float(h[3]), float(h[2])), float(h[4]), int(h[6]), true)
 		(e["node"] as Node3D).visible = (int(h[7]) & FLAG_DEAD) == 0
-		for mi in (e["node"] as Node3D).find_children("*", "MeshInstance3D", true, false):  # a veiled infiltrator shimmers
-			(mi as MeshInstance3D).transparency = 0.65 if (int(h[7]) & 0x80) != 0 else 0.0
 		seen[id] = true
 	_update_objectives(w, seen)
 	_update_maze(mine)
@@ -790,8 +771,8 @@ func _update_hud(mine: Array) -> void:
 	_score_label.text = "SPARTA %d  /  %d  THEBES" % [int(mt.get("sparta", 0)), int(mt.get("thebes", 0))]
 	var left := int(mt.get("left", 0))
 	_clock_label.text = "%d:%02d     first to %d Kleos" % [left / 60, left % 60, goal]
-	_standards_label.text = "ODYSSEUS: Q Veil, hold F to sabotage" if Net.me_faction == Net.FACTION_ODYSSEUS else "Standards  %d / 2" % int(me.get("standards", 0))
-	_score_label.text = "SPARTA %d  /  %d  THEBES" % [int(mt.get("sparta", 0)), int(mt.get("thebes", 0))] if Net.me_faction != Net.FACTION_ODYSSEUS else "ODYSSEUS (infiltrator)   Sparta %d / Thebes %d" % [int(mt.get("sparta", 0)), int(mt.get("thebes", 0))]
+	_standards_label.text = "Standards  %d / 2" % int(me.get("standards", 0))
+	_score_label.text = "SPARTA %d  /  %d  THEBES" % [int(mt.get("sparta", 0)), int(mt.get("thebes", 0))]
 	var hp := 0
 	var flags := 0
 	var cd := 0
@@ -802,14 +783,14 @@ func _update_hud(mine: Array) -> void:
 	_hp_max = maxi(_hp_max, hp)  # the server sends no maximum: the most health seen is it (a hero spawns at full)
 	_hp_bar.max_value = maxi(_hp_max, 1)
 	_hp_bar.value = hp
-	_hp_label.text = "%d / %d" % [hp, _hp_max] if Net.me_faction == Net.FACTION_ODYSSEUS else "%d" % hp
+	_hp_label.text = "%d" % hp
 	_cd_bar.value = 255 - cd
 	var dead := (flags & FLAG_DEAD) != 0 or (mine.size() > 0 and hp <= 0)
 	if (flags & FLAG_HURT) != 0:
 		_hurt_flash.color.a = 0.35
 	if int(mt.get("phase", 1)) == 2:
 		var winner := int(mt.get("winner", 0))
-		_center_label.text = "SPARTA WINS" if winner == 1 else ("THEBES WINS" if winner == 2 else ("THE GODS WIN" if winner == 4 else ("THE MERCHANTS WIN" if winner == 5 else ("ODYSSEUS WINS" if winner == 7 else "A DRAW"))))
+		_center_label.text = "SPARTA WINS" if winner == 1 else ("THEBES WINS" if winner == 2 else ("THE GODS WIN" if winner == 4 else ("THE MERCHANTS WIN" if winner == 5 else ("ATHENS WINS" if winner == 8 else "A DRAW"))))
 	elif dead:
 		var rs := float(me.get("respawn_ds", 0)) / 10.0
 		_center_label.text = "FALLEN\nreturning in %.1f" % rs

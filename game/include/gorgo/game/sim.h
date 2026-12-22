@@ -184,48 +184,6 @@ struct EconomyConfig {
     int pit_bronze = 90, pit_wood = 80;             // Brutes and Drummers; needs the Pit blueprint
 };
 
-// The infiltrator (a second hero seat, docs/prototype.md): very quick (the Spartan's speed), frail, no weapons. All guesses.
-struct InfiltratorConfig {
-    int hp_pct = 75;               // of the Spartan's maximum health
-    float veil_s = 5.0f;           // invisible this long (only units within reveal_m see him) ...
-    float veil_cooldown_s = 40.0f;
-    int veil_speed_pct = 50;       // ... at this share of his speed
-    float reveal_m = 4.0f;         // under the Veil, units and towers notice him only this close
-    float spot_m = 22.0f;          // otherwise the Theban player sees him within this of any unit or building (Spartan: 45)
-    float pin_radius_m = 3.0f;     // each Theban unit this close slows him ...
-    int pin_slow_pct = 8;          // ... by this much, at most 80% in all: one runner (10.5 m/s) cannot catch him (12 m/s), a crowd still can
-    float decoy_speed = 8.0f;      // the Veil leaves a ghost that walks off in a straight line this fast for veil_s
-    float heist_s = 3.0f;          // hold Use this long at a Theban building to sabotage it
-    float heist_reach_m = 3.5f;
-    int heist_damage = 250;
-    int heist_kleos = 3;           // Sparta's Kleos per sabotage
-    int death_kleos_pct = 25;      // his death pays Thebes this share of a hero kill
-    // Deeds beyond sabotage (all guesses): a knife for beasts, goods stolen from Traders, prayers at shrines.
-    float knife_reach_m = 3.0f;
-    float knife_cooldown_s = 0.7f;
-    int knife_damage = 30;
-    int sneak_mult = 3;            // x damage on a beast that has not noticed him, or while veiled
-    float steal_s = 2.0f;          // hold Use beside a loaded Trader this long to take its cargo
-    float steal_reach_m = 3.0f;
-    int steal_kleos = 1;
-    float worship_s = 2.5f;        // hold Use at a ready shrine this long to pray
-    int worship_drachma = 15;
-    int worship_devotion = 30;     // the Gods earn this much Devotion from each prayer (gods_share)
-    // The Shade Step (R): slip this far ahead through anything, if the far side is walkable.
-    float step_m = 22.0f;
-    float step_cooldown_s = 10.0f;
-    // The Sway: hold Use among Theban soldiers (no building, Trader, till or shrine in reach) to turn a share of them.
-    float sway_s = 2.5f;
-    float sway_reach_m = 6.0f;     // soldiers this close are candidates
-    int sway_pct = 35;             // share of the candidates that turn (at least one)
-    int sway_max = 4;              // turned per Sway
-    int turncoats_max = 8;         // held at once
-    float sway_cooldown_s = 25.0f;
-    float turncoat_s = 75.0f;      // then the spell fades and they go back to Thebes
-    float turncoat_aggro_m = 14.0f;
-    float turncoat_follow_m = 6.0f;
-};
-
 struct SimConfig {
     double tick_hz = 60.0;
     float match_seconds = 600.0f;
@@ -241,7 +199,6 @@ struct SimConfig {
     AthensConfig athens;
     DoctrineConfig doctrine;
     EconomyConfig economy;
-    InfiltratorConfig infil;
 };
 
 struct UnitStats {
@@ -283,8 +240,6 @@ struct Unit {
     float shield_broken = 0;   // shieldwall: seconds left with the shield knocked aside by a bash
     bool moving = false;
     int cargo = 0;             // goods a Trader carries
-    float turncoat = 0;        // seconds left swayed to Odysseus (owner is his seat meanwhile); 0 = loyal to its own side
-    uint8_t home_owner = 0;    // who it goes back to
 };
 
 // A thrown weapon in flight: it has a position in the air, falls, and hits what it meets.
@@ -315,7 +270,6 @@ struct Hero {
     int deaths = 0;    // this match, for the diminishing reward
     float javelin_cd = 0, bash_cd = 0, dash_left = 0, plant_cd = 0, hurt = 0;
     float cry_cd = 0, volley_cd = 0;  // ability cooldowns, seconds
-    float veil_left = 0, veil_cd = 0, heist = 0, knife_cd = 0, deed = 0, sway_cd = 0, step_cd = 0;  // the infiltrator: Veil seconds left, its cooldown, sabotage progress
     uint8_t weapon = 0;               // 0 = javelin, 1..kWeaponOffers = the bought weapon of that shop slot
     bool next_weapon_was_down = false;
     float since_hurt = 99.0f, regen_acc = 0;  // seconds since the last damage taken; health regained but not yet whole
@@ -370,18 +324,10 @@ struct Player {
     uint32_t hero = 0;  // Spartan players
     uint32_t entity = 0;  // id of the player's private state entity
     int standards = 0;
-    bool maze_map = false;   // holds Ariadne's map of the Labyrinth: the first beast slain (Spartan, Odysseus) or the till robbed
-    bool descended = false;  // took a Descent deal: more health for good, and a quicker Veil
-    uint8_t role = 0;  // 1 = the infiltrator (a Sparta-faction hero with other rules)
+    bool maze_map = false;   // holds Ariadne's map of the Labyrinth: the first beast slain (a Spartan) or the till robbed
+    bool descended = false;  // took a Descent deal: more health for good, 
 };
 
-// The ghost an infiltrator's Veil leaves for the Theban player to chase.
-struct Decoy {
-    uint32_t id = 0;
-    uint8_t owner = 0;
-    Vec2 pos, dir;
-    float left = 0;
-};
 
 class Sim {
 public:
@@ -446,12 +392,6 @@ public:
     // ---- read access -------------------------------------------------------------
     const std::map<uint32_t, Unit>& units() const { return units_; }
     const std::map<uint32_t, Hero>& heroes() const { return heroes_; }
-    const std::vector<Decoy>& decoys() const { return decoys_; }
-    // Whose Kleos track a player's deeds feed: the infiltrator keeps his own, like the Merchants.
-    Faction kleos_faction(uint8_t player) const { return is_infiltrator(player) ? Faction::Odysseus : players_[player].faction; }
-    bool is_infiltrator(uint8_t player) const { return player < players_.size() && players_[player].role == 1; }
-    // Veiled and not close enough to be seen by a unit at `from` (the Theban side's view of him).
-    bool hidden_from(const Hero& h, Vec2 from) const { return h.veil_left > 0 && distance(h.pos, from) > config_.infil.reveal_m; }
     const std::map<uint32_t, Building>& buildings() const { return buildings_; }
     const std::map<uint32_t, Node>& nodes() const { return nodes_; }
     int kleos(Faction f) const { return kleos_[size_t(f)]; }
@@ -600,9 +540,6 @@ private:
     void apply_deal_boon(const Deal& d);
     void apply_deal_wrath(const Deal& d);
     void end_deal(size_t index);
-    void tick_infiltrator(Hero& h, float dt);
-    void tick_turncoat(Unit& u, float dt);
-    void veil(Hero& h);
     void fire_javelin(Hero& h);
     // combat.cpp: projectiles, melee weapons and their effects
     void use_weapon(Hero& h);
@@ -670,7 +607,7 @@ private:
     void tick_trade(float dt);
     void tick_beacons(float dt);
     CommandResult trade_command(uint8_t player, const Command& c);
-    CommandResult loot_shop(uint8_t player);  // the shop's till, for whoever is standing there (the Spartan's Loot, the infiltrator's heist)
+    CommandResult loot_shop(uint8_t player);  // the shop's till, for whoever is standing there (the Spartan's Loot, the Spartan's Loot)
     void tick_units(float dt);
     void tick_unit(Unit& u, float dt);
     void tick_buildings(float dt);
@@ -695,7 +632,6 @@ private:
     std::vector<Player> players_;
     std::map<uint32_t, Unit> units_;
     std::map<uint32_t, Hero> heroes_;
-    std::vector<Decoy> decoys_;
     std::map<uint32_t, Building> buildings_;
     std::map<uint32_t, Node> nodes_;
     std::map<uint32_t, Shrine> shrines_;

@@ -19,8 +19,7 @@
 
 namespace gorgo::game {
 
-enum class Faction : uint8_t { None = 0, Sparta = 1, Thebes = 2, Argo = 3, Gods = 4, Merchants = 5, Spectator = 6, Odysseus = 7, Athens = 8 };  // Athens: the second RTS seat (docs/features/athens.md); its units and buildings carry Faction::Thebes on the wire, the owner tells them apart
-// (Odysseus, the line below, is being scrapped)  // Odysseus: a join/welcome value only; the player is a Sparta-faction hero with Player::role = 1 (docs/prototype.md, "The infiltrator")  // Argo: the pocket's turn-based player; has no sim player, see docs/pocket.md
+enum class Faction : uint8_t { None = 0, Sparta = 1, Thebes = 2, Argo = 3, Gods = 4, Merchants = 5, Spectator = 6, Athens = 8 };  // Argo: the pocket's turn-based player, no sim player (docs/pocket.md). Athens: the second RTS seat; its units and buildings carry Faction::Thebes on the wire, the owner tells them apart
 const char* to_string(Faction f);
 
 // Replication entity types.
@@ -63,7 +62,6 @@ inline constexpr uint8_t kFlagAttacking = 0x02; // mid attack
 inline constexpr uint8_t kFlagMoving = 0x04;
 inline constexpr uint8_t kFlagDead = 0x08;      // hero waiting to respawn
 inline constexpr uint8_t kFlagAirborne = 0x10;  // hero off the ground
-inline constexpr uint8_t kFlagVeiled = 0x80;    // the infiltrator under his Veil (his clients draw a shimmer)
 inline constexpr uint8_t kFlagLoaded = 0x40;    // trader carrying goods
 inline constexpr uint8_t kFlagBuilding = 0x20;  // tooth field still being raised (progress = percent built)
 

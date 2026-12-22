@@ -20,7 +20,6 @@ const FACTION_GODS := 4
 const FACTION_MERCHANTS := 5
 const FACTION_SPECTATOR := 6
 const FACTION_ATHENS := 8  # the second strategy seat: farms, grain, arms, trade
-const FACTION_ODYSSEUS := 7  # the infiltrator: a second hero seat on the first-person view
 
 const InterpScript := preload("res://scripts/interp.gd")
 

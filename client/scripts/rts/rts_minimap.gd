@@ -135,10 +135,6 @@ func _draw() -> void:
 		if not is_visible_now(e):
 			continue  # last-known positions are not shown: the enemy is only on the map while we see it
 		draw_circle(_to_px(e), 3.0, Color(1.0, 0.25, 0.2))
-	var od = view.odysseus_pos()
-	if od != null:  # Odysseus: a teal ring so he is told apart from the red Spartan
-		draw_circle(_to_px(od), 3.5, Color(0.25, 0.9, 0.85))
-		draw_arc(_to_px(od), 5.5, 0.0, TAU, 16, Color(0.8, 1.0, 0.95), 1.5)
 	var poly: PackedVector2Array = view.camera_footprint()
 	if poly.size() == 4:
 		var px := PackedVector2Array()
