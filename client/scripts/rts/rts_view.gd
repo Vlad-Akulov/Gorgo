@@ -171,6 +171,8 @@ func setup(p_map_name: String = "") -> void:
 				"Athens sells Arms: select a unit, press H. For 2 Arms take a doctrine (Z X C T R); the Scouts line says which one you need.",
 			])
 		intro_banner.top_y = 190.0
+		if gods_panel != null or seat_faction == Net.FACTION_MERCHANTS:
+			intro_banner.left_width = 690.0  # the powers and the shop counter stay readable
 		add_child(intro_banner)
 	if _oa.has("help"):
 		get_tree().create_timer(1.0).timeout.connect(help_overlay.open)

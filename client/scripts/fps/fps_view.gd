@@ -466,8 +466,8 @@ func _build_hud() -> void:
 	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_refresh_status()
-	_doctrine_label = _label(root, "", 17, Control.PRESET_TOP_RIGHT)
-	_place(_doctrine_label, -610, 104, 600)
+	_doctrine_label = _label(root, "", 16, Control.PRESET_TOP_RIGHT)  # a narrow column: news and reminders run down the middle
+	_place(_doctrine_label, -340, 80, 328)
 	_doctrine_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_doctrine_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_doctrine_label.add_theme_color_override("font_color", Color(0.86, 0.68, 1.0))
