@@ -580,6 +580,16 @@ public:
         Vec2 pos;  // where the cue is heard (a few metres from the hero, toward its subject)
         float left = 0;
     };
+    // A power on its way: marked on the ground until `left` runs out, then it strikes.
+    struct Omen {
+        uint32_t id = 0;  // replication id
+        Power power = Power::Smite;
+        uint8_t caster = 0;
+        Vec2 aim;         // where the caster pointed
+        Vec2 pos;         // where the warning is shown (Lame foot's follows the hero)
+        float left = 0, total = 0, radius = 0;  // radius 0: nowhere in particular, the sky alone
+    };
+    const std::vector<Omen>& omens() const { return omens_; }
     const std::vector<Giant>& giants() const { return giants_; }
     const std::vector<Whisper>& whispers() const { return whispers_; }
     // Where the Labyrinth's unopened goals are (the server tells the sim each tick; world frame): what Guide points at.
@@ -697,8 +707,10 @@ private:
     std::vector<Deal> deals_;
     float deal_cd_ = 0;
     float lame_left_ = 0, harvest_left_ = 0, market_left_ = 0, stillness_left_ = 0, rouse_left_ = 0;
-    struct Smite { Vec2 pos; float left = 0; };
-    std::vector<Smite> smites_;
+    std::vector<Omen> omens_;
+    void tick_omens(float dt);
+    void strike(const Omen& o);
+    Omen make_omen(Power power, uint8_t caster, Vec2 aim);
     void tick_objectives(float dt);
     void riddle_reset();
     bool hit_beast(uint32_t id, int damage, uint8_t attacker);

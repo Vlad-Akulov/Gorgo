@@ -257,8 +257,8 @@ TEST(maze_the_gods_can_wake_a_dead_minotaur_at_once_and_stronger) {
     c.type = Command::Type::Power;
     c.building = uint32_t(Power::WakeMinotaur);
     CHECK(sim.command(gods, c) == CommandResult::Ok);
-    r.run(30);
-    CHECK(sim.boss().alive);  // back within half a second, not after its 5 s respawn timer
+    r.run(int(sim.config().gods.warn_s * 60) + 30);
+    CHECK(sim.boss().alive);  // back within half a second of the omen striking, not after its 5 s respawn timer
     CHECK(sim.boss().hp > sim.config().objectives.minotaur_hp);
 }
 

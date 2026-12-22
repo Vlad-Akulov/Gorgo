@@ -425,7 +425,7 @@ Five more powers (cost / rest), keys 7, 8, 9, 0 and minus in the panel (the firs
 - **8 Wake the Minotaur** 90/60: a dead Minotaur returns now; an alive one gets a level stronger (faster, sees and hears farther); each wake also counts for every later respawn. Refused (nothing spent) on a server without the Labyrinth.
 - **9 Plague** 70/45: every Theban unit loses 25% of its maximum health (it can kill the weak; each death still costs Devotion).
 - **10 Seal the shrines** 50/40: every shrine rests for 60 s and loses anyone's progress.
-- **11 Smite** 60/20 at a point: after a 1.2 s warning (a red spark, then the bolt) everything within 4 m is hit hard: 45 to the hero, 150 to units, 60 to Theban buildings. Aim where he is going.
+- **11 Smite** 120/35 at a point: after a 2.5 s omen everything within 8 m dies (buildings take 200). See docs/features/god-omens.md.
 
 Wire: the 11 cooldowns are 5 bits each in steps of 2 s (ceil, cap 62 s) in the Gods' PlayerState (`reserved[0..4]`, `standards`, `goods`); bridge `me.cd` gives 11 numbers in seconds. The Gods bot uses all eleven (Smite on the hero's predicted position, Wake the Minotaur when he is inside, Seal the shrines when he is at one, Plague when Thebes is ahead and crowded).
 

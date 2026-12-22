@@ -128,7 +128,7 @@ const GODS := {
 		"Earthquake needs a crowd. Summon beast works best near the Spartan's route.",
 		"Devotion is capped, so spend it; powers rest for a while after each use.",
 		"More Devotion comes from a dead Spartan, a tithe of every shop sale and a share of the Minotaur's bounty. Rouse the beasts and Wake the Minotaur put the monsters between the Spartan and his money.",
-		"Smite lands after a short warning, so aim where he is going, not where he is.",
+		"Powers gather for a few seconds before they strike. Smite kills all in its circle, so aim where he is going.",
 	],
 }
 

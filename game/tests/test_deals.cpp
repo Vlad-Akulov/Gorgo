@@ -103,6 +103,8 @@ TEST(giant_is_a_late_game_power_and_the_hunt_kills_the_spartan) {
     const Vec2 hp = r.sim.heroes().at(hero_id).pos;
     const CommandResult res = r.sim.command(r.gd, c);
     CHECK(res == CommandResult::Ok);
+    CHECK(r.sim.command(r.gd, c) != CommandResult::Ok);  // one at a time, even while it is only coming
+    r.run(r.sim.config().gods.giant_warn_s + 0.1);
     CHECK(r.sim.giants().size() == 1);
     CHECK(r.sim.command(r.gd, c) != CommandResult::Ok);  // one at a time
     r.run(r.sim.config().gods.giant_s + 1.0);

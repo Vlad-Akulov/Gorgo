@@ -152,11 +152,16 @@ func _on_event(ev: Variant) -> void:
 		"objective_done": play("triumph", at)
 		"war_cry": play("roar", at, 2.0)
 		"god_power":
-			match int(ev.get("a", 0)):
-				12: play("daimon", at)
-				11: play("thunder", at, 2.0)
-				4: play("quake", at, -1.0)  # (the densest sound: still the loudest at this gain)
-				_: play("godpower", at)
+			var power := int(ev.get("a", 0))
+			if power == 12:
+				play("daimon", at)
+			elif value != 2:  # the omen gathers
+				play("omen", at, 1.0)
+			else:
+				match power:
+					11: play("thunder", at, 4.0)
+					4, 15, 16: play("quake", at, -1.0)  # (the densest sound: still the loudest at this gain)
+					_: play("godpower", at)
 		"bought": play("coins", null)
 		"doctrine": play("event_horn" if value == 1 else "gong", null, -3.0 if value == 1 else -10.0)
 		"arms_bought": play("coins", at)
@@ -390,6 +395,11 @@ func _build(name: String) -> AudioStreamWAV:
 			b = _buf(1.2)
 			for i in 5:
 				_bell(b, 0.07 * i, 784.0 * pow(1.1225, i), 0.22, 3.5)
+		"omen":      # the sky swelling: a low rumble that climbs for the length of the warning
+			b = _buf(2.5)
+			_tone(b, 0.0, 2.4, 40.0, 130.0, 0.6, 0, 0.4)
+			_tone(b, 0.0, 2.4, 61.0, 196.0, 0.3, 1, 0.5)
+			_noise(b, 0.0, 2.4, 0.45, 0.05, 0.3, 1.8)
 		"thunder":
 			b = _buf(1.6)
 			_noise(b, 0.0, 1.5, 0.9, 0.06, 2.0, 0.05)
