@@ -23,6 +23,9 @@ void apply_scarce(SimConfig& c) {
     a.base_bronze = 0.05f;
     a.agora_cost = 6, a.farm_cost = 5, a.workshop_cost = 10;
     a.farm_price = 1, a.arm_price = 4, a.argo_price = 1;
+    c.tannery.pelt_price = 3;
+    c.tannery.tannery_bronze = 4, c.tannery.tannery_wood = 3, c.tannery.athens_tannery_bronze = 6;
+    c.adamant.price = 4;
     TradeConfig& t = c.trade;
     t.trader_buy_bronze = 1, t.port_bronze = 2, t.post_buy_price = 1;
     t.beacons.bronze_per_s = 0.1f;
@@ -43,7 +46,7 @@ UnitPrice Sim::price_of(UnitKind kind, bool athenian) const {
         case UnitKind::Slinger: return athenian ? UnitPrice{3, 0} : UnitPrice{3, 1};  // the archer
         case UnitKind::Shieldwall: return {1, 2};                                     // the spearman
         case UnitKind::Trader: return athenian ? UnitPrice{3, 0} : UnitPrice{2, 1};
-        case UnitKind::Brute: return {4, 3};
+        case UnitKind::Brute: return athenian ? UnitPrice{4, 0, 1} : UnitPrice{4, 3, 1};           // and a bar of adamantium
         case UnitKind::Drummer: return {4, 2};
         case UnitKind::Hoplite: return {3, 0};                                        // and one Arm
         default: return {stats_of(kind).cost, 0};

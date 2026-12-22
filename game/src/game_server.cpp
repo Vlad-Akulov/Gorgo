@@ -500,6 +500,8 @@ void GameServer::publish() {
         s.seat = i;
         s.standards = uint8_t(p->standards);
         s.goods = uint8_t(std::clamp(p->goods, 0, 255));
+        s.adamant = uint8_t(std::clamp(p->adamant, 0, 255));
+        s.pelts = uint8_t(p->faction == Faction::Sparta ? std::clamp(p->pelts, 0, 255) : std::min(p->pelts, 15) | std::min(p->gear, 15) << 4);
         if (p->faction == Faction::Thebes || p->faction == Faction::Athens) {  // Bronze income per second, tenths, in reserved[0..1] (little endian)
             const int tenths = int(std::lround((p->faction == Faction::Athens ? config_.sim.athens.base_bronze : sim_->bronze_income()) * 10.0f));
             s.reserved[0] = uint8_t(tenths & 0xFF), s.reserved[1] = uint8_t((tenths >> 8) & 0xFF);

@@ -75,6 +75,7 @@ CommandResult Sim::build_athenian(uint8_t player_index, const Command& c) {
         case 0: case 2: kind = BuildingKind::ToothField, cost = a.agora_cost, limit = a.max_agoras; break;  // the Agora is the tooth field of the wire
         case 7: kind = BuildingKind::Farm, cost = a.farm_cost, limit = a.max_farms; break;
         case 8: kind = BuildingKind::Workshop, cost = a.workshop_cost, limit = a.max_workshops; break;
+        case 9: kind = BuildingKind::Tannery, cost = config_.tannery.athens_tannery_bronze, limit = 1; break;
         default: return CommandResult::Invalid;
     }
     int have = 0;

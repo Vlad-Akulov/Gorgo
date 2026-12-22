@@ -20,16 +20,16 @@ const BUILD_COST := 90
 const BUILD_RANGE_M := 30.0   # a new field must be this close to one of our fields or units
 const MAX_FIELDS := 4
 ## Tiered economy: [bronze, wood] per building kind (2 tooth field, 4 sawmill, 5 barracks, 6 pit). Mirrors EconomyConfig in game/include/gorgo/game/sim.h.
-const BUILD_COSTS := {2: [90, 30], 4: [80, 0], 5: [70, 60], 6: [90, 80], 7: [100, 0], 8: [160, 0]}
+const BUILD_COSTS := {2: [90, 30], 4: [80, 0], 5: [70, 60], 6: [90, 80], 7: [100, 0], 8: [160, 0], 9: [60, 30]}
 # The scarce economy, the server's default (game/src/economy.cpp): [silver, wood].
-const SCARCE_BUILD := {2: [6, 3], 4: [4, 0], 5: [5, 4], 6: [9, 6], 7: [5, 0], 8: [10, 0]}
-const SCARCE_UNIT := {1: [2, 0], 2: [1, 2], 3: [4, 3], 4: [2, 0], 5: [3, 1], 6: [4, 2], 7: [2, 1], 9: [3, 0]}
+const SCARCE_BUILD := {2: [6, 3], 4: [4, 0], 5: [5, 4], 6: [9, 6], 7: [5, 0], 8: [10, 0], 9: [4, 3]}
+const SCARCE_UNIT := {1: [2, 0], 2: [1, 2], 3: [4, 3, 1], 4: [2, 0], 5: [3, 1], 6: [4, 2], 7: [2, 1], 9: [3, 0]}
 const RICH_UNIT := {1: [15, 0], 2: [30, 10], 3: [60, 20], 4: [12, 0], 5: [40, 13], 6: [70, 23], 7: [25, 0], 9: [70, 0]}
-const BUILD_NAMES := {2: "tooth field", 4: "sawmill", 5: "barracks", 6: "pit", 7: "farm", 8: "workshop"}
-const ATHENS_NAMES := {2: "agora", 7: "farm", 8: "workshop"}
+const BUILD_NAMES := {2: "tooth field", 4: "sawmill", 5: "barracks", 6: "pit", 7: "farm", 8: "workshop", 9: "tannery"}
+const ATHENS_NAMES := {2: "agora", 7: "farm", 8: "workshop", 9: "tannery"}
 var athens := false  # we are the Athens seat: same view, its own buildings and troops
-const BUILD_TINT := {7: Color(0.55, 0.75, 0.3), 8: Color(0.8, 0.55, 0.25), 4: Color(0.62, 0.42, 0.22), 5: Color(0.85, 0.3, 0.25), 6: Color(0.35, 0.3, 0.4)}
-const MAKES := {2: [1, 4, 7], 5: [2, 5], 6: [3, 6], 8: [9]}  # which troops each building raises (tiered economy)
+const BUILD_TINT := {7: Color(0.55, 0.75, 0.3), 8: Color(0.8, 0.55, 0.25), 4: Color(0.62, 0.42, 0.22), 5: Color(0.85, 0.3, 0.25), 6: Color(0.35, 0.3, 0.4), 9: Color(0.6, 0.45, 0.3)}
+const MAKES := {2: [1, 4, 7], 5: [2, 5], 6: [3, 6], 8: [9, 3]}  # which troops each building raises (tiered economy)
 var build_kind := 2
 var tiered := false  # sticky: the Thebes start with wood only when the server runs the tiered economy
 
@@ -135,14 +135,14 @@ func setup(p_map_name: String = "") -> void:
 	if not _oa.has("nointro") and gods_panel == null:
 		if athens:
 			intro_banner = IntroBanner.make("You run Athens. Win by trade: Grain and Arms sold earn Kleos.", [
-				"Select your Agora and press 1 for Workers: they walk to your Farm and grow Grain.",
+				"Click a Worker to build. Select your Agora and press 1 for more: they walk to your Farm and grow Grain.",
 				"Press 2 for a Trader: it carries Grain to your Workshop, which makes Arms, and the rest to the port.",
 				"Thebes buy your Arms. Select the Workshop and press 4 to raise a Hoplite (1 Arm) and guard the town from the Spartan.",
 			])
 		else:
 			intro_banner = IntroBanner.make("You command Thebes. Win by earning Kleos.", [
 				"Drag a box to select units, right click to move them. Send some to every bronze mine.",
-				"You start with almost nothing. Press 4 for a Worker (2 silver) and V for a Sawmill: Workers split between your mines and the wood.",
+				"You start with almost nothing. Click a Worker to build (a Sawmill first), and press 4 for more Workers at 2 silver.",
 				"Hold the mines for income, and corner the lone Spartan: killing the hero and its Standards is how you win.",
 				"Athens sells Arms: select a unit, press H. For 2 Arms take a doctrine (Z X C T R); the Scouts line says which one you need.",
 			])
@@ -390,6 +390,14 @@ func _primitive(entity: String, color: Color) -> Node3D:
 			root.add_child(_part(roof, Color(0.25, 0.45, 0.75), Vector3(0, 2.9, 0)))
 			var chimney := BoxMesh.new(); chimney.size = Vector3(0.6, 1.8, 0.6)
 			root.add_child(_part(chimney, Color(0.35, 0.28, 0.25), Vector3(1.3, 3.3, 0.6)))
+		"tannery":  # a shed with hides stretched on frames
+			var shed := BoxMesh.new(); shed.size = Vector3(3.6, 1.6, 2.6)
+			root.add_child(_part(shed, Color(0.45, 0.32, 0.2), Vector3(0, 0.8, 0.8)))
+			var roof := PrismMesh.new(); roof.size = Vector3(4.0, 1.0, 3.0)
+			root.add_child(_part(roof, Color(0.3, 0.2, 0.14), Vector3(0, 2.1, 0.8)))
+			var hide := BoxMesh.new(); hide.size = Vector3(1.0, 1.4, 0.08)
+			for i in 3:
+				root.add_child(_part(hide, Color(0.8, 0.66, 0.45), Vector3(-1.4 + 1.4 * float(i), 1.1, -1.6), Vector3(-12, 0, 0)))
 		"theban_runner":
 			var c := CapsuleMesh.new(); c.radius = 0.28; c.height = 1.5
 			root.add_child(_part(c, color, Vector3(0, 0.8, 0)))
@@ -498,18 +506,20 @@ func _on_world(w) -> void:
 		var bk := int(row[4])
 		var own := int(row[5]) == 2 and (my_player < 0 or int(row[8]) == my_player)
 		var is_field := bk == 2 or bk == 5 or bk == 6 or bk == 8   # raises troops
-		var is_sawmill := bk == 4 or bk == 7   # (a farm is a yard like the sawmill: workers stand at it)
+		var is_sawmill := bk == 4 or bk == 7 or bk == 9   # (a farm is a yard like the sawmill: workers stand at it)
 		var stock: int = int(row[10]) if row.size() > 10 else 0
 		var group := "field" if is_field else ("sawmill" if is_sawmill else ("tower" if bk == 3 else "standard"))
 		var entity := "tooth_field" if (is_field or is_sawmill) else ("theban_tower" if bk == 3 else "lambda_standard")
 		if bk == 7 or bk == 8:
 			entity = "athens_farm" if bk == 7 else "athens_workshop"
+		if bk == 9:
+			entity = "tannery"
 		var tint: Color = BUILD_TINT[bk] if (own and BUILD_TINT.has(bk)) else (OWN_COLOR if own else ENEMY_COLOR)
 		var e := _ensure(id, group, bk, entity, tint, own)
 		if (is_field or is_sawmill) and not e.has("tag"):
 			e["tag"] = true
 			var tag := Label3D.new()
-			tag.text = (ATHENS_NAMES if (athens or bk >= 7) else BUILD_NAMES).get(bk, BUILD_NAMES[bk]).capitalize()
+			tag.text = (ATHENS_NAMES if (athens or bk == 7 or bk == 8) else BUILD_NAMES).get(bk, BUILD_NAMES[bk]).capitalize()
 			e["tag_label"] = tag
 			tag.font_size = 48
 			tag.pixel_size = 0.018
@@ -825,18 +835,23 @@ func unit_price(kind: int) -> Array:
 		return [RICH_UNIT[kind][0], 0]
 	if athens and (kind == 5 or kind == 7):
 		return [3, 0]
+	if athens and kind == 3:  # Athens' champion, raised at the Workshop
+		return [4, 0, 1]
 	return SCARCE_UNIT[kind]
 
 func build_price(bk: int) -> Array:
 	if not is_scarce():
 		return BUILD_COSTS[bk]
-	return [6, 0] if athens and bk == 2 else SCARCE_BUILD[bk]
+	if athens and (bk == 2 or bk == 9):
+		return [6, 0]
+	return SCARCE_BUILD[bk]
 
 ## A price as a button shows it: "3s 1w" or "90".
 func price_text(p: Array) -> String:
 	if not is_scarce():
 		return str(p[0]) if int(p[1]) == 0 else "%d + %dw" % [p[0], p[1]]
-	return "%ds" % p[0] if int(p[1]) == 0 else "%ds %dw" % [p[0], p[1]]
+	var text: String = "%ds" % p[0] if int(p[1]) == 0 else "%ds %dw" % [p[0], p[1]]
+	return text + (" %da" % p[2] if p.size() > 2 else "")
 
 func count_own(bk: int) -> int:
 	var n := 0
@@ -855,11 +870,13 @@ func build_blocked(bk: int) -> String:
 			return "Needs %d %s." % [cost[0], coin()]
 		if bk == 4 or bk == 5 or bk == 6:
 			return "Athens build agoras (B), farms (V) and workshops (N)."
-		if (bk == 2 and own_fields().size() >= 5) or (bk == 7 and count_own(7) >= 5) or (bk == 8 and count_own(8) >= 2):
+		if (bk == 2 and own_fields().size() >= 5) or (bk == 7 and count_own(7) >= 5) or (bk == 8 and count_own(8) >= 2) or (bk == 9 and count_own(9) >= 1):
 			return "You have as many of those as you may."
 		return ""
 	if bk == 7 or bk == 8:
 		return "Only Athens build that."
+	if bk == 9 and count_own(9) >= 1:
+		return "One tannery is enough."
 	if bk == 2 and own_fields().size() >= MAX_FIELDS:
 		return "You already have %d tooth fields." % MAX_FIELDS
 	if bk == 4 and count_own(4) >= 2:
@@ -878,6 +895,13 @@ func build_blocked(bk: int) -> String:
 
 func can_afford_build() -> bool:
 	return build_blocked(2) == ""
+
+## The first selected Worker's node, or null: who the build menu pops up beside.
+func selected_builder() -> Node3D:
+	for id in selected:
+		if ents.has(id) and ents[id].group == "unit" and int(ents[id].kind) == 4:
+			return ents[id].node
+	return null
 
 func start_build(kind: int = 2) -> void:
 	if build_mode:
@@ -943,6 +967,10 @@ func confirm_build() -> void:
 		return
 	_build_pending = true
 	net.send_command({"t": "cmd", "type": "build", "x": _build_pos.x, "y": _build_pos.y, "kind": build_kind})
+	# The builders who were picked walk over to the site.
+	var builders: Array = selected.keys().filter(func(id): return ents.has(id) and ents[id].group == "unit" and int(ents[id].kind) == 4)
+	if not builders.is_empty():
+		net.send_command({"t": "cmd", "type": "move", "units": builders.slice(0, 64), "x": _build_pos.x + 3.0, "y": _build_pos.y + 3.0})
 	cancel_build()
 
 func _ensure(id: int, group: String, kind: int, entity: String, color: Color, own: bool) -> Dictionary:
@@ -1446,6 +1474,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_V: start_build(7 if athens else 4)
 			KEY_N: start_build(8 if athens else 5)
 			KEY_M: start_build(6)
+			KEY_K: start_build(9)
 			KEY_ESCAPE:
 				cancel_build()
 				attack_armed = false
@@ -1455,7 +1484,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_2: sow(7 if athens else 2)
 			KEY_3: sow(5 if athens else 3)
 			KEY_4: sow(9 if athens else 4)
-			KEY_5: sow(5)
+			KEY_5: sow(3 if athens else 5)
 			KEY_6: sow(6)
 			KEY_7: sow(7)
 			KEY_G: send_to_shop()
@@ -1544,6 +1573,9 @@ func sow(kind: int) -> void:
 		return
 	if int(cost[1]) > 0 and int(me().get("wood", 0)) < cost[1] and int(me().get("arms", 0)) == 0:
 		hud.toast("Not enough wood")
+		return
+	if cost.size() > 2 and int(me().get("adamant", 0)) < cost[2]:
+		hud.toast("Needs adamantium: the Spartan brings it out of the Labyrinth and sells it")
 		return
 	if int(f.queued) >= 4:
 		hud.toast("Queue is full")

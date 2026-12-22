@@ -78,6 +78,9 @@ const char* event_name(Event::Type t) {
         case Event::Type::GrainSold: return "grain_sold";
         case Event::Type::ArmsBought: return "arms_bought";
         case Event::Type::Raided: return "raided";
+        case Event::Type::PeltsSold: return "pelts_sold";
+        case Event::Type::Tanned: return "tanned";
+        case Event::Type::AdamantSold: return "adamant_sold";
     }
     return "unknown";
 }
@@ -116,8 +119,8 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
             const uint32_t packed = uint32_t(m.reserved[0]) | uint32_t(m.reserved[1]) << 8 | uint32_t(m.reserved[2]) << 16 | uint32_t(m.reserved[3]) << 24;
             s += ",\"lv\":[";
             for (int id = 1; id <= 9; ++id) put(s, "%s%u", id > 1 ? "," : "", unsigned((packed >> (3 * (id - 1))) & 7));
-            put(s, "],\"weapon\":%u,\"owned\":%u,\"standing\":%u,\"maze_map\":%u,\"goods\":%u", unsigned((packed >> 27) & 3), unsigned((packed >> 29) & 7), unsigned(m.reserved[4] & 0x7f), unsigned(m.reserved[4] >> 7), unsigned(m.goods));
-        } else if (!gods) put(s, ",\"arms\":%u,\"grain\":%u", unsigned(m.goods), m.faction == uint8_t(Faction::Athens) ? unsigned(m.reserved[4]) : 0u);
+            put(s, "],\"weapon\":%u,\"owned\":%u,\"standing\":%u,\"maze_map\":%u,\"goods\":%u,\"pelts\":%u,\"adamant\":%u", unsigned((packed >> 27) & 3), unsigned((packed >> 29) & 7), unsigned(m.reserved[4] & 0x7f), unsigned(m.reserved[4] >> 7), unsigned(m.goods), unsigned(m.pelts), unsigned(m.adamant));
+        } else if (!gods) put(s, ",\"arms\":%u,\"grain\":%u,\"pelts\":%u,\"gear\":%u,\"adamant\":%u", unsigned(m.goods), m.faction == uint8_t(Faction::Athens) ? unsigned(m.reserved[4]) : 0u, unsigned(m.pelts & 15), unsigned(m.pelts >> 4), unsigned(m.adamant));
         if (!sparta && !gods) put(s, ",\"doctrine\":%u,\"doctrine_cd\":%u,\"threat\":%u", unsigned((m.standards >> 4) & 7), unsigned(m.standards >> 7), unsigned((m.reserved[4] >> 6) | ((m.reserved[3] >> 7) << 2)));
         if (!sparta && !gods) put(s, ",\"standing\":%u,\"shield_drill\":%u,\"brute_drill\":%u,\"march_lvl\":%u,\"plates_lvl\":%u,\"wood\":%u", unsigned(m.standards & 15), unsigned(m.reserved[4] & 1), unsigned((m.reserved[4] >> 1) & 1), unsigned((m.reserved[4] >> 2) & 3), unsigned((m.reserved[4] >> 4) & 3), unsigned(m.hero_alive | (m.respawn_ds << 8)));
         if (merchants) {  // `bronze` carried Silver; see game_server.cpp for the byte layout
@@ -340,6 +343,16 @@ std::optional<Command> parse_command(const Json& j) {
     }
     if (c.type == Command::Type::Sell) {  // {"type":"sell"}: all goods to the shop; {"type":"sell","target":unit_id}: to that Trader
         c.building = 0;
+        if (j.find("pelts")) {  // {"type":"sell","pelts":2|8}: the pelts go to Thebes (2) or Athens (8)
+            auto f = int_in(j, "pelts", 2, 8);
+            if (!f || (*f != int(Faction::Thebes) && *f != int(Faction::Athens))) return std::nullopt;
+            c.building = *f == int(Faction::Thebes) ? kPeltsToThebes : kPeltsToAthens;
+        }
+        if (j.find("adamant")) {
+            auto f = int_in(j, "adamant", 2, 8);
+            if (!f || (*f != int(Faction::Thebes) && *f != int(Faction::Athens))) return std::nullopt;
+            c.building = *f == int(Faction::Thebes) ? kAdamantToThebes : kAdamantToAthens;
+        }
         if (j.find("target")) {
             auto tgt = int_in(j, "target", 1, 0xFFFFFFFFLL);
             if (!tgt) return std::nullopt;
@@ -361,7 +374,7 @@ std::optional<Command> parse_command(const Json& j) {
         const double dx = *x->as_number(), dy = *y->as_number();
         if (!(dx >= 0 && dx <= 100000 && dy >= 0 && dy <= 100000)) return std::nullopt;
         c.target = {float(dx), float(dy)};
-        if (auto k = int_in(j, "kind", 2, 8)) c.building = uint32_t(*k);  // 2 field (default), 4 sawmill, 5 barracks, 6 pit; Athens: 7 farm, 8 workshop
+        if (auto k = int_in(j, "kind", 2, 9)) c.building = uint32_t(*k);  // 2 field (default), 4 sawmill, 5 barracks, 6 pit; Athens: 7 farm, 8 workshop
         return c;
     }
 

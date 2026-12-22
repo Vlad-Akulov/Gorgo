@@ -94,7 +94,10 @@ void Bot::think_athens(Sim& sim, uint8_t player) {
         return false;
     };
     const double k = sim.config().economy.scarce ? 1.0 / 15.0 : 1.0;  // the bot's spare-change thresholds, in this economy's money
-    if (farms < 2 && p.bronze >= a.farm_cost) build(BuildingKind::Farm);
+    int tanneries = 0;
+    for (const auto& [id, bl] : sim.buildings()) tanneries += bl.owner == player && bl.hp > 0 && bl.kind == BuildingKind::Tannery;
+    if (tanneries == 0 && p.pelts > 0 && p.bronze >= sim.config().tannery.athens_tannery_bronze) build(BuildingKind::Tannery);
+    else if (farms < 2 && p.bronze >= a.farm_cost) build(BuildingKind::Farm);
     else if (workshops < 2 && p.bronze >= a.workshop_cost + 120 * k) build(BuildingKind::Workshop);
     else if (farms < a.max_farms && p.bronze >= a.farm_cost + 150 * k) build(BuildingKind::Farm);
     // Raise: workers for the farms, two traders, then hoplites (and now and then a slinger).
@@ -112,7 +115,7 @@ void Bot::think_athens(Sim& sim, uint8_t player) {
     if (traders == 0 && sim.config().economy.scarce) sow(BuildingKind::ToothField, UnitKind::Trader);  // nothing moves without one
     else if (workers < std::min(3 * farms, 8)) sow(BuildingKind::ToothField, UnitKind::Worker);
     else if (traders < 2 + (farms >= 3)) sow(BuildingKind::ToothField, UnitKind::Trader);
-    else if (!sow(BuildingKind::Workshop, UnitKind::Hoplite) && p.bronze > (sim.config().economy.scarce ? 12 : 250) && ++sow_counter_ % 3 == 0) sow(BuildingKind::ToothField, UnitKind::Slinger);
+    else if (!(p.adamant > 0 && sow(BuildingKind::Workshop, UnitKind::Brute)) && !sow(BuildingKind::Workshop, UnitKind::Hoplite) && p.bronze > (sim.config().economy.scarce ? 12 : 250) && ++sow_counter_ % 3 == 0) sow(BuildingKind::ToothField, UnitKind::Slinger);
     // Defend: hoplites go for a hero near anything of ours, otherwise stand by the workshop.
     const Hero* hero = nullptr;
     for (const auto& [id, h] : sim.heroes())
@@ -327,11 +330,11 @@ void Bot::thebes_shop(Sim& sim, uint8_t player) {
 // Tiered economy: a Sawmill first (wood), the blueprints are bought in thebes_shop, then a Barracks and a Pit once they are on offer.
 void Bot::thebes_build(Sim& sim, uint8_t player) {
     const Player& p = *sim.player(player);
-    int count[8] = {};
+    int count[16] = {};
     int workers = 0;
     Vec2 anchor = sim.map().start("thebes");
     for (const auto& [id, b] : sim.buildings())
-        if (b.owner == player && b.hp > 0) ++count[int(b.kind) & 7], anchor = b.pos;
+        if (b.owner == player && b.hp > 0) ++count[int(b.kind) & 15], anchor = b.pos;
     for (const auto& [id, u] : sim.units()) workers += u.owner == player && u.kind == UnitKind::Worker && u.hp > 0;
     BuildingKind want = BuildingKind::ToothField;
     bool any = false;
@@ -340,13 +343,15 @@ void Bot::thebes_build(Sim& sim, uint8_t player) {
     // (No blueprints in the scarce economy.)
     const bool may_barracks = ec.scarce || p.upgrades[size_t(Item::ShieldwallDrill)];
     const bool may_pit = ec.scarce || p.upgrades[size_t(Item::BruteDrill)];
-    if (count[int(BuildingKind::Sawmill)] == 0 && workers >= 2 && has(ec.sawmill_bronze, 0)) want = BuildingKind::Sawmill, any = true;
+    const TanneryConfig& tc = sim.config().tannery;
+    if (count[int(BuildingKind::Tannery)] == 0 && p.pelts > 0 && ec.tiered && has(tc.tannery_bronze, tc.tannery_wood)) want = BuildingKind::Tannery, any = true;
+    else if (count[int(BuildingKind::Sawmill)] == 0 && workers >= 2 && has(ec.sawmill_bronze, 0)) want = BuildingKind::Sawmill, any = true;
     else if (count[int(BuildingKind::Barracks)] == 0 && may_barracks && has(ec.barracks_bronze, ec.barracks_wood)) want = BuildingKind::Barracks, any = true;
     else if (count[int(BuildingKind::Pit)] == 0 && may_pit && has(ec.pit_bronze, ec.pit_wood) && (!ec.scarce || count[int(BuildingKind::Barracks)] > 0)) want = BuildingKind::Pit, any = true;
     else if (count[int(BuildingKind::Sawmill)] == 1 && workers >= 6 && has(ec.scarce ? 10 : 200, 0)) want = BuildingKind::Sawmill, any = true;
     // Scarce: hold the fighters back until the wood and the spear house stand.
     saving_ = ec.scarce && workers >= 2 && (count[int(BuildingKind::Sawmill)] == 0 || (count[int(BuildingKind::Barracks)] == 0 && workers >= 3));
-    if (ec.scarce && p.arms < sim.config().doctrine.arms_cost && sim.population(player) >= 12)  // an army stands: now save for Athens' Arms
+    if (ec.scarce && p.arms < sim.config().doctrine.arms_cost && sim.population(player) >= 12 && p.bronze < 2 * sim.config().athens.arm_price + 4)  // an army stands: put the price of two Arms by
         for (const auto& [id, b] : sim.buildings()) saving_ |= b.kind == BuildingKind::Workshop && b.hp > 0 && b.stock > 0;
     if (!any) return;
     for (int i = 0; i < 8; ++i) {
@@ -426,6 +431,7 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
             }
             else if (b.kind == BuildingKind::Barracks) c.kind = (n % 4 == 3 && sim.unit_unlocked(player, UnitKind::Slinger)) ? UnitKind::Slinger : UnitKind::Shieldwall;
             else c.kind = (n % 3 == 2 && sim.unit_unlocked(player, UnitKind::Drummer)) ? UnitKind::Drummer : UnitKind::Brute;
+            if (c.kind == UnitKind::Brute && sim.config().economy.scarce && sim.player(player)->adamant == 0 && sim.unit_unlocked(player, UnitKind::Drummer)) c.kind = UnitKind::Drummer;
             if (sim.command(player, c) == CommandResult::Ok) ++sow_counter_;
             continue;
         }
@@ -666,10 +672,17 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
             can_buy |= p.drachma >= it->cost[level] * keep;
         }
         const bool loot = sim.season() >= t.loot_season && sim.shop().till >= 120;
-        if (can_buy || p.goods >= 6 || loot) {
+        if (can_buy || p.goods >= 6 || loot || p.adamant > 0 || p.pelts >= 3) {
             at(Errand::Shop, sim.shop().pos, t.shop_reach * 0.6f);
             return plan;
         }
+    }
+    // A bar of adamantium waits under the earth: hold a mouth of the Labyrinth for it.
+    if (p.bot && p.adamant == 0 && p.delve_cd <= 0 && !sim.portals().empty()) {
+        const MazePortal* m = nullptr;
+        for (const MazePortal& q : sim.portals())
+            if (!m || distance(q.surface, h.pos) < distance(m->surface, h.pos)) m = &q;
+        if (distance(m->surface, h.pos) < 140.0f) return at(Errand::Relic, m->surface, 2.0f), plan;
     }
     // 2. The relic: carry it to the shop, or go and pick it up.
     const Relic& r = sim.relic();
@@ -729,6 +742,23 @@ void Bot::shop_actions(Sim& sim, uint8_t player) {
     sell.type = Command::Type::Sell;
     sell.building = 0;
     did |= sim.command(player, sell) == CommandResult::Ok;
+    if (sim.player(player)->adamant > 0) {
+        const bool thebes_behind = sim.kleos(Faction::Thebes) <= sim.kleos(Faction::Athens);
+        for (const uint32_t to : {thebes_behind ? kAdamantToThebes : kAdamantToAthens, thebes_behind ? kAdamantToAthens : kAdamantToThebes}) {
+            sell.building = to;
+            if (sim.command(player, sell) == CommandResult::Ok) { did = true; break; }
+        }
+    }
+    if (sim.player(player)->pelts > 0) {  // pelts go to whichever city is behind: arming the leader would be folly
+        const bool thebes_behind = sim.kleos(Faction::Thebes) <= sim.kleos(Faction::Athens);
+        sell.building = thebes_behind ? kPeltsToThebes : kPeltsToAthens;
+        if (sim.command(player, sell) != CommandResult::Ok) {
+            sell.building = thebes_behind ? kPeltsToAthens : kPeltsToThebes;
+            did |= sim.command(player, sell) == CommandResult::Ok;
+        } else {
+            did = true;
+        }
+    }
     Command loot;
     loot.type = Command::Type::Loot;
     if (sim.shop().till >= 120) did |= sim.command(player, loot) == CommandResult::Ok;
