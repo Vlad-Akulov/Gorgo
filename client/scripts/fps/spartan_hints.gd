@@ -10,6 +10,7 @@ const MINE_RADIUS := 8.0
 const RAID_TIME := 4.0
 const GOLD := Color(1.0, 0.82, 0.35)
 const STANDARD_COL := Color(0.45, 0.8, 1.0)
+const ALARM_COL := Color(1.0, 0.3, 0.2)
 
 var camera: Camera3D
 var _objective: Label
@@ -18,6 +19,9 @@ var _mine_t: Vector3 = Vector3.ZERO
 var _mine_valid := false
 var _mine_dist := 0.0
 var _standards: Array = []
+var _standard_hp := {}    # building id -> hp last seen
+var _standard_hit := {}   # building id -> when it last lost hp (ms)
+const STANDARD_ALARM_MS := 4000
 var _shrines: Array = []   # [Vector3 pos, capture_pct, cooldown_s]
 var _objs: Array = []      # [Vector3 pos, color, label]
 var _maze_goal: Label      # what to do in the Labyrinth, empty on the surface
@@ -262,7 +266,12 @@ func _process(dt: float) -> void:
 	# own Standards (building kind 1 owned by me)
 	for b in w.get("buildings", []):
 		if int(b[4]) == 1 and int(b[8]) == Net.me_player:
-			_standards.append(Vector3(float(b[1]), 3.0, float(b[2])))
+			var id := int(b[0])
+			if int(b[3]) < int(_standard_hp.get(id, 0)):
+				_standard_hit[id] = Time.get_ticks_msec()
+			_standard_hp[id] = int(b[3])
+			var alarm: bool = Time.get_ticks_msec() - int(_standard_hit.get(id, -STANDARD_ALARM_MS)) < STANDARD_ALARM_MS
+			_standards.append([Vector3(float(b[1]), 3.0, float(b[2])), alarm])
 
 	for r in w.get("shrines", []):
 		if hp.distance_to(Vector2(float(r[1]), float(r[2]))) > 90.0 and int(r[4]) > 0:
@@ -410,11 +419,13 @@ func _draw() -> void:
 	if _mine_valid and _mine_dist > MINE_RADIUS:
 		_marker(_mine_t, GOLD, "MINE  %dm" % int(_mine_dist))
 	var hero: Array = Net.local_hero()
-	for s in _standards:
+	for st in _standards:
+		var at: Vector3 = st[0]
 		var d := 0.0
 		if hero.size() > 2:
-			d = Vector2(float(hero[1]), float(hero[2])).distance_to(Vector2(s.x, s.z))
-		_marker(s, STANDARD_COL, "STANDARD  %dm" % int(d), true)
+			d = Vector2(float(hero[1]), float(hero[2])).distance_to(Vector2(at.x, at.z))
+		var alarm: bool = st[1]  # it pays Kleos while it stands: say when it is being torn down
+		_marker(at, ALARM_COL if alarm else STANDARD_COL, "%s  %dm" % ["STANDARD UNDER ATTACK" if alarm else "STANDARD", int(d)], true)
 
 ## Things in the world are found by looking, not by following arrows: a marker only appears once the thing
 ## is within `sight` metres and on screen. Only the player's own Standards still get an edge arrow.
