@@ -30,6 +30,7 @@ func _ready() -> void:
 	layer = 11
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", UiKit.panel_style())
+	panel.name = "SidePanel"  # the HUD keeps its messages clear of it
 	panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)  # the minimap keeps the bottom left, as in the Gods and Theban views
 	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN

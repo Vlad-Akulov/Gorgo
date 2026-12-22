@@ -186,8 +186,9 @@ func _ready() -> void:
 
 	_prompt = Label.new()
 	_prompt.set_anchors_preset(Control.PRESET_CENTER)
-	_prompt.position = Vector2(-300, 90)
-	_prompt.custom_minimum_size = Vector2(600, 0)
+	_prompt.position = Vector2(-370, 90)
+	_prompt.custom_minimum_size = Vector2(740, 0)
+	_prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # the long reminders ran off the right of the screen
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_prompt.add_theme_font_size_override("font_size", 24)
 	_prompt.add_theme_color_override("font_color", GOLD)

@@ -27,8 +27,8 @@ func _run() -> void:
 		[THEBES, 1, ["adamant_sold", 1, THEBES, 30], "heaviest troops"],
 		[ATHENS, 4, ["grain_delivered", 9, 4, 3], "3 Grain to the Workshop"],
 		[ATHENS, 4, ["grain_sold", 9, 4, 6], "bought Grain: +6"],
-		[THEBES, 1, ["arms_bought", 9, 1, 4], "Arm bought for 4"],
-		[ATHENS, 4, ["arms_bought", 9, 1, 4], "Thebes bought an Arm: +4"],
+		[THEBES, 1, ["arms_bought", 9, 1, 4], "Bought Arms: 4"],
+		[ATHENS, 4, ["arms_bought", 9, 1, 4], "Thebes bought Arms: +4"],
 		[ATHENS, 4, ["port_sale", 9, 4, 12], "Trader sold at the port: +12"],
 		[MERCHANTS, 3, ["port_sale", 9, 3, 12], "caravan sold at the port: +12"],
 		[THEBES, 1, ["port_sale", 9, 4, 12], ""],
@@ -42,11 +42,27 @@ func _run() -> void:
 	for c in cases:
 		net.me_faction = c[0]
 		net.me_player = c[1]
-		hud._cue.text = ""
+		hud.clear_cues()
 		net.event_received.emit({"type": c[2][0], "a": c[2][1], "b": c[2][2], "value": c[2][3]})
-		var got: String = hud._cue.text
+		var got: String = hud.cue_text()
 		if (c[3] == "" and got != "") or (c[3] != "" and not got.contains(c[3])):
 			failed += 1
 			print("FAIL seat %d %s: \"%s\", wanted \"%s\"" % [c[0], c[2], got, c[3]])
+	# A busy moment: sales add up on one line, and a raid is not talked over.
+	net.me_faction = ATHENS
+	net.me_player = 4
+	hud.clear_cues()
+	for e in [["raided", 0, 4, 2], ["port_sale", 9, 4, 7], ["pelts_sold", 3, ATHENS, 45], ["port_sale", 9, 4, 9]]:
+		net.event_received.emit({"type": e[0], "a": e[1], "b": e[2], "value": e[3]})
+	var busy: String = hud.cue_text()
+	if not (busy.begins_with("Your Trader was raided!") and busy.ends_with("+16 silver")):
+		failed += 1
+		print("FAIL busy moment: \"%s\"" % busy)
+	for i in 40:
+		hud._process(0.1)
+	if not hud.cue_text().contains("Tannery"):
+		failed += 1
+		print("FAIL the pelts news did not follow the raid: \"%s\"" % hud.cue_text())
+
 	print("cues: %d cases, %d failed" % [cases.size(), failed])
 	quit(0 if failed == 0 else 1)

@@ -30,10 +30,19 @@ var _title: Label
 var _tip: Label
 var _big: Label
 var _big_t := 0.0
-var _cue: Label        # one smaller line for what another seat (or your own traders) just did
+var _cue: Label        # news: what another seat just did to you. Never more than one line; the next ones wait their turn
 var _cue_t := 0.0
+var _cue_rank := 0      # URGENT news is shown at once and nothing talks over it
+var _cue_queue: Array = []  # [text, colour, rank]
+var _trade: Label       # one line under it for your own sales and purchases, which add up instead of piling up
+var _trade_t := 0.0
+var _trade_key := ""
+var _trade_sum := 0
 var _took_ms := -100000  # when "you took goods" was last said
 
+const CUE_SECS := 3.5
+const CUE_MIN_SECS := 1.5  # news is read for at least this long before the next replaces it
+const URGENT := 2
 const DOCTRINE_NAMES := ["", "Phalanx", "Sappers", "Hounds", "Hecatomb", "Smugglers"]
 
 
@@ -59,20 +68,26 @@ func _ready() -> void:
 	UiKit.outlined(_big, 10)
 	_big.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_big.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_big.offset_top = 170  # under the event box and the cue line
+	_big.offset_top = 196  # under the event box and the two cue lines
 	_big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_big.visible = false
 	add_child(_big)
-	_cue = UiKit.label("", 20, Color.WHITE)
-	UiKit.outlined(_cue, 8)
-	_cue.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_cue.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_cue.offset_top = 138
-	_cue.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_cue.visible = false
-	add_child(_cue)
+	_cue = _line(20, 136)
+	_trade = _line(18, 166)
 	Net.event_received.connect(_on_event)
 	Net.world_updated.connect(_refresh)
+
+
+func _line(size: int, top: int) -> Label:
+	var l := UiKit.label("", size, Color.WHITE)
+	UiKit.outlined(l, 8)
+	l.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	l.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	l.offset_top = top
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.visible = false
+	add_child(l)
+	return l
 
 
 func _seat_group() -> int:
@@ -89,6 +104,11 @@ func _seat_group() -> int:
 func _on_event(ev: Variant) -> void:
 	if not (ev is Dictionary):
 		return
+	# The Gods' panel reaches nearly to the top of the screen: their lines sit left of it.
+	var shift := -270.0 if int(Net.me_faction) == Net.FACTION_GODS else 0.0
+	for l: Label in [_cue, _trade, _big]:
+		l.offset_left = shift
+		l.offset_right = shift
 	_on_cue(ev)
 	if str(ev.get("type", "")) != "world_event":
 		return
@@ -147,32 +167,32 @@ func _on_cue(ev: Dictionary) -> void:
 			_say(text, red if against_me else gold)
 		"grain_delivered":
 			if mine:
-				_say("Your Trader brought %d Grain to the Workshop" % value, gold)
+				_sale("grain", "Your Trader brought %d Grain to the Workshop", value)
 		"grain_sold":
 			if mine:
-				_say("A Theban caravan bought Grain: +%d silver" % value, gold)
+				_sale("grain_sold", "A Theban caravan bought Grain: +%d silver", value)
 		"arms_bought":
 			if mine:
-				_say("Arm bought for %d silver" % value, gold)
+				_sale("arms", "Bought Arms: %d silver", value)
 			elif f == Net.FACTION_ATHENS:
-				_say("Thebes bought an Arm: +%d silver" % value, gold)
+				_sale("arms_sold", "Thebes bought Arms: +%d silver", value)
 		"port_sale":
 			if mine:
-				_say("Your %s sold at the port: +%d silver" % ["caravan" if f == Net.FACTION_MERCHANTS else "Trader", value], gold)
+				_sale("port", "Your %s sold at the port: +%%d silver" % ("caravan" if f == Net.FACTION_MERCHANTS else "Trader"), value)
 		"goods_sold":  # the value says which: paid to the Spartan (`b`), 0 = he took it from a post, below 0 = a Trader (`b`'s) bought from the warehouse
 			if value > 0:
 				if mine:
-					_say("Goods sold: +%d Drachma" % value, gold)
+					_sale("goods", "Goods sold: +%d Drachma", value)
 				elif f == Net.FACTION_MERCHANTS and a == 0:
-					_say("The Spartan sold goods into your warehouse", gold)
+					_sale("to_warehouse", "The Spartan sold goods into your warehouse", 0)
 			elif value == 0:
 				if mine and Time.get_ticks_msec() - _took_ms > 20000:  # once per visit: a post fills again while you stand there
 					_took_ms = Time.get_ticks_msec()
 					_say("You took goods from the trade post: sell them at the Exchange or to a Theban Trader", gold)
 			elif mine:
-				_say("Your %s bought goods at the Exchange for %d silver" % ["caravan" if f == Net.FACTION_MERCHANTS else "Trader", -value], gold)
+				_sale("bought", "Your %s bought goods at the Exchange for %%d silver" % ("caravan" if f == Net.FACTION_MERCHANTS else "Trader"), -value)
 			elif f == Net.FACTION_MERCHANTS:
-				_say("A Theban Trader bought from your warehouse: +%d Silver" % -value, gold)
+				_sale("warehouse", "A Theban Trader bought from your warehouse: +%d Silver", -value)
 		"pelts_sold":  # `b` is the buying city's faction
 			var city := "Athens" if int(ev.get("b", 0)) == Net.FACTION_ATHENS else "Thebes"
 			var them := f == int(ev.get("b", 0))
@@ -188,14 +208,45 @@ func _on_cue(ev: Dictionary) -> void:
 				_say("A Tannery has armed a city's spearmen", red)
 		"raided":
 			if mine:
-				_say("Your Trader was raided!" + ("  %d cargo lost" % value if value > 0 else ""), red)
+				_say("Your Trader was raided!" + ("  %d cargo lost" % value if value > 0 else ""), red, URGENT)
 
 
-func _say(text: String, col: Color) -> void:
+func _say(text: String, col: Color, rank := 1) -> void:
+	var age := CUE_SECS - _cue_t
+	if _cue_t > 0.0 and rank < URGENT and (_cue_rank == URGENT or age < CUE_MIN_SECS):
+		if _cue_queue.size() >= 2:
+			_cue_queue.pop_front()  # old news: the latest two are worth waiting for
+		_cue_queue.append([text, col, rank])
+		return
 	_cue.text = text
 	_cue.add_theme_color_override("font_color", col)
+	_cue.modulate.a = 1.0
 	_cue.visible = true
-	_cue_t = 3.5
+	_cue_rank = rank
+	_cue_t = CUE_SECS
+
+
+## A sale or purchase line. A second one of the same kind while the first shows adds to its number.
+func _sale(key: String, fmt: String, amount: int) -> void:
+	_trade_sum = amount + (_trade_sum if _trade_t > 0.0 and key == _trade_key else 0)
+	_trade_key = key
+	_trade.text = fmt % _trade_sum if fmt.contains("%d") else fmt
+	_trade.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
+	_trade.modulate.a = 1.0
+	_trade.visible = true
+	_trade_t = CUE_SECS
+
+
+func cue_text() -> String:
+	return "\n".join([_cue.text if _cue_t > 0.0 else "", _trade.text if _trade_t > 0.0 else ""]).strip_edges()
+
+
+func clear_cues() -> void:
+	_cue_t = 0.0
+	_trade_t = 0.0
+	_cue_queue.clear()
+	_cue.visible = false
+	_trade.visible = false
 
 
 func _announce(text: String, col: Color, secs: float) -> void:
@@ -211,6 +262,14 @@ func _process(dt: float) -> void:
 		_cue.modulate.a = clampf(_cue_t / 0.6, 0.0, 1.0)
 		if _cue_t <= 0.0:
 			_cue.visible = false
+			if not _cue_queue.is_empty():
+				var next: Array = _cue_queue.pop_front()
+				_say(next[0], next[1], next[2])
+	if _trade_t > 0.0:
+		_trade_t -= dt
+		_trade.modulate.a = clampf(_trade_t / 0.6, 0.0, 1.0)
+		if _trade_t <= 0.0:
+			_trade.visible = false
 	if _big_t > 0.0:
 		_big_t -= dt
 		_big.modulate.a = clampf(_big_t / 0.6, 0.0, 1.0)

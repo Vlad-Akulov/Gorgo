@@ -44,6 +44,8 @@ var sow_hint: Label     # says what the panel is for, and why a button is greyed
 var shop_row: Control   # the shop buttons, shown only while a unit stands at the shop
 var goal_label: Label   # the objective, shown for the first minute
 var _age := 0.0
+var alarm_label: Label
+var _alarm_time := 0.0
 var toast_label: Label
 var field_label: Label
 var field_bar: ProgressBar
@@ -89,6 +91,12 @@ func _ready() -> void:
 	toast_label.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.08))  # readable on the pale ground
 	toast_label.add_theme_constant_override("outline_size", 6)
 	add_child(toast_label)
+
+	# Attacks get their own line above the toast, so no other message can wipe the warning
+	alarm_label = _label("", 22, Color(1, 0.4, 0.3))
+	alarm_label.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.08))
+	alarm_label.add_theme_constant_override("outline_size", 8)
+	add_child(alarm_label)
 
 	goal_label = _label("Sell Grain and Arms for Kleos: keep a Farm, a Trader and a Workshop working." if view.athens else "Sow Workers (4) for silver, then hunt the Spartan. Park 4+ fighters at a watch-fire to light it.", 20, Color(1, 0.95, 0.75))
 	goal_label.add_theme_stylebox_override("normal", UiKit.panel_style())  # it sits over the map: give it a backing
@@ -238,6 +246,10 @@ func toast(text: String) -> void:
 	toast_label.text = text
 	_toast_time = 2.0
 
+func alarm(text: String) -> void:
+	alarm_label.text = text
+	_alarm_time = 3.0
+
 func _draw_box() -> void:
 	if view and view.drag_active:
 		var r: Rect2 = view.drag_rect()
@@ -252,6 +264,10 @@ func _process(dt: float) -> void:
 		_toast_time -= dt
 		if _toast_time <= 0:
 			toast_label.text = ""
+	if _alarm_time > 0:
+		_alarm_time -= dt
+		if _alarm_time <= 0:
+			alarm_label.text = ""
 	_age += dt
 	# The panel reads the whole town several times over (every button asks what you own), so ten times a second is
 	# enough; a new selection or order mode still shows at once.
@@ -274,6 +290,20 @@ func _make_room() -> void:
 	var covers := bottom_panel.visible and bottom_panel.position.x < _minimap_frame.position.x + _minimap_frame.size.x
 	_minimap_frame.position.y = (top - 6.0 if covers else floor_y - 8.0) - _minimap_frame.size.y
 	toast_label.position.y = minf(floor_y - 275.0, top - 34.0)
+	alarm_label.position.y = toast_label.position.y - 32.0
+	_centre(toast_label)
+	_centre(alarm_label)
+
+
+## Centred, or left of the Gods' and Merchants' panel where the middle of the screen would put it under it.
+func _centre(l: Label) -> void:
+	l.size = l.get_minimum_size()
+	var right := get_viewport().get_visible_rect().size.x
+	var side: Control = view.gods_panel.get_node_or_null("SidePanel") if view.gods_panel != null else null
+	var x := (right - l.size.x) * 0.5
+	if side != null and side.visible and l.position.y + l.size.y > side.position.y:
+		x = minf(x, side.position.x - l.size.x - 12.0)
+	l.position.x = maxf(x, 8.0)
 
 
 func _refresh() -> void:
