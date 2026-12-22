@@ -365,6 +365,15 @@ func _label(parent: Control, text: String, size: int, anchor: Control.LayoutPres
 	return l
 
 
+# Offsets from the label's anchor. Setting `position` on a label already on screen counts from the top left corner
+# instead, which put these lines off the screen.
+func _place(l: Label, x: float, y: float, width: float) -> void:
+	l.offset_left = x
+	l.offset_right = x + width
+	l.offset_top = y
+	l.offset_bottom = y + l.get_minimum_size().y
+
+
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -451,16 +460,14 @@ func _build_hud() -> void:
 	_center_label = _label(root, "", 40, Control.PRESET_CENTER)
 	_center_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_center_label.custom_minimum_size = Vector2(700, 0)
-	_center_label.position = Vector2(-350, -130)
+	_place(_center_label, -350, -130, 700)
 	_status_label = _label(root, "", 16, Control.PRESET_TOP_RIGHT)
-	_status_label.position = Vector2(-430, 10)
-	_status_label.size = Vector2(420, 0)
+	_place(_status_label, -430, 58, 420)  # under the top bar
 	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_refresh_status()
 	_doctrine_label = _label(root, "", 17, Control.PRESET_TOP_RIGHT)
-	_doctrine_label.position = Vector2(-430, 64)
-	_doctrine_label.size = Vector2(420, 0)
+	_place(_doctrine_label, -610, 104, 600)
 	_doctrine_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_doctrine_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_doctrine_label.add_theme_color_override("font_color", Color(0.86, 0.68, 1.0))

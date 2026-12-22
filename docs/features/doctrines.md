@@ -15,6 +15,11 @@ Player state: `standards` bits 0-3 merchant discount, 4-6 active doctrine, 7 res
 Numbers are guesses (`DoctrineConfig`, `athens.h`). Code `game/src/doctrine.cpp`, tests `test_doctrine.cpp`.
 Arms come only from an Athenian Workshop, so doctrines make Thebes depend on Athens, and a hero raiding Athens disarms Thebes.
 
+## The hero's last known place
+
+When the hero leaves Theban sight, a red ring marks where he was last seen, with its age (and a "?" on the minimap), for
+60 s or until Thebes can see the spot again. It is kept by the client, so a rejoin starts without it; bots do not use it.
+
 ## Answering a doctrine
 
 The Spartan is told which doctrine is up (top right, from `MatchState`). A war cry that catches 3 or more Theban units

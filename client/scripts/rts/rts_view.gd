@@ -503,6 +503,7 @@ func _on_new_match() -> void:
 	attack_armed = false
 	drag_active = false
 	raid_ms = -100000
+	_clear_sighting()
 	_focused_once = false  # look at our own base again
 	if hud != null:
 		hud.minimap.reset_fog()
@@ -615,6 +616,7 @@ func _on_world(w) -> void:
 		e["owner"] = int(row[9]) if row.size() > 9 else 0
 		e.node.visible = not e.dead
 		seen[id] = true
+	_update_sighting(w.get("heroes", []))
 	for row in w.get("nodes", []):
 		var id := int(row[0])
 		var e := _ensure(id, "node", 0, "bronze_mine", Color(0.8, 0.55, 0.2), false)
@@ -1845,3 +1847,70 @@ func sow(kind: int) -> void:
 		hud.toast("Population cap reached")
 		return
 	net.send_command({"t": "cmd", "type": "sow", "building": f.id, "kind": kind})
+
+# ---- where the hero was last spotted (Thebes) -----------------------------------------
+# The server only tells Thebes of the hero while their people can see him. The last place is kept on the ground and the
+# minimap for a while, and dropped early once our people can see that spot and he is not on it.
+
+const SIGHTING_S := 60.0
+var sighting := Vector2.ZERO   # where he was last seen
+var sighting_ms := -1          # when (Time ticks), -1 = nothing to show
+var sighting_hidden := false   # he is out of sight now, so the mark shows
+var _sighting_mark: Node3D
+var _sighting_text: Label3D
+
+func _update_sighting(heroes: Array) -> void:
+	if athens or gods_panel != null:
+		return
+	for row in heroes:
+		if (int(row[7]) & 8) != 0:  # fallen: there is nobody to look for
+			_clear_sighting()
+		else:
+			sighting = Vector2(float(row[1]), float(row[2]))
+			sighting_ms = Time.get_ticks_msec()
+			sighting_hidden = false
+			if _sighting_mark != null:
+				_sighting_mark.visible = false
+		return
+	if sighting_ms < 0:
+		return
+	var age := (Time.get_ticks_msec() - sighting_ms) / 1000.0
+	var watched: bool = hud != null and hud.minimap != null and hud.minimap.is_visible_now(sighting)
+	if age > SIGHTING_S or (watched and age > 3.0):
+		_clear_sighting()
+		return
+	sighting_hidden = true
+	if _sighting_mark == null:
+		_make_sighting_mark()
+	_sighting_mark.visible = true
+	_sighting_mark.position = Vector3(sighting.x, _gy(sighting.x, sighting.y) + 0.15, sighting.y)
+	_sighting_text.text = "Hero seen %d s ago" % int(age)
+
+func _clear_sighting() -> void:
+	sighting_ms = -1
+	sighting_hidden = false
+	if _sighting_mark != null:
+		_sighting_mark.visible = false
+
+func _make_sighting_mark() -> void:
+	_sighting_mark = Node3D.new()
+	var ring := MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	torus.inner_radius = 1.6
+	torus.outer_radius = 2.0
+	ring.mesh = torus
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(1.0, 0.3, 0.22)
+	ring.material_override = mat
+	_sighting_mark.add_child(ring)
+	_sighting_text = Label3D.new()
+	_sighting_text.font_size = 44
+	_sighting_text.outline_size = 10
+	_sighting_text.pixel_size = 0.025
+	_sighting_text.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_sighting_text.no_depth_test = true
+	_sighting_text.position = Vector3(0, 2.6, 0)
+	_sighting_text.modulate = Color(1.0, 0.62, 0.52)
+	_sighting_mark.add_child(_sighting_text)
+	add_child(_sighting_mark)
