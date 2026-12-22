@@ -70,8 +70,10 @@ const THEBES := {
 		["S", "Stop"],
 		["F", "Select all your units"],
 		["Click a Worker", "The build menu: tooth field, Sawmill, Barracks, Pit, Tannery (or press B / V / N / M / K, then click to place)"],
-		["1 / 2 / 3 / 4", "Sow a Runner / Shieldwall / Brute / Worker from the selected field"],
-		["5 / 6 / 7", "Sow a Slinger / Drummer (after the build-up) / Trader (carries the Spartan's goods to the port)"],
+		["1 / 4 / 7", "Sow a Runner / Worker / Trader at a tooth field (the Trader carries goods to the port)"],
+		["2 / 5", "Raise a Shieldwall / Slinger at a Barracks (the Slinger after the build-up)"],
+		["3 / 6", "Raise a Brute / Drummer at a Pit (a Brute needs adamantium; the Drummer comes after the build-up)"],
+		["U", "Safe passage: your fighters spare a Spartan carrying goods, so he can bring them to you"],
 		["G", "Send the selected units to the shop (drills and upgrades)"],
 		["H", "Send the selected units to Athens' workshop to buy Arms"],
 		["Z / X / C / T / R", "Counter doctrine for 2 Arms: Phalanx (ranged harm), Sappers (Standards), Hounds (mine raids), Hecatomb (the Gods), Smugglers (the Merchants)"],
@@ -113,7 +115,7 @@ const GODS := {
 
 const SPECTATOR := {
 	"title": "SPECTATING",
-	"goal": "Four bots play the match and you see all of it: no fog, every unit, hero, shrine and trade route. You cannot command anything.",
+	"goal": "Bots play the match and you see all of it: no fog, every unit, hero, shrine and trade route. You cannot command anything.",
 	"controls": [
 		["1 / 2 / 3 / 4", "Jump to the Spartan hero / the Theban base / the Exchange / the dock"],
 		["F", "Follow the Spartan hero"],
@@ -131,6 +133,7 @@ const MERCHANTS := {
 	"goal": "You run the Corinthian shop. Every sale across your counter pays you a cut, cargo ships earn a profit, and you buy the Spartan's beast goods cheap and resell them to Theban Traders. Every 20 Silver of profit is a Kleos: reach the goal ahead of both sides and you win.",
 	"controls": [
 		["S", "Send a cargo ship to the port"],
+		["C", "Raise a caravan: your own Trader, which works the posts and the port by itself (up to 3)"],
 		["G", "Hire a guard: a tough, fairly quick unit (9 m/s, heroes run 12) that attacks any hero it sees. Click it, then right-click to move it, or A and click to attack-move. Each living guard also cuts a Spartan loot."],
 		["+ / -", "Raise or lower a markup (50% to 200%)"],
 		["Toggle a good", "Withhold it: a boycott costs you sales but starves a side"],
