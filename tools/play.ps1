@@ -97,10 +97,20 @@ if (-not $NoBuild) {
     if ($LASTEXITCODE -ne 0) { Fail 'The build failed (see above).' }
 }
 
-# A fresh clone has not imported the client yet, and it will not start right without that.
-if (-not (Test-Path 'client/.godot/global_script_class_cache.cfg')) {
-    Write-Host 'importing the Godot project (first run only)...'
-    $null = Invoke-Godot @('--headless', '--path', 'client', '--import')
+# Godot caches the client's class names and assets. After a pull that cache is stale (scripts fail with "Parse error"),
+# so import again whenever anything in client/ is newer than the last import. A fresh clone imports too.
+$stamp = Join-Path $root 'client/.godot/gorgo_imported'
+$stale = -not (Test-Path $stamp)
+if (-not $stale) {
+    $last = (Get-Item $stamp).LastWriteTimeUtc
+    $stale = [bool](Get-ChildItem (Join-Path $root 'client') -Recurse |
+        Where-Object { $_.FullName -notmatch '[\\/]\.godot([\\/]|$)' -and $_.LastWriteTimeUtc -gt $last } |
+        Select-Object -First 1)
+}
+if ($stale) {
+    Write-Host 'importing the Godot project (first run, or the client has changed)...'
+    if ((Invoke-Godot @('--headless', '--path', 'client', '--import')) -ne 0) { Fail 'Godot could not import the project (see above).' }
+    Set-Content $stamp 'imported'
 }
 
 $started = @()
