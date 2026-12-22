@@ -39,6 +39,13 @@ var tile_m: float = 1.0       ## metres per tile
 var height_scale: float = 1.0 ## metres per height byte
 
 var terrain := PackedByteArray()   ## terrain type id per tile
+var _char_to_id := {}              ## legend character -> terrain type id (grid maps)
+
+## Replaces the terrain from rows of legend characters (the Gods reshape the ground during a match).
+func set_terrain_rows(rows: PackedStringArray) -> void:
+	for y in height:
+		for x in width:
+			terrain[y * width + x] = _char_to_id[rows[y][x]]
 var heights := PackedByteArray()   ## raw height bytes (empty => flat 0)
 var region := PackedByteArray()    ## region index per tile (empty if none)
 
@@ -163,6 +170,7 @@ func _parse_grid(d: Dictionary) -> bool:
 		var walk := bool(e.get("walkable", true))
 		terrain_types.append(_make_type(i, str(e.get("name", chars[i])), walk, walk, false))
 		char_to_id[chars[i]] = i
+	_char_to_id = char_to_id
 	terrain.resize(width * height)
 	for y in height:
 		var row := str(rows[y])

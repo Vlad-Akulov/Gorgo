@@ -132,6 +132,10 @@ public:
     // Length of that route in metres, or a negative number if there is none.
     float path_length(Vec2 from, Vec2 to) const;
 
+    // Reshaping (the Gods): change one tile to a terrain the map's legend names, clearing whatever grew there.
+    char terrain_code(std::string_view name) const;  // 0 if the legend has none
+    void set_terrain(int tx, int ty, char code);
+
     Vec2 start(const std::string& faction) const;  // metres; (0,0) if missing
     bool has_start(const std::string& faction) const;
     const std::vector<Feature>& features() const { return features_; }

@@ -115,7 +115,7 @@ const GODS := {
 	"controls": [
 		["1 - 9, 0, -, =", "Cast Lame foot / Bad harvest / Market fever / Earthquake / Summon beast / Stillness / Rouse the beasts / Wake the Minotaur / Plague / Seal the shrines / Smite / Send a Daimon"],
 		["Click a power", "Same as the key. The Giants and Whispers have no key"],
-		["Left click (aiming)", "Choose the point for Earthquake, Summon, Smite, the crushing Giant or a Daimon"],
+		["Left click (aiming)", "Choose the point for Earthquake, Summon, Smite, the crushing Giant, a Daimon, or where to reshape the ground (crag, river, pass)"],
 		["Deal buttons", "Offer a player a gift with a vow attached"],
 		["V", "Where your Devotion comes from"],
 		["Esc", "Cancel aiming; press again for this help"],

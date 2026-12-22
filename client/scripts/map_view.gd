@@ -57,6 +57,8 @@ func load_map(path: String) -> bool:
 		if row.length() != width:
 			push_error("MapView: ragged terrain row in %s" % path)
 			return false
+	_original = terrain.duplicate()
+	_map_path = path
 	_build_fields()
 	_build_terrain()
 	_build_water()
@@ -66,6 +68,44 @@ func load_map(path: String) -> bool:
 		_build_features()
 	_loaded = true
 	return true
+
+# ---- reshaped ground ---------------------------------------------------------
+## The Gods change tiles during a match (objective rows of kind 14: [id, 14, x, y, _, legend char code]). This view
+## redraws itself to match whatever the latest world says, which also puts the ground back when a new match starts.
+
+signal reshaped
+
+var _original := PackedStringArray()
+var _map_path := ""
+var _edit_sig := ""
+
+func _process(_dt: float) -> void:
+	if not _loaded or not Net.world.has("objectives"):
+		return
+	var rows := []
+	for o in Net.world["objectives"]:
+		if int(o[1]) == 14:
+			rows.append([int(float(o[2]) / tile_size), int(float(o[3]) / tile_size), String.chr(int(o[5]))])
+	var sig := str(rows)
+	if sig == _edit_sig:
+		return
+	_edit_sig = sig
+	var next := _original.duplicate()
+	for r in rows:
+		if r[1] >= 0 and r[1] < height and r[0] >= 0 and r[0] < width and legend.has(r[2]):
+			var row: String = next[r[1]]
+			next[r[1]] = row.substr(0, r[0]) + r[2] + row.substr(r[0] + 1)
+	terrain = next
+	_build_fields()
+	for n in ["Terrain", "Cliffs", "Water"]:
+		var old := get_node_or_null(n)
+		if old != null:
+			remove_child(old)
+			old.queue_free()
+	_build_terrain()
+	_build_water()
+	_rebuild_props()
+	reshaped.emit()
 
 # ---- queries ---------------------------------------------------------------
 
@@ -348,8 +388,8 @@ func _build_cliffs() -> void:
 					var b0 := lerpf(ha, hb, t0)
 					var b1 := lerpf(ha, hb, t1)
 					# crags: the top edge wanders, hashed on world position so neighbouring tiles agree
-					var top0 := 14.0 + 3.0 * _hash(int(q0.x * 4.0), int(q0.y * 4.0), 41)
-					var top1 := 14.0 + 3.0 * _hash(int(q1.x * 4.0), int(q1.y * 4.0), 41)
+					var top0 := _cliff_top(q0)
+					var top1 := _cliff_top(q1)
 					var quad := [Vector3(q0.x, b0, q0.y), Vector3(q1.x, b1, q1.y), Vector3(q1.x, top1, q1.y), Vector3(q0.x, top0, q0.y)]
 					var idx := [0, 1, 2, 0, 2, 3]
 					for k in idx:
@@ -358,6 +398,42 @@ func _build_cliffs() -> void:
 						norms.append(n)
 						var shade := clampf((v.y - 0.0) / 17.0, 0.0, 1.0)
 						cols.append(Color("6f675c").lerp(Color("b9b0a0"), shade).darkened(0.1 * _hash(int(v.x * 2.0), int(v.z * 2.0), 43)))
+	# Roofs: where a mountain tile's ground lies low (beside open land) the cliffs alone would be a hollow box.
+	for ty in height:
+		for tx in width:
+			if _kind(tx, ty) != "mountain":
+				continue
+			var low := false
+			for c in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+				low = low or _corner_h[(ty + c.y) * w + tx + c.x] < 8.0
+			if not low:
+				continue
+			var rim: Array = []  # once round the tile, clockwise from its north-west corner
+			for side in [[Vector2i(0, -1), Vector2i(0, 0), Vector2i(1, 0)], [Vector2i(1, 0), Vector2i(1, 0), Vector2i(1, 1)],
+					[Vector2i(0, 1), Vector2i(1, 1), Vector2i(0, 1)], [Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, 0)]]:
+				var nb := Vector2i(tx, ty) + (side[0] as Vector2i)
+				var cliff := nb.x >= 0 and nb.y >= 0 and nb.x < width and nb.y < height and _kind(nb.x, nb.y) != "mountain"
+				var ca := Vector2i(tx, ty) + (side[1] as Vector2i)
+				var cb := Vector2i(tx, ty) + (side[2] as Vector2i)
+				for i in segs:
+					var t := float(i) / segs
+					var q := Vector2(ca) * cs
+					q = q.lerp(Vector2(cb) * cs, t)
+					var h := lerpf(_roof_corner(ca.x, ca.y), _roof_corner(cb.x, cb.y), t)
+					if cliff:
+						h = _cliff_top(q)
+					rim.append(Vector3(q.x, h, q.y))
+			var peak := Vector3((tx + 0.5) * cs, 15.0 + 3.0 * _hash(tx, ty, 47), (ty + 0.5) * cs)
+			for i in rim.size():
+				var a: Vector3 = rim[i]
+				var b: Vector3 = rim[(i + 1) % rim.size()]
+				var n: Vector3 = (a - peak).cross(b - peak).normalized()
+				if n.y < 0:
+					n = -n
+				for v in [peak, a, b]:
+					verts.append(v)
+					norms.append(n)
+					cols.append(Color("8d8577").lerp(Color("b9b0a0"), clampf((v.y - 13.0) / 5.0, 0.0, 1.0)).darkened(0.1 * _hash(int(v.x * 2.0), int(v.z * 2.0), 43)))
 	if verts.is_empty():
 		return
 	var arrays := []
@@ -376,6 +452,13 @@ func _build_cliffs() -> void:
 	mi.name = "Cliffs"
 	mi.mesh = mesh
 	add_child(mi)
+
+func _cliff_top(q: Vector2) -> float:
+	return 14.0 + 3.0 * _hash(int(q.x * 4.0), int(q.y * 4.0), 41)
+
+func _roof_corner(cx: int, cy: int) -> float:
+	var h := _corner_h[cy * (width + 1) + cx]
+	return h if h >= 8.0 else _cliff_top(Vector2(cx, cy) * tile_size)
 
 func _build_water() -> void:
 	var has_water := false
@@ -461,14 +544,44 @@ func _build_model_props(map_path: String) -> bool:
 	if not md.ok():
 		return false
 	md.height_override = func(p: Vector2) -> float: return height_at(p.x, p.y)
-	var builder := PropsBuilder.new()
-	builder.skip = ["bronze_mine"]  # the views draw the mines where the server has them
-	var props := builder.build(md, assets)
-	if builder.stats.get("props_placed", 0) == 0:
+	_md = md
+	_placements = PropPlacer.place(md)
+	_assets = assets
+	_builder = PropsBuilder.new()
+	_builder.skip = ["bronze_mine"]  # the views draw the mines where the server has them
+	var props := _builder.build_from(_placements, assets)
+	if _builder.stats.get("props_placed", 0) == 0:
 		props.free()
 		return false
+	props.name = "Props"
 	add_child(props)
 	return true
+
+var _md: MapData
+var _placements: Array = []
+var _assets := ""
+var _builder: PropsBuilder
+
+## Trees and the like stay where they were, except on changed tiles; the mountains' rocks are laid again.
+func _rebuild_props() -> void:
+	var old := get_node_or_null("Props")
+	if old == null or _md == null:
+		return
+	remove_child(old)
+	old.queue_free()
+	var md := MapData.load_file(_map_path)
+	md.height_override = func(p: Vector2) -> float: return height_at(p.x, p.y)
+	md.set_terrain_rows(terrain)
+	var list := _placements.filter(func(p: Dictionary) -> bool:
+		if p["entity"] in PropPlacer.MOUNTAIN_MODELS:
+			return false
+		var tx := int(float(p["pos"].x) / tile_size)
+		var ty := int(float(p["pos"].z) / tile_size)
+		return tx < 0 or ty < 0 or tx >= width or ty >= height or terrain[ty][tx] == _original[ty][tx])
+	PropPlacer._mountain_tiles(md, list)
+	var props := _builder.build_from(list, _assets)
+	props.name = "Props"
+	add_child(props)
 
 func vs_scaled(_t: Transform3D) -> Transform3D:
 	return Transform3D(Basis.from_scale(Vector3.ONE * vegetation_scale), Vector3.ZERO)

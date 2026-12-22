@@ -160,7 +160,7 @@ func _on_event(ev: Variant) -> void:
 			else:
 				match power:
 					11: play("thunder", at, 4.0)
-					4, 15, 16: play("quake", at, -1.0)  # (the densest sound: still the loudest at this gain)
+					4, 15, 16, 19, 21: play("quake", at, -1.0)  # (the densest sound: still the loudest at this gain)
 					_: play("godpower", at)
 		"bought": play("coins", null)
 		"doctrine": play("event_horn" if value == 1 else "gong", null, -3.0 if value == 1 else -10.0)
