@@ -22,6 +22,8 @@ var guard_button: Button
 var caravan_button: Button
 var _age_label: Label
 var _age := 0.0
+var _seen_silver := -1  # Silver at the last look, to say when money comes in
+var _look := 0.0
 
 func _ready() -> void:
 	layer = 11
@@ -107,6 +109,12 @@ func _process(dt: float) -> void:
 	var me: Dictionary = view.me()
 	var silver := int(me.get("silver", 0))
 	silver_label.text = "Silver  %d" % silver
+	_look += dt
+	if me.has("silver") and (_look >= 1.0 or silver < _seen_silver):  # sales, ships home and caravans were silent
+		if _seen_silver >= 0 and silver > _seen_silver:
+			view.hud.toast("+%d Silver came in" % (silver - _seen_silver))
+		_seen_silver = silver
+		_look = 0.0
 	var match_d: Dictionary = view._world.get("match", {}) if view._world is Dictionary else {}
 	deed_label.text = "Profit Kleos  %d / %d" % [int(me.get("kleos", 0)), int(match_d.get("goal", 180))]
 	var price: Array = me.get("price", [100, 100, 100])
