@@ -63,7 +63,7 @@ float Sim::javelin_period(uint8_t player) const {
 }
 float Sim::unit_speed_mult(uint8_t player) const {
     if (player < players_.size() && players_[player].faction == Faction::Merchants) return 0.01f * config_.trade.caravan_speed_pct;  // caravans plod
-    return 1.0f + 0.01f * float(config_.trade.unit_speed_pct_per_level * upgrade_level(player, Item::ForcedMarch));
+    return (1.0f + 0.01f * float(config_.trade.unit_speed_pct_per_level * upgrade_level(player, Item::ForcedMarch))) * (doctrine_of(player) == 3 ? float(config_.doctrine.hounds_speed_pct) / 100.0f : 1.0f);
 }
 int Sim::unit_hp_bonus(uint8_t player, UnitKind kind) const {
     return stats_of(kind).hp * config_.trade.unit_hp_pct_per_level * upgrade_level(player, Item::BronzePlates) / 100;

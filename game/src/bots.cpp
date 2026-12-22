@@ -126,6 +126,17 @@ void Bot::think_athens(Sim& sim, uint8_t player) {
     (void)agoras;
 }
 
+// Answer what the scouts report: the doctrine number is the threat number.
+void Bot::thebes_doctrine(Sim& sim, uint8_t player) {
+    const Player& p = *sim.player(player);
+    const int t = sim.threat();
+    if (t == 0 || p.arms < sim.config().doctrine.arms_cost || p.doctrine_left > 0 || p.doctrine_cd > 0) return;
+    Command c;
+    c.type = Command::Type::Trade;
+    c.building = uint32_t(t);
+    sim.command(player, c);
+}
+
 // A Theban unit goes to the Workshop that has Arms while Thebes hold few: an Arm stands in for the wood of a troop.
 void Bot::thebes_arms(Sim& sim, uint8_t player) {
     const Player& p = *sim.player(player);
@@ -430,6 +441,7 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
     if (clock_ < next_decision_) return;
     next_decision_ = clock_ + 0.5;
     thebes_arms(sim, player);
+    thebes_doctrine(sim, player);
 
     // Workers first: Bronze comes from them. Four early, up to six once the mines are ours.
     {

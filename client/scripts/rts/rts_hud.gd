@@ -3,6 +3,12 @@ extends CanvasLayer
 # field panel (sow buttons, queue), selection summary, minimap, selection box.
 
 const MinimapScript := preload("res://scripts/rts/rts_minimap.gd")
+const DOCTRINES := [
+	{"id": 1, "name": "Phalanx", "key": "Z", "what": "60 s: the hero deals 35% less damage to your units."},
+	{"id": 2, "name": "Sappers", "key": "X", "what": "60 s: your units wreck Spartan Standards more than twice as fast."},
+	{"id": 3, "name": "Hounds", "key": "C", "what": "60 s: your units move 30% faster."},
+]
+const THREATS := ["quiet", "the hero is picking units off: Phalanx", "Standards are planted: Sappers", "your mines are being raided: Hounds"]
 const SOW_ATHENS := [
 	{"kind": 4, "name": "Worker", "cost": 12, "key": "1"},
 	{"kind": 7, "name": "Trader", "cost": 25, "key": "2"},
@@ -37,6 +43,8 @@ var field_bar: ProgressBar
 var sow_buttons := {}
 var build_button: Button
 var house_buttons := {}  # building kind -> button (tiered economy)
+var doctrine_label: Label
+var doctrine_buttons := {}
 var shop_label: Label
 var shop_buttons := {}
 var minimap
@@ -142,6 +150,28 @@ func _ready() -> void:
 		bb.pressed.connect(func(): view.start_build(bk))
 		brow.add_child(bb)
 		house_buttons[bk] = bb
+	# Thebes' counter doctrines: what the scouts report, and three answers bought with Athenian Arms.
+	doctrine_label = _label("", 14, Color(1.0, 0.85, 0.5))
+	col.add_child(doctrine_label)
+	var drow := HBoxContainer.new()
+	col.add_child(drow)
+	drow.visible = not view.athens
+	doctrine_label.visible = not view.athens
+	for d in DOCTRINES:
+		var db := Button.new()
+		db.text = "%s %s\n2 arms" % [d.key, d.name]
+		db.tooltip_text = d.what
+		db.custom_minimum_size = Vector2(104, 42)
+		var did: int = d.id
+		db.pressed.connect(func(): view.doctrine(did))
+		drow.add_child(db)
+		doctrine_buttons[did] = db
+	var arms_go := Button.new()
+	arms_go.text = "H Buy Arms\nsend units"
+	arms_go.custom_minimum_size = Vector2(104, 42)
+	arms_go.tooltip_text = "Send the selected units to Athens' workshop: 22 Bronze per Arm while one stands there."
+	arms_go.pressed.connect(func(): view.send_to_workshop())
+	drow.add_child(arms_go)
 	shop_label = _label("", 14, Color(1.0, 0.7, 0.95))
 	shop_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(shop_label)
@@ -161,6 +191,7 @@ func _ready() -> void:
 	go.tooltip_text = "Send the selected units to the Corinthian Exchange"
 	go.pressed.connect(func(): view.send_to_shop())
 	brow.add_child(go)
+	go.visible = not view.athens  # the Exchange sells to Thebes and Sparta only
 	shop_row = srow
 	hint_label = _label(UiKit.hint_for(int(view.net.me_faction) if (view.gods_panel != null or view.athens) else Net.FACTION_THEBES), UiKit.FONT_SMALL, UiKit.MUTED)
 	col.add_child(hint_label)
@@ -214,6 +245,18 @@ func _process(dt: float) -> void:
 		elif view.is_tiered():
 			bronze_label.text += "     Wood  %d" % int(me.get("wood", 0)) + ("     Arms  %d" % int(me.get("arms", 0)) if int(me.get("arms", 0)) > 0 else "")
 	_update_shop(me, bronze)
+	if view.gods_panel == null and not view.athens:
+		var active := int(me.get("doctrine", 0))
+		var line: String = "Scouts: " + THREATS[clampi(int(me.get("threat", 0)), 0, 3)]
+		if active > 0:
+			line = "%s is in force.  %s" % [DOCTRINES[active - 1].name, line]
+		elif int(me.get("doctrine_cd", 0)) == 1:
+			line = "Doctrine resting.  " + line
+		elif int(me.get("arms", 0)) < 2:
+			line += "  (need 2 Arms: select a unit and press H)"
+		doctrine_label.text = line
+		for id in doctrine_buttons:
+			doctrine_buttons[id].disabled = active > 0 or int(me.get("doctrine_cd", 0)) == 1 or int(me.get("arms", 0)) < 2
 	var pop: int = int(me.get("pop", 0))
 	var pop_cap: int = int(me.get("pop_cap", 0))
 	var capped: bool = pop_cap > 0 and pop >= pop_cap
@@ -253,10 +296,11 @@ func _process(dt: float) -> void:
 	field_label.visible = not field.is_empty()
 	field_bar.visible = not field.is_empty()
 	if not field.is_empty():
-		field_label.text = "Tooth field   queued %d / 4   hp %d" % [int(field.queued), int(field.hp)]
+		var fname: String = "Workshop" if int(field.get("bk", 2)) == 8 else ("Agora" if view.athens else "Tooth field")
+		field_label.text = "%s   queued %d / 4   hp %d" % [fname, int(field.queued), int(field.hp)]
 		field_bar.value = field.progress
 	if not field.is_empty() and field.get("building", false):
-		field_label.text = "Tooth field being raised"
+		field_label.text = "%s being raised" % ("Building" if view.athens else "Tooth field")
 	_age += dt
 	goal_label.visible = view.gods_panel == null and _age < 12.0 and int(m.get("phase", 1)) != 2
 	var queued: int = int(field.get("queued", 0)) if not field.is_empty() else 0
@@ -286,7 +330,7 @@ func _process(dt: float) -> void:
 		sow_buttons[s.kind].tooltip_text = why
 	# One line that always says what to do, or what is in the way.
 	if field.is_empty():
-		sow_hint.text = "No tooth field: press B, click a green spot (90)."
+		sow_hint.text = "No %s: press B, click a green spot (90)." % ("agora" if view.athens else "tooth field")
 	elif field.get("building", false):
 		sow_hint.text = "Field being raised..."
 	elif capped:
@@ -299,7 +343,7 @@ func _process(dt: float) -> void:
 	hint_label.visible = _age < 20.0
 	var tiered: bool = view.is_tiered()
 	build_button.disabled = view.build_blocked(2) != ""
-	build_button.text = "B Field\n90 + 30w" if tiered else "B Field\n90"
+	build_button.text = "B Agora\n90" if view.athens else ("B Field\n90 + 30w" if tiered else "B Field\n90")
 	build_button.tooltip_text = view.build_blocked(2) if build_button.disabled else "Raise another tooth field (Runners, Workers, Traders). Click a green spot near your units."
 	for bk in house_buttons:
 		var hb: Button = house_buttons[bk]
@@ -314,7 +358,7 @@ func _process(dt: float) -> void:
 
 func _update_shop(me: Dictionary, bronze: int) -> void:
 	var shop = view._world.get("shop", null)
-	if not (shop is Dictionary):
+	if view.athens or not (shop is Dictionary):
 		shop_label.text = ""
 		shop_label.visible = false
 		shop_row.visible = false
