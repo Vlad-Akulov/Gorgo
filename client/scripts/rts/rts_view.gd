@@ -1047,6 +1047,19 @@ func _ensure(id: int, group: String, kind: int, entity: String, color: Color, ow
 		disc.position.y = 0.04
 		disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.add_child(disc)
+	if group == "unit":  # a bright, unlit rim in the seat's colour: the models alone blend into the grass
+		var rim := MeshInstance3D.new()
+		var band := TorusMesh.new()
+		band.outer_radius = float(KIND_RADIUS.get(kind, 0.5)) + 0.35
+		band.inner_radius = band.outer_radius - 0.2
+		rim.mesh = band
+		rim.scale = Vector3(1, 0.1, 1)
+		rim.position.y = 0.07
+		var paint := _mat(color.lightened(0.45), 0.0)
+		paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		rim.material_override = paint
+		rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.add_child(rim)
 	var ring := MeshInstance3D.new()
 	var torus := TorusMesh.new()
 	var r := 0.9 if group == "unit" else (3.4 if group == "field" else 1.6)
