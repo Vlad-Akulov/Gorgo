@@ -85,10 +85,23 @@ def tooth_field(m, A, B):
 @asset("bronze_mine", "neutral", "Neutral resource node; contested by both players",
        (0.45, 0.42, 0.38), (0.80, 0.50, 0.22), 2.2, True)
 def bronze_mine(m, A, B):
-    m.cyl(A, (0, 0, 0), 2.4, 2.2, 7, r_top=0.8)
-    m.box(B, (0.6, 1.8, 0.3), (0.5, 0.5, 0.5), rot=(0.3, 0.5, 0.2))  # ore chunks
-    m.box(B, (-0.5, 1.9, -0.4), (0.4, 0.4, 0.4), rot=(0.1, 0.9, 0.4))
-    m.box(B, (0, 0, 2.4), (1.2, 1.6, 0.6))  # entrance
+    """The silver mine (the name is the sim's): a rock hill with crystal seams, a timbered-stone adit and a loaded cart."""
+    m.cyl(A, (0, 0, -0.3), 2.2, 1.4, 7, r_top=1.6)
+    m.cyl(A, (-0.3, 1.3, -0.6), 1.5, 1.2, 6, r_top=0.6, rot=(0, 0.4, 0))
+    for x, z, s in ((1.8, -0.9, 1.0), (-1.9, -0.2, 0.8), (-1.2, -1.8, 0.9)):  # boulders
+        m.box(A, (x, 0, z), (s, s * 0.8, s), rot=(0, x, 0))
+    for x in (-0.7, 0.7):  # the adit's frame, standing proud of the hill
+        m.box(A, (x, 0, 1.8), (0.35, 1.5, 0.6))
+    m.box(A, (0, 1.5, 1.8), (2.1, 0.4, 0.75))
+    for cx, cy, cz in ((0.9, 1.3, 0.2), (-0.8, 2.3, -0.5), (0.2, 2.45, -1.0), (-1.6, 1.0, 0.7)):  # silver seams
+        for dx, tilt, h in ((0.0, 0.0, 1.0), (0.28, -0.55, 0.65), (-0.26, 0.6, 0.55)):
+            m.cyl(B, (cx + dx, cy, cz), 0.2, h, 5, r_top=0.0, rot=(0.15, 0, tilt))
+    for x in (-0.3, 0.3):  # rails out of the adit
+        m.box(B, (x, 0, 2.5), (0.08, 0.08, 1.4))
+    m.box(A, (0, 0.25, 2.75), (0.9, 0.5, 0.8))  # the cart and its load
+    for x, z in ((-0.2, 2.65), (0.18, 2.85), (0.05, 2.55)):
+        m.box(B, (x, 0.72, z), (0.3, 0.28, 0.3), rot=(0.4, x * 3, 0.3))
+    _face_camera(m)
 
 
 # ---- Extras for later factions and maps (not replicated yet) -----------------
