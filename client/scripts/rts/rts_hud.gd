@@ -80,7 +80,7 @@ func _ready() -> void:
 
 	toast_label = _label("", 20, Color(1, 0.6, 0.5))
 	toast_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	toast_label.position = Vector2(-120, -230)
+	toast_label.position = Vector2(-120, -275)
 	toast_label.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.08))  # readable on the pale ground
 	toast_label.add_theme_constant_override("outline_size", 6)
 	add_child(toast_label)
@@ -257,7 +257,16 @@ func _process(dt: float) -> void:
 		elif int(me.get("arms", 0)) < 2:
 			line += "  (need 2 Arms: select a unit and press H)"
 		doctrine_label.text = line
+		# The one the scouts advise is gold; the one in force is green. (Threat and doctrine ids match.)
+		var advised := int(me.get("threat", 0))
 		for id in doctrine_buttons:
+			var tint := Color.WHITE
+			if id == active:
+				tint = Color(0.5, 1.9, 0.6)
+			elif active == 0 and id == advised:
+				tint = Color(1.9, 1.5, 0.45)
+			doctrine_buttons[id].self_modulate = tint
+			doctrine_buttons[id].text = "%s %s\n%s" % [DOCTRINES[id - 1].key, DOCTRINES[id - 1].name, "in force" if id == active else ("advised" if id == advised else "2 arms")]
 			doctrine_buttons[id].disabled = active > 0 or int(me.get("doctrine_cd", 0)) == 1 or int(me.get("arms", 0)) < 2
 	var pop: int = int(me.get("pop", 0))
 	var pop_cap: int = int(me.get("pop_cap", 0))
@@ -305,7 +314,7 @@ func _process(dt: float) -> void:
 	if not field.is_empty() and field.get("building", false):
 		field_label.text = "%s being raised" % ("Building" if view.athens else "Tooth field")
 	_age += dt
-	goal_label.visible = view.gods_panel == null and _age < 12.0 and int(m.get("phase", 1)) != 2
+	goal_label.visible = view.gods_panel == null and not view.athens and not is_instance_valid(view.intro_banner) and _age < 12.0 and int(m.get("phase", 1)) != 2
 	var queued: int = int(field.get("queued", 0)) if not field.is_empty() else 0
 	var season_n := int((view._world.get("shop", {}) as Dictionary).get("season", 3)) if view._world.get("shop", null) is Dictionary else 3
 	for s in (SOW_ATHENS if view.athens else SOW):

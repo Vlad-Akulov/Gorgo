@@ -16,13 +16,13 @@ const WHAT := {
 	4: "A rich vein: Theban Bronze income doubles.",
 	5: "A storm has shut the port: nothing sells there.",
 }
-## What each kind of seat can do about it: [Spartan seats, Thebes, anyone else (Gods, Merchants, spectators)].
+## What each kind of seat can do about it: [Spartan seats, Thebes, anyone else (Gods, Merchants, spectators), Athens].
 const TIPS := {
-	1: ["Hunt them for the bounty before they reach the roads.", "Keep Traders and workers away from the pack.", "Wolves threaten caravans and Traders; the Gods can rouse them further."],
-	2: ["Be first to the crater alone: Drachma and Kleos.", "Hold the crater with three units and no hero: Bronze.", "Smite whoever reaches it, or sell to the winner."],
-	3: ["Take shrines now: double Drachma and Kleos.", "The Spartan will race the shrines: set a trap.", "Every shrine paid pays the Gods a share too."],
-	4: ["Thebes is booming: strike its mines or its army now.", "Spend the extra Bronze: sow units while it lasts.", "Thebes pays more for goods while it lasts."],
-	5: ["Keep your goods; the dock is shut until it passes.", "Traders wait at the port; hold them back or guard them.", "Ships and caravans cannot sell at the port."],
+	1: ["Hunt them for the bounty before they reach the roads.", "Keep Traders and workers away from the pack.", "Wolves threaten caravans and Traders; the Gods can rouse them further.", "Hold your Traders close; Hoplites can guard the road."],
+	2: ["Be first to the crater alone: Drachma and Kleos.", "Hold the crater with three units and no hero: Bronze.", "Smite whoever reaches it, or sell to the winner.", "Three Hoplites with no hero nearby can hold the crater: Bronze."],
+	3: ["Take shrines now: double Drachma and Kleos.", "The Spartan will race the shrines: set a trap.", "Every shrine paid pays the Gods a share too.", "The hero will be busy at the shrines: a safe time to move Grain."],
+	4: ["Thebes is booming: strike its mines or its army now.", "Spend the extra Bronze: sow units while it lasts.", "Thebes pays more for goods while it lasts.", "Thebes is rich: they can afford your Arms. Keep the Workshop stocked."],
+	5: ["Keep your goods; the dock is shut until it passes.", "Traders wait at the port; hold them back or guard them.", "Ships and caravans cannot sell at the port.", "Feed the Workshop instead: Arms still sell to Thebes."],
 }
 
 var _banner: PanelContainer
@@ -80,6 +80,8 @@ func _seat_group() -> int:
 		return 0
 	if f == Net.FACTION_THEBES:
 		return 1
+	if f == Net.FACTION_ATHENS:
+		return 3
 	return 2
 
 

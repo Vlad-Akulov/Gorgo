@@ -56,6 +56,7 @@ func _ready() -> void:
 	_tracker = UiKit.label("", UiKit.FONT_SMALL, UiKit.accent_text())
 	_tracker.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_tracker.position = Vector2(-380, 52)
+	UiKit.outlined(_tracker, 6)
 	_tracker.visible = false
 	add_child(_tracker)
 

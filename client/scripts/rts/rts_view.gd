@@ -508,7 +508,7 @@ func _on_world(w) -> void:
 			tag.text = (ATHENS_NAMES if (athens or bk >= 7) else BUILD_NAMES).get(bk, BUILD_NAMES[bk]).capitalize()
 			e["tag_label"] = tag
 			tag.font_size = 48
-			tag.pixel_size = 0.018 if (athens or bk >= 7) else 0.03
+			tag.pixel_size = 0.018
 			tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 			tag.no_depth_test = true
 			tag.position = Vector3(0, 6.5, 0)
