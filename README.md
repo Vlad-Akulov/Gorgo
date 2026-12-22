@@ -4,6 +4,17 @@ An asymmetric multiplayer game set among the city-states of Greek myth.
 Each player plays a different kind of game (shooter, real-time strategy,
 tactics, economy) in one shared world.
 
+## Seats
+
+- **The Spartan:** a lone hero, first person. Raids, hunts, and decides who gets the pelts and adamantium.
+- **Thebes:** a strategy city that starts with almost nothing and answers the Spartan with doctrines.
+- **Athens:** a strategy city that grows Grain, makes Arms and sells them to Thebes, or won't.
+- **The Gods:** stall everyone with powers and deals.
+- **The Merchants:** run the shop, ships and caravans.
+
+Empty seats are played by bots, and you can also just watch. See [docs/features/athens.md](docs/features/athens.md) and
+[docs/features/doctrines.md](docs/features/doctrines.md).
+
 ## Layout
 
 - `net/`: the network layer (C++20). Transport, handshake, reliability, replication. See [docs/network.md](docs/network.md).

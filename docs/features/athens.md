@@ -1,6 +1,6 @@
 # Athens: the City League (second strategy seat)
 
-Replaces the Odysseus seat, which is removed entirely (older docs that mention it are history).
+Athens is the second city: a strategy seat that wins by trade.
 
 Athens play the same RTS view as Thebes with a different engine. Where Thebes win by sowing a horde from mines and wood,
 Athens win by producing and trading. Every number is a guess in `AthensConfig` (`game/include/gorgo/game/athens.h`).
@@ -11,7 +11,7 @@ Athens win by producing and trading. Every number is a guess in `AthensConfig` (
 ## Athens' say over Thebes
 
 Z / X / C: Arms at 22 silver, at 33, or not at all (20 s between changes). While Athens refuses, a Theban unit at the
-Exchange buys Arms for 44, which the Merchants keep, so Thebes are never cut off. Everyone's `MatchState` carries the
+Exchange buys Arms for 44 (up to the 2 a doctrine takes), which the Merchants keep, so Thebes are never cut off. Everyone's `MatchState` carries the
 policy. The Athens bot charges 33 while Thebes lead it by more than 30 Kleos; it never refuses.
 
 ## The loop
@@ -33,7 +33,7 @@ policy. The Athens bot charges 33 while Thebes lead it by more than 30 Kleos; it
   sides wins (`Faction::Athens` Kleos track, like the Merchants').
 - Athens' buildings carry the wire faction `Thebes`, so the Spartan hero, towers, Gods powers and fog treat them as part of the
   Theban side; the owner tells them apart. Both RTS seats share sight.
-- Seat order in `GameServer::reset_match`: Sparta, Thebes, Gods, Merchants, Athens (the slot Odysseus had).
+- Seat order in `GameServer::reset_match`: Sparta, Thebes, Gods, Merchants, Athens (Athens is the fifth).
 
 ## Wire and bridge
 

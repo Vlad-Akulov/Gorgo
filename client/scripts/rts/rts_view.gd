@@ -171,6 +171,8 @@ func setup(p_map_name: String = "") -> void:
 				"Athens sells Arms: select a unit, press H. For 2 Arms take a doctrine (Z X C T R); the Scouts line says which one you need.",
 			])
 		intro_banner.top_y = 190.0
+		if gods_panel != null or seat_faction == Net.FACTION_MERCHANTS:
+			intro_banner.left_width = 690.0  # the powers and the shop counter stay readable
 		add_child(intro_banner)
 	if _oa.has("help"):
 		get_tree().create_timer(1.0).timeout.connect(help_overlay.open)
@@ -1860,8 +1862,8 @@ var _sighting_mark: Node3D
 var _sighting_text: Label3D
 
 func _update_sighting(heroes: Array) -> void:
-	if athens or gods_panel != null:
-		return
+	if net == null or int(net.me_faction) != Net.FACTION_THEBES:
+		return  # the others are told where he is all the time, or are not hunting him
 	for row in heroes:
 		if (int(row[7]) & 8) != 0:  # fallen: there is nobody to look for
 			_clear_sighting()

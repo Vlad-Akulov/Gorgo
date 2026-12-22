@@ -136,4 +136,8 @@ TEST(athens_prices_arms_and_a_refused_thebes_can_still_get_them) {
     r.sim.tick();
     CHECK_EQ(r.sim.player(r.th)->arms, 1);
     CHECK(r.sim.player(r.th)->bronze < 1.0);
+    // A unit left at the counter buys one doctrine's worth and no more.
+    r.sim.give_silver_for_tests(r.th, 500);
+    for (int i = 0; i < 30; ++i) r.sim.tick();
+    CHECK_EQ(r.sim.player(r.th)->arms, r.sim.config().doctrine.arms_cost);
 }

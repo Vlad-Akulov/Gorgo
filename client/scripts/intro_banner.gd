@@ -7,6 +7,7 @@ var title := ""
 var lines: Array = []
 var duration := 20.0
 var top_y := 140.0
+var left_width := 0.0  # above 0: this narrow, against the left edge (for seats with a panel down the right)
 var _t := 0.0
 var _box: PanelContainer
 
@@ -27,8 +28,11 @@ func _ready() -> void:
 	sb.set_corner_radius_all(6)
 	sb.set_content_margin_all(12)
 	_box.add_theme_stylebox_override("panel", sb)
-	_box.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	if left_width > 0:
+		_box.position.x = 12
+	else:
+		_box.set_anchors_preset(Control.PRESET_CENTER_TOP)
+		_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_box.position.y = top_y
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_box)
@@ -56,4 +60,7 @@ func _l(text: String, size: int, color: Color) -> Label:
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if left_width > 0:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size = Vector2(left_width, 0)
 	return l
