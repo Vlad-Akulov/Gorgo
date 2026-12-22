@@ -66,7 +66,7 @@ func _ready() -> void:
 	UiKit.outlined(_cue, 8)
 	_cue.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_cue.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_cue.offset_top = 210
+	_cue.offset_top = 138
 	_cue.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_cue.visible = false
 	add_child(_cue)
