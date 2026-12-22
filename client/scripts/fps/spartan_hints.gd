@@ -159,10 +159,11 @@ func _ready() -> void:
 	add_child(_prompt)
 
 var _age := 0.0
+var intro: IntroBanner  # while the first-run card is up it says all this, and the two overlapped
 
 func _process(dt: float) -> void:
 	_age += dt
-	_objective.get_parent().visible = _age < 30.0  # the reminder fades; Esc has the full list
+	_objective.get_parent().visible = _age < 45.0 and not is_instance_valid(intro)  # the reminder fades; Esc has the full list
 	var hero: Array = Net.local_hero()
 	var w: Dictionary = Net.world
 	var me: Dictionary = w.get("me", {})

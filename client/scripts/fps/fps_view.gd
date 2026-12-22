@@ -421,11 +421,13 @@ func _build_hud() -> void:
 	add_child(DealPopup.new())  # the Gods' deals: Y accepts, N refuses
 	if not _args.has("nointro"):
 		_intro = IntroBanner.make("You are the Spartan. Win by earning Kleos.", [
-			"Run to a Theban mine (follow the gold arrow) and stand beside it for 4 s: strips it, +3 Kleos.",
+			"Find a Theban mine (their guards gather there) and stand beside it for 4 s: strips it, +3 Kleos.",
 			"Press E to plant a Standard: it earns +1 Kleos every 5 s while it stands.",
 			"Javelin (left click) Runners, Brutes and Workers (kill the Workers at their mines: that starves Thebes); bash (right click) Shieldwalls.",
+			"Hunt beasts for pelts and sell them at the Exchange (striped stalls): F4 to Athens, F5 to Thebes. The buyer can gear up its spearmen.",
 		])
 		add_child(_intro)
+		hints.intro = _intro
 	if _args.has("help"):
 		_help.open.call_deferred()
 
