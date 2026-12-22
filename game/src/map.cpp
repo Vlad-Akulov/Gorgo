@@ -174,7 +174,24 @@ std::optional<GameMap> GameMap::load_file(const std::string& path, std::string* 
     }
     std::ostringstream ss;
     ss << in.rdbuf();
-    return parse_text(ss.str(), error);
+    auto map = parse_text(ss.str(), error);
+    if (!map) return map;
+    // The solid things the client draws on this map, if it has a list of them.
+    const size_t dot = path.rfind(".json");
+    if (dot == std::string::npos) return map;
+    std::ifstream extra(path.substr(0, dot) + ".solids.json", std::ios::binary);
+    if (!extra) return map;
+    std::ostringstream es;
+    es << extra.rdbuf();
+    const auto doc = Json::parse(es.str());
+    const Json* list = doc ? doc->find("solids") : nullptr;
+    if (!list || !list->as_array()) return map;
+    for (const Json& row : *list->as_array()) {
+        const auto* c = row.as_array();
+        if (!c || c->size() != 3 || !(*c)[0].as_number() || !(*c)[1].as_number() || !(*c)[2].as_number()) continue;
+        map->add_solid({{float(*(*c)[0].as_number()), float(*(*c)[1].as_number())}, float(*(*c)[2].as_number())});
+    }
+    return map;
 }
 
 char GameMap::terrain_char(int tx, int ty) const { return in_bounds_tile(tx, ty) ? terrain_[size_t(ty) * size_t(width_) + size_t(tx)] : 0; }
@@ -213,9 +230,43 @@ Vec2 GameMap::move_and_slide(Vec2 from, Vec2 delta, float radius) const {
     const Vec2 step = delta * (1.0f / float(steps));
     Vec2 p = from;
     for (int i = 0; i < steps; ++i) {
+        const Vec2 before = p;
         if (fits(*this, {p.x + step.x, p.y}, radius)) p.x += step.x;
         if (fits(*this, {p.x, p.y + step.y}, radius)) p.y += step.y;
+        if (solid_count_) {
+            Vec2 out = push_out(p, radius);
+            // Dead on a trunk, pushing straight back would stop the walker: lean to one side so it goes round.
+            if (distance(out, before) < length(step) * 0.2f && distance(out, p) > 0.001f) {
+                const Vec2 side = normalized({-step.y, step.x}) * length(step);
+                out = push_out(out + side, radius);
+            }
+            if (fits(*this, out, radius)) p = out;
+            else p = before;
+        }
     }
+    return p;
+}
+
+void GameMap::add_solid(Solid s) {
+    const int tx = tile_of(s.pos.x), ty = tile_of(s.pos.y);
+    if (!in_bounds_tile(tx, ty) || !(s.radius > 0) || s.radius > tile_size_ * 0.75f) return;
+    if (solids_.empty()) solids_.resize(size_t(width_) * size_t(height_));
+    solids_[size_t(ty) * size_t(width_) + size_t(tx)].push_back(s);
+    ++solid_count_;
+}
+
+Vec2 GameMap::push_out(Vec2 p, float radius) const {
+    if (!solid_count_) return p;
+    const int cx = tile_of(p.x), cy = tile_of(p.y);
+    for (int ty = cy - 1; ty <= cy + 1; ++ty)
+        for (int tx = cx - 1; tx <= cx + 1; ++tx) {
+            if (!in_bounds_tile(tx, ty)) continue;
+            for (const Solid& s : solids_[size_t(ty) * size_t(width_) + size_t(tx)]) {
+                const float d = distance(p, s.pos), min = s.radius + radius;
+                if (d >= min) continue;
+                p = s.pos + (d > 0.001f ? (p - s.pos) * (1.0f / d) : Vec2{1, 0}) * min;
+            }
+        }
     return p;
 }
 
@@ -304,7 +355,7 @@ std::vector<Vec2> GameMap::find_path(Vec2 from, Vec2 to) const {
     const Vec2 goal = target_ok ? to : nearest_walkable(to);
     const int gx = tile_of(goal.x), gy = tile_of(goal.y);
     if (!walkable_tile(gx, gy)) return {};
-    if (sx == gx && sy == gy) return {goal};
+    if (sx == gx && sy == gy) return {push_out(goal, 0.6f)};
 
     const size_t n = size_t(width_) * size_t(height_);
     std::vector<float> cost(n, 1e30f);
@@ -355,6 +406,8 @@ std::vector<Vec2> GameMap::find_path(Vec2 from, Vec2 to) const {
     std::reverse(tiles.begin(), tiles.end());
     tiles.erase(tiles.begin());  // the start tile
     if (target_ok && !tiles.empty()) tiles.back() = goal;
+    if (solid_count_)  // no waypoint inside a trunk or a wall
+        for (Vec2& t : tiles) t = push_out(t, 0.6f);
 
     // String pulling: skip waypoints that can be passed over in a straight line.
     auto clear_line = [&](Vec2 a, Vec2 b) {
@@ -363,6 +416,13 @@ std::vector<Vec2> GameMap::find_path(Vec2 from, Vec2 to) const {
         for (int i = 1; i <= steps; ++i) {
             const Vec2 p = a + (b - a) * (float(i) / float(steps));
             if (!fits(*this, p, 0.5f)) return false;
+        }
+        if (solid_count_) {  // trunks are thin: look closer for them
+            const int fine = std::max(1, int(std::ceil(len / 0.5f)));
+            for (int i = 1; i < fine; ++i) {
+                const Vec2 p = a + (b - a) * (float(i) / float(fine));
+                if (!(push_out(p, 0.55f) == p)) return false;
+            }
         }
         return true;
     };

@@ -70,7 +70,7 @@ static func _forest_tiles(m: MapData, out: Array) -> void:
 			for k in n:
 				var p := Vector2(tx + _u(m.seed_value, tx, ty, k * 4 + 1), ty + _u(m.seed_value, tx, ty, k * 4 + 2)) * m.tile_m
 				var model: String = FOREST_MODELS[_hash(m.seed_value, tx, ty, k + 50) % FOREST_MODELS.size()]
-				_add(m, out, model, p, _u(m.seed_value, tx, ty, k * 4 + 3) * TAU,
+				_tree(m, out, model, p, _u(m.seed_value, tx, ty, k * 4 + 3) * TAU,
 					0.8 + 0.5 * _u(m.seed_value, tx, ty, k * 4 + 4))
 
 
@@ -107,14 +107,18 @@ static func _ground_cover(m: MapData, out: Array) -> void:
 				_add(m, out, shrub, p2, _u(m.seed_value, tx, ty, 374) * TAU, 0.9 + 0.6 * _u(m.seed_value, tx, ty, 375))
 			if _u(m.seed_value, tx, ty, 380) < 0.03:
 				var p3 := Vector2(tx + _u(m.seed_value, tx, ty, 381), ty + _u(m.seed_value, tx, ty, 382)) * m.tile_m
-				_add(m, out, LONE_TREES[_hash(m.seed_value, tx, ty, 383) % LONE_TREES.size()], p3, _u(m.seed_value, tx, ty, 384) * TAU, 0.9 + 0.4 * _u(m.seed_value, tx, ty, 385))
+				_tree(m, out, LONE_TREES[_hash(m.seed_value, tx, ty, 383) % LONE_TREES.size()], p3, _u(m.seed_value, tx, ty, 384) * TAU, 0.9 + 0.4 * _u(m.seed_value, tx, ty, 385))
 
 
 const MOUNTAIN_MODELS := ["boulder_large_a", "boulder_large_b", "formation_stratified_outcrop", "boulder_large_a", "rock_cluster"]
 
 
 ## Every blocked mountain tile is covered in big rocks, including the flat foot of a ridge (its ground is
-## level with the land beside it), so a tile that cannot be entered never looks open.
+## level with the land beside it), so a tile that cannot be entered never looks open. No rock may reach more than
+## ROCK_OVERHANG past the line where the game stops you: what you can walk up to is what you see.
+const ROCK_OVERHANG := 0.4
+const ROCK_REACH := {"boulder_large_a": 2.1, "boulder_large_b": 2.3, "formation_stratified_outcrop": 7.6, "rock_cluster": 1.5}
+
 static func _mountain_tiles(m: MapData, out: Array) -> void:
 	var s := m.tile_m / 4.0   # model radius is about 2 m, a tile is tile_m wide
 	for ty in m.height:
@@ -124,8 +128,81 @@ static func _mountain_tiles(m: MapData, out: Array) -> void:
 			for k in 3:
 				var p := Vector2(tx + 0.15 + 0.7 * _u(m.seed_value, tx, ty, k * 4 + 201), ty + 0.15 + 0.7 * _u(m.seed_value, tx, ty, k * 4 + 202)) * m.tile_m
 				var model: String = MOUNTAIN_MODELS[_hash(m.seed_value, tx, ty, k + 250) % MOUNTAIN_MODELS.size()]
-				_add(m, out, model, p, _u(m.seed_value, tx, ty, k * 4 + 203) * TAU,
-					s * (0.8 + 0.6 * _u(m.seed_value, tx, ty, k * 4 + 204)))
+				# step back from any open side, then shrink to what still fits
+				var lo := Vector2(tx, ty) * m.tile_m
+				var back := minf(2.6, m.tile_m * 0.4)
+				if _open(m, tx - 1, ty): p.x = maxf(p.x, lo.x + back)
+				if _open(m, tx + 1, ty): p.x = minf(p.x, lo.x + m.tile_m - back)
+				if _open(m, tx, ty - 1): p.y = maxf(p.y, lo.y + back)
+				if _open(m, tx, ty + 1): p.y = minf(p.y, lo.y + m.tile_m - back)
+				var scale: float = s * (0.8 + 0.6 * _u(m.seed_value, tx, ty, k * 4 + 204))
+				scale = minf(scale, (_clearance(m, p, tx, ty) + ROCK_OVERHANG) / float(ROCK_REACH[model]))
+				_add(m, out, model, p, _u(m.seed_value, tx, ty, k * 4 + 203) * TAU, scale)
+
+
+static func _open(m: MapData, tx: int, ty: int) -> bool:
+	if tx < 0 or ty < 0 or tx >= m.width or ty >= m.height:
+		return false
+	return m.terrain_type_at(Vector2i(tx, ty))["name"] != "mountain"
+
+
+## Distance from `p` (in tile tx, ty) to the nearest tile around it that is not mountain.
+static func _clearance(m: MapData, p: Vector2, tx: int, ty: int) -> float:
+	var best := 1.0e9
+	for oy in range(-2, 3):
+		for ox in range(-2, 3):
+			if not _open(m, tx + ox, ty + oy):
+				continue
+			var lo := Vector2(tx + ox, ty + oy) * m.tile_m
+			best = minf(best, p.distance_to(p.clamp(lo, lo + Vector2.ONE * m.tile_m)))
+	return best
+
+
+# ---- solid things ------------------------------------------------------------------------------------------------
+## What cannot be walked through on open ground: entity -> radius at scale 1 of the part at body height. The server
+## reads these circles from maps/<name>.solids.json (written by godot_map/export_solids.gd from this very list).
+const SOLID := {"cypress_flame": 1.0, "olive_mature": 0.35, "oak_small": 0.9, "oak_holm": 1.2, "pine_stone": 0.4,
+	"column_ruin": 0.5, "cover_low": 0.8, "athenian_house": 2.3, "watch_tower": 1.6}
+const UNIT_GAP := 1.3   # room between two solids for anything to pass
+const GATE_SPOTS := [Vector2(0.10, 0.50), Vector2(0.90, 0.50), Vector2(0.22, 0.26), Vector2(0.78, 0.26), Vector2(0.22, 0.74), Vector2(0.78, 0.74)]
+
+
+static func solids(placements: Array) -> Array:
+	var out: Array = []
+	for p in placements:
+		if SOLID.has(p["entity"]):
+			var pos: Vector3 = p["pos"]
+			out.append([snappedf(pos.x, 0.01), snappedf(pos.z, 0.01), snappedf(float(SOLID[p["entity"]]) * float(p["scale"]), 0.01)])
+	return out
+
+
+## A tree on open ground: kept off the tile's middle (paths run through it), out of the clearings, and not so near
+## another solid that a pocket forms. One that does not fit is left out.
+static func _tree(m: MapData, out: Array, entity: String, p: Vector2, yaw: float, scale: float) -> void:
+	var r := float(SOLID[entity]) * scale
+	var middle := (Vector2(Vector2i(p / m.tile_m)) + Vector2(0.5, 0.5)) * m.tile_m
+	var keep := r + 1.0
+	if p.distance_to(middle) < keep:
+		var away := (p - middle).normalized() if p.distance_to(middle) > 0.01 else Vector2.RIGHT
+		p = middle + away * keep
+	for f in m.features:
+		if p.distance_to(f["position"]) < r + 6.0:
+			return
+	for g in GATE_SPOTS:
+		if p.distance_to(g * Vector2(m.width, m.height) * m.tile_m) < r + 14.0:
+			return
+	for o in out:
+		if SOLID.has(o["entity"]):
+			var q := Vector2(o["pos"].x, o["pos"].z)
+			if p.distance_to(q) < r + float(SOLID[o["entity"]]) * float(o["scale"]) + UNIT_GAP:
+				return
+	# nothing solid pokes into ground that is blocked anyway, or out of the map
+	if p.x < 0.0 or p.y < 0.0 or p.x >= m.width * m.tile_m or p.y >= m.height * m.tile_m:
+		return
+	var here: String = m.terrain_type_at(Vector2i(p / m.tile_m))["name"]
+	if here == "mountain" or here == "water":
+		return
+	_add(m, out, entity, p, yaw, scale)
 
 
 static func _features(m: MapData, out: Array) -> void:

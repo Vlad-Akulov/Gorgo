@@ -74,6 +74,17 @@ public:
     // stopping dead. Never ends inside a blocked tile or outside the map.
     Vec2 move_and_slide(Vec2 from, Vec2 delta, float radius) const;
 
+    // Round things standing on open ground that nothing walks through (trees, columns, houses). Read from
+    // <map>.solids.json beside the map file, which the client writes from what it draws.
+    struct Solid {
+        Vec2 pos;
+        float radius = 0;
+    };
+    void add_solid(Solid s);
+    size_t solid_count() const { return solid_count_; }
+    // Pushes a circle of `radius` at `p` out of any solid it overlaps.
+    Vec2 push_out(Vec2 p, float radius) const;
+
     // The height of the ground at a point, in metres: 0 on grass, hills rise to a few metres and slope smoothly (the
     // height of each tile corner is the mean of the WALKABLE tiles that meet there, so the foot of a mountain is at the
     // level of the land beside it, and everything that stands on the ground follows it). The client builds the same surface.
@@ -120,6 +131,8 @@ private:
     float tile_size_ = 4.0f;
     std::vector<char> terrain_, regions_;
     std::array<TerrainType, 256> legend_{};
+    std::vector<std::vector<Solid>> solids_;  // bucketed by tile
+    size_t solid_count_ = 0;
     std::array<bool, 256> in_legend_{};
     std::array<RegionInfo, 256> region_info_{};
     std::vector<std::pair<std::string, std::pair<int, int>>> starts_;

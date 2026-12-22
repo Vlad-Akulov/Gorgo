@@ -54,7 +54,26 @@ std::vector<Vec2> default_maze_gates(const GameMap& map, size_t n) {
     const float w = map.world_width(), h = map.world_height();
     const Vec2 spots[6] = {{0.10f, 0.50f}, {0.90f, 0.50f}, {0.22f, 0.26f}, {0.78f, 0.26f}, {0.22f, 0.74f}, {0.78f, 0.74f}};
     std::vector<Vec2> out;
-    for (size_t i = 0; i < n && i < 6; ++i) out.push_back(map.nearest_walkable({w * spots[i].x, h * spots[i].y}));
+    // A gate stands in the open: the nearest tile with open ground on every side of it, and three tiles of it to the
+    // south, where the strategy camera looks from, so neither rock nor cliff covers the door.
+    const auto open = [&](int tx, int ty) {
+        for (int oy = -1; oy <= 3; ++oy)
+            for (int ox = -1; ox <= 1; ++ox)
+                if (!map.walkable_tile(tx + ox, ty + oy)) return false;
+        return true;
+    };
+    for (size_t i = 0; i < n && i < 6; ++i) {
+        const Vec2 want{w * spots[i].x, h * spots[i].y};
+        const int cx = map.tile_of(want.x), cy = map.tile_of(want.y);
+        Vec2 best = map.nearest_walkable(want);
+        float best_d = 1e30f;
+        for (int ty = cy - 8; ty <= cy + 8; ++ty)
+            for (int tx = cx - 8; tx <= cx + 8; ++tx) {
+                const float d = distance(map.tile_center(tx, ty), want);
+                if (d < best_d && open(tx, ty)) best_d = d, best = map.tile_center(tx, ty);
+            }
+        out.push_back(best);
+    }
     return out;
 }
 
