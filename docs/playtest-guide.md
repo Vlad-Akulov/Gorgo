@@ -48,6 +48,8 @@ Look for:
 
 ## Third: Athens
 
+When a pact is offered (panel, top left), did you want to sign it? Did missing one feel like your own fault?
+
 Right-click a loaded Trader with a few fighters selected. Did the escort arrive in time, and did it feel needed?
 
 As Thebes, try **J** with a few fighters hurt: was healing worth the silver you did not get?

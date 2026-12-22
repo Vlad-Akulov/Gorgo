@@ -22,6 +22,7 @@ add_library(gorgo_game
     src/economy.cpp
     src/tannery.cpp
     src/doctrine.cpp
+    src/pact.cpp
     src/messages.cpp
     src/bots.cpp
     src/game_server.cpp

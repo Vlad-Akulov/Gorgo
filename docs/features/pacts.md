@@ -1,0 +1,19 @@
+# Pacts between Thebes and Athens
+
+A standing contract that only works if both cities do their part. From 90 s in, one is put on offer for 45 s, and both
+must sign (**O**). Offers take turns:
+
+| Pact | Delivery, within 3 minutes | What Athens do | What Thebes do |
+|---|---|---|---|
+| Arms | Thebes fetch 3 Arms from an Athenian Workshop | Grow and haul Grain so the Arms exist | Send a unit (**H**), with silver |
+| Timber | Athenian Traders buy 6 wood at a Sawmill | Keep a Trader alive and silver for it | Keep selling (**Y**) and hold wood |
+
+- **Met:** 4 Kleos to each city.
+- **Missed:** the city that held it up pays the other 5 silver (60 in the classic economy). Arms: Thebes are to blame if
+  the Arms stood waiting in the Workshops, else Athens. Timber: Thebes are to blame if they refused or had no wood to
+  spare, else Athens.
+- The next offer comes 60 s later.
+
+The Spartan can sink a pact by killing the Trader, razing the Workshop or Sawmill, or catching the runner. The panel at
+the top left shows the offer or the count, the time left, and each city's loaded carts. Bots sign what they can meet.
+Numbers are guesses (`PactConfig`, `athens.h`); code `game/src/pact.cpp`.

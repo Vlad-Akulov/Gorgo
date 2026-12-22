@@ -96,6 +96,17 @@ void Bot::think_athens(Sim& sim, uint8_t player) {
         sim.command(player, ask);
     }
     int workers = 0, traders = 0, farms = 0, workshops = 0, agoras = 0;
+    if (const Pact& pact = sim.pact(); pact.state == PactState::Offered && !pact.athens_signed) {
+        bool able = false;
+        for (const auto& [id, b] : sim.buildings()) able |= pact.kind == PactKind::Arms && b.owner == player && b.hp > 0 && b.kind == BuildingKind::Workshop && b.build_left <= 0;
+        for (const auto& [id, u] : sim.units()) able |= pact.kind == PactKind::Timber && u.owner == player && u.hp > 0 && u.kind == UnitKind::Trader;
+        if (able) {
+            Command c;
+            c.type = Command::Type::Trade;
+            c.building = kPactAct;
+            sim.command(player, c);
+        }
+    }
     std::vector<uint32_t> hoplites;
     Vec2 base{};
     for (const auto& [id, u] : sim.units()) {
@@ -206,7 +217,8 @@ void Bot::thebes_arms(Sim& sim, uint8_t player) {
     };
     const bool refused = sim.arms_policy() == ArmsPolicy::Refuse;
     const int price = refused ? sim.config().athens.smuggled_arm_price : sim.workshop_arm_price();
-    if (!sim.has_athens() || p.arms >= (refused ? sim.config().doctrine.arms_cost : 3) || p.bronze < (sim.config().economy.scarce ? 2 : 80) + price) return release();
+    const bool owed = sim.pact().state == PactState::Running && sim.pact().kind == PactKind::Arms;  // a pact wants them fetched
+    if (!sim.has_athens() || p.arms >= (refused ? sim.config().doctrine.arms_cost : owed ? sim.config().athens.theban_arms_cap : 3) || p.bronze < (sim.config().economy.scarce ? 2 : 80) + price) return release();
     const Building* shop = nullptr;
     for (const auto& [id, b] : sim.buildings())
         if (b.kind == BuildingKind::Workshop && b.hp > 0 && b.build_left <= 0 && b.stock > 0) shop = &b;
@@ -437,6 +449,17 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
     next_decision_ = clock_ + 0.5;
     thebes_arms(sim, player);
     thebes_doctrine(sim, player);
+    // Sign a pact it can meet: silver for the Arms, or a Sawmill (and wood it is willing to sell) for the timber.
+    if (const Pact& pact = sim.pact(); pact.state == PactState::Offered && !pact.thebes_signed) {
+        bool mill = false;
+        for (const auto& [id, b] : sim.buildings()) mill |= b.owner == player && b.hp > 0 && b.kind == BuildingKind::Sawmill;
+        if (pact.kind == PactKind::Arms ? sim.player(player)->bronze >= 2 * sim.workshop_arm_price() : mill && sim.player(player)->sells_timber) {
+            Command c;
+            c.type = Command::Type::Trade;
+            c.building = kPactAct;
+            sim.command(player, c);
+        }
+    }
     // An army in the field wants feeding; otherwise the Grain is worth more sold.
     if (const bool eat = sim.population(player) >= 12; eat != sim.player(player)->wants_rations) {
         Command c;

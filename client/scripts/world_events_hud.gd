@@ -201,6 +201,15 @@ func _on_cue(ev: Dictionary) -> void:
 				_say("Grain is in: your people heal for %d s" % value, gold)
 			elif f == Net.FACTION_ATHENS:
 				_sale("rations", "Thebes are eating your Grain", 0)
+		"pact":
+			if f == Net.FACTION_THEBES or f == Net.FACTION_ATHENS:
+				var us := 2 if f == Net.FACTION_THEBES else 8
+				var cost := "%s held it up and paid %s" % ["You" if (int(ev.get("b", 0)) == 4) == (us == 2) else ("Thebes" if int(ev.get("b", 0)) == 4 else "Athens"), "the other city"]
+				match int(ev.get("b", 0)):
+					1: _say("A pact is on offer between the cities: press O to sign", gold)
+					2: _say("Both cities signed: the pact's clock is running", gold)
+					3: _say("Pact met: +4 Kleos to Thebes and to Athens", gold)
+					4, 5: _say("Pact missed. %s" % cost, red)
 		"arms_policy":
 			if f == Net.FACTION_THEBES:
 				_say(["Athens sells you Arms at the fair price again: %d silver" % value, "Athens raises the price of Arms to %d silver: your doctrines cost more" % value,

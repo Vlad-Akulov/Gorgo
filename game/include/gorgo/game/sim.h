@@ -161,6 +161,7 @@ struct Event {
         KleosGoal,        // Thebes scored for growing: a = a UnitKind, or 100 + a BuildingKind, b = the Theban player, value = halves of a Kleos
         TimberSold,       // a = sawmill id, b = the Theban player, value = Bronze Athens paid
         RationsIn,        // a = tooth field id, b = the Theban player, value = seconds the army is now fed for
+        Pact,             // a = PactKind, b = what happened (kPactOffered.. in athens.h), value = how much is owed
     };
     Type type = Type::Fire;
     uint32_t a = 0, b = 0;
@@ -220,6 +221,7 @@ struct SimConfig {
     GodConfig gods;
     MerchantConfig merchants;
     AthensConfig athens;
+    PactConfig pact;
     DoctrineConfig doctrine;
     TanneryConfig tannery;
     AdamantConfig adamant;
@@ -484,6 +486,7 @@ public:
     bool hit_beast_for_tests(uint32_t id, int damage, uint8_t attacker) { return hit_beast(id, damage, attacker); }
     void set_cargo_for_tests(uint32_t unit_id, int cargo) { if (auto it = units_.find(unit_id); it != units_.end()) it->second.cargo = cargo; }
     void set_grain_for_tests(uint32_t id, int n) { units_.at(id).cargo = n, units_.at(id).grain = true; }
+    void give_stock_for_tests(uint32_t id, int n) { buildings_.at(id).stock = n; }
     void add_building_for_tests(const Building& b) { buildings_[b.id] = b; }
     void give_wood_for_tests(uint8_t player, double n) { players_[player].wood = n; }
     void give_grain_to_workshop_for_tests(uint32_t id, int n) { buildings_.at(id).input = n; }
@@ -551,6 +554,8 @@ public:
     int athens_timber(uint8_t player) const;  // wood waiting in that player's Workshops
     bool rations_wanted() const;              // by the Thebes
     float fed_left() const;                   // seconds the Theban army stays fed
+    const Pact& pact() const { return pact_; }
+    int loaded_carts(Faction city) const;     // that city's Traders on the road with something aboard
     int workshop_arm_price() const { return arms_policy() == ArmsPolicy::Dear ? config_.athens.dear_arm_price : config_.athens.arm_price; }
     // The Argo's provisions: with `consume` false, only whether the Farms hold enough; with true, take it and pay Athens.
     bool argo_provisions(bool consume);
@@ -659,6 +664,11 @@ private:
     void follow_escort(Unit& u);
     bool bring_rations(Unit& u);
     void tick_rations(float dt);
+    void tick_pact(float dt);
+    void pact_delivery(PactKind kind, int n);
+    CommandResult pact_command(uint8_t player);
+    void pact_event(uint32_t what);
+    Pact pact_;
     CommandResult build_athenian(uint8_t player, const Command& c);
     bool athens_present() const;
     bool theban_trader_farm(Unit& u);   // a Theban Trader buys Grain at an Athenian Farm; true if it acted

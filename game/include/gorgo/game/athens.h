@@ -57,6 +57,27 @@ inline constexpr uint32_t kArmsPolicyAct = 11;  // Command::Type::Trade from Ath
 inline constexpr uint32_t kTimberAct = 21;      // Command::Type::Trade from Thebes: this = sell Athens timber, this + 1 = keep it
 inline constexpr uint32_t kRationsAct = 23;     // ... : this = sell Athenian Grain at the port, this + 1 = bring it home to eat
 
+// Pacts (docs/features/pacts.md): a delivery one city owes the other in a set time, signed by both.
+struct PactConfig {
+    float first_s = 90.0f, rest_s = 60.0f, offer_s = 45.0f, run_s = 180.0f;
+    int arms_need = 3;      // Arms Thebes fetch from a Workshop
+    int timber_need = 6;    // wood Athenian Traders buy at a Sawmill
+    int kleos = 4;          // to each city when it is met
+    int forfeit = 60;       // Bronze the city that held it up pays the other
+};
+enum class PactKind : uint8_t { Arms = 0, Timber = 1 };
+enum class PactState : uint8_t { Resting = 0, Offered = 1, Running = 2 };
+struct Pact {
+    PactState state = PactState::Resting;
+    PactKind kind = PactKind::Arms, next = PactKind::Arms;
+    bool thebes_signed = false, athens_signed = false;
+    int need = 0, done = 0;
+    float left = 90.0f;     // seconds until the state changes
+};
+inline constexpr uint32_t kPactAct = 31;  // Command::Type::Trade from either city: sign the pact on offer
+// Event::Type::Pact, field b.
+inline constexpr uint32_t kPactOffered = 1, kPactSigned = 2, kPactMet = 3, kPactThebesPaid = 4, kPactAthensPaid = 5, kPactLapsed = 6;
+
 // Thebes' counter doctrines (docs/features/doctrines.md): Thebes read the Spartan's habits (the Intel line) and spend Arms,
 // bought from Athens, on a 60 s answer to the threat. Every number is a guess.
 struct DoctrineConfig {
