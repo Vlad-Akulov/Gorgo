@@ -161,7 +161,7 @@ const MERCHANTS := {
 
 const ARGO := {
 	"title": "ARGO: the Pocket",
-	"goal": "Your crew fights in turns inside the pocket while the world outside runs in real time. Between turns you have a short window to give orders; they all run at the next turn. Hold the star for 2 turns in a row with no real-time player within 3 cells.",
+	"goal": "Your crew fights in turns inside the pocket while the world outside runs in real time. Between turns you have a short window to give orders; they all run at the next turn. Hold the star for 2 turns in a row with no intruder (the Spartan or a Theban from outside) within 3 cells.",
 	"controls": [
 		["1 / 2 / 3", "Order type: move / attack / overwatch"],
 		["Left click a unit, or Tab", "Select it"],

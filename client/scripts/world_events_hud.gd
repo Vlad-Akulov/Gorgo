@@ -104,6 +104,8 @@ func _on_event(ev: Variant) -> void:
 
 
 func _on_cue(ev: Dictionary) -> void:
+	if Net.get_meta("argo", false):
+		return  # these speak to the Spartan and the cities
 	var t := str(ev.get("type", ""))
 	var a := int(ev.get("a", 0))
 	var value := int(ev.get("value", 0))
@@ -213,6 +215,7 @@ func _refresh() -> void:
 		_title.text = "%s   %d s" % [NAMES[kind], int(o[6])]
 		_title.add_theme_color_override("font_color", col)
 		_tip.text = str((TIPS[kind] as Array)[_seat_group()])
+		_tip.visible = not Net.get_meta("argo", false)  # the advice is for seats out in the world
 		var sb := UiKit.panel_style()
 		sb.border_color = col
 		_banner.add_theme_stylebox_override("panel", sb)

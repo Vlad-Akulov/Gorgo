@@ -7,6 +7,8 @@ extends Control
 ## Keys: 1 move, 2 attack, 3 overwatch, Tab next unit, mouse hover previews, left click selects a unit.
 
 const CELL := 16.0
+const MODES := ["move", "attack", "overwatch"]
+const ENDINGS := {"won": "THE STAR IS YOURS", "wiped": "YOUR CREW IS LOST", "expired": "TIME RAN OUT: THE POCKET HAS CLOSED"}
 const VIEW := 44          # cells shown per side; the pocket is 64 wide, pan with the arrow keys
 const GRID_POS := Vector2(284, 8)
 const TEAM := Color("2fa8a0")
@@ -47,7 +49,7 @@ func _ready() -> void:
 		_intro = IntroBanner.make("You lead the Argo. Win the pocket: hold the star.", [
 			"You move in turns. Give orders while the window is open; they run at the next turn.",
 			"Keys 1, 2, 3 pick move, attack or overwatch; then click the board.",
-			"Hold the star 2 turns in a row with no real-time player within 3 cells."])
+			"Hold the star 2 turns in a row with no intruder within 3 cells."])
 		add_child(_intro)
 
 var _framed := false
@@ -119,6 +121,10 @@ func _gui_input(ev: InputEvent) -> void:
 	elif ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed:
 		var mb := ev as InputEventMouseButton
 		var c := cell_at(mb.position)
+		for i in MODES.size():  # the three order buttons are buttons, as on every other seat
+			if mb.button_index == MOUSE_BUTTON_LEFT and _mode_rect(i).has_point(mb.position):
+				mode = MODES[i]
+				return
 		if mb.button_index == MOUSE_BUTTON_RIGHT:
 			var su := selected_unit()
 			if not su.is_empty():
@@ -318,14 +324,13 @@ func _draw_objective() -> void:
 		star.append(p + Vector2(cos(a), sin(a)) * (CELL * 0.55 if i % 2 == 0 else CELL * 0.25))
 	draw_colored_polygon(star, COL_GOLD)
 
-func _draw_intruders(font: Font) -> void:
+func _draw_intruders(_font: Font) -> void:  # the Spartan and Thebans who wander in; the server does not say which
 	for e in _snap()["intruders"]:
 		var p := cell_centre(e["cell"])
 		var r := CELL * 0.48
 		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0)]), FOE)
 		if e["loud"]:
 			draw_arc(p, CELL * 0.95, 0, TAU, 24, Color(FOE, 0.7), 1.0)
-		draw_string(font, p + Vector2(6, 14), "#%d" % e["id"], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("ffb3a8"))
 
 func _draw_units(font: Font) -> void:
 	for u in _snap()["units"]:
@@ -340,9 +345,10 @@ func _draw_units(font: Font) -> void:
 		if u["armed"]:
 			draw_colored_polygon(PackedVector2Array([p + Vector2(-4, -CELL * 0.95), p + Vector2(4, -CELL * 0.95), p + Vector2(0, -CELL * 0.5)]), Color("ffa726"))
 		# AP pips above, HP bar below.
-		for i in 6:
+		var pips := _pips(u["ap"])
+		for i in pips:
 			var on: bool = i < u["ap"]
-			draw_rect(Rect2(p + Vector2(-9 + i * 3.2, -CELL * 0.95 - 5), Vector2(2.4, 2.4)), Color("9be8ff") if on else Color(1, 1, 1, 0.12))
+			draw_rect(Rect2(p + Vector2(-9 + i * 19.2 / pips, -CELL * 0.95 - 5), Vector2(14.4 / pips, 2.4)), Color("9be8ff") if on else Color(1, 1, 1, 0.12))
 		draw_rect(Rect2(p + Vector2(-6, CELL * 0.5), Vector2(12, 2)), Color(0, 0, 0, 0.6))
 		draw_rect(Rect2(p + Vector2(-6, CELL * 0.5), Vector2(12.0 * clampf(u["hp"] / 100.0, 0, 1), 2)), Color("6fd16f") if u["hp"] > 40 else Color("e0a030"))
 		draw_string(font, p + Vector2(-3, 4), str(u["id"] + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0, 0.1, 0.1))
@@ -382,8 +388,9 @@ func _draw_roster(font: Font) -> void:
 		var dead: bool = not u["alive"]
 		draw_string(font, r.position + Vector2(12, 20), "Unit %d%s" % [u["id"] + 1, "  (down)" if dead else ""], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.35 if dead else 0.95))
 		if not dead:
-			for i in 6:
-				draw_rect(Rect2(r.position + Vector2(12 + i * 14, 28), Vector2(10, 10)), Color("9be8ff") if i < u["ap"] else Color(1, 1, 1, 0.12))
+			var pips := _pips(u["ap"])
+			for i in pips:
+				draw_rect(Rect2(r.position + Vector2(12 + i * 84.0 / pips, 28), Vector2(60.0 / pips, 10)), Color("9be8ff") if i < u["ap"] else Color(1, 1, 1, 0.12))
 			draw_string(font, r.position + Vector2(104, 37), "AP %d" % u["ap"], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("9be8ff"))
 			draw_rect(Rect2(r.position + Vector2(160, 30), Vector2(90, 6)), Color(0, 0, 0, 0.5))
 			draw_rect(Rect2(r.position + Vector2(160, 30), Vector2(90.0 * clampf(u["hp"] / 100.0, 0, 1), 6)), Color("6fd16f") if u["hp"] > 40 else Color("e0a030"))
@@ -392,7 +399,7 @@ func _draw_roster(font: Font) -> void:
 		y += 56
 	# Legend for the markers.
 	y += 10
-	var items := [["wall", COL_WALL], ["cover (-25% to hit)", COL_COVER], ["overwatch zone", COL_OVERWATCH.lightened(0.2)], ["can reach this turn", Color("5f8fe0")], ["real-time player", FOE]]
+	var items := [["wall", COL_WALL], ["cover (-25% to hit)", COL_COVER], ["overwatch zone", COL_OVERWATCH.lightened(0.2)], ["can reach this turn", Color("5f8fe0")], ["intruder (real time)", FOE]]
 	for it in items:
 		draw_rect(Rect2(Vector2(14, y - 9), Vector2(10, 10)), it[1])
 		draw_string(font, Vector2(32, y), it[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1, 1, 1, 0.8))
@@ -409,23 +416,33 @@ func _draw_clock(font: Font) -> void:
 	draw_rect(Rect2(Vector2(x, 58), Vector2(w, 8)), Color(1, 1, 1, 0.1))
 	draw_rect(Rect2(Vector2(x, 58), Vector2(w * frac, 8)), Color("ffb74d") if turn else Color("9be8ff"))
 	draw_string(font, Vector2(x, 84), "%.1f s left" % (s["ticks_left"] / 20.0), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.75))
-	var note := "Orders run now. Real-time players are slowed to 60%." if turn else "Plan your orders. The world runs at full speed."
-	draw_string(font, Vector2(x, 110), note, HORIZONTAL_ALIGNMENT_LEFT, int(w), 11, Color(1, 1, 1, 0.6))
+	var note := "Orders run now. Intruders are slowed to 60%." if turn else "Plan your orders. The world runs at full speed."
+	draw_multiline_string(font, Vector2(x, 104), note, HORIZONTAL_ALIGNMENT_LEFT, w, 11, 2, Color(1, 1, 1, 0.6))
 	draw_string(font, Vector2(x, 160), "OBJECTIVE", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, COL_GOLD)
 	draw_string(font, Vector2(x, 178), "Hold the star 2 turns in a row,", HORIZONTAL_ALIGNMENT_LEFT, int(w), 11, Color(1, 1, 1, 0.65))
-	draw_string(font, Vector2(x, 192), "nobody real-time within 3 cells.", HORIZONTAL_ALIGNMENT_LEFT, int(w), 11, Color(1, 1, 1, 0.65))
+	draw_string(font, Vector2(x, 192), "no intruder within 3 cells.", HORIZONTAL_ALIGNMENT_LEFT, int(w), 11, Color(1, 1, 1, 0.65))
 	for i in 2:
 		draw_circle(Vector2(x + 8 + i * 22, 212), 7, COL_GOLD if i < s["turns_held"] else Color(1, 1, 1, 0.12))
 	if s["status"] != "open":
-		draw_string(font, Vector2(x, 260), str(s["status"]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("ff7a6a") if s["status"] != "won" else Color("6fe36f"))
+		draw_multiline_string(font, Vector2(x, 260), str(ENDINGS.get(s["status"], s["status"])), HORIZONTAL_ALIGNMENT_LEFT, w, 18, 3, Color("ff7a6a") if s["status"] != "won" else Color("6fe36f"))
 
 func _draw_help(font: Font) -> void:
-	var labels := {"move": "1 MOVE", "attack": "2 ATTACK", "overwatch": "3 OVERWATCH"}
-	var x := GRID_POS.x + VIEW * CELL + 14
-	var y := 560.0
-	for k in ["move", "attack", "overwatch"]:
+	var labels := {"move": "1  Move", "attack": "2  Attack", "overwatch": "3  Overwatch"}
+	for i in MODES.size():
+		var k: String = MODES[i]
 		var on: bool = mode == k
-		draw_rect(Rect2(Vector2(x, y), Vector2(size.x - x - 12, 28)), Color(1, 1, 1, 0.14 if on else 0.05))
-		draw_string(font, Vector2(x + 10, y + 19), labels[k], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE if on else Color(1, 1, 1, 0.55))
-		y += 34
-	draw_string(font, Vector2(x, y + 14), "Tab: next unit   right click: clear orders   Esc: help", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1, 1, 1, 0.5))
+		var r := _mode_rect(i)
+		draw_rect(r, Color(1, 1, 1, 0.14 if on else 0.05))
+		if on:
+			draw_rect(r, TEAM, false, 1.5)
+		draw_string(font, r.position + Vector2(10, 19), labels[k], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE if on else Color(1, 1, 1, 0.7))
+	var foot := _mode_rect(MODES.size())
+	draw_multiline_string(font, foot.position + Vector2(0, 14), "Tab: next unit   Right click: clear orders   Esc: help", HORIZONTAL_ALIGNMENT_LEFT, foot.size.x, 11, 2, Color(1, 1, 1, 0.5))
+
+func _mode_rect(i: int) -> Rect2:
+	var x := GRID_POS.x + VIEW * CELL + 14
+	return Rect2(Vector2(x, 560.0 + 34.0 * i), Vector2(size.x - x - 12, 28))
+
+## One pip per action point, six at least so an empty row still reads as a row.
+func _pips(ap: int) -> int:
+	return clampi(ap, 6, 12)
