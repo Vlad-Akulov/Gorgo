@@ -887,6 +887,13 @@ void Sim::war_cry(Hero& h) {
         ++stunned;
     }
     emit({Event::Type::WarCry, h.id, h.owner, h.pos, {}, stunned});
+    // The Spartan's answer to a doctrine of the field (Phalanx, Sappers, Hounds): catch enough of those holding it.
+    for (Player& p : players_) {
+        if (p.faction != Faction::Thebes || p.doctrine_left <= 0 || p.doctrine > 3) continue;
+        int caught = 0;
+        for (const auto& [id, u] : units_) caught += u.owner == p.index && u.hp > 0 && distance(u.pos, h.pos) <= config_.abilities.cry_radius;
+        if (caught >= config_.doctrine.cry_breaks_units) end_doctrine(p, true);
+    }
 }
 
 void Sim::tick_unit(Unit& u, float dt) {

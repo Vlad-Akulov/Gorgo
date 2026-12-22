@@ -38,6 +38,8 @@ Look for:
 - Was choosing a buyer a real choice? Did the city you armed feel stronger afterwards?
 - Did losing half your load on death make the walk tense, or only annoying?
 - You now heal 2 a second out of a fight. Too generous?
+- When Thebes hold up a doctrine (named top right), press **Q** among 3 of their units to break it. Worth saving the
+  cry for? As Thebes: did losing one to a cry feel fair?
 
 ## Third: Athens
 

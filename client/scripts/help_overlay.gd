@@ -19,7 +19,7 @@ const SPARTA := {
 		["Right click / Shift", "Shield bash"],
 		["E", "Plant a Standard (max 2, 20 m apart)"],
 		["F", "Go in or out of the Labyrinth at a gate"],
-		["Q / R", "War cry (roots nearby Thebans) / javelin volley"],
+		["Q / R", "War cry (roots nearby Thebans, and breaks their Phalanx, Sappers or Hounds if it catches 3) / javelin volley"],
 		["1-9 / L / T", "At the shop: buy upgrades / loot the till (from season 4) / sell goods"],
 		["F4 / F5", "At the shop: sell beast pelts to Athens / to Thebes (their Tannery arms their spearmen with them)"],
 		["F6 / F7", "At the shop: sell adamantium from the Labyrinth to Athens / to Thebes (their heaviest troops need it)"],
@@ -94,6 +94,7 @@ const THEBES := {
 		"A lone Spartan loses to a crowd, but chasing across the map loses to its speed. Corner them near a mine or a Standard.",
 		"Destroy planted Standards: each one you kill is a big Kleos swing for Thebes.",
 		"Watch the Scouts line: it names the doctrine that answers the hero, the Gods or the Merchants right now.",
+		"The hero's war cry breaks a Phalanx, Sappers or Hounds if it catches 3 of your units: do not bunch up around them.",
 		"Out of Arms? Keep one unit standing at Athens' Workshop: it buys one whenever the Workshop has stock and you have 4 silver.",
 	],
 }

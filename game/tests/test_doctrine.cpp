@@ -93,3 +93,24 @@ TEST(a_doctrine_reports_what_it_achieved_when_it_ends) {
     CHECK_EQ(results, 1);
     CHECK(value > 0 && taken + value <= 40);
 }
+
+// The Spartan's answer: a war cry among those holding a doctrine of the field breaks it.
+TEST(a_war_cry_breaks_a_field_doctrine_but_not_a_bought_one) {
+    for (int doctrine : {1, 4}) {
+        Rig r;
+        const Vec2 at = r.sim.heroes().begin()->second.pos;
+        for (int i = 0; i < 3; ++i) r.sim.spawn_unit(r.th, UnitKind::Shieldwall, at + Vec2{4.0f + float(i), 0.0f});
+        r.sim.give_arms_for_tests(r.th, 2);
+        CHECK(r.doctrine(doctrine) == CommandResult::Ok);
+        r.sim.take_events();
+        HeroInput cry;
+        cry.seq = 1;
+        cry.buttons = kBtnCry;
+        r.sim.set_hero_input(r.sp, cry);
+        r.sim.tick();
+        int broken = 0;
+        for (const Event& e : r.sim.take_events()) broken += e.type == Event::Type::Doctrine && e.value == 2;
+        CHECK_EQ(broken, doctrine == 1 ? 1 : 0);
+        CHECK_EQ(r.sim.doctrine_of(r.th), doctrine == 1 ? 0 : 4);
+    }
+}

@@ -146,7 +146,7 @@ struct Event {
         ProjLand,         // it stopped: a = projectile id, b = what (0 ground, 1 terrain, 2 unit, 3 blocked by a shield, 4 building, 5 beast), pos, value = height in cm
         Swing,            // a melee weapon swung: a = hero id, b = weapon code, pos, dir, value = reach in cm
         WorldEvent,       // a = WorldEventKind, pos, value = 1 began (b = seconds it lasts), 2 ended, 3 claimed (b = Faction that took it)
-        Doctrine,         // a = doctrine id (1..5), b = the Theban player, value = 1 taken up, 0 ran out
+        Doctrine,         // a = doctrine id (1..5), b = the Theban player, value = 1 taken up, 0 ran out, 2 broken by a war cry
         GrainDelivered,   // a = trader unit id, b = the Athenian player, value = Grain put into the Workshop
         GrainSold,        // a = farm id, b = the Athenian player, value = Bronze a caravan paid for Grain
         ArmsBought,       // a = workshop id, b = the buying player, value = Bronze paid
@@ -620,6 +620,7 @@ private:
     // ---- Thebes' doctrines (game/src/doctrine.cpp)
     void tick_doctrine(float dt);
     CommandResult doctrine_command(uint8_t player, const Command& c);
+    void end_doctrine(Player& p, bool broken);
     float intel_[3] = {0, 0, 0};   // recent: hero damage dealt to units, Standards held (instant), mine raids
     // ---- Athens (athens.h, game/src/athens.cpp)
     void tick_athens(float dt);
