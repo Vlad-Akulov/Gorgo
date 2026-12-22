@@ -558,3 +558,36 @@ TEST(match_a_spectator_sees_everything_holds_no_seat_and_keeps_the_bots_playing)
     spec.send_command(c);
     rig.run(1.0);
 }
+
+TEST(match_athens_joins_sows_and_builds_over_the_wire) {
+    Rig rig;
+    GameClient& c = rig.add(Faction::Athens, "Pericles");
+    rig.run(1.5);
+    CHECK(c.welcome().has_value());
+    CHECK(c.world().me.has_value());
+    const uint8_t me = c.welcome()->player;
+    uint32_t agora = 0;
+    Vec2 at;
+    for (const auto& b : c.world().buildings)
+        if (b.s.owner == me && b.s.kind == uint8_t(BuildingKind::ToothField)) agora = b.id, at = Vec2{from_cm(b.s.x_cm), from_cm(b.s.y_cm)};
+    CHECK(agora != 0);
+    Command sow;
+    sow.type = Command::Type::Sow;
+    sow.building = agora;
+    sow.kind = UnitKind::Worker;
+    c.send_command(sow);
+    rig.run(3.0);
+    auto results = c.take_command_results();
+    CHECK(!results.empty() && results[0] == CommandResult::Ok);
+    bool worker = false;
+    for (const auto& u : c.world().units) worker |= u.s.owner == me && u.s.kind == uint8_t(UnitKind::Worker);
+    CHECK(worker);
+    Command farm;
+    farm.type = Command::Type::Build;
+    farm.building = uint32_t(BuildingKind::Farm);
+    farm.target = rig.server->sim().map().nearest_walkable(at + Vec2{14.0f, 8.0f});
+    c.send_command(farm);
+    rig.run(1.0);
+    results = c.take_command_results();
+    CHECK(!results.empty() && results[0] == CommandResult::Ok);
+}
