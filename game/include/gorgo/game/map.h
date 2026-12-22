@@ -40,6 +40,23 @@ struct Feature {
     char region = 0;   // 0 if none
 };
 
+// Half the width (x) and depth (y) of what stands there, measured from the models the client draws. A tooth field's
+// teeth and a wheat field are walked over (zero), except Athens' tooth field, which is a market stall.
+inline Vec2 building_half(int kind, bool athens) {
+    switch (kind) {
+        case 1: return {0.4f, 0.4f};    // Standard
+        case 2: return athens ? Vec2{2.5f, 2.5f} : Vec2{};
+        case 3: return {1.3f, 1.35f};   // Tower
+        case 4: return {1.65f, 3.7f};   // Sawmill
+        case 5: return {3.0f, 3.0f};    // Barracks
+        case 6: return {3.1f, 2.7f};    // Pit
+        case 8: return {2.1f, 1.25f};   // Workshop
+        case 9: return {1.65f, 3.95f};  // Tannery
+        default: return {};             // Farm
+    }
+}
+inline constexpr Vec2 kMineHalf{2.6f, 2.2f};
+
 class GameMap {
 public:
     static constexpr int kMaxSize = 256;
@@ -82,7 +99,12 @@ public:
     };
     void add_solid(Solid s);
     size_t solid_count() const { return solid_count_; }
-    // Pushes a circle of `radius` at `p` out of any solid it overlaps.
+    // Buildings and mines: boxes that come and go during a match (footprint() below), replaced as a whole.
+    struct Block {
+        Vec2 pos, half;
+    };
+    void set_blocks(std::vector<Block> blocks) { blocks_ = std::move(blocks); }
+    // Pushes a circle of `radius` at `p` out of any solid or block it overlaps.
     Vec2 push_out(Vec2 p, float radius) const;
 
     // The height of the ground at a point, in metres: 0 on grass, hills rise to a few metres and slope smoothly (the
@@ -132,6 +154,8 @@ private:
     std::vector<char> terrain_, regions_;
     std::array<TerrainType, 256> legend_{};
     std::vector<std::vector<Solid>> solids_;  // bucketed by tile
+    std::vector<Block> blocks_;
+    bool crosses_block(Vec2 a, Vec2 b, float radius) const;
     size_t solid_count_ = 0;
     std::array<bool, 256> in_legend_{};
     std::array<RegionInfo, 256> region_info_{};

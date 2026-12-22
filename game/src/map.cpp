@@ -233,7 +233,7 @@ Vec2 GameMap::move_and_slide(Vec2 from, Vec2 delta, float radius) const {
         const Vec2 before = p;
         if (fits(*this, {p.x + step.x, p.y}, radius)) p.x += step.x;
         if (fits(*this, {p.x, p.y + step.y}, radius)) p.y += step.y;
-        if (solid_count_) {
+        if (solid_count_ || !blocks_.empty()) {
             Vec2 out = push_out(p, radius);
             // Dead on a trunk, pushing straight back would stop the walker: lean to one side so it goes round.
             if (distance(out, before) < length(step) * 0.2f && distance(out, p) > 0.001f) {
@@ -256,6 +256,14 @@ void GameMap::add_solid(Solid s) {
 }
 
 Vec2 GameMap::push_out(Vec2 p, float radius) const {
+    for (const Block& b : blocks_) {
+        const float hx = b.half.x + radius, hy = b.half.y + radius;
+        const float dx = p.x - b.pos.x, dy = p.y - b.pos.y;
+        if (std::fabs(dx) >= hx || std::fabs(dy) >= hy) continue;
+        // out through the nearest face
+        if (hx - std::fabs(dx) < hy - std::fabs(dy)) p.x = b.pos.x + (dx < 0 ? -hx : hx);
+        else p.y = b.pos.y + (dy < 0 ? -hy : hy);
+    }
     if (!solid_count_) return p;
     const int cx = tile_of(p.x), cy = tile_of(p.y);
     for (int ty = cy - 1; ty <= cy + 1; ++ty)
@@ -268,6 +276,20 @@ Vec2 GameMap::push_out(Vec2 p, float radius) const {
             }
         }
     return p;
+}
+
+bool GameMap::crosses_block(Vec2 a, Vec2 b, float radius) const {
+    for (const Block& k : blocks_) {
+        const float hx = k.half.x + radius, hy = k.half.y + radius;
+        if (std::min(a.x, b.x) > k.pos.x + hx || std::max(a.x, b.x) < k.pos.x - hx || std::min(a.y, b.y) > k.pos.y + hy || std::max(a.y, b.y) < k.pos.y - hy) continue;
+        const Vec2 d = b - a;
+        const int steps = std::max(1, int(std::ceil(length(d))));
+        for (int i = 0; i <= steps; ++i) {
+            const Vec2 p = a + d * (float(i) / float(steps));
+            if (std::fabs(p.x - k.pos.x) < hx && std::fabs(p.y - k.pos.y) < hy) return true;
+        }
+    }
+    return false;
 }
 
 namespace {
@@ -390,7 +412,8 @@ std::vector<Vec2> GameMap::find_path(Vec2 from, Vec2 to) const {
                 if (!walkable_tile(nx, ny)) continue;
                 // No cutting corners: a diagonal step needs both side tiles open.
                 if (dx != 0 && dy != 0 && (!walkable_tile(cx + dx, cy) || !walkable_tile(cx, cy + dy))) continue;
-                const float c = cost[size_t(cur.idx)] + (dx != 0 && dy != 0 ? 1.41421356f : 1.0f);
+                float c = cost[size_t(cur.idx)] + (dx != 0 && dy != 0 ? 1.41421356f : 1.0f);
+                if (!blocks_.empty() && crosses_block(tile_center(cx, cy), tile_center(nx, ny), 0.6f)) c += 4.0f;  // go round a building
                 if (c < cost[index(nx, ny)]) {
                     cost[index(nx, ny)] = c;
                     parent[index(nx, ny)] = cur.idx;
@@ -406,7 +429,7 @@ std::vector<Vec2> GameMap::find_path(Vec2 from, Vec2 to) const {
     std::reverse(tiles.begin(), tiles.end());
     tiles.erase(tiles.begin());  // the start tile
     if (target_ok && !tiles.empty()) tiles.back() = goal;
-    if (solid_count_)  // no waypoint inside a trunk or a wall
+    if (solid_count_ || !blocks_.empty())  // no waypoint inside a trunk or a wall
         for (Vec2& t : tiles) t = push_out(t, 0.6f);
 
     // String pulling: skip waypoints that can be passed over in a straight line.
@@ -417,7 +440,7 @@ std::vector<Vec2> GameMap::find_path(Vec2 from, Vec2 to) const {
             const Vec2 p = a + (b - a) * (float(i) / float(steps));
             if (!fits(*this, p, 0.5f)) return false;
         }
-        if (solid_count_) {  // trunks are thin: look closer for them
+        if (solid_count_ || !blocks_.empty()) {  // trunks are thin: look closer for them
             const int fine = std::max(1, int(std::ceil(len / 0.5f)));
             for (int i = 1; i < fine; ++i) {
                 const Vec2 p = a + (b - a) * (float(i) / float(fine));

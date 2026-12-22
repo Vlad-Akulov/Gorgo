@@ -1,3 +1,4 @@
+#include "gorgo/game/maze_host.h"
 #include <cmath>
 #include "gorgo/game/schema.h"
 #include <cmath>
@@ -673,4 +674,22 @@ TEST(map_solid_things_stop_walkers_but_never_trap_them) {
     }
     CHECK(walks > 200);
     CHECK_EQ(stuck, 0);
+}
+
+TEST(map_buildings_block_walkers_and_paths_go_round) {
+    std::string err;
+    auto m = GameMap::load_file(std::string(GORGO_MAPS_DIR) + "/proto0.json", &err);
+    if (!m) gorgo::test::fail(__FILE__, __LINE__, "cannot load proto0: " + err);
+    // No tree stands on a Labyrinth door.
+    for (const Vec2 gate : default_maze_gates(*m, 6)) CHECK(distance(m->push_out(gate, 5.0f), gate) < 0.01f);
+    const Vec2 from = m->start("thebes");
+    const Vec2 wall = from + Vec2{0, -16.0f}, to = from + Vec2{0, -32.0f};
+    m->set_blocks({{wall, {3.0f, 3.0f}}});
+    Vec2 p = from;
+    for (const Vec2 w : m->find_path(from, to))
+        for (int k = 0; k < 2000 && distance(p, w) > 1.2f; ++k) {
+            p = m->move_and_slide(p, normalized(w - p) * 0.2f, 0.6f);
+            CHECK(std::fabs(p.x - wall.x) >= 3.55f || std::fabs(p.y - wall.y) >= 3.55f);
+        }
+    CHECK(distance(p, to) < 1.5f);
 }

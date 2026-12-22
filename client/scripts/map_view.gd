@@ -462,6 +462,7 @@ func _build_model_props(map_path: String) -> bool:
 		return false
 	md.height_override = func(p: Vector2) -> float: return height_at(p.x, p.y)
 	var builder := PropsBuilder.new()
+	builder.skip = ["bronze_mine"]  # the views draw the mines where the server has them
 	var props := builder.build(md, assets)
 	if builder.stats.get("props_placed", 0) == 0:
 		props.free()

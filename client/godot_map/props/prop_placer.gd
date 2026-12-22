@@ -164,7 +164,8 @@ static func _clearance(m: MapData, p: Vector2, tx: int, ty: int) -> float:
 const SOLID := {"cypress_flame": 1.0, "olive_mature": 0.35, "oak_small": 0.9, "oak_holm": 1.2, "pine_stone": 0.4,
 	"column_ruin": 0.5, "cover_low": 0.8, "athenian_house": 2.3, "watch_tower": 1.6}
 const UNIT_GAP := 1.3   # room between two solids for anything to pass
-const GATE_SPOTS := [Vector2(0.10, 0.50), Vector2(0.90, 0.50), Vector2(0.22, 0.26), Vector2(0.78, 0.26), Vector2(0.22, 0.74), Vector2(0.78, 0.74)]
+# Where default_maze_gates (maze_host.cpp) puts the doors on proto0, in tiles; a test there keeps them clear.
+const GATE_TILES := [Vector2(6.5, 24.5), Vector2(54.5, 37.5), Vector2(15.5, 18.5), Vector2(49.5, 16.5), Vector2(15.5, 47.5), Vector2(49.5, 47.5)]
 
 
 static func solids(placements: Array) -> Array:
@@ -188,8 +189,8 @@ static func _tree(m: MapData, out: Array, entity: String, p: Vector2, yaw: float
 	for f in m.features:
 		if p.distance_to(f["position"]) < r + 6.0:
 			return
-	for g in GATE_SPOTS:
-		if p.distance_to(g * Vector2(m.width, m.height) * m.tile_m) < r + 14.0:
+	for g in GATE_TILES:
+		if p.distance_to(g * m.tile_m) < r + 14.0:
 			return
 	for o in out:
 		if SOLID.has(o["entity"]):

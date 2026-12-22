@@ -4,6 +4,7 @@ extends RefCounted
 ## Usage: add_child(PropsBuilder.new().build(map, "<repo>/assets", scatter))
 
 var stats: Dictionary = {}
+var skip: Array = []  # entities something else draws
 
 
 func build(m: MapData, assets_dir: String, scatter: MapScatter = null, water_roads: WaterRoads = null) -> Node3D:
@@ -11,6 +12,8 @@ func build(m: MapData, assets_dir: String, scatter: MapScatter = null, water_roa
 	var placements := PropPlacer.place(m, scatter, water_roads)
 	var by_entity := {}
 	for p in placements:
+		if p["entity"] in skip:
+			continue
 		if not by_entity.has(p["entity"]):
 			by_entity[p["entity"]] = []
 		by_entity[p["entity"]].append(p)

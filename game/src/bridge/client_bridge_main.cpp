@@ -136,7 +136,7 @@ int main(int argc, char** argv) {
     uint32_t last_pred_seq = ~0u;
     HeroInput last_input;
     bool have_input = false, was_connected = false, sent_welcome = false;
-    std::shared_ptr<const GameMap> surface_map;
+    std::shared_ptr<GameMap> surface_map;
     std::string maze_text;  // the Labyrinth message, built once per match
     double last_input_sent = 0, last_world = 0, last_status = -10;
     uint32_t last_tick = ~0u;
@@ -218,7 +218,7 @@ int main(int argc, char** argv) {
             std::string error;
             const std::string path = maps_dir + "/" + client.welcome()->map + ".json";
             if (auto m = GameMap::load_file(path, &error)) {
-                surface_map = std::make_shared<const GameMap>(std::move(*m));
+                surface_map = std::make_shared<GameMap>(std::move(*m));
                 client.set_map(surface_map);
                 map_loaded = true;
             } else {
@@ -252,6 +252,15 @@ int main(int argc, char** argv) {
         const auto local = client.predicted_hero();
         const uint32_t pred_seq = local ? local->seq : 0;
         if (connected && (client.world().tick != last_tick || pred_seq != last_pred_seq) && now - last_world >= 1.0 / 60.0 - 0.001) {
+            if (surface_map) {  // the hero is predicted against the same walls the server has
+                std::vector<GameMap::Block> blocks;
+                for (const auto& b : client.world().buildings) {
+                    const Vec2 half = building_half(int(b.s.kind), b.s.owner == 4);  // 4: Athens' player index
+                    if (b.s.hp > 0 && half.x > 0) blocks.push_back({{float(b.s.x_cm) / 100.0f, float(b.s.y_cm) / 100.0f}, half});
+                }
+                for (const auto& n : client.world().nodes) blocks.push_back({{float(n.s.x_cm) / 100.0f, float(n.s.y_cm) / 100.0f}, kMineHalf});
+                surface_map->set_blocks(std::move(blocks));
+            }
             send_text(bridge::world_json(client.world(), local));
             last_tick = client.world().tick;
             last_pred_seq = pred_seq;

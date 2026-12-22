@@ -9,7 +9,10 @@ What you see is what stops you.
 - **After changing a map or the placer:** `godot --headless --path client -s res://godot_map/export_solids.gd`
   (add `-- --check` to only verify).
 - **Water:** the ground drops just inside the blocked line, so the shoreline you see is where you stop.
-- **Labyrinth doors** stand on the nearest open ground with rock on no side and clear land to the south, where the
+- **Labyrinth doors** stand on the nearest open ground with no rock beside it and clear land to the south, where the
   strategy camera looks from.
 
-Not solid yet: player-built buildings, mines and other landmarks. Javelins still pass between trees as before.
+- **Buildings and mines** are boxes the size of their models (`building_half` in map.h), kept up to date by the sim and the
+  bridge. Paths go round them and an order onto one means up to its wall. Tooth fields and wheat fields are walked over.
+
+Still passable: the Exchange stalls, trade posts, shrines and other small landmarks. Javelins pass between trees as before.

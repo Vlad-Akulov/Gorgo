@@ -584,6 +584,7 @@ func _on_world(w) -> void:
 			tint = Models.ATHENS_COLOR
 		var fresh := not ents.has(id)
 		var e := _ensure(id, group, bk, look[0], tint, own)
+		e["square"] = true  # buildings stand square to the map, as the server's walls do
 		if fresh:
 			(e.model as Node3D).scale = Vector3.ONE * float(look[1])
 			Models.dress(e.model, look[0])
@@ -1215,7 +1216,7 @@ func _set_state(e: Dictionary, pos: Vector3, heading: float, hp: int, max_hp: in
 	if e.first:
 		e.first = false
 		e.node.position = pos
-		e.node.rotation.y = _yaw_for(heading)
+		e.node.rotation.y = 0.0 if e.has("square") else _yaw_for(heading)
 	var frac := clampf(float(hp) / float(max_hp), 0.0, 1.0)
 	var fill: MeshInstance3D = e.bar.get_meta("fill")
 	fill.scale.x = maxf(frac, 0.001)
