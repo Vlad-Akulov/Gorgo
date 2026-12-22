@@ -21,6 +21,7 @@ var _panel: PanelContainer
 var _title: Label
 var _body: Label
 var _tracker: Label
+var _tracker_box: PanelContainer
 var _shown_id := -1
 var _y_was := false
 var _n_was := false
@@ -53,12 +54,18 @@ func _ready() -> void:
 	no.text = "N  Refuse"
 	no.pressed.connect(_reply.bind(false))
 	row.add_child(no)
-	_tracker = UiKit.label("", UiKit.FONT_SMALL, UiKit.accent_text())
-	_tracker.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_tracker.position = Vector2(-380, 52)
-	UiKit.outlined(_tracker, 6)
-	_tracker.visible = false
-	add_child(_tracker)
+	_tracker_box = PanelContainer.new()
+	_tracker_box.add_theme_stylebox_override("panel", UiKit.panel_style(0.9))
+	_tracker_box.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_tracker_box.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_tracker_box.offset_top = 56
+	_tracker_box.offset_bottom = 56
+	_tracker_box.offset_left = -8
+	_tracker_box.offset_right = -8
+	_tracker_box.visible = false
+	add_child(_tracker_box)
+	_tracker = UiKit.label("", UiKit.FONT_BODY, Color.WHITE)
+	_tracker_box.add_child(_tracker)
 
 
 func _my_row() -> Array:
@@ -76,7 +83,7 @@ func _wrath_text() -> String:
 func _process(_dt: float) -> void:
 	var row := _my_row()
 	_panel.visible = false
-	_tracker.visible = false
+	_tracker_box.visible = false
 	if row.is_empty():
 		_shown_id = -1
 		return
@@ -95,8 +102,8 @@ func _process(_dt: float) -> void:
 		_y_was = y
 		_n_was = n
 	else:  # the vow is running
-		_tracker.visible = true
-		_tracker.text = "VOW (%s): %d / %d Kleos, %d s left" % [info.name, int(row[6]), VOW_KLEOS, int(ceil(left_pct * VOW_S))]
+		_tracker_box.visible = true
+		_tracker.text = "Your vow to the Gods (%s)\nEarn Kleos: %d / %d, %d s left" % [info.name, int(row[6]), VOW_KLEOS, int(ceil(left_pct * VOW_S))]
 
 
 func _reply(accept: bool) -> void:
