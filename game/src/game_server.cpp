@@ -649,7 +649,9 @@ void GameServer::send_snapshots() {
     for (uint16_t c = 0; c < peers_.size(); ++c) {
         const Peer& peer = peers_[c];
         if (peer.player == kNone && !peer.spectator) continue;
-        if (peer.player != kNone && (sim_->player(peer.player)->faction == Faction::Thebes || sim_->player(peer.player)->faction == Faction::Athens) && (t + c) % theban_every != 0) continue;
+        // (Not once the match is over: the tick stops counting then, and a seat off turn would never hear the result.)
+        const bool throttled = peer.player != kNone && (sim_->player(peer.player)->faction == Faction::Thebes || sim_->player(peer.player)->faction == Faction::Athens);
+        if (throttled && sim_->phase() != kPhaseOver && (t + c) % theban_every != 0) continue;
         auto snap = writer_->build_snapshot(c, uint32_t(t), [this](uint16_t client, const net::EntityInfo& e) { return interested(client, e); });
         if (!snap.empty()) server_.send(c, kChannelSnapshot, snap);
     }

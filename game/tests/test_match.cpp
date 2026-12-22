@@ -208,6 +208,20 @@ TEST(match_restarts_after_the_result_screen) {
     CHECK(c.world().match.has_value());
 }
 
+// A finished match stops the sim's tick, so the strategy seats' snapshot throttle must not apply to it: with the
+// tick frozen, a seat whose turn it was not would never hear the result. Two seats, so at least one is off turn.
+TEST(match_the_strategy_seats_are_told_the_result) {
+    GameServerConfig cfg;
+    cfg.sim.match_seconds = 3;
+    cfg.result_screen_seconds = 5;
+    Rig rig({}, cfg);
+    GameClient& th = rig.add(Faction::Thebes, "Cadmus");
+    GameClient& at = rig.add(Faction::Athens, "Theseus");
+    rig.run(5.0);
+    CHECK(th.world().match.has_value() && th.world().match->phase == kPhaseOver);
+    CHECK(at.world().match.has_value() && at.world().match->phase == kPhaseOver);
+}
+
 TEST(match_garbage_from_a_stranger_does_not_hurt_the_server) {
     Rig rig;
     GameClient& c = rig.add(Faction::Sparta, "A");

@@ -324,9 +324,6 @@ func _process(dt: float) -> void:
 	clock_label.text = "%d:%02d" % [left / 60, left % 60]
 	match int(m.get("phase", 1)):
 		0: banner.text = "Waiting for the match"
-		2:
-			var w := int(m.get("winner", 0))
-			banner.text = {0: "Draw", 2: "Thebes win", 4: "The Gods win", 5: "The Merchants win", 8: "Athens wins"}.get(w, "Sparta wins")
 		_: banner.text = ""
 
 	var counts = view.selection_counts()
