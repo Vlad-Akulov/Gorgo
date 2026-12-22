@@ -402,7 +402,7 @@ func _process(dt: float) -> void:
 		prompt += "\n" + _sale_note
 	elif Time.get_ticks_msec() - _sale_at >= 3000:
 		_sale_note = ""
-	_prompt.text = prompt
+	_prompt.text = "" if int(w.get("match", {}).get("phase", 1)) == 2 else prompt  # the result card has the middle of the screen
 	_shop_panel.text = _shop_text
 	_shop_panel.visible = _shop_text != ""
 	queue_redraw()
