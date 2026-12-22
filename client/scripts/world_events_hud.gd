@@ -96,7 +96,7 @@ func _on_event(ev: Variant) -> void:
 	if not NAMES.has(kind):
 		return
 	match value:
-		1: _announce("%s!  %s" % [NAMES[kind], WHAT[kind]], COLORS[kind], 4.5)
+		1: _announce(WHAT[kind], COLORS[kind], 4.5)  # (the panel above already names it)
 		2: _announce("%s is over" % str(NAMES[kind]).capitalize(), UiKit.MUTED, 2.0)
 		3:
 			var who := "Sparta" if int(ev.get("b", 0)) == 1 else "Thebes"
