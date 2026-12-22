@@ -30,6 +30,10 @@ var _title: Label
 var _tip: Label
 var _big: Label
 var _big_t := 0.0
+var _cue: Label        # one smaller line for what another seat (or your own traders) just did
+var _cue_t := 0.0
+
+const DOCTRINE_NAMES := ["", "Phalanx", "Sappers", "Hounds", "Hecatomb", "Smugglers"]
 
 
 func _ready() -> void:
@@ -58,6 +62,14 @@ func _ready() -> void:
 	_big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_big.visible = false
 	add_child(_big)
+	_cue = UiKit.label("", 20, Color.WHITE)
+	UiKit.outlined(_cue, 8)
+	_cue.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_cue.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_cue.offset_top = 210
+	_cue.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_cue.visible = false
+	add_child(_cue)
 	Net.event_received.connect(_on_event)
 	Net.world_updated.connect(_refresh)
 
@@ -72,7 +84,10 @@ func _seat_group() -> int:
 
 
 func _on_event(ev: Variant) -> void:
-	if not (ev is Dictionary) or str(ev.get("type", "")) != "world_event":
+	if not (ev is Dictionary):
+		return
+	_on_cue(ev)
+	if str(ev.get("type", "")) != "world_event":
 		return
 	var kind := int(ev.get("a", 0))
 	var value := int(ev.get("value", 0))
@@ -86,6 +101,68 @@ func _on_event(ev: Variant) -> void:
 			_announce("The fallen star is taken by %s" % who, COLORS[kind], 3.0)
 
 
+func _on_cue(ev: Dictionary) -> void:
+	var t := str(ev.get("type", ""))
+	var a := int(ev.get("a", 0))
+	var value := int(ev.get("value", 0))
+	var mine: bool = int(ev.get("b", -1)) == Net.me_player
+	var f := int(Net.me_faction)
+	var gold := Color(1.0, 0.85, 0.45)
+	var red := Color(1.0, 0.45, 0.35)
+	match t:
+		"doctrine":
+			if a < 1 or a >= DOCTRINE_NAMES.size():
+				return
+			if value != 1:
+				_say("The Theban %s has run out" % DOCTRINE_NAMES[a], UiKit.MUTED)
+				return
+			var text := "Thebes take up %s" % DOCTRINE_NAMES[a]
+			var against_me := false
+			match a:
+				1:
+					if f == Net.FACTION_SPARTA:
+						text += ": your blows bite a third less"
+						against_me = true
+				2:
+					if f == Net.FACTION_SPARTA:
+						text += ": your Standards fall twice as fast"
+						against_me = true
+				3:
+					if f == Net.FACTION_SPARTA:
+						text += ": their troops run faster"
+						against_me = true
+				4:
+					if f == Net.FACTION_GODS:
+						text += ": your bad harvest is undone"
+						against_me = true
+				5:
+					if f == Net.FACTION_MERCHANTS:
+						text += ": they slip past your markup and embargo"
+						against_me = true
+			_say(text, red if against_me else gold)
+		"grain_delivered":
+			if mine:
+				_say("Your Trader brought %d Grain to the Workshop" % value, gold)
+		"grain_sold":
+			if mine:
+				_say("A Theban caravan bought Grain: +%d Bronze" % value, gold)
+		"arms_bought":
+			if mine:
+				_say("Arm bought for %d Bronze" % value, gold)
+			elif f == Net.FACTION_ATHENS:
+				_say("Thebes bought an Arm: +%d Bronze" % value, gold)
+		"raided":
+			if mine:
+				_say("Your Trader was raided!" + ("  %d cargo lost" % value if value > 0 else ""), red)
+
+
+func _say(text: String, col: Color) -> void:
+	_cue.text = text
+	_cue.add_theme_color_override("font_color", col)
+	_cue.visible = true
+	_cue_t = 3.5
+
+
 func _announce(text: String, col: Color, secs: float) -> void:
 	_big.text = text
 	_big.add_theme_color_override("font_color", col)
@@ -94,6 +171,11 @@ func _announce(text: String, col: Color, secs: float) -> void:
 
 
 func _process(dt: float) -> void:
+	if _cue_t > 0.0:
+		_cue_t -= dt
+		_cue.modulate.a = clampf(_cue_t / 0.6, 0.0, 1.0)
+		if _cue_t <= 0.0:
+			_cue.visible = false
 	if _big_t > 0.0:
 		_big_t -= dt
 		_big.modulate.a = clampf(_big_t / 0.6, 0.0, 1.0)

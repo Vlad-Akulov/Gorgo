@@ -140,6 +140,14 @@ func _on_event(ev: Variant) -> void:
 				4: play("quake", at, 3.0)
 				_: play("godpower", at)
 		"bought": play("coins", null)
+		"doctrine": play("event_horn" if value == 1 else "gong", null, -3.0 if value == 1 else -10.0)
+		"arms_bought": play("coins", at)
+		"grain_delivered", "grain_sold":
+			if int(ev.get("b", -1)) == Net.me_player:
+				play("pick", null, -10.0)
+		"raided":
+			if int(ev.get("b", -1)) == Net.me_player:
+				play("alarm", null)
 		"port_sale", "goods_sold": play("coins", at)
 		"shop_looted": play("alarm", at)
 		"proj_launch": play("whoosh", at, -3.0)

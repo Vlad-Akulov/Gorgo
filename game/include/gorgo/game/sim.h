@@ -145,6 +145,11 @@ struct Event {
         ProjLand,         // it stopped: a = projectile id, b = what (0 ground, 1 terrain, 2 unit, 3 blocked by a shield, 4 building, 5 beast), pos, value = height in cm
         Swing,            // a melee weapon swung: a = hero id, b = weapon code, pos, dir, value = reach in cm
         WorldEvent,       // a = WorldEventKind, pos, value = 1 began (b = seconds it lasts), 2 ended, 3 claimed (b = Faction that took it)
+        Doctrine,         // a = doctrine id (1..5), b = the Theban player, value = 1 taken up, 0 ran out
+        GrainDelivered,   // a = trader unit id, b = the Athenian player, value = Grain put into the Workshop
+        GrainSold,        // a = farm id, b = the Athenian player, value = Bronze a caravan paid for Grain
+        ArmsBought,       // a = workshop id, b = the buying player, value = Bronze paid
+        Raided,           // a = trader unit id, b = its owner, value = cargo lost
     };
     Type type = Type::Fire;
     uint32_t a = 0, b = 0;

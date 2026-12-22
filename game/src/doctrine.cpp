@@ -27,7 +27,10 @@ void Sim::tick_doctrine(float dt) {
         if (p.doctrine_left > 0) {
             if (p.doctrine == 4) harvest_left_ = 0;  // Hecatomb: the gods are bought off
             p.doctrine_left -= dt;
-            if (p.doctrine_left <= 0) p.doctrine_left = 0, p.doctrine = 0, p.doctrine_cd = config_.doctrine.cooldown_s;
+            if (p.doctrine_left <= 0) {
+                emit({Event::Type::Doctrine, p.doctrine, p.index, {}, {}, 0});
+                p.doctrine_left = 0, p.doctrine = 0, p.doctrine_cd = config_.doctrine.cooldown_s;
+            }
         } else if (p.doctrine_cd > 0) {
             p.doctrine_cd = std::max(0.0f, p.doctrine_cd - dt);
         }
@@ -44,6 +47,7 @@ CommandResult Sim::doctrine_command(uint8_t player_index, const Command& c) {
     p.doctrine = uint8_t(c.building);
     p.doctrine_left = config_.doctrine.duration_s;
     if (p.doctrine == 4) harvest_left_ = 0;
+    emit({Event::Type::Doctrine, p.doctrine, p.index, {}, {}, 1});
     return CommandResult::Ok;
 }
 

@@ -73,6 +73,11 @@ const char* event_name(Event::Type t) {
         case Event::Type::ProjLand: return "proj_land";
         case Event::Type::Swing: return "swing";
         case Event::Type::WorldEvent: return "world_event";
+        case Event::Type::Doctrine: return "doctrine";
+        case Event::Type::GrainDelivered: return "grain_delivered";
+        case Event::Type::GrainSold: return "grain_sold";
+        case Event::Type::ArmsBought: return "arms_bought";
+        case Event::Type::Raided: return "raided";
     }
     return "unknown";
 }

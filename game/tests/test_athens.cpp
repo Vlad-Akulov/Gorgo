@@ -189,3 +189,28 @@ TEST(the_argo_draws_provisions_from_athenian_farms) {
     CHECK(farm->stock == before - 2);
     CHECK(r.sim.player(r.at)->bronze > bronze);
 }
+
+TEST(doctrines_and_raided_traders_are_announced) {
+    Rig r;
+    r.sim.give_arms_for_tests(r.th, 2);
+    Command t;
+    t.type = Command::Type::Trade;
+    t.building = 1;
+    r.sim.take_events();
+    CHECK(r.sim.command(r.th, t) == CommandResult::Ok);
+    bool began = false, ended = false;
+    auto collect = [&] {
+        for (const Event& e : r.sim.take_events())
+            if (e.type == Event::Type::Doctrine) (e.value ? began : ended) = true;
+    };
+    collect();
+    run(r.sim, 61);
+    collect();
+    CHECK(began);
+    CHECK(ended);
+    const uint32_t id = r.sim.spawn_unit_for_tests(r.at, UnitKind::Trader, r.find(r.at, BuildingKind::Farm)->pos + Vec2{12.0f, 0});
+    r.sim.damage_unit_for_tests(id, 100000, r.sp);
+    bool raided = false;
+    for (const Event& e : r.sim.take_events()) raided |= e.type == Event::Type::Raided && e.b == r.at;
+    CHECK(raided);
+}
