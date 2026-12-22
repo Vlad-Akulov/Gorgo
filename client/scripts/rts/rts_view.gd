@@ -1711,7 +1711,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 				cancel_build()
 			elif attack_armed:
 				attack_armed = false
-			else:
+			elif not escort_at(mb.position):
 				issue_at(mb.position, "move")
 	elif ev is InputEventMouseMotion and drag_active:
 		drag_to = ev.position
@@ -1816,6 +1816,24 @@ func buy(item: int) -> void:
 		net.send_command({"t": "cmd", "type": "buy", "item": item})
 
 # ---- commands -------------------------------------------------------------------------
+
+## Right-click on a city's Trader with fighters selected: they walk with it and fight whoever comes at it.
+func escort_at(screen: Vector2) -> bool:
+	return escort(_pick_at(screen))
+
+func escort(id: int) -> bool:
+	if gods_panel != null or net == null or not ents.has(id) or ents[id].group != "unit" or int(ents[id].kind) != 7:
+		return false
+	var ids := []
+	for u in selected:
+		if ents.has(u) and ents[u].own and not int(ents[u].kind) in [4, 7] and ids.size() < 64:
+			ids.append(u)
+	if ids.is_empty():
+		return false
+	net.send_command({"t": "cmd", "type": "escort", "units": ids, "id": id})
+	_voice("order")
+	hud.toast("Escorting the Trader: they follow it and fight whoever comes at it")
+	return true
 
 func issue_at(screen: Vector2, type: String) -> void:
 	var g = ground_point(screen)

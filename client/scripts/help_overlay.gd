@@ -43,6 +43,7 @@ const ATHENS := {
 	"controls": [
 		["Left click / drag", "Select units, or drag a box"],
 		["Right click", "Move (or attack what is there)"],
+		["Right click a Trader", "Selected fighters escort it, yours or the other city's"],
 		["A, then click", "Attack-move"],
 		["S", "Stop"],
 		["Delete twice", "Remove the selected units (no refund)"],
@@ -73,6 +74,7 @@ const THEBES := {
 	"controls": [
 		["Left click / drag", "Select units, or drag a box"],
 		["Right click", "Move (or attack what is there)"],
+		["Right click a Trader", "Selected fighters escort it, yours or the other city's"],
 		["Y", "Sell or keep your timber: Athens buy wood at your Sawmills, and arm you faster with it"],
 		["J", "Athenian Grain your Traders buy: sell it at the port, or feed it to the army (fed Thebans heal)"],
 		["A, then click", "Attack-move"],

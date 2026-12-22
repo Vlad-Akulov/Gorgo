@@ -161,6 +161,20 @@ void Bot::think_athens(Sim& sim, uint8_t player) {
     const Hero* hero = nullptr;
     for (const auto& [id, h] : sim.heroes())
         if (h.alive && distance(h.pos, base) < 70.0f) hero = &h;
+    // With no hero at the door, two Hoplites walk with the Trader that has something worth taking.
+    if (!hero && hoplites.size() >= 2) {
+        for (const auto& [id, u] : sim.units()) {
+            if (u.owner != player || u.kind != UnitKind::Trader || u.hp <= 0 || (u.timber <= 0 && !u.timber_run && u.cargo < a.port_load)) continue;
+            Command guard;
+            guard.type = Command::Type::Escort;
+            guard.building = id;
+            guard.units.assign(hoplites.begin(), hoplites.begin() + 2);
+            const Unit& first = sim.units().at(hoplites[0]);
+            if (first.escort != id) sim.command(player, guard);
+            hoplites.erase(hoplites.begin(), hoplites.begin() + 2);
+            break;
+        }
+    }
     if (!hoplites.empty()) {
         Command c;
         c.type = hero ? Command::Type::AttackMove : Command::Type::Move;

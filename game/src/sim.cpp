@@ -323,6 +323,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
     if (c.type == Command::Type::Trade && p.faction == Faction::Athens) return arms_policy_command(player_index, c);
     if (c.type == Command::Type::Trade) return p.faction == Faction::Thebes ? doctrine_command(player_index, c) : merchant_command(player_index, c);
     if (c.type == Command::Type::Disband) return disband_command(player_index, c);
+    if (c.type == Command::Type::Escort) return escort_command(player_index, c);
     const bool orders_only = c.type == Command::Type::Move || c.type == Command::Type::AttackMove || c.type == Command::Type::Stop;
     if (p.faction != Faction::Thebes && p.faction != Faction::Athens && !(p.faction == Faction::Merchants && orders_only)) return CommandResult::NotAllowed;  // the Merchants steer their guards, nothing else
     if (c.type == Command::Type::Build && p.faction == Faction::Athens) return build_athenian(player_index, c);
@@ -426,6 +427,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         u->resume_attack_move = false;
         u->path.clear();
         u->path_index = 0;
+        u->escort = 0;  // a new order ends the escort
         if (c.type == Command::Type::Stop) {
             u->order = Unit::Order::Idle;
         } else {
@@ -440,6 +442,45 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         ++applied;
     }
     return applied > 0 ? CommandResult::Ok : CommandResult::Invalid;
+}
+
+// Fighters walk with a city's Trader (their own or the other city's) until it dies or they get another order.
+// c.building = the Trader's unit id.
+CommandResult Sim::escort_command(uint8_t player_index, const Command& c) {
+    const Faction f = players_[player_index].faction;
+    if (f != Faction::Thebes && f != Faction::Athens) return CommandResult::NotAllowed;
+    const Unit* cart = find_unit(c.building);
+    if (!cart || cart->kind != UnitKind::Trader || cart->hp <= 0 || cart->owner >= players_.size()) return CommandResult::Invalid;
+    const Faction theirs = players_[cart->owner].faction;
+    if (theirs != Faction::Thebes && theirs != Faction::Athens) return CommandResult::Invalid;
+    int applied = 0;
+    for (uint32_t id : c.units) {
+        Unit* u = find_unit(id);
+        if (!u || u->owner != player_index || u->kind == UnitKind::Trader || u->kind == UnitKind::Worker) continue;
+        u->escort = cart->id;
+        u->order = Unit::Order::Idle;
+        u->target = 0;
+        u->path.clear();
+        ++applied;
+    }
+    return applied > 0 ? CommandResult::Ok : CommandResult::Invalid;
+}
+
+// An escort that has fallen behind its Trader heads for it, fighting what it meets on the way.
+void Sim::follow_escort(Unit& u) {
+    constexpr float kEscortSlack = 5.0f, kEscortRepath = 4.0f;
+    const Unit* cart = find_unit(u.escort);
+    if (!cart || cart->hp <= 0) {
+        u.escort = 0;
+        return;
+    }
+    if (u.order == Unit::Order::Attack) return;  // busy defending it
+    if (distance(u.pos, cart->pos) <= kEscortSlack) return;
+    if (u.order == Unit::Order::Idle || distance(u.goal, cart->pos) > kEscortRepath) {
+        u.order = Unit::Order::AttackMove;
+        u.goal = cart->pos;
+        u.path.clear(), u.path_index = 0, u.repath_in = 0, u.stall = 0, u.stall_clock = 0, u.stall_ref = u.pos;
+    }
 }
 
 // A city sends its own units home: no refund, and whatever Kleos one earned for being raised goes with it, so that
@@ -935,6 +976,7 @@ void Sim::tick_unit(Unit& u, float dt) {
     u.repath_in -= dt;
     u.moving = false;
     if (u.stun > 0) return;  // a war cry rooted it
+    if (u.escort) follow_escort(u);
     const bool beat = drum_near(u);  // inside a friendly drummer's aura
     const float beat_speed = beat ? 1.0f + 0.01f * float(config_.abilities.drum_speed_pct) : 1.0f;
     const int beat_damage = beat ? s.damage * (100 + config_.abilities.drum_damage_pct) / 100 : s.damage;

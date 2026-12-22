@@ -340,6 +340,7 @@ std::optional<Command> parse_command(const Json& j) {
     else if (ty == "attack_move") c.type = Command::Type::AttackMove;
     else if (ty == "stop") c.type = Command::Type::Stop;
     else if (ty == "disband") c.type = Command::Type::Disband;
+    else if (ty == "escort") c.type = Command::Type::Escort;
     else if (ty == "sow") c.type = Command::Type::Sow;
     else if (ty == "build") c.type = Command::Type::Build;
     else if (ty == "buy") c.type = Command::Type::Buy;
@@ -418,7 +419,11 @@ std::optional<Command> parse_command(const Json& j) {
         if (!id || *id < 1 || *id > 0xFFFFFFFFLL) return std::nullopt;
         c.units.push_back(uint32_t(*id));
     }
-    if (c.type != Command::Type::Stop && c.type != Command::Type::Disband) {
+    if (c.type == Command::Type::Escort) {  // {"type":"escort","units":[..],"id":trader}
+        auto cart = int_in(j, "id", 1, 0xFFFFFFFFLL);
+        if (!cart) return std::nullopt;
+        c.building = uint32_t(*cart);
+    } else if (c.type != Command::Type::Stop && c.type != Command::Type::Disband) {
         auto x = num_in(j, "x"), y = num_in(j, "y");
         if (!x || !y) return std::nullopt;
         c.target = {float(*x), float(*y)};

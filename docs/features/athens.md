@@ -33,6 +33,9 @@ The Theban mines moved with the village. On a map without an `athens` start Athe
 
 ## What makes it coupled
 
+- **Escorts.** Right-click a city's Trader with fighters selected (yours or the other city's): they walk with it,
+  fight whoever comes at it, and stay until it dies or they get another order. The Athens bot sends two Hoplites with a
+  loaded Trader.
 - **Rations.** Theban Traders buy Grain at Athenian Farms. Thebes press **J** to have it brought home to a tooth field
   instead of sold at the port: each Grain keeps the army fed for 12 s (up to 2 minutes), and fed Thebans heal 2 health a
   second, even in a fight. The Theban bot eats once it has 12 people.
