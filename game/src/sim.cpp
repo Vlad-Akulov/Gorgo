@@ -893,6 +893,11 @@ void Sim::damage_building(Building& b, int amount, uint8_t attacker_player) {
         add_kleos(Faction::Thebes, kKleosStandardKill);
         emit({Event::Type::StandardLost, b.id, b.owner, b.pos, {}, 0});
     } else {
+        if ((b.kind == BuildingKind::Farm || b.kind == BuildingKind::Workshop) && attacker_player < players_.size() && players_[attacker_player].faction == Faction::Sparta) {
+            // The hero plunders what was stored: Grain and Arms become goods, to sell at the Exchange or back to a Theban Trader.
+            Player& sp = players_[attacker_player];
+            sp.goods = std::min(config_.trade.goods_cap, sp.goods + b.stock + b.input / 2);
+        }
         add_kleos(Faction::Sparta, kKleosToothFieldKill);
         emit({Event::Type::Kill, b.id, attacker_player, b.pos, {}, 100 + int(b.kind)});
     }

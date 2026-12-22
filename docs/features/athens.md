@@ -36,3 +36,9 @@ Athens win by producing and trading. Every number is a guess in `AthensConfig` (
 - Bot: `Bot::think_athens`; Theban bots send a Runner to a stocked Workshop (`Bot::thebes_arms`).
 
 Tests: `game/tests/test_athens.cpp`.
+
+## Ties to the other seats
+
+- **Sparta:** razing a Farm or Workshop turns its stored Grain and Arms into the hero's goods.
+- **Gods:** Athenian units count as followers for Devotion, as Theban ones do; a bad harvest slows the Farms.
+- **Merchants:** they take 15% of any city's sale at the port, and their caravans buy Athenian Grain.

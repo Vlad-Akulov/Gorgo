@@ -135,3 +135,15 @@ TEST(bots_run_an_athenian_economy_and_thebes_buy_its_arms) {
     CHECK(hoplites > 0);
     CHECK(arms_peak > 0 || sim.kleos(Faction::Athens) > 0);
 }
+
+TEST(razing_a_stocked_workshop_gives_the_hero_its_goods) {
+    Rig r;
+    const Building* agora = r.find(r.at, BuildingKind::ToothField);
+    for (int i = 0; i < 3; ++i) r.sow(r.at, *agora, UnitKind::Worker);
+    r.sow(r.at, *agora, UnitKind::Trader);
+    run(r.sim, 300);
+    const Building* w = r.find(r.at, BuildingKind::Workshop);
+    CHECK(w->stock > 0);
+    r.sim.damage_building_for_tests(w->id, 100000, r.sp);
+    CHECK(r.sim.player(r.sp)->goods > 0);
+}

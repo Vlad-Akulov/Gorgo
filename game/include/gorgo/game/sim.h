@@ -479,6 +479,7 @@ public:
     void set_cargo_for_tests(uint32_t unit_id, int cargo) { if (auto it = units_.find(unit_id); it != units_.end()) it->second.cargo = cargo; }
     void give_arms_for_tests(uint8_t player, int n) { if (player < players_.size()) players_[player].arms = n; }
     void damage_unit_for_tests(uint32_t id, int amount, uint8_t attacker) { if (Unit* u = find_unit(id)) damage_unit(*u, amount, attacker); }
+    void damage_building_for_tests(uint32_t id, int amount, uint8_t attacker) { if (auto it = buildings_.find(id); it != buildings_.end()) damage_building(it->second, amount, attacker); }
     uint32_t spawn_unit_for_tests(uint8_t owner, UnitKind kind, Vec2 pos);
     // Live plus queued units of a Theban player, and the cap Sow enforces.
     size_t population(uint8_t player) const;
@@ -632,6 +633,7 @@ private:
     CommandResult build_athenian(uint8_t player, const Command& c);
     bool athens_present() const;
     bool theban_trader_farm(Unit& u);   // a Theban Trader buys Grain at an Athenian Farm; true if it acted
+    int harbour_fee(int pay);                // what is left of a port sale after the Merchants' fee
     void athens_sale(int grain, int arms);   // trade that counts toward the Athenian Deed
     double athens_grain_progress_ = 0, athens_arms_progress_ = 0;
 
