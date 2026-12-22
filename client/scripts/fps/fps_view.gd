@@ -526,9 +526,8 @@ func _on_world() -> void:
 	for u in w.get("units", []):
 		var id := int(u[0])
 		var kind := int(u[5])
-		var names := ["theban_runner", "theban_shieldwall", "theban_brute", "theban_sower", "theban_bone_slinger", "theban_war_drum_carrier", "theban_sower"]
+		var ent := Models.unit_entity(kind, int(u[8]))
 		var e := _ensure(id, "unit%d" % kind, func() -> Node3D:
-			var ent: String = names[clampi(kind - 1, 0, 6)]
 			return UnitMotion.make_anim(ent, FpsModels.make(ent, func() -> Node3D: return FpsModels.unit_placeholder(kind))))
 		e["anim"] = e["node"]
 		e["max_hp"] = [40, 200, 400, 40, 30, 80, 60][clampi(kind - 1, 0, 6)]
@@ -539,12 +538,15 @@ func _on_world() -> void:
 	for b in w.get("buildings", []):
 		var id := int(b[0])
 		var kind := int(b[4])
+		var look := Models.building_model(kind, int(b[8]))
 		var e := _ensure(id, "bld%d" % kind, func() -> Node3D:
-			if kind == 1:
-				return FpsModels.make("lambda_standard", FpsModels.standard_placeholder)
-			if kind == 3:
-				return FpsModels.make("theban_tower", FpsModels.tower_placeholder)
-			return FpsModels.make("tooth_field", FpsModels.tooth_field_placeholder))
+			var fallback: Callable = FpsModels.standard_placeholder if kind == 1 else (FpsModels.tower_placeholder if kind == 3 else FpsModels.tooth_field_placeholder)
+			var node: Node3D = Models.built(look[0])
+			if node == null:
+				node = FpsModels.make(look[0], fallback)
+			node.scale = Vector3.ONE * float(look[1])
+			Models.dress(node, look[0])
+			return node)
 		e["max_hp"] = 400 if kind == 1 else (600 if kind == 3 else 500)
 		_set_target(e, Vector3(float(b[1]), _gy(float(b[1]), float(b[2])), float(b[2])), 0.0, int(b[3]), false)
 		seen[id] = true
