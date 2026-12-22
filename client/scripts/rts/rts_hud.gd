@@ -343,11 +343,11 @@ func _process(dt: float) -> void:
 	field_label.visible = not field.is_empty()
 	field_bar.visible = not field.is_empty()
 	if not field.is_empty():
-		var fname: String = "Workshop" if int(field.get("bk", 2)) == 8 else ("Agora" if view.athens else "Tooth field")
+		var fname: String = view.building_name(int(field.get("bk", 2)))
 		field_label.text = "%s   queued %d / 4   hp %d" % [fname, int(field.queued), int(field.hp)]
 		field_bar.value = field.progress
 	if not field.is_empty() and field.get("building", false):
-		field_label.text = "%s being raised" % ("Building" if view.athens else "Tooth field")
+		field_label.text = "%s being raised" % view.building_name(int(field.get("bk", 2)))
 	_age += dt
 	goal_label.visible = view.gods_panel == null and not is_instance_valid(view.intro_banner) and view.selected_builder() == null and _age < 12.0 and int(m.get("phase", 1)) != 2
 	var queued: int = int(field.get("queued", 0)) if not field.is_empty() else 0
@@ -356,7 +356,8 @@ func _process(dt: float) -> void:
 		var why := ""
 		var field_k: Dictionary = view.field_for(s.kind) if view.is_tiered() else field
 		if view.is_tiered() and field_k.is_empty():
-			why = "%s is raised at the %s: build one (%s)." % [s.name, "Workshop" if s.kind == 9 else ("Barracks" if s.kind in [2, 5] else ("Pit" if s.kind in [3, 6] else ("Agora" if view.athens else "tooth field"))), "N" if s.kind in [2, 5, 9] else ("M" if s.kind in [3, 6] else "B")]
+			var home: int = view.raised_at(s.kind)
+			why = "%s is raised at the %s: build one (%s)." % [s.name, view.building_name(home), {2: "B", 5: "N", 6: "M", 8: "N"}[home]]
 			why += " Click a Worker to build."
 		elif view.is_tiered() and int(field_k.queued) >= 4:
 			why = "That building's queue is full (4)."
@@ -364,11 +365,11 @@ func _process(dt: float) -> void:
 			why = "A Hoplite needs an Arm: haul Grain from a Farm to the Workshop and wait."
 		elif field.is_empty() and not view.is_tiered():
 			why = "You have no tooth field. Press B to build one."
-		elif field.get("building", false):
+		elif not view.is_tiered() and field.get("building", false):
 			why = "This tooth field is still being raised."
 		elif capped and not (view.unit_price(s.kind).size() > 2 and pop < pop_cap + 6):  # (adamantium troops get 6 places of their own)
 			why = "Population cap reached (%d/%d)." % [pop, pop_cap]
-		elif queued >= 4:
+		elif not view.is_tiered() and queued >= 4:
 			why = "This tooth field's queue is full (4)."
 		elif _locked(s.kind, me, season_n):
 			why = "%s: %s" % [s.name, _locked_why(s.kind)]
@@ -385,7 +386,7 @@ func _process(dt: float) -> void:
 	if field.is_empty():
 		sow_hint.text = "No %s: click a Worker to build one, or press B (%s)." % ["agora" if view.athens else "tooth field", view.price_text(view.build_price(2))]
 	elif field.get("building", false):
-		sow_hint.text = "Field being raised..."
+		sow_hint.text = "%s being raised..." % view.building_name(int(field.get("bk", 2)))
 	elif capped:
 		sow_hint.text = "Population cap (%d/%d)." % [pop, pop_cap]
 		if view.is_scarce():  # a full city piles up silver: say what it is still good for
@@ -405,7 +406,7 @@ func _process(dt: float) -> void:
 	var tiered: bool = view.is_tiered()
 	build_button.disabled = view.build_blocked(2) != ""
 	build_button.text = "%s\n%s" % ["B Agora" if view.athens else "B Field", view.price_text(view.build_price(2))]
-	build_button.tooltip_text = view.build_blocked(2) if build_button.disabled else "Raise another tooth field (Runners, Workers, Traders). Click a green spot near your units."
+	build_button.tooltip_text = view.build_blocked(2) if build_button.disabled else "Raise another %s. Click a green spot near your units." % ("Agora (Workers, Traders, Slingers)" if view.athens else "tooth field (Runners, Workers, Traders)")
 	const HOUSE_NAMES := {4: "V Sawmill", 5: "N Barracks", 6: "M Pit", 7: "V Farm", 8: "N Workshop"}
 	for bk in house_buttons:
 		var hb: Button = house_buttons[bk]
