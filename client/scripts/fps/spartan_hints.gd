@@ -86,7 +86,7 @@ func _pelt_offer(me: Dictionary, key: String, city: String, i: int) -> String:
 	var gains: Array[String] = []
 	for g in range(have + 1, have + n + 1):
 		gains.append("tougher" if g % 2 == 1 else "faster")
-	return "%s  %s buys %d: spearmen get %s  (gear now %d/%d)" % [key, city, n, ", then ".join(gains), int(gear[i]), MAX_GEAR]
+	return "%s  %s takes up to %d: spearmen get %s  (gear now %d/%d)" % [key, city, n, ", then ".join(gains), int(gear[i]), MAX_GEAR]
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
