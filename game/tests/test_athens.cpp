@@ -305,3 +305,55 @@ TEST(fighters_escort_either_citys_trader_until_told_otherwise) {
     go.building = guard;  // not a Trader
     CHECK(r.sim.command(r.th, go) == CommandResult::Invalid);
 }
+
+TEST(a_pact_needs_both_signatures_and_whoever_holds_it_up_pays) {
+    Rig r;
+    const PactConfig& c = r.sim.config().pact;
+    run(r.sim, c.first_s + 1);
+    CHECK(r.sim.pact().state == PactState::Offered);
+    Command sign;
+    sign.type = Command::Type::Trade;
+    sign.building = kPactAct;
+    CHECK(r.sim.command(r.th, sign) == CommandResult::Ok);
+    CHECK(r.sim.pact().state == PactState::Offered);
+    CHECK(r.sim.command(r.at, sign) == CommandResult::Ok);
+    CHECK(r.sim.pact().state == PactState::Running && r.sim.pact().kind == PactKind::Arms);
+    // Nothing forged in time: Athens pay.
+    r.sim.give_silver_for_tests(r.th, 0);
+    r.sim.give_silver_for_tests(r.at, 500);
+    run(r.sim, c.run_s + 1);
+    CHECK(r.sim.pact().state == PactState::Resting);
+    CHECK(r.sim.player(r.th)->bronze >= double(c.forfeit));
+    // The next one is for timber, and Thebes keeping their wood makes it their fault.
+    run(r.sim, c.rest_s);
+    CHECK(r.sim.pact().state == PactState::Offered && r.sim.pact().kind == PactKind::Timber);
+    Command keep = sign;
+    keep.building = kTimberAct + 1;
+    CHECK(r.sim.command(r.th, keep) == CommandResult::Ok);
+    CHECK(r.sim.command(r.th, sign) == CommandResult::Ok);
+    CHECK(r.sim.command(r.at, sign) == CommandResult::Ok);
+    r.sim.give_silver_for_tests(r.th, 500);
+    const double athens = r.sim.player(r.at)->bronze;
+    run(r.sim, c.run_s + 1);
+    CHECK(r.sim.player(r.at)->bronze >= athens + double(c.forfeit) - 1.0);
+}
+
+TEST(a_met_pact_pays_kleos_to_both_cities) {
+    Rig r;
+    run(r.sim, r.sim.config().pact.first_s + 1);
+    Command sign;
+    sign.type = Command::Type::Trade;
+    sign.building = kPactAct;
+    CHECK(r.sim.command(r.th, sign) == CommandResult::Ok);
+    CHECK(r.sim.command(r.at, sign) == CommandResult::Ok);
+    Vec2 shop{};
+    for (const auto& [id, b] : r.sim.buildings())
+        if (b.owner == r.at && b.kind == BuildingKind::Workshop) shop = b.pos, r.sim.give_stock_for_tests(id, 3);
+    r.sim.give_silver_for_tests(r.th, 500);
+    const int thebes = r.sim.kleos(Faction::Thebes), athens = r.sim.kleos(Faction::Athens);
+    r.sim.spawn_unit(r.th, UnitKind::Runner, shop + Vec2{3.0f, 0.0f});
+    run(r.sim, 1);
+    CHECK(r.sim.pact().state == PactState::Resting);
+    CHECK(r.sim.kleos(Faction::Thebes) >= thebes + r.sim.config().pact.kleos);
+    CHECK(r.sim.kleos(Faction::Athens) >= athens + r.sim.config().pact.kleos);
+}

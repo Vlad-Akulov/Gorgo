@@ -1754,6 +1754,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_U: safe_passage()
 			KEY_Y: timber_policy()
 			KEY_J: rations_policy()
+			KEY_O: sign_pact()
 
 # ---- shop -------------------------------------------------------------------------------
 
@@ -1785,6 +1786,11 @@ func timber_policy() -> void:
 func rations_policy() -> void:
 	if net != null and not athens and is_scarce():
 		net.send_command({"t": "cmd", "type": "trade", "act": 23 if int(match_state().get("rations", 0)) == 1 else 24})
+
+## Sign the pact on offer between the two cities.
+func sign_pact() -> void:
+	if net != null and is_scarce() and gods_panel == null:
+		net.send_command({"t": "cmd", "type": "trade", "act": 31})
 
 func send_to_shop() -> void:
 	if net == null or shop_pos().x < -1e8:

@@ -8,6 +8,7 @@ namespace gorgo::game {
 
 namespace {
 constexpr int kBuildingHp = 500;
+constexpr int kTimberStack = 12;       // wood a Workshop can stack
 constexpr float kBuildTime = 10.0f;
 constexpr float kBuildReach = 30.0f;   // a new building goes up within this of something already theirs
 constexpr float kClearance = 5.0f;     // not on top of another building
@@ -23,6 +24,13 @@ bool Sim::timber_refused() const {
     for (const Player& p : players_)
         if (p.faction == Faction::Thebes && !p.sells_timber) return true;
     return false;
+}
+
+int Sim::loaded_carts(Faction city) const {
+    int n = 0;
+    for (const auto& [id, u] : units_)
+        n += u.kind == UnitKind::Trader && u.hp > 0 && (u.cargo > 0 || u.timber > 0) && u.owner < players_.size() && players_[u.owner].faction == city;
+    return n;
 }
 
 bool Sim::rations_wanted() const {
@@ -170,6 +178,7 @@ ArmsPolicy Sim::arms_policy() const {
 // Kept clear of the doctrine numbers, so that neither city can give the other's order.
 CommandResult Sim::arms_policy_command(uint8_t player_index, const Command& c) {
     Player& p = players_[player_index];
+    if (c.building == kPactAct) return pact_command(player_index);
     if (c.building < kArmsPolicyAct || c.building > kArmsPolicyAct + 2) return CommandResult::Invalid;
     const ArmsPolicy want = ArmsPolicy(c.building - kArmsPolicyAct);
     if (want == p.arms_policy) return CommandResult::Ok;
@@ -230,6 +239,7 @@ void Sim::tick_athens(float dt) {
             ++buyer.arms;
             players_[w.owner].bronze += price;
             athens_sale(0, 1);
+            pact_delivery(PactKind::Arms, 1);
             emit({Event::Type::ArmsBought, w.id, buyer.index, w.pos, {}, price});
             break;
         }
@@ -245,9 +255,10 @@ bool Sim::fetch_timber(Unit& u) {
         u.timber_run = false;
         return false;
     };
+    const bool owed = pact_.state == PactState::Running && pact_.kind == PactKind::Timber;
     bool wanted = false;
     for (const auto& [id, b] : buildings_)
-        wanted |= b.kind == BuildingKind::Workshop && b.owner == u.owner && b.hp > 0 && b.build_left <= 0 && b.timber <= 0 && (b.input >= a.grain_per_arm || b.stock > 0);
+        wanted |= b.kind == BuildingKind::Workshop && b.owner == u.owner && b.hp > 0 && b.build_left <= 0 && (owed ? b.timber < kTimberStack : b.timber <= 0 && (b.input >= a.grain_per_arm || b.stock > 0));
     if (!wanted || owner.bronze < a.timber_price) return stop();
     for (const auto& [id, o] : units_)
         if (id != u.id && o.owner == u.owner && o.hp > 0 && (o.timber_run || o.timber > 0)) return stop();
@@ -274,6 +285,7 @@ bool Sim::fetch_timber(Unit& u) {
     seller.bronze += double(n * a.timber_price);
     owner.bronze -= double(n * a.timber_price);
     u.timber = n;
+    pact_delivery(PactKind::Timber, n);
     emit({Event::Type::TimberSold, mill->id, mill->owner, mill->pos, {}, n * a.timber_price});
     return true;
 }
@@ -287,12 +299,12 @@ void Sim::tick_athenian_trader(Unit& u) {
     if (u.timber > 0) {
         Building* wk = nullptr;
         for (auto& [id, b] : buildings_)
-            if (b.kind == BuildingKind::Workshop && b.owner == u.owner && b.hp > 0 && b.build_left <= 0 && b.timber < a.timber_load &&
+            if (b.kind == BuildingKind::Workshop && b.owner == u.owner && b.hp > 0 && b.build_left <= 0 && b.timber < kTimberStack &&
                 (!wk || distance(u.pos, b.pos) < distance(u.pos, wk->pos)))
                 wk = &b;
         if (!wk) return;
         if (distance(u.pos, wk->pos) > a.reach) return go(wk->pos);
-        const int n = std::min(u.timber, a.timber_load - wk->timber);
+        const int n = std::min(u.timber, kTimberStack - wk->timber);
         wk->timber += n;
         u.timber -= n;
         return;

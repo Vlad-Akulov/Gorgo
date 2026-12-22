@@ -50,6 +50,8 @@ var sow_hint: Label     # says what the panel is for, and why a button is greyed
 var shop_row: Control   # the shop buttons, shown only while a unit stands at the shop
 var goal_label: Label   # the objective, shown for the first minute
 var scoring_label: Label  # Thebes: what earns Kleos besides hunting, and how much it has
+var trade_label: Label    # both cities: the pact between them and what is on the road
+var pact_button: Button
 var _age := 0.0
 var alarm_label: Label
 var _alarm_time := 0.0
@@ -128,6 +130,15 @@ func _ready() -> void:
 	scoring_label.position = Vector2(10, 50)
 	scoring_label.visible = false
 	add_child(scoring_label)
+	trade_label = _label("", 13, Color(1.0, 0.93, 0.7))
+	trade_label.add_theme_stylebox_override("normal", UiKit.panel_style(0.8))
+	trade_label.visible = false
+	add_child(trade_label)
+	pact_button = Button.new()
+	pact_button.text = "O Sign the pact"
+	pact_button.visible = false
+	pact_button.pressed.connect(func(): view.sign_pact())
+	add_child(pact_button)
 
 	# Minimap, bottom left
 	var mm_frame := PanelContainer.new()
@@ -430,6 +441,7 @@ func _refresh() -> void:
 		field_label.text = "%s being raised" % view.building_name(int(field.get("bk", 2)))
 	goal_label.visible = view.gods_panel == null and not is_instance_valid(view.intro_banner) and view.selected_builder() == null and _age < 12.0 and int(m.get("phase", 1)) != 2
 	_update_scoring(m, me)
+	_update_trade(m, me)
 	var queued: int = int(field.get("queued", 0)) if not field.is_empty() else 0
 	var season_n := int((view._world.get("shop", {}) as Dictionary).get("season", 3)) if view._world.get("shop", null) is Dictionary else 3
 	for s in (SOW_ATHENS if view.athens else SOW):
@@ -564,6 +576,39 @@ func _locked(kind: int, me: Dictionary, season: int) -> bool:
 func _locked_why(kind: int) -> String:
 	return "arrives when the build-up ends (season 3)." if kind >= 5 else "buy its drill at the Corinthian Exchange (G sends a unit there)."
 
+
+## The pact between the two cities, and the carts on the road (docs/features/pacts.md).
+func _update_trade(m: Dictionary, me: Dictionary) -> void:
+	trade_label.visible = view.is_scarce() and view.gods_panel == null and not goal_label.visible and not me.is_empty() and int(m.get("phase", 1)) != 2
+	pact_button.visible = false
+	if not trade_label.visible:
+		return
+	var bits := int(m.get("pact", 0))
+	var state := bits & 3
+	var timber := (bits & 4) != 0
+	var left := int(m.get("pact_left", 0))
+	var signed: bool = (bits & (16 if view.athens else 8)) != 0
+	var need := 6 if timber else 3
+	var lines: PackedStringArray = []
+	if state == 0:
+		lines.append("Next pact between the cities in %d s" % left)
+	elif state == 1:
+		lines.append("PACT on offer for %d s: %s" % [left, "Athens buy 6 Theban timber" if timber else "Thebes fetch 3 Athenian Arms"])
+		lines.append("+4 Kleos each if met; whoever stalls pays.")
+		lines.append("You have signed: waiting for %s." % ("Thebes" if view.athens else "Athens") if signed else "Press O to sign.")
+	else:
+		lines.append("PACT: %d of %d %s, %d s left" % [int(m.get("pact_done", 0)), need, "timber bought" if timber else "Arms fetched", left])
+		if timber:
+			lines.append("Traders fetch it at a Sawmill." if view.athens else "Keep selling (Y) and have wood to spare.")
+		else:
+			lines.append("Forge them: Grain to the Workshop." if view.athens else "Send a unit to the Workshop (H).")
+	var carts := int(m.get("carts", 0))
+	lines.append("Loaded carts out: Thebes %d, Athens %d" % [carts & 15, carts >> 4])
+	trade_label.text = "\n".join(lines)
+	trade_label.position = Vector2(10, scoring_label.position.y + scoring_label.size.y + 4 if scoring_label.visible else 50.0)
+	trade_label.reset_size()
+	pact_button.visible = state == 1 and not signed
+	pact_button.position = Vector2(trade_label.position.x + trade_label.size.x + 6, trade_label.position.y)
 
 ## Thebes' standing Kleos (game/include/gorgo/game/trade.h, ThebanGoalsConfig).
 func _update_scoring(m: Dictionary, me: Dictionary) -> void:

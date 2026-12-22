@@ -140,6 +140,7 @@ HeroStep hero_step(const GameMap& map, HeroBody& b, const HeroInput& in, float d
 const UnitStats& stats_of(UnitKind kind) { return kStats[size_t(kind)]; }
 
 Sim::Sim(std::shared_ptr<const GameMap> map, const SimConfig& config) : map_(std::move(map)), config_(config) {
+    pact_.left = config_.pact.first_s;
     if (config_.economy.scarce) apply_scarce(config_);
     seconds_left_ = config_.match_seconds;
     match_entity_ = new_id();
@@ -525,6 +526,7 @@ void Sim::tick() {
     tick_merchants(dt);
     tick_athens(dt);
     tick_rations(dt);
+    tick_pact(dt);
     tick_doctrine(dt);
     tick_tannery(dt);
     tick_economy(dt);
