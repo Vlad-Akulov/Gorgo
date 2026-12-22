@@ -16,7 +16,9 @@ CommandResult Sim::sell_pelts(uint8_t player_index, Faction to) {
         if (q.faction == to) city = &q;
     if (!city) return CommandResult::Invalid;
     const TanneryConfig& t = config_.tannery;
-    const int n = std::min(p.pelts, int(city->bronze) / std::max(1, t.pelt_price));
+    const int room = t.max_gear - city->gear - city->pelts;  // nobody pays for skins their spearmen can never wear
+    if (room <= 0) return CommandResult::Invalid;
+    const int n = std::min({p.pelts, room, int(city->bronze) / std::max(1, t.pelt_price)});
     if (n <= 0) return CommandResult::CannotAfford;  // that city cannot pay for even one
     city->bronze -= double(n) * t.pelt_price;
     city->pelts += n;
@@ -48,19 +50,21 @@ CommandResult Sim::sell_adamant(uint8_t player_index, Faction to) {
     return CommandResult::Ok;
 }
 
-// Bots have no way through the Labyrinth, so a bot Spartan brings a bar up by holding a mouth of it for a while.
-void Sim::tick_delve(float dt) {
+// Bots cannot walk the Labyrinth or plan a hunt, so a bot Spartan's goods arrive on a timer: the cities still have to
+// buy them from it at the Exchange.
+void Sim::tick_bot_supply(float dt) {
     const AdamantConfig& a = config_.adamant;
+    if (!config_.economy.scarce) return;
     for (Player& p : players_) {
         if (p.faction != Faction::Sparta || !p.bot) continue;
-        p.delve_cd = std::max(0.0f, p.delve_cd - dt);
-        const Hero* h = hero_of(p.index);
-        bool at_mouth = false;
-        for (const MazePortal& m : portals_) at_mouth |= h && h->alive && distance(h->pos, m.surface) <= 4.0f;
-        p.delve = at_mouth && p.delve_cd <= 0 ? p.delve + dt : 0.0f;
-        if (p.delve < a.bot_delve_s) continue;
-        p.delve = 0, p.delve_cd = a.bot_delve_cd_s;
-        ++p.adamant;
+        p.pelt_wait += dt, p.bar_wait += dt;
+        if (p.pelt_wait >= a.bot_pelt_s) p.pelt_wait = 0, p.pelts = std::min(15, p.pelts + 1);
+        if (p.bar_wait >= a.bot_bar_s) p.bar_wait = 0, p.adamant = std::min(15, p.adamant + 1);
+        // It sends them to whichever city is behind (arming the leader would be folly), as soon as that city can pay.
+        const Faction first = kleos(Faction::Thebes) <= kleos(Faction::Athens) ? Faction::Thebes : Faction::Athens;
+        const Faction second = first == Faction::Thebes ? Faction::Athens : Faction::Thebes;
+        if (p.adamant > 0 && sell_adamant(p.index, first) != CommandResult::Ok) sell_adamant(p.index, second);
+        if (p.pelts > 0 && sell_pelts(p.index, first) != CommandResult::Ok) sell_pelts(p.index, second);
     }
 }
 
