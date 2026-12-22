@@ -48,7 +48,11 @@ const PITCH := deg_to_rad(-58.0)
 var ents := {}          # id -> {node, kind, group, owner, target, heading, hp, own, px, pz}
 var selected := {}      # unit id -> true
 var selected_field := 0
+var raid_at := Vector2.ZERO   # where our people were last hit off screen (Space looks there)
+var raid_ms := -100000
+const RAID_QUIET_MS := 8000   # one warning per fight, not one per blow
 var attack_armed := false
+var _double_click := false  # the press that began this click was the second of a pair
 var drag_active := false
 var drag_from := Vector2.ZERO
 var drag_to := Vector2.ZERO
@@ -1140,6 +1144,16 @@ func _set_state(e: Dictionary, pos: Vector3, heading: float, hp: int, max_hp: in
 	if (flags & 1) != 0:
 		e["hit_ms"] = Time.get_ticks_msec()
 		_flash(e)
+		if e.get("own", false):
+			_raid_warning(e, pos)
+
+## The town is bigger than the screen: say so when something of ours is hit where the player is not looking.
+func _raid_warning(e: Dictionary, pos: Vector3) -> void:
+	if cam == null or hud == null or Time.get_ticks_msec() - raid_ms < RAID_QUIET_MS or cam.is_position_in_frustum(pos):
+		return
+	raid_ms = Time.get_ticks_msec()
+	raid_at = Vector2(pos.x, pos.z)
+	hud.toast("Your %s under attack  (Space to look)" % ("units are" if e.group == "unit" else "buildings are"))
 
 func _yaw_for(h: float) -> float:
 	# models face -Z; sim heading is atan2(dy, dx) over (x, z)
@@ -1466,6 +1480,18 @@ func _pick_at(screen: Vector2) -> int:
 			best_d = d
 	return best
 
+## Double-click: every unit of that kind of ours that is on screen.
+func _select_kind(screen: Vector2) -> void:
+	var id := _pick_at(screen)
+	if id == 0 or ents[id].group != "unit":
+		_click_select(screen, false)
+		return
+	selected.clear()
+	selected_field = 0
+	for other in _own_units():
+		if int(ents[other].kind) == int(ents[id].kind) and cam.is_position_in_frustum(ents[other].node.position):
+			selected[other] = true
+
 func _select_box(r: Rect2, additive: bool) -> void:
 	if not additive:
 		selected.clear()
@@ -1534,6 +1560,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 				confirm_build()
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
+				_double_click = mb.double_click
 				drag_active = true
 				drag_from = mb.position
 				drag_to = mb.position
@@ -1545,7 +1572,10 @@ func _unhandled_input(ev: InputEvent) -> void:
 					issue_at(mb.position, "attack_move")
 					attack_armed = false
 				elif r.size.length() < 6:
-					_click_select(mb.position, mb.shift_pressed)
+					if _double_click:
+						_select_kind(mb.position)
+					else:
+						_click_select(mb.position, mb.shift_pressed)
 				else:
 					_select_box(r, mb.shift_pressed)
 		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
@@ -1562,6 +1592,9 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_A: attack_armed = true
 			KEY_S: command("stop", Vector2.ZERO)
 			KEY_F: select_all_own()
+			KEY_SPACE:
+				if Time.get_ticks_msec() - raid_ms < 30000:
+					focus_on(raid_at)
 			KEY_B: start_build(2)
 			KEY_V: start_build(7 if athens else 4)
 			KEY_N: start_build(8 if athens else 5)

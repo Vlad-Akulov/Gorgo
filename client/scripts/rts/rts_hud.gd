@@ -219,6 +219,8 @@ func _ready() -> void:
 	box_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box_layer.draw.connect(_draw_box)
 	add_child(box_layer)
+	for b in find_children("*", "Button", true, false):
+		(b as Button).focus_mode = Control.FOCUS_NONE  # a clicked button must not eat Space and repeat itself
 
 func _label(text: String, size: int, color: Color) -> Label:
 	var l := Label.new()

@@ -135,6 +135,9 @@ func _draw() -> void:
 		if not is_visible_now(e):
 			continue  # last-known positions are not shown: the enemy is only on the map while we see it
 		draw_circle(_to_px(e), 3.0, Color(1.0, 0.25, 0.2))
+	var since: int = Time.get_ticks_msec() - view.raid_ms
+	if since < 6000:  # where we are being hit
+		draw_arc(_to_px(view.raid_at), 5.0 + 6.0 * fmod(since / 700.0, 1.0), 0.0, TAU, 20, Color(1.0, 0.2, 0.15), 2.0)
 	var poly: PackedVector2Array = view.camera_footprint()
 	if poly.size() == 4:
 		var px := PackedVector2Array()
