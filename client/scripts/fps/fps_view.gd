@@ -762,6 +762,9 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 				var lit := int(o[5]) == 1
 				e = _ensure(id, "stone%d" % (1 if lit else 0), func() -> Node3D: return FpsModels.make("objective_stone", FpsModels.stone_placeholder.bind(lit)))
 				_set_target(e, pos, 0.0, 100, false)
+				var glow := (e["node"] as Node3D).find_child("Glow", true, false) as Node3D
+				if glow:
+					glow.visible = lit
 		seen[id] = true
 
 
