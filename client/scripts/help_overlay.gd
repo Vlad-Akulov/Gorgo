@@ -29,6 +29,7 @@ const SPARTA := {
 	"tips": [
 		"Look for a Theban mine (guards gather around them) and stand beside it, alone, until it is stripped.",
 		"Plant a Standard, then go raiding: it earns Kleos while it stands.",
+		"Brutes are soft at the back: a hit on the glowing plate does triple damage.",
 		"Shieldwalls block javelins from the front (arrows not at all): bash them, flank them, or lob a throw over the shield.",
 		"Thrown weapons clear trees if you aim up; mountains stop everything.",
 		"If a crowd forms, run: you outpace any single Theban.",

@@ -607,6 +607,8 @@ var _town: Node3D  # the merchants' trading post at the shop spot
 func _trade_mark(key: String, color: Color, radius: float, height: float, pos: Vector2, entity := "") -> void:
 	if not _trade_marks.has(key) and entity != "":
 		var model := Models.instance(entity)
+		if model == null:
+			model = Models.built(entity)
 		if model != null:
 			var holder := Node3D.new()
 			holder.add_child(model)
@@ -760,7 +762,7 @@ func _update_trade_marks(w: Dictionary) -> void:
 				_landmark(key, "post", at)
 				Landmarks.set_post_stock(_trade_marks[key], int(o[5]))
 			10:  # the Gods' Giant: a tall red pillar (no hero or unit can hurt it)
-				_trade_mark(key, Color(1.0, 0.35, 0.2), 3.0, 12.0, at)
+				_trade_mark(key, Color(1.0, 0.35, 0.2), 3.0, 12.0, at, "gods_giant")
 			12:  # a world event with a place (kind in o[5]; the banner and tips are in WorldEventsHud)
 				if int(o[5]) == 1 or int(o[5]) == 2 or int(o[5]) == 5:
 					var ec: Color = WorldEventsHud.COLORS.get(int(o[5]), Color.WHITE)
