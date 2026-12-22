@@ -42,10 +42,13 @@ if [ "$BUILD_FIRST" = 1 ]; then
     cmake --build "$BUILD" -j"$(nproc 2>/dev/null || echo 4)" --target gorgo_server gorgo_client_bridge
 fi
 
-# A fresh clone has not imported the client yet, and it will not start right without that.
-if [ ! -f client/.godot/global_script_class_cache.cfg ]; then
-    echo "importing the Godot project (first run only)..."
+# Godot caches the client's class names and assets. After a pull that cache is stale (scripts fail with "Parse error"),
+# so import again whenever anything in client/ is newer than the last import. A fresh clone imports too.
+STAMP=client/.godot/gorgo_imported
+if [ ! -f "$STAMP" ] || [ -n "$(find client -path client/.godot -prune -o -newer "$STAMP" -print 2>/dev/null | head -n 1)" ]; then
+    echo "importing the Godot project (first run, or the client has changed)..."
     "$GODOT" --headless --path client --import > /tmp/gorgo_import.log 2>&1 || { tail -20 /tmp/gorgo_import.log >&2; exit 1; }
+    touch "$STAMP"
 fi
 
 PIDS=()
