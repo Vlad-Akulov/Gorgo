@@ -48,6 +48,8 @@ Look for:
 
 ## Third: Athens
 
+Right-click a loaded Trader with a few fighters selected. Did the escort arrive in time, and did it feel needed?
+
 As Thebes, try **J** with a few fighters hurt: was healing worth the silver you did not get?
 
 Watch your Trader fetch Theban timber: did the doubled Arms matter? As Thebes, did you ever press **Y** to keep your wood?

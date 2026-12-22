@@ -324,6 +324,14 @@ func _test_thebes() -> void:
 	view.hud.toast_label.text = ""
 	key(KEY_H)
 	expect("H sends to Athens' workshop or says there is none", sent_cmd({"type": "move"}) or toast().contains("workshop"))
+	# Escort: any city's Trader on the map will do (Athens start with one, and the cities share sight).
+	var cart := 0
+	for id in view.ents:
+		if view.ents[id].group == "unit" and int(view.ents[id].kind) == 7:
+			cart = id
+	view.select_all_own()
+	sent.clear()
+	expect("fighters can escort a Trader", cart != 0 and view.escort(cart) and sent_cmd({"type": "escort", "id": cart}))
 	view.selected.clear()
 	# the buttons
 	var hud: Node = view.hud

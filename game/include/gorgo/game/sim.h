@@ -98,7 +98,7 @@ inline HeroInput with_speed(HeroInput in, int speed_pct) {
 }
 
 struct Command {
-    enum class Type : uint8_t { Move = 1, AttackMove = 2, Stop = 3, Sow = 4, Build = 5, Buy = 6, Loot = 7, Sell = 8, Power = 9, Trade = 10, Disband = 11 };  // Buy: the item id in `building`
+    enum class Type : uint8_t { Move = 1, AttackMove = 2, Stop = 3, Sow = 4, Build = 5, Buy = 6, Loot = 7, Sell = 8, Power = 9, Trade = 10, Disband = 11, Escort = 12 };  // Buy: the item id in `building`
     Type type = Type::Stop;
     std::vector<uint32_t> units;  // for Move, AttackMove, Stop
     Vec2 target;                  // metres, for Move and AttackMove; for Build, where the new tooth field goes
@@ -275,6 +275,7 @@ struct Unit {
     int timber = 0;            // Theban wood an Athenian Trader carries
     bool timber_run = false;   // ... or is on its way to fetch
     bool grain = false;        // a Theban Trader's cargo is Athenian Grain (it can be eaten)
+    uint32_t escort = 0;       // the Trader this unit walks with
 };
 
 // A thrown weapon in flight: it has a position in the air, falls, and hits what it meets.
@@ -654,6 +655,8 @@ private:
     void tick_athens(float dt);
     void tick_athenian_trader(Unit& u);
     bool fetch_timber(Unit& u);
+    CommandResult escort_command(uint8_t player, const Command& c);
+    void follow_escort(Unit& u);
     bool bring_rations(Unit& u);
     void tick_rations(float dt);
     CommandResult build_athenian(uint8_t player, const Command& c);

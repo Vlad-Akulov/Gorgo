@@ -281,3 +281,27 @@ TEST(thebes_can_eat_athenian_grain_and_a_fed_army_heals) {
     CHECK(r.sim.fed_left() > 20.0f);
     CHECK(r.sim.units().at(hurt).hp > before);
 }
+
+TEST(fighters_escort_either_citys_trader_until_told_otherwise) {
+    Rig r;
+    uint32_t field = 0;
+    for (const auto& [id, b] : r.sim.buildings())
+        if (b.owner == r.th && b.kind == BuildingKind::ToothField) field = id;
+    const Vec2 home = r.sim.buildings().at(field).pos;
+    const uint32_t cart = r.sim.spawn_unit(r.at, UnitKind::Trader, home + Vec2{30.0f, 0.0f});  // Athens'
+    const uint32_t guard = r.sim.spawn_unit(r.th, UnitKind::Runner, home);                      // a Theban
+    Command go;
+    go.type = Command::Type::Escort;
+    go.building = cart;
+    go.units = {guard};
+    CHECK(r.sim.command(r.th, go) == CommandResult::Ok);
+    run(r.sim, 12);
+    CHECK(distance(r.sim.units().at(guard).pos, r.sim.units().at(cart).pos) <= 8.0f);
+    Command stop;
+    stop.type = Command::Type::Stop;
+    stop.units = {guard};
+    CHECK(r.sim.command(r.th, stop) == CommandResult::Ok);
+    CHECK(r.sim.units().at(guard).escort == 0);
+    go.building = guard;  // not a Trader
+    CHECK(r.sim.command(r.th, go) == CommandResult::Invalid);
+}
