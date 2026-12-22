@@ -177,6 +177,7 @@ func _start(view: String, fake: bool) -> void:
 		push_warning("%s is not available yet" % scene)
 		return
 	Net.set_meta("pocket_real", view == "pocket" and not fake)
+	Net.set_meta("argo", view == "pocket")  # it joins as Sparta does, but is not the Spartan
 	if fake:
 		Net.use_fake_world(str(_args.get("replay", "")), faction)
 	else:

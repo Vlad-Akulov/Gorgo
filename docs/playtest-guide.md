@@ -43,6 +43,28 @@ Look for:
 Farm, Workshop, Traders: your Arms feed the Theban doctrines. Check that you understand what to do without reading
 [features/athens.md](features/athens.md) first.
 
+## Then: the other seats (5 minutes each)
+
+- **Gods.** Curse from the panel; the minimap now shows every town. Is stalling a way to win that you enjoy?
+- **Merchants.** Keys 1-4 raise a price (Shift lowers), S ship, C caravan, G guard, B boycott. Once two ships, three
+  caravans and three guards are out, silver only piles up. What should it buy?
+- **Argo** (not on the menu): `tools/play.sh --argo`. Order your crew in turns and hold the star. It joins the same match as
+  everyone else; is it worth keeping as a seat?
+
+## Also new since the first version
+
+- A result card says who won, and a rematch starts clean.
+- **Space** looks where you are being attacked; double-click selects every unit of a kind.
+- The Spartan's death screen says what you dropped, and a Standard being torn down says so.
+
+## Only a person can judge these
+
+1. Do the walking, fighting and working animations look right while they move? They were checked as still frames.
+2. Are any sounds too loud, too frequent or annoying over ten minutes? They were measured, never heard.
+3. Is a full town smooth on your machine?
+4. Do the mountains and grass look right on your graphics card? The lighting was darkened to stop them washing out.
+5. Can you tell units apart at a glance from the strategy camera?
+
 ## Known gaps
 
 - Bots cannot walk the Labyrinth: a bot Spartan waits at one of its mouths for a bar instead.

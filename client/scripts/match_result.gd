@@ -63,7 +63,7 @@ func _refresh(_w: Variant = null) -> void:
 	var winner := int(m.get("winner", 0))
 	var goal := int(m.get("goal", 0))
 	var verdict: String = NAMES.get(winner, "A draw")
-	var playing := me in [1, 2, 4, 5, 8]
+	var playing: bool = me in [1, 2, 4, 5, 8] and not Net.get_meta("argo", false)
 	if playing and winner != 0:
 		_title.text = "VICTORY" if winner == me else "DEFEAT"
 		_title.add_theme_color_override("font_color", GOLD if winner == me else RED)
@@ -84,7 +84,7 @@ func _refresh(_w: Variant = null) -> void:
 		if score <= 0 and me != int(s[2]) and s[1] != "sparta" and s[1] != "thebes":
 			continue  # a seat nobody took
 		var col := GOLD if winner == int(s[2]) else Color.WHITE
-		_rows.add_child(UiKit.label(str(s[0]) + (" (you)" if me == int(s[2]) else ""), 20, col))
+		_rows.add_child(UiKit.label(str(s[0]) + (" (you)" if playing and me == int(s[2]) else ""), 20, col))
 		var bar := ProgressBar.new()
 		bar.custom_minimum_size = Vector2(300, 14)
 		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER

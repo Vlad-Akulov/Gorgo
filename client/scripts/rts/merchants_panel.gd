@@ -16,6 +16,7 @@ var deed_label: Label
 var status_label: Label
 var hint_label: Label
 var price_labels := []
+var _boycott: Button
 var withhold_buttons := {}  # bit -> Button
 var ship_button: Button
 var guard_button: Button
@@ -45,9 +46,13 @@ func _ready() -> void:
 		var row := HBoxContainer.new()
 		var minus := Button.new()
 		minus.text = "-"
+		minus.custom_minimum_size = Vector2(30, 0)
+		minus.tooltip_text = "Lower this price by 10%% (Shift+%d)" % (g + 1)
 		minus.pressed.connect(_nudge.bind(g + 1, -10))
 		var plus := Button.new()
 		plus.text = "+"
+		plus.custom_minimum_size = Vector2(30, 0)
+		plus.tooltip_text = "Raise this price by 10%% (%d)" % (g + 1)
 		plus.pressed.connect(_nudge.bind(g + 1, 10))
 		var lab := _label("", 15, Color.WHITE)
 		lab.custom_minimum_size = Vector2(230, 0)
@@ -57,7 +62,8 @@ func _ready() -> void:
 		row.add_child(lab)
 		col.add_child(row)
 	var boycott := Button.new()
-	boycott.text = "Boycott a good  (costs you sales)"
+	_boycott = boycott
+	boycott.text = "B  Boycott a good (costs you sales)"
 	boycott.toggle_mode = true
 	col.add_child(boycott)
 	var wrow := HFlowContainer.new()
@@ -121,7 +127,7 @@ func _process(dt: float) -> void:
 	var goods_price := int(me.get("goods_price", 100))
 	price.append(goods_price)
 	for g in range(4):
-		price_labels[g].text = "%s  %d%%" % [GROUPS[g], int(price[g]) if price.size() > g else 100]
+		price_labels[g].text = "%d  %s  %d%%" % [g + 1, GROUPS[g], int(price[g]) if price.size() > g else 100]
 	var wh := int(me.get("withheld", 0))
 	for bit in withhold_buttons:
 		var b: Button = withhold_buttons[bit]
@@ -182,6 +188,12 @@ func consume_click(_screen: Vector2) -> bool:
 	return false
 
 func key(code: int) -> bool:
+	if code >= KEY_1 and code <= KEY_4:  # the number beside a price raises it, with Shift it lowers it
+		_nudge(code - KEY_0, -10 if Input.is_key_pressed(KEY_SHIFT) else 10)
+		return true
+	if code == KEY_B:
+		_boycott.button_pressed = not _boycott.button_pressed
+		return true
 	if code == KEY_S:
 		_ship()
 		return true

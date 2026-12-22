@@ -102,8 +102,10 @@ const GODS := {
 	"goal": "You are the gods of the world. You have no army and no hero: you see the whole map and spend Devotion on powers that slow the Spartan, wreck Thebes or feed the monsters. Devotion comes from Theban followers (a trickle for every living unit, a lump for each one sown, a loss for each one killed) and from a share of what the Spartan earns from shrines, beasts, the relic, the riddle and the Minotaur. If the clock runs out and nobody reached the Kleos goal, the Gods win.",
 	"controls": [
 		["1 - 9, 0, -, =", "Cast Lame foot / Bad harvest / Market fever / Earthquake / Summon beast / Stillness / Rouse the beasts / Wake the Minotaur / Plague / Seal the shrines / Smite / Send a Daimon"],
-		["Click a power", "Same as the key; Earthquake, Summon and Daimon then wait for a click on the map"],
-		["Left click (aiming)", "Choose the point for Earthquake, Summon, Smite or a Daimon"],
+		["Click a power", "Same as the key. The Giants and Whispers have no key"],
+		["Left click (aiming)", "Choose the point for Earthquake, Summon, Smite, the crushing Giant or a Daimon"],
+		["Deal buttons", "Offer a player a gift with a vow attached"],
+		["V", "Where your Devotion comes from"],
 		["Esc", "Cancel aiming; press again for this help"],
 		["Arrows / Ctrl+WASD / screen edge", "Pan the camera"],
 		["Mouse wheel", "Zoom"],
@@ -126,6 +128,8 @@ const SPECTATOR := {
 		["F", "Follow the Spartan hero"],
 		["Arrows / Ctrl+WASD / screen edge", "Pan the camera"],
 		["Wheel", "Zoom"],
+		["Click minimap", "Jump the camera"],
+		["M", "Whole map"],
 		["Esc", "This help"],
 	],
 	"tips": [
@@ -140,10 +144,11 @@ const MERCHANTS := {
 		["S", "Send a cargo ship to the port"],
 		["C", "Raise a caravan: your own Trader, which works the posts and the port by itself (up to 3)"],
 		["G", "Hire a guard: a tough, fairly quick unit (9 m/s, heroes run 12) that attacks any hero it sees. Click it, then right-click to move it, or A and click to attack-move. Each living guard also cuts a Spartan loot."],
-		["+ / -", "Raise or lower a markup (50% to 200%)"],
+		["1 - 4", "Raise that price by 10%; with Shift, lower it (50% to 200%). The - and + buttons do the same"],
 		["Space", "Look where your caravans or guards are under attack"],
-		["Toggle a good", "Withhold it: a boycott costs you sales but starves a side"],
+		["B", "Boycott: pick goods to withhold. It costs you sales but starves a side"],
 		["Arrows / wheel", "Pan and zoom"],
+		["Click minimap", "Jump the camera"],
 		["Esc", "This help"],
 	],
 	"tips": [
@@ -156,7 +161,7 @@ const MERCHANTS := {
 
 const ARGO := {
 	"title": "ARGO: the Pocket",
-	"goal": "Your crew fights in turns inside the pocket while the world outside runs in real time. Between turns you have a short window to give orders; they all run at the next turn. Hold the star for 2 turns in a row with no real-time player within 3 cells.",
+	"goal": "Your crew fights in turns inside the pocket while the world outside runs in real time. Between turns you have a short window to give orders; they all run at the next turn. Hold the star for 2 turns in a row with no intruder (the Spartan or a Theban from outside) within 3 cells.",
 	"controls": [
 		["1 / 2 / 3", "Order type: move / attack / overwatch"],
 		["Left click a unit, or Tab", "Select it"],

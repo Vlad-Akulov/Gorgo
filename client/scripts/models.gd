@@ -201,6 +201,8 @@ static func tint(node: Node, color: Color, amount := 0.35) -> void:
 
 const ATHENS_PLAYER := 4  # its player index: the order of add_player in GameServer::reset_match
 const ATHENS_COLOR := Color(0.3, 0.55, 0.95)
+const MERCHANT_PLAYER := 3
+const MERCHANT_COLOR := Color(0.5, 0.72, 0.28)  # the counter's green: caravans and guards are not Theban
 
 const THEBAN_UNITS := {1: "theban_runner", 2: "theban_shieldwall", 3: "theban_brute_heavy", 4: "theban_sower", 5: "theban_bone_slinger", 6: "theban_war_drum_carrier", 7: "theban_trader", 8: "bronze_automaton_guard",  # (7 is code-built, 8 the Exchange's hired guard)
 	 9: "theban_shieldwall"}
