@@ -684,10 +684,9 @@ void GameServer::send_events() {
             }
             if (near) cosmetic.push_back(e);
         }
-        if (!reliable.empty()) {
-            if (reliable.size() > kMaxEventsPerMessage) reliable.resize(kMaxEventsPerMessage);
-            server_.send(c, kChannelReliable, encode_events(reliable));
-        }
+        // Kills, sales and the end of the match happen once: a tick with more of them than one message holds sends several.
+        for (size_t i = 0; i < reliable.size(); i += kMaxEventsPerMessage)
+            server_.send(c, kChannelReliable, encode_events(std::span(reliable).subspan(i, std::min(kMaxEventsPerMessage, reliable.size() - i))));
         if (!cosmetic.empty()) {
             if (cosmetic.size() > kMaxEventsPerMessage) cosmetic.resize(kMaxEventsPerMessage);
             server_.send(c, kChannelInput, encode_events(cosmetic));
