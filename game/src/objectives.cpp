@@ -133,8 +133,19 @@ void Sim::tick_objectives(float dt) {
             target = b.home + Vec2{std::cos(b.angle), std::sin(b.angle)} * (below ? 3.0f : c.beast_pace_radius);
             speed = c.beast_pace_speed;
         }
-        const Vec2 d = target - b.pos;
-        const float len = length(d);
+        Vec2 d = target - b.pos;
+        float len = length(d);
+        // Once the Gods have reshaped the ground, a straight line may end in a new crag or river: go round it.
+        if (!below && !edits_.empty() && len > 1.0f) {
+            bool blocked = false;
+            for (float t = 1.0f; t < std::min(len, 24.0f) && !blocked; t += 1.0f) blocked = !map_->walkable(b.pos + d * (t / len));
+            if (blocked)
+                for (const Vec2 step : map_->find_path(b.pos, target))
+                    if (distance(step, b.pos) > 0.3f) {
+                        d = step - b.pos, len = length(d);
+                        break;
+                    }
+        }
         if (len > 0.05f && !((prey || trader) && best <= c.beast_reach * 0.8f)) b.pos = (below ? *maze_ : *map_).move_and_slide(b.pos - shift, d * (std::min(len, speed * dt) / len), 0.6f) + shift;
     }
     for (auto it = beasts_.begin(); it != beasts_.end();) it = (it->second.summoned && it->second.hp <= 0) ? beasts_.erase(it) : std::next(it);

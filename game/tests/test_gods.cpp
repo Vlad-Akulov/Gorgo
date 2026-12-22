@@ -418,3 +418,47 @@ TEST(gods_reshape_the_ground_after_a_warning_and_never_cut_the_map_in_two) {
     CHECK(cast(Power::RaiseCrag, sim.map().start("thebes")) == CommandResult::Invalid);
     CHECK(sim.map().path_length(sim.map().start("sparta"), sim.map().start("thebes")) > 0);
 }
+
+TEST(gods_a_new_crag_sends_a_beast_round_it) {
+    std::string err;
+    auto loaded = GameMap::load_file(std::string(GORGO_MAPS_DIR) + "/proto0.json", &err);
+    CHECK(loaded.has_value());
+    auto map = std::make_shared<const GameMap>(std::move(*loaded));
+    // An open 5 x 5 patch: a beast on its west side, the hero on its east, a crag raised between them.
+    int cx = -1, cy = -1;
+    for (int ty = 18; ty < 46 && cx < 0; ++ty)
+        for (int tx = 10; tx < 54 && cx < 0; ++tx) {
+            bool open = true;
+            for (int y = -2; y <= 2; ++y)
+                for (int x = -2; x <= 2; ++x) open = open && map->walkable_tile(tx + x, ty + y);
+            if (open) cx = tx, cy = ty;
+        }
+    CHECK(cx > 0);
+    SimConfig c;
+    const Vec2 west = map->tile_center(cx - 1, cy), crag = map->tile_center(cx, cy), east = map->tile_center(cx + 1, cy);
+    c.objectives.beast_spots = {west};
+    c.objectives.beast_pace_radius = 0.0f;
+    c.objectives.beast_aggro = 30.0f;
+    c.objectives.beast_leash = 60.0f;
+    Sim sim(map, c);
+    sim.add_player(Faction::Sparta, "s", false);
+    const uint8_t gd = sim.add_player(Faction::Gods, "g", false);
+    sim.begin_match();
+    const_cast<Player*>(sim.player(gd))->devotion = 400;
+    Command cmd;
+    cmd.type = Command::Type::Power;
+    cmd.building = uint32_t(Power::RaiseCrag);
+    cmd.target = crag;
+    CHECK(sim.command(gd, cmd) == CommandResult::Ok);
+    run(sim, c.gods.warn_s + 0.1);
+    CHECK(!sim.map().walkable(crag));
+    const uint32_t hero = sim.heroes().begin()->first;
+    CHECK(sim.teleport_hero(hero, east));
+    const Hero& h = sim.heroes().begin()->second;
+    float nearest = 1e9f;
+    for (int i = 0; i < 60 * 8; ++i) {
+        sim.tick();
+        if (h.alive) nearest = std::min(nearest, distance(sim.beasts().begin()->second.pos, h.pos));
+    }
+    CHECK(nearest <= c.objectives.beast_reach + 0.5f);
+}
