@@ -924,7 +924,9 @@ void Sim::follow_path(Unit& u, float speed, float dt) {
         const Vec2 wp = u.path[u.path_index];
         const Vec2 to = wp - u.pos;
         const float d = length(to);
-        if (d <= 0.05f) {
+        // A corner of the route can be held by a neighbour who wants the same spot: once progress has stalled, being
+        // close is enough to go on to the next one (never for the last, the destination itself).
+        if (d <= 0.05f || (u.stall > 0 && d <= kArriveRadius && u.path_index + 1 < u.path.size())) {
             ++u.path_index;
             continue;
         }
