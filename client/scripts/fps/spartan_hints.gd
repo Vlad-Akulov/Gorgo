@@ -35,6 +35,7 @@ var _shop_panel: Label
 
 const CRY_COOLDOWN := 25.0     # seconds, game/include/gorgo/game/sim.h AbilityConfig
 const VOLLEY_COOLDOWN := 12.0
+const MAX_GEAR := 4  # TanneryConfig::max_gear
 const SHOP_REACH := 8.0
 const SHRINE_RADIUS := 5.0
 const BEAST_COL := Color(1.0, 0.45, 0.35)
@@ -74,6 +75,19 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if k.keycode == KEY_F4 or k.keycode == KEY_F5:  # pelts: to Athens (8) or to Thebes (2)
 		Net.send_command({"t": "cmd", "type": "sell", "pelts": Net.FACTION_ATHENS if k.keycode == KEY_F4 else Net.FACTION_THEBES})
 
+## What one city would get from the pelts now carried: its Tannery turns them into leather and sandals in turn (tannery.h).
+func _pelt_offer(me: Dictionary, key: String, city: String, i: int) -> String:
+	var gear: Array = me.get("city_gear", [0, 0])
+	var waiting: Array = me.get("city_pelts", [0, 0])
+	var have := int(gear[i]) + int(waiting[i])
+	var n := mini(int(me.get("pelts", 0)), MAX_GEAR - have)
+	if n <= 0:
+		return "%s  %s: has all the hides it can use" % [key, city]
+	var gains: Array[String] = []
+	for g in range(have + 1, have + n + 1):
+		gains.append("tougher" if g % 2 == 1 else "faster")
+	return "%s  %s takes up to %d: spearmen get %s  (gear now %d/%d)" % [key, city, n, ", then ".join(gains), int(gear[i]), MAX_GEAR]
+
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -94,6 +108,8 @@ func _ready() -> void:
 	_shop_panel.add_theme_color_override("font_outline_color", Color.BLACK)
 	_shop_panel.add_theme_constant_override("outline_size", 5)
 	_shop_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_shop_panel.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_shop_panel.size = Vector2(536, 0)
 	add_child(_shop_panel)
 	_abilities = Label.new()
 	_abilities.position = Vector2(24, 560)
@@ -139,7 +155,7 @@ func _process(dt: float) -> void:
 	_shrines.clear()
 	_shop_text = ""
 	_shop_panel.text = ""
-	_shop_panel.position = Vector2(get_viewport_rect().size.x - 520.0, 330)
+	_shop_panel.position = Vector2(get_viewport_rect().size.x - 550.0, 64)  # top right, clear of the sale prompt below
 	_objs.clear()
 	_maze_goal = ""
 	_carrying = false
@@ -282,7 +298,8 @@ func _process(dt: float) -> void:
 			if int(me.get("adamant", 0)) > 0:  # only the city that buys it can raise its heaviest troops
 				prompt += "\n%d ADAMANTIUM:  F6 sell to Athens   F7 sell to Thebes" % int(me.get("adamant", 0))
 			if int(me.get("pelts", 0)) > 0:  # whoever buys them arms their spearmen with them
-				prompt += "\n%d PELTS:  F4 sell to Athens   F5 sell to Thebes   (their spearmen grow stronger)" % int(me.get("pelts", 0))
+				prompt += "\n%d PELTS" % int(me.get("pelts", 0))
+				prompt += "\n" + _pelt_offer(me, "F4", "Athens", 1) + "\n" + _pelt_offer(me, "F5", "Thebes", 0)
 			var lv: Array = me.get("lv", [])
 			for it in ShopItems.SPARTAN:
 				var level := int(lv[it.id - 1]) if lv.size() >= it.id else 0

@@ -9,5 +9,8 @@ In the scarce economy each heavy troop costs one bar:
 - Thebes: a **Brute** (Pit, 4 silver 3 wood 1 bar). Until a bar arrives the Pit can still raise Drummers.
 - Athens: a **Champion** (Workshop, key 5, 4 silver 1 bar).
 
-Bots cannot walk the maze or plan a hunt, so while a **bot** holds the Spartan seat it is supplied on a timer (a pelt
-every 90 s, a bar every 3 minutes) and sends them, wherever it stands, to the city that is behind once it can pay. Human Spartans have to earn them. Numbers are guesses (`AdamantConfig` in `tannery.h`).
+A **bot** Spartan cannot walk the maze, so it stands at one of the Labyrinth's mouths for 20 seconds, comes away with a
+bar, and leaves the mouths alone for 150 seconds. It then walks to the Exchange and sells to the city behind on Kleos.
+It can be caught at any point on that trip.
+
+A Spartan who dies, bot or not, loses half of the bars and pelts carried (rounded up).

@@ -138,3 +138,29 @@ TEST(adamantium_is_sold_to_one_city_and_only_it_can_raise_heavy_troops) {
     CHECK(sim.command(at, champion) == CommandResult::Ok);
     CHECK(sim.player(at)->adamant == 0);
 }
+
+TEST(a_fallen_spartan_spills_half_of_what_he_carries) {
+    Sim sim(arena(), scarce());
+    const uint8_t sp = sim.add_player(Faction::Sparta, "s", false);
+    sim.begin_match();
+    sim.give_pelts_for_tests(sp, 5);
+    sim.give_adamant_for_tests(sp, 1);
+    for (int i = 0; i < 60 * 10; ++i) sim.tick();  // (past the spawn shield)
+    CHECK(sim.hurt_hero(sim.player(sp)->hero, 10000));
+    CHECK(sim.player(sp)->pelts == 2);
+    CHECK(sim.player(sp)->adamant == 0);
+}
+
+TEST(a_bot_delves_only_while_standing_at_a_mouth) {
+    Sim sim(arena(), scarce());
+    const uint8_t sp = sim.add_player(Faction::Sparta, "s", true);
+    sim.begin_match();
+    const uint32_t hero = sim.player(sp)->hero;
+    const Vec2 mouth = sim.heroes().at(hero).pos;
+    sim.set_maze(arena(), {{mouth, {kMazeWorldX + 4.0f, 4.0f}}});
+    CHECK(!sim.delve_at_mouth(sp, sim.config().adamant.bot_delve_s * 0.5f));
+    CHECK(sim.delve_at_mouth(sp, sim.config().adamant.bot_delve_s * 0.6f));
+    CHECK(sim.player(sp)->adamant == 1);
+    sim.teleport_hero(hero, mouth + Vec2{20.0f, 0.0f});
+    CHECK(!sim.delve_at_mouth(sp, 100.0f));
+}

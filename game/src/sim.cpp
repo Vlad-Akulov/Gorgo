@@ -456,7 +456,6 @@ void Sim::tick() {
     tick_athens(dt);
     tick_doctrine(dt);
     tick_tannery(dt);
-    tick_bot_supply(dt);
     tick_economy(dt);
     tick_match(dt);
 
@@ -792,6 +791,12 @@ void Sim::damage_hero(Hero& h, int amount, int kleos_pct, bool armored) {
         h.dash_left = 0;
         add_kleos(Faction::Thebes, std::max(kKleosHeroKillMin, kKleosHeroKill - kKleosHeroKillStep * h.deaths) * std::clamp(kleos_pct, 0, 100) / 100);
         ++h.deaths;
+        if (config_.economy.scarce && h.owner < players_.size()) {  // whoever brings him down spills half of what he carries
+            Player& p = players_[h.owner];
+            p.pelts -= (p.pelts + 1) / 2;
+            p.adamant -= (p.adamant + 1) / 2;
+            p.delve = 0;
+        }
         add_devotion(config_.gods.hero_death_devotion);  // the gods are pleased
         emit({Event::Type::HeroDied, h.id, h.owner, h.pos, {}, 0});
     }

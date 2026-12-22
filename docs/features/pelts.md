@@ -14,3 +14,8 @@ its spearmen (Theban Shieldwalls, Athenian Hoplites), up to four (a city that ha
 
 So the Spartan chooses which rival grows stronger. Everyone is told who bought. Bots sell to whichever city is behind
 on Kleos. Numbers are guesses; `TanneryConfig` in `game/include/gorgo/game/tannery.h` and `game/src/economy.cpp`.
+
+A bot Spartan hunts for these: it walks to a beast, kills it, and carries the pelts to the Exchange. A Spartan who dies loses half
+of what was carried (rounded up), so catching one on the way there is how a city stops its rival's spearmen improving.
+
+At the counter the Spartan sees, for each city, how many pelts it would buy and what its spearmen would get from them.

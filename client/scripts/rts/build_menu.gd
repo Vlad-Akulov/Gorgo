@@ -57,4 +57,4 @@ func _process(_dt: float) -> void:
 	# Beside the builder, kept on screen and clear of the bars.
 	var at: Vector2 = view.cam.unproject_position(builder.global_position) + Vector2(40, -size.y * 0.5)
 	var room := get_viewport_rect().size
-	position = Vector2(clampf(at.x, 8.0, room.x - size.x - 8.0), clampf(at.y, 56.0, maxf(56.0, room.y - size.y - 230.0)))
+	position = Vector2(clampf(at.x, 8.0, room.x - size.x - 8.0), clampf(at.y, 206.0, maxf(206.0, room.y - size.y - 230.0)))  # (below the event box and messages)

@@ -50,22 +50,20 @@ CommandResult Sim::sell_adamant(uint8_t player_index, Faction to) {
     return CommandResult::Ok;
 }
 
-// Bots cannot walk the Labyrinth or plan a hunt, so a bot Spartan's goods arrive on a timer: the cities still have to
-// buy them from it at the Exchange.
-void Sim::tick_bot_supply(float dt) {
-    const AdamantConfig& a = config_.adamant;
-    if (!config_.economy.scarce) return;
-    for (Player& p : players_) {
-        if (p.faction != Faction::Sparta || !p.bot) continue;
-        p.pelt_wait += dt, p.bar_wait += dt;
-        if (p.pelt_wait >= a.bot_pelt_s) p.pelt_wait = 0, p.pelts = std::min(15, p.pelts + 1);
-        if (p.bar_wait >= a.bot_bar_s) p.bar_wait = 0, p.adamant = std::min(15, p.adamant + 1);
-        // It sends them to whichever city is behind (arming the leader would be folly), as soon as that city can pay.
-        const Faction first = kleos(Faction::Thebes) <= kleos(Faction::Athens) ? Faction::Thebes : Faction::Athens;
-        const Faction second = first == Faction::Thebes ? Faction::Athens : Faction::Thebes;
-        if (p.adamant > 0 && sell_adamant(p.index, first) != CommandResult::Ok) sell_adamant(p.index, second);
-        if (p.pelts > 0 && sell_pelts(p.index, first) != CommandResult::Ok) sell_pelts(p.index, second);
-    }
+bool Sim::delve_at_mouth(uint8_t player, float dt) {
+    if (!config_.economy.scarce || player >= players_.size()) return false;
+    Player& p = players_[player];
+    if (p.faction != Faction::Sparta || !p.bot) return false;
+    auto it = heroes_.find(p.hero);
+    if (it == heroes_.end() || !it->second.alive) return false;
+    bool there = false;
+    for (const MazePortal& m : maze_portals()) there |= distance(m.surface, it->second.pos) <= kPortalReachM + 1.0f;
+    if (!there) return false;
+    p.delve += dt;
+    if (p.delve < config_.adamant.bot_delve_s) return false;
+    p.delve = 0;
+    p.adamant = std::min(15, p.adamant + config_.adamant.per_vault);
+    return true;
 }
 
 void Sim::tick_tannery(float dt) {
