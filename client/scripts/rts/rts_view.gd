@@ -90,14 +90,14 @@ func setup(p_map_name: String = "") -> void:
 	e.background_color = Color(0.05, 0.05, 0.08)
 	e.ambient_light_color = Color(0.75, 0.78, 0.9)
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_energy = 0.5
-	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	e.tonemap_exposure = 0.8
+	# Low on purpose: the Compatibility renderer adds a shadowed sun on top in sRGB space, which is far brighter than
+	# the energies suggest. With more light (or the filmic curve) rock clipped to white and the grass went neon.
+	e.ambient_light_energy = 0.3
 	env.environment = e
 	add_child(env)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55, -35, 0)
-	sun.light_energy = 0.85
+	sun.light_energy = 0.45
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 150.0
 	add_child(sun)
