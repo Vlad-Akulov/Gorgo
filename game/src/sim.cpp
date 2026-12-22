@@ -139,7 +139,7 @@ HeroStep hero_step(const GameMap& map, HeroBody& b, const HeroInput& in, float d
 
 const UnitStats& stats_of(UnitKind kind) { return kStats[size_t(kind)]; }
 
-Sim::Sim(std::shared_ptr<const GameMap> map, const SimConfig& config) : map_(std::move(map)), config_(config) {
+Sim::Sim(std::shared_ptr<const GameMap> map, const SimConfig& config) : map_(std::make_shared<GameMap>(*map)), config_(config) {
     pact_.left = config_.pact.first_s;
     if (config_.economy.scarce) apply_scarce(config_);
     seconds_left_ = config_.match_seconds;
@@ -512,6 +512,7 @@ void Sim::tick() {
     if (phase_ != kPhaseRunning) return;
     const float dt = float(1.0 / config_.tick_hz);
     ++tick_count_;
+    refresh_blocks();
     for (auto& [id, h] : heroes_) tick_hero(h, dt);
     tick_projectiles(dt);
     tick_units(dt);
@@ -534,6 +535,18 @@ void Sim::tick() {
 
     for (auto it = units_.begin(); it != units_.end();) it = it->second.hp <= 0 ? units_.erase(it) : std::next(it);
     for (auto it = buildings_.begin(); it != buildings_.end();) it = it->second.hp <= 0 ? buildings_.erase(it) : std::next(it);
+}
+
+// What the mines and standing buildings take up of the ground this tick.
+void Sim::refresh_blocks() {
+    std::vector<GameMap::Block> blocks;
+    blocks.reserve(buildings_.size() + nodes_.size());
+    for (const auto& [id, b] : buildings_) {
+        const Vec2 half = building_half(int(b.kind), b.owner < players_.size() && players_[b.owner].faction == Faction::Athens);
+        if (b.hp > 0 && half.x > 0) blocks.push_back({b.pos, half});
+    }
+    for (const auto& [id, n] : nodes_) blocks.push_back({n.pos, kMineHalf});
+    map_->set_blocks(std::move(blocks));
 }
 
 void Sim::add_kleos(Faction f, int amount) { kleos_[size_t(f)] += amount; }
@@ -1010,14 +1023,15 @@ void Sim::tick_unit(Unit& u, float dt) {
             return;
         case Unit::Order::Move:
         case Unit::Order::AttackMove: {
-            const float to_goal = distance(u.pos, u.goal);
+            const Vec2 goal = map_->push_out(u.goal, s.radius);  // an order onto a building means up to its wall
+            const float to_goal = distance(u.pos, goal);
             if (to_goal <= kArriveRadius) {
                 u.order = Unit::Order::Idle;
                 u.path.clear();
                 return;
             }
             if (u.path_index >= u.path.size() && u.repath_in <= 0) {
-                u.path = map_->find_path(u.pos, u.goal);
+                u.path = map_->find_path(u.pos, goal);
                 u.path_index = 0;
                 u.repath_in = 0.5f;
                 if (u.path.empty()) {

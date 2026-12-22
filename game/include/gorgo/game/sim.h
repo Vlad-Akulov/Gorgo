@@ -740,8 +740,9 @@ private:
     void separate_units();
     Unit* find_unit(uint32_t id);
 
-    std::shared_ptr<const GameMap> map_;
+    std::shared_ptr<GameMap> map_;  // the sim's own copy: buildings block it, and the Gods can reshape it
     std::shared_ptr<const GameMap> maze_;
+    void refresh_blocks();
     std::vector<MazePortal> portals_;
     SimConfig config_;
     std::vector<Player> players_;
