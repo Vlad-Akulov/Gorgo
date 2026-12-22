@@ -667,6 +667,8 @@ func _trade_mark(key: String, color: Color, radius: float, height: float, pos: V
 	mark.position = Vector3(pos.x, _gy(pos.x, pos.y) if entity != "" else 0.0, pos.y)
 	if entity != "" and from.distance_to(mark.position) > 0.05 and from != Vector3.ZERO:
 		mark.rotation.y = atan2(-(mark.position.x - from.x), -(mark.position.z - from.z))
+		if entity == "gods_giant":
+			UnitMotion.stride(mark.get_child(0) as Node3D, from.distance_to(mark.position))
 
 const BEAST_MODELS := ["calydonian_boar", "wolf_pack_wolf", "nemean_lion", "lycaon_werewolf"]
 

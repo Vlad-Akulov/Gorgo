@@ -23,6 +23,16 @@ static func make_anim(entity: String, model: Node3D) -> UnitAnim:
 	return UnitAnim.make(entity, model)
 
 
+## A heavy walk for a big model that has no UnitAnim (the Gods' Giant): it rises and rocks with each stride
+## it has really covered, so it no longer slides over the ground.
+static func stride(body: Node3D, moved: float) -> void:
+	var walked := float(body.get_meta("walked", 0.0)) + moved
+	body.set_meta("walked", walked)
+	var phase := walked / 3.5 * PI
+	body.position.y = absf(sin(phase)) * 0.55
+	body.rotation.z = sin(phase) * 0.07
+
+
 ## Call once per frame per unit. `order` is the snapshot's order, `hp` its current health.
 static func drive(e: Dictionary, dt: float, order: int, hp: int, working := false) -> void:
 	var anim: UnitAnim = e.get("anim")

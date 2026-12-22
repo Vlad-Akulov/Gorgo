@@ -1056,7 +1056,13 @@ func _process(dt: float) -> void:
 	for id in _entities:
 		var e: Dictionary = _entities[id]
 		var node := e["node"] as Node3D
+		var from := node.position
 		node.position = node.position.lerp(e["target"], k)
+		if e.get("tag", "") == "giant" and node.get_child_count() > 1:  # it has no heading of its own: face where it walks
+			var step: Vector3 = node.position - from
+			if Vector2(step.x, step.z).length() > 0.005:
+				e["yaw"] = atan2(-step.x, -step.z)
+			UnitMotion.stride(node.get_child(0) as Node3D, Vector2(step.x, step.z).length())
 		node.rotation.y = lerp_angle(node.rotation.y, e["yaw"], k)
 		if e.has("anim") and e["anim"] != null:
 			UnitMotion.drive(e, dt, int(e.get("order", 0)), int(e.get("hp_now", 1)), e.get("tag", "") == "unit4" and UnitMotion.at_work(node, work_sites))
