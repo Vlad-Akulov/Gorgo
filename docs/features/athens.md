@@ -69,3 +69,5 @@ Tests: `game/tests/test_athens.cpp`.
 - **Merchants:** they take 15% of any city's sale at the port, and their caravans buy Athenian Grain.
 - **Argo** (when the pocket is hosted, `--pocket-demo`): each Argo turn draws 2 Grain from Athenian Farms for +3 action points
   per unit, paying Athens. Raze or drain the Farms and the Argo goes hungry.
+
+A Trader with goods aboard shows sacks and a crate, in the RTS view and to the Spartan.
