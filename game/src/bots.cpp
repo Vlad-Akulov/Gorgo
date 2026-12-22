@@ -423,6 +423,13 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
     next_decision_ = clock_ + 0.5;
     thebes_arms(sim, player);
     thebes_doctrine(sim, player);
+    // Keep the wood from an Athens that is running away with the match; sell it again once the race is close.
+    if (const bool sell = sim.kleos(Faction::Athens) <= sim.kleos(Faction::Thebes) + 30; sell != sim.player(player)->sells_timber) {
+        Command c;
+        c.type = Command::Type::Trade;
+        c.building = sell ? kTimberAct : kTimberAct + 1;
+        sim.command(player, c);
+    }
 
     // Workers first: Bronze comes from them. Four early, up to six once the mines are ours.
     {

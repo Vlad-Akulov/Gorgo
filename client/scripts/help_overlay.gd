@@ -52,7 +52,8 @@ const ATHENS := {
 		["1 / 2 / 3", "Raise a Worker / Trader / Slinger at an Agora"],
 		["4", "Raise a Hoplite at a Workshop (costs 3 silver and 1 Arm)"],
 		["U", "Safe passage: your fighters spare a Spartan carrying goods, so he can bring them to you"],
-		["Z / X / C", "Sell Thebes Arms at the fair price (22) / dear (33) / not at all"],
+		["Z / X / C", "Sell Thebes Arms at the fair price / dear / not at all"],
+		["(by itself)", "An idle Trader fetches timber from a Theban Sawmill: a Workshop with it makes 2 Arms from 2 Grain"],
 		["5", "Raise a Champion at a Workshop (4 silver and 1 adamantium, which only the Spartan can bring you)"],
 		["Arrows / Ctrl+WASD / screen edge", "Pan the camera"],
 		["Mouse wheel", "Zoom"],
@@ -72,6 +73,7 @@ const THEBES := {
 	"controls": [
 		["Left click / drag", "Select units, or drag a box"],
 		["Right click", "Move (or attack what is there)"],
+		["Y", "Sell or keep your timber: Athens buy wood at your Sawmills, and arm you faster with it"],
 		["A, then click", "Attack-move"],
 		["S", "Stop"],
 		["Delete twice", "Remove the selected units (no refund)"],

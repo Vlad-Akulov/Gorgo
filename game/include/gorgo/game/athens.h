@@ -23,6 +23,10 @@ struct AthensConfig {
     int hoplite_bronze = 70;           // plus one Arm
     float reach = 7.0f;                // a Trader this close can load, unload and sell
     float farm_search_m = 420.0f;      // how far a Theban Trader walks for Athenian Grain
+    // Theban timber: an Athenian Trader fetches it from a Sawmill; a Workshop that has it gets two Arms from a batch.
+    int timber_price = 12;             // what Athens pay Thebes per wood
+    int timber_load = 3;               // wood one Trader carries, and one Arm's batch uses one
+    int timber_reserve = 4;            // Thebes never sell below this
     int farm_price = 5;                // Bronze a Thebes Trader pays per Grain at an Athenian Farm (Athens keeps it)
     int arm_price = 22;                // Bronze a Theban pays per Arm at a Workshop
     int theban_arms_cap = 6;           // Arms a Theban can hold
@@ -45,6 +49,7 @@ namespace gorgo::game {
 
 enum class ArmsPolicy : uint8_t { Fair = 0, Dear = 1, Refuse = 2 };
 inline constexpr uint32_t kArmsPolicyAct = 11;  // Command::Type::Trade from Athens: building = this + ArmsPolicy
+inline constexpr uint32_t kTimberAct = 21;      // Command::Type::Trade from Thebes: this = sell Athens timber, this + 1 = keep it
 
 // Thebes' counter doctrines (docs/features/doctrines.md): Thebes read the Spartan's habits (the Intel line) and spend Arms,
 // bought from Athens, on a 60 s answer to the threat. Every number is a guess.

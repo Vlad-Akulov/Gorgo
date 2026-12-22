@@ -733,13 +733,13 @@ void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
     u.hurt = 0.15f;
     emit({Event::Type::Hit, u.id, attacker_player, u.pos, {}, amount});
     if (u.hp <= 0) {
-        if (u.kind == UnitKind::Trader) emit({Event::Type::Raided, u.id, u.owner, u.pos, {}, u.cargo});
+        if (u.kind == UnitKind::Trader) emit({Event::Type::Raided, u.id, u.owner, u.pos, {}, u.cargo + u.timber});
         emit({Event::Type::Kill, u.id, attacker_player, u.pos, {}, int(u.kind)});
         add_devotion(-config_.gods.per_follower_lost);  // a follower lost
         if (attacker_player < players_.size() && players_[attacker_player].faction == Faction::Sparta) {
             Player& sp = players_[attacker_player];
-            sp.goods = std::min(config_.trade.goods_cap, sp.goods + u.cargo);  // a loaded trader's cargo is plunder
-            u.cargo = 0;
+            sp.goods = std::min(config_.trade.goods_cap, sp.goods + u.cargo + u.timber);  // a loaded trader's cargo is plunder
+            u.cargo = 0, u.timber = 0;
             add_kleos(players_[attacker_player].faction, stats_of(u.kind).kleos);
             players_[attacker_player].drachma += spartan_income(attacker_player, config_.trade.kill_drachma);
         }

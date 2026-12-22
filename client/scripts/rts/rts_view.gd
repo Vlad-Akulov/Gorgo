@@ -929,6 +929,10 @@ func has_room(kind: int) -> bool:
 	var cap: int = int(me().get("pop_cap", 0))
 	return cap <= 0 or int(me().get("pop", 0)) < cap + (ELITE_ROOM if unit_price(kind).size() > 2 else 0)
 
+## What a Theban pays for an Arm: fair, dear, or smuggled while Athens refuses (athens.h, economy.cpp).
+func arm_price(policy: int) -> int:
+	return ([4, 6, 8] if is_scarce() else [22, 33, 44])[clampi(policy, 0, 2)]
+
 ## [silver, wood] to raise one of this kind.
 func unit_price(kind: int) -> Array:
 	if not is_scarce():
@@ -1748,6 +1752,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_R: doctrine(5)
 			KEY_H: send_to_workshop()
 			KEY_U: safe_passage()
+			KEY_Y: timber_policy()
 
 # ---- shop -------------------------------------------------------------------------------
 
@@ -1769,6 +1774,11 @@ func unit_near_shop() -> bool:
 func safe_passage() -> void:
 	if is_scarce():
 		net.send_command({"t": "cmd", "type": "sell", "conduct": 1})
+
+## Whether Athens may buy wood at our Sawmills.
+func timber_policy() -> void:
+	if net != null and not athens and is_scarce():
+		net.send_command({"t": "cmd", "type": "trade", "act": 21 if int(match_state().get("timber_refused", 0)) == 1 else 22})
 
 func send_to_shop() -> void:
 	if net == null or shop_pos().x < -1e8:

@@ -19,6 +19,19 @@ bool Sim::athens_present() const {
     return false;
 }
 
+bool Sim::timber_refused() const {
+    for (const Player& p : players_)
+        if (p.faction == Faction::Thebes && !p.sells_timber) return true;
+    return false;
+}
+
+int Sim::athens_timber(uint8_t player) const {
+    int n = 0;
+    for (const auto& [id, b] : buildings_)
+        if (b.kind == BuildingKind::Workshop && b.owner == player && b.hp > 0) n += b.timber;
+    return n;
+}
+
 bool Sim::argo_provisions(bool consume) {
     const AthensConfig& a = config_.athens;
     if (!athens_present()) return false;
@@ -138,7 +151,11 @@ void Sim::tick_athens(float dt) {
         } else if (b.kind == BuildingKind::Workshop) {
             if (b.input < a.grain_per_arm || b.stock >= a.arms_cap) continue;
             b.prod += dt;
-            if (b.prod >= a.arm_s) b.prod = 0, b.input -= a.grain_per_arm, ++b.stock;
+            if (b.prod < a.arm_s) continue;
+            b.prod = 0, b.input -= a.grain_per_arm;
+            const int made = b.timber > 0 ? 2 : 1;  // Theban timber keeps the forge hot: twice the Arms from the same Grain
+            if (b.timber > 0) --b.timber;
+            b.stock = std::min(a.arms_cap, b.stock + made);
         }
     }
     for (Player& p : players_) p.arms_policy_cd = std::max(0.0f, p.arms_policy_cd - dt);
@@ -175,12 +192,68 @@ void Sim::tick_athens(float dt) {
     }
 }
 
+// Theban timber, for an Athenian Trader with empty hands: a Workshop with Grain work and no wood is the reason to go.
+// One Trader fetches at a time, so the Grain keeps moving. Returns whether this Trader is busy with it.
+bool Sim::fetch_timber(Unit& u) {
+    const AthensConfig& a = config_.athens;
+    Player& owner = players_[u.owner];
+    auto stop = [&] {
+        u.timber_run = false;
+        return false;
+    };
+    bool wanted = false;
+    for (const auto& [id, b] : buildings_)
+        wanted |= b.kind == BuildingKind::Workshop && b.owner == u.owner && b.hp > 0 && b.build_left <= 0 && b.timber <= 0 && (b.input >= a.grain_per_arm || b.stock > 0);
+    if (!wanted || owner.bronze < a.timber_price) return stop();
+    for (const auto& [id, o] : units_)
+        if (id != u.id && o.owner == u.owner && o.hp > 0 && (o.timber_run || o.timber > 0)) return stop();
+    Building* mill = nullptr;
+    float best = a.farm_search_m;
+    for (auto& [id, b] : buildings_) {
+        if (b.kind != BuildingKind::Sawmill || b.hp <= 0 || b.build_left > 0 || b.owner >= players_.size()) continue;
+        const Player& seller = players_[b.owner];
+        if (seller.faction != Faction::Thebes || !seller.sells_timber || seller.wood < double(a.timber_reserve + 1)) continue;
+        const float d = distance(u.pos, b.pos);
+        if (d < best) best = d, mill = &b;
+    }
+    if (!mill) return stop();
+    u.timber_run = true;
+    if (best > a.reach) {
+        u.order = Unit::Order::Move, u.goal = mill->pos, u.path.clear(), u.repath_in = 0;
+        return true;
+    }
+    Player& seller = players_[mill->owner];
+    const int n = std::min({a.timber_load, int(seller.wood) - a.timber_reserve, int(owner.bronze) / std::max(1, a.timber_price)});
+    u.timber_run = false;
+    if (n <= 0) return false;
+    seller.wood -= n;
+    seller.bronze += double(n * a.timber_price);
+    owner.bronze -= double(n * a.timber_price);
+    u.timber = n;
+    emit({Event::Type::TimberSold, mill->id, mill->owner, mill->pos, {}, n * a.timber_price});
+    return true;
+}
+
 // An Athenian Trader carries Grain from the Farms to the Workshop (while it has room) and the rest to the port.
 void Sim::tick_athenian_trader(Unit& u) {
     const AthensConfig& a = config_.athens;
     const TradeConfig& t = config_.trade;
     auto go = [&](Vec2 to) { u.order = Unit::Order::Move, u.goal = to, u.path.clear(), u.repath_in = 0; };
     Player& owner = players_[u.owner];
+    if (u.timber > 0) {
+        Building* wk = nullptr;
+        for (auto& [id, b] : buildings_)
+            if (b.kind == BuildingKind::Workshop && b.owner == u.owner && b.hp > 0 && b.build_left <= 0 && b.timber < a.timber_load &&
+                (!wk || distance(u.pos, b.pos) < distance(u.pos, wk->pos)))
+                wk = &b;
+        if (!wk) return;
+        if (distance(u.pos, wk->pos) > a.reach) return go(wk->pos);
+        const int n = std::min(u.timber, a.timber_load - wk->timber);
+        wk->timber += n;
+        u.timber -= n;
+        return;
+    }
+    if (u.cargo <= 0 && fetch_timber(u)) return;
     if (u.cargo > 0) {
         Building* wk = nullptr;
         for (auto& [id, b] : buildings_)

@@ -333,7 +333,7 @@ void GameServer::publish() {
         s.heading = uint8_t(int(std::lround((u.heading < 0 ? u.heading + 6.2831853f : u.heading) * (255.0f / 6.2831853f))) & 0xFF);
         s.kind = uint8_t(u.kind);
         s.faction = uint8_t(Faction::Thebes);
-        s.flags = (u.hurt > 0 ? kFlagHurt : 0) | (u.moving ? kFlagMoving : 0) | (u.cargo > 0 ? kFlagLoaded : 0) | (u.order == Unit::Order::Attack && u.cooldown > 0 ? kFlagAttacking : 0);
+        s.flags = (u.hurt > 0 ? kFlagHurt : 0) | (u.moving ? kFlagMoving : 0) | (u.cargo > 0 || u.timber > 0 ? kFlagLoaded : 0) | (u.order == Unit::Order::Attack && u.cooldown > 0 ? kFlagAttacking : 0);
         s.order = uint8_t(u.order);
         s.owner = u.owner;
         s.pack(out);
@@ -562,7 +562,9 @@ void GameServer::publish() {
             s.hero_alive = uint8_t(wood & 0xFF), s.respawn_ds = uint8_t((wood >> 8) & 0xFF);
         }
         if (p->faction == Faction::Thebes) s.goods = uint8_t(std::clamp(p->arms, 0, 255));  // Arms bought from Athens
-        if (p->faction == Faction::Athens) {  // reserved[4] = Grain waiting on the Farms, goods = Arms waiting in the Workshops (both cap 255)
+        if (p->faction == Faction::Athens) {  // reserved[4] = Grain waiting on the Farms, goods = Arms waiting in the Workshops (both cap 255); wood = timber in them
+            const int timber = sim_->athens_timber(i);
+            s.hero_alive = uint8_t(timber & 0xFF), s.respawn_ds = uint8_t((timber >> 8) & 0xFF);
             int grain = 0, arms = 0;
             for (const auto& [bid, b] : sim_->buildings()) {
                 if (b.owner != i || b.hp <= 0) continue;
@@ -646,7 +648,7 @@ void GameServer::publish() {
         s.kleos_goal = uint16_t(sim_->config().kleos_goal);
         for (uint8_t i = 0; i < seats_.size(); ++i)  // what the Thebes hold up is there for all to see
             if (sim_->player(i)->faction == Faction::Thebes) s.reserved[1] = uint8_t(sim_->doctrine_of(i));
-        s.reserved[0] = uint8_t(sim_->arms_policy());
+        s.reserved[0] = uint8_t(uint8_t(sim_->arms_policy()) | (sim_->timber_refused() ? 0x80 : 0));
         s.pack(out);
         upsert(sim_->match_entity(), kTypeMatch, buf, kMatchStateSize, {}, 0, Faction::None);
     }
