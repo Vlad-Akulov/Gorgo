@@ -14,6 +14,13 @@ Z / X / C: Arms at 22 silver, at 33, or not at all (20 s between changes). While
 Exchange buys Arms for 44 (up to the 2 a doctrine takes), which the Merchants keep, so Thebes are never cut off. Everyone's `MatchState` carries the
 policy. The Athens bot charges 33 while Thebes lead it by more than 30 Kleos; it never refuses.
 
+## Where the cities are
+
+The two cities stand at opposite ends of the north (`starts` in `maps/proto0.json`, about 270 m apart), with the port on
+the north shore halfway between them and the pass from Sparta opening onto the road. Whatever one city sends the other
+crosses that ground: Theban units walk to an Athenian Workshop for Arms, Theban Traders walk to an Athenian Farm for Grain.
+The Theban mines moved with the village. On a map without an `athens` start Athens settle beside Thebes, as before.
+
 ## The loop
 
 - **Farms** (build V, 100 Bronze, up to 5): up to three Workers standing at a Farm grow Grain (14 s per Grain per worker, so
