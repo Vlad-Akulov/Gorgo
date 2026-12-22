@@ -374,6 +374,14 @@ func _process(dt: float) -> void:
 		sow_hint.text = "Field being raised..."
 	elif capped:
 		sow_hint.text = "Population cap (%d/%d)." % [pop, pop_cap]
+		if view.is_scarce():  # a full city piles up silver: say what it is still good for
+			var places := pop_cap + 6 - pop  # adamantium troops have places of their own
+			var more := []
+			if places > 0:
+				more.append("%s still fit (%d, needs adamantium)." % ["Champions" if view.athens else "Brutes", places])
+			if not view.athens:
+				more.append("Spare silver buys upgrades: send a unit to the Exchange.")
+			sow_hint.text = "City full (%d/%d). %s" % [pop, pop_cap, " ".join(more)]
 	elif queued >= 4:
 		sow_hint.text = "Queue full."
 	else:

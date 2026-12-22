@@ -47,6 +47,7 @@ var _age := 0.0
 var sources_label: Label
 const FOLLOWER_RATE := 0.03  # Devotion per second per living Theban unit (GodConfig.per_follower_per_s)
 var buttons := {}
+const KEY_OF := {1: "1", 2: "2", 3: "3", 4: "4", 5: "5", 6: "6", 7: "7", 8: "8", 9: "9", 10: "0", 11: "-", 12: "="}  # the rest are click only
 var _toast := 0.0
 
 func _ready() -> void:
@@ -65,21 +66,28 @@ func _ready() -> void:
 	devotion_label = _label("", 1, Color.WHITE)  # (the top bar shows Devotion)
 	curse_label = _label("", 14, Color(1, 0.6, 0.5))
 	col.add_child(curse_label)
+	var grid := GridContainer.new()  # two columns: sixteen powers in one ran up over the top bar and hid the clock
+	grid.columns = 2
+	col.add_child(grid)
 	for p in POWERS:
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(320, 26)
+		b.custom_minimum_size = Vector2(250, 26)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.pressed.connect(_pick.bind(int(p.id)))
 		b.tooltip_text = str(p.what)
-		col.add_child(b)
+		grid.add_child(b)
 		buttons[int(p.id)] = b
-	col.add_child(_label("DEALS (30 Devotion, refunded if refused; +15 net if the vow is kept):", UiKit.FONT_SMALL, UiKit.accent_text()))
+	col.add_child(_label("DEALS  (30 Devotion; refunded if refused, +15 if the vow is kept)", UiKit.FONT_SMALL, UiKit.accent_text()))
+	var deals := GridContainer.new()
+	deals.columns = 2
+	col.add_child(deals)
 	for d in DEAL_BUTTONS:
 		var db := Button.new()
-		db.custom_minimum_size = Vector2(320, 24)
+		db.custom_minimum_size = Vector2(250, 24)
 		db.text = "%s  >  %s" % [d.name, d.to]
 		db.tooltip_text = str(d.what)
 		db.pressed.connect(func() -> void: Net.send_command({"type": "power", "id": int(d.id)}))
-		col.add_child(db)
+		deals.add_child(db)
 		_deal_buttons[int(d.id)] = db
 	_deal_status = _label("", UiKit.FONT_SMALL, UiKit.MUTED)
 	col.add_child(_deal_status)
@@ -158,7 +166,7 @@ func _process(dt: float) -> void:
 	for p in POWERS:
 		var left := int(cd[int(p.id) - 1]) if cd.size() >= int(p.id) else 0
 		var b: Button = buttons[int(p.id)]
-		var txt := "%d  %s  (%d)" % [int(p.id), p.name, int(p.cost)]
+		var txt := "%s  %s  (%d)" % [KEY_OF.get(int(p.id), "   "), p.name, int(p.cost)]
 		if left > 0:
 			txt += "  %ds" % left
 		if armed == int(p.id):
@@ -172,6 +180,7 @@ func _process(dt: float) -> void:
 	if int(cur.get("market", 0)) > 0: parts.append("market fever %ds" % int(cur.market))
 	if int(cur.get("stillness", 0)) > 0: parts.append("stillness %ds" % int(cur.stillness))
 	curse_label.text = "Active: " + ", ".join(parts) if not parts.is_empty() else ""
+	curse_label.visible = not parts.is_empty()
 	if _toast > 0:
 		_toast -= dt
 		if _toast <= 0:
@@ -192,8 +201,16 @@ func _refresh_daimon_box() -> void:
 	for mb in _mask_buttons:
 		(mb[1] as Button).button_pressed = (int(d.mask) & int(mb[0])) != 0
 
+func _power(id: int) -> Dictionary:  # by id, not by place in the list: the Daimon (12) sits last and there is no 13 or 14
+	for p in POWERS:
+		if int(p.id) == id:
+			return p
+	return {}
+
 func _pick(id: int) -> void:
-	var info: Dictionary = POWERS[id - 1]
+	var info := _power(id)
+	if info.is_empty():
+		return
 	if bool(info.aim):
 		armed = 0 if armed == id else id
 		return
@@ -204,7 +221,7 @@ func _cast(id: int, at: Vector2) -> void:
 	if view.net == null:
 		return
 	view.net.send_command({"t": "cmd", "type": "power", "id": id, "x": at.x, "y": at.y})
-	view.hud.toast("%s!" % POWERS[id - 1].name)
+	view.hud.toast("%s!" % _power(id).get("name", ""))
 
 ## Called by the view while it draws a Daimon row: remembers where it stands and whom it heals.
 func daimon_seen(id: int, pos: Vector2, hp: int, aura: int, mask: int) -> void:

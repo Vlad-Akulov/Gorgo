@@ -140,7 +140,7 @@ func setup(p_map_name: String = "") -> void:
 			])
 		else:
 			intro_banner = IntroBanner.make("You command Thebes. Win by earning Kleos.", [
-				"Drag a box to select units, right click to move them. Send some to every bronze mine.",
+				"Drag a box to select units, right click to move them. Send some to every silver mine.",
 				"You start with almost nothing. Click a Worker to build (a Sawmill first), and press 4 for more Workers at 2 silver.",
 				"Hold the mines for income, and corner the lone Spartan: killing the hero and its Standards is how you win.",
 				"Athens sells Arms: select a unit, press H. For 2 Arms take a doctrine (Z X C T R); the Scouts line says which one you need.",
@@ -1133,7 +1133,7 @@ func _on_event(ev) -> void:
 	var p := _event_xy(ev)
 	if t == "mine_changed":
 		var owner := int(ev.get("b", 0))
-		hud.toast("A bronze mine was claimed by Thebes" if owner == 2 else "A bronze mine was stripped by the Spartan")
+		hud.toast("A silver mine was claimed by Thebes" if owner == 2 else "A silver mine was stripped by the Spartan")
 		_burst(p, OWN_COLOR if owner == 2 else ENEMY_COLOR, 3.0)
 	elif t == "god_power":
 		if int(ev.get("a", 0)) == 12:  # a Daimon: 3 = it blessed someone, 4 = one fell
