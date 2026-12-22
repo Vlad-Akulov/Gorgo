@@ -50,11 +50,22 @@ def theban_brute(m, A, B):
 @asset("lambda_standard", "sparta", "Building: plants on a region, holds it for Sparta",
        (0.62, 0.10, 0.10), (0.72, 0.52, 0.22), 1.2, True)
 def lambda_standard(m, A, B):
-    m.cyl(B, (0, 0, 0), 1.2, 0.4, 8, r_top=1.0)
-    m.cyl(B, (0, 0.4, 0), 0.08, 4.2, 6)
-    m.box(A, (0.0, 3.0, 0), (1.6, 1.4, 0.05))  # banner
-    m.box(B, (0, 3.5, 0.05), (0.15, 0.7, 0.03), rot=(0, 0, 0.35))  # lambda stroke
-    m.box(B, (0, 3.5, 0.05), (0.15, 0.7, 0.03), rot=(0, 0, -0.35))
+    """A war banner on a stone footing, the lambda on both faces, a shield and two spears left beside it."""
+    m.cyl(B, (0, 0, 0), 1.2, 0.35, 8, r_top=1.0)
+    m.cyl(B, (0, 0.35, 0), 0.75, 0.3, 8, r_top=0.55)
+    m.cyl(B, (0, 0.6, 0), 0.09, 4.1, 6)  # pole
+    m.box(B, (0, 4.3, 0), (1.9, 0.11, 0.11))  # crossbar
+    m.cyl(B, (0, 4.7, 0), 0.18, 0.4, 6, r_top=0.0)  # spear tip
+    m.box(A, (0, 2.5, 0), (1.6, 1.8, 0.07))  # banner
+    for x in (-0.55, 0.55):
+        m.box(A, (x, 2.05, 0), (0.5, 0.45, 0.07))  # its two tails
+    for z in (0.06, -0.06):
+        m.box(B, (-0.48, 2.85, z), (0.18, 1.2, 0.04), rot=(0, 0, -0.42))  # the lambda
+        m.box(B, (0.48, 2.85, z), (0.18, 1.2, 0.04), rot=(0, 0, 0.42))
+    m.cyl(A, (0, 0.95, 0.85), 0.65, 0.14, 12, rot=(math.pi / 2 - 0.3, 0, 0))  # shield leaning on the footing
+    m.cyl(B, (0, 1.0, 1.0), 0.2, 0.12, 8, rot=(math.pi / 2 - 0.3, 0, 0))
+    for side in (-1, 1):  # spears planted crosswise behind
+        m.box(B, (0.9 * side, 0.1, -0.5), (0.08, 3.0, 0.08), rot=(0, 0, 0.3 * side))
 
 
 @asset("tooth_field", "thebes", "Building: sown teeth that raise Theban units",
@@ -97,11 +108,32 @@ def granary(m, A, B):
 
 @asset("agora_market", "athens", "Trade hub for Silver/Favor, 4x4 tiles", (0.93, 0.92, 0.86), (0.22, 0.38, 0.65), 4.0)
 def agora_market(m, A, B):
-    m.box(A, (0, 0, 0), (8, 0.3, 8))
-    for x in (-3, 3):
-        for z in (-3, 3):
-            m.cyl(A, (x, 0.3, z), 0.25, 3.0, 8)
-    m.box(B, (0, 3.3, 0), (7.4, 0.2, 7.4))
+    """A stoa (colonnade under a pitched blue roof) at the back, an open market court in front."""
+    m.box(A, (0, 0, 0), (8, 0.25, 8))  # two steps
+    m.box(A, (0, 0.25, 0), (7.4, 0.25, 7.4))
+    m.box(A, (0, 0.5, -3.3), (7.0, 2.8, 0.4))  # back wall
+    for i in range(6):
+        x = -3.2 + 1.28 * i
+        m.cyl(A, (x, 0.5, -0.8), 0.22, 2.6, 8, r_top=0.18)
+        m.box(A, (x, 3.1, -0.8), (0.55, 0.2, 0.55))  # capital
+    m.box(A, (0, 3.3, -2.05), (7.2, 0.35, 3.0))  # entablature
+    for side in (1, -1):  # the two slopes of the roof
+        m.box(B, (0, 4.04, -2.05 + 0.8 * side), (7.5, 0.18, 1.8), rot=(0.44 * side, 0, 0), y0=False)
+    for x in (-3.45, 3.45):  # stepped gable ends
+        for k, depth in enumerate((2.4, 1.6, 0.8)):
+            m.box(A, (x, 3.65 + 0.22 * k, -2.05), (0.2, 0.22, depth))
+    for x in (-2.4, 2.4):  # market stalls
+        m.box(A, (x, 0.5, 1.9), (1.5, 0.8, 0.8))
+        for dx in (-0.7, 0.7):
+            m.box(A, (x + dx, 0.5, 1.4), (0.12, 1.9, 0.12))
+        m.box(B, (x, 2.4, 1.8), (1.8, 0.12, 1.3))  # awning
+    m.cyl(A, (0, 0.5, 1.2), 0.6, 0.8, 8, r_top=0.5)  # altar and its flame
+    m.cyl(B, (0, 1.3, 1.2), 0.3, 0.8, 6, r_top=0.0)
+    for x, z in ((-0.9, 3.0), (-0.4, 3.2), (3.1, 0.4)):  # amphorae
+        m.cyl(B, (x, 0.5, z), 0.18, 0.35, 6, r_top=0.3)
+        m.cyl(B, (x, 0.85, z), 0.3, 0.3, 6, r_top=0.12)
+    for mat, tris in m.tris.items():  # buildings stand turned a quarter: face the court to -x so the camera sees into it
+        m.tris[mat] = [tuple((-v[2], v[1], v[0]) for v in t) for t in tris]
 
 
 @asset("city_wall", "athens", "Wall segment, one tile long, snaps end to end", (0.93, 0.92, 0.86), STONE, 2.0)
