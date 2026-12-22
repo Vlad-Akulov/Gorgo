@@ -108,6 +108,8 @@ func _ready() -> void:
 	_shop_panel.add_theme_color_override("font_outline_color", Color.BLACK)
 	_shop_panel.add_theme_constant_override("outline_size", 5)
 	_shop_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_shop_panel.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_shop_panel.size = Vector2(536, 0)
 	add_child(_shop_panel)
 	_abilities = Label.new()
 	_abilities.position = Vector2(24, 560)
@@ -153,7 +155,7 @@ func _process(dt: float) -> void:
 	_shrines.clear()
 	_shop_text = ""
 	_shop_panel.text = ""
-	_shop_panel.position = Vector2(get_viewport_rect().size.x - 520.0, 330)
+	_shop_panel.position = Vector2(get_viewport_rect().size.x - 550.0, 64)  # top right, clear of the sale prompt below
 	_objs.clear()
 	_maze_goal = ""
 	_carrying = false
