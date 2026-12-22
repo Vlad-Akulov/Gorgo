@@ -471,8 +471,11 @@ public:
     bool has_merchants() const;
     bool is_rts(uint8_t player) const { return player < players_.size() && (players_[player].faction == Faction::Thebes || players_[player].faction == Faction::Athens); }  // seats that sow units
     bool has_athens() const { return athens_present(); }
+    // The Argo's provisions: with `consume` false, only whether the Farms hold enough; with true, take it and pay Athens.
+    bool argo_provisions(bool consume);
     // What the Thebes' scouts report the hero is doing: 1 picking units off at range, 2 planting Standards, 3 raiding mines, 0 quiet.
-    int threat() const;
+    int threat() const;  // ... 4 the Gods cursed the harvest, 5 the Merchants are squeezing Thebes
+    bool smuggling() const;  // the Smugglers doctrine: Thebes pay no markup and feel no boycott
     int doctrine_of(uint8_t player) const { return player < players_.size() && players_[player].doctrine_left > 0 ? players_[player].doctrine : 0; }
     const MerchantState& merchant() const { return merchant_; }
     int merchant_guards() const { return merchant_.guards; }

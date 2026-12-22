@@ -150,7 +150,12 @@ void GameServer::pocket_tick() {
         if (u.hp > 0 && id <= 0xFFFF && in.size() < kMaxPocketIntruders && pocket_->inside(to_cm(u.pos.x), to_cm(u.pos.y)))
             in.push_back({uint16_t(id), to_cm(u.pos.x), to_cm(u.pos.y)});
     pocket_melee();
+    // Provisions: the Argo eats Athenian Grain. A fed turn has more action points; razed or empty Farms starve them.
+    const bool was_turn = pocket_->intruder_speed_pct() != 100;
+    const bool fed = sim_->argo_provisions(false);
+    pocket_->mission().pocket().set_bonus_ap(fed ? uint8_t(config_.sim.athens.argo_bonus_ap) : 0);
     if (pocket_->step(in)) pocket_dirty_ = true;
+    if (fed && !was_turn && pocket_->intruder_speed_pct() != 100 && pocket_->mission().pocket().status() == pocket::Status::kOpen) sim_->argo_provisions(true);
     for (const pocket::Hit& h : pocket_->fresh_hits()) {
         if (h.damage <= 0) continue;
         if (!sim_->hurt_hero(h.target, h.damage)) sim_->hurt_unit(h.target, h.damage);

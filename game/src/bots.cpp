@@ -125,7 +125,7 @@ void Bot::think_athens(Sim& sim, uint8_t player) {
     (void)agoras;
 }
 
-// Answer what the scouts report: the doctrine number is the threat number.
+// Answer what the scouts report: the doctrine number is the threat number (1..5).
 void Bot::thebes_doctrine(Sim& sim, uint8_t player) {
     const Player& p = *sim.player(player);
     const int t = sim.threat();

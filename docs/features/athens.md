@@ -41,3 +41,5 @@ Tests: `game/tests/test_athens.cpp`.
 - **Sparta:** razing a Farm or Workshop turns its stored Grain and Arms into the hero's goods.
 - **Gods:** Athenian units count as followers for Devotion, as Theban ones do; a bad harvest slows the Farms.
 - **Merchants:** they take 15% of any city's sale at the port, and their caravans buy Athenian Grain.
+- **Argo** (when the pocket is hosted, `--pocket-demo`): each Argo turn draws 2 Grain from Athenian Farms for +3 action points
+  per unit, paying Athens. Raze or drain the Farms and the Argo goes hungry.

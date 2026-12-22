@@ -13,10 +13,12 @@ bool Sim::has_merchants() const {
 }
 
 int Sim::markup_pct(bool weapon, Faction buyer) const {
+    if (buyer == Faction::Thebes && smuggling()) return std::min(100, merchant_.price_pct[weapon ? 3 : 2]);
     return merchant_.price_pct[weapon ? 3 : (buyer == Faction::Sparta ? 1 : 2)];
 }
 
 bool Sim::withheld(bool weapon, int slot, Faction buyer) const {
+    if (buyer == Faction::Thebes && smuggling()) return false;
     const uint8_t w = merchant_.withheld;
     if (weapon) return (w >> std::clamp(slot, 0, 2)) & 1;
     return (w >> (buyer == Faction::Sparta ? 3 : 4)) & 1;
@@ -54,8 +56,8 @@ void Sim::tick_merchants(float dt) {
         merchant_.kleos_carry += profit;
     }
     // A Theban Trader at the shop buys what the warehouse holds.
-    if (merchant_.warehouse > 0 && shop_.exists() && !((merchant_.withheld >> 5) & 1) && shop_.closed <= 0) {
-        const int price = std::max(1, m.goods_sell_bronze * merchant_.price_pct[4] / 100);
+    if (merchant_.warehouse > 0 && shop_.exists() && (!((merchant_.withheld >> 5) & 1) || smuggling()) && shop_.closed <= 0) {
+        const int price = std::max(1, m.goods_sell_bronze * (smuggling() ? std::min(100, merchant_.price_pct[4]) : merchant_.price_pct[4]) / 100);
         for (auto& [id, u] : units_) {
             if (merchant_.warehouse <= 0) break;
             if (u.kind != UnitKind::Trader || u.hp <= 0 || u.cargo >= config_.trade.trader_cargo_cap || distance(u.pos, shop_.pos) > config_.trade.shop_reach) continue;

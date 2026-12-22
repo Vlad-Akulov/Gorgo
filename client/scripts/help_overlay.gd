@@ -68,7 +68,7 @@ const THEBES := {
 		["5 / 6 / 7", "Sow a Slinger / Drummer (after the build-up) / Trader (carries the Spartan's goods to the port)"],
 		["G", "Send the selected units to the shop (drills and upgrades)"],
 		["H", "Send the selected units to Athens' workshop to buy Arms"],
-		["Z / X / C", "Counter doctrine for 2 Arms: Phalanx (vs ranged harm), Sappers (vs Standards), Hounds (vs mine raids). The Scouts line says which"],
+		["Z / X / C / T / R", "Counter doctrine for 2 Arms: Phalanx (ranged harm), Sappers (Standards), Hounds (mine raids), Hecatomb (the Gods), Smugglers (the Merchants)"],
 		["Arrows / Ctrl+WASD / screen edge", "Pan the camera"],
 		["Mouse wheel", "Zoom"],
 		["Click minimap", "Jump the camera"],

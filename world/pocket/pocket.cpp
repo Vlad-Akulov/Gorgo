@@ -315,7 +315,7 @@ StepEvents Pocket::step(std::span<const Intruder> intruders) {
             e.queue.clear(); e.head = 0; e.path.clear(); e.timer = 0; e.attacking = false; e.arming = false;
             if (c.phase == Phase::kArgoTurn) { e.armed = false; e.ow_timer = 0; }
             if (c.phase == Phase::kArgoTurn && units_[i].alive()) {
-                units_[i].ap = cfg_.ap_per_turn;
+                units_[i].ap = uint8_t(cfg_.ap_per_turn + bonus_ap_);
                 e.queue = std::move(e.pending);
                 e.pending.clear();
             }

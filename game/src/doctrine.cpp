@@ -8,6 +8,8 @@ namespace gorgo::game {
 
 int Sim::threat() const {
     const DoctrineConfig& d = config_.doctrine;
+    if (harvest_left_ > 0) return 4;  // the Gods have cursed the harvest
+    if (has_merchants() && (merchant_.price_pct[2] > 100 || merchant_.price_pct[4] > 100 || (merchant_.withheld & 0x30))) return 5;  // the Merchants are squeezing Thebes
     int standards = 0;
     for (const Player& p : players_)
         if (p.faction == Faction::Sparta) standards += p.standards;
@@ -23,6 +25,7 @@ void Sim::tick_doctrine(float dt) {
     for (Player& p : players_) {
         if (p.faction != Faction::Thebes) continue;
         if (p.doctrine_left > 0) {
+            if (p.doctrine == 4) harvest_left_ = 0;  // Hecatomb: the gods are bought off
             p.doctrine_left -= dt;
             if (p.doctrine_left <= 0) p.doctrine_left = 0, p.doctrine = 0, p.doctrine_cd = config_.doctrine.cooldown_s;
         } else if (p.doctrine_cd > 0) {
@@ -31,16 +34,23 @@ void Sim::tick_doctrine(float dt) {
     }
 }
 
-// Command::Type::Trade from a Theban player: building = the doctrine (1 Phalanx, 2 Sappers, 3 Hounds).
+// Command::Type::Trade from a Theban player: building = the doctrine (1 Phalanx, 2 Sappers, 3 Hounds, 4 Hecatomb, 5 Smugglers).
 CommandResult Sim::doctrine_command(uint8_t player_index, const Command& c) {
     Player& p = players_[player_index];
-    if (c.building < 1 || c.building > 3) return CommandResult::Invalid;
+    if (c.building < 1 || c.building > 5) return CommandResult::Invalid;
     if (p.doctrine_left > 0 || p.doctrine_cd > 0) return CommandResult::QueueFull;
     if (p.arms < config_.doctrine.arms_cost) return CommandResult::CannotAfford;
     p.arms -= config_.doctrine.arms_cost;
     p.doctrine = uint8_t(c.building);
     p.doctrine_left = config_.doctrine.duration_s;
+    if (p.doctrine == 4) harvest_left_ = 0;
     return CommandResult::Ok;
+}
+
+bool Sim::smuggling() const {
+    for (const Player& p : players_)
+        if (p.faction == Faction::Thebes && p.doctrine_left > 0 && p.doctrine == 5) return true;
+    return false;
 }
 
 }  // namespace gorgo::game

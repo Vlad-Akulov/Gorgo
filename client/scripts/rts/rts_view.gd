@@ -1424,6 +1424,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_Z: doctrine(1)
 			KEY_X: doctrine(2)
 			KEY_C: doctrine(3)
+			KEY_T: doctrine(4)
+			KEY_R: doctrine(5)
 			KEY_H: send_to_workshop()
 
 # ---- shop -------------------------------------------------------------------------------
@@ -1486,7 +1488,7 @@ func command(type: String, target: Vector2) -> void:
 		return
 	net.send_command({"t": "cmd", "type": type, "units": ids, "x": target.x, "y": target.y})
 
-## A Theban counter doctrine (1 Phalanx, 2 Sappers, 3 Hounds); the server checks the Arms and the rest period.
+## A Theban counter doctrine (1 Phalanx, 2 Sappers, 3 Hounds, 4 Hecatomb, 5 Smugglers); the server checks the Arms and the rest period.
 func doctrine(id: int) -> void:
 	if athens or net == null or int(me().get("arms", 0)) < 2:
 		return
