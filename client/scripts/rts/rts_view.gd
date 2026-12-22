@@ -1658,6 +1658,9 @@ func _unhandled_input(ev: InputEvent) -> void:
 	elif ev is InputEventMouseMotion and drag_active:
 		drag_to = ev.position
 	elif ev is InputEventKey and ev.pressed and not ev.echo and not ev.ctrl_pressed:
+		# The Gods, the Merchants and spectators have no town: only the keys that command a guard or move the eye.
+		if gods_panel != null and not (ev.keycode in [KEY_A, KEY_S, KEY_F, KEY_SPACE]):
+			return
 		match ev.keycode:
 			KEY_A: attack_armed = true
 			KEY_S: command("stop", Vector2.ZERO)

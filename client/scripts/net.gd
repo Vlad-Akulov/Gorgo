@@ -8,6 +8,7 @@ signal welcome_received(w: Dictionary)
 signal new_match  # the welcome names another match than the one we were in: drop what belongs to the old one
 signal status_changed(s: Dictionary)
 signal command_result(r: Dictionary)
+signal command_sent(m: Dictionary)  # every order as it leaves, for the controls test
 signal pocket_arena_received(a: Dictionary)
 signal pocket_state_received(s: Dictionary)
 signal maze_received(m: Dictionary)
@@ -99,6 +100,7 @@ func send_input(mx: int, my: int, yaw: int, pitch: int, buttons: int) -> void:
 func send_command(cmd: Dictionary) -> void:
 	var m := cmd.duplicate()
 	m["t"] = "cmd"
+	command_sent.emit(m)
 	if fake:
 		var res: String = _fake_state.on_command(m)
 		if res != "":
@@ -120,6 +122,7 @@ func my_hero() -> Array:
 ## {"k":"move","x":cx,"y":cy} | {"k":"attack","id":intruder_id} | {"k":"overwatch"}; at most 8. An empty array clears.
 ## Only the real server hosts a pocket (start the server with --pocket-demo).
 func send_pocket_orders(unit: int, orders: Array) -> void:
+	command_sent.emit({"t": "pocket_orders", "unit": unit, "orders": orders})
 	if not fake:
 		_send({"t": "pocket_orders", "unit": unit, "orders": orders})
 
