@@ -38,6 +38,7 @@ var tick_hz: int = 60
 var pocket_arena: Dictionary = {}  # last arena message, for a view that starts late
 var weapon_offers: Array = []  # weapon codes (WeaponNames) the shop sells this match, from the welcome
 var match_seed: int = 0  # from the welcome; monster routes and other cosmetic detail derive from it
+var match_seconds: int = 0  # the match length, from the welcome; 0 until it arrives
 
 var interp = InterpScript.new()
 var show_debug := false
@@ -214,6 +215,7 @@ func _handle(m: Dictionary) -> void:
 			tick_hz = int(m.get("tick_hz", 60))
 			match_seed = int(m.get("seed", 0))
 			weapon_offers = m.get("weapons", [])
+			match_seconds = int(m.get("match_seconds", 0))
 			interp.tick_hz = float(tick_hz)  # (the bridge repeats the welcome every second: do not clear here)
 			welcome_received.emit(m)
 		"status":
