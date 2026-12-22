@@ -161,6 +161,13 @@ TEST(merchants_buy_the_spartans_goods_and_resell_them_to_a_trader_at_the_shop) {
     CHECK_EQ(r.sim.merchant().warehouse, 0);
     CHECK_EQ(r.sim.units().at(tr).cargo, 6);
     CHECK_EQ(int(std::lround(r.purse(r.mc).bronze - silver1)), 6 * price);
+    int announced = 0;  // both sides hear of it: a negative GoodsSold names the Trader, its owner and what it paid
+    for (const Event& e : r.sim.take_events())
+        if (e.type == Event::Type::GoodsSold && e.value < 0) {
+            CHECK(e.a == tr && e.b == r.th && e.value == -6 * price);
+            ++announced;
+        }
+    CHECK_EQ(announced, 1);
     CHECK(r.sim.kleos(Faction::Merchants) >= 0);
 }
 

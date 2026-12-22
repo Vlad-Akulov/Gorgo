@@ -1761,7 +1761,10 @@ func command(type: String, target: Vector2) -> void:
 
 ## A Theban counter doctrine (1 Phalanx, 2 Sappers, 3 Hounds, 4 Hecatomb, 5 Smugglers); the server checks the Arms and the rest period.
 func doctrine(id: int) -> void:
-	if athens or net == null or int(me().get("arms", 0)) < 2:
+	if athens or net == null:
+		return
+	if int(me().get("arms", 0)) < 2:
+		hud.toast("A doctrine takes 2 Arms: press H to buy them at Athens' workshop")
 		return
 	net.send_command({"t": "cmd", "type": "trade", "act": id})
 

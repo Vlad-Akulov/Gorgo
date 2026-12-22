@@ -22,7 +22,8 @@ for seat in "${seats[@]}"; do
     "$BUILD/game/gorgo_client_bridge" --server "127.0.0.1:$PORT" > /tmp/gorgo_bridge.log 2>&1 & B=$!
     sleep 0.5
     timeout 300 "$GODOT" --path client --rendering-driver opengl3 -s res://tests/e2e_controls.gd -- "$seat" > "/tmp/controls_$seat.log" 2>&1 || status=1
-    grep -E "^FAIL|checks,|SCRIPT ERROR|Parse Error" "/tmp/controls_$seat.log" || echo "$seat: no result (see /tmp/controls_$seat.log)"
+    grep -E "^FAIL|checks,|SCRIPT ERROR|Parse Error" "/tmp/controls_$seat.log" || { echo "$seat: no result (see /tmp/controls_$seat.log)"; status=1; }
+    grep -qE "SCRIPT ERROR|Parse Error" "/tmp/controls_$seat.log" && status=1  # a script error cuts a seat's checks short
     kill $B $S 2>/dev/null; wait $B $S 2>/dev/null
 done
 exit $status

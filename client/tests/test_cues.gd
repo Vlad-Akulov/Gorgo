@@ -1,0 +1,52 @@
+extends SceneTree
+## Each link of the cross-faction economy is announced to the seats it touches.
+##   godot --headless --path client -s res://tests/test_cues.gd
+
+var failed := 0
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	await process_frame
+	var net := root.get_node("Net")
+	var hud := root.get_node("WorldEventsHud")
+	const SPARTA := 1
+	const THEBES := 2
+	const MERCHANTS := 5
+	const ATHENS := 8
+	# [seat, its player index, event {a, b, value}, words the line must hold ("" = the seat hears nothing)]
+	var cases := [
+		[SPARTA, 0, ["pelts_sold", 2, ATHENS, 40], "+40 Drachma"],
+		[ATHENS, 4, ["pelts_sold", 2, ATHENS, 40], "you: your Tannery"],
+		[THEBES, 1, ["pelts_sold", 2, ATHENS, 40], "Athens, to arm"],
+		[THEBES, 1, ["tanned", 7, 1, 1], "Tannery: your spearmen"],
+		[SPARTA, 0, ["adamant_sold", 1, THEBES, 30], "to Thebes  (+30 Drachma)"],
+		[THEBES, 1, ["adamant_sold", 1, THEBES, 30], "heaviest troops"],
+		[ATHENS, 4, ["grain_delivered", 9, 4, 3], "3 Grain to the Workshop"],
+		[ATHENS, 4, ["grain_sold", 9, 4, 6], "bought Grain: +6"],
+		[THEBES, 1, ["arms_bought", 9, 1, 4], "Arm bought for 4"],
+		[ATHENS, 4, ["arms_bought", 9, 1, 4], "Thebes bought an Arm: +4"],
+		[ATHENS, 4, ["port_sale", 9, 4, 12], "Trader sold at the port: +12"],
+		[MERCHANTS, 3, ["port_sale", 9, 3, 12], "caravan sold at the port: +12"],
+		[THEBES, 1, ["port_sale", 9, 4, 12], ""],
+		[SPARTA, 0, ["goods_sold", 0, 0, 24], "+24 Drachma"],
+		[MERCHANTS, 3, ["goods_sold", 0, 0, 24], "into your warehouse"],
+		[SPARTA, 0, ["goods_sold", 5, 0, 0], "took goods"],
+		[THEBES, 1, ["goods_sold", 9, 1, -15], "bought goods at the Exchange for 15"],
+		[MERCHANTS, 3, ["goods_sold", 9, 1, -15], "from your warehouse: +15"],
+		[ATHENS, 4, ["goods_sold", 9, 1, -15], ""],
+	]
+	for c in cases:
+		net.me_faction = c[0]
+		net.me_player = c[1]
+		hud._cue.text = ""
+		net.event_received.emit({"type": c[2][0], "a": c[2][1], "b": c[2][2], "value": c[2][3]})
+		var got: String = hud._cue.text
+		if (c[3] == "" and got != "") or (c[3] != "" and not got.contains(c[3])):
+			failed += 1
+			print("FAIL seat %d %s: \"%s\", wanted \"%s\"" % [c[0], c[2], got, c[3]])
+	print("cues: %d cases, %d failed" % [cases.size(), failed])
+	quit(0 if failed == 0 else 1)

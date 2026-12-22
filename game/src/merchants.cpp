@@ -73,6 +73,7 @@ void Sim::tick_merchants(float dt) {
             buyer.bronze -= double(n) * price;
             u.cargo += n;
             merchant_.warehouse -= n;
+            emit({Event::Type::GoodsSold, u.id, u.owner, shop_.pos, {}, -n * price});  // (a negative value: bought from the warehouse)
             const double profit = double(n) * std::max(0, price - m.goods_buy_silver);
             for (Player& p : players_)
                 if (p.faction == Faction::Merchants) p.bronze += double(n) * price;  // Bronze changes hands at par for Silver
