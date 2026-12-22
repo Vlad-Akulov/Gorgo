@@ -393,7 +393,7 @@ void Sim::tick_trader(Unit& u) {
             return;
         }
     }
-    if (athens_present() && !caravan && theban_trader_farm(u)) return;
+    if (athens_present() && theban_trader_farm(u)) return;  // (Merchants' caravans buy Athenian Grain too, with Silver)
     TradePost* near_post = nullptr;
     float best = t.post_search_m;
     for (TradePost& tp : posts_) {

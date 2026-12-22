@@ -227,6 +227,8 @@ func _process(dt: float) -> void:
 	score_label.text = "Kleos   Sparta %d   |   Thebes %d   (goal %d)" % [int(m.get("sparta", 0)), int(m.get("thebes", 0)), goal]
 	if int(me.get("faction", 0)) == Net.FACTION_MERCHANTS:
 		score_label.text += "   |   Your profit %d" % int(me.get("kleos", 0))
+	elif view.athens:
+		score_label.text += "   |   Your trade %d" % int(me.get("kleos", 0))
 	var left: int = int(m.get("left", 0))
 	clock_label.text = "%d:%02d" % [left / 60, left % 60]
 	match int(m.get("phase", 1)):
