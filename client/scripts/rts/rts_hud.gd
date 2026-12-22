@@ -61,7 +61,7 @@ func _ready() -> void:
 	_panel_bg_style = UiKit.panel_style()
 
 	# Top bar (the standard layout: purse, score, clock)
-	bronze_label = _label("Bronze 0", 22, Color(0.95, 0.75, 0.3))
+	bronze_label = _label("Silver 0", 22, Color(0.95, 0.75, 0.3))
 	pop_label = _label("Pop 0/80", 22, Color(0.85, 0.9, 1))
 	score_label = _label("Kleos", 20, Color(1, 1, 1))
 	clock_label = _label("10:00", 22, Color(0.9, 0.9, 1))

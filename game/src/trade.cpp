@@ -349,10 +349,12 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
     double& purse = p.faction == Faction::Sparta ? p.drachma : p.bronze;
     if (purse < cost) return CommandResult::CannotAfford;
     purse -= cost;
-    p.spent += cost;
-    add_devotion(double(cost) * config_.gods.tithe_pct / 100.0);  // the gods take their tithe
-    shop_.till += cost;
-    merchant_sale(cost);
+    // Scarce Theban prices are a twelfth of the Exchange's scale; what the counter, the Gods and the Merchants see is not.
+    const int worth = config_.economy.scarce && p.faction == Faction::Thebes ? cost * 12 : cost;
+    p.spent += worth;
+    add_devotion(double(worth) * config_.gods.tithe_pct / 100.0);  // the gods take their tithe
+    shop_.till += worth;
+    merchant_sale(worth);
     ++level;
     if (item->id == Item::HeroHp) {  // the extra health arrives at once, not at the next respawn
         if (Hero* h = hero_of(player_index)) h->hp += config_.trade.hero_hp_per_level;
