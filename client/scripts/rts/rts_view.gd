@@ -135,14 +135,14 @@ func setup(p_map_name: String = "") -> void:
 	if not _oa.has("nointro") and gods_panel == null:
 		if athens:
 			intro_banner = IntroBanner.make("You run Athens. Win by trade: Grain and Arms sold earn Kleos.", [
-				"Select your Agora and press 1 for Workers: they walk to your Farm and grow Grain.",
+				"Click a Worker to build. Select your Agora and press 1 for more: they walk to your Farm and grow Grain.",
 				"Press 2 for a Trader: it carries Grain to your Workshop, which makes Arms, and the rest to the port.",
 				"Thebes buy your Arms. Select the Workshop and press 4 to raise a Hoplite (1 Arm) and guard the town from the Spartan.",
 			])
 		else:
 			intro_banner = IntroBanner.make("You command Thebes. Win by earning Kleos.", [
 				"Drag a box to select units, right click to move them. Send some to every bronze mine.",
-				"You start with almost nothing. Press 4 for a Worker (2 silver) and V for a Sawmill: Workers split between your mines and the wood.",
+				"You start with almost nothing. Click a Worker to build (a Sawmill first), and press 4 for more Workers at 2 silver.",
 				"Hold the mines for income, and corner the lone Spartan: killing the hero and its Standards is how you win.",
 				"Athens sells Arms: select a unit, press H. For 2 Arms take a doctrine (Z X C T R); the Scouts line says which one you need.",
 			])
@@ -879,6 +879,13 @@ func build_blocked(bk: int) -> String:
 func can_afford_build() -> bool:
 	return build_blocked(2) == ""
 
+## The first selected Worker's node, or null: who the build menu pops up beside.
+func selected_builder() -> Node3D:
+	for id in selected:
+		if ents.has(id) and ents[id].group == "unit" and int(ents[id].kind) == 4:
+			return ents[id].node
+	return null
+
 func start_build(kind: int = 2) -> void:
 	if build_mode:
 		return
@@ -943,6 +950,10 @@ func confirm_build() -> void:
 		return
 	_build_pending = true
 	net.send_command({"t": "cmd", "type": "build", "x": _build_pos.x, "y": _build_pos.y, "kind": build_kind})
+	# The builders who were picked walk over to the site.
+	var builders: Array = selected.keys().filter(func(id): return ents.has(id) and ents[id].group == "unit" and int(ents[id].kind) == 4)
+	if not builders.is_empty():
+		net.send_command({"t": "cmd", "type": "move", "units": builders.slice(0, 64), "x": _build_pos.x + 3.0, "y": _build_pos.y + 3.0})
 	cancel_build()
 
 func _ensure(id: int, group: String, kind: int, entity: String, color: Color, own: bool) -> Dictionary:

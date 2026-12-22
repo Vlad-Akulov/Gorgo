@@ -144,6 +144,7 @@ func _ready() -> void:
 	build_button.custom_minimum_size = Vector2(78, 46)
 	build_button.pressed.connect(func(): view.start_build(2))
 	brow.add_child(build_button)
+	build_button.visible = false  # building lives in the builder's menu (build_menu.gd)
 	for spec in ([[7, "V Farm\n100"], [8, "N Workshop\n160"]] if view.athens else [[4, "V Sawmill\n80"], [5, "N Barracks\n70 + 60w"], [6, "M Pit\n90 + 80w"]]):
 		var bb := Button.new()
 		bb.text = spec[1]
@@ -151,6 +152,7 @@ func _ready() -> void:
 		var bk: int = spec[0]
 		bb.pressed.connect(func(): view.start_build(bk))
 		brow.add_child(bb)
+		bb.visible = false
 		house_buttons[bk] = bb
 	# Thebes' counter doctrines: what the scouts report, and three answers bought with Athenian Arms.
 	doctrine_label = _label("", 14, Color(1.0, 0.85, 0.5))
@@ -198,6 +200,10 @@ func _ready() -> void:
 	hint_label = _label(UiKit.hint_for(int(view.net.me_faction) if (view.gods_panel != null or view.athens) else Net.FACTION_THEBES), UiKit.FONT_SMALL, UiKit.MUTED)
 	col.add_child(hint_label)
 
+	if view.gods_panel == null:
+		var menu: PanelContainer = load("res://scripts/rts/build_menu.gd").new()
+		menu.view = view
+		add_child(menu)
 	box_layer = Control.new()
 	box_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	box_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -314,7 +320,7 @@ func _process(dt: float) -> void:
 	if not field.is_empty() and field.get("building", false):
 		field_label.text = "%s being raised" % ("Building" if view.athens else "Tooth field")
 	_age += dt
-	goal_label.visible = view.gods_panel == null and not view.athens and not is_instance_valid(view.intro_banner) and _age < 12.0 and int(m.get("phase", 1)) != 2
+	goal_label.visible = view.gods_panel == null and not view.athens and not is_instance_valid(view.intro_banner) and view.selected_builder() == null and _age < 12.0 and int(m.get("phase", 1)) != 2
 	var queued: int = int(field.get("queued", 0)) if not field.is_empty() else 0
 	var season_n := int((view._world.get("shop", {}) as Dictionary).get("season", 3)) if view._world.get("shop", null) is Dictionary else 3
 	for s in (SOW_ATHENS if view.athens else SOW):
@@ -322,6 +328,7 @@ func _process(dt: float) -> void:
 		var field_k: Dictionary = view.field_for(s.kind) if view.is_tiered() else field
 		if view.is_tiered() and field_k.is_empty():
 			why = "%s is raised at the %s: build one (%s)." % [s.name, "Workshop" if s.kind == 9 else ("Barracks" if s.kind in [2, 5] else ("Pit" if s.kind in [3, 6] else ("Agora" if view.athens else "tooth field"))), "N" if s.kind in [2, 5, 9] else ("M" if s.kind in [3, 6] else "B")]
+			why += " Click a Worker to build."
 		elif view.is_tiered() and int(field_k.queued) >= 4:
 			why = "That building's queue is full (4)."
 		elif s.kind == 9 and int(field_k.get("stock", 0)) <= 0:
@@ -345,7 +352,7 @@ func _process(dt: float) -> void:
 		sow_buttons[s.kind].tooltip_text = why
 	# One line that always says what to do, or what is in the way.
 	if field.is_empty():
-		sow_hint.text = "No %s: press B, click a green spot (%s)." % ["agora" if view.athens else "tooth field", view.price_text(view.build_price(2))]
+		sow_hint.text = "No %s: click a Worker to build one, or press B (%s)." % ["agora" if view.athens else "tooth field", view.price_text(view.build_price(2))]
 	elif field.get("building", false):
 		sow_hint.text = "Field being raised..."
 	elif capped:
@@ -364,7 +371,6 @@ func _process(dt: float) -> void:
 	for bk in house_buttons:
 		var hb: Button = house_buttons[bk]
 		hb.text = "%s\n%s" % [HOUSE_NAMES[bk], view.price_text(view.build_price(bk))]
-		hb.visible = tiered
 		var blocked: String = view.build_blocked(bk)
 		hb.disabled = blocked != ""
 		hb.tooltip_text = blocked if blocked != "" else "Click a green spot near your units."
