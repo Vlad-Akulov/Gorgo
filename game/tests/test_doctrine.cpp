@@ -74,3 +74,22 @@ TEST(the_scouts_read_the_merchants_and_smugglers_answer_them) {
     CHECK(r.doctrine(5) == CommandResult::Ok);
     CHECK(r.sim.smuggling());
 }
+
+// Thebes are told what the doctrine they paid for actually did.
+TEST(a_doctrine_reports_what_it_achieved_when_it_ends) {
+    Rig r;
+    const uint32_t a = r.sim.spawn_unit(r.th, UnitKind::Shieldwall, Vec2{100, 100});
+    r.sim.give_arms_for_tests(r.th, 2);
+    CHECK(r.doctrine(1) == CommandResult::Ok);
+    r.sim.damage_unit_for_tests(a, 40, r.sp);
+    const int taken = 200 - r.sim.units().at(a).hp;
+    r.sim.take_events();
+    int results = 0, value = -1;
+    for (int i = 0; i < int(61 * r.sim.config().tick_hz); ++i) {
+        r.sim.tick();
+        for (const Event& e : r.sim.take_events())
+            if (e.type == Event::Type::DoctrineResult && e.a == 1) ++results, value = e.value;
+    }
+    CHECK_EQ(results, 1);
+    CHECK(value > 0 && taken + value <= 40);
+}

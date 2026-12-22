@@ -154,6 +154,9 @@ struct Event {
         PeltsSold,        // a = how many, b = the buying Faction, value = Drachma the Spartan was paid
         Tanned,           // a = tannery id, b = its owner, value = gear now worked (1..max)
         AdamantSold,      // a = bars, b = the buying Faction, value = Drachma the Spartan was paid
+        DoctrineResult,   // a doctrine ran out: a = its id, b = the Theban player, value = what it did (Phalanx: damage turned
+                          // aside; Sappers: extra damage to Standards; Hounds: mines still raided; Hecatomb: seconds of
+                          // curse lifted; Smugglers: 0)
     };
     Type type = Type::Fire;
     uint32_t a = 0, b = 0;
@@ -343,6 +346,7 @@ struct Player {
     int arms = 0;                       // Thebes: Arms bought from Athens (they stand in for wood)
     uint8_t doctrine = 0;               // Thebes: the active counter doctrine (1 Phalanx, 2 Sappers, 3 Hounds), 0 none
     float doctrine_left = 0, doctrine_cd = 0;
+    float doctrine_tally = 0;           // what the doctrine in force has achieved (Event::Type::DoctrineResult)
     int pelts = 0;                      // the Spartan: skins he carries. A city: skins waiting for its Tannery
     int gear = 0;                       // a city: pelts its Tannery has worked into gear for its spearmen (tannery.h)
     float tan = 0;                      // seconds worked on the next one

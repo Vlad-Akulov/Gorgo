@@ -694,7 +694,11 @@ void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
     if (attacker_player < players_.size() && players_[attacker_player].faction == Faction::Sparta && u.owner < players_.size() && players_[u.owner].faction != Faction::Merchants) {
         if (players_[u.owner].conduct) players_[u.owner].conduct_broken = kConductBrokenS;  // he drew blood under their protection
         if (players_[u.owner].faction == Faction::Thebes) intel_[0] += float(amount);  // the Thebes' scouts are watching
-        if (doctrine_of(u.owner) == 1) amount = std::max(1, amount * config_.doctrine.phalanx_taken_pct / 100);  // Phalanx
+        if (doctrine_of(u.owner) == 1) {  // Phalanx
+            const int blunted = std::max(1, amount * config_.doctrine.phalanx_taken_pct / 100);
+            players_[u.owner].doctrine_tally += float(std::max(0, std::min(amount, u.hp) - blunted));
+            amount = blunted;
+        }
     }
     if (is_spearman(u.kind)) amount = std::max(1, amount * (100 - config_.tannery.armour_pct_per_level * armour_level(u.owner)) / 100);  // leather from the Tannery
     u.hp -= amount;
@@ -716,7 +720,11 @@ void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
 
 void Sim::damage_building(Building& b, int amount, uint8_t attacker_player) {
     if (b.hp <= 0) return;
-    if (b.kind == BuildingKind::Standard && attacker_player < players_.size() && doctrine_of(attacker_player) == 2) amount = amount * config_.doctrine.sapper_standard_pct / 100;  // Sappers
+    if (b.kind == BuildingKind::Standard && attacker_player < players_.size() && doctrine_of(attacker_player) == 2) {  // Sappers
+        const int heavy = amount * config_.doctrine.sapper_standard_pct / 100;
+        players_[attacker_player].doctrine_tally += float(std::max(0, std::min(heavy, b.hp) - amount));
+        amount = heavy;
+    }
     b.hp -= amount;
     b.hurt = 0.15f;
     emit({Event::Type::Hit, b.id, attacker_player, b.pos, {}, amount});
@@ -1267,6 +1275,9 @@ void Sim::tick_mines(float dt) {
         n.capture = 0;
         n.owner = claiming ? Faction::Thebes : Faction::None;
         if (raiding) add_kleos(Faction::Sparta, kKleosMineRaid), intel_[2] += 1.0f;
+        if (raiding)
+            for (Player& q : players_)
+                if (q.faction == Faction::Thebes && q.doctrine_left > 0 && q.doctrine == 3) q.doctrine_tally += 1;
         if (raiding)
             for (Player& q : players_)
                 if (q.faction == Faction::Thebes && q.conduct) q.conduct_broken = kConductBrokenS;

@@ -10,7 +10,12 @@ const DOCTRINES := [
 	{"id": 4, "name": "Hecatomb", "key": "T", "what": "Lifts the Gods' bad harvest and holds it off for 60 s."},
 	{"id": 5, "name": "Smugglers", "key": "R", "what": "60 s: no Merchant markup or boycott on Thebes."},
 ]
-const THREATS := ["quiet", "the hero is picking units off: Phalanx", "Standards are planted: Sappers", "your mines are being raided: Hounds", "the Gods cursed your harvest: Hecatomb", "the Merchants are squeezing you: Smugglers"]
+# What the scouts see the rival doing; index = the threat, which is also the id of the doctrine that answers it.
+const THREATS := ["All quiet. No rival needs answering.", "The hero is cutting your soldiers down.", "The hero has planted a Standard: it earns him Kleos.",
+	"The hero is raiding your mines.", "The Gods have cursed your harvest.", "The Merchants are charging you more."]
+const DOCTRINE_S := 60
+const REST_S := 25
+const ARM_SILVER := 22  # game/include/gorgo/game/athens.h arm_price
 const SOW_ATHENS := [
 	{"kind": 4, "name": "Worker", "cost": 12, "key": "1"},
 	{"kind": 7, "name": "Trader", "cost": 25, "key": "2"},
@@ -54,6 +59,11 @@ var build_button: Button
 var house_buttons := {}  # building kind -> button (tiered economy)
 var doctrine_label: Label
 var doctrine_buttons := {}
+var _doctrine_seen := 0
+var _doctrine_since := 0
+var _resting_since := 0
+var _was_resting := false
+var _last_result := ""  # what the last doctrine achieved: it stays in the report until the next one
 var shop_label: Label
 var shop_buttons := {}
 var minimap
@@ -137,7 +147,7 @@ func _ready() -> void:
 	panel.add_child(col)
 	info_label = _label("Nothing selected", 18, Color.WHITE)
 	col.add_child(info_label)
-	field_label = _label("Tooth field", 16, Color(0.8, 0.7, 1.0))
+	field_label = _label("Tooth field", 16, UiKit.accent_text())
 	col.add_child(field_label)
 	field_bar = ProgressBar.new()
 	field_bar.custom_minimum_size = Vector2(0, 12)
@@ -171,12 +181,12 @@ func _ready() -> void:
 		bb.visible = false
 		house_buttons[bk] = bb
 	# Thebes' counter doctrines: what the scouts report, and three answers bought with Athenian Arms.
-	doctrine_label = _label("", 14, Color(1.0, 0.85, 0.5))
+	doctrine_label = _label("", 14, UiKit.accent_text() if view.athens else Color(1.0, 0.85, 0.5))
 	col.add_child(doctrine_label)
 	var drow := HBoxContainer.new()
 	col.add_child(drow)
 	drow.visible = not view.athens
-	doctrine_label.visible = not view.athens
+	# Athens reads this line too: there it is the market report (_update_market).
 	for d in DOCTRINES:
 		var db := Button.new()
 		db.text = "%s %s\n2 arms" % [d.key, d.name]
@@ -221,6 +231,7 @@ func _ready() -> void:
 	hint_label = _label(UiKit.hint_for(int(view.net.me_faction) if (view.gods_panel != null or view.athens) else Net.FACTION_THEBES), UiKit.FONT_SMALL, UiKit.MUTED)
 	col.add_child(hint_label)
 
+	Net.event_received.connect(_on_hud_event)
 	if view.gods_panel == null:
 		var menu: PanelContainer = load("res://scripts/rts/build_menu.gd").new()
 		menu.view = view
@@ -335,37 +346,9 @@ func _refresh() -> void:
 			bronze_label.text += "   March +%d" % (gear / 2)
 	_update_shop(me, bronze)
 	if view.gods_panel == null and not view.athens:
-		var active := int(me.get("doctrine", 0))
-		var line: String = "Scouts: " + THREATS[clampi(int(me.get("threat", 0)), 0, 5)]
-		if active > 0:
-			line = "%s is in force.  %s" % [DOCTRINES[active - 1].name, line]
-		elif int(me.get("doctrine_cd", 0)) == 1:
-			line = "Doctrine resting.  " + line
-		elif int(me.get("arms", 0)) < 2:
-			line += "  (need 2 Arms: select a unit and press H)"
-		doctrine_label.text = line
-		# The one the scouts advise is gold; the one in force is green. (Threat and doctrine ids match.)
-		var advised := int(me.get("threat", 0))
-		for id in doctrine_buttons:
-			var tint := Color.WHITE
-			if id == active:
-				tint = Color(0.5, 1.9, 0.6)
-			elif active == 0 and id == advised:
-				tint = Color(1.9, 1.5, 0.45)
-			doctrine_buttons[id].self_modulate = tint
-			doctrine_buttons[id].text = "%s %s\n%s" % [DOCTRINES[id - 1].key, DOCTRINES[id - 1].name, "in force" if id == active else ("advised" if id == advised else "2 arms")]
-			var why := ""
-			if id == active:
-				why = "In force now."
-			elif active > 0:
-				why = "Only one doctrine at a time: %s is in force." % DOCTRINES[active - 1].name
-			elif int(me.get("doctrine_cd", 0)) == 1:
-				why = "Your scholars are resting from the last doctrine."
-			elif int(me.get("arms", 0)) < 2:
-				why = "Needs 2 Arms, you have %d: select a unit and press H to buy from Athens." % int(me.get("arms", 0))
-			doctrine_buttons[id].disabled = why != ""
-			var what: String = DOCTRINES[id - 1].what
-			doctrine_buttons[id].tooltip_text = what if why == "" else "%s\n%s" % [what, why]
+		_update_doctrines(me)
+	elif view.gods_panel == null:
+		_update_market(me)
 	var pop: int = int(me.get("pop", 0))
 	var pop_cap: int = int(me.get("pop_cap", 0))
 	safe_button.visible = view.is_scarce()
@@ -540,3 +523,73 @@ func _locked(kind: int, me: Dictionary, season: int) -> bool:
 
 func _locked_why(kind: int) -> String:
 	return "arrives when the build-up ends (season 3)." if kind >= 5 else "buy its drill at the Corinthian Exchange (G sends a unit there)."
+
+
+## Athens' side of the same line: not a threat to answer but a customer to supply.
+func _update_market(me: Dictionary) -> void:
+	var arms := int(me.get("arms", 0))
+	doctrine_label.text = "Market: %d Arm%s ready. Thebes pay %d silver and 1 Kleos for each they fetch from a Workshop.\nEvery 2 Grain sold at the port or to Thebes is 1 Kleos." % [arms, "" if arms == 1 else "s", ARM_SILVER]
+
+## The scouts' report and the counter to it: what the rival is doing, which doctrine answers it, its price, and how long
+## the one in force (or the rest after it) has left.
+func _update_doctrines(me: Dictionary) -> void:
+	var active := clampi(int(me.get("doctrine", 0)), 0, 5)
+	var resting := int(me.get("doctrine_cd", 0)) == 1
+	var arms := int(me.get("arms", 0))
+	var advised := clampi(int(me.get("threat", 0)), 0, 5)
+	var now := Time.get_ticks_msec()
+	if active != _doctrine_seen:
+		_doctrine_seen = active
+		_doctrine_since = now
+	if active > 0:
+		_last_result = ""
+	if resting != _was_resting:
+		_was_resting = resting
+		_resting_since = now
+	var lines: PackedStringArray = ["Scouts: " + THREATS[advised]]
+	if active > 0:
+		var left := maxi(0, DOCTRINE_S - int((now - _doctrine_since) / 1000.0))
+		lines.append("%s holds for %d s: %s" % [DOCTRINES[active - 1].name, left, str(DOCTRINES[active - 1].what).trim_prefix("60 s: ")])
+	else:
+		if _last_result != "":
+			lines.append(_last_result)
+		if resting:
+			lines.append("Your scholars rest for %d s before the next doctrine." % maxi(0, REST_S - int((now - _resting_since) / 1000.0)))
+		elif advised > 0:
+			var d: Dictionary = DOCTRINES[advised - 1]
+			lines.append("Answer: %s (%s). %s" % [d.name, d.key, d.what])
+			if arms < 2:
+				lines.append("It costs 2 Arms and you have %d. Each is %d silver at Athens: select a unit and press H." % [arms, ARM_SILVER])
+			else:
+				lines[lines.size() - 1] += " Costs 2 of your %d Arms." % arms
+		elif _last_result == "":
+			lines.append("Doctrines cost 2 Arms (%d silver each at Athens). You have %d." % [ARM_SILVER, arms])
+	doctrine_label.text = "\n".join(lines)
+	# The one the scouts advise is gold; the one in force is green.
+	for id in doctrine_buttons:
+		var tint := Color.WHITE
+		if id == active:
+			tint = Color(0.5, 1.9, 0.6)
+		elif active == 0 and id == advised:
+			tint = Color(1.9, 1.5, 0.45)
+		var button: Button = doctrine_buttons[id]
+		button.self_modulate = tint
+		button.text = "%s %s\n%s" % [DOCTRINES[id - 1].key, DOCTRINES[id - 1].name, "in force" if id == active else ("advised" if id == advised else "2 arms")]
+		var why := ""
+		if id == active:
+			why = "In force now."
+		elif active > 0:
+			why = "Only one doctrine at a time: %s is in force." % DOCTRINES[active - 1].name
+		elif resting:
+			why = "Your scholars are resting from the last doctrine."
+		elif arms < 2:
+			why = "Needs 2 Arms, you have %d: select a unit and press H to buy from Athens." % arms
+		button.disabled = why != ""
+		var what: String = DOCTRINES[id - 1].what
+		button.tooltip_text = what if why == "" else "%s\n%s" % [what, why]
+
+
+func _on_hud_event(ev: Dictionary) -> void:
+	if str(ev.get("type", "")) == "doctrine_result" and int(ev.get("b", -1)) == Net.me_player:
+		var id := int(ev.get("a", 0))
+		_last_result = preload("res://scripts/world_events_hud.gd").doctrine_result(id, int(ev.get("value", 0)))
