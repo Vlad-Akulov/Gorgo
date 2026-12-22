@@ -53,6 +53,26 @@ void Sim::summon_beast(Vec2 at) {
     beasts_[b.id] = b;
 }
 
+void Sim::add_maze_beast(Vec2 at, uint8_t kind) {
+    Beast b;
+    b.id = new_id();
+    b.home = b.pos = at;
+    b.kind = kind;
+    b.hp = int(float(config_.objectives.beast_hp) * beast_kind(kind).hp);
+    b.angle = float(beasts_.size()) * 1.7f;
+    beasts_[b.id] = b;
+}
+
+void Sim::set_maze_map(std::shared_ptr<const GameMap> maze) {
+    maze_ = std::move(maze);
+    for (auto& [id, b] : beasts_)  // a beast that had wandered into a hallway must not end up inside the rock
+        if (in_maze(b.home) && !b.chasing) b.pos = b.home;
+}
+
+void Sim::heal_hero(uint32_t hero_id) {
+    if (auto it = heroes_.find(hero_id); it != heroes_.end() && it->second.alive) it->second.hp = hero_max_hp(it->second.owner);
+}
+
 void Sim::pay_spartan(uint8_t player, int drachma, int kleos) {
     if (player >= players_.size()) return;
     players_[player].drachma += spartan_income(player, drachma);
@@ -60,11 +80,11 @@ void Sim::pay_spartan(uint8_t player, int drachma, int kleos) {
     add_kleos(players_[player].faction, kleos);
 }
 
-void Sim::pay_maze_loot(uint32_t row_id, uint8_t player, int drachma, int kleos, int goods) {
+void Sim::pay_maze_loot(uint32_t row_id, uint8_t player, int drachma, int kleos, int goods, bool adamantium) {
     if (player >= players_.size()) return;
     pay_spartan(player, drachma, kleos);
     players_[player].goods += goods;
-    players_[player].adamant = std::min(15, players_[player].adamant + config_.adamant.per_vault);
+    if (adamantium) players_[player].adamant = std::min(15, players_[player].adamant + config_.adamant.per_vault);
     const Hero* h = hero_of(player);
     emit({Event::Type::ObjectiveDone, row_id, player, h ? h->pos : Vec2{}, {}, drachma});
 }
@@ -83,15 +103,18 @@ void Sim::tick_objectives(float dt) {
         Hero* prey = nullptr;
         const BeastKind& bk = beast_kind(b.kind);
         float best = c.beast_aggro * bk.aggro * (rouse_left_ > 0 ? config_.gods.rouse_aggro_mult : 1.0f);
+        const bool below = maze_ != nullptr && in_maze(b.home);  // a Labyrinth room's beast: its own walls and prey
+        const Vec2 shift = below ? Vec2{kMazeWorldX, 0} : Vec2{};
         for (auto& [hid, h] : heroes_) {
-            if (!h.alive || h.shield > 0 || in_maze(h.pos)) continue;
+            if (!h.alive || h.shield > 0 || in_maze(h.pos) != below) continue;
             const float d = distance(h.pos, b.pos);
+            if (below && d > 0.1f && maze_->ray_distance(b.pos - shift, (h.pos - b.pos) * (1.0f / d), d) < d - 0.1f) continue;  // not through walls
             if (d < best && distance(h.pos, b.home) < c.beast_leash * (rouse_left_ > 0 ? config_.gods.rouse_aggro_mult : 1.0f)) best = d, prey = &h;
         }
         // Traders (Theban or a merchants' caravan) walking the wilds are prey too: the nearest of hero or Trader wins.
         Unit* trader = nullptr;
         for (auto& [uid, u] : units_) {
-            if (u.kind != UnitKind::Trader || u.hp <= 0) continue;
+            if (below || u.kind != UnitKind::Trader || u.hp <= 0) continue;
             const float d = distance(u.pos, b.pos);
             if (d < best && distance(u.pos, b.home) < c.beast_leash * (rouse_left_ > 0 ? config_.gods.rouse_aggro_mult : 1.0f)) best = d, trader = &u, prey = nullptr;
         }
@@ -107,12 +130,12 @@ void Sim::tick_objectives(float dt) {
             }
         } else {
             b.angle += 0.4f * dt;
-            target = b.home + Vec2{std::cos(b.angle), std::sin(b.angle)} * c.beast_pace_radius;
+            target = b.home + Vec2{std::cos(b.angle), std::sin(b.angle)} * (below ? 3.0f : c.beast_pace_radius);
             speed = c.beast_pace_speed;
         }
         const Vec2 d = target - b.pos;
         const float len = length(d);
-        if (len > 0.05f && !((prey || trader) && best <= c.beast_reach * 0.8f)) b.pos = map_->move_and_slide(b.pos, d * (std::min(len, speed * dt) / len), 0.6f);
+        if (len > 0.05f && !((prey || trader) && best <= c.beast_reach * 0.8f)) b.pos = (below ? *maze_ : *map_).move_and_slide(b.pos - shift, d * (std::min(len, speed * dt) / len), 0.6f) + shift;
     }
     for (auto it = beasts_.begin(); it != beasts_.end();) it = (it->second.summoned && it->second.hp <= 0) ? beasts_.erase(it) : std::next(it);
     // ---- relic

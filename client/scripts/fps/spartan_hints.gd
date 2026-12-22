@@ -329,6 +329,8 @@ func _process(dt: float) -> void:
 					shards_taken += 1
 			elif int(o[5]) == 0:
 				_objs.append([Vector3(p3.x, 1.6, p3.z), HEART_COL, "THE HEART  %dm  (the Minotaur lairs here)" % int(d)])
+		elif (kind == 17 or kind == 18) and int(o[5]) == 0 and d < 40.0:  # filled Labyrinth rooms, once near
+			_objs.append([Vector3(p3.x, 1.6, p3.z), Color(0.5, 0.75, 1.0) if kind == 17 else Color(1.0, 0.75, 0.3), "%s  %dm" % ["SHRINE (stand to heal)" if kind == 17 else "TREASURE", int(d)]])
 		elif kind == 15 and int(o[5]) == 0 and d < 400.0:
 			_objs.append([Vector3(p3.x, 1.6, p3.z), Color(0.4, 1.0, 0.7), "THE WAY OUT  %dm  (prize)" % int(d)])
 		elif kind == 1 and int(o[5]) == 0 and d < 60.0:

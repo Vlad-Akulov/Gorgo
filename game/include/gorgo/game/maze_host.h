@@ -77,10 +77,20 @@ public:
         std::vector<uint32_t> reached;  // heroes that stepped into the chamber for the first time
         std::vector<uint32_t> escaped;  // heroes that found the way out (the prize): the server takes them to the surface
         bool shifted = false;           // hallways moved: map() is a new one
+        std::vector<uint32_t> blessed;  // heroes a shrine room healed
+        std::vector<std::pair<uint32_t, size_t>> hoards;  // (hero, hoard index) emptied
     };
     static constexpr float kExitReachM = 3.0f;
     static constexpr float kShiftKeepM = 28.0f;  // hallways this near a hero never change
-    static constexpr int kExitRestTicks = 20 * 45;
+    static constexpr int kExitRestTicks = 20 * 180;  // the prize includes adamantium: not too often
+    // Some rooms hold something: dens (a beast), shrines (stand by the altar to be healed) and treasure rooms. The rest are quiet.
+    static constexpr int kDens = 6, kShrines = 3, kHoards = 5;
+    static constexpr float kShrineReachM = 3.0f, kHoardReachM = 2.4f;
+    static constexpr int kShrineTicks = 20 * 3, kShrineRestTicks = 20 * 60;
+    struct Altar { Vec2 pos; int rest = 0; std::map<uint32_t, int> standing; };
+    std::vector<Vec2> dens() const;
+    const std::vector<Altar>& shrines() const { return shrines_; }
+    const std::vector<Vault>& hoards() const { return hoards_; }
     const labyrinth::rooms::Links& links() const { return links_; }
     Vec2 exit_pos() const;           // the middle of the exit's room, world frame
     bool exit_resting() const { return exit_rest_ > 0; }
@@ -102,6 +112,10 @@ private:
     // Redraws the hallways that no hero can see.
     void shift(const std::vector<Body>& heroes);
     void move_exit();
+    void fill_rooms();
+    std::vector<int> den_rooms_, feature_rooms_;
+    std::vector<Altar> shrines_;
+    std::vector<Vault> hoards_;
     labyrinth::rooms::Links links_;
     std::map<uint32_t, int> in_room_;  // the room each hero was last nearest to
     std::vector<int> vault_rooms_;

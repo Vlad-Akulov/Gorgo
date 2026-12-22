@@ -333,3 +333,40 @@ TEST(maze_rooms_are_joined_shift_out_of_sight_and_lead_to_a_prize) {
     for (int i = 0; i < MazeHost::kExitRestTicks; ++i) host.step({});
     CHECK(!host.exit_resting() && distance(host.exit_pos(), door) > 10.0f);
 }
+
+TEST(maze_rooms_hold_dens_shrines_and_treasure) {
+    MazeRig r;
+    Sim& sim = r.sim();
+    int dens = 0;
+    for (const auto& [id, b] : sim.beasts()) dens += in_maze(b.home);
+    CHECK(dens == MazeHost::kDens);
+
+    MazeHost host(3, 0);
+    CHECK(host.shrines().size() == MazeHost::kShrines && host.hoards().size() == MazeHost::kHoards);
+    for (const Vec2 den : host.dens())  // the way out is never a filled room
+        CHECK(distance(den, host.exit_pos()) > 5.0f);
+    // A treasure room empties once.
+    const Vec2 gold = host.hoards()[0].pos;
+    CHECK(host.step({{1, gold, false}}).hoards.size() == 1);
+    CHECK(host.step({{1, gold, false}}).hoards.empty());
+    // A shrine heals after three seconds beside it, then rests.
+    const Vec2 altar = host.shrines()[0].pos;
+    int healed_after = -1;
+    for (int t = 1; t <= 2 * MazeHost::kShrineTicks && healed_after < 0; ++t)
+        if (!host.step({{1, altar, false}}).blessed.empty()) healed_after = t;
+    CHECK(healed_after == MazeHost::kShrineTicks);
+    for (int t = 0; t < 2 * MazeHost::kShrineTicks; ++t) CHECK(host.step({{1, altar, false}}).blessed.empty());
+
+    // A den's beast fights a hero in its room and can be killed there; surface heroes never draw it.
+    const Beast* lair = nullptr;
+    for (const auto& [id, b] : sim.beasts())
+        if (in_maze(b.home)) { lair = &b; break; }
+    CHECK(lair != nullptr);
+    CHECK(sim.teleport_hero(r.hero(), lair->home + Vec2{1.0f, 0}));
+    const Hero& h = sim.heroes().begin()->second;
+    const int full = h.hp;
+    for (int i = 0; i < 120 && h.hp == full; ++i) sim.tick();
+    CHECK(h.hp < full);
+    sim.heal_hero(r.hero());
+    CHECK(h.hp == full);
+}

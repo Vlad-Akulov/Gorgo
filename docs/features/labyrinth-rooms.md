@@ -9,8 +9,20 @@ the same 41 x 41 cell grid as before, so the tile map, the Minotaur and Ariadne'
   hero. Every room can always be reached. The Minotaur is never walled into the rock.
 - **The way out.** One room on the outer ring holds a ring of light and a hoard. The first hero to reach it gets
   80 silver, 20 Kleos, 3 goods and adamantium, and is put back on the surface by one of the gates. The way out opens
-  again 45 s later in a different room. The rewards are guesses (`GameServerConfig::maze_exit_*`).
+  again 3 minutes later in a different room. The rewards are guesses (`GameServerConfig::maze_exit_*`).
 - The four Thread shard vaults sit in rooms near the corners; the gates and the Heart are as before.
+
+## What is in the rooms
+
+Which rooms are which is dealt out from the match seed; the rest are quiet.
+
+- **6 dens.** A lion or a werewolf that only sees through open floor. Javelins kill it and it pays as outside (silver,
+  Kleos, pelts, goods), then returns.
+- **3 shrines.** Stand by the altar for 3 s: full health and 3 Kleos, then it rests for 60 s.
+- **5 treasure rooms.** 25 silver and 1 goods, once per match. No adamantium.
+
+Adamantium still comes from the four vaults, the Minotaur and the way out. The way out now rests 3 minutes (was 45 s), so
+a match allows only a handful of exits. All numbers are guesses.
 
 ## How clients stay in step
 
@@ -20,4 +32,4 @@ The exit is objective row `kObjExit`. `fair_labyrinth` still supplies which corn
 
 ## Not done
 
-Rooms hold no shrine or monsters of their own yet, and the exit prize numbers are untested in real play.
+The room rewards and exit prize are untested in real play.

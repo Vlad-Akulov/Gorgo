@@ -41,6 +41,7 @@ inline constexpr uint8_t kObjTile = 14;  // a tile the Gods reshaped: x, y = its
 inline constexpr uint8_t kObjExit = 15;  // Labyrinth: the way out with a prize (reserved[0] = 1 while it rests after someone took it)
 // Which Labyrinth hallways are open, as bits: x_cm = 0..31, y_cm = 32..63, progress = 64..71, reserved = 72..87. Not a place.
 inline constexpr uint8_t kObjShift = 16;
+inline constexpr uint8_t kObjAltar = 17, kObjHoard = 18;  // Labyrinth rooms: a shrine (reserved[0] = 1 while it rests), a treasure (1 once taken)
 inline constexpr uint8_t kObjWorldEvent = 12;  // a world event: progress = time left percent, reserved[0] = WorldEventKind, reserved[1] = seconds left (cap 255), x, y = where
 inline constexpr uint8_t kObjGiant = 10, kObjWhisper = 11;  // the Gods' Giant (reserved[0] = hunting) and a Labyrinth cue heard at x, y
 inline constexpr uint8_t kObjDeal = 9;  // a Gods deal: x = the target player index (metres), y = deal id, progress = time left percent, reserved[0] = 0 offered / 1 kept-so-far (vow running), reserved[1] = Kleos earned toward the vow

@@ -879,6 +879,14 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 				if _maze != null:
 					_maze.set_exit(Vector3(pos.x, 0, pos.z), int(o[5]) == 0)
 				continue
+			17:  # a shrine room: stand by the altar to be healed; the light is out while it rests
+				e = _ensure(id, "mazealtar", func() -> Node3D: return MazeView.make_altar())
+				_set_target(e, pos, 0.0, 100, false)
+				((e["node"] as Node3D).find_child("Lit", true, false) as Node3D).visible = int(o[5]) == 0
+			18:  # a treasure room: gone once taken
+				e = _ensure(id, "mazehoard", func() -> Node3D: return MazeView.make_hoard())
+				_set_target(e, pos, 0.0, 100, false)
+				(e["node"] as Node3D).visible = int(o[5]) == 0
 			7, 8:  # Labyrinth goals: a glowing pillar (gold shard vault, red heart); gone once taken
 				e = _ensure(id, "mazegoal%d" % kind, func() -> Node3D: return FpsModels.goal_pillar(Color(1.0, 0.85, 0.3) if kind == 7 else Color(1.0, 0.3, 0.25)))
 				_set_target(e, pos, 0.0, 100, false)
