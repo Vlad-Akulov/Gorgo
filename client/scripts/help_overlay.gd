@@ -11,7 +11,7 @@ const SPARTA := {
 	"goal": "You are one Spartan against the army of Thebes. Win by earning Kleos (glory) first: reach the Kleos goal shown at the top, or lead when the clock runs out. You earn Kleos by STRIPPING Theban silver mines (stand alone near one for 4 seconds: +3), by holding planted Standards (+1 every 5 seconds each), and by killing Thebans (Brutes are worth most) and their tooth fields. Thebes earns Kleos by killing you and by destroying your Standards, so do not wander into the crowd.",
 	"controls": [
 		["W A S D", "Move"],
-		["Mouse", "Look"],
+		["Mouse", "Look (if it won't lock, move it off centre; arrows also turn)"],
 		["Space", "Jump"],
 		["Left click", "Use your weapon (a thrown one flies on an arc: aim a little high and lead moving targets)"],
 		["Tab", "Next weapon you own"],

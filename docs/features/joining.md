@@ -27,3 +27,6 @@ The bridge keeps a random key in `~/.gorgo_seat_<listen port>` (`--key-file` to 
 - Leaving on purpose (closing the bridge, switching seats) frees the seat at once.
 
 A new match clears every hold. The key is sent unencrypted, like the rest of the protocol.
+
+Where the mouse cannot be locked (WSL), the Spartan steers with a free cursor: move it off centre to turn, or use the
+arrow keys. Settings (Esc) switches it.
