@@ -352,7 +352,8 @@ TEST(sim_hero_kill_reward_shrinks_and_respawn_is_protected) {
 
 // A crowd ordered through the chokepoint must all arrive and finish its order. Before the fix units
 // that could not get within 1.5 m of a crowded goal (or whose goal was a wall) kept their order forever.
-TEST(sim_a_crowd_ordered_through_the_chokepoint_arrives_and_nobody_is_stuck) {
+// `shift` nudges where the crowd starts: at 0.104 two Brutes once met on a corner of the route and gave up there.
+static void crowd_through_the_chokepoint(float shift) {
     std::string err;
     auto m = GameMap::load_file(std::string(GORGO_MAPS_DIR) + "/proto0.json", &err);
     if (!m) gorgo::test::fail(__FILE__, __LINE__, "cannot load proto0: " + err);
@@ -365,7 +366,7 @@ TEST(sim_a_crowd_ordered_through_the_chokepoint_arrives_and_nobody_is_stuck) {
     Command c;
     c.type = Command::Type::Move;
     for (int i = 0; i < 60; ++i) {
-        const Vec2 p = start + Vec2{float(i % 10) * 1.6f - 8.0f, float(i / 10) * 1.6f + 6.0f};
+        const Vec2 p = start + Vec2{float(i % 10) * 1.6f - 8.0f, float(i / 10) * 1.6f + 6.0f + shift};
         c.units.push_back(s.spawn_unit(th, kinds[i % 3], p));
     }
     // across the chokepoint, on the Spartan side of the ridge
@@ -398,6 +399,11 @@ TEST(sim_a_crowd_ordered_through_the_chokepoint_arrives_and_nobody_is_stuck) {
         CHECK(distance(u.pos, c.target) <= 12.0f);  // all of them got there
     }
     std::printf("      crowd of 60 finished in %.0f s, longest idle wait with an open order %.1f s\n", all_idle_at, double(worst_still) / 60.0);
+}
+
+TEST(sim_a_crowd_ordered_through_the_chokepoint_arrives_and_nobody_is_stuck) {
+    crowd_through_the_chokepoint(0.0f);
+    crowd_through_the_chokepoint(0.104f);
 }
 
 TEST(sim_a_move_order_into_a_wall_ends_at_the_nearest_ground) {
