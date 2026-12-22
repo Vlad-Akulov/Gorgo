@@ -4,8 +4,9 @@ extends Node3D
 const EYE_HEIGHT := 1.6
 # First-person viewmodel: two models, animated apart (tools/assets/packs/viewmodel_fp.py is where these
 # offsets come from; it is built for a 78 degree vertical FOV, -Z forward).
-const SHIELD_REST := Vector3(-0.07, 0.02, -0.62)  # origin = centre of the aspis face
-const SPEAR_REST := Vector3(0.30, -0.19, -0.55)   # origin = the grip (fist)
+const SHIELD_REST := Vector3(-0.30, -0.17, -0.62)  # origin = centre of the aspis face; low and left of the crosshair
+const SPEAR_REST := Vector3(0.34, -0.24, -0.55)   # origin = the grip (fist)
+const VM_SCALE := 0.5  # of the authored size; the manifest refit would otherwise shrink them to a quarter and a fifth
 const PRIM_REST := Vector3(0.32, -0.3, -0.75)     # primitive javelin, only if the spear model is missing
 const MOUSE_SENS := 0.0025
 const FLAG_HURT := 1
@@ -144,6 +145,7 @@ func _build_world() -> void:
 	_vm_spear = Models.instance("spartan_fp_spear")
 	if _vm_spear != null:
 		_vm_spear.name = "Spear"
+		_vm_spear.scale = Vector3.ONE * VM_SCALE
 		_vm_spear_rest = SPEAR_REST
 	else:
 		# primitive javelin stand-in
@@ -169,6 +171,17 @@ func _build_world() -> void:
 	_vm_shield = Models.instance("spartan_fp_shield")
 	if _vm_shield != null:
 		_vm_shield.name = "Shield"
+		_vm_shield.scale = Vector3.ONE * VM_SCALE
+		# the side the Spartan sees: a red lining inside the bronze rim, and the boss
+		for ring in [[0.158, Color(0.42, 0.1, 0.09), 0.050], [0.05, Color(0.66, 0.5, 0.24), 0.062]]:
+			var disc := CylinderMesh.new()
+			disc.top_radius = ring[0]
+			disc.bottom_radius = ring[0]
+			disc.height = 0.008
+			disc.radial_segments = 14
+			var face := FpsModels.part(disc, ring[1], Vector3(0, 0, ring[2]))
+			face.rotation.x = PI / 2.0 - 0.12
+			_vm_shield.add_child(face)
 		_viewmodel.add_child(_vm_shield)
 	# draw without shadows: a viewmodel never needs to shadow the world it is held in
 	for n in [_vm_spear, _vm_shield]:
