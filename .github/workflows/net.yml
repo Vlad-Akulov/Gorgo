@@ -4,7 +4,7 @@ name: net-and-game
 on:
   push:
     branches: [main]
-    paths: ["net/**", "game/**", "maps/**", "CMakeLists.txt", ".github/workflows/net.yml"]
+    paths: ["net/**", "game/**", "maps/**", "tools/play.*", "CMakeLists.txt", ".github/workflows/net.yml"]
   # No path filter on pull_request: the required checks must report on every PR,
   # otherwise asset-only PRs wait forever for checks that never start.
   pull_request:
@@ -80,3 +80,8 @@ jobs:
       - name: Smoke test (server, bridge, scripted client)
         if: runner.os != 'Windows'
         run: game/tools/smoke.sh build
+      # What a player runs: tools\play.bat fetches Godot, builds, starts server and bridge, and joins as the Spartan.
+      - name: Launch script (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: tools\play.bat -Check -BuildDir build

@@ -28,5 +28,7 @@ The bridge keeps a random key in `~/.gorgo_seat_<listen port>` (`--key-file` to 
 
 A new match clears every hold. The key is sent unencrypted, like the rest of the protocol.
 
+On Windows use `tools\play.bat` (`-Join IP`, `-Pace`, `-Argo`); it behaves like `tools/play.sh`. CI runs it with `-Check`.
+
 Where the mouse cannot be locked (WSL), the Spartan steers with a free cursor: move it off centre to turn, or use the
 arrow keys. Settings (Esc) switches it.
