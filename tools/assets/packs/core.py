@@ -13,6 +13,12 @@ def _as(fn, m, A, B, height, wide=1.0):
         m.tris[mat] = [tuple((v[0] * k * wide, v[1] * k, v[2] * k) for v in t) for t in tris]
 
 
+def _face_camera(m):
+    """Buildings stand turned a quarter in the game: move a front built at +z to -x, where the camera sees it."""
+    for mat, tris in m.tris.items():
+        m.tris[mat] = [tuple((-v[2], v[1], v[0]) for v in t) for t in tris]
+
+
 # ---- Prototype 0 entities (names fixed by docs/prototype.md) -----------------
 
 @asset("spartan_hero", "sparta", "Sparta FPS player body, seen by the RTS player and other Spartans",
@@ -132,8 +138,51 @@ def agora_market(m, A, B):
     for x, z in ((-0.9, 3.0), (-0.4, 3.2), (3.1, 0.4)):  # amphorae
         m.cyl(B, (x, 0.5, z), 0.18, 0.35, 6, r_top=0.3)
         m.cyl(B, (x, 0.85, z), 0.3, 0.3, 6, r_top=0.12)
-    for mat, tris in m.tris.items():  # buildings stand turned a quarter: face the court to -x so the camera sees into it
-        m.tris[mat] = [tuple((-v[2], v[1], v[0]) for v in t) for t in tris]
+    _face_camera(m)
+
+
+@asset("sawmill", "thebes", "Building: workers bring wood here", (0.42, 0.27, 0.15), (0.82, 0.70, 0.50), 2.0)
+def sawmill(m, A, B):
+    """An open shed over the saw bench, logs waiting on one side and sawn planks stacked on the other."""
+    for x in (-1.3, 1.3):
+        for z in (-1.6, -0.2):
+            m.box(A, (x, 0, z), (0.18, 2.1, 0.18))
+    for side in (1, -1):
+        m.box(A, (0, 2.4, -0.9 + 0.55 * side), (3.2, 0.14, 1.3), rot=(0.5 * side, 0, 0), y0=False)
+    for x in (-0.9, 0.9):  # saw bench
+        m.box(A, (x, 0, 0.6), (0.2, 0.7, 0.8))
+    m.box(A, (0, 0.7, 0.6), (2.3, 0.12, 0.9))
+    m.cyl(A, (1.3, 1.1, 0.75), 0.3, 2.6, 8, rot=(0, 0, math.pi / 2))  # the log on the bench
+    m.cyl(B, (1.34, 1.1, 0.75), 0.22, 2.68, 8, rot=(0, 0, math.pi / 2))  # pale cut ends
+    m.cyl(B, (0, 1.2, 0.3), 0.75, 0.07, 14, rot=(math.pi / 2, 0, 0))  # the blade
+    for x, y in ((-2.0, 0.28), (-2.55, 0.28), (-2.28, 0.72)):  # log pile
+        m.cyl(A, (x, y, 1.2), 0.27, 2.4, 8, rot=(-math.pi / 2, 0, 0))
+        m.cyl(B, (x, y, 1.24), 0.19, 2.48, 8, rot=(-math.pi / 2, 0, 0))
+    for k in range(4):  # planks
+        m.box(B, (2.3, 0.02 + 0.2 * k, 0.1 + 0.08 * (k % 2)), (0.9, 0.14, 2.0))
+    _face_camera(m)
+
+
+@asset("tannery", "athens", "Building: works the Spartan's pelts into gear", (0.45, 0.29, 0.18), (0.82, 0.66, 0.43), 2.2)
+def tannery(m, A, B):
+    """A tanner's shed with hides laced to frames in front of it and two soaking vats."""
+    m.box(A, (0, 0, -0.9), (3.4, 1.7, 1.9))
+    for side in (1, -1):
+        m.box(A, (0, 2.15, -0.9 + 0.6 * side), (3.9, 0.16, 1.5), rot=(0.55 * side, 0, 0), y0=False)
+    m.box(A, (0, 2.45, -0.9), (3.9, 0.2, 0.25))  # ridge
+    m.box(B, (-0.9, 0, 0.08), (0.7, 1.25, 0.08))  # door curtain
+    for x in (-1.0, 0.5, 2.0):  # hides laced to frames
+        for dx in (-0.55, 0.55):
+            m.box(A, (x + dx, 0, 1.2), (0.1, 1.75, 0.1))
+        m.box(A, (x, 1.65, 1.2), (1.2, 0.09, 0.09))
+        m.box(B, (x, 0.55, 1.2), (0.7, 0.85, 0.05))
+        for dx in (-0.4, 0.4):
+            for y in (0.5, 1.3):
+                m.box(B, (x + dx, y, 1.2), (0.22, 0.16, 0.05))  # the stretched legs
+    for z in (-0.6, 0.55):  # vats
+        m.cyl(A, (-2.45, 0, z), 0.5, 0.65, 10)
+        m.cyl(B, (-2.45, 0.66, z), 0.38, 0.03, 10)
+    _face_camera(m)
 
 
 @asset("city_wall", "athens", "Wall segment, one tile long, snaps end to end", (0.93, 0.92, 0.86), STONE, 2.0)
