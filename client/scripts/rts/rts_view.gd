@@ -1711,6 +1711,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		match ev.keycode:
 			KEY_A: attack_armed = true
 			KEY_S: command("stop", Vector2.ZERO)
+			KEY_DELETE, KEY_BACKSPACE: disband()
 			KEY_F: select_all_own()
 			KEY_SPACE:
 				if Time.get_ticks_msec() - raid_ms < 30000:
@@ -1810,6 +1811,26 @@ func command(type: String, target: Vector2) -> void:
 	if ids.is_empty() or net == null:
 		return
 	net.send_command({"t": "cmd", "type": type, "units": ids, "x": target.x, "y": target.y})
+
+var _disband_ms := -100000  # when Delete was first pressed
+var _disband_ids := []
+
+## Delete sends the selected units home for good. It takes two presses, on the same units, within 3 seconds.
+func disband() -> void:
+	var ids := []
+	for id in selected:
+		if ents.has(id) and ents[id].own and ids.size() < 64:
+			ids.append(id)
+	if ids.is_empty() or net == null:
+		return
+	ids.sort()
+	if ids != _disband_ids or Time.get_ticks_msec() - _disband_ms > 3000:
+		_disband_ids = ids
+		_disband_ms = Time.get_ticks_msec()
+		hud.toast("Press Delete again to remove %d unit%s (no refund)" % [ids.size(), "" if ids.size() == 1 else "s"])
+		return
+	_disband_ids = []
+	net.send_command({"t": "cmd", "type": "disband", "units": ids})
 
 ## Athens' price of Arms to Thebes (1 fair, 2 dear, 3 none); the server holds the pause between changes.
 func arms_policy(id: int) -> void:

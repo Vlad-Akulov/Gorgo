@@ -184,3 +184,25 @@ TEST(a_mine_pays_kleos_only_while_a_theban_unit_holds_it_after_the_build_up) {
     CHECK_EQ(sim.manned_mines(), 1);
     CHECK_EQ(sim.kleos(Faction::Thebes), 2);
 }
+
+TEST(a_city_can_disband_its_own_units_for_no_refund_and_no_score) {
+    Rig r;
+    const Vec2 home = r.sim.map().start("thebes");
+    r.sim.tick();
+    Command c;
+    c.type = Command::Type::Disband;
+    c.units = {r.sim.spawn_unit(r.th, UnitKind::Slinger, home), r.sim.spawn_unit(r.th, UnitKind::Brute, home)};
+    r.sim.tick();
+    CHECK_EQ(r.sim.kleos(Faction::Thebes), 4);  // 1 for the Slinger, 3 for the Brute
+    const double silver = r.sim.player(r.th)->bronze;
+    const size_t people = r.sim.population(r.th);
+    CHECK(r.sim.command(r.sp, c) == CommandResult::NotAllowed);
+    CHECK(r.sim.command(r.th, c) == CommandResult::Ok);
+    CHECK_EQ(r.sim.population(r.th), people - 2);
+    CHECK_EQ(r.sim.kleos(Faction::Thebes), 0);
+    CHECK_EQ(r.sim.kleos(Faction::Sparta), 0);
+    CHECK(r.sim.player(r.th)->bronze == silver);
+    r.sim.spawn_unit(r.th, UnitKind::Slinger, home);
+    r.sim.tick();
+    CHECK_EQ(r.sim.kleos(Faction::Thebes), 1);  // earned once, not twice
+}
