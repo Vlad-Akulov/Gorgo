@@ -506,6 +506,9 @@ func _test_spectate() -> void:
 
 # ---- the Spartan ----------------------------------------------------------------------------------
 
+var carried := 1
+
+
 func _at_the_shop() -> void:
 	var shop: Variant = net.world.get("shop", null)
 	if not (shop is Dictionary):
@@ -518,6 +521,8 @@ func _at_the_shop() -> void:
 	net.world.erase("local")
 	var me: Dictionary = net.world.get("me", {})
 	me["goods"] = 3
+	me["pelts"] = carried
+	me["adamant"] = carried
 
 
 func _test_sparta() -> void:
@@ -556,6 +561,13 @@ func _test_sparta() -> void:
 	press(KEY_F5, {"type": "sell", "pelts": net.FACTION_THEBES}, "F5 sells pelts to Thebes")
 	press(KEY_F6, {"type": "sell", "adamant": net.FACTION_ATHENS}, "F6 sells adamantium to Athens")
 	press(KEY_F7, {"type": "sell", "adamant": net.FACTION_THEBES}, "F7 sells adamantium to Thebes")
+	carried = 0  # with nothing to sell the key says so and sends nothing
+	await frames(20)
+	for code in [KEY_F4, KEY_F6]:
+		sent.clear()
+		key(code)
+		await frames(3)
+		expect("%s with empty hands explains" % OS.get_keycode_string(code), sent.is_empty() and view.find_children("*", "SpartanHints", true, false)[0]._sale_note.contains("You have no"))
 	hook = Callable()
 	await deals()
 	await help_toggles(view._help)

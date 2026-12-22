@@ -387,7 +387,8 @@ void Sim::tick_trader(Unit& u) {
         if (distance(u.pos, port_.pos) <= t.port_reach) {
             if (world_event_active(WorldEventKind::SeaStorm)) return;  // the port is shut: wait out the storm
             const int pay = u.cargo * t.port_bronze;
-            players_[u.owner].bronze += double(caravan ? pay : harbour_fee(pay));
+            const int got = caravan ? pay : harbour_fee(pay);
+            players_[u.owner].bronze += double(got);
             if (caravan) {  // what a caravan brings back beyond its cost price is the merchants' profit
                 const double profit = double(u.cargo) * std::max(0, t.port_bronze - t.post_buy_price);
                 merchant_.earned += profit;
@@ -395,7 +396,7 @@ void Sim::tick_trader(Unit& u) {
             }
             port_.sold += u.cargo;
             u.cargo = 0;
-            emit({Event::Type::PortSale, u.id, u.owner, port_.pos, {}, pay});
+            emit({Event::Type::PortSale, u.id, u.owner, port_.pos, {}, got});
         } else {
             go(port_.pos);
         }

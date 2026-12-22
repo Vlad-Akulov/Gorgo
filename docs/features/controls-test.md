@@ -7,3 +7,6 @@ is not on your path. It exits non-zero on any failure and is not part of CI (CI 
 The test (`client/tests/e2e_controls.gd`) reads orders from `Net.command_sent`. It tops up resources on the client so
 no button is greyed, so it proves what the client sends, not that the server accepts it. Add a line there when you add
 a key or a button.
+
+`godot --headless --path client -s res://tests/test_cues.gd` checks that each link of the economy (pelts, adamantium,
+Grain, Arms, port and warehouse sales) is announced to the seats it touches.

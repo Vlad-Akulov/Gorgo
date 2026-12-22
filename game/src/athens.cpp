@@ -163,11 +163,12 @@ void Sim::tick_athenian_trader(Unit& u) {
         if (distance(u.pos, port_.pos) > t.port_reach) return go(port_.pos);
         if (world_event_active(WorldEventKind::SeaStorm)) return;
         const int pay = u.cargo * t.port_bronze * (100 + a.port_bonus_pct) / 100;
-        owner.bronze += double(harbour_fee(pay));
+        const int got = harbour_fee(pay);
+        owner.bronze += double(got);
         port_.sold += u.cargo;
         athens_sale(u.cargo, 0);
         u.cargo = 0;
-        emit({Event::Type::PortSale, u.id, u.owner, port_.pos, {}, pay});
+        emit({Event::Type::PortSale, u.id, u.owner, port_.pos, {}, got});
         return;
     }
     Building* farm = nullptr;

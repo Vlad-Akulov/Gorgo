@@ -313,7 +313,11 @@ func key(code: int) -> bool:
 	elif code == KEY_EQUAL:
 		id = 12
 	if id > 0:
-		_pick(id)
+		var b: Button = buttons.get(id)
+		if b != null and b.disabled:  # say what the greyed button says, not the server's bare refusal
+			view.hud.toast(b.tooltip_text.get_slice("\n", 1))
+		else:
+			_pick(id)
 		return true
 	if code == KEY_ESCAPE and armed != 0:
 		armed = 0

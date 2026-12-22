@@ -194,6 +194,10 @@ func key(code: int) -> bool:
 	if code == KEY_B:
 		_boycott.button_pressed = not _boycott.button_pressed
 		return true
+	var greyed: Button = {KEY_S: ship_button, KEY_C: caravan_button, KEY_G: guard_button}.get(code)
+	if greyed != null and greyed.disabled:
+		view.hud.toast(greyed.tooltip_text)
+		return true
 	if code == KEY_S:
 		_ship()
 		return true

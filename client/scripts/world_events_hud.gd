@@ -32,6 +32,7 @@ var _big: Label
 var _big_t := 0.0
 var _cue: Label        # one smaller line for what another seat (or your own traders) just did
 var _cue_t := 0.0
+var _took_ms := -100000  # when "you took goods" was last said
 
 const DOCTRINE_NAMES := ["", "Phalanx", "Sappers", "Hounds", "Hecatomb", "Smugglers"]
 
@@ -155,14 +156,31 @@ func _on_cue(ev: Dictionary) -> void:
 				_say("Arm bought for %d silver" % value, gold)
 			elif f == Net.FACTION_ATHENS:
 				_say("Thebes bought an Arm: +%d silver" % value, gold)
+		"port_sale":
+			if mine:
+				_say("Your %s sold at the port: +%d silver" % ["caravan" if f == Net.FACTION_MERCHANTS else "Trader", value], gold)
+		"goods_sold":  # the value says which: paid to the Spartan (`b`), 0 = he took it from a post, below 0 = a Trader (`b`'s) bought from the warehouse
+			if value > 0:
+				if mine:
+					_say("Goods sold: +%d Drachma" % value, gold)
+				elif f == Net.FACTION_MERCHANTS and a == 0:
+					_say("The Spartan sold goods into your warehouse", gold)
+			elif value == 0:
+				if mine and Time.get_ticks_msec() - _took_ms > 20000:  # once per visit: a post fills again while you stand there
+					_took_ms = Time.get_ticks_msec()
+					_say("You took goods from the trade post: sell them at the Exchange or to a Theban Trader", gold)
+			elif mine:
+				_say("Your %s bought goods at the Exchange for %d silver" % ["caravan" if f == Net.FACTION_MERCHANTS else "Trader", -value], gold)
+			elif f == Net.FACTION_MERCHANTS:
+				_say("A Theban Trader bought from your warehouse: +%d Silver" % -value, gold)
 		"pelts_sold":  # `b` is the buying city's faction
 			var city := "Athens" if int(ev.get("b", 0)) == Net.FACTION_ATHENS else "Thebes"
 			var them := f == int(ev.get("b", 0))
-			_say("The Spartan sold %d %s to %s" % [a, "pelt" if a == 1 else "pelts", "you: your Tannery can work them" if them else city + ", to arm its spearmen"], gold if them or f == Net.FACTION_SPARTA else red)
+			_say("The Spartan sold %d %s to %s" % [a, "pelt" if a == 1 else "pelts", "you: your Tannery can work them" if them else city + ", to arm its spearmen"] + ("  (+%d Drachma)" % value if f == Net.FACTION_SPARTA else ""), gold if them or f == Net.FACTION_SPARTA else red)
 		"adamant_sold":
 			var buyer := "Athens" if int(ev.get("b", 0)) == Net.FACTION_ATHENS else "Thebes"
 			var ours := f == int(ev.get("b", 0))
-			_say("The Spartan sold adamantium to %s" % ("you: raise your heaviest troops" if ours else buyer), gold if ours or f == Net.FACTION_SPARTA else red)
+			_say("The Spartan sold adamantium to %s" % ("you: raise your heaviest troops" if ours else buyer) + ("  (+%d Drachma)" % value if f == Net.FACTION_SPARTA else ""), gold if ours or f == Net.FACTION_SPARTA else red)
 		"tanned":
 			if mine:
 				_say("Tannery: your spearmen have %s" % ("thicker leather (less damage)" if value % 2 == 1 else "marching sandals (faster)"), gold)
