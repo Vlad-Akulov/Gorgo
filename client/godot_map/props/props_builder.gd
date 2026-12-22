@@ -26,7 +26,7 @@ func build(m: MapData, assets_dir: String, scatter: MapScatter = null, water_roa
 			var part: Dictionary = parts[pi]
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.mesh = part["mesh"]
+			mm.mesh = _shaded(part["mesh"]) if entity in PropPlacer.MOUNTAIN_MODELS else part["mesh"]
 			mm.instance_count = list.size()
 			for i in list.size():
 				var pl: Dictionary = list[i]
@@ -40,3 +40,20 @@ func build(m: MapData, assets_dir: String, scatter: MapScatter = null, water_roa
 	stats = {"props_placed": placed, "props_requested": placements.size(),
 		"kinds": by_entity.size(), "missing_models": lib.missing}
 	return node
+
+
+## The mountains' rocks are a field of broad flat faces turned to the sun, which the Compatibility renderer washes out
+## to white: give them a darker copy of their own colours.
+const MOUNTAIN_SHADE := 0.68
+
+static func _shaded(mesh: Mesh) -> Mesh:
+	var copy := mesh.duplicate() as Mesh
+	for i in copy.get_surface_count():
+		var mat := copy.surface_get_material(i) as BaseMaterial3D
+		if mat == null:
+			continue
+		var dark := mat.duplicate() as BaseMaterial3D
+		var c := dark.albedo_color
+		dark.albedo_color = Color(c.r * MOUNTAIN_SHADE, c.g * MOUNTAIN_SHADE, c.b * MOUNTAIN_SHADE, c.a)
+		copy.surface_set_material(i, dark)
+	return copy
