@@ -224,7 +224,7 @@ static func building_model(kind: int, owner: int) -> Array:
 		9: return ["tannery", 1.0]
 	return ["agora_market", 0.75] if owner == ATHENS_PLAYER else ["tooth_field", 1.0]
 
-## Buildings that no asset exists for: a sawmill (stacked logs and a saw) and a tannery (a shed and stretched hides).
+## Things assembled from other assets, for entities that have no model of their own.
 static func built(entity: String) -> Node3D:
 	var root := Node3D.new()
 	if entity == "theban_trader":  # a Sower between the shafts of a hand cart, so it cannot be taken for a Worker
@@ -289,41 +289,6 @@ static func built(entity: String) -> Node3D:
 		ring.visible = false
 		root.add_child(ring)
 		return root
-	if entity == "sawmill":
-		for i in 5:
-			var log := instance("tree_log")
-			if log:
-				log.position = Vector3(-0.9 + 0.9 * float(i % 3) + (0.45 if i > 2 else 0.0), 0.55 * float(i / 3), 0.9)
-				log.rotation.y = PI / 2.0
-				root.add_child(log)
-		_box(root, Vector3(2.6, 0.9, 1.0), Vector3(0, 0.45, -1.0), Color(0.55, 0.36, 0.2))  # the sawing bench
-		var blade := MeshInstance3D.new()
-		var disc := CylinderMesh.new()
-		disc.top_radius = 0.85
-		disc.bottom_radius = 0.85
-		disc.height = 0.08
-		disc.radial_segments = 14
-		blade.mesh = disc
-		blade.rotation.x = PI / 2.0
-		blade.position = Vector3(0.3, 1.15, -1.0)
-		blade.material_override = _flat(Color(0.75, 0.78, 0.82))
-		root.add_child(blade)
-		return root
-	if entity == "tannery":
-		_box(root, Vector3(3.6, 1.5, 2.4), Vector3(0, 0.75, 0.8), Color(0.55, 0.4, 0.27))
-		var roof := MeshInstance3D.new()
-		var prism := PrismMesh.new()
-		prism.size = Vector3(4.1, 1.2, 2.9)
-		roof.mesh = prism
-		roof.position = Vector3(0, 2.1, 0.8)
-		roof.material_override = _flat(Color(0.36, 0.2, 0.14))
-		root.add_child(roof)
-		for i in 3:  # hides laced to frames
-			var x := -1.5 + 1.5 * float(i)
-			_box(root, Vector3(0.1, 1.8, 0.1), Vector3(x - 0.55, 0.9, -1.5), Color(0.3, 0.22, 0.14))
-			_box(root, Vector3(0.1, 1.8, 0.1), Vector3(x + 0.55, 0.9, -1.5), Color(0.3, 0.22, 0.14))
-			_box(root, Vector3(0.85, 1.2, 0.06), Vector3(x, 1.0, -1.5), Color(0.82, 0.66, 0.44))
-		return root
 	root.free()
 	return null
 
@@ -354,12 +319,3 @@ static func _glow(c: Color) -> StandardMaterial3D:
 	mat.emission_enabled = true
 	mat.emission = c
 	return mat
-
-static func _box(parent: Node3D, size: Vector3, pos: Vector3, c: Color) -> void:
-	var mi := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	mi.mesh = mesh
-	mi.position = pos
-	mi.material_override = _flat(c)
-	parent.add_child(mi)
