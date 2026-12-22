@@ -211,6 +211,19 @@ void GameServer::on_join(uint16_t client, const Join& j) {
     server_.send(client, kChannelReliable, encode_denied(refusal));
 }
 
+void GameServer::send_seats(uint16_t client) {
+    std::vector<SeatInfo> rows;
+    for (uint8_t i = 0; i < seats_.size(); ++i) {
+        const Seat& s = seats_[i];
+        SeatState state = SeatState::Bot;
+        // A seat whose connection has gone quiet is as good as dropped: its player can already take it back.
+        if (s.human()) state = server_.silence(s.client) < kDeadSilence ? SeatState::Player : SeatState::Held;
+        else if (now_ < s.held_until) state = SeatState::Held;
+        rows.push_back({sim_->player(i)->faction, state});
+    }
+    server_.send(client, kChannelReliable, encode_seats(rows));
+}
+
 void GameServer::handle_messages(uint16_t client) {
     std::vector<uint8_t> m;
     Peer& peer = peers_[client];
@@ -221,6 +234,9 @@ void GameServer::handle_messages(uint16_t client) {
         if (*kind == uint8_t(UpMessage::Join)) {
             if (auto j = decode_join(m)) on_join(client, *j);
             else server_.send(client, kChannelReliable, encode_denied(DenyReason::BadRequest));
+        } else if (*kind == uint8_t(UpMessage::Lobby) && peer.player == kNone && !peer.argo && !peer.spectator) {
+            peer.connected_at = now_;  // someone reading the menu: not the silent stranger join_timeout is for
+            send_seats(client);
         } else if (*kind == uint8_t(UpMessage::Command) && peer.player != kNone) {
             if (auto c = decode_command(m)) server_.send(client, kChannelReliable, encode_command_reply(sim_->command(peer.player, *c)));
         } else if (*kind == uint8_t(UpMessage::PocketOrders) && peer.argo) {

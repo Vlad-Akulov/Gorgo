@@ -27,6 +27,8 @@ void GameClient::reset_for_new_connection() {
     reader_ = std::make_unique<net::ReplicationReader>(schema_);
     welcome_.reset();
     denied_.reset();
+    seats_.reset();
+    next_lobby_ = 0;
     pocket_arena_.reset();
     pocket_states_.clear();
     world_ = {};
@@ -66,7 +68,12 @@ void GameClient::update(double now) {
         }
         return;
     }
-    if (!joined_sent_) {
+    if (config_.faction == Faction::None) {
+        if (now >= next_lobby_) {
+            client_.send(kChannelReliable, encode_lobby());
+            next_lobby_ = now + 0.5;
+        }
+    } else if (!joined_sent_) {
         client_.send(kChannelReliable, encode(Join{config_.faction, config_.name, config_.key}));
         joined_sent_ = true;
     }
@@ -140,6 +147,9 @@ void GameClient::on_reliable(const std::vector<uint8_t>& m) {
             break;
         case DownMessage::Denied:
             denied_ = decode_denied(m);
+            break;
+        case DownMessage::Seats:
+            if (auto s = decode_seats(m)) seats_ = std::move(*s);
             break;
         case DownMessage::PocketArena:
             if (auto a = decode_pocket_arena(m)) pocket_arena_ = std::move(*a);

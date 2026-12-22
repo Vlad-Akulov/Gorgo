@@ -124,7 +124,8 @@ int main(int argc, char** argv) {
         client_ptr->connect(*server_addr, seconds_since(t0));
         faction = f;
         have_faction = true;
-        std::fprintf(stderr, "bridge: joining as %s\n", to_string(f));
+        if (f == Faction::None) std::fprintf(stderr, "bridge: in the menu\n");
+        else std::fprintf(stderr, "bridge: joining as %s\n", to_string(f));
     };
 
     auto send_text = [&](const std::string& s) {
@@ -160,21 +161,25 @@ int main(int argc, char** argv) {
             if (!j || !j->is_object()) continue;
             const Json* t = j->find("t");
             if (!t || !t->as_string()) continue;
-            if (*t->as_string() == "hello") {  // {"t":"hello","faction":N}: join (or switch to) seat N
+            // {"t":"hello","faction":N}: join (or switch to) seat N. {"t":"lobby"}: the menu is up, so leave any seat
+            // and only watch who holds which.
+            const bool lobby = *t->as_string() == "lobby";
+            if (lobby || *t->as_string() == "hello") {
                 auto fv = j->find("faction");
                 const std::optional<double> num = fv ? fv->as_number() : std::nullopt;
-                if (num && *num >= 1 && *num <= 8 && (!client_ptr || Faction(int(*num)) != faction)) {
-                    start_client(Faction(int(*num)));
-                    map_loaded = map_failed = false;
-                    surface_map.reset();
-                    maze_text.clear();
-                    sent_welcome = was_connected = have_input = false;
-                    last_tick = ~0u;
-                    last_pred_seq = ~0u;
-                    last_denied.reset();
-                    last_arena.reset();
-                    last_status = -10;
-                }
+                if (!lobby && !(num && *num >= 1 && *num <= 8)) continue;
+                const Faction want = lobby ? Faction::None : Faction(int(*num));
+                if (client_ptr && want == faction) continue;
+                start_client(want);
+                map_loaded = map_failed = false;
+                surface_map.reset();
+                maze_text.clear();
+                sent_welcome = was_connected = have_input = false;
+                last_tick = ~0u;
+                last_pred_seq = ~0u;
+                last_denied.reset();
+                last_arena.reset();
+                last_status = -10;
                 continue;
             }
             if (!client_ptr) continue;
@@ -242,6 +247,7 @@ int main(int argc, char** argv) {
             last_status = now;
             if (client.pocket_arena()) send_text(bridge::pocket_arena_json(*client.pocket_arena()));  // likewise
             sent_welcome = false;  // repeat the welcome with each status, so a Godot started later still gets it
+            if (client.seats()) send_text(bridge::seats_json(*client.seats()));
         }
         const auto local = client.predicted_hero();
         const uint32_t pred_seq = local ? local->seq : 0;

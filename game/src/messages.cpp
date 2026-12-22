@@ -190,6 +190,28 @@ std::optional<DenyReason> decode_denied(std::span<const uint8_t> m) {
     return DenyReason(m[1]);
 }
 
+std::vector<uint8_t> encode_lobby() { return {uint8_t(UpMessage::Lobby)}; }
+
+std::vector<uint8_t> encode_seats(std::span<const SeatInfo> seats) {
+    std::vector<uint8_t> m{uint8_t(DownMessage::Seats), uint8_t(std::min(seats.size(), kMaxSeatRows))};
+    for (size_t i = 0; i < m[1]; ++i) {
+        m.push_back(uint8_t(seats[i].faction));
+        m.push_back(uint8_t(seats[i].state));
+    }
+    return m;
+}
+
+std::optional<std::vector<SeatInfo>> decode_seats(std::span<const uint8_t> m) {
+    if (m.size() < 2 || m[0] != uint8_t(DownMessage::Seats) || m[1] > kMaxSeatRows || m.size() != 2 + 2 * size_t(m[1])) return std::nullopt;
+    std::vector<SeatInfo> out;
+    for (size_t i = 0; i < m[1]; ++i) {
+        const uint8_t f = m[2 + 2 * i], s = m[3 + 2 * i];
+        if (f > uint8_t(Faction::Athens) || s > uint8_t(SeatState::Held)) return std::nullopt;
+        out.push_back({Faction(f), SeatState(s)});
+    }
+    return out;
+}
+
 std::vector<uint8_t> encode_events(std::span<const Event> events) {
     Out o;
     o.w.u8(uint8_t(DownMessage::Events));

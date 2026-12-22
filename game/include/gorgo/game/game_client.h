@@ -17,7 +17,7 @@
 namespace gorgo::game {
 
 struct GameClientConfig {
-    Faction faction = Faction::Sparta;
+    Faction faction = Faction::Sparta;  // None: join nothing, only ask who holds the seats (the menu)
     std::string name = "player";
     bool auto_rejoin = true;  // reconnect after a disconnect (the server restarts the match between games)
     uint64_t key = 0;         // Join::key: keep it between runs to get your seat back after a crash
@@ -68,6 +68,8 @@ public:
     LinkProblem link_problem() const { return problem_; }
     const std::optional<Welcome>& welcome() const { return welcome_; }
     std::optional<DenyReason> denied() const { return denied_; }
+    // Who holds each seat; only filled for a client with faction None.
+    const std::optional<std::vector<SeatInfo>>& seats() const { return seats_; }
 
     // The map, for predicting the local hero. Without it the hero is shown where the
     // server last said it was. Can be called any time; takes effect from the next snapshot.
@@ -111,6 +113,8 @@ private:
     bool have_server_ = false, joined_sent_ = false;
     std::optional<Welcome> welcome_;
     std::optional<DenyReason> denied_;
+    std::optional<std::vector<SeatInfo>> seats_;
+    double next_lobby_ = 0;
     LinkProblem problem_ = LinkProblem::None;
     WorldView world_;
     std::deque<HeroInput> recent_inputs_;

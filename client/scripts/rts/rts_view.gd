@@ -537,7 +537,7 @@ func _on_status(s) -> void:
 		hud.toast(text)
 
 func _on_world(w) -> void:
-	if not (w is Dictionary):
+	if not (w is Dictionary) or not is_inside_tree():  # one more may arrive while the view is being left
 		return
 	_world = w
 	var seen := {}
@@ -1375,7 +1375,7 @@ func _pan(dt: float) -> void:
 	if Input.is_key_pressed(KEY_LEFT) or (ctrl and Input.is_key_pressed(KEY_A)): dir.x -= 1
 	if Input.is_key_pressed(KEY_RIGHT) or (ctrl and Input.is_key_pressed(KEY_D)): dir.x += 1
 	var vp := get_viewport()
-	if vp and DisplayServer.window_is_focused() and not drag_active:
+	if vp and Settings.edge_scroll and DisplayServer.window_is_focused() and not drag_active:
 		var mp := vp.get_mouse_position()
 		var sz := vp.get_visible_rect().size
 		if mp.x >= 0 and mp.y >= 0 and mp.x <= sz.x and mp.y <= sz.y:
@@ -1384,7 +1384,7 @@ func _pan(dt: float) -> void:
 			if mp.y < 6: dir.y -= 1
 			if mp.y > sz.y - 6: dir.y += 1
 	if dir != Vector2.ZERO:
-		focus += Vector3(dir.x, 0, dir.y).normalized() * zoom * 0.9 * dt
+		focus += Vector3(dir.x, 0, dir.y).normalized() * zoom * 0.9 * Settings.pan_speed * dt
 		focus.x = clampf(focus.x, 0, map_size.x)
 		focus.z = clampf(focus.z, 0, map_size.y)
 

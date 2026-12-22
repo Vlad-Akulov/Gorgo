@@ -68,7 +68,9 @@ Commands (Theban player):
 
 `cmd_result`: `{"t":"cmd_result","result":"ok|not_allowed|invalid|cannot_afford|queue_full|match_not_running|population_cap"}`
 
-`status`, on change and once a second: `{"t":"status","v":2,"connected":true,"denied":null,"problem":null}`. `v` is the version of this JSON protocol. `denied` is `"seat_taken"` when that faction already has a human (join a different faction), `"seat_held"` while it waits for a player who lost connection, or `"bad_request"`. `problem` is `"no_answer"`, `"wrong_version"`, `"lost"`, `"server_full"` or null.
+`{"t":"lobby"}` from Godot (the menu) leaves any seat; the bridge then sends `{"t":"seats","seats":{"1":"bot","2":"player","8":"held",...}}` about once a second, keyed by faction.
+
+`status`, on change and once a second: `{"t":"status","v":3,"connected":true,"denied":null,"problem":null}`. `v` is the version of this JSON protocol. `denied` is `"seat_taken"` when that faction already has a human (join a different faction), `"seat_held"` while it waits for a player who lost connection, or `"bad_request"`. `problem` is `"no_answer"`, `"wrong_version"`, `"lost"`, `"server_full"` or null.
 
 ## Pocket (Argo tactics view)
 
