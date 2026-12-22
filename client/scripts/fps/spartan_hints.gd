@@ -115,7 +115,7 @@ func _ready() -> void:
 	_objective = Label.new()
 	_objective.add_theme_font_size_override("font_size", 14)
 	_objective.add_theme_color_override("font_color", Color(0.95, 0.95, 1))
-	_objective.text = "Shrines: stand 6 s\nStrip Theban mines: 4 s\nPlant Standards: E\nShop (pink): keys 1-9\nLit Theban fire: stand alone in the ring\nEsc: help"
+	_objective.text = "Shrines: stand 6 s\nStrip Theban mines: 4 s\nPlant Standards: E\nShop (striped stalls): keys 1-9\nLit Theban fire: stand alone in the ring\nEsc: help"
 	panel.add_child(_objective)
 	_shop_panel = Label.new()
 	_shop_panel.position = Vector2(14, 290)
@@ -159,10 +159,11 @@ func _ready() -> void:
 	add_child(_prompt)
 
 var _age := 0.0
+var intro: IntroBanner  # while the first-run card is up it says all this, and the two overlapped
 
 func _process(dt: float) -> void:
 	_age += dt
-	_objective.get_parent().visible = _age < 30.0  # the reminder fades; Esc has the full list
+	_objective.get_parent().visible = _age < 45.0 and not is_instance_valid(intro)  # the reminder fades; Esc has the full list
 	var hero: Array = Net.local_hero()
 	var w: Dictionary = Net.world
 	var me: Dictionary = w.get("me", {})

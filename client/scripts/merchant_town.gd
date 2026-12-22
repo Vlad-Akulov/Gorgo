@@ -4,8 +4,6 @@ extends Node3D
 ## who idle and sway. Placeholder geometry, one node used by both the Spartan and the Theban view; origin = the shop spot.
 
 const GOLD := Color(0.95, 0.78, 0.3)
-const TEAL := Color(0.15, 0.55, 0.6)
-const PLUM := Color(0.5, 0.2, 0.5)
 const WOOD := Color(0.5, 0.33, 0.18)
 const ROBES := [Color(0.6, 0.15, 0.2), Color(0.2, 0.45, 0.6), Color(0.85, 0.7, 0.25), Color(0.45, 0.25, 0.55)]
 
@@ -63,11 +61,9 @@ func _ready() -> void:
 			post.bottom_radius = 0.08
 			post.height = 2.6
 			stall.add_child(_part(post, WOOD, Vector3(sx, 1.3, -0.5)))
-		var awning := BoxMesh.new()
-		awning.size = Vector3(3.6, 0.15, 2.0)
-		var aw := _part(awning, TEAL if i % 2 == 0 else PLUM, Vector3(0, 2.6, -0.2))
+		# The same red and cream awning as the trade posts: one look for every place that buys and sells.
+		var aw := Landmarks._box(stall, Vector3(3.6, 0.15, 2.0), Vector3(0, 2.6, -0.2), "awning", Vector3(2, 1, 1))
 		aw.rotation.x = 0.18
-		stall.add_child(aw)
 		for k in 3:  # goods on the counter
 			var g := SphereMesh.new()
 			g.radius = 0.2
