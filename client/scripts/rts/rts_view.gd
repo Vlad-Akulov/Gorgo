@@ -162,14 +162,18 @@ func setup(p_map_name: String = "") -> void:
 				"Click a Worker to build. Select your Agora and press 1 for more: they walk to your Farm and grow Grain.",
 				"Press 2 for a Trader: it carries Grain to your Workshop, which makes Arms, and the rest to the port.",
 				"Thebes buy your Arms. Select the Workshop and press 4 to raise a Hoplite (1 Arm) and guard the town from the Spartan.",
-			])
+				"Trade with Thebes: a Trader buys timber at their Sawmill, doubling your Arms. Pacts (O) pay both cities Kleos.",
+				"Traders are raided on the road: select Hoplites and right click a Trader to escort it.",
+			], 30.0)
 		else:
 			intro_banner = IntroBanner.make("You command Thebes. Win by earning Kleos.", [
 				"Drag a box to select units, right click to move them. Send some to every silver mine.",
 				"You start with almost nothing. Click a Worker to build (a Sawmill first), and press 4 for more Workers at 2 silver.",
 				"Kleos wins: tear down Standards and corner the hero. Building, training, held mines and watch-fires score too.",
 				"Athens sells Arms: select a unit, press H. For 2 Arms take a doctrine (Z X C T R); the Scouts line says which one you need.",
-			])
+				"A Trader brings Athenian Grain home to feed the army (J), Athens buys your timber (Y), pacts (O) pay both cities.",
+				"Traders are raided on the road: select fighters and right click a Trader to escort it.",
+			], 30.0)
 		intro_banner.top_y = 190.0
 		if gods_panel != null or seat_faction == Net.FACTION_MERCHANTS:
 			intro_banner.left_width = 690.0  # the powers and the shop counter stay readable

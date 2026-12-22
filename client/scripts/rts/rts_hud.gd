@@ -599,7 +599,18 @@ func _update_trade(m: Dictionary, me: Dictionary) -> void:
 		lines.append("Next pact between the cities in %d s" % left)
 	elif state == 1:
 		lines.append("PACT (%d s): %s" % [left, "Athens buy 6 timber" if timber else "Thebes fetch 3 Arms"])
-		lines.append("Signed. Waiting for %s." % ("Thebes" if view.athens else "Athens") if signed else "+4 Kleos each, stalling costs. O signs.")
+		var offer := "+4 Kleos each, stalling costs. O signs."
+		var shut: String = ""  # a city cannot sign with its side of the delivery closed
+		if view.athens and not timber and int(m.get("arms_policy", 0)) == 2:
+			shut = "To sign, sell Thebes Arms again (Z or X)."
+		elif not view.athens and timber and int(m.get("timber_refused", 0)) == 1:
+			shut = "To sign, sell your timber again (Y)."
+		if signed:
+			offer = "Signed. Waiting for %s." % ("Thebes" if view.athens else "Athens")
+		elif shut != "":
+			offer = shut
+		lines.append(offer)
+		pact_button.disabled = shut != ""
 	else:
 		lines.append("PACT: %d/%d %s, %d s left" % [int(m.get("pact_done", 0)), need, "timber" if timber else "Arms", left])
 		if timber:

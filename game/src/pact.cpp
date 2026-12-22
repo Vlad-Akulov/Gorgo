@@ -20,6 +20,13 @@ void Sim::tick_pact(float dt) {
     Player* athens = city(players_, Faction::Athens);
     if (!thebes || !athens) return;
     pact_.left -= dt;
+    // A city's side is shut: Athens sell Thebes no Arms during an Arms pact, or Thebes keep their wood during a timber one.
+    const bool athens_shut = pact_.kind == PactKind::Arms && arms_policy() == ArmsPolicy::Refuse;
+    const bool thebes_shut = pact_.kind == PactKind::Timber && !thebes->sells_timber;
+    if (pact_.state == PactState::Offered) {  // a signature does not survive shutting that side
+        if (athens_shut) pact_.athens_signed = false;
+        if (thebes_shut) pact_.thebes_signed = false;
+    }
     if (pact_.state == PactState::Resting) {
         if (pact_.left > 0) return;
         pact_.state = PactState::Offered;
@@ -32,7 +39,9 @@ void Sim::tick_pact(float dt) {
         pact_event(kPactOffered);
         return;
     }
-    if (pact_.left > 0) return;
+    // Shutting your side of a signed pact breaks it on the spot, so that nobody can reopen it just before the time runs out.
+    const bool broken = pact_.state == PactState::Running && (athens_shut || thebes_shut);
+    if (pact_.left > 0 && !broken) return;
     if (pact_.state == PactState::Offered) {
         pact_event(kPactLapsed);
         pact_.state = PactState::Resting;
@@ -40,15 +49,19 @@ void Sim::tick_pact(float dt) {
         return;
     }
     // Out of time. Whoever had it in their power to finish, and did not, is to blame.
-    bool thebes_held_it_up;
+    bool thebes_held_it_up = thebes_shut;
     const int owed = pact_.need - pact_.done;
-    if (pact_.kind == PactKind::Arms) {  // the Arms were forged and waiting: Thebes did not fetch them
+    if (broken) {
+    } else if (pact_.kind == PactKind::Arms) {  // the Arms were forged and waiting: Thebes did not fetch them
         int waiting = 0;
         for (const auto& [id, b] : buildings_)
             if (b.kind == BuildingKind::Workshop && b.owner == athens->index && b.hp > 0) waiting += b.stock;
         thebes_held_it_up = waiting >= owed;
-    } else {  // Thebes would not sell, or had no wood to spare
-        thebes_held_it_up = !thebes->sells_timber || thebes->wood < double(config_.athens.timber_reserve + owed);
+    } else {  // Thebes had no Sawmill to sell from, or no wood to spare
+        bool mill = false;
+        for (const auto& [id, b] : buildings_)
+            mill |= b.kind == BuildingKind::Sawmill && b.owner == thebes->index && b.hp > 0 && b.build_left <= 0;
+        thebes_held_it_up = !mill || thebes->wood < double(config_.athens.timber_reserve + owed);
     }
     Player& payer = thebes_held_it_up ? *thebes : *athens;
     Player& payee = thebes_held_it_up ? *athens : *thebes;
@@ -78,6 +91,8 @@ CommandResult Sim::pact_command(uint8_t player_index) {
     if (pact_.state != PactState::Offered) return CommandResult::Invalid;
     bool& mine = f == Faction::Thebes ? pact_.thebes_signed : pact_.athens_signed;
     if (mine) return CommandResult::Ok;
+    if (pact_.kind == PactKind::Arms ? f == Faction::Athens && arms_policy() == ArmsPolicy::Refuse : f == Faction::Thebes && !players_[player_index].sells_timber)
+        return CommandResult::NotAllowed;  // open your side first
     mine = true;
     if (pact_.thebes_signed && pact_.athens_signed) {
         pact_.state = PactState::Running;
