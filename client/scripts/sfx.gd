@@ -128,7 +128,9 @@ func _on_event(ev: Variant) -> void:
 		"hero_died": play("hero_down", at, 2.0)
 		"hero_respawned": play("respawn", at)
 		"unit_sown": play("horn", at, -6.0)
-		"match_over": play("fanfare", null, 2.0)
+		"match_over":  # a fanfare for the winner (and for a watcher); the losers hear it go the other way
+			var lost := value != 0 and value != int(Net.me_faction) and int(Net.me_faction) in [1, 2, 4, 5, 8]
+			play("lament" if lost else "fanfare", null, 2.0)
 		"mine_changed": play("pick", at)
 		"shrine_taken": play("bell", at, 1.0)
 		"objective_done": play("triumph", at)
@@ -296,6 +298,11 @@ func _build(name: String) -> AudioStreamWAV:
 			b = _buf(0.9)
 			_tone(b, 0.0, 0.85, 98.0, 110.0, 0.5, 1, 2.2)
 			_tone(b, 0.0, 0.85, 196.0, 220.0, 0.2, 1, 2.6)
+		"lament":    # the match is lost: three falling horn notes
+			b = _buf(1.8)
+			var low := [262.0, 220.0, 165.0]
+			for i in low.size():
+				_tone(b, 0.35 * i, 0.5 if i < 2 else 1.0, low[i], low[i] * 0.97, 0.35, 1, 2.0)
 		"fanfare":
 			b = _buf(2.0)
 			var notes := [392.0, 392.0, 523.0, 659.0, 784.0]

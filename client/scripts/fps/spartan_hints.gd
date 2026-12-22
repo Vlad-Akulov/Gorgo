@@ -271,6 +271,8 @@ func _process(dt: float) -> void:
 		if int(b[4]) == 1 and int(b[8]) == Net.me_player:
 			var id := int(b[0])
 			if int(b[3]) < int(_standard_hp.get(id, 0)):
+				if Time.get_ticks_msec() - int(_standard_hit.get(id, -STANDARD_ALARM_MS)) >= STANDARD_ALARM_MS:
+					Sfx.play("alarm")
 				_standard_hit[id] = Time.get_ticks_msec()
 			_standard_hp[id] = int(b[3])
 			var alarm: bool = Time.get_ticks_msec() - int(_standard_hit.get(id, -STANDARD_ALARM_MS)) < STANDARD_ALARM_MS

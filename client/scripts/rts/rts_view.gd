@@ -592,6 +592,10 @@ func _on_world(w) -> void:
 		if (bk == 7 or bk == 8) and e.has("tag_label"):  # Grain on a farm, Arms in a workshop
 			e["tag_label"].text = "%s  %s %d" % [(ATHENS_NAMES[bk] as String).capitalize(), "grain" if bk == 7 else "arms", stock]
 		var raising: bool = (is_field or is_sawmill) and (int(row[7]) & 0x20) != 0   # still being built: progress is percent built
+		if e.get("building", false) and not raising and own:  # ours just finished: say so where it stands
+			hud.toast("%s is ready" % building_name(bk).capitalize())
+			_burst(e.node.position, Color(1.0, 0.9, 0.5), 3.0)
+			Sfx.play("plant", Vector2(float(row[1]), float(row[2])))
 		e.building = raising
 		_ghost(e, raising)
 		if raising:
@@ -1194,6 +1198,7 @@ func _raid_warning(e: Dictionary, pos: Vector3) -> void:
 	raid_ms = Time.get_ticks_msec()
 	raid_at = Vector2(pos.x, pos.z)
 	hud.toast("Your %s under attack  (Space to look)" % ("units are" if e.group == "unit" else "buildings are"))
+	Sfx.play("alarm")
 
 func _yaw_for(h: float) -> float:
 	# models face -Z; sim heading is atan2(dy, dx) over (x, z)
