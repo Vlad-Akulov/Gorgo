@@ -17,3 +17,6 @@ pays nothing. Halves are banked and shown in the score (43.5).
 Rivals can disrupt it: raze a building before it is finished, strip a mine or kill its holder, douse a watch-fire.
 Athens score nothing extra; their trade already pays steadily. The Theban bot keeps a Runner at unworked mines and
 raises a Tannery once its town stands.
+
+**Removing units.** Select your own units and press **Delete** twice (Thebes and Athens). No refund, and Thebes lose the
+Kleos that unit earned for being raised, so swapping kinds scores nothing.

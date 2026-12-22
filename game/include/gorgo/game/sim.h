@@ -98,7 +98,7 @@ inline HeroInput with_speed(HeroInput in, int speed_pct) {
 }
 
 struct Command {
-    enum class Type : uint8_t { Move = 1, AttackMove = 2, Stop = 3, Sow = 4, Build = 5, Buy = 6, Loot = 7, Sell = 8, Power = 9, Trade = 10 };  // Buy: the item id in `building`
+    enum class Type : uint8_t { Move = 1, AttackMove = 2, Stop = 3, Sow = 4, Build = 5, Buy = 6, Loot = 7, Sell = 8, Power = 9, Trade = 10, Disband = 11 };  // Buy: the item id in `building`
     Type type = Type::Stop;
     std::vector<uint32_t> units;  // for Move, AttackMove, Stop
     Vec2 target;                  // metres, for Move and AttackMove; for Build, where the new tooth field goes
@@ -629,6 +629,7 @@ private:
     // ---- Thebes' doctrines (game/src/doctrine.cpp)
     void tick_doctrine(float dt);
     CommandResult doctrine_command(uint8_t player, const Command& c);
+    CommandResult disband_command(uint8_t player, const Command& c);
     void end_doctrine(Player& p, bool broken);
     float intel_[3] = {0, 0, 0};   // recent: hero damage dealt to units, Standards held (instant), mine raids
     // ---- Athens (athens.h, game/src/athens.cpp)
@@ -715,6 +716,7 @@ private:
     int growth_halves_ = 0;
     int best_units_[8] = {}, best_buildings_[10] = {};  // the most of each kind Thebes have had at once
     bool growth_started_ = false;                       // what a city starts with pays nothing
+    int start_units_[8] = {};                           // ...and so takes nothing back when disbanded
     float mine_kleos_ = 0;  // seconds banked toward the mines' next Kleos, summed over manned mines
     std::vector<WorldEvent> world_events_;
     float next_world_event_ = 0;

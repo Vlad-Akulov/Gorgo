@@ -481,6 +481,7 @@ void Sim::tick_theban_goals(float dt) {
         };
         for (int k = 0; k < 8; ++k) grow(units[k], best_units_[k], 255, g.unit_halves[k], uint32_t(k));
         for (int k = 0; k < 10; ++k) grow(built[k], best_buildings_[k], g.buildings_paid, g.building_halves[k], uint32_t(100 + k));
+        if (!growth_started_) std::copy(std::begin(units), std::end(units), std::begin(start_units_));
         growth_started_ = true;
     }
 }

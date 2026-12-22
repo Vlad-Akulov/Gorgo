@@ -42,6 +42,10 @@ func _run() -> void:
 		return
 	await frames(10)
 	await call("_test_" + seat)
+	if seat in ["thebes", "athens"]:
+		view.select_all_own()
+		quiet(KEY_DELETE, "Delete asks before removing units")
+		press(KEY_DELETE, {"type": "disband"}, "Delete again removes the selection")
 	for f in failed:
 		print("FAIL %s: %s" % [seat, f])
 	print("%s: %d checks, %d failed" % [seat, checks, failed.size()])

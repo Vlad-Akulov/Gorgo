@@ -319,6 +319,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
     if (c.type == Command::Type::Power) return god_command(player_index, c);
     if (c.type == Command::Type::Trade && p.faction == Faction::Athens) return arms_policy_command(player_index, c);
     if (c.type == Command::Type::Trade) return p.faction == Faction::Thebes ? doctrine_command(player_index, c) : merchant_command(player_index, c);
+    if (c.type == Command::Type::Disband) return disband_command(player_index, c);
     const bool orders_only = c.type == Command::Type::Move || c.type == Command::Type::AttackMove || c.type == Command::Type::Stop;
     if (p.faction != Faction::Thebes && p.faction != Faction::Athens && !(p.faction == Faction::Merchants && orders_only)) return CommandResult::NotAllowed;  // the Merchants steer their guards, nothing else
     if (c.type == Command::Type::Build && p.faction == Faction::Athens) return build_athenian(player_index, c);
@@ -436,6 +437,28 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         ++applied;
     }
     return applied > 0 ? CommandResult::Ok : CommandResult::Invalid;
+}
+
+// A city sends its own units home: no refund, and whatever Kleos one earned for being raised goes with it, so that
+// disbanding and raising another kind scores nothing.
+CommandResult Sim::disband_command(uint8_t player_index, const Command& c) {
+    const Faction f = players_[player_index].faction;
+    if (f != Faction::Thebes && f != Faction::Athens) return CommandResult::NotAllowed;
+    if (c.units.empty() || c.units.size() > kMaxCommandUnits) return CommandResult::Invalid;
+    int gone = 0;
+    for (uint32_t id : c.units) {
+        Unit* u = find_unit(id);
+        if (!u || u->owner != player_index || u->hp <= 0) continue;
+        u->hp = 0;  // not a kill: nobody is paid for it
+        ++gone;
+        const size_t k = size_t(u->kind);
+        if (f != Faction::Thebes || k >= 8 || best_units_[k] <= start_units_[k]) continue;
+        --best_units_[k];
+        const int halves = config_.trade.goals.unit_halves[k], before = growth_halves_ / 2;
+        growth_halves_ -= halves;
+        add_kleos(Faction::Thebes, growth_halves_ / 2 - before);
+    }
+    return gone > 0 ? CommandResult::Ok : CommandResult::Invalid;
 }
 
 // ---- the tick ------------------------------------------------------------------
