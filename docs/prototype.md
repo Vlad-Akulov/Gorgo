@@ -484,22 +484,11 @@ Until now the only goal inside the maze was to step into the chamber (30 Kleos o
 
 `gorgo_server --pace quick|standard|long` (or `tools/play.sh --pace quick`) sets the Kleos goal and the clock together: quick 180 Kleos / 10 min (the old testing pace, rushed matches end in about 5 minutes), standard 360 / 20 min (default), long 540 / 30 min. Earn rates are unchanged, so a bigger goal is a longer match. Tests and the headless playtests still use the library defaults (180 / 600).
 
-## The infiltrator (Odysseus, a second hero seat)
-
-A stealth seat on the first-person view (`Faction::Odysseus` = 7 for join, welcome, `--faction odysseus`, hello 7, menu row; in the sim it is a Sparta-faction player with `Player::role = 1`, so kills and Kleos credit Sparta). No bot plays it: its hero exists only while a human sits there (`Sim::set_bot`). All numbers are guesses (`InfiltratorConfig`).
-
-- **Frail, no weapons:** 45% of the Spartan's health, no javelins, war cry or Standards; his death pays Thebes only 25% of a hero kill. Same run speed as the Spartan (a faster hero cannot be predicted by the client).
-- **Pinned, not walled:** each Theban unit within 3 m slows him 25%, at most to 20% speed (four hold him still). Several units are needed; a lone one only nags.
-- **Veil (Q, 40 s rest):** for 5 s units and towers see him only within 4 m, he moves at half speed, and a ghost walks straight away from where he stood at 8 m/s. The Theban player sees the ghost as a hero (a hero entity with faction None, sent to Thebes only). Without the Veil the Theban player sees him only within 22 m of a unit or building (the Spartan: 45).
-- **Sabotage (hold Use):** within 3.5 m of a Theban building for 3 s: 250 damage and 3 Kleos for Sparta (event `objective_done`).
-- **Wire:** hero flag `kFlagVeiled` (0x80); decoys are hero rows owned by the infiltrator. Godot: menu row, Q and F already map to Veil and Use, help table and hint line for seat 7, veiled heroes draw see-through.
-- Tests: `test_infiltrator.cpp`. Not built: infiltrator HUD for the Veil cooldown, a Theban "something was sabotaged" ping, Labyrinth rewards for him (the shard rows work for him as they do for the Spartan hero).
-
 ## Gods deals (the Gods as patrons)
 
 The Gods can offer a seat a boon with a vow. All numbers are guesses (`GodConfig` deal_* in gods.h).
 
-- **Offer** (Power command, `building` 101..105, `DealId`): costs 30 Devotion up front, 15 s between offers, one deal per seat at a time. Athena's Aegis (Spartan: 8 s invulnerable and healed), Hermes' Purse (Spartan: +80 Drachma), Demeter's Harvest (Thebes: +120 Bronze, +60 wood), Ares' Banner (Thebes: every unit healed), Poseidon's Tide (Merchants: +100 Silver). The infiltrator is never a target.
+- **Offer** (Power command, `building` 101..105, `DealId`): costs 30 Devotion up front, 15 s between offers, one deal per seat at a time. Athena's Aegis (Spartan: 8 s invulnerable and healed), Hermes' Purse (Spartan: +80 Drachma), Demeter's Harvest (Thebes: +120 Bronze, +60 wood), Ares' Banner (Thebes: every unit healed), Poseidon's Tide (Merchants: +100 Silver).
 - **Answer** (Power command from any other seat: `building` 200 accept, 201 refuse): refusing or letting the offer lapse (25 s) refunds the Gods. A bot seat always accepts.
 - **The vow**: earn 8 Kleos within 120 s of accepting. Kept: the seat gets 2 Kleos and the Gods 45 Devotion (net +15). Broken: the oath-breaker's own curse (Spartan: Lame foot, Thebes: Bad harvest, Merchants: Market fever).
 - **Wire**: objective row kind 9 `[id, 9, target_player, deal_id, time_left_pct, vow_running, kleos_earned]` (the position carries the player and deal ids). Godot: `scripts/deal_popup.gd` on the first-person and strategy views (Y accepts, N refuses, the popup says what the deal does and what breaking it costs), five buttons and a status line on the Gods panel. The Gods bot offers the side that is behind a deal when it has 90 Devotion.
@@ -514,10 +503,6 @@ All numbers are guesses (`GodConfig` giant_*, whisper_*).
 - Daimon order ids 13 and 14 are taken (`kDaimonMove`, `kDaimonHeal`), so the new powers start at 15. Their cooldowns are not in the 12 packed cooldown bits: the panel only checks Devotion and the server refuses early repeats (`on_cooldown`). The Gods bot does not use them yet.
 - Tests: `test_deals.cpp` (giant, whisper).
 
-### The infiltrator's other deeds
-
-Beyond sabotage (`InfiltratorConfig`, `tick_infiltrator`): left click is a knife (3 m, 30 damage, triple on a beast that has not noticed him or while veiled) that works on beasts only and pays like any beast kill. Holding Use next to a loaded Theban Trader for 2 s takes its cargo as goods (+1 Kleos). Holding Use at a ready shrine for 2.5 s is a prayer: 15 Drachma, Devotion for the Gods, the shrine rests, and his Veil is ready again. Use picks a building first, then a Trader, then a shrine.
-
 ### Descent deals (the Gods)
 
-Two more deals for the solo heroes (ids 106 Minos' Descent for the Spartan, 107 Odysseus' Descent for the infiltrator; same cost, vow and wrath as the others). Accepting drops the hero at the Labyrinth's entrance, heals it, and sets `Player::descended`: +30% maximum health for the rest of the match (`GodConfig::descent_hp_pct`), and the infiltrator's Veil rests in half the time. Offering needs a Labyrinth in the match. The Gods bot does not offer these yet.
+One more deal for the Spartan (id 106, Minos' Descent; same cost, vow and wrath as the others). Accepting drops the hero at the Labyrinth's entrance, heals it, and sets `Player::descended`: +30% maximum health for the rest of the match (`GodConfig::descent_hp_pct`). Offering needs a Labyrinth in the match. The Gods bot does not offer these yet.
