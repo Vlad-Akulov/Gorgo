@@ -1138,6 +1138,7 @@ func _set_state(e: Dictionary, pos: Vector3, heading: float, hp: int, max_hp: in
 	mat.albedo_color = Color(0.3, 0.9, 0.3).lerp(Color(0.95, 0.2, 0.15), 1.0 - frac)
 	e.damaged = frac < 0.999
 	if (flags & 1) != 0:
+		e["hit_ms"] = Time.get_ticks_msec()
 		_flash(e)
 
 func _yaw_for(h: float) -> float:
@@ -1149,9 +1150,13 @@ func _flash(e: Dictionary) -> void:
 	if model.has_meta("flash") and model.get_meta("flash") > Time.get_ticks_msec():
 		return
 	model.set_meta("flash", Time.get_ticks_msec() + 120)
+	# the pulse must come back to the model's own size (units are drawn at 1.3, several buildings have their own scale)
+	if not model.has_meta("size"):
+		model.set_meta("size", model.scale)
+	var size: Vector3 = model.get_meta("size")
 	var t := create_tween()
-	model.scale = Vector3.ONE * 1.12
-	t.tween_property(model, "scale", Vector3.ONE, 0.12)
+	model.scale = size * 1.12
+	t.tween_property(model, "scale", size, 0.12)
 
 func _remove(id: int) -> void:
 	var e = ents[id]
@@ -1161,6 +1166,8 @@ func _remove(id: int) -> void:
 		_burst(e.node.position, Color(1, 0.4, 0.2), 2.5)
 	if e.group == "unit" and UnitMotion.looks_dead(e):
 		UnitMotion.retire(e, self)  # lingers and falls instead of popping out
+	elif e.group in ["field", "sawmill", "tower"] and Time.get_ticks_msec() - int(e.get("hit_ms", -100000)) < 700:
+		_crumble(e.node)  # destroyed, not just lost to the fog: it sinks in a cloud of dust
 	else:
 		e.node.queue_free()
 	ents.erase(id)
@@ -1169,6 +1176,19 @@ func _remove(id: int) -> void:
 		selected_field = 0
 
 # ---- events and effects ----------------------------------------------------------------
+
+## A destroyed building: dust, then it leans and sinks into the ground.
+func _crumble(node: Node3D) -> void:
+	for child in node.get_children():
+		if child is Label3D:
+			(child as Label3D).visible = false
+	for offset in [Vector3(-1.6, 0, 0.8), Vector3(1.4, 0, -0.6), Vector3(0.2, 0, 1.6)]:
+		_burst(node.position + offset, Color(0.62, 0.55, 0.45), 4.0)
+	var t := node.create_tween()
+	t.set_parallel(true)
+	t.tween_property(node, "position:y", node.position.y - 4.0, 1.2).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	t.tween_property(node, "rotation:z", 0.22, 1.2)
+	t.chain().tween_callback(node.queue_free)
 
 func _event_xy(ev: Dictionary) -> Vector3:
 	var p = ev.get("pos", null)
