@@ -222,6 +222,11 @@ CommandResult Sim::loot_shop(uint8_t player_index) {
 CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
     Player& p = players_[player_index];
     const TradeConfig& t = config_.trade;
+    if (c.type == Command::Type::Sell && c.building == kOfferConduct) {  // a city, from anywhere (docs/features/safe-passage.md)
+        if (!config_.economy.scarce || (p.faction != Faction::Thebes && p.faction != Faction::Athens)) return CommandResult::NotAllowed;
+        p.conduct = !p.conduct;
+        return CommandResult::Ok;
+    }
     if (!shop_.exists()) return CommandResult::Invalid;
     // Who is at the shop: a Spartan's hero, or any living Theban unit (the caravan).
     bool present = false;

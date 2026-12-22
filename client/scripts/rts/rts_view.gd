@@ -1494,6 +1494,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_T: doctrine(4)
 			KEY_R: doctrine(5)
 			KEY_H: send_to_workshop()
+			KEY_U: safe_passage()
 
 # ---- shop -------------------------------------------------------------------------------
 
@@ -1510,6 +1511,11 @@ func unit_near_shop() -> bool:
 		if e.own and e.group == "unit" and Vector2(e.target.x, e.target.z).distance_to(sp) <= 8.0:
 			return true
 	return false
+
+## Offer the Spartan safe passage while he carries goods, or withdraw it (docs/features/safe-passage.md).
+func safe_passage() -> void:
+	if is_scarce():
+		net.send_command({"t": "cmd", "type": "sell", "conduct": 1})
 
 func send_to_shop() -> void:
 	if net == null or shop_pos().x < -1e8:

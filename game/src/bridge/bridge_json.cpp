@@ -120,8 +120,10 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
             s += ",\"lv\":[";
             for (int id = 1; id <= 9; ++id) put(s, "%s%u", id > 1 ? "," : "", unsigned((packed >> (3 * (id - 1))) & 7));
             put(s, "],\"weapon\":%u,\"owned\":%u,\"standing\":%u,\"maze_map\":%u,\"goods\":%u,\"pelts\":%u,\"adamant\":%u", unsigned((packed >> 27) & 3), unsigned((packed >> 29) & 7), unsigned(m.reserved[4] & 0x7f), unsigned(m.reserved[4] >> 7), unsigned(m.goods), unsigned(m.pelts), unsigned(m.adamant));
-            put(s, ",\"city_gear\":[%u,%u],\"city_pelts\":[%u,%u]", unsigned(m.city_gear & 15), unsigned(m.city_gear >> 4), unsigned(m.city_pelts & 15), unsigned(m.city_pelts >> 4));  // Thebes, Athens
+            put(s, ",\"city_safe\":[%u,%u]", unsigned((m.city_gear >> 3) & 1), unsigned((m.city_gear >> 7) & 1));
+            put(s, ",\"city_gear\":[%u,%u],\"city_pelts\":[%u,%u]", unsigned(m.city_gear & 7), unsigned((m.city_gear >> 4) & 7), unsigned(m.city_pelts & 15), unsigned(m.city_pelts >> 4));  // Thebes, Athens
         } else if (!gods) put(s, ",\"arms\":%u,\"grain\":%u,\"pelts\":%u,\"gear\":%u,\"adamant\":%u", unsigned(m.goods), m.faction == uint8_t(Faction::Athens) ? unsigned(m.reserved[4]) : 0u, unsigned(m.pelts & 15), unsigned(m.pelts >> 4), unsigned(m.adamant));
+        if (!sparta && !gods) put(s, ",\"conduct\":%u,\"conduct_broken\":%u", unsigned(m.city_gear & 1), unsigned((m.city_gear >> 1) & 1));
         if (!sparta && !gods) put(s, ",\"doctrine\":%u,\"doctrine_cd\":%u,\"threat\":%u", unsigned((m.standards >> 4) & 7), unsigned(m.standards >> 7), unsigned((m.reserved[4] >> 6) | ((m.reserved[3] >> 7) << 2)));
         if (!sparta && !gods) put(s, ",\"standing\":%u,\"shield_drill\":%u,\"brute_drill\":%u,\"march_lvl\":%u,\"plates_lvl\":%u,\"wood\":%u", unsigned(m.standards & 15), unsigned(m.reserved[4] & 1), unsigned((m.reserved[4] >> 1) & 1), unsigned((m.reserved[4] >> 2) & 3), unsigned((m.reserved[4] >> 4) & 3), unsigned(m.hero_alive | (m.respawn_ds << 8)));
         if (merchants) {  // `bronze` carried Silver; see game_server.cpp for the byte layout
@@ -349,6 +351,7 @@ std::optional<Command> parse_command(const Json& j) {
             if (!f || (*f != int(Faction::Thebes) && *f != int(Faction::Athens))) return std::nullopt;
             c.building = *f == int(Faction::Thebes) ? kPeltsToThebes : kPeltsToAthens;
         }
+        if (j.find("conduct")) c.building = kOfferConduct;  // {"type":"sell","conduct":1}: a city offers safe passage, or withdraws it
         if (j.find("adamant")) {
             auto f = int_in(j, "adamant", 2, 8);
             if (!f || (*f != int(Faction::Thebes) && *f != int(Faction::Athens))) return std::nullopt;

@@ -5,6 +5,9 @@ Replaces the Odysseus seat, which is removed entirely (older docs that mention i
 Athens play the same RTS view as Thebes with a different engine. Where Thebes win by sowing a horde from mines and wood,
 Athens win by producing and trading. Every number is a guess in `AthensConfig` (`game/include/gorgo/game/athens.h`).
 
+**Prices below are the classic economy's** (`--classic-economy`). The server's default is the
+[scarce economy](scarce-economy.md), where Athens pay a few silver, start with three people and are capped at 30.
+
 ## The loop
 
 - **Farms** (build V, 100 Bronze, up to 5): up to three Workers standing at a Farm grow Grain (14 s per Grain per worker, so

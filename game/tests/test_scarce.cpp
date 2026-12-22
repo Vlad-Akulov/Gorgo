@@ -188,3 +188,30 @@ TEST(a_scarce_city_stays_small_but_adamantium_troops_get_room) {
     sow.kind = UnitKind::Brute;
     CHECK(sim.command(at, sow) == CommandResult::Ok);
 }
+
+TEST(safe_passage_keeps_a_loaded_spartan_alive_and_pays_him_more) {
+    Sim sim(arena(), scarce());
+    const uint8_t sp = sim.add_player(Faction::Sparta, "s", false), at = sim.add_player(Faction::Athens, "a", false);
+    sim.begin_match();
+    for (int i = 0; i < 60 * 10; ++i) sim.tick();
+    Command offer;
+    offer.type = Command::Type::Sell;
+    offer.building = kOfferConduct;
+    CHECK(sim.command(sp, offer) != CommandResult::Ok);  // only a city can offer it
+    CHECK(sim.command(at, offer) == CommandResult::Ok);
+    const Hero& h = sim.heroes().at(sim.player(sp)->hero);
+    CHECK(!sim.spares(at, h));  // empty-handed he is fair game
+    sim.give_adamant_for_tests(sp, 1);
+    CHECK(sim.spares(at, h));
+    sim.teleport_hero(h.id, sim.shop().pos);
+    sim.give_silver_for_tests(at, 20);
+    const double city = sim.player(at)->bronze, purse = sim.player(sp)->drachma;
+    Command sell;
+    sell.type = Command::Type::Sell;
+    sell.building = kAdamantToAthens;
+    CHECK(sim.command(sp, sell) == CommandResult::Ok);
+    CHECK(city - sim.player(at)->bronze == 2 * sim.config().adamant.price);
+    CHECK(sim.player(sp)->drachma - purse >= sim.config().adamant.drachma * 1.2);
+    CHECK(sim.command(at, offer) == CommandResult::Ok);
+    CHECK(!sim.offers_conduct(at));
+}

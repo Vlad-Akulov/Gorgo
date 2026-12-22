@@ -84,13 +84,14 @@ func _pelt_offer(me: Dictionary, key: String, city: String, i: int) -> String:
 	var gear: Array = me.get("city_gear", [0, 0])
 	var waiting: Array = me.get("city_pelts", [0, 0])
 	var have := int(gear[i]) + int(waiting[i])
+	var safe := int((me.get("city_safe", [0, 0]) as Array)[i]) == 1
 	var n := mini(int(me.get("pelts", 0)), MAX_GEAR - have)
 	if n <= 0:
 		return "%s  %s: has all the hides it can use" % [key, city]
 	var gains: Array[String] = []
 	for g in range(have + 1, have + n + 1):
-		gains.append("tougher" if g % 2 == 1 else "faster")
-	return "%s  %s takes up to %d: spearmen get %s  (gear now %d/%d)" % [key, city, n, ", then ".join(gains), int(gear[i]), MAX_GEAR]
+		gains.append("tougher spears" if g % 2 == 1 and g == have + 1 else ("tougher" if g % 2 == 1 else "faster"))
+	return "%s  %s takes up to %d: %s  (gear %d/%d)%s" % [key, city, n, ", ".join(gains), int(gear[i]), MAX_GEAR, "  +50%% drachma" if safe else ""]
 
 ## A refused sale says why; without this the key just seems dead.
 func _on_command_result(r: Dictionary) -> void:
@@ -345,6 +346,14 @@ func _process(dt: float) -> void:
 			prompt += "   |   mines sit where Theban guards gather"
 	elif best != null:
 		prompt = "Explore for a Theban mine: guards gather around them"
+	if int(me.get("pelts", 0)) + int(me.get("adamant", 0)) > 0:  # who would rather see him arrive than dead
+		var safe_from: Array = me.get("city_safe", [0, 0])
+		var who: Array[String] = []
+		for i in 2:
+			if int(safe_from[i]) == 1:
+				who.append(["Thebes", "Athens"][i])
+		if not who.is_empty():
+			prompt += "\nSafe passage from %s: their fighters let you by, and they pay half again" % " and ".join(who)
 	if Time.get_ticks_msec() - _sale_at < 3000 and _sale_note != "":
 		prompt += "\n" + _sale_note
 	elif Time.get_ticks_msec() - _sale_at >= 3000:
