@@ -131,19 +131,28 @@ func _process(dt: float) -> void:
 	var guards := int(me.get("guards", 0))
 	ship_button.text = "S  Send a ship (%d Silver, pays back 120)  %d/2 at sea" % [SHIP_COST, ships]
 	ship_button.disabled = ships >= 2 or silver < SHIP_COST
+	ship_button.tooltip_text = _why("Both ships are at sea." if ships >= 2 else "", SHIP_COST, silver)
 	var caravans := 0
 	for u in view._world.get("units", []) if view._world is Dictionary else []:
 		if int(u[8]) == int(view.net.me_player) and int(u[5]) == 7:
 			caravans += 1
 	caravan_button.text = "C  Raise a caravan (%d Silver)  %d/3 on the road" % [CARAVAN_COST, caravans]
 	caravan_button.disabled = caravans >= 3 or silver < CARAVAN_COST
+	caravan_button.tooltip_text = _why("Three caravans are already on the road." if caravans >= 3 else "", CARAVAN_COST, silver)
 	guard_button.text = "G  Hire a guard (%d Silver)  %d/3" % [GUARD_COST, guards]
 	guard_button.disabled = guards >= 3 or silver < GUARD_COST
+	guard_button.tooltip_text = _why("You have all three guards." if guards >= 3 else "", GUARD_COST, silver)
 	var parts := []
 	if ships > 0: parts.append("next ship home in %ds" % int(me.get("ship_s", 0)))
 	parts.append("trips %d" % int(me.get("trips", 0)))
 	parts.append("warehouse %d goods" % int(me.get("warehouse", 0)))
 	status_label.text = ", ".join(parts)
+
+## Why a counter button is greyed (empty when it is not).
+func _why(full: String, cost: int, silver: int) -> String:
+	if full != "":
+		return full
+	return "Needs %d more Silver." % (cost - silver) if silver < cost else ""
 
 func _nudge(group: int, delta: int) -> void:
 	var price: Array = view.me().get("price", [100, 100, 100]).duplicate()
