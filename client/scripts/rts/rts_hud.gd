@@ -61,7 +61,7 @@ func _ready() -> void:
 	_panel_bg_style = UiKit.panel_style()
 
 	# Top bar (the standard layout: purse, score, clock)
-	bronze_label = _label("Silver 0", 22, Color(0.95, 0.75, 0.3))
+	bronze_label = _label("Silver 0", 19, Color(0.95, 0.75, 0.3))
 	pop_label = _label("Pop 0/80", 22, Color(0.85, 0.9, 1))
 	score_label = _label("Kleos", 20, Color(1, 1, 1))
 	clock_label = _label("10:00", 22, Color(0.9, 0.9, 1))
@@ -204,6 +204,7 @@ func _ready() -> void:
 	if view.gods_panel == null:
 		var menu: PanelContainer = load("res://scripts/rts/build_menu.gd").new()
 		menu.view = view
+		menu.z_index = 5  # above announcements: it is what the player just asked for
 		add_child(menu)
 	box_layer = Control.new()
 	box_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -250,14 +251,14 @@ func _process(dt: float) -> void:
 	else:
 		bronze_label.text = "%s  %d" % [view.coin(), bronze] if income == null else "%s  %d  (+%.1f/s)" % [view.coin(), bronze, float(income)]
 		if view.athens:
-			bronze_label.text += "     Grain  %d     Arms  %d" % [int(me.get("grain", 0)), int(me.get("arms", 0))]
+			bronze_label.text += "   Grain  %d   Arms  %d" % [int(me.get("grain", 0)), int(me.get("arms", 0))]
 		elif view.is_tiered():
-			bronze_label.text += "     Wood  %d" % int(me.get("wood", 0)) + ("     Arms  %d" % int(me.get("arms", 0)) if int(me.get("arms", 0)) > 0 else "")
+			bronze_label.text += "   Wood  %d" % int(me.get("wood", 0)) + ("   Arms  %d" % int(me.get("arms", 0)) if int(me.get("arms", 0)) > 0 else "")
 	if view.gods_panel == null and int(me.get("adamant", 0)) > 0:
-		bronze_label.text += "     Adamantium  %d" % int(me.get("adamant", 0))
+		bronze_label.text += "   Adamantium  %d" % int(me.get("adamant", 0))
 	if view.gods_panel == null and (int(me.get("pelts", 0)) > 0 or int(me.get("gear", 0)) > 0):
 		var gear := int(me.get("gear", 0))
-		bronze_label.text += "     Pelts  %d     Spear gear: armour %d, march %d" % [int(me.get("pelts", 0)), (gear + 1) / 2, gear / 2]
+		bronze_label.text += "   Pelts  %d   Gear: armour %d, march %d" % [int(me.get("pelts", 0)), (gear + 1) / 2, gear / 2]
 	_update_shop(me, bronze)
 	if view.gods_panel == null and not view.athens:
 		var active := int(me.get("doctrine", 0))
@@ -290,11 +291,11 @@ func _process(dt: float) -> void:
 		pop_col = Color(1, 0.45, 0.3) if capped else Color(1, 0.8, 0.3)  # warning colour from 90%, red at the cap
 	pop_label.add_theme_color_override("font_color", pop_col)
 	var goal: int = int(m.get("goal", 0))
-	score_label.text = "Kleos   Sparta %d   |   Thebes %d   (goal %d)" % [int(m.get("sparta", 0)), int(m.get("thebes", 0)), goal]
+	score_label.text = "Sparta %d  |  Thebes %d  (Kleos to %d)" % [int(m.get("sparta", 0)), int(m.get("thebes", 0)), goal]
 	if int(me.get("faction", 0)) == Net.FACTION_MERCHANTS:
 		score_label.text += "   |   Your profit %d" % int(me.get("kleos", 0))
 	elif view.athens:
-		score_label.text += "   |   Your trade %d" % int(me.get("kleos", 0))
+		score_label.text += "  |  You %d" % int(me.get("kleos", 0))
 	var left: int = int(m.get("left", 0))
 	clock_label.text = "%d:%02d" % [left / 60, left % 60]
 	match int(m.get("phase", 1)):

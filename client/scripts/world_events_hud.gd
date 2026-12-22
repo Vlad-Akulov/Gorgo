@@ -54,11 +54,11 @@ func _ready() -> void:
 	_tip = UiKit.label("", UiKit.FONT_SMALL, UiKit.MUTED)
 	_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(_tip)
-	_big = UiKit.label("", 40, Color.WHITE)
+	_big = UiKit.label("", 26, Color.WHITE)
 	UiKit.outlined(_big, 10)
 	_big.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_big.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_big.offset_top = 150
+	_big.offset_top = 170  # under the event box and the cue line
 	_big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_big.visible = false
 	add_child(_big)
@@ -156,7 +156,7 @@ func _on_cue(ev: Dictionary) -> void:
 		"pelts_sold":  # `b` is the buying city's faction
 			var city := "Athens" if int(ev.get("b", 0)) == Net.FACTION_ATHENS else "Thebes"
 			var them := f == int(ev.get("b", 0))
-			_say("The Spartan sold %d pelts to %s" % [a, "you: your Tannery can work them" if them else city + ", to arm its spearmen"], gold if them or f == Net.FACTION_SPARTA else red)
+			_say("The Spartan sold %d %s to %s" % [a, "pelt" if a == 1 else "pelts", "you: your Tannery can work them" if them else city + ", to arm its spearmen"], gold if them or f == Net.FACTION_SPARTA else red)
 		"adamant_sold":
 			var buyer := "Athens" if int(ev.get("b", 0)) == Net.FACTION_ATHENS else "Thebes"
 			var ours := f == int(ev.get("b", 0))

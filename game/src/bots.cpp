@@ -911,7 +911,7 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
     if (plan.kind != Errand::None && distance(h.pos, plan.pos) < plan.reach + (plan.kind == Errand::Shop || plan.kind == Errand::Deliver ? 0.0f : 0.0f)) {
         // Arrived: do the errand's part. Shrines, posts, the relic and the stones work by standing on them.
         if (plan.kind == Errand::Shop || plan.kind == Errand::Deliver) shop_actions(sim, player);
-        if (plan.kind == Errand::Delve && sim.delve_at_mouth(player, sim.dt())) delve_next_ = clock_ + sim.config().adamant.bot_bar_s;
+        if (plan.kind == Errand::Delve && sim.delve_at_mouth(player, float(sim.dt()))) delve_next_ = clock_ + sim.config().adamant.bot_bar_s;
         if (plan.kind == Errand::Beast) {  // shoot it from here, a little high
             const float flight = std::min(1.0f, distance(plan.pos, h.pos) / 60.0f);
             const Vec2 to = plan.pos - h.pos;
