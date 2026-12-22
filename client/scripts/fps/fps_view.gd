@@ -74,6 +74,7 @@ var _hitmarker := 0.0
 var _hp_bar: ProgressBar
 var _hp_label: Label
 var _hp_max := 100
+var _carried := Vector2i.ZERO   # pelts, adamantium held while last alive: what a death spilled is the difference
 var _cd_bar: ProgressBar
 var _score_label: Label
 var _clock_label: Label
@@ -805,13 +806,20 @@ func _update_hud(mine: Array) -> void:
 	_hp_label.text = "%d" % hp
 	_cd_bar.value = 255 - cd
 	var dead := (flags & FLAG_DEAD) != 0 or (mine.size() > 0 and hp <= 0)
+	if not dead and mine.size() > 0:
+		_carried = Vector2i(int(me.get("pelts", 0)), int(me.get("adamant", 0)))
 	if (flags & FLAG_HURT) != 0:
 		_hurt_flash.color.a = 0.35
 	if int(mt.get("phase", 1)) == 2:
 		_center_label.text = ""  # the result card (MatchResult) says it
 	elif dead:
 		var rs := float(me.get("respawn_ds", 0)) / 10.0
-		_center_label.text = "FALLEN\nreturning in %.1f" % rs
+		var lost := []  # dying spills half of what only the Spartan can bring: say how much went
+		var pelts := _carried.x - int(me.get("pelts", 0))
+		var bars := _carried.y - int(me.get("adamant", 0))
+		if pelts > 0: lost.append("%d %s" % [pelts, "pelt" if pelts == 1 else "pelts"])
+		if bars > 0: lost.append("%d adamantium" % bars)
+		_center_label.text = "FALLEN\nreturning in %.1f%s" % [rs, "\nyou dropped " + " and ".join(lost) if not lost.is_empty() else ""]
 	elif int(mt.get("phase", 1)) == 0:
 		_center_label.text = "waiting to begin"
 	else:
