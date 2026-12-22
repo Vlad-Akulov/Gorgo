@@ -139,18 +139,23 @@ void Bot::thebes_doctrine(Sim& sim, uint8_t player) {
 // A Theban unit goes to the Workshop that has Arms while Thebes hold few: an Arm stands in for the wood of a troop.
 void Bot::thebes_arms(Sim& sim, uint8_t player) {
     const Player& p = *sim.player(player);
-    if (!sim.has_athens() || p.arms >= 3 || p.bronze < 80 + sim.config().athens.arm_price) return;
+    auto release = [&] {
+        if (arms_runner_) dispatched_.erase(arms_runner_);  // back to the army
+        arms_runner_ = 0;
+    };
+    if (!sim.has_athens() || p.arms >= 3 || p.bronze < 80 + sim.config().athens.arm_price) return release();
     const Building* shop = nullptr;
     for (const auto& [id, b] : sim.buildings())
         if (b.kind == BuildingKind::Workshop && b.hp > 0 && b.build_left <= 0 && b.stock > 0) shop = &b;
-    if (!shop) return;
+    if (!shop) return release();
     const Unit* u = nullptr;
     if (auto it = sim.units().find(arms_runner_); it != sim.units().end() && it->second.hp > 0 && it->second.owner == player) u = &it->second;
     if (!u)
-        for (const auto& [id, o] : sim.units())
-            if (o.owner == player && o.hp > 0 && o.kind == UnitKind::Runner) { u = &o; break; }
+        for (const auto& [id, o] : sim.units())  // a runner no other errand holds: the waves must not call it back
+            if (o.owner == player && o.hp > 0 && o.kind == UnitKind::Runner && !dispatched_.count(id)) { u = &o; break; }
     if (!u) return;
     arms_runner_ = u->id;
+    dispatched_.insert(u->id);
     Command c;
     c.type = Command::Type::Move;
     c.units = {u->id};

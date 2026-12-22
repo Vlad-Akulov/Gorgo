@@ -675,7 +675,7 @@ void Sim::plant_standard(Hero& h) {
 void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
     if (u.hp <= 0) return;
     if (attacker_player < players_.size() && players_[attacker_player].faction == Faction::Sparta && u.owner < players_.size() && players_[u.owner].faction != Faction::Merchants) {
-        intel_[0] += float(amount);  // the Thebes' scouts are watching
+        if (players_[u.owner].faction == Faction::Thebes) intel_[0] += float(amount);  // the Thebes' scouts are watching
         if (doctrine_of(u.owner) == 1) amount = std::max(1, amount * config_.doctrine.phalanx_taken_pct / 100);  // Phalanx
     }
     u.hp -= amount;
@@ -1070,10 +1070,10 @@ void Sim::tick_buildings(float dt) {
 
 // Workers standing at a Theban-owned mine produce Bronze; the third worker at a mine is the last
 // that adds anything. Everything else is a small flat trickle.
-int Sim::workers_near(Vec2 at, float radius, uint32_t except) const {
+int Sim::workers_near(Vec2 at, float radius, uint32_t except, Faction who) const {
     int count = 0;
     for (const auto& [id, u] : units_)
-        if (id != except && u.kind == UnitKind::Worker && u.hp > 0 && distance(u.pos, at) <= radius) ++count;
+        if (id != except && u.kind == UnitKind::Worker && u.hp > 0 && players_[u.owner].faction == who && distance(u.pos, at) <= radius) ++count;
     return count;
 }
 
@@ -1132,7 +1132,7 @@ void Sim::assign_worker(Unit& u) {
         for (const auto& [bid, b] : buildings_) {
             if (b.kind != BuildingKind::Farm || b.owner != u.owner || b.hp <= 0 || b.build_left > 0) continue;
             const float r = config_.athens.tend_radius;
-            int load = workers_near(b.pos, r, u.id);
+            int load = workers_near(b.pos, r, u.id, Faction::Athens);
             for (const auto& [uid, o] : units_)
                 if (uid != u.id && o.kind == UnitKind::Worker && o.hp > 0 && o.order == Unit::Order::Move && distance(o.goal, b.pos) <= r && distance(o.pos, b.pos) > r) ++load;
             if (load >= config_.athens.workers_per_farm) continue;

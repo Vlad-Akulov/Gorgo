@@ -120,6 +120,7 @@ public:
     void damage_unit(unsigned unit, int32_t amount);
     // Extra action points every Argo unit gets at the start of its next turn (the game's provisions).
     void set_bonus_ap(uint8_t ap) { bonus_ap_ = ap; }
+    uint8_t bonus_ap() const { return bonus_ap_; }
     // Mission objective reached.
     void complete();
 
