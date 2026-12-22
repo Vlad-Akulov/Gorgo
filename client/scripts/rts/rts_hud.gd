@@ -430,7 +430,8 @@ func _update_shop(me: Dictionary, bronze: int) -> void:
 	var near: bool = view.unit_near_shop()
 	shop_row.visible = near
 	shop_label.visible = near
-	var head := "Exchange (season %d, %d%% off)" % [season, int(me.get("standing", 0))]
+	var off := int(me.get("standing", 0))
+	var head := "Exchange (season %d%s)" % [season, ", %d%% off" % off if off > 0 else ""]
 	if not bool(shop.get("open", true)):
 		head = "The Exchange is shut (looted)."
 	shop_label.text = head
@@ -452,7 +453,7 @@ func _update_shop(me: Dictionary, bronze: int) -> void:
 			var p := ShopItems.price(it, lv, standing)
 			if view.is_scarce():
 				p = maxi(1, maxi(1, int(it.cost[lv]) / 12) * (100 - standing) / 100)
-			b.text = "%s %d" % [it.name, p]
+			b.text = "%s\n%d %s" % [it.name, p, view.coin().to_lower()]  # named like every other price
 			var why := ""
 			if not bool(shop.get("open", true)):
 				why = "The Exchange is shut: it was looted."
