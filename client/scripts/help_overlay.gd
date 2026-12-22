@@ -33,7 +33,7 @@ const SPARTA := {
 
 const ATHENS := {
 	"title": "ATHENS: the City League",
-	"goal": "You win by trade: every 5 Grain sold at the port or to Thebes and every 2 Arms sold to Thebes is a Kleos, and the first to the goal wins. You make nothing from mines. Farms grow Grain when Workers stand at them, Traders carry it to your Workshop (which turns 2 Grain into an Arm) or to the port, and Hoplites need an Arm each. Thebes pay you for Arms and Grain; the Spartan hero raids all of it.",
+	"goal": "You win by trade: every 2 Grain sold at the port or to Thebes and every Arm sold to Thebes is a Kleos, and the first to the goal wins. You make nothing from mines. Farms grow Grain when Workers stand at them, Traders carry it to your Workshop (which turns 2 Grain into an Arm) or to the port, and Hoplites need an Arm each. Thebes pay you for Arms and Grain; the Spartan hero raids all of it.",
 	"controls": [
 		["Left click / drag", "Select units, or drag a box"],
 		["Right click", "Move (or attack what is there)"],

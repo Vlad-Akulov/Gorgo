@@ -20,7 +20,7 @@ Athens win by producing and trading. Every number is a guess in `AthensConfig` (
 - A Theban unit standing at a Workshop buys Arms (22 Bronze each, Athens keep it). One Arm replaces the wood of a Barracks or
   Pit troop, so Thebes can swap wood for Athenian Bronze. Thebes hold at most 6 Arms.
 - A Theban Trader walks to an Athenian Farm and buys Grain (5 Bronze each, Athens keep it) to sell at the port.
-- The Deed: every 5 Grain sold (port or Thebes) and every 2 Arms sold to Thebes is one Kleos; first to the goal ahead of both
+- The Deed: every 2 Grain sold (port or Thebes) and every Arm sold to Thebes is one Kleos; first to the goal ahead of both
   sides wins (`Faction::Athens` Kleos track, like the Merchants').
 - Athens' buildings carry the wire faction `Thebes`, so the Spartan hero, towers, Gods powers and fog treat them as part of the
   Theban side; the owner tells them apart. Both RTS seats share sight.

@@ -1,4 +1,5 @@
 // Athens: the producing RTS seat (athens.h): farms, workers, traders, workshop, arms, and what Thebes buy.
+#include <cstdio>
 #include <memory>
 
 #include "gorgo/game/bots.h"
@@ -118,12 +119,13 @@ TEST(bots_run_an_athenian_economy_and_thebes_buy_its_arms) {
     const uint8_t sp = sim.add_player(Faction::Sparta, "s", true), th = sim.add_player(Faction::Thebes, "t", true), at = sim.add_player(Faction::Athens, "a", true);
     sim.begin_match();
     Bot bs(1), bt(2), ba(3);
-    int hoplites = 0, arms_peak = 0;
-    for (int i = 0, n = int(420 * sim.config().tick_hz); i < n; ++i) {
+    int hoplites = 0, arms_peak = 0, doctrine_ticks = 0;
+    for (int i = 0, n = int(900 * sim.config().tick_hz); i < n; ++i) {
         bs.think(sim, sp);
         bt.think(sim, th);
         ba.think(sim, at);
         sim.tick();
+        doctrine_ticks += sim.doctrine_of(th) > 0;
         if (i % 60 == 0) {
             int h = 0;
             for (const auto& [id, u] : sim.units()) h += u.owner == at && u.kind == UnitKind::Hoplite && u.hp > 0;
@@ -133,7 +135,8 @@ TEST(bots_run_an_athenian_economy_and_thebes_buy_its_arms) {
     }
     CHECK(sim.kleos(Faction::Athens) > 0);  // it traded
     CHECK(hoplites > 0);
-    CHECK(arms_peak > 0 || sim.kleos(Faction::Athens) > 0);
+    std::printf("athens kleos %d, hoplites %d, theban arms peak %d, doctrine ticks %d\n", sim.kleos(Faction::Athens), hoplites, arms_peak, doctrine_ticks);
+    CHECK(arms_peak > 0);
 }
 
 TEST(razing_a_stocked_workshop_gives_the_hero_its_goods) {

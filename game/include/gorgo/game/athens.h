@@ -25,8 +25,8 @@ struct AthensConfig {
     int farm_price = 5;                // Bronze a Thebes Trader pays per Grain at an Athenian Farm (Athens keeps it)
     int arm_price = 22;                // Bronze a Theban pays per Arm at a Workshop
     int theban_arms_cap = 6;           // Arms a Theban can hold
-    int grain_per_kleos = 5;           // Grain sold at the port or to Thebes, per Kleos
-    int arms_per_kleos = 2;            // Arms sold to Thebes, per Kleos
+    int grain_per_kleos = 2;           // Grain sold at the port or to Thebes, per Kleos
+    int arms_per_kleos = 1;            // Arms sold to Thebes, per Kleos
     int port_bonus_pct = 25;           // Athenian ships get this much more at the port
     int harbour_fee_pct = 15;          // the Merchants' cut of any city's sale at the port (only when they are seated)
 };
