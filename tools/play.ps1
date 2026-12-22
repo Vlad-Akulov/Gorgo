@@ -1,0 +1,154 @@
+# One command to play on Windows: builds if needed, starts the server and one bridge, opens Godot at the menu.
+#   tools\play.bat [-Pace quick|standard|long] [-Argo] [-NoBuild]
+#   tools\play.bat -Join IP[:PORT]        play on someone else's server (starts only the bridge and Godot)
+# Godot 4.5 is taken from -Godot, $env:GODOT or your PATH, else downloaded once into %LOCALAPPDATA%\Gorgo.
+param(
+    [string]$Join,
+    [ValidateSet('quick', 'standard', 'long')][string]$Pace,
+    [switch]$Argo,
+    [switch]$NoBuild,
+    [string]$Godot = $env:GODOT,
+    [int]$Port = 7000,
+    [string]$BuildDir = 'build-win',
+    [switch]$Check,   # for CI: join as the Spartan without a window, then exit
+    [Parameter(ValueFromRemainingArguments = $true)][string[]]$GodotArgs
+)
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'   # Windows PowerShell downloads crawl with the progress bar on
+$root = Split-Path -Parent $PSScriptRoot
+$onWindows = $env:OS -eq 'Windows_NT'
+$exe = if ($onWindows) { '.exe' } else { '' }
+$temp = [IO.Path]::GetTempPath()
+Set-Location $root
+
+function Fail($why) { Write-Host $why -ForegroundColor Red; exit 1 }
+
+function Find-CMake {
+    $c = Get-Command cmake -ErrorAction SilentlyContinue
+    if ($c) { return $c.Source }
+    # Visual Studio ships its own CMake without putting it on the PATH.
+    if ($onWindows) {
+        $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+        if (Test-Path $vswhere) {
+            $found = & $vswhere -latest -products * -find 'Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe' | Select-Object -First 1
+            if ($found) { return $found }
+        }
+    }
+    Fail "CMake not found. Install the C++ build tools once, then run this again:`n  winget install Microsoft.VisualStudio.2022.BuildTools --override `"--add Microsoft.VisualStudio.Workload.VCTools --includeRecommended --passive`""
+}
+
+function Find-Godot {
+    if ($Godot) {
+        $c = Get-Command $Godot -ErrorAction SilentlyContinue
+        if (-not $c) { Fail "Godot not found at '$Godot'" }
+        return $c.Source
+    }
+    $c = Get-Command godot -ErrorAction SilentlyContinue
+    if ($c) { return $c.Source }
+    if (-not $onWindows) { Fail 'Godot 4.5 not found: set GODOT' }
+    $dir = Join-Path $env:LOCALAPPDATA 'Gorgo\godot-4.5'
+    $console = Join-Path $dir 'Godot_v4.5-stable_win64_console.exe'
+    if (Test-Path $console) { return $console }
+    $name = 'Godot_v4.5-stable_win64.exe.zip'
+    $release = 'https://github.com/godotengine/godot-builds/releases/download/4.5-stable'
+    Write-Host "Downloading Godot 4.5 (about 75 MB) from its official GitHub release into $dir ..."
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    New-Item -ItemType Directory -Force $dir | Out-Null
+    $zip = Join-Path $dir $name
+    $sums = Join-Path $dir 'SHA512-SUMS.txt'
+    Invoke-WebRequest "$release/$name" -OutFile $zip -UseBasicParsing
+    Invoke-WebRequest "$release/SHA512-SUMS.txt" -OutFile $sums -UseBasicParsing
+    $line = Select-String -Path $sums -SimpleMatch "  $name" | Select-Object -First 1
+    if (-not $line -or ($line.Line -split '\s+')[0] -ne (Get-FileHash $zip -Algorithm SHA512).Hash) {
+        Remove-Item $zip
+        Fail 'The Godot download does not match its published checksum. Try again.'
+    }
+    Expand-Archive $zip $dir -Force
+    Remove-Item $zip, $sums
+    return $console
+}
+
+# Runs Godot to the end and returns its exit code. (Start-Process waits for the windowed build too.)
+function Invoke-Godot($arguments) {
+    $p = Start-Process -FilePath $script:godotPath -ArgumentList $arguments -WorkingDirectory $root -NoNewWindow -PassThru
+    $null = $p.Handle   # without this, ExitCode can come back empty
+    $p.WaitForExit()
+    return $p.ExitCode
+}
+
+function Find-Built($name) {
+    foreach ($sub in 'game/Release', 'game') {
+        $path = Join-Path $root "$BuildDir/$sub/$name$exe"
+        if (Test-Path $path) { return $path }
+    }
+    Fail "$name is not built yet: run without -NoBuild"
+}
+
+# Fail now, with the reason, rather than after a build.
+$script:godotPath = Find-Godot
+
+if (-not $NoBuild) {
+    $cmake = Find-CMake
+    & $cmake -S . -B $BuildDir -DCMAKE_BUILD_TYPE=Release | Out-Null
+    if ($LASTEXITCODE -ne 0) { Fail "CMake could not set up the build. Are the Visual Studio C++ build tools installed?" }
+    $targets = @('gorgo_client_bridge')
+    if (-not $Join) { $targets += 'gorgo_server' }
+    & $cmake --build $BuildDir --config Release --parallel --target $targets
+    if ($LASTEXITCODE -ne 0) { Fail 'The build failed (see above).' }
+}
+
+# Godot caches the client's class names and assets. After a pull that cache is stale (scripts fail with "Parse error"),
+# so import again whenever anything in client/ is newer than the last import. A fresh clone imports too.
+$stamp = Join-Path $root 'client/.godot/gorgo_imported'
+$stale = -not (Test-Path $stamp)
+if (-not $stale) {
+    $last = (Get-Item $stamp).LastWriteTimeUtc
+    $stale = [bool](Get-ChildItem (Join-Path $root 'client') -Recurse |
+        Where-Object { $_.FullName -notmatch '[\\/]\.godot([\\/]|$)' -and $_.LastWriteTimeUtc -gt $last } |
+        Select-Object -First 1)
+}
+if ($stale) {
+    Write-Host 'importing the Godot project (first run, or the client has changed)...'
+    if ((Invoke-Godot @('--headless', '--path', 'client', '--import')) -ne 0) { Fail 'Godot could not import the project (see above).' }
+    Set-Content $stamp 'imported'
+}
+
+$started = @()
+# Runs a program in the background, and says why if it dies at once.
+function Start-Part($name, $path, $arguments) {
+    $log = Join-Path $temp "gorgo_$name.log"
+    $p = Start-Process -FilePath $path -ArgumentList $arguments -WorkingDirectory $root -NoNewWindow -PassThru `
+        -RedirectStandardOutput $log -RedirectStandardError "$log.err"
+    $script:started += $p
+    Start-Sleep -Milliseconds 500
+    if ($p.HasExited) {
+        Get-Content $log, "$log.err" -Tail 20
+        Fail "the $name did not start"
+    }
+    Write-Host "$name pid $($p.Id) (log: $log)"
+}
+
+$code = 1
+try {
+    if ($Join) {
+        $server = if ($Join.Contains(':')) { $Join } else { "${Join}:$Port" }
+    } else {
+        $serverArgs = @('--port', "$Port")
+        if ($Pace) { $serverArgs += @('--pace', $Pace) }
+        if ($Argo) { $serverArgs += '--pocket-demo' }
+        Start-Part 'server' (Find-Built 'gorgo_server') $serverArgs
+        $server = "127.0.0.1:$Port"
+    }
+    Start-Part 'bridge' (Find-Built 'gorgo_client_bridge') @('--server', $server)
+    if ($Check) {
+        $code = Invoke-Godot @('--headless', '--path', 'client', '-s', 'res://tests/smoke_join.gd')
+    } else {
+        $run = @('--path', 'client', '--')
+        if ($Argo) { $run += '--view=pocket' }
+        if ($GodotArgs) { $run += $GodotArgs }
+        $code = Invoke-Godot $run
+    }
+} finally {
+    foreach ($p in $started) { if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force } }
+}
+exit $code

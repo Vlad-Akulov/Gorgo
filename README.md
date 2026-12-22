@@ -22,7 +22,17 @@ Empty seats are played by bots, and you can also just watch. See [docs/features/
 
 ## Play
 
-You need CMake 3.20+, a C++20 compiler and [Godot 4.5](https://godotengine.org/download) (set `GODOT` if it is not on
+**Windows** (PowerShell). Install the tools once, then clone and run; Godot is downloaded on the first run.
+
+```
+winget install Git.Git
+winget install Microsoft.VisualStudio.2022.BuildTools --override "--add Microsoft.VisualStudio.Workload.VCTools --includeRecommended --passive"
+git clone https://github.com/Vlad-Akulov/Gorgo.git
+cd Gorgo
+.\tools\play.bat                        # or: .\tools\play.bat -Join 192.168.1.20
+```
+
+**Linux and macOS:** you need CMake 3.20+, a C++20 compiler and [Godot 4.5](https://godotengine.org/download) (set `GODOT` if it is not on
 your path as `godot`).
 
 ```

@@ -51,6 +51,10 @@ if [ ! -f "$STAMP" ] || [ -n "$(find client -path client/.godot -prune -o -newer
     touch "$STAMP"
 fi
 
+if [ -n "${WSL_DISTRO_NAME:-}" ]; then
+    echo "note: under WSL the mouse cannot lock. For a normal shooter mouse, run tools\\play.bat from Windows instead (see README.md)."
+fi
+
 PIDS=()
 trap 'kill ${PIDS[@]+"${PIDS[@]}"} 2>/dev/null || true; wait 2>/dev/null || true' EXIT
 # start NAME LOG COMMAND...: run it in the background, and say why if it dies at once.
