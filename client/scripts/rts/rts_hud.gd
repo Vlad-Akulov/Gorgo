@@ -87,7 +87,8 @@ func _ready() -> void:
 	toast_label.add_theme_constant_override("outline_size", 6)
 	add_child(toast_label)
 
-	goal_label = _label("Sow Workers (4) for silver, then hunt the Spartan. Park 4+ fighters at a watch-fire to light it.", 20, Color(1, 0.95, 0.75))
+	goal_label = _label("Sell Grain and Arms for Kleos: keep a Farm, a Trader and a Workshop working." if view.athens else "Sow Workers (4) for silver, then hunt the Spartan. Park 4+ fighters at a watch-fire to light it.", 20, Color(1, 0.95, 0.75))
+	goal_label.add_theme_stylebox_override("normal", UiKit.panel_style())  # it sits over the map: give it a backing
 	goal_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	goal_label.position = Vector2(-420, 56)
 	goal_label.custom_minimum_size = Vector2(840, 0)
@@ -335,7 +336,7 @@ func _process(dt: float) -> void:
 	if not field.is_empty() and field.get("building", false):
 		field_label.text = "%s being raised" % ("Building" if view.athens else "Tooth field")
 	_age += dt
-	goal_label.visible = view.gods_panel == null and not view.athens and not is_instance_valid(view.intro_banner) and view.selected_builder() == null and _age < 12.0 and int(m.get("phase", 1)) != 2
+	goal_label.visible = view.gods_panel == null and not is_instance_valid(view.intro_banner) and view.selected_builder() == null and _age < 12.0 and int(m.get("phase", 1)) != 2
 	var queued: int = int(field.get("queued", 0)) if not field.is_empty() else 0
 	var season_n := int((view._world.get("shop", {}) as Dictionary).get("season", 3)) if view._world.get("shop", null) is Dictionary else 3
 	for s in (SOW_ATHENS if view.athens else SOW):

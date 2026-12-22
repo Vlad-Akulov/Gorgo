@@ -264,7 +264,7 @@ func _fallback_ground() -> void:
 
 const FOG_SHADER := """
 shader_type spatial;
-render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+render_mode unshaded, blend_mix, depth_draw_never, depth_test_disabled, cull_disabled, shadows_disabled;  // over everything: mountains rise above the sheet
 uniform vec4 circles[96];
 uniform int count = 0;
 varying vec3 wp;
@@ -312,8 +312,8 @@ func vision_circles() -> PackedVector4Array:
 	return circles
 
 func _update_fog() -> void:
+	_fog_mesh.visible = gods_panel == null  # the Gods and spectators see the whole map
 	if gods_panel != null:
-		fog_mat.set_shader_parameter("count", 0)  # the Gods see the whole map
 		return
 	var circles := vision_circles()
 	if circles.size() > 96:
