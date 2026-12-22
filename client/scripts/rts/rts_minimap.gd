@@ -45,7 +45,12 @@ func reset_fog() -> void:
 func _update_fog(circles: PackedVector4Array) -> void:
 	if _fog_img == null or _fog_w * _fog_h != _explored.size():
 		reset_fog()
-	_visible.fill(0)
+	# The Gods, the Merchants and spectators see the whole map on screen, so the minimap hides nothing from them.
+	if view.gods_panel != null:
+		_visible.fill(1)
+		_explored.fill(1)
+	else:
+		_visible.fill(0)
 	for c in circles:
 		var r := c.z / FOG_CELL_M
 		var cx := c.x / FOG_CELL_M
@@ -122,6 +127,11 @@ func _draw() -> void:
 		draw_rect(Rect2(_to_px(f) - Vector2(3, 3), Vector2(6, 6)), Color(0.75, 0.45, 1.0))
 	for u in view.minimap_units(true):
 		draw_circle(_to_px(u), 1.8, Color(0.7, 0.95, 0.5))
+	for u in view.minimap_others():  # for those who watch: everyone else's people and buildings, in their city's colour
+		if u[2]:
+			draw_rect(Rect2(_to_px(u[0]) - Vector2(3, 3), Vector2(6, 6)), u[1])
+		else:
+			draw_circle(_to_px(u[0]), 1.8, u[1])
 	for t in view.minimap_traders():  # traders and caravans: amber diamonds
 		var tp := _to_px(t)
 		draw_colored_polygon(PackedVector2Array([tp + Vector2(0, -3.5), tp + Vector2(3.5, 0), tp + Vector2(0, 3.5), tp + Vector2(-3.5, 0)]), Color(1.0, 0.7, 0.2))

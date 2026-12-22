@@ -153,7 +153,7 @@ func setup(p_map_name: String = "") -> void:
 			])
 		elif seat_faction == Net.FACTION_MERCHANTS:
 			intro_banner = IntroBanner.make("You run the Exchange. Win by profit: every 20 Silver earned is a Kleos.", [
-				"Every sale over your counter pays you. Raise or lower each price with - and +.",
+				"Every sale over your counter pays you. Keys 1-4 raise a price, Shift lowers it.",
 				"Press S to send a ship: 80 Silver out, 120 back.",
 				"Press C for a caravan to work the trade posts, and G for a guard, who cuts what the Spartan can loot.",
 			])
@@ -565,8 +565,8 @@ func _on_world(w) -> void:
 		var group := "field" if is_field else ("sawmill" if is_sawmill else ("tower" if bk == 3 else "standard"))
 		var owner := int(row[8])
 		var look := Models.building_model(bk, owner)
-		var tint: Color = BUILD_TINT[bk] if (own and BUILD_TINT.has(bk)) else (OWN_COLOR if own else ENEMY_COLOR)
-		if owner == Models.ATHENS_PLAYER and bk == 2:
+		var tint: Color = BUILD_TINT[bk] if (own and BUILD_TINT.has(bk)) else (OWN_COLOR if own or gods_panel != null else ENEMY_COLOR)  # (to a watcher nobody is the enemy)
+		if owner == Models.ATHENS_PLAYER and (bk == 2 or gods_panel != null):
 			tint = Models.ATHENS_COLOR
 		var fresh := not ents.has(id)
 		var e := _ensure(id, group, bk, look[0], tint, own)
@@ -1132,6 +1132,7 @@ func _ensure(id: int, group: String, kind: int, entity: String, color: Color, ow
 	node.add_child(bar)
 	var e := {"node": node, "model": model, "ring": ring, "bar": bar, "kind": kind, "group": group, "own": own,
 		"target": Vector3.ZERO, "heading": 0.0, "hp": 0, "max_hp": 1, "first": true, "progress": 0.0, "queued": 0, "dead": false, "radius": r, "damaged": false, "anim": anim, "order": 0}
+	e["color"] = color
 	ents[id] = e
 	return e
 
@@ -1404,6 +1405,17 @@ func minimap_fields() -> Array:
 
 func minimap_units(own_only: bool) -> Array:
 	return _positions("unit", own_only, true)
+
+## [position, colour, is a building] for every unit and field that is not ours, for seats that see the whole map.
+func minimap_others() -> Array:
+	var out := []
+	if gods_panel == null:
+		return out
+	for id in ents:
+		var e = ents[id]
+		if not e.own and e.group in ["unit", "field", "sawmill"]:
+			out.append([Vector2(e.target.x, e.target.z), (e["color"] as Color).lightened(0.25), e.group != "unit"])
+	return out
 
 ## Every trader and caravan (unit kind 7), whoever owns it.
 func minimap_traders() -> Array:

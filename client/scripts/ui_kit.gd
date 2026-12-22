@@ -42,9 +42,9 @@ const HINTS := {
 	2: "Drag select  ·  RMB move  ·  A attack-move  ·  S stop  ·  F all  ·  B field  ·  1-7 sow  ·  Z X C T R doctrine  ·  H arms  ·  G shop  ·  Arrows pan  ·  Wheel zoom  ·  Esc help",
 	8: "Drag select  ·  RMB move  ·  A attack-move  ·  S stop  ·  1 Worker  ·  2 Trader  ·  3 Slinger  ·  4 Hoplite  ·  B agora  ·  V farm  ·  N workshop  ·  Esc help",
 	3: "Click a unit, then a tile to order  ·  Esc help",
-	4: "1-9, 0, -, = cast a power  ·  Click aims the targeted ones  ·  Arrows pan  ·  Wheel zoom  ·  Esc help",
+	4: "1-9, 0, -, = cast a power  ·  Click aims the targeted ones  ·  V Devotion  ·  Arrows pan  ·  Wheel zoom  ·  Esc help",
 	6: "1 hero  ·  2 Thebes  ·  3 Exchange  ·  4 dock  ·  5 Athens  ·  F follow  ·  M whole map  ·  Arrows pan  ·  Wheel zoom  ·  Esc help",
-	5: "S ship  ·  C caravan  ·  G guard  ·  +/- markup  ·  Esc help",
+	5: "1-4 raise a price (Shift lowers)  ·  S ship  ·  C caravan  ·  G guard  ·  B boycott  ·  Esc help",
 }
 
 
