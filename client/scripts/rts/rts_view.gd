@@ -913,7 +913,7 @@ func build_blocked(bk: int) -> String:
 		if bk == 4 or bk == 5 or bk == 6:
 			return "Athens build agoras (B), farms (V) and workshops (N)."
 		if (bk == 2 and own_fields().size() >= 5) or (bk == 7 and count_own(7) >= 5) or (bk == 8 and count_own(8) >= 2) or (bk == 9 and count_own(9) >= 1):
-			return "You have as many of those as you may."
+			return "That is as many as you may build."
 		return ""
 	if bk == 7 or bk == 8:
 		return "Only Athens build that."
@@ -1379,6 +1379,17 @@ func selection_counts() -> Dictionary:
 	return d
 
 ## The building that raises this troop kind: the selected one if it can, else the first of yours that can (tiered economy).
+## The building that raises a troop in the tiered economy (the other half of MAKES, per seat).
+func raised_at(kind: int) -> int:
+	if athens:
+		return 8 if kind in [9, 3] else 2
+	return 5 if kind in [2, 5] else (6 if kind in [3, 6] else 2)
+
+## A building's name as this seat knows it, capitalised for the start of a label.
+func building_name(bk: int) -> String:
+	var n: String = (ATHENS_NAMES if athens else BUILD_NAMES).get(bk, "building")
+	return n.left(1).to_upper() + n.substr(1)
+
 func field_for(kind: int) -> Dictionary:
 	if not is_tiered():
 		return active_field()
@@ -1652,7 +1663,7 @@ func sow(kind: int) -> void:
 	var f := field_for(kind)
 	if f.is_empty() or net == null or f.get("building", false):
 		if is_tiered() and net != null:
-			hud.toast("No %s yet: build one first." % ("Workshop" if kind == 9 else ("Barracks" if kind in [2, 5] else ("Pit" if kind in [3, 6] else "tooth field"))))
+			hud.toast("No %s yet: build one first." % building_name(raised_at(kind)))
 		return
 	var cost: Array = unit_price(kind)
 	if int(me().get("bronze", 0)) < cost[0]:
