@@ -442,15 +442,23 @@ func _update_shop(me: Dictionary, bronze: int) -> void:
 		if lv >= it.cost.size():
 			b.text = "%s MAX" % it.name
 			b.disabled = true
+			b.tooltip_text = "You have every level of this."
 		elif season_now < int(it.season[lv]):
 			b.text = "%s (season %d)" % [it.name, int(it.season[lv])]
 			b.disabled = true
+			b.tooltip_text = "The Exchange sells this from season %d." % int(it.season[lv])
 		else:
 			var p := ShopItems.price(it, lv, standing)
 			if view.is_scarce():
 				p = maxi(1, maxi(1, int(it.cost[lv]) / 12) * (100 - standing) / 100)
 			b.text = "%s %d" % [it.name, p]
-			b.disabled = not near or bronze < p or not bool(shop.get("open", true))
+			var why := ""
+			if not bool(shop.get("open", true)):
+				why = "The Exchange is shut: it was looted."
+			elif bronze < p:
+				why = "Not enough %s: it costs %d, you have %d." % [view.coin(), p, bronze]
+			b.disabled = why != ""  # (the row only shows with a unit at the Exchange)
+			b.tooltip_text = why
 
 
 ## Troops that are not available yet: Shieldwalls and Brutes need their drill in the build-up (the shop sells them),
