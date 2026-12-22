@@ -37,6 +37,7 @@ const CRY_COOLDOWN := 25.0     # seconds, game/include/gorgo/game/sim.h AbilityC
 const VOLLEY_COOLDOWN := 12.0
 var _sale_at := -10000  # when a sale key was last pressed (ms)
 var _sale_note := ""
+var _buying := false  # the last shop key was a purchase, not a sale to a city
 const MAX_GEAR := 4  # TanneryConfig::max_gear
 const SHOP_REACH := 8.0
 const SHRINE_RADIUS := 5.0
@@ -64,20 +65,28 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	for slot in 3:
 		if k.keycode == KEY_F1 + slot:
+			_asked(true)
 			Net.send_command({"t": "cmd", "type": "buy", "item": 21 + slot})
 			return
 	for it in ShopItems.SPARTAN:
 		if k.keycode == it.key:
+			_asked(true)
 			Net.send_command({"t": "cmd", "type": "buy", "item": it.id})
 			return
 	if k.keycode == KEY_L:
+		_asked(true)
 		Net.send_command({"t": "cmd", "type": "loot"})
 	if k.keycode >= KEY_F4 and k.keycode <= KEY_F7:
-		_sale_at = Time.get_ticks_msec()
+		_asked(false)
 	if k.keycode == KEY_F6 or k.keycode == KEY_F7:  # adamantium: to Athens (8) or to Thebes (2)
 		Net.send_command({"t": "cmd", "type": "sell", "adamant": Net.FACTION_ATHENS if k.keycode == KEY_F6 else Net.FACTION_THEBES})
 	if k.keycode == KEY_F4 or k.keycode == KEY_F5:  # pelts: to Athens (8) or to Thebes (2)
 		Net.send_command({"t": "cmd", "type": "sell", "pelts": Net.FACTION_ATHENS if k.keycode == KEY_F4 else Net.FACTION_THEBES})
+
+func _asked(buying: bool) -> void:
+	_sale_at = Time.get_ticks_msec()
+	_sale_note = ""
+	_buying = buying
 
 ## What one city would get from the pelts now carried: its Tannery turns them into leather and sandals in turn (tannery.h).
 func _pelt_offer(me: Dictionary, key: String, city: String, i: int) -> String:
@@ -97,7 +106,12 @@ func _pelt_offer(me: Dictionary, key: String, city: String, i: int) -> String:
 func _on_command_result(r: Dictionary) -> void:
 	if Time.get_ticks_msec() - _sale_at > 1500:
 		return
-	match str(r.get("result", "ok")):
+	var res := str(r.get("result", "ok"))
+	if _buying:
+		_sale_note = {"cannot_afford": "Not enough Drachma for that", "locked": "Not on sale yet: a later season", "out_of_reach": "Stand at the counter to buy",
+			"shop_closed": "The Exchange is shut", "not_allowed": "You cannot buy that now", "invalid": "You cannot buy that now"}.get(res, "")
+		return
+	match res:
 		"cannot_afford": _sale_note = "That city has no silver to pay with yet"
 		"invalid": _sale_note = "That city cannot take them"
 		"shop_closed": _sale_note = "The shop is closed"
