@@ -4,7 +4,11 @@
 #include "gorgo/game/messages.h"
 #include "test.h"
 
+#include <algorithm>
+#include <cmath>
 #include <map>
+#include <string>
+#include <vector>
 #include <memory>
 #include <set>
 
@@ -140,7 +144,7 @@ TEST(stability_a_burst_of_events_arrives_complete) {
     auto cfg = full_game();
     Seats s({}, cfg);
     s.add(Faction::Spectator);
-    s.run(420.0);  // bots raise their towns
+    s.run(360.0);  // bots raise their towns
     Sim& sim = s.server->sim_for_tests();
     std::vector<uint32_t> ids;
     for (const auto& [id, u] : sim.units()) ids.push_back(id);
