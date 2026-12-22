@@ -140,6 +140,8 @@ func _ready() -> void:
 	_shop_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_shop_panel.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_shop_panel.size = Vector2(536, 0)
+	_shop_panel.add_theme_stylebox_override("normal", UiKit.panel_style(0.85))  # the list stands against bright rock and sky
+	_shop_panel.visible = false
 	add_child(_shop_panel)
 	_abilities = Label.new()
 	_abilities.position = Vector2(24, 560)
@@ -338,7 +340,8 @@ func _process(dt: float) -> void:
 		if not bool(shop.get("open", true)):
 			prompt = "The shop is closed (looted)"
 		else:
-			prompt = "EXCHANGE  (1-9 buy)  %d%% off" % int(me.get("standing", 0))
+			var off := int(me.get("standing", 0))
+			prompt = "EXCHANGE  (1-9 buy)" + ("  %d%% off" % off if off > 0 else "")
 			if _goods > 0:
 				prompt += "\nT: sell %d goods (4 each)" % _goods
 			if int(me.get("adamant", 0)) > 0:  # only the city that buys it can raise its heaviest troops
@@ -392,6 +395,7 @@ func _process(dt: float) -> void:
 		_sale_note = ""
 	_prompt.text = prompt
 	_shop_panel.text = _shop_text
+	_shop_panel.visible = _shop_text != ""
 	queue_redraw()
 
 func _draw() -> void:
