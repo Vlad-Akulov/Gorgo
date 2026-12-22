@@ -5,30 +5,37 @@ from registry import *  # noqa: F401,F403
 from registry import asset, humanoid
 
 
+def _as(fn, m, A, B, height, wide=1.0):
+    """Build a later pack's (better) figure under an older entity name, scaled to stand `height` tall."""
+    fn(m, A, B)
+    k = height / m.bounds()[1][1]
+    for mat, tris in m.tris.items():
+        m.tris[mat] = [tuple((v[0] * k * wide, v[1] * k, v[2] * k) for v in t) for t in tris]
+
+
 # ---- Prototype 0 entities (names fixed by docs/prototype.md) -----------------
 
 @asset("spartan_hero", "sparta", "Sparta FPS player body, seen by the RTS player and other Spartans",
        (0.62, 0.10, 0.10), (0.72, 0.52, 0.22), 0.5, True)
 def spartan_hero(m, A, B):
-    humanoid(m, A, B, 1.85, 1.15, crest=True)
-    m.cyl(B, (0.5, 0, 0.2), 0.03, 2.2, 5)
-    m.cyl(B, (0.5, 2.2, 0.2), 0.05, 0.25, 5, r_top=0.0)
-    m.cyl(A, (-0.45, 0.55, 0.15), 0.34, 0.05, 10, rot=(math.pi / 2, 0, 0))  # shield
+    from packs.units_c import spartan_leonidas_hero  # (imported here so the packs still register in order)
+    _as(spartan_leonidas_hero, m, A, B, 2.45)
 
 
 @asset("theban_runner", "thebes", "Cheap fast unit, dies in one hit; slim so it reads as fragile",
        (0.42, 0.50, 0.28), (0.80, 0.78, 0.66), 0.4, True)
 def theban_runner(m, A, B):
-    humanoid(m, A, B, 1.7, 0.85, helmet=False)
-    m.box(B, (0.4, 0.9, 0.3), (0.05, 0.05, 0.7), rot=(0.4, 0, 0))  # bone blade
+    from packs.units_d import skeleton, spike
+    skeleton(m, A, B, hands=((-0.42, 1.0, 0.42), (0.42, 1.12, -0.22)), stride=0.34, hunch=0.16)
+    for x, y, z in ((-0.42, 1.0, 0.42), (0.42, 1.12, -0.22)):  # a bone blade in each hand
+        spike(m, B, (x, y, z), (x * 1.15, y + 0.12, z + 0.55), 0.05)
 
 
 @asset("theban_shieldwall", "thebes", "Holds ground; the big front shield says 'flank me'",
        (0.42, 0.50, 0.28), (0.80, 0.78, 0.66), 0.6, True)
 def theban_shieldwall(m, A, B):
-    humanoid(m, A, B, 1.8, 1.1, helmet=True)
-    m.box(B, (0, 0, 0.35), (1.1, 1.5, 0.12))  # tower shield in front
-    m.box(A, (0, 0.5, 0.42), (0.4, 0.5, 0.05))
+    from packs.units_d import theban_hoplite_shieldbearer_small
+    _as(theban_hoplite_shieldbearer_small, m, A, B, 1.85, wide=1.3)
 
 
 @asset("theban_brute", "thebes", "Slow armoured unit; bright back plate marks the weak spot",
@@ -145,12 +152,8 @@ def cover_full(m, A, B):
 @asset("minotaur", "neutral", "Legendary monster, Labyrinth boss; bigger than any faction unit",
        (0.30, 0.20, 0.15), (0.88, 0.85, 0.72), 1.2)
 def minotaur(m, A, B):
-    humanoid(m, A, B, 3.6, 2.3, helmet=False)
-    for sx in (-1, 1):
-        m.cyl(B, (0.35 * sx, 3.2, 0), 0.08, 0.9, 5, r_top=0.02, rot=(0, 0, -0.7 * sx))
-    m.box(A, (0, 3.0, 0.3), (0.4, 0.4, 0.6))
-    m.box(B, (0.9, 1.0, 0.3), (0.12, 2.6, 0.12))
-    m.box(B, (0.9, 2.9, 0.3), (0.12, 0.7, 1.2))
+    from packs.monsters_w3_a import minotaur_champion  # the armoured bull, at the boss's old height
+    _as(minotaur_champion, m, A, B, 3.9)
 
 
 @asset("labyrinth_wall", "neutral", "Labyrinth wall segment, one tile, blocks sight and movement",
