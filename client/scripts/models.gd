@@ -252,6 +252,47 @@ static func building_model(kind: int, owner: int) -> Array:
 		9: return ["tannery", 1.35]
 	return ["agora_market", 0.75] if owner == ATHENS_PLAYER else ["tooth_field", 1.0]
 
+const FLAG_LOADED := 0x40  # gorgo::game::kFlagLoaded: a Trader with goods on it
+
+## A heap of sacks and a crate on a loaded Trader, so that either side can pick out the cart worth raiding or guarding.
+static func set_load(node: Node3D, entity: String, loaded: bool) -> void:
+	var heap: Node3D = node.get_node_or_null("Load")
+	if heap == null:
+		if not loaded:
+			return
+		heap = Node3D.new()
+		heap.name = "Load"
+		# The Theban's rides in the cart behind (+z); a porter's on their back.
+		heap.position = Vector3(0, 0.95, 1.15) if entity == "theban_trader" else Vector3(0, 1.45, 0.45)
+		if entity != "theban_trader":
+			heap.scale = Vector3.ONE * 0.75
+		var sack := SphereMesh.new()
+		sack.radius = 0.36
+		sack.height = 0.6
+		sack.radial_segments = 8
+		sack.rings = 4
+		for at in [Vector3(-0.3, 0, -0.15), Vector3(0.3, 0, -0.05), Vector3(0, 0.35, -0.1)]:
+			var m := MeshInstance3D.new()
+			m.mesh = sack
+			m.material_override = _matte(Color(0.93, 0.78, 0.45))
+			m.position = at
+			heap.add_child(m)
+		var crate := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(0.55, 0.45, 0.45)
+		crate.mesh = box
+		crate.material_override = _matte(Color(0.5, 0.3, 0.14))
+		crate.position = Vector3(0, 0.05, 0.4)
+		heap.add_child(crate)
+		node.add_child(heap)
+	heap.visible = loaded
+
+static func _matte(c: Color) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = c
+	mat.roughness = 1.0
+	return mat
+
 ## Things assembled from other assets, for entities that have no model of their own.
 static func built(entity: String) -> Node3D:
 	var root := Node3D.new()

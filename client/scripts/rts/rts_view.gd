@@ -559,6 +559,8 @@ func _on_world(w) -> void:
 		var e := _ensure(id, "unit", kind, Models.unit_entity(kind, owner), city, own)
 		_set_state(e, Vector3(float(row[1]), _gy(float(row[1]), float(row[2])), float(row[2])), float(row[4]), int(row[3]), MAX_HP["unit%d" % kind], int(row[6]))
 		e["order"] = int(row[7])
+		if kind == 7:
+			Models.set_load(e.node, Models.unit_entity(kind, owner), (int(row[6]) & Models.FLAG_LOADED) != 0)
 		if kind == 7 and own and net != null and int(net.me_faction) == Net.FACTION_MERCHANTS and not e.has("tag"):  # a Merchants' caravan: slow, so say so
 			e["tag"] = true
 			_tag(e.node, "CARAVAN", 4.5, Color(1.0, 0.85, 0.4))

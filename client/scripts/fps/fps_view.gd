@@ -634,6 +634,8 @@ func _on_world() -> void:
 		var e := _ensure(id, "unit%d" % kind, func() -> Node3D:
 			return UnitMotion.make_anim(ent, FpsModels.make(ent, func() -> Node3D: return FpsModels.unit_placeholder(kind))))
 		e["anim"] = e["node"]
+		if kind == 7:
+			Models.set_load(e["node"], ent, (int(u[6]) & Models.FLAG_LOADED) != 0)
 		e["max_hp"] = [40, 200, 400, 40, 30, 80, 60, 600, 320][clampi(kind - 1, 0, 8)]  # kinds 1..9, as in rts_view
 		e["order"] = int(u[7])
 		e["hp_now"] = int(u[3])
