@@ -1,7 +1,6 @@
 # Athens: the City League (second strategy seat)
 
-Replaces the Odysseus seat (server seat, join value, menu row and bot are gone; the infiltrator code in `sim.cpp` is dead
-weight that tests still exercise and can be deleted later).
+Replaces the Odysseus seat, which is removed entirely (older docs that mention it are history).
 
 Athens play the same RTS view as Thebes with a different engine. Where Thebes win by sowing a horde from mines and wood,
 Athens win by producing and trading. Every number is a guess in `AthensConfig` (`game/include/gorgo/game/athens.h`).
