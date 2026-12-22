@@ -117,7 +117,12 @@ static func top_bar(left: Control, centre: Label, right: Label) -> PanelContaine
 		row.add_child(l)
 	# A full purse and four scores are wider than the default 1280 window: shrink the text rather than lose the clock.
 	top.minimum_size_changed.connect(_fit_bar.bind(top))
-	top.tree_entered.connect(func() -> void: top.get_viewport().size_changed.connect(_fit_bar.bind(top)))
+	# A lambda per bar, dropped with it: the window outlives the views, and it treats every bind of _fit_bar as the same one.
+	top.tree_entered.connect(func() -> void:
+		var window := top.get_viewport()
+		var refit := func() -> void: _fit_bar(top)
+		window.size_changed.connect(refit)
+		top.tree_exiting.connect(func() -> void: window.size_changed.disconnect(refit), CONNECT_ONE_SHOT))
 	return top
 
 

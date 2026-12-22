@@ -495,8 +495,8 @@ func _refresh_status() -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var mm := event as InputEventMouseMotion
-		_yaw = wrapf(_yaw + mm.relative.x * MOUSE_SENS, 0.0, TAU)
-		_pitch = clampf(_pitch - mm.relative.y * MOUSE_SENS, -1.45, 1.45)
+		_yaw = wrapf(_yaw + mm.relative.x * MOUSE_SENS * Settings.mouse_sens, 0.0, TAU)
+		_pitch = clampf(_pitch - mm.relative.y * MOUSE_SENS * Settings.mouse_sens, -1.45, 1.45)
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not (_help != null and _help.is_open()):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo and (event as InputEventKey).keycode == KEY_ESCAPE:

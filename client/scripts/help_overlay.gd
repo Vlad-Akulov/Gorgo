@@ -249,6 +249,11 @@ func _ready() -> void:
 	resume.custom_minimum_size = Vector2(200, 44)
 	resume.pressed.connect(close)
 	btns.add_child(resume)
+	var settings := Button.new()
+	settings.text = "Settings"
+	settings.custom_minimum_size = Vector2(200, 44)
+	settings.pressed.connect(func() -> void: SettingsPanel.open(get_tree()))
+	btns.add_child(settings)
 	var quit := Button.new()
 	quit.text = "Quit to menu"
 	quit.custom_minimum_size = Vector2(200, 44)

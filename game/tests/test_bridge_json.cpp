@@ -71,6 +71,8 @@ TEST(bridge_other_messages_are_valid_json) {
     auto st = Json::parse(status_json(false, DenyReason::SeatTaken));
     CHECK(st && st->find("connected")->as_bool() == false && *st->find("denied")->as_string() == "seat_taken");
     CHECK(Json::parse(status_json(true, std::nullopt))->find("denied")->is_null());
+    auto rows = Json::parse(seats_json({{Faction::Sparta, SeatState::Player}, {Faction::Athens, SeatState::Bot}}));
+    CHECK(rows && *rows->find("seats")->find("1")->as_string() == "player" && *rows->find("seats")->find("8")->as_string() == "bot");
     auto old = Json::parse(status_json(false, DenyReason::SeatHeld, LinkProblem::WrongVersion));
     CHECK(old && *old->find("denied")->as_string() == "seat_held" && *old->find("problem")->as_string() == "wrong_version");
 }

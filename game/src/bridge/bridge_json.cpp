@@ -274,6 +274,16 @@ std::string cmd_result_json(CommandResult r) {
     return s;
 }
 
+std::string seats_json(const std::vector<SeatInfo>& seats) {
+    std::string s = "{\"t\":\"seats\",\"seats\":{";
+    for (size_t i = 0; i < seats.size(); ++i) {
+        const char* state = seats[i].state == SeatState::Player ? "player" : seats[i].state == SeatState::Held ? "held" : "bot";
+        put(s, "%s\"%d\":\"%s\"", i ? "," : "", int(seats[i].faction), state);
+    }
+    s += "}}";
+    return s;
+}
+
 std::string status_json(bool connected, std::optional<DenyReason> denied, LinkProblem problem) {
     const char* refused = !denied ? "null" : *denied == DenyReason::SeatTaken ? "\"seat_taken\"" : *denied == DenyReason::SeatHeld ? "\"seat_held\"" : "\"bad_request\"";
     const char* link = problem == LinkProblem::NoAnswer      ? "\"no_answer\""

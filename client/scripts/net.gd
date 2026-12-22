@@ -7,13 +7,14 @@ signal event_received(ev: Dictionary)
 signal welcome_received(w: Dictionary)
 signal new_match  # the welcome names another match than the one we were in: drop what belongs to the old one
 signal status_changed(s: Dictionary)
+signal seats_changed(seats: Dictionary)  # in the menu: faction number (as text) -> "bot", "player" or "held"
 signal command_result(r: Dictionary)
 signal command_sent(m: Dictionary)  # every order as it leaves, for the controls test
 signal pocket_arena_received(a: Dictionary)
 signal pocket_state_received(s: Dictionary)
 signal maze_received(m: Dictionary)
 
-const BRIDGE_VERSION := 2  # game/src/bridge/bridge_json.h kBridgeVersion
+const BRIDGE_VERSION := 3  # game/src/bridge/bridge_json.h kBridgeVersion
 const BRIDGE_PORT := 7101  # we send here (override: --bridge-port=N)
 const LISTEN_PORT := 7102  # the bridge sends here (override: --listen-port=N)
 
@@ -37,6 +38,8 @@ var me_player: int = -1
 var map_name: String = "proto0"
 var status: Dictionary = {"connected": false}
 var fake: bool = false
+var in_menu := false  # no seat: only watching who holds which (start_lobby)
+var _lobby_t := 0.0
 var tick_hz: int = 60
 var pocket_arena: Dictionary = {}  # last arena message, for a view that starts late
 var weapon_offers: Array = []  # weapon codes (WeaponNames) the shop sells this match, from the welcome
@@ -55,8 +58,33 @@ var _fake_state := FakeWorld.new()
 ## the bridge joins that seat (any seat, no --faction needed) and tells us in the welcome.
 func start_real(faction: int = FACTION_SPARTA, bridge_host: String = "127.0.0.1") -> void:
 	fake = false
+	in_menu = false
 	me_faction = faction
 	UiKit.set_seat(get_tree().root, faction)
+	_listen(bridge_host)
+	# The bridge joins the seat we ask for (it needs no --faction); the welcome tells us what we got. The hello is repeated
+	# with every "not connected" status, so it works whichever of Godot and the bridge starts first.
+	_send({"t": "hello", "faction": faction})
+
+
+## The menu is up: leave any seat and hear who holds which (seats_changed, status_changed).
+func start_lobby() -> void:
+	fake = false
+	in_menu = true
+	me_faction = 0
+	me_player = -1
+	match_seed = 0
+	world = {}
+	render_world = {}
+	maze = {}
+	status = {"connected": false}
+	interp.clear()
+	UiKit.set_seat(get_tree().root, 0)
+	_listen()
+	_send({"t": "lobby"})
+
+
+func _listen(bridge_host: String = "127.0.0.1") -> void:
 	if not _listening:
 		var args: Dictionary = get_meta("args", {})
 		var listen_port := int(args.get("listen-port", LISTEN_PORT))
@@ -66,9 +94,6 @@ func start_real(faction: int = FACTION_SPARTA, bridge_host: String = "127.0.0.1"
 			push_warning("Net: cannot listen on %d (%s); is another client running?" % [listen_port, error_string(err)])
 		_udp.set_dest_address(bridge_host, bridge_port)
 		_listening = true
-	# The bridge joins the seat we ask for (it needs no --faction); the welcome tells us what we got. The hello is repeated
-	# with every "not connected" status, so it works whichever of Godot and the bridge starts first.
-	_send({"t": "hello", "faction": faction})
 
 
 ## No server: plays a synthetic world, or, if `path` is a JSON file holding an array of
@@ -193,6 +218,11 @@ func _process(delta: float) -> void:
 		return
 	if not _listening:
 		return
+	if in_menu:  # repeated, so it works whichever of Godot and the bridge starts first
+		_lobby_t -= delta
+		if _lobby_t <= 0.0:
+			_lobby_t = 1.0
+			_send({"t": "lobby"})
 	while _udp.get_available_packet_count() > 0:
 		var text := _udp.get_packet().get_string_from_utf8()
 		var parsed: Variant = JSON.parse_string(text)
@@ -231,10 +261,13 @@ func _handle(m: Dictionary) -> void:
 			welcome_received.emit(m)
 		"status":
 			status = m
-			if not bool(m.get("connected", false)):
+			if not in_menu and not bool(m.get("connected", false)):
 				interp.clear()  # the server restarted the match or we lost it: old snapshots are of another world
 				_send({"t": "hello", "faction": me_faction})  # (re)ask the bridge for our seat; it joins it, or switches to it
 			status_changed.emit(m)
+		"seats":
+			if in_menu:
+				seats_changed.emit(m.get("seats", {}))
 		"cmd_result":
 			command_result.emit(m)
 		"maze":

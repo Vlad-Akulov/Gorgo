@@ -187,6 +187,29 @@ TEST(stability_a_held_seat_is_released_in_time_and_at_once_on_leaving) {
     CHECK(third.client->welcome().has_value());
 }
 
+// The menu asks who holds what without taking a seat, for as long as it likes.
+TEST(stability_the_menu_sees_who_holds_each_seat) {
+    auto cfg = full_game();
+    Seats s({}, cfg);
+    auto& menu = s.add(Faction::None);
+    s.run(8.0);  // longer than a silent stranger is kept
+    CHECK(menu.client->connected() && menu.client->seats().has_value() && !menu.client->welcome().has_value());
+    auto state = [&](Faction f) {
+        for (const SeatInfo& r : *menu.client->seats())
+            if (r.faction == f) return r.state;
+        return SeatState::Held;
+    };
+    CHECK_EQ(menu.client->seats()->size(), size_t(5));
+    CHECK(state(Faction::Athens) == SeatState::Bot);
+    s.add(Faction::Athens, 7);
+    s.run(1.0);
+    CHECK(state(Faction::Athens) == SeatState::Player);
+    CHECK_EQ(s.server->humans(), size_t(1));
+    s.players.pop_back();  // crash
+    s.run(3.0);
+    CHECK(state(Faction::Athens) == SeatState::Held);
+}
+
 // The bridge tells the player why they are not in the game.
 TEST(stability_the_client_says_why_it_is_not_connected) {
     Seats s({}, full_game());

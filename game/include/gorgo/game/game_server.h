@@ -34,7 +34,7 @@ class MazeHost;
 struct GameServerConfig {
     SimConfig sim;
     std::string map_name = "proto0";
-    uint16_t max_clients = 8;
+    uint16_t max_clients = 16;  // the seats, spectators, and people still choosing one in the menu
     net::SipKey secret{};
     double result_screen_seconds = 10.0;  // how long a finished match stays up before the next one
     double join_timeout = 5.0;            // a connection that does not say who it is gets dropped
@@ -124,6 +124,7 @@ private:
     void handle_messages(uint16_t client);
     void on_join(uint16_t client, const Join& j);
     void drop_client(uint16_t client, net::DisconnectReason reason);
+    void send_seats(uint16_t client);
     void step();
     void step_monsters();
     void publish();

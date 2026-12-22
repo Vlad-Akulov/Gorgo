@@ -38,6 +38,8 @@ func _ready() -> void:
 		_players.append(p)
 	_ambience = AudioStreamPlayer.new()
 	add_child(_ambience)
+	enabled = Settings.sound_on
+	master_db = Settings.volume_db
 	Net.event_received.connect(_on_event)
 	Net.command_result.connect(_on_command_result)
 	Net.world_updated.connect(_on_world)
@@ -48,15 +50,24 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	match event.keycode:
 		KEY_F8:
-			enabled = not enabled
-			if not enabled:
-				_ambience.stop()
-				for p in _players:
-					(p as AudioStreamPlayer).stop()
+			set_enabled(not enabled)
 		KEY_F9:
 			master_db = maxf(master_db - 3.0, -30.0)
 		KEY_F10:
 			master_db = minf(master_db + 3.0, 6.0)
+		_:
+			return
+	Settings.sound_on = enabled
+	Settings.volume_db = master_db
+	Settings.save()
+
+
+func set_enabled(on: bool) -> void:
+	enabled = on
+	if not enabled:
+		_ambience.stop()
+		for p in _players:
+			(p as AudioStreamPlayer).stop()
 
 
 # ---- playing ------------------------------------------------------------------------------

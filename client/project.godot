@@ -10,6 +10,7 @@ config/features=PackedStringArray("4.5", "GL Compatibility")
 [autoload]
 
 Net="*res://scripts/net.gd"
+Settings="*res://scripts/settings.gd"
 Sfx="*res://scripts/sfx.gd"
 WorldEventsHud="*res://scripts/world_events_hud.gd"
 MatchResult="*res://scripts/match_result.gd"
