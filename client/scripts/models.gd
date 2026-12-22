@@ -78,10 +78,29 @@ static func _template(entity: String) -> Node3D:
 				if FACTORS_ARE_SRGB:
 					_fix_colours(node)
 				DetailTex.apply(node, entity)
+				if entity == "bronze_mine":
+					_silver_ore(node)
 	if node == null:
 		missing.append(entity)
 	_templates[entity] = node
 	return node
+
+
+## The mines yield silver (the model's file still says bronze): turn its orange ore pale, leave the grey rock alone.
+static func _silver_ore(node: Node) -> void:
+	for m in node.find_children("*", "MeshInstance3D", true, false):
+		var mesh := (m as MeshInstance3D).mesh
+		if mesh == null:
+			continue
+		for i in mesh.get_surface_count():
+			var mat := mesh.surface_get_material(i)
+			if mat is StandardMaterial3D:
+				var sm := mat as StandardMaterial3D
+				var c := sm.albedo_color
+				if c.r > c.b * 1.5 and c.r > c.g * 1.15:
+					sm.albedo_color = Color(0.86, 0.9, 0.97)
+					sm.metallic = 0.45
+					sm.roughness = 0.35
 
 
 ## The glb files are authored in metres. If one ever disagrees with the manifest by
