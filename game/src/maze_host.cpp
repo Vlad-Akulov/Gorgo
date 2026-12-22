@@ -139,17 +139,42 @@ MazeHost::MazeHost(uint64_t match_seed, uint32_t season)
         vault_rooms_.push_back(room);
         vaults_.push_back({room_pos(room), false});
     }
+    fill_rooms();
     move_exit();
 }
 
-// A room on the outer ring, away from the gates, the shafts, the vaults and where it was before.
+// Deals the rooms out: never the chamber, a room a gate or shaft opens into, or a vault room.
+void MazeHost::fill_rooms() {
+    std::vector<int> can;
+    for (int room = 0; room < rooms::kRoomCount; ++room) {
+        const int i = room % rooms::kRooms, j = room / rooms::kRooms, last = rooms::kRooms - 1;
+        const bool door = (i == 3 && (j == 0 || j == last || j == 3)) || ((i == 0 || i == last) && (j == 0 || j == last));
+        if (!door && std::find(vault_rooms_.begin(), vault_rooms_.end(), room) == vault_rooms_.end()) can.push_back(room);
+    }
+    for (size_t i = can.size(); i > 1; --i) std::swap(can[i - 1], can[size_t(draw(rng_) % i)]);
+    size_t next = 0;
+    for (int k = 0; k < kDens; ++k) den_rooms_.push_back(can[next++]);
+    for (int k = 0; k < kShrines; ++k) shrines_.push_back({room_pos(can[next++]), 0, {}});
+    for (int k = 0; k < kHoards; ++k) hoards_.push_back({room_pos(can[next++]), false});
+    feature_rooms_.assign(can.begin(), can.begin() + long(next));
+}
+
+std::vector<Vec2> MazeHost::dens() const {
+    std::vector<Vec2> out;
+    for (int room : den_rooms_) out.push_back(room_pos(room));
+    return out;
+}
+
+// A room on the outer ring, away from the gates, the shafts, the vaults, the filled rooms and where it was before.
 void MazeHost::move_exit() {
     std::vector<int> can;
     for (int room = 0; room < rooms::kRoomCount; ++room) {
         const int i = room % rooms::kRooms, j = room / rooms::kRooms, last = rooms::kRooms - 1;
         const bool ring = i == 0 || j == 0 || i == last || j == last;
         const bool door = (i == 3 && (j == 0 || j == last)) || ((i == 0 || i == last) && (j == 0 || j == last));
-        if (ring && !door && room != exit_room_ && std::find(vault_rooms_.begin(), vault_rooms_.end(), room) == vault_rooms_.end()) can.push_back(room);
+        if (ring && !door && room != exit_room_ && std::find(vault_rooms_.begin(), vault_rooms_.end(), room) == vault_rooms_.end() &&
+            std::find(feature_rooms_.begin(), feature_rooms_.end(), room) == feature_rooms_.end())
+            can.push_back(room);
     }
     exit_room_ = can[size_t(draw(rng_) % can.size())];
 }
@@ -231,6 +256,26 @@ MazeHost::Outcome MazeHost::step(const std::vector<Body>& heroes) {
                 out.looted.push_back({b.id, v});
             }
     }
+    for (Altar& a : shrines_) {
+        if (a.rest > 0) {
+            --a.rest;
+            continue;
+        }
+        std::map<uint32_t, int> standing;
+        for (const Body& b : heroes) {
+            if (distance(b.pos, a.pos) > kShrineReachM) continue;
+            const int held = a.standing[b.id] + 1;
+            standing[b.id] = held;
+            if (held >= kShrineTicks && a.rest == 0) out.blessed.push_back(b.id), a.rest = kShrineRestTicks;
+        }
+        a.standing = a.rest > 0 ? std::map<uint32_t, int>{} : std::move(standing);
+    }
+    for (const Body& b : heroes)
+        for (size_t h = 0; h < hoards_.size(); ++h)
+            if (!hoards_[h].taken && distance(b.pos, hoards_[h].pos) <= kHoardReachM) {
+                hoards_[h].taken = true;
+                out.hoards.push_back({b.id, h});
+            }
     for (const Body& b : heroes)
         if (exit_rest_ == 0 && distance(b.pos, exit_pos()) <= kExitReachM) {
             out.escaped.push_back(b.id);

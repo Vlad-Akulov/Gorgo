@@ -415,7 +415,10 @@ public:
     bool set_hero_speed_pct(uint32_t hero_id, int pct);
     // Installs the Labyrinth layer (map in local coordinates) and the portals into it. Heroes use a portal with kBtnUse.
     // The hallways moved: the same Labyrinth with other walls (portals and the Minotaur stay).
-    void set_maze_map(std::shared_ptr<const GameMap> maze) { maze_ = std::move(maze); }
+    void set_maze_map(std::shared_ptr<const GameMap> maze);
+    // A beast that lives in a Labyrinth room (`at` in the shifted frame). Javelins, pay and respawn are as outside.
+    void add_maze_beast(Vec2 at, uint8_t kind);
+    void heal_hero(uint32_t hero_id);  // back to full health
     void set_maze(std::shared_ptr<const GameMap> maze, std::vector<MazePortal> portals);
     const GameMap* maze() const { return maze_.get(); }
     const std::vector<MazePortal>& maze_portals() const { return portals_; }
@@ -430,7 +433,7 @@ public:
     // Kleos from outside the sim's own rules (a reward the server grants, e.g. the Labyrinth's chamber).
     void award_kleos(Faction f, int amount) { add_kleos(f, amount); }
     // A Labyrinth vault opened by the Spartan player's hero: Drachma (Gods get their share), Kleos and monster goods.
-    void pay_maze_loot(uint32_t row_id, uint8_t player, int drachma, int kleos, int goods);
+    void pay_maze_loot(uint32_t row_id, uint8_t player, int drachma, int kleos, int goods, bool adamantium = true);
     // Puts a hero somewhere (tests, and later mission drop-ins); clears its velocity.
     bool teleport_hero(uint32_t hero_id, Vec2 pos);
     bool teleport_unit(uint32_t unit_id, Vec2 pos);

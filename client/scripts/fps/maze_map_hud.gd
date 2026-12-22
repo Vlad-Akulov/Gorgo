@@ -49,8 +49,8 @@ func update_map(has_map: bool, hero: Vector2, w: Dictionary) -> void:
 	_goals.clear()
 	for o in w.get("objectives", []):
 		var kind := int(o[1])
-		if (kind == 7 or kind == 8 or kind == 15) and int(o[5]) == 0:
-			var colour: Color = {7: Color(1, 0.85, 0.3), 8: Color(1, 0.3, 0.25), 15: Color(0.3, 1.0, 0.75)}[kind]
+		if kind in [7, 8, 15, 17, 18] and int(o[5]) == 0:
+			var colour: Color = {7: Color(1, 0.85, 0.3), 8: Color(1, 0.3, 0.25), 15: Color(0.3, 1.0, 0.75), 17: Color(0.45, 0.7, 1.0), 18: Color(1.0, 0.6, 0.1)}[kind]
 			_goals.append([Vector2(float(o[2]) - MazeView.SHIFT, float(o[3])), colour])
 	_beast = Vector2(-1, -1)
 	for mo in w.get("monsters", []):
@@ -88,4 +88,4 @@ func _draw() -> void:
 	if _beast.x >= 0.0:
 		draw_circle(o + _beast * k, 4.0, Color(1.0, 0.15, 0.1))
 	draw_circle(o + _me * k, 4.0, Color(0.3, 1.0, 0.4))
-	draw_string(ThemeDB.fallback_font, o + Vector2(2, size.y - 8), "Ariadne's map   gold: shard   red: heart   green: way out", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.9, 0.85, 0.7))
+	draw_string(ThemeDB.fallback_font, o + Vector2(2, size.y - 8), "Ariadne's map   gold: shard   red: heart   green: exit   blue: shrine", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.9, 0.85, 0.7))

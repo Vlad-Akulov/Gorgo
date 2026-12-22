@@ -25,13 +25,15 @@ void GameServer::maze_reset() {
         return;
     }
     maze_entity_ = sim_->reserve_ids(1);
-    maze_vault_first_ = sim_->reserve_ids(uint32_t(maze_->vaults().size() + 3));  // one row per vault, then heart, exit, hallways
+    maze_vault_first_ = sim_->reserve_ids(uint32_t(maze_->vaults().size() + 3 + MazeHost::kShrines + MazeHost::kHoards));  // vaults, heart, exit, hallways, shrines, hoards
     const std::vector<Vec2> inside = maze_->entrance_positions();
     std::vector<Vec2> surface = config_.maze_gates;
     if (surface.empty()) surface = default_maze_gates(*map_, inside.size());  // (guess: placement belongs to the map later)
     std::vector<MazePortal> portals;
     for (size_t i = 0; i < inside.size() && i < surface.size(); ++i) portals.push_back({surface[i], inside[i]});
     sim_->set_maze(maze_->map(), std::move(portals));
+    const std::vector<Vec2> dens = maze_->dens();
+    for (size_t i = 0; i < dens.size(); ++i) sim_->add_maze_beast(dens[i], i % 2 ? 2 : 3);  // lions and werewolves
 }
 
 void GameServer::maze_tick() {
@@ -58,6 +60,14 @@ void GameServer::maze_tick() {
         if (h.alive && h.shield <= 0 && in_maze(h.pos)) bodies.push_back({id, h.pos, h.javelin_cd > kJavelinPeriod * 0.5f || h.dash_left > 0});
     const MazeHost::Outcome out = maze_->step(bodies);
     if (out.shifted) sim_->set_maze_map(maze_->map());
+    const uint32_t rooms_first = maze_vault_first_ + uint32_t(maze_->vaults().size() + 3);
+    for (uint32_t id : out.blessed) {
+        sim_->heal_hero(id);
+        sim_->award_kleos(Faction::Sparta, config_.maze_shrine_kleos);
+    }
+    for (const auto& [id, h] : out.hoards)
+        if (const auto it = sim_->heroes().find(id); it != sim_->heroes().end())
+            sim_->pay_maze_loot(rooms_first + uint32_t(MazeHost::kShrines + h), it->second.owner, config_.maze_hoard_drachma, 0, config_.maze_hoard_goods, false);
     for (uint32_t id : out.escaped) {
         const auto it = sim_->heroes().find(id);
         if (it == sim_->heroes().end() || sim_->portals().empty()) continue;
@@ -104,6 +114,15 @@ void GameServer::maze_publish() {
     halls.owner = kObjShift;
     links_to_row(maze_->links(), halls);
     row(2, maze_->heart_pos(), halls);
+    for (int i = 0; i < MazeHost::kShrines + MazeHost::kHoards; ++i) {
+        const bool altar = i < MazeHost::kShrines;
+        const Vec2 at = altar ? maze_->shrines()[size_t(i)].pos : maze_->hoards()[size_t(i - MazeHost::kShrines)].pos;
+        NodeState s;
+        s.x_cm = to_cm(at.x), s.y_cm = to_cm(at.y);
+        s.owner = altar ? kObjAltar : kObjHoard;
+        s.reserved[0] = altar ? maze_->shrines()[size_t(i)].rest > 0 : maze_->hoards()[size_t(i - MazeHost::kShrines)].taken;
+        row(size_t(3 + i), at, s);
+    }
     if (!maze_boss_alive_) return;  // (a dead Minotaur vanishes from the clients' world)
     uint8_t buf[net::kMaxEntityStateSize];
     const MonsterState s = maze_->monster_state();

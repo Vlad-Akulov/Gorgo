@@ -15,6 +15,7 @@ const SHIFT := 4096.0
 const TILE_OFFSET := 0.5   # map metres = kit metres + this
 const REACH := 3.5         # metres: how close a hero must stand to a gate for Use to work (kPortalReachM)
 const CELL := 4.0
+const FLOOR_TOP := 0.22  # the kit's floor slabs: anything lower is inside them
 const N := 1
 const E := 2
 const S := 4
@@ -92,7 +93,7 @@ func build(m: Dictionary) -> void:
 	_built = true
 	for p in portals:
 		_add_gate(Vector3(float(p[0]), 0, float(p[1])))
-		_add_mark(Vector3(float(p[2]), 0.03, float(p[3])))
+		_add_mark(Vector3(float(p[2]), FLOOR_TOP + 0.01, float(p[3])))
 
 
 ## Kit placements per piece, as Transform3Ds in the kit frame. A port of tools/labyrinth/place.py `place`; `walls` are
@@ -355,7 +356,7 @@ func set_exit(at: Vector3, open: bool) -> void:
 		glow.emission = Color(0.3, 1.0, 0.55)
 		ring.material_override = glow
 		ring.scale.y = 0.6
-		ring.position.y = 0.12
+		ring.position.y = FLOOR_TOP + 0.05
 		_exit.add_child(ring)
 		for k in 7:
 			var piece := MeshInstance3D.new()
@@ -363,7 +364,7 @@ func set_exit(at: Vector3, open: bool) -> void:
 			box.size = Vector3.ONE * (0.45 if k == 0 else 0.28)
 			piece.mesh = box
 			piece.material_override = gold
-			piece.position = Vector3(cos(k * 1.05) * 0.55, box.size.y / 2.0, sin(k * 1.05) * 0.55) if k > 0 else Vector3(0, 0.22, 0)
+			piece.position = Vector3(cos(k * 1.05) * 0.55, FLOOR_TOP + box.size.y / 2.0, sin(k * 1.05) * 0.55) if k > 0 else Vector3(0, FLOOR_TOP + 0.22, 0)
 			piece.rotation.y = k * 0.7
 			_exit.add_child(piece)
 		var light := OmniLight3D.new()
@@ -375,6 +376,94 @@ func set_exit(at: Vector3, open: bool) -> void:
 		add_child(_exit)
 	_exit.position = at
 	_exit.visible = open
+
+
+## A shrine room's altar: a rune ring flat on the floor (nothing to walk into) with a column of light; dark while resting.
+static func make_altar() -> Node3D:
+	var root := Node3D.new()
+	var glow := _glow(Color(0.45, 0.75, 1.0))
+	for r in [1.0, 2.2]:
+		var ring := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = r - 0.18
+		tm.outer_radius = r
+		ring.mesh = tm
+		ring.scale.y = 0.5
+		ring.position.y = FLOOR_TOP + 0.03
+		ring.material_override = glow
+		root.add_child(ring)
+	var lit := Node3D.new()
+	lit.name = "Lit"
+	var beam := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.5
+	cm.bottom_radius = 0.9
+	cm.height = 5.0
+	cm.cap_top = false
+	cm.cap_bottom = false
+	beam.mesh = cm
+	beam.position.y = 2.5
+	var soft := StandardMaterial3D.new()
+	soft.albedo_color = Color(0.45, 0.75, 1.0, 0.22)
+	soft.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	soft.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	soft.cull_mode = BaseMaterial3D.CULL_DISABLED
+	beam.material_override = soft
+	lit.add_child(beam)
+	var light := OmniLight3D.new()
+	light.position.y = 2.5
+	light.omni_range = 10.0
+	light.light_color = Color(0.5, 0.75, 1.0)
+	light.light_energy = 2.0
+	lit.add_child(light)
+	root.add_child(lit)
+	return root
+
+
+## A treasure room's hoard: coins and ingots in the middle of the floor, gone once a hero walks up to it.
+static func make_hoard() -> Node3D:
+	var root := Node3D.new()
+	var gold := StandardMaterial3D.new()
+	gold.albedo_color = Color(1.0, 0.78, 0.2)
+	gold.metallic = 0.8
+	gold.roughness = 0.35
+	gold.emission_enabled = true
+	gold.emission = Color(0.45, 0.3, 0.04)
+	for k in 16:
+		var piece := MeshInstance3D.new()
+		var coin := CylinderMesh.new()
+		coin.top_radius = 0.22
+		coin.bottom_radius = 0.22
+		coin.height = 0.08
+		piece.mesh = coin
+		piece.material_override = gold
+		var out := 0.0 if k == 0 else 0.35 + 0.06 * k
+		piece.position = Vector3(cos(k * 2.4) * out, FLOOR_TOP + 0.05 + maxf(0.0, 0.35 - 0.05 * k), sin(k * 2.4) * out)
+		piece.rotation = Vector3(0.15 * (k % 3), k * 0.9, 0.12 * (k % 2))
+		root.add_child(piece)
+	var chest := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(1.0, 0.55, 0.65)
+	chest.mesh = bm
+	var wood := StandardMaterial3D.new()
+	wood.albedo_color = Color(0.4, 0.22, 0.1)
+	chest.material_override = wood
+	chest.position = Vector3(0, FLOOR_TOP + 0.28, -0.3)
+	root.add_child(chest)
+	var light := OmniLight3D.new()
+	light.position.y = 1.8
+	light.omni_range = 7.0
+	light.light_color = Color(1.0, 0.8, 0.35)
+	root.add_child(light)
+	return root
+
+
+static func _glow(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.emission_enabled = true
+	m.emission = c
+	return m
 
 
 ## True when a world x is inside the maze layer.
