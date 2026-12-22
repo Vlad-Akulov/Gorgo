@@ -19,6 +19,7 @@ add_library(gorgo_game
     src/gods.cpp
     src/merchants.cpp
     src/athens.cpp
+    src/doctrine.cpp
     src/messages.cpp
     src/bots.cpp
     src/game_server.cpp
@@ -84,6 +85,7 @@ if(GORGO_NET_TESTS)
         tests/test_gods.cpp
         tests/test_merchants.cpp
         tests/test_athens.cpp
+        tests/test_doctrine.cpp
         tests/test_bots_systems.cpp
         tests/test_economy.cpp
         tests/test_goods.cpp

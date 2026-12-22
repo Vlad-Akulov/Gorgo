@@ -569,9 +569,10 @@ void GameServer::publish() {
             for (int b = 0; b < 4; ++b) s.reserved[b] = uint8_t(packed >> (8 * b));
             s.reserved[4] = uint8_t(sim_->standing_pct(i) | (p->maze_map ? 0x80 : 0));  // bit 7: holds the Labyrinth map
         } else if (p->faction == Faction::Thebes) {
-            s.standards = uint8_t(sim_->standing_pct(i));  // a Theban has no Standards: the byte carries the merchants' discount percent
+            // A Theban has no Standards: bits 0-3 = merchants' discount percent, 4-5 = active doctrine, 6 = doctrine resting.
+            s.standards = uint8_t((sim_->standing_pct(i) & 15) | (sim_->doctrine_of(i) << 4) | (p->doctrine_cd > 0 ? 64 : 0));
             s.reserved[4] = uint8_t((p->upgrades[size_t(Item::ShieldwallDrill)] ? 1 : 0) | (p->upgrades[size_t(Item::BruteDrill)] ? 2 : 0) |
-                                    (std::min<int>(p->upgrades[size_t(Item::ForcedMarch)], 3) << 2) | (std::min<int>(p->upgrades[size_t(Item::BronzePlates)], 3) << 4));
+                                    (std::min<int>(p->upgrades[size_t(Item::ForcedMarch)], 3) << 2) | (std::min<int>(p->upgrades[size_t(Item::BronzePlates)], 3) << 4) | (sim_->threat() << 6));  // bits 6-7: the Intel
         }
         if (p->faction == Faction::Sparta) {
             auto h = sim_->heroes().find(p->hero);

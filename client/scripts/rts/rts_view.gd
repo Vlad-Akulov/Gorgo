@@ -365,6 +365,19 @@ func _part(mesh: Mesh, color: Color, pos: Vector3, rot := Vector3.ZERO) -> MeshI
 func _primitive(entity: String, color: Color) -> Node3D:
 	var root := Node3D.new()
 	match entity:
+		"athens_farm":  # furrows of ripe grain
+			var soil := BoxMesh.new(); soil.size = Vector3(5.2, 0.2, 5.2)
+			root.add_child(_part(soil, Color(0.45, 0.3, 0.16), Vector3(0, 0.1, 0)))
+			var sheaf := BoxMesh.new(); sheaf.size = Vector3(4.6, 0.7, 0.45)
+			for i in 5:
+				root.add_child(_part(sheaf, Color(0.93, 0.78, 0.25), Vector3(0, 0.55, -2.0 + float(i))))
+		"athens_workshop":  # a whitewashed forge with a blue roof and a chimney
+			var walls := BoxMesh.new(); walls.size = Vector3(4.2, 2.2, 3.4)
+			root.add_child(_part(walls, Color(0.92, 0.88, 0.8), Vector3(0, 1.1, 0)))
+			var roof := PrismMesh.new(); roof.size = Vector3(4.8, 1.4, 3.9)
+			root.add_child(_part(roof, Color(0.25, 0.45, 0.75), Vector3(0, 2.9, 0)))
+			var chimney := BoxMesh.new(); chimney.size = Vector3(0.6, 1.8, 0.6)
+			root.add_child(_part(chimney, Color(0.35, 0.28, 0.25), Vector3(1.3, 3.3, 0.6)))
 		"theban_runner":
 			var c := CapsuleMesh.new(); c.radius = 0.28; c.height = 1.5
 			root.add_child(_part(c, color, Vector3(0, 0.8, 0)))
@@ -477,6 +490,8 @@ func _on_world(w) -> void:
 		var stock: int = int(row[10]) if row.size() > 10 else 0
 		var group := "field" if is_field else ("sawmill" if is_sawmill else ("tower" if bk == 3 else "standard"))
 		var entity := "tooth_field" if (is_field or is_sawmill) else ("theban_tower" if bk == 3 else "lambda_standard")
+		if bk == 7 or bk == 8:
+			entity = "athens_farm" if bk == 7 else "athens_workshop"
 		var tint: Color = BUILD_TINT[bk] if (own and BUILD_TINT.has(bk)) else (OWN_COLOR if own else ENEMY_COLOR)
 		var e := _ensure(id, group, bk, entity, tint, own)
 		if (is_field or is_sawmill) and not e.has("tag"):
@@ -485,7 +500,7 @@ func _on_world(w) -> void:
 			tag.text = (ATHENS_NAMES if (athens or bk >= 7) else BUILD_NAMES).get(bk, BUILD_NAMES[bk]).capitalize()
 			e["tag_label"] = tag
 			tag.font_size = 48
-			tag.pixel_size = 0.03
+			tag.pixel_size = 0.018 if (athens or bk >= 7) else 0.03
 			tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 			tag.no_depth_test = true
 			tag.position = Vector3(0, 6.5, 0)
@@ -1425,6 +1440,10 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_6: sow(6)
 			KEY_7: sow(7)
 			KEY_G: send_to_shop()
+			KEY_Z: doctrine(1)
+			KEY_X: doctrine(2)
+			KEY_C: doctrine(3)
+			KEY_H: send_to_workshop()
 
 # ---- shop -------------------------------------------------------------------------------
 
@@ -1450,6 +1469,20 @@ func send_to_shop() -> void:
 		return
 	command("move", shop_pos())
 
+## Sends the selection to Athens' workshop, where a unit standing by buys Arms (both strategy seats share sight).
+func send_to_workshop() -> void:
+	if net == null or athens:
+		return
+	if selected.is_empty():
+		hud.toast("Select a unit first")
+		return
+	for id in ents:
+		var e = ents[id]
+		if e.group == "field" and int(e.kind) == 8 and not e.own:
+			command("move", Vector2(e.target.x + 3.0, e.target.z))
+			return
+	hud.toast("No Athenian workshop stands")
+
 func buy(item: int) -> void:
 	if net != null:
 		net.send_command({"t": "cmd", "type": "buy", "item": item})
@@ -1471,6 +1504,12 @@ func command(type: String, target: Vector2) -> void:
 	if ids.is_empty() or net == null:
 		return
 	net.send_command({"t": "cmd", "type": type, "units": ids, "x": target.x, "y": target.y})
+
+## A Theban counter doctrine (1 Phalanx, 2 Sappers, 3 Hounds); the server checks the Arms and the rest period.
+func doctrine(id: int) -> void:
+	if athens or net == null or int(me().get("arms", 0)) < 2:
+		return
+	net.send_command({"t": "cmd", "type": "trade", "act": id})
 
 func sow(kind: int) -> void:
 	var f := field_for(kind)

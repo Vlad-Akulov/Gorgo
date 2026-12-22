@@ -311,7 +311,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
     if (c.type == Command::Type::Buy || c.type == Command::Type::Loot || c.type == Command::Type::Sell) return trade_command(player_index, c);
     if (c.type == Command::Type::Power && (c.building == kDealAccept || c.building == kDealRefuse)) return deal_reply(player_index, c.building == kDealAccept);
     if (c.type == Command::Type::Power) return god_command(player_index, c);
-    if (c.type == Command::Type::Trade) return merchant_command(player_index, c);
+    if (c.type == Command::Type::Trade) return p.faction == Faction::Thebes ? doctrine_command(player_index, c) : merchant_command(player_index, c);
     const bool orders_only = c.type == Command::Type::Move || c.type == Command::Type::AttackMove || c.type == Command::Type::Stop;
     if (p.faction != Faction::Thebes && p.faction != Faction::Athens && !(p.faction == Faction::Merchants && orders_only)) return CommandResult::NotAllowed;  // the Merchants steer their guards, nothing else
     if (c.type == Command::Type::Build && p.faction == Faction::Athens) return build_athenian(player_index, c);
@@ -450,6 +450,7 @@ void Sim::tick() {
     tick_gods(dt);
     tick_merchants(dt);
     tick_athens(dt);
+    tick_doctrine(dt);
     tick_economy(dt);
     tick_match(dt);
 
@@ -860,6 +861,10 @@ void Sim::plant_standard(Hero& h) {
 
 void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
     if (u.hp <= 0) return;
+    if (attacker_player < players_.size() && players_[attacker_player].faction == Faction::Sparta && u.owner < players_.size() && players_[u.owner].faction != Faction::Merchants) {
+        intel_[0] += float(amount);  // the Thebes' scouts are watching
+        if (doctrine_of(u.owner) == 1) amount = std::max(1, amount * config_.doctrine.phalanx_taken_pct / 100);  // Phalanx
+    }
     u.hp -= amount;
     u.hurt = 0.15f;
     emit({Event::Type::Hit, u.id, attacker_player, u.pos, {}, amount});
@@ -878,6 +883,7 @@ void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
 
 void Sim::damage_building(Building& b, int amount, uint8_t attacker_player) {
     if (b.hp <= 0) return;
+    if (b.kind == BuildingKind::Standard && attacker_player < players_.size() && doctrine_of(attacker_player) == 2) amount = amount * config_.doctrine.sapper_standard_pct / 100;  // Sappers
     b.hp -= amount;
     b.hurt = 0.15f;
     emit({Event::Type::Hit, b.id, attacker_player, b.pos, {}, amount});
@@ -1391,7 +1397,7 @@ void Sim::tick_mines(float dt) {
         if (n.capture < (claiming ? kMineClaimTime : kMineRaidTime)) continue;
         n.capture = 0;
         n.owner = claiming ? Faction::Thebes : Faction::None;
-        if (raiding) add_kleos(Faction::Sparta, kKleosMineRaid);
+        if (raiding) add_kleos(Faction::Sparta, kKleosMineRaid), intel_[2] += 1.0f;
         emit({Event::Type::MineChanged, n.id, uint32_t(n.owner), n.pos, {}, 0});
     }
 }

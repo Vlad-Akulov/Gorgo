@@ -239,6 +239,7 @@ struct SimConfig {
     GodConfig gods;
     MerchantConfig merchants;
     AthensConfig athens;
+    DoctrineConfig doctrine;
     EconomyConfig economy;
     InfiltratorConfig infil;
 };
@@ -361,6 +362,8 @@ struct Player {
     double spent = 0;                   // paid across the merchants' counter: earns the standing discount
     int goods = 0;                      // monster materials the Spartan carries
     int arms = 0;                       // Thebes: Arms bought from Athens (they stand in for wood)
+    uint8_t doctrine = 0;               // Thebes: the active counter doctrine (1 Phalanx, 2 Sappers, 3 Hounds), 0 none
+    float doctrine_left = 0, doctrine_cd = 0;
     double drachma = 0;                 // Spartan money (shrines, kills), spent at the shop
     uint8_t upgrades[kItemSlots] = {};  // levels bought, indexed by Item
     uint8_t weapons_owned = 0;          // bit n set: the shop's weapon in slot n is bought
@@ -474,6 +477,8 @@ public:
     void give_goods_for_tests(uint8_t player, int n) { if (player < players_.size()) players_[player].goods = n; }
     bool hit_beast_for_tests(uint32_t id, int damage, uint8_t attacker) { return hit_beast(id, damage, attacker); }
     void set_cargo_for_tests(uint32_t unit_id, int cargo) { if (auto it = units_.find(unit_id); it != units_.end()) it->second.cargo = cargo; }
+    void give_arms_for_tests(uint8_t player, int n) { if (player < players_.size()) players_[player].arms = n; }
+    void damage_unit_for_tests(uint32_t id, int amount, uint8_t attacker) { if (Unit* u = find_unit(id)) damage_unit(*u, amount, attacker); }
     uint32_t spawn_unit_for_tests(uint8_t owner, UnitKind kind, Vec2 pos);
     // Live plus queued units of a Theban player, and the cap Sow enforces.
     size_t population(uint8_t player) const;
@@ -525,6 +530,9 @@ public:
     bool has_merchants() const;
     bool is_rts(uint8_t player) const { return player < players_.size() && (players_[player].faction == Faction::Thebes || players_[player].faction == Faction::Athens); }  // seats that sow units
     bool has_athens() const { return athens_present(); }
+    // What the Thebes' scouts report the hero is doing: 1 picking units off at range, 2 planting Standards, 3 raiding mines, 0 quiet.
+    int threat() const;
+    int doctrine_of(uint8_t player) const { return player < players_.size() && players_[player].doctrine_left > 0 ? players_[player].doctrine : 0; }
     const MerchantState& merchant() const { return merchant_; }
     int merchant_guards() const { return merchant_.guards; }
     // ---- the Gods
@@ -614,6 +622,10 @@ private:
     void init_trade();
     void tick_trader(Unit& u);
     void init_objectives();
+    // ---- Thebes' doctrines (game/src/doctrine.cpp)
+    void tick_doctrine(float dt);
+    CommandResult doctrine_command(uint8_t player, const Command& c);
+    float intel_[3] = {0, 0, 0};   // recent: hero damage dealt to units, Standards held (instant), mine raids
     // ---- Athens (athens.h, game/src/athens.cpp)
     void tick_athens(float dt);
     void tick_athenian_trader(Unit& u);

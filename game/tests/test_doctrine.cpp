@@ -1,0 +1,62 @@
+// Thebes' counter doctrines (athens.h DoctrineConfig).
+#include <memory>
+
+#include "gorgo/game/sim.h"
+#include "test.h"
+
+using namespace gorgo::game;
+
+namespace {
+std::shared_ptr<const GameMap> arena() {
+    std::string err;
+    auto m = GameMap::load_file(std::string(GORGO_TEST_DATA) + "/test_arena.json", &err);
+    if (!m) gorgo::test::fail(__FILE__, __LINE__, "cannot load arena: " + err);
+    return std::make_shared<const GameMap>(std::move(*m));
+}
+struct Rig {
+    Sim sim;
+    uint8_t sp = 0, th = 0;
+    Rig() : sim(arena(), [] { SimConfig c; c.match_seconds = 3000; c.kleos_goal = 100000; return c; }()) {
+        sp = sim.add_player(Faction::Sparta, "s", false);
+        th = sim.add_player(Faction::Thebes, "t", false);
+        sim.begin_match();
+    }
+    CommandResult doctrine(int id) {
+        Command c;
+        c.type = Command::Type::Trade;
+        c.building = uint32_t(id);
+        return sim.command(th, c);
+    }
+};
+}  // namespace
+
+TEST(doctrine_costs_arms_lasts_and_then_rests) {
+    Rig r;
+    CHECK(r.doctrine(1) == CommandResult::CannotAfford);
+    r.sim.give_arms_for_tests(r.th, 3);
+    CHECK(r.doctrine(9) == CommandResult::Invalid);
+    CHECK(r.doctrine(1) == CommandResult::Ok);
+    CHECK(r.sim.player(r.th)->arms == 1);
+    CHECK(r.sim.doctrine_of(r.th) == 1);
+    for (int i = 0; i < int(61 * r.sim.config().tick_hz); ++i) r.sim.tick();
+    CHECK(r.sim.doctrine_of(r.th) == 0);
+    r.sim.give_arms_for_tests(r.th, 5);
+    CHECK(r.doctrine(2) == CommandResult::QueueFull);  // resting
+    for (int i = 0; i < int(26 * r.sim.config().tick_hz); ++i) r.sim.tick();
+    CHECK(r.doctrine(2) == CommandResult::Ok);
+}
+
+TEST(phalanx_blunts_the_hero_and_the_intel_reads_ranged_harm) {
+    Rig r;
+    const uint32_t a = r.sim.spawn_unit_for_tests(r.th, UnitKind::Shieldwall, Vec2{100, 100});
+    const uint32_t b = r.sim.spawn_unit_for_tests(r.th, UnitKind::Shieldwall, Vec2{110, 100});
+    CHECK(r.sim.threat() == 0);
+    r.sim.give_arms_for_tests(r.th, 2);
+    r.sim.damage_unit_for_tests(a, 40, r.sp);
+    const int plain = 200 - r.sim.units().at(a).hp;
+    CHECK(r.doctrine(1) == CommandResult::Ok);
+    r.sim.damage_unit_for_tests(b, 40, r.sp);
+    CHECK(200 - r.sim.units().at(b).hp < plain);
+    r.sim.damage_unit_for_tests(a, 40, r.sp);
+    CHECK(r.sim.threat() == 1);
+}

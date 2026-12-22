@@ -31,3 +31,21 @@ struct AthensConfig {
 };
 
 }  // namespace gorgo::game
+
+namespace gorgo::game {
+
+// Thebes' counter doctrines (docs/features/doctrines.md): Thebes read the Spartan's habits (the Intel line) and spend Arms,
+// bought from Athens, on a 60 s answer to the threat. Every number is a guess.
+struct DoctrineConfig {
+    int arms_cost = 2;
+    float duration_s = 60.0f;
+    float cooldown_s = 25.0f;          // after one ends
+    int phalanx_taken_pct = 65;        // Phalanx: damage the hero deals to Theban units, in percent
+    int sapper_standard_pct = 220;     // Sappers: damage Theban units deal to Standards, in percent
+    int hounds_speed_pct = 130;        // Hounds: Theban unit speed, in percent
+    float intel_window_s = 45.0f;      // the Intel memory fades over about this long
+    float ranged_threshold = 90.0f;    // hero damage to units within the window that reads as "picking us off"
+    float raid_threshold = 0.9f;       // mine raids within the window
+};
+
+}  // namespace gorgo::game
