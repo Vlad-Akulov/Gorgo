@@ -42,7 +42,7 @@ struct Rig {
     Vec2 shop() const { return sim.shop().pos; }
     Vec2 shrine(size_t i = 0) const { auto it = sim.shrines().begin(); std::advance(it, long(i)); return it->second.pos; }
     // A Theban unit standing at `pos` (it never moves: nothing orders it).
-    uint32_t unit_at(UnitKind k, Vec2 pos) { return sim.spawn_unit_for_tests(th, k, pos); }
+    uint32_t unit_at(UnitKind k, Vec2 pos) { return sim.spawn_unit(th, k, pos); }
     CommandResult buy(uint8_t player, Item item) {
         Command c;
         c.type = Command::Type::Buy;

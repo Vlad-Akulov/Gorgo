@@ -48,8 +48,8 @@ TEST(doctrine_costs_arms_lasts_and_then_rests) {
 
 TEST(phalanx_blunts_the_hero_and_the_intel_reads_ranged_harm) {
     Rig r;
-    const uint32_t a = r.sim.spawn_unit_for_tests(r.th, UnitKind::Shieldwall, Vec2{100, 100});
-    const uint32_t b = r.sim.spawn_unit_for_tests(r.th, UnitKind::Shieldwall, Vec2{110, 100});
+    const uint32_t a = r.sim.spawn_unit(r.th, UnitKind::Shieldwall, Vec2{100, 100});
+    const uint32_t b = r.sim.spawn_unit(r.th, UnitKind::Shieldwall, Vec2{110, 100});
     CHECK(r.sim.threat() == 0);
     r.sim.give_arms_for_tests(r.th, 2);
     r.sim.damage_unit_for_tests(a, 40, r.sp);

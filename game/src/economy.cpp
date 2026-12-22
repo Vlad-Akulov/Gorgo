@@ -1,0 +1,53 @@
+// The scarce economy: the cities start with two or three people, gather slowly and pay in small change, so every coin,
+// and who the Spartan and the traders deliver to, matters. Prices live here; see docs/features/scarce-economy.md.
+#include <algorithm>
+
+#include "gorgo/game/sim.h"
+
+namespace gorgo::game {
+
+void apply_scarce(SimConfig& c) {
+    c.start_bronze = 4;
+    EconomyConfig& e = c.economy;
+    e.tiered = true;
+    e.start_wood = 4;
+    e.base_bronze = 0.05f;          // never quite stuck: a lost town can buy a worker again in about a minute
+    e.bronze_per_worker = 0.1f;     // about one silver every ten seconds
+    e.wood_per_worker = 0.07f;
+    e.field_wood = 3;
+    e.sawmill_bronze = 4;
+    e.barracks_bronze = 5, e.barracks_wood = 4;
+    e.pit_bronze = 9, e.pit_wood = 6;
+    AthensConfig& a = c.athens;
+    a.start_bronze = 4;
+    a.base_bronze = 0.05f;
+    a.agora_cost = 6, a.farm_cost = 5, a.workshop_cost = 10;
+    a.farm_price = 1, a.arm_price = 4, a.argo_price = 1;
+    TradeConfig& t = c.trade;
+    t.trader_buy_bronze = 1, t.port_bronze = 2, t.post_buy_price = 1;
+    t.beacons.bronze_per_s = 0.1f;
+    c.world_events.star_bronze /= 8;
+    c.gods.demeter_bronze /= 8, c.gods.demeter_wood /= 8;
+    c.merchants.goods_sell_bronze = std::max(1, c.merchants.goods_sell_bronze / 6);
+}
+
+UnitPrice Sim::price_of(UnitKind kind, bool athenian) const {
+    if (!config_.economy.scarce) {
+        const int cost = stats_of(kind).cost;
+        const bool timber = !athenian && config_.economy.tiered && kind != UnitKind::Runner && kind != UnitKind::Worker && kind != UnitKind::Trader;
+        return {cost, timber ? cost / 3 : 0};
+    }
+    switch (kind) {
+        case UnitKind::Worker: return {2, 0};
+        case UnitKind::Runner: return {2, 0};
+        case UnitKind::Slinger: return athenian ? UnitPrice{3, 0} : UnitPrice{3, 1};  // the archer
+        case UnitKind::Shieldwall: return {1, 2};                                     // the spearman
+        case UnitKind::Trader: return athenian ? UnitPrice{3, 0} : UnitPrice{2, 1};
+        case UnitKind::Brute: return {4, 3};
+        case UnitKind::Drummer: return {4, 2};
+        case UnitKind::Hoplite: return {3, 0};                                        // and one Arm
+        default: return {stats_of(kind).cost, 0};
+    }
+}
+
+}  // namespace gorgo::game

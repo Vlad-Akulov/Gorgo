@@ -61,8 +61,8 @@ TEST(gods_followers_pay_a_trickle_and_new_followers_a_lump_and_dying_ones_cost) 
     r.give(0);
     run(r.sim, 2);
     CHECK_EQ(r.devotion(), 0.0);  // no followers, no trickle
-    const uint32_t a = r.sim.spawn_unit_for_tests(r.th, UnitKind::Runner, {100.0f, 100.0f});
-    r.sim.spawn_unit_for_tests(r.th, UnitKind::Runner, {100.0f, 110.0f});
+    const uint32_t a = r.sim.spawn_unit(r.th, UnitKind::Runner, {100.0f, 100.0f});
+    r.sim.spawn_unit(r.th, UnitKind::Runner, {100.0f, 110.0f});
     run(r.sim, 10);
     const double trickle = 2 * r.sim.config().gods.per_follower_per_s * 10.0;
     CHECK(std::fabs(r.devotion() - trickle) < 0.05);
@@ -129,8 +129,8 @@ TEST(gods_earthquake_hurts_and_stuns_units_the_hero_and_nothing_far_away) {
     r.sim.set_bot(r.th, false);
     r.give(500);
     const Vec2 at = {128.0f, 128.0f};
-    const uint32_t near = r.sim.spawn_unit_for_tests(r.th, UnitKind::Brute, at + Vec2{3.0f, 0});
-    const uint32_t far = r.sim.spawn_unit_for_tests(r.th, UnitKind::Brute, at + Vec2{60.0f, 0});
+    const uint32_t near = r.sim.spawn_unit(r.th, UnitKind::Brute, at + Vec2{3.0f, 0});
+    const uint32_t far = r.sim.spawn_unit(r.th, UnitKind::Brute, at + Vec2{60.0f, 0});
     CHECK(r.sim.teleport_hero(r.hero, at));
     const int hp0 = r.sim.heroes().at(r.hero).hp;
     CHECK(r.cast(Power::Earthquake, at) == CommandResult::Ok);
@@ -220,7 +220,7 @@ TEST(gods_seal_the_shrines_makes_every_shrine_rest) {
 TEST(gods_plague_takes_a_quarter_of_every_units_health) {
     Rig r;
     r.give(500);
-    const uint32_t u = r.sim.spawn_unit_for_tests(r.th, UnitKind::Brute, {100.0f, 100.0f});
+    const uint32_t u = r.sim.spawn_unit(r.th, UnitKind::Brute, {100.0f, 100.0f});
     const int hp0 = r.sim.units().at(u).hp;
     CHECK(r.cast(Power::Plague) == CommandResult::Ok);
     CHECK_EQ(r.sim.units().at(u).hp, hp0 - hp0 * r.sim.config().gods.plague_pct / 100);
@@ -230,8 +230,8 @@ TEST(gods_smite_lands_after_a_warning_and_only_where_aimed) {
     Rig r;
     r.give(500);
     const Vec2 at = {100.0f, 100.0f};
-    const uint32_t near = r.sim.spawn_unit_for_tests(r.th, UnitKind::Runner, at);
-    const uint32_t far = r.sim.spawn_unit_for_tests(r.th, UnitKind::Runner, at + Vec2{30.0f, 0});
+    const uint32_t near = r.sim.spawn_unit(r.th, UnitKind::Runner, at);
+    const uint32_t far = r.sim.spawn_unit(r.th, UnitKind::Runner, at + Vec2{30.0f, 0});
     CHECK(r.cast(Power::Smite, at) == CommandResult::Ok);
     const int hp_far = r.sim.units().at(far).hp;
     run(r.sim, 0.5);
@@ -304,7 +304,7 @@ TEST(beasts_come_in_four_kinds_with_different_strength) {
 TEST(beasts_hunt_traders) {
     Rig r;
     const Beast& b = r.sim.beasts().begin()->second;
-    const uint32_t tid = r.sim.spawn_unit_for_tests(r.th, UnitKind::Trader, b.pos + Vec2{3.0f, 0});
+    const uint32_t tid = r.sim.spawn_unit(r.th, UnitKind::Trader, b.pos + Vec2{3.0f, 0});
     const int before = r.sim.units().at(tid).hp;
     run(r.sim, 4.0);
     CHECK(r.sim.units().count(tid) == 0 || r.sim.units().at(tid).hp < before);

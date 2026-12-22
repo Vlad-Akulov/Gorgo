@@ -41,7 +41,7 @@ const ATHENS := {
 		["S", "Stop"],
 		["B / V / N", "Build an Agora / a Farm / a Workshop (then click a green spot)"],
 		["1 / 2 / 3", "Raise a Worker / Trader / Slinger at an Agora"],
-		["4", "Raise a Hoplite at a Workshop (costs 70 Bronze and 1 Arm)"],
+		["4", "Raise a Hoplite at a Workshop (costs 3 silver and 1 Arm)"],
 		["Arrows / Ctrl+WASD / screen edge", "Pan the camera"],
 		["Mouse wheel", "Zoom"],
 		["Esc", "Clear selection; press again for this help"],
@@ -49,14 +49,14 @@ const ATHENS := {
 	"tips": [
 		"Workers walk to a Farm on their own, three per Farm. More workers at a Farm means Grain faster.",
 		"Idle Traders do the loop by themselves: Farm, then Workshop while it has room, then the port. Send one to a Farm to start it sooner.",
-		"Thebes buy Arms by standing a unit at your Workshop, and Grain from your Farms. Keep them supplied and your Bronze follows.",
+		"Thebes buy Arms by standing a unit at your Workshop, and Grain from your Farms. Keep them supplied and your silver follows.",
 		"Hoplites guard the town; the Spartan hero hunts Traders and Farms first.",
 	],
 }
 
 const THEBES := {
 	"title": "THEBES: the Sown Men",
-	"goal": "You command the army of Thebes against one Spartan hero. Win by earning Kleos first: you get a lot for killing the hero (less each time) and for destroying the Spartan's Standards. Hold bronze mines for Bronze income, spend Bronze on tooth fields and on sowing units, and keep units at your mines so the Spartan cannot strip them. You do not forge Arms: Athens does. Buy them and spend them on doctrines that counter whatever is hurting you.",
+	"goal": "You command the army of Thebes against one Spartan hero. Win by earning Kleos first: you get a lot for killing the hero (less each time) and for destroying the Spartan's Standards. Hold bronze mines for silver, cut wood at a Sawmill, spend both on tooth fields and on sowing units, and keep units at your mines so the Spartan cannot strip them. You do not forge Arms: Athens does. Buy them and spend them on doctrines that counter whatever is hurting you.",
 	"controls": [
 		["Left click / drag", "Select units, or drag a box"],
 		["Right click", "Move (or attack what is there)"],
@@ -75,12 +75,12 @@ const THEBES := {
 		["Esc", "Clear selection; press again for this help"],
 	],
 	"tips": [
-		"Bronze comes from Workers (key 4): they walk to your mines on their own, and each mine pays for 3. Protect them; the Spartan will hunt them.",
-		"Do not spend everything on units at once. Fields cost Bronze too, and a big army without income stalls.",
+		"Silver and wood come from Workers (key 4): they walk to your mines on their own, and each mine pays for 3. Protect them; the Spartan will hunt them.",
+		"Do not spend everything on units at once. Fields cost silver too, and a big army without income stalls.",
 		"A lone Spartan loses to a crowd, but chasing across the map loses to its speed. Corner them near a mine or a Standard.",
 		"Destroy planted Standards: each one you kill is a big Kleos swing for Thebes.",
 		"Watch the Scouts line: it names the doctrine that answers the hero, the Gods or the Merchants right now.",
-		"Out of Arms? Keep one unit standing at Athens' Workshop: it buys one whenever the Workshop has stock and you have 22 Bronze.",
+		"Out of Arms? Keep one unit standing at Athens' Workshop: it buys one whenever the Workshop has stock and you have 4 silver.",
 	],
 }
 

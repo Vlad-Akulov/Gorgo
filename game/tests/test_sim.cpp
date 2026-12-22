@@ -365,7 +365,7 @@ TEST(sim_a_crowd_ordered_through_the_chokepoint_arrives_and_nobody_is_stuck) {
     c.type = Command::Type::Move;
     for (int i = 0; i < 60; ++i) {
         const Vec2 p = start + Vec2{float(i % 10) * 1.6f - 8.0f, float(i / 10) * 1.6f + 6.0f};
-        c.units.push_back(s.spawn_unit_for_tests(th, kinds[i % 3], p));
+        c.units.push_back(s.spawn_unit(th, kinds[i % 3], p));
     }
     // across the chokepoint, on the Spartan side of the ridge
     const Vec2 choke = map->tile_center(map->features_of("chokepoint")[0]->tx, map->features_of("chokepoint")[0]->ty);
@@ -414,7 +414,7 @@ TEST(sim_a_move_order_into_a_wall_ends_at_the_nearest_ground) {
         for (int tx = 4; tx < 60 && !found; ++tx)
             if (!map->walkable_tile(tx, ty)) wall = map->tile_center(tx, ty), found = true;
     CHECK(found);
-    const uint32_t id = s.spawn_unit_for_tests(th, UnitKind::Runner, map->start("thebes") + Vec2{0, 8.0f});
+    const uint32_t id = s.spawn_unit(th, UnitKind::Runner, map->start("thebes") + Vec2{0, 8.0f});
     Command c;
     c.type = Command::Type::AttackMove;
     c.units = {id};
@@ -481,7 +481,7 @@ TEST(sim_a_hero_walking_away_cannot_be_caught_by_any_single_unit) {
         s.begin_match();
         const Hero& hero = s.heroes().begin()->second;
         // a unit right behind the hero, which starts running along +x (yaw 0) at the same moment
-        const uint32_t id = s.spawn_unit_for_tests(th, kind, hero.pos - Vec2{2.5f, 0});
+        const uint32_t id = s.spawn_unit(th, kind, hero.pos - Vec2{2.5f, 0});
         HeroInput in;
         in.move_y = 127;
         float start_gap = -1, end_gap = 0;
@@ -508,7 +508,7 @@ TEST(sim_a_lone_shieldwall_is_killable_but_not_trivial) {
         const uint8_t th = s.add_player(Faction::Thebes, "t", false);
         s.begin_match();
         const Hero& hero = s.heroes().begin()->second;
-        const uint32_t id = s.spawn_unit_for_tests(th, UnitKind::Shieldwall, hero.pos + Vec2{14, 0});
+        const uint32_t id = s.spawn_unit(th, UnitKind::Shieldwall, hero.pos + Vec2{14, 0});
         // the shieldwall faces the hero (shield toward the javelin) and stays put
         Unit& u = const_cast<Unit&>(s.units().at(id));
         u.heading = 3.14159265f;
@@ -543,7 +543,7 @@ TEST(sim_a_bash_breaks_the_shield_for_a_few_seconds) {
     const uint8_t th = s.add_player(Faction::Thebes, "t", false);
     s.begin_match();
     const Hero& hero = s.heroes().begin()->second;
-    const uint32_t id = s.spawn_unit_for_tests(th, UnitKind::Shieldwall, hero.pos + Vec2{2.5f, 0});
+    const uint32_t id = s.spawn_unit(th, UnitKind::Shieldwall, hero.pos + Vec2{2.5f, 0});
     Unit& u = const_cast<Unit&>(s.units().at(id));
     u.heading = 3.14159265f;
     u.order = Unit::Order::Idle;
