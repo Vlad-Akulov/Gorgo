@@ -77,6 +77,7 @@ const char* event_name(Event::Type t) {
         case Event::Type::DoctrineResult: return "doctrine_result";
         case Event::Type::ArmsPolicy: return "arms_policy";
         case Event::Type::TimberSold: return "timber_sold";
+        case Event::Type::RationsIn: return "rations_in";
         case Event::Type::KleosGoal: return "kleos_goal";
         case Event::Type::GrainDelivered: return "grain_delivered";
         case Event::Type::GrainSold: return "grain_sold";
@@ -149,8 +150,8 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
                          unsigned(w.godfx->owner), unsigned(w.godfx->progress));
     if (w.match) {
         const MatchState& m = *w.match;
-        put(s, ",\"match\":{\"sparta\":%u,\"thebes\":%u,\"left\":%u,\"phase\":%u,\"winner\":%u,\"goal\":%u,\"athens\":%u,\"merchants\":%u,\"doctrine\":%u,\"arms_policy\":%u,\"timber_refused\":%u,\"growth\":%u,\"mines\":%u}", m.sparta_kleos, m.thebes_kleos, m.seconds_left, m.phase,
-            m.winner, m.kleos_goal, m.athens_kleos, m.merchant_kleos, unsigned(m.reserved[1]), unsigned(m.reserved[0] & 0x7f), unsigned(m.reserved[0] >> 7), unsigned(m.reserved[2]), unsigned(m.reserved[3]));
+        put(s, ",\"match\":{\"sparta\":%u,\"thebes\":%u,\"left\":%u,\"phase\":%u,\"winner\":%u,\"goal\":%u,\"athens\":%u,\"merchants\":%u,\"doctrine\":%u,\"arms_policy\":%u,\"timber_refused\":%u,\"rations\":%u,\"fed\":%u,\"growth\":%u,\"mines\":%u}", m.sparta_kleos, m.thebes_kleos, m.seconds_left, m.phase,
+            m.winner, m.kleos_goal, m.athens_kleos, m.merchant_kleos, unsigned(m.reserved[1] & 7), unsigned(m.reserved[0] & 0x7f), unsigned(m.reserved[0] >> 7), unsigned((m.reserved[1] >> 3) & 1), unsigned((m.reserved[1] >> 4) * 8), unsigned(m.reserved[2]), unsigned(m.reserved[3]));
     }
     s += ",\"units\":[";
     bool first = true;

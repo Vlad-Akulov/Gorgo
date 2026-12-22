@@ -47,6 +47,10 @@ CommandResult Sim::doctrine_command(uint8_t player_index, const Command& c) {
         p.sells_timber = c.building == kTimberAct;
         return CommandResult::Ok;
     }
+    if (c.building == kRationsAct || c.building == kRationsAct + 1) {  // what becomes of Athenian Grain
+        p.wants_rations = c.building == kRationsAct + 1;
+        return CommandResult::Ok;
+    }
     if (c.building < 1 || c.building > 5) return CommandResult::Invalid;
     if (p.doctrine_left > 0 || p.doctrine_cd > 0) return CommandResult::QueueFull;
     if (p.arms < config_.doctrine.arms_cost) return CommandResult::CannotAfford;

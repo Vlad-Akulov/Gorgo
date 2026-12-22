@@ -48,6 +48,8 @@ Look for:
 
 ## Third: Athens
 
+As Thebes, try **J** with a few fighters hurt: was healing worth the silver you did not get?
+
 Watch your Trader fetch Theban timber: did the doubled Arms matter? As Thebes, did you ever press **Y** to keep your wood?
 
 Thebes are now across the map from you, with the port between. Did you ever send anything to guard that road? Was the walk

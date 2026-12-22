@@ -648,6 +648,8 @@ void GameServer::publish() {
         s.kleos_goal = uint16_t(sim_->config().kleos_goal);
         for (uint8_t i = 0; i < seats_.size(); ++i)  // what the Thebes hold up is there for all to see
             if (sim_->player(i)->faction == Faction::Thebes) s.reserved[1] = uint8_t(sim_->doctrine_of(i));
+        // bit 3: Thebes eat their Grain; bits 4-7: how long they stay fed, in steps of 8 s
+        s.reserved[1] = uint8_t(s.reserved[1] | (sim_->rations_wanted() ? 8 : 0) | (std::min(15, int(std::ceil(sim_->fed_left() / 8.0f))) << 4));
         s.reserved[0] = uint8_t(uint8_t(sim_->arms_policy()) | (sim_->timber_refused() ? 0x80 : 0));
         s.pack(out);
         upsert(sim_->match_entity(), kTypeMatch, buf, kMatchStateSize, {}, 0, Faction::None);

@@ -14,7 +14,7 @@ signal pocket_arena_received(a: Dictionary)
 signal pocket_state_received(s: Dictionary)
 signal maze_received(m: Dictionary)
 
-const BRIDGE_VERSION := 4  # game/src/bridge/bridge_json.h kBridgeVersion
+const BRIDGE_VERSION := 5  # game/src/bridge/bridge_json.h kBridgeVersion
 const BRIDGE_PORT := 7101  # we send here (override: --bridge-port=N)
 const LISTEN_PORT := 7102  # the bridge sends here (override: --listen-port=N)
 

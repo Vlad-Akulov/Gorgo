@@ -25,6 +25,50 @@ bool Sim::timber_refused() const {
     return false;
 }
 
+bool Sim::rations_wanted() const {
+    for (const Player& p : players_)
+        if (p.faction == Faction::Thebes && p.wants_rations) return true;
+    return false;
+}
+
+float Sim::fed_left() const {
+    float s = 0;
+    for (const Player& p : players_)
+        if (p.faction == Faction::Thebes) s = std::max(s, p.fed_left);
+    return s;
+}
+
+// A loaded Theban Trader takes Athenian Grain to the nearest tooth field, if the city wants it eaten and has room for it.
+bool Sim::bring_rations(Unit& u) {
+    const AthensConfig& a = config_.athens;
+    Player& owner = players_[u.owner];
+    if (!u.grain || !owner.wants_rations || owner.fed_left > a.ration_cap_s - a.ration_s_per_grain) return false;
+    Building* home = nullptr;
+    for (auto& [id, b] : buildings_)
+        if (b.kind == BuildingKind::ToothField && b.owner == u.owner && b.hp > 0 && b.build_left <= 0 && (!home || distance(u.pos, b.pos) < distance(u.pos, home->pos))) home = &b;
+    if (!home) return false;
+    if (distance(u.pos, home->pos) > a.reach) {
+        u.order = Unit::Order::Move, u.goal = home->pos, u.path.clear(), u.repath_in = 0;
+        return true;
+    }
+    owner.fed_left = std::min(a.ration_cap_s, owner.fed_left + float(u.cargo) * a.ration_s_per_grain);
+    u.cargo = 0, u.grain = false;
+    emit({Event::Type::RationsIn, home->id, u.owner, home->pos, {}, int(owner.fed_left)});
+    return true;
+}
+
+void Sim::tick_rations(float dt) {
+    for (Player& p : players_) {
+        if (p.fed_left <= 0) continue;
+        p.fed_left = std::max(0.0f, p.fed_left - dt);
+        p.ration_acc += dt;
+        if (p.ration_acc < 1.0f) continue;
+        p.ration_acc -= 1.0f;
+        for (auto& [id, u] : units_)
+            if (u.owner == p.index && u.hp > 0) u.hp = std::max(u.hp, std::min(u.hp + config_.athens.ration_heal, stats_of(u.kind).hp + unit_hp_bonus(u.owner, u.kind)));
+    }
+}
+
 int Sim::athens_timber(uint8_t player) const {
     int n = 0;
     for (const auto& [id, b] : buildings_)
@@ -315,6 +359,7 @@ bool Sim::theban_trader_farm(Unit& u) {
     players_[farm->owner].bronze += double(n) * a.farm_price;
     farm->stock -= n;
     u.cargo = n;
+    u.grain = true;
     athens_sale(n, 0);
     emit({Event::Type::GrainSold, farm->id, farm->owner, farm->pos, {}, n * a.farm_price});
     return true;

@@ -74,6 +74,7 @@ const THEBES := {
 		["Left click / drag", "Select units, or drag a box"],
 		["Right click", "Move (or attack what is there)"],
 		["Y", "Sell or keep your timber: Athens buy wood at your Sawmills, and arm you faster with it"],
+		["J", "Athenian Grain your Traders buy: sell it at the port, or feed it to the army (fed Thebans heal)"],
 		["A, then click", "Attack-move"],
 		["S", "Stop"],
 		["Delete twice", "Remove the selected units (no refund)"],

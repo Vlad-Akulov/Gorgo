@@ -259,3 +259,25 @@ TEST(an_athenian_trader_fetches_theban_timber_and_the_workshop_makes_two_arms) {
     CHECK(r.sim.player(r.th)->wood < wood + double(a.timber_load));  // some left the Sawmill
     CHECK(r.sim.buildings().at(workshop).stock >= 3);                // more Arms than the 2 the Grain alone gives
 }
+
+TEST(thebes_can_eat_athenian_grain_and_a_fed_army_heals) {
+    Rig r;
+    Command eat;
+    eat.type = Command::Type::Trade;
+    eat.building = kRationsAct + 1;
+    CHECK(r.sim.command(r.th, eat) == CommandResult::Ok);
+    uint32_t field = 0;
+    for (const auto& [id, b] : r.sim.buildings())
+        if (b.owner == r.th && b.kind == BuildingKind::ToothField) field = id;
+    const Vec2 home = r.sim.buildings().at(field).pos;
+    const uint32_t hurt = r.sim.spawn_unit(r.th, UnitKind::Runner, home);
+    r.sim.damage_unit_for_tests(hurt, 20, 255);
+    const int before = r.sim.units().at(hurt).hp;
+    r.sim.give_silver_for_tests(r.th, 500);
+    const uint32_t trader = r.sim.spawn_unit(r.th, UnitKind::Trader, home);
+    r.sim.set_grain_for_tests(trader, 3);
+    run(r.sim, 3);
+    CHECK(r.sim.units().at(trader).cargo == 0);
+    CHECK(r.sim.fed_left() > 20.0f);
+    CHECK(r.sim.units().at(hurt).hp > before);
+}
