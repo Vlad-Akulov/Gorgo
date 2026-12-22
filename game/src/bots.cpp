@@ -392,6 +392,8 @@ void Bot::thebes_build(Sim& sim, uint8_t player) {
     else if (count[int(BuildingKind::Sawmill)] == 0 && workers >= 2 && has(ec.sawmill_bronze, 0)) want = BuildingKind::Sawmill, any = true;
     else if (count[int(BuildingKind::Barracks)] == 0 && may_barracks && has(ec.barracks_bronze, ec.barracks_wood)) want = BuildingKind::Barracks, any = true;
     else if (count[int(BuildingKind::Pit)] == 0 && may_pit && has(ec.pit_bronze, ec.pit_wood) && (!ec.scarce || count[int(BuildingKind::Barracks)] > 0)) want = BuildingKind::Pit, any = true;
+    // (The first Tannery is worth Kleos, so it goes up once the town stands, pelts or no pelts.)
+    else if (ec.scarce && count[int(BuildingKind::Tannery)] == 0 && count[int(BuildingKind::Barracks)] > 0 && sim.population(player) >= 14 && has(tc.tannery_bronze, tc.tannery_wood)) want = BuildingKind::Tannery, any = true;
     else if (count[int(BuildingKind::Sawmill)] == 1 && workers >= 6 && has(ec.scarce ? 10 : 200, 0)) want = BuildingKind::Sawmill, any = true;
     // Scarce: hold the fighters back until the wood and the spear house stand.
     saving_ = ec.scarce && workers >= 2 && (count[int(BuildingKind::Sawmill)] == 0 || (count[int(BuildingKind::Barracks)] == 0 && workers >= 3));
@@ -528,6 +530,32 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
                 for (uint32_t id : squad) far |= distance(sim.units().at(id).pos, bc.pos) > 6.0f;
                 if (far) sim.command(player, c);
             }
+        }
+    }
+
+    // Hold: a runner stands at each mine of ours that nobody works, since only a held mine counts toward Kleos.
+    if (sim.season() > sim.config().trade.buildup_seasons) {
+        for (const auto& [id, n] : sim.nodes()) {
+            uint32_t& guard = mine_guards_[id];
+            const auto it = sim.units().find(guard);
+            if (guard && (it == sim.units().end() || it->second.hp <= 0 || n.owner != Faction::Thebes)) dispatched_.erase(guard), guard = 0;
+            if (n.owner != Faction::Thebes) continue;
+            if (!guard) {
+                bool held = false;
+                for (const auto& [uid, u] : sim.units()) held |= u.owner == player && u.hp > 0 && distance(u.pos, n.pos) <= 8.0f;
+                if (held) continue;
+                for (const auto& [uid, u] : sim.units())
+                    if (u.owner == player && u.kind == UnitKind::Runner && u.hp > 0 && !dispatched_.count(uid)) {
+                        guard = uid, dispatched_.insert(uid);
+                        break;
+                    }
+            }
+            if (!guard || distance(sim.units().at(guard).pos, n.pos) <= 5.0f) continue;
+            Command c;
+            c.type = Command::Type::Move;
+            c.target = n.pos;
+            c.units = {guard};
+            sim.command(player, c);
         }
     }
 

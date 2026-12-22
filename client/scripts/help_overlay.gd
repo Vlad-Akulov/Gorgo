@@ -67,7 +67,7 @@ const ATHENS := {
 
 const THEBES := {
 	"title": "THEBES: the Sown Men",
-	"goal": "You command the army of Thebes against one Spartan hero. Win by earning Kleos first: you get a lot for killing the hero (less each time) and for destroying the Spartan's Standards. Hold silver mines, cut wood at a Sawmill, spend both on tooth fields and on sowing units, and keep units at your mines so the Spartan cannot strip them. You do not forge Arms: Athens does. Buy them and spend them on doctrines that counter whatever is hurting you.",
+	"goal": "You command the army of Thebes against one Spartan hero. Win by earning Kleos first: you get a lot for killing the hero (less each time) and for destroying the Spartan's Standards. Growing scores too: a finished building is 1 to 5 (the first three of each kind), a unit half a point up to 3 for a Brute, a mine you keep a unit at 1 every 100 s after the build-up, a lit watch-fire 1 every 20 s. Replacing what you lost pays nothing. Hold silver mines, cut wood at a Sawmill, spend both on tooth fields and on sowing units, and keep units at your mines so the Spartan cannot strip them. You do not forge Arms: Athens does. Buy them and spend them on doctrines that counter whatever is hurting you.",
 	"controls": [
 		["Left click / drag", "Select units, or drag a box"],
 		["Right click", "Move (or attack what is there)"],

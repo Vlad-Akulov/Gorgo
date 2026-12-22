@@ -52,7 +52,7 @@ inline constexpr size_t kHeroStateSize = 32;
 inline constexpr size_t kBuildingStateSize = 16;
 inline constexpr size_t kNodeStateSize = 12;
 inline constexpr size_t kPlayerStateSize = 21;
-inline constexpr size_t kMatchStateSize = 16;
+inline constexpr size_t kMatchStateSize = 18;
 inline constexpr size_t kMonsterStateSize = 16;
 inline constexpr size_t kAttackFxSize = 16;
 
@@ -151,7 +151,7 @@ struct MatchState {
     uint16_t kleos_goal = 0;
     uint16_t athens_kleos = 0;     // the other two who can win: everyone sees their scores too
     uint16_t merchant_kleos = 0;
-    uint8_t reserved[2] = {};
+    uint8_t reserved[4] = {};  // Arms policy, doctrine in force, Theban growth Kleos (halves), Theban mines held
     void pack(std::span<uint8_t> out) const;
     static std::optional<MatchState> unpack(std::span<const uint8_t> in);
 };

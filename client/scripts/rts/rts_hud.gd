@@ -48,6 +48,7 @@ var hint_label: Label
 var sow_hint: Label     # says what the panel is for, and why a button is greyed out
 var shop_row: Control   # the shop buttons, shown only while a unit stands at the shop
 var goal_label: Label   # the objective, shown for the first minute
+var scoring_label: Label  # Thebes: what earns Kleos besides hunting, and how much it has
 var _age := 0.0
 var alarm_label: Label
 var _alarm_time := 0.0
@@ -120,6 +121,12 @@ func _ready() -> void:
 	goal_label.add_theme_constant_override("outline_size", 6)
 	goal_label.visible = false  # until the first world says which seat and phase this is
 	add_child(goal_label)
+
+	scoring_label = _label("", 13, Color(0.95, 0.92, 1.0))
+	scoring_label.add_theme_stylebox_override("normal", UiKit.panel_style(0.8))
+	scoring_label.position = Vector2(10, 50)
+	scoring_label.visible = false
+	add_child(scoring_label)
 
 	# Minimap, bottom left
 	var mm_frame := PanelContainer.new()
@@ -403,6 +410,7 @@ func _refresh() -> void:
 	if not field.is_empty() and field.get("building", false):
 		field_label.text = "%s being raised" % view.building_name(int(field.get("bk", 2)))
 	goal_label.visible = view.gods_panel == null and not is_instance_valid(view.intro_banner) and view.selected_builder() == null and _age < 12.0 and int(m.get("phase", 1)) != 2
+	_update_scoring(m, me)
 	var queued: int = int(field.get("queued", 0)) if not field.is_empty() else 0
 	var season_n := int((view._world.get("shop", {}) as Dictionary).get("season", 3)) if view._world.get("shop", null) is Dictionary else 3
 	for s in (SOW_ATHENS if view.athens else SOW):
@@ -537,6 +545,26 @@ func _locked(kind: int, me: Dictionary, season: int) -> bool:
 func _locked_why(kind: int) -> String:
 	return "arrives when the build-up ends (season 3)." if kind >= 5 else "buy its drill at the Corinthian Exchange (G sends a unit there)."
 
+
+## Thebes' standing Kleos (game/include/gorgo/game/trade.h, ThebanGoalsConfig).
+func _update_scoring(m: Dictionary, me: Dictionary) -> void:
+	scoring_label.visible = not goal_label.visible and view.gods_panel == null and not view.athens and not me.is_empty() and int(m.get("phase", 1)) != 2
+	if not scoring_label.visible:
+		return
+	var fires := 0
+	for o in view._world.get("objectives", []):
+		fires += int(int(o[1]) == 6 and int(o[5]) == 1)
+	var shop = view._world.get("shop", null)
+	var building_up: bool = shop is Dictionary and int(shop.get("season", 3)) <= 2
+	var growth := int(m.get("growth", 0))
+	scoring_label.text = "\n".join([
+		"Standing Kleos",
+		"Mines held: %d  (1 each per 100 s%s)" % [int(m.get("mines", 0)), ", after the build-up" if building_up else ""],
+		"Watch-fires lit: %d  (1 each per 20 s)" % fires,
+		"Built and raised: %s%s" % [str(growth / 2), ".5" if growth % 2 == 1 else ""],
+		"Buildings 1 to 5, units 0.5 to 3 (Esc)",
+		"Replacements pay nothing",
+	])
 
 ## Athens' side of the same line: not a threat to answer but a customer to supply.
 func _update_market(me: Dictionary) -> void:

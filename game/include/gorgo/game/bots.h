@@ -78,6 +78,7 @@ private:
     };
     std::vector<Wave> waves_;
     std::set<uint32_t> star_squad_;  // Theban units sent to a fallen star
+    std::map<uint32_t, uint32_t> mine_guards_;  // mine id -> the runner keeping it (Thebes' standing goals)
     std::set<uint32_t> claimers_;    // runners sent to claim mines
     std::map<uint32_t, std::set<uint32_t>> beacon_squads_;  // beacon id -> units sent to hold it
     std::set<uint32_t> dispatched_;  // Theban units already sent out

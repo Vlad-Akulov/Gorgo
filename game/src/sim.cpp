@@ -453,6 +453,7 @@ void Sim::tick() {
     tick_trade(dt);
     tick_objectives(dt);
     tick_world_events(dt);
+    tick_theban_goals(dt);
     tick_gods(dt);
     tick_merchants(dt);
     tick_athens(dt);
