@@ -25,6 +25,16 @@ const POWERS := [
 	{"id": 12, "name": "Send a Daimon", "cost": 40, "aim": true, "what": "A divine unit that heals the wounded around it (either side), restores its aura at shrines; the Spartan can kill it"},
 ]
 
+## The server only says "invalid"; these say what the three shaping powers need (terraform.cpp).
+const REFUSALS := {
+	19: "No crag there: it needs open ground, clear of buildings, and must not cut anyone off",
+	20: "No river there: aim near water, clear of buildings, and cut nobody off",
+	21: "No pass there: aim at a thin ridge with open ground on both sides",
+}
+
+var _last_cast := 0
+var _last_cast_at := -10000
+
 const DEAL_BUTTONS := [
 	{"id": 101, "name": "Athena's Aegis", "to": "Spartan", "what": "Offer the Spartan 8 s of invulnerability and a full heal. Vow: 8 Kleos in 2 minutes, or he is slowed."},
 	{"id": 102, "name": "Hermes' Purse", "to": "Spartan", "what": "Offer the Spartan 80 Drachma. Vow: 8 Kleos in 2 minutes, or he is slowed."},
@@ -245,6 +255,8 @@ func _pick(id: int) -> void:
 		return
 	if bool(info.aim):
 		armed = 0 if armed == id else id
+		if armed != 0:
+			view.hud.toast("%s: click the map (Esc cancels)" % info.name)
 		return
 	armed = 0
 	_cast(id, Vector2.ZERO)
@@ -253,7 +265,15 @@ func _cast(id: int, at: Vector2) -> void:
 	if view.net == null:
 		return
 	view.net.send_command({"t": "cmd", "type": "power", "id": id, "x": at.x, "y": at.y})
+	_last_cast = id
+	_last_cast_at = Time.get_ticks_msec()
 	view.hud.toast("%s!" % _power(id).get("name", ""))
+
+## Why the ground would not change, when the cast just refused was one that reshapes it ("" otherwise).
+func refusal() -> String:
+	if Time.get_ticks_msec() - _last_cast_at > 1500:
+		return ""
+	return REFUSALS.get(_last_cast, "")
 
 ## Called by the view while it draws a Daimon row: remembers where it stands and whom it heals.
 func daimon_seen(id: int, pos: Vector2, hp: int, aura: int, mask: int) -> void:

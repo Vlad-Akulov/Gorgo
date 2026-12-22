@@ -537,7 +537,9 @@ func _on_command_result(r) -> void:
 		"shop_closed": hud.toast("The Exchange is shut")
 		"on_cooldown": hud.toast("That power is still resting")
 		"not_allowed", "invalid":
-			if _build_pending:
+			if gods_panel != null and gods_panel.refusal() != "":
+				hud.toast(gods_panel.refusal())
+			elif _build_pending:
 				hud.toast("Cannot build a %s there (too far, blocked, or too many)" % building_name(build_kind).to_lower())
 			else:
 				hud.toast("That cannot be done right now")

@@ -218,6 +218,10 @@ func _process(dt: float) -> void:
 			wall.position = Vector3(at.x, _y(at.x, at.y) + high * 0.5, at.y)
 		var near := Vector2(view.x, view.z).distance_to(at)
 		if _first_person:
+			if o.has("curtain"):  # from inside it must not wash out the way out: thin the wall right down
+				((o["curtain"] as MeshInstance3D).material_override as StandardMaterial3D).albedo_color.a = 0.08 if near < r else 0.24
+			if o.has("beam"):  # standing right under the aim point the beam would fill the whole screen
+				(o["beam"] as Node3D).visible = near > 1.5
 			dark = maxf(dark, done * 0.35 * clampf(1.5 - near / 60.0, 0.0, 1.0))
 			if r > 0.0 and near <= r + 2.0 and int(o["power"]) in [4, 11, 15, 16, 19, 20]:
 				warn = "%s ABOVE YOU: GET OUT OF THE CIRCLE" % POWERS[int(o["power"])][0]
