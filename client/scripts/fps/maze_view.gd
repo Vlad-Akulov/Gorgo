@@ -35,9 +35,9 @@ func _ready() -> void:
 	_prompt.add_theme_constant_override("outline_size", 8)
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	layer.add_child(_prompt)
-	_prompt.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_prompt.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH  # (the text arrives later: grow from the middle, not rightwards)
-	_prompt.position.y -= 190  # above the ability lines, which reach the middle of a 1280 window
+	_prompt.position.y -= 110  # above the crosshair: the Spartan's own prompts have the space under it
 	_prompt.visible = false
 
 

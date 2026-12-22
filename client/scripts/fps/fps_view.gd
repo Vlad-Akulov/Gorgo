@@ -44,6 +44,12 @@ var _yaw := 0.0
 var _pitch := 0.0
 var _have_view := false
 var _eye := Vector3.ZERO
+var _combat: CombatFx
+var _vm_other: Node3D  # the bought weapon in hand, when it is not a spear
+var _held := 0
+var _vm_swing := 0.0
+var _my_shots := {}
+var _shots_seen: Array = []  # [from, to, msec] of other people's instant shots
 var _recoil := 0.0
 var _vm_shield: Node3D        # left hand and aspis (spartan_fp_shield), if it loaded
 var _vm_spear: Node3D         # right hand and spear (spartan_fp_spear) or the primitive javelin
@@ -196,11 +202,27 @@ func _build_world() -> void:
 
 ## Procedural first-person animation: walk bob, turn sway, throw (spear), bash lunge and block sway
 ## (shield), jump drop. The glbs have no animation tracks, so it is all transforms on the two nodes.
+## Shows in the right hand what the Spartan has in it.
+func _hold_weapon() -> void:
+	var wcur := int(Net.world.get("me", {}).get("weapon", 0))
+	var code := int(Net.weapon_offers[wcur - 1]) if wcur > 0 and Net.weapon_offers.size() >= wcur else 0
+	if code == _held:
+		return
+	_held = code
+	if _vm_other != null:
+		_vm_other.queue_free()
+	_vm_other = WeaponView.make(code)
+	if _vm_other != null:
+		_viewmodel.add_child(_vm_other)
+	_vm_spear.visible = _vm_other == null
+
+
 func _animate_viewmodel(dt: float) -> void:
 	if _vm_dead:
 		_viewmodel.visible = false
 		return
 	_viewmodel.visible = true
+	_hold_weapon()
 	var hero: Array = Net.local_hero()
 	var spd := 0.0
 	var air := false
@@ -280,6 +302,11 @@ func _animate_viewmodel(dt: float) -> void:
 		sh_rot.x -= 0.08
 	_vm_spear.position = sp
 	_vm_spear.rotation = sp_rot
+	_vm_swing = move_toward(_vm_swing, 0.0, dt * 3.6)
+	if _vm_other != null:
+		var cut := sin((1.0 - _vm_swing) * PI) if _vm_swing > 0.0 else 0.0  # down and across, then back
+		_vm_other.position = WeaponView.GRIP + (sp - _vm_spear_rest) + Vector3(-0.2 * cut, -0.04 * cut, -0.14 * cut)
+		_vm_other.rotation = sp_rot + Vector3(-1.1 * cut, 0.0, 0.7 * cut)
 	if _vm_shield != null:
 		_vm_shield.position = sh
 		_vm_shield.rotation = sh_rot
@@ -364,6 +391,9 @@ func _build_hud() -> void:
 		c.position = (r as Rect2).position
 		c.size = (r as Rect2).size
 		cross.add_child(c)
+	_combat = CombatFx.new()
+	_combat.camera = _camera
+	root.add_child(_combat)
 	_hit_marker = Control.new()
 	_hit_marker.visible = false
 	cross.add_child(_hit_marker)
@@ -865,8 +895,15 @@ func _on_event(ev: Dictionary) -> void:
 	var etype := str(ev.get("type", ""))
 	if etype == "proj_launch":
 		_proj_launch(ev)
+		var lh: Array = Net.local_hero()
+		if lh.size() > 2 and Vector2(float(lh[1]), float(lh[2])).distance_to(Vector2(pos.x, pos.z)) < 2.0:
+			_my_shots[int(ev.get("a", 0))] = true
 		return
 	if etype == "proj_land":
+		if _my_shots.erase(int(ev.get("a", 0))) and int(ev.get("b", 0)) == 3:
+			Sfx.play("clank")
+			if _combat != null:
+				_combat.blocked()
 		_proj_land(ev)
 		return
 	if etype == "swing":
@@ -875,25 +912,81 @@ func _on_event(ev: Dictionary) -> void:
 	var mine := int(ev.get("b", -1)) == Net.me_player
 	match t:
 		EV_FIRE:
-			var d := Vector2(float(ev.get("dx", 1)), float(ev.get("dy", 0)))
-			var dist := float(ev.get("value", 0)) / 100.0
-			var from := pos + Vector3(0, 1.4, 0)
-			if mine:
-				from = _camera.global_position + _camera.global_basis * Vector3(0.3, -0.25, -0.8)
-				_recoil = 1.0
-				_vm_throw = 1.0
-			# (no tracer: the projectile itself is drawn flying, see proj_launch)
-			var _unused := [d, dist, from]
+			_shot(ev, pos)
 		EV_HIT:
 			_flash(pos, 0.35, Color(1.0, 0.6, 0.2), 0.15)
 			if mine:
 				_hitmarker = 0.18
+			var lh: Array = Net.local_hero()
+			if lh.size() > 2 and int(ev.get("a", -1)) == int(lh[0]):
+				_hurt_by(Vector2(float(lh[1]), float(lh[2])))
 		EV_KILL:
 			_burst(pos)
+			if mine and _combat != null:
+				_combat.kill()
 		EV_PLANTED:
 			_ring(pos)
 		EV_STANDARD_LOST:
 			_burst(pos)
+
+
+## An instant shot: a sling stone, a tower's bolt, or a javelin in the Labyrinth. Draw it crossing the distance.
+func _shot(ev: Dictionary, pos: Vector3) -> void:
+	var d := Vector2(float(ev.get("dx", 1)), float(ev.get("dy", 0))).normalized()
+	var dist := float(ev.get("value", 0)) / 100.0
+	var lh: Array = Net.local_hero()
+	var own := lh.size() > 2 and int(ev.get("a", -1)) == int(lh[0])
+	var from := Vector3(pos.x, _gy(pos.x, pos.z) + 1.6, pos.z)
+	var to := from + Vector3(d.x, 0, d.y) * dist
+	if own:
+		_recoil = 1.0
+		_vm_throw = 1.0
+		from = _camera.global_position + _camera.global_basis * Vector3(0.3, -0.25, -0.8)
+	else:
+		_shots_seen.append([Vector2(pos.x, pos.z), Vector2(to.x, to.z), Time.get_ticks_msec()])
+		if _shots_seen.size() > 12:
+			_shots_seen.pop_front()
+	var length := from.distance_to(to)
+	if length < 0.5:
+		return
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.14, 0.14, 0.9)
+	var f := _fx_node(mesh, Color(0.95, 0.85, 0.55) if own else Color(1.0, 0.5, 0.2), length / 45.0)
+	var n := f["node"] as MeshInstance3D
+	n.position = from
+	n.look_at_from_position(from, to, Vector3.UP)
+	f["vel"] = (to - from).normalized() * 45.0
+	f["flat"] = true
+
+
+## Something hurt the Spartan: find who, point at them, and have them visibly strike.
+func _hurt_by(me: Vector2) -> void:
+	var best = null
+	var best_d := 7.0  # a blow comes from close by
+	for id in _entities:
+		var e: Dictionary = _entities[id]
+		var tag := str(e["tag"])
+		if not (tag.begins_with("unit") or tag.begins_with("beast") or tag == "giant" or tag == "daimon") or not (e["node"] as Node3D).visible:
+			continue
+		var at: Vector3 = e["target"]
+		var dd := me.distance_to(Vector2(at.x, at.z))
+		if dd < best_d:
+			best_d = dd
+			best = e
+	var from = null
+	for i in range(_shots_seen.size() - 1, -1, -1):  # a shot that just landed on him names its own source
+		var sh: Array = _shots_seen[i]
+		if Time.get_ticks_msec() - int(sh[2]) < 250 and me.distance_to(sh[1]) < 3.0:
+			from = sh[0]
+			break
+	if from == null and best != null:
+		from = Vector2(best["target"].x, best["target"].z)
+		if best.get("anim") != null:
+			(best["anim"] as UnitAnim).trigger_attack()
+	if from == null and _minotaur != null and me.distance_to(Vector2(_minotaur.position.x, _minotaur.position.z)) < 9.0:
+		from = Vector2(_minotaur.position.x, _minotaur.position.z)
+	if from != null and _combat != null:
+		_combat.hurt_from(from)
 
 
 ## The bridge names event types ("fire", "hit", ...); the fake world uses the numbers.
@@ -956,7 +1049,10 @@ func _swing(ev: Dictionary) -> void:
 	var code := int(ev.get("b", 0))
 	var lh: Array = Net.local_hero()
 	if lh.size() > 0 and int(lh[0]) == int(ev.get("a", -1)):
-		_vm_bash = 1.0       # our own swing: reuse the arm's bash lunge
+		if _vm_other != null:
+			_vm_swing = 1.0
+		else:
+			_vm_throw = 0.7  # the spear: a thrust
 		_fov_kick = 6.0
 		_recoil = 0.6
 	var col := Color(1.0, 0.9, 0.7, 0.8)
@@ -1076,7 +1172,8 @@ func _process(dt: float) -> void:
 		if f["grow"] > 0.0:
 			n.scale += Vector3.ONE * f["grow"] * dt
 		if f["vel"] != Vector3.ZERO:
-			f["vel"].y -= 18.0 * dt
+			if not f.get("flat", false):
+				f["vel"].y -= 18.0 * dt
 			n.position += f["vel"] * dt
 	for i in range(_fx.size() - 1, -1, -1):
 		if _fx[i]["ttl"] <= 0.0:
