@@ -23,8 +23,6 @@ var _body: Label
 var _tracker: Label
 var _tracker_box: PanelContainer
 var _shown_id := -1
-var _y_was := false
-var _n_was := false
 
 
 func _ready() -> void:
@@ -93,17 +91,19 @@ func _process(_dt: float) -> void:
 		_panel.visible = true
 		_title.text = "THE GODS OFFER YOU A DEAL: %s" % info.name
 		_body.text = "%s\nThe vow: earn %d Kleos within %d minutes. Keep it and you earn 2 bonus Kleos (and the Gods are pleased). Break it and you suffer: %s\nIgnore it or refuse and nothing happens.  (%d s to decide)" % [info.get, VOW_KLEOS, int(VOW_S / 60.0), _wrath_text(), int(ceil(left_pct * OFFER_S))]
-		var y := Input.is_key_pressed(KEY_Y)
-		var n := Input.is_key_pressed(KEY_N)
-		if y and not _y_was:
-			_reply(true)
-		elif n and not _n_was:
-			_reply(false)
-		_y_was = y
-		_n_was = n
 	else:  # the vow is running
 		_tracker_box.visible = true
 		_tracker.text = "Your vow to the Gods (%s)\nEarn Kleos: %d / %d, %d s left" % [info.name, int(row[6]), VOW_KLEOS, int(ceil(left_pct * VOW_S))]
+
+
+## While an offer stands, Y and N answer it and go no further (N is also the Barracks).
+func _input(event: InputEvent) -> void:
+	var k := event as InputEventKey
+	if k == null or not _panel.visible or not (k.keycode in [KEY_Y, KEY_N]):
+		return
+	if k.pressed and not k.echo:
+		_reply(k.keycode == KEY_Y)
+	get_viewport().set_input_as_handled()
 
 
 func _reply(accept: bool) -> void:

@@ -18,6 +18,7 @@ const SPARTA := {
 		["F1 F2 F3", "At the shop: buy this match's three weapons (they change every game)"],
 		["Right click / Shift", "Shield bash"],
 		["E", "Plant a Standard (max 2, 20 m apart)"],
+		["F", "Go in or out of the Labyrinth at a gate"],
 		["Q / R", "War cry (roots nearby Thebans) / javelin volley"],
 		["1-9 / L / T", "At the shop: buy upgrades / loot the till (from season 4) / sell goods"],
 		["F4 / F5", "At the shop: sell beast pelts to Athens / to Thebes (their Tannery arms their spearmen with them)"],
@@ -225,7 +226,7 @@ func _ready() -> void:
 	grid.add_theme_constant_override("h_separation", 24)
 	grid.add_theme_constant_override("v_separation", 2)
 	col.add_child(grid)
-	for row in data.controls:
+	for row in data.controls + [["F8 / F9 / F10", "Sound off and on / quieter / louder"]]:
 		grid.add_child(_label(row[0], 14, Color(1, 0.9, 0.55)))
 		var what := _label(row[1], 14, Color(0.88, 0.88, 0.92))
 		what.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
