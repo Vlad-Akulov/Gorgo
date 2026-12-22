@@ -145,8 +145,8 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
                          unsigned(w.godfx->owner), unsigned(w.godfx->progress));
     if (w.match) {
         const MatchState& m = *w.match;
-        put(s, ",\"match\":{\"sparta\":%u,\"thebes\":%u,\"left\":%u,\"phase\":%u,\"winner\":%u,\"goal\":%u}", m.sparta_kleos, m.thebes_kleos, m.seconds_left, m.phase,
-            m.winner, m.kleos_goal);
+        put(s, ",\"match\":{\"sparta\":%u,\"thebes\":%u,\"left\":%u,\"phase\":%u,\"winner\":%u,\"goal\":%u,\"athens\":%u,\"merchants\":%u}", m.sparta_kleos, m.thebes_kleos, m.seconds_left, m.phase,
+            m.winner, m.kleos_goal, m.athens_kleos, m.merchant_kleos);
     }
     s += ",\"units\":[";
     bool first = true;

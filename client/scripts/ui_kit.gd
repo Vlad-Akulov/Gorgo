@@ -168,3 +168,14 @@ static func install(root: Window) -> void:
 static func set_seat(root: Window, faction: int) -> void:
 	seat = faction if PALETTES.has(faction) else 0
 	root.theme = make_theme()
+
+
+## The race, the same words in every seat. Athens and the Merchants can win too, so their scores show once they have
+## any (and always for whoever sits there).
+static func score_line(m: Dictionary, faction: int, goal: int) -> String:
+	var parts := []
+	for side in [["Sparta", "sparta", Net.FACTION_SPARTA], ["Thebes", "thebes", Net.FACTION_THEBES], ["Athens", "athens", Net.FACTION_ATHENS], ["Merchants", "merchants", Net.FACTION_MERCHANTS]]:
+		var score := int(m.get(side[1], 0))
+		if score > 0 or faction == side[2] or side[1] == "sparta" or side[1] == "thebes":
+			parts.append("%s %d%s" % [side[0], score, " (you)" if faction == side[2] else ""])
+	return "  |  ".join(parts) + ("   to %d" % goal if goal > 0 else "")

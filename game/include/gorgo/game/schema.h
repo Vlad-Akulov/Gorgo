@@ -149,7 +149,9 @@ struct MatchState {
     uint8_t phase = 0;   // 0 waiting, 1 running, 2 over
     uint8_t winner = 0;  // a Faction value, 0 if none
     uint16_t kleos_goal = 0;
-    uint8_t reserved[6] = {};
+    uint16_t athens_kleos = 0;     // the other two who can win: everyone sees their scores too
+    uint16_t merchant_kleos = 0;
+    uint8_t reserved[2] = {};
     void pack(std::span<uint8_t> out) const;
     static std::optional<MatchState> unpack(std::span<const uint8_t> in);
 };

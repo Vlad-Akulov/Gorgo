@@ -587,6 +587,8 @@ void GameServer::publish() {
         MatchState s;
         s.sparta_kleos = uint16_t(std::clamp(sim_->kleos(Faction::Sparta), 0, 65535));
         s.thebes_kleos = uint16_t(std::clamp(sim_->kleos(Faction::Thebes), 0, 65535));
+        s.athens_kleos = uint16_t(std::clamp(sim_->kleos(Faction::Athens), 0, 65535));
+        s.merchant_kleos = uint16_t(std::clamp(sim_->kleos(Faction::Merchants), 0, 65535));
         s.seconds_left = uint16_t(std::clamp(int(std::ceil(sim_->seconds_left())), 0, 65535));
         s.phase = sim_->phase();
         s.winner = uint8_t(sim_->winner());
