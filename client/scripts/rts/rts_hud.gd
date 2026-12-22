@@ -96,6 +96,7 @@ func _ready() -> void:
 	goal_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	goal_label.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.08))
 	goal_label.add_theme_constant_override("outline_size", 6)
+	goal_label.visible = false  # until the first world says which seat and phase this is
 	add_child(goal_label)
 
 	# Minimap, bottom left
@@ -251,7 +252,7 @@ func _process(dt: float) -> void:
 	var income = me.get("income", null)
 	if view.gods_panel != null and int(view.net.me_faction) == Net.FACTION_SPECTATOR:
 		bronze_label.text = "Spectating"
-	elif view.gods_panel != null and int(me.get("faction", 0)) == Net.FACTION_MERCHANTS:
+	elif view.gods_panel != null and int(view.net.me_faction) == Net.FACTION_MERCHANTS:  # (the seat, not the world: that has not arrived yet)
 		bronze_label.text = "Silver  %d" % int(me.get("silver", 0))
 	elif view.gods_panel != null:
 		bronze_label.text = "Devotion  %d  (+%.2f/s from followers)" % [int(me.get("devotion", 0)), view.gods_panel.followers_now() * view.gods_panel.FOLLOWER_RATE]

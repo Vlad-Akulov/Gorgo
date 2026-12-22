@@ -477,15 +477,20 @@ func _on_welcome(w) -> void:
 
 func _on_command_result(r) -> void:
 	var res := str(r.get("result", "ok")) if r is Dictionary else "ok"
+	var seat := int(net.me_faction)
 	match res:
-		"cannot_afford": hud.toast("Not enough resources")
+		"cannot_afford": hud.toast("Not enough Devotion" if seat == Net.FACTION_GODS else ("Not enough Silver" if seat == Net.FACTION_MERCHANTS else "Not enough resources"))
 		"queue_full": hud.toast("Queue is full")
 		"population_cap": hud.toast("Population cap reached")
+		"locked": hud.toast("Not unlocked yet")
+		"out_of_reach": hud.toast("Send a unit to the Exchange first (G)")
+		"shop_closed": hud.toast("The Exchange is shut")
+		"on_cooldown": hud.toast("That power is still resting")
 		"not_allowed", "invalid":
 			if _build_pending:
-				hud.toast("Cannot build a field there (too far, blocked, or too many fields)")
+				hud.toast("Cannot build a %s there (too far, blocked, or too many)" % BUILD_NAMES[build_kind])
 			else:
-				hud.toast("The server refused that order")
+				hud.toast("That cannot be done right now")
 		"match_not_running": hud.toast("The match has not started")
 	_build_pending = false
 
@@ -493,7 +498,8 @@ func _on_status(s) -> void:
 	if not (s is Dictionary):
 		return
 	if s.get("denied", null) != null:
-		hud.toast("Seat taken: someone else is playing Thebes")
+		var seat_name: String = {Net.FACTION_GODS: "the Gods", Net.FACTION_MERCHANTS: "the Merchants", Net.FACTION_ATHENS: "Athens"}.get(int(net.me_faction), "Thebes")
+		hud.toast("Seat taken: someone else is playing %s" % seat_name)
 	elif not bool(s.get("connected", false)):
 		hud.toast("Connecting to the server...")
 
