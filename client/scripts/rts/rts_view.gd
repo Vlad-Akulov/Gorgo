@@ -55,6 +55,7 @@ var focus := Vector3(128, 0, 128)
 var zoom := 70.0
 const PITCH := deg_to_rad(-58.0)
 
+var _work_sites: Array = []  # mines, sawmills and farms that stand: idle Workers beside them swing their tools
 var ents := {}          # id -> {node, kind, group, owner, target, heading, hp, own, px, pz}
 var selected := {}      # unit id -> true
 var selected_field := 0
@@ -521,7 +522,7 @@ func _on_command_result(r) -> void:
 		"on_cooldown": hud.toast("That power is still resting")
 		"not_allowed", "invalid":
 			if _build_pending:
-				hud.toast("Cannot build a %s there (too far, blocked, or too many)" % BUILD_NAMES[build_kind])
+				hud.toast("Cannot build a %s there (too far, blocked, or too many)" % building_name(build_kind).to_lower())
 			else:
 				hud.toast("That cannot be done right now")
 		"match_not_running": hud.toast("The match has not started")
@@ -625,6 +626,10 @@ func _on_world(w) -> void:
 	for id in ents.keys():
 		if not seen.has(id):
 			_remove(id)
+	_work_sites.clear()
+	for site in ents.values():
+		if site.group == "node" or (int(site.kind) in [4, 7] and site.group == "sawmill" and not site.get("building", false)):
+			_work_sites.append(site.node.position)
 	_update_fog()
 	_update_tags()
 	if not _focused_once:
@@ -1061,7 +1066,7 @@ func _update_build_ghost() -> void:
 
 func confirm_build() -> void:
 	if not build_valid or net == null:
-		hud.toast("Cannot build a %s there" % BUILD_NAMES[build_kind])
+		hud.toast("Cannot build a %s there" % building_name(build_kind).to_lower())
 		return
 	_build_pending = true
 	net.send_command({"t": "cmd", "type": "build", "x": _build_pos.x, "y": _build_pos.y, "kind": build_kind})
@@ -1344,10 +1349,6 @@ func _process(dt: float) -> void:
 	_pan(dt)
 	_apply_camera()
 	var k := 1.0 - exp(-60.0 * dt)  # Net.render_world is already interpolated
-	var work_sites: Array = []  # mines, sawmills and farms that stand: idle Workers beside them swing their tools
-	for site in ents.values():
-		if site.group == "node" or (int(site.kind) in [4, 7] and site.group == "sawmill" and not site.get("building", false)):
-			work_sites.append(site.node.position)
 	for id in ents:
 		var e = ents[id]
 		var n: Node3D = e.node
@@ -1355,7 +1356,7 @@ func _process(dt: float) -> void:
 		if e.group == "unit" or e.group == "hero":
 			n.rotation.y = lerp_angle(n.rotation.y, _yaw_for(e.heading), 1.0 - exp(-12.0 * dt))
 		if e.group == "unit":
-			UnitMotion.drive(e, dt, int(e.order), int(e.hp), int(e.kind) == 4 and UnitMotion.at_work(n, work_sites))
+			UnitMotion.drive(e, dt, int(e.order), int(e.hp), int(e.kind) == 4 and UnitMotion.at_work(n, _work_sites))
 		e.ring.visible = selected.has(id) or (e.group == "field" and selected_field == id)
 		e.bar.visible = e.damaged or selected.has(id) or e.get("building", false) or (e.group == "node" and int(e.get("arc_prog", 0)) > 0)
 	_update_build_ghost()

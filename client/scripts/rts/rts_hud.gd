@@ -31,6 +31,9 @@ const SOW := [
 var view
 var bronze_label: Label
 var safe_button: Button
+var _minimap_frame: PanelContainer
+var _refresh_in := 0.0
+var _shown := ""  # the selection and order mode the panel was last drawn for
 var pop_label: Label
 var score_label: Label
 var clock_label: Label
@@ -101,6 +104,7 @@ func _ready() -> void:
 
 	# Minimap, bottom left
 	var mm_frame := PanelContainer.new()
+	_minimap_frame = mm_frame
 	mm_frame.add_theme_stylebox_override("panel", _panel_bg_style)
 	mm_frame.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	mm_frame.position = Vector2(10, -230)
@@ -248,6 +252,31 @@ func _process(dt: float) -> void:
 		_toast_time -= dt
 		if _toast_time <= 0:
 			toast_label.text = ""
+	_age += dt
+	# The panel reads the whole town several times over (every button asks what you own), so ten times a second is
+	# enough; a new selection or order mode still shows at once.
+	_refresh_in -= dt
+	var now := "%s %d %s %s" % [view.selected.keys(), view.selected_field, view.build_mode, view.attack_armed]
+	if _refresh_in <= 0.0 or now != _shown:
+		_refresh_in = 0.1
+		_shown = now
+		_refresh()
+	_make_room()
+
+
+## With a unit at the Exchange the bottom panel is nearly as wide and tall as a 1280x720 window: the minimap and the
+## messages move up out of its way instead of going under it.
+func _make_room() -> void:
+	var floor_y := get_viewport().get_visible_rect().size.y
+	var top := floor_y
+	if bottom_panel.visible:
+		top = bottom_panel.position.y
+	var covers := bottom_panel.visible and bottom_panel.position.x < _minimap_frame.position.x + _minimap_frame.size.x
+	_minimap_frame.position.y = (top - 6.0 if covers else floor_y - 8.0) - _minimap_frame.size.y
+	toast_label.position.y = minf(floor_y - 275.0, top - 34.0)
+
+
+func _refresh() -> void:
 	var me: Dictionary = view.me()
 	var m: Dictionary = view.match_state()
 	var bronze: int = int(me.get("bronze", 0))
@@ -347,7 +376,6 @@ func _process(dt: float) -> void:
 		field_bar.value = field.progress
 	if not field.is_empty() and field.get("building", false):
 		field_label.text = "%s being raised" % view.building_name(int(field.get("bk", 2)))
-	_age += dt
 	goal_label.visible = view.gods_panel == null and not is_instance_valid(view.intro_banner) and view.selected_builder() == null and _age < 12.0 and int(m.get("phase", 1)) != 2
 	var queued: int = int(field.get("queued", 0)) if not field.is_empty() else 0
 	var season_n := int((view._world.get("shop", {}) as Dictionary).get("season", 3)) if view._world.get("shop", null) is Dictionary else 3
@@ -416,7 +444,7 @@ func _process(dt: float) -> void:
 		hb.disabled = blocked != ""
 		hb.tooltip_text = blocked if blocked != "" else "Click a green spot near your units."
 	if view.build_mode:
-		info_label.text = "Click a green spot for the %s (Esc cancels)" % view.BUILD_NAMES[view.build_kind]
+		info_label.text = "Click a green spot for the %s (Esc cancels)" % view.building_name(view.build_kind).to_lower()
 	info_label.visible = info_label.text != ""
 
 
