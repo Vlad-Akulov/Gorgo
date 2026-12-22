@@ -186,7 +186,10 @@ func _process(dt: float) -> void:
 	var held := "Javelin" if wcur == 0 or offers.size() < wcur else WeaponNames.weapon_name(int(offers[wcur - 1]))
 	_weapon.text = "Weapon: %s%s" % [held, "     [Tab] next weapon" if owned != 0 else "     (buy more at the shop)"]
 	_goods = int(me.get("goods", 0))
-	_money.text = "Drachma %d     Goods %d     Season %d%s" % [int(me.get("drachma", 0)), _goods, season, "  (build-up)" if season <= 2 else ""]
+	var rare := ""  # what only you can bring to the cities: named up here as well as at the shop
+	if int(me.get("pelts", 0)) > 0: rare += "     Pelts %d" % int(me.get("pelts", 0))
+	if int(me.get("adamant", 0)) > 0: rare += "     Adamantium %d" % int(me.get("adamant", 0))
+	_money.text = "Drachma %d     Goods %d%s     Season %d%s" % [int(me.get("drachma", 0)), _goods, rare, season, "  (build-up)" if season <= 2 else ""]
 	var cur = w.get("curses", null)
 	if cur is Dictionary:  # the Gods' curses on the match: the slow is on you, the others on Thebes and the shop
 		var bits := []

@@ -8,7 +8,7 @@ signal closed
 
 const SPARTA := {
 	"title": "SPARTA: the Hero",
-	"goal": "You are one Spartan against the army of Thebes. Win by earning Kleos (glory) first: reach the Kleos goal shown at the top, or lead when the clock runs out. You earn Kleos by STRIPPING Theban bronze mines (stand alone near one for 4 seconds: +3), by holding planted Standards (+1 every 5 seconds each), and by killing Thebans (Brutes are worth most) and their tooth fields. Thebes earns Kleos by killing you and by destroying your Standards, so do not wander into the crowd.",
+	"goal": "You are one Spartan against the army of Thebes. Win by earning Kleos (glory) first: reach the Kleos goal shown at the top, or lead when the clock runs out. You earn Kleos by STRIPPING Theban silver mines (stand alone near one for 4 seconds: +3), by holding planted Standards (+1 every 5 seconds each), and by killing Thebans (Brutes are worth most) and their tooth fields. Thebes earns Kleos by killing you and by destroying your Standards, so do not wander into the crowd.",
 	"controls": [
 		["W A S D", "Move"],
 		["Mouse", "Look"],
@@ -62,7 +62,7 @@ const ATHENS := {
 
 const THEBES := {
 	"title": "THEBES: the Sown Men",
-	"goal": "You command the army of Thebes against one Spartan hero. Win by earning Kleos first: you get a lot for killing the hero (less each time) and for destroying the Spartan's Standards. Hold bronze mines for silver, cut wood at a Sawmill, spend both on tooth fields and on sowing units, and keep units at your mines so the Spartan cannot strip them. You do not forge Arms: Athens does. Buy them and spend them on doctrines that counter whatever is hurting you.",
+	"goal": "You command the army of Thebes against one Spartan hero. Win by earning Kleos first: you get a lot for killing the hero (less each time) and for destroying the Spartan's Standards. Hold silver mines, cut wood at a Sawmill, spend both on tooth fields and on sowing units, and keep units at your mines so the Spartan cannot strip them. You do not forge Arms: Athens does. Buy them and spend them on doctrines that counter whatever is hurting you.",
 	"controls": [
 		["Left click / drag", "Select units, or drag a box"],
 		["Right click", "Move (or attack what is there)"],
