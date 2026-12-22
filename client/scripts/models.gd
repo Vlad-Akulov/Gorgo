@@ -80,10 +80,36 @@ static func _template(entity: String) -> Node3D:
 				DetailTex.apply(node, entity)
 				if entity == "bronze_mine":
 					_silver_ore(node)
+				elif entity == "athenian_house":
+					_house_openings(node)
+				elif entity == "wolf_pack_wolf":
+					node.scale *= 1.5  # beside the other beasts it was a lap dog, and hard to pick out from above
 	if node == null:
 		missing.append(entity)
 	_templates[entity] = node
 	return node
+
+
+## The house model is a bare box under a roof: give it the door and shuttered windows every other building has.
+static func _house_openings(node: Node3D) -> void:
+	var wood := _flat(Color(0.45, 0.27, 0.15))
+	var trim := _flat(Color(0.72, 0.38, 0.22))  # the roof's terracotta
+	var add := func(size: Vector3, pos: Vector3, mat: StandardMaterial3D, side: int) -> void:
+		var mesh := BoxMesh.new()
+		mesh.size = size
+		mesh.material = mat  # on the mesh, not the node: the scenery draws these as MultiMeshes
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		var turn := Basis(Vector3.UP, side * PI * 0.5)
+		mi.transform = Transform3D(turn, turn * pos)
+		node.add_child(mi)
+	for side in 4:  # 0 = the front (-z); the walls are 4 x 4 m and 2.4 m high
+		if side == 0:
+			add.call(Vector3(0.9, 1.6, 0.1), Vector3(0, 0.8, -2.0), wood, side)
+			add.call(Vector3(1.2, 0.16, 0.14), Vector3(0, 1.68, -2.0), trim, side)
+		for x: float in ([-1.3, 1.3] if side % 2 == 0 else [0.0]):
+			add.call(Vector3(0.6, 0.65, 0.1), Vector3(x, 1.4, -2.0), wood, side)
+			add.call(Vector3(0.8, 0.12, 0.16), Vector3(x, 1.02, -2.0), trim, side)
 
 
 ## The mines yield silver (the model's file still says bronze): turn its orange ore pale, leave the grey rock alone.
@@ -218,12 +244,12 @@ static func building_model(kind: int, owner: int) -> Array:
 	match kind:
 		1: return ["lambda_standard", 1.0]
 		3: return ["watch_tower", 1.0]
-		4: return ["sawmill", 1.0]
+		4: return ["sawmill", 1.35]  # as big as the workshops beside it, not a shed a Brute looks over
 		5: return ["theban_bone_forge", 0.7]
 		6: return ["theban_serpent_pit_barracks", 0.5]
 		7: return ["wheat_field_patch", 1.0]
 		8: return ["athenian_workshop_forge", 0.65]
-		9: return ["tannery", 1.0]
+		9: return ["tannery", 1.35]
 	return ["agora_market", 0.75] if owner == ATHENS_PLAYER else ["tooth_field", 1.0]
 
 ## Things assembled from other assets, for entities that have no model of their own.

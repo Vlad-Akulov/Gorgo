@@ -1207,7 +1207,7 @@ func _raid_warning(e: Dictionary, pos: Vector3) -> void:
 		return
 	raid_ms = Time.get_ticks_msec()
 	raid_at = Vector2(pos.x, pos.z)
-	hud.toast("Your %s under attack  (Space to look)" % ("units are" if e.group == "unit" else "buildings are"))
+	hud.alarm("Your %s under attack  (Space to look)" % ("units are" if e.group == "unit" else "buildings are"))
 	Sfx.play("alarm")
 
 func _yaw_for(h: float) -> float:
