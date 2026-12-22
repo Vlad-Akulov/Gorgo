@@ -428,7 +428,7 @@ func _refresh() -> void:
 			why = "You have no tooth field. Press B to build one."
 		elif not view.is_tiered() and field.get("building", false):
 			why = "This tooth field is still being raised."
-		elif capped and not (view.unit_price(s.kind).size() > 2 and pop < pop_cap + 6):  # (adamantium troops get 6 places of their own)
+		elif not view.has_room(s.kind):
 			why = "Population cap reached (%d/%d)." % [pop, pop_cap]
 		elif not view.is_tiered() and queued >= 4:
 			why = "This tooth field's queue is full (4)."
@@ -453,7 +453,7 @@ func _refresh() -> void:
 	elif capped:
 		sow_hint.text = "Population cap (%d/%d)." % [pop, pop_cap]
 		if view.is_scarce():  # a full city piles up silver: say what it is still good for
-			var places := pop_cap + 6 - pop  # adamantium troops have places of their own
+			var places: int = pop_cap + view.ELITE_ROOM - pop  # adamantium troops have places of their own
 			var more := []
 			if places > 0:
 				more.append("%s still fit (%d, needs adamantium)." % ["Champions" if view.athens else "Brutes", places])

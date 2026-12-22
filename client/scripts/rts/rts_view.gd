@@ -922,6 +922,13 @@ func is_scarce() -> bool:
 func coin() -> String:
 	return "Silver" if is_scarce() else "Bronze"
 
+const ELITE_ROOM := 6  # places past the cap kept for adamantium troops (scarce_elite_room in game/include/gorgo/game/sim.h)
+
+## Is there a place in the city for one more of this kind?
+func has_room(kind: int) -> bool:
+	var cap: int = int(me().get("pop_cap", 0))
+	return cap <= 0 or int(me().get("pop", 0)) < cap + (ELITE_ROOM if unit_price(kind).size() > 2 else 0)
+
 ## [silver, wood] to raise one of this kind.
 func unit_price(kind: int) -> Array:
 	if not is_scarce():
@@ -1865,8 +1872,7 @@ func sow(kind: int) -> void:
 	if int(f.queued) >= 4:
 		hud.toast("Queue is full")
 		return
-	var cap: int = int(me().get("pop_cap", 0))
-	if cap > 0 and int(me().get("pop", 0)) >= cap:
+	if not has_room(kind):
 		hud.toast("Population cap reached")
 		return
 	net.send_command({"t": "cmd", "type": "sow", "building": f.id, "kind": kind})
