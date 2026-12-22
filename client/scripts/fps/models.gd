@@ -28,6 +28,8 @@ static func _load_manifest() -> void:
 ## A new node for `entity` (e.g. "theban_runner"), ground-centred, facing -Z.
 static func make(entity: String, fallback: Callable) -> Node3D:
 	var n := Models.instance(entity)
+	if n == null:
+		n = Models.built(entity)  # the few things put together in code
 	return n if n != null else fallback.call()
 
 

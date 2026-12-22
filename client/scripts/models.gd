@@ -183,7 +183,8 @@ static func tint(node: Node, color: Color, amount := 0.35) -> void:
 const ATHENS_PLAYER := 4  # its player index: the order of add_player in GameServer::reset_match
 const ATHENS_COLOR := Color(0.3, 0.55, 0.95)
 
-const THEBAN_UNITS := {1: "theban_runner", 2: "theban_shieldwall", 3: "theban_brute", 4: "theban_sower", 5: "theban_bone_slinger", 6: "theban_war_drum_carrier", 7: "theban_sower", 8: "theban_brute", 9: "theban_shieldwall"}
+const THEBAN_UNITS := {1: "theban_runner", 2: "theban_shieldwall", 3: "theban_brute", 4: "theban_sower", 5: "theban_bone_slinger", 6: "theban_war_drum_carrier", 7: "theban_trader", 8: "bronze_automaton_guard",  # (7 is code-built, 8 the Exchange's hired guard)
+	 9: "theban_shieldwall"}
 const ATHENIAN_UNITS := {3: "athenian_strategos_hero", 4: "athenian_farmer_with_scythe", 5: "athenian_archer", 7: "athenian_porter", 9: "athenian_hoplite"}
 
 static func unit_entity(kind: int, owner: int) -> String:
@@ -207,6 +208,16 @@ static func building_model(kind: int, owner: int) -> Array:
 ## Buildings that no asset exists for: a sawmill (stacked logs and a saw) and a tannery (a shed and stretched hides).
 static func built(entity: String) -> Node3D:
 	var root := Node3D.new()
+	if entity == "theban_trader":  # a Sower between the shafts of a hand cart, so it cannot be taken for a Worker
+		var puller := instance("theban_sower")
+		var cart := instance("wooden_cart")
+		if puller:
+			root.add_child(puller)
+		if cart:
+			cart.scale = Vector3.ONE * 0.55
+			cart.position = Vector3(0, 0, 1.1)  # units face -z: the cart trails behind
+			root.add_child(cart)
+		return root
 	if entity == "sawmill":
 		for i in 5:
 			var log := instance("tree_log")
