@@ -333,6 +333,10 @@ void Sim::tick_athenian_trader(Unit& u) {
     }
     if (!farm) return;
     if (best > a.reach) return go(farm->pos);
+    bool forge_wants = false;  // the Workshop is next door; the port is a long walk, worth only a proper load
+    for (const auto& [id, b] : buildings_)
+        forge_wants |= b.kind == BuildingKind::Workshop && b.owner == u.owner && b.hp > 0 && b.build_left <= 0 && b.input < a.workshop_grain_cap && b.stock < a.arms_cap;
+    if (!forge_wants && farm->stock < a.port_load) return;
     const int n = std::min(farm->stock, t.trader_cargo_cap);
     farm->stock -= n;
     u.cargo = n;

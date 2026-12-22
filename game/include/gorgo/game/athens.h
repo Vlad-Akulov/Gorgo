@@ -22,7 +22,8 @@ struct AthensConfig {
     int arms_cap = 10;
     int hoplite_bronze = 70;           // plus one Arm
     float reach = 7.0f;                // a Trader this close can load, unload and sell
-    float farm_search_m = 420.0f;      // how far a Theban Trader walks for Athenian Grain
+    float farm_search_m = 800.0f;      // how far a Trader walks for Grain or timber: anywhere on the map
+    int port_load = 4;                 // Grain an Athenian Trader waits for before making the long walk to the port
     // Theban timber: an Athenian Trader fetches it from a Sawmill; a Workshop that has it gets two Arms from a batch.
     int timber_price = 12;             // what Athens pay Thebes per wood
     int timber_load = 3;               // wood one Trader carries, and one Arm's batch uses one

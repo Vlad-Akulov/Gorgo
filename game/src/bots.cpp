@@ -688,7 +688,7 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
     // A new wave forms once enough units stand at home.
     std::vector<uint32_t> fresh;
     for (const auto& [id, u] : sim.units())
-        if (u.owner == player && u.kind != UnitKind::Worker && !dispatched_.count(id)) fresh.push_back(id);
+        if (u.owner == player && u.kind != UnitKind::Worker && u.kind != UnitKind::Trader && !dispatched_.count(id)) fresh.push_back(id);  // Traders stay at their trade
     if (int(fresh.size()) < style_.wave_size) return;
 
     Wave w;
