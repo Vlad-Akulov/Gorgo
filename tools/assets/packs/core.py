@@ -50,11 +50,22 @@ def theban_brute(m, A, B):
 @asset("lambda_standard", "sparta", "Building: plants on a region, holds it for Sparta",
        (0.62, 0.10, 0.10), (0.72, 0.52, 0.22), 1.2, True)
 def lambda_standard(m, A, B):
-    m.cyl(B, (0, 0, 0), 1.2, 0.4, 8, r_top=1.0)
-    m.cyl(B, (0, 0.4, 0), 0.08, 4.2, 6)
-    m.box(A, (0.0, 3.0, 0), (1.6, 1.4, 0.05))  # banner
-    m.box(B, (0, 3.5, 0.05), (0.15, 0.7, 0.03), rot=(0, 0, 0.35))  # lambda stroke
-    m.box(B, (0, 3.5, 0.05), (0.15, 0.7, 0.03), rot=(0, 0, -0.35))
+    """A war banner on a stone footing, the lambda on both faces, a shield and two spears left beside it."""
+    m.cyl(B, (0, 0, 0), 1.2, 0.35, 8, r_top=1.0)
+    m.cyl(B, (0, 0.35, 0), 0.75, 0.3, 8, r_top=0.55)
+    m.cyl(B, (0, 0.6, 0), 0.09, 4.1, 6)  # pole
+    m.box(B, (0, 4.3, 0), (1.9, 0.11, 0.11))  # crossbar
+    m.cyl(B, (0, 4.7, 0), 0.18, 0.4, 6, r_top=0.0)  # spear tip
+    m.box(A, (0, 2.5, 0), (1.6, 1.8, 0.07))  # banner
+    for x in (-0.55, 0.55):
+        m.box(A, (x, 2.05, 0), (0.5, 0.45, 0.07))  # its two tails
+    for z in (0.06, -0.06):
+        m.box(B, (-0.48, 2.85, z), (0.18, 1.2, 0.04), rot=(0, 0, -0.42))  # the lambda
+        m.box(B, (0.48, 2.85, z), (0.18, 1.2, 0.04), rot=(0, 0, 0.42))
+    m.cyl(A, (0, 0.95, 0.85), 0.65, 0.14, 12, rot=(math.pi / 2 - 0.3, 0, 0))  # shield leaning on the footing
+    m.cyl(B, (0, 1.0, 1.0), 0.2, 0.12, 8, rot=(math.pi / 2 - 0.3, 0, 0))
+    for side in (-1, 1):  # spears planted crosswise behind
+        m.box(B, (0.9 * side, 0.1, -0.5), (0.08, 3.0, 0.08), rot=(0, 0, 0.3 * side))
 
 
 @asset("tooth_field", "thebes", "Building: sown teeth that raise Theban units",
