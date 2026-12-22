@@ -22,6 +22,9 @@ const POWERS := {
 	11: ["THUNDERBOLT", Color(0.3, 0.55, 1.0)],
 	15: ["A GIANT DESCENDS", Color(1.0, 0.3, 0.2)],
 	16: ["A GIANT DESCENDS", Color(1.0, 0.3, 0.2)],
+	19: ["THE EARTH HEAVES", Color(0.8, 0.65, 0.45)],
+	20: ["WATERS ARE COMING", Color(0.25, 0.65, 0.95)],
+	21: ["THE MOUNTAIN SPLITS", Color(0.95, 0.75, 0.4)],
 }
 
 var _ground: Callable  # (x, y) -> terrain height
@@ -216,7 +219,7 @@ func _process(dt: float) -> void:
 		var near := Vector2(view.x, view.z).distance_to(at)
 		if _first_person:
 			dark = maxf(dark, done * 0.35 * clampf(1.5 - near / 60.0, 0.0, 1.0))
-			if r > 0.0 and near <= r + 2.0 and int(o["power"]) in [4, 11, 15, 16]:
+			if r > 0.0 and near <= r + 2.0 and int(o["power"]) in [4, 11, 15, 16, 19, 20]:
 				warn = "%s ABOVE YOU: GET OUT OF THE CIRCLE" % POWERS[int(o["power"])][0]
 				warn_col = Color(1.0, 0.85, 0.35) if pulse_on(t) else Color(1.0, 0.35, 0.25)
 			elif warn == "" and r == 0.0:
@@ -445,6 +448,7 @@ func _on_event(ev: Dictionary) -> void:
 		11: _thunder(at, radius)
 		4: _quake(at, radius)
 		15, 16: _stomp(at, radius)
+		19, 21: _quake(at, maxf(radius, 6.0))
 		_:
 			if radius <= 0.0 and power in [1, 2, 3, 6, 9]:
 				radius = 6.0

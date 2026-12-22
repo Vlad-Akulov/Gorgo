@@ -479,6 +479,15 @@ void GameServer::publish() {
         s.pack(out);
         upsert(o.id, kTypeObjective, buf, kNodeStateSize, o.pos, 0, Faction::None);
     }
+    for (const Sim::TileEdit& e : sim_->tile_edits()) {  // reshaped ground: kind 14, see schema.h
+        const Vec2 at = sim_->map().tile_center(e.tx, e.ty);
+        NodeState s;
+        s.x_cm = to_cm(at.x), s.y_cm = to_cm(at.y);
+        s.owner = kObjTile;
+        s.reserved[0] = uint8_t(e.code);
+        s.pack(out);
+        upsert(e.id, kTypeObjective, buf, kNodeStateSize, at, 0, Faction::None);
+    }
     for (const WorldEvent& we : sim_->world_events()) {  // kind 12: where and for how long, see schema.h
         NodeState s;
         s.x_cm = to_cm(we.pos.x), s.y_cm = to_cm(we.pos.y);

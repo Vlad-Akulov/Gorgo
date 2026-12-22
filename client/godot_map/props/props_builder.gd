@@ -8,8 +8,15 @@ var skip: Array = []  # entities something else draws
 
 
 func build(m: MapData, assets_dir: String, scatter: MapScatter = null, water_roads: WaterRoads = null) -> Node3D:
-	var lib := PropLibrary.new(assets_dir)
-	var placements := PropPlacer.place(m, scatter, water_roads)
+	return build_from(PropPlacer.place(m, scatter, water_roads), assets_dir)
+
+
+var _lib: PropLibrary  # kept, so laying the props out again does not read every model again
+
+func build_from(placements: Array, assets_dir: String) -> Node3D:
+	if _lib == null:
+		_lib = PropLibrary.new(assets_dir)
+	var lib := _lib
 	var by_entity := {}
 	for p in placements:
 		if p["entity"] in skip:

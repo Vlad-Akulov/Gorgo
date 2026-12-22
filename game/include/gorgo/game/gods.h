@@ -105,7 +105,7 @@ struct GodConfig {
     float whisper_distance_m = 12.0f;
 };
 
-enum class Power : uint8_t { LameFoot = 1, BadHarvest = 2, MarketFever = 3, Earthquake = 4, Summon = 5, Stillness = 6, RouseBeasts = 7, WakeMinotaur = 8, Plague = 9, SealShrines = 10, Smite = 11, Daimon = 12, GiantCrush = 15, GiantHunt = 16, Guide = 17, Mislead = 18 };
+enum class Power : uint8_t { LameFoot = 1, BadHarvest = 2, MarketFever = 3, Earthquake = 4, Summon = 5, Stillness = 6, RouseBeasts = 7, WakeMinotaur = 8, Plague = 9, SealShrines = 10, Smite = 11, Daimon = 12, GiantCrush = 15, GiantHunt = 16, Guide = 17, Mislead = 18, RaiseCrag = 19, River = 20, Pass = 21 };
 inline constexpr int kPowerCount = 12;
 
 // Deals ride the Power command: the Gods offer with `building` = a DealId, any other seat answers with kDealAccept or

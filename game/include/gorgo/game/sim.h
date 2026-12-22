@@ -590,6 +590,13 @@ public:
         float left = 0, total = 0, radius = 0;  // radius 0: nowhere in particular, the sky alone
     };
     const std::vector<Omen>& omens() const { return omens_; }
+    // Tiles the Gods have reshaped this match (game/src/terraform.cpp).
+    struct TileEdit {
+        int tx = 0, ty = 0;
+        char code = 0;    // the terrain it is now
+        uint32_t id = 0;  // replication id
+    };
+    const std::vector<TileEdit>& tile_edits() const { return edits_; }
     const std::vector<Giant>& giants() const { return giants_; }
     const std::vector<Whisper>& whispers() const { return whispers_; }
     // Where the Labyrinth's unopened goals are (the server tells the sim each tick; world frame): what Guide points at.
@@ -708,6 +715,9 @@ private:
     float deal_cd_ = 0;
     float lame_left_ = 0, harvest_left_ = 0, market_left_ = 0, stillness_left_ = 0, rouse_left_ = 0;
     std::vector<Omen> omens_;
+    std::vector<TileEdit> edits_;
+    std::vector<TileEdit> plan_terraform(Power power, Vec2 aim) const;
+    void terraform(Power power, Vec2 aim);
     void tick_omens(float dt);
     void strike(const Omen& o);
     Omen make_omen(Power power, uint8_t caster, Vec2 aim);

@@ -138,6 +138,7 @@ static func _mountain_tiles(m: MapData, out: Array) -> void:
 				var scale: float = s * (0.8 + 0.6 * _u(m.seed_value, tx, ty, k * 4 + 204))
 				scale = minf(scale, (_clearance(m, p, tx, ty) + ROCK_OVERHANG) / float(ROCK_REACH[model]))
 				_add(m, out, model, p, _u(m.seed_value, tx, ty, k * 4 + 203) * TAU, scale)
+				out[-1]["pos"].y = maxf(out[-1]["pos"].y, 13.5)  # on the mountain, not buried inside it
 
 
 static func _open(m: MapData, tx: int, ty: int) -> bool:

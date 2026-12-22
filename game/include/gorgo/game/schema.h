@@ -37,6 +37,7 @@ inline constexpr uint8_t kTypeGodFx = 12;     // the Gods' lingering effects, No
 inline constexpr uint8_t kTypeObjective = 11; // bounty beast / relic / riddle stone, NodeState layout: owner = ObjectiveKind, progress and reserved by kind (see game_server.cpp publish)
 inline constexpr uint8_t kObjBeast = 1, kObjRelic = 2, kObjStone = 3, kObjPost = 4;  // post: progress = stock percent, reserved[0] = stock
 inline constexpr uint8_t kObjOmen = 13;  // a god power on its way: progress = warning left percent, reserved[0] = Power id, reserved[1] = radius in metres (0 = the sky alone)
+inline constexpr uint8_t kObjTile = 14;  // a tile the Gods reshaped: x, y = its middle, reserved[0] = its terrain legend character now
 inline constexpr uint8_t kObjWorldEvent = 12;  // a world event: progress = time left percent, reserved[0] = WorldEventKind, reserved[1] = seconds left (cap 255), x, y = where
 inline constexpr uint8_t kObjGiant = 10, kObjWhisper = 11;  // the Gods' Giant (reserved[0] = hunting) and a Labyrinth cue heard at x, y
 inline constexpr uint8_t kObjDeal = 9;  // a Gods deal: x = the target player index (metres), y = deal id, progress = time left percent, reserved[0] = 0 offered / 1 kept-so-far (vow running), reserved[1] = Kleos earned toward the vow

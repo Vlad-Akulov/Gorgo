@@ -20,6 +20,7 @@ const GOD_ACTS := {
 	6: "The gods still the tooth fields", 7: "The gods rouse the beasts", 8: "The gods wake the Minotaur",
 	9: "A plague: every unit is hurt", 10: "The gods seal the shrines", 11: "The gods take aim: a bolt is falling",
 	15: "A Giant descends on Thebes", 16: "A Giant hunts the Spartan",
+	19: "The earth heaves: a crag is rising", 20: "The gods loose a river", 21: "The gods cleave the mountain",
 	17: "A whisper sounds in the Labyrinth", 18: "A whisper sounds in the Labyrinth",
 }
 const MAX_HP := {"unit1": 40, "unit2": 200, "unit3": 400, "unit4": 40, "unit5": 30, "unit6": 80, "unit7": 60, "unit8": 600, "unit9": 320, "farm": 500, "field": 500, "sawmill": 500, "standard": 400, "tower": 600, "hero": 100}
@@ -246,6 +247,10 @@ func _load_map(name: String) -> void:
 		map_view.vegetation_scale = 0.55  # seen from above, full-size canopies would hide the units
 		add_child(map_view)
 		map_view.load_map(path)
+		map_view.reshaped.connect(func() -> void:  # the Gods changed the ground: the minimap too
+			map_data["terrain"] = Array(map_view.terrain)
+			terrain_tex = _terrain_texture()
+			hud.minimap.terrain_tex = terrain_tex)
 	else:
 		_fallback_ground()
 	_build_fog()

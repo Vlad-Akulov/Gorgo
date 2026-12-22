@@ -368,3 +368,53 @@ TEST(gods_daimon_orders_choose_whom_it_heals_and_where_it_stands_and_a_hit_makes
     CHECK(r.sim.divines().count(id) == 1);
     CHECK(distance(r.sim.divines().at(id).pos, p0) > 4.0f);
 }
+
+TEST(gods_reshape_the_ground_after_a_warning_and_never_cut_the_map_in_two) {
+    std::string err;
+    auto loaded = GameMap::load_file(std::string(GORGO_MAPS_DIR) + "/proto0.json", &err);
+    CHECK(loaded.has_value());
+    auto map = std::make_shared<const GameMap>(std::move(*loaded));
+    SimConfig c;
+    Sim sim(map, c);
+    sim.add_player(Faction::Sparta, "s", false);
+    sim.add_player(Faction::Thebes, "t", false);
+    const uint8_t gd = sim.add_player(Faction::Gods, "g", false);
+    sim.begin_match();
+    const auto cast = [&](Power p, Vec2 at) {
+        const_cast<Player*>(sim.player(gd))->devotion = 400;
+        Command cmd;
+        cmd.type = Command::Type::Power;
+        cmd.building = uint32_t(p);
+        cmd.target = at;
+        return sim.command(gd, cmd);
+    };
+    // Raise a crag on the first open tile that will take one.
+    Vec2 spot{};
+    for (int ty = 20; ty < 44 && spot.x == 0; ++ty)
+        for (int tx = 8; tx < 56; ++tx)
+            if (sim.map().walkable_tile(tx, ty) && cast(Power::RaiseCrag, sim.map().tile_center(tx, ty)) == CommandResult::Ok) {
+                spot = sim.map().tile_center(tx, ty);
+                break;
+            }
+    CHECK(spot.x > 0);
+    CHECK(sim.map().walkable(spot));  // only marked so far
+    run(sim, c.gods.warn_s + 0.1);
+    CHECK(!sim.map().walkable(spot));
+    CHECK_EQ(sim.tile_edits().size(), size_t(1));
+    CHECK(map->walkable(spot));  // the shared map is untouched: a new match starts clean
+    // A pass: cut it through a mountain tile that allows one.
+    int cut = 0;
+    for (int ty = 1; ty < 63 && !cut; ++ty)
+        for (int tx = 1; tx < 63 && !cut; ++tx) {
+            const Vec2 at = sim.map().tile_center(tx, ty);
+            if (sim.map().walkable(at) || cast(Power::Pass, at) != CommandResult::Ok) continue;
+            run(sim, std::max<double>(c.gods.warn_s, power_info(uint32_t(Power::Pass))->cooldown_s) + 0.1);
+            CHECK(sim.map().walkable(at));
+            cut = 1;
+        }
+    CHECK(cut);
+    // Nothing may be raised on a start.
+    run(sim, 30);
+    CHECK(cast(Power::RaiseCrag, sim.map().start("thebes")) == CommandResult::Invalid);
+    CHECK(sim.map().path_length(sim.map().start("sparta"), sim.map().start("thebes")) > 0);
+}

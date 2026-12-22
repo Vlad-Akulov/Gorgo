@@ -247,6 +247,22 @@ Vec2 GameMap::move_and_slide(Vec2 from, Vec2 delta, float radius) const {
     return p;
 }
 
+char GameMap::terrain_code(std::string_view name) const {
+    for (size_t c = 1; c < legend_.size(); ++c)
+        if (in_legend_[c] && legend_[c].name == name) return char(c);
+    return 0;
+}
+
+void GameMap::set_terrain(int tx, int ty, char code) {
+    if (!in_bounds_tile(tx, ty) || !in_legend_[static_cast<unsigned char>(code)]) return;
+    const size_t i = size_t(ty) * size_t(width_) + size_t(tx);
+    terrain_[i] = code;
+    if (!solids_.empty()) {
+        solid_count_ -= solids_[i].size();
+        solids_[i].clear();
+    }
+}
+
 void GameMap::add_solid(Solid s) {
     const int tx = tile_of(s.pos.x), ty = tile_of(s.pos.y);
     if (!in_bounds_tile(tx, ty) || !(s.radius > 0) || s.radius > tile_size_ * 0.75f) return;

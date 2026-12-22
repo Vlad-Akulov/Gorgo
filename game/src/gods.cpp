@@ -24,6 +24,9 @@ const PowerInfo kPowers[] = {
     {Power::GiantHunt, 220, 240.0f, false, "Giant: hunt", "a giant descends and tracks down the Spartan"},
     {Power::Guide, 25, 10.0f, false, "Whisper: guide", "a cue in the Labyrinth that points at the nearest goal"},
     {Power::Mislead, 25, 10.0f, false, "Whisper: mislead", "the same cue, pointing at the Minotaur"},
+    {Power::RaiseCrag, 60, 20.0f, true, "Raise a crag", "a mountain bursts from the ground"},
+    {Power::River, 100, 45.0f, true, "Loose a river", "water runs from the nearest shore to the point"},
+    {Power::Pass, 80, 45.0f, true, "Cleave a pass", "a way opens through the mountain at the point"},
 };
 }  // namespace
 
@@ -198,6 +201,8 @@ CommandResult Sim::god_command(uint8_t player_index, const Command& c) {
         for (const auto& [id, b] : beasts_) summons_coming += b.summoned && b.hp > 0;
         if (summons_coming >= g.summon_max) return CommandResult::Invalid;
     }
+    if ((info->id == Power::RaiseCrag || info->id == Power::River || info->id == Power::Pass) && plan_terraform(info->id, c.target).empty())
+        return CommandResult::Invalid;  // nothing would change there, or it would bury or cut off something
     if (info->id == Power::Guide || info->id == Power::Mislead) {
         const CommandResult r = cast_whisper(info->id == Power::Guide);
         if (r != CommandResult::Ok) return r;  // nothing spent when nobody is inside the Labyrinth
@@ -259,6 +264,9 @@ Sim::Omen Sim::make_omen(Power power, uint8_t caster, Vec2 aim) {
         case Power::Summon: o.radius = 4.0f; break;
         case Power::GiantCrush: o.radius = g.giant_radius; break;
         case Power::GiantHunt: o.pos = o.aim = middle, o.radius = g.giant_radius; break;
+        case Power::RaiseCrag:
+        case Power::River:
+        case Power::Pass: o.radius = map_->tile_size() * 0.7f; break;
         case Power::LameFoot:
             o.pos = middle;
             for (const auto& [id, h] : heroes_)
@@ -318,6 +326,9 @@ void Sim::strike(const Omen& o) {
             effect = 1;
             break;
         }
+        case Power::RaiseCrag:
+        case Power::River:
+        case Power::Pass: terraform(o.power, o.aim); break;
         case Power::LameFoot: lame_left_ = g.lame_s; break;
         case Power::BadHarvest: harvest_left_ = g.harvest_s; break;
         case Power::MarketFever: market_left_ = g.market_s; break;
