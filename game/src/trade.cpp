@@ -82,7 +82,7 @@ int Sim::standing_pct(uint8_t player) const {
 }
 int Sim::item_price(uint8_t player, const ItemInfo& item, int level) const {
     const int fever = market_left_ > 0 ? 100 + config_.gods.market_price_pct : 100;  // Market fever
-    return std::max(1, int(int64_t(item.cost[level]) * (100 - standing_pct(player)) * fever * markup_pct(false, item.buyer) / 1000000));
+    return std::max(1, int(int64_t(config_.economy.scarce && item.buyer == Faction::Thebes ? std::max(1, item.cost[level] / 12) : item.cost[level]) * (100 - standing_pct(player)) * fever * markup_pct(false, item.buyer) / 1000000));
 }
 
 bool Sim::shop_open() const { return shop_.exists() && shop_.closed <= 0; }

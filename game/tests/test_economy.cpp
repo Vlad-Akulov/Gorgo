@@ -103,8 +103,8 @@ TEST(beacons_theban_fighters_light_them_and_a_lone_hero_puts_them_out) {
     sim.begin_match();
     CHECK(sim.beacons().size() == 1);
     const Vec2 at = sim.beacons()[0].pos;
-    for (int i = 0; i < 4; ++i) sim.spawn_unit_for_tests(th, UnitKind::Shieldwall, at + Vec2{float(i), 0});
-    sim.spawn_unit_for_tests(th, UnitKind::Worker, at);  // workers do not count
+    for (int i = 0; i < 4; ++i) sim.spawn_unit(th, UnitKind::Shieldwall, at + Vec2{float(i), 0});
+    sim.spawn_unit(th, UnitKind::Worker, at);  // workers do not count
     sim.teleport_hero(sim.player(sp)->hero, {5, 5});
     for (int i = 0; i < 60 * 12; ++i) sim.tick();
     CHECK(sim.beacons()[0].lit);

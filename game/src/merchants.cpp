@@ -117,14 +117,14 @@ CommandResult Sim::merchant_command(uint8_t player_index, const Command& c) {
             if (alive >= m.max_caravans || !shop_.exists()) return CommandResult::QueueFull;
             if (p.bronze < m.caravan_cost) return CommandResult::CannotAfford;
             p.bronze -= m.caravan_cost;
-            spawn_unit_for_tests(player_index, UnitKind::Trader, shop_.pos + Vec2{3.0f, 0});
+            spawn_unit(player_index, UnitKind::Trader, shop_.pos + Vec2{3.0f, 0});
             return CommandResult::Ok;
         }
         case MerchantAction::Guard:
             if (merchant_.guards >= m.max_guards || !shop_.exists()) return CommandResult::Invalid;
             if (p.bronze < m.guard_cost) return CommandResult::CannotAfford;
             p.bronze -= m.guard_cost;
-            spawn_unit_for_tests(player_index, UnitKind::Guard, shop_.pos + Vec2{-3.0f, 0});  // a real unit: the Merchants steer it like Thebes steer theirs
+            spawn_unit(player_index, UnitKind::Guard, shop_.pos + Vec2{-3.0f, 0});  // a real unit: the Merchants steer it like Thebes steer theirs
             ++merchant_.guards;
             return CommandResult::Ok;
     }

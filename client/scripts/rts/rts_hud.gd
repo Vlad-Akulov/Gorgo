@@ -85,7 +85,7 @@ func _ready() -> void:
 	toast_label.add_theme_constant_override("outline_size", 6)
 	add_child(toast_label)
 
-	goal_label = _label("Sow Workers (4) for Bronze, then hunt the Spartan. Park 4+ fighters at a watch-fire to light it.", 20, Color(1, 0.95, 0.75))
+	goal_label = _label("Sow Workers (4) for silver, then hunt the Spartan. Park 4+ fighters at a watch-fire to light it.", 20, Color(1, 0.95, 0.75))
 	goal_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	goal_label.position = Vector2(-420, 56)
 	goal_label.custom_minimum_size = Vector2(840, 0)
@@ -134,13 +134,13 @@ func _ready() -> void:
 	col.add_child(brow)
 	for s in (SOW_ATHENS if view.athens else SOW):
 		var b := Button.new()
-		b.text = "%s %s\n%d" % [s.key, s.name, s.cost]
+		b.text = "%s %s\n%s" % [s.key, s.name, view.price_text(view.unit_price(s.kind))]
 		b.custom_minimum_size = Vector2(78, 46)
 		b.pressed.connect(func(): view.sow(s.kind))
 		brow.add_child(b)
 		sow_buttons[s.kind] = b
 	build_button = Button.new()
-	build_button.text = "B Agora\n90" if view.athens else "B Field\n90 + 30w"
+	build_button.text = "B Field"
 	build_button.custom_minimum_size = Vector2(78, 46)
 	build_button.pressed.connect(func(): view.start_build(2))
 	brow.add_child(build_button)
@@ -171,7 +171,7 @@ func _ready() -> void:
 	var arms_go := Button.new()
 	arms_go.text = "H Buy Arms\nsend units"
 	arms_go.custom_minimum_size = Vector2(104, 42)
-	arms_go.tooltip_text = "Send the selected units to Athens' workshop: 22 Bronze per Arm while one stands there."
+	arms_go.tooltip_text = "Send the selected units to Athens' workshop: it sells them an Arm while one stands there."
 	arms_go.pressed.connect(func(): view.send_to_workshop())
 	drow.add_child(arms_go)
 	shop_label = _label("", 14, Color(1.0, 0.7, 0.95))
@@ -241,7 +241,7 @@ func _process(dt: float) -> void:
 	elif view.gods_panel != null:
 		bronze_label.text = "Devotion  %d  (+%.2f/s from followers)" % [int(me.get("devotion", 0)), view.gods_panel.followers_now() * view.gods_panel.FOLLOWER_RATE]
 	else:
-		bronze_label.text = "Bronze  %d" % bronze if income == null else "Bronze  %d  (+%.1f/s)" % [bronze, float(income)]
+		bronze_label.text = "%s  %d" % [view.coin(), bronze] if income == null else "%s  %d  (+%.1f/s)" % [view.coin(), bronze, float(income)]
 		if view.athens:
 			bronze_label.text += "     Grain  %d     Arms  %d" % [int(me.get("grain", 0)), int(me.get("arms", 0))]
 		elif view.is_tiered():
@@ -336,13 +336,16 @@ func _process(dt: float) -> void:
 			why = "This tooth field's queue is full (4)."
 		elif _locked(s.kind, me, season_n):
 			why = "%s: %s" % [s.name, _locked_why(s.kind)]
-		elif bronze < s.cost:
-			why = "Not enough Bronze: %s costs %d, you have %d." % [s.name, s.cost, bronze]
+		elif bronze < view.unit_price(s.kind)[0]:
+			why = "Not enough %s: %s costs %d, you have %d." % [view.coin(), s.name, view.unit_price(s.kind)[0], bronze]
+		elif view.unit_price(s.kind)[1] > int(me.get("wood", 0)) and int(me.get("arms", 0)) == 0:
+			why = "Not enough wood: %s needs %d (build a sawmill)." % [s.name, view.unit_price(s.kind)[1]]
 		sow_buttons[s.kind].disabled = why != ""
+		sow_buttons[s.kind].text = "%s %s\n%s" % [s.key, s.name, view.price_text(view.unit_price(s.kind))]  # (the economy is only known once the world arrives)
 		sow_buttons[s.kind].tooltip_text = why
 	# One line that always says what to do, or what is in the way.
 	if field.is_empty():
-		sow_hint.text = "No %s: press B, click a green spot (90)." % ("agora" if view.athens else "tooth field")
+		sow_hint.text = "No %s: press B, click a green spot (%s)." % ["agora" if view.athens else "tooth field", view.price_text(view.build_price(2))]
 	elif field.get("building", false):
 		sow_hint.text = "Field being raised..."
 	elif capped:
@@ -355,10 +358,12 @@ func _process(dt: float) -> void:
 	hint_label.visible = _age < 20.0
 	var tiered: bool = view.is_tiered()
 	build_button.disabled = view.build_blocked(2) != ""
-	build_button.text = "B Agora\n90" if view.athens else ("B Field\n90 + 30w" if tiered else "B Field\n90")
+	build_button.text = "%s\n%s" % ["B Agora" if view.athens else "B Field", view.price_text(view.build_price(2))]
 	build_button.tooltip_text = view.build_blocked(2) if build_button.disabled else "Raise another tooth field (Runners, Workers, Traders). Click a green spot near your units."
+	const HOUSE_NAMES := {4: "V Sawmill", 5: "N Barracks", 6: "M Pit", 7: "V Farm", 8: "N Workshop"}
 	for bk in house_buttons:
 		var hb: Button = house_buttons[bk]
+		hb.text = "%s\n%s" % [HOUSE_NAMES[bk], view.price_text(view.build_price(bk))]
 		hb.visible = tiered
 		var blocked: String = view.build_blocked(bk)
 		hb.disabled = blocked != ""
@@ -388,6 +393,7 @@ func _update_shop(me: Dictionary, bronze: int) -> void:
 	for it in ShopItems.THEBES:
 		var lv := int(me.get(it.lvl, 0))
 		var b: Button = shop_buttons[it.id]
+		b.visible = not (view.is_scarce() and int(it.id) <= 12)  # no blueprints in the scarce economy
 		if lv >= it.cost.size():
 			b.text = "%s MAX" % it.name
 			b.disabled = true
@@ -396,6 +402,8 @@ func _update_shop(me: Dictionary, bronze: int) -> void:
 			b.disabled = true
 		else:
 			var p := ShopItems.price(it, lv, standing)
+			if view.is_scarce():
+				p = maxi(1, maxi(1, int(it.cost[lv]) / 12) * (100 - standing) / 100)
 			b.text = "%s %d" % [it.name, p]
 			b.disabled = not near or bronze < p or not bool(shop.get("open", true))
 

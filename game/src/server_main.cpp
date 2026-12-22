@@ -75,6 +75,7 @@ int main(int argc, char** argv) {
         return 2;
     }
     cfg.sim.economy.tiered = !classic_economy;  // wood, sawmills and blueprints (docs/prototype.md)
+    cfg.sim.economy.scarce = !classic_economy;  // small prices and a slow start (docs/features/scarce-economy.md)
     cfg.gods_bot = !no_gods_bot;
     if (!monsters_path.empty()) {  // roaming monsters from a map's `monsters` list; the map must share the sim map's frame
         cfg.monsters = MonsterHost::load(monsters_path, behavior_dir, &err);

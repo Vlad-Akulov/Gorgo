@@ -52,6 +52,7 @@ private:
     void think_athens(Sim& sim, uint8_t player);
     void thebes_arms(Sim& sim, uint8_t player);  // a Theban unit walks to an Athenian Workshop to buy Arms
     void thebes_doctrine(Sim& sim, uint8_t player);
+    bool saving_ = false;
     uint32_t arms_runner_ = 0;
     double next_athens_ = 0;
     void answer_deals(Sim& sim, uint8_t player);

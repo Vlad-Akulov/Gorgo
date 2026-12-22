@@ -21,6 +21,10 @@ const BUILD_RANGE_M := 30.0   # a new field must be this close to one of our fie
 const MAX_FIELDS := 4
 ## Tiered economy: [bronze, wood] per building kind (2 tooth field, 4 sawmill, 5 barracks, 6 pit). Mirrors EconomyConfig in game/include/gorgo/game/sim.h.
 const BUILD_COSTS := {2: [90, 30], 4: [80, 0], 5: [70, 60], 6: [90, 80], 7: [100, 0], 8: [160, 0]}
+# The scarce economy, the server's default (game/src/economy.cpp): [silver, wood].
+const SCARCE_BUILD := {2: [6, 3], 4: [4, 0], 5: [5, 4], 6: [9, 6], 7: [5, 0], 8: [10, 0]}
+const SCARCE_UNIT := {1: [2, 0], 2: [1, 2], 3: [4, 3], 4: [2, 0], 5: [3, 1], 6: [4, 2], 7: [2, 1], 9: [3, 0]}
+const RICH_UNIT := {1: [15, 0], 2: [30, 10], 3: [60, 20], 4: [12, 0], 5: [40, 13], 6: [70, 23], 7: [25, 0], 9: [70, 0]}
 const BUILD_NAMES := {2: "tooth field", 4: "sawmill", 5: "barracks", 6: "pit", 7: "farm", 8: "workshop"}
 const ATHENS_NAMES := {2: "agora", 7: "farm", 8: "workshop"}
 var athens := false  # we are the Athens seat: same view, its own buildings and troops
@@ -138,7 +142,7 @@ func setup(p_map_name: String = "") -> void:
 		else:
 			intro_banner = IntroBanner.make("You command Thebes. Win by earning Kleos.", [
 				"Drag a box to select units, right click to move them. Send some to every bronze mine.",
-				"Press B to build a tooth field, then 4 to sow Workers (they mine Bronze at your mines) and 1 / 2 / 3 for Runners, Shieldwalls and Brutes.",
+				"You start with almost nothing. Press 4 for a Worker (2 silver) and V for a Sawmill: Workers split between your mines and the wood.",
 				"Hold the mines for income, and corner the lone Spartan: killing the hero and its Standards is how you win.",
 				"Athens sells Arms: select a unit, press H. For 2 Arms take a doctrine (Z X C T R); the Scouts line says which one you need.",
 			])
@@ -453,7 +457,7 @@ func _on_welcome(w) -> void:
 func _on_command_result(r) -> void:
 	var res := str(r.get("result", "ok")) if r is Dictionary else "ok"
 	match res:
-		"cannot_afford": hud.toast("Not enough Bronze")
+		"cannot_afford": hud.toast("Not enough resources")
 		"queue_full": hud.toast("Queue is full")
 		"population_cap": hud.toast("Population cap reached")
 		"not_allowed", "invalid":
@@ -808,6 +812,32 @@ func is_tiered() -> bool:
 		tiered = true
 	return tiered
 
+## Athens only exists in the scarce economy's scale; Thebes show wood (the tiered economy) exactly when it is on.
+func is_scarce() -> bool:
+	return athens or is_tiered()
+
+func coin() -> String:
+	return "Silver" if is_scarce() else "Bronze"
+
+## [silver, wood] to raise one of this kind.
+func unit_price(kind: int) -> Array:
+	if not is_scarce():
+		return [RICH_UNIT[kind][0], 0]
+	if athens and (kind == 5 or kind == 7):
+		return [3, 0]
+	return SCARCE_UNIT[kind]
+
+func build_price(bk: int) -> Array:
+	if not is_scarce():
+		return BUILD_COSTS[bk]
+	return [6, 0] if athens and bk == 2 else SCARCE_BUILD[bk]
+
+## A price as a button shows it: "3s 1w" or "90".
+func price_text(p: Array) -> String:
+	if not is_scarce():
+		return str(p[0]) if int(p[1]) == 0 else "%d + %dw" % [p[0], p[1]]
+	return "%ds" % p[0] if int(p[1]) == 0 else "%ds %dw" % [p[0], p[1]]
+
 func count_own(bk: int) -> int:
 	var n := 0
 	for id in ents:
@@ -817,12 +847,12 @@ func count_own(bk: int) -> int:
 
 ## Why a building of this kind cannot be raised right now ("" = it can).
 func build_blocked(bk: int) -> String:
-	var cost: Array = BUILD_COSTS[bk]
+	var cost: Array = build_price(bk)
 	if bk != 2 and not is_tiered():
 		return "Only the tiered economy has this building."
 	if athens:
 		if int(me().get("bronze", 0)) < cost[0]:
-			return "Needs %d Bronze." % cost[0]
+			return "Needs %d %s." % [cost[0], coin()]
 		if bk == 4 or bk == 5 or bk == 6:
 			return "Athens build agoras (B), farms (V) and workshops (N)."
 		if (bk == 2 and own_fields().size() >= 5) or (bk == 7 and count_own(7) >= 5) or (bk == 8 and count_own(8) >= 2):
@@ -834,14 +864,14 @@ func build_blocked(bk: int) -> String:
 		return "You already have %d tooth fields." % MAX_FIELDS
 	if bk == 4 and count_own(4) >= 2:
 		return "Two sawmills is the limit."
-	if bk == 5 and int(me().get("shield_drill", 0)) == 0:
+	if bk == 5 and not is_scarce() and int(me().get("shield_drill", 0)) == 0:
 		return "Buy the Barracks blueprint at the Corinthian Exchange (G)."
-	if bk == 6 and int(me().get("brute_drill", 0)) == 0:
+	if bk == 6 and not is_scarce() and int(me().get("brute_drill", 0)) == 0:
 		return "Buy the Pit blueprint at the Corinthian Exchange (G)."
 	if (bk == 5 or bk == 6) and count_own(bk) >= 2:
 		return "Two of these is the limit."
 	if int(me().get("bronze", 0)) < cost[0]:
-		return "Needs %d Bronze." % cost[0]
+		return "Needs %d %s." % [cost[0], coin()]
 	if is_tiered() and int(me().get("wood", 0)) < cost[1]:
 		return "Needs %d wood (build a sawmill and keep workers there)." % cost[1]
 	return ""
@@ -1508,9 +1538,12 @@ func sow(kind: int) -> void:
 		if is_tiered() and net != null:
 			hud.toast("No %s yet: build one first." % ("Workshop" if kind == 9 else ("Barracks" if kind in [2, 5] else ("Pit" if kind in [3, 6] else "tooth field"))))
 		return
-	var cost: int = {1: 15, 2: 30, 3: 60, 4: 12, 5: 40, 6: 70, 7: 25, 9: 70}[kind]
-	if int(me().get("bronze", 0)) < cost:
-		hud.toast("Not enough Bronze")
+	var cost: Array = unit_price(kind)
+	if int(me().get("bronze", 0)) < cost[0]:
+		hud.toast("Not enough %s" % coin())
+		return
+	if int(cost[1]) > 0 and int(me().get("wood", 0)) < cost[1] and int(me().get("arms", 0)) == 0:
+		hud.toast("Not enough wood")
 		return
 	if int(f.queued) >= 4:
 		hud.toast("Queue is full")

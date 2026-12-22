@@ -128,7 +128,7 @@ TEST(thebes_buy_arms_by_standing_at_the_workshop) {
     run(r.sim, 300);
     CHECK(w->stock > 0);
     const double before = r.sim.player(r.at)->bronze;
-    r.sim.spawn_unit_for_tests(r.th, UnitKind::Runner, w->pos + Vec2{2.0f, 0});
+    r.sim.spawn_unit(r.th, UnitKind::Runner, w->pos + Vec2{2.0f, 0});
     run(r.sim, 2);
     CHECK(r.sim.player(r.th)->arms >= 1);
     CHECK(r.sim.player(r.at)->bronze > before);
@@ -208,7 +208,7 @@ TEST(doctrines_and_raided_traders_are_announced) {
     collect();
     CHECK(began);
     CHECK(ended);
-    const uint32_t id = r.sim.spawn_unit_for_tests(r.at, UnitKind::Trader, r.find(r.at, BuildingKind::Farm)->pos + Vec2{12.0f, 0});
+    const uint32_t id = r.sim.spawn_unit(r.at, UnitKind::Trader, r.find(r.at, BuildingKind::Farm)->pos + Vec2{12.0f, 0});
     r.sim.damage_unit_for_tests(id, 100000, r.sp);
     bool raided = false;
     for (const Event& e : r.sim.take_events()) raided |= e.type == Event::Type::Raided && e.b == r.at;

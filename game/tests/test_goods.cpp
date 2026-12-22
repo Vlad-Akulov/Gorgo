@@ -74,7 +74,7 @@ TEST(goods_a_trader_pays_more_and_carries_them_to_the_port_for_bronze) {
     const TradeConfig& t = r.sim.config().trade;
     const Vec2 at = {100.0f, 100.0f};
     CHECK(r.sim.teleport_hero(r.hero, at));
-    const uint32_t tr = r.sim.spawn_unit_for_tests(r.th, UnitKind::Trader, at + Vec2{2.0f, 0});
+    const uint32_t tr = r.sim.spawn_unit(r.th, UnitKind::Trader, at + Vec2{2.0f, 0});
     r.sim.give_goods_for_tests(r.sp, 5);
     r.player(r.th)->bronze = 100;
     const double drachma = r.player(r.sp)->drachma;
@@ -94,7 +94,7 @@ TEST(goods_a_trader_refuses_what_it_cannot_carry_or_pay_for_or_reach) {
     Rig r;
     const Vec2 at = {100.0f, 100.0f};
     CHECK(r.sim.teleport_hero(r.hero, at));
-    const uint32_t tr = r.sim.spawn_unit_for_tests(r.th, UnitKind::Trader, at + Vec2{30.0f, 0});
+    const uint32_t tr = r.sim.spawn_unit(r.th, UnitKind::Trader, at + Vec2{30.0f, 0});
     r.sim.give_goods_for_tests(r.sp, 4);
     CHECK(r.sell(r.sp, tr) == CommandResult::OutOfReach);
     CHECK(r.sim.teleport_hero(r.hero, r.sim.units().at(tr).pos));
@@ -108,7 +108,7 @@ TEST(goods_killing_a_loaded_trader_is_plunder) {
     Rig r;
     const Vec2 at = {100.0f, 100.0f};
     CHECK(r.sim.teleport_hero(r.hero, at));
-    const uint32_t tr = r.sim.spawn_unit_for_tests(r.th, UnitKind::Trader, at + Vec2{2.0f, 0});
+    const uint32_t tr = r.sim.spawn_unit(r.th, UnitKind::Trader, at + Vec2{2.0f, 0});
     r.sim.give_goods_for_tests(r.sp, 3);
     r.player(r.th)->bronze = 100;
     CHECK(r.sell(r.sp, tr) == CommandResult::Ok);

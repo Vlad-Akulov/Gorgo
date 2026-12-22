@@ -154,7 +154,7 @@ TEST(merchants_buy_the_spartans_goods_and_resell_them_to_a_trader_at_the_shop) {
     // A Trader at the shop buys them at the goods price (markup applied) and carries them off.
     CHECK(r.act(MerchantAction::SetPrice, 4, 150) == CommandResult::Ok);
     r.purse(r.th).bronze = 500;
-    const uint32_t tr = r.sim.spawn_unit_for_tests(r.th, UnitKind::Trader, r.sim.shop().pos + Vec2{2.0f, 0});
+    const uint32_t tr = r.sim.spawn_unit(r.th, UnitKind::Trader, r.sim.shop().pos + Vec2{2.0f, 0});
     const double silver1 = r.purse(r.mc).bronze;
     run(r.sim, 0.5);
     const int price = m.goods_sell_bronze * 150 / 100;
@@ -178,7 +178,7 @@ TEST(merchants_withholding_goods_keeps_the_trader_away_and_a_poor_merchant_canno
     CHECK(r.sim.command(r.sp, sell) == CommandResult::CannotAfford);
     CHECK(r.act(MerchantAction::Withhold, 5, 1) == CommandResult::Ok);
     r.purse(r.th).bronze = 500;
-    const uint32_t tr = r.sim.spawn_unit_for_tests(r.th, UnitKind::Trader, r.sim.shop().pos + Vec2{2.0f, 0});
+    const uint32_t tr = r.sim.spawn_unit(r.th, UnitKind::Trader, r.sim.shop().pos + Vec2{2.0f, 0});
     run(r.sim, 0.5);
     CHECK_EQ(r.sim.units().at(tr).cargo, 0);
 }
@@ -200,7 +200,7 @@ TEST(posts_grow_goods_and_an_idle_trader_runs_post_to_port_for_profit) {
     const int start_stock = r.sim.posts()[0].stock;
     run(r.sim, t.post_regen_s * 2 + 0.5);
     CHECK(r.sim.posts()[0].stock > start_stock);
-    const uint32_t tr = r.sim.spawn_unit_for_tests(r.th, UnitKind::Trader, {105.0f, 100.0f});
+    const uint32_t tr = r.sim.spawn_unit(r.th, UnitKind::Trader, {105.0f, 100.0f});
     r.purse(r.th).bronze = 100;
     run(r.sim, 1.0);  // it is at the post: buys what is there
     CHECK(r.sim.units().at(tr).cargo > 0);

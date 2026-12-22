@@ -41,7 +41,7 @@ struct Rig {
     }
     Vec2 mid() const { return {128.0f, 128.0f}; }
     uint32_t unit(UnitKind k, float ahead, float heading = 0) {
-        const uint32_t id = sim.spawn_unit_for_tests(th, k, mid() + Vec2{ahead, 0});
+        const uint32_t id = sim.spawn_unit(th, k, mid() + Vec2{ahead, 0});
         const_cast<Unit&>(sim.units().at(id)).heading = heading;
         return id;
     }
@@ -147,7 +147,7 @@ TEST(weapons_trees_stop_a_flat_throw) {
             if (map.blocker_height_tile(tx, ty) > 0 && map.walkable_tile(tx - 3, ty) && map.walkable_tile(tx - 2, ty)) {
                 const Vec2 at = map.tile_center(tx - 3, ty);
                 r.sim.teleport_hero(r.hero, at);
-                const uint32_t id = r.sim.spawn_unit_for_tests(r.th, UnitKind::Runner, map.tile_center(tx + 3, ty));
+                const uint32_t id = r.sim.spawn_unit(r.th, UnitKind::Runner, map.tile_center(tx + 3, ty));
                 (void)id;
                 found = true;
             }

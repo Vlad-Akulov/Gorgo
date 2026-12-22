@@ -187,6 +187,10 @@ struct EconomyConfig {
     int sawmill_bronze = 80;           // no wood: it is how you get wood
     int barracks_bronze = 70, barracks_wood = 60;   // Shieldwalls and Slingers; needs the Barracks blueprint from the shop
     int pit_bronze = 90, pit_wood = 80;             // Brutes and Drummers; needs the Pit blueprint
+    float bronze_per_worker = 1.5f;    // per worker at an owned mine, per second
+    // The scarce economy (the server's default, docs/features/scarce-economy.md): tiny prices, slow gathering,
+    // two or three starting units, no blueprints. Sim applies it over this whole config (apply_scarce).
+    bool scarce = false;
 };
 
 struct SimConfig {
@@ -204,6 +208,13 @@ struct SimConfig {
     AthensConfig athens;
     DoctrineConfig doctrine;
     EconomyConfig economy;
+};
+
+// Rewrites every price and income that touches the two cities' purses when economy.scarce is set.
+void apply_scarce(SimConfig& c);
+
+struct UnitPrice {
+    int silver = 0, wood = 0;  // (silver is the `bronze` purse)
 };
 
 struct UnitStats {
@@ -412,6 +423,7 @@ public:
     float wood_income(uint8_t player) const;
     // Which buildings raise which units (tiered economy: field = Runner, Worker, Trader; Barracks = Shieldwall, Slinger;
     // Pit = Brute, Drummer; classic: every unit comes from a tooth field).
+    UnitPrice price_of(UnitKind kind, bool athenian) const;
     bool can_make(const Building& b, UnitKind kind) const;
     static bool raises_units(BuildingKind k) { return k == BuildingKind::ToothField || k == BuildingKind::Barracks || k == BuildingKind::Pit || k == BuildingKind::Workshop; }
     int workers_near(Vec2 at, float radius, uint32_t except = 0, Faction who = Faction::Thebes) const;  // one city's workers only
@@ -425,7 +437,7 @@ public:
     void give_arms_for_tests(uint8_t player, int n) { if (player < players_.size()) players_[player].arms = n; }
     void damage_unit_for_tests(uint32_t id, int amount, uint8_t attacker) { if (Unit* u = find_unit(id)) damage_unit(*u, amount, attacker); }
     void damage_building_for_tests(uint32_t id, int amount, uint8_t attacker) { if (auto it = buildings_.find(id); it != buildings_.end()) damage_building(it->second, amount, attacker); }
-    uint32_t spawn_unit_for_tests(uint8_t owner, UnitKind kind, Vec2 pos);
+    uint32_t spawn_unit(uint8_t owner, UnitKind kind, Vec2 pos);  // puts one on the map (starting people, tests)
     // Live plus queued units of a Theban player, and the cap Sow enforces.
     size_t population(uint8_t player) const;
     size_t population_cap() const;

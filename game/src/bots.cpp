@@ -93,9 +93,10 @@ void Bot::think_athens(Sim& sim, uint8_t player) {
         }
         return false;
     };
+    const double k = sim.config().economy.scarce ? 1.0 / 15.0 : 1.0;  // the bot's spare-change thresholds, in this economy's money
     if (farms < 2 && p.bronze >= a.farm_cost) build(BuildingKind::Farm);
-    else if (workshops < 2 && p.bronze >= a.workshop_cost + 120) build(BuildingKind::Workshop);
-    else if (farms < a.max_farms && p.bronze >= a.farm_cost + 150) build(BuildingKind::Farm);
+    else if (workshops < 2 && p.bronze >= a.workshop_cost + 120 * k) build(BuildingKind::Workshop);
+    else if (farms < a.max_farms && p.bronze >= a.farm_cost + 150 * k) build(BuildingKind::Farm);
     // Raise: workers for the farms, two traders, then hoplites (and now and then a slinger).
     auto sow = [&](BuildingKind at, UnitKind kind) {
         for (const auto& [id, b] : sim.buildings()) {
@@ -108,9 +109,10 @@ void Bot::think_athens(Sim& sim, uint8_t player) {
         }
         return false;
     };
-    if (workers < std::min(3 * farms, 8)) sow(BuildingKind::ToothField, UnitKind::Worker);
+    if (traders == 0 && sim.config().economy.scarce) sow(BuildingKind::ToothField, UnitKind::Trader);  // nothing moves without one
+    else if (workers < std::min(3 * farms, 8)) sow(BuildingKind::ToothField, UnitKind::Worker);
     else if (traders < 2 + (farms >= 3)) sow(BuildingKind::ToothField, UnitKind::Trader);
-    else if (!sow(BuildingKind::Workshop, UnitKind::Hoplite) && p.bronze > 250 && ++sow_counter_ % 3 == 0) sow(BuildingKind::ToothField, UnitKind::Slinger);
+    else if (!sow(BuildingKind::Workshop, UnitKind::Hoplite) && p.bronze > (sim.config().economy.scarce ? 12 : 250) && ++sow_counter_ % 3 == 0) sow(BuildingKind::ToothField, UnitKind::Slinger);
     // Defend: hoplites go for a hero near anything of ours, otherwise stand by the workshop.
     const Hero* hero = nullptr;
     for (const auto& [id, h] : sim.heroes())
@@ -128,7 +130,8 @@ void Bot::think_athens(Sim& sim, uint8_t player) {
 // Answer what the scouts report: the doctrine number is the threat number (1..5).
 void Bot::thebes_doctrine(Sim& sim, uint8_t player) {
     const Player& p = *sim.player(player);
-    const int t = sim.threat();
+    int t = sim.threat();
+    if (t == 0 && p.arms >= 4) t = 1;  // a full armoury is no use on the shelf
     if (t == 0 || p.arms < sim.config().doctrine.arms_cost || p.doctrine_left > 0 || p.doctrine_cd > 0) return;
     Command c;
     c.type = Command::Type::Trade;
@@ -143,7 +146,7 @@ void Bot::thebes_arms(Sim& sim, uint8_t player) {
         if (arms_runner_) dispatched_.erase(arms_runner_);  // back to the army
         arms_runner_ = 0;
     };
-    if (!sim.has_athens() || p.arms >= 3 || p.bronze < 80 + sim.config().athens.arm_price) return release();
+    if (!sim.has_athens() || p.arms >= 3 || p.bronze < (sim.config().economy.scarce ? 2 : 80) + sim.config().athens.arm_price) return release();
     const Building* shop = nullptr;
     for (const auto& [id, b] : sim.buildings())
         if (b.kind == BuildingKind::Workshop && b.hp > 0 && b.build_left <= 0 && b.stock > 0) shop = &b;
@@ -288,8 +291,8 @@ void Bot::thebes_shop(Sim& sim, uint8_t player) {
         if (!it) continue;
         const int level = p.upgrades[size_t(w)];
         if (level >= it->max_level || sim.season() < it->min_season[level]) continue;
-        if ((w == Item::ShieldwallDrill || w == Item::BruteDrill) && !sim.in_buildup() && !sim.config().economy.tiered) continue;
-        if (p.bronze >= it->cost[level] * keep + 40.0) {  // keep a little for units
+        if ((w == Item::ShieldwallDrill || w == Item::BruteDrill) && (sim.config().economy.scarce || (!sim.in_buildup() && !sim.config().economy.tiered))) continue;
+        if (p.bronze >= (sim.config().economy.scarce ? std::max(1, it->cost[level] / 12) + 6.0 : it->cost[level] * keep + 40.0)) {  // keep a little for units
             wish = &w;
             break;
         }
@@ -332,10 +335,19 @@ void Bot::thebes_build(Sim& sim, uint8_t player) {
     for (const auto& [id, u] : sim.units()) workers += u.owner == player && u.kind == UnitKind::Worker && u.hp > 0;
     BuildingKind want = BuildingKind::ToothField;
     bool any = false;
-    if (count[int(BuildingKind::Sawmill)] == 0 && workers >= 2 && p.bronze >= 80) want = BuildingKind::Sawmill, any = true;
-    else if (count[int(BuildingKind::Barracks)] == 0 && p.upgrades[size_t(Item::ShieldwallDrill)] && p.bronze >= 70 && p.wood >= 60) want = BuildingKind::Barracks, any = true;
-    else if (count[int(BuildingKind::Pit)] == 0 && p.upgrades[size_t(Item::BruteDrill)] && p.bronze >= 90 && p.wood >= 80) want = BuildingKind::Pit, any = true;
-    else if (count[int(BuildingKind::Sawmill)] == 1 && workers >= 6 && p.bronze >= 200) want = BuildingKind::Sawmill, any = true;
+    const EconomyConfig& ec = sim.config().economy;
+    auto has = [&](int bronze, int wood) { return p.bronze >= bronze && p.wood >= wood; };
+    // (No blueprints in the scarce economy.)
+    const bool may_barracks = ec.scarce || p.upgrades[size_t(Item::ShieldwallDrill)];
+    const bool may_pit = ec.scarce || p.upgrades[size_t(Item::BruteDrill)];
+    if (count[int(BuildingKind::Sawmill)] == 0 && workers >= 2 && has(ec.sawmill_bronze, 0)) want = BuildingKind::Sawmill, any = true;
+    else if (count[int(BuildingKind::Barracks)] == 0 && may_barracks && has(ec.barracks_bronze, ec.barracks_wood)) want = BuildingKind::Barracks, any = true;
+    else if (count[int(BuildingKind::Pit)] == 0 && may_pit && has(ec.pit_bronze, ec.pit_wood) && (!ec.scarce || count[int(BuildingKind::Barracks)] > 0)) want = BuildingKind::Pit, any = true;
+    else if (count[int(BuildingKind::Sawmill)] == 1 && workers >= 6 && has(ec.scarce ? 10 : 200, 0)) want = BuildingKind::Sawmill, any = true;
+    // Scarce: hold the fighters back until the wood and the spear house stand.
+    saving_ = ec.scarce && workers >= 2 && (count[int(BuildingKind::Sawmill)] == 0 || (count[int(BuildingKind::Barracks)] == 0 && workers >= 3));
+    if (ec.scarce && p.arms < sim.config().doctrine.arms_cost && sim.population(player) >= 12)  // an army stands: now save for Athens' Arms
+        for (const auto& [id, b] : sim.buildings()) saving_ |= b.kind == BuildingKind::Workshop && b.hp > 0 && b.stock > 0;
     if (!any) return;
     for (int i = 0; i < 8; ++i) {
         Command c;
@@ -363,7 +375,7 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
         for (const auto& [id, b] : sim.buildings())
             if (b.owner == player)
                 for (const auto& q : b.queue) queued += q == UnitKind::Worker;
-        const int want = (clock_ < 120 ? 5 : 8);
+        const int want = sim.config().economy.scarce ? (saving_ ? 3 : 6) : (clock_ < 120 ? 5 : 8);
         if (workers + queued < want) {
             for (const auto& [id, b] : sim.buildings()) {
                 if (b.kind != BuildingKind::ToothField || b.owner != player || b.build_left > 0 || b.queue.size() >= 2) continue;
@@ -381,13 +393,14 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
 
     // Trade: Traders run the posts and the port by themselves (and carry the Spartan's goods), once there is Bronze to spare;
     // a second one when the purse is fat.
-    if (sim.player(player)->bronze >= 60 && sim.port().exists()) {
+    const double k = sim.config().economy.scarce ? 1.0 / 15.0 : 1.0;
+    if (sim.player(player)->bronze >= 60 * k && sim.port().exists()) {
         int traders = 0;
         for (const auto& [uid, u] : sim.units()) traders += u.owner == player && u.hp > 0 && u.kind == UnitKind::Trader;
         for (const auto& [bid, b] : sim.buildings())
             if (b.owner == player)
                 for (const auto& q : b.queue) traders += q == UnitKind::Trader;
-        const bool have = traders >= (sim.player(player)->bronze >= 160 ? 2 : 1);
+        const bool have = traders >= (sim.player(player)->bronze >= 160 * k ? 2 : 1);
         if (!have)
             for (const auto& [id, b] : sim.buildings()) {
                 if (b.kind != BuildingKind::ToothField || b.owner != player || b.build_left > 0 || b.queue.size() >= 2) continue;
@@ -401,14 +414,14 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
 
     // Mix: mostly runners and shieldwalls, a brute now and then to anchor.
     for (const auto& [id, b] : sim.buildings()) {
-        if (!Sim::raises_units(b.kind) || b.owner != player || b.build_left > 0 || b.queue.size() >= 2) continue;
+        if (saving_ || !Sim::raises_units(b.kind) || b.owner != player || b.build_left > 0 || b.queue.size() >= 2) continue;
         Command c;
         c.type = Command::Type::Sow;
         c.building = id;
         const int n = sow_counter_;
         if (sim.config().economy.tiered) {  // each building raises its own troops
             if (b.kind == BuildingKind::ToothField) {
-                if ((sim.player(player)->bronze < 200 || sim.population(player) >= 36) && (sim.upgrade_level(player, Item::ShieldwallDrill) == 0 || sim.upgrade_level(player, Item::BruteDrill) == 0)) continue;  // saving for a sawmill, blueprints and troop houses
+                if (!sim.config().economy.scarce && (sim.player(player)->bronze < 200 || sim.population(player) >= 36) && (sim.upgrade_level(player, Item::ShieldwallDrill) == 0 || sim.upgrade_level(player, Item::BruteDrill) == 0)) continue;  // saving for a sawmill, blueprints and troop houses
                 c.kind = UnitKind::Runner;
             }
             else if (b.kind == BuildingKind::Barracks) c.kind = (n % 4 == 3 && sim.unit_unlocked(player, UnitKind::Slinger)) ? UnitKind::Slinger : UnitKind::Shieldwall;
@@ -424,7 +437,7 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
     }
 
     // Expand: a third tooth field once there is Bronze to spare, beside the first one.
-    if (style_.expand && sim.player(player)->bronze >= 150) {
+    if (style_.expand && sim.player(player)->bronze >= (sim.config().economy.scarce ? 14 : 150)) {
         size_t fields = 0;
         Vec2 anchor;
         for (const auto& [id, b] : sim.buildings())

@@ -1,0 +1,22 @@
+# The scarce economy
+
+The server's default (`--classic-economy` turns it off together with the tiers). Thebes and Athens start with almost
+nothing, gather slowly and pay in small change, so every delivery matters.
+
+- **Start:** 4 silver, and three people: Thebes two Workers and a Runner, Athens two Workers and a Trader.
+- **Gathering:** about 1 silver every 10 s per Worker at a mine, wood a little slower at a Sawmill. A third of the
+  Theban Workers go to the wood on their own.
+- **No blueprints:** a Barracks or a Pit only needs its silver and wood.
+
+| Unit | silver | wood |
+|---|---|---|
+| Worker, Runner | 2 | 0 |
+| Slinger (archer) | 3 | 1 (Athens: 0) |
+| Shieldwall (spearman) | 1 | 2 |
+| Trader | 2 (Athens 3) | 1 (Athens 0) |
+| Brute | 4 | 3 |
+| Drummer | 4 | 2 |
+| Hoplite | 3 and 1 Arm | 0 |
+
+Buildings: tooth field 6s 3w, Sawmill 4s, Barracks 5s 4w, Pit 9s 6w, Agora 6s, Farm 5s, Athenian Workshop 10s.
+Trade: an Arm 4s, Grain at a Farm 1s. All numbers live in `game/src/economy.cpp` and are guesses for a playtest.

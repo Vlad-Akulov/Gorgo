@@ -63,7 +63,7 @@ TEST(troops_a_slinger_hurts_the_hero_from_range_but_not_through_walls) {
     r.sim.set_bot(r.th, false);
     const Vec2 spot = r.mid();
     CHECK(r.sim.teleport_hero(r.hero, spot));
-    r.sim.spawn_unit_for_tests(r.th, UnitKind::Slinger, spot + Vec2{12.0f, 0});
+    r.sim.spawn_unit(r.th, UnitKind::Slinger, spot + Vec2{12.0f, 0});
     const int hp0 = r.sim.heroes().at(r.hero).hp;
     run(r.sim, 4);
     CHECK(r.sim.heroes().at(r.hero).hp < hp0);
@@ -74,12 +74,12 @@ TEST(troops_a_slinger_hurts_the_hero_from_range_but_not_through_walls) {
 TEST(troops_a_drummer_speeds_and_strengthens_units_near_it) {
     Rig r;
     const Vec2 spot = r.mid();
-    const uint32_t runner = r.sim.spawn_unit_for_tests(r.th, UnitKind::Runner, spot);
+    const uint32_t runner = r.sim.spawn_unit(r.th, UnitKind::Runner, spot);
     CHECK(!r.sim.drummed(runner));
-    const uint32_t drummer = r.sim.spawn_unit_for_tests(r.th, UnitKind::Drummer, spot + Vec2{5.0f, 0});
+    const uint32_t drummer = r.sim.spawn_unit(r.th, UnitKind::Drummer, spot + Vec2{5.0f, 0});
     CHECK(r.sim.drummed(runner));
     CHECK(!r.sim.drummed(drummer));  // it does not drum for itself
-    const uint32_t far = r.sim.spawn_unit_for_tests(r.th, UnitKind::Runner, spot + Vec2{40.0f, 0});
+    const uint32_t far = r.sim.spawn_unit(r.th, UnitKind::Runner, spot + Vec2{40.0f, 0});
     CHECK(!r.sim.drummed(far));
     // A drummer never attacks: a hero beside it is left alone.
     CHECK(r.sim.teleport_hero(r.hero, spot + Vec2{6.0f, 1.0f}));
@@ -94,8 +94,8 @@ TEST(spartan_war_cry_roots_nearby_units_and_then_rests) {
     Rig r;
     const Vec2 spot = r.mid();
     CHECK(r.sim.teleport_hero(r.hero, spot));
-    const uint32_t near = r.sim.spawn_unit_for_tests(r.th, UnitKind::Runner, spot + Vec2{8.0f, 0});
-    const uint32_t far = r.sim.spawn_unit_for_tests(r.th, UnitKind::Runner, spot + Vec2{60.0f, 0});
+    const uint32_t near = r.sim.spawn_unit(r.th, UnitKind::Runner, spot + Vec2{8.0f, 0});
+    const uint32_t far = r.sim.spawn_unit(r.th, UnitKind::Runner, spot + Vec2{60.0f, 0});
     HeroInput in;
     in.buttons = kBtnCry;
     r.sim.set_hero_input(r.sp, in);
@@ -114,7 +114,7 @@ TEST(spartan_volley_throws_three_weaker_darts) {
     Rig r;
     const Vec2 spot = r.mid();
     CHECK(r.sim.teleport_hero(r.hero, spot));
-    const uint32_t a = r.sim.spawn_unit_for_tests(r.th, UnitKind::Brute, spot + Vec2{20.0f, 0});
+    const uint32_t a = r.sim.spawn_unit(r.th, UnitKind::Brute, spot + Vec2{20.0f, 0});
     r.sim.set_bot(r.th, false);
     HeroInput in;
     in.yaw = 0;
