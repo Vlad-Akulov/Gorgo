@@ -33,8 +33,11 @@ The Theban mines moved with the village. On a map without an `athens` start Athe
 
 ## What makes it coupled
 
+- **Rations.** Theban Traders buy Grain at Athenian Farms. Thebes press **J** to have it brought home to a tooth field
+  instead of sold at the port: each Grain keeps the army fed for 12 s (up to 2 minutes), and fed Thebans heal 2 health a
+  second, even in a fight. The Theban bot eats once it has 12 people.
 - **Theban timber.** An idle Athenian Trader walks to a Theban Sawmill and buys 3 wood (1 silver each; Thebes keep at least
-  4) when a Workshop with work has none. A Workshop with timber makes 2 Arms from 2 Grain, one wood per batch. Thebes press
+  2, or 4 in the classic economy) when a Workshop with work has none. A Workshop with timber makes 2 Arms from 2 Grain, one wood per batch. Thebes press
   **Y** to keep their wood (or sell again); the Theban bot keeps it while Athens lead by more than 30 Kleos. The load crosses
   the map, and the Spartan who catches it keeps it as goods.
 - A Theban unit standing at a Workshop buys Arms (22 Bronze each, Athens keep it). One Arm replaces the wood of a Barracks or

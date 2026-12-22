@@ -196,6 +196,11 @@ func _on_cue(ev: Dictionary) -> void:
 				_sale("timber", "Athens bought your timber: +%d silver", value)
 			elif f == Net.FACTION_ATHENS:
 				_sale("timber_bought", "Your Trader is carrying Theban timber home (paid %d silver)", value)
+		"rations_in":
+			if mine:
+				_say("Grain is in: your people heal for %d s" % value, gold)
+			elif f == Net.FACTION_ATHENS:
+				_sale("rations", "Thebes are eating your Grain", 0)
 		"arms_policy":
 			if f == Net.FACTION_THEBES:
 				_say(["Athens sells you Arms at the fair price again: %d silver" % value, "Athens raises the price of Arms to %d silver: your doctrines cost more" % value,

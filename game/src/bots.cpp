@@ -423,6 +423,13 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
     next_decision_ = clock_ + 0.5;
     thebes_arms(sim, player);
     thebes_doctrine(sim, player);
+    // An army in the field wants feeding; otherwise the Grain is worth more sold.
+    if (const bool eat = sim.population(player) >= 12; eat != sim.player(player)->wants_rations) {
+        Command c;
+        c.type = Command::Type::Trade;
+        c.building = eat ? kRationsAct + 1 : kRationsAct;
+        sim.command(player, c);
+    }
     // Keep the wood from an Athens that is running away with the match; sell it again once the race is close.
     if (const bool sell = sim.kleos(Faction::Athens) <= sim.kleos(Faction::Thebes) + 30; sell != sim.player(player)->sells_timber) {
         Command c;

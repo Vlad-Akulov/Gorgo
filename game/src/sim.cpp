@@ -483,6 +483,7 @@ void Sim::tick() {
     tick_gods(dt);
     tick_merchants(dt);
     tick_athens(dt);
+    tick_rations(dt);
     tick_doctrine(dt);
     tick_tannery(dt);
     tick_economy(dt);

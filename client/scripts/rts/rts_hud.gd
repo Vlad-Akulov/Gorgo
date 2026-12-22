@@ -36,6 +36,7 @@ var view
 var bronze_label: Label
 var safe_button: Button
 var timber_button: Button
+var rations_button: Button
 var _minimap_frame: PanelContainer
 var _refresh_in := 0.0
 var _shown := ""  # the selection and order mode the panel was last drawn for
@@ -241,10 +242,15 @@ func _ready() -> void:
 	safe_button.pressed.connect(func(): view.safe_passage())
 	brow.add_child(safe_button)
 	timber_button = Button.new()
-	timber_button.custom_minimum_size = Vector2(96, 46)
-	timber_button.tooltip_text = "Athenian Traders buy wood at your Sawmills (1 silver each, never below 4 wood). Athens get twice the Arms from it. It walks across the map, where the Spartan can raid it."
+	timber_button.custom_minimum_size = Vector2(96, 42)
+	timber_button.tooltip_text = "Athenian Traders buy wood at your Sawmills (1 silver each, never your last 2 wood). Athens get twice the Arms from it. It walks across the map, where the Spartan can raid it."
 	timber_button.pressed.connect(func(): view.timber_policy())
-	brow.add_child(timber_button)
+	drow.add_child(timber_button)
+	rations_button = Button.new()
+	rations_button.custom_minimum_size = Vector2(96, 42)
+	rations_button.tooltip_text = "Your Traders buy Grain at Athenian Farms. Sell it at the port for silver, or bring it home: while fed, every Theban heals 2 health a second."
+	rations_button.pressed.connect(func(): view.rations_policy())
+	drow.add_child(rations_button)
 	var go := Button.new()
 	go.text = "G Shop"
 	go.custom_minimum_size = Vector2(78, 46)
@@ -361,6 +367,8 @@ func _refresh() -> void:
 				bronze_label.text += "   Timber  %d" % int(me.get("wood", 0))
 		elif view.is_tiered():
 			bronze_label.text += "   Wood  %d" % int(me.get("wood", 0)) + ("   Arms  %d" % int(me.get("arms", 0)) if int(me.get("arms", 0)) > 0 else "")
+			if int(view.match_state().get("fed", 0)) > 0:
+				bronze_label.text += "   Fed  %d s" % int(view.match_state().get("fed", 0))
 	if view.gods_panel == null and int(me.get("adamant", 0)) > 0:
 		bronze_label.text += "   Adamantium  %d" % int(me.get("adamant", 0))
 	if view.gods_panel == null:  # only what you have: the bar has to leave room for four scores and the clock
@@ -380,6 +388,8 @@ func _refresh() -> void:
 	var pop_cap: int = int(me.get("pop_cap", 0))
 	safe_button.visible = view.is_scarce()
 	timber_button.visible = not view.athens and view.is_tiered()
+	rations_button.visible = timber_button.visible
+	rations_button.text = "J Grain\n%s" % ("to the army" if int(view.match_state().get("rations", 0)) == 1 else "to the port")
 	timber_button.text = "Y Timber\n%s" % ("kept" if int(view.match_state().get("timber_refused", 0)) == 1 else "selling")
 	safe_button.text = "U Safe passage\n%s" % ("broken: wait" if int(me.get("conduct_broken", 0)) == 1 else ("offered" if int(me.get("conduct", 0)) == 1 else "off"))
 	var capped: bool = pop_cap > 0 and pop >= pop_cap

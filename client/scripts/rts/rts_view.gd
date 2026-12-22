@@ -1753,6 +1753,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_H: send_to_workshop()
 			KEY_U: safe_passage()
 			KEY_Y: timber_policy()
+			KEY_J: rations_policy()
 
 # ---- shop -------------------------------------------------------------------------------
 
@@ -1779,6 +1780,11 @@ func safe_passage() -> void:
 func timber_policy() -> void:
 	if net != null and not athens and is_scarce():
 		net.send_command({"t": "cmd", "type": "trade", "act": 21 if int(match_state().get("timber_refused", 0)) == 1 else 22})
+
+## Whether our Traders sell Athenian Grain at the port or bring it home to feed the army.
+func rations_policy() -> void:
+	if net != null and not athens and is_scarce():
+		net.send_command({"t": "cmd", "type": "trade", "act": 23 if int(match_state().get("rations", 0)) == 1 else 24})
 
 func send_to_shop() -> void:
 	if net == null or shop_pos().x < -1e8:

@@ -386,6 +386,7 @@ void Sim::tick_trader(Unit& u) {
     const Vec2 home = caravan ? shop_.pos : map_->nearest_walkable(map_->start("thebes") + Vec2{0, 8.0f});
     auto go = [&](Vec2 to) { u.order = Unit::Order::Move, u.goal = to, u.path.clear(), u.repath_in = 0; };
     if (u.cargo > 0) {
+        if (!caravan && bring_rations(u)) return;
         if (distance(u.pos, port_.pos) <= t.port_reach) {
             if (world_event_active(WorldEventKind::SeaStorm)) return;  // the port is shut: wait out the storm
             const int pay = u.cargo * t.port_bronze;
@@ -397,7 +398,7 @@ void Sim::tick_trader(Unit& u) {
                 merchant_.kleos_carry += profit;
             }
             port_.sold += u.cargo;
-            u.cargo = 0;
+            u.cargo = 0, u.grain = false;
             emit({Event::Type::PortSale, u.id, u.owner, port_.pos, {}, got});
         } else {
             go(port_.pos);
@@ -407,6 +408,7 @@ void Sim::tick_trader(Unit& u) {
     // Empty: at a post with goods, buy; else walk to the nearest post that has some; else go home. (A caravan at the shop
     // is loaded from the warehouse by tick_merchants.)
     Player& owner = players_[u.owner];
+    if (!caravan && owner.wants_rations && athens_present() && theban_trader_farm(u)) return;  // Grain for the table comes first
     if (config_.economy.tiered && !caravan) {
         // A Theban Trader also buys the Merchants' warehouse stock at the shop (tick_merchants sells to one standing there);
         // then the posts, where the Spartan's goods and the stalls' own stock wait.

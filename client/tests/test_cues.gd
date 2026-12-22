@@ -29,6 +29,8 @@ func _run() -> void:
 		[ATHENS, 4, ["grain_sold", 9, 4, 6], "bought Grain: +6"],
 		[THEBES, 1, ["timber_sold", 9, 1, 3], "bought your timber: +3"],
 		[ATHENS, 4, ["timber_sold", 9, 1, 3], "Theban timber home"],
+		[THEBES, 1, ["rations_in", 9, 1, 36], "heal for 36 s"],
+		[ATHENS, 4, ["rations_in", 9, 1, 36], "eating your Grain"],
 		[THEBES, 1, ["arms_bought", 9, 1, 4], "Bought Arms: 4"],
 		[ATHENS, 4, ["arms_bought", 9, 1, 4], "Thebes bought Arms: +4"],
 		[ATHENS, 4, ["port_sale", 9, 4, 12], "Trader sold at the port: +12"],

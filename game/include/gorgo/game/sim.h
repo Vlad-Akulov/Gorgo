@@ -160,6 +160,7 @@ struct Event {
         ArmsPolicy,       // Athens changed its mind: a = the ArmsPolicy, b = the Athenian player, value = the price (0: refused)
         KleosGoal,        // Thebes scored for growing: a = a UnitKind, or 100 + a BuildingKind, b = the Theban player, value = halves of a Kleos
         TimberSold,       // a = sawmill id, b = the Theban player, value = Bronze Athens paid
+        RationsIn,        // a = tooth field id, b = the Theban player, value = seconds the army is now fed for
     };
     Type type = Type::Fire;
     uint32_t a = 0, b = 0;
@@ -273,6 +274,7 @@ struct Unit {
     int cargo = 0;             // goods a Trader carries
     int timber = 0;            // Theban wood an Athenian Trader carries
     bool timber_run = false;   // ... or is on its way to fetch
+    bool grain = false;        // a Theban Trader's cargo is Athenian Grain (it can be eaten)
 };
 
 // A thrown weapon in flight: it has a position in the air, falls, and hits what it meets.
@@ -355,6 +357,9 @@ struct Player {
     ArmsPolicy arms_policy = ArmsPolicy::Fair;  // Athens: what it asks of Thebes for an Arm
     float arms_policy_cd = 0;
     bool sells_timber = true;           // Thebes: whether Athenian Traders may buy wood at the Sawmills
+    bool wants_rations = false;         // Thebes: Traders bring Athenian Grain home instead of selling it
+    float fed_left = 0;                 // Thebes: seconds the army stays fed
+    float ration_acc = 0;
     float doctrine_tally = 0;           // what the doctrine in force has achieved (Event::Type::DoctrineResult)
     int pelts = 0;                      // the Spartan: skins he carries. A city: skins waiting for its Tannery
     int gear = 0;                       // a city: pelts its Tannery has worked into gear for its spearmen (tannery.h)
@@ -477,6 +482,7 @@ public:
     void give_goods_for_tests(uint8_t player, int n) { if (player < players_.size()) players_[player].goods = n; }
     bool hit_beast_for_tests(uint32_t id, int damage, uint8_t attacker) { return hit_beast(id, damage, attacker); }
     void set_cargo_for_tests(uint32_t unit_id, int cargo) { if (auto it = units_.find(unit_id); it != units_.end()) it->second.cargo = cargo; }
+    void set_grain_for_tests(uint32_t id, int n) { units_.at(id).cargo = n, units_.at(id).grain = true; }
     void add_building_for_tests(const Building& b) { buildings_[b.id] = b; }
     void give_wood_for_tests(uint8_t player, double n) { players_[player].wood = n; }
     void give_grain_to_workshop_for_tests(uint32_t id, int n) { buildings_.at(id).input = n; }
@@ -542,6 +548,8 @@ public:
     ArmsPolicy arms_policy() const;  // Athens' (Fair without one)
     bool timber_refused() const;     // Thebes keep their wood
     int athens_timber(uint8_t player) const;  // wood waiting in that player's Workshops
+    bool rations_wanted() const;              // by the Thebes
+    float fed_left() const;                   // seconds the Theban army stays fed
     int workshop_arm_price() const { return arms_policy() == ArmsPolicy::Dear ? config_.athens.dear_arm_price : config_.athens.arm_price; }
     // The Argo's provisions: with `consume` false, only whether the Farms hold enough; with true, take it and pay Athens.
     bool argo_provisions(bool consume);
@@ -646,6 +654,8 @@ private:
     void tick_athens(float dt);
     void tick_athenian_trader(Unit& u);
     bool fetch_timber(Unit& u);
+    bool bring_rations(Unit& u);
+    void tick_rations(float dt);
     CommandResult build_athenian(uint8_t player, const Command& c);
     bool athens_present() const;
     bool theban_trader_farm(Unit& u);   // a Theban Trader buys Grain at an Athenian Farm; true if it acted

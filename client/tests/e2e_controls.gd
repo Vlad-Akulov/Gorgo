@@ -316,6 +316,7 @@ func _test_thebes() -> void:
 		press(d[0], {"type": "trade", "act": d[1]}, "%s takes doctrine %d" % [OS.get_keycode_string(d[0]), d[1]])
 	press(KEY_U, {"type": "sell", "conduct": 1}, "U offers safe passage")
 	press(KEY_Y, {"type": "trade", "act": 22}, "Y keeps the timber")
+	press(KEY_J, {"type": "trade", "act": 24}, "J brings the Grain home")
 	quiet(KEY_G, "G with nothing selected only says so")
 	view.select_all_own()
 	press(KEY_G, {"type": "move"}, "G sends the selection to the shop")
@@ -375,6 +376,7 @@ func _test_athens() -> void:
 	for spec in [[KEY_Z, 11, "Z sells Arms at the fair price"], [KEY_X, 12, "X charges Thebes dear"], [KEY_C, 13, "C refuses Thebes Arms"]]:
 		press(spec[0], {"type": "trade", "act": spec[1]}, spec[2])
 	quiet(KEY_Y, "Y is Thebes' timber key, nothing for Athens")
+	quiet(KEY_J, "J is Thebes' Grain key, nothing for Athens")
 	press(KEY_U, {"type": "sell", "conduct": 1}, "U offers safe passage")
 	for s in [["1 Worker", 4], ["2 Trader", 7], ["3 Slinger", 5]]:
 		click(button(view.hud, s[0]), s[0])
@@ -434,7 +436,7 @@ func _test_gods() -> void:
 	key(KEY_V)
 	expect("V shows where Devotion comes from", p._src_button.button_pressed != was)
 	key(KEY_V)
-	_no_town_keys([KEY_B, KEY_N, KEY_M, KEY_K, KEY_G, KEY_U, KEY_H, KEY_Z, KEY_X, KEY_C, KEY_T, KEY_R, KEY_Y])
+	_no_town_keys([KEY_B, KEY_N, KEY_M, KEY_K, KEY_G, KEY_U, KEY_H, KEY_Z, KEY_X, KEY_C, KEY_T, KEY_R, KEY_Y, KEY_J])
 	await camera()
 	await help_toggles(view.help_overlay)
 
@@ -480,7 +482,7 @@ func _test_merchants() -> void:
 	for s in [["S  ", 3], ["C  ", 5], ["G  ", 4]]:
 		click(button(p, s[0]), s[0])
 		expect("%sbutton" % s[0], sent_cmd({"type": "trade", "act": s[1]}))
-	_no_town_keys([KEY_V, KEY_N, KEY_M, KEY_K, KEY_U, KEY_H, KEY_Z, KEY_X, KEY_T, KEY_R, KEY_Y])
+	_no_town_keys([KEY_V, KEY_N, KEY_M, KEY_K, KEY_U, KEY_H, KEY_Z, KEY_X, KEY_T, KEY_R, KEY_Y, KEY_J])
 	await camera()
 	await help_toggles(view.help_overlay)
 	await deals()
@@ -507,7 +509,7 @@ func _test_spectate() -> void:
 	expect("F follows the hero", p._follow)
 	key(KEY_F)
 	expect("F lets go", not p._follow)
-	_no_town_keys([KEY_B, KEY_V, KEY_N, KEY_K, KEY_G, KEY_U, KEY_H, KEY_Z, KEY_X, KEY_C, KEY_T, KEY_R, KEY_Y, KEY_6, KEY_7])
+	_no_town_keys([KEY_B, KEY_V, KEY_N, KEY_K, KEY_G, KEY_U, KEY_H, KEY_Z, KEY_X, KEY_C, KEY_T, KEY_R, KEY_Y, KEY_J, KEY_6, KEY_7])
 	await camera()
 	await help_toggles(view.help_overlay)
 
