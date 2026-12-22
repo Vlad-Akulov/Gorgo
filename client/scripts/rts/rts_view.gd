@@ -9,6 +9,7 @@ extends Node3D
 # World units are metres. Sim (x, y) is Godot (x, 0, y).
 
 const HudScript := preload("res://scripts/rts/rts_hud.gd")
+const GodFx := preload("res://scripts/god_fx.gd")
 
 const VISION_M := 45.0
 ## What a god's cast says to whoever is watching, by power id (game/src/gods.cpp). Both whispers read alike:
@@ -87,6 +88,9 @@ var gods_panel   # set when we are the Gods seat
 var _build_pending := false   # the last command sent was a Build (to explain a refusal)
 
 func _ready() -> void:
+	var god_fx := GodFx.new()  # omens and strikes
+	god_fx.setup(_gy, false)
+	add_child(god_fx)
 	setup()
 
 # Called by the menu after instancing, or by _ready when run on its own.
@@ -1309,16 +1313,9 @@ func _on_event(ev) -> void:
 				_burst(p, Color(0.9, 0.9, 1.0), 4.0)
 				hud.toast("A Daimon fell")
 			return
-		if int(ev.get("a", 0)) == 11:  # smite: a small red warning, then the bolt
-			if int(ev.get("value", 0)) == 2:
-				_burst(p, Color(1.0, 1.0, 0.8), 7.0)
-			else:
-				_burst(p, Color(1.0, 0.3, 0.2), 4.0)
-		else:
-			_burst(p, Color(0.95, 0.85, 0.4), 6.0)
 		var power := int(ev.get("a", 0))
-		if power in [11, 15, 16] and int(ev.get("value", 0)) == 2:
-			return  # a bolt landing or a Giant's stomp, not a new act: the cast was already announced
+		if int(ev.get("value", 0)) == 2:
+			return  # it strikes (god_fx.gd shows it); the cast was already announced
 		hud.toast(GOD_ACTS.get(power, "The gods act"))
 	elif t.contains("fire"):
 		_javelin(p, ev)

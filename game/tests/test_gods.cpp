@@ -105,6 +105,7 @@ TEST(gods_lame_foot_slows_the_hero_and_wears_off) {
     r.give(500);
     CHECK_EQ(r.sim.effective_speed_pct(r.hero), 100);
     CHECK(r.cast(Power::LameFoot) == CommandResult::Ok);
+    run(r.sim, r.sim.config().gods.warn_s + 0.05);  // the omen
     CHECK_EQ(r.sim.effective_speed_pct(r.hero), r.sim.config().gods.lame_speed_pct);
     run(r.sim, r.sim.config().gods.lame_s + 0.5);
     CHECK_EQ(r.sim.effective_speed_pct(r.hero), 100);
@@ -115,10 +116,12 @@ TEST(gods_bad_harvest_halves_income_and_market_fever_raises_prices) {
     r.give(500);
     const float income = r.sim.bronze_income();
     CHECK(r.cast(Power::BadHarvest) == CommandResult::Ok);
+    run(r.sim, r.sim.config().gods.warn_s + 0.05);  // the omen
     CHECK(std::fabs(r.sim.bronze_income() - income * r.sim.config().gods.harvest_income_pct / 100.0f) < 0.01f);
     const ItemInfo* info = item_info(uint32_t(Item::HeroHp));
     const int plain = r.sim.item_price(r.sp, *info, 0);
     CHECK(r.cast(Power::MarketFever) == CommandResult::Ok);
+    run(r.sim, r.sim.config().gods.warn_s + 0.05);  // the omen
     CHECK(r.sim.item_price(r.sp, *info, 0) > plain);
     run(r.sim, r.sim.config().gods.market_s + 1);
     CHECK_EQ(r.sim.item_price(r.sp, *info, 0), plain);
@@ -134,6 +137,7 @@ TEST(gods_earthquake_hurts_and_stuns_units_the_hero_and_nothing_far_away) {
     CHECK(r.sim.teleport_hero(r.hero, at));
     const int hp0 = r.sim.heroes().at(r.hero).hp;
     CHECK(r.cast(Power::Earthquake, at) == CommandResult::Ok);
+    run(r.sim, r.sim.config().gods.warn_s + 0.05);  // the omen
     CHECK_EQ(r.sim.units().at(near).hp, stats_of(UnitKind::Brute).hp - r.sim.config().gods.quake_unit_damage);
     CHECK(r.sim.units().at(near).stun > 0);
     CHECK_EQ(r.sim.units().at(far).hp, stats_of(UnitKind::Brute).hp);
@@ -163,6 +167,7 @@ TEST(gods_stillness_holds_the_tooth_fields) {
     sow.kind = UnitKind::Runner;
     run(r.sim, 5);  // fields finish being raised
     CHECK(r.cast(Power::Stillness) == CommandResult::Ok);
+    run(r.sim, r.sim.config().gods.warn_s + 0.05);  // the omen
     CHECK(r.sim.command(r.th, sow) == CommandResult::Ok);
     const size_t units = r.sim.units().size();
     run(r.sim, 5);
@@ -206,6 +211,7 @@ TEST(gods_rouse_the_beasts_brings_dead_ones_back_and_widens_their_notice) {
     CHECK(r.sim.hit_beast_for_tests(id, 100000, r.sp));
     CHECK(r.sim.beasts().at(id).hp <= 0);
     CHECK(r.cast(Power::RouseBeasts) == CommandResult::Ok);
+    run(r.sim, r.sim.config().gods.warn_s + 0.05);  // the omen
     CHECK(r.sim.beasts().at(id).hp > 0);
     CHECK(r.sim.rouse_left() > 0);
 }
@@ -214,7 +220,8 @@ TEST(gods_seal_the_shrines_makes_every_shrine_rest) {
     Rig r;
     r.give(500);
     CHECK(r.cast(Power::SealShrines) == CommandResult::Ok);
-    for (const auto& [id, s] : r.sim.shrines()) CHECK(s.cooldown >= r.sim.config().gods.seal_s - 0.01f);
+    run(r.sim, r.sim.config().gods.warn_s + 0.05);  // the omen
+    for (const auto& [id, s] : r.sim.shrines()) CHECK(s.cooldown >= r.sim.config().gods.seal_s - 0.1f);
 }
 
 TEST(gods_plague_takes_a_quarter_of_every_units_health) {
@@ -223,6 +230,7 @@ TEST(gods_plague_takes_a_quarter_of_every_units_health) {
     const uint32_t u = r.sim.spawn_unit(r.th, UnitKind::Brute, {100.0f, 100.0f});
     const int hp0 = r.sim.units().at(u).hp;
     CHECK(r.cast(Power::Plague) == CommandResult::Ok);
+    run(r.sim, r.sim.config().gods.warn_s + 0.05);  // the omen
     CHECK_EQ(r.sim.units().at(u).hp, hp0 - hp0 * r.sim.config().gods.plague_pct / 100);
 }
 
@@ -235,11 +243,24 @@ TEST(gods_smite_lands_after_a_warning_and_only_where_aimed) {
     CHECK(r.cast(Power::Smite, at) == CommandResult::Ok);
     const int hp_far = r.sim.units().at(far).hp;
     run(r.sim, 0.5);
+    CHECK_EQ(r.sim.omens().size(), size_t(1));  // marked on the ground while it gathers
     CHECK(r.sim.units().at(near).hp > 0);  // the warning: nothing yet
-    run(r.sim, 1.5);
+    run(r.sim, 2.2);
     CHECK(r.sim.units().find(near) == r.sim.units().end() || r.sim.units().at(near).hp <= 0);
     CHECK_EQ(r.sim.units().at(far).hp, hp_far);
     CHECK(r.cast(Power::Smite, at) == CommandResult::OnCooldown);
+}
+
+TEST(gods_smite_kills_a_hero_who_stays_under_it) {
+    Rig r;
+    r.give(500);
+    const Vec2 at = {128.0f, 128.0f};
+    CHECK(r.sim.teleport_hero(r.hero, at + Vec2{6.0f, 0}));
+    CHECK(r.cast(Power::Smite, at) == CommandResult::Ok);
+    run(r.sim, r.sim.config().gods.warn_s - 0.2);
+    CHECK(r.sim.heroes().at(r.hero).alive);
+    run(r.sim, 0.3);
+    CHECK(!r.sim.heroes().at(r.hero).alive);
 }
 
 TEST(gods_waking_the_minotaur_needs_a_labyrinth) {

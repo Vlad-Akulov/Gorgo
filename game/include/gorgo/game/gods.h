@@ -48,12 +48,11 @@ struct GodConfig {
     int plague_pct = 25;
     // Seal the shrines: every shrine rests for this long (and loses anyone's progress).
     float seal_s = 60.0f;
-    // Smite at a point: the bolt lands after a short warning, hurting a small area hard.
-    float smite_delay_s = 1.2f;
-    float smite_radius = 4.0f;
-    int smite_hero_damage = 45;
-    int smite_unit_damage = 150;
-    int smite_building_damage = 60;
+    // Smite at a point: after the warning the bolt kills every hero and unit in the area. Easy to walk out of, deadly to stand in.
+    float smite_radius = 8.0f;
+    int smite_hero_damage = 1000;
+    int smite_unit_damage = 1000;
+    int smite_building_damage = 200;
     // Daimons: divine units. Sent to a point, one stands there and blesses (heals) the most wounded unit or hero in reach, Theban
     // or Spartan, whichever the Gods placed it beside. Each blessing spends aura; a spent Daimon walks to the nearest shrine to
     // restore it, then returns to its post. A blessing pays a little Devotion; a Daimon slain costs some. Sending again when
@@ -74,6 +73,10 @@ struct GodConfig {
     int bless_devotion = 2;
     int daimon_lost_devotion = 10;
     float reach = 1.0e9f;               // the Gods can aim anywhere
+    // Every power but the Daimon and the whispers is an omen first: the sky gathers and the ground is marked for warn_s
+    // seconds before anything happens (docs/features/god-omens.md).
+    float warn_s = 2.5f;
+    float giant_warn_s = 4.0f;
     // Deals (Gods as patrons): the Gods offer a seat a boon with a vow. The offer costs Devotion up front, is refunded if
     // refused or ignored, and pays more if the vow is kept; a broken vow brings a curse on the oath-breaker.
     int deal_cost = 30;

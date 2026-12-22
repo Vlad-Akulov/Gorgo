@@ -2,6 +2,7 @@ extends Node3D
 ## The Spartan's first-person view: draws the replicated world, sends hero input.
 
 const EYE_HEIGHT := 1.6
+const GodFx := preload("res://scripts/god_fx.gd")
 # First-person viewmodel: two models, animated apart (tools/assets/packs/viewmodel_fp.py is where these
 # offsets come from; it is built for a 78 degree vertical FOV, -Z forward).
 const SHIELD_REST := Vector3(-0.30, -0.17, -0.62)  # origin = centre of the aspis face; low and left of the crosshair
@@ -97,6 +98,9 @@ var _last_dead := false
 
 
 func _ready() -> void:
+	var god_fx := GodFx.new()  # omens and strikes
+	god_fx.setup(_gy, true)
+	add_child(god_fx)
 	if Net.has_meta("args"):
 		_args = Net.get_meta("args")
 	_build_world()

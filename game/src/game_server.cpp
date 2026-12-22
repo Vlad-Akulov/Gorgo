@@ -469,6 +469,16 @@ void GameServer::publish() {
         s.pack(out);
         upsert(gt.id, kTypeObjective, buf, kNodeStateSize, gt.pos, 0, Faction::None);
     }
+    for (const Sim::Omen& o : sim_->omens()) {  // a god power on its way: kind 13, see schema.h
+        NodeState s;
+        s.x_cm = to_cm(o.pos.x), s.y_cm = to_cm(o.pos.y);
+        s.owner = kObjOmen;
+        s.progress = uint8_t(std::clamp(int(std::ceil(o.left / std::max(0.1f, o.total) * 100.0f)), 0, 100));
+        s.reserved[0] = uint8_t(o.power);
+        s.reserved[1] = uint8_t(std::clamp(int(std::lround(o.radius)), 0, 255));
+        s.pack(out);
+        upsert(o.id, kTypeObjective, buf, kNodeStateSize, o.pos, 0, Faction::None);
+    }
     for (const WorldEvent& we : sim_->world_events()) {  // kind 12: where and for how long, see schema.h
         NodeState s;
         s.x_cm = to_cm(we.pos.x), s.y_cm = to_cm(we.pos.y);

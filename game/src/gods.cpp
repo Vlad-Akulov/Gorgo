@@ -18,7 +18,7 @@ const PowerInfo kPowers[] = {
     {Power::WakeMinotaur, 90, 60.0f, false, "Wake the Minotaur", "the Labyrinth's Minotaur returns now, stronger"},
     {Power::Plague, 70, 45.0f, false, "Plague", "every Theban unit loses a quarter of its health"},
     {Power::SealShrines, 50, 40.0f, false, "Seal the shrines", "every shrine rests for a minute"},
-    {Power::Smite, 60, 20.0f, true, "Smite", "a bolt lands at a point after a short warning"},
+    {Power::Smite, 120, 35.0f, true, "Smite", "a thunderbolt kills everything in a marked area"},
     {Power::Daimon, 40, 10.0f, true, "Send a Daimon", "a divine unit that heals the wounded near it; it restores its aura at shrines"},
     {Power::GiantCrush, 200, 240.0f, true, "Giant: crush", "a giant descends and tramples Theban units and buildings"},
     {Power::GiantHunt, 220, 240.0f, false, "Giant: hunt", "a giant descends and tracks down the Spartan"},
@@ -66,26 +66,7 @@ void Sim::tick_gods(float dt) {
     market_left_ = std::max(0.0f, market_left_ - dt);
     stillness_left_ = std::max(0.0f, stillness_left_ - dt);
     rouse_left_ = std::max(0.0f, rouse_left_ - dt);
-    // Smites land when their warning runs out.
-    const GodConfig& g = config_.gods;
-    for (size_t i = 0; i < smites_.size();) {
-        smites_[i].left -= dt;
-        if (smites_[i].left > 0) {
-            ++i;
-            continue;
-        }
-        const Vec2 at = smites_[i].pos;
-        smites_.erase(smites_.begin() + long(i));
-        std::vector<uint32_t> hit;
-        for (auto& [id, u] : units_)
-            if (u.hp > 0 && distance(u.pos, at) <= g.smite_radius) hit.push_back(id);
-        for (uint32_t id : hit) damage_unit(units_[id], g.smite_unit_damage, 255);
-        for (auto& [id, h] : heroes_)
-            if (h.alive && !in_maze(h.pos) && distance(h.pos, at) <= g.smite_radius) damage_hero(h, g.smite_hero_damage, 0, false);
-        for (auto& [id, b] : buildings_)
-            if (b.hp > 0 && b.faction == Faction::Thebes && distance(b.pos, at) <= g.smite_radius) damage_building(b, g.smite_building_damage, 255);
-        emit({Event::Type::GodPower, uint32_t(Power::Smite), 0, at, {}, 2});  // 2 = the bolt lands
-    }
+    tick_omens(dt);
 }
 
 // Daimons: bless, restore at shrines, and die to javelins.
@@ -204,7 +185,19 @@ CommandResult Sim::god_command(uint8_t player_index, const Command& c) {
     if (p.devotion < info->cost) return CommandResult::CannotAfford;
     const GodConfig& g = config_.gods;
     int effect = 0;  // for the event: units hit, beasts summoned
-    if ((info->id == Power::GiantCrush || info->id == Power::GiantHunt) && (!giants_.empty() || config_.match_seconds - seconds_left_ < g.giant_after_s)) return CommandResult::Invalid;  // late game only, one at a time
+    const bool giant = info->id == Power::GiantCrush || info->id == Power::GiantHunt;
+    bool giant_coming = false;
+    int summons_coming = 0;
+    for (const Omen& o : omens_) {
+        giant_coming = giant_coming || o.power == Power::GiantCrush || o.power == Power::GiantHunt;
+        summons_coming += o.power == Power::Summon;
+    }
+    if (giant && (!giants_.empty() || giant_coming || config_.match_seconds - seconds_left_ < g.giant_after_s)) return CommandResult::Invalid;  // late game only, one at a time
+    if (info->id == Power::WakeMinotaur && !maze_) return CommandResult::Invalid;
+    if (info->id == Power::Summon) {
+        for (const auto& [id, b] : beasts_) summons_coming += b.summoned && b.hp > 0;
+        if (summons_coming >= g.summon_max) return CommandResult::Invalid;
+    }
     if (info->id == Power::Guide || info->id == Power::Mislead) {
         const CommandResult r = cast_whisper(info->id == Power::Guide);
         if (r != CommandResult::Ok) return r;  // nothing spent when nobody is inside the Labyrinth
@@ -212,13 +205,111 @@ CommandResult Sim::god_command(uint8_t player_index, const Command& c) {
     }
     switch (info->id) {
         case Power::Guide:
-        case Power::Mislead: break;
+        case Power::Mislead: break;  // a sound cue: nothing to warn of
+        case Power::Daimon: {
+            const Vec2 at = map_->nearest_walkable(c.target);
+            int stand = 0;
+            Divine* oldest = nullptr;
+            for (auto& [id, d] : divines_) {
+                ++stand;
+                if (!oldest || d.age > oldest->age) oldest = &d;
+            }
+            if (stand >= g.daimon_max) {
+                oldest->post = at;  // sent again: the longest-standing Daimon is moved
+                oldest->age = 0;
+            } else {
+                Divine d;
+                d.id = new_id();
+                d.pos = d.post = at;
+                d.hp = g.daimon_hp;
+                divines_[d.id] = d;
+            }
+            effect = 1;
+            break;
+        }
+        default:  // everything else gathers first and strikes when the warning runs out
+            omens_.push_back(make_omen(info->id, player_index, info->targeted ? c.target : Vec2{}));
+            effect = 1;
+            break;
+    }
+    p.devotion -= info->cost;
+    god_cd_[size_t(info->id)] = info->cooldown_s;
+    emit({Event::Type::GodPower, uint32_t(info->id), player_index, info->targeted ? c.target : (omens_.empty() ? c.target : omens_.back().pos), {}, effect});  // 1 = cast
+    return CommandResult::Ok;
+}
+
+// Where a power will be felt, and how wide: what the warning marks.
+Sim::Omen Sim::make_omen(Power power, uint8_t caster, Vec2 aim) {
+    const GodConfig& g = config_.gods;
+    Omen o;
+    o.id = new_id();
+    o.power = power;
+    o.caster = caster;
+    o.aim = o.pos = aim;
+    o.total = o.left = power == Power::GiantCrush || power == Power::GiantHunt ? g.giant_warn_s : g.warn_s;
+    const Vec2 middle{map_->world_width() * 0.5f, map_->world_height() * 0.5f};
+    Vec2 city{0, 0};
+    int n = 0;
+    for (const auto& [id, b] : buildings_)
+        if (b.hp > 0 && b.faction == Faction::Thebes) city = city + b.pos, ++n;
+    city = n ? city * (1.0f / float(n)) : middle;
+    switch (power) {
+        case Power::Smite: o.radius = g.smite_radius; break;
+        case Power::Earthquake: o.radius = g.quake_radius; break;
+        case Power::Summon: o.radius = 4.0f; break;
+        case Power::GiantCrush: o.radius = g.giant_radius; break;
+        case Power::GiantHunt: o.pos = o.aim = middle, o.radius = g.giant_radius; break;
+        case Power::LameFoot:
+            o.pos = middle;
+            for (const auto& [id, h] : heroes_)
+                if (h.alive) o.pos = h.pos, o.radius = 4.0f;
+            break;
+        case Power::MarketFever: o.pos = shop_.exists() ? shop_.pos : middle, o.radius = 10.0f; break;
+        case Power::BadHarvest:
+        case Power::Stillness: o.pos = city, o.radius = 20.0f; break;
+        case Power::Plague: {
+            Vec2 crowd{0, 0};
+            int m = 0;
+            for (const auto& [id, u] : units_)
+                if (u.hp > 0) crowd = crowd + u.pos, ++m;
+            o.pos = m ? crowd * (1.0f / float(m)) : city, o.radius = 20.0f;
+            break;
+        }
+        default: o.pos = middle, o.radius = 0.0f; break;
+    }
+    return o;
+}
+
+void Sim::tick_omens(float dt) {
+    for (size_t i = 0; i < omens_.size();) {
+        Omen& o = omens_[i];
+        o.left -= dt;
+        if (o.power == Power::LameFoot)
+            for (const auto& [id, h] : heroes_)
+                if (h.alive && !in_maze(h.pos)) o.pos = h.pos;
+        if (o.left > 0) {
+            ++i;
+            continue;
+        }
+        const Omen due = o;
+        omens_.erase(omens_.begin() + long(i));
+        strike(due);
+    }
+}
+
+void Sim::strike(const Omen& o) {
+    const GodConfig& g = config_.gods;
+    int effect = 0;
+    switch (o.power) {
+        case Power::Guide:
+        case Power::Mislead:
+        case Power::Daimon: break;  // immediate
         case Power::GiantCrush:
         case Power::GiantHunt: {
             Giant gt;
             gt.id = new_id();
-            gt.hunt = info->id == Power::GiantHunt;
-            gt.goal = gt.pos = map_->nearest_walkable(c.target);
+            gt.hunt = o.power == Power::GiantHunt;
+            gt.goal = gt.pos = map_->nearest_walkable(o.aim);
             gt.left = g.giant_s;
             if (gt.hunt) {  // it lands on the Spartan's side of the map, far enough to be seen coming
                 gt.pos = {map_->world_width() * 0.5f, map_->world_height() * 0.5f};
@@ -232,7 +323,7 @@ CommandResult Sim::god_command(uint8_t player_index, const Command& c) {
         case Power::MarketFever: market_left_ = g.market_s; break;
         case Power::Stillness: stillness_left_ = g.stillness_s; break;
         case Power::Earthquake: {
-            const Vec2 at = c.target;
+            const Vec2 at = o.aim;
             std::vector<uint32_t> hit;
             for (auto& [id, u] : units_)
                 if (u.hp > 0 && distance(u.pos, at) <= g.quake_radius) hit.push_back(id);
@@ -258,7 +349,7 @@ CommandResult Sim::god_command(uint8_t player_index, const Command& c) {
             }
             break;
         case Power::WakeMinotaur:
-            if (!maze_) return CommandResult::Invalid;
+            if (!maze_) break;
             ++boss_.wakes;
             if (!boss_.alive) boss_.respawn = 0;  // back at once (tick_boss)
             effect = 1;
@@ -277,46 +368,22 @@ CommandResult Sim::god_command(uint8_t player_index, const Command& c) {
                 ++effect;
             }
             break;
-        case Power::Smite:
-            smites_.push_back({c.target, g.smite_delay_s});
-            effect = 1;
-            break;
-        case Power::Daimon: {
-            const Vec2 at = map_->nearest_walkable(c.target);
-            int stand = 0;
-            Divine* oldest = nullptr;
-            for (auto& [id, d] : divines_) {
-                ++stand;
-                if (!oldest || d.age > oldest->age) oldest = &d;
-            }
-            if (stand >= g.daimon_max) {
-                oldest->post = at;  // sent again: the longest-standing Daimon is moved
-                oldest->age = 0;
-            } else {
-                Divine d;
-                d.id = new_id();
-                d.pos = d.post = at;
-                d.hp = g.daimon_hp;
-                divines_[d.id] = d;
-            }
-            effect = 1;
+        case Power::Smite: {
+            std::vector<uint32_t> hit;
+            for (auto& [id, u] : units_)
+                if (u.hp > 0 && distance(u.pos, o.aim) <= g.smite_radius) hit.push_back(id);
+            for (uint32_t id : hit) damage_unit(units_[id], g.smite_unit_damage, 255), ++effect;
+            for (auto& [id, h] : heroes_)
+                if (h.alive && !in_maze(h.pos) && distance(h.pos, o.aim) <= g.smite_radius) damage_hero(h, g.smite_hero_damage, 0, false);
+            for (auto& [id, b] : buildings_)
+                if (b.hp > 0 && b.faction == Faction::Thebes && distance(b.pos, o.aim) <= g.smite_radius) damage_building(b, g.smite_building_damage, 255);
             break;
         }
-        case Power::Summon: {
-            int alive = 0;
-            for (const auto& [id, b] : beasts_) alive += b.summoned && b.hp > 0;
-            if (alive >= g.summon_max) return CommandResult::Invalid;
-            summon_beast(map_->nearest_walkable(c.target));
-            effect = 1;
-            break;
-        }
+        case Power::Summon: summon_beast(map_->nearest_walkable(o.aim)); break;
     }
-    p.devotion -= info->cost;
-    god_cd_[size_t(info->id)] = info->cooldown_s;
-    emit({Event::Type::GodPower, uint32_t(info->id), player_index, c.target, {}, effect});
-    return CommandResult::Ok;
+    (void)effect;
+    emit({Event::Type::GodPower, uint32_t(o.power), o.caster, o.pos, {}, 2});  // 2 = it strikes
 }
-
 
 
 // ---- Deals: the Gods as patrons -------------------------------------------------------------------------------------

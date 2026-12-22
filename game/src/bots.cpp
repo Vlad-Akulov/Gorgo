@@ -308,7 +308,7 @@ void Bot::think_gods(Sim& sim, uint8_t player) {
             for (const auto& [bid, b] : sim.beasts())
                 if (b.hp > 0 && distance(b.pos, hero_pos) <= 40.0f && cast(Power::RouseBeasts)) return;
             const auto hh = sim.heroes().find(hero_id);
-            if (hh != sim.heroes().end() && cast(Power::Smite, hero_pos + hh->second.vel * sim.config().gods.smite_delay_s)) return;  // where he will be
+            if (hh != sim.heroes().end() && cast(Power::Smite, hero_pos + hh->second.vel * sim.config().gods.warn_s * 0.5f)) return;  // part of the way ahead of him
         }
         if (hero_alive && cast(Power::Summon, hero_pos + Vec2{18.0f, 0})) return;
     } else {
@@ -945,6 +945,24 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
 
     HeroInput in;
     in.seq = uint32_t(sim.tick_count());
+
+    // The sky is about to strike where he stands: get out from under it.
+    for (const Sim::Omen& o : sim.omens()) {
+        if (o.power != Power::Smite && o.power != Power::Earthquake) continue;
+        if (distance(h.pos, o.aim) > o.radius + 1.0f) continue;
+        const Vec2 away = distance(h.pos, o.aim) < 0.1f ? Vec2{1, 0} : normalized(h.pos - o.aim);
+        const float base = std::atan2(away.y, away.x);
+        Vec2 way = away;
+        for (const float turn : {0.0f, 0.6f, -0.6f, 1.2f, -1.2f, 1.9f, -1.9f, 2.6f, -2.6f}) {
+            way = {std::cos(base + turn), std::sin(base + turn)};
+            if (map.ray_distance(h.pos, way, 9.0f) >= 8.5f) break;
+        }
+        in.yaw = yaw_for(way);
+        in.move_y = 127;
+        route_.clear();
+        sim.set_hero_input(player, in);
+        return;
+    }
 
     // Aim error is re-drawn a few times a second (a hand, not a tremor).
     if (clock_ >= aim_resample_) {
