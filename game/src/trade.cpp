@@ -42,6 +42,7 @@ int Sim::upgrade_level(uint8_t player, Item item) const {
 }
 
 bool Sim::unit_unlocked(uint8_t player, UnitKind kind) const {
+    if (player < players_.size() && players_[player].faction == Faction::Athens) return true;  // no build-up for them: trade is their pace
     if (kind == UnitKind::Trader) return true;
     if (kind != UnitKind::Shieldwall && kind != UnitKind::Brute && kind != UnitKind::Slinger && kind != UnitKind::Drummer) return true;
     if (!in_buildup()) return true;
@@ -358,6 +359,7 @@ namespace gorgo::game {
 // walks home. (Orders from the player still win: this only acts on an idle trader.)
 void Sim::tick_trader(Unit& u) {
     if (u.order != Unit::Order::Idle || !port_.exists()) return;
+    if (players_[u.owner].faction == Faction::Athens) return tick_athenian_trader(u);
     const TradeConfig& t = config_.trade;
     const bool caravan = players_[u.owner].faction == Faction::Merchants;
     const Vec2 home = caravan ? shop_.pos : map_->nearest_walkable(map_->start("thebes") + Vec2{0, 8.0f});
@@ -391,6 +393,7 @@ void Sim::tick_trader(Unit& u) {
             return;
         }
     }
+    if (athens_present() && !caravan && theban_trader_farm(u)) return;
     TradePost* near_post = nullptr;
     float best = t.post_search_m;
     for (TradePost& tp : posts_) {

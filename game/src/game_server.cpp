@@ -49,7 +49,7 @@ void GameServer::reset_match() {
     sim_->add_player(Faction::Thebes, "Thebes", true);
     sim_->add_player(Faction::Gods, "Gods", true);
     sim_->add_player(Faction::Merchants, "Merchants", true);
-    sim_->add_player(Faction::Odysseus, "Odysseus", true);
+    sim_->add_player(Faction::Athens, "Athens", true);
     for (Peer& p : peers_) p = Peer{};
     live_.clear();
     previous_live_.clear();
@@ -151,8 +151,7 @@ void GameServer::on_join(uint16_t client, const Join& j) {
     }
     for (uint8_t i = 0; i < seats_.size(); ++i) {
         const Player* pl = sim_->player(i);
-        const bool wants_infil = j.faction == Faction::Odysseus;
-        if (wants_infil ? !(pl->faction == Faction::Sparta && pl->role == 1) : (pl->faction != j.faction || pl->role == 1)) continue;
+        if (pl->faction != j.faction) continue;
         if (seats_[i].human()) continue;
         seats_[i].client = client;
         peer.player = i;
@@ -169,7 +168,7 @@ void GameServer::on_join(uint16_t client, const Join& j) {
         w.maze = maze_ != nullptr;
         w.maze_season = config_.maze_season;
         server_.send(client, kChannelReliable, encode(w));
-        server_.set_send_rate(client, j.faction == Faction::Sparta || j.faction == Faction::Odysseus ? 60.0 : 30.0);
+        server_.set_send_rate(client, j.faction == Faction::Sparta ? 60.0 : 30.0);
         pocket_welcome(client);
         if (sim_->phase() == kPhaseWaiting) sim_->begin_match();
         return;
@@ -347,7 +346,7 @@ void GameServer::publish() {
             s.progress = uint8_t(std::clamp(int((1.0f - b.build_left / 10.0f) * 100.0f), 0, 100));
         }
         s.owner = b.owner;
-        s.queued = uint8_t(std::min<size_t>(b.queue.size(), 255));
+        s.queued = uint8_t(std::min<size_t>(b.queue.size(), 15) | (b.kind == BuildingKind::Farm || b.kind == BuildingKind::Workshop ? std::clamp(b.stock, 0, 15) << 4 : 0));
         s.pack(out);
         upsert(id, kTypeBuilding, buf, kBuildingStateSize, b.pos, b.owner, b.faction);
     }
@@ -517,13 +516,23 @@ void GameServer::publish() {
         s.seat = i;
         s.standards = uint8_t(p->standards);
         s.goods = uint8_t(std::clamp(p->goods, 0, 255));
-        if (p->faction == Faction::Thebes) {  // Bronze income per second, tenths, in reserved[0..1] (little endian)
-            const int tenths = int(std::lround(sim_->bronze_income() * 10.0f));
+        if (p->faction == Faction::Thebes || p->faction == Faction::Athens) {  // Bronze income per second, tenths, in reserved[0..1] (little endian)
+            const int tenths = int(std::lround((p->faction == Faction::Athens ? config_.sim.athens.base_bronze : sim_->bronze_income()) * 10.0f));
             s.reserved[0] = uint8_t(tenths & 0xFF), s.reserved[1] = uint8_t((tenths >> 8) & 0xFF);
             s.reserved[2] = uint8_t(std::min<size_t>(sim_->population(i), 255));  // live plus queued units
             s.reserved[3] = uint8_t(std::min<size_t>(sim_->population_cap(), 255));
             const int wood = int(std::clamp(p->wood, 0.0, 65535.0));  // hero_alive and respawn_ds carry no meaning for Thebes: wood, little endian
             s.hero_alive = uint8_t(wood & 0xFF), s.respawn_ds = uint8_t((wood >> 8) & 0xFF);
+        }
+        if (p->faction == Faction::Thebes) s.goods = uint8_t(std::clamp(p->arms, 0, 255));  // Arms bought from Athens
+        if (p->faction == Faction::Athens) {  // reserved[4] = Grain waiting on the Farms, goods = Arms waiting in the Workshops (both cap 255)
+            int grain = 0, arms = 0;
+            for (const auto& [bid, b] : sim_->buildings()) {
+                if (b.owner != i || b.hp <= 0) continue;
+                if (b.kind == BuildingKind::Farm) grain += b.stock;
+                if (b.kind == BuildingKind::Workshop) arms += b.stock;
+            }
+            s.reserved[4] = uint8_t(std::min(grain, 255)), s.goods = uint8_t(std::min(arms, 255));
         }
         if (p->faction == Faction::Gods) {
             // Devotion rides in `bronze`. The 11 cooldowns are 5 bits each (units of 2 s, rounded up, cap 62 s),
@@ -649,7 +658,7 @@ void GameServer::send_snapshots() {
     for (uint16_t c = 0; c < peers_.size(); ++c) {
         const Peer& peer = peers_[c];
         if (peer.player == kNone && !peer.spectator) continue;
-        if (peer.player != kNone && sim_->player(peer.player)->faction == Faction::Thebes && (t + c) % theban_every != 0) continue;
+        if (peer.player != kNone && (sim_->player(peer.player)->faction == Faction::Thebes || sim_->player(peer.player)->faction == Faction::Athens) && (t + c) % theban_every != 0) continue;
         auto snap = writer_->build_snapshot(c, uint32_t(t), [this](uint16_t client, const net::EntityInfo& e) { return interested(client, e); });
         if (!snap.empty()) server_.send(c, kChannelSnapshot, snap);
     }

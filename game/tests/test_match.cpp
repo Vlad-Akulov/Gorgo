@@ -106,10 +106,15 @@ TEST(match_theban_is_fogged_and_commands_work) {
     CHECK(c.welcome().has_value());
     CHECK(c.world().me.has_value());
     CHECK(c.world().me->bronze > 0);
-    CHECK_EQ(c.world().buildings.size(), size_t(4));  // own tooth fields; the Spartan's Standards are far away
+    size_t own = 0;  // own tooth fields and towers (Athens' town is in view too: the two RTS seats share sight); the Spartan's Standards are far away
+    for (const auto& b : c.world().buildings) own += b.s.owner == c.welcome()->player;
+    CHECK_EQ(own, size_t(4));
     CHECK(c.world().heroes.empty());                  // the enemy hero is out of sight
 
-    uint32_t field = c.world().buildings[0].id;
+    const uint8_t me = c.welcome()->player;
+    uint32_t field = 0;
+    for (const auto& b : c.world().buildings)
+        if (b.s.owner == me && b.s.kind == uint8_t(BuildingKind::ToothField) && !field) field = b.id;
     Command sow;
     sow.type = Command::Type::Sow;
     sow.building = field;
@@ -118,14 +123,19 @@ TEST(match_theban_is_fogged_and_commands_work) {
     rig.run(3.5);
     auto results = c.take_command_results();
     CHECK(!results.empty() && results[0] == CommandResult::Ok);
-    CHECK(!c.world().units.empty());
+    const auto mine = [&]() -> const WorldView::U* {
+        for (const auto& u : c.world().units)
+            if (u.s.owner == me) return &u;
+        return nullptr;
+    };
+    CHECK(mine() != nullptr);
 
     // order the unit to march at the enemy; it must end up far from where it started
     Command mv;
     mv.type = Command::Type::Move;
-    mv.units = {c.world().units[0].id};
+    mv.units = {mine()->id};
     mv.target = rig.server->sim().map().start("sparta");
-    const int32_t x0 = c.world().units[0].s.x_cm;
+    const int32_t x0 = mine()->s.x_cm;
     c.send_command(mv);
     // (the Spartan bot may shoot it down on the way, so look for it moving at any moment)
     bool moved = false;

@@ -3,6 +3,12 @@ extends CanvasLayer
 # field panel (sow buttons, queue), selection summary, minimap, selection box.
 
 const MinimapScript := preload("res://scripts/rts/rts_minimap.gd")
+const SOW_ATHENS := [
+	{"kind": 4, "name": "Worker", "cost": 12, "key": "1"},
+	{"kind": 7, "name": "Trader", "cost": 25, "key": "2"},
+	{"kind": 5, "name": "Slinger", "cost": 40, "key": "3"},
+	{"kind": 9, "name": "Hoplite", "cost": 70, "key": "4"},
+]
 const SOW := [
 	{"kind": 1, "name": "Runner", "cost": 15, "key": "1"},
 	{"kind": 2, "name": "Shieldwall", "cost": 30, "key": "2"},
@@ -116,7 +122,7 @@ func _ready() -> void:
 	col.add_child(sow_hint)
 	var brow := HBoxContainer.new()
 	col.add_child(brow)
-	for s in SOW:
+	for s in (SOW_ATHENS if view.athens else SOW):
 		var b := Button.new()
 		b.text = "%s %s\n%d" % [s.key, s.name, s.cost]
 		b.custom_minimum_size = Vector2(78, 46)
@@ -124,11 +130,11 @@ func _ready() -> void:
 		brow.add_child(b)
 		sow_buttons[s.kind] = b
 	build_button = Button.new()
-	build_button.text = "B Field\n90 + 30w"
+	build_button.text = "B Agora\n90" if view.athens else "B Field\n90 + 30w"
 	build_button.custom_minimum_size = Vector2(78, 46)
 	build_button.pressed.connect(func(): view.start_build(2))
 	brow.add_child(build_button)
-	for spec in [[4, "V Sawmill\n80"], [5, "N Barracks\n70 + 60w"], [6, "M Pit\n90 + 80w"]]:
+	for spec in ([[7, "V Farm\n100"], [8, "N Workshop\n160"]] if view.athens else [[4, "V Sawmill\n80"], [5, "N Barracks\n70 + 60w"], [6, "M Pit\n90 + 80w"]]):
 		var bb := Button.new()
 		bb.text = spec[1]
 		bb.custom_minimum_size = Vector2(86, 46)
@@ -156,7 +162,7 @@ func _ready() -> void:
 	go.pressed.connect(func(): view.send_to_shop())
 	brow.add_child(go)
 	shop_row = srow
-	hint_label = _label(UiKit.hint_for(int(view.net.me_faction) if view.gods_panel != null else Net.FACTION_THEBES), UiKit.FONT_SMALL, UiKit.MUTED)
+	hint_label = _label(UiKit.hint_for(int(view.net.me_faction) if (view.gods_panel != null or view.athens) else Net.FACTION_THEBES), UiKit.FONT_SMALL, UiKit.MUTED)
 	col.add_child(hint_label)
 
 	box_layer = Control.new()
@@ -203,8 +209,10 @@ func _process(dt: float) -> void:
 		bronze_label.text = "Devotion  %d  (+%.2f/s from followers)" % [int(me.get("devotion", 0)), view.gods_panel.followers_now() * view.gods_panel.FOLLOWER_RATE]
 	else:
 		bronze_label.text = "Bronze  %d" % bronze if income == null else "Bronze  %d  (+%.1f/s)" % [bronze, float(income)]
-		if view.is_tiered():
-			bronze_label.text += "     Wood  %d" % int(me.get("wood", 0))
+		if view.athens:
+			bronze_label.text += "     Grain  %d     Arms  %d" % [int(me.get("grain", 0)), int(me.get("arms", 0))]
+		elif view.is_tiered():
+			bronze_label.text += "     Wood  %d" % int(me.get("wood", 0)) + ("     Arms  %d" % int(me.get("arms", 0)) if int(me.get("arms", 0)) > 0 else "")
 	_update_shop(me, bronze)
 	var pop: int = int(me.get("pop", 0))
 	var pop_cap: int = int(me.get("pop_cap", 0))
@@ -225,7 +233,7 @@ func _process(dt: float) -> void:
 		0: banner.text = "Waiting for the match"
 		2:
 			var w := int(m.get("winner", 0))
-			banner.text = "Draw" if w == 0 else ("Thebes win" if w == 2 else ("The Gods win" if w == 4 else ("The Merchants win" if w == 5 else ("Odysseus wins" if w == 7 else "Sparta wins"))))
+			banner.text = {0: "Draw", 2: "Thebes win", 4: "The Gods win", 5: "The Merchants win", 7: "Odysseus wins", 8: "Athens wins"}.get(w, "Sparta wins")
 		_: banner.text = ""
 
 	var counts = view.selection_counts()
@@ -251,13 +259,15 @@ func _process(dt: float) -> void:
 	goal_label.visible = view.gods_panel == null and _age < 12.0 and int(m.get("phase", 1)) != 2
 	var queued: int = int(field.get("queued", 0)) if not field.is_empty() else 0
 	var season_n := int((view._world.get("shop", {}) as Dictionary).get("season", 3)) if view._world.get("shop", null) is Dictionary else 3
-	for s in SOW:
+	for s in (SOW_ATHENS if view.athens else SOW):
 		var why := ""
 		var field_k: Dictionary = view.field_for(s.kind) if view.is_tiered() else field
 		if view.is_tiered() and field_k.is_empty():
-			why = "%s is raised at the %s: build one (%s)." % [s.name, "Barracks" if s.kind in [2, 5] else ("Pit" if s.kind in [3, 6] else "tooth field"), "N" if s.kind in [2, 5] else ("M" if s.kind in [3, 6] else "B")]
+			why = "%s is raised at the %s: build one (%s)." % [s.name, "Workshop" if s.kind == 9 else ("Barracks" if s.kind in [2, 5] else ("Pit" if s.kind in [3, 6] else ("Agora" if view.athens else "tooth field"))), "N" if s.kind in [2, 5, 9] else ("M" if s.kind in [3, 6] else "B")]
 		elif view.is_tiered() and int(field_k.queued) >= 4:
 			why = "That building's queue is full (4)."
+		elif s.kind == 9 and int(field_k.get("stock", 0)) <= 0:
+			why = "A Hoplite needs an Arm: haul Grain from a Farm to the Workshop and wait."
 		elif field.is_empty() and not view.is_tiered():
 			why = "You have no tooth field. Press B to build one."
 		elif field.get("building", false):
@@ -335,6 +345,8 @@ func _update_shop(me: Dictionary, bronze: int) -> void:
 ## Troops that are not available yet: Shieldwalls and Brutes need their drill in the build-up (the shop sells them),
 ## Slingers and Drummers arrive when the build-up ends (season 3).
 func _locked(kind: int, me: Dictionary, season: int) -> bool:
+	if view.athens:
+		return false
 	if view.is_tiered():
 		return kind == 5 or kind == 6 if season <= 2 else false
 	if season > 2:

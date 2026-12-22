@@ -50,6 +50,10 @@ private:
     void think_gods(Sim& sim, uint8_t player);
     void think_merchants(Sim& sim, uint8_t player);
     void think_odysseus(Sim& sim, uint8_t player);
+    void think_athens(Sim& sim, uint8_t player);
+    void thebes_arms(Sim& sim, uint8_t player);  // a Theban unit walks to an Athenian Workshop to buy Arms
+    uint32_t arms_runner_ = 0;
+    double next_athens_ = 0;
     void answer_deals(Sim& sim, uint8_t player);
     float noise();  // uniform in [-1, 1], deterministic
 

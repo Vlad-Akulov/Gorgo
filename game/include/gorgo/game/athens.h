@@ -1,0 +1,33 @@
+// Athens: the second RTS seat (docs/features/athens.md). Where Thebes win by sowing a horde out of Bronze and wood, Athens
+// win by producing: Farms grow Grain (workers tend them), Traders haul it, Workshops turn Grain into Arms, Arms raise
+// Hoplites, and the surplus feeds the other seats. Thebes pay Athens for Grain (at the farm) and for Arms (at the workshop;
+// an Arm replaces the wood of a Barracks or Pit troop); the port pays for Grain; the Spartan raids all of it.
+// Athens' Deed is trade: reach the Kleos goal first. Every number is a guess for a playtest to move.
+#pragma once
+
+namespace gorgo::game {
+
+struct AthensConfig {
+    double start_bronze = 160.0;
+    float base_bronze = 0.8f;          // per second, a trickle (Thebes' mines give far more; Athens live off trade)
+    int agora_cost = 90, farm_cost = 100, workshop_cost = 160;
+    int max_farms = 5, max_workshops = 2, max_agoras = 3;
+    float tend_radius = 7.0f;          // workers this close to a Farm tend it
+    int workers_per_farm = 3;
+    float grain_s = 14.0f;             // seconds per Grain at one worker; more workers are faster
+    int farm_cap = 12;
+    int workshop_grain_cap = 8;        // Grain a Workshop holds, waiting to be worked
+    int grain_per_arm = 2;
+    float arm_s = 7.0f;                // seconds to make one Arm
+    int arms_cap = 10;
+    int hoplite_bronze = 70;           // plus one Arm
+    float reach = 7.0f;                // a Trader this close can load, unload and sell
+    int farm_price = 5;                // Bronze a Thebes Trader pays per Grain at an Athenian Farm (Athens keeps it)
+    int arm_price = 22;                // Bronze a Theban pays per Arm at a Workshop
+    int theban_arms_cap = 6;           // Arms a Theban can hold
+    int grain_per_kleos = 5;           // Grain sold at the port or to Thebes, per Kleos
+    int arms_per_kleos = 2;            // Arms sold to Thebes, per Kleos
+    int port_bonus_pct = 25;           // Athenian ships get this much more at the port
+};
+
+}  // namespace gorgo::game

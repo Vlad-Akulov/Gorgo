@@ -22,6 +22,7 @@
 #include "gorgo/game/schema.h"
 #include "gorgo/game/gods.h"
 #include "gorgo/game/merchants.h"
+#include "gorgo/game/athens.h"
 #include "gorgo/game/objectives.h"
 #include "gorgo/game/world_events.h"
 #include "gorgo/game/trade.h"
@@ -237,6 +238,7 @@ struct SimConfig {
     AbilityConfig abilities;
     GodConfig gods;
     MerchantConfig merchants;
+    AthensConfig athens;
     EconomyConfig economy;
     InfiltratorConfig infil;
 };
@@ -335,6 +337,9 @@ struct Building {
     float sow_left = 0;
     float kleos_in = 5.0f;       // standard: time until it next earns Kleos
     float build_left = 0;        // tooth field: seconds until it can sow (a new one is raised, not bought finished)
+    int stock = 0;               // Athens: Grain on a Farm, Arms in a Workshop
+    int input = 0;               // Athens: Grain a Workshop is waiting to work
+    float prod = 0;              // Athens: seconds of work toward the next Grain / Arm
 };
 
 struct Node {
@@ -355,6 +360,7 @@ struct Player {
     double devotion = 0;                // the Gods' purse (gods.h)
     double spent = 0;                   // paid across the merchants' counter: earns the standing discount
     int goods = 0;                      // monster materials the Spartan carries
+    int arms = 0;                       // Thebes: Arms bought from Athens (they stand in for wood)
     double drachma = 0;                 // Spartan money (shrines, kills), spent at the shop
     uint8_t upgrades[kItemSlots] = {};  // levels bought, indexed by Item
     uint8_t weapons_owned = 0;          // bit n set: the shop's weapon in slot n is bought
@@ -459,7 +465,7 @@ public:
     // Which buildings raise which units (tiered economy: field = Runner, Worker, Trader; Barracks = Shieldwall, Slinger;
     // Pit = Brute, Drummer; classic: every unit comes from a tooth field).
     bool can_make(const Building& b, UnitKind kind) const;
-    static bool raises_units(BuildingKind k) { return k == BuildingKind::ToothField || k == BuildingKind::Barracks || k == BuildingKind::Pit; }
+    static bool raises_units(BuildingKind k) { return k == BuildingKind::ToothField || k == BuildingKind::Barracks || k == BuildingKind::Pit || k == BuildingKind::Workshop; }
     int workers_near(Vec2 at, float radius, uint32_t except = 0) const;
     int workers_at(const Node& mine, uint32_t except = 0) const;  // workers within a mine's radius
     // Test hook: hurts a hero as an enemy would (respawn protection and the diminishing reward apply).
@@ -517,6 +523,8 @@ public:
     bool shop_open() const;
     // ---- the Merchants (merchants.h)
     bool has_merchants() const;
+    bool is_rts(uint8_t player) const { return player < players_.size() && (players_[player].faction == Faction::Thebes || players_[player].faction == Faction::Athens); }  // seats that sow units
+    bool has_athens() const { return athens_present(); }
     const MerchantState& merchant() const { return merchant_; }
     int merchant_guards() const { return merchant_.guards; }
     // ---- the Gods
@@ -606,6 +614,15 @@ private:
     void init_trade();
     void tick_trader(Unit& u);
     void init_objectives();
+    // ---- Athens (athens.h, game/src/athens.cpp)
+    void tick_athens(float dt);
+    void tick_athenian_trader(Unit& u);
+    CommandResult build_athenian(uint8_t player, const Command& c);
+    bool athens_present() const;
+    bool theban_trader_farm(Unit& u);   // a Theban Trader buys Grain at an Athenian Farm; true if it acted
+    void athens_sale(int grain, int arms);   // trade that counts toward the Athenian Deed
+    double athens_grain_progress_ = 0, athens_arms_progress_ = 0;
+
     // ---- the Merchants (merchants.h, game/src/merchants.cpp)
     void tick_merchants(float dt);
     CommandResult merchant_command(uint8_t player_index, const Command& c);
@@ -691,7 +708,7 @@ private:
     std::vector<BashRam> bashes_;
     std::vector<Projectile> projectiles_;
     uint32_t next_projectile_ = 1;
-    int kleos_[8] = {};
+    int kleos_[9] = {};
     uint32_t next_id_ = 1;
     uint8_t phase_ = kPhaseWaiting;
     Faction winner_ = Faction::None;

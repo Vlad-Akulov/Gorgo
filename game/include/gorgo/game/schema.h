@@ -19,7 +19,8 @@
 
 namespace gorgo::game {
 
-enum class Faction : uint8_t { None = 0, Sparta = 1, Thebes = 2, Argo = 3, Gods = 4, Merchants = 5, Spectator = 6, Odysseus = 7 };  // Odysseus: a join/welcome value only; the player is a Sparta-faction hero with Player::role = 1 (docs/prototype.md, "The infiltrator")  // Argo: the pocket's turn-based player; has no sim player, see docs/pocket.md
+enum class Faction : uint8_t { None = 0, Sparta = 1, Thebes = 2, Argo = 3, Gods = 4, Merchants = 5, Spectator = 6, Odysseus = 7, Athens = 8 };  // Athens: the second RTS seat (docs/features/athens.md); its units and buildings carry Faction::Thebes on the wire, the owner tells them apart
+// (Odysseus, the line below, is being scrapped)  // Odysseus: a join/welcome value only; the player is a Sparta-faction hero with Player::role = 1 (docs/prototype.md, "The infiltrator")  // Argo: the pocket's turn-based player; has no sim player, see docs/pocket.md
 const char* to_string(Faction f);
 
 // Replication entity types.
@@ -44,8 +45,8 @@ inline constexpr uint8_t kObjBeacon = 6, kObjDivine = 5;  // beacon (6): progres
 // (kObjDivine:) a Gods' Daimon: progress = hp percent, reserved[0] = aura, reserved[1] = mode
 inline constexpr uint8_t kTypeMonster = 7; // a roaming neutral monster (world/wander), see monsters.h
 
-enum class UnitKind : uint8_t { Runner = 1, Shieldwall = 2, Brute = 3, Worker = 4, Slinger = 5, Drummer = 6, Trader = 7, Guard = 8 };
-enum class BuildingKind : uint8_t { Standard = 1, ToothField = 2, Tower = 3, Sawmill = 4, Barracks = 5, Pit = 6 };
+enum class UnitKind : uint8_t { Runner = 1, Shieldwall = 2, Brute = 3, Worker = 4, Slinger = 5, Drummer = 6, Trader = 7, Guard = 8, Hoplite = 9 };
+enum class BuildingKind : uint8_t { Standard = 1, ToothField = 2, Tower = 3, Sawmill = 4, Barracks = 5, Pit = 6, Farm = 7, Workshop = 8 };  // Farm and Workshop are Athens': BuildingState.queued = queue length (low nibble) | stock (high nibble: grain on a Farm, arms in a Workshop)
 
 inline constexpr size_t kUnitStateSize = 16;
 inline constexpr size_t kHeroStateSize = 32;

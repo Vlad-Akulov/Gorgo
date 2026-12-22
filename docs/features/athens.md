@@ -1,0 +1,38 @@
+# Athens: the City League (second strategy seat)
+
+Replaces the Odysseus seat (server seat, join value, menu row and bot are gone; the infiltrator code in `sim.cpp` is dead
+weight that tests still exercise and can be deleted later).
+
+Athens play the same RTS view as Thebes with a different engine. Where Thebes win by sowing a horde from mines and wood,
+Athens win by producing and trading. Every number is a guess in `AthensConfig` (`game/include/gorgo/game/athens.h`).
+
+## The loop
+
+- **Farms** (build V, 100 Bronze, up to 5): up to three Workers standing at a Farm grow Grain (14 s per Grain per worker, so
+  three workers make one every ~4.7 s), up to 12 held. A Gods' bad harvest slows them.
+- **Traders** (Agora, 25 Bronze) work by themselves when idle: load Grain at a Farm, carry it to a **Workshop** with room, else to
+  the port, which pays 25% more to Athens than to anyone else.
+- **Workshops** (build N, 160 Bronze, up to 2) turn 2 Grain into 1 Arm in 7 s (hold 10 Arms, 8 Grain).
+- **Hoplites** (Workshop, 70 Bronze + 1 Arm): 320 hp, 6.5 m/s, 18 damage. **Slingers**, Workers and Traders come from the Agora.
+- **Income**: 0.8 Bronze/s base, the port, and Thebes.
+
+## What makes it coupled
+
+- A Theban unit standing at a Workshop buys Arms (22 Bronze each, Athens keep it). One Arm replaces the wood of a Barracks or
+  Pit troop, so Thebes can swap wood for Athenian Bronze. Thebes hold at most 6 Arms.
+- A Theban Trader walks to an Athenian Farm and buys Grain (5 Bronze each, Athens keep it) to sell at the port.
+- The Deed: every 5 Grain sold (port or Thebes) and every 2 Arms sold to Thebes is one Kleos; first to the goal ahead of both
+  sides wins (`Faction::Athens` Kleos track, like the Merchants').
+- Athens' buildings carry the wire faction `Thebes`, so the Spartan hero, towers, Gods powers and fog treat them as part of the
+  Theban side; the owner tells them apart. Both RTS seats share sight.
+- Seat order in `GameServer::reset_match`: Sparta, Thebes, Gods, Merchants, Athens (the slot Odysseus had).
+
+## Wire and bridge
+
+- Faction 8; UnitKind 9 Hoplite; BuildingKind 7 Farm, 8 Workshop. `BuildingState.queued` = queue (low nibble) | stock (high nibble).
+- Player state: Athens `reserved[4]` = Grain on the Farms, `goods` = Arms in the Workshops; a Thebes player's `goods` = Arms held.
+- Bridge JSON: building rows have an 11th element `stock`; `me` has `arms` and `grain`; build `kind` 7 and 8; sow `kind` 9.
+- Client: `--view=athens` (menu card "Athens"), keys 1-4 sow Worker/Trader/Slinger/Hoplite, B/V/N build Agora/Farm/Workshop.
+- Bot: `Bot::think_athens`; Theban bots send a Runner to a stocked Workshop (`Bot::thebes_arms`).
+
+Tests: `game/tests/test_athens.cpp`.

@@ -86,7 +86,7 @@ TEST(bridge_parses_input_and_commands_strictly) {
     auto s = parse_command(*Json::parse(R"({"type":"sow","building":7,"kind":3})"));
     CHECK(s && s->type == Command::Type::Sow && s->building == 7 && s->kind == UnitKind::Brute);
     CHECK(parse_command(*Json::parse(R"({"type":"stop","units":[1]})")).has_value());
-    CHECK(!parse_command(*Json::parse(R"({"type":"sow","building":7,"kind":9})")));
+    CHECK(!parse_command(*Json::parse(R"({"type":"sow","building":7,"kind":10})")));
     CHECK(!parse_command(*Json::parse(R"({"type":"move","units":[],"x":1,"y":1})")));
     CHECK(!parse_command(*Json::parse(R"({"type":"move","units":["a"],"x":1,"y":1})")));
     CHECK(!parse_command(*Json::parse(R"({"type":"move","units":[1],"x":1})")));
