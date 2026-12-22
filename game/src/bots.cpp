@@ -53,6 +53,99 @@ void Bot::think(Sim& sim, uint8_t player) {
     else if (p->faction == Faction::Thebes) think_thebes(sim, player);
     else if (p->faction == Faction::Gods) think_gods(sim, player);
     else if (p->faction == Faction::Merchants) think_merchants(sim, player);
+    else if (p->faction == Faction::Athens) think_athens(sim, player);
+}
+
+// ---- Athens: tend the farms, haul grain, make arms, raise hoplites, and answer a hero who comes near ----------------------
+
+void Bot::think_athens(Sim& sim, uint8_t player) {
+    if (clock_ < next_athens_) return;
+    next_athens_ = clock_ + 2.0;
+    const AthensConfig& a = sim.config().athens;
+    const Player& p = *sim.player(player);
+    int workers = 0, traders = 0, farms = 0, workshops = 0, agoras = 0;
+    std::vector<uint32_t> hoplites;
+    Vec2 base{};
+    for (const auto& [id, u] : sim.units()) {
+        if (u.owner != player || u.hp <= 0) continue;
+        workers += u.kind == UnitKind::Worker;
+        traders += u.kind == UnitKind::Trader;
+        if (u.kind == UnitKind::Hoplite) hoplites.push_back(id);
+    }
+    for (const auto& [id, b] : sim.buildings()) {
+        if (b.owner != player || b.hp <= 0) continue;
+        farms += b.kind == BuildingKind::Farm;
+        workshops += b.kind == BuildingKind::Workshop;
+        agoras += b.kind == BuildingKind::ToothField;
+        if (b.kind == BuildingKind::Workshop) base = b.pos;
+    }
+    // Build: a farm first, then a second workshop, then more farms (each beside what stands).
+    auto build = [&](BuildingKind kind) {
+        for (const auto& [id, b] : sim.buildings()) {
+            if (b.owner != player || b.hp <= 0 || b.kind == BuildingKind::Tower) continue;
+            for (float k = 0; k < 6; ++k) {
+                Command c;
+                c.type = Command::Type::Build;
+                c.building = uint32_t(kind);
+                const float ang = 1.1f * k + float(id);
+                c.target = sim.map().nearest_walkable(b.pos + Vec2{std::cos(ang), std::sin(ang)} * 9.0f);
+                if (sim.command(player, c) == CommandResult::Ok) return true;
+            }
+        }
+        return false;
+    };
+    if (farms < 2 && p.bronze >= a.farm_cost) build(BuildingKind::Farm);
+    else if (workshops < 2 && p.bronze >= a.workshop_cost + 120) build(BuildingKind::Workshop);
+    else if (farms < a.max_farms && p.bronze >= a.farm_cost + 150) build(BuildingKind::Farm);
+    // Raise: workers for the farms, two traders, then hoplites (and now and then a slinger).
+    auto sow = [&](BuildingKind at, UnitKind kind) {
+        for (const auto& [id, b] : sim.buildings()) {
+            if (b.owner != player || b.kind != at || b.hp <= 0 || b.build_left > 0 || b.queue.size() >= 2) continue;
+            Command c;
+            c.type = Command::Type::Sow;
+            c.building = id;
+            c.kind = kind;
+            if (sim.command(player, c) == CommandResult::Ok) return true;
+        }
+        return false;
+    };
+    if (workers < std::min(3 * farms, 8)) sow(BuildingKind::ToothField, UnitKind::Worker);
+    else if (traders < 2 + (farms >= 3)) sow(BuildingKind::ToothField, UnitKind::Trader);
+    else if (!sow(BuildingKind::Workshop, UnitKind::Hoplite) && p.bronze > 250 && ++sow_counter_ % 3 == 0) sow(BuildingKind::ToothField, UnitKind::Slinger);
+    // Defend: hoplites go for a hero near anything of ours, otherwise stand by the workshop.
+    const Hero* hero = nullptr;
+    for (const auto& [id, h] : sim.heroes())
+        if (h.alive && !sim.is_infiltrator(h.owner) && distance(h.pos, base) < 70.0f) hero = &h;
+    if (!hoplites.empty()) {
+        Command c;
+        c.type = hero ? Command::Type::AttackMove : Command::Type::Move;
+        c.units.assign(hoplites.begin(), hoplites.begin() + long(std::min<size_t>(hoplites.size(), 60)));
+        c.target = hero ? hero->pos : base + Vec2{6.0f, 8.0f};
+        sim.command(player, c);
+    }
+    (void)agoras;
+}
+
+// A Theban unit goes to the Workshop that has Arms while Thebes hold few: an Arm stands in for the wood of a troop.
+void Bot::thebes_arms(Sim& sim, uint8_t player) {
+    const Player& p = *sim.player(player);
+    if (!sim.has_athens() || p.arms >= 3 || p.bronze < 80 + sim.config().athens.arm_price) return;
+    const Building* shop = nullptr;
+    for (const auto& [id, b] : sim.buildings())
+        if (b.kind == BuildingKind::Workshop && b.hp > 0 && b.build_left <= 0 && b.stock > 0) shop = &b;
+    if (!shop) return;
+    const Unit* u = nullptr;
+    if (auto it = sim.units().find(arms_runner_); it != sim.units().end() && it->second.hp > 0 && it->second.owner == player) u = &it->second;
+    if (!u)
+        for (const auto& [id, o] : sim.units())
+            if (o.owner == player && o.hp > 0 && o.kind == UnitKind::Runner) { u = &o; break; }
+    if (!u) return;
+    arms_runner_ = u->id;
+    Command c;
+    c.type = Command::Type::Move;
+    c.units = {u->id};
+    c.target = shop->pos + Vec2{2.0f, 0};
+    sim.command(player, c);
 }
 
 // ---- Deals: a bot takes any boon the Gods offer, except a Descent (it cannot find its way in the Labyrinth) -----------
@@ -336,6 +429,7 @@ void Bot::thebes_build(Sim& sim, uint8_t player) {
 void Bot::think_thebes(Sim& sim, uint8_t player) {
     if (clock_ < next_decision_) return;
     next_decision_ = clock_ + 0.5;
+    thebes_arms(sim, player);
 
     // Workers first: Bronze comes from them. Four early, up to six once the mines are ours.
     {

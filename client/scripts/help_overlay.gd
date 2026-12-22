@@ -31,6 +31,29 @@ const SPARTA := {
 	],
 }
 
+const ATHENS := {
+	"title": "ATHENS: the City League",
+	"goal": "You win by trade: every 5 Grain sold at the port or to Thebes and every 2 Arms sold to Thebes is a Kleos, and the first to the goal wins. You make nothing from mines. Farms grow Grain when Workers stand at them, Traders carry it to your Workshop (which turns 2 Grain into an Arm) or to the port, and Hoplites need an Arm each. Thebes pay you for Arms and Grain; the Spartan hero raids all of it.",
+	"controls": [
+		["Left click / drag", "Select units, or drag a box"],
+		["Right click", "Move (or attack what is there)"],
+		["A, then click", "Attack-move"],
+		["S", "Stop"],
+		["B / V / N", "Build an Agora / a Farm / a Workshop (then click a green spot)"],
+		["1 / 2 / 3", "Raise a Worker / Trader / Slinger at an Agora"],
+		["4", "Raise a Hoplite at a Workshop (costs 70 Bronze and 1 Arm)"],
+		["Arrows / Ctrl+WASD / screen edge", "Pan the camera"],
+		["Mouse wheel", "Zoom"],
+		["Esc", "Clear selection; press again for this help"],
+	],
+	"tips": [
+		"Workers walk to a Farm on their own, three per Farm. More workers at a Farm means Grain faster.",
+		"Idle Traders do the loop by themselves: Farm, then Workshop while it has room, then the port. Send one to a Farm to start it sooner.",
+		"Thebes buy Arms by standing a unit at your Workshop, and Grain from your Farms. Keep them supplied and your Bronze follows.",
+		"Hoplites guard the town; the Spartan hero hunts Traders and Farms first.",
+	],
+}
+
 const THEBES := {
 	"title": "THEBES: the Sown Men",
 	"goal": "You command the army of Thebes against one Spartan hero. Win by earning Kleos first: you get a lot for killing the hero (less each time) and for destroying the Spartan's Standards. Hold bronze mines for Bronze income, spend Bronze on tooth fields and on sowing units, and keep units at your mines so the Spartan cannot strip them.",
@@ -142,7 +165,7 @@ func _ready() -> void:
 	layer = 60
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
-	var data: Dictionary = {1: SPARTA, 2: THEBES, 4: GODS, 5: MERCHANTS, 6: SPECTATOR, 7: ODYSSEUS}.get(faction, SPARTA)
+	var data: Dictionary = {1: SPARTA, 2: THEBES, 4: GODS, 5: MERCHANTS, 6: SPECTATOR, 7: ODYSSEUS, 8: ATHENS}.get(faction, SPARTA)
 
 	var dim := ColorRect.new()
 	dim.color = Color(0.03, 0.02, 0.06, 0.78)

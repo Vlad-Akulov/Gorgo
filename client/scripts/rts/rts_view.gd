@@ -11,19 +11,21 @@ extends Node3D
 const HudScript := preload("res://scripts/rts/rts_hud.gd")
 
 const VISION_M := 45.0
-const MAX_HP := {"unit1": 40, "unit2": 200, "unit3": 400, "unit4": 40, "unit5": 30, "unit6": 80, "unit7": 60, "unit8": 600, "field": 500, "sawmill": 500, "standard": 400, "tower": 600, "hero": 100}
-const KIND_ENTITY := {1: "theban_runner", 2: "theban_shieldwall", 3: "theban_brute", 4: "theban_sower", 5: "theban_bone_slinger", 6: "theban_war_drum_carrier", 7: "theban_sower", 8: "theban_brute"}
-const KIND_RADIUS := {1: 0.4, 2: 0.55, 3: 0.8, 4: 0.4, 5: 0.4, 6: 0.5, 7: 0.45, 8: 0.6}
+const MAX_HP := {"unit1": 40, "unit2": 200, "unit3": 400, "unit4": 40, "unit5": 30, "unit6": 80, "unit7": 60, "unit8": 600, "unit9": 320, "farm": 500, "field": 500, "sawmill": 500, "standard": 400, "tower": 600, "hero": 100}
+const KIND_ENTITY := {1: "theban_runner", 2: "theban_shieldwall", 3: "theban_brute", 4: "theban_sower", 5: "theban_bone_slinger", 6: "theban_war_drum_carrier", 7: "theban_sower", 8: "theban_brute", 9: "theban_shieldwall"}
+const KIND_RADIUS := {9: 0.5, 1: 0.4, 2: 0.55, 3: 0.8, 4: 0.4, 5: 0.4, 6: 0.5, 7: 0.45, 8: 0.6}
 const OWN_COLOR := Color(0.62, 0.35, 0.85)
 const ENEMY_COLOR := Color(0.85, 0.15, 0.12)
 const BUILD_COST := 90
 const BUILD_RANGE_M := 30.0   # a new field must be this close to one of our fields or units
 const MAX_FIELDS := 4
 ## Tiered economy: [bronze, wood] per building kind (2 tooth field, 4 sawmill, 5 barracks, 6 pit). Mirrors EconomyConfig in game/include/gorgo/game/sim.h.
-const BUILD_COSTS := {2: [90, 30], 4: [80, 0], 5: [70, 60], 6: [90, 80]}
-const BUILD_NAMES := {2: "tooth field", 4: "sawmill", 5: "barracks", 6: "pit"}
-const BUILD_TINT := {4: Color(0.62, 0.42, 0.22), 5: Color(0.85, 0.3, 0.25), 6: Color(0.35, 0.3, 0.4)}
-const MAKES := {2: [1, 4, 7], 5: [2, 5], 6: [3, 6]}  # which troops each building raises (tiered economy)
+const BUILD_COSTS := {2: [90, 30], 4: [80, 0], 5: [70, 60], 6: [90, 80], 7: [100, 0], 8: [160, 0]}
+const BUILD_NAMES := {2: "tooth field", 4: "sawmill", 5: "barracks", 6: "pit", 7: "farm", 8: "workshop"}
+const ATHENS_NAMES := {2: "agora", 7: "farm", 8: "workshop"}
+var athens := false  # we are the Athens seat: same view, its own buildings and troops
+const BUILD_TINT := {7: Color(0.55, 0.75, 0.3), 8: Color(0.8, 0.55, 0.25), 4: Color(0.62, 0.42, 0.22), 5: Color(0.85, 0.3, 0.25), 6: Color(0.35, 0.3, 0.4)}
+const MAKES := {2: [1, 4, 7], 5: [2, 5], 6: [3, 6], 8: [9]}  # which troops each building raises (tiered economy)
 var build_kind := 2
 var tiered := false  # sticky: the Thebes start with wood only when the server runs the tiered economy
 
@@ -104,6 +106,9 @@ func setup(p_map_name: String = "") -> void:
 	add_child(cam)
 
 	var seat_faction := int(net.me_faction) if net else Net.FACTION_THEBES
+	athens = seat_faction == Net.FACTION_ATHENS
+	if athens:
+		tiered = true
 	if seat_faction == Net.FACTION_GODS:  # (before the HUD, which sizes itself for the seat)
 		gods_panel = load("res://scripts/rts/gods_panel.gd").new()
 	elif seat_faction == Net.FACTION_SPECTATOR:
@@ -117,7 +122,7 @@ func setup(p_map_name: String = "") -> void:
 	hud.view = self
 	add_child(hud)
 
-	help_overlay = HelpOverlay.make(seat_faction if gods_panel != null else Net.FACTION_THEBES)
+	help_overlay = HelpOverlay.make(seat_faction if (gods_panel != null or athens) else Net.FACTION_THEBES)
 	add_child(help_overlay)
 	add_child(DealPopup.new())  # the Gods' deals: Y accepts, N refuses
 	if gods_panel != null:
@@ -467,8 +472,9 @@ func _on_world(w) -> void:
 		var id := int(row[0])
 		var bk := int(row[4])
 		var own := int(row[5]) == 2 and (my_player < 0 or int(row[8]) == my_player)
-		var is_field := bk == 2 or bk == 5 or bk == 6   # raises troops
-		var is_sawmill := bk == 4
+		var is_field := bk == 2 or bk == 5 or bk == 6 or bk == 8   # raises troops
+		var is_sawmill := bk == 4 or bk == 7   # (a farm is a yard like the sawmill: workers stand at it)
+		var stock: int = int(row[10]) if row.size() > 10 else 0
 		var group := "field" if is_field else ("sawmill" if is_sawmill else ("tower" if bk == 3 else "standard"))
 		var entity := "tooth_field" if (is_field or is_sawmill) else ("theban_tower" if bk == 3 else "lambda_standard")
 		var tint: Color = BUILD_TINT[bk] if (own and BUILD_TINT.has(bk)) else (OWN_COLOR if own else ENEMY_COLOR)
@@ -476,7 +482,8 @@ func _on_world(w) -> void:
 		if (is_field or is_sawmill) and not e.has("tag"):
 			e["tag"] = true
 			var tag := Label3D.new()
-			tag.text = BUILD_NAMES[bk].capitalize()
+			tag.text = (ATHENS_NAMES if (athens or bk >= 7) else BUILD_NAMES).get(bk, BUILD_NAMES[bk]).capitalize()
+			e["tag_label"] = tag
 			tag.font_size = 48
 			tag.pixel_size = 0.03
 			tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -488,6 +495,9 @@ func _on_world(w) -> void:
 		_set_state(e, Vector3(float(row[1]), _gy(float(row[1]), float(row[2])), float(row[2])), 0.0, int(row[3]), MAX_HP[group], int(row[7]))
 		e.progress = float(row[6])
 		e.queued = int(row[9])
+		e["stock"] = stock
+		if (bk == 7 or bk == 8) and e.has("tag_label"):  # Grain on a farm, Arms in a workshop
+			e["tag_label"].text = "%s  %s %d" % [(ATHENS_NAMES[bk] as String).capitalize(), "grain" if bk == 7 else "arms", stock]
 		var raising: bool = (is_field or is_sawmill) and (int(row[7]) & 0x20) != 0   # still being built: progress is percent built
 		e.building = raising
 		_ghost(e, raising)
@@ -787,6 +797,16 @@ func build_blocked(bk: int) -> String:
 	var cost: Array = BUILD_COSTS[bk]
 	if bk != 2 and not is_tiered():
 		return "Only the tiered economy has this building."
+	if athens:
+		if int(me().get("bronze", 0)) < cost[0]:
+			return "Needs %d Bronze." % cost[0]
+		if bk == 4 or bk == 5 or bk == 6:
+			return "Athens build agoras (B), farms (V) and workshops (N)."
+		if (bk == 2 and own_fields().size() >= 5) or (bk == 7 and count_own(7) >= 5) or (bk == 8 and count_own(8) >= 2):
+			return "You have as many of those as you may."
+		return ""
+	if bk == 7 or bk == 8:
+		return "Only Athens build that."
 	if bk == 2 and own_fields().size() >= MAX_FIELDS:
 		return "You already have %d tooth fields." % MAX_FIELDS
 	if bk == 4 and count_own(4) >= 2:
@@ -1222,7 +1242,7 @@ func field_for(kind: int) -> Dictionary:
 	var best := 0
 	for id in ents:
 		var e = ents[id]
-		if e.group != "field" or not e.own or e.get("building", false) or not (MAKES.get(int(e.kind), []) as Array).has(kind):
+		if e.group != "field" or not e.own or e.get("building", false) or not ((MAKES.get(int(e.kind), []) as Array).has(kind) or (athens and int(e.kind) == 2 and kind == 5)):
 			continue
 		if id == selected_field:
 			best = id
@@ -1232,7 +1252,7 @@ func field_for(kind: int) -> Dictionary:
 	if best == 0:
 		return {}
 	var e2 = ents[best]
-	return {"id": best, "queued": e2.queued, "progress": e2.progress, "hp": e2.hp, "building": false, "bk": int(e2.kind)}
+	return {"id": best, "queued": e2.queued, "progress": e2.progress, "hp": e2.hp, "building": false, "bk": int(e2.kind), "stock": int(e2.get("stock", 0))}
 
 func active_field() -> Dictionary:
 	var id := selected_field
@@ -1389,18 +1409,18 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_S: command("stop", Vector2.ZERO)
 			KEY_F: select_all_own()
 			KEY_B: start_build(2)
-			KEY_V: start_build(4)
-			KEY_N: start_build(5)
+			KEY_V: start_build(7 if athens else 4)
+			KEY_N: start_build(8 if athens else 5)
 			KEY_M: start_build(6)
 			KEY_ESCAPE:
 				cancel_build()
 				attack_armed = false
 				selected.clear()
 				selected_field = 0
-			KEY_1: sow(1)
-			KEY_2: sow(2)
-			KEY_3: sow(3)
-			KEY_4: sow(4)
+			KEY_1: sow(4 if athens else 1)   # Athens: 1 Worker, 2 Trader, 3 Slinger, 4 Hoplite
+			KEY_2: sow(7 if athens else 2)
+			KEY_3: sow(5 if athens else 3)
+			KEY_4: sow(9 if athens else 4)
 			KEY_5: sow(5)
 			KEY_6: sow(6)
 			KEY_7: sow(7)
@@ -1456,9 +1476,9 @@ func sow(kind: int) -> void:
 	var f := field_for(kind)
 	if f.is_empty() or net == null or f.get("building", false):
 		if is_tiered() and net != null:
-			hud.toast("No %s yet: build one first." % ("Barracks" if kind in [2, 5] else ("Pit" if kind in [3, 6] else "tooth field")))
+			hud.toast("No %s yet: build one first." % ("Workshop" if kind == 9 else ("Barracks" if kind in [2, 5] else ("Pit" if kind in [3, 6] else "tooth field"))))
 		return
-	var cost: int = {1: 15, 2: 30, 3: 60, 4: 12, 5: 40, 6: 70, 7: 25}[kind]
+	var cost: int = {1: 15, 2: 30, 3: 60, 4: 12, 5: 40, 6: 70, 7: 25, 9: 70}[kind]
 	if int(me().get("bronze", 0)) < cost:
 		hud.toast("Not enough Bronze")
 		return

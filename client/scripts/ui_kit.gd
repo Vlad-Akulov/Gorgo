@@ -31,6 +31,7 @@ const PALETTES := {
 	4: {"bg": Color(0.07, 0.05, 0.17, 0.86), "border": Color(0.98, 0.88, 0.55), "text": Color(1.0, 0.93, 0.62), "button": Color(0.15, 0.11, 0.32), "radius": 14, "width": 2},
 	5: {"bg": Color(0.07, 0.11, 0.06, 0.88), "border": Color(0.58, 0.78, 0.3), "text": Color(0.82, 0.96, 0.5), "button": Color(0.12, 0.2, 0.1), "radius": 8, "width": 2},
 	6: {"bg": Color(0.08, 0.09, 0.11, 0.85), "border": Color(0.62, 0.67, 0.72), "text": Color(0.86, 0.89, 0.93), "button": Color(0.15, 0.17, 0.2), "radius": 6, "width": 2},
+	8: {"bg": Color(0.05, 0.08, 0.15, 0.88), "border": Color(0.35, 0.65, 0.95), "text": Color(0.72, 0.88, 1.0), "button": Color(0.08, 0.14, 0.27), "radius": 6, "width": 2},  # Athens: owl-blue
 	7: {"bg": Color(0.04, 0.1, 0.09, 0.88), "border": Color(0.55, 0.88, 0.8), "text": Color(0.75, 1.0, 0.92), "button": Color(0.07, 0.19, 0.17), "radius": 8, "width": 2},
 }
 
@@ -40,6 +41,7 @@ static var seat := 0
 const HINTS := {
 	1: "WASD move  ·  Mouse look  ·  Click throw  ·  Space jump  ·  RMB bash  ·  E standard  ·  Q cry  ·  R volley  ·  Tab weapon  ·  T sell  ·  Esc help",
 	2: "Drag select  ·  RMB move  ·  A attack-move  ·  S stop  ·  F all  ·  B field  ·  1-7 sow  ·  G shop  ·  Arrows pan  ·  Wheel zoom  ·  Esc help",
+	8: "Drag select  ·  RMB move  ·  A attack-move  ·  S stop  ·  1 Worker  ·  2 Trader  ·  3 Slinger  ·  4 Hoplite  ·  B agora  ·  V farm  ·  N workshop  ·  Esc help",
 	7: "WASD move  ·  Mouse look  ·  Space jump  ·  Q Veil (shimmer + ghost)  ·  R Shade Step (hop ahead)  ·  Click: knife a beast  ·  Hold F at a building / Trader / shrine  ·  Esc help",
 	3: "Click a unit, then a tile to order  ·  Esc help",
 	4: "1-9, 0, -, = cast a power  ·  Click aims the targeted ones  ·  Arrows pan  ·  Wheel zoom  ·  Esc help",

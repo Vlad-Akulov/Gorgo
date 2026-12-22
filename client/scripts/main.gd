@@ -2,7 +2,7 @@ extends Control
 ## Start screen. Command line (after `--`):
 ##   --fake             play a synthetic world, no server
 ##   --view=fps|rts|gods|merchants|spectate  skip the menu
-##   --faction=1|2|4|5|7  seat to ask for (1 Sparta, 2 Thebes, 4 the Gods, 5 the Merchants, 7 Odysseus; --view=gods picks 4)
+##   --faction=1|2|4|5|8  seat to ask for (1 Sparta, 2 Thebes, 4 the Gods, 5 the Merchants, 8 Athens; --view=gods picks 4)
 ##   --shot=PATH        (fps view) save a screenshot after a moment and quit
 ##   --script-input     (fps view) drive the hero with scripted input, for screenshots
 
@@ -30,7 +30,7 @@ const MENU_SEATS := [
 	[2, "Thebes: the Sown Men", "Strategy. Hold the mines, sow units, hunt the hero.", "rts", false],
 	[4, "The Gods", "Earn Devotion from Thebes' followers and Spartan deeds; curse both sides. If time runs out, you win.", "gods", false],
 	[5, "The Merchants", "Set prices, boycott, ship cargo, buy the Spartan's goods and resell them. Win on profit.", "merchants", false],
-	[7, "Odysseus: the infiltrator", "Fast and frail, no weapons. Sneak into Theban villages and sabotage them; Q leaves a ghost to fool them.", "odysseus", false],
+	[8, "Athens: the City League", "Strategy. Farm grain, haul it to the workshop, forge Arms, sell to Thebes and the port. Win on trade.", "athens", false],
 	[6, "Spectate", "No seat: four bots play and you see everything, with a free camera.", "spectate", false],
 	[0, "Demo: Sparta, no server", "Try the Spartan offline against a scripted world.", "fps", true],
 ]
@@ -161,7 +161,7 @@ func _button(parent: Control, text: String, cb: Callable) -> void:
 
 
 func _start(view: String, fake: bool) -> void:
-	var scene := FPS_SCENE if view == "fps" or view == "odysseus" else (POCKET_SCENE if view == "pocket" else RTS_SCENE)
+	var scene := FPS_SCENE if view == "fps" else (POCKET_SCENE if view == "pocket" else RTS_SCENE)
 	var faction := Net.FACTION_SPARTA if view == "fps" or view == "pocket" else Net.FACTION_THEBES
 	if view == "gods":
 		faction = Net.FACTION_GODS  # the Gods use the strategy camera with their own panel
@@ -169,8 +169,8 @@ func _start(view: String, fake: bool) -> void:
 		faction = Net.FACTION_MERCHANTS
 	if view == "spectate":
 		faction = Net.FACTION_SPECTATOR
-	if view == "odysseus":
-		faction = Net.FACTION_ODYSSEUS
+	if view == "athens":
+		faction = Net.FACTION_ATHENS
 	if _args.has("faction"):
 		faction = int(_args["faction"])
 	if not ResourceLoader.exists(scene):

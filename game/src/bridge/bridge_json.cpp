@@ -112,7 +112,8 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
             s += ",\"lv\":[";
             for (int id = 1; id <= 9; ++id) put(s, "%s%u", id > 1 ? "," : "", unsigned((packed >> (3 * (id - 1))) & 7));
             put(s, "],\"weapon\":%u,\"owned\":%u,\"standing\":%u,\"maze_map\":%u,\"goods\":%u", unsigned((packed >> 27) & 3), unsigned((packed >> 29) & 7), unsigned(m.reserved[4] & 0x7f), unsigned(m.reserved[4] >> 7), unsigned(m.goods));
-        } else if (!gods) put(s, ",\"standing\":%u,\"shield_drill\":%u,\"brute_drill\":%u,\"march_lvl\":%u,\"plates_lvl\":%u,\"wood\":%u", unsigned(m.standards), unsigned(m.reserved[4] & 1), unsigned((m.reserved[4] >> 1) & 1), unsigned((m.reserved[4] >> 2) & 3), unsigned((m.reserved[4] >> 4) & 3), unsigned(m.hero_alive | (m.respawn_ds << 8)));
+        } else if (!gods) put(s, ",\"arms\":%u,\"grain\":%u", unsigned(m.goods), m.faction == uint8_t(Faction::Athens) ? unsigned(m.reserved[4]) : 0u);
+        if (!sparta && !gods) put(s, ",\"standing\":%u,\"shield_drill\":%u,\"brute_drill\":%u,\"march_lvl\":%u,\"plates_lvl\":%u,\"wood\":%u", unsigned(m.standards), unsigned(m.reserved[4] & 1), unsigned((m.reserved[4] >> 1) & 1), unsigned((m.reserved[4] >> 2) & 3), unsigned((m.reserved[4] >> 4) & 3), unsigned(m.hero_alive | (m.respawn_ds << 8)));
         if (merchants) {  // `bronze` carried Silver; see game_server.cpp for the byte layout
             put(s, ",\"silver\":%u,\"price\":[%u,%u,%u],\"withheld\":%u,\"ship_s\":%u,\"guards\":%u,\"ships\":%u,\"trips\":%u,\"warehouse\":%u,\"goods_price\":%u", m.bronze, unsigned(m.reserved[0]), unsigned(m.reserved[1]),
                 unsigned(m.reserved[2]), unsigned(m.reserved[3]), unsigned(m.reserved[4]), unsigned(m.standards & 3), unsigned((m.standards >> 2) & 3), unsigned(m.standards >> 4), unsigned(m.hero_alive), unsigned(m.respawn_ds));
@@ -160,7 +161,7 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
         const BuildingState& v = b.s;
         if (!first) s += ',';
         first = false;
-        put(s, "[%u,%s,%s,%u,%u,%u,%u,%u,%u,%u]", b.id, metres(v.x_cm).c_str(), metres(v.y_cm).c_str(), v.hp, v.kind, v.faction, v.progress, v.flags, v.owner, v.queued);
+        put(s, "[%u,%s,%s,%u,%u,%u,%u,%u,%u,%u,%u]", b.id, metres(v.x_cm).c_str(), metres(v.y_cm).c_str(), v.hp, v.kind, v.faction, v.progress, v.flags, v.owner, v.queued & 15u, v.queued >> 4);
     }
     s += "],\"nodes\":[";
     first = true;
@@ -354,12 +355,12 @@ std::optional<Command> parse_command(const Json& j) {
         const double dx = *x->as_number(), dy = *y->as_number();
         if (!(dx >= 0 && dx <= 100000 && dy >= 0 && dy <= 100000)) return std::nullopt;
         c.target = {float(dx), float(dy)};
-        if (auto k = int_in(j, "kind", 2, 6)) c.building = uint32_t(*k);  // 2 field (default), 4 sawmill, 5 barracks, 6 pit
+        if (auto k = int_in(j, "kind", 2, 8)) c.building = uint32_t(*k);  // 2 field (default), 4 sawmill, 5 barracks, 6 pit; Athens: 7 farm, 8 workshop
         return c;
     }
 
     if (c.type == Command::Type::Sow) {
-        auto b = int_in(j, "building", 1, 0xFFFFFFFFLL), k = int_in(j, "kind", 1, 7);
+        auto b = int_in(j, "building", 1, 0xFFFFFFFFLL), k = int_in(j, "kind", 1, 9);
         if (!b || !k) return std::nullopt;
         c.building = uint32_t(*b);
         c.kind = UnitKind(*k);

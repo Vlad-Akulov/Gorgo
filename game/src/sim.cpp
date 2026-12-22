@@ -85,6 +85,7 @@ const UnitStats kStats[] = {
     {80, 5.0f, 0.5f, 0, 1.0f, 0.5f, 70, 4.0f, 3},      // drummer: no attack, its beat speeds and strengthens the units near it
     {60, 5.5f, 0.45f, 0, 1.0f, 0.5f, 25, 3.0f, 2},     // trader: buys goods from the Spartan and carries them to the port
     {600, 9.0f, 0.6f, 35, 0.8f, 0.8f, 70, 3.0f, 3},    // guard: the Merchants' hired blade. Tough and hits hard, quick but slower than a hero (12 m/s)
+    {320, 6.5f, 0.5f, 18, 1.0f, 0.7f, 70, 4.5f, 2},    // hoplite: Athens' citizen soldier, solid and quick enough to chase; costs an Arm as well as Bronze
 };
 
 float yaw_to_radians(uint16_t yaw) { return float(yaw) * (2.0f * kPi / 65536.0f); }
@@ -163,8 +164,9 @@ Sim::Sim(std::shared_ptr<const GameMap> map, const SimConfig& config) : map_(std
 uint8_t Sim::add_player(Faction faction, const std::string& name, bool bot) {
     const bool odysseus = faction == Faction::Odysseus;  // a second hero seat: a Sparta-faction player with role 1
     if (odysseus) faction = Faction::Sparta;
-    if (players_.size() >= kMaxPlayers || (faction != Faction::Sparta && faction != Faction::Thebes && faction != Faction::Gods && faction != Faction::Merchants)) return 255;
-    if (faction != Faction::Gods && faction != Faction::Merchants && !map_->has_start(to_string(faction))) return 255;
+    if (players_.size() >= kMaxPlayers || (faction != Faction::Sparta && faction != Faction::Thebes && faction != Faction::Gods && faction != Faction::Merchants && faction != Faction::Athens)) return 255;
+    if (faction != Faction::Gods && faction != Faction::Merchants && faction != Faction::Athens && !map_->has_start(to_string(faction))) return 255;
+    if (faction == Faction::Athens && (athens_present() || !map_->has_start("thebes"))) return 255;
     if (faction == Faction::Gods && has_gods()) return 255;  // one set of gods
     if (faction == Faction::Merchants && has_merchants()) return 255;
     Player p;
@@ -184,6 +186,31 @@ uint8_t Sim::add_player(Faction faction, const std::string& name, bool bot) {
     }
     if (faction == Faction::Merchants) {
         player.bronze = config_.merchants.start_silver;
+        return player.index;
+    }
+    if (faction == Faction::Athens) {
+        player.bronze = config_.athens.start_bronze;
+        player.wood = 0;
+        // No hand-made start on the maps: Athens settle beside Thebes, off to the side of the road to the Spartan.
+        const Vec2 thebes = map_->start("thebes");
+        const Vec2 toward = normalized(map_->start("sparta") - thebes);
+        const Vec2 start = map_->nearest_walkable(thebes + Vec2{-toward.y, toward.x} * 45.0f);
+        auto raise = [&](BuildingKind kind, Vec2 at, bool tower) {
+            Building b;
+            b.id = new_id();
+            b.kind = kind;
+            b.faction = Faction::Thebes;
+            b.owner = player.index;
+            b.pos = map_->nearest_walkable(at);
+            b.hp = tower ? kTowerHp : kToothFieldHp;
+            if (tower) b.kleos_in = kTowerPeriod;
+            buildings_[b.id] = b;
+        };
+        raise(BuildingKind::ToothField, start + Vec2{-4.0f, -6.0f}, false);
+        raise(BuildingKind::ToothField, start + Vec2{-4.0f, 6.0f}, false);
+        raise(BuildingKind::Farm, start + Vec2{-12.0f, -2.0f}, false);
+        raise(BuildingKind::Workshop, start + Vec2{4.0f, 0.0f}, false);
+        raise(BuildingKind::Tower, start + toward * 12.0f, true);
         return player.index;
     }
     const Vec2 start = map_->start(to_string(faction));
@@ -286,7 +313,8 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
     if (c.type == Command::Type::Power) return god_command(player_index, c);
     if (c.type == Command::Type::Trade) return merchant_command(player_index, c);
     const bool orders_only = c.type == Command::Type::Move || c.type == Command::Type::AttackMove || c.type == Command::Type::Stop;
-    if (p.faction != Faction::Thebes && !(p.faction == Faction::Merchants && orders_only)) return CommandResult::NotAllowed;  // the Merchants steer their guards, nothing else
+    if (p.faction != Faction::Thebes && p.faction != Faction::Athens && !(p.faction == Faction::Merchants && orders_only)) return CommandResult::NotAllowed;  // the Merchants steer their guards, nothing else
+    if (c.type == Command::Type::Build && p.faction == Faction::Athens) return build_athenian(player_index, c);
 
     if (c.type == Command::Type::Sow) {
         auto it = buildings_.find(c.building);
@@ -295,17 +323,24 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         if (field.owner != player_index) return CommandResult::NotAllowed;
         if (!can_make(field, c.kind)) return CommandResult::Invalid;
         if (field.build_left > 0) return CommandResult::Invalid;  // still being raised
-        if (c.kind < UnitKind::Runner || c.kind > UnitKind::Trader) return CommandResult::Invalid;
+        if (c.kind < UnitKind::Runner || c.kind > UnitKind::Hoplite || c.kind == UnitKind::Guard) return CommandResult::Invalid;
         if (!unit_unlocked(player_index, c.kind)) return CommandResult::Locked;
         if (field.queue.size() >= kSowQueueMax) return CommandResult::QueueFull;
         if (population(player_index) >= kPopCap) return CommandResult::PopulationCap;
         const UnitStats& s = stats_of(c.kind);
         // Tiered: the Barracks and Pit troops also cost wood (a third of the Bronze price: spears and shields are timber).
-        const bool timber = config_.economy.tiered && c.kind != UnitKind::Runner && c.kind != UnitKind::Worker && c.kind != UnitKind::Trader;
-        const double wood = timber ? double(s.cost / 3) : 0.0;
+        const bool athenian = p.faction == Faction::Athens;
+        const bool timber = !athenian && config_.economy.tiered && c.kind != UnitKind::Runner && c.kind != UnitKind::Worker && c.kind != UnitKind::Trader;
+        // A Theban buys timber troops with wood, or with one Arm from Athens instead (the Arm is bought first).
+        const bool with_arm = timber && p.arms > 0 && p.wood < double(s.cost / 3);
+        const double wood = timber && !with_arm ? double(s.cost / 3) : 0.0;
+        const int arms_needed = athenian && c.kind == UnitKind::Hoplite ? 1 : 0;
+        if (arms_needed && field.stock < arms_needed) return CommandResult::CannotAfford;
         if (p.bronze < s.cost || p.wood < wood) return CommandResult::CannotAfford;
         p.bronze -= s.cost;
         p.wood -= wood;
+        if (with_arm) --p.arms;
+        field.stock -= arms_needed;
         field.queue.push_back(c.kind);
         return CommandResult::Ok;
     }
@@ -414,6 +449,7 @@ void Sim::tick() {
     tick_world_events(dt);
     tick_gods(dt);
     tick_merchants(dt);
+    tick_athens(dt);
     tick_economy(dt);
     tick_match(dt);
 
@@ -1234,11 +1270,13 @@ float Sim::bronze_income() const {
 
 void Sim::tick_economy(float dt) {
     const float income = bronze_income();
-    for (Player& p : players_)
+    for (Player& p : players_) {
+        if (p.faction == Faction::Athens) p.bronze += double(config_.athens.base_bronze * dt);
         if (p.faction == Faction::Thebes) {
             p.bronze += double(income * dt);
             if (config_.economy.tiered) p.wood += double(wood_income(p.index) * dt);
         }
+    }
 }
 
 // Workers within a Sawmill's yard cut wood: three at most per mill.
@@ -1253,6 +1291,11 @@ float Sim::wood_income(uint8_t player) const {
 }
 
 bool Sim::can_make(const Building& b, UnitKind kind) const {
+    if (b.owner < players_.size() && players_[b.owner].faction == Faction::Athens) {
+        if (b.kind == BuildingKind::Workshop) return kind == UnitKind::Hoplite;
+        return b.kind == BuildingKind::ToothField && (kind == UnitKind::Worker || kind == UnitKind::Trader || kind == UnitKind::Slinger);
+    }
+    if (b.kind == BuildingKind::Workshop) return false;
     if (!config_.economy.tiered) return b.kind == BuildingKind::ToothField;
     switch (b.kind) {
         case BuildingKind::ToothField: return kind == UnitKind::Runner || kind == UnitKind::Worker || kind == UnitKind::Trader;
@@ -1265,6 +1308,25 @@ bool Sim::can_make(const Building& b, UnitKind kind) const {
 // An idle worker walks to the nearest Theban mine with a free slot and stays there. Players can
 // still move workers wherever they like; once idle somewhere useless they go back to work.
 void Sim::assign_worker(Unit& u) {
+    if (players_[u.owner].faction == Faction::Athens) {  // Athenian workers tend the Farms
+        const Building* farm = nullptr;
+        for (const auto& [bid, b] : buildings_) {
+            if (b.kind != BuildingKind::Farm || b.owner != u.owner || b.hp <= 0 || b.build_left > 0) continue;
+            const float r = config_.athens.tend_radius;
+            int load = workers_near(b.pos, r, u.id);
+            for (const auto& [uid, o] : units_)
+                if (uid != u.id && o.kind == UnitKind::Worker && o.hp > 0 && o.order == Unit::Order::Move && distance(o.goal, b.pos) <= r && distance(o.pos, b.pos) > r) ++load;
+            if (load >= config_.athens.workers_per_farm) continue;
+            if (!farm || distance(u.pos, b.pos) < distance(u.pos, farm->pos)) farm = &b;
+        }
+        if (!farm || distance(u.pos, farm->pos) <= config_.athens.tend_radius) return;
+        u.order = Unit::Order::Move;
+        u.goal = map_->nearest_walkable(farm->pos + direction_of(float(u.id) * 2.1f) * 3.5f);
+        u.path.clear();
+        u.path_index = 0;
+        u.repath_in = 0;
+        return;
+    }
     if (config_.economy.tiered) {  // wood first while it is short of the gold
         const Player& pl = players_[u.owner];
         const Building* mill = nullptr;
@@ -1340,7 +1402,8 @@ void Sim::tick_match(float dt) {
     const bool thebes_goal = kleos_[size_t(Faction::Thebes)] >= config_.kleos_goal;
     const bool merchant_goal = kleos_[size_t(Faction::Merchants)] >= config_.kleos_goal;
     const bool odysseus_goal = kleos_[size_t(Faction::Odysseus)] >= config_.kleos_goal;
-    if (!sparta_goal && !thebes_goal && !merchant_goal && !odysseus_goal && seconds_left_ > 0) return;
+    const bool athens_goal = kleos_[size_t(Faction::Athens)] >= config_.kleos_goal;
+    if (!sparta_goal && !thebes_goal && !merchant_goal && !odysseus_goal && !athens_goal && seconds_left_ > 0) return;
 
     seconds_left_ = std::max(0.0f, seconds_left_);
     phase_ = kPhaseOver;
@@ -1351,7 +1414,9 @@ void Sim::tick_match(float dt) {
     if (merchant_goal && kleos_[size_t(Faction::Merchants)] > std::max(s, t)) winner_ = Faction::Merchants;
     // The infiltrator's Deed is the same race: reach the goal ahead of both sides.
     if (odysseus_goal && kleos_[size_t(Faction::Odysseus)] > std::max(s, t) && !(merchant_goal && winner_ == Faction::Merchants)) winner_ = Faction::Odysseus;
-    else if (!sparta_goal && !thebes_goal && !merchant_goal && !odysseus_goal && has_gods()) winner_ = Faction::Gods;
+    else if (!sparta_goal && !thebes_goal && !merchant_goal && !odysseus_goal && !athens_goal && has_gods()) winner_ = Faction::Gods;
+    // The Athenian Deed is trade, and the race is the same: first to the goal, ahead of both sides' Kleos.
+    if (athens_goal && kleos_[size_t(Faction::Athens)] > std::max(s, t) && winner_ != Faction::Merchants && winner_ != Faction::Odysseus) winner_ = Faction::Athens;
     emit({Event::Type::MatchOver, 0, 0, {}, {}, int(winner_)});
 }
 

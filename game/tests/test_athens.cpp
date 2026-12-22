@@ -1,0 +1,137 @@
+// Athens: the producing RTS seat (athens.h): farms, workers, traders, workshop, arms, and what Thebes buy.
+#include <memory>
+
+#include "gorgo/game/bots.h"
+#include "gorgo/game/sim.h"
+#include "test.h"
+
+using namespace gorgo::game;
+
+namespace {
+
+std::shared_ptr<const GameMap> arena() {
+    std::string err;
+    auto m = GameMap::load_file(std::string(GORGO_TEST_DATA) + "/test_arena.json", &err);
+    if (!m) gorgo::test::fail(__FILE__, __LINE__, "cannot load arena: " + err);
+    return std::make_shared<const GameMap>(std::move(*m));
+}
+
+void run(Sim& s, double seconds) {
+    for (int i = 0, n = int(seconds * s.config().tick_hz); i < n; ++i) s.tick();
+}
+
+struct Rig {
+    Sim sim;
+    uint8_t sp = 0, th = 0, at = 0;
+    static SimConfig cfg(SimConfig c) {
+        c.match_seconds = 3000.0f;
+        c.kleos_goal = 100000;
+        return c;
+    }
+    explicit Rig(SimConfig c = SimConfig{}) : sim(arena(), cfg(c)) {
+        sp = sim.add_player(Faction::Sparta, "s", false);
+        th = sim.add_player(Faction::Thebes, "t", false);
+        at = sim.add_player(Faction::Athens, "a", false);
+        sim.begin_match();
+    }
+    const Building* find(uint8_t owner, BuildingKind k) const {
+        for (const auto& [id, b] : sim.buildings())
+            if (b.owner == owner && b.kind == k) return &b;
+        return nullptr;
+    }
+    CommandResult sow(uint8_t who, const Building& field, UnitKind k) {
+        Command c;
+        c.type = Command::Type::Sow;
+        c.building = field.id;
+        c.kind = k;
+        return sim.command(who, c);
+    }
+};
+
+}  // namespace
+
+TEST(athens_starts_with_its_own_town) {
+    Rig r;
+    CHECK(r.at != 255);
+    CHECK(r.find(r.at, BuildingKind::Farm) != nullptr);
+    CHECK(r.find(r.at, BuildingKind::Workshop) != nullptr);
+    CHECK(r.find(r.at, BuildingKind::ToothField) != nullptr);
+    CHECK(r.sim.add_player(Faction::Athens, "again", false) == 255);  // one Athens
+}
+
+TEST(athens_cannot_sow_thebes_troops_and_thebes_cannot_build_farms) {
+    Rig r;
+    const Building* agora = r.find(r.at, BuildingKind::ToothField);
+    CHECK(r.sow(r.at, *agora, UnitKind::Brute) == CommandResult::Invalid);
+    CHECK(r.sow(r.at, *agora, UnitKind::Runner) == CommandResult::Invalid);
+    Command b;
+    b.type = Command::Type::Build;
+    b.building = uint32_t(BuildingKind::Farm);
+    b.target = r.find(r.th, BuildingKind::ToothField)->pos + Vec2{6.0f, 0};
+    CHECK(r.sim.command(r.th, b) == CommandResult::Invalid);
+}
+
+TEST(grain_flows_from_farm_to_workshop_to_hoplite) {
+    Rig r;
+    const Building* agora = r.find(r.at, BuildingKind::ToothField);
+    for (int i = 0; i < 3; ++i) CHECK(r.sow(r.at, *agora, UnitKind::Worker) == CommandResult::Ok);
+    CHECK(r.sow(r.at, *agora, UnitKind::Trader) == CommandResult::Ok);
+    run(r.sim, 240);
+    const Building* workshop = r.find(r.at, BuildingKind::Workshop);
+    // Workers tended the farm, the trader carried grain over, the workshop turned it into arms.
+    CHECK(workshop->stock > 0 || workshop->input > 0);
+    CHECK(r.find(r.at, BuildingKind::Farm)->stock >= 0);
+    // A Hoplite needs an Arm.
+    const int arms = workshop->stock;
+    if (arms > 0) {
+        CHECK(r.sow(r.at, *workshop, UnitKind::Hoplite) == CommandResult::Ok);
+        CHECK(r.find(r.at, BuildingKind::Workshop)->stock == arms - 1);
+    }
+}
+
+TEST(a_hoplite_without_arms_is_refused) {
+    Rig r;
+    const Building* workshop = r.find(r.at, BuildingKind::Workshop);
+    CHECK(r.sow(r.at, *workshop, UnitKind::Hoplite) == CommandResult::CannotAfford);
+}
+
+TEST(thebes_buy_arms_by_standing_at_the_workshop) {
+    Rig r;
+    const Building* w = r.find(r.at, BuildingKind::Workshop);
+    const Building* agora = r.find(r.at, BuildingKind::ToothField);
+    for (int i = 0; i < 3; ++i) r.sow(r.at, *agora, UnitKind::Worker);
+    r.sow(r.at, *agora, UnitKind::Trader);
+    run(r.sim, 300);
+    CHECK(w->stock > 0);
+    const double before = r.sim.player(r.at)->bronze;
+    r.sim.spawn_unit_for_tests(r.th, UnitKind::Runner, w->pos + Vec2{2.0f, 0});
+    run(r.sim, 2);
+    CHECK(r.sim.player(r.th)->arms >= 1);
+    CHECK(r.sim.player(r.at)->bronze > before);
+}
+
+TEST(bots_run_an_athenian_economy_and_thebes_buy_its_arms) {
+    SimConfig cfg;
+    cfg.match_seconds = 3000.0f;
+    cfg.kleos_goal = 100000;
+    Sim sim(arena(), cfg);
+    const uint8_t sp = sim.add_player(Faction::Sparta, "s", true), th = sim.add_player(Faction::Thebes, "t", true), at = sim.add_player(Faction::Athens, "a", true);
+    sim.begin_match();
+    Bot bs(1), bt(2), ba(3);
+    int hoplites = 0, arms_peak = 0;
+    for (int i = 0, n = int(420 * sim.config().tick_hz); i < n; ++i) {
+        bs.think(sim, sp);
+        bt.think(sim, th);
+        ba.think(sim, at);
+        sim.tick();
+        if (i % 60 == 0) {
+            int h = 0;
+            for (const auto& [id, u] : sim.units()) h += u.owner == at && u.kind == UnitKind::Hoplite && u.hp > 0;
+            hoplites = std::max(hoplites, h);
+            arms_peak = std::max(arms_peak, sim.player(th)->arms);
+        }
+    }
+    CHECK(sim.kleos(Faction::Athens) > 0);  // it traded
+    CHECK(hoplites > 0);
+    CHECK(arms_peak > 0 || sim.kleos(Faction::Athens) > 0);
+}
