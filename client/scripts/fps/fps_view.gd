@@ -74,6 +74,7 @@ var _hitmarker := 0.0
 var _hp_bar: ProgressBar
 var _hp_label: Label
 var _hp_max := 100
+var _work_sites: Array = []  # mines, sawmills and farms in view, for the Workers' swing
 var _carried := Vector2i.ZERO   # pelts, adamantium held while last alive: what a death spilled is the difference
 var _cd_bar: ProgressBar
 var _score_label: Label
@@ -597,6 +598,10 @@ func _on_world() -> void:
 			else:
 				(gone["node"] as Node3D).queue_free()
 			_entities.erase(id)
+	_work_sites.clear()
+	for site in _entities.values():
+		if site.get("tag", "") in ["node", "bld4", "bld7"]:
+			_work_sites.append(site["target"])
 	_update_hud(mine)
 
 
@@ -1049,10 +1054,6 @@ func _process(dt: float) -> void:
 	_step_projectiles(dt)
 	# entity smoothing toward the latest snapshot
 	var k := 1.0 - exp(-dt * 90.0)  # Net.render_world is already interpolated; this only absorbs frame noise
-	var work_sites: Array = []
-	for site in _entities.values():
-		if site.get("tag", "") in ["node", "bld4", "bld7"]:
-			work_sites.append((site["node"] as Node3D).position)
 	for id in _entities:
 		var e: Dictionary = _entities[id]
 		var node := e["node"] as Node3D
@@ -1065,7 +1066,7 @@ func _process(dt: float) -> void:
 			UnitMotion.stride(node.get_child(0) as Node3D, Vector2(step.x, step.z).length())
 		node.rotation.y = lerp_angle(node.rotation.y, e["yaw"], k)
 		if e.has("anim") and e["anim"] != null:
-			UnitMotion.drive(e, dt, int(e.get("order", 0)), int(e.get("hp_now", 1)), e.get("tag", "") == "unit4" and UnitMotion.at_work(node, work_sites))
+			UnitMotion.drive(e, dt, int(e.get("order", 0)), int(e.get("hp_now", 1)), e.get("tag", "") == "unit4" and UnitMotion.at_work(node, _work_sites))
 	for f in _fx:
 		f["ttl"] -= dt
 		var n := f["node"] as MeshInstance3D
