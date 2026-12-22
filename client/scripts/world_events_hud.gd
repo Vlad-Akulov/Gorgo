@@ -183,10 +183,16 @@ func _on_cue(ev: Dictionary) -> void:
 		"grain_sold":
 			if mine:
 				_sale("grain_sold", "A Theban caravan bought Grain: +%d silver", value)
+		"arms_policy":
+			if f == Net.FACTION_THEBES:
+				_say(["Athens sells you Arms at the fair price again: 22 silver", "Athens raises the price of Arms to 33 silver: your doctrines cost more",
+					"Athens refuses you Arms! H now sends units to smuggle them at the Exchange: 44 silver"][clampi(a, 0, 2)], gold if a == 0 else red, URGENT)
+			elif f == Net.FACTION_ATHENS:
+				_say(["You sell Thebes Arms at the fair price", "You raise the price of Arms to Thebes", "You refuse Thebes any Arms"][clampi(a, 0, 2)], gold)
 		"arms_bought":
 			if mine:
 				_sale("arms", "Bought Arms: %d silver", value)
-			elif f == Net.FACTION_ATHENS:
+			elif f == Net.FACTION_ATHENS and a != 0:  # a = 0: smuggled at the Exchange, Athens sees none of it
 				_sale("arms_sold", "Thebes bought Arms: +%d silver", value)
 		"port_sale":
 			if mine:

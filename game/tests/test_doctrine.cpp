@@ -114,3 +114,26 @@ TEST(a_war_cry_breaks_a_field_doctrine_but_not_a_bought_one) {
         CHECK_EQ(r.sim.doctrine_of(r.th), doctrine == 1 ? 0 : 4);
     }
 }
+
+// Athens can raise its price or shut Thebes out; shut out, Thebes can still buy, dearer, at the Exchange.
+TEST(athens_prices_arms_and_a_refused_thebes_can_still_get_them) {
+    Rig r;
+    const uint8_t at = r.sim.add_player(Faction::Athens, "a", false);
+    auto policy = [&](uint32_t act) {
+        Command c;
+        c.type = Command::Type::Trade;
+        c.building = kArmsPolicyAct - 1 + act;
+        return r.sim.command(at, c);
+    };
+    CHECK(policy(4) == CommandResult::Invalid);
+    CHECK(policy(2) == CommandResult::Ok);
+    CHECK_EQ(r.sim.workshop_arm_price(), r.sim.config().athens.dear_arm_price);
+    CHECK(policy(3) == CommandResult::QueueFull);  // not twice in a breath
+    for (int i = 0; i < int(21 * r.sim.config().tick_hz); ++i) r.sim.tick();
+    CHECK(policy(3) == CommandResult::Ok);
+    r.sim.spawn_unit(r.th, UnitKind::Shieldwall, r.sim.shop().pos);
+    r.sim.give_silver_for_tests(r.th, r.sim.config().athens.smuggled_arm_price);
+    r.sim.tick();
+    CHECK_EQ(r.sim.player(r.th)->arms, 1);
+    CHECK(r.sim.player(r.th)->bronze < 1.0);
+}

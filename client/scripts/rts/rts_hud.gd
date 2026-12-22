@@ -15,7 +15,7 @@ const THREATS := ["All quiet. No rival needs answering.", "The hero is cutting y
 	"The hero is raiding your mines.", "The Gods have cursed your harvest.", "The Merchants are charging you more."]
 const DOCTRINE_S := 60
 const REST_S := 25
-const ARM_SILVER := 22  # game/include/gorgo/game/athens.h arm_price
+const ARM_PRICES := [22, 33, 44]  # game/include/gorgo/game/athens.h: fair, dear, smuggled while Athens refuses
 const SOW_ATHENS := [
 	{"kind": 4, "name": "Worker", "cost": 12, "key": "1"},
 	{"kind": 7, "name": "Trader", "cost": 25, "key": "2"},
@@ -59,6 +59,7 @@ var build_button: Button
 var house_buttons := {}  # building kind -> button (tiered economy)
 var doctrine_label: Label
 var doctrine_buttons := {}
+var policy_buttons: Array[Button] = []  # Athens: the price of Arms to Thebes
 var _doctrine_seen := 0
 var _doctrine_since := 0
 var _resting_since := 0
@@ -187,6 +188,18 @@ func _ready() -> void:
 	col.add_child(drow)
 	drow.visible = not view.athens
 	# Athens reads this line too: there it is the market report (_update_market).
+	if view.athens:
+		var prow := HBoxContainer.new()
+		col.add_child(prow)
+		for spec in [[1, "Z Fair price\n22 silver"], [2, "X Dear\n33 silver"], [3, "C Refuse\nThebes"]]:
+			var pb := Button.new()
+			pb.text = spec[1]
+			pb.custom_minimum_size = Vector2(104, 42)
+			pb.tooltip_text = "What Thebes pay you for an Arm. Refusing starves their doctrines, but they can smuggle Arms through the Exchange at 44."
+			var act: int = spec[0]
+			pb.pressed.connect(func(): view.arms_policy(act))
+			prow.add_child(pb)
+			policy_buttons.append(pb)
 	for d in DOCTRINES:
 		var db := Button.new()
 		db.text = "%s %s\n2 arms" % [d.key, d.name]
@@ -527,8 +540,12 @@ func _locked_why(kind: int) -> String:
 
 ## Athens' side of the same line: not a threat to answer but a customer to supply.
 func _update_market(me: Dictionary) -> void:
+	var policy := clampi(int(view.match_state().get("arms_policy", 0)), 0, 2)
+	for i in policy_buttons.size():
+		policy_buttons[i].self_modulate = Color(0.5, 1.9, 0.6) if i == policy else Color.WHITE
 	var arms := int(me.get("arms", 0))
-	doctrine_label.text = "Market: %d Arm%s ready. Thebes pay %d silver and 1 Kleos for each they fetch from a Workshop.\nEvery 2 Grain sold at the port or to Thebes is 1 Kleos." % [arms, "" if arms == 1 else "s", ARM_SILVER]
+	var sale: String = "Thebes pay %d silver and 1 Kleos for each they fetch from a Workshop." % ARM_PRICES[policy] if policy < 2 else "You refuse Thebes: they must smuggle Arms in through the Exchange, and you earn nothing from it."
+	doctrine_label.text = "Market: %d Arm%s ready. %s\nEvery 2 Grain sold at the port or to Thebes is 1 Kleos." % [arms, "" if arms == 1 else "s", sale]
 
 ## The scouts' report and the counter to it: what the rival is doing, which doctrine answers it, its price, and how long
 ## the one in force (or the rest after it) has left.
@@ -546,6 +563,9 @@ func _update_doctrines(me: Dictionary) -> void:
 	if resting != _was_resting:
 		_was_resting = resting
 		_resting_since = now
+	var policy := clampi(int(view.match_state().get("arms_policy", 0)), 0, 2)
+	var price: int = ARM_PRICES[policy]
+	var source: String = ["at Athens", "at Athens (they raised it)", "smuggled at the Exchange (Athens refuses you)"][policy]
 	var lines: PackedStringArray = ["Scouts: " + THREATS[advised]]
 	if active > 0:
 		var left := maxi(0, DOCTRINE_S - int((now - _doctrine_since) / 1000.0))
@@ -559,11 +579,11 @@ func _update_doctrines(me: Dictionary) -> void:
 			var d: Dictionary = DOCTRINES[advised - 1]
 			lines.append("Answer: %s (%s). %s" % [d.name, d.key, d.what])
 			if arms < 2:
-				lines.append("It costs 2 Arms and you have %d. Each is %d silver at Athens: select a unit and press H." % [arms, ARM_SILVER])
+				lines.append("It costs 2 Arms and you have %d. Each is %d silver %s: select a unit and press H." % [arms, price, source])
 			else:
 				lines[lines.size() - 1] += " Costs 2 of your %d Arms." % arms
 		elif _last_result == "":
-			lines.append("Doctrines cost 2 Arms (%d silver each at Athens). You have %d." % [ARM_SILVER, arms])
+			lines.append("Doctrines cost 2 Arms (%d silver each %s). You have %d." % [price, source, arms])
 	doctrine_label.text = "\n".join(lines)
 	# The one the scouts advise is gold; the one in force is green.
 	for id in doctrine_buttons:
