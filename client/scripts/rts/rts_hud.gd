@@ -286,10 +286,11 @@ func _process(dt: float) -> void:
 	var counts = view.selection_counts()
 	var total := 0
 	var parts := []
-	for k in [1, 2, 3, 4]:
+	var kind_names := {1: "Runner", 2: "Shieldwall", 3: "Brute", 4: "Worker", 5: "Slinger", 6: "Drummer", 7: "Trader", 9: "Hoplite"}
+	for k in kind_names:
 		if counts.get(k, 0) > 0:
 			total += counts[k]
-			parts.append("%d %s" % [counts[k], ["", "Runner", "Shieldwall", "Brute", "Worker"][k]])
+			parts.append("%d %s" % [counts[k], kind_names[k]])
 	info_label.text = ("Selected: " + ", ".join(parts)) if total > 0 else ""
 	if view.attack_armed:
 		info_label.text += "   [attack-move: click a target]"
