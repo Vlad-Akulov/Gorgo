@@ -31,7 +31,7 @@ const MENU_SEATS := [
 	[4, "The Gods", "Earn Devotion from Thebes' followers and Spartan deeds; curse both sides. If time runs out, you win.", "gods", false],
 	[5, "The Merchants", "Set prices, boycott, ship cargo, buy the Spartan's goods and resell them. Win on profit.", "merchants", false],
 	[8, "Athens: the City League", "Strategy. Farm grain, haul it to the workshop, forge Arms, sell to Thebes and the port. Win on trade.", "athens", false],
-	[6, "Spectate", "No seat: four bots play and you see everything, with a free camera.", "spectate", false],
+	[6, "Spectate", "No seat: the bots play and you see everything, with a free camera.", "spectate", false],
 	[0, "Demo: Sparta, no server", "Try the Spartan offline against a scripted world.", "fps", true],
 ]
 
@@ -48,12 +48,12 @@ func _build_menu() -> void:
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
 	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 20)
+		margin.add_theme_constant_override("margin_" + side, 14)
 	add_child(margin)
 	var root := VBoxContainer.new()
-	root.add_theme_constant_override("separation", 8)
+	root.add_theme_constant_override("separation", 4)
 	margin.add_child(root)
-	var title := UiKit.label("GORGO", 48, UiKit.accent_text())
+	var title := UiKit.label("GORGO", 40, UiKit.accent_text())
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(title)
 	var sub := UiKit.label("one world, many ways to play it", UiKit.FONT_BODY, UiKit.MUTED)
@@ -66,7 +66,7 @@ func _build_menu() -> void:
 	_grid = GridContainer.new()
 	_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_grid.add_theme_constant_override("h_separation", 14)
-	_grid.add_theme_constant_override("v_separation", 14)
+	_grid.add_theme_constant_override("v_separation", 8)
 	scroll.add_child(_grid)
 	for row in MENU_SEATS:
 		_grid.add_child(_card(int(row[0]), str(row[1]), str(row[2]), str(row[3]), bool(row[4])))
@@ -101,20 +101,20 @@ func _card(seat: int, title: String, blurb: String, view: String, fake: bool) ->
 	sb.border_color = pal.border
 	sb.set_border_width_all(int(pal.width))
 	sb.set_corner_radius_all(int(pal.radius))
-	sb.set_content_margin_all(12)
+	sb.set_content_margin_all(8)
 	card.add_theme_stylebox_override("panel", sb)
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 6)
+	col.add_theme_constant_override("separation", 3)
 	card.add_child(col)
 	col.add_child(UiKit.label(title, UiKit.FONT_HEAD, pal.text))
 	var desc := UiKit.label(blurb, UiKit.FONT_SMALL, UiKit.MUTED)
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	desc.custom_minimum_size = Vector2(0, 36)
+	desc.custom_minimum_size = Vector2(0, 32)
 	col.add_child(desc)
 	var b := Button.new()
 	b.text = "Play"
-	b.custom_minimum_size = Vector2(0, 36)
+	b.custom_minimum_size = Vector2(0, 30)
 	var btn: Color = pal.button
 	b.add_theme_stylebox_override("normal", UiKit._button_box(btn, (pal.border as Color).darkened(0.3), int(pal.radius)))
 	b.add_theme_stylebox_override("hover", UiKit._button_box(btn.lightened(0.2), pal.border, int(pal.radius)))
