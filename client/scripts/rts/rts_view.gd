@@ -592,6 +592,10 @@ func _on_world(w) -> void:
 		if (bk == 7 or bk == 8) and e.has("tag_label"):  # Grain on a farm, Arms in a workshop
 			e["tag_label"].text = "%s  %s %d" % [(ATHENS_NAMES[bk] as String).capitalize(), "grain" if bk == 7 else "arms", stock]
 		var raising: bool = (is_field or is_sawmill) and (int(row[7]) & 0x20) != 0   # still being built: progress is percent built
+		if e.get("building", false) and not raising and own:  # ours just finished: say so where it stands
+			hud.toast("%s is ready" % building_name(bk).capitalize())
+			_burst(e.node.position, Color(1.0, 0.9, 0.5), 3.0)
+			Sfx.play("plant", Vector2(float(row[1]), float(row[2])))
 		e.building = raising
 		_ghost(e, raising)
 		if raising:
@@ -663,6 +667,8 @@ func _trade_mark(key: String, color: Color, radius: float, height: float, pos: V
 	mark.position = Vector3(pos.x, _gy(pos.x, pos.y) if entity != "" else 0.0, pos.y)
 	if entity != "" and from.distance_to(mark.position) > 0.05 and from != Vector3.ZERO:
 		mark.rotation.y = atan2(-(mark.position.x - from.x), -(mark.position.z - from.z))
+		if entity == "gods_giant":
+			UnitMotion.stride(mark.get_child(0) as Node3D, from.distance_to(mark.position))
 
 const BEAST_MODELS := ["calydonian_boar", "wolf_pack_wolf", "nemean_lion", "lycaon_werewolf"]
 
@@ -1194,6 +1200,7 @@ func _raid_warning(e: Dictionary, pos: Vector3) -> void:
 	raid_ms = Time.get_ticks_msec()
 	raid_at = Vector2(pos.x, pos.z)
 	hud.toast("Your %s under attack  (Space to look)" % ("units are" if e.group == "unit" else "buildings are"))
+	Sfx.play("alarm")
 
 func _yaw_for(h: float) -> float:
 	# models face -Z; sim heading is atan2(dy, dx) over (x, z)
@@ -1337,6 +1344,10 @@ func _process(dt: float) -> void:
 	_pan(dt)
 	_apply_camera()
 	var k := 1.0 - exp(-60.0 * dt)  # Net.render_world is already interpolated
+	var work_sites: Array = []  # mines, sawmills and farms that stand: idle Workers beside them swing their tools
+	for site in ents.values():
+		if site.group == "node" or (int(site.kind) in [4, 7] and site.group == "sawmill" and not site.get("building", false)):
+			work_sites.append(site.node.position)
 	for id in ents:
 		var e = ents[id]
 		var n: Node3D = e.node
@@ -1344,7 +1355,7 @@ func _process(dt: float) -> void:
 		if e.group == "unit" or e.group == "hero":
 			n.rotation.y = lerp_angle(n.rotation.y, _yaw_for(e.heading), 1.0 - exp(-12.0 * dt))
 		if e.group == "unit":
-			UnitMotion.drive(e, dt, int(e.order), int(e.hp))
+			UnitMotion.drive(e, dt, int(e.order), int(e.hp), int(e.kind) == 4 and UnitMotion.at_work(n, work_sites))
 		e.ring.visible = selected.has(id) or (e.group == "field" and selected_field == id)
 		e.bar.visible = e.damaged or selected.has(id) or e.get("building", false) or (e.group == "node" and int(e.get("arc_prog", 0)) > 0)
 	_update_build_ghost()
