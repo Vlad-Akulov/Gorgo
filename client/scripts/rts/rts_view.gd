@@ -11,6 +11,16 @@ extends Node3D
 const HudScript := preload("res://scripts/rts/rts_hud.gd")
 
 const VISION_M := 45.0
+## What a god's cast says to whoever is watching, by power id (game/src/gods.cpp). Both whispers read alike:
+## which one it was is the Gods' secret.
+const GOD_ACTS := {
+	1: "The gods lame the Spartan", 2: "The gods curse the harvest: Thebes and Athens earn less",
+	3: "Market fever: shop prices are up", 4: "The gods shake the earth", 5: "The gods summon a beast",
+	6: "The gods still the tooth fields", 7: "The gods rouse the beasts", 8: "The gods wake the Minotaur",
+	9: "A plague: every unit is hurt", 10: "The gods seal the shrines", 11: "The gods take aim: a bolt is falling",
+	15: "A Giant descends on Thebes", 16: "A Giant hunts the Spartan",
+	17: "A whisper sounds in the Labyrinth", 18: "A whisper sounds in the Labyrinth",
+}
 const MAX_HP := {"unit1": 40, "unit2": 200, "unit3": 400, "unit4": 40, "unit5": 30, "unit6": 80, "unit7": 60, "unit8": 600, "unit9": 320, "farm": 500, "field": 500, "sawmill": 500, "standard": 400, "tower": 600, "hero": 100}
 const KIND_RADIUS := {9: 0.5, 1: 0.4, 2: 0.55, 3: 0.8, 4: 0.4, 5: 0.4, 6: 0.5, 7: 0.45, 8: 0.6}
 const OWN_COLOR := Color(0.62, 0.35, 0.85)
@@ -1237,7 +1247,10 @@ func _on_event(ev) -> void:
 				_burst(p, Color(1.0, 0.3, 0.2), 4.0)
 		else:
 			_burst(p, Color(0.95, 0.85, 0.4), 6.0)
-		hud.toast("The gods act")
+		var power := int(ev.get("a", 0))
+		if power in [11, 15, 16] and int(ev.get("value", 0)) == 2:
+			return  # a bolt landing or a Giant's stomp, not a new act: the cast was already announced
+		hud.toast(GOD_ACTS.get(power, "The gods act"))
 	elif t.contains("fire"):
 		_javelin(p, ev)
 	elif t.contains("hit"):
