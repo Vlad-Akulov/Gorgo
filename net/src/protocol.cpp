@@ -25,7 +25,7 @@ std::optional<PacketType> open_packet(std::span<const uint8_t> datagram, uint32_
     const uint32_t checksum = r.u32();
     if (checksum != packet_checksum(protocol_id, datagram.subspan(4))) return std::nullopt;
     const uint8_t type = r.u8();
-    if (type < uint8_t(PacketType::ConnectionRequest) || type > uint8_t(PacketType::Disconnect)) return std::nullopt;
+    if (type < uint8_t(PacketType::ConnectionRequest) || type > uint8_t(PacketType::VersionNotice)) return std::nullopt;
     body = ByteReader(datagram.subspan(5));
     return PacketType(type);
 }
@@ -39,6 +39,7 @@ const char* to_string(DisconnectReason r) {
         case DisconnectReason::ConnectTimedOut: return "connect timed out";
         case DisconnectReason::Denied: return "denied";
         case DisconnectReason::ProtocolError: return "protocol error";
+        case DisconnectReason::WrongVersion: return "wrong version";
     }
     return "unknown";
 }

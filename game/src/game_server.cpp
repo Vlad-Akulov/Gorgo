@@ -8,6 +8,10 @@
 namespace gorgo::game {
 
 namespace {
+// A live client sends many packets a second, so one this long without a word has crashed or lost its network.
+constexpr double kDeadSilence = 1.0;
+// How long a returning player's join waits for that silence before being refused.
+constexpr double kRejoinWait = 2.0;
 net::ServerConfig make_net_config(const GameServerConfig& c) {
     net::ServerConfig n;
     n.protocol_id = kProtocolId;
@@ -73,6 +77,11 @@ void GameServer::update(double now) {
     for (uint16_t c = 0; c < peers_.size(); ++c) {
         if (!peers_[c].connected) continue;
         handle_messages(c);
+        if (peers_[c].waiting) {
+            const Join again = *peers_[c].waiting;
+            peers_[c].waiting.reset();
+            on_join(c, again);
+        }
         if (peers_[c].player == kNone && !peers_[c].argo && !peers_[c].spectator && now - peers_[c].connected_at > config_.join_timeout) server_.disconnect(c);
     }
 
@@ -94,6 +103,7 @@ void GameServer::update(double now) {
     }
     bool watched = humans() > 0;
     for (const Peer& pr : peers_) watched |= pr.connected && pr.spectator;  // a spectator keeps an all-bot match going
+    for (const Seat& s : seats_) watched |= now < s.held_until;              // and so does a seat waiting for its player
     if (!watched && sim_->phase() != kPhaseWaiting) {
         if (empty_since_ < 0) empty_since_ = now;
         if (now - empty_since_ > 15.0) reset_match();  // nobody is watching: start fresh
@@ -111,16 +121,19 @@ void GameServer::handle_net_events() {
             peers_[e.client].connected = true;
             peers_[e.client].connected_at = now_;
         } else {
-            drop_client(e.client);
+            drop_client(e.client, e.reason);
         }
     }
 }
 
-void GameServer::drop_client(uint16_t client) {
+void GameServer::drop_client(uint16_t client, net::DisconnectReason reason) {
     Peer& p = peers_[client];
     if (p.spectator) writer_->remove_client(client);
     if (p.player != kNone) {
-        seats_[p.player].client = 0xFFFF;
+        Seat& s = seats_[p.player];
+        s.client = 0xFFFF;
+        const bool lost = reason == net::DisconnectReason::TimedOut || reason == net::DisconnectReason::ProtocolError;
+        if (lost && s.key != 0) s.held_until = now_ + config_.seat_hold_seconds;
         sim_->set_bot(p.player, config_.bots_fill_seats);
         writer_->remove_client(client);
     }
@@ -149,11 +162,33 @@ void GameServer::on_join(uint16_t client, const Join& j) {
         if (sim_->phase() == kPhaseWaiting) sim_->begin_match();
         return;
     }
+    DenyReason refusal = DenyReason::SeatTaken;
     for (uint8_t i = 0; i < seats_.size(); ++i) {
         const Player* pl = sim_->player(i);
         if (pl->faction != j.faction) continue;
-        if (seats_[i].human()) continue;
-        seats_[i].client = client;
+        Seat& seat = seats_[i];
+        const bool theirs = j.key != 0 && seat.key == j.key;
+        if (seat.human()) {
+            if (!theirs) continue;
+            // Their own seat, still attached to an old connection. Take it over once that one has gone quiet; a player
+            // who is still there (a second copy started with the same key) keeps it.
+            if (server_.silence(seat.client) < kDeadSilence) {
+                if (now_ - peer.connected_at < kRejoinWait) {
+                    peer.waiting = j;
+                    return;
+                }
+                continue;
+            }
+            const uint16_t old = seat.client;
+            drop_client(old, net::DisconnectReason::LocalRequest);
+            server_.disconnect(old);
+        } else if (!theirs && now_ < seat.held_until) {
+            refusal = DenyReason::SeatHeld;
+            continue;
+        }
+        seat.client = client;
+        seat.key = j.key;
+        seat.held_until = 0;
         peer.player = i;
         sim_->set_bot(i, false);
         writer_->add_client(client);
@@ -173,7 +208,7 @@ void GameServer::on_join(uint16_t client, const Join& j) {
         if (sim_->phase() == kPhaseWaiting) sim_->begin_match();
         return;
     }
-    server_.send(client, kChannelReliable, encode_denied(DenyReason::SeatTaken));
+    server_.send(client, kChannelReliable, encode_denied(refusal));
 }
 
 void GameServer::handle_messages(uint16_t client) {

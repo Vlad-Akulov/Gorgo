@@ -20,6 +20,16 @@ struct GameClientConfig {
     Faction faction = Faction::Sparta;
     std::string name = "player";
     bool auto_rejoin = true;  // reconnect after a disconnect (the server restarts the match between games)
+    uint64_t key = 0;         // Join::key: keep it between runs to get your seat back after a crash
+};
+
+// Why there is no connection, for telling the player.
+enum class LinkProblem : uint8_t {
+    None,
+    NoAnswer,      // nothing at that address answers
+    WrongVersion,  // a server answered, built from a different version
+    Lost,          // we were connected and stopped hearing from the server
+    ServerFull,
 };
 
 // The world as last received, decoded.
@@ -55,6 +65,7 @@ public:
     void disconnect() { client_.disconnect(); }  // leave the seat at once (the bridge does this when Godot picks another)
 
     bool connected() const { return client_.connected(); }
+    LinkProblem link_problem() const { return problem_; }
     const std::optional<Welcome>& welcome() const { return welcome_; }
     std::optional<DenyReason> denied() const { return denied_; }
 
@@ -100,6 +111,7 @@ private:
     bool have_server_ = false, joined_sent_ = false;
     std::optional<Welcome> welcome_;
     std::optional<DenyReason> denied_;
+    LinkProblem problem_ = LinkProblem::None;
     WorldView world_;
     std::deque<HeroInput> recent_inputs_;
     HeroInput held_input_;

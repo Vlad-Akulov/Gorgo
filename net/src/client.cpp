@@ -29,6 +29,7 @@ void Client::connect(const Address& server, double now) {
     handshake_sent_ = false;
     client_salt_ = secure_random_u64();
     token_ = 0;
+    saw_other_version_ = false;
     session_ = 0;
     last_reason_ = DisconnectReason::None;
     state_ = State::SendingRequest;
@@ -57,7 +58,7 @@ void Client::update(double now) {
         case State::SendingRequest:
         case State::SendingResponse:
             if (now - connect_start_ > config_.connect_timeout) {
-                close(DisconnectReason::ConnectTimedOut, false);
+                close(saw_other_version_ ? DisconnectReason::WrongVersion : DisconnectReason::ConnectTimedOut, false);
             } else if (!handshake_sent_ || now - last_handshake_send_ >= config_.handshake_interval) {
                 send_handshake();
             }
@@ -99,7 +100,12 @@ void Client::set_send_rate(double packets_per_second) {
 void Client::handle_packet(std::span<const uint8_t> datagram) {
     ByteReader r(std::span<const uint8_t>{});
     const auto type = open_packet(datagram, config_.protocol_id, r);
-    if (!type) return;
+    if (!type) {
+        ByteReader notice(std::span<const uint8_t>{});
+        if (open_packet(datagram, kVersionNoticeId, notice) == PacketType::VersionNotice && notice.u64() == client_salt_ && notice.ok())
+            saw_other_version_ = true;
+        return;
+    }
 
     switch (*type) {
         case PacketType::Challenge: {

@@ -20,7 +20,9 @@ std::string welcome_json(const Welcome& w);
 std::string maze_json(const Welcome& w, const GameMap& surface);
 std::string events_json(const std::vector<Event>& events);
 std::string cmd_result_json(CommandResult r);
-std::string status_json(bool connected, std::optional<DenyReason> denied);
+// Bump with any change to the JSON below that Godot must follow (client/scripts/net.gd has the same number).
+inline constexpr int kBridgeVersion = 2;
+std::string status_json(bool connected, std::optional<DenyReason> denied, LinkProblem problem = LinkProblem::None);
 
 const char* event_name(Event::Type t);
 const char* result_name(CommandResult r);

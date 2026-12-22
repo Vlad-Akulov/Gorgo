@@ -95,6 +95,10 @@ public:
     uint16_t max_clients() const { return config_.max_clients; }
     const Address* client_address(uint16_t client) const;
     const ConnectionStats* client_stats(uint16_t client) const;
+    // Seconds since the client was last heard from (0 if it is not connected). A crashed client goes silent long before it times out.
+    double silence(uint16_t client) const { return is_connected(client) ? now_ - slots_[client].last_receive : 0.0; }
+    // Connection requests from clients built with another protocol id.
+    uint64_t other_version_requests() const { return other_version_requests_; }
     // Handshake replies skipped because of max_handshake_replies_per_second.
     uint64_t handshake_replies_dropped() const { return handshake_replies_dropped_; }
 
@@ -113,6 +117,7 @@ private:
     };
 
     void handle_packet(const Address& from, std::span<const uint8_t> datagram);
+    void on_other_version(const Address& from, std::span<const uint8_t> datagram);
     void on_connection_request(const Address& from, ByteReader& r, size_t datagram_size);
     void on_challenge_response(const Address& from, ByteReader& r, size_t datagram_size);
     void on_payload(const Address& from, ByteReader& r);
@@ -135,6 +140,7 @@ private:
     double handshake_tokens_ = 0.0;
     double handshake_refill_time_ = 0.0;
     uint64_t handshake_replies_dropped_ = 0;
+    uint64_t other_version_requests_ = 0;
 };
 
 }  // namespace gorgo::net

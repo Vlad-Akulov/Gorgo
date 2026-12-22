@@ -2,6 +2,7 @@
 // game protocol to the server and JSON datagrams on loopback to Godot.
 // Protocol: docs/bridge.md.
 #include <chrono>
+#include <cinttypes>
 #include <memory>
 #include <csignal>
 #include <cstdlib>
@@ -12,6 +13,7 @@
 
 #include "bridge_json.h"
 #include "bridge_pocket.h"
+#include "gorgo/net/hash.h"
 #include "gorgo/net/udp_socket.h"
 
 using namespace gorgo;
@@ -22,10 +24,45 @@ namespace {
 volatile std::sig_atomic_t g_stop = 0;
 void on_signal(int) { g_stop = 1; }
 
+const char* problem_text(LinkProblem p) {
+    switch (p) {
+        case LinkProblem::NoAnswer: return "no answer from the server (is it running, and is --server right?)";
+        case LinkProblem::WrongVersion: return "the server is a different version of the game: pull and rebuild both";
+        case LinkProblem::Lost: return "lost the server, reconnecting";
+        case LinkProblem::ServerFull: return "the server is full";
+        case LinkProblem::None: break;
+    }
+    return "connected";
+}
+
 double seconds_since(Clock::time_point t0) { return std::chrono::duration<double>(Clock::now() - t0).count(); }
 
 void usage() {
-    std::fprintf(stderr, "usage: gorgo_client_bridge --server host:port [--faction sparta|thebes|argo|gods|merchants|athens|spectator]  (omit it and Godot picks the seat with a hello message) [--listen-port 7101] [--godot-port 7102] [--name NAME] [--maps-dir maps]\n");
+    std::fprintf(stderr, "usage: gorgo_client_bridge --server host:port [--faction sparta|thebes|argo|gods|merchants|athens|spectator]  (omit it and Godot picks the seat with a hello message) [--listen-port 7101] [--godot-port 7102] [--name NAME] [--maps-dir maps] [--key-file ~/.gorgo_seat_<listen-port>]\n");
+}
+// The secret that gets this player their seat back after a crash, kept between runs. One per listen port, so two bridges
+// on one machine are two players.
+uint64_t load_seat_key(const std::string& path) {
+    uint64_t key = 0;
+    if (FILE* f = std::fopen(path.c_str(), "r")) {
+        if (std::fscanf(f, "%" SCNx64, &key) != 1) key = 0;
+        std::fclose(f);
+    }
+    if (key != 0) return key;
+    key = net::secure_random_u64() | 1;
+    if (FILE* f = std::fopen(path.c_str(), "w")) {
+        std::fprintf(f, "%" PRIx64 "\n", key);
+        std::fclose(f);
+    } else {
+        std::fprintf(stderr, "bridge: cannot write %s; restarting the bridge will not get your seat back\n", path.c_str());
+    }
+    return key;
+}
+
+std::string default_key_file(int listen_port) {
+    const char* home = std::getenv("HOME");
+    if (!home) home = std::getenv("USERPROFILE");
+    return std::string(home ? home : ".") + "/.gorgo_seat_" + std::to_string(listen_port);
 }
 }  // namespace
 
@@ -34,7 +71,7 @@ int main(int argc, char** argv) {
     Faction faction = Faction::Sparta;
     bool have_faction = false;  // no --faction: the seat is chosen by Godot
     int listen_port = 7101, godot_port = 7102;
-    std::string maps_dir = "maps";
+    std::string maps_dir = "maps", key_file;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
         auto next = [&]() -> const char* { return i + 1 < argc ? argv[++i] : (usage(), std::exit(2), nullptr); };
@@ -54,10 +91,14 @@ int main(int argc, char** argv) {
         else if (a == "--godot-port") godot_port = std::atoi(next());
         else if (a == "--name") name = next();
         else if (a == "--maps-dir") maps_dir = next();
+        else if (a == "--key-file") key_file = next();
         else return usage(), 2;
     }
     auto server_addr = net::Address::parse(server);
-    if (!server_addr || listen_port < 1 || listen_port > 65535 || godot_port < 1 || godot_port > 65535) return usage(), 2;
+    if (!server_addr)
+        return std::fprintf(stderr, "bad --server '%s': give an IP address and port, like 192.168.1.20:7000\n", server.c_str()), 2;
+    if (listen_port < 1 || listen_port > 65535 || godot_port < 1 || godot_port > 65535) return usage(), 2;
+    const uint64_t seat_key = load_seat_key(key_file.empty() ? default_key_file(listen_port) : key_file);
     std::signal(SIGINT, on_signal);
     std::signal(SIGTERM, on_signal);
 
@@ -67,7 +108,7 @@ int main(int argc, char** argv) {
     auto net_sock = net::UdpSocket::open(net::Address::ipv4(0, 0, 0, 0, 0), net_opts, &err);
     if (!net_sock) return std::fprintf(stderr, "cannot open network socket: %s\n", err.c_str()), 1;
     auto local_sock = net::UdpSocket::open(net::Address::ipv4(127, 0, 0, 1, uint16_t(listen_port)), net_opts, &err);
-    if (!local_sock) return std::fprintf(stderr, "cannot listen on 127.0.0.1:%d: %s\n", listen_port, err.c_str()), 1;
+    if (!local_sock) return std::fprintf(stderr, "cannot listen on 127.0.0.1:%d: %s (is another bridge still running?)\n", listen_port, err.c_str()), 1;
     const net::Address godot = net::Address::ipv4(127, 0, 0, 1, uint16_t(godot_port));
 
     const auto t0 = Clock::now();
@@ -76,8 +117,9 @@ int main(int argc, char** argv) {
         GameClientConfig cfg;
         cfg.faction = f;
         cfg.name = name;
+        cfg.key = seat_key;
         if (client_ptr) client_ptr->disconnect();
-        client_ptr.reset();  // drops the old connection first (the server frees the seat on timeout)
+        client_ptr.reset();  // drops the old connection first
         client_ptr = std::make_unique<GameClient>(*net_sock, cfg);
         client_ptr->connect(*server_addr, seconds_since(t0));
         faction = f;
@@ -98,6 +140,7 @@ int main(int argc, char** argv) {
     double last_input_sent = 0, last_world = 0, last_status = -10;
     uint32_t last_tick = ~0u;
     std::optional<DenyReason> last_denied;
+    LinkProblem last_problem = LinkProblem::None;
     std::optional<PocketArenaMsg> last_arena;
     std::vector<uint8_t> buf(2048);
 
@@ -189,10 +232,13 @@ int main(int argc, char** argv) {
             sent_welcome = true;
         }
         if (!client.welcome()) sent_welcome = false;
-        if (connected != was_connected || client.denied() != last_denied || now - last_status >= 1.0) {
-            send_text(bridge::status_json(connected, client.denied()));
+        if (client.link_problem() != last_problem && client.link_problem() != LinkProblem::None)
+            std::fprintf(stderr, "bridge: %s\n", problem_text(client.link_problem()));
+        if (connected != was_connected || client.denied() != last_denied || client.link_problem() != last_problem || now - last_status >= 1.0) {
+            send_text(bridge::status_json(connected, client.denied(), client.link_problem()));
             was_connected = connected;
             last_denied = client.denied();
+            last_problem = client.link_problem();
             last_status = now;
             if (client.pocket_arena()) send_text(bridge::pocket_arena_json(*client.pocket_arena()));  // likewise
             sent_welcome = false;  // repeat the welcome with each status, so a Godot started later still gets it
@@ -215,5 +261,6 @@ int main(int argc, char** argv) {
 
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
+    if (client_ptr) client_ptr->disconnect();  // leaving on purpose: free the seat instead of having it held
     return 0;
 }

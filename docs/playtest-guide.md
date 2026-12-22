@@ -9,6 +9,7 @@ note whatever feels wrong.
 tools/play.sh --pace standard      # 360 Kleos or 20 minutes; bots fill the empty seats
 ```
 
+To join someone else's game instead: `tools/play.sh --join THEIR_IP` (see [features/joining.md](features/joining.md)).
 Set `GODOT` if Godot 4.5 is not on your path. Pick a seat in the menu. **Esc** shows that seat's keys.
 
 ## First: Thebes (10 minutes)

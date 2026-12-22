@@ -131,7 +131,7 @@ const ConnectionStats* Server::client_stats(uint16_t client) const {
 void Server::handle_packet(const Address& from, std::span<const uint8_t> datagram) {
     ByteReader body(std::span<const uint8_t>{});
     const auto type = open_packet(datagram, config_.protocol_id, body);
-    if (!type) return;
+    if (!type) return on_other_version(from, datagram);
     switch (*type) {
         case PacketType::ConnectionRequest: on_connection_request(from, body, datagram.size()); break;
         case PacketType::ChallengeResponse: on_challenge_response(from, body, datagram.size()); break;
@@ -139,6 +139,21 @@ void Server::handle_packet(const Address& from, std::span<const uint8_t> datagra
         case PacketType::Disconnect: on_disconnect(from, body); break;
         default: break;  // server-to-client types are ignored
     }
+}
+
+// A packet that fails our checksum but is shaped like a connection request: most likely a client of another version. Tell
+// it so (it only believes this if nothing else ever answers). The reply is far smaller than the request.
+void Server::on_other_version(const Address& from, std::span<const uint8_t> datagram) {
+    constexpr size_t kHeader = 5, kSalt = 8;  // checksum and type, then the client's salt
+    if (datagram.size() < kHandshakePaddedSize || datagram[4] != uint8_t(PacketType::ConnectionRequest)) return;
+    if (!take_handshake_token()) return;
+    ++other_version_requests_;
+    ByteReader r(datagram.subspan(kHeader, kSalt));
+    std::array<uint8_t, 32> buffer;
+    ByteWriter w(buffer);
+    begin_packet(w, PacketType::VersionNotice);
+    w.u64(r.u64());
+    if (auto bytes = finish_packet(w, kVersionNoticeId); !bytes.empty()) transport_.send(from, bytes);
 }
 
 void Server::on_connection_request(const Address& from, ByteReader& r, size_t datagram_size) {

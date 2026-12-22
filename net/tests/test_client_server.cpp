@@ -401,3 +401,24 @@ TEST(bad_connection_config_is_refused_at_startup) {
     }
     CHECK(threw);
 }
+
+TEST(client_of_another_version_is_told_so) {
+    MemoryNetwork net;
+    const Address server_addr = Address::ipv4(10, 0, 0, 1, 7000);
+    MemoryTransport server_mem{net, server_addr}, client_mem{net, Address::ipv4(10, 0, 0, 2, 9000)};
+    ServerConfig sc;
+    sc.protocol_id = gorgo::test::kTestProtocol;
+    Server server(server_mem, sc);
+    ClientConfig cc;
+    cc.protocol_id = gorgo::test::kTestProtocol + 1;
+    Client client(client_mem, cc);
+    client.connect(server_addr, 0.0);
+    for (int i = 0; i < 400; ++i) {
+        server.update(i / 60.0);
+        client.update(i / 60.0);
+    }
+    CHECK(client.state() == Client::State::Disconnected);
+    CHECK(client.last_disconnect_reason() == DisconnectReason::WrongVersion);
+    CHECK(server.other_version_requests() > 0);
+    CHECK_EQ(server.connected_count(), size_t(0));
+}

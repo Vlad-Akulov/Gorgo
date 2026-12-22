@@ -28,6 +28,9 @@ inline constexpr size_t kMaxPacketSize = 1200;
 // a late joiner needs) will go through a fragmentation layer in a later pass.
 inline constexpr size_t kMaxMessageSize = 1024;
 
+// The id that VersionNotice packets are sealed with. It must never change.
+inline constexpr uint32_t kVersionNoticeId = 0x56455253;  // "VERS"
+
 // Connection requests are padded to this size so that the server's reply is
 // never larger than the request. That stops the server being used to amplify
 // traffic towards a spoofed victim address.
@@ -41,6 +44,8 @@ enum class PacketType : uint8_t {
     ConnectionDenied = 5,    // S->C  u64 client_salt, u8 reason
     Payload = 6,             // both  u64 session, then the connection's ack header and messages
     Disconnect = 7,          // both  u64 session
+    // S->C  u64 client_salt. Sealed with kVersionNoticeId instead of the protocol id, so that a client of any version can read it.
+    VersionNotice = 8,
 };
 
 enum class DenyReason : uint8_t {
@@ -55,6 +60,7 @@ enum class DisconnectReason : uint8_t {
     ConnectTimedOut,   // handshake did not finish in time
     Denied,            // server refused the connection (for example, it is full)
     ProtocolError,     // the peer broke the protocol (for example, overflowed a reliable window)
+    WrongVersion,      // no connection: the server is built with another protocol id
 };
 
 const char* to_string(DisconnectReason r);
