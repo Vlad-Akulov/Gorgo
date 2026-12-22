@@ -134,11 +134,6 @@ func _ready() -> void:
 	trade_label.add_theme_stylebox_override("normal", UiKit.panel_style(0.8))
 	trade_label.visible = false
 	add_child(trade_label)
-	pact_button = Button.new()
-	pact_button.text = "O Sign the pact"
-	pact_button.visible = false
-	pact_button.pressed.connect(func(): view.sign_pact())
-	add_child(pact_button)
 
 	# Minimap, bottom left
 	var mm_frame := PanelContainer.new()
@@ -234,6 +229,16 @@ func _ready() -> void:
 	arms_go.tooltip_text = "Send the selected units to Athens' workshop: it sells them an Arm while one stands there."
 	arms_go.pressed.connect(func(): view.send_to_workshop())
 	drow.add_child(arms_go)
+	pact_button = Button.new()
+	pact_button.text = "O Sign\nthe pact"
+	pact_button.custom_minimum_size = Vector2(96, 42)
+	pact_button.self_modulate = Color(1.6, 1.4, 0.6)
+	pact_button.visible = false
+	pact_button.pressed.connect(func(): view.sign_pact())
+	if view.athens:
+		policy_buttons[0].get_parent().add_child(pact_button)
+	else:
+		drow.add_child(pact_button)
 	shop_label = _label("", 14, Color(1.0, 0.7, 0.95))
 	shop_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(shop_label)
@@ -589,26 +594,24 @@ func _update_trade(m: Dictionary, me: Dictionary) -> void:
 	var left := int(m.get("pact_left", 0))
 	var signed: bool = (bits & (16 if view.athens else 8)) != 0
 	var need := 6 if timber else 3
-	var lines: PackedStringArray = []
+	var lines: PackedStringArray = []  # three short lines: the panel sits between the score and the minimap
 	if state == 0:
 		lines.append("Next pact between the cities in %d s" % left)
 	elif state == 1:
-		lines.append("PACT on offer for %d s: %s" % [left, "Athens buy 6 Theban timber" if timber else "Thebes fetch 3 Athenian Arms"])
-		lines.append("+4 Kleos each if met; whoever stalls pays.")
-		lines.append("You have signed: waiting for %s." % ("Thebes" if view.athens else "Athens") if signed else "Press O to sign.")
+		lines.append("PACT (%d s): %s" % [left, "Athens buy 6 timber" if timber else "Thebes fetch 3 Arms"])
+		lines.append("Signed. Waiting for %s." % ("Thebes" if view.athens else "Athens") if signed else "+4 Kleos each, stalling costs. O signs.")
 	else:
-		lines.append("PACT: %d of %d %s, %d s left" % [int(m.get("pact_done", 0)), need, "timber bought" if timber else "Arms fetched", left])
+		lines.append("PACT: %d/%d %s, %d s left" % [int(m.get("pact_done", 0)), need, "timber" if timber else "Arms", left])
 		if timber:
-			lines.append("Traders fetch it at a Sawmill." if view.athens else "Keep selling (Y) and have wood to spare.")
+			lines.append("Traders buy it at a Sawmill." if view.athens else "Keep selling (Y), hold wood.")
 		else:
-			lines.append("Forge them: Grain to the Workshop." if view.athens else "Send a unit to the Workshop (H).")
+			lines.append("Forge them: feed the Workshop." if view.athens else "Send a unit to the Workshop (H).")
 	var carts := int(m.get("carts", 0))
-	lines.append("Loaded carts out: Thebes %d, Athens %d" % [carts & 15, carts >> 4])
+	lines.append("Loaded carts: Thebes %d, Athens %d" % [carts & 15, carts >> 4])
 	trade_label.text = "\n".join(lines)
 	trade_label.position = Vector2(10, scoring_label.position.y + scoring_label.size.y + 4 if scoring_label.visible else 50.0)
 	trade_label.reset_size()
 	pact_button.visible = state == 1 and not signed
-	pact_button.position = Vector2(trade_label.position.x + trade_label.size.x + 6, trade_label.position.y)
 
 ## Thebes' standing Kleos (game/include/gorgo/game/trade.h, ThebanGoalsConfig).
 func _update_scoring(m: Dictionary, me: Dictionary) -> void:
