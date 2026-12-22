@@ -40,4 +40,4 @@ static func spartan_line(item: Dictionary, level: int, standing: int, season: in
 	if season < int(item.season[level]):
 		return "%s   [%d/%d] on sale from season %d" % [head, level, n, int(item.season[level])]
 	var p := price(item, level, standing)
-	return "%s   %s   [%d/%d]   %d%s" % [head, item.what, level, n, p, "" if drachma >= p else "  (short)"]
+	return "%s   %s   [%d/%d]   %d%s" % [head, item.what, level, n, p, "" if drachma >= p else "  (too dear)"]
