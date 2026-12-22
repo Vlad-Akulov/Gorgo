@@ -669,6 +669,17 @@ Faction buyer_of(const Sim& sim, bool bars) {
         }
     return Faction::Spectator;
 }
+// Enemy fighters within `range` of a spot, and their middle.
+int crowd_at(const Sim& sim, Vec2 at, float range, Vec2* middle = nullptr) {
+    int n = 0;
+    Vec2 sum{0, 0};
+    for (const auto& [id, u] : sim.units())
+        if (u.hp > 0 && u.kind != UnitKind::Worker && u.kind != UnitKind::Trader && distance(u.pos, at) < range) ++n, sum = sum + u.pos;
+    if (n > 0 && middle) *middle = sum * (1.0f / float(n));
+    return n;
+}
+// How far a goods errand feels: the walk, plus a long detour for every fighter standing about there.
+float risk(const Sim& sim, Vec2 to, Vec2 from) { return distance(to, from) + 12.0f * float(crowd_at(sim, to, 30.0f)); }
 }  // namespace
 
 // Where to go when nothing is in the way: the first of shop errands (spend, sell, loot), the relic and its delivery, shrines, the
@@ -693,12 +704,12 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
         const MazePortal* mouth = nullptr;
         if (p.adamant == 0 && clock_ >= delve_next_)
             for (const MazePortal& m : sim.maze_portals())
-                if (!mouth || distance(m.surface, h.pos) < distance(mouth->surface, h.pos)) mouth = &m;
+                if (!mouth || risk(sim, m.surface, h.pos) < risk(sim, mouth->surface, h.pos)) mouth = &m;
         if (mouth) return at(Errand::Delve, mouth->surface, kPortalReachM), plan;
         const Beast* prey = nullptr;
         if (p.pelts == 0)
             for (const auto& [id, b] : sim.beasts())
-                if (b.respawn <= 0 && b.hp > 0 && !b.summoned && (!prey || distance(b.pos, h.pos) < distance(prey->pos, h.pos))) prey = &b;
+                if (b.respawn <= 0 && b.hp > 0 && !b.summoned && (!prey || risk(sim, b.pos, h.pos) < risk(sim, prey->pos, h.pos))) prey = &b;
         if (prey) return at(Errand::Beast, prey->pos, 22.0f, prey->id), plan;
     }
     // 1. Spend: any wished item whose next tier is on sale and affordable at the best discount.
@@ -844,6 +855,25 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
         if (score < best_score) best_score = score, best = d, target = &u;
     }
 
+    // Scarce economy: no Spartan stands against an army. He is faster than anything in it, so he leaves.
+    if (sim.config().economy.scarce) {
+        Vec2 middle{0, 0};
+        const int crowd = crowd_at(sim, h.pos, 18.0f, &middle);
+        if (crowd >= (float(h.hp) < style_.retreat_hp ? 2 : 6)) {
+            const Vec2 away = normalized(h.pos - middle);
+            const float base = std::atan2(away.y, away.x);
+            Vec2 way = away;
+            for (const float turn : {0.0f, 0.6f, -0.6f, 1.2f, -1.2f, 1.9f, -1.9f, 2.6f, -2.6f}) {  // straight away, else the nearest open way
+                way = {std::cos(base + turn), std::sin(base + turn)};
+                if (map.ray_distance(h.pos, way, 9.0f) >= 8.5f) break;
+            }
+            in.yaw = yaw_for(way);
+            in.move_y = 127;
+            route_.clear();
+            sim.set_hero_input(player, in);
+            return;
+        }
+    }
     // A Spartan on his way for goods (or to sell them) does not stop for every fight: only for what is on top of him.
     const bool scarce = sim.config().economy.scarce;
     if (target && best > 12.0f && scarce) {

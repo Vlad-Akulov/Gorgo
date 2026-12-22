@@ -344,7 +344,7 @@ func _process(dt: float) -> void:
 			why = "You have no tooth field. Press B to build one."
 		elif field.get("building", false):
 			why = "This tooth field is still being raised."
-		elif capped:
+		elif capped and not (view.unit_price(s.kind).size() > 2 and pop < pop_cap + 6):  # (adamantium troops get 6 places of their own)
 			why = "Population cap reached (%d/%d)." % [pop, pop_cap]
 		elif queued >= 4:
 			why = "This tooth field's queue is full (4)."

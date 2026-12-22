@@ -71,7 +71,9 @@ int Sim::unit_hp_bonus(uint8_t player, UnitKind kind) const {
 
 float Sim::javelin_range(uint8_t player) const { return kJavelinBaseRange + config_.trade.range_per_level * float(upgrade_level(player, Item::JavelinRange)); }
 int Sim::armor_pct(uint8_t player) const { return std::min(80, config_.trade.armor_pct_per_level * upgrade_level(player, Item::Armor)); }
-float Sim::regen_per_s(uint8_t player) const { return config_.trade.regen_per_level * float(upgrade_level(player, Item::Regen)); }
+float Sim::regen_per_s(uint8_t player) const {
+    return config_.trade.regen_per_level * float(upgrade_level(player, Item::Regen)) + (config_.economy.scarce ? config_.economy.scarce_hero_regen : 0.0f);
+}
 int Sim::bash_damage(uint8_t player) const { return kBashBaseDamage * (100 + config_.trade.bash_pct_per_level * upgrade_level(player, Item::BashPower)) / 100; }
 float Sim::respawn_mult(uint8_t player) const { return float(100 - std::min(80, config_.trade.respawn_cut_pct_per_level * upgrade_level(player, Item::Respawn))) / 100.0f; }
 // Drachma earned by a Spartan, with Merchant's eye applied.

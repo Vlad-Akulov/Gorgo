@@ -12,8 +12,8 @@ void apply_scarce(SimConfig& c) {
     e.tiered = true;
     e.start_wood = 4;
     e.base_bronze = 0.05f;          // never quite stuck: a lost town can buy a worker again in about a minute
-    e.bronze_per_worker = 0.06f;    // about one silver every seventeen seconds
-    e.wood_per_worker = 0.05f;
+    e.bronze_per_worker = 0.045f;   // about one silver every twenty-two seconds
+    e.wood_per_worker = 0.04f;
     e.field_wood = 3;
     e.sawmill_bronze = 4;
     e.barracks_bronze = 5, e.barracks_wood = 4;
