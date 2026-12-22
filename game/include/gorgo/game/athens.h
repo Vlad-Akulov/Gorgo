@@ -47,6 +47,7 @@ struct DoctrineConfig {
     int phalanx_taken_pct = 65;        // Phalanx: damage the hero deals to Theban units, in percent
     int sapper_standard_pct = 220;     // Sappers: damage Theban units deal to Standards, in percent
     int hounds_speed_pct = 130;        // Hounds: Theban unit speed, in percent
+    int cry_breaks_units = 3;          // a war cry catching this many units breaks a Phalanx, Sappers or Hounds
     float intel_window_s = 45.0f;      // the Intel memory fades over about this long
     float ranged_threshold = 90.0f;    // hero damage to units within the window that reads as "picking us off"
     float raid_threshold = 0.9f;       // mine raids within the window

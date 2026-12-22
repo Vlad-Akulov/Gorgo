@@ -141,6 +141,14 @@ func _on_cue(ev: Dictionary) -> void:
 		"doctrine":
 			if a < 1 or a >= DOCTRINE_NAMES.size():
 				return
+			if value == 2:
+				if f == Net.FACTION_SPARTA:
+					_say("Your war cry breaks the Theban %s!" % DOCTRINE_NAMES[a], gold, URGENT)
+				elif mine:
+					_say("The hero's war cry breaks your %s!" % DOCTRINE_NAMES[a], red, URGENT)
+				else:
+					_say("The Spartan breaks the Theban %s" % DOCTRINE_NAMES[a], UiKit.MUTED)
+				return
 			if value != 1:
 				if f != Net.FACTION_THEBES:  # Thebes hear what it achieved instead
 					_say("The Theban %s has run out" % DOCTRINE_NAMES[a], UiKit.MUTED)

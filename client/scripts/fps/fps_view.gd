@@ -88,6 +88,7 @@ var _clock_label: Label
 var _standards_label: Label
 var _center_label: Label
 var _status_label: Label
+var _doctrine_label: Label  # the Theban doctrine in force, and the way to break it
 var _hurt_flash: ColorRect
 var _hit_marker: Control
 var _last_dead := false
@@ -457,6 +458,12 @@ func _build_hud() -> void:
 	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_refresh_status()
+	_doctrine_label = _label(root, "", 17, Control.PRESET_TOP_RIGHT)
+	_doctrine_label.position = Vector2(-430, 64)
+	_doctrine_label.size = Vector2(420, 0)
+	_doctrine_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_doctrine_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_doctrine_label.add_theme_color_override("font_color", Color(0.86, 0.68, 1.0))
 
 	# onboarding: objective box, prompts, markers, first-run banner, Esc help
 	var hints := SpartanHints.new()
@@ -839,6 +846,7 @@ func _update_hud(mine: Array) -> void:
 	var left := int(mt.get("left", 0))
 	_clock_label.text = "%d:%02d     first to %d Kleos" % [left / 60, left % 60, goal]
 	_standards_label.text = "Standards  %d / 2" % int(me.get("standards", 0))
+	_doctrine_label.text = doctrine_warning(int(mt.get("doctrine", 0)))
 	var hp := 0
 	var flags := 0
 	var cd := 0
@@ -1205,3 +1213,12 @@ func _save_shot(path: String) -> void:
 	img.save_png(path)
 	print("saved ", path, " ", img.get_size(), " cam ", _camera.global_position, " rot ", _camera.rotation, " eye ", _eye, " have ", _have_view, " map ", get_node_or_null("Map"))
 	get_tree().quit()
+
+
+## What the Spartan is told while the Thebes hold a doctrine (0 = none).
+static func doctrine_warning(id: int) -> String:
+	const WHAT := ["", "Thebes hold a Phalanx: your blows do 35% less to them.", "Thebes muster Sappers: your Standards fall twice as fast.",
+		"Thebes loose the Hounds: they move 30% faster.", "Thebes pay a Hecatomb: the Gods' curse is off them.", "Thebes use Smugglers: the Merchants cannot squeeze them."]
+	if id < 1 or id >= WHAT.size():
+		return ""
+	return WHAT[id] + ("\nBreak it: war cry (Q) among 3 or more of them." if id <= 3 else "")

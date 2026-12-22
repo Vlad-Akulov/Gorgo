@@ -15,6 +15,12 @@ Player state: `standards` bits 0-3 merchant discount, 4-6 active doctrine, 7 res
 Numbers are guesses (`DoctrineConfig`, `athens.h`). Code `game/src/doctrine.cpp`, tests `test_doctrine.cpp`.
 Arms come only from an Athenian Workshop, so doctrines make Thebes depend on Athens, and a hero raiding Athens disarms Thebes.
 
+## Answering a doctrine
+
+The Spartan is told which doctrine is up (top right, from `MatchState`). A war cry that catches 3 or more Theban units
+breaks a Phalanx, Sappers or Hounds: the Arms are lost and the scholars rest as usual. Hecatomb and Smugglers are not on
+the field and cannot be broken. The Spartan bot cries in any crowd of 3, so it does this without being told.
+
 ## What the player sees
 
 - The panel says what the scouts see, which doctrine answers it, its effect and price (2 Arms, 22 silver each at
