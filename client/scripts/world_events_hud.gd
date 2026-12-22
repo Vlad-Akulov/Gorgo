@@ -135,11 +135,15 @@ func _on_cue(ev: Dictionary) -> void:
 	var gold := Color(1.0, 0.85, 0.45)
 	var red := Color(1.0, 0.45, 0.35)
 	match t:
+		"doctrine_result":
+			if mine and a >= 1 and a < DOCTRINE_NAMES.size():
+				_say(doctrine_result(a, value), gold if (value > 0 or a == 5) else UiKit.MUTED, URGENT)
 		"doctrine":
 			if a < 1 or a >= DOCTRINE_NAMES.size():
 				return
 			if value != 1:
-				_say("The Theban %s has run out" % DOCTRINE_NAMES[a], UiKit.MUTED)
+				if f != Net.FACTION_THEBES:  # Thebes hear what it achieved instead
+					_say("The Theban %s has run out" % DOCTRINE_NAMES[a], UiKit.MUTED)
 				return
 			var text := "Thebes take up %s" % DOCTRINE_NAMES[a]
 			var against_me := false
@@ -298,3 +302,19 @@ func _refresh() -> void:
 		_banner.add_theme_stylebox_override("panel", sb)
 		break
 	_banner.visible = shown
+
+
+## What a doctrine that has just ended did for Thebes (`value` as in Event::Type::DoctrineResult).
+static func doctrine_result(id: int, value: int) -> String:
+	match id:
+		1:
+			return "Phalanx ended: it turned aside %d damage from the hero" % value if value > 0 else "Phalanx ended unused: the hero never struck your units"
+		2:
+			return "Sappers ended: %d extra damage to his Standards" % value if value > 0 else "Sappers ended unused: no Standard was struck"
+		3:
+			return "Hounds ended: he still raided %d mine%s" % [value, "" if value == 1 else "s"] if value > 0 else "Hounds ended: no mine was raided while they ran"
+		4:
+			return "Hecatomb ended: %d s of the Gods' curse lifted" % value if value > 0 else "Hecatomb ended: there was no curse to lift"
+		5:
+			return "Smugglers ended: the Merchants' prices are back"
+	return ""

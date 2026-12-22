@@ -995,11 +995,15 @@ func can_afford_build() -> bool:
 	return build_blocked(2) == ""
 
 ## The first selected Worker's node, or null: who the build menu pops up beside.
+## The Worker whose build menu to show: only when Workers alone are selected, so an army does not get it in the way.
 func selected_builder() -> Node3D:
+	var builder: Node3D = null
 	for id in selected:
-		if ents.has(id) and ents[id].group == "unit" and int(ents[id].kind) == 4:
-			return ents[id].node
-	return null
+		if ents.has(id) and ents[id].group == "unit":
+			if int(ents[id].kind) != 4:
+				return null
+			builder = ents[id].node
+	return builder
 
 func start_build(kind: int = 2) -> void:
 	if build_mode:
@@ -1351,6 +1355,7 @@ func _process(dt: float) -> void:
 	_pan(dt)
 	_apply_camera()
 	var k := 1.0 - exp(-60.0 * dt)  # Net.render_world is already interpolated
+	var standing := 0 if (athens or gods_panel != null) else clampi(int(me().get("doctrine", 0)), 0, 5)
 	for id in ents:
 		var e = ents[id]
 		var n: Node3D = e.node
@@ -1360,10 +1365,42 @@ func _process(dt: float) -> void:
 		if e.group == "unit":
 			UnitMotion.drive(e, dt, int(e.order), int(e.hp), int(e.kind) == 4 and UnitMotion.at_work(n, _work_sites))
 		e.ring.visible = selected.has(id) or (e.group == "field" and selected_field == id)
+		if e.group == "unit" and e.own:
+			_doctrine_mark(e, standing)
 		e.bar.visible = e.damaged or selected.has(id) or e.get("building", false) or (e.group == "node" and int(e.get("arc_prog", 0)) > 0)
 	_update_build_ghost()
 	if hud and hud.minimap:
 		hud.minimap.view = self
+
+# A coloured ring under every one of our units while a doctrine holds, so it can be seen working on the field.
+const DOCTRINE_COLORS := [Color.WHITE, Color(1.0, 0.72, 0.2), Color(1.0, 0.4, 0.15), Color(0.25, 0.95, 0.75), Color(0.95, 0.95, 1.0), Color(0.75, 0.45, 1.0)]
+var _doctrine_mats := {}
+
+func _doctrine_mark(e: Dictionary, id: int) -> void:
+	var mark: MeshInstance3D = e.get("doctrine_mark")
+	if id == 0:
+		if mark != null:
+			mark.visible = false
+		return
+	if mark == null:
+		mark = MeshInstance3D.new()
+		var torus := TorusMesh.new()
+		torus.inner_radius = e.radius * 1.15
+		torus.outer_radius = e.radius * 1.5
+		torus.rings = 12
+		torus.ring_segments = 4
+		mark.mesh = torus
+		mark.position.y = 0.08
+		mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		e.node.add_child(mark)
+		e["doctrine_mark"] = mark
+	if not _doctrine_mats.has(id):
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = DOCTRINE_COLORS[id]
+		_doctrine_mats[id] = mat
+	mark.material_override = _doctrine_mats[id]
+	mark.visible = true
 
 func _pan(dt: float) -> void:
 	# Arrow keys and screen edges pan. A and S are commands (attack-move, stop),
@@ -1549,6 +1586,11 @@ func _pick_at(screen: Vector2) -> int:
 			best_d = d
 	return best
 
+# Each city answers in its own voice: Thebes with drums, Athens with a lyre.
+func _voice(what: String) -> void:
+	if gods_panel == null:
+		Sfx.play("%s_%s" % ["athens" if athens else "thebes", what], null, -6.0)
+
 ## Double-click: every unit of that kind of ours that is on screen.
 func _select_kind(screen: Vector2) -> void:
 	var id := _pick_at(screen)
@@ -1572,6 +1614,7 @@ func _select_box(r: Rect2, additive: bool) -> void:
 			found = true
 	if found:
 		selected_field = 0
+		_voice("select")
 
 func _click_select(screen: Vector2, additive: bool) -> void:
 	var id := _pick_at(screen)
@@ -1589,6 +1632,7 @@ func _click_select(screen: Vector2, additive: bool) -> void:
 			selected.clear()
 		selected_field = 0
 		selected[id] = true
+		_voice("select")
 
 func _unhandled_input(ev: InputEvent) -> void:
 	if cam == null:
@@ -1746,6 +1790,8 @@ func issue_at(screen: Vector2, type: String) -> void:
 	var g = ground_point(screen)
 	if g == null:
 		return
+	if not selected.is_empty():
+		_voice("order")
 	command(type, Vector2(g.x, g.z))
 	_burst(Vector3(g.x, 0, g.z), Color(0.5, 1, 0.5) if type == "move" else Color(1, 0.5, 0.3), 0.8)
 

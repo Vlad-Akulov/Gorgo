@@ -321,6 +321,23 @@ func _build(name: String) -> AudioStreamWAV:
 			b = _buf(1.4)
 			_bell(b, 0.0, 150.0, 0.7, 2.4)
 			_bell(b, 0.0, 227.0, 0.4, 2.8)
+		"thebes_select":  # a skin drum, once
+			b = _buf(0.22)
+			_tone(b, 0.0, 0.2, 110.0, 72.0, 0.7, 0, 16.0)
+			_noise(b, 0.0, 0.05, 0.25, 0.4, 40.0, 0.0)
+		"thebes_order":   # twice
+			b = _buf(0.34)
+			for i in 2:
+				_tone(b, 0.13 * i, 0.18, 120.0 - 25.0 * i, 70.0 - 10.0 * i, 0.7, 0, 16.0)
+				_noise(b, 0.13 * i, 0.04, 0.25, 0.4, 40.0, 0.0)
+		"athens_select":  # a plucked lyre string
+			b = _buf(0.4)
+			_tone(b, 0.0, 0.38, 587.0, 587.0, 0.4, 1, 11.0)
+			_tone(b, 0.0, 0.3, 1174.0, 1174.0, 0.15, 0, 14.0)
+		"athens_order":   # two strings, rising
+			b = _buf(0.5)
+			_tone(b, 0.0, 0.3, 587.0, 587.0, 0.4, 1, 12.0)
+			_tone(b, 0.11, 0.36, 880.0, 880.0, 0.4, 1, 10.0)
 		"hero_down":
 			b = _buf(1.0)
 			_tone(b, 0.0, 0.9, 330.0, 70.0, 0.6, 1, 3.2)

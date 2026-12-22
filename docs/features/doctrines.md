@@ -14,3 +14,14 @@ Thebes are the counter faction: the scouts report what the hero is doing, and Th
 Player state: `standards` bits 0-3 merchant discount, 4-6 active doctrine, 7 resting; the threat is `reserved[4]` bits 6-7 plus bit 7 of `reserved[3]`.
 Numbers are guesses (`DoctrineConfig`, `athens.h`). Code `game/src/doctrine.cpp`, tests `test_doctrine.cpp`.
 Arms come only from an Athenian Workshop, so doctrines make Thebes depend on Athens, and a hero raiding Athens disarms Thebes.
+
+## What the player sees
+
+- The panel says what the scouts see, which doctrine answers it, its effect and price (2 Arms, 22 silver each at
+  Athens), then the seconds left while it holds or while the scholars rest.
+- Every Theban unit wears a ring in the doctrine's colour while it holds.
+- When it ends, the panel keeps what it achieved until the next one (`Event::Type::DoctrineResult`): Phalanx damage
+  turned aside, Sappers extra damage to Standards, Hounds mines still raided, Hecatomb seconds of curse lifted.
+  Smugglers has no tally.
+- Athens has a market line in the same place (what Thebes and the port will pay), and each city has its own selection
+  and order sound (drum for Thebes, lyre for Athens).
