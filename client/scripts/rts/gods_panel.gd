@@ -209,6 +209,11 @@ func _giant_wait(id: int) -> int:
 		return 0
 	return maxi(0, GIANT_AFTER_S - (int(view.net.match_seconds) - int(m.left)))
 
+func forget_match() -> void:  # a rematch: an aimed power or a picked Daimon belonged to the old one
+	armed = 0
+	selected_daimon = 0
+	daimons.clear()
+
 func _refresh_daimon_box() -> void:
 	var frame := Engine.get_process_frames()
 	for id in daimons.keys():
