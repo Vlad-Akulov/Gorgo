@@ -10,6 +10,9 @@ REST_OFFSET is where the model origin sits relative to the camera at rest (Godot
 forward). tools/assets/check_fp_view.py projects both models at these offsets and fails if
 anything covers the lower-left third of the screen (x < 1/3 W and y > 2/3 H) at 16:10 or wider
 (fov 78 vertical, the Godot default keep-height).
+
+The game draws both at half size with its own rest offsets (client/scripts/fps/fps_view.gd,
+VM_SCALE, SHIELD_REST, SPEAR_REST); these offsets only describe the authored assets.
 """
 import math
 
