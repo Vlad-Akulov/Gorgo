@@ -452,6 +452,8 @@ func _refresh_status() -> void:
 		return
 	if Net.fake:
 		_status_label.text = "demo: no server"
+	elif Net.status.get("denied", null) != null:
+		_status_label.text = "Seat taken: someone else is playing the Spartan"
 	elif not bool(Net.status.get("connected", false)):
 		_status_label.text = "waiting for the server..."
 	else:
