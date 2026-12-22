@@ -156,7 +156,7 @@ func _on_cue(ev: Dictionary) -> void:
 		"pelts_sold":  # `b` is the buying city's faction
 			var city := "Athens" if int(ev.get("b", 0)) == Net.FACTION_ATHENS else "Thebes"
 			var them := f == int(ev.get("b", 0))
-			_say("The Spartan sold %d pelts to %s" % [a, "you: your Tannery can work them" if them else city], gold if them or f == Net.FACTION_SPARTA else red)
+			_say("The Spartan sold %d pelts to %s" % [a, "you: your Tannery can work them" if them else city + ", to arm its spearmen"], gold if them or f == Net.FACTION_SPARTA else red)
 		"adamant_sold":
 			var buyer := "Athens" if int(ev.get("b", 0)) == Net.FACTION_ATHENS else "Thebes"
 			var ours := f == int(ev.get("b", 0))

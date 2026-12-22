@@ -561,6 +561,15 @@ void GameServer::publish() {
                                     (std::min<int>(p->upgrades[size_t(Item::ForcedMarch)], 3) << 2) | (std::min<int>(p->upgrades[size_t(Item::BronzePlates)], 3) << 4) | ((sim_->threat() & 3) << 6));  // bits 6-7: the Intel (low two bits; the high bit rides atop the pop cap)
             if (sim_->threat() & 4) s.reserved[3] |= 0x80;
         }
+        if (p->faction == Faction::Sparta) {  // what each city would gain from his pelts (tannery.h)
+            for (uint8_t k = 0; k < sim_->player_count(); ++k) {
+                const Player& c = *sim_->player(k);
+                if (c.faction != Faction::Thebes && c.faction != Faction::Athens) continue;
+                const int shift = c.faction == Faction::Thebes ? 0 : 4;
+                s.city_gear |= uint8_t(std::clamp(c.gear, 0, 15) << shift);
+                s.city_pelts |= uint8_t(std::clamp(c.pelts, 0, 15) << shift);
+            }
+        }
         if (p->faction == Faction::Sparta) {
             auto h = sim_->heroes().find(p->hero);
             if (h != sim_->heroes().end()) {
