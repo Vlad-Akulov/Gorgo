@@ -131,8 +131,20 @@ func setup(p_map_name: String = "") -> void:
 	if gods_panel != null:
 		hud.bottom_panel.visible = false
 	var _oa: Dictionary = Net.get_meta("args") if Net.has_meta("args") else {}
-	if not _oa.has("nointro") and gods_panel == null:
-		if athens:
+	if not _oa.has("nointro") and seat_faction != Net.FACTION_SPECTATOR:
+		if seat_faction == Net.FACTION_GODS:
+			intro_banner = IntroBanner.make("You are the Gods. Win by stalling: if the clock runs out, you win.", [
+				"Click a power or press its key. Aimed powers then need a click on the map.",
+				"Powers cost Devotion, which Theban followers and the Spartan's deeds give you (V shows how much).",
+				"Offer a deal to tempt a player into a vow: you gain if they keep it, and they suffer if they do not.",
+			])
+		elif seat_faction == Net.FACTION_MERCHANTS:
+			intro_banner = IntroBanner.make("You run the Exchange. Win by profit: every 20 Silver earned is a Kleos.", [
+				"Every sale over your counter pays you. Raise or lower each price with - and +.",
+				"Press S to send a ship: 80 Silver out, 120 back.",
+				"Press C for a caravan to work the trade posts, and G for a guard, who cuts what the Spartan can loot.",
+			])
+		elif athens:
 			intro_banner = IntroBanner.make("You run Athens. Win by trade: Grain and Arms sold earn Kleos.", [
 				"Click a Worker to build. Select your Agora and press 1 for more: they walk to your Farm and grow Grain.",
 				"Press 2 for a Trader: it carries Grain to your Workshop, which makes Arms, and the rest to the port.",
