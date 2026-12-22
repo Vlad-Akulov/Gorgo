@@ -12,7 +12,6 @@ const HudScript := preload("res://scripts/rts/rts_hud.gd")
 
 const VISION_M := 45.0
 const MAX_HP := {"unit1": 40, "unit2": 200, "unit3": 400, "unit4": 40, "unit5": 30, "unit6": 80, "unit7": 60, "unit8": 600, "unit9": 320, "farm": 500, "field": 500, "sawmill": 500, "standard": 400, "tower": 600, "hero": 100}
-const KIND_ENTITY := {1: "theban_runner", 2: "theban_shieldwall", 3: "theban_brute", 4: "theban_sower", 5: "theban_bone_slinger", 6: "theban_war_drum_carrier", 7: "theban_sower", 8: "theban_brute", 9: "theban_shieldwall"}
 const KIND_RADIUS := {9: 0.5, 1: 0.4, 2: 0.55, 3: 0.8, 4: 0.4, 5: 0.4, 6: 0.5, 7: 0.45, 8: 0.6}
 const OWN_COLOR := Color(0.62, 0.35, 0.85)
 const ENEMY_COLOR := Color(0.85, 0.15, 0.12)
@@ -351,6 +350,8 @@ func _template(entity: String) -> Node3D:
 
 func _make_model(entity: String, color: Color) -> Node3D:
 	var m := Models.instance(entity)
+	if m == null:
+		m = Models.built(entity)
 	if m:
 		return m
 	return _primitive(entity, color)
@@ -494,7 +495,8 @@ func _on_world(w) -> void:
 		var kind := int(row[5])
 		var owner := int(row[8])
 		var own := my_player < 0 or owner == my_player
-		var e := _ensure(id, "unit", kind, KIND_ENTITY.get(kind, "theban_runner"), OWN_COLOR if own else Color(0.45, 0.4, 0.5), own)
+		var city := Models.ATHENS_COLOR if owner == Models.ATHENS_PLAYER else (OWN_COLOR if own else Color(0.55, 0.42, 0.66))
+		var e := _ensure(id, "unit", kind, Models.unit_entity(kind, owner), city, own)
 		_set_state(e, Vector3(float(row[1]), _gy(float(row[1]), float(row[2])), float(row[2])), float(row[4]), int(row[3]), MAX_HP["unit%d" % kind], int(row[6]))
 		e["order"] = int(row[7])
 		if kind == 7 and own and net != null and int(net.me_faction) == Net.FACTION_MERCHANTS and not e.has("tag"):  # a Merchants' caravan: slow, so say so
@@ -509,17 +511,20 @@ func _on_world(w) -> void:
 		var is_sawmill := bk == 4 or bk == 7 or bk == 9   # (a farm is a yard like the sawmill: workers stand at it)
 		var stock: int = int(row[10]) if row.size() > 10 else 0
 		var group := "field" if is_field else ("sawmill" if is_sawmill else ("tower" if bk == 3 else "standard"))
-		var entity := "tooth_field" if (is_field or is_sawmill) else ("theban_tower" if bk == 3 else "lambda_standard")
-		if bk == 7 or bk == 8:
-			entity = "athens_farm" if bk == 7 else "athens_workshop"
-		if bk == 9:
-			entity = "tannery"
+		var owner := int(row[8])
+		var look := Models.building_model(bk, owner)
 		var tint: Color = BUILD_TINT[bk] if (own and BUILD_TINT.has(bk)) else (OWN_COLOR if own else ENEMY_COLOR)
-		var e := _ensure(id, group, bk, entity, tint, own)
+		if owner == Models.ATHENS_PLAYER and bk == 2:
+			tint = Models.ATHENS_COLOR
+		var fresh := not ents.has(id)
+		var e := _ensure(id, group, bk, look[0], tint, own)
+		if fresh:
+			(e.model as Node3D).scale = Vector3.ONE * float(look[1])
+			Models.dress(e.model, look[0])
 		if (is_field or is_sawmill) and not e.has("tag"):
 			e["tag"] = true
 			var tag := Label3D.new()
-			tag.text = (ATHENS_NAMES if (athens or bk == 7 or bk == 8) else BUILD_NAMES).get(bk, BUILD_NAMES[bk]).capitalize()
+			tag.text = (ATHENS_NAMES if (owner == Models.ATHENS_PLAYER and ATHENS_NAMES.has(bk)) else BUILD_NAMES).get(bk, BUILD_NAMES[bk]).capitalize()
 			e["tag_label"] = tag
 			tag.font_size = 48
 			tag.pixel_size = 0.018
@@ -913,9 +918,15 @@ func start_build(kind: int = 2) -> void:
 	build_kind = kind
 	build_mode = true
 	attack_armed = false
+	if _build_ghost != null and int(_build_ghost.get_meta("kind", -1)) != build_kind:  # the ghost is the thing being placed
+		_build_ghost.queue_free()
+		_build_ghost = null
 	if _build_ghost == null:
 		_build_ghost = Node3D.new()
-		var m := _make_model("tooth_field", OWN_COLOR)
+		_build_ghost.set_meta("kind", build_kind)
+		var look := Models.building_model(build_kind, Models.ATHENS_PLAYER if athens else -1)
+		var m := _make_model(look[0], OWN_COLOR)
+		m.scale = Vector3.ONE * float(look[1])
 		_build_ghost.add_child(m)
 		for mi in m.find_children("*", "MeshInstance3D", true, false):
 			(mi as MeshInstance3D).transparency = 0.5
