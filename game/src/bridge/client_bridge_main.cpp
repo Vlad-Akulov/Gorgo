@@ -137,6 +137,8 @@ int main(int argc, char** argv) {
     HeroInput last_input;
     bool have_input = false, was_connected = false, sent_welcome = false;
     std::shared_ptr<GameMap> surface_map;
+    std::shared_ptr<const GameMap> pristine_map;  // as loaded: the server placed the Labyrinth gates on this one
+    uint64_t map_match = 0;                       // the match `surface_map` has been reshaped for
     std::string maze_text;  // the Labyrinth message, rebuilt when its hallways move
     labyrinth::rooms::Links maze_text_links;
     double last_input_sent = 0, last_world = 0, last_status = -10;
@@ -215,11 +217,15 @@ int main(int argc, char** argv) {
         }
 
         // The hero is predicted locally, which needs the map the server named.
+        // A rematch on the same connection: last match's crags and rivers must not stay in the prediction map.
+        if (client.welcome() && map_loaded && client.welcome()->seed != map_match) map_loaded = false, maze_text.clear();
         if (client.welcome() && !map_loaded && !map_failed) {
             std::string error;
             const std::string path = maps_dir + "/" + client.welcome()->map + ".json";
             if (auto m = GameMap::load_file(path, &error)) {
+                pristine_map = std::make_shared<const GameMap>(*m);
                 surface_map = std::make_shared<GameMap>(std::move(*m));
+                map_match = client.welcome()->seed;
                 client.set_map(surface_map);
                 map_loaded = true;
             } else {
@@ -235,7 +241,7 @@ int main(int argc, char** argv) {
             send_text(bridge::welcome_json(*client.welcome()));
             if (surface_map && client.welcome()->maze && (maze_text.empty() || !(maze_text_links == client.maze_links()))) {
                 maze_text_links = client.maze_links();
-                maze_text = bridge::maze_json(*client.welcome(), *surface_map, &maze_text_links);
+                maze_text = bridge::maze_json(*client.welcome(), *pristine_map, &maze_text_links);
             }
             if (!maze_text.empty()) send_text(maze_text);
             sent_welcome = true;
