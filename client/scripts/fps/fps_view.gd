@@ -770,11 +770,10 @@ func _update_hud(mine: Array) -> void:
 	var me: Dictionary = w.get("me", {})
 	var mt: Dictionary = w.get("match", {})
 	var goal := int(mt.get("goal", 150))
-	_score_label.text = "SPARTA %d  /  %d  THEBES" % [int(mt.get("sparta", 0)), int(mt.get("thebes", 0))]
+	_score_label.text = UiKit.score_line(mt, Net.FACTION_SPARTA, 0)  # (the clock line names the goal)
 	var left := int(mt.get("left", 0))
 	_clock_label.text = "%d:%02d     first to %d Kleos" % [left / 60, left % 60, goal]
 	_standards_label.text = "Standards  %d / 2" % int(me.get("standards", 0))
-	_score_label.text = "SPARTA %d  /  %d  THEBES" % [int(mt.get("sparta", 0)), int(mt.get("thebes", 0))]
 	var hp := 0
 	var flags := 0
 	var cd := 0

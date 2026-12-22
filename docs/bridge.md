@@ -43,7 +43,7 @@ Commands (Theban player):
 ```json
 {"t":"world","tick":n,
  "me":{"bronze","kleos","faction","standards","hero_alive","respawn_ds","income","pop","pop_cap"},
- "match":{"sparta","thebes","left","phase","winner","goal"},
+ "match":{"sparta","thebes","left","phase","winner","goal","athens","merchants"},
  "units":[[id,x,y,hp,heading_rad,kind,flags,order,owner]],
  "heroes":[[id,x,y,z,yaw_rad,pitch_rad,hp,flags,cooldown,owner,vx,vy]],
  "buildings":[[id,x,y,hp,kind,faction,progress,flags,owner,queued]],

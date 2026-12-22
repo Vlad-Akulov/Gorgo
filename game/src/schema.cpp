@@ -109,14 +109,14 @@ std::optional<PlayerState> PlayerState::unpack(std::span<const uint8_t> in) {
 
 void MatchState::pack(std::span<uint8_t> out) const {
     ByteWriter w(out);
-    w.u16(sparta_kleos); w.u16(thebes_kleos); w.u16(seconds_left); w.u8(phase); w.u8(winner); w.u16(kleos_goal);
+    w.u16(sparta_kleos); w.u16(thebes_kleos); w.u16(seconds_left); w.u8(phase); w.u8(winner); w.u16(kleos_goal); w.u16(athens_kleos); w.u16(merchant_kleos);
     for (uint8_t b : reserved) w.u8(b);
 }
 std::optional<MatchState> MatchState::unpack(std::span<const uint8_t> in) {
     if (in.size() != kMatchStateSize) return std::nullopt;
     ByteReader r(in);
     MatchState s;
-    s.sparta_kleos = r.u16(); s.thebes_kleos = r.u16(); s.seconds_left = r.u16(); s.phase = r.u8(); s.winner = r.u8(); s.kleos_goal = r.u16();
+    s.sparta_kleos = r.u16(); s.thebes_kleos = r.u16(); s.seconds_left = r.u16(); s.phase = r.u8(); s.winner = r.u8(); s.kleos_goal = r.u16(); s.athens_kleos = r.u16(); s.merchant_kleos = r.u16();
     for (auto& b : s.reserved) b = r.u8();
     return r.ok() ? std::optional<MatchState>(s) : std::nullopt;
 }
