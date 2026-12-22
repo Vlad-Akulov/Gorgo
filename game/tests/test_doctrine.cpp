@@ -60,3 +60,17 @@ TEST(phalanx_blunts_the_hero_and_the_intel_reads_ranged_harm) {
     r.sim.damage_unit_for_tests(a, 40, r.sp);
     CHECK(r.sim.threat() == 1);
 }
+
+TEST(the_scouts_read_the_merchants_and_smugglers_answer_them) {
+    Rig r;
+    const uint8_t mc = r.sim.add_player(Faction::Merchants, "m", false);
+    Command squeeze;
+    squeeze.type = Command::Type::Trade;
+    squeeze.building = uint32_t(MerchantAction::SetPrice);
+    squeeze.target = {2, 150};
+    CHECK(r.sim.command(mc, squeeze) == CommandResult::Ok);
+    CHECK(r.sim.threat() == 5);
+    r.sim.give_arms_for_tests(r.th, 2);
+    CHECK(r.doctrine(5) == CommandResult::Ok);
+    CHECK(r.sim.smuggling());
+}

@@ -150,3 +150,18 @@ TEST(razing_a_stocked_workshop_gives_the_hero_its_goods) {
     r.sim.damage_building_for_tests(w->id, 100000, r.sp);
     CHECK(r.sim.player(r.sp)->goods > 0);
 }
+
+TEST(the_argo_draws_provisions_from_athenian_farms) {
+    Rig r;
+    CHECK(!r.sim.argo_provisions(false));  // empty Farms: a hungry Argo
+    const Building* agora = r.find(r.at, BuildingKind::ToothField);
+    for (int i = 0; i < 3; ++i) r.sow(r.at, *agora, UnitKind::Worker);
+    run(r.sim, 90);
+    const Building* farm = r.find(r.at, BuildingKind::Farm);
+    CHECK(farm->stock >= 2);
+    const int before = farm->stock;
+    const double bronze = r.sim.player(r.at)->bronze;
+    CHECK(r.sim.argo_provisions(true));
+    CHECK(farm->stock == before - 2);
+    CHECK(r.sim.player(r.at)->bronze > bronze);
+}

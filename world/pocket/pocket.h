@@ -118,6 +118,8 @@ public:
 
     // The server reports damage the real-time side did to an Argo unit (cover cuts it).
     void damage_unit(unsigned unit, int32_t amount);
+    // Extra action points every Argo unit gets at the start of its next turn (the game's provisions).
+    void set_bonus_ap(uint8_t ap) { bonus_ap_ = ap; }
     // Mission objective reached.
     void complete();
 
@@ -150,6 +152,7 @@ private:
     Config cfg_;
     uint64_t seed_ = 0, opened_ = 0, tick_ = 0;
     Status status_ = Status::kOpen;
+    uint8_t bonus_ap_ = 0;
     std::vector<uint8_t> blocked_, cover_;
     std::vector<Unit> units_;
     struct Exec {

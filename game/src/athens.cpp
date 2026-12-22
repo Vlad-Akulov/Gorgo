@@ -19,6 +19,26 @@ bool Sim::athens_present() const {
     return false;
 }
 
+bool Sim::argo_provisions(bool consume) {
+    const AthensConfig& a = config_.athens;
+    if (!athens_present()) return false;
+    int held = 0;
+    for (const auto& [id, b] : buildings_)
+        if (b.kind == BuildingKind::Farm && b.hp > 0) held += b.stock;
+    if (held < a.argo_grain) return false;
+    if (!consume) return true;
+    int left = a.argo_grain;
+    for (auto& [id, b] : buildings_) {
+        if (left <= 0 || b.kind != BuildingKind::Farm || b.hp <= 0) continue;
+        const int n = std::min(b.stock, left);
+        b.stock -= n, left -= n;
+    }
+    for (Player& p : players_)
+        if (p.faction == Faction::Athens) p.bronze += double(a.argo_grain * a.argo_price);
+    athens_sale(a.argo_grain, 0);
+    return true;
+}
+
 // Every sale a city makes at the port pays the Merchants a fee: their profit rides on others' trade.
 int Sim::harbour_fee(int pay) {
     if (!has_merchants()) return pay;

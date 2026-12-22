@@ -7,8 +7,10 @@ const DOCTRINES := [
 	{"id": 1, "name": "Phalanx", "key": "Z", "what": "60 s: the hero deals 35% less damage to your units."},
 	{"id": 2, "name": "Sappers", "key": "X", "what": "60 s: your units wreck Spartan Standards more than twice as fast."},
 	{"id": 3, "name": "Hounds", "key": "C", "what": "60 s: your units move 30% faster."},
+	{"id": 4, "name": "Hecatomb", "key": "T", "what": "Lifts the Gods' bad harvest and holds it off for 60 s."},
+	{"id": 5, "name": "Smugglers", "key": "R", "what": "60 s: no Merchant markup or boycott on Thebes."},
 ]
-const THREATS := ["quiet", "the hero is picking units off: Phalanx", "Standards are planted: Sappers", "your mines are being raided: Hounds"]
+const THREATS := ["quiet", "the hero is picking units off: Phalanx", "Standards are planted: Sappers", "your mines are being raided: Hounds", "the Gods cursed your harvest: Hecatomb", "the Merchants are squeezing you: Smugglers"]
 const SOW_ATHENS := [
 	{"kind": 4, "name": "Worker", "cost": 12, "key": "1"},
 	{"kind": 7, "name": "Trader", "cost": 25, "key": "2"},
@@ -161,7 +163,7 @@ func _ready() -> void:
 		var db := Button.new()
 		db.text = "%s %s\n2 arms" % [d.key, d.name]
 		db.tooltip_text = d.what
-		db.custom_minimum_size = Vector2(104, 42)
+		db.custom_minimum_size = Vector2(96, 42)
 		var did: int = d.id
 		db.pressed.connect(func(): view.doctrine(did))
 		drow.add_child(db)
@@ -247,7 +249,7 @@ func _process(dt: float) -> void:
 	_update_shop(me, bronze)
 	if view.gods_panel == null and not view.athens:
 		var active := int(me.get("doctrine", 0))
-		var line: String = "Scouts: " + THREATS[clampi(int(me.get("threat", 0)), 0, 3)]
+		var line: String = "Scouts: " + THREATS[clampi(int(me.get("threat", 0)), 0, 5)]
 		if active > 0:
 			line = "%s is in force.  %s" % [DOCTRINES[active - 1].name, line]
 		elif int(me.get("doctrine_cd", 0)) == 1:

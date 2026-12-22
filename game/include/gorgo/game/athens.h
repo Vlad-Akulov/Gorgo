@@ -28,6 +28,9 @@ struct AthensConfig {
     int grain_per_kleos = 2;           // Grain sold at the port or to Thebes, per Kleos
     int arms_per_kleos = 1;            // Arms sold to Thebes, per Kleos
     int port_bonus_pct = 25;           // Athenian ships get this much more at the port
+    int argo_grain = 2;                // the Argo draws this much Grain per turn from Athenian Farms ...
+    int argo_bonus_ap = 3;             // ... for this many extra action points per unit
+    int argo_price = 5;                // Bronze the Argo's charter pays Athens per Grain drawn
     int harbour_fee_pct = 15;          // the Merchants' cut of any city's sale at the port (only when they are seated)
 };
 
