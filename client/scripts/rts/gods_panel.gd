@@ -161,7 +161,9 @@ func _process(dt: float) -> void:
 		parts_d.append("%s: %s" % [dname, ("vow %d/8 Kleos, %ds left" % [int(o[6]), int(float(o[4]) / 100.0 * 120.0)]) if int(o[5]) == 1 else "waiting for an answer"])
 	_deal_status.text = "\n".join(parts_d) if not parts_d.is_empty() else "No deal standing."
 	for d in DEAL_BUTTONS:
-		(_deal_buttons[int(d.id)] as Button).disabled = dev < 30
+		var db := _deal_buttons[int(d.id)] as Button
+		db.disabled = dev < 30
+		db.tooltip_text = str(d.what) if not db.disabled else "%s\nNeeds 30 Devotion, you have %d." % [d.what, dev]
 	var cd: Array = me.get("cd", [])
 	for p in POWERS:
 		var left := int(cd[int(p.id) - 1]) if cd.size() >= int(p.id) else 0
@@ -173,6 +175,12 @@ func _process(dt: float) -> void:
 			txt = "> " + txt + "  click the map"
 		b.text = txt
 		b.disabled = left > 0 or dev < int(p.cost)
+		var why := ""
+		if left > 0:
+			why = "\nResting: %d s." % left
+		elif dev < int(p.cost):
+			why = "\nNeeds %d Devotion, you have %d." % [int(p.cost), dev]
+		b.tooltip_text = str(p.what) + why
 	var cur: Dictionary = view._world.get("curses", {}) if view._world is Dictionary else {}
 	var parts := []
 	if float(cur.get("lame", 0)) > 0: parts.append("Spartan lame %ds" % ceili(float(cur.lame)))
