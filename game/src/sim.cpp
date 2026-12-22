@@ -317,6 +317,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
     if (c.type == Command::Type::Buy || c.type == Command::Type::Loot || c.type == Command::Type::Sell) return trade_command(player_index, c);
     if (c.type == Command::Type::Power && (c.building == kDealAccept || c.building == kDealRefuse)) return deal_reply(player_index, c.building == kDealAccept);
     if (c.type == Command::Type::Power) return god_command(player_index, c);
+    if (c.type == Command::Type::Trade && p.faction == Faction::Athens) return arms_policy_command(player_index, c);
     if (c.type == Command::Type::Trade) return p.faction == Faction::Thebes ? doctrine_command(player_index, c) : merchant_command(player_index, c);
     const bool orders_only = c.type == Command::Type::Move || c.type == Command::Type::AttackMove || c.type == Command::Type::Stop;
     if (p.faction != Faction::Thebes && p.faction != Faction::Athens && !(p.faction == Faction::Merchants && orders_only)) return CommandResult::NotAllowed;  // the Merchants steer their guards, nothing else

@@ -103,6 +103,27 @@ CommandResult Sim::build_athenian(uint8_t player_index, const Command& c) {
     return CommandResult::Ok;
 }
 
+ArmsPolicy Sim::arms_policy() const {
+    for (const Player& p : players_)
+        if (p.faction == Faction::Athens) return p.arms_policy;
+    return ArmsPolicy::Fair;
+}
+
+// Command::Type::Trade from Athens: building = kArmsPolicyAct + ArmsPolicy (fair price, dear, sell Thebes nothing).
+// Kept clear of the doctrine numbers, so that neither city can give the other's order.
+CommandResult Sim::arms_policy_command(uint8_t player_index, const Command& c) {
+    Player& p = players_[player_index];
+    if (c.building < kArmsPolicyAct || c.building > kArmsPolicyAct + 2) return CommandResult::Invalid;
+    const ArmsPolicy want = ArmsPolicy(c.building - kArmsPolicyAct);
+    if (want == p.arms_policy) return CommandResult::Ok;
+    if (p.arms_policy_cd > 0) return CommandResult::QueueFull;
+    p.arms_policy = want;
+    p.arms_policy_cd = config_.athens.arms_policy_cooldown_s;
+    const int price = want == ArmsPolicy::Refuse ? 0 : workshop_arm_price();
+    emit({Event::Type::ArmsPolicy, uint32_t(want), player_index, {}, {}, price});
+    return CommandResult::Ok;
+}
+
 void Sim::tick_athens(float dt) {
     if (!athens_present()) return;
     const AthensConfig& a = config_.athens;
@@ -120,20 +141,33 @@ void Sim::tick_athens(float dt) {
             if (b.prod >= a.arm_s) b.prod = 0, b.input -= a.grain_per_arm, ++b.stock;
         }
     }
-    // The Thebes buy Arms by standing a unit at a Workshop (the same way they trade at the shop).
+    for (Player& p : players_) p.arms_policy_cd = std::max(0.0f, p.arms_policy_cd - dt);
+    // The Thebes buy Arms by standing a unit at a Workshop (the same way they trade at the shop), at Athens' price.
+    const bool refused = arms_policy() == ArmsPolicy::Refuse;
+    const int price = refused ? a.smuggled_arm_price : workshop_arm_price();
     for (Player& buyer : players_) {
-        if (buyer.faction != Faction::Thebes || buyer.arms >= a.theban_arms_cap || buyer.bronze < a.arm_price) continue;
+        if (buyer.faction != Faction::Thebes || buyer.arms >= a.theban_arms_cap || buyer.bronze < price) continue;
+        auto standing_at = [&](Vec2 at, float reach) {
+            for (const auto& [uid, u] : units_)
+                if (u.owner == buyer.index && u.hp > 0 && distance(u.pos, at) <= reach) return true;
+            return false;
+        };
+        if (refused) {  // the other way: smuggled through the Exchange, dearer, and the Merchants keep it
+            if (!shop_open() || !standing_at(shop_.pos, config_.trade.shop_reach)) continue;
+            buyer.bronze -= price;
+            ++buyer.arms;
+            merchant_sale(price);
+            emit({Event::Type::ArmsBought, 0, buyer.index, shop_.pos, {}, price});
+            continue;
+        }
         for (auto& [id, w] : buildings_) {
-            if (w.kind != BuildingKind::Workshop || w.hp <= 0 || w.build_left > 0 || w.stock <= 0) continue;
-            bool there = false;
-            for (const auto& [uid, u] : units_) there |= u.owner == buyer.index && u.hp > 0 && distance(u.pos, w.pos) <= a.reach;
-            if (!there) continue;
-            buyer.bronze -= a.arm_price;
+            if (w.kind != BuildingKind::Workshop || w.hp <= 0 || w.build_left > 0 || w.stock <= 0 || !standing_at(w.pos, a.reach)) continue;
+            buyer.bronze -= price;
             --w.stock;
             ++buyer.arms;
-            players_[w.owner].bronze += a.arm_price;
+            players_[w.owner].bronze += price;
             athens_sale(0, 1);
-            emit({Event::Type::ArmsBought, w.id, buyer.index, w.pos, {}, a.arm_price});
+            emit({Event::Type::ArmsBought, w.id, buyer.index, w.pos, {}, price});
             break;
         }
     }

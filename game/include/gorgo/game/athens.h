@@ -25,6 +25,10 @@ struct AthensConfig {
     int farm_price = 5;                // Bronze a Thebes Trader pays per Grain at an Athenian Farm (Athens keeps it)
     int arm_price = 22;                // Bronze a Theban pays per Arm at a Workshop
     int theban_arms_cap = 6;           // Arms a Theban can hold
+    // Athens' say over Thebes (ArmsPolicy): a dearer price, or none at all. Thebes then buy at the Exchange instead.
+    int dear_arm_price = 33;
+    int smuggled_arm_price = 44;       // at the Exchange, only while Athens refuses; the Merchants take the money
+    float arms_policy_cooldown_s = 20.0f;
     int grain_per_kleos = 2;           // Grain sold at the port or to Thebes, per Kleos
     int arms_per_kleos = 1;            // Arms sold to Thebes, per Kleos
     int port_bonus_pct = 25;           // Athenian ships get this much more at the port
@@ -37,6 +41,9 @@ struct AthensConfig {
 }  // namespace gorgo::game
 
 namespace gorgo::game {
+
+enum class ArmsPolicy : uint8_t { Fair = 0, Dear = 1, Refuse = 2 };
+inline constexpr uint32_t kArmsPolicyAct = 11;  // Command::Type::Trade from Athens: building = this + ArmsPolicy
 
 // Thebes' counter doctrines (docs/features/doctrines.md): Thebes read the Spartan's habits (the Intel line) and spend Arms,
 // bought from Athens, on a 60 s answer to the threat. Every number is a guess.

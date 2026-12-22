@@ -646,6 +646,7 @@ void GameServer::publish() {
         s.kleos_goal = uint16_t(sim_->config().kleos_goal);
         for (uint8_t i = 0; i < seats_.size(); ++i)  // what the Thebes hold up is there for all to see
             if (sim_->player(i)->faction == Faction::Thebes) s.reserved[1] = uint8_t(sim_->doctrine_of(i));
+        s.reserved[0] = uint8_t(sim_->arms_policy());
         s.pack(out);
         upsert(sim_->match_entity(), kTypeMatch, buf, kMatchStateSize, {}, 0, Faction::None);
     }

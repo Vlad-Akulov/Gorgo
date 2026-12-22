@@ -51,6 +51,7 @@ const ATHENS := {
 		["1 / 2 / 3", "Raise a Worker / Trader / Slinger at an Agora"],
 		["4", "Raise a Hoplite at a Workshop (costs 3 silver and 1 Arm)"],
 		["U", "Safe passage: your fighters spare a Spartan carrying goods, so he can bring them to you"],
+		["Z / X / C", "Sell Thebes Arms at the fair price (22) / dear (33) / not at all"],
 		["5", "Raise a Champion at a Workshop (4 silver and 1 adamantium, which only the Spartan can bring you)"],
 		["Arrows / Ctrl+WASD / screen edge", "Pan the camera"],
 		["Mouse wheel", "Zoom"],

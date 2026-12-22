@@ -87,6 +87,14 @@ void Bot::think_athens(Sim& sim, uint8_t player) {
     next_athens_ = clock_ + 2.0;
     const AthensConfig& a = sim.config().athens;
     const Player& p = *sim.player(player);
+    // Arm a rival that is pulling ahead less cheaply. (A bot never refuses outright: Arms sold are its own Kleos too.)
+    const ArmsPolicy want = sim.kleos(Faction::Thebes) > sim.kleos(Faction::Athens) + 30 ? ArmsPolicy::Dear : ArmsPolicy::Fair;
+    if (want != p.arms_policy && p.arms_policy_cd <= 0) {
+        Command ask;
+        ask.type = Command::Type::Trade;
+        ask.building = kArmsPolicyAct + uint32_t(want);
+        sim.command(player, ask);
+    }
     int workers = 0, traders = 0, farms = 0, workshops = 0, agoras = 0;
     std::vector<uint32_t> hoplites;
     Vec2 base{};
@@ -182,11 +190,14 @@ void Bot::thebes_arms(Sim& sim, uint8_t player) {
         if (arms_runner_) dispatched_.erase(arms_runner_);  // back to the army
         arms_runner_ = 0;
     };
-    if (!sim.has_athens() || p.arms >= 3 || p.bronze < (sim.config().economy.scarce ? 2 : 80) + sim.config().athens.arm_price) return release();
+    const bool refused = sim.arms_policy() == ArmsPolicy::Refuse;
+    const int price = refused ? sim.config().athens.smuggled_arm_price : sim.workshop_arm_price();
+    if (!sim.has_athens() || p.arms >= 3 || p.bronze < (sim.config().economy.scarce ? 2 : 80) + price) return release();
     const Building* shop = nullptr;
     for (const auto& [id, b] : sim.buildings())
         if (b.kind == BuildingKind::Workshop && b.hp > 0 && b.build_left <= 0 && b.stock > 0) shop = &b;
-    if (!shop) return release();
+    if (refused ? !sim.shop_open() : !shop) return release();
+    const Vec2 counter = refused ? sim.shop().pos : shop->pos + Vec2{2.0f, 0};
     const Unit* u = nullptr;
     if (auto it = sim.units().find(arms_runner_); it != sim.units().end() && it->second.hp > 0 && it->second.owner == player) u = &it->second;
     if (!u)
@@ -198,7 +209,7 @@ void Bot::thebes_arms(Sim& sim, uint8_t player) {
     Command c;
     c.type = Command::Type::Move;
     c.units = {u->id};
-    c.target = shop->pos + Vec2{2.0f, 0};
+    c.target = counter;
     sim.command(player, c);
 }
 

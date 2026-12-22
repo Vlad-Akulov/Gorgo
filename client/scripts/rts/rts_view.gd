@@ -1729,9 +1729,9 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_6: sow(6)
 			KEY_7: sow(7)
 			KEY_G: send_to_shop()
-			KEY_Z: doctrine(1)
-			KEY_X: doctrine(2)
-			KEY_C: doctrine(3)
+			KEY_Z: arms_policy(1) if athens else doctrine(1)
+			KEY_X: arms_policy(2) if athens else doctrine(2)
+			KEY_C: arms_policy(3) if athens else doctrine(3)
 			KEY_T: doctrine(4)
 			KEY_R: doctrine(5)
 			KEY_H: send_to_workshop()
@@ -1773,6 +1773,9 @@ func send_to_workshop() -> void:
 	if selected.is_empty():
 		hud.toast("Select a unit first")
 		return
+	if int(match_state().get("arms_policy", 0)) == 2:  # Athens refuses: smuggled through the Exchange
+		send_to_shop()
+		return
 	for id in ents:
 		var e = ents[id]
 		if e.group == "field" and int(e.kind) == 8 and not e.own:
@@ -1803,6 +1806,11 @@ func command(type: String, target: Vector2) -> void:
 	if ids.is_empty() or net == null:
 		return
 	net.send_command({"t": "cmd", "type": type, "units": ids, "x": target.x, "y": target.y})
+
+## Athens' price of Arms to Thebes (1 fair, 2 dear, 3 none); the server holds the pause between changes.
+func arms_policy(id: int) -> void:
+	if net != null:
+		net.send_command({"t": "cmd", "type": "trade", "act": 10 + id})
 
 ## A Theban counter doctrine (1 Phalanx, 2 Sappers, 3 Hounds, 4 Hecatomb, 5 Smugglers); the server checks the Arms and the rest period.
 func doctrine(id: int) -> void:

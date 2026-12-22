@@ -363,10 +363,12 @@ func _test_athens() -> void:
 	for s in [[KEY_1, 4, "1 raises a Worker"], [KEY_2, 7, "2 raises a Trader"], [KEY_3, 5, "3 raises a Slinger"],
 			[KEY_4, 9, "4 raises a Hoplite"], [KEY_5, 3, "5 raises a Champion"]]:
 		_sow(s[0], s[1], s[2])
-	for code in [KEY_M, KEY_Z, KEY_X, KEY_C, KEY_T, KEY_R, KEY_H]:
+	for code in [KEY_M, KEY_T, KEY_R, KEY_H]:
 		view.cancel_build()
 		quiet(code, "%s orders nothing for Athens" % OS.get_keycode_string(code))
 		expect("%s places nothing for Athens" % OS.get_keycode_string(code), not view.build_mode)
+	for spec in [[KEY_Z, 11, "Z sells Arms at the fair price"], [KEY_X, 12, "X charges Thebes dear"], [KEY_C, 13, "C refuses Thebes Arms"]]:
+		press(spec[0], {"type": "trade", "act": spec[1]}, spec[2])
 	press(KEY_U, {"type": "sell", "conduct": 1}, "U offers safe passage")
 	for s in [["1 Worker", 4], ["2 Trader", 7], ["3 Slinger", 5]]:
 		click(button(view.hud, s[0]), s[0])

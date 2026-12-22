@@ -157,6 +157,7 @@ struct Event {
         DoctrineResult,   // a doctrine ran out: a = its id, b = the Theban player, value = what it did (Phalanx: damage turned
                           // aside; Sappers: extra damage to Standards; Hounds: mines still raided; Hecatomb: seconds of
                           // curse lifted; Smugglers: 0)
+        ArmsPolicy,       // Athens changed its mind: a = the ArmsPolicy, b = the Athenian player, value = the price (0: refused)
     };
     Type type = Type::Fire;
     uint32_t a = 0, b = 0;
@@ -346,6 +347,8 @@ struct Player {
     int arms = 0;                       // Thebes: Arms bought from Athens (they stand in for wood)
     uint8_t doctrine = 0;               // Thebes: the active counter doctrine (1 Phalanx, 2 Sappers, 3 Hounds), 0 none
     float doctrine_left = 0, doctrine_cd = 0;
+    ArmsPolicy arms_policy = ArmsPolicy::Fair;  // Athens: what it asks of Thebes for an Arm
+    float arms_policy_cd = 0;
     float doctrine_tally = 0;           // what the doctrine in force has achieved (Event::Type::DoctrineResult)
     int pelts = 0;                      // the Spartan: skins he carries. A city: skins waiting for its Tannery
     int gear = 0;                       // a city: pelts its Tannery has worked into gear for its spearmen (tannery.h)
@@ -525,6 +528,8 @@ public:
     bool has_merchants() const;
     bool is_rts(uint8_t player) const { return player < players_.size() && (players_[player].faction == Faction::Thebes || players_[player].faction == Faction::Athens); }  // seats that sow units
     bool has_athens() const { return athens_present(); }
+    ArmsPolicy arms_policy() const;  // Athens' (Fair without one)
+    int workshop_arm_price() const { return arms_policy() == ArmsPolicy::Dear ? config_.athens.dear_arm_price : config_.athens.arm_price; }
     // The Argo's provisions: with `consume` false, only whether the Farms hold enough; with true, take it and pay Athens.
     bool argo_provisions(bool consume);
     // What the Thebes' scouts report the hero is doing: 1 picking units off at range, 2 planting Standards, 3 raiding mines, 0 quiet.
@@ -617,6 +622,7 @@ private:
     void init_trade();
     void tick_trader(Unit& u);
     void init_objectives();
+    CommandResult arms_policy_command(uint8_t player, const Command& c);
     // ---- Thebes' doctrines (game/src/doctrine.cpp)
     void tick_doctrine(float dt);
     CommandResult doctrine_command(uint8_t player, const Command& c);

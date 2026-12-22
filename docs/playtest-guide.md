@@ -46,6 +46,9 @@ Look for:
 Farm, Workshop, Traders: your Arms feed the Theban doctrines. Check that you understand what to do without reading
 [features/athens.md](features/athens.md) first.
 
+As Athens, try **X** (dear Arms) and **C** (refuse Thebes) when they pull ahead. As Thebes, was a refusal fair when you could
+smuggle Arms at the Exchange for 44?
+
 ## Then: the other seats (5 minutes each)
 
 - **Gods.** Curse from the panel; the minimap now shows every town. Is stalling a way to win that you enjoy?
