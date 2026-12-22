@@ -319,6 +319,7 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
         buyer.bronze -= double(n * t.trader_buy_bronze);
         p.goods -= n;
         tr.cargo += n;
+        tr.grain = false;  // a mixed load is goods, not food
         const int pay = n * t.trader_goods_drachma;
         p.drachma += spartan_income(player_index, pay);
         gods_share(pay);

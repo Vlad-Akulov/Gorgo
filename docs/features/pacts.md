@@ -12,6 +12,8 @@ must sign (**O**). Offers take turns:
 - **Missed:** the city that held it up pays the other 5 silver (60 in the classic economy). Arms: Thebes are to blame if
   the Arms stood waiting in the Workshops, else Athens. Timber: Thebes are to blame if they refused or had no wood to
   spare, else Athens.
+- **Shutting your side** of a signed pact (Athens refusing Arms, Thebes keeping their timber) breaks it at once and you pay.
+  You cannot sign with your side shut.
 - The next offer comes 60 s later.
 
 The Spartan can sink a pact by killing the Trader, razing the Workshop or Sawmill, or catching the runner. The panel at

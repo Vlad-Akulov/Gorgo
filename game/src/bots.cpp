@@ -468,7 +468,9 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
         sim.command(player, c);
     }
     // Keep the wood from an Athens that is running away with the match; sell it again once the race is close.
-    if (const bool sell = sim.kleos(Faction::Athens) <= sim.kleos(Faction::Thebes) + 30; sell != sim.player(player)->sells_timber) {
+    // (Never mid-pact once signed: shutting the Sawmills would break it.)
+    const bool bound = sim.pact().state != PactState::Resting && sim.pact().kind == PactKind::Timber && sim.pact().thebes_signed;
+    if (const bool sell = bound || sim.kleos(Faction::Athens) <= sim.kleos(Faction::Thebes) + 30; sell != sim.player(player)->sells_timber) {
         Command c;
         c.type = Command::Type::Trade;
         c.building = sell ? kTimberAct : kTimberAct + 1;

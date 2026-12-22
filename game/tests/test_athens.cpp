@@ -324,17 +324,23 @@ TEST(a_pact_needs_both_signatures_and_whoever_holds_it_up_pays) {
     run(r.sim, c.run_s + 1);
     CHECK(r.sim.pact().state == PactState::Resting);
     CHECK(r.sim.player(r.th)->bronze >= double(c.forfeit));
-    // The next one is for timber, and Thebes keeping their wood makes it their fault.
+    // The next one is for timber: Thebes cannot sign with the Sawmills shut, and shutting them after signing breaks it at once.
     run(r.sim, c.rest_s);
     CHECK(r.sim.pact().state == PactState::Offered && r.sim.pact().kind == PactKind::Timber);
     Command keep = sign;
     keep.building = kTimberAct + 1;
     CHECK(r.sim.command(r.th, keep) == CommandResult::Ok);
+    CHECK(r.sim.command(r.th, sign) == CommandResult::NotAllowed);
+    Command open = sign;
+    open.building = kTimberAct;
+    CHECK(r.sim.command(r.th, open) == CommandResult::Ok);
     CHECK(r.sim.command(r.th, sign) == CommandResult::Ok);
     CHECK(r.sim.command(r.at, sign) == CommandResult::Ok);
     r.sim.give_silver_for_tests(r.th, 500);
     const double athens = r.sim.player(r.at)->bronze;
-    run(r.sim, c.run_s + 1);
+    CHECK(r.sim.command(r.th, keep) == CommandResult::Ok);
+    run(r.sim, 1);
+    CHECK(r.sim.pact().state == PactState::Resting);
     CHECK(r.sim.player(r.at)->bronze >= athens + double(c.forfeit) - 1.0);
 }
 

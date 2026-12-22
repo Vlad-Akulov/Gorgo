@@ -72,6 +72,7 @@ void Sim::tick_merchants(float dt) {
             if (n <= 0) continue;
             buyer.bronze -= double(n) * price;
             u.cargo += n;
+            u.grain = false;  // a mixed load is goods, not food
             merchant_.warehouse -= n;
             emit({Event::Type::GoodsSold, u.id, u.owner, shop_.pos, {}, -n * price});  // (a negative value: bought from the warehouse)
             const double profit = double(n) * std::max(0, price - m.goods_buy_silver);

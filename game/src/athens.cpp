@@ -302,12 +302,13 @@ void Sim::tick_athenian_trader(Unit& u) {
             if (b.kind == BuildingKind::Workshop && b.owner == u.owner && b.hp > 0 && b.build_left <= 0 && b.timber < kTimberStack &&
                 (!wk || distance(u.pos, b.pos) < distance(u.pos, wk->pos)))
                 wk = &b;
-        if (!wk) return;
-        if (distance(u.pos, wk->pos) > a.reach) return go(wk->pos);
-        const int n = std::min(u.timber, kTimberStack - wk->timber);
-        wk->timber += n;
-        u.timber -= n;
-        return;
+        if (wk) {  // with nowhere to stack it, it rides along and the Grain still moves
+            if (distance(u.pos, wk->pos) > a.reach) return go(wk->pos);
+            const int n = std::min(u.timber, kTimberStack - wk->timber);
+            wk->timber += n;
+            u.timber -= n;
+            return;
+        }
     }
     if (u.cargo <= 0 && fetch_timber(u)) return;
     if (u.cargo > 0) {
