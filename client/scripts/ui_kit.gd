@@ -115,7 +115,30 @@ static func top_bar(left: Control, centre: Label, right: Label) -> PanelContaine
 	right.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	for l in [left, centre, right]:
 		row.add_child(l)
+	# A full purse and four scores are wider than the default 1280 window: shrink the text rather than lose the clock.
+	top.minimum_size_changed.connect(_fit_bar.bind(top))
+	top.tree_entered.connect(func() -> void: top.get_viewport().size_changed.connect(_fit_bar.bind(top)))
 	return top
+
+
+## Scales the bar's labels down (to no less than 70%) until they fit the window, and back up when there is room.
+static func _fit_bar(top: PanelContainer) -> void:
+	if not top.is_inside_tree():
+		return
+	var need := top.get_theme_stylebox("panel").get_minimum_size().x
+	var labels: Array = top.find_children("*", "Label", true, false)
+	for l: Label in labels:
+		if not l.has_meta("base_size"):
+			l.set_meta("base_size", l.get_theme_font_size("font_size"))
+		if l.visible:
+			need += l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_meta("base_size")).x
+	for row: HBoxContainer in top.find_children("*", "HBoxContainer", true, false):
+		need += row.get_theme_constant("separation") * (row.get_child_count() - 1)
+	var factor := clampf((top.get_viewport_rect().size.x - 4.0) / need, 0.7, 1.0)
+	for l: Label in labels:
+		var fitted := int(float(l.get_meta("base_size")) * factor)
+		if l.get_theme_font_size("font_size") != fitted:
+			l.add_theme_font_size_override("font_size", fitted)
 
 
 ## The one-line key hint at the bottom of the screen, the same in every view.

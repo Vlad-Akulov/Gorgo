@@ -888,12 +888,12 @@ func build_price(bk: int) -> Array:
 		return [6, 0]
 	return SCARCE_BUILD[bk]
 
-## A price as a button shows it: "3s 1w" or "90".
+## A price as a button shows it: "3 silver 1 wood" or "90". (Not "3s": on a button that reads as three seconds.)
 func price_text(p: Array) -> String:
 	if not is_scarce():
 		return str(p[0]) if int(p[1]) == 0 else "%d + %dw" % [p[0], p[1]]
-	var text: String = "%ds" % p[0] if int(p[1]) == 0 else "%ds %dw" % [p[0], p[1]]
-	return text + (" %da" % p[2] if p.size() > 2 else "")
+	var text: String = "%d silver" % p[0] if int(p[1]) == 0 else "%d silver %d wood" % [p[0], p[1]]
+	return text + (" %d adamant" % p[2] if p.size() > 2 else "")
 
 func count_own(bk: int) -> int:
 	var n := 0
