@@ -930,6 +930,15 @@ func price_text(p: Array) -> String:
 	var text: String = "%d silver" % p[0] if int(p[1]) == 0 else "%d silver %d wood" % [p[0], p[1]]
 	return text + (" %d adamant" % p[2] if p.size() > 2 else "")
 
+## No units and no buildings left (only once we have had some: before the first world there is nothing either).
+func wiped_out() -> bool:
+	if not _focused_once:
+		return false
+	for id in ents:
+		if ents[id].own and ents[id].group in ["unit", "field", "sawmill"]:
+			return false
+	return true
+
 func count_own(bk: int) -> int:
 	var n := 0
 	for id in ents:

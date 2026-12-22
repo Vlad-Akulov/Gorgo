@@ -382,7 +382,9 @@ func _process(dt: float) -> void:
 		sow_buttons[s.kind].text = "%s %s\n%s" % [s.key, s.name, view.price_text(view.unit_price(s.kind))]  # (the economy is only known once the world arrives)
 		sow_buttons[s.kind].tooltip_text = why
 	# One line that always says what to do, or what is in the way.
-	if field.is_empty():
+	if view.wiped_out():  # the server only builds beside something of yours: with nothing left there is no way back
+		sow_hint.text = "Your city has fallen: nothing is left to rebuild from. The match plays on."
+	elif field.is_empty():
 		sow_hint.text = "No %s: click a Worker to build one, or press B (%s)." % ["agora" if view.athens else "tooth field", view.price_text(view.build_price(2))]
 	elif field.get("building", false):
 		sow_hint.text = "%s being raised..." % view.building_name(int(field.get("bk", 2)))
