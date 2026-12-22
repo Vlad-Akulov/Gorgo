@@ -430,6 +430,32 @@
    "lurch": 0.0,
    "notes": "light skirmisher stride"
   },
+  "theban_trader": {
+   "faction": "thebes",
+   "gait": "wheeled",
+   "march_hz": 1.4,
+   "run_hz": 2.4,
+   "lean_deg": 4,
+   "bob": 0.8,
+   "sway": 0.5,
+   "attack": "none",
+   "die": "collapse",
+   "lurch": 0.0,
+   "notes": "porter pushing a cart: rattles, never swings"
+  },
+  "bronze_automaton_guard": {
+   "faction": "merchants",
+   "gait": "biped",
+   "march_hz": 1.4,
+   "run_hz": 2.4,
+   "lean_deg": 6,
+   "bob": 0.6,
+   "sway": 0.25,
+   "attack": "swing",
+   "die": "topple",
+   "lurch": 0.0,
+   "notes": "heavy bronze guard, stiff stride"
+  },
   "athenian_porter": {
    "faction": "athens",
    "gait": "biped",
