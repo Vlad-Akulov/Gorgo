@@ -217,6 +217,43 @@ func _tile_color(tx: int, ty: int, hgt: float) -> Color:
 		return COL_SAND.darkened(v * 0.05)
 	return COL_GRASS.lerp(COL_GRASS2, v)
 
+## A water tile's ground drops steeply just inside the line where the game stops you, so the water you see starts at
+## that line (a gentle slope left the shore dry for metres, and narrow rivers never showed water at all).
+const BANK_M := 0.6
+const BED_Y := -1.6
+
+func _add_water_bed(tx: int, ty: int, verts: PackedVector3Array, cols: PackedColorArray, norms: PackedVector3Array) -> void:
+	var cs := tile_size
+	var cuts := [0.0, BANK_M, cs - BANK_M, cs]
+	var pts := []
+	for j in 4:
+		for i in 4:
+			var x: float = tx * cs + cuts[i]
+			var z: float = ty * cs + cuts[j]
+			var shore := false  # does this point touch ground that can be stood on?
+			for oy in ([-1, 0] if j == 0 else ([0, 1] if j == 3 else [0])):
+				for ox in ([-1, 0] if i == 0 else ([0, 1] if i == 3 else [0])):
+					var nx: int = tx + ox
+					var ny: int = ty + oy
+					if nx >= 0 and ny >= 0 and nx < width and ny < height and _walkable[ny * width + nx] == 1:
+						shore = true
+			pts.append(Vector3(x, height_at(x, z) if shore else BED_Y, z))
+	var col := _tile_color(tx, ty, BED_Y)
+	for j in 3:
+		for i in 3:
+			var a: Vector3 = pts[j * 4 + i]
+			var b: Vector3 = pts[j * 4 + i + 1]
+			var c: Vector3 = pts[(j + 1) * 4 + i]
+			var d: Vector3 = pts[(j + 1) * 4 + i + 1]
+			for tri in [[a, b, d], [a, d, c]]:
+				var n: Vector3 = (tri[1] - tri[0]).cross(tri[2] - tri[0]).normalized()
+				if n.y < 0:
+					n = -n
+				for p in tri:
+					verts.append(p)
+					cols.append(col)
+					norms.append(n)
+
 func _build_terrain() -> void:
 	var verts := PackedVector3Array()
 	var cols := PackedColorArray()
@@ -225,6 +262,9 @@ func _build_terrain() -> void:
 	var cs := tile_size
 	for ty in height:
 		for tx in width:
+			if _kind(tx, ty) == "water":
+				_add_water_bed(tx, ty, verts, cols, norms)
+				continue
 			var h00 := _corner_h[ty * w + tx]
 			var h10 := _corner_h[ty * w + tx + 1]
 			var h01 := _corner_h[(ty + 1) * w + tx]

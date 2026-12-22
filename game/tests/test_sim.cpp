@@ -641,3 +641,36 @@ TEST(sim_towers_kill_a_hero_quickly_near_the_village) {
     run(s, 4.0);
     CHECK(h.deaths > deaths0 || !h.alive || h.hp < 100);
 }
+
+TEST(map_solid_things_stop_walkers_but_never_trap_them) {
+    std::string err;
+    auto m = GameMap::load_file(std::string(GORGO_MAPS_DIR) + "/proto0.json", &err);
+    if (!m) gorgo::test::fail(__FILE__, __LINE__, "cannot load proto0: " + err);
+    CHECK(m->solid_count() > 500);
+    // Every walk along a path arrives: 400 walks between tiles picked by a fixed sequence.
+    uint32_t seed = 7;
+    const auto pick = [&] {
+        for (;;) {
+            seed = seed * 1103515245u + 12345u;
+            const int tx = int((seed >> 8) % uint32_t(m->width()));
+            seed = seed * 1103515245u + 12345u;
+            const int ty = int((seed >> 8) % uint32_t(m->height()));
+            if (m->walkable_tile(tx, ty)) return m->tile_center(tx, ty);
+        }
+    };
+    int stuck = 0, walks = 0;
+    for (int i = 0; i < 400; ++i) {
+        Vec2 p = pick();
+        const Vec2 to = pick();
+        const auto path = m->find_path(p, to);
+        if (path.empty()) continue;
+        ++walks;
+        for (const Vec2 w : path) {
+            for (int k = 0; k < 6000 && distance(p, w) > 1.2f; ++k) p = m->move_and_slide(p, normalized(w - p) * 0.2f, 0.6f);
+            if (distance(p, w) > 1.2f) break;
+        }
+        stuck += distance(p, path.back()) > 1.5f;
+    }
+    CHECK(walks > 200);
+    CHECK_EQ(stuck, 0);
+}
