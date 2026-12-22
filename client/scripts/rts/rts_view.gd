@@ -129,11 +129,19 @@ func setup(p_map_name: String = "") -> void:
 		hud.bottom_panel.visible = false
 	var _oa: Dictionary = Net.get_meta("args") if Net.has_meta("args") else {}
 	if not _oa.has("nointro") and gods_panel == null:
-		intro_banner = IntroBanner.make("You command Thebes. Win by earning Kleos.", [
-			"Drag a box to select units, right click to move them. Send some to every bronze mine.",
-			"Press B to build a tooth field, then 4 to sow Workers (they mine Bronze at your mines) and 1 / 2 / 3 for Runners, Shieldwalls and Brutes.",
-			"Hold the mines for income, and corner the lone Spartan: killing the hero and its Standards is how you win.",
-		])
+		if athens:
+			intro_banner = IntroBanner.make("You run Athens. Win by trade: Grain and Arms sold earn Kleos.", [
+				"Select your Agora and press 1 for Workers: they walk to your Farm and grow Grain.",
+				"Press 2 for a Trader: it carries Grain to your Workshop, which makes Arms, and the rest to the port.",
+				"Thebes buy your Arms. Select the Workshop and press 4 to raise a Hoplite (1 Arm) and guard the town from the Spartan.",
+			])
+		else:
+			intro_banner = IntroBanner.make("You command Thebes. Win by earning Kleos.", [
+				"Drag a box to select units, right click to move them. Send some to every bronze mine.",
+				"Press B to build a tooth field, then 4 to sow Workers (they mine Bronze at your mines) and 1 / 2 / 3 for Runners, Shieldwalls and Brutes.",
+				"Hold the mines for income, and corner the lone Spartan: killing the hero and its Standards is how you win.",
+				"Athens sells Arms: select a unit, press H. For 2 Arms take a doctrine (Z X C T R); the Scouts line says which one you need.",
+			])
 		intro_banner.top_y = 190.0
 		add_child(intro_banner)
 	if _oa.has("help"):

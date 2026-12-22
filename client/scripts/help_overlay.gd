@@ -56,7 +56,7 @@ const ATHENS := {
 
 const THEBES := {
 	"title": "THEBES: the Sown Men",
-	"goal": "You command the army of Thebes against one Spartan hero. Win by earning Kleos first: you get a lot for killing the hero (less each time) and for destroying the Spartan's Standards. Hold bronze mines for Bronze income, spend Bronze on tooth fields and on sowing units, and keep units at your mines so the Spartan cannot strip them.",
+	"goal": "You command the army of Thebes against one Spartan hero. Win by earning Kleos first: you get a lot for killing the hero (less each time) and for destroying the Spartan's Standards. Hold bronze mines for Bronze income, spend Bronze on tooth fields and on sowing units, and keep units at your mines so the Spartan cannot strip them. You do not forge Arms: Athens does. Buy them and spend them on doctrines that counter whatever is hurting you.",
 	"controls": [
 		["Left click / drag", "Select units, or drag a box"],
 		["Right click", "Move (or attack what is there)"],
@@ -79,6 +79,8 @@ const THEBES := {
 		"Do not spend everything on units at once. Fields cost Bronze too, and a big army without income stalls.",
 		"A lone Spartan loses to a crowd, but chasing across the map loses to its speed. Corner them near a mine or a Standard.",
 		"Destroy planted Standards: each one you kill is a big Kleos swing for Thebes.",
+		"Watch the Scouts line: it names the doctrine that answers the hero, the Gods or the Merchants right now.",
+		"Out of Arms? Keep one unit standing at Athens' Workshop: it buys one whenever the Workshop has stock and you have 22 Bronze.",
 	],
 }
 

@@ -132,7 +132,7 @@ void Sim::tick_athens(float dt) {
             ++buyer.arms;
             players_[w.owner].bronze += a.arm_price;
             athens_sale(0, 1);
-            emit({Event::Type::PortSale, w.id, buyer.index, w.pos, {}, a.arm_price});  // (reused as a "coins change hands" cue)
+            emit({Event::Type::ArmsBought, w.id, buyer.index, w.pos, {}, a.arm_price});
             break;
         }
     }
@@ -155,6 +155,7 @@ void Sim::tick_athenian_trader(Unit& u) {
             const int n = std::min(u.cargo, a.workshop_grain_cap - wk->input);
             wk->input += n;
             u.cargo -= n;
+            if (n > 0) emit({Event::Type::GrainDelivered, u.id, u.owner, wk->pos, {}, n});
             if (u.cargo > 0) go(port_.pos);
             return;
         }
@@ -204,6 +205,7 @@ bool Sim::theban_trader_farm(Unit& u) {
     farm->stock -= n;
     u.cargo = n;
     athens_sale(n, 0);
+    emit({Event::Type::GrainSold, farm->id, farm->owner, farm->pos, {}, n * a.farm_price});
     return true;
 }
 
