@@ -192,7 +192,7 @@ void Bot::thebes_arms(Sim& sim, uint8_t player) {
     };
     const bool refused = sim.arms_policy() == ArmsPolicy::Refuse;
     const int price = refused ? sim.config().athens.smuggled_arm_price : sim.workshop_arm_price();
-    if (!sim.has_athens() || p.arms >= 3 || p.bronze < (sim.config().economy.scarce ? 2 : 80) + price) return release();
+    if (!sim.has_athens() || p.arms >= (refused ? sim.config().doctrine.arms_cost : 3) || p.bronze < (sim.config().economy.scarce ? 2 : 80) + price) return release();
     const Building* shop = nullptr;
     for (const auto& [id, b] : sim.buildings())
         if (b.kind == BuildingKind::Workshop && b.hp > 0 && b.build_left <= 0 && b.stock > 0) shop = &b;

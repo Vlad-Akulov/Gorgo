@@ -261,3 +261,46 @@ TEST(stability_every_seat_follows_into_the_next_match) {
         CHECK(p->client->world().match.has_value());
     }
 }
+
+// The orders between the two cities: they arrive once on a bad link, a rejoin still sees them and the next match starts clean.
+TEST(stability_arms_policy_and_doctrines_survive_a_bad_link_a_rejoin_and_a_rematch) {
+    LinkConditioner::Settings bad;
+    bad.latency = 0.08, bad.jitter = 0.02, bad.loss = 0.15, bad.duplicate = 0.02;
+    auto cfg = full_game();
+    cfg.sim.match_seconds = 30.0f;
+    cfg.result_screen_seconds = 2.0;
+    Seats s(bad, cfg);
+    for (Faction f : kAllSeats) s.add(f, 100 + uint64_t(f));
+    s.run(4.0);
+    const uint8_t thebes = s.players[1]->client->welcome()->player;
+    s.server->sim_for_tests().give_arms_for_tests(thebes, 2);
+    Command order;
+    order.type = Command::Type::Trade;
+    order.building = kArmsPolicyAct + uint32_t(ArmsPolicy::Refuse);
+    s.players[4]->client->send_command(order);
+    order.building = 1;  // Phalanx
+    s.players[1]->client->send_command(order);
+    s.run(4.0);
+    for (auto& p : s.players) {
+        CHECK(p->client->world().match.has_value());
+        CHECK_EQ(int(p->client->world().match->reserved[0]), int(ArmsPolicy::Refuse));
+        CHECK_EQ(int(p->client->world().match->reserved[1]), 1);
+        CHECK_EQ(p->events[uint8_t(Event::Type::ArmsPolicy)], 1);
+        CHECK_EQ(p->events[uint8_t(Event::Type::Doctrine)], 1);
+    }
+    s.players.erase(s.players.begin() + 1);  // Thebes crashes and comes back
+    s.add(Faction::Thebes, 100 + uint64_t(Faction::Thebes));
+    s.run(4.0);
+    const auto& back = *s.players.back()->client;
+    CHECK(back.welcome().has_value() && back.world().match.has_value());
+    CHECK_EQ(int(back.welcome()->player), int(thebes));
+    CHECK_EQ(int(back.world().match->reserved[0]), int(ArmsPolicy::Refuse));
+    CHECK_EQ(int(back.world().match->reserved[1]), 1);
+    s.run(35.0);
+    CHECK(s.server->matches_started() >= 2);
+    for (auto& p : s.players) {
+        CHECK(p->client->world().match.has_value());
+        CHECK_EQ(int(p->client->world().match->reserved[0]), int(ArmsPolicy::Fair));
+        CHECK_EQ(int(p->client->world().match->reserved[1]), 0);
+    }
+}

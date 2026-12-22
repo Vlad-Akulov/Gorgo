@@ -1860,8 +1860,8 @@ var _sighting_mark: Node3D
 var _sighting_text: Label3D
 
 func _update_sighting(heroes: Array) -> void:
-	if athens or gods_panel != null:
-		return
+	if net == null or int(net.me_faction) != Net.FACTION_THEBES:
+		return  # the others are told where he is all the time, or are not hunting him
 	for row in heroes:
 		if (int(row[7]) & 8) != 0:  # fallen: there is nobody to look for
 			_clear_sighting()

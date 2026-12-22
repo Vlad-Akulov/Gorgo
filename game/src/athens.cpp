@@ -153,6 +153,8 @@ void Sim::tick_athens(float dt) {
             return false;
         };
         if (refused) {  // the other way: smuggled through the Exchange, dearer, and the Merchants keep it
+            // Only what one doctrine takes: units also come here to shop, and the counter never runs out of stock.
+            if (buyer.arms >= config_.doctrine.arms_cost) continue;
             if (!shop_open() || !standing_at(shop_.pos, config_.trade.shop_reach)) continue;
             buyer.bronze -= price;
             ++buyer.arms;
