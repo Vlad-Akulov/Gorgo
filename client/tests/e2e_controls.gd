@@ -460,6 +460,7 @@ func _monied() -> void:
 	me["silver"] = 999
 	me["price"] = [100, 100, 100]
 	me["goods_price"] = 100
+	me["harbour_price"] = 100
 	me["ships"] = 0
 	me["guards"] = 0
 	me["withheld"] = 0
@@ -469,7 +470,7 @@ func _test_merchants() -> void:
 	hook = _monied
 	await frames(20)
 	var p: Node = view.gods_panel
-	for g in 4:
+	for g in 5:
 		press(KEY_1 + g, {"type": "trade", "act": 1, "a": g + 1, "b": 110}, "%d raises price %d" % [g + 1, g + 1])
 		hold(KEY_SHIFT, true)
 		press(KEY_1 + g, {"type": "trade", "act": 1, "a": g + 1, "b": 90}, "Shift+%d lowers price %d" % [g + 1, g + 1], true)
@@ -488,7 +489,7 @@ func _test_merchants() -> void:
 	await frames(3)
 	var minus := p.find_children("*", "Button", true, false).filter(func(b): return b.text == "-")
 	var plus := p.find_children("*", "Button", true, false).filter(func(b): return b.text == "+")
-	for g in 4:
+	for g in 5:
 		click(plus[g], "+")
 		expect("+ button raises price %d" % (g + 1), sent_cmd({"type": "trade", "act": 1, "a": g + 1, "b": 110}))
 		click(minus[g], "-")

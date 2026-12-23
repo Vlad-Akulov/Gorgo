@@ -458,3 +458,20 @@ TEST(the_third_pact_is_for_grain_and_theban_traders_meet_it_at_the_farms) {
     CHECK(r.sim.pact().state == PactState::Resting);
     CHECK(r.sim.kleos(Faction::Athens) >= before + c.kleos);
 }
+
+TEST(corinth_sets_the_harbour_fee_the_cities_pay_at_the_port) {
+    Rig r;
+    const uint8_t mc = r.sim.add_player(Faction::Merchants, "m", false);
+    Command c;
+    c.type = Command::Type::Trade;
+    c.building = uint32_t(MerchantAction::SetPrice);
+    c.target = {5.0f, 200.0f};
+    CHECK(r.sim.command(mc, c) == CommandResult::Ok);
+    r.sim.give_silver_for_tests(mc, 0);
+    r.sim.give_silver_for_tests(r.th, 0);
+    const uint32_t cart = r.sim.spawn_unit(r.th, UnitKind::Trader, r.sim.port().pos);
+    r.sim.set_cargo_for_tests(cart, 10);
+    run(r.sim, 1);
+    const int pay = 10 * r.sim.config().trade.port_bronze;
+    CHECK(r.sim.player(mc)->bronze >= double(pay * r.sim.config().athens.harbour_fee_pct * 2 / 100));
+}

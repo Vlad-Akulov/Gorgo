@@ -242,6 +242,26 @@ TEST(weapons_an_arcing_blow_jumps_and_a_thirsting_kill_heals) {
     }
 }
 
+TEST(weapons_a_unit_hurled_against_something_is_hurt_and_stunned) {
+    int taken[2];
+    for (int wall = 0; wall < 2; ++wall) {
+        uint32_t seed = 1;
+        while (seed < 200 && weapon_offer(seed, 1).base != WeaponBase::Maul) ++seed;
+        Rig r(seed);
+        r.equip(1);
+        const Vec2 stand{60.0f, wall ? 11.0f : 60.0f};  // the arena's north edge is at 8 m
+        r.sim.teleport_hero(r.hero, stand);
+        const uint32_t id = r.sim.spawn_unit(r.th, UnitKind::Brute, stand + Vec2{0, -2.0f});
+        r.hold_fire(0.75f);
+        r.sim.tick();
+        const Unit& u = r.sim.units().at(id);
+        taken[wall] = stats_of(UnitKind::Brute).hp - u.hp;
+        CHECK(!wall || u.stun > 0);
+    }
+    CHECK(taken[0] > 0);
+    CHECK(taken[1] > taken[0] + 20);
+}
+
 TEST(weapons_burning_keeps_hurting_after_the_hit) {
     for (uint32_t seed = 1; seed < 200; ++seed) {
         Rig r(seed);

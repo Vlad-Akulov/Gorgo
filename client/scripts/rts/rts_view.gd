@@ -158,7 +158,7 @@ func setup(p_map_name: String = "") -> void:
 			])
 		elif seat_faction == Net.FACTION_MERCHANTS:
 			intro_banner = IntroBanner.make("You run the Exchange. Win by profit: every 20 Silver earned is a Kleos.", [
-				"Every sale over your counter pays you. Keys 1-4 raise a price, Shift lowers it.",
+				"Every sale over your counter pays you. Keys 1-5 raise a price (5 is your cut at the dock), Shift lowers it.",
 				"Press S to send a ship: 80 Silver out, 120 back.",
 				"Press C for a caravan to work the trade posts, and G for a guard, who cuts what the Spartan can loot.",
 			])
@@ -597,6 +597,8 @@ func _on_world(w) -> void:
 		e.progress = float(row[6])
 		e.queued = int(row[9])
 		e["stock"] = stock
+		if bk == 7 or bk == 8:
+			Models.set_stock(e.node, bk, stock)
 		var raising: bool = (is_field or is_sawmill) and (int(row[7]) & 0x20) != 0   # still being built: progress is percent built
 		if e.get("building", false) and not raising and own:  # ours just finished: say so where it stands
 			hud.toast("%s is ready" % building_name(bk).capitalize())

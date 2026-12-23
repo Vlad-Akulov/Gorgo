@@ -41,7 +41,8 @@ struct MerchantConfig {
 
 // Command::building values for Command::Type::Trade; the arguments ride in Command::target.
 enum class MerchantAction : uint8_t {
-    SetPrice = 1,  // target.x = group (1 Spartan upgrades, 2 Theban upgrades, 3 weapons, 4 goods sold to Traders), target.y = percent
+    SetPrice = 1,  // target.x = group (1 Spartan upgrades, 2 Theban upgrades, 3 weapons, 4 goods sold to Traders,
+                   // 5 the harbour fee on what the cities sell at the port), target.y = percent
     Withhold = 2,  // target.x = bit (0..2 weapon slots, 3 Spartan upgrades, 4 Theban upgrades, 5 goods for Traders), target.y = 1 withhold, 0 sell again
     Ship = 3,      // send a cargo ship to the port
     Guard = 4,     // hire a guard for the counter
@@ -50,7 +51,7 @@ enum class MerchantAction : uint8_t {
 };
 
 struct MerchantState {
-    int price_pct[5] = {100, 100, 100, 100, 100};  // indexed by group 1..4
+    int price_pct[6] = {100, 100, 100, 100, 100, 100};  // indexed by group 1..5 (5 = the harbour fee)
     int warehouse = 0;                        // goods bought from the Spartan, waiting for a Trader
     uint8_t withheld = 0;                     // bits as in MerchantAction::Withhold
     int guards = 0;

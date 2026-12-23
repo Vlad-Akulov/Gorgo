@@ -82,3 +82,5 @@ A Trader with goods aboard shows sacks and a crate, in the RTS view and to the S
 **Seizures.** While Athens shut Thebes out (Farms closed, or Arms refused), a Theban fighter beside a loaded Athenian cart
 takes the load: Grain is turned to silver, timber goes back on the Theban pile. An Athenian fighter near the cart stops
 it, so withholding means escorting. Thebes can right click an Athenian Trader to walk with it and take each load.
+
+What waits to be fetched is stacked at the front: sheaves of Grain at a Farm, spears at a Workshop.

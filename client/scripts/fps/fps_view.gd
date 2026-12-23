@@ -677,6 +677,8 @@ func _on_world() -> void:
 			return node)
 		e["max_hp"] = 400 if kind == 1 else (600 if kind == 3 else 500)
 		_set_target(e, Vector3(float(b[1]), _gy(float(b[1]), float(b[2])), float(b[2])), 0.0, int(b[3]), false)
+		if (kind == 7 or kind == 8) and b.size() > 10:
+			Models.set_stock(e["node"], kind, int(b[10]))
 		seen[id] = true
 	for n in w.get("nodes", []):
 		var id := int(n[0])
@@ -1185,6 +1187,9 @@ func _enemy_launch(ev: Dictionary, code: int, d: Vector2, speed: float, pitch: f
 	var x := float(ev.get("x", 0))
 	var y := float(ev.get("y", 0))
 	n.position = Vector3(x, _gy(x, y) + (1.5 if code == STONE_CODE else 6.0), y)
+	var me: Array = Net.local_hero()
+	if me.size() > 3 and Vector2(float(me[1]), float(me[2])).distance_to(Vector2(x, y)) < 2.0:
+		n.position.y = float(me[3]) + 1.1  # sent back off our shield, not thrown down from a tower
 	f["grow"] = 0.0
 	f["proj"] = true
 	f["from"] = Vector2(x, y)

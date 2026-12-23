@@ -82,6 +82,7 @@ const char* event_name(Event::Type t) {
         case Event::Type::Festival: return "festival";
         case Event::Type::GrainBan: return "grain_ban";
         case Event::Type::CartSeized: return "cart_seized";
+        case Event::Type::HarbourFee: return "harbour_fee";
         case Event::Type::KleosGoal: return "kleos_goal";
         case Event::Type::GrainDelivered: return "grain_delivered";
         case Event::Type::GrainSold: return "grain_sold";
@@ -132,13 +133,13 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
             put(s, ",\"city_safe\":[%u,%u]", unsigned((m.city_gear >> 3) & 1), unsigned((m.city_gear >> 7) & 1));
             put(s, ",\"city_gear\":[%u,%u],\"city_pelts\":[%u,%u]", unsigned(m.city_gear & 7), unsigned((m.city_gear >> 4) & 7), unsigned(m.city_pelts & 15), unsigned(m.city_pelts >> 4));  // Thebes, Athens
         } else if (!gods) put(s, ",\"arms\":%u,\"grain\":%u,\"pelts\":%u,\"gear\":%u,\"adamant\":%u", unsigned(m.goods), m.faction == uint8_t(Faction::Athens) ? unsigned(m.reserved[4]) : 0u, unsigned(m.pelts & 15), unsigned(m.pelts >> 4), unsigned(m.adamant));
-        if (!sparta && !gods) put(s, ",\"conduct\":%u,\"conduct_broken\":%u", unsigned(m.city_gear & 1), unsigned((m.city_gear >> 1) & 1));
+        if (!sparta && !gods && !merchants) put(s, ",\"conduct\":%u,\"conduct_broken\":%u", unsigned(m.city_gear & 1), unsigned((m.city_gear >> 1) & 1));
         if (!sparta && !gods) put(s, ",\"doctrine\":%u,\"doctrine_cd\":%u,\"threat\":%u", unsigned((m.standards >> 4) & 7), unsigned(m.standards >> 7), unsigned((m.reserved[4] >> 6) | ((m.reserved[3] >> 7) << 2)));
         if (!sparta && !gods) put(s, ",\"standing\":%u,\"shield_drill\":%u,\"brute_drill\":%u,\"march_lvl\":%u,\"plates_lvl\":%u,\"wood\":%u", unsigned(m.standards & 15), unsigned(m.reserved[4] & 1), unsigned((m.reserved[4] >> 1) & 1), unsigned((m.reserved[4] >> 2) & 3), unsigned((m.reserved[4] >> 4) & 3), unsigned(m.hero_alive | (m.respawn_ds << 8)));
         if (merchants) {  // `bronze` carried Silver; see game_server.cpp for the byte layout
             put(s, ",\"silver\":%u,\"price\":[%u,%u,%u],\"withheld\":%u,\"ship_s\":%u,\"guards\":%u,\"ships\":%u,\"trips\":%u,\"warehouse\":%u,\"goods_price\":%u", m.bronze, unsigned(m.reserved[0]), unsigned(m.reserved[1]),
                 unsigned(m.reserved[2]), unsigned(m.reserved[3]), unsigned(m.reserved[4]), unsigned(m.standards & 3), unsigned((m.standards >> 2) & 3), unsigned(m.standards >> 4), unsigned(m.hero_alive), unsigned(m.respawn_ds));
-            put(s, ",\"festivals\":%u", unsigned(m.adamant));
+            put(s, ",\"festivals\":%u,\"harbour_price\":%u", unsigned(m.adamant), unsigned(m.city_gear));
         } else if (gods) {  // `bronze` carries Devotion; the cooldowns (powers 1..11, 5 bits each in steps of 2 s; bit 55 = the Daimon rests) ride in reserved/standards/goods
             put(s, ",\"devotion\":%u,\"cd\":[", m.bronze);
             uint64_t bits = 0;
