@@ -129,8 +129,9 @@ public:
 
     // Waypoints from `from` to `to` that avoid blocked tiles, not including
     // `from`. Empty if there is no route. If `to` is not walkable the route
-    // goes to the nearest walkable tile.
-    std::vector<Vec2> find_path(Vec2 from, Vec2 to) const;
+    // goes to the nearest walkable tile. `radius` is the walker's: a leg that a building stands across is routed
+    // round it on a finer grid, through gaps wide enough for that walker.
+    std::vector<Vec2> find_path(Vec2 from, Vec2 to, float radius = 0.55f) const;
     // Length of that route in metres, or a negative number if there is none.
     float path_length(Vec2 from, Vec2 to) const;
 
@@ -160,6 +161,8 @@ private:
     std::vector<char> terrain_, regions_;
     std::array<TerrainType, 256> legend_{};
     std::vector<std::vector<Solid>> solids_;  // bucketed by tile
+    // The way from `from` to `to` among buildings, on a half-metre grid near the two. Empty if there is none.
+    std::vector<Vec2> detour(Vec2 from, Vec2 to, float radius) const;
     std::vector<Block> blocks_;
     bool crosses_block(Vec2 a, Vec2 b, float radius) const;
     size_t solid_count_ = 0;

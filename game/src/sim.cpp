@@ -1140,7 +1140,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                 return;
             }
             if (u.path_index >= u.path.size() && u.repath_in <= 0) {
-                u.path = map_->find_path(u.pos, goal);
+                u.path = map_->find_path(u.pos, goal, s.radius);
                 u.path_index = 0;
                 u.repath_in = 0.5f;
                 if (u.path.empty()) {

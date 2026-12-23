@@ -91,3 +91,35 @@ TEST(map_a_walker_against_a_building_gets_round_it) {
     }
     CHECK(distance(p, {128, 52}) <= 3.0f);
 }
+
+// A Theban base as a bot laid it out: the gap between the Tannery and the Barracks is too narrow for a shieldwall,
+// and a mine's tile centre is inside the mine.
+TEST(map_buildings_leave_no_spot_to_stick_on) {
+    std::string err;
+    auto loaded = GameMap::load_file("maps/proto0.json", &err);
+    if (!loaded) loaded = GameMap::load_file(std::string(GORGO_TEST_DATA) + "/../../../maps/proto0.json", &err);
+    CHECK(loaded.has_value());
+    if (!loaded) return;
+    GameMap m = std::move(*loaded);
+    m.set_blocks({{{394.4f, 74.2f}, building_half(9, false)}, {{400, 81.3f}, building_half(5, false)}, {{252, 420}, kMineHalf}});
+    struct Walk {
+        Vec2 from, to;
+        float radius;
+    };
+    for (const Walk& w : {Walk{{396.6f, 77.72f}, {428, 292}, 0.55f}, Walk{{250.86f, 417.4f}, {308, 444}, 0.4f}, Walk{{396.6f, 77.72f}, {116, 292}, 0.8f}}) {
+        Vec2 p = m.push_out(w.from, w.radius);
+        std::vector<Vec2> path;
+        size_t at = 0;
+        for (int i = 0; i < 60 * 8 && distance(p, w.from) < 20.0f; ++i) {
+            if (at >= path.size()) path = m.find_path(p, w.to, w.radius), at = 0;
+            if (at >= path.size()) break;
+            const Vec2 to = path[at] - p;
+            const float d = length(to), step = std::min(5.0f / 60.0f, d);
+            if (d <= 0.05f) { ++at; continue; }
+            const Vec2 next = m.move_and_slide(p, to * (step / d), w.radius);
+            if (distance(next, p) >= step * 0.25f && step >= d - 1e-4f) ++at;
+            p = next;
+        }
+        CHECK(distance(p, w.from) >= 20.0f);
+    }
+}
