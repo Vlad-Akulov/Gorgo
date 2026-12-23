@@ -8,6 +8,7 @@
 namespace gorgo::game {
 
 namespace {
+constexpr float kHydraYield = 14.0f;   // m/s it gives ground at: faster than he walks
 constexpr float kStrikeReach = 4.2f;   // metres from its middle
 constexpr float kStrikeWindup = 0.8f;  // it rears up: time to step out, or get the shield round
 constexpr float kStrikePeriod = 1.2f;  // after a strike, before the next rears up
@@ -49,6 +50,13 @@ void Sim::sear_hydra(Beast& b) {
 }
 
 bool Sim::tick_hydra_strike(Beast& b, const Hero* prey, const Unit* meat, float dt) {
+    for (const auto& [id, h] : heroes_) {  // the Spartan walking into it shoulders it back, so he is never looking out from inside
+        if (!h.alive || in_maze(h.pos)) continue;
+        const float d = distance(h.pos, b.pos);
+        if (d >= kHydraBody) continue;
+        const Vec2 away = d > 0.01f ? normalized(b.pos - h.pos) : Vec2{1, 0};
+        b.pos = map_->move_and_slide(b.pos, away * std::min(kHydraBody - d, kHydraYield * dt), 0.6f);
+    }
     if (b.windup > 0) {
         b.windup -= dt;
         if (b.windup > 0) return true;
