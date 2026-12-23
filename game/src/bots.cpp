@@ -405,6 +405,7 @@ void Bot::think_merchants(Sim& sim, uint8_t player) {
         price(2, th > s + 10 ? 125 : 100);
         price(3, sim.season() >= 3 ? 115 : 100);
         price(4, 100);
+        price(5, std::min(sim.kleos(Faction::Thebes), sim.kleos(Faction::Athens)) > sim.kleos(Faction::Merchants) ? 130 : 100);  // trailing both: take more at the dock
         act(MerchantAction::Withhold, 3.0f, s >= goal * 8 / 10 && s > th ? 1.0f : 0.0f);
     }
     if (sim.shop().till >= 150 && sim.merchant().guards < 2 && act(MerchantAction::Guard)) return;

@@ -74,7 +74,7 @@ TEST(merchants_markup_changes_the_price_and_the_cut_pays_them) {
     CHECK_EQ(int(2000 - r.purse(r.sp).drachma), list * 2);
     CHECK_EQ(int(std::lround(r.purse(r.mc).bronze - silver0)), list * 2 * r.sim.config().merchants.cut_pct / 100);
     CHECK(r.act(MerchantAction::SetPrice, 1, 20) == CommandResult::Invalid);  // below the floor
-    CHECK(r.act(MerchantAction::SetPrice, 5, 100) == CommandResult::Invalid);  // no such group
+    CHECK(r.act(MerchantAction::SetPrice, 6, 100) == CommandResult::Invalid);  // no such group
 }
 
 TEST(merchants_shop_prices_say_what_the_counter_will_charge) {

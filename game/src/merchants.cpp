@@ -106,7 +106,9 @@ CommandResult Sim::merchant_command(uint8_t player_index, const Command& c) {
     switch (MerchantAction(c.building)) {
         case MerchantAction::SetPrice: {
             const int group = int(std::lround(c.target.x)), pct = int(std::lround(c.target.y));
-            if (!std::isfinite(c.target.x) || !std::isfinite(c.target.y) || group < 1 || group > 4 || pct < m.min_markup_pct || pct > m.max_markup_pct) return CommandResult::Invalid;
+            if (!std::isfinite(c.target.x) || !std::isfinite(c.target.y) || group < 1 || group > 5 || pct < m.min_markup_pct || pct > m.max_markup_pct) return CommandResult::Invalid;
+            if (group == 5 && pct != merchant_.price_pct[5])  // the cities are told: it is their money
+                emit({Event::Type::HarbourFee, 0, player_index, port_.pos, {}, config_.athens.harbour_fee_pct * pct / 100});
             merchant_.price_pct[group] = pct;
             return CommandResult::Ok;
         }

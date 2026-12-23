@@ -3,7 +3,7 @@ extends CanvasLayer
 # group and per weapon, cargo ships to the port, guards for the shop. The server is the authority (game/src/merchants.cpp).
 # Same hooks as the Gods panel: key() and consume_click() are called by the RTS view, which shows the whole map.
 
-const GROUPS := ["Spartan upgrades", "Theban upgrades", "Weapons", "Goods to Traders"]
+const GROUPS := ["Spartan upgrades", "Theban upgrades", "Weapons", "Goods to Traders", "Cities' harbour fee"]
 const MIN_PCT := 50
 const MAX_PCT := 200
 const SHIP_COST := 80
@@ -45,7 +45,7 @@ func _ready() -> void:
 	silver_label = _label("", 1, Color.WHITE)  # (the top bar shows Silver)
 	deed_label = _label("", UiKit.FONT_SMALL, UiKit.MUTED)
 	col.add_child(deed_label)
-	for g in range(4):
+	for g in range(5):
 		var row := HBoxContainer.new()
 		var minus := Button.new()
 		minus.text = "-"
@@ -132,7 +132,8 @@ func _process(dt: float) -> void:
 	var price: Array = me.get("price", [100, 100, 100])
 	var goods_price := int(me.get("goods_price", 100))
 	price.append(goods_price)
-	for g in range(4):
+	price.append(int(me.get("harbour_price", 100)))
+	for g in range(5):
 		price_labels[g].text = "%d  %s  %d%%" % [g + 1, GROUPS[g], int(price[g]) if price.size() > g else 100]
 	var wh := int(me.get("withheld", 0))
 	for bit in withhold_buttons:
@@ -174,6 +175,7 @@ func _why(full: String, cost: int, silver: int) -> String:
 func _nudge(group: int, delta: int) -> void:
 	var price: Array = view.me().get("price", [100, 100, 100]).duplicate()
 	price.append(int(view.me().get("goods_price", 100)))
+	price.append(int(view.me().get("harbour_price", 100)))
 	var cur := int(price[group - 1]) if price.size() >= group else 100
 	_send(1, group, clampi(cur + delta, MIN_PCT, MAX_PCT))
 
@@ -210,7 +212,7 @@ func consume_click(_screen: Vector2) -> bool:
 	return false
 
 func key(code: int) -> bool:
-	if code >= KEY_1 and code <= KEY_4:  # the number beside a price raises it, with Shift it lowers it
+	if code >= KEY_1 and code <= KEY_5:  # the number beside a price raises it, with Shift it lowers it
 		_nudge(code - KEY_0, -10 if Input.is_key_pressed(KEY_SHIFT) else 10)
 		return true
 	if code == KEY_B:
