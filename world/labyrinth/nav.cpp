@@ -313,13 +313,20 @@ StepResult Minotaur::step(std::span<const Intruder> intruders) {
     // Catch: anyone inside melee range gets hit, then the Minotaur pauses to feed.
     {
         const Intruder* best = nullptr;
-        int64_t best_d2 = static_cast<int64_t>(eff_.melee_cm) * eff_.melee_cm;
+        int64_t best_d2 = 0;
         for (const Intruder& in : intruders) {
             // int64 differences, and far points rejected before squaring (int32 extremes overflow otherwise)
             const int64_t dx = static_cast<int64_t>(in.x_cm) - s_.x, dy = static_cast<int64_t>(in.y_cm) - s_.y;
-            if (dx > eff_.melee_cm || dx < -static_cast<int64_t>(eff_.melee_cm) || dy > eff_.melee_cm || dy < -static_cast<int64_t>(eff_.melee_cm)) continue;
+            const int64_t horns = eff_.horns_cm;
+            if (dx > horns || dx < -horns || dy > horns || dy < -horns) continue;
             const int64_t d2 = dx * dx + dy * dy;
-            if (d2 <= best_d2 && (best == nullptr || d2 < best_d2 || in.id < best->id)) { best = &in; best_d2 = d2; }
+            // close by, or dead ahead down an open way (never through a wall)
+            const int64_t ahead = dx * kDx[s_.dir & 3] + dy * kDy[s_.dir & 3], aside = dx * kDy[s_.dir & 3] - dy * kDx[s_.dir & 3];
+            const int me = cell(), him = cell_of_cm(in.x_cm, in.y_cm);
+            const bool gored = ahead > 0 && ahead <= horns && aside <= eff_.melee_cm && aside >= -static_cast<int64_t>(eff_.melee_cm) &&
+                               (him == me || g_->neighbour(me, s_.dir & 3) == him);
+            if (d2 > static_cast<int64_t>(eff_.melee_cm) * eff_.melee_cm && !gored) continue;
+            if (best == nullptr || d2 < best_d2 || (d2 == best_d2 && in.id < best->id)) { best = &in; best_d2 = d2; }
         }
         if (best != nullptr) {
             res.hit = best->id;

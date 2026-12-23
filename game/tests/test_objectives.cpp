@@ -248,7 +248,7 @@ TEST(objectives_stepping_aside_while_a_chimera_draws_breath_escapes_the_fire) {
     run(r.sim, 0.2);
     CHECK(r.sim.beasts().at(id).windup > 0);
     CHECK(r.sim.teleport_hero(r.hero, r.sim.beasts().at(id).pos + Vec2{0, 6.0f}));
-    run(r.sim, 0.8);
+    run(r.sim, 0.65);  // the fire has gone by, and it has not yet walked round to him
     CHECK_EQ(r.sim.heroes().at(r.hero).hp, hp0);
 }
 
@@ -381,5 +381,21 @@ TEST(objectives_a_wolf_waits_for_the_spartans_back) {
             wound = wound || r.beast().windup > 0;
         }
         CHECK_EQ(wound, !watching);
+    }
+}
+
+TEST(objectives_a_beast_pulls_up_where_it_can_be_seen) {
+    for (const uint8_t kind : {uint8_t(0), uint8_t(2), kCyclops, kChimera}) {
+        SimConfig c;
+        c.objectives.beast_count = 0;
+        Rig r(c);
+        const Vec2 at{128.0f, 128.0f};
+        CHECK(r.sim.teleport_hero(r.hero, at + Vec2{9.0f, 0}));
+        const uint32_t id = r.sim.add_maze_beast(at, kind);
+        Hero& h = const_cast<Hero&>(r.sim.heroes().at(r.hero));
+        h.shield = 0;
+        for (int i = 0; i < int(12.0f * r.sim.config().tick_hz); ++i) r.sim.tick(), h.hp = 100;
+        CHECK(distance(r.sim.beasts().at(id).pos, h.pos) > beast_stand(kind) - 1.0f);  // not on top of him
+        CHECK(distance(r.sim.beasts().at(id).pos, h.pos) < beast_stand(kind) + 1.0f);  // and not holding back
     }
 }
