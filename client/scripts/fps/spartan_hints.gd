@@ -573,7 +573,7 @@ func _marker(p: Vector3, col: Color, text: String, edge_arrow := false) -> void:
 	var tri := PackedVector2Array([pos + dir * 18, pos - dir * 10 + side * 14, pos - dir * 10 - side * 14])
 	draw_colored_polygon(tri, col)
 	draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2], tri[0]]), Color.BLACK, 2.0)
-	var tp := pos - dir * 34 - Vector2(50, -5)
-	tp.x = clampf(tp.x, 4.0, sz.x - 104.0)
-	draw_string_outline(font, tp, text, HORIZONTAL_ALIGNMENT_CENTER, 100, 14, 5, Color.BLACK)
-	draw_string(font, tp, text, HORIZONTAL_ALIGNMENT_CENTER, 100, 14, col)
+	var tp := pos - dir * 34 - Vector2(130, -5)
+	tp.x = clampf(tp.x, 4.0, sz.x - 264.0)  # wide: "THE PORT (shut)  90m" was cut off
+	draw_string_outline(font, tp, text, HORIZONTAL_ALIGNMENT_CENTER, 260, 14, 5, Color.BLACK)
+	draw_string(font, tp, text, HORIZONTAL_ALIGNMENT_CENTER, 260, 14, col)
