@@ -98,6 +98,15 @@ Loaded carts, sacks on porters' backs, spears and logs at a Workshop: could you 
 - **Space** looks where you are being attacked; double-click selects every unit of a kind.
 - The Spartan's death screen says what you dropped, and a Standard being torn down says so.
 
+## Random events
+
+Each match draws 3 to 10 of the 13 events ([the list](features/world-events.md)); the first comes after about a minute.
+A banner under the top bar says which is running and what your seat can do about it.
+
+- The **vein, golden field, spring and arena** pay only whoever is alone inside the thin ring. Is it worth leaving home for?
+- **Tremors** mark the ground 6 s before each quake. Is that enough time to move?
+- Does the weather or tint ever make something hard to see?
+
 ## Only a person can judge these
 
 1. Do the walking, fighting and working animations look right while they move? They were checked as still frames.

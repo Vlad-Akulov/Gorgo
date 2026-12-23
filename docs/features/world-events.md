@@ -2,7 +2,7 @@
 
 Neutral happenings on the map that every seat can react to. Each match draws its own deck of 3 to 10 different events from the 13 below, in its own order (none before 50 s, one at a time, about one every 110 s). A long match goes round its deck again; in a short one the longer events are cut to fit.
 
-A ring is held by a side when only that side (the Spartan, Thebes or Athens) has someone inside it. Tunables: `WorldEventConfig` in `game/include/gorgo/game/world_events.h`.
+A ring is held by a side when only that side (the Spartan, Thebes, Athens or the Merchants' caravans) has someone inside it. While two sides are inside, the Gods gain 1 Devotion a second. Tunables: `WorldEventConfig` in `game/include/gorgo/game/world_events.h`.
 
 | Event | Lasts | Effect | Who reacts |
 |---|---|---|---|

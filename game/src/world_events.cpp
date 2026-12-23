@@ -128,7 +128,7 @@ Vec2 Sim::fair_spot() {
 // A place to hold: the side with people in its ring, and no other side, holds it and is paid for staying.
 void Sim::tick_site(WorldEvent& e, float dt) {
     const WorldEventConfig& c = config_.world_events;
-    int hero_player = -1, city_player[2] = {-1, -1}, hands[2] = {0, 0};  // 0 = Thebes, 1 = Athens
+    int hero_player = -1, city_player[3] = {-1, -1, -1}, hands[3] = {0, 0, 0};  // 0 = Thebes, 1 = Athens, 2 = the Merchants
     for (const auto& [id, h] : heroes_)
         if (h.alive && !in_maze(h.pos) && distance(h.pos, e.pos) <= c.site_radius) hero_player = h.owner;
     for (const auto& [id, u] : units_) {
@@ -136,15 +136,17 @@ void Sim::tick_site(WorldEvent& e, float dt) {
         const Faction f = players_[u.owner].faction;
         if (f == Faction::Thebes) city_player[0] = u.owner, ++hands[0];
         if (f == Faction::Athens) city_player[1] = u.owner, ++hands[1];
+        if (f == Faction::Merchants) city_player[2] = u.owner, ++hands[2];
     }
-    const int sides = (hero_player >= 0) + (hands[0] > 0) + (hands[1] > 0);
-    const Faction now = sides != 1 ? Faction::Spectator : hero_player >= 0 ? Faction::Sparta : hands[0] > 0 ? Faction::Thebes : Faction::Athens;
+    const int sides = (hero_player >= 0) + (hands[0] > 0) + (hands[1] > 0) + (hands[2] > 0);
+    const Faction now = sides != 1 ? Faction::Spectator : hero_player >= 0 ? Faction::Sparta : hands[0] > 0 ? Faction::Thebes : hands[1] > 0 ? Faction::Athens : Faction::Merchants;
+    if (sides > 1) add_devotion(c.ring_fight_devotion * dt);  // the Gods love a contest
     if (now != e.holder) {
         e.holder = now, e.held = 0, e.tick = 0;
         emit({Event::Type::WorldEvent, uint32_t(e.kind), uint32_t(now), e.pos, {}, 4});
     }
     if (now == Faction::Spectator) return;
-    const int city = now == Faction::Thebes ? 0 : 1;
+    const int city = now == Faction::Thebes ? 0 : now == Faction::Athens ? 1 : 2;
     const int payee = now == Faction::Sparta ? hero_player : city_player[city];
     e.held += dt;
     switch (e.kind) {

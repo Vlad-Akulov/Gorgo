@@ -67,6 +67,7 @@ struct WorldEventConfig {
     int moon_bounty_pct = 200;
     float ares_s = 50.0f;
     float ares_hold_s = 6.0f;     // held this long, one Kleos
+    float ring_fight_devotion = 1.0f;  // Devotion a second to the Gods while two sides fight over a ring
     float favor_s = 40.0f;
     int favor_pct = 50;           // a god power's price
     float tremors_s = 36.0f;

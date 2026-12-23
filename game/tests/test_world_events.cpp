@@ -149,3 +149,24 @@ TEST(a_place_to_hold_pays_the_side_that_is_there_alone) {
     sim.tick();
     CHECK(sim.world_events()[0].holder == Faction::Spectator);  // contested: nobody is paid
 }
+
+TEST(a_fight_over_a_ring_feeds_the_gods_and_caravans_can_hold_one) {
+    SimConfig cfg;
+    cfg.world_events.first_s = 1000.0f;
+    cfg.world_events.ring_fight_devotion = 100.0f;
+    Sim sim(load_map(), cfg);
+    sim.add_player(Faction::Sparta, "s", false);
+    sim.add_player(Faction::Thebes, "t", false);
+    const uint8_t gods = sim.add_player(Faction::Gods, "g", false);
+    const uint8_t corinth = sim.add_player(Faction::Merchants, "m", false);
+    sim.begin_match();
+    sim.start_world_event(WorldEventKind::Harvest);
+    const Vec2 at = sim.world_events()[0].pos;
+    sim.spawn_unit_for_tests(corinth, UnitKind::Trader, at);
+    sim.tick();
+    CHECK(sim.world_events()[0].holder == Faction::Merchants);
+    const double before = sim.player(gods)->devotion;
+    sim.spawn_unit_for_tests(1, UnitKind::Runner, at);
+    for (int t = 0; t < 30; ++t) sim.tick();
+    CHECK(sim.player(gods)->devotion > before + 30.0);
+}
