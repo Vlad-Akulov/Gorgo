@@ -372,7 +372,7 @@ TEST(weapons_shieldwalls_form_a_line_across_the_way_to_him) {
 
 TEST(weapons_a_rush_hits_a_hero_who_stands_and_has_an_answer_for_one_who_does_not) {
     enum { Stand, Guard, Aside };
-    for (const UnitKind kind : {UnitKind::Runner, UnitKind::Brute})
+    for (const UnitKind kind : {UnitKind::Runner, UnitKind::Brute, UnitKind::Hoplite, UnitKind::Guard})
         for (int how = Stand; how <= Aside; ++how) {
             Rig r;
             const uint32_t id = r.unit(kind, 7.0f, 3.14159f);
