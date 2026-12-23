@@ -59,6 +59,7 @@ var _fall_speed := 0.0         # fastest drop of the current jump
 var _land := 0.0               # 1 at a hard landing, decays
 var _lean := 0.0               # camera roll from sidestepping
 var _combat: CombatFx
+var _slump := 0.0              # 0 standing, 1 lying where he fell
 var _vm_other: Node3D  # the bought weapon in hand, when it is not a spear
 var _held := 0
 var _vm_swing := 0.0
@@ -113,6 +114,7 @@ var _cursor_out := false
 var _doctrine_label: Label  # the Theban doctrine in force, and the way to break it
 var _hurt_flash: ColorRect
 var _hit_marker: Control
+var _crosshair: Control
 var _last_dead := false
 
 
@@ -481,6 +483,7 @@ func _build_hud() -> void:
 	cross.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(cross)
+	_crosshair = cross
 	for r in [Rect2(-14, -1, 9, 2), Rect2(5, -1, 9, 2), Rect2(-1, -14, 2, 9), Rect2(-1, 5, 2, 9)]:
 		var c := ColorRect.new()
 		c.color = Color(1, 1, 1, 0.85)
@@ -1623,6 +1626,12 @@ func _process(dt: float) -> void:
 	_camera.rotation_order = EULER_ORDER_YXZ
 	_camera.rotation = Vector3(_pitch, -_yaw - PI / 2.0, 0.0)
 	_body_feel(dt)
+	_slump = move_toward(_slump, 1.0, dt * 2.2) if _vm_dead else 0.0  # he goes down, and is up again at once on return
+	_crosshair.visible = not _vm_dead
+	if _slump > 0.0:  # sink toward the ground, never into it
+		var floor_y := _gy(_camera.position.x, _camera.position.z) + 0.45
+		_camera.position.y = lerpf(_camera.position.y, minf(floor_y, _camera.position.y), _slump * _slump)
+		_camera.rotation.z += 0.3 * _slump * _slump
 	if _args.has("cam"):
 		var c: PackedStringArray = str(_args["cam"]).split(",")
 		_camera.position = Vector3(float(c[0]), float(c[1]), float(c[2]))
