@@ -489,6 +489,13 @@ void GameServer::publish() {
         s.pack(out);
         upsert(e.id, kTypeObjective, buf, kNodeStateSize, at, 0, Faction::None);
     }
+    for (const Sim::Lode& l : sim_->lodes()) {
+        NodeState s;
+        s.x_cm = to_cm(l.pos.x), s.y_cm = to_cm(l.pos.y);
+        s.owner = kObjLode;
+        s.pack(out);
+        upsert(l.id, kTypeObjective, buf, kNodeStateSize, l.pos, 0, Faction::None);
+    }
     for (const WorldEvent& we : sim_->world_events()) {  // kind 12: where and for how long, see schema.h
         NodeState s;
         s.x_cm = to_cm(we.pos.x), s.y_cm = to_cm(we.pos.y);

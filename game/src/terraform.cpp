@@ -114,6 +114,15 @@ std::vector<Sim::TileEdit> Sim::plan_terraform(Power power, Vec2 aim) const {
 void Sim::terraform(Power power, Vec2 aim) {
     const auto plan = plan_terraform(power, aim);  // things may have moved in since the cast
     if (plan.empty()) return;
+    const GodConfig& g = config_.gods;
+    if (power == Power::RaiseCrag)
+        heave(map_->tile_center(plan[0].tx, plan[0].ty), g.crag_reach, g.crag_unit_damage, g.crag_hero_damage, g.quake_stun_s);
+    else if (power == Power::River) {
+        heave(aim, g.river_reach, g.river_unit_damage, g.river_hero_damage, g.river_stun_s);
+    } else {
+        const TileEdit& mid = plan[plan.size() / 2];
+        lodes_.push_back({new_id(), map_->tile_center(mid.tx, mid.ty), g.lode_s});
+    }
     for (const TileEdit& e : plan) {
         map_->set_terrain(e.tx, e.ty, e.code);
         TileEdit* have = nullptr;
@@ -139,6 +148,37 @@ void Sim::terraform(Power power, Vec2 aim) {
         d.pos = map_->nearest_walkable(d.pos);
         d.post = map_->nearest_walkable(d.post);
     }
+}
+
+void Sim::heave(Vec2 at, float reach, int unit_damage, int hero_damage, float stun_s) {
+    for (auto& [id, u] : units_) {
+        if (u.hp <= 0 || distance(u.pos, at) > reach) continue;
+        u.stun = std::max(u.stun, stun_s);
+        damage_unit(u, unit_damage, 255);
+    }
+    for (auto& [id, h] : heroes_)
+        if (h.alive && !in_maze(h.pos) && distance(h.pos, at) <= reach) damage_hero(h, hero_damage, 0, false);
+}
+
+void Sim::tick_lodes(float dt) {
+    const GodConfig& g = config_.gods;
+    std::erase_if(lodes_, [&](Lode& l) {
+        l.left -= dt;
+        for (auto& [id, h] : heroes_)
+            if (h.alive && !in_maze(h.pos) && h.owner < players_.size() && distance(h.pos, l.pos) <= g.lode_reach) {
+                players_[h.owner].drachma += g.lode_drachma;
+                players_[h.owner].goods += g.lode_goods;
+                emit({Event::Type::ObjectiveDone, l.id, h.owner, l.pos, {}, g.lode_drachma});
+                return true;
+            }
+        for (auto& [id, u] : units_)
+            if (u.hp > 0 && u.owner < players_.size() && distance(u.pos, l.pos) <= g.lode_reach) {
+                players_[u.owner].bronze += g.lode_bronze;
+                emit({Event::Type::ObjectiveDone, l.id, u.owner, l.pos, {}, g.lode_bronze});
+                return true;
+            }
+        return l.left <= 0;
+    });
 }
 
 }  // namespace gorgo::game

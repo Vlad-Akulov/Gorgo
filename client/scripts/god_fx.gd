@@ -6,6 +6,7 @@ extends Node3D
 const OMEN_KIND := 13
 const CLOUD_Y := 24.0
 const SEGMENTS := 48
+const LODE_KIND := 19  # ore laid bare by a cleaved pass
 
 ## power id -> [name, colour]
 const POWERS := {
@@ -31,6 +32,7 @@ var _ground: Callable  # (x, y) -> terrain height
 var _first_person := false
 var _omens := {}       # row id -> {root, edge, fill, cloud, light, power, radius, pos, left}
 var _marks := {}       # lingering curses: key -> mesh instance
+var _lodes := {}       # row id -> the ore lying in a cleaved pass
 var _bits: Array = []  # short-lived effects: {node, ttl, life, vel, grav, grow, alpha}
 var _shake := 0.0
 var _screen: ColorRect
@@ -234,6 +236,7 @@ func _process(dt: float) -> void:
 	_flash_col.a = maxf(0.0, _flash_col.a - dt * 2.2)
 	_screen.color = _flash_col if _flash_col.a > dark else Color(0.02, 0.02, 0.07, dark)
 	_update_marks(w, t)
+	_update_lodes(w, t)
 	_update_bits(dt)
 	var cam := get_viewport().get_camera_3d()
 	if cam != null:
@@ -245,6 +248,45 @@ func _process(dt: float) -> void:
 
 static func pulse_on(t: float) -> bool:
 	return fmod(t, 0.3) < 0.15
+
+
+# ---- ore laid bare -------------------------------------------------------------------------------------------------
+
+## A glinting heap in a cleaved pass, under a thread of gold that shows from across the map. Low: it stops nobody.
+func _update_lodes(w: Dictionary, t: float) -> void:
+	var seen := {}
+	for row in w.get("objectives", []):
+		if int(row[1]) != LODE_KIND:
+			continue
+		var id := int(row[0])
+		seen[id] = true
+		if not _lodes.has(id):
+			var root := Node3D.new()
+			add_child(root)
+			root.position = _ground_at(Vector2(float(row[2]), float(row[3])))
+			var shard := CylinderMesh.new()
+			shard.top_radius = 0.0
+			shard.bottom_radius = 0.35
+			shard.height = 0.9
+			shard.radial_segments = 5
+			for i in 11:
+				var off := Vector2.from_angle(i * 2.4) * (0.15 * i)
+				var piece := _part(shard, Color(1.0, 0.78, 0.25) if i % 3 else Color(0.45, 0.75, 0.7), Vector3(off.x, 0.3, off.y), 0.8, root)
+				piece.rotation = Vector3(sin(i) * 0.5, i, cos(i * 1.7) * 0.5)
+				piece.scale = Vector3.ONE * (1.0 - 0.04 * i)
+			var beam := CylinderMesh.new()
+			beam.top_radius = 0.1
+			beam.bottom_radius = 0.35
+			beam.height = 18.0
+			beam.cap_top = false
+			beam.cap_bottom = false
+			_part(beam, Color(1.0, 0.85, 0.35, 0.3), Vector3(0, 9.0, 0), 1.5, root)
+			_lodes[id] = root
+		(_lodes[id] as Node3D).scale = Vector3.ONE * (1.0 + 0.04 * sin(t * 3.0))
+	for id in _lodes.keys():
+		if not seen.has(id):
+			(_lodes[id] as Node).queue_free()
+			_lodes.erase(id)
 
 
 # ---- curses that are still running --------------------------------------------------------------------------------
@@ -293,6 +335,12 @@ func _bit(node: Node3D, life: float, vel := Vector3.ZERO, grav := 0.0, grow := 0
 	_bits.append({"node": node, "ttl": life, "life": life, "vel": vel, "grav": grav, "grow": grow, "alpha": alpha})
 
 
+## The bit just added comes to rest `lift` above the ground under it instead of sinking through.
+func _lands(lift: float) -> void:
+	var node := _bits[-1]["node"] as Node3D
+	_bits[-1]["floor"] = _y(node.position.x, node.position.z) + lift
+
+
 func _update_bits(dt: float) -> void:
 	for i in range(_bits.size() - 1, -1, -1):
 		var b: Dictionary = _bits[i]
@@ -306,6 +354,8 @@ func _update_bits(dt: float) -> void:
 		vel.y -= float(b["grav"]) * dt
 		b["vel"] = vel
 		node.position += vel * dt
+		if b.has("floor"):
+			node.position.y = maxf(node.position.y, float(b["floor"]))
 		if float(b["grow"]) != 0.0:
 			node.scale += Vector3.ONE * float(b["grow"]) * dt
 		var left := float(b["ttl"]) / float(b["life"])
@@ -453,7 +503,208 @@ func _on_event(ev: Dictionary) -> void:
 		4: _quake(at, radius)
 		15, 16: _stomp(at, radius)
 		19, 21: _quake(at, maxf(radius, 6.0))
+		1: _shackle(at)
+		2: _wither(at)
+		3: _coins(at)
+		5: _claws(at, maxf(radius, 4.0))
+		6: _still(at)
+		7: _rouse()
+		8: _minotaur(at)
+		9: _plague(at)
+		10: _seal(at)
+		20: _splash(at, maxf(radius, 6.0))
 		_:
-			if radius <= 0.0 and power in [1, 2, 3, 6, 9]:
-				radius = 6.0
 			_descend(at, radius, POWERS[power][1])
+
+
+# ---- each curse has its own shape, on the things it takes hold of ----------------------------------------------------
+
+## Where the living things a curse grips are now; `fallback` when the world holds none (at most `most` of them).
+func _targets(list: String, fallback: Vector2, most := 24, keep := Callable()) -> Array:
+	var out: Array = []
+	for row in Net.world.get(list, []):
+		if keep.is_valid() and not keep.call(row):
+			continue
+		out.append(Vector2(float(row[1]), float(row[2])))
+		if out.size() >= most:
+			break
+	return out if not out.is_empty() else [fallback]
+
+
+func _theban_buildings(at: Vector2, kind := -1) -> Array:
+	return _targets("buildings", at, 24, func(b: Array) -> bool: return int(b[5]) == Net.FACTION_THEBES and (kind < 0 or int(b[4]) == kind))
+
+
+func _ground_at(p: Vector2, lift := 0.0) -> Vector3:
+	return Vector3(p.x, _y(p.x, p.y) + lift, p.y)
+
+
+func _around(p: Vector2, radius: float) -> Vector2:
+	return p + Vector2.from_angle(randf() * TAU) * sqrt(randf()) * radius
+
+
+func _hoop(at: Vector3, radius: float, thick: float, color: Color, glow := 0.0) -> MeshInstance3D:
+	var m := TorusMesh.new()
+	m.inner_radius = radius - thick
+	m.outer_radius = radius
+	return _part(m, color, at, glow)
+
+
+func _box(at: Vector3, size: Vector3, color: Color, glow := 0.0) -> MeshInstance3D:
+	var m := BoxMesh.new()
+	m.size = size
+	return _part(m, color, at, glow)
+
+
+func _finish(at: Vector2, color: Color) -> void:
+	_light(at, color, 0.9)
+	var view := _viewer()
+	if Vector2(view.x, view.z).distance_to(at) <= 12.0:
+		_flash_col = Color(color, 0.25)
+
+
+## Lame foot: iron rings drop round the hero's legs and dark roots rise to hold them.
+func _shackle(at: Vector2) -> void:
+	for p: Vector2 in _targets("heroes", at, 4):
+		for i in 3:
+			_bit(_hoop(_ground_at(p, 4.0 + i * 1.3), 1.6 - 0.2 * i, 0.24, Color(0.25, 0.2, 0.3)), 2.4, Vector3(0, -3.0 - i, 0))
+			_lands(0.3 + 0.35 * i)
+		for i in 9:
+			var a := TAU * i / 9.0
+			var root := _box(_ground_at(p + Vector2.from_angle(a) * 1.5, -0.7), Vector3(0.16, 2.0, 0.16), Color(0.3, 0.12, 0.45), 0.6)
+			root.rotation = Vector3(sin(a) * -0.5, 0, cos(a) * 0.5)
+			_bit(root, 2.6, Vector3(0, 0.7, 0))
+		_shock(p, 3.0, Color(0.62, 0.35, 0.95, 0.9), 0.7)
+	_finish(at, Color(0.62, 0.35, 0.95))
+
+
+## Bad harvest: the leaves go brown and fall over every Theban roof.
+func _wither(at: Vector2) -> void:
+	for p: Vector2 in _theban_buildings(at):
+		for i in 22:
+			var leaf := _box(_ground_at(_around(p, 4.0), randf_range(5.0, 11.0)), Vector3(0.45, 0.05, 0.28), Color(0.55, 0.36, 0.1).darkened(randf() * 0.4))
+			leaf.rotation = Vector3(randf(), randf() * TAU, randf())
+			_bit(leaf, randf_range(2.5, 4.0), Vector3(randf_range(-1.2, 1.2), randf_range(-3.0, -1.5), randf_range(-1.2, 1.2)))
+			_lands(0.15)
+		_scorch(p, 3.5, Color(0.45, 0.32, 0.1, 0.5), 6.0)
+	_finish(at, Color(0.75, 0.55, 0.2))
+
+
+## Market fever: coin rains on the shop and runs through everyone's fingers.
+func _coins(at: Vector2) -> void:
+	var shop = Net.world.get("shop", null)
+	var p := Vector2(float(shop.get("x", at.x)), float(shop.get("y", at.y))) if shop is Dictionary else at
+	var disc := CylinderMesh.new()
+	disc.top_radius = 0.3
+	disc.bottom_radius = 0.3
+	disc.height = 0.07
+	disc.radial_segments = 10
+	for i in 110:
+		var coin := _part(disc, Color(1.0, 0.8, 0.2), _ground_at(_around(p, 9.0), randf_range(6.0, 18.0)), 0.9)
+		coin.rotation = Vector3(randf() * TAU, randf() * TAU, 0)
+		_bit(coin, randf_range(2.0, 3.0), Vector3(0, randf_range(-6.0, -2.0), 0), 6.0)
+		_lands(0.1)
+	_shock(p, 10.0, Color(1.0, 0.8, 0.2, 0.85), 0.8)
+	_finish(p, Color(0.95, 0.75, 0.2))
+
+
+## A summoned beast: the ground is raked open under it.
+func _claws(at: Vector2, radius: float) -> void:
+	var along := Vector2.from_angle(randf() * TAU)
+	for i in 3:
+		var off := along.orthogonal() * (i - 1) * radius * 0.45
+		var a := at + off - along * radius
+		var b := at + off + along * radius
+		_segment(_ground_at(a, 0.2), _ground_at(at + off, 0.25), 0.55, Color(0.25, 0.02, 0.01), 6.0)
+		_segment(_ground_at(at + off, 0.25), _ground_at(b, 0.2), 0.28, Color(0.25, 0.02, 0.01), 6.0)
+	_scatter(at, radius, 34, Color(0.45, 0.36, 0.26, 0.7), 0.6, 6.0, 9.0, 1.6)
+	_shock(at, radius * 1.6, Color(0.9, 0.2, 0.15, 0.9), 0.6)
+	_jolt(at, 0.8, 40.0)
+	_finish(at, Color(0.9, 0.2, 0.15))
+
+
+## Stillness: pale crystal closes over the tooth fields.
+func _still(at: Vector2) -> void:
+	for p: Vector2 in _theban_buildings(at, 2):
+		var spike := CylinderMesh.new()
+		spike.top_radius = 0.0
+		spike.bottom_radius = 0.7
+		spike.height = 4.2
+		spike.radial_segments = 6
+		for i in 14:
+			var a := TAU * i / 14.0 + randf() * 0.3
+			var ice := _part(spike, Color(0.78, 0.86, 1.0, 0.85), _ground_at(p + Vector2.from_angle(a) * randf_range(2.8, 4.4), 0.4), 0.7)
+			ice.rotation = Vector3(sin(a) * 0.35, 0, cos(a) * -0.35)
+			_bit(ice, randf_range(3.0, 3.8), Vector3(0, 0.5, 0))
+		_bit(_part(_sphere(4.6, 20), Color(0.7, 0.8, 1.0, 0.22), _ground_at(p), 0.4), 3.5)
+	_finish(at, Color(0.7, 0.75, 0.85))
+
+
+## The beasts are roused: each one, wherever it is, burns red and howls.
+func _rouse() -> void:
+	for row in Net.world.get("objectives", []):
+		if int(row[1]) != 1 or float(row[2]) >= MazeView.SHIFT:
+			continue
+		var p := Vector2(float(row[2]), float(row[3]))
+		var column := CylinderMesh.new()
+		column.top_radius = 0.15
+		column.bottom_radius = 1.6
+		column.height = 14.0
+		column.cap_top = false
+		column.cap_bottom = false
+		_bit(_part(column, Color(0.95, 0.15, 0.08, 0.4), _ground_at(p, 7.0), 2.0), 2.2)
+		for i in 3:
+			_shock(p, 5.0 + 4.0 * i, Color(0.95, 0.3, 0.15, 0.8), 0.7 + 0.4 * i)
+		_scatter(p, 2.5, 20, Color(1.0, 0.35, 0.1), 0.16, 6.0, -0.5, 2.0)
+
+
+## The Minotaur wakes below: every gate of the Labyrinth belches smoke and stone.
+func _minotaur(at: Vector2) -> void:
+	var gates: Array = []
+	for g in Net.maze.get("portals", []):
+		gates.append(Vector2(float(g[0]), float(g[1])))
+	if gates.is_empty():
+		gates = [at]
+	for p: Vector2 in gates:
+		_scatter(p, 2.0, 26, Color(0.12, 0.07, 0.06, 0.55), 1.3, 7.0, -0.6, 3.5)
+		_scatter(p, 2.0, 18, Color(0.4, 0.33, 0.27), 0.35, 11.0, 20.0, 1.8)
+		_scatter(p, 1.5, 16, Color(1.0, 0.25, 0.08), 0.2, 9.0, 4.0, 1.8)
+		_shock(p, 9.0, Color(0.85, 0.15, 0.1, 0.9), 0.9)
+		_light(p, Color(1.0, 0.25, 0.1), 1.6)
+		_jolt(p, 1.1, 60.0)
+
+
+## Plague: a green reek settles on every soldier, thick with flies.
+func _plague(at: Vector2) -> void:
+	for p: Vector2 in _targets("units", at, 40):
+		for i in 3:
+			var reek := _part(_sphere(randf_range(0.7, 1.2), 8), Color(0.35, 0.75, 0.2, 0.3), _ground_at(_around(p, 0.9), randf_range(0.5, 1.7)))
+			_bit(reek, randf_range(2.6, 3.8), Vector3(randf_range(-0.4, 0.4), 0.25, randf_range(-0.4, 0.4)), 0.0, 0.25)
+		for i in 5:
+			var fly := _box(_ground_at(_around(p, 1.4), randf_range(1.0, 2.6)), Vector3.ONE * 0.11, Color(0.05, 0.07, 0.02))
+			_bit(fly, randf_range(1.8, 3.0), Vector3(randf_range(-2, 2), randf_range(-0.8, 0.8), randf_range(-2, 2)))
+	_finish(at, Color(0.45, 0.9, 0.25))
+
+
+## The shrines are sealed: a ring of stone falls over each.
+func _seal(at: Vector2) -> void:
+	for p: Vector2 in _targets("shrines", at, 8):
+		var lid := _hoop(_ground_at(p, 10.0), 3.2, 0.8, Color(0.42, 0.43, 0.48))
+		_bit(lid, 3.6, Vector3(0, -12.0, 0))
+		_lands(0.5)
+		for i in 8:
+			var post := p + Vector2.from_angle(TAU * i / 8.0) * 2.9
+			_bit(_box(_ground_at(post, 9.0 + i % 3), Vector3(0.55, 2.6, 0.55), Color(0.5, 0.5, 0.56)), 3.4, Vector3(0, -12.0 - i % 3, 0))
+			_lands(1.3)
+		_shock(p, 6.0, Color(0.7, 0.74, 0.85, 0.85), 0.9)
+		_scatter(p, 3.0, 18, Color(0.6, 0.58, 0.54, 0.6), 0.8, 2.5, 3.0, 1.6)
+
+
+## A river is loosed: water leaps where it breaks out.
+func _splash(at: Vector2, radius: float) -> void:
+	_scatter(at, radius, 70, Color(0.5, 0.8, 1.0, 0.85), 0.3, 13.0, 18.0, 1.8)
+	_scatter(at, radius, 24, Color(0.85, 0.93, 1.0, 0.45), 1.1, 4.0, 5.0, 1.8)
+	for i in 3:
+		_shock(at, radius * (1.0 + 0.5 * i), Color(0.3, 0.7, 0.95, 0.85), 0.6 + 0.3 * i)
+	_jolt(at, 0.7, 50.0)
+	_finish(at, Color(0.25, 0.65, 0.95))

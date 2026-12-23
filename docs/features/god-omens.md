@@ -13,6 +13,10 @@ does it happen. Devotion and cooldown are paid at the cast.
 | Curses (Lame foot, Bad harvest, Market fever, Stillness, Plague) | 2.5 s | around what they hit |
 | Rouse, Wake the Minotaur, Seal the shrines | 2.5 s | none: the sky and a line of text |
 
+When a curse lands it has its own shape, on what it takes hold of: iron rings and roots on the hero, brown leaves over
+Theban roofs, raining coin at the shop, crystal over tooth fields, a red column on every roused beast, smoke from every
+Labyrinth gate, green reek and flies on soldiers, stone rings falling over shrines, claw rakes and leaping water.
+
 While a curse runs, rings on the ground show what it holds (the hero, the shop, the tooth fields, Theban buildings).
 
 - Sim: `Sim::Omen`, `make_omen`, `strike` (game/src/gods.cpp). Replicated as objective kind 13 (schema.h).
