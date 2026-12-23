@@ -263,3 +263,24 @@ TEST(trade_killing_a_theban_unit_pays_drachma) {
     CHECK(r.sim.hurt_unit(u, 10000, r.sp));
     CHECK_EQ(r.sim.player(r.sp)->drachma, double(r.sim.config().trade.kill_drachma));
 }
+
+// The cities moved to opposite corners of the map and no post was left within a Trader's range of Thebes: late in a
+// match its Traders stood idle at home with a full purse.
+TEST(trade_each_city_has_a_post_its_idle_trader_will_walk_to) {
+    std::string err;
+    auto loaded = GameMap::load_file("maps/proto0.json", &err);
+    if (!loaded) loaded = GameMap::load_file(std::string(GORGO_TEST_DATA) + "/../../../maps/proto0.json", &err);
+    CHECK(loaded.has_value());
+    if (!loaded) return;
+    auto map = std::make_shared<const GameMap>(std::move(*loaded));
+    Sim s(map, SimConfig{});
+    s.add_player(Faction::Sparta, "s", true);
+    s.add_player(Faction::Thebes, "t", true);
+    s.add_player(Faction::Athens, "a", true);
+    s.begin_match();
+    for (const char* city : {"thebes", "athens"}) {
+        float best = 1e9f;
+        for (const TradePost& tp : s.posts()) best = std::min(best, distance(tp.pos, map->start(city)));
+        CHECK(best <= s.config().trade.post_search_m - 10.0f);
+    }
+}
