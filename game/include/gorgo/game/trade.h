@@ -111,6 +111,11 @@ struct TradeConfig {
     int port_sell_drachma = 6;       // ... or at the dock (they leave the map)
     int post_stock_max = 16;         // how much a post will hold when goods are sold to it
     float spartan_market_reach = 8.0f;
+    // Road silver (docs/features/trade-routes.md): a city Trader shuttling between two trade posts, or a post and the Exchange,
+    // is paid on arriving from the other end: 1 silver for each whole stretch of this many metres between them.
+    float road_post_m = 150.0f;      // post to post: closer pairs than this pay nothing
+    float road_exchange_m = 60.0f;   // post to Exchange pays more: it is the road the Spartan crosses
+    int road_traders = 3;            // only this many of a city's Traders on such roads are paid, as with workers at a mine
     float caravan_speed_pct = 65;    // a caravan plods
     int post_raid_kleos = 1;         // the hero emptying a post of four or more goods
     float post_search_m = 170.0f;    // how far an idle empty Trader will walk to a post (each city has one that near)

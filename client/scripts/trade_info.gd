@@ -3,11 +3,12 @@ extends RefCounted
 ## [what goes where, who does it, what changes hands]. The numbers are those of the server's default (scarce) economy:
 ## change them here when they change in game/src/economy.cpp, trade.h, athens.h, tannery.h or merchants.h.
 
-const ROUTES_TITLE := "Trader routes: right click the first place, Shift + right click the second. A load is up to 8."
+const ROUTES_TITLE := "Trader routes: right click the first place, Shift + right click the second. A load is up to 8. Free road silver: 3 Traders a city."
 const ROUTES := [
 	["Trade post → Port", "Thebes, Athens", "Pay 1 silver a good at the post, the port pays 2. One click on a post sets this."],
-	["Trade post → Trade post", "Thebes, Athens", "Pay 1 silver, get 2 only if the second post is as far from the first as the port is. A shorter hop gets 1: no gain."],
-	["Exchange → Port or post", "Thebes, Athens", "Only goods the Spartan has sold there. Pay 1 silver a good (Merchants may ask 2), sell for 2 at most."],
+	["Trade post ↔ Trade post", "Thebes, Athens", "Free silver on each arrival: 1 per 150 m between them (neighbours pay none). Goods still go: buy 1, sell 1 or 2."],
+	["Trade post ↔ Exchange", "Thebes, Athens", "Free silver on each arrival, more: 1 per 60 m. Exchange goods ride along to the post. The Spartan crosses this road."],
+	["Exchange → Port", "Thebes, Athens", "Only goods the Spartan has sold there. Pay 1 silver a good (Merchants may ask 2), the port pays 2."],
 	["Athenian Farm → Port", "Thebes", "Pay Athens 1 silver a Grain (1 Kleos to Athens), the port pays you 2."],
 	["Athenian Farm → your tooth field", "Thebes", "Pay 1 silver a Grain. Eaten: your units heal 2 health a second, 12 s for each Grain."],
 	["Your Farm → Port", "Athens", "Free Grain, the port pays 2.5 each, and 1 Kleos each."],
