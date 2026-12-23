@@ -153,7 +153,7 @@ func setup(p_map_name: String = "") -> void:
 		if seat_faction == Net.FACTION_GODS:
 			intro_banner = IntroBanner.make("You are the Gods. Win by stalling: if the clock runs out, you win.", [
 				"Click a power or press its key. Aimed powers then need a click on the map.",
-				"Powers cost Devotion, which Theban followers and the Spartan's deeds give you (V shows how much).",
+				"Powers cost Devotion, which the cities' followers and the Spartan's deeds give you (V shows how much).",
 				"Offer a deal to tempt a player into a vow: you gain if they keep it, and they suffer if they do not.",
 			])
 		elif seat_faction == Net.FACTION_MERCHANTS:

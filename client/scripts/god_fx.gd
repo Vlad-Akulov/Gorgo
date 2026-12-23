@@ -6,6 +6,7 @@ extends Node3D
 const OMEN_KIND := 13
 const CLOUD_Y := 24.0
 const SEGMENTS := 48
+const WORKING := [2, 5, 6, 7, 8]  # buildings Stillness holds: tooth field, barracks, pit, farm, workshop
 const SHIP_KIND := 21  # a merchant ship out on the water
 const LODE_KIND := 19  # ore laid bare by a cleaved pass
 
@@ -385,12 +386,16 @@ func _update_marks(w: Dictionary, t: float) -> void:
 		_mark("market", Vector2(float(w["shop"]["x"]), float(w["shop"]["y"])), 7.0 * beat, POWERS[3][1], seen)
 	var still := float(curses.get("stillness", 0.0)) > 0.0
 	var blight := float(curses.get("harvest", 0.0)) > 0.0
+	if still:  # ships lie becalmed
+		for row in w.get("objectives", []):
+			if int(row[1]) == SHIP_KIND:
+				_mark("becalmed%d" % int(row[0]), Vector2(float(row[2]), float(row[3])), 4.0, POWERS[6][1], seen)
 	if still or blight:
 		for b in w.get("buildings", []):
 			if int(b[5]) != Net.FACTION_THEBES and int(b[5]) != Net.FACTION_ATHENS:
 				continue
 			var at := Vector2(float(b[1]), float(b[2]))
-			if still and int(b[4]) == 2:  # tooth fields and agoras
+			if still and int(b[4]) in WORKING:
 				_mark("still%d" % int(b[0]), at, 4.0, POWERS[6][1], seen)
 			if blight:
 				_mark("harvest%d" % int(b[0]), at, 3.2 * beat, POWERS[2][1], seen)
@@ -616,8 +621,8 @@ func _targets(list: String, fallback: Vector2, most := 24, keep := Callable()) -
 	return out if not out.is_empty() else [fallback]
 
 
-func _theban_buildings(at: Vector2, kind := -1) -> Array:
-	return _targets("buildings", at, 24, func(b: Array) -> bool: return int(b[5]) == Net.FACTION_THEBES and (kind < 0 or int(b[4]) == kind))
+func _city_buildings(at: Vector2, kind := -1) -> Array:
+	return _targets("buildings", at, 24, func(b: Array) -> bool: return int(b[5]) in [Net.FACTION_THEBES, Net.FACTION_ATHENS] and (kind < 0 or int(b[4]) == kind))
 
 
 func _ground_at(p: Vector2, lift := 0.0) -> Vector3:
@@ -667,7 +672,7 @@ func _shackle(at: Vector2) -> void:
 
 ## Bad harvest: the leaves go brown and fall over every roof.
 func _wither(at: Vector2) -> void:
-	for p: Vector2 in _theban_buildings(at):
+	for p: Vector2 in _city_buildings(at):
 		for i in 22:
 			var leaf := _box(_ground_at(_around(p, 4.0), randf_range(5.0, 11.0)), Vector3(0.45, 0.05, 0.28), Color(0.55, 0.36, 0.1).darkened(randf() * 0.4))
 			leaf.rotation = Vector3(randf(), randf() * TAU, randf())
@@ -712,7 +717,7 @@ func _claws(at: Vector2, radius: float) -> void:
 
 ## Stillness: pale crystal closes over the tooth fields.
 func _still(at: Vector2) -> void:
-	for p: Vector2 in _theban_buildings(at, 2):
+	for p: Vector2 in _targets("buildings", at, 16, func(b: Array) -> bool: return int(b[4]) in WORKING):
 		var spike := CylinderMesh.new()
 		spike.top_radius = 0.0
 		spike.bottom_radius = 0.7

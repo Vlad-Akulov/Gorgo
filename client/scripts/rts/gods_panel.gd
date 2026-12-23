@@ -173,9 +173,9 @@ func _process(dt: float) -> void:
 	hint_label.visible = _age < 20.0  # the one-line goal fades
 	var me: Dictionary = view.me()
 	var followers := followers_now()
-	sources_label.text = "DEVOTION comes from:\n- Thebes' followers: +%.2f/s each (%d alive now: +%.2f/s)\n- Every unit raised +2, every unit lost -4\n- Half of what the Spartan earns at shrines, beasts, the relic, the riddle, the Minotaur\n- The Spartan dying: +15\n- A quarter of every shop sale" % [FOLLOWER_RATE, followers, followers * FOLLOWER_RATE]
+	sources_label.text = "DEVOTION comes from:\n- Followers in Thebes and Athens: +%.2f/s each (%d alive now: +%.2f/s)\n- Every unit raised +2, every unit lost -4\n- Half of what the Spartan earns at shrines, beasts, the relic, the riddle, the Minotaur\n- The Spartan dying: +15\n- A quarter of every shop sale" % [FOLLOWER_RATE, followers, followers * FOLLOWER_RATE]
 	if followers == 0:
-		sources_label.text += "\nNo followers yet: Thebes has no units, so only the Spartan's deeds pay (needs a Spartan and a Theban player or bot)."
+		sources_label.text += "\nNo followers yet: the cities have no units, so only the Spartan's deeds pay (needs a Spartan and a Theban player or bot)."
 	var dev := int(me.get("devotion", 0))
 	var parts_d := []
 	for o in Net.world.get("objectives", []):
@@ -363,12 +363,12 @@ func key(code: int) -> bool:
 		return true
 	return false
 
-## Living Theban units: the Gods' followers.
+## Living units of the two cities: the Gods' followers.
 func followers_now() -> int:
 	var n := 0
 	var w = view._world
 	if w is Dictionary:
 		for u in w.get("units", []):
-			if int(u[3]) > 0:
+			if int(u[3]) > 0 and int(u[5]) != 8:  # (hp, and not a hired Guard)
 				n += 1
 	return n
