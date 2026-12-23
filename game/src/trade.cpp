@@ -393,6 +393,7 @@ void Sim::tick_trader(Unit& u) {
             const int pay = u.cargo * t.port_bronze;
             const int got = caravan ? pay : harbour_fee(pay);
             players_[u.owner].bronze += double(got);
+            if (u.grain) festival_sale(players_[u.owner], u.cargo);
             if (caravan) {  // what a caravan brings back beyond its cost price is the merchants' profit
                 const double profit = double(u.cargo) * std::max(0, t.port_bronze - t.post_buy_price);
                 merchant_.earned += profit;

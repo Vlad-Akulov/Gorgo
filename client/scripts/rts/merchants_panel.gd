@@ -9,6 +9,7 @@ const MAX_PCT := 200
 const SHIP_COST := 80
 const GUARD_COST := 70
 const CARAVAN_COST := 40
+const FESTIVAL_COST := 100
 
 var view
 var silver_label: Label
@@ -21,6 +22,7 @@ var withhold_buttons := {}  # bit -> Button
 var ship_button: Button
 var guard_button: Button
 var caravan_button: Button
+var festival_button: Button
 var _age_label: Label
 var _age := 0.0
 var _seen_silver := -1  # Silver at the last look, to say when money comes in
@@ -87,6 +89,9 @@ func _ready() -> void:
 	guard_button = Button.new()
 	guard_button.pressed.connect(_guard)
 	col.add_child(guard_button)
+	festival_button = Button.new()
+	festival_button.pressed.connect(_festival)
+	col.add_child(festival_button)
 	status_label = _label("", 14, Color(1, 0.85, 0.6))
 	col.add_child(status_label)
 	hint_label = _label("Every 20 Silver of profit is a Kleos.", UiKit.FONT_SMALL, UiKit.MUTED)
@@ -149,6 +154,10 @@ func _process(dt: float) -> void:
 	guard_button.text = "G  Hire a guard (%d Silver)  %d/3" % [GUARD_COST, guards]
 	guard_button.disabled = guards >= 3 or silver < GUARD_COST
 	guard_button.tooltip_text = _why("You have all three guards." if guards >= 3 else "", GUARD_COST, silver)
+	var festival := int(match_d.get("festival", 0))
+	festival_button.text = "V  Festival: about %d s left" % festival if festival > 0 else "V  Hold a festival (%d Silver)" % FESTIVAL_COST
+	festival_button.disabled = festival > 0 or silver < FESTIVAL_COST
+	festival_button.tooltip_text = _why("A festival is on." if festival > 0 else "", FESTIVAL_COST, silver) if festival_button.disabled else "For 90 s the cities' Grain sells for double at the port, and every 2 brought is a Kleos for you."
 	var parts := []
 	if ships > 0: parts.append("next ship home in %ds" % int(me.get("ship_s", 0)))
 	parts.append("trips %d" % int(me.get("trips", 0)))
@@ -180,6 +189,9 @@ func _caravan() -> void:
 func _guard() -> void:
 	_send(4, 0, 0)
 
+func _festival() -> void:
+	_send(6, 0, 0)
+
 func _send(act: int, a: float, b: float) -> void:
 	if view.net == null:
 		return
@@ -195,7 +207,7 @@ func key(code: int) -> bool:
 	if code == KEY_B:
 		_boycott.button_pressed = not _boycott.button_pressed
 		return true
-	var greyed: Button = {KEY_S: ship_button, KEY_C: caravan_button, KEY_G: guard_button}.get(code)
+	var greyed: Button = {KEY_S: ship_button, KEY_C: caravan_button, KEY_G: guard_button, KEY_V: festival_button}.get(code)
 	if greyed != null and greyed.disabled:
 		view.hud.toast(greyed.tooltip_text)
 		return true

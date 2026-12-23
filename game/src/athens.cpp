@@ -331,6 +331,7 @@ void Sim::tick_athenian_trader(Unit& u) {
         const int pay = u.cargo * t.port_bronze * (100 + a.port_bonus_pct) / 100;
         const int got = harbour_fee(pay);
         owner.bronze += double(got);
+        festival_sale(owner, u.cargo);
         port_.sold += u.cargo;
         athens_sale(u.cargo, 0);
         u.cargo = 0;

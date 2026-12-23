@@ -201,6 +201,11 @@ func _on_cue(ev: Dictionary) -> void:
 				_say("Grain is in: your people heal for %d s" % value, gold)
 			elif f == Net.FACTION_ATHENS:
 				_sale("rations", "Thebes are eating your Grain", 0)
+		"festival":
+			if f == Net.FACTION_MERCHANTS:
+				_say("Your festival is on: every 2 Grain the cities bring to the port is a Kleos" if a == 1 else "The festival is over: %d Grain was brought" % value, gold)
+			elif f == Net.FACTION_THEBES or f == Net.FACTION_ATHENS:
+				_say("Corinth holds a festival: Grain sells for double at the port for %d s, and feeds Corinth's Kleos" % value if a == 1 else "The festival is over", gold)
 		"pact":
 			if f == Net.FACTION_THEBES or f == Net.FACTION_ATHENS:
 				var us := 2 if f == Net.FACTION_THEBES else 8

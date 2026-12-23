@@ -348,6 +348,7 @@ void Bot::think_merchants(Sim& sim, uint8_t player) {
     }
     if (sim.shop().till >= 150 && sim.merchant().guards < 2 && act(MerchantAction::Guard)) return;
     act(MerchantAction::Ship);
+    if (sim.player(player)->bronze >= sim.config().merchants.festival_cost + 100) act(MerchantAction::Festival);  // Silver to spare
     if (sim.player(player)->bronze >= 100) act(MerchantAction::Caravan);  // a caravan or two keep the posts and the port busy
 }
 
@@ -461,7 +462,9 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
         }
     }
     // An army in the field wants feeding; otherwise the Grain is worth more sold.
-    if (const bool eat = sim.population(player) >= 12; eat != sim.player(player)->wants_rations) {
+    // Unless there is a festival on and Corinth is no threat: then it sells for double.
+    const bool festival = sim.merchant().festival_left > 0 && sim.kleos(Faction::Merchants) <= sim.kleos(Faction::Thebes);
+    if (const bool eat = sim.population(player) >= 12 && !festival; eat != sim.player(player)->wants_rations) {
         Command c;
         c.type = Command::Type::Trade;
         c.building = eat ? kRationsAct + 1 : kRationsAct;
