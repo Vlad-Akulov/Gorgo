@@ -20,6 +20,7 @@ const BTN_BASH := 4
 const BTN_PLANT := 8
 const BTN_CRY := 32   # Q: war cry, roots nearby Theban units
 const BTN_VOLLEY := 64  # R: three javelins in a fan
+const FLAG_WINDUP := 0x80  # schema.h kFlagWindup
 const STONE_CODE := 48  # weapons.h kStoneCode, kBoltCode
 const BOLT_CODE := 56
 const BTN_NEXT := 128  # Tab: next weapon you own
@@ -650,6 +651,10 @@ func _on_world() -> void:
 		e["max_hp"] = [40, 200, 400, 40, 30, 80, 60, 600, 320][clampi(kind - 1, 0, 8)]  # kinds 1..9, as in rts_view
 		e["order"] = int(u[7])
 		e["hp_now"] = int(u[3])
+		var winding := (int(u[6]) & FLAG_WINDUP) != 0
+		if bool(e.get("winding", false)) and not winding and e.get("anim") != null:
+			(e["anim"] as UnitAnim).trigger_attack()  # it has just sprung
+		e["winding"] = winding
 		_set_target(e, Vector3(float(u[1]), _gy(float(u[1]), float(u[2])), float(u[2])), float(u[4]), int(u[3]))
 		seen[id] = true
 	for b in w.get("buildings", []):
@@ -869,6 +874,11 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 					e["yaw"] = atan2(-d.x, -d.z)
 				_set_target(e, pos, 0.0, int(o[4]), false)
 				(e["node"] as Node3D).visible = int(o[5]) == 0
+				var winding := (int(o[6]) & 8) != 0  # gathering to rush: rears back like a charging unit
+				if bool(e.get("winding", false)) and not winding and e.get("anim") != null:
+					(e["anim"] as UnitAnim).trigger_attack()
+				e["winding"] = winding
+				(e["node"] as Node3D).rotation.z = 0.3 if (int(o[6]) & 16) != 0 else 0.0  # winded: listing, spent
 			5:  # a Daimon (shoot it: it heals the Theban side)
 				e = _ensure(id, "daimon", func() -> Node3D: return _daimon_node())
 				e["max_hp"] = 100
@@ -1293,6 +1303,13 @@ func _process(dt: float) -> void:
 				e["yaw"] = atan2(-step.x, -step.z)
 			UnitMotion.stride(node.get_child(0) as Node3D, Vector2(step.x, step.z).length())
 		node.rotation.y = lerp_angle(node.rotation.y, e["yaw"], k)
+		if e.has("winding"):  # gathering itself: it rears back and sinks, then springs upright
+			var rear := 1.0 if e["winding"] else 0.0
+			e["rear"] = move_toward(float(e.get("rear", 0.0)), rear, dt * (5.0 if e["winding"] else 12.0))
+			node.rotation.x = 0.35 * float(e["rear"])
+			if not e.has("tall"):
+				e["tall"] = node.scale.y
+			node.scale.y = float(e["tall"]) * (1.0 - 0.22 * float(e["rear"]))
 		if e.get("tag", "") == "daimon":
 			# one dancing where the Spartan stands would fill his whole view with its robes: not drawn that close
 			node.visible = Vector2(node.position.x - _camera.position.x, node.position.z - _camera.position.z).length() > 3.0

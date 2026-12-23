@@ -1008,7 +1008,12 @@ void Sim::tick_unit(Unit& u, float dt) {
     u.stun = std::max(0.0f, u.stun - dt);
     u.repath_in -= dt;
     u.moving = false;
-    if (u.stun > 0) return;  // a war cry rooted it
+    u.rush_cd = std::max(0.0f, u.rush_cd - dt);
+    if (u.stun > 0) {  // a war cry rooted it
+        u.windup = u.rush_left = 0;
+        return;
+    }
+    if (tick_rush(u, dt)) return;
     if (u.escort) follow_escort(u);
     const bool beat = drum_near(u);  // inside a friendly drummer's aura
     const float beat_speed = beat ? 1.0f + 0.01f * float(config_.abilities.drum_speed_pct) : 1.0f;
@@ -1097,6 +1102,10 @@ void Sim::tick_unit(Unit& u, float dt) {
             const float edge = distance(u.pos, tpos) - tradius - s.radius;
             // A ranged unit (slinger) needs a clear line; the others reach only a few steps.
             const bool clear = s.reach < 4.0f || map_->ray_distance(u.pos, normalized(tpos - u.pos), distance(u.pos, tpos)) >= distance(u.pos, tpos) - 0.1f;
+            if (hero) {
+                maybe_rush(u, *hero);
+                if (u.windup > 0) return;
+            }
             if (edge <= s.reach + 0.35f && clear) {  // a little slack so a crowd's shoving does not flip it between hit and step
                 u.heading = std::atan2(tpos.y - u.pos.y, tpos.x - u.pos.x);
                 if (u.cooldown <= 0) {

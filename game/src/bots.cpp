@@ -1025,6 +1025,22 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
             return;
         }
     }
+    // Something gathering itself to rush, or already coming: step out of its line, throwing as he goes.
+    {
+        Vec2 from{};
+        bool coming = false;
+        for (const auto& [id, u] : sim.units())
+            if (u.owner != player && u.hp > 0 && (u.windup > 0 || u.rush_left > 0) && distance(u.pos, h.pos) < 18.0f) from = u.pos, coming = true;
+        for (const auto& [id, b] : sim.beasts())
+            if (b.hp > 0 && (b.windup > 0 || b.rush_left > 0) && distance(b.pos, h.pos) < 16.0f) from = b.pos, coming = true;
+        if (coming) {
+            in.yaw = yaw_for(from - h.pos);
+            in.move_x = int8_t(127 * (strafe_ < 0 ? -1 : 1));
+            in.buttons = kBtnFire;
+            sim.set_hero_input(player, in);
+            return;
+        }
+    }
     // A Spartan on his way for goods (or to sell them) does not stop for every fight: only for what is on top of him.
     const bool scarce = sim.config().economy.scarce;
     if (target && best > 12.0f && scarce) {
