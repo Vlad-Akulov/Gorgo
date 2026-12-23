@@ -185,6 +185,14 @@ func _send(act: int, a: float, b: float) -> void:
 		return
 	view.net.send_command({"t": "cmd", "type": "trade", "act": act, "a": a, "b": b})
 
+## The view asks its side panel these two, whichever seat's panel it is (see gods_panel.gd).
+func refusal() -> String:
+	return ""  # nothing to add to the view's own words
+
+func forget_match() -> void:  # a rematch: the new purse is not money that "came in"
+	_seen_silver = -1
+	_boycott.button_pressed = false
+
 func consume_click(_screen: Vector2) -> bool:
 	return false
 
