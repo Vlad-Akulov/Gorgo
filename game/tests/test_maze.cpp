@@ -262,6 +262,27 @@ TEST(maze_the_gods_can_wake_a_dead_minotaur_at_once_and_stronger) {
     CHECK(sim.boss().hp > sim.config().objectives.minotaur_hp);
 }
 
+TEST(maze_a_misleading_whisper_has_the_minotaurs_ear_for_a_while) {
+    MazeRig r;
+    Sim& sim = r.sim();
+    r.run(5);
+    sim.teleport_hero(r.hero(), r.server->maze_for_tests()->entrance_positions()[0]);
+    r.run(2);
+    uint8_t gods = 255;
+    for (uint8_t i = 0; i < 4; ++i)
+        if (sim.player(i) && sim.player(i)->faction == Faction::Gods) gods = i;
+    CHECK(gods != 255);
+    const_cast<Player*>(sim.player(gods))->devotion = 300;
+    Command c;
+    c.type = Command::Type::Power;
+    c.building = uint32_t(Power::Mislead);
+    CHECK(!sim.maze_lured());
+    CHECK(sim.command(gods, c) == CommandResult::Ok);
+    CHECK(sim.maze_lured());
+    r.run(int(sim.config().gods.lure_s * 60) + 5);
+    CHECK(!sim.maze_lured());
+}
+
 TEST(maze_vaults_pay_once_and_a_catch_no_longer_kills_outright) {
     MazeRig r;
     Sim& sim = r.sim();
@@ -460,4 +481,15 @@ TEST(maze_the_minotaurs_hall_shuts_on_you_both_and_opens_when_it_falls) {
     CHECK_EQ(host.deeds(1), 1);
     // A dead Minotaur leaves the rest of the Labyrinth working.
     CHECK(host.step({{1, host.hoards()[0].pos, false}}).hoards.size() == 1);
+}
+
+TEST(maze_a_catch_bursts_the_shut_doors) {
+    MazeHost host(3, 0);
+    const Vec2 hall = host.heart_pos();
+    CHECK(host.step({{1, hall + Vec2{5.0f, 0}, false}}).sealed);
+    bool caught = false;
+    for (int i = 0; i < MazeHost::kChamberTicks - 1 && !caught; ++i) caught = !host.step({{1, hall, false}}).caught.empty();
+    CHECK(caught);
+    host.step({{1, hall, false}});
+    CHECK_EQ(host.sealed_room(), -1);
 }

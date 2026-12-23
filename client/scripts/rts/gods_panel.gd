@@ -9,7 +9,7 @@ const POWERS := [
 	{"id": 3, "name": "Market fever", "cost": 40, "aim": false, "what": "Shop prices up"},
 	{"id": 4, "name": "Earthquake", "cost": 80, "aim": true, "what": "Hurts and stuns at a point"},
 	{"id": 5, "name": "Summon beast", "cost": 70, "aim": true, "what": "A hostile beast at a point"},
-	{"id": 6, "name": "Stillness", "cost": 60, "aim": false, "what": "Tooth fields stop sowing"},
+	{"id": 6, "name": "Stillness", "cost": 60, "aim": false, "what": "Tooth fields stop sowing for a while"},
 	{"id": 7, "name": "Rouse the beasts", "cost": 50, "aim": false, "what": "Dead beasts return; every beast hunts from farther"},
 	{"id": 8, "name": "Wake the Minotaur", "cost": 90, "aim": false, "what": "It returns now, stronger (needs the Labyrinth)"},
 	{"id": 9, "name": "Plague", "cost": 70, "aim": false, "what": "Every Theban unit loses a quarter of its health"},
@@ -22,7 +22,7 @@ const POWERS := [
 	{"id": 21, "name": "Cleave a pass", "cost": 80, "aim": true, "what": "Aim at a mountain: a way opens through it"},
 	{"id": 22, "name": "Turn the Labyrinth", "cost": 70, "aim": false, "what": "Shuts the runner in the room they are in for 10 s, or moves the hallways around them"},
 	{"id": 17, "name": "Whisper: guide", "cost": 25, "aim": false, "what": "A chime in the Labyrinth that points the runner at the nearest goal"},
-	{"id": 18, "name": "Whisper: mislead", "cost": 25, "aim": false, "what": "The very same chime, pointing at the Minotaur"},
+	{"id": 18, "name": "Whisper: mislead", "cost": 25, "aim": false, "what": "The very same chime, pointing at the Minotaur, who hears it too"},
 	{"id": 12, "name": "Send a Daimon", "cost": 40, "aim": true, "what": "A divine unit that heals the wounded around it (either side), restores its aura at shrines; the Spartan can kill it"},
 ]
 

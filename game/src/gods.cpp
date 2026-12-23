@@ -23,7 +23,7 @@ const PowerInfo kPowers[] = {
     {Power::GiantCrush, 200, 240.0f, true, "Giant: crush", "a giant descends and tramples Theban units and buildings"},
     {Power::GiantHunt, 220, 240.0f, false, "Giant: hunt", "a giant descends and tracks down the Spartan"},
     {Power::Guide, 25, 10.0f, false, "Whisper: guide", "a cue in the Labyrinth that points at the nearest goal"},
-    {Power::Mislead, 25, 10.0f, false, "Whisper: mislead", "the same cue, pointing at the Minotaur"},
+    {Power::Mislead, 25, 10.0f, false, "Whisper: mislead", "the same cue, pointing at the Minotaur, who hears it too"},
     {Power::RaiseCrag, 60, 20.0f, true, "Raise a crag", "a mountain bursts from the ground"},
     {Power::River, 100, 45.0f, true, "Loose a river", "water runs from the nearest shore to the point"},
     {Power::Pass, 80, 45.0f, true, "Cleave a pass", "a way opens through the mountain at the point"},
@@ -69,6 +69,7 @@ void Sim::tick_gods(float dt) {
     harvest_left_ = std::max(0.0f, harvest_left_ - dt);
     market_left_ = std::max(0.0f, market_left_ - dt);
     stillness_left_ = std::max(0.0f, stillness_left_ - dt);
+    lure_left_ = std::max(0.0f, lure_left_ - dt);
     rouse_left_ = std::max(0.0f, rouse_left_ - dt);
     tick_omens(dt);
     tick_lodes(dt);
@@ -210,6 +211,7 @@ CommandResult Sim::god_command(uint8_t player_index, const Command& c) {
     if (info->id == Power::Guide || info->id == Power::Mislead) {
         const CommandResult r = cast_whisper(info->id == Power::Guide);
         if (r != CommandResult::Ok) return r;  // nothing spent when nobody is inside the Labyrinth
+        if (info->id == Power::Mislead) lure_left_ = g.lure_s;
         effect = 1;
     }
     switch (info->id) {

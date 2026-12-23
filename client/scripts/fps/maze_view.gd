@@ -552,42 +552,111 @@ static func make_altar() -> Node3D:
 	return root
 
 
-## A treasure room's hoard: coins and ingots in the middle of the floor, gone once a hero walks up to it.
+## A treasure room's hoard: a chest thrown open on a heap of gold, gone once a hero walks up to it.
 static func make_hoard() -> Node3D:
 	var root := Node3D.new()
-	var gold := StandardMaterial3D.new()
-	gold.albedo_color = Color(1.0, 0.78, 0.2)
-	gold.metallic = 0.8
-	gold.roughness = 0.35
-	gold.emission_enabled = true
-	gold.emission = Color(0.45, 0.3, 0.04)
-	for k in 16:
-		var piece := MeshInstance3D.new()
-		var coin := CylinderMesh.new()
-		coin.top_radius = 0.22
-		coin.bottom_radius = 0.22
-		coin.height = 0.08
-		piece.mesh = coin
-		piece.material_override = gold
-		var out := 0.0 if k == 0 else 0.35 + 0.06 * k
-		piece.position = Vector3(cos(k * 2.4) * out, FLOOR_TOP + 0.05 + maxf(0.0, 0.35 - 0.05 * k), sin(k * 2.4) * out)
-		piece.rotation = Vector3(0.15 * (k % 3), k * 0.9, 0.12 * (k % 2))
-		root.add_child(piece)
-	var chest := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(1.0, 0.55, 0.65)
-	chest.mesh = bm
-	var wood := StandardMaterial3D.new()
-	wood.albedo_color = Color(0.4, 0.22, 0.1)
-	chest.material_override = wood
-	chest.position = Vector3(0, FLOOR_TOP + 0.28, -0.3)
-	root.add_child(chest)
+	var gold := _metal(Color(1.0, 0.76, 0.22), Color(0.4, 0.26, 0.03))
+	var bronze := _metal(Color(0.72, 0.46, 0.22), Color(0.1, 0.05, 0.01))
+	var clay := _metal(Color(0.66, 0.3, 0.14), Color(0.07, 0.02, 0.0))
+	clay.metallic = 0.0
+	var wood := _metal(Color(0.36, 0.19, 0.09), Color.BLACK)
+	wood.metallic = 0.0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 91
+	var mound := SphereMesh.new()
+	mound.radius = 1.0
+	mound.height = 1.0
+	mound.is_hemisphere = false
+	_piece(root, mound, gold, Vector3(0, FLOOR_TOP - 0.12, 0.1), Vector3.ZERO, Vector3(1.25, 0.8, 1.05))
+	var coin := CylinderMesh.new()
+	coin.top_radius = 0.13
+	coin.bottom_radius = 0.13
+	coin.height = 0.035
+	coin.radial_segments = 10
+	for k in 140:
+		var a := rng.randf() * TAU
+		var far := sqrt(rng.randf()) * 1.9
+		var up := maxf(0.0, 0.34 * (1.0 - far / 1.2))  # they ride up the mound
+		_piece(root, coin, gold, Vector3(cos(a) * far, FLOOR_TOP + 0.03 + up + rng.randf() * 0.03, sin(a) * far + 0.1),
+			Vector3(rng.randf_range(-0.5, 0.5), a, rng.randf_range(-0.5, 0.5)))
+	var box := BoxMesh.new()
+	box.size = Vector3(1.3, 0.6, 0.75)
+	_piece(root, box, wood, Vector3(0, FLOOR_TOP + 0.42, -0.35))
+	var band := BoxMesh.new()
+	band.size = Vector3(0.1, 0.63, 0.78)
+	for x in [-0.48, 0.0, 0.48]:
+		_piece(root, band, bronze, Vector3(x, FLOOR_TOP + 0.42, -0.35))
+	var lid := CylinderMesh.new()
+	lid.top_radius = 0.38
+	lid.bottom_radius = 0.38
+	lid.height = 1.3
+	_piece(root, lid, wood, Vector3(0, FLOOR_TOP + 1.0, -0.82), Vector3(0, 0, PI * 0.5), Vector3(1.0, 1.0, 0.45))
+	var heap := SphereMesh.new()
+	heap.radius = 0.5
+	heap.height = 0.5
+	_piece(root, heap, gold, Vector3(0, FLOOR_TOP + 0.72, -0.35), Vector3.ZERO, Vector3(1.15, 0.8, 0.65))
+	var bar := BoxMesh.new()
+	bar.size = Vector3(0.46, 0.13, 0.2)
+	for k in 6:  # ingots, stacked three, two and one
+		var row := 0 if k < 3 else (1 if k < 5 else 2)
+		var along := [0.0, 0.23, 0.46, 0.115, 0.345, 0.23][k] as float
+		_piece(root, bar, gold, Vector3(1.15, FLOOR_TOP + 0.07 + row * 0.14, 0.35 + along), Vector3(0, 0.1 * (k % 3), 0))
+	var shield := CylinderMesh.new()
+	shield.top_radius = 0.55
+	shield.bottom_radius = 0.55
+	shield.height = 0.07
+	_piece(root, shield, bronze, Vector3(-1.05, FLOOR_TOP + 0.45, -0.1), Vector3(PI * 0.5 - 0.4, 0.5, 0))
+	var boss := SphereMesh.new()
+	boss.radius = 0.16
+	boss.height = 0.22
+	_piece(root, boss, gold, Vector3(-1.02, FLOOR_TOP + 0.48, -0.03))
+	for at in [Vector3(-1.2, 0, 0.75), Vector3(0.95, 0, -0.75)]:  # amphorae
+		var belly := SphereMesh.new()
+		belly.radius = 0.28
+		belly.height = 0.7
+		_piece(root, belly, clay, at + Vector3(0, FLOOR_TOP + 0.34, 0))
+		var neck := CylinderMesh.new()
+		neck.top_radius = 0.13
+		neck.bottom_radius = 0.08
+		neck.height = 0.32
+		_piece(root, neck, clay, at + Vector3(0, FLOOR_TOP + 0.8, 0))
+	var gem := SphereMesh.new()
+	gem.radius = 0.09
+	gem.height = 0.16
+	gem.radial_segments = 5
+	gem.rings = 2
+	var reds := _glow(Color(0.85, 0.12, 0.15))
+	var blues := _glow(Color(0.2, 0.55, 0.9))
+	for k in 9:
+		var a := k * 2.4
+		_piece(root, gem, reds if k % 2 == 0 else blues, Vector3(cos(a) * 0.75, FLOOR_TOP + 0.2 + 0.12 * (k % 2), sin(a) * 0.6 + 0.25))
 	var light := OmniLight3D.new()
 	light.position.y = 1.8
 	light.omni_range = 7.0
 	light.light_color = Color(1.0, 0.8, 0.35)
 	root.add_child(light)
 	return root
+
+
+static func _metal(albedo: Color, emission: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = albedo
+	m.metallic = 0.7
+	m.roughness = 0.38
+	m.emission_enabled = emission != Color.BLACK
+	m.emission = emission
+	return m
+
+
+static func _piece(root: Node3D, mesh: Mesh, mat: Material, at: Vector3, turn := Vector3.ZERO, size := Vector3.ONE) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.position = at
+	mi.rotation = turn
+	mi.scale = size
+	mi.visibility_range_end = 60.0
+	root.add_child(mi)
 
 
 static func _glow(c: Color) -> StandardMaterial3D:

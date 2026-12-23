@@ -37,7 +37,8 @@ starlit room's light gives Ariadne's map.
 ## The Minotaur's hall
 
 Walk into the central chamber while the Minotaur stands in it and its doors shut on you both, until one of you falls or
-20 s pass. Killing it there counts as a deed at the way out. Its pillars are your cover.
+20 s pass. Killing it there counts as a deed at the way out. Its pillars are your cover. If it gores you while any doors are
+shut, the blow bursts them: you are never caught twice behind closed walls.
 
 ## The Gods can turn it
 
@@ -61,3 +62,6 @@ The exit is objective row `kObjExit`. `fair_labyrinth` still supplies which corn
 ## Not done
 
 The room rewards and exit prize are untested in real play.
+
+A misleading whisper is no longer only a trick: for 8 s the Minotaur hears the runner as if they were fighting, from twice as
+far, and comes looking.
