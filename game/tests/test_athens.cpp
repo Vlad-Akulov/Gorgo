@@ -475,3 +475,23 @@ TEST(corinth_sets_the_harbour_fee_the_cities_pay_at_the_port) {
     const int pay = 10 * r.sim.config().trade.port_bronze;
     CHECK(r.sim.player(mc)->bronze >= double(pay * r.sim.config().athens.harbour_fee_pct * 2 / 100));
 }
+
+TEST(athens_imported_timber_is_stacked_at_a_workshop) {
+    SimConfig c;
+    c.economy.scarce = true;
+    Sim sim(arena(), c);
+    const uint8_t at = sim.add_player(Faction::Athens, "a", false), mc = sim.add_player(Faction::Merchants, "m", false);
+    sim.begin_match();
+    const_cast<Player*>(sim.player(mc))->bronze = 200;
+    Command cmd;
+    cmd.type = Command::Type::Trade;
+    cmd.building = uint32_t(MerchantAction::Import);
+    cmd.target = {2, 0};
+    CHECK(sim.command(mc, cmd) == CommandResult::Ok);
+    for (int i = 0; i < int((c.merchants.ship_s + 1) * sim.config().tick_hz); ++i) sim.tick();
+    int stacked = 0;
+    for (const auto& [id, b] : sim.buildings())
+        if (b.kind == BuildingKind::Workshop && b.owner == at) stacked += b.timber;
+    CHECK(stacked == c.merchants.import_timber);
+    CHECK(sim.player(at)->wood == 0);
+}

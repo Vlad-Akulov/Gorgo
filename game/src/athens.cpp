@@ -287,6 +287,17 @@ void Sim::tick_athens(float dt) {
     }
 }
 
+// Stacks timber at an Athenian player's Workshops (where an Arm's batch takes it from). Returns how much found room.
+int Sim::stack_timber(uint8_t owner, int n) {
+    int placed = 0;
+    for (auto& [id, b] : buildings_) {
+        if (b.kind != BuildingKind::Workshop || b.owner != owner || b.hp <= 0 || b.build_left > 0) continue;
+        const int k = std::min(n - placed, kTimberStack - b.timber);
+        if (k > 0) b.timber += k, placed += k;
+    }
+    return placed;
+}
+
 // Theban timber, for an Athenian Trader with empty hands: a Workshop with Grain work and no wood is the reason to go.
 // One Trader fetches at a time, so the Grain keeps moving. Returns whether this Trader is busy with it.
 bool Sim::fetch_timber(Unit& u) {

@@ -9,6 +9,19 @@ imports the Godot project on a fresh clone, and prints the log of a server or br
 The Godot client says why you are not in the game: no bridge, no answer from the server, a different version of the
 server or bridge, a lost connection, a seat already taken or held, or a full server. The bridge prints the same to its log.
 
+## Playing together on one home network (Windows)
+
+1. Everyone gets the same version: `git pull` in the `Gorgo` folder.
+2. The host runs `.\tools\play.bat`. It prints the line the others need, such as `.\tools\play.bat -Join 192.168.1.20`.
+   (If it prints none, run `ipconfig` and use the "IPv4 Address" of your Wi-Fi or Ethernet adapter.)
+3. The first time, Windows asks whether `gorgo_server` may accept connections. Tick **Private networks** only. If the
+   question never came and nobody can join, open "Allow an app through Windows Firewall" and allow `gorgo_server`
+   there; your network must be set to Private.
+4. Each friend runs the printed line and picks a seat in the menu. A taken seat says so; pick another.
+
+The host's window has to stay open: closing the game stops the server. This is for a network you trust. The traffic is
+not encrypted, so do not forward the port on your router or otherwise open the server to the internet.
+
 ## Versions
 
 - Server and bridge: `kProtocolId` (game/include/gorgo/game/messages.h). Change it whenever a message or replicated state

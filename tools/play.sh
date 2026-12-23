@@ -81,6 +81,10 @@ if [ -n "$JOIN" ]; then
 else
     start server /tmp/gorgo_server.log "$BUILD/game/gorgo_server" --port "$PORT" ${SERVER_ARGS[@]+"${SERVER_ARGS[@]}"}
     SERVER="127.0.0.1:$PORT"
+    # The line a friend on the same home network types. Only home-network addresses are shown.
+    AT=$([ "$PORT" = 7000 ] || echo ":$PORT")
+    MINE=$( (hostname -I || ipconfig getifaddr en0) 2>/dev/null | tr ' ' '\n' | grep -E '^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)' || true)
+    for ip in $MINE; do echo "friends on the same home network can join with: tools/play.sh --join $ip$AT"; done
 fi
 start bridge /tmp/gorgo_bridge.log "$BUILD/game/gorgo_client_bridge" --server "$SERVER"
 "$GODOT" --path client ${GODOT_ARGS[@]+"${GODOT_ARGS[@]}"} -- ${ARGO:+--view=pocket} "$@"
