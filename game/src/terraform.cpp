@@ -48,7 +48,7 @@ std::vector<Sim::TileEdit> Sim::plan_terraform(Power power, Vec2 aim) const {
     } else if (power == Power::Pass) {
         if (!named(ax, ay, "mountain")) return {};
         // Cut whichever way through the ridge is shorter, from open ground to open ground.
-        for (const auto [ux, uy] : {std::pair{1, 0}, std::pair{0, 1}}) {
+        for (const auto& [ux, uy] : {std::pair{1, 0}, std::pair{0, 1}}) {
             int lo = 0, hi = 0;
             while (named(ax - (lo + 1) * ux, ay - (lo + 1) * uy, "mountain")) ++lo;
             while (named(ax + (hi + 1) * ux, ay + (hi + 1) * uy, "mountain")) ++hi;

@@ -60,8 +60,8 @@ void Sim::tick_merchants(float dt) {
         merchant_.ship_ids.erase(merchant_.ship_ids.begin() + long(i));
         ++merchant_.trips;
         for (Player& p : players_)
-            if (p.faction == Faction::Merchants) p.bronze += m.ship_pay * lean_mult();
-        const double profit = m.ship_pay * lean_mult() - m.ship_cost;
+            if (p.faction == Faction::Merchants) p.bronze += double(m.ship_pay) * double(lean_mult());
+        const double profit = double(m.ship_pay) * double(lean_mult()) - double(m.ship_cost);
         merchant_.earned += profit;
         merchant_.kleos_carry += profit;
     }
