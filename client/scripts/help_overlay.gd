@@ -8,141 +8,127 @@ signal closed
 
 const SPARTA := {
 	"title": "SPARTA: the Hero",
-	"goal": "You are one Spartan against the army of Thebes. Win by earning Kleos (glory) first: reach the Kleos goal shown at the top, or lead when the clock runs out. You earn Kleos by STRIPPING Theban silver mines (stand alone near one for 4 seconds: +3), by holding planted Standards (+1 every 5 seconds each), and by killing Thebans (Brutes are worth most) and their tooth fields. Thebes earns Kleos by killing you and by destroying your Standards, so do not wander into the crowd.",
+	"goal": "One hero against Thebes. Be first to the Kleos goal shown at the top. If the clock runs out, the Gods win if anyone plays them (a bot does by default), else whoever of Sparta and Thebes has more. Kleos: strip a Theban mine (+3), hold planted Standards (+1 each per 5 s), kill Thebans and their tooth fields.",
 	"controls": [
-		["W A S D", "Move"],
-		["Mouse", "Look (if it won't lock, move it off centre; arrows also turn)"],
-		["Space", "Jump"],
-		["Left click", "Use your weapon (a thrown one flies on an arc: aim a little high and lead moving targets)"],
+		["W A S D / Space", "Move / jump"],
+		["Mouse", "Look (if it won't lock, hold it off centre; arrows also turn)"],
+		["Left click", "Use your weapon; thrown ones arc, so aim a little high"],
+		["Right click / Shift", "Bash; hold to block, raise just in time to send shots back"],
 		["Tab", "Next weapon you own"],
-		["F1 F2 F3", "At the shop: buy this match's three weapons (they change every game)"],
-		["Right click / Shift", "Shield bash; hold it to keep the shield up (stops stones and bolts); raise it just as one arrives to send it back"],
-		["E", "Plant a Standard (max 2, 20 m apart)"],
+		["E", "Plant a Standard (two at most, 20 m apart)"],
 		["F", "Go in or out of the Labyrinth at a gate"],
-		["Q / R", "War cry (roots nearby Thebans, and breaks their Phalanx, Sappers or Hounds if it catches 3) / javelin volley"],
-		["1-9 / L / T", "At the shop: buy upgrades / loot the till (from season 4) / sell goods"],
-		["F4 / F5", "At the shop: sell beast pelts to Athens / to Thebes (their Tannery arms their spearmen with them)"],
-		["F6 / F7", "At the shop: sell adamantium from the Labyrinth to Athens / to Thebes (their heaviest troops need it)"],
-		["Death", "Dying spills half of the pelts and adamantium you carry"],
-		["` (left of 1)", "Relations: friend, neutral or enemy toward each faction. Your weapons pass friends by."],
-		["Who attacks you", "Enemies of yours do on sight. A neutral faction turns enemy when you hit it. A friendly city pays half again for goods."],
+		["Q / R", "War cry (roots Thebans near you) / javelin volley"],
+		["1-9", "At the Exchange: buy upgrades"],
+		["F1 F2 F3 / X", "At the Exchange: buy this match's weapons / three others"],
+		["T / L", "Sell goods / loot the till (from season 4)"],
+		["F4 / F5", "Sell pelts to Athens / Thebes"],
+		["F6 / F7", "Sell adamantium to Athens / Thebes"],
+		["1-4 while fallen", "Stand up: home, port, Exchange, map edge"],
+		["` (left of 1)", "Relations: friend, neutral or enemy toward each faction"],
+		["Enter / \\", "Take or pass an offered pact: a task for a lasting boon"],
 		["Esc", "This help (the game keeps running)"],
 	],
 	"tips": [
-		"Look for a Theban mine (guards gather around them) and stand beside it, alone, until it is stripped.",
-		"Plant a Standard, then go raiding: it earns Kleos while it stands.",
-		"Brutes are soft at the back: a hit on the glowing plate does triple damage.",
-		"Shieldwalls block javelins from the front (arrows not at all): one bash stuns them for 3 seconds with their back to you; you can also flank them or lob a throw over the shield.",
-		"Thrown weapons clear trees if you aim up; mountains stop everything.",
+		"Friendly factions are passed by your weapons. Enemies attack on sight; a neutral turns enemy when you hit it.",
+		"Labyrinth treasure is yours once carried out: a gate keeps it, the way out adds half. Death loses it.",
+		"Dying also spills half your pelts and adamantium.",
+		"Brutes are soft at the back. Bash a Shieldwall: it stands stunned with its back to you.",
 		"If a crowd forms, run: you outpace any single Theban.",
+		"World events come and go: the box at the top says what each one does for you.",
 	],
 }
 
 const ATHENS := {
 	"title": "ATHENS: the City League",
-	"goal": "You win by trade: every Grain sold at the port or to Thebes is a Kleos, every Arm sold to Thebes is 3, and the first to the goal wins. You make nothing from mines. Farms grow Grain while Workers you sent are at them, Traders carry it to your Workshop (which turns 2 Grain into an Arm) or to the port, and Hoplites need an Arm each. Thebes pay you for Arms and Grain; the Spartan hero raids all of it.",
+	"goal": "Win by trade: be first to the Kleos goal before the clock runs out. Every Grain sold at the port or to Thebes is 1 Kleos, every Arm sold to Thebes 3. Farms grow Grain, Workshops turn 2 Grain into an Arm, and each Hoplite needs one.",
 	"controls": [
-		["Left click / drag", "Select units, or drag a box"],
-		["Right click", "Move (or attack what is there)"],
-		["Right click a Trader", "Selected fighters escort it, yours or the other city's"],
-		["A, then click", "Attack-move"],
-		["S", "Stop"],
-		["Click a yard, port, Trader or guard", "Its trade choices in a small panel: the same as the keys below (the Spartan too, for Relations)"],
-		["Delete twice", "Remove the selected units (no refund)"],
-		["Double-click a unit", "Select all of that kind on screen"],
-		["Space", "Look where you are under attack"],
-		["Click a Worker", "The build menu: Agora, Farm, Workshop, Tannery (or press B / V / N / K, then click a green spot)"],
-		["1 / 2 / 3", "Raise a Worker / Trader / Slinger at an Agora"],
-		["4", "Raise a Hoplite at a Workshop (costs 3 silver and 1 Arm)"],
+		["Left click / drag", "Select a unit, or drag a box; double-click: all of that kind"],
+		["Right click", "Move, attack or set to work. On a Trader: fighters escort it"],
+		["A, then click", "Attack-move (S: stop)"],
+		["Click a Worker", "Build menu (B Agora, V Farm, N Workshop, K Tannery)"],
+		["1 / 2 / 3", "Raise Worker / Trader / Slinger at an Agora"],
+		["4 / 5", "Workshop: Hoplite (1 Arm) / Champion (1 adamantium)"],
 		["Z / X", "Sell Thebes Arms at the fair price / dear"],
-		["` (left of 1)", "Relations: an enemy is attacked on sight and trade with them is shut; neutrals turn enemy if hit; friends are never attacked"],
-		[".", "Next idle Worker or Trader (also the Idle button)"],
-		["Shift + place / right click", "A builder's next job, taken up when the one it is on is done"],
-		["Trader: right click", "A Farm, post, the port, your Workshop or a Theban Sawmill: it runs that route. Shift + right click: the other end"],
-		["Y", "Your Grain: feed the forge first, or ship it all to market"],
-		["O", "Sign the pact between Thebes and Athens (both must); turning enemy then breaks it and costs you"],
-		["I", "Hire a Merchant guard for 120 silver (two at most): yours to command, outside the population cap"],
-		["P", "Offering at Delphi for 10 Kleos: 80 silver and the other city's goods (4 Arms for Thebes, 3 timber for Athens)"],
-		["5", "Raise a Champion at a Workshop (4 silver and 1 adamantium, which only the Spartan can bring you)"],
-		["Arrows / Ctrl+WASD / screen edge", "Pan the camera"],
-		["Mouse wheel", "Zoom"],
-		["Esc", "Clear selection; press again for this help"],
+		["Y", "Your Grain: feed the forge first, or ship it all"],
+		["P", "Delphi offering: 80 silver and 3 timber for 10 Kleos"],
+		["Trader: right click", "Sets its route; Shift + right click the other end"],
+		["Shift + place / click", "Queue a builder's next job"],
+		[".", "Next idle Worker or Trader"],
+		["Space", "Look where you are under attack"],
+		["Delete twice", "Remove the selected units (no refund)"],
+		["Click a building, port, guard", "Its trade choices in a panel (same as the keys)"],
+		["` (left of 1)", "Relations: friend, neutral or enemy toward each faction"],
+		["Enter / \\", "Take or pass an offered pact: a task for a lasting boon"],
+		["O", "Sign the pact between the two cities (both must)"],
+		["I", "Hire a Merchant guard, 120 silver, two at most"],
+		["Arrows / Ctrl+WASD / edge", "Pan the camera (wheel zooms)"],
+		["Click minimap", "Jump there; right click sends the selected units"],
+		["Esc", "Clear the selection; again for this help"],
 	],
 	"tips": [
-		"Workers do nothing until told: pick them and right click a Farm (three per Farm) or a building site.",
-		"Send a Trader to your Farm: it takes Grain to the Workshop while it has room, then the port. To a Theban Sawmill: timber, for 2 Arms from 2 Grain.",
-		"Thebes buy Arms by standing a unit at your Workshop, and Grain from your Farms. Keep them supplied and your silver follows.",
-		"Hoplites guard the town; the Spartan hero hunts Traders and Farms first.",
+		"Workers do nothing until sent: right click a Farm (three per Farm) or a building site with them.",
+		"A Trader sent to your Farm takes Grain to the Workshop, then the port; sent to a Theban Sawmill, it buys timber.",
+		"The hero hunts Traders and Farms first: keep Hoplites by them.",
+		"World events come and go: the box at the top says what each one does for you.",
 	],
 }
 
 const THEBES := {
 	"title": "THEBES: the Sown Men",
-	"goal": "You command the army of Thebes against one Spartan hero. Win by earning Kleos first: you get a lot for killing the hero (less each time) and for destroying the Spartan's Standards. Growing scores too: a finished building is 1 to 5 (the first three of each kind), a unit half a point up to 3 for a Brute, a mine you keep a unit at 1 every 100 s after the build-up, a lit watch-fire 1 every 20 s. Replacing what you lost pays nothing. Hold silver mines, cut wood at a Sawmill, spend both on tooth fields and on sowing units, and keep units at your mines so the Spartan cannot strip them. You do not forge Arms: Athens does. Buy them and spend them on doctrines that counter whatever is hurting you.",
+	"goal": "Be first to the Kleos goal. Kill the hero (less each time) and his Standards. Finished buildings, units raised, held mines and lit watch-fires score too; replacing losses does not. At time the Gods win if played.",
 	"controls": [
-		["Left click / drag", "Select units, or drag a box"],
-		["Right click", "Move (or attack what is there)"],
-		["Right click a Trader", "Selected fighters escort it, yours or the other city's"],
-		["Click a yard, port, Trader or guard", "Its trade choices in a small panel: the same as the keys below (the Spartan too, for Relations)"],
-		["` (left of 1)", "Relations: an enemy is attacked on sight and trade with them is shut; neutrals turn enemy if hit; friends are never attacked"],
-		["J", "Athenian Grain your Traders buy: sell it at the port, or feed it to the army (fed Thebans heal)"],
-		["O", "Sign the pact between Thebes and Athens (both must); turning enemy then breaks it and costs you"],
-		["I", "Hire a Merchant guard for 120 silver (two at most): yours to command, outside the population cap"],
-		["P", "Offering at Delphi for 10 Kleos: 80 silver and the other city's goods (4 Arms for Thebes, 3 timber for Athens)"],
-		["A, then click", "Attack-move"],
-		["S", "Stop"],
-		["Delete twice", "Remove the selected units (no refund)"],
+		["Left click / drag", "Select a unit, or drag a box; double-click: all of that kind"],
+		["Right click", "Move, attack or set to work. On a Trader: fighters escort it"],
+		["A, then click", "Attack-move (S: stop)"],
+		["Click a Worker", "Build menu (B field, V Sawmill, N Barracks, M Pit, K Tannery)"],
+		["1 / 4 / 7", "Sow Runner / Worker / Trader at a tooth field"],
+		["2 / 5", "Shieldwall / Slinger at a Barracks"],
+		["3 / 6", "Brute (needs adamantium) / Drummer at a Pit"],
 		["F", "Select all your units"],
-		["Double-click a unit", "Select all of that kind on screen"],
+		["H / G", "Send units to buy Arms at Athens / to the Exchange"],
+		["Z X C T R", "Doctrine for 2 Arms: the Scouts line says which"],
+		["J", "Grain your Traders buy: sell it, or feed the army"],
+		["P", "Delphi offering: 80 silver and 4 Arms for 10 Kleos"],
+		["Trader: right click", "Sets its route; Shift + right click the other end"],
+		["Shift + place / click", "Queue a builder's next job"],
+		[".", "Next idle Worker or Trader"],
 		["Space", "Look where you are under attack"],
-		[".", "Next idle Worker or Trader (also the Idle button)"],
-		["Shift + place / right click", "A builder's next job, taken up when the one it is on is done"],
-		["Trader: right click", "A post, the port, the Exchange or an Athenian Farm: it runs that route. Shift + right click: the other end"],
-		["Click a Worker", "The build menu: tooth field, Sawmill, Barracks, Pit, Tannery (or press B / V / N / M / K, then click to place)"],
-		["1 / 4 / 7", "Sow a Runner / Worker / Trader at a tooth field (a Trader waits until you give it a route)"],
-		["2 / 5", "Raise a Shieldwall / Slinger at a Barracks (the Slinger after the build-up)"],
-		["3 / 6", "Raise a Brute / Drummer at a Pit (a Brute needs adamantium; the Drummer comes after the build-up)"],
-		["G", "Send the selected units to the shop (drills and upgrades)"],
-		["H", "Send the selected units to Athens' workshop to buy Arms"],
-		["Z / X / C / T / R", "Counter doctrine for 2 Arms: Phalanx (ranged harm), Sappers (Standards), Hounds (mine raids), Hecatomb (the Gods), Smugglers (the Merchants)"],
-		["Arrows / Ctrl+WASD / screen edge", "Pan the camera"],
-		["Mouse wheel", "Zoom"],
-		["Click minimap", "Jump the camera; right click there sends the selected units (to a job or a route too)"],
-		["Esc", "Clear selection; press again for this help"],
+		["Delete twice", "Remove the selected units (no refund)"],
+		["Click a building, port, guard", "Its trade choices in a panel (same as the keys)"],
+		["` (left of 1)", "Relations: friend, neutral or enemy toward each faction"],
+		["Enter / \\", "Take or pass an offered pact: a task for a lasting boon"],
+		["O", "Sign the pact between the two cities (both must)"],
+		["I", "Hire a Merchant guard, 120 silver, two at most"],
+		["Arrows / Ctrl+WASD / edge", "Pan the camera (wheel zooms)"],
+		["Click minimap", "Jump there; right click sends the selected units"],
+		["Esc", "Clear the selection; again for this help"],
 	],
 	"tips": [
-		"Silver and wood come from Workers (key 4) you send: right click a mine or Sawmill with them (3 each), or a site to build it. Protect them.",
-		"Do not spend everything on units at once. Fields cost silver too, and a big army without income stalls.",
-		"A lone Spartan loses to a crowd, but chasing across the map loses to its speed. Corner them near a mine or a Standard.",
-		"Destroy planted Standards: each one you kill is a big Kleos swing for Thebes.",
-		"Watch the Scouts line: it names the doctrine that answers the hero, the Gods or the Merchants right now.",
-		"The hero's war cry breaks a Phalanx, Sappers or Hounds if it catches 3 of your units: do not bunch up around them.",
-		"Out of Arms? Keep one unit standing at Athens' Workshop: it buys one whenever the Workshop has stock and you have 4 silver.",
+		"Workers do nothing until sent: right click a mine, Sawmill or site with them (3 per mine or Sawmill).",
+		"Corner the hero near a mine or a Standard; chasing him across the map loses to his speed.",
+		"Out of Arms? Keep one unit standing at Athens' Workshop: it buys one when there is stock and silver.",
+		"World events come and go: the box at the top says what each one does for you.",
 	],
 }
 
 const GODS := {
 	"title": "THE GODS: stall the match",
-	"goal": "You are the gods of the world. You have no army and no hero: you see the whole map and spend Devotion on powers that fall on every side, or feed the monsters. Devotion comes from the two cities' followers (a trickle for every living unit, a lump for each one sown, a loss for each one killed) and from a share of what the Spartan earns from shrines, beasts, the relic, the riddle and the Minotaur. If the clock runs out and nobody reached the Kleos goal, the Gods win.",
+	"goal": "No army and no hero: you see the whole map and spend Devotion on powers. If the clock runs out before anyone reaches the Kleos goal, you win.",
 	"controls": [
-		["1 - 9, 0, -, =", "Cast Lame foot / Bad harvest / Market fever / Earthquake / Summon beast / Stillness / Rouse the beasts / Wake the Minotaur / Plague / Seal the shrines / Smite / Send a Daimon"],
-		["Click a power", "Same as its key, and the way to cast the ones without one"],
-		["No key", "The Giants, Whispers, crag, river, pass, Turn the Labyrinth and Cast below are click only"],
-		["Left click (aiming)", "Choose the point for Earthquake, Summon, Smite, Cast below, either Giant, a Daimon, or where to reshape the ground (crag, river, pass)"],
-		["Pact buttons", "Offer a player a task for a lasting boon; missing it curses them"],
+		["1 - 9, 0, -, =", "The powers in the panel's order"],
+		["Click a power", "Same as its key; the only way to cast the rest"],
+		["Left click (aiming)", "Choose where it lands"],
+		["Pact buttons", "Offer a player a task (30 Devotion); missing it curses them"],
 		["V", "Where your Devotion comes from"],
-		["` (left of 1)", "Relations: your powers pass over friends and strike everyone else"],
-		["Esc", "Cancel aiming; press again for this help"],
-		["Arrows / Ctrl+WASD / screen edge", "Pan the camera"],
-		["Mouse wheel", "Zoom"],
-		["Click minimap", "Jump the camera; right click there sends the selected units (to a job or a route too)"],
+		["` (left of 1)", "Relations: friend, neutral or enemy toward each faction"],
+		["Esc", "Cancel aiming; again for this help"],
+		["Arrows / Ctrl+WASD / edge", "Pan the camera (wheel zooms)"],
+		["Click minimap", "Jump the camera"],
 	],
 	"tips": [
-		"Every curse falls on every side, so pick the one that hurts the leader most. Aimed powers hit whoever stands in the mark.",
-		"Earthquake needs a crowd. Summon beast works best near the Spartan's route.",
-		"Devotion is capped, so spend it; powers rest for a while after each use.",
-		"More Devotion comes from a dead Spartan, a tithe of every shop sale and a share of the Minotaur's bounty. Rouse the beasts and Wake the Minotaur put the monsters between the Spartan and his money.",
-		"Powers gather for a few seconds before they strike. Smite kills all in its circle, so aim where he is going.",
+		"Your powers pass over friends and strike everyone else, so hit whoever leads.",
+		"Powers gather for a few seconds before they strike: aim where the target is going.",
+		"World events come and go: the box at the top says what each one does for you.",
 	],
 }
 
@@ -165,27 +151,29 @@ const SPECTATOR := {
 
 const MERCHANTS := {
 	"title": "THE MERCHANTS",
-	"goal": "You run the Corinthian shop. Every sale across your counter pays you a cut, cargo ships earn a profit, and you buy the Spartan's beast goods cheap and resell them to Theban Traders. Every 6 Silver of profit is a Kleos: reach the goal ahead of both sides and you win.",
+	"goal": "You run the Exchange: every sale pays you a cut and ships earn a profit. Every 6 Silver of profit is a Kleos. Reach the goal before the clock runs out.",
 	"controls": [
-		["Click the port, the Exchange, a caravan or a guard", "Its choices in a small panel: the same as the keys below"],
-		["S", "Send a cargo ship to the port"],
-		["Z / X", "Send a ship for goods instead: Arms for Thebes or timber for Athens (100 Silver, 8 Kleos for you, no Silver back)"],
-		["C", "Raise a caravan: your own Trader, which works the posts and the port by itself (up to 3)"],
-		["G", "Hire a guard: a tough, fairly quick unit (9 m/s, heroes run 12) that attacks your enemies on sight (` sets them). Click it, then right-click to move it, or A and click to attack-move. Each living guard also cuts a Spartan loot."],
-		["V", "Hold a festival (100 Silver, and more each time): for 90 s the cities' Grain sells for double at the port, and every 2 brought is a Kleos for you"],
-		["1 - 5", "Raise that price by 10%; with Shift, lower it (50% to 200%). The - and + buttons do the same"],
-		["Space", "Look where your caravans or guards are under attack"],
-		["` (left of 1)", "Relations: your guards attack enemies on sight; neutrals turn enemy if hit. Enemy cities get no hired guards or imports"],
-		["B", "Boycott: pick goods to withhold. It costs you sales but starves a side"],
-		["Arrows / wheel", "Pan and zoom"],
+		["1 - 5 / Shift", "Raise / lower that price by 10% (5: harbour fee)"],
+		["S", "Ship: 80 out, 120 back, +2 per load reaching port meanwhile"],
+		["Z / X", "Ship Arms to Thebes / timber to Athens: 100 Silver, 8 Kleos"],
+		["C", "Raise a caravan that trades by itself (up to 3)"],
+		["G", "Hire a guard (up to 3); he also cuts the hero's loot"],
+		["V", "Festival: port Grain sells double, and earns you Kleos"],
+		["B", "Boycott a good: costs you sales, starves a side"],
+		["Click a guard", "Select it; right click moves, A then click attack-moves"],
+		["Click port, Exchange, caravan", "Its choices in a small panel"],
+		["Space", "Look where you are under attack"],
+		["` (left of 1)", "Relations: friend, neutral or enemy toward each faction"],
+		["Enter / \\", "Take or pass an offered pact: a task for a lasting boon"],
+		["Arrows / Ctrl+WASD / edge", "Pan the camera (wheel zooms)"],
 		["Click minimap", "Jump the camera"],
 		["Esc", "This help"],
 	],
 	"tips": [
-		"Raise the price of what the leader needs; lower it to keep the trailing side buying.",
-		"A boycott of the Spartan's upgrades or of Theban drills is strong early and costly late.",
-		"Guards are your answer to the Spartan: park them at the counter, or send them after a thief. Keep them alive and they pay for themselves once the till is full and the loot season (4) arrives.",
-		"Goods: the Spartan sells you goods at the shop; Theban Traders at the shop buy them from your warehouse at your goods price.",
+		"Under 80 Silver with no ship at sea, one still sails, on credit.",
+		"Guards attack your enemies on sight. Enemy cities get no hired guards or imports.",
+		"Raise the price of what the leader needs; keep the trailing side buying.",
+		"World events come and go: the box at the top says what each one does for you.",
 	],
 }
 
@@ -198,6 +186,7 @@ const ARGO := {
 		["Left click the board", "Give the selected unit that order"],
 		["Right click", "Clear the selected unit's orders"],
 		["Arrows", "Pan the board"],
+		["Q", "Pick whom the next star is won for"],
 		["Esc", "This help (the game keeps running)"],
 	],
 	"tips": [
@@ -207,7 +196,8 @@ const ARGO := {
 	],
 }
 
-const TEXT_W := 1060  # wide, so the longer seats' pages stay short enough for a 720 window
+const TEXT_W := 1220  # wide, with long tables in two columns, so every seat's page is full size in a 720 window
+const KEY_W := 175
 var faction := 1
 var _panel: PanelContainer
 var _center: CenterContainer
@@ -250,17 +240,24 @@ func _ready() -> void:
 	col.add_child(goal)
 
 	col.add_child(_label("Controls", 20, UiKit.accent_text()))
+	var rows: Array = data.controls + [["F8 / F9 / F10", "Sound off and on / quieter / louder"]]
+	var across := 2 if rows.size() > 12 else 1
 	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 24)
+	grid.columns = 2 * across
+	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 2)
 	col.add_child(grid)
-	for row in data.controls + [["F8 / F9 / F10", "Sound off and on / quieter / louder"]]:
-		grid.add_child(_label(row[0], 14, Color(1, 0.9, 0.55)))
-		var what := _label(row[1], 14, Color(0.88, 0.88, 0.92))
-		what.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		what.custom_minimum_size = Vector2(TEXT_W - 260, 0)
-		grid.add_child(what)
+	var down := ceili(rows.size() / float(across))
+	for i in down:  # read down the first column, then the second
+		for c in across:
+			var row: Array = rows[c * down + i] if c * down + i < rows.size() else ["", ""]
+			var key := _label(row[0], 14, Color(1, 0.9, 0.55))
+			key.custom_minimum_size = Vector2(KEY_W, 0)
+			grid.add_child(key)
+			var what := _label(row[1], 14, Color(0.88, 0.88, 0.92))
+			what.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			what.custom_minimum_size = Vector2((TEXT_W - across * (KEY_W + 24)) / across, 0)
+			grid.add_child(what)
 
 	col.add_child(_label("Tips", 20, UiKit.accent_text()))
 	for t in data.tips:

@@ -584,9 +584,9 @@ func _build_hud() -> void:
 		_intro = IntroBanner.make("You are the Spartan. Win by earning Kleos.", [
 			"Find a Theban mine (their guards gather there) and stand beside it for 4 s: strips it, +3 Kleos.",
 			"Press E to plant a Standard: it earns +1 Kleos every 5 s while it stands.",
-			"Javelin (left click) Runners, Brutes and Workers (kill the Workers at their mines: that starves Thebes); bash (right click) a Shieldwall to stun it and turn its back to you, then throw.",
+			"Left click throws your javelin; right click bashes. Bash a Shieldwall to turn its back to you, then throw.",
 			"Hunt beasts for pelts and sell them at the Exchange (striped stalls): F4 to Athens, F5 to Thebes. The buyer can gear up its spearmen.",
-			"Press ` (left of 1) for Relations: cities hold fire until you hit them; your weapons pass friends by.",
+			"Press ` (left of 1) for Relations: bot cities start as your enemies; your weapons pass friends by.",
 		])
 		_intro.goal_for = Net.FACTION_SPARTA
 		add_child(_intro)
