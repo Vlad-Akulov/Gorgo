@@ -431,6 +431,8 @@ public:
     // A beast that lives in a Labyrinth room (`at` in the shifted frame). Javelins, pay and respawn are as outside.
     uint32_t add_maze_beast(Vec2 at, uint8_t kind);
     void heal_hero(uint32_t hero_id);  // back to full health
+    void mend_hero(uint32_t hero_id, int hp);  // a little back, up to full
+    void chart_labyrinth(uint32_t hero_id);    // its player now holds Ariadne's map
     void set_maze(std::shared_ptr<const GameMap> maze, std::vector<MazePortal> portals);
     const GameMap* maze() const { return maze_.get(); }
     const std::vector<MazePortal>& maze_portals() const { return portals_; }

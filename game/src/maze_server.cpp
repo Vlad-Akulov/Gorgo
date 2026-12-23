@@ -73,6 +73,8 @@ void GameServer::maze_tick() {
         sim_->heal_hero(id);
         sim_->award_kleos(Faction::Sparta, config_.maze_shrine_kleos);
     }
+    for (uint32_t id : out.mended) sim_->mend_hero(id, 1);
+    for (uint32_t id : out.charted) sim_->chart_labyrinth(id);
     for (const auto& [id, h] : out.hoards)
         if (const auto it = sim_->heroes().find(id); it != sim_->heroes().end())
             sim_->pay_maze_loot(rooms_first + uint32_t(MazeHost::kShrines + h), it->second.owner, config_.maze_hoard_drachma, 0, config_.maze_hoard_goods, false);

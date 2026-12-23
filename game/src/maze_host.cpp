@@ -169,6 +169,7 @@ MazeHost::MazeHost(uint64_t match_seed, uint32_t season)
     minotaur_ = std::make_unique<labyrinth::Minotaur>(&graph_, minotaur_config(), match_seed ^ season);
     RoomPlan plan = maze_room_plan(match_seed, season);
     rng_ = plan.rng;
+    plan_ = plan;
     vault_rooms_ = plan.vaults;
     for (int room : vault_rooms_) vaults_.push_back({room_pos(room), false});
     den_rooms_ = plan.dens;
@@ -360,6 +361,20 @@ MazeHost::Outcome MazeHost::step(const std::vector<Body>& heroes) {
         }
         a.standing = a.rest > 0 ? std::map<uint32_t, int>{} : std::move(standing);
     }
+    std::map<uint32_t, int> resting, gazing;
+    for (const Body& b : heroes)
+        for (int room = 0; room < rooms::kRoomCount; ++room) {
+            const RoomKind kind = plan_.kind[size_t(room)];
+            if (kind == RoomKind::Garden && distance(b.pos, room_pos(room)) <= kGardenReachM) {
+                resting[b.id] = resting_[b.id] + 1;
+                if (resting[b.id] % kMendTicks == 0) out.mended.push_back(b.id);
+            }
+            if (kind == RoomKind::Starlit && distance(b.pos, room_pos(room)) <= kStarReachM) {
+                gazing[b.id] = gazing_[b.id] + 1;
+                if (gazing[b.id] == kStarTicks) out.charted.push_back(b.id);
+            }
+        }
+    resting_ = std::move(resting), gazing_ = std::move(gazing);
     bool stir = false;  // greed stirs the Labyrinth: an emptied hoard redraws every hallway but those at a hero's room
     for (const Body& b : heroes)
         for (size_t h = 0; h < hoards_.size(); ++h)
