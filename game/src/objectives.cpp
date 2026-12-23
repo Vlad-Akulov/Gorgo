@@ -127,11 +127,16 @@ void Sim::tick_objectives(float dt) {
             if (d < best && distance(u.pos, b.home) < c.beast_leash * (rouse_left_ > 0 ? config_.gods.rouse_aggro_mult : 1.0f)) best = d, meat = &u, prey = nullptr;
         }
         b.chasing = prey != nullptr || meat != nullptr;
+        if (!below && tick_beast_rush(b, prey, dt)) continue;
         Vec2 target;
         float speed;
         if (prey || meat) {
             b.path.clear();
             target = prey ? prey->pos : meat->pos, speed = c.beast_chase_speed * bk.speed;
+            if (prey && !below && (b.kind & 3) == 1 && b.rush_cd > 0.3f && best < 9.0f && best > 0.5f) {  // a wolf circles between darts
+                const Vec2 out = (b.pos - prey->pos) * (1.0f / best);
+                target = prey->pos + Vec2{out.x * 0.76f - out.y * 0.65f, out.x * 0.65f + out.y * 0.76f} * 5.5f;
+            }
             if (best <= c.beast_reach && b.bite_cd <= 0) {
                 b.bite_cd = c.beast_bite_period;
                 if (prey) hurt_hero(prey->id, int(float(c.beast_bite) * bk.bite), 0);  // an animal's kill gives Thebes nothing
@@ -273,6 +278,7 @@ bool Sim::hit_beast(uint32_t id, int damage, uint8_t attacker) {
     auto it = beasts_.find(id);
     if (it == beasts_.end() || it->second.hp <= 0) return false;
     Beast& b = it->second;
+    if (b.winded > 0) damage *= 2;
     b.hp -= damage;
     emit({Event::Type::Hit, id, attacker, b.pos, {}, damage});
     if (b.hp <= 0) {

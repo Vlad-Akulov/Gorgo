@@ -16,6 +16,15 @@ constexpr Rush kLeap{3.5f, 8.0f, 0.4f, 19.0f, 0.45f, 4.0f, 16};
 constexpr Rush kCharge{5.0f, 16.0f, 0.8f, 15.0f, 1.2f, 7.0f, 45};
 constexpr float kParried = 1.5f;   // a leap caught on the shield leaves the Runner sprawled this long
 constexpr float kOverrun = 2.0f;   // a charge that finds nothing leaves the Brute winded, its soft back to him
+constexpr Rush kBoar{5.0f, 14.0f, 0.7f, 14.0f, 1.1f, 6.0f, 22};
+constexpr Rush kPounce{3.0f, 9.0f, 0.45f, 18.0f, 0.5f, 4.5f, 26};
+constexpr Rush kDart{3.5f, 8.0f, 0.25f, 15.0f, 0.55f, 2.6f, 8};  // the wolf: in, nip, and round again
+constexpr Rush kSpring{3.0f, 9.0f, 0.4f, 17.0f, 0.55f, 4.0f, 18};
+const Rush& beast_rush(uint8_t kind) {
+    constexpr const Rush* all[4] = {&kBoar, &kDart, &kPounce, &kSpring};
+    return *all[kind & 3];
+}
+constexpr float kBoarWinded = 2.0f, kLionWinded = 1.5f;
 const Rush* rush_of(UnitKind k) { return k == UnitKind::Runner ? &kLeap : (k == UnitKind::Brute ? &kCharge : nullptr); }
 }  // namespace
 
@@ -71,6 +80,70 @@ bool Sim::tick_rush(Unit& u, float dt) {
     const bool stopped = distance(from, u.pos) < step * 0.4f;
     if (stopped) u.rush_left = 0;
     if (u.rush_left <= 0 && u.kind == UnitKind::Brute) u.stun = kOverrun;
+    return true;
+}
+
+bool Sim::tick_beast_rush(Beast& b, const Hero* prey, float dt) {
+    const Rush& r = beast_rush(b.kind);
+    b.rush_cd = std::max(0.0f, b.rush_cd - dt);
+    b.dodge_cd = std::max(0.0f, b.dodge_cd - dt);
+    if (b.winded > 0) {
+        b.winded -= dt;
+        return true;
+    }
+    if (b.windup > 0) {
+        b.windup -= dt;
+        if (b.windup > 0) return true;
+        b.windup = 0;
+        if (!prey) return false;
+        b.rush_cd = r.cooldown;
+        b.rush_left = r.time;
+        const float d = distance(prey->pos, b.pos);
+        b.rush_dir = d > 0.1f ? (prey->pos - b.pos) * (1.0f / d) : Vec2{1, 0};
+        return true;
+    }
+    if (b.rush_left > 0) {
+        b.rush_left -= dt;
+        const float step = r.speed * dt;
+        const Vec2 from = b.pos;
+        b.pos = map_->move_and_slide(b.pos, b.rush_dir * step, 0.6f);
+        for (auto& [id, h] : heroes_) {
+            if (!h.alive || h.shield > 0 || distance(h.pos, b.pos) > 1.4f) continue;
+            if (h.z - map_->ground_height(h.pos) > 1.4f) continue;
+            b.rush_left = 0;
+            b.bite_cd = config_.objectives.beast_bite_period;
+            if (shield_faces(h, b.rush_dir)) {
+                if ((b.kind & 3) == 2) b.winded = kLionWinded;  // the lion lands on bronze and reels
+                if ((b.kind & 3) == 0) hurt_hero(id, r.damage / 2, 0);  // no shield stops a boar
+            } else {
+                hurt_hero(id, r.damage, 0);
+            }
+            return true;
+        }
+        if (distance(from, b.pos) < step * 0.4f) b.rush_left = 0;
+        if (b.rush_left <= 0 && (b.kind & 3) == 0) b.winded = kBoarWinded;
+        return true;
+    }
+    if (!prey || b.rush_cd > 0) return false;
+    const float d = distance(b.pos, prey->pos);
+    if (d < r.near || d > r.far) return false;
+    if (map_->ray_distance(b.pos, (prey->pos - b.pos) * (1.0f / d), d) < d - 0.1f) return false;
+    b.windup = r.windup;
+    return true;
+}
+
+bool Sim::beast_dodges(Beast& b, const Projectile& p) {
+    // the werewolf sees a throw from afar coming; up close, or while it is busy springing, it cannot get clear
+    if ((b.kind & 3) != 3 || b.dodge_cd > 0 || b.windup > 0 || b.rush_left > 0 || b.winded > 0 || p.age < 0.14f || in_maze(b.pos)) return false;
+    const Vec2 along = normalized(p.vel);
+    Vec2 side{-along.y, along.x};
+    const Vec2 off = b.pos - p.pos;
+    if (off.x * side.x + off.y * side.y < 0) side = side * -1.0f;
+    const Vec2 from = b.pos;
+    b.pos = map_->move_and_slide(b.pos, side * 2.6f, 0.6f);
+    if (distance(from, b.pos) < 1.5f) return false;  // nowhere to go
+    b.seen = b.pos;
+    b.dodge_cd = 2.5f;
     return true;
 }
 

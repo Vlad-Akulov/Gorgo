@@ -61,6 +61,10 @@ struct Beast {
     float bite_cd = 0;
     float angle = 0;        // pacing phase
     Vec2 seen;              // as Unit::seen
+    float rush_cd = 0, windup = 0, rush_left = 0;  // its rush at the Spartan (rush.cpp)
+    Vec2 rush_dir;
+    float winded = 0;       // standing spent after a rush that failed: hits count double
+    float dodge_cd = 0;     // the werewolf's leap aside from a throw
     std::vector<Vec2> path; // the way to where it is wandering
     size_t path_index = 0;
     float rest = 0;         // seconds it stands before wandering on

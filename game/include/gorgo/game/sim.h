@@ -765,7 +765,9 @@ private:
     void damage_hero(Hero& h, int amount, int kleos_pct = 100, bool armored = true);
     // An enemy's shot in flight, aimed at where the hero is now (`lead` seconds of his movement ahead).
     bool tick_rush(Unit& u, float dt);             // true while winding up or rushing (nothing else happens to it)
-    void maybe_rush(Unit& u, const Hero& h);       // start one, if this kind can from here
+    void maybe_rush(Unit& u, const Hero& h);
+    bool tick_beast_rush(Beast& b, const Hero* prey, float dt);  // as tick_rush, for a beast hunting the Spartan
+    bool beast_dodges(Beast& b, const Projectile& p);       // start one, if this kind can from here
     void launch_at_hero(const Hero& h, Vec2 from, float from_height, uint8_t owner, uint8_t code, int damage, float lead, int kleos_pct, bool armored);
     static bool shield_faces(const Hero& h, Vec2 travel);  // is the raised shield between him and something moving along `travel`?
     void add_kleos(Faction f, int amount);

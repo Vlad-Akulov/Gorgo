@@ -173,3 +173,27 @@ TEST(objectives_a_beast_roams_and_goes_for_units_of_any_side_which_fight_back) {
     run(r.sim, 20.0);
     CHECK_EQ(r.sim.player(r.sp)->drachma, drachma);  // the city's defence earns the Spartan nothing
 }
+
+TEST(objectives_each_beast_has_its_own_way_in) {
+    for (uint8_t kind = 0; kind < 4; ++kind) {
+        SimConfig c;
+        c.objectives.beast_count = 1;
+        c.objectives.beast_spots = {{128.0f, 128.0f}};
+        c.objectives.beast_roam_radius = 0.0f;
+        c.objectives.beast_pace_radius = 0.0f;
+        Rig r(c);
+        Beast& b = const_cast<Beast&>(r.beast());
+        b.kind = kind;
+        r.sim.teleport_hero(r.hero, b.pos + Vec2{7.0f, 0});
+        const_cast<Hero&>(r.sim.heroes().at(r.hero)).shield = 0;
+        bool wound = false, rushed = false;
+        for (int i = 0; i < 200; ++i) {
+            r.sim.tick();
+            wound = wound || r.beast().windup > 0;
+            rushed = rushed || r.beast().rush_left > 0;
+        }
+        CHECK(wound);
+        CHECK(rushed);
+        CHECK(r.sim.heroes().at(r.hero).hp < 100);  // standing still is no answer to any of them
+    }
+}

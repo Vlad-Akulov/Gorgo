@@ -281,6 +281,7 @@ void Sim::tick_projectiles(float dt) {
             if (done) break;
             for (auto& [id, b] : beasts_) {
                 if (b.hp <= 0 || p.z - map_->ground_height(b.pos) > 2.5f || segment_distance(p.pos, b.seen, b.pos) > 1.2f) continue;
+                if (beast_dodges(b, p)) continue;
                 hit_beast(id, p.damage, p.owner);
                 done = true, what = 5;
                 break;

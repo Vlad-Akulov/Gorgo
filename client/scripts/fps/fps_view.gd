@@ -874,6 +874,11 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 					e["yaw"] = atan2(-d.x, -d.z)
 				_set_target(e, pos, 0.0, int(o[4]), false)
 				(e["node"] as Node3D).visible = int(o[5]) == 0
+				var winding := (int(o[6]) & 8) != 0  # gathering to rush: rears back like a charging unit
+				if bool(e.get("winding", false)) and not winding and e.get("anim") != null:
+					(e["anim"] as UnitAnim).trigger_attack()
+				e["winding"] = winding
+				(e["node"] as Node3D).rotation.z = 0.3 if (int(o[6]) & 16) != 0 else 0.0  # winded: listing, spent
 			5:  # a Daimon (shoot it: it heals the Theban side)
 				e = _ensure(id, "daimon", func() -> Node3D: return _daimon_node())
 				e["max_hp"] = 100
