@@ -136,7 +136,7 @@ void Bot::contest_event(Sim& sim, uint8_t player) {
     }
     for (const auto& [id, u] : sim.units()) {
         if (star_squad_.size() >= 4) break;
-        if (u.owner == player && u.kind != UnitKind::Worker && u.kind != UnitKind::Trader && u.hp > 0 && !dispatched_.count(id) && distance(u.pos, want->pos) < 220.0f)
+        if (u.owner == player && u.kind != UnitKind::Worker && u.kind != UnitKind::Trader && u.hp > 0 && !dispatched_.count(id) && distance(u.pos, want->pos) < 600.0f)  // (the cities stand on opposite sides of a wide map)
             star_squad_.insert(id), dispatched_.insert(id);
     }
     Command c;
@@ -196,7 +196,7 @@ void Bot::think_athens(Sim& sim, uint8_t player) {
         if (u.owner != player || u.hp <= 0) continue;
         workers += u.kind == UnitKind::Worker;
         traders += u.kind == UnitKind::Trader;
-        if (u.kind == UnitKind::Hoplite) hoplites.push_back(id);
+        if (u.kind == UnitKind::Hoplite && !star_squad_.count(id)) hoplites.push_back(id);  // (those away at a world event stay there)
     }
     for (const auto& [id, b] : sim.buildings()) {
         if (b.owner != player || b.hp <= 0) continue;
