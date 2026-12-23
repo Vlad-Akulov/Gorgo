@@ -10,3 +10,5 @@
 | Spear | a thrust straight out of a bash reaches further and hits 2.5 times as hard |
 
 Code: `Sim::tick_bow`, `Sim::swing_weapon` (game/src/combat.cpp). Numbers are guesses.
+
+**High ground:** a thrown weapon that left from ground at least 1.2 m above the unit it hits does half as much again.

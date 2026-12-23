@@ -298,6 +298,7 @@ struct Projectile {
     Vec2 pos, vel;        // metres, m/s along the ground
     float z = 0, vz = 0;  // height and vertical speed
     int damage = 0;
+    float from_ground = 0;  // height of the ground it was thrown from: a throw down from a hill hits harder
     bool at_hero = false;   // an enemy's stone or bolt: hits only the Spartan
     uint8_t shot = 0;       // ... and which (kStoneCode, kBoltCode)
     int kleos_pct = 100;    // of the hero-kill reward, for an at_hero shot

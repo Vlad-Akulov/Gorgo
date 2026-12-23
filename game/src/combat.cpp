@@ -21,6 +21,8 @@ constexpr int kWhirlPct = 60;
 constexpr float kShieldBreak = 3.0f;
 constexpr float kSlamReach = 4.5f, kSlamStun = 1.5f;
 constexpr float kComboWindow = 0.8f;
+constexpr float kHighGround = 1.2f;     // metres of hill between thrower and target ...
+constexpr int kHighGroundPct = 150;     // ... make the throw land this much harder
 constexpr int kPierceMax = 3;
 
 Vec2 dir_of(float a) { return {std::cos(a), std::sin(a)}; }
@@ -96,6 +98,7 @@ void Sim::launch_projectile(Hero& h, const WeaponDef& w, float yaw, int damage_p
     p.vel = d * (std::cos(pitch) * speed);
     p.vz = std::sin(pitch) * speed;
     p.damage = javelin_damage(h.owner) * s.damage_pct / 100 * damage_pct / 100;
+    p.from_ground = map_->ground_height(h.pos);
     projectiles_.push_back(p);
     // The hitscan-era Fire event stays: the Argo pocket's disc and the harness read it. Its length is the flat range.
     emit({Event::Type::Fire, h.id, h.owner, h.pos, d, int(std::lround(map_->ray_distance(h.pos, d, javelin_range(h.owner)) * 100.0f))});
@@ -285,6 +288,7 @@ void Sim::tick_projectiles(float dt) {
                 if (p.z - map_->ground_height(u.pos) > unit_height(stats_of(u.kind).radius)) continue;  // sailed over its head
                 if (std::find(p.passed.begin(), p.passed.end(), id) != p.passed.end()) continue;
                 int dmg = p.damage;
+                if (p.from_ground - map_->ground_height(u.pos) > kHighGround) dmg = dmg * kHighGroundPct / 100;
                 bool blocked = false;
                 const bool flat_shot = p.vz > -kShieldGuardMaxDescent;
                 const float rise = p.z - map_->ground_height(u.pos);  // height above the unit's feet

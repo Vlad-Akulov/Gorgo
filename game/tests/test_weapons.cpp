@@ -393,3 +393,35 @@ TEST(weapons_each_melee_weapon_has_its_trick) {
         CHECK(r.sim.units().at(id).hp < hp);
     }
 }
+
+TEST(weapons_a_throw_from_a_hill_hits_harder) {
+    std::string err;
+    auto loaded = GameMap::load_file(std::string(GORGO_MAPS_DIR) + "/proto0.json", &err);
+    CHECK(loaded.has_value());
+    auto map = std::make_shared<const GameMap>(std::move(*loaded));
+    // a hill spot with open low ground 7 m away
+    Vec2 high{}, low{};
+    bool found = false;
+    for (float y = 20; y < 490 && !found; y += 2)
+        for (float x = 20; x < 480 && !found; x += 2) {
+            const Vec2 a{x, y}, b{x + 10, y};
+            if (map->walkable(a) && map->walkable(b) && map->ground_height(a) - map->ground_height(b) > 1.3f && map->ray_distance(a, {1, 0}, 10) >= 10)
+                high = a, low = b, found = true;
+        }
+    CHECK(found);
+    Sim s(map, Rig::seeded(7));
+    const uint8_t sp = s.add_player(Faction::Sparta, "s", false);
+    const uint8_t th = s.add_player(Faction::Thebes, "t", false);
+    s.begin_match();
+    s.teleport_hero(s.player(sp)->hero, high);
+    run(s, 0.6);
+    const uint32_t id = s.spawn_unit(th, UnitKind::Brute, low);
+    const int hp = s.units().at(id).hp;
+    HeroInput in;
+    in.buttons = kBtnFire;
+    in.pitch = int16_t(-0.07f * 32767.0f / 1.5708f);
+    s.set_hero_input(sp, in);
+    run(s, 0.4);
+    const int taken = hp - s.units().at(id).hp;
+    CHECK(taken > 33);
+}
