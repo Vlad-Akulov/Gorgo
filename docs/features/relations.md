@@ -6,7 +6,7 @@ seat's settings are public (the panel shows what each faction holds toward you).
 
 | Setting | What it does |
 |---|---|
-| Enemy | Your units, towers and guards attack that faction on sight (units, heroes, Standards; buildings when nobody is left to fight). Trade between you is shut; between Thebes and Athens, shared sight ends too (either side is enough). |
+| Enemy | Your units, towers and guards attack that faction on sight (units, heroes, Standards; buildings when nobody is left to fight). Trade between you is shut. |
 | Neutral | They hold fire. When that faction hits something of yours, you turn enemy by yourself. |
 | Friendly | They never attack, and your weapons and powers pass that faction by. If it hits you, you are warned and nothing changes. |
 

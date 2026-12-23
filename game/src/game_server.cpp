@@ -804,13 +804,6 @@ void GameServer::publish() {
     for (uint32_t id : gone) writer_->destroy(id);
 }
 
-bool GameServer::rival_city(uint8_t player, uint8_t owner) const {
-    if (player >= sim_->player_count() || owner >= sim_->player_count()) return false;
-    const Faction mine = sim_->player(player)->faction, theirs = sim_->player(owner)->faction;
-    const auto city = [](Faction f) { return f == Faction::Thebes || f == Faction::Athens; };
-    return city(mine) && city(theirs) && mine != theirs && !sim_->trade_open(mine, theirs);  // (trade shuts when either side is enemy)
-}
-
 bool GameServer::interested(uint16_t client, const net::EntityInfo& e) const {
     const Peer& peer = peers_[client];
     if (peer.spectator) return e.tag < vis_.size() && vis_[e.tag].type != kTypePlayer;  // everything public; nobody's private purse
@@ -836,14 +829,11 @@ bool GameServer::interested(uint16_t client, const net::EntityInfo& e) const {
         return false;
     }
 
-    // Thebes and Athens: own things always; everything else only inside the fog radius of something of theirs. The two
-    // share that: unless they are at war, when the other's units are strangers and its units and buildings are no eyes of
-    // ours. (Its buildings stay on the map, like any town.)
-    if (v.type == kTypeBuilding && v.faction == Faction::Thebes) return true;
-    if (v.type == kTypeUnit && v.faction == Faction::Thebes && !rival_city(peer.player, v.owner)) return true;
+    // Thebes and Athens: own things always; everything else only inside the fog radius of something of theirs.
+    if ((v.type == kTypeUnit || v.type == kTypeBuilding) && v.faction == Faction::Thebes) return true;
     const float r = config_.theban_view_m;
     for (const Vis& o : vis_) {
-        if ((o.type != kTypeUnit && o.type != kTypeBuilding) || o.faction != Faction::Thebes || rival_city(peer.player, o.owner)) continue;
+        if ((o.type != kTypeUnit && o.type != kTypeBuilding) || o.faction != Faction::Thebes) continue;
         const Vec2 d = v.pos - o.pos;
         if (d.x * d.x + d.y * d.y <= r * r) return true;
     }
@@ -891,7 +881,7 @@ void GameServer::send_events() {
                     if (h.owner == peer.player && distance(h.pos, e.pos) <= config_.spartan_view_m) near = true;
             } else {
                 for (const Vis& o : vis_)
-                    if (o.faction == Faction::Thebes && !rival_city(peer.player, o.owner) && distance(o.pos, e.pos) <= config_.theban_view_m) { near = true; break; }
+                    if (o.faction == Faction::Thebes && distance(o.pos, e.pos) <= config_.theban_view_m) { near = true; break; }
             }
             if (near) cosmetic.push_back(e);
         }

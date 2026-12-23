@@ -15,8 +15,8 @@ const PRESENT := 0x8000
 # What the three mean for this seat.
 const HELP := {
 	1: "Friendly: your javelins, blade and shield pass them by.\nNeutral and enemy: you aim by hand, so both let you strike.",
-	2: "Enemy: your fighters and towers attack on sight, and trade with them is shut.\nAt war with each other, the cities also stop sharing sight.\nNeutral: they hold fire, and turn enemy if hit.\nFriendly: never attacked. A friendly city pays the Spartan more for what he brings.",
-	8: "Enemy: your Hoplites attack on sight, and trade with them is shut.\nAt war with each other, the cities also stop sharing sight.\nNeutral: they hold fire, and turn enemy if hit.\nFriendly: never attacked. A friendly city pays the Spartan more for what he brings.",
+	2: "Enemy: your fighters and towers attack on sight, and trade with them is shut.\nNeutral: they hold fire, and turn enemy if hit.\nFriendly: never attacked. A friendly city pays the Spartan more for what he brings.",
+	8: "Enemy: your Hoplites attack on sight, and trade with them is shut.\nNeutral: they hold fire, and turn enemy if hit.\nFriendly: never attacked. A friendly city pays the Spartan more for what he brings.",
 	5: "Enemy: your guards attack on sight; they cannot hire guards or take your imports.\nNeutral: guards hold fire, and turn enemy if hit.\nFriendly: never attacked.",
 	4: "Friendly: your powers pass over them.\nNeutral and enemy: your powers strike them.",
 }

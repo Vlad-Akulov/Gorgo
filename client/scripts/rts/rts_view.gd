@@ -376,13 +376,6 @@ func vision_circles() -> PackedVector4Array:
 		circles.append(Vector4(en.target.x, en.target.z, VISION_M, 0))
 	return circles
 
-## Well inside what our own units see.
-func _in_sight(at: Vector3) -> bool:
-	for c in vision_circles():
-		if Vector2(at.x - c.x, at.z - c.y).length() < c.z - 3.0:
-			return true
-	return false
-
 func _update_fog() -> void:
 	_fog_mesh.visible = gods_panel == null  # the Gods and spectators see the whole map
 	if gods_panel != null:
@@ -1311,8 +1304,7 @@ func _remove(id: int) -> void:
 		_burst(e.node.position, Color(0.8, 0.5, 1.0), 1.4)
 	elif e.group == "standard":
 		_burst(e.node.position, Color(1, 0.4, 0.2), 2.5)
-	# (Another's unit out of our sight has only been lost from view, as when a war ends a city's shared sight.)
-	if e.group == "unit" and UnitMotion.looks_dead(e) and (e.own or _in_sight(e.target)):
+	if e.group == "unit" and UnitMotion.looks_dead(e):
 		UnitMotion.retire(e, self)  # lingers and falls instead of popping out
 	elif e.group in ["field", "sawmill", "tower"] and Time.get_ticks_msec() - int(e.get("hit_ms", -100000)) < 700:
 		_crumble(e.node)  # destroyed, not just lost to the fog: it sinks in a cloud of dust
