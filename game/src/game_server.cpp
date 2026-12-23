@@ -383,6 +383,7 @@ void GameServer::publish() {
             s.flags |= kFlagBuilding;
             s.progress = uint8_t(std::clamp(int((1.0f - b.build_left / 10.0f) * 100.0f), 0, 100));
         }
+        if (b.kind == BuildingKind::Workshop && b.timber > 0) s.flags |= kFlagLoaded;  // Theban timber waiting: a log pile
         s.owner = b.owner;
         s.queued = uint8_t(std::min<size_t>(b.queue.size(), 15) | (b.kind == BuildingKind::Farm || b.kind == BuildingKind::Workshop ? std::clamp(b.stock, 0, 15) << 4 : 0));
         s.pack(out);

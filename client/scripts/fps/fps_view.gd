@@ -679,6 +679,8 @@ func _on_world() -> void:
 		_set_target(e, Vector3(float(b[1]), _gy(float(b[1]), float(b[2])), float(b[2])), 0.0, int(b[3]), false)
 		if (kind == 7 or kind == 8) and b.size() > 10:
 			Models.set_stock(e["node"], kind, int(b[10]))
+		if kind == 8:
+			Models.set_logs(e["node"], (int(b[7]) & Models.FLAG_LOADED) != 0)
 		seen[id] = true
 	for n in w.get("nodes", []):
 		var id := int(n[0])
