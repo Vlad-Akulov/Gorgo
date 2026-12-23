@@ -44,6 +44,42 @@ TEST(map_move_and_slide_never_enters_walls) {
     CHECK(m.walkable(q));
 }
 
+// Units cast into the Labyrinth froze for good: adding and taking away its 4096 m offset left them a hair inside a wall,
+// and every step was refused from there.
+TEST(map_a_walker_a_hair_inside_a_wall_gets_out) {
+    const auto parsed = GameMap::parse_text(
+        R"({"format":1,"name":"hall","tile_size_m":1,"width":5,"height":5,)"
+        R"("legend":{".":{"name":"floor","walkable":true},"#":{"name":"wall","walkable":false}},)"
+        R"("terrain":["#####","#...#","#...#","#...#","#####"],"regions":["aaaaa","aaaaa","aaaaa","aaaaa","aaaaa"],)"
+        R"("region_info":{"a":{"name":"hall","kind":"maze"}},"starts":{"sparta":[2,2],"thebes":[2,2]},"features":[]})");
+    CHECK(parsed.has_value());
+    if (!parsed) return;
+    for (const Vec2 from : {Vec2{1.5498f, 3.0f}, Vec2{1.5f, 3.0f}, Vec2{3.3f, 3.3f}}) {  // radius 0.55, walls at 1 and 4
+        const Vec2 to = parsed->move_and_slide(from, {0, -0.5f}, 0.55f);
+        CHECK(to.y < from.y - 0.4f);
+        CHECK(to.x >= 1.55f - 1e-4f && to.x <= 3.45f + 1e-4f);
+    }
+}
+
+// The Labyrinth's tiles are 1 m and a Shieldwall is wider than half of one: a route along a wall stopped it at the first
+// post that stuck out.
+TEST(map_a_wide_walker_passes_a_post_beside_its_route) {
+    const auto parsed = GameMap::parse_text(
+        R"({"format":1,"name":"hall","tile_size_m":1,"width":6,"height":9,)"
+        R"("legend":{".":{"name":"floor","walkable":true},"#":{"name":"wall","walkable":false}},)"
+        R"("terrain":["######","#...##","#...##","#...##","#...##","#...##","#....#","#....#","######"],)"
+        R"("regions":["aaaaaa","aaaaaa","aaaaaa","aaaaaa","aaaaaa","aaaaaa","aaaaaa","aaaaaa","aaaaaa"],)"
+        R"("region_info":{"a":{"name":"hall","kind":"maze"}},"starts":{"sparta":[2,2],"thebes":[2,2]},"features":[]})");
+    CHECK(parsed.has_value());
+    if (!parsed) return;
+    Vec2 p{3.5f, 7.5f};  // the lane beside the wall that juts in above
+    const auto path = parsed->find_path(p, {3.5f, 1.5f}, 0.55f);
+    CHECK(!path.empty());
+    for (const Vec2 wp : path)
+        for (int i = 0; i < 600 && distance(p, wp) > 0.06f; ++i) p = parsed->move_and_slide(p, normalized(wp - p) * 0.05f, 0.55f);
+    CHECK(p.y < 1.8f);
+}
+
 TEST(map_rays_stop_at_mountains) {
     GameMap m = arena();
     Vec2 from = m.tile_center(20, 10);
