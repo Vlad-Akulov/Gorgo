@@ -51,9 +51,11 @@ private:
     void think_merchants(Sim& sim, uint8_t player);
     void think_athens(Sim& sim, uint8_t player);
     void thebes_arms(Sim& sim, uint8_t player);  // a Theban unit walks to an Athenian Workshop to buy Arms
+    void thebes_raid(Sim& sim, uint8_t player);  // while Athens shut Thebes out, two units go after a loaded cart
     void thebes_doctrine(Sim& sim, uint8_t player);
     bool saving_ = false;
     uint32_t arms_runner_ = 0;
+    std::vector<uint32_t> raiders_;
     double next_athens_ = 0;
     void answer_deals(Sim& sim, uint8_t player);
     float noise();  // uniform in [-1, 1], deterministic

@@ -97,7 +97,10 @@ void Bot::think_athens(Sim& sim, uint8_t player) {
         sim.command(player, ask);
     }
     // A Thebes pulling far ahead gets no Grain; a festival run by a harmless Corinth is worth selling into.
-    const bool keep = sim.kleos(Faction::Thebes) > sim.kleos(Faction::Athens) + 60;
+    // (Only with Hoplites enough to guard the carts, or closing the Farms just hands Thebes the road.)
+    int guards = 0;
+    for (const auto& [id, u] : sim.units()) guards += u.owner == player && u.hp > 0 && u.kind == UnitKind::Hoplite;
+    const bool keep = sim.kleos(Faction::Thebes) > sim.kleos(Faction::Athens) + 60 && guards >= 4;
     const bool market = sim.merchant().festival_left > 0 && sim.kleos(Faction::Merchants) <= sim.kleos(Faction::Athens);
     for (const auto& [now, wanted, act] : {std::tuple{p.grain_kept, keep, kGrainAct}, std::tuple{p.market_first, market, kForgeAct}}) {
         if (now == wanted) continue;
@@ -217,6 +220,34 @@ void Bot::thebes_doctrine(Sim& sim, uint8_t player) {
     c.type = Command::Type::Trade;
     c.building = uint32_t(t);
     sim.command(player, c);
+}
+
+// Two Runners walk with a loaded Athenian cart, which is all it takes to empty it (Sim::tick_seizures).
+void Bot::thebes_raid(Sim& sim, uint8_t player) {
+    uint32_t cart = 0;
+    if (sim.grain_kept() || sim.arms_policy() == ArmsPolicy::Refuse)
+        for (const auto& [id, u] : sim.units())
+            if (u.kind == UnitKind::Trader && u.hp > 0 && (u.cargo > 0 || u.timber > 0) && sim.player(u.owner)->faction == Faction::Athens) {
+                cart = id;
+                break;
+            }
+    std::erase_if(raiders_, [&](uint32_t id) {
+        const auto it = sim.units().find(id);
+        const bool gone = it == sim.units().end() || it->second.hp <= 0;
+        if (gone || !cart) dispatched_.erase(id);  // back to the army
+        return gone || !cart;
+    });
+    if (!cart) return;
+    for (const auto& [id, u] : sim.units()) {
+        if (raiders_.size() >= 2) break;
+        if (u.owner == player && u.hp > 0 && u.kind == UnitKind::Runner && !dispatched_.count(id)) raiders_.push_back(id), dispatched_.insert(id);
+    }
+    Command c;
+    c.type = Command::Type::Escort;
+    c.building = cart;
+    for (uint32_t id : raiders_)
+        if (sim.units().at(id).escort != cart) c.units.push_back(id);
+    if (!c.units.empty()) sim.command(player, c);
 }
 
 // A Theban unit goes to the Workshop that has Arms while Thebes hold few: an Arm stands in for the wood of a troop.
@@ -461,6 +492,7 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
     if (clock_ < next_decision_) return;
     next_decision_ = clock_ + 0.5;
     thebes_arms(sim, player);
+    thebes_raid(sim, player);
     thebes_doctrine(sim, player);
     // Sign a pact it can meet: silver for the Arms, or a Sawmill (and wood it is willing to sell) for the timber.
     if (const Pact& pact = sim.pact(); pact.state == PactState::Offered && !pact.thebes_signed) {
