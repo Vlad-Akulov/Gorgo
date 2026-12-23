@@ -41,8 +41,10 @@ struct Links {
 // closed hallway is opened only when there is no other way).
 Links reshuffle(const Links& now, const Links& frozen, uint64_t rng_seed);
 Links initial(uint64_t match_seed, uint32_t season);
-// Whether a room keeps its four pillars (a pillared hall) or is clear floor.
-bool pillared(uint64_t match_seed, int room);
+// How a room is laid out inside: clear floor, four pillars, or walls between some of its cells. Every layout keeps the
+// middle and the four hallway mouths joined, and no layout ever changes.
+enum class Shape : uint8_t { Clear, Pillared, Pinwheel, Galleries };
+Shape shape(uint64_t match_seed, int room);
 
 fair::Layout build(uint64_t match_seed, const std::array<bool, 4>& shaft_open, const Links& links);
 

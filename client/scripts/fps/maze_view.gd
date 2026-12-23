@@ -99,6 +99,7 @@ func build(m: Dictionary) -> void:
 		push_warning("maze: some labyrinth_kit models are missing; run tools/assets/gen_assets.py. Drawing plain blocks instead.")
 		_build_blocks(hex.hex_decode(), size)
 	_add_ceiling(size)
+	_add_hallways(hex.hex_decode(), size)
 	if _built:
 		return
 	_built = true
@@ -301,6 +302,77 @@ static func _tile_floor(walls: PackedByteArray, size: int, tx: int, ty: int) -> 
 	if mx == 0:  # on a vertical lattice line: open if the cell to the west has an E passage
 		return cx >= 1 and cx < size and cy < size and (int(walls[cy * size + cx - 1]) & E) != 0
 	return cy >= 1 and cy < size and cx < size and (int(walls[(cy - 1) * size + cx]) & S) != 0
+
+
+## Whether a cell belongs to one of the rooms (3 x 3 cells every 6, the middle one 5 x 5).
+static func in_room(cx: int, cy: int) -> bool:
+	var i := clampi((cx + 1) / 6, 0, 6)
+	var j := clampi((cy + 1) / 6, 0, 6)
+	var r := 2 if i == 3 and j == 3 else 1
+	return absi(cx - (2 + 6 * i)) <= r and absi(cy - (2 + 6 * j)) <= r
+
+
+## The hallways are roofed with timber: a beam across every cell, and a deep bronze-studded lintel over each mouth where
+## one opens into a room. All of it is overhead.
+func _add_hallways(walls: PackedByteArray, size: int) -> void:
+	var beams: Array[Transform3D] = []
+	var lintels: Array[Transform3D] = []
+	var studs: Array[Transform3D] = []
+	for cy in size:
+		for cx in size:
+			var open := int(walls[cy * size + cx]) & 15
+			if open == 0 or in_room(cx, cy):
+				continue
+			var at := Vector3(SHIFT + TILE_OFFSET + CELL * cx + 2.0, 0, TILE_OFFSET + CELL * cy + 2.0)
+			var east_west := open & (E | W) != 0
+			var across := Basis() if not east_west else Basis(Vector3.UP, PI * 0.5)
+			beams.append(Transform3D(across, at + Vector3(0, 4.55, 0)))
+			for side in [[1, 0], [-1, 0], [0, 1], [0, -1]]:
+				if not in_room(cx + side[0], cy + side[1]) or (int(walls[cy * size + cx]) & _bit(side[0], side[1])) == 0:
+					continue
+				var mouth := at + Vector3(side[0], 0, side[1]) * 2.0
+				var face := Basis() if side[0] == 0 else Basis(Vector3.UP, PI * 0.5)
+				lintels.append(Transform3D(face, mouth + Vector3(0, 4.2, 0)))
+				for k in [-1.0, -0.5, 0.0, 0.5, 1.0]:
+					for f in [-0.56, 0.56]:
+						studs.append(Transform3D(Basis(), mouth + face * Vector3(k, 0, f) + Vector3(0, 4.2, 0)))
+	var beam := BoxMesh.new()
+	beam.size = Vector3(3.2, 0.3, 0.35)
+	_scatter_mesh(beam, beams, Color(0.3, 0.18, 0.09))
+	var lintel := BoxMesh.new()
+	lintel.size = Vector3(3.2, 1.1, 1.05)
+	_scatter_mesh(lintel, lintels, Color(0.55, 0.2, 0.13))
+	var stud := SphereMesh.new()
+	stud.radius = 0.11
+	stud.height = 0.22
+	stud.radial_segments = 8
+	stud.rings = 4
+	_scatter_mesh(stud, studs, Color(0.95, 0.72, 0.3))
+
+
+static func _bit(dx: int, dy: int) -> int:
+	return E if dx > 0 else (W if dx < 0 else (S if dy > 0 else N))
+
+
+func _scatter_mesh(mesh: Mesh, at: Array[Transform3D], color: Color) -> void:
+	if at.is_empty():
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = at.size()
+	for i in at.size():
+		mm.set_instance_transform(i, at[i])
+	var inst := MultiMeshInstance3D.new()
+	inst.multimesh = mm
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.roughness = 0.85
+	m.emission_enabled = true
+	m.emission = color
+	m.emission_energy_multiplier = 0.08
+	inst.material_override = m
+	_kit.add_child(inst)
 
 
 func _add_ceiling(size: int) -> void:
