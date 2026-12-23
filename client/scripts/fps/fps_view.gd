@@ -21,6 +21,8 @@ const BTN_PLANT := 8
 const BTN_CRY := 32   # Q: war cry, roots nearby Theban units
 const BTN_VOLLEY := 64  # R: three javelins in a fan
 const FLAG_WINDUP := 0x80  # schema.h kFlagWindup
+const FLAG_CHILLED := 16   # units only: the same bits mean other things on the Spartan and on buildings
+const FLAG_BURNING := 32
 const FLASH_MS := 110
 const STONE_CODE := 48  # weapons.h kStoneCode, kBoltCode
 const BOLT_CODE := 56
@@ -69,6 +71,7 @@ var _vm_prev_pitch := 0.0
 var _vm_airborne := false
 var _vm_dead := false
 var _vm_bash_prev := false
+var _chill_mat: StandardMaterial3D
 var _flash_mat: StandardMaterial3D
 var _vm_guard := 0.0
 var _vm_fire := false
@@ -661,6 +664,8 @@ func _on_world() -> void:
 		if bool(e.get("winding", false)) and not winding and e.get("anim") != null:
 			(e["anim"] as UnitAnim).trigger_attack()  # it has just sprung
 		e["winding"] = winding
+		e["chilled"] = (int(u[6]) & FLAG_CHILLED) != 0
+		e["burning"] = (int(u[6]) & FLAG_BURNING) != 0
 		_set_target(e, Vector3(float(u[1]), _gy(float(u[1]), float(u[2])), float(u[2])), float(u[4]), int(u[3]))
 		seen[id] = true
 	for b in w.get("buildings", []):
@@ -822,10 +827,18 @@ static func _set_bar(bar: MeshInstance3D, frac: float, width: float) -> void:
 
 
 ## A struck body blinks white, so a hit reads even at the far end of a throw.
+## The body's overlay: the white blink of a blow, else the frost of a chilling weapon. A burning one carries flames.
 func _flash_body(e: Dictionary, on: bool) -> void:
-	if bool(e.get("flashing", false)) == on:
+	_set_flames(e, bool(e.get("burning", false)))
+	var want := 1 if on else (2 if bool(e.get("chilled", false)) else 0)
+	if int(e.get("overlay", 0)) == want:
 		return
-	e["flashing"] = on
+	e["overlay"] = want
+	if _chill_mat == null:
+		_chill_mat = StandardMaterial3D.new()
+		_chill_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_chill_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_chill_mat.albedo_color = Color(0.3, 0.65, 1.0, 0.6)
 	if _flash_mat == null:
 		_flash_mat = StandardMaterial3D.new()
 		_flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -834,7 +847,45 @@ func _flash_body(e: Dictionary, on: bool) -> void:
 	var bar := e["bar"] as Node
 	for mi in (e["node"] as Node3D).find_children("*", "MeshInstance3D", true, false):
 		if mi != bar and mi.get_parent() != bar:
-			(mi as MeshInstance3D).material_overlay = _flash_mat if on else null
+			(mi as MeshInstance3D).material_overlay = _flash_mat if want == 1 else (_chill_mat if want == 2 else null)
+
+
+func _set_flames(e: Dictionary, on: bool) -> void:
+	var node := e["node"] as Node3D
+	var fire := e.get("fire") as Node3D
+	if not on:
+		if fire != null:
+			fire.visible = false
+		return
+	if fire == null:
+		fire = Node3D.new()
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = Color(1.0, 0.45, 0.05)
+		var girth := 0.4  # how far out the flames stand, so that a broad body does not hide them
+		for mi in node.find_children("*", "MeshInstance3D", true, false):
+			if mi != e["bar"] and mi.get_parent() != e["bar"]:
+				var box := (mi as MeshInstance3D).get_aabb()
+				girth = maxf(girth, minf(minf(box.size.x, box.size.z) * 0.55, 1.1))
+		for i in 5:
+			var cone := CylinderMesh.new()
+			cone.top_radius = 0.0
+			cone.bottom_radius = 0.16
+			cone.height = 0.55
+			cone.radial_segments = 5
+			cone.material = mat
+			var tongue := MeshInstance3D.new()
+			tongue.mesh = cone
+			tongue.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var a := TAU * float(i) / 5.0
+			tongue.position = Vector3(cos(a) * girth, 0.55 + 0.25 * float(i % 3), sin(a) * girth)
+			fire.add_child(tongue)
+		node.add_child(fire)
+		e["fire"] = fire
+	fire.visible = true
+	var t := Time.get_ticks_msec() * 0.018
+	for i in fire.get_child_count():
+		(fire.get_child(i) as Node3D).scale = Vector3.ONE * (0.8 + 0.4 * absf(sin(t + float(i) * 1.7)))
 
 
 var _town: Node3D  # the merchants' trading post at the shop spot
@@ -914,6 +965,8 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 					(e["anim"] as UnitAnim).trigger_attack()
 				e["winding"] = winding
 				e["winded"] = (int(o[6]) & 16) != 0
+				e["burning"] = (int(o[6]) & 32) != 0
+				e["chilled"] = (int(o[6]) & 64) != 0
 			5:  # a Daimon (shoot it: it heals the Theban side)
 				e = _ensure(id, "daimon", func() -> Node3D: return _daimon_node())
 				e["max_hp"] = 100
@@ -1347,8 +1400,8 @@ func _process(dt: float) -> void:
 				e["yaw"] = atan2(-step.x, -step.z)
 			UnitMotion.stride(node.get_child(0) as Node3D, Vector2(step.x, step.z).length())
 		node.rotation.y = lerp_angle(node.rotation.y, e["yaw"], k)
-		if e.has("flash_until"):
-			_flash_body(e, Time.get_ticks_msec() < int(e["flash_until"]))
+		if e.has("flash_until") or e.has("burning"):
+			_flash_body(e, Time.get_ticks_msec() < int(e.get("flash_until", 0)))
 		if e.has("winding"):  # gathering itself: it draws up tall, leaning back and shaking, then springs
 			var rear := 1.0 if e["winding"] else 0.0
 			e["rear"] = move_toward(float(e.get("rear", 0.0)), rear, dt * (6.0 if e["winding"] else 12.0))
