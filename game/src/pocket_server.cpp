@@ -42,6 +42,7 @@ void GameServer::pocket_reset() {
     pocket_melee_next_.clear();
     guardians_.clear();
     voyage_ = stars_won_ = 0;
+    star_id_ = 0;
     next_star_tick_ = 0;
     patron_ = next_patron_ = Faction::Athens;
     if (!config_.pocket_demo) return;
@@ -151,6 +152,7 @@ void GameServer::pocket_join_argo(uint16_t client) {
         return;
     }
     peers_[client].argo = true;
+    next_patron_ = patron_;  // a new captain's view shows this voyage's patron as the next one, so it is
     Welcome w;
     w.player = 255;  // no sim player
     w.faction = Faction::Argo;
