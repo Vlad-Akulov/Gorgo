@@ -153,10 +153,13 @@ def paint(ob, blobs, shade=None, sharp=0.035, grain=0.05, seed=3):
     set_colors(ob, out)
 
 
-def bake_occlusion(objects, rays=20, reach=0.45, strength=0.55):
-    """Darkens creases and undersides into the vertex colours, so forms read under flat game light."""
+def bake_occlusion(objects, rays=20, reach=0.45, strength=0.55, coats=()):
+    """Darkens creases and undersides into the vertex colours, so forms read under flat game light. Coats are shaded
+    by the forms but cast nothing: thousands of locks over one another would only speckle themselves and the skin."""
     verts, polys = [], []
     for ob in objects:
+        if ob in coats:
+            continue
         base = len(verts)
         verts += [v.co.copy() for v in ob.data.vertices]
         polys += [[base + i for i in p.vertices] for p in ob.data.polygons]
@@ -374,7 +377,7 @@ def feather(a, direction, length, width, main, end, mat, droop=0.06, rings=6, si
                 mat, sides=sides, flat=0.14, rings=rings)
 
 
-def feather_wing(s, shoulder, elbow, wrist, tip, main, end, cover, mat, ragged=0.22, seed=1, scale=1.0, bone_r=0.075, hang=0.0):
+def feather_wing(s, shoulder, elbow, wrist, tip, main, end, cover, mat, ragged=0.22, seed=1, scale=1.0, bone_r=0.075, hang=0.0, soft=False):
     """A bird's wing held out: the arm, long primaries fanned from the hand, secondaries trailing from the forearm and
     two rows of coverts over the joint. s is -1 for the left wing, +1 for the right; points are given for the right."""
     rnd = random.Random(seed + s)
@@ -383,22 +386,35 @@ def feather_wing(s, shoulder, elbow, wrist, tip, main, end, cover, mat, ragged=0
 
     def add(at, d, ln, w, lift=0.0, c=main, e=end):
         ln *= 1.0 - (rnd.random() * ragged if rnd.random() < 0.6 else 0.0)
-        parts.append(feather(at + V((0, 0, lift)), d, ln, w, c, e, mat))
+        if soft:  # lit from in front and above, as the whole spread wing is
+            parts.append(soft_feather(at + V((0, 0, lift)), d, ln, w * 1.05, c, e, mat, (s * 0.15, 0.75, 0.66)))
+        else:
+            parts.append(feather(at + V((0, 0, lift)), d, ln, w, c, e, mat))
 
     for i in range(13):  # primaries
         t = i / 12
         at = wr.lerp(tp, 0.45 * t)
         d = V((s * (0.12 + 0.88 * t), -(1.0 - 0.72 * t) * (1.0 - 0.6 * hang), -0.05 + 0.07 * t - hang * (1.0 - 0.8 * t)))
-        add(at, d, (0.85 + 0.45 * math.sin(math.pi * (0.25 + 0.75 * t) * 0.85)) * scale, 0.105 * scale, -0.006 * i)
+        add(at, d, (0.85 + 0.45 * math.sin(math.pi * (0.25 + 0.75 * t) * 0.85)) * scale, (0.175 if soft else 0.105) * scale, -0.006 * i)
     for i in range(16):  # secondaries
         t = i / 15
         at = sh.lerp(el, t * 2) if t < 0.5 else el.lerp(wr, t * 2 - 1)
-        add(at, V((s * 0.14 * t, -1.0 + 0.55 * hang, -0.14 - hang)), (0.62 + 0.24 * t) * scale, 0.11 * scale, -0.02)
-    for row, (ln, w, lift) in enumerate(((0.44, 0.075, 0.025), (0.24, 0.06, 0.055))):
+        add(at, V((s * 0.14 * t, -1.0 + 0.55 * hang, -0.14 - hang)), (0.62 + 0.24 * t) * scale, (0.135 if soft else 0.11) * scale, -0.02)
+    rows = ((0.50, 0.085, 0.022), (0.32, 0.075, 0.045), (0.19, 0.062, 0.068)) if soft else ((0.44, 0.075, 0.025), (0.24, 0.06, 0.055))
+    for row, (ln, w, lift) in enumerate(rows):
         for i in range(18):
             t = (i + 0.5 * row) / 18
             at = sh.lerp(el, t * 2) if t < 0.5 else el.lerp(wr, min(1.0, t * 2 - 1))
-            add(at + V((0, 0.03 * hang, 0)), V((s * 0.25 * t, -1.0 + 0.55 * hang, -0.10 - hang)), ln * scale, w * scale, lift, cover, main)
+            forward = 0.03 * hang + (0.028 * (row + 1) if soft else 0.0)  # each row clear of the one under it
+            add(at + V((0, forward, 0)), V((s * 0.25 * t, -1.0 + 0.55 * hang, -0.10 - hang)), ln * scale, w * scale, lift, cover, main)
+    if soft:  # small feathers wrap the arm so it reads as the wing's leading edge, not a bare rod
+        for i in range(34):
+            t = i / 33
+            at = sh.lerp(el, t * 2) if t < 0.5 else el.lerp(wr, t * 2 - 1)
+            for k, (fwd, up) in enumerate(((1.0, 0.2), (0.55, 0.95), (0.95, -0.45))):
+                off = V((0, fwd, up)) * bone_r * (1.02 - 0.3 * t)
+                parts.append(soft_feather(at + off + V((s * 0.02 * k, 0, 0)), (s * 0.45, -0.25, -0.85), 0.17 * scale, 0.045 * scale,
+                                          cover, mix(cover, main, 0.5), mat, (s * 0.1, max(0.2, fwd), up + 0.3), droop=0.0, rings=4))
     parts.append(tube("claw", [wr, wr + V((s * 0.04, 0.13, 0.05)), wr + V((s * 0.02, 0.19, -0.05))], [0.035, 0.022, 0.001], (0.08, 0.06, 0.05), mat, sides=6))
     return join(parts, "wing")
 
@@ -410,3 +426,118 @@ def weigh_span(ob, side, s, elbow_x):
         out = max(0.0, min(1.0, (v.co.x * s - elbow_x + 0.22) / 0.44))
         g2.add([v.index], out, "REPLACE")
         g1.add([v.index], 1.0 - out, "REPLACE")
+
+
+# ---- soft coats: fur and feathers that lie along the form ------------------------------------------
+
+FUR = (0.55, 0.88, 1.0, 0.92, 0.72, 0.40)      # a lock's width from root to tip; it ends rounded, not in a point
+LOCK = (0.60, 0.92, 1.0, 0.90, 0.70, 0.45, 0.20)  # long hair thins away, without coming to a needle
+VANE = (0.35, 0.80, 0.98, 1.0, 0.94, 0.66)     # a feather's: broad and even, with a round end
+
+
+def ribbon(name, centres, normals, width, colour, mat, profile=FUR, roof=0.22, soften=0.45, shaft=1.0):
+    """A shallow three-sided strip along `centres`, facing `normals`, closed by one vertex just past a round end.
+    Its shading normals follow the form underneath (only rolled off toward the edges), so a coat of them is lit as one
+    soft surface and not as a thicket of separate blades. colour(t) gives the colour along it."""
+    n = len(centres)
+    verts, shade_n, cols = [], [], []
+    for i in range(n):
+        p, up = centres[i], normals[i].normalized()
+        d = (centres[min(i + 1, n - 1)] - centres[max(i - 1, 0)]).normalized()
+        side = d.cross(up).normalized()
+        w = width * profile[min(i, len(profile) - 1)]
+        c = colour(i / n)
+        for k in (-1, 0, 1):
+            verts.append(p + side * (k * w) + up * (roof * w if k == 0 else -roof * w))
+            shade_n.append((up + side * (k * soften)).normalized())
+            cols.append(c if k else tuple(min(1.0, x * shaft) for x in c))
+    d = (centres[-1] - centres[-2]).normalized()
+    verts.append(centres[-1] + d * width * profile[min(n - 1, len(profile) - 1)] * 0.8)
+    shade_n.append(normals[-1].normalized())
+    cols.append(colour(1.0))
+    faces = []
+    for i in range(n - 1):
+        a, b = i * 3, i * 3 + 3
+        faces += [(a, a + 1, b + 1, b), (a + 1, a + 2, b + 2, b + 1)]
+    a, tip = (n - 1) * 3, n * 3
+    faces += [(a, a + 1, tip), (a + 1, a + 2, tip)]
+    out = []
+    for f in faces:  # wound to face the way the form does
+        face_n = (verts[f[1]] - verts[f[0]]).cross(verts[f[2]] - verts[f[0]])
+        out.append(f if face_n.dot(shade_n[f[0]] + shade_n[f[2]]) >= 0 else tuple(reversed(f)))
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(verts, [], out)
+    for p in me.polygons:
+        p.use_smooth = True
+    me.materials.append(mat)
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    set_colors(ob, cols)
+    me.normals_split_custom_set_from_vertices(shade_n)
+    return ob
+
+
+def coat(name, surface, mat, count, flow, length, width, base, tip, keep=None, lift=0.10, seed=4, jitter=0.12,
+         wave=0.0, fall=0.15, rings=6, profile=FUR, shade_root=0.78):
+    """Locks rooted on a skin that creep over it the way flow(p) runs, each tip resting on the one below: a groomed
+    pelt or a bird's body feathers. base may be a colour or a function of the root; the tip blends toward `tip`."""
+    rnd = random.Random(seed)
+    me = surface.data
+    tree = BVHTree.FromObject(surface, bpy.context.evaluated_depsgraph_get())
+    spots = [(v.co.copy(), v.normal.copy()) for v in me.vertices if keep is None or keep(v.co, v.normal)]
+    # more roots than vertices are wanted on a coarse skin, so take face centres too
+    spots += [(p.center.copy(), p.normal.copy()) for p in me.polygons if keep is None or keep(p.center, p.normal)]
+    rnd.shuffle(spots)
+    area = sum(p.area for p in me.polygons if keep is None or keep(p.center, p.normal))
+    gap = math.sqrt(area / max(1, count)) * 0.66
+    chosen = []
+    for p, n in spots:
+        if all((p - q).length > gap for q, _ in chosen):
+            chosen.append((p, n))
+            if len(chosen) >= count:
+                break
+    locks = []
+    for p, n in chosen:
+        ln = (length(p) if callable(length) else length) * rnd.uniform(0.82, 1.18)
+        w = width * rnd.uniform(0.85, 1.15)
+        phase, turn = rnd.uniform(0, 6.28), rnd.uniform(-jitter, jitter)
+        over = rnd.uniform(0.004, 0.012)  # each sits a little differently, so none fight for the same depth
+        at, up = p.copy(), n.copy()
+        centres, normals = [], []
+        for i in range(rings):
+            t = i / (rings - 1)
+            d = V(flow(at)) + V((0, 0, -fall * 2.0 * t))
+            d = d - up * d.dot(up)
+            d = d.normalized() if d.length > 0.05 else V((0, 0, -1))
+            side = d.cross(up).normalized()
+            d = (d + side * (turn + wave * math.cos(phase + t * 4.2))).normalized()
+            centres.append(at + up * (over + 0.22 * w + lift * ln * t))  # its edges stay clear of the skin
+            normals.append(up.copy())
+            q = at + d * (ln / (rings - 1))
+            hit, hn, _, _ = tree.find_nearest(q)
+            if hit is None or (q - hit).dot(hn) > ln * 0.25:  # run off an edge: hang on from here
+                at = q
+            else:
+                at, up = hit, up.lerp(hn, 0.7).normalized()
+        col = base(p) if callable(base) else base
+        k = rnd.uniform(0.90, 1.08)
+        col = tuple(min(1.0, x * k) for x in col)
+
+        def along(t, col=col):
+            c = mix(col, tip, max(0.0, t - 0.4) * 0.9)
+            s = shade_root + (1.0 - shade_root) * min(1.0, t * 2.0)
+            return tuple(x * s for x in c)
+
+        locks.append(ribbon(name, centres, normals, w, along, mat, profile=profile))
+    return join(locks, name)
+
+
+def soft_feather(a, direction, length, width, main, end, mat, facing, droop=0.06, rings=6):
+    """A flight feather with a broad vane, a pale shaft and a round end, lit as part of the wing it lies in."""
+    a, d = V(a), V(direction).normalized()
+    path = [a, a + d * length * 0.35, a + d * length * 0.72 + V((0, 0, -length * droop * 0.4)), a + d * length + V((0, 0, -length * droop))]
+    pts = spline(path, rings)
+    up = V(facing) - d * V(facing).dot(d)
+    up.normalize()
+    return ribbon("feather", pts, [up] * len(pts), width, lambda t: mix(main, end, max(0.0, t - 0.45) * 1.5), mat,
+                  profile=VANE, roof=0.10, soften=0.30, shaft=1.35)
