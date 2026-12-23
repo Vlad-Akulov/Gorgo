@@ -26,3 +26,9 @@ alone: a slowed hero, a halved income or dearer prices.
 - **Wake the Minotaur, Turn the Labyrinth, the whispers** act underground, where only the Spartan goes. No surface blow reaches down there.
 - **Seal the shrines** matters to the Spartan alone, the only one who claims them.
 - **Roaming monsters** (the wandering creatures outside the four beast kinds) cannot be hurt by anything yet, the Gods included.
+
+## The opening
+
+While anyone in either city is alive the followers pray at least 0.6 Devotion a second (`prayers_min_per_s`). In a
+full match played as the Gods, the first six minutes were the empty stretch: young cities are a handful of units, and
+a power could be afforded only every two minutes or so from them. Past twenty followers nothing changes.

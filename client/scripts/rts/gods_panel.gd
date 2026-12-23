@@ -58,6 +58,7 @@ var _src_button: Button
 var _age := 0.0
 var sources_label: Label
 const FOLLOWER_RATE := 0.03  # Devotion per second per living Theban unit (GodConfig.per_follower_per_s)
+const PRAYERS_MIN := 0.6     # ... and the least they pray while anyone is alive (GodConfig.prayers_min_per_s)
 const GIANT_AFTER_S := 360   # no Giant before this much of the match (GodConfig.giant_after_s)
 var buttons := {}
 const KEY_OF := {1: "1", 2: "2", 3: "3", 4: "4", 5: "5", 6: "6", 7: "7", 8: "8", 9: "9", 10: "0", 11: "-", 12: "="}  # the rest are click only
@@ -183,7 +184,7 @@ func _process(dt: float) -> void:
 	hint_label.visible = _age < 20.0  # the one-line goal fades
 	var me: Dictionary = view.me()
 	var followers := followers_now()
-	sources_label.text = "DEVOTION comes from:\n- Followers in Thebes and Athens: +%.2f/s each (%d alive now: +%.2f/s)\n- Every unit raised +2, every unit lost -4\n- Half of what the Spartan earns at shrines, beasts, the relic, the riddle, the Minotaur\n- The Spartan dying: +15\n- A quarter of every shop sale" % [FOLLOWER_RATE, followers, followers * FOLLOWER_RATE]
+	sources_label.text = "DEVOTION comes from:\n- Followers in Thebes and Athens: +%.2f/s each, never less than 0.6/s together (%d alive now: +%.2f/s)\n- Every unit raised +2, every unit lost -4\n- Half of what the Spartan earns at shrines, beasts, the relic, the riddle, the Minotaur\n- The Spartan dying: +15\n- A quarter of every shop sale" % [FOLLOWER_RATE, followers, prayer_rate()]
 	if followers == 0:
 		sources_label.text += "\nNo followers yet: the cities have no units, so only the Spartan's deeds pay (needs a Spartan and a Theban player or bot)."
 	var dev := int(me.get("devotion", 0))
@@ -404,6 +405,12 @@ func key(code: int) -> bool:
 	return false
 
 ## Living units of the two cities: the Gods' followers.
+## What the followers pay a second (gods.cpp tick_gods).
+func prayer_rate() -> float:
+	var followers := followers_now()
+	return maxf(followers * FOLLOWER_RATE, PRAYERS_MIN) if followers > 0 else 0.0
+
+
 func followers_now() -> int:
 	var n := 0
 	var w = view._world
