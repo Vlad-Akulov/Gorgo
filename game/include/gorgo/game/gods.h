@@ -85,21 +85,29 @@ struct GodConfig {
     // seconds before anything happens (docs/features/god-omens.md).
     float warn_s = 2.5f;
     float giant_warn_s = 4.0f;
-    // Deals (Gods as patrons): the Gods offer a seat a boon with a vow. The offer costs Devotion up front, is refunded if
-    // refused or ignored, and pays more if the vow is kept; a broken vow brings a curse on the oath-breaker.
-    int forge_bronze = 30;              // Hephaestus' Forge: silver to Athens, and every Farm filled
-    int deal_cost = 30;
-    int deal_kept_devotion = 45;        // paid to the Gods when the vow is kept (cost 30, so +15 net)
-    int deal_kept_kleos = 2;            // the seat's reward for keeping it
-    float deal_offer_s = 25.0f;         // how long an offer stands before it lapses
-    float deal_vow_s = 120.0f;
-    int deal_vow_kleos = 8;             // the vow: earn this much Kleos within deal_vow_s
-    float deal_cooldown_s = 15.0f;      // between offers
-    int descent_hp_pct = 30;            // the Descent deals: a lasting bonus to a solo hero's health
-    float aegis_s = 8.0f;               // Athena's Aegis: the Spartan cannot be hurt this long and is healed
-    int hermes_drachma = 80;
-    int demeter_bronze = 120, demeter_wood = 60;
-    int poseidon_silver = 100;
+    // Pacts (docs/features/god-pacts.md): a task for a lasting boon. The oracle offers them to every seat for free; the Gods
+    // may offer one of their choosing, which carries a curse if the task is not done in time.
+    bool oracle_pacts = true;
+    float pact_first_s = 45.0f;         // when the oracle first speaks
+    float pact_gap_s = 25.0f;           // after a pact of its ends, lapses or is refused
+    float deal_offer_s = 40.0f;         // how long an offer stands before it lapses
+    float deal_vow_s = 300.0f;          // time to do the task
+    int deal_cost = 30;                 // the Gods' price for offering one (back if it is refused or ignored)
+    int deal_taken_devotion = 10;       // to the Gods whenever any pact is accepted
+    int deal_kept_devotion = 45;        // ... when one they offered is completed
+    int oracle_kept_devotion = 15;      // ... when one of the oracle's is
+    int deal_broken_devotion = 20;      // ... when one they offered runs out (and the seat is cursed)
+    int deal_kept_kleos = 2;            // to the seat that completes a pact
+    float deal_cooldown_s = 15.0f;      // between the Gods' offers
+    // The boons.
+    int pact_damage_pct = 50;           // Ares' Wrath: javelins hit harder
+    int descent_hp_pct = 30;            // Minos' Descent: the hero's health
+    int pact_armour_pct = 20;           // Athena's Aegis: damage the hero shrugs off
+    int pact_pop = 10;                  // room for more people
+    int pact_sales_pct = 150;           // gold a buyer makes from what the Spartan sells it, percent of what it paid
+    int pact_soldier_hp_pct = 30;       // Ares' Banner
+    int pact_forge_pct = 150;           // Hephaestus' Forge: Workshop speed
+    int pact_march_pct = 130;           // Poseidon's Tide: caravan and guard speed
     // The Giant (a late-game power): descends for giant_s seconds, cannot be hurt, and stomps every giant_stomp_s.
     // Crush walks to the aimed point and then on to the nearest Theban units and buildings; Hunt tracks the Spartan.
     float giant_after_s = 360.0f;       // not before this much of the match has passed
@@ -123,24 +131,46 @@ struct GodConfig {
 
 enum class Power : uint8_t { LameFoot = 1, BadHarvest = 2, MarketFever = 3, Earthquake = 4, Summon = 5, Stillness = 6, RouseBeasts = 7, WakeMinotaur = 8, Plague = 9, SealShrines = 10, Smite = 11, Daimon = 12, GiantCrush = 15, GiantHunt = 16, Guide = 17, Mislead = 18, RaiseCrag = 19, River = 20, Pass = 21, Turn = 22, CastBelow = 23 };
 
-// Deals ride the Power command: the Gods offer with `building` = a DealId, any other seat answers with kDealAccept or
+// Pacts ride the Power command: the Gods offer with `building` = a DealId, any other seat answers with kDealAccept or
 // kDealRefuse. They replicate as objective rows of kind 9 (see schema.h).
-enum class DealId : uint8_t { AthenasAegis = 101, HermesPurse = 102, DemetersHarvest = 103, AresBanner = 104, PoseidonsTide = 105, MinosDescent = 106, HephaestusForge = 107 };
+enum class DealId : uint8_t {
+    ArtemisHunt = 101, AresWrath = 102, AthenasAegis = 103, MinosDescent = 104,
+    HestiasFlame = 105, ThebanRoad = 106, AresBanner = 107,
+    AthenasOlive = 108, AthenianRoad = 109, HephaestusForge = 110,
+    MerchantRoad = 111, PoseidonsTide = 112, ZeusXenios = 113,
+};
 inline constexpr uint32_t kDealAccept = 200, kDealRefuse = 201;
+enum class PactTask : uint8_t { Monsters, Soldiers, Douse, Loot, BeaconLit, Cargo, Standards, Raise, ArmsForged, Counter };
+enum class PactBoon : uint8_t { ExtraShot, Damage, Armour, Health, PopRoom, SalesGold, SoldierHealth, ForgeSpeed, March };
 struct DealInfo {
     DealId id;
-    Faction target;  // whose seat it is offered to (the Spartan hero seat, Thebes, the Merchants)
+    Faction target;  // whose seat it is offered to
     const char* name;
-    };
-inline constexpr DealInfo kDeals[] = {
-    {DealId::AthenasAegis, Faction::Sparta, "Athena's Aegis"},
-    {DealId::HermesPurse, Faction::Sparta, "Hermes' Purse"},
-    {DealId::DemetersHarvest, Faction::Thebes, "Demeter's Harvest"},
-    {DealId::AresBanner, Faction::Thebes, "Ares' Banner"},
-    {DealId::PoseidonsTide, Faction::Merchants, "Poseidon's Tide"},
-    {DealId::MinosDescent, Faction::Sparta, "Minos' Descent"},
-    {DealId::HephaestusForge, Faction::Athens, "Hephaestus' Forge"},
+    PactTask task;
+    int goal;        // of the task's unit: kills, seconds, cargo ...
+    PactBoon boon;
 };
+// Goals are guesses (client/scripts/pacts.gd says the same in words).
+inline constexpr DealInfo kDeals[] = {
+    {DealId::ArtemisHunt, Faction::Sparta, "Artemis' Hunt", PactTask::Monsters, 10, PactBoon::ExtraShot},
+    {DealId::AresWrath, Faction::Sparta, "Ares' Wrath", PactTask::Soldiers, 15, PactBoon::Damage},
+    {DealId::AthenasAegis, Faction::Sparta, "Athena's Aegis", PactTask::Douse, 2, PactBoon::Armour},
+    {DealId::MinosDescent, Faction::Sparta, "Minos' Descent", PactTask::Loot, 2, PactBoon::Health},
+    {DealId::HestiasFlame, Faction::Thebes, "Hestia's Flame", PactTask::BeaconLit, 60, PactBoon::PopRoom},
+    {DealId::ThebanRoad, Faction::Thebes, "Hermes' Road", PactTask::Cargo, 20, PactBoon::SalesGold},
+    {DealId::AresBanner, Faction::Thebes, "Ares' Banner", PactTask::Standards, 2, PactBoon::SoldierHealth},
+    {DealId::AthenasOlive, Faction::Athens, "Athena's Olive", PactTask::Raise, 6, PactBoon::PopRoom},
+    {DealId::AthenianRoad, Faction::Athens, "Hermes' Road", PactTask::Cargo, 20, PactBoon::SalesGold},
+    {DealId::HephaestusForge, Faction::Athens, "Hephaestus' Forge", PactTask::ArmsForged, 8, PactBoon::ForgeSpeed},
+    {DealId::MerchantRoad, Faction::Merchants, "Hermes' Road", PactTask::Cargo, 30, PactBoon::SalesGold},
+    {DealId::PoseidonsTide, Faction::Merchants, "Poseidon's Tide", PactTask::Counter, 150, PactBoon::March},
+    {DealId::ZeusXenios, Faction::Merchants, "Zeus Xenios", PactTask::Raise, 4, PactBoon::SoldierHealth},
+};
+inline const DealInfo* deal_info(uint32_t id) {
+    for (const DealInfo& d : kDeals)
+        if (uint32_t(d.id) == id) return &d;
+    return nullptr;
+}
 
 // A divine unit (see GodConfig, Daimons). Replicated as an objective row of kind 5.
 struct Divine {

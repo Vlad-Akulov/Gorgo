@@ -570,7 +570,7 @@ func _build_hud() -> void:
 	add_child(_help)
 	_whisper = WhisperCue.new()
 	add_child(_whisper)
-	add_child(DealPopup.new())  # the Gods' deals: Y accepts, N refuses
+	add_child(DealPopup.new())  # pacts: Enter takes one, \ passes
 	if not _args.has("nointro"):
 		_intro = IntroBanner.make("You are the Spartan. Win by earning Kleos.", [
 			"Find a Theban mine (their guards gather there) and stand beside it for 4 s: strips it, +3 Kleos.",

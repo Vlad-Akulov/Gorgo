@@ -449,7 +449,6 @@ struct Player {
     uint32_t entity = 0;  // id of the player's private state entity
     int standards = 0;
     bool maze_map = false;   // holds Ariadne's map of the Labyrinth: the first beast slain (a Spartan) or the till robbed
-    bool descended = false;  // took a Descent deal: more health for good, 
 };
 
 
@@ -586,6 +585,7 @@ public:
     // Live plus queued units of a Theban player, and the cap Sow enforces.
     size_t population(uint8_t player) const;
     size_t population_cap() const;
+    size_t population_cap(uint8_t player) const;  // with any pact's extra room
     double dt() const { return 1.0 / config_.tick_hz; }
 
     // ---- seasons, shrines and the shop (trade.h, game/src/trade.cpp) ----------------
@@ -719,14 +719,24 @@ public:
     void set_maze_exit(Vec2 at, bool open) { maze_exit_ = at, maze_exit_open_ = open; }
     struct Deal {
         uint32_t row = 0;       // replication id
-        DealId id = DealId::AthenasAegis;
+        DealId id = DealId::ArtemisHunt;
         uint8_t target = 0;     // player index
-        bool active = false;    // accepted: the vow is running
-        float left = 0;         // offer or vow time left
-        int kleos_at = 0;       // the seat's Kleos when it accepted
+        bool active = false;    // accepted: the task is under way
+        bool from_gods = false; // the Gods offered it (else the oracle): missing it brings a curse
+        float left = 0;         // offer or task time left
+        float done = 0;         // of the task's goal
+    };
+    struct Blessing {           // a completed pact: its boon lasts the match
+        uint32_t row = 0;
+        DealId id = DealId::ArtemisHunt;
+        uint8_t target = 0;
     };
     const std::vector<Deal>& deals() const { return deals_; }
-    int deal_progress(const Deal& d) const;  // Kleos earned toward the vow
+    const std::vector<Blessing>& blessings() const { return blessings_; }
+    int deal_progress(const Deal& d) const;
+    bool blessed(uint8_t player, PactBoon boon) const;
+    // Something a pact may be counting was done by `player`.
+    void pact_progress(uint8_t player, PactTask task, float n = 1);
     float lame_left() const { return lame_left_; }
     float harvest_left() const { return harvest_left_; }
     void add_devotion_for_tests(double amount) { add_devotion(amount); }
@@ -760,11 +770,16 @@ private:
     void tick_deals(float dt);
     void tick_giants(float dt);
     CommandResult cast_whisper(bool guide);
-    void apply_deal_boon(const Deal& d);
+    void complete_deal(size_t index);
+    void tick_oracle(float dt);
+    bool can_offer(uint8_t player, const DealInfo& info) const;
+    void push_offer(uint8_t player, DealId id, bool from_gods);
+    void sale_to(Player& buyer, double paid);
     void apply_deal_wrath(const Deal& d);
     void end_deal(size_t index);
     void fire_javelin(Hero& h);
     // combat.cpp: projectiles, melee weapons and their effects
+    std::vector<float> shot_fan(uint8_t player) const;
     void use_weapon(Hero& h);
     bool tick_bow(Hero& h, bool held, float dt);  // true when the weapon in hand is a bow (which it then handles)
     void launch_projectile(Hero& h, const WeaponDef& w, float yaw, int damage_pct, float speed_scale = 1.0f);
@@ -860,6 +875,9 @@ private:
     std::vector<Whisper> whispers_;
     std::vector<Vec2> maze_goals_;
     std::vector<Deal> deals_;
+    std::vector<Blessing> blessings_;
+    float oracle_wait_[8] = {};
+    uint8_t oracle_next_[8] = {};
     float deal_cd_ = 0;
     float lame_left_ = 0, harvest_left_ = 0, market_left_ = 0, stillness_left_ = 0, rouse_left_ = 0;
     std::vector<Omen> omens_;

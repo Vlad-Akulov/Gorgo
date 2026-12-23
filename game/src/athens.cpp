@@ -247,11 +247,12 @@ void Sim::tick_athens(float dt) {
             if (b.prod >= a.grain_s) b.prod = 0, ++b.stock;
         } else if (b.kind == BuildingKind::Workshop) {
             if (b.input < a.grain_per_arm || b.stock >= a.arms_cap) continue;
-            b.prod += dt;
+            b.prod += dt * (blessed(b.owner, PactBoon::ForgeSpeed) ? float(config_.gods.pact_forge_pct) / 100.0f : 1.0f);
             if (b.prod < a.arm_s) continue;
             b.prod = 0, b.input -= a.grain_per_arm;
             const int made = b.timber > 0 ? 2 : 1;  // Theban timber keeps the forge hot: twice the Arms from the same Grain
             if (b.timber > 0) --b.timber;
+            pact_progress(b.owner, PactTask::ArmsForged, float(std::min(a.arms_cap - b.stock, made)));
             b.stock = std::min(a.arms_cap, b.stock + made);
         }
     }

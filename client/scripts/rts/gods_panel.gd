@@ -37,17 +37,11 @@ const REFUSALS := {
 var _last_cast := 0
 var _last_cast_at := -10000
 
-const DEAL_BUTTONS := [
-	{"id": 101, "name": "Athena's Aegis", "to": "Spartan", "what": "Offer the Spartan 8 s of invulnerability and a full heal. Vow: 8 Kleos in 2 minutes, or he is slowed."},
-	{"id": 102, "name": "Hermes' Purse", "to": "Spartan", "what": "Offer the Spartan 80 Drachma. Vow: 8 Kleos in 2 minutes, or he is slowed."},
-	{"id": 103, "name": "Demeter's Harvest", "to": "Thebes", "what": "Offer Thebes 15 silver and 7 wood. Vow: 8 Kleos in 2 minutes, or their income is halved."},
-	{"id": 104, "name": "Ares' Banner", "to": "Thebes", "what": "Offer Thebes a full heal for every unit. Vow: 8 Kleos in 2 minutes, or their income is halved."},
-	{"id": 106, "name": "Minos' Descent", "to": "Spartan", "what": "Drop the Spartan into the Labyrinth with +30% health for good. Vow: 8 Kleos in 2 minutes, or he is slowed."},
-	{"id": 105, "name": "Poseidon's Tide", "to": "Merchants", "what": "Offer the Merchants 100 Silver. Vow: 8 Kleos in 2 minutes, or prices rise."},
-	{"id": 107, "name": "Hephaestus' Forge", "to": "Athens", "what": "Offer Athens 30 silver and every Farm filled with Grain. Vow: 8 Kleos in 2 minutes, or their income is halved."},
-]
+const SEATS := [[Net.FACTION_SPARTA, "Spartan"], [Net.FACTION_THEBES, "Thebes"], [Net.FACTION_ATHENS, "Athens"], [Net.FACTION_MERCHANTS, "Merchants"]]
 var _deal_status: Label
-var _deal_buttons := {}
+var _deal_buttons := {}   # pact id -> button; one seat's pacts show at a time
+var _seat_tabs := {}      # faction -> button
+var _deal_seat: int = Net.FACTION_SPARTA
 var view
 var _below: MazeMapHud  # the Gods see under the ground too: the Labyrinth, while a runner is in it
 var selected_daimon := 0        # id of the Daimon the Gods picked (click one), 0 = none
@@ -100,18 +94,26 @@ func _ready() -> void:
 		b.tooltip_text = str(p.what)
 		grid.add_child(b)
 		buttons[int(p.id)] = b
-	col.add_child(_label("DEALS  (30 Devotion; refunded if refused, +15 if the vow is kept)", UiKit.FONT_SMALL, UiKit.accent_text()))
+	col.add_child(_label("PACTS  (30 Devotion; back if passed. You gain when one is taken and done)", UiKit.FONT_SMALL, UiKit.accent_text()))
+	var tabs := HBoxContainer.new()
+	col.add_child(tabs)
+	for seat in SEATS:
+		var tb := Button.new()
+		tb.toggle_mode = true
+		tb.text = seat[1]
+		tb.pressed.connect(func() -> void: _deal_seat = int(seat[0]))
+		tabs.add_child(tb)
+		_seat_tabs[int(seat[0])] = tb
 	var deals := GridContainer.new()
 	deals.columns = 2
 	col.add_child(deals)
-	for d in DEAL_BUTTONS:
+	for id in DealPopup.PACTS:
 		var db := Button.new()
 		db.custom_minimum_size = Vector2(250, 24)
-		db.text = "%s  >  %s" % [d.name, d.to]
-		db.tooltip_text = str(d.what)
-		db.pressed.connect(func() -> void: Net.send_command({"type": "power", "id": int(d.id)}))
+		db.text = str(DealPopup.PACTS[id].name)
+		db.pressed.connect(func() -> void: Net.send_command({"type": "power", "id": int(id)}))
 		deals.add_child(db)
-		_deal_buttons[int(d.id)] = db
+		_deal_buttons[int(id)] = db
 	_deal_status = _label("", UiKit.FONT_SMALL, UiKit.MUTED)
 	col.add_child(_deal_status)
 	_daimon_box = PanelContainer.new()
@@ -179,19 +181,30 @@ func _process(dt: float) -> void:
 		sources_label.text += "\nNo followers yet: the cities have no units, so only the Spartan's deeds pay (needs a Spartan and a Theban player or bot)."
 	var dev := int(me.get("devotion", 0))
 	var parts_d := []
+	var taken := {}  # pact ids their seat already holds or is at
 	for o in Net.world.get("objectives", []):
-		if int(o[1]) != 9:
+		if int(o[1]) != 9 or not DealPopup.PACTS.has(int(o[3])):
 			continue
-		var dname := "deal"
-		for d in DEAL_BUTTONS:
-			if int(d.id) == int(o[3]):
-				dname = "%s (%s)" % [d.name, d.to]
-		parts_d.append("%s: %s" % [dname, ("vow %d/8 Kleos, %ds left" % [int(o[6]), int(float(o[4]) / 100.0 * 120.0)]) if int(o[5]) == 1 else "waiting for an answer"])
-	_deal_status.text = "\n".join(parts_d) if not parts_d.is_empty() else "No deal standing."
-	for d in DEAL_BUTTONS:
-		var db := _deal_buttons[int(d.id)] as Button
-		db.disabled = dev < 30
-		db.tooltip_text = str(d.what) if not db.disabled else "%s\nNeeds 30 Devotion, you have %d." % [d.what, dev]
+		var p: Dictionary = DealPopup.PACTS[int(o[3])]
+		var state := int(o[5]) & 3
+		if state != 0:
+			taken[int(o[3])] = true
+		var who := ""
+		for seat in SEATS:
+			if int(seat[0]) == int(p.seat):
+				who = seat[1]
+		if (int(o[5]) & 4) != 0 and state != 2:  # one of the Gods' own
+			parts_d.append("%s (%s): %s" % [p.name, who, "%d / %d, %d s left" % [mini(int(o[6]), int(p.goal)), p.goal, int(float(o[4]) / 100.0 * DealPopup.TASK_S)] if state == 1 else "waiting for an answer"])
+	_deal_status.text = "\n".join(parts_d) if not parts_d.is_empty() else "No pact of yours is standing."
+	for f in _seat_tabs:
+		(_seat_tabs[f] as Button).button_pressed = f == _deal_seat
+	for id in _deal_buttons:
+		var p: Dictionary = DealPopup.PACTS[id]
+		var db := _deal_buttons[id] as Button
+		db.visible = int(p.seat) == _deal_seat
+		db.disabled = dev < 30 or taken.has(id)
+		var why := "\nAlready theirs or under way." if taken.has(id) else ("\nNeeds 30 Devotion, you have %d." % dev if dev < 30 else "")
+		db.tooltip_text = "Task: %s.\nBoon: %s.%s" % [p.task, p.boon, why]
 	var cd: Array = me.get("cd", [])
 	for p in POWERS:
 		var left := int(cd[int(p.id) - 1]) if cd.size() >= int(p.id) else 0

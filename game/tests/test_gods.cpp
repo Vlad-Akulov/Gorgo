@@ -698,7 +698,6 @@ TEST(gods_aimed_blows_sink_merchant_ships_and_the_hunt_takes_any_side) {
 TEST(gods_offer_athens_a_deal_and_only_athens_pays_for_breaking_it) {
     AllSides r;
     r.give(1000);
-    const double before = r.sim.player(r.at)->bronze;
     Command c;
     c.type = Command::Type::Power;
     c.building = uint32_t(DealId::HephaestusForge);
@@ -707,7 +706,6 @@ TEST(gods_offer_athens_a_deal_and_only_athens_pays_for_breaking_it) {
     yes.type = Command::Type::Power;
     yes.building = kDealAccept;
     CHECK(r.sim.command(r.at, yes) == CommandResult::Ok);
-    CHECK(r.sim.player(r.at)->bronze >= before + r.sim.config().gods.forge_bronze);
     run(r.sim, r.sim.config().gods.deal_vow_s + 0.1);
     CHECK(r.sim.deals().empty());
     CHECK_EQ(r.sim.harvest_left(), 0.0f);  // Thebes is not punished for it

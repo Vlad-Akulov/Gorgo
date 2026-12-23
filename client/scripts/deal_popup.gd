@@ -1,109 +1,119 @@
 class_name DealPopup
 extends CanvasLayer
-## The Gods' deals, as the other seats see them (game/include/gorgo/game/gods.h, "Deals"). An offer pops up with what you
-## get, what the vow is and what breaking it costs; Y accepts, N refuses (buttons work too). Once accepted, a small tracker
-## shows the vow. Rows: objective kind 9 = [id, 9, target_player, deal_id, time_left_pct, vow_running, kleos_earned].
+## Pacts, as the seats that can take them see them (docs/features/god-pacts.md). An offer shows the task and the boon; Enter
+## takes it, \ passes (buttons work too). The box below it counts the tasks under way and lists the boons won.
+## Rows: objective kind 9 = [id, 9, seat, pact_id, time_left_pct, state, done]; state 0 offered, 1 under way, 2 won, +4 = the Gods'.
 
-const DEALS := {
-	101: {"name": "Athena's Aegis", "get": "You cannot be hurt for 8 seconds and you are healed to full."},
-	102: {"name": "Hermes' Purse", "get": "You receive 80 Drachma at once."},
-	103: {"name": "Demeter's Harvest", "get": "You receive 15 silver and 7 wood at once."},
-	104: {"name": "Ares' Banner", "get": "Every one of your units is healed to full health."},
-	105: {"name": "Poseidon's Tide", "get": "You receive 100 Silver at once."},
-	106: {"name": "Minos' Descent", "get": "You are dropped into the Labyrinth, healed, and keep 30% more health for the rest of the match."},
-	107: {"name": "Hephaestus' Forge", "get": "You receive 30 silver, and every Farm is filled with Grain."},
+## Goals and boons as in game/include/gorgo/game/gods.h (kDeals, GodConfig).
+const PACTS := {
+	101: {"name": "Artemis' Hunt", "seat": Net.FACTION_SPARTA, "task": "Slay 10 beasts or monsters", "goal": 10, "boon": "every throw and bowshot looses a second javelin or arrow"},
+	102: {"name": "Ares' Wrath", "seat": Net.FACTION_SPARTA, "task": "Slay 15 enemy soldiers", "goal": 15, "boon": "your blows and javelins do 50% more damage"},
+	103: {"name": "Athena's Aegis", "seat": Net.FACTION_SPARTA, "task": "Put out 2 beacons", "goal": 2, "boon": "you take 20% less damage"},
+	104: {"name": "Minos' Descent", "seat": Net.FACTION_SPARTA, "task": "Take 2 treasures in the Labyrinth (you are dropped in at once)", "goal": 2, "boon": "30% more health"},
+	105: {"name": "Hestia's Flame", "seat": Net.FACTION_THEBES, "task": "Keep a beacon lit for 60 s", "goal": 60, "boon": "room for 10 more people"},
+	106: {"name": "Hermes' Road", "seat": Net.FACTION_THEBES, "task": "Deliver 20 cargo with your Traders", "goal": 20, "boon": "what the Spartan sells you earns you 1.5x its price back"},
+	107: {"name": "Ares' Banner", "seat": Net.FACTION_THEBES, "task": "Raze 2 Standards", "goal": 2, "boon": "your soldiers have 30% more health"},
+	108: {"name": "Athena's Olive", "seat": Net.FACTION_ATHENS, "task": "Raise 6 more people", "goal": 6, "boon": "room for 10 more people"},
+	109: {"name": "Hermes' Road", "seat": Net.FACTION_ATHENS, "task": "Deliver 20 cargo with your Traders", "goal": 20, "boon": "what the Spartan sells you earns you 1.5x its price back"},
+	110: {"name": "Hephaestus' Forge", "seat": Net.FACTION_ATHENS, "task": "Forge 8 Arms", "goal": 8, "boon": "your Workshops work half again as fast"},
+	111: {"name": "Hermes' Road", "seat": Net.FACTION_MERCHANTS, "task": "Deliver 30 cargo (a ship home counts 5)", "goal": 30, "boon": "what the Spartan sells you earns you 1.5x its price back"},
+	112: {"name": "Poseidon's Tide", "seat": Net.FACTION_MERCHANTS, "task": "Earn 150 silver from your cut at the counter", "goal": 150, "boon": "your caravans and guards move 30% faster"},
+	113: {"name": "Zeus Xenios", "seat": Net.FACTION_MERCHANTS, "task": "Take on 4 more caravans or guards", "goal": 4, "boon": "your guards have 30% more health"},
 }
-const WRATH := {1: "Lame foot: you are slowed for 8 seconds.", 2: "Bad harvest: your income is halved for 30 seconds.", 5: "Market fever: prices rise for 45 seconds."}
-const VOW_KLEOS := 8   # GodConfig.deal_vow_kleos
-const VOW_S := 120.0   # GodConfig.deal_vow_s
-const OFFER_S := 25.0  # GodConfig.deal_offer_s
+const CURSE := {Net.FACTION_SPARTA: "you are slowed", Net.FACTION_THEBES: "your income is halved for a while", Net.FACTION_ATHENS: "your income is halved for a while", Net.FACTION_MERCHANTS: "prices rise for a while"}
+const TASK_S := 300.0  # GodConfig.deal_vow_s
+const OFFER_S := 40.0  # GodConfig.deal_offer_s
 
 var _panel: PanelContainer
 var _title: Label
 var _body: Label
 var _tracker: Label
 var _tracker_box: PanelContainer
-var _shown_id := -1
 
 
 func _ready() -> void:
 	layer = 70
+	var stack := VBoxContainer.new()  # down the right side, out of the middle of the view
+	stack.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	stack.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	stack.offset_top = 150  # (below the cities' own pact line)
+	stack.offset_left = -8
+	stack.offset_right = -8
+	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(stack)
+	_tracker_box = PanelContainer.new()
+	_tracker_box.add_theme_stylebox_override("panel", UiKit.panel_style(0.85))
+	_tracker_box.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_tracker_box.visible = false
+	stack.add_child(_tracker_box)
+	_tracker = UiKit.label("", UiKit.FONT_SMALL, Color.WHITE)
+	_tracker.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_tracker.custom_minimum_size = Vector2(290, 0)
+	_tracker_box.add_child(_tracker)
 	_panel = PanelContainer.new()
 	_panel.add_theme_stylebox_override("panel", UiKit.panel_style(0.95))
-	_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_panel.offset_top = 90
+	_panel.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_panel.visible = false
-	add_child(_panel)
+	stack.add_child(_panel)
 	var col := VBoxContainer.new()
 	_panel.add_child(col)
-	_title = UiKit.label("", UiKit.FONT_HEAD, UiKit.accent_text())
+	_title = UiKit.label("", UiKit.FONT_SMALL, UiKit.accent_text())
 	col.add_child(_title)
 	_body = UiKit.label("", UiKit.FONT_SMALL, Color.WHITE)
 	_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_body.custom_minimum_size = Vector2(520, 0)
+	_body.custom_minimum_size = Vector2(290, 0)
 	col.add_child(_body)
 	var row := HBoxContainer.new()
 	col.add_child(row)
 	var yes := Button.new()
-	yes.text = "Y  Accept the deal"
+	yes.text = "Enter  Take it"
+	yes.focus_mode = Control.FOCUS_NONE
 	yes.pressed.connect(_reply.bind(true))
 	row.add_child(yes)
 	var no := Button.new()
-	no.text = "N  Refuse"
+	no.text = "\\  Pass"
+	no.focus_mode = Control.FOCUS_NONE
 	no.pressed.connect(_reply.bind(false))
 	row.add_child(no)
-	_tracker_box = PanelContainer.new()
-	_tracker_box.add_theme_stylebox_override("panel", UiKit.panel_style(0.9))
-	_tracker_box.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_tracker_box.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_tracker_box.offset_top = 56
-	_tracker_box.offset_bottom = 56
-	_tracker_box.offset_left = -8
-	_tracker_box.offset_right = -8
-	_tracker_box.visible = false
-	add_child(_tracker_box)
-	_tracker = UiKit.label("", UiKit.FONT_BODY, Color.WHITE)
-	_tracker_box.add_child(_tracker)
-
-
-func _my_row() -> Array:
-	for o in Net.world.get("objectives", []):
-		if int(o[1]) == 9 and int(o[2]) == Net.me_player:
-			return o
-	return []
-
-
-func _wrath_text() -> String:
-	var f: int = int(Net.me_faction)
-	return WRATH.get(1 if f == Net.FACTION_SPARTA else (2 if f == Net.FACTION_THEBES or f == Net.FACTION_ATHENS else 5), WRATH[5])
 
 
 func _process(_dt: float) -> void:
-	var row := _my_row()
-	_panel.visible = false
-	_tracker_box.visible = false
-	if row.is_empty():
-		_shown_id = -1
+	var offer := []
+	var lines := []
+	var won := []
+	for o in Net.world.get("objectives", []):
+		if int(o[1]) != 9 or int(o[2]) != Net.me_player or not PACTS.has(int(o[3])):
+			continue
+		var p: Dictionary = PACTS[int(o[3])]
+		match int(o[5]) & 3:
+			0:
+				offer = o
+			1:
+				lines.append("%s: %s\n   %d / %d, %d s left" % [p.name, p.task, mini(int(o[6]), int(p.goal)), p.goal, int(ceil(float(o[4]) / 100.0 * TASK_S))])
+			2:
+				won.append("%s: %s" % [p.name, p.boon])
+	if not won.is_empty():
+		lines.append("BOONS WON\n" + "\n".join(won))
+	_tracker_box.visible = not lines.is_empty()
+	_tracker.text = "\n".join(lines)
+	_panel.visible = not offer.is_empty()
+	if offer.is_empty():
 		return
-	var info: Dictionary = DEALS.get(int(row[3]), {"name": "A deal", "get": "The Gods offer a boon."})
-	var left_pct := float(row[4]) / 100.0
-	if int(row[5]) == 0:  # an offer stands
-		_panel.visible = true
-		_title.text = "THE GODS OFFER YOU A DEAL: %s" % info.name
-		_body.text = "%s\nThe vow: earn %d Kleos within %d minutes. Keep it and you earn 2 bonus Kleos (and the Gods are pleased). Break it and you suffer: %s\nIgnore it or refuse and nothing happens.  (%d s to decide)" % [info.get, VOW_KLEOS, int(VOW_S / 60.0), _wrath_text(), int(ceil(left_pct * OFFER_S))]
-	else:  # the vow is running
-		_tracker_box.visible = true
-		_tracker.text = "Your vow to the Gods (%s)\nEarn Kleos: %d / %d, %d s left" % [info.name, int(row[6]), VOW_KLEOS, int(ceil(left_pct * VOW_S))]
+	var p: Dictionary = PACTS[int(offer[3])]
+	var gods := (int(offer[5]) & 4) != 0
+	_title.text = "%s: %s  (%d s)" % ["THE GODS OFFER A PACT" if gods else "AN ORACLE'S PACT", p.name, int(ceil(float(offer[4]) / 100.0 * OFFER_S))]
+	_body.text = "%s within %d minutes.\nFor the rest of the match %s." % [p.task, int(TASK_S / 60.0), p.boon]
+	if gods:
+		_body.text += "\nIf you take it and fail, %s." % CURSE.get(int(Net.me_faction), "you are cursed")
 
 
-## While an offer stands, Y and N answer it and go no further (N is also the Barracks).
+## While an offer stands, Enter and \ answer it and go no further.
 func _input(event: InputEvent) -> void:
 	var k := event as InputEventKey
-	if k == null or not _panel.visible or not (k.keycode in [KEY_Y, KEY_N]):
+	if k == null or not _panel.visible or not (k.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_BACKSLASH]):
 		return
 	if k.pressed and not k.echo:
-		_reply(k.keycode == KEY_Y)
+		_reply(k.keycode != KEY_BACKSLASH)
 	get_viewport().set_input_as_handled()
 
 

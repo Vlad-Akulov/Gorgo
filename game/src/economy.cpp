@@ -32,7 +32,6 @@ void apply_scarce(SimConfig& c) {
     t.trader_buy_bronze = 1, t.port_bronze = 2, t.post_buy_price = 1;
     t.beacons.bronze_per_s = 0.1f;
     c.world_events.star_bronze /= 8;
-    c.gods.demeter_bronze /= 8, c.gods.demeter_wood /= 8;
     c.merchants.goods_sell_bronze = std::max(1, c.merchants.goods_sell_bronze / 6);
 }
 
