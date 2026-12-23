@@ -106,7 +106,15 @@ bool Sim::shop_open() const { return shop_.exists() && shop_.closed <= 0; }
 // shop on the middle line near the chokepoint (guess: the contested ground, so the Thebes caravan has to cross it).
 void Sim::init_trade() {
     const TradeConfig& t = config_.trade;
+    // Where the config names no spots, a map that does (a generated one) is followed.
+    const auto marked = [this](const char* type, int count) {
+        std::vector<Vec2> out;
+        for (const Feature* f : map_->features_of(type))
+            if (int(out.size()) < count) out.push_back(map_->tile_center(f->tx, f->ty));
+        return out;
+    };
     std::vector<Vec2> spots = t.shrine_spots;
+    if (spots.empty()) spots = marked("shrine", t.shrine_count);
     if (spots.empty()) {
         const float w = map_->world_width(), h = map_->world_height();
         const Vec2 frac[] = {{0.25f, 0.72f}, {0.75f, 0.72f}, {0.5f, 0.62f}, {0.2f, 0.45f}, {0.8f, 0.45f}, {0.5f, 0.85f}, {0.35f, 0.55f}, {0.65f, 0.55f}};
@@ -120,6 +128,7 @@ void Sim::init_trade() {
     }
     {
         std::vector<Vec2> post_at = t.post_spots;
+        if (post_at.empty()) post_at = marked("trade_post", t.post_count);
         if (post_at.empty()) {
             const float w = map_->world_width(), h = map_->world_height();
             const Vec2 frac[] = {{0.3f, 0.33f}, {0.72f, 0.4f}, {0.22f, 0.66f}, {0.78f, 0.62f}};
@@ -135,6 +144,7 @@ void Sim::init_trade() {
     }
     {
         std::vector<Vec2> at = t.beacons.spots;
+        if (at.empty()) at = marked("beacon", t.beacons.count);
         if (at.empty()) {
             const float w = map_->world_width(), h = map_->world_height();
             const Vec2 frac[] = {{0.16f, 0.5f}, {0.84f, 0.5f}, {0.5f, 0.72f}, {0.5f, 0.3f}};

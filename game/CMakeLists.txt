@@ -7,7 +7,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 add_library(gorgo_game
     src/json.cpp
-    src/map.cpp
+    src/map.cpp src/mapgen.cpp
     src/schema.cpp
     src/monsters.cpp
     src/sim.cpp
@@ -94,6 +94,7 @@ if(GORGO_NET_TESTS)
         tests/test_weapons.cpp
         tests/test_gods.cpp
         tests/test_hades.cpp
+        tests/test_mapgen.cpp
         tests/test_merchants.cpp
         tests/test_athens.cpp
     tests/test_selling.cpp
