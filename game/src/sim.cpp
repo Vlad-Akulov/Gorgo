@@ -422,9 +422,9 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
             if (!deep && u->kind != UnitKind::Worker && u->kind != UnitKind::Trader && u->kind != UnitKind::Drummer) {
                 // An order onto a monster is an order to kill it (standing beside one is not enough to notice it).
                 float nearest = 1e30f;
-                for (const auto& [id, b] : beasts_) {
+                for (const auto& [beast, b] : beasts_) {
                     const float d = distance(target, b.pos);
-                    if (b.hp > 0 && !in_maze(b.pos) && d <= beast_kind(b.kind).body + kBeastClick && d < nearest) nearest = d, u->target = id;
+                    if (b.hp > 0 && !in_maze(b.pos) && d <= beast_kind(b.kind).body + kBeastClick && d < nearest) nearest = d, u->target = beast;
                 }
                 if (u->target) u->order = Unit::Order::Attack;
             }
