@@ -87,6 +87,19 @@ int Sim::item_price(uint8_t player, const ItemInfo& item, int level) const {
     return std::max(1, int(int64_t(config_.economy.scarce && item.buyer == Faction::Thebes ? std::max(1, item.cost[level] / 12) : item.cost[level]) * (100 - standing_pct(player)) * fever * markup_pct(false, item.buyer) / 1000000));
 }
 
+Sim::ShopPrices Sim::shop_prices() const {
+    const int fever = market_left_ > 0 ? 100 + config_.gods.market_price_pct : 100;
+    ShopPrices out;
+    out.sparta_pct = fever * markup_pct(false, Faction::Sparta) / 100;
+    out.thebes_pct = fever * markup_pct(false, Faction::Thebes) / 100;
+    out.weapon_pct = markup_pct(true, Faction::Sparta);
+    for (int slot = 0; slot < kWeaponOffers; ++slot)
+        if (withheld(true, slot, Faction::Sparta)) out.withheld |= uint8_t(1u << slot);
+    if (withheld(false, 0, Faction::Sparta)) out.withheld |= 8;
+    if (withheld(false, 0, Faction::Thebes)) out.withheld |= 16;
+    return out;
+}
+
 bool Sim::shop_open() const { return shop_.exists() && shop_.closed <= 0; }
 
 // Shrines and the shop stand where the map says, or at fixed fractions of the map: shrines on the Spartan's half, the

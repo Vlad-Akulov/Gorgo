@@ -561,13 +561,16 @@ func _update_shop(me: Dictionary, bronze: int) -> void:
 			b.disabled = true
 			b.tooltip_text = "The Exchange sells this from season %d." % int(it.season[lv])
 		else:
-			var p := ShopItems.price(it, lv, standing)
+			var pct := ShopItems.markup(shop, 1)
+			var p := ShopItems.price(it, lv, standing, pct)
 			if view.is_scarce():
-				p = maxi(1, maxi(1, int(it.cost[lv]) / 12) * (100 - standing) / 100)
+				p = ShopItems.charged(maxi(1, int(it.cost[lv]) / 12), standing, pct)
 			b.text = "%s\n%d %s" % [it.name, p, view.coin().to_lower()]  # named like every other price
 			var why := ""
 			if not bool(shop.get("open", true)):
 				why = "The Exchange is shut: it was looted."
+			elif int(shop.get("withheld", 0)) & 16:
+				why = "The Merchants are boycotting you."
 			elif bronze < p:
 				why = "Not enough %s: it costs %d, you have %d." % [view.coin(), p, bronze]
 			b.disabled = why != ""  # (the row only shows with a unit at the Exchange)

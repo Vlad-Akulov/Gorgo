@@ -66,6 +66,7 @@ void GameServer::reset_match() {
         monster_first_id_ = sim_->reserve_ids(uint32_t(config_.monsters->size()));
     }
     god_fx_id_ = sim_->reserve_ids(1);
+    prices_id_ = sim_->reserve_ids(1);
     pocket_reset();
     maze_reset();
 }
@@ -480,6 +481,14 @@ void GameServer::publish() {
         s.reserved[1] = uint8_t(std::clamp(int(std::lround(o.radius)), 0, 255));
         s.pack(out);
         upsert(o.id, kTypeObjective, buf, kNodeStateSize, o.pos, 0, Faction::None);
+    }
+    if (sim_->shop().exists()) {  // what the counter charges just now: kind 20, see schema.h
+        const Sim::ShopPrices pr = sim_->shop_prices();
+        NodeState s;
+        s.x_cm = pr.sparta_pct | pr.thebes_pct << 16, s.y_cm = pr.weapon_pct | pr.withheld << 16;
+        s.owner = kObjPrices;
+        s.pack(out);
+        upsert(prices_id_, kTypeObjective, buf, kNodeStateSize, {0, 0}, 0, Faction::None);
     }
     for (const Sim::TileEdit& e : sim_->tile_edits()) {  // reshaped ground: kind 14, see schema.h
         const Vec2 at = sim_->map().tile_center(e.tx, e.ty);

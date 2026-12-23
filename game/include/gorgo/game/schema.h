@@ -41,6 +41,10 @@ inline constexpr uint8_t kObjTile = 14;  // a tile the Gods reshaped: x, y = its
 inline constexpr uint8_t kObjExit = 15;  // Labyrinth: the way out with a prize (reserved[0] = 1 while it rests after someone took it)
 // Which Labyrinth hallways are open, as bits: x_cm = 0..31, y_cm = 32..63, progress = 64..71, reserved = 72..87. Not a place.
 inline constexpr uint8_t kObjShift = 16;
+// What the Exchange's prices are multiplied by just now (the Merchants' markup and Market fever), so a shop can show what
+// will be charged: x = percent for Spartan upgrades | Theban upgrades << 16, y = percent for weapons | boycott bits << 16
+// (bits 0..2 the weapons, 3 Spartan upgrades, 4 Theban upgrades). Not a place; the bridge folds it into "shop".
+inline constexpr uint8_t kObjPrices = 20;
 inline constexpr uint8_t kObjLode = 19;  // ore laid bare in a cleaved pass
 inline constexpr uint8_t kObjAltar = 17, kObjHoard = 18;  // Labyrinth rooms: a shrine (reserved[0] = 1 while it rests), a treasure (1 once taken)
 inline constexpr uint8_t kObjWorldEvent = 12;  // a world event: progress = time left percent, reserved[0] = WorldEventKind, reserved[1] = seconds left (cap 255), x, y = where

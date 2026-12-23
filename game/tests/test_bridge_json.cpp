@@ -127,3 +127,17 @@ TEST(bridge_parses_a_build_command) {
     auto bad = gorgo::game::Json::parse(R"({"t":"cmd","type":"build","x":-5,"y":1})");
     CHECK(!gorgo::game::bridge::parse_command(*bad).has_value());
 }
+
+TEST(bridge_world_json_puts_the_shop_prices_in_the_shop) {
+    WorldView w;
+    w.shop = NodeState{};
+    NodeState pr;
+    pr.owner = kObjPrices;
+    pr.x_cm = 160 | 100 << 16, pr.y_cm = 70 | 2 << 16;
+    w.objectives.push_back({5, pr});
+    std::string err;
+    auto j = Json::parse(world_json(w), &err);
+    CHECK(j.has_value());
+    CHECK(world_json(w).find("\"markup\":[160,100,70],\"withheld\":2") != std::string::npos);
+    CHECK(world_json(w).find("\"objectives\":[]") != std::string::npos);
+}

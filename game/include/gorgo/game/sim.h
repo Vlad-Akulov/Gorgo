@@ -593,6 +593,11 @@ public:
     bool argo_provisions(bool consume);
     // What the Thebes' scouts report the hero is doing: 1 picking units off at range, 2 planting Standards, 3 raiding mines, 0 quiet.
     int threat() const;  // ... 4 the Gods cursed the harvest, 5 the Merchants are squeezing Thebes
+    struct ShopPrices {
+        int sparta_pct = 100, thebes_pct = 100, weapon_pct = 100;  // markup, with Market fever on the upgrades
+        uint8_t withheld = 0;                                      // bits 0..2 the weapons, 3 Spartan upgrades, 4 Theban upgrades
+    };
+    ShopPrices shop_prices() const;
     bool smuggling() const;  // the Smugglers doctrine: Thebes pay no markup and feel no boycott
     int doctrine_of(uint8_t player) const { return player < players_.size() && players_[player].doctrine_left > 0 ? players_[player].doctrine : 0; }
     const MerchantState& merchant() const { return merchant_; }

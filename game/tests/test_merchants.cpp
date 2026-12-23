@@ -77,6 +77,22 @@ TEST(merchants_markup_changes_the_price_and_the_cut_pays_them) {
     CHECK(r.act(MerchantAction::SetPrice, 5, 100) == CommandResult::Invalid);  // no such group
 }
 
+TEST(merchants_shop_prices_say_what_the_counter_will_charge) {
+    Rig r;
+    r.purse(r.sp).drachma = 2000;
+    r.to_shop();
+    CHECK(r.act(MerchantAction::SetPrice, 1, 160) == CommandResult::Ok);
+    CHECK(r.act(MerchantAction::SetPrice, 3, 70) == CommandResult::Ok);
+    CHECK(r.act(MerchantAction::Withhold, 1, 1) == CommandResult::Ok);
+    const Sim::ShopPrices p = r.sim.shop_prices();
+    CHECK_EQ(p.sparta_pct, 160);
+    CHECK_EQ(p.weapon_pct, 70);
+    CHECK_EQ(p.thebes_pct, 100);
+    CHECK_EQ(int(p.withheld), 2);
+    CHECK(r.buy(uint32_t(Item::HeroHp)) == CommandResult::Ok);
+    CHECK_EQ(int(2000 - r.purse(r.sp).drachma), item_info(uint32_t(Item::HeroHp))->cost[0] * p.sparta_pct / 100);
+}
+
 TEST(merchants_can_withhold_a_group_and_a_weapon) {
     Rig r;
     r.purse(r.sp).drachma = 2000;
