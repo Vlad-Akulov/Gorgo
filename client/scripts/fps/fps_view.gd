@@ -1043,7 +1043,10 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 				else:
 					var model: String = FpsModels.hydra_model(int(o[4])) if bk == 4 else BEAST_MODELS[bk]
 					var kept: Dictionary = _entities.get(id, {})  # a head lost or grown swaps the model; it keeps facing the same way
-					e = _ensure(id, "beast%d_%s" % [bk, model], func() -> Node3D: return FpsModels.make(model, FpsModels.beast_placeholder))
+					e = _ensure(id, "beast%d_%s" % [bk, model], func() -> Node3D:
+						var body := FpsModels.make(model, FpsModels.beast_placeholder)
+						body.set_meta("legs", LegRig.rig_beast(model, body))
+						return body)
 					if e["fresh"] and str(kept.get("tag", "")).begins_with("beast"):
 						for k in ["yaw", "seen_hp", "winding"]:
 							if kept.has(k):
@@ -1485,6 +1488,11 @@ func _process(dt: float) -> void:
 			if Vector2(step.x, step.z).length() > 0.005:
 				e["yaw"] = atan2(-step.x, -step.z)
 			UnitMotion.stride(node.get_child(0) as Node3D, Vector2(step.x, step.z).length())
+		if node.has_meta("legs"):  # a beast walks on its legs instead of gliding
+			var went := Vector2(node.position.x - from.x, node.position.z - from.z).length()
+			e["walked"] = float(e.get("walked", 0.0)) + went
+			e["gait"] = move_toward(float(e.get("gait", 0.0)), 1.0 if went > 0.4 * dt else 0.0, dt * 5.0)
+			LegRig.trot(node.get_meta("legs"), e["walked"], e["gait"])
 		node.rotation.y = lerp_angle(node.rotation.y, e["yaw"], k)
 		if e.has("flash_until") or e.has("burning"):
 			_flash_body(e, Time.get_ticks_msec() < int(e.get("flash_until", 0)))
