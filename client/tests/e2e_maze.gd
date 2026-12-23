@@ -28,19 +28,9 @@ func _run() -> void:
 	var portals: Array = net.maze["portals"]
 	print("e2e: maze with ", portals.size(), " portals, first gate at ", portals[0])
 	var gate := Vector2(float(portals[0][0]), float(portals[0][1]))
-	# Walk to the gate: face it each frame, hold forward, until within reach (no obstacles on the demo's centre line).
-	t0 = Time.get_ticks_msec()
-	while true:
-		var h := _hero(net)
-		var pos := Vector2(float(h[1]), float(h[2]))
-		var d := gate - pos
-		if d.length() < 2.5:
-			break
-		var yaw := int(fposmod(atan2(d.y, d.x), TAU) / TAU * 65536.0) & 0xFFFF
-		net.send_input(0, 127, yaw, 0, 0)
-		await process_frame
-		if Time.get_ticks_msec() - t0 > 60000:
-			print("e2e: did not reach the gate; at ", pos, " gate ", gate); quit(1); return
+	var walker = load("res://tests/walker.gd").new(self, net)
+	if not await walker.go(gate, 2.5, 120000):
+		print("e2e: did not reach the gate; at ", walker.at(), " gate ", gate); quit(1); return
 	print("e2e: at the gate, pressing Use")
 	var walls_before := str(net.maze["walls"])
 	for i in 20:

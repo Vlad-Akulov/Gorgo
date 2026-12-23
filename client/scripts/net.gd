@@ -21,6 +21,7 @@ const LISTEN_PORT := 7102  # the bridge sends here (override: --listen-port=N)
 const FACTION_SPARTA := 1
 const FACTION_THEBES := 2
 const FACTION_ARGO := 3  # its own seat: only it may give the pocket orders
+const RECV_BUFFER := 4 * 1024 * 1024  # a frame that stalls (a scene loading) must not drop events; the default is 64 KiB
 const FACTION_GODS := 4
 const FACTION_MERCHANTS := 5
 const FACTION_SPECTATOR := 6
@@ -90,7 +91,7 @@ func _listen(bridge_host: String = "127.0.0.1") -> void:
 		var args: Dictionary = get_meta("args", {})
 		var listen_port := int(args.get("listen-port", LISTEN_PORT))
 		var bridge_port := int(args.get("bridge-port", BRIDGE_PORT))
-		var err := _udp.bind(listen_port, "127.0.0.1")
+		var err := _udp.bind(listen_port, "127.0.0.1", RECV_BUFFER)
 		if err != OK:
 			push_warning("Net: cannot listen on %d (%s); is another client running?" % [listen_port, error_string(err)])
 		_udp.set_dest_address(bridge_host, bridge_port)
