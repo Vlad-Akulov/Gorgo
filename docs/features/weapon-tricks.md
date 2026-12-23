@@ -12,3 +12,6 @@
 Code: `Sim::tick_bow`, `Sim::swing_weapon` (game/src/combat.cpp). Numbers are guesses.
 
 **High ground:** a thrown weapon that left from ground at least 1.2 m above the unit it hits does half as much again.
+
+**Crashes:** a unit shoved by a heavy blow into rock, a wall or the water's edge is hurt again for the distance it could
+not travel (12 per metre, from 1 m) and stunned for 1 s. Line them up with something solid behind.

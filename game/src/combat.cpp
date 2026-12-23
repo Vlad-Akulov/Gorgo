@@ -18,6 +18,9 @@ float arc_pitch(float speed, float gravity, float reach, float rise) {
     const float v2 = speed * speed, root = v2 * v2 - gravity * (gravity * reach * reach + 2.0f * rise * v2);
     return root > 0 ? std::atan((v2 - std::sqrt(root)) / (gravity * reach)) : kPi / 4.0f;
 }
+constexpr float kSlamInto = 1.0f;     // metres of a shove cut short by rock or wall before it counts as a crash
+constexpr float kCrashPerMetre = 12.0f;    // damage per metre of shove the obstacle stopped
+constexpr float kCrashStun = 1.0f;
 constexpr float kShieldGuardMaxDescent = 6.0f;  // a shot falling faster than this comes down over the shield
 constexpr int kShieldFrontPct = 55;
 constexpr float kBurnSeconds = 3.0f, kBurnDps = 6.0f;
@@ -191,8 +194,14 @@ void Sim::apply_weapon_hit(Unit& u, const WeaponDef& w, int dmg, Vec2 dir, uint8
         default: break;
     }
     if (knock > 0) {
+        const Vec2 from = u.pos;
         u.pos = map_->move_and_slide(u.pos, dir * knock, stats_of(u.kind).radius);
         u.path.clear();
+        const float stopped = knock - distance(from, u.pos);
+        if (stopped >= kSlamInto) {  // hurled into rock or a wall
+            u.stun = std::max(u.stun, kCrashStun);
+            damage_unit(u, int(stopped * kCrashPerMetre), owner);
+        }
     }
 }
 
