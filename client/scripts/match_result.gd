@@ -4,6 +4,7 @@ extends CanvasLayer
 
 const SIDES := [["Sparta", "sparta", 1], ["Thebes", "thebes", 2], ["Athens", "athens", 8], ["Merchants", "merchants", 5]]  # name, key, faction
 const NAMES := {1: "Sparta wins", 2: "Thebes win", 4: "The Gods win", 5: "The Merchants win", 8: "Athens wins"}
+const FROM := ["deeds", "holdings", "trade", "pacts", "events"]  # schema.h KleosFrom
 const GOLD := Color(1.0, 0.85, 0.4)
 const RED := Color(1.0, 0.45, 0.35)
 
@@ -41,6 +42,27 @@ func _ready() -> void:
 	Net.world_updated.connect(_refresh)
 
 
+## "deeds 80 · trade 12 · events 6 (2 events won)": only what a side has.
+static func breakdown(from: Array, events: int) -> String:
+	var parts: PackedStringArray = []
+	for k in mini(from.size(), FROM.size()):
+		if int(from[k]) > 0:
+			parts.append("%s %d" % [FROM[k], int(from[k])])
+	var text := " · ".join(parts)
+	if events > 0:
+		text += "%s(%d %s won)" % ["  " if text != "" else "", events, "event" if events == 1 else "events"]
+	return text
+
+
+## The source most of a side's Kleos came from, "" with none.
+static func biggest(from: Array) -> String:
+	var best := -1
+	for k in mini(from.size(), FROM.size()):
+		if int(from[k]) > 0 and (best < 0 or int(from[k]) > int(from[best])):
+			best = k
+	return "" if best < 0 else FROM[best]
+
+
 func _line(parent: Node, font_size: int) -> Label:
 	var l := UiKit.label("", font_size, Color.WHITE)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -76,10 +98,16 @@ func _refresh(_w: Variant = null) -> void:
 			reached = true
 	var how := "first to %d Kleos" % goal if reached else ("the clock ran out" if int(m.get("left", 0)) <= 0 else "")
 	_why.text = verdict + (": " + how if how != "" else "")
+	var from: Array = m.get("from", [])
+	var won: Array = m.get("events_won", [])
+	for i in SIDES.size():
+		if int(SIDES[i][2]) == winner and i < from.size() and biggest(from[i]) != "":
+			_why.text += ", mostly from " + biggest(from[i])
 	for c in _rows.get_children():
 		_rows.remove_child(c)
 		c.queue_free()
-	for s in SIDES:
+	for i in SIDES.size():
+		var s: Array = SIDES[i]
 		var score := int(m.get(s[1], 0))
 		if score <= 0 and me != int(s[2]) and s[1] != "sparta" and s[1] != "thebes":
 			continue  # a seat nobody took
@@ -93,3 +121,8 @@ func _refresh(_w: Variant = null) -> void:
 		bar.value = score
 		_rows.add_child(bar)
 		_rows.add_child(UiKit.label("%d Kleos" % score, 20, col))
+		var detail := breakdown(from[i] if i < from.size() else [], int(won[i]) if i < won.size() else 0)
+		if detail != "":  # a small line under the bar: where it came from
+			_rows.add_child(Control.new())
+			_rows.add_child(UiKit.label(detail, UiKit.FONT_SMALL, UiKit.MUTED))
+			_rows.add_child(Control.new())

@@ -68,6 +68,7 @@ var _trade_sum := 0
 var _hydra_seen := 1  # 0 = it has been looked for and is not about; 1 = seen, or not looked yet
 var _hydra_tick := 0
 var _took_ms := -100000  # when "you took goods" was last said
+var _stretch := {}       # what has been said about the end coming: "clock", and each side close to the goal
 
 const CUE_SECS := 3.5
 const CUE_MIN_SECS := 1.5  # news is read for at least this long before the next replaces it
@@ -75,6 +76,9 @@ const INTRO_SECS := 7.0
 const REPEAT_SECS := 30.0   # the same news is not told twice in this long (urgent news is)
 const SALE_EVERY_SECS := 25.0
 const URGENT := 2
+const LAST_SECS := 120          # the clock warning
+const CLOSE_PCT := 80           # a side this far to the goal is announced, once
+const RACE := [["Sparta", "sparta", 1], ["Thebes", "thebes", 2], ["Athens", "athens", 8], ["The Merchants", "merchants", 5]]
 const DOCTRINE_NAMES := ["", "Phalanx", "Sappers", "Hounds", "Hecatomb", "Smugglers"]
 
 
@@ -102,6 +106,41 @@ func _ready() -> void:
 	_trade = _line(18, 166)
 	Net.event_received.connect(_on_event)
 	Net.world_updated.connect(_refresh)
+	Net.world_updated.connect(_watch_the_end)
+
+
+## The build towards a finish: who is close to winning, and when the clock is nearly out. Each is said once a match.
+func _watch_the_end(_w: Variant = null) -> void:
+	if Net.get_meta("argo", false):
+		return
+	for line: String in stretch_lines(Net.world.get("match", {}), int(Net.me_faction), _stretch):
+		_say(line, Color(1.0, 0.85, 0.45), URGENT)
+
+
+## The lines due now for this `match` block; `said` remembers them and is cleared outside a running match.
+static func stretch_lines(m: Dictionary, me: int, said: Dictionary) -> Array:
+	var out: Array = []
+	var goal := int(m.get("goal", 0))
+	if int(m.get("phase", 0)) != 1 or goal <= 0:
+		said.clear()
+		return out
+	var lead: Array = RACE[0]
+	for s in RACE:
+		var score := int(m.get(s[1], 0))
+		if score > int(m.get(lead[1], 0)):
+			lead = s
+		if score * 100 >= goal * CLOSE_PCT and score < goal and not said.has(s[1]):
+			said[s[1]] = true
+			var mine := me == int(s[2])
+			var verb := "are" if mine or int(s[2]) in [2, 5] else "is"
+			out.append("%s %s %d Kleos from winning" % ["You" if mine else str(s[0]), verb, goal - score])
+	var left := int(m.get("left", 0))
+	if left > 0 and left <= LAST_SECS and not said.has("clock"):
+		said["clock"] = true
+		var top := int(m.get(lead[1], 0))
+		var who := "you lead" if me == int(lead[2]) else "%s %s" % [lead[0], "lead" if int(lead[2]) in [2, 5] else "leads"]
+		out.append("%s left: %s with %d of %d Kleos" % ["Two minutes" if left > 60 else "%d seconds" % left, who, top, goal])
+	return out
 
 
 func _line(size: int, top: int) -> Label:

@@ -9,8 +9,8 @@ namespace gorgo::game {
 namespace {
 const ItemInfo kItems[] = {
     {Item::HeroHp, Faction::Sparta, 5, {40, 70, 110, 170, 250}, {1, 1, 2, 3, 4}, "Linothorax"},
-    {Item::JavelinDamage, Faction::Sparta, 5, {50, 80, 120, 180, 260}, {1, 1, 2, 3, 4}, "Whetted javelin"},
-    {Item::JavelinSpeed, Faction::Sparta, 5, {40, 70, 110, 170, 250}, {1, 1, 2, 3, 4}, "Throwing strap"},
+    {Item::JavelinDamage, Faction::Sparta, 5, {50, 80, 120, 180, 260}, {1, 1, 2, 3, 4}, "Whetted bronze"},
+    {Item::JavelinSpeed, Faction::Sparta, 5, {40, 70, 110, 170, 250}, {1, 1, 2, 3, 4}, "Leather grip"},
     {Item::Armor, Faction::Sparta, 4, {60, 100, 160, 240, 0}, {1, 2, 3, 4, 0}, "Bronze greaves"},
     {Item::Regen, Faction::Sparta, 3, {70, 120, 190, 0, 0}, {1, 2, 3, 0, 0}, "Healing salve"},
     {Item::BashPower, Faction::Sparta, 3, {50, 90, 150, 0, 0}, {1, 2, 3, 0, 0}, "Ram shield"},
@@ -267,7 +267,7 @@ void Sim::tick_trade(float dt) {
         const int drachma = t.shrine_drachma * fest / 100, kleos = t.shrine_kleos * fest / 100;
         if (taker->owner < players_.size()) players_[taker->owner].drachma += spartan_income(taker->owner, drachma);
         gods_share(drachma);
-        add_kleos(taker->owner < players_.size() ? players_[taker->owner].faction : Faction::Sparta, kleos);
+        add_kleos(taker->owner < players_.size() ? players_[taker->owner].faction : Faction::Sparta, kleos, KleosFrom::Holdings);
         emit({Event::Type::ShrineTaken, s.id, taker->owner, s.pos, {}, drachma});
     }
 }
@@ -562,7 +562,7 @@ void Sim::tick_theban_goals(float dt) {
         // The mines pay once the build-up is over and the Spartan can do something about them.
         if (season() > config_.trade.buildup_seasons) {
             mine_kleos_ += dt * float(manned_mines());
-            while (mine_kleos_ >= g.mine_period_s) mine_kleos_ -= g.mine_period_s, add_kleos(Faction::Thebes, 1);
+            while (mine_kleos_ >= g.mine_period_s) mine_kleos_ -= g.mine_period_s, add_kleos(Faction::Thebes, 1, KleosFrom::Holdings);
         }
         int units[8] = {}, built[10] = {};
         for (const auto& [id, u] : units_)
@@ -574,7 +574,7 @@ void Sim::tick_theban_goals(float dt) {
                 if (!growth_started_ || best >= cap || halves <= 0) continue;
                 const int before = growth_halves_ / 2;
                 growth_halves_ += halves;
-                add_kleos(Faction::Thebes, growth_halves_ / 2 - before);
+                add_kleos(Faction::Thebes, growth_halves_ / 2 - before, KleosFrom::Holdings);
                 emit({Event::Type::KleosGoal, what, p.index, {}, {}, halves});
             }
         };
@@ -609,7 +609,7 @@ void Sim::tick_beacons(float dt) {
         for (Player& p : players_)
             if (p.faction == Faction::Thebes) p.bronze += double(bc.bronze_per_s * dt);
         b.tick += dt;
-        if (b.tick >= bc.kleos_period_s) b.tick = 0, add_kleos(Faction::Thebes, 1);
+        if (b.tick >= bc.kleos_period_s) b.tick = 0, add_kleos(Faction::Thebes, 1, KleosFrom::Holdings);
         if (hero && fighters == 0) b.douse += dt;
         else b.douse = std::max(0.0f, b.douse - 0.5f * dt);
         if (b.douse >= bc.douse_s) {

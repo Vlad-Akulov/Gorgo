@@ -195,6 +195,8 @@ func setup(p_map_name: String = "") -> void:
 				"Traders are raided on the road: select fighters and right click a Trader to escort it.",
 			], 30.0)
 		intro_banner.top_y = 190.0
+		if seat_faction != Net.FACTION_GODS:  # (their title says it)
+			intro_banner.goal_for = seat_faction
 		if gods_panel != null or seat_faction == Net.FACTION_MERCHANTS:
 			intro_banner.left_width = 690.0  # the powers and the shop counter stay readable
 		else:

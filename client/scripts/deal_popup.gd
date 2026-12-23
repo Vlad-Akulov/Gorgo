@@ -29,6 +29,7 @@ var _title: Label
 var _body: Label
 var _tracker: Label
 var _tracker_box: PanelContainer
+var _stack: VBoxContainer
 var _won_before := -1  # boons held last frame, and whether an offer stood: each change is heard
 var _offered := false
 
@@ -43,6 +44,7 @@ func _ready() -> void:
 	stack.offset_right = -8
 	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(stack)
+	_stack = stack
 	_tracker_box = PanelContainer.new()
 	_tracker_box.add_theme_stylebox_override("panel", UiKit.panel_style(0.85))
 	_tracker_box.size_flags_horizontal = Control.SIZE_SHRINK_END
@@ -98,6 +100,7 @@ func _process(_dt: float) -> void:
 		lines.append("BOONS WON\n" + "\n".join(won))
 	_tracker_box.visible = not lines.is_empty()
 	_tracker.text = "\n".join(lines)
+	_stack.position.y = _clear_of_maps()
 	var sfx := get_node_or_null("/root/Sfx")
 	if sfx != null:
 		if _won_before >= 0 and won.size() > _won_before:
@@ -129,3 +132,13 @@ func _input(event: InputEvent) -> void:
 
 func _reply(accept: bool) -> void:
 	Net.send_command({"type": "power", "id": 200 if accept else 201})
+
+
+## How far down the pacts start: under the Labyrinth's map while one shows on this side, so they never cover it.
+func _clear_of_maps() -> float:
+	var top := 150.0
+	for map in get_tree().get_nodes_in_group("maze_map"):
+		var r: Rect2 = map.get_global_rect()
+		if map.is_visible_in_tree() and r.end.x > _stack.get_global_rect().position.x:
+			top = maxf(top, r.end.y + 8.0)
+	return top

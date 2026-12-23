@@ -12,6 +12,7 @@ const E := 2
 const S := 4
 const W := 8
 const PX := 252.0
+const TALL := PX + 34.0  # the map and two lines of key under it
 
 var _size := 0
 var _walls := PackedByteArray()
@@ -29,11 +30,14 @@ var takes_orders := false:
 
 
 func _ready() -> void:
+	add_to_group("maze_map")  # other panels keep off it
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	custom_minimum_size = Vector2(PX + 12, PX + 12)
+	custom_minimum_size = Vector2(PX + 12, TALL)
 	set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	position = Vector2(-PX - 24, 70)
-	size = Vector2(PX + 12, PX + 12)
+	offset_left = -PX - 24  # (offsets, not position: that is measured from the left edge and put the map off screen)
+	offset_right = -12
+	offset_top = 70
+	offset_bottom = 70 + TALL
 	visible = false
 
 
@@ -154,4 +158,5 @@ func _draw() -> void:
 		draw_rect(Rect2(o + q[0] * k - Vector2(2.5, 2.5), Vector2(5, 5)), q[1])
 	if _me.x >= 0.0:
 		draw_circle(o + _me * k, 4.0, Color(0.3, 1.0, 0.4))
-	draw_string(ThemeDB.fallback_font, o + Vector2(2, size.y - 8), "Click to send your lost units (right-click: fight)   orange: treasure" if takes_orders else "Ariadne's map   gold: shard   red: heart   green: exit   blue: shrine", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.9, 0.85, 0.7))
+	var key := "Click to send your lost units (right-click: fight). orange: treasure" if takes_orders else "Ariadne's map. gold: shard, red: heart, green: exit, blue: shrine"
+	draw_multiline_string(ThemeDB.fallback_font, o + Vector2(0, PX + 12), key, HORIZONTAL_ALIGNMENT_LEFT, PX, 10, -1, Color(0.9, 0.85, 0.7))

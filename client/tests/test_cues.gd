@@ -84,6 +84,23 @@ func _run() -> void:
 	if not hud.cue_text().contains("Tannery"):
 		failed += 1
 		print("FAIL the pelts news did not follow the raid: \"%s\"" % hud.cue_text())
+	# The end coming: each warning is said once, and only while the match runs.
+	var said := {}
+	var lines: Array = hud.stretch_lines({"phase": 1, "goal": 180, "left": 300, "sparta": 150, "thebes": 40}, SPARTA, said)
+	lines.append_array(hud.stretch_lines({"phase": 1, "goal": 180, "left": 119, "sparta": 151, "thebes": 40}, SPARTA, said))
+	lines.append_array(hud.stretch_lines({"phase": 1, "goal": 180, "left": 100, "sparta": 152, "thebes": 40}, SPARTA, said))
+	if lines != ["You are 30 Kleos from winning", "Two minutes left: you lead with 151 of 180 Kleos"]:
+		failed += 1
+		print("FAIL the end coming: %s" % [lines])
+	hud.stretch_lines({"phase": 2, "goal": 180}, SPARTA, said)
+	if not said.is_empty():
+		failed += 1
+		print("FAIL the warnings are not ready for the next match")
+	# The result card says where the Kleos came from.
+	var card := load("res://scripts/match_result.gd")
+	if card.breakdown([80, 0, 12, 30, 2], 1) != "deeds 80 · trade 12 · pacts 30 · events 2  (1 event won)" or card.biggest([80, 0, 12, 30, 2]) != "deeds":
+		failed += 1
+		print("FAIL breakdown: \"%s\"" % card.breakdown([80, 0, 12, 30, 2], 1))
 
 	# Routine sales keep quiet for a while after their line, then arrive as one total.
 	hud.clear_cues()

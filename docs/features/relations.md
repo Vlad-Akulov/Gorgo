@@ -35,5 +35,5 @@ Athens sends two Runners after a loaded cart.
 
 ## Code and wire
 `game/src/relations.cpp`; command type `Stance` (13); `MatchState::relations` (one 16-bit row per faction);
-`Event::Type::Stance`. Sims built without `neutral_start` (the tests) begin with cities and Merchants as the
+`Event::Type::Stance`; protocol GORE, bridge 20. Sims built without `neutral_start` (the tests) begin with cities and Merchants as the
 Spartan's enemies.
