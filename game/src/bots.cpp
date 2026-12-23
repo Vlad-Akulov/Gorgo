@@ -753,7 +753,11 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
                 if (!sim.config().economy.scarce && (sim.player(player)->bronze < 200 || sim.population(player) >= 36) && (sim.upgrade_level(player, Item::ShieldwallDrill) == 0 || sim.upgrade_level(player, Item::BruteDrill) == 0)) continue;  // saving for a sawmill, blueprints and troop houses
                 c.kind = UnitKind::Runner;
             }
-            else if (b.kind == BuildingKind::Barracks) c.kind = (n % 4 == 3 && sim.unit_unlocked(player, UnitKind::Slinger)) ? UnitKind::Slinger : UnitKind::Shieldwall;
+            else if (b.kind == BuildingKind::Barracks) {  // a Slinger to every three spears, counted: the shared sow counter can stick on one
+                int spears = 0, slings = 0;
+                for (const auto& [uid, u] : sim.units()) spears += u.owner == player && u.kind == UnitKind::Shieldwall, slings += u.owner == player && u.kind == UnitKind::Slinger;
+                c.kind = (spears >= 3 * (slings + 1) && sim.unit_unlocked(player, UnitKind::Slinger)) ? UnitKind::Slinger : UnitKind::Shieldwall;
+            }
             else c.kind = (n % 3 == 2 && sim.unit_unlocked(player, UnitKind::Drummer)) ? UnitKind::Drummer : UnitKind::Brute;
             if (c.kind == UnitKind::Brute && sim.config().economy.scarce && sim.player(player)->adamant == 0 && sim.unit_unlocked(player, UnitKind::Drummer)) c.kind = UnitKind::Drummer;
             if (sim.command(player, c) == CommandResult::Ok) ++sow_counter_;

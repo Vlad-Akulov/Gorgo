@@ -149,7 +149,7 @@ bool Sim::trade_at(Unit& u, uint32_t id) {
             if (u.cargo <= 0) return true;
             if (world_event_active(WorldEventKind::SeaStorm)) return false;  // the port is shut: wait out the storm
             const bool athenian_grain = athens && u.grain;
-            const int pay = u.cargo * t.port_bronze * (athenian_grain ? 100 + a.port_bonus_pct : 100) / 100;
+            const int pay = u.cargo * t.port_bronze * (athenian_grain ? 100 + a.port_bonus_pct : 100) / 100 * event_pct(WorldEventKind::MarketDay) / 100;
             const int got = harbour_fee(pay, owner.faction);
             owner.bronze += double(got);
             if (u.grain) festival_sale(owner, u.cargo);
@@ -165,7 +165,7 @@ bool Sim::trade_at(Unit& u, uint32_t id) {
                 if (tp.id == id) post = &tp;
             bool sold = false;
             if (u.cargo > 0 && u.from != id) {
-                const int got = harbour_fee(u.cargo * post_price(u.from, post->pos), owner.faction);
+                const int got = harbour_fee(u.cargo * post_price(u.from, post->pos) * event_pct(WorldEventKind::MarketDay) / 100, owner.faction);
                 owner.bronze += double(got);
                 u.cargo = 0, u.grain = false, u.from = 0;
                 sold = true;

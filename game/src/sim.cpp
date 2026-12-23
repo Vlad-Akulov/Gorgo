@@ -644,6 +644,10 @@ void Sim::tick_hero(Hero& h, float dt) {
     const bool plant_down = (in.buttons & kBtnPlant) != 0;
     if (plant_down && !h.plant_was_down && !in_maze(h.pos)) plant_standard(h);
     h.plant_was_down = plant_down;
+    // Out of the Labyrinth, by whatever way (a gate, the way out, death): the gates are barred for a while.
+    h.below_cd = std::max(0.0f, h.below_cd - dt);
+    if (h.was_below && !in_maze(h.pos)) h.below_cd = config_.maze_rest_s;
+    h.was_below = in_maze(h.pos);
     const bool use_down = (in.buttons & kBtnUse) != 0;
     if (use_down && !h.use_was_down) use_portal(h);
     h.use_was_down = use_down;
@@ -664,6 +668,7 @@ void Sim::use_portal(Hero& h) {
     const bool inside = in_maze(h.pos);
     for (const MazePortal& p : portals_) {
         if (distance(h.pos, inside ? p.inside : p.surface) > kPortalReachM) continue;
+        if (!inside && h.below_cd > 0) return;
         h.pos = inside ? p.surface : p.inside;
         h.vel = {};
         h.dash_left = 0;
@@ -798,7 +803,7 @@ void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
             Player& sp = players_[attacker_player];
             sp.goods = std::min(config_.trade.goods_cap, sp.goods + u.cargo + u.timber);  // a loaded trader's cargo is plunder
             u.cargo = 0, u.timber = 0;
-            add_kleos(players_[attacker_player].faction, stats_of(u.kind).kleos);
+            add_kleos(players_[attacker_player].faction, stats_of(u.kind).kleos * event_pct(WorldEventKind::AresGames) / 100);
             players_[attacker_player].drachma += spartan_income(attacker_player, config_.trade.kill_drachma);
         }
     }
@@ -817,7 +822,7 @@ void Sim::damage_building(Building& b, int amount, uint8_t attacker_player) {
     if (b.hp > 0) return;
     if (b.kind == BuildingKind::Standard) {
         if (b.owner < players_.size()) players_[b.owner].standards = std::max(0, players_[b.owner].standards - 1);
-        add_kleos(Faction::Thebes, kKleosStandardKill);
+        add_kleos(Faction::Thebes, kKleosStandardKill * event_pct(WorldEventKind::AresGames) / 100);
         emit({Event::Type::StandardLost, b.id, b.owner, b.pos, {}, 0});
     } else {
         if ((b.kind == BuildingKind::Farm || b.kind == BuildingKind::Workshop) && attacker_player < players_.size() && players_[attacker_player].faction == Faction::Sparta) {
@@ -825,7 +830,7 @@ void Sim::damage_building(Building& b, int amount, uint8_t attacker_player) {
             Player& sp = players_[attacker_player];
             sp.goods = std::min(config_.trade.goods_cap, sp.goods + b.stock + b.input / 2);
         }
-        add_kleos(Faction::Sparta, kKleosToothFieldKill);
+        add_kleos(Faction::Sparta, kKleosToothFieldKill * event_pct(WorldEventKind::AresGames) / 100);
         emit({Event::Type::Kill, b.id, attacker_player, b.pos, {}, 100 + int(b.kind)});
     }
 }
@@ -887,7 +892,7 @@ void Sim::damage_hero(Hero& h, int amount, int kleos_pct, bool armored) {
         h.respawn_in = std::min(12.0f, kRespawnSeconds + 1.5f * float(h.deaths)) * respawn_mult(h.owner);  // slower each time
         h.vel = {};
         h.dash_left = 0;
-        add_kleos(Faction::Thebes, std::max(kKleosHeroKillMin, kKleosHeroKill - kKleosHeroKillStep * h.deaths) * std::clamp(kleos_pct, 0, 100) / 100);
+        add_kleos(Faction::Thebes, std::max(kKleosHeroKillMin, kKleosHeroKill - kKleosHeroKillStep * h.deaths) * std::clamp(kleos_pct, 0, 100) / 100 * event_pct(WorldEventKind::AresGames) / 100);
         ++h.deaths;
         if (config_.economy.scarce && h.owner < players_.size()) {  // whoever brings him down spills half of what he carries
             Player& p = players_[h.owner];
@@ -984,17 +989,17 @@ float Sim::bronze_income() const {
     float income = config_.economy.tiered ? config_.economy.base_bronze : kBaseBronzePerSecond;
     for (const auto& [id, n] : nodes_)
         if (n.owner == Faction::Thebes) income += config_.economy.bronze_per_worker * float(std::min(workers_at(n), kWorkersPerMine));
-    if (world_event_active(WorldEventKind::RichVein)) income *= float(config_.world_events.vein_pct) / 100.0f;
+    income *= float(event_pct(WorldEventKind::RichVein)) / 100.0f;
     return harvest_left_ > 0 ? income * float(config_.gods.harvest_income_pct) / 100.0f : income;
 }
 
 void Sim::tick_economy(float dt) {
     const float income = bronze_income();
     for (Player& p : players_) {
-        if (p.faction == Faction::Athens) p.bronze += double(config_.athens.base_bronze * athens_mult() * dt);
+        if (p.faction == Faction::Athens) p.bronze += double(config_.athens.base_bronze * athens_mult() * float(event_pct(WorldEventKind::Harvest)) / 100.0f * dt);
         if (p.faction == Faction::Thebes) {
             p.bronze += double(income * dt);
-            if (config_.economy.tiered) p.wood += double(wood_income(p.index) * dt);
+            if (config_.economy.tiered) p.wood += double(wood_income(p.index) * float(event_pct(WorldEventKind::Harvest)) / 100.0f * dt);
         }
     }
 }

@@ -820,7 +820,8 @@ func _update_maze(mine: Array) -> void:
 	if _maze_map != null:
 		_maze_map.update_map(int(Net.world.get("me", {}).get("maze_map", 0)) == 1 and not _args.has("nohud"), Vector2(hx, hy), Net.world)
 	if _maze != null:
-		_maze.update_hero(hx, hy, not _args.has("nohud") and mine.size() > 2)
+		_maze.update_traps(Net.world.get("objectives", []))
+		_maze.update_hero(hx, hy, not _args.has("nohud") and mine.size() > 2, int(Net.world.get("me", {}).get("below_cd", 0)))
 	if _hades == null and Net.hades:
 		_hades = HadesView.new()
 		add_child(_hades)
@@ -1032,9 +1033,10 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 		for mi in shrine.find_children("*", "MeshInstance3D", true, false):
 			(mi as MeshInstance3D).transparency = 0.6 if int(r[4]) != 0 else 0.0
 	var shop = w.get("shop", null)
-	if shop is Dictionary and _town == null:
-		_town = MerchantTown.new()
-		add_child(_town)
+	if shop is Dictionary:
+		if _town == null:
+			_town = MerchantTown.new()
+			add_child(_town)
 		_town.position = Vector3(float(shop.get("x", 0)), _gy(float(shop.get("x", 0)), float(shop.get("y", 0))), float(shop.get("y", 0)))
 	for o in w.get("objectives", []):
 		var id := int(o[0])

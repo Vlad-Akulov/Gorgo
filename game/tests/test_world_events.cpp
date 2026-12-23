@@ -1,5 +1,7 @@
 // World events: they start on a timer, announce themselves, apply their effect and end.
 #include <memory>
+#include <set>
+#include <vector>
 
 #include "gorgo/game/sim.h"
 #include "test.h"
@@ -16,29 +18,80 @@ std::shared_ptr<const GameMap> load_map() {
 
 TEST(world_event_starts_announces_and_ends) {
     SimConfig cfg;
+    cfg.match_seconds = 60.0f;
     cfg.world_events.first_s = 1.0f;
-    cfg.world_events.gap_min_s = cfg.world_events.gap_max_s = 1.0f;
-    cfg.world_events.festival_s = 2.0f;
-    cfg.world_events.wolves_s = cfg.world_events.star_s = cfg.world_events.vein_s = cfg.world_events.storm_s = 2.0f;
+    cfg.world_events.gap_s = 1.0f;
+    cfg.world_events.count_min = cfg.world_events.count_max = 4;
     Sim sim(load_map(), cfg);
     sim.add_player(Faction::Sparta, "s", false);
     sim.add_player(Faction::Thebes, "t", false);
     sim.begin_match();
     int started = 0, ended = 0;
-    bool seen_active = false;
-    for (int t = 0; t < 60 * 20; ++t) {
+    for (int t = 0; t < 60 * 60; ++t) {
         sim.tick();
         for (const Event& e : sim.take_events()) {
             if (e.type != Event::Type::WorldEvent) continue;
             started += e.value == 1;
             ended += e.value == 2;
         }
-        seen_active = seen_active || !sim.world_events().empty();
+        CHECK(sim.world_events().size() <= 1);  // at most one is running at a time
     }
-    CHECK(started >= 2);
-    CHECK(ended >= 1);
-    CHECK(seen_active);
-    CHECK(started - ended <= 1);  // at most one is running at a time
+    CHECK_EQ(started, 4);  // the whole deck fits in the match
+    CHECK_EQ(ended, 4);
+}
+
+TEST(each_match_draws_three_to_ten_different_events) {
+    std::set<std::vector<WorldEventKind>> decks;
+    for (uint32_t seed = 1; seed <= 20; ++seed) {
+        SimConfig cfg;
+        cfg.weapon_seed = seed;
+        Sim sim(load_map(), cfg);
+        sim.add_player(Faction::Sparta, "s", false);
+        sim.add_player(Faction::Thebes, "t", false);
+        sim.begin_match();
+        sim.tick();
+        const auto& deck = sim.world_event_deck();
+        CHECK(deck.size() >= 3 && deck.size() <= 10);
+        CHECK_EQ(std::set<WorldEventKind>(deck.begin(), deck.end()).size(), deck.size());
+        for (WorldEventKind k : deck) CHECK(k != WorldEventKind::OlympusFavor);  // nobody plays the Gods here
+        decks.insert(deck);
+    }
+    CHECK(decks.size() >= 18);
+}
+
+TEST(downpour_slows_and_favor_halves_god_prices) {
+    SimConfig cfg;
+    cfg.world_events.first_s = 1000.0f;
+    Sim sim(load_map(), cfg);
+    sim.add_player(Faction::Sparta, "s", false);
+    sim.add_player(Faction::Thebes, "t", false);
+    sim.begin_match();
+    const uint32_t hero = sim.heroes().begin()->first;
+    CHECK_EQ(sim.effective_speed_pct(hero), 100);
+    CHECK_EQ(sim.god_price(80), 80);
+    sim.start_world_event(WorldEventKind::Downpour);
+    sim.start_world_event(WorldEventKind::OlympusFavor);
+    CHECK_EQ(sim.effective_speed_pct(hero), cfg.world_events.downpour_pct);
+    CHECK_EQ(sim.god_price(80), 40);
+}
+
+TEST(tremors_mark_the_ground_before_each_quake) {
+    SimConfig cfg;
+    cfg.world_events.first_s = 1000.0f;
+    Sim sim(load_map(), cfg);
+    sim.add_player(Faction::Sparta, "s", false);
+    sim.add_player(Faction::Thebes, "t", false);
+    sim.begin_match();
+    sim.start_world_event(WorldEventKind::Tremors);
+    int struck = 0;
+    bool marked_first = false;
+    for (int t = 0; t < 60 * 40; ++t) {
+        sim.tick();
+        if (t == 0) marked_first = sim.omens().size() == 1 && sim.omens()[0].left > 5.0f;
+        for (const Event& e : sim.take_events()) struck += e.type == Event::Type::GodPower && e.value == 2;
+    }
+    CHECK(marked_first);
+    CHECK_EQ(struck, cfg.world_events.tremors);
 }
 
 TEST(wolf_pack_summons_beasts_and_festival_doubles_shrines) {

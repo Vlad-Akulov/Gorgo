@@ -4,7 +4,13 @@ extends Node3D
 ## message), so a hero can tell rooms apart while the hallways move. Everything here lies flat on the floor, hangs from
 ## the ceiling or is painted on a wall: none of it has a hitbox, so none of it may stand where a hero walks.
 
-enum { CHAMBER, DOOR, VAULT, DEN, SHRINE, TREASURE, FLOODED, GARDEN, OSSUARY, BULL, STARLIT, LAMPS }
+enum { CHAMBER, DOOR, VAULT, DEN, SHRINE, TREASURE, FLOODED, GARDEN, OSSUARY, BULL, STARLIT, LAMPS, TRAP }
+
+## A trap room's beat (maze_host.h): the floor glows from WARN to the end, the spikes are up just after 0.
+const TRAP_BEAT := 100
+const TRAP_WARN := 70
+const TRAP_UP := 12
+const TRAP_HALF := 3.5
 
 const FLOOR := MazeView.FLOOR_TOP
 const HALF := 5.45      # from a room's middle to just off its wall faces
@@ -14,12 +20,13 @@ const LIGHTS := 4       # the compatibility renderer lights an object with few l
 ## Lamp colour per kind.
 const GLOW := {VAULT: Color(1.0, 0.8, 0.35), DEN: Color(1.0, 0.3, 0.2), SHRINE: Color(0.45, 0.7, 1.0),
 	TREASURE: Color(1.0, 0.75, 0.3), CHAMBER: Color(1.0, 0.45, 0.25), FLOODED: Color(0.3, 0.75, 0.9), GARDEN: Color(0.5, 0.95, 0.45),
-	OSSUARY: Color(0.75, 0.8, 0.9), BULL: Color(1.0, 0.55, 0.35), STARLIT: Color(0.65, 0.7, 1.0), LAMPS: Color(1.0, 0.7, 0.35)}
+	OSSUARY: Color(0.75, 0.8, 0.9), BULL: Color(1.0, 0.55, 0.35), STARLIT: Color(0.65, 0.7, 1.0), LAMPS: Color(1.0, 0.7, 0.35), TRAP: Color(1.0, 0.45, 0.3)}
 
 var kinds := ""
 var _lamps: Array[OmniLight3D] = []
 var _lit: Array = []  # [room middle, colour]
 var _cache := {}
+var _traps := {}  # room -> [glow material, spikes node]
 
 
 ## Room middle in world metres.
@@ -49,6 +56,58 @@ func build(k: String) -> void:
 		_lamps.append(l)
 
 
+## The trap rows of the world's objectives (kind 25): [id, kind, x, y, phase, ...].
+func update_traps(objectives: Array) -> void:
+	for o in objectives:
+		if int(o[1]) != 25:
+			continue
+		var room := clampi(roundi((float(o[2]) - MazeView.SHIFT - 10.5) / 24.0), 0, 6) + 7 * clampi(roundi((float(o[3]) - 10.5) / 24.0), 0, 6)
+		if not _traps.has(room):
+			continue
+		var phase := int(o[4])
+		var glow: StandardMaterial3D = _traps[room][0]
+		var warn := clampf(float(phase - TRAP_WARN) / float(TRAP_BEAT - TRAP_WARN), 0.0, 1.0)
+		glow.albedo_color.a = 0.75 if phase < TRAP_UP else warn * 0.7
+		(_traps[room][1] as Node3D).position.y = FLOOR if phase < TRAP_UP else FLOOR - 0.95
+
+
+## Spikes under a slab floor: the plate they rise through is framed in bronze, so the safe rim is plain to see.
+func _trap(r: Node3D, room: int) -> void:
+	_floor(r, _tex("slabs"), 10.9, 0.01)
+	var side := TRAP_HALF * 2.0
+	for i in 4:
+		var turn := Basis(Vector3.UP, i * PI * 0.5)
+		var bar := BoxMesh.new()
+		bar.size = Vector3(side + 0.2, 0.05, 0.2)
+		_mesh(r, bar, _mat(Color(0.55, 0.38, 0.16), 0.2)).transform = Transform3D(turn, turn * Vector3(0, FLOOR + 0.04, TRAP_HALF))
+	var plate := PlaneMesh.new()
+	plate.size = Vector2(side, side)
+	var glow := StandardMaterial3D.new()
+	glow.albedo_color = Color(1.0, 0.15, 0.05, 0.0)
+	glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_mesh(r, plate, glow).position.y = FLOOR + 0.03
+	var spikes := Node3D.new()
+	spikes.position.y = FLOOR - 0.95
+	r.add_child(spikes)
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.0
+	cone.bottom_radius = 0.11
+	cone.height = 0.9
+	cone.radial_segments = 5
+	var hole := CylinderMesh.new()
+	hole.top_radius = 0.13
+	hole.bottom_radius = 0.13
+	hole.height = 0.02
+	hole.radial_segments = 8
+	for x in 6:
+		for z in 6:
+			var at := Vector3(-2.75 + 1.1 * x, 0, -2.75 + 1.1 * z)
+			_mesh(r, hole, _mat(Color(0.06, 0.05, 0.05), 0.0)).position = at + Vector3(0, FLOOR + 0.025, 0)
+			_mesh(spikes, cone, _mat(Color(0.75, 0.72, 0.66), 0.15)).position = at + Vector3(0, 0.45, 0)
+	_traps[room] = [glow, spikes]
+
+
 ## Puts the lamps in the rooms nearest `at`.
 func light_near(at: Vector3) -> void:
 	if _lit.is_empty() or _lamps.is_empty() or at.x < MazeView.SHIFT * 0.5:
@@ -64,6 +123,8 @@ func _dress(r: Node3D, kind: int, room: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7001 + room
 	match kind:
+		TRAP:
+			_trap(r, room)
 		CHAMBER:
 			_bull_hall(r, rng)
 		FLOODED:

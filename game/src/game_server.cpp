@@ -709,7 +709,9 @@ void GameServer::publish() {
             auto h = sim_->heroes().find(p->hero);
             if (h != sim_->heroes().end()) {
                 s.hero_alive = h->second.alive;
-                s.respawn_ds = uint8_t(std::clamp(int(h->second.respawn_in * 10.0f), 0, 255));
+                // While he lives the same byte says how long the Labyrinth's gates stay barred to him, in seconds.
+                const Hero& hero = h->second;
+                s.respawn_ds = uint8_t(std::clamp(hero.alive ? int(std::ceil(hero.below_cd)) : int(hero.respawn_in * 10.0f), 0, 255));
             }
         }
         s.pack(out);

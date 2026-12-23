@@ -46,6 +46,7 @@ const ATHENS := {
 		["Right click a Trader", "Selected fighters escort it, yours or the other city's"],
 		["A, then click", "Attack-move"],
 		["S", "Stop"],
+		["Click a yard, port, Trader or guard", "Its trade choices in a small panel: the same as the keys below (the Spartan too, for safe passage)"],
 		["Delete twice", "Remove the selected units (no refund)"],
 		["Double-click a unit", "Select all of that kind on screen"],
 		["Space", "Look where you are under attack"],
@@ -80,6 +81,7 @@ const THEBES := {
 		["Left click / drag", "Select units, or drag a box"],
 		["Right click", "Move (or attack what is there)"],
 		["Right click a Trader", "Selected fighters escort it, yours or the other city's"],
+		["Click a yard, port, Trader or guard", "Its trade choices in a small panel: the same as the keys below (the Spartan too, for safe passage)"],
 		["Y", "Sell or keep your timber: Athens buy wood at your Sawmills, and arm you faster with it"],
 		["J", "Athenian Grain your Traders buy: sell it at the port, or feed it to the army (fed Thebans heal)"],
 		["O", "Sign the pact between Thebes and Athens (both must); closing your side then costs you"],
@@ -121,7 +123,8 @@ const GODS := {
 	"goal": "You are the gods of the world. You have no army and no hero: you see the whole map and spend Devotion on powers that fall on every side, or feed the monsters. Devotion comes from the two cities' followers (a trickle for every living unit, a lump for each one sown, a loss for each one killed) and from a share of what the Spartan earns from shrines, beasts, the relic, the riddle and the Minotaur. If the clock runs out and nobody reached the Kleos goal, the Gods win.",
 	"controls": [
 		["1 - 9, 0, -, =", "Cast Lame foot / Bad harvest / Market fever / Earthquake / Summon beast / Stillness / Rouse the beasts / Wake the Minotaur / Plague / Seal the shrines / Smite / Send a Daimon"],
-		["Click a power", "Same as the key. The Giants and Whispers have no key"],
+		["Click a power", "Same as its key, and the way to cast the ones without one"],
+		["No key", "The Giants, Whispers, crag, river, pass, Turn the Labyrinth and Cast below are click only"],
 		["Left click (aiming)", "Choose the point for Earthquake, Summon, Smite, Cast below, either Giant, a Daimon, or where to reshape the ground (crag, river, pass)"],
 		["Deal buttons", "Offer a player a gift with a vow attached"],
 		["V", "Where your Devotion comes from"],
@@ -160,6 +163,7 @@ const MERCHANTS := {
 	"title": "THE MERCHANTS",
 	"goal": "You run the Corinthian shop. Every sale across your counter pays you a cut, cargo ships earn a profit, and you buy the Spartan's beast goods cheap and resell them to Theban Traders. Every 20 Silver of profit is a Kleos: reach the goal ahead of both sides and you win.",
 	"controls": [
+		["Click the port, the Exchange, a caravan or a guard", "Its choices in a small panel: the same as the keys below"],
 		["S", "Send a cargo ship to the port"],
 		["Z / X", "Send a ship for goods instead: Arms for Thebes or timber for Athens (100 Silver, 8 Kleos for you, no Silver back)"],
 		["C", "Raise a caravan: your own Trader, which works the posts and the port by itself (up to 3)"],

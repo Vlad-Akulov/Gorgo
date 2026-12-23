@@ -59,6 +59,7 @@ struct GameServerConfig {
     int maze_deed_drachma = 30, maze_deed_kleos = 5;  // on top, per den beast slain and hoard or vault emptied that visit (guesses)
     int maze_hoard_drachma = 25, maze_hoard_goods = 1, maze_shrine_kleos = 3;  // treasure and shrine rooms (guesses)
     // A Minotaur catch takes this share of the hero's maximum health (100 = the old instant kill). It then feeds for 2 s.
+    int maze_trap_pct = 35;  // of his full health, what a trap room's spikes take (guess)
     int maze_catch_pct = 60;
     // Surface spots of the entrances (gate N, gate S, then the open shafts); empty = spread around the chokepoint.
     std::vector<Vec2> maze_gates;

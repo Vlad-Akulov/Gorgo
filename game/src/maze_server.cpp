@@ -26,7 +26,7 @@ void GameServer::maze_reset() {
         return;
     }
     maze_entity_ = sim_->reserve_ids(1);
-    maze_vault_first_ = sim_->reserve_ids(uint32_t(maze_->vaults().size() + 3 + MazeHost::kShrines + MazeHost::kHoards));  // vaults, heart, exit, hallways, shrines, hoards
+    maze_vault_first_ = sim_->reserve_ids(uint32_t(maze_->vaults().size() + 3 + MazeHost::kShrines + MazeHost::kHoards + MazeHost::kTraps));  // vaults, heart, exit, hallways, shrines, hoards, traps
     const std::vector<Vec2> inside = maze_->entrance_positions();
     std::vector<Vec2> surface = config_.maze_gates;
     if (surface.empty()) surface = default_maze_gates(*map_, inside.size());  // (guess: placement belongs to the map later)
@@ -82,14 +82,24 @@ void GameServer::maze_tick() {
     for (uint32_t id : out.charted) sim_->chart_labyrinth(id);
     for (const auto& [id, h] : out.hoards)
         if (const auto it = sim_->heroes().find(id); it != sim_->heroes().end())
-            sim_->pay_maze_loot(rooms_first + uint32_t(MazeHost::kShrines + h), it->second.owner, config_.maze_hoard_drachma, 0, config_.maze_hoard_goods, false);
+        {  // silver, bales, a bit of both, or honour: what this visit's hoard holds
+            struct Share { int drachma, goods, kleos; };  // percent of the configured silver and goods, times the shrine's Kleos
+            constexpr Share kShares[MazeHost::kPrizes] = {{100, 100, 0}, {300, 0, 0}, {0, 300, 0}, {0, 0, 2}};
+            const Share k = kShares[maze_->hoard_kind(h)];
+            sim_->pay_maze_loot(rooms_first + uint32_t(MazeHost::kShrines + h), it->second.owner, config_.maze_hoard_drachma * k.drachma / 100,
+                                config_.maze_shrine_kleos * k.kleos, config_.maze_hoard_goods * k.goods / 100, false);
+        }
     for (uint32_t id : out.escaped) {
         const auto it = sim_->heroes().find(id);
         if (it == sim_->heroes().end() || sim_->portals().empty()) continue;
         const int deeds = maze_->deeds(id);
+        // Percent of the configured prize: the old even share, a silver chest, the bull's glory, a merchant's bales.
+        struct Share { int drachma, kleos, goods; };
+        constexpr Share kShares[MazeHost::kPrizes] = {{100, 100, 100}, {225, 50, 34}, {50, 200, 34}, {50, 50, 234}};
+        const Share k = kShares[maze_->prize(id)];
         sim_->pay_maze_loot(maze_vault_first_ + uint32_t(maze_->vaults().size() + 1), it->second.owner,
-                            config_.maze_exit_drachma + deeds * config_.maze_deed_drachma,
-                            config_.maze_exit_kleos + deeds * config_.maze_deed_kleos, config_.maze_exit_goods);
+                            config_.maze_exit_drachma * k.drachma / 100 + deeds * config_.maze_deed_drachma,
+                            config_.maze_exit_kleos * k.kleos / 100 + deeds * config_.maze_deed_kleos, config_.maze_exit_goods * k.goods / 100);
         maze_->forget(id);
         sim_->teleport_hero(id, sim_->portals()[sim_->tick_count() % sim_->portals().size()].surface);  // out by some door
     }
@@ -104,6 +114,9 @@ void GameServer::maze_tick() {
         const int dmg = config_.maze_catch_pct >= 100 ? 100000 : std::max(1, max_hp * config_.maze_catch_pct / 100);
         sim_->hurt_hero(id, dmg, 0);  // a catch hurts; the Minotaur then feeds for 2 s, which is the runner's chance
     }
+    for (uint32_t id : out.spiked)
+        if (const auto it = sim_->heroes().find(id); it != sim_->heroes().end())
+            sim_->hurt_hero(id, std::max(1, sim_->hero_max_hp(it->second.owner) * config_.maze_trap_pct / 100), 0);
     for ([[maybe_unused]] uint32_t id : out.reached) sim_->award_kleos(Faction::Sparta, config_.maze_chamber_kleos);
 }
 
@@ -128,6 +141,7 @@ void GameServer::maze_publish() {
     NodeState exit;
     exit.x_cm = to_cm(maze_->exit_pos().x), exit.y_cm = to_cm(maze_->exit_pos().y);
     exit.owner = kObjExit, exit.reserved[0] = maze_->exit_resting();
+    exit.reserved[1] = uint8_t(maze_->latest_prize());  // so the hero can be told what this visit's way out holds
     row(1, maze_->exit_pos(), exit);
     NodeState halls;
     halls.owner = kObjShift;
@@ -141,6 +155,14 @@ void GameServer::maze_publish() {
         s.owner = altar ? kObjAltar : kObjHoard;
         s.reserved[0] = altar ? maze_->shrines()[size_t(i)].rest > 0 : maze_->hoards()[size_t(i - MazeHost::kShrines)].taken;
         row(size_t(3 + i), at, s);
+    }
+    const std::vector<Vec2> traps = maze_->traps();
+    for (size_t i = 0; i < traps.size(); ++i) {
+        NodeState s;
+        s.x_cm = to_cm(traps[i].x), s.y_cm = to_cm(traps[i].y);
+        s.owner = kObjTrap;
+        s.progress = uint8_t(maze_->trap_phase(i));
+        row(size_t(3 + MazeHost::kShrines + MazeHost::kHoards) + i, traps[i], s);
     }
     if (!maze_boss_alive_) return;  // (a dead Minotaur vanishes from the clients' world)
     uint8_t buf[net::kMaxEntityStateSize];
