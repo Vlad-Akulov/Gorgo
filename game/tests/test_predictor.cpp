@@ -177,6 +177,60 @@ TEST(predictor_stays_with_the_server_over_a_bad_link) {
     CHECK(maxcorr < 1.0f);
 }
 
+// Both of these left the client without prediction for good: a state naming an input it had thrown away made it throw
+// away the rest, so the next one was unknown too.
+TEST(predictor_finds_its_place_taking_over_from_a_bot_and_after_a_death) {
+    LinkConditioner::Settings far;
+    far.latency = 0.07;  // a round trip of several ticks
+    MemoryNetwork net;
+    const Address server_addr = Address::ipv4(10, 0, 0, 1, 7000);
+    MemoryTransport server_mem(net, server_addr), watcher_mem(net, Address::ipv4(10, 0, 1, 2, 9000)), client_mem(net, Address::ipv4(10, 0, 1, 1, 9000));
+    LinkConditioner server_link(server_mem, far, 11), client_link(client_mem, far, 12);
+    GameServerConfig cfg;
+    cfg.gods_bot = false;
+    GameServer server(server_link, arena(), cfg);
+    GameClientConfig watch;
+    watch.faction = Faction::Spectator;
+    GameClient watcher(watcher_mem, watch);
+    GameClientConfig cc;
+    cc.faction = Faction::Sparta;
+    GameClient client(client_link, cc);
+    client.set_map(arena());
+
+    double now = 0;
+    bool joined = false;
+    const auto tick_all = [&] {
+        now += 1.0 / 60.0;
+        server_link.update(now), server.update(now), watcher.update(now);
+        if (joined) client_link.update(now), client.update(now);
+    };
+    watcher.connect(server_addr, now);
+    for (int i = 0; i < 300; ++i) tick_all();  // the bot plays the Spartan, numbering its own inputs
+    client.connect(server_addr, now);
+    joined = true;
+    HeroInput in;
+    in.move_y = 127;
+    // Walks back and forth, and reports how far the server's states moved the prediction, on average, once settled.
+    const auto walk = [&] {
+        float moved = 0;
+        for (int i = 0; i < 300; ++i) {
+            in.yaw = uint16_t((i / 60) % 2 ? 32768 : 0);
+            client.set_input(in);
+            tick_all();
+            if (i >= 120) moved += client.predicted_hero()->correction_m;
+        }
+        return moved / 180.0f;
+    };
+    CHECK(walk() < 0.02f);
+    Sim& sim = server.sim_for_tests();
+    sim.damage_hero_for_tests(sim.heroes().begin()->first, 100000);
+    for (int i = 0; i < 60; ++i) tick_all();
+    CHECK(!sim.heroes().begin()->second.alive);
+    for (int i = 0; i < 900 && !sim.heroes().begin()->second.alive; ++i) client.set_input(in), tick_all();
+    CHECK(sim.heroes().begin()->second.alive);
+    CHECK(walk() < 0.02f);
+}
+
 TEST(predictor_snaps_when_the_server_disagrees_a_lot) {
     auto map = arena();
     HeroPredictor p(map, 60.0);
