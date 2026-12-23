@@ -14,6 +14,12 @@ Stop, ends the route. Merchants' caravans still run themselves.
 | Theban Sawmill | | buy timber for the nearest Workshop |
 | Your tooth field | Grain to eat, bought at the nearest Athenian Farm | |
 
+## The route panel
+
+Select one or more Traders (and nothing else) and a panel docks in the bottom right with every run they could make on
+this map: place to place, with what it costs and earns. Clicking a row sets that route. Runs through the other city are
+greyed out while the two are at war. Code: `client/scripts/rts/route_panel.gd`.
+
 ## Road silver
 
 A route between two trade posts, or a post and the Exchange, also pays free silver each time the Trader arrives from the
