@@ -303,6 +303,12 @@ func _ready() -> void:
 		menu.view = view
 		menu.z_index = 5  # above announcements: it is what the player just asked for
 		add_child(menu)
+	if view.gods_panel == null or int(view.net.me_faction) == Net.FACTION_MERCHANTS:
+		var context: PanelContainer = load("res://scripts/rts/context_menu.gd").new()
+		context.name = "ContextMenu"
+		context.view = view
+		context.z_index = 5
+		add_child(context)
 	box_layer = Control.new()
 	box_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	box_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -366,6 +372,11 @@ func _make_room() -> void:
 		top = bottom_panel.position.y
 	var covers := bottom_panel.visible and bottom_panel.position.x < _minimap_frame.position.x + _minimap_frame.size.x
 	_minimap_frame.position.y = (top - 6.0 if covers else floor_y - 8.0) - _minimap_frame.size.y
+	if trade_label.visible:  # the lifted minimap would lie over the pact: that moves to the other corner
+		var under := trade_label.position.y + trade_label.size.y > _minimap_frame.position.y
+		trade_label.position.x = get_viewport().get_visible_rect().size.x - trade_label.size.x - 10.0 if under else 10.0
+		if under:
+			trade_label.position.y = 50.0
 	toast_label.position.y = minf(floor_y - 275.0, top - 34.0)
 	alarm_label.position.y = toast_label.position.y - 32.0
 	_centre(toast_label)
