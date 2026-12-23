@@ -32,6 +32,7 @@ void GameClient::reset_for_new_connection() {
     pocket_arena_.reset();
     pocket_states_.clear();
     world_ = {};
+    if (ground_) *ground_ = *map_;  // a new match: unbuilt and unreshaped
     joined_sent_ = false;
     recent_inputs_.clear();
     have_input_ = false;
@@ -97,6 +98,7 @@ void GameClient::update(double now) {
     }
     if (changed) {
         rebuild_world();
+        refresh_ground();
         reconcile_hero();
         uint8_t ack[16];
         const size_t n = reader_->make_ack(ack);
@@ -111,8 +113,26 @@ void GameClient::set_maze(std::shared_ptr<const GameMap> maze) {
 
 void GameClient::set_map(std::shared_ptr<const GameMap> map) {
     map_ = std::move(map);
-    predictor_ = map_ ? std::make_unique<HeroPredictor>(map_, welcome_ ? double(welcome_->tick_hz) : 60.0) : nullptr;
+    ground_ = map_ ? std::make_shared<GameMap>(*map_) : nullptr;
+    predictor_ = map_ ? std::make_unique<HeroPredictor>(ground_, welcome_ ? double(welcome_->tick_hz) : 60.0) : nullptr;
     if (predictor_) predictor_->set_maze(maze_);
+}
+
+void GameClient::refresh_ground() {
+    if (!ground_) return;
+    std::vector<GameMap::Block> blocks;
+    for (const auto& b : world_.buildings) {
+        const Vec2 half = building_half(int(b.s.kind), Faction(b.s.faction) == Faction::Athens);
+        if (b.s.hp > 0 && half.x > 0) blocks.push_back({{from_cm(b.s.x_cm), from_cm(b.s.y_cm)}, half});
+    }
+    for (const auto& n : world_.nodes) blocks.push_back({{from_cm(n.s.x_cm), from_cm(n.s.y_cm)}, kMineHalf});
+    ground_->set_blocks(std::move(blocks));
+    for (const auto& o : world_.objectives) {
+        if (o.s.owner != kObjTile) continue;
+        const int tx = ground_->tile_of(from_cm(o.s.x_cm)), ty = ground_->tile_of(from_cm(o.s.y_cm));
+        const TerrainType* now = ground_->terrain_at_tile(tx, ty);
+        if (now && ground_->terrain_code(now->name) != char(o.s.reserved[0])) ground_->set_terrain(tx, ty, char(o.s.reserved[0]));
+    }
 }
 
 void GameClient::reconcile_hero() {
