@@ -50,6 +50,7 @@ Walk into the central chamber while the Minotaur stands in it and its doors shut
 and `maze_rooms.gd` dresses each room: vault, den, shrine and treasure each have their own floor and wall paintings, and
 the quiet rooms take six looks (flooded, garden, ossuary, bull hall, starlit, lamp hall). The looks do not move when the
 hallways do, so they are how a player tells where they are. Everything is flat, painted on a wall or overhead: no hitbox.
+Hallways are roofed with timber beams, with a studded lintel over every mouth into a room.
 
 ## How clients stay in step
 
