@@ -146,5 +146,5 @@ pacts and world events.
 
 ## Known gaps
 
-- Bots cannot walk the Labyrinth: a bot Spartan waits at one of its mouths for a bar instead.
+- A bot Spartan goes into the Labyrinth for treasure and vaults, but never for the heart.
 - Once a city's spearmen have all four upgrades it buys only three more pelts, each made into an Arm.
