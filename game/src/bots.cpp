@@ -434,6 +434,9 @@ void Bot::think_merchants(Sim& sim, uint8_t player) {
         act(MerchantAction::Withhold, 3.0f, s >= goal * 8 / 10 && s > th ? 1.0f : 0.0f);
     }
     if (sim.shop().till >= 150 && sim.merchant().guards < 2 && act(MerchantAction::Guard)) return;
+    // Silver to spare: supply whichever city is further behind, so the leader has company
+    if (sim.player(player)->bronze >= sim.config().merchants.import_cost * 2)
+        act(MerchantAction::Import, sim.kleos(Faction::Thebes) <= sim.kleos(Faction::Athens) ? 1.0f : 2.0f);
     act(MerchantAction::Ship);
     if (sim.player(player)->bronze >= sim.festival_price() + 100) act(MerchantAction::Festival);  // Silver to spare
     if (sim.player(player)->bronze >= 100) act(MerchantAction::Caravan);  // a caravan or two keep the posts and the port busy

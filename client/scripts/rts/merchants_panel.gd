@@ -10,6 +10,8 @@ const SHIP_COST := 80
 const GUARD_COST := 70
 const CARAVAN_COST := 40
 const FESTIVAL_COST := 100
+const IMPORT_COST := 100
+const IMPORTS := [["Z", "Arms ship for Thebes", "4 Arms for their doctrines"], ["X", "Timber ship for Athens", "6 timber: their Workshops make double"]]
 
 var view
 var silver_label: Label
@@ -23,6 +25,7 @@ var ship_button: Button
 var guard_button: Button
 var caravan_button: Button
 var festival_button: Button
+var import_buttons: Array[Button] = []
 var _age_label: Label
 var _age := 0.0
 var _seen_silver := -1  # Silver at the last look, to say when money comes in
@@ -83,6 +86,11 @@ func _ready() -> void:
 	ship_button = Button.new()
 	ship_button.pressed.connect(_ship)
 	col.add_child(ship_button)
+	for i in IMPORTS.size():
+		var ib := Button.new()
+		ib.pressed.connect(_import.bind(i + 1))
+		col.add_child(ib)
+		import_buttons.append(ib)
 	caravan_button = Button.new()
 	caravan_button.pressed.connect(_caravan)
 	col.add_child(caravan_button)
@@ -145,6 +153,11 @@ func _process(dt: float) -> void:
 	ship_button.text = "S  Send a ship (%d Silver, pays back 120)  %d/2 at sea" % [SHIP_COST, ships]
 	ship_button.disabled = ships >= 2 or silver < SHIP_COST
 	ship_button.tooltip_text = _why("Both ships are at sea." if ships >= 2 else "", SHIP_COST, silver)
+	for i in IMPORTS.size():
+		var ib := import_buttons[i]
+		ib.text = "%s  %s (%d Silver, +8 Kleos)" % [IMPORTS[i][0], IMPORTS[i][1], IMPORT_COST]
+		ib.disabled = ships >= 2 or silver < IMPORT_COST
+		ib.tooltip_text = _why("Both ships are at sea." if ships >= 2 else "", IMPORT_COST, silver) if ib.disabled else "The ship brings %s. You earn the Kleos, not the Silver." % IMPORTS[i][2]
 	var caravans := 0
 	for u in view._world.get("units", []) if view._world is Dictionary else []:
 		if int(u[8]) == int(view.net.me_player) and int(u[5]) == 7:
@@ -186,6 +199,9 @@ func _toggle(bit: int) -> void:
 func _ship() -> void:
 	_send(3, 0, 0)
 
+func _import(what: int) -> void:
+	_send(7, what, 0)
+
 func _caravan() -> void:
 	_send(5, 0, 0)
 
@@ -218,12 +234,15 @@ func key(code: int) -> bool:
 	if code == KEY_B:
 		_boycott.button_pressed = not _boycott.button_pressed
 		return true
-	var greyed: Button = {KEY_S: ship_button, KEY_C: caravan_button, KEY_G: guard_button, KEY_V: festival_button}.get(code)
+	var greyed: Button = {KEY_S: ship_button, KEY_C: caravan_button, KEY_G: guard_button, KEY_V: festival_button, KEY_Z: import_buttons[0], KEY_X: import_buttons[1]}.get(code)
 	if greyed != null and greyed.disabled:
 		view.hud.toast(greyed.tooltip_text)
 		return true
 	if code == KEY_S:
 		_ship()
+		return true
+	if code == KEY_Z or code == KEY_X:
+		_import(1 if code == KEY_Z else 2)
 		return true
 	if code == KEY_C:
 		_caravan()

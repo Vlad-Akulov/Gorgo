@@ -39,7 +39,14 @@ struct MerchantConfig {
     int festival_cost = 100;         // the first; each one after costs this much more, up to five times it
     float festival_s = 90.0f, festival_rest_s = 60.0f;
     int festival_grain_per_kleos = 2;
+    // Imports (docs/features/imports.md): a ship that brings a city goods instead of Silver home. No profit, but glory.
+    int import_cost = 100;
+    int import_kleos = 8;
+    int import_arms = 4;             // to Thebes, up to what they can hold
+    int import_timber = 6;           // to Athens' Workshops
 };
+
+enum class Import : uint8_t { Silver = 0, ArmsForThebes = 1, TimberForAthens = 2 };
 
 // Command::building values for Command::Type::Trade; the arguments ride in Command::target.
 enum class MerchantAction : uint8_t {
@@ -50,6 +57,7 @@ enum class MerchantAction : uint8_t {
     Guard = 4,     // hire a guard for the counter
     Caravan = 5,   // raise a caravan (a Trader unit) at the shop
     Festival = 6,  // hold a festival at the port
+    Import = 7,    // send a ship for goods: target.x = 1 Arms for Thebes, 2 timber for Athens
 };
 
 struct MerchantState {
@@ -59,6 +67,7 @@ struct MerchantState {
     int guards = 0;
     std::vector<float> ships;                 // seconds left on each sailing
     std::vector<uint32_t> ship_ids;           // the entity each sailing is drawn as (same order)
+    std::vector<Import> cargo;                // what each sailing will bring (same order)
     double earned = 0;                        // profit so far
     double kleos_carry = 0;
     int trips = 0;

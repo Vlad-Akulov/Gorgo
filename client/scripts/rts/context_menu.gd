@@ -264,7 +264,7 @@ func _merchants(what: String) -> Dictionary:
 			title = "Port"
 			var pct := int(view.me().get("harbour_price", 100))
 			note = "The cities pay a harbour fee here: now %d%%." % pct
-			rows = [mirror.call(panel.ship_button), mirror.call(panel.festival_button),
+			rows = [mirror.call(panel.ship_button), mirror.call(panel.import_buttons[0]), mirror.call(panel.import_buttons[1]), mirror.call(panel.festival_button),
 				_row("5  Raise the harbour fee", panel._nudge.bind(5, 10), false, "The fee is at its highest." if pct >= panel.MAX_PCT else ""),
 				_row("Shift+5  Lower the harbour fee", panel._nudge.bind(5, -10), false, "The fee is at its lowest." if pct <= panel.MIN_PCT else "")]
 		"trader":

@@ -326,3 +326,23 @@ TEST(merchants_a_city_hires_a_guard_of_its_own_outside_the_cap) {
     CHECK_EQ(r.sim.merchant().guards, 0);  // hired out: not at the counter
     CHECK(r.sim.command(r.sp, hire) != CommandResult::Ok);
 }
+
+TEST(merchants_ship_supplies_a_city_for_glory_not_silver) {
+    SimConfig c;
+    c.economy.scarce = true;
+    Rig r(c);
+    r.purse(r.mc).bronze = 300;
+    CHECK(r.act(MerchantAction::Import, 2) == CommandResult::Invalid);  // no Athens in this match
+    CHECK(r.act(MerchantAction::Import, 1) == CommandResult::Ok);
+    CHECK(std::lround(r.sim.player(r.mc)->bronze) == 200);
+    const int kleos = r.sim.kleos(Faction::Merchants), arms = r.sim.player(r.th)->arms;
+    run(r.sim, c.merchants.ship_s + 1);
+    CHECK(r.sim.player(r.th)->arms == arms + c.merchants.import_arms);
+    CHECK(r.sim.kleos(Faction::Merchants) == kleos + c.merchants.import_kleos);
+    // with their stores full the ship sells abroad, so the money is not simply lost
+    r.purse(r.th).arms = r.sim.config().athens.theban_arms_cap;
+    const double before = r.sim.player(r.mc)->bronze;
+    CHECK(r.act(MerchantAction::Import, 1) == CommandResult::Ok);
+    run(r.sim, c.merchants.ship_s + 1);
+    CHECK(std::lround(r.sim.player(r.mc)->bronze - before) == c.merchants.ship_pay - c.merchants.import_cost);
+}
