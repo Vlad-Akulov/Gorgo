@@ -26,6 +26,10 @@ var _prev_obj: Dictionary = {}    # objective id -> [kind, hp, hidden, flag]
 var _last_tick := -1
 var _step_t := 0.0
 var _step_pos := Vector2.ZERO
+var _was_airborne := false
+var _bird_t := 4.0
+var _growl_t := 1.0
+var _drum_t := 0.0
 var _winding: Dictionary = {}   # ids gathering themselves to rush, so each cries once
 var _log := OS.get_environment("GORGO_SFX_LOG") != ""   # set it to print every sound played
 
@@ -185,10 +189,16 @@ func _on_event(ev: Variant) -> void:
 		"shop_looted": play("alarm", at)
 		"proj_launch":  # each weapon by its own sound
 			match int(ev.get("b", 0)) / 8:
+				6: play("sling", at, -1.0)      # a slinger's stone coming
+				7: play("ballista", at, 1.0)    # a tower's bolt
 				1: play("twang", at, -3.0)
 				2: play("whoosh", at, -2.0, 0.65)
 				_: play("whoosh", at, -3.0)
-		"proj_land": play("thud", at)
+		"proj_land":
+			match int(ev.get("b", 0)):
+				0: play("thud", at, -5.0)       # into the ground
+				1: play("tock", at)             # off rock or a trunk
+				4: play("thud", at)
 		"swing":
 			match int(ev.get("b", 0)) / 8:
 				3: play("heave", at, -1.0)
@@ -257,6 +267,7 @@ func _on_world() -> void:
 			_prev_obj.erase(id)
 	_footsteps(w, dt)
 	_rush_cries(w)
+	_voices(w, dt)
 
 
 ## A cry as something near the Spartan gathers itself to rush him: it may be coming from behind.
@@ -281,13 +292,43 @@ func _cry(now: Dictionary, id: int, at: Vector2, me: Vector2, name: String) -> v
 		play(name, at, 2.0)
 
 
+## What is near has a voice: beasts growl now and then, a drummer drums, and the open country has its birds.
+func _voices(w: Dictionary, dt: float) -> void:
+	var here := _listener()
+	_bird_t -= dt
+	if _bird_t <= 0.0:
+		_bird_t = _rng.randf_range(5.0, 13.0)
+		if here.x < 4000.0:  # not in the Labyrinth (kMazeWorldX)
+			play("bird" if _rng.randf() < 0.6 else "cicada", null, -19.0, _rng.randf_range(0.8, 1.2))
+	_growl_t -= dt
+	if _growl_t <= 0.0:
+		_growl_t = _rng.randf_range(2.5, 5.0)
+		for o in w.get("objectives", []):
+			var at := Vector2(float(o[2]), float(o[3]))
+			if int(o[1]) == 1 and int(o[5]) == 0 and at.distance_to(here) < 30.0:
+				play("growl", at, 0.0, _rng.randf_range(0.8, 1.15))
+				break
+	_drum_t -= dt
+	if _drum_t <= 0.0:
+		_drum_t = 0.6
+		for u in w.get("units", []):
+			var at := Vector2(float(u[1]), float(u[2]))
+			if int(u[5]) == 6 and at.distance_to(here) < 45.0:  # UnitKind::Drummer
+				play("drum", at, 2.0)
+				break
+
+
 ## The Spartan's own steps, from the predicted position the bridge sends as `local`.
 func _footsteps(w: Dictionary, dt: float) -> void:
 	var l = w.get("local", null)
 	if not (l is Dictionary) or not bool(l.get("alive", false)):
 		return
 	var p := Vector2(float(l.get("x", 0)), float(l.get("y", 0)))
-	var airborne := float(l.get("z", 0)) > 0.4
+	var hero: Array = Net.local_hero()  # (the flag knows the ground under him; z alone is height above the sea)
+	var airborne := hero.size() > 7 and (int(hero[7]) & 16) != 0
+	if airborne != _was_airborne:
+		_was_airborne = airborne
+		play("jump" if airborne else "land", null, -9.0 if airborne else -5.0)
 	var speed := p.distance_to(_step_pos) / maxf(dt, 0.001) if dt > 0.0 else 0.0
 	_step_pos = p
 	if speed > 14.0 or speed < 1.0 or airborne:
@@ -345,6 +386,58 @@ func _build(name: String) -> AudioStreamWAV:
 			b = _buf(0.08)
 			_tone(b, 0.0, 0.07, 1500.0, 1100.0, 0.5, 0, 45.0)
 			_noise(b, 0.0, 0.015, 0.4, 0.8, 80.0, 0.0)
+		"sling":     # a sling's whirr and snap
+			b = _buf(0.3)
+			_noise(b, 0.0, 0.2, 0.4, 0.5, 4.0, 0.12)
+			_noise(b, 0.2, 0.05, 0.7, 0.8, 50.0, 0.0)
+		"ballista":  # a heavy string let go
+			b = _buf(0.45)
+			_tone(b, 0.0, 0.35, 110.0, 80.0, 0.7, 1, 9.0)
+			_noise(b, 0.0, 0.06, 0.7, 0.3, 40.0, 0.0)
+		"tock":      # a point on stone
+			b = _buf(0.12)
+			_tone(b, 0.0, 0.08, 620.0, 380.0, 0.4, 0, 40.0)
+			_noise(b, 0.0, 0.03, 0.6, 0.6, 60.0, 0.0)
+		"growl":     # a beast, somewhere near
+			b = _buf(0.8)
+			_tone(b, 0.0, 0.75, 75.0, 55.0, 0.5, 1, 2.5)
+			_tone(b, 0.0, 0.75, 81.0, 62.0, 0.35, 2, 2.5)
+			_noise(b, 0.0, 0.7, 0.25, 0.1, 2.0, 0.1)
+		"drum":      # the Theban war drum
+			b = _buf(0.4)
+			_tone(b, 0.0, 0.35, 85.0, 58.0, 0.9, 0, 9.0)
+			_noise(b, 0.0, 0.05, 0.4, 0.25, 40.0, 0.0)
+		"bird":      # two chirps
+			b = _buf(0.45)
+			_tone(b, 0.0, 0.09, 2600.0, 3400.0, 0.35, 0, 12.0)
+			_tone(b, 0.17, 0.12, 3200.0, 2500.0, 0.3, 0, 10.0)
+		"cicada":    # a dry buzz that swells and goes
+			b = _buf(1.6)
+			_noise(b, 0.0, 1.6, 0.25, 0.9, 0.0, 0.6)
+			for i in b.size():
+				var t := float(i) / RATE
+				b[i] *= sin(PI * t / 1.6) * (0.55 + 0.45 * signf(sin(TAU * 38.0 * t)))
+		"bash":      # the aspis driven forward
+			b = _buf(0.28)
+			_noise(b, 0.0, 0.2, 0.5, 0.22, 10.0, 0.05)
+			_tone(b, 0.05, 0.18, 150.0, 80.0, 0.5, 0, 18.0)
+		"ready":     # another weapon to hand
+			b = _buf(0.2)
+			_noise(b, 0.0, 0.08, 0.4, 0.6, 30.0, 0.01)
+			_tone(b, 0.06, 0.1, 900.0, 700.0, 0.2, 0, 30.0)
+		"creak":     # a bow being drawn
+			b = _buf(0.7)
+			_tone(b, 0.0, 0.65, 90.0, 190.0, 0.22, 2, 1.0)
+			_noise(b, 0.0, 0.65, 0.2, 0.3, 1.0, 0.3)
+		"jump":      # sandals pushing off
+			b = _buf(0.16)
+			_noise(b, 0.0, 0.14, 0.5, 0.18, 16.0, 0.02)
+			_tone(b, 0.0, 0.12, 120.0, 210.0, 0.25, 0, 18.0)
+		"land":      # coming down under arms: a thump and the chink of bronze
+			b = _buf(0.3)
+			_tone(b, 0.0, 0.2, 100.0, 48.0, 0.7, 0, 16.0)
+			_noise(b, 0.0, 0.09, 0.5, 0.2, 30.0, 0.0)
+			_bell(b, 0.03, 1900.0, 0.12, 30.0)
 		"clank":     # a javelin off a shield
 			b = _buf(0.45)
 			_bell(b, 0.0, 780.0, 0.6, 9.0)
