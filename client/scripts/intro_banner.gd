@@ -8,6 +8,8 @@ var lines: Array = []
 var duration := 20.0
 var top_y := 140.0
 var left_width := 0.0  # above 0: this narrow, against the left edge (for seats with a panel down the right)
+var goal_for := 0        # above 0: a playing seat's faction, to say what it takes to win this match
+var _goal: Label
 var _t := 0.0
 var _box: PanelContainer
 
@@ -40,6 +42,9 @@ func _ready() -> void:
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_box.add_child(col)
 	col.add_child(_l(title, 24, Color(0.95, 0.8, 0.4)))
+	if goal_for > 0:
+		_goal = _l(" ", 18, Color(0.95, 0.8, 0.4))
+		col.add_child(_goal)
 	for i in lines.size():
 		col.add_child(_l("%d.  %s" % [i + 1, lines[i]], 18, Color(0.95, 0.95, 1)))
 	col.add_child(_l("Esc: full controls and help", 14, Color(0.7, 0.7, 0.8)))
@@ -59,8 +64,25 @@ func _fit() -> void:
 	_box.scale = Vector2(f, f)
 	_box.position.y = minf(top_y, maxf(12.0, win.y - need.y * f - 12.0))
 
+## What winning takes, from the match's own goal and clock: at time only the Gods (if seated) or the leading
+## army wins, so the traders have to get to the goal.
+static func goal_text(faction: int, goal: int, left: int) -> String:
+	if goal <= 0 or left <= 0:
+		return " "
+	var clock := "%d:%02d" % [left / 60, left % 60]
+	if faction == 8 or faction == 5:  # Athens, the Merchants
+		return "Reach %d Kleos first, within %s. When time runs out you cannot win." % [goal, clock]
+	return "First to %d Kleos wins. Time: %s. When it runs out the Gods win if played, else Sparta or Thebes, whoever has more." % [goal, clock]
+
 func _process(dt: float) -> void:
 	_t += dt
+	if int(Net.world.get("match", {}).get("phase", 1)) == 2:
+		queue_free()  # the result card says the rest
+	if _goal != null:
+		var m: Dictionary = Net.world.get("match", {})
+		var said := goal_text(goal_for, int(m.get("goal", 0)), int(m.get("left", 0)))
+		if _goal.text == " " and said != " ":
+			_goal.text = said  # (said once: the clock on the HUD carries on from here)
 	if _t > duration - 1.5:
 		_box.modulate.a = clampf((duration - _t) / 1.5, 0.0, 1.0)
 	if _t >= duration:

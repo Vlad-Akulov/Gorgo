@@ -66,7 +66,7 @@ inline constexpr size_t kHeroStateSize = 32;
 inline constexpr size_t kBuildingStateSize = 16;
 inline constexpr size_t kNodeStateSize = 12;
 inline constexpr size_t kPlayerStateSize = 25;
-inline constexpr size_t kMatchStateSize = 22;
+inline constexpr size_t kMatchStateSize = 46;
 inline constexpr size_t kMonsterStateSize = 16;
 inline constexpr size_t kAttackFxSize = 16;
 
@@ -170,6 +170,10 @@ struct PlayerState {
     static std::optional<PlayerState> unpack(std::span<const uint8_t> in);
 };
 
+// What a side's Kleos came from: fights and deeds, what it holds (mines, buildings, Standards), trade, pacts, world events.
+enum class KleosFrom : uint8_t { Deeds, Holdings, Trade, Pacts, Events };
+inline constexpr size_t kKleosSources = 5;
+
 struct MatchState {
     uint16_t sparta_kleos = 0;
     uint16_t thebes_kleos = 0;
@@ -182,6 +186,9 @@ struct MatchState {
     uint8_t reserved[8] = {};  // Arms policy, doctrine in force, Theban growth Kleos (halves), Theban mines held,
                                // pact (bits 0-1 state, bit 2 kind, bit 3 Thebes signed, bit 4 Athens signed), pact done, pact seconds left,
                                // loaded carts on the road (low half Theban, high half Athenian)
+    // Filled once the match is over, for the result screen: Sparta, Thebes, Athens, the Merchants.
+    uint8_t from[4][kKleosSources] = {};  // Kleos by KleosFrom (saturates at 255)
+    uint8_t events_won[4] = {};
     void pack(std::span<uint8_t> out) const;
     static std::optional<MatchState> unpack(std::span<const uint8_t> in);
 };

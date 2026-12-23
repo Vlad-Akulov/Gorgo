@@ -579,6 +579,7 @@ func _build_hud() -> void:
 			"Javelin (left click) Runners, Brutes and Workers (kill the Workers at their mines: that starves Thebes); bash (right click) a Shieldwall to stun it and turn its back to you, then throw.",
 			"Hunt beasts for pelts and sell them at the Exchange (striped stalls): F4 to Athens, F5 to Thebes. The buyer can gear up its spearmen.",
 		])
+		_intro.goal_for = Net.FACTION_SPARTA
 		add_child(_intro)
 		hints.intro = _intro
 	if _args.has("help"):
