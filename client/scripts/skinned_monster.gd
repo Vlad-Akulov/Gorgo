@@ -3,7 +3,7 @@ extends Node3D
 ## A view tells it how the fight stands with two metas on this node, as for monster_rig.gd: "lunge" (0..1, the
 ## strike) and "rear" (0..1, gathering itself). Legs walk by how far the node has actually moved.
 
-const SIZE := {"chimera": 1.25, "manticore": 1.2, "cyclops": 1.0, "harpy": 1.05}  # the sculpt is scaled to the size the server's hitbox was set for
+const SIZE := {"chimera": 1.25, "manticore": 1.2, "cyclops": 1.0, "harpy": 1.05, "griffin": 1.1}  # the sculpt is scaled to the size the server's hitbox was set for
 const FAR_M := 40.0              # beyond this the light mesh stands in
 
 static var _templates: Dictionary = {}
