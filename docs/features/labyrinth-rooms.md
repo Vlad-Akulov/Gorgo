@@ -4,7 +4,7 @@ The Labyrinth is no longer a tight maze of corridors. It is 49 rooms joined by h
 the same 41 x 41 cell grid as before, so the tile map, the Minotaur and Ariadne's map read it unchanged.
 
 - **Rooms** are 11 m across (the middle one is the 19 m chamber where the Heart is), big enough for a shrine or a pack of
-  monsters later. About half are pillared halls; the others are clear floor. Hallways are 3 m wide. Everything else is rock.
+  monsters later. Each is clear floor, a pillared hall, or has short walls inside (a pinwheel, or two galleries); the walls are cover in a fight and stay put when the hallways move. Hallways are 3 m wide. Everything else is rock.
 - **It shifts.** Each time a hero walks into another room, the server redraws every hallway more than 28 m from every
   hero. Every room can always be reached. The Minotaur is never walled into the rock.
 - **The way out.** One room on the outer ring holds a ring of light and a hoard. The first hero to reach it gets

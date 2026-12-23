@@ -69,9 +69,9 @@ Links initial(uint64_t match_seed, uint32_t season) {
     return reshuffle(Links{}, Links{}, match_seed * 0xD1342543DE82EF95ull + season);
 }
 
-bool pillared(uint64_t match_seed, int room) {
+Shape shape(uint64_t match_seed, int room) {
     uint64_t s = match_seed ^ (uint64_t(room) * 0xA0761D6478BD642Full);
-    return next(s) & 1;
+    return Shape(next(s) & 3);
 }
 
 fair::Layout build(uint64_t match_seed, const std::array<bool, 4>& shaft_open, const Links& links) {
@@ -97,9 +97,20 @@ fair::Layout build(uint64_t match_seed, const std::array<bool, 4>& shaft_open, c
                     if (x >= cx + r || y >= cy + r) continue;
                     // The post between four floor cells: the chamber keeps its four pillars, a pillared hall all of its own.
                     const int px = x - (cx - r), py = y - (cy - r);
-                    const bool keep = chamber ? (px == 0 || px == 3) && (py == 0 || py == 3) : pillared(match_seed, room_index(i, j));
+                    const bool keep = chamber ? (px == 0 || px == 3) && (py == 0 || py == 3) : shape(match_seed, room_index(i, j)) != Shape::Clear;
                     if (!keep) l.walls[size_t(y * N + x)] |= kOpenPost;
                 }
+            if (chamber) continue;
+            // Walls inside: the edge between two of the room's cells (given from its north-west cell) is closed again.
+            const auto wall = [&](int ax, int ay, int bx, int by) {
+                const int x0 = cx - 1 + ax, y0 = cy - 1 + ay, x1 = cx - 1 + bx, y1 = cy - 1 + by;
+                const int dir = x1 > x0 ? 1 : x1 < x0 ? 3 : y1 > y0 ? 2 : 0;
+                l.walls[size_t(y0 * N + x0)] &= uint8_t(~(1 << dir));
+                l.walls[size_t(y1 * N + x1)] &= uint8_t(~(1 << ((dir + 2) % 4)));
+            };
+            const Shape s = shape(match_seed, room_index(i, j));
+            if (s == Shape::Pinwheel) wall(0, 0, 1, 0), wall(2, 0, 2, 1), wall(2, 2, 1, 2), wall(0, 2, 0, 1);
+            if (s == Shape::Galleries) wall(0, 0, 0, 1), wall(2, 0, 2, 1), wall(0, 2, 0, 1), wall(2, 2, 2, 1);
         }
     for (int k = 0; k < kLinks; ++k) {
         if (!links.get(k)) continue;

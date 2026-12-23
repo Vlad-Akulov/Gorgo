@@ -297,7 +297,7 @@ TEST(maze_vaults_pay_once_and_a_catch_no_longer_kills_outright) {
 
 TEST(maze_rooms_are_joined_shift_out_of_sight_and_lead_to_a_prize) {
     namespace rooms = gorgo::labyrinth::rooms;
-    // Every room can be walked to, whatever the seed and after many redraws; rooms are clear 11 m halls or pillared ones.
+    // Every room can be walked to, whatever the seed and after many redraws; rooms are clear, pillared or walled inside.
     for (uint64_t seed = 1; seed <= 20; ++seed) {
         rooms::Links links = rooms::initial(seed, 0);
         for (int turn = 0; turn < 5; ++turn) {
