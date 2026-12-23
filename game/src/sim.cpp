@@ -504,7 +504,7 @@ CommandResult Sim::escort_command(uint8_t player_index, const Command& c) {
 void Sim::follow_escort(Unit& u) {
     constexpr float kEscortSlack = 5.0f, kEscortRepath = 4.0f;
     const Unit* cart = find_unit(u.escort);
-    if (!cart || cart->hp <= 0) {
+    if (!cart || cart->hp <= 0 || in_maze(cart->pos) != in_maze(u.pos)) {  // no walking with a cart through the rock
         u.escort = 0;
         return;
     }
