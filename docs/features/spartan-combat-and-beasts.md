@@ -11,3 +11,5 @@
   every unit for the first 90 s. A bitten soldier who is not under a march order fights back; no bounty is paid for a
   beast a city kills. (Beasts the Gods or a Wolf Pack call still keep near where they appeared.)
 - **Top-down views:** no floating names.
+
+In first person a slain beast rolls over and sinks into the ground instead of vanishing.

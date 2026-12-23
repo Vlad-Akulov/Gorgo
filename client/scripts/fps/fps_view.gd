@@ -734,6 +734,8 @@ func _on_world() -> void:
 			if gone.has("anim") and UnitMotion.looks_dead(gone):
 				UnitMotion.retire(gone, self)  # falls instead of popping out
 			else:
+				if str(gone["tag"]).begins_with("beast") and (gone["node"] as Node3D).visible:
+					_topple(gone)  # a summoned beast is struck off the list as it dies
 				(gone["node"] as Node3D).queue_free()
 			_entities.erase(id)
 	_work_sites.clear()
@@ -848,6 +850,24 @@ static func _set_bar(bar: MeshInstance3D, frac: float, width: float) -> void:
 
 
 ## A struck body blinks white, so a hit reads even at the far end of a throw.
+## A slain beast rolls over and sinks into the ground instead of blinking out. The body that falls is a copy: the
+## entity itself is kept (hidden) for when the beast comes back.
+func _topple(e: Dictionary) -> void:
+	var node := e["node"] as Node3D
+	var body := node.duplicate() as Node3D
+	var bar := body.get_node_or_null(node.get_path_to(e["bar"] as Node)) as Node3D
+	if bar != null:
+		bar.visible = false
+	for mi in body.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).material_overlay = null
+	add_child(body)
+	var tw := body.create_tween()
+	tw.tween_property(body, "rotation:z", PI * 0.5, 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_interval(1.6)
+	tw.tween_property(body, "position:y", body.position.y - 1.6, 0.8)
+	tw.tween_callback(body.queue_free)
+
+
 ## The body's overlay: the white blink of a blow, else the frost of a chilling weapon. A burning one carries flames.
 func _flash_body(e: Dictionary, on: bool) -> void:
 	_set_flames(e, bool(e.get("burning", false)))
@@ -980,6 +1000,8 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 				if d.length() > 0.05 and not e["fresh"]:
 					e["yaw"] = atan2(-d.x, -d.z)
 				_set_target(e, pos, 0.0, int(o[4]), false)
+				if (e["node"] as Node3D).visible and int(o[5]) != 0 and int(o[4]) <= 0:
+					_topple(e)  # killed where it could be seen
 				(e["node"] as Node3D).visible = int(o[5]) == 0
 				var winding := (int(o[6]) & 8) != 0  # gathering to rush: rears back like a charging unit
 				if bool(e.get("winding", false)) and not winding and e.get("anim") != null:
