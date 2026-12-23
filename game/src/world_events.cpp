@@ -27,11 +27,8 @@ int Sim::event_pct(WorldEventKind k) const {
     const WorldEventConfig& c = config_.world_events;
     switch (k) {
         case WorldEventKind::Festival: return c.festival_pct;
-        case WorldEventKind::RichVein: return c.vein_pct;
         case WorldEventKind::Downpour: return c.downpour_pct;
         case WorldEventKind::MarketDay: return c.market_pct;
-        case WorldEventKind::Harvest: return c.harvest_pct;
-        case WorldEventKind::AresGames: return c.ares_pct;
         case WorldEventKind::OlympusFavor: return c.favor_pct;
         default: return 100;
     }
@@ -43,7 +40,7 @@ void Sim::draw_world_events() {
     std::vector<WorldEventKind> pool;
     for (int i = 1; i <= kWorldEventKinds; ++i) {
         const auto k = WorldEventKind(i);
-        if (k == WorldEventKind::SeaStorm && !port_.exists()) continue;
+        if ((k == WorldEventKind::SeaStorm || k == WorldEventKind::MarketDay) && !port_.exists()) continue;
         if (k == WorldEventKind::OlympusFavor && !has_gods()) continue;
         pool.push_back(k);
     }
@@ -55,18 +52,27 @@ void Sim::draw_world_events() {
     world_drawn_ = true;
 }
 
-// Each event has an equal slice of the match and starts somewhere in it, leaving room to finish.
-float Sim::world_event_slot() const {
+// The match is cut into equal slices, one event in each: at least one for every kind in the deck, and more (going round
+// the deck again) when the match is long enough that the deck alone would leave it quiet.
+int Sim::world_event_count() const {
     const WorldEventConfig& c = config_.world_events;
-    return std::max(1.0f, config_.match_seconds - c.first_s - c.tail_s) / float(std::max<size_t>(1, world_deck_.size()));
+    if (world_deck_.empty()) return 0;
+    const float window = config_.match_seconds - c.first_s - c.tail_s;
+    return std::max(int(world_deck_.size()), int(window / std::max(1.0f, c.spacing_s)));
 }
 
+float Sim::world_event_slot() const {
+    const WorldEventConfig& c = config_.world_events;
+    return std::max(1.0f, config_.match_seconds - c.first_s - c.tail_s) / float(std::max(1, world_event_count()));
+}
+
+// An event runs for at most 7/10 of its slice, and starts early in what is left of it.
 void Sim::schedule_world_event() {
-    if (world_next_ >= world_deck_.size()) return;
+    if (world_next_ >= size_t(world_event_count())) return;
     const WorldEventConfig& c = config_.world_events;
     const float slot = world_event_slot();
-    const float spare = std::max(0.0f, slot - std::min(world_event_length(world_deck_[world_next_]), slot - c.gap_s) - c.gap_s);
-    next_world_event_ = c.first_s + float(world_next_) * slot + spare * world_rand();
+    const float spare = std::max(0.0f, slot - std::min(world_event_length(world_deck_[world_next_ % world_deck_.size()]), slot * 0.7f));
+    next_world_event_ = c.first_s + float(world_next_) * slot + spare * 0.5f * world_rand();
 }
 
 float Sim::world_event_length(WorldEventKind k) const {
@@ -102,13 +108,88 @@ void Sim::mark_tremor() {
     omens_.push_back(o);
 }
 
-void Sim::mend_all(int hp) {
+// Open ground about as far from the Spartan's start as from each city's: the best of a handful of tries.
+Vec2 Sim::fair_spot() {
+    const float w = map_->world_width(), h = map_->world_height();
+    std::vector<Vec2> homes;
+    for (const char* side : {"sparta", "thebes", "athens"})
+        if (map_->has_start(side)) homes.push_back(map_->start(side));
+    Vec2 best{0.5f * w, 0.5f * h};
+    float best_spread = 1e30f;
+    for (int i = 0; i < 24; ++i) {
+        const Vec2 at = map_->nearest_walkable({(0.15f + 0.7f * world_rand()) * w, (0.2f + 0.65f * world_rand()) * h});
+        float near = 1e30f, far = 0;
+        for (const Vec2& home : homes) near = std::min(near, distance(at, home)), far = std::max(far, distance(at, home));
+        if (!homes.empty() && far - near < best_spread) best = at, best_spread = far - near;
+    }
+    return best;
+}
+
+// A place to hold: the side with people in its ring, and no other side, holds it and is paid for staying.
+void Sim::tick_site(WorldEvent& e, float dt) {
+    const WorldEventConfig& c = config_.world_events;
+    int hero_player = -1, city_player[3] = {-1, -1, -1}, hands[3] = {0, 0, 0};  // 0 = Thebes, 1 = Athens, 2 = the Merchants
+    for (const auto& [id, h] : heroes_)
+        if (h.alive && !in_maze(h.pos) && distance(h.pos, e.pos) <= c.site_radius) hero_player = h.owner;
+    for (const auto& [id, u] : units_) {
+        if (u.hp <= 0 || u.owner >= players_.size() || distance(u.pos, e.pos) > c.site_radius) continue;
+        const Faction f = players_[u.owner].faction;
+        if (f == Faction::Thebes) city_player[0] = u.owner, ++hands[0];
+        if (f == Faction::Athens) city_player[1] = u.owner, ++hands[1];
+        if (f == Faction::Merchants) city_player[2] = u.owner, ++hands[2];
+    }
+    const int sides = (hero_player >= 0) + (hands[0] > 0) + (hands[1] > 0) + (hands[2] > 0);
+    const Faction now = sides != 1 ? Faction::Spectator : hero_player >= 0 ? Faction::Sparta : hands[0] > 0 ? Faction::Thebes : hands[1] > 0 ? Faction::Athens : Faction::Merchants;
+    if (sides > 1) add_devotion(c.ring_fight_devotion * dt);  // the Gods love a contest
+    if (now != e.holder) {
+        e.holder = now, e.held = 0, e.tick = 0;
+        emit({Event::Type::WorldEvent, uint32_t(e.kind), uint32_t(now), e.pos, {}, 4});
+    }
+    if (now == Faction::Spectator) return;
+    const int city = now == Faction::Thebes ? 0 : now == Faction::Athens ? 1 : 2;
+    const int payee = now == Faction::Sparta ? hero_player : city_player[city];
+    e.held += dt;
+    switch (e.kind) {
+        case WorldEventKind::Springs:
+            for (e.tick += dt; e.tick >= 1.0f; e.tick -= 1.0f) mend_side(now, e.pos, c.springs_hp_per_s);
+            break;
+        case WorldEventKind::RichVein:
+            if (e.held < c.vein_dig_s) break;
+            e.held = 0;
+            players_[payee].adamant = std::min(15, players_[payee].adamant + 1);
+            emit({Event::Type::WorldEvent, uint32_t(e.kind), uint32_t(now), e.pos, {}, 3});
+            break;
+        case WorldEventKind::Harvest: {
+            if (e.held < c.harvest_reap_s) break;
+            e.held = 0;
+            if (now == Faction::Sparta) {
+                pay_spartan(uint8_t(payee), c.harvest_drachma, 0);
+                break;
+            }
+            const int n = std::min(hands[city], c.harvest_hands) * (config_.economy.scarce ? 1 : 8);  // (scarce prices are a few coins)
+            players_[payee].bronze += double(n);
+            if (now == Faction::Thebes) players_[payee].wood += double(n);
+            break;
+        }
+        case WorldEventKind::AresGames:
+            if (e.held < c.ares_hold_s) break;
+            e.held = 0;
+            add_kleos(now, 1);
+            break;
+        default: break;
+    }
+}
+
+void Sim::mend_side(Faction side, Vec2 at, int hp) {
+    const float radius = config_.world_events.site_radius;
     for (auto& [id, u] : units_) {
+        if (u.hp <= 0 || u.owner >= players_.size() || players_[u.owner].faction != side || distance(u.pos, at) > radius) continue;
         const int full = stats_of(u.kind).hp + unit_hp_bonus(u.owner, u.kind);
-        if (u.hp > 0 && u.hp < full) u.hp = std::min(full, u.hp + hp);
+        if (u.hp < full) u.hp = std::min(full, u.hp + hp);
     }
     for (auto& [id, h] : heroes_)
-        if (h.alive && !in_maze(h.pos) && h.hp < hero_max_hp(h.owner)) h.hp = std::min(hero_max_hp(h.owner), h.hp + hp);
+        if (side == Faction::Sparta && h.alive && !in_maze(h.pos) && distance(h.pos, at) <= radius && h.hp < hero_max_hp(h.owner))
+            h.hp = std::min(hero_max_hp(h.owner), h.hp + hp);
 }
 
 void Sim::start_world_event(WorldEventKind k, float at_most) {
@@ -127,9 +208,12 @@ void Sim::start_world_event(WorldEventKind k, float at_most) {
             break;
         }
         case WorldEventKind::SeaStorm:
+        case WorldEventKind::MarketDay:
             if (port_.exists()) e.pos = port_.pos;
             break;
-        default: break;
+        default:
+            if (world_event_is_site(k)) e.pos = fair_spot();
+            break;
     }
     e.total = std::min(world_event_length(k), at_most);
     if (e.total <= 0) return;
@@ -180,9 +264,7 @@ void Sim::tick_world_events(float dt) {
             }
             if (e.claimed) e.left = std::min(e.left, 4.0f);  // the crater fades shortly after
         }
-        if (e.kind == WorldEventKind::Springs) {
-            for (e.tick += dt; e.tick >= 1.0f; e.tick -= 1.0f) mend_all(c.springs_hp_per_s);
-        }
+        if (world_event_is_site(e.kind)) tick_site(e, dt);
         if (e.kind == WorldEventKind::Tremors && e.quakes < c.tremors && e.total - e.left >= float(e.quakes) * e.total / float(std::max(1, c.tremors))) {
             ++e.quakes;
             mark_tremor();
@@ -196,10 +278,11 @@ void Sim::tick_world_events(float dt) {
         emit({Event::Type::WorldEvent, uint32_t(it->kind), 0, it->pos, {}, 2});
         it = world_events_.erase(it);
     }
-    if (!world_events_.empty() || world_next_ >= world_deck_.size()) return;
+    if (!world_events_.empty() || world_next_ >= size_t(world_event_count())) return;
     if (world_clock_ < next_world_event_) return;
-    // a short slice cuts an event short, so that the whole deck fits in the match
-    start_world_event(world_deck_[world_next_++], std::max(1.0f, world_event_slot() - c.gap_s));
+    // a short slice cuts an event short, so that there is a quiet spell before the next
+    start_world_event(world_deck_[world_next_ % world_deck_.size()], std::max(1.0f, world_event_slot() * 0.7f));
+    ++world_next_;
     schedule_world_event();
 }
 

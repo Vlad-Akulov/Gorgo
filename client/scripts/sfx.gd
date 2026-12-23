@@ -685,6 +685,17 @@ func _build(name: String) -> AudioStreamWAV:
 			b = _buf(0.12)
 			_noise(b, 0.0, 0.1, 0.5, 0.2, 30.0, 0.0)
 			_tone(b, 0.0, 0.08, 90.0, 60.0, 0.4, 0, 30.0)
+		"howl":      # a wolf, far off: a rising call that holds and falls
+			b = _buf(1.6)
+			_tone(b, 0.0, 0.45, 290.0, 520.0, 0.35, 0, 0.6)
+			_tone(b, 0.43, 0.7, 520.0, 500.0, 0.4, 0, 0.3)
+			_tone(b, 1.1, 0.45, 500.0, 330.0, 0.3, 0, 2.5)
+		"rain":      # a loopable bed: hiss and patter
+			b = _buf(3.0)
+			_noise(b, 0.0, 3.0, 0.45, 0.55, 0.0, 0.0)
+			for i in 260:
+				_noise(b, _rng.randf() * 2.95, 0.015, 0.35, 0.8, 180.0, 0.0)
+			return _wav(b, true)
 		"wind":      # a loopable bed: slow-moving low noise
 			b = _buf(6.0)
 			_noise(b, 0.0, 6.0, 0.7, 0.03, 0.0, 0.0)

@@ -4,9 +4,9 @@ extends CanvasLayer
 ## when it is claimed or ends. The same text for every view, so it is an autoload.
 
 const NAMES := {
-	1: "WOLF PACK", 2: "FALLEN STAR", 3: "FESTIVAL OF THE GODS", 4: "RICH VEIN", 5: "SEA STORM",
-	6: "DOWNPOUR", 7: "HEALING SPRINGS", 8: "MARKET DAY", 9: "BUMPER HARVEST", 10: "BLOOD MOON",
-	11: "GAMES OF ARES", 12: "FAVOR OF OLYMPUS", 13: "TREMORS",
+	1: "WOLF PACK", 2: "FALLEN STAR", 3: "FESTIVAL OF THE GODS", 4: "ADAMANT VEIN", 5: "SEA STORM",
+	6: "DOWNPOUR", 7: "HEALING SPRING", 8: "FAIR AT THE PORT", 9: "GOLDEN FIELD", 10: "BLOOD MOON",
+	11: "ARENA OF ARES", 12: "FAVOR OF OLYMPUS", 13: "TREMORS",
 }
 const COLORS := {
 	1: Color(1.0, 0.45, 0.35), 2: Color(0.55, 0.9, 1.0), 3: Color(1.0, 0.85, 0.4), 4: Color(1.0, 0.7, 0.3), 5: Color(0.6, 0.7, 1.0),
@@ -17,14 +17,14 @@ const WHAT := {
 	1: "Wolves have come down on the open country.",
 	2: "A star has fallen; the crater holds a prize.",
 	3: "The shrines are blessed: they pay double.",
-	4: "A rich vein: Theban silver income doubles.",
+	4: "An adamant vein has broken open: hold it alone to dig out bars.",
 	5: "A storm has shut the port: nothing sells there.",
-	6: "Heavy rain: everyone walks slower.",
-	7: "The springs run sweet: heroes and troops mend.",
-	8: "Market day: goods sell for half again.",
-	9: "A bumper harvest: the cities' wood, Grain and Athenian silver come twice as fast.",
+	6: "Heavy rain: troops and beasts wade, but not the Spartan.",
+	7: "A healing spring: hold it alone and you mend fast.",
+	8: "A fair at the port: every sale there pays double.",
+	9: "A golden field: hold it alone and reap it.",
 	10: "A blood moon: beasts bite harder and pay a double bounty.",
-	11: "The Games of Ares: every kill scores double Kleos.",
+	11: "Ares opens an arena: hold it alone to win Kleos.",
 	12: "Olympus is generous: god powers cost half.",
 	13: "The earth shakes: watch for the marked ground and get out of it.",
 }
@@ -33,19 +33,22 @@ const TIPS := {
 	1: ["Hunt them for the bounty before they reach the roads.", "Keep Traders and workers away from the pack.", "Wolves threaten caravans and Traders; the Gods can rouse them further.", "Hold your Traders close; Hoplites can guard the road."],
 	2: ["Be first to the crater alone: Drachma and Kleos.", "Hold the crater with three units and no hero: silver.", "Smite whoever reaches it, or sell to the winner.", "Three Hoplites with no hero nearby can hold the crater: silver."],
 	3: ["Take shrines now: double Drachma and Kleos.", "The Spartan will race the shrines: set a trap.", "Every shrine paid pays the Gods a share too.", "The hero will be busy at the shrines: a safe time to move Grain."],
-	4: ["Thebes is booming: strike its mines or its army now.", "Spend the extra silver: sow units while it lasts.", "Thebes pays more for goods while it lasts.", "Thebes is rich: they can afford your Arms. Keep the Workshop stocked."],
+	4: ["Hold it alone for adamantium to sell.", "Hold it with troops: adamantium raises your best soldiers.", "A fight in the ring feeds you Devotion.", "Send Hoplites: the adamantium is yours if you hold it."],
 	5: ["Keep your goods; the dock is shut until it passes.", "Traders wait at the port; hold them back or guard them.", "Ships and caravans cannot sell at the port.", "Feed the Workshop instead: Arms still sell to Thebes."],
-	6: ["You are slower too: pick your fights before you close in.", "Your troops march slowly: stay near home.", "Everyone is slow: easy marks for your powers.", "Your Traders crawl: guard the road."],
-	7: ["Press the fight: you mend as you go.", "Your army mends: a good time to push.", "Wounds close by themselves: strike all at once or wait.", "Your people mend: a good time to push."],
-	8: ["Sell your goods now.", "Send your Traders to the port now.", "Every sale pays more: watch the port.", "Send your Traders to the port now."],
-	9: ["The cities are booming: raid them.", "Keep your Sawmills manned.", "Both cities grow rich: curse their harvest or deal with them.", "Keep your Farms tended."],
+	6: ["They are slow and you are not: raid now.", "Your troops wade: pull back or bunch up.", "The mortals wade: easy marks for your powers.", "Your Traders wade: guard them from the Spartan."],
+	7: ["Hold it alone and mend, or cut down whoever drinks there.", "Fight from the spring: hold it alone and your troops mend.", "A fight at the spring feeds you Devotion.", "Hold it with Hoplites and they mend."],
+	8: ["Sell at the port, or ambush the road to it.", "Run your Traders to the port, under guard.", "The port road is crowded: a fine place to strike.", "Run your Traders to the port, under guard."],
+	9: ["Drive them off and reap the Drachma.", "Stand units in it for silver and wood.", "A fight in the field feeds you Devotion.", "Stand units in it for silver."],
 	10: ["Hunt beasts for double bounty, and watch your health.", "Keep workers and Traders away from beasts.", "The beasts are fierce: rouse or summon them.", "Keep your Traders away from beasts."],
-	11: ["Every unit and Standard you fell scores double.", "Bringing down the hero scores double.", "Kleos flows fast: a smite may change who leads.", "Keep your people out of harm's way."],
+	11: ["Hold it alone for Kleos.", "Hold it with troops for Kleos, and keep him out.", "A fight in the arena feeds you Devotion.", "Hold it with Hoplites for Kleos."],
 	12: ["The Gods can do twice as much: keep moving.", "Spread your units: powers come cheap.", "Spend your Devotion now.", "Spread your people: powers come cheap."],
 	13: ["Get out of any marked circle.", "Move workers and troops out of marked ground.", "The earth does your work: herd them into it.", "Move workers and Traders out of marked ground."],
 }
 
 var active := 0  # the kind of the event now running, 0 = none
+var holder := 0  # a place to hold: the faction that has it alone, 0 = nobody
+const SIDES := {1: "Sparta", 2: "Thebes", 5: "the Merchants", 8: "Athens"}
+var _ambience: CanvasLayer  # its weather and light (event_ambience.gd)
 var _banner: PanelContainer
 var _title: Label
 var _tip: Label
@@ -72,6 +75,8 @@ const DOCTRINE_NAMES := ["", "Phalanx", "Sappers", "Hounds", "Hecatomb", "Smuggl
 func _ready() -> void:
 	layer = 18
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_ambience = preload("res://scripts/event_ambience.gd").new()
+	add_child(_ambience)
 	_banner = PanelContainer.new()
 	_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -140,11 +145,16 @@ func _on_event(ev: Variant) -> void:
 	if not NAMES.has(kind):
 		return
 	match value:
-		1: _announce(WHAT[kind], COLORS[kind], 4.5)  # (the panel above already names it)
+		1:
+			holder = 0
+			_announce(WHAT[kind], COLORS[kind], 4.5)  # (the panel above already names it)
+			_ambience.opening(kind)
 		2: _announce("%s is over" % str(NAMES[kind]).capitalize(), UiKit.MUTED, 2.0)
 		3:
-			var who := "Sparta" if int(ev.get("b", 0)) == 1 else "Thebes"
-			_announce("The fallen star is taken by %s" % who, COLORS[kind], 3.0)
+			var who := str(SIDES.get(int(ev.get("b", 0)), ""))
+			_announce(("Adamantium from the vein: %s" if kind == 4 else "The fallen star is taken by %s") % who, COLORS[kind], 3.0)
+		4:
+			holder = int(ev.get("b", 0))
 
 
 func _on_cue(ev: Dictionary) -> void:
@@ -432,6 +442,10 @@ func _map_middle() -> Vector2:
 	return Vector2(float(data.get("width", 64)), float(data.get("height", 64))) * float(data.get("tile_size_m", 8.0)) / 2.0
 
 
+## A ring's advice for the Merchants, whose caravans can hold one too.
+const MERCHANT_RING_TIP := "Walk a caravan in: alone in the ring, it is paid like anyone."
+
+
 func _refresh() -> void:
 	var w: Dictionary = Net.render_world
 	_watch_hydra(w)
@@ -447,8 +461,12 @@ func _refresh() -> void:
 		active = kind
 		var col: Color = COLORS[kind]
 		_title.text = "%s   %d s" % [NAMES[kind], int(o[6])]
+		if [4, 7, 9, 11].has(kind):
+			_title.text += "   %s" % ("held by %s" % SIDES[holder] if SIDES.has(holder) else "nobody holds it")
 		_title.add_theme_color_override("font_color", col)
 		_tip.text = str((TIPS[kind] as Array)[_seat_group()])
+		if int(Net.me_faction) == Net.FACTION_MERCHANTS and [4, 7, 9, 11].has(kind):
+			_tip.text = MERCHANT_RING_TIP
 		_tip.visible = not Net.get_meta("argo", false)  # the advice is for seats out in the world
 		var sb := UiKit.panel_style()
 		sb.border_color = col

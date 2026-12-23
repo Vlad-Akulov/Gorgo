@@ -80,7 +80,7 @@ private:
         bool launched = false;
     };
     std::vector<Wave> waves_;
-    std::set<uint32_t> star_squad_;  // Theban units sent to a fallen star
+    std::set<uint32_t> star_squad_;  // a city's units sent to a world event
     std::map<uint32_t, uint32_t> mine_guards_;  // mine id -> the runner keeping it (Thebes' standing goals)
     std::set<uint32_t> claimers_;    // runners sent to claim mines
     std::map<uint32_t, std::set<uint32_t>> beacon_squads_;  // beacon id -> units sent to hold it
@@ -90,6 +90,7 @@ private:
     struct Plan { Errand kind = Errand::None; Vec2 pos; float reach = 3.0f; uint32_t id = 0; };
     Plan choose_errand(const Sim& sim, uint8_t player, const Hero& h) const;
     void shop_actions(Sim& sim, uint8_t player);
+    void contest_event(Sim& sim, uint8_t player);
     double delve_next_ = 0, next_conduct_ = 0;
     void hired_guard(Sim& sim, uint8_t player);
     void safe_passage(Sim& sim, uint8_t player);

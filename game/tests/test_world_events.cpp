@@ -20,7 +20,7 @@ TEST(world_event_starts_announces_and_ends) {
     SimConfig cfg;
     cfg.match_seconds = 60.0f;
     cfg.world_events.first_s = 1.0f;
-    cfg.world_events.gap_s = 1.0f;
+    cfg.world_events.spacing_s = 1000.0f;
     cfg.world_events.count_min = cfg.world_events.count_max = 4;
     Sim sim(load_map(), cfg);
     sim.add_player(Faction::Sparta, "s", false);
@@ -59,7 +59,7 @@ TEST(each_match_draws_three_to_ten_different_events) {
     CHECK(decks.size() >= 18);
 }
 
-TEST(downpour_slows_and_favor_halves_god_prices) {
+TEST(downpour_spares_the_hero_and_favor_halves_god_prices) {
     SimConfig cfg;
     cfg.world_events.first_s = 1000.0f;
     Sim sim(load_map(), cfg);
@@ -71,7 +71,7 @@ TEST(downpour_slows_and_favor_halves_god_prices) {
     CHECK_EQ(sim.god_price(80), 80);
     sim.start_world_event(WorldEventKind::Downpour);
     sim.start_world_event(WorldEventKind::OlympusFavor);
-    CHECK_EQ(sim.effective_speed_pct(hero), cfg.world_events.downpour_pct);
+    CHECK_EQ(sim.effective_speed_pct(hero), 100);  // only troops and beasts wade
     CHECK_EQ(sim.god_price(80), 40);
 }
 
@@ -105,7 +105,68 @@ TEST(wolf_pack_summons_beasts_and_festival_doubles_shrines) {
     sim.start_world_event(WorldEventKind::WolfPack);
     CHECK(sim.beasts().size() == before + size_t(cfg.world_events.wolves));
     CHECK(sim.world_event_active(WorldEventKind::WolfPack));
-    sim.start_world_event(WorldEventKind::RichVein);
-    const float base = SimConfig{}.economy.base_bronze;
-    CHECK(sim.bronze_income() >= base * 1.9f);
+}
+
+TEST(a_long_match_goes_round_its_deck_again) {
+    SimConfig cfg;
+    cfg.match_seconds = 1200.0f;
+    cfg.world_events.count_min = cfg.world_events.count_max = 3;
+    Sim sim(load_map(), cfg);
+    sim.add_player(Faction::Sparta, "s", false);
+    sim.add_player(Faction::Thebes, "t", false);
+    sim.begin_match();
+    std::set<uint32_t> kinds;
+    int started = 0;
+    double last = 0, longest_quiet = 0;
+    for (int t = 0; t < 60 * 1190; ++t) {
+        sim.tick();
+        if (!sim.world_events().empty()) last = t / 60.0;
+        else longest_quiet = std::max(longest_quiet, t / 60.0 - last);
+        for (const Event& e : sim.take_events())
+            if (e.type == Event::Type::WorldEvent && e.value == 1) ++started, kinds.insert(e.a);
+    }
+    CHECK(started >= 9);
+    CHECK_EQ(kinds.size(), size_t(3));
+    CHECK(longest_quiet < 130.0);
+}
+
+TEST(a_place_to_hold_pays_the_side_that_is_there_alone) {
+    SimConfig cfg;
+    cfg.world_events.first_s = 1000.0f;
+    Sim sim(load_map(), cfg);
+    sim.add_player(Faction::Sparta, "s", false);
+    sim.add_player(Faction::Thebes, "t", false);
+    sim.begin_match();
+    sim.start_world_event(WorldEventKind::AresGames);
+    const Vec2 at = sim.world_events()[0].pos;
+    const uint32_t hero = sim.heroes().begin()->first;
+    CHECK(sim.teleport_hero(hero, at));
+    const int before = sim.kleos(Faction::Sparta);
+    for (int t = 0; t < 60 * 13; ++t) sim.tick();
+    CHECK(sim.world_events()[0].holder == Faction::Sparta);
+    CHECK(sim.kleos(Faction::Sparta) >= before + 2);
+    sim.spawn_unit_for_tests(1, UnitKind::Runner, at);
+    sim.tick();
+    CHECK(sim.world_events()[0].holder == Faction::Spectator);  // contested: nobody is paid
+}
+
+TEST(a_fight_over_a_ring_feeds_the_gods_and_caravans_can_hold_one) {
+    SimConfig cfg;
+    cfg.world_events.first_s = 1000.0f;
+    cfg.world_events.ring_fight_devotion = 100.0f;
+    Sim sim(load_map(), cfg);
+    sim.add_player(Faction::Sparta, "s", false);
+    sim.add_player(Faction::Thebes, "t", false);
+    const uint8_t gods = sim.add_player(Faction::Gods, "g", false);
+    const uint8_t corinth = sim.add_player(Faction::Merchants, "m", false);
+    sim.begin_match();
+    sim.start_world_event(WorldEventKind::Harvest);
+    const Vec2 at = sim.world_events()[0].pos;
+    sim.spawn_unit_for_tests(corinth, UnitKind::Trader, at);
+    sim.tick();
+    CHECK(sim.world_events()[0].holder == Faction::Merchants);
+    const double before = sim.player(gods)->devotion;
+    sim.spawn_unit_for_tests(1, UnitKind::Runner, at);
+    for (int t = 0; t < 30; ++t) sim.tick();
+    CHECK(sim.player(gods)->devotion > before + 30.0);
 }
