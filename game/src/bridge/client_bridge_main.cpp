@@ -13,6 +13,7 @@
 
 #include "bridge_json.h"
 #include "bridge_pocket.h"
+#include "gorgo/net/nap.h"
 #include "gorgo/net/hash.h"
 #include "gorgo/net/udp_socket.h"
 
@@ -287,7 +288,7 @@ int main(int argc, char** argv) {
         if (auto ev = client.take_events(); !ev.empty()) send_text(bridge::events_json(ev));
         for (CommandResult r : client.take_command_results()) send_text(bridge::cmd_result_json(r));
 
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        net::nap();
     }
     if (client_ptr) client_ptr->disconnect();  // leaving on purpose: free the seat instead of having it held
     return 0;
