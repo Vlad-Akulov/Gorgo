@@ -474,7 +474,7 @@ TEST(gods_a_new_crag_sends_a_beast_round_it) {
         sim.tick();
         if (h.alive) nearest = std::min(nearest, distance(sim.beasts().begin()->second.pos, h.pos));
     }
-    CHECK(nearest <= c.objectives.beast_reach + 0.5f);
+    CHECK(nearest <= beast_stand(sim.beasts().begin()->second.kind) + 0.5f);  // round it, and up to him
 }
 
 TEST(gods_a_crag_bursting_up_hurts_whoever_is_beside_it) {

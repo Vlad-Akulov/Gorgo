@@ -23,6 +23,15 @@ The aimed ones aim when they start to gather themselves, so stepping aside or ju
 takes three quarters of it. Units caught in the cone are hurt too. Numbers are in `monster_moves.cpp` and
 `kBeastKinds`; none has been played by a person. Models are built in code in `client/scripts/monster_rig.gd`, except those remade in Blender (below).
 
+## Where they stand
+
+A beast after the Spartan pulls up, ends its charge and finishes its swoop with its nose 1.5 to 3.5 m short of them,
+so the whole creature is in view when it winds up (`kBeastStand`, centre to centre: harpy and wolf 3.2 m, werewolf
+3.5 m, boar 4.2 m, hydra and manticore 4.3 m, lion and chimera 4.5 m, griffin 5 m, cyclops 5.3 m). Hit sizes, damage
+and the Spartan's reach are unchanged, so a blade has to step in. The wolf never settles in front: it keeps circling
+and lunges from the side or behind. In the Labyrinth the Minotaur's horns catch a Spartan dead ahead at 3.4 m
+(`horns_cm`); anyone else at 1.3 m as before. Units and Theban soldiers fight as before.
+
 On the wire a kind past the Hydra is in the high four bits of a beast's `reserved[0]`.
 
 ## Sculpted models
