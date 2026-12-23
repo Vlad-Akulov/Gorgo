@@ -564,6 +564,8 @@ func _on_status(s) -> void:
 		return
 	var seat_name: String = {Net.FACTION_GODS: "the Gods", Net.FACTION_MERCHANTS: "the Merchants", Net.FACTION_ATHENS: "Athens"}.get(int(net.me_faction), "Thebes")
 	var text: String = net.link_text(seat_name)
+	if s.get("denied", null) != null and is_instance_valid(intro_banner):
+		intro_banner.dismiss()  # no seat: the first steps would only hide the reason
 	if text != "":
 		hud.toast(text)
 
