@@ -13,7 +13,6 @@ constexpr float kHeroSpeed = 12.0f;  // strictly faster than every unit (fastest
 constexpr float kJumpSpeed = 7.5f;
 constexpr float kGravity = 22.0f;
 constexpr float kRespawnSeconds = 5.0f;
-constexpr float kBashPeriod = 2.5f;
 constexpr float kBashTime = 0.18f;
 constexpr float kGuardSpeed = 0.6f;    // of walking speed with the shield up: still 7 m/s
 constexpr float kTowerMuzzle = 6.0f;   // metres above the ground a tower's bolt leaves from
@@ -636,7 +635,8 @@ void Sim::tick_hero(Hero& h, float dt) {
     const bool next_down = (in.buttons & kBtnNextWeapon) != 0;
     if (next_down && !h.next_weapon_was_down) cycle_weapon(h);
     h.next_weapon_was_down = next_down;
-    if ((in.buttons & kBtnFire) && h.javelin_cd <= 0 && !h.guarding) {  // no throwing from behind the shield
+    h.combo_left = std::max(0.0f, h.combo_left - dt);
+    if (!tick_bow(h, (in.buttons & kBtnFire) != 0, dt) && (in.buttons & kBtnFire) && h.javelin_cd <= 0 && !h.guarding) {  // no throwing from behind the shield
         if (in_maze(h.pos)) fire_javelin(h);  // the Labyrinth keeps its own flat throw
         else use_weapon(h);
     }

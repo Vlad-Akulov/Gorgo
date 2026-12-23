@@ -44,6 +44,8 @@ WeaponDef weapon_from_code(uint8_t code);
 WeaponDef weapon_offer(uint32_t seed, int slot);
 
 // What enemies throw, as proj_launch codes (past every WeaponDef code).
+inline constexpr float kBowFull = 0.8f;   // seconds to a full draw
+inline constexpr float kBowTired = 1.5f;  // the arm gives out and looses by itself
 inline constexpr uint8_t kStoneCode = 48;  // a slinger's stone
 inline constexpr uint8_t kBoltCode = 56;   // a village tower's bronze bolt
 struct EnemyShot {

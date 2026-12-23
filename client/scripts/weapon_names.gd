@@ -14,6 +14,8 @@ const BLURB := {
 	"Chilling": "halves their speed",
 	"Heavy": "hurls them back and stuns",
 }
+const TRICK := {1: "hold to draw, let go to loose", 2: "knocks shields aside", 3: "jump and swing to slam all round",
+	4: "every third cut sweeps all round", 5: "bash, then thrust for a lance blow"}
 const PRICES := [70, 110, 150]   # Drachma, shop slots 1..3
 
 static func base_of(code: int) -> int:
@@ -29,7 +31,8 @@ static func weapon_name(code: int) -> String:
 static func describe(code: int) -> String:
 	var e: String = EFFECTS[effect_of(code)]
 	var kind := "melee" if MELEE[base_of(code)] else "thrown"
-	return "%s (%s)%s" % [weapon_name(code), kind, (": " + BLURB[e]) if e != "" else ""]
+	var trick: String = TRICK.get(base_of(code), "")
+	return "%s (%s%s)%s" % [weapon_name(code), kind, (", " + trick) if trick != "" else "", (": " + BLURB[e]) if e != "" else ""]
 
 static func is_melee(code: int) -> bool:
 	return MELEE[base_of(code)]

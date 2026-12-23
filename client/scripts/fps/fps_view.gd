@@ -69,6 +69,8 @@ var _vm_airborne := false
 var _vm_dead := false
 var _vm_bash_prev := false
 var _vm_guard := 0.0
+var _vm_fire := false
+var _vm_draw := 0.0  # how far the bow is drawn, for the hands (the bar under the crosshair is the server's word)
 var _fov_kick := 0.0
 var _plant_pressed := false
 var _args: Dictionary = {}
@@ -323,6 +325,9 @@ func _animate_viewmodel(dt: float) -> void:
 		var cut := sin((1.0 - _vm_swing) * PI) if _vm_swing > 0.0 else 0.0  # down and across, then back
 		_vm_other.position = WeaponView.GRIP + (sp - _vm_spear_rest) + Vector3(-0.2 * cut, -0.04 * cut, -0.14 * cut)
 		_vm_other.rotation = sp_rot + Vector3(-1.1 * cut, 0.0, 0.7 * cut)
+		var drawing := _vm_fire and _held / 8 == 1 and not _vm_bash_prev
+		_vm_draw = move_toward(_vm_draw, 1.0 if drawing else 0.0, dt / 0.8 if drawing else dt * 10.0)  # weapons.h kBowFull
+		_vm_other.position += Vector3(-0.12, 0.07, 0.1) * _vm_draw
 	if _vm_shield != null:
 		_vm_shield.position = sh
 		_vm_shield.rotation = sh_rot
@@ -622,8 +627,7 @@ func _physics_process(_dt: float) -> void:
 		_fov_kick = 10.0
 		_vm_bash = 1.0
 	_vm_bash_prev = bash_down
-	if (int(i["b"]) & BTN_FIRE) != 0:
-		pass
+	_vm_fire = (int(i["b"]) & BTN_FIRE) != 0
 	Net.send_input(int(i["mx"]), int(i["my"]), int(_yaw / TAU * 65536.0) & 0xFFFF, int(_pitch / (PI / 2.0) * 32767.0), int(i["b"]))
 
 

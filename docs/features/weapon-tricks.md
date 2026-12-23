@@ -1,0 +1,12 @@
+# Each weapon's trick
+
+| Weapon | Trick |
+|---|---|
+| Javelin | the plain throw |
+| Bow | hold fire to draw (0.8 s to full), let go to loose; a snatched arrow is slow and weak. The arm looses by itself at 1.5 s |
+| Axe | a hit knocks a Shieldwall's shield aside |
+| Maul | swung in the air it slams everything within 4.5 m and stuns it |
+| Sword | the third cut in quick succession sweeps all round for double |
+| Spear | a thrust straight out of a bash reaches further and hits 2.5 times as hard |
+
+Code: `Sim::tick_bow`, `Sim::swing_weapon` (game/src/combat.cpp). Numbers are guesses.

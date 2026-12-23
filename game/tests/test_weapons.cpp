@@ -335,3 +335,61 @@ TEST(weapons_a_rush_hits_a_hero_who_stands_and_has_an_answer_for_one_who_does_no
             if (how == Guard && kind == UnitKind::Brute) CHECK(taken > 0);
         }
 }
+
+namespace {
+// A rig whose slot 0 (bow or axe) / slot 1 (maul, sword or spear) holds `base`.
+uint32_t seed_with(WeaponBase base, int slot) {
+    for (uint32_t seed = 1; seed < 200; ++seed)
+        if (weapon_offer(seed, slot).base == base) return seed;
+    return 1;
+}
+}  // namespace
+
+TEST(weapons_a_full_draw_of_the_bow_hits_far_harder_than_a_snatched_one) {
+    int taken[2];
+    for (int full = 0; full < 2; ++full) {
+        Rig r(seed_with(WeaponBase::Bow, 0));
+        r.equip(0);
+        const uint32_t id = r.unit(UnitKind::Brute, 8.0f);
+        const int hp = r.sim.units().at(id).hp;
+        r.hold_fire();
+        run(r.sim, full ? 0.9 : 0.05);
+        CHECK(r.sim.projectiles().empty());  // nothing flies until the string is let go
+        r.release();
+        run(r.sim, 1.0);
+        taken[full] = hp - r.sim.units().at(id).hp;
+    }
+    CHECK(taken[0] > 0);
+    CHECK(taken[1] > taken[0] * 2);
+}
+
+TEST(weapons_each_melee_weapon_has_its_trick) {
+    {  // maul: from the air it hits behind him too
+        Rig r(seed_with(WeaponBase::Maul, 1));
+        r.equip(1);
+        const uint32_t id = r.unit(UnitKind::Brute, -3.0f);
+        const int hp = r.sim.units().at(id).hp;
+        run(r.sim, 0.5);  // land after the teleport
+        HeroInput in;
+        in.buttons = kBtnJump;
+        r.sim.set_hero_input(r.sp, in);
+        run(r.sim, 0.1);  // still on the way up or down, clear of the ground
+        HeroInput swing;
+        swing.buttons = kBtnFire;
+        r.sim.set_hero_input(r.sp, swing);
+        run(r.sim, 0.1);
+        CHECK(r.sim.units().at(id).hp < hp);
+        CHECK(r.sim.units().at(id).stun > 0);
+    }
+    {  // sword: the third cut sweeps behind
+        Rig r(seed_with(WeaponBase::Sword, 1));
+        r.equip(1);
+        const uint32_t id = r.unit(UnitKind::Brute, -1.8f);
+        const int hp = r.sim.units().at(id).hp;
+        r.hold_fire();
+        run(r.sim, 0.5);
+        CHECK_EQ(r.sim.units().at(id).hp, hp);
+        run(r.sim, 0.5);
+        CHECK(r.sim.units().at(id).hp < hp);
+    }
+}
