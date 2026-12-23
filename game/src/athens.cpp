@@ -113,17 +113,16 @@ int Sim::harbour_fee(int pay, Faction seller) {
     return pay - fee;
 }
 
-// Trade the Athenian Deed counts: every `grain_per_kleos` Grain and `arms_per_kleos` Arms sold is one Kleos.
+// Trade the Athenian Deed counts: every `grain_per_kleos` Grain sold is one Kleos, and every Arm is `arm_kleos`.
 void Sim::athens_sale(int grain, int arms) {
     if (!athens_present()) return;
     const AthensConfig& a = config_.athens;
+    const int per = std::max(1, a.grain_per_kleos);
     athens_grain_progress_ += grain;
-    athens_arms_progress_ += arms;
-    const int k = int(athens_grain_progress_ / std::max(1, a.grain_per_kleos)) + int(athens_arms_progress_ / std::max(1, a.arms_per_kleos));
-    if (k <= 0) return;
-    athens_grain_progress_ -= std::floor(athens_grain_progress_ / std::max(1, a.grain_per_kleos)) * a.grain_per_kleos;
-    athens_arms_progress_ -= std::floor(athens_arms_progress_ / std::max(1, a.arms_per_kleos)) * a.arms_per_kleos;
-    add_kleos(Faction::Athens, k, KleosFrom::Trade);
+    const int whole = int(athens_grain_progress_ / per);
+    athens_grain_progress_ -= whole * per;
+    const int k = whole + arms * a.arm_kleos;
+    if (k > 0) add_kleos(Faction::Athens, k, KleosFrom::Trade);
 }
 
 CommandResult Sim::build_athenian(uint8_t player_index, const Command& c) {
