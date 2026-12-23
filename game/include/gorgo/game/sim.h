@@ -647,7 +647,7 @@ public:
     int doctrine_of(uint8_t player) const { return player < players_.size() && players_[player].doctrine_left > 0 ? players_[player].doctrine : 0; }
     const MerchantState& merchant() const { return merchant_; }
     bool ship_at(size_t i, Vec2& out) const;  // where the i-th sailing is on the water
-    int festival_price() const { return config_.merchants.festival_cost * (1 + std::min(merchant_.festivals, 4)); }
+    int festival_price() const { return config_.merchants.festival_cost + config_.merchants.festival_step * std::min(merchant_.festivals, 4); }
     // ---- the Gods
     bool has_gods() const;
     double devotion() const;
@@ -798,7 +798,7 @@ private:
     CommandResult build_athenian(uint8_t player, const Command& c);
     bool athens_present() const;
     bool theban_trader_farm(Unit& u);   // a Theban Trader buys Grain at an Athenian Farm; true if it acted
-    int harbour_fee(int pay);                // what is left of a port sale after the Merchants' fee
+    int harbour_fee(int pay, Faction seller);  // what is left of a port sale after the Merchants' fee
     void athens_sale(int grain, int arms);   // trade that counts toward the Athenian Deed
     double athens_grain_progress_ = 0, athens_arms_progress_ = 0;
 

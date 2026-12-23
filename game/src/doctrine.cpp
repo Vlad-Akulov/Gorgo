@@ -9,7 +9,7 @@ namespace gorgo::game {
 int Sim::threat() const {
     const DoctrineConfig& d = config_.doctrine;
     if (harvest_left_ > 0) return 4;  // the Gods have cursed the harvest
-    if (has_merchants() && (merchant_.price_pct[2] > 100 || merchant_.price_pct[4] > 100 || (merchant_.withheld & 0x30))) return 5;  // the Merchants are squeezing Thebes
+    if (has_merchants() && (merchant_.price_pct[2] > 100 || merchant_.price_pct[4] > 100 || merchant_.price_pct[5] > 100 || (merchant_.withheld & 0x30))) return 5;  // the Merchants are squeezing Thebes
     int standards = 0;
     for (const Player& p : players_)
         if (p.faction == Faction::Sparta) standards += p.standards;
