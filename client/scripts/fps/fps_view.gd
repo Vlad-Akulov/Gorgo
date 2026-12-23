@@ -27,6 +27,7 @@ const FLAG_BURNING := 32
 const FLASH_MS := 110
 const STONE_CODE := 48  # weapons.h kStoneCode, kBoltCode
 const BOLT_CODE := 56
+const BAR_FULL_M := 9.0  # health bars are full size from this far out
 const BTN_NEXT := 128  # Tab: next weapon you own
 const BTN_USE := 16  # F: enter or leave the Labyrinth at a gate (needs the server's --maze)
 
@@ -575,7 +576,7 @@ func _build_hud() -> void:
 	_relations.closed.connect(_on_relations.bind(false))
 	_whisper = WhisperCue.new()
 	add_child(_whisper)
-	add_child(DealPopup.new())  # the Gods' deals: Y accepts, N refuses
+	add_child(DealPopup.new())  # pacts: Enter takes one, \ passes
 	if not _args.has("nointro"):
 		_intro = IntroBanner.make("You are the Spartan. Win by earning Kleos.", [
 			"Find a Theban mine (their guards gather there) and stand beside it for 4 s: strips it, +3 Kleos.",
@@ -894,7 +895,10 @@ func _set_target(e: Dictionary, pos: Vector3, heading: float, hp: int, rotate: b
 	var bar := e["bar"] as MeshInstance3D
 	var frac := clampf(float(hp) / float(e["max_hp"]), 0.0, 1.0)
 	bar.visible = frac < 0.999 and hp > 0
-	_set_bar(bar, maxf(frac, 0.02), 3.0 if e["tag"].begins_with("bld") else 1.5)
+	var near := 1.0  # up close a bar stops growing on screen (it used to stretch across the whole view)
+	if _camera != null:
+		near = clampf(_camera.position.distance_to(pos) / BAR_FULL_M, 0.2, 1.0)
+	_set_bar(bar, maxf(frac, 0.02), (3.0 if e["tag"].begins_with("bld") else 1.5) * near, 0.12 * near)
 	bar.position = Vector3(0, 6.0 if e["tag"] == "bld1" else (3.2 if e["tag"].begins_with("bld") else (3.8 if str(e["tag"]).begins_with("beast4") else 2.5)), 0)  # (the Hydra stands tall)
 	bar.rotation.y = -node.rotation.y
 
@@ -917,10 +921,10 @@ static func _bar_quad(color: Color, priority: int) -> MeshInstance3D:
 
 
 ## `bar` is the backing; its child holds the health, shrinking toward the left.
-static func _set_bar(bar: MeshInstance3D, frac: float, width: float) -> void:
-	(bar.mesh as QuadMesh).size.x = width
+static func _set_bar(bar: MeshInstance3D, frac: float, width: float, tall: float = 0.12) -> void:
+	(bar.mesh as QuadMesh).size = Vector2(width, tall)
 	var fill := (bar.get_node("Fill") as MeshInstance3D).mesh as QuadMesh
-	fill.size.x = width * frac
+	fill.size = Vector2(width * frac, tall)
 	fill.center_offset.x = -width * (1.0 - frac) / 2.0
 
 

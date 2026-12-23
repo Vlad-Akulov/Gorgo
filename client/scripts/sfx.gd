@@ -22,6 +22,9 @@ var _next := 0
 var _rng := RandomNumberGenerator.new()
 var _ambience: AudioStreamPlayer
 var _last_play: Dictionary = {}   # name -> msec, so a crowd cannot stack one sound 50 times in a frame
+var _chimed := -100000            # msec of the last announcement sound
+const CHIMES := ["event_horn", "triumph", "gong", "daimon", "godpower", "bell"]
+const CHIME_GAP_MS := 2000
 var _prev_obj: Dictionary = {}    # objective id -> [kind, hp, hidden, flag]
 var _last_tick := -1
 var _step_t := 0.0
@@ -92,6 +95,10 @@ func play(name: String, at: Variant = null, gain_db := 0.0, pitch := 1.0) -> voi
 		if d > HEAR_M:
 			return
 		db -= 20.0 * log(1.0 + d / 18.0) / log(10.0)
+	if CHIMES.has(name):  # announcements do not talk over each other: the first is heard, the next is let go
+		if now - _chimed < CHIME_GAP_MS:
+			return
+		_chimed = now
 	_last_play[name] = now
 	if _log:
 		printerr("sfx ", name, " ", snappedf(db, 0.1), " dB")
@@ -178,7 +185,11 @@ func _on_event(ev: Variant) -> void:
 					20: play("torrent", at, 1.0)
 					_: play("godpower", at)
 		"bought": play("coins", null)
-		"doctrine": play("event_horn" if value == 1 else "gong", null, -3.0 if value == 1 else -10.0)
+		"doctrine":  # heard by Thebes and by whoever it is aimed at; to anyone else it is only a line of news
+			var id := int(ev.get("a", 0))
+			var at_me: int = {1: Net.FACTION_SPARTA, 2: Net.FACTION_SPARTA, 3: Net.FACTION_SPARTA, 4: Net.FACTION_GODS, 5: Net.FACTION_MERCHANTS}.get(id, -1)
+			if int(Net.me_faction) == Net.FACTION_THEBES or (value == 1 and int(Net.me_faction) == at_me):
+				play("horn" if value == 1 else "gong", null, -3.0 if value == 1 else -10.0)
 		"arms_bought": play("coins", at)
 		"guard_hired", "import_landed": play("coins", at)
 		"offering": play("gong", null, -4.0)
@@ -422,6 +433,20 @@ func _build(name: String) -> AudioStreamWAV:
 			b = _buf(0.08)
 			_tone(b, 0.0, 0.07, 1500.0, 1100.0, 0.5, 0, 45.0)
 			_noise(b, 0.0, 0.015, 0.4, 0.8, 80.0, 0.0)
+		"trap_arm":   # stone grinding on stone under the floor, then a catch
+			b = _buf(0.6)
+			_noise(b, 0.0, 0.5, 0.45, 0.12, 2.0, 0.08)
+			_tone(b, 0.0, 0.45, 70.0, 95.0, 0.35, 1, 2.0)
+			_noise(b, 0.45, 0.05, 0.8, 0.7, 50.0, 0.0)
+		"trap_spikes":  # iron leaving its sheaths
+			b = _buf(0.4)
+			_noise(b, 0.0, 0.14, 0.8, 0.85, 20.0, 0.0)
+			_tone(b, 0.02, 0.35, 1250.0, 1180.0, 0.35, 0, 10.0)
+			_tone(b, 0.02, 0.3, 1870.0, 1800.0, 0.2, 0, 13.0)
+		"trap_fire":    # a rush of flame
+			b = _buf(0.7)
+			_noise(b, 0.0, 0.65, 0.8, 0.22, 3.0, 0.07)
+			_noise(b, 0.0, 0.5, 0.35, 0.6, 6.0, 0.03)
 		"sling":     # a sling's whirr and snap
 			b = _buf(0.3)
 			_noise(b, 0.0, 0.2, 0.4, 0.5, 4.0, 0.12)
@@ -671,6 +696,17 @@ func _build(name: String) -> AudioStreamWAV:
 			b = _buf(0.12)
 			_noise(b, 0.0, 0.1, 0.5, 0.2, 30.0, 0.0)
 			_tone(b, 0.0, 0.08, 90.0, 60.0, 0.4, 0, 30.0)
+		"howl":      # a wolf, far off: a rising call that holds and falls
+			b = _buf(1.6)
+			_tone(b, 0.0, 0.45, 290.0, 520.0, 0.35, 0, 0.6)
+			_tone(b, 0.43, 0.7, 520.0, 500.0, 0.4, 0, 0.3)
+			_tone(b, 1.1, 0.45, 500.0, 330.0, 0.3, 0, 2.5)
+		"rain":      # a loopable bed: hiss and patter
+			b = _buf(3.0)
+			_noise(b, 0.0, 3.0, 0.45, 0.55, 0.0, 0.0)
+			for i in 260:
+				_noise(b, _rng.randf() * 2.95, 0.015, 0.35, 0.8, 180.0, 0.0)
+			return _wav(b, true)
 		"wind":      # a loopable bed: slow-moving low noise
 			b = _buf(6.0)
 			_noise(b, 0.0, 6.0, 0.7, 0.03, 0.0, 0.0)

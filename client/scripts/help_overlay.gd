@@ -129,7 +129,7 @@ const GODS := {
 		["Click a power", "Same as its key, and the way to cast the ones without one"],
 		["No key", "The Giants, Whispers, crag, river, pass, Turn the Labyrinth and Cast below are click only"],
 		["Left click (aiming)", "Choose the point for Earthquake, Summon, Smite, Cast below, either Giant, a Daimon, or where to reshape the ground (crag, river, pass)"],
-		["Deal buttons", "Offer a player a gift with a vow attached"],
+		["Pact buttons", "Offer a player a task for a lasting boon; missing it curses them"],
 		["V", "Where your Devotion comes from"],
 		["` (left of 1)", "Relations: your powers pass over friends and strike everyone else"],
 		["Esc", "Cancel aiming; press again for this help"],

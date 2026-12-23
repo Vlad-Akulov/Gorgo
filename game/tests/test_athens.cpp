@@ -594,4 +594,9 @@ TEST(a_route_between_two_posts_trades_at_both_ends_and_finds_another_market_or_w
     CHECK(r.sim.units().at(other).route[0] == a.id);
     order(r.sim, r.th, other, r.sim.map().start("thebes"));
     CHECK(r.sim.units().at(other).route[0] == 0);
+    // So does a Shift click on nothing: the Trader goes where it was sent, not off to the corner of the map.
+    order(r.sim, r.th, other, a.pos);
+    order(r.sim, r.th, other, r.sim.map().start("thebes"), true);
+    CHECK(r.sim.units().at(other).route[0] == 0);
+    CHECK(distance(r.sim.units().at(other).goal, r.sim.map().start("thebes")) < 6.0f);
 }

@@ -346,6 +346,30 @@ bool MazeHost::in_chamber(Vec2 world) const {
     return nav.x >= 0 && nav.y >= 0 && std::abs(cx - kCentre) <= kChamberR && std::abs(cy - kCentre) <= kChamberR;
 }
 
+int MazeHost::raid(Vec2 at) {
+    for (size_t h = 0; h < hoards_.size(); ++h)
+        if (!hoards_[h].taken && distance(at, hoards_[h].pos) <= kHoardReachM) {
+            hoards_[h].taken = true;
+            return int(h);
+        }
+    return -1;
+}
+
+bool MazeHost::drink(Vec2 at) {
+    for (Altar& a : shrines_)
+        if (a.rest <= 0 && distance(at, a.pos) <= kShrineReachM) {
+            a.rest = kShrineRestTicks;
+            a.standing.clear();
+            return true;
+        }
+    return false;
+}
+
+void MazeHost::refill() {
+    if (in_room_.empty())
+        for (size_t h = 0; h < hoards_.size(); ++h) hoards_[h].taken = false;
+}
+
 MazeHost::Outcome MazeHost::step(const std::vector<Body>& heroes) {
     Outcome out;
     std::vector<labyrinth::Intruder> in;
@@ -365,9 +389,13 @@ MazeHost::Outcome MazeHost::step(const std::vector<Body>& heroes) {
     ++beat_;
     const std::vector<Vec2> pits = traps();
     for (size_t t = 0; t < pits.size(); ++t) {
-        if (trap_phase(t) != 0) continue;
-        for (const Body& b : heroes)
-            if (std::abs(b.pos.x - pits[t].x) <= kTrapHalfM && std::abs(b.pos.y - pits[t].y) <= kTrapHalfM) out.spiked.push_back(b.id);
+        const bool fire = t >= kFireFrom, first = trap_phase(t) == 0;
+        if (!first && !(fire && trap_phase(t) == kTrapBeat / 2)) continue;
+        for (const Body& b : heroes) {
+            const float dx = b.pos.x - pits[t].x;
+            if (std::abs(dx) > kTrapHalfM || std::abs(b.pos.y - pits[t].y) > kTrapHalfM) continue;
+            if (!fire || (dx < 0) == first) out.spiked.push_back(b.id);
+        }
     }
     for (const Body& b : heroes) {
         const auto room_of = [](float cell_m) { return std::clamp(int(std::lround((cell_m - 10.5f) / (4.0f * rooms::kPitch))), 0, rooms::kRooms - 1); };

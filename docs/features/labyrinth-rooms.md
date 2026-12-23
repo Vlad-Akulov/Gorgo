@@ -70,8 +70,9 @@ far, and comes looking.
   else is below, the treasure rooms fill again with something new.
 - **A barred door.** A hero who has come up, by any way, cannot go down through a gate for 90 s (`SimConfig::maze_rest_s`);
   the prompt at the gate counts it down. The Gods can still cast anyone below.
-- **Trap rooms.** Four rooms have spikes under a bronze-framed plate. The plate glows for 1.5 s, then the spikes strike
+- **Trap rooms.** Four rooms have a trap under a bronze-framed plate. In two, the plate glows for 1.5 s, then spikes strike
   everyone on it (35% of a hero's health), every 5 s. The rim of the room, where the hallways open, is always safe. Units
-  are not hurt: they cannot time it.
+  are not hurt: they cannot time it. The other two rooms breathe fire instead: one half of the plate glows and burns,
+  then the other, so there is always a half to stand on. The floor is heard grinding as it arms, before it strikes.
 - **Ariadne's map** leaves out the short walls of rooms where they wind round the middle: drawn as lines they read as a
   swastika. The rooms themselves are unchanged.

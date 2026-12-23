@@ -124,6 +124,9 @@ public:
     static constexpr int kTraps = 4, kTrapBeat = 100, kTrapWarn = 30;  // Minotaur ticks: 5 s, the last 1.5 s glowing
     static constexpr float kTrapHalfM = 3.5f;
     std::vector<Vec2> traps() const;
+    // The first two trap rooms have spikes, which strike the whole plate at phase 0. The others breathe fire, one half of
+    // the plate at a time: the west at phase 0, the east half a beat later.
+    static constexpr size_t kFireFrom = 2;
     int trap_phase(size_t i) const { return int((beat_ + i * 25) % kTrapBeat); }  // 0 = the strike
     // What each visit pays is drawn when the hero walks in: the way out's prize (0..kPrizes-1) and, when nobody else
     // is below, what every hoard holds (they are filled again).
@@ -147,6 +150,11 @@ public:
     bool exit_resting() const { return exit_rest_ > 0; }
     // One Minotaur tick (20 Hz).
     Outcome step(const std::vector<Body>& heroes);
+    // Units cast down here use the rooms too: the hoard one stands at is emptied (-1: none), a rested shrine mends it,
+    // and a fresh fall fills the hoards again when no hero is below to have them.
+    int raid(Vec2 at);
+    bool drink(Vec2 at);
+    void refill();
 
     const labyrinth::MinotaurState& minotaur() const { return minotaur_->state(); }
     unsigned level() const { return minotaur_->level(); }

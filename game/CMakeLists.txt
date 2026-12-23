@@ -19,6 +19,7 @@ add_library(gorgo_game
     src/hydra.cpp
     src/objectives.cpp
     src/gods.cpp
+  src/god_pacts.cpp
     src/terraform.cpp
     src/below.cpp
     src/hades.cpp

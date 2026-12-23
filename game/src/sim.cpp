@@ -95,6 +95,7 @@ const UnitStats& stats_of(UnitKind kind) { return kStats[size_t(kind)]; }
 
 Sim::Sim(std::shared_ptr<const GameMap> map, const SimConfig& config) : map_(std::make_shared<GameMap>(*map)), config_(config) {
     pact_.left = config_.pact.first_s;
+    for (float& w : oracle_wait_) w = config_.gods.pact_first_s;
     if (config_.economy.scarce) apply_scarce(config_);
     seconds_left_ = config_.match_seconds;
     match_entity_ = new_id();
@@ -299,7 +300,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         if (!unit_unlocked(player_index, c.kind)) return CommandResult::Locked;
         if (field.queue.size() >= kSowQueueMax) return CommandResult::QueueFull;
         const bool elite = config_.economy.scarce && price_of(c.kind, p.faction == Faction::Athens).adamant > 0;
-        if (population(player_index) >= population_cap() + (elite ? size_t(config_.economy.scarce_elite_room) : 0)) return CommandResult::PopulationCap;
+        if (population(player_index) >= population_cap(player_index) + (elite ? size_t(config_.economy.scarce_elite_room) : 0)) return CommandResult::PopulationCap;
         // Tiered: the Barracks and Pit troops also cost wood (a third of the Bronze price: spears and shields are timber).
         const bool athenian = p.faction == Faction::Athens;
         const UnitPrice price = price_of(c.kind, athenian);
@@ -562,31 +563,80 @@ size_t Sim::population(uint8_t player) const {
     return n;
 }
 
+size_t Sim::population_cap(uint8_t player) const {
+    return population_cap() + (blessed(player, PactBoon::PopRoom) ? size_t(config_.gods.pact_pop) : 0);
+}
+
 size_t Sim::population_cap() const { return config_.economy.scarce ? size_t(config_.economy.scarce_pop_cap) : size_t(kPopCap); }
 
-// Where a fallen Spartan stands up: at home, unless enemies are waiting there; then the nearest clear ground around it
-// that he can walk home from. Without this an army parked on the spot killed him again and again.
-Vec2 Sim::spartan_spawn(uint8_t owner) const {
-    constexpr float kClear = 35.0f;
-    const Vec2 home = map_->nearest_walkable(map_->start("sparta") + Vec2{2.0f * float(owner), 0});
-    const auto nearest_foe = [this](Vec2 p) {
-        float d = 1e9f;
-        for (const auto& [id, u] : units_)
-            if (u.hp > 0) d = std::min(d, distance(u.pos, p));
-        return d;
-    };
-    Vec2 best = home;
-    float room = nearest_foe(home);
-    for (const float ring : {50.0f, 90.0f, 130.0f}) {
-        if (room >= kClear) break;
-        for (int i = 0; i < 8; ++i) {
+// How near the closest thing that would hurt a Spartan standing at `p` is.
+float Sim::foe_distance(Vec2 p) const {
+    float d = 1e9f;
+    for (const auto& [id, u] : units_)
+        if (u.hp > 0) d = std::min(d, distance(u.pos, p));
+    for (const auto& [id, b] : beasts_)
+        if (b.hp > 0) d = std::min(d, distance(b.pos, p));
+    for (const auto& [id, b] : buildings_)
+        if (b.hp > 0 && b.kind == BuildingKind::Tower && b.faction == Faction::Thebes) d = std::min(d, distance(b.pos, p));
+    return d;
+}
+
+Vec2 Sim::spawn_anchor(uint8_t owner, int place) const {
+    const Vec2 home = map_->start("sparta") + Vec2{2.0f * float(owner), 0};
+    if (place == 2 && port_.exists()) return port_.pos;
+    if (place == 3 && shop_.exists()) return shop_.pos;
+    if (place != 4) return home;
+    Vec2 best = home;  // the edge of the map: whichever stretch of it is quietest
+    float room = -1;
+    const float w = map_->world_width(), h = map_->world_height();
+    for (const float t : {0.25f, 0.5f, 0.75f})
+        for (const Vec2 p : {Vec2{12.0f, h * t}, Vec2{w - 12.0f, h * t}, Vec2{w * t, 12.0f}, Vec2{w * t, h - 12.0f}}) {
+            const Vec2 q = map_->nearest_walkable(p);
+            const float d = std::min(foe_distance(q), 200.0f);
+            if (d > room) best = q, room = d;
+        }
+    return best;
+}
+
+// Clear ground at or around `anchor` that he can walk home from: not in rock, water or a building, and as far from foes
+// as the nearest ring allows.
+Vec2 Sim::spawn_near(Vec2 anchor, Vec2 home, float& room) const {
+    Vec2 best = map_->nearest_walkable(anchor);
+    room = -1;
+    for (const float ring : {0.0f, 7.0f, 18.0f, 32.0f, 50.0f, 90.0f, 130.0f}) {
+        for (int i = 0; i < (ring > 0 ? 8 : 1); ++i) {
             const float a = float(i) * 0.785398f;
-            const Vec2 p = map_->nearest_walkable(home + Vec2{std::cos(a), std::sin(a)} * ring);
-            const float d = nearest_foe(p);
+            const Vec2 p = map_->push_out(map_->nearest_walkable(anchor + Vec2{std::cos(a), std::sin(a)} * ring), kHeroRadius + 0.3f);
+            if (!map_->walkable(p) || map_->in_solid(p)) continue;
+            const float d = foe_distance(p);
             if (d > room && !map_->find_path(p, home).empty()) best = p, room = d;
         }
+        if (room >= kSpawnClear) break;
     }
     return best;
+}
+
+// The place he chose; with none chosen, home if it is clear, else the quietest of them all. An army parked on one spot
+// cannot catch him again and again.
+Vec2 Sim::spartan_spawn(uint8_t owner, int place) const {
+    const Vec2 home = map_->nearest_walkable(spawn_anchor(owner, 1));
+    float room = 0;
+    if (place >= 1 && place <= kSpawnPlaces) return spawn_near(spawn_anchor(owner, place), home, room);
+    Vec2 best = home;
+    float most = -1;
+    for (int p = 1; p <= kSpawnPlaces; ++p) {
+        const Vec2 at = spawn_near(spawn_anchor(owner, p), home, room);
+        if (p == 1 && room >= kSpawnClear) return at;
+        if (room > most) best = at, most = room;
+    }
+    return best;
+}
+
+uint8_t Sim::spawn_danger(uint8_t owner) const {
+    uint8_t mask = 0;
+    for (int p = 1; p <= kSpawnPlaces; ++p)
+        if (foe_distance(map_->nearest_walkable(spawn_anchor(owner, p))) < kSpawnClear) mask |= uint8_t(1 << (p - 1));
+    return mask;
 }
 
 void Sim::tick_hero(Hero& h, float dt) {
@@ -600,7 +650,7 @@ void Sim::tick_hero(Hero& h, float dt) {
         if (h.respawn_in <= 0) {
             h.alive = true;
             h.hp = hero_max_hp(h.owner);
-            h.pos = spartan_spawn(h.owner);
+            h.pos = spartan_spawn(h.owner, h.spawn_choice);
             h.vel = {};
             h.z = in_maze(h.pos) ? 0.0f : map_->ground_height(h.pos), h.vz = 0;
             h.shield = kRespawnShield;
@@ -822,11 +872,13 @@ void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
         }
         emit({Event::Type::Kill, u.id, attacker_player, u.pos, {}, int(u.kind)});
         add_devotion(-config_.gods.per_follower_lost);  // a follower lost
+        if (attacker_player < players_.size() && u.owner < players_.size() && players_[attacker_player].faction != players_[u.owner].faction && u.kind != UnitKind::Worker && u.kind != UnitKind::Trader)
+            pact_progress(attacker_player, PactTask::Soldiers);
         if (attacker_player < players_.size() && players_[attacker_player].faction == Faction::Sparta) {
             Player& sp = players_[attacker_player];
             sp.goods = std::min(config_.trade.goods_cap, sp.goods + u.cargo + u.timber);  // a loaded trader's cargo is plunder
             u.cargo = 0, u.timber = 0;
-            add_kleos(players_[attacker_player].faction, stats_of(u.kind).kleos * event_pct(WorldEventKind::AresGames) / 100);
+            add_kleos(players_[attacker_player].faction, stats_of(u.kind).kleos);
             players_[attacker_player].drachma += spartan_income(attacker_player, config_.trade.kill_drachma);
         }
     }
@@ -846,7 +898,8 @@ void Sim::damage_building(Building& b, int amount, uint8_t attacker_player) {
     if (b.hp > 0) return;
     if (b.kind == BuildingKind::Standard) {
         if (b.owner < players_.size()) players_[b.owner].standards = std::max(0, players_[b.owner].standards - 1);
-        add_kleos(Faction::Thebes, kKleosStandardKill * event_pct(WorldEventKind::AresGames) / 100);
+        add_kleos(Faction::Thebes, kKleosStandardKill);
+        pact_progress(attacker_player, PactTask::Standards);
         emit({Event::Type::StandardLost, b.id, b.owner, b.pos, {}, 0});
     } else {
         if ((b.kind == BuildingKind::Farm || b.kind == BuildingKind::Workshop) && attacker_player < players_.size() && players_[attacker_player].faction == Faction::Sparta) {
@@ -854,7 +907,7 @@ void Sim::damage_building(Building& b, int amount, uint8_t attacker_player) {
             Player& sp = players_[attacker_player];
             sp.goods = std::min(config_.trade.goods_cap, sp.goods + b.stock + b.input / 2);
         }
-        add_kleos(Faction::Sparta, kKleosToothFieldKill * event_pct(WorldEventKind::AresGames) / 100);
+        add_kleos(Faction::Sparta, kKleosToothFieldKill);
         emit({Event::Type::Kill, b.id, attacker_player, b.pos, {}, 100 + int(b.kind)});
     }
 }
@@ -914,10 +967,11 @@ void Sim::damage_hero(Hero& h, int amount, int kleos_pct, bool armored, uint8_t 
     if (h.hp <= 0) {
         h.alive = false;
         h.hp = 0;
+        h.spawn_choice = 0;
         h.respawn_in = std::min(12.0f, kRespawnSeconds + 1.5f * float(h.deaths)) * respawn_mult(h.owner);  // slower each time
         h.vel = {};
         h.dash_left = 0;
-        add_kleos(Faction::Thebes, std::max(kKleosHeroKillMin, kKleosHeroKill - kKleosHeroKillStep * h.deaths) * std::clamp(kleos_pct, 0, 100) / 100 * event_pct(WorldEventKind::AresGames) / 100);
+        add_kleos(Faction::Thebes, std::max(kKleosHeroKillMin, kKleosHeroKill - kKleosHeroKillStep * h.deaths) * std::clamp(kleos_pct, 0, 100) / 100);
         ++h.deaths;
         if (config_.economy.scarce && h.owner < players_.size()) {  // whoever brings him down spills half of what he carries
             Player& p = players_[h.owner];
@@ -1015,6 +1069,7 @@ void Sim::tick_buildings(float dt) {
         u.heading = angle;
         emit({Event::Type::UnitSown, u.id, b.owner, u.pos, {}, int(u.kind)});
         add_devotion(config_.gods.per_new_follower);  // a new follower for the Gods
+        pact_progress(b.owner, PactTask::Raise);
         units_[u.id] = u;
         b.queue.pop_front();
         b.sow_left = 0;
@@ -1036,17 +1091,16 @@ float Sim::bronze_income() const {
     float income = config_.economy.tiered ? config_.economy.base_bronze : kBaseBronzePerSecond;
     for (const auto& [id, n] : nodes_)
         if (n.owner == Faction::Thebes) income += config_.economy.bronze_per_worker * float(std::min(workers_at(n), kWorkersPerMine));
-    income *= float(event_pct(WorldEventKind::RichVein)) / 100.0f;
     return harvest_left_ > 0 ? income * float(config_.gods.harvest_income_pct) / 100.0f : income;
 }
 
 void Sim::tick_economy(float dt) {
     const float income = bronze_income();
     for (Player& p : players_) {
-        if (p.faction == Faction::Athens) p.bronze += double(config_.athens.base_bronze * athens_mult() * float(event_pct(WorldEventKind::Harvest)) / 100.0f * dt);
+        if (p.faction == Faction::Athens) p.bronze += double(config_.athens.base_bronze * athens_mult() * dt);
         if (p.faction == Faction::Thebes) {
             p.bronze += double(income * dt);
-            if (config_.economy.tiered) p.wood += double(wood_income(p.index) * float(event_pct(WorldEventKind::Harvest)) / 100.0f * dt);
+            if (config_.economy.tiered) p.wood += double(wood_income(p.index) * dt);
         }
     }
 }

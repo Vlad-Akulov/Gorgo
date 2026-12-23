@@ -14,26 +14,31 @@ enum class WorldEventKind : uint8_t {
     WolfPack = 1,    // a pack of wolves descends on a spot: bounty for the hero, danger for traders and troops
     FallenStar = 2,  // a star falls: first side to stand at the crater takes the loot (hero alone, or three Theban units)
     Festival = 3,    // a festival: shrines pay double
-    RichVein = 4,    // a rich vein: Theban Bronze income doubles
+    RichVein = 4,    // an adamant vein: whoever holds it alone digs out bars
     SeaStorm = 5,    // a storm: the port is shut, nothing sells there
-    Downpour = 6,    // heavy rain: everyone on the surface walks slower, the hero too
-    Springs = 7,     // healing springs: heroes and city troops mend
-    MarketDay = 8,   // goods sell for more, whoever sells them
-    Harvest = 9,     // a bumper harvest: both cities' own production doubles
+    Downpour = 6,    // heavy rain: troops and beasts wade, the Spartan does not
+    Springs = 7,     // a healing spring: the side that holds it alone mends fast
+    MarketDay = 8,   // a fair at the port: sales there pay double
+    Harvest = 9,     // a golden field: the side that holds it alone reaps it
     BloodMoon = 10,  // beasts bite harder and pay a bigger bounty
-    AresGames = 11,  // every kill scores double Kleos
+    AresGames = 11,  // an arena: the side that holds it alone earns Kleos
     OlympusFavor = 12,  // god powers cost half (only drawn when somebody plays the Gods)
     Tremors = 13,    // the earth shakes at contested places, each quake marked on the ground before it hits
 };
 inline constexpr int kWorldEventKinds = 13;
+
+inline bool world_event_is_site(WorldEventKind k) {
+    return k == WorldEventKind::RichVein || k == WorldEventKind::Springs || k == WorldEventKind::Harvest || k == WorldEventKind::AresGames;
+}
 
 struct WorldEventConfig {
     bool enabled = true;
     float first_s = 50.0f;        // the earliest start of the first one
     int count_min = 3;            // how many a match draws (each a different kind)
     int count_max = 10;
+    float spacing_s = 110.0f;     // about how often one starts: a long match goes round its deck again
+    float site_radius = 8.0f;     // the ring of a place to hold (the client draws the same: site_props.gd RADIUS)
     float tail_s = 10.0f;         // nothing starts or runs in the match's last seconds
-    float gap_s = 8.0f;           // the least quiet between two of them
     float wolves_s = 80.0f;
     int wolves = 3;
     float star_s = 60.0f;
@@ -44,22 +49,25 @@ struct WorldEventConfig {
     int star_units = 3;
     float festival_s = 50.0f;
     int festival_pct = 200;       // shrine pay
-    float vein_s = 45.0f;
-    int vein_pct = 200;           // Theban Bronze income
+    float vein_s = 50.0f;
+    float vein_dig_s = 12.0f;     // held this long, a bar of adamantium comes up
     float storm_s = 40.0f;
     float downpour_s = 40.0f;
-    int downpour_pct = 75;        // walking speed
+    int downpour_pct = 60;        // walking speed of troops and beasts
     float springs_s = 40.0f;
-    int springs_hp_per_s = 3;
+    int springs_hp_per_s = 8;
     float market_s = 45.0f;
-    int market_pct = 150;         // what a sale pays
-    float harvest_s = 45.0f;
-    int harvest_pct = 200;        // the cities' wood, Athens' silver and Grain
+    int market_pct = 200;         // what a sale at the port pays
+    float harvest_s = 50.0f;
+    float harvest_reap_s = 3.0f;  // held this long, one reaping
+    int harvest_hands = 4;        // a city's units that count towards a reaping
+    int harvest_drachma = 12;     // what a reaping is worth to the Spartan
     float moon_s = 50.0f;
     int moon_bite_pct = 150;
     int moon_bounty_pct = 200;
     float ares_s = 50.0f;
-    int ares_pct = 200;           // Kleos for a kill
+    float ares_hold_s = 6.0f;     // held this long, one Kleos
+    float ring_fight_devotion = 1.0f;  // Devotion a second to the Gods while two sides fight over a ring
     float favor_s = 40.0f;
     int favor_pct = 50;           // a god power's price
     float tremors_s = 36.0f;
@@ -75,6 +83,8 @@ struct WorldEvent {
     bool claimed = false;  // a fallen star already taken
     int quakes = 0;        // Tremors: how many have been marked so far
     float tick = 0;        // Springs: time towards the next mending
+    Faction holder = Faction::Spectator;  // a place to hold: who has it alone
+    float held = 0;        // ... and for how long towards the next payout
 };
 
 }  // namespace gorgo::game

@@ -47,12 +47,12 @@ inline constexpr uint8_t kObjShift = 16;
 inline constexpr uint8_t kObjPrices = 20;
 inline constexpr uint8_t kObjShip = 21;  // a merchant ship at sea, where it can be seen (and struck)
 inline constexpr uint8_t kObjShade = 22, kObjThrone = 23, kObjHadesMouth = 24;  // Hades: a dead soldier (reserved[0] = its city's faction, reserved[1] = unit kind, progress = 1 while it follows), the throne, a way down/up
-inline constexpr uint8_t kObjTrap = 25;  // Labyrinth: a trap room's middle, progress = where its beat stands (0 = the strike)
+inline constexpr uint8_t kObjTrap = 25;  // Labyrinth: a trap room's middle, progress = where its beat stands (0 = the strike), reserved[0] = 1 for fire
 inline constexpr uint8_t kObjLode = 19;  // ore laid bare in a cleaved pass
 inline constexpr uint8_t kObjAltar = 17, kObjHoard = 18;  // Labyrinth rooms: a shrine (reserved[0] = 1 while it rests), a treasure (1 once taken)
 inline constexpr uint8_t kObjWorldEvent = 12;  // a world event: progress = time left percent, reserved[0] = WorldEventKind, reserved[1] = seconds left (cap 255), x, y = where
 inline constexpr uint8_t kObjGiant = 10, kObjWhisper = 11;  // the Gods' Giant (reserved[0] = hunting) and a Labyrinth cue heard at x, y
-inline constexpr uint8_t kObjDeal = 9;  // a Gods deal: x = the target player index (metres), y = deal id, progress = time left percent, reserved[0] = 0 offered / 1 kept-so-far (vow running), reserved[1] = Kleos earned toward the vow
+inline constexpr uint8_t kObjDeal = 9;  // a pact: x = the seat's player index (metres), y = pact id, progress = time left percent, reserved[0] = 0 offered / 1 under way / 2 done (+4: the Gods offered it), reserved[1] = how much of the task is done
 inline constexpr uint8_t kObjVault = 7, kObjHeart = 8;  // Labyrinth: a Thread shard vault (reserved[0] = 1 once taken), the chamber prize (reserved[0] = 1 once claimed)
 inline constexpr uint8_t kObjBeacon = 6, kObjDivine = 5;  // beacon (6): progress = percent lit, reserved[0] = 1 lit, reserved[1] = douse percent
 // (kObjDivine:) a Gods' Daimon: progress = hp percent, reserved[0] = aura, reserved[1] = mode
@@ -174,7 +174,7 @@ struct PlayerState {
     uint8_t city_gear = 0;   // a Spartan: what his buyers already have, gear (low nibble Thebes, high nibble Athens)
     uint8_t city_pelts = 0;  // ...and pelts still waiting for their Tanneries (same layout)
     // A Spartan's weapons: bits 0-14 = effect of each bought kind (3 bits each, Bow first, 0 = not owned), bits 15-17 =
-    // the kind in hand (0 javelin), bits 24-31 = what the next reroll of the shop costs, in tens of Drachma.
+    // the kind in hand (0 javelin), bits 18-21 = while fallen, which spawn places have enemies close, bits 24-31 = what the next reroll of the shop costs, in tens of Drachma.
     uint32_t armory = 0;
     void pack(std::span<uint8_t> out) const;
     static std::optional<PlayerState> unpack(std::span<const uint8_t> in);

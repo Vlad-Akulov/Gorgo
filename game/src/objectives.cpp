@@ -137,6 +137,7 @@ void Sim::pay_spartan(uint8_t player, int drachma, int kleos) {
 }
 
 void Sim::pay_maze_loot(uint32_t row_id, uint8_t player, int drachma, int kleos, int goods, bool adamantium) {
+    pact_progress(player, PactTask::Loot);
     if (player >= players_.size()) return;
     pay_spartan(player, drachma, kleos);
     players_[player].goods += goods;
@@ -371,6 +372,7 @@ bool Sim::hit_beast(uint32_t id, int damage, uint8_t attacker) {
         b.hp = 0, b.respawn = config_.objectives.beast_respawn_s, b.chasing = false;
         if (b.kind == kHydra && attacker < players_.size())  // adamantium from its belly, for whoever killed it
             players_[attacker].adamant = std::min(15, players_[attacker].adamant + (players_[attacker].faction == Faction::Sparta ? kHydraBarsHero : kHydraBarsCity));
+        pact_progress(attacker, PactTask::Monsters);
         if (attacker >= players_.size() || players_[attacker].faction != Faction::Sparta) return true;  // the city's own defence earns no bounty
         const float pay = beast_kind(b.kind).reward * (world_event_active(WorldEventKind::BloodMoon) ? float(config_.world_events.moon_bounty_pct) / 100.0f : 1.0f);
         const int drachma = int(float(config_.objectives.beast_drachma) * pay);
@@ -393,6 +395,7 @@ bool Sim::hit_boss(int damage, uint8_t attacker) {
     if (boss_.hp > 0) return true;
     boss_.hp = 0, boss_.alive = false, boss_.respawn = config_.objectives.minotaur_respawn_s;
     ++boss_.deaths;
+    pact_progress(attacker, PactTask::Monsters);
     const ObjectiveConfig& c = config_.objectives;
     pay_spartan(attacker, c.minotaur_drachma, c.minotaur_kleos);  // (shares with the Gods, like every deed)
     if (attacker < players_.size() && players_[attacker].faction == Faction::Sparta)

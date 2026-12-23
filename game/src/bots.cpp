@@ -83,7 +83,7 @@ void Bot::hired_guard(Sim& sim, uint8_t player) {
         c.building = kOfferingAct;
         sim.command(player, c);  // refused without the goods: it tries again
     }
-    if (p.bronze >= 2 * sim.config().merchants.hire_cost && sim.population(player) + 3 >= sim.population_cap()) {
+    if (p.bronze >= 2 * sim.config().merchants.hire_cost && sim.population(player) + 3 >= sim.population_cap(player)) {
         Command c;
         c.type = Command::Type::Trade;
         c.building = kHireGuardAct;
@@ -116,9 +116,41 @@ void Bot::safe_passage(Sim& sim, uint8_t player) {
 
 // ---- Athens: tend the farms, haul grain, make arms, raise hoplites, and answer a hero who comes near ----------------------
 
+// A world event worth sending people to (a fallen star, or a place to hold): a few fighters walk there and stand, and
+// rejoin the rest once it is gone. Each city goes for a star only on its own side of the map.
+void Bot::contest_event(Sim& sim, uint8_t player) {
+    for (auto it = star_squad_.begin(); it != star_squad_.end();)
+        it = sim.units().count(*it) ? std::next(it) : star_squad_.erase(it);
+    const bool athens = sim.player(player)->faction == Faction::Athens;
+    const Vec2 home = sim.map().start(athens && sim.map().has_start("athens") ? "athens" : "thebes");
+    const WorldEvent* want = nullptr;
+    for (const WorldEvent& e : sim.world_events()) {
+        if (e.left <= 8.0f) continue;
+        const bool star = e.kind == WorldEventKind::FallenStar && !e.claimed && distance(e.pos, home) < distance(e.pos, sim.map().start("sparta"));
+        if (star || world_event_is_site(e.kind)) want = &e;
+    }
+    if (!want) {
+        for (uint32_t id : star_squad_) dispatched_.erase(id);  // it is over: they are fresh recruits again
+        star_squad_.clear();
+        return;
+    }
+    for (const auto& [id, u] : sim.units()) {
+        if (star_squad_.size() >= 4) break;
+        if (u.owner == player && u.kind != UnitKind::Worker && u.kind != UnitKind::Trader && u.hp > 0 && !dispatched_.count(id) && distance(u.pos, want->pos) < 600.0f)  // (the cities stand on opposite sides of a wide map)
+            star_squad_.insert(id), dispatched_.insert(id);
+    }
+    Command c;
+    c.type = Command::Type::Move;
+    c.target = want->pos;
+    for (uint32_t id : star_squad_)
+        if (distance(sim.units().at(id).pos, want->pos) > sim.config().world_events.site_radius * 0.6f) c.units.push_back(id);
+    if (!c.units.empty()) sim.command(player, c);
+}
+
 void Bot::think_athens(Sim& sim, uint8_t player) {
     if (clock_ < next_athens_) return;
     next_athens_ = clock_ + 2.0;
+    contest_event(sim, player);
     task_workers(sim, player);
     route_traders(sim, player);
     const AthensConfig& a = sim.config().athens;
@@ -158,7 +190,7 @@ void Bot::think_athens(Sim& sim, uint8_t player) {
         if (u.owner != player || u.hp <= 0) continue;
         workers += u.kind == UnitKind::Worker;
         traders += u.kind == UnitKind::Trader;
-        if (u.kind == UnitKind::Hoplite) hoplites.push_back(id);
+        if (u.kind == UnitKind::Hoplite && !star_squad_.count(id)) hoplites.push_back(id);  // (those away at a world event stay there)
     }
     for (const auto& [id, b] : sim.buildings()) {
         if (b.owner != player || b.hp <= 0) continue;
@@ -311,7 +343,7 @@ void Bot::thebes_arms(Sim& sim, uint8_t player) {
     sim.command(player, c);
 }
 
-// ---- Deals: a bot takes any boon the Gods offer, except a Descent (it cannot find its way in the Labyrinth) -----------
+// ---- Pacts: a bot takes any it is offered, except the Descent (it cannot find its way in the Labyrinth) -----------
 
 void Bot::answer_deals(Sim& sim, uint8_t player) {
     for (const auto& d : sim.deals()) {
@@ -365,11 +397,14 @@ void Bot::think_gods(Sim& sim, uint8_t player) {
         if (sim.divines().empty() && cast(Power::Daimon, sim.shop().exists() ? sim.shop().pos : (hero_alive ? hero_pos : crowd))) return;  // always one standing
     }
     if (grace) return;
-    // Patron: keep the match close by offering the side that is behind a boon with a vow (it pays the Gods when kept).
-    if (sim.deals().empty() && me->devotion >= 90) {
+    // Patron: keep the match close by offering the side that is behind a task with a boon (it pays the Gods when done).
+    bool patron = false;
+    for (const auto& d : sim.deals()) patron |= d.from_gods;
+    if (!patron && me->devotion >= 90) {
         Command dc;
         dc.type = Command::Type::Power;
-        dc.building = uint32_t(sparta_ahead ? (int(clock_) % 2 ? DealId::AresBanner : DealId::DemetersHarvest) : (int(clock_) % 2 ? DealId::HermesPurse : DealId::AthenasAegis));
+        const int turn = int(clock_) % 2;
+        dc.building = uint32_t(sparta_ahead ? (turn ? DealId::AresBanner : DealId::HestiasFlame) : (turn ? DealId::ArtemisHunt : DealId::AthenasAegis));
         if (sim.command(player, dc) == CommandResult::Ok) return;
     }
     // Hinder whoever is ahead; the dearer powers when Devotion allows.
@@ -851,39 +886,18 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
         }
     }
 
-    // Fallen star (a world event): three units walk to it and stand there for the Bronze; they rejoin the next wave afterwards.
-    {
-        for (auto it = star_squad_.begin(); it != star_squad_.end();)
-            it = sim.units().count(*it) ? std::next(it) : star_squad_.erase(it);
-        const WorldEvent* star = nullptr;
-        for (const WorldEvent& e : sim.world_events())
-            if (e.kind == WorldEventKind::FallenStar && !e.claimed && e.left > 8.0f && distance(e.pos, sim.map().start("thebes")) < distance(e.pos, sim.map().start("sparta"))) star = &e;  // only a star on its own half
-        if (star && star_squad_.size() < 3) {
-            for (const auto& [id, u] : sim.units())
-                if (u.owner == player && u.kind != UnitKind::Worker && u.kind != UnitKind::Trader && !dispatched_.count(id) && star_squad_.size() < 3 &&
-                    distance(u.pos, star->pos) < 220.0f) {
-                    star_squad_.insert(id);
-                    dispatched_.insert(id);
-                }
-        }
-        if (star && !star_squad_.empty()) {
-            Command c;
-            c.type = Command::Type::Move;
-            c.target = star->pos;
-            c.units.assign(star_squad_.begin(), star_squad_.end());
-            sim.command(player, c);
-        } else if (!star && !star_squad_.empty()) {
-            for (uint32_t id : star_squad_) dispatched_.erase(id);  // the star is gone: they are fresh recruits again
-            star_squad_.clear();
-        }
-    }
+    contest_event(sim, player);
 
     if (clock_ < next_orders_) return;
     next_orders_ = clock_ + style_.order_period;
 
-    // Go for the nearest Spartan Standard; otherwise the Spartan start.
+    // Go for the nearest Spartan Standard; otherwise take the nearest mine Thebes does not hold, or the middle of the
+    // map. (Never the Spartan's start: armies parked there killed him as fast as he stood up.)
     const Vec2 home = sim.map().start("thebes");
-    Vec2 goal = sim.map().start("sparta");
+    Vec2 goal = sim.shop().exists() ? sim.shop().pos : (home + sim.map().start("sparta")) * 0.5f;
+    float near_mine = 1e30f;
+    for (const auto& [nid, n] : sim.nodes())
+        if (n.owner != Faction::Thebes && distance(n.pos, home) < near_mine) near_mine = distance(n.pos, home), goal = n.pos;
     float best = 1e30f;
     for (const auto& [id, b] : sim.buildings()) {
         if (b.kind != BuildingKind::Standard) continue;
@@ -1065,7 +1079,8 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
     if (r.id && r.carrier == p.hero && sim.shop().exists()) return at(Errand::Deliver, sim.shop().pos, t.shop_reach * 0.6f), plan;
     if (r.id && r.carrier == 0 && r.cooldown <= 0 && distance(r.pos, h.pos) < 160.0f) return at(Errand::Relic, r.pos, 1.5f), plan;
     for (const WorldEvent& e : sim.world_events())  // a fallen star: the first to stand there is paid
-        if (e.kind == WorldEventKind::FallenStar && !e.claimed && e.left > 6.0f && distance(e.pos, h.pos) < 220.0f) return at(Errand::Star, e.pos, 2.5f), plan;
+        if (((e.kind == WorldEventKind::FallenStar && !e.claimed) || (world_event_is_site(e.kind) && (e.kind != WorldEventKind::Springs || h.hp * 2 < sim.hero_max_hp(h.owner)))) &&
+            e.left > 6.0f && distance(e.pos, h.pos) < 220.0f) return at(Errand::Star, e.pos, 2.5f), plan;
     // 3. Shrines ready to take (the nearest).
     const Shrine* shrine = nullptr;
     for (const auto& [id, s] : sim.shrines())

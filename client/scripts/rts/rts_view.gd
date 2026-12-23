@@ -156,7 +156,7 @@ func setup(p_map_name: String = "") -> void:
 
 	help_overlay = HelpOverlay.make(seat_faction if (gods_panel != null or athens) else Net.FACTION_THEBES)
 	add_child(help_overlay)
-	add_child(DealPopup.new())  # the Gods' deals: Y accepts, N refuses
+	add_child(DealPopup.new())  # pacts: Enter takes one, \ passes
 	if seat_faction != Net.FACTION_SPECTATOR:
 		relations = RelationsMenu.make(seat_faction, match_state, func(cmd: Dictionary): net.send_command(cmd))
 		add_child(relations)
@@ -168,7 +168,7 @@ func setup(p_map_name: String = "") -> void:
 			intro_banner = IntroBanner.make("You are the Gods. Win by stalling: if the clock runs out, you win.", [
 				"Click a power or press its key. Aimed powers then need a click on the map.",
 				"Powers cost Devotion, which the cities' followers and the Spartan's deeds give you (V shows how much).",
-				"Offer a deal to tempt a player into a vow: you gain if they keep it, and they suffer if they do not.",
+				"Offer a player a pact: a task for a lasting boon. You gain when they take it and do it, and they suffer if they fail.",
 				"Your powers strike everyone except those you set to friend (`).",
 			])
 		elif seat_faction == Net.FACTION_MERCHANTS:
@@ -821,7 +821,7 @@ func _update_trade_marks(w: Dictionary) -> void:
 			10:  # the Gods' Giant: a tall red pillar (no hero or unit can hurt it)
 				_trade_mark(key, Color(1.0, 0.35, 0.2), 3.0, 12.0, at, "gods_giant")
 			12:  # a world event with a place (kind in o[5]; the banner and tips are in WorldEventsHud)
-				if int(o[5]) == 1 or int(o[5]) == 2 or int(o[5]) == 5:
+				if [1, 2, 5, 8].has(int(o[5])):  # (a place to hold marks itself: god_fx.gd, site_props.gd)
 					var ec: Color = WorldEventsHud.COLORS.get(int(o[5]), Color.WHITE)
 					_trade_mark(key, ec, 2.5, 22.0, at)
 			6:  # a Theban beacon: lit by four fighters standing at it, put out by a lone hero

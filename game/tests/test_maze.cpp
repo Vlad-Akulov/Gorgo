@@ -537,6 +537,38 @@ TEST(maze_trap_spikes_strike_the_middle_on_the_beat_and_never_the_rim) {
     CHECK(rim_struck == 0);
 }
 
+TEST(maze_fire_traps_burn_one_half_and_then_the_other) {
+    MazeHost host(3, 0);
+    const Vec2 pit = host.traps()[MazeHost::kFireFrom];
+    const Vec2 west = pit + Vec2{-1.5f, 0}, east = pit + Vec2{1.5f, 0};
+    int w = 0, e = 0, together = 0;
+    for (int t = 0; t < 3 * MazeHost::kTrapBeat; ++t) {
+        const auto out = host.step({{1, west, false}, {2, east, false}});
+        together += out.spiked.size() == 2;
+        for (uint32_t id : out.spiked) (id == 1 ? w : e) += 1;
+    }
+    CHECK_EQ(w, 3);
+    CHECK_EQ(e, 3);
+    CHECK_EQ(together, 0);  // there is always a half to stand on
+}
+
+TEST(maze_a_unit_cast_below_finds_treasure_and_mending_for_its_city) {
+    MazeRig r;
+    Sim& sim = r.sim();
+    uint8_t th = 255;
+    for (uint8_t i = 0; i < 8 && sim.player(i); ++i)
+        if (sim.player(i)->faction == Faction::Thebes) th = i;
+    CHECK(th != 255);
+    r.run(3);
+    const Vec2 gold = r.server->maze_for_tests()->hoards()[0].pos;
+    const uint32_t id = sim.spawn_unit(th, UnitKind::Brute, {10, 10});
+    sim.place_unit_for_tests(id, gold);
+    const double before = sim.player(th)->bronze;
+    r.run(6);
+    CHECK(sim.player(th)->bronze >= before + 8);
+    CHECK(r.server->maze_for_tests()->hoards()[0].taken);
+}
+
 TEST(maze_each_visit_draws_its_prize_and_fills_the_hoards_again) {
     MazeHost host(3, 0);
     const Vec2 gold = host.hoards()[0].pos;

@@ -103,13 +103,13 @@ uint32_t Sim::other_end(uint8_t player, uint32_t place) const {
 
 // The order itself. `second` (Shift) keeps the first end and sets the other.
 void Sim::set_route(Unit& u, uint32_t place, bool second) {
-    if (second && u.route[0] && u.route[0] != place) {
+    if (second && place && u.route[0] && u.route[0] != place) {
         u.route[1] = place;
     } else {
         u.route[0] = place;
         u.route[1] = place ? other_end(u.owner, place) : 0;
     }
-    u.leg = second && u.route[1] == place ? 1 : 0;
+    u.leg = second && place && u.route[1] == place ? 1 : 0;
     for (int i = 0; i < 2; ++i) u.kinds[i] = uint8_t(place_kind(u.owner, u.route[i]));
     u.blocked = 0, u.tried = 0;
 }
@@ -155,6 +155,7 @@ bool Sim::trade_at(Unit& u, uint32_t id) {
             if (u.grain) festival_sale(owner, u.cargo);
             port_.sold += u.cargo;
             if (athenian_grain) athens_sale(u.cargo, 0);
+            pact_progress(u.owner, PactTask::Cargo, float(u.cargo));
             u.cargo = 0, u.grain = false, u.from = 0;
             emit({Event::Type::PortSale, u.id, u.owner, port_.pos, {}, got});
             return true;
@@ -167,6 +168,7 @@ bool Sim::trade_at(Unit& u, uint32_t id) {
             if (u.cargo > 0 && u.from != id) {
                 const int got = harbour_fee(u.cargo * post_price(u.from, post->pos) * event_pct(WorldEventKind::MarketDay) / 100, owner.faction);
                 owner.bronze += double(got);
+                pact_progress(u.owner, PactTask::Cargo, float(u.cargo));
                 u.cargo = 0, u.grain = false, u.from = 0;
                 sold = true;
                 emit({Event::Type::PortSale, u.id, u.owner, post->pos, {}, got});
@@ -208,12 +210,13 @@ bool Sim::trade_at(Unit& u, uint32_t id) {
         }
         case PlaceKind::Workshop: {
             Building& wk = buildings_.at(id);
-            if (const int n = std::min(u.timber, tuning::kTimberStack - wk.timber); n > 0) wk.timber += n, u.timber -= n;
+            if (const int n = std::min(u.timber, tuning::kTimberStack - wk.timber); n > 0) wk.timber += n, u.timber -= n, pact_progress(u.owner, PactTask::Cargo, float(n));
             if (u.cargo <= 0 || !u.grain) return true;
             const int n = std::min(u.cargo, a.workshop_grain_cap - wk.input);
             if (n <= 0 || wk.stock >= a.arms_cap) return false;
             wk.input += n;
             u.cargo -= n;
+            pact_progress(u.owner, PactTask::Cargo, float(n));
             emit({Event::Type::GrainDelivered, u.id, u.owner, wk.pos, {}, n});
             return u.cargo <= 0;
         }
@@ -234,6 +237,7 @@ bool Sim::trade_at(Unit& u, uint32_t id) {
         case PlaceKind::Home: {
             if (u.cargo <= 0 || !u.grain) return true;
             if (owner.fed_left > a.ration_cap_s - a.ration_s_per_grain) return false;  // the city is still full
+            pact_progress(u.owner, PactTask::Cargo, float(u.cargo));
             owner.fed_left = std::min(a.ration_cap_s, owner.fed_left + float(u.cargo) * a.ration_s_per_grain);
             u.cargo = 0, u.grain = false, u.from = 0;
             emit({Event::Type::RationsIn, id, u.owner, place_pos(id), {}, int(owner.fed_left)});

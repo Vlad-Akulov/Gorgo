@@ -372,6 +372,7 @@ struct Hero {
     bool alive = true;
     int speed_pct = 100;  // movement axes are scaled by this (the Argo pocket's turn slows heroes inside it)
     float respawn_in = 0;
+    uint8_t spawn_choice = 0;  // while fallen: the SpawnPlace picked, 0 = none
     float shield = 0;  // seconds of respawn protection left: cannot be hurt, units ignore the hero
     float guard_for = 0;  // seconds since the bash button went down, while it stays down
     int deaths = 0;    // this match, for the diminishing reward
@@ -457,7 +458,6 @@ struct Player {
     uint32_t entity = 0;  // id of the player's private state entity
     int standards = 0;
     bool maze_map = false;   // holds Ariadne's map of the Labyrinth: the first beast slain (a Spartan) or the till robbed
-    bool descended = false;  // took a Descent deal: more health for good, 
 };
 
 
@@ -498,6 +498,10 @@ public:
     // A beast that lives in a Labyrinth room (`at` in the shifted frame). Javelins, pay and respawn are as outside.
     uint32_t add_maze_beast(Vec2 at, uint8_t kind);
     void heal_hero(uint32_t hero_id);  // back to full health
+    bool heal_unit(uint32_t unit_id);  // back to full health; false if it had no wound
+    // A unit below came on a treasure room: its owner is paid in silver.
+    void unit_finds(uint32_t unit_id, int silver);
+    uint32_t casts() const { return casts_; }  // how many groups the Gods have dropped below
     void mend_hero(uint32_t hero_id, int hp);  // a little back, up to full
     void chart_labyrinth(uint32_t hero_id);    // its player now holds Ariadne's map
     void set_maze(std::shared_ptr<const GameMap> maze, std::vector<MazePortal> portals);
@@ -579,7 +583,9 @@ public:
     void damage_hero_for_tests(uint32_t hero_id, int amount);
     // Puts a unit on the map without going through a tooth field (tests only).
     void give_goods_for_tests(uint8_t player, int n) { if (player < players_.size()) players_[player].goods = n; }
+    void place_unit_for_tests(uint32_t id, Vec2 at) { units_.at(id).pos = units_.at(id).seen = at; }
     void summon_beast_for_tests(Vec2 at) { summon_beast(at); }
+    uint32_t spawn_unit_for_tests(uint8_t owner, UnitKind kind, Vec2 at) { return spawn_unit(owner, kind, at); }
     bool hit_beast_for_tests(uint32_t id, int damage, uint8_t attacker) { return hit_beast(id, damage, attacker); }
     void set_cargo_for_tests(uint32_t unit_id, int cargo) { if (auto it = units_.find(unit_id); it != units_.end()) it->second.cargo = cargo; }
     void set_grain_for_tests(uint32_t id, int n) { units_.at(id).cargo = n, units_.at(id).grain = true; }
@@ -598,6 +604,7 @@ public:
     // Live plus queued units of a Theban player, and the cap Sow enforces.
     size_t population(uint8_t player) const;
     size_t population_cap() const;
+    size_t population_cap(uint8_t player) const;  // with any pact's extra room
     double dt() const { return 1.0 / config_.tick_hz; }
 
     // ---- seasons, shrines and the shop (trade.h, game/src/trade.cpp) ----------------
@@ -613,6 +620,7 @@ public:
     float regen_per_s(uint8_t player) const;
     int bash_damage(uint8_t player) const;
     float respawn_mult(uint8_t player) const;
+    uint8_t spawn_danger(uint8_t owner) const;  // bit n-1: enemies are close to SpawnPlace n
     double spartan_income(uint8_t player, int base) const;  // Drachma a Spartan earns from `base`, Merchant's eye applied
     int standing_pct(uint8_t player) const;                 // discount at the merchants for what the player has spent
     int item_price(uint8_t player, const ItemInfo& item, int level) const;
@@ -729,14 +737,24 @@ public:
     void set_maze_exit(Vec2 at, bool open) { maze_exit_ = at, maze_exit_open_ = open; }
     struct Deal {
         uint32_t row = 0;       // replication id
-        DealId id = DealId::AthenasAegis;
+        DealId id = DealId::ArtemisHunt;
         uint8_t target = 0;     // player index
-        bool active = false;    // accepted: the vow is running
-        float left = 0;         // offer or vow time left
-        int kleos_at = 0;       // the seat's Kleos when it accepted
+        bool active = false;    // accepted: the task is under way
+        bool from_gods = false; // the Gods offered it (else the oracle): missing it brings a curse
+        float left = 0;         // offer or task time left
+        float done = 0;         // of the task's goal
+    };
+    struct Blessing {           // a completed pact: its boon lasts the match
+        uint32_t row = 0;
+        DealId id = DealId::ArtemisHunt;
+        uint8_t target = 0;
     };
     const std::vector<Deal>& deals() const { return deals_; }
-    int deal_progress(const Deal& d) const;  // Kleos earned toward the vow
+    const std::vector<Blessing>& blessings() const { return blessings_; }
+    int deal_progress(const Deal& d) const;
+    bool blessed(uint8_t player, PactBoon boon) const;
+    // Something a pact may be counting was done by `player`.
+    void pact_progress(uint8_t player, PactTask task, float n = 1);
     float lame_left() const { return lame_left_; }
     float harvest_left() const { return harvest_left_; }
     void add_devotion_for_tests(double amount) { add_devotion(amount); }
@@ -764,18 +782,27 @@ private:
     uint32_t match_entity_ = 0;
     Hero* hero_of(uint8_t player);
     void spawn_hero(Player& p);
-    Vec2 spartan_spawn(uint8_t owner) const;
+    // Where a fallen Spartan stands up (docs/features/respawn.md): `place` is a SpawnPlace he chose, or 0 for the safest.
+    Vec2 spartan_spawn(uint8_t owner, int place) const;
+    Vec2 spawn_anchor(uint8_t owner, int place) const;
+    Vec2 spawn_near(Vec2 anchor, Vec2 home, float& room) const;  // clear ground by `anchor`; room = metres to a foe
+    float foe_distance(Vec2 p) const;
     void tick_hero(Hero& h, float dt);
     CommandResult deal_offer(Player& gods, uint32_t id);
     CommandResult deal_reply(uint8_t player, bool accept);
     void tick_deals(float dt);
     void tick_giants(float dt);
     CommandResult cast_whisper(bool guide);
-    void apply_deal_boon(const Deal& d);
+    void complete_deal(size_t index);
+    void tick_oracle(float dt);
+    bool can_offer(uint8_t player, const DealInfo& info) const;
+    void push_offer(uint8_t player, DealId id, bool from_gods);
+    void sale_to(Player& buyer, double paid);
     void apply_deal_wrath(const Deal& d);
     void end_deal(size_t index);
     void fire_javelin(Hero& h);
     // combat.cpp: projectiles, melee weapons and their effects
+    std::vector<float> shot_fan(uint8_t player) const;
     void use_weapon(Hero& h);
     bool tick_bow(Hero& h, bool held, float dt);  // true when the weapon in hand is a bow (which it then handles)
     void launch_projectile(Hero& h, const WeaponDef& w, float yaw, int damage_pct, float speed_scale = 1.0f);
@@ -872,6 +899,9 @@ private:
     std::vector<Whisper> whispers_;
     std::vector<Vec2> maze_goals_;
     std::vector<Deal> deals_;
+    std::vector<Blessing> blessings_;
+    float oracle_wait_[8] = {};
+    uint8_t oracle_next_[8] = {};
     float deal_cd_ = 0;
     float lame_left_ = 0, harvest_left_ = 0, market_left_ = 0, stillness_left_ = 0, rouse_left_ = 0;
     std::vector<Omen> omens_;
@@ -994,11 +1024,14 @@ private:
     float world_clock_ = 0;
     int event_pct(WorldEventKind k) const;
     float world_event_length(WorldEventKind k) const;
+    int world_event_count() const;
     float world_event_slot() const;
+    Vec2 fair_spot();
+    void tick_site(WorldEvent& e, float dt);
     void draw_world_events();
     void schedule_world_event();
     void mark_tremor();
-    void mend_all(int hp);
+    void mend_side(Faction side, Vec2 at, int hp);
     float world_rand();
     void tick_world_events(float dt);
     Boss boss_;

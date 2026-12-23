@@ -1,12 +1,12 @@
 extends CanvasLayer
 ## Shows the world events (server: world_events.h) to every seat: a banner under the top bar with the event, a
-## tip for what *your* seat can do about it, and the time left; a big announcement when one begins and a short one
-## when it is claimed or ends. The same text for every view, so it is an autoload.
+## line that says what happened and then what *your* seat can do about it, and the time left. Nothing floats over the
+## middle of the view. The same text for every view, so it is an autoload.
 
 const NAMES := {
-	1: "WOLF PACK", 2: "FALLEN STAR", 3: "FESTIVAL OF THE GODS", 4: "RICH VEIN", 5: "SEA STORM",
-	6: "DOWNPOUR", 7: "HEALING SPRINGS", 8: "MARKET DAY", 9: "BUMPER HARVEST", 10: "BLOOD MOON",
-	11: "GAMES OF ARES", 12: "FAVOR OF OLYMPUS", 13: "TREMORS",
+	1: "WOLF PACK", 2: "FALLEN STAR", 3: "FESTIVAL OF THE GODS", 4: "ADAMANT VEIN", 5: "SEA STORM",
+	6: "DOWNPOUR", 7: "HEALING SPRING", 8: "FAIR AT THE PORT", 9: "GOLDEN FIELD", 10: "BLOOD MOON",
+	11: "ARENA OF ARES", 12: "FAVOR OF OLYMPUS", 13: "TREMORS",
 }
 const COLORS := {
 	1: Color(1.0, 0.45, 0.35), 2: Color(0.55, 0.9, 1.0), 3: Color(1.0, 0.85, 0.4), 4: Color(1.0, 0.7, 0.3), 5: Color(0.6, 0.7, 1.0),
@@ -17,14 +17,14 @@ const WHAT := {
 	1: "Wolves have come down on the open country.",
 	2: "A star has fallen; the crater holds a prize.",
 	3: "The shrines are blessed: they pay double.",
-	4: "A rich vein: Theban silver income doubles.",
+	4: "An adamant vein has broken open: hold it alone to dig out bars.",
 	5: "A storm has shut the port: nothing sells there.",
-	6: "Heavy rain: everyone walks slower.",
-	7: "The springs run sweet: heroes and troops mend.",
-	8: "Market day: goods sell for half again.",
-	9: "A bumper harvest: the cities' wood, Grain and Athenian silver come twice as fast.",
+	6: "Heavy rain: troops and beasts wade, but not the Spartan.",
+	7: "A healing spring: hold it alone and you mend fast.",
+	8: "A fair at the port: every sale there pays double.",
+	9: "A golden field: hold it alone and reap it.",
 	10: "A blood moon: beasts bite harder and pay a double bounty.",
-	11: "The Games of Ares: every kill scores double Kleos.",
+	11: "Ares opens an arena: hold it alone to win Kleos.",
 	12: "Olympus is generous: god powers cost half.",
 	13: "The earth shakes: watch for the marked ground and get out of it.",
 }
@@ -33,28 +33,34 @@ const TIPS := {
 	1: ["Hunt them for the bounty before they reach the roads.", "Keep Traders and workers away from the pack.", "Wolves threaten caravans and Traders; the Gods can rouse them further.", "Hold your Traders close; Hoplites can guard the road."],
 	2: ["Be first to the crater alone: Drachma and Kleos.", "Hold the crater with three units and no hero: silver.", "Smite whoever reaches it, or sell to the winner.", "Three Hoplites with no hero nearby can hold the crater: silver."],
 	3: ["Take shrines now: double Drachma and Kleos.", "The Spartan will race the shrines: set a trap.", "Every shrine paid pays the Gods a share too.", "The hero will be busy at the shrines: a safe time to move Grain."],
-	4: ["Thebes is booming: strike its mines or its army now.", "Spend the extra silver: sow units while it lasts.", "Thebes pays more for goods while it lasts.", "Thebes is rich: they can afford your Arms. Keep the Workshop stocked."],
+	4: ["Hold it alone for adamantium to sell.", "Hold it with troops: adamantium raises your best soldiers.", "A fight in the ring feeds you Devotion.", "Send Hoplites: the adamantium is yours if you hold it."],
 	5: ["Keep your goods; the dock is shut until it passes.", "Traders wait at the port; hold them back or guard them.", "Ships and caravans cannot sell at the port.", "Feed the Workshop instead: Arms still sell to Thebes."],
-	6: ["You are slower too: pick your fights before you close in.", "Your troops march slowly: stay near home.", "Everyone is slow: easy marks for your powers.", "Your Traders crawl: guard the road."],
-	7: ["Press the fight: you mend as you go.", "Your army mends: a good time to push.", "Wounds close by themselves: strike all at once or wait.", "Your people mend: a good time to push."],
-	8: ["Sell your goods now.", "Send your Traders to the port now.", "Every sale pays more: watch the port.", "Send your Traders to the port now."],
-	9: ["The cities are booming: raid them.", "Keep your Sawmills manned.", "Both cities grow rich: curse their harvest or deal with them.", "Keep your Farms tended."],
+	6: ["They are slow and you are not: raid now.", "Your troops wade: pull back or bunch up.", "The mortals wade: easy marks for your powers.", "Your Traders wade: guard them from the Spartan."],
+	7: ["Hold it alone and mend, or cut down whoever drinks there.", "Fight from the spring: hold it alone and your troops mend.", "A fight at the spring feeds you Devotion.", "Hold it with Hoplites and they mend."],
+	8: ["Sell at the port, or ambush the road to it.", "Run your Traders to the port, under guard.", "The port road is crowded: a fine place to strike.", "Run your Traders to the port, under guard."],
+	9: ["Drive them off and reap the Drachma.", "Stand units in it for silver and wood.", "A fight in the field feeds you Devotion.", "Stand units in it for silver."],
 	10: ["Hunt beasts for double bounty, and watch your health.", "Keep workers and Traders away from beasts.", "The beasts are fierce: rouse or summon them.", "Keep your Traders away from beasts."],
-	11: ["Every unit and Standard you fell scores double.", "Bringing down the hero scores double.", "Kleos flows fast: a smite may change who leads.", "Keep your people out of harm's way."],
+	11: ["Hold it alone for Kleos.", "Hold it with troops for Kleos, and keep him out.", "A fight in the arena feeds you Devotion.", "Hold it with Hoplites for Kleos."],
 	12: ["The Gods can do twice as much: keep moving.", "Spread your units: powers come cheap.", "Spend your Devotion now.", "Spread your people: powers come cheap."],
 	13: ["Get out of any marked circle.", "Move workers and troops out of marked ground.", "The earth does your work: herd them into it.", "Move workers and Traders out of marked ground."],
 }
 
 var active := 0  # the kind of the event now running, 0 = none
+var holder := 0  # a place to hold: the faction that has it alone, 0 = nobody
+const SIDES := {1: "Sparta", 2: "Thebes", 5: "the Merchants", 8: "Athens"}
+var _ambience: CanvasLayer  # its weather and light (event_ambience.gd)
 var _banner: PanelContainer
 var _title: Label
 var _tip: Label
-var _big: Label
-var _big_t := 0.0
+var _intro_t := 0.0    # while above 0, the event's panel says what has happened; after, what to do about it
+var warning_up := false  # a god power's warning is on screen (god_fx.gd): only urgent news shows beside it
 var _cue: Label        # news: what another seat just did to you. Never more than one line; the next ones wait their turn
 var _cue_t := 0.0
 var _cue_rank := 0      # URGENT news is shown at once and nothing talks over it
 var _cue_queue: Array = []  # [text, colour, rank]
+var _said := {}         # text -> msec it was last taken up
+var _sale_told := {}    # sale key -> msec its line was last started
+var _sale_held := {}    # sale key -> what came in while it kept quiet
 var _trade: Label       # one line under it for your own sales and purchases, which add up instead of piling up
 var _trade_t := 0.0
 var _trade_key := ""
@@ -65,6 +71,9 @@ var _took_ms := -100000  # when "you took goods" was last said
 
 const CUE_SECS := 3.5
 const CUE_MIN_SECS := 1.5  # news is read for at least this long before the next replaces it
+const INTRO_SECS := 7.0
+const REPEAT_SECS := 30.0   # the same news is not told twice in this long (urgent news is)
+const SALE_EVERY_SECS := 25.0
 const URGENT := 2
 const DOCTRINE_NAMES := ["", "Phalanx", "Sappers", "Hounds", "Hecatomb", "Smugglers"]
 
@@ -72,6 +81,8 @@ const DOCTRINE_NAMES := ["", "Phalanx", "Sappers", "Hounds", "Hecatomb", "Smuggl
 func _ready() -> void:
 	layer = 18
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_ambience = preload("res://scripts/event_ambience.gd").new()
+	add_child(_ambience)
 	_banner = PanelContainer.new()
 	_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -87,14 +98,6 @@ func _ready() -> void:
 	_tip = UiKit.label("", UiKit.FONT_SMALL, UiKit.MUTED)
 	_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(_tip)
-	_big = UiKit.label("", 26, Color.WHITE)
-	UiKit.outlined(_big, 10)
-	_big.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_big.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_big.offset_top = 196  # under the event box and the two cue lines
-	_big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_big.visible = false
-	add_child(_big)
 	_cue = _line(20, 136)
 	_trade = _line(18, 166)
 	Net.event_received.connect(_on_event)
@@ -129,7 +132,7 @@ func _on_event(ev: Variant) -> void:
 		return
 	# The Gods' panel reaches nearly to the top of the screen: their lines sit left of it.
 	var shift := -270.0 if int(Net.me_faction) == Net.FACTION_GODS else 0.0
-	for l: Label in [_cue, _trade, _big]:
+	for l: Label in [_cue, _trade]:
 		l.offset_left = shift
 		l.offset_right = shift
 	_on_cue(ev)
@@ -139,12 +142,18 @@ func _on_event(ev: Variant) -> void:
 	var value := int(ev.get("value", 0))
 	if not NAMES.has(kind):
 		return
-	match value:
-		1: _announce(WHAT[kind], COLORS[kind], 4.5)  # (the panel above already names it)
-		2: _announce("%s is over" % str(NAMES[kind]).capitalize(), UiKit.MUTED, 2.0)
+	match value:  # (its end needs no words: the panel goes)
+		1:
+			holder = 0
+			_intro_t = INTRO_SECS
+			_ambience.opening(kind)
 		3:
-			var who := "Sparta" if int(ev.get("b", 0)) == 1 else "Thebes"
-			_announce("The fallen star is taken by %s" % who, COLORS[kind], 3.0)
+			var side := int(ev.get("b", 0))
+			var who := str(SIDES.get(side, ""))
+			var mine := side == int(Net.me_faction)
+			_say(("Adamantium from the vein: %s" if kind == 4 else "The fallen star is taken by %s") % who, COLORS[kind], 1 if mine else 0)
+		4:
+			holder = int(ev.get("b", 0))
 
 
 func _on_cue(ev: Dictionary) -> void:
@@ -311,9 +320,20 @@ func _on_cue(ev: Dictionary) -> void:
 				_say("Your Trader was raided!" + ("  %d cargo lost" % value if value > 0 else ""), red, URGENT)
 
 
+## One line of news at a time. Urgent news shows at once. Ordinary news waits its turn (the latest two). News about
+## other people (rank 0) shows only if the line is free, and is otherwise dropped.
 func _say(text: String, col: Color, rank := 1) -> void:
+	if col == UiKit.MUTED and rank < URGENT:
+		rank = 0
+	var now := Time.get_ticks_msec()
+	if rank < URGENT and now - int(_said.get(text, -1000000)) < int(REPEAT_SECS * 1000.0):
+		return
 	var age := CUE_SECS - _cue_t
-	if _cue_t > 0.0 and rank < URGENT and (_cue_rank == URGENT or age < CUE_MIN_SECS):
+	var busy := warning_up or (_cue_t > 0.0 and (_cue_rank == URGENT or age < CUE_MIN_SECS))
+	if rank == 0 and (warning_up or _cue_t > 0.0):
+		return
+	_said[text] = now
+	if rank < URGENT and busy:
 		if _cue_queue.size() >= 2:
 			_cue_queue.pop_front()  # old news: the latest two are worth waiting for
 		_cue_queue.append([text, col, rank])
@@ -328,6 +348,14 @@ func _say(text: String, col: Color, rank := 1) -> void:
 
 ## A sale or purchase line. A second one of the same kind while the first shows adds to its number.
 func _sale(key: String, fmt: String, amount: int) -> void:
+	var now := Time.get_ticks_msec()
+	if not (_trade_t > 0.0 and key == _trade_key):  # routine: each kind is told at most now and then, with the total
+		if now - int(_sale_told.get(key, -1000000)) < int(SALE_EVERY_SECS * 1000.0):
+			_sale_held[key] = int(_sale_held.get(key, 0)) + amount
+			return
+		amount += int(_sale_held.get(key, 0))
+		_sale_held.erase(key)
+		_sale_told[key] = now
 	_trade_sum = amount + (_trade_sum if _trade_t > 0.0 and key == _trade_key else 0)
 	_trade_key = key
 	_trade.text = fmt % _trade_sum if fmt.contains("%d") else fmt
@@ -345,15 +373,11 @@ func clear_cues() -> void:
 	_cue_t = 0.0
 	_trade_t = 0.0
 	_cue_queue.clear()
+	_said.clear()
+	_sale_told.clear()
+	_sale_held.clear()
 	_cue.visible = false
 	_trade.visible = false
-
-
-func _announce(text: String, col: Color, secs: float) -> void:
-	_big.text = text
-	_big.add_theme_color_override("font_color", col)
-	_big.visible = true
-	_big_t = secs
 
 
 func _process(dt: float) -> void:
@@ -362,20 +386,22 @@ func _process(dt: float) -> void:
 		_cue.modulate.a = clampf(_cue_t / 0.6, 0.0, 1.0)
 		if _cue_t <= 0.0:
 			_cue.visible = false
-			if not _cue_queue.is_empty():
-				var next: Array = _cue_queue.pop_front()
-				_say(next[0], next[1], next[2])
+	if _cue_t <= 0.0 and not warning_up and not _cue_queue.is_empty():
+		var next: Array = _cue_queue.pop_front()
+		_said.erase(next[0])
+		_say(next[0], next[1], next[2])
+	_intro_t = maxf(0.0, _intro_t - dt)
 	if _trade_t > 0.0:
 		_trade_t -= dt
 		_trade.modulate.a = clampf(_trade_t / 0.6, 0.0, 1.0)
 		if _trade_t <= 0.0:
 			_trade.visible = false
-	if _big_t > 0.0:
-		_big_t -= dt
-		_big.modulate.a = clampf(_big_t / 0.6, 0.0, 1.0)
-		if _big_t <= 0.0:
-			_big.visible = false
-			_big.modulate.a = 1.0
+	# A god's warning has the top of the view: ordinary news steps out of its way, urgent news moves under it.
+	_cue.offset_top = 166.0 if warning_up else 136.0
+	if warning_up:
+		_trade.modulate.a = 0.0
+		if _cue_rank < URGENT:
+			_cue.modulate.a = 0.0
 
 
 ## The Hydra's waking is news to every seat: a roar, and one line saying which way it lies.
@@ -428,6 +454,10 @@ func _map_middle() -> Vector2:
 	return Vector2(float(data.get("width", 64)), float(data.get("height", 64))) * float(data.get("tile_size_m", 8.0)) / 2.0
 
 
+## A ring's advice for the Merchants, whose caravans can hold one too.
+const MERCHANT_RING_TIP := "Walk a caravan in: alone in the ring, it is paid like anyone."
+
+
 func _refresh() -> void:
 	var w: Dictionary = Net.render_world
 	_watch_hydra(w)
@@ -443,8 +473,12 @@ func _refresh() -> void:
 		active = kind
 		var col: Color = COLORS[kind]
 		_title.text = "%s   %d s" % [NAMES[kind], int(o[6])]
+		if [4, 7, 9, 11].has(kind):
+			_title.text += "   %s" % ("held by %s" % SIDES[holder] if SIDES.has(holder) else "nobody holds it")
 		_title.add_theme_color_override("font_color", col)
-		_tip.text = str((TIPS[kind] as Array)[_seat_group()])
+		_tip.text = WHAT[kind] if _intro_t > 0.0 else str((TIPS[kind] as Array)[_seat_group()])
+		if int(Net.me_faction) == Net.FACTION_MERCHANTS and [4, 7, 9, 11].has(kind) and _intro_t <= 0.0:
+			_tip.text = MERCHANT_RING_TIP
 		_tip.visible = not Net.get_meta("argo", false)  # the advice is for seats out in the world
 		var sb := UiKit.panel_style()
 		sb.border_color = col

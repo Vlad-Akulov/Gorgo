@@ -1,5 +1,11 @@
 # Where a fallen Spartan stands up
 
-At home, unless a unit is within 35 m of the spot. Then he stands up on the nearest clear ground around home (rings
-of 50, 90 and 130 m) that he can walk home from. In bot matches an army parked on his start killed him every 20
-seconds from about minute 8, and the pelt trade stopped with him. `Sim::spartan_spawn` in `game/src/sim.cpp`.
+While he is down the Spartan picks a place with the number keys: **1** home, **2** the port, **3** the Exchange,
+**4** the edge of the map (its quietest stretch). A place with enemies, beasts or a Theban tower within 35 m is marked.
+If he picks nothing he stands up at home when it is clear, else at the quietest of the four.
+
+Wherever it is, he lands on clear ground near the place (never in rock, water or a building, always with a way home),
+as far from foes as the nearest ring of ground allows, and cannot be hurt for 3 s. `Sim::spartan_spawn` in
+`game/src/sim.cpp`.
+
+Theban bots no longer march on his start when he has no Standards: they go for the nearest mine Thebes does not hold.

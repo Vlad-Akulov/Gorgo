@@ -195,7 +195,7 @@ CommandResult Sim::arms_policy_command(uint8_t player_index, const Command& c) {
 void Sim::tick_athens(float dt) {
     if (!athens_present()) return;
     const AthensConfig& a = config_.athens;
-    const float harvest = athens_mult() * float(event_pct(WorldEventKind::Harvest)) / 100.0f;  // a bad or a bumper harvest moves the Farms too
+    const float harvest = athens_mult();  // a bad harvest stunts the Farms too
     for (auto& [id, b] : buildings_) {
         if (b.hp <= 0 || b.build_left > 0 || b.owner >= players_.size() || players_[b.owner].faction != Faction::Athens) continue;
         if (stillness_left_ > 0) continue;  // the Gods hold the Farms and forges still
@@ -206,11 +206,12 @@ void Sim::tick_athens(float dt) {
             if (b.prod >= a.grain_s) b.prod = 0, ++b.stock;
         } else if (b.kind == BuildingKind::Workshop) {
             if (b.input < a.grain_per_arm || b.stock >= a.arms_cap) continue;
-            b.prod += dt;
+            b.prod += dt * (blessed(b.owner, PactBoon::ForgeSpeed) ? float(config_.gods.pact_forge_pct) / 100.0f : 1.0f);
             if (b.prod < a.arm_s) continue;
             b.prod = 0, b.input -= a.grain_per_arm;
             const int made = b.timber > 0 ? 2 : 1;  // Theban timber keeps the forge hot: twice the Arms from the same Grain
             if (b.timber > 0) --b.timber;
+            pact_progress(b.owner, PactTask::ArmsForged, float(std::min(a.arms_cap - b.stock, made)));
             b.stock = std::min(a.arms_cap, b.stock + made);
         }
     }

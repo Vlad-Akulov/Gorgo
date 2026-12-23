@@ -34,6 +34,8 @@ const POWERS := {
 
 var _ground: Callable  # (x, y) -> terrain height
 var _first_person := false
+const SiteProps := preload("res://scripts/site_props.gd")
+var _sites := {}       # row id -> what marks a world event's place to hold
 var _omens := {}       # row id -> {root, edge, fill, cloud, light, power, radius, pos, left}
 var _marks := {}       # lingering curses: key -> mesh instance
 var _giants := {}      # row id -> [where it last trod, seconds till it may again]
@@ -179,8 +181,27 @@ func _viewer() -> Vector3:
 	return cam.global_position if cam != null else Vector3.ZERO
 
 
+## The places to hold of a running world event (site_props.gd).
+func _draw_sites(w: Dictionary) -> void:
+	var live := {}
+	for row in w.get("objectives", []):
+		if int(row[1]) != 12 or not [4, 7, 9, 11].has(int(row[5])):
+			continue
+		var id := int(row[0])
+		live[id] = true
+		if not _sites.has(id):
+			var site := SiteProps.build(int(row[5]), Vector2(float(row[2]), float(row[3])), _y, WorldEventsHud.COLORS[int(row[5])])
+			add_child(site)
+			_sites[id] = site
+	for id in _sites.keys():
+		if not live.has(id):
+			(_sites[id] as Node).queue_free()
+			_sites.erase(id)
+
+
 func _process(dt: float) -> void:
 	var w: Dictionary = Net.world
+	_draw_sites(w)
 	var seen := {}
 	for row in w.get("objectives", []):
 		if int(row[1]) != OMEN_KIND:
@@ -238,6 +259,7 @@ func _process(dt: float) -> void:
 				warn = "%s..." % POWERS.get(int(o["power"]), ["THE GODS STIR"])[0]
 				warn_col = POWERS.get(int(o["power"]), ["", Color.WHITE])[1]
 	_warn.text = warn
+	WorldEventsHud.warning_up = warn != ""
 	_warn.add_theme_color_override("font_color", warn_col)
 	_flash_col.a = maxf(0.0, _flash_col.a - dt * 2.2)
 	_screen.color = _flash_col if _flash_col.a > dark else Color(0.02, 0.02, 0.07, dark)

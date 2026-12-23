@@ -17,8 +17,8 @@ Every side: the Spartan, Thebes, Athens (with its Traders), the Merchants' carav
 
 Merchant ships sail from the water nearest the port, out and back, so the Gods can see them and lead them with a bolt.
 
-**Deals** go to the Spartan, Thebes, Athens (Hephaestus' Forge: 30 silver and full Farms) and the Merchants. A broken vow falls on
-the side that broke it; the Merchants' punishment, dearer prices, is felt by whoever buys from them.
+**Pacts** (`god-pacts.md`) go to the Spartan, Thebes, Athens and the Merchants. A missed pact of the Gods' falls on that seat
+alone: a slowed hero, a halved income or dearer prices.
 
 ## Left limited on purpose or for now
 
