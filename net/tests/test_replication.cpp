@@ -287,6 +287,25 @@ TEST(a_late_ack_from_before_an_entity_left_does_not_become_its_base) {
     expect_in_sync(p.writer, p.readers[0], {e, other}, interest, 0);
 }
 
+// A long session: the 16-bit snapshot ids go round several times while an entity lives. Its acks must go on counting,
+// or its deltas end up cut against a state the client dropped long ago and every snapshot is thrown away.
+TEST(acks_still_count_after_the_snapshot_ids_wrap) {
+    const Schema schema = make_schema();
+    Pair p(schema);
+    Rng rng(7);
+    const std::vector<EntityId> ever{*p.writer.spawn(kSmall, random_bytes(16, rng)), *p.writer.spawn(kSmall, random_bytes(16, rng))};
+    std::vector<uint8_t> ack;
+    for (uint32_t tick = 1; tick <= 150000; ++tick) {
+        p.writer.state(ever[0])[0] = uint8_t(tick);
+        ack = p.round(0, tick);
+        CHECK(!ack.empty());
+        CHECK(p.writer.on_ack(0, ack));
+    }
+    expect_in_sync(p.writer, p.readers[0], ever, {}, 0);
+    const uint64_t full = p.writer.stats().full_updates;
+    CHECK(full < 10);  // small deltas throughout, not whole states
+}
+
 TEST(spawn_as_uses_the_callers_ids_and_never_reuses_one) {
     Schema schema = make_schema();
     ReplicationWriter w(schema);

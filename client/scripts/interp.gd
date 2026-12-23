@@ -11,6 +11,10 @@ const MIN_DELAY := 0.1   # never below two 20 Hz snapshot gaps, so we interpolat
 const MAX_DELAY := 0.25
 const MAX_EXTRAPOLATION := 0.1
 const TELEPORT_M := 10.0
+# A weapon or a bash throws a unit metres in one server tick. Drawn as it arrives, that is a teleport, so it is slid instead.
+const SHOVE_SPEED := 20.0   # m/s; nothing walks or charges this fast
+const SHOVE_MIN_M := 0.8
+const SHOVE_S := 0.18       # how long the slide takes
 
 # Entity sections of a world message: name -> {angle indices, extra scalar-lerp indices}.
 # Positions are always indices 1 and 2.
@@ -33,10 +37,12 @@ var delay := 0.1               # the delay currently used
 var offset := 0.0              # arrival time minus server time for the fastest recent snapshot
 var _have_offset := false
 var _last_arrival := -1.0
+var _shoves := {}            # unit id -> {t: server time it was thrown, from: where it stood}
 
 
 func clear() -> void:
 	snaps.clear()
+	_shoves.clear()
 	last_tick = -1
 	_have_offset = false
 	_last_arrival = -1.0
@@ -82,6 +88,8 @@ func push(world: Dictionary, arrival: float) -> void:
 		for e in world.get(s, []):
 			m[int(e[0])] = e
 		idx[s] = m
+	if not snaps.is_empty():
+		_note_shoves(snaps.back(), idx.units, t)
 	snaps.append({"t": t, "arrival": arrival, "w": world, "idx": idx})
 	while snaps.size() > 2 and t - float(snaps[0].t) > WINDOW:
 		snaps.pop_front()
@@ -95,11 +103,48 @@ func current_delay() -> float:
 	return fixed_delay if fixed_delay >= 0.0 else delay
 
 
+func _note_shoves(prev: Dictionary, units: Dictionary, t: float) -> void:
+	var was: Dictionary = prev.idx.units
+	var reach := maxf(SHOVE_MIN_M, SHOVE_SPEED * (t - float(prev.t)))
+	for id in units:
+		if was.has(id):
+			var from := Vector2(float(was[id][1]), float(was[id][2]))
+			var moved := from.distance_to(Vector2(float(units[id][1]), float(units[id][2])))
+			if moved > reach and moved <= TELEPORT_M:
+				_shoves[id] = {"t": float(prev.t), "from": from}
+
+
+## Holds a thrown unit back along the way it came, easing to where it is over SHOVE_S.
+func _slide_shoves(w: Dictionary, rt: float) -> Dictionary:
+	var units: Array = w.get("units", []).duplicate()
+	for i in units.size():
+		var id := int(units[i][0])
+		if not _shoves.has(id):
+			continue
+		var k := (rt - float(_shoves[id].t)) / SHOVE_S
+		if k >= 1.0:
+			_shoves.erase(id)
+		elif k >= 0.0:
+			var r: Array = units[i].duplicate()
+			var p: Vector2 = (_shoves[id].from as Vector2).lerp(Vector2(float(r[1]), float(r[2])), 1.0 - (1.0 - k) * (1.0 - k))
+			r[1] = p.x
+			r[2] = p.y
+			units[i] = r
+	var out := w.duplicate()
+	out["units"] = units
+	return out
+
+
 ## The world as it should be drawn at local time `now`.
 func compute(now: float) -> Dictionary:
 	if snaps.is_empty():
 		return {}
 	var rt := now - offset - current_delay()   # render time on the server's clock
+	var w := _at(rt)
+	return w if _shoves.is_empty() else _slide_shoves(w, rt)
+
+
+func _at(rt: float) -> Dictionary:
 	var n := snaps.size()
 	var last: Dictionary = snaps[n - 1]
 	if n == 1 or rt <= float(snaps[0].t):
