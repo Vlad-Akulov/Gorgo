@@ -1187,6 +1187,9 @@ func _enemy_launch(ev: Dictionary, code: int, d: Vector2, speed: float, pitch: f
 	var x := float(ev.get("x", 0))
 	var y := float(ev.get("y", 0))
 	n.position = Vector3(x, _gy(x, y) + (1.5 if code == STONE_CODE else 6.0), y)
+	var me: Array = Net.local_hero()
+	if me.size() > 3 and Vector2(float(me[1]), float(me[2])).distance_to(Vector2(x, y)) < 2.0:
+		n.position.y = float(me[3]) + 1.1  # sent back off our shield, not thrown down from a tower
 	f["grow"] = 0.0
 	f["proj"] = true
 	f["from"] = Vector2(x, y)
