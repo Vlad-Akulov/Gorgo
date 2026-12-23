@@ -10,6 +10,7 @@ extends Node3D
 
 const SiteProps := preload("res://scripts/site_props.gd")
 const HudScript := preload("res://scripts/rts/rts_hud.gd")
+const Construction := preload("res://scripts/construction.gd")
 const GodFx := preload("res://scripts/god_fx.gd")
 const OrderFlash := preload("res://scripts/rts/order_flash.gd")
 
@@ -606,6 +607,8 @@ func _on_world(w) -> void:
 		e["strike"] = (int(row[6]) & 0x08) != 0  # schema.h kFlagStrike
 		var order := int(row[7])  # 4: standing, but a Worker with a job or a Trader with a route
 		e["order"] = 0 if order == 4 else order
+		if kind == 4:
+			Construction.builder(e.node, order == 4 or order == 0)
 		e["idle"] = own and kind in [4, 7] and order == 0  # standing with nothing to do: it is waiting to be told
 		if kind == 7:
 			Models.set_load(e.node, Models.unit_entity(kind, owner), (int(row[6]) & Models.FLAG_LOADED) != 0)
@@ -644,7 +647,7 @@ func _on_world(w) -> void:
 			_burst(e.node.position, Color(1.0, 0.9, 0.5), 3.0)
 			Sfx.play("plant", Vector2(float(row[1]), float(row[2])))
 		e.building = raising
-		_ghost(e, raising)
+		Construction.update(e.model, int(e.progress), raising)
 		if raising:
 			var fill: MeshInstance3D = e.bar.get_meta("fill")
 			var f := clampf(e.progress / 100.0, 0.001, 1.0)
@@ -675,7 +678,8 @@ func _on_world(w) -> void:
 			_remove(id)
 	_work_sites.clear()
 	for site in ents.values():
-		if site.group == "node" or (int(site.kind) in [4, 7] and site.group == "sawmill" and not site.get("building", false)):
+		if site.group == "node" or (int(site.kind) in [4, 7] and site.group == "sawmill" and not site.get("building", false)) \
+				or (site.get("building", false) and site.model.has_node("Works") and site.model.get_node("Works").is_in_group(Construction.GROUP)):
 			_work_sites.append(site.node.position)
 	_update_fog()
 	if not _focused_once:
@@ -873,13 +877,6 @@ func _update_trade_marks(w: Dictionary) -> void:
 		_trade_mark(skey, Color(0.5, 1.0, 0.5) if int(r[4]) == 0 else Color(0.5, 0.5, 0.5), 0.9, 3.0, Vector2(float(r[1]), float(r[2])), "altar_shrine")
 		for mi in (_trade_marks[skey] as Node3D).find_children("*", "MeshInstance3D", true, false):  # a sealed shrine is dimmed
 			(mi as MeshInstance3D).transparency = 0.6 if int(r[4]) != 0 else 0.0
-
-func _ghost(e: Dictionary, on: bool) -> void:
-	if e.get("ghosted", false) == on:
-		return
-	e["ghosted"] = on
-	for mi in e.model.find_children("*", "MeshInstance3D", true, false):
-		(mi as MeshInstance3D).transparency = 0.55 if on else 0.0
 
 func _arc_mesh(radius: float, frac: float) -> ArrayMesh:
 	# a flat ring segment from 12 o'clock clockwise, `frac` of a full turn
