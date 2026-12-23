@@ -1032,9 +1032,10 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 		for mi in shrine.find_children("*", "MeshInstance3D", true, false):
 			(mi as MeshInstance3D).transparency = 0.6 if int(r[4]) != 0 else 0.0
 	var shop = w.get("shop", null)
-	if shop is Dictionary and _town == null:
-		_town = MerchantTown.new()
-		add_child(_town)
+	if shop is Dictionary:
+		if _town == null:
+			_town = MerchantTown.new()
+			add_child(_town)
 		_town.position = Vector3(float(shop.get("x", 0)), _gy(float(shop.get("x", 0)), float(shop.get("y", 0))), float(shop.get("y", 0)))
 	for o in w.get("objectives", []):
 		var id := int(o[0])
