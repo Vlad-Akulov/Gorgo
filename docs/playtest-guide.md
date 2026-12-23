@@ -107,8 +107,9 @@ Loaded carts, sacks on porters' backs, spears and logs at a Workshop: could you 
   [festival](features/festival.md) costs more each time. Does Silver still pile up, and did either city notice your fee?
   When Silver piles up, **Z** ships Arms to Thebes and **X** timber to Athens ([imports](features/imports.md)): 8 Kleos, no
   Silver back. Did you care which city you strengthened?
-- **Argo** (not on the menu): `tools/play.sh --argo`. Order your crew in turns and hold the star. It joins the same match as
-  everyone else; is it worth keeping as a seat?
+- **Argo** (not on the menu): `tools/play.sh --argo`, or `tools\\play.bat -Argo` on Windows. Order your crew in turns and
+  hold the star. You now sail from star to star for another seat ([voyages](features/argo-voyages.md)): **Q** picks whom
+  the next one is for. Were the guardians a fight or a chore? Did anyone come to stop you? Is it worth keeping as a seat?
 
 ## Also new since the first version
 

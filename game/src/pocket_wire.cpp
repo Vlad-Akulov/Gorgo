@@ -63,7 +63,7 @@ std::vector<uint8_t> encode(const PocketArenaMsg& m) {
     w.u64(m.opened_tick);
     w.u16(m.open_ticks); w.u16(m.argo_turn_ticks);
     for (uint8_t v : {m.ap_per_turn, m.attack_ap, m.overwatch_ap, m.range_cells, m.hit_pct, m.overwatch_hit_pct, m.cover_hit_penalty_pct,
-                      m.cover_damage_cut_pct, m.intruder_speed_pct, m.objective_x, m.objective_y, m.units})
+                      m.cover_damage_cut_pct, m.intruder_speed_pct, m.objective_x, m.objective_y, m.units, m.patron})
         w.u8(v);
     put_runs(w, m.blocked);
     put_runs(w, m.cover);
@@ -78,7 +78,7 @@ std::optional<PocketArenaMsg> decode_pocket_arena(std::span<const uint8_t> in) {
     m.opened_tick = r.u64();
     m.open_ticks = r.u16(); m.argo_turn_ticks = r.u16();
     uint8_t* f[] = {&m.ap_per_turn, &m.attack_ap, &m.overwatch_ap, &m.range_cells, &m.hit_pct, &m.overwatch_hit_pct,
-                    &m.cover_hit_penalty_pct, &m.cover_damage_cut_pct, &m.intruder_speed_pct, &m.objective_x, &m.objective_y, &m.units};
+                    &m.cover_hit_penalty_pct, &m.cover_damage_cut_pct, &m.intruder_speed_pct, &m.objective_x, &m.objective_y, &m.units, &m.patron};
     for (uint8_t* p : f) *p = r.u8();
     if (!r.ok() || !get_runs(r, m.blocked) || !get_runs(r, m.cover) || !r.ok()) return std::nullopt;
     if (m.radius_cm <= 0 || m.radius_cm > pocket::kGrid / 2 * pocket::kCellCm || m.open_ticks == 0 || m.argo_turn_ticks == 0 ||
@@ -172,7 +172,7 @@ std::optional<PocketOrdersMsg> decode_pocket_orders(std::span<const uint8_t> in)
     PocketOrdersMsg m;
     m.unit = r.u8();
     const size_t n = r.u8();
-    if (!r.ok() || m.unit >= pocket::kMaxUnits || n > pocket::kMaxOrders) return std::nullopt;
+    if (!r.ok() || m.unit > pocket::kMaxUnits || n > pocket::kMaxOrders) return std::nullopt;
     for (size_t i = 0; i < n; ++i) {
         pocket::Order o;
         const uint8_t kind = r.u8();

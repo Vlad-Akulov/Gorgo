@@ -25,21 +25,122 @@ constexpr int kJavelinDamageOnArgo = 20;  // below the javelin's 30 in sim.cpp: 
 constexpr float kUnitHitRadiusM = 1.0f;   // a javelin passing within this of a unit's cell centre hits it
 constexpr size_t kMaxPocketIntruders = 64;
 constexpr float kArgoUnitRadiusM = 0.7f;  // melee reach is measured to the edge of this
+// The guardians (guesses): three of the Argo's hits fell one, and four at once are a fight for the whole crew.
+constexpr uint16_t kGuardianId = 0xF000;  // and up: no sim unit or hero gets this far
+constexpr int kGuardianHp = 100;
+constexpr int kGuardianStrike = 40;
+constexpr float kGuardianSpeed = 2.5f;    // m/s
+constexpr float kGuardianReach = 2.9f;    // the next cell, the corners too
+constexpr float kGuardianWake = 26.0f;    // it stays by the star until the crew comes this near
+constexpr int kMaxGuardians = 6;
 }  // namespace
 
 void GameServer::pocket_reset() {
     pocket_.reset();
     pocket_ticks_ = 0;
     pocket_dirty_ = false;
+    pocket_melee_next_.clear();
+    guardians_.clear();
+    voyage_ = stars_won_ = 0;
+    next_star_tick_ = 0;
+    patron_ = next_patron_ = Faction::Athens;
     if (!config_.pocket_demo) return;
-    // A little off the centre so it is not on the chokepoint (guess).
-    const int32_t x = to_cm(map_->world_width() * 0.5f + 24.0f);
-    const int32_t y = to_cm(map_->world_height() * 0.5f);
-    pocket_ = PocketHost::create(0x9E3779B97F4A7C15ull * (matches_started_ + 1), x, y);
+    pocket_open();
+}
+
+// A new star. The first rises a little off the middle of the map (not on the chokepoint); later ones at one trade
+// post after another, out where the others have business (guesses).
+void GameServer::pocket_open() {
+    const uint64_t seed = 0x9E3779B97F4A7C15ull * (matches_started_ + 1) + 0xD1B54A32D192ED03ull * uint64_t(voyage_);
+    star_ = {map_->world_width() * 0.5f + 24.0f, map_->world_height() * 0.5f};
+    if (voyage_ > 0 && sim_ && !sim_->posts().empty())
+        star_ = sim_->posts()[(matches_started_ + uint32_t(voyage_)) % sim_->posts().size()].pos;
+    patron_ = next_patron_;
+    next_star_tick_ = 0;
+    star_told_ = false;
+    star_ = map_->nearest_walkable(star_);  // others have to be able to stand on it
+    pocket_ = PocketHost::create(seed, to_cm(star_.x), to_cm(star_.y));
+    pocket_dirty_ = true;
+    pocket_melee_next_.clear();
+    guardians_.clear();
+    const int n = config_.pocket_guards > 0 ? std::min(kMaxGuardians, config_.pocket_guards + stars_won_) : 0;
+    const PocketArenaMsg a = pocket_->arena_msg();
+    for (int i = 0, tried = 0; i < n && tried < 64; ++tried) {  // on open ground round the star
+        const float turn = float(tried) * 2.39996f;
+        const int cx = a.objective_x + int(std::lround(std::cos(turn) * float(3 + tried % 4)));
+        const int cy = a.objective_y + int(std::lround(std::sin(turn) * float(3 + tried % 4)));
+        if (!pocket_->mission().pocket().walkable(cx, cy)) continue;
+        const auto at = pocket_->cell_centre_cm(cx, cy);
+        guardians_.push_back({uint16_t(kGuardianId + i), {float(at.first) / 100.0f, float(at.second) / 100.0f}, kGuardianHp, 0});
+        ++i;
+    }
+}
+
+void GameServer::pocket_send_arena() {
+    PocketArenaMsg m = pocket_->arena_msg();
+    m.patron = uint8_t(patron_);
+    const auto bytes = encode(m);
+    for (uint16_t c = 0; c < peers_.size(); ++c)
+        if (peers_[c].connected && (peers_[c].player != kNone || peers_[c].argo)) server_.send(c, kChannelReliable, bytes);
+}
+
+bool GameServer::pocket_serves(uint8_t owner) const {
+    const Player* p = sim_->player(owner);
+    return p && p->faction == patron_;
+}
+
+// Each pocket step: a guardian near the crew walks round the walls to the nearest of them and strikes it.
+void GameServer::pocket_guardians() {
+    const pocket::Pocket& p = pocket_->mission().pocket();
+    if (p.status() != pocket::Status::kOpen) return;
+    const uint64_t now = sim_->tick_count();
+    const float step = kGuardianSpeed * float(p.intruder_speed_pct()) / 100.0f / float(PocketHost::kPocketHz);
+    for (Guardian& g : guardians_) {
+        int best = -1;
+        float best_d = kGuardianWake;
+        Vec2 prey;
+        for (unsigned a = 0; a < pocket::kMaxUnits; ++a) {
+            const auto at = pocket_->unit_pos_cm(a);
+            if (!at) continue;
+            const Vec2 v{float(at->first) / 100.0f, float(at->second) / 100.0f};
+            if (const float d = distance(g.pos, v); d < best_d) best = int(a), best_d = d, prey = v;
+        }
+        if (best < 0) continue;
+        if (best_d <= kGuardianReach) {
+            if (now < g.next_strike) continue;
+            pocket_->damage_unit(unsigned(best), kGuardianStrike);
+            g.next_strike = now + uint64_t(std::lround(1.5 * config_.sim.tick_hz));
+            pocket_dirty_ = true;
+            continue;
+        }
+        const auto from = p.cell_of(to_cm(g.pos.x), to_cm(g.pos.y)), to = p.cell_of(to_cm(prey.x), to_cm(prey.y));
+        if (!from || !to) continue;
+        // Flood from the prey until the guardian's cell is reached: the cell it was reached from is the way there.
+        constexpr int kG = pocket::kGrid;
+        std::vector<int> came(size_t(kG) * kG, -1), open{to->second * kG + to->first};
+        const int start = from->second * kG + from->first;
+        came[size_t(open[0])] = open[0];
+        for (size_t i = 0; i < open.size() && came[size_t(start)] < 0; ++i) {
+            const int x = open[i] % kG, y = open[i] / kG;
+            for (const auto& [nx, ny] : {std::pair{x + 1, y}, {x - 1, y}, {x, y + 1}, {x, y - 1}}) {
+                if (!p.walkable(nx, ny) || came[size_t(ny * kG + nx)] >= 0) continue;
+                came[size_t(ny * kG + nx)] = open[i];
+                open.push_back(ny * kG + nx);
+            }
+        }
+        if (came[size_t(start)] < 0) continue;
+        const int next = came[size_t(start)];
+        const auto c = pocket_->cell_centre_cm(next % kG, next / kG);
+        const Vec2 v{float(c.first) / 100.0f - g.pos.x, float(c.second) / 100.0f - g.pos.y};
+        if (const float d = length(v); d > 1e-3f) g.pos = g.pos + v * (std::min(step, d) / d);
+    }
 }
 
 void GameServer::pocket_welcome(uint16_t client) {
-    if (pocket_) server_.send(client, kChannelReliable, encode(pocket_->arena_msg()));
+    if (!pocket_) return;
+    PocketArenaMsg m = pocket_->arena_msg();
+    m.patron = uint8_t(patron_);
+    server_.send(client, kChannelReliable, encode(m));
 }
 
 void GameServer::pocket_join_argo(uint16_t client) {
@@ -67,9 +168,14 @@ void GameServer::pocket_orders(uint16_t client, const std::vector<uint8_t>& m) {
     if (!pocket_) return;
     const auto orders = decode_pocket_orders(m);
     if (!orders) return;
+    if (orders->unit == pocket::kMaxUnits) {  // whom to sail for, from the next star on: target = the Faction
+        if (!peers_[client].argo || orders->orders.size() != 1) return;
+        const Faction f = Faction(orders->orders[0].target);
+        if (f == Faction::Sparta || f == Faction::Thebes || f == Faction::Athens || f == Faction::Merchants) next_patron_ = f;
+        return;
+    }
     pocket_->submit(*orders);
     pocket_dirty_ = true;
-    (void)client;
 }
 
 // Javelins thrown by heroes inside the disc can hit Argo units: the segment from the thrower along its
@@ -77,6 +183,7 @@ void GameServer::pocket_orders(uint16_t client, const std::vector<uint8_t>& m) {
 void GameServer::pocket_events(const std::vector<Event>& events, const std::vector<Sim::BashRam>& bashes) {
     if (!pocket_ || pocket_->mission().pocket().status() != pocket::Status::kOpen) return;
     for (const Sim::BashRam& b : bashes) {
+        if (patron_ == Faction::Sparta) break;  // his own crew
         if (!pocket_->inside(to_cm(b.pos.x), to_cm(b.pos.y))) continue;
         for (unsigned u = 0; u < pocket::kMaxUnits; ++u) {
             const auto p = pocket_->unit_pos_cm(u);
@@ -90,7 +197,7 @@ void GameServer::pocket_events(const std::vector<Event>& events, const std::vect
         }
     }
     for (const Event& e : events) {
-        if (e.type != Event::Type::Fire || !pocket_->inside(to_cm(e.pos.x), to_cm(e.pos.y))) continue;
+        if (patron_ == Faction::Sparta || e.type != Event::Type::Fire || !pocket_->inside(to_cm(e.pos.x), to_cm(e.pos.y))) continue;
         const float len = float(e.value) / 100.0f;
         const float dl = std::sqrt(e.dir.x * e.dir.x + e.dir.y * e.dir.y);
         if (len <= 0 || dl < 1e-3f) continue;
@@ -118,7 +225,7 @@ void GameServer::pocket_melee() {
     if (pocket_->mission().pocket().status() != pocket::Status::kOpen) return;
     const uint64_t now = sim_->tick_count();
     for (const auto& [id, u] : sim_->units()) {
-        if (u.hp <= 0 || !pocket_->inside(to_cm(u.pos.x), to_cm(u.pos.y))) continue;
+        if (u.hp <= 0 || pocket_serves(u.owner) || !pocket_->inside(to_cm(u.pos.x), to_cm(u.pos.y))) continue;
         auto next = pocket_melee_next_.find(id);
         if (next != pocket_melee_next_.end() && now < next->second) continue;
         const UnitStats& s = stats_of(u.kind);
@@ -143,14 +250,22 @@ void GameServer::pocket_tick() {
     if (!pocket_) return;
     const uint32_t period = std::max<uint32_t>(1, uint32_t(config_.sim.tick_hz) / PocketHost::kPocketHz);
     if (sim_->phase() != kPhaseRunning || sim_->tick_count() % period != 0) return;
+    if (next_star_tick_ && sim_->tick_count() >= next_star_tick_) {
+        ++voyage_;
+        pocket_open();
+        pocket_send_arena();
+    }
+    if (!star_told_ && config_.pocket_rest_s > 0) sim_->voyage(1, patron_, star_, 0), star_told_ = true;
     std::vector<pocket::Intruder> in;
     for (const auto& [id, h] : sim_->heroes())
-        if (h.alive) in.push_back({uint16_t(id), to_cm(h.pos.x), to_cm(h.pos.y)});
+        if (h.alive && patron_ != Faction::Sparta) in.push_back({uint16_t(id), to_cm(h.pos.x), to_cm(h.pos.y)});
     // Thebes units in the disc are targets too (ids above 65535 cannot be named in an order, so they are left out).
     for (const auto& [id, u] : sim_->units())
-        if (u.hp > 0 && id <= 0xFFFF && in.size() < kMaxPocketIntruders && pocket_->inside(to_cm(u.pos.x), to_cm(u.pos.y)))
+        if (u.hp > 0 && id < kGuardianId && !pocket_serves(u.owner) && in.size() < kMaxPocketIntruders && pocket_->inside(to_cm(u.pos.x), to_cm(u.pos.y)))
             in.push_back({uint16_t(id), to_cm(u.pos.x), to_cm(u.pos.y)});
+    for (const Guardian& g : guardians_) in.push_back({g.id, to_cm(g.pos.x), to_cm(g.pos.y)});
     pocket_melee();
+    pocket_guardians();
     // Provisions: the Argo eats Athenian Grain. A fed turn has more action points; razed or empty Farms starve them.
     const bool was_turn = pocket_->intruder_speed_pct() != 100;
     const bool fed = sim_->argo_provisions(false);
@@ -159,11 +274,26 @@ void GameServer::pocket_tick() {
     if (fed && !was_turn && pocket_->intruder_speed_pct() != 100 && pocket_->mission().pocket().status() == pocket::Status::kOpen) sim_->argo_provisions(true);
     for (const pocket::Hit& h : pocket_->fresh_hits()) {
         if (h.damage <= 0) continue;
+        if (h.target >= kGuardianId) {
+            for (Guardian& g : guardians_)
+                if (g.id == h.target) g.hp -= h.damage;
+            std::erase_if(guardians_, [](const Guardian& g) { return g.hp <= 0; });
+            continue;
+        }
         if (!sim_->hurt_hero(h.target, h.damage)) sim_->hurt_unit(h.target, h.damage);
     }
     // The turn slows heroes inside the disc, never freezes them.
     const uint32_t speed = pocket_->intruder_speed_pct();
     for (const auto& [id, h] : sim_->heroes()) sim_->set_hero_speed_pct(id, pocket_->inside(to_cm(h.pos.x), to_cm(h.pos.y)) ? int(speed) : 100);
+    // The star settled: the seat the Argo sailed for has its glory, and another star is on the way.
+    const pocket::Status status = pocket_->mission().pocket().status();
+    if (status != pocket::Status::kOpen && !next_star_tick_ && config_.pocket_rest_s > 0) {
+        const bool won = status == pocket::Status::kWon;
+        stars_won_ += won;
+        sim_->voyage(won ? 2 : 3, patron_, star_, won ? config_.pocket_prize_kleos : 0);
+        next_star_tick_ = sim_->tick_count() + uint64_t(std::lround(double(config_.pocket_rest_s) * config_.sim.tick_hz));
+        pocket_dirty_ = true;
+    }
     // About 10 Hz, or at once when something happened.
     if (!pocket_dirty_ && ++pocket_ticks_ % 2 != 0) return;
     pocket_dirty_ = false;

@@ -47,6 +47,9 @@ struct GameServerConfig {
     float spartan_view_m = 120.0f;
     float theban_view_m = 45.0f;
     bool pocket_demo = false;             // host one Argo pocket (docs/pocket.md); see pocket_server.cpp
+    int pocket_guards = 0;                // guardians of the first star, one more for each the Argo wins (docs/features/argo-voyages.md)
+    float pocket_rest_s = 0;              // after a star is settled another rises this much later (0 = the one star only)
+    int pocket_prize_kleos = 12;          // what a won star is worth to the seat the Argo sails for
     // The enterable Labyrinth layer (docs/labyrinth.md, "Entering the Labyrinth"): heroes press Use at a gate to go in.
     bool maze = false;
     bool hades = false;  // the trial underworld (--hades); needs the maze
@@ -128,6 +131,10 @@ private:
     void pocket_join_argo(uint16_t client);
     void pocket_events(const std::vector<Event>& events, const std::vector<Sim::BashRam>& bashes);
     void pocket_melee();
+    void pocket_open();
+    void pocket_send_arena();
+    void pocket_guardians();
+    bool pocket_serves(uint8_t owner) const;  // is this player the seat the Argo sails for?
     // The Labyrinth layer, all in maze_server.cpp.
     void maze_reset();
     void maze_tick();
@@ -170,6 +177,18 @@ private:
     std::shared_ptr<PocketHost> pocket_;
     uint32_t pocket_ticks_ = 0;
     bool pocket_dirty_ = false;
+    struct Guardian {  // the star's own defenders: they live in the pocket only
+        uint16_t id = 0;
+        Vec2 pos;
+        int hp = 0;
+        uint64_t next_strike = 0;
+    };
+    std::vector<Guardian> guardians_;
+    Faction patron_ = Faction::Athens, next_patron_ = Faction::Athens;  // whom this voyage sails for, and the next
+    Vec2 star_;
+    int voyage_ = 0, stars_won_ = 0;
+    bool star_told_ = false;             // the seats have heard of this star
+    uint64_t next_star_tick_ = 0;       // sim tick (0: none coming)
     std::map<uint32_t, uint64_t> pocket_melee_next_;  // Thebes unit id -> sim tick it may strike an Argo unit again
     std::shared_ptr<MazeHost> maze_;
     uint32_t maze_entity_ = 0;

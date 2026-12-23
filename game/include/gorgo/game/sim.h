@@ -196,6 +196,7 @@ struct Event {
         GuardHired,       // a city hired a Merchant guard: a = the guard's unit id, b = the city's player, value = what it paid
         ImportLanded,     // a Merchant ship brought goods: a = the Import, b = the city's player, value = how much
         Offering,         // a city made an offering at Delphi: b = the city's player, value = the Kleos it earned
+        Voyage,           // the Argo's star: a = 1 it rose, 2 the Argo took it, 3 it was lost; b = the Faction it sails for, pos, value = Kleos
     };
     Type type = Type::Fire;
     uint32_t a = 0, b = 0;
@@ -527,6 +528,11 @@ public:
     const std::vector<MazePortal>& portals() const { return portals_; }
     // Kleos from outside the sim's own rules (a reward the server grants, e.g. the Labyrinth's chamber).
     void award_kleos(Faction f, int amount) { add_kleos(f, amount); }
+    // The Argo pocket is the server's, not the sim's: it reports what happens to its star here.
+    void voyage(uint32_t what, Faction patron, Vec2 at, int kleos) {
+        if (kleos > 0) add_kleos(patron, kleos);
+        emit({Event::Type::Voyage, what, uint32_t(patron), at, {}, kleos});
+    }
     // A Labyrinth vault opened by the Spartan player's hero: Drachma (Gods get their share), Kleos and monster goods.
     void pay_maze_loot(uint32_t row_id, uint8_t player, int drachma, int kleos, int goods, bool adamantium = true, bool deed = true);
     // A treasure room emptied into the hero's arms: it counts as a deed now, and is paid when it gets out.

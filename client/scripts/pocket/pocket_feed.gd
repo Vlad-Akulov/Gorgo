@@ -26,6 +26,9 @@ var _state_tick := 0
 var _queues := {}                # unit id -> Array of orders typed in this round (resent whole)
 var _queue_round := -1
 var hits: Array = []             # hits from the latest state messages, for the view to flash
+var arenas := 0                  # how many stars have risen
+var patron := 8                  # the Faction this voyage sails for
+var next_patron := 8             # ... and the next (Q)
 
 ## The real thing: reads the server's pocket through the Net autoload (docs/bridge.md, "Pocket").
 ## Before the arena arrives the snapshot has no units and "waiting" is true.
@@ -47,6 +50,10 @@ func _on_arena(a: Dictionary) -> void:
 	if a == _arena:
 		return    # the bridge repeats the arena about once a second; keep the state we have
 	_arena = a
+	arenas += 1
+	patron = int(a.get("patron", 8))
+	if arenas == 1:
+		next_patron = patron
 	var model := PocketModel.new()
 	var b := str(a.get("blocked", ""))
 	var c := str(a.get("cover", ""))
@@ -112,6 +119,13 @@ func _apply_clock(tick: int) -> void:
 			if u["alive"]:
 				# The server's figure while it is planning (it includes Athenian provisions); the base figure otherwise.
 				u["ap"] = maxi(int(u.get("planned_ap", 0)), int(_arena.get("ap", 6)))
+
+## Whom to sail for from the next star on: Thebes, Athens, Sparta, the Merchants, and round again.
+func cycle_patron() -> void:
+	var order := [8, 2, 1, 5]
+	next_patron = order[(order.find(next_patron) + 1) % order.size()]
+	if _net != null:
+		_net.send_pocket_orders(4, [{"k": "attack", "id": next_patron}])  # unit 4: the patron (docs/features/argo-voyages.md)
 
 ## Orders typed this round for a unit (they are resent whole each time one is added).
 func queue_of(unit: int) -> Array:

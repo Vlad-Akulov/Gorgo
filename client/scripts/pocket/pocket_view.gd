@@ -22,6 +22,9 @@ const COL_MOVE := Color(0.25, 0.55, 1.0, 0.28)
 const COL_FAR := Color(1.0, 1.0, 1.0, 0.04)
 const COL_OVERWATCH := Color(1.0, 0.62, 0.15, 0.10)
 const COL_GOLD := Color("e7c14a")
+const UNIT_HP := 400.0              # an Argo unit's full health (world/pocket)
+const GUARDIAN_ID := 0xF000         # intruder ids from here are the star's guardians
+const PATRONS := {1: "Sparta", 2: "Thebes", 5: "the Merchants", 8: "Athens"}
 
 var feed: PocketFeed
 var selected := 0
@@ -49,14 +52,15 @@ func _ready() -> void:
 		_intro = IntroBanner.make("You lead the Argo. Win the pocket: hold the star.", [
 			"You move in turns. Give orders while the window is open; they run at the next turn.",
 			"Keys 1, 2, 3 pick move, attack or overwatch; then click the board.",
-			"Hold the star 2 turns in a row with no intruder within 3 cells."])
+			"Hold the star 2 turns in a row with no intruder within 3 cells.",
+			"Guardians (squares) strike at your side. Q picks whom the next star is won for."])
 		add_child(_intro)
 
-var _framed := false
+var _framed := 0             # the star the window was last framed on
 
 func _process(_delta: float) -> void:
-	if not _framed and not _snap().get("waiting", false):
-		_framed = true
+	if _framed != maxi(1, feed.arenas) and not _snap().get("waiting", false):
+		_framed = maxi(1, feed.arenas)
 		_frame_units()
 	queue_redraw()
 
@@ -168,6 +172,9 @@ func _unhandled_key_input(ev: InputEvent) -> void:
 		KEY_RIGHT: view_origin.x = clampi(view_origin.x + 4, 0, PocketModel.GRID - VIEW)
 		KEY_UP: view_origin.y = clampi(view_origin.y - 4, 0, PocketModel.GRID - VIEW)
 		KEY_DOWN: view_origin.y = clampi(view_origin.y + 4, 0, PocketModel.GRID - VIEW)
+		KEY_Q:
+			if not k.echo:
+				feed.cycle_patron()
 		KEY_1: mode = "move"
 		KEY_2: mode = "attack"
 		KEY_3: mode = "overwatch"
@@ -328,7 +335,11 @@ func _draw_intruders(_font: Font) -> void:  # the Spartan and Thebans who wander
 	for e in _snap()["intruders"]:
 		var p := cell_centre(e["cell"])
 		var r := CELL * 0.48
-		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0)]), FOE)
+		if int(e["id"]) >= GUARDIAN_ID:
+			draw_rect(Rect2(p - Vector2(r, r) * 0.8, Vector2(r, r) * 1.6), FOE.darkened(0.25))
+			draw_rect(Rect2(p - Vector2(r, r) * 0.8, Vector2(r, r) * 1.6), Color(COL_GOLD, 0.8), false, 1.0)
+		else:
+			draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0)]), FOE)
 		if e["loud"]:
 			draw_arc(p, CELL * 0.95, 0, TAU, 24, Color(FOE, 0.7), 1.0)
 
@@ -350,7 +361,7 @@ func _draw_units(font: Font) -> void:
 			var on: bool = i < u["ap"]
 			draw_rect(Rect2(p + Vector2(-9 + i * 19.2 / pips, -CELL * 0.95 - 5), Vector2(14.4 / pips, 2.4)), Color("9be8ff") if on else Color(1, 1, 1, 0.12))
 		draw_rect(Rect2(p + Vector2(-6, CELL * 0.5), Vector2(12, 2)), Color(0, 0, 0, 0.6))
-		draw_rect(Rect2(p + Vector2(-6, CELL * 0.5), Vector2(12.0 * clampf(u["hp"] / 100.0, 0, 1), 2)), Color("6fd16f") if u["hp"] > 40 else Color("e0a030"))
+		draw_rect(Rect2(p + Vector2(-6, CELL * 0.5), Vector2(12.0 * clampf(u["hp"] / UNIT_HP, 0, 1), 2)), Color("6fd16f") if u["hp"] > 160 else Color("e0a030"))
 		draw_string(font, p + Vector2(-3, 4), str(u["id"] + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0, 0.1, 0.1))
 
 func _draw_attack_preview(m: PocketModel, font: Font) -> void:
@@ -393,13 +404,13 @@ func _draw_roster(font: Font) -> void:
 				draw_rect(Rect2(r.position + Vector2(12 + i * 84.0 / pips, 28), Vector2(60.0 / pips, 10)), Color("9be8ff") if i < u["ap"] else Color(1, 1, 1, 0.12))
 			draw_string(font, r.position + Vector2(104, 37), "AP %d" % u["ap"], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("9be8ff"))
 			draw_rect(Rect2(r.position + Vector2(160, 30), Vector2(90, 6)), Color(0, 0, 0, 0.5))
-			draw_rect(Rect2(r.position + Vector2(160, 30), Vector2(90.0 * clampf(u["hp"] / 100.0, 0, 1), 6)), Color("6fd16f") if u["hp"] > 40 else Color("e0a030"))
+			draw_rect(Rect2(r.position + Vector2(160, 30), Vector2(90.0 * clampf(u["hp"] / UNIT_HP, 0, 1), 6)), Color("6fd16f") if u["hp"] > 160 else Color("e0a030"))
 			if u["armed"]:
 				draw_string(font, r.position + Vector2(190, 18), "OVERWATCH", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("ffa726"))
 		y += 56
 	# Legend for the markers.
 	y += 10
-	var items := [["wall", COL_WALL], ["cover (-25% to hit)", COL_COVER], ["overwatch zone", COL_OVERWATCH.lightened(0.2)], ["can reach this turn", Color("5f8fe0")], ["intruder (real time)", FOE]]
+	var items := [["wall", COL_WALL], ["cover (-25% to hit)", COL_COVER], ["overwatch zone", COL_OVERWATCH.lightened(0.2)], ["can reach this turn", Color("5f8fe0")], ["intruder (real time)", FOE], ["guardian (square)", FOE.darkened(0.25)]]
 	for it in items:
 		draw_rect(Rect2(Vector2(14, y - 9), Vector2(10, 10)), it[1])
 		draw_string(font, Vector2(32, y), it[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1, 1, 1, 0.8))
@@ -416,7 +427,7 @@ func _draw_clock(font: Font) -> void:
 	draw_rect(Rect2(Vector2(x, 58), Vector2(w, 8)), Color(1, 1, 1, 0.1))
 	draw_rect(Rect2(Vector2(x, 58), Vector2(w * frac, 8)), Color("ffb74d") if turn else Color("9be8ff"))
 	draw_string(font, Vector2(x, 84), "%.1f s left" % (s["ticks_left"] / 20.0), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.75))
-	var note := "Orders run now. Intruders are slowed to 60%." if turn else "Plan your orders. The world runs at full speed."
+	var note := "Orders run now. Intruders are slowed to half." if turn else "Plan your orders. The world runs at full speed."
 	draw_multiline_string(font, Vector2(x, 104), note, HORIZONTAL_ALIGNMENT_LEFT, w, 11, 2, Color(1, 1, 1, 0.6))
 	draw_string(font, Vector2(x, 160), "OBJECTIVE", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, COL_GOLD)
 	draw_string(font, Vector2(x, 178), "Hold the star 2 turns in a row,", HORIZONTAL_ALIGNMENT_LEFT, int(w), 11, Color(1, 1, 1, 0.65))
@@ -425,6 +436,11 @@ func _draw_clock(font: Font) -> void:
 		draw_circle(Vector2(x + 8 + i * 22, 212), 7, COL_GOLD if i < s["turns_held"] else Color(1, 1, 1, 0.12))
 	if s["status"] != "open":
 		draw_multiline_string(font, Vector2(x, 260), str(ENDINGS.get(s["status"], s["status"])), HORIZONTAL_ALIGNMENT_LEFT, w, 18, 3, Color("ff7a6a") if s["status"] != "won" else Color("6fe36f"))
+		draw_multiline_string(font, Vector2(x, 340), "Another star rises soon.", HORIZONTAL_ALIGNMENT_LEFT, w, 12, 2, Color(1, 1, 1, 0.65))
+	draw_string(font, Vector2(x, 400), "SAILING FOR", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, COL_GOLD)
+	draw_string(font, Vector2(x, 420), str(PATRONS.get(feed.patron, "")).capitalize() if feed.patron != 5 else "The Merchants", HORIZONTAL_ALIGNMENT_LEFT, int(w), 15, Color.WHITE)
+	draw_multiline_string(font, Vector2(x, 440), "A star won is Kleos for them. Their people never block it.", HORIZONTAL_ALIGNMENT_LEFT, w, 11, 3, Color(1, 1, 1, 0.65))
+	draw_multiline_string(font, Vector2(x, 494), "Q  Next star: %s" % PATRONS.get(feed.next_patron, ""), HORIZONTAL_ALIGNMENT_LEFT, w, 12, 2, Color(1, 1, 1, 0.85))
 
 func _draw_help(font: Font) -> void:
 	var labels := {"move": "1  Move", "attack": "2  Attack", "overwatch": "3  Overwatch"}

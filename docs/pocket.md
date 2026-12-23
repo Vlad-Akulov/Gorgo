@@ -7,6 +7,8 @@ player plays on a 2 m grid (64 x 64 cells, the terrain cut out around the site,
 cells outside the disc or on walls blocked). Anyone may walk in. Nothing outside
 the disc is affected.
 
+The server now raises one star after another, with guardians and a patron: [features/argo-voyages.md](features/argo-voyages.md).
+
 ## The main rule: nobody is frozen
 
 The first design froze the region for the whole mission, which broke the shared

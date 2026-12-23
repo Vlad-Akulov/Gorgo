@@ -38,7 +38,7 @@ std::string pocket_arena_json(const PocketArenaMsg& a) {
     kv(s, "range", a.range_cells), kv(s, "hit_pct", a.hit_pct), kv(s, "overwatch_hit_pct", a.overwatch_hit_pct);
     kv(s, "cover_hit_penalty_pct", a.cover_hit_penalty_pct), kv(s, "cover_damage_cut_pct", a.cover_damage_cut_pct);
     kv(s, "intruder_speed_pct", a.intruder_speed_pct);
-    kv(s, "objective_x", a.objective_x), kv(s, "objective_y", a.objective_y), kv(s, "units", a.units);
+    kv(s, "objective_x", a.objective_x), kv(s, "objective_y", a.objective_y), kv(s, "units", a.units), kv(s, "patron", a.patron);
     s += "\"blocked\":\"" + bits(a.blocked) + "\",\"cover\":\"" + bits(a.cover) + "\"}";
     return s;
 }
@@ -75,7 +75,7 @@ std::string pocket_state_json(const PocketStateMsg& m) {
 }
 
 std::optional<PocketOrdersMsg> parse_pocket_orders(const Json& j) {
-    auto unit = int_in(j, "unit", 0, pocket::kMaxUnits - 1);
+    auto unit = int_in(j, "unit", 0, pocket::kMaxUnits);
     const Json* list = j.find("orders");
     if (!unit || !list || !list->as_array() || list->as_array()->size() > size_t(pocket::kMaxOrders)) return std::nullopt;
     PocketOrdersMsg m;
