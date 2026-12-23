@@ -21,13 +21,14 @@ constexpr float kTurned = 1.0f;    // and a lunge or a blade leaves a Hoplite or
 constexpr float kOverrun = 2.0f;   // a charge that finds nothing leaves the Brute winded, its soft back to him
 constexpr Rush kBoar{5.0f, 14.0f, 0.7f, 14.0f, 1.1f, 6.0f, 22};
 constexpr Rush kPounce{3.0f, 9.0f, 0.45f, 18.0f, 0.5f, 4.5f, 26};
-constexpr Rush kDart{3.5f, 8.0f, 0.25f, 15.0f, 0.55f, 2.6f, 8};  // the wolf: in, nip, and round again
+constexpr Rush kDart{3.5f, 8.0f, 0.55f, 15.0f, 0.55f, 2.6f, 8};  // the wolf: at the Spartan's back, nip, and round again
 constexpr Rush kSpring{3.0f, 9.0f, 0.4f, 17.0f, 0.55f, 4.0f, 18};
 const Rush& beast_rush(uint8_t kind) {
     constexpr const Rush* all[4] = {&kBoar, &kDart, &kPounce, &kSpring};
     return *all[kind & 3];
 }
-constexpr float kBoarWinded = 2.0f, kLionWinded = 1.5f;
+constexpr float kBoarWinded = 2.0f, kLionWinded = 1.5f, kWolfWinded = 1.2f;
+constexpr float kWolfPatience = 4.5f;  // watched this long, it comes anyway
 const Rush* rush_of(UnitKind k) {
     switch (k) {
         case UnitKind::Runner: return &kLeap;
@@ -119,12 +120,13 @@ bool Sim::tick_beast_rush(Beast& b, const Hero* prey, float dt) {
         const Vec2 from = b.pos;
         b.pos = map_->move_and_slide(b.pos, b.rush_dir * step, 0.6f);
         for (auto& [id, h] : heroes_) {
-            if (!h.alive || h.shield > 0 || distance(h.pos, b.pos) > 1.4f) continue;
+            if (!h.alive || h.shield > 0 || !beast_arrives(b.pos, b.rush_dir, h.pos, b.kind, 1.4f)) continue;
             if (h.z - map_->ground_height(h.pos) > 1.4f) continue;
             b.rush_left = 0;
             b.bite_cd = config_.objectives.beast_bite_period;
             if (shield_faces(h, b.rush_dir)) {
                 if (b.kind == 2) b.winded = kLionWinded;  // the lion lands on bronze and reels
+                if (b.kind == 1) b.winded = kWolfWinded;  // and so does a wolf met face to face
                 if (b.kind == 0) hurt_hero(id, r.damage / 2, 0);  // no shield stops a boar
             } else {
                 hurt_hero(id, r.damage, 0);
@@ -139,6 +141,11 @@ bool Sim::tick_beast_rush(Beast& b, const Hero* prey, float dt) {
     const float d = distance(b.pos, prey->pos);
     if (d < r.near || d > r.far) return false;
     if (map_->ray_distance(b.pos, (prey->pos - b.pos) * (1.0f / d), d) < d - 0.1f) return false;
+    if (b.kind == 1) {  // the wolf wants his back: while he watches it, it only circles
+        const Vec2 look{std::cos(prey->yaw), std::sin(prey->yaw)}, to = (b.pos - prey->pos) * (1.0f / d);
+        if (look.x * to.x + look.y * to.y > -0.25f && (b.stare += dt) < kWolfPatience) return false;
+        b.stare = 0;
+    }
     b.windup = r.windup;
     return true;
 }

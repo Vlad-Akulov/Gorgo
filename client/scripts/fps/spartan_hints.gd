@@ -363,14 +363,14 @@ func _process(dt: float) -> void:
 		elif (kind == 7 or kind == 8) and d < 400.0 and not HadesView.inside(hp.x):  # Labyrinth goals: shards (4) and the heart of the maze
 			maze_rows += 1
 			if kind == 8:
-				_carried = [int(o[4]) * 5, int(o[6]) & 15, (int(o[6]) >> 4) * 3]
+				_carried = [int(o[4]) * 5, int(o[6]), int(o[5]) >> 1]
 			if kind == 7:
 				shards_total += 1
 				if int(o[5]) == 0:
 					_objs.append([Vector3(p3.x, 1.6, p3.z), THREAD_COL, "THREAD SHARD  %dm" % int(d)])
 				else:
 					shards_taken += 1
-			elif int(o[5]) == 0:
+			elif (int(o[5]) & 1) == 0:  # the higher bits are the Kleos he carries
 				_objs.append([Vector3(p3.x, 1.6, p3.z), HEART_COL, "THE HEART  %dm  (the Minotaur lairs here)" % int(d)])
 		elif (kind == 17 or kind == 18) and int(o[5]) == 0 and d < 40.0:  # filled Labyrinth rooms, once near
 			_objs.append([Vector3(p3.x, 1.6, p3.z), Color(0.5, 0.75, 1.0) if kind == 17 else Color(1.0, 0.75, 0.3), "%s  %dm" % ["SHRINE (stand to heal)" if kind == 17 else "TREASURE", int(d)]])

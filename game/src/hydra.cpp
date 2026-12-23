@@ -9,6 +9,7 @@ namespace gorgo::game {
 
 namespace {
 constexpr float kStrikeReach = 4.2f;   // metres from its middle
+constexpr float kStrikeAtHim = 4.8f;   // its necks stretch this far for a Spartan, who it strikes from further off
 constexpr float kStrikeWindup = 0.8f;  // it rears up: time to step out, or get the shield round
 constexpr float kStrikePeriod = 1.2f;  // after a strike, before the next rears up
 constexpr int kStrikeHero = 30, kStrikeUnit = 60;  // kills a Runner or a Slinger outright
@@ -65,7 +66,7 @@ bool Sim::tick_hydra_strike(Beast& b, const Hero* prey, const Unit* meat, float 
         b.windup = 0;
         b.bite_cd = kStrikePeriod;
         for (auto& [id, h] : heroes_) {
-            if (!h.alive || h.shield > 0 || in_maze(h.pos) || distance(h.pos, b.pos) > kStrikeReach) continue;
+            if (!h.alive || h.shield > 0 || in_maze(h.pos) || distance(h.pos, b.pos) > kStrikeAtHim) continue;
             if (h.z - map_->ground_height(h.pos) > 1.4f) continue;  // jumped over the sweep
             const Vec2 from = distance(h.pos, b.pos) > 0.1f ? normalized(h.pos - b.pos) : Vec2{1, 0};
             hurt_hero(id, shield_faces(h, from) ? kStrikeHero / 3 : kStrikeHero, 0);
@@ -75,7 +76,7 @@ bool Sim::tick_hydra_strike(Beast& b, const Hero* prey, const Unit* meat, float 
         return true;
     }
     const Vec2 at = prey ? prey->pos : meat ? meat->pos : b.pos;
-    if ((!prey && !meat) || b.bite_cd > 0 || distance(at, b.pos) > kStrikeReach - 0.5f) return false;
+    if ((!prey && !meat) || b.bite_cd > 0 || distance(at, b.pos) > (prey ? kStrikeAtHim : kStrikeReach) - 0.3f) return false;
     b.windup = kStrikeWindup;
     return true;
 }

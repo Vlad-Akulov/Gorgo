@@ -75,6 +75,10 @@ struct Beast {
     Vec2 rock;              // the cyclops's boulder, while it rolls (along rush_dir)
     float rock_left = 0;    // seconds of roll left in it
     uint8_t rock_hit = 0;   // heroes it has already struck, one bit each
+    uint8_t quills = 0;     // the manticore's: which of its five are still in the air, one bit each (they use rock too)
+    float stare = 0;        // the wolf: how long its prey has been watching it
+    float flee_left = 0;    // the harpy: seconds it is still making off with what it took
+    int loot_drachma = 0, loot_pelts = 0;  // the harpy: what it carries, for whoever brings it down
     std::vector<Vec2> path; // the way to where it is wandering
     size_t path_index = 0;
     float rest = 0;         // seconds it stands before wandering on
@@ -118,6 +122,16 @@ inline constexpr BeastKind kBeastKinds[kBeastKindCount] = {
     {"griffin", 1.5f, 1.2f, 1.2f, 1.2f, 1.9f, 1.7f},     // a long heavy stoop, then a moment on the ground
 };
 inline const BeastKind& beast_kind(uint8_t k) { return kBeastKinds[k < kBeastKindCount ? k : 0]; }
+// How far from a Spartan (middle to middle) it pulls up to strike him, so that he sees all of it: about its nose plus
+// the room its height takes to fit in his view. He can still walk in to `body`, and a blade or a bash reaches as ever.
+inline constexpr float kBeastStand[kBeastKindCount] = {4.2f, 3.2f, 4.5f, 3.5f, 4.3f, 4.5f, 4.3f, 5.3f, 3.2f, 5.0f};
+inline float beast_stand(uint8_t k) { return kBeastStand[k < kBeastKindCount ? k : 0]; }
+// Whether a charge or a swoop going `dir` has arrived: within `girth` of him, or about to be at its standing distance.
+inline bool beast_arrives(Vec2 from, Vec2 dir, Vec2 him, uint8_t kind, float girth) {
+    const Vec2 to = him - from;
+    const float ahead = to.x * dir.x + to.y * dir.y, aside = to.x * dir.y - to.y * dir.x;
+    return length(to) <= girth || (ahead > 0 && ahead <= beast_stand(kind) - 0.3f && aside <= girth && aside >= -girth);
+}
 inline float beast_radius(const Beast& b) { return b.kind == kHydra ? 1.9f : b.kind == kCyclops ? 1.2f : 0.9f; }  // as drawn
 inline float beast_height(const Beast& b) { return b.kind == kCyclops ? 4.4f : b.kind == kHydra ? 3.2f : 2.5f; }  // a throw above this flies over
 // High on the wing: no blade reaches it, and neither does anything that bursts on the ground.
