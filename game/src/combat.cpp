@@ -11,6 +11,13 @@ constexpr float kPi = 3.14159265358979f;
 constexpr float kEyeHeight = 1.5f;            // projectiles leave the hero at this height above his feet
 constexpr float kProjMaxAge = 6.0f;
 constexpr float kProjStep = 0.35f;            // metres per physics sub-step, small enough not to tunnel through a unit
+constexpr float kReturnWindow = 0.3f;  // a shield raised this shortly before a stone or bolt lands sends it back
+constexpr int kReturnDamage = 3;       // ... hitting this many times as hard
+// The elevation that carries a throw of this speed and gravity `reach` metres out and `rise` up (the low arc).
+float arc_pitch(float speed, float gravity, float reach, float rise) {
+    const float v2 = speed * speed, root = v2 * v2 - gravity * (gravity * reach * reach + 2.0f * rise * v2);
+    return root > 0 ? std::atan((v2 - std::sqrt(root)) / (gravity * reach)) : kPi / 4.0f;
+}
 constexpr float kShieldGuardMaxDescent = 6.0f;  // a shot falling faster than this comes down over the shield
 constexpr int kShieldFrontPct = 55;
 constexpr float kBurnSeconds = 3.0f, kBurnDps = 6.0f;
@@ -126,14 +133,34 @@ void Sim::launch_at_hero(const Hero& h, Vec2 from, float from_height, uint8_t ow
     p.pos = from + dir * 0.6f;
     p.z = map_->ground_height(from) + from_height;
     // the low arc that lands on his chest
-    const float v2 = shot.speed * shot.speed, rise = h.z + 1.1f - p.z, reach = std::max(0.3f, d - 0.6f);
-    const float root = v2 * v2 - shot.gravity * (shot.gravity * reach * reach + 2.0f * rise * v2);
-    const float pitch = root > 0 ? std::atan((v2 - std::sqrt(root)) / (shot.gravity * reach)) : kPi / 4.0f;
+    const float pitch = arc_pitch(shot.speed, shot.gravity, std::max(0.3f, d - 0.6f), h.z + 1.1f - p.z);
+    p.from = from;
     p.vel = dir * (std::cos(pitch) * shot.speed);
     p.vz = std::sin(pitch) * shot.speed;
     projectiles_.push_back(p);
     const int pitch_code = int(std::lround(pitch * 180.0f / kPi * 10.0f)) + 900;
     emit({Event::Type::ProjLaunch, p.id, code, p.pos, dir, (pitch_code << 16) | int(std::lround(shot.speed * 10.0f))});
+}
+
+// A shot met by a freshly raised shield becomes the hero's own throw, aimed at where it was thrown from.
+void Sim::return_shot(Projectile& p, const Hero& h) {
+    emit({Event::Type::ProjLand, p.id, 6, p.pos, {}, int(p.z * 100.0f)});  // the clang; the old stone is gone
+    const bool bolt = p.shot == kBoltCode;
+    const EnemyShot shot = bolt ? kBolt : kStone;
+    const float d = std::max(0.5f, distance(p.pos, p.from));
+    const Vec2 dir = (p.from - p.pos) * (1.0f / d);
+    const float pitch = arc_pitch(shot.speed, shot.gravity, std::max(0.3f, d), map_->ground_height(p.from) + 1.0f - p.z);
+    p.id = next_projectile_++;
+    p.owner = h.owner;
+    p.at_hero = false;
+    p.weapon = {bolt ? WeaponBase::Bow : WeaponBase::Javelin, WeaponEffect::None};  // flies under the same gravity
+    p.damage *= kReturnDamage;
+    p.from_ground = map_->ground_height(h.pos);
+    p.age = 0;
+    p.vel = dir * (std::cos(pitch) * shot.speed);
+    p.vz = std::sin(pitch) * shot.speed;
+    const int pitch_code = int(std::lround(pitch * 180.0f / kPi * 10.0f)) + 900;
+    emit({Event::Type::ProjLaunch, p.id, p.shot, p.pos, dir, (pitch_code << 16) | int(std::lround(shot.speed * 10.0f))});
 }
 
 // What a hit does to a Theban unit beyond the damage: shields, the back, and the weapon's effect.
@@ -288,7 +315,10 @@ void Sim::tick_projectiles(float dt) {
                 for (auto& [hid, hero] : heroes_) {
                     if (!hero.alive || spares(p.owner, hero) || distance(hero.pos, p.pos) > 0.75f) continue;
                     if (p.z < hero.z - 0.2f || p.z > hero.z + 2.0f) continue;
-                    if (shield_faces(hero, flat)) {
+                    const bool fresh = hero.guard_for > 0 && hero.guard_for <= kReturnWindow;  // bashing into it counts
+                    if (fresh && dot2(flat, dir_of(hero.yaw)) < -0.4f) {
+                        return_shot(p, hero);  // met just in time: it flies back the way it came
+                    } else if (shield_faces(hero, flat)) {
                         done = true, what = 6;  // rang off the shield
                     } else {
                         damage_hero(hero, p.damage, p.kleos_pct, p.armored);

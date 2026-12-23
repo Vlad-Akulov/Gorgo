@@ -304,6 +304,7 @@ struct Projectile {
     uint8_t shot = 0;       // ... and which (kStoneCode, kBoltCode)
     int kleos_pct = 100;    // of the hero-kill reward, for an at_hero shot
     bool armored = true;    // the hero's armour counts against it
+    Vec2 from;              // where an enemy threw it: a well-timed shield sends it back there
     float age = 0;
     int pierced = 0;      // targets already passed through (Piercing)
     std::vector<uint32_t> passed;
@@ -321,6 +322,7 @@ struct Hero {
     int speed_pct = 100;  // movement axes are scaled by this (the Argo pocket's turn slows heroes inside it)
     float respawn_in = 0;
     float shield = 0;  // seconds of respawn protection left: cannot be hurt, units ignore the hero
+    float guard_for = 0;  // seconds since the bash button went down, while it stays down
     int deaths = 0;    // this match, for the diminishing reward
     float javelin_cd = 0, bash_cd = 0, dash_left = 0, plant_cd = 0, hurt = 0;
     float cry_cd = 0, volley_cd = 0;  // ability cooldowns, seconds
@@ -702,6 +704,7 @@ private:
     void tick_projectiles(float dt);
     void tick_status(float dt);
     void apply_weapon_hit(Unit& u, const WeaponDef& w, int damage, Vec2 dir, uint8_t owner, bool flat_front_block);
+    void return_shot(Projectile& p, const Hero& h);
     void arc_from(const Unit& struck, int damage, uint8_t owner);
     void splash(Vec2 at, float radius, int damage, const WeaponDef& w, uint8_t owner, uint32_t except);
     void cycle_weapon(Hero& h);
