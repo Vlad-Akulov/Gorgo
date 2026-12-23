@@ -810,9 +810,9 @@ func _update_trade_marks(w: Dictionary) -> void:
 			10:  # the Gods' Giant: a tall red pillar (no hero or unit can hurt it)
 				_trade_mark(key, Color(1.0, 0.35, 0.2), 3.0, 12.0, at, "gods_giant")
 			12:  # a world event with a place (kind in o[5]; the banner and tips are in WorldEventsHud)
-				if [1, 2, 4, 5, 7, 8, 9, 11].has(int(o[5])):
+				if [1, 2, 5, 8].has(int(o[5])):  # (a place to hold marks itself: god_fx.gd, site_props.gd)
 					var ec: Color = WorldEventsHud.COLORS.get(int(o[5]), Color.WHITE)
-					_trade_mark(key, ec, 0.25 if [4, 7, 9, 11].has(int(o[5])) else 2.5, 22.0, at)  # (a thin pole on a ring, so that who stands in it can be seen)
+					_trade_mark(key, ec, 2.5, 22.0, at)
 			6:  # a Theban beacon: lit by four fighters standing at it, put out by a lone hero
 				_landmark(key, "beacon", at)
 				Landmarks.set_beacon(_trade_marks[key], int(o[5]) == 1, int(o[4]))

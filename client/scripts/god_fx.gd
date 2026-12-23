@@ -34,8 +34,8 @@ const POWERS := {
 
 var _ground: Callable  # (x, y) -> terrain height
 var _first_person := false
-const SITE_RADIUS := 8.0  # WorldEventConfig::site_radius
-var _sites := {}       # row id -> the ring round a world event's place to hold
+const SiteProps := preload("res://scripts/site_props.gd")
+var _sites := {}       # row id -> what marks a world event's place to hold
 var _omens := {}       # row id -> {root, edge, fill, cloud, light, power, radius, pos, left}
 var _marks := {}       # lingering curses: key -> mesh instance
 var _giants := {}      # row id -> [where it last trod, seconds till it may again]
@@ -181,7 +181,7 @@ func _viewer() -> Vector3:
 	return cam.global_position if cam != null else Vector3.ZERO
 
 
-## The ring of a place to hold (world_events.h): exactly as wide as what counts.
+## The places to hold of a running world event (site_props.gd).
 func _draw_sites(w: Dictionary) -> void:
 	var live := {}
 	for row in w.get("objectives", []):
@@ -190,9 +190,9 @@ func _draw_sites(w: Dictionary) -> void:
 		var id := int(row[0])
 		live[id] = true
 		if not _sites.has(id):
-			var ring := _part(ArrayMesh.new(), Color(WorldEventsHud.COLORS[int(row[5])], 0.9), Vector3.ZERO, 1.5)
-			_band(ring.mesh, Vector2(float(row[2]), float(row[3])), SITE_RADIUS - 0.45, SITE_RADIUS, 0.3)
-			_sites[id] = ring
+			var site := SiteProps.build(int(row[5]), Vector2(float(row[2]), float(row[3])), _y, WorldEventsHud.COLORS[int(row[5])])
+			add_child(site)
+			_sites[id] = site
 	for id in _sites.keys():
 		if not live.has(id):
 			(_sites[id] as Node).queue_free()
