@@ -601,6 +601,7 @@ public:
     // ---- the Gods
     bool has_gods() const;
     double devotion() const;
+    bool maze_lured() const { return lure_left_ > 0; }  // a misleading whisper has the Minotaur's ear
     int maze_turns() const { return maze_turns_; }  // how often the Gods have turned the Labyrinth
     float god_cooldown(Power p) const { return god_cd_[size_t(p)]; }
     struct Giant {
@@ -754,6 +755,7 @@ private:
     int hero_speed_pct(const Hero& h) const;
     float god_cd_[24] = {};
     int maze_turns_ = 0;
+    float lure_left_ = 0;
     std::vector<Giant> giants_;
     std::vector<Whisper> whispers_;
     std::vector<Vec2> maze_goals_;

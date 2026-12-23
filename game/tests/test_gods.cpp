@@ -172,7 +172,7 @@ TEST(gods_stillness_holds_the_tooth_fields) {
     const size_t units = r.sim.units().size();
     run(r.sim, 5);
     CHECK_EQ(r.sim.units().size(), units);  // nothing was raised while still
-    run(r.sim, 10);
+    run(r.sim, r.sim.config().gods.stillness_s);
     CHECK(r.sim.units().size() > units);
 }
 

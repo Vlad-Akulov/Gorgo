@@ -62,3 +62,6 @@ The exit is objective row `kObjExit`. `fair_labyrinth` still supplies which corn
 ## Not done
 
 The room rewards and exit prize are untested in real play.
+
+A misleading whisper is no longer only a trick: for 8 s the Minotaur hears the runner as if they were fighting, from twice as
+far, and comes looking.

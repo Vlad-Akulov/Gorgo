@@ -46,7 +46,9 @@ struct GodConfig {
     // Summon beast at a point (a hostile extra beast with the same bounty; at most `summon_max` alive).
     int summon_max = 4;
     // Stillness: every tooth field stops raising units.
-    float stillness_s = 10.0f;
+    float stillness_s = 20.0f;
+    // Whisper: mislead. For this long the runner sounds loud to the Minotaur, who hears them from twice as far.
+    float lure_s = 8.0f;
     // Rouse the beasts: dead beasts return at once, and for a while every beast notices and chases from twice as far.
     float rouse_s = 30.0f;
     float rouse_aggro_mult = 2.0f;

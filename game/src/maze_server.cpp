@@ -59,7 +59,7 @@ void GameServer::maze_tick() {
     maze_->set_minotaur_alive(maze_boss_alive_);
     std::vector<MazeHost::Body> bodies;
     for (const auto& [id, h] : sim_->heroes())
-        if (h.alive && h.shield <= 0 && in_maze(h.pos)) bodies.push_back({id, h.pos, h.javelin_cd > kJavelinPeriod * 0.5f || h.dash_left > 0});
+        if (h.alive && h.shield <= 0 && in_maze(h.pos)) bodies.push_back({id, h.pos, h.javelin_cd > kJavelinPeriod * 0.5f || h.dash_left > 0 || sim_->maze_lured()});
     for (size_t i = 0; i < maze_dens_.size(); ++i)
         if (const auto it = sim_->beasts().find(maze_dens_[i]); it != sim_->beasts().end()) maze_->set_den_beast(i, it->second.hp > 0, it->second.pos);
     for (const auto& [id, h] : sim_->heroes())
