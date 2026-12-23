@@ -200,7 +200,7 @@ void MazeHost::move_exit() {
 
 Vec2 MazeHost::exit_pos() const { return room_pos(exit_room_); }
 
-void MazeHost::shift(const std::vector<Body>& heroes) {
+void MazeHost::shift(const std::vector<Body>& heroes, float keep_m) {
     const Vec2 beast{kMazeWorldX + kNavOffsetM + float(minotaur_->state().x) / 100.0f, kNavOffsetM + float(minotaur_->state().y) / 100.0f};
     // Distance from a point to the straight line between a hallway's two room centres.
     const auto near = [](Vec2 p, Vec2 a, Vec2 b) {
@@ -212,16 +212,66 @@ void MazeHost::shift(const std::vector<Body>& heroes) {
         const rooms::Ends e = rooms::ends(k);
         const Vec2 a = room_pos(e.a), b = room_pos(e.b);
         bool keep = links_.get(k) && near(beast, a, b) < 6.0f;  // never wall the Minotaur into the rock
-        for (const Body& h : heroes) keep = keep || near(h.pos, a, b) < kShiftKeepM;
+        for (const Body& h : heroes) keep = keep || near(h.pos, a, b) < keep_m;
         frozen.set(k, keep);
     }
     const rooms::Links next = rooms::reshuffle(links_, frozen, draw(rng_));
-    if (next == links_) return;
-    links_ = next;
+    if (next != links_) apply(next);
+}
+
+void MazeHost::apply(const rooms::Links& links) {
+    links_ = links;
     layout_ = rooms::build(match_seed_, layout_.shaft_open, links_);
     graph_ = labyrinth::NavGraph(layout_);
     map_ = build_maze_map(layout_);
     minotaur_->relayout();
+}
+
+void MazeHost::set_den_beast(size_t den, bool alive, Vec2 pos) {
+    if (den < den_state_.size()) den_state_[den].alive = alive, den_state_[den].pos = pos;
+}
+
+bool MazeHost::step_seal(const std::vector<Body>& heroes, Outcome& out) {
+    const auto within = [](Vec2 p, Vec2 c, float r) { return std::abs(p.x - c.x) <= r && std::abs(p.y - c.y) <= r; };
+    for (Den& d : den_state_)
+        if (d.rest > 0) --d.rest;
+    if (sealed_ >= 0) {
+        const Vec2 c = room_pos(den_rooms_[size_t(sealed_)]);
+        const bool slain = !den_state_[size_t(sealed_)].alive;
+        bool held = false;
+        for (const Body& b : heroes)
+            if (within(b.pos, c, 6.0f)) {
+                held = true;
+                if (slain) ++deeds_[b.id];
+            }
+        if (!slain && held && --seal_left_ > 0) return false;
+        den_state_[size_t(sealed_)].rest = kDenRestTicks;
+        sealed_ = -1;
+        if (before_seal_ == links_) return false;
+        apply(before_seal_);
+        return true;
+    }
+    const Vec2 beast{kMazeWorldX + kNavOffsetM + float(minotaur_->state().x) / 100.0f, kNavOffsetM + float(minotaur_->state().y) / 100.0f};
+    for (size_t k = 0; k < den_rooms_.size() && k < den_state_.size(); ++k) {
+        const Vec2 c = room_pos(den_rooms_[k]);
+        const Den& d = den_state_[k];
+        if (!d.alive || d.rest > 0 || !within(d.pos, c, 6.0f) || distance(beast, c) < 12.0f) continue;
+        bool inside = false, doorway = false;
+        for (const Body& b : heroes) {
+            if (within(b.pos, c, kSealInsideM)) inside = true;
+            else if (distance(b.pos, c) < 16.0f) doorway = true;  // someone in a hallway that would vanish
+        }
+        if (!inside || doorway) continue;
+        rooms::Links shut = links_;
+        for (int l = 0; l < rooms::kLinks; ++l)
+            if (const rooms::Ends e = rooms::ends(l); e.a == den_rooms_[k] || e.b == den_rooms_[k]) shut.set(l, false);
+        before_seal_ = links_;
+        sealed_ = int(k), seal_left_ = kSealTicks;
+        apply(shut);
+        out.sealed = true;
+        return true;
+    }
+    return false;
 }
 
 Vec2 MazeHost::heart_pos() const { return maze_to_world_pos(maze_cell_centre(kCentre, kCentre)); }
@@ -272,6 +322,7 @@ MazeHost::Outcome MazeHost::step(const std::vector<Body>& heroes) {
         for (size_t v = 0; v < vaults_.size(); ++v)
             if (!vaults_[v].taken && distance(b.pos, vaults_[v].pos) <= kVaultReachM) {
                 vaults_[v].taken = true;
+                ++deeds_[b.id];
                 out.looted.push_back({b.id, v});
             }
     }
@@ -289,11 +340,14 @@ MazeHost::Outcome MazeHost::step(const std::vector<Body>& heroes) {
         }
         a.standing = a.rest > 0 ? std::map<uint32_t, int>{} : std::move(standing);
     }
+    bool stir = false;  // greed stirs the Labyrinth: an emptied hoard redraws every hallway but those at a hero's room
     for (const Body& b : heroes)
         for (size_t h = 0; h < hoards_.size(); ++h)
             if (!hoards_[h].taken && distance(b.pos, hoards_[h].pos) <= kHoardReachM) {
                 hoards_[h].taken = true;
                 out.hoards.push_back({b.id, h});
+                ++deeds_[b.id];
+                stir = true;
             }
     for (const Body& b : heroes)
         if (exit_rest_ == 0 && distance(b.pos, exit_pos()) <= kExitReachM) {
@@ -302,12 +356,14 @@ MazeHost::Outcome MazeHost::step(const std::vector<Body>& heroes) {
             moved = true;
         }
     in_room_ = std::move(now_in);
-    if (moved) {
+    const bool walls = step_seal(heroes, out);
+    out.shifted = walls;
+    if (sealed_ < 0 && !walls && (moved || stir)) {
         const auto before = links_;
         std::vector<Body> staying;
         for (const Body& b : heroes)
             if (std::find(out.escaped.begin(), out.escaped.end(), b.id) == out.escaped.end()) staying.push_back(b);
-        shift(staying);
+        shift(staying, stir && !moved ? kStirKeepM : kShiftKeepM);
         out.shifted = !(links_ == before);
     }
     const labyrinth::StepResult r = minotaur_->step(std::span<const labyrinth::Intruder>(in.data(), in.size()));

@@ -33,7 +33,8 @@ void GameServer::maze_reset() {
     for (size_t i = 0; i < inside.size() && i < surface.size(); ++i) portals.push_back({surface[i], inside[i]});
     sim_->set_maze(maze_->map(), std::move(portals));
     const std::vector<Vec2> dens = maze_->dens();
-    for (size_t i = 0; i < dens.size(); ++i) sim_->add_maze_beast(dens[i], i % 2 ? 2 : 3);  // lions and werewolves
+    maze_dens_.clear();
+    for (size_t i = 0; i < dens.size(); ++i) maze_dens_.push_back(sim_->add_maze_beast(dens[i], i % 2 ? 2 : 3));  // lions and werewolves
 }
 
 void GameServer::maze_tick() {
@@ -58,6 +59,10 @@ void GameServer::maze_tick() {
     std::vector<MazeHost::Body> bodies;
     for (const auto& [id, h] : sim_->heroes())
         if (h.alive && h.shield <= 0 && in_maze(h.pos)) bodies.push_back({id, h.pos, h.javelin_cd > kJavelinPeriod * 0.5f || h.dash_left > 0});
+    for (size_t i = 0; i < maze_dens_.size(); ++i)
+        if (const auto it = sim_->beasts().find(maze_dens_[i]); it != sim_->beasts().end()) maze_->set_den_beast(i, it->second.hp > 0, it->second.pos);
+    for (const auto& [id, h] : sim_->heroes())
+        if (!h.alive || !in_maze(h.pos)) maze_->forget(id);
     const MazeHost::Outcome out = maze_->step(bodies);
     if (out.shifted) sim_->set_maze_map(maze_->map());
     const uint32_t rooms_first = maze_vault_first_ + uint32_t(maze_->vaults().size() + 3);
@@ -71,7 +76,11 @@ void GameServer::maze_tick() {
     for (uint32_t id : out.escaped) {
         const auto it = sim_->heroes().find(id);
         if (it == sim_->heroes().end() || sim_->portals().empty()) continue;
-        sim_->pay_maze_loot(maze_vault_first_ + uint32_t(maze_->vaults().size() + 1), it->second.owner, config_.maze_exit_drachma, config_.maze_exit_kleos, config_.maze_exit_goods);
+        const int deeds = maze_->deeds(id);
+        sim_->pay_maze_loot(maze_vault_first_ + uint32_t(maze_->vaults().size() + 1), it->second.owner,
+                            config_.maze_exit_drachma + deeds * config_.maze_deed_drachma,
+                            config_.maze_exit_kleos + deeds * config_.maze_deed_kleos, config_.maze_exit_goods);
+        maze_->forget(id);
         sim_->teleport_hero(id, sim_->portals()[sim_->tick_count() % sim_->portals().size()].surface);  // out by some door
     }
     for (const auto& [id, v] : out.looted) {

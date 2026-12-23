@@ -419,7 +419,7 @@ public:
     // The hallways moved: the same Labyrinth with other walls (portals and the Minotaur stay).
     void set_maze_map(std::shared_ptr<const GameMap> maze);
     // A beast that lives in a Labyrinth room (`at` in the shifted frame). Javelins, pay and respawn are as outside.
-    void add_maze_beast(Vec2 at, uint8_t kind);
+    uint32_t add_maze_beast(Vec2 at, uint8_t kind);
     void heal_hero(uint32_t hero_id);  // back to full health
     void set_maze(std::shared_ptr<const GameMap> maze, std::vector<MazePortal> portals);
     const GameMap* maze() const { return maze_.get(); }
