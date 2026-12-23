@@ -1005,7 +1005,7 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
 
     // The sky is about to strike where he stands: get out from under it.
     for (const Sim::Omen& o : sim.omens()) {
-        if (o.power != Power::Smite && o.power != Power::Earthquake) continue;
+        if (o.power != Power::Smite && o.power != Power::Earthquake && o.power != Power::RaiseCrag && o.power != Power::River) continue;
         if (distance(h.pos, o.aim) > o.radius + 1.0f) continue;
         const Vec2 away = distance(h.pos, o.aim) < 0.1f ? Vec2{1, 0} : normalized(h.pos - o.aim);
         const float base = std::atan2(away.y, away.x);
