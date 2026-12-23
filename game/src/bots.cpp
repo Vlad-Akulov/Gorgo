@@ -54,6 +54,7 @@ void Bot::think(Sim& sim, uint8_t player) {
     answer_deals(sim, player);
     if (p->faction == Faction::Thebes || p->faction == Faction::Athens) safe_passage(sim, player), hired_guard(sim, player);
     if (p->faction == Faction::Merchants) safe_passage(sim, player);
+    if (p->faction == Faction::Thebes || p->faction == Faction::Athens) rivalry(sim, player);
     if (p->faction == Faction::Sparta) think_sparta(sim, player);
     else if (p->faction == Faction::Thebes) think_thebes(sim, player);
     else if (p->faction == Faction::Gods) think_gods(sim, player);
@@ -112,6 +113,26 @@ void Bot::safe_passage(Sim& sim, uint8_t player) {
     }
     const Stance stance = want ? Stance::Friendly : Stance::Enemy;
     if (sim.stance(player, Faction::Sparta) != stance) sim.set_stance(player, Faction::Sparta, stance);
+}
+
+// A city that sees the other running away with the match makes war on it: its Traders become fair game and trade shuts.
+// It makes peace once the gap has closed. A war a person started with their own blows is left alone.
+void Bot::rivalry(Sim& sim, uint8_t player) {
+    if (clock_ < next_rivalry_) return;
+    next_rivalry_ = clock_ + 5.0;
+    const Faction mine = sim.player(player)->faction;
+    const Faction them = mine == Faction::Thebes ? Faction::Athens : Faction::Thebes;
+    const Player* rival = nullptr;
+    for (size_t i = 0; i < sim.player_count(); ++i)
+        if (sim.player(uint8_t(i))->faction == them) rival = sim.player(uint8_t(i));
+    if (!rival) return;
+    const int gap = sim.kleos(them) - sim.kleos(mine), near = sim.config().kleos_goal * 6 / 10;
+    const bool hostile = sim.stance(player, them) == Stance::Enemy;
+    if (!hostile && gap >= 50 && sim.kleos(them) >= near && sim.pact().state != PactState::Running) {
+        if (sim.set_stance(player, them, Stance::Enemy) == CommandResult::Ok) at_war_ = true;
+    } else if (hostile && gap < 20 && (at_war_ || (rival->bot && sim.kleos(mine) - sim.kleos(them) < 20))) {
+        if (sim.set_stance(player, them, Stance::Neutral) == CommandResult::Ok) at_war_ = false;
+    }
 }
 
 // ---- Athens: tend the farms, haul grain, make arms, raise hoplites, and answer a hero who comes near ----------------------
@@ -243,7 +264,7 @@ void Bot::think_athens(Sim& sim, uint8_t player) {
     if (save) {}
     else if (traders == 0 && sim.config().economy.scarce) sow(BuildingKind::ToothField, UnitKind::Trader);  // nothing moves without one
     else if (workers < std::min(3 * farms, 8)) sow(BuildingKind::ToothField, UnitKind::Worker);
-    else if (traders < 2 + (farms >= 3)) sow(BuildingKind::ToothField, UnitKind::Trader);
+    else if (traders < (sim.config().economy.scarce ? 3 : 2) + (farms >= 3)) sow(BuildingKind::ToothField, UnitKind::Trader);
     else if (!(p.adamant > 0 && sow(BuildingKind::Workshop, UnitKind::Brute)) && !sow(BuildingKind::Workshop, UnitKind::Hoplite) && p.bronze > (sim.config().economy.scarce ? 12 : 250) && ++sow_counter_ % 3 == 0) sow(BuildingKind::ToothField, UnitKind::Slinger);
     // Defend: hoplites go for a hero near anything of ours, otherwise stand by the workshop.
     const Hero* hero = nullptr;
@@ -655,6 +676,23 @@ void Bot::route_traders(Sim& sim, uint8_t player) {
         if (u.owner != player || u.kind != UnitKind::Trader || u.hp <= 0) continue;
         const int k = n++;
         if ((u.cargo > 0 || u.timber > 0) && u.route[0]) continue;  // finish the run first
+        // The road between a post and the Exchange pays for the walking: the Traders past those with other work run it.
+        // (Scarce economy only: a couple of silver is nothing in classic money.)
+        const bool road = sim.config().economy.scarce && sim.shop().exists() && (p.faction == Faction::Athens ? k >= 2 : k >= 1 && !(k == 1 && sim.pact().state == PactState::Running && sim.pact().kind == PactKind::Grain));
+        if (road) {
+            if (u.route[0] && Place(u.kinds[0]) == Place::Post && Place(u.kinds[1]) == Place::Exchange) continue;
+            if (const uint32_t post = sim.nearest_place(player, Place::Post, u.pos)) {
+                Command c;
+                c.type = Command::Type::Move;
+                c.units = {id};
+                c.target = sim.place_pos(post);
+                sim.command(player, c);
+                c.target = sim.shop().pos;
+                c.building = 1;  // (the second end, as Shift does)
+                sim.command(player, c);
+                continue;
+            }
+        }
         std::vector<Place> wants;
         if (p.faction == Faction::Athens) {
             if (k == 0 && bare_forge && p.bronze >= a.timber_price) wants = {Place::Sawmill, Place::Farm};
@@ -739,8 +777,7 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
     if (sim.config().economy.tiered) thebes_build(sim, player);
     thebes_shop(sim, player);
 
-    // Trade: Traders run the posts and the port by themselves (and carry the Spartan's goods), once there is Bronze to spare;
-    // a second one when the purse is fat.
+    // Trade: one Trader for Grain and one on the paying road, once there is Bronze to spare; a third when the purse is fat.
     const double k = sim.config().economy.scarce ? 1.0 / 15.0 : 1.0;
     if (sim.player(player)->bronze >= 60 * k && sim.port().exists()) {
         int traders = 0;
@@ -748,7 +785,8 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
         for (const auto& [bid, b] : sim.buildings())
             if (b.owner == player)
                 for (const auto& q : b.queue) traders += q == UnitKind::Trader;
-        const bool have = traders >= (sim.player(player)->bronze >= 160 * k ? 2 : 1);
+        const int few = sim.config().economy.scarce ? 2 : 1;  // the second runs the paying road
+        const bool have = traders >= (sim.player(player)->bronze >= 160 * k ? few + 1 : few);
         if (!have)
             for (const auto& [id, b] : sim.buildings()) {
                 if (b.kind != BuildingKind::ToothField || b.owner != player || b.build_left > 0 || b.queue.size() >= 2) continue;
@@ -1141,6 +1179,18 @@ void Bot::shop_actions(Sim& sim, uint8_t player) {
             sell.building = to == Faction::Thebes ? (bars ? kAdamantToThebes : kPeltsToThebes) : (bars ? kAdamantToAthens : kPeltsToAthens);
             did |= sim.command(player, sell) == CommandResult::Ok;
         }
+    // All three weapons on the counter are his and there is money over: ask for three others.
+    {
+        const Player& p = *sim.player(player);
+        bool all = true;
+        for (int slot = 0; slot < kWeaponOffers; ++slot) all &= p.owns(sim.weapon_on_sale(slot));
+        if (all && p.drachma >= sim.reroll_price() + 100) {
+            Command again;
+            again.type = Command::Type::Buy;
+            again.building = kRerollItem;
+            did |= sim.command(player, again) == CommandResult::Ok;
+        }
+    }
     Command loot;
     loot.type = Command::Type::Loot;
     if (sim.shop().till >= 120) did |= sim.command(player, loot) == CommandResult::Ok;
@@ -1151,7 +1201,18 @@ void Bot::shop_actions(Sim& sim, uint8_t player) {
 void Bot::think_sparta(Sim& sim, uint8_t player) {
     const Player& p = *sim.player(player);
     auto hit = sim.heroes().find(p.hero);
-    if (hit == sim.heroes().end() || !hit->second.alive) return;
+    if (hit == sim.heroes().end()) return;
+    if (!hit->second.alive) {
+        // Fallen with something to sell or spend: stand up by the Exchange, where the roads meet, if it is clear.
+        const bool business = p.pelts > 0 || p.adamant > 0 || p.goods > 0 || p.drachma >= 80;
+        if (hit->second.spawn_choice == 0 && business && sim.shop().exists() && !(sim.spawn_danger(player) & (1 << 2))) {
+            Command c;
+            c.type = Command::Type::Buy;
+            c.building = kSpawnItemBase + 2;
+            sim.command(player, c);
+        }
+        return;
+    }
     const Hero& h = hit->second;
     const GameMap& map = sim.map();
 
