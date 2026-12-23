@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+"""Builds client/assets/icons.ttf, the resource icons (docs/features/resource-icons.md). Needs `pip install fonttools`.
+
+A colour font (COLR) so that an icon is one character inside any piece of text and scales with it."""
+import math
+import pathlib
+
+from fontTools.colorLib.builder import buildCOLR, buildCPAL
+from fontTools.fontBuilder import FontBuilder
+from fontTools.pens.ttGlyphPen import TTGlyphPen
+
+CX, CY = 500, 330  # the middle of an icon: level with the middle of a capital letter
+
+
+def circle(x, y, r, n=24):
+    return [(x + r * math.cos(2 * math.pi * i / n), y + r * math.sin(2 * math.pi * i / n)) for i in range(n)]
+
+
+def oval(x, y, rx, ry, turn=0.0, n=16):
+    c, s = math.cos(turn), math.sin(turn)
+    pts = [(rx * math.cos(2 * math.pi * i / n), ry * math.sin(2 * math.pi * i / n)) for i in range(n)]
+    return [(x + px * c - py * s, y + px * s + py * c) for px, py in pts]
+
+
+def star(x, y, r, inner):
+    return [(x + (r if i % 2 == 0 else inner) * math.cos(math.pi / 2 + math.pi * i / 5),
+             y + (r if i % 2 == 0 else inner) * math.sin(math.pi / 2 + math.pi * i / 5)) for i in range(10)]
+
+
+def bar(a, b, w):
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    d = math.hypot(dx, dy)
+    nx, ny = -dy / d * w / 2, dx / d * w / 2
+    return [(a[0] + nx, a[1] + ny), (b[0] + nx, b[1] + ny), (b[0] - nx, b[1] - ny), (a[0] - nx, a[1] - ny)]
+
+
+DARK = "#141018"
+# name: (code point, [(colour, [outline, ...]), ...]) painted in order, the first being the dark rim behind it all.
+ICONS = {
+    "silver": (0xE000, [(DARK, [circle(CX, CY, 440)]), ("#aab4c4", [circle(CX, CY, 390)]), ("#e8eef8", [circle(CX, CY, 290)]),
+                        ("#8c98ac", [circle(CX, CY, 170)]), ("#e8eef8", [circle(CX, CY, 95)])]),
+    "drachma": (0xE001, [(DARK, [circle(CX, CY, 440)]), ("#c8901c", [circle(CX, CY, 390)]), ("#ffd352", [circle(CX, CY, 300)]),
+                         ("#8a5a08", [[(CX, CY + 210), (CX + 200, CY - 140), (CX - 200, CY - 140)]]), ("#ffd352", [[(CX, CY + 60), (CX + 75, CY - 70), (CX - 75, CY - 70)]])]),
+    "wood": (0xE002, [(DARK, [bar((270, 180), (740, 500), 450), circle(270, 180, 225), circle(740, 500, 225)]),
+                      ("#8a5328", [bar((270, 180), (740, 500), 360), circle(740, 500, 180)]), ("#e0ac6c", [circle(270, 180, 180)]),
+                      ("#a96e3a", [circle(270, 180, 105)]), ("#e0ac6c", [circle(270, 180, 50)])]),
+    "grain": (0xE003, [(DARK, [bar((500, -110), (500, 500), 150), oval(500, 650, 120, 175)] +
+                        [oval(500 + s * 150, y, 120, 180, -s * 0.7) for s in (-1, 1) for y in (140, 330, 500)]),
+                       ("#b8901c", [bar((500, -80), (500, 500), 70)]),
+                       ("#ffd94a", [oval(500, 650, 80, 135)] + [oval(500 + s * 150, y, 75, 135, -s * 0.7) for s in (-1, 1) for y in (140, 330, 500)])]),
+    "arms": (0xE004, [(DARK, [bar((120, -60), (880, 720), 150), circle(500, 300, 360)]), ("#dfe6ee", [bar((150, -30), (790, 627), 60), [(930, 770), (730, 690), (850, 570)]]),
+                      ("#b86a26", [circle(500, 300, 310)]), ("#e69c48", [circle(500, 300, 220)]), ("#7c4214", [circle(500, 300, 80)])]),
+    "goods": (0xE005, [(DARK, [oval(500, 230, 400, 370), [(290, 800), (710, 800), (590, 520), (410, 520)]]),
+                       ("#c08c56", [oval(500, 230, 345, 315), [(350, 750), (650, 750), (560, 510), (440, 510)]]),
+                       ("#7a3f22", [bar((370, 540), (630, 540), 80)]), ("#e3bc84", [oval(380, 270, 70, 150, -0.3)])]),
+    "pelts": (0xE006, [(DARK, [[(100, 740), (360, 640), (500, 790), (640, 640), (900, 740), (770, 440), (930, -20), (660, 60), (500, -130), (340, 60), (70, -20), (230, 440)]]),
+                       ("#d8a066", [[(180, 660), (375, 575), (500, 700), (625, 575), (820, 660), (695, 440), (840, 60), (640, 130), (500, -40), (360, 130), (160, 60), (305, 440)]]),
+                       ("#8c5a30", [oval(500, 330, 90, 210)])]),
+    "adamant": (0xE007, [(DARK, [[(500, -130), (50, 450), (260, 770), (740, 770), (950, 450)]]), ("#4a63e0", [[(500, -50), (120, 440), (290, 705), (710, 705), (880, 440)]]),
+                         ("#8fb0ff", [[(120, 440), (880, 440), (710, 705), (290, 705)]]), ("#d6e4ff", [[(350, 440), (500, 705), (650, 440)]]),
+                         ("#6f8cf4", [[(350, 440), (650, 440), (500, -50)]])]),
+    "devotion": (0xE008, [(DARK, [[(500, 820), (780, 450), (850, 190), (720, -40), (500, -130), (280, -40), (150, 190), (220, 450), (350, 340)]]),
+                          ("#9a4fe0", [[(500, 720), (720, 420), (780, 190), (675, 10), (500, -60), (325, 10), (220, 190), (270, 390), (375, 270)]]),
+                          ("#e7b8ff", [[(500, 420), (630, 160), (590, 30), (500, -10), (410, 30), (370, 160)]])]),
+    "kleos": (0xE009, [(DARK, [star(500, 300, 520, 250)]), ("#ffcc33", [star(500, 310, 430, 190)]), ("#fff0a8", [star(500, 310, 200, 95)])]),
+    "pop": (0xE00A, [(DARK, [circle(500, 560, 240), [(90, -120), (140, 190), (330, 320), (670, 320), (860, 190), (910, -120)]]),
+                     ("#e8d2b4", [circle(500, 560, 180)]), ("#7fb2e8", [[(155, -60), (195, 155), (355, 260), (645, 260), (805, 155), (845, -60)]])]),
+}
+
+
+def draw(outlines):
+    pen = TTGlyphPen(None)
+    for pts in outlines:
+        area = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(pts, pts[1:] + pts[:1]))
+        pts = pts if area < 0 else pts[::-1]  # all clockwise, so overlapping parts of a layer stay filled
+        pen.moveTo((round(pts[0][0]), round(pts[0][1])))
+        for x, y in pts[1:]:
+            pen.lineTo((round(x), round(y)))
+        pen.closePath()
+    return pen.glyph()
+
+
+def main():
+    order, glyphs, cmap, layers, palette = [".notdef", "space"], {".notdef": draw([]), "space": draw([])}, {32: "space"}, {}, []
+    for name, (code, parts) in ICONS.items():
+        base = "icon_" + name
+        order.append(base)
+        glyphs[base] = draw([o for _, outs in parts for o in outs])  # what a renderer without colour would show
+        cmap[code] = base
+        layers[base] = []
+        for i, (colour, outs) in enumerate(parts):
+            if colour not in palette:
+                palette.append(colour)
+            layer = f"{base}.{i}"
+            order.append(layer)
+            glyphs[layer] = draw(outs)
+            layers[base].append((layer, palette.index(colour)))
+    fb = FontBuilder(1000, isTTF=True)
+    fb.setupGlyphOrder(order)
+    fb.setupCharacterMap(cmap)
+    fb.setupGlyf(glyphs)
+    glyf = fb.font["glyf"]
+    fb.setupHorizontalMetrics({g: (1060, getattr(glyf[g], "xMin", 0)) for g in order})
+    fb.setupHorizontalHeader(ascent=850, descent=-150)  # inside the text font's own, so lines do not grow
+    fb.setupNameTable({"familyName": "Gorgo Icons", "styleName": "Regular"})
+    fb.setupOS2(sTypoAscender=850, sTypoDescender=-150, usWinAscent=850, usWinDescent=150)
+    fb.setupPost()
+    fb.font["COLR"] = buildCOLR(layers, version=0)
+    fb.font["CPAL"] = buildCPAL([[tuple(int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)) + (1.0,) for c in palette]])
+    fb.font["head"].created = fb.font["head"].modified = 0  # the same input gives the same file
+    fb.font.recalcTimestamp = False
+    out = pathlib.Path(__file__).resolve().parent.parent / "client" / "assets" / "icons.ttf"
+    fb.save(out)
+    print(out, out.stat().st_size, "bytes")
+
+
+if __name__ == "__main__":
+    main()

@@ -196,6 +196,8 @@ const ARGO := {
 	],
 }
 
+const TradeInfo := preload("res://scripts/trade_info.gd")
+
 const TEXT_W := 1220  # wide, with long tables in two columns, so every seat's page is full size in a 720 window
 const KEY_W := 175
 var faction := 1
@@ -235,19 +237,45 @@ func _ready() -> void:
 	_panel.add_child(col)
 
 	col.add_child(_label(data.title, 30, UiKit.accent_text()))
+
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 8)
+	col.add_child(tabs)
+	var page := VBoxContainer.new()  # how this seat plays
+	page.add_theme_constant_override("separation", 5)
+	col.add_child(page)
+	var trading := _trading_page()
+	col.add_child(trading)
+	var group := ButtonGroup.new()
+	for name: String in ["Controls", "Trading"]:
+		var tab := Button.new()
+		tab.text = name
+		tab.toggle_mode = true
+		tab.button_group = group
+		tab.add_theme_color_override("font_pressed_color", UiKit.accent_text())
+		tab.add_theme_color_override("font_color", UiKit.MUTED)
+		tab.focus_mode = Control.FOCUS_NONE
+		tab.button_pressed = name == "Controls"
+		tab.custom_minimum_size = Vector2(160, 32)
+		var on_trading := name == "Trading"
+		tab.pressed.connect(func() -> void:
+			page.visible = not on_trading
+			trading.visible = on_trading)
+		tabs.add_child(tab)
+
 	var goal := _label(data.goal, 16, Color(0.92, 0.92, 0.95))
 	goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	goal.custom_minimum_size = Vector2(TEXT_W, 0)
-	col.add_child(goal)
+	page.add_child(goal)
 
-	col.add_child(_label("Controls", 20, UiKit.accent_text()))
+	page.add_child(_label("Controls", 20, UiKit.accent_text()))
 	var rows: Array = data.controls + [["F8 / F9 / F10", "Sound off and on / quieter / louder"]]
 	var across := 2 if rows.size() > 12 else 1
 	var grid := GridContainer.new()
 	grid.columns = 2 * across
 	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 2)
-	col.add_child(grid)
+	page.add_child(grid)
 	var down := ceili(rows.size() / float(across))
 	for i in down:  # read down the first column, then the second
 		for c in across:
@@ -260,12 +288,12 @@ func _ready() -> void:
 			what.custom_minimum_size = Vector2((TEXT_W - across * (KEY_W + 24)) / across, 0)
 			grid.add_child(what)
 
-	col.add_child(_label("Tips", 20, UiKit.accent_text()))
+	page.add_child(_label("Tips", 20, UiKit.accent_text()))
 	for t in data.tips:
 		var l := _label("- " + t, 14, Color(0.85, 0.88, 0.92))
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.custom_minimum_size = Vector2(TEXT_W, 0)
-		col.add_child(l)
+		page.add_child(l)
 
 	var btns := HBoxContainer.new()
 	btns.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -289,6 +317,31 @@ func _ready() -> void:
 	_panel.minimum_size_changed.connect(_fit)
 	get_viewport().size_changed.connect(_fit)
 	_fit()
+
+## Every trade in the game: what goes where, who does it and what changes hands.
+func _trading_page() -> VBoxContainer:
+	var page := VBoxContainer.new()
+	page.add_theme_constant_override("separation", 5)
+	page.visible = false
+	for part: Array in [[TradeInfo.ROUTES_TITLE, TradeInfo.ROUTES], [TradeInfo.OTHER_TITLE, TradeInfo.OTHER]]:
+		page.add_child(_label(part[0], 18, UiKit.accent_text()))
+		var grid := GridContainer.new()
+		grid.columns = 3
+		grid.add_theme_constant_override("h_separation", 12)
+		grid.add_theme_constant_override("v_separation", 2)
+		page.add_child(grid)
+		for row: Array in part[1]:
+			for i in 3:
+				var cell := _label(row[i], 14, [Color(1, 0.9, 0.55), Color(0.75, 0.82, 0.92), Color(0.9, 0.9, 0.93)][i])
+				cell.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				cell.custom_minimum_size = Vector2([330, 140, TEXT_W - 494][i], 0)
+				grid.add_child(cell)
+	for t: String in TradeInfo.NOTES:
+		var l := _label("- " + t, 14, Color(0.85, 0.88, 0.92))
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size = Vector2(TEXT_W, 0)
+		page.add_child(l)
+	return page
 
 ## The whole page on screen, Resume button included: full size where it fits, scaled down where it does not.
 func _fit() -> void:

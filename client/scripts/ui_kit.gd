@@ -145,7 +145,7 @@ static func _fit_bar(top: PanelContainer) -> void:
 		if not l.has_meta("base_size"):
 			l.set_meta("base_size", l.get_theme_font_size("font_size"))
 		if l.visible:
-			need += l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_meta("base_size")).x
+			need += l.get_theme_font("font").get_string_size(l.atr(l.text), HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_meta("base_size")).x
 	for row: HBoxContainer in top.find_children("*", "HBoxContainer", true, false):
 		need += row.get_theme_constant("separation") * (row.get_child_count() - 1)
 	var factor := clampf((top.get_viewport_rect().size.x - 4.0) / need, 0.7, 1.0)

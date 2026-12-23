@@ -6,6 +6,7 @@ extends Control
 # Numbers match docs/prototype.md: mine strip 4 s alone within 8 m (+3 Kleos),
 # a held Standard +1 Kleos per 5 s, max 2 Standards.
 
+const IconText := preload("res://scripts/icon_text.gd")
 const MINE_RADIUS := 8.0
 const RAID_TIME := 4.0
 const GOLD := Color(1.0, 0.82, 0.35)
@@ -550,6 +551,7 @@ func _draw() -> void:
 const SIGHT := 90.0
 
 func _marker(p: Vector3, col: Color, text: String, edge_arrow := false) -> void:
+	text = IconText.mark(text)
 	if not edge_arrow and camera.global_position.distance_to(p) > SIGHT:
 		return
 	var sz := get_viewport_rect().size
