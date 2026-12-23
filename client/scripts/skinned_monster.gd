@@ -3,7 +3,7 @@ extends Node3D
 ## A view tells it how the fight stands with two metas on this node, as for monster_rig.gd: "lunge" (0..1, the
 ## strike) and "rear" (0..1, gathering itself). Legs walk by how far the node has actually moved.
 
-const SIZE := {"chimera": 1.25, "manticore": 1.2, "cyclops": 1.0, "harpy": 1.05, "griffin": 1.1, "hydra": 1.0, "boar": 1.1, "wolf": 1.15}  # the sculpt is scaled to the size the server's hitbox was set for
+const SIZE := {"chimera": 1.25, "manticore": 1.2, "cyclops": 1.0, "harpy": 1.05, "griffin": 1.1, "hydra": 1.0, "boar": 1.1, "wolf": 1.15, "werewolf": 1.05}  # the sculpt is scaled to the size the server's hitbox was set for
 const FAR_M := 40.0              # beyond this the light mesh stands in
 
 static var _templates: Dictionary = {}
@@ -128,6 +128,34 @@ func _pose_cyclops(rear: float, lunge: float) -> void:
 	_struck = lunge > 0.05
 
 
+## Lopes hunched with its long arms swinging; gathering itself it throws them wide and howls, striking it rakes both
+## claws down and across.
+func _pose_werewolf(rear: float, lunge: float) -> void:
+	var step := _walked * 2.4
+	var breath := sin(_t * 2.4)
+	var free := 1.0 - maxf(rear, lunge)
+	for side: Array in [["l", -1.0, 0.0], ["r", 1.0, PI]]:
+		var n := String(side[0])
+		var s := float(side[1])
+		var p := step + float(side[2])
+		var swing := sin(p) * _gait
+		var lift := maxf(0.0, cos(p)) * _gait
+		_turn("leg_%s_up" % n, swing * 0.55 + lift * 0.2)
+		_turn("leg_%s_lo" % n, -lift * 0.5)
+		_turn("leg_%s_paw" % n, lift * 0.45)
+		_turn("arm_" + n, -swing * 0.55 * free + rear * 0.5 + lunge * 1.7, -s * lunge * 0.45, s * (rear * 1.25 + breath * 0.03 + 0.04))
+		_turn("fore_" + n, (0.18 - swing * 0.2) * free + rear * 0.7 + lunge * 0.3)
+		_turn("hand_" + n, rear * 0.25 - lunge * 0.3)
+	_turn("hips", 0.0, sin(step) * 0.1 * _gait, sin(step) * 0.04 * _gait)
+	_turn("spine", -0.12 * _gait + rear * 0.18 - lunge * 0.25, -sin(step) * 0.06 * _gait)
+	_turn("chest", breath * 0.025 + rear * 0.15 - lunge * 0.2, -sin(step) * 0.08 * _gait)
+	_turn("neck", rear * 0.35 + lunge * 0.15, sin(_t * 0.8) * 0.22 * free)
+	_turn("head", sin(_t * 1.3) * 0.05 + rear * 0.4 + lunge * 0.1, sin(_t * 1.1) * 0.14 * free)
+	_turn("jaw", -maxf(0.0, breath) * 0.1 - rear * 0.45 - lunge * 0.3)
+	for i in 2:
+		_turn("tail%d" % (i + 1), rear * 0.3, sin(_t * 2.1 - i * 0.8) * 0.2)
+
+
 ## The boulder leaves his hands: it drops, then rolls straight on as the server's does.
 func _bowl() -> void:
 	if not is_inside_tree():
@@ -178,6 +206,9 @@ func _pose(delta: float) -> void:
 	var step := _walked * 2.2
 	if kind == "cyclops":
 		_pose_cyclops(rear, lunge)
+		return
+	if kind == "werewolf":
+		_pose_werewolf(rear, lunge)
 		return
 	if kind == "hydra":
 		_pose_hydra(rear, lunge)
