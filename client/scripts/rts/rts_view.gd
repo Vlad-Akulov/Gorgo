@@ -690,9 +690,13 @@ var _town: Node3D  # the merchants' trading post at the shop spot
 ## `entity` (optional) shows that glb instead of the coloured pillar; a pillar remains the fallback.
 func _trade_mark(key: String, color: Color, radius: float, height: float, pos: Vector2, entity := "") -> void:
 	if not _trade_marks.has(key) and entity != "":
-		var model := Models.instance(entity)
-		if model == null:
-			model = Models.built(entity)
+		var model: Node3D
+		if entity in FpsModels.BEAST_MODELS or entity.begins_with("lernaean_hydra"):  # as the Spartan sees them: sized and moving
+			model = FpsModels.make(entity, FpsModels.beast_placeholder)
+		else:
+			model = Models.instance(entity)
+			if model == null:
+				model = Models.built(entity)
 		if model != null:
 			model.set_meta("legs", LegRig.rig_beast(entity, model))  # (empty for all but the beasts)
 			var holder := Node3D.new()
@@ -807,7 +811,7 @@ func _update_trade_marks(w: Dictionary) -> void:
 				_trade_mark(mark_key, Color(0.9, 0.3, 0.25), 0.8, 1.6, at, model)
 				(_trade_marks[mark_key] as Node3D).set_meta("model", model)
 				if bk >= 8:  # a flier rides at the height the server gives it
-					(_trade_marks[mark_key] as Node3D).set_meta("alt", FpsModels.FLIGHT_HEIGHT[(int(o[5]) >> 2) & 3])
+					((_trade_marks[mark_key] as Node3D).get_child(0) as Node3D).set_meta("alt", FpsModels.FLIGHT_HEIGHT[(int(o[5]) >> 2) & 3])
 				key = "%s_%d" % [key, bk]
 				(_trade_marks[key] as Node3D).visible = (int(o[5]) & 1) == 0
 			2:
