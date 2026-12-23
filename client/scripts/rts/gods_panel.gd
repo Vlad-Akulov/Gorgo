@@ -4,19 +4,19 @@ extends CanvasLayer
 # Mirrors game/src/gods.cpp's power table; the server is the authority on cost and cooldown.
 
 const POWERS := [
-	{"id": 1, "name": "Lame foot", "cost": 40, "aim": false, "what": "Slows the Spartan"},
-	{"id": 2, "name": "Bad harvest", "cost": 60, "aim": false, "what": "Halves Thebes income"},
+	{"id": 1, "name": "Lame foot", "cost": 40, "aim": false, "what": "Slows every fighter and beast on the map"},
+	{"id": 2, "name": "Bad harvest", "cost": 60, "aim": false, "what": "Halves what every side earns"},
 	{"id": 3, "name": "Market fever", "cost": 40, "aim": false, "what": "Shop prices up"},
 	{"id": 4, "name": "Earthquake", "cost": 80, "aim": true, "what": "Hurts and stuns at a point"},
 	{"id": 5, "name": "Summon beast", "cost": 70, "aim": true, "what": "A hostile beast at a point"},
-	{"id": 6, "name": "Stillness", "cost": 60, "aim": false, "what": "Tooth fields stop sowing for a while"},
+	{"id": 6, "name": "Stillness", "cost": 60, "aim": false, "what": "Nothing is raised, forged, sailed or recharged for a while"},
 	{"id": 7, "name": "Rouse the beasts", "cost": 50, "aim": false, "what": "Dead beasts return; every beast hunts from farther"},
 	{"id": 8, "name": "Wake the Minotaur", "cost": 90, "aim": false, "what": "It returns now, stronger (needs the Labyrinth)"},
-	{"id": 9, "name": "Plague", "cost": 70, "aim": false, "what": "Every Theban unit loses a quarter of its health"},
+	{"id": 9, "name": "Plague", "cost": 70, "aim": false, "what": "Every fighter and beast loses a quarter of its health"},
 	{"id": 10, "name": "Seal the shrines", "cost": 50, "aim": false, "what": "Every shrine rests for a minute"},
 	{"id": 11, "name": "Smite", "cost": 120, "aim": true, "what": "A thunderbolt kills everything in the marked circle 2.5 s after you cast"},
-	{"id": 15, "name": "Giant: crush", "cost": 200, "aim": true, "what": "Late game (6 min in): a giant tramples Theban units and buildings for 30 s"},
-	{"id": 16, "name": "Giant: hunt", "cost": 220, "aim": false, "what": "Late game (6 min in): a giant tracks down the Spartan for 30 s. He can outrun it, barely"},
+	{"id": 15, "name": "Giant: crush", "cost": 200, "aim": true, "what": "Late game (6 min in): a giant tramples whatever it finds for 30 s"},
+	{"id": 16, "name": "Giant: hunt", "cost": 220, "aim": true, "what": "Late game (6 min in): a giant hunts whoever stands nearest your mark, then more of their side, for 30 s"},
 	{"id": 19, "name": "Raise a crag", "cost": 60, "aim": true, "what": "A mountain bursts up on one tile and stays for the match"},
 	{"id": 20, "name": "Loose a river", "cost": 100, "aim": true, "what": "Water runs from the nearest shore to the point and stays"},
 	{"id": 21, "name": "Cleave a pass", "cost": 80, "aim": true, "what": "Aim at a mountain: a way opens through it"},
@@ -43,6 +43,7 @@ const DEAL_BUTTONS := [
 	{"id": 104, "name": "Ares' Banner", "to": "Thebes", "what": "Offer Thebes a full heal for every unit. Vow: 8 Kleos in 2 minutes, or their income is halved."},
 	{"id": 106, "name": "Minos' Descent", "to": "Spartan", "what": "Drop the Spartan into the Labyrinth with +30% health for good. Vow: 8 Kleos in 2 minutes, or he is slowed."},
 	{"id": 105, "name": "Poseidon's Tide", "to": "Merchants", "what": "Offer the Merchants 100 Silver. Vow: 8 Kleos in 2 minutes, or prices rise."},
+	{"id": 107, "name": "Hephaestus' Forge", "to": "Athens", "what": "Offer Athens 30 silver and every Farm filled with Grain. Vow: 8 Kleos in 2 minutes, or their income is halved."},
 ]
 var _deal_status: Label
 var _deal_buttons := {}
@@ -214,7 +215,7 @@ func _process(dt: float) -> void:
 		b.tooltip_text = str(p.what) + why
 	var cur: Dictionary = view._world.get("curses", {}) if view._world is Dictionary else {}
 	var parts := []
-	if float(cur.get("lame", 0)) > 0: parts.append("Spartan lame %ds" % ceili(float(cur.lame)))
+	if float(cur.get("lame", 0)) > 0: parts.append("Lame foot %ds" % ceili(float(cur.lame)))
 	if float(cur.get("harvest", 0)) > 0: parts.append("bad harvest %ds" % ceili(float(cur.harvest)))
 	if int(cur.get("market", 0)) > 0: parts.append("market fever %ds" % int(cur.market))
 	if int(cur.get("stillness", 0)) > 0: parts.append("stillness %ds" % int(cur.stillness))

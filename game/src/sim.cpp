@@ -639,8 +639,10 @@ void Sim::tick_hero(Hero& h, float dt) {
     h.javelin_cd = std::max(0.0f, h.javelin_cd - dt);
     h.plant_cd = std::max(0.0f, h.plant_cd - dt);
 
-    h.cry_cd = std::max(0.0f, h.cry_cd - dt);
-    h.volley_cd = std::max(0.0f, h.volley_cd - dt);
+    if (stillness_left_ <= 0) {  // the Gods' stillness: nothing recharges
+        h.cry_cd = std::max(0.0f, h.cry_cd - dt);
+        h.volley_cd = std::max(0.0f, h.volley_cd - dt);
+    }
     const bool next_down = (in.buttons & kBtnNextWeapon) != 0;
     if (next_down && !h.next_weapon_was_down) cycle_weapon(h);
     h.next_weapon_was_down = next_down;
@@ -941,7 +943,7 @@ bool Sim::find_target(const Unit& u, float range, uint32_t& out) const {
 void Sim::keep_clear(Unit& u, float dt) {
     for (const auto& [id, h] : heroes_) {
         if (!h.alive || spares(u.owner, h) || distance(u.pos, h.pos) >= kDrummerCrowded) continue;
-        const float speed = stats_of(u.kind).speed * kBackpedal * (u.chill > 0 ? 0.5f : 1.0f);
+        const float speed = stats_of(u.kind).speed * kBackpedal * (u.chill > 0 ? 0.5f : 1.0f) * god_pace();
         const Vec2 next = map_->move_and_slide(u.pos, normalized(u.pos - h.pos) * (speed * dt), stats_of(u.kind).radius);
         u.moving = distance(next, u.pos) > 1e-3f;
         u.heading = std::atan2(h.pos.y - u.pos.y, h.pos.x - u.pos.x);
@@ -1129,7 +1131,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                     return;
                 }
             }
-            follow_path(u, s.speed * beat_speed * (u.kind == UnitKind::Guard ? 1.0f : unit_speed_mult(u.owner) * (is_spearman(u.kind) ? 1.0f + 0.01f * float(config_.tannery.march_pct_per_level * march_level(u.owner)) : 1.0f)) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f) * (u.chill > 0 ? 0.5f : 1.0f), dt);
+            follow_path(u, s.speed * beat_speed * (u.kind == UnitKind::Guard ? 1.0f : unit_speed_mult(u.owner) * (is_spearman(u.kind) ? 1.0f + 0.01f * float(config_.tannery.march_pct_per_level * march_level(u.owner)) : 1.0f)) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f) * (u.chill > 0 ? 0.5f : 1.0f) * god_pace(), dt);
             // Progress is judged on net displacement over short windows: a unit shoving into a crowd moves
             // every tick and is pushed back every tick, so per-tick movement would look like progress.
             u.stall_clock += dt;
@@ -1185,7 +1187,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                 }
                 if (hero && u.kind == UnitKind::Slinger && edge < kSlingerCrowded) {  // slower backwards than he is forwards
                     const Vec2 away = normalized(u.pos - tpos);
-                    const Vec2 next = map_->move_and_slide(u.pos, away * (s.speed * kBackpedal * beat_speed * (u.chill > 0 ? 0.5f : 1.0f) * dt), s.radius);
+                    const Vec2 next = map_->move_and_slide(u.pos, away * (s.speed * kBackpedal * beat_speed * (u.chill > 0 ? 0.5f : 1.0f) * god_pace() * dt), s.radius);
                     u.moving = distance(next, u.pos) > 1e-3f;
                     u.pos = next;
                 }
@@ -1197,7 +1199,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                 u.path_index = 0;
                 u.repath_in = 0.4f;
             }
-            follow_path(u, s.speed * beat_speed * unit_speed_mult(u.owner) * (is_spearman(u.kind) ? 1.0f + 0.01f * float(config_.tannery.march_pct_per_level * march_level(u.owner)) : 1.0f) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f) * (u.chill > 0 ? 0.5f : 1.0f), dt);
+            follow_path(u, s.speed * beat_speed * unit_speed_mult(u.owner) * (is_spearman(u.kind) ? 1.0f + 0.01f * float(config_.tannery.march_pct_per_level * march_level(u.owner)) : 1.0f) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f) * (u.chill > 0 ? 0.5f : 1.0f) * god_pace(), dt);
             if (hero && u.kind == UnitKind::Shieldwall && distance(u.pos, tpos) < kWallTo) u.heading = std::atan2(tpos.y - u.pos.y, tpos.x - u.pos.x);  // shields front, whichever way the feet go
             return;
         }
@@ -1324,7 +1326,7 @@ float Sim::bronze_income() const {
 void Sim::tick_economy(float dt) {
     const float income = bronze_income();
     for (Player& p : players_) {
-        if (p.faction == Faction::Athens) p.bronze += double(config_.athens.base_bronze * dt);
+        if (p.faction == Faction::Athens) p.bronze += double(config_.athens.base_bronze * athens_mult() * dt);
         if (p.faction == Faction::Thebes) {
             p.bronze += double(income * dt);
             if (config_.economy.tiered) p.wood += double(wood_income(p.index) * dt);

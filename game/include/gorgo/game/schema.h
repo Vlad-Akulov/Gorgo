@@ -45,6 +45,7 @@ inline constexpr uint8_t kObjShift = 16;
 // will be charged: x = percent for Spartan upgrades | Theban upgrades << 16, y = percent for weapons | boycott bits << 16
 // (bits 0..2 the weapons, 3 Spartan upgrades, 4 Theban upgrades). Not a place; the bridge folds it into "shop".
 inline constexpr uint8_t kObjPrices = 20;
+inline constexpr uint8_t kObjShip = 21;  // a merchant ship at sea, where it can be seen (and struck)
 inline constexpr uint8_t kObjLode = 19;  // ore laid bare in a cleaved pass
 inline constexpr uint8_t kObjAltar = 17, kObjHoard = 18;  // Labyrinth rooms: a shrine (reserved[0] = 1 while it rests), a treasure (1 once taken)
 inline constexpr uint8_t kObjWorldEvent = 12;  // a world event: progress = time left percent, reserved[0] = WorldEventKind, reserved[1] = seconds left (cap 255), x, y = where

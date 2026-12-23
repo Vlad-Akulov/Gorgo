@@ -77,7 +77,7 @@ float Sim::regen_per_s(uint8_t player) const {
 int Sim::bash_damage(uint8_t player) const { return kBashBaseDamage * (100 + config_.trade.bash_pct_per_level * upgrade_level(player, Item::BashPower)) / 100; }
 float Sim::respawn_mult(uint8_t player) const { return float(100 - std::min(80, config_.trade.respawn_cut_pct_per_level * upgrade_level(player, Item::Respawn))) / 100.0f; }
 // Drachma earned by a Spartan, with Merchant's eye applied.
-double Sim::spartan_income(uint8_t player, int base) const { return double(base) * (100 + config_.trade.spoils_pct_per_level * upgrade_level(player, Item::Spoils)) / 100.0; }
+double Sim::spartan_income(uint8_t player, int base) const { return double(base) * (100 + config_.trade.spoils_pct_per_level * upgrade_level(player, Item::Spoils)) / 100.0 * lean_mult(); }
 int Sim::standing_pct(uint8_t player) const {
     if (player >= players_.size()) return 0;
     return std::min(config_.trade.standing_max_pct, int(players_[player].spent / std::max(1, config_.trade.standing_spend_per_pct)));
@@ -151,6 +151,7 @@ void Sim::init_trade() {
     Vec2 harbour{0.1f * map_->world_width(), 0.42f * map_->world_height()};
     if (auto f = map_->features_of("port"); !f.empty()) harbour = map_->tile_center(f[0]->tx, f[0]->ty);
     port_.pos = map_->nearest_walkable(t.has_port_spot ? t.port_spot : harbour);
+    chart_sea_lane();
     shop_.id = new_id();
     if (t.has_shop_spot) {
         shop_.pos = map_->nearest_walkable(t.shop_spot);
@@ -159,6 +160,47 @@ void Sim::init_trade() {
         if (auto f = map_->features_of("chokepoint"); !f.empty()) c = map_->tile_center(f[0]->tx, f[0]->ty);
         shop_.pos = map_->nearest_walkable(c + Vec2{0, 14.0f});
     }
+}
+
+// The berth is the water tile nearest the port; the lane runs from it to the farthest water within reach of a voyage.
+void Sim::chart_sea_lane() {
+    sea_lane_.clear();
+    const int w = map_->width(), h = map_->height();
+    const auto wet = [&](int x, int y) { const TerrainType* t = map_->terrain_at_tile(x, y); return t && t->name == "water"; };
+    int berth = -1;
+    float best = 1e30f;
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x)
+            if (wet(x, y) && distance(map_->tile_center(x, y), port_.pos) < best) best = distance(map_->tile_center(x, y), port_.pos), berth = y * w + x;
+    if (berth < 0) return;
+    const int reach = std::max(2, int(96.0f / map_->tile_size()));
+    std::vector<int> from(size_t(w) * size_t(h), -1), steps(size_t(w) * size_t(h), -1), open{berth};
+    steps[size_t(berth)] = 0;
+    int far = berth;
+    for (size_t i = 0; i < open.size(); ++i) {
+        const int c = open[i];
+        if (distance(map_->tile_center(c % w, c / w), port_.pos) > distance(map_->tile_center(far % w, far / w), port_.pos)) far = c;
+        if (steps[size_t(c)] >= reach) continue;
+        const int dirs[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        for (const auto& d : dirs) {
+            const int x = c % w + d[0], y = c / w + d[1];
+            if (!wet(x, y) || steps[size_t(y * w + x)] >= 0) continue;
+            steps[size_t(y * w + x)] = steps[size_t(c)] + 1;
+            from[size_t(y * w + x)] = c;
+            open.push_back(y * w + x);
+        }
+    }
+    for (int c = far; c >= 0; c = from[size_t(c)]) sea_lane_.insert(sea_lane_.begin(), map_->tile_center(c % w, c / w));
+}
+
+// A ship sails out along the lane for the first half of its voyage and home along it for the second.
+bool Sim::ship_at(size_t i, Vec2& out) const {
+    if (sea_lane_.empty() || i >= merchant_.ships.size()) return false;
+    const float gone = std::clamp(1.0f - merchant_.ships[i] / std::max(0.1f, config_.merchants.ship_s), 0.0f, 1.0f);
+    const float along = (gone < 0.5f ? gone * 2.0f : 2.0f - gone * 2.0f) * float(sea_lane_.size() - 1);
+    const size_t a = std::min(size_t(along), sea_lane_.size() - 1), b = std::min(a + 1, sea_lane_.size() - 1);
+    out = sea_lane_[a] + (sea_lane_[b] - sea_lane_[a]) * (along - float(a));
+    return true;
 }
 
 void Sim::tick_trade(float dt) {

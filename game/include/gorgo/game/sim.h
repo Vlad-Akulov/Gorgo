@@ -603,6 +603,7 @@ public:
     bool smuggling() const;  // the Smugglers doctrine: Thebes pay no markup and feel no boycott
     int doctrine_of(uint8_t player) const { return player < players_.size() && players_[player].doctrine_left > 0 ? players_[player].doctrine : 0; }
     const MerchantState& merchant() const { return merchant_; }
+    bool ship_at(size_t i, Vec2& out) const;  // where the i-th sailing is on the water
     int festival_price() const { return config_.merchants.festival_cost * (1 + std::min(merchant_.festivals, 4)); }
     int merchant_guards() const { return merchant_.guards; }
     // ---- the Gods
@@ -616,6 +617,8 @@ public:
         Vec2 pos, goal;
         float left = 0, stomp = 0;
         bool hunt = false;
+        uint32_t prey = 0;                  // hunting: the hero, unit or beast it walks after
+        Faction side = Faction::None;       // ... and whose it was, so it takes another of theirs when that one falls (None: beasts)
     };
     struct Whisper {
         uint32_t id = 0;
@@ -764,6 +767,18 @@ private:
     float god_cd_[24] = {};
     int maze_turns_ = 0;
     float lure_left_ = 0;
+    // The parts of a curse that fall on every side (lame_left_ and harvest_left_ also serve a broken vow's lone oath-breaker).
+    float slow_left_ = 0;  // Lame foot: every unit and beast
+    float lean_left_ = 0;  // Bad harvest: the Spartan's and the Merchants' earnings
+    float god_pace() const { return slow_left_ > 0 ? float(config_.gods.lame_speed_pct) / 100.0f : 1.0f; }
+    float forge_wrath_left_ = 0;  // Athens broke a vow: theirs alone is halved
+    float athens_mult() const { return lean_left_ > 0 || forge_wrath_left_ > 0 ? float(config_.gods.harvest_income_pct) / 100.0f : 1.0f; }
+    std::vector<Vec2> sea_lane_;  // the water the Merchants' ships sail: from the port's berth out to sea (empty: no water there)
+    void chart_sea_lane();
+    float lean_mult() const { return lean_left_ > 0 ? float(config_.gods.harvest_income_pct) / 100.0f : 1.0f; }
+    // A blow from the sky at `at`: everyone of every side on the surface within `radius`, beasts and buildings included.
+    bool find_prey(Vec2 from, const Faction* side, uint32_t& id, Faction& whose, Vec2& pos) const;
+    void god_blow(Vec2 at, float radius, int unit_damage, int hero_damage, int beast_damage, int building_damage, float stun_s);
     std::vector<Giant> giants_;
     std::vector<Whisper> whispers_;
     std::vector<Vec2> maze_goals_;
