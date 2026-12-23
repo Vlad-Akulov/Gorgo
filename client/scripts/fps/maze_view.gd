@@ -27,7 +27,8 @@ const KIT := {"labyrinth_kit_end": W, "labyrinth_kit_wall": E | W, "labyrinth_ki
 var portals: Array = []  # [sx, sy, ix, iy] in world metres
 var placements: Dictionary = {}  # piece name -> Array[Transform3D] (kit frame), kept for tests
 var _prompt: Label
-var _built := false
+var _gated: Array = []  # the portals the doorways stand at: a fresh map moves them between matches
+var _doors: Node3D
 var _walls_hex := ""
 var _kit: Node3D  # everything that changes when the hallways move
 var _exit: Node3D
@@ -62,7 +63,7 @@ func build(m: Dictionary) -> void:
 		_rooms = MazeRooms.new()
 		add_child(_rooms)
 		_rooms.build(kinds)
-	if hex == _walls_hex:
+	if hex == _walls_hex and m.get("portals", []) == _gated:
 		return
 	if hex.length() != size * size * 2:
 		push_warning("maze message has %d wall bytes, wanted %d" % [hex.length() / 2, size * size])
@@ -100,9 +101,14 @@ func build(m: Dictionary) -> void:
 		_build_blocks(hex.hex_decode(), size)
 	_add_ceiling(size)
 	_add_hallways(hex.hex_decode(), size)
-	if _built:
+	if portals == _gated:
 		return
-	_built = true
+	_gated = portals.duplicate(true)
+	if _doors != null:
+		_doors.free()
+	_doors = Node3D.new()
+	_doors.name = "Doors"
+	add_child(_doors)
 	for p in portals:
 		_add_gate(Vector3(float(p[0]), 0, float(p[1])))
 		_add_mark(Vector3(float(p[2]), FLOOR_TOP + 0.01, float(p[3])))
@@ -405,7 +411,7 @@ func _add_mark(at: Vector3) -> void:
 	m.emission = Color(0.9, 0.55, 0.15)
 	m.emission_energy_multiplier = 0.8
 	disc.material_override = m
-	add_child(disc)
+	_doors.add_child(disc)
 
 
 ## A gate on the surface: the kit's door piece (a bronze gate) when it is there, else two pillars and a lintel.
@@ -437,7 +443,7 @@ func _add_gate(at: Vector3) -> void:
 	light.light_color = Color(1.0, 0.7, 0.35)
 	light.light_energy = 1.0
 	g.add_child(light)
-	add_child(g)
+	_doors.add_child(g)
 
 
 ## The way out: a ring of light on the floor of its room, with the prize heaped in it. `at` in world metres.

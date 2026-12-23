@@ -737,9 +737,10 @@ func _update_trade_marks(w: Dictionary) -> void:
 		_landmark("gate%d" % gi, "gate", Vector2(float(p[0]), float(p[1])))
 		gi += 1
 	var shop = w.get("shop", null)
-	if shop is Dictionary and _town == null:
-		_town = MerchantTown.new()
-		add_child(_town)
+	if shop is Dictionary:
+		if _town == null:
+			_town = MerchantTown.new()
+			add_child(_town)
 		_town.position = Vector3(float(shop.get("x", 0)), _gy(float(shop.get("x", 0)), float(shop.get("y", 0))), float(shop.get("y", 0)))
 	var live := {}
 	for o in w.get("objectives", []):
