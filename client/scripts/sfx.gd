@@ -72,6 +72,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	Settings.save()
 
 
+func _exit_tree() -> void:  # quitting mid-sound: the streams would be listed as leaked
+	for p in _players + [_ambience]:
+		(p as AudioStreamPlayer).stop()
+		(p as AudioStreamPlayer).stream = null
+
+
 func set_enabled(on: bool) -> void:
 	enabled = on
 	if not enabled:
