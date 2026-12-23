@@ -347,7 +347,7 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
                 if (n <= 0) return CommandResult::Invalid;  // the stall is full
                 tp->stock += n;
                 tp->sold += n;
-                pay = n * t.post_sell_drachma * event_pct(WorldEventKind::MarketDay) / 100;
+                pay = n * t.post_sell_drachma;
                 emit({Event::Type::GoodsSold, tp->id, player_index, tp->pos, {}, pay});
             }
             p.goods -= n;
@@ -369,7 +369,7 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
                 mp->bronze -= double(n) * mc.goods_buy_silver;
                 merchant_.warehouse += n;
             }
-            const int pay = n * t.shop_goods_drachma * event_pct(WorldEventKind::MarketDay) / 100;
+            const int pay = n * t.shop_goods_drachma;
             p.goods -= n;
             p.drachma += spartan_income(player_index, pay);
             gods_share(pay);
@@ -387,7 +387,7 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
         p.goods -= n;
         tr.cargo += n;
         tr.grain = false;  // a mixed load is goods, not food
-        const int pay = n * t.trader_goods_drachma * event_pct(WorldEventKind::MarketDay) / 100;
+        const int pay = n * t.trader_goods_drachma;
         p.drachma += spartan_income(player_index, pay);
         gods_share(pay);
         emit({Event::Type::GoodsSold, tr.id, player_index, tr.pos, {}, pay});

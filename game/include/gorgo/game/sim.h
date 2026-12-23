@@ -568,6 +568,7 @@ public:
     // Puts a unit on the map without going through a tooth field (tests only).
     void give_goods_for_tests(uint8_t player, int n) { if (player < players_.size()) players_[player].goods = n; }
     void summon_beast_for_tests(Vec2 at) { summon_beast(at); }
+    uint32_t spawn_unit_for_tests(uint8_t owner, UnitKind kind, Vec2 at) { return spawn_unit(owner, kind, at); }
     bool hit_beast_for_tests(uint32_t id, int damage, uint8_t attacker) { return hit_beast(id, damage, attacker); }
     void set_cargo_for_tests(uint32_t unit_id, int cargo) { if (auto it = units_.find(unit_id); it != units_.end()) it->second.cargo = cargo; }
     void set_grain_for_tests(uint32_t id, int n) { units_.at(id).cargo = n, units_.at(id).grain = true; }
@@ -981,11 +982,14 @@ private:
     float world_clock_ = 0;
     int event_pct(WorldEventKind k) const;
     float world_event_length(WorldEventKind k) const;
+    int world_event_count() const;
     float world_event_slot() const;
+    Vec2 fair_spot();
+    void tick_site(WorldEvent& e, float dt);
     void draw_world_events();
     void schedule_world_event();
     void mark_tremor();
-    void mend_all(int hp);
+    void mend_side(Faction side, Vec2 at, int hp);
     float world_rand();
     void tick_world_events(float dt);
     Boss boss_;

@@ -325,8 +325,8 @@ func _process(dt: float) -> void:
 				stone_next = maxi(stone_next, int(o[4]) + 1)
 			if not riddle_rest and d < 70.0:
 				_objs.append([p3, STONE_COL if int(o[5]) == 0 else Color(0.6, 0.6, 0.6), "STONE %d%s" % [int(o[4]), " (done)" if int(o[5]) == 1 else ""]])
-		elif kind == 12 and [1, 2, 5].has(int(o[5])):  # a world event with a place: wolves, a fallen star, the port
-			var names := {1: "WOLF PACK", 2: "FALLEN STAR", 5: "THE PORT (shut)"}
+		elif kind == 12 and [1, 2, 4, 5, 7, 8, 9, 11].has(int(o[5])):  # a world event with a place
+			var names := {1: "WOLF PACK", 2: "FALLEN STAR", 4: "ADAMANT VEIN", 5: "THE PORT (shut)", 7: "SPRING", 8: "THE PORT (fair)", 9: "GOLDEN FIELD", 11: "ARENA"}
 			_objs.append([Vector3(p3.x, 2.5, p3.z), Color(1.0, 0.8, 0.4), "%s  %dm  %d s" % [names[int(o[5])], int(d), int(o[6])], true])
 		elif kind == 5 and d < 120.0:  # a Daimon: it heals what you are fighting; kill it
 			_objs.append([p3, Color(1.0, 0.9, 0.35), "DAIMON %d%% (kills heal-lock)" % int(o[4])])
