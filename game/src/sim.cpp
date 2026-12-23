@@ -691,7 +691,7 @@ void Sim::tick_hero(Hero& h, float dt) {
     h.javelin_cd = std::max(0.0f, h.javelin_cd - dt);
     h.plant_cd = std::max(0.0f, h.plant_cd - dt);
 
-    if (stillness_left_ <= 0) {  // the Gods' stillness: nothing recharges
+    if (stillness_left_ <= 0 || gods_spare(h.owner)) {  // the Gods' stillness: nothing recharges
         h.cry_cd = std::max(0.0f, h.cry_cd - dt);
         h.volley_cd = std::max(0.0f, h.volley_cd - dt);
     }
@@ -1050,7 +1050,7 @@ void Sim::tick_buildings(float dt) {
             b.sow_left = stats_of(b.queue.front()).sow_time;
             continue;
         }
-        if (stillness_left_ > 0) continue;  // the Gods hold every field still
+        if (stillness_left_ > 0 && !gods_spare(b.owner)) continue;  // the Gods hold every field still
         b.sow_left -= dt;
         if (b.sow_left > 0) continue;
         Unit u;
@@ -1100,7 +1100,7 @@ float Sim::bronze_income() const {
 void Sim::tick_economy(float dt) {
     const float income = bronze_income();
     for (Player& p : players_) {
-        if (p.faction == Faction::Athens) p.bronze += double(config_.athens.base_bronze * athens_mult() * dt);
+        if (p.faction == Faction::Athens) p.bronze += double(config_.athens.base_bronze * athens_mult(p.index) * dt);
         if (p.faction == Faction::Thebes) {
             p.bronze += double(income * dt);
             if (config_.economy.tiered) p.wood += double(wood_income(p.index) * dt);

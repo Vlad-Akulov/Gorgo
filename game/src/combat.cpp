@@ -79,9 +79,9 @@ void Sim::use_weapon(Hero& h) {
         }
 }
 
-// Which ways a throw goes: straight ahead, or a pair side by side once Artemis' Hunt is done.
+// Which ways a throw goes: straight ahead, and once Artemis' Hunt is done a second one close beside it.
 std::vector<float> Sim::shot_fan(uint8_t player) const {
-    return blessed(player, PactBoon::ExtraShot) ? std::vector<float>{-0.04f, 0.04f} : std::vector<float>{0.0f};
+    return blessed(player, PactBoon::ExtraShot) ? std::vector<float>{0.0f, 0.035f} : std::vector<float>{0.0f};
 }
 
 // The bow is drawn while fire is held and looses on release: a snatched shot is slow and weak, a full one hits hard.
@@ -263,7 +263,7 @@ void Sim::splash(Vec2 at, float radius, int damage, const WeaponDef& w, uint8_t 
         apply_weapon_hit(u, plain, damage, away, owner, false);
     }
     for (auto& [id, b] : beasts_) {
-        if (b.hp <= 0 || id == except || distance(b.pos, at) > radius + beast_radius(b)) continue;
+        if (b.hp <= 0 || id == except || beast_aloft(b) || distance(b.pos, at) > radius + beast_radius(b)) continue;
         strike_beast(id, {w.base, WeaponEffect::None}, damage, normalized(b.pos - at), owner);
     }
 }
@@ -296,24 +296,31 @@ void Sim::swing_weapon(Hero& h, const WeaponDef& w) {
         if (below && d > 0.3f && sight(h.pos, normalized(v), d) < d - radius) return false;  // a wall is in the way
         return d < 0.3f || dot2(normalized(v), dir) >= half_cos;
     };
-    for (auto& [id, u] : units_) {
-        if (u.hp <= 0 || friendly(h.owner, u.owner) || !in_arc(u.pos, stats_of(u.kind).radius)) continue;
-        const Vec2 away = normalized(u.pos - h.pos);
-        // a swing guarded by a shield from the front: a sword is turned aside, a maul is not
-        apply_weapon_hit(u, w, damage, full_circle ? away : dir, h.owner, w.base != WeaponBase::Maul);
-        if (slam && u.hp > 0) u.stun = std::max(u.stun, kSlamStun);
+    auto strike = [&](int amount) {
+        for (auto& [id, u] : units_) {
+            if (u.hp <= 0 || friendly(h.owner, u.owner) || !in_arc(u.pos, stats_of(u.kind).radius)) continue;
+            const Vec2 away = normalized(u.pos - h.pos);
+            // a swing guarded by a shield from the front: a sword is turned aside, a maul is not
+            apply_weapon_hit(u, w, amount, full_circle ? away : dir, h.owner, w.base != WeaponBase::Maul);
+            if (slam && u.hp > 0) u.stun = std::max(u.stun, kSlamStun);
+        }
+        for (auto& [id, b] : beasts_)
+            if (b.hp > 0 && !beast_aloft(b) && in_arc(b.pos, beast_radius(b))) strike_beast(id, w, amount, normalized(b.pos - h.pos), h.owner);
+        if (below && boss_.alive && boss_.hp > 0 && in_arc(boss_.pos, 0.9f)) hit_boss(amount, h.owner);
+        for (auto it = divines_.begin(); it != divines_.end();) {
+            const uint32_t did = it->first;
+            const bool hit = in_arc(it->second.pos, 0.6f);
+            ++it;  // hit_divine may erase the entry
+            if (hit) hit_divine(did, amount, h.owner);
+        }
+        for (auto& [id, b] : buildings_)
+            if (b.hp > 0 && b.faction == Faction::Thebes && !friendly(h.owner, b.owner) && in_arc(b.pos, 2.0f)) damage_building(b, amount, h.owner);
+    };
+    strike(damage);
+    if (blessed(h.owner, PactBoon::ExtraShot)) {  // Artemis' Hunt for a blade: a second cut follows at half the strength
+        emit({Event::Type::Swing, h.id, weapon_code(w), h.pos, dir_of(h.yaw + 0.3f), int(std::lround(reach * 100.0f)) * (full_circle ? -1 : 1)});
+        strike(damage / 2);
     }
-    for (auto& [id, b] : beasts_)
-        if (b.hp > 0 && in_arc(b.pos, beast_radius(b))) strike_beast(id, w, damage, normalized(b.pos - h.pos), h.owner);
-    if (below && boss_.alive && boss_.hp > 0 && in_arc(boss_.pos, 0.9f)) hit_boss(damage, h.owner);
-    for (auto it = divines_.begin(); it != divines_.end();) {
-        const uint32_t did = it->first;
-        const bool hit = in_arc(it->second.pos, 0.6f);
-        ++it;  // hit_divine may erase the entry
-        if (hit) hit_divine(did, damage, h.owner);
-    }
-    for (auto& [id, b] : buildings_)
-        if (b.hp > 0 && b.faction == Faction::Thebes && !friendly(h.owner, b.owner) && in_arc(b.pos, 2.0f)) damage_building(b, damage, h.owner);
 }
 
 void Sim::tick_status(float dt) {
@@ -438,7 +445,7 @@ void Sim::tick_projectiles(float dt) {
             }
             if (done) break;
             for (auto& [id, b] : beasts_) {
-                if (b.hp <= 0 || p.z - map_->ground_height(b.pos) > (b.kind == kHydra ? 3.2f : 2.5f) || segment_distance(p.pos, b.seen, b.pos) > beast_radius(b) + 0.3f) continue;
+                if (b.hp <= 0 || !beast_at_height(b, p.z - map_->ground_height(b.pos)) || segment_distance(p.pos, b.seen, b.pos) > beast_radius(b) + 0.3f) continue;
                 if (std::find(p.passed.begin(), p.passed.end(), id) != p.passed.end() || beast_dodges(b, p)) continue;
                 strike_beast(id, p.weapon, p.damage, flat, p.owner);
                 hit_unit = id;  // (a burst on landing does not hit it twice)

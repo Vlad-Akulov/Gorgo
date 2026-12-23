@@ -83,21 +83,21 @@ float Sim::regen_per_s(uint8_t player) const {
 int Sim::bash_damage(uint8_t player) const { return kBashBaseDamage * (100 + config_.trade.bash_pct_per_level * upgrade_level(player, Item::BashPower)) / 100; }
 float Sim::respawn_mult(uint8_t player) const { return float(100 - std::min(80, config_.trade.respawn_cut_pct_per_level * upgrade_level(player, Item::Respawn))) / 100.0f; }
 // Drachma earned by a Spartan, with Merchant's eye applied.
-double Sim::spartan_income(uint8_t player, int base) const { return double(base) * (100 + config_.trade.spoils_pct_per_level * upgrade_level(player, Item::Spoils)) / 100.0 * lean_mult(); }
+double Sim::spartan_income(uint8_t player, int base) const { return double(base) * (100 + config_.trade.spoils_pct_per_level * upgrade_level(player, Item::Spoils)) / 100.0 * lean_mult(player); }
 int Sim::standing_pct(uint8_t player) const {
     if (player >= players_.size()) return 0;
     return std::min(config_.trade.standing_max_pct, int(players_[player].spent / std::max(1, config_.trade.standing_spend_per_pct)));
 }
 int Sim::item_price(uint8_t player, const ItemInfo& item, int level) const {
-    const int fever = market_left_ > 0 ? 100 + config_.gods.market_price_pct : 100;  // Market fever
+    const int fever = market_left_ > 0 && !gods_spare(player) ? 100 + config_.gods.market_price_pct : 100;  // Market fever
     return std::max(1, int(int64_t(config_.economy.scarce && item.buyer == Faction::Thebes ? std::max(1, item.cost[level] / 12) : item.cost[level]) * (100 - standing_pct(player)) * fever * markup_pct(false, item.buyer) / 1000000));
 }
 
 Sim::ShopPrices Sim::shop_prices() const {
-    const int fever = market_left_ > 0 ? 100 + config_.gods.market_price_pct : 100;
+    const auto fever = [&](Faction f) { return market_left_ > 0 && !gods_spare_side(f) ? 100 + config_.gods.market_price_pct : 100; };
     ShopPrices out;
-    out.sparta_pct = fever * markup_pct(false, Faction::Sparta) / 100;
-    out.thebes_pct = fever * markup_pct(false, Faction::Thebes) / 100;
+    out.sparta_pct = fever(Faction::Sparta) * markup_pct(false, Faction::Sparta) / 100;
+    out.thebes_pct = fever(Faction::Thebes) * markup_pct(false, Faction::Thebes) / 100;
     out.weapon_pct = markup_pct(true, Faction::Sparta);
     for (int slot = 0; slot < kWeaponOffers; ++slot)
         if (withheld(true, slot, Faction::Sparta)) out.withheld |= uint8_t(1u << slot);

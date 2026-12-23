@@ -13,7 +13,7 @@ The delivery contract between Thebes and Athens is `pacts.md`.)
 
 | Seat | Pact | Task | Boon |
 |---|---|---|---|
-| Spartan | Artemis' Hunt | Slay 10 beasts or monsters | A second javelin or arrow with every shot |
+| Spartan | Artemis' Hunt | Slay 10 beasts or monsters | A second javelin or arrow beside every shot; a blade cuts a second time at half strength |
 | Spartan | Ares' Wrath | Slay 15 soldiers | 50% more damage |
 | Spartan | Athena's Aegis | Put out 2 beacons | 20% less damage taken |
 | Spartan | Minos' Descent | Take 2 Labyrinth treasures (dropped in at once) | 30% more health |

@@ -395,7 +395,7 @@ func _refresh() -> void:
 	elif view.gods_panel != null and int(view.net.me_faction) == Net.FACTION_MERCHANTS:  # (the seat, not the world: that has not arrived yet)
 		bronze_label.text = "Silver  %d" % int(me.get("silver", 0))
 	elif view.gods_panel != null:
-		bronze_label.text = "Devotion  %d  (+%.2f/s from followers)" % [int(me.get("devotion", 0)), view.gods_panel.followers_now() * view.gods_panel.FOLLOWER_RATE]
+		bronze_label.text = "Devotion  %d  (+%.2f/s from followers)" % [int(me.get("devotion", 0)), view.gods_panel.prayer_rate()]
 	else:
 		bronze_label.text = "%s  %d" % [view.coin(), bronze] if income == null else "%s  %d  (+%.1f/s)" % [view.coin(), bronze, float(income)]
 		if view.athens:

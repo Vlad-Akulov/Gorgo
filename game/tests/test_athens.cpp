@@ -600,3 +600,24 @@ TEST(a_route_between_two_posts_trades_at_both_ends_and_finds_another_market_or_w
     CHECK(r.sim.units().at(other).route[0] == 0);
     CHECK(distance(r.sim.units().at(other).goal, r.sim.map().start("thebes")) < 6.0f);
 }
+
+TEST(corinths_caravans_buy_no_grain_across_an_enmity) {
+    Rig r;
+    const uint8_t mc = r.sim.add_player(Faction::Merchants, "m", false);
+    const Building* farm = r.find(r.at, BuildingKind::Farm);
+    Command grow;
+    grow.type = Command::Type::Move;
+    for (const auto& [id, u] : r.sim.units())
+        if (u.owner == r.at && u.kind == UnitKind::Worker) grow.units.push_back(id);
+    grow.units.push_back(r.sim.spawn_unit(r.at, UnitKind::Worker, farm->pos + Vec2{3.0f, 0.0f}));
+    grow.target = farm->pos;
+    CHECK(r.sim.command(r.at, grow) == CommandResult::Ok);
+    run(r.sim, 60);  // Grain on the Farm
+    CHECK(farm->stock > 0);
+    CHECK(r.sim.set_stance(r.at, Faction::Merchants, Stance::Enemy) == CommandResult::Ok);
+    r.sim.give_silver_for_tests(mc, 100);
+    r.sim.spawn_unit(mc, UnitKind::Trader, farm->pos + Vec2{3.0f, 0.0f});
+    (void)r.sim.take_events();
+    r.sim.tick();
+    for (const Event& e : r.sim.take_events()) CHECK(e.type != Event::Type::GrainSold);
+}

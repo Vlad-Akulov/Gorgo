@@ -59,6 +59,9 @@ struct GameServerConfig {
     int maze_deed_drachma = 30, maze_deed_kleos = 5;  // on top, per den beast slain and hoard or vault emptied that visit (guesses)
     int maze_unit_hoard_silver = 8;  // to the owner of a unit cast below that reaches a treasure room (guess)
     int maze_hoard_drachma = 25, maze_hoard_goods = 1, maze_shrine_kleos = 3;  // treasure and shrine rooms (guesses)
+    // A hero's treasure is carried, not paid: each further room on a visit is worth another share (up to
+    // maze_haul_shares of them), a gate banks it, the way out adds to it, a goring spills some and death all (guesses).
+    int maze_haul_shares = 3, maze_haul_exit_pct = 150, maze_haul_spill_pct = 50;
     // A Minotaur catch takes this share of the hero's maximum health (100 = the old instant kill). It then feeds for 2 s.
     int maze_trap_pct = 35;  // of his full health, what a trap room's spikes take (guess)
     int maze_catch_pct = 60;
@@ -83,6 +86,8 @@ public:
     const Sim& sim() const { return *sim_; }
     Sim& sim_for_tests() { return *sim_; }
     const MazeHost* maze_for_tests() const { return maze_.get(); }
+    struct Haul { int drachma = 0, goods = 0, kleos = 0, rooms = 0; };  // treasure a hero below has not yet got out
+    Haul maze_haul(uint32_t hero) const { const auto it = maze_haul_.find(hero); return it == maze_haul_.end() ? Haul{} : it->second; }
     net::Server& net() { return server_; }
     size_t humans() const;
     uint64_t matches_started() const { return matches_started_; }
@@ -127,6 +132,7 @@ private:
     void maze_reset();
     void maze_tick();
     void maze_publish();
+    void maze_bank(uint32_t hero, int pct);  // pays what `hero` carries, at pct percent, and empties it
     void handle_net_events();
     void handle_messages(uint16_t client);
     void on_join(uint16_t client, const Join& j);
@@ -173,6 +179,7 @@ private:
     bool maze_boss_alive_ = true;
     int maze_wakes_ = 0;  // Gods' wake-the-Minotaur casts already applied to it
     uint32_t maze_casts_ = 0;  // Cast below, as last seen
+    std::map<uint32_t, Haul> maze_haul_;
     uint32_t match_seed_ = 0;
     uint32_t god_fx_id_ = 0;         // the Gods' lingering-effects entity
     uint32_t prices_id_ = 0;         // the shop's price multipliers (kObjPrices)

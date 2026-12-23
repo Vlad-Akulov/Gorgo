@@ -35,6 +35,7 @@ const HEART_COL := Color(1.0, 0.35, 0.3)
 var _carrying := false
 const WAY_OUT := ["silver and goods", "a chest of silver", "the glory of the bull (Kleos)", "a merchant's bales of goods"]  # maze_server.cpp kShares
 var _prize := 0  # which of them this visit's way out holds
+var _carried := []  # treasure not yet got out: silver, goods, Kleos
 var _shop_valid := false
 var _shop_t := Vector3.ZERO
 var _shop_dist := 1e9
@@ -361,6 +362,8 @@ func _process(dt: float) -> void:
 			_objs.append([p3, Color(1.0, 0.9, 0.35), "DAIMON %d%% (kills heal-lock)" % int(o[4])])
 		elif (kind == 7 or kind == 8) and d < 400.0 and not HadesView.inside(hp.x):  # Labyrinth goals: shards (4) and the heart of the maze
 			maze_rows += 1
+			if kind == 8:
+				_carried = [int(o[4]) * 5, int(o[6]) & 15, (int(o[6]) >> 4) * 3]
 			if kind == 7:
 				shards_total += 1
 				if int(o[5]) == 0:
@@ -374,6 +377,8 @@ func _process(dt: float) -> void:
 		elif kind == 15 and int(o[5]) == 0 and d < 400.0 and not HadesView.inside(hp.x):
 			_objs.append([Vector3(p3.x, 1.6, p3.z), Color(0.4, 1.0, 0.7), "THE WAY OUT  %dm  (prize)" % int(d)])
 		elif kind == 1 and (int(o[5]) & 1) == 0 and d < 60.0:
+			if FpsModels.beast_kind(o) >= 8:  # a flier: the marker rides with it
+				p3.y += FpsModels.FLIGHT_HEIGHT[(int(o[5]) >> 2) & 3]
 			_objs.append([p3, BEAST_COL, "%s %d%%" % ["CERBERUS" if HadesView.inside(p3.x) else ("HYDRA" if (int(o[6]) & 128) != 0 else "BEAST"), int(o[4])]])
 		elif kind == 24 and int(o[4]) == 0 and not HadesView.inside(hp.x):
 			_objs.append([Vector3(p3.x, 4.5, p3.z), Color(0.75, 0.5, 1.0), "HADES  %dm" % int(d)])
@@ -382,7 +387,13 @@ func _process(dt: float) -> void:
 			if int(o[5]) == 0 and not _carrying:
 				_objs.append([p3, RELIC_COL, "RELIC  %dm" % int(d)])
 	if maze_rows > 0:
-		_maze_goal.text = "LABYRINTH: open the shards (%d / %d) for loot and Kleos, reach THE HEART for a big Kleos prize. Find THE WAY OUT: this visit it holds %s and adamantium. Some rooms hold beasts, shrines, treasure or traps (step off when the floor glows), and the hallways move behind you. Run from the Minotaur: it hurts, then pauses to feed. Leave by a gate (F)." % [shards_taken, shards_total, WAY_OUT[_prize % WAY_OUT.size()]]
+		_maze_goal.text = "LABYRINTH: open the shards (%d / %d) for loot and Kleos, reach THE HEART for a big Kleos prize. Find THE WAY OUT: this visit it holds %s and adamantium. Treasure grows room by room and is yours once you get out: gate (F) keeps it, the way out adds half. Death loses it, a goring spills half. Beware beasts and glowing floors; hallways move behind you." % [shards_taken, shards_total, WAY_OUT[_prize % WAY_OUT.size()]]
+		var sack := []
+		for k in _carried.size():
+			if int(_carried[k]) > 0:
+				sack.append("%d %s" % [_carried[k], ["silver", "goods", "Kleos"][k]])
+		if not sack.is_empty():
+			_maze_goal.text = "CARRYING %s\n%s" % [", ".join(sack), _maze_goal.text]
 	if shop is Dictionary:
 		_shop_valid = true
 		_shop_t = Vector3(float(shop.get("x", 0)), 3.0, float(shop.get("y", 0)))
@@ -571,7 +582,7 @@ func _marker(p: Vector3, col: Color, text: String, edge_arrow := false) -> void:
 	var tri := PackedVector2Array([pos + dir * 18, pos - dir * 10 + side * 14, pos - dir * 10 - side * 14])
 	draw_colored_polygon(tri, col)
 	draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2], tri[0]]), Color.BLACK, 2.0)
-	var tp := pos - dir * 34 - Vector2(50, -5)
-	tp.x = clampf(tp.x, 4.0, sz.x - 104.0)
-	draw_string_outline(font, tp, text, HORIZONTAL_ALIGNMENT_CENTER, 100, 14, 5, Color.BLACK)
-	draw_string(font, tp, text, HORIZONTAL_ALIGNMENT_CENTER, 100, 14, col)
+	var tp := pos - dir * 34 - Vector2(130, -5)
+	tp.x = clampf(tp.x, 4.0, sz.x - 264.0)  # wide: "THE PORT (shut)  90m" was cut off
+	draw_string_outline(font, tp, text, HORIZONTAL_ALIGNMENT_CENTER, 260, 14, 5, Color.BLACK)
+	draw_string(font, tp, text, HORIZONTAL_ALIGNMENT_CENTER, 260, 14, col)

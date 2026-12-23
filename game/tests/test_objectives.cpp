@@ -223,3 +223,93 @@ TEST(objectives_beasts_start_anywhere_wild_and_come_back_somewhere_else) {
     }
     CHECK(distance(first[0], first[1]) > 10.0f);  // another match, another place
 }
+
+TEST(objectives_a_chimera_breathes_fire_and_a_manticore_lashes_from_beyond_its_jaws) {
+    for (const uint8_t kind : {kChimera, kManticore}) {
+        Rig r;
+        const Vec2 at = r.beast().pos;
+        CHECK(r.sim.teleport_hero(r.hero, at + Vec2{5.5f, 0}));  // past any bite
+        const uint32_t id = r.sim.add_maze_beast(at, kind);
+        const int hp0 = r.sim.heroes().at(r.hero).hp;
+        run(r.sim, 0.2);
+        CHECK(r.sim.beasts().at(id).windup > 0);
+        CHECK_EQ(r.sim.heroes().at(r.hero).hp, hp0);  // it shows itself before it strikes
+        run(r.sim, 1.0);
+        CHECK(r.sim.heroes().at(r.hero).hp < hp0);
+    }
+}
+
+TEST(objectives_stepping_aside_while_a_chimera_draws_breath_escapes_the_fire) {
+    Rig r;
+    const Vec2 at = r.beast().pos;
+    CHECK(r.sim.teleport_hero(r.hero, at + Vec2{5.5f, 0}));
+    const uint32_t id = r.sim.add_maze_beast(at, kChimera);
+    const int hp0 = r.sim.heroes().at(r.hero).hp;
+    run(r.sim, 0.2);
+    CHECK(r.sim.beasts().at(id).windup > 0);
+    CHECK(r.sim.teleport_hero(r.hero, r.sim.beasts().at(id).pos + Vec2{0, 6.0f}));
+    run(r.sim, 0.8);
+    CHECK_EQ(r.sim.heroes().at(r.hero).hp, hp0);
+}
+
+TEST(objectives_a_cyclops_bowls_a_boulder_that_takes_time_to_arrive) {
+    Rig r;
+    const Vec2 at = r.beast().pos;
+    CHECK(r.sim.teleport_hero(r.hero, at + Vec2{12.0f, 0}));
+    const uint32_t id = r.sim.add_maze_beast(at, kCyclops);
+    const int hp0 = r.sim.heroes().at(r.hero).hp;
+    run(r.sim, 1.2);  // heaving it up, then it is on its way
+    CHECK(r.sim.beasts().at(id).rock_left > 0);
+    CHECK_EQ(r.sim.heroes().at(r.hero).hp, hp0);
+    run(r.sim, 1.0);
+    CHECK(r.sim.heroes().at(r.hero).hp < hp0);
+}
+
+TEST(objectives_a_flier_stays_high_until_it_swoops_and_comes_down_to_blade_height) {
+    for (const uint8_t kind : {kHarpy, kGriffin}) {
+        Rig r;
+        const Vec2 at = r.beast().pos;
+        CHECK(r.sim.teleport_hero(r.hero, at + Vec2{7.0f, 0}));
+        const uint32_t id = r.sim.add_maze_beast(at, kind);
+        const int hp0 = r.sim.heroes().at(r.hero).hp;
+        run(r.sim, 0.2);
+        CHECK_EQ(int(r.sim.beasts().at(id).alt), 3);
+        bool came_down = false;
+        for (int i = 0; i < 20; ++i) {
+            run(r.sim, 0.1);
+            came_down |= r.sim.beasts().at(id).alt == 1;
+        }
+        CHECK(came_down);
+        CHECK(r.sim.heroes().at(r.hero).hp < hp0);
+    }
+}
+
+TEST(objectives_a_high_flier_is_out_of_a_blades_reach_and_is_met_only_at_its_own_height) {
+    Beast b;
+    b.kind = kGriffin, b.alt = 3;
+    CHECK(beast_aloft(b));
+    CHECK(!beast_at_height(b, 1.5f));
+    CHECK(beast_at_height(b, kFlightHeight[3] + 1.0f));
+    b.alt = 1;
+    CHECK(!beast_aloft(b));
+    CHECK(beast_at_height(b, 1.5f));
+    b.kind = kCyclops, b.alt = 0;
+    CHECK(beast_at_height(b, 4.0f));
+    b.kind = 0;
+    CHECK(!beast_at_height(b, 4.0f));
+}
+
+TEST(objectives_a_flier_draws_off_to_swoop_at_a_spartan_standing_under_it) {
+    for (const uint8_t kind : {kHarpy, kGriffin}) {
+        Rig r;
+        const Vec2 at = r.beast().pos;
+        CHECK(r.sim.teleport_hero(r.hero, at + Vec2{0.6f, 0}));
+        const uint32_t id = r.sim.add_maze_beast(at, kind);
+        bool came_down = false;
+        for (int i = 0; i < 60 && !came_down; ++i) {
+            run(r.sim, 0.1);
+            came_down = r.sim.beasts().at(id).alt == 1;
+        }
+        CHECK(came_down);
+    }
+}

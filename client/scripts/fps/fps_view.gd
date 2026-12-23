@@ -903,7 +903,7 @@ func _set_target(e: Dictionary, pos: Vector3, heading: float, hp: int, rotate: b
 	if _camera != null:
 		near = clampf(_camera.position.distance_to(pos) / BAR_FULL_M, 0.2, 1.0)
 	_set_bar(bar, maxf(frac, 0.02), (3.0 if e["tag"].begins_with("bld") else 1.5) * near, 0.12 * near)
-	bar.position = Vector3(0, 6.0 if e["tag"] == "bld1" else (3.2 if e["tag"].begins_with("bld") else (3.8 if str(e["tag"]).begins_with("beast4") else 2.5)), 0)  # (the Hydra stands tall)
+	bar.position = Vector3(0, 6.0 if e["tag"] == "bld1" else (3.2 if e["tag"].begins_with("bld") else (3.8 if str(e["tag"]).begins_with("beast4") else (3.5 if bool(e.get("rigged", false)) else 2.5))), 0)  # (the Hydra stands tall)
 	bar.rotation.y = -node.rotation.y
 
 
@@ -1052,7 +1052,6 @@ func _daimon_node() -> Node3D:
 	root.add_child(beam)
 	return root
 
-const BEAST_MODELS := ["calydonian_boar", "wolf_pack_wolf", "nemean_lion", "lycaon_werewolf", "lernaean_hydra_small"]
 
 ## Beasts, the relic and the riddle stones: [id, kind, x, y, progress, aux0, aux1] (docs/prototype.md).
 var _whisper: WhisperCue
@@ -1095,16 +1094,17 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 		var e: Dictionary
 		match kind:
 			1:
-				var bk := 4 if (int(o[6]) & 128) != 0 else (int(o[6]) >> 1) & 3
+				var bk := FpsModels.beast_kind(o)
 				if HadesView.inside(pos.x):
 					e = _ensure(id, "cerberus", HadesView.make_hound)
 				else:
-					var model: String = FpsModels.hydra_model(int(o[4])) if bk == 4 else BEAST_MODELS[bk]
+					var model: String = FpsModels.hydra_model(int(o[4])) if bk == 4 else FpsModels.BEAST_MODELS[bk]
 					var kept: Dictionary = _entities.get(id, {})  # a head lost or grown swaps the model; it keeps facing the same way
 					e = _ensure(id, "beast%d_%s" % [bk, model], func() -> Node3D:
 						var body := FpsModels.make(model, FpsModels.beast_placeholder)
 						body.set_meta("legs", LegRig.rig_beast(model, body))
 						return body)
+					e["rigged"] = bk >= 4  # it strikes with its own necks, tail or breath, without tipping over
 					if e["fresh"] and str(kept.get("tag", "")).begins_with("beast"):
 						for k in ["yaw", "seen_hp", "winding"]:
 							if kept.has(k):
@@ -1112,9 +1112,15 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 				e["max_hp"] = 100  # beasts send their health as a percentage
 				var prev: Vector3 = e["target"]
 				var d := pos - prev
-				if d.length() > 0.05 and not e["fresh"]:
+				# a monster gathering or striking keeps its aim: shouldered back by the Spartan, it must not turn its back
+				var holding := bk > 4 and ((int(o[6]) & 8) != 0 or (int(o[5]) & 2) != 0)
+				if d.length() > 0.05 and not e["fresh"] and not holding:
 					e["yaw"] = atan2(-d.x, -d.z)
 				_set_target(e, pos, 0.0, int(o[4]), false)
+				if bk >= 8:  # a flier: its height, and its health bar with it
+					var up: float = FpsModels.FLIGHT_HEIGHT[(int(o[5]) >> 2) & 3]
+					(e["node"] as Node3D).set_meta("alt", up)
+					(e["bar"] as Node3D).position.y = up + 2.8
 				if (e["node"] as Node3D).visible and (int(o[5]) & 1) != 0 and int(o[4]) <= 0:
 					_topple(e)  # killed where it could be seen
 				(e["node"] as Node3D).visible = (int(o[5]) & 1) == 0
@@ -1122,7 +1128,8 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 				if biting and not bool(e.get("biting", false)):
 					e["bite_t"] = 0.0
 				e["biting"] = biting
-				if (int(o[6]) & 1) != 0 and d.length() <= 0.05:
+				# a monster's aim is fixed as it gathers itself, so it must not be seen turning after that
+				if (int(o[6]) & 1) != 0 and d.length() <= 0.05 and not (bk > 4 and (bool(e.get("winding", false)) or bool(e.get("biting", false)))):
 					_face_prey(e, pos, w)
 				var winding := (int(o[6]) & 8) != 0  # gathering to rush: rears back like a charging unit
 				if bool(e.get("winding", false)) and not winding and e.get("anim") != null:
@@ -1615,7 +1622,7 @@ func _process(dt: float) -> void:
 				lunge = sin(PI * clampf(float(e["bite_t"]) / 0.35, 0.0, 1.0))
 			node.set_meta("lunge", lunge)  # the Hydra strikes with its necks (hydra_rig.gd)
 			node.set_meta("rear", e["rear"])
-			node.rotation.x = 0.4 * float(e["rear"]) + 0.3 * flinch - (0.0 if str(e["tag"]).begins_with("beast4") else 0.35 * lunge)  # (head-on a lean barely shows: height and shake do the telling)
+			node.rotation.x = 0.4 * float(e["rear"]) + 0.3 * flinch - (0.0 if bool(e.get("rigged", false)) else 0.35 * lunge)  # (head-on a lean barely shows: height and shake do the telling)
 			if not e.has("tall"):
 				e["tall"] = node.scale.y
 			node.scale.y = float(e["tall"]) * (1.0 + 0.22 * float(e["rear"]))

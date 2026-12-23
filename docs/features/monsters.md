@@ -1,0 +1,36 @@
+# Monsters in the wild
+
+The roaming beasts are drawn from a pool: boar, wolf, lion, werewolf, chimera, manticore, cyclops, harpy, griffin. A match starts with four
+different ones (which four depends on the match seed), and one that is killed comes back somewhere else as a random
+kind from the pool. The Hydra still comes once on its own (hydra.md).
+
+| Monster | Looks | What it does |
+|---|---|---|
+| Chimera | Lion, a pale goat with curled horns on its back, a serpent for a tail | Draws breath (head back), then breathes fire 8 m ahead in a wide cone |
+| Manticore | Red lion with a man's face, bat wings, a scorpion tail over its back | Draws the tail back, then lashes 6.5 m straight ahead, narrowly |
+| Cyclops | One-eyed giant, grey-blue, horn and tusks | Heaves a boulder overhead, then bowls it 18 m along the ground |
+| Harpy | Purple-feathered woman-bird with wild hair | Flies out of a blade's reach, snatches in quick swoops |
+| Griffin | White eagle head, golden lion body, broad wings | Stoops in a long heavy dive, then stays down a moment |
+
+The fliers cruise 4 m up, where only throws and arrows reach them; a blade can strike during a swoop and the moment
+after. A throw meets a flier only at the height it is flying, so aim up at it; ground troops with blades wait
+under it. Their height level is in bits 2 and 3 of `reserved[0]`.
+
+Both aim when they start to gather themselves, so stepping aside or jumping escapes; a raised shield facing the blow
+takes three quarters of it. Units caught in the cone are hurt too. Numbers are in `monster_moves.cpp` and
+`kBeastKinds`; none has been played by a person. Models are built in code in `client/scripts/monster_rig.gd`, except those remade in Blender (below).
+
+On the wire a kind past the Hydra is in the high four bits of a beast's `reserved[0]`.
+
+## Sculpted models
+
+`tools/assets/blender/` builds a monster with Blender from PyPI (`pip install bpy` on Python 3.13, no display):
+one continuous skin remeshed from "clay", vertex colours with baked occlusion, hair, a skeleton, and a light mesh
+for far off. `python tools/assets/blender/chimera.py` writes `assets/models/monster_chimera.glb`;
+`render.py chimera out.png` makes lit stills to judge it by. `client/scripts/skinned_monster.gd` moves its bones.
+The chimera, manticore, cyclops, harpy, griffin, Hydra, boar, wolf, lion and werewolf are made this way.
+
+The Labyrinth's Minotaur is sculpted the same way (`minotaur.py`, `monster_minotaur.glb`): 3.9 m as before, with a
+double axe. Only its looks changed; its hit size and attacks are the server's. `monster_actor.gd` moves it about and
+`monster_anim.gd` tells the sculpt when it gathers itself and strikes. The den beasts are the sculpted lion and
+werewolf.

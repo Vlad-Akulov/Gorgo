@@ -528,7 +528,9 @@ public:
     // Kleos from outside the sim's own rules (a reward the server grants, e.g. the Labyrinth's chamber).
     void award_kleos(Faction f, int amount) { add_kleos(f, amount); }
     // A Labyrinth vault opened by the Spartan player's hero: Drachma (Gods get their share), Kleos and monster goods.
-    void pay_maze_loot(uint32_t row_id, uint8_t player, int drachma, int kleos, int goods, bool adamantium = true);
+    void pay_maze_loot(uint32_t row_id, uint8_t player, int drachma, int kleos, int goods, bool adamantium = true, bool deed = true);
+    // A treasure room emptied into the hero's arms: it counts as a deed now, and is paid when it gets out.
+    void maze_find(uint32_t row_id, uint8_t player);
     // Puts a hero somewhere (tests, and later mission drop-ins); clears its velocity.
     bool teleport_hero(uint32_t hero_id, Vec2 pos);
     bool teleport_unit(uint32_t unit_id, Vec2 pos);
@@ -888,12 +890,14 @@ private:
     // The parts of a curse that fall on every side (lame_left_ and harvest_left_ also serve a broken vow's lone oath-breaker).
     float slow_left_ = 0;  // Lame foot: every unit and beast
     float lean_left_ = 0;  // Bad harvest: the Spartan's and the Merchants' earnings
-    float god_pace() const { return (slow_left_ > 0 ? float(config_.gods.lame_speed_pct) / 100.0f : 1.0f) * float(event_pct(WorldEventKind::Downpour)) / 100.0f; }
+    // (What the Gods lay on everyone passes their friends by; a broken vow's curse does not.)
+    bool gods_spare_side(Faction f) const;
+    float god_pace(uint8_t owner) const { return (slow_left_ > 0 && !gods_spare(owner) ? float(config_.gods.lame_speed_pct) / 100.0f : 1.0f) * float(event_pct(WorldEventKind::Downpour)) / 100.0f; }
     float forge_wrath_left_ = 0;  // Athens broke a vow: theirs alone is halved
-    float athens_mult() const { return lean_left_ > 0 || forge_wrath_left_ > 0 ? float(config_.gods.harvest_income_pct) / 100.0f : 1.0f; }
+    float athens_mult(uint8_t owner) const { return (lean_left_ > 0 && !gods_spare(owner)) || forge_wrath_left_ > 0 ? float(config_.gods.harvest_income_pct) / 100.0f : 1.0f; }
     std::vector<Vec2> sea_lane_;  // the water the Merchants' ships sail: from the port's berth out to sea (empty: no water there)
     void chart_sea_lane();
-    float lean_mult() const { return lean_left_ > 0 ? float(config_.gods.harvest_income_pct) / 100.0f : 1.0f; }
+    float lean_mult(uint8_t owner) const { return lean_left_ > 0 && !gods_spare(owner) ? float(config_.gods.harvest_income_pct) / 100.0f : 1.0f; }
     // A blow from the sky at `at`: everyone of every side on the surface within `radius`, beasts and buildings included.
     bool find_prey(Vec2 from, const Faction* side, uint32_t& id, Faction& whose, Vec2& pos) const;
     void god_blow(Vec2 at, float radius, int unit_damage, int hero_damage, int beast_damage, int building_damage, float stun_s);
@@ -967,6 +971,9 @@ private:
     void sear_hydra(Beast& b);
     bool hydra_come_ = false;
     bool beast_dodges(Beast& b, const Projectile& p);       // start one, if this kind can from here
+    bool tick_monster_move(Beast& b, const Hero* prey, const Unit* meat, float dt);  // a chimera's fire, a manticore's tail; true: it stands to do it
+    void roll_rock(Beast& b, float dt);  // the cyclops's boulder on its way
+    bool tick_flier(Beast& b, const Hero* prey, const Unit* meat, float dt);  // a harpy's or griffin's swoop
     void launch_at_hero(const Hero& h, Vec2 from, float from_height, uint8_t owner, uint8_t code, int damage, float lead, int kleos_pct, bool armored);
     static bool shield_faces(const Hero& h, Vec2 travel);  // is the raised shield between him and something moving along `travel`?
     void add_kleos(Faction f, int amount, KleosFrom from = KleosFrom::Deeds);
