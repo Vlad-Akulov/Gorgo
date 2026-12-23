@@ -112,6 +112,23 @@ HeroStep hero_step_in(const GameMap& surface, const GameMap* maze, HeroBody& b, 
     return hero_step(surface, b, in, dt);
 }
 
+Vec2 unstick_hero(const GameMap& surface, const GameMap* maze, Vec2 pos) {
+    const bool below = maze && in_maze(pos);
+    const GameMap& m = below ? *maze : surface;
+    const float shift = below ? kMazeWorldX : 0.0f;
+    auto open = [&](Vec2 p) {  // the four corners are enough: the hero is narrower than a tile
+        for (float dx : {-kHeroRadius, kHeroRadius})
+            for (float dy : {-kHeroRadius, kHeroRadius})
+                if (!m.walkable_tile(m.tile_of(p.x - shift + dx), m.tile_of(p.y + dy))) return false;
+        return true;
+    };
+    if (open(pos)) return pos;
+    for (float dy : {0.0f, -0.006f, 0.006f})
+        for (float dx : {0.0f, -0.006f, 0.006f})
+            if (open({pos.x + dx, pos.y + dy})) return {pos.x + dx, pos.y + dy};
+    return pos;
+}
+
 HeroStep hero_step(const GameMap& map, HeroBody& b, const HeroInput& in, float dt) {
     HeroStep out;
     b.bash_cd = std::max(0.0f, b.bash_cd - dt);

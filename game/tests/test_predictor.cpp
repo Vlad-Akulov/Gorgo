@@ -212,3 +212,25 @@ TEST(predictor_snaps_when_the_server_disagrees_a_lot) {
     for (int i = 0; i < 30; ++i) q.advance_view(1.0 / 60.0);
     CHECK(distance(q.view().pos, Vec2{from_cm(t.x_cm), from_cm(t.y_cm)}) < 0.02f);
 }
+
+// Snapshots carry centimetres. Sliding along a wall or the map's edge can round the hero a hair inside it, and a replay
+// from there was refused every step: the camera dragged back while the server walked on.
+TEST(predictor_does_not_stick_on_a_position_rounded_into_the_edge) {
+    auto map = arena();
+    float x = 0, edge = 0;  // two open tiles with a wall (or the map's edge) to their south
+    const float tile = map->tile_size();
+    for (int ty = 0; ty < map->height() && x == 0; ++ty)
+        for (int tx = 1; tx + 1 < map->width() && x == 0; ++tx)
+            if (map->walkable_tile(tx, ty) && map->walkable_tile(tx + 1, ty) && !map->walkable_tile(tx, ty + 1) && !map->walkable_tile(tx + 1, ty + 1))
+                x = (float(tx) + 0.5f) * tile, edge = float(ty + 1) * tile - 0.5f;  // as far south as a 0.5 m hero can stand
+    CHECK(x > 0);
+    const Vec2 rounded{x, edge};  // exactly on the limit, where nothing fits
+    const Vec2 back = unstick_hero(*map, nullptr, rounded);
+    CHECK(distance(back, rounded) < 0.01f);
+    HeroBody b;
+    b.pos = back, b.z = map->ground_height(back);
+    HeroInput in;
+    in.move_y = 127;  // yaw 0: due east, along the edge
+    hero_step(*map, b, in, 1.0f / 60.0f);
+    CHECK(b.pos.x > x + 0.1f);
+}
