@@ -30,6 +30,8 @@ const ENEMY_COLOR := Color(0.85, 0.15, 0.12)
 const BUILD_COST := 90
 const BUILD_RANGE_M := 30.0   # a new field must be this close to one of our fields or units
 const MAX_FIELDS := 4
+const MAX_AGORAS := 3   # AthensConfig::max_agoras (game/include/gorgo/game/athens.h)
+const BUILD_CLEAR_M := 5.0  # no building goes up closer than this to another's middle
 ## Tiered economy: [bronze, wood] per building kind (2 tooth field, 4 sawmill, 5 barracks, 6 pit). Mirrors EconomyConfig in game/include/gorgo/game/sim.h.
 const BUILD_COSTS := {2: [90, 30], 4: [80, 0], 5: [70, 60], 6: [90, 80], 7: [100, 0], 8: [160, 0], 9: [60, 30]}
 # The scarce economy, the server's default (game/src/economy.cpp): [silver, wood].
@@ -945,14 +947,14 @@ func build_blocked(bk: int) -> String:
 			return "Needs %d %s." % [cost[0], coin()]
 		if bk == 4 or bk == 5 or bk == 6:
 			return "Athens build agoras (B), farms (V) and workshops (N)."
-		if (bk == 2 and own_fields().size() >= 5) or (bk == 7 and count_own(7) >= 5) or (bk == 8 and count_own(8) >= 2) or (bk == 9 and count_own(9) >= 1):
+		if (bk == 2 and count_own(2) >= MAX_AGORAS) or (bk == 7 and count_own(7) >= 5) or (bk == 8 and count_own(8) >= 2) or (bk == 9 and count_own(9) >= 1):
 			return "That is as many as you may build."
 		return ""
 	if bk == 7 or bk == 8:
 		return "Only Athens build that."
 	if bk == 9 and count_own(9) >= 1:
 		return "One tannery is enough."
-	if bk == 2 and own_fields().size() >= MAX_FIELDS:
+	if bk == 2 and count_own(2) >= MAX_FIELDS:
 		return "You already have %d tooth fields." % MAX_FIELDS
 	if bk == 4 and count_own(4) >= 2:
 		return "Two sawmills is the limit."
@@ -1025,7 +1027,15 @@ func cancel_build() -> void:
 func _near_own(p: Vector2) -> bool:
 	for id in ents:
 		var e = ents[id]
-		if e.own and (e.group == "field" or e.group == "unit") and Vector2(e.target.x, e.target.z).distance_to(p) <= BUILD_RANGE_M:
+		if e.own and e.group in ["field", "sawmill", "tower", "unit"] and Vector2(e.target.x, e.target.z).distance_to(p) <= BUILD_RANGE_M:
+			return true
+	return false
+
+## Is another building (anyone's) too close for a new one here?
+func _on_building(p: Vector2) -> bool:
+	for id in ents:
+		var e = ents[id]
+		if e.group in ["field", "sawmill", "tower", "standard"] and Vector2(e.target.x, e.target.z).distance_to(p) < BUILD_CLEAR_M:
 			return true
 	return false
 
@@ -1039,7 +1049,7 @@ func _update_build_ghost() -> void:
 	var walk := true
 	if map_view and map_view.has_method("is_walkable"):
 		walk = map_view.is_walkable(g.x, g.z)
-	build_valid = walk and _near_own(_build_pos) and build_blocked(build_kind) == ""
+	build_valid = walk and _near_own(_build_pos) and not _on_building(_build_pos) and build_blocked(build_kind) == ""
 	var h := 0.0
 	if map_view and map_view.has_method("height_at"):
 		h = map_view.height_at(g.x, g.z)
