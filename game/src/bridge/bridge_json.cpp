@@ -125,9 +125,10 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
         const bool gods = m.faction == uint8_t(Faction::Gods) || merchants;  // both carry their own purse and counters in the reserved bytes
         const bool sparta = m.faction == uint8_t(Faction::Sparta);  // a Spartan's reserved bytes are upgrade levels (game_server.cpp), not income and pop
         put(s, ",\"me\":{\"bronze\":%u,\"drachma\":%u,\"kleos\":%u,\"faction\":%u,\"standards\":%u,\"hero_alive\":%u,\"respawn_ds\":%u,\"income\":%s,\"pop\":%u,\"pop_cap\":%u", (sparta || gods) ? 0u : m.bronze,
-            sparta ? m.bronze : 0u, m.kleos, m.faction, m.standards, m.hero_alive, m.respawn_ds,
+            sparta ? m.bronze : 0u, m.kleos, m.faction, m.standards, m.hero_alive, (sparta && m.hero_alive) ? 0u : unsigned(m.respawn_ds),
             (sparta || gods) ? "0" : fnum(double(m.reserved[0] | (m.reserved[1] << 8)) / 10.0).c_str(), (sparta || gods) ? 0u : unsigned(m.reserved[2]), (sparta || gods) ? 0u : unsigned(m.reserved[3] & 127));
         if (sparta) {
+            put(s, ",\"below_cd\":%u", m.hero_alive ? unsigned(m.respawn_ds) : 0u);  // the Labyrinth's gates
             // Levels of the Spartan shop items 1..9 (3 bits each in reserved[0..3]) and the merchants' discount percent.
             const uint32_t packed = uint32_t(m.reserved[0]) | uint32_t(m.reserved[1]) << 8 | uint32_t(m.reserved[2]) << 16 | uint32_t(m.reserved[3]) << 24;
             s += ",\"lv\":[";

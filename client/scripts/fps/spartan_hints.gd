@@ -28,6 +28,8 @@ var _maze_goal: Label      # what to do in the Labyrinth, empty on the surface
 const THREAD_COL := Color(1.0, 0.85, 0.3)
 const HEART_COL := Color(1.0, 0.35, 0.3)
 var _carrying := false
+const WAY_OUT := ["silver and goods", "a chest of silver", "the glory of the bull (Kleos)", "a merchant's bales of goods"]  # maze_server.cpp kShares
+var _prize := 0  # which of them this visit's way out holds
 var _shop_valid := false
 var _shop_t := Vector3.ZERO
 var _shop_dist := 1e9
@@ -315,6 +317,8 @@ func _process(dt: float) -> void:
 		var kind := int(o[1])
 		var p3 := Vector3(float(o[2]), 2.5, float(o[3]))
 		var d := hp.distance_to(Vector2(p3.x, p3.z))
+		if kind == 15:
+			_prize = int(o[6])
 		if kind == 3:
 			riddle_rest = int(o[6]) == 1
 			if int(o[5]) == 1:
@@ -349,7 +353,7 @@ func _process(dt: float) -> void:
 			if int(o[5]) == 0 and not _carrying:
 				_objs.append([p3, RELIC_COL, "RELIC  %dm" % int(d)])
 	if maze_rows > 0:
-		_maze_goal.text = "LABYRINTH: open the shards (%d / %d) for loot and Kleos, reach THE HEART for a big Kleos prize. Find THE WAY OUT for silver, goods and adamantium. Some rooms hold beasts, shrines or treasure, and the hallways move behind you. Run from the Minotaur: it hurts, then pauses to feed. Leave by a gate (F)." % [shards_taken, shards_total]
+		_maze_goal.text = "LABYRINTH: open the shards (%d / %d) for loot and Kleos, reach THE HEART for a big Kleos prize. Find THE WAY OUT: this visit it holds %s and adamantium. Some rooms hold beasts, shrines, treasure or spikes (step off when the floor glows), and the hallways move behind you. Run from the Minotaur: it hurts, then pauses to feed. Leave by a gate (F)." % [shards_taken, shards_total, WAY_OUT[_prize % WAY_OUT.size()]]
 	if shop is Dictionary:
 		_shop_valid = true
 		_shop_t = Vector3(float(shop.get("x", 0)), 3.0, float(shop.get("y", 0)))

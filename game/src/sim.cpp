@@ -631,6 +631,10 @@ void Sim::tick_hero(Hero& h, float dt) {
     const bool plant_down = (in.buttons & kBtnPlant) != 0;
     if (plant_down && !h.plant_was_down && !in_maze(h.pos)) plant_standard(h);
     h.plant_was_down = plant_down;
+    // Out of the Labyrinth, by whatever way (a gate, the way out, death): the gates are barred for a while.
+    h.below_cd = std::max(0.0f, h.below_cd - dt);
+    if (h.was_below && !in_maze(h.pos)) h.below_cd = config_.maze_rest_s;
+    h.was_below = in_maze(h.pos);
     const bool use_down = (in.buttons & kBtnUse) != 0;
     if (use_down && !h.use_was_down) use_portal(h);
     h.use_was_down = use_down;
@@ -651,6 +655,7 @@ void Sim::use_portal(Hero& h) {
     const bool inside = in_maze(h.pos);
     for (const MazePortal& p : portals_) {
         if (distance(h.pos, inside ? p.inside : p.surface) > kPortalReachM) continue;
+        if (!inside && h.below_cd > 0) return;
         h.pos = inside ? p.surface : p.inside;
         h.vel = {};
         h.dash_left = 0;

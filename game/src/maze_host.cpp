@@ -158,6 +158,7 @@ RoomPlan maze_room_plan(uint64_t match_seed, uint32_t season) {
     deal(p.dens, MazeHost::kDens, RoomKind::Den);
     deal(p.shrines, MazeHost::kShrines, RoomKind::Shrine);
     deal(p.hoards, MazeHost::kHoards, RoomKind::Treasure);
+    deal(p.traps, MazeHost::kTraps, RoomKind::Trap);
     // The quiet rooms take the six looks in turn (they are already shuffled).
     for (int k = 0; next < can.size(); ++next, ++k) p.kind[size_t(can[next])] = RoomKind(int(RoomKind::Flooded) + k % 6);
     return p;
@@ -186,8 +187,14 @@ MazeHost::MazeHost(uint64_t match_seed, uint32_t season, bool with_hades)
     den_rooms_ = plan.dens;
     for (int room : plan.shrines) shrines_.push_back({room_pos(room), 0, {}});
     for (int room : plan.hoards) hoards_.push_back({room_pos(room), false});
-    for (const auto* list : {&plan.dens, &plan.shrines, &plan.hoards}) feature_rooms_.insert(feature_rooms_.end(), list->begin(), list->end());
+    for (const auto* list : {&plan.dens, &plan.shrines, &plan.hoards, &plan.traps}) feature_rooms_.insert(feature_rooms_.end(), list->begin(), list->end());
     move_exit();
+}
+
+std::vector<Vec2> MazeHost::traps() const {
+    std::vector<Vec2> out;
+    for (int room : plan_.traps) out.push_back(room_pos(room));
+    return out;
 }
 
 std::vector<Vec2> MazeHost::dens() const {
@@ -346,6 +353,22 @@ MazeHost::Outcome MazeHost::step(const std::vector<Body>& heroes) {
     if (exit_rest_ > 0 && --exit_rest_ == 0) move_exit();
     bool moved = false;  // a hero walked into another room (or into the Labyrinth)
     std::map<uint32_t, int> now_in;
+    const bool was_empty = in_room_.empty();
+    bool refilled = false;
+    for (const Body& b : heroes) {
+        if (in_room_.count(b.id)) continue;  // already below
+        latest_prize_ = prizes_[b.id] = int(draw(rng_) % kPrizes);
+        if (!was_empty || refilled) continue;
+        refilled = true;
+        for (size_t h = 0; h < hoards_.size(); ++h) hoards_[h].taken = false, hoard_kinds_[h] = int(draw(rng_) % kPrizes);
+    }
+    ++beat_;
+    const std::vector<Vec2> pits = traps();
+    for (size_t t = 0; t < pits.size(); ++t) {
+        if (trap_phase(t) != 0) continue;
+        for (const Body& b : heroes)
+            if (std::abs(b.pos.x - pits[t].x) <= kTrapHalfM && std::abs(b.pos.y - pits[t].y) <= kTrapHalfM) out.spiked.push_back(b.id);
+    }
     for (const Body& b : heroes) {
         const auto room_of = [](float cell_m) { return std::clamp(int(std::lround((cell_m - 10.5f) / (4.0f * rooms::kPitch))), 0, rooms::kRooms - 1); };
         const int room = rooms::room_index(room_of(b.pos.x - kMazeWorldX), room_of(b.pos.y));

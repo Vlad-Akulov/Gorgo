@@ -49,10 +49,11 @@ labyrinth::rooms::Links links_from_row(const NodeState& row);
 enum class RoomKind : uint8_t {
     Chamber, Door, Vault, Den, Shrine, Treasure,
     Flooded, Garden, Ossuary, BullHall, Starlit, Lamps,  // quiet rooms: only their looks differ
+    Trap,                                                // spikes under the floor, on a beat
 };
 struct RoomPlan {
     std::array<RoomKind, size_t(labyrinth::rooms::kRoomCount)> kind{};
-    std::vector<int> vaults, dens, shrines, hoards;  // room indices, in the order the server numbers them
+    std::vector<int> vaults, dens, shrines, hoards, traps;  // room indices, in the order the server numbers them
     uint64_t rng = 0;                                // the deal's state afterwards, for the server's later draws
 };
 RoomPlan maze_room_plan(uint64_t match_seed, uint32_t season);
@@ -94,6 +95,7 @@ public:
         bool sealed = false;            // a den shut its hallways on a hero this step
         std::vector<uint32_t> mended;   // heroes a garden room's herbs gave a point of health
         std::vector<uint32_t> charted;  // heroes who read the stars long enough to know the ways (Ariadne's map)
+        std::vector<uint32_t> spiked;   // heroes standing on a trap when it struck
     };
     // A den shuts every hallway into its room when a hero walks in on its beast, and opens them when the beast dies, the
     // hero does, or after kSealTicks. Then it lets the next one pass for kDenRestTicks.
@@ -115,8 +117,20 @@ public:
     bool turn(const std::vector<Body>& heroes);
     // Deeds done on this visit (a den beast slain, a hoard or vault emptied): the way out pays for each.
     int deeds(uint32_t hero) const { const auto it = deeds_.find(hero); return it == deeds_.end() ? 0 : it->second; }
-    void forget(uint32_t hero) { deeds_.erase(hero); }  // it died or left
+    void forget(uint32_t hero) { deeds_.erase(hero), prizes_.erase(hero); }  // it died or left
     static constexpr float kExitReachM = 3.0f;
+    // A trap room's spikes strike everyone on the middle of its floor once a beat; the floor glows for the last part of
+    // the beat before. Its rim, where the hallways open, is always safe. (The client draws from the same numbers.)
+    static constexpr int kTraps = 4, kTrapBeat = 100, kTrapWarn = 30;  // Minotaur ticks: 5 s, the last 1.5 s glowing
+    static constexpr float kTrapHalfM = 3.5f;
+    std::vector<Vec2> traps() const;
+    int trap_phase(size_t i) const { return int((beat_ + i * 25) % kTrapBeat); }  // 0 = the strike
+    // What each visit pays is drawn when the hero walks in: the way out's prize (0..kPrizes-1) and, when nobody else
+    // is below, what every hoard holds (they are filled again).
+    static constexpr int kPrizes = 4;
+    int prize(uint32_t hero) const { const auto it = prizes_.find(hero); return it == prizes_.end() ? 0 : it->second; }
+    int latest_prize() const { return latest_prize_; }
+    int hoard_kind(size_t i) const { return i < hoard_kinds_.size() ? hoard_kinds_[i] : 0; }
     static constexpr float kShiftKeepM = 28.0f;  // hallways this near a hero never change
     static constexpr float kStirKeepM = 8.0f;    // ... but emptying a hoard moves all except the ones at its room
     static constexpr int kExitRestTicks = 20 * 180;  // the prize includes adamantium: not too often
@@ -163,7 +177,10 @@ private:
     bool beast_alive_ = true;
     bool shut(int room, int den, int ticks, const std::vector<Body>& heroes, float inside_m = kSealInsideM, float doorway_m = 16.0f);
     labyrinth::rooms::Links before_seal_;
-    std::map<uint32_t, int> deeds_;
+    std::map<uint32_t, int> deeds_, prizes_;
+    int latest_prize_ = 0;
+    std::array<int, size_t(kHoards)> hoard_kinds_{};
+    uint32_t beat_ = 0;
     std::vector<int> den_rooms_, feature_rooms_;
     std::vector<Altar> shrines_;
     std::vector<Vault> hoards_;

@@ -820,7 +820,8 @@ func _update_maze(mine: Array) -> void:
 	if _maze_map != null:
 		_maze_map.update_map(int(Net.world.get("me", {}).get("maze_map", 0)) == 1 and not _args.has("nohud"), Vector2(hx, hy), Net.world)
 	if _maze != null:
-		_maze.update_hero(hx, hy, not _args.has("nohud") and mine.size() > 2)
+		_maze.update_traps(Net.world.get("objectives", []))
+		_maze.update_hero(hx, hy, not _args.has("nohud") and mine.size() > 2, int(Net.world.get("me", {}).get("below_cd", 0)))
 	if _hades == null and Net.hades:
 		_hades = HadesView.new()
 		add_child(_hades)
