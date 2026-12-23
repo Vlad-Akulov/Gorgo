@@ -150,6 +150,11 @@ public:
     bool exit_resting() const { return exit_rest_ > 0; }
     // One Minotaur tick (20 Hz).
     Outcome step(const std::vector<Body>& heroes);
+    // Units cast down here use the rooms too: the hoard one stands at is emptied (-1: none), a rested shrine mends it,
+    // and a fresh fall fills the hoards again when no hero is below to have them.
+    int raid(Vec2 at);
+    bool drink(Vec2 at);
+    void refill();
 
     const labyrinth::MinotaurState& minotaur() const { return minotaur_->state(); }
     unsigned level() const { return minotaur_->level(); }

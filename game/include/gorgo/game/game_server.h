@@ -57,6 +57,7 @@ struct GameServerConfig {
     int maze_vault_kleos = 12, maze_vault_drachma = 40, maze_vault_goods = 2;
     int maze_exit_kleos = 20, maze_exit_drachma = 80, maze_exit_goods = 3;  // finding the way out (guesses)
     int maze_deed_drachma = 30, maze_deed_kleos = 5;  // on top, per den beast slain and hoard or vault emptied that visit (guesses)
+    int maze_unit_hoard_silver = 8;  // to the owner of a unit cast below that reaches a treasure room (guess)
     int maze_hoard_drachma = 25, maze_hoard_goods = 1, maze_shrine_kleos = 3;  // treasure and shrine rooms (guesses)
     // A Minotaur catch takes this share of the hero's maximum health (100 = the old instant kill). It then feeds for 2 s.
     int maze_trap_pct = 35;  // of his full health, what a trap room's spikes take (guess)
@@ -171,6 +172,7 @@ private:
     std::vector<uint32_t> maze_dens_;  // the beasts of the den rooms, in MazeHost::dens() order
     bool maze_boss_alive_ = true;
     int maze_wakes_ = 0;  // Gods' wake-the-Minotaur casts already applied to it
+    uint32_t maze_casts_ = 0;  // Cast below, as last seen
     uint32_t match_seed_ = 0;
     uint32_t god_fx_id_ = 0;         // the Gods' lingering-effects entity
     uint32_t prices_id_ = 0;         // the shop's price multipliers (kObjPrices)

@@ -19,6 +19,7 @@ void GameServer::maze_reset() {
     maze_boss_alive_ = true;
     maze_wakes_ = 0;
     maze_turns_ = 0;
+    maze_casts_ = 0;
     if (!config_.maze) return;
     maze_ = std::make_shared<MazeHost>(match_seed_, config_.maze_season, config_.hades);
     if (!maze_->map()) {
@@ -89,6 +90,16 @@ void GameServer::maze_tick() {
             sim_->pay_maze_loot(rooms_first + uint32_t(MazeHost::kShrines + h), it->second.owner, config_.maze_hoard_drachma * k.drachma / 100,
                                 config_.maze_shrine_kleos * k.kleos, config_.maze_hoard_goods * k.goods / 100, false);
         }
+    // Whoever the Gods cast down has something to find too: treasure for their city, and the shrines' mending.
+    if (sim_->casts() != maze_casts_) maze_casts_ = sim_->casts(), maze_->refill();
+    std::vector<std::pair<uint32_t, Vec2>> below;
+    for (const auto& [id, u] : sim_->units())
+        if (u.hp > 0 && in_labyrinth(u.pos)) below.push_back({id, u.pos});
+    for (const auto& [id, at] : below) {
+        if (maze_->raid(at) >= 0) sim_->unit_finds(id, config_.maze_unit_hoard_silver);
+        const Unit& u = sim_->units().at(id);
+        if (u.hp < stats_of(u.kind).hp && maze_->drink(at)) sim_->heal_unit(id);
+    }
     for (uint32_t id : out.escaped) {
         const auto it = sim_->heroes().find(id);
         if (it == sim_->heroes().end() || sim_->portals().empty()) continue;
