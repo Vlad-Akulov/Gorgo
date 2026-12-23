@@ -1591,7 +1591,9 @@ func _process(dt: float) -> void:
 			if e.has("bite_t"):
 				e["bite_t"] = float(e["bite_t"]) + dt
 				lunge = sin(PI * clampf(float(e["bite_t"]) / 0.35, 0.0, 1.0))
-			node.rotation.x = 0.4 * float(e["rear"]) + 0.3 * flinch - 0.35 * lunge  # (head-on a lean barely shows: height and shake do the telling)
+			node.set_meta("lunge", lunge)  # the Hydra strikes with its necks (hydra_rig.gd)
+			node.set_meta("rear", e["rear"])
+			node.rotation.x = 0.4 * float(e["rear"]) + 0.3 * flinch - (0.0 if str(e["tag"]).begins_with("beast4") else 0.35 * lunge)  # (head-on a lean barely shows: height and shake do the telling)
 			if not e.has("tall"):
 				e["tall"] = node.scale.y
 			node.scale.y = float(e["tall"]) * (1.0 + 0.22 * float(e["rear"]))
