@@ -298,9 +298,13 @@ func _update_ships(w: Dictionary, t: float) -> void:
 		if not _ships.has(id):
 			var root := Node3D.new()
 			add_child(root)
+			var cargo := int(row[5]) if row.size() > 5 else 0  # what a supply ship brings (docs/features/imports.md)
+			# A supply ship flies the colour of the city it is bound for.
+			var stripe: Color = [Color(0.75, 0.16, 0.12), Color(0.55, 0.25, 0.8), Color(0.15, 0.4, 0.95)][clampi(cargo, 0, 2)]
+			_load_ship(root, cargo)
 			for part in [[Vector3(1.8, 0.9, 5.0), Vector3(0, 0.2, 0), Color(0.42, 0.25, 0.12)], [Vector3(2.2, 0.25, 4.2), Vector3(0, 0.75, 0), Color(0.55, 0.36, 0.18)],
 					[Vector3(0.2, 3.6, 0.2), Vector3(0, 2.4, 0), Color(0.35, 0.22, 0.1)], [Vector3(3.0, 2.0, 0.12), Vector3(0, 3.0, 0.1), Color(0.9, 0.85, 0.7)],
-					[Vector3(3.0, 0.35, 0.16), Vector3(0, 3.0, 0.1), Color(0.75, 0.16, 0.12)], [Vector3(0.5, 0.9, 0.5), Vector3(0, 0.9, 2.6), Color(0.75, 0.56, 0.2)]]:
+					[Vector3(3.0, 0.35 if cargo == 0 else 0.9, 0.16), Vector3(0, 3.0, 0.1), stripe], [Vector3(0.5, 0.9, 0.5), Vector3(0, 0.9, 2.6), Color(0.75, 0.56, 0.2)]]:
 				var box := BoxMesh.new()
 				box.size = part[0]
 				var mat := StandardMaterial3D.new()
@@ -323,6 +327,32 @@ func _update_ships(w: Dictionary, t: float) -> void:
 		if not seen.has(id):
 			(_ships[id] as Node3D).queue_free()
 			_ships.erase(id)
+
+
+## The deck load, big enough to read from the strategy camera: a rack of spears for Thebes' Arms, a stack of logs
+## for Athens' timber. A ship after Silver sails light.
+func _load_ship(root: Node3D, cargo: int) -> void:
+	if cargo == 1:
+		for i in 6:
+			var shaft := CylinderMesh.new()
+			shaft.top_radius = 0.07
+			shaft.bottom_radius = 0.07
+			shaft.height = 2.4
+			var at := Vector3(-0.6 + 0.6 * (i % 3), 1.9, -0.9 - 0.7 * (i / 3))
+			_part(shaft, Color(0.35, 0.22, 0.1), at, 0.0, root)
+			var tip := CylinderMesh.new()
+			tip.top_radius = 0.0
+			tip.bottom_radius = 0.2
+			tip.height = 0.5
+			_part(tip, Color(0.85, 0.6, 0.25), at + Vector3(0, 1.4, 0), 0.6, root)
+	elif cargo == 2:
+		var log_mesh := CylinderMesh.new()
+		log_mesh.top_radius = 0.42
+		log_mesh.bottom_radius = 0.42
+		log_mesh.height = 2.6
+		for spot in [Vector2(-0.85, 0), Vector2(0, 0), Vector2(0.85, 0), Vector2(-0.43, 0.72), Vector2(0.43, 0.72)]:
+			var piece := _part(log_mesh, Color(0.93, 0.76, 0.5) if spot.y > 0 else Color(0.33, 0.2, 0.1), Vector3(spot.x, 1.3 + spot.y, -1.1), 0.0, root)
+			piece.rotation.x = PI / 2
 
 
 func _update_lodes(w: Dictionary, t: float) -> void:
