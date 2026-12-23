@@ -257,7 +257,7 @@ def cover_full(m, A, B):
 
 
 @asset("minotaur", "neutral", "Legendary monster, Labyrinth boss; bigger than any faction unit",
-       (0.30, 0.20, 0.15), (0.88, 0.85, 0.72), 1.2)
+       (0.24, 0.13, 0.10), (0.80, 0.55, 0.22), 1.2)
 def minotaur(m, A, B):
     from packs.monsters_w3_a import minotaur_champion  # the armoured bull, at the boss's old height
     _as(minotaur_champion, m, A, B, 3.9)
