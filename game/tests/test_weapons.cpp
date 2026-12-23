@@ -295,6 +295,31 @@ TEST(weapons_every_effect_works_on_a_beast_too) {
     }
 }
 
+TEST(weapons_a_whirling_throw_bursts_over_beasts_and_a_piercing_one_runs_through_them) {
+    for (const WeaponEffect fx : {WeaponEffect::Whirl, WeaponEffect::Pierce}) {
+        bool found = false;
+        for (uint32_t seed = 1; seed < 900 && !found; ++seed) {
+            const WeaponDef w = weapon_offer(seed, 0);  // the ranged one
+            if (w.effect != fx || w.base != WeaponBase::Axe) continue;
+            found = true;
+            Rig r(seed);
+            r.equip(0);
+            r.sim.summon_beast_for_tests(r.mid() + Vec2{3.0f, 0});
+            const uint32_t near = r.sim.beasts().rbegin()->first;
+            r.sim.summon_beast_for_tests(r.mid() + Vec2{4.6f, 0});
+            const uint32_t far = r.sim.beasts().rbegin()->first;
+            const int whole = r.sim.beasts().at(far).hp;
+            r.hold_fire();
+            r.sim.tick();
+            r.release();
+            for (int i = 0; i < 45; ++i) r.sim.tick();
+            CHECK(r.sim.beasts().at(near).hp < whole);
+            CHECK(r.sim.beasts().at(far).hp < whole);
+        }
+        CHECK(found);
+    }
+}
+
 TEST(weapons_burning_keeps_hurting_after_the_hit) {
     for (uint32_t seed = 1; seed < 200; ++seed) {
         Rig r(seed);
