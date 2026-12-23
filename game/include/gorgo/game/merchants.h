@@ -18,7 +18,7 @@ struct MerchantConfig {
     int min_markup_pct = 50, max_markup_pct = 200;
     int ship_cost = 80;
     int ship_pay = 120;             // paid on return: profit is the difference
-    int ship_share = 2;             // ... and this much more for each load brought to the port while it was out,
+    int ship_share = 2;             // ... and this much more for each good brought to the port while it was out,
     int ship_share_max = 40;        //     up to this (the cities' trade and their own caravans': docs/features/charters.md)
     float ship_s = 60.0f;
     int max_ships = 2;

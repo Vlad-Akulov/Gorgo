@@ -12,7 +12,7 @@ const ROUTES := [
 	["Athenian Farm → your tooth field", "Thebes", "Pay 1 silver a Grain. Eaten: your units heal 2 health a second, 12 s for each Grain."],
 	["Your Farm → Port", "Athens", "Free Grain, the port pays 2.5 each, and 1 Kleos each."],
 	["Your Farm → Workshop", "Athens", "Free Grain. The Workshop turns 2 Grain into 1 Arm (2 Arms if it has timber)."],
-	["Theban Sawmill → Workshop", "Athens", "Pay Thebes 1 silver a wood, 3 a load. Thebes always keep 4."],
+	["Theban Sawmill → Workshop", "Athens", "Pay Thebes 1 silver a wood, 3 a load. Thebes always keep 2."],
 ]
 const OTHER_TITLE := "Other trades"
 const OTHER := [
@@ -21,7 +21,7 @@ const OTHER := [
 	["Goods → a city's Trader (T)", "Spartan", "7 Drachma a good, and the city pays 1 silver."],
 	["Pelts → a city, at the Exchange", "Spartan (F4 F5)", "15 Drachma, the city pays 2 silver and its Tannery arms spearmen. A city friendly to Sparta pays 4, you get 22."],
 	["Adamantium → a city, at the Exchange", "Spartan (F6 F7)", "40 Drachma, the city pays 3 silver: it can raise its heaviest troops. Friendly city: 6 and 60."],
-	["Cargo ship → abroad", "Merchants (S)", "80 silver out, 120 back, +2 per load reaching the port meanwhile (40 at most)."],
+	["Cargo ship → abroad", "Merchants (S)", "80 silver out, 120 back, +2 per good reaching the port meanwhile (40 at most)."],
 	["Supply ship → a city", "Merchants (Z X)", "100 silver: 4 Arms to Thebes or 6 timber to Athens, and 8 Kleos."],
 	["Caravan: posts and Farms → Port", "Merchants (C)", "Runs itself: buys at 1 silver, the port pays 2."],
 	["Guard → a city (I)", "Thebes, Athens", "The city pays the Merchants 120 silver."],
