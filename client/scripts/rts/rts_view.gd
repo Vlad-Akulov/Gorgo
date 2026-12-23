@@ -780,7 +780,13 @@ func _update_trade_marks(w: Dictionary) -> void:
 				(d.get_node("Halo") as Node3D).position.y = 2.4 + sin(Time.get_ticks_msec() / 300.0) * 0.15 + 0.0
 			1:
 				var bk := 4 if (int(o[6]) & 128) != 0 else (int(o[6]) >> 1) & 3
-				_trade_mark("%s_%d" % [key, bk], Color(0.9, 0.3, 0.25), 0.8, 1.6, at, BEAST_MODELS[bk])
+				var model: String = FpsModels.hydra_model(int(o[4])) if bk == 4 else BEAST_MODELS[bk]
+				var mark_key := "%s_%d" % [key, bk]
+				if _trade_marks.has(mark_key) and str(_trade_marks[mark_key].get_meta("model", model)) != model:
+					(_trade_marks[mark_key] as Node3D).queue_free()  # the Hydra has lost or grown a head
+					_trade_marks.erase(mark_key)
+				_trade_mark(mark_key, Color(0.9, 0.3, 0.25), 0.8, 1.6, at, model)
+				(_trade_marks[mark_key] as Node3D).set_meta("model", model)
 				key = "%s_%d" % [key, bk]
 				(_trade_marks[key] as Node3D).visible = int(o[5]) == 0
 			2:

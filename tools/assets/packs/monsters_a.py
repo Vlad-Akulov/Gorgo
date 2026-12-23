@@ -189,6 +189,16 @@ def nemean_lion(m, A, B):
 @asset("lernaean_hydra_small", NEUTRAL, "Roaming legend: five-headed swamp hydra on a slime mound",
        (0.25, 0.45, 0.22), (0.85, 0.95, 0.20), 1.9)
 def lernaean_hydra_small(m, A, B):
+    hydra_body(m, A, B, 5)
+
+
+# the same beast with heads cut off, shown as it loses health (client: Models.hydra_model)
+for _heads in (4, 3, 2, 1):
+    asset(f"lernaean_hydra_{_heads}", NEUTRAL, f"The Hydra with {_heads} of its heads left",
+          (0.25, 0.45, 0.22), (0.85, 0.95, 0.20), 1.9)(lambda m, A, B, n=_heads: hydra_body(m, A, B, n))
+
+
+def hydra_body(m, A, B, heads):
     limb(m, A, (0, 0, 0), (0, 0.9, 0), 1.8, 1.1, 10)              # mound
     ell(m, A, (0, 0.9, 0), 1.1, 0.35, 1.1, 3, 10)
     for i in range(5):
@@ -198,6 +208,10 @@ def lernaean_hydra_small(m, A, B):
         lean = 0.35 + 0.2 * (i % 2)
         pts = [(c * 0.4, 1.0, s * 0.4), (c * (0.7 + lean * .3), 1.7, s * (0.7 + lean * .3)),
                (c * (1.0 + lean), h - 0.5, s * (1.0 + lean)), (c * (1.15 + lean), h, s * (1.15 + lean))]
+        if i > 0 and i <= 5 - heads:  # cut: the neck ends short, in a raw glowing stump
+            chain(m, A, pts[:3], [0.32, 0.26, 0.24], 6)
+            ell(m, B, pts[2], 0.27, 0.16, 0.27, 3, 6)
+            continue
         chain(m, A, pts, [0.32, 0.26, 0.2, 0.2], 6)
         # head: wedge pointing outward and slightly down
         hp = pts[-1]

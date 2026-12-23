@@ -865,7 +865,7 @@ func _set_target(e: Dictionary, pos: Vector3, heading: float, hp: int, rotate: b
 	var frac := clampf(float(hp) / float(e["max_hp"]), 0.0, 1.0)
 	bar.visible = frac < 0.999 and hp > 0
 	_set_bar(bar, maxf(frac, 0.02), 3.0 if e["tag"].begins_with("bld") else 1.5)
-	bar.position = Vector3(0, 6.0 if e["tag"] == "bld1" else (3.2 if e["tag"].begins_with("bld") else (3.8 if e["tag"] == "beast4" else 2.5)), 0)  # (the Hydra stands tall)
+	bar.position = Vector3(0, 6.0 if e["tag"] == "bld1" else (3.2 if e["tag"].begins_with("bld") else (3.8 if str(e["tag"]).begins_with("beast4") else 2.5)), 0)  # (the Hydra stands tall)
 	bar.rotation.y = -node.rotation.y
 
 
@@ -1041,7 +1041,13 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 				if HadesView.inside(pos.x):
 					e = _ensure(id, "cerberus", HadesView.make_hound)
 				else:
-					e = _ensure(id, "beast%d" % bk, func() -> Node3D: return FpsModels.make(BEAST_MODELS[bk], FpsModels.beast_placeholder))
+					var model: String = FpsModels.hydra_model(int(o[4])) if bk == 4 else BEAST_MODELS[bk]
+					var kept: Dictionary = _entities.get(id, {})  # a head lost or grown swaps the model; it keeps facing the same way
+					e = _ensure(id, "beast%d_%s" % [bk, model], func() -> Node3D: return FpsModels.make(model, FpsModels.beast_placeholder))
+					if e["fresh"] and str(kept.get("tag", "")).begins_with("beast"):
+						for k in ["yaw", "seen_hp", "winding"]:
+							if kept.has(k):
+								e[k] = kept[k]
 				e["max_hp"] = 100  # beasts send their health as a percentage
 				var prev: Vector3 = e["target"]
 				var d := pos - prev
