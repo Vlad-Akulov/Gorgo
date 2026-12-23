@@ -295,6 +295,9 @@ void Sim::tick_unit(Unit& u, float dt) {
                 u.order = u.resume_attack_move ? Unit::Order::AttackMove : Unit::Order::Idle;
                 u.repath_in = 0;
                 u.stall = 0;
+                // The monster they went for is dead or gone: back to where they stood.
+                if (u.hunting && !u.resume_attack_move && !u.escort && !deep && distance(u.pos, u.post) > kArriveRadius) u.order = Unit::Order::Move, u.goal = u.post, u.stall_clock = 0, u.stall_ref = u.pos;
+                u.hunting = false;
                 return;
             }
             // A monster can run or wander a long way: one who went for it unasked does not follow it over the whole map.
@@ -310,6 +313,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                     if (u.resume_attack_move) u.order = Unit::Order::AttackMove;
                     else if (u.escort) u.order = Unit::Order::Idle;  // back to the cart
                     else u.order = Unit::Order::Move, u.goal = u.post;
+                    u.stall_clock = 0, u.stall_ref = u.pos;
                     return;
                 }
             }

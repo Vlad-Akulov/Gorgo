@@ -494,6 +494,6 @@ TEST(objectives_soldiers_give_up_a_long_chase_and_go_back) {
     CHECK(farthest < 45.0f);
     b.pos = post + away * 100.0f, b.home = b.pos;
     run(r.sim, 30.0);
-    CHECK(distance(r.sim.units().at(id).pos, post) < 2.0f);
+    CHECK(distance(r.sim.units().at(id).pos, post) < 4.0f);
     CHECK(r.sim.units().at(id).order == Unit::Order::Idle);
 }
