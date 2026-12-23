@@ -51,7 +51,7 @@ static func make(entity_name: String, model_node: Node3D) -> UnitAnim:
 	u.entity = entity_name
 	u.apply_profile(profile_for(entity_name if profiles().has(entity_name) else entity_name.trim_suffix("_heavy")))  # a dressed-up model without its own moves like its plain one
 	u.setup(model_node, u.gait, _model_height(model_node), DEFAULT_WINDUP.get(u.attack_style, 0.3))
-	if u.gait == "biped":
+	if u.gait == "biped" and not model_node.has_method("pose"):
 		u.legs = LegRig.rig(entity_name, model_node)
 	return u
 
@@ -116,6 +116,9 @@ func _apply() -> void:
 
 	var f := _step_hz()
 	var ph := TAU * f * t
+	if model.has_method("pose"):  # a jointed soldier moves itself; the pivot stays put
+		_pose_jointed(t, ph, w, c)
+		return
 	if not dead:
 		match gait:
 			"biped", "multi_headed":
@@ -228,6 +231,24 @@ func _apply() -> void:
 		min_y = minf(min_y, (b * k).y)
 	pos.y = maxf(pos.y, -min_y)
 	pivot.transform = Transform3D(b, pos)
+
+
+func _pose_jointed(t: float, ph: float, w: float, c: float) -> void:
+	var wind := 0.0
+	var strike := 0.0
+	var a := _attack_t
+	if a >= 0.0 and state != State.DEAD:
+		if a < windup_s:
+			wind = _ease(a / windup_s)
+		elif a < windup_s + STRIKE_S:
+			strike = _ease((a - windup_s) / STRIKE_S)
+			wind = 1.0 - strike
+		else:
+			strike = 1.0 - _ease((a - windup_s - STRIKE_S) / RECOIL_S)
+	var hit := 1.0 - _stagger_t / STAGGER_S if _stagger_t >= 0.0 and state != State.DEAD else 0.0
+	var fall := clampf(_dead_t / DEATH_S, 0.0, 1.0) if state == State.DEAD else 0.0
+	pivot.transform = Transform3D.IDENTITY
+	model.call("pose", t, ph, w, c, wind, strike, hit, fall, state == State.ATTACK)
 
 
 var _p := Vector3.ZERO

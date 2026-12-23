@@ -16,6 +16,7 @@ static var missing: Array[String] = []
 ## The glb files store colours as the sRGB-looking numbers their authors chose (0.9 for a pale
 ## colour), but glTF means those as linear values, which renders them washed out. Treat them
 ## as sRGB instead. Set to false if the asset pipeline starts writing true linear values.
+const SoldierRig := preload("res://scripts/soldier_rig.gd")
 const FACTORS_ARE_SRGB := true
 
 
@@ -157,6 +158,10 @@ static func _aabb(node: Node3D) -> AABB:
 
 
 static func instance(entity: String) -> Node3D:
+	if SoldierRig.available(entity):  # sculpted and jointed (soldier_rig.gd)
+		var soldier: Node3D = SoldierRig.make(entity)
+		if soldier != null:
+			return soldier
 	var t := _template(entity)
 	if t == null:
 		return null
