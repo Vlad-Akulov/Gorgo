@@ -6,6 +6,7 @@
 #include "gorgo/game/pocket_wire.h"
 #include "test.h"
 
+#include <algorithm>
 #include <memory>
 
 using namespace gorgo::game;
