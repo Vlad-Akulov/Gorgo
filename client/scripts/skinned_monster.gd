@@ -3,7 +3,7 @@ extends Node3D
 ## A view tells it how the fight stands with two metas on this node, as for monster_rig.gd: "lunge" (0..1, the
 ## strike) and "rear" (0..1, gathering itself). Legs walk by how far the node has actually moved.
 
-const SIZE := {"chimera": 1.25, "manticore": 1.2}  # the sculpt is scaled to the size the server's hitbox was set for
+const SIZE := {"chimera": 1.25, "manticore": 1.2, "cyclops": 1.0}  # the sculpt is scaled to the size the server's hitbox was set for
 const FAR_M := 40.0              # beyond this the light mesh stands in
 
 static var _templates: Dictionary = {}
@@ -16,6 +16,7 @@ var _mouth: BoneAttachment3D
 var _flames: Array = []          # [puff, from, velocity, age]
 static var _soft: GradientTexture2D
 var _fire_left := 0.0
+var _held: Node3D              # the cyclops's boulder while he heaves it up
 var _struck := false
 var _walked := 0.0
 var _gait := 0.0
@@ -56,6 +57,11 @@ func _ready() -> void:
 			mi.visibility_range_begin = FAR_M
 		else:
 			mi.visibility_range_end = FAR_M
+	if kind == "cyclops":
+		_held = _rock()
+		if _held != null:
+			_held.visible = false
+			add_child(_held)
 	if kind == "chimera":
 		_mouth = BoneAttachment3D.new()
 		_skel.add_child(_mouth)
@@ -63,14 +69,79 @@ func _ready() -> void:
 	_pose(0.0)
 
 
-func _load() -> Node3D:
-	if not _templates.has(kind):
+func _load(what := "") -> Node3D:
+	var key := kind if what == "" else what
+	if not _templates.has(key):
 		var doc := GLTFDocument.new()
 		var state := GLTFState.new()
-		if doc.append_from_file(file_of(kind), state) != OK:
+		if doc.append_from_file(file_of(key), state) != OK:
 			return null
-		_templates[kind] = doc.generate_scene(state)
-	return (_templates[kind] as Node3D).duplicate() as Node3D
+		_templates[key] = doc.generate_scene(state)
+	return (_templates[key] as Node3D).duplicate() as Node3D
+
+
+func _rock() -> Node3D:
+	return _load("cyclops_rock")
+
+
+const ROCK_SPEED := 14.0  # these three are monster_moves.cpp's: what is drawn is what hits
+const ROCK_ROLL := 1.3
+const NOSE := 1.6
+
+
+## A hunched giant's walk, heavy from foot to foot. Gathering himself he heaves a boulder over his head; the strike
+## brings both arms down and sends it rolling.
+func _pose_cyclops(rear: float, lunge: float) -> void:
+	var step := _walked * 1.9
+	var breath := sin(_t * 1.7)
+	var free := 1.0 - maxf(rear, lunge)
+	for side: Array in [["l", -1.0, 0.0], ["r", 1.0, PI]]:
+		var n := String(side[0])
+		var s := float(side[1])
+		var p := step + float(side[2])
+		var swing := sin(p) * _gait
+		var lift := maxf(0.0, cos(p)) * _gait
+		_turn("leg_%s_up" % n, swing * 0.4 + lift * 0.15)
+		_turn("leg_%s_lo" % n, -lift * 0.55)
+		_turn("leg_%s_paw" % n, lift * 0.3)
+		var up := rear * 2.8 + lunge * 1.1
+		_turn("arm_" + n, up - swing * 0.35 * free, 0.0, s * (rear * 0.22 + breath * 0.02 + 0.03))
+		_turn("fore_" + n, rear * 0.3 + lunge * 0.2 + 0.12 * free - swing * 0.15 * free)
+		_turn("hand_" + n, rear * 0.2)
+	_turn("hips", 0.0, sin(step) * 0.09 * _gait, sin(step) * 0.05 * _gait)
+	_turn("spine", -0.07 + rear * 0.2 - lunge * 0.35, -sin(step) * 0.06 * _gait)
+	_turn("chest", breath * 0.018 - 0.05 + rear * 0.1 - lunge * 0.2, -sin(step) * 0.06 * _gait)
+	_turn("neck", -rear * 0.1 + lunge * 0.2, sin(_t * 0.6) * 0.2 * free)
+	_turn("head", sin(_t * 1.1) * 0.05 + lunge * 0.2, sin(_t * 0.9) * 0.12 * free)
+	_turn("jaw", -maxf(0.0, breath) * 0.07 - maxf(rear, lunge) * 0.45)
+	if _held != null:
+		_held.visible = rear > 0.05
+		_held.position = Vector3(0, lerpf(1.2, 5.3, rear), lerpf(-1.5, -0.1, rear))
+	if lunge > 0.05 and not _struck:
+		_bowl()
+	_struck = lunge > 0.05
+
+
+## The boulder leaves his hands: it drops, then rolls straight on as the server's does.
+func _bowl() -> void:
+	if not is_inside_tree():
+		return
+	var rock := _rock()
+	if rock == null:
+		return
+	get_parent().add_child(rock)
+	var ahead := -global_basis.z
+	ahead.y = 0.0
+	ahead = ahead.normalized()
+	var from := global_position + ahead * NOSE
+	rock.global_position = from + Vector3(0, 3.0, 0)
+	var side := ahead.cross(Vector3.UP).normalized()
+	var tw := rock.create_tween().set_parallel(true)
+	tw.tween_method(func(t: float) -> void:
+		var drop := maxf(0.0, 1.0 - t / 0.3)
+		rock.global_position = from + ahead * ROCK_SPEED * t + Vector3(0, 0.8 + 2.2 * drop * drop, 0)
+		rock.global_basis = Basis(side, -ROCK_SPEED * t / 0.85), 0.0, ROCK_ROLL, ROCK_ROLL)
+	tw.chain().tween_callback(rock.queue_free)
 
 
 func _process(delta: float) -> void:
@@ -99,6 +170,9 @@ func _pose(delta: float) -> void:
 	_walked += went
 	_gait = move_toward(_gait, 1.0 if went > 0.4 * delta and delta > 0.0 else 0.0, delta * 4.0)
 	var step := _walked * 2.2
+	if kind == "cyclops":
+		_pose_cyclops(rear, lunge)
+		return
 	# a cat's walk: hind, then fore on the same side, then the other hind and fore
 	for leg: Array in [["hl_l", 0.0, true], ["fl_l", 0.25, false], ["hl_r", 0.5, true], ["fl_r", 0.75, false]]:
 		var p := step + float(leg[1]) * TAU

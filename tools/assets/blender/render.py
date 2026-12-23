@@ -42,7 +42,7 @@ def sheet(name, out, samples=24, views=("quarter", "side", "front", "top"), size
     co = bpy.data.objects.new("cam", cam)
     sc.collection.objects.link(co)
     sc.camera = co
-    target = V((0, 0.0, 1.15))
+    target = V((0, 0.0, getattr(mod, "CENTER", 1.15)))  # what the camera looks at
     spots = {"quarter": V((4.9, 6.0, 2.6)), "side": V((8.2, 0.05, 1.5)), "front": V((0.01, 8.0, 1.7)), "top": V((0.01, -0.4, 9.5))}
     spots["head"] = V((1.7, 4.3, 2.0))
     spots["heads"] = V((3.4, 3.6, 2.9))
@@ -50,6 +50,8 @@ def sheet(name, out, samples=24, views=("quarter", "side", "front", "top"), size
     files = []
     for v in views:
         co.location = aims.get(v, target) + (spots[v] - aims.get(v, target)) * (1.0 if v in aims else wide)
+        if v in aims:
+            co.location = aims[v] + V(getattr(mod, "HEAD_FROM_CAM", spots[v] - V((0, 1.4, 1.4))))
         cam.lens = 90 if v == "head" else 70
         co.rotation_euler = (aims.get(v, target) - co.location).to_track_quat("-Z", "Y").to_euler()
         f = "%s.%s.png" % (out, v)
