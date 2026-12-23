@@ -3,12 +3,13 @@ extends Node3D
 ## A view tells it how the fight stands with two metas on this node, as for monster_rig.gd: "lunge" (0..1, the
 ## strike) and "rear" (0..1, gathering itself). Legs walk by how far the node has actually moved.
 
-const SIZE := {"chimera": 1.25, "manticore": 1.2, "cyclops": 1.0, "harpy": 1.05, "griffin": 1.1}  # the sculpt is scaled to the size the server's hitbox was set for
+const SIZE := {"chimera": 1.25, "manticore": 1.2, "cyclops": 1.0, "harpy": 1.05, "griffin": 1.1, "hydra": 1.0}  # the sculpt is scaled to the size the server's hitbox was set for
 const FAR_M := 40.0              # beyond this the light mesh stands in
 
 static var _templates: Dictionary = {}
 
 var kind := "chimera"
+var heads := 5                 # the Hydra's, those still on it
 var _skel: Skeleton3D
 var _ids: Dictionary = {}       # bone name -> index
 var _rest: Dictionary = {}      # index -> [parent's global rest basis inverted, own global rest basis]
@@ -178,6 +179,9 @@ func _pose(delta: float) -> void:
 	if kind == "cyclops":
 		_pose_cyclops(rear, lunge)
 		return
+	if kind == "hydra":
+		_pose_hydra(rear, lunge)
+		return
 	if flies():
 		_pose_flier(delta, rear, lunge)
 		return
@@ -265,6 +269,77 @@ func _pose_flier(delta: float, rear: float, lunge: float) -> void:
 	_turn("head", -rear * 0.1 + dive * 0.15 + sin(_t * 1.7) * 0.05, sin(_t * 1.1) * 0.15 * (1.0 - maxf(rear, dive)))
 	_turn("jaw", -0.03 - maxf(rear, dive) * 0.55 - maxf(0.0, sin(_t * 0.9)) * 0.08)
 	_turn("tail", sin(_t * rate - 1.6) * 0.12 + rear * 0.3, sin(_t * 1.2) * 0.1)
+
+
+# hydra.py's: bearing from dead ahead (degrees), head height, how far out the head hangs; neck 0 is the middle one
+const NECKS := [[0.0, 3.1, 1.25], [-48.0, 2.45, 1.55], [48.0, 2.6, 1.5], [-105.0, 1.95, 1.6], [105.0, 2.1, 1.55]]
+const JOINTS := 6
+
+
+## Five necks, each swaying on its own, jaws working, the front three darting down to bite. A neck cut off ends at a
+## raw stump (the same necks fall first as ever). The great body walks under them.
+func _pose_hydra(rear: float, lunge: float) -> void:
+	for i in NECKS.size():
+		var bearing := deg_to_rad(float(NECKS[i][0]))
+		var dir := Vector3(sin(bearing), 0, -cos(bearing))
+		var side := dir.cross(Vector3.UP)
+		var strike := lunge * (1.0 if i < 3 else 0.35)
+		var rest_tip := dir * float(NECKS[i][2]) + Vector3(0, float(NECKS[i][1]), 0)
+		var p0 := dir * 0.45 + Vector3(0, 1.15, 0)
+		var rest_p1 := p0 + Vector3(0, 1.25, 0) - dir * 0.1
+		var rest_p2 := rest_tip - dir * 0.75 + Vector3(0, 0.45, 0)
+		var tip := rest_tip + side * sin(_t * 1.3 + i * 1.7) * 0.22 + Vector3(0, sin(_t * 1.9 + i * 2.3) * 0.14, 0)
+		tip += dir * (sin(_t * 0.9 + i) * 0.12 - rear * 0.35) + Vector3(0, -1.25, -1.1) * strike
+		var p1 := rest_p1 + side * sin(_t * 1.1 + i) * 0.2
+		var p2 := tip - dir * 0.75 + Vector3(0, 0.45, 0)
+		var cut: bool = i > 0 and i <= 5 - heads
+		var turned := Basis.IDENTITY
+		var at := p0
+		for k in (4 if cut else JOINTS):
+			var t0 := float(k) / JOINTS
+			var t1 := float(k + 1) / JOINTS
+			at = p0.bezier_interpolate(p1, p2, tip, t0)
+			var next := p0.bezier_interpolate(p1, p2, tip, t1)
+			var was := p0.bezier_interpolate(rest_p1, rest_p2, rest_tip, t1) - p0.bezier_interpolate(rest_p1, rest_p2, rest_tip, t0)
+			turned = Basis(Quaternion(was.normalized(), (next - at).normalized()))
+			_place("n%d_%d" % [i, k + 1], turned, at)
+		var stump := "n%d_stump" % i
+		if cut:
+			_place(stump, turned, p0.bezier_interpolate(p1, p2, tip, 4.0 / JOINTS))
+			_shrink("n%d_5" % i)
+			continue
+		_shrink(stump)
+		var rest_look := Basis.looking_at((dir + Vector3(0, -0.22, 0)).normalized())
+		var look := (dir + Vector3(0, -0.22 - 0.3 * strike, 0) + side * sin(_t * 1.7 + i) * 0.18).normalized()
+		var d := Basis.looking_at(look) * rest_look.inverse()
+		_place("n%d_head" % i, d, tip)
+		var jaw: int = _ids.get("n%d_jaw" % i, -1)
+		if jaw >= 0:
+			var gape := 0.12 * maxf(0.0, sin(_t * 2.2 + i * 2.9)) + 0.55 * strike + 0.6 * rear
+			var hinge := _skel.get_bone_global_rest(jaw).origin - rest_tip
+			_place("n%d_jaw" % i, d * Basis(rest_look.x, -gape), tip + d * hinge)
+	var step := _walked * 2.4
+	for leg: Array in [["fl", -1.0, 0.0], ["fr", 1.0, PI], ["hl", -1.0, PI], ["hr", 1.0, 0.0]]:
+		var p := step + float(leg[2])
+		var swing := sin(p) * _gait
+		var lift := maxf(0.0, cos(p)) * _gait
+		_turn("leg_%s_up" % leg[0], lift * 0.12, float(leg[1]) * swing * 0.26, float(leg[1]) * lift * 0.14)
+		_turn("leg_%s_lo" % leg[0], -lift * 0.2)
+	for i in 3:
+		_turn("tail%d" % (i + 1), 0.0, sin(_t * 1.1 - i * 0.9) * (0.08 + 0.07 * i) + sin(step) * 0.1 * _gait)
+
+
+## Puts a bone at `at` (the model's own space), turned by `turn` from how it rests. Parents must be placed first.
+func _place(bone: String, turn: Basis, at: Vector3) -> void:
+	var i: int = _ids.get(bone, -1)
+	if i >= 0:
+		_skel.set_bone_global_pose(i, Transform3D(turn * _skel.get_bone_global_rest(i).basis, at))
+
+
+func _shrink(bone: String) -> void:
+	var i: int = _ids.get(bone, -1)
+	if i >= 0:
+		_skel.set_bone_pose_scale(i, Vector3.ONE * 0.001)
 
 
 ## The chimera's breath: soft round puffs thrown from the mouth, swelling and reddening as they go. (Sprites moved

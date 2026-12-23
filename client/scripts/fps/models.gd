@@ -28,7 +28,12 @@ static func _load_manifest() -> void:
 ## A new node for `entity` (e.g. "theban_runner"), ground-centred, facing -Z.
 static func make(entity: String, fallback: Callable) -> Node3D:
 	if entity.begins_with("lernaean_hydra"):  # built in code so its necks move (hydra_rig.gd)
-		return HydraRig.new(5 if entity.ends_with("small") else int(entity.right(1)))
+		var count := 5 if entity.ends_with("small") else int(entity.right(1))
+		if SkinnedMonster.available("hydra"):
+			var hydra := SkinnedMonster.new("hydra")
+			hydra.heads = count
+			return hydra
+		return HydraRig.new(count)
 	if entity.begins_with("monster_"):  # each moves its own way: sculpted ones, else built in code (monster_rig.gd)
 		var what := entity.trim_prefix("monster_")
 		return SkinnedMonster.new(what) if SkinnedMonster.available(what) else MonsterRig.new(what)
