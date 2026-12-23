@@ -388,11 +388,13 @@ func _process(dt: float) -> void:
 			var lv: Array = me.get("lv", [])
 			for it in ShopItems.SPARTAN:
 				var level := int(lv[it.id - 1]) if lv.size() >= it.id else 0
-				_shop_text += "\n" + ShopItems.spartan_line(it, level, int(me.get("standing", 0)), season, int(me.get("drachma", 0)))
+				_shop_text += "\n" + ShopItems.spartan_line(it, level, int(me.get("standing", 0)), season, int(me.get("drachma", 0)), ShopItems.markup(shop, 0))
+			if int(shop.get("withheld", 0)) & 8:
+				_shop_text += "\nThe Merchants are boycotting you: no upgrades for now."
 			_shop_text += "\nWEAPONS (this match's stock, F1-F3):"
 			for slot in mini(3, Net.weapon_offers.size()):
 				var have := (int(me.get("owned", 0)) >> slot) & 1
-				_shop_text += "\n  F%d  %s   %s" % [slot + 1, WeaponNames.describe(int(Net.weapon_offers[slot])), "(bought)" if have == 1 else "%d drachma" % WeaponNames.PRICES[slot]]
+				_shop_text += "\n  F%d  %s   %s" % [slot + 1, WeaponNames.describe(int(Net.weapon_offers[slot])), "(bought)" if have == 1 else ("boycotted" if int(shop.get("withheld", 0)) >> slot & 1 else "%d drachma" % ShopItems.charged(WeaponNames.PRICES[slot], 0, ShopItems.markup(shop, 2)))]
 			if season >= 4:
 				prompt += "\nL: loot the till (%d)" % int(shop.get("till", 0))
 	elif near_shrine != null:

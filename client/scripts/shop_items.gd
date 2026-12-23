@@ -27,17 +27,29 @@ const THEBES := [
 ]
 
 
-static func price(item: Dictionary, level: int, standing: int) -> int:
-	return maxi(1, int(item.cost[level]) * (100 - standing) / 100)
+## What the counter will charge (Sim::item_price): the discount the buyer has earned, then `markup`, the percent the
+## world's "shop" row gives for this buyer (the Merchants' price setting and Market fever).
+static func price(item: Dictionary, level: int, standing: int, markup: int = 100) -> int:
+	return charged(int(item.cost[level]), standing, markup)
+
+
+static func charged(cost: int, standing: int, markup: int) -> int:
+	return maxi(1, cost * (100 - standing) * markup / 10000)
+
+
+## The percent for buyer 0 (Spartan upgrades), 1 (Theban upgrades) or 2 (weapons).
+static func markup(shop: Dictionary, buyer: int) -> int:
+	var m: Array = shop.get("markup", [])
+	return int(m[buyer]) if m.size() > buyer else 100
 
 
 ## One text line for a Spartan item: "1 Linothorax +20 hp  [L2/5]  70" or MAX or "from season 3".
-static func spartan_line(item: Dictionary, level: int, standing: int, season: int, drachma: int) -> String:
+static func spartan_line(item: Dictionary, level: int, standing: int, season: int, drachma: int, pct: int = 100) -> String:
 	var n: int = item.cost.size()
 	var head := "%s  %s" % [OS.get_keycode_string(item.key), item.name]
 	if level >= n:
 		return "%s   MAX" % head
 	if season < int(item.season[level]):
 		return "%s   [%d/%d] on sale from season %d" % [head, level, n, int(item.season[level])]
-	var p := price(item, level, standing)
+	var p := price(item, level, standing, pct)
 	return "%s   %s   [%d/%d]   %d%s" % [head, item.what, level, n, p, "" if drachma >= p else "  (too dear)"]

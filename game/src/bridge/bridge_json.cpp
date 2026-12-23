@@ -209,14 +209,21 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
     s += "],\"objectives\":[";
     first = true;
     for (const auto& n : w.objectives) {
+        if (n.s.owner == kObjPrices) continue;  // goes out with "shop" below
         if (n.s.owner == kObjShift) continue;  // bits, not a place: it reaches Godot as a new "maze" message
         if (!first) s += ',';
         first = false;
         put(s, "[%u,%u,%s,%s,%u,%u,%u]", n.id, unsigned(n.s.owner), metres(n.s.x_cm).c_str(), metres(n.s.y_cm).c_str(), unsigned(n.s.progress), unsigned(n.s.reserved[0]), unsigned(n.s.reserved[1]));
     }
     s += "]";
-    if (w.shop) put(s, ",\"shop\":{\"x\":%s,\"y\":%s,\"open\":%u,\"season\":%u,\"till\":%u}", metres(w.shop->x_cm).c_str(), metres(w.shop->y_cm).c_str(), unsigned(w.shop->owner),
-                    unsigned(w.shop->progress), unsigned(w.shop->reserved[0] | (w.shop->reserved[1] << 8)));
+    if (w.shop) {
+        put(s, ",\"shop\":{\"x\":%s,\"y\":%s,\"open\":%u,\"season\":%u,\"till\":%u", metres(w.shop->x_cm).c_str(), metres(w.shop->y_cm).c_str(), unsigned(w.shop->owner),
+            unsigned(w.shop->progress), unsigned(w.shop->reserved[0] | (w.shop->reserved[1] << 8)));
+        for (const auto& n : w.objectives)
+            if (n.s.owner == kObjPrices)
+                put(s, ",\"markup\":[%u,%u,%u],\"withheld\":%u", unsigned(n.s.x_cm & 0xFFFF), unsigned(n.s.x_cm >> 16), unsigned(n.s.y_cm & 0xFFFF), unsigned(n.s.y_cm >> 16));
+        s += "}";
+    }
     // Roaming monsters: [agent_id, x_cm, y_cm, heading (65536 = a turn), mode, flags, kind], integers so the client
     // feeds them to its wander code unchanged. Wander time is 20 Hz: tick * 20 / tick_hz.
     s += ",\"monsters\":[";
