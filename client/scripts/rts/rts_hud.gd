@@ -47,6 +47,7 @@ var pop_label: Label
 var score_label: Label
 var clock_label: Label
 var banner: Label
+var idle_button: Button
 var info_label: Label
 var hint_label: Label
 var sow_hint: Label     # says what the panel is for, and why a button is greyed out
@@ -163,8 +164,16 @@ func _ready() -> void:
 	var col := VBoxContainer.new()
 	col.custom_minimum_size = Vector2(430, 0)
 	panel.add_child(col)
+	var info_row := HBoxContainer.new()
+	col.add_child(info_row)
 	info_label = _label("Nothing selected", 18, Color.WHITE)
-	col.add_child(info_label)
+	info_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info_row.add_child(info_label)
+	idle_button = Button.new()
+	idle_button.focus_mode = Control.FOCUS_NONE
+	idle_button.visible = false
+	idle_button.pressed.connect(func(): view.select_next_idle())
+	info_row.add_child(idle_button)
 	field_label = _label("Tooth field", 16, UiKit.accent_text())
 	col.add_child(field_label)
 	field_bar = ProgressBar.new()
@@ -464,6 +473,12 @@ func _refresh() -> void:
 			total += counts[k]
 			parts.append("%d %s" % [counts[k], kind_names[k]])
 	info_label.text = ("Selected: " + ", ".join(parts)) if total > 0 else ""
+	var idle: Array = view.idle_hands()
+	idle_button.visible = not idle.is_empty()
+	idle_button.text = "Idle: %d   ( . )" % idle.size()
+	var picked_idle := idle.filter(func(id): return view.selected.has(id)).size()
+	if picked_idle > 0:
+		info_label.text += "   (%s idle)" % ("all" if picked_idle == total else str(picked_idle))
 	if view.attack_armed:
 		info_label.text += "   [attack-move: click a target]"
 

@@ -344,7 +344,7 @@ void GameServer::publish() {
         s.flags = (u.hurt > 0 ? kFlagHurt : 0) | (u.moving ? kFlagMoving : 0) | (u.cargo > 0 || u.timber > 0 ? kFlagLoaded : 0) | (u.order == Unit::Order::Attack && u.cooldown > 0 ? kFlagAttacking : 0) | (u.windup > 0 ? kFlagWindup : 0) |
                   (u.order == Unit::Order::Attack && u.cooldown > 0 && u.cooldown <= kStrikeLead ? kFlagStrike : 0) |
                   (u.chill > 0 ? kFlagChilled : 0) | (u.burn > 0 ? kFlagBurning : 0);
-        s.order = uint8_t(u.order);
+        s.order = u.order == Unit::Order::Idle && (u.job || u.route[0]) ? kOrderBusy : uint8_t(u.order);
         s.owner = u.owner;
         s.pack(out);
         upsert(id, kTypeUnit, buf, kUnitStateSize, u.pos, u.owner, Faction::Thebes);

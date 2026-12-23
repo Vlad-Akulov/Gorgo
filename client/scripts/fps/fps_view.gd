@@ -720,7 +720,7 @@ func _on_world() -> void:
 		if kind == 7:
 			Models.set_load(e["node"], ent, (int(u[6]) & Models.FLAG_LOADED) != 0)
 		e["max_hp"] = [40, 200, 400, 40, 30, 80, 60, 600, 320][clampi(kind - 1, 0, 8)]  # kinds 1..9, as in rts_view
-		e["order"] = int(u[7])
+		e["order"] = int(u[7]) % 4  # (4: standing at a job or route)
 		e["hp_now"] = int(u[3])
 		var winding := (int(u[6]) & FLAG_WINDUP) != 0
 		if bool(e.get("winding", false)) and not winding and e.get("anim") != null:

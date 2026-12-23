@@ -384,6 +384,17 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         Unit* u = find_unit(id);
         if (!u || u->owner != player_index) continue;  // not theirs: ignored, never an error that leaks what exists
         if (c.type != Command::Type::Stop && in_maze(u->pos) != deep) continue;  // no walking between the two
+        // Shift on a builder: this is what it does after the site it is on, which it does not leave.
+        if (c.type != Command::Type::Stop && c.building == 1 && u->kind == UnitKind::Worker && !deep) {
+            const auto site = buildings_.find(u->job);
+            if (site != buildings_.end() && site->second.build_left > 0) {
+                const uint32_t job = job_at(player_index, target);
+                if (job && job != u->job && u->next_jobs.size() < kMaxQueuedJobs && std::find(u->next_jobs.begin(), u->next_jobs.end(), job) == u->next_jobs.end())
+                    u->next_jobs.push_back(job), ++applied;
+                if (job) continue;
+            }
+        }
+        u->next_jobs.clear();
         u->target = 0;
         u->resume_attack_move = false;
         u->path.clear();
@@ -947,7 +958,7 @@ void Sim::tick_buildings(float dt) {
             if (workers_on(id, b.pos, kBuildWorkReach) > 0) b.build_left -= dt;
             if (b.build_left <= 0)
                 for (auto& [uid, u] : units_)
-                    if (u.job == id) u.job = 0;  // done: the builders wait for their next order
+                    if (u.job == id) next_job(u);  // done: on to what was queued, else wait for an order
             continue;
         }
         if (b.queue.empty()) {
@@ -1071,6 +1082,19 @@ bool Sim::job_spot(const Unit& u, Vec2& pos, float& reach) const {
             : b->second.kind == BuildingKind::Farm     ? config_.athens.tend_radius
                                                        : config_.economy.sawmill_radius;
     return true;
+}
+
+void Sim::next_job(Unit& u) {
+    u.job = 0;
+    while (!u.job && !u.next_jobs.empty()) {
+        const uint32_t job = u.next_jobs.front();
+        u.next_jobs.erase(u.next_jobs.begin());
+        const auto b = buildings_.find(job);
+        const bool site = b != buildings_.end() && b->second.hp > 0 && b->second.build_left > 0;
+        const bool yard = b != buildings_.end() && b->second.hp > 0 && (b->second.kind == BuildingKind::Sawmill || b->second.kind == BuildingKind::Farm);
+        if (site || yard || nodes_.count(job)) u.job = job;  // (one that another builder finished is no longer work)
+    }
+    u.repath_in = 0;
 }
 
 // A Worker goes back to the job it was given whenever something has moved it off; with no job it waits.

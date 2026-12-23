@@ -324,6 +324,7 @@ struct Unit {
     bool grain = false;        // a Theban Trader's cargo is Athenian Grain (it can be eaten)
     uint32_t escort = 0;       // the Trader this unit walks with
     uint32_t job = 0;          // the mine or building a Worker was ordered to work at or to raise
+    std::vector<uint32_t> next_jobs;  // queued with Shift while raising a building, taken up one by one as each is done
     uint32_t route[2] = {0, 0};  // a city Trader's ordered route: place ids (Sim::place_kind); 0 = none
     uint8_t kinds[2] = {0, 0};   // ... and what each was, so another can be found if it goes
     uint8_t leg = 0;             // the end it is bound for
@@ -908,6 +909,7 @@ private:
     uint32_t job_at(uint8_t player, Vec2 at) const;  // what an order onto this spot puts a Worker to; 0 for nothing
     bool job_spot(const Unit& u, Vec2& pos, float& reach) const;  // false once there is no such job any more
     void work(Unit& u);
+    void next_job(Unit& u);  // the building it was raising is done
     void tick_mines(float dt);
     void tick_match(float dt);
     void damage_unit(Unit& u, int amount, uint8_t attacker_player);

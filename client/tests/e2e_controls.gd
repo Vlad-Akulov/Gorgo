@@ -296,6 +296,10 @@ func _builder_menu() -> void:
 	await frames(5)
 	click(button(view, "B  "), "builder menu")
 	expect("Builder menu button places a building", view.build_mode and view.build_kind == 2)
+	view.build_valid = true
+	sent.clear()
+	view.confirm_build(true)
+	expect("Shift placing queues the builder and keeps placing", view.build_mode and sent.any(func(m): return m.get("type", "") == "move" and m.get("then", 0) == 1))
 	view.cancel_build()
 	view.selected.clear()
 
@@ -345,6 +349,21 @@ func _task_trader() -> void:
 	sent.clear()
 	mouse(view.cam.unproject_position(Vector3(at.x, view._gy(at.x, at.y) + 1.0, at.y)), MOUSE_BUTTON_RIGHT)
 	expect("Right click on the port sends the Trader to it", sent.any(func(m): return m.get("type", "") == "move" and not m.has("then") and Vector2(float(m.x), float(m.y)).distance_to(at) < 0.1))
+	view.selected.clear()
+
+
+## "." picks an idle Worker or Trader, and the button beside the selection says how many there are.
+func _idle_key() -> void:
+	await frames(3)
+	var idle: Array = view.idle_hands()
+	if idle.is_empty():
+		expect("someone idle", false)
+		return
+	view.selected.clear()
+	key(KEY_PERIOD)
+	expect(". selects an idle one", view.selected.size() == 1 and idle.has(view.selected.keys()[0]))
+	await frames(3)
+	expect("The Idle button counts them", view.hud.idle_button.visible and view.hud.idle_button.text.begins_with("Idle: %d" % idle.size()))
 	view.selected.clear()
 
 
@@ -400,6 +419,7 @@ func _test_thebes() -> void:
 	await frames(20)
 	await _common_rts()
 	_build_keys([[KEY_B, 2], [KEY_V, 4], [KEY_N, 5], [KEY_M, 6], [KEY_K, 9]])
+	await _idle_key()
 	await _task_worker("node", -1, "mine")
 	await _builder_menu()
 	for s in [[KEY_1, 1, "1 sows a Runner"], [KEY_2, 2, "2 raises a Shieldwall"], [KEY_3, 3, "3 raises a Brute"], [KEY_4, 4, "4 sows a Worker"],
@@ -473,6 +493,7 @@ func _test_athens() -> void:
 	view.select_all_own()
 	await _common_rts()
 	_build_keys([[KEY_B, 2], [KEY_V, 7], [KEY_N, 8], [KEY_K, 9]])
+	await _idle_key()
 	await _task_worker("sawmill", 7, "Farm")
 	await _task_trader()
 	await _builder_menu()
