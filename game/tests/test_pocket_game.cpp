@@ -447,3 +447,48 @@ TEST(pocket_a_settled_star_is_followed_by_another_for_whoever_was_chosen) {
     CHECK(states.back().status == 0);
     for (const auto& u : states.back().units) CHECK(u.hp == 400);
 }
+
+TEST(pocket_the_argos_turn_does_not_slow_the_spartan_it_sails_for) {
+    std::string err;
+    auto map = GameMap::load_file(std::string(GORGO_TEST_DATA) + "/test_arena.json", &err);
+    CHECK(map.has_value());
+    MemoryNetwork net;
+    const Address saddr = Address::ipv4(10, 0, 0, 1, 7000);
+    MemoryTransport smem(net, saddr);
+    GameServerConfig cfg;
+    cfg.pocket_demo = true;
+    cfg.pocket_rest_s = 1.0f;
+    GameServer server(smem, std::make_shared<const GameMap>(std::move(*map)), cfg);
+    MemoryTransport cmem(net, Address::ipv4(10, 0, 1, 1, 9000));
+    GameClientConfig cc;
+    cc.faction = Faction::Argo;
+    GameClient argo(cmem, cc);
+    argo.connect(saddr, 0);
+    double now = 0;
+    int slowest = 100;
+    auto run = [&](double s, bool in_disc) {
+        for (int i = 0, n = int(s * 60); i < n; ++i) {
+            now += 1.0 / 60.0;
+            Sim& sim = server.sim_for_tests();
+            if (in_disc && argo.pocket_arena()) {
+                const auto& a = *argo.pocket_arena();
+                const uint32_t hero = sim.heroes().begin()->first;
+                sim.teleport_hero(hero, {float(a.centre_x_cm) / 100.0f + 4.0f, float(a.centre_y_cm) / 100.0f});
+                slowest = std::min(slowest, sim.effective_speed_pct(hero));
+            }
+            server.update(now), argo.update(now);
+        }
+    };
+    run(2.0, false);
+    run(30.0, true);
+    CHECK(slowest < 100);  // Athens' voyage: the Spartan is a stranger there
+    PocketOrdersMsg patron;
+    patron.unit = gorgo::pocket::kMaxUnits;
+    patron.orders = {{gorgo::pocket::OrderKind::kAttack, 0, 0, uint16_t(Faction::Sparta)}};
+    argo.send_pocket_orders(patron);
+    run(190.0, false);
+    CHECK_EQ(argo.pocket_arena()->patron, uint8_t(Faction::Sparta));
+    slowest = 100;
+    run(30.0, true);
+    CHECK_EQ(slowest, 100);
+}

@@ -282,8 +282,10 @@ void GameServer::pocket_tick() {
         }
         if (!sim_->hurt_hero(h.target, h.damage)) sim_->hurt_unit(h.target, h.damage);
     }
-    // The turn slows heroes inside the disc, never freezes them.
-    const uint32_t speed = pocket_->intruder_speed_pct();
+    // The turn slows heroes inside the disc, never freezes them. Not the Argo's own patron, and not once the star is
+    // settled (its clock stops, and can stop in the middle of a turn).
+    const bool slowing = patron_ != Faction::Sparta && pocket_->mission().pocket().status() == pocket::Status::kOpen;
+    const uint32_t speed = slowing ? pocket_->intruder_speed_pct() : 100;
     for (const auto& [id, h] : sim_->heroes()) sim_->set_hero_speed_pct(id, pocket_->inside(to_cm(h.pos.x), to_cm(h.pos.y)) ? int(speed) : 100);
     // The star settled: the seat the Argo sailed for has its glory, and another star is on the way.
     const pocket::Status status = pocket_->mission().pocket().status();
