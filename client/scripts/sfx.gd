@@ -22,6 +22,9 @@ var _next := 0
 var _rng := RandomNumberGenerator.new()
 var _ambience: AudioStreamPlayer
 var _last_play: Dictionary = {}   # name -> msec, so a crowd cannot stack one sound 50 times in a frame
+var _chimed := -100000            # msec of the last announcement sound
+const CHIMES := ["event_horn", "triumph", "gong", "daimon", "godpower", "bell"]
+const CHIME_GAP_MS := 2000
 var _prev_obj: Dictionary = {}    # objective id -> [kind, hp, hidden, flag]
 var _last_tick := -1
 var _step_t := 0.0
@@ -92,6 +95,10 @@ func play(name: String, at: Variant = null, gain_db := 0.0, pitch := 1.0) -> voi
 		if d > HEAR_M:
 			return
 		db -= 20.0 * log(1.0 + d / 18.0) / log(10.0)
+	if CHIMES.has(name):  # announcements do not talk over each other: the first is heard, the next is let go
+		if now - _chimed < CHIME_GAP_MS:
+			return
+		_chimed = now
 	_last_play[name] = now
 	if _log:
 		printerr("sfx ", name, " ", snappedf(db, 0.1), " dB")
@@ -178,7 +185,11 @@ func _on_event(ev: Variant) -> void:
 					20: play("torrent", at, 1.0)
 					_: play("godpower", at)
 		"bought": play("coins", null)
-		"doctrine": play("event_horn" if value == 1 else "gong", null, -3.0 if value == 1 else -10.0)
+		"doctrine":  # heard by Thebes and by whoever it is aimed at; to anyone else it is only a line of news
+			var id := int(ev.get("a", 0))
+			var at_me: int = {1: Net.FACTION_SPARTA, 2: Net.FACTION_SPARTA, 3: Net.FACTION_SPARTA, 4: Net.FACTION_GODS, 5: Net.FACTION_MERCHANTS}.get(id, -1)
+			if int(Net.me_faction) == Net.FACTION_THEBES or (value == 1 and int(Net.me_faction) == at_me):
+				play("horn" if value == 1 else "gong", null, -3.0 if value == 1 else -10.0)
 		"arms_bought": play("coins", at)
 		"guard_hired", "import_landed": play("coins", at)
 		"offering": play("gong", null, -4.0)
