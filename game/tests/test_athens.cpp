@@ -386,7 +386,7 @@ TEST(a_merchant_festival_pays_double_for_grain_and_gives_corinth_kleos) {
     run(r.sim, r.sim.config().merchants.festival_s);
     CHECK(r.sim.merchant().festival_left == 0);
     CHECK(r.sim.command(mc, hold) != CommandResult::Ok);  // resting
-    CHECK(r.sim.festival_price() == 2 * r.sim.config().merchants.festival_cost);
+    CHECK(r.sim.festival_price() == r.sim.config().merchants.festival_cost + r.sim.config().merchants.festival_step);
 }
 
 TEST(athens_can_close_the_farms_to_thebes_and_send_grain_to_market) {
@@ -474,6 +474,18 @@ TEST(corinth_sets_the_harbour_fee_the_cities_pay_at_the_port) {
     run(r.sim, 1);
     const int pay = 10 * r.sim.config().trade.port_bronze;
     CHECK(r.sim.player(mc)->bronze >= double(pay * r.sim.config().athens.harbour_fee_pct * 2 / 100));
+    // Smugglers bring the raised fee back down to the usual one for Thebes
+    r.sim.give_silver_for_tests(mc, 0);
+    const_cast<Player*>(r.sim.player(r.th))->arms = r.sim.config().doctrine.arms_cost;
+    Command d;
+    d.type = Command::Type::Trade;
+    d.building = 5;
+    CHECK(r.sim.command(r.th, d) == CommandResult::Ok);
+    const double had = r.sim.player(mc)->bronze;
+    const uint32_t again = r.sim.spawn_unit(r.th, UnitKind::Trader, r.sim.port().pos);
+    r.sim.set_cargo_for_tests(again, 10);
+    run(r.sim, 1);
+    CHECK(r.sim.player(mc)->bronze - had == double(pay * r.sim.config().athens.harbour_fee_pct / 100));
 }
 
 TEST(athens_imported_timber_is_stacked_at_a_workshop) {

@@ -8,7 +8,7 @@ Thebes are the counter faction: the scouts report what the hero is doing, and Th
 | Standards are planted | Sappers (X) | Theban units deal 220% damage to Standards |
 | a mine was just raided | Hounds (C) | Theban units move at 130% |
 | the Gods cursed the harvest | Hecatomb (T) | lifts the curse and holds it off |
-| the Merchants mark Thebes up or boycott them | Smugglers (R) | no markup, no boycott for Thebes |
+| the Merchants mark Thebes up or boycott them | Smugglers (R) | no markup, raised harbour fee or boycott for Thebes |
 
 2 Arms each, then 25 s of rest. Sent as `Command::Type::Trade` with `building` = 1..3 (bridge `{"type":"trade","act":n}`).
 Player state: `standards` bits 0-3 merchant discount, 4-6 active doctrine, 7 resting; the threat is `reserved[4]` bits 6-7 plus bit 7 of `reserved[3]`.
