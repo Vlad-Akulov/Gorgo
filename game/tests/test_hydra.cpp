@@ -127,8 +127,14 @@ TEST(hydra_wakes_once_late_in_a_match_on_the_real_map) {
     };
     run(sim, 15);
     CHECK_EQ(hydras(), 0);
+    const Vec2 hero = sim.heroes().begin()->second.pos;
     run(sim, 15);
     CHECK_EQ(hydras(), 1);
+    for (const auto& [id, b] : sim.beasts()) {
+        if (b.kind != kHydra) continue;
+        CHECK(distance(b.pos, hero) > 55.0f);   // out of sight when it wakes
+        CHECK(distance(b.pos, hero) < 180.0f);  // and near enough to be met
+    }
 }
 
 TEST(hydra_is_attacked_by_fighters_that_stand_near_it_but_not_by_workers) {

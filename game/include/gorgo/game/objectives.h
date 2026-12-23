@@ -28,7 +28,7 @@ struct ObjectiveConfig {
     int beast_kleos = 1;
     float beast_respawn_s = 60.0f;
     // The Hydra (hydra.cpp): one, wandering the country from late in the match. 0 = none.
-    float hydra_at = 0.5f;             // share of the match that has passed when it wakes
+    float hydra_at = 0.2f;             // share of the match that has passed when it wakes (4 minutes in a standard one)
     // The Labyrinth's Minotaur can be killed with javelins (guesses). It comes back, stronger, after a while.
     int minotaur_hp = 400;
     int minotaur_drachma = 120;
