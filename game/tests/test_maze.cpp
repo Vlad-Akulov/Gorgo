@@ -654,3 +654,38 @@ TEST(maze_the_panel_is_told_all_the_kleos_carried) {
         }
     CHECK(told);
 }
+
+// A bot Spartan goes down for real: it empties something there and comes back up alive.
+TEST(maze_a_bot_spartan_visits_and_gets_out) {
+    MemoryNetwork net;
+    MemoryTransport smem{net, Address::ipv4(10, 0, 0, 1, 7000)}, cmem{net, Address::ipv4(10, 0, 0, 2, 7001)};
+    GameServerConfig cfg;
+    cfg.maze = true;
+    GameServer server(smem, arena(), cfg);
+    GameClientConfig cc;
+    cc.faction = Faction::Spectator;  // someone watching keeps a match of bots going
+    GameClient client(cmem, cc);
+    double t = 0;
+    client.connect(Address::ipv4(10, 0, 0, 1, 7000), t);
+    const auto step = [&] { t += 1.0 / 60.0, server.update(t), client.update(t); };
+    for (int i = 0; i < 120; ++i) step();
+    Sim& sim = server.sim_for_tests();
+    sim.begin_match();
+    for (size_t i = 1; i < sim.player_count(); ++i) sim.set_bot(uint8_t(i), false);  // nobody to fight up here
+    const uint32_t hero = sim.heroes().begin()->first;
+    const auto found = [&] {
+        int n = 0;
+        for (const auto& h : server.maze_for_tests()->hoards()) n += h.taken;
+        for (const auto& v : server.maze_for_tests()->vaults()) n += v.taken;
+        return n;
+    };
+    bool went = false, came_back = false;
+    for (int i = 0; i < 60 * 300 && !came_back; ++i) {
+        step();
+        const Hero& h = sim.heroes().at(hero);
+        went |= h.alive && in_maze(h.pos);
+        came_back = went && h.alive && !in_maze(h.pos) && found() > 0;
+    }
+    CHECK(went);
+    CHECK(came_back);
+}

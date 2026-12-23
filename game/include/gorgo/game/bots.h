@@ -10,6 +10,7 @@
 
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <set>
 #include <vector>
 
@@ -35,6 +36,18 @@ struct BotStyle {
     static BotStyle from_seed(uint64_t seed);
 };
 
+// What a bot Spartan can see of the Labyrinth: the things a person finds on the panel and the floor. The server fills it.
+struct MazeSight {
+    struct Trap { Vec2 pos; int phase = 0; bool fire = false; };
+    std::vector<Vec2> treasure, vaults;  // not yet emptied, world frame
+    Vec2 exit;
+    bool exit_open = false;
+    Vec2 minotaur;
+    bool minotaur_alive = false;
+    std::vector<Trap> traps;
+    int rooms = 0;  // treasure rooms this Spartan has emptied on this visit
+};
+
 class Bot {
 public:
     explicit Bot(uint64_t seed = 0) : style_(BotStyle::from_seed(seed)), rng_(seed * 0x9E3779B97F4A7C15ull + 0x1234567ull) {}
@@ -43,9 +56,18 @@ public:
 
     // Call once per sim tick, before Sim::tick(), for a seat held by a bot.
     void think(Sim& sim, uint8_t player);
+    // With this a bot Spartan walks into the Labyrinth for real; without it, it only delves at a mouth (tannery.h).
+    void see_maze(std::optional<MazeSight> sight) { sight_ = std::move(sight); }
 
 private:
     void think_sparta(Sim& sim, uint8_t player);
+    void walk_maze(Sim& sim, uint8_t player, const Hero& h);
+    std::optional<MazeSight> sight_;
+    bool below_ = false, going_below_ = false;  // in the Labyrinth; pressed Use at a mouth to get there
+    int want_rooms_ = 0;                        // treasure rooms it means to empty before turning back
+    double below_since_ = 0;
+    std::optional<Vec2> below_goal_;
+    const GameMap* below_map_ = nullptr;        // the walls the route was found on: they move
     void think_thebes(Sim& sim, uint8_t player);
     void think_gods(Sim& sim, uint8_t player);
     void think_merchants(Sim& sim, uint8_t player);
