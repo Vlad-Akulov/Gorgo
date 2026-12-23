@@ -455,7 +455,9 @@ std::vector<Vec2> GameMap::find_path(Vec2 from, Vec2 to) const {
     std::vector<Vec2> tiles;
     for (int i = int(index(gx, gy)); i != -1; i = parent[size_t(i)]) tiles.push_back(tile_center(i % width_, i / width_));
     std::reverse(tiles.begin(), tiles.end());
-    tiles.erase(tiles.begin());  // the start tile
+    // The walker skips its own tile's centre, unless a building stands between it and the next one: then going back
+    // through the centre is the way round.
+    if (tiles.size() < 2 || !crosses_block(from, tiles[1], 0.3f)) tiles.erase(tiles.begin());
     if (target_ok && !tiles.empty()) tiles.back() = goal;
     if (solid_count_ || !blocks_.empty())  // no waypoint inside a trunk or a wall
         for (Vec2& t : tiles) t = push_out(t, 0.6f);

@@ -57,3 +57,37 @@ TEST(map_rejects_bad_files) {
     CHECK(!GameMap::parse_text("not json", &err).has_value());
     CHECK(!GameMap::parse_text(R"({"format":2})", &err).has_value());
 }
+
+// Found in a bot match: a loaded Athenian trader pressed against a Workshop, its first waypoint on the far side of
+// it, rocked back and forth on the spot for the rest of the game.
+TEST(map_a_walker_against_a_building_gets_round_it) {
+    std::string err;
+    auto loaded = GameMap::load_file("maps/proto0.json", &err);
+    if (!loaded) loaded = GameMap::load_file(std::string(GORGO_TEST_DATA) + "/../../../maps/proto0.json", &err);
+    CHECK(loaded.has_value());
+    if (!loaded) return;
+    GameMap m = std::move(*loaded);
+    std::vector<GameMap::Block> blocks;
+    blocks.push_back({{120.0f, 46.0f}, building_half(2, true)});
+    blocks.push_back({{120.0f, 58.0f}, building_half(2, true)});
+    blocks.push_back({{128.0f, 52.0f}, building_half(8, true)});
+    blocks.push_back({{127.79f, 63.38f}, building_half(3, true)});
+    blocks.push_back({{125.0f, 38.51f}, building_half(9, true)});
+    blocks.push_back({{111.34f, 43.55f}, building_half(8, true)});
+    m.set_blocks(std::move(blocks));
+    const Vec2 goal = m.push_out({128, 52}, 0.45f);
+    Vec2 p{109.9f, 45.246f};
+    std::vector<Vec2> path = m.find_path(p, goal);
+    size_t at = 0;
+    for (int i = 0; i < 60 * 20 && distance(p, {128, 52}) > 3.0f; ++i) {  // as Sim::follow_path walks it, to the Workshop at (128,52)
+        if (at >= path.size()) path = m.find_path(p, goal), at = 0;
+        if (at >= path.size()) break;
+        const Vec2 to = path[at] - p;
+        const float d = length(to), step = std::min(5.5f / 60.0f, d);
+        if (d <= 0.05f) { ++at; continue; }
+        const Vec2 next = m.move_and_slide(p, to * (step / d), 0.45f);
+        if (distance(next, p) >= step * 0.25f && step >= d - 1e-4f) ++at;
+        p = next;
+    }
+    CHECK(distance(p, {128, 52}) <= 3.0f);
+}
