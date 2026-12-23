@@ -1,0 +1,350 @@
+class_name MazeRooms
+extends Node3D
+## Gives each of the Labyrinth's 49 rooms its own look (maze_host.h RoomKind, one hex digit per room in the "maze"
+## message), so a hero can tell rooms apart while the hallways move. Everything here lies flat on the floor, hangs from
+## the ceiling or is painted on a wall: none of it has a hitbox, so none of it may stand where a hero walks.
+
+enum { CHAMBER, DOOR, VAULT, DEN, SHRINE, TREASURE, FLOODED, GARDEN, OSSUARY, BULL, STARLIT, LAMPS }
+
+const FLOOR := MazeView.FLOOR_TOP
+const HALF := 5.45      # from a room's middle to just off its wall faces
+const PANEL_AT := 3.6   # wall paintings sit this far either side of a wall's middle, clear of the hallway mouth
+const LIGHTS := 4       # the compatibility renderer lights an object with few lamps: they follow the hero room to room
+
+## Lamp colour per kind.
+const GLOW := {VAULT: Color(1.0, 0.8, 0.35), DEN: Color(1.0, 0.3, 0.2), SHRINE: Color(0.45, 0.7, 1.0),
+	TREASURE: Color(1.0, 0.75, 0.3), FLOODED: Color(0.3, 0.75, 0.9), GARDEN: Color(0.5, 0.95, 0.45),
+	OSSUARY: Color(0.75, 0.8, 0.9), BULL: Color(1.0, 0.55, 0.35), STARLIT: Color(0.65, 0.7, 1.0), LAMPS: Color(1.0, 0.7, 0.35)}
+
+var kinds := ""
+var _lamps: Array[OmniLight3D] = []
+var _lit: Array = []  # [room middle, colour]
+var _cache := {}
+
+
+## Room middle in world metres.
+static func middle(room: int) -> Vector3:
+	@warning_ignore("integer_division")
+	return Vector3(MazeView.SHIFT + 10.5 + 24.0 * (room % 7), 0, 10.5 + 24.0 * (room / 7))
+
+
+func build(k: String) -> void:
+	kinds = k
+	for room in mini(k.length(), 49):
+		var kind := k.substr(room, 1).hex_to_int()
+		if not GLOW.has(kind):
+			continue
+		var r := Node3D.new()
+		r.name = "Room%d" % room
+		r.position = middle(room)
+		add_child(r)
+		_lit.append([r.position, GLOW[kind]])
+		_dress(r, kind, room)
+	for i in LIGHTS:
+		var l := OmniLight3D.new()
+		l.omni_range = 11.0
+		l.light_energy = 1.3
+		l.visible = false
+		add_child(l)
+		_lamps.append(l)
+
+
+## Puts the lamps in the rooms nearest `at`.
+func light_near(at: Vector3) -> void:
+	if _lit.is_empty() or _lamps.is_empty() or at.x < MazeView.SHIFT * 0.5:
+		return
+	_lit.sort_custom(func(a: Array, b: Array) -> bool: return (a[0] as Vector3).distance_squared_to(at) < (b[0] as Vector3).distance_squared_to(at))
+	for i in mini(_lamps.size(), _lit.size()):
+		_lamps[i].position = (_lit[i][0] as Vector3) + Vector3(0, 3.6, 0)
+		_lamps[i].light_color = _lit[i][1]
+		_lamps[i].visible = true
+
+
+func _dress(r: Node3D, kind: int, room: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7001 + room
+	match kind:
+		FLOODED:
+			_floor(r, _tex("water"), 10.9, 0.01)
+			for i in 12:
+				_disc(r, Vector3(rng.randf_range(-4.8, 4.8), FLOOR + 0.03, rng.randf_range(-4.8, 4.8)), rng.randf_range(0.18, 0.45), Color(0.2, 0.45, 0.2), 0.05)
+			_panels(r, _tex("waves"), Vector2(2.6, 1.3), 1.5)
+		GARDEN:
+			_floor(r, _tex("moss"), 10.9, 0.01)
+			for i in 70:  # ferns, ankle high
+				_blade(r, Vector3(rng.randf_range(-5.2, 5.2), FLOOR, rng.randf_range(-5.2, 5.2)), rng)
+			_panels(r, _tex("ivy"), Vector2(2.8, 4.6), 2.4)
+		OSSUARY:
+			_floor(r, _tex("slabs"), 10.9, 0.01)
+			_panels(r, _tex("skulls"), Vector2(2.8, 2.8), 1.9)
+		BULL:
+			_floor(r, _tex("meander"), 9.0, 0.01)
+			_panels(r, _tex("labrys"), Vector2(2.4, 3.0), 2.4)
+		STARLIT:
+			_floor(r, _tex("stars"), 8.0, 0.01)
+			_disc(r, Vector3(0, 4.96, 0), 1.5, Color(0.5, 0.58, 0.95), 0.6)
+			_beam(r, 2.0, 1.4, Color(0.65, 0.72, 1.0, 0.09))
+		LAMPS:
+			_floor(r, _tex("checker"), 9.0, 0.01)
+			for p in [Vector2(-3, -3), Vector2(3, -3), Vector2(-3, 3), Vector2(3, 3)]:
+				_hanging_lamp(r, Vector3(p.x, 3.4, p.y), Color(1.0, 0.65, 0.25))
+		DEN:
+			_floor(r, _tex("blood"), 9.0, 0.012)
+			for i in 26:
+				var bone := _mesh(r, _capsule(0.055, rng.randf_range(0.4, 0.9)), _mat(Color(0.82, 0.78, 0.66), 0.1))
+				bone.position = Vector3(rng.randf_range(-4.6, 4.6), FLOOR + 0.06, rng.randf_range(-4.6, 4.6))
+				bone.rotation = Vector3(PI * 0.5, rng.randf() * TAU, 0)
+			_panels(r, _tex("claws"), Vector2(2.6, 2.6), 1.7)
+		SHRINE:
+			_floor(r, _tex("rings"), 10.0, 0.012)
+			_panels(r, _tex("columns"), Vector2(2.6, 4.4), 2.3)
+			for p in [Vector2(-2.6, 0), Vector2(2.6, 0)]:
+				_hanging_lamp(r, Vector3(p.x, 3.6, p.y), Color(0.5, 0.75, 1.0))
+		TREASURE:
+			_floor(r, _tex("gold"), 10.0, 0.012)
+			_panels(r, _tex("amphora"), Vector2(2.4, 3.0), 2.0)
+		VAULT:
+			_floor(r, _tex("thread"), 10.0, 0.012)
+
+
+func _mat(c: Color, glow := 0.0) -> StandardMaterial3D:
+	var key := "%s %f" % [c.to_html(), glow]
+	if not _cache.has(key):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = c
+		m.roughness = 0.9
+		if glow > 0.0:
+			m.emission_enabled = true
+			m.emission = Color(c, 1.0)
+			m.emission_energy_multiplier = glow
+		_cache[key] = m
+	return _cache[key]
+
+
+func _painted(tex: Texture2D) -> StandardMaterial3D:
+	var key := "tex %d" % tex.get_instance_id()
+	if not _cache.has(key):
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = tex
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		m.emission_enabled = true  # faint, so a painting still reads in a dark room
+		m.emission_texture = tex
+		m.emission = Color.BLACK
+		m.emission_operator = BaseMaterial3D.EMISSION_OP_ADD
+		m.emission_energy_multiplier = 0.22
+		m.roughness = 0.9
+		_cache[key] = m
+	return _cache[key]
+
+
+func _mesh(r: Node3D, mesh: Mesh, mat: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.visibility_range_end = 70.0
+	r.add_child(mi)
+	return mi
+
+
+func _capsule(radius: float, height: float) -> CapsuleMesh:
+	var m := CapsuleMesh.new()
+	m.radius = radius
+	m.height = height
+	m.radial_segments = 6
+	m.rings = 2
+	return m
+
+
+func _floor(r: Node3D, tex: Texture2D, side: float, lift: float) -> void:
+	var p := PlaneMesh.new()
+	p.size = Vector2(side, side)
+	_mesh(r, p, _painted(tex)).position.y = FLOOR + lift
+
+
+## Two paintings on each wall, either side of where a hallway may open.
+func _panels(r: Node3D, tex: Texture2D, size: Vector2, height: float) -> void:
+	var q := QuadMesh.new()
+	q.size = size
+	for side in 4:
+		var turn := Basis(Vector3.UP, side * PI * 0.5)
+		for along in [-PANEL_AT, PANEL_AT]:
+			var mi := _mesh(r, q, _painted(tex))
+			mi.transform = Transform3D(turn, turn * Vector3(along, height, -HALF))
+
+
+func _disc(r: Node3D, at: Vector3, radius: float, c: Color, glow: float) -> void:
+	var m := CylinderMesh.new()
+	m.top_radius = radius
+	m.bottom_radius = radius
+	m.height = 0.02
+	m.radial_segments = 16
+	_mesh(r, m, _mat(c, glow)).position = at
+
+
+func _blade(r: Node3D, at: Vector3, rng: RandomNumberGenerator) -> void:
+	var m := PrismMesh.new()
+	m.size = Vector3(0.14, rng.randf_range(0.2, 0.45), 0.02)
+	var mi := _mesh(r, m, _mat(Color(0.22, 0.5, 0.18), 0.15))
+	mi.position = at + Vector3(0, m.size.y * 0.45, 0)
+	mi.rotation = Vector3(rng.randf_range(-0.5, 0.5), rng.randf() * TAU, rng.randf_range(-0.5, 0.5))
+
+
+func _beam(r: Node3D, bottom: float, top: float, c: Color) -> void:
+	var m := CylinderMesh.new()
+	m.top_radius = top
+	m.bottom_radius = bottom
+	m.height = 5.0
+	m.cap_top = false
+	m.cap_bottom = false
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = c
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_mesh(r, m, mat).position.y = 2.5
+
+
+func _hanging_lamp(r: Node3D, at: Vector3, flame: Color) -> void:
+	var chain := CylinderMesh.new()
+	chain.top_radius = 0.02
+	chain.bottom_radius = 0.02
+	chain.height = 5.0 - at.y
+	_mesh(r, chain, _mat(Color(0.35, 0.25, 0.12))).position = at + Vector3(0, chain.height * 0.5, 0)
+	var bowl := CylinderMesh.new()
+	bowl.top_radius = 0.34
+	bowl.bottom_radius = 0.12
+	bowl.height = 0.22
+	_mesh(r, bowl, _mat(Color(0.55, 0.38, 0.16), 0.1)).position = at
+	var fire := SphereMesh.new()
+	fire.radius = 0.17
+	fire.height = 0.46
+	_mesh(r, fire, _mat(flame, 0.8)).position = at + Vector3(0, 0.28, 0)
+
+
+# ---- paintings, drawn once in code --------------------------------------------
+
+static var _textures := {}
+
+static func _tex(name: String) -> Texture2D:
+	if _textures.has(name):
+		return _textures[name]
+	var n := 128
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = name.hash()
+	for y in n:
+		for x in n:
+			img.set_pixel(x, y, _paint(name, (x + 0.5) / n * 2.0 - 1.0, (y + 0.5) / n * 2.0 - 1.0, x, y, rng))
+	img.generate_mipmaps()
+	_textures[name] = ImageTexture.create_from_image(img)
+	return _textures[name]
+
+
+## One pixel of a painting; u and v run -1..1 across it (v downwards).
+static func _paint(name: String, u: float, v: float, x: int, y: int, rng: RandomNumberGenerator) -> Color:
+	var clear := Color(0, 0, 0, 0)
+	var d := Vector2(u, v).length()
+	var grain := rng.randf_range(-0.05, 0.05)
+	match name:
+		"water":
+			var w := sin(u * 9.0 + sin(v * 7.0) * 1.6) * sin(v * 8.0 + sin(u * 5.0) * 1.4)
+			return Color(0.06, 0.22, 0.3, 0.82).lerp(Color(0.35, 0.7, 0.78, 0.9), clampf(w * w * w * 2.0, 0.0, 1.0))
+		"moss":
+			var patch := sin(u * 5.3 + sin(v * 4.1) * 2.0) + sin(v * 6.7 + u * 2.3)
+			return Color(0.16, 0.3 + grain * 2.0, 0.1, clampf(patch + grain * 6.0, 0.0, 0.92))
+		"slabs":
+			var seam := x % 32 < 2 or (y + (x / 32) * 16) % 32 < 2
+			return Color(0.2, 0.2, 0.22) if seam else Color(0.47 + grain, 0.46 + grain, 0.45 + grain)
+		"checker":
+			var odd := (x / 16 + y / 16) % 2 == 0
+			var c := Color(0.55, 0.3, 0.18) if odd else Color(0.78, 0.66, 0.45)
+			return Color(0.25, 0.16, 0.1) if maxf(absf(u), absf(v)) > 0.92 else c.lightened(grain)
+		"meander":
+			var ring := int(maxf(absf(u), absf(v)) * 10.0)
+			var key := (ring == 8 or ring == 5) and not (absf(u) < absf(v) and x % 14 < 4)
+			if ring == 9 or key:
+				return Color(0.12, 0.09, 0.08)
+			return Color(0.62, 0.24, 0.16).lightened(grain) if ring < 3 else Color(0.8, 0.7, 0.52).lightened(grain)
+		"stars":
+			var star := rng.randf() < 0.008 or (absf(d - 0.55) < 0.015) or (absf(d - 0.92) < 0.025)
+			return Color(0.95, 0.93, 0.8) if star and d < 0.96 else (Color(0.08, 0.1, 0.24) if d < 0.96 else clear)
+		"blood":
+			var splat := 0.8 - d + 0.25 * sin(atan2(v, u) * 7.0) * sin(atan2(v, u) * 3.0 + 1.0)
+			return Color(0.25 + grain, 0.04, 0.03, clampf(splat * 2.0, 0.0, 0.85))
+		"rings":
+			if d > 0.98:
+				return clear
+			var band := int(d * 8.0)
+			var spoke := absf(sin(atan2(v, u) * 8.0)) < 0.25 and band >= 4 and band < 7
+			return (Color(0.9, 0.88, 0.78) if spoke or band % 3 == 0 else Color(0.2, 0.34, 0.62)).lightened(grain)
+		"gold":
+			var edge := maxf(absf(u), absf(v))
+			var tile := Color(0.45, 0.13, 0.12) if (x / 8 + y / 8) % 2 == 0 else Color(0.3, 0.08, 0.1)
+			return Color(0.92, 0.72, 0.22) if (edge > 0.86 and edge < 0.95) or absf(absf(u) + absf(v) - 0.8) < 0.03 else tile.lightened(grain)
+		"thread":  # Ariadne's thread, coiled
+			var coil := fmod(d * 7.0 - atan2(v, u) / TAU + 8.0, 1.0)
+			return Color(0.9, 0.15, 0.2, 0.95) if coil < 0.14 and d < 0.95 else clear
+		"waves":
+			for k in 3:
+				if absf(v - (-0.5 + 0.5 * k) - 0.18 * sin(u * 9.0 + k)) < 0.09:
+					return Color(0.3, 0.68, 0.82)
+			return clear
+		"ivy":
+			for k in 4:
+				var cx := -0.75 + 0.5 * k
+				var reach := -0.1 + 0.9 * absf(sin(k * 2.7))
+				var stem := cx + 0.07 * sin(v * 9.0 + k)
+				if v < reach:
+					if absf(u - stem) < 0.025:
+						return Color(0.2, 0.3, 0.1)
+					var leaf := Vector2(u - stem - 0.09 * signf(sin(v * 22.0 + k)), fmod(v + 1.0, 0.16) - 0.08)
+					if leaf.length() < 0.075:
+						return Color(0.22, 0.48 + grain * 2.0, 0.16)
+			return clear
+		"skulls":
+			var cell := Vector2(fmod(u + 1.0, 0.667) - 0.333, fmod(v + 1.0, 0.667) - 0.333)
+			var head := (cell - Vector2(0, -0.04)).length() < 0.19 or (absf(cell.x) < 0.11 and cell.y > 0.0 and cell.y < 0.22)
+			var hole := (Vector2(absf(cell.x), cell.y) - Vector2(0.08, -0.03)).length() < 0.055 or (absf(cell.x) < 0.02 and absf(cell.y - 0.08) < 0.03)
+			if head and not hole:
+				return Color(0.84 + grain, 0.8 + grain, 0.68)
+			return Color(0.09, 0.07, 0.06) if maxf(absf(cell.x), absf(cell.y)) < 0.3 else Color(0.34, 0.29, 0.24)
+		"labrys":
+			if maxf(absf(u), absf(v)) > 0.9:
+				return Color(0.16, 0.1, 0.07)
+			var haft := absf(u) < 0.045 and v > -0.62 and v < 0.75
+			var a := Vector2(absf(u), v + 0.28)
+			var blade := a.x < 0.62 and a.x > 0.03 and absf(a.y) < 0.1 + a.x * 0.55 and (a - Vector2(0.95, 0)).length() > 0.34
+			if haft or blade:
+				return Color(0.93, 0.76, 0.35)
+			return Color(0.55 + grain, 0.16, 0.11)
+		"claws":
+			for k in 4:
+				var line := u + 0.45 - 0.3 * k + 0.35 * v
+				if absf(line) < 0.05 * (1.0 - absf(v)) and absf(v) < 0.85:
+					return Color(0.06, 0.02, 0.02)
+				if absf(line - 0.05) < 0.02 and absf(v) < 0.7:
+					return Color(0.75, 0.68, 0.55)
+			return clear
+		"columns":
+			var au := absf(absf(u) - 0.55)
+			if v < -0.78 and au < 0.3:
+				return Color(0.1, 0.1, 0.12) if v < -0.86 else Color(0.75, 0.2, 0.15)
+			if au < 0.19 - 0.06 * clampf((v + 0.7) / 1.6, 0.0, 1.0) and v > -0.78 and v < 0.9:
+				return Color(0.7, 0.19, 0.13).lightened(0.2 * maxf(0.0, 1.0 - au * 12.0))
+			if v >= 0.9 and au < 0.24:
+				return Color(0.75, 0.68, 0.55)
+			return clear
+		"amphora":
+			var w := 0.0
+			if v > -0.55 and v < 0.75:
+				w = 0.52 * sin(clampf((v + 0.55) / 1.3, 0.04, 0.96) * PI * 0.92)
+			if v <= -0.55 and v > -0.85:
+				w = 0.15
+			if v <= -0.85 and v > -0.92:
+				w = 0.24
+			if absf(u) < w:
+				return Color(0.12, 0.08, 0.07) if absf(v - 0.05) < 0.16 and int((u + 1.0) * 14.0) % 2 == 0 else Color(0.72, 0.36, 0.16)
+			var handle := absf((Vector2(absf(u), v) - Vector2(0.24, -0.5)).length() - 0.22) < 0.035 and absf(u) > 0.15
+			return Color(0.72, 0.36, 0.16) if handle else clear
+	return clear

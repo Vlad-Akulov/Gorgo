@@ -370,3 +370,16 @@ TEST(maze_rooms_hold_dens_shrines_and_treasure) {
     sim.heal_hero(r.hero());
     CHECK(h.hp == full);
 }
+
+TEST(maze_rooms_are_dealt_the_same_for_the_server_and_the_clients) {
+    const MazeHost host(12345, 0);
+    const RoomPlan plan = maze_room_plan(12345, 0);
+    int kinds[12] = {};
+    for (const RoomKind k : plan.kind) ++kinds[int(k)];
+    CHECK_EQ(kinds[int(RoomKind::Den)], MazeHost::kDens);
+    CHECK_EQ(kinds[int(RoomKind::Shrine)], MazeHost::kShrines);
+    CHECK_EQ(kinds[int(RoomKind::Treasure)], MazeHost::kHoards);
+    for (int k = int(RoomKind::Flooded); k <= int(RoomKind::Lamps); ++k) CHECK(kinds[k] >= 3);
+    CHECK_EQ(host.dens().size(), plan.dens.size());
+    for (size_t i = 0; i < plan.dens.size(); ++i) CHECK_EQ(plan.dens[i] >= 0 && plan.kind[size_t(plan.dens[i])] == RoomKind::Den, true);
+}
