@@ -382,8 +382,12 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
     const bool deep = maze_ && in_maze(c.target);  // an order given on the Labyrinth's map moves only those below
     Vec2 target{std::clamp(c.target.x, 0.0f, map_->world_width() - 0.01f), std::clamp(c.target.y, 0.0f, map_->world_height() - 0.01f)};
     if (deep) target = {std::clamp(c.target.x, kMazeWorldX, kMazeWorldX + maze_->world_width() - 0.01f), std::clamp(c.target.y, 0.0f, maze_->world_height() - 0.01f)};
+    // A group of Workers ordered onto a job sends only as many as it can use; the rest keep what they were doing.
+    std::vector<uint32_t> surplus;
+    if (c.type != Command::Type::Stop && c.building != 1 && !deep) surplus = surplus_workers(player_index, c.units, target);
     int applied = 0;
     for (uint32_t id : c.units) {
+        if (std::find(surplus.begin(), surplus.end(), id) != surplus.end()) continue;
         Unit* u = find_unit(id);
         if (!u || u->owner != player_index) continue;  // not theirs: ignored, never an error that leaks what exists
         if (c.type != Command::Type::Stop && in_maze(u->pos) != deep) continue;  // no walking between the two
@@ -1149,6 +1153,42 @@ uint32_t Sim::job_at(uint8_t player, Vec2 at) const {
     for (const auto& [id, n] : nodes_)
         if (const float d = distance(n.pos, at); d < best) best = d, job = id;
     return job;
+}
+
+// Of the Workers in one order, those a mine, Sawmill or Farm has no room for (a building site takes any number). The
+// ones already on it go first, then those with no job, then the nearest. A Worker ordered alone always goes.
+std::vector<uint32_t> Sim::surplus_workers(uint8_t player, const std::vector<uint32_t>& ordered, Vec2 at) const {
+    const uint32_t job = job_at(player, at);
+    if (!job) return {};
+    int room = kWorkersPerMine;
+    Vec2 pos;
+    if (const auto n = nodes_.find(job); n != nodes_.end()) {
+        pos = n->second.pos;
+    } else {
+        const Building& b = buildings_.at(job);
+        if (b.build_left > 0) return {};
+        room = b.kind == BuildingKind::Farm ? config_.athens.workers_per_farm : config_.economy.workers_per_sawmill;
+        pos = b.pos;
+    }
+    struct Hand {
+        int rank;
+        float away;
+        uint32_t id;
+    };
+    std::vector<Hand> hands;
+    for (uint32_t id : ordered) {
+        const auto it = units_.find(id);
+        if (it == units_.end() || it->second.owner != player || it->second.kind != UnitKind::Worker) continue;
+        const Unit& u = it->second;
+        hands.push_back({u.job == job ? 0 : u.job == 0 ? 1 : 2, distance(u.pos, pos), id});
+    }
+    if (hands.size() < 2) return {};
+    for (const auto& [id, u] : units_)  // those there already and not part of this order hold their places
+        if (u.owner == player && u.hp > 0 && u.job == job && std::find(ordered.begin(), ordered.end(), id) == ordered.end()) --room;
+    std::sort(hands.begin(), hands.end(), [](const Hand& a, const Hand& b) { return a.rank != b.rank ? a.rank < b.rank : a.away != b.away ? a.away < b.away : a.id < b.id; });
+    std::vector<uint32_t> out;
+    for (size_t i = size_t(std::max(0, room)); i < hands.size(); ++i) out.push_back(hands[i].id);
+    return out;
 }
 
 bool Sim::job_spot(const Unit& u, Vec2& pos, float& reach) const {

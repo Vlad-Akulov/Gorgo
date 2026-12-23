@@ -10,6 +10,9 @@ Workers of both cities do nothing until told to.
 - **.** or the Idle button goes round Workers with no job and Traders with no route.
 - Shift (placing a building, or right clicking one) queues up to four jobs behind the site a builder is raising.
 - There is no hauling: a Worker produces while standing at the job, and three is the most a mine, Sawmill or Farm uses.
+- A group ordered onto one of those sends only as many as it has room for (Workers with no job first, then the
+  nearest); the rest carry on with what they had. So pick all your Workers and click each job in turn. A Worker ordered
+  alone always goes. Building sites take any number.
 
 On the server a Move onto a job is the order (`Sim::job_at`), so bots task their Workers the same way
 (`Bot::task_workers`).

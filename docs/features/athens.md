@@ -10,9 +10,9 @@ Athens win by producing and trading. Every number is a guess in `AthensConfig` (
 
 ## Athens' say over Thebes
 
-Z / X / C: Arms at 4 silver (22 in the classic economy), at 6 (33), or not at all (20 s between changes). While Athens refuses, a Theban unit at the
+Z / X: Arms at 4 silver (22 in the classic economy) or at 6 (33), 20 s between changes. While the cities are enemies ([relations.md](relations.md)), a Theban unit at the
 Exchange buys Arms for 8 (44) (up to the 2 a doctrine takes), which the Merchants keep, so Thebes are never cut off. Everyone's `MatchState` carries the
-policy. The Athens bot charges 33 while Thebes lead it by more than 30 Kleos; it never refuses.
+policy. The Athens bot charges 33 while Thebes lead it by more than 30 Kleos.
 
 ## Where the cities are
 
@@ -39,13 +39,13 @@ The Theban mines moved with the village. On a map without an `athens` start Athe
 - **Rations.** Theban Traders buy Grain at Athenian Farms. Thebes press **J** to have it brought home to a tooth field
   instead of sold at the port: each Grain keeps the army fed for 12 s (up to 2 minutes), and fed Thebans heal 2 health a
   second, even in a fight. The Theban bot eats once it has 12 people.
-- **Theban timber.** An idle Athenian Trader walks to a Theban Sawmill and buys 3 wood (1 silver each; Thebes keep at least
-  2, or 4 in the classic economy) when a Workshop with work has none. A Workshop with timber makes 2 Arms from 2 Grain, one wood per batch. Thebes press
-  **Y** to keep their wood (or sell again); the Theban bot keeps it while Athens lead by more than 30 Kleos. The load crosses
+- **Theban timber.** An Athenian Trader sent to a Theban Sawmill buys 3 wood (1 silver each; Thebes keep at least
+  2, or 4 in the classic economy) when a Workshop with work has none. A Workshop with timber makes 2 Arms from 2 Grain, one wood per batch. Thebes keep their wood by being
+  enemies with Athens. The load crosses
   the map, and the Spartan who catches it keeps it as goods.
 - A Theban unit standing at a Workshop buys Arms (22 Bronze each, Athens keep it). One Arm replaces the wood of a Barracks or
   Pit troop, so Thebes can swap wood for Athenian Bronze. Thebes hold at most 6 Arms.
-- A Theban Trader walks to an Athenian Farm and buys Grain (5 Bronze each, Athens keep it) to sell at the port.
+- A Theban Trader sent to an Athenian Farm and buys Grain (5 Bronze each, Athens keep it) to sell at the port.
 - The Deed: every 2 Grain sold (port or Thebes) and every Arm sold to Thebes is one Kleos; first to the goal ahead of both
   sides wins (`Faction::Athens` Kleos track, like the Merchants').
 - Athens' buildings carry the wire faction `Thebes`, so the Spartan hero, towers, Gods powers and fog treat them as part of the
@@ -76,11 +76,9 @@ A Trader with goods aboard shows sacks and a crate, in the RTS view and to the S
 
 - **Y**: forge first (default: the Workshop is fed and only the surplus ships) or market first (every load goes to the port:
   silver and Kleos now, no new Arms).
-- **J**: close the Farms to Theban Traders, or open them again. Closed, Thebes get no Grain to eat or to sell, and Athens
-  lose what they paid. The trade posts still sell to Thebes. Thebes are told either way.
+- To keep Grain from Thebes, make them an enemy in Relations. Thebes then get no Grain from the Farms, to eat or to sell,
+  and Athens lose what they paid. The trade posts still sell to Thebes.
 
-**Seizures.** While Athens shut Thebes out (Farms closed, or Arms refused), a Theban fighter beside a loaded Athenian cart
-takes the load: Grain is turned to silver, timber goes back on the Theban pile. An Athenian fighter near the cart stops
-it, so withholding means escorting. Thebes can right click an Athenian Trader to walk with it and take each load.
+**Seizures.** A city that cuts down an enemy's loaded Trader keeps the load, so escort your carts in wartime.
 
 What waits to be fetched is stacked at the front: sheaves of Grain at a Farm, spears at a Workshop, and a log pile once it has Theban timber.

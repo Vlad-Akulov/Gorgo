@@ -3,6 +3,23 @@
 For a person at the keyboard (for the bot harness see [playtest.md](playtest.md)). Nobody has played these numbers, so
 note whatever feels wrong.
 
+## New since you last played
+
+- **Relations** (the key left of 1, or the button bottom right) replaces the old per-faction switches: set every other
+  faction to friendly, neutral or enemy ([how it works](features/relations.md)). Is one menu enough?
+- **Nobody works by themselves.** Workers and Traders wait for orders. A group sent to a mine, Sawmill or Farm sends only
+  as many as it uses, so you can pick them all and click each job in turn.
+- **Pacts met in a row** are worth 4, 7, 10, then 13 Kleos to each city. Did the row make you sign one you would have
+  passed, or keep the other city alive?
+- **Monsters** are new: chimera, manticore, cyclops, harpy, griffin and the rest, remade, roaming anywhere
+  ([list](features/monsters.md)). Do you like the style? Nothing else gets remade until you say.
+- **Soldiers:** the Theban spearman and Athenian hoplite are remade too. Same question.
+- **Labyrinth:** treasure is carried until you get out, so decide when to leave. Trap rooms, new rewards each visit, and a
+  90 s wait before going back in.
+- **Spartan:** pick where you stand up again (**1-4**), pay **X** for three other weapons in the shop.
+- **God pacts:** every seat is offered a task for a lasting boon (**Enter** takes it, **\\** passes).
+- **Hades** is still off. To try it: `tools\play.bat -Hades` (Windows) or `tools/play.sh --hades` ([what it does](features/hades.md)).
+
 ## Start
 
 ```
@@ -25,7 +42,7 @@ You start with two Workers, a Runner, 4 silver and 4 wood.
    **.** (or the Idle button) finds Workers and Traders with nothing to do; Shift gives a builder its next site.
    Sow a few Workers and send them to work, then spearmen (1 silver 2 wood) and archers (3 silver 1 wood).
 3. Build a Tannery once the Spartan starts selling pelts.
-4. Press **U** (safe passage) when you would rather the Spartan reached you alive.
+4. Set Sparta to friendly in Relations when you would rather the Spartan reached you alive (it costs the safe-passage price).
 
 Look for:
 
@@ -34,7 +51,7 @@ Look for:
 - Is the opening slow enough, or just dull? Where did you wait with nothing to do?
 - Did you notice who got the Spartan's pelts, and did it change how you played?
 - Does 30 people feel like a city? Silver tends to pile up once it is full (bot matches reach 400+).
-- Did safe passage ever seem worth it?
+- Was making the Spartan a friend ever worth the price?
 
 When the hero slips out of sight a red ring stays where he was last seen (also a **?** on the minimap) for a minute.
 Did it help you hunt, or was it noise?
@@ -54,13 +71,13 @@ Look for:
 
 ## Third: Athens
 
-When a pact is offered (panel, top left), did you want to sign it? Did missing one feel like your own fault?
+When a pact is offered (panel, top left; top right for Thebes), did you want to sign it? Did missing one feel like your own fault?
 
 Right-click a loaded Trader with a few fighters selected. Did the escort arrive in time, and did it feel needed?
 
-As Thebes, try **J** with a few fighters hurt: was healing worth the silver you did not get?
+As Thebes, try **J** (bring Grain home) with a few fighters hurt: was healing worth the silver you did not get?
 
-Send a Trader onto the Theban Sawmill and watch it fetch timber: did the doubled Arms matter? As Thebes, did you ever press **Y** to keep your wood?
+Send a Trader onto the Theban Sawmill and watch it fetch timber: did the doubled Arms matter? As Thebes, was Athens ever worth making an enemy to keep your wood?
 
 Thebes are now across the map from you, with the port between. Did you ever send anything to guard that road? Was the walk
 long enough to matter, or only slow?
@@ -68,11 +85,11 @@ long enough to matter, or only slow?
 Farm, Workshop, Traders: your Arms feed the Theban doctrines. Check that you understand what to do without reading
 [features/athens.md](features/athens.md) first.
 
-As Athens, try **X** (dear Arms) and **C** (refuse Thebes) when they pull ahead. As Thebes, was a refusal fair when you could
-smuggle Arms at the Exchange for 44?
+As Athens, try **X** (dear Arms) when Thebes pull ahead, or make them an enemy. As Thebes, was that fair when you could
+still smuggle Arms at the Exchange for twice the price?
 
-As Athens, try **Y** (send Grain to the market, not the forge) during a festival, and **J** (bar Thebes from your Farms) when
-they lead. While you have shut Thebes out, their fighters can seize your loaded carts: did you escort them?
+As Athens, try **Y** (send Grain to the market, not the forge) during a festival. While you and Thebes are enemies, their
+fighters can seize your loaded carts: did you escort them?
 
 Once your city is full and Silver piles up, press **I** to [hire a Merchant guard](features/hired-guards.md). Was 120
 silver the right price, and did you send him with a Trader or keep him at home?
