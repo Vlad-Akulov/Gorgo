@@ -114,6 +114,7 @@ Sim::Sim(std::shared_ptr<const GameMap> map, const SimConfig& config) : map_(std
     init_trade();
     init_objectives();
     world_rng_ = 0x9E3779B97F4A7C15ull ^ (uint64_t(config_.weapon_seed) * 0xBF58476D1CE4E5B9ull);
+    pact_rng_ = world_rng_ ^ 0x6A09E667F3BCC908ull;  // every match rolls its own pacts
     next_world_event_ = config_.world_events.first_s;
 }
 
@@ -583,7 +584,7 @@ size_t Sim::population(uint8_t player) const {
 }
 
 size_t Sim::population_cap(uint8_t player) const {
-    return population_cap() + (blessed(player, PactBoon::PopRoom) ? size_t(config_.gods.pact_pop) : 0);
+    return population_cap() + size_t(boon(player, PactBoon::PopRoom));
 }
 
 size_t Sim::population_cap() const { return config_.economy.scarce ? size_t(config_.economy.scarce_pop_cap) : size_t(kPopCap); }

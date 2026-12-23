@@ -700,7 +700,7 @@ TEST(gods_offer_athens_a_deal_and_only_athens_pays_for_breaking_it) {
     r.give(1000);
     Command c;
     c.type = Command::Type::Power;
-    c.building = uint32_t(DealId::HephaestusForge);
+    c.building = kDealOffer + 2;  // (kPactSeats: Athens)
     CHECK(r.sim.command(r.gd, c) == CommandResult::Ok);
     Command yes;
     yes.type = Command::Type::Power;

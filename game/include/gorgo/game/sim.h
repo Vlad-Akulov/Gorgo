@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <deque>
 #include <map>
+#include <optional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -752,7 +753,7 @@ public:
     void set_maze_exit(Vec2 at, bool open) { maze_exit_ = at, maze_exit_open_ = open; }
     struct Deal {
         uint32_t row = 0;       // replication id
-        DealId id = DealId::ArtemisHunt;
+        PactTerms terms;
         uint8_t target = 0;     // player index
         bool active = false;    // accepted: the task is under way
         bool from_gods = false; // the Gods offered it (else the oracle): missing it brings a curse
@@ -761,13 +762,18 @@ public:
     };
     struct Blessing {           // a completed pact: its boon lasts the match
         uint32_t row = 0;
-        DealId id = DealId::ArtemisHunt;
+        PactTerms terms;
         uint8_t target = 0;
     };
     const std::vector<Deal>& deals() const { return deals_; }
     const std::vector<Blessing>& blessings() const { return blessings_; }
     int deal_progress(const Deal& d) const;
-    bool blessed(uint8_t player, PactBoon boon) const;
+    int boon(uint8_t player, PactBoon boon) const;  // how much of it the seat has won (PactTerms::amount, added up)
+    bool blessed(uint8_t player, PactBoon b) const { return boon(player, b) > 0; }
+    // A pact as it would be offered to this seat now, or nothing when it has all it can hold.
+    std::optional<PactTerms> roll_pact(uint8_t player);
+    // For tests and tools: put these terms to a seat, as the oracle would.
+    void offer_pact(uint8_t player, const PactTerms& terms, bool from_gods = false) { push_offer(player, terms, from_gods); }
     // Something a pact may be counting was done by `player`.
     void pact_progress(uint8_t player, PactTask task, float n = 1);
     float lame_left() const { return lame_left_; }
@@ -810,8 +816,8 @@ private:
     CommandResult cast_whisper(bool guide);
     void complete_deal(size_t index);
     void tick_oracle(float dt);
-    bool can_offer(uint8_t player, const DealInfo& info) const;
-    void push_offer(uint8_t player, DealId id, bool from_gods);
+    void push_offer(uint8_t player, const PactTerms& terms, bool from_gods);
+    uint64_t pact_rng_ = 0;
     void sale_to(Player& buyer, double paid);
     void apply_deal_wrath(const Deal& d);
     void end_deal(size_t index);

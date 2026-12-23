@@ -11,22 +11,19 @@ The delivery contract between Thebes and Athens is `pacts.md`.)
   seat is cursed.
 - **Enter** takes an offer and **\\** passes. An offer stands 40 s; a taken pact allows 5 minutes.
 
-| Seat | Pact | Task | Boon |
-|---|---|---|---|
-| Spartan | Artemis' Hunt | Slay 10 beasts or monsters | A second javelin or arrow beside every shot; a blade cuts a second time at half strength |
-| Spartan | Ares' Wrath | Slay 15 soldiers | 50% more damage |
-| Spartan | Athena's Aegis | Put out 2 beacons | 20% less damage taken |
-| Spartan | Minos' Descent | Take 2 Labyrinth treasures (dropped in at once) | 30% more health |
-| Thebes | Hestia's Flame | Keep a beacon lit 60 s | +10 population |
-| Thebes, Athens, Merchants | Hermes' Road | Deliver cargo: Thebes 20, Athens 40, Merchants 30 | What the Spartan sells you pays back 1.5x its price |
-| Thebes | Ares' Banner | Raze a Standard | Soldiers +30% health |
-| Athens | Athena's Olive | Raise 12 people | +10 population |
-| Athens | Hephaestus' Forge | Forge 16 Arms | Workshops 50% faster |
-| Merchants | Poseidon's Tide | Earn 150 silver from the counter cut | Caravans and guards 30% faster |
-| Merchants | Zeus Xenios | Take on 4 caravans or guards | Guards +30% health |
+## What is in one
+
+Every offer is rolled fresh. First the reward, then a task worth about the same number of points (90 to 180 a pact).
+
+| Seat | Rewards (points each, most a seat can hold) | Tasks (points each) |
+|---|---|---|
+| Spartan | extra javelin or cut (150, 2) · damage (2.4 per %, 75%) · armour (6 per %, 40%) · health (4 per %, 60%) | beast or monster 15 · soldier 8 · beacon put out 60 · Labyrinth treasure 60 (you are dropped in) |
+| Thebes | room for people (12, 24) · sales paid back (1 per %, 200%) · soldier health (4 per %, 60%) | second of lit beacon 2 · cargo 6 · Standard razed 120 · person raised 10 |
+| Athens | room for people · sales paid back · soldier health · Workshop speed (2.4 per %, 100%) | person 10 · cargo 3 · Arm forged 8 |
+| Merchants | sales paid back · guard health · caravan and guard speed (4 per %, 60%) | cargo 4 · silver of counter cut 0.8 · caravan or guard 30 |
 
 **What the Gods get:** 10 Devotion whenever any pact is taken; 45 when one of theirs is done (15 for the oracle's); 20
 and the curse when one of theirs is missed; their 30 back if it is passed.
 
-Bots take every pact but the Descent. All numbers are guesses (`GodConfig`, `kDeals` in `gods.h`); code
+Bots take every pact but a Labyrinth one. All prices are guesses (`kTaskPrices`, `kBoonPrices` in `gods.h`); code
 `game/src/god_pacts.cpp`, `client/scripts/deal_popup.gd`.

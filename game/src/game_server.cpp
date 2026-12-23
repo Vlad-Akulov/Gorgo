@@ -588,23 +588,25 @@ void GameServer::publish() {
         s.pack(out);
         upsert(w.id, kTypeObjective, buf, kNodeStateSize, w.pos, 0, Faction::None);
     }
-    // Pacts: kind 9, x = the seat, y = pact id, reserved[0] = 0 offered / 1 under way / 2 done, +4 if the Gods offered it.
-    const auto pact_row = [&](uint32_t row, uint8_t target, DealId id, int left_pct, int state, int progress) {
+    // Pacts: kind 9, x = the seat, y = the terms (task | boon << 4 | goal << 8 | amount << 18 | the seat's faction << 26, in hundredths), progress =
+    // time left, reserved[0] = 0 offered / 1 under way / 2 done (+4 if the Gods offered it), reserved[1] = the task's count.
+    const auto pact_row = [&](uint32_t row, uint8_t target, const PactTerms& t, int left_pct, int state, int done) {
         NodeState s;
-        const Vec2 at{float(target), float(int(id))};
-        s.x_cm = to_cm(at.x), s.y_cm = to_cm(at.y);
+        s.x_cm = to_cm(float(target));
+        s.y_cm = int32_t(uint32_t(t.task) | uint32_t(t.boon) << 4 | uint32_t(std::clamp(t.goal, 0, 1023)) << 8 | uint32_t(std::clamp(t.amount, 0, 255)) << 18 |
+                         uint32_t(sim_->player(target)->faction) << 26);
         s.owner = kObjDeal;
         s.progress = uint8_t(std::clamp(left_pct, 0, 100));
         s.reserved[0] = uint8_t(state);
-        s.reserved[1] = uint8_t(std::clamp(progress, 0, 255));
+        s.reserved[1] = uint8_t(std::clamp(done, 0, 255));
         s.pack(out);
-        upsert(row, kTypeObjective, buf, kNodeStateSize, at, 0, Faction::None);
+        upsert(row, kTypeObjective, buf, kNodeStateSize, {float(target), 0}, 0, Faction::None);
     };
     for (const Sim::Deal& d : sim_->deals()) {
         const float total = d.active ? config_.sim.gods.deal_vow_s : config_.sim.gods.deal_offer_s;
-        pact_row(d.row, d.target, d.id, int(d.left / std::max(1.0f, total) * 100.0f), (d.active ? 1 : 0) | (d.from_gods ? 4 : 0), sim_->deal_progress(d));
+        pact_row(d.row, d.target, d.terms, int(d.left / std::max(1.0f, total) * 100.0f), (d.active ? 1 : 0) | (d.from_gods ? 4 : 0), sim_->deal_progress(d));
     }
-    for (const Sim::Blessing& b : sim_->blessings()) pact_row(b.row, b.target, b.id, 0, 2, 0);
+    for (const Sim::Blessing& b : sim_->blessings()) pact_row(b.row, b.target, b.terms, 0, 2, 0);
     if (sim_->port().exists()) {
         NodeState s;
         s.x_cm = to_cm(sim_->port().pos.x), s.y_cm = to_cm(sim_->port().pos.y);

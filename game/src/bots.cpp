@@ -366,14 +366,14 @@ void Bot::thebes_arms(Sim& sim, uint8_t player) {
     sim.command(player, c);
 }
 
-// ---- Pacts: a bot takes any it is offered, except the Descent (it would be dropped in without meaning to go) -----------
+// ---- Pacts: a bot takes any it is offered, except one for Labyrinth treasure (it would be dropped in without meaning to go) -----------
 
 void Bot::answer_deals(Sim& sim, uint8_t player) {
     for (const auto& d : sim.deals()) {
         if (d.target != player || d.active) continue;
         Command c;
         c.type = Command::Type::Power;
-        c.building = d.id == DealId::MinosDescent ? kDealRefuse : kDealAccept;
+        c.building = d.terms.task == PactTask::Loot ? kDealRefuse : kDealAccept;
         sim.command(player, c);
         return;
     }
@@ -426,8 +426,7 @@ void Bot::think_gods(Sim& sim, uint8_t player) {
     if (!patron && me->devotion >= 90) {
         Command dc;
         dc.type = Command::Type::Power;
-        const int turn = int(clock_) % 2;
-        dc.building = uint32_t(sparta_ahead ? (turn ? DealId::AresBanner : DealId::HestiasFlame) : (turn ? DealId::ArtemisHunt : DealId::AthenasAegis));
+        dc.building = kDealOffer + (sparta_ahead ? 1u : 0u);  // Thebes when the Spartan leads, else the Spartan
         if (sim.command(player, dc) == CommandResult::Ok) return;
     }
     // Hinder whoever is ahead; the dearer powers when Devotion allows.
