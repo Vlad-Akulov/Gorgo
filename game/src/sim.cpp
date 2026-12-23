@@ -1212,7 +1212,7 @@ void Sim::tick_unit(Unit& u, float dt) {
             }
             if (u.repath_in <= 0 || u.path_index >= u.path.size()) {
                 // A straight line is the common case; only use the grid search when something is in the way.
-                u.path = path_between(u.pos, hero ? flank_point(u, tpos) : tpos);
+                u.path = path_between(u.pos, hero ? flank_point(u, tpos) : tpos, s.radius);
                 u.path_index = 0;
                 u.repath_in = 0.4f;
             }
