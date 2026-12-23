@@ -67,6 +67,7 @@ const ATHENS := {
 	],
 	"tips": [
 		"Workers do nothing until sent: right click a Farm (three per Farm) or a building site with them.",
+		"Trader on a trade post, then Shift + right click another post or the Exchange: the road pays free silver.",
 		"A Trader sent to your Farm takes Grain to the Workshop, then the port; sent to a Theban Sawmill, it buys timber.",
 		"The hero hunts Traders and Farms first: keep Hoplites by them.",
 		"World events come and go: the box at the top says what each one does for you.",
@@ -105,6 +106,7 @@ const THEBES := {
 	],
 	"tips": [
 		"Workers do nothing until sent: right click a mine, Sawmill or site with them (3 per mine or Sawmill).",
+		"Trader on a trade post, then Shift + right click another post or the Exchange: the road pays free silver.",
 		"Corner the hero near a mine or a Standard; chasing him across the map loses to his speed.",
 		"Out of Arms? Keep one unit standing at Athens' Workshop: it buys one when there is stock and silver.",
 		"World events come and go: the box at the top says what each one does for you.",

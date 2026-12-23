@@ -575,8 +575,9 @@ TEST(trader_roads_pay_by_distance_only_on_arrival) {
     // Three minutes of `traders` on the road from a to `to`: what each was paid. `post_m` = metres per silver, post to post.
     const auto earned = [&](Vec2 to, int traders, float post_m) {
         SimConfig c;
-        c.economy.base_bronze = 0;  // so that nothing is bought: every payment seen is the road's
+        c.trade.post_stock_cap = 0;  // no goods to buy, so every payment seen is the road's
         c.trade.road_post_m = post_m;
+        c.objectives.beast_count = 0;  // the arena is small: beasts would eat the Traders
         c.trade.road_exchange_m = distance(a, shop) / 3.5f;
         Rig r(c);
         r.sim.give_silver_for_tests(r.th, 0);  // a broke city: the road needs no capital
