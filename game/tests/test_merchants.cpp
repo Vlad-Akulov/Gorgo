@@ -3,6 +3,7 @@
 #include <memory>
 
 #include "gorgo/game/sim.h"
+#include "gorgo/game/athens.h"
 #include "test.h"
 
 using namespace gorgo::game;
@@ -301,4 +302,27 @@ TEST(merchants_guards_are_real_units_the_merchants_steer_and_they_fight_heroes) 
     const int hp0 = r.sim.heroes().at(r.hero).hp;
     run(r.sim, 2);
     CHECK(r.sim.heroes().at(r.hero).hp < hp0 || !r.sim.heroes().at(r.hero).alive);
+}
+
+TEST(merchants_a_city_hires_a_guard_of_its_own_outside_the_cap) {
+    SimConfig c;
+    c.economy.scarce = true;
+    Rig r(c);
+    Command hire;
+    hire.type = Command::Type::Trade;
+    hire.building = kHireGuardAct;
+    r.purse(r.th).bronze = 10;
+    CHECK(r.sim.command(r.th, hire) == CommandResult::CannotAfford);
+    r.purse(r.th).bronze = 500;
+    const size_t pop = r.sim.population(r.th);
+    const double theirs = r.purse(r.mc).bronze;
+    CHECK(r.sim.command(r.th, hire) == CommandResult::Ok);
+    CHECK(r.sim.command(r.th, hire) == CommandResult::Ok);
+    CHECK(r.sim.command(r.th, hire) == CommandResult::QueueFull);  // two at most
+    CHECK_EQ(r.sim.population(r.th), pop);
+    CHECK_EQ(r.purse(r.th).bronze, 500.0 - 2 * r.sim.config().merchants.hire_cost);
+    CHECK_EQ(r.purse(r.mc).bronze, theirs + 2 * r.sim.config().merchants.hire_cost);
+    r.sim.tick();
+    CHECK_EQ(r.sim.merchant().guards, 0);  // hired out: not at the counter
+    CHECK(r.sim.command(r.sp, hire) != CommandResult::Ok);
 }

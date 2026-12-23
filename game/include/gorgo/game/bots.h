@@ -91,6 +91,7 @@ private:
     Plan choose_errand(const Sim& sim, uint8_t player, const Hero& h) const;
     void shop_actions(Sim& sim, uint8_t player);
     double delve_next_ = 0, next_conduct_ = 0;
+    void hired_guard(Sim& sim, uint8_t player);
     void safe_passage(Sim& sim, uint8_t player);
     double next_shop_ = 0, shop_block_until_ = 0, shop_idle_ = 0;  // (a visit that buys nothing for a while pauses shop errands)
     // Theban: the unit sent to the shop to buy upgrades.

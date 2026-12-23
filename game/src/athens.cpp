@@ -208,6 +208,7 @@ ArmsPolicy Sim::arms_policy() const {
 CommandResult Sim::arms_policy_command(uint8_t player_index, const Command& c) {
     Player& p = players_[player_index];
     if (c.building == kPactAct) return pact_command(player_index);
+    if (c.building == kHireGuardAct) return hire_guard(player_index);
     if (c.building == kGrainAct || c.building == kGrainAct + 1) {
         const bool keep = c.building == kGrainAct + 1;
         if (keep != p.grain_kept) emit({Event::Type::GrainBan, uint32_t(keep), player_index, {}, {}, 0});

@@ -172,6 +172,7 @@ struct Event {
         GrainBan,         // a = 1 Athens close their Farms to Thebes, 0 open them; b = the Athenian player
         CartSeized,       // Thebes took an Athenian cart\'s load: a = trader unit id, b = the Theban player, value = how much it carried
         HarbourFee,       // Corinth changed its cut of the cities\' port sales: value = percent
+        GuardHired,       // a city hired a Merchant guard: a = the guard's unit id, b = the city's player, value = what it paid
     };
     Type type = Type::Fire;
     uint32_t a = 0, b = 0;
@@ -738,6 +739,7 @@ private:
     // ---- Thebes' doctrines (game/src/doctrine.cpp)
     void tick_doctrine(float dt);
     CommandResult doctrine_command(uint8_t player, const Command& c);
+    CommandResult hire_guard(uint8_t player_index);
     CommandResult disband_command(uint8_t player, const Command& c);
     void end_doctrine(Player& p, bool broken);
     float intel_[3] = {0, 0, 0};   // recent: hero damage dealt to units, Standards held (instant), mine raids

@@ -35,6 +35,7 @@ const SOW := [
 var view
 var bronze_label: Label
 var safe_button: Button
+var hire_button: Button
 var timber_button: Button
 var rations_button: Button
 var forge_button: Button   # Athens: Grain to the forge or to market
@@ -279,6 +280,12 @@ func _ready() -> void:
 	rations_button.tooltip_text = "Your Traders buy Grain at Athenian Farms. Sell it at the port for silver, or bring it home: while fed, every Theban heals 2 health a second."
 	rations_button.pressed.connect(func(): view.rations_policy())
 	drow.add_child(rations_button)
+	hire_button = Button.new()
+	hire_button.text = "I Hire guard\n120 silver"
+	hire_button.custom_minimum_size = Vector2(104, 42)
+	hire_button.tooltip_text = "Pay the Merchants for a guard of your own (two at most). He takes no room under your population cap: right click a Trader to have him walk with it."
+	hire_button.pressed.connect(func(): view.hire_guard())
+	drow.add_child(hire_button)
 	var go := Button.new()
 	go.text = "G Shop"
 	go.custom_minimum_size = Vector2(78, 46)
@@ -417,6 +424,8 @@ func _refresh() -> void:
 	safe_button.visible = view.is_scarce()
 	timber_button.visible = not view.athens and view.is_tiered()
 	rations_button.visible = timber_button.visible
+	if not view.athens:
+		hire_button.visible = view.is_scarce()
 	rations_button.text = "J Grain\n%s" % ("to the army" if int(view.match_state().get("rations", 0)) == 1 else "to the port")
 	timber_button.text = "Y Timber\n%s" % ("kept" if int(view.match_state().get("timber_refused", 0)) == 1 else "selling")
 	safe_button.text = "U Safe passage\n%s" % ("broken: wait" if int(me.get("conduct_broken", 0)) == 1 else ("offered" if int(me.get("conduct", 0)) == 1 else "off"))
@@ -669,6 +678,9 @@ func _update_scoring(m: Dictionary, me: Dictionary) -> void:
 func _update_market(me: Dictionary) -> void:
 	if forge_button != null:
 		forge_button.visible = view.is_scarce()
+		if view.athens and hire_button.get_parent() != forge_button.get_parent():
+			hire_button.reparent(forge_button.get_parent())  # Athens has its own row of orders
+		hire_button.visible = view.is_scarce()
 		grain_button.visible = view.is_scarce()
 		forge_button.text = "Y Grain to\n%s" % ("market" if int(view.match_state().get("market_first", 0)) == 1 else "the forge")
 		grain_button.text = "J Thebes\n%s" % ("kept out" if int(view.match_state().get("grain_kept", 0)) == 1 else "may buy")

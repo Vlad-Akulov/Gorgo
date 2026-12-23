@@ -32,6 +32,7 @@ func _run() -> void:
 		[THEBES, 1, ["rations_in", 9, 1, 36], "heal for 36 s"],
 		[ATHENS, 4, ["rations_in", 9, 1, 36], "eating your Grain"],
 		[ATHENS, 4, ["harbour_fee", 0, 3, 19], "keeps 19%"],
+		[THEBES, 1, ["guard_hired", 9, 1, 120], "is yours"],
 		[THEBES, 1, ["cart_seized", 9, 1, 4], "seized an Athenian cart"],
 		[ATHENS, 4, ["cart_seized", 9, 1, 4], "escort your Traders"],
 		[THEBES, 1, ["grain_ban", 1, 4, 0], "close their Farms"],

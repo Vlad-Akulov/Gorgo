@@ -49,12 +49,36 @@ void Bot::think(Sim& sim, uint8_t player) {
     const Player* p = sim.player(player);
     if (!p || sim.phase() != kPhaseRunning) return;
     answer_deals(sim, player);
-    if (p->faction == Faction::Thebes || p->faction == Faction::Athens) safe_passage(sim, player);
+    if (p->faction == Faction::Thebes || p->faction == Faction::Athens) safe_passage(sim, player), hired_guard(sim, player);
     if (p->faction == Faction::Sparta) think_sparta(sim, player);
     else if (p->faction == Faction::Thebes) think_thebes(sim, player);
     else if (p->faction == Faction::Gods) think_gods(sim, player);
     else if (p->faction == Faction::Merchants) think_merchants(sim, player);
     else if (p->faction == Faction::Athens) think_athens(sim, player);
+}
+
+// A full city with Silver piling up hires guards, and walks them with its Traders.
+void Bot::hired_guard(Sim& sim, uint8_t player) {
+    if (!sim.config().economy.scarce) return;
+    const Player& p = *sim.player(player);
+    uint32_t cart = 0;
+    for (const auto& [id, u] : sim.units())
+        if (u.owner == player && u.kind == UnitKind::Trader && u.hp > 0) cart = id;
+    for (const auto& [id, u] : sim.units()) {
+        if (u.owner != player || u.kind != UnitKind::Guard || u.hp <= 0 || u.escort || !cart) continue;
+        Command c;
+        c.type = Command::Type::Escort;
+        c.building = cart;
+        c.units = {id};
+        sim.command(player, c);
+        dispatched_.insert(id);
+    }
+    if (p.bronze >= 2 * sim.config().merchants.hire_cost && sim.population(player) + 3 >= sim.population_cap()) {
+        Command c;
+        c.type = Command::Type::Trade;
+        c.building = kHireGuardAct;
+        sim.command(player, c);
+    }
 }
 
 // A city that is not ahead, can pay and has a use for what the Spartan carries offers him safe passage, and withdraws

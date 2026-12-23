@@ -79,6 +79,7 @@ struct Pact {
 };
 inline constexpr uint32_t kGrainAct = 25;       // Command::Type::Trade from Athens: this = Thebes may buy Grain at the Farms, this + 1 = closed to them
 inline constexpr uint32_t kForgeAct = 27;       // ... : this = Grain feeds the Workshop first, this + 1 = it all goes to market (the port)
+inline constexpr uint32_t kHireGuardAct = 33;   // Command::Type::Trade from either city: hire one of the Merchants' guards (docs/features/hired-guards.md)
 inline constexpr uint32_t kPactAct = 31;  // Command::Type::Trade from either city: sign the pact on offer
 // Event::Type::Pact, field b.
 inline constexpr uint32_t kPactOffered = 1, kPactSigned = 2, kPactMet = 3, kPactThebesPaid = 4, kPactAthensPaid = 5, kPactLapsed = 6;
