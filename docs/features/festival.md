@@ -7,3 +7,5 @@ Kleos for the Merchants. Another can be held 60 s after one ends. Only Grain cou
 
 So the cities choose: take the silver, or deny Corinth. Thebes can bring Athenian Grain home instead (**J**). The
 Spartan gets loaded carts heading to the port. Numbers are guesses (`MerchantConfig`, `merchants.h`).
+
+While it runs, poles with pennants stand round the port in the strategy views and for the Spartan.

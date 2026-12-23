@@ -835,6 +835,7 @@ func _flash_body(e: Dictionary, on: bool) -> void:
 
 var _town: Node3D  # the merchants' trading post at the shop spot
 var _port_mark: Node3D
+var _festival_dress: Node3D  # the Merchants' festival at the port
 var _post_marks := {}   # trade post id -> its model
 
 
@@ -868,6 +869,11 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 			_port_mark = Landmarks.make("dock")
 			add_child(_port_mark)
 		_port_mark.position = Vector3(float(port.get("x", 0)), _gy(float(port.get("x", 0)), float(port.get("y", 0))), float(port.get("y", 0)))
+		if _festival_dress == null:
+			_festival_dress = Models.festival_dress()
+			add_child(_festival_dress)
+		_festival_dress.position = _port_mark.position
+		_festival_dress.visible = int((w.get("match", {}) as Dictionary).get("festival", 0)) > 0
 	for r in w.get("shrines", []):  # shrines: the altar model, dimmed while sealed
 		var sid := int(r[0])
 		if not _shrine_nodes.has(sid):
