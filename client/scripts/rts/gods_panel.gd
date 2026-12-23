@@ -47,6 +47,7 @@ const DEAL_BUTTONS := [
 var _deal_status: Label
 var _deal_buttons := {}
 var view
+var _below: MazeMapHud  # the Gods see under the ground too: the Labyrinth, while a runner is in it
 var selected_daimon := 0        # id of the Daimon the Gods picked (click one), 0 = none
 var daimons := {}               # id -> {pos, hp, aura, mask}, refreshed from the world every frame
 var _daimon_box: PanelContainer
@@ -77,6 +78,10 @@ func _ready() -> void:
 	panel.offset_bottom = -28
 	add_child(panel)
 	add_child(UiKit.hint_line(Net.FACTION_GODS))
+	_below = MazeMapHud.new()
+	add_child(_below)
+	_below.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	_below.position = Vector2(12, 90)
 	var col := VBoxContainer.new()
 	panel.add_child(col)
 	devotion_label = _label("", 1, Color.WHITE)  # (the top bar shows Devotion)
@@ -158,6 +163,11 @@ func _process(dt: float) -> void:
 	if view == null:
 		return
 	_age += dt
+	var runner := Vector2.ZERO
+	for h in Net.world.get("heroes", []):
+		if MazeView.inside(float(h[1])):
+			runner = Vector2(float(h[1]), float(h[2]))
+	_below.update_map(runner != Vector2.ZERO, runner, Net.world)
 	_refresh_daimon_box()
 	hint_label.visible = _age < 20.0  # the one-line goal fades
 	var me: Dictionary = view.me()

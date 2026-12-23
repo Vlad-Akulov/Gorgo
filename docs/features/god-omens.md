@@ -21,4 +21,4 @@ While a curse runs, rings on the ground show what it holds (the hero, the shop, 
 
 - Sim: `Sim::Omen`, `make_omen`, `strike` (game/src/gods.cpp). Replicated as objective kind 13 (schema.h).
 - Client: `client/scripts/god_fx.gd`, used by the shooter and every strategy view.
-- The bot Spartan runs out of Smite and Earthquake circles.
+- The bot Spartan runs out of Smite, Earthquake, crag and river circles.
