@@ -234,6 +234,8 @@ func _rich() -> void:
 	var me: Dictionary = view._world.get("me", {})
 	for k in ["bronze", "wood", "arms", "grain", "adamant"]:
 		me[k] = 99
+	me["bronze"] = 999
+	me["conduct_broken"] = 0
 	me["pop"] = 1
 	me["pop_cap"] = 30
 
@@ -298,6 +300,44 @@ func _builder_menu() -> void:
 	view.selected.clear()
 
 
+## Clicking a thing opens its trade choices beside it; each row sends what its key sends.
+func _click_menus(rows: Array) -> void:
+	var menu: Node = view.hud.get_node("ContextMenu")
+	var home := 0
+	for id in view.ents:
+		var e = view.ents[id]
+		if e.group == "field" and e.own and int(e.kind) == 2:
+			home = id
+	view.focus_on(Vector2(view.ents[home].node.position.x, view.ents[home].node.position.z))
+	await frames(3)
+	view.selected.clear()
+	mouse(view.cam.unproject_position(view.ents[home].node.position))
+	await frames(3)
+	expect("Clicking the %s opens its choices" % view.building_name(2), menu.visible and button(menu, "I  ") != null)
+	click(button(menu, "I  "), "hire row")
+	expect("The hire row hires", sent_cmd({"type": "trade", "act": 33}))
+	var port: Dictionary = view._world.get("port", {})
+	view.focus_on(Vector2(float(port.get("x", 0)), float(port.get("y", 0))))
+	await frames(3)
+	var at := Vector3(float(port.get("x", 0)), 0, float(port.get("y", 0)))
+	mouse(view.cam.unproject_position(at))
+	await frames(3)
+	expect("Clicking the port opens its choices", menu.visible and view.inspected.get("what", "") == "port")
+	for row in rows:  # [the thing, how its row starts, the command]
+		view.inspected = {"what": row[0], "at": view.focus, "units": []}
+		await frames(3)
+		click(button(menu, row[1]), "%s: %s" % row.slice(0, 2))
+		# (a switch sends whichever way it is not set now)
+		var want: Dictionary = row[2]
+		var back := want.duplicate()
+		if back.get("act", 0) in [22, 24, 26, 28]:
+			back["act"] -= 1
+		expect("%s row '%s' sends its order" % row.slice(0, 2), sent_cmd(want) or sent_cmd(back))
+	key(KEY_ESCAPE)
+	await frames(3)
+	expect("Esc closes the choices", not menu.visible)
+
+
 ## A sow key or button either sends the order or says which building is missing.
 func _sow(code: int, kind: int, what: String) -> void:
 	sent.clear()
@@ -323,6 +363,10 @@ func _test_thebes() -> void:
 	press(KEY_J, {"type": "trade", "act": 24}, "J brings the Grain home")
 	press(KEY_O, {"type": "trade", "act": 31}, "O signs the pact")
 	press(KEY_I, {"type": "trade", "act": 33}, "I hires a guard")
+	await _click_menus([["sawmill", "Y  ", {"type": "trade", "act": 22}], ["trader", "J  ", {"type": "trade", "act": 24}],
+			["their_farm", "J  ", {"type": "trade", "act": 24}], ["their_workshop", "H  ", {"type": "move"}],
+			["exchange", "G  ", {"type": "move"}], ["spartan", "U  ", {"type": "sell", "conduct": 1}]])
+	view.selected.clear()
 	quiet(KEY_G, "G with nothing selected only says so")
 	view.select_all_own()
 	press(KEY_G, {"type": "move"}, "G sends the selection to the shop")
@@ -394,6 +438,9 @@ func _test_athens() -> void:
 	press(KEY_O, {"type": "trade", "act": 31}, "O signs the pact")
 	press(KEY_I, {"type": "trade", "act": 33}, "I hires a guard")
 	press(KEY_U, {"type": "sell", "conduct": 1}, "U offers safe passage")
+	await _click_menus([["farm", "J  ", {"type": "trade", "act": 26}], ["farm", "Y  ", {"type": "trade", "act": 28}],
+			["workshop", "Z  ", {"type": "trade", "act": 11}], ["workshop", "C  ", {"type": "trade", "act": 13}],
+			["trader", "Y  ", {"type": "trade", "act": 28}], ["spartan", "U  ", {"type": "sell", "conduct": 1}]])
 	for s in [["1 Worker", 4], ["2 Trader", 7], ["3 Slinger", 5]]:
 		click(button(view.hud, s[0]), s[0])
 		expect("%s button raises it" % s[0], sent_cmd({"type": "sow", "kind": s[1]}))
@@ -499,6 +546,15 @@ func _test_merchants() -> void:
 	for s in [["S  ", 3], ["C  ", 5], ["G  ", 4]]:
 		click(button(p, s[0]), s[0])
 		expect("%sbutton" % s[0], sent_cmd({"type": "trade", "act": s[1]}))
+	var menu: Node = view.hud.get_node("ContextMenu")
+	for row in [["port", "S  ", {"type": "trade", "act": 3}], ["port", "V  ", {"type": "trade", "act": 6}],
+			["port", "5  ", {"type": "trade", "act": 1, "a": 5, "b": 110}], ["exchange", "C  ", {"type": "trade", "act": 5}],
+			["guard", "G  ", {"type": "trade", "act": 4}]]:
+		view.inspected = {"what": row[0], "at": view.focus}
+		await frames(3)
+		click(button(menu, row[1]), "%s: %s" % row.slice(0, 2))
+		expect("%s row '%s' sends its order" % row.slice(0, 2), sent_cmd(row[2]))
+	view.inspected = {}
 	_no_town_keys([KEY_V, KEY_N, KEY_M, KEY_K, KEY_U, KEY_H, KEY_Z, KEY_X, KEY_T, KEY_R, KEY_Y, KEY_J, KEY_O, KEY_I])
 	await camera()
 	await help_toggles(view.help_overlay)

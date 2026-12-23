@@ -61,7 +61,7 @@ void Sim::init_objectives() {
         b.home = b.pos = map_->nearest_walkable(s);
         if (anywhere) b.home = b.pos = wild_spot(b.id, b.pos);
         b.kind = uint8_t(beasts_.size() % 4);
-        b.hp = int(float(c.beast_hp) * beast_kind(b.kind).hp);
+        b.hp = beast_max_hp(b.kind);
         b.angle = float(beasts_.size()) * 1.7f;
         beasts_[b.id] = b;
     }
@@ -90,7 +90,7 @@ void Sim::summon_beast(Vec2 at) {
     b.id = new_id();
     b.home = b.pos = at;
     b.kind = uint8_t(b.id % 4);
-    b.hp = int(float(config_.objectives.beast_hp) * beast_kind(b.kind).hp);
+    b.hp = beast_max_hp(b.kind);
     b.summoned = true;
     beasts_[b.id] = b;
 }
@@ -100,7 +100,7 @@ uint32_t Sim::add_maze_beast(Vec2 at, uint8_t kind) {
     b.id = new_id();
     b.home = b.pos = at;
     b.kind = kind;
-    b.hp = int(float(config_.objectives.beast_hp) * beast_kind(kind).hp);
+    b.hp = beast_max_hp(kind);
     b.angle = float(beasts_.size()) * 1.7f;
     beasts_[b.id] = b;
     return b.id;
@@ -149,12 +149,13 @@ void Sim::tick_objectives(float dt) {
     tick_boss(dt);
     const ObjectiveConfig& c = config_.objectives;
     // ---- beasts
+    if (!hydra_come_ && c.hydra_at > 0 && c.beast_count > 0 && config_.match_seconds - seconds_left_ >= c.hydra_at * config_.match_seconds) wake_hydra();
     for (auto& [id, b] : beasts_) {
         if (b.hp <= 0) {
             b.respawn -= dt;
             if (b.respawn <= 0) {
                 if (roams_free(b)) b.home = wild_spot(b.id + uint32_t(tick_count_), b.home);  // back somewhere else
-                b.hp = int(float(c.beast_hp) * beast_kind(b.kind).hp), b.pos = b.home, b.respawn = 0, b.chasing = false;
+                b.hp = beast_max_hp(b.kind), b.pos = b.home, b.respawn = 0, b.chasing = false;
                 b.path.clear();
                 b.rest = 0;
             }
@@ -163,6 +164,7 @@ void Sim::tick_objectives(float dt) {
         if (distance(b.seen, b.pos) > 4.0f) b.seen = b.pos;
         else b.seen = b.seen + (b.pos - b.seen) * std::min(1.0f, dt / 0.15f);
         b.bite_cd = std::max(0.0f, b.bite_cd - dt);
+        if (b.kind == kHydra) tick_hydra_heads(b, dt);
         Hero* prey = nullptr;
         const BeastKind& bk = beast_kind(b.kind);
         float best = c.beast_aggro * bk.aggro * (rouse_left_ > 0 ? config_.gods.rouse_aggro_mult : 1.0f);
@@ -186,7 +188,11 @@ void Sim::tick_objectives(float dt) {
             if (d < best && (free || distance(u.pos, b.home) < leash)) best = d, meat = &u, prey = nullptr;
         }
         b.chasing = prey != nullptr || meat != nullptr;
-        if (!below && tick_beast_rush(b, prey, dt)) continue;
+        if (b.kind == kHydra) {
+            if (tick_hydra_strike(b, prey, meat, dt)) continue;
+        } else if (!below && tick_beast_rush(b, prey, dt)) {
+            continue;
+        }
         Vec2 target;
         float speed;
         if (prey || meat) {
@@ -196,7 +202,7 @@ void Sim::tick_objectives(float dt) {
                 const Vec2 out = (b.pos - prey->pos) * (1.0f / best);
                 target = prey->pos + Vec2{out.x * 0.76f - out.y * 0.65f, out.x * 0.65f + out.y * 0.76f} * 5.5f;
             }
-            if (best <= c.beast_reach && b.bite_cd <= 0) {
+            if (b.kind != kHydra && best <= c.beast_reach && b.bite_cd <= 0) {
                 b.bite_cd = c.beast_bite_period;
                 if (prey) hurt_hero(prey->id, int(float(c.beast_bite) * bk.bite), 0);  // an animal's kill gives Thebes nothing
                 else bite_unit(b, *meat, int(float(c.beast_bite) * bk.bite));
@@ -232,7 +238,7 @@ void Sim::tick_objectives(float dt) {
             b.snagged = 0, b.anchor = b.pos;
         }
     }
-    for (auto it = beasts_.begin(); it != beasts_.end();) it = (it->second.summoned && it->second.hp <= 0) ? beasts_.erase(it) : std::next(it);
+    for (auto it = beasts_.begin(); it != beasts_.end();) it = ((it->second.summoned || it->second.kind == kHydra) && it->second.hp <= 0) ? beasts_.erase(it) : std::next(it);
     // ---- relic
     if (relic_.id) {
         relic_.cooldown = std::max(0.0f, relic_.cooldown - dt);
@@ -347,10 +353,17 @@ bool Sim::hit_beast(uint32_t id, int damage, uint8_t attacker) {
     if (it == beasts_.end() || it->second.hp <= 0) return false;
     Beast& b = it->second;
     if (b.winded > 0) damage *= 2;
+    const int before = b.hp;
     b.hp -= damage;
+    if (b.kind == kHydra && b.hp > 0) {  // another head off: the clock to grow them all back starts again
+        const int head = std::max(1, beast_max_hp(kHydra) / kHydraHeads), max = beast_max_hp(kHydra);
+        if ((max - b.hp) / head > (max - before) / head) b.regrow = kHydraRegrow;
+    }
     emit({Event::Type::Hit, id, attacker, b.pos, {}, damage});
     if (b.hp <= 0) {
         b.hp = 0, b.respawn = config_.objectives.beast_respawn_s, b.chasing = false;
+        if (b.kind == kHydra && attacker < players_.size())  // adamantium from its belly, for whoever killed it
+            players_[attacker].adamant = std::min(15, players_[attacker].adamant + (players_[attacker].faction == Faction::Sparta ? kHydraBarsHero : kHydraBarsCity));
         if (attacker >= players_.size() || players_[attacker].faction != Faction::Sparta) return true;  // the city's own defence earns no bounty
         const float pay = beast_kind(b.kind).reward;
         const int drachma = int(float(config_.objectives.beast_drachma) * pay);

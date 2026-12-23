@@ -402,7 +402,7 @@ void Sim::strike(const Omen& o) {
             rouse_left_ = g.rouse_s;
             for (auto& [id, b] : beasts_) {
                 if (b.hp > 0) continue;
-                b.hp = int(float(config_.objectives.beast_hp) * beast_kind(b.kind).hp), b.pos = b.home, b.respawn = 0, b.chasing = false;
+                b.hp = beast_max_hp(b.kind), b.pos = b.home, b.respawn = 0, b.chasing = false;
                 ++effect;
             }
             break;
@@ -426,7 +426,7 @@ void Sim::strike(const Omen& o) {
                 if (h.alive && !in_maze(h.pos)) damage_hero(h, std::max(1, hero_max_hp(h.owner) * g.plague_pct / 100), 0, false);
             std::vector<std::pair<uint32_t, int>> sick;
             for (const auto& [id, b] : beasts_)
-                if (b.hp > 0 && !in_maze(b.pos)) sick.push_back({id, std::max(1, int(float(config_.objectives.beast_hp) * beast_kind(b.kind).hp) * g.plague_pct / 100)});
+                if (b.hp > 0 && !in_maze(b.pos)) sick.push_back({id, std::max(1, beast_max_hp(b.kind) * g.plague_pct / 100)});
             for (const auto& [id, dmg] : sick) hit_beast(id, dmg, 255);
             break;
         }
