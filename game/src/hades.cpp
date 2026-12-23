@@ -64,7 +64,7 @@ void Sim::tick_hades(float dt) {
         }
         for (const auto& [hid, h] : heroes_) {
             if (!h.alive || !in_hades(h.pos) || distance(h.pos, s.pos) > kCallM) continue;
-            const auto led = std::count_if(shades_.begin(), shades_.end(), [hid = hid](const Shade& o) { return o.follows == hid; });
+            const auto led = std::count_if(shades_.begin(), shades_.end(), [leader_id = hid](const Shade& o) { return o.follows == leader_id; });
             if (led < kLead) s.follows = hid;
         }
     }
