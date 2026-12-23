@@ -640,6 +640,13 @@ func _build(name: String) -> AudioStreamWAV:
 			b = _buf(0.9)
 			_noise(b, 0.0, 0.8, 0.45, 0.1, 3.0, 0.1)
 			_tone(b, 0.0, 0.8, 150.0, 100.0, 0.5, 1, 2.5)
+		"hydra_roar":   # its waking: a long low bellow with hissing over it, heard across the land
+			b = _buf(2.6)
+			_tone(b, 0.0, 2.2, 95.0, 52.0, 0.6, 1, 1.2)
+			_tone(b, 0.15, 2.0, 141.0, 80.0, 0.35, 1, 1.4)
+			_noise(b, 0.0, 2.4, 0.3, 0.12, 1.5, 0.2)
+			for i in 3:
+				_noise(b, 0.5 + 0.45 * i, 0.7, 0.25, 0.7, 3.0, 0.3)
 		"hydra_hiss":   # several heads at once: overlapping hisses over a low gurgle
 			b = _buf(1.4)
 			for i in 3:

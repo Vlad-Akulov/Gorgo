@@ -62,6 +62,8 @@ var _trade: Label       # one line under it for your own sales and purchases, wh
 var _trade_t := 0.0
 var _trade_key := ""
 var _trade_sum := 0
+var _hydra_seen := 1  # 0 = it has been looked for and is not about; 1 = seen, or not looked yet
+var _hydra_tick := 0
 var _took_ms := -100000  # when "you took goods" was last said
 
 const CUE_SECS := 3.5
@@ -390,8 +392,59 @@ func _process(dt: float) -> void:
 			_big.modulate.a = 1.0
 
 
+## The Hydra's waking is news to every seat: a roar, and one line saying which way it lies.
+func _watch_hydra(w: Dictionary) -> void:
+	if w.is_empty():
+		return
+	var tick := int(w.get("tick", 0))
+	if tick < _hydra_tick:  # a new match
+		_hydra_seen = 1
+		_hydra_tick = tick
+		return
+	_hydra_tick = tick
+	var at: Variant = null
+	for o in w.get("objectives", []):
+		if int(o[1]) == 1 and o.size() > 6 and (int(o[6]) & 128) != 0:
+			at = Vector2(float(o[2]), float(o[3]))
+	if at == null:
+		if not (w.get("objectives", []) as Array).is_empty():
+			_hydra_seen = 0
+		return
+	if _hydra_seen == 1:
+		return
+	_hydra_seen = 1
+	Sfx.play("hydra_roar", null, 3.0)
+	_say("The Hydra has woken %s." % _which_way(at), Color(0.6, 1.0, 0.55), URGENT)
+
+
+## From the Spartan's own eyes; on the map (north is up) for everyone else.
+func _which_way(at: Vector2) -> String:
+	var cam := get_viewport().get_camera_3d()
+	if _seat_group() == 0 and cam != null:
+		var to := at - Vector2(cam.global_position.x, cam.global_position.z)
+		var fwd := Vector2(-cam.global_basis.z.x, -cam.global_basis.z.z)
+		var turn := fwd.angle_to(to)  # positive = clockwise seen from above
+		if absf(turn) < PI / 4.0:
+			return "ahead of you"
+		if absf(turn) > PI * 3.0 / 4.0:
+			return "behind you"
+		return "to your right" if turn > 0.0 else "to your left"
+	var d := at - _map_middle()
+	var names := ["east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east"]
+	return "in the " + names[posmod(roundi(d.angle() / (PI / 4.0)), 8)]
+
+
+func _map_middle() -> Vector2:
+	var path := ProjectSettings.globalize_path("res://").path_join("../maps/%s.json" % str(Net.map_name))
+	var data = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+	if not (data is Dictionary):
+		return Vector2(256, 256)
+	return Vector2(float(data.get("width", 64)), float(data.get("height", 64))) * float(data.get("tile_size_m", 8.0)) / 2.0
+
+
 func _refresh() -> void:
 	var w: Dictionary = Net.render_world
+	_watch_hydra(w)
 	var shown := false
 	active = 0
 	for o in w.get("objectives", []):

@@ -5,7 +5,7 @@ extends SceneTree
 const NAMES := ["thebes_select", "thebes_order", "athens_select", "athens_order", "throw", "hit", "kill", "crumble", "plant", "gong", "hero_down", "respawn", "horn", "event_horn", "fanfare", "pick", "bell",
 	"triumph", "roar", "daimon", "thunder", "quake", "godpower", "coins", "alarm", "whoosh", "thud", "swish", "tick", "buzz",
 	"beast_hurt", "beast_die", "beast_roar", "beacon_lit", "step", "wind", "hoof", "bellow", "swarm", "torrent",
-	"hydra_hiss", "hydra_sear", "hydra_regrow", "howl", "rain"]
+	"hydra_hiss", "hydra_sear", "hydra_regrow", "hydra_roar", "howl", "rain"]
 
 
 func _initialize() -> void:

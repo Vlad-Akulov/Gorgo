@@ -161,14 +161,17 @@ uint8_t Sim::add_player(Faction faction, const std::string& name, bool bot) {
             if (tower) b.kleos_in = config_.tower.period;
             buildings_[b.id] = b;
         };
-        raise(BuildingKind::ToothField, start + Vec2{-4.0f, -6.0f}, false);
-        raise(BuildingKind::ToothField, start + Vec2{-4.0f, 6.0f}, false);
-        raise(BuildingKind::Farm, start + Vec2{-12.0f, -2.0f}, false);
-        raise(BuildingKind::Workshop, start + Vec2{4.0f, 0.0f}, false);
+        // Laid out with its back to the Spartan's side, so the tower on his road never stands on a field: a city with him
+        // to its west is the other hand of one with him to its east.
+        const float hand = own && toward.x < 0 ? -1.0f : 1.0f;
+        raise(BuildingKind::ToothField, start + Vec2{-4.0f * hand, -6.0f}, false);
+        raise(BuildingKind::ToothField, start + Vec2{-4.0f * hand, 6.0f}, false);
+        raise(BuildingKind::Farm, start + Vec2{-12.0f * hand, -2.0f}, false);
+        raise(BuildingKind::Workshop, start + Vec2{4.0f * hand, 0.0f}, false);
         raise(BuildingKind::Tower, start + toward * 12.0f, true);
         if (config_.economy.scarce) {  // two to work the Farm, one to carry
             const uint8_t me = player.index;
-            for (float dx : {-8.0f, -6.0f}) spawn_unit(me, UnitKind::Worker, map_->nearest_walkable(start + Vec2{dx, 2.0f}));
+            for (float dx : {-8.0f, -6.0f}) spawn_unit(me, UnitKind::Worker, map_->nearest_walkable(start + Vec2{dx * hand, 2.0f}));
             spawn_unit(me, UnitKind::Trader, map_->nearest_walkable(start + Vec2{0.0f, 6.0f}));
         }
         return uint8_t(players_.size() - 1);
