@@ -184,7 +184,19 @@ func _notification(what: int) -> void:
 		_send({"t": "lobby"})
 
 
+## The screens are laid out for 1280 x 720: a smaller window shrinks them to fit instead of cutting panels off.
+static func ui_scale(window: Vector2) -> float:
+	return clampf(minf(window.x / 1280.0, window.y / 720.0), 0.4, 1.0)
+
+
+func _fit_window() -> void:
+	var root := get_tree().root
+	root.content_scale_factor = ui_scale(Vector2(root.size))
+
+
 func _ready() -> void:
+	get_tree().root.size_changed.connect(_fit_window)
+	_fit_window()
 	UiKit.install(get_tree().root)  # one theme for every screen
 	var layer := CanvasLayer.new()
 	layer.layer = 100

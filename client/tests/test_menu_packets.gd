@@ -16,6 +16,11 @@ func _initialize() -> void:
 	if int(net.world.get("tick", 0)) != 6:
 		print("FAIL: a seated client lost its world")
 		failed += 1
+	# a small window shrinks the screens to fit; a normal or large one is left alone
+	for c in [[Vector2(1280, 720), 1.0], [Vector2(1920, 1080), 1.0], [Vector2(800, 600), 0.625], [Vector2(1280, 540), 0.75]]:
+		if not is_equal_approx(net.ui_scale(c[0]), c[1]):
+			print("FAIL: ui_scale ", c[0], " = ", net.ui_scale(c[0]))
+			failed += 1
 	net.free()
 	print("menu packets: ", "ok" if failed == 0 else "%d failed" % failed)
 	quit(failed)
