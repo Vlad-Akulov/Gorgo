@@ -14,6 +14,20 @@ Stop, ends the route. Merchants' caravans still run themselves.
 | Theban Sawmill | | buy timber for the nearest Workshop |
 | Your tooth field | Grain to eat, bought at the nearest Athenian Farm | |
 
+## Road silver
+
+A route between two trade posts, or a post and the Exchange, also pays free silver each time the Trader arrives from the
+other end, so a Trader killed on the way earns nothing and a broke city can still run one.
+
+| Road | Silver per arrival |
+| --- | --- |
+| Post ↔ post | 1 for each 150 m between them; closer posts pay nothing |
+| Post ↔ Exchange | 1 for each 60 m (2 on the standard map): the Spartan crosses this road |
+
+Only three of a city's road Traders are paid (the longest-standing), as with three Workers at a mine. A road never
+waits at an end for goods. Goods trade as before, except that on the Exchange road nothing is bought at the post, since
+a post does not buy back its own goods. Amounts: `road_*` in `game/include/gorgo/game/trade.h`. Unplayed guesses.
+
 At each end the Trader sells what it carries and buys what is there. A post pays for goods brought from elsewhere: the
 further they came, measured against the run to the port, the nearer to the port's price.
 

@@ -1,4 +1,6 @@
 // Athens: the producing RTS seat (athens.h): farms, workers, traders, workshop, arms, and what Thebes buy.
+#include <algorithm>
+#include <map>
 #include <cstdio>
 #include <memory>
 
@@ -564,6 +566,42 @@ TEST(athens_offering_takes_the_other_citys_goods_and_rests) {
         if (b.kind == BuildingKind::Workshop && b.owner == at) const_cast<Building&>(b).timber = 3;
     CHECK(offer(at) == CommandResult::Ok);
     CHECK(sim.kleos(Faction::Athens) >= c.athens.offering_kleos);
+}
+
+// Road silver: paid on arrival from the other end, more on the Exchange road, nothing between neighbouring posts.
+TEST(trader_roads_pay_by_distance_only_on_arrival) {
+    const Rig probe;
+    const Vec2 a = probe.sim.posts()[0].pos, b = probe.sim.posts()[1].pos, shop = probe.sim.shop().pos;
+    // Three minutes of `traders` on the road from a to `to`: what each was paid. `post_m` = metres per silver, post to post.
+    const auto earned = [&](Vec2 to, int traders, float post_m) {
+        SimConfig c;
+        c.trade.post_stock_cap = 0;  // no goods to buy, so every payment seen is the road's
+        c.trade.road_post_m = post_m;
+        c.objectives.beast_count = 0;  // the arena is small: beasts would eat the Traders
+        c.trade.road_exchange_m = distance(a, shop) / 3.5f;
+        Rig r(c);
+        r.sim.give_silver_for_tests(r.th, 0);  // a broke city: the road needs no capital
+        std::vector<uint32_t> carts;
+        for (int i = 0; i < traders; ++i) {
+            carts.push_back(r.sim.spawn_unit(r.th, UnitKind::Trader, a));
+            order(r.sim, r.th, carts.back(), a);
+            order(r.sim, r.th, carts.back(), to, true);
+        }
+        std::map<uint32_t, int> got;
+        for (int i = 0; i < 60 * 180; ++i) {
+            r.sim.tick();
+            for (const Event& e : r.sim.take_events())
+                if (e.type == Event::Type::PortSale && std::count(carts.begin(), carts.end(), e.a) ) got[e.a] += e.value;
+        }
+        return got;
+    };
+    const float far = distance(a, b) / 1.5f;  // one silver a leg
+    CHECK(earned(b, 1, far).size() == 1);
+    CHECK(earned(b, 1, distance(a, b) + 1.0f).empty());  // side by side: nothing
+    CHECK(earned(b, 3 + 2, far).size() == 3);            // only so many of a city's Traders are paid
+    const auto posts = earned(b, 1, far), exchange = earned(shop, 1, far);
+    CHECK(!posts.empty() && !exchange.empty());
+    CHECK(exchange.begin()->second > posts.begin()->second);
 }
 
 TEST(a_route_between_two_posts_trades_at_both_ends_and_finds_another_market_or_waits) {
