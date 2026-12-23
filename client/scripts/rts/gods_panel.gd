@@ -40,7 +40,7 @@ var _last_cast_at := -10000
 const SEATS := [[Net.FACTION_SPARTA, "Spartan"], [Net.FACTION_THEBES, "Thebes"], [Net.FACTION_ATHENS, "Athens"], [Net.FACTION_MERCHANTS, "Merchants"]]
 var _deal_status: Label  # every seat's pacts, down the left: who is near a boon is whom to hinder
 var _deal_box: PanelContainer
-var _deal_buttons := {}   # pact id -> button; one seat's pacts show at a time
+var _deal_button: Button   # offers the chosen seat a pact, rolled by the server
 var _seat_tabs := {}      # faction -> button
 var _deal_seat: int = Net.FACTION_SPARTA
 var view
@@ -106,16 +106,13 @@ func _ready() -> void:
 		tb.pressed.connect(func() -> void: _deal_seat = int(seat[0]))
 		tabs.add_child(tb)
 		_seat_tabs[int(seat[0])] = tb
-	var deals := GridContainer.new()
-	deals.columns = 2
-	col.add_child(deals)
-	for id in DealPopup.PACTS:
-		var db := Button.new()
-		db.custom_minimum_size = Vector2(250, 24)
-		db.text = str(DealPopup.PACTS[id].name)
-		db.pressed.connect(func() -> void: Net.send_command({"type": "power", "id": int(id)}))
-		deals.add_child(db)
-		_deal_buttons[int(id)] = db
+	_deal_button = Button.new()
+	_deal_button.text = "Offer this seat a pact"
+	_deal_button.pressed.connect(func() -> void:
+		for i in SEATS.size():
+			if int(SEATS[i][0]) == _deal_seat:
+				Net.send_command({"type": "power", "id": 101 + i}))
+	col.add_child(_deal_button)
 	_deal_box = PanelContainer.new()
 	_deal_box.add_theme_stylebox_override("panel", UiKit.panel_style(0.85))
 	_deal_box.set_anchors_preset(Control.PRESET_TOP_LEFT)
@@ -191,14 +188,13 @@ func _process(dt: float) -> void:
 	var under_way := []
 	var waiting := []
 	var won := {}  # seat -> boons it has won
-	var taken := {}  # pact ids their seat already holds or is at
 	for o in Net.world.get("objectives", []):
-		if int(o[1]) != 9 or not DealPopup.PACTS.has(int(o[3])):
+		if int(o[1]) != 9:
 			continue
-		var p: Dictionary = DealPopup.PACTS[int(o[3])]
+		var p := DealPopup.terms(o)
+		if p.is_empty():
+			continue
 		var state := int(o[5]) & 3
-		if state != 0:
-			taken[int(o[3])] = true
 		var who := ""
 		for seat in SEATS:
 			if int(seat[0]) == int(p.seat):
@@ -224,13 +220,7 @@ func _process(dt: float) -> void:
 	_deal_box.size = Vector2.ZERO  # (shrinks back when lines go)
 	for f in _seat_tabs:
 		(_seat_tabs[f] as Button).button_pressed = f == _deal_seat
-	for id in _deal_buttons:
-		var p: Dictionary = DealPopup.PACTS[id]
-		var db := _deal_buttons[id] as Button
-		db.visible = int(p.seat) == _deal_seat
-		db.disabled = dev < 30 or taken.has(id)
-		var why := "\nAlready theirs or under way." if taken.has(id) else ("\nNeeds 30 Devotion, you have %d." % dev if dev < 30 else "")
-		db.tooltip_text = "Task: %s.\nBoon: %s.%s" % [p.task, p.boon, why]
+	_deal_button.disabled = dev < 30
 	var cd: Array = me.get("cd", [])
 	for p in POWERS:
 		var left := int(cd[int(p.id) - 1]) if cd.size() >= int(p.id) else 0

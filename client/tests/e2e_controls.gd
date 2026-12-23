@@ -643,11 +643,10 @@ func _test_gods() -> void:
 	for seat_tab in p._seat_tabs:
 		click(p._seat_tabs[seat_tab], "seat tab %d" % seat_tab)
 		await frames(3)
-		for id in p._deal_buttons:
-			if not p._deal_buttons[id].visible:
-				continue
-			click(p._deal_buttons[id], "pact %d" % id)
-			expect("pact button %d offers it" % id, sent_cmd({"type": "power", "id": id}))
+		var id := 101 + [1, 2, 8, 5].find(seat_tab)  # Sparta, Thebes, Athens, Merchants
+		p._deal_button.disabled = false
+		click(p._deal_button, "offer a pact")
+		expect("the pact button offers seat %d one" % seat_tab, sent_cmd({"type": "power", "id": id}))
 	var was: bool = p._src_button.button_pressed
 	key(KEY_V)
 	expect("V shows where Devotion comes from", p._src_button.button_pressed != was)

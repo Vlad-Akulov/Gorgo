@@ -81,7 +81,9 @@ void Sim::use_weapon(Hero& h) {
 
 // Which ways a throw goes: straight ahead, and once Artemis' Hunt is done a second one close beside it.
 std::vector<float> Sim::shot_fan(uint8_t player) const {
-    return blessed(player, PactBoon::ExtraShot) ? std::vector<float>{0.0f, 0.035f} : std::vector<float>{0.0f};
+    const int extra = boon(player, PactBoon::ExtraShot);
+    if (extra >= 2) return {0.0f, 0.035f, -0.035f};
+    return extra == 1 ? std::vector<float>{0.0f, 0.035f} : std::vector<float>{0.0f};
 }
 
 // The bow is drawn while fire is held and looses on release: a snatched shot is slow and weak, a full one hits hard.

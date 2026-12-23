@@ -176,7 +176,7 @@ int Sim::hero_speed_pct(const Hero& h) const {
 CommandResult Sim::god_command(uint8_t player_index, const Command& c) {
     Player& p = players_[player_index];
     if (p.faction != Faction::Gods) return CommandResult::NotAllowed;
-    if (deal_info(c.building)) return deal_offer(p, c.building);
+    if (c.building >= kDealOffer && c.building < kDealOffer + std::size(kPactSeats)) return deal_offer(p, c.building);
     if (c.building == kDaimonMove || c.building == kDaimonHeal) {  // free orders to a standing Daimon
         if (c.units.size() != 1) return CommandResult::Invalid;
         auto it = divines_.find(c.units[0]);

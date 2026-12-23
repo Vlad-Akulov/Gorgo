@@ -100,15 +100,6 @@ struct GodConfig {
     int deal_broken_devotion = 20;      // ... when one they offered runs out (and the seat is cursed)
     int deal_kept_kleos = 2;            // to the seat that completes a pact
     float deal_cooldown_s = 15.0f;      // between the Gods' offers
-    // The boons.
-    int pact_damage_pct = 50;           // Ares' Wrath: javelins hit harder
-    int descent_hp_pct = 30;            // Minos' Descent: the hero's health
-    int pact_armour_pct = 20;           // Athena's Aegis: damage the hero shrugs off
-    int pact_pop = 10;                  // room for more people
-    int pact_sales_pct = 150;           // gold a buyer makes from what the Spartan sells it, percent of what it paid
-    int pact_soldier_hp_pct = 30;       // Ares' Banner
-    int pact_forge_pct = 150;           // Hephaestus' Forge: Workshop speed
-    int pact_march_pct = 130;           // Poseidon's Tide: caravan and guard speed
     // The Giant (a late-game power): descends for giant_s seconds, cannot be hurt, and stomps every giant_stomp_s.
     // Crush walks to the aimed point and then on to the nearest Theban units and buildings; Hunt tracks the Spartan.
     float giant_after_s = 360.0f;       // not before this much of the match has passed
@@ -132,46 +123,52 @@ struct GodConfig {
 
 enum class Power : uint8_t { LameFoot = 1, BadHarvest = 2, MarketFever = 3, Earthquake = 4, Summon = 5, Stillness = 6, RouseBeasts = 7, WakeMinotaur = 8, Plague = 9, SealShrines = 10, Smite = 11, Daimon = 12, GiantCrush = 15, GiantHunt = 16, Guide = 17, Mislead = 18, RaiseCrag = 19, River = 20, Pass = 21, Turn = 22, CastBelow = 23 };
 
-// Pacts ride the Power command: the Gods offer with `building` = a DealId, any other seat answers with kDealAccept or
-// kDealRefuse. They replicate as objective rows of kind 9 (see schema.h).
-enum class DealId : uint8_t {
-    ArtemisHunt = 101, AresWrath = 102, AthenasAegis = 103, MinosDescent = 104,
-    HestiasFlame = 105, ThebanRoad = 106, AresBanner = 107,
-    AthenasOlive = 108, AthenianRoad = 109, HephaestusForge = 110,
-    MerchantRoad = 111, PoseidonsTide = 112, ZeusXenios = 113,
-};
-inline constexpr uint32_t kDealAccept = 200, kDealRefuse = 201;
+// Pacts ride the Power command: the Gods offer with `building` = kDealOffer + the seat (the order of kPactSeats), any
+// other seat answers with kDealAccept or kDealRefuse. They replicate as objective rows of kind 9 (see game_server.cpp).
+inline constexpr uint32_t kDealOffer = 101, kDealAccept = 200, kDealRefuse = 201;
+inline constexpr Faction kPactSeats[] = {Faction::Sparta, Faction::Thebes, Faction::Athens, Faction::Merchants};
 enum class PactTask : uint8_t { Monsters, Soldiers, Douse, Loot, BeaconLit, Cargo, Standards, Raise, ArmsForged, Counter };
 enum class PactBoon : uint8_t { ExtraShot, Damage, Armour, Health, PopRoom, SalesGold, SoldierHealth, ForgeSpeed, March };
-struct DealInfo {
-    DealId id;
-    Faction target;  // whose seat it is offered to
-    const char* name;
+// A pact is rolled when it is offered (docs/features/god-pacts.md): a boon worth some points, and a task worth the same.
+struct PactTerms {
+    PactTask task = PactTask::Monsters;
+    int goal = 1;        // of the task's unit: kills, seconds, cargo ...
+    PactBoon boon = PactBoon::Damage;
+    int amount = 1;      // of the boon's unit: extra shots, people, percent
+};
+// What one unit of a task is worth to a seat, in points. All prices are guesses.
+struct TaskPrice {
+    Faction who;
     PactTask task;
-    int goal;        // of the task's unit: kills, seconds, cargo ...
+    float points;
+    int most;  // never ask for more than this
+};
+inline constexpr TaskPrice kTaskPrices[] = {
+    {Faction::Sparta, PactTask::Monsters, 15, 14},   {Faction::Sparta, PactTask::Soldiers, 8, 25},
+    {Faction::Sparta, PactTask::Douse, 60, 3},       {Faction::Sparta, PactTask::Loot, 60, 3},
+    {Faction::Thebes, PactTask::BeaconLit, 2, 120},  {Faction::Thebes, PactTask::Cargo, 6, 40},
+    {Faction::Thebes, PactTask::Standards, 120, 2},  {Faction::Thebes, PactTask::Raise, 10, 18},
+    {Faction::Athens, PactTask::Raise, 10, 18},      {Faction::Athens, PactTask::Cargo, 3, 70},
+    {Faction::Athens, PactTask::ArmsForged, 8, 24},  {Faction::Merchants, PactTask::Cargo, 4, 50},
+    {Faction::Merchants, PactTask::Counter, 0.8f, 250}, {Faction::Merchants, PactTask::Raise, 30, 6},
+};
+// What one unit of a boon is worth, the most a seat may hold of it over a match, and the step amounts come in.
+struct BoonPrice {
+    Faction who;
     PactBoon boon;
+    float points;
+    int most, step;
 };
-// Goals are guesses (client/scripts/pacts.gd says the same in words).
-inline constexpr DealInfo kDeals[] = {
-    {DealId::ArtemisHunt, Faction::Sparta, "Artemis' Hunt", PactTask::Monsters, 10, PactBoon::ExtraShot},
-    {DealId::AresWrath, Faction::Sparta, "Ares' Wrath", PactTask::Soldiers, 15, PactBoon::Damage},
-    {DealId::AthenasAegis, Faction::Sparta, "Athena's Aegis", PactTask::Douse, 2, PactBoon::Armour},
-    {DealId::MinosDescent, Faction::Sparta, "Minos' Descent", PactTask::Loot, 2, PactBoon::Health},
-    {DealId::HestiasFlame, Faction::Thebes, "Hestia's Flame", PactTask::BeaconLit, 60, PactBoon::PopRoom},
-    {DealId::ThebanRoad, Faction::Thebes, "Hermes' Road", PactTask::Cargo, 20, PactBoon::SalesGold},
-    {DealId::AresBanner, Faction::Thebes, "Ares' Banner", PactTask::Standards, 1, PactBoon::SoldierHealth},
-    {DealId::AthenasOlive, Faction::Athens, "Athena's Olive", PactTask::Raise, 12, PactBoon::PopRoom},
-    {DealId::AthenianRoad, Faction::Athens, "Hermes' Road", PactTask::Cargo, 40, PactBoon::SalesGold},
-    {DealId::HephaestusForge, Faction::Athens, "Hephaestus' Forge", PactTask::ArmsForged, 16, PactBoon::ForgeSpeed},
-    {DealId::MerchantRoad, Faction::Merchants, "Hermes' Road", PactTask::Cargo, 30, PactBoon::SalesGold},
-    {DealId::PoseidonsTide, Faction::Merchants, "Poseidon's Tide", PactTask::Counter, 150, PactBoon::March},
-    {DealId::ZeusXenios, Faction::Merchants, "Zeus Xenios", PactTask::Raise, 4, PactBoon::SoldierHealth},
+inline constexpr BoonPrice kBoonPrices[] = {
+    {Faction::Sparta, PactBoon::ExtraShot, 150, 2, 1},     {Faction::Sparta, PactBoon::Damage, 2.4f, 75, 5},
+    {Faction::Sparta, PactBoon::Armour, 6, 40, 5},         {Faction::Sparta, PactBoon::Health, 4, 60, 5},
+    {Faction::Thebes, PactBoon::PopRoom, 12, 24, 1},       {Faction::Thebes, PactBoon::SalesGold, 1, 200, 10},
+    {Faction::Thebes, PactBoon::SoldierHealth, 4, 60, 5},  {Faction::Athens, PactBoon::PopRoom, 12, 24, 1},
+    {Faction::Athens, PactBoon::SalesGold, 1, 200, 10},    {Faction::Athens, PactBoon::SoldierHealth, 4, 60, 5},
+    {Faction::Athens, PactBoon::ForgeSpeed, 2.4f, 100, 5}, {Faction::Merchants, PactBoon::SalesGold, 1, 200, 10},
+    {Faction::Merchants, PactBoon::SoldierHealth, 4, 60, 5}, {Faction::Merchants, PactBoon::March, 4, 60, 5},
 };
-inline const DealInfo* deal_info(uint32_t id) {
-    for (const DealInfo& d : kDeals)
-        if (uint32_t(d.id) == id) return &d;
-    return nullptr;
-}
+inline constexpr int kPactPointsMin = 90, kPactPointsMax = 180;  // how big a pact comes, in steps of 10
 
 // A divine unit (see GodConfig, Daimons). Replicated as an objective row of kind 5.
 struct Divine {
