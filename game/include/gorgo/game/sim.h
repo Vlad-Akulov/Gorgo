@@ -370,7 +370,7 @@ struct Hero {
     int deaths = 0;    // this match, for the diminishing reward
     float javelin_cd = 0, bash_cd = 0, dash_left = 0, plant_cd = 0, hurt = 0;
     float cry_cd = 0, volley_cd = 0;  // ability cooldowns, seconds
-    uint8_t weapon = 0;               // 0 = javelin, 1..kWeaponOffers = the bought weapon of that shop slot
+    uint8_t weapon = 0;               // in hand: 0 = javelin, else the WeaponBase of a bought weapon (Player::arsenal)
     bool next_weapon_was_down = false;
     bool bash_held = false;  // see HeroBody
     bool guarding = false;   // shield up: stops shots from the front and halves blows
@@ -445,7 +445,9 @@ struct Player {
     float delve = 0;                    // a bot Spartan's time spent delving at a mouth of the Labyrinth (tannery.h)
     double drachma = 0;                 // Spartan money (shrines, kills), spent at the shop
     uint8_t upgrades[kItemSlots] = {};  // levels bought, indexed by Item
-    uint8_t weapons_owned = 0;          // bit n set: the shop's weapon in slot n is bought
+    std::array<uint8_t, kWeaponBases> arsenal{};  // bought weapons, one of each kind: its WeaponEffect, 0 = not owned
+    uint8_t rerolls = 0;                // how often the Spartan has had the shop's offers replaced
+    bool owns(const WeaponDef& w) const { return arsenal[size_t(w.base)] == uint8_t(w.effect) && w.effect != WeaponEffect::None; }
     uint32_t hero = 0;  // Spartan players
     uint32_t entity = 0;  // id of the player's private state entity
     int standards = 0;
@@ -740,7 +742,8 @@ public:
     const std::map<uint32_t, Divine>& divines() const { return divines_; }
     bool hit_divine_for_tests(uint32_t id, int damage) { return hit_divine(id, damage, 0); }
     const std::vector<Projectile>& projectiles() const { return projectiles_; }
-    WeaponDef weapon_on_sale(int slot) const { return weapon_offer(config_.weapon_seed, slot); }
+    WeaponDef weapon_on_sale(int slot) const;  // the counter's offers: new ones after each reroll
+    int reroll_price() const;
     const Relic& relic() const { return relic_; }
     const std::vector<Stone>& stones() const { return stones_; }
     int riddle_next() const { return riddle_next_; }  // the stone to step on next (1..3)

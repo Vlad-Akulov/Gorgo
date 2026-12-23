@@ -501,6 +501,8 @@ void GameServer::publish() {
         NodeState s;
         s.x_cm = pr.sparta_pct | pr.thebes_pct << 16, s.y_cm = pr.weapon_pct | pr.withheld << 16;
         s.owner = kObjPrices;
+        s.progress = weapon_code(sim_->weapon_on_sale(0));  // what is on the counter now (the Spartan can reroll it)
+        s.reserved[0] = weapon_code(sim_->weapon_on_sale(1)), s.reserved[1] = weapon_code(sim_->weapon_on_sale(2));
         s.pack(out);
         upsert(prices_id_, kTypeObjective, buf, kNodeStateSize, {0, 0}, 0, Faction::None);
     }
@@ -681,9 +683,9 @@ void GameServer::publish() {
             // Levels of items 1..9, 3 bits each, little endian across reserved[0..3]; reserved[4] = the merchants' discount percent.
             uint32_t packed = 0;
             for (int id = 1; id <= 9; ++id) packed |= uint32_t(std::min<int>(p->upgrades[size_t(id)], 7)) << (3 * (id - 1));
-            // Bits 27-28: the weapon in hand (0 javelin, 1..3 shop slot); bits 29-31: which shop weapons are bought.
-            if (auto hh = sim_->heroes().find(p->hero); hh != sim_->heroes().end()) packed |= uint32_t(hh->second.weapon & 3) << 27;
-            packed |= uint32_t(p->weapons_owned & 7) << 29;
+            for (int b = 1; b < kWeaponBases; ++b) s.armory |= uint32_t(p->arsenal[size_t(b)] & 7) << (3 * (b - 1));
+            if (auto hh = sim_->heroes().find(p->hero); hh != sim_->heroes().end()) s.armory |= uint32_t(hh->second.weapon & 7) << 15;
+            s.armory |= uint32_t(std::min(sim_->reroll_price() / 10, 255)) << 24;
             for (int b = 0; b < 4; ++b) s.reserved[b] = uint8_t(packed >> (8 * b));
             s.reserved[4] = uint8_t(sim_->standing_pct(i) | (p->maze_map ? 0x80 : 0));  // bit 7: holds the Labyrinth map
         } else if (p->faction == Faction::Thebes) {

@@ -267,6 +267,20 @@ void Sim::tick_trade(float dt) {
 }
 
 // The shop's till, taken by whoever is standing at it (the caller checks reach): the Spartan's Loot.
+WeaponDef Sim::weapon_on_sale(int slot) const {
+    uint32_t rolls = 0;
+    for (const Player& p : players_)
+        if (p.faction == Faction::Sparta) rolls += p.rerolls;
+    return weapon_offer(config_.weapon_seed + rolls * 0x9E3779B9u, slot);
+}
+
+int Sim::reroll_price() const {
+    int rolls = 0;
+    for (const Player& p : players_)
+        if (p.faction == Faction::Sparta) rolls += p.rerolls;
+    return kRerollPrice + kRerollStep * rolls;
+}
+
 CommandResult Sim::loot_shop(uint8_t player_index) {
     const TradeConfig& t = config_.trade;
     Player& p = players_[player_index];
@@ -394,12 +408,27 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
         return CommandResult::Ok;
     }
 
+    if (c.building == kRerollItem) {  // other weapons on the counter; the ones already bought stay his
+        if (p.faction != Faction::Sparta) return CommandResult::Invalid;
+        if (!present) return CommandResult::OutOfReach;
+        if (shop_.closed > 0) return CommandResult::ShopClosed;
+        const int price = std::max(1, reroll_price() * markup_pct(true, Faction::Sparta) / 100);
+        if (p.drachma < price) return CommandResult::CannotAfford;
+        p.drachma -= price;
+        p.spent += price;
+        shop_.till += price;
+        merchant_sale(price);
+        p.rerolls = uint8_t(std::min(p.rerolls + 1, 255));
+        emit({Event::Type::Bought, c.building, player_index, shop_.pos, {}, 1});
+        return CommandResult::Ok;
+    }
     if (c.building >= kWeaponItemBase && c.building < kWeaponItemBase + kWeaponOffers) {  // one of the match's weapons
         if (p.faction != Faction::Sparta) return CommandResult::Invalid;
         if (!present) return CommandResult::OutOfReach;
         if (shop_.closed > 0) return CommandResult::ShopClosed;
         const int slot = int(c.building - kWeaponItemBase);
-        if (p.weapons_owned & (1u << slot)) return CommandResult::Invalid;
+        const WeaponDef offer = weapon_on_sale(slot);
+        if (p.owns(offer)) return CommandResult::Invalid;
         static constexpr int kWeaponPrice[kWeaponOffers] = {70, 110, 150};
         if (withheld(true, slot, Faction::Sparta)) return CommandResult::ShopClosed;
         const int price = std::max(1, kWeaponPrice[slot] * markup_pct(true, Faction::Sparta) / 100);
@@ -408,8 +437,8 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
         p.spent += price;
         shop_.till += price;
         merchant_sale(price);
-        p.weapons_owned = uint8_t(p.weapons_owned | (1u << slot));
-        if (Hero* h = hero_of(player_index)) h->weapon = uint8_t(slot + 1);  // bought weapons go straight into the hand
+        p.arsenal[size_t(offer.base)] = uint8_t(offer.effect);  // one of each kind: a new Bow replaces the old Bow
+        if (Hero* h = hero_of(player_index)) h->weapon = uint8_t(offer.base);  // bought weapons go straight into the hand
         emit({Event::Type::Bought, c.building, player_index, shop_.pos, {}, 1});
         return CommandResult::Ok;
     }

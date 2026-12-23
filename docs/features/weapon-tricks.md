@@ -24,3 +24,10 @@ not travel (12 per metre, from 1 m) and stunned for 1 s. Line them up with somet
 
 **Effects on beasts:** a Whirling throw bursts over them and a Piercing one runs through them; they burn, are chilled, and feed a Thirsting weapon like soldiers do, and Arcing jumps to or
 from them. A Heavy blow knocks a beast back and breaks the rush it was gathering.
+
+**What you see is what is hit:** each melee swing draws the ground it covers (the sword's cut, the maul's crescent, the
+spear's streak, a full ring when it sweeps all round), and a thrown axe tumbles as an axe.
+
+**Reroll (X at the counter):** the Spartan can pay to have all three weapons on sale replaced: 40 Drachma, 30 more each
+time (the Merchants' markup applies). Weapons already bought stay. He keeps one of each kind, so buying a second Bow
+replaces the first. Tab cycles the javelin and every kind owned.

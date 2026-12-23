@@ -159,3 +159,42 @@ TEST(map_buildings_leave_no_spot_to_stick_on) {
         CHECK(distance(p, w.from) >= 20.0f);
     }
 }
+
+// Units ask for their route again twice a second. Sent back to its own tile's centre each time a building stood in the
+// way of the next, one walked to and fro beside a Tannery for the rest of the match.
+TEST(map_a_walker_that_asks_again_keeps_going) {
+    std::string err;
+    auto loaded = GameMap::load_file("maps/proto0.json", &err);
+    if (!loaded) loaded = GameMap::load_file(std::string(GORGO_TEST_DATA) + "/../../../maps/proto0.json", &err);
+    CHECK(loaded.has_value());
+    if (!loaded) return;
+    GameMap m = std::move(*loaded);
+    m.set_blocks({{{404.45f, 75.55f}, building_half(3, false)}, {{394.42f, 74.23f}, building_half(9, false)}, {{400.02f, 81.28f}, building_half(5, false)}});
+    const Vec2 from{396.715f, 75.249f};
+    Vec2 p = from;
+    std::vector<Vec2> path;
+    size_t at = 0;
+    for (int i = 0; i < 60 * 10 && distance(p, from) < 20.0f; ++i) {
+        if (i % 30 == 0 || at >= path.size()) path = m.find_path(p, {116, 292}, 0.55f), at = 0;
+        if (at >= path.size()) break;
+        const Vec2 to = path[at] - p;
+        const float d = length(to), step = std::min(5.5f / 60.0f, d);
+        if (d <= 0.05f) { ++at; continue; }
+        const Vec2 next = m.move_and_slide(p, to * (step / d), 0.55f);
+        if (distance(next, p) >= step * 0.25f && step >= d - 1e-4f) ++at;
+        p = next;
+    }
+    CHECK(distance(p, from) >= 20.0f);
+}
+
+// Between two footprints that overlap, pushing out of one goes into the other and back: only in_block sees it.
+TEST(map_a_spot_between_overlapping_buildings_is_known) {
+    std::string err;
+    auto m = GameMap::load_file(std::string(GORGO_TEST_DATA) + "/test_arena.json", &err);
+    CHECK(m.has_value());
+    if (!m) return;
+    m->set_blocks({{{100, 100}, {3, 3}}, {{106, 100}, {2.6f, 2.2f}}});
+    const Vec2 wedged = m->push_out({102, 100}, 0.55f);
+    CHECK(m->in_block(wedged, 0.55f));
+    CHECK(!m->in_block({100, 110}, 0.55f));
+}

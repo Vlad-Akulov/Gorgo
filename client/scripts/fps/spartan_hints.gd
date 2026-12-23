@@ -81,6 +81,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_asked(true)
 			Net.send_command({"t": "cmd", "type": "buy", "item": 21 + slot})
 			return
+	if k.keycode == KEY_X:
+		_asked(true)
+		Net.send_command({"t": "cmd", "type": "buy", "item": 24})  # weapons.h kRerollItem
+		return
 	for it in ShopItems.SPARTAN:
 		if k.keycode == it.key:
 			_asked(true)
@@ -243,10 +247,8 @@ func _process(dt: float) -> void:
 	if shop is Dictionary:
 		season = int(shop.get("season", 1))
 	var wcur := int(me.get("weapon", 0))
-	var owned := int(me.get("owned", 0))
-	var offers: Array = Net.weapon_offers
-	var held := "Javelin" if wcur == 0 or offers.size() < wcur else WeaponNames.weapon_name(int(offers[wcur - 1]))
-	_weapon.text = "Weapon: %s%s" % [held, "     [Tab] next weapon" if owned != 0 else "     (buy more at the shop)"]
+	var held := "Javelin" if wcur == 0 else WeaponNames.weapon_name(wcur)
+	_weapon.text = "Weapon: %s%s" % [held, "     [Tab] next weapon" if not (me.get("arsenal", []) as Array).is_empty() else "     (buy more at the shop)"]
 	_goods = int(me.get("goods", 0))
 	var rare := ""  # what only you can bring to the cities: named up here as well as at the shop
 	if int(me.get("pelts", 0)) > 0: rare += "     Pelts %d" % int(me.get("pelts", 0))
@@ -404,10 +406,13 @@ func _process(dt: float) -> void:
 				_shop_text += "\n" + ShopItems.spartan_line(it, level, int(me.get("standing", 0)), season, int(me.get("drachma", 0)), ShopItems.markup(shop, 0))
 			if int(shop.get("withheld", 0)) & 8:
 				_shop_text += "\nThe Merchants are boycotting you: no upgrades for now."
-			_shop_text += "\nWEAPONS (this match's stock, F1-F3):"
+			_shop_text += "\nWEAPONS (F1-F3):"
 			for slot in mini(3, Net.weapon_offers.size()):
-				var have := (int(me.get("owned", 0)) >> slot) & 1
+				var have := 0
+				for mine in me.get("arsenal", []):
+					have += 1 if int(mine) == int(Net.weapon_offers[slot]) else 0
 				_shop_text += "\n  F%d  %s   %s" % [slot + 1, WeaponNames.describe(int(Net.weapon_offers[slot])), "(bought)" if have == 1 else ("boycotted" if int(shop.get("withheld", 0)) >> slot & 1 else "%d drachma" % ShopItems.charged(WeaponNames.PRICES[slot], 0, ShopItems.markup(shop, 2)))]
+			_shop_text += "\n  X  Three other weapons   %d drachma" % ShopItems.charged(int(me.get("reroll", 40)), 0, ShopItems.markup(shop, 2))
 			if season >= 4:
 				prompt += "\nL: loot the till (%d)" % int(shop.get("till", 0))
 	elif near_shrine != null:

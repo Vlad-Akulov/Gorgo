@@ -65,7 +65,7 @@ inline constexpr size_t kUnitStateSize = 16;
 inline constexpr size_t kHeroStateSize = 32;
 inline constexpr size_t kBuildingStateSize = 16;
 inline constexpr size_t kNodeStateSize = 12;
-inline constexpr size_t kPlayerStateSize = 21;
+inline constexpr size_t kPlayerStateSize = 25;
 inline constexpr size_t kMatchStateSize = 22;
 inline constexpr size_t kMonsterStateSize = 16;
 inline constexpr size_t kAttackFxSize = 16;
@@ -163,6 +163,9 @@ struct PlayerState {
     uint8_t adamant = 0;     // adamantium bars held
     uint8_t city_gear = 0;   // a Spartan: what his buyers already have, gear (low nibble Thebes, high nibble Athens)
     uint8_t city_pelts = 0;  // ...and pelts still waiting for their Tanneries (same layout)
+    // A Spartan's weapons: bits 0-14 = effect of each bought kind (3 bits each, Bow first, 0 = not owned), bits 15-17 =
+    // the kind in hand (0 javelin), bits 24-31 = what the next reroll of the shop costs, in tens of Drachma.
+    uint32_t armory = 0;
     void pack(std::span<uint8_t> out) const;
     static std::optional<PlayerState> unpack(std::span<const uint8_t> in);
 };

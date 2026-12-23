@@ -738,6 +738,7 @@ func _test_sparta() -> void:
 		press(KEY_1 + i, {"type": "buy", "item": i + 1}, "%d buys upgrade %d" % [i + 1, i + 1])
 	for i in 3:
 		press(KEY_F1 + i, {"type": "buy", "item": 21 + i}, "F%d buys weapon %d" % [i + 1, i + 1])
+	press(KEY_X, {"type": "buy", "item": 24}, "X rerolls the shop's weapons")
 	expect("buying a weapon with F3 leaves the network overlay alone", not net.show_debug)
 	press(KEY_L, {"type": "loot"}, "L loots the till")
 	press(KEY_T, {"type": "sell"}, "T sells goods")
