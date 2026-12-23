@@ -90,7 +90,7 @@ struct BeastKind {
 };
 inline constexpr uint8_t kHydra = 4;
 inline constexpr int kHydraHeads = 5, kHydraBarsHero = 2, kHydraBarsCity = 1;  // bars of adamantium for the kill
-inline constexpr float kHydraBody = 2.6f;      // metres from its middle that the Spartan cannot be inside: its mound, as drawn
+inline constexpr float kHydraBody = 3.4f;      // metres from its middle that the Spartan cannot be inside: clear of its heads as drawn
 inline constexpr float kHydraGirth = 1.5f;     // metres it keeps from mountains and crags, so it is not drawn inside them
 inline constexpr int kHydraHide = 75;        // percent of a unit's blow that gets through its scales
 inline constexpr float kHydraRegrow = 6.0f;  // seconds after the last head came off
