@@ -8,7 +8,7 @@ const DOCTRINES := [
 	{"id": 2, "name": "Sappers", "key": "X", "what": "60 s: your units wreck Spartan Standards more than twice as fast."},
 	{"id": 3, "name": "Hounds", "key": "C", "what": "60 s: your units move 30% faster."},
 	{"id": 4, "name": "Hecatomb", "key": "T", "what": "Lifts the Gods' bad harvest and holds it off for 60 s."},
-	{"id": 5, "name": "Smugglers", "key": "R", "what": "60 s: no Merchant markup or boycott on Thebes."},
+	{"id": 5, "name": "Smugglers", "key": "R", "what": "60 s: no Merchant markup, raised port fee or boycott on Thebes."},
 ]
 # What the scouts see the rival doing; index = the threat, which is also the id of the doctrine that answers it.
 const THREATS := ["All quiet. No rival needs answering.", "The hero is cutting your soldiers down.", "The hero has planted a Standard: it earns him Kleos.",
