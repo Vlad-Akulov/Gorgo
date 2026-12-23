@@ -605,15 +605,19 @@ func _update_trade(m: Dictionary, me: Dictionary) -> void:
 	var timber := (bits & 4) != 0
 	var left := int(m.get("pact_left", 0))
 	var signed: bool = (bits & (16 if view.athens else 8)) != 0
-	var need := 6 if timber else 3
+	var grain := int(m.get("pact_grain", 0)) == 1
+	var need := 6 if timber or grain else 3
+	var thing := "timber" if timber else ("Grain" if grain else "Arms")
 	var lines: PackedStringArray = []  # three short lines: the panel sits between the score and the minimap
 	if state == 0:
 		lines.append("Next pact between the cities in %d s" % left)
 	elif state == 1:
-		lines.append("PACT (%d s): %s" % [left, "Athens buy 6 timber" if timber else "Thebes fetch 3 Arms"])
+		lines.append("PACT (%d s): %s" % [left, "Athens buy 6 timber" if timber else ("Thebes buy 6 Grain" if grain else "Thebes fetch 3 Arms")])
 		var offer := "+4 Kleos each, stalling costs. O signs."
 		var shut: String = ""  # a city cannot sign with its side of the delivery closed
-		if view.athens and not timber and int(m.get("arms_policy", 0)) == 2:
+		if view.athens and grain and int(m.get("grain_kept", 0)) == 1:
+			shut = "To sign, open your Farms again (J)."
+		elif view.athens and not timber and not grain and int(m.get("arms_policy", 0)) == 2:
 			shut = "To sign, sell Thebes Arms again (Z or X)."
 		elif not view.athens and timber and int(m.get("timber_refused", 0)) == 1:
 			shut = "To sign, sell your timber again (Y)."
@@ -624,8 +628,10 @@ func _update_trade(m: Dictionary, me: Dictionary) -> void:
 		lines.append(offer)
 		pact_button.disabled = shut != ""
 	else:
-		lines.append("PACT: %d/%d %s, %d s left" % [int(m.get("pact_done", 0)), need, "timber" if timber else "Arms", left])
-		if timber:
+		lines.append("PACT: %d/%d %s, %d s left" % [int(m.get("pact_done", 0)), need, thing, left])
+		if grain:
+			lines.append("Keep it standing on your Farms." if view.athens else "Traders buy it at the Farms.")
+		elif timber:
 			lines.append("Traders buy it at a Sawmill." if view.athens else "Keep selling (Y), hold wood.")
 		else:
 			lines.append("Forge them: feed the Workshop." if view.athens else "Send a unit to the Workshop (H).")

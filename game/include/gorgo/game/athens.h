@@ -64,10 +64,11 @@ struct PactConfig {
     float first_s = 90.0f, rest_s = 60.0f, offer_s = 45.0f, run_s = 180.0f;
     int arms_need = 3;      // Arms Thebes fetch from a Workshop
     int timber_need = 6;    // wood Athenian Traders buy at a Sawmill
+    int grain_need = 6;     // Grain Theban Traders buy at Athenian Farms
     int kleos = 4;          // to each city when it is met
     int forfeit = 60;       // Bronze the city that held it up pays the other
 };
-enum class PactKind : uint8_t { Arms = 0, Timber = 1 };
+enum class PactKind : uint8_t { Arms = 0, Timber = 1, Grain = 2 };
 enum class PactState : uint8_t { Resting = 0, Offered = 1, Running = 2 };
 struct Pact {
     PactState state = PactState::Resting;

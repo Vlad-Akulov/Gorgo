@@ -100,7 +100,8 @@ void Bot::think_athens(Sim& sim, uint8_t player) {
     // (Only with Hoplites enough to guard the carts, or closing the Farms just hands Thebes the road.)
     int guards = 0;
     for (const auto& [id, u] : sim.units()) guards += u.owner == player && u.hp > 0 && u.kind == UnitKind::Hoplite;
-    const bool keep = sim.kleos(Faction::Thebes) > sim.kleos(Faction::Athens) + 60 && guards >= 4;
+    const bool promised = sim.pact().state != PactState::Resting && sim.pact().kind == PactKind::Grain && sim.pact().athens_signed;
+    const bool keep = !promised && sim.kleos(Faction::Thebes) > sim.kleos(Faction::Athens) + 60 && guards >= 4;
     const bool market = sim.merchant().festival_left > 0 && sim.kleos(Faction::Merchants) <= sim.kleos(Faction::Athens);
     for (const auto& [now, wanted, act] : {std::tuple{p.grain_kept, keep, kGrainAct}, std::tuple{p.market_first, market, kForgeAct}}) {
         if (now == wanted) continue;
@@ -114,6 +115,7 @@ void Bot::think_athens(Sim& sim, uint8_t player) {
         bool able = false;
         for (const auto& [id, b] : sim.buildings()) able |= pact.kind == PactKind::Arms && b.owner == player && b.hp > 0 && b.kind == BuildingKind::Workshop && b.build_left <= 0;
         for (const auto& [id, u] : sim.units()) able |= pact.kind == PactKind::Timber && u.owner == player && u.hp > 0 && u.kind == UnitKind::Trader;
+        able |= pact.kind == PactKind::Grain && !p.grain_kept;
         if (able) {
             Command c;
             c.type = Command::Type::Trade;
@@ -508,7 +510,12 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
     if (const Pact& pact = sim.pact(); pact.state == PactState::Offered && !pact.thebes_signed) {
         bool mill = false;
         for (const auto& [id, b] : sim.buildings()) mill |= b.owner == player && b.hp > 0 && b.kind == BuildingKind::Sawmill;
-        if (pact.kind == PactKind::Arms ? sim.player(player)->bronze >= 2 * sim.workshop_arm_price() : mill && sim.player(player)->sells_timber) {
+        bool cart = false;
+        for (const auto& [id, u] : sim.units()) cart |= u.owner == player && u.hp > 0 && u.kind == UnitKind::Trader;
+        const bool able = pact.kind == PactKind::Arms     ? sim.player(player)->bronze >= 2 * sim.workshop_arm_price()
+                          : pact.kind == PactKind::Timber ? mill && sim.player(player)->sells_timber
+                                                          : cart && sim.player(player)->bronze >= double(pact.need * sim.config().athens.farm_price);
+        if (able) {
             Command c;
             c.type = Command::Type::Trade;
             c.building = kPactAct;
