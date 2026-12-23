@@ -97,4 +97,3 @@ Loaded carts, sacks on porters' backs, spears and logs at a Workshop: could you 
 
 - Bots cannot walk the Labyrinth: a bot Spartan waits at one of its mouths for a bar instead.
 - Once a city's spearmen have all four upgrades it buys only three more pelts, each made into an Arm.
-- A sale refused because the city is out of silver says so only after you press the key.

@@ -673,7 +673,8 @@ void GameServer::publish() {
                 if (c.faction != Faction::Thebes && c.faction != Faction::Athens) continue;
                 const int shift = c.faction == Faction::Thebes ? 0 : 4;
                 s.city_gear |= uint8_t(std::clamp(c.gear, 0, 15) << shift);
-                s.city_pelts |= uint8_t(std::clamp(c.pelts, 0, 15) << shift);
+                s.city_pelts |= uint8_t(std::clamp(c.pelts, 0, 7) << shift);
+                if (c.bronze < sim_->config().tannery.pelt_price * (sim_->offers_conduct(k) ? 2 : 1)) s.city_pelts |= uint8_t(8 << shift);  // bit 3: cannot pay for a pelt
                 if (sim_->offers_conduct(k)) s.city_gear |= uint8_t(8 << shift);  // (gear never passes 7: bit 3 = offers safe passage)
             }
         }
