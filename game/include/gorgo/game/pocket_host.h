@@ -29,8 +29,6 @@ public:
     // Builds the current state and clears the hits gathered since the last call.
     PocketStateMsg take_state_msg();
     pocket::Submit submit(const PocketOrdersMsg& m);
-    // Plays the seat for nobody: call before every step(); it queues the crew's orders once a round (argo_bot.cpp).
-    void plan_bot(std::span<const pocket::Intruder> intruders);
     // Hits landed by the latest step(), for the server to apply to the world.
     const std::vector<pocket::Hit>& fresh_hits() const { return fresh_hits_; }
     // World position (cm) of the centre of a cell, and of a living unit (nullopt if dead or unknown).

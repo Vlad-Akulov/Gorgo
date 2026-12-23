@@ -135,7 +135,6 @@ private:
     void pocket_open();
     void pocket_send_arena();
     void pocket_guardians();
-    Faction pocket_neediest() const;
     bool pocket_serves(uint8_t owner) const;  // is this player the seat the Argo sails for?
     // The Labyrinth layer, all in maze_server.cpp.
     void maze_reset();

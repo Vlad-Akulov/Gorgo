@@ -135,7 +135,6 @@ public:
     bool inside(int32_t x_cm, int32_t y_cm) const;
     bool walkable(int cx, int cy) const;
     bool covered(int cx, int cy) const;      // low cover: no effect on movement or sight
-    bool line_of_sight(int ax, int ay, int bx, int by) const;  // walls block it
     bool unit_armed(unsigned unit) const { return unit < exec_.size() && exec_[unit].armed; }
     std::optional<std::pair<int, int>> cell_of(int32_t x_cm, int32_t y_cm) const;
     uint64_t state_hash() const;
@@ -148,6 +147,7 @@ private:
     bool at_cap(uint16_t intruder) const;   // already took this round's damage cap
     void resolve_shot(size_t unit, const Intruder& t, uint32_t hit_pct, bool overwatch, StepEvents& ev);
     void run_overwatch(std::span<const Intruder> intruders, StepEvents& ev);
+    bool line_of_sight(int ax, int ay, int bx, int by) const;
     std::vector<uint16_t> find_path(int sx, int sy, int dx, int dy, int self) const;  // cell indices, excludes start
 
     Config cfg_;

@@ -10,10 +10,6 @@ then had nothing to do. Now it sails from star to star for another seat.
   live only in the pocket and are drawn as squares. Like anyone else near the star, they keep it from being held.
 - **A patron.** The Argo sails for Athens, Thebes, Sparta or the Merchants; **Q** picks whom the *next* star is for.
   Winning it is 12 Kleos to that seat. The patron's own people are not the Argo's targets and do not block the star.
-- **A computer captain.** While nobody sits in the seat it plays itself (`game/src/argo_bot.cpp`): it sails for whoever
-  has the least Kleos, sends one of the crew to the star, has the rest shoot what they see or close on it, and plans a
-  second before each turn, so players who keep moving dodge it. A person takes the seat over by joining and it takes it
-  back when they leave.
 - **The others can see it.** Every seat is told when a star rises and whom it is for, sees a gold shaft over it (and a
   cross on the minimap), and can stand on it to keep the Argo off. Athenian Grain still feeds the crew
   ([athens.md](athens.md)).

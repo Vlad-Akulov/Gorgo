@@ -90,14 +90,6 @@ bool GameServer::pocket_serves(uint8_t owner) const {
     return p && p->faction == patron_;
 }
 
-// Whom the computer captain sails for next: whoever has the least Kleos, so the star keeps the race close.
-Faction GameServer::pocket_neediest() const {
-    Faction best = Faction::Athens;
-    for (const Faction f : {Faction::Thebes, Faction::Merchants, Faction::Sparta})
-        if (sim_->kleos(f) < sim_->kleos(best)) best = f;
-    return best;
-}
-
 // Each pocket step: a guardian near the crew walks round the walls to the nearest of them and strikes it.
 void GameServer::pocket_guardians() {
     const pocket::Pocket& p = pocket_->mission().pocket();
@@ -260,11 +252,8 @@ void GameServer::pocket_tick() {
     if (!pocket_) return;
     const uint32_t period = std::max<uint32_t>(1, uint32_t(config_.sim.tick_hz) / PocketHost::kPocketHz);
     if (sim_->phase() != kPhaseRunning || sim_->tick_count() % period != 0) return;
-    bool captain = false;  // a person in the Argo seat; without one the computer plays it
-    for (const Peer& peer : peers_) captain |= peer.connected && peer.argo;
     if (next_star_tick_ && sim_->tick_count() >= next_star_tick_) {
         ++voyage_;
-        if (!captain) next_patron_ = pocket_neediest();
         pocket_open();
         pocket_send_arena();
     }
@@ -283,7 +272,6 @@ void GameServer::pocket_tick() {
     const bool was_turn = pocket_->intruder_speed_pct() != 100;
     const bool fed = sim_->argo_provisions(false);
     pocket_->mission().pocket().set_bonus_ap(fed ? uint8_t(config_.sim.athens.argo_bonus_ap) : 0);
-    if (!captain) pocket_->plan_bot(in);
     if (pocket_->step(in)) pocket_dirty_ = true;
     if (fed && !was_turn && pocket_->intruder_speed_pct() != 100 && pocket_->mission().pocket().status() == pocket::Status::kOpen) sim_->argo_provisions(true);
     for (const pocket::Hit& h : pocket_->fresh_hits()) {
