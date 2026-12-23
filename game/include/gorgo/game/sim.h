@@ -888,12 +888,14 @@ private:
     // The parts of a curse that fall on every side (lame_left_ and harvest_left_ also serve a broken vow's lone oath-breaker).
     float slow_left_ = 0;  // Lame foot: every unit and beast
     float lean_left_ = 0;  // Bad harvest: the Spartan's and the Merchants' earnings
-    float god_pace() const { return (slow_left_ > 0 ? float(config_.gods.lame_speed_pct) / 100.0f : 1.0f) * float(event_pct(WorldEventKind::Downpour)) / 100.0f; }
+    // (What the Gods lay on everyone passes their friends by; a broken vow's curse does not.)
+    bool gods_spare_side(Faction f) const;
+    float god_pace(uint8_t owner) const { return (slow_left_ > 0 && !gods_spare(owner) ? float(config_.gods.lame_speed_pct) / 100.0f : 1.0f) * float(event_pct(WorldEventKind::Downpour)) / 100.0f; }
     float forge_wrath_left_ = 0;  // Athens broke a vow: theirs alone is halved
-    float athens_mult() const { return lean_left_ > 0 || forge_wrath_left_ > 0 ? float(config_.gods.harvest_income_pct) / 100.0f : 1.0f; }
+    float athens_mult(uint8_t owner) const { return (lean_left_ > 0 && !gods_spare(owner)) || forge_wrath_left_ > 0 ? float(config_.gods.harvest_income_pct) / 100.0f : 1.0f; }
     std::vector<Vec2> sea_lane_;  // the water the Merchants' ships sail: from the port's berth out to sea (empty: no water there)
     void chart_sea_lane();
-    float lean_mult() const { return lean_left_ > 0 ? float(config_.gods.harvest_income_pct) / 100.0f : 1.0f; }
+    float lean_mult(uint8_t owner) const { return lean_left_ > 0 && !gods_spare(owner) ? float(config_.gods.harvest_income_pct) / 100.0f : 1.0f; }
     // A blow from the sky at `at`: everyone of every side on the surface within `radius`, beasts and buildings included.
     bool find_prey(Vec2 from, const Faction* side, uint32_t& id, Faction& whose, Vec2& pos) const;
     void god_blow(Vec2 at, float radius, int unit_damage, int hero_damage, int beast_damage, int building_damage, float stun_s);

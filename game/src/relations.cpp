@@ -64,4 +64,10 @@ bool Sim::gods_spare(uint8_t owner) const {
     return false;
 }
 
+bool Sim::gods_spare_side(Faction f) const {
+    for (const Player& p : players_)
+        if (p.faction == f) return gods_spare(p.index);
+    return false;
+}
+
 }  // namespace gorgo::game

@@ -250,7 +250,7 @@ void Sim::tick_objectives(float dt) {
                         break;
                     }
         }
-        speed *= god_pace() * (b.chill > 0 ? 0.5f : 1.0f);
+        speed *= god_pace(255) * (b.chill > 0 ? 0.5f : 1.0f);
         if (len > 0.05f && !((prey || meat) && !beast_flies(b.kind) && best <= (bk.body))) b.pos = slide(b.pos, d * (std::min(len, speed * dt) / len), b.kind == kHydra ? kHydraGirth : 0.6f);
         // caught on a corner of the land while wandering (stopped, or sliding to and fro): choose another way
         if (!free || b.chasing || b.path_index >= b.path.size()) {

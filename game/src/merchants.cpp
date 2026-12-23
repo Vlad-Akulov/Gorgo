@@ -28,7 +28,7 @@ bool Sim::withheld(bool weapon, int slot, Faction buyer) const {
 void Sim::merchant_sale(int paid) {
     for (Player& p : players_) {
         if (p.faction != Faction::Merchants) continue;
-        const double cut = double(paid) * config_.merchants.cut_pct / 100.0 * lean_mult();
+        const double cut = double(paid) * config_.merchants.cut_pct / 100.0 * lean_mult(p.index);
         p.bronze += cut;
         pact_progress(p.index, PactTask::Counter, float(cut));
         merchant_.earned += cut;
@@ -53,7 +53,7 @@ void Sim::tick_merchants(float dt) {
         guards += gu.kind == UnitKind::Guard && gu.hp > 0 && gu.owner < players_.size() && players_[gu.owner].faction == Faction::Merchants;
     merchant_.guards = guards;
     for (size_t i = 0; i < merchant_.ships.size();) {
-        if (stillness_left_ <= 0) merchant_.ships[i] -= dt;  // becalmed
+        if (stillness_left_ <= 0 || gods_spare_side(Faction::Merchants)) merchant_.ships[i] -= dt;  // becalmed
         if (merchant_.ships[i] > 0) {
             ++i;
             continue;
@@ -67,8 +67,9 @@ void Sim::tick_merchants(float dt) {
             if (p.faction == Faction::Merchants) pact_progress(p.index, PactTask::Cargo, 5);
         if (cargo != Import::Silver && land_import(cargo)) continue;
         for (Player& p : players_)
-            if (p.faction == Faction::Merchants) p.bronze += double(m.ship_pay) * double(lean_mult());
-        const double profit = double(m.ship_pay) * double(lean_mult()) - double(m.ship_cost);
+            if (p.faction == Faction::Merchants) p.bronze += double(m.ship_pay) * double(lean_mult(p.index));
+        const bool lean = lean_left_ > 0 && !gods_spare_side(Faction::Merchants);
+        const double profit = double(m.ship_pay) * (lean ? double(config_.gods.harvest_income_pct) / 100.0 : 1.0) - double(m.ship_cost);
         merchant_.earned += profit;
         merchant_.kleos_carry += profit;
     }
