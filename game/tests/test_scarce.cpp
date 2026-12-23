@@ -216,3 +216,30 @@ TEST(safe_passage_keeps_a_loaded_spartan_alive_and_pays_him_more) {
     CHECK(sim.command(at, offer) == CommandResult::Ok);
     CHECK(!sim.offers_conduct(at));
 }
+
+TEST(a_fully_geared_city_still_buys_a_few_pelts_and_makes_arms_of_them) {
+    Sim sim(arena(), scarce());
+    const uint8_t sp = sim.add_player(Faction::Sparta, "s", false), th = sim.add_player(Faction::Thebes, "t", false);
+    sim.begin_match();
+    Building tannery;
+    tannery.id = 9000;
+    tannery.kind = BuildingKind::Tannery;
+    tannery.owner = th;
+    tannery.hp = 300;
+    tannery.pos = sim.shop().pos + Vec2{20, 0};
+    sim.add_building_for_tests(tannery);
+    sim.give_pelts_for_tests(sp, 20);
+    sim.teleport_hero(sim.player(sp)->hero, sim.shop().pos);
+    Command sell;
+    sell.type = Command::Type::Sell;
+    sell.building = kPeltsToThebes;
+    const TanneryConfig& t = sim.config().tannery;
+    sim.give_silver_for_tests(th, 100000);
+    CHECK(sim.command(sp, sell) == CommandResult::Ok);
+    CHECK_EQ(sim.player(th)->pelts, t.max_gear + t.spare_pelts);  // no more than it can use
+    CHECK(sim.command(sp, sell) != CommandResult::Ok);
+    for (int i = 0, n = int((t.tan_s * float(t.max_gear + t.spare_pelts) + 5) * sim.config().tick_hz); i < n; ++i) sim.tick();
+    CHECK_EQ(sim.player(th)->gear, t.max_gear);
+    CHECK_EQ(sim.player(th)->pelts, 0);
+    CHECK_EQ(sim.player(th)->arms, t.spare_pelts);
+}

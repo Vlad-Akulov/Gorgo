@@ -26,7 +26,7 @@ CommandResult Sim::sell_pelts(uint8_t player_index, Faction to) {
         if (q.faction == to) city = &q;
     if (!city) return CommandResult::Invalid;
     const TanneryConfig& t = config_.tannery;
-    const int room = t.max_gear - city->gear - city->pelts;  // nobody pays for skins their spearmen can never wear
+    const int room = t.max_gear + t.spare_pelts - city->gear - city->pelts;  // past full gear, only a few for shields
     if (room <= 0) return CommandResult::Invalid;
     const bool safe = offers_conduct(city->index);
     const int price = t.pelt_price * (safe ? 2 : 1);
@@ -85,13 +85,22 @@ void Sim::tick_tannery(float dt) {
     for (const auto& [id, b] : buildings_) {
         if (b.kind != BuildingKind::Tannery || b.hp <= 0 || b.build_left > 0 || b.owner >= players_.size()) continue;
         Player& p = players_[b.owner];
-        if (p.pelts <= 0 || p.gear >= config_.tannery.max_gear) continue;
+        if (p.pelts <= 0) continue;
+        // Spearmen fully geared, a spare hide is stretched into a shield: an Arm, if there is room for one.
+        const bool full = p.gear >= config_.tannery.max_gear;
+        Building* rack = nullptr;  // where Athens keeps its Arms
+        if (full && p.faction == Faction::Athens)
+            for (auto& [wid, w] : buildings_)
+                if (!rack && w.kind == BuildingKind::Workshop && w.owner == p.index && w.hp > 0 && w.build_left <= 0 && w.stock < config_.athens.arms_cap) rack = &w;
+        if (full && (p.faction == Faction::Athens ? !rack : p.arms >= config_.athens.theban_arms_cap)) continue;
         p.tan += dt;
         if (p.tan < config_.tannery.tan_s) continue;
         p.tan = 0;
         --p.pelts;
-        ++p.gear;
-        emit({Event::Type::Tanned, id, p.index, b.pos, {}, p.gear});
+        if (!full) ++p.gear;
+        else if (rack) ++rack->stock;
+        else ++p.arms;
+        emit({Event::Type::Tanned, id, p.index, b.pos, {}, full ? 0 : p.gear});  // (0: it made an Arm, not gear)
     }
 }
 

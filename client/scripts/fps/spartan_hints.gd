@@ -45,6 +45,7 @@ var _bars := 0  # adamantium in hand, to notice the moment one is won
 var _looting := false
 var _buying := false  # the last shop key was a purchase, not a sale to a city
 const MAX_GEAR := 4  # TanneryConfig::max_gear
+const SPARE_HIDES := 3  # TanneryConfig::spare_pelts: bought past full gear, each made into an Arm
 const SHOP_REACH := 8.0
 const SHRINE_RADIUS := 5.0
 const BEAST_COL := Color(1.0, 0.45, 0.35)
@@ -111,12 +112,15 @@ func _pelt_offer(me: Dictionary, key: String, city: String, i: int) -> String:
 	var waiting: Array = me.get("city_pelts", [0, 0])
 	var have := int(gear[i]) + int(waiting[i])
 	var safe := int((me.get("city_safe", [0, 0]) as Array)[i]) == 1
-	var n := mini(int(me.get("pelts", 0)), MAX_GEAR - have)
+	var n := mini(int(me.get("pelts", 0)), MAX_GEAR + SPARE_HIDES - have)
 	if n <= 0:
 		return "%s  %s: has all the hides it can use" % [key, city]
 	var gains: Array[String] = []
-	for g in range(have + 1, have + n + 1):
+	for g in range(have + 1, mini(have + n, MAX_GEAR) + 1):
 		gains.append("tougher spears" if g % 2 == 1 and g == have + 1 else ("tougher" if g % 2 == 1 else "faster"))
+	var shields := have + n - maxi(have, MAX_GEAR)
+	if shields > 0:
+		gains.append("%d for Arms" % shields)
 	return "%s  %s takes up to %d: %s  (gear %d/%d)%s" % [key, city, n, ", ".join(gains), int(gear[i]), MAX_GEAR, "  +50%% drachma" if safe else ""]
 
 ## A refused sale says why; without this the key just seems dead.

@@ -70,7 +70,7 @@ void Bot::safe_passage(Sim& sim, uint8_t player) {
         if (s.faction != Faction::Sparta) continue;
         bool tannery = false;
         for (const auto& [id, bd] : sim.buildings()) tannery |= bd.owner == player && bd.kind == BuildingKind::Tannery && bd.hp > 0;
-        want |= s.pelts > 0 && tannery && p.gear + p.pelts < sim.config().tannery.max_gear && p.bronze >= 2 * sim.config().tannery.pelt_price;
+        want |= s.pelts > 0 && tannery && p.gear + p.pelts < sim.config().tannery.max_gear + sim.config().tannery.spare_pelts && p.bronze >= 2 * sim.config().tannery.pelt_price;
         want |= s.adamant > 0 && p.adamant == 0 && p.bronze >= 2 * sim.config().adamant.price;
     }
     want &= sim.kleos(p.faction) <= sim.kleos(rival) + 10;
@@ -855,7 +855,7 @@ Faction buyer_of(const Sim& sim, bool bars) {
         for (size_t i = 0; i < sim.player_count(); ++i) {
             const Player& c = *sim.player(uint8_t(i));
             if (c.faction != f || (safe_only && !sim.offers_conduct(uint8_t(i)))) continue;
-            if (bars ? c.bronze >= sim.config().adamant.price : c.bronze >= sim.config().tannery.pelt_price && c.gear + c.pelts < sim.config().tannery.max_gear) return f;
+            if (bars ? c.bronze >= sim.config().adamant.price : c.bronze >= sim.config().tannery.pelt_price && c.gear + c.pelts < sim.config().tannery.max_gear + sim.config().tannery.spare_pelts) return f;
         }
     return Faction::Spectator;
 }
