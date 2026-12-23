@@ -9,3 +9,5 @@ surface.
 
 Footsteps used to fall silent on high ground (height above the sea was read as being in the air); they follow the
 server's airborne flag now.
+
+**Walking legs:** infantry of both cities step with their legs. The legs are cut from each one-mesh model at load time (`client/scripts/leg_rig.gd`) and swung in time with the walk, in first person and from above.
