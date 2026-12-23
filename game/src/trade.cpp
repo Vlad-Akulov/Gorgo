@@ -166,11 +166,12 @@ void Sim::tick_trade(float dt) {
     shop_.closed = std::max(0.0f, shop_.closed - dt);
     for (TradePost& tp : posts_) {  // the posts grow goods
         // The Spartan hero walking up to a post helps himself to its goods (a raid on the trade routes).
-        if (tp.stock > 0) {
+        tp.sold = std::min(tp.sold, tp.stock);  // (Traders have carried some off)
+        if (tp.stock > tp.sold) {
             for (const auto& [hid, h] : heroes_) {
                 if (!h.alive || in_maze(h.pos) || distance(h.pos, tp.pos) > t.post_reach || h.owner >= players_.size()) continue;
                 Player& sp = players_[h.owner];
-                const int take = std::min(tp.stock, t.goods_cap - sp.goods);
+                const int take = std::min(tp.stock - tp.sold, t.goods_cap - sp.goods);
                 if (take <= 0) continue;
                 tp.stock -= take;
                 sp.goods += take;
@@ -293,6 +294,7 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
                 n = std::min(n, t.post_stock_max - tp->stock);
                 if (n <= 0) return CommandResult::Invalid;  // the stall is full
                 tp->stock += n;
+                tp->sold += n;
                 pay = n * t.post_sell_drachma;
                 emit({Event::Type::GoodsSold, tp->id, player_index, tp->pos, {}, pay});
             }

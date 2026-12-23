@@ -164,6 +164,7 @@ struct TradePost {
     uint32_t id = 0;
     Vec2 pos;
     int stock = 0;
+    int sold = 0;  // of the stock, what the Spartan sold here: his to sell once, not to help himself to again
     float regen = 0;
 };
 

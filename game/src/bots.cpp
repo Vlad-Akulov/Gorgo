@@ -947,7 +947,7 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
     // 5. A trade post with goods worth taking.
     const TradePost* post = nullptr;
     for (const TradePost& tp : sim.posts())
-        if (tp.stock >= 4 && (!post || distance(tp.pos, h.pos) < distance(post->pos, h.pos))) post = &tp;
+        if (tp.stock - tp.sold >= 4 && (!post || distance(tp.pos, h.pos) < distance(post->pos, h.pos))) post = &tp;
     if (post && distance(post->pos, h.pos) < 130.0f) return at(Errand::Post, post->pos, 2.5f, post->id), plan;
     // 6. A beast (goods and Drachma), shot from a distance.
     const Beast* beast = nullptr;
