@@ -279,7 +279,8 @@ void Sim::swing_weapon(Hero& h, const WeaponDef& w) {
     }
     const float half_cos = full_circle ? -2.0f : std::cos(s.arc_deg * 0.5f * kPi / 180.0f);
     const int damage = javelin_damage(h.owner) * pct / 100;
-    emit({Event::Type::Swing, h.id, weapon_code(w), h.pos, dir, int(std::lround(reach * 100.0f))});
+    // value: the reach in cm, negative when the swing sweeps all round
+    emit({Event::Type::Swing, h.id, weapon_code(w), h.pos, dir, int(std::lround(reach * 100.0f)) * (full_circle ? -1 : 1)});
     auto in_arc = [&](Vec2 at, float radius) {
         const Vec2 v = at - h.pos;
         const float d = length(v);
