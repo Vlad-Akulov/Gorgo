@@ -66,7 +66,7 @@ TEST(gods_followers_pay_a_trickle_and_new_followers_a_lump_and_dying_ones_cost) 
     const uint32_t a = r.sim.spawn_unit(r.th, UnitKind::Runner, {100.0f, 100.0f});
     r.sim.spawn_unit(r.th, UnitKind::Runner, {100.0f, 110.0f});
     run(r.sim, 10);
-    const double trickle = 2 * r.sim.config().gods.per_follower_per_s * 10.0;
+    const double trickle = r.sim.config().gods.prayers_min_per_s * 10.0;  // two units pray less than the least
     CHECK(std::fabs(r.devotion() - trickle) < 0.05);
     const double before = r.devotion();
     r.sim.hurt_unit(a, 10000, 255);
