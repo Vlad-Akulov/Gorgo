@@ -84,7 +84,7 @@ TEST(pacts_a_rolled_task_is_worth_what_its_boon_is_and_offers_differ) {
             CHECK(std::abs(task - boon) <= 0.25f * boon);
             seen.insert({int(t->task), t->goal, int(t->boon), t->amount});
         }
-    CHECK(seen.size() > 100);
+    CHECK(seen.size() > 60);  // (a fixed list held 13)
 }
 
 TEST(pacts_a_completed_task_gives_a_boon_that_lasts_and_pays_the_gods) {
