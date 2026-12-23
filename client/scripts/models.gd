@@ -313,6 +313,56 @@ static func festival_dress() -> Node3D:
 		post.add_child(pennant)
 	return root
 
+## What a Farm or a Workshop has waiting, stacked at its front: sheaves of Grain, or spears in a rack. Either side can see
+## from the road whether it is worth a visit.
+static func set_stock(node: Node3D, kind: int, stock: int) -> void:
+	var wanted := mini((stock + 1) / 2, 6) if kind == 7 else mini(stock, 8)
+	var stack: Node3D = node.get_node_or_null("Stock")
+	if stack == null:
+		if wanted <= 0:
+			return
+		stack = Node3D.new()
+		stack.name = "Stock"
+		var unscale := 1.0 / maxf(node.scale.x, 0.01)  # (the Spartan's view hands us the scaled model itself)
+		stack.scale = Vector3.ONE * unscale
+		stack.position = Vector3(0, 0, 3.4 * unscale)
+		var piece: Mesh
+		if kind == 7:
+			var sheaf := CylinderMesh.new()
+			sheaf.top_radius = 0.1
+			sheaf.bottom_radius = 0.45
+			sheaf.height = 1.1
+			sheaf.radial_segments = 7
+			piece = sheaf
+		else:
+			var shaft := CylinderMesh.new()
+			shaft.top_radius = 0.06
+			shaft.bottom_radius = 0.06
+			shaft.height = 2.0
+			shaft.radial_segments = 5
+			piece = shaft
+		for i in (6 if kind == 7 else 8):
+			var m := MeshInstance3D.new()
+			m.mesh = piece
+			if kind == 7:
+				m.material_override = _matte(Color(0.95, 0.78, 0.3))
+				m.position = Vector3((i % 3 - 1) * 0.95, 0.55, (i / 3) * 0.9)
+			else:
+				m.material_override = _matte(Color(0.5, 0.33, 0.18))
+				m.position = Vector3((i - 3.5) * 0.42, 1.0, 0.0)
+				m.rotation.x = -0.18
+				var tip := MeshInstance3D.new()
+				var head := PrismMesh.new()
+				head.size = Vector3(0.26, 0.42, 0.08)
+				tip.mesh = head
+				tip.material_override = _glow(Color(0.85, 0.66, 0.3))
+				tip.position.y = 1.2
+				m.add_child(tip)
+			stack.add_child(m)
+		node.add_child(stack)
+	for i in stack.get_child_count():
+		(stack.get_child(i) as Node3D).visible = i < wanted
+
 static func _matte(c: Color) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = c

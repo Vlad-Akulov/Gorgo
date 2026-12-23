@@ -677,6 +677,8 @@ func _on_world() -> void:
 			return node)
 		e["max_hp"] = 400 if kind == 1 else (600 if kind == 3 else 500)
 		_set_target(e, Vector3(float(b[1]), _gy(float(b[1]), float(b[2])), float(b[2])), 0.0, int(b[3]), false)
+		if (kind == 7 or kind == 8) and b.size() > 10:
+			Models.set_stock(e["node"], kind, int(b[10]))
 		seen[id] = true
 	for n in w.get("nodes", []):
 		var id := int(n[0])
