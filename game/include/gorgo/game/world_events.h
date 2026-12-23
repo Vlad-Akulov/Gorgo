@@ -37,7 +37,7 @@ struct WorldEventConfig {
     int count_min = 3;            // how many a match draws (each a different kind)
     int count_max = 10;
     float spacing_s = 110.0f;     // about how often one starts: a long match goes round its deck again
-    float site_radius = 8.0f;     // the ring of a place to hold (the client draws the same: god_fx.gd SITE_RADIUS)
+    float site_radius = 8.0f;     // the ring of a place to hold (the client draws the same: site_props.gd RADIUS)
     float tail_s = 10.0f;         // nothing starts or runs in the match's last seconds
     float wolves_s = 80.0f;
     int wolves = 3;

@@ -38,7 +38,7 @@ static func build(kind: int, at: Vector2, ground: Callable, ring: Color) -> Node
 			stalk.radial_segments = 4
 			_scatter(root, rng, at, ground, stalk, Color(0.95, 0.76, 0.22), 420, RADIUS - 0.8, Vector2(0.45, 0.75), 0.18, 0.15)
 		11:  # an arena: a sanded floor inside a second line
-			root.add_child(_band(at, 0.0, RADIUS - 0.5, ground, Color(0.85, 0.66, 0.42, 0.55), 0.06))
+			root.add_child(_band(at, 0.0, RADIUS - 0.5, ground, Color(0.85, 0.66, 0.42, 0.4), 0.06))
 			root.add_child(_band(at, 3.0, 3.14, ground, Color(0.55, 0.16, 0.1, 0.8), 0.09))
 	return root
 
