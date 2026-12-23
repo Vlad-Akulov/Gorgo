@@ -1,4 +1,5 @@
 #include "gorgo/game/maze_host.h"
+#include <algorithm>
 #include <cmath>
 #include "gorgo/game/schema.h"
 #include <cmath>
