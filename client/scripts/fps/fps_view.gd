@@ -27,6 +27,7 @@ const FLAG_BURNING := 32
 const FLASH_MS := 110
 const STONE_CODE := 48  # weapons.h kStoneCode, kBoltCode
 const BOLT_CODE := 56
+const BAR_FULL_M := 9.0  # health bars are full size from this far out
 const BTN_NEXT := 128  # Tab: next weapon you own
 const BTN_USE := 16  # F: enter or leave the Labyrinth at a gate (needs the server's --maze)
 
@@ -230,7 +231,7 @@ func _build_world() -> void:
 ## Shows in the right hand what the Spartan has in it.
 func _hold_weapon() -> void:
 	var wcur := int(Net.world.get("me", {}).get("weapon", 0))
-	var code := int(Net.weapon_offers[wcur - 1]) if wcur > 0 and Net.weapon_offers.size() >= wcur else 0
+	var code := wcur  # the weapon code in hand (0 = javelin)
 	if code == _held:
 		return
 	_held = code
@@ -570,7 +571,7 @@ func _build_hud() -> void:
 	add_child(_help)
 	_whisper = WhisperCue.new()
 	add_child(_whisper)
-	add_child(DealPopup.new())  # the Gods' deals: Y accepts, N refuses
+	add_child(DealPopup.new())  # pacts: Enter takes one, \ passes
 	if not _args.has("nointro"):
 		_intro = IntroBanner.make("You are the Spartan. Win by earning Kleos.", [
 			"Find a Theban mine (their guards gather there) and stand beside it for 4 s: strips it, +3 Kleos.",
@@ -719,7 +720,7 @@ func _on_world() -> void:
 		if kind == 7:
 			Models.set_load(e["node"], ent, (int(u[6]) & Models.FLAG_LOADED) != 0)
 		e["max_hp"] = [40, 200, 400, 40, 30, 80, 60, 600, 320][clampi(kind - 1, 0, 8)]  # kinds 1..9, as in rts_view
-		e["order"] = int(u[7])
+		e["order"] = int(u[7]) % 4  # (4: standing at a job or route)
 		e["hp_now"] = int(u[3])
 		var winding := (int(u[6]) & FLAG_WINDUP) != 0
 		if bool(e.get("winding", false)) and not winding and e.get("anim") != null:
@@ -873,7 +874,10 @@ func _set_target(e: Dictionary, pos: Vector3, heading: float, hp: int, rotate: b
 	var bar := e["bar"] as MeshInstance3D
 	var frac := clampf(float(hp) / float(e["max_hp"]), 0.0, 1.0)
 	bar.visible = frac < 0.999 and hp > 0
-	_set_bar(bar, maxf(frac, 0.02), 3.0 if e["tag"].begins_with("bld") else 1.5)
+	var near := 1.0  # up close a bar stops growing on screen (it used to stretch across the whole view)
+	if _camera != null:
+		near = clampf(_camera.position.distance_to(pos) / BAR_FULL_M, 0.2, 1.0)
+	_set_bar(bar, maxf(frac, 0.02), (3.0 if e["tag"].begins_with("bld") else 1.5) * near, 0.12 * near)
 	bar.position = Vector3(0, 6.0 if e["tag"] == "bld1" else (3.2 if e["tag"].begins_with("bld") else (3.8 if str(e["tag"]).begins_with("beast4") else 2.5)), 0)  # (the Hydra stands tall)
 	bar.rotation.y = -node.rotation.y
 
@@ -896,10 +900,10 @@ static func _bar_quad(color: Color, priority: int) -> MeshInstance3D:
 
 
 ## `bar` is the backing; its child holds the health, shrinking toward the left.
-static func _set_bar(bar: MeshInstance3D, frac: float, width: float) -> void:
-	(bar.mesh as QuadMesh).size.x = width
+static func _set_bar(bar: MeshInstance3D, frac: float, width: float, tall: float = 0.12) -> void:
+	(bar.mesh as QuadMesh).size = Vector2(width, tall)
 	var fill := (bar.get_node("Fill") as MeshInstance3D).mesh as QuadMesh
-	fill.size.x = width * frac
+	fill.size = Vector2(width * frac, tall)
 	fill.center_offset.x = -width * (1.0 - frac) / 2.0
 
 
@@ -1333,10 +1337,12 @@ func _proj_launch(ev: Dictionary) -> void:
 		return
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(0.07, 0.07, 1.7) if base == 0 else (Vector3(0.04, 0.04, 0.9) if base == 1 else Vector3(0.5, 0.12, 0.5))
+	if base == 2:  # an axe: the haft, with the blade below added to it
+		mesh.size = Vector3(0.07, 0.8, 0.07)
 	var f := _fx_node(mesh, Color(0.95, 0.85, 0.55) if base != 2 else Color(0.7, 0.7, 0.75), 6.0)
 	var n := f["node"] as MeshInstance3D
 	var mat := n.material_override as StandardMaterial3D
-	mat.albedo_color = Color(0.95, 0.85, 0.55) if base != 2 else Color(0.75, 0.75, 0.8)
+	mat.albedo_color = Color(0.95, 0.85, 0.55) if base != 2 else Color(0.55, 0.38, 0.2)
 	f["grow"] = 0.0
 	f["proj"] = true
 	var e := WeaponNames.effect_of(code)
@@ -1354,7 +1360,15 @@ func _proj_launch(ev: Dictionary) -> void:
 		n.position.y = float(thrower[3]) + 1.5  # our own throw leaves from our height, jumping included
 	f["pv"] = Vector3(d.x * cos(pitch) * speed, sin(pitch) * speed, d.y * cos(pitch) * speed)
 	f["g"] = float(WeaponNames.GRAVITY[base])
-	f["spin"] = base == 2 or e == 1
+	f["spin"] = e == 1 and base != 2
+	if base == 2:
+		var head := BoxMesh.new()
+		head.size = Vector3(0.05, 0.3, 0.36)
+		n.add_child(FpsModels.part(head, Color(0.8, 0.82, 0.86), Vector3(0, 0.3, -0.16), 0.0))
+		if e in [3, 4, 6, 7]:
+			(n.get_child(0) as MeshInstance3D).material_override = FpsModels.mat(WeaponView.GLOW[e], 0.55)
+		mat.albedo_color = Color(0.55, 0.38, 0.2)
+		f["tumble"] = 0.0
 	_proj[int(ev.get("a", 0))] = f
 
 
@@ -1414,10 +1428,12 @@ func _proj_land(ev: Dictionary) -> void:
 
 
 func _swing(ev: Dictionary) -> void:
-	var d := Vector2(float(ev.get("dx", 1)), float(ev.get("dy", 0)))
-	var reach := float(ev.get("value", 200)) / 100.0
-	var pos := Vector3(float(ev.get("x", 0)), 1.0, float(ev.get("y", 0)))
+	var d := Vector2(float(ev.get("dx", 1)), float(ev.get("dy", 0))).normalized()
+	var reach := absf(float(ev.get("value", 200))) / 100.0
+	var all_round := float(ev.get("value", 200)) < 0.0  # a third sword cut, a slam, a spinning weapon
+	var pos := Vector3(float(ev.get("x", 0)), 0.0, float(ev.get("y", 0)))
 	var code := int(ev.get("b", 0))
+	var base := WeaponNames.base_of(code)
 	var lh: Array = Net.local_hero()
 	if lh.size() > 0 and int(lh[0]) == int(ev.get("a", -1)):
 		if _vm_other != null:
@@ -1427,15 +1443,43 @@ func _swing(ev: Dictionary) -> void:
 			_vm_throw = 0.7  # the spear: a thrust
 		_fov_kick = 6.0
 		_recoil = 0.6
-	var col := Color(1.0, 0.9, 0.7, 0.8)
+		pos.y = float(lh[3]) if lh.size() > 3 else 0.0
+	else:
+		pos.y = _gy(pos.x, pos.z)
+	var col := Color(1.0, 0.95, 0.8, 0.55)
 	match WeaponNames.effect_of(code):
-		3: col = Color(1.0, 0.5, 0.2, 0.8)
-		4: col = Color(0.6, 0.85, 1.0, 0.8)
-		6: col = Color(0.75, 0.6, 1.0, 0.8)
-		7: col = Color(0.85, 0.2, 0.25, 0.8)
-	_flash(pos + Vector3(d.x, 0, d.y) * reach * 0.6, reach * 0.45, col, 0.18)
-	if int(ev.get("b", 0)) / 8 == 3:   # a maul: a ring on the ground
-		_ring(pos)
+		3: col = Color(1.0, 0.5, 0.2, 0.65)
+		4: col = Color(0.6, 0.85, 1.0, 0.65)
+		6: col = Color(0.75, 0.6, 1.0, 0.65)
+		7: col = Color(0.85, 0.2, 0.25, 0.65)
+	_sweep(pos, d, reach, TAU if all_round else deg_to_rad(float(WeaponNames.ARC_DEG[base])), base, col)
+
+
+## The blow drawn over exactly the ground it covers: a sword's flat cut, a maul's crescent on the earth, a spear's
+## streak out to its point; a ring when it sweeps all round.
+func _sweep(pos: Vector3, d: Vector2, reach: float, arc: float, base: int, col: Color) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var mid := atan2(d.y, d.x)
+	if base == 5 and arc < TAU:  # a thrust: two crossed blades of light, thick at the hand and sharp at the point
+		var side := Vector3(-d.y, 0, d.x)
+		var ahead := Vector3(d.x, 0, d.y)
+		for across: Vector3 in [side * 0.11, Vector3(0, 0.11, 0)]:
+			for v: Vector3 in [ahead * 1.2 + across, ahead * reach, ahead * 1.2 - across]:
+				st.add_vertex(v)
+	else:
+		var steps := maxi(8, int(arc * 8.0))
+		for i in steps:
+			var a0 := mid - arc * 0.5 + arc * i / steps
+			var a1 := mid - arc * 0.5 + arc * (i + 1) / steps
+			var out0 := Vector3(cos(a0), 0, sin(a0))
+			var out1 := Vector3(cos(a1), 0, sin(a1))
+			for v: Vector3 in [out0 * reach * 0.72, out0 * reach, out1 * reach, out0 * reach * 0.72, out1 * reach, out1 * reach * 0.72]:
+				st.add_vertex(v)
+	var f := _fx_node(st.commit(), col, 0.22)
+	var n := f["node"] as MeshInstance3D
+	(n.material_override as StandardMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED
+	n.position = pos + Vector3(0, 0.15 if base == 3 else 1.05, 0)
 
 
 func _step_projectiles(dt: float) -> void:
@@ -1447,7 +1491,12 @@ func _step_projectiles(dt: float) -> void:
 		f["pv"] = v
 		n.position += v * dt
 		if v.length() > 0.1:
-			if bool(f.get("spin", false)):
+			if f.has("tumble"):  # end over end along its flight
+				f["tumble"] = float(f["tumble"]) - 16.0 * dt
+				n.look_at(n.position + v, Vector3.UP)
+				n.rotate_object_local(Vector3.BACK, 0.6)  # canted, so the thrower sees the blade and not just its edge
+				n.rotate_object_local(Vector3.RIGHT, f["tumble"])
+			elif bool(f.get("spin", false)):
 				n.rotation.z += 18.0 * dt
 			else:
 				n.look_at(n.position + v, Vector3.UP)

@@ -58,6 +58,7 @@ void Sim::add_devotion(double amount) {
 
 // Followers are the living Theban units; they pay the Gods a trickle.
 void Sim::tick_gods(float dt) {
+    tick_deals(dt);  // the oracle speaks whether or not anyone plays the Gods
     if (!has_gods()) {
         tick_omens(dt);  // a world event's earthquake needs no god (world_events.cpp)
         return;
@@ -67,7 +68,6 @@ void Sim::tick_gods(float dt) {
     add_devotion(double(followers) * config_.gods.per_follower_per_s * dt);
     for (float& c : god_cd_) c = std::max(0.0f, c - dt);
     tick_divines(dt);
-    tick_deals(dt);
     tick_giants(dt);
     lame_left_ = std::max(0.0f, lame_left_ - dt);
     harvest_left_ = std::max(0.0f, harvest_left_ - dt);
@@ -175,7 +175,7 @@ int Sim::hero_speed_pct(const Hero& h) const {
 CommandResult Sim::god_command(uint8_t player_index, const Command& c) {
     Player& p = players_[player_index];
     if (p.faction != Faction::Gods) return CommandResult::NotAllowed;
-    if (c.building >= uint32_t(DealId::AthenasAegis) && c.building <= uint32_t(DealId::HephaestusForge)) return deal_offer(p, c.building);
+    if (deal_info(c.building)) return deal_offer(p, c.building);
     if (c.building == kDaimonMove || c.building == kDaimonHeal) {  // free orders to a standing Daimon
         if (c.units.size() != 1) return CommandResult::Invalid;
         auto it = divines_.find(c.units[0]);
@@ -448,129 +448,6 @@ void Sim::strike(const Omen& o) {
     }
     (void)effect;
     emit({Event::Type::GodPower, uint32_t(o.power), o.caster, o.pos, {}, 2});  // 2 = it strikes
-}
-
-
-// ---- Deals: the Gods as patrons -------------------------------------------------------------------------------------
-
-int Sim::deal_progress(const Deal& d) const {
-    if (d.target >= players_.size()) return 0;
-    return std::max(0, kleos_[size_t(players_[d.target].faction)] - d.kleos_at);
-}
-
-// The seat a deal goes to: the Spartan hero seat the Thebes player, or the merchants.
-static int deal_target(const Sim& sim, Faction f) {
-    for (uint8_t i = 0; i < 8; ++i) {
-        const Player* p = sim.player(i);
-        if (p && p->faction == f) return i;
-    }
-    return -1;
-}
-
-CommandResult Sim::deal_offer(Player& gods, uint32_t id) {
-    const DealInfo* info = nullptr;
-    for (const DealInfo& d : kDeals)
-        if (uint32_t(d.id) == id) info = &d;
-    if (!info) return CommandResult::Invalid;
-    const int target = deal_target(*this, info->target);
-    if (id == uint32_t(DealId::MinosDescent) && portals_.empty()) return CommandResult::Invalid;  // no Labyrinth to drop into
-    if (target < 0) return CommandResult::Invalid;
-    for (const Deal& d : deals_)
-        if (d.target == target) return CommandResult::Invalid;  // one deal at a time per seat
-    if (deal_cd_ > 0) return CommandResult::OnCooldown;
-    if (gods.devotion < config_.gods.deal_cost) return CommandResult::CannotAfford;
-    gods.devotion -= config_.gods.deal_cost;
-    deal_cd_ = config_.gods.deal_cooldown_s;
-    Deal d;
-    d.row = new_id();
-    d.id = info->id;
-    d.target = uint8_t(target);
-    d.left = config_.gods.deal_offer_s;
-    deals_.push_back(d);
-    return CommandResult::Ok;
-}
-
-void Sim::apply_deal_boon(const Deal& d) {
-    const GodConfig& g = config_.gods;
-    Player& p = players_[d.target];
-    switch (d.id) {
-        case DealId::AthenasAegis:
-            if (Hero* h = hero_of(d.target)) h->shield = std::max(h->shield, g.aegis_s), h->hp = hero_max_hp(d.target);
-            break;
-        case DealId::HermesPurse: p.drachma += g.hermes_drachma; break;
-        case DealId::DemetersHarvest: p.bronze += g.demeter_bronze, p.wood += g.demeter_wood; break;
-        case DealId::AresBanner:
-            for (auto& [id, u] : units_)
-                if (u.owner == d.target && u.hp > 0) u.hp = stats_of(u.kind).hp + unit_hp_bonus(u.owner, u.kind);
-            break;
-        case DealId::PoseidonsTide: p.bronze += g.poseidon_silver; break;
-        case DealId::HephaestusForge:
-            p.bronze += g.forge_bronze;
-            for (auto& [id, b] : buildings_)
-                if (b.owner == d.target && b.kind == BuildingKind::Farm && b.hp > 0 && b.build_left <= 0) b.stock = config_.athens.farm_cap;
-            break;
-        case DealId::MinosDescent:
-        // Dropped into the Labyrinth at its entrance, healed, and stronger for good
-            p.descended = true;
-            if (Hero* h = hero_of(d.target); h && h->alive && !portals_.empty()) {
-                h->pos = portals_.front().inside;
-                h->vel = {};
-                h->dash_left = 0;
-                h->hp = hero_max_hp(d.target);
-            }
-            break;
-    }
-}
-
-// A broken vow: the oath-breaker's own curse (the same ones the Gods cast by hand).
-void Sim::apply_deal_wrath(const Deal& d) {
-    const GodConfig& g = config_.gods;
-    switch (players_[d.target].faction) {
-        case Faction::Sparta: lame_left_ = std::max(lame_left_, g.lame_s); break;
-        case Faction::Thebes: harvest_left_ = std::max(harvest_left_, g.harvest_s); break;
-        case Faction::Athens: forge_wrath_left_ = std::max(forge_wrath_left_, g.harvest_s); break;
-        default: market_left_ = std::max(market_left_, g.market_s); break;
-    }
-}
-
-void Sim::end_deal(size_t index) { deals_.erase(deals_.begin() + std::ptrdiff_t(index)); }
-
-CommandResult Sim::deal_reply(uint8_t player, bool accept) {
-    for (Deal& d : deals_) {
-        if (d.target != player || d.active) continue;
-        if (!accept) {  // refused: the Gods get their Devotion back
-            add_devotion(config_.gods.deal_cost);
-            end_deal(size_t(&d - deals_.data()));
-            return CommandResult::Ok;
-        }
-        d.active = true;
-        d.left = config_.gods.deal_vow_s;
-        d.kleos_at = kleos_[size_t(players_[player].faction)];
-        apply_deal_boon(d);
-        return CommandResult::Ok;
-    }
-    return CommandResult::Invalid;
-}
-
-void Sim::tick_deals(float dt) {
-    deal_cd_ = std::max(0.0f, deal_cd_ - dt);
-    for (size_t i = deals_.size(); i-- > 0;) {
-        Deal& d = deals_[i];
-        d.left -= dt;
-        if (!d.active) {
-            if (players_[d.target].bot) deal_reply(d.target, true);  // a bot seat always takes the offer
-            else if (d.left <= 0) add_devotion(config_.gods.deal_cost), end_deal(i);  // it lapsed: refunded
-            continue;
-        }
-        if (deal_progress(d) >= config_.gods.deal_vow_kleos) {  // kept
-            add_devotion(config_.gods.deal_kept_devotion);
-            add_kleos(players_[d.target].faction, config_.gods.deal_kept_kleos);
-            end_deal(i);
-        } else if (d.left <= 0) {  // broken
-            apply_deal_wrath(d);
-            end_deal(i);
-        }
-    }
 }
 
 

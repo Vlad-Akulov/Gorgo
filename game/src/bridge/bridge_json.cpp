@@ -133,7 +133,12 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
             const uint32_t packed = uint32_t(m.reserved[0]) | uint32_t(m.reserved[1]) << 8 | uint32_t(m.reserved[2]) << 16 | uint32_t(m.reserved[3]) << 24;
             s += ",\"lv\":[";
             for (int id = 1; id <= 9; ++id) put(s, "%s%u", id > 1 ? "," : "", unsigned((packed >> (3 * (id - 1))) & 7));
-            put(s, "],\"weapon\":%u,\"owned\":%u,\"standing\":%u,\"maze_map\":%u,\"goods\":%u,\"pelts\":%u,\"adamant\":%u", unsigned((packed >> 27) & 3), unsigned((packed >> 29) & 7), unsigned(m.reserved[4] & 0x7f), unsigned(m.reserved[4] >> 7), unsigned(m.goods), unsigned(m.pelts), unsigned(m.adamant));
+            const unsigned held = (m.armory >> 15) & 7;
+            std::string mine;
+            for (unsigned k = 1; k <= 5; ++k)
+                if (const unsigned fx = (m.armory >> (3 * (k - 1))) & 7) mine += (mine.empty() ? "" : ",") + std::to_string(k * 8 + fx);
+            const unsigned in_hand = held ? held * 8 + ((m.armory >> (3 * (held - 1))) & 7) : 0;
+            put(s, "],\"weapon\":%u,\"arsenal\":[%s],\"reroll\":%u,\"standing\":%u,\"maze_map\":%u,\"goods\":%u,\"pelts\":%u,\"adamant\":%u", in_hand, mine.c_str(), unsigned(m.armory >> 24) * 10, unsigned(m.reserved[4] & 0x7f), unsigned(m.reserved[4] >> 7), unsigned(m.goods), unsigned(m.pelts), unsigned(m.adamant));
             put(s, ",\"city_safe\":[%u,%u]", unsigned((m.city_gear >> 3) & 1), unsigned((m.city_gear >> 7) & 1));
             put(s, ",\"city_gear\":[%u,%u],\"city_pelts\":[%u,%u]", unsigned(m.city_gear & 7), unsigned((m.city_gear >> 4) & 7), unsigned(m.city_pelts & 7), unsigned((m.city_pelts >> 4) & 7));  // Thebes, Athens
             put(s, ",\"city_broke\":[%u,%u]", unsigned((m.city_pelts >> 3) & 1), unsigned(m.city_pelts >> 7));
@@ -227,7 +232,8 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
             unsigned(w.shop->progress), unsigned(w.shop->reserved[0] | (w.shop->reserved[1] << 8)));
         for (const auto& n : w.objectives)
             if (n.s.owner == kObjPrices)
-                put(s, ",\"markup\":[%u,%u,%u],\"withheld\":%u", unsigned(n.s.x_cm & 0xFFFF), unsigned(n.s.x_cm >> 16), unsigned(n.s.y_cm & 0xFFFF), unsigned(n.s.y_cm >> 16));
+                put(s, ",\"markup\":[%u,%u,%u],\"withheld\":%u,\"offers\":[%u,%u,%u]", unsigned(n.s.x_cm & 0xFFFF), unsigned(n.s.x_cm >> 16), unsigned(n.s.y_cm & 0xFFFF), unsigned(n.s.y_cm >> 16),
+                    unsigned(n.s.progress), unsigned(n.s.reserved[0]), unsigned(n.s.reserved[1]));
         s += "}";
     }
     // Roaming monsters: [agent_id, x_cm, y_cm, heading (65536 = a turn), mode, flags, kind], integers so the client

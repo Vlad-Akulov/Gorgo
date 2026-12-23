@@ -82,7 +82,7 @@ void Bot::hired_guard(Sim& sim, uint8_t player) {
         c.building = kOfferingAct;
         sim.command(player, c);  // refused without the goods: it tries again
     }
-    if (p.bronze >= 2 * sim.config().merchants.hire_cost && sim.population(player) + 3 >= sim.population_cap()) {
+    if (p.bronze >= 2 * sim.config().merchants.hire_cost && sim.population(player) + 3 >= sim.population_cap(player)) {
         Command c;
         c.type = Command::Type::Trade;
         c.building = kHireGuardAct;
@@ -350,7 +350,7 @@ void Bot::thebes_arms(Sim& sim, uint8_t player) {
     sim.command(player, c);
 }
 
-// ---- Deals: a bot takes any boon the Gods offer, except a Descent (it cannot find its way in the Labyrinth) -----------
+// ---- Pacts: a bot takes any it is offered, except the Descent (it cannot find its way in the Labyrinth) -----------
 
 void Bot::answer_deals(Sim& sim, uint8_t player) {
     for (const auto& d : sim.deals()) {
@@ -404,11 +404,14 @@ void Bot::think_gods(Sim& sim, uint8_t player) {
         if (sim.divines().empty() && cast(Power::Daimon, sim.shop().exists() ? sim.shop().pos : (hero_alive ? hero_pos : crowd))) return;  // always one standing
     }
     if (grace) return;
-    // Patron: keep the match close by offering the side that is behind a boon with a vow (it pays the Gods when kept).
-    if (sim.deals().empty() && me->devotion >= 90) {
+    // Patron: keep the match close by offering the side that is behind a task with a boon (it pays the Gods when done).
+    bool patron = false;
+    for (const auto& d : sim.deals()) patron |= d.from_gods;
+    if (!patron && me->devotion >= 90) {
         Command dc;
         dc.type = Command::Type::Power;
-        dc.building = uint32_t(sparta_ahead ? (int(clock_) % 2 ? DealId::AresBanner : DealId::DemetersHarvest) : (int(clock_) % 2 ? DealId::HermesPurse : DealId::AthenasAegis));
+        const int turn = int(clock_) % 2;
+        dc.building = uint32_t(sparta_ahead ? (turn ? DealId::AresBanner : DealId::HestiasFlame) : (turn ? DealId::ArtemisHunt : DealId::AthenasAegis));
         if (sim.command(player, dc) == CommandResult::Ok) return;
     }
     // Hinder whoever is ahead; the dearer powers when Devotion allows.
@@ -1068,7 +1071,7 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
             if (id >= kWeaponItemBase) {
                 const int slot = int(id - kWeaponItemBase);
                 static constexpr int price[kWeaponOffers] = {70, 110, 150};
-                can_buy |= !(p.weapons_owned & (1u << slot)) && p.drachma >= price[slot] * keep;
+                can_buy |= !p.owns(sim.weapon_on_sale(slot)) && p.drachma >= price[slot] * keep;
                 continue;
             }
             const ItemInfo* it = item_info(id);

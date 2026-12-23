@@ -95,6 +95,7 @@ const UnitStats& stats_of(UnitKind kind) { return kStats[size_t(kind)]; }
 
 Sim::Sim(std::shared_ptr<const GameMap> map, const SimConfig& config) : map_(std::make_shared<GameMap>(*map)), config_(config) {
     pact_.left = config_.pact.first_s;
+    for (float& w : oracle_wait_) w = config_.gods.pact_first_s;
     if (config_.economy.scarce) apply_scarce(config_);
     seconds_left_ = config_.match_seconds;
     match_entity_ = new_id();
@@ -297,7 +298,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         if (!unit_unlocked(player_index, c.kind)) return CommandResult::Locked;
         if (field.queue.size() >= kSowQueueMax) return CommandResult::QueueFull;
         const bool elite = config_.economy.scarce && price_of(c.kind, p.faction == Faction::Athens).adamant > 0;
-        if (population(player_index) >= population_cap() + (elite ? size_t(config_.economy.scarce_elite_room) : 0)) return CommandResult::PopulationCap;
+        if (population(player_index) >= population_cap(player_index) + (elite ? size_t(config_.economy.scarce_elite_room) : 0)) return CommandResult::PopulationCap;
         // Tiered: the Barracks and Pit troops also cost wood (a third of the Bronze price: spears and shields are timber).
         const bool athenian = p.faction == Faction::Athens;
         const UnitPrice price = price_of(c.kind, athenian);
@@ -384,6 +385,17 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         Unit* u = find_unit(id);
         if (!u || u->owner != player_index) continue;  // not theirs: ignored, never an error that leaks what exists
         if (c.type != Command::Type::Stop && in_maze(u->pos) != deep) continue;  // no walking between the two
+        // Shift on a builder: this is what it does after the site it is on, which it does not leave.
+        if (c.type != Command::Type::Stop && c.building == 1 && u->kind == UnitKind::Worker && !deep) {
+            const auto site = buildings_.find(u->job);
+            if (site != buildings_.end() && site->second.build_left > 0) {
+                const uint32_t job = job_at(player_index, target);
+                if (job && job != u->job && u->next_jobs.size() < kMaxQueuedJobs && std::find(u->next_jobs.begin(), u->next_jobs.end(), job) == u->next_jobs.end())
+                    u->next_jobs.push_back(job), ++applied;
+                if (job) continue;
+            }
+        }
+        u->next_jobs.clear();
         u->target = 0;
         u->resume_attack_move = false;
         u->path.clear();
@@ -548,6 +560,10 @@ size_t Sim::population(uint8_t player) const {
     for (const auto& [id, b] : buildings_)
         if (raises_units(b.kind) && b.owner == player) n += b.queue.size();
     return n;
+}
+
+size_t Sim::population_cap(uint8_t player) const {
+    return population_cap() + (blessed(player, PactBoon::PopRoom) ? size_t(config_.gods.pact_pop) : 0);
 }
 
 size_t Sim::population_cap() const { return config_.economy.scarce ? size_t(config_.economy.scarce_pop_cap) : size_t(kPopCap); }
@@ -802,6 +818,8 @@ void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
         if (u.kind == UnitKind::Trader) emit({Event::Type::Raided, u.id, u.owner, u.pos, {}, u.cargo + u.timber});
         emit({Event::Type::Kill, u.id, attacker_player, u.pos, {}, int(u.kind)});
         add_devotion(-config_.gods.per_follower_lost);  // a follower lost
+        if (attacker_player < players_.size() && u.owner < players_.size() && players_[attacker_player].faction != players_[u.owner].faction && u.kind != UnitKind::Worker && u.kind != UnitKind::Trader)
+            pact_progress(attacker_player, PactTask::Soldiers);
         if (attacker_player < players_.size() && players_[attacker_player].faction == Faction::Sparta) {
             Player& sp = players_[attacker_player];
             sp.goods = std::min(config_.trade.goods_cap, sp.goods + u.cargo + u.timber);  // a loaded trader's cargo is plunder
@@ -826,6 +844,7 @@ void Sim::damage_building(Building& b, int amount, uint8_t attacker_player) {
     if (b.kind == BuildingKind::Standard) {
         if (b.owner < players_.size()) players_[b.owner].standards = std::max(0, players_[b.owner].standards - 1);
         add_kleos(Faction::Thebes, kKleosStandardKill);
+        pact_progress(attacker_player, PactTask::Standards);
         emit({Event::Type::StandardLost, b.id, b.owner, b.pos, {}, 0});
     } else {
         if ((b.kind == BuildingKind::Farm || b.kind == BuildingKind::Workshop) && attacker_player < players_.size() && players_[attacker_player].faction == Faction::Sparta) {
@@ -947,7 +966,7 @@ void Sim::tick_buildings(float dt) {
             if (workers_on(id, b.pos, kBuildWorkReach) > 0) b.build_left -= dt;
             if (b.build_left <= 0)
                 for (auto& [uid, u] : units_)
-                    if (u.job == id) u.job = 0;  // done: the builders wait for their next order
+                    if (u.job == id) next_job(u);  // done: on to what was queued, else wait for an order
             continue;
         }
         if (b.queue.empty()) {
@@ -967,10 +986,20 @@ void Sim::tick_buildings(float dt) {
         u.owner = b.owner;
         const float angle = float(spawn_counter_++) * 2.39996f;
         u.pos = map_->nearest_walkable(b.pos + direction_of(angle) * 3.2f);
+        // Not wedged among footprints: one stood between two that overlap could never walk out again.
+        const float body = stats_of(u.kind).radius;
+        for (int k = 0; k < 24; ++k) {  // all round the yard, then farther out
+            const Vec2 out = map_->push_out(map_->nearest_walkable(b.pos + direction_of(angle + 0.7854f * float(k)) * (3.2f + 2.0f * float(k / 8))), body);
+            if (map_->walkable(out) && !map_->in_block(out, body)) {
+                u.pos = out;
+                break;
+            }
+        }
         u.hp = stats_of(u.kind).hp + unit_hp_bonus(b.owner, u.kind);
         u.heading = angle;
         emit({Event::Type::UnitSown, u.id, b.owner, u.pos, {}, int(u.kind)});
         add_devotion(config_.gods.per_new_follower);  // a new follower for the Gods
+        pact_progress(b.owner, PactTask::Raise);
         units_[u.id] = u;
         b.queue.pop_front();
         b.sow_left = 0;
@@ -1061,6 +1090,19 @@ bool Sim::job_spot(const Unit& u, Vec2& pos, float& reach) const {
             : b->second.kind == BuildingKind::Farm     ? config_.athens.tend_radius
                                                        : config_.economy.sawmill_radius;
     return true;
+}
+
+void Sim::next_job(Unit& u) {
+    u.job = 0;
+    while (!u.job && !u.next_jobs.empty()) {
+        const uint32_t job = u.next_jobs.front();
+        u.next_jobs.erase(u.next_jobs.begin());
+        const auto b = buildings_.find(job);
+        const bool site = b != buildings_.end() && b->second.hp > 0 && b->second.build_left > 0;
+        const bool yard = b != buildings_.end() && b->second.hp > 0 && (b->second.kind == BuildingKind::Sawmill || b->second.kind == BuildingKind::Farm);
+        if (site || yard || nodes_.count(job)) u.job = job;  // (one that another builder finished is no longer work)
+    }
+    u.repath_in = 0;
 }
 
 // A Worker goes back to the job it was given whenever something has moved it off; with no job it waits.

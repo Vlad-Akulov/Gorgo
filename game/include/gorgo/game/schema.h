@@ -52,7 +52,7 @@ inline constexpr uint8_t kObjLode = 19;  // ore laid bare in a cleaved pass
 inline constexpr uint8_t kObjAltar = 17, kObjHoard = 18;  // Labyrinth rooms: a shrine (reserved[0] = 1 while it rests), a treasure (1 once taken)
 inline constexpr uint8_t kObjWorldEvent = 12;  // a world event: progress = time left percent, reserved[0] = WorldEventKind, reserved[1] = seconds left (cap 255), x, y = where
 inline constexpr uint8_t kObjGiant = 10, kObjWhisper = 11;  // the Gods' Giant (reserved[0] = hunting) and a Labyrinth cue heard at x, y
-inline constexpr uint8_t kObjDeal = 9;  // a Gods deal: x = the target player index (metres), y = deal id, progress = time left percent, reserved[0] = 0 offered / 1 kept-so-far (vow running), reserved[1] = Kleos earned toward the vow
+inline constexpr uint8_t kObjDeal = 9;  // a pact: x = the seat's player index (metres), y = pact id, progress = time left percent, reserved[0] = 0 offered / 1 under way / 2 done (+4: the Gods offered it), reserved[1] = how much of the task is done
 inline constexpr uint8_t kObjVault = 7, kObjHeart = 8;  // Labyrinth: a Thread shard vault (reserved[0] = 1 once taken), the chamber prize (reserved[0] = 1 once claimed)
 inline constexpr uint8_t kObjBeacon = 6, kObjDivine = 5;  // beacon (6): progress = percent lit, reserved[0] = 1 lit, reserved[1] = douse percent
 // (kObjDivine:) a Gods' Daimon: progress = hp percent, reserved[0] = aura, reserved[1] = mode
@@ -65,7 +65,7 @@ inline constexpr size_t kUnitStateSize = 16;
 inline constexpr size_t kHeroStateSize = 32;
 inline constexpr size_t kBuildingStateSize = 16;
 inline constexpr size_t kNodeStateSize = 12;
-inline constexpr size_t kPlayerStateSize = 21;
+inline constexpr size_t kPlayerStateSize = 25;
 inline constexpr size_t kMatchStateSize = 22;
 inline constexpr size_t kMonsterStateSize = 16;
 inline constexpr size_t kAttackFxSize = 16;
@@ -87,6 +87,9 @@ inline constexpr uint8_t kFlagWindup = 0x80;    // a unit gathering itself to le
 inline constexpr uint8_t kFlagBashHeld = 0x20;
 inline constexpr uint8_t kFlagBuilding = 0x20;  // tooth field still being raised (progress = percent built)
 
+// UnitState::order on the wire, beyond Unit::Order: standing, but a Worker with a job or a Trader with a route.
+inline constexpr uint8_t kOrderBusy = 4;
+
 struct UnitState {
     int32_t x_cm = 0, y_cm = 0;
     uint16_t hp = 0;
@@ -94,7 +97,7 @@ struct UnitState {
     uint8_t kind = 0;
     uint8_t faction = 0;
     uint8_t flags = 0;
-    uint8_t order = 0;  // 0 idle, 1 move, 2 attack-move, 3 attacking
+    uint8_t order = 0;  // 0 idle, 1 move, 2 attack-move, 3 attacking, kOrderBusy
     uint8_t owner = 0;  // player index
     void pack(std::span<uint8_t> out) const;
     static std::optional<UnitState> unpack(std::span<const uint8_t> in);
@@ -160,6 +163,9 @@ struct PlayerState {
     uint8_t adamant = 0;     // adamantium bars held
     uint8_t city_gear = 0;   // a Spartan: what his buyers already have, gear (low nibble Thebes, high nibble Athens)
     uint8_t city_pelts = 0;  // ...and pelts still waiting for their Tanneries (same layout)
+    // A Spartan's weapons: bits 0-14 = effect of each bought kind (3 bits each, Bow first, 0 = not owned), bits 15-17 =
+    // the kind in hand (0 javelin), bits 24-31 = what the next reroll of the shop costs, in tens of Drachma.
+    uint32_t armory = 0;
     void pack(std::span<uint8_t> out) const;
     static std::optional<PlayerState> unpack(std::span<const uint8_t> in);
 };

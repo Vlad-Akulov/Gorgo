@@ -344,7 +344,7 @@ void GameServer::publish() {
         s.flags = (u.hurt > 0 ? kFlagHurt : 0) | (u.moving ? kFlagMoving : 0) | (u.cargo > 0 || u.timber > 0 ? kFlagLoaded : 0) | (u.order == Unit::Order::Attack && u.cooldown > 0 ? kFlagAttacking : 0) | (u.windup > 0 ? kFlagWindup : 0) |
                   (u.order == Unit::Order::Attack && u.cooldown > 0 && u.cooldown <= kStrikeLead ? kFlagStrike : 0) |
                   (u.chill > 0 ? kFlagChilled : 0) | (u.burn > 0 ? kFlagBurning : 0);
-        s.order = uint8_t(u.order);
+        s.order = u.order == Unit::Order::Idle && (u.job || u.route[0]) ? kOrderBusy : uint8_t(u.order);
         s.owner = u.owner;
         s.pack(out);
         upsert(id, kTypeUnit, buf, kUnitStateSize, u.pos, u.owner, Faction::Thebes);
@@ -501,6 +501,8 @@ void GameServer::publish() {
         NodeState s;
         s.x_cm = pr.sparta_pct | pr.thebes_pct << 16, s.y_cm = pr.weapon_pct | pr.withheld << 16;
         s.owner = kObjPrices;
+        s.progress = weapon_code(sim_->weapon_on_sale(0));  // what is on the counter now (the Spartan can reroll it)
+        s.reserved[0] = weapon_code(sim_->weapon_on_sale(1)), s.reserved[1] = weapon_code(sim_->weapon_on_sale(2));
         s.pack(out);
         upsert(prices_id_, kTypeObjective, buf, kNodeStateSize, {0, 0}, 0, Faction::None);
     }
@@ -565,18 +567,23 @@ void GameServer::publish() {
         s.pack(out);
         upsert(w.id, kTypeObjective, buf, kNodeStateSize, w.pos, 0, Faction::None);
     }
-    for (const Sim::Deal& d : sim_->deals()) {  // Gods deals: kind 9, x = target player, y = deal id (see schema.h)
+    // Pacts: kind 9, x = the seat, y = pact id, reserved[0] = 0 offered / 1 under way / 2 done, +4 if the Gods offered it.
+    const auto pact_row = [&](uint32_t row, uint8_t target, DealId id, int left_pct, int state, int progress) {
         NodeState s;
-        const Vec2 at{float(d.target), float(int(d.id))};
+        const Vec2 at{float(target), float(int(id))};
         s.x_cm = to_cm(at.x), s.y_cm = to_cm(at.y);
         s.owner = kObjDeal;
-        const float total = d.active ? config_.sim.gods.deal_vow_s : config_.sim.gods.deal_offer_s;
-        s.progress = uint8_t(std::clamp(int(d.left / std::max(1.0f, total) * 100.0f), 0, 100));
-        s.reserved[0] = d.active;
-        s.reserved[1] = uint8_t(std::clamp(sim_->deal_progress(d), 0, 255));
+        s.progress = uint8_t(std::clamp(left_pct, 0, 100));
+        s.reserved[0] = uint8_t(state);
+        s.reserved[1] = uint8_t(std::clamp(progress, 0, 255));
         s.pack(out);
-        upsert(d.row, kTypeObjective, buf, kNodeStateSize, at, 0, Faction::None);
+        upsert(row, kTypeObjective, buf, kNodeStateSize, at, 0, Faction::None);
+    };
+    for (const Sim::Deal& d : sim_->deals()) {
+        const float total = d.active ? config_.sim.gods.deal_vow_s : config_.sim.gods.deal_offer_s;
+        pact_row(d.row, d.target, d.id, int(d.left / std::max(1.0f, total) * 100.0f), (d.active ? 1 : 0) | (d.from_gods ? 4 : 0), sim_->deal_progress(d));
     }
+    for (const Sim::Blessing& b : sim_->blessings()) pact_row(b.row, b.target, b.id, 0, 2, 0);
     if (sim_->port().exists()) {
         NodeState s;
         s.x_cm = to_cm(sim_->port().pos.x), s.y_cm = to_cm(sim_->port().pos.y);
@@ -635,7 +642,7 @@ void GameServer::publish() {
             const int tenths = int(std::lround((p->faction == Faction::Athens ? config_.sim.athens.base_bronze : sim_->bronze_income()) * 10.0f));
             s.reserved[0] = uint8_t(tenths & 0xFF), s.reserved[1] = uint8_t((tenths >> 8) & 0xFF);
             s.reserved[2] = uint8_t(std::min<size_t>(sim_->population(i), 255));  // live plus queued units
-            s.reserved[3] = uint8_t(std::min<size_t>(sim_->population_cap(), 255));
+            s.reserved[3] = uint8_t(std::min<size_t>(sim_->population_cap(i), 255));
             const int wood = int(std::clamp(p->wood, 0.0, 65535.0));  // hero_alive and respawn_ds carry no meaning for Thebes: wood, little endian
             s.hero_alive = uint8_t(wood & 0xFF), s.respawn_ds = uint8_t((wood >> 8) & 0xFF);
         }
@@ -681,9 +688,9 @@ void GameServer::publish() {
             // Levels of items 1..9, 3 bits each, little endian across reserved[0..3]; reserved[4] = the merchants' discount percent.
             uint32_t packed = 0;
             for (int id = 1; id <= 9; ++id) packed |= uint32_t(std::min<int>(p->upgrades[size_t(id)], 7)) << (3 * (id - 1));
-            // Bits 27-28: the weapon in hand (0 javelin, 1..3 shop slot); bits 29-31: which shop weapons are bought.
-            if (auto hh = sim_->heroes().find(p->hero); hh != sim_->heroes().end()) packed |= uint32_t(hh->second.weapon & 3) << 27;
-            packed |= uint32_t(p->weapons_owned & 7) << 29;
+            for (int b = 1; b < kWeaponBases; ++b) s.armory |= uint32_t(p->arsenal[size_t(b)] & 7) << (3 * (b - 1));
+            if (auto hh = sim_->heroes().find(p->hero); hh != sim_->heroes().end()) s.armory |= uint32_t(hh->second.weapon & 7) << 15;
+            s.armory |= uint32_t(std::min(sim_->reroll_price() / 10, 255)) << 24;
             for (int b = 0; b < 4; ++b) s.reserved[b] = uint8_t(packed >> (8 * b));
             s.reserved[4] = uint8_t(sim_->standing_pct(i) | (p->maze_map ? 0x80 : 0));  // bit 7: holds the Labyrinth map
         } else if (p->faction == Faction::Thebes) {

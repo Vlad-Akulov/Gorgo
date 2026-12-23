@@ -14,7 +14,7 @@ signal pocket_arena_received(a: Dictionary)
 signal pocket_state_received(s: Dictionary)
 signal maze_received(m: Dictionary)
 
-const BRIDGE_VERSION := 17  # game/src/bridge/bridge_json.h kBridgeVersion
+const BRIDGE_VERSION := 18  # game/src/bridge/bridge_json.h kBridgeVersion
 const BRIDGE_PORT := 7101  # we send here (override: --bridge-port=N)
 const LISTEN_PORT := 7102  # the bridge sends here (override: --listen-port=N)
 
@@ -264,6 +264,9 @@ func _handle(m: Dictionary) -> void:
 	match str(m.get("t", "")):
 		"world":
 			world = m
+			var counter: Variant = m.get("shop", null)
+			if counter is Dictionary and counter.has("offers"):
+				weapon_offers = counter.offers  # the welcome's list, until the Spartan rerolls it
 			interp.tick_hz = float(tick_hz)
 			interp.push(m, clock())
 		"events":

@@ -48,16 +48,18 @@ float segment_distance(Vec2 p, Vec2 a, Vec2 b) {
 }  // namespace
 
 WeaponDef Sim::hero_weapon(const Hero& h) const {
-    if (h.weapon == 0 || h.weapon > kWeaponOffers) return {};
-    return weapon_on_sale(int(h.weapon) - 1);
+    if (h.weapon == 0 || h.weapon >= kWeaponBases || h.owner >= players_.size()) return {};
+    const uint8_t fx = players_[h.owner].arsenal[h.weapon];
+    if (fx == 0) return {};
+    return {WeaponBase(h.weapon), WeaponEffect(fx)};
 }
 
 void Sim::cycle_weapon(Hero& h) {
     if (h.owner >= players_.size()) return;
-    const uint8_t owned = players_[h.owner].weapons_owned;
-    for (int i = 1; i <= kWeaponOffers + 1; ++i) {
-        const int next = (int(h.weapon) + i) % (kWeaponOffers + 1);
-        if (next == 0 || (owned & (1u << (next - 1)))) {
+    const auto& owned = players_[h.owner].arsenal;
+    for (int i = 1; i <= kWeaponBases; ++i) {
+        const int next = (int(h.weapon) + i) % kWeaponBases;
+        if (next == 0 || owned[size_t(next)] != 0) {
             h.weapon = uint8_t(next);
             return;
         }
@@ -70,8 +72,16 @@ void Sim::use_weapon(Hero& h) {
     // upgrades that speed the throw speed every weapon up by the same ratio
     h.javelin_cd = s.period * javelin_period(h.owner) / kJavelinPeriod;
     if (s.melee) swing_weapon(h, w);
-    else if (in_maze(h.pos)) fire_javelin_dir(h, dir_of(h.yaw), s.damage_pct, w);  // flat and instant down there
-    else launch_projectile(h, w, h.yaw, 100);
+    else
+        for (float off : shot_fan(h.owner)) {
+            if (in_maze(h.pos)) fire_javelin_dir(h, dir_of(h.yaw + off), s.damage_pct, w);  // flat and instant down there
+            else launch_projectile(h, w, h.yaw + off, 100);
+        }
+}
+
+// Which ways a throw goes: straight ahead, or a pair side by side once Artemis' Hunt is done.
+std::vector<float> Sim::shot_fan(uint8_t player) const {
+    return blessed(player, PactBoon::ExtraShot) ? std::vector<float>{-0.04f, 0.04f} : std::vector<float>{0.0f};
 }
 
 // The bow is drawn while fire is held and looses on release: a snatched shot is slow and weak, a full one hits hard.
@@ -89,7 +99,7 @@ bool Sim::tick_bow(Hero& h, bool held, float dt) {
         const float power = std::min(1.0f, h.draw / kBowFull);
         h.draw = 0;
         h.javelin_cd = weapon_stats(w.base).period * javelin_period(h.owner) / kJavelinPeriod;
-        launch_projectile(h, w, h.yaw, int(std::lround(60.0f + 180.0f * power * power)), 0.55f + 0.6f * power);
+        for (float off : shot_fan(h.owner)) launch_projectile(h, w, h.yaw + off, int(std::lround(60.0f + 180.0f * power * power)), 0.55f + 0.6f * power);
     }
     return true;
 }
@@ -277,7 +287,8 @@ void Sim::swing_weapon(Hero& h, const WeaponDef& w) {
     }
     const float half_cos = full_circle ? -2.0f : std::cos(s.arc_deg * 0.5f * kPi / 180.0f);
     const int damage = javelin_damage(h.owner) * pct / 100;
-    emit({Event::Type::Swing, h.id, weapon_code(w), h.pos, dir, int(std::lround(reach * 100.0f))});
+    // value: the reach in cm, negative when the swing sweeps all round
+    emit({Event::Type::Swing, h.id, weapon_code(w), h.pos, dir, int(std::lround(reach * 100.0f)) * (full_circle ? -1 : 1)});
     auto in_arc = [&](Vec2 at, float radius) {
         const Vec2 v = at - h.pos;
         const float d = length(v);

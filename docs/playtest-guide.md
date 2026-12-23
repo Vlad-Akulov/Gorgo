@@ -22,6 +22,7 @@ You start with two Workers, a Runner, 4 silver and 4 wood.
 1. Your Workers wait for orders. Right click them onto a silver mine. Click a Worker to build a Sawmill, then a Barracks:
    the picked Workers raise it, and when it is done right click them onto the Sawmill.
 2. Sow a Trader and right click an Athenian Farm or a trade post with it; Shift + right click sets the route's other end.
+   **.** (or the Idle button) finds Workers and Traders with nothing to do; Shift gives a builder its next site.
    Sow a few Workers and send them to work, then spearmen (1 silver 2 wood) and archers (3 silver 1 wood).
 3. Build a Tannery once the Spartan starts selling pelts.
 4. Press **U** (safe passage) when you would rather the Spartan reached you alive.
