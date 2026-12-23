@@ -312,6 +312,12 @@ void Bot::think_gods(Sim& sim, uint8_t player) {
         if (hero_alive && in_maze(hero_pos) && cast(Power::Turn)) return;  // shut him in and move the ways
         if (hero_alive && in_maze(hero_pos) && cast(Power::Mislead)) return;  // a whisper that points him at the Minotaur
         if (hero_alive && sim.shop().exists() && distance(hero_pos, sim.shop().pos) <= 20.0f && cast(Power::MarketFever)) return;
+        // Change the ground under him: a crag across the way he is running (not too often: it stays for the match).
+        if (const auto hh = sim.heroes().find(hero_id); hero_alive && !in_maze(hero_pos) && hh != sim.heroes().end() && clock_ >= next_reshape_ &&
+            length(hh->second.vel) > 3.0f && cast(Power::RaiseCrag, hero_pos + normalized(hh->second.vel) * (length(hh->second.vel) * sim.config().gods.warn_s + 8.0f))) {
+            next_reshape_ = clock_ + 60.0;
+            return;
+        }
         if (hero_alive && cast(Power::LameFoot)) return;
         if (hero_alive && in_maze(hero_pos) && cast(Power::WakeMinotaur)) return;  // the Labyrinth is where he hides
         if (hero_alive && !in_maze(hero_pos)) {
@@ -325,6 +331,10 @@ void Bot::think_gods(Sim& sim, uint8_t player) {
         if (hero_alive && cast(Power::Summon, hero_pos + Vec2{18.0f, 0})) return;
     } else {
         if (best >= 3 && cast(Power::GiantCrush, crowd)) return;  // Thebes leads: a giant to bring it down
+        if (best >= 4 && clock_ >= next_reshape_ && cast(Power::River, crowd)) {  // loose a river into their army
+            next_reshape_ = clock_ + 90.0;
+            return;
+        }
         if (best >= 6 && cast(Power::Plague)) return;
         if (best >= 3 && cast(Power::Smite, crowd)) return;
         if (best >= 4 && cast(Power::Earthquake, crowd)) return;

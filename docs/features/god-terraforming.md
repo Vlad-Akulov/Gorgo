@@ -17,7 +17,7 @@ Whoever is standing on a changed tile is set down beside it, and units plan thei
 
 - Sim: `game/src/terraform.cpp`; changed tiles replicate as objective kind 14 (schema.h).
 - The bridge applies them to the map the hero is predicted on; `map_view.gd` redraws the ground, rocks and minimap.
-- Bots do not use these yet.
+- The bot Gods raise a crag across the Spartan's path, or loose a river into a Theban crowd when Thebes leads (at most once a minute).
 
 Beasts go round a new crag or river. The optional `--monsters` roaming mode (not used by `tools/play`) keeps its own
 fixed routes and does not yet take reshaped ground into account.
