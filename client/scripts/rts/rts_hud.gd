@@ -211,7 +211,7 @@ func _ready() -> void:
 			var pb := Button.new()
 			pb.text = spec[1]
 			pb.custom_minimum_size = Vector2(104, 42)
-			pb.tooltip_text = "What Thebes pay you for an Arm. Refusing starves their doctrines, but they can smuggle Arms through the Exchange at 44."
+			pb.tooltip_text = "What Thebes pay you for an Arm. Refusing starves their doctrines: they can smuggle Arms through the Exchange, and seize your unescorted carts."
 			var act: int = spec[0]
 			pb.pressed.connect(func(): view.arms_policy(act))
 			prow.add_child(pb)
@@ -223,7 +223,7 @@ func _ready() -> void:
 		prow.add_child(forge_button)
 		grain_button = Button.new()
 		grain_button.custom_minimum_size = Vector2(104, 42)
-		grain_button.tooltip_text = "Close your Farms to Theban Traders: they cannot feed their army or sell your Grain, and you lose what they paid."
+		grain_button.tooltip_text = "Close your Farms to Theban Traders: they cannot feed their army or sell your Grain, and you lose what they paid. Their fighters may then seize your unescorted carts."
 		grain_button.pressed.connect(func(): view.grain_ban())
 		prow.add_child(grain_button)
 	for d in DOCTRINES:

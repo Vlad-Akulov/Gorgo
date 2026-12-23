@@ -32,6 +32,8 @@ struct AthensConfig {
     float ration_s_per_grain = 12.0f;
     float ration_cap_s = 120.0f;
     int ration_heal = 2;               // health a second for every Theban unit while fed
+    float seize_reach = 6.0f;          // a Theban fighter this close to an Athenian cart takes its load, while Athens shut Thebes out
+    float guard_reach = 9.0f;          // unless an Athenian fighter is this close to it
     int farm_price = 5;                // Bronze a Thebes Trader pays per Grain at an Athenian Farm (Athens keeps it)
     int arm_price = 22;                // Bronze a Theban pays per Arm at a Workshop
     int theban_arms_cap = 6;           // Arms a Theban can hold

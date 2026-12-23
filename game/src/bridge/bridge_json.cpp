@@ -81,6 +81,7 @@ const char* event_name(Event::Type t) {
         case Event::Type::Pact: return "pact";
         case Event::Type::Festival: return "festival";
         case Event::Type::GrainBan: return "grain_ban";
+        case Event::Type::CartSeized: return "cart_seized";
         case Event::Type::KleosGoal: return "kleos_goal";
         case Event::Type::GrainDelivered: return "grain_delivered";
         case Event::Type::GrainSold: return "grain_sold";

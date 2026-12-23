@@ -78,3 +78,7 @@ A Trader with goods aboard shows sacks and a crate, in the RTS view and to the S
   silver and Kleos now, no new Arms).
 - **J**: close the Farms to Theban Traders, or open them again. Closed, Thebes get no Grain to eat or to sell, and Athens
   lose what they paid. The trade posts still sell to Thebes. Thebes are told either way.
+
+**Seizures.** While Athens shut Thebes out (Farms closed, or Arms refused), a Theban fighter beside a loaded Athenian cart
+takes the load: Grain is turned to silver, timber goes back on the Theban pile. An Athenian fighter near the cart stops
+it, so withholding means escorting. Thebes can right click an Athenian Trader to walk with it and take each load.

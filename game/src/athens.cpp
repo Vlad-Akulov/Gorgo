@@ -39,6 +39,29 @@ bool Sim::grain_kept() const {
     return false;
 }
 
+// Shutting Thebes out (no Arms, or no Grain) makes the road a fair place to help themselves: a Theban fighter beside an
+// unguarded Athenian cart takes what it carries. Grain is sold for silver, timber goes back on the Theban pile.
+void Sim::tick_seizures() {
+    if (!grain_kept() && arms_policy() != ArmsPolicy::Refuse) return;
+    const AthensConfig& a = config_.athens;
+    auto fighter_near = [&](Faction city, Vec2 at, float reach) -> const Unit* {
+        for (const auto& [id, u] : units_)
+            if (u.hp > 0 && u.kind != UnitKind::Trader && u.kind != UnitKind::Worker && u.owner < players_.size() && players_[u.owner].faction == city && distance(u.pos, at) <= reach)
+                return &u;
+        return nullptr;
+    };
+    for (auto& [id, cart] : units_) {
+        if (cart.kind != UnitKind::Trader || cart.hp <= 0 || (cart.cargo <= 0 && cart.timber <= 0) || cart.owner >= players_.size() || players_[cart.owner].faction != Faction::Athens) continue;
+        const Unit* taker = fighter_near(Faction::Thebes, cart.pos, a.seize_reach);
+        if (!taker || fighter_near(Faction::Athens, cart.pos, a.guard_reach)) continue;
+        Player& thief = players_[taker->owner];
+        thief.bronze += double(cart.cargo * config_.trade.port_bronze);
+        thief.wood += cart.timber;
+        emit({Event::Type::CartSeized, id, taker->owner, cart.pos, {}, cart.cargo + cart.timber});
+        cart.cargo = 0, cart.timber = 0;
+    }
+}
+
 bool Sim::rations_wanted() const {
     for (const Player& p : players_)
         if (p.faction == Faction::Thebes && p.wants_rations) return true;

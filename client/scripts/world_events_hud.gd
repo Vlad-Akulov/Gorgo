@@ -201,9 +201,14 @@ func _on_cue(ev: Dictionary) -> void:
 				_say("Grain is in: your people heal for %d s" % value, gold)
 			elif f == Net.FACTION_ATHENS:
 				_sale("rations", "Thebes are eating your Grain", 0)
+		"cart_seized":
+			if f == Net.FACTION_THEBES:
+				_say("Your fighters seized an Athenian cart's load", gold)
+			elif f == Net.FACTION_ATHENS:
+				_say("Thebes seized a cart's load on the road: escort your Traders", red, URGENT)
 		"grain_ban":
 			if f == Net.FACTION_THEBES:
-				_say("Athens close their Farms to your Traders" if a == 1 else "Athens open their Farms to your Traders again", red if a == 1 else gold)
+				_say("Athens close their Farms to you: your fighters may now seize their carts" if a == 1 else "Athens open their Farms to your Traders again", red if a == 1 else gold)
 			elif f == Net.FACTION_ATHENS:
 				_say("Your Farms are closed to Thebes" if a == 1 else "Thebes may buy at your Farms again", gold)
 		"festival":
@@ -223,7 +228,7 @@ func _on_cue(ev: Dictionary) -> void:
 		"arms_policy":
 			if f == Net.FACTION_THEBES:
 				_say(["Athens sells you Arms at the fair price again: %d silver" % value, "Athens raises the price of Arms to %d silver: your doctrines cost more" % value,
-					"Athens refuses you Arms! H now sends units to smuggle them at the Exchange, at double the fair price"][clampi(a, 0, 2)], gold if a == 0 else red, URGENT)
+					"Athens refuses you Arms! H now smuggles them through the Exchange at double the price, and your fighters may seize Athens' carts"][clampi(a, 0, 2)], gold if a == 0 else red, URGENT)
 			elif f == Net.FACTION_ATHENS:
 				_say(["You sell Thebes Arms at the fair price", "You raise the price of Arms to Thebes", "You refuse Thebes any Arms"][clampi(a, 0, 2)], gold)
 		"arms_bought":
