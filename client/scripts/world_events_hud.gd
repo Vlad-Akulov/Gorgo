@@ -207,7 +207,7 @@ func _on_cue(ev: Dictionary) -> void:
 			elif f == Net.FACTION_MERCHANTS:
 				_say("A city hired one of your guards (+%d Silver)" % value, gold)
 		"import_landed":
-			var what := "%d Arms" % value if a == 1 else "%d timber" % value
+			var what := "%d Arms" % value if a == 1 else "%d timber" % value  # (timber is stacked at the Workshops)
 			if mine:
 				_say("A Corinthian ship brought you %s" % what, gold)
 			elif f == Net.FACTION_MERCHANTS:

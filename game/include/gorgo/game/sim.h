@@ -772,6 +772,7 @@ private:
     bool fetch_timber(Unit& u);
     void tick_seizures();
     bool land_import(Import cargo);
+    int stack_timber(uint8_t owner, int n);
     void festival_sale(Player& seller, int grain);
     CommandResult escort_command(uint8_t player, const Command& c);
     void follow_escort(Unit& u);

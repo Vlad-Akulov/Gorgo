@@ -182,10 +182,9 @@ bool Sim::land_import(Import cargo) {
     for (uint8_t i = 0; i < players_.size(); ++i) {
         Player& q = players_[i];
         if (q.faction != (arms ? Faction::Thebes : Faction::Athens)) continue;
-        const int n = arms ? std::min(m.import_arms, config_.athens.theban_arms_cap - q.arms) : m.import_timber;
+        const int n = arms ? std::min(m.import_arms, config_.athens.theban_arms_cap - q.arms) : stack_timber(i, m.import_timber);
         if (n <= 0) return false;
         if (arms) q.arms += n;
-        else q.wood += n;
         add_kleos(Faction::Merchants, m.import_kleos);
         emit({Event::Type::ImportLanded, uint32_t(cargo), i, port_.pos, {}, n});
         return true;
