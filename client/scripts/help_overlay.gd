@@ -213,6 +213,7 @@ func _ready() -> void:
 	layer = 60
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
+	add_to_group(UiKit.COVER)
 	var data: Dictionary = {1: SPARTA, 2: THEBES, 3: ARGO, 4: GODS, 5: MERCHANTS, 6: SPECTATOR, 8: ATHENS}.get(faction, SPARTA)
 
 	var dim := ColorRect.new()

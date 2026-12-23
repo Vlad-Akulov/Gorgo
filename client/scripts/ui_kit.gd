@@ -48,6 +48,15 @@ const HINTS := {
 }
 
 
+## The panels that take over the screen (Esc help, Settings, Relations). While one is open the keys, clicks and camera
+## behind it do nothing; the match runs on. Each joins the group and says is_open().
+const COVER := "screen_cover"
+
+
+static func covered(tree: SceneTree) -> bool:
+	return tree.get_nodes_in_group(COVER).any(func(p: Node) -> bool: return p.is_open())
+
+
 static func hint_for(faction: int) -> String:
 	return str(HINTS.get(faction, "Esc help"))
 

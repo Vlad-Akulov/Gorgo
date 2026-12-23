@@ -65,28 +65,36 @@ def soft_mane(mat):
         away = V((p.x, 0, p.z - 1.64))
         return away.normalized() * (0.25 + max(0.0, p.y - 0.9) * 1.6) + V((0, -0.85, -0.75))
 
-    under = coat("maneunder", mass, mat, 330, flow, 0.45, 0.040, colour, chimera.MANE_TIP, lift=0.03, jitter=0.07,
-                 wave=0.26, seed=5, rings=7, fall=0.22, shade_root=0.82, profile=LOCK)
-    over = coat("maneover", mass, mat, 300, flow, lambda p: 0.38 + max(0.0, min(0.14, (1.1 - p.y) * 0.25)), 0.026, colour,
-                mix(chimera.MANE_FACE, chimera.MANE, 0.35), lift=0.16, jitter=0.08, wave=0.30, seed=8, rings=7, fall=0.25,
-                shade_root=0.88, profile=LOCK)
+    under = coat("maneunder", mass, mat, 260, flow, 0.44, 0.056, colour, chimera.MANE_TIP, lift=0.04, jitter=0.10,
+                 wave=0.42, seed=5, rings=6, fall=0.18, shade_root=0.80, clumps=True, flick=0.01)
+    over = coat("maneover", mass, mat, 220, flow, lambda p: 0.40 + max(0.0, min(0.16, (1.1 - p.y) * 0.28)), 0.036, colour,
+                mix(chimera.MANE_FACE, chimera.MANE, 0.35), lift=0.12, jitter=0.16, wave=0.46, seed=8, rings=6, fall=0.34,
+                shade_root=0.85, clumps=True, flick=0.07)
     frame = []
     rnd = random.Random(11)
-    for row, (count, reach, shade) in enumerate(((44, 0.34, chimera.MANE_FACE), (44, 0.45, mix(chimera.MANE_FACE, chimera.MANE, 0.5)),
-                                                 (40, 0.56, chimera.MANE))):
-        for i in range(count):  # rooted round the face, curving out a little and then lying back and down
-            a = 2 * math.pi * (i + 0.5 * row) / count + rnd.uniform(-0.05, 0.05)
+    for row, (count, reach, shade) in enumerate(((34, 0.34, chimera.MANE_FACE), (34, 0.47, mix(chimera.MANE_FACE, chimera.MANE, 0.5)),
+                                                 (30, 0.58, chimera.MANE))):
+        for i in range(count):  # tresses round the face: out, back and down, their ends tossed up again
+            a = 2 * math.pi * (i + 0.5 * row) / count + rnd.uniform(-0.09, 0.09)
             out = V((math.cos(a), 0, math.sin(a)))
+            along = V((-out.z, 0, out.x))
             root = V((out.x * (0.205 + row * 0.060), 1.14 - row * 0.078, 1.64 + out.z * (0.235 + row * 0.064)))
             bib = max(0.0, -out.z - 0.25)  # under the chin it grows long and hangs on the chest
-            ln = reach * rnd.uniform(0.8, 1.2) * (1.0 + bib * 0.25)
-            fall = V((0, 0, -ln * (0.30 if out.z > 0.3 else 0.55 + bib * 0.1)))
-            path = [root, root + out * ln * 0.28 + V((0, -ln * 0.24, 0)), root + out * ln * 0.38 + V((0, -ln * 0.62, 0)) + fall * 0.45,
-                    root + out * ln * 0.36 + V((0, -ln * 0.98, 0)) + fall]
-            pts = spline(path, 7)
+            ln = reach * rnd.uniform(0.65, 1.40) * (1.0 + bib * 0.25)
+            top = max(0.0, out.z)  # on the crown they lie back along the skull, not up in the air
+            fall = V((0, 0, -ln * (0.52 + bib * 0.1 + top * 0.25)))
+            bend = along * ln * rnd.uniform(0.10, 0.18) * (1 if out.x > 0 else -1)  # both sides sweep alike
+            toss = out * ln * rnd.uniform(-0.06, 0.12) * (1.0 - top) + V((0, 0, ln * rnd.uniform(0.0, 0.14) * (1.0 - top)))
+            bend *= 1.0 - 0.7 * top
+            out = V((out.x, 0, out.z * (1.0 - 0.45 * top)))
+            path = [root, root + out * ln * 0.34 + V((0, -ln * 0.20, 0)) + bend,
+                    root + out * ln * 0.46 + V((0, -ln * 0.55, 0)) - bend * 0.6 + fall * 0.40,
+                    root + out * ln * 0.46 + V((0, -ln * 0.90, 0)) + fall * 0.85 + toss]
+            pts = spline(path, 6)
             up = (V((0, 0.8, 0)) + out * 0.6).normalized()
-            ups = [up.lerp(out, min(1.0, k / 3)).normalized() for k in range(7)]
-            frame.append(ribbon("frame", pts, ups, 0.028, profile=LOCK, mat=mat, colour=lambda t, c=shade: mix(mix(c, (0, 0, 0), 0.12), mix(c, chimera.MANE, 0.35), min(1.0, t * 1.6))))
+            ups = [up.lerp(out, min(1.0, k / 3)).normalized() for k in range(6)]
+            frame.append(clump("frame", pts, ups, 0.036, lambda t, c=shade: mix(mix(c, (0, 0, 0), 0.12), mix(c, chimera.MANE, 0.35), min(1.0, t * 1.6)),
+                               mat, fork=(rnd.uniform(0.6, 1.4), rnd.uniform(0.2, 1.0))))
     for i in range(26):  # the forelock: rooted on the brow and swept back up into the mane
         x = (i / 25 - 0.5) * 0.30 + rnd.uniform(-0.01, 0.01)
         z = 1.835 - x * x * 1.6 - (0.03 if i % 2 else 0.0)

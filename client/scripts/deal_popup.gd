@@ -35,7 +35,7 @@ var _offered := false
 
 
 func _ready() -> void:
-	layer = 70
+	layer = 50  # under the Relations panel and the Esc help, which cover its buttons
 	var stack := VBoxContainer.new()  # down the right side, out of the middle of the view
 	stack.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	stack.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -123,7 +123,7 @@ func _process(_dt: float) -> void:
 ## While an offer stands, Enter and \ answer it and go no further.
 func _input(event: InputEvent) -> void:
 	var k := event as InputEventKey
-	if k == null or not _panel.visible or not (k.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_BACKSLASH]):
+	if k == null or not _panel.visible or UiKit.covered(get_tree()) or not (k.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_BACKSLASH]):
 		return
 	if k.pressed and not k.echo:
 		_reply(k.keycode != KEY_BACKSLASH)

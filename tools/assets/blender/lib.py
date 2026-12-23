@@ -384,6 +384,8 @@ def feather_wing(s, shoulder, elbow, wrist, tip, main, end, cover, mat, ragged=0
     sh, el, wr, tp = [V((s * p[0], p[1], p[2])) for p in (shoulder, elbow, wrist, tip)]
     parts = [tube("arm", [sh, el, wr, wr.lerp(tp, 0.45)], [bone_r, bone_r * 0.8, bone_r * 0.55, bone_r * 0.2], cover, mat, sides=8, rings=14)]
 
+    flight = []  # root and tip of each flight feather, from the shoulder outward
+
     def add(at, d, ln, w, lift=0.0, c=main, e=end):
         ln *= 1.0 - (rnd.random() * ragged if rnd.random() < 0.6 else 0.0)
         if soft:  # lit from in front and above, as the whole spread wing is
@@ -396,10 +398,29 @@ def feather_wing(s, shoulder, elbow, wrist, tip, main, end, cover, mat, ragged=0
         at = wr.lerp(tp, 0.45 * t)
         d = V((s * (0.12 + 0.88 * t), -(1.0 - 0.72 * t) * (1.0 - 0.6 * hang), -0.05 + 0.07 * t - hang * (1.0 - 0.8 * t)))
         add(at, d, (0.85 + 0.45 * math.sin(math.pi * (0.25 + 0.75 * t) * 0.85)) * scale, (0.175 if soft else 0.105) * scale, -0.006 * i)
+        flight.append((1, at + V((0, 0, -0.006 * i)), d.normalized(), parts[-1], 0.80 - 0.38 * t))  # fingers free only at the end
     for i in range(16):  # secondaries
         t = i / 15
         at = sh.lerp(el, t * 2) if t < 0.5 else el.lerp(wr, t * 2 - 1)
         add(at, V((s * 0.14 * t, -1.0 + 0.55 * hang, -0.14 - hang)), (0.62 + 0.24 * t) * scale, (0.135 if soft else 0.11) * scale, -0.02)
+        flight.append((0, at + V((0, 0, -0.02)), V((s * 0.14 * t, -1.0 + 0.55 * hang, -0.14 - hang)).normalized(), parts[-1], 0.86))
+    if soft:  # one unbroken vane behind the flight feathers, so no sky shows between them as through a comb
+        facing = V((s * 0.15, 0.75, 0.66)).normalized()
+        flight.sort(key=lambda f: (f[0], (f[1] - sh).length))
+        verts, faces, cols = [], [], []
+        steps = 5
+        for _, at, d, ob, reach in flight:
+            tip = max((v.co for v in ob.data.vertices), key=lambda p: (p - at).length)
+            for k in range(steps):
+                u = k / (steps - 1) * reach
+                verts.append(at.lerp(tip, u) - facing * 0.022)
+                cols.append(mix(main, end, max(0.0, u - 0.45) * 1.5) if k else main)
+        for i in range(len(flight) - 1):
+            for k in range(steps - 1):
+                a, b = i * steps + k, (i + 1) * steps + k
+                faces.append((a, b, b + 1, a + 1))
+        cols = [tuple(x * 0.94 for x in c) for c in cols]
+        parts.append(_strip("vane", verts, faces, [facing] * len(verts), cols, mat))
     rows = ((0.50, 0.085, 0.022), (0.32, 0.075, 0.045), (0.19, 0.062, 0.068)) if soft else ((0.44, 0.075, 0.025), (0.24, 0.06, 0.055))
     for row, (ln, w, lift) in enumerate(rows):
         for i in range(18):
@@ -477,8 +498,63 @@ def ribbon(name, centres, normals, width, colour, mat, profile=FUR, roof=0.22, s
     return ob
 
 
+CLUMP = (0.45, 0.85, 1.0, 0.95, 0.80, 0.56)
+
+
+def clump(name, centres, normals, width, colour, mat, streak=0.42, fork=(1.0, 0.45)):
+    """A lock of many hairs rather than a strip: two ridges with a dark parting between and beside them, ending in
+    two fine points of unequal length. It is shaded by the form underneath, rolled with the ridges."""
+    across = ((-1.0, -0.40, 1.0 - streak), (-0.5, 0.42, 1.0 + streak), (0.0, -0.06, 1.0 - streak),
+              (0.5, 0.46, 1.0 + streak * 0.6), (1.0, -0.40, 1.0 - streak))
+    n, m = len(centres), len(across)
+    verts, shade_n, cols = [], [], []
+    for i in range(n):
+        up = normals[i].normalized()
+        d = (centres[min(i + 1, n - 1)] - centres[max(i - 1, 0)]).normalized()
+        side = d.cross(up).normalized()
+        w = width * CLUMP[min(i, len(CLUMP) - 1)]
+        c = colour(i / n)
+        for k, h, shade in across:
+            verts.append(centres[i] + side * (k * w) + up * (h * w))
+            shade_n.append((up + side * (k * 0.55)).normalized())
+            cols.append(tuple(min(1.0, x * shade) for x in c))
+    d = (centres[-1] - centres[-2]).normalized()
+    side = d.cross(normals[-1]).normalized()
+    w = width * CLUMP[min(n - 1, len(CLUMP) - 1)]
+    for at, reach in ((-0.5, fork[0]), (0.5, fork[1])):
+        verts.append(centres[-1] + side * (at * w * 1.3) + d * (w * 1.1 * reach))
+        shade_n.append(normals[-1].normalized())
+        cols.append(colour(1.0))
+    faces = []
+    for i in range(n - 1):
+        for k in range(m - 1):
+            a = i * m + k
+            faces.append((a, a + 1, a + m + 1, a + m))
+    a = (n - 1) * m
+    faces += [(a, a + 1, n * m), (a + 1, a + 2, n * m), (a + 2, a + 3, n * m + 1), (a + 3, a + 4, n * m + 1)]
+    return _strip(name, verts, faces, shade_n, cols, mat)
+
+
+def _strip(name, verts, faces, shade_n, cols, mat):
+    """A mesh with its own shading normals, each face wound to face the way they do."""
+    out = []
+    for f in faces:
+        face_n = (verts[f[1]] - verts[f[0]]).cross(verts[f[2]] - verts[f[0]])
+        out.append(f if face_n.dot(shade_n[f[0]] + shade_n[f[2]]) >= 0 else tuple(reversed(f)))
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(verts, [], out)
+    for p in me.polygons:
+        p.use_smooth = True
+    me.materials.append(mat)
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    set_colors(ob, cols)
+    me.normals_split_custom_set_from_vertices(shade_n)
+    return ob
+
+
 def coat(name, surface, mat, count, flow, length, width, base, tip, keep=None, lift=0.10, seed=4, jitter=0.12,
-         wave=0.0, fall=0.15, rings=6, profile=FUR, shade_root=0.78):
+         wave=0.0, fall=0.15, rings=6, profile=FUR, shade_root=0.78, clumps=False, flick=0.0):
     """Locks rooted on a skin that creep over it the way flow(p) runs, each tip resting on the one below: a groomed
     pelt or a bird's body feathers. base may be a colour or a function of the root; the tip blends toward `tip`."""
     rnd = random.Random(seed)
@@ -501,6 +577,8 @@ def coat(name, surface, mat, count, flow, length, width, base, tip, keep=None, l
         ln = (length(p) if callable(length) else length) * rnd.uniform(0.82, 1.18)
         w = width * rnd.uniform(0.85, 1.15)
         phase, turn = rnd.uniform(0, 6.28), rnd.uniform(-jitter, jitter)
+        if clumps:  # neighbours wave together, so the whole coat flows in tresses
+            phase = p.y * 7.0 + p.z * 5.0 + abs(p.x) * 6.0 + phase * 0.12
         over = rnd.uniform(0.004, 0.012)  # each sits a little differently, so none fight for the same depth
         at, up = p.copy(), n.copy()
         centres, normals = [], []
@@ -511,11 +589,13 @@ def coat(name, surface, mat, count, flow, length, width, base, tip, keep=None, l
             d = d.normalized() if d.length > 0.05 else V((0, 0, -1))
             side = d.cross(up).normalized()
             d = (d + side * (turn + wave * math.cos(phase + t * 4.2))).normalized()
-            centres.append(at + up * (over + 0.22 * w + lift * ln * t))  # its edges stay clear of the skin
+            centres.append(at + up * (over + 0.22 * w + lift * ln * t + flick * ln * t ** 3))  # its edges stay clear of the skin
             normals.append(up.copy())
             q = at + d * (ln / (rings - 1))
             hit, hn, _, _ = tree.find_nearest(q)
-            if hit is None or (q - hit).dot(hn) > ln * 0.25:  # run off an edge: hang on from here
+            if clumps and hit is not None:  # tresses stay on the mass: none sticks out into the air
+                at, up = hit, up.lerp(hn, 0.7).normalized()
+            elif hit is None or (q - hit).dot(hn) > ln * 0.25:  # run off an edge: hang on from here
                 at = q
             else:
                 at, up = hit, up.lerp(hn, 0.7).normalized()
@@ -528,7 +608,10 @@ def coat(name, surface, mat, count, flow, length, width, base, tip, keep=None, l
             s = shade_root + (1.0 - shade_root) * min(1.0, t * 2.0)
             return tuple(x * s for x in c)
 
-        locks.append(ribbon(name, centres, normals, w, along, mat, profile=profile))
+        if clumps:
+            locks.append(clump(name, centres, normals, w, along, mat, fork=(rnd.uniform(0.6, 1.3), rnd.uniform(0.2, 1.0))))
+        else:
+            locks.append(ribbon(name, centres, normals, w, along, mat, profile=profile))
     return join(locks, name)
 
 
@@ -540,4 +623,4 @@ def soft_feather(a, direction, length, width, main, end, mat, facing, droop=0.06
     up = V(facing) - d * V(facing).dot(d)
     up.normalize()
     return ribbon("feather", pts, [up] * len(pts), width, lambda t: mix(main, end, max(0.0, t - 0.45) * 1.5), mat,
-                  profile=VANE, roof=0.10, soften=0.30, shaft=1.35)
+                  profile=VANE, roof=0.06, soften=0.14, shaft=1.14)
