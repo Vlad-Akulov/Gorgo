@@ -201,15 +201,11 @@ TEST(safe_passage_keeps_a_loaded_spartan_alive_and_pays_him_more) {
     const uint8_t sp = sim.add_player(Faction::Sparta, "s", false), at = sim.add_player(Faction::Athens, "a", false);
     sim.begin_match();
     for (int i = 0; i < 60 * 10; ++i) sim.tick();
-    Command offer;
-    offer.type = Command::Type::Sell;
-    offer.building = kOfferConduct;
-    CHECK(sim.command(sp, offer) != CommandResult::Ok);  // only a city can offer it
-    CHECK(sim.command(at, offer) == CommandResult::Ok);
+    CHECK(!sim.offers_conduct(at));
+    CHECK(sim.set_stance(at, Faction::Sparta, Stance::Friendly) == CommandResult::Ok);
+    CHECK(sim.offers_conduct(at));
     const Hero& h = sim.heroes().at(sim.player(sp)->hero);
-    CHECK(!sim.spares(at, h));  // empty-handed he is fair game
     sim.give_adamant_for_tests(sp, 1);
-    CHECK(sim.spares(at, h));
     sim.teleport_hero(h.id, sim.shop().pos);
     sim.give_silver_for_tests(at, 20);
     const double city = sim.player(at)->bronze, purse = sim.player(sp)->drachma;
@@ -219,7 +215,7 @@ TEST(safe_passage_keeps_a_loaded_spartan_alive_and_pays_him_more) {
     CHECK(sim.command(sp, sell) == CommandResult::Ok);
     CHECK(city - sim.player(at)->bronze == 2 * sim.config().adamant.price);
     CHECK(sim.player(sp)->drachma - purse >= sim.config().adamant.drachma * 1.2);
-    CHECK(sim.command(at, offer) == CommandResult::Ok);
+    CHECK(sim.set_stance(at, Faction::Sparta, Stance::Enemy) == CommandResult::Ok);
     CHECK(!sim.offers_conduct(at));
 }
 

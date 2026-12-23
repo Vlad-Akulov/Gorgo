@@ -77,14 +77,14 @@ bool Sim::tick_rush(Unit& u, float dt) {
     u.pos = slide(u.pos, u.rush_dir * step, stats_of(u.kind).radius);
     u.moving = true;
     for (auto& [id, h] : heroes_) {
-        if (!h.alive || spares(u.owner, h) || distance(h.pos, u.pos) > stats_of(u.kind).radius + 0.8f) continue;
+        if (!h.alive || !hostile(u.owner, h.owner) || distance(h.pos, u.pos) > stats_of(u.kind).radius + 0.8f) continue;
         if (h.z - map_->ground_height(h.pos) > 1.4f) continue;  // jumped clean over it
         u.rush_left = 0;
         if (shield_faces(h, u.rush_dir)) {
-            if (u.kind == UnitKind::Brute) damage_hero(h, r->damage / 2);  // no shield stops a Brute
+            if (u.kind == UnitKind::Brute) damage_hero(h, r->damage / 2, 100, true, u.owner);  // no shield stops a Brute
             else u.stun = u.kind == UnitKind::Runner ? kParried : kTurned;
         } else {
-            damage_hero(h, r->damage);
+            damage_hero(h, r->damage, 100, true, u.owner);
         }
         return true;
     }

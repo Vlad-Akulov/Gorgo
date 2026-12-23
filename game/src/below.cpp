@@ -42,7 +42,7 @@ int Sim::cast_below(Vec2 at) {
     const Vec2 pit = maze_pits_[size_t(casts_++) % maze_pits_.size()];
     std::vector<std::pair<float, uint32_t>> caught;
     for (const auto& [id, u] : units_)
-        if (u.hp > 0 && !in_maze(u.pos) && distance(u.pos, at) <= g.cast_radius) caught.push_back({distance(u.pos, at), id});
+        if (u.hp > 0 && !gods_spare(u.owner) && !in_maze(u.pos) && distance(u.pos, at) <= g.cast_radius) caught.push_back({distance(u.pos, at), id});
     std::sort(caught.begin(), caught.end());
     if (caught.size() > size_t(g.cast_max)) caught.resize(size_t(g.cast_max));
     int fell = 0;
@@ -59,7 +59,7 @@ int Sim::cast_below(Vec2 at) {
     for (auto& [id, u] : units_)  // nobody walks with a Trader into the dark
         if (const Unit* cart = u.escort ? find_unit(u.escort) : nullptr; cart && in_maze(cart->pos) != in_maze(u.pos)) u.escort = 0;
     for (auto& [id, h] : heroes_) {
-        if (!h.alive || h.shield > 0 || in_maze(h.pos) || distance(h.pos, at) > g.cast_radius) continue;
+        if (!h.alive || h.shield > 0 || gods_spare(h.owner) || in_maze(h.pos) || distance(h.pos, at) > g.cast_radius) continue;
         h.pos = pit, h.vel = {}, h.dash_left = 0;
         h.z = h.vz = 0;
         ++fell;

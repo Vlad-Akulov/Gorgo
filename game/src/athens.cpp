@@ -20,46 +20,11 @@ bool Sim::athens_present() const {
     return false;
 }
 
-bool Sim::timber_refused() const {
-    for (const Player& p : players_)
-        if (p.faction == Faction::Thebes && !p.sells_timber) return true;
-    return false;
-}
-
 int Sim::loaded_carts(Faction city) const {
     int n = 0;
     for (const auto& [id, u] : units_)
         n += u.kind == UnitKind::Trader && u.hp > 0 && (u.cargo > 0 || u.timber > 0) && u.owner < players_.size() && players_[u.owner].faction == city;
     return n;
-}
-
-bool Sim::grain_kept() const {
-    for (const Player& p : players_)
-        if (p.faction == Faction::Athens && p.grain_kept) return true;
-    return false;
-}
-
-// Shutting Thebes out (no Arms, or no Grain) makes the road a fair place to help themselves: a Theban fighter beside an
-// unguarded Athenian cart takes what it carries. Grain is sold for silver, timber goes back on the Theban pile.
-void Sim::tick_seizures() {
-    if (!grain_kept() && arms_policy() != ArmsPolicy::Refuse) return;
-    const AthensConfig& a = config_.athens;
-    auto fighter_near = [&](Faction city, Vec2 at, float reach) -> const Unit* {
-        for (const auto& [id, u] : units_)
-            if (u.hp > 0 && u.kind != UnitKind::Trader && u.kind != UnitKind::Worker && u.owner < players_.size() && players_[u.owner].faction == city && distance(u.pos, at) <= reach)
-                return &u;
-        return nullptr;
-    };
-    for (auto& [id, cart] : units_) {
-        if (cart.kind != UnitKind::Trader || cart.hp <= 0 || (cart.cargo <= 0 && cart.timber <= 0) || cart.owner >= players_.size() || players_[cart.owner].faction != Faction::Athens) continue;
-        const Unit* taker = fighter_near(Faction::Thebes, cart.pos, a.seize_reach);
-        if (!taker || fighter_near(Faction::Athens, cart.pos, a.guard_reach)) continue;
-        Player& thief = players_[taker->owner];
-        thief.bronze += double(cart.cargo * config_.trade.port_bronze);
-        thief.wood += cart.timber;
-        emit({Event::Type::CartSeized, id, taker->owner, cart.pos, {}, cart.cargo + cart.timber});
-        cart.cargo = 0, cart.timber = 0;
-    }
 }
 
 bool Sim::rations_wanted() const {
@@ -212,23 +177,17 @@ CommandResult Sim::arms_policy_command(uint8_t player_index, const Command& c) {
     if (c.building == kPactAct) return pact_command(player_index);
     if (c.building == kHireGuardAct) return hire_guard(player_index);
     if (c.building == kOfferingAct) return offering(player_index);
-    if (c.building == kGrainAct || c.building == kGrainAct + 1) {
-        const bool keep = c.building == kGrainAct + 1;
-        if (keep != p.grain_kept) emit({Event::Type::GrainBan, uint32_t(keep), player_index, {}, {}, 0});
-        p.grain_kept = keep;
-        return CommandResult::Ok;
-    }
     if (c.building == kForgeAct || c.building == kForgeAct + 1) {
         p.market_first = c.building == kForgeAct + 1;
         return CommandResult::Ok;
     }
-    if (c.building < kArmsPolicyAct || c.building > kArmsPolicyAct + 2) return CommandResult::Invalid;
+    if (c.building < kArmsPolicyAct || c.building > kArmsPolicyAct + 1) return CommandResult::Invalid;
     const ArmsPolicy want = ArmsPolicy(c.building - kArmsPolicyAct);
     if (want == p.arms_policy) return CommandResult::Ok;
     if (p.arms_policy_cd > 0) return CommandResult::QueueFull;
     p.arms_policy = want;
     p.arms_policy_cd = config_.athens.arms_policy_cooldown_s;
-    const int price = want == ArmsPolicy::Refuse ? 0 : workshop_arm_price();
+    const int price = workshop_arm_price();
     emit({Event::Type::ArmsPolicy, uint32_t(want), player_index, {}, {}, price});
     return CommandResult::Ok;
 }
@@ -257,7 +216,7 @@ void Sim::tick_athens(float dt) {
     }
     for (Player& p : players_) p.arms_policy_cd = std::max(0.0f, p.arms_policy_cd - dt), p.offering_cd = std::max(0.0f, p.offering_cd - dt);
     // The Thebes buy Arms by standing a unit at a Workshop (the same way they trade at the shop), at Athens' price.
-    const bool refused = arms_policy() == ArmsPolicy::Refuse;
+    const bool refused = !trade_open(Faction::Athens, Faction::Thebes);
     const int price = refused ? a.smuggled_arm_price : workshop_arm_price();
     for (Player& buyer : players_) {
         if (buyer.faction != Faction::Thebes || buyer.arms >= a.theban_arms_cap || buyer.bronze < price) continue;
@@ -307,6 +266,7 @@ CommandResult Sim::offering(uint8_t player_index) {
     Player& p = players_[player_index];
     const AthensConfig& a = config_.athens;
     if (!config_.economy.scarce) return CommandResult::NotAllowed;
+    if (stance(player_index, Faction::Gods) == Stance::Enemy) return CommandResult::NotAllowed;  // Delphi takes nothing from a declared enemy
     if (p.offering_cd > 0) return CommandResult::OnCooldown;
     if (p.bronze < a.offering_silver) return CommandResult::CannotAfford;
     if (p.faction == Faction::Thebes) {

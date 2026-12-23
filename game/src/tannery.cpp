@@ -6,13 +6,8 @@
 namespace gorgo::game {
 
 bool Sim::offers_conduct(uint8_t city) const {
-    return config_.economy.scarce && city < players_.size() && players_[city].conduct && players_[city].conduct_broken <= 0;
-}
-
-bool Sim::spares(uint8_t city, const Hero& h) const {
-    if (!offers_conduct(city) || h.owner >= players_.size()) return false;
-    const Player& spartan = players_[h.owner];
-    return spartan.pelts > 0 || spartan.adamant > 0;
+    return config_.economy.scarce && city < players_.size() && (players_[city].faction == Faction::Thebes || players_[city].faction == Faction::Athens) &&
+           stance(city, Faction::Sparta) == Stance::Friendly;
 }
 
 int Sim::armour_level(uint8_t player) const { return player < players_.size() ? (std::min(players_[player].gear, config_.tannery.max_gear) + 1) / 2 : 0; }
@@ -81,7 +76,7 @@ bool Sim::delve_at_mouth(uint8_t player, float dt) {
 }
 
 void Sim::tick_tannery(float dt) {
-    for (Player& p : players_) p.conduct_broken = std::max(0.0f, p.conduct_broken - dt);
+    for (Player& p : players_) p.wronged = std::max(0.0f, p.wronged - dt);
     for (const auto& [id, b] : buildings_) {
         if (b.kind != BuildingKind::Tannery || b.hp <= 0 || b.build_left > 0 || b.owner >= players_.size()) continue;
         Player& p = players_[b.owner];

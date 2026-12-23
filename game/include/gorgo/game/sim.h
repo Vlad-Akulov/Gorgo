@@ -119,13 +119,19 @@ inline HeroInput with_speed(HeroInput in, int speed_pct) {
 }
 
 struct Command {
-    enum class Type : uint8_t { Move = 1, AttackMove = 2, Stop = 3, Sow = 4, Build = 5, Buy = 6, Loot = 7, Sell = 8, Power = 9, Trade = 10, Disband = 11, Escort = 12 };  // Buy: the item id in `building`
+    enum class Type : uint8_t { Move = 1, AttackMove = 2, Stop = 3, Sow = 4, Build = 5, Buy = 6, Loot = 7, Sell = 8, Power = 9, Trade = 10, Disband = 11, Escort = 12, Stance = 13 };  // Buy: the item id in `building`; Stance: faction | stance << 8
     Type type = Type::Stop;
     std::vector<uint32_t> units;  // for Move, AttackMove, Stop
     Vec2 target;                  // metres, for Move and AttackMove; for Build, where the new tooth field goes
     uint32_t building = 0;        // for Trade: the action (merchants.h); for Sow: the tooth field
     UnitKind kind = UnitKind::Runner;  // for Sow
 };
+
+// What a seat holds toward another faction (docs/features/relations.md). Enemy: its fighters and towers attack on
+// sight, and trade between them is shut. Neutral: they hold fire, and turn Enemy when hit. Friendly: never attacked.
+enum class Stance : uint8_t { Neutral = 0, Friendly = 1, Enemy = 2 };
+inline constexpr size_t kStanceSlots = 9;  // indexed by Faction
+inline constexpr int kStanceByBlow = 4;    // Event::Type::Stance value bit: a hit did it (or, from a friend, warned)
 
 enum class CommandResult : uint8_t {
     Ok,
@@ -184,7 +190,7 @@ struct Event {
         RationsIn,        // a = tooth field id, b = the Theban player, value = seconds the army is now fed for
         Pact,             // a = PactKind, b = what happened (kPactOffered.. in athens.h), value = how much is owed
         Festival,         // at the port: a = 1 opened (value = seconds), 2 over (value = Grain brought)
-        GrainBan,         // a = 1 Athens close their Farms to Thebes, 0 open them; b = the Athenian player
+        Stance,           // a seat's view of a faction changed: a = its player, b = that Faction, value = the Stance (| kStanceByBlow)
         CartSeized,       // Thebes took an Athenian cart\'s load: a = trader unit id, b = the Theban player, value = how much it carried
         HarbourFee,       // Corinth changed its cut of the cities\' port sales: value = percent
         GuardHired,       // a city hired a Merchant guard: a = the guard's unit id, b = the city's player, value = what it paid
@@ -247,6 +253,7 @@ struct TowerConfig {
 };
 
 struct SimConfig {
+    bool neutral_start = false;  // false (tests): cities and Merchants begin as the Spartan's enemies; the server starts everyone neutral
     double tick_hz = 60.0;
     float maze_rest_s = 90.0f;  // after leaving the Labyrinth, a hero's gates stay barred this long (the Gods still cast down)
     float match_seconds = 600.0f;
@@ -429,9 +436,7 @@ struct Player {
     ArmsPolicy arms_policy = ArmsPolicy::Fair;  // Athens: what it asks of Thebes for an Arm
     float arms_policy_cd = 0;
     float offering_cd = 0;              // a city: seconds until Delphi will take another offering
-    bool grain_kept = false;            // Athens: the Farms are closed to Theban Traders
     bool market_first = false;          // Athens: Grain goes to the port, not the Workshop
-    bool sells_timber = true;           // Thebes: whether Athenian Traders may buy wood at the Sawmills
     bool wants_rations = false;         // Thebes: Traders bring Athenian Grain home instead of selling it
     float fed_left = 0;                 // Thebes: seconds the army stays fed
     float ration_acc = 0;
@@ -440,8 +445,8 @@ struct Player {
     int gear = 0;                       // a city: pelts its Tannery has worked into gear for its spearmen (tannery.h)
     float tan = 0;                      // seconds worked on the next one
     int adamant = 0;                    // bars: carried by the Spartan, or held by a city for its heaviest troops
-    bool conduct = false;               // a city: offers a loaded Spartan safe passage (docs/features/safe-passage.md)
-    float conduct_broken = 0;           // seconds left before it will again, after he harmed its people
+    std::array<Stance, kStanceSlots> toward{};  // toward each faction (relations.cpp)
+    float wronged = 0;                  // seconds left of a grievance against a friend who hit it
     float delve = 0;                    // a bot Spartan's time spent delving at a mouth of the Labyrinth (tannery.h)
     double drachma = 0;                 // Spartan money (shrines, kills), spent at the shop
     uint8_t upgrades[kItemSlots] = {};  // levels bought, indexed by Item
@@ -507,10 +512,14 @@ public:
     // Bots cannot walk the Labyrinth: a bot Spartan standing at one of its mouths for long enough comes away with a bar
     // of adamantium (true the moment it does). Anyone may catch them there.
     bool delve_at_mouth(uint8_t player, float dt);
-    // Safe passage (scarce economy): while a city offers it, its people leave a Spartan carrying pelts or adamantium
-    // alone, and pay him extra when he brings them to it.
+    // ---- relations (docs/features/relations.md); `from` and `to` are player indices
+    Stance stance(uint8_t from, Faction to) const;
+    bool hostile(uint8_t from, uint8_t to) const;   // `from` holds `to` an enemy: attacked on sight
+    bool friendly(uint8_t from, uint8_t to) const;  // ...a friend: never attacked, never hurt
+    bool trade_open(Faction a, Faction b) const;    // neither side holds the other an enemy
+    // A city friendly to the Spartan pays him the safe-passage price for what he brings.
     bool offers_conduct(uint8_t city) const;
-    bool spares(uint8_t city, const Hero& h) const;
+    CommandResult set_stance(uint8_t player, Faction to, Stance want);
     const std::vector<MazePortal>& portals() const { return portals_; }
     // Kleos from outside the sim's own rules (a reward the server grants, e.g. the Labyrinth's chamber).
     void award_kleos(Faction f, int amount) { add_kleos(f, amount); }
@@ -648,8 +657,6 @@ public:
     int theban_growth_halves() const { return growth_halves_; }  // Kleos from building and raising, in halves
     int manned_mines() const;                                // Theban mines with a Theban unit at them
     ArmsPolicy arms_policy() const;  // Athens' (Fair without one)
-    bool timber_refused() const;
-    bool grain_kept() const;     // Thebes keep their wood
     int athens_timber(uint8_t player) const;  // wood waiting in that player's Workshops
     bool rations_wanted() const;              // by the Thebes
     float fed_left() const;                   // seconds the Theban army stays fed
@@ -810,7 +817,8 @@ private:
     float intel_[3] = {0, 0, 0};   // recent: hero damage dealt to units, Standards held (instant), mine raids
     // ---- Athens (athens.h, game/src/athens.cpp)
     void tick_athens(float dt);
-    void tick_seizures();
+    void provoke(uint8_t victim, uint8_t attacker);
+    bool gods_spare(uint8_t owner) const;
     CommandResult offering(uint8_t player_index);
     bool land_import(Import cargo);
     int stack_timber(uint8_t owner, int n);
@@ -914,7 +922,7 @@ private:
     void tick_match(float dt);
     void damage_unit(Unit& u, int amount, uint8_t attacker_player);
     void damage_building(Building& b, int amount, uint8_t attacker_player);
-    void damage_hero(Hero& h, int amount, int kleos_pct = 100, bool armored = true);
+    void damage_hero(Hero& h, int amount, int kleos_pct = 100, bool armored = true, uint8_t attacker = 255);
     // An enemy's shot in flight, aimed at where the hero is now (`lead` seconds of his movement ahead).
     bool tick_rush(Unit& u, float dt);             // true while winding up or rushing (nothing else happens to it)
     void maybe_rush(Unit& u, const Hero& h);

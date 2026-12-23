@@ -80,7 +80,7 @@ const char* event_name(Event::Type t) {
         case Event::Type::RationsIn: return "rations_in";
         case Event::Type::Pact: return "pact";
         case Event::Type::Festival: return "festival";
-        case Event::Type::GrainBan: return "grain_ban";
+        case Event::Type::Stance: return "relation";
         case Event::Type::CartSeized: return "cart_seized";
         case Event::Type::HarbourFee: return "harbour_fee";
         case Event::Type::GuardHired: return "guard_hired";
@@ -171,8 +171,9 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
         // (two calls: put() writes 256 bytes at most)
         put(s, ",\"doctrine\":%u,\"arms_policy\":%u,\"timber_refused\":%u,\"rations\":%u,\"fed\":%u,\"growth\":%u,\"mines\":%u", unsigned(m.reserved[1] & 7), unsigned(m.reserved[0] & 3),
             unsigned(m.reserved[0] >> 7), unsigned((m.reserved[1] >> 3) & 1), unsigned((m.reserved[1] >> 4) * 8), unsigned(m.reserved[2]), unsigned(m.reserved[3]));
-        put(s, ",\"pact\":%u,\"pact_done\":%u,\"pact_left\":%u,\"carts\":%u,\"festival\":%u,\"grain_kept\":%u,\"market_first\":%u,\"pact_grain\":%u}", unsigned(m.reserved[4] & 0x1f), unsigned(m.reserved[5]),
+        put(s, ",\"pact\":%u,\"pact_done\":%u,\"pact_left\":%u,\"carts\":%u,\"festival\":%u,\"grain_kept\":%u,\"market_first\":%u,\"pact_grain\":%u", unsigned(m.reserved[4] & 0x1f), unsigned(m.reserved[5]),
             unsigned(m.reserved[6]), unsigned(m.reserved[7]), unsigned((m.reserved[4] >> 5) * 15), unsigned((m.reserved[0] >> 2) & 1), unsigned((m.reserved[0] >> 3) & 1), unsigned((m.reserved[0] >> 4) & 1));
+        put(s, ",\"relations\":[%u,%u,%u,%u,%u]}", m.relations[0], m.relations[1], m.relations[2], m.relations[3], m.relations[4]);  // schema.h MatchState::relations
     }
     s += ",\"units\":[";
     bool first = true;
@@ -380,9 +381,16 @@ std::optional<Command> parse_command(const Json& j) {
     else if (ty == "sell") c.type = Command::Type::Sell;
     else if (ty == "power") c.type = Command::Type::Power;
     else if (ty == "trade") c.type = Command::Type::Trade;
+    else if (ty == "relation") c.type = Command::Type::Stance;
     else return std::nullopt;
 
     if (c.type == Command::Type::Loot) return c;
+    if (c.type == Command::Type::Stance) {  // {"type":"relation","faction":n,"stance":0 neutral|1 friendly|2 enemy}
+        auto f = int_in(j, "faction", 1, 8), st = int_in(j, "stance", 0, 2);
+        if (!f || !st) return std::nullopt;
+        c.building = uint32_t(*f) | (uint32_t(*st) << 8);
+        return c;
+    }
     if (c.type == Command::Type::Trade) {  // {"type":"trade","act":n,"a":x,"b":y}: a merchants' action (merchants.h MerchantAction)
         auto act = int_in(j, "act", 1, 255);
         if (!act) return std::nullopt;
@@ -406,7 +414,6 @@ std::optional<Command> parse_command(const Json& j) {
             if (!f || (*f != int(Faction::Thebes) && *f != int(Faction::Athens))) return std::nullopt;
             c.building = *f == int(Faction::Thebes) ? kPeltsToThebes : kPeltsToAthens;
         }
-        if (j.find("conduct")) c.building = kOfferConduct;  // {"type":"sell","conduct":1}: a city offers safe passage, or withdraws it
         if (j.find("adamant")) {
             auto f = int_in(j, "adamant", 2, 8);
             if (!f || (*f != int(Faction::Thebes) && *f != int(Faction::Athens))) return std::nullopt;

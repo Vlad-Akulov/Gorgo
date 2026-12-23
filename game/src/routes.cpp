@@ -47,8 +47,8 @@ Vec2 Sim::place_pos(uint32_t id) const {
 bool Sim::place_closed(uint8_t player, uint32_t id) const {
     const PlaceKind k = place_kind(player, id);
     if (k == PlaceKind::None) return true;
-    if (k == PlaceKind::Farm && players_[player].faction == Faction::Thebes) return grain_kept();
-    if (k == PlaceKind::Sawmill) return !players_[buildings_.at(id).owner].sells_timber;
+    if (k == PlaceKind::Farm && players_[player].faction == Faction::Thebes) return !trade_open(Faction::Thebes, Faction::Athens);
+    if (k == PlaceKind::Sawmill) return !trade_open(Faction::Thebes, Faction::Athens);
     return false;
 }
 

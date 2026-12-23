@@ -278,14 +278,14 @@ TEST(stability_arms_policy_and_doctrines_survive_a_bad_link_a_rejoin_and_a_remat
     s.server->sim_for_tests().give_arms_for_tests(thebes, 2);
     Command order;
     order.type = Command::Type::Trade;
-    order.building = kArmsPolicyAct + uint32_t(ArmsPolicy::Refuse);
+    order.building = kArmsPolicyAct + uint32_t(ArmsPolicy::Dear);
     s.players[4]->client->send_command(order);
     order.building = 1;  // Phalanx
     s.players[1]->client->send_command(order);
     s.run(4.0);
     for (auto& p : s.players) {
         CHECK(p->client->world().match.has_value());
-        CHECK_EQ(int(p->client->world().match->reserved[0]), int(ArmsPolicy::Refuse));
+        CHECK_EQ(int(p->client->world().match->reserved[0]), int(ArmsPolicy::Dear));
         CHECK_EQ(int(p->client->world().match->reserved[1]), 1);
         CHECK_EQ(p->events[uint8_t(Event::Type::ArmsPolicy)], 1);
         CHECK_EQ(p->events[uint8_t(Event::Type::Doctrine)], 1);
@@ -296,7 +296,7 @@ TEST(stability_arms_policy_and_doctrines_survive_a_bad_link_a_rejoin_and_a_remat
     const auto& back = *s.players.back()->client;
     CHECK(back.welcome().has_value() && back.world().match.has_value());
     CHECK_EQ(int(back.welcome()->player), int(thebes));
-    CHECK_EQ(int(back.world().match->reserved[0]), int(ArmsPolicy::Refuse));
+    CHECK_EQ(int(back.world().match->reserved[0]), int(ArmsPolicy::Dear));
     CHECK_EQ(int(back.world().match->reserved[1]), 1);
     s.run(35.0);
     CHECK(s.server->matches_started() >= 2);

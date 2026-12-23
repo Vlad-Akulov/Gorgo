@@ -20,9 +20,9 @@ void Sim::tick_pact(float dt) {
     Player* athens = city(players_, Faction::Athens);
     if (!thebes || !athens) return;
     pact_.left -= dt;
-    // A city's side is shut: Athens sell Thebes no Arms during an Arms pact, or Thebes keep their wood during a timber one.
-    const bool athens_shut = (pact_.kind == PactKind::Arms && arms_policy() == ArmsPolicy::Refuse) || (pact_.kind == PactKind::Grain && grain_kept());
-    const bool thebes_shut = pact_.kind == PactKind::Timber && !thebes->sells_timber;
+    // A city's side is shut while it holds the other an enemy.
+    const bool athens_shut = hostile(athens->index, thebes->index);
+    const bool thebes_shut = hostile(thebes->index, athens->index);
     if (pact_.state == PactState::Offered) {  // a signature does not survive shutting that side
         if (athens_shut) pact_.athens_signed = false;
         if (thebes_shut) pact_.thebes_signed = false;
@@ -96,10 +96,7 @@ CommandResult Sim::pact_command(uint8_t player_index) {
     if (pact_.state != PactState::Offered) return CommandResult::Invalid;
     bool& mine = f == Faction::Thebes ? pact_.thebes_signed : pact_.athens_signed;
     if (mine) return CommandResult::Ok;
-    const bool shut = f == Faction::Athens ? (pact_.kind == PactKind::Arms && arms_policy() == ArmsPolicy::Refuse) || (pact_.kind == PactKind::Grain && grain_kept())
-                                           : pact_.kind == PactKind::Timber && !players_[player_index].sells_timber;
-    if (shut)
-        return CommandResult::NotAllowed;  // open your side first
+    if (!trade_open(Faction::Thebes, Faction::Athens)) return CommandResult::NotAllowed;  // no pacts between enemies
     mine = true;
     if (pact_.thebes_signed && pact_.athens_signed) {
         pact_.state = PactState::Running;

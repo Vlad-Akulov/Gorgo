@@ -66,7 +66,17 @@ inline constexpr size_t kHeroStateSize = 32;
 inline constexpr size_t kBuildingStateSize = 16;
 inline constexpr size_t kNodeStateSize = 12;
 inline constexpr size_t kPlayerStateSize = 25;
-inline constexpr size_t kMatchStateSize = 22;
+inline constexpr size_t kMatchStateSize = 32;
+// MatchState::relations: one row per faction, in this order. Two bits per faction of the same list (0 neutral,
+// 1 friendly, 2 enemy) and kRelationPresent when that faction is in the match.
+inline constexpr int kRelationRows = 5;
+inline constexpr Faction kRelationFactions[kRelationRows] = {Faction::Sparta, Faction::Thebes, Faction::Athens, Faction::Merchants, Faction::Gods};
+inline constexpr uint16_t kRelationPresent = 0x8000;
+inline constexpr int relation_row(Faction f) {
+    for (int i = 0; i < kRelationRows; ++i)
+        if (kRelationFactions[i] == f) return i;
+    return -1;
+}
 inline constexpr size_t kMonsterStateSize = 16;
 inline constexpr size_t kAttackFxSize = 16;
 
@@ -182,6 +192,7 @@ struct MatchState {
     uint8_t reserved[8] = {};  // Arms policy, doctrine in force, Theban growth Kleos (halves), Theban mines held,
                                // pact (bits 0-1 state, bit 2 kind, bit 3 Thebes signed, bit 4 Athens signed), pact done, pact seconds left,
                                // loaded carts on the road (low half Theban, high half Athenian)
+    uint16_t relations[kRelationRows] = {};
     void pack(std::span<uint8_t> out) const;
     static std::optional<MatchState> unpack(std::span<const uint8_t> in);
 };

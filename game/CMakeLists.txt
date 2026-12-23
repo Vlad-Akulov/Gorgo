@@ -25,6 +25,7 @@ add_library(gorgo_game
     src/merchants.cpp
     src/athens.cpp
     src/routes.cpp
+    src/relations.cpp
     src/economy.cpp
     src/tannery.cpp
     src/doctrine.cpp
@@ -98,6 +99,7 @@ if(GORGO_NET_TESTS)
         tests/test_mapgen.cpp
         tests/test_merchants.cpp
         tests/test_athens.cpp
+    tests/test_relations.cpp
     tests/test_selling.cpp
                              tests/test_scarce.cpp
         tests/test_doctrine.cpp

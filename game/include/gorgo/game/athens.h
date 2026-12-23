@@ -31,7 +31,6 @@ struct AthensConfig {
     float ration_s_per_grain = 12.0f;
     float ration_cap_s = 120.0f;
     int ration_heal = 2;               // health a second for every Theban unit while fed
-    float seize_reach = 6.0f;          // a Theban fighter this close to an Athenian cart takes its load, while Athens shut Thebes out
     float guard_reach = 9.0f;          // unless an Athenian fighter is this close to it
     int farm_price = 5;                // Bronze a Thebes Trader pays per Grain at an Athenian Farm (Athens keeps it)
     int arm_price = 22;                // Bronze a Theban pays per Arm at a Workshop
@@ -59,9 +58,8 @@ struct AthensConfig {
 
 namespace gorgo::game {
 
-enum class ArmsPolicy : uint8_t { Fair = 0, Dear = 1, Refuse = 2 };
+enum class ArmsPolicy : uint8_t { Fair = 0, Dear = 1 };
 inline constexpr uint32_t kArmsPolicyAct = 11;  // Command::Type::Trade from Athens: building = this + ArmsPolicy
-inline constexpr uint32_t kTimberAct = 21;      // Command::Type::Trade from Thebes: this = sell Athens timber, this + 1 = keep it
 inline constexpr uint32_t kRationsAct = 23;     // ... : this = sell Athenian Grain at the port, this + 1 = bring it home to eat
 
 // Pacts (docs/features/pacts.md): a delivery one city owes the other in a set time, signed by both.
@@ -82,7 +80,6 @@ struct Pact {
     int need = 0, done = 0;
     float left = 90.0f;     // seconds until the state changes
 };
-inline constexpr uint32_t kGrainAct = 25;       // Command::Type::Trade from Athens: this = Thebes may buy Grain at the Farms, this + 1 = closed to them
 inline constexpr uint32_t kForgeAct = 27;       // ... : this = Grain feeds the Workshop first, this + 1 = it all goes to market (the port)
 inline constexpr uint32_t kOfferingAct = 34;    // Command::Type::Trade from either city: make an offering at Delphi
 inline constexpr uint32_t kHireGuardAct = 33;   // Command::Type::Trade from either city: hire one of the Merchants' guards (docs/features/hired-guards.md)

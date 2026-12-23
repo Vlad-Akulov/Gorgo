@@ -15,7 +15,7 @@ bool Sim::find_target(const Unit& u, float range, uint32_t& out) const {
     float best = 1e30f;
     bool found = false;
     for (const auto& [id, h] : heroes_) {
-        if (!h.alive || h.shield > 0 || spares(u.owner, h)) continue;
+        if (!h.alive || h.shield > 0 || !hostile(u.owner, h.owner)) continue;
         const float d = distance(u.pos, h.pos) - kHeroRadius;
         if (d <= range && d < best && (!in_maze(u.pos) || distance(u.pos, h.pos) < 0.1f || sight(u.pos, normalized(h.pos - u.pos), distance(u.pos, h.pos)) >= distance(u.pos, h.pos) - 0.1f))
             best = d, out = id, found = true;
@@ -27,18 +27,32 @@ bool Sim::find_target(const Unit& u, float range, uint32_t& out) const {
         const float away = distance(u.pos, b.pos), d = away - (beast_radius(b) - 0.1f);
         if (d <= range && d < best && (away < 0.1f || sight(u.pos, normalized(b.pos - u.pos), away) >= away - 0.1f)) best = d, out = id, found = true;
     }
+    // Another seat's fighters and workers, if it is an enemy. Workers leave armies to the fighters.
+    if (u.kind != UnitKind::Worker)
+        for (const auto& [id, o] : units_) {
+            if (o.hp <= 0 || !hostile(u.owner, o.owner) || in_maze(u.pos) != in_maze(o.pos)) continue;
+            const float away = distance(u.pos, o.pos), d = away - stats_of(o.kind).radius;
+            if (d <= range && d < best && (away < 0.1f || sight(u.pos, normalized(o.pos - u.pos), away) >= away - 0.1f)) best = d, out = id, found = true;
+        }
     for (const auto& [id, b] : buildings_) {
-        if (b.faction != Faction::Sparta || b.hp <= 0) continue;
+        if (b.kind != BuildingKind::Standard || b.hp <= 0 || !hostile(u.owner, b.owner)) continue;
         const float d = distance(u.pos, b.pos) - kStandardRadius;
         if (d <= range && d < best) best = d, out = id, found = true;
     }
+    // Walls and yards last: only when there is nobody left to fight.
+    if (!found && u.kind != UnitKind::Worker)
+        for (const auto& [id, b] : buildings_) {
+            if (b.kind == BuildingKind::Standard || b.hp <= 0 || !hostile(u.owner, b.owner) || in_maze(u.pos)) continue;
+            const float d = distance(u.pos, b.pos) - kToothFieldRadius;
+            if (d <= range && d < best) best = d, out = id, found = true;
+        }
     return found;
 }
 
 // A drummer left to itself edges away from the hero, so he has to get past the others to silence it.
 void Sim::keep_clear(Unit& u, float dt) {
     for (const auto& [id, h] : heroes_) {
-        if (!h.alive || spares(u.owner, h) || distance(u.pos, h.pos) >= kDrummerCrowded) continue;
+        if (!h.alive || !hostile(u.owner, h.owner) || distance(u.pos, h.pos) >= kDrummerCrowded) continue;
         const float speed = stats_of(u.kind).speed * kBackpedal * (u.chill > 0 ? 0.5f : 1.0f) * god_pace();
         const Vec2 next = slide(u.pos, normalized(u.pos - h.pos) * (speed * dt), stats_of(u.kind).radius);
         u.moving = distance(next, u.pos) > 1e-3f;
@@ -252,14 +266,25 @@ void Sim::tick_unit(Unit& u, float dt) {
             float tradius = 0;
             Hero* hero = nullptr;
             Building* building = nullptr;
-            if (auto h = heroes_.find(u.target); h != heroes_.end() && h->second.alive && !spares(u.owner, h->second)) {
+            if (auto h = heroes_.find(u.target); h != heroes_.end() && h->second.alive && hostile(u.owner, h->second.owner)) {
                 hero = &h->second, tpos = hero->pos, tradius = kHeroRadius;
-            } else if (auto b = buildings_.find(u.target); b != buildings_.end() && b->second.hp > 0) {
-                building = &b->second, tpos = building->pos, tradius = kStandardRadius;
+            } else if (auto b = buildings_.find(u.target); b != buildings_.end() && b->second.hp > 0 && hostile(u.owner, b->second.owner)) {
+                building = &b->second, tpos = building->pos, tradius = building->kind == BuildingKind::Standard ? kStandardRadius : kToothFieldRadius;
+            }
+            Unit* foe = nullptr;
+            if (auto o = units_.find(u.target); o != units_.end() && o->second.hp > 0 && hostile(u.owner, o->second.owner)) foe = &o->second, tpos = foe->pos, tradius = stats_of(foe->kind).radius;
+            // While razing a yard, a defender close by comes first.
+            if (building && building->kind != BuildingKind::Standard && u.repath_in <= 0) {
+                uint32_t t = 0;
+                if (find_target(u, kAggroAttackMove, t) && !buildings_.count(t)) {
+                    u.target = t;
+                    u.path.clear();
+                    return;
+                }
             }
             Beast* beast = nullptr;
             if (auto b = beasts_.find(u.target); b != beasts_.end() && b->second.hp > 0) beast = &b->second, tpos = beast->pos, tradius = std::max(beast_radius(*beast) - 0.1f, beast_kind(beast->kind).body - 1.0f);
-            if ((!hero && !building && !beast) || distance(u.pos, tpos) > kLeash) {
+            if ((!hero && !building && !beast && !foe) || distance(u.pos, tpos) > kLeash) {
                 u.target = 0;
                 u.path.clear();
                 u.order = u.resume_attack_move ? Unit::Order::AttackMove : Unit::Order::Idle;
@@ -281,8 +306,9 @@ void Sim::tick_unit(Unit& u, float dt) {
                     if (s.reach >= 4.0f) emit({Event::Type::Fire, u.id, u.owner, u.pos, normalized(tpos - u.pos), int(distance(u.pos, tpos) * 100.0f)});  // the sling stone, for the client's tracer
                     if (beast) hit_beast(beast->id, beast->kind == kHydra ? beat_damage * kHydraHide / 100 : beat_damage, u.owner);
                     else if (hero && s.reach >= 4.0f) launch_at_hero(*hero, u.pos, 1.5f, u.owner, kStoneCode, beat_damage, kSlingLead * distance(u.pos, hero->pos) / kStone.speed, 100, true);
-                    else if (hero) damage_hero(*hero, shield_faces(*hero, normalized(hero->pos - u.pos)) ? beat_damage / 2 : beat_damage);
-                    else damage_building(*building, beat_damage, 255);
+                    else if (hero) damage_hero(*hero, shield_faces(*hero, normalized(hero->pos - u.pos)) ? beat_damage / 2 : beat_damage, 100, true, u.owner);
+                    else if (foe) damage_unit(*foe, beat_damage, u.owner);
+                    else damage_building(*building, beat_damage, u.owner);
                 }
                 if (hero && u.kind == UnitKind::Slinger && edge < kSlingerCrowded) {  // slower backwards than he is forwards
                     const Vec2 away = normalized(u.pos - tpos);
