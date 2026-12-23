@@ -376,3 +376,30 @@ TEST(pocket_argo_can_shoot_a_thebes_unit) {
     auto it = sim.units().find(id);
     CHECK(it == sim.units().end() || it->second.hp < hp0);
 }
+
+// Playing the Argo with nobody else at the table: the mission still has to run, and stay running.
+TEST(pocket_an_argo_alone_gets_a_running_mission) {
+    std::string err;
+    auto map = GameMap::load_file(std::string(GORGO_TEST_DATA) + "/test_arena.json", &err);
+    CHECK(map.has_value());
+    MemoryNetwork net;
+    Address saddr = Address::ipv4(10, 0, 0, 1, 7000);
+    MemoryTransport smem(net, saddr);
+    GameServerConfig cfg;
+    cfg.pocket_demo = true;
+    GameServer server(smem, std::make_shared<const GameMap>(std::move(*map)), cfg);
+    MemoryTransport cmem(net, Address::ipv4(10, 0, 1, 1, 9000));
+    GameClientConfig cc;
+    cc.faction = Faction::Argo;
+    GameClient client(cmem, cc);
+    client.connect(saddr, 0);
+    double now = 0;
+    for (int i = 0; i < 20 * 60; ++i) {  // longer than the 15 s after which an unwatched match is reset
+        now += 1.0 / 60.0;
+        server.update(now);
+        client.update(now);
+    }
+    CHECK_EQ(server.matches_started(), uint64_t(1));
+    CHECK(server.sim().phase() == kPhaseRunning);
+    CHECK(!client.take_pocket_states().empty());
+}

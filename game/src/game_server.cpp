@@ -102,7 +102,7 @@ void GameServer::update(double now) {
         if (now - over_since_ >= config_.result_screen_seconds) reset_match();
     }
     bool watched = humans() > 0;
-    for (const Peer& pr : peers_) watched |= pr.connected && pr.spectator;  // a spectator keeps an all-bot match going
+    for (const Peer& pr : peers_) watched |= pr.connected && (pr.spectator || pr.argo);  // a spectator or the Argo keeps an all-bot match going
     for (const Seat& s : seats_) watched |= now < s.held_until;              // and so does a seat waiting for its player
     if (!watched && sim_->phase() != kPhaseWaiting) {
         if (empty_since_ < 0) empty_since_ = now;

@@ -183,7 +183,7 @@ func _start(view: String, fake: bool) -> void:
 		push_warning("%s is not available yet" % scene)
 		return
 	Net.set_meta("pocket_real", view == "pocket" and not fake)
-	Net.set_meta("argo", view == "pocket")  # it joins as Sparta does, but is not the Spartan
+	Net.set_meta("argo", view == "pocket")  # for the screens that advise or rank seats out in the world
 	if fake:
 		Net.use_fake_world(str(_args.get("replay", "")), faction)
 	else:
@@ -195,4 +195,4 @@ func _start(view: String, fake: bool) -> void:
 
 static func _faction_for(view: String) -> int:
 	return int({"thebes": Net.FACTION_THEBES, "rts": Net.FACTION_THEBES, "gods": Net.FACTION_GODS, "merchants": Net.FACTION_MERCHANTS,
-		"spectate": Net.FACTION_SPECTATOR, "athens": Net.FACTION_ATHENS}.get(view, Net.FACTION_SPARTA))
+		"spectate": Net.FACTION_SPECTATOR, "athens": Net.FACTION_ATHENS, "pocket": Net.FACTION_ARGO}.get(view, Net.FACTION_SPARTA))
