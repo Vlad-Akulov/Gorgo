@@ -60,4 +60,32 @@ print("hero start", first, "end", last, "moved %.1f m" % moved, "world messages"
 if not ok or moved <= 5.0:
     print("SMOKE FAIL"); sys.exit(1)
 print("SMOKE OK")
+open("/tmp/gorgo_smoke_seed", "w").write(str(welcome["seed"]))
+PY
+
+# A restarted server must not replay the match it played last time (same weapons, same Labyrinth).
+kill $BRIDGE_PID $SERVER_PID; wait $BRIDGE_PID $SERVER_PID 2>/dev/null || true
+"$BUILD/game/gorgo_server" --port "$SERVER_PORT" > /tmp/gorgo_smoke_server.log 2>&1 &
+SERVER_PID=$!
+sleep 0.5
+"$BUILD/game/gorgo_client_bridge" --server "127.0.0.1:$SERVER_PORT" --faction sparta \
+    --listen-port "$LISTEN_PORT" --godot-port "$GODOT_PORT" > /tmp/gorgo_smoke_bridge.log 2>&1 &
+BRIDGE_PID=$!
+python3 -I - "$GODOT_PORT" <<'PY'
+import json, socket, sys, time
+s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+s.bind(("127.0.0.1", int(sys.argv[1])))
+s.settimeout(0.05)
+before = int(open("/tmp/gorgo_smoke_seed").read())
+deadline = time.time() + 20
+while time.time() < deadline:
+    try:
+        msg = json.loads(s.recvfrom(65535)[0])
+    except socket.timeout:
+        continue
+    if msg["t"] == "welcome":
+        if msg["seed"] == before:
+            print("SMOKE FAIL: the restarted server dealt the same match seed", before); sys.exit(1)
+        print("restart seed OK"); sys.exit(0)
+print("SMOKE FAIL: no welcome after the restart"); sys.exit(1)
 PY
