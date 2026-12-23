@@ -767,6 +767,18 @@ TEST(gods_cast_below_takes_every_side_in_the_ring_and_nobody_else) {
     CHECK(in_maze(r.sim.heroes().at(r.hero).pos));
 }
 
+TEST(gods_a_unit_below_drops_a_cart_it_was_told_to_guard_on_the_surface) {
+    Below r;
+    const Vec2 at{120.0f, 120.0f};
+    const uint32_t u = r.sim.spawn_unit(r.th, UnitKind::Runner, at);
+    r.throw_at(at);
+    const uint32_t cart = r.sim.spawn_unit(r.th, UnitKind::Trader, at - Vec2{30, 0});
+    const_cast<Unit&>(r.sim.units().at(u)).escort = cart;
+    run(r.sim, r.sim.config().gods.cast_stun_s + 0.5);
+    CHECK_EQ(r.sim.units().at(u).escort, 0u);
+    CHECK(r.sim.units().at(u).order != Unit::Order::AttackMove);
+}
+
 TEST(gods_a_unit_below_answers_its_owner_there_and_left_alone_finds_the_way_out) {
     Below r;
     const Vec2 at{120.0f, 120.0f};
