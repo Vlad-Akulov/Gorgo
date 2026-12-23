@@ -63,6 +63,7 @@ var _work_sites: Array = []  # mines, sawmills and farms that stand: idle Worker
 var ents := {}          # id -> {node, kind, group, owner, target, heading, hp, own, px, pz}
 var selected := {}      # unit id -> true
 var selected_field := 0
+var inspected := {}  # the thing clicked for its trade choices: {what, id or at, units} (context_menu.gd)
 var raid_at := Vector2.ZERO   # where our people were last hit off screen (Space looks there)
 var raid_ms := -100000
 const RAID_QUIET_MS := 8000   # one warning per fight, not one per blow
@@ -519,6 +520,7 @@ func _on_new_match() -> void:
 	ents.clear()
 	selected.clear()
 	selected_field = 0
+	inspected = {}
 	for k in _trade_marks:
 		(_trade_marks[k] as Node3D).queue_free()
 	_trade_marks.clear()
@@ -1353,7 +1355,7 @@ func _process(dt: float) -> void:
 			n.rotation.y = lerp_angle(n.rotation.y, _yaw_for(e.heading), 1.0 - exp(-12.0 * dt))
 		if e.group == "unit":
 			UnitMotion.drive(e, dt, int(e.order), int(e.hp), int(e.kind) == 4 and UnitMotion.at_work(n, _work_sites))
-		e.ring.visible = selected.has(id) or (e.group == "field" and selected_field == id)
+		e.ring.visible = selected.has(id) or (e.group == "field" and selected_field == id) or (e.group == "sawmill" and int(inspected.get("id", 0)) == id)
 		if e.group == "unit" and e.own:
 			_doctrine_mark(e, standing)
 		e.bar.visible = e.damaged or selected.has(id) or e.get("building", false) or (e.group == "node" and int(e.get("arc_prog", 0)) > 0)
@@ -1596,7 +1598,55 @@ func _select_kind(screen: Vector2) -> void:
 		if int(ents[other].kind) == int(ents[id].kind) and cam.is_position_in_frustum(ents[other].node.position):
 			selected[other] = true
 
+## Where the clicked thing stands, or null once it is gone or no longer what is selected.
+func inspected_at():
+	if inspected.is_empty():
+		return null
+	if not inspected.has("id"):
+		return inspected.at
+	var id: int = inspected.id
+	if not ents.has(id) or (ents[id].group == "unit" and (selected.size() != 1 or not selected.has(id))):
+		return null
+	return ents[id].node.position
+
+const PLACES := {2: "home", 4: "sawmill", 7: "farm", 8: "workshop"}  # building kinds with a trade choice of their own
+
+## The thing under the cursor that is not one of ours to select: a yard, a rival's building, the Spartan, the port
+## or the Exchange. Empty when there is nothing there.
+func _pick_place(screen: Vector2) -> Dictionary:
+	var g = ground_point(screen)
+	if g == null:
+		return {}
+	var at := Vector2(g.x, g.z)
+	var best := {}
+	var best_d := 1e9
+	for id in ents:
+		var e = ents[id]
+		var what := ""
+		var reach := 3.2
+		if e.group == "hero" and e.node.visible:
+			what = "spartan"
+			reach = 1.6
+		elif e.group in ["field", "sawmill"] and PLACES.has(int(e.kind)):
+			if e.own:
+				what = PLACES[int(e.kind)]
+			elif int(e.kind) in [4, 7, 8]:
+				what = "their_" + str(PLACES[int(e.kind)])
+		var d := Vector2(e.node.position.x, e.node.position.z).distance_to(at)
+		if what != "" and d < reach and d < best_d:
+			best = {"what": what, "id": id}
+			best_d = d
+	if not best.is_empty():
+		return best
+	for spot in [["port", _world.get("port", null), 6.0], ["exchange", _world.get("shop", null), 8.0]]:
+		if spot[1] is Dictionary:
+			var p := Vector2(float(spot[1].get("x", 0)), float(spot[1].get("y", 0)))
+			if p.distance_to(at) <= float(spot[2]):
+				return {"what": spot[0], "at": Vector3(p.x, _gy(p.x, p.y), p.y)}
+	return {}
+
 func _select_box(r: Rect2, additive: bool) -> void:
+	inspected = {}
 	if not additive:
 		selected.clear()
 	var found := false
@@ -1611,20 +1661,29 @@ func _select_box(r: Rect2, additive: bool) -> void:
 
 func _click_select(screen: Vector2, additive: bool) -> void:
 	var id := _pick_at(screen)
+	var errand := selected.keys()  # who was in hand when a place was clicked
+	inspected = {}
 	if id == 0:
 		if not additive:
 			selected.clear()
 			selected_field = 0
+			inspected = _pick_place(screen)
+			if not inspected.is_empty():
+				inspected["units"] = errand
 		return
 	var e = ents[id]
 	if e.group == "field":
 		selected.clear()
 		selected_field = id
+		if PLACES.has(int(e.kind)):
+			inspected = {"what": PLACES[int(e.kind)], "id": id, "units": errand}
 	else:
 		if not additive:
 			selected.clear()
 		selected_field = 0
 		selected[id] = true
+		if int(e.kind) == 7 or int(e.kind) == 8:
+			inspected = {"what": "trader" if int(e.kind) == 7 else "guard", "id": id}
 		_voice("select")
 
 func _unhandled_input(ev: InputEvent) -> void:
@@ -1640,11 +1699,12 @@ func _unhandled_input(ev: InputEvent) -> void:
 		# Esc: close help, else cancel what is active, else open help
 		if help_overlay.is_open():
 			help_overlay.close()
-		elif build_mode or attack_armed or not selected.is_empty() or selected_field != 0:
+		elif build_mode or attack_armed or not selected.is_empty() or selected_field != 0 or not inspected.is_empty():
 			cancel_build()
 			attack_armed = false
 			selected.clear()
 			selected_field = 0
+			inspected = {}
 		else:
 			help_overlay.open()
 			if is_instance_valid(intro_banner):
