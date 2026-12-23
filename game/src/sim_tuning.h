@@ -62,6 +62,7 @@ inline constexpr int kWorkersPerMine = 3;             // more than this at one m
 inline constexpr float kMineRadius = 8.0f;        // who is "at" a mine
 inline constexpr float kJobPick = 5.0f;           // an order this near a building or mine puts a Worker to it
 inline constexpr int kTimberStack = 12;            // wood a Workshop can stack
+inline constexpr size_t kMaxQueuedJobs = 4;       // what a builder can be given to do after its site
 inline constexpr float kBuildWorkReach = 6.0f;    // how close a builder stands to a site
 inline constexpr float kMineClaimTime = 6.0f;     // Thebans alone at a mine that is nobody's
 inline constexpr float kMineRaidTime = 4.0f;      // the hero alone at a Theban mine

@@ -192,6 +192,8 @@ func setup(p_map_name: String = "") -> void:
 		intro_banner.top_y = 190.0
 		if gods_panel != null or seat_faction == Net.FACTION_MERCHANTS:
 			intro_banner.left_width = 690.0  # the powers and the shop counter stay readable
+		else:
+			intro_banner.top_y = 50.0  # a town's first order is given in the field below it
 		add_child(intro_banner)
 	if _oa.has("help"):
 		get_tree().create_timer(1.0).timeout.connect(help_overlay.open)
@@ -590,7 +592,9 @@ func _on_world(w) -> void:
 		var e := _ensure(id, "unit", kind, Models.unit_entity(kind, owner), city, own)
 		_set_state(e, Vector3(float(row[1]), _gy(float(row[1]), float(row[2])), float(row[2])), float(row[4]), int(row[3]), MAX_HP["unit%d" % kind], int(row[6]))
 		e["strike"] = (int(row[6]) & 0x08) != 0  # schema.h kFlagStrike
-		e["order"] = int(row[7])
+		var order := int(row[7])  # 4: standing, but a Worker with a job or a Trader with a route
+		e["order"] = 0 if order == 4 else order
+		e["idle"] = own and kind in [4, 7] and order == 0  # standing with nothing to do: it is waiting to be told
 		if kind == 7:
 			Models.set_load(e.node, Models.unit_entity(kind, owner), (int(row[6]) & Models.FLAG_LOADED) != 0)
 		seen[id] = true
@@ -667,6 +671,8 @@ func _on_world(w) -> void:
 			if ents[id].group == "field" and ents[id].own:
 				focus_on(Vector2(ents[id].target.x, ents[id].target.z + 14.0))
 				zoom = 36.0
+				if gods_panel == null:
+					_frame_the_work(ents[id].target)
 				_focused_once = true
 				break
 
@@ -1083,7 +1089,8 @@ func _update_build_ghost() -> void:
 	_build_ghost.position = Vector3(g.x, h, g.z)
 	(_build_ghost.get_node("disc") as MeshInstance3D).material_override = _mat(Color(0.3, 1, 0.35) if build_valid else Color(1, 0.25, 0.2), 1.0)
 
-func confirm_build() -> void:
+## `then` (Shift): the builders take this up after what they are raising, and another can be placed straight away.
+func confirm_build(then := false) -> void:
 	if not build_valid or net == null:
 		hud.toast("Cannot build a %s there" % building_name(build_kind).to_lower())
 		return
@@ -1092,10 +1099,27 @@ func confirm_build() -> void:
 	# The builders who were picked walk over to the site.
 	var builders: Array = selected.keys().filter(func(id): return ents.has(id) and ents[id].group == "unit" and int(ents[id].kind) == 4)
 	if not builders.is_empty():
-		net.send_command({"t": "cmd", "type": "move", "units": builders.slice(0, 64), "x": _build_pos.x, "y": _build_pos.y})
+		var order := {"t": "cmd", "type": "move", "units": builders.slice(0, 64), "x": _build_pos.x, "y": _build_pos.y}
+		if then:
+			order["then"] = 1
+		net.send_command(order)
 	else:
 		hud.toast("No builder sent: pick Workers and right click the site")
-	cancel_build()
+	if not then:
+		cancel_build()
+
+## A town's first view: home and the work beside it (mines, or our Farm), all above the panel along the bottom, so that
+## the first order can be given without moving the camera.
+func _frame_the_work(home: Vector3) -> void:
+	var box := Rect2(Vector2(home.x, home.z), Vector2.ZERO)
+	for id in ents:
+		var e = ents[id]
+		var at := Vector2(e.target.x, e.target.z)
+		var near: bool = at.distance_to(Vector2(home.x, home.z)) < 40.0
+		if near and ((e.group == "node" and not athens) or (e.own and e.group in ["field", "sawmill"])):
+			box = box.expand(at)
+	zoom = clampf(maxf(box.size.y * 1.7, box.size.x * 1.1), 36.0, 60.0)
+	focus_on(box.get_center() + Vector2(0, zoom * 0.16))
 
 func _ensure(id: int, group: String, kind: int, entity: String, color: Color, own: bool) -> Dictionary:
 	if ents.has(id):
@@ -1628,6 +1652,34 @@ func _own_units() -> Array:
 			out.append(id)
 	return out
 
+## Workers and Traders of ours with nothing to do (a town seat only: the Merchants' caravans run themselves).
+func idle_hands() -> Array:
+	if gods_panel != null:
+		return []
+	var out := _own_units().filter(func(id): return ents[id].get("idle", false))
+	out.sort()
+	return out
+
+var _last_idle := 0
+
+## "." goes round the idle ones: select the next and look at it.
+func select_next_idle() -> void:
+	var idle := idle_hands()
+	if idle.is_empty():
+		hud.toast("No Worker or Trader is idle")
+		return
+	var next: int = idle[0]
+	for id in idle:
+		if id > _last_idle:
+			next = id
+			break
+	_last_idle = next
+	selected.clear()
+	selected_field = 0
+	inspected = {}
+	selected[next] = true
+	focus_on(Vector2(ents[next].target.x, ents[next].target.z + zoom * 0.3))
+
 func select_all_own() -> void:
 	selected.clear()
 	selected_field = 0
@@ -1793,7 +1845,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		elif mb.button_index == MOUSE_BUTTON_LEFT and build_mode:
 			if mb.pressed:
 				_update_build_ghost()
-				confirm_build()
+				confirm_build(mb.shift_pressed)
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
 				_double_click = mb.double_click
@@ -1832,6 +1884,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_S: command("stop", Vector2.ZERO)
 			KEY_DELETE, KEY_BACKSPACE: disband()
 			KEY_F: select_all_own()
+			KEY_PERIOD: select_next_idle()
 			KEY_SPACE:
 				if Time.get_ticks_msec() - raid_ms < 30000:
 					focus_on(raid_at)
@@ -2041,6 +2094,9 @@ func issue_at(screen: Vector2, type: String, then := false) -> void:
 	var site = job_at(screen)
 	if site != null:  # Workers picked and a mine, Sawmill, Farm or building site clicked: that is their job
 		g = site
+		var workers := selected.keys().filter(func(id): return ents.has(id) and ents[id].group == "unit" and int(ents[id].kind) == 4).size()
+		if workers > 3 and not ents.values().any(func(e): return e.get("building", false) and e.node.position == site):
+			hud.toast("Only 3 Workers are any use at one mine, Sawmill or Farm: send the others elsewhere")
 	var stop = stop_at(screen)
 	if stop != null:  # Traders picked and a place to trade at clicked: that is their route (Shift: its other end)
 		g = stop

@@ -87,6 +87,9 @@ inline constexpr uint8_t kFlagWindup = 0x80;    // a unit gathering itself to le
 inline constexpr uint8_t kFlagBashHeld = 0x20;
 inline constexpr uint8_t kFlagBuilding = 0x20;  // tooth field still being raised (progress = percent built)
 
+// UnitState::order on the wire, beyond Unit::Order: standing, but a Worker with a job or a Trader with a route.
+inline constexpr uint8_t kOrderBusy = 4;
+
 struct UnitState {
     int32_t x_cm = 0, y_cm = 0;
     uint16_t hp = 0;
@@ -94,7 +97,7 @@ struct UnitState {
     uint8_t kind = 0;
     uint8_t faction = 0;
     uint8_t flags = 0;
-    uint8_t order = 0;  // 0 idle, 1 move, 2 attack-move, 3 attacking
+    uint8_t order = 0;  // 0 idle, 1 move, 2 attack-move, 3 attacking, kOrderBusy
     uint8_t owner = 0;  // player index
     void pack(std::span<uint8_t> out) const;
     static std::optional<UnitState> unpack(std::span<const uint8_t> in);
