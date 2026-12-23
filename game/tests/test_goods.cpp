@@ -47,6 +47,16 @@ struct Rig {
     }
 };
 
+// A city's Trader does nothing until ordered: onto a place, and it works that route.
+void order(Sim& s, uint8_t player, uint32_t unit, Vec2 to, bool then = false) {
+    Command c;
+    c.type = Command::Type::Move;
+    c.units = {unit};
+    c.target = to;
+    c.building = then;
+    CHECK(s.command(player, c) == CommandResult::Ok);
+}
+
 }  // namespace
 
 TEST(goods_a_dead_beast_drops_goods) {
@@ -84,8 +94,10 @@ TEST(goods_a_trader_pays_more_and_carries_them_to_the_port_for_bronze) {
     CHECK_EQ(r.player(r.th)->bronze, 100.0 - 5 * t.trader_buy_bronze);
     CHECK(r.player(r.sp)->drachma >= drachma + 5 * t.trader_goods_drachma);
     const double bronze = r.player(r.th)->bronze;
+    run(r.sim, 5);
+    CHECK_EQ(r.sim.units().at(tr).cargo, 5);  // it holds them until it is sent somewhere
+    order(r.sim, r.th, tr, r.sim.port().pos);
     run(r.sim, 40);
-    CHECK_EQ(r.sim.units().at(tr).cargo, 0);
     CHECK_EQ(r.sim.port().sold, 5);
     CHECK(r.player(r.th)->bronze >= bronze + 5 * t.port_bronze);  // (plus any mining income)
 }

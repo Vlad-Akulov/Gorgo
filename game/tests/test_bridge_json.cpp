@@ -141,3 +141,14 @@ TEST(bridge_world_json_puts_the_shop_prices_in_the_shop) {
     CHECK(world_json(w).find("\"markup\":[160,100,70],\"withheld\":2") != std::string::npos);
     CHECK(world_json(w).find("\"objectives\":[]") != std::string::npos);
 }
+
+TEST(bridge_parses_the_shift_order_that_sets_a_routes_other_end) {
+    for (const auto& [text, then] : {std::pair{R"({"t":"cmd","type":"move","units":[4],"x":1,"y":2})", 0u},
+                                     std::pair{R"({"t":"cmd","type":"move","units":[4],"x":1,"y":2,"then":1})", 1u}}) {
+        auto j = gorgo::game::Json::parse(text);
+        CHECK(j.has_value());
+        auto c = gorgo::game::bridge::parse_command(*j);
+        CHECK(c && c->type == gorgo::game::Command::Type::Move);
+        CHECK(c && c->building == then);
+    }
+}

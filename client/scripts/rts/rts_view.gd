@@ -175,9 +175,9 @@ func setup(p_map_name: String = "") -> void:
 		elif athens:
 			intro_banner = IntroBanner.make("You run Athens. Win by trade: Grain and Arms sold earn Kleos.", [
 				"Workers wait for orders: pick them and right click your Farm to grow Grain. Press 1 at your Agora for more.",
-				"Press 2 for a Trader: it carries Grain to your Workshop, which makes Arms, and the rest to the port.",
+				"Press 2 for a Trader, then right click your Farm with it: it runs Grain to your Workshop (Arms) and the port.",
 				"Thebes buy your Arms. Select the Workshop and press 4 to raise a Hoplite (1 Arm) and guard the town from the Spartan.",
-				"Trade with Thebes: a Trader buys timber at their Sawmill, doubling your Arms. Pacts (O) pay both cities Kleos.",
+				"Right click their Sawmill with a Trader to buy timber, doubling your Arms. Pacts (O) pay both cities Kleos.",
 				"Traders are raided on the road: select Hoplites and right click a Trader to escort it.",
 			], 30.0)
 		else:
@@ -186,7 +186,7 @@ func setup(p_map_name: String = "") -> void:
 				"Click a Worker to build (a Sawmill first), then right click Workers onto it to cut wood. Press 4 for more Workers.",
 				"Kleos wins: tear down Standards and corner the hero. Building, training, held mines and watch-fires score too.",
 				"Athens sells Arms: select a unit, press H. For 2 Arms take a doctrine (Z X C T R); the Scouts line says which one you need.",
-				"A Trader brings Athenian Grain home to feed the army (J), Athens buys your timber (Y), pacts (O) pay both cities.",
+				"Right click an Athenian Farm with a Trader to buy Grain (J feeds it to the army). Athens buys timber (Y).",
 				"Traders are raided on the road: select fighters and right click a Trader to escort it.",
 			], 30.0)
 		intro_banner.top_y = 190.0
@@ -1820,7 +1820,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 			elif attack_armed:
 				attack_armed = false
 			elif not escort_at(mb.position):
-				issue_at(mb.position, "move")
+				issue_at(mb.position, "move", mb.shift_pressed)
 	elif ev is InputEventMouseMotion and drag_active:
 		drag_to = ev.position
 	elif ev is InputEventKey and ev.pressed and not ev.echo and not ev.ctrl_pressed:
@@ -1964,24 +1964,54 @@ func buy(item: int) -> void:
 # ---- commands -------------------------------------------------------------------------
 
 ## Where the work is, if Workers are picked and the click is on a job for them: a mine (Thebes), one of our Sawmills or
-## Farms, or a building of ours still going up. Judged on screen, so a click on the model itself counts. Else null.
+## Farms, or a building of ours still going up. Else null.
 func job_at(screen: Vector2) -> Variant:
-	if not selected.keys().any(func(id): return ents.has(id) and ents[id].group == "unit" and int(ents[id].kind) == 4):
+	if not _picked(4):
 		return null
-	var best = null
-	var best_d := 1e9
+	var spots := []
 	for id in ents:
 		var e = ents[id]
 		var site: bool = e.own and e.group in ["field", "sawmill"] and (e.get("building", false) or int(e.kind) in [4, 7])
-		if not (site or (e.group == "node" and not athens)):
+		if site or (e.group == "node" and not athens):
+			spots.append(e.node.position)
+	return _spot_under(screen, spots)
+
+## The place to trade at, if Traders are picked and the click is on one: a post, the port, the Exchange, the Farms,
+## forges and Sawmills that trade with this city, or home (Thebes, for Grain to eat). Else null.
+func stop_at(screen: Vector2) -> Variant:
+	if not _picked(7):
+		return null
+	var spots := []
+	for o in _world.get("objectives", []):
+		if int(o[1]) == 4:
+			spots.append(Vector3(float(o[2]), _gy(float(o[2]), float(o[3])), float(o[3])))
+	for key in ["port", "shop"]:
+		var p = _world.get(key, null)
+		if p is Dictionary:
+			spots.append(Vector3(float(p.x), _gy(float(p.x), float(p.y)), float(p.y)))
+	for id in ents:
+		var e = ents[id]
+		if not e.group in ["field", "sawmill"] or e.get("building", false):
 			continue
-		var at: Vector3 = e.node.position
-		if cam.is_position_behind(at):
+		var k := int(e.kind)
+		if (e.own and k in [7, 8]) or (not e.own and k == 4) if athens else (not e.own and k == 7) or (e.own and k == 2):
+			spots.append(e.node.position)
+	return _spot_under(screen, spots)
+
+func _picked(kind: int) -> bool:
+	return selected.keys().any(func(id): return ents.has(id) and ents[id].group == "unit" and int(ents[id].kind) == kind)
+
+## The spot under the cursor. Judged on screen, so a click on the model itself counts, not only on the ground at its foot.
+func _spot_under(screen: Vector2, spots: Array) -> Variant:
+	var best = null
+	var best_d := 1e9
+	for at in spots:
+		var up: Vector3 = at + Vector3(0, 1.0, 0)
+		if cam.is_position_behind(up):
 			continue
-		var mid := cam.unproject_position(at + Vector3(0, 1.0, 0))
-		var reach := mid.distance_to(cam.unproject_position(at + Vector3(0, 1.0, 0) + cam.global_basis.x * 3.5))
+		var mid := cam.unproject_position(up)
 		var d := mid.distance_to(screen)
-		if d < reach and d < best_d:
+		if d < mid.distance_to(cam.unproject_position(up + cam.global_basis.x * 3.5)) and d < best_d:
 			best = at
 			best_d = d
 	return best
@@ -2004,16 +2034,20 @@ func escort(id: int) -> bool:
 	hud.toast("Escorting the Trader: they follow it and fight whoever comes at it")
 	return true
 
-func issue_at(screen: Vector2, type: String) -> void:
+func issue_at(screen: Vector2, type: String, then := false) -> void:
 	var g = ground_point(screen)
 	if g == null:
 		return
 	var site = job_at(screen)
 	if site != null:  # Workers picked and a mine, Sawmill, Farm or building site clicked: that is their job
 		g = site
+	var stop = stop_at(screen)
+	if stop != null:  # Traders picked and a place to trade at clicked: that is their route (Shift: its other end)
+		g = stop
+		hud.toast("Route changed: the Trader works between those two" if then else "Trade route set. Shift + right click another place to set its other end")
 	if not selected.is_empty():
 		_voice("order")
-	command(type, Vector2(g.x, g.z))
+	command(type, Vector2(g.x, g.z), then)
 	_burst(Vector3(g.x, 0, g.z), Color(0.5, 1, 0.5) if type == "move" else Color(1, 0.5, 0.3), 0.8)
 
 ## An order from the Labyrinth map: for the selected units down there, or for all of ours if none is picked.
@@ -2033,14 +2067,17 @@ func order_below(world: Vector2, attack: bool) -> void:
 	_voice("order")
 	net.send_command({"t": "cmd", "type": "attack_move" if attack else "move", "units": ids.slice(0, 64), "x": world.x, "y": world.y})
 
-func command(type: String, target: Vector2) -> void:
+func command(type: String, target: Vector2, then := false) -> void:
 	var ids := []
 	for id in selected:
 		if ents.has(id) and ids.size() < 64:
 			ids.append(id)
 	if ids.is_empty() or net == null:
 		return
-	net.send_command({"t": "cmd", "type": type, "units": ids, "x": target.x, "y": target.y})
+	var order := {"t": "cmd", "type": type, "units": ids, "x": target.x, "y": target.y}
+	if then:
+		order["then"] = 1
+	net.send_command(order)
 
 var _disband_ms := -100000  # when Delete was first pressed
 var _disband_ids := []

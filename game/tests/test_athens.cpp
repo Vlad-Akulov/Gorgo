@@ -49,6 +49,16 @@ struct Rig {
     }
 };
 
+// A city's Trader does nothing until ordered: onto a place, and it works that route.
+void order(Sim& s, uint8_t player, uint32_t unit, Vec2 to, bool then = false) {
+    Command c;
+    c.type = Command::Type::Move;
+    c.units = {unit};
+    c.target = to;
+    c.building = then;
+    CHECK(s.command(player, c) == CommandResult::Ok);
+}
+
 // Run on, ordering every Athenian Worker without a job to the Farm (nobody starts work unasked).
 void tend(Rig& r, double seconds) {
     for (double t = 0; t < seconds; t += 1.0) {
@@ -58,6 +68,8 @@ void tend(Rig& r, double seconds) {
             if (u.owner == r.at && u.kind == UnitKind::Worker && !u.job) c.units.push_back(id);
         c.target = r.find(r.at, BuildingKind::Farm)->pos;
         if (!c.units.empty()) CHECK(r.sim.command(r.at, c) == CommandResult::Ok);
+        for (const auto& [id, u] : r.sim.units())
+            if (u.owner == r.at && u.kind == UnitKind::Trader && !u.route[0]) order(r.sim, r.at, id, c.target);
         run(r.sim, 1.0);
     }
 }
@@ -262,12 +274,19 @@ TEST(an_athenian_trader_fetches_theban_timber_and_the_workshop_makes_two_arms) {
     keep.building = kTimberAct + 1;
     CHECK(r.sim.command(r.th, keep) == CommandResult::Ok);
     CHECK(r.sim.timber_refused());
-    r.sim.spawn_unit(r.at, UnitKind::Trader, mill.pos);
+    const uint32_t cart = r.sim.spawn_unit(r.at, UnitKind::Trader, mill.pos);
+    uint32_t sawmill = 0;
+    for (const auto& [id, b] : r.sim.buildings())
+        if (b.kind == BuildingKind::Sawmill) sawmill = id;
+    order(r.sim, r.at, cart, r.sim.buildings().at(sawmill).pos);
     run(r.sim, 2);
+    CHECK(r.sim.units().at(cart).route[0] == 0);  // Thebes are not selling: no other market, so it waits
     CHECK(r.sim.athens_timber(r.at) == 0);  // Thebes keep their wood
     keep.building = kTimberAct;
     CHECK(r.sim.command(r.th, keep) == CommandResult::Ok);
     const double wood = r.sim.player(r.th)->wood;
+    order(r.sim, r.at, cart, r.sim.buildings().at(sawmill).pos);
+    CHECK(r.sim.units().at(cart).route[1] == workshop);
     run(r.sim, 30);
     CHECK(r.sim.player(r.th)->wood < wood + double(a.timber_load));  // some left the Sawmill
     CHECK(r.sim.buildings().at(workshop).stock >= 3);                // more Arms than the 2 the Grain alone gives
@@ -289,6 +308,7 @@ TEST(thebes_can_eat_athenian_grain_and_a_fed_army_heals) {
     r.sim.give_silver_for_tests(r.th, 500);
     const uint32_t trader = r.sim.spawn_unit(r.th, UnitKind::Trader, home);
     r.sim.set_grain_for_tests(trader, 3);
+    order(r.sim, r.th, trader, home);
     run(r.sim, 3);
     CHECK(r.sim.units().at(trader).cargo == 0);
     CHECK(r.sim.fed_left() > 20.0f);
@@ -392,6 +412,7 @@ TEST(a_merchant_festival_pays_double_for_grain_and_gives_corinth_kleos) {
     const double bronze = r.sim.player(r.th)->bronze;
     const uint32_t trader = r.sim.spawn_unit(r.th, UnitKind::Trader, r.sim.port().pos);
     r.sim.set_grain_for_tests(trader, 6);
+    order(r.sim, r.th, trader, r.sim.port().pos);
     run(r.sim, 1);
     CHECK(r.sim.units().at(trader).cargo == 0);
     CHECK(r.sim.player(r.th)->bronze >= bronze + 1.8 * 6 * r.sim.config().trade.port_bronze - 1.0);  // (the harbour fee comes off the first half)
@@ -417,12 +438,13 @@ TEST(athens_can_close_the_farms_to_thebes_and_send_grain_to_market) {
     r.sim.give_silver_for_tests(r.th, 500);
     r.sim.give_grain_to_farm_for_tests(farm, 6);
     const uint32_t theban = r.sim.spawn_unit(r.th, UnitKind::Trader, r.sim.buildings().at(farm).pos);
+    order(r.sim, r.th, theban, r.sim.buildings().at(farm).pos);
     run(r.sim, 1);
     CHECK(r.sim.units().at(theban).cargo == 0);
     c.building = kForgeAct + 1;
     CHECK(r.sim.command(r.at, c) == CommandResult::Ok);
     const int input = r.sim.buildings().at(shop).input;
-    r.sim.spawn_unit(r.at, UnitKind::Trader, r.sim.buildings().at(farm).pos);
+    order(r.sim, r.at, r.sim.spawn_unit(r.at, UnitKind::Trader, r.sim.buildings().at(farm).pos), r.sim.buildings().at(farm).pos);
     run(r.sim, 20);
     CHECK(r.sim.buildings().at(shop).input <= input);
 }
@@ -466,7 +488,7 @@ TEST(the_third_pact_is_for_grain_and_theban_traders_meet_it_at_the_farms) {
     r.sim.give_silver_for_tests(r.th, 500);
     r.sim.give_grain_to_farm_for_tests(farm, c.grain_need);
     const int before = r.sim.kleos(Faction::Athens);
-    r.sim.spawn_unit(r.th, UnitKind::Trader, r.sim.buildings().at(farm).pos);
+    order(r.sim, r.th, r.sim.spawn_unit(r.th, UnitKind::Trader, r.sim.buildings().at(farm).pos), r.sim.buildings().at(farm).pos);
     run(r.sim, 1);
     CHECK(r.sim.pact().state == PactState::Resting);
     CHECK(r.sim.kleos(Faction::Athens) >= before + c.kleos);
@@ -484,6 +506,7 @@ TEST(corinth_sets_the_harbour_fee_the_cities_pay_at_the_port) {
     r.sim.give_silver_for_tests(r.th, 0);
     const uint32_t cart = r.sim.spawn_unit(r.th, UnitKind::Trader, r.sim.port().pos);
     r.sim.set_cargo_for_tests(cart, 10);
+    order(r.sim, r.th, cart, r.sim.port().pos);
     run(r.sim, 1);
     const int pay = 10 * r.sim.config().trade.port_bronze;
     CHECK(r.sim.player(mc)->bronze >= double(pay * r.sim.config().athens.harbour_fee_pct * 2 / 100));
@@ -497,6 +520,7 @@ TEST(corinth_sets_the_harbour_fee_the_cities_pay_at_the_port) {
     const double had = r.sim.player(mc)->bronze;
     const uint32_t again = r.sim.spawn_unit(r.th, UnitKind::Trader, r.sim.port().pos);
     r.sim.set_cargo_for_tests(again, 10);
+    order(r.sim, r.th, again, r.sim.port().pos);
     run(r.sim, 1);
     CHECK(r.sim.player(mc)->bronze - had == double(pay * r.sim.config().athens.harbour_fee_pct / 100));
 }
@@ -546,4 +570,43 @@ TEST(athens_offering_takes_the_other_citys_goods_and_rests) {
         if (b.kind == BuildingKind::Workshop && b.owner == at) const_cast<Building&>(b).timber = 3;
     CHECK(offer(at) == CommandResult::Ok);
     CHECK(sim.kleos(Faction::Athens) >= c.athens.offering_kleos);
+}
+
+TEST(a_route_between_two_posts_trades_at_both_ends_and_finds_another_market_or_waits) {
+    Rig r;
+    const TradeConfig& t = r.sim.config().trade;
+    CHECK(r.sim.posts().size() >= 2);
+    const TradePost a = r.sim.posts()[0], b = r.sim.posts()[1];
+    r.sim.give_silver_for_tests(r.th, 500);
+    run(r.sim, t.post_regen_s * 4);
+    const uint32_t cart = r.sim.spawn_unit(r.th, UnitKind::Trader, a.pos);
+    order(r.sim, r.th, cart, a.pos);
+    order(r.sim, r.th, cart, b.pos, true);
+    CHECK(r.sim.units().at(cart).route[0] == a.id);
+    CHECK(r.sim.units().at(cart).route[1] == b.id);
+    int sales = 0;
+    for (int i = 0; i < 60 * 180; ++i) {
+        r.sim.tick();
+        for (const Event& e : r.sim.take_events())
+            if (e.type == Event::Type::PortSale && e.a == cart) sales |= distance(e.pos, a.pos) < 1.0f ? 1 : distance(e.pos, b.pos) < 1.0f ? 2 : 0;
+    }
+    CHECK(sales == 3);  // it sold at each end
+    // Its far end burns: it takes another place of the kind, or stops.
+    uint32_t farm = 0;
+    for (const auto& [id, bl] : r.sim.buildings())
+        if (bl.owner == r.at && bl.kind == BuildingKind::Farm) farm = id;
+    const uint32_t athenian = r.sim.spawn_unit(r.at, UnitKind::Trader, r.sim.buildings().at(farm).pos);
+    order(r.sim, r.at, athenian, r.sim.buildings().at(farm).pos);
+    CHECK(r.sim.units().at(athenian).route[0] == farm);
+    r.sim.damage_building_for_tests(farm, 100000, r.sp);
+    run(r.sim, 20);
+    CHECK(r.sim.units().at(athenian).route[0] != farm);
+    CHECK(r.sim.units().at(athenian).route[0] == 0);  // there was only the one Farm
+    CHECK(r.sim.units().at(athenian).order == Unit::Order::Idle);
+    // A plain order elsewhere ends a route.
+    const uint32_t other = r.sim.spawn_unit(r.th, UnitKind::Trader, a.pos);  // (beasts may have had the first)
+    order(r.sim, r.th, other, a.pos);
+    CHECK(r.sim.units().at(other).route[0] == a.id);
+    order(r.sim, r.th, other, r.sim.map().start("thebes"));
+    CHECK(r.sim.units().at(other).route[0] == 0);
 }

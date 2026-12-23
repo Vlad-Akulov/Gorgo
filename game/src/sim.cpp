@@ -387,6 +387,11 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         u->path_index = 0;
         u->escort = 0;  // a new order ends the escort
         u->job = 0;     // ... and the job
+        const Faction city = players_[player_index].faction;
+        if (u->kind == UnitKind::Trader && (city == Faction::Thebes || city == Faction::Athens) && !deep) {
+            if (c.type == Command::Type::Stop) set_route(*u, 0, false);
+            else set_route(*u, place_at(player_index, target), c.building == 1);  // onto a place: trade there; elsewhere: just go
+        }
         if (c.type == Command::Type::Stop) {
             u->order = Unit::Order::Idle;
         } else {
@@ -399,6 +404,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
                 float reach = 0;
                 if (u->job && job_spot(*u, pos, reach)) u->goal = nearest_open(pos + direction_of(float(u->id) * 2.1f) * 3.5f);  // round it, not on one point
             }
+            if (u->route[0]) u->goal = nearest_open(place_pos(u->route[u->leg] == kForgeOrPort ? u->route[0] : u->route[u->leg]));
             u->stall = 0;
             u->stall_clock = 0;
             u->stall_ref = u->pos;
