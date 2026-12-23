@@ -196,7 +196,8 @@ func _process(dt: float) -> void:
 	for p in POWERS:
 		var left := int(cd[int(p.id) - 1]) if cd.size() >= int(p.id) else 0
 		var b: Button = buttons[int(p.id)]
-		var txt := "%s  %s  (%d)" % [KEY_OF.get(int(p.id), "   "), p.name, int(p.cost)]
+		var cost := int(p.cost) / 2 if WorldEventsHud.active == 12 else int(p.cost)  # the Favor of Olympus (world_events.h)
+		var txt := "%s  %s  (%d)" % [KEY_OF.get(int(p.id), "   "), p.name, cost]
 		var early := _giant_wait(int(p.id))  # the server refuses an early Giant: show the wait instead of a live button
 		if early > 0:
 			txt += "  in %d:%02d" % [early / 60, early % 60]
@@ -205,14 +206,14 @@ func _process(dt: float) -> void:
 		if armed == int(p.id):
 			txt = "> " + txt + "  click the map"
 		b.text = txt
-		b.disabled = left > 0 or early > 0 or dev < int(p.cost)
+		b.disabled = left > 0 or early > 0 or dev < cost
 		var why := ""
 		if early > 0:
 			why = "\nThe Giants wake in %d:%02d." % [early / 60, early % 60]
 		elif left > 0:
 			why = "\nResting: %d s." % left
-		elif dev < int(p.cost):
-			why = "\nNeeds %d Devotion, you have %d." % [int(p.cost), dev]
+		elif dev < cost:
+			why = "\nNeeds %d Devotion, you have %d." % [cost, dev]
 		b.tooltip_text = str(p.what) + why
 	var cur: Dictionary = view._world.get("curses", {}) if view._world is Dictionary else {}
 	var parts := []

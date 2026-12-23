@@ -21,7 +21,97 @@ bool Sim::world_event_active(WorldEventKind k) const {
     return false;
 }
 
-void Sim::start_world_event(WorldEventKind k) {
+// The percent an event applies while it runs, or 100.
+int Sim::event_pct(WorldEventKind k) const {
+    if (!world_event_active(k)) return 100;
+    const WorldEventConfig& c = config_.world_events;
+    switch (k) {
+        case WorldEventKind::Festival: return c.festival_pct;
+        case WorldEventKind::RichVein: return c.vein_pct;
+        case WorldEventKind::Downpour: return c.downpour_pct;
+        case WorldEventKind::MarketDay: return c.market_pct;
+        case WorldEventKind::Harvest: return c.harvest_pct;
+        case WorldEventKind::AresGames: return c.ares_pct;
+        case WorldEventKind::OlympusFavor: return c.favor_pct;
+        default: return 100;
+    }
+}
+
+// This match's events: between count_min and count_max different kinds, shuffled by the match seed.
+void Sim::draw_world_events() {
+    const WorldEventConfig& c = config_.world_events;
+    std::vector<WorldEventKind> pool;
+    for (int i = 1; i <= kWorldEventKinds; ++i) {
+        const auto k = WorldEventKind(i);
+        if (k == WorldEventKind::SeaStorm && !port_.exists()) continue;
+        if (k == WorldEventKind::OlympusFavor && !has_gods()) continue;
+        pool.push_back(k);
+    }
+    for (size_t i = pool.size(); i > 1; --i) std::swap(pool[i - 1], pool[std::min(i - 1, size_t(world_rand() * float(i)))]);
+    const int lo = std::max(0, c.count_min), hi = std::max(lo, c.count_max);
+    const int n = lo + std::min(hi - lo, int(world_rand() * float(hi - lo + 1)));
+    pool.resize(std::min(pool.size(), size_t(n)));
+    world_deck_ = std::move(pool);
+    world_drawn_ = true;
+}
+
+// Each event has an equal slice of the match and starts somewhere in it, leaving room to finish.
+float Sim::world_event_slot() const {
+    const WorldEventConfig& c = config_.world_events;
+    return std::max(1.0f, config_.match_seconds - c.first_s - c.tail_s) / float(std::max<size_t>(1, world_deck_.size()));
+}
+
+void Sim::schedule_world_event() {
+    if (world_next_ >= world_deck_.size()) return;
+    const WorldEventConfig& c = config_.world_events;
+    const float slot = world_event_slot();
+    const float spare = std::max(0.0f, slot - std::min(world_event_length(world_deck_[world_next_]), slot - c.gap_s) - c.gap_s);
+    next_world_event_ = c.first_s + float(world_next_) * slot + spare * world_rand();
+}
+
+float Sim::world_event_length(WorldEventKind k) const {
+    const WorldEventConfig& c = config_.world_events;
+    switch (k) {
+        case WorldEventKind::WolfPack: return c.wolves_s;
+        case WorldEventKind::FallenStar: return c.star_s;
+        case WorldEventKind::Festival: return c.festival_s;
+        case WorldEventKind::RichVein: return c.vein_s;
+        case WorldEventKind::SeaStorm: return c.storm_s;
+        case WorldEventKind::Downpour: return c.downpour_s;
+        case WorldEventKind::Springs: return c.springs_s;
+        case WorldEventKind::MarketDay: return c.market_s;
+        case WorldEventKind::Harvest: return c.harvest_s;
+        case WorldEventKind::BloodMoon: return c.moon_s;
+        case WorldEventKind::AresGames: return c.ares_s;
+        case WorldEventKind::OlympusFavor: return c.favor_s;
+        case WorldEventKind::Tremors: return c.tremors_s;
+        default: return 0;
+    }
+}
+
+// One quake at a place people fight over, marked like any god power before it hits.
+void Sim::mark_tremor() {
+    std::vector<Vec2> places;
+    for (const auto& [id, n] : nodes_) places.push_back(n.pos);
+    for (const auto& [id, s] : shrines_) places.push_back(s.pos);
+    if (port_.exists()) places.push_back(port_.pos);
+    if (places.empty()) return;
+    const Vec2 at = places[std::min(places.size() - 1, size_t(world_rand() * float(places.size())))];
+    Omen o = make_omen(Power::Earthquake, 255, at);
+    o.total = o.left = config_.world_events.tremor_warn_s;
+    omens_.push_back(o);
+}
+
+void Sim::mend_all(int hp) {
+    for (auto& [id, u] : units_) {
+        const int full = stats_of(u.kind).hp + unit_hp_bonus(u.owner, u.kind);
+        if (u.hp > 0 && u.hp < full) u.hp = std::min(full, u.hp + hp);
+    }
+    for (auto& [id, h] : heroes_)
+        if (h.alive && !in_maze(h.pos) && h.hp < hero_max_hp(h.owner)) h.hp = std::min(hero_max_hp(h.owner), h.hp + hp);
+}
+
+void Sim::start_world_event(WorldEventKind k, float at_most) {
     const WorldEventConfig& c = config_.world_events;
     WorldEvent e;
     e.id = new_id();
@@ -41,14 +131,8 @@ void Sim::start_world_event(WorldEventKind k) {
             break;
         default: break;
     }
-    switch (k) {
-        case WorldEventKind::WolfPack: e.total = c.wolves_s; break;
-        case WorldEventKind::FallenStar: e.total = c.star_s; break;
-        case WorldEventKind::Festival: e.total = c.festival_s; break;
-        case WorldEventKind::RichVein: e.total = c.vein_s; break;
-        case WorldEventKind::SeaStorm: e.total = c.storm_s; break;
-        default: return;
-    }
+    e.total = std::min(world_event_length(k), at_most);
+    if (e.total <= 0) return;
     e.left = e.total;
     if (k == WorldEventKind::WolfPack) {
         for (int i = 0; i < c.wolves; ++i) {
@@ -70,6 +154,8 @@ void Sim::start_world_event(WorldEventKind k) {
 void Sim::tick_world_events(float dt) {
     const WorldEventConfig& c = config_.world_events;
     if (!c.enabled || phase_ != kPhaseRunning) return;
+    if (!world_drawn_) draw_world_events(), schedule_world_event();
+    world_clock_ += dt;
     for (WorldEvent& e : world_events_) {
         e.left -= dt;
         if (e.kind == WorldEventKind::FallenStar && !e.claimed) {
@@ -94,6 +180,13 @@ void Sim::tick_world_events(float dt) {
             }
             if (e.claimed) e.left = std::min(e.left, 4.0f);  // the crater fades shortly after
         }
+        if (e.kind == WorldEventKind::Springs) {
+            for (e.tick += dt; e.tick >= 1.0f; e.tick -= 1.0f) mend_all(c.springs_hp_per_s);
+        }
+        if (e.kind == WorldEventKind::Tremors && e.quakes < c.tremors && e.total - e.left >= float(e.quakes) * e.total / float(std::max(1, c.tremors))) {
+            ++e.quakes;
+            mark_tremor();
+        }
     }
     for (auto it = world_events_.begin(); it != world_events_.end();) {
         if (it->left > 0) {
@@ -102,21 +195,12 @@ void Sim::tick_world_events(float dt) {
         }
         emit({Event::Type::WorldEvent, uint32_t(it->kind), 0, it->pos, {}, 2});
         it = world_events_.erase(it);
-        next_world_event_ = c.gap_min_s + (c.gap_max_s - c.gap_min_s) * world_rand();
     }
-    if (!world_events_.empty()) return;
-    next_world_event_ -= dt;
-    if (next_world_event_ > 0) return;
-    // the next kind: never the same twice in a row, and the port storm only when there is a port
-    WorldEventKind k = WorldEventKind::None;
-    for (int tries = 0; tries < 8 && k == WorldEventKind::None; ++tries) {
-        const auto pick = WorldEventKind(1 + int(world_rand() * float(kWorldEventKinds)) % kWorldEventKinds);
-        if (pick == last_world_event_ || (pick == WorldEventKind::SeaStorm && !port_.exists())) continue;
-        k = pick;
-    }
-    if (k == WorldEventKind::None) k = WorldEventKind::Festival;
-    last_world_event_ = k;
-    start_world_event(k);
+    if (!world_events_.empty() || world_next_ >= world_deck_.size()) return;
+    if (world_clock_ < next_world_event_) return;
+    // a short slice cuts an event short, so that the whole deck fits in the match
+    start_world_event(world_deck_[world_next_++], std::max(1.0f, world_event_slot() - c.gap_s));
+    schedule_world_event();
 }
 
 }  // namespace gorgo::game

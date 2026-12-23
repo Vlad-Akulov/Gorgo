@@ -236,7 +236,7 @@ CommandResult Sim::arms_policy_command(uint8_t player_index, const Command& c) {
 void Sim::tick_athens(float dt) {
     if (!athens_present()) return;
     const AthensConfig& a = config_.athens;
-    const float harvest = athens_mult();  // a bad harvest stunts the Farms too
+    const float harvest = athens_mult() * float(event_pct(WorldEventKind::Harvest)) / 100.0f;  // a bad or a bumper harvest moves the Farms too
     for (auto& [id, b] : buildings_) {
         if (b.hp <= 0 || b.build_left > 0 || b.owner >= players_.size() || players_[b.owner].faction != Faction::Athens) continue;
         if (stillness_left_ > 0) continue;  // the Gods hold the Farms and forges still
@@ -414,7 +414,7 @@ void Sim::tick_athenian_trader(Unit& u) {
         }
         if (distance(u.pos, port_.pos) > t.port_reach) return go(port_.pos);
         if (world_event_active(WorldEventKind::SeaStorm)) return;
-        const int pay = u.cargo * t.port_bronze * (100 + a.port_bonus_pct) / 100;
+        const int pay = u.cargo * t.port_bronze * (100 + a.port_bonus_pct) / 100 * event_pct(WorldEventKind::MarketDay) / 100;
         const int got = harbour_fee(pay, Faction::Athens);
         owner.bronze += double(got);
         festival_sale(owner, u.cargo);
