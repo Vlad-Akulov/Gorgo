@@ -13,6 +13,14 @@ const ICONS := {
 }
 
 static var _words: RegEx
+static var _installed: Translation
+
+
+## Taken out before the game quits: Godot crashes on exit if a scripted translation outlives its script.
+static func uninstall() -> void:
+	if _installed != null:
+		TranslationServer.remove_translation(_installed)
+		_installed = null
 
 
 static func icon(word: String) -> String:
@@ -37,6 +45,7 @@ static func install() -> void:
 		if font != null and not font.fallbacks.has(FONT):
 			font.fallbacks = font.fallbacks + [FONT]
 	var t: Translation = load("res://scripts/icon_text.gd").new()
+	_installed = t
 	t.locale = "en"
 	TranslationServer.add_translation(t)
 	TranslationServer.set_locale("en")

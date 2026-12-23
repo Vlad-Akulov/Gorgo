@@ -23,6 +23,10 @@ func _ready() -> void:
 	apply_window()
 
 
+func _exit_tree() -> void:
+	IconText.uninstall()
+
+
 func read() -> void:
 	var f := ConfigFile.new()
 	if f.load(path) != OK:
