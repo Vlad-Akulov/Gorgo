@@ -118,16 +118,7 @@ void Sim::terraform(Power power, Vec2 aim) {
     if (power == Power::RaiseCrag)
         heave(map_->tile_center(plan[0].tx, plan[0].ty), g.crag_reach, g.crag_unit_damage, g.crag_hero_damage, g.quake_stun_s);
     else if (power == Power::River) {
-        std::vector<Vec2> bed;
-        for (const TileEdit& e : plan) bed.push_back(map_->tile_center(e.tx, e.ty));
-        for (auto& [id, u] : units_) {
-            if (u.hp <= 0 || std::none_of(bed.begin(), bed.end(), [&](Vec2 b) { return distance(u.pos, b) <= g.river_reach; })) continue;
-            u.stun = std::max(u.stun, g.river_stun_s);
-            damage_unit(u, g.river_unit_damage, 255);
-        }
-        for (auto& [id, h] : heroes_)
-            if (h.alive && !in_maze(h.pos) && std::any_of(bed.begin(), bed.end(), [&](Vec2 b) { return distance(h.pos, b) <= g.river_reach; }))
-                damage_hero(h, g.river_hero_damage, 0, false);
+        heave(aim, g.river_reach, g.river_unit_damage, g.river_hero_damage, g.river_stun_s);
     } else {
         const TileEdit& mid = plan[plan.size() / 2];
         lodes_.push_back({new_id(), map_->tile_center(mid.tx, mid.ty), g.lode_s});

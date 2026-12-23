@@ -265,8 +265,8 @@ Sim::Omen Sim::make_omen(Power power, uint8_t caster, Vec2 aim) {
         case Power::Summon: o.radius = 4.0f; break;
         case Power::GiantCrush: o.radius = g.giant_radius; break;
         case Power::GiantHunt: o.pos = o.aim = middle, o.radius = g.giant_radius; break;
-        case Power::RaiseCrag:
-        case Power::River:
+        case Power::RaiseCrag: o.radius = g.crag_reach; break;  // the mark is as wide as the harm
+        case Power::River: o.radius = g.river_reach; break;
         case Power::Pass: o.radius = map_->tile_size() * 0.7f; break;
         case Power::LameFoot:
             o.pos = middle;

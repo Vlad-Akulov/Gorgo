@@ -37,7 +37,7 @@ struct GodConfig {
     int quake_hero_damage = 25;
     int quake_building_damage = 80;
     float quake_stun_s = 2.0f;
-    float crag_reach = 9.0f;          // a crag bursting up, and a river breaking out, hit whoever is close (guesses)
+    float crag_reach = 9.0f;          // a crag bursting up, and a river breaking out, hit whoever is inside the mark (guesses)
     int crag_unit_damage = 40, crag_hero_damage = 25;
     float river_reach = 6.0f, river_stun_s = 2.5f;
     int river_unit_damage = 20, river_hero_damage = 15;
