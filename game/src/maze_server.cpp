@@ -167,10 +167,11 @@ void GameServer::maze_publish() {
         s.x_cm = to_cm(p.x), s.y_cm = to_cm(p.y);
         s.owner = heart ? kObjHeart : kObjVault;
         s.reserved[0] = heart ? maze_->heart_claimed() : maze_->vaults()[i].taken;
-        if (heart && !maze_haul_.empty()) {  // what the hero carries, for its panel: silver in fives, bales, Kleos in threes
+        if (heart && !maze_haul_.empty()) {  // what the hero carries, for its panel: silver in fives, bales, and (above the taken bit) Kleos
             const Haul& c = maze_haul_.begin()->second;
             s.progress = uint8_t(std::min(255, c.drachma / 5));
-            s.reserved[1] = uint8_t(std::min(15, c.goods) | std::min(15, c.kleos / 3) << 4);
+            s.reserved[0] = uint8_t(s.reserved[0] | std::min(127, c.kleos) << 1);
+            s.reserved[1] = uint8_t(std::min(255, c.goods));
         }
         s.pack(std::span<uint8_t>(vbuf, net::kMaxEntityStateSize));
         upsert(maze_vault_first_ + uint32_t(i), kTypeObjective, vbuf, kNodeStateSize, p, 0, Faction::None);
