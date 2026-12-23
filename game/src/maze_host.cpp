@@ -107,14 +107,6 @@ std::vector<MazeCell> maze_entrances(const labyrinth::fair::Layout& l) {
 }
 
 namespace {
-labyrinth::MinotaurConfig minotaur_config() {
-    labyrinth::MinotaurConfig c;
-    c.patrol_max_depth = 200;  // hallways make long walks; it may go anywhere it can reach
-    return c;
-}
-Vec2 room_pos(int room) {
-    return maze_to_world_pos(maze_cell_centre(rooms::centre_cell(room % rooms::kRooms), rooms::centre_cell(room / rooms::kRooms)));
-}
 uint64_t draw(uint64_t& s) {
     s += 0x9E3779B97F4A7C15ull;
     uint64_t z = s;
@@ -124,39 +116,66 @@ uint64_t draw(uint64_t& s) {
 }
 }  // namespace
 
-MazeHost::MazeHost(uint64_t match_seed, uint32_t season)
-    : layout_(maze_layout(match_seed, season, rooms::initial(match_seed, season))), graph_(layout_), map_(build_maze_map(layout_)), match_seed_(match_seed), layout_season_(season) {
-    links_ = rooms::initial(match_seed, season);
-    rng_ = match_seed * 0x9E3779B97F4A7C15ull + season + 0x5851F42D4C957F2Dull;
-    minotaur_ = std::make_unique<labyrinth::Minotaur>(&graph_, minotaur_config(), match_seed ^ season);
+// Never deals a feature to the chamber, a room a gate or shaft opens into, or a vault room.
+RoomPlan maze_room_plan(uint64_t match_seed, uint32_t season) {
+    RoomPlan p;
+    p.rng = match_seed * 0x9E3779B97F4A7C15ull + season + 0x5851F42D4C957F2Dull;
+    const int last = rooms::kRooms - 1;
+    for (int room = 0; room < rooms::kRoomCount; ++room) {
+        const int i = room % rooms::kRooms, j = room / rooms::kRooms;
+        const bool door = (i == 3 && (j == 0 || j == last)) || ((i == 0 || i == last) && (j == 0 || j == last));
+        p.kind[size_t(room)] = i == 3 && j == 3 ? RoomKind::Chamber : door ? RoomKind::Door : RoomKind::Lamps;
+    }
     // One shard vault per quarter, in one of the three rooms nearest that quarter's corner (not the corner room itself,
     // which the shaft opens into).
     for (int q = 0; q < 4; ++q) {
-        const int i = q & 1 ? rooms::kRooms - 1 : 0, j = q & 2 ? rooms::kRooms - 1 : 0;
+        const int i = q & 1 ? last : 0, j = q & 2 ? last : 0;
         const int di = q & 1 ? -1 : 1, dj = q & 2 ? -1 : 1;
         const int pick[3] = {rooms::room_index(i + di, j), rooms::room_index(i, j + dj), rooms::room_index(i + di, j + dj)};
-        const int room = pick[draw(rng_) % 3];
-        vault_rooms_.push_back(room);
-        vaults_.push_back({room_pos(room), false});
+        const int room = pick[draw(p.rng) % 3];
+        p.vaults.push_back(room);
+        p.kind[size_t(room)] = RoomKind::Vault;
     }
-    fill_rooms();
-    move_exit();
+    std::vector<int> can;
+    for (int room = 0; room < rooms::kRoomCount; ++room)
+        if (p.kind[size_t(room)] == RoomKind::Lamps) can.push_back(room);
+    for (size_t i = can.size(); i > 1; --i) std::swap(can[i - 1], can[size_t(draw(p.rng) % i)]);
+    size_t next = 0;
+    const auto deal = [&](std::vector<int>& list, int n, RoomKind kind) {
+        for (int k = 0; k < n; ++k) list.push_back(can[next]), p.kind[size_t(can[next++])] = kind;
+    };
+    deal(p.dens, MazeHost::kDens, RoomKind::Den);
+    deal(p.shrines, MazeHost::kShrines, RoomKind::Shrine);
+    deal(p.hoards, MazeHost::kHoards, RoomKind::Treasure);
+    // The quiet rooms take the six looks in turn (they are already shuffled).
+    for (int k = 0; next < can.size(); ++next, ++k) p.kind[size_t(can[next])] = RoomKind(int(RoomKind::Flooded) + k % 6);
+    return p;
 }
 
-// Deals the rooms out: never the chamber, a room a gate or shaft opens into, or a vault room.
-void MazeHost::fill_rooms() {
-    std::vector<int> can;
-    for (int room = 0; room < rooms::kRoomCount; ++room) {
-        const int i = room % rooms::kRooms, j = room / rooms::kRooms, last = rooms::kRooms - 1;
-        const bool door = (i == 3 && (j == 0 || j == last || j == 3)) || ((i == 0 || i == last) && (j == 0 || j == last));
-        if (!door && std::find(vault_rooms_.begin(), vault_rooms_.end(), room) == vault_rooms_.end()) can.push_back(room);
-    }
-    for (size_t i = can.size(); i > 1; --i) std::swap(can[i - 1], can[size_t(draw(rng_) % i)]);
-    size_t next = 0;
-    for (int k = 0; k < kDens; ++k) den_rooms_.push_back(can[next++]);
-    for (int k = 0; k < kShrines; ++k) shrines_.push_back({room_pos(can[next++]), 0, {}});
-    for (int k = 0; k < kHoards; ++k) hoards_.push_back({room_pos(can[next++]), false});
-    feature_rooms_.assign(can.begin(), can.begin() + long(next));
+namespace {
+labyrinth::MinotaurConfig minotaur_config() {
+    labyrinth::MinotaurConfig c;
+    c.patrol_max_depth = 200;  // hallways make long walks; it may go anywhere it can reach
+    return c;
+}
+Vec2 room_pos(int room) {
+    return maze_to_world_pos(maze_cell_centre(rooms::centre_cell(room % rooms::kRooms), rooms::centre_cell(room / rooms::kRooms)));
+}
+}  // namespace
+
+MazeHost::MazeHost(uint64_t match_seed, uint32_t season)
+    : layout_(maze_layout(match_seed, season, rooms::initial(match_seed, season))), graph_(layout_), map_(build_maze_map(layout_)), match_seed_(match_seed), layout_season_(season) {
+    links_ = rooms::initial(match_seed, season);
+    minotaur_ = std::make_unique<labyrinth::Minotaur>(&graph_, minotaur_config(), match_seed ^ season);
+    RoomPlan plan = maze_room_plan(match_seed, season);
+    rng_ = plan.rng;
+    vault_rooms_ = plan.vaults;
+    for (int room : vault_rooms_) vaults_.push_back({room_pos(room), false});
+    den_rooms_ = plan.dens;
+    for (int room : plan.shrines) shrines_.push_back({room_pos(room), 0, {}});
+    for (int room : plan.hoards) hoards_.push_back({room_pos(room), false});
+    for (const auto* list : {&plan.dens, &plan.shrines, &plan.hoards}) feature_rooms_.insert(feature_rooms_.end(), list->begin(), list->end());
+    move_exit();
 }
 
 std::vector<Vec2> MazeHost::dens() const {
