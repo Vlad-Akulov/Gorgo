@@ -75,6 +75,7 @@ inline constexpr uint8_t kFlagHurt = 0x01;      // took damage very recently (fl
 inline constexpr uint8_t kFlagAttacking = 0x02; // mid attack
 inline constexpr uint8_t kFlagMoving = 0x04;
 inline constexpr uint8_t kFlagDead = 0x08;      // hero waiting to respawn
+inline constexpr uint8_t kFlagBusy = 0x08;      // a Worker with a job or a Trader with a route (standing or not, it is not idle)
 inline constexpr uint8_t kFlagAirborne = 0x10;  // hero off the ground
 inline constexpr uint8_t kFlagChilled = 0x10;   // a unit slowed by a chilling weapon
 inline constexpr uint8_t kFlagBurning = 0x20;   // a unit on fire

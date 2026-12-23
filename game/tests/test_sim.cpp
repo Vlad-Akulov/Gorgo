@@ -735,3 +735,38 @@ TEST(map_buildings_block_walkers_and_paths_go_round) {
         }
     CHECK(distance(p, to) < 1.5f);
 }
+
+TEST(sim_a_builder_takes_up_queued_sites_one_after_another) {
+    Sim s(arena());
+    s.add_player(Faction::Sparta, "a", false);
+    const uint8_t th = s.add_player(Faction::Thebes, "b", false);
+    s.begin_match();
+    Vec2 own;
+    for (auto& [id, b] : s.buildings()) if (b.kind == BuildingKind::ToothField) own = b.pos;
+    const_cast<Player*>(s.player(th))->bronze = 1000;
+    const uint32_t hand = s.spawn_unit(th, UnitKind::Worker, own);
+    std::vector<uint32_t> sites;
+    for (Vec2 off : {Vec2{9, 8}, Vec2{9, -8}}) {
+        Command build;
+        build.type = Command::Type::Build;
+        build.target = s.map().nearest_walkable(own + off);
+        CHECK(s.command(th, build) == CommandResult::Ok);
+        uint32_t newest = 0;
+        for (const auto& [id, b] : s.buildings()) if (b.build_left > 0) newest = std::max(newest, id);
+        sites.push_back(newest);
+    }
+    Command send;
+    send.type = Command::Type::Move;
+    send.units = {hand};
+    send.target = s.buildings().at(sites[0]).pos;
+    CHECK(s.command(th, send) == CommandResult::Ok);
+    send.target = s.buildings().at(sites[1]).pos;
+    send.building = 1;  // Shift: after this one
+    CHECK(s.command(th, send) == CommandResult::Ok);
+    CHECK(s.units().at(hand).job == sites[0]);  // it has not left the first
+    run(s, 60);
+    CHECK(s.buildings().at(sites[0]).build_left <= 0);
+    CHECK(s.buildings().at(sites[1]).build_left <= 0);
+    CHECK(s.units().at(hand).job == 0);  // both done: it waits
+    CHECK(s.units().at(hand).next_jobs.empty());
+}
