@@ -114,8 +114,21 @@ if(GORGO_NET_TESTS)
     target_include_directories(gorgo_game_tests PRIVATE ${CMAKE_SOURCE_DIR}/net/tests)
     target_compile_definitions(gorgo_game_tests PRIVATE GORGO_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/tests/data" GORGO_MAPS_DIR="${CMAKE_SOURCE_DIR}/maps" GORGO_BEHAVIOR_DIR="${CMAKE_SOURCE_DIR}/assets/behavior")
     target_link_libraries(gorgo_game_tests PRIVATE gorgo_game gorgo_bridge_json)
-    # Four shards so `ctest -j` runs the whole suite in a quarter of the time (the bot matches are the slow tests).
+    # The slowest tests (bot matches, map generation) get a ctest entry each, started first; the rest run in four shards. Index-based
+    # shards alone put several slow ones in the same shard, which then ran far longer than the others.
+    set(GORGO_SLOW_TESTS
+        bots_climb_from_a_scarce_start_to_an_army
+        bots_run_an_athenian_economy_and_thebes_buy_its_arms
+        stability_a_burst_of_events_arrives_complete
+        mapgen_every_fresh_map_is_playable_and_evenly_matched
+        economy_a_bot_match_cuts_wood_buys_blueprints_and_raises_a_barracks
+        maze_rooms_are_joined_shift_out_of_sight_and_lead_to_a_prize)
+    foreach(slow ${GORGO_SLOW_TESTS})
+        add_test(NAME gorgo_game_${slow} COMMAND gorgo_game_tests --only=${slow})
+        set_tests_properties(gorgo_game_${slow} PROPERTIES COST 100)
+    endforeach()
+    string(REPLACE ";" "," slow_names "${GORGO_SLOW_TESTS}")
     foreach(shard RANGE 0 3)
-        add_test(NAME gorgo_game_tests_shard${shard} COMMAND gorgo_game_tests --shard=${shard}/4)
+        add_test(NAME gorgo_game_tests_shard${shard} COMMAND gorgo_game_tests --shard=${shard}/4 --skip=${slow_names})
     endforeach()
 endif()
