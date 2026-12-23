@@ -68,6 +68,9 @@ smuggle Arms at the Exchange for 44?
 As Athens, try **Y** (send Grain to the market, not the forge) during a festival, and **J** (bar Thebes from your Farms) when
 they lead. While you have shut Thebes out, their fighters can seize your loaded carts: did you escort them?
 
+Once your city is full and Silver piles up, press **I** to [hire a Merchant guard](features/hired-guards.md). Was 120
+silver the right price, and did you send him with a Trader or keep him at home?
+
 Loaded carts, sacks on porters' backs, spears and logs at a Workshop: could you read the trade from the camera alone?
 
 ## Then: the other seats (5 minutes each)
