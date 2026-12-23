@@ -69,6 +69,9 @@ struct ChannelConfig {
     // A channel with priority 3 gets packed first about three times as often
     // as one with priority 1. Must be greater than zero.
     double priority = 1.0;
+    // Unreliable channels only: a new message replaces one still waiting to go. For state that the next message
+    // supersedes: queued, it would be sent ever later once messages are made faster than packets leave.
+    bool latest_only = false;
 
     ChannelConfig() = default;
     ChannelConfig(ChannelType t, double p = 1.0) : type(t), priority(p) {}  // implicit on purpose

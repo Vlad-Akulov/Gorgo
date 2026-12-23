@@ -82,6 +82,10 @@ bool Connection::send(size_t channel, std::span<const uint8_t> message) {
     }
 
     if (message.size() > kMaxMessageSize) return false;
+    if (ch.config.latest_only) {
+        stats_.unreliable_dropped += ch.unreliable_queue.size();
+        ch.unreliable_queue.clear();
+    }
     if (ch.unreliable_queue.size() >= config_.max_unreliable_queue) {
         ch.unreliable_queue.pop_front();
         ++stats_.unreliable_dropped;

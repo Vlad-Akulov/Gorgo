@@ -628,3 +628,23 @@ TEST(match_athens_joins_sows_and_builds_over_the_wire) {
     results = c.take_command_results();
     CHECK(!results.empty() && results[0] == CommandResult::Ok);
 }
+
+// The Gods, the Merchants and spectators were sent 60 pictures of the world a second and 30 packets a second: once a
+// picture filled a packet, the rest queued up, and in a busy match their view fell 17 seconds behind.
+TEST(match_a_watchers_view_keeps_up_with_a_busy_world) {
+    Rig rig;
+    GameClient& c = rig.add(Faction::Spectator, "w");
+    rig.run(1.0);
+    Sim& sim = rig.server->sim_for_tests();
+    const Vec2 from = sim.map().start("thebes"), to = sim.map().start("sparta");
+    std::vector<uint32_t> units;
+    for (int i = 0; i < 80; ++i) units.push_back(sim.spawn_unit(1, UnitKind::Runner, sim.map().nearest_walkable(from + Vec2{float(i % 10), float(i / 10)})));
+    Command march;
+    march.type = Command::Type::Move;
+    march.units = std::vector<uint32_t>(units.begin(), units.begin() + 64);
+    march.target = to;
+    sim.command(1, march);
+    rig.run(8.0);
+    CHECK(c.world().units.size() > 40);  // busy enough that a picture fills a packet
+    CHECK(rig.server->sim().tick_count() - c.world().tick < 30);
+}
