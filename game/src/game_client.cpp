@@ -118,15 +118,20 @@ void GameClient::set_map(std::shared_ptr<const GameMap> map) {
     if (predictor_) predictor_->set_maze(maze_);
 }
 
-void GameClient::refresh_ground() {
-    if (!ground_) return;
+std::vector<GameMap::Block> solid_blocks(const WorldView& world) {
+    constexpr uint8_t kAthensPlayer = 4;  // Athenian buildings carry the Theban side's tag (athens.cpp): tell them by owner
     std::vector<GameMap::Block> blocks;
-    for (const auto& b : world_.buildings) {
-        const Vec2 half = building_half(int(b.s.kind), Faction(b.s.faction) == Faction::Athens);
+    for (const auto& b : world.buildings) {
+        const Vec2 half = building_half(int(b.s.kind), b.s.owner == kAthensPlayer);
         if (b.s.hp > 0 && half.x > 0) blocks.push_back({{from_cm(b.s.x_cm), from_cm(b.s.y_cm)}, half});
     }
-    for (const auto& n : world_.nodes) blocks.push_back({{from_cm(n.s.x_cm), from_cm(n.s.y_cm)}, kMineHalf});
-    ground_->set_blocks(std::move(blocks));
+    for (const auto& n : world.nodes) blocks.push_back({{from_cm(n.s.x_cm), from_cm(n.s.y_cm)}, kMineHalf});
+    return blocks;
+}
+
+void GameClient::refresh_ground() {
+    if (!ground_) return;
+    ground_->set_blocks(solid_blocks(world_));
     for (const auto& o : world_.objectives) {
         if (o.s.owner != kObjTile) continue;
         const int tx = ground_->tile_of(from_cm(o.s.x_cm)), ty = ground_->tile_of(from_cm(o.s.y_cm));

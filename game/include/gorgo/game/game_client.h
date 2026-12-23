@@ -57,6 +57,9 @@ struct WorldView {
     uint32_t tick = 0;
 };
 
+// The boxes a hero walks into, as the server has them: the buildings and mines of a replicated world.
+std::vector<GameMap::Block> solid_blocks(const WorldView& world);
+
 class GameClient {
 public:
     // Which Labyrinth hallways are open now.
