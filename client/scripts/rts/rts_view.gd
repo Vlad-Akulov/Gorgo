@@ -1833,7 +1833,7 @@ func _click_select(screen: Vector2, additive: bool) -> void:
 func _unhandled_input(ev: InputEvent) -> void:
 	if cam == null:
 		return
-	if gods_panel != null and ev is InputEventKey and ev.pressed and not ev.echo and gods_panel.key(ev.keycode):
+	if gods_panel != null and ev is InputEventKey and ev.pressed and not ev.echo and not ev.ctrl_pressed and gods_panel.key(ev.keycode):  # (Ctrl+WASD pans)
 		return
 	if gods_panel != null and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and gods_panel.consume_click(ev.position):
 		return
