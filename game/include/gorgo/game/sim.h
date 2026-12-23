@@ -236,6 +236,16 @@ struct EconomyConfig {
     bool scarce = false;
 };
 
+// The village towers, which shoot at the Spartan.
+struct TowerConfig {
+    int hp = 600;                  // a hero has to bring it down with javelins
+    float range = 42.0f;           // metres; needs a clear line to the hero
+    float period = 0.9f;           // seconds between shots
+    int damage = 40;               // a hero has 100 hp: three shots, about 2 seconds, and he is dead
+    int damage_early = 100;        // in the build-up window a single bolt kills
+    float early_seconds = 240.0f;
+};
+
 struct SimConfig {
     double tick_hz = 60.0;
     float match_seconds = 600.0f;
@@ -254,6 +264,7 @@ struct SimConfig {
     TanneryConfig tannery;
     AdamantConfig adamant;
     EconomyConfig economy;
+    TowerConfig tower;
 };
 
 // Rewrites every price and income that touches the two cities' purses when economy.scarce is set.
