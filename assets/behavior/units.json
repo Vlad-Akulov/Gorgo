@@ -444,7 +444,7 @@
    "notes": "porter pushing a cart: rattles, never swings"
   },
   "bronze_automaton_guard": {
-   "faction": "merchants",
+   "faction": "neutral",
    "gait": "biped",
    "march_hz": 1.4,
    "run_hz": 2.4,

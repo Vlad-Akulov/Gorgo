@@ -43,7 +43,7 @@ func _init() -> void:
 	var fac := {}
 	for name in profs:
 		var p: Dictionary = profs[name]
-		if not ents.has(name):
+		if not ents.has(name) and name != "theban_trader":  # (that one is built in code, not from the manifest)
 			print("FAIL not in manifest ", name); fails += 1
 		fac[p.get("faction", "")] = true
 		if not (p.get("gait", "") in UnitAnim.GAITS) or not (p.get("attack", "") in UnitAnim.ATTACKS) or not (p.get("die", "") in UnitAnim.DIES):
