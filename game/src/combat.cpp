@@ -16,6 +16,8 @@ constexpr int kShieldFrontPct = 55;
 constexpr float kBurnSeconds = 3.0f, kBurnDps = 6.0f;
 constexpr float kChillSeconds = 3.0f;
 constexpr float kHeavyKnock = 4.0f, kHeavyStun = 0.6f;
+constexpr float kArcRadius = 5.0f;  // how far lightning jumps from the unit struck
+constexpr int kArcPct = 50, kThirstHeal = 8;
 constexpr float kWhirlRadius = 3.5f;
 constexpr int kWhirlPct = 60;
 constexpr float kShieldBreak = 3.0f;
@@ -148,7 +150,12 @@ void Sim::apply_weapon_hit(Unit& u, const WeaponDef& w, int dmg, Vec2 dir, uint8
     // a maul smashes the shield aside, and so does a falling axe
     if ((w.base == WeaponBase::Maul || w.base == WeaponBase::Axe) && u.kind == UnitKind::Shieldwall) u.shield_broken = kShieldBreak;
     damage_unit(u, dmg, owner);
-    if (u.hp <= 0) return;
+    if (w.effect == WeaponEffect::Arc) arc_from(u, dmg * kArcPct / 100, owner);
+    if (u.hp <= 0) {
+        if (w.effect == WeaponEffect::Thirst)
+            if (Hero* h = hero_of(owner); h && h->alive) h->hp = std::min(hero_max_hp(owner), h->hp + kThirstHeal);
+        return;
+    }
     float knock = s.knock;
     switch (w.effect) {
         case WeaponEffect::Burn: u.burn = kBurnSeconds, u.burn_owner = owner; break;
@@ -160,6 +167,18 @@ void Sim::apply_weapon_hit(Unit& u, const WeaponDef& w, int dmg, Vec2 dir, uint8
         u.pos = map_->move_and_slide(u.pos, dir * knock, stats_of(u.kind).radius);
         u.path.clear();
     }
+}
+
+// An arcing weapon: the blow jumps to the nearest other unit. It does not jump again from there.
+void Sim::arc_from(const Unit& struck, int damage, uint8_t owner) {
+    Unit* next = nullptr;
+    float best = kArcRadius;
+    for (auto& [id, o] : units_) {
+        if (id == struck.id || o.hp <= 0 || o.owner != struck.owner) continue;
+        const float d = distance(o.pos, struck.pos);
+        if (d < best) best = d, next = &o;
+    }
+    if (next) damage_unit(*next, damage, owner);
 }
 
 void Sim::splash(Vec2 at, float radius, int damage, const WeaponDef& w, uint8_t owner, uint32_t except) {

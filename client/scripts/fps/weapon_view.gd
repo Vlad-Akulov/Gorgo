@@ -7,7 +7,7 @@ const WOOD := Color(0.45, 0.3, 0.17)
 const IRON := Color(0.72, 0.74, 0.78)
 const BRONZE := Color(0.8, 0.62, 0.3)
 const GRIP := Vector3(0.3, -0.3, -0.62)
-const GLOW := {3: Color(1.0, 0.45, 0.1), 4: Color(0.45, 0.8, 1.0)}  # burning, chilling
+const GLOW := {3: Color(1.0, 0.45, 0.1), 4: Color(0.45, 0.8, 1.0), 6: Color(0.7, 0.55, 1.0), 7: Color(0.8, 0.1, 0.15)}  # burning, chilling, arcing, thirsting
 
 
 ## A node for `code` (base * 8 + effect), or null when the spear model will do.

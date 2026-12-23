@@ -696,6 +696,7 @@ private:
     void tick_projectiles(float dt);
     void tick_status(float dt);
     void apply_weapon_hit(Unit& u, const WeaponDef& w, int damage, Vec2 dir, uint8_t owner, bool flat_front_block);
+    void arc_from(const Unit& struck, int damage, uint8_t owner);
     void splash(Vec2 at, float radius, int damage, const WeaponDef& w, uint8_t owner, uint32_t except);
     void cycle_weapon(Hero& h);
     WeaponDef hero_weapon(const Hero& h) const;

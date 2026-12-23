@@ -4,7 +4,7 @@ extends RefCounted
 ## each match and sends them as codes in the welcome message: code = base * 8 + effect.
 
 const BASES := ["Javelin", "Bow", "Axe", "Maul", "Sword", "Spear"]
-const EFFECTS := ["", "Spinning", "Piercing", "Burning", "Chilling", "Heavy"]
+const EFFECTS := ["", "Spinning", "Piercing", "Burning", "Chilling", "Heavy", "Arcing", "Thirsting"]
 const GRAVITY := [9.0, 5.0, 17.0, 0.0, 0.0, 0.0]   # must match WeaponStats::gravity
 const MELEE := [false, false, false, true, true, true]
 const BLURB := {
@@ -13,6 +13,8 @@ const BLURB := {
 	"Burning": "sets units alight",
 	"Chilling": "halves their speed",
 	"Heavy": "hurls them back and stuns",
+	"Arcing": "the blow jumps to a second unit nearby",
+	"Thirsting": "each kill heals you",
 }
 const TRICK := {1: "hold to draw, let go to loose", 2: "knocks shields aside", 3: "jump and swing to slam all round",
 	4: "every third cut sweeps all round", 5: "bash, then thrust for a lance blow"}
