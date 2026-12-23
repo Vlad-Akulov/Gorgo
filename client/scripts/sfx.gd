@@ -545,6 +545,11 @@ func _build(name: String) -> AudioStreamWAV:
 			b = _buf(0.7)
 			_tone(b, 0.0, 0.12, 120.0, 60.0, 0.8, 0, 25.0)
 			_bell(b, 0.02, 520.0, 0.5, 5.0)
+		"hammer":    # a mallet on timber: a knock with a little iron in it
+			b = _buf(0.18)
+			_tone(b, 0.0, 0.1, 240.0, 150.0, 0.6, 0, 34.0)
+			_noise(b, 0.0, 0.04, 0.55, 0.6, 70.0, 0.0)
+			_bell(b, 0.0, 1150.0, 0.12, 30.0)
 		"gong":
 			b = _buf(1.4)
 			_bell(b, 0.0, 150.0, 0.7, 2.4)

@@ -1,6 +1,7 @@
 extends Node3D
 ## The Spartan's first-person view: draws the replicated world, sends hero input.
 
+const Construction := preload("res://scripts/construction.gd")
 const EYE_HEIGHT := 1.6
 const GodFx := preload("res://scripts/god_fx.gd")
 # First-person viewmodel: two models, animated apart (tools/assets/packs/viewmodel_fp.py is where these
@@ -746,6 +747,8 @@ func _on_world() -> void:
 			Models.set_load(e["node"], ent, (int(u[6]) & Models.FLAG_LOADED) != 0)
 		e["max_hp"] = [40, 200, 400, 40, 30, 80, 60, 600, 320][clampi(kind - 1, 0, 8)]  # kinds 1..9, as in rts_view
 		e["order"] = int(u[7]) % 4  # (4: standing at a job or route)
+		if kind == 4:
+			Construction.builder(e["node"], int(u[7]) == 4 or int(u[7]) == 0)
 		e["hp_now"] = int(u[3])
 		var winding := (int(u[6]) & FLAG_WINDUP) != 0
 		if bool(e.get("winding", false)) and not winding and e.get("anim") != null:
@@ -774,6 +777,7 @@ func _on_world() -> void:
 			Models.set_stock(e["node"], kind, int(b[10]))
 		if kind == 8:
 			Models.set_logs(e["node"], (int(b[7]) & Models.FLAG_LOADED) != 0)
+		Construction.update(e["node"], int(b[6]), kind != 1 and kind != 3 and (int(b[7]) & 0x20) != 0)
 		seen[id] = true
 	for n in w.get("nodes", []):
 		var id := int(n[0])
