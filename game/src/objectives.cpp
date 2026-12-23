@@ -4,8 +4,11 @@
 #include <iterator>
 
 #include "gorgo/game/sim.h"
+#include "sim_tuning.h"
 
 namespace gorgo::game {
+
+using namespace tuning;
 
 namespace {
 constexpr float kSettledRadius = 30.0f;
@@ -178,6 +181,7 @@ void Sim::tick_objectives(float dt) {
         if (distance(b.seen, b.pos) > 4.0f) b.seen = b.pos;
         else b.seen = b.seen + (b.pos - b.seen) * std::min(1.0f, dt / 0.15f);
         b.bite_cd = std::max(0.0f, b.bite_cd - dt);
+        b.raiding = std::max(0.0f, b.raiding - dt);
         if (b.kind == kHydra) tick_hydra_heads(b, dt);
         for (const auto& [hid, h] : heroes_) {  // the Spartan walking into it shoulders it back, so he is never looking out from inside
             const float d = distance(h.pos, b.pos);
@@ -376,6 +380,8 @@ bool Sim::settled(Vec2 p) const {
 // A bitten fighter that is not under orders to march turns on the beast.
 void Sim::bite_unit(const Beast& b, Unit& u, int damage) {
     damage_unit(u, damage, 255);
+    if (u.kind == UnitKind::Worker || u.kind == UnitKind::Trader)
+        if (const auto it = beasts_.find(b.id); it != beasts_.end()) it->second.raiding = kBeastRaidS;
     const bool fights = u.kind != UnitKind::Worker && u.kind != UnitKind::Trader && u.kind != UnitKind::Drummer;
     if (u.hp <= 0 || !fights || u.order == Unit::Order::Move || u.order == Unit::Order::Attack) return;
     u.resume_attack_move = u.order == Unit::Order::AttackMove;
@@ -403,7 +409,7 @@ bool Sim::hit_beast(uint32_t id, int damage, uint8_t attacker) {
             players_[attacker].drachma += b.loot_drachma;
             players_[attacker].pelts = std::min(15, players_[attacker].pelts + b.loot_pelts);
         }
-        b.loot_drachma = b.loot_pelts = 0, b.flee_left = 0, b.quills = 0, b.rock_left = 0;
+        b.loot_drachma = b.loot_pelts = 0, b.flee_left = 0, b.quills = 0, b.rock_left = 0, b.raiding = 0;
         b.hp = 0, b.respawn = config_.objectives.beast_respawn_s, b.chasing = false;
         if (b.kind == kHydra && attacker < players_.size())  // adamantium from its belly, for whoever killed it
             players_[attacker].adamant = std::min(15, players_[attacker].adamant + (players_[attacker].faction == Faction::Sparta ? kHydraBarsHero : kHydraBarsCity));

@@ -2129,7 +2129,33 @@ func issue_at(screen: Vector2, type: String, then := false) -> void:
 	var g = ground_point(screen)
 	if g == null:
 		return
+	var beast = monster_at(screen)
+	if beast != null:  # fighters ordered onto a monster: the server takes the spot it stands on to mean it
+		g = beast
 	_order(g, job_at(screen), stop_at(screen), type, then)
+
+## The monster under the cursor when fighters are picked, else null. Judged on screen: a click on its head or wings
+## counts, though the ground behind the cursor there is some way past its feet.
+func monster_at(screen: Vector2) -> Variant:
+	if not selected.keys().any(func(id): return ents.has(id) and ents[id].group == "unit" and not int(ents[id].kind) in [4, 7]):
+		return null
+	var best = null
+	var best_d := 1e9
+	for o in _world.get("objectives", []):
+		if int(o[1]) != 1 or (int(o[5]) & 1) != 0 or float(o[2]) >= map_size.x:
+			continue
+		var foot := Vector3(float(o[2]), _gy(float(o[2]), float(o[3])), float(o[3]))
+		var lift: float = FpsModels.FLIGHT_HEIGHT[(int(o[5]) >> 2) & 3] if FpsModels.beast_kind(o) >= 8 else 0.0
+		for up in [0.5, 1.8, 3.2]:
+			var at: Vector3 = foot + Vector3(0, up + lift, 0)
+			if cam.is_position_behind(at):
+				continue
+			var mid := cam.unproject_position(at)
+			var d := mid.distance_to(screen)
+			if d < mid.distance_to(cam.unproject_position(at + cam.global_basis.x * 2.0)) and d < best_d:
+				best = foot
+				best_d = d
+	return best
 
 ## The same order given on the minimap: a click near a job or a place to trade at (it is a small map) means that one.
 func issue_on_map(world: Vector2, reach: float, type: String, then := false) -> void:

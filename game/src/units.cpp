@@ -20,12 +20,14 @@ bool Sim::find_target(const Unit& u, float range, uint32_t& out) const {
         if (d <= range && d < best && (!in_maze(u.pos) || distance(u.pos, h.pos) < 0.1f || sight(u.pos, normalized(h.pos - u.pos), distance(u.pos, h.pos)) >= distance(u.pos, h.pos) - 0.1f))
             best = d, out = id, found = true;
     }
-    // Down below a den's beast is as much an enemy as the Spartan; up here fighters go for the Hydra on sight
-    // (its adamantium is worth it), and leave the lesser beasts until one bites them.
+    // Monsters are nobody's friends, whatever the relations menu says. Fighters go for one that comes near, from
+    // farther off for one that has just bitten a Worker or a Trader, and for the Hydra or a den's beast on sight.
     for (const auto& [id, b] : beasts_) {
-        if (b.hp <= 0 || u.kind == UnitKind::Worker || in_maze(u.pos) != in_maze(b.pos) || (!in_maze(u.pos) && b.kind != kHydra)) continue;
+        if (b.hp <= 0 || u.kind == UnitKind::Worker || u.kind == UnitKind::Trader || in_maze(u.pos) != in_maze(b.pos)) continue;
+        if (beast_aloft(b) && stats_of(u.kind).reach < 4.0f) continue;  // high on the wing: no blade reaches it yet
         const float away = distance(u.pos, b.pos), d = away - (beast_radius(b) - 0.1f);
-        if (d <= range && d < best && (away < 0.1f || sight(u.pos, normalized(b.pos - u.pos), away) >= away - 0.1f)) best = d, out = id, found = true;
+        const float notice = in_maze(u.pos) || b.kind == kHydra ? range : b.raiding > 0 ? kBeastDefend : kBeastNotice;
+        if (d <= std::min(range, notice) && d < best && (away < 0.1f || sight(u.pos, normalized(b.pos - u.pos), away) >= away - 0.1f)) best = d, out = id, found = true;
     }
     // Another seat's fighters and workers, if it is an enemy. Workers leave armies to the fighters.
     if (u.kind != UnitKind::Worker)
