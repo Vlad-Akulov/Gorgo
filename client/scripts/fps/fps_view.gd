@@ -911,7 +911,7 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 				if bool(e.get("winding", false)) and not winding and e.get("anim") != null:
 					(e["anim"] as UnitAnim).trigger_attack()
 				e["winding"] = winding
-				(e["node"] as Node3D).rotation.z = 0.3 if (int(o[6]) & 16) != 0 else 0.0  # winded: listing, spent
+				e["winded"] = (int(o[6]) & 16) != 0
 			5:  # a Daimon (shoot it: it heals the Theban side)
 				e = _ensure(id, "daimon", func() -> Node3D: return _daimon_node())
 				e["max_hp"] = 100
@@ -1347,13 +1347,16 @@ func _process(dt: float) -> void:
 		node.rotation.y = lerp_angle(node.rotation.y, e["yaw"], k)
 		if e.has("flash_until"):
 			_flash_body(e, Time.get_ticks_msec() < int(e["flash_until"]))
-		if e.has("winding"):  # gathering itself: it rears back and sinks, then springs upright
+		if e.has("winding"):  # gathering itself: it draws up tall, leaning back and shaking, then springs
 			var rear := 1.0 if e["winding"] else 0.0
-			e["rear"] = move_toward(float(e.get("rear", 0.0)), rear, dt * (5.0 if e["winding"] else 12.0))
-			node.rotation.x = 0.35 * float(e["rear"])
+			e["rear"] = move_toward(float(e.get("rear", 0.0)), rear, dt * (6.0 if e["winding"] else 12.0))
+			var flinch := clampf(float(int(e.get("flash_until", 0)) - Time.get_ticks_msec()) / float(FLASH_MS), 0.0, 1.0)
+			node.rotation.x = 0.4 * float(e["rear"]) + 0.3 * flinch  # (head-on a lean barely shows: height and shake do the telling)
 			if not e.has("tall"):
 				e["tall"] = node.scale.y
-			node.scale.y = float(e["tall"]) * (1.0 - 0.22 * float(e["rear"]))
+			node.scale.y = float(e["tall"]) * (1.0 + 0.22 * float(e["rear"]))
+			var shake := sin(Time.get_ticks_msec() * 0.045) * 0.09 * float(e["rear"])
+			node.rotation.z = shake + (0.3 if e.get("winded", false) else 0.0)  # winded: listing, spent
 		if e.get("tag", "") == "daimon":
 			# one dancing where the Spartan stands would fill his whole view with its robes: not drawn that close
 			node.visible = Vector2(node.position.x - _camera.position.x, node.position.z - _camera.position.z).length() > 3.0
