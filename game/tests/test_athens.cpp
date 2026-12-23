@@ -387,6 +387,15 @@ TEST(a_met_pact_pays_kleos_to_both_cities) {
     CHECK(r.sim.pact().state == PactState::Resting);
     CHECK(r.sim.kleos(Faction::Thebes) >= thebes + r.sim.config().pact.kleos);
     CHECK(r.sim.kleos(Faction::Athens) >= athens + r.sim.config().pact.kleos);
+    CHECK_EQ(r.sim.pact().streak, 1);
+
+    // The next one met is worth more; one nobody signs starts the row again.
+    const PactConfig& c = r.sim.config().pact;
+    run(r.sim, c.rest_s + 1);
+    CHECK(r.sim.pact().state == PactState::Offered);
+    run(r.sim, c.offer_s + 1);
+    CHECK(r.sim.pact().state == PactState::Resting);
+    CHECK_EQ(r.sim.pact().streak, 0);
 }
 
 TEST(a_merchant_festival_pays_double_for_grain_and_gives_corinth_kleos) {

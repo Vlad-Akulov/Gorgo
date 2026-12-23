@@ -70,6 +70,8 @@ struct PactConfig {
     int grain_need = 6;     // Grain Theban Traders buy at Athenian Farms
     int kleos = 4;          // to each city when it is met
     int forfeit = 60;       // Bronze the city that held it up pays the other
+    int streak_kleos = 3;   // each pact met in a row makes the next worth this much more to both ...
+    int streak_max = 3;     // ... up to this many times; an offer that lapses or a pact missed starts again from nothing
 };
 enum class PactKind : uint8_t { Arms = 0, Timber = 1, Grain = 2 };
 enum class PactState : uint8_t { Resting = 0, Offered = 1, Running = 2 };
@@ -78,6 +80,7 @@ struct Pact {
     PactKind kind = PactKind::Arms, next = PactKind::Arms;
     bool thebes_signed = false, athens_signed = false;
     int need = 0, done = 0;
+    int streak = 0;         // pacts met in a row, at most PactConfig::streak_max
     float left = 90.0f;     // seconds until the state changes
 };
 inline constexpr uint32_t kForgeAct = 27;       // ... : this = Grain feeds the Workshop first, this + 1 = it all goes to market (the port)

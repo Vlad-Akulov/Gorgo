@@ -553,6 +553,7 @@ func _on_command_result(r) -> void:
 	var res := str(r.get("result", "ok")) if r is Dictionary else "ok"
 	var seat := int(net.me_faction)
 	match res:
+		"invalid" when Time.get_ticks_msec() - _crowded_at < 1000: hud.toast("That one already has its 3 Workers")
 		"cannot_afford" when Time.get_ticks_msec() - _offered_at < 1000: hud.toast("An offering costs %s%s" % [offering_price(), ", stacked at your Workshops" if athens else ""])
 		"on_cooldown" when Time.get_ticks_msec() - _offered_at < 1000: hud.toast("Delphi is not ready for another offering yet")
 		"cannot_afford": hud.toast("Not enough Devotion" if seat == Net.FACTION_GODS else ("Not enough Silver" if seat == Net.FACTION_MERCHANTS else "Not enough resources"))
@@ -1968,6 +1969,7 @@ func hire_guard() -> void:
 		_hired_at = Time.get_ticks_msec()
 		net.send_command({"t": "cmd", "type": "trade", "act": 33})
 
+var _crowded_at := -10000      # when more Workers than fit were sent to one job (ms)
 var _offered_at := -10000      # when P was last pressed (ms), so that a refusal can say what Delphi wants
 var delphi_rests_until := 0    # ms: when Delphi will take another of our offerings
 
@@ -2122,7 +2124,8 @@ func _order(g: Vector3, site: Variant, stop: Variant, type: String, then: bool) 
 		g = site
 		var workers := selected.keys().filter(func(id): return ents.has(id) and ents[id].group == "unit" and int(ents[id].kind) == 4).size()
 		if workers > 3 and not ents.values().any(func(e): return e.get("building", false) and e.node.position == site):
-			hud.toast("Only 3 Workers are any use at one mine, Sawmill or Farm: send the others elsewhere")
+			_crowded_at = Time.get_ticks_msec()
+			hud.toast("Only 3 Workers are any use at one mine, Sawmill or Farm: the others carry on as before")
 	if stop != null:  # Traders picked and a place to trade at clicked: that is their route (Shift: its other end)
 		g = stop
 		hud.toast("Route changed: the Trader works between those two" if then else "Trade route set. Shift + right click another place to set its other end")

@@ -631,7 +631,8 @@ func _update_trade(m: Dictionary, me: Dictionary) -> void:
 		lines.append("Next pact between the cities in %d s" % left)
 	elif state == 1:
 		lines.append("PACT (%d s): %s" % [left, "Athens buy 6 timber" if timber else ("Thebes buy 6 Grain" if grain else "Thebes fetch 3 Arms")])
-		var offer := "+4 Kleos each, stalling costs. O signs."
+		var streak := int(m.get("pact_streak", 0))
+		var offer := "+%d Kleos each%s. O signs." % [4 + 3 * streak, " (%d met in a row)" % streak if streak > 0 else ", stalling costs"]
 		var shut: String = ""  # a city cannot sign with its side of the delivery closed
 		if int(m.get("arms_policy", 0)) == 2:  # (the server says 2 while either city holds the other an enemy)
 			shut = "No pacts between enemies (` Relations)."

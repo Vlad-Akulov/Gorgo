@@ -951,6 +951,7 @@ private:
     void tick_unit(Unit& u, float dt);
     void tick_buildings(float dt);
     void tick_economy(float dt);
+    std::vector<uint32_t> surplus_workers(uint8_t player, const std::vector<uint32_t>& ordered, Vec2 at) const;
     uint32_t job_at(uint8_t player, Vec2 at) const;  // what an order onto this spot puts a Worker to; 0 for nothing
     bool job_spot(const Unit& u, Vec2& pos, float& reach) const;  // false once there is no such job any more
     void work(Unit& u);
