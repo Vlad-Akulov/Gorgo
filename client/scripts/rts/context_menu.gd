@@ -163,7 +163,7 @@ func _athens(what: String) -> Dictionary:
 			rows = [_grain_row()]
 		"port":
 			title = "Port"
-			note = "Every 2 Grain sold here is 1 Kleos."
+			note = "Every Grain sold here is 1 Kleos."
 			rows = [_grain_row()]
 		"guard":
 			title = "Guard"

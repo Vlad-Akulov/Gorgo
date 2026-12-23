@@ -46,7 +46,7 @@ The Theban mines moved with the village. On a map without an `athens` start Athe
 - A Theban unit standing at a Workshop buys Arms (22 Bronze each, Athens keep it). One Arm replaces the wood of a Barracks or
   Pit troop, so Thebes can swap wood for Athenian Bronze. Thebes hold at most 6 Arms.
 - A Theban Trader sent to an Athenian Farm and buys Grain (5 Bronze each, Athens keep it) to sell at the port.
-- The Deed: every 2 Grain sold (port or Thebes) and every Arm sold to Thebes is one Kleos; first to the goal ahead of both
+- The Deed: every Grain sold (port or Thebes) is one Kleos and every Arm sold to Thebes is three (1 per 2 Grain and 1 per Arm in the classic economy); first to the goal ahead of both
   sides wins (`Faction::Athens` Kleos track, like the Merchants').
 - Athens' buildings carry the wire faction `Thebes`, so the Spartan hero, towers, Gods powers and fog treat them as part of the
   Theban side; the owner tells them apart. Both RTS seats share sight.
