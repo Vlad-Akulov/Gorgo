@@ -635,6 +635,7 @@ void Sim::tick_hero(Hero& h, float dt) {
     h.yaw = yaw_to_radians(in.yaw);
     h.pitch = float(in.pitch) * (kPi / 2.0f / 32767.0f);
     h.guarding = (in.buttons & kBtnBash) != 0 && h.dash_left <= 0;
+    h.guard_for = (in.buttons & kBtnBash) != 0 ? h.guard_for + dt : 0;  // from the press, the bash's dash included
     h.javelin_cd = std::max(0.0f, h.javelin_cd - dt);
     h.plant_cd = std::max(0.0f, h.plant_cd - dt);
 
