@@ -107,6 +107,11 @@ public:
     // The Gods turn it (Power::Turn): a hero well inside a room is shut in for kTurnTicks, otherwise the hallways move at
     // once, all but those right beside a hero. True when the walls changed.
     static constexpr int kTurnTicks = 20 * 10;
+    // The climax: walk into the Minotaur's hall while it stands there and the doors shut on you both, until one of you
+    // falls or kChamberTicks pass. Then the hall lets heroes pass for kDenRestTicks.
+    static constexpr int kChamberTicks = 20 * 20;
+    static constexpr float kChamberInsideM = 7.0f;
+    void set_minotaur_alive(bool alive) { beast_alive_ = alive; }  // dead: the rest of the Labyrinth carries on
     bool turn(const std::vector<Body>& heroes);
     // Deeds done on this visit (a den beast slain, a hoard or vault emptied): the way out pays for each.
     int deeds(uint32_t hero) const { const auto it = deeds_.find(hero); return it == deeds_.end() ? 0 : it->second; }
@@ -151,8 +156,11 @@ private:
     RoomPlan plan_;
     std::map<uint32_t, int> resting_, gazing_;  // ticks a hero has spent in a garden, under the stars
     int sealed_ = -1, seal_left_ = 0;  // the shut room, or -1
-    int sealed_den_ = -1;              // the den that shut it (-1: the Gods did)
-    bool shut(int room, int den, int ticks, const std::vector<Body>& heroes);
+    static constexpr int kByGods = -1, kByChamber = -2;
+    int sealed_den_ = kByGods;         // the den that shut it, or one of the above
+    int chamber_rest_ = 0;
+    bool beast_alive_ = true;
+    bool shut(int room, int den, int ticks, const std::vector<Body>& heroes, float inside_m = kSealInsideM, float doorway_m = 16.0f);
     labyrinth::rooms::Links before_seal_;
     std::map<uint32_t, int> deeds_;
     std::vector<int> den_rooms_, feature_rooms_;

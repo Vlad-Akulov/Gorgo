@@ -447,3 +447,17 @@ TEST(maze_gardens_mend_and_the_stars_give_the_map) {
     for (int i = 0; i < 2 * MazeHost::kStarTicks; ++i) charted += int(host.step({{1, middle(RoomKind::Starlit), false}}).charted.size());
     CHECK_EQ(charted, 1);
 }
+
+TEST(maze_the_minotaurs_hall_shuts_on_you_both_and_opens_when_it_falls) {
+    MazeHost host(3, 0);
+    const Vec2 hall = host.heart_pos();  // where the Minotaur starts
+    const MazeHost::Outcome in = host.step({{1, hall + Vec2{5.0f, 0}, false}});
+    CHECK(in.sealed);
+    CHECK_EQ(host.sealed_room(), gorgo::labyrinth::rooms::room_index(3, 3));
+    host.set_minotaur_alive(false);
+    CHECK(host.step({{1, hall + Vec2{5.0f, 0}, false}}).shifted);
+    CHECK_EQ(host.sealed_room(), -1);
+    CHECK_EQ(host.deeds(1), 1);
+    // A dead Minotaur leaves the rest of the Labyrinth working.
+    CHECK(host.step({{1, host.hoards()[0].pos, false}}).hoards.size() == 1);
+}

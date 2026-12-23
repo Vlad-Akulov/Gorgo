@@ -122,10 +122,9 @@ func _hear_walls(walls: PackedByteArray, size: int) -> void:
 static func room_shut(walls: PackedByteArray, size: int, i: int, j: int) -> bool:
 	var cx := 2 + 6 * i
 	var cy := 2 + 6 * j
-	if i == 3 and j == 3:
-		return false
+	var r := 2 if i == 3 and j == 3 else 1  # the Minotaur's hall is wider than the other rooms
 	for side in [[0, -1, N], [1, 0, E], [0, 1, S], [-1, 0, W]]:
-		if (int(walls[(cy + side[1]) * size + cx + side[0]]) & int(side[2])) != 0:
+		if (int(walls[(cy + r * int(side[1])) * size + cx + r * int(side[0])]) & int(side[2])) != 0:
 			return false
 	return true
 

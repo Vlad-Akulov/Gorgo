@@ -34,6 +34,11 @@ treasure room and vault emptied on that visit. All numbers are guesses.
 Two of the quiet looks are worth finding: resting in a garden room heals 2 health a second, and standing 3 s in the
 starlit room's light gives Ariadne's map.
 
+## The Minotaur's hall
+
+Walk into the central chamber while the Minotaur stands in it and its doors shut on you both, until one of you falls or
+20 s pass. Killing it there counts as a deed at the way out. Its pillars are your cover.
+
 ## The Gods can turn it
 
 "Turn the Labyrinth" (70 Devotion, 45 s) warns for 2.5 s like other powers. Then a hero well inside a room is shut in for
