@@ -57,9 +57,12 @@ void Sim::tick_merchants(float dt) {
             ++i;
             continue;
         }
+        const Import cargo = merchant_.cargo[i];
         merchant_.ships.erase(merchant_.ships.begin() + long(i));
         merchant_.ship_ids.erase(merchant_.ship_ids.begin() + long(i));
+        merchant_.cargo.erase(merchant_.cargo.begin() + long(i));
         ++merchant_.trips;
+        if (cargo != Import::Silver && land_import(cargo)) continue;
         for (Player& p : players_)
             if (p.faction == Faction::Merchants) p.bronze += double(m.ship_pay) * double(lean_mult());
         const double profit = double(m.ship_pay) * double(lean_mult()) - double(m.ship_cost);
@@ -126,7 +129,21 @@ CommandResult Sim::merchant_command(uint8_t player_index, const Command& c) {
             p.bronze -= m.ship_cost;
             merchant_.ships.push_back(m.ship_s);
             merchant_.ship_ids.push_back(new_id());
+            merchant_.cargo.push_back(Import::Silver);
             return CommandResult::Ok;
+        case MerchantAction::Import: {
+            const int what = int(std::lround(c.target.x));
+            if (!config_.economy.scarce || !std::isfinite(c.target.x) || what < 1 || what > 2) return CommandResult::Invalid;
+            const Faction to = what == 1 ? Faction::Thebes : Faction::Athens;
+            if (std::none_of(players_.begin(), players_.end(), [to](const Player& q) { return q.faction == to; })) return CommandResult::Invalid;
+            if (int(merchant_.ships.size()) >= m.max_ships) return CommandResult::QueueFull;
+            if (p.bronze < m.import_cost) return CommandResult::CannotAfford;
+            p.bronze -= m.import_cost;
+            merchant_.ships.push_back(m.ship_s);
+            merchant_.ship_ids.push_back(new_id());
+            merchant_.cargo.push_back(Import(what));
+            return CommandResult::Ok;
+        }
         case MerchantAction::Caravan: {
             int alive = 0;
             for (const auto& [id, u] : units_) alive += u.owner == player_index && u.hp > 0 && u.kind == UnitKind::Trader;
@@ -155,6 +172,25 @@ CommandResult Sim::merchant_command(uint8_t player_index, const Command& c) {
             return CommandResult::Ok;
     }
     return CommandResult::Invalid;
+}
+
+// An import comes in: the city takes what it has room for and Corinth is praised. False when nothing could be
+// handed over, and the ship sells abroad like any other.
+bool Sim::land_import(Import cargo) {
+    const MerchantConfig& m = config_.merchants;
+    const bool arms = cargo == Import::ArmsForThebes;
+    for (uint8_t i = 0; i < players_.size(); ++i) {
+        Player& q = players_[i];
+        if (q.faction != (arms ? Faction::Thebes : Faction::Athens)) continue;
+        const int n = arms ? std::min(m.import_arms, config_.athens.theban_arms_cap - q.arms) : m.import_timber;
+        if (n <= 0) return false;
+        if (arms) q.arms += n;
+        else q.wood += n;
+        add_kleos(Faction::Merchants, m.import_kleos);
+        emit({Event::Type::ImportLanded, uint32_t(cargo), i, port_.pos, {}, n});
+        return true;
+    }
+    return false;
 }
 
 // A city's Grain reaching the port during a festival: the seller is paid as much again, and Corinth gets the glory.

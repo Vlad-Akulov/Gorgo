@@ -525,6 +525,8 @@ func _test_merchants() -> void:
 		press(KEY_1 + g, {"type": "trade", "act": 1, "a": g + 1, "b": 90}, "Shift+%d lowers price %d" % [g + 1, g + 1], true)
 		hold(KEY_SHIFT, false)
 	press(KEY_S, {"type": "trade", "act": 3}, "S sends a ship")
+	press(KEY_Z, {"type": "trade", "act": 7, "a": 1}, "Z sends for Arms")
+	press(KEY_X, {"type": "trade", "act": 7, "a": 2}, "X sends for timber")
 	press(KEY_C, {"type": "trade", "act": 5}, "C raises a caravan")
 	press(KEY_G, {"type": "trade", "act": 4}, "G hires a guard")
 	key(KEY_B)
@@ -547,7 +549,7 @@ func _test_merchants() -> void:
 		click(button(p, s[0]), s[0])
 		expect("%sbutton" % s[0], sent_cmd({"type": "trade", "act": s[1]}))
 	var menu: Node = view.hud.get_node("ContextMenu")
-	for row in [["port", "S  ", {"type": "trade", "act": 3}], ["port", "V  ", {"type": "trade", "act": 6}],
+	for row in [["port", "S  ", {"type": "trade", "act": 3}], ["port", "Z  ", {"type": "trade", "act": 7, "a": 1}], ["port", "V  ", {"type": "trade", "act": 6}],
 			["port", "5  ", {"type": "trade", "act": 1, "a": 5, "b": 110}], ["exchange", "C  ", {"type": "trade", "act": 5}],
 			["guard", "G  ", {"type": "trade", "act": 4}]]:
 		view.inspected = {"what": row[0], "at": view.focus}
@@ -555,7 +557,7 @@ func _test_merchants() -> void:
 		click(button(menu, row[1]), "%s: %s" % row.slice(0, 2))
 		expect("%s row '%s' sends its order" % row.slice(0, 2), sent_cmd(row[2]))
 	view.inspected = {}
-	_no_town_keys([KEY_V, KEY_N, KEY_M, KEY_K, KEY_U, KEY_H, KEY_Z, KEY_X, KEY_T, KEY_R, KEY_Y, KEY_J, KEY_O, KEY_I])
+	_no_town_keys([KEY_V, KEY_N, KEY_M, KEY_K, KEY_U, KEY_H, KEY_T, KEY_R, KEY_Y, KEY_J, KEY_O, KEY_I])
 	await camera()
 	await help_toggles(view.help_overlay)
 	await deals()

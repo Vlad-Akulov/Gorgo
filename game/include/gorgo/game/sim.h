@@ -173,6 +173,7 @@ struct Event {
         CartSeized,       // Thebes took an Athenian cart\'s load: a = trader unit id, b = the Theban player, value = how much it carried
         HarbourFee,       // Corinth changed its cut of the cities\' port sales: value = percent
         GuardHired,       // a city hired a Merchant guard: a = the guard's unit id, b = the city's player, value = what it paid
+        ImportLanded,     // a Merchant ship brought goods: a = the Import, b = the city's player, value = how much
     };
     Type type = Type::Fire;
     uint32_t a = 0, b = 0;
@@ -748,6 +749,7 @@ private:
     void tick_athenian_trader(Unit& u);
     bool fetch_timber(Unit& u);
     void tick_seizures();
+    bool land_import(Import cargo);
     void festival_sale(Player& seller, int grain);
     CommandResult escort_command(uint8_t player, const Command& c);
     void follow_escort(Unit& u);

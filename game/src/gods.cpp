@@ -296,6 +296,7 @@ void Sim::god_blow(Vec2 at, float radius, int unit_damage, int hero_damage, int 
         emit({Event::Type::Hit, merchant_.ship_ids[i], 255, ship, {}, unit_damage});
         merchant_.ships.erase(merchant_.ships.begin() + long(i));
         merchant_.ship_ids.erase(merchant_.ship_ids.begin() + long(i));
+        merchant_.cargo.erase(merchant_.cargo.begin() + long(i));
     }
 }
 

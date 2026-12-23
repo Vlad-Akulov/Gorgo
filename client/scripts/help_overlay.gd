@@ -158,6 +158,7 @@ const MERCHANTS := {
 	"goal": "You run the Corinthian shop. Every sale across your counter pays you a cut, cargo ships earn a profit, and you buy the Spartan's beast goods cheap and resell them to Theban Traders. Every 20 Silver of profit is a Kleos: reach the goal ahead of both sides and you win.",
 	"controls": [
 		["S", "Send a cargo ship to the port"],
+		["Z / X", "Send a ship for goods instead: Arms for Thebes or timber for Athens (100 Silver, 8 Kleos for you, no Silver back)"],
 		["C", "Raise a caravan: your own Trader, which works the posts and the port by itself (up to 3)"],
 		["G", "Hire a guard: a tough, fairly quick unit (9 m/s, heroes run 12) that attacks any hero it sees. Click it, then right-click to move it, or A and click to attack-move. Each living guard also cuts a Spartan loot."],
 		["V", "Hold a festival (100 Silver, and more each time): for 90 s the cities' Grain sells for double at the port, and every 2 brought is a Kleos for you"],
