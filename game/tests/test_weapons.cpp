@@ -335,3 +335,93 @@ TEST(weapons_a_rush_hits_a_hero_who_stands_and_has_an_answer_for_one_who_does_no
             if (how == Guard && kind == UnitKind::Brute) CHECK(taken > 0);
         }
 }
+
+namespace {
+// A rig whose slot 0 (bow or axe) / slot 1 (maul, sword or spear) holds `base`.
+uint32_t seed_with(WeaponBase base, int slot) {
+    for (uint32_t seed = 1; seed < 200; ++seed)
+        if (weapon_offer(seed, slot).base == base) return seed;
+    return 1;
+}
+}  // namespace
+
+TEST(weapons_a_full_draw_of_the_bow_hits_far_harder_than_a_snatched_one) {
+    int taken[2];
+    for (int full = 0; full < 2; ++full) {
+        Rig r(seed_with(WeaponBase::Bow, 0));
+        r.equip(0);
+        const uint32_t id = r.unit(UnitKind::Brute, 8.0f);
+        const int hp = r.sim.units().at(id).hp;
+        r.hold_fire();
+        run(r.sim, full ? 0.9 : 0.05);
+        CHECK(r.sim.projectiles().empty());  // nothing flies until the string is let go
+        r.release();
+        run(r.sim, 1.0);
+        taken[full] = hp - r.sim.units().at(id).hp;
+    }
+    CHECK(taken[0] > 0);
+    CHECK(taken[1] > taken[0] * 2);
+}
+
+TEST(weapons_each_melee_weapon_has_its_trick) {
+    {  // maul: from the air it hits behind him too
+        Rig r(seed_with(WeaponBase::Maul, 1));
+        r.equip(1);
+        const uint32_t id = r.unit(UnitKind::Brute, -3.0f);
+        const int hp = r.sim.units().at(id).hp;
+        run(r.sim, 0.5);  // land after the teleport
+        HeroInput in;
+        in.buttons = kBtnJump;
+        r.sim.set_hero_input(r.sp, in);
+        run(r.sim, 0.1);  // still on the way up or down, clear of the ground
+        HeroInput swing;
+        swing.buttons = kBtnFire;
+        r.sim.set_hero_input(r.sp, swing);
+        run(r.sim, 0.1);
+        CHECK(r.sim.units().at(id).hp < hp);
+        CHECK(r.sim.units().at(id).stun > 0);
+    }
+    {  // sword: the third cut sweeps behind
+        Rig r(seed_with(WeaponBase::Sword, 1));
+        r.equip(1);
+        const uint32_t id = r.unit(UnitKind::Brute, -1.8f);
+        const int hp = r.sim.units().at(id).hp;
+        r.hold_fire();
+        run(r.sim, 0.5);
+        CHECK_EQ(r.sim.units().at(id).hp, hp);
+        run(r.sim, 0.5);
+        CHECK(r.sim.units().at(id).hp < hp);
+    }
+}
+
+TEST(weapons_a_throw_from_a_hill_hits_harder) {
+    std::string err;
+    auto loaded = GameMap::load_file(std::string(GORGO_MAPS_DIR) + "/proto0.json", &err);
+    CHECK(loaded.has_value());
+    auto map = std::make_shared<const GameMap>(std::move(*loaded));
+    // a hill spot with open low ground 7 m away
+    Vec2 high{}, low{};
+    bool found = false;
+    for (float y = 20; y < 490 && !found; y += 2)
+        for (float x = 20; x < 480 && !found; x += 2) {
+            const Vec2 a{x, y}, b{x + 10, y};
+            if (map->walkable(a) && map->walkable(b) && map->ground_height(a) - map->ground_height(b) > 1.3f && map->ray_distance(a, {1, 0}, 10) >= 10)
+                high = a, low = b, found = true;
+        }
+    CHECK(found);
+    Sim s(map, Rig::seeded(7));
+    const uint8_t sp = s.add_player(Faction::Sparta, "s", false);
+    const uint8_t th = s.add_player(Faction::Thebes, "t", false);
+    s.begin_match();
+    s.teleport_hero(s.player(sp)->hero, high);
+    run(s, 0.6);
+    const uint32_t id = s.spawn_unit(th, UnitKind::Brute, low);
+    const int hp = s.units().at(id).hp;
+    HeroInput in;
+    in.buttons = kBtnFire;
+    in.pitch = int16_t(-0.07f * 32767.0f / 1.5708f);
+    s.set_hero_input(sp, in);
+    run(s, 0.4);
+    const int taken = hp - s.units().at(id).hp;
+    CHECK(taken > 33);
+}

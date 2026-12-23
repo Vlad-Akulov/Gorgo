@@ -348,7 +348,8 @@ void GameServer::publish() {
         s.hp = uint16_t(std::max(0, h.hp));
         s.rage = uint8_t(std::clamp(h.rage, 0, 255));
         s.flags = (h.hurt > 0 ? kFlagHurt : 0) | (h.alive ? 0 : kFlagDead) | (h.z > sim_->map().ground_height(h.pos) + 0.05f ? kFlagAirborne : 0) | (length(h.vel) > 0.5f ? kFlagMoving : 0);
-        s.cooldown = uint8_t(std::clamp(int(h.javelin_cd / kJavelinPeriod * 255.0f), 0, 255));
+        // while the bow is drawn the same bar fills with the draw
+        s.cooldown = uint8_t(std::clamp(int((h.draw > 0 ? std::max(0.0f, 1.0f - h.draw / kBowFull) : h.javelin_cd / kJavelinPeriod) * 255.0f), 0, 255));
         s.owner = h.owner;
         s.vx_cms = int16_t(std::clamp(to_cm(h.vel.x), -32000, 32000));
         s.vy_cms = int16_t(std::clamp(to_cm(h.vel.y), -32000, 32000));

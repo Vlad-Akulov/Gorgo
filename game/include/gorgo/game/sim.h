@@ -39,6 +39,7 @@ inline constexpr float kJavelinBaseRange = 45.0f;  // metres
 inline constexpr int kBashBaseDamage = 40;
 inline constexpr int kJavelinBaseDamage = 33;
 
+inline constexpr float kBashPeriod = 2.5f;  // seconds between bashes
 inline constexpr uint8_t kBtnFire = 1, kBtnJump = 2, kBtnBash = 4, kBtnPlant = 8;
 // Use: on the press, enter or leave the Labyrinth at a portal within kPortalReachM (docs/labyrinth.md, "Entering").
 inline constexpr uint8_t kBtnUse = 16;
@@ -298,6 +299,7 @@ struct Projectile {
     Vec2 pos, vel;        // metres, m/s along the ground
     float z = 0, vz = 0;  // height and vertical speed
     int damage = 0;
+    float from_ground = 0;  // height of the ground it was thrown from: a throw down from a hill hits harder
     bool at_hero = false;   // an enemy's stone or bolt: hits only the Spartan
     uint8_t shot = 0;       // ... and which (kStoneCode, kBoltCode)
     int kleos_pct = 100;    // of the hero-kill reward, for an at_hero shot
@@ -326,6 +328,9 @@ struct Hero {
     bool next_weapon_was_down = false;
     bool bash_held = false;  // see HeroBody
     bool guarding = false;   // shield up: stops shots from the front and halves blows
+    float draw = 0;          // seconds the bow has been drawn (the arrow goes when fire is let go)
+    int combo = 0;           // sword cuts landed in quick succession
+    float combo_left = 0;    // seconds the next cut has to keep the run going
     float since_hurt = 99.0f, regen_acc = 0;  // seconds since the last damage taken; health regained but not yet whole
     HeroInput input;           // the last input applied (held for buttons when none is waiting)
     std::deque<HeroInput> inputs;  // received, not yet applied: one is applied per tick
@@ -684,7 +689,8 @@ private:
     void fire_javelin(Hero& h);
     // combat.cpp: projectiles, melee weapons and their effects
     void use_weapon(Hero& h);
-    void launch_projectile(Hero& h, const WeaponDef& w, float yaw, int damage_pct);
+    bool tick_bow(Hero& h, bool held, float dt);  // true when the weapon in hand is a bow (which it then handles)
+    void launch_projectile(Hero& h, const WeaponDef& w, float yaw, int damage_pct, float speed_scale = 1.0f);
     void swing_weapon(Hero& h, const WeaponDef& w);
     void tick_projectiles(float dt);
     void tick_status(float dt);

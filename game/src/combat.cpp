@@ -19,6 +19,10 @@ constexpr float kHeavyKnock = 4.0f, kHeavyStun = 0.6f;
 constexpr float kWhirlRadius = 3.5f;
 constexpr int kWhirlPct = 60;
 constexpr float kShieldBreak = 3.0f;
+constexpr float kSlamReach = 4.5f, kSlamStun = 1.5f;
+constexpr float kComboWindow = 0.8f;
+constexpr float kHighGround = 1.2f;     // metres of hill between thrower and target ...
+constexpr int kHighGroundPct = 150;     // ... make the throw land this much harder
 constexpr int kPierceMax = 3;
 
 Vec2 dir_of(float a) { return {std::cos(a), std::sin(a)}; }
@@ -59,14 +63,34 @@ void Sim::use_weapon(Hero& h) {
     else launch_projectile(h, w, h.yaw, 100);
 }
 
-void Sim::launch_projectile(Hero& h, const WeaponDef& w, float yaw, int damage_pct) {
+// The bow is drawn while fire is held and looses on release: a snatched shot is slow and weak, a full one hits hard.
+bool Sim::tick_bow(Hero& h, bool held, float dt) {
+    const WeaponDef w = hero_weapon(h);
+    if (w.base != WeaponBase::Bow || in_maze(h.pos)) {
+        h.draw = 0;
+        return false;
+    }
+    if (h.guarding) {
+        h.draw = 0;  // raising the shield lets the string down
+    } else if (held && h.javelin_cd <= 0 && h.draw < kBowTired) {
+        h.draw += dt;
+    } else if (h.draw > 0) {
+        const float power = std::min(1.0f, h.draw / kBowFull);
+        h.draw = 0;
+        h.javelin_cd = weapon_stats(w.base).period * javelin_period(h.owner) / kJavelinPeriod;
+        launch_projectile(h, w, h.yaw, int(std::lround(60.0f + 180.0f * power * power)), 0.55f + 0.6f * power);
+    }
+    return true;
+}
+
+void Sim::launch_projectile(Hero& h, const WeaponDef& w, float yaw, int damage_pct, float speed_scale) {
     const WeaponStats& s = weapon_stats(w.base);
     Projectile p;
     p.id = next_projectile_++;
     p.owner = h.owner;
     p.weapon = w;
     const float range_scale = javelin_range(h.owner) / kJavelinBaseRange;  // the range upgrade makes every throw faster
-    const float speed = s.speed * std::sqrt(range_scale);
+    const float speed = s.speed * std::sqrt(range_scale) * speed_scale;
     const float pitch = std::clamp(h.pitch, -0.6f, 1.2f);
     const Vec2 d = dir_of(yaw);
     p.pos = h.pos + d * 0.8f;
@@ -74,6 +98,7 @@ void Sim::launch_projectile(Hero& h, const WeaponDef& w, float yaw, int damage_p
     p.vel = d * (std::cos(pitch) * speed);
     p.vz = std::sin(pitch) * speed;
     p.damage = javelin_damage(h.owner) * s.damage_pct / 100 * damage_pct / 100;
+    p.from_ground = map_->ground_height(h.pos);
     projectiles_.push_back(p);
     // The hitscan-era Fire event stays: the Argo pocket's disc and the harness read it. Its length is the flat range.
     emit({Event::Type::Fire, h.id, h.owner, h.pos, d, int(std::lround(map_->ray_distance(h.pos, d, javelin_range(h.owner)) * 100.0f))});
@@ -120,7 +145,8 @@ void Sim::apply_weapon_hit(Unit& u, const WeaponDef& w, int dmg, Vec2 dir, uint8
         dmg *= 2;
     }
     if (u.kind == UnitKind::Brute && facing > 0.5f) dmg *= 3;  // the back is soft
-    if (w.base == WeaponBase::Maul && u.kind == UnitKind::Shieldwall) u.shield_broken = kShieldBreak;  // a maul smashes the shield aside
+    // a maul smashes the shield aside, and so does a falling axe
+    if ((w.base == WeaponBase::Maul || w.base == WeaponBase::Axe) && u.kind == UnitKind::Shieldwall) u.shield_broken = kShieldBreak;
     damage_unit(u, dmg, owner);
     if (u.hp <= 0) return;
     float knock = s.knock;
@@ -151,10 +177,21 @@ void Sim::splash(Vec2 at, float radius, int damage, const WeaponDef& w, uint8_t 
 void Sim::swing_weapon(Hero& h, const WeaponDef& w) {
     const WeaponStats& s = weapon_stats(w.base);
     const Vec2 dir = dir_of(h.yaw);
-    const float reach = s.reach * (w.effect == WeaponEffect::Pierce ? 1.35f : 1.0f);
-    const bool full_circle = w.effect == WeaponEffect::Whirl;
+    float reach = s.reach * (w.effect == WeaponEffect::Pierce ? 1.35f : 1.0f);
+    bool full_circle = w.effect == WeaponEffect::Whirl;
+    int pct = s.damage_pct;
+    // Each melee weapon has its own trick (docs/features/weapon-tricks.md).
+    const bool slam = w.base == WeaponBase::Maul && h.z - map_->ground_height(h.pos) > 0.15f;  // swung while off the ground
+    const bool lance = w.base == WeaponBase::Spear && h.bash_cd > kBashPeriod - 0.7f;            // thrust out of a bash
+    if (slam) reach = kSlamReach, full_circle = true;
+    if (lance) reach *= 1.4f, pct = pct * 5 / 2;
+    if (w.base == WeaponBase::Sword) {
+        h.combo = h.combo_left > 0 ? h.combo + 1 : 1;
+        h.combo_left = kComboWindow;
+        if (h.combo >= 3) h.combo = 0, full_circle = true, pct *= 2;  // the third cut in a row sweeps all round
+    }
     const float half_cos = full_circle ? -2.0f : std::cos(s.arc_deg * 0.5f * kPi / 180.0f);
-    const int damage = javelin_damage(h.owner) * s.damage_pct / 100;
+    const int damage = javelin_damage(h.owner) * pct / 100;
     emit({Event::Type::Swing, h.id, weapon_code(w), h.pos, dir, int(std::lround(reach * 100.0f))});
     auto in_arc = [&](Vec2 at, float radius) {
         const Vec2 v = at - h.pos;
@@ -167,6 +204,7 @@ void Sim::swing_weapon(Hero& h, const WeaponDef& w) {
         const Vec2 away = normalized(u.pos - h.pos);
         // a swing guarded by a shield from the front: a sword is turned aside, a maul is not
         apply_weapon_hit(u, w, damage, full_circle ? away : dir, h.owner, w.base != WeaponBase::Maul);
+        if (slam && u.hp > 0) u.stun = std::max(u.stun, kSlamStun);
     }
     for (auto& [id, b] : beasts_)
         if (b.hp > 0 && in_arc(b.pos, 0.9f)) hit_beast(id, damage, h.owner);
@@ -250,6 +288,7 @@ void Sim::tick_projectiles(float dt) {
                 if (p.z - map_->ground_height(u.pos) > unit_height(stats_of(u.kind).radius)) continue;  // sailed over its head
                 if (std::find(p.passed.begin(), p.passed.end(), id) != p.passed.end()) continue;
                 int dmg = p.damage;
+                if (p.from_ground - map_->ground_height(u.pos) > kHighGround) dmg = dmg * kHighGroundPct / 100;
                 bool blocked = false;
                 const bool flat_shot = p.vz > -kShieldGuardMaxDescent;
                 const float rise = p.z - map_->ground_height(u.pos);  // height above the unit's feet
