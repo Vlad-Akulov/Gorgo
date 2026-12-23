@@ -298,3 +298,18 @@ TEST(objectives_a_high_flier_is_out_of_a_blades_reach_and_is_met_only_at_its_own
     b.kind = 0;
     CHECK(!beast_at_height(b, 4.0f));
 }
+
+TEST(objectives_a_flier_draws_off_to_swoop_at_a_spartan_standing_under_it) {
+    for (const uint8_t kind : {kHarpy, kGriffin}) {
+        Rig r;
+        const Vec2 at = r.beast().pos;
+        CHECK(r.sim.teleport_hero(r.hero, at + Vec2{0.6f, 0}));
+        const uint32_t id = r.sim.add_maze_beast(at, kind);
+        bool came_down = false;
+        for (int i = 0; i < 60 && !came_down; ++i) {
+            run(r.sim, 0.1);
+            came_down = r.sim.beasts().at(id).alt == 1;
+        }
+        CHECK(came_down);
+    }
+}

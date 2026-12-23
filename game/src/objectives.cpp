@@ -215,9 +215,14 @@ void Sim::tick_objectives(float dt) {
         if (prey || meat) {
             b.path.clear();
             target = prey ? prey->pos : meat->pos, speed = c.beast_chase_speed * bk.speed;
-            if (prey && !below && (b.kind == 1 || beast_flies(b.kind)) && b.rush_cd > 0.3f && best < 9.0f && best > 0.5f) {  // a wolf circles between darts, a flier between swoops
-                const Vec2 out = (b.pos - prey->pos) * (1.0f / best);
-                target = prey->pos + Vec2{out.x * 0.76f - out.y * 0.65f, out.x * 0.65f + out.y * 0.76f} * 5.5f;
+            // A wolf circles the Spartan between darts. A flier circles whatever it hunts between swoops, and draws off
+            // from anything right under it: it needs the run-up, and hung overhead it could be neither hurt nor hurt.
+            const bool circles = beast_flies(b.kind) ? best < 9.0f && (b.rush_cd > 0.3f || best < 3.5f)
+                                                     : prey && b.kind == 1 && b.rush_cd > 0.3f && best < 9.0f && best > 0.5f;
+            if (circles && !below) {
+                const Vec2 at = target;
+                const Vec2 out = best > 0.1f ? (b.pos - at) * (1.0f / distance(b.pos, at)) : Vec2{1, 0};
+                target = at + Vec2{out.x * 0.76f - out.y * 0.65f, out.x * 0.65f + out.y * 0.76f} * 5.5f;
             }
             if (b.kind != kHydra && !beast_flies(b.kind) && best <= std::max(c.beast_reach, bk.body + 0.3f) && b.bite_cd <= 0) {
                 b.bite_cd = c.beast_bite_period;
@@ -246,7 +251,7 @@ void Sim::tick_objectives(float dt) {
                     }
         }
         speed *= god_pace() * (b.chill > 0 ? 0.5f : 1.0f);
-        if (len > 0.05f && !((prey || meat) && best <= (bk.body))) b.pos = slide(b.pos, d * (std::min(len, speed * dt) / len), b.kind == kHydra ? kHydraGirth : 0.6f);
+        if (len > 0.05f && !((prey || meat) && !beast_flies(b.kind) && best <= (bk.body))) b.pos = slide(b.pos, d * (std::min(len, speed * dt) / len), b.kind == kHydra ? kHydraGirth : 0.6f);
         // caught on a corner of the land while wandering (stopped, or sliding to and fro): choose another way
         if (!free || b.chasing || b.path_index >= b.path.size()) {
             b.snagged = 0, b.anchor = b.pos;
