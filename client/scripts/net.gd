@@ -200,7 +200,8 @@ static func clock() -> float:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F3:
+	# Ctrl+F3: a bare F3 buys the third weapon at the shop.
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F3 and event.ctrl_pressed:
 		show_debug = not show_debug
 		_debug_label.visible = show_debug
 
