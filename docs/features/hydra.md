@@ -10,6 +10,8 @@ close to a city's buildings and mines is still left alone.
 - **Its heads grow back.** It has five, each a fifth of its health. 6 s after the last one came off, every open
   stump grows again, unless the Spartan **bashes** it up close (or it is burning). Seared heads stay off.
   Armies cannot sear: they have to keep cutting faster than it grows.
+- You can hear it: it hisses from farther off than other beasts, sizzles when your bash sears its stumps, and
+  gurgles when its heads grow back.
 - It is slow (a hero and most troops can walk away), shrugs off knockback, and does not come back once killed.
 - It stops at the edge of its own mound, and gives ground if the Spartan walks into it, so he is never inside it.
 

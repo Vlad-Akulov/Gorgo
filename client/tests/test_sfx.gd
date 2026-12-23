@@ -4,7 +4,8 @@ extends SceneTree
 
 const NAMES := ["thebes_select", "thebes_order", "athens_select", "athens_order", "throw", "hit", "kill", "crumble", "plant", "gong", "hero_down", "respawn", "horn", "event_horn", "fanfare", "pick", "bell",
 	"triumph", "roar", "daimon", "thunder", "quake", "godpower", "coins", "alarm", "whoosh", "thud", "swish", "tick", "buzz",
-	"beast_hurt", "beast_die", "beast_roar", "beacon_lit", "step", "wind", "hoof", "bellow", "swarm", "torrent"]
+	"beast_hurt", "beast_die", "beast_roar", "beacon_lit", "step", "wind", "hoof", "bellow", "swarm", "torrent",
+	"hydra_hiss", "hydra_sear", "hydra_regrow"]
 
 
 func _initialize() -> void:
@@ -31,5 +32,16 @@ func _initialize() -> void:
 	if not quiet or not s._last_play.has("hoof") or not s._last_play.has("bellow"):
 		failures += 1
 		print("FAIL: the Minotaur's sounds ", s._last_play.keys())
+	# The Hydra: heads growing back and stumps seared shut each have their own sound.
+	var net: Node = root.get_node("Net")
+	var tick := 1
+	for step in [[60, 128 | 16, "", 4], [80, 128, "hydra_regrow", 0], [60, 128 | 16, "", 4], [60, 128, "hydra_sear", 0]]:
+		tick += 1
+		s._last_play.clear()
+		net.render_world = {"tick": tick, "objectives": [[7, 1, 0.0, 0.0, step[0], 0, step[1]]], "units": []}
+		s._on_world()
+		if step[2] != "" and not s._last_play.has(step[2]):
+			failures += 1
+			print("FAIL: the Hydra's ", step[2], " did not sound: ", s._last_play.keys())
 	print("sfx: ", NAMES.size(), " sounds built, failures ", failures)
 	quit(1 if failures > 0 else 0)
