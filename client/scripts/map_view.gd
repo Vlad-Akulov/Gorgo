@@ -525,16 +525,18 @@ func _add_cone(st: SurfaceTool, base: Vector3, r0: float, r1: float, h: float, s
 func _multimesh(mesh: Mesh, xforms: Array, nm: String) -> void:
 	if xforms.is_empty():
 		return
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = mesh
-	mm.instance_count = xforms.size()
-	for i in xforms.size():
-		mm.set_instance_transform(i, xforms[i])
-	var mi := MultiMeshInstance3D.new()
-	mi.name = nm
-	mi.multimesh = mm
-	add_child(mi)
+	var groups := PropsBuilder.chunks(mesh, xforms)
+	for g in groups.size():
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh
+		mm.instance_count = groups[g].size()
+		for i in groups[g].size():
+			mm.set_instance_transform(i, groups[g][i])
+		var mi := MultiMeshInstance3D.new()
+		mi.name = nm if groups.size() == 1 else "%s_%d" % [nm, g]
+		mi.multimesh = mm
+		add_child(mi)
 
 func _build_model_props(map_path: String) -> bool:
 	var assets := map_path.get_base_dir().path_join("../assets").simplify_path()

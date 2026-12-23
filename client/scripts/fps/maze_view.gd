@@ -635,7 +635,45 @@ static func make_hoard() -> Node3D:
 	light.omni_range = 7.0
 	light.light_color = Color(1.0, 0.8, 0.35)
 	root.add_child(light)
+	merge_still(root)
 	return root
+
+
+## Joins the still pieces under `root` into one mesh per material: a hoard of 170 coins and pots, each its own draw
+## call, becomes a handful. Only for things that never move on their own (the whole may still be hidden).
+static func merge_still(root: Node3D) -> void:
+	var tools := {}  # [material, shadow] -> SurfaceTool
+	var gone: Array = []
+	var stack: Array = []
+	for child in root.get_children():
+		stack.append([child, Transform3D.IDENTITY])
+	while not stack.is_empty():
+		var item: Array = stack.pop_back()
+		var node: Node = item[0]
+		if not (node is Node3D) or not (node as Node3D).visible or node.name in ["Lit", "Glow"]:
+			continue
+		var xf: Transform3D = (item[1] as Transform3D) * (node as Node3D).transform
+		for child in node.get_children():
+			stack.append([child, xf])
+		if not (node is MeshInstance3D) or (node as MeshInstance3D).mesh == null or node.get_child_count() > 0:
+			continue
+		var mi := node as MeshInstance3D
+		for s in mi.mesh.get_surface_count():
+			var material: Material = mi.material_override if mi.material_override else mi.get_active_material(s)
+			var key := [material, mi.cast_shadow]
+			if not tools.has(key):
+				tools[key] = SurfaceTool.new()
+			(tools[key] as SurfaceTool).append_from(mi.mesh, s, xf)
+		gone.append(mi)
+	for mi: Node in gone:
+		mi.get_parent().remove_child(mi)
+		mi.free()
+	for key: Array in tools:
+		var joined := MeshInstance3D.new()
+		joined.mesh = (tools[key] as SurfaceTool).commit()
+		joined.material_override = key[0]
+		joined.cast_shadow = key[1]
+		root.add_child(joined)
 
 
 static func _metal(albedo: Color, emission: Color) -> StandardMaterial3D:
