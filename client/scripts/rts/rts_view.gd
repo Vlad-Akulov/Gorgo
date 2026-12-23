@@ -172,7 +172,7 @@ func setup(p_map_name: String = "") -> void:
 				"Your powers strike everyone except those you set to friend (`).",
 			])
 		elif seat_faction == Net.FACTION_MERCHANTS:
-			intro_banner = IntroBanner.make("You run the Exchange. Win by profit: every 10 Silver earned is a Kleos.", [
+			intro_banner = IntroBanner.make("You run the Exchange. Win by profit: every 6 Silver earned is a Kleos.", [
 				"Every sale over your counter pays you. Keys 1-5 raise a price (5 is your cut at the dock), Shift lowers it.",
 				"Press S to send a ship: 80 Silver out, 120 back.",
 				"Press C for a caravan to work the trade posts, and G for a guard, who cuts what the Spartan can loot and attacks your enemies (` sets them).",

@@ -102,7 +102,7 @@ func _ready() -> void:
 	col.add_child(festival_button)
 	status_label = _label("", 14, Color(1, 0.85, 0.6))
 	col.add_child(status_label)
-	hint_label = _label("Every 10 Silver of profit is a Kleos.", UiKit.FONT_SMALL, UiKit.MUTED)
+	hint_label = _label("Every 6 Silver of profit is a Kleos.", UiKit.FONT_SMALL, UiKit.MUTED)
 	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint_label.custom_minimum_size = Vector2(310, 0)
 	col.add_child(hint_label)
