@@ -86,6 +86,7 @@ struct Beast {
     Vec2 anchor;
     uint32_t roams = 0;     // how many places it has picked: seeds the next
     bool chasing = false;
+    float raiding = 0;      // seconds since it bit a Worker or a Trader, counted down: soldiers come from farther off
     bool summoned = false;  // called by the Gods: gone for good when killed
     uint8_t kind = 0;       // 0 boar, 1 wolf, 2 lion, 3 werewolf, 4 Hydra, 5 chimera, 6 manticore, 7 cyclops, 8 harpy, 9 griffin (kBeastKinds)
     int seared = 0;         // Hydra: heads that are cut and burnt shut

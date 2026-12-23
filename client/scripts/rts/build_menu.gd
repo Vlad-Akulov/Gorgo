@@ -1,5 +1,5 @@
 extends PanelContainer
-## The builder's menu: click a Worker and this pops up beside them with everything your city can raise, its price and
+## The builder's menu: click a Worker and this pops up in the bottom right corner with everything your city can raise, its price and
 ## what it is for. Picking one starts placement; the same letter keys work as before. It is only a view: the server
 ## still decides whether a building may go up.
 
@@ -54,7 +54,20 @@ func _process(_dt: float) -> void:
 		b.tooltip_text = why
 		b.text = "%s  %s   %s\n     %s" % [spec.key, spec.name, view.price_text(view.build_price(spec.kind)), spec.what]
 	reset_size()
-	# Beside the builder, kept on screen and clear of the bars.
-	var at: Vector2 = view.cam.unproject_position(builder.global_position) + Vector2(40, -size.y * 0.5)
-	var room := get_viewport_rect().size
-	position = Vector2(clampf(at.x, 8.0, room.x - size.x - 8.0), clampf(at.y, 206.0, maxf(206.0, room.y - size.y - 230.0)))  # (below the event box and messages)
+	dock(self, view)
+
+
+## Both pop-up menus stand in one place: the bottom right corner, above whatever is already there (the Relations button,
+## the order panel where the window is too narrow for both) and left of the Gods' and Merchants' panel.
+static func dock(menu: Control, rts) -> void:
+	var room := menu.get_viewport_rect().size
+	var right := room.x - 8.0
+	var bottom := room.y - 40.0  # (the Relations button)
+	var side: Control = rts.gods_panel.get_node_or_null("SidePanel") if rts.gods_panel != null else null
+	if side != null and side.visible:
+		right = side.position.x - 8.0
+	var x := maxf(8.0, right - menu.size.x)
+	var orders: Control = rts.hud.bottom_panel
+	if orders != null and orders.visible and orders.position.x + orders.size.x > x:
+		bottom = minf(bottom, orders.position.y - 6.0)
+	menu.position = Vector2(x, maxf(48.0, bottom - menu.size.y))  # (never over the top bar)

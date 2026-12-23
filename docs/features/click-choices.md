@@ -1,6 +1,6 @@
 # Click a thing to see its trade choices
 
-Every trade choice can be made by clicking the thing it belongs to. A small panel opens beside it; each row does what
+Every trade choice can be made by clicking the thing it belongs to. A small panel opens in the bottom right corner (where the builder's menu opens too); each row does what
 its key does, and the keys still work. Esc or a click elsewhere closes it.
 
 | Click | Thebes | Athens | Merchants |
@@ -17,3 +17,5 @@ its key does, and the keys still work. Esc or a click elsewhere closes it.
 
 A pact on offer (O) also shows on the panels of the goods it is about. Code: `client/scripts/rts/context_menu.gd`;
 what a click picks is `_pick_place` in `rts_view.gd`.
+
+An order given onto a building makes it blink with a ring round it (green: work, build, trade or a visit; red: attack). Only an order that applies blinks (`client/scripts/rts/order_flash.gd`).

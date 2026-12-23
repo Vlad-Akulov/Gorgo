@@ -1,8 +1,9 @@
 extends PanelContainer
 ## Click the thing a trade choice belongs to (a Sawmill, a Farm, a Workshop, a Trader, the port, a guard) and its
-## choices pop up beside it, in the same style as the builder's menu. Each button does what its key does; the server
+## choices pop up in the bottom right corner, in the same style as the builder's menu. Each button does what its key does; the server
 ## still decides. view.inspected says what was clicked (rts_view.gd).
 
+const BuildMenu := preload("res://scripts/rts/build_menu.gd")
 const HIRE_COST := 120   # what a city pays for a guard (MerchantConfig in merchants.h)
 const MAX_HIRED := 2
 
@@ -58,16 +59,7 @@ func _process(_dt: float) -> void:
 		b.self_modulate = Color(0.5, 1.9, 0.6) if row.get("current", false) else Color.WHITE  # the choice in force
 		_calls[i] = row.call
 	reset_size()
-	# Beside the thing, on screen and clear of the bars.
-	var spot: Vector2 = view.cam.unproject_position(at) + Vector2(48, -size.y * 0.5)
-	var room := get_viewport_rect().size
-	var right := room.x - 8.0
-	var side: Control = view.gods_panel.get_node_or_null("SidePanel") if view.gods_panel != null else null
-	if side != null:  # the Merchants' counter is drawn above us: stay left of it
-		right = side.position.x - 8.0
-		if spot.x + size.x > right:
-			spot.x = view.cam.unproject_position(at).x - 48.0 - size.x
-	position = Vector2(clampf(spot.x, 8.0, maxf(8.0, right - size.x)), clampf(spot.y, 150.0, maxf(150.0, room.y - size.y - 230.0)))
+	BuildMenu.dock(self, view)
 
 
 func _press(i: int) -> void:
