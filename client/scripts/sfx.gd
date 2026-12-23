@@ -242,6 +242,9 @@ func _on_world() -> void:
 				6:   # a beacon: the flag is 1 when lit
 					if int(o[5]) == 1 and int(prev[3]) != 1:
 						play("beacon_lit", at, 1.0)
+				17:  # a Labyrinth shrine: it goes dark as it answers the Spartan
+					if int(o[5]) == 1 and int(prev[3]) == 0:
+						play("bell", at, 1.0)
 				5:
 					pass
 		elif kind == 5:
