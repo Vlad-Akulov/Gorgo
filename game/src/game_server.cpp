@@ -10,7 +10,6 @@
 namespace gorgo::game {
 
 namespace {
-constexpr uint32_t kStarEntity = 0x7FFF0001;  // the Argo's star: an id no sim entity reaches
 }
 
 namespace {
@@ -571,7 +570,12 @@ void GameServer::publish() {
         s.progress = uint8_t(std::min<uint32_t>(pocket_->mission().turns_held(), 255));
         s.reserved[0] = uint8_t(patron_);
         s.pack(out);
-        upsert(kStarEntity, kTypeObjective, buf, kNodeStateSize, star_, 0, Faction::None);
+        // Each star takes a fresh id as it rises: the writer only creates ids in increasing order, so a fixed high one
+        // would leave every unit raised after it unseen, and no second star could follow the first.
+        if (!star_id_) star_id_ = sim_->reserve_ids(1);
+        upsert(star_id_, kTypeObjective, buf, kNodeStateSize, star_, 0, Faction::None);
+    } else {
+        star_id_ = 0;
     }
     for (const Sim::Whisper& w : sim_->whispers()) {  // a Labyrinth cue: kind 11 at the place it is heard
         NodeState s;

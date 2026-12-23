@@ -91,8 +91,6 @@ def face(mat, glow):
         parts.append(ball("pupil", (s * 0.176, 1.195, 1.985), 0.022, (0.01, 0.0, 0.0), mat, (0.6, 1, 1.1), 2))
         parts.append(tube("lid", [(s * 0.14, 1.09, 2.075), (s * 0.185, 1.18, 2.035), (s * 0.10, 1.275, 1.995)], [0.010, 0.032, 0.008],
                           (0.20, 0.11, 0.05), mat, sides=7))
-        parts.append(tube("tuft", [(s * 0.12, 0.96, 2.10), (s * 0.20, 0.80, 2.28), (s * 0.27, 0.58, 2.46)], [0.065, 0.048, 0.002],
-                          WHITE, mat, sides=6, flat=0.25, tip_color=PLUME))
         parts.append(ball("nostril", (s * 0.058, 1.36, 1.965), 0.017, (0.20, 0.10, 0.02), mat, (0.6, 1.4, 0.6), 2))
     # the beak: a deep hooked upper mandible and a short lower one, open to shriek
     parts.append(tube("beak", [(0, 1.21, 1.945), (0, 1.40, 1.955), (0, 1.54, 1.905), (0, 1.585, 1.80), (0, 1.555, 1.715)],
@@ -108,23 +106,26 @@ def face(mat, glow):
     return join(parts, "face"), join(jaw_parts, "jawparts")
 
 
-def plumage(mat, body):
-    ruff = flow_hair("ruff", body, mat, 380, lambda p: (p.x * 0.6, -1.0, -0.75), lambda p: 0.17 + max(0.0, 1.75 - p.z) * 0.12, 0.042,
-                     lambda p: mix(COVER, WHITE, max(0.0, min(1.0, (p.z - 1.38) * 5))), WHITE_SHADE,
-                     keep=lambda p, n: p.y > 0.28 and p.z > 0.98, lift=0.20, jitter=0.12, sides=4, flat=0.2)
-    head = []
-    rnd = random.Random(3)
-    for i in range(46):  # the crest and cheeks swept back
-        a = rnd.uniform(-0.5, math.pi + 0.5)
-        root = V((math.cos(a) * 0.17, rnd.uniform(0.90, 1.02), 1.95 + math.sin(a) * 0.17))
-        out = V((math.cos(a), 0, math.sin(a)))
-        ln = rnd.uniform(0.18, 0.40) * (1.3 if out.z > 0.6 else 1.0)
-        head.append(feather(root, V((out.x * 0.35, -1.0, out.z * 0.35)), ln, 0.038, WHITE, WHITE_SHADE, mat, rings=5, sides=4))
+def plumage(mat, body, headskin):
+    ruff = coat("ruff", body, mat, 470, lambda p: (p.x * 0.5, -1.0, -0.75), lambda p: 0.17 + max(0.0, 1.75 - p.z) * 0.10, 0.047,
+                lambda p: mix(COVER, WHITE, max(0.0, min(1.0, (p.z - 1.38) * 5))), WHITE_SHADE,
+                keep=lambda p, n: p.y > 0.28 and p.z > 0.98, lift=0.09, jitter=0.10, rings=6, profile=FUR, shade_root=0.80)
+    # small feathers over the whole back of the head, laid flat from the beak toward the neck
+    crest = coat("crest", headskin, mat, 260, lambda p: (p.x * 0.25, -1.0, -0.15), lambda p: 0.11 + max(0.0, 1.14 - p.y) * 0.40, 0.027,
+                 WHITE, WHITE_SHADE, keep=lambda p, n: p.y < 0.98, lift=0.04, jitter=0.07,
+                 fall=0.05, rings=5, profile=VANE, shade_root=0.94, seed=3)
+    head = [crest]
+    for s in (-1, 1):  # the ear tufts: three rounded feathers each, swept back
+        for k, (spread, rise, ln) in enumerate(((0.16, 0.46, 0.34), (0.30, 0.30, 0.29), (0.10, 0.20, 0.26))):
+            head.append(soft_feather((s * (0.11 + 0.02 * k), 0.99 - 0.02 * k, 2.09 - 0.02 * k), (s * spread, -0.85, rise), ln, 0.052,
+                                     mix(WHITE, COVER, 0.25 * k), PLUME, mat, (s * 0.4, 0.55, 0.75), droop=0.14, rings=7))
     tuft = []
-    for i in range(16):
-        a = 2 * math.pi * i / 16
-        tuft.append(tube("tuft", [(0, -2.04, 1.28), (math.cos(a) * 0.10, -2.16, 1.40 + math.sin(a) * 0.08), (math.cos(a) * 0.06, -2.34, 1.56 + math.sin(a) * 0.08)],
-                         [0.035, 0.040, 0.002], PELT_DARK, mat, sides=5, flat=0.5, tip_color=PLUME_END))
+    for row, (count, rad, ln) in enumerate(((12, 0.030, 0.34), (7, 0.012, 0.42))):
+        for i in range(count):
+            a = 2 * math.pi * (i + 0.5 * row) / count
+            out = V((math.cos(a), 0, math.sin(a)))
+            tuft.append(soft_feather(V((0, -2.02, 1.27)) + out * rad, (out.x * 0.35, -0.75, 0.55 + out.z * 0.35), ln, 0.050,
+                                     PELT_DARK, PLUME_END, mat, out, droop=-0.04))
     return ruff, join(head, "crest"), join(tuft, "tuft")
 
 
@@ -160,11 +161,11 @@ def build():
     head = skin("headskin", hclay, mat, voxel=0.010, smooth=4, tris=3500)
     paint(head, hclay, shade=head_shade, sharp=0.015, grain=0.03)
     face_ob, jaw_ob = face(mat, glow)
-    ruff_ob, crest_ob, tuft_ob = plumage(thin, body)
+    ruff_ob, crest_ob, tuft_ob = plumage(thin, body, head)
     talons = feet(mat)
     wings = [feather_wing(s, (0.28, 0.22, 1.52), (1.20, -0.02, 2.28), (2.00, 0.14, 2.62), (2.95, 0.04, 2.80), PLUME, PLUME_END, COVER, thin,
-                          ragged=0.10, scale=1.35, bone_r=0.11, hang=0.75) for s in (-1, 1)]
-    bake_occlusion([body, head, face_ob, jaw_ob, ruff_ob, crest_ob, tuft_ob] + wings, reach=0.35, strength=0.45)
+                          ragged=0.05, scale=1.35, bone_r=0.085, hang=0.75, soft=True) for s in (-1, 1)]
+    bake_occlusion([body, head, face_ob, jaw_ob, ruff_ob, crest_ob, tuft_ob] + wings, reach=0.35, strength=0.45, coats=(ruff_ob, crest_ob, tuft_ob))
 
     rig = skeleton(BONES)
     weigh_by_blobs(body, clay, sharp=0.055)
