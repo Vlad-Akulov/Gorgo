@@ -338,6 +338,7 @@ struct Unit {
     uint8_t leg = 0;             // the end it is bound for
     uint8_t blocked = 0;         // walks toward it that got no nearer
     float tried = 0;             // how far off it was at the last one
+    uint32_t road_from = 0;      // the end of a paying road it was last at
     uint32_t from = 0;           // where the cargo was bought
     float lost = 0;            // in the Labyrinth: seconds without orders (then it looks for the way out)
     float maul = 0;            // the Minotaur's harm not yet dealt
@@ -836,6 +837,8 @@ private:
     void use_portal(Hero& h);
     void init_trade();
     void tick_trader(Unit& u);
+    bool on_road(const Unit& u) const;                // its route is post to post, or post to Exchange
+    void pay_road(Unit& u, uint32_t here);
     void run_route(Unit& u);
     void set_route(Unit& u, uint32_t place, bool second);
     uint32_t other_end(uint8_t player, uint32_t place) const;

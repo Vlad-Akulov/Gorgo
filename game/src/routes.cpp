@@ -111,7 +111,29 @@ void Sim::set_route(Unit& u, uint32_t place, bool second) {
     }
     u.leg = second && place && u.route[1] == place ? 1 : 0;
     for (int i = 0; i < 2; ++i) u.kinds[i] = uint8_t(place_kind(u.owner, u.route[i]));
-    u.blocked = 0, u.tried = 0;
+    u.blocked = 0, u.tried = 0, u.road_from = 0;
+}
+
+bool Sim::on_road(const Unit& u) const {
+    if (!u.route[0] || !u.route[1] || u.route[0] == u.route[1]) return false;
+    const PlaceKind a = place_kind(u.owner, u.route[0]), b = place_kind(u.owner, u.route[1]);
+    return (a == PlaceKind::Post && (b == PlaceKind::Post || b == PlaceKind::Exchange)) || (a == PlaceKind::Exchange && b == PlaceKind::Post);
+}
+
+// Paid on arrival only, and only for having come from the other end: a Trader killed on the way earns nothing.
+void Sim::pay_road(Unit& u, uint32_t here) {
+    const TradeConfig& t = config_.trade;
+    const uint32_t from = u.road_from;
+    u.road_from = here;
+    if (from != u.route[1 - u.leg]) return;
+    int ahead = 0;
+    for (const auto& [id, o] : units_) ahead += id < u.id && o.owner == u.owner && o.kind == UnitKind::Trader && o.hp > 0 && on_road(o);
+    if (ahead >= t.road_traders) return;
+    const bool exchange = place_kind(u.owner, from) == PlaceKind::Exchange || place_kind(u.owner, here) == PlaceKind::Exchange;
+    const int silver = int(distance(place_pos(from), place_pos(here)) / std::max(1.0f, exchange ? t.road_exchange_m : t.road_post_m));
+    if (silver <= 0) return;
+    players_[u.owner].bronze += double(silver);
+    emit({Event::Type::PortSale, u.id, u.owner, place_pos(here), {}, silver});  // (the same "silver came in" as a sale)
 }
 
 // Another market for an end of the route that is gone, closed or cut off.
@@ -173,7 +195,9 @@ bool Sim::trade_at(Unit& u, uint32_t id) {
                 sold = true;
                 emit({Event::Type::PortSale, u.id, u.owner, post->pos, {}, got});
             }
-            const int n = std::min({post->stock, std::max(0, t.trader_cargo_cap - u.cargo), int(owner.bronze) / std::max(1, t.post_buy_price)});
+            // On the Exchange road it buys nothing here: what a post sells it cannot be sold back there.
+            const bool to_exchange = place_kind(u.owner, u.route[1 - u.leg]) == PlaceKind::Exchange;
+            const int n = to_exchange ? 0 : std::min({post->stock, std::max(0, t.trader_cargo_cap - u.cargo), int(owner.bronze) / std::max(1, t.post_buy_price)});
             if (n > 0) {
                 owner.bronze -= double(n) * t.post_buy_price;
                 post->stock -= n;
@@ -307,7 +331,10 @@ void Sim::run_route(Unit& u) {
         return;
     }
     u.blocked = 0, u.tried = 0;
-    if (trade_at(u, stop) && u.route[1]) u.leg = uint8_t(1 - u.leg);
+    const bool road = on_road(u);  // a road pays for the walking: it never waits at an end for goods
+    const bool done = trade_at(u, stop);
+    if (road) pay_road(u, stop);
+    if ((road || done) && u.route[1]) u.leg = uint8_t(1 - u.leg);
 }
 
 }  // namespace gorgo::game
