@@ -1,0 +1,93 @@
+// The fixed numbers of the simulation's moment-to-moment play, shared by the files that make up Sim (sim.cpp,
+// units.cpp). What a match may set differently lives in SimConfig instead.
+#pragma once
+
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+
+#include "gorgo/game/sim.h"
+
+namespace gorgo::game::tuning {
+
+inline constexpr float kPi = 3.14159265358979f;
+inline constexpr float kHeroRadius = 0.5f;
+inline constexpr float kHeroSpeed = 12.0f;  // strictly faster than every unit (fastest is the runner at 10.5): a lone hero can always walk away
+inline constexpr float kJumpSpeed = 7.5f;
+inline constexpr float kGravity = 22.0f;
+inline constexpr float kRespawnSeconds = 5.0f;
+inline constexpr float kBashTime = 0.18f;
+inline constexpr float kSlingerCrowded = 7.0f;   // metres: nearer than this a slinger gives ground between stones
+inline constexpr float kBackpedal = 0.7f;        // of walking speed while facing the hero
+inline constexpr float kDrummerCrowded = 10.0f;  // metres: an idle drummer keeps this far from the hero
+inline constexpr float kSlingLead = 0.5f;        // of the stone's flight: half of where a running hero will be
+inline constexpr float kFanFrom = 4.0f, kFanTo = 25.0f, kFanWidth = 6.0f, kFanPack = 8.0f;  // a pack comes in from the sides
+inline constexpr float kWallFrom = 5.0f, kWallTo = 25.0f;  // Shieldwalls this far out form up before closing
+inline constexpr float kWallMates = 8.0f, kWallGap = 1.3f, kWallStep = 2.0f;
+inline constexpr float kGuardSpeed = 0.6f;    // of walking speed with the shield up: still 7 m/s
+inline constexpr float kTowerMuzzle = 6.0f;   // metres above the ground a tower's bolt leaves from
+inline constexpr float kBashSpeed = 22.0f;
+inline constexpr float kBashReach = 3.0f;
+inline constexpr float kBodyGap = 0.15f;    // metres kept between a unit and the Spartan (less than the slack in its reach)
+inline constexpr float kBodyShove = 0.2f;   // and how fast, per tick, one that is inside him gives way
+// Shieldwall counterplay: the shield stops 45% of a javelin from the front, a bash breaks it for a while
+// (full damage and slowed), and a hit in the back does double.
+inline constexpr float kShieldBreakTime = 3.0f;
+inline constexpr float kSeenLag = 0.15f;  // how far behind Unit::seen trails, in seconds
+inline constexpr float kBrokenSpeedFactor = 0.5f;
+inline constexpr float kBashKnockback = 3.0f;
+inline constexpr float kPlantPeriod = 8.0f;
+inline constexpr float kStandardSpacing = 20.0f;
+inline constexpr int kMaxStandards = 2;
+inline constexpr int kStandardHp = 500;
+inline constexpr float kStandardRadius = 1.0f;
+inline constexpr int kToothFieldHp = 500;
+inline constexpr float kVillageRadius = 26.0f;   // Theban-side mines are pulled to within this of the start
+inline constexpr int kTowerHp = 600;             // the village tower: a hero has to bring it down with javelins
+inline constexpr float kTowerRange = 42.0f;      // metres; needs a clear line to the hero
+inline constexpr float kTowerPeriod = 0.9f;      // seconds between shots
+inline constexpr int kTowerDamage = 40;          // a hero has 100 hp: three shots, about 2 seconds, and he is dead
+inline constexpr int kTowerDamageEarly = 100;    // in the build-up window a single bolt kills
+inline constexpr float kTowerEarlySeconds = 240.0f;
+inline constexpr float kToothFieldRadius = 2.0f;
+inline constexpr size_t kSowQueueMax = 4;
+inline constexpr size_t kMaxPlayers = 8;
+inline constexpr float kAggroIdle = 30.0f;
+inline constexpr float kAggroAttackMove = 20.0f;
+inline constexpr float kLeash = 60.0f;
+// A Move/AttackMove ends when the unit is this close to its goal, or when it has been unable to make
+// progress for kStallTime seconds while within kCrowdArrive of it (a crowd fills the destination, so
+// the rear units can never get within kArriveRadius), or for kGiveUpTime seconds anywhere else.
+inline constexpr float kArriveRadius = 1.5f;
+inline constexpr float kCrowdArrive = 10.0f;
+inline constexpr float kStallTime = 1.2f;
+inline constexpr float kStallWindow = 0.4f;
+inline constexpr float kGiveUpTime = 4.0f;
+inline constexpr float kBaseBronzePerSecond = 2.0f;   // a trickle: real income comes from workers
+inline constexpr int kWorkersPerMine = 3;             // more than this at one mine add nothing
+inline constexpr float kMineRadius = 8.0f;        // who is "at" a mine
+inline constexpr float kMineClaimTime = 6.0f;     // Thebans alone at a mine that is nobody's
+inline constexpr float kMineRaidTime = 4.0f;      // the hero alone at a Theban mine
+inline constexpr int kKleosMineRaid = 3;
+inline constexpr int kFieldCost = 90;
+inline constexpr float kFieldBuildTime = 10.0f;
+inline constexpr size_t kMaxFields = 4;           // tooth fields per Theban player, the two starting ones included
+inline constexpr float kFieldReach = 30.0f;       // a new field goes up within this of something already theirs
+inline constexpr int kKleosHeroKill = 40;        // first hero death; each later one is worth kKleosHeroKillStep less ...
+inline constexpr int kKleosHeroKillStep = 14;
+inline constexpr int kKleosHeroKillMin = 4;      // ... down to this, so hunting the hero is not a quick win
+inline constexpr float kRespawnShield = 3.0f;    // seconds a respawned hero cannot be hurt
+inline constexpr size_t kPopCap = 80;            // live plus queued Theban units per player
+inline constexpr int kKleosStandardKill = 50;
+inline constexpr int kKleosToothFieldKill = 15;
+inline constexpr float kStandardKleosPeriod = 5.0f;
+inline constexpr size_t kMaxCommandUnits = 64;
+inline constexpr size_t kMaxQueuedInputs = 6;
+inline constexpr size_t kDrainAbove = 2;      // more waiting than this: apply an extra input now and then
+inline constexpr uint64_t kDrainEvery = 6;    // ... on every sixth tick, so at most about 17% faster than real time
+
+inline float yaw_to_radians(uint16_t yaw) { return float(yaw) * (2.0f * kPi / 65536.0f); }
+inline Vec2 direction_of(float angle) { return {std::cos(angle), std::sin(angle)}; }
+inline float dot(Vec2 a, Vec2 b) { return a.x * b.x + a.y * b.y; }
+
+}  // namespace gorgo::game::tuning
