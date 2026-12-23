@@ -253,6 +253,10 @@ void Sim::splash(Vec2 at, float radius, int damage, const WeaponDef& w, uint8_t 
         plain.effect = w.effect == WeaponEffect::Whirl ? WeaponEffect::None : w.effect;
         apply_weapon_hit(u, plain, damage, away, owner, false);
     }
+    for (auto& [id, b] : beasts_) {
+        if (b.hp <= 0 || id == except || distance(b.pos, at) > radius + 0.9f) continue;
+        strike_beast(id, {w.base, WeaponEffect::None}, damage, normalized(b.pos - at), owner);
+    }
 }
 
 void Sim::swing_weapon(Hero& h, const WeaponDef& w) {
@@ -422,8 +426,11 @@ void Sim::tick_projectiles(float dt) {
             if (done) break;
             for (auto& [id, b] : beasts_) {
                 if (b.hp <= 0 || p.z - map_->ground_height(b.pos) > 2.5f || segment_distance(p.pos, b.seen, b.pos) > 1.2f) continue;
-                if (beast_dodges(b, p)) continue;
+                if (std::find(p.passed.begin(), p.passed.end(), id) != p.passed.end() || beast_dodges(b, p)) continue;
                 strike_beast(id, p.weapon, p.damage, flat, p.owner);
+                hit_unit = id;  // (a burst on landing does not hit it twice)
+                p.passed.push_back(id);
+                if (p.weapon.effect == WeaponEffect::Pierce && ++p.pierced < kPierceMax) continue;
                 done = true, what = 5;
                 break;
             }
