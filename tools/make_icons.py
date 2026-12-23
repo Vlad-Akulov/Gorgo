@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
 """Builds client/assets/icons.ttf, the resource icons (docs/features/resource-icons.md). Needs `pip install fonttools`.
 
-A colour font (COLR) so that an icon is one character inside any piece of text and scales with it."""
+A colour font (COLR) so that an icon is one character inside any piece of text and scales with it. The same font holds
+coloured copies of the text font's letters (tools/letters.ttf: A-Z and a-z of Godot's Open Sans SemiBold, Apache 2.0),
+so that a resource's or place's name can be written in its own colour wherever text appears."""
 import math
 import pathlib
 
 from fontTools.colorLib.builder import buildCOLR, buildCPAL
 from fontTools.fontBuilder import FontBuilder
+from fontTools.pens.transformPen import TransformPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
+from fontTools.ttLib import TTFont
 
 CX, CY = 500, 330  # the middle of an icon: level with the middle of a capital letter
 
@@ -65,7 +69,31 @@ ICONS = {
     "kleos": (0xE009, [(DARK, [star(500, 300, 520, 250)]), ("#ffcc33", [star(500, 310, 430, 190)]), ("#fff0a8", [star(500, 310, 200, 95)])]),
     "pop": (0xE00A, [(DARK, [circle(500, 560, 240), [(90, -120), (140, 190), (330, 320), (670, 320), (860, 190), (910, -120)]]),
                      ("#e8d2b4", [circle(500, 560, 180)]), ("#7fb2e8", [[(155, -60), (195, 155), (355, 260), (645, 260), (805, 155), (845, -60)]])]),
+    # Places a Trader goes (the route panel).
+    "post": (0xE010, [(DARK, [[(60, 450), (500, 830), (940, 450)], [(150, -120), (150, 500), (850, 500), (850, -120)]]),
+                      ("#e9d27c", [[(150, 470), (500, 760), (850, 470)]]), ("#c8a860", [[(220, -60), (220, 420), (780, 420), (780, -60)]]),
+                      ("#4a3418", [[(390, -60), (390, 230), (610, 230), (610, -60)]])]),
+    "port": (0xE011, [(DARK, [circle(500, 660, 170), bar((500, 600), (500, -60), 200), bar((230, 450), (770, 450), 190), bar((130, 230), (500, -50), 210), bar((500, -50), (870, 230), 210)]),
+                      ("#ffc78a", [circle(500, 660, 110), bar((500, 600), (500, -40), 90), bar((270, 450), (730, 450), 80), bar((160, 230), (500, -40), 100), bar((500, -40), (840, 230), 100)]),
+                      (DARK, [circle(500, 660, 45)])]),
+    "exchange": (0xE012, [(DARK, [[(40, 520), (500, 840), (960, 520)], [(70, -130), (70, 90), (930, 90), (930, -130)], bar((220, 40), (220, 540), 190), bar((500, 40), (500, 540), 190), bar((780, 40), (780, 540), 190)]),
+                          ("#ff9d3c", [[(150, 550), (500, 780), (850, 550)], [(130, -70), (130, 30), (870, 30), (870, -70)], bar((220, 60), (220, 500), 100), bar((500, 60), (500, 500), 100), bar((780, 60), (780, 500), 100)])]),
+    "farm": (0xE013, [(DARK, [[(50, -130), (50, 430), (280, 740), (720, 740), (950, 430), (950, -130)]]), ("#b9d65a", [[(120, -60), (120, 400), (315, 670), (685, 670), (880, 400), (880, -60)]]),
+                      ("#3c4a14", [[(350, -60), (350, 300), (650, 300), (650, -60)]]), ("#eef8b0", [bar((380, -30), (620, 270), 45), bar((380, 270), (620, -30), 45)])]),
+    "workshop": (0xE014, [(DARK, [bar((180, -90), (640, 480), 210), bar((430, 750), (890, 390), 360)]), ("#a96e3a", [bar((210, -60), (640, 470), 100)]), ("#ff9077", [bar((470, 720), (850, 420), 240)])]),
+    "sawmill": (0xE015, [(DARK, [star(500, 300, 520, 390), circle(500, 300, 420)]), ("#cf8e55", [star(500, 300, 450, 350), circle(500, 300, 355)]), ("#f0d0a0", [circle(500, 300, 190)]), (DARK, [circle(500, 300, 80)])]),
+    "home": (0xE016, [(DARK, [[(30, 330), (500, 830), (970, 330), (850, 330), (850, -130), (150, -130), (150, 330)]]),
+                      ("#c79cf0", [[(160, 370), (500, 740), (840, 370), (780, 370), (780, -60), (220, -60), (220, 370)]]), ("#3a2050", [[(400, -60), (400, 260), (600, 260), (600, -60)]])]),
 }
+
+# Names written in their own colour; scripts/icon_text.gd lists them in the same order. Light enough for the dark panels.
+NAME_COLOURS = [
+    ("silver", "#cfd9ea"), ("wood", "#d9955a"), ("grain", "#b9d65a"), ("arms", "#ff9077"), ("goods", "#d9b08c"), ("pelts", "#ffe14a"),
+    ("adamant", "#8fb0ff"), ("devotion", "#d59cff"), ("drachma", "#f2b632"), ("kleos", "#ff9ecb"), ("bronze", "#e0a868"),
+    ("post", "#e9d27c"), ("exchange", "#ff9d3c"), ("port", "#ffc78a"),
+]
+LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+NAMES_AT = 0xE100  # + colour * 64 + place in LETTERS
 
 
 def draw(outlines):
@@ -95,12 +123,34 @@ def main():
             order.append(layer)
             glyphs[layer] = draw(outs)
             layers[base].append((layer, palette.index(colour)))
+    widths = {}
+    text = TTFont(pathlib.Path(__file__).resolve().parent / "letters.ttf")
+    shapes, text_map, scale = text.getGlyphSet(), text.getBestCmap(), 1000 / text["head"].unitsPerEm
+    for letter in LETTERS:
+        source = text_map[ord(letter)]
+        pen = TTGlyphPen(None)
+        shapes[source].draw(TransformPen(pen, (scale, 0, 0, scale, 0, 0)))
+        order.append("ink_" + letter)
+        glyphs["ink_" + letter] = pen.glyph()
+        widths["ink_" + letter] = round(shapes[source].width * scale)
+    for n, (_, colour) in enumerate(NAME_COLOURS):
+        if colour not in palette:
+            palette.append(colour)
+        for i, letter in enumerate(LETTERS):
+            base = f"name{n}_{letter}"
+            pen = TTGlyphPen(glyphs)
+            pen.addComponent("ink_" + letter, (1, 0, 0, 1, 0, 0))
+            order.append(base)
+            glyphs[base] = pen.glyph()
+            cmap[NAMES_AT + n * 64 + i] = base
+            widths[base] = widths["ink_" + letter]
+            layers[base] = [("ink_" + letter, palette.index(colour))]
     fb = FontBuilder(1000, isTTF=True)
     fb.setupGlyphOrder(order)
     fb.setupCharacterMap(cmap)
     fb.setupGlyf(glyphs)
     glyf = fb.font["glyf"]
-    fb.setupHorizontalMetrics({g: (1060, getattr(glyf[g], "xMin", 0)) for g in order})
+    fb.setupHorizontalMetrics({g: (widths.get(g, 1060), getattr(glyf[g], "xMin", 0)) for g in order})
     fb.setupHorizontalHeader(ascent=850, descent=-150)  # inside the text font's own, so lines do not grow
     fb.setupNameTable({"familyName": "Gorgo Icons", "styleName": "Regular"})
     fb.setupOS2(sTypoAscender=850, sTypoDescender=-150, usWinAscent=850, usWinDescent=150)

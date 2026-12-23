@@ -149,10 +149,6 @@ func _athens(what: String) -> Dictionary:
 		"home":
 			title = view.building_name(2)
 			rows = [_hire_row(), _offering_row()]
-		"trader":
-			title = "Trader"
-			note = "Right-click a place with it to set its route; Shift for the other end. Fighters can escort it."
-			rows = [_grain_row()]
 		"port":
 			title = "Port"
 			note = "Every Grain sold here is 1 Kleos."
@@ -185,10 +181,6 @@ func _thebes(what: String) -> Dictionary:
 		"home":
 			title = view.building_name(2)
 			rows = [_hire_row(), _offering_row()]
-		"trader":
-			title = "Trader"
-			note = "Right-click a place with it to set its route; Shift for the other end. Fighters can escort it."
-			rows = [rations]
 		"port":
 			title = "Port"
 			note = "Where your Traders sell Grain."

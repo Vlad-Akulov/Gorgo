@@ -5,6 +5,7 @@ extends SceneTree
 ## Orders are read from Net.command_sent. So that no button is greyed for want of money, each world update is made
 ## rich after the view has taken it (the server still refuses what cannot really be paid; only the client is tested).
 
+const IconText := preload("res://scripts/icon_text.gd")
 const SEATS := {"sparta": 1, "thebes": 2, "gods": 4, "merchants": 5, "spectate": 6, "athens": 8, "argo": 3}
 
 var net: Node
@@ -390,6 +391,36 @@ func _map_order() -> void:
 
 
 ## Clicking a thing opens its trade choices beside it; each row sends what its key sends.
+## A picked Trader has the route panel: its grain switch, and rows that set a route.
+func _route_panel(key: String, act: int) -> void:
+	var traders := _own(7)
+	if traders.is_empty():  # (raised first thing, while the opening purse still covers one)
+		view.net.send_command({"t": "cmd", "type": "sow", "building": view.field_for(7).get("id", 0), "kind": 7})
+		for i in 1800:
+			await frames(1)
+			traders = _own(7)
+			if not traders.is_empty():
+				break
+	if traders.is_empty():
+		expect("a Trader for the route panel", false)
+		return
+	view.selected.clear()
+	view.inspected = {}
+	view.selected[traders[0]] = true
+	await frames(3)
+	var panel: Control = view.hud.get_node("RoutePanel")
+	expect("a picked Trader shows the route panel", panel.visible)
+	sent.clear()
+	click(button(panel, key), "trader switch '%s'" % key)
+	expect("the route panel's '%s' sends its order" % key, sent_cmd({"type": "trade", "act": act}) or sent_cmd({"type": "trade", "act": act - 1}))  # (whichever way it is not set now)
+	await frames(20)
+	click(button(panel, key), "switch back")  # leave it as it was
+	await frames(20)
+	sent.clear()
+	click(button(panel, "%s Trade post → " % IconText.icon("post")), "trade post route row")
+	expect("a route row sends both ends", sent.size() == 2 and sent_cmd({"type": "move"}) and sent[1].get("then", 0) == 1)
+
+
 func _click_menus(rows: Array) -> void:
 	var menu: Node = view.hud.get_node("ContextMenu")
 	var home := 0
@@ -441,6 +472,7 @@ func _sow(code: int, kind: int, what: String) -> void:
 
 
 func _test_thebes() -> void:
+	await _route_panel("J  ", 24)
 	hook = _rich
 	await frames(20)
 	await _common_rts()
@@ -459,8 +491,7 @@ func _test_thebes() -> void:
 	press(KEY_O, {"type": "trade", "act": 31}, "O signs the pact")
 	press(KEY_I, {"type": "trade", "act": 33}, "I hires a guard")
 	press(KEY_P, {"type": "trade", "act": 34}, "P makes an offering")
-	await _click_menus([["trader", "J  ", {"type": "trade", "act": 24}],
-			["their_farm", "J  ", {"type": "trade", "act": 24}], ["their_workshop", "H  ", {"type": "move"}],
+	await _click_menus([["their_farm", "J  ", {"type": "trade", "act": 24}], ["their_workshop", "H  ", {"type": "move"}],
 			["exchange", "G  ", {"type": "move"}], ["spartan", "`  Relations", {}]])
 	view.selected.clear()
 	quiet(KEY_G, "G with nothing selected only says so")
@@ -536,9 +567,10 @@ func _test_athens() -> void:
 	press(KEY_I, {"type": "trade", "act": 33}, "I hires a guard")
 	press(KEY_P, {"type": "trade", "act": 34}, "P makes an offering")
 	await _relations(view.relations, 2)
+	await _route_panel("Y  ", 28)
 	await _click_menus([["farm", "Y  ", {"type": "trade", "act": 28}],
 			["workshop", "Z  ", {"type": "trade", "act": 11}], ["workshop", "X  ", {"type": "trade", "act": 12}],
-			["trader", "Y  ", {"type": "trade", "act": 28}], ["spartan", "`  Relations", {}]])
+			["spartan", "`  Relations", {}]])
 	for s in [["1 Worker", 4], ["2 Trader", 7], ["3 Slinger", 5]]:
 		click(button(view.hud, s[0]), s[0])
 		expect("%s button raises it" % s[0], sent_cmd({"type": "sow", "kind": s[1]}))

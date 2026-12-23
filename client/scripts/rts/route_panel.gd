@@ -1,0 +1,196 @@
+extends PanelContainer
+## Every run the selected Traders could make on this map, with what it costs and earns (docs/features/trade-routes.md).
+## It docks in the bottom right like the builder's menu; clicking a row gives the same order as right clicking the first
+## place and Shift + right clicking the second. The amounts are the server's scarce economy (trade.h, athens.h); change
+## them here when they change there.
+
+const BuildMenu := preload("res://scripts/rts/build_menu.gd")
+const IconText := preload("res://scripts/icon_text.gd")
+const ROAD_POST_M := 150.0      # road silver: 1 an arrival for each of these between two posts,
+const ROAD_EXCHANGE_M := 60.0   # or between a post and the Exchange
+const FARM := 7
+const WORKSHOP := 8
+const SAWMILL := 4
+const TOOTH_FIELD := 2
+
+var view
+var _col: VBoxContainer
+var _buttons: Array[Button] = []
+var _switch: Button
+var _rows: Array = []
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	add_theme_stylebox_override("panel", UiKit.panel_style())
+	_col = VBoxContainer.new()
+	_col.add_theme_constant_override("separation", 3)
+	add_child(_col)
+	_col.add_child(UiKit.label("Trader routes (click one)", UiKit.FONT_BODY, UiKit.accent_text()))
+	_switch = Button.new()
+	_switch.focus_mode = Control.FOCUS_NONE
+	_switch.add_theme_font_size_override("font_size", UiKit.FONT_SMALL)
+	_switch.pressed.connect(func():
+		if view.athens:
+			view.market_policy()
+		else:
+			view.rations_policy())
+	_col.add_child(_switch)
+	_col.add_child(UiKit.label("Road silver: 3 Traders a city. Corinth takes a cut of sales.", UiKit.FONT_SMALL, UiKit.MUTED))
+	visible = false
+
+
+## The picked Traders, or none while anything else is picked with them.
+func _traders() -> Array:
+	var ids := []
+	for id in view.selected:
+		if not view.ents.has(id):
+			continue
+		var e = view.ents[id]
+		if e.group != "unit" or not e.own or int(e.kind) != 7:
+			return []
+		ids.append(id)
+	return ids
+
+
+func _process(_dt: float) -> void:
+	var ids := _traders()
+	visible = not ids.is_empty() and view.gods_panel == null and view.is_scarce() and view.cam != null
+	if not visible:
+		return
+	var at := Vector2.ZERO
+	for id in ids:
+		at += Vector2(view.ents[id].node.position.x, view.ents[id].node.position.z)
+	_rows = rows(at / ids.size())
+	while _buttons.size() < _rows.size():
+		var b := Button.new()
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(350, 0)
+		b.add_theme_font_size_override("font_size", UiKit.FONT_SMALL)
+		b.pressed.connect(_press.bind(_buttons.size()))
+		_col.add_child(b)
+		_col.move_child(b, _buttons.size() + 1)
+		_buttons.append(b)
+	for i in _buttons.size():
+		var b := _buttons[i]
+		b.visible = i < _rows.size()
+		if not b.visible:
+			continue
+		var row: Dictionary = _rows[i]
+		b.text = "%s\n      %s" % [row.title, row.why if row.why != "" else row.pays]
+		b.disabled = row.why != ""
+		b.self_modulate = Color(1, 1, 1, 0.55) if b.disabled else Color.WHITE
+	var flags: Dictionary = view.match_state()
+	if view.athens:
+		_switch.text = "Y  Grain goes to %s (switch)" % ("market" if int(flags.get("market_first", 0)) == 1 else "the forge")
+	else:
+		_switch.text = "J  Grain goes to %s (switch)" % ("the army" if int(flags.get("rations", 0)) == 1 else "the port")
+	reset_size()
+	BuildMenu.dock(self, view)
+
+
+static func _place(kind: String, name: String) -> String:
+	return "%s %s" % [IconText.icon(kind), name]
+
+
+static func _nearest(spots: Array, at: Vector2) -> Variant:
+	var best = null
+	for p: Vector2 in spots:
+		if best == null or p.distance_squared_to(at) < best.distance_squared_to(at):
+			best = p
+	return best
+
+
+## Positions of our or the other city's buildings of one kind.
+func _built(kind: int, own: bool) -> Array:
+	var out := []
+	for id in view.ents:
+		var e = view.ents[id]
+		if e.group in ["field", "sawmill"] and int(e.kind) == kind and e.own == own and not e.get("building", false):
+			out.append(Vector2(e.node.position.x, e.node.position.z))
+	return out
+
+
+## The pair that pays most (then is nearest to the Trader): a post and, from `others`, the other end.
+static func _best_road(posts: Array, others: Array, step: float, at: Vector2) -> Array:
+	var best := []
+	var best_pay := -1
+	var best_d := 1e18
+	for a: Vector2 in posts:
+		for b: Vector2 in others:
+			if a == b:
+				continue
+			var pay := int(a.distance_to(b) / step)
+			var d := at.distance_to(a)
+			if pay > best_pay or (pay == best_pay and d < best_d):
+				best = [a, b]
+				best_pay = pay
+				best_d = d
+	return best
+
+
+static func _row(title: String, pays: String, a: Variant, b: Variant, why: String = "") -> Dictionary:
+	if why == "" and (a == null or b == null):
+		why = "Nothing to run it between yet."
+	return {"title": title, "pays": pays, "a": a, "b": b, "why": why}
+
+
+## Each row: what it says, and the two places (the first is where the load comes from).
+func rows(at: Vector2) -> Array:
+	var world: Dictionary = view._world
+	var posts := []
+	for o in world.get("objectives", []):
+		if int(o[1]) == 4:
+			posts.append(Vector2(float(o[2]), float(o[3])))
+	var port = null
+	var shop = null
+	if world.get("port", null) is Dictionary:
+		port = Vector2(float(world.port.x), float(world.port.y))
+	if world.get("shop", null) is Dictionary:
+		shop = Vector2(float(world.shop.x), float(world.shop.y))
+	var post = _nearest(posts, at)
+	var p := _place("post", "Trade post")
+	var dock := _place("port", "Port")
+	var market := _place("exchange", "Exchange")
+	var out := [_row("%s → %s" % [p, dock], "goods: pay 1 silver each, get 2 silver", post, port)]
+	var road := _best_road(posts, posts, ROAD_POST_M, at)
+	var pay := int((road[0] as Vector2).distance_to(road[1]) / ROAD_POST_M) if road else 0
+	out.append(_row("%s ↔ %s" % [p, p], "free +%d silver each arrival; goods still trade" % pay, road[0] if road else null, road[1] if road else null,
+			"These posts are too close to pay." if road and pay <= 0 else ""))
+	road = _best_road(posts, [shop] if shop != null else [], ROAD_EXCHANGE_M, at)
+	pay = int((road[0] as Vector2).distance_to(road[1]) / ROAD_EXCHANGE_M) if road else 0
+	out.append(_row("%s ↔ %s" % [p, market], "free +%d silver each arrival; the Spartan crosses it" % pay, road[0] if road else null, road[1] if road else null))
+	out.append(_row("%s → %s" % [market, dock], "goods the Spartan sold: pay 1 silver, get 2 silver", shop, port))
+	var war := "Shut: the two cities are at war." if _at_war() else ""
+	if view.athens:
+		var farm = _nearest(_built(FARM, true), at)
+		out.append(_row("%s → %s" % [_place("farm", "Your Farm"), dock], "free grain, get 2.5 silver each and 1 kleos", farm, port))
+		out.append(_row("%s → %s" % [_place("farm", "Your Farm"), _place("workshop", "Workshop")], "2 grain make 1 Arm (2 with timber)", farm, _nearest(_built(WORKSHOP, true), at)))
+		out.append(_row("%s → %s" % [_place("sawmill", "Theban Sawmill"), _place("workshop", "Workshop")], "pay 1 silver a wood; doubles the Arms",
+				_nearest(_built(SAWMILL, false), at), _nearest(_built(WORKSHOP, true), at), war))
+	else:
+		var farm = _nearest(_built(FARM, false), at)
+		out.append(_row("%s → %s" % [_place("farm", "Athenian Farm"), dock], "grain: pay 1 silver each, get 2 silver", farm, port, war))
+		out.append(_row("%s → %s" % [_place("farm", "Athenian Farm"), _place("home", "Your army")], "pay 1 silver a grain; it heals your units", farm, _nearest(_built(TOOTH_FIELD, true), at), war))
+	return out
+
+
+func _at_war() -> bool:
+	return view._at_war(2 if view.athens else 8)  # (schema.h: Thebes 2, Athens 8)
+
+
+func _press(i: int) -> void:
+	if i >= _rows.size() or _rows[i].why != "":
+		return
+	var row: Dictionary = _rows[i]
+	var ids := _traders().slice(0, 64)
+	# Feeding a forge must name it second; for the rest, naming the source second sends the Trader there first.
+	var first: Vector2 = row.b
+	var second: Vector2 = row.a
+	if view.athens and "Farm" in row.title and "Workshop" in row.title:
+		first = row.a
+		second = row.b
+	view.net.send_command({"t": "cmd", "type": "move", "units": ids, "x": first.x, "y": first.y})
+	view.net.send_command({"t": "cmd", "type": "move", "units": ids, "x": second.x, "y": second.y, "then": 1})
+	view.hud.toast("Route set: %s" % row.title)
