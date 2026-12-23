@@ -538,7 +538,7 @@ func _on_command_result(r) -> void:
 	var seat := int(net.me_faction)
 	match res:
 		"cannot_afford": hud.toast("Not enough Devotion" if seat == Net.FACTION_GODS else ("Not enough Silver" if seat == Net.FACTION_MERCHANTS else "Not enough resources"))
-		"queue_full": hud.toast("Queue is full")
+		"queue_full": hud.toast("Your city already keeps two guards" if Time.get_ticks_msec() - _hired_at < 1000 else "Queue is full")
 		"population_cap": hud.toast("Population cap reached")
 		"locked": hud.toast("Not unlocked yet")
 		"out_of_reach": hud.toast("Send a unit to the Exchange first (G)")
@@ -1776,9 +1776,12 @@ func market_policy() -> void:
 		net.send_command({"t": "cmd", "type": "trade", "act": 27 if int(match_state().get("market_first", 0)) == 1 else 28})
 
 ## Sign the pact on offer between the two cities.
+var _hired_at := -10000  # when I was last pressed (ms), so that a refusal can say what was full
+
 ## A city hires one of the Merchants' guards: its own to command, outside the population cap.
 func hire_guard() -> void:
 	if net != null and is_scarce() and gods_panel == null and int(net.me_faction) != Net.FACTION_MERCHANTS:
+		_hired_at = Time.get_ticks_msec()
 		net.send_command({"t": "cmd", "type": "trade", "act": 33})
 
 func sign_pact() -> void:
