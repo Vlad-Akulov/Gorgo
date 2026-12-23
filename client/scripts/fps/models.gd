@@ -29,8 +29,9 @@ static func _load_manifest() -> void:
 static func make(entity: String, fallback: Callable) -> Node3D:
 	if entity.begins_with("lernaean_hydra"):  # built in code so its necks move (hydra_rig.gd)
 		return HydraRig.new(5 if entity.ends_with("small") else int(entity.right(1)))
-	if entity.begins_with("monster_"):  # built in code so each moves its own way (monster_rig.gd)
-		return MonsterRig.new(entity.trim_prefix("monster_"))
+	if entity.begins_with("monster_"):  # each moves its own way: sculpted ones, else built in code (monster_rig.gd)
+		var what := entity.trim_prefix("monster_")
+		return SkinnedMonster.new(what) if SkinnedMonster.available(what) else MonsterRig.new(what)
 	var n := Models.instance(entity)
 	if n == null:
 		n = Models.built(entity)  # the few things put together in code
@@ -39,6 +40,7 @@ static func make(entity: String, fallback: Callable) -> Node3D:
 
 const HydraRig := preload("res://scripts/hydra_rig.gd")
 const MonsterRig := preload("res://scripts/monster_rig.gd")
+const SkinnedMonster := preload("res://scripts/skinned_monster.gd")
 const BEAST_MODELS := ["calydonian_boar", "wolf_pack_wolf", "nemean_lion", "lycaon_werewolf", "lernaean_hydra_small", "monster_chimera", "monster_manticore", "monster_cyclops", "monster_harpy", "monster_griffin"]
 const FLIGHT_HEIGHT := [0.0, 1.2, 2.5, 4.0]  # kFlightHeight (objectives.h)
 

@@ -98,9 +98,8 @@ inline constexpr uint8_t kHydra = 4, kChimera = 5, kManticore = 6, kCyclops = 7,
 inline bool beast_flies(uint8_t k) { return k == kHarpy || k == kGriffin; }
 // A flier's height off the ground by its level (two bits on the wire): down in a swoop, or high, out of a blade's reach.
 inline constexpr float kFlightHeight[4] = {0.0f, 1.2f, 2.5f, 4.0f};
-// The kinds a roaming beast may turn up as (the Hydra comes once, on its own). The cyclops, harpy and griffin are
-// built but held back until throws can reach their heads and their heights (combat.cpp).
-inline constexpr uint8_t kWildKinds[] = {0, 1, 2, 3, kChimera, kManticore};
+// The kinds a roaming beast may turn up as (the Hydra comes once, on its own).
+inline constexpr uint8_t kWildKinds[] = {0, 1, 2, 3, kChimera, kManticore, kCyclops, kHarpy, kGriffin};
 inline constexpr int kHydraHeads = 5, kHydraBarsHero = 2, kHydraBarsCity = 1;  // bars of adamantium for the kill
 inline constexpr float kBeastYield = 14.0f;    // m/s a beast gives ground when the Spartan walks into it: faster than he walks
 inline constexpr float kHydraGirth = 1.5f;     // metres it keeps from mountains and crags, so it is not drawn inside them
@@ -112,7 +111,7 @@ inline constexpr BeastKind kBeastKinds[kBeastKindCount] = {
     {"lion", 1.7f, 1.5f, 0.95f, 0.9f, 1.6f, 2.5f},     // a tough, rewarding fight
     {"werewolf", 1.3f, 1.2f, 1.2f, 1.1f, 2.0f, 1.7f},  // fast and hard to kill; the best pay
     {"hydra", 7.5f, 1.0f, 0.7f, 1.4f, 5.0f, 3.4f},     // slow and huge; its heads grow back and it strikes all round
-    {"chimera", 1.4f, 1.0f, 0.9f, 1.0f, 1.7f, 2.4f},     // breathes fire ahead of itself
+    {"chimera", 1.4f, 1.0f, 0.9f, 1.0f, 1.7f, 2.2f},     // breathes fire ahead of itself
     {"manticore", 1.2f, 1.0f, 1.15f, 1.1f, 1.7f, 2.2f},  // lashes with its tail from beyond the reach of jaws
     {"cyclops", 1.6f, 1.0f, 0.75f, 1.2f, 1.9f, 1.6f},    // slow; bowls a boulder from far off
     {"harpy", 0.6f, 0.7f, 1.35f, 1.3f, 1.2f, 1.2f},      // frail, quick, snatching swoops
@@ -121,6 +120,14 @@ inline constexpr BeastKind kBeastKinds[kBeastKindCount] = {
 inline const BeastKind& beast_kind(uint8_t k) { return kBeastKinds[k < kBeastKindCount ? k : 0]; }
 inline float beast_radius(const Beast& b) { return b.kind == kHydra ? 1.9f : b.kind == kCyclops ? 1.2f : 0.9f; }  // as drawn
 inline float beast_height(const Beast& b) { return b.kind == kCyclops ? 4.4f : b.kind == kHydra ? 3.2f : 2.5f; }  // a throw above this flies over
+// High on the wing: no blade reaches it, and neither does anything that bursts on the ground.
+inline bool beast_aloft(const Beast& b) { return b.alt >= 2; }
+// Whether a throw passing `rise` metres above the ground under it meets the beast.
+inline bool beast_at_height(const Beast& b, float rise) {
+    if (!beast_flies(b.kind)) return rise <= beast_height(b);
+    const float up = rise - kFlightHeight[b.alt];
+    return up >= -0.4f && up <= 2.2f;
+}
 
 struct Relic {
     uint32_t id = 0;

@@ -374,6 +374,8 @@ func _process(dt: float) -> void:
 		elif kind == 15 and int(o[5]) == 0 and d < 400.0 and not HadesView.inside(hp.x):
 			_objs.append([Vector3(p3.x, 1.6, p3.z), Color(0.4, 1.0, 0.7), "THE WAY OUT  %dm  (prize)" % int(d)])
 		elif kind == 1 and (int(o[5]) & 1) == 0 and d < 60.0:
+			if FpsModels.beast_kind(o) >= 8:  # a flier: the marker rides with it
+				p3.y += FpsModels.FLIGHT_HEIGHT[(int(o[5]) >> 2) & 3]
 			_objs.append([p3, BEAST_COL, "%s %d%%" % ["CERBERUS" if HadesView.inside(p3.x) else ("HYDRA" if (int(o[6]) & 128) != 0 else "BEAST"), int(o[4])]])
 		elif kind == 24 and int(o[4]) == 0 and not HadesView.inside(hp.x):
 			_objs.append([Vector3(p3.x, 4.5, p3.z), Color(0.75, 0.5, 1.0), "HADES  %dm" % int(d)])
@@ -571,7 +573,7 @@ func _marker(p: Vector3, col: Color, text: String, edge_arrow := false) -> void:
 	var tri := PackedVector2Array([pos + dir * 18, pos - dir * 10 + side * 14, pos - dir * 10 - side * 14])
 	draw_colored_polygon(tri, col)
 	draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2], tri[0]]), Color.BLACK, 2.0)
-	var tp := pos - dir * 34 - Vector2(50, -5)
-	tp.x = clampf(tp.x, 4.0, sz.x - 104.0)
-	draw_string_outline(font, tp, text, HORIZONTAL_ALIGNMENT_CENTER, 100, 14, 5, Color.BLACK)
-	draw_string(font, tp, text, HORIZONTAL_ALIGNMENT_CENTER, 100, 14, col)
+	var tp := pos - dir * 34 - Vector2(130, -5)
+	tp.x = clampf(tp.x, 4.0, sz.x - 264.0)  # wide: "THE PORT (shut)  90m" was cut off
+	draw_string_outline(font, tp, text, HORIZONTAL_ALIGNMENT_CENTER, 260, 14, 5, Color.BLACK)
+	draw_string(font, tp, text, HORIZONTAL_ALIGNMENT_CENTER, 260, 14, col)

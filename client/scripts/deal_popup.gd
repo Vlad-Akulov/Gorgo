@@ -6,7 +6,7 @@ extends CanvasLayer
 
 ## Goals and boons as in game/include/gorgo/game/gods.h (kDeals, GodConfig).
 const PACTS := {
-	101: {"name": "Artemis' Hunt", "seat": Net.FACTION_SPARTA, "task": "Slay 10 beasts or monsters", "goal": 10, "boon": "every throw and bowshot looses a second javelin or arrow"},
+	101: {"name": "Artemis' Hunt", "seat": Net.FACTION_SPARTA, "task": "Slay 10 beasts or monsters", "goal": 10, "boon": "every shot looses a second javelin or arrow, every cut is followed by a second"},
 	102: {"name": "Ares' Wrath", "seat": Net.FACTION_SPARTA, "task": "Slay 15 enemy soldiers", "goal": 15, "boon": "your blows and javelins do 50% more damage"},
 	103: {"name": "Athena's Aegis", "seat": Net.FACTION_SPARTA, "task": "Put out 2 beacons", "goal": 2, "boon": "you take 20% less damage"},
 	104: {"name": "Minos' Descent", "seat": Net.FACTION_SPARTA, "task": "Take 2 treasures in the Labyrinth (you are dropped in at once)", "goal": 2, "boon": "30% more health"},
