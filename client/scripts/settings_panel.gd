@@ -15,6 +15,7 @@ static func open(tree: SceneTree) -> SettingsPanel:
 func _ready() -> void:
 	layer = 70
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	add_to_group(UiKit.COVER)
 	var dim := ColorRect.new()
 	dim.color = Color(0.03, 0.02, 0.06, 0.85)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -77,6 +78,10 @@ func _input(event: InputEvent) -> void:
 		if event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 			close()
 		get_viewport().set_input_as_handled()
+
+
+func is_open() -> bool:
+	return not is_queued_for_deletion()
 
 
 func close() -> void:

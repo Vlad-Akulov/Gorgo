@@ -145,6 +145,8 @@ func setup(p_map_name: String = "") -> void:
 	if gods_panel != null:
 		gods_panel.view = self
 		add_child(gods_panel)
+		for b in gods_panel.find_children("*", "Button", true, false):
+			(b as Button).focus_mode = Control.FOCUS_NONE  # a clicked button must not answer Space or Enter later, panel open or not
 	if seat_faction != Net.FACTION_GODS and seat_faction != Net.FACTION_SPECTATOR:
 		lost_map = MazeMapHud.new()
 		add_child(lost_map)
@@ -1510,6 +1512,9 @@ func _doctrine_mark(e: Dictionary, id: int) -> void:
 	mark.visible = true
 
 func _pan(dt: float) -> void:
+	if UiKit.covered(get_tree()):
+		drag_active = false  # the release goes to the panel: no selection box is left hanging
+		return
 	# Arrow keys and screen edges pan. A and S are commands (attack-move, stop),
 	# so WASD is not used for the camera; hold Ctrl to pan with WASD anyway.
 	var dir := Vector2.ZERO
@@ -1833,6 +1838,10 @@ func _click_select(screen: Vector2, additive: bool) -> void:
 func _unhandled_input(ev: InputEvent) -> void:
 	if cam == null:
 		return
+	if UiKit.covered(get_tree()):  # only Esc, which closes the help
+		if ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode == KEY_ESCAPE and help_overlay.is_open():
+			help_overlay.close()
+		return
 	if gods_panel != null and ev is InputEventKey and ev.pressed and not ev.echo and not ev.ctrl_pressed and gods_panel.key(ev.keycode):  # (Ctrl+WASD pans)
 		return
 	if gods_panel != null and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and gods_panel.consume_click(ev.position):
@@ -1841,9 +1850,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		return
 	if ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode == KEY_ESCAPE:
 		# Esc: close help, else cancel what is active, else open help
-		if help_overlay.is_open():
-			help_overlay.close()
-		elif build_mode or attack_armed or not selected.is_empty() or selected_field != 0 or not inspected.is_empty():
+		if build_mode or attack_armed or not selected.is_empty() or selected_field != 0 or not inspected.is_empty():
 			cancel_build()
 			attack_armed = false
 			selected.clear()
@@ -1853,8 +1860,6 @@ func _unhandled_input(ev: InputEvent) -> void:
 			help_overlay.open()
 			if is_instance_valid(intro_banner):
 				intro_banner.dismiss()
-		return
-	if help_overlay != null and help_overlay.is_open():
 		return
 	if ev is InputEventMouseMotion or ev is InputEventMouseButton:
 		_mouse = ev.position
