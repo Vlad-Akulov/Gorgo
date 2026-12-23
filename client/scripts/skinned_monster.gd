@@ -3,7 +3,7 @@ extends Node3D
 ## A view tells it how the fight stands with two metas on this node, as for monster_rig.gd: "lunge" (0..1, the
 ## strike) and "rear" (0..1, gathering itself). Legs walk by how far the node has actually moved.
 
-const SIZE := {"chimera": 1.25}  # the sculpt is scaled to the size the server's hitbox was set for
+const SIZE := {"chimera": 1.25, "manticore": 1.2}  # the sculpt is scaled to the size the server's hitbox was set for
 const FAR_M := 40.0              # beyond this the light mesh stands in
 
 static var _templates: Dictionary = {}
@@ -120,6 +120,14 @@ func _pose(delta: float) -> void:
 	_turn("neck", breath * 0.025 + rear * 0.34 - lunge * 0.22, sin(_t * 0.7) * 0.14 * (1.0 - maxf(rear, lunge)))
 	_turn("head", sin(_t * 1.1) * 0.04 + rear * 0.18 + lunge * 0.08, sin(_t * 0.9 + 1.0) * 0.08 * (1.0 - maxf(rear, lunge)))
 	_turn("jaw", -0.02 - maxf(0.0, breath) * 0.06 - rear * 0.25 - lunge * 0.4)
+	if kind == "chimera":
+		_pose_chimera(rear, lunge)
+	elif kind == "manticore":
+		_pose_manticore(rear, lunge)
+	_breathe(delta)
+
+
+func _pose_chimera(rear: float, lunge: float) -> void:
 	_turn("goat1", sin(_t * 1.3) * 0.04 - rear * 0.1, sin(_t * 0.55) * 0.18)
 	_turn("goat2", sin(_t * 1.7) * 0.05, sin(_t * 0.8 + 2.0) * 0.3)
 	_turn("goat_head", sin(_t * 2.3) * 0.08 + rear * 0.2, sin(_t * 1.1) * 0.25)
@@ -129,7 +137,22 @@ func _pose(delta: float) -> void:
 	if lunge > 0.05 and not _struck:
 		_fire_left = 0.55
 	_struck = lunge > 0.05
-	_breathe(delta)
+
+
+## The tail sways over its back, draws further back to aim, and whips down past its head; the wings beat slowly and
+## flare wide as it strikes.
+func _pose_manticore(rear: float, lunge: float) -> void:
+	for i in 6:
+		var sway := sin(_t * 1.7 - i * 0.5)
+		var whip := rear * (0.10 if i < 3 else 0.05) - lunge * (0.16 if i < 4 else 0.10)
+		_turn("tail%d" % (i + 1), sway * 0.025 + whip, sin(_t * 1.1 - i * 0.6) * 0.06 * (1.0 - lunge))
+	_turn("sting", sin(_t * 2.6) * 0.1 - lunge * 0.3 + rear * 0.2)
+	var beat := sin(_t * 1.6 + _walked * 1.1)
+	var flare := maxf(rear, lunge)
+	for side: Array in [["wing_l", -1.0], ["wing_r", 1.0]]:
+		var s := float(side[1])
+		_turn(side[0] + "1", 0.0, s * (-rear * 0.25 + lunge * 0.35), s * (beat * 0.16 + flare * 0.3))
+		_turn(side[0] + "2", 0.0, s * -flare * 0.2, s * (sin(_t * 1.6 + _walked * 1.1 - 0.8) * 0.2 - 0.1 + flare * 0.2))
 
 
 ## The chimera's breath: soft round puffs thrown from the mouth, swelling and reddening as they go. (Sprites moved

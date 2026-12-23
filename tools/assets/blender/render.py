@@ -12,6 +12,7 @@ from lib import *  # noqa: E402,F403
 
 def sheet(name, out, samples=24, views=("quarter", "side", "front", "top"), size=(800, 640)):
     mod = importlib.import_module(name)
+    wide = getattr(mod, "FRAME", 1.0)  # a creature with wings needs the camera further off
     near, far, rig = mod.build()
     far.hide_render = True
     sc = bpy.context.scene
@@ -45,10 +46,10 @@ def sheet(name, out, samples=24, views=("quarter", "side", "front", "top"), size
     spots = {"quarter": V((4.9, 6.0, 2.6)), "side": V((8.2, 0.05, 1.5)), "front": V((0.01, 8.0, 1.7)), "top": V((0.01, -0.4, 9.5))}
     spots["head"] = V((1.7, 4.3, 2.0))
     spots["heads"] = V((3.4, 3.6, 2.9))
-    aims = {"head": V((0, 1.40, 1.40)), "heads": V((0, 0.3, 1.9))}
+    aims = {"head": V(getattr(mod, "HEAD_AT", (0, 1.40, 1.40))), "heads": V((0, 0.3, 1.9))}
     files = []
     for v in views:
-        co.location = spots[v]
+        co.location = aims.get(v, target) + (spots[v] - aims.get(v, target)) * (1.0 if v in aims else wide)
         cam.lens = 90 if v == "head" else 70
         co.rotation_euler = (aims.get(v, target) - co.location).to_track_quat("-Z", "Y").to_euler()
         f = "%s.%s.png" % (out, v)
