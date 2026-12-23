@@ -744,7 +744,7 @@ void Sim::fire_javelin_dir(Hero& h, Vec2 dir, int damage_pct, const WeaponDef& w
         if (b.hp > 0 && b.faction == Faction::Thebes) consider(id, b.pos, kToothFieldRadius, false);
 
     for (auto& [id, b] : beasts_)
-        if (b.hp > 0) consider(id, b.pos, 0.9f, false, true);
+        if (b.hp > 0) consider(id, b.pos, beast_radius(b), false, true);
 
     if (inside && boss_.alive && boss_.hp > 0) consider(kMinotaurEventId, boss_.pos, 0.9f, false, false, true);
 
@@ -781,6 +781,11 @@ void Sim::bash_hit(Hero& h) {
             u.heading = std::atan2(dir.y, dir.x);
         }
         damage_unit(u, bash_damage(h.owner), h.owner);  // a shield does not help against being rammed
+    }
+    for (auto& [id, b] : beasts_) {  // a bash up close sears the Hydra's stumps shut
+        if (b.kind != kHydra || b.hp <= 0) continue;
+        const Vec2 v = b.pos - h.pos;
+        if (length(v) <= kBashReach + beast_radius(b) && dot(normalized(v), dir) >= 0.35f) sear_hydra(b);
     }
 }
 
@@ -1179,7 +1184,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                 building = &b->second, tpos = building->pos, tradius = kStandardRadius;
             }
             Beast* beast = nullptr;
-            if (auto b = beasts_.find(u.target); b != beasts_.end() && b->second.hp > 0) beast = &b->second, tpos = beast->pos, tradius = 0.8f;
+            if (auto b = beasts_.find(u.target); b != beasts_.end() && b->second.hp > 0) beast = &b->second, tpos = beast->pos, tradius = beast_radius(*beast) - 0.1f;
             if ((!hero && !building && !beast) || distance(u.pos, tpos) > kLeash) {
                 u.target = 0;
                 u.path.clear();

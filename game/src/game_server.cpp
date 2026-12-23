@@ -415,6 +415,8 @@ void GameServer::publish() {
         s.owner = kObjBeast;
         s.progress = uint8_t(std::clamp(b.hp * 100 / std::max(1, int(float(config_.sim.objectives.beast_hp) * beast_kind(b.kind).hp)), 0, 100));
         s.reserved[0] = b.hp <= 0, s.reserved[1] = uint8_t(int(b.chasing) | (int(b.kind) << 1) | (b.windup > 0 ? 8 : 0) | (b.winded > 0 ? 16 : 0) | (b.burn > 0 ? 32 : 0) | (b.chill > 0 ? 64 : 0));
+        if (b.kind == kHydra)  // bit 128 marks it (the kind bits hold 0 to 3); 16 = stumps open
+            s.reserved[1] = uint8_t(128 | int(b.chasing) | (b.windup > 0 ? 8 : 0) | (b.regrow > 0 ? 16 : 0) | (b.burn > 0 ? 32 : 0) | (b.chill > 0 ? 64 : 0));
         s.pack(out);
         upsert(id, kTypeObjective, buf, kNodeStateSize, b.pos, 0, Faction::None);
     }

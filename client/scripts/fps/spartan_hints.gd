@@ -341,7 +341,7 @@ func _process(dt: float) -> void:
 		elif kind == 15 and int(o[5]) == 0 and d < 400.0:
 			_objs.append([Vector3(p3.x, 1.6, p3.z), Color(0.4, 1.0, 0.7), "THE WAY OUT  %dm  (prize)" % int(d)])
 		elif kind == 1 and int(o[5]) == 0 and d < 60.0:
-			_objs.append([p3, BEAST_COL, "BEAST %d%%" % int(o[4])])
+			_objs.append([p3, BEAST_COL, "%s %d%%" % ["HYDRA" if (int(o[6]) & 128) != 0 else "BEAST", int(o[4])]])
 		elif kind == 2:
 			_carrying = int(o[4]) == 1
 			if int(o[5]) == 0 and not _carrying:

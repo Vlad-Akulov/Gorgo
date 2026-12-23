@@ -923,7 +923,7 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
         const Beast* prey = nullptr;
         if (p.pelts == 0)
             for (const auto& [id, b] : sim.beasts())
-                if (b.respawn <= 0 && b.hp > 0 && !b.summoned && !in_maze(b.home) && (!prey || risk(sim, b.pos, h.pos) < risk(sim, prey->pos, h.pos))) prey = &b;
+                if (b.respawn <= 0 && b.hp > 0 && !b.summoned && b.kind != kHydra && !in_maze(b.home) && (!prey || risk(sim, b.pos, h.pos) < risk(sim, prey->pos, h.pos))) prey = &b;
         if (prey) return at(Errand::Beast, prey->pos, 22.0f, prey->id), plan;
     }
     // 1. Spend: any wished item whose next tier is on sale and affordable at the best discount.
@@ -984,7 +984,7 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
     // 6. A beast (goods and Drachma), shot from a distance.
     const Beast* beast = nullptr;
     for (const auto& [id, b] : sim.beasts())
-        if (b.respawn <= 0 && b.hp > 0 && !b.summoned && !in_maze(b.home) && (!beast || distance(b.pos, h.pos) < distance(beast->pos, h.pos))) beast = &b;
+        if (b.respawn <= 0 && b.hp > 0 && !b.summoned && b.kind != kHydra && !in_maze(b.home) && (!beast || distance(b.pos, h.pos) < distance(beast->pos, h.pos))) beast = &b;
     if (beast && distance(beast->pos, h.pos) < 110.0f) return at(Errand::Beast, beast->pos, 22.0f, beast->id), plan;
     return plan;
 }

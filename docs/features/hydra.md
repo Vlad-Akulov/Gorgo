@@ -1,0 +1,21 @@
+# The Hydra
+
+One great beast, waking halfway through a match somewhere out of everyone's sight. It wanders the country like the
+other beasts (no lair, no circle) and goes for whatever it meets: the Spartan, armies, Traders on the road. Ground
+close to a city's buildings and mines is still left alone.
+
+## Fighting it
+- **It strikes all round.** When something is close it rears up (0.8 s), then hits every hero and unit within 4.2 m.
+  Step out, jump it, or catch it on the shield (a third of the damage gets through).
+- **Its heads grow back.** It has five, each a fifth of its health. 6 s after the last one came off, every open
+  stump grows again, unless the Spartan **bashes** it up close (or it is burning). Seared heads stay off.
+  Armies cannot sear: they have to keep cutting faster than it grows.
+- It is slow (a hero and most troops can walk away), shrugs off knockback, and does not come back once killed.
+
+## What it drops
+Adamantium, which both cities want for their heaviest troops: **2 bars** to the Spartan if he lands the last blow
+(he chooses which city to sell to), **1 bar** to a city whose unit does. The Spartan also gets five times a boar's
+purse and the usual goods and pelts.
+
+Numbers live in `objectives.h` (`hydra_at`, `kHydra*`) and `hydra.cpp`; none has been played by a person yet.
+The city bots do not set out to hunt it.
