@@ -1,0 +1,95 @@
+// Fresh maps (docs/features/fresh-maps.md): the same seed gives the same ground, and every map keeps what a match needs.
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "gorgo/game/maze_host.h"
+#include "gorgo/game/mapgen.h"
+#include "gorgo/game/sim.h"
+#include "test.h"
+
+using namespace gorgo::game;
+
+TEST(mapgen_a_fresh_map_follows_its_seed) {
+    CHECK(generate_map_json(7) == generate_map_json(7));
+    CHECK(generate_map_json(7) != generate_map_json(8));
+}
+
+TEST(mapgen_every_fresh_map_is_playable_and_evenly_matched) {
+    for (uint32_t seed = 1; seed <= 60; ++seed) {
+        const auto map = generate_map(seed);
+        CHECK(map.has_value());
+        for (const auto& p : map->prototype_problems()) gorgo::test::fail(__FILE__, __LINE__, "seed " + std::to_string(seed) + ": " + p);
+        const Vec2 sparta = map->start("sparta");
+        CHECK(map->has_start("athens"));
+        for (const Feature& f : map->features()) CHECK(map->path_length(sparta, map->tile_center(f.tx, f.ty)) >= 0);
+        const auto count = [&](const char* type) { return map->features_of(type).size(); };
+        CHECK_EQ(count("bronze_mine"), size_t(8));
+        CHECK_EQ(count("labyrinth_door"), size_t(2));
+        CHECK_EQ(count("port"), size_t(1));
+        CHECK_EQ(count("beacon"), size_t(4));
+        CHECK_EQ(count("trade_post"), size_t(4));
+        // The cities stand on opposite sides, the port between them.
+        const float thebes = map->start("thebes").x, athens = map->start("athens").x;
+        const float port = map->tile_center(map->features_of("port")[0]->tx, 0).x;
+        CHECK((thebes < port) != (athens < port));
+        // Both doors stand where the map cleared for them, in the open.
+        const auto gates = default_maze_gates(*map, 2);
+        for (size_t i = 0; i < 2; ++i) {
+            const Feature& door = *map->features_of("labyrinth_door")[i];
+            CHECK(gates[i] == map->tile_center(door.tx, door.ty));
+            for (int y = door.ty - 1; y <= door.ty + 3; ++y)
+                for (int x = door.tx - 1; x <= door.tx + 1; ++x) CHECK(map->walkable_tile(x, y));
+        }
+        CHECK(map->solid_count() > 50);
+        // The port's bay opens on the northern sea: the ships have somewhere to sail.
+        for (int x = 0; x < map->width(); ++x) CHECK(!map->walkable_tile(x, 0));
+        // One pass over the ridge: with its ground shut, Sparta cannot walk to either city.
+        GameMap shut = *map;
+        const char rock = shut.terrain_code("mountain");
+        for (int y = 0; y < shut.height(); ++y)
+            for (int x = 0; x < shut.width(); ++x)
+                if (shut.region_at_tile(x, y) == 'c') shut.set_terrain(x, y, rock);
+        CHECK(shut.path_length(sparta, shut.start("thebes")) < 0);
+        CHECK(shut.path_length(sparta, shut.start("athens")) < 0);
+    }
+}
+
+TEST(mapgen_maps_differ_from_each_other_and_are_never_mirrored) {
+    const auto a = generate_map(1), b = generate_map(2);
+    int differ = 0, lopsided = 0;
+    for (int y = 0; y < a->height(); ++y)
+        for (int x = 0; x < a->width(); ++x) {
+            differ += a->terrain_char(x, y) != b->terrain_char(x, y);
+            lopsided += a->terrain_char(x, y) != a->terrain_char(a->width() - 1 - x, y);
+        }
+    CHECK(differ > 200);
+    CHECK(lopsided > 200);
+}
+
+TEST(mapgen_a_match_runs_on_a_fresh_map) {
+    auto map = generate_map(11);
+    Sim sim(std::make_shared<const GameMap>(std::move(*map)), SimConfig{});
+    CHECK_EQ(sim.beacons().size(), size_t(SimConfig{}.trade.beacons.count));
+    CHECK(sim.add_player(Faction::Sparta, "s", true) != 255);
+    CHECK(sim.add_player(Faction::Thebes, "t", true) != 255);
+    CHECK(sim.add_player(Faction::Athens, "a", true) != 255);
+    sim.begin_match();
+    for (int i = 0; i < 600; ++i) sim.tick();
+}
+
+// The server stops walkers with these radii; the client draws the models at the sizes in PropPlacer.SOLID.
+TEST(mapgen_the_generators_solid_radii_match_the_clients) {
+    std::ifstream in(std::string(GORGO_MAPS_DIR) + "/../client/godot_map/props/prop_placer.gd");
+    std::stringstream text;
+    text << in.rdbuf();
+    const std::string all = text.str();
+    const size_t table = all.find("const SOLID");
+    CHECK(table != std::string::npos);
+    for (const char* model : {"cypress_flame", "olive_mature", "oak_small", "oak_holm", "pine_stone", "column_ruin", "cover_low"}) {
+        const size_t at = all.find('"' + std::string(model) + "\": ", table);
+        CHECK(at != std::string::npos);
+        CHECK(std::stof(all.substr(at + std::string(model).size() + 4)) == solid_model_radius(model));
+    }
+}

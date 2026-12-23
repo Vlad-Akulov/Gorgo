@@ -51,6 +51,11 @@ static func place(m: MapData, scatter: MapScatter = null, water_roads: WaterRoad
 	_features(m, out)
 	if water_roads != null:
 		out.append_array(FloraPlacer.place(m, water_roads))
+	# A generated map says itself where the solid things stand: the server stops walkers at exactly these.
+	if m.lists_props:
+		out = out.filter(func(p: Dictionary) -> bool: return not SOLID.has(p["entity"]))
+		for p in m.props:
+			_add(m, out, p["entity"], p["position"], p["yaw"], p["scale"])
 	return out
 
 

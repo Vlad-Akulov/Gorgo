@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # One command to play locally: builds if needed, starts the server and one bridge, opens Godot at the menu.
 # The bridge needs no --faction: pick Sparta, Thebes, Athens, the Gods or the Merchants in the Godot menu.
-#   tools/play.sh [--no-build] [--headless] [--pace quick|standard|long] [--hades] [--argo] [-- extra Godot args, e.g. --view=gods]
+#   tools/play.sh [--no-build] [--headless] [--pace quick|standard|long] [--hades] [--fresh-maps] [--argo] [-- extra Godot args, e.g. --view=gods]
 #   tools/play.sh --join IP[:PORT]        play on someone else's server (starts only the bridge and Godot)
 # Environment: GODOT (path to Godot 4.5, default `godot`), BUILD (build dir, default build), PORT (server, default 7000).
 set -euo pipefail
@@ -20,6 +20,7 @@ while [ $# -gt 0 ]; do
         --headless) GODOT_ARGS+=(--headless) ;;
         --pace) shift; SERVER_ARGS+=(--pace "${1:?--pace needs quick, standard or long}") ;;
         --hades) SERVER_ARGS+=(--hades) ;;   # the trial underworld (docs/features/hades.md)
+        --fresh-maps) SERVER_ARGS+=(--fresh-maps) ;;   # a new surface map every match (docs/features/fresh-maps.md)
         --join) shift; JOIN="${1:?--join needs the IP address of the server, IP or IP:PORT}" ;;
         --argo) SERVER_ARGS+=(--pocket-demo); ARGO=1 ;;   # the Argo's turn-based pocket, not on the menu
         --) shift; break ;;

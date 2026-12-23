@@ -61,6 +61,9 @@ var sea_lanes: Array[Dictionary] = []
 var monsters: Array[Dictionary] = []
 ## Generic point features in metres: {type, position:Vector2, region:String}
 var features: Array[Dictionary] = []
+## A generated map lists the solid things standing on it: {entity, position:Vector2 (metres), yaw, scale}.
+var props: Array[Dictionary] = []
+var lists_props := false
 var sea_level_m: float = 0.5
 ## Array of {id:String, region:String, position:Vector2, faces:String} (archipelago and later maps).
 var harbors: Array[Dictionary] = []
@@ -121,6 +124,11 @@ func load_dict(d: Dictionary, base_dir: String = "") -> bool:
 	map_name = str(d.get("name", ""))
 	map_id = str(d.get("id", map_name))
 	seed_value = int(d.get("seed", 0))
+	props.clear()
+	lists_props = d.has("props")
+	for row in d.get("props", []):
+		props.append({"entity": str(row[0]), "position": Vector2(float(row[1]), float(row[2])) / 100.0,
+			"yaw": deg_to_rad(float(row[3])), "scale": float(row[4]) / 100.0})
 	if d.has("layers"):
 		format_kind = FORMAT_LAYERS
 		if not _parse_layers(d, base_dir):

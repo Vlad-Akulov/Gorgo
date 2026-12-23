@@ -392,8 +392,12 @@ func _swing_pose(base: int) -> Array:
 
 
 func _load_map() -> void:
-	if get_node_or_null("Map") != null:
-		return
+	var old := get_node_or_null("Map")
+	if old != null:
+		if old.get_meta("map", "") == Net.map_name:
+			return
+		remove_child(old)  # a new match on another map
+		old.queue_free()
 	var root := Net.repo_root()
 	var path := root.path_join("maps/%s.json" % Net.map_name)
 	if not FileAccess.file_exists(path):
@@ -403,6 +407,7 @@ func _load_map() -> void:
 		var mv: Node3D = script.new()
 		_map_view = mv
 		mv.name = "Map"
+		mv.set_meta("map", Net.map_name)
 		add_child(mv)
 		mv.call("load_map", path)
 		if _args.has("nowater") and mv.get_node_or_null("Water"):
@@ -411,6 +416,7 @@ func _load_map() -> void:
 	# stand-in until the shared MapView exists: a plain checkered plain
 	var ground := MeshInstance3D.new()
 	ground.name = "Map"
+	ground.set_meta("map", Net.map_name)
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(256, 256)
 	ground.mesh = plane
@@ -865,7 +871,7 @@ func _set_target(e: Dictionary, pos: Vector3, heading: float, hp: int, rotate: b
 	var frac := clampf(float(hp) / float(e["max_hp"]), 0.0, 1.0)
 	bar.visible = frac < 0.999 and hp > 0
 	_set_bar(bar, maxf(frac, 0.02), 3.0 if e["tag"].begins_with("bld") else 1.5)
-	bar.position = Vector3(0, 6.0 if e["tag"] == "bld1" else (3.2 if e["tag"].begins_with("bld") else (3.8 if e["tag"] == "beast4" else 2.5)), 0)  # (the Hydra stands tall)
+	bar.position = Vector3(0, 6.0 if e["tag"] == "bld1" else (3.2 if e["tag"].begins_with("bld") else (3.8 if str(e["tag"]).begins_with("beast4") else 2.5)), 0)  # (the Hydra stands tall)
 	bar.rotation.y = -node.rotation.y
 
 
@@ -1041,7 +1047,16 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 				if HadesView.inside(pos.x):
 					e = _ensure(id, "cerberus", HadesView.make_hound)
 				else:
-					e = _ensure(id, "beast%d" % bk, func() -> Node3D: return FpsModels.make(BEAST_MODELS[bk], FpsModels.beast_placeholder))
+					var model: String = FpsModels.hydra_model(int(o[4])) if bk == 4 else BEAST_MODELS[bk]
+					var kept: Dictionary = _entities.get(id, {})  # a head lost or grown swaps the model; it keeps facing the same way
+					e = _ensure(id, "beast%d_%s" % [bk, model], func() -> Node3D:
+						var body := FpsModels.make(model, FpsModels.beast_placeholder)
+						body.set_meta("legs", LegRig.rig_beast(model, body))
+						return body)
+					if e["fresh"] and str(kept.get("tag", "")).begins_with("beast"):
+						for k in ["yaw", "seen_hp", "winding"]:
+							if kept.has(k):
+								e[k] = kept[k]
 				e["max_hp"] = 100  # beasts send their health as a percentage
 				var prev: Vector3 = e["target"]
 				var d := pos - prev
@@ -1479,6 +1494,11 @@ func _process(dt: float) -> void:
 			if Vector2(step.x, step.z).length() > 0.005:
 				e["yaw"] = atan2(-step.x, -step.z)
 			UnitMotion.stride(node.get_child(0) as Node3D, Vector2(step.x, step.z).length())
+		if node.has_meta("legs"):  # a beast walks on its legs instead of gliding
+			var went := Vector2(node.position.x - from.x, node.position.z - from.z).length()
+			e["walked"] = float(e.get("walked", 0.0)) + went
+			e["gait"] = move_toward(float(e.get("gait", 0.0)), 1.0 if went > 0.4 * dt else 0.0, dt * 5.0)
+			LegRig.trot(node.get_meta("legs"), e["walked"], e["gait"])
 		node.rotation.y = lerp_angle(node.rotation.y, e["yaw"], k)
 		if e.has("flash_until") or e.has("burning"):
 			_flash_body(e, Time.get_ticks_msec() < int(e.get("flash_until", 0)))

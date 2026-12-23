@@ -1,4 +1,5 @@
 #include "gorgo/game/game_server.h"
+#include "gorgo/game/mapgen.h"
 
 #include <algorithm>
 #include <cmath>
@@ -46,6 +47,9 @@ void GameServer::reset_match() {
     match_seed_ = uint32_t((uint64_t(config_.base_seed) * 2654435761u + matches_started_ * 40503u) & 0xFFFFFFFFu);
     SimConfig match_config = config_.sim;
     match_config.weapon_seed = match_seed_;  // the shop's weapons differ every match
+    if (config_.fresh_maps) {
+        if (auto m = generate_map(match_seed_)) map_ = std::make_shared<const GameMap>(std::move(*m));
+    }
     sim_ = std::make_unique<Sim>(map_, match_config);
     writer_ = std::make_unique<net::ReplicationWriter>(schema_);
     seats_.clear();
@@ -156,7 +160,7 @@ void GameServer::on_join(uint16_t client, const Join& j) {
         w.kleos_goal = uint16_t(config_.sim.kleos_goal);
         w.match_seconds = uint16_t(config_.sim.match_seconds);
         w.seed = match_seed_;
-        w.map = config_.map_name;
+        w.map = config_.fresh_maps ? std::string(kFreshMapName) : config_.map_name;
         w.maze = maze_ != nullptr;
         w.maze_season = config_.maze_season;
         w.hades = w.maze && config_.hades;
@@ -202,7 +206,7 @@ void GameServer::on_join(uint16_t client, const Join& j) {
         w.kleos_goal = uint16_t(config_.sim.kleos_goal);
         w.match_seconds = uint16_t(config_.sim.match_seconds);
         w.seed = match_seed_;
-        w.map = config_.map_name;
+        w.map = config_.fresh_maps ? std::string(kFreshMapName) : config_.map_name;
         w.maze = maze_ != nullptr;
         w.maze_season = config_.maze_season;
         w.hades = w.maze && config_.hades;
