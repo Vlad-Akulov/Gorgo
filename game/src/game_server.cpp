@@ -617,6 +617,7 @@ void GameServer::publish() {
             const MerchantState& m = sim_->merchant();
             for (int k = 1; k <= 3; ++k) s.reserved[size_t(k - 1)] = uint8_t(std::clamp(m.price_pct[k], 0, 255));
             s.reserved[3] = m.withheld;
+            s.adamant = uint8_t(std::min(m.festivals, 255));  // (nor any adamant: the byte counts festivals, for their price)
             s.hero_alive = uint8_t(std::clamp(m.warehouse, 0, 255));  // (the merchants have no hero: the two spare bytes carry the warehouse and the goods price)
             s.respawn_ds = uint8_t(std::clamp(m.price_pct[4], 0, 255));
             float soon = 255.0f;

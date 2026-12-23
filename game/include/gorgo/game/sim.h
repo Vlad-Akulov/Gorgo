@@ -596,6 +596,7 @@ public:
     bool smuggling() const;  // the Smugglers doctrine: Thebes pay no markup and feel no boycott
     int doctrine_of(uint8_t player) const { return player < players_.size() && players_[player].doctrine_left > 0 ? players_[player].doctrine : 0; }
     const MerchantState& merchant() const { return merchant_; }
+    int festival_price() const { return config_.merchants.festival_cost * (1 + std::min(merchant_.festivals, 4)); }
     int merchant_guards() const { return merchant_.guards; }
     // ---- the Gods
     bool has_gods() const;

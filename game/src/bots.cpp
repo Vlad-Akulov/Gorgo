@@ -401,7 +401,7 @@ void Bot::think_merchants(Sim& sim, uint8_t player) {
     }
     if (sim.shop().till >= 150 && sim.merchant().guards < 2 && act(MerchantAction::Guard)) return;
     act(MerchantAction::Ship);
-    if (sim.player(player)->bronze >= sim.config().merchants.festival_cost + 100) act(MerchantAction::Festival);  // Silver to spare
+    if (sim.player(player)->bronze >= sim.festival_price() + 100) act(MerchantAction::Festival);  // Silver to spare
     if (sim.player(player)->bronze >= 100) act(MerchantAction::Caravan);  // a caravan or two keep the posts and the port busy
 }
 

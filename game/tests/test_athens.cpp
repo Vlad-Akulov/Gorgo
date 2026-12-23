@@ -386,6 +386,7 @@ TEST(a_merchant_festival_pays_double_for_grain_and_gives_corinth_kleos) {
     run(r.sim, r.sim.config().merchants.festival_s);
     CHECK(r.sim.merchant().festival_left == 0);
     CHECK(r.sim.command(mc, hold) != CommandResult::Ok);  // resting
+    CHECK(r.sim.festival_price() == 2 * r.sim.config().merchants.festival_cost);
 }
 
 TEST(athens_can_close_the_farms_to_thebes_and_send_grain_to_market) {

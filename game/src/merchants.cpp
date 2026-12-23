@@ -141,8 +141,9 @@ CommandResult Sim::merchant_command(uint8_t player_index, const Command& c) {
         case MerchantAction::Festival:
             if (!athens_present()) return CommandResult::Invalid;  // the Grain it wants is Athenian
             if (merchant_.festival_left > 0 || merchant_.festival_rest > 0) return CommandResult::OnCooldown;
-            if (p.bronze < m.festival_cost) return CommandResult::CannotAfford;
-            p.bronze -= m.festival_cost;
+            if (p.bronze < festival_price()) return CommandResult::CannotAfford;
+            p.bronze -= festival_price();
+            ++merchant_.festivals;
             merchant_.festival_left = m.festival_s;
             merchant_.festival_grain = 0;
             emit({Event::Type::Festival, 1, player_index, port_.pos, {}, int(m.festival_s)});
