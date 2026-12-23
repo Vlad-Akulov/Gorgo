@@ -2,6 +2,7 @@ extends Node
 ## The player's settings, saved between runs in user://settings.cfg. Autoload name: Settings.
 ## Sound goes straight into Sfx; the views read the rest each time they use it, so a change shows at once.
 
+const IconText := preload("res://scripts/icon_text.gd")
 const PATH := "user://settings.cfg"
 const WINDOW_SIZES := ["1280x720", "1600x900", "1920x1080", "2560x1440"]
 
@@ -17,6 +18,7 @@ var window_size := ""   # "" = leave the window as it was started
 
 
 func _ready() -> void:
+	IconText.install()
 	read()
 	apply_window()
 

@@ -1,0 +1,33 @@
+extends RefCounted
+## The "Trading" page of the Esc help, the same for every seat (docs/features/trade-info.md). Each row is
+## [what goes where, who does it, what changes hands]. The numbers are those of the server's default (scarce) economy:
+## change them here when they change in game/src/economy.cpp, trade.h, athens.h, tannery.h or merchants.h.
+
+const ROUTES_TITLE := "Trader routes: right click the first place, Shift + right click the second. A load is up to 8."
+const ROUTES := [
+	["Trade post → Port", "Thebes, Athens", "Pay 1 silver a good at the post, the port pays 2. One click on a post sets this."],
+	["Trade post → Trade post", "Thebes, Athens", "Pay 1 silver, get 2 only if the second post is as far from the first as the port is. A shorter hop gets 1: no gain."],
+	["Exchange → Port or post", "Thebes, Athens", "Only goods the Spartan has sold there. Pay 1 silver a good (Merchants may ask 2), sell for 2 at most."],
+	["Athenian Farm → Port", "Thebes", "Pay Athens 1 silver a Grain (1 Kleos to Athens), the port pays you 2."],
+	["Athenian Farm → your tooth field", "Thebes", "Pay 1 silver a Grain. Eaten: your units heal 2 health a second, 12 s for each Grain."],
+	["Your Farm → Port", "Athens", "Free Grain, the port pays 2.5 each, and 1 Kleos each."],
+	["Your Farm → Workshop", "Athens", "Free Grain. The Workshop turns 2 Grain into 1 Arm (2 Arms if it has timber)."],
+	["Theban Sawmill → Workshop", "Athens", "Pay Thebes 1 silver a wood, 3 a load. Thebes always keep 4."],
+]
+const OTHER_TITLE := "Other trades"
+const OTHER := [
+	["Athenian Workshop → Theban unit (H)", "Thebes, Athens", "Thebes pay 4 silver an Arm (6 if Athens ask dear). Athens get 3 Kleos. Enemies: 8 at the Exchange, to the Merchants."],
+	["Goods → Exchange / post / port", "Spartan (T)", "4 / 5 / 6 Drachma a good. At the Exchange the Merchants pay 3 silver and stock it."],
+	["Goods → a city's Trader (T)", "Spartan", "7 Drachma a good, and the city pays 1 silver."],
+	["Pelts → a city, at the Exchange", "Spartan (F4 F5)", "15 Drachma, the city pays 2 silver and its Tannery arms spearmen. A city friendly to Sparta pays 4, you get 22."],
+	["Adamantium → a city, at the Exchange", "Spartan (F6 F7)", "40 Drachma, the city pays 3 silver: it can raise its heaviest troops. Friendly city: 6 and 60."],
+	["Cargo ship → abroad", "Merchants (S)", "80 silver out, 120 back, +2 per load reaching the port meanwhile (40 at most)."],
+	["Supply ship → a city", "Merchants (Z X)", "100 silver: 4 Arms to Thebes or 6 timber to Athens, and 8 Kleos."],
+	["Caravan: posts and Farms → Port", "Merchants (C)", "Runs itself: buys at 1 silver, the port pays 2."],
+	["Guard → a city (I)", "Thebes, Athens", "The city pays the Merchants 120 silver."],
+	["Offering → Delphi (P)", "Thebes, Athens", "80 silver and 4 Arms (Thebes) or 3 timber (Athens) for 10 Kleos, once every 2 minutes."],
+]
+const NOTES := [
+	"The Merchants keep 15% of every sale a city makes at the port or a post (they can set 7 to 30%), and 40% of what is paid at their counter.",
+	"The Spartan takes a post's goods free by walking up, and a Trader's load by killing it. An enemy city that kills one keeps the load: 2 silver a good, timber as wood.",
+]

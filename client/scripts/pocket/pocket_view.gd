@@ -6,6 +6,7 @@ extends Control
 ##
 ## Keys: 1 move, 2 attack, 3 overwatch, Tab next unit, mouse hover previews, left click selects a unit.
 
+const IconText := preload("res://scripts/icon_text.gd")
 const CELL := 16.0
 const MODES := ["move", "attack", "overwatch"]
 const ENDINGS := {"won": "THE STAR IS YOURS", "wiped": "YOUR CREW IS LOST", "expired": "TIME RAN OUT: THE POCKET HAS CLOSED"}
@@ -439,7 +440,7 @@ func _draw_clock(font: Font) -> void:
 		draw_multiline_string(font, Vector2(x, 340), "Another star rises soon.", HORIZONTAL_ALIGNMENT_LEFT, w, 12, 2, Color(1, 1, 1, 0.65))
 	draw_string(font, Vector2(x, 400), "SAILING FOR", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, COL_GOLD)
 	draw_string(font, Vector2(x, 420), str(PATRONS.get(feed.patron, "")).capitalize() if feed.patron != 5 else "The Merchants", HORIZONTAL_ALIGNMENT_LEFT, int(w), 15, Color.WHITE)
-	draw_multiline_string(font, Vector2(x, 440), "A star won is Kleos for them. Their people never block it.", HORIZONTAL_ALIGNMENT_LEFT, w, 11, 3, Color(1, 1, 1, 0.65))
+	draw_multiline_string(font, Vector2(x, 440), IconText.mark("A star won is Kleos for them. Their people never block it."), HORIZONTAL_ALIGNMENT_LEFT, w, 11, 3, Color(1, 1, 1, 0.65))
 	draw_multiline_string(font, Vector2(x, 494), "Q  Next star: %s" % PATRONS.get(feed.next_patron, ""), HORIZONTAL_ALIGNMENT_LEFT, w, 12, 2, Color(1, 1, 1, 0.85))
 
 func _draw_help(font: Font) -> void:
