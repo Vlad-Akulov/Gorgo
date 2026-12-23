@@ -49,6 +49,10 @@ inline constexpr size_t kMaxPlayers = 8;
 inline constexpr float kAggroIdle = 30.0f;
 inline constexpr float kAggroAttackMove = 20.0f;
 inline constexpr float kLeash = 60.0f;
+inline constexpr float kBeastNotice = 12.0f;   // a soldier goes for a monster this close on its own
+inline constexpr float kBeastDefend = 30.0f;   // ... and this far off for one that is biting Workers or Traders
+inline constexpr float kBeastRaidS = 6.0f;     // how long after a bite it still counts
+inline constexpr float kBeastClick = 0.6f;     // how far past its body an order still means the monster
 // A Move/AttackMove ends when the unit is this close to its goal, or when it has been unable to make
 // progress for kStallTime seconds while within kCrowdArrive of it (a crowd fills the destination, so
 // the rear units can never get within kArriveRadius), or for kGiveUpTime seconds anywhere else.

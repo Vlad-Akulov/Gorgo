@@ -419,6 +419,15 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
             u->order = c.type == Command::Type::Move ? Unit::Order::Move : Unit::Order::AttackMove;
             // A goal inside a wall, water or off the map would never be reached: aim at the nearest ground.
             u->goal = nearest_open(target);
+            if (!deep && u->kind != UnitKind::Worker && u->kind != UnitKind::Trader && u->kind != UnitKind::Drummer) {
+                // An order onto a monster is an order to kill it (standing beside one is not enough to notice it).
+                float nearest = 1e30f;
+                for (const auto& [beast, b] : beasts_) {
+                    const float d = distance(target, b.pos);
+                    if (b.hp > 0 && !in_maze(b.pos) && d <= beast_kind(b.kind).body + kBeastClick && d < nearest) nearest = d, u->target = beast;
+                }
+                if (u->target) u->order = Unit::Order::Attack;
+            }
             if (u->kind == UnitKind::Worker && !deep) {
                 u->job = job_at(player_index, target);
                 Vec2 pos;

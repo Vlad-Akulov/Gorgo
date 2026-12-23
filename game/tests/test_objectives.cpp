@@ -399,3 +399,77 @@ TEST(objectives_a_beast_pulls_up_where_it_can_be_seen) {
         CHECK(distance(r.sim.beasts().at(id).pos, h.pos) < beast_stand(kind) + 1.0f);  // and not holding back
     }
 }
+
+// A still, lone boar (or `kind`) in open ground, the Spartan far away, for what a city's soldiers make of it.
+static SimConfig one_quiet_beast() {
+    SimConfig c;
+    c.objectives.beast_count = 1;
+    c.objectives.beast_spots = {{128.0f, 128.0f}};
+    c.objectives.beast_roam_radius = 0.0f;
+    c.objectives.beast_pace_radius = 0.0f;
+    return c;
+}
+
+TEST(objectives_soldiers_go_for_a_monster_that_comes_near_and_villagers_do_not) {
+    Rig r(one_quiet_beast());
+    const Vec2 at = r.beast().pos;
+    const uint32_t far = r.sim.spawn_unit(1, UnitKind::Brute, at + Vec2{25.0f, 0});
+    const uint32_t worker = r.sim.spawn_unit(1, UnitKind::Worker, at + Vec2{0, 10.0f});
+    run(r.sim, 1.0);
+    CHECK(r.sim.units().at(far).order == Unit::Order::Idle);  // too far to bother
+    CHECK(r.sim.units().at(worker).order == Unit::Order::Idle);
+    const uint32_t near = r.sim.spawn_unit(1, UnitKind::Brute, at + Vec2{10.0f, 0});
+    const int hp = r.beast().hp;
+    run(r.sim, 5.0);
+    CHECK(r.beast().hp < hp);
+    CHECK(r.sim.units().count(near) == 0 || r.sim.units().at(near).target == r.beast().id || r.beast().hp == 0);
+    CHECK(r.sim.units().at(worker).order == Unit::Order::Idle);
+}
+
+TEST(objectives_a_right_click_on_a_monster_sends_soldiers_to_kill_it) {
+    Rig r(one_quiet_beast());
+    const Vec2 at = r.beast().pos;
+    const uint32_t id = r.sim.spawn_unit(1, UnitKind::Brute, at + Vec2{25.0f, 0});
+    Command c;
+    c.type = Command::Type::Move;
+    c.units = {id};
+    c.target = at + Vec2{1.0f, 0};
+    CHECK(r.sim.command(1, c) == CommandResult::Ok);
+    CHECK(r.sim.units().at(id).order == Unit::Order::Attack);
+    const int hp = r.beast().hp;
+    run(r.sim, 8.0);
+    CHECK(r.beast().hp < hp);
+    c.target = at + Vec2{40.0f, 0};  // ordered away, it goes, bitten or not
+    CHECK(r.sim.command(1, c) == CommandResult::Ok);
+    CHECK(r.sim.units().at(id).order == Unit::Order::Move);
+}
+
+TEST(objectives_soldiers_come_to_help_a_trader_a_monster_has_bitten) {
+    Rig r(one_quiet_beast());
+    const Vec2 at = r.beast().pos;
+    const uint32_t guard = r.sim.spawn_unit(1, UnitKind::Brute, at + Vec2{22.0f, 0});
+    r.sim.spawn_unit(1, UnitKind::Trader, at + Vec2{2.0f, 0});
+    run(r.sim, 3.0);
+    CHECK(r.sim.units().at(guard).order == Unit::Order::Attack);
+}
+
+// Every kind of monster can be fought: by blades (fliers when they stoop) and by slings.
+TEST(objectives_soldiers_can_hurt_every_kind_of_monster) {
+    for (uint8_t kind = 0; kind < kBeastKindCount; ++kind) {
+        for (const UnitKind unit : {UnitKind::Brute, UnitKind::Slinger}) {
+            Rig r(one_quiet_beast());
+            Beast& b = const_cast<Beast&>(r.beast());
+            b.kind = kind;
+            b.hp = 100000;
+            std::vector<uint32_t> ids;
+            for (int i = 0; i < 3; ++i) ids.push_back(r.sim.spawn_unit(1, unit, b.pos + Vec2{8.0f, float(i) * 2.0f}));
+            Command c;
+            c.type = Command::Type::Move;
+            c.units = ids;
+            c.target = b.pos;
+            CHECK(r.sim.command(1, c) == CommandResult::Ok);
+            run(r.sim, 20.0);
+            CHECK(r.beast().hp < 100000);
+        }
+    }
+}

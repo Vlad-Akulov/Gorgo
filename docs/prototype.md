@@ -316,7 +316,7 @@ Source: `game/include/gorgo/game/trade.h`, `game/src/trade.cpp`. Every number is
 
 ## More neutral objectives (beasts, relic, riddle)
 
-Source: `game/include/gorgo/game/objectives.h`, `game/src/objectives.cpp`; all numbers in `ObjectiveConfig` (`SimConfig::objectives`), all guesses. They pay the Spartan hero Drachma and Kleos, in the build-up and after. The server's roaming `MonsterHost` monsters stay decoration: their state is a pure function of (seed, tick) and nothing can hurt them, so killable beasts live in the sim instead.
+Source: `game/include/gorgo/game/objectives.h`, `game/src/objectives.cpp`; all numbers in `ObjectiveConfig` (`SimConfig::objectives`), all guesses. They pay the Spartan hero Drachma and Kleos, in the build-up and after. A city's fighters can kill them as well: a right-click onto one orders it, an idle or attack-moving fighter goes for one within 12 m (30 m for one that has just bitten a Worker or Trader), and Workers and Traders never act by themselves. The relations menu has no say over monsters. The server's roaming `MonsterHost` monsters stay decoration: their state is a pure function of (seed, tick) and nothing can hurt them, so killable beasts live in the sim instead.
 
 - **Bounty beasts** (4): pace around their home, charge a hero within 12 m (leash 28 m from home), bite 8 hp every 1.2 s within 2 m. Speed 6 m/s, a hero runs at 12. 90 hp (three javelins). Kill: +15 Drachma, +1 Kleos; back after 60 s. A beast's bite never gives Thebes Kleos.
 - **Relic** (fetch quest): a golden relic in a nook of the mountains on the east side (opens to the south). Touch it to carry it (dying drops it; it goes home after 20 s on the ground). Bring it to the open shop: +60 Drachma, +5 Kleos, then it rests 120 s.
