@@ -761,6 +761,13 @@ private:
     float god_cd_[24] = {};
     int maze_turns_ = 0;
     float lure_left_ = 0;
+    // The parts of a curse that fall on every side (lame_left_ and harvest_left_ also serve a broken vow's lone oath-breaker).
+    float slow_left_ = 0;  // Lame foot: every unit and beast
+    float lean_left_ = 0;  // Bad harvest: the Spartan's and the Merchants' earnings
+    float god_pace() const { return slow_left_ > 0 ? float(config_.gods.lame_speed_pct) / 100.0f : 1.0f; }
+    float lean_mult() const { return lean_left_ > 0 ? float(config_.gods.harvest_income_pct) / 100.0f : 1.0f; }
+    // A blow from the sky at `at`: everyone of every side on the surface within `radius`, beasts and buildings included.
+    void god_blow(Vec2 at, float radius, int unit_damage, int hero_damage, int beast_damage, int building_damage, float stun_s);
     std::vector<Giant> giants_;
     std::vector<Whisper> whispers_;
     std::vector<Vec2> maze_goals_;

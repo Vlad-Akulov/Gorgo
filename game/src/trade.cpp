@@ -77,7 +77,7 @@ float Sim::regen_per_s(uint8_t player) const {
 int Sim::bash_damage(uint8_t player) const { return kBashBaseDamage * (100 + config_.trade.bash_pct_per_level * upgrade_level(player, Item::BashPower)) / 100; }
 float Sim::respawn_mult(uint8_t player) const { return float(100 - std::min(80, config_.trade.respawn_cut_pct_per_level * upgrade_level(player, Item::Respawn))) / 100.0f; }
 // Drachma earned by a Spartan, with Merchant's eye applied.
-double Sim::spartan_income(uint8_t player, int base) const { return double(base) * (100 + config_.trade.spoils_pct_per_level * upgrade_level(player, Item::Spoils)) / 100.0; }
+double Sim::spartan_income(uint8_t player, int base) const { return double(base) * (100 + config_.trade.spoils_pct_per_level * upgrade_level(player, Item::Spoils)) / 100.0 * lean_mult(); }
 int Sim::standing_pct(uint8_t player) const {
     if (player >= players_.size()) return 0;
     return std::min(config_.trade.standing_max_pct, int(players_[player].spent / std::max(1, config_.trade.standing_spend_per_pct)));

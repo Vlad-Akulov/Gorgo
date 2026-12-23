@@ -28,7 +28,7 @@ bool Sim::withheld(bool weapon, int slot, Faction buyer) const {
 void Sim::merchant_sale(int paid) {
     for (Player& p : players_) {
         if (p.faction != Faction::Merchants) continue;
-        const double cut = double(paid) * config_.merchants.cut_pct / 100.0;
+        const double cut = double(paid) * config_.merchants.cut_pct / 100.0 * lean_mult();
         p.bronze += cut;
         merchant_.earned += cut;
         merchant_.kleos_carry += cut;
@@ -51,7 +51,7 @@ void Sim::tick_merchants(float dt) {
     for (const auto& [uid, gu] : units_) guards += gu.kind == UnitKind::Guard && gu.hp > 0;
     merchant_.guards = guards;
     for (size_t i = 0; i < merchant_.ships.size();) {
-        merchant_.ships[i] -= dt;
+        if (stillness_left_ <= 0) merchant_.ships[i] -= dt;  // becalmed
         if (merchant_.ships[i] > 0) {
             ++i;
             continue;
@@ -59,8 +59,8 @@ void Sim::tick_merchants(float dt) {
         merchant_.ships.erase(merchant_.ships.begin() + long(i));
         ++merchant_.trips;
         for (Player& p : players_)
-            if (p.faction == Faction::Merchants) p.bronze += m.ship_pay;
-        const double profit = m.ship_pay - m.ship_cost;
+            if (p.faction == Faction::Merchants) p.bronze += m.ship_pay * lean_mult();
+        const double profit = m.ship_pay * lean_mult() - m.ship_cost;
         merchant_.earned += profit;
         merchant_.kleos_carry += profit;
     }

@@ -333,6 +333,12 @@ func _update_marks(w: Dictionary, t: float) -> void:
 	if float(curses.get("lame", 0.0)) > 0.0:
 		for h in w.get("heroes", []):
 			_mark("lame%d" % int(h[0]), Vector2(float(h[1]), float(h[2])), 1.3 * beat, POWERS[1][1], seen)
+		var rings := 0  # a ring under everyone slowed (the first 60: a whole army would be a lot of rings)
+		for u in w.get("units", []):
+			_mark("lame%d" % int(u[0]), Vector2(float(u[1]), float(u[2])), 0.9 * beat, POWERS[1][1], seen)
+			rings += 1
+			if rings >= 60:
+				break
 	if float(curses.get("market", 0.0)) > 0.0 and w.has("shop"):
 		_mark("market", Vector2(float(w["shop"]["x"]), float(w["shop"]["y"])), 7.0 * beat, POWERS[3][1], seen)
 	var still := float(curses.get("stillness", 0.0)) > 0.0
@@ -602,7 +608,9 @@ func _finish(at: Vector2, color: Color) -> void:
 
 ## Lame foot: iron rings drop round the hero's legs and dark roots rise to hold them.
 func _shackle(at: Vector2) -> void:
-	for p: Vector2 in _targets("heroes", at, 4):
+	var held := _targets("heroes", at, 4)
+	held.append_array(_targets("units", at, 10, func(u: Array) -> bool: return Vector2(float(u[1]), float(u[2])).distance_to(at) < 60.0))
+	for p: Vector2 in held:
 		for i in 3:
 			_bit(_hoop(_ground_at(p, 4.0 + i * 1.3), 1.6 - 0.2 * i, 0.24, Color(0.25, 0.2, 0.3)), 2.4, Vector3(0, -3.0 - i, 0))
 			_lands(0.3 + 0.35 * i)
@@ -615,7 +623,7 @@ func _shackle(at: Vector2) -> void:
 	_finish(at, Color(0.62, 0.35, 0.95))
 
 
-## Bad harvest: the leaves go brown and fall over every Theban roof.
+## Bad harvest: the leaves go brown and fall over every roof.
 func _wither(at: Vector2) -> void:
 	for p: Vector2 in _theban_buildings(at):
 		for i in 22:

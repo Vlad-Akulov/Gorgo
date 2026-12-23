@@ -245,12 +245,12 @@ func _process(dt: float) -> void:
 	if int(me.get("adamant", 0)) > 0: rare += "     Adamantium %d" % int(me.get("adamant", 0))
 	_money.text = "Drachma %d     Goods %d%s     Season %d%s" % [int(me.get("drachma", 0)), _goods, rare, season, "  (build-up)" if season <= 2 else ""]
 	var cur = w.get("curses", null)
-	if cur is Dictionary:  # the Gods' curses on the match: the slow is on you, the others on Thebes and the shop
+	if cur is Dictionary:  # the Gods' curses on the match: they fall on every side
 		var bits := []
 		if float(cur.get("lame", 0)) > 0: bits.append("LAME FOOT %ds" % ceili(float(cur.lame)))
 		if int(cur.get("market", 0)) > 0: bits.append("shop prices up %ds" % int(cur.market))
-		if float(cur.get("harvest", 0)) > 0: bits.append("Thebes bad harvest %ds" % ceili(float(cur.harvest)))
-		if int(cur.get("stillness", 0)) > 0: bits.append("tooth fields still %ds" % int(cur.stillness))
+		if float(cur.get("harvest", 0)) > 0: bits.append("bad harvest %ds" % ceili(float(cur.harvest)))
+		if int(cur.get("stillness", 0)) > 0: bits.append("all work stilled %ds" % int(cur.stillness))
 		if not bits.is_empty():
 			_money.text += "\nThe gods: " + ", ".join(bits)
 	if hero.size() < 8:

@@ -151,13 +151,7 @@ void Sim::terraform(Power power, Vec2 aim) {
 }
 
 void Sim::heave(Vec2 at, float reach, int unit_damage, int hero_damage, float stun_s) {
-    for (auto& [id, u] : units_) {
-        if (u.hp <= 0 || distance(u.pos, at) > reach) continue;
-        u.stun = std::max(u.stun, stun_s);
-        damage_unit(u, unit_damage, 255);
-    }
-    for (auto& [id, h] : heroes_)
-        if (h.alive && !in_maze(h.pos) && distance(h.pos, at) <= reach) damage_hero(h, hero_damage, 0, false);
+    god_blow(at, reach, unit_damage, hero_damage, unit_damage, 0, stun_s);  // buildings are never buried or flooded
 }
 
 void Sim::tick_lodes(float dt) {

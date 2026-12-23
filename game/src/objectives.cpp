@@ -171,6 +171,7 @@ void Sim::tick_objectives(float dt) {
                         break;
                     }
         }
+        speed *= god_pace();
         if (len > 0.05f && !((prey || meat) && best <= c.beast_reach * 0.8f)) b.pos = (below ? *maze_ : *map_).move_and_slide(b.pos - shift, d * (std::min(len, speed * dt) / len), 0.6f) + shift;
     }
     for (auto it = beasts_.begin(); it != beasts_.end();) it = (it->second.summoned && it->second.hp <= 0) ? beasts_.erase(it) : std::next(it);

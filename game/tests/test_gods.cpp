@@ -504,3 +504,156 @@ TEST(gods_a_crag_bursting_up_hurts_whoever_is_beside_it) {
         }
     CHECK(false);
 }
+
+// ---- every power against every side -----------------------------------------------------------------------------------
+
+namespace {
+
+// The Gods against all four playing sides, with one fighter of each side and a beast on one spot.
+struct AllSides : Rig {
+    uint8_t at = 0, mc = 0;
+    Vec2 spot{};
+    static SimConfig quick() {
+        SimConfig c;
+        c.gods.giant_after_s = 0;
+        c.merchants.ship_s = 5.0f;
+        return c;
+    }
+    AllSides() : Rig(900.0f, quick()) {
+        at = sim.add_player(Faction::Athens, "a", false);
+        mc = sim.add_player(Faction::Merchants, "m", false);
+        CHECK(at != 255 && mc != 255);
+        for (uint8_t p : {th, at, mc}) sim.set_bot(p, false);
+        run(sim, 5);
+    }
+    struct Crowd { uint32_t theban, athenian, guard, caravan, beast; };
+    Crowd gather(Vec2 where) {
+        give(1000);
+        CHECK(cast(Power::Summon, where) == CommandResult::Ok);
+        run(sim, sim.config().gods.warn_s + 0.05);
+        uint32_t beast = 0;
+        for (const auto& [id, b] : sim.beasts())
+            if (b.summoned) beast = id;
+        CHECK(beast != 0);
+        spot = sim.beasts().at(beast).pos;
+        return Crowd{0, 0, 0, 0, beast};
+    }
+    int hp(uint32_t unit) const {
+        const auto it = sim.units().find(unit);
+        return it == sim.units().end() ? 0 : it->second.hp;
+    }
+    int beast_hp(uint32_t id) const {
+        const auto it = sim.beasts().find(id);
+        return it == sim.beasts().end() ? 0 : it->second.hp;
+    }
+    int hero_hp() const { return sim.heroes().at(hero).hp; }
+};
+
+}  // namespace
+
+TEST(gods_every_harmful_blow_reaches_every_side_and_the_beasts) {
+    for (const Power power : {Power::Smite, Power::Earthquake, Power::Plague, Power::RaiseCrag, Power::River, Power::GiantCrush}) {
+        // Somewhere the power may be cast (a river needs a shore in reach, so look about).
+        std::unique_ptr<AllSides> rig;
+        AllSides::Crowd c{};
+        CommandResult res = CommandResult::Invalid;
+        for (int i = 0; i < 64 && res != CommandResult::Ok; ++i) {
+            rig = std::make_unique<AllSides>();
+            const Vec2 size{rig->sim.map().world_width(), rig->sim.map().world_height()};
+            c = rig->gather(i == 0 ? rig->sim.heroes().at(rig->hero).pos : Vec2{size.x * (float(i % 8) + 0.5f) / 8.0f, size.y * (float(i / 8) + 0.5f) / 8.0f});
+            rig->give(1000);
+            res = rig->cast(power, rig->spot);
+        }
+        CHECK(res == CommandResult::Ok);
+        AllSides& r = *rig;
+        // Everyone steps into the mark just before it lands (a caravan would not otherwise stand still for it).
+        run(r.sim, (power == Power::GiantCrush ? r.sim.config().gods.giant_warn_s : r.sim.config().gods.warn_s) - 0.05);
+        c.theban = r.sim.spawn_unit(r.th, UnitKind::Brute, r.spot), c.athenian = r.sim.spawn_unit(r.at, UnitKind::Brute, r.spot);
+        c.guard = r.sim.spawn_unit(r.mc, UnitKind::Guard, r.spot), c.caravan = r.sim.spawn_unit(r.mc, UnitKind::Trader, r.spot);
+        CHECK(r.sim.teleport_hero(r.hero, r.spot));
+        const int t = r.hp(c.theban), a = r.hp(c.athenian), g = r.hp(c.guard), v = r.hp(c.caravan), b = r.beast_hp(c.beast), h = r.hero_hp();
+        run(r.sim, 0.1);
+        const bool all = r.hp(c.theban) < t && r.hp(c.athenian) < a && r.hp(c.guard) < g && r.hp(c.caravan) < v && r.beast_hp(c.beast) < b && r.hero_hp() < h;
+        if (!all) std::printf("      power %d: theban %d>%d athenian %d>%d guard %d>%d caravan %d>%d beast %d>%d hero %d>%d\n", int(power), t,
+                              r.hp(c.theban), a, r.hp(c.athenian), g, r.hp(c.guard), v, r.hp(c.caravan), b, r.beast_hp(c.beast), h, r.hero_hp());
+        CHECK(all);
+    }
+}
+
+TEST(gods_lame_foot_slows_every_side) {
+    float gone[2][4] = {};
+    for (int cursed = 0; cursed < 2; ++cursed) {
+        AllSides r;
+        const uint8_t owner[3] = {r.th, r.at, r.mc};
+        const Vec2 from = r.sim.heroes().at(r.hero).pos;
+        uint32_t ids[3];
+        for (int i = 0; i < 3; ++i) ids[i] = r.sim.spawn_unit(owner[i], i == 2 ? UnitKind::Guard : UnitKind::Brute, from);
+        r.give(1000);
+        if (cursed) CHECK(r.cast(Power::LameFoot) == CommandResult::Ok);
+        run(r.sim, r.sim.config().gods.warn_s + 0.05);
+        Vec2 start[3];
+        for (int i = 0; i < 3; ++i) {
+            Command c;
+            c.type = Command::Type::Move;
+            c.units = {ids[i]};
+            start[i] = r.sim.units().at(ids[i]).pos;
+            c.target = start[i] + Vec2{40.0f, 0};
+            CHECK(r.sim.command(owner[i], c) == CommandResult::Ok);
+        }
+        run(r.sim, 1.0);
+        for (int i = 0; i < 3; ++i) gone[cursed][i] = distance(r.sim.units().at(ids[i]).pos, start[i]);
+        gone[cursed][3] = float(r.sim.effective_speed_pct(r.hero));
+    }
+    for (int i = 0; i < 4; ++i) CHECK(gone[1][i] < gone[0][i] * 0.8f);
+}
+
+TEST(gods_bad_harvest_and_stillness_fall_on_the_spartan_and_the_merchants_too) {
+    for (const bool cursed : {false, true}) {
+        AllSides r;
+        Command ship;
+        ship.type = Command::Type::Trade;
+        ship.building = uint32_t(MerchantAction::Ship);
+        CHECK(r.sim.command(r.mc, ship) == CommandResult::Ok);
+        r.give(1000);
+        if (cursed) CHECK(r.cast(Power::BadHarvest) == CommandResult::Ok);
+        run(r.sim, r.sim.config().gods.warn_s + 0.05);
+        const double silver = r.sim.player(r.mc)->bronze, drachma = r.sim.player(r.sp)->drachma;
+        r.sim.pay_maze_loot(0, r.sp, 100, 0, 0, false);
+        CHECK_EQ(int(r.sim.player(r.sp)->drachma - drachma), cursed ? 50 : 100);
+        run(r.sim, 6.0);
+        CHECK_EQ(int(r.sim.player(r.mc)->bronze - silver), r.sim.config().merchants.ship_pay / (cursed ? 2 : 1));
+    }
+    AllSides r;
+    Command ship;
+    ship.type = Command::Type::Trade;
+    ship.building = uint32_t(MerchantAction::Ship);
+    r.give(1000);
+    CHECK(r.cast(Power::Stillness) == CommandResult::Ok);
+    run(r.sim, r.sim.config().gods.warn_s + 0.05);
+    CHECK(r.sim.command(r.mc, ship) == CommandResult::Ok);
+    HeroInput cry;
+    cry.buttons = kBtnCry;
+    r.sim.set_hero_input(r.sp, cry);
+    run(r.sim, 0.1);
+    const float cd = r.sim.heroes().at(r.hero).cry_cd;
+    CHECK(cd > 0);
+    run(r.sim, 8.0);
+    CHECK_EQ(r.sim.heroes().at(r.hero).cry_cd, cd);  // the war cry does not come back
+    CHECK_EQ(r.sim.merchant().trips, 0);             // and the ship lies becalmed
+}
+
+TEST(gods_a_daimon_heals_every_side) {
+    for (int side = 0; side < 4; ++side) {
+        AllSides r;
+        const uint8_t owner[4] = {r.th, r.at, r.mc, r.mc};
+        const Vec2 where = r.sim.heroes().at(r.hero).pos;
+        r.give(1000);
+        const uint32_t id = r.sim.spawn_unit(owner[side], side == 2 ? UnitKind::Guard : side == 3 ? UnitKind::Trader : UnitKind::Brute, where);
+        r.sim.hurt_unit(id, 20, 255);
+        CHECK(r.sim.teleport_hero(r.hero, where + Vec2{60.0f, 0}));
+        const int before = r.hp(id);
+        CHECK(r.cast(Power::Daimon, r.sim.units().at(id).pos) == CommandResult::Ok);
+        run(r.sim, 1.0);
+        CHECK(r.hp(id) > before);
+    }
+}
