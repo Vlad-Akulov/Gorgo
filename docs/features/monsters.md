@@ -42,7 +42,7 @@ for far off. `python tools/assets/blender/chimera.py` writes `assets/models/mons
 `render.py chimera out.png` makes lit stills to judge it by. `client/scripts/skinned_monster.gd` moves its bones.
 The chimera, manticore, cyclops, harpy, griffin, Hydra, boar, wolf, lion and werewolf are made this way.
 
-The lion's mane and the griffin's feathers use the soft coats in `lib.py` (`coat`, `ribbon`, `soft_feather`): rounded
+The lion's mane and the griffin's feathers use the soft coats in `lib.py` (`coat`, `ribbon`, `clump`, `soft_feather`): rounded
 locks that lie along the form and are lit by its normals, not as separate spikes. The others still use the pointed
 `flow_hair` and `feather` until the person has judged these two.
 
