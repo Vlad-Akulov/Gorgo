@@ -21,3 +21,5 @@ Neutral happenings on the map that every seat can react to. Each match draws its
 Wire format: objective row kind 12 (`progress` = time-left %, `reserved[0]` = event kind, `reserved[1]` = seconds left). Bridge event `world_event` (value 1 began, 2 ended, 3 claimed). Client: `WorldEventsHud` banner and announcement, Spartan HUD marker, RTS pillar and tag, `event_horn` sound.
 
 Bots: the Spartan bot walks to a fallen star; Thebes sends three units to a star on its own half (see docs/features/seat-bots.md). Not done yet: no minimap dot.
+
+Each event also has its own light and weather over the 3D view (tint, rain, motes, flecks, glints) and an opening sound: `client/scripts/event_ambience.gd`. It draws no words, sits under the HUD and is off underground.

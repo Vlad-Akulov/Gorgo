@@ -46,6 +46,7 @@ const TIPS := {
 }
 
 var active := 0  # the kind of the event now running, 0 = none
+var _ambience: CanvasLayer  # its weather and light (event_ambience.gd)
 var _banner: PanelContainer
 var _title: Label
 var _tip: Label
@@ -70,6 +71,8 @@ const DOCTRINE_NAMES := ["", "Phalanx", "Sappers", "Hounds", "Hecatomb", "Smuggl
 func _ready() -> void:
 	layer = 18
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_ambience = preload("res://scripts/event_ambience.gd").new()
+	add_child(_ambience)
 	_banner = PanelContainer.new()
 	_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -138,7 +141,9 @@ func _on_event(ev: Variant) -> void:
 	if not NAMES.has(kind):
 		return
 	match value:
-		1: _announce(WHAT[kind], COLORS[kind], 4.5)  # (the panel above already names it)
+		1:
+			_announce(WHAT[kind], COLORS[kind], 4.5)  # (the panel above already names it)
+			_ambience.opening(kind)
 		2: _announce("%s is over" % str(NAMES[kind]).capitalize(), UiKit.MUTED, 2.0)
 		3:
 			var who := "Sparta" if int(ev.get("b", 0)) == 1 else "Thebes"
