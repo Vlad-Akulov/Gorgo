@@ -599,6 +599,8 @@ func _on_world(w) -> void:
 		e["stock"] = stock
 		if bk == 7 or bk == 8:
 			Models.set_stock(e.node, bk, stock)
+		if bk == 8:
+			Models.set_logs(e.node, (int(row[7]) & Models.FLAG_LOADED) != 0)
 		var raising: bool = (is_field or is_sawmill) and (int(row[7]) & 0x20) != 0   # still being built: progress is percent built
 		if e.get("building", false) and not raising and own:  # ours just finished: say so where it stands
 			hud.toast("%s is ready" % building_name(bk).capitalize())

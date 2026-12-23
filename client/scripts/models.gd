@@ -363,6 +363,32 @@ static func set_stock(node: Node3D, kind: int, stock: int) -> void:
 	for i in stack.get_child_count():
 		(stack.get_child(i) as Node3D).visible = i < wanted
 
+## Theban timber waiting at a Workshop: a small pile of logs beside its spears.
+static func set_logs(node: Node3D, has_timber: bool) -> void:
+	var pile: Node3D = node.get_node_or_null("Logs")
+	if pile == null:
+		if not has_timber:
+			return
+		pile = Node3D.new()
+		pile.name = "Logs"
+		var unscale := 1.0 / maxf(node.scale.x, 0.01)
+		pile.scale = Vector3.ONE * unscale
+		pile.position = Vector3(-3.2, 0, 2.4) * unscale
+		var log_mesh := CylinderMesh.new()
+		log_mesh.top_radius = 0.26
+		log_mesh.bottom_radius = 0.26
+		log_mesh.height = 1.8
+		log_mesh.radial_segments = 7
+		for at in [Vector3(-0.55, 0.26, 0), Vector3(0, 0.26, 0), Vector3(0.55, 0.26, 0), Vector3(-0.28, 0.7, 0), Vector3(0.28, 0.7, 0), Vector3(0, 1.14, 0)]:
+			var m := MeshInstance3D.new()
+			m.mesh = log_mesh
+			m.material_override = _matte(Color(0.55, 0.36, 0.2))
+			m.position = at
+			m.rotation.x = PI / 2.0
+			pile.add_child(m)
+		node.add_child(pile)
+	pile.visible = has_timber
+
 static func _matte(c: Color) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = c
