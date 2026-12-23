@@ -59,6 +59,10 @@ void Sim::tick_merchants(float dt) {
             continue;
         }
         const Import cargo = merchant_.cargo[i];
+        const int share = std::clamp((port_.sold - merchant_.sailed_at[i]) * m.ship_share, 0, m.ship_share_max);
+        const int owed = merchant_.on_credit[i] ? m.ship_cost : 0;
+        merchant_.sailed_at.erase(merchant_.sailed_at.begin() + long(i));
+        merchant_.on_credit.erase(merchant_.on_credit.begin() + long(i));
         merchant_.ships.erase(merchant_.ships.begin() + long(i));
         merchant_.ship_ids.erase(merchant_.ship_ids.begin() + long(i));
         merchant_.cargo.erase(merchant_.cargo.begin() + long(i));
@@ -67,9 +71,9 @@ void Sim::tick_merchants(float dt) {
             if (p.faction == Faction::Merchants) pact_progress(p.index, PactTask::Cargo, 5);
         if (cargo != Import::Silver && land_import(cargo)) continue;
         for (Player& p : players_)
-            if (p.faction == Faction::Merchants) p.bronze += double(m.ship_pay) * double(lean_mult(p.index));
+            if (p.faction == Faction::Merchants) p.bronze += std::max(0.0, double(m.ship_pay + share) * double(lean_mult(p.index)) - owed);
         const bool lean = lean_left_ > 0 && !gods_spare_side(Faction::Merchants);
-        const double profit = double(m.ship_pay) * (lean ? double(config_.gods.harvest_income_pct) / 100.0 : 1.0) - double(m.ship_cost);
+        const double profit = double(m.ship_pay + share) * (lean ? double(config_.gods.harvest_income_pct) / 100.0 : 1.0) - double(m.ship_cost);
         merchant_.earned += profit;
         merchant_.kleos_carry += profit;
     }
@@ -127,14 +131,19 @@ CommandResult Sim::merchant_command(uint8_t player_index, const Command& c) {
             else merchant_.withheld = uint8_t(merchant_.withheld & ~(1u << bit));
             return CommandResult::Ok;
         }
-        case MerchantAction::Ship:
+        case MerchantAction::Ship: {
             if (int(merchant_.ships.size()) >= m.max_ships) return CommandResult::QueueFull;
-            if (p.bronze < m.ship_cost) return CommandResult::CannotAfford;
-            p.bronze -= m.ship_cost;
+            // Never stuck: with no ship out and too little to fit one out, one sails on credit.
+            const bool credit = p.bronze < m.ship_cost;
+            if (credit && !merchant_.ships.empty()) return CommandResult::CannotAfford;
+            if (!credit) p.bronze -= m.ship_cost;
+            merchant_.sailed_at.push_back(port_.sold);
+            merchant_.on_credit.push_back(credit);
             merchant_.ships.push_back(m.ship_s);
             merchant_.ship_ids.push_back(new_id());
             merchant_.cargo.push_back(Import::Silver);
             return CommandResult::Ok;
+        }
         case MerchantAction::Import: {
             const int what = int(std::lround(c.target.x));
             if (!config_.economy.scarce || !std::isfinite(c.target.x) || what < 1 || what > 2) return CommandResult::Invalid;
@@ -146,6 +155,8 @@ CommandResult Sim::merchant_command(uint8_t player_index, const Command& c) {
             merchant_.ships.push_back(m.ship_s);
             merchant_.ship_ids.push_back(new_id());
             merchant_.cargo.push_back(Import(what));
+            merchant_.sailed_at.push_back(port_.sold);
+            merchant_.on_credit.push_back(false);
             return CommandResult::Ok;
         }
         case MerchantAction::Caravan: {

@@ -18,6 +18,8 @@ struct MerchantConfig {
     int min_markup_pct = 50, max_markup_pct = 200;
     int ship_cost = 80;
     int ship_pay = 120;             // paid on return: profit is the difference
+    int ship_share = 2;             // ... and this much more for each load brought to the port while it was out,
+    int ship_share_max = 40;        //     up to this (the cities' trade and their own caravans': docs/features/charters.md)
     float ship_s = 60.0f;
     int max_ships = 2;
     int guard_cost = 70;
@@ -69,6 +71,8 @@ struct MerchantState {
     std::vector<float> ships;                 // seconds left on each sailing
     std::vector<uint32_t> ship_ids;           // the entity each sailing is drawn as (same order)
     std::vector<Import> cargo;                // what each sailing will bring (same order)
+    std::vector<int> sailed_at;               // goods the port had taken in when it left (same order)
+    std::vector<bool> on_credit;              // its cost comes out of what it brings home (same order)
     double earned = 0;                        // profit so far
     double kleos_carry = 0;
     int trips = 0;
