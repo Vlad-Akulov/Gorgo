@@ -5,7 +5,8 @@
   slightly old picture. Forest tiles no longer stop shots as a block; only the drawn trunks and walls do.
 - **One javelin:** the surface throw is drawn from `proj_launch`. The `fire` event is only drawn in the Labyrinth.
 - **Beasts:** no lairs. Each match they start at random spots and walk to random places across the whole map; a slain
-  one comes back somewhere new, out of the Spartan's sight. A spot is never within 70 m of a side's start, and they
+  one comes back somewhere new, at least 60 m from any hero or building and 40 m from any unit. They walk in legs of 40 to 140 m,
+  and pick another way if snagged on the land. A spot is never within 70 m of a side's start, and they
   attack the nearest hero or unit they notice. They leave alone units within 30 m of a building or 15 m of a mine, and
   every unit for the first 90 s. A bitten soldier who is not under a march order fights back; no bounty is paid for a
   beast a city kills. (Beasts the Gods or a Wolf Pack call still keep near where they appeared.)

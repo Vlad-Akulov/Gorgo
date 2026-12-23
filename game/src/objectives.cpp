@@ -11,6 +11,8 @@ constexpr float kSettledRadius = 30.0f;
 constexpr float kWorkedRadius = 15.0f;
 constexpr float kStartClear = 70.0f;     // a beast never appears this near a side's starting ground
 constexpr float kUnseenFrom = 60.0f;     // nor this near a Spartan
+constexpr float kUnseenTown = 60.0f, kUnseenUnit = 40.0f;  // nor where a city is likely to be looking
+constexpr float kHopMin = 40.0f, kHopMax = 140.0f;         // a leg of its wandering: long hops would all cross the middle
 constexpr float kWanderPace = 1.6f;      // of the pacing speed, for one crossing the map
 constexpr float kWanderStuck = 60.0f;    // seconds without reaching the next corner of its way before it picks another
 uint32_t scatter(uint32_t x) {  // splitmix-like, the same everywhere
@@ -25,15 +27,20 @@ bool Sim::roams_free(const Beast& b) const {
     return !b.summoned && config_.objectives.beast_roam_radius > 0 && config_.objectives.beast_spots.empty() && !(maze_ != nullptr && in_maze(b.home));
 }
 
-Vec2 Sim::wild_spot(uint32_t salt, Vec2 otherwise) const {
+Vec2 Sim::wild_spot(uint32_t salt, Vec2 otherwise, bool appearing) const {
     for (uint32_t i = 0; i < 64; ++i) {
         const uint32_t h = scatter(config_.weapon_seed * 2654435761u + salt * 40503u + i * 97u + 1u);
         const Vec2 p{float(h & 0xFFFFu) / 65536.0f * map_->world_width(), float(h >> 16) / 65536.0f * map_->world_height()};
         if (!map_->walkable(p) || settled(p) || (shop_open() && distance(p, shop_.pos) < 25.0f)) continue;
+        if (!appearing && (distance(p, otherwise) < kHopMin || distance(p, otherwise) > kHopMax)) continue;  // the next leg
         bool clear = true;
         for (const char* side : {"sparta", "thebes", "athens"})
             clear = clear && (!map_->has_start(side) || distance(p, map_->start(side)) > kStartClear);
-        for (const auto& [id, hero] : heroes_) clear = clear && (!hero.alive || distance(p, hero.pos) > kUnseenFrom);
+        if (appearing) {  // out of everyone's sight
+            for (const auto& [id, hero] : heroes_) clear = clear && (!hero.alive || distance(p, hero.pos) > kUnseenFrom);
+            for (const auto& [id, b] : buildings_) clear = clear && (b.hp <= 0 || distance(p, b.pos) > kUnseenTown);
+            for (const auto& [id, u] : units_) clear = clear && (u.hp <= 0 || distance(p, u.pos) > kUnseenUnit);
+        }
         if (clear && !map_->find_path(map_->start("sparta"), p).empty()) return p;  // somewhere that can be walked to
     }
     return otherwise;
@@ -209,6 +216,13 @@ void Sim::tick_objectives(float dt) {
                     }
         }
         if (len > 0.05f && !((prey || meat) && best <= c.beast_reach * 0.8f)) b.pos = (below ? *maze_ : *map_).move_and_slide(b.pos - shift, d * (std::min(len, speed * dt) / len), 0.6f) + shift;
+        // caught on a corner of the land while wandering (stopped, or sliding to and fro): choose another way
+        if (!free || b.chasing || b.path_index >= b.path.size()) {
+            b.snagged = 0, b.anchor = b.pos;
+        } else if ((b.snagged += dt) >= 5.0f) {
+            if (distance(b.anchor, b.pos) < 4.0f) b.path.clear(), b.rest = 0;
+            b.snagged = 0, b.anchor = b.pos;
+        }
     }
     for (auto it = beasts_.begin(); it != beasts_.end();) it = (it->second.summoned && it->second.hp <= 0) ? beasts_.erase(it) : std::next(it);
     // ---- relic
@@ -289,7 +303,7 @@ Vec2 Sim::roam_target(Beast& b, float dt) {
     const uint32_t h = (b.id * 2654435761u) ^ (++b.roams * 40503u * 2246822519u);
     const float angle = float(h % 6283u) / 1000.0f;
     const float reach = config_.objectives.beast_roam_radius * (0.35f + 0.65f * float((h >> 13) % 1000u) / 1000.0f);
-    const Vec2 goal = free ? wild_spot(b.id * 131u + b.roams, b.pos) : b.home + Vec2{std::cos(angle), std::sin(angle)} * reach;
+    const Vec2 goal = free ? wild_spot(b.id * 131u + b.roams, b.pos, false) : b.home + Vec2{std::cos(angle), std::sin(angle)} * reach;
     b.path.clear();
     b.path_index = 0;
     b.rest = float(1 + (h >> 23) % 3u);
