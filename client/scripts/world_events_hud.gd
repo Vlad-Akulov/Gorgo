@@ -1,7 +1,7 @@
 extends CanvasLayer
 ## Shows the world events (server: world_events.h) to every seat: a banner under the top bar with the event, a
-## tip for what *your* seat can do about it, and the time left; a big announcement when one begins and a short one
-## when it is claimed or ends. The same text for every view, so it is an autoload.
+## line that says what happened and then what *your* seat can do about it, and the time left. Nothing floats over the
+## middle of the view. The same text for every view, so it is an autoload.
 
 const NAMES := {
 	1: "WOLF PACK", 2: "FALLEN STAR", 3: "FESTIVAL OF THE GODS", 4: "ADAMANT VEIN", 5: "SEA STORM",
@@ -52,12 +52,15 @@ var _ambience: CanvasLayer  # its weather and light (event_ambience.gd)
 var _banner: PanelContainer
 var _title: Label
 var _tip: Label
-var _big: Label
-var _big_t := 0.0
+var _intro_t := 0.0    # while above 0, the event's panel says what has happened; after, what to do about it
+var warning_up := false  # a god power's warning is on screen (god_fx.gd): only urgent news shows beside it
 var _cue: Label        # news: what another seat just did to you. Never more than one line; the next ones wait their turn
 var _cue_t := 0.0
 var _cue_rank := 0      # URGENT news is shown at once and nothing talks over it
 var _cue_queue: Array = []  # [text, colour, rank]
+var _said := {}         # text -> msec it was last taken up
+var _sale_told := {}    # sale key -> msec its line was last started
+var _sale_held := {}    # sale key -> what came in while it kept quiet
 var _trade: Label       # one line under it for your own sales and purchases, which add up instead of piling up
 var _trade_t := 0.0
 var _trade_key := ""
@@ -68,6 +71,9 @@ var _took_ms := -100000  # when "you took goods" was last said
 
 const CUE_SECS := 3.5
 const CUE_MIN_SECS := 1.5  # news is read for at least this long before the next replaces it
+const INTRO_SECS := 7.0
+const REPEAT_SECS := 30.0   # the same news is not told twice in this long (urgent news is)
+const SALE_EVERY_SECS := 25.0
 const URGENT := 2
 const DOCTRINE_NAMES := ["", "Phalanx", "Sappers", "Hounds", "Hecatomb", "Smugglers"]
 
@@ -92,14 +98,6 @@ func _ready() -> void:
 	_tip = UiKit.label("", UiKit.FONT_SMALL, UiKit.MUTED)
 	_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(_tip)
-	_big = UiKit.label("", 26, Color.WHITE)
-	UiKit.outlined(_big, 10)
-	_big.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_big.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_big.offset_top = 196  # under the event box and the two cue lines
-	_big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_big.visible = false
-	add_child(_big)
 	_cue = _line(20, 136)
 	_trade = _line(18, 166)
 	Net.event_received.connect(_on_event)
@@ -134,7 +132,7 @@ func _on_event(ev: Variant) -> void:
 		return
 	# The Gods' panel reaches nearly to the top of the screen: their lines sit left of it.
 	var shift := -270.0 if int(Net.me_faction) == Net.FACTION_GODS else 0.0
-	for l: Label in [_cue, _trade, _big]:
+	for l: Label in [_cue, _trade]:
 		l.offset_left = shift
 		l.offset_right = shift
 	_on_cue(ev)
@@ -144,15 +142,16 @@ func _on_event(ev: Variant) -> void:
 	var value := int(ev.get("value", 0))
 	if not NAMES.has(kind):
 		return
-	match value:
+	match value:  # (its end needs no words: the panel goes)
 		1:
 			holder = 0
-			_announce(WHAT[kind], COLORS[kind], 4.5)  # (the panel above already names it)
+			_intro_t = INTRO_SECS
 			_ambience.opening(kind)
-		2: _announce("%s is over" % str(NAMES[kind]).capitalize(), UiKit.MUTED, 2.0)
 		3:
-			var who := str(SIDES.get(int(ev.get("b", 0)), ""))
-			_announce(("Adamantium from the vein: %s" if kind == 4 else "The fallen star is taken by %s") % who, COLORS[kind], 3.0)
+			var side := int(ev.get("b", 0))
+			var who := str(SIDES.get(side, ""))
+			var mine := side == int(Net.me_faction)
+			_say(("Adamantium from the vein: %s" if kind == 4 else "The fallen star is taken by %s") % who, COLORS[kind], 1 if mine else 0)
 		4:
 			holder = int(ev.get("b", 0))
 
@@ -325,9 +324,20 @@ func _on_cue(ev: Dictionary) -> void:
 				_say("Your Trader was raided!" + ("  %d cargo lost" % value if value > 0 else ""), red, URGENT)
 
 
+## One line of news at a time. Urgent news shows at once. Ordinary news waits its turn (the latest two). News about
+## other people (rank 0) shows only if the line is free, and is otherwise dropped.
 func _say(text: String, col: Color, rank := 1) -> void:
+	if col == UiKit.MUTED and rank < URGENT:
+		rank = 0
+	var now := Time.get_ticks_msec()
+	if rank < URGENT and now - int(_said.get(text, -1000000)) < int(REPEAT_SECS * 1000.0):
+		return
 	var age := CUE_SECS - _cue_t
-	if _cue_t > 0.0 and rank < URGENT and (_cue_rank == URGENT or age < CUE_MIN_SECS):
+	var busy := warning_up or (_cue_t > 0.0 and (_cue_rank == URGENT or age < CUE_MIN_SECS))
+	if rank == 0 and (warning_up or _cue_t > 0.0):
+		return
+	_said[text] = now
+	if rank < URGENT and busy:
 		if _cue_queue.size() >= 2:
 			_cue_queue.pop_front()  # old news: the latest two are worth waiting for
 		_cue_queue.append([text, col, rank])
@@ -342,6 +352,14 @@ func _say(text: String, col: Color, rank := 1) -> void:
 
 ## A sale or purchase line. A second one of the same kind while the first shows adds to its number.
 func _sale(key: String, fmt: String, amount: int) -> void:
+	var now := Time.get_ticks_msec()
+	if not (_trade_t > 0.0 and key == _trade_key):  # routine: each kind is told at most now and then, with the total
+		if now - int(_sale_told.get(key, -1000000)) < int(SALE_EVERY_SECS * 1000.0):
+			_sale_held[key] = int(_sale_held.get(key, 0)) + amount
+			return
+		amount += int(_sale_held.get(key, 0))
+		_sale_held.erase(key)
+		_sale_told[key] = now
 	_trade_sum = amount + (_trade_sum if _trade_t > 0.0 and key == _trade_key else 0)
 	_trade_key = key
 	_trade.text = fmt % _trade_sum if fmt.contains("%d") else fmt
@@ -359,15 +377,11 @@ func clear_cues() -> void:
 	_cue_t = 0.0
 	_trade_t = 0.0
 	_cue_queue.clear()
+	_said.clear()
+	_sale_told.clear()
+	_sale_held.clear()
 	_cue.visible = false
 	_trade.visible = false
-
-
-func _announce(text: String, col: Color, secs: float) -> void:
-	_big.text = text
-	_big.add_theme_color_override("font_color", col)
-	_big.visible = true
-	_big_t = secs
 
 
 func _process(dt: float) -> void:
@@ -376,20 +390,22 @@ func _process(dt: float) -> void:
 		_cue.modulate.a = clampf(_cue_t / 0.6, 0.0, 1.0)
 		if _cue_t <= 0.0:
 			_cue.visible = false
-			if not _cue_queue.is_empty():
-				var next: Array = _cue_queue.pop_front()
-				_say(next[0], next[1], next[2])
+	if _cue_t <= 0.0 and not warning_up and not _cue_queue.is_empty():
+		var next: Array = _cue_queue.pop_front()
+		_said.erase(next[0])
+		_say(next[0], next[1], next[2])
+	_intro_t = maxf(0.0, _intro_t - dt)
 	if _trade_t > 0.0:
 		_trade_t -= dt
 		_trade.modulate.a = clampf(_trade_t / 0.6, 0.0, 1.0)
 		if _trade_t <= 0.0:
 			_trade.visible = false
-	if _big_t > 0.0:
-		_big_t -= dt
-		_big.modulate.a = clampf(_big_t / 0.6, 0.0, 1.0)
-		if _big_t <= 0.0:
-			_big.visible = false
-			_big.modulate.a = 1.0
+	# A god's warning has the top of the view: ordinary news steps out of its way, urgent news moves under it.
+	_cue.offset_top = 166.0 if warning_up else 136.0
+	if warning_up:
+		_trade.modulate.a = 0.0
+		if _cue_rank < URGENT:
+			_cue.modulate.a = 0.0
 
 
 ## The Hydra's waking is news to every seat: a roar, and one line saying which way it lies.
@@ -464,8 +480,8 @@ func _refresh() -> void:
 		if [4, 7, 9, 11].has(kind):
 			_title.text += "   %s" % ("held by %s" % SIDES[holder] if SIDES.has(holder) else "nobody holds it")
 		_title.add_theme_color_override("font_color", col)
-		_tip.text = str((TIPS[kind] as Array)[_seat_group()])
-		if int(Net.me_faction) == Net.FACTION_MERCHANTS and [4, 7, 9, 11].has(kind):
+		_tip.text = WHAT[kind] if _intro_t > 0.0 else str((TIPS[kind] as Array)[_seat_group()])
+		if int(Net.me_faction) == Net.FACTION_MERCHANTS and [4, 7, 9, 11].has(kind) and _intro_t <= 0.0:
 			_tip.text = MERCHANT_RING_TIP
 		_tip.visible = not Net.get_meta("argo", false)  # the advice is for seats out in the world
 		var sb := UiKit.panel_style()

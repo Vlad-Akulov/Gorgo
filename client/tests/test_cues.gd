@@ -83,5 +83,20 @@ func _run() -> void:
 		failed += 1
 		print("FAIL the pelts news did not follow the raid: \"%s\"" % hud.cue_text())
 
+	# Routine sales keep quiet for a while after their line, then arrive as one total.
+	hud.clear_cues()
+	net.event_received.emit({"type": "port_sale", "a": 9, "b": 4, "value": 5})
+	for i in 40:
+		hud._process(0.1)
+	net.event_received.emit({"type": "port_sale", "a": 9, "b": 4, "value": 6})
+	if hud.cue_text() != "":
+		failed += 1
+		print("FAIL a second sale so soon spoke up: \"%s\"" % hud.cue_text())
+	hud._sale_told.clear()
+	net.event_received.emit({"type": "port_sale", "a": 9, "b": 4, "value": 1})
+	if not hud.cue_text().contains("+7 silver"):
+		failed += 1
+		print("FAIL the held sales did not arrive as a total: \"%s\"" % hud.cue_text())
+
 	print("cues: %d cases, %d failed" % [cases.size(), failed])
 	quit(0 if failed == 0 else 1)
