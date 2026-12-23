@@ -20,6 +20,7 @@ var _fire_left := 0.0
 var _alt := -1.0              # a flier's height off the ground, metres
 var _held: Node3D              # the cyclops's boulder while he heaves it up
 var _struck := false
+var _loot: Node3D              # what the harpy carries off
 var _walked := 0.0
 var _pace := 0.0             # how fast it has been going, m/s
 var _hurry := 0.0            # 0 a walk, 1 a charge
@@ -95,6 +96,75 @@ func _rock() -> Node3D:
 const ROCK_SPEED := 14.0  # these three are monster_moves.cpp's: what is drawn is what hits
 const ROCK_ROLL := 1.3
 const NOSE := 1.6
+const QUILL_SPEED := 22.0  # and these the manticore's quills
+const QUILL_RANGE := 16.0
+const QUILL_SPREAD := 0.2
+
+
+## Five quills fan out from the manticore, straight and flat as the server flies them. One that reaches the Spartan
+## stops there (in him, or on his shield); jumping carries him over.
+func _shoot() -> void:
+	if not is_inside_tree():
+		return
+	var ahead := -global_basis.z
+	ahead.y = 0.0
+	ahead = ahead.normalized()
+	var from := global_position + ahead * NOSE + Vector3(0, 1.3, 0)
+	for i in 5:
+		var dir := ahead.rotated(Vector3.UP, float(i - 2) * QUILL_SPREAD)
+		var quill := _quill()
+		get_parent().add_child(quill)
+		quill.global_position = from
+		quill.global_basis = Basis(Quaternion(Vector3.UP, dir))
+		var tw := quill.create_tween()
+		tw.tween_method(func(t: float) -> void:
+			quill.global_position = from + dir * QUILL_SPEED * t
+			var cam := quill.get_viewport().get_camera_3d()
+			if cam != null and Vector2(cam.global_position.x - quill.global_position.x, cam.global_position.z - quill.global_position.z).length() < 0.5 and cam.global_position.y - quill.global_position.y < 1.0:
+				quill.queue_free(), 0.0, QUILL_RANGE / QUILL_SPEED, QUILL_RANGE / QUILL_SPEED)
+		tw.chain().tween_callback(quill.queue_free)
+
+
+## A bone-pale spike with a venom-red point, long enough to see coming.
+func _quill() -> Node3D:
+	var root := Node3D.new()
+	for part: Array in [[0.09, 0.09, 0.9, 0.0, Color(0.95, 0.88, 0.62)], [0.0, 0.13, 0.35, 0.6, Color(0.9, 0.08, 0.05)]]:
+		var mesh := CylinderMesh.new()
+		mesh.top_radius = part[0]
+		mesh.bottom_radius = part[1]
+		mesh.height = part[2]
+		mesh.radial_segments = 6
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.position.y = part[3]
+		var m := StandardMaterial3D.new()
+		m.albedo_color = part[4]
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mi.material_override = m
+		root.add_child(mi)
+	return root
+
+
+## The purse a harpy has snatched, swinging from its talons.
+func _sack() -> Node3D:
+	var root := Node3D.new()
+	for part: Array in [[0.24, 0.0, Color(0.93, 0.72, 0.2)], [0.10, 0.24, Color(0.55, 0.35, 0.12)]]:
+		var mesh := SphereMesh.new()
+		mesh.radius = part[0]
+		mesh.height = float(part[0]) * 2.0
+		mesh.radial_segments = 8
+		mesh.rings = 5
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.position.y = part[1]
+		var m := StandardMaterial3D.new()
+		m.albedo_color = part[2]
+		m.emission_enabled = true
+		m.emission = part[2]
+		m.emission_energy_multiplier = 0.25
+		mi.material_override = m
+		root.add_child(mi)
+	return root
 
 
 ## A hunched giant's walk, heavy from foot to foot. Gathering himself he heaves a boulder over his head; the strike
@@ -330,6 +400,9 @@ func _pose_manticore(rear: float, lunge: float) -> void:
 		var s := float(side[1])
 		_turn(side[0] + "1", 0.0, s * (-rear * 0.25 + lunge * 0.35), s * (beat * 0.16 + flare * 0.3))
 		_turn(side[0] + "2", 0.0, s * -flare * 0.2, s * (sin(_t * 1.6 + _walked * 1.1 - 0.8) * 0.2 - 0.1 + flare * 0.2))
+	if lunge > 0.05 and not _struck:
+		_shoot()
+	_struck = lunge > 0.05
 
 
 ## In the air. How high comes from the server ("alt" meta, metres): it glides between the heights and heaves with each
@@ -341,6 +414,13 @@ func _pose_flier(delta: float, rear: float, lunge: float) -> void:
 	var beat := sin(_t * rate)
 	var trail := sin(_t * rate - 1.0)
 	var dive := maxf(0.0, lunge)
+	var laden := bool(get_meta("laden", false))
+	if laden and _loot == null:
+		_loot = _sack()
+		add_child(_loot)
+	if _loot != null:
+		_loot.visible = laden
+		_loot.position = Vector3(sin(_t * 3.0) * 0.12, _alt - 0.25, -0.1)
 	(get_node("Body") as Node3D).position.y = _alt - beat * 0.14 * (1.0 - dive)
 	_turn("body", rear * 0.35 - dive * 0.55)
 	for side: Array in [["l", -1.0], ["r", 1.0]]:

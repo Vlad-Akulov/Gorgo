@@ -305,7 +305,10 @@ func _rush_cries(w: Dictionary) -> void:
 			_cry(now, int(u[0]), Vector2(float(u[1]), float(u[2])), me, "snarl")
 	for o in w.get("objectives", []):
 		if int(o[1]) == 1 and o.size() > 6 and (int(o[6]) & 8) != 0:  # a beast, winding up
-			_cry(now, int(o[0]), Vector2(float(o[2]), float(o[3])), me, "beast_roar")
+			var cry: String = {1: "snarl", 6: "rattle", 8: "screech"}.get(FpsModels.beast_kind(o), "beast_roar")
+			_cry(now, int(o[0]), Vector2(float(o[2]), float(o[3])), me, cry)
+		if int(o[1]) == 1 and o.size() > 6 and FpsModels.beast_kind(o) == 8 and (int(o[6]) & 16) != 0:  # a harpy with your purse
+			_cry(now, -int(o[0]), Vector2(float(o[2]), float(o[3])), me, "snatch")
 	_winding = now
 
 
@@ -425,6 +428,20 @@ func _build(name: String) -> AudioStreamWAV:
 			b = _buf(0.28)
 			_tone(b, 0.0, 0.2, 190.0, 110.0, 0.6, 1, 11.0)
 			_noise(b, 0.0, 0.07, 0.7, 0.2, 30.0, 0.0)
+		"rattle":    # the manticore's quills standing up: a quickening dry rattle
+			b = _buf(0.7)
+			for i in 10:
+				_noise(b, 0.07 * i - 0.0022 * i * i, 0.04, 0.55, 0.7, 40.0, 0.0)
+		"screech":   # a harpy about to stoop on you
+			b = _buf(0.45)
+			_tone(b, 0.0, 0.4, 1500.0, 800.0, 0.35, 1, 4.0)
+			_noise(b, 0.0, 0.35, 0.25, 0.8, 5.0, 0.02)
+		"snatch":    # coins gone: a jingle and a cackle
+			b = _buf(0.7)
+			for i in 4:
+				_tone(b, 0.06 * i, 0.12, 1900.0 + 240.0 * (i % 2), 1800.0, 0.35, 0, 30.0)
+			for i in 3:
+				_tone(b, 0.3 + 0.11 * i, 0.09, 1100.0, 750.0, 0.3, 1, 12.0)
 		"snarl":     # someone about to spring: a short rising shout
 			b = _buf(0.35)
 			_tone(b, 0.0, 0.3, 160.0, 300.0, 0.6, 1, 5.0)

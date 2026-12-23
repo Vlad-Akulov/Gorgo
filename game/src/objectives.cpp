@@ -169,6 +169,7 @@ void Sim::tick_objectives(float dt) {
                     b.kind = kWildKinds[scatter(config_.weapon_seed + b.id + uint32_t(tick_count_)) % std::size(kWildKinds)];
                 }
                 b.hp = beast_max_hp(b.kind), b.pos = b.home, b.respawn = 0, b.chasing = false;
+                b.rock_left = b.flee_left = b.stare = 0, b.quills = 0, b.loot_drachma = b.loot_pelts = 0;
                 b.path.clear();
                 b.rest = 0;
             }
@@ -225,7 +226,10 @@ void Sim::tick_objectives(float dt) {
             // A wolf circles the Spartan between darts. A flier circles whatever it hunts between swoops, and draws off
             // from anything right under it: it needs the run-up, and hung overhead it could be neither hurt nor hurt.
             const bool circles = beast_flies(b.kind) ? best < 9.0f && (b.rush_cd > 0.3f || best < 3.5f)
-                                                     : prey && b.kind == 1 && b.rush_cd > 0.3f && best < 9.0f && best > 0.5f;
+                                                     : prey && b.kind == 1 && best < 9.0f && best > std::max(c.beast_reach, bk.body + 0.3f);
+            // The manticore keeps its distance and shoots: it gives ground until he is on it.
+            const bool shoots = b.kind == kManticore && !below && best < 11.0f && best > bk.body;
+            if (shoots) target = best < 8.0f ? b.pos + normalized(b.pos - target) * 4.0f : b.pos;
             if (circles && !below) {
                 const Vec2 at = target;
                 const Vec2 out = best > 0.1f ? (b.pos - at) * (1.0f / distance(b.pos, at)) : Vec2{1, 0};
@@ -247,7 +251,7 @@ void Sim::tick_objectives(float dt) {
         Vec2 d = target - b.pos;
         float len = length(d);
         // A straight line may end in a mountain, a river or a crag the Gods raised: go round it.
-        if (!below && (prey || meat) && len > 1.0f) {
+        if (!below && (prey || meat) && len > 1.0f && !(b.kind == kManticore && best < 11.0f)) {
             bool blocked = false;
             for (float t = 1.0f; t < std::min(len, 24.0f) && !blocked; t += 1.0f) blocked = !map_->walkable(b.pos + d * (t / len));
             if (blocked)
@@ -390,6 +394,11 @@ bool Sim::hit_beast(uint32_t id, int damage, uint8_t attacker) {
     }
     emit({Event::Type::Hit, id, attacker, b.pos, {}, damage});
     if (b.hp <= 0) {
+        if (attacker < players_.size() && players_[attacker].faction == Faction::Sparta) {  // what a harpy took falls with it
+            players_[attacker].drachma += b.loot_drachma;
+            players_[attacker].pelts = std::min(15, players_[attacker].pelts + b.loot_pelts);
+        }
+        b.loot_drachma = b.loot_pelts = 0, b.flee_left = 0, b.quills = 0, b.rock_left = 0;
         b.hp = 0, b.respawn = config_.objectives.beast_respawn_s, b.chasing = false;
         if (b.kind == kHydra && attacker < players_.size())  // adamantium from its belly, for whoever killed it
             players_[attacker].adamant = std::min(15, players_[attacker].adamant + (players_[attacker].faction == Faction::Sparta ? kHydraBarsHero : kHydraBarsCity));

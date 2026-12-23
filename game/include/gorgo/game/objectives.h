@@ -75,6 +75,10 @@ struct Beast {
     Vec2 rock;              // the cyclops's boulder, while it rolls (along rush_dir)
     float rock_left = 0;    // seconds of roll left in it
     uint8_t rock_hit = 0;   // heroes it has already struck, one bit each
+    uint8_t quills = 0;     // the manticore's: which of its five are still in the air, one bit each (they use rock too)
+    float stare = 0;        // the wolf: how long its prey has been watching it
+    float flee_left = 0;    // the harpy: seconds it is still making off with what it took
+    int loot_drachma = 0, loot_pelts = 0;  // the harpy: what it carries, for whoever brings it down
     std::vector<Vec2> path; // the way to where it is wandering
     size_t path_index = 0;
     float rest = 0;         // seconds it stands before wandering on
