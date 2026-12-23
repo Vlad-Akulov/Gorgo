@@ -374,6 +374,8 @@ func _process(dt: float) -> void:
 		elif kind == 15 and int(o[5]) == 0 and d < 400.0 and not HadesView.inside(hp.x):
 			_objs.append([Vector3(p3.x, 1.6, p3.z), Color(0.4, 1.0, 0.7), "THE WAY OUT  %dm  (prize)" % int(d)])
 		elif kind == 1 and (int(o[5]) & 1) == 0 and d < 60.0:
+			if FpsModels.beast_kind(o) >= 8:  # a flier: the marker rides with it
+				p3.y += FpsModels.FLIGHT_HEIGHT[(int(o[5]) >> 2) & 3]
 			_objs.append([p3, BEAST_COL, "%s %d%%" % ["CERBERUS" if HadesView.inside(p3.x) else ("HYDRA" if (int(o[6]) & 128) != 0 else "BEAST"), int(o[4])]])
 		elif kind == 24 and int(o[4]) == 0 and not HadesView.inside(hp.x):
 			_objs.append([Vector3(p3.x, 4.5, p3.z), Color(0.75, 0.5, 1.0), "HADES  %dm" % int(d)])
