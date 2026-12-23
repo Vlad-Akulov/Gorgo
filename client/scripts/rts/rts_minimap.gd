@@ -147,6 +147,10 @@ func _draw() -> void:
 	for gpos in view.minimap_gates():  # the Labyrinth gates: a red door always on the map
 		draw_rect(Rect2(_to_px(gpos) - Vector2(4, 4), Vector2(8, 8)), Color(0.9, 0.2, 0.15))
 		draw_rect(Rect2(_to_px(gpos) - Vector2(4, 4), Vector2(8, 8)), Color(1, 0.9, 0.8), false, 1.0)
+	for s in view.minimap_stars():  # the Argo's star, fog or not
+		var p := _to_px(s)
+		draw_line(p + Vector2(-5, 0), p + Vector2(5, 0), Color(1.0, 0.85, 0.3), 2.0)
+		draw_line(p + Vector2(0, -5), p + Vector2(0, 5), Color(1.0, 0.85, 0.3), 2.0)
 	for d in view.minimap_daimons():  # divine units are always shown, fog or not
 		draw_circle(_to_px(d), 4.0, Color(1.0, 0.85, 0.3))
 		draw_arc(_to_px(d), 6.0, 0.0, TAU, 16, Color(1.0, 0.95, 0.6), 1.5)

@@ -1,4 +1,5 @@
 #include "gorgo/game/game_server.h"
+#include "gorgo/game/pocket_host.h"
 #include "gorgo/game/mapgen.h"
 
 #include <algorithm>
@@ -7,6 +8,10 @@
 #include <iterator>
 
 namespace gorgo::game {
+
+namespace {
+constexpr uint32_t kStarEntity = 0x7FFF0001;  // the Argo's star: an id no sim entity reaches
+}
 
 namespace {
 // A live client sends many packets a second, so one this long without a word has crashed or lost its network.
@@ -558,6 +563,15 @@ void GameServer::publish() {
         s.reserved[1] = uint8_t(std::clamp(int(std::ceil(we.left)), 0, 255));
         s.pack(out);
         upsert(we.id, kTypeObjective, buf, kNodeStateSize, we.pos, 0, Faction::None);
+    }
+    if (pocket_ && config_.pocket_rest_s > 0 && !next_star_tick_) {  // the Argo's star, for every seat to find
+        NodeState s;
+        s.x_cm = to_cm(star_.x), s.y_cm = to_cm(star_.y);
+        s.owner = kObjStar;
+        s.progress = uint8_t(std::min<uint32_t>(pocket_->mission().turns_held(), 255));
+        s.reserved[0] = uint8_t(patron_);
+        s.pack(out);
+        upsert(kStarEntity, kTypeObjective, buf, kNodeStateSize, star_, 0, Faction::None);
     }
     for (const Sim::Whisper& w : sim_->whispers()) {  // a Labyrinth cue: kind 11 at the place it is heard
         NodeState s;

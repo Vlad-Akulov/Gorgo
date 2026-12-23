@@ -71,6 +71,7 @@ int main(int argc, char** argv) {
 
     GameServerConfig cfg;
     cfg.pocket_demo = pocket_demo;
+    if (pocket_demo) cfg.pocket_guards = 2, cfg.pocket_rest_s = 40.0f;  // one star after another, each defended
     cfg.maze = maze;
     cfg.hades = maze && hades;
     cfg.fresh_maps = fresh_maps;

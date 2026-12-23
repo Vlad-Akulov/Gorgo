@@ -288,6 +288,18 @@ func _on_cue(ev: Dictionary) -> void:
 				_say("Delphi accepts your offering: +%d Kleos" % value, gold)
 			elif f == Net.FACTION_THEBES or f == Net.FACTION_ATHENS:
 				_say("%s made an offering at Delphi: +%d Kleos" % ["Athens" if f == Net.FACTION_THEBES else "Thebes", value], gold)
+		"voyage":
+			var whom: String = {Net.FACTION_SPARTA: "Sparta", Net.FACTION_THEBES: "Thebes", Net.FACTION_ATHENS: "Athens", Net.FACTION_MERCHANTS: "the Merchants"}.get(int(ev.get("b", 0)), "nobody")
+			var ours := f == int(ev.get("b", 0))
+			match a:
+				1:
+					var where := _which_way(Vector2(float(ev.get("x", 0)), float(ev.get("y", 0))))
+					if ours:
+						_say("The Argo's star has risen %s, and they sail for you: its Kleos is yours if they hold it" % where, gold)
+					else:
+						_say("The Argo's star has risen %s. They sail for %s: stand on it to keep them off" % [where, whom], gold)
+				2: _say("The Argo took the star: +%d Kleos to %s" % [value, "you" if ours else whom], gold if ours else red)
+				3: _say("The Argo's star is lost%s" % (": nothing for you this time" if ours else ""), gold)
 		"harbour_fee":
 			if f == Net.FACTION_THEBES or f == Net.FACTION_ATHENS:
 				_say("Corinth now keeps %d%% of what your Traders sell at the port" % value, gold)

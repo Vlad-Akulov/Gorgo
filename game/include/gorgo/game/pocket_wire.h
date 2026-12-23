@@ -25,6 +25,7 @@ struct PocketArenaMsg {
     uint8_t ap_per_turn = 0, attack_ap = 0, overwatch_ap = 0, range_cells = 0, hit_pct = 0, overwatch_hit_pct = 0;
     uint8_t cover_hit_penalty_pct = 0, cover_damage_cut_pct = 0, intruder_speed_pct = 0;
     uint8_t objective_x = 0, objective_y = 0, units = 0;
+    uint8_t patron = 0;                     // the Faction this voyage sails for
     std::vector<uint8_t> blocked, cover;    // 64*64 each, 1 = wall / cover (walls outside the disc are not sent)
     friend bool operator==(const PocketArenaMsg&, const PocketArenaMsg&) = default;
 };

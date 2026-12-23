@@ -1057,6 +1057,23 @@ func _daimon_node() -> Node3D:
 var _whisper: WhisperCue
 
 
+func _make_star() -> Node3D:
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = 0.35
+	mesh.bottom_radius = 0.7
+	mesh.height = 30.0
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(1.0, 0.85, 0.3, 0.55)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mesh.material = mat
+	var shaft := MeshInstance3D.new()
+	shaft.mesh = mesh
+	shaft.position.y = 15.0
+	var holder := Node3D.new()
+	holder.add_child(shaft)
+	return holder
+
 func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 	if _whisper != null:
 		_whisper.listen(w, _camera, self)
@@ -1174,6 +1191,9 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 				if _maze != null:
 					_maze.set_exit(Vector3(pos.x, 0, pos.z), int(o[5]) == 0)
 				continue
+			26:  # the Argo's star: a gold shaft of light on the ground it hangs over
+				e = _ensure(id, "argostar", _make_star)
+				_set_target(e, pos, 0.0, 100, false)
 			17:  # a shrine room: stand by the altar to be healed; the light is out while it rests
 				e = _ensure(id, "mazealtar", func() -> Node3D: return MazeView.make_altar())
 				_set_target(e, pos, 0.0, 100, false)

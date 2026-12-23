@@ -79,7 +79,7 @@ TEST(pocket_bridge_json_orders) {
     CHECK(ok.has_value());
     CHECK_EQ(ok->orders.size(), size_t(3));
     CHECK(parse(R"({"unit":0,"orders":[]})").has_value());
-    CHECK(!parse(R"({"unit":4,"orders":[]})").has_value());
+    CHECK(!parse(R"({"unit":5,"orders":[]})").has_value());
     CHECK(!parse(R"({"unit":0,"orders":[{"k":"move","x":64,"y":0}]})").has_value());
     CHECK(!parse(R"({"unit":0,"orders":[{"k":"dance"}]})").has_value());
     CHECK(!parse(R"({"unit":0,"orders":[{"k":"overwatch"},{"k":"overwatch"},{"k":"overwatch"},{"k":"overwatch"},{"k":"overwatch"},{"k":"overwatch"},{"k":"overwatch"},{"k":"overwatch"},{"k":"overwatch"}]})").has_value());
@@ -402,4 +402,47 @@ TEST(pocket_an_argo_alone_gets_a_running_mission) {
     CHECK_EQ(server.matches_started(), uint64_t(1));
     CHECK(server.sim().phase() == kPhaseRunning);
     CHECK(!client.take_pocket_states().empty());
+}
+
+TEST(pocket_a_settled_star_is_followed_by_another_for_whoever_was_chosen) {
+    std::string err;
+    auto map = GameMap::load_file(std::string(GORGO_TEST_DATA) + "/test_arena.json", &err);
+    CHECK(map.has_value());
+    MemoryNetwork net;
+    const Address saddr = Address::ipv4(10, 0, 0, 1, 7000);
+    MemoryTransport smem(net, saddr);
+    GameServerConfig cfg;
+    cfg.pocket_demo = true;
+    cfg.pocket_guards = 2;
+    cfg.pocket_rest_s = 3.0f;
+    GameServer server(smem, std::make_shared<const GameMap>(std::move(*map)), cfg);
+    MemoryTransport cmem(net, Address::ipv4(10, 0, 1, 1, 9000));
+    GameClientConfig cc;
+    cc.faction = Faction::Argo;
+    GameClient argo(cmem, cc);
+    argo.connect(saddr, 0);
+    double now = 0;
+    auto run = [&](double s) {
+        for (int i = 0, n = int(s * 60); i < n; ++i) now += 1.0 / 60.0, server.update(now), argo.update(now);
+    };
+    run(2.0);
+    const PocketArenaMsg first = *argo.pocket_arena();
+    CHECK_EQ(first.patron, uint8_t(Faction::Athens));
+    auto states = argo.take_pocket_states();
+    CHECK_EQ(std::count_if(states.back().intruders.begin(), states.back().intruders.end(), [](const auto& i) { return i.id >= 0xF000; }), 2);  // guardians
+
+    PocketOrdersMsg patron;  // unit kMaxUnits names the seat to sail for, from the next star on
+    patron.unit = gorgo::pocket::kMaxUnits;
+    patron.orders = {{gorgo::pocket::OrderKind::kAttack, 0, 0, uint16_t(Faction::Thebes)}};
+    argo.send_pocket_orders(patron);
+    run(1.0);
+    CHECK_EQ(argo.pocket_arena()->patron, uint8_t(Faction::Athens));  // this one is already promised
+
+    run(190.0);  // nobody moves: the star closes after three minutes and another rises
+    const PocketArenaMsg next = *argo.pocket_arena();
+    CHECK_EQ(next.patron, uint8_t(Faction::Thebes));
+    CHECK(next.blocked != first.blocked);
+    states = argo.take_pocket_states();
+    CHECK(states.back().status == 0);
+    for (const auto& u : states.back().units) CHECK(u.hp == 400);
 }

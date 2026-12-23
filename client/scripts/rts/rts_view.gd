@@ -735,6 +735,13 @@ func _landmark(key: String, kind: String, pos: Vector2) -> void:
 		_trade_marks[key] = n
 	(_trade_marks[key] as Node3D).position = Vector3(pos.x, _gy(pos.x, pos.y), pos.y)
 
+func minimap_stars() -> Array:
+	var out: Array = []
+	for o in _world.get("objectives", []):
+		if int(o[1]) == 26:
+			out.append(Vector2(float(o[2]), float(o[3])))
+	return out
+
 func minimap_daimons() -> Array:
 	var out: Array = []
 	for k in _trade_marks.keys():
@@ -832,6 +839,8 @@ func _update_trade_marks(w: Dictionary) -> void:
 				if [1, 2, 5, 8].has(int(o[5])):  # (a place to hold marks itself: god_fx.gd, site_props.gd)
 					var ec: Color = WorldEventsHud.COLORS.get(int(o[5]), Color.WHITE)
 					_trade_mark(key, ec, 2.5, 22.0, at)
+			26:  # the Argo's star: a tall gold shaft, to be stood on or kept clear
+				_trade_mark("obj%d" % int(o[0]), Color(1.0, 0.85, 0.3), 0.7, 12.0, at)
 			6:  # a Theban beacon: lit by four fighters standing at it, put out by a lone hero
 				_landmark(key, "beacon", at)
 				Landmarks.set_beacon(_trade_marks[key], int(o[5]) == 1, int(o[4]))
