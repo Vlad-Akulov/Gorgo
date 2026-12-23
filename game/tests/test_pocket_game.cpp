@@ -216,7 +216,7 @@ struct PocketRig {
             now += 1.0 / 120.0;
             server->update(now);
             if (input) sparta->set_input(*input);
-            argo->update(now);
+            if (argo) argo->update(now);
             sparta->update(now);
             if (thebes) thebes->update(now);
         }
@@ -228,6 +228,39 @@ struct PocketRig {
 };
 
 }  // namespace
+
+TEST(pocket_a_computer_captain_plays_the_empty_argo_seat_and_hands_it_over) {
+    PocketRig rig;
+    rig.run(2.0);
+    const auto crew = [&] {  // where the four stand, as the Spartan hears it
+        const auto states = rig.sparta->take_pocket_states();
+        CHECK(!states.empty());
+        std::vector<std::pair<int, int>> at;
+        for (const auto& u : states.back().units) at.push_back({u.cx, u.cy});
+        return at;
+    };
+    const auto landed = crew();
+    rig.argo->disconnect();
+    rig.run(0.5);
+    rig.argo.reset();  // (left running it would sit straight back down)
+    rig.run(26.0);  // two rounds with the seat empty
+    const auto sailed = crew();
+    CHECK(sailed != landed);
+    // A person takes the seat: whatever was already planned runs out, then nothing moves unbidden.
+    MemoryTransport mem(rig.net, Address::ipv4(10, 0, 1, 4, 9000));
+    GameClientConfig ac;
+    ac.faction = Faction::Argo;
+    GameClient again(mem, ac);
+    again.connect(rig.saddr, rig.now);
+    const auto run_both = [&](double seconds) {
+        for (int i = 0, n = int(seconds * 120); i < n; ++i) rig.run(1.0 / 120.0), again.update(rig.now);
+    };
+    run_both(14.0);
+    CHECK(again.welcome().has_value() && again.welcome()->faction == Faction::Argo);
+    const auto taken = crew();
+    run_both(26.0);
+    CHECK(crew() == taken);
+}
 
 TEST(pocket_argo_hits_hurt_the_hero_in_the_disc) {
     PocketRig rig;
