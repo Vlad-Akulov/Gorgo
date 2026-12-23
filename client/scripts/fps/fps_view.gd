@@ -852,7 +852,7 @@ func _set_target(e: Dictionary, pos: Vector3, heading: float, hp: int, rotate: b
 	var frac := clampf(float(hp) / float(e["max_hp"]), 0.0, 1.0)
 	bar.visible = frac < 0.999 and hp > 0
 	_set_bar(bar, maxf(frac, 0.02), 3.0 if e["tag"].begins_with("bld") else 1.5)
-	bar.position = Vector3(0, 6.0 if e["tag"] == "bld1" else (3.2 if e["tag"].begins_with("bld") else 2.5), 0)
+	bar.position = Vector3(0, 6.0 if e["tag"] == "bld1" else (3.2 if e["tag"].begins_with("bld") else (3.8 if e["tag"] == "beast4" else 2.5)), 0)  # (the Hydra stands tall)
 	bar.rotation.y = -node.rotation.y
 
 
@@ -982,7 +982,7 @@ func _daimon_node() -> Node3D:
 	root.add_child(beam)
 	return root
 
-const BEAST_MODELS := ["calydonian_boar", "wolf_pack_wolf", "nemean_lion", "lycaon_werewolf"]
+const BEAST_MODELS := ["calydonian_boar", "wolf_pack_wolf", "nemean_lion", "lycaon_werewolf", "lernaean_hydra_small"]
 
 ## Beasts, the relic and the riddle stones: [id, kind, x, y, progress, aux0, aux1] (docs/prototype.md).
 var _whisper: WhisperCue
@@ -1024,7 +1024,7 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 		var e: Dictionary
 		match kind:
 			1:
-				var bk := (int(o[6]) >> 1) & 3
+				var bk := 4 if (int(o[6]) & 128) != 0 else (int(o[6]) >> 1) & 3
 				e = _ensure(id, "beast%d" % bk, func() -> Node3D: return FpsModels.make(BEAST_MODELS[bk], FpsModels.beast_placeholder))
 				e["max_hp"] = 100  # beasts send their health as a percentage
 				var prev: Vector3 = e["target"]

@@ -744,7 +744,7 @@ void Sim::fire_javelin_dir(Hero& h, Vec2 dir, int damage_pct, const WeaponDef& w
         if (b.hp > 0 && b.faction == Faction::Thebes) consider(id, b.pos, kToothFieldRadius, false);
 
     for (auto& [id, b] : beasts_)
-        if (b.hp > 0) consider(id, b.pos, 0.9f, false, true);
+        if (b.hp > 0) consider(id, b.pos, beast_radius(b), false, true);
 
     if (inside && boss_.alive && boss_.hp > 0) consider(kMinotaurEventId, boss_.pos, 0.9f, false, false, true);
 
@@ -781,6 +781,11 @@ void Sim::bash_hit(Hero& h) {
             u.heading = std::atan2(dir.y, dir.x);
         }
         damage_unit(u, bash_damage(h.owner), h.owner);  // a shield does not help against being rammed
+    }
+    for (auto& [id, b] : beasts_) {  // a bash up close sears the Hydra's stumps shut
+        if (b.kind != kHydra || b.hp <= 0) continue;
+        const Vec2 v = b.pos - h.pos;
+        if (length(v) <= kBashReach + beast_radius(b) && dot(normalized(v), dir) >= 0.35f) sear_hydra(b);
     }
 }
 
@@ -942,9 +947,11 @@ bool Sim::find_target(const Unit& u, float range, uint32_t& out) const {
         if (d <= range && d < best && (!in_maze(u.pos) || distance(u.pos, h.pos) < 0.1f || sight(u.pos, normalized(h.pos - u.pos), distance(u.pos, h.pos)) >= distance(u.pos, h.pos) - 0.1f))
             best = d, out = id, found = true;
     }
-    for (const auto& [id, b] : beasts_) {  // down below, a den's beast is as much an enemy as the Spartan
-        if (b.hp <= 0 || !in_maze(u.pos) || !in_maze(b.pos)) continue;
-        const float away = distance(u.pos, b.pos), d = away - 0.8f;
+    // Down below a den's beast is as much an enemy as the Spartan; up here fighters go for the Hydra on sight
+    // (its adamantium is worth it), and leave the lesser beasts until one bites them.
+    for (const auto& [id, b] : beasts_) {
+        if (b.hp <= 0 || u.kind == UnitKind::Worker || in_maze(u.pos) != in_maze(b.pos) || (!in_maze(u.pos) && b.kind != kHydra)) continue;
+        const float away = distance(u.pos, b.pos), d = away - (beast_radius(b) - 0.1f);
         if (d <= range && d < best && (away < 0.1f || sight(u.pos, normalized(b.pos - u.pos), away) >= away - 0.1f)) best = d, out = id, found = true;
     }
     for (const auto& [id, b] : buildings_) {
@@ -1179,7 +1186,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                 building = &b->second, tpos = building->pos, tradius = kStandardRadius;
             }
             Beast* beast = nullptr;
-            if (auto b = beasts_.find(u.target); b != beasts_.end() && b->second.hp > 0) beast = &b->second, tpos = beast->pos, tradius = 0.8f;
+            if (auto b = beasts_.find(u.target); b != beasts_.end() && b->second.hp > 0) beast = &b->second, tpos = beast->pos, tradius = beast_radius(*beast) - 0.1f;
             if ((!hero && !building && !beast) || distance(u.pos, tpos) > kLeash) {
                 u.target = 0;
                 u.path.clear();

@@ -219,7 +219,7 @@ void Sim::strike_beast(uint32_t id, const WeaponDef& w, int damage, Vec2 dir, ui
     }
     if (w.effect == WeaponEffect::Burn) b.burn = kBurnSeconds, b.burn_owner = owner;
     if (w.effect == WeaponEffect::Chill) b.chill = kChillSeconds;
-    if (w.effect == WeaponEffect::Heavy) {  // knocked back and off its stride: a rush it was gathering is lost
+    if (w.effect == WeaponEffect::Heavy && b.kind != kHydra) {  // knocked back and off its stride: a rush it was gathering is lost
         if (!in_maze(b.pos)) b.pos = map_->move_and_slide(b.pos, dir * (kHeavyKnock * 0.5f), 0.6f);
         b.windup = b.rush_left = 0;
         b.winded = std::max(b.winded, kHeavyStun);
@@ -253,7 +253,7 @@ void Sim::splash(Vec2 at, float radius, int damage, const WeaponDef& w, uint8_t 
         apply_weapon_hit(u, plain, damage, away, owner, false);
     }
     for (auto& [id, b] : beasts_) {
-        if (b.hp <= 0 || id == except || distance(b.pos, at) > radius + 0.9f) continue;
+        if (b.hp <= 0 || id == except || distance(b.pos, at) > radius + beast_radius(b)) continue;
         strike_beast(id, {w.base, WeaponEffect::None}, damage, normalized(b.pos - at), owner);
     }
 }
@@ -293,7 +293,7 @@ void Sim::swing_weapon(Hero& h, const WeaponDef& w) {
         if (slam && u.hp > 0) u.stun = std::max(u.stun, kSlamStun);
     }
     for (auto& [id, b] : beasts_)
-        if (b.hp > 0 && in_arc(b.pos, 0.9f)) strike_beast(id, w, damage, normalized(b.pos - h.pos), h.owner);
+        if (b.hp > 0 && in_arc(b.pos, beast_radius(b))) strike_beast(id, w, damage, normalized(b.pos - h.pos), h.owner);
     if (below && boss_.alive && boss_.hp > 0 && in_arc(boss_.pos, 0.9f)) hit_boss(damage, h.owner);
     for (auto it = divines_.begin(); it != divines_.end();) {
         const uint32_t did = it->first;
@@ -427,7 +427,7 @@ void Sim::tick_projectiles(float dt) {
             }
             if (done) break;
             for (auto& [id, b] : beasts_) {
-                if (b.hp <= 0 || p.z - map_->ground_height(b.pos) > 2.5f || segment_distance(p.pos, b.seen, b.pos) > 1.2f) continue;
+                if (b.hp <= 0 || p.z - map_->ground_height(b.pos) > (b.kind == kHydra ? 3.2f : 2.5f) || segment_distance(p.pos, b.seen, b.pos) > beast_radius(b) + 0.3f) continue;
                 if (std::find(p.passed.begin(), p.passed.end(), id) != p.passed.end() || beast_dodges(b, p)) continue;
                 strike_beast(id, p.weapon, p.damage, flat, p.owner);
                 hit_unit = id;  // (a burst on landing does not hit it twice)

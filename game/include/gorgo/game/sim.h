@@ -850,6 +850,12 @@ private:
     bool tick_rush(Unit& u, float dt);             // true while winding up or rushing (nothing else happens to it)
     void maybe_rush(Unit& u, const Hero& h);
     bool tick_beast_rush(Beast& b, const Hero* prey, float dt);  // as tick_rush, for a beast hunting the Spartan
+    int beast_max_hp(uint8_t kind) const;
+    void wake_hydra();
+    void tick_hydra_heads(Beast& b, float dt);
+    bool tick_hydra_strike(Beast& b, const Hero* prey, const Unit* meat, float dt);  // true: it stands, striking
+    void sear_hydra(Beast& b);
+    bool hydra_come_ = false;
     bool beast_dodges(Beast& b, const Projectile& p);       // start one, if this kind can from here
     void launch_at_hero(const Hero& h, Vec2 from, float from_height, uint8_t owner, uint8_t code, int damage, float lead, int kleos_pct, bool armored);
     static bool shield_faces(const Hero& h, Vec2 travel);  // is the raised shield between him and something moving along `travel`?

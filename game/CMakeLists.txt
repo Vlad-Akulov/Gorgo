@@ -15,6 +15,7 @@ add_library(gorgo_game
     src/world_events.cpp
     src/weapons.cpp
     src/combat.cpp src/rush.cpp
+    src/hydra.cpp
     src/objectives.cpp
     src/gods.cpp
     src/terraform.cpp
@@ -85,6 +86,7 @@ if(GORGO_NET_TESTS)
         tests/test_maze.cpp
         tests/test_trade.cpp
         tests/test_world_events.cpp
+        tests/test_hydra.cpp
         tests/test_objectives.cpp
         tests/test_troops.cpp
         tests/test_weapons.cpp
