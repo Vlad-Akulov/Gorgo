@@ -18,3 +18,9 @@ straight line at where he stood when it set off. Numbers in `game/src/rush.cpp`;
 | Wolf | circles, darts in and out | hit it on the way in, or shield up |
 | Lion | pounces 3-9 m | shield toward it: it reels, winded |
 | Werewolf | leaps aside from a throw from afar, then springs | throw up close, or as it springs |
+
+## How the rest move
+
+- Runners and hoplites that hunt the Spartan together swing wide, some left and some right, then close in.
+- A slinger with the Spartan inside 7 m walks backwards between stones, slower than he runs.
+- Sling stones lead a moving target by half their flight time, so changing direction dodges them.

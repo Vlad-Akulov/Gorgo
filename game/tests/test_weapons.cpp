@@ -304,6 +304,28 @@ TEST(weapons_a_sling_stone_flies_and_can_be_stepped_out_of_or_caught_on_the_shie
     }
 }
 
+TEST(weapons_a_pack_comes_from_the_sides_and_a_crowded_slinger_gives_ground) {
+    {
+        Rig r;
+        uint32_t ids[6];
+        for (int i = 0; i < 6; ++i) ids[i] = r.unit(UnitKind::Runner, 18.0f + float(i) * 0.9f, 3.14159f);
+        float widest = 0;
+        for (int i = 0; i < 40; ++i) {
+            r.sim.tick();
+            for (const uint32_t id : ids)
+                if (r.sim.units().count(id)) widest = std::max(widest, std::abs(r.sim.units().at(id).pos.y - r.mid().y));
+        }
+        CHECK(widest > 2.0f);  // not a queue down one line
+    }
+    {
+        Rig r;
+        const uint32_t id = r.unit(UnitKind::Slinger, 4.0f, 3.14159f);
+        run(r.sim, 0.5);
+        const float d = r.sim.units().at(id).pos.x - r.mid().x;
+        CHECK(d > 5.0f && d < 7.5f);
+    }
+}
+
 TEST(weapons_a_rush_hits_a_hero_who_stands_and_has_an_answer_for_one_who_does_not) {
     enum { Stand, Guard, Aside };
     for (const UnitKind kind : {UnitKind::Runner, UnitKind::Brute})

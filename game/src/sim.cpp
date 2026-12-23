@@ -14,6 +14,10 @@ constexpr float kJumpSpeed = 7.5f;
 constexpr float kGravity = 22.0f;
 constexpr float kRespawnSeconds = 5.0f;
 constexpr float kBashTime = 0.18f;
+constexpr float kSlingerCrowded = 7.0f;   // metres: nearer than this a slinger gives ground between stones
+constexpr float kBackpedal = 0.7f;        // of walking speed while facing the hero
+constexpr float kSlingLead = 0.5f;        // of the stone's flight: half of where a running hero will be
+constexpr float kFanFrom = 4.0f, kFanTo = 25.0f, kFanWidth = 6.0f, kFanPack = 8.0f;  // a pack comes in from the sides
 constexpr float kGuardSpeed = 0.6f;    // of walking speed with the shield up: still 7 m/s
 constexpr float kTowerMuzzle = 6.0f;   // metres above the ground a tower's bolt leaves from
 constexpr float kBashSpeed = 22.0f;
@@ -929,6 +933,27 @@ bool Sim::find_target(const Unit& u, float range, uint32_t& out) const {
     return found;
 }
 
+// Runners and hoplites that hunt the hero together do not queue up behind one another: some swing left, some right,
+// and they close in as they arrive. One on its own comes straight.
+Vec2 Sim::flank_point(const Unit& u, Vec2 prey) const {
+    if (u.kind != UnitKind::Runner && u.kind != UnitKind::Hoplite) return prey;
+    const float d = distance(u.pos, prey);
+    const int side = int(u.id % 3) - 1;
+    if (side == 0 || d < kFanFrom || d > kFanTo) return prey;
+    bool pack = false;
+    for (const auto& [id, o] : units_)
+        if (id != u.id && o.hp > 0 && o.owner == u.owner && o.order == Unit::Order::Attack && o.target == u.target && distance(o.pos, u.pos) < kFanPack) {
+            pack = true;
+            break;
+        }
+    if (!pack) return prey;
+    const Vec2 to = (prey - u.pos) * (1.0f / d);
+    const float wide = std::min(d * 0.45f, kFanWidth) * float(side);
+    const Vec2 spot = map_->push_out(prey + Vec2{-to.y, to.x} * wide, stats_of(u.kind).radius);
+    const float reach = distance(prey, spot);  // never a flank on the far side of a wall from him
+    return reach > 0.1f && map_->ray_distance(prey, (spot - prey) * (1.0f / reach), reach) >= reach - 0.1f ? spot : prey;
+}
+
 void Sim::follow_path(Unit& u, float speed, float dt) {
     float budget = speed * dt;
     u.moving = false;
@@ -1113,15 +1138,21 @@ void Sim::tick_unit(Unit& u, float dt) {
                     u.cooldown = s.period;
                     if (s.reach >= 4.0f) emit({Event::Type::Fire, u.id, u.owner, u.pos, normalized(tpos - u.pos), int(distance(u.pos, tpos) * 100.0f)});  // the sling stone, for the client's tracer
                     if (beast) hit_beast(beast->id, beat_damage, u.owner);
-                    else if (hero && s.reach >= 4.0f) launch_at_hero(*hero, u.pos, 1.5f, u.owner, kStoneCode, beat_damage, 0.0f, 100, true);
+                    else if (hero && s.reach >= 4.0f) launch_at_hero(*hero, u.pos, 1.5f, u.owner, kStoneCode, beat_damage, kSlingLead * distance(u.pos, hero->pos) / kStone.speed, 100, true);
                     else if (hero) damage_hero(*hero, shield_faces(*hero, normalized(hero->pos - u.pos)) ? beat_damage / 2 : beat_damage);
                     else damage_building(*building, beat_damage, 255);
+                }
+                if (hero && u.kind == UnitKind::Slinger && edge < kSlingerCrowded) {  // slower backwards than he is forwards
+                    const Vec2 away = normalized(u.pos - tpos);
+                    const Vec2 next = map_->move_and_slide(u.pos, away * (s.speed * kBackpedal * beat_speed * (u.chill > 0 ? 0.5f : 1.0f) * dt), s.radius);
+                    u.moving = distance(next, u.pos) > 1e-3f;
+                    u.pos = next;
                 }
                 return;
             }
             if (u.repath_in <= 0 || u.path_index >= u.path.size()) {
                 // A straight line is the common case; only use the grid search when something is in the way.
-                u.path = map_->find_path(u.pos, tpos);
+                u.path = map_->find_path(u.pos, hero ? flank_point(u, tpos) : tpos);
                 u.path_index = 0;
                 u.repath_in = 0.4f;
             }
