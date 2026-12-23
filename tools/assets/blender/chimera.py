@@ -168,7 +168,7 @@ def mane(mat):
     return join([mass, hair] + rim, "mane")
 
 
-def face(mat, glow):
+def face(mat, glow, round_ears=False):
     parts, jaw_parts = [], []
     for s in (-1, 1):
         eye = ball("eyewhite", (0, 0, 0), 0.040, (1.0, 0.45, 0.02), glow, (1.15, 0.8, 0.46))
@@ -189,8 +189,12 @@ def face(mat, glow):
         parts.append(tube("snarl", [(0, 1.615, 1.492), (s * 0.062, 1.612, 1.500), (s * 0.135, 1.545, 1.478), (s * 0.155, 1.44, 1.470)],
                           [0.008, 0.017, 0.015, 0.008], LIP, mat, sides=7))
         # ears
-        parts.append(tube("ear", [(s * 0.20, 1.17, 1.86), (s * 0.29, 1.13, 1.96), (s * 0.34, 1.05, 2.01)], [0.062, 0.048, 0.003], DUSK,
-                          mat, sides=8, flat=0.4, tip_color=MANE_TIP))  # laid back, as a cat's before it strikes
+        if round_ears:  # a lion's: small round cups, half sunk in the mane
+            parts.append(ball("ear", (s * 0.268, 1.135, 1.968), 0.074, mix(TAWNY, DUSK, 0.35), mat, (1.0, 0.45, 1.12)))
+            parts.append(ball("earin", (s * 0.256, 1.160, 1.950), 0.044, mix(MANE_FACE, MAW, 0.3), mat, (0.9, 0.3, 1.15)))
+        else:
+            parts.append(tube("ear", [(s * 0.20, 1.17, 1.86), (s * 0.29, 1.13, 1.96), (s * 0.34, 1.05, 2.01)], [0.062, 0.048, 0.003], DUSK,
+                              mat, sides=8, flat=0.4, tip_color=MANE_TIP))  # laid back, as a cat's before it strikes
         parts.append(ball("nostril", (s * 0.040, 1.636, 1.567), 0.020, (0.03, 0.01, 0.01), mat, (1.2, 0.7, 0.8), 2))
         parts.append(tube("fang", [(s * 0.082, 1.585, 1.502), (s * 0.090, 1.605, 1.425), (s * 0.080, 1.582, 1.350)],
                           [0.030, 0.019, 0.0015], BONE_W, mat, sides=8))
