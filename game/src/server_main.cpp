@@ -65,6 +65,9 @@ int main(int argc, char** argv) {
     GameServerConfig cfg;
     cfg.pocket_demo = pocket_demo;
     cfg.maze = maze;
+    // Match seeds follow from this one. Left fixed, every restart of the server replayed the same first match: the same
+    // weapons on sale, the same Labyrinth and monster routes. It also told a client that stayed open that nothing had changed.
+    cfg.base_seed = uint32_t(net::secure_random_u64());
     // One setting for the length of a match: the Kleos goal and the clock scale together (earn rates are the same, so a longer
     // match is a bigger goal). quick = the old test pace (180 Kleos, 10 min), standard = 2x, long = 3x.
     if (pace == "quick") cfg.sim.kleos_goal = 180, cfg.sim.match_seconds = 600.0f;
