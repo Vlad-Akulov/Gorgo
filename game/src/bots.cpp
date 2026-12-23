@@ -1020,7 +1020,7 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
 
     // The sky is about to strike where he stands: get out from under it.
     for (const Sim::Omen& o : sim.omens()) {
-        if (o.power != Power::Smite && o.power != Power::Earthquake && o.power != Power::RaiseCrag && o.power != Power::River) continue;
+        if (o.power != Power::Smite && o.power != Power::Earthquake && o.power != Power::RaiseCrag && o.power != Power::River && o.power != Power::CastBelow) continue;
         if (distance(h.pos, o.aim) > o.radius + 1.0f) continue;
         const Vec2 away = distance(h.pos, o.aim) < 0.1f ? Vec2{1, 0} : normalized(h.pos - o.aim);
         const float base = std::atan2(away.y, away.x);
@@ -1031,6 +1031,49 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
         }
         in.yaw = yaw_for(way);
         in.move_y = 127;
+        route_.clear();
+        sim.set_hero_input(player, in);
+        return;
+    }
+
+    // Cast into the Labyrinth: walk to the nearest way up, throwing at whatever stands in sight, and take it.
+    if (in_maze(h.pos) && sim.maze() && !sim.maze_portals().empty()) {
+        const GameMap& maze = *sim.maze();
+        const Vec2 shift{kMazeWorldX, 0};
+        const MazePortal* out = &sim.maze_portals().front();
+        for (const MazePortal& m : sim.maze_portals())
+            if (distance(m.inside, h.pos) < distance(out->inside, h.pos)) out = &m;
+        if (distance(h.pos, out->inside) <= kPortalReachM * 0.8f) {
+            in.buttons = (sim.tick_count() & 1) ? kBtnUse : 0;  // a press, not a held key
+        } else {
+            const std::vector<Vec2> path = maze.find_path(h.pos - shift, out->inside - shift);
+            Vec2 next = out->inside - shift;
+            for (const Vec2& p2 : path)
+                if (distance(p2, h.pos - shift) > 0.8f) {
+                    next = p2;
+                    break;
+                }
+            in.yaw = yaw_for(next - (h.pos - shift));
+            in.move_y = 127;
+            float near = 14.0f;
+            const Vec2* foe = nullptr;
+            const auto look = [&](const Vec2& at) {
+                const float d = distance(at, h.pos);
+                if (d < near && d > 0.1f && maze.ray_distance(h.pos - shift, (at - h.pos) * (1.0f / d), d) >= d - 0.1f) near = d, foe = &at;
+            };
+            for (const auto& [id, u] : sim.units())
+                if (u.hp > 0) look(u.pos);
+            for (const auto& [id, b] : sim.beasts())
+                if (b.hp > 0) look(b.pos);
+            if (foe) {  // turn and throw; the feet keep to the way (walk is relative to where he looks)
+                const Vec2 to = next - (h.pos - shift), aim = *foe - h.pos;
+                const float turn = std::atan2(to.y, to.x) - std::atan2(aim.y, aim.x);
+                in.yaw = yaw_for(aim);
+                in.move_y = int8_t(std::lround(std::cos(turn) * 127.0f));
+                in.move_x = int8_t(std::lround(std::sin(turn) * 127.0f));
+                in.buttons = kBtnFire;
+            }
+        }
         route_.clear();
         sim.set_hero_input(player, in);
         return;

@@ -2,6 +2,7 @@
 #include <cmath>
 #include <memory>
 
+#include "gorgo/game/bots.h"
 #include "gorgo/game/maze_host.h"
 #include "gorgo/game/sim.h"
 #include "test.h"
@@ -793,4 +794,19 @@ TEST(gods_the_minotaur_kills_what_it_reaches_below) {
     r.sim.set_boss_pos(r.pos(u));
     run(r.sim, 2);
     CHECK(r.sim.units().count(u) == 0 || r.sim.units().at(u).hp <= 0);
+}
+
+TEST(gods_a_bot_spartan_cast_below_finds_his_way_back_up) {
+    Below r;
+    const Vec2 at{120.0f, 120.0f};
+    r.sim.teleport_hero(r.hero, at);
+    r.throw_at(at);
+    CHECK(in_maze(r.sim.heroes().at(r.hero).pos));
+    r.sim.set_bot(r.sp, true);
+    Bot bot(3);
+    for (int i = 0; i < 180 * 60 && in_maze(r.sim.heroes().at(r.hero).pos); ++i) {
+        bot.think(r.sim, r.sp);
+        r.sim.tick();
+    }
+    CHECK(!in_maze(r.sim.heroes().at(r.hero).pos));
 }
