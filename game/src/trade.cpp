@@ -410,7 +410,7 @@ void Sim::tick_trader(Unit& u) {
     // Empty: at a post with goods, buy; else walk to the nearest post that has some; else go home. (A caravan at the shop
     // is loaded from the warehouse by tick_merchants.)
     Player& owner = players_[u.owner];
-    if (!caravan && owner.wants_rations && athens_present() && theban_trader_farm(u)) return;  // Grain for the table comes first
+    if (!caravan && (owner.wants_rations || (pact_.state == PactState::Running && pact_.kind == PactKind::Grain)) && athens_present() && theban_trader_farm(u)) return;  // Grain for the table comes first
     if (config_.economy.tiered && !caravan) {
         // A Theban Trader also buys the Merchants' warehouse stock at the shop (tick_merchants sells to one standing there);
         // then the posts, where the Spartan's goods and the stalls' own stock wait.

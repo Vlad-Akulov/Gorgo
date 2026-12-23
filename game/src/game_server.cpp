@@ -680,7 +680,7 @@ void GameServer::publish() {
         // bit 3: Thebes eat their Grain; bits 4-7: how long they stay fed, in steps of 8 s
         s.reserved[1] = uint8_t(s.reserved[1] | (sim_->rations_wanted() ? 8 : 0) | (std::min(15, int(std::ceil(sim_->fed_left() / 8.0f))) << 4));
         const Pact& pact = sim_->pact();
-        s.reserved[4] = uint8_t(uint8_t(pact.state) | (uint8_t(pact.kind) << 2) | (pact.thebes_signed ? 8 : 0) | (pact.athens_signed ? 16 : 0));
+        s.reserved[4] = uint8_t(uint8_t(pact.state) | (pact.kind == PactKind::Timber ? 4 : 0) | (pact.thebes_signed ? 8 : 0) | (pact.athens_signed ? 16 : 0));
         s.reserved[4] = uint8_t(s.reserved[4] | (std::min(7, int(std::ceil(sim_->merchant().festival_left / 15.0f))) << 5));  // bits 5-7: festival, 15 s steps
         s.reserved[5] = uint8_t(pact.done);
         s.reserved[6] = uint8_t(std::clamp(int(std::ceil(pact.left)), 0, 255));
@@ -689,6 +689,7 @@ void GameServer::publish() {
         for (uint8_t i = 0; i < seats_.size(); ++i)  // bit 2: Athens keep their Grain from Thebes; bit 3: it goes to market first
             if (const Player& pl = *sim_->player(i); pl.faction == Faction::Athens)
                 s.reserved[0] = uint8_t(s.reserved[0] | (pl.grain_kept ? 4 : 0) | (pl.market_first ? 8 : 0));
+        if (pact.kind == PactKind::Grain) s.reserved[0] = uint8_t(s.reserved[0] | 16);  // bit 4 (reserved[4] has room for two kinds)
         s.pack(out);
         upsert(sim_->match_entity(), kTypeMatch, buf, kMatchStateSize, {}, 0, Faction::None);
     }

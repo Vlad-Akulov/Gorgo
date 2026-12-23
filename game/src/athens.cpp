@@ -419,6 +419,7 @@ bool Sim::theban_trader_farm(Unit& u) {
     u.cargo = n;
     u.grain = true;
     athens_sale(n, 0);
+    if (owner.faction == Faction::Thebes) pact_delivery(PactKind::Grain, n);
     emit({Event::Type::GrainSold, farm->id, farm->owner, farm->pos, {}, n * a.farm_price});
     return true;
 }

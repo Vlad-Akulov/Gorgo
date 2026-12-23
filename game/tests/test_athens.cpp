@@ -435,3 +435,26 @@ TEST(shutting_thebes_out_lets_their_fighters_seize_unescorted_carts) {
     CHECK(r.sim.units().at(cart).cargo == 0);
     CHECK(r.sim.player(r.th)->bronze > silver);
 }
+
+TEST(the_third_pact_is_for_grain_and_theban_traders_meet_it_at_the_farms) {
+    Rig r;
+    const PactConfig& c = r.sim.config().pact;
+    run(r.sim, c.first_s + 1);
+    for (int k = 0; k < 2; ++k) run(r.sim, c.offer_s + c.rest_s);  // let Arms and timber lapse
+    CHECK(r.sim.pact().state == PactState::Offered && r.sim.pact().kind == PactKind::Grain);
+    Command sign;
+    sign.type = Command::Type::Trade;
+    sign.building = kPactAct;
+    CHECK(r.sim.command(r.th, sign) == CommandResult::Ok);
+    CHECK(r.sim.command(r.at, sign) == CommandResult::Ok);
+    uint32_t farm = 0;
+    for (const auto& [id, b] : r.sim.buildings())
+        if (b.owner == r.at && b.kind == BuildingKind::Farm) farm = id;
+    r.sim.give_silver_for_tests(r.th, 500);
+    r.sim.give_grain_to_farm_for_tests(farm, c.grain_need);
+    const int before = r.sim.kleos(Faction::Athens);
+    r.sim.spawn_unit(r.th, UnitKind::Trader, r.sim.buildings().at(farm).pos);
+    run(r.sim, 1);
+    CHECK(r.sim.pact().state == PactState::Resting);
+    CHECK(r.sim.kleos(Faction::Athens) >= before + c.kleos);
+}
