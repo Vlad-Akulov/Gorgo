@@ -7,6 +7,7 @@
 #include <thread>
 
 #include "gorgo/game/game_server.h"
+#include "gorgo/net/nap.h"
 #include "gorgo/net/udp_socket.h"
 
 using namespace gorgo;
@@ -116,7 +117,7 @@ int main(int argc, char** argv) {
                         (unsigned long long)server.matches_started());
             std::fflush(stdout);
         }
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        net::nap();
     }
     std::printf("gorgo_server: shutting down\n");
     return 0;

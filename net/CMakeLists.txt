@@ -15,6 +15,7 @@ add_library(gorgo_net
     src/client.cpp
     src/connection.cpp
     src/hash.cpp
+    src/nap.cpp
     src/protocol.cpp
     src/replication.cpp
     src/server.cpp
@@ -55,6 +56,7 @@ if(GORGO_NET_TESTS)
         tests/test_fuzz.cpp
         tests/test_replication.cpp
         tests/test_udp.cpp
+        tests/test_nap.cpp
     )
     target_link_libraries(gorgo_net_tests PRIVATE gorgo_net)
     add_test(NAME gorgo_net_tests COMMAND gorgo_net_tests)
