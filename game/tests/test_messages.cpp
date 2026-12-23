@@ -85,3 +85,15 @@ TEST(messages_hero_input_keeps_the_ability_buttons) {
     CHECK(back && !back->empty());
     CHECK_EQ(int(back->back().buttons), int(kBtnFire | kBtnCry | kBtnVolley));
 }
+
+// Every button bit survives the trip to the server, one at a time and together. A mask in the decoder once ate Tab.
+TEST(every_hero_button_reaches_the_server) {
+    for (int bits : {1, 2, 4, 8, 16, 32, 64, 128, 255}) {
+        std::vector<HeroInput> in(1);
+        in[0].seq = 1;
+        in[0].buttons = uint8_t(bits);
+        const auto out = decode_inputs(encode_inputs(in));
+        CHECK(out.has_value());
+        CHECK_EQ(int((*out)[0].buttons), bits);
+    }
+}
