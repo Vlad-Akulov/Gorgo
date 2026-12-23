@@ -76,7 +76,7 @@ def skull(m, A, B, pos, s=1.0, tusks=False, horns=False):
     m.sphere(B, (x, y, z), 0.12 * s, 3, 7, squash=0.95)
     tbox(m, B, y - 0.13 * s, y - 0.05 * s, 0.06 * s, 0.05 * s, 0.085 * s, 0.09 * s, x, z + 0.07 * s, z + 0.06 * s)  # jaw
     for sx in (-1, 1):  # dark sockets
-        m.box(A, (x + 0.05 * s * sx, y - 0.04 * s, z + 0.1 * s), (0.04 * s, 0.045 * s, 0.03 * s), y0=False)
+        m.box(A, (x + 0.052 * s * sx, y - 0.01 * s, z + 0.11 * s), (0.06 * s, 0.06 * s, 0.035 * s), y0=False)
         if horns:
             spike(m, B, (x + 0.1 * s * sx, y + 0.06 * s, z), (x + 0.2 * s * sx, y + 0.22 * s, z - 0.03 * s), 0.035 * s)
     m.box(A, (x, y - 0.1 * s, z + 0.11 * s), (0.06 * s, 0.02 * s, 0.03 * s), y0=False)
@@ -95,7 +95,7 @@ def ribcage(m, A, B, y0=1.0, y1=1.5, w=0.2, n=4, d=0.12):
     tbox(m, A, y0 - 0.02, y0 + 0.1, w * 0.9, d * 0.9, w * 0.9, d * 0.9)  # dark gut / rag band
 
 
-def limbs(m, mat, sh, hand, ys=1.45, r=0.032, bend=(0, -0.08, -0.05)):
+def limbs(m, mat, sh, hand, ys=1.45, r=0.052, bend=(0, -0.08, -0.05)):
     for s, h in zip((-1, 1), hand):
         if h is None:
             continue
@@ -113,22 +113,22 @@ def skeleton(m, A, B, hands=((-0.3, 0.95, 0.15), (0.3, 0.95, 0.15)), stride=0.0,
     for s in (-1, 1):
         z = stride * s
         hip, knee, ank = (0.1 * s, 0.92, 0), (0.11 * s, 0.5, 0.05 + z * 0.5), (0.1 * s, 0.07, z)
-        tube(m, B, hip, knee, 0.05, 0.04, 5)
-        tube(m, B, knee, ank, 0.04, 0.03, 5)
-        m.sphere(B, knee, 0.05, 2, 5)
-        m.box(B, (0.1 * s, 0, z + 0.05), (0.09, 0.07, 0.24))
+        tube(m, B, hip, knee, 0.08, 0.065, 5)  # thick bones: thin ones vanish at throwing range
+        tube(m, B, knee, ank, 0.065, 0.05, 5)
+        m.sphere(B, knee, 0.085, 2, 5)
+        m.box(B, (0.1 * s, 0, z + 0.05), (0.14, 0.1, 0.28))
     tbox(m, B, 0.84, 1.0, 0.16, 0.09, 0.14, 0.08)  # pelvis
     ribcage(m, A, B, 1.0, 1.5)
     tbox(m, B, 1.46, 1.52, 0.27, 0.05, 0.27, 0.05, 0, hunch, hunch)  # shoulder bar
     for s in (-1, 1):
         m.sphere(B, (0.27 * s, 1.49, hunch), 0.05, 2, 5)
     tube(m, B, (0, 1.5, 0), (0, 1.6, 0.03 + hunch), 0.03, 0.03, 5)
-    skull(m, A, B, (0, 1.69, 0.04 + hunch), sk_s)
+    skull(m, A, B, (0, 1.73, 0.04 + hunch), sk_s * 1.4)  # a head big enough to read, and to aim at
     if rag:
         tbox(m, A, 0.66, 0.98, 0.2, 0.12, 0.17, 0.1)  # ragged loincloth
         tbox(m, A, 0.62, 0.74, 0.04, 0.14, 0.1, 0.13, 0, 0.0, 0.0)
     if helm:
-        m.sphere(A, (0, 1.74, 0.04 + hunch), 0.135 * sk_s, 3, 8, squash=0.75)
+        m.sphere(A, (0, 1.82, 0.04 + hunch), 0.185 * sk_s, 3, 8, squash=0.75)
     limbs(m, B, 0.27, hands)
 
 
@@ -203,7 +203,7 @@ def theban_bone_slinger(m, A, B):
     for i in range(3):
         spike(m, B, (-0.3 + 0.06 * (i - 1), 0.88, 0.06), (-0.3 + 0.08 * (i - 1), 1.02, 0.06), 0.025)
     tbox(m, A, 0.95, 1.5, 0.02, 0.13, 0.025, 0.13, 0.0, 0.0, 0.0)  # bandolier strap
-    m.cyl(A, (0, 1.76, 0.04), 0.14, 0.06, 8, r_top=0.1)  # headband cap
+    m.cyl(A, (0, 1.84, 0.04), 0.19, 0.07, 8, r_top=0.13)  # headband cap
 
 
 @asset("theban_hoplite_shieldbearer_small", "thebes", "Cheap shieldbearer: big bone-rimmed shield held forward, short spear",
