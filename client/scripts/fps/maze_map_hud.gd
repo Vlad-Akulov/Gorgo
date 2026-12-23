@@ -154,4 +154,4 @@ func _draw() -> void:
 		draw_rect(Rect2(o + q[0] * k - Vector2(2.5, 2.5), Vector2(5, 5)), q[1])
 	if _me.x >= 0.0:
 		draw_circle(o + _me * k, 4.0, Color(0.3, 1.0, 0.4))
-	draw_string(ThemeDB.fallback_font, o + Vector2(2, size.y - 8), "Click to send your lost units (right-click: fight)" if takes_orders else "Ariadne's map   gold: shard   red: heart   green: exit   blue: shrine", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.9, 0.85, 0.7))
+	draw_string(ThemeDB.fallback_font, o + Vector2(2, size.y - 8), "Click to send your lost units (right-click: fight)   orange: treasure" if takes_orders else "Ariadne's map   gold: shard   red: heart   green: exit   blue: shrine", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.9, 0.85, 0.7))

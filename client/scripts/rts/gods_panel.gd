@@ -38,7 +38,8 @@ var _last_cast := 0
 var _last_cast_at := -10000
 
 const SEATS := [[Net.FACTION_SPARTA, "Spartan"], [Net.FACTION_THEBES, "Thebes"], [Net.FACTION_ATHENS, "Athens"], [Net.FACTION_MERCHANTS, "Merchants"]]
-var _deal_status: Label
+var _deal_status: Label  # every seat's pacts, down the left: who is near a boon is whom to hinder
+var _deal_box: PanelContainer
 var _deal_buttons := {}   # pact id -> button; one seat's pacts show at a time
 var _seat_tabs := {}      # faction -> button
 var _deal_seat: int = Net.FACTION_SPARTA
@@ -114,8 +115,14 @@ func _ready() -> void:
 		db.pressed.connect(func() -> void: Net.send_command({"type": "power", "id": int(id)}))
 		deals.add_child(db)
 		_deal_buttons[int(id)] = db
-	_deal_status = _label("", UiKit.FONT_SMALL, UiKit.MUTED)
-	col.add_child(_deal_status)
+	_deal_box = PanelContainer.new()
+	_deal_box.add_theme_stylebox_override("panel", UiKit.panel_style(0.85))
+	_deal_box.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_deal_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_deal_box.visible = false
+	add_child(_deal_box)
+	_deal_status = _label("", UiKit.FONT_SMALL, Color.WHITE)
+	_deal_box.add_child(_deal_status)
 	_daimon_box = PanelContainer.new()
 	_daimon_box.add_theme_stylebox_override("panel", UiKit.panel_style())
 	_daimon_box.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -180,7 +187,9 @@ func _process(dt: float) -> void:
 	if followers == 0:
 		sources_label.text += "\nNo followers yet: the cities have no units, so only the Spartan's deeds pay (needs a Spartan and a Theban player or bot)."
 	var dev := int(me.get("devotion", 0))
-	var parts_d := []
+	var under_way := []
+	var waiting := []
+	var won := {}  # seat -> boons it has won
 	var taken := {}  # pact ids their seat already holds or is at
 	for o in Net.world.get("objectives", []):
 		if int(o[1]) != 9 or not DealPopup.PACTS.has(int(o[3])):
@@ -193,9 +202,25 @@ func _process(dt: float) -> void:
 		for seat in SEATS:
 			if int(seat[0]) == int(p.seat):
 				who = seat[1]
-		if (int(o[5]) & 4) != 0 and state != 2:  # one of the Gods' own
-			parts_d.append("%s (%s): %s" % [p.name, who, "%d / %d, %d s left" % [mini(int(o[6]), int(p.goal)), p.goal, int(float(o[4]) / 100.0 * DealPopup.TASK_S)] if state == 1 else "waiting for an answer"])
-	_deal_status.text = "\n".join(parts_d) if not parts_d.is_empty() else "No pact of yours is standing."
+		var mine := "  (yours)" if (int(o[5]) & 4) != 0 else ""
+		match state:
+			0:
+				if mine != "":
+					waiting.append("%s: %s, not yet answered" % [who, p.name])
+			1:
+				under_way.append("%s: %s  %d / %d, %d s%s" % [who, p.name, mini(int(o[6]), int(p.goal)), p.goal, int(float(o[4]) / 100.0 * DealPopup.TASK_S), mine])
+			2:
+				won[who] = int(won.get(who, 0)) + 1
+	var lines := under_way + waiting
+	if not won.is_empty():
+		var tally := []
+		for who in won:
+			tally.append("%s %d" % [who, won[who]])
+		lines.append("Boons won: " + ", ".join(tally))
+	_deal_box.visible = not lines.is_empty()
+	_deal_status.text = "PACTS\n" + "\n".join(lines)
+	_deal_box.position = Vector2(12, 372 if _below.visible else 64)  # under the Labyrinth's map while that shows
+	_deal_box.size = Vector2.ZERO  # (shrinks back when lines go)
 	for f in _seat_tabs:
 		(_seat_tabs[f] as Button).button_pressed = f == _deal_seat
 	for id in _deal_buttons:
