@@ -310,7 +310,7 @@ func _on_cue(ev: Dictionary) -> void:
 				match int(ev.get("b", 0)):
 					1: _say("A pact is on offer between the cities: press O to sign", gold)
 					2: _say("Both cities signed: the pact's clock is running", gold)
-					3: _say("Pact met: +4 Kleos to Thebes and to Athens", gold)
+					3: _say("Pact met: +%d Kleos to Thebes and to Athens" % value, gold)
 					4, 5: _say("Pact missed. %s" % cost, red)
 		"arms_policy":
 			if f == Net.FACTION_THEBES:

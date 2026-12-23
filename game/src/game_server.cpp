@@ -760,6 +760,7 @@ void GameServer::publish() {
             if (const Player& pl = *sim_->player(i); pl.faction == Faction::Athens)
                 s.reserved[0] = uint8_t(s.reserved[0] | (pl.market_first ? 8 : 0));
         if (pact.kind == PactKind::Grain) s.reserved[0] = uint8_t(s.reserved[0] | 16);  // bit 4 (reserved[4] has room for two kinds)
+        s.reserved[0] = uint8_t(s.reserved[0] | (std::min(3, pact.streak) << 5));      // bits 5-6: pacts met in a row
         for (size_t i = 0; i < sim_->player_count(); ++i) {  // who holds whom how: for every seat to see
             const Player& a = *sim_->player(uint8_t(i));
             const int row = relation_row(a.faction);

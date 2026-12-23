@@ -666,6 +666,43 @@ TEST(sim_a_bash_breaks_the_shield_for_a_few_seconds) {
     CHECK(s.units().at(id).shield_broken <= 0);
 }
 
+TEST(sim_a_group_sent_to_a_mine_sends_only_as_many_as_it_uses) {
+    Sim s(arena());
+    s.add_player(Faction::Sparta, "a", false);
+    const uint8_t th = s.add_player(Faction::Thebes, "b", false);
+    s.begin_match();
+    const Node *mine = nullptr, *other = nullptr;
+    for (auto& [id, m] : s.nodes())
+        if (m.owner == Faction::Thebes) (mine ? other : mine) = &m;
+    CHECK(other != nullptr);
+    Command send;
+    send.type = Command::Type::Move;
+    for (int i = 0; i < 6; ++i) send.units.push_back(s.spawn_unit(th, UnitKind::Worker, mine->pos + Vec2{12.0f + float(i), 0.0f}));
+    send.target = mine->pos;
+    CHECK(s.command(th, send) == CommandResult::Ok);
+    run(s, 20.0);
+    CHECK_EQ(s.workers_at(*mine), 3);
+    int idle = 0;
+    for (uint32_t id : send.units) idle += s.units().at(id).job == 0;
+    CHECK_EQ(idle, 3);
+    Command rest = send;  // the mine is full: ordering only the others onto it moves nobody
+    rest.units.clear();
+    for (uint32_t id : send.units)
+        if (s.units().at(id).job == 0) rest.units.push_back(id);
+    CHECK(s.command(th, rest) == CommandResult::Invalid);
+    send.target = other->pos;  // the same six again: the three with nothing to do go, the miners stay
+    CHECK(s.command(th, send) == CommandResult::Ok);
+    run(s, 40.0);
+    CHECK_EQ(s.workers_at(*mine), 3);
+    CHECK_EQ(s.workers_at(*other), 3);
+    Command one;  // a Worker ordered alone goes where it is told
+    one.type = Command::Type::Move;
+    one.units = {send.units[0]};
+    one.target = other->pos;
+    CHECK(s.command(th, one) == CommandResult::Ok);
+    CHECK_EQ(s.units().at(send.units[0]).job, other->id);
+}
+
 TEST(sim_workers_mine_bronze_only_where_they_are_sent_three_per_mine) {
     Sim s(arena());
     s.add_player(Faction::Sparta, "a", false);

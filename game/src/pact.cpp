@@ -44,6 +44,7 @@ void Sim::tick_pact(float dt) {
     if (pact_.left > 0 && !broken) return;
     if (pact_.state == PactState::Offered) {
         pact_event(kPactLapsed);
+        pact_.streak = 0;
         pact_.state = PactState::Resting;
         pact_.left = c.rest_s;
         return;
@@ -74,6 +75,7 @@ void Sim::tick_pact(float dt) {
     payer.bronze -= fine;
     payee.bronze += fine;
     pact_event(thebes_held_it_up ? kPactThebesPaid : kPactAthensPaid);
+    pact_.streak = 0;
     pact_.state = PactState::Resting;
     pact_.left = c.rest_s;
 }
@@ -83,9 +85,11 @@ void Sim::pact_delivery(PactKind kind, int n) {
     if (pact_.state != PactState::Running || pact_.kind != kind) return;
     pact_.done = std::min(pact_.need, pact_.done + n);
     if (pact_.done < pact_.need) return;
-    add_kleos(Faction::Thebes, config_.pact.kleos, KleosFrom::Pacts);
-    add_kleos(Faction::Athens, config_.pact.kleos, KleosFrom::Pacts);
-    pact_event(kPactMet);
+    const int kleos = config_.pact.kleos + config_.pact.streak_kleos * pact_.streak;
+    add_kleos(Faction::Thebes, kleos, KleosFrom::Pacts);
+    add_kleos(Faction::Athens, kleos, KleosFrom::Pacts);
+    pact_.streak = std::min(config_.pact.streak_max, pact_.streak + 1);
+    emit({Event::Type::Pact, uint32_t(pact_.kind), kPactMet, {}, {}, kleos});
     pact_.state = PactState::Resting;
     pact_.left = config_.pact.rest_s;
 }
