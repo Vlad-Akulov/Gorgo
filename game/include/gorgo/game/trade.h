@@ -113,7 +113,7 @@ struct TradeConfig {
     float spartan_market_reach = 8.0f;
     float caravan_speed_pct = 65;    // a caravan plods
     int post_raid_kleos = 1;         // the hero emptying a post of four or more goods
-    float post_search_m = 140.0f;    // how far an idle empty Trader will walk to a post
+    float post_search_m = 170.0f;    // how far an idle empty Trader will walk to a post (each city has one that near)
     std::vector<Vec2> post_spots;    // overrides (tests); empty = derived from the map
     bool has_port_spot = false;
     Vec2 port_spot;
