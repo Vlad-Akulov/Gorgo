@@ -52,7 +52,7 @@ inline constexpr uint8_t kObjLode = 19;  // ore laid bare in a cleaved pass
 inline constexpr uint8_t kObjAltar = 17, kObjHoard = 18;  // Labyrinth rooms: a shrine (reserved[0] = 1 while it rests), a treasure (1 once taken)
 inline constexpr uint8_t kObjWorldEvent = 12;  // a world event: progress = time left percent, reserved[0] = WorldEventKind, reserved[1] = seconds left (cap 255), x, y = where
 inline constexpr uint8_t kObjGiant = 10, kObjWhisper = 11;  // the Gods' Giant (reserved[0] = hunting) and a Labyrinth cue heard at x, y
-inline constexpr uint8_t kObjDeal = 9;  // a Gods deal: x = the target player index (metres), y = deal id, progress = time left percent, reserved[0] = 0 offered / 1 kept-so-far (vow running), reserved[1] = Kleos earned toward the vow
+inline constexpr uint8_t kObjDeal = 9;  // a pact: x = the seat's player index (metres), y = pact id, progress = time left percent, reserved[0] = 0 offered / 1 under way / 2 done (+4: the Gods offered it), reserved[1] = how much of the task is done
 inline constexpr uint8_t kObjVault = 7, kObjHeart = 8;  // Labyrinth: a Thread shard vault (reserved[0] = 1 once taken), the chamber prize (reserved[0] = 1 once claimed)
 inline constexpr uint8_t kObjBeacon = 6, kObjDivine = 5;  // beacon (6): progress = percent lit, reserved[0] = 1 lit, reserved[1] = douse percent
 // (kObjDivine:) a Gods' Daimon: progress = hp percent, reserved[0] = aura, reserved[1] = mode

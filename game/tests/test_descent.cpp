@@ -34,7 +34,7 @@ struct Rig {
 
 }  // namespace
 
-TEST(gods_descent_deals_drop_a_solo_hero_into_the_labyrinth_for_a_lasting_buff) {
+TEST(gods_descent_deals_drop_a_solo_hero_into_the_labyrinth_and_pay_in_health) {
     Rig r;
     Sim& sim = r.sim();
     uint8_t gd = 255, sp = 255;
@@ -56,6 +56,8 @@ TEST(gods_descent_deals_drop_a_solo_hero_into_the_labyrinth_for_a_lasting_buff) 
     const auto it = sim.heroes().find(sim.player(sp)->hero);
     CHECK(it != sim.heroes().end());
     CHECK(in_maze(it->second.pos));
-    CHECK(sim.hero_max_hp(sp) > hp0);
+    CHECK_EQ(sim.hero_max_hp(sp), hp0);  // the health is for the task done below
+    sim.pact_progress(sp, PactTask::Loot, 2);
+    for (int i = 0; i < 2; ++i) sim.tick();
     CHECK(sim.hero_max_hp(sp) == hp0 * (100 + sim.config().gods.descent_hp_pct) / 100);
 }

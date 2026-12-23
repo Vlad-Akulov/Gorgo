@@ -30,6 +30,7 @@ void Sim::merchant_sale(int paid) {
         if (p.faction != Faction::Merchants) continue;
         const double cut = double(paid) * config_.merchants.cut_pct / 100.0 * lean_mult();
         p.bronze += cut;
+        pact_progress(p.index, PactTask::Counter, float(cut));
         merchant_.earned += cut;
         merchant_.kleos_carry += cut;
     }
@@ -62,6 +63,8 @@ void Sim::tick_merchants(float dt) {
         merchant_.ship_ids.erase(merchant_.ship_ids.begin() + long(i));
         merchant_.cargo.erase(merchant_.cargo.begin() + long(i));
         ++merchant_.trips;
+        for (const Player& p : players_)
+            if (p.faction == Faction::Merchants) pact_progress(p.index, PactTask::Cargo, 5);
         if (cargo != Import::Silver && land_import(cargo)) continue;
         for (Player& p : players_)
             if (p.faction == Faction::Merchants) p.bronze += double(m.ship_pay) * double(lean_mult());
@@ -151,6 +154,7 @@ CommandResult Sim::merchant_command(uint8_t player_index, const Command& c) {
             if (p.bronze < m.caravan_cost) return CommandResult::CannotAfford;
             p.bronze -= m.caravan_cost;
             spawn_unit(player_index, UnitKind::Trader, shop_.pos + Vec2{3.0f, 0});
+            pact_progress(player_index, PactTask::Raise);
             return CommandResult::Ok;
         }
         case MerchantAction::Guard:
@@ -159,6 +163,7 @@ CommandResult Sim::merchant_command(uint8_t player_index, const Command& c) {
             p.bronze -= m.guard_cost;
             spawn_unit(player_index, UnitKind::Guard, shop_.pos + Vec2{-3.0f, 0});  // a real unit: the Merchants steer it like Thebes steer theirs
             ++merchant_.guards;
+            pact_progress(player_index, PactTask::Raise);
             return CommandResult::Ok;
         case MerchantAction::Festival:
             if (!athens_present()) return CommandResult::Invalid;  // the Grain it wants is Athenian

@@ -95,6 +95,7 @@ const UnitStats& stats_of(UnitKind kind) { return kStats[size_t(kind)]; }
 
 Sim::Sim(std::shared_ptr<const GameMap> map, const SimConfig& config) : map_(std::make_shared<GameMap>(*map)), config_(config) {
     pact_.left = config_.pact.first_s;
+    for (float& w : oracle_wait_) w = config_.gods.pact_first_s;
     if (config_.economy.scarce) apply_scarce(config_);
     seconds_left_ = config_.match_seconds;
     match_entity_ = new_id();
@@ -297,7 +298,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         if (!unit_unlocked(player_index, c.kind)) return CommandResult::Locked;
         if (field.queue.size() >= kSowQueueMax) return CommandResult::QueueFull;
         const bool elite = config_.economy.scarce && price_of(c.kind, p.faction == Faction::Athens).adamant > 0;
-        if (population(player_index) >= population_cap() + (elite ? size_t(config_.economy.scarce_elite_room) : 0)) return CommandResult::PopulationCap;
+        if (population(player_index) >= population_cap(player_index) + (elite ? size_t(config_.economy.scarce_elite_room) : 0)) return CommandResult::PopulationCap;
         // Tiered: the Barracks and Pit troops also cost wood (a third of the Bronze price: spears and shields are timber).
         const bool athenian = p.faction == Faction::Athens;
         const UnitPrice price = price_of(c.kind, athenian);
@@ -561,6 +562,10 @@ size_t Sim::population(uint8_t player) const {
     return n;
 }
 
+size_t Sim::population_cap(uint8_t player) const {
+    return population_cap() + (blessed(player, PactBoon::PopRoom) ? size_t(config_.gods.pact_pop) : 0);
+}
+
 size_t Sim::population_cap() const { return config_.economy.scarce ? size_t(config_.economy.scarce_pop_cap) : size_t(kPopCap); }
 
 // Where a fallen Spartan stands up: at home, unless enemies are waiting there; then the nearest clear ground around it
@@ -813,6 +818,8 @@ void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
         if (u.kind == UnitKind::Trader) emit({Event::Type::Raided, u.id, u.owner, u.pos, {}, u.cargo + u.timber});
         emit({Event::Type::Kill, u.id, attacker_player, u.pos, {}, int(u.kind)});
         add_devotion(-config_.gods.per_follower_lost);  // a follower lost
+        if (attacker_player < players_.size() && u.owner < players_.size() && players_[attacker_player].faction != players_[u.owner].faction && u.kind != UnitKind::Worker && u.kind != UnitKind::Trader)
+            pact_progress(attacker_player, PactTask::Soldiers);
         if (attacker_player < players_.size() && players_[attacker_player].faction == Faction::Sparta) {
             Player& sp = players_[attacker_player];
             sp.goods = std::min(config_.trade.goods_cap, sp.goods + u.cargo + u.timber);  // a loaded trader's cargo is plunder
@@ -837,6 +844,7 @@ void Sim::damage_building(Building& b, int amount, uint8_t attacker_player) {
     if (b.kind == BuildingKind::Standard) {
         if (b.owner < players_.size()) players_[b.owner].standards = std::max(0, players_[b.owner].standards - 1);
         add_kleos(Faction::Thebes, kKleosStandardKill * event_pct(WorldEventKind::AresGames) / 100);
+        pact_progress(attacker_player, PactTask::Standards);
         emit({Event::Type::StandardLost, b.id, b.owner, b.pos, {}, 0});
     } else {
         if ((b.kind == BuildingKind::Farm || b.kind == BuildingKind::Workshop) && attacker_player < players_.size() && players_[attacker_player].faction == Faction::Sparta) {
@@ -991,6 +999,7 @@ void Sim::tick_buildings(float dt) {
         u.heading = angle;
         emit({Event::Type::UnitSown, u.id, b.owner, u.pos, {}, int(u.kind)});
         add_devotion(config_.gods.per_new_follower);  // a new follower for the Gods
+        pact_progress(b.owner, PactTask::Raise);
         units_[u.id] = u;
         b.queue.pop_front();
         b.sow_left = 0;

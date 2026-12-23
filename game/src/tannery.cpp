@@ -34,6 +34,7 @@ CommandResult Sim::sell_pelts(uint8_t player_index, Faction to) {
     if (n <= 0) return CommandResult::CannotAfford;  // that city cannot pay for even one
     city->bronze -= double(n) * price;
     city->pelts += n;
+    sale_to(*city, double(n) * price);
     p.pelts -= n;
     const int pay = n * t.pelt_drachma * (100 + (safe ? kConductPayPct : 0)) / 100;
     p.drachma += spartan_income(player_index, pay);
@@ -57,6 +58,7 @@ CommandResult Sim::sell_adamant(uint8_t player_index, Faction to) {
     city->bronze -= double(n) * price;
     city->adamant = std::min(255, city->adamant + n);
     p.adamant -= n;
+    sale_to(*city, double(n) * price);
     const int pay = n * a.drachma * (100 + (safe ? kConductPayPct : 0)) / 100;
     p.drachma += spartan_income(player_index, pay);
     gods_share(pay);

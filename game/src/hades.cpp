@@ -100,7 +100,7 @@ bool Sim::use_hades(Hero& h) {
         Player& city = players_[it->owner];
         const bool athenian = city.faction == Faction::Athens;
         const int ransom = std::max(1, price_of(it->kind, athenian).silver / 2);
-        if (city.bronze >= ransom && population(it->owner) < population_cap()) {
+        if (city.bronze >= ransom && population(it->owner) < population_cap(it->owner)) {
             city.bronze -= ransom;
             players_[h.owner].drachma += ransom;
             const Vec2 home = map_->start(athenian ? "athens" : "thebes");

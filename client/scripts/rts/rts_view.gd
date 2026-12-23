@@ -155,7 +155,7 @@ func setup(p_map_name: String = "") -> void:
 
 	help_overlay = HelpOverlay.make(seat_faction if (gods_panel != null or athens) else Net.FACTION_THEBES)
 	add_child(help_overlay)
-	add_child(DealPopup.new())  # the Gods' deals: Y accepts, N refuses
+	add_child(DealPopup.new())  # pacts: Enter takes one, \ passes
 	if gods_panel != null:
 		hud.bottom_panel.visible = false
 	var _oa: Dictionary = Net.get_meta("args") if Net.has_meta("args") else {}
@@ -164,7 +164,7 @@ func setup(p_map_name: String = "") -> void:
 			intro_banner = IntroBanner.make("You are the Gods. Win by stalling: if the clock runs out, you win.", [
 				"Click a power or press its key. Aimed powers then need a click on the map.",
 				"Powers cost Devotion, which the cities' followers and the Spartan's deeds give you (V shows how much).",
-				"Offer a deal to tempt a player into a vow: you gain if they keep it, and they suffer if they do not.",
+				"Offer a player a pact: a task for a lasting boon. You gain when they take it and do it, and they suffer if they fail.",
 			])
 		elif seat_faction == Net.FACTION_MERCHANTS:
 			intro_banner = IntroBanner.make("You run the Exchange. Win by profit: every 20 Silver earned is a Kleos.", [
