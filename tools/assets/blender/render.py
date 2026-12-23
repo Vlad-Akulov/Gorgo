@@ -45,7 +45,7 @@ def sheet(name, out, samples=24, views=("quarter", "side", "front", "top"), size
     spots = {"quarter": V((4.9, 6.0, 2.6)), "side": V((8.2, 0.05, 1.5)), "front": V((0.01, 8.0, 1.7)), "top": V((0.01, -0.4, 9.5))}
     spots["head"] = V((1.7, 4.3, 2.0))
     spots["heads"] = V((3.4, 3.6, 2.9))
-    aims = {"head": V((0, 1.3, 1.6)), "heads": V((0, 0.3, 1.9))}
+    aims = {"head": V((0, 1.40, 1.40)), "heads": V((0, 0.3, 1.9))}
     files = []
     for v in views:
         co.location = spots[v]

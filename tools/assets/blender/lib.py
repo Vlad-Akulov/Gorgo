@@ -224,7 +224,7 @@ def tube(name, path, radii, color, mat, sides=10, flat=1.0, rings=None, tip_colo
     return ob
 
 
-def flow_hair(name, surface, mat, count, flow, length, width, base, tip, keep=None, lift=0.22, seed=4, jitter=0.25):
+def flow_hair(name, surface, mat, count, flow, length, width, base, tip, keep=None, lift=0.22, seed=4, jitter=0.25, sides=3, rings=4, droop=0.12, flat=0.45, wave=0.0):
     """Locks rooted on a skin and lying along it the way `flow(p)` runs: fur that follows the form under it."""
     rnd = random.Random(seed)
     me = surface.data
@@ -249,10 +249,16 @@ def flow_hair(name, surface, mat, count, flow, length, width, base, tip, keep=No
         ln = length(p) * rnd.uniform(0.75, 1.25) if callable(length) else length * rnd.uniform(0.75, 1.25)
         a = p - n * 0.012
         b = a + d * ln * 0.55 + n * ln * lift
-        c = a + d * ln + n * ln * lift * 0.85 + V((0, 0, -ln * 0.12))
+        c = a + d * ln + n * ln * lift * 0.85 + V((0, 0, -ln * droop))
         col = base(p) if callable(base) else base
         col = mix(col, tip, rnd.uniform(0, 0.3))
-        locks.append(tube(name, [a, b, c], [width, width * 0.72, 0.002], col, mat, sides=3, flat=0.45, rings=4, tip_color=mix(col, tip, 0.6)))
+        if wave:  # a flame-shaped lock, groomed: narrow at the root, full, then drawn out to a point that flicks outward
+            path = [a, a + d * ln * 0.38 + n * ln * lift, a + d * ln * 0.74 + n * ln * lift * 0.6 + V((0, 0, -ln * droop * 0.5)),
+                    c + n * ln * wave]
+            radii = [width * 0.62, width, width * 0.66, 0.002]
+        else:
+            path, radii = [a, b, c], [width, width * 0.72, 0.002]
+        locks.append(tube(name, path, radii, col, mat, sides=sides, flat=flat, rings=rings, tip_color=mix(col, tip, 0.6)))
     return join(locks, name)
 
 

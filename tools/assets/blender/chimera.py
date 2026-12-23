@@ -8,10 +8,11 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lib import *  # noqa: E402,F403
+from mathutils import Matrix  # noqa: E402
 
 TAWNY, CREAM, DUSK = (0.80, 0.56, 0.27), (0.93, 0.80, 0.56), (0.58, 0.36, 0.15)
 NOSE, LIP, MAW = (0.30, 0.15, 0.12), (0.20, 0.10, 0.08), (0.45, 0.07, 0.07)
-MANE, MANE_TIP, MANE_FACE = (0.45, 0.22, 0.07), (0.13, 0.06, 0.03), (0.70, 0.42, 0.15)
+MANE, MANE_TIP, MANE_FACE = (0.40, 0.15, 0.05), (0.09, 0.035, 0.02), (0.74, 0.40, 0.11)
 BONE_W, CLAW = (0.95, 0.91, 0.78), (0.16, 0.12, 0.09)
 GOAT, GOAT_DARK, HORN = (0.74, 0.70, 0.62), (0.40, 0.36, 0.31), (0.40, 0.31, 0.20)
 SCALE, SCALE_DARK, SCALE_BELLY = (0.25, 0.45, 0.17), (0.09, 0.19, 0.07), (0.82, 0.72, 0.30)
@@ -34,10 +35,11 @@ for side, s in (("l", -1), ("r", 1)):
 
 
 GOAT_SIZE, GOAT_BASE = 1.16, V((0, -0.02, 1.34))
+GOAT_BACK = V((0, -0.16, 0.04))  # it rises clear of the mane
 
 
 def goat_grow(p):
-    return GOAT_BASE + (V(p) - GOAT_BASE) * GOAT_SIZE
+    return GOAT_BASE + (V(p) - GOAT_BASE) * GOAT_SIZE + GOAT_BACK
 
 
 def body_clay():
@@ -53,14 +55,14 @@ def body_clay():
     add((0, -0.52, 1.13), (0, -0.74, 1.12), 0.30, 0.24, "hips", TAWNY, (0.90, 1, 1.0))
     add((0, -0.6, 1.37), (0, 0.45, 1.45), 0.07, 0.10, "spine", DUSK)  # the ridge of the back
     for s, side in ((-1, "l"), (1, "r")):
-        add((s * 0.19, 0.42, 1.32), (s * 0.25, 0.60, 1.04), 0.14, 0.19, "chest")                     # shoulder blade
+        add((s * 0.19, 0.42, 1.32), (s * 0.25, 0.60, 1.04), 0.17, 0.23, "chest")                     # shoulder blade
         add((s * 0.09, 0.82, 1.00), (s * 0.20, 0.70, 0.86), 0.13, 0.12, "chest")                     # breast muscle
         up, lo, paw = "fl_%s_up" % side, "fl_%s_lo" % side, "fl_%s_paw" % side
-        add((s * 0.27, 0.56, 1.00), (s * 0.31, 0.50, 0.68), 0.21, 0.15, up)                          # upper arm
+        add((s * 0.27, 0.56, 1.00), (s * 0.31, 0.50, 0.68), 0.245, 0.175, up)                          # upper arm
         add((s * 0.31, 0.46, 0.66), (s * 0.31, 0.50, 0.66), 0.10, 0.10, up)                           # elbow
-        add((s * 0.31, 0.55, 0.62), (s * 0.31, 0.63, 0.30), 0.155, 0.10, lo)                          # forearm
-        add((s * 0.31, 0.63, 0.30), (s * 0.31, 0.66, 0.14), 0.092, 0.092, lo)                         # wrist
-        add((s * 0.31, 0.68, 0.10), (s * 0.31, 0.77, 0.10), 0.13, 0.12, paw, TAWNY, (1.18, 1, 0.76))
+        add((s * 0.31, 0.55, 0.62), (s * 0.31, 0.63, 0.30), 0.185, 0.12, lo)                          # forearm
+        add((s * 0.31, 0.63, 0.30), (s * 0.31, 0.66, 0.14), 0.112, 0.112, lo)                         # wrist
+        add((s * 0.31, 0.68, 0.10), (s * 0.31, 0.77, 0.10), 0.155, 0.142, paw, TAWNY, (1.18, 1, 0.76))
         for k in range(4):
             x = s * 0.31 + (k - 1.5) * 0.066
             add((x, 0.82, 0.075), (x, 0.875, 0.06), 0.05, 0.043, paw, CREAM)
@@ -79,8 +81,8 @@ def body_clay():
     add((0, 1.14, 1.67), (0, 1.20, 1.66), 0.225, 0.22, "head", TAWNY, (1.05, 1, 0.95))
     for s in (-1, 1):
         add((s * 0.13, 1.22, 1.57), (s * 0.10, 1.32, 1.55), 0.125, 0.095, "head")                    # cheek
-        add((s * 0.088, 1.47, 1.525), (s * 0.066, 1.545, 1.522), 0.092, 0.078, "head", CREAM)          # whisker pad
-        add((s * 0.17, 1.31, 1.742), (s * 0.045, 1.418, 1.728), 0.058, 0.050, "head", mix(TAWNY, DUSK, 0.5))            # brow
+        add((s * 0.088, 1.47, 1.525), (s * 0.066, 1.545, 1.522), 0.108, 0.090, "head", CREAM)          # whisker pad
+        add((s * 0.19, 1.32, 1.765), (s * 0.038, 1.438, 1.705), 0.062, 0.056, "head", mix(TAWNY, DUSK, 0.6))            # brow, scowling
     add((0, 1.28, 1.585), (0, 1.50, 1.565), 0.148, 0.108, "head", TAWNY, (1.1, 1, 0.82))             # muzzle
     add((0, 1.29, 1.705), (0, 1.52, 1.625), 0.068, 0.058, "head", DUSK)                               # nose bridge
     # the goat rising from the back
@@ -98,7 +100,7 @@ def body_clay():
 
 
 def lion_shade(p, n, c):
-    goat = p.z > 1.62 and -0.2 < p.y < 0.65
+    goat = p.z > 1.62 and -0.36 < p.y < 0.65
     if goat:
         return c
     under = max(0.0, min(1.0, (-n.z - 0.15) * 1.6))
@@ -111,18 +113,18 @@ def lion_shade(p, n, c):
 
 
 def mane_clay():
-    """The mass of the mane: a collar behind the face, deep on the breast, tapering over the shoulders."""
+    """The mass of the mane: a great ruff behind the face, a crest over the crown, heavy on the shoulders."""
     c = []
 
     def add(a, b, ra, rb, color=MANE, squash=(1, 1, 1)):
         c.append(Blob(a, b, ra, rb, color, "neck", squash))
 
-    add((0, 1.04, 1.66), (0, 0.99, 1.60), 0.35, 0.37, mix(MANE_FACE, MANE, 0.4), (1.02, 0.80, 1.04))
-    add((0, 0.90, 1.54), (0, 0.66, 1.36), 0.43, 0.38, MANE, (1.0, 1, 1.02))
-    add((0, 1.00, 1.36), (0, 0.98, 0.98), 0.25, 0.15, mix(MANE, MANE_TIP, 0.4), (1.05, 0.9, 1))
+    add((0, 1.04, 1.68), (0, 0.97, 1.62), 0.39, 0.43, mix(MANE_FACE, MANE, 0.5), (1.08, 0.78, 1.05))
+    add((0, 0.88, 1.60), (0, 0.60, 1.40), 0.50, 0.42, MANE, (1.02, 1, 1.02))
+    add((0, 0.98, 1.34), (0, 0.88, 1.04), 0.28, 0.18, mix(MANE, MANE_TIP, 0.4), (1.1, 0.9, 1))
     for s in (-1, 1):  # down over the shoulders
-        add((s * 0.22, 0.82, 1.36), (s * 0.27, 0.58, 1.14), 0.20, 0.10, mix(MANE, MANE_TIP, 0.3))
-    add((0, 0.62, 1.42), (0, 0.38, 1.36), 0.30, 0.16, mix(MANE, MANE_TIP, 0.5), (0.95, 1, 0.9))
+        add((s * 0.24, 0.80, 1.40), (s * 0.29, 0.52, 1.18), 0.23, 0.13, mix(MANE, MANE_TIP, 0.3))
+    add((0, 0.64, 1.54), (0, 0.34, 1.42), 0.30, 0.17, mix(MANE, MANE_TIP, 0.6), (0.9, 1, 0.95))
     return c
 
 
@@ -132,60 +134,73 @@ def mane(mat):
     # the face looks out of the front of it
     bm = bmesh.new()
     bm.from_mesh(mass.data)
-    gone = [v for v in bm.verts if v.co.y > 1.10 and abs(v.co.x) < 0.25 and 1.38 < v.co.z < 1.89]
+    gone = [v for v in bm.verts if v.co.y > 1.08 and abs(v.co.x) < 0.25 and 1.36 < v.co.z < 1.89]
     bmesh.ops.delete(bm, geom=gone, context="VERTS")
     bm.to_mesh(mass.data)
     bm.free()
-    paint(mass, clay, grain=0.16)
+    paint(mass, clay, grain=0.14)
 
-    def flow(p):
+    def flow(p):  # swept back from the face, like a beast running into the wind
         away = V((p.x, 0, p.z - 1.62))
-        return away.normalized() * max(0.0, p.y - 0.85) * 2.2 + V((0, -0.8, -0.75))
+        return away.normalized() * (0.5 + max(0.0, p.y - 0.85) * 2.5) + V((0, -1.3, -0.25))
 
     def colour(p):
         r = math.hypot(p.x, p.z - 1.64)
-        if p.y > 1.0 and r < 0.36:
-            return MANE_FACE
-        return mix(MANE, MANE_TIP, max(0.0, min(1.0, (1.45 - p.z) * 1.4 + (0.75 - p.y))))
+        if p.y > 1.0 and r < 0.40:
+            return mix(MANE_FACE, MANE, max(0.0, min(1.0, (r - 0.28) * 7)))
+        return mix(MANE, MANE_TIP, max(0.0, min(1.0, (1.45 - p.z) * 1.4 + (0.8 - p.y) * 1.2)))
 
-    hair = flow_hair("manehair", mass, mat, 900, flow, lambda p: 0.21 + max(0.0, min(0.22, (1.1 - p.y) * 0.3 + (1.3 - p.z) * 0.2)), 0.033, colour,
-                     MANE_TIP, lift=0.16)
+    hair = flow_hair("manehair", mass, mat, 260, flow, lambda p: 0.37 + max(0.0, min(0.12, (1.1 - p.y) * 0.24)), 0.086, colour,
+                     MANE_TIP, lift=0.10, jitter=0.04, sides=8, rings=10, droop=0.16, flat=0.34, wave=0.16)
     rim = []
     rnd = random.Random(11)
-    for i in range(70):  # the ruff that frames the face, standing out from it
-        a = 2 * math.pi * i / 70 + rnd.uniform(-0.05, 0.05)
-        root = V((math.cos(a) * 0.25, 1.15 + rnd.uniform(-0.03, 0.02), 1.645 + math.sin(a) * 0.268))
-        out = V((math.cos(a), -0.35, math.sin(a))).normalized()
-        ln = rnd.uniform(0.13, 0.22) * (1.25 if math.sin(a) < -0.2 else 1.0)
-        rim.append(tube("rim", [root, root + out * ln * 0.6, root + out * ln * 0.85 + V((0, -ln * 0.45, -ln * 0.25))],
-                        [0.036, 0.024, 0.002], MANE_FACE, mat, sides=5, flat=0.45, rings=5, tip_color=MANE))
+    # three rows of broad flames around the face, each row behind and between the last
+    for row, (count, reach, shade) in enumerate(((18, 0.80, MANE_FACE), (18, 1.08, mix(MANE_FACE, MANE, 0.55)), (18, 1.30, MANE))):
+        for i in range(count):
+            a = 2 * math.pi * (i + 0.5 * row) / count + rnd.uniform(-0.025, 0.025)
+            out = V((math.cos(a), 0, math.sin(a)))
+            root = V((out.x * (0.245 + row * 0.05), 1.14 - row * 0.085, 1.64 + out.z * (0.262 + row * 0.055)))
+            ln = reach * rnd.uniform(0.27, 0.31) * (1.18 if out.z > 0.55 else 0.72 if out.z < -0.6 else 1.0)
+            back = V((0, -1, 0))
+            rim.append(tube("rim", [root, root + out * ln * 0.48 + back * ln * 0.16, root + out * ln * 0.70 + back * ln * 0.55,
+                                    root + out * ln * 0.90 + back * ln * 0.88],
+                            [0.040, 0.064, 0.042, 0.002], shade, mat, sides=8, flat=0.32, rings=10, tip_color=MANE_TIP if row else MANE))
     return join([mass, hair] + rim, "mane")
 
 
 def face(mat, glow):
     parts, jaw_parts = [], []
     for s in (-1, 1):
-        parts.append(ball("eyewhite", (s * 0.100, 1.428, 1.660), 0.042, (1.0, 0.62, 0.05), glow, (1.1, 0.8, 0.66)))
-        parts.append(ball("pupil", (s * 0.101, 1.463, 1.660), 0.015, (0.02, 0.01, 0.0), mat, (0.8, 0.6, 1.2), 2))
-        parts.append(tube("lid", [(s * 0.157, 1.42, 1.678), (s * 0.103, 1.466, 1.696), (s * 0.052, 1.462, 1.662)],
-                          [0.008, 0.016, 0.006], LIP, mat, sides=6))
-        parts.append(tube("rim", [(s * 0.152, 1.42, 1.664), (s * 0.103, 1.462, 1.624), (s * 0.052, 1.46, 1.656)],
-                          [0.006, 0.011, 0.008], LIP, mat, sides=6))
-        for k, (dx, dz) in enumerate(((0.055, 0.0), (0.085, -0.008), (0.112, -0.022), (0.062, -0.028), (0.092, -0.038))):
-            parts.append(ball("dot", (s * dx, 1.615 - dx * 0.55, 1.528 + dz), 0.0075, LIP, mat, (1, 0.6, 1), 1))
-        parts.append(tube("tearline", [(s * 0.055, 1.466, 1.650), (s * 0.048, 1.50, 1.60), (s * 0.075, 1.54, 1.555)],
-                          [0.010, 0.008, 0.002], LIP, mat, sides=6))
-        # round ears
-        parts.append(ball("ear", (s * 0.215, 1.12, 1.90), 0.078, DUSK, mat, (0.95, 0.5, 1.15)))
-        parts.append(ball("earin", (s * 0.215, 1.153, 1.895), 0.047, (0.28, 0.13, 0.08), mat, (0.9, 0.35, 1.15)))
-        parts.append(ball("nostril", (s * 0.036, 1.632, 1.565), 0.017, (0.04, 0.02, 0.02), mat, (1.1, 0.7, 0.8), 2))
-        parts.append(tube("fang", [(s * 0.068, 1.565, 1.49), (s * 0.072, 1.575, 1.445), (s * 0.066, 1.562, 1.41)],
-                          [0.019, 0.012, 0.0015], BONE_W, mat, sides=7))
-        jaw_parts.append(tube("fang", [(s * 0.052, 1.505, 1.345), (s * 0.058, 1.52, 1.40), (s * 0.055, 1.515, 1.44)],
-                              [0.018, 0.011, 0.001], BONE_W, mat, sides=7))
-        for k in range(3):  # whiskers
-            parts.append(tube("whisker", [(s * 0.11, 1.53, 1.54 - k * 0.022), (s * 0.24, 1.55, 1.545 - k * 0.04),
-                                          (s * 0.35, 1.50, 1.51 - k * 0.055)], [0.004, 0.003, 0.0008], CREAM, mat, sides=3))
+        eye = ball("eyewhite", (0, 0, 0), 0.040, (1.0, 0.45, 0.02), glow, (1.15, 0.8, 0.46))
+        eye.data.transform(Matrix.Translation((s * 0.100, 1.438, 1.662)) @ Matrix.Rotation(-s * 0.40, 4, "Y"))
+        parts.append(eye)
+        parts.append(ball("pupil", (s * 0.100, 1.471, 1.661), 0.011, (0.02, 0.0, 0.0), mat, (0.55, 0.6, 1.5), 2))
+        parts.append(tube("lid", [(s * 0.165, 1.425, 1.716), (s * 0.103, 1.476, 1.690), (s * 0.045, 1.478, 1.652)],
+                          [0.010, 0.022, 0.012], LIP, mat, sides=6))
+        parts.append(tube("rim", [(s * 0.160, 1.42, 1.690), (s * 0.103, 1.468, 1.636), (s * 0.048, 1.472, 1.640)],
+                          [0.007, 0.012, 0.010], LIP, mat, sides=6))
+        parts.append(tube("tearline", [(s * 0.048, 1.476, 1.645), (s * 0.052, 1.52, 1.59), (s * 0.085, 1.555, 1.548)],
+                          [0.012, 0.009, 0.002], LIP, mat, sides=6))
+        for k in range(3):  # the muzzle drawn up into ridges
+            z = 1.655 - k * 0.022
+            y = 1.488 + k * 0.040
+            parts.append(tube("wrinkle", [(0, y + 0.012, z - 0.006), (s * 0.038, y, z + 0.006), (s * 0.075, y - 0.035, z - 0.012)],
+                              [0.010, 0.013, 0.003], DUSK, mat, sides=6))
+        parts.append(tube("snarl", [(0, 1.615, 1.492), (s * 0.062, 1.612, 1.500), (s * 0.135, 1.545, 1.478), (s * 0.155, 1.44, 1.470)],
+                          [0.008, 0.017, 0.015, 0.008], LIP, mat, sides=7))
+        # ears
+        parts.append(tube("ear", [(s * 0.20, 1.17, 1.86), (s * 0.29, 1.13, 1.96), (s * 0.34, 1.05, 2.01)], [0.062, 0.048, 0.003], DUSK,
+                          mat, sides=8, flat=0.4, tip_color=MANE_TIP))  # laid back, as a cat's before it strikes
+        parts.append(ball("nostril", (s * 0.040, 1.636, 1.567), 0.020, (0.03, 0.01, 0.01), mat, (1.2, 0.7, 0.8), 2))
+        parts.append(tube("fang", [(s * 0.082, 1.585, 1.502), (s * 0.090, 1.605, 1.425), (s * 0.080, 1.582, 1.350)],
+                          [0.030, 0.019, 0.0015], BONE_W, mat, sides=8))
+        jaw_parts.append(tube("fang", [(s * 0.060, 1.510, 1.345), (s * 0.072, 1.532, 1.415), (s * 0.066, 1.522, 1.480)],
+                              [0.027, 0.017, 0.001], BONE_W, mat, sides=8))
+        for k in range(3):  # back teeth along the gape
+            parts.append(tube("tooth", [(s * (0.112 + k * 0.012), 1.53 - k * 0.055, 1.478), (s * (0.110 + k * 0.012), 1.532 - k * 0.055, 1.435)],
+                              [0.013, 0.001], BONE_W, mat, sides=5))
+            jaw_parts.append(tube("tooth", [(s * (0.078 + k * 0.008), 1.45 - k * 0.055, 1.385), (s * (0.084 + k * 0.008), 1.452 - k * 0.055, 1.425)],
+                                  [0.011, 0.001], BONE_W, mat, sides=5))
     for s in (-1, 1):  # a broad flat nose, wider above than below
         parts.append(tube("nose", [(s * 0.072, 1.585, 1.628), (s * 0.028, 1.625, 1.612), (0, 1.628, 1.565)],
                           [0.018, 0.040, 0.016], NOSE, mat, sides=12, rings=9))
@@ -202,14 +217,19 @@ def face(mat, glow):
     jaw_parts.append(jaw)
     jaw_parts.append(tube("tongue", [(0, 1.26, 1.43), (0, 1.39, 1.385), (0, 1.47, 1.370), (0, 1.52, 1.355)], [0.035, 0.045, 0.034, 0.012],
                           (0.72, 0.22, 0.22), mat, sides=8, flat=0.4))
-    parts.append(ball("throat", (0, 1.30, 1.465), 0.095, (0.12, 0.01, 0.01), mat, (1.0, 1.2, 0.55)))
+    parts.append(ball("throat", (0, 1.30, 1.45), 0.12, (0.10, 0.005, 0.005), mat, (1.05, 1.2, 0.62)))
+    # the gape: the lower jaw hangs well open
+    hinge = V((0, 1.22, 1.47))
+    drop = Matrix.Translation(hinge) @ Matrix.Rotation(-0.30, 4, "X") @ Matrix.Translation(-hinge)
+    for o in jaw_parts:
+        o.data.transform(drop)
     # claws
     claws = {}
     for s, side in ((-1, "l"), (1, "r")):
         for front, y, x0, step in (("fl", 0.89, 0.31, 0.066), ("hl", -0.50, 0.28, 0.06)):
             claws["%s_%s_paw" % (front, side)] = join([
                 tube("claw", [(s * x0 + (k - 1.5) * step, y, 0.075), (s * x0 + (k - 1.5) * step, y + 0.05, 0.05),
-                              (s * x0 + (k - 1.5) * step, y + 0.07, 0.012)], [0.017, 0.011, 0.001], CLAW, mat, sides=6) for k in range(4)], "claws")
+                              (s * x0 + (k - 1.5) * step, y + 0.07, 0.012)], [0.023, 0.015, 0.001], CLAW, mat, sides=6) for k in range(4)], "claws")
     return join(parts, "face"), join(jaw_parts, "jawparts"), claws
 
 
@@ -234,8 +254,8 @@ def goat_parts(mat, glow, body):
         parts.append(tube("beard", [root, root + V((x * 0.3, -0.01, -ln * 0.55)), root + V((x * 0.5, -0.05, -ln))], [0.016, 0.01, 0.001],
                           GOAT, mat, sides=4, flat=0.5, tip_color=GOAT_DARK))
     parts.append(flow_hair("fur", body, mat, 330, lambda p: (0, -0.25, -1), lambda p: 0.10 + max(0.0, p.z - 1.5) * 0.05, 0.022,
-                           lambda p: mix(GOAT, GOAT_DARK, max(0.0, min(0.55, (1.75 - p.z) * 1.1 + (0.04 - p.y)))), GOAT_DARK,
-                           keep=lambda p, n: 1.46 < p.z < 2.12 and -0.26 < p.y < 0.22 and abs(p.x) < 0.3, lift=0.14))
+                           lambda p: mix(GOAT, GOAT_DARK, max(0.0, min(0.55, (1.75 - p.z) * 1.1 + (-0.12 - p.y)))), GOAT_DARK,
+                           keep=lambda p, n: 1.50 < p.z < 2.16 and -0.42 < p.y < 0.06 and abs(p.x) < 0.3, lift=0.14))
     hard = join(parts[:-1], "goatparts")
     for v in hard.data.vertices:
         v.co = goat_grow(v.co)
@@ -299,6 +319,24 @@ def weigh_along(ob, names, points):
         groups[b[1]].add([v.index], wb / (wa + wb), "REPLACE")
 
 
+STALK = {"neck": 0.6, "head": 1.0, "jaw": 1.0}  # how far each bone goes with the lowered head
+STALK_BY = V((0, 0.12, -0.27))
+
+
+def stalk(ob, rig):
+    """Carries the head low and forward of the high shoulders: what a cat does when it means to have you."""
+    names = {g.index: g.name for g in ob.vertex_groups}
+    for v in ob.data.vertices:
+        share = sum(g.weight * STALK.get(names[g.group], 0.0) for g in v.groups)
+        v.co += STALK_BY * share
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    for name, share in STALK.items():
+        b = rig.data.edit_bones[name]
+        b.head, b.tail = b.head + STALK_BY * share, b.tail + STALK_BY * share
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+
 def build():
     reset()
     mat = material("hide", 0.78)
@@ -326,7 +364,7 @@ def build():
     goat_neck = goat_ob.vertex_groups.new(name="goat1")
     goat_mid = goat_ob.vertex_groups.new(name="goat2")
     for v in goat_ob.data.vertices:
-        if v.co.z < 1.93 and v.co.y < 0.22:
+        if v.co.z < 1.97 and v.co.y < 0.06:
             goat_ob.vertex_groups["goat_head"].remove([v.index])
             t = max(0.0, min(1.0, (v.co.z - 1.45) / 0.45))
             goat_neck.add([v.index], 1.0 - t, "REPLACE")
@@ -337,6 +375,7 @@ def build():
         weigh_one(ob, name)
         pieces.append(ob)
     near = join(pieces, "near")
+    stalk(near, rig)
     bind(near, rig)
 
     # the same beast for far off: a fraction of the triangles, same skeleton
