@@ -614,3 +614,15 @@ TEST(weapons_a_bought_weapon_works_in_the_labyrinth_too) {
         CHECK(r.sim.beasts().at(id).hp < whole);
     }
 }
+
+TEST(a_unit_cannot_stand_inside_the_spartan) {
+    Rig r;
+    const uint32_t id = r.unit(UnitKind::Brute, 0.2f);
+    const Vec2 stood = r.sim.heroes().at(r.hero).pos;
+    run(r.sim, 1.0);
+    const float gap = distance(r.sim.units().at(id).pos, r.sim.heroes().at(r.hero).pos);
+    CHECK(gap >= stats_of(UnitKind::Brute).radius + 0.5f);
+    CHECK(distance(stood, r.sim.heroes().at(r.hero).pos) < 0.01f);  // only the unit gave way
+    run(r.sim, 2.0);
+    CHECK(r.sim.heroes().at(r.hero).hp < kHeroBaseHp);  // and from there it can still reach him
+}

@@ -25,6 +25,8 @@ constexpr float kGuardSpeed = 0.6f;    // of walking speed with the shield up: s
 constexpr float kTowerMuzzle = 6.0f;   // metres above the ground a tower's bolt leaves from
 constexpr float kBashSpeed = 22.0f;
 constexpr float kBashReach = 3.0f;
+constexpr float kBodyGap = 0.15f;    // metres kept between a unit and the Spartan (less than the slack in its reach)
+constexpr float kBodyShove = 0.2f;   // and how fast, per tick, one that is inside him gives way
 // Shieldwall counterplay: the shield stops 45% of a javelin from the front, a bash breaks it for a while
 // (full damage and slowed), and a hit in the back does double.
 constexpr float kShieldBreakTime = 3.0f;
@@ -1253,6 +1255,20 @@ void Sim::separate_units() {
         if (len < 1e-5f) continue;
         if (len > kMaxPush) push[i] = push[i] * (kMaxPush / len);
         list[i]->pos = slide(list[i]->pos, push[i], stats_of(list[i]->kind).radius);
+    }
+    // Nor may one stand inside the Spartan, where it fills his whole view. Only the unit gives way, so what the
+    // Spartan's own client predicts stays true.
+    for (const auto& [hid, h] : heroes_) {
+        if (!h.alive || (!in_maze(h.pos) && h.z - map_->ground_height(h.pos) > 1.5f)) continue;  // (not while he sails over)
+        for (Unit* u : list) {
+            const float radius = stats_of(u->kind).radius;
+            const float min_d = radius + kHeroRadius + kBodyGap;
+            const Vec2 d = u->pos - h.pos;
+            const float dist = length(d);
+            if (dist >= min_d) continue;
+            const Vec2 away = dist < 1e-4f ? Vec2{std::cos(h.yaw), std::sin(h.yaw)} : d * (1.0f / dist);
+            u->pos = slide(u->pos, away * std::min(min_d - dist, kBodyShove), radius);
+        }
     }
 }
 
