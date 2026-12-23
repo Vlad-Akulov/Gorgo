@@ -144,13 +144,33 @@ TEST(hydra_never_stands_with_the_spartan_inside_it) {
     Rig r;
     r.sim.teleport_hero(r.hero, r.beast().pos + Vec2{0.5f, 0});
     run(r.sim, 0.5);
-    CHECK(distance(r.sim.heroes().at(r.hero).pos, r.beast().pos) >= kHydraBody - 0.1f);
+    CHECK(distance(r.sim.heroes().at(r.hero).pos, r.beast().pos) >= beast_kind(kHydra).body - 0.1f);
     r.sim.teleport_hero(r.hero, r.beast().pos + Vec2{-10.0f, 0});
     for (int i = 0; i < 180; ++i) {  // and closing on him, it stops short
         r.sim.mend_hero(r.hero, 1000);
         r.sim.tick();
     }
-    CHECK(distance(r.sim.heroes().at(r.hero).pos, r.beast().pos) >= kHydraBody - 0.1f);
+    CHECK(distance(r.sim.heroes().at(r.hero).pos, r.beast().pos) >= beast_kind(kHydra).body - 0.1f);
+}
+
+TEST(beasts_of_every_kind_stop_at_their_nose_and_still_bite) {
+    for (uint8_t kind = 0; kind < kHydra; ++kind) {
+        Rig r;
+        const uint32_t id = r.sim.add_maze_beast({90.0f, 60.0f}, kind);
+        r.sim.teleport_hero(r.hero, {80.0f, 60.0f});
+        const int full = r.sim.heroes().at(r.hero).hp;
+        bool bitten = false;
+        float closest = 100.0f;
+        for (int i = 0; i < 600; ++i) {
+            r.sim.tick();
+            const Beast& b = r.sim.beasts().at(id);
+            if (b.rush_left <= 0 && b.windup <= 0 && i > 240) closest = std::min(closest, distance(b.pos, r.sim.heroes().at(r.hero).pos));
+            bitten |= r.sim.heroes().at(r.hero).hp < full;
+            r.sim.mend_hero(r.hero, 1000);
+        }
+        CHECK(bitten);
+        CHECK(closest >= beast_kind(kind).body - 0.6f);
+    }
 }
 
 TEST(hydra_keeps_wandering_the_real_map_without_snagging) {

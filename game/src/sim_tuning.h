@@ -28,7 +28,7 @@ inline constexpr float kGuardSpeed = 0.6f;    // of walking speed with the shiel
 inline constexpr float kTowerMuzzle = 6.0f;   // metres above the ground a tower's bolt leaves from
 inline constexpr float kBashSpeed = 22.0f;
 inline constexpr float kBashReach = 3.0f;
-inline constexpr float kBodyGap = 0.15f;    // metres kept between a unit and the Spartan (less than the slack in its reach)
+inline constexpr float kBodyGap = 0.55f;    // metres kept between a unit and the Spartan (less than the slack in its reach)
 inline constexpr float kBodyShove = 0.2f;   // and how fast, per tick, one that is inside him gives way
 // Shieldwall counterplay: the shield stops 45% of a javelin from the front, a bash breaks it for a while
 // (full damage and slowed), and a hit in the back does double.

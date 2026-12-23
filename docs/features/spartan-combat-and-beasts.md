@@ -13,3 +13,7 @@
 - **Top-down views:** no floating names.
 
 In first person a slain beast rolls over and sinks into the ground instead of vanishing.
+
+**Blows and bodies:** a soldier's swing starts 0.3 s before the hit, so it lands when the damage does. A beast turns to
+its prey and lunges as it bites. Legs step at the speed the body moves. Each beast stops at its own nose length (`body`
+in `objectives.h`) and gives ground if the Spartan walks into it, so the camera never ends up inside one.
