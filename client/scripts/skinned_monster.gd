@@ -3,7 +3,7 @@ extends Node3D
 ## A view tells it how the fight stands with two metas on this node, as for monster_rig.gd: "lunge" (0..1, the
 ## strike) and "rear" (0..1, gathering itself). Legs walk by how far the node has actually moved.
 
-const SIZE := {"chimera": 1.25, "manticore": 1.2, "cyclops": 1.0, "harpy": 1.05, "griffin": 1.1, "hydra": 1.0, "boar": 1.1, "wolf": 1.15, "werewolf": 1.05, "lion": 1.35}  # the sculpt is scaled to the size the server's hitbox was set for
+const SIZE := {"chimera": 1.25, "manticore": 1.2, "cyclops": 1.0, "harpy": 1.05, "griffin": 1.1, "hydra": 1.0, "boar": 1.1, "wolf": 1.15, "werewolf": 1.05, "lion": 1.35, "minotaur": 1.0}  # the sculpt is scaled to the size the server's hitbox was set for
 const FAR_M := 40.0              # beyond this the light mesh stands in
 
 static var _templates: Dictionary = {}
@@ -21,6 +21,8 @@ var _alt := -1.0              # a flier's height off the ground, metres
 var _held: Node3D              # the cyclops's boulder while he heaves it up
 var _struck := false
 var _walked := 0.0
+var _pace := 0.0             # how fast it has been going, m/s
+var _hurry := 0.0            # 0 a walk, 1 a charge
 var _gait := 0.0
 var _last := Vector3.INF
 var _t := 0.0
@@ -128,6 +130,38 @@ func _pose_cyclops(rear: float, lunge: float) -> void:
 	_struck = lunge > 0.05
 
 
+## A heavy walk that drops into a head-down charge; gathering himself he swings the double axe up over his head, and
+## the strike brings it down.
+func _pose_minotaur(rear: float, lunge: float) -> void:
+	var step := _walked * 1.8
+	var breath := sin(_t * 2.0)
+	var free := 1.0 - maxf(rear, lunge)
+	_hurry = move_toward(_hurry, clampf((_pace - 2.5) / 2.5, 0.0, 1.0), 0.05)
+	var low := _hurry * free
+	for side: Array in [["l", -1.0, 0.0], ["r", 1.0, PI]]:
+		var n := String(side[0])
+		var s := float(side[1])
+		var p := step + float(side[2])
+		var swing := sin(p) * _gait
+		var lift := maxf(0.0, cos(p)) * _gait
+		_turn("leg_%s_up" % n, swing * (0.42 + 0.2 * _hurry) + lift * 0.15)
+		_turn("leg_%s_lo" % n, -lift * 0.5)
+		_turn("leg_%s_paw" % n, lift * 0.4)
+		var armed := s > 0.0  # the axe is in his right hand
+		var up := rear * (2.5 if armed else 1.2) + lunge * (0.7 if armed else 0.5)
+		_turn("arm_" + n, up - swing * (0.18 if armed else 0.45) * free, 0.0, s * (rear * (0.55 if armed else 0.2) + breath * 0.025 + 0.04))
+		_turn("fore_" + n, rear * 0.35 + lunge * 0.25 + (0.1 - swing * 0.12) * free + (0.35 * low if armed else 0.0))
+		_turn("hand_" + n, rear * -2.1 - lunge * 2.0 if armed else rear * 0.1)  # the wrist keeps the axe head up, then over
+	_turn("hips", 0.0, sin(step) * 0.09 * _gait, sin(step) * 0.04 * _gait)
+	_turn("spine", -0.22 * low + rear * 0.2 - lunge * 0.3, -sin(step) * 0.05 * _gait)
+	_turn("chest", breath * 0.025 - 0.14 * low + rear * 0.12 - lunge * 0.22, -sin(step) * 0.07 * _gait - lunge * 0.15)
+	_turn("neck", -0.12 * low + rear * 0.2, sin(_t * 0.7) * 0.22 * free * (1.0 - _hurry))
+	_turn("head", sin(_t * 1.3) * 0.05 - 0.05 * low + rear * 0.3 + lunge * 0.1, sin(_t * 1.1) * 0.12 * free * (1.0 - _hurry))
+	_turn("jaw", -maxf(0.0, breath) * 0.1 - rear * 0.4 - lunge * 0.3)
+	for i in 2:
+		_turn("tail%d" % (i + 1), 0.0, sin(_t * (1.7 + 3.0 * _hurry) - i * 0.8) * 0.22)
+
+
 ## Lopes hunched with its long arms swinging; gathering itself it throws them wide and howls, striking it rakes both
 ## claws down and across.
 func _pose_werewolf(rear: float, lunge: float) -> void:
@@ -202,10 +236,15 @@ func _pose(delta: float) -> void:
 	var went := 0.0 if _last == Vector3.INF else Vector2(here.x - _last.x, here.z - _last.z).length()
 	_last = here
 	_walked += went
+	if delta > 0.0:
+		_pace = lerpf(_pace, went / delta, 1.0 - exp(-4.0 * delta))
 	_gait = move_toward(_gait, 1.0 if went > 0.4 * delta and delta > 0.0 else 0.0, delta * 4.0)
 	var step := _walked * 2.2
 	if kind == "cyclops":
 		_pose_cyclops(rear, lunge)
+		return
+	if kind == "minotaur":
+		_pose_minotaur(rear, lunge)
 		return
 	if kind == "werewolf":
 		_pose_werewolf(rear, lunge)

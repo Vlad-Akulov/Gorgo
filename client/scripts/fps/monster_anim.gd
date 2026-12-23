@@ -202,6 +202,12 @@ func _apply() -> void:
 			surge = 1.0 - _ease(u)
 		rot.x += lean * 0.22
 		pos.z -= surge * 0.35 * h
+	if model != null:  # a sculpted body (skinned_monster.gd) strikes with its limbs as well
+		var a_now := _attack_t if state != State.DEAD else -1.0
+		var gathering := 0.0 if a_now < 0.0 or a_now >= windup_s else _ease(a_now / windup_s)
+		var striking := 0.0 if a_now < windup_s else 1.0 - _ease((a_now - windup_s - STRIKE_S) / RECOIL_S)
+		model.set_meta("rear", gathering)
+		model.set_meta("lunge", striking)
 
 	# stagger: recoil backwards with a shiver, decays to rest
 	if _stagger_t >= 0.0 and state != State.DEAD:

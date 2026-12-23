@@ -26,7 +26,7 @@ static func _load_manifest() -> void:
 
 
 # the older beasts keep their names; where one has been sculpted it takes the old model's place
-const SCULPTED := {"calydonian_boar": "boar", "wolf_pack_wolf": "wolf", "nemean_lion": "lion", "lycaon_werewolf": "werewolf"}
+const SCULPTED := {"calydonian_boar": "boar", "wolf_pack_wolf": "wolf", "nemean_lion": "lion", "lycaon_werewolf": "werewolf", "minotaur": "minotaur"}
 
 
 ## A new node for `entity` (e.g. "theban_runner"), ground-centred, facing -Z.
