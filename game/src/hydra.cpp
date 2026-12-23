@@ -12,13 +12,23 @@ constexpr float kStrikeReach = 4.2f;   // metres from its middle
 constexpr float kStrikeWindup = 0.8f;  // it rears up: time to step out, or get the shield round
 constexpr float kStrikePeriod = 1.2f;  // after a strike, before the next rears up
 constexpr int kStrikeHero = 30, kStrikeUnit = 60;  // kills a Runner or a Slinger outright
+constexpr float kWakeNear = 80.0f;     // it wakes about this far from the Spartan: out of sight, close enough to meet
 }  // namespace
 
 int Sim::beast_max_hp(uint8_t kind) const { return int(float(config_.objectives.beast_hp) * beast_kind(kind).hp); }
 
 void Sim::wake_hydra() {
     constexpr Vec2 nowhere{-1.0f, -1.0f};
-    const Vec2 at = wild_spot(0x48594452u + uint32_t(tick_count_), nowhere);
+    Vec2 at = nowhere;
+    float best = 1e9f;
+    for (uint32_t i = 0; i < 24; ++i) {  // of several places out of sight, the one a short walk from the Spartan
+        const Vec2 p = wild_spot(0x48594452u + uint32_t(tick_count_) + i * 7919u, nowhere);
+        if (p.x < 0) continue;
+        float off = 1e8f;
+        for (const auto& [id, h] : heroes_)
+            if (!in_maze(h.pos)) off = std::min(off, std::fabs(distance(p, h.pos) - kWakeNear));
+        if (off < best) best = off, at = p;
+    }
     if (at.x < 0) return;  // no place out of everyone's sight just now: try again next tick
     Beast b;
     b.id = new_id();
