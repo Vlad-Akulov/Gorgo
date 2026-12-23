@@ -126,6 +126,10 @@ private:
     double next_input_tick_ = 0, last_update_ = 0;
     std::unique_ptr<HeroPredictor> predictor_;
     std::shared_ptr<const GameMap> map_, maze_;
+    // The surface as it stands now, which the prediction walks on: map_ plus what the server has put there this match
+    // (mines and buildings, ground the Gods have reshaped).
+    std::shared_ptr<GameMap> ground_;
+    void refresh_ground();
     labyrinth::rooms::Links maze_links_;
     uint32_t input_seq_ = 0;
     std::vector<Event> events_;

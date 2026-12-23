@@ -269,3 +269,50 @@ TEST(predictor_replays_a_held_bash_after_the_volley_without_corrections) {
     std::printf("      worst correction %.3f m\n", worst);
     CHECK(worst < 0.05f);
 }
+
+// The server stops the hero at mines and buildings. The prediction once knew nothing of them: it walked on into the
+// wall while each snapshot hauled the camera back.
+TEST(predictor_stops_at_mines_and_buildings_like_the_server) {
+    auto loaded = GameMap::load_file(std::string(GORGO_MAPS_DIR) + "/proto0.json");
+    CHECK(loaded.has_value());
+    auto map = std::make_shared<const GameMap>(std::move(*loaded));
+    MemoryNetwork net;
+    const Address server_addr = Address::ipv4(10, 0, 0, 1, 7000);
+    MemoryTransport smem(net, server_addr);
+    GameServerConfig cfg;
+    cfg.gods_bot = false;
+    cfg.bots_fill_seats = false;
+    GameServer server(smem, map, cfg);
+    MemoryTransport cmem(net, Address::ipv4(10, 0, 1, 1, 9000));
+    GameClientConfig cc;
+    cc.faction = Faction::Sparta;
+    GameClient client(cmem, cc);
+    client.set_map(map);
+    client.connect(server_addr, 0);
+    double now = 0;
+    float worst = 0, nearest = 1e9f;
+    HeroInput in;
+    for (int i = 0; i < 60 * 90; ++i) {
+        now += 1.0 / 60.0;
+        const auto p = client.predicted_hero();
+        if (p && !client.world().nodes.empty()) {  // head straight for the closest mine and keep pushing
+            Vec2 goal;
+            float best = 1e9f;
+            for (const auto& n : client.world().nodes) {
+                const Vec2 at{from_cm(n.s.x_cm), from_cm(n.s.y_cm)};
+                if (distance(at, p->pos) < best) best = distance(at, p->pos), goal = at;
+            }
+            nearest = std::min(nearest, best);
+            const float yaw = std::atan2(goal.y - p->pos.y, goal.x - p->pos.x);
+            in.yaw = uint16_t(int(std::lround(yaw / 6.2831853f * 65536.0f)) & 0xFFFF);
+            in.move_y = 127;
+        }
+        client.set_input(in);
+        client.update(now);
+        server.update(now);
+        if (auto q = client.predicted_hero(); q && i > 120) worst = std::max(worst, q->correction_m);
+    }
+    std::printf("      nearest mine %.1f m, worst correction %.3f m\n", nearest, worst);
+    CHECK(nearest < 4.0f);
+    CHECK(worst < 0.05f);
+}
