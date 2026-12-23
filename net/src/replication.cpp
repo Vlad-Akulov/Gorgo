@@ -155,6 +155,10 @@ std::span<const uint8_t> ReplicationWriter::build_snapshot(uint16_t client, uint
             ce = ClientEntity{};
             ce.id = id;
             ce.created_at = sid;
+        } else if (seq_distance(ce.created_at, sid) > kLossHorizon) {
+            // Keep it just behind every snapshot an ack can still name. Left at the real creation, it would look newer
+            // than them once the 16-bit ids had gone half way round, and no ack for this entity would ever count again.
+            ce.created_at = uint16_t(sid - kLossHorizon);
         }
 
         bool dirty = true;
