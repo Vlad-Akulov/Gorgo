@@ -3,7 +3,7 @@ extends Node3D
 ## A view tells it how the fight stands with two metas on this node, as for monster_rig.gd: "lunge" (0..1, the
 ## strike) and "rear" (0..1, gathering itself). Legs walk by how far the node has actually moved.
 
-const SIZE := {"chimera": 1.25, "manticore": 1.2, "cyclops": 1.0, "harpy": 1.05, "griffin": 1.1, "hydra": 1.0, "boar": 1.1, "wolf": 1.15, "werewolf": 1.05}  # the sculpt is scaled to the size the server's hitbox was set for
+const SIZE := {"chimera": 1.25, "manticore": 1.2, "cyclops": 1.0, "harpy": 1.05, "griffin": 1.1, "hydra": 1.0, "boar": 1.1, "wolf": 1.15, "werewolf": 1.05, "lion": 1.35}  # the sculpt is scaled to the size the server's hitbox was set for
 const FAR_M := 40.0              # beyond this the light mesh stands in
 
 static var _templates: Dictionary = {}
@@ -243,6 +243,9 @@ func _pose(delta: float) -> void:
 		_pose_manticore(rear, lunge)
 	elif kind == "boar":
 		_pose_boar(rear, lunge)
+	elif kind == "lion":
+		for i in 4:  # the heavy tail swings, and lashes as it gathers itself
+			_turn("tail%d" % (i + 1), sin(_t * 1.4 - i * 0.6) * 0.05, sin(_t * (1.5 + rear * 5.0) - i * 0.8) * (0.1 + 0.2 * rear))
 	elif kind == "wolf":
 		for i in 3:  # the brush swings low behind it, and stiffens as it gathers itself
 			_turn("tail%d" % (i + 1), rear * 0.25, sin(_t * 2.0 - i * 0.8) * 0.18 * (1.0 - rear))
