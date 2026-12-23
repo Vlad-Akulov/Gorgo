@@ -11,6 +11,8 @@ close to a city's buildings and mines is still left alone.
   Step out, jump it, or catch it on the shield (a third of the damage gets through).
 - **You can see the heads go.** The model loses one for every fifth of its health, leaving a raw stump, and shows
   them again when they grow back.
+- Its necks sway on their own, its jaws open, and the front three heads strike when it bites. It is built in code
+  (`client/scripts/hydra_rig.gd`), not from the `.glb` models.
 - **Its heads grow back.** It has five, each a fifth of its health. 6 s after the last one came off, every open
   stump grows again, unless the Spartan **bashes** it up close (or it is burning). Seared heads stay off.
   Armies cannot sear: they have to keep cutting faster than it grows.

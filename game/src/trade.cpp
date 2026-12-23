@@ -9,8 +9,8 @@ namespace gorgo::game {
 namespace {
 const ItemInfo kItems[] = {
     {Item::HeroHp, Faction::Sparta, 5, {40, 70, 110, 170, 250}, {1, 1, 2, 3, 4}, "Linothorax"},
-    {Item::JavelinDamage, Faction::Sparta, 5, {50, 80, 120, 180, 260}, {1, 1, 2, 3, 4}, "Whetted javelin"},
-    {Item::JavelinSpeed, Faction::Sparta, 5, {40, 70, 110, 170, 250}, {1, 1, 2, 3, 4}, "Throwing strap"},
+    {Item::JavelinDamage, Faction::Sparta, 5, {50, 80, 120, 180, 260}, {1, 1, 2, 3, 4}, "Whetted bronze"},
+    {Item::JavelinSpeed, Faction::Sparta, 5, {40, 70, 110, 170, 250}, {1, 1, 2, 3, 4}, "Leather grip"},
     {Item::Armor, Faction::Sparta, 4, {60, 100, 160, 240, 0}, {1, 2, 3, 4, 0}, "Bronze greaves"},
     {Item::Regen, Faction::Sparta, 3, {70, 120, 190, 0, 0}, {1, 2, 3, 0, 0}, "Healing salve"},
     {Item::BashPower, Faction::Sparta, 3, {50, 90, 150, 0, 0}, {1, 2, 3, 0, 0}, "Ram shield"},

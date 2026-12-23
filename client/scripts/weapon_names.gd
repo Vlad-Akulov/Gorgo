@@ -9,14 +9,16 @@ const GRAVITY := [9.0, 5.0, 17.0, 0.0, 0.0, 0.0]   # must match WeaponStats::gra
 const MELEE := [false, false, false, true, true, true]
 const ARC_DEG := [0.0, 0.0, 0.0, 110.0, 130.0, 28.0]   # must match WeaponStats::arc_deg
 const BLURB := {
-	"Spinning": "ranged: bursts where it lands; melee: sweeps all around",
-	"Piercing": "ranged: passes through three targets; melee: longer reach",
+	"Spinning": "bursts where it lands",
+	"Piercing": "passes through three targets",
 	"Burning": "sets units alight",
 	"Chilling": "halves their speed",
 	"Heavy": "hurls them back and stuns",
 	"Arcing": "the blow jumps to a second unit nearby",
 	"Thirsting": "each kill heals you",
 }
+## The two effects that do something else in a melee weapon.
+const MELEE_BLURB := {"Spinning": "sweeps all around", "Piercing": "longer reach"}
 const TRICK := {1: "hold to draw, let go to loose", 2: "knocks shields aside", 3: "jump and swing to slam all round",
 	4: "every third cut sweeps all round", 5: "bash, then thrust for a lance blow"}
 const PRICES := [70, 110, 150]   # Drachma, shop slots 1..3
@@ -35,7 +37,7 @@ static func describe(code: int) -> String:
 	var e: String = EFFECTS[effect_of(code)]
 	var kind := "melee" if MELEE[base_of(code)] else "thrown"
 	var trick: String = TRICK.get(base_of(code), "")
-	return "%s (%s%s)%s" % [weapon_name(code), kind, (", " + trick) if trick != "" else "", (": " + BLURB[e]) if e != "" else ""]
+	return "%s (%s%s)%s" % [weapon_name(code), kind, (", " + trick) if trick != "" else "", (": " + (MELEE_BLURB.get(e, BLURB[e]) if MELEE[base_of(code)] else BLURB[e])) if e != "" else ""]
 
 static func is_melee(code: int) -> bool:
 	return MELEE[base_of(code)]

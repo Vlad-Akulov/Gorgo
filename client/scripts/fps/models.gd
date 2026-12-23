@@ -27,10 +27,15 @@ static func _load_manifest() -> void:
 
 ## A new node for `entity` (e.g. "theban_runner"), ground-centred, facing -Z.
 static func make(entity: String, fallback: Callable) -> Node3D:
+	if entity.begins_with("lernaean_hydra"):  # built in code so its necks move (hydra_rig.gd)
+		return HydraRig.new(5 if entity.ends_with("small") else int(entity.right(1)))
 	var n := Models.instance(entity)
 	if n == null:
 		n = Models.built(entity)  # the few things put together in code
 	return n if n != null else fallback.call()
+
+
+const HydraRig := preload("res://scripts/hydra_rig.gd")
 
 
 ## The Hydra as its health leaves it: a head is gone for every fifth it has lost (heads that grow back return).
