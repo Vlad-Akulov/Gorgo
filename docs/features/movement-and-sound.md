@@ -1,0 +1,11 @@
+# Weight and sound
+
+**Camera (first person, picture only):** a small step bob while running, a slight lean into a sidestep and a dip on
+landing that grows with the fall. Movement itself is unchanged, so client prediction still matches the server.
+
+**Sounds** (synthesised in `client/scripts/sfx.gd`): jumping, landing, shield bash, readying a weapon, drawing a bow,
+slingers' stones, tower bolts, points hitting stone, nearby beasts growling, the Theban drum, and birds and cicadas on the
+surface.
+
+Footsteps used to fall silent on high ground (height above the sea was read as being in the air); they follow the
+server's airborne flag now.
