@@ -29,6 +29,8 @@ var _title: Label
 var _body: Label
 var _tracker: Label
 var _tracker_box: PanelContainer
+var _won_before := -1  # boons held last frame, and whether an offer stood: each change is heard
+var _offered := false
 
 
 func _ready() -> void:
@@ -96,6 +98,14 @@ func _process(_dt: float) -> void:
 		lines.append("BOONS WON\n" + "\n".join(won))
 	_tracker_box.visible = not lines.is_empty()
 	_tracker.text = "\n".join(lines)
+	var sfx := get_node_or_null("/root/Sfx")
+	if sfx != null:
+		if _won_before >= 0 and won.size() > _won_before:
+			sfx.call("play", "triumph")
+		elif not offer.is_empty() and not _offered:
+			sfx.call("play", "bell", null, -10.0)
+	_won_before = won.size()
+	_offered = not offer.is_empty()
 	_panel.visible = not offer.is_empty()
 	if offer.is_empty():
 		return
