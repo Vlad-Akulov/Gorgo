@@ -24,6 +24,13 @@ Which rooms are which is dealt out from the match seed; the rest are quiet.
 Adamantium still comes from the four vaults, the Minotaur and the way out. The way out now rests 3 minutes (was 45 s), so
 a match allows only a handful of exits. All numbers are guesses.
 
+## How rooms look
+
+`maze_room_plan` (maze_host.h) says what every room is, from the match seed. The bridge sends it with the "maze" message
+and `maze_rooms.gd` dresses each room: vault, den, shrine and treasure each have their own floor and wall paintings, and
+the quiet rooms take six looks (flooded, garden, ossuary, bull hall, starlit, lamp hall). The looks do not move when the
+hallways do, so they are how a player tells where they are. Everything is flat, painted on a wall or overhead: no hitbox.
+
 ## How clients stay in step
 
 The layout is a pure function of the match seed and the 84 open-hallway bits. The bits travel in one objective row

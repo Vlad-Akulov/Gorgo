@@ -31,6 +31,7 @@ var _built := false
 var _walls_hex := ""
 var _kit: Node3D  # everything that changes when the hallways move
 var _exit: Node3D
+var _rooms: MazeRooms  # what stands on each room's floor and walls: it does not move with the hallways
 
 
 func _ready() -> void:
@@ -52,6 +53,13 @@ func _ready() -> void:
 func build(m: Dictionary) -> void:
 	var size := int(m.get("size", 41))
 	var hex := str(m.get("walls", ""))
+	var kinds := str(m.get("rooms", ""))
+	if _rooms == null or _rooms.kinds != kinds:
+		if _rooms != null:
+			_rooms.free()
+		_rooms = MazeRooms.new()
+		add_child(_rooms)
+		_rooms.build(kinds)
 	if hex == _walls_hex:
 		return
 	if hex.length() != size * size * 2:
@@ -482,6 +490,8 @@ func update_hero(x: float, y: float, show: bool) -> Dictionary:
 		if d <= best_d:
 			best_d = d
 			best = {"inside": here}
+	if _rooms != null:
+		_rooms.light_near(Vector3(x, 0, y))
 	_prompt.visible = show and not best.is_empty()
 	if _prompt.visible:
 		_prompt.text = "F   leave the Labyrinth" if here else "F   enter the Labyrinth (the Minotaur hunts here)"

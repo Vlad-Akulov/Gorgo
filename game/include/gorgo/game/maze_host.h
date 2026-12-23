@@ -8,6 +8,7 @@
 // the Minotaur's own frame (centimetres, origin at the NW corner of cell 0) is the map's minus 0.5 m.
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -44,6 +45,17 @@ labyrinth::fair::Layout maze_layout(uint64_t match_seed, uint32_t season, const 
 // The open hallways as they travel in their objective row (schema.h kObjShift).
 void links_to_row(const labyrinth::rooms::Links& links, NodeState& row);
 labyrinth::rooms::Links links_from_row(const NodeState& row);
+// What each of the 49 rooms is, dealt from the match seed and season: the server fills them, the clients dress them.
+enum class RoomKind : uint8_t {
+    Chamber, Door, Vault, Den, Shrine, Treasure,
+    Flooded, Garden, Ossuary, BullHall, Starlit, Lamps,  // quiet rooms: only their looks differ
+};
+struct RoomPlan {
+    std::array<RoomKind, size_t(labyrinth::rooms::kRoomCount)> kind{};
+    std::vector<int> vaults, dens, shrines, hoards;  // room indices, in the order the server numbers them
+    uint64_t rng = 0;                                // the deal's state afterwards, for the server's later draws
+};
+RoomPlan maze_room_plan(uint64_t match_seed, uint32_t season);
 // The entrance cells in a fixed order: gate N, gate S, then each open shaft (NW, NE, SE, SW).
 std::vector<MazeCell> maze_entrances(const labyrinth::fair::Layout& layout);
 
@@ -112,7 +124,6 @@ private:
     // Redraws the hallways that no hero can see.
     void shift(const std::vector<Body>& heroes);
     void move_exit();
-    void fill_rooms();
     std::vector<int> den_rooms_, feature_rooms_;
     std::vector<Altar> shrines_;
     std::vector<Vault> hoards_;

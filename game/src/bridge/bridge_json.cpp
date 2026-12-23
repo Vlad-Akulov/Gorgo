@@ -259,7 +259,9 @@ std::string maze_json(const Welcome& w, const GameMap& surface, const labyrinth:
         const Vec2 in = maze_to_world_pos(maze_cell_centre(entrances[i].x, entrances[i].y));
         put(s, "%s[%s,%s,%s,%s]", i ? "," : "", fnum(gates[i].x).c_str(), fnum(gates[i].y).c_str(), fnum(in.x).c_str(), fnum(in.y).c_str());
     }
-    s += "]}";
+    s += "],\"rooms\":\"";  // one hex digit per room, row by row (maze_host.h RoomKind)
+    for (const RoomKind k : maze_room_plan(w.seed, w.maze_season).kind) s += hex[int(k)];
+    s += "\"}";
     return s;
 }
 
