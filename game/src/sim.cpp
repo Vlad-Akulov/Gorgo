@@ -611,6 +611,31 @@ size_t Sim::population(uint8_t player) const {
 
 size_t Sim::population_cap() const { return config_.economy.scarce ? size_t(config_.economy.scarce_pop_cap) : size_t(kPopCap); }
 
+// Where a fallen Spartan stands up: at home, unless enemies are waiting there; then the nearest clear ground around it
+// that he can walk home from. Without this an army parked on the spot killed him again and again.
+Vec2 Sim::spartan_spawn(uint8_t owner) const {
+    constexpr float kClear = 35.0f;
+    const Vec2 home = map_->nearest_walkable(map_->start("sparta") + Vec2{2.0f * float(owner), 0});
+    const auto nearest_foe = [this](Vec2 p) {
+        float d = 1e9f;
+        for (const auto& [id, u] : units_)
+            if (u.hp > 0) d = std::min(d, distance(u.pos, p));
+        return d;
+    };
+    Vec2 best = home;
+    float room = nearest_foe(home);
+    for (const float ring : {50.0f, 90.0f, 130.0f}) {
+        if (room >= kClear) break;
+        for (int i = 0; i < 8; ++i) {
+            const float a = float(i) * 0.785398f;
+            const Vec2 p = map_->nearest_walkable(home + Vec2{std::cos(a), std::sin(a)} * ring);
+            const float d = nearest_foe(p);
+            if (d > room && !map_->find_path(p, home).empty()) best = p, room = d;
+        }
+    }
+    return best;
+}
+
 void Sim::tick_hero(Hero& h, float dt) {
     h.hurt = std::max(0.0f, h.hurt - dt);
     h.shield = std::max(0.0f, h.shield - dt);
@@ -622,7 +647,7 @@ void Sim::tick_hero(Hero& h, float dt) {
         if (h.respawn_in <= 0) {
             h.alive = true;
             h.hp = hero_max_hp(h.owner);
-            h.pos = map_->nearest_walkable(map_->start("sparta") + Vec2{2.0f * float(h.owner), 0});
+            h.pos = spartan_spawn(h.owner);
             h.vel = {};
             h.z = in_maze(h.pos) ? 0.0f : map_->ground_height(h.pos), h.vz = 0;
             h.shield = kRespawnShield;

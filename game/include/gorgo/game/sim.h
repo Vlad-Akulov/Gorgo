@@ -702,6 +702,7 @@ private:
     uint32_t match_entity_ = 0;
     Hero* hero_of(uint8_t player);
     void spawn_hero(Player& p);
+    Vec2 spartan_spawn(uint8_t owner) const;
     void tick_hero(Hero& h, float dt);
     CommandResult deal_offer(Player& gods, uint32_t id);
     CommandResult deal_reply(uint8_t player, bool accept);

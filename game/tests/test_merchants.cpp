@@ -346,3 +346,14 @@ TEST(merchants_ship_supplies_a_city_for_glory_not_silver) {
     run(r.sim, c.merchants.ship_s + 1);
     CHECK(std::lround(r.sim.player(r.mc)->bronze - before) == c.merchants.ship_pay - c.merchants.import_cost);
 }
+
+TEST(a_spartan_does_not_stand_up_among_the_army_that_killed_him) {
+    Rig r;
+    const Vec2 home = r.sim.map().start("sparta");
+    for (int i = 0; i < 6; ++i) r.sim.spawn_unit(r.th, UnitKind::Runner, home + Vec2{float(i), 1.0f});
+    CHECK(r.sim.hurt_hero(r.hero, 100000));
+    for (int i = 0; i < int(60 * r.sim.config().tick_hz) && !r.sim.heroes().at(r.hero).alive; ++i) r.sim.tick();
+    const Hero& h = r.sim.heroes().at(r.hero);
+    CHECK(h.alive);
+    for (const auto& [id, u] : r.sim.units()) CHECK(u.hp <= 0 || distance(u.pos, h.pos) > 10.0f);
+}
