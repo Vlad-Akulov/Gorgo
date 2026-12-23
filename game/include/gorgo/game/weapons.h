@@ -16,6 +16,8 @@ enum class WeaponEffect : uint8_t { None = 0, Whirl = 1, Pierce = 2, Burn = 3, C
 inline constexpr int kWeaponBases = 6, kWeaponEffects = 8;  // eight is all a weapon code has room for
 inline constexpr int kWeaponOffers = 3;   // weapons for sale per match, bought with item ids kWeaponItemBase + slot
 inline constexpr uint32_t kWeaponItemBase = 21;
+inline constexpr float kWhirlRadius = 3.5f;
+inline constexpr int kWhirlPct = 60;
 
 struct WeaponDef {
     WeaponBase base = WeaponBase::Javelin;

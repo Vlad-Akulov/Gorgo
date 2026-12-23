@@ -27,11 +27,9 @@ constexpr float kBashSpeed = 22.0f;
 constexpr float kBashReach = 3.0f;
 // Shieldwall counterplay: the shield stops 45% of a javelin from the front, a bash breaks it for a while
 // (full damage and slowed), and a hit in the back does double.
-constexpr int kShieldFrontPercent = 55;
 constexpr float kShieldBreakTime = 3.0f;
 constexpr float kSeenLag = 0.15f;  // how far behind Unit::seen trails, in seconds
 constexpr float kBrokenSpeedFactor = 0.5f;
-constexpr int kShieldBackMultiplier = 2;
 constexpr float kBashKnockback = 3.0f;
 constexpr float kPlantPeriod = 8.0f;
 constexpr float kStandardSpacing = 20.0f;
@@ -668,8 +666,7 @@ void Sim::tick_hero(Hero& h, float dt) {
     h.next_weapon_was_down = next_down;
     h.combo_left = std::max(0.0f, h.combo_left - dt);
     if (!tick_bow(h, (in.buttons & kBtnFire) != 0, dt) && (in.buttons & kBtnFire) && h.javelin_cd <= 0 && !h.guarding) {  // no throwing from behind the shield
-        if (in_maze(h.pos)) fire_javelin(h);  // the Labyrinth keeps its own flat throw
-        else use_weapon(h);
+        use_weapon(h);
     }
     if ((in.buttons & kBtnCry) && h.cry_cd <= 0 && !in_maze(h.pos)) war_cry(h);
     if ((in.buttons & kBtnVolley) && h.volley_cd <= 0 && !in_maze(h.pos)) {
@@ -712,9 +709,9 @@ void Sim::fire_javelin(Hero& h) {
     fire_javelin_dir(h, direction_of(h.yaw), 100);
 }
 
-void Sim::fire_javelin_dir(Hero& h, Vec2 dir, int damage_pct) {
+void Sim::fire_javelin_dir(Hero& h, Vec2 dir, int damage_pct, const WeaponDef& w) {
     if (!in_maze(h.pos)) {  // on the surface the volley's javelins are real projectiles too
-        launch_projectile(h, WeaponDef{}, std::atan2(dir.y, dir.x), damage_pct);
+        launch_projectile(h, w, std::atan2(dir.y, dir.x), damage_pct);
         return;
     }
     // Inside the Labyrinth javelins are still instant rays, against the Labyrinth's own (shifted) walls.
@@ -752,28 +749,18 @@ void Sim::fire_javelin_dir(Hero& h, Vec2 dir, int damage_pct) {
     emit({Event::Type::Fire, h.id, h.owner, h.pos, dir, int(travelled * 100.0f)});
     if (!best.id) return;
 
+    const int dmg = javelin_damage(h.owner) * damage_pct / 100;
+    const Vec2 at = h.pos + dir * travelled;
     if (best.boss) {
-        hit_boss(javelin_damage(h.owner) * damage_pct / 100, h.owner);
+        hit_boss(dmg, h.owner);
     } else if (best.beast) {
-        hit_beast(best.id, javelin_damage(h.owner) * damage_pct / 100, h.owner);
+        strike_beast(best.id, w, dmg, dir, h.owner);
     } else if (best.unit) {
-        Unit& u = units_[best.id];
-        int dmg = javelin_damage(h.owner) * damage_pct / 100;
-        const float facing = dot(dir, direction_of(u.heading));
-        if (u.kind == UnitKind::Shieldwall) {
-            if (u.shield_broken > 0) {
-                // shield is down: full damage
-            } else if (facing < -0.5f) {
-                dmg = std::max(1, dmg * kShieldFrontPercent / 100);  // a shield stops part of it
-            } else if (facing > 0.5f) {
-                dmg *= kShieldBackMultiplier;                         // the back is open
-            }
-        }
-        if (u.kind == UnitKind::Brute && facing > 0.5f) dmg *= 3;                          // the back is soft
-        damage_unit(u, dmg, h.owner);
+        apply_weapon_hit(units_[best.id], w, dmg, dir, h.owner, true);  // shields, backs and the weapon's effect
     } else {
-        damage_building(buildings_[best.id], javelin_damage(h.owner) * damage_pct / 100, h.owner);
+        damage_building(buildings_[best.id], dmg, h.owner);
     }
+    if (w.effect == WeaponEffect::Whirl) splash(at, kWhirlRadius, dmg * kWhirlPct / 100, w, h.owner, best.id);
 }
 
 void Sim::bash_hit(Hero& h) {
