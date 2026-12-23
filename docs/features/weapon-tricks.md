@@ -15,3 +15,6 @@ Code: `Sim::tick_bow`, `Sim::swing_weapon` (game/src/combat.cpp). Numbers are gu
 
 **Crashes:** a unit shoved by a heavy blow into rock, a wall or the water's edge is hurt again for the distance it could
 not travel (12 per metre, from 1 m) and stunned for 1 s. Line them up with something solid behind.
+
+**Effects on beasts:** they burn, are chilled, and feed a Thirsting weapon like soldiers do, and Arcing jumps to or
+from them. A Heavy blow knocks a beast back and breaks the rush it was gathering.

@@ -65,6 +65,8 @@ struct Beast {
     float rush_cd = 0, windup = 0, rush_left = 0;  // its rush at the Spartan (rush.cpp)
     Vec2 rush_dir;
     float winded = 0;       // standing spent after a rush that failed: hits count double
+    float burn = 0, burn_acc = 0, chill = 0;  // weapon effects, as on a unit
+    uint8_t burn_owner = 0;
     float dodge_cd = 0;     // the werewolf's leap aside from a throw
     std::vector<Vec2> path; // the way to where it is wandering
     size_t path_index = 0;

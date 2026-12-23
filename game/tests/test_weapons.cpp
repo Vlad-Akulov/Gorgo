@@ -262,6 +262,39 @@ TEST(weapons_a_unit_hurled_against_something_is_hurt_and_stunned) {
     CHECK(taken[1] > taken[0] + 20);
 }
 
+TEST(weapons_every_effect_works_on_a_beast_too) {
+    for (int e = int(WeaponEffect::Burn); e <= int(WeaponEffect::Thirst); ++e) {
+        const WeaponEffect fx = WeaponEffect(e);
+        bool found = false;
+        for (uint32_t seed = 1; seed < 600 && !found; ++seed) {
+            if (weapon_offer(seed, 1).effect != fx) continue;
+            found = true;
+            Rig r(seed);
+            r.equip(1);  // a melee weapon
+            r.sim.summon_beast_for_tests(r.mid() + Vec2{2.0f, 0});
+            const uint32_t id = r.sim.beasts().rbegin()->first;
+            const uint32_t beside = fx == WeaponEffect::Arc ? r.unit(UnitKind::Brute, -2.0f) : 0;  // (it would hit him)
+            Hero& h = const_cast<Hero&>(r.sim.heroes().at(r.hero));
+            h.hp = 50;
+            if (fx == WeaponEffect::Thirst) const_cast<Beast&>(r.sim.beasts().at(id)).hp = 1;
+            r.hold_fire();
+            r.sim.tick();
+            r.release();
+            if (fx == WeaponEffect::Thirst) {
+                CHECK(h.hp > 50);
+                continue;
+            }
+            const Beast& b = r.sim.beasts().at(id);
+            if (fx == WeaponEffect::Burn) CHECK(b.burn > 0);
+            if (fx == WeaponEffect::Chill) CHECK(b.chill > 0);
+            if (fx == WeaponEffect::Heavy) CHECK(b.winded > 0);
+            if (fx == WeaponEffect::Arc && r.sim.weapon_on_sale(1).base != WeaponBase::Sword)
+                CHECK(r.sim.units().at(beside).hp < stats_of(UnitKind::Brute).hp);
+        }
+        CHECK(found);
+    }
+}
+
 TEST(weapons_burning_keeps_hurting_after_the_hit) {
     for (uint32_t seed = 1; seed < 200; ++seed) {
         Rig r(seed);
