@@ -55,6 +55,7 @@ var _combat: CombatFx
 var _vm_other: Node3D  # the bought weapon in hand, when it is not a spear
 var _held := 0
 var _vm_swing := 0.0
+var _vm_swing_side := -1.0  # which side a sword cuts from next
 var _my_shots := {}
 var _recoil := 0.0
 var _vm_shield: Node3D        # left hand and aspis (spartan_fp_shield), if it loaded
@@ -262,10 +263,11 @@ func _animate_viewmodel(dt: float) -> void:
 
 	_vm_throw = move_toward(_vm_throw, 0.0, dt * 3.2)
 	_vm_bash = move_toward(_vm_bash, 0.0, dt * 4.5)
-	# --pose=idle|throw|bash|guard|jump|walk freezes the viewmodel in one pose, for screenshots
+	# --pose=idle|throw|swing|bash|guard|jump|walk freezes the viewmodel in one pose, for screenshots
 	if _args.has("pose"):
 		var pose := str(_args["pose"])
 		_vm_throw = 0.45 if pose == "throw" else 0.0
+		_vm_swing = 0.75 if pose == "swing" else 0.0
 		_vm_bash = 0.5 if pose == "bash" else 0.0
 		_vm_airborne = pose == "jump"
 		if pose == "walk":
@@ -325,17 +327,36 @@ func _animate_viewmodel(dt: float) -> void:
 		sh_rot.x -= 0.08
 	_vm_spear.position = sp
 	_vm_spear.rotation = sp_rot
-	_vm_swing = move_toward(_vm_swing, 0.0, dt * 3.6)
+	_vm_swing = move_toward(_vm_swing, 0.0, dt * (2.2 if _held / 8 == 3 else 3.6))  # a maul is slow to come back
 	if _vm_other != null:
-		var cut := sin((1.0 - _vm_swing) * PI) if _vm_swing > 0.0 else 0.0  # down and across, then back
-		_vm_other.position = WeaponView.GRIP + (sp - _vm_spear_rest) + Vector3(-0.2 * cut, -0.04 * cut, -0.14 * cut)
-		_vm_other.rotation = sp_rot + Vector3(-1.1 * cut, 0.0, 0.7 * cut)
+		var cut := _swing_pose(_held / 8)
+		_vm_other.position = WeaponView.GRIP + (sp - _vm_spear_rest) + (cut[0] as Vector3)
+		_vm_other.rotation = sp_rot + (cut[1] as Vector3)
+		var arm := _vm_other.get_node("Arm") as Node3D
+		arm.quaternion = _vm_other.quaternion.inverse() * Quaternion.from_euler(sp_rot)
 		var drawing := _vm_fire and _held / 8 == 1 and not _vm_bash_prev
 		_vm_draw = move_toward(_vm_draw, 1.0 if drawing else 0.0, dt / 0.8 if drawing else dt * 10.0)  # weapons.h kBowFull
 		_vm_other.position += Vector3(-0.12, 0.07, 0.1) * _vm_draw
 	if _vm_shield != null:
 		_vm_shield.position = sh
 		_vm_shield.rotation = sh_rot
+
+
+## [offset, turn] of the bought weapon through a swing, each cut its own shape: a maul comes down from overhead,
+## a sword slashes flat from alternate sides, anything else chops down and across.
+func _swing_pose(base: int) -> Array:
+	if _vm_swing <= 0.0:
+		return [Vector3.ZERO, Vector3.ZERO]
+	var p := 1.0 - _vm_swing
+	var out := sin(p * PI)
+	match base:
+		3:
+			var down := sin(minf(p / 0.3, 1.0) * PI * 0.5) * (1.0 if p < 0.55 else _vm_swing / 0.45)  # slam, rest, lift
+			return [Vector3(-0.24, -0.02, -0.18) * down, Vector3(-1.7, 0.0, 0.25) * down]
+		4:
+			var across := cos(p * PI) * _vm_swing_side  # from one side of the view to the other
+			return [Vector3((across * 0.22 - 0.16) * out, 0.1 * out, -0.16 * out), Vector3(-0.5 * out, across * 0.9 * out, 1.35 * _vm_swing_side * out)]
+	return [Vector3(-0.2, -0.04, -0.14) * out, Vector3(-1.1, 0.0, 0.7) * out]
 
 
 func _load_map() -> void:
@@ -1287,6 +1308,7 @@ func _swing(ev: Dictionary) -> void:
 	if lh.size() > 0 and int(lh[0]) == int(ev.get("a", -1)):
 		if _vm_other != null:
 			_vm_swing = 1.0
+			_vm_swing_side = -_vm_swing_side
 		else:
 			_vm_throw = 0.7  # the spear: a thrust
 		_fov_kick = 6.0

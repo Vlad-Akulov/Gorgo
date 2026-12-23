@@ -6,6 +6,8 @@ extends RefCounted
 const WOOD := Color(0.45, 0.3, 0.17)
 const IRON := Color(0.72, 0.74, 0.78)
 const BRONZE := Color(0.8, 0.62, 0.3)
+const SKIN := Color(0.8, 0.6, 0.45)
+const CRIMSON := Color(0.62, 0.1, 0.1)
 const GRIP := Vector3(0.3, -0.3, -0.62)
 const GLOW := {3: Color(1.0, 0.45, 0.1), 4: Color(0.45, 0.8, 1.0), 6: Color(0.7, 0.55, 1.0), 7: Color(0.8, 0.1, 0.15)}  # burning, chilling, arcing, thirsting
 
@@ -19,6 +21,24 @@ static func make(code: int) -> Node3D:
 	var effect := WeaponNames.effect_of(code)
 	var head: Color = GLOW.get(effect, IRON)
 	var lit := 0.55 if GLOW.has(effect) else 0.0
+	# the hand on the grip and the forearm running back out of the view, so that nothing floats
+	_box(root, Vector3(0.062, 0.075, 0.07), Vector3(0.004, 0.0, 0.004), Vector3(-0.55, 0.0, 0.16), SKIN)
+	var forearm := Node3D.new()  # its own node: the view keeps it running out of frame however the weapon turns
+	forearm.name = "Arm"
+	root.add_child(forearm)
+	var elbow := Vector3(0.2, -0.3, 0.34)
+	var limb := BoxMesh.new()
+	limb.size = Vector3(0.06, 0.06, elbow.length())
+	var arm := FpsModels.part(limb, SKIN, elbow * 0.5, 0.0)
+	arm.basis = Basis.looking_at(elbow.normalized(), Vector3.UP)
+	arm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	forearm.add_child(arm)
+	var bracer := BoxMesh.new()
+	bracer.size = Vector3(0.076, 0.076, 0.14)
+	var cuff := FpsModels.part(bracer, CRIMSON, elbow * 0.3, 0.0)
+	cuff.basis = arm.basis
+	cuff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	forearm.add_child(cuff)
 	var haft := Node3D.new()  # tilted so the head shows above the hand
 	haft.rotation = Vector3(-0.55, 0.0, 0.16)
 	root.add_child(haft)
