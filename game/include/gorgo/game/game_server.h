@@ -6,7 +6,8 @@
 //            their hero (or of their Standards).
 //   Theban   all of their own units and tooth fields; the Spartan hero and
 //            Standards only while within 45 m of one of their units or
-//            buildings (fog of war).
+//            buildings (fog of war). Thebes and Athens see through each other's
+//            units and buildings, unless either holds the other enemy.
 // Snapshot rates: Spartan 60 Hz, Theban 20 Hz.
 //
 // Empty seats are played by bots. A person who joins takes a bot's seat; if
@@ -152,6 +153,7 @@ private:
     void send_snapshots();
     void send_events();
     bool interested(uint16_t client, const net::EntityInfo& e) const;
+    bool rival_city(uint8_t player, uint8_t owner) const;  // `owner` is the other city, and the two are at war
     struct Pending {
         uint32_t id = 0;
         uint8_t type = 0;
