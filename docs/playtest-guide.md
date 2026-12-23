@@ -23,7 +23,7 @@ note whatever feels wrong.
 ## Start
 
 ```
-tools/play.sh --pace standard      # 360 Kleos or 20 minutes; bots fill the empty seats
+tools/play.sh --pace standard      # 360 Kleos or 25 minutes; bots fill the empty seats
 ```
 
 To join someone else's game instead: `tools/play.sh --join THEIR_IP` (see [features/joining.md](features/joining.md)).
