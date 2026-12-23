@@ -23,7 +23,7 @@ bool Sim::find_target(const Unit& u, float range, uint32_t& out) const {
     // Monsters are nobody's friends, whatever the relations menu says. Fighters go for one that comes near, from
     // farther off for one that has just bitten a Worker or a Trader, and for the Hydra or a den's beast on sight.
     for (const auto& [id, b] : beasts_) {
-        if (b.hp <= 0 || u.kind == UnitKind::Worker || u.kind == UnitKind::Trader || in_maze(u.pos) != in_maze(b.pos)) continue;
+        if (b.hp <= 0 || u.spurn > 0 || u.kind == UnitKind::Worker || u.kind == UnitKind::Trader || in_maze(u.pos) != in_maze(b.pos)) continue;
         if (beast_aloft(b) && stats_of(u.kind).reach < 4.0f) continue;  // high on the wing: no blade reaches it yet
         const float away = distance(u.pos, b.pos), d = away - (beast_radius(b) - 0.1f);
         const float notice = in_maze(u.pos) || b.kind == kHydra ? range : b.raiding > 0 ? kBeastDefend : kBeastNotice;
@@ -187,6 +187,7 @@ void Sim::tick_unit(Unit& u, float dt) {
     u.shield_broken = std::max(0.0f, u.shield_broken - dt);
     u.stun = std::max(0.0f, u.stun - dt);
     u.repath_in -= dt;
+    u.spurn = std::max(0.0f, u.spurn - dt);
     u.moving = false;
     u.rush_cd = std::max(0.0f, u.rush_cd - dt);
     if (u.stun > 0) {  // a war cry rooted it
@@ -219,6 +220,7 @@ void Sim::tick_unit(Unit& u, float dt) {
             u.resume_attack_move = u.order == Unit::Order::AttackMove;
             u.order = Unit::Order::Attack;
             u.target = t;
+            u.hunting = beasts_.count(t) > 0, u.post = u.pos;
             u.path.clear();
             u.repath_in = 0;
         }
@@ -280,6 +282,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                 uint32_t t = 0;
                 if (find_target(u, kAggroAttackMove, t) && !buildings_.count(t)) {
                     u.target = t;
+                    u.hunting = beasts_.count(t) > 0, u.post = u.pos;
                     u.path.clear();
                     return;
                 }
@@ -292,7 +295,27 @@ void Sim::tick_unit(Unit& u, float dt) {
                 u.order = u.resume_attack_move ? Unit::Order::AttackMove : Unit::Order::Idle;
                 u.repath_in = 0;
                 u.stall = 0;
+                // The monster they went for is dead or gone: back to where they stood.
+                if (u.hunting && !u.resume_attack_move && !u.escort && !deep && distance(u.pos, u.post) > kArriveRadius) u.order = Unit::Order::Move, u.goal = u.post, u.stall_clock = 0, u.stall_ref = u.pos;
+                u.hunting = false;
                 return;
+            }
+            // A monster can run or wander a long way: one who went for it unasked does not follow it over the whole map.
+            if (beast && u.hunting && !deep) {
+                const Unit* cart = u.escort ? find_unit(u.escort) : nullptr;
+                if (distance(u.pos, cart ? cart->pos : u.post) > kBeastChase) {
+                    u.target = 0;
+                    u.hunting = false;
+                    u.spurn = kBeastSpurnS;
+                    u.path.clear();
+                    u.repath_in = 0;
+                    u.stall = 0;
+                    if (u.resume_attack_move) u.order = Unit::Order::AttackMove;
+                    else if (u.escort) u.order = Unit::Order::Idle;  // back to the cart
+                    else u.order = Unit::Order::Move, u.goal = u.post;
+                    u.stall_clock = 0, u.stall_ref = u.pos;
+                    return;
+                }
             }
             const float edge = distance(u.pos, tpos) - tradius - s.radius;
             // A ranged unit (slinger) needs a clear line; the others reach only a few steps.

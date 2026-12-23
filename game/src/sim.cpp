@@ -404,6 +404,8 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         u->next_jobs.clear();
         u->target = 0;
         u->resume_attack_move = false;
+        u->hunting = false;  // an order from the player is followed as far as it goes
+        u->spurn = 0;
         u->path.clear();
         u->path_index = 0;
         u->escort = 0;  // a new order ends the escort
@@ -461,6 +463,7 @@ CommandResult Sim::escort_command(uint8_t player_index, const Command& c) {
         u->escort = cart->id;
         u->order = Unit::Order::Idle;
         u->target = 0;
+        u->hunting = false;
         u->path.clear();
         ++applied;
     }
