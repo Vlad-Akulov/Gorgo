@@ -680,6 +680,7 @@ func _trade_mark(key: String, color: Color, radius: float, height: float, pos: V
 		if model == null:
 			model = Models.built(entity)
 		if model != null:
+			model.set_meta("legs", LegRig.rig_beast(entity, model))  # (empty for all but the beasts)
 			var holder := Node3D.new()
 			holder.add_child(model)
 			add_child(holder)
@@ -702,6 +703,10 @@ func _trade_mark(key: String, color: Color, radius: float, height: float, pos: V
 		mark.rotation.y = atan2(-(mark.position.x - from.x), -(mark.position.z - from.z))
 		if entity == "gods_giant":
 			UnitMotion.stride(mark.get_child(0) as Node3D, from.distance_to(mark.position))
+		elif mark.get_child(0).has_meta("legs"):
+			var walked := float(mark.get_meta("walked", 0.0)) + from.distance_to(mark.position)
+			mark.set_meta("walked", walked)
+			LegRig.trot(mark.get_child(0).get_meta("legs"), walked, 1.0)
 
 const BEAST_MODELS := ["calydonian_boar", "wolf_pack_wolf", "nemean_lion", "lycaon_werewolf", "lernaean_hydra_small"]
 
