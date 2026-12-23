@@ -821,6 +821,9 @@ private:
     std::shared_ptr<const GameMap> maze_;
     void refresh_blocks();
     Vec2 roam_target(Beast& b, float dt);
+    bool roams_free(const Beast& b) const;           // no home: starts, wanders and returns anywhere in the wilds
+    // A walkable spot out of the towns and away from the starts. Appearing there must be unseen; else it is a next leg.
+    Vec2 wild_spot(uint32_t salt, Vec2 otherwise, bool appearing = true) const;
     bool settled(Vec2 p) const;  // within a town's noise: beasts keep out and leave its units alone
     void bite_unit(const Beast& b, Unit& u, int damage);
     std::vector<MazePortal> portals_;

@@ -9,12 +9,48 @@ namespace gorgo::game {
 namespace {
 constexpr float kSettledRadius = 30.0f;
 constexpr float kWorkedRadius = 15.0f;
+constexpr float kStartClear = 70.0f;     // a beast never appears this near a side's starting ground
+constexpr float kUnseenFrom = 60.0f;     // nor this near a Spartan
+constexpr float kUnseenTown = 60.0f, kUnseenUnit = 40.0f;  // nor where a city is likely to be looking
+constexpr float kHopMin = 40.0f, kHopMax = 140.0f;         // a leg of its wandering: long hops would all cross the middle
+constexpr float kWanderPace = 1.6f;      // of the pacing speed, for one crossing the map
+constexpr float kWanderStuck = 60.0f;    // seconds without reaching the next corner of its way before it picks another
+uint32_t scatter(uint32_t x) {  // splitmix-like, the same everywhere
+    x = (x ^ (x >> 16)) * 0x45d9f3bu;
+    x = (x ^ (x >> 16)) * 0x45d9f3bu;
+    return x ^ (x >> 16);
+}
+}
+
+// Beasts have no country of their own: unless a match names spots for them, they turn up anywhere out in the wilds.
+bool Sim::roams_free(const Beast& b) const {
+    return !b.summoned && config_.objectives.beast_roam_radius > 0 && config_.objectives.beast_spots.empty() && !(maze_ != nullptr && in_maze(b.home));
+}
+
+Vec2 Sim::wild_spot(uint32_t salt, Vec2 otherwise, bool appearing) const {
+    for (uint32_t i = 0; i < 64; ++i) {
+        const uint32_t h = scatter(config_.weapon_seed * 2654435761u + salt * 40503u + i * 97u + 1u);
+        const Vec2 p{float(h & 0xFFFFu) / 65536.0f * map_->world_width(), float(h >> 16) / 65536.0f * map_->world_height()};
+        if (!map_->walkable(p) || settled(p) || (shop_open() && distance(p, shop_.pos) < 25.0f)) continue;
+        if (!appearing && (distance(p, otherwise) < kHopMin || distance(p, otherwise) > kHopMax)) continue;  // the next leg
+        bool clear = true;
+        for (const char* side : {"sparta", "thebes", "athens"})
+            clear = clear && (!map_->has_start(side) || distance(p, map_->start(side)) > kStartClear);
+        if (appearing) {  // out of everyone's sight
+            for (const auto& [id, hero] : heroes_) clear = clear && (!hero.alive || distance(p, hero.pos) > kUnseenFrom);
+            for (const auto& [id, b] : buildings_) clear = clear && (b.hp <= 0 || distance(p, b.pos) > kUnseenTown);
+            for (const auto& [id, u] : units_) clear = clear && (u.hp <= 0 || distance(p, u.pos) > kUnseenUnit);
+        }
+        if (clear && !map_->find_path(map_->start("sparta"), p).empty()) return p;  // somewhere that can be walked to
+    }
+    return otherwise;
 }
 
 void Sim::init_objectives() {
     const ObjectiveConfig& c = config_.objectives;
     const float w = map_->world_width(), h = map_->world_height();
     std::vector<Vec2> beasts = c.beast_spots;
+    const bool anywhere = beasts.empty() && c.beast_roam_radius > 0;
     if (beasts.empty()) {
         const Vec2 frac[] = {{0.15f, 0.8f}, {0.85f, 0.8f}, {0.3f, 0.62f}, {0.7f, 0.6f}, {0.5f, 0.74f}, {0.1f, 0.55f}};
         for (int i = 0; i < c.beast_count && i < 6; ++i) beasts.push_back({frac[i].x * w, frac[i].y * h});
@@ -23,6 +59,7 @@ void Sim::init_objectives() {
         Beast b;
         b.id = new_id();
         b.home = b.pos = map_->nearest_walkable(s);
+        if (anywhere) b.home = b.pos = wild_spot(b.id, b.pos);
         b.kind = uint8_t(beasts_.size() % 4);
         b.hp = int(float(c.beast_hp) * beast_kind(b.kind).hp);
         b.angle = float(beasts_.size()) * 1.7f;
@@ -110,7 +147,12 @@ void Sim::tick_objectives(float dt) {
     for (auto& [id, b] : beasts_) {
         if (b.hp <= 0) {
             b.respawn -= dt;
-            if (b.respawn <= 0) b.hp = int(float(c.beast_hp) * beast_kind(b.kind).hp), b.pos = b.home, b.respawn = 0, b.chasing = false;
+            if (b.respawn <= 0) {
+                if (roams_free(b)) b.home = wild_spot(b.id + uint32_t(tick_count_), b.home);  // back somewhere else
+                b.hp = int(float(c.beast_hp) * beast_kind(b.kind).hp), b.pos = b.home, b.respawn = 0, b.chasing = false;
+                b.path.clear();
+                b.rest = 0;
+            }
             continue;
         }
         if (distance(b.seen, b.pos) > 4.0f) b.seen = b.pos;
@@ -121,18 +163,20 @@ void Sim::tick_objectives(float dt) {
         float best = c.beast_aggro * bk.aggro * (rouse_left_ > 0 ? config_.gods.rouse_aggro_mult : 1.0f);
         const bool below = maze_ != nullptr && in_maze(b.home);  // a Labyrinth room's beast: its own walls and prey
         const Vec2 shift = below ? Vec2{kMazeWorldX, 0} : Vec2{};
+        const bool free = roams_free(b);
+        const float leash = c.beast_leash * (rouse_left_ > 0 ? config_.gods.rouse_aggro_mult : 1.0f);
         for (auto& [hid, h] : heroes_) {
             if (!h.alive || h.shield > 0 || in_maze(h.pos) != below) continue;
             const float d = distance(h.pos, b.pos);
             if (below && d > 0.1f && maze_->ray_distance(b.pos - shift, (h.pos - b.pos) * (1.0f / d), d) < d - 0.1f) continue;  // not through walls
-            if (d < best && distance(h.pos, b.home) < c.beast_leash * (rouse_left_ > 0 ? config_.gods.rouse_aggro_mult : 1.0f)) best = d, prey = &h;
+            if (d < best && (free || distance(h.pos, b.home) < leash)) best = d, prey = &h;
         }
         // Every side's units are prey too: the nearest of hero or unit wins.
         Unit* meat = nullptr;
         for (auto& [uid, u] : units_) {
-            if (below || u.hp <= 0 || settled(u.pos)) continue;
+            if (below || u.hp <= 0 || settled(u.pos) || (free && config_.match_seconds - seconds_left_ < c.beast_peace_s)) continue;  // the cities get their start in peace
             const float d = distance(u.pos, b.pos);
-            if (d < best && distance(u.pos, b.home) < c.beast_leash * (rouse_left_ > 0 ? config_.gods.rouse_aggro_mult : 1.0f)) best = d, meat = &u, prey = nullptr;
+            if (d < best && (free || distance(u.pos, b.home) < leash)) best = d, meat = &u, prey = nullptr;
         }
         b.chasing = prey != nullptr || meat != nullptr;
         if (!below && tick_beast_rush(b, prey, dt)) continue;
@@ -156,7 +200,7 @@ void Sim::tick_objectives(float dt) {
             speed = c.beast_pace_speed;
         } else {
             target = roam_target(b, dt);
-            speed = c.beast_pace_speed;
+            speed = c.beast_pace_speed * (free ? kWanderPace : 1.0f);
         }
         Vec2 d = target - b.pos;
         float len = length(d);
@@ -172,6 +216,13 @@ void Sim::tick_objectives(float dt) {
                     }
         }
         if (len > 0.05f && !((prey || meat) && best <= c.beast_reach * 0.8f)) b.pos = (below ? *maze_ : *map_).move_and_slide(b.pos - shift, d * (std::min(len, speed * dt) / len), 0.6f) + shift;
+        // caught on a corner of the land while wandering (stopped, or sliding to and fro): choose another way
+        if (!free || b.chasing || b.path_index >= b.path.size()) {
+            b.snagged = 0, b.anchor = b.pos;
+        } else if ((b.snagged += dt) >= 5.0f) {
+            if (distance(b.anchor, b.pos) < 4.0f) b.path.clear(), b.rest = 0;
+            b.snagged = 0, b.anchor = b.pos;
+        }
     }
     for (auto it = beasts_.begin(); it != beasts_.end();) it = (it->second.summoned && it->second.hp <= 0) ? beasts_.erase(it) : std::next(it);
     // ---- relic
@@ -237,11 +288,12 @@ void Sim::riddle_reset() {
 
 // Where a wandering beast is heading now: a path to some spot in its country, a short rest, then another.
 Vec2 Sim::roam_target(Beast& b, float dt) {
-    while (b.path_index < b.path.size() && distance(b.pos, b.path[b.path_index]) < 1.0f) ++b.path_index;
+    const bool free = roams_free(b);
+    while (b.path_index < b.path.size() && distance(b.pos, b.path[b.path_index]) < 1.0f) ++b.path_index, b.rest = 0;
     if (b.path_index < b.path.size()) {
         // stuck against something for long enough: think again
         b.rest -= dt;
-        if (b.rest > -20.0f) return b.path[b.path_index];
+        if (b.rest > -(free ? kWanderStuck : 20.0f)) return b.path[b.path_index];
         b.path.clear();
     }
     if (b.rest > 0) {
@@ -251,7 +303,7 @@ Vec2 Sim::roam_target(Beast& b, float dt) {
     const uint32_t h = (b.id * 2654435761u) ^ (++b.roams * 40503u * 2246822519u);
     const float angle = float(h % 6283u) / 1000.0f;
     const float reach = config_.objectives.beast_roam_radius * (0.35f + 0.65f * float((h >> 13) % 1000u) / 1000.0f);
-    const Vec2 goal = b.home + Vec2{std::cos(angle), std::sin(angle)} * reach;
+    const Vec2 goal = free ? wild_spot(b.id * 131u + b.roams, b.pos, false) : b.home + Vec2{std::cos(angle), std::sin(angle)} * reach;
     b.path.clear();
     b.path_index = 0;
     b.rest = float(1 + (h >> 23) % 3u);
