@@ -482,7 +482,9 @@ TEST(sim_the_hero_is_faster_than_every_unit_kind) {
 
 TEST(sim_a_hero_walking_away_cannot_be_caught_by_any_single_unit) {
     for (UnitKind kind : {UnitKind::Runner, UnitKind::Shieldwall, UnitKind::Brute}) {
-        Sim s(open_field());
+        SimConfig cfg;
+        cfg.objectives.beast_count = 0;  // only the unit may touch him
+        Sim s(open_field(), cfg);
         const uint8_t sp = s.add_player(Faction::Sparta, "s", false);
         const uint8_t th = s.add_player(Faction::Thebes, "t", false);
         s.begin_match();
@@ -559,6 +561,8 @@ TEST(sim_a_bash_breaks_the_shield_for_a_few_seconds) {
     s.set_hero_input(sp, in);
     run(s, 0.6);
     CHECK(s.units().at(id).shield_broken > 0);
+    CHECK(s.units().at(id).stun > 1.0f);                  // stunned ...
+    CHECK(std::fabs(s.units().at(id).heading) < 0.1f);    // ... and turned round: its back is to the hero
     // while the shield is down a javelin does full damage
     Unit& u2 = const_cast<Unit&>(s.units().at(id));
     u2.order = Unit::Order::Idle;

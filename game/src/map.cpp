@@ -294,6 +294,18 @@ Vec2 GameMap::push_out(Vec2 p, float radius) const {
     return p;
 }
 
+bool GameMap::in_solid(Vec2 p) const {
+    if (!solid_count_) return false;
+    const int cx = tile_of(p.x), cy = tile_of(p.y);
+    for (int ty = cy - 1; ty <= cy + 1; ++ty)
+        for (int tx = cx - 1; tx <= cx + 1; ++tx) {
+            if (!in_bounds_tile(tx, ty)) continue;
+            for (const Solid& s : solids_[size_t(ty) * size_t(width_) + size_t(tx)])
+                if (distance(p, s.pos) < s.radius * 0.7f) return true;  // the radius is the body; only its heart stops a shot
+        }
+    return false;
+}
+
 bool GameMap::crosses_block(Vec2 a, Vec2 b, float radius) const {
     for (const Block& k : blocks_) {
         const float hx = k.half.x + radius, hy = k.half.y + radius;
@@ -344,7 +356,7 @@ float GameMap::blocker_height_tile(int tx, int ty) const {
     const TerrainType* t = terrain_at_tile(tx, ty);
     if (!t) return 100.0f;
     if (t->name == "mountain") return 40.0f;
-    if (t->name == "forest") return 6.0f;
+    if (t->name == "forest") return 0.0f;  // open ground: only the trunks drawn on it (solids) stop a shot
     return t->walkable ? 0.0f : (t->name == "water" ? 0.0f : 40.0f);
 }
 

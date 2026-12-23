@@ -232,6 +232,8 @@ TEST(stability_a_burst_of_events_arrives_complete) {
     s.add(Faction::Spectator);
     s.run(360.0);  // bots raise their towns
     Sim& sim = s.server->sim_for_tests();
+    // however the bots' match went, make sure there is more of an army than one message can report
+    for (size_t i = 0; i < kMaxEventsPerMessage; ++i) sim.spawn_unit(1, UnitKind::Runner, {100.0f + float(i), 100.0f});
     std::vector<uint32_t> ids;
     for (const auto& [id, u] : sim.units()) ids.push_back(id);
     CHECK(ids.size() > kMaxEventsPerMessage);

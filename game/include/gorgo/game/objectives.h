@@ -11,13 +11,14 @@
 namespace gorgo::game {
 
 struct ObjectiveConfig {
-    // Beasts: neutral animals that pace around their home, charge a hero that comes close and bite. Javelins kill them.
+    // Beasts: neutral animals that roam the country round their home and go for any hero or unit that comes close.
     int beast_count = 4;
     int beast_hp = 90;                 // three javelins with the base 33
     float beast_pace_radius = 5.0f;    // metres around home
     float beast_pace_speed = 2.5f;
     float beast_aggro = 12.0f;
-    float beast_leash = 28.0f;         // gives up and walks home beyond this from home
+    float beast_roam_radius = 30.0f;   // wanders this far from home (0 = paces round it)
+    float beast_leash = 45.0f;         // gives up and walks home beyond this from home
     float beast_chase_speed = 6.0f;    // a hero (12 m/s) always outruns one
     float beast_reach = 2.0f;
     int beast_bite = 8;                // hp per bite
@@ -59,6 +60,11 @@ struct Beast {
     float respawn = 0;      // seconds until it is back (0 = alive)
     float bite_cd = 0;
     float angle = 0;        // pacing phase
+    Vec2 seen;              // as Unit::seen
+    std::vector<Vec2> path; // the way to where it is wandering
+    size_t path_index = 0;
+    float rest = 0;         // seconds it stands before wandering on
+    uint32_t roams = 0;     // how many places it has picked: seeds the next
     bool chasing = false;
     bool summoned = false;  // called by the Gods: gone for good when killed
     uint8_t kind = 0;       // 0 boar, 1 wolf, 2 lion, 3 werewolf (kBeastKinds)

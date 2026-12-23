@@ -98,6 +98,8 @@ public:
         float radius = 0;
     };
     void add_solid(Solid s);
+    // Is `p` inside the trunk or wall of one of them? Shots stop there.
+    bool in_solid(Vec2 p) const;
     size_t solid_count() const { return solid_count_; }
     // Buildings and mines: boxes that come and go during a match (footprint() below), replaced as a whole.
     struct Block {

@@ -272,6 +272,7 @@ struct Unit {
     uint8_t burn_owner = 0;
     float chill = 0;           // seconds left slowed to half speed
     float shield_broken = 0;   // shieldwall: seconds left with the shield knocked aside by a bash
+    Vec2 seen;                 // where it was a moment ago: where a player still sees it, so a shot there counts
     bool moving = false;
     int cargo = 0;             // goods a Trader carries
     int timber = 0;            // Theban wood an Athenian Trader carries
@@ -758,6 +759,9 @@ private:
     std::shared_ptr<GameMap> map_;  // the sim's own copy: buildings block it, and the Gods can reshape it
     std::shared_ptr<const GameMap> maze_;
     void refresh_blocks();
+    Vec2 roam_target(Beast& b, float dt);
+    bool settled(Vec2 p) const;  // within a town's noise: beasts keep out and leave its units alone
+    void bite_unit(const Beast& b, Unit& u, int damage);
     std::vector<MazePortal> portals_;
     SimConfig config_;
     std::vector<Player> players_;

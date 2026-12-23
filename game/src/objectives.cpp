@@ -6,6 +6,11 @@
 
 namespace gorgo::game {
 
+namespace {
+constexpr float kSettledRadius = 30.0f;
+constexpr float kWorkedRadius = 15.0f;
+}
+
 void Sim::init_objectives() {
     const ObjectiveConfig& c = config_.objectives;
     const float w = map_->world_width(), h = map_->world_height();
@@ -99,6 +104,8 @@ void Sim::tick_objectives(float dt) {
             if (b.respawn <= 0) b.hp = int(float(c.beast_hp) * beast_kind(b.kind).hp), b.pos = b.home, b.respawn = 0, b.chasing = false;
             continue;
         }
+        if (distance(b.seen, b.pos) > 4.0f) b.seen = b.pos;
+        else b.seen = b.seen + (b.pos - b.seen) * std::min(1.0f, dt / 0.15f);
         b.bite_cd = std::max(0.0f, b.bite_cd - dt);
         Hero* prey = nullptr;
         const BeastKind& bk = beast_kind(b.kind);
@@ -111,32 +118,36 @@ void Sim::tick_objectives(float dt) {
             if (below && d > 0.1f && maze_->ray_distance(b.pos - shift, (h.pos - b.pos) * (1.0f / d), d) < d - 0.1f) continue;  // not through walls
             if (d < best && distance(h.pos, b.home) < c.beast_leash * (rouse_left_ > 0 ? config_.gods.rouse_aggro_mult : 1.0f)) best = d, prey = &h;
         }
-        // Traders (Theban or a merchants' caravan) walking the wilds are prey too: the nearest of hero or Trader wins.
-        Unit* trader = nullptr;
+        // Every side's units are prey too: the nearest of hero or unit wins.
+        Unit* meat = nullptr;
         for (auto& [uid, u] : units_) {
-            if (below || u.kind != UnitKind::Trader || u.hp <= 0) continue;
+            if (below || u.hp <= 0 || settled(u.pos)) continue;
             const float d = distance(u.pos, b.pos);
-            if (d < best && distance(u.pos, b.home) < c.beast_leash * (rouse_left_ > 0 ? config_.gods.rouse_aggro_mult : 1.0f)) best = d, trader = &u, prey = nullptr;
+            if (d < best && distance(u.pos, b.home) < c.beast_leash * (rouse_left_ > 0 ? config_.gods.rouse_aggro_mult : 1.0f)) best = d, meat = &u, prey = nullptr;
         }
-        b.chasing = prey != nullptr || trader != nullptr;
+        b.chasing = prey != nullptr || meat != nullptr;
         Vec2 target;
         float speed;
-        if (prey || trader) {
-            target = prey ? prey->pos : trader->pos, speed = c.beast_chase_speed * bk.speed;
+        if (prey || meat) {
+            b.path.clear();
+            target = prey ? prey->pos : meat->pos, speed = c.beast_chase_speed * bk.speed;
             if (best <= c.beast_reach && b.bite_cd <= 0) {
                 b.bite_cd = c.beast_bite_period;
                 if (prey) hurt_hero(prey->id, int(float(c.beast_bite) * bk.bite), 0);  // an animal's kill gives Thebes nothing
-                else damage_unit(*trader, int(float(c.beast_bite) * bk.bite), 255);
+                else bite_unit(b, *meat, int(float(c.beast_bite) * bk.bite));
             }
-        } else {
+        } else if (below || c.beast_roam_radius <= 0) {
             b.angle += 0.4f * dt;
             target = b.home + Vec2{std::cos(b.angle), std::sin(b.angle)} * (below ? 3.0f : c.beast_pace_radius);
+            speed = c.beast_pace_speed;
+        } else {
+            target = roam_target(b, dt);
             speed = c.beast_pace_speed;
         }
         Vec2 d = target - b.pos;
         float len = length(d);
-        // Once the Gods have reshaped the ground, a straight line may end in a new crag or river: go round it.
-        if (!below && !edits_.empty() && len > 1.0f) {
+        // A straight line may end in a mountain, a river or a crag the Gods raised: go round it.
+        if (!below && (prey || meat) && len > 1.0f) {
             bool blocked = false;
             for (float t = 1.0f; t < std::min(len, 24.0f) && !blocked; t += 1.0f) blocked = !map_->walkable(b.pos + d * (t / len));
             if (blocked)
@@ -146,7 +157,7 @@ void Sim::tick_objectives(float dt) {
                         break;
                     }
         }
-        if (len > 0.05f && !((prey || trader) && best <= c.beast_reach * 0.8f)) b.pos = (below ? *maze_ : *map_).move_and_slide(b.pos - shift, d * (std::min(len, speed * dt) / len), 0.6f) + shift;
+        if (len > 0.05f && !((prey || meat) && best <= c.beast_reach * 0.8f)) b.pos = (below ? *maze_ : *map_).move_and_slide(b.pos - shift, d * (std::min(len, speed * dt) / len), 0.6f) + shift;
     }
     for (auto it = beasts_.begin(); it != beasts_.end();) it = (it->second.summoned && it->second.hp <= 0) ? beasts_.erase(it) : std::next(it);
     // ---- relic
@@ -210,6 +221,52 @@ void Sim::riddle_reset() {
     riddle_time_ = 0;
 }
 
+// Where a wandering beast is heading now: a path to some spot in its country, a short rest, then another.
+Vec2 Sim::roam_target(Beast& b, float dt) {
+    while (b.path_index < b.path.size() && distance(b.pos, b.path[b.path_index]) < 1.0f) ++b.path_index;
+    if (b.path_index < b.path.size()) {
+        // stuck against something for long enough: think again
+        b.rest -= dt;
+        if (b.rest > -20.0f) return b.path[b.path_index];
+        b.path.clear();
+    }
+    if (b.rest > 0) {
+        b.rest -= dt;
+        return b.pos;
+    }
+    const uint32_t h = (b.id * 2654435761u) ^ (++b.roams * 40503u * 2246822519u);
+    const float angle = float(h % 6283u) / 1000.0f;
+    const float reach = config_.objectives.beast_roam_radius * (0.35f + 0.65f * float((h >> 13) % 1000u) / 1000.0f);
+    const Vec2 goal = b.home + Vec2{std::cos(angle), std::sin(angle)} * reach;
+    b.path.clear();
+    b.path_index = 0;
+    b.rest = float(1 + (h >> 23) % 3u);
+    if (!map_->walkable(goal) || (shop_open() && distance(goal, shop_.pos) < 25.0f)) return b.pos;
+    if (settled(goal)) return b.pos;  // they keep to the wilds
+    b.path = map_->find_path(b.pos, goal);
+    return b.pos;
+}
+
+bool Sim::settled(Vec2 p) const {
+    for (const auto& [id, b] : buildings_)
+        if (b.hp > 0 && b.kind != BuildingKind::Standard && distance(p, b.pos) < kSettledRadius) return true;
+    for (const auto& [id, n] : nodes_)
+        if (distance(p, n.pos) < kWorkedRadius) return true;  // miners are a crowd of their own
+    return false;
+}
+
+// A bitten fighter that is not under orders to march turns on the beast.
+void Sim::bite_unit(const Beast& b, Unit& u, int damage) {
+    damage_unit(u, damage, 255);
+    const bool fights = u.kind != UnitKind::Worker && u.kind != UnitKind::Trader && u.kind != UnitKind::Drummer;
+    if (u.hp <= 0 || !fights || u.order == Unit::Order::Move || u.order == Unit::Order::Attack) return;
+    u.resume_attack_move = u.order == Unit::Order::AttackMove;
+    u.order = Unit::Order::Attack;
+    u.target = b.id;
+    u.path.clear();
+    u.repath_in = 0;
+}
+
 // A javelin that hit beast `id`: returns true if it was a beast.
 bool Sim::hit_beast(uint32_t id, int damage, uint8_t attacker) {
     auto it = beasts_.find(id);
@@ -219,6 +276,7 @@ bool Sim::hit_beast(uint32_t id, int damage, uint8_t attacker) {
     emit({Event::Type::Hit, id, attacker, b.pos, {}, damage});
     if (b.hp <= 0) {
         b.hp = 0, b.respawn = config_.objectives.beast_respawn_s, b.chasing = false;
+        if (attacker >= players_.size() || players_[attacker].faction != Faction::Sparta) return true;  // the city's own defence earns no bounty
         const float pay = beast_kind(b.kind).reward;
         const int drachma = int(float(config_.objectives.beast_drachma) * pay);
         pay_spartan(attacker, drachma, int(float(config_.objectives.beast_kleos) * pay));

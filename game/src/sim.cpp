@@ -21,6 +21,7 @@ constexpr float kBashReach = 3.0f;
 // (full damage and slowed), and a hit in the back does double.
 constexpr int kShieldFrontPercent = 55;
 constexpr float kShieldBreakTime = 3.0f;
+constexpr float kSeenLag = 0.15f;  // how far behind Unit::seen trails, in seconds
 constexpr float kBrokenSpeedFactor = 0.5f;
 constexpr int kShieldBackMultiplier = 2;
 constexpr float kBashKnockback = 3.0f;
@@ -747,7 +748,10 @@ void Sim::bash_hit(Hero& h) {
         if (d > kBashReach + stats_of(u.kind).radius || dot(normalized(v), dir) < 0.35f) continue;
         u.pos = map_->move_and_slide(u.pos, dir * kBashKnockback, stats_of(u.kind).radius);
         u.path.clear();
-        if (u.kind == UnitKind::Shieldwall) u.shield_broken = kShieldBreakTime;  // rammed: the shield is knocked aside
+        if (u.kind == UnitKind::Shieldwall) {  // rammed: stunned and spun round, so its back is to the Spartan
+            u.shield_broken = u.stun = kShieldBreakTime;
+            u.heading = std::atan2(dir.y, dir.x);
+        }
         damage_unit(u, bash_damage(h.owner), h.owner);  // a shield does not help against being rammed
     }
 }
@@ -947,7 +951,12 @@ void Sim::follow_path(Unit& u, float speed, float dt) {
 }
 
 void Sim::tick_units(float dt) {
-    for (auto& [id, u] : units_) tick_unit(u, dt);
+    const float catch_up = std::min(1.0f, dt / kSeenLag);
+    for (auto& [id, u] : units_) {
+        if (distance(u.seen, u.pos) > 4.0f) u.seen = u.pos;  // new, or moved in one jump
+        else u.seen = u.seen + (u.pos - u.seen) * catch_up;
+        tick_unit(u, dt);
+    }
     separate_units();
 }
 
@@ -1068,7 +1077,9 @@ void Sim::tick_unit(Unit& u, float dt) {
             } else if (auto b = buildings_.find(u.target); b != buildings_.end() && b->second.hp > 0) {
                 building = &b->second, tpos = building->pos, tradius = kStandardRadius;
             }
-            if ((!hero && !building) || distance(u.pos, tpos) > kLeash) {
+            Beast* beast = nullptr;
+            if (auto b = beasts_.find(u.target); b != beasts_.end() && b->second.hp > 0) beast = &b->second, tpos = beast->pos, tradius = 0.8f;
+            if ((!hero && !building && !beast) || distance(u.pos, tpos) > kLeash) {
                 u.target = 0;
                 u.path.clear();
                 u.order = u.resume_attack_move ? Unit::Order::AttackMove : Unit::Order::Idle;
@@ -1084,7 +1095,8 @@ void Sim::tick_unit(Unit& u, float dt) {
                 if (u.cooldown <= 0) {
                     u.cooldown = s.period;
                     if (s.reach >= 4.0f) emit({Event::Type::Fire, u.id, u.owner, u.pos, normalized(tpos - u.pos), int(distance(u.pos, tpos) * 100.0f)});  // the sling stone, for the client's tracer
-                    if (hero) damage_hero(*hero, beat_damage);
+                    if (beast) hit_beast(beast->id, beat_damage, u.owner);
+                    else if (hero) damage_hero(*hero, beat_damage);
                     else damage_building(*building, beat_damage, 255);
                 }
                 return;

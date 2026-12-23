@@ -152,3 +152,24 @@ TEST(objectives_the_riddle_times_out) {
     CHECK(!r.sim.stones()[0].lit);
     CHECK_EQ(r.sim.riddle_next(), 1);
 }
+
+TEST(objectives_a_beast_roams_and_goes_for_units_of_any_side_which_fight_back) {
+    SimConfig c;
+    c.objectives.beast_count = 1;
+    c.objectives.beast_spots = {{128.0f, 128.0f}};
+    Rig r(c);
+    float farthest = 0;
+    for (int i = 0; i < 40 * 60; ++i) {
+        r.sim.tick();
+        farthest = std::max(farthest, distance(r.beast().pos, r.beast().home));
+    }
+    CHECK(farthest > 8.0f);
+    const uint32_t id = r.sim.spawn_unit(1, UnitKind::Brute, r.beast().pos + Vec2{6.0f, 0});
+    const int beast_hp = r.beast().hp;
+    const int drachma = r.sim.player(r.sp)->drachma;
+    run(r.sim, 6.0);
+    CHECK(r.sim.units().at(id).hp < stats_of(UnitKind::Brute).hp);
+    CHECK(r.beast().hp < beast_hp);
+    run(r.sim, 20.0);
+    CHECK_EQ(r.sim.player(r.sp)->drachma, drachma);  // the city's defence earns the Spartan nothing
+}

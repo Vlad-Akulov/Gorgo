@@ -91,14 +91,13 @@ static func make(kind: String) -> Node3D:
 		"post": n = _trade_post()
 		"beacon": n = _beacon()
 		"gate": n = _gate()
-		"lair": n = _lair()
 		_: return Node3D.new()
 	n.tree_entered.connect(func() -> void: _animate(n, kind), CONNECT_ONE_SHOT)
 	return n
 
 
 ## Looping idle motion, started when the landmark enters the tree: flames flicker, flags flutter, sails sway,
-## the lantern breathes, lair rings pulse.
+## the lantern breathes.
 static func _animate(root: Node3D, kind: String) -> void:
 	match kind:
 		"beacon":
@@ -125,11 +124,6 @@ static func _animate(root: Node3D, kind: String) -> void:
 				var glow := root.get_node_or_null("glow%d" % i) as OmniLight3D
 				if glow != null:
 					_loop(root, glow, "light_energy", 0.5, 1.0, 0.5 + 0.13 * i)
-		"lair":
-			for i in 2:
-				var ring := root.get_node_or_null("ring%d" % i) as MeshInstance3D
-				if ring != null:
-					_loop(root, ring, "material_override:albedo_color:a", 1.0, 0.35, 0.9 + 0.7 * i)
 
 
 static func _loop(owner_node: Node, target: Object, prop: String, a: Variant, b: Variant, period: float, pingpong := true) -> void:
@@ -138,38 +132,6 @@ static func _loop(owner_node: Node, target: Object, prop: String, a: Variant, b:
 	tw.tween_property(target, prop, b, period * 0.5 if pingpong else period).from(a)
 	if pingpong:
 		tw.tween_property(target, prop, a, period * 0.5)
-
-
-## A beast's ground: a red disc out to where it gives up the chase (28 m), a bright ring at the
-## distance where it notices you (12 m). You only fight it inside the disc.
-static func _lair() -> Node3D:
-	var root := Node3D.new()
-	var disc := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 28.0
-	cm.bottom_radius = 28.0
-	cm.height = 0.05
-	cm.radial_segments = 48
-	disc.mesh = cm
-	disc.material_override = _flat(Color(1.0, 0.2, 0.15, 0.28))
-	disc.position.y = 1.0
-	root.add_child(disc)
-	var ri := 0
-	for r in [28.0, 12.0]:
-		var ring := MeshInstance3D.new()
-		ring.name = "ring%d" % ri
-		ri += 1
-		var tm := TorusMesh.new()
-		tm.outer_radius = r
-		tm.inner_radius = r - (0.7 if r > 20.0 else 0.5)
-		tm.rings = 48
-		tm.ring_segments = 4
-		ring.mesh = tm
-		ring.scale = Vector3(1, 0.05, 1)
-		ring.material_override = _flat(Color(1.0, 0.25, 0.15, 1.0 if r < 20.0 else 0.9))
-		ring.position.y = 1.2
-		root.add_child(ring)
-	return root
 
 
 static func _flat(c: Color) -> StandardMaterial3D:
@@ -259,19 +221,6 @@ static func _gate() -> Node3D:
 	ring.position.y = 0.15
 	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(ring)
-	var tag := Label3D.new()
-	tag.name = "Tag"
-	tag.text = "LABYRINTH GATE"
-	tag.font_size = 56
-	tag.pixel_size = 0.04
-	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	tag.no_depth_test = true
-	tag.position = Vector3(0, 11.5, 0)
-	tag.modulate = Color(1.0, 0.6, 0.5)
-	tag.outline_size = 14
-	tag.set_meta("full", tag.text)
-	tag.add_to_group("map_tags")  # the strategy view shrinks these from high up
-	root.add_child(tag)
 	_gate_surroundings(root)
 	return root
 
