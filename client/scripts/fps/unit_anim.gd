@@ -250,7 +250,7 @@ func _apply_attack(pos: Vector3, rot: Vector3, h: float, t: float) -> void:
 		k = 1.0 - _ease((a - windup_s - STRIKE_S) / RECOIL_S)
 	match attack_style:
 		"thrust":       # quick forward jab
-			pos.z += 0.04 * h * wnd - 0.28 * h * k
+			pos.z += 0.04 * h * wnd - 0.18 * h * k
 			rot.x += 0.06 * wnd - 0.08 * k
 		"swing":        # overhead arc: lean back, whip forward
 			rot.x += 0.40 * wnd - 0.35 * k
@@ -266,7 +266,7 @@ func _apply_attack(pos: Vector3, rot: Vector3, h: float, t: float) -> void:
 			rot.z += sin(t * 55.0) * 0.035 * lift
 			rot.x += 0.06 * lift
 		"ram":          # back off, then surge
-			pos.z += 0.18 * h * wnd - 0.42 * h * k
+			pos.z += 0.18 * h * wnd - 0.26 * h * k  # (farther and a near unit lunges into the camera)
 			rot.x += 0.10 * wnd - 0.10 * k
 		_:
 			pass

@@ -259,7 +259,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                 building = &b->second, tpos = building->pos, tradius = kStandardRadius;
             }
             Beast* beast = nullptr;
-            if (auto b = beasts_.find(u.target); b != beasts_.end() && b->second.hp > 0) beast = &b->second, tpos = beast->pos, tradius = beast_radius(*beast) - 0.1f;
+            if (auto b = beasts_.find(u.target); b != beasts_.end() && b->second.hp > 0) beast = &b->second, tpos = beast->pos, tradius = std::max(beast_radius(*beast) - 0.1f, beast_kind(beast->kind).body - 1.0f);
             if ((!hero && !building && !beast) || distance(u.pos, tpos) > kLeash) {
                 u.target = 0;
                 u.path.clear();

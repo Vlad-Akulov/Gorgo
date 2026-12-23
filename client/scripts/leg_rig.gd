@@ -101,7 +101,8 @@ const BEASTS := {
 	"calydonian_boar": {"top": 0.85, "four": true}, "wolf_pack_wolf": {"top": 0.7, "four": true},
 	"nemean_lion": {"top": 0.95, "four": true}, "lycaon_werewolf": {"top": 1.32, "four": false},
 }
-const TROT_STRIDE_M := 2.4   # ground covered by one full step of each leg
+const TROT_SWING := 0.45      # radians each way
+const TROT_STRIDE_M := 2.4   # used by tests to pose a mid-step
 
 static var _beast_cuts: Dictionary = {}  # mesh RID id -> {leg key -> [ArrayMesh, pivot]}, "body" -> ArrayMesh
 
@@ -133,7 +134,11 @@ static func rig_beast(entity: String, model: Node3D) -> Array:
 
 ## Sets the legs for a beast that has covered `walked` metres; `amount` 0 stands it square.
 static func trot(pivots: Array, walked: float, amount: float) -> void:
-	var a := sin(walked / TROT_STRIDE_M * TAU) * 0.45 * amount
+	if pivots.is_empty():
+		return
+	# one full cycle covers what the planted feet travel (there and back), so they do not skate
+	var stride := 4.0 * (pivots[0] as Node3D).position.y * sin(TROT_SWING)
+	var a := sin(walked / maxf(stride, 0.5) * TAU) * TROT_SWING * amount
 	for p: Node3D in pivots:
 		p.rotation.x = a * float(p.get_meta("swing"))
 

@@ -126,7 +126,7 @@ func tick(delta: float) -> void:
 func _stride_hz() -> float:
 	# Steps scale with speed over body size; a giant strides slowly.
 	var stride_len := height_m * (0.9 if gait == "quadruped" else 0.7)
-	return clampf(speed_mps / stride_len, 0.25, 3.0) if speed_mps > 0.0 else 1.2 / sqrt(height_m)
+	return clampf(speed_mps / stride_len, 0.25, 4.5) if speed_mps > 0.0 else 1.2 / sqrt(height_m)
 
 
 func _apply() -> void:

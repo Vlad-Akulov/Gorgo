@@ -59,12 +59,14 @@ static func drive(e: Dictionary, dt: float, order: int, hp: int, working := fals
 	# tools are swung, whatever the unit does with its hands in a fight (the Theban Worker "casts": it only trembled)
 	anim.attack_style = "swing" if working else str(e["own_attack"])
 	if (order == ATTACK_ORDER and s < 1.5) or (working and s < 0.6):
+		var strike := bool(e.get("strike", false))  # the sim: the blow lands in a moment (kFlagStrike)
 		if anim.state != MonsterAnim.State.ATTACK:
 			anim.set_state(MonsterAnim.State.ATTACK, 0.0)
 			e["swing_ms"] = now
-		elif now - int(e.get("swing_ms", 0)) > 900:
+		elif (strike and not bool(e.get("struck", false))) or (working and now - int(e.get("swing_ms", 0)) > 900):
 			anim.trigger_attack()
 			e["swing_ms"] = now
+		e["struck"] = strike
 	elif s > 7.5:
 		anim.set_state(MonsterAnim.State.CHASE, s)
 	elif s > 0.6:
