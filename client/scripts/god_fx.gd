@@ -387,10 +387,10 @@ func _update_marks(w: Dictionary, t: float) -> void:
 	var blight := float(curses.get("harvest", 0.0)) > 0.0
 	if still or blight:
 		for b in w.get("buildings", []):
-			if int(b[5]) != Net.FACTION_THEBES:
+			if int(b[5]) != Net.FACTION_THEBES and int(b[5]) != Net.FACTION_ATHENS:
 				continue
 			var at := Vector2(float(b[1]), float(b[2]))
-			if still and int(b[4]) == 2:  # tooth fields
+			if still and int(b[4]) == 2:  # tooth fields and agoras
 				_mark("still%d" % int(b[0]), at, 4.0, POWERS[6][1], seen)
 			if blight:
 				_mark("harvest%d" % int(b[0]), at, 3.2 * beat, POWERS[2][1], seen)

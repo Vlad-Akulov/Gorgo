@@ -28,10 +28,13 @@ func _process(dt: float) -> void:
 
 ## Call every frame with the world and the camera; new cue rows ring once.
 func listen(world: Dictionary, cam: Camera3D, parent: Node3D) -> void:
+	var live := {}  # only rows still there: a rematch hands the same ids out again
 	for o in world.get("objectives", []):
-		if int(o[1]) != 11 or _seen.has(int(o[0])):
+		if int(o[1]) != 11:
 			continue
-		_seen[int(o[0])] = true
+		live[int(o[0])] = true
+		if _seen.has(int(o[0])):
+			continue
 		var at := Vector3(float(o[2]), 1.6, float(o[3]))
 		_ring(parent, at)
 		if cam != null:
@@ -40,6 +43,7 @@ func listen(world: Dictionary, cam: Camera3D, parent: Node3D) -> void:
 			var where := "ahead" if absf(a) < 45.0 else ("to your right" if a >= 45.0 and a < 135.0 else ("to your left" if a <= -45.0 and a > -135.0 else "behind you"))
 			_label.text = "A voice of the gods whispers %s..." % where
 			_shown = 3.0
+	_seen = live
 
 
 func _ring(parent: Node3D, at: Vector3) -> void:
