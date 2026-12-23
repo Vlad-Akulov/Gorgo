@@ -365,9 +365,13 @@ MazeHost::Outcome MazeHost::step(const std::vector<Body>& heroes) {
     ++beat_;
     const std::vector<Vec2> pits = traps();
     for (size_t t = 0; t < pits.size(); ++t) {
-        if (trap_phase(t) != 0) continue;
-        for (const Body& b : heroes)
-            if (std::abs(b.pos.x - pits[t].x) <= kTrapHalfM && std::abs(b.pos.y - pits[t].y) <= kTrapHalfM) out.spiked.push_back(b.id);
+        const bool fire = t >= kFireFrom, first = trap_phase(t) == 0;
+        if (!first && !(fire && trap_phase(t) == kTrapBeat / 2)) continue;
+        for (const Body& b : heroes) {
+            const float dx = b.pos.x - pits[t].x;
+            if (std::abs(dx) > kTrapHalfM || std::abs(b.pos.y - pits[t].y) > kTrapHalfM) continue;
+            if (!fire || (dx < 0) == first) out.spiked.push_back(b.id);
+        }
     }
     for (const Body& b : heroes) {
         const auto room_of = [](float cell_m) { return std::clamp(int(std::lround((cell_m - 10.5f) / (4.0f * rooms::kPitch))), 0, rooms::kRooms - 1); };
