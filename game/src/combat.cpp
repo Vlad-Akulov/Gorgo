@@ -180,10 +180,9 @@ void Sim::apply_weapon_hit(Unit& u, const WeaponDef& w, int dmg, Vec2 dir, uint8
     // a maul smashes the shield aside, and so does a falling axe
     if ((w.base == WeaponBase::Maul || w.base == WeaponBase::Axe) && u.kind == UnitKind::Shieldwall) u.shield_broken = kShieldBreak;
     damage_unit(u, dmg, owner);
-    if (w.effect == WeaponEffect::Arc) arc_from(u, dmg * kArcPct / 100, owner);
+    if (w.effect == WeaponEffect::Arc) arc_from(u.pos, u.id, dmg * kArcPct / 100, owner);
     if (u.hp <= 0) {
-        if (w.effect == WeaponEffect::Thirst)
-            if (Hero* h = hero_of(owner); h && h->alive) h->hp = std::min(hero_max_hp(owner), h->hp + kThirstHeal);
+        if (w.effect == WeaponEffect::Thirst) slake(owner);
         return;
     }
     float knock = s.knock;
@@ -205,16 +204,43 @@ void Sim::apply_weapon_hit(Unit& u, const WeaponDef& w, int dmg, Vec2 dir, uint8
     }
 }
 
-// An arcing weapon: the blow jumps to the nearest other unit. It does not jump again from there.
-void Sim::arc_from(const Unit& struck, int damage, uint8_t owner) {
+void Sim::slake(uint8_t owner) {
+    if (Hero* h = hero_of(owner); h && h->alive) h->hp = std::min(hero_max_hp(owner), h->hp + kThirstHeal);
+}
+
+void Sim::strike_beast(uint32_t id, const WeaponDef& w, int damage, Vec2 dir, uint8_t owner) {
+    if (!hit_beast(id, damage, owner)) return;
+    auto it = beasts_.find(id);
+    if (it == beasts_.end()) return;
+    Beast& b = it->second;
+    if (w.effect == WeaponEffect::Arc) arc_from(b.pos, id, damage * kArcPct / 100, owner);
+    if (b.hp <= 0) {
+        if (w.effect == WeaponEffect::Thirst) slake(owner);
+        return;
+    }
+    if (w.effect == WeaponEffect::Burn) b.burn = kBurnSeconds, b.burn_owner = owner;
+    if (w.effect == WeaponEffect::Chill) b.chill = kChillSeconds;
+    if (w.effect == WeaponEffect::Heavy) {  // knocked back and off its stride: a rush it was gathering is lost
+        if (!in_maze(b.pos)) b.pos = map_->move_and_slide(b.pos, dir * (kHeavyKnock * 0.5f), 0.6f);
+        b.windup = b.rush_left = 0;
+        b.winded = std::max(b.winded, kHeavyStun);
+    }
+}
+
+// An arcing weapon: the blow jumps to the nearest other unit or beast. It does not jump again from there.
+void Sim::arc_from(Vec2 at, uint32_t struck, int damage, uint8_t owner) {
     Unit* next = nullptr;
     float best = kArcRadius;
     for (auto& [id, o] : units_) {
-        if (id == struck.id || o.hp <= 0 || o.owner != struck.owner) continue;
-        const float d = distance(o.pos, struck.pos);
+        if (id == struck || o.hp <= 0 || o.owner == owner) continue;
+        const float d = distance(o.pos, at);
         if (d < best) best = d, next = &o;
     }
+    uint32_t beast = 0;
+    for (const auto& [id, b] : beasts_)
+        if (id != struck && b.hp > 0 && distance(b.pos, at) < best) best = distance(b.pos, at), beast = id, next = nullptr;
     if (next) damage_unit(*next, damage, owner);
+    else if (beast) hit_beast(beast, damage, owner);
 }
 
 void Sim::splash(Vec2 at, float radius, int damage, const WeaponDef& w, uint8_t owner, uint32_t except) {
@@ -262,7 +288,7 @@ void Sim::swing_weapon(Hero& h, const WeaponDef& w) {
         if (slam && u.hp > 0) u.stun = std::max(u.stun, kSlamStun);
     }
     for (auto& [id, b] : beasts_)
-        if (b.hp > 0 && in_arc(b.pos, 0.9f)) hit_beast(id, damage, h.owner);
+        if (b.hp > 0 && in_arc(b.pos, 0.9f)) strike_beast(id, w, damage, normalized(b.pos - h.pos), h.owner);
     for (auto it = divines_.begin(); it != divines_.end();) {
         const uint32_t did = it->first;
         const bool hit = in_arc(it->second.pos, 0.6f);
@@ -287,6 +313,24 @@ void Sim::tick_status(float dt) {
             }
         } else {
             u.burn_acc = 0;
+        }
+    }
+    for (auto& [id, b] : beasts_) {
+        if (b.hp <= 0) {
+            b.burn = b.chill = 0;
+            continue;
+        }
+        b.chill = std::max(0.0f, b.chill - dt);
+        if (b.burn > 0) {
+            b.burn -= dt;
+            b.burn_acc += kBurnDps * dt;
+            if (b.burn_acc >= 3.0f) {
+                const int dmg = int(b.burn_acc);
+                b.burn_acc -= float(dmg);
+                hit_beast(id, dmg, b.burn_owner);
+            }
+        } else {
+            b.burn_acc = 0;
         }
     }
 }
@@ -379,7 +423,7 @@ void Sim::tick_projectiles(float dt) {
             for (auto& [id, b] : beasts_) {
                 if (b.hp <= 0 || p.z - map_->ground_height(b.pos) > 2.5f || segment_distance(p.pos, b.seen, b.pos) > 1.2f) continue;
                 if (beast_dodges(b, p)) continue;
-                hit_beast(id, p.damage, p.owner);
+                strike_beast(id, p.weapon, p.damage, flat, p.owner);
                 done = true, what = 5;
                 break;
             }

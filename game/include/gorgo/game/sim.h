@@ -519,6 +519,7 @@ public:
     void damage_hero_for_tests(uint32_t hero_id, int amount);
     // Puts a unit on the map without going through a tooth field (tests only).
     void give_goods_for_tests(uint8_t player, int n) { if (player < players_.size()) players_[player].goods = n; }
+    void summon_beast_for_tests(Vec2 at) { summon_beast(at); }
     bool hit_beast_for_tests(uint32_t id, int damage, uint8_t attacker) { return hit_beast(id, damage, attacker); }
     void set_cargo_for_tests(uint32_t unit_id, int cargo) { if (auto it = units_.find(unit_id); it != units_.end()) it->second.cargo = cargo; }
     void set_grain_for_tests(uint32_t id, int n) { units_.at(id).cargo = n, units_.at(id).grain = true; }
@@ -712,7 +713,9 @@ private:
     void tick_status(float dt);
     void apply_weapon_hit(Unit& u, const WeaponDef& w, int damage, Vec2 dir, uint8_t owner, bool flat_front_block);
     void return_shot(Projectile& p, const Hero& h);
-    void arc_from(const Unit& struck, int damage, uint8_t owner);
+    void arc_from(Vec2 at, uint32_t struck, int damage, uint8_t owner);
+    void slake(uint8_t owner);  // a thirsting weapon's kill heals its wielder
+    void strike_beast(uint32_t id, const WeaponDef& w, int damage, Vec2 dir, uint8_t owner);  // hit_beast plus the effect
     void splash(Vec2 at, float radius, int damage, const WeaponDef& w, uint8_t owner, uint32_t except);
     void cycle_weapon(Hero& h);
     WeaponDef hero_weapon(const Hero& h) const;
