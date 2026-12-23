@@ -151,7 +151,7 @@ def mane(mat):
         return mix(MANE, MANE_TIP, max(0.0, min(1.0, (1.45 - p.z) * 1.4 + (0.8 - p.y) * 1.2)))
 
     hair = flow_hair("manehair", mass, mat, 260, flow, lambda p: 0.37 + max(0.0, min(0.12, (1.1 - p.y) * 0.24)), 0.086, colour,
-                     MANE_TIP, lift=0.10, jitter=0.04, sides=8, rings=10, droop=0.16, flat=0.34, wave=0.16)
+                     MANE_TIP, lift=0.10, jitter=0.04, sides=5, rings=7, droop=0.16, flat=0.34, wave=0.16)
     rim = []
     rnd = random.Random(11)
     # three rows of broad flames around the face, each row behind and between the last
@@ -164,7 +164,7 @@ def mane(mat):
             back = V((0, -1, 0))
             rim.append(tube("rim", [root, root + out * ln * 0.48 + back * ln * 0.16, root + out * ln * 0.70 + back * ln * 0.55,
                                     root + out * ln * 0.90 + back * ln * 0.88],
-                            [0.040, 0.064, 0.042, 0.002], shade, mat, sides=8, flat=0.32, rings=10, tip_color=MANE_TIP if row else MANE))
+                            [0.040, 0.064, 0.042, 0.002], shade, mat, sides=6, flat=0.32, rings=8, tip_color=MANE_TIP if row else MANE))
     return join([mass, hair] + rim, "mane")
 
 
