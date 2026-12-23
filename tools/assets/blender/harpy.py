@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lib import *  # noqa: E402,F403
 
 SKIN, SKIN_DARK = (0.66, 0.70, 0.58), (0.30, 0.34, 0.30)
-PLUME, PLUME_END, COVER, BREAST = (0.14, 0.09, 0.24), (0.52, 0.16, 0.50), (0.24, 0.13, 0.34), (0.42, 0.36, 0.48)
+PLUME, PLUME_END, COVER, BREAST = (0.28, 0.17, 0.48), (0.82, 0.28, 0.72), (0.46, 0.24, 0.62), (0.62, 0.52, 0.72)
 HAIR, HAIR_END = (0.05, 0.03, 0.07), (0.30, 0.08, 0.30)
 SHANK, TALON, LIP, MAW = (0.80, 0.55, 0.12), (0.06, 0.04, 0.04), (0.20, 0.05, 0.10), (0.22, 0.01, 0.03)
 FRAME, CENTER = 1.15, 1.15
