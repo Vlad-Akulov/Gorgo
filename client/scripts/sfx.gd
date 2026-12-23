@@ -136,8 +136,12 @@ func _on_event(ev: Variant) -> void:
 				play("hurt", null, -1.0)  # the Spartan's own wound sounds unlike anyone else's
 			else:
 				play("hit", at, -2.0)
+				if _spartans_own(ev):
+					play("mark", null, -9.0)  # your blow landed: heard at any range, unlike the thump out there
 		"kill":
 			play("kill", at)
+			if _spartans_own(ev):
+				play("mark", null, -5.0, 0.6)
 			if value >= 100:
 				play("crumble", at, -2.0)
 		"standard_planted": play("plant", at)
@@ -194,6 +198,10 @@ func _on_event(ev: Variant) -> void:
 			match int(ev.get("value", 0)):
 				1: play("event_horn", null, 1.0)
 				3: play("triumph", at)
+
+
+func _spartans_own(ev: Dictionary) -> bool:
+	return int(Net.me_faction) == Net.FACTION_SPARTA and int(ev.get("b", -1)) == Net.me_player
 
 
 func _on_command_result(m: Dictionary) -> void:
@@ -330,6 +338,10 @@ func _build(name: String) -> AudioStreamWAV:
 			b = _buf(0.35)
 			_tone(b, 0.0, 0.3, 160.0, 300.0, 0.6, 1, 5.0)
 			_noise(b, 0.0, 0.25, 0.4, 0.3, 8.0, 0.04)
+		"mark":      # your own blow landing: a small dry tick
+			b = _buf(0.08)
+			_tone(b, 0.0, 0.07, 1500.0, 1100.0, 0.5, 0, 45.0)
+			_noise(b, 0.0, 0.015, 0.4, 0.8, 80.0, 0.0)
 		"clank":     # a javelin off a shield
 			b = _buf(0.45)
 			_bell(b, 0.0, 780.0, 0.6, 9.0)
