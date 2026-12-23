@@ -11,7 +11,8 @@ Labyrinth doors move about. Never mirrored.
 
 ## What always holds
 
-- Sparta south, Thebes and Athens north on opposite sides, the port and its bay between them.
+- Sparta south, Thebes and Athens north on opposite sides, the port and its bay between them, open to a northern sea for the
+  ships.
 - One pass over the ridge, about as far from all three starts.
 - Four mines on each side of the ridge. Everything can be walked to.
 - Both Labyrinth doors in the open, one each side of the ridge.

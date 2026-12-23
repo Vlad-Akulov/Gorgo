@@ -43,6 +43,8 @@ TEST(mapgen_every_fresh_map_is_playable_and_evenly_matched) {
                 for (int x = door.tx - 1; x <= door.tx + 1; ++x) CHECK(map->walkable_tile(x, y));
         }
         CHECK(map->solid_count() > 50);
+        // The port's bay opens on the northern sea: the ships have somewhere to sail.
+        for (int x = 0; x < map->width(); ++x) CHECK(!map->walkable_tile(x, 0));
         // One pass over the ridge: with its ground shut, Sparta cannot walk to either city.
         GameMap shut = *map;
         const char rock = shut.terrain_code("mountain");

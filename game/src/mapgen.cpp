@@ -169,7 +169,8 @@ struct Candidate {
             for (int i = dice.range(1, 2); i > 0; --i) blob({dice.range(8, 55), row(dice.range(13, 19))}, dice.range(10, 26), 'W', false);
             for (int i = dice.range(2, 5); i > 0; --i) blob({dice.range(6, 57), row(dice.range(8, 22))}, dice.range(5, 12), 'H', true);
         }
-        // A harbour bay at the port.
+        // The northern coast, so the Merchants' ships have open water to sail, and a harbour bay at the port.
+        for (int x = 0; x < kW; ++x) t[0][size_t(x)] = 'W';
         for (int x = port.x - 3; x <= port.x + 3; ++x)
             for (int y = 0; y < 2; ++y) t[size_t(y)][size_t(x)] = 'W';
         // A wood with a sanctuary in each half.
