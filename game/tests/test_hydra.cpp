@@ -152,3 +152,32 @@ TEST(hydra_never_stands_with_the_spartan_inside_it) {
     }
     CHECK(distance(r.sim.heroes().at(r.hero).pos, r.beast().pos) >= kHydraBody - 0.1f);
 }
+
+TEST(hydra_keeps_wandering_the_real_map_without_snagging) {
+    for (int seed : {3, 11, 29}) {
+        SimConfig c;
+        c.match_seconds = 1000.0f;
+        c.objectives.hydra_at = 0.001f;
+        c.weapon_seed = seed;
+        c.world_events.enabled = false;
+        Sim sim(map_at(std::string(GORGO_MAPS_DIR) + "/proto0.json"), c);
+        sim.add_player(Faction::Sparta, "s", false);
+        sim.add_player(Faction::Thebes, "t", false);
+        sim.begin_match();
+        run(sim, 5);
+        uint32_t id = 0;
+        for (const auto& [i, b] : sim.beasts())
+            if (b.kind == kHydra) id = i;
+        CHECK(id != 0);
+        Vec2 was = sim.beasts().at(id).pos;
+        for (int leg = 0; leg < 10; ++leg) {  // ten half minutes: it gets somewhere in every one
+            float far = 0;
+            for (int s = 0; s < 30; ++s) {
+                run(sim, 1);
+                far = std::max(far, distance(was, sim.beasts().at(id).pos));
+            }
+            CHECK(far > 8.0f);
+            was = sim.beasts().at(id).pos;
+        }
+    }
+}
