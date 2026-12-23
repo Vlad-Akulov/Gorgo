@@ -326,7 +326,7 @@ func _process(dt: float) -> void:
 			_objs.append([Vector3(p3.x, 2.5, p3.z), Color(1.0, 0.8, 0.4), "%s  %dm  %d s" % [names[int(o[5])], int(d), int(o[6])], true])
 		elif kind == 5 and d < 120.0:  # a Daimon: it heals what you are fighting; kill it
 			_objs.append([p3, Color(1.0, 0.9, 0.35), "DAIMON %d%% (kills heal-lock)" % int(o[4])])
-		elif (kind == 7 or kind == 8) and d < 400.0:  # Labyrinth goals: shards (4) and the heart of the maze
+		elif (kind == 7 or kind == 8) and d < 400.0 and not HadesView.inside(hp.x):  # Labyrinth goals: shards (4) and the heart of the maze
 			maze_rows += 1
 			if kind == 7:
 				shards_total += 1
@@ -338,10 +338,12 @@ func _process(dt: float) -> void:
 				_objs.append([Vector3(p3.x, 1.6, p3.z), HEART_COL, "THE HEART  %dm  (the Minotaur lairs here)" % int(d)])
 		elif (kind == 17 or kind == 18) and int(o[5]) == 0 and d < 40.0:  # filled Labyrinth rooms, once near
 			_objs.append([Vector3(p3.x, 1.6, p3.z), Color(0.5, 0.75, 1.0) if kind == 17 else Color(1.0, 0.75, 0.3), "%s  %dm" % ["SHRINE (stand to heal)" if kind == 17 else "TREASURE", int(d)]])
-		elif kind == 15 and int(o[5]) == 0 and d < 400.0:
+		elif kind == 15 and int(o[5]) == 0 and d < 400.0 and not HadesView.inside(hp.x):
 			_objs.append([Vector3(p3.x, 1.6, p3.z), Color(0.4, 1.0, 0.7), "THE WAY OUT  %dm  (prize)" % int(d)])
 		elif kind == 1 and int(o[5]) == 0 and d < 60.0:
-			_objs.append([p3, BEAST_COL, "%s %d%%" % ["HYDRA" if (int(o[6]) & 128) != 0 else "BEAST", int(o[4])]])
+			_objs.append([p3, BEAST_COL, "%s %d%%" % ["CERBERUS" if HadesView.inside(p3.x) else ("HYDRA" if (int(o[6]) & 128) != 0 else "BEAST"), int(o[4])]])
+		elif kind == 24 and int(o[4]) == 0 and not HadesView.inside(hp.x):
+			_objs.append([Vector3(p3.x, 4.5, p3.z), Color(0.75, 0.5, 1.0), "HADES  %dm" % int(d)])
 		elif kind == 2:
 			_carrying = int(o[4]) == 1
 			if int(o[5]) == 0 and not _carrying:
@@ -438,7 +440,7 @@ func _process(dt: float) -> void:
 		_sale_note = "Adamantium in hand: carry it out by a gate and sell it"
 		_sale_at = Time.get_ticks_msec()
 	_bars = bars
-	if below and bars > 0:  # the nearest way out, as the crow flies
+	if below and bars > 0 and not HadesView.inside(hp.x):  # the nearest way out, as the crow flies
 		var out = null
 		for p in Net.maze.get("portals", []):
 			var at := Vector2(float(p[2]), float(p[3]))

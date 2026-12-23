@@ -20,7 +20,7 @@ void GameServer::maze_reset() {
     maze_wakes_ = 0;
     maze_turns_ = 0;
     if (!config_.maze) return;
-    maze_ = std::make_shared<MazeHost>(match_seed_, config_.maze_season);
+    maze_ = std::make_shared<MazeHost>(match_seed_, config_.maze_season, config_.hades);
     if (!maze_->map()) {
         maze_.reset();
         return;
@@ -33,6 +33,7 @@ void GameServer::maze_reset() {
     std::vector<MazePortal> portals;
     for (size_t i = 0; i < inside.size() && i < surface.size(); ++i) portals.push_back({surface[i], inside[i]});
     sim_->set_maze(maze_->map(), std::move(portals));
+    if (config_.hades) sim_->open_hades(hades_mouth(*map_));
     std::vector<Vec2> pits;  // Cast below drops into the vaults' dead ends: as far from the gates as there is
     for (const auto& v : maze_->vaults()) pits.push_back(v.pos);
     sim_->set_maze_pits(std::move(pits));
@@ -63,11 +64,11 @@ void GameServer::maze_tick() {
     maze_->set_minotaur_alive(maze_boss_alive_);
     std::vector<MazeHost::Body> bodies;
     for (const auto& [id, h] : sim_->heroes())
-        if (h.alive && h.shield <= 0 && in_maze(h.pos)) bodies.push_back({id, h.pos, h.javelin_cd > kJavelinPeriod * 0.5f || h.dash_left > 0 || sim_->maze_lured()});
+        if (h.alive && h.shield <= 0 && in_labyrinth(h.pos)) bodies.push_back({id, h.pos, h.javelin_cd > kJavelinPeriod * 0.5f || h.dash_left > 0 || sim_->maze_lured()});
     for (size_t i = 0; i < maze_dens_.size(); ++i)
         if (const auto it = sim_->beasts().find(maze_dens_[i]); it != sim_->beasts().end()) maze_->set_den_beast(i, it->second.hp > 0, it->second.pos);
     for (const auto& [id, h] : sim_->heroes())
-        if (!h.alive || !in_maze(h.pos)) maze_->forget(id);
+        if (!h.alive || !in_labyrinth(h.pos)) maze_->forget(id);
     const MazeHost::Outcome out = maze_->step(bodies);
     const bool turned = sim_->maze_turns() > maze_turns_ && maze_->turn(bodies);
     maze_turns_ = sim_->maze_turns();

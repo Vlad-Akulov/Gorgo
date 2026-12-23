@@ -162,7 +162,7 @@ void GameClient::on_reliable(const std::vector<uint8_t>& m) {
             if (auto w = decode_welcome(m)) {
                 welcome_ = *w;
                 maze_links_ = w->maze ? labyrinth::rooms::initial(w->seed, w->maze_season) : labyrinth::rooms::Links{};
-                set_maze(w->maze ? build_maze_map(maze_layout(w->seed, w->maze_season, maze_links_)) : nullptr);
+                set_maze(w->maze ? build_maze_map(maze_layout(w->seed, w->maze_season, maze_links_), w->hades) : nullptr);
             }
             break;
         case DownMessage::CommandReply:
@@ -218,7 +218,7 @@ void GameClient::rebuild_world() {
                     w.objectives.push_back({id, *s});
                     if (s->owner == kObjShift && welcome_ && welcome_->maze && !(links_from_row(*s) == maze_links_)) {
                         maze_links_ = links_from_row(*s);  // the hallways moved: predict against the new walls
-                        set_maze(build_maze_map(maze_layout(welcome_->seed, welcome_->maze_season, maze_links_)));
+                        set_maze(build_maze_map(maze_layout(welcome_->seed, welcome_->maze_season, maze_links_), welcome_->hades));
                     }
                 }
                 break;

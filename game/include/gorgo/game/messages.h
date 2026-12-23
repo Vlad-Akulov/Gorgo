@@ -54,6 +54,7 @@ struct Welcome {
     std::string map;  // name of maps/<name>.json
     bool maze = false;       // the Labyrinth layer is on: clients build its map from `seed` and `maze_season`
     uint32_t maze_season = 0;
+    bool hades = false;      // the trial layer beside the maze is on (hades.h)
 };
 
 enum class DenyReason : uint8_t { SeatTaken = 1, BadRequest = 2, SeatHeld = 3 };

@@ -25,6 +25,7 @@ int main(int argc, char** argv) {
     bool pocket_demo = false;
     bool classic_economy = false;
     std::string pace = "standard";
+    bool hades = false;  // the trial underworld, docs/features/hades.md
     bool maze = true;  // the Labyrinth layer is on by default now (--no-maze turns it off)
     int monster_damage_pct = 100, monster_kleos_pct = 100;
     bool no_gods_bot = false;
@@ -35,6 +36,7 @@ int main(int argc, char** argv) {
         if (a == "--pocket-demo") pocket_demo = true;
         else if (a == "--maze") maze = true;
         else if (a == "--no-maze") maze = false;
+        else if (a == "--hades") hades = true;
         else if (a == "--classic-economy") classic_economy = true;
         else if (a == "--pace" && i + 1 < argc) pace = argv[++i];
         else if (a == "--no-gods-bot") no_gods_bot = true;
@@ -46,7 +48,7 @@ int main(int argc, char** argv) {
         else if (a == "--monsters" && i + 1 < argc) monsters_path = argv[++i];
         else if (a == "--behavior-dir" && i + 1 < argc) behavior_dir = argv[++i];
         else {
-            std::fprintf(stderr, "usage: gorgo_server [--map maps/proto0.json] [--port 7000] [--pocket-demo] [--no-maze] [--no-gods-bot] [--match-seconds N] [--classic-economy] [--pace quick|standard|long] [--monsters maps/<name>/map.json] [--behavior-dir assets/behavior] [--monster-damage-pct 100] [--monster-kleos-pct 100]\n");
+            std::fprintf(stderr, "usage: gorgo_server [--map maps/proto0.json] [--port 7000] [--pocket-demo] [--no-maze] [--hades] [--no-gods-bot] [--match-seconds N] [--classic-economy] [--pace quick|standard|long] [--monsters maps/<name>/map.json] [--behavior-dir assets/behavior] [--monster-damage-pct 100] [--monster-kleos-pct 100]\n");
             return 2;
         }
     }
@@ -68,6 +70,7 @@ int main(int argc, char** argv) {
     GameServerConfig cfg;
     cfg.pocket_demo = pocket_demo;
     cfg.maze = maze;
+    cfg.hades = maze && hades;
     // Match seeds follow from this one. Left fixed, every restart of the server replayed the same first match: the same
     // weapons on sale, the same Labyrinth and monster routes. It also told a client that stayed open that nothing had changed.
     cfg.base_seed = uint32_t(net::secure_random_u64());

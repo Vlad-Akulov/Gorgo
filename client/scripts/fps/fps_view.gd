@@ -86,6 +86,7 @@ var _fov_kick := 0.0
 var _plant_pressed := false
 var _args: Dictionary = {}
 var _maze: MazeView
+var _hades: HadesView  # the trial layer, only when the server runs it
 var _maze_map: MazeMapHud  # Ariadne's map, once the hero holds it
 var _minotaur: MonsterActor  # the Labyrinth's Minotaur, once the server shows it
 var _maze_light: OmniLight3D  # follows the camera inside the maze, where the sun does not reach
@@ -814,6 +815,18 @@ func _update_maze(mine: Array) -> void:
 		_maze_map.update_map(int(Net.world.get("me", {}).get("maze_map", 0)) == 1 and not _args.has("nohud"), Vector2(hx, hy), Net.world)
 	if _maze != null:
 		_maze.update_hero(hx, hy, not _args.has("nohud") and mine.size() > 2)
+	if _hades == null and Net.hades:
+		_hades = HadesView.new()
+		add_child(_hades)
+	if _hades != null:
+		_hades.update(Net.world, Vector2(hx, hy), _gy, get_process_delta_time(), not _args.has("nohud") and mine.size() > 2)
+	if HadesView.inside(hx):
+		_env.ambient_light_energy = 1.1
+		_env.background_color = Color(0.03, 0.03, 0.06)
+		_env.fog_light_color = Color(0.06, 0.08, 0.12)
+		_env.fog_density = 0.012
+		if _maze_map != null:
+			_maze_map.update_map(false, Vector2(hx, hy), Net.world)
 
 
 func _ensure(id: int, tag: String, make: Callable) -> Dictionary:
@@ -1025,7 +1038,10 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 		match kind:
 			1:
 				var bk := 4 if (int(o[6]) & 128) != 0 else (int(o[6]) >> 1) & 3
-				e = _ensure(id, "beast%d" % bk, func() -> Node3D: return FpsModels.make(BEAST_MODELS[bk], FpsModels.beast_placeholder))
+				if HadesView.inside(pos.x):
+					e = _ensure(id, "cerberus", HadesView.make_hound)
+				else:
+					e = _ensure(id, "beast%d" % bk, func() -> Node3D: return FpsModels.make(BEAST_MODELS[bk], FpsModels.beast_placeholder))
 				e["max_hp"] = 100  # beasts send their health as a percentage
 				var prev: Vector3 = e["target"]
 				var d := pos - prev
