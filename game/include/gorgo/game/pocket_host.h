@@ -47,7 +47,6 @@ private:
     pocket::Mission mission_;
     std::vector<pocket::Hit> hits_, fresh_hits_;
     std::vector<pocket::Intruder> inside_;
-    std::vector<uint8_t> loud_;
 };
 
 }  // namespace gorgo::game
