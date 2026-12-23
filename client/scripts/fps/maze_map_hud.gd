@@ -29,11 +29,14 @@ var takes_orders := false:
 
 
 func _ready() -> void:
+	add_to_group("maze_map")  # other panels keep off it
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	custom_minimum_size = Vector2(PX + 12, PX + 12)
 	set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	position = Vector2(-PX - 24, 70)
-	size = Vector2(PX + 12, PX + 12)
+	offset_left = -PX - 24  # (offsets, not position: that is measured from the left edge and put the map off screen)
+	offset_right = -12
+	offset_top = 70
+	offset_bottom = 70 + PX + 12
 	visible = false
 
 

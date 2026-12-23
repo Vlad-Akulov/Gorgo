@@ -736,6 +736,7 @@ func _test_sparta() -> void:
 		expect("%s with empty hands explains" % OS.get_keycode_string(code), sent.is_empty() and view.find_children("*", "SpartanHints", true, false)[0]._sale_note.contains("You have no"))
 	hook = Callable()
 	await deals()
+	expect("the Labyrinth map lies on the screen", view.get_viewport().get_visible_rect().encloses(view._maze_map.get_global_rect()))
 	await help_toggles(view._help)
 	var sfx: Node = root.get_node("Sfx")
 	var on: bool = sfx.enabled
