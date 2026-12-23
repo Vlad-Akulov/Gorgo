@@ -348,7 +348,7 @@ void GameServer::publish() {
         s.pitch = int16_t(std::clamp(int(h.pitch * (32767.0f / 1.5707963f)), -32767, 32767));
         s.hp = uint16_t(std::max(0, h.hp));
         s.rage = uint8_t(std::clamp(h.rage, 0, 255));
-        s.flags = (h.hurt > 0 ? kFlagHurt : 0) | (h.alive ? 0 : kFlagDead) | (h.z > sim_->map().ground_height(h.pos) + 0.05f ? kFlagAirborne : 0) | (length(h.vel) > 0.5f ? kFlagMoving : 0);
+        s.flags = (h.hurt > 0 ? kFlagHurt : 0) | (h.alive ? 0 : kFlagDead) | (h.z > sim_->map().ground_height(h.pos) + 0.05f ? kFlagAirborne : 0) | (length(h.vel) > 0.5f ? kFlagMoving : 0) | (h.bash_held ? kFlagBashHeld : 0);
         // while the bow is drawn the same bar fills with the draw
         s.cooldown = uint8_t(std::clamp(int((h.draw > 0 ? std::max(0.0f, 1.0f - h.draw / kBowFull) : h.javelin_cd / kJavelinPeriod) * 255.0f), 0, 255));
         s.owner = h.owner;
@@ -498,6 +498,15 @@ void GameServer::publish() {
         s.reserved[0] = uint8_t(e.code);
         s.pack(out);
         upsert(e.id, kTypeObjective, buf, kNodeStateSize, at, 0, Faction::None);
+    }
+    for (size_t i = 0; i < sim_->merchant().ships.size(); ++i) {  // merchant ships, out on the water
+        Vec2 at;
+        if (!sim_->ship_at(i, at)) continue;
+        NodeState s;
+        s.x_cm = to_cm(at.x), s.y_cm = to_cm(at.y);
+        s.owner = kObjShip;
+        s.pack(out);
+        upsert(sim_->merchant().ship_ids[i], kTypeObjective, buf, kNodeStateSize, at, 0, Faction::None);
     }
     for (const Sim::Lode& l : sim_->lodes()) {
         NodeState s;

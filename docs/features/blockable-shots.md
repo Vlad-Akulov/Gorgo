@@ -6,3 +6,8 @@
 - Server: `Sim::launch_at_hero`, `shield_faces`; shot speeds in `weapons.h` (`kStone`, `kBolt`), mirrored in
   `fps_view.gd` `_enemy_launch`.
 - The first-person view does not draw a Daimon within 3 m, or it fills the screen.
+
+## Sending one back
+
+Bash into a stone or bolt just before it lands (within 0.3 s of pressing, facing it) and it flies back at whoever threw
+it, hitting three times as hard. A shield already held up only stops it. Numbers in `game/src/combat.cpp`; guesses.

@@ -327,6 +327,21 @@ TEST(weapons_a_sling_stone_flies_and_can_be_stepped_out_of_or_caught_on_the_shie
     }
 }
 
+TEST(weapons_a_shield_raised_just_in_time_sends_a_stone_back) {
+    Rig r;
+    const uint32_t id = r.unit(UnitKind::Slinger, 12.0f, 3.14159f);
+    const int hp = r.sim.heroes().at(r.hero).hp;
+    HeroInput in;
+    for (int i = 0; i < 200 && r.sim.units().count(id); ++i) {
+        for (const Projectile& p : r.sim.projectiles())
+            if (p.at_hero && distance(p.pos, r.sim.heroes().at(r.hero).pos) < 5.0f) in.buttons = kBtnBash;
+        r.sim.set_hero_input(r.sp, in);
+        r.sim.tick();
+    }
+    CHECK_EQ(r.sim.heroes().at(r.hero).hp, hp);
+    CHECK(!r.sim.units().count(id) || r.sim.units().at(id).hp <= 0);  // its own stone came back three times as hard
+}
+
 TEST(weapons_a_pack_comes_from_the_sides_and_a_crowded_slinger_gives_ground) {
     {
         Rig r;

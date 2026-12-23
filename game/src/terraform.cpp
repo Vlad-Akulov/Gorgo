@@ -48,7 +48,7 @@ std::vector<Sim::TileEdit> Sim::plan_terraform(Power power, Vec2 aim) const {
     } else if (power == Power::Pass) {
         if (!named(ax, ay, "mountain")) return {};
         // Cut whichever way through the ridge is shorter, from open ground to open ground.
-        for (const auto [ux, uy] : {std::pair{1, 0}, std::pair{0, 1}}) {
+        for (const auto& [ux, uy] : {std::pair{1, 0}, std::pair{0, 1}}) {
             int lo = 0, hi = 0;
             while (named(ax - (lo + 1) * ux, ay - (lo + 1) * uy, "mountain")) ++lo;
             while (named(ax + (hi + 1) * ux, ay + (hi + 1) * uy, "mountain")) ++hi;
@@ -151,13 +151,7 @@ void Sim::terraform(Power power, Vec2 aim) {
 }
 
 void Sim::heave(Vec2 at, float reach, int unit_damage, int hero_damage, float stun_s) {
-    for (auto& [id, u] : units_) {
-        if (u.hp <= 0 || distance(u.pos, at) > reach) continue;
-        u.stun = std::max(u.stun, stun_s);
-        damage_unit(u, unit_damage, 255);
-    }
-    for (auto& [id, h] : heroes_)
-        if (h.alive && !in_maze(h.pos) && distance(h.pos, at) <= reach) damage_hero(h, hero_damage, 0, false);
+    god_blow(at, reach, unit_damage, hero_damage, unit_damage, 0, stun_s);  // buildings are never buried or flooded
 }
 
 void Sim::tick_lodes(float dt) {

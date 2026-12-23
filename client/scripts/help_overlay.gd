@@ -16,7 +16,7 @@ const SPARTA := {
 		["Left click", "Use your weapon (a thrown one flies on an arc: aim a little high and lead moving targets)"],
 		["Tab", "Next weapon you own"],
 		["F1 F2 F3", "At the shop: buy this match's three weapons (they change every game)"],
-		["Right click / Shift", "Shield bash; hold it to keep the shield up (stops stones and bolts)"],
+		["Right click / Shift", "Shield bash; hold it to keep the shield up (stops stones and bolts); raise it just as one arrives to send it back"],
 		["E", "Plant a Standard (max 2, 20 m apart)"],
 		["F", "Go in or out of the Labyrinth at a gate"],
 		["Q / R", "War cry (roots nearby Thebans, and breaks their Phalanx, Sappers or Hounds if it catches 3) / javelin volley"],
@@ -126,7 +126,7 @@ const GODS := {
 		["Click minimap", "Jump the camera"],
 	],
 	"tips": [
-		"Curse whoever is ahead: Lame foot and Market fever hurt the Spartan, Bad harvest and Stillness hurt Thebes.",
+		"Every curse falls on every side, so pick the one that hurts the leader most. Aimed powers hit whoever stands in the mark.",
 		"Earthquake needs a crowd. Summon beast works best near the Spartan's route.",
 		"Devotion is capped, so spend it; powers rest for a while after each use.",
 		"More Devotion comes from a dead Spartan, a tithe of every shop sale and a share of the Minotaur's bounty. Rouse the beasts and Wake the Minotaur put the monsters between the Spartan and his money.",

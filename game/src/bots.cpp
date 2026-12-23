@@ -308,10 +308,16 @@ void Bot::think_gods(Sim& sim, uint8_t player) {
     bool hero_alive = false;
     for (const auto& [id, h] : sim.heroes())
         if (h.alive) hero_id = id, hero_pos = h.pos, hero_alive = true;
-    // Where Theban units cluster: the unit with the most neighbours within 14 m.
+    // Whoever leads is the one to hinder: any of the four playing sides.
+    Faction leader = Faction::Sparta;
+    for (const Faction f : {Faction::Thebes, Faction::Athens, Faction::Merchants})
+        if (sim.kleos(f) > sim.kleos(leader)) leader = f;
+    const auto leads = [&](const Unit& u) { const Player* o = sim.player(u.owner); return o && o->faction == leader; };
+    // Where the leader's units cluster (anyone's, when the Spartan leads): the unit with the most neighbours within 14 m.
     Vec2 crowd{};
     int best = 0;
     for (const auto& [id, u] : sim.units()) {
+        if (leader != Faction::Sparta && !leads(u)) continue;
         int n = 0;
         for (const auto& [id2, v] : sim.units()) n += u.hp > 0 && v.hp > 0 && distance(u.pos, v.pos) <= 14.0f;
         if (n > best) best = n, crowd = u.pos;
@@ -323,8 +329,7 @@ void Bot::think_gods(Sim& sim, uint8_t player) {
         c.target = at;
         return sim.command(player, c) == CommandResult::Ok;
     };
-    const int s = sim.kleos(Faction::Sparta), t = sim.kleos(Faction::Thebes);
-    const bool sparta_ahead = s >= t;
+    const bool sparta_ahead = leader == Faction::Sparta;
     // Daimons heal the side that is behind: beside the Theban crowd when the Spartan leads, beside the hero when Thebes does.
     if (sim.divines().size() < 2) {
         if (sparta_ahead && best >= 1 && cast(Power::Daimon, crowd)) return;
@@ -341,7 +346,7 @@ void Bot::think_gods(Sim& sim, uint8_t player) {
     }
     // Hinder whoever is ahead; the dearer powers when Devotion allows.
     if (sparta_ahead) {
-        if (cast(Power::GiantHunt)) return;  // late in the match: a giant after the leader (the server refuses it before its time)
+        if (hero_alive && cast(Power::GiantHunt, hero_pos)) return;  // late in the match: a giant after the leader (the server refuses it before its time)
         if (hero_alive && in_maze(hero_pos) && cast(Power::Turn)) return;  // shut him in and move the ways
         if (hero_alive && in_maze(hero_pos) && cast(Power::Mislead)) return;  // a whisper that points him at the Minotaur
         if (hero_alive && sim.shop().exists() && distance(hero_pos, sim.shop().pos) <= 20.0f && cast(Power::MarketFever)) return;
@@ -363,7 +368,8 @@ void Bot::think_gods(Sim& sim, uint8_t player) {
         }
         if (hero_alive && cast(Power::Summon, hero_pos + Vec2{18.0f, 0})) return;
     } else {
-        if (best >= 3 && cast(Power::GiantCrush, crowd)) return;  // Thebes leads: a giant to bring it down
+        if (leader == Faction::Merchants && cast(Power::MarketFever)) return;
+        if (best >= 3 && (cast(Power::GiantCrush, crowd) || cast(Power::GiantHunt, crowd))) return;  // a city or the Merchants lead: a giant to bring them down
         if (best >= 4 && clock_ >= next_reshape_ && cast(Power::River, crowd)) {  // loose a river into their army
             next_reshape_ = clock_ + 90.0;
             return;

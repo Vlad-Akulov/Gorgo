@@ -55,6 +55,7 @@ struct MerchantState {
     uint8_t withheld = 0;                     // bits as in MerchantAction::Withhold
     int guards = 0;
     std::vector<float> ships;                 // seconds left on each sailing
+    std::vector<uint32_t> ship_ids;           // the entity each sailing is drawn as (same order)
     double earned = 0;                        // profit so far
     double kleos_carry = 0;
     int trips = 0;

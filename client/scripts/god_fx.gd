@@ -6,6 +6,7 @@ extends Node3D
 const OMEN_KIND := 13
 const CLOUD_Y := 24.0
 const SEGMENTS := 48
+const SHIP_KIND := 21  # a merchant ship out on the water
 const LODE_KIND := 19  # ore laid bare by a cleaved pass
 
 ## power id -> [name, colour]
@@ -35,6 +36,7 @@ var _omens := {}       # row id -> {root, edge, fill, cloud, light, power, radiu
 var _marks := {}       # lingering curses: key -> mesh instance
 var _giants := {}      # row id -> [where it last trod, seconds till it may again]
 var _lodes := {}       # row id -> the ore lying in a cleaved pass
+var _ships := {}
 var _bits: Array = []  # short-lived effects: {node, ttl, life, vel, grav, grow, alpha}
 var _shake := 0.0
 var _screen: ColorRect
@@ -239,6 +241,7 @@ func _process(dt: float) -> void:
 	_screen.color = _flash_col if _flash_col.a > dark else Color(0.02, 0.02, 0.07, dark)
 	_update_marks(w, t)
 	_update_lodes(w, t)
+	_update_ships(w, t)
 	_update_giants(w, dt)
 	_update_bits(dt)
 	var cam := get_viewport().get_camera_3d()
@@ -281,6 +284,45 @@ func _update_giants(w: Dictionary, dt: float) -> void:
 # ---- ore laid bare -------------------------------------------------------------------------------------------------
 
 ## A glinting heap in a cleaved pass, under a thread of gold that shows from across the map. Low: it stops nobody.
+## The Merchants' ships: out from the port and home again, a hull, a mast and a square sail, rocking on the swell.
+func _update_ships(w: Dictionary, t: float) -> void:
+	var seen := {}
+	for row in w.get("objectives", []):
+		if int(row[1]) != SHIP_KIND:
+			continue
+		var id := int(row[0])
+		var at := Vector2(float(row[2]), float(row[3]))
+		seen[id] = true
+		if not _ships.has(id):
+			var root := Node3D.new()
+			add_child(root)
+			for part in [[Vector3(1.8, 0.9, 5.0), Vector3(0, 0.2, 0), Color(0.42, 0.25, 0.12)], [Vector3(2.2, 0.25, 4.2), Vector3(0, 0.75, 0), Color(0.55, 0.36, 0.18)],
+					[Vector3(0.2, 3.6, 0.2), Vector3(0, 2.4, 0), Color(0.35, 0.22, 0.1)], [Vector3(3.0, 2.0, 0.12), Vector3(0, 3.0, 0.1), Color(0.9, 0.85, 0.7)],
+					[Vector3(3.0, 0.35, 0.16), Vector3(0, 3.0, 0.1), Color(0.75, 0.16, 0.12)], [Vector3(0.5, 0.9, 0.5), Vector3(0, 0.9, 2.6), Color(0.75, 0.56, 0.2)]]:
+				var box := BoxMesh.new()
+				box.size = part[0]
+				var mat := StandardMaterial3D.new()
+				mat.albedo_color = part[2]
+				var mi := MeshInstance3D.new()
+				mi.mesh = box
+				mi.material_override = mat
+				mi.position = part[1]
+				root.add_child(mi)
+			root.position = _ground_at(at, 0.4)
+			_ships[id] = root
+		var ship := _ships[id] as Node3D
+		var to := _ground_at(at, 0.4 + 0.12 * sin(t * 2.0 + id))
+		var course := Vector2(to.x - ship.position.x, to.z - ship.position.z)
+		if course.length() > 0.02:
+			ship.rotation.y = lerp_angle(ship.rotation.y, atan2(course.x, course.y), 0.15)
+		ship.position = ship.position.lerp(to, 0.3)
+		ship.rotation.z = 0.05 * sin(t * 1.7 + id)
+	for id in _ships.keys():
+		if not seen.has(id):
+			(_ships[id] as Node3D).queue_free()
+			_ships.erase(id)
+
+
 func _update_lodes(w: Dictionary, t: float) -> void:
 	var seen := {}
 	for row in w.get("objectives", []):
@@ -333,6 +375,12 @@ func _update_marks(w: Dictionary, t: float) -> void:
 	if float(curses.get("lame", 0.0)) > 0.0:
 		for h in w.get("heroes", []):
 			_mark("lame%d" % int(h[0]), Vector2(float(h[1]), float(h[2])), 1.3 * beat, POWERS[1][1], seen)
+		var rings := 0  # a ring under everyone slowed (the first 60: a whole army would be a lot of rings)
+		for u in w.get("units", []):
+			_mark("lame%d" % int(u[0]), Vector2(float(u[1]), float(u[2])), 0.9 * beat, POWERS[1][1], seen)
+			rings += 1
+			if rings >= 60:
+				break
 	if float(curses.get("market", 0.0)) > 0.0 and w.has("shop"):
 		_mark("market", Vector2(float(w["shop"]["x"]), float(w["shop"]["y"])), 7.0 * beat, POWERS[3][1], seen)
 	var still := float(curses.get("stillness", 0.0)) > 0.0
@@ -602,7 +650,9 @@ func _finish(at: Vector2, color: Color) -> void:
 
 ## Lame foot: iron rings drop round the hero's legs and dark roots rise to hold them.
 func _shackle(at: Vector2) -> void:
-	for p: Vector2 in _targets("heroes", at, 4):
+	var held := _targets("heroes", at, 4)
+	held.append_array(_targets("units", at, 10, func(u: Array) -> bool: return Vector2(float(u[1]), float(u[2])).distance_to(at) < 60.0))
+	for p: Vector2 in held:
 		for i in 3:
 			_bit(_hoop(_ground_at(p, 4.0 + i * 1.3), 1.6 - 0.2 * i, 0.24, Color(0.25, 0.2, 0.3)), 2.4, Vector3(0, -3.0 - i, 0))
 			_lands(0.3 + 0.35 * i)
@@ -615,7 +665,7 @@ func _shackle(at: Vector2) -> void:
 	_finish(at, Color(0.62, 0.35, 0.95))
 
 
-## Bad harvest: the leaves go brown and fall over every Theban roof.
+## Bad harvest: the leaves go brown and fall over every roof.
 func _wither(at: Vector2) -> void:
 	for p: Vector2 in _theban_buildings(at):
 		for i in 22:

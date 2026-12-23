@@ -15,11 +15,11 @@ const VISION_M := 45.0
 ## What a god's cast says to whoever is watching, by power id (game/src/gods.cpp). Both whispers read alike:
 ## which one it was is the Gods' secret.
 const GOD_ACTS := {
-	1: "The gods lame the Spartan", 2: "The gods curse the harvest: Thebes and Athens earn less",
+	1: "The gods lame everyone", 2: "The gods curse the harvest: everyone earns less",
 	3: "Market fever: shop prices are up", 4: "The gods shake the earth", 5: "The gods summon a beast",
-	6: "The gods still the tooth fields", 7: "The gods rouse the beasts", 8: "The gods wake the Minotaur",
+	6: "The gods still all work", 7: "The gods rouse the beasts", 8: "The gods wake the Minotaur",
 	9: "A plague: every unit is hurt", 10: "The gods seal the shrines", 11: "The gods take aim: a bolt is falling",
-	15: "A Giant descends on Thebes", 16: "A Giant hunts the Spartan",
+	15: "A Giant descends", 16: "A Giant goes hunting",
 	19: "The earth heaves: a crag is rising", 20: "The gods loose a river", 21: "The gods cleave the mountain", 22: "The gods turn the Labyrinth",
 	17: "A whisper sounds in the Labyrinth", 18: "A whisper sounds in the Labyrinth",
 }

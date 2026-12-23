@@ -45,6 +45,7 @@ inline constexpr uint8_t kObjShift = 16;
 // will be charged: x = percent for Spartan upgrades | Theban upgrades << 16, y = percent for weapons | boycott bits << 16
 // (bits 0..2 the weapons, 3 Spartan upgrades, 4 Theban upgrades). Not a place; the bridge folds it into "shop".
 inline constexpr uint8_t kObjPrices = 20;
+inline constexpr uint8_t kObjShip = 21;  // a merchant ship at sea, where it can be seen (and struck)
 inline constexpr uint8_t kObjLode = 19;  // ore laid bare in a cleaved pass
 inline constexpr uint8_t kObjAltar = 17, kObjHoard = 18;  // Labyrinth rooms: a shrine (reserved[0] = 1 while it rests), a treasure (1 once taken)
 inline constexpr uint8_t kObjWorldEvent = 12;  // a world event: progress = time left percent, reserved[0] = WorldEventKind, reserved[1] = seconds left (cap 255), x, y = where
@@ -75,6 +76,9 @@ inline constexpr uint8_t kFlagDead = 0x08;      // hero waiting to respawn
 inline constexpr uint8_t kFlagAirborne = 0x10;  // hero off the ground
 inline constexpr uint8_t kFlagLoaded = 0x40;    // trader carrying goods
 inline constexpr uint8_t kFlagWindup = 0x80;    // a unit gathering itself to leap or charge
+// Heroes only (the same bit as a building's below): the bash button was down on the last input applied. The bash starts on
+// the press, so the bridge's replay must know whether it has already seen one.
+inline constexpr uint8_t kFlagBashHeld = 0x20;
 inline constexpr uint8_t kFlagBuilding = 0x20;  // tooth field still being raised (progress = percent built)
 
 struct UnitState {
@@ -107,9 +111,9 @@ struct HeroState {
     uint16_t input_seq = 0;  // low 16 bits of HeroInput::seq of the last input applied
     int16_t vz_cms = 0;      // vertical speed, cm/s
     uint8_t dash_ms = 0;     // time left in a bash dash, milliseconds
-    uint8_t bash_cd_cs = 0;  // bash cooldown left, centiseconds (0..180)
+    uint8_t bash_cd_cs = 0;  // bash cooldown left, centiseconds (0..250)
     uint8_t slow_pct = 0;  // movement slow in percent (0 = none), e.g. inside an Argo turn; the predictor applies it too
-    uint8_t reserved = 0;
+    uint8_t reserved = 0;  // ability cooldowns for the HUD: war cry in the high nibble, volley in the low
     void pack(std::span<uint8_t> out) const;
     static std::optional<HeroState> unpack(std::span<const uint8_t> in);
 };

@@ -102,7 +102,7 @@ TEST(giant_is_a_late_game_power_and_the_hunt_kills_the_spartan) {
     r.run(r.sim.config().gods.giant_after_s + 1.0);
     r.sim.add_devotion_for_tests(400);
     const auto hero_id = r.sim.player(r.sp)->hero;
-    const Vec2 hp = r.sim.heroes().at(hero_id).pos;
+    c.target = r.sim.heroes().at(hero_id).pos;  // the Gods point at whoever they want hunted
     const CommandResult res = r.sim.command(r.gd, c);
     CHECK(res == CommandResult::Ok);
     CHECK(r.sim.command(r.gd, c) != CommandResult::Ok);  // one at a time, even while it is only coming
@@ -110,7 +110,7 @@ TEST(giant_is_a_late_game_power_and_the_hunt_kills_the_spartan) {
     CHECK(r.sim.giants().size() == 1);
     CHECK(r.sim.command(r.gd, c) != CommandResult::Ok);  // one at a time
     r.run(r.sim.config().gods.giant_s + 1.0);
-    CHECK(!r.sim.heroes().at(hero_id).alive || distance(r.sim.heroes().at(hero_id).pos, hp) > 1.0f);
+    CHECK(r.sim.heroes().at(hero_id).deaths >= 1);
     CHECK(r.sim.giants().empty());
 }
 

@@ -215,6 +215,7 @@ void Sim::tick_objectives(float dt) {
                         break;
                     }
         }
+        speed *= god_pace();
         if (len > 0.05f && !((prey || meat) && best <= c.beast_reach * 0.8f)) b.pos = (below ? *maze_ : *map_).move_and_slide(b.pos - shift, d * (std::min(len, speed * dt) / len), 0.6f) + shift;
         // caught on a corner of the land while wandering (stopped, or sliding to and fro): choose another way
         if (!free || b.chasing || b.path_index >= b.path.size()) {
