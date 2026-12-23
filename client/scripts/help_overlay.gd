@@ -16,7 +16,7 @@ const SPARTA := {
 		["Left click", "Use your weapon (a thrown one flies on an arc: aim a little high and lead moving targets)"],
 		["Tab", "Next weapon you own"],
 		["F1 F2 F3", "At the shop: buy this match's three weapons (they change every game)"],
-		["Right click / Shift", "Shield bash"],
+		["Right click / Shift", "Shield bash; hold it to keep the shield up (stops stones and bolts)"],
 		["E", "Plant a Standard (max 2, 20 m apart)"],
 		["F", "Go in or out of the Labyrinth at a gate"],
 		["Q / R", "War cry (roots nearby Thebans, and breaks their Phalanx, Sappers or Hounds if it catches 3) / javelin volley"],

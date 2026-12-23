@@ -1036,7 +1036,7 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
         const float ang = std::atan2(to.y, to.x) + yaw_err;
         in.yaw = yaw_for({std::cos(ang), std::sin(ang)});
         in.buttons = kBtnFire;
-        if (best < 3.5f) in.buttons |= kBtnBash;
+        if (best < 3.5f && h.bash_cd <= 0) in.buttons |= kBtnBash;  // a press, not a held guard
         if (near_count >= 3) in.buttons |= kBtnCry;  // root the crowd (the server holds the cooldown)
         if (near_count >= 4 && best < 30.0f) in.buttons |= kBtnVolley;
         const float want_min = style_.hold_min + 3.0f * float(near_count > 3);

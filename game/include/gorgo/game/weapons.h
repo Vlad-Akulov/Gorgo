@@ -43,4 +43,12 @@ WeaponDef weapon_from_code(uint8_t code);
 // the three bases differ and the three effects differ.
 WeaponDef weapon_offer(uint32_t seed, int slot);
 
+// What enemies throw, as proj_launch codes (past every WeaponDef code).
+inline constexpr uint8_t kStoneCode = 48;  // a slinger's stone
+inline constexpr uint8_t kBoltCode = 56;   // a village tower's bronze bolt
+struct EnemyShot {
+    float speed, gravity;
+};
+inline constexpr EnemyShot kStone{24.0f, 9.0f}, kBolt{36.0f, 5.0f};
+
 }  // namespace gorgo::game

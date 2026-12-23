@@ -20,6 +20,8 @@ const BTN_BASH := 4
 const BTN_PLANT := 8
 const BTN_CRY := 32   # Q: war cry, roots nearby Theban units
 const BTN_VOLLEY := 64  # R: three javelins in a fan
+const STONE_CODE := 48  # weapons.h kStoneCode, kBoltCode
+const BOLT_CODE := 56
 const BTN_NEXT := 128  # Tab: next weapon you own
 const BTN_USE := 16  # F: enter or leave the Labyrinth at a gate (needs the server's --maze)
 
@@ -50,7 +52,6 @@ var _vm_other: Node3D  # the bought weapon in hand, when it is not a spear
 var _held := 0
 var _vm_swing := 0.0
 var _my_shots := {}
-var _shots_seen: Array = []  # [from, to, msec] of other people's instant shots
 var _recoil := 0.0
 var _vm_shield: Node3D        # left hand and aspis (spartan_fp_shield), if it loaded
 var _vm_spear: Node3D         # right hand and spear (spartan_fp_spear) or the primitive javelin
@@ -66,6 +67,7 @@ var _vm_prev_pitch := 0.0
 var _vm_airborne := false
 var _vm_dead := false
 var _vm_bash_prev := false
+var _vm_guard := 0.0
 var _fov_kick := 0.0
 var _plant_pressed := false
 var _args: Dictionary = {}
@@ -252,7 +254,7 @@ func _animate_viewmodel(dt: float) -> void:
 
 	_vm_throw = move_toward(_vm_throw, 0.0, dt * 3.2)
 	_vm_bash = move_toward(_vm_bash, 0.0, dt * 4.5)
-	# --pose=idle|throw|bash|jump|walk freezes the viewmodel in one pose, for screenshots
+	# --pose=idle|throw|bash|guard|jump|walk freezes the viewmodel in one pose, for screenshots
 	if _args.has("pose"):
 		var pose := str(_args["pose"])
 		_vm_throw = 0.45 if pose == "throw" else 0.0
@@ -301,6 +303,12 @@ func _animate_viewmodel(dt: float) -> void:
 		sh_rot.y -= b * 0.3
 		sh_rot.z += b * 0.08
 		sp.z += b * 0.04  # the spear hand pulls back a touch
+	# guard (held): the shield comes up in front, the spear drops back
+	_vm_guard = move_toward(_vm_guard, 1.0 if _vm_bash_prev or str(_args.get("pose", "")) == "guard" else 0.0, dt * 8.0)
+	var guard := _vm_guard * (1.0 - clampf(_vm_bash * 2.0, 0.0, 1.0))
+	sh += Vector3(0.17, 0.11, 0.12) * guard
+	sh_rot.y -= 0.25 * guard
+	sp += Vector3(0.04, -0.08, 0.06) * guard
 	# airborne: both trail slightly
 	if _vm_airborne:
 		sp.y -= 0.14
@@ -609,10 +617,9 @@ func _physics_process(_dt: float) -> void:
 		return  # wait for our hero: until then we do not know which way it faces
 	var i := _read_input()
 	var bash_down := (int(i["b"]) & BTN_BASH) != 0
-	if bash_down:
+	if bash_down and not _vm_bash_prev:  # holding it on raises the shield
 		_fov_kick = 10.0
-		if not _vm_bash_prev:
-			_vm_bash = 1.0
+		_vm_bash = 1.0
 	_vm_bash_prev = bash_down
 	if (int(i["b"]) & BTN_FIRE) != 0:
 		pass
@@ -1017,30 +1024,21 @@ func _on_event(ev: Dictionary) -> void:
 			_burst(pos)
 
 
-## An instant shot: a sling stone, a tower's bolt, or a javelin in the Labyrinth. Draw it crossing the distance.
+## An instant shot: a javelin in the Labyrinth. On the surface everything thrown is a real projectile, drawn from its own
+## proj_launch event, and the "fire" event is only there for the far views and the Argo disc.
 func _shot(ev: Dictionary, pos: Vector3) -> void:
-	var d := Vector2(float(ev.get("dx", 1)), float(ev.get("dy", 0))).normalized()
-	var dist := float(ev.get("value", 0)) / 100.0
 	var lh: Array = Net.local_hero()
 	var own := lh.size() > 2 and int(ev.get("a", -1)) == int(lh[0])
-	# On the surface a Spartan's throw is a real projectile, drawn from its own proj_launch event. The "fire" event the
-	# server also sends is for the Labyrinth and the Argo disc: drawing it here too showed a second, flat javelin.
-	var hero_shot: bool = own or Net.world.get("heroes", []).any(func(h: Array) -> bool: return int(h[0]) == int(ev.get("a", -1)))
-	if hero_shot and not MazeView.inside(pos.x):
-		if own:
-			_recoil = 1.0
-			_vm_throw = 1.0
-		return
-	var from := Vector3(pos.x, _gy(pos.x, pos.z) + 1.6, pos.z)
-	var to := from + Vector3(d.x, 0, d.y) * dist
 	if own:
 		_recoil = 1.0
 		_vm_throw = 1.0
+	if not MazeView.inside(pos.x):
+		return
+	var d := Vector2(float(ev.get("dx", 1)), float(ev.get("dy", 0))).normalized()
+	var from := Vector3(pos.x, _gy(pos.x, pos.z) + 1.6, pos.z)
+	var to := from + Vector3(d.x, 0, d.y) * (float(ev.get("value", 0)) / 100.0)
+	if own:
 		from = _camera.global_position + _camera.global_basis * Vector3(0.3, -0.25, -0.8)
-	else:
-		_shots_seen.append([Vector2(pos.x, pos.z), Vector2(to.x, to.z), Time.get_ticks_msec()])
-		if _shots_seen.size() > 12:
-			_shots_seen.pop_front()
 	var length := from.distance_to(to)
 	if length < 0.5:
 		return
@@ -1069,12 +1067,7 @@ func _hurt_by(me: Vector2) -> void:
 			best_d = dd
 			best = e
 	var from = null
-	for i in range(_shots_seen.size() - 1, -1, -1):  # a shot that just landed on him names its own source
-		var sh: Array = _shots_seen[i]
-		if Time.get_ticks_msec() - int(sh[2]) < 250 and me.distance_to(sh[1]) < 3.0:
-			from = sh[0]
-			break
-	if from == null and best != null:
+	if best != null:
 		from = Vector2(best["target"].x, best["target"].z)
 		if best.get("anim") != null:
 			(best["anim"] as UnitAnim).trigger_attack()
@@ -1102,6 +1095,9 @@ func _proj_launch(ev: Dictionary) -> void:
 	var pitch := deg_to_rad(float((value >> 16) - 900) / 10.0)
 	var d := Vector2(float(ev.get("dx", 1)), float(ev.get("dy", 0)))
 	var base := WeaponNames.base_of(code)
+	if code == STONE_CODE or code == BOLT_CODE:
+		_enemy_launch(ev, code, d, speed, pitch)
+		return
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(0.07, 0.07, 1.7) if base == 0 else (Vector3(0.04, 0.04, 0.9) if base == 1 else Vector3(0.5, 0.12, 0.5))
 	var f := _fx_node(mesh, Color(0.95, 0.85, 0.55) if base != 2 else Color(0.7, 0.7, 0.75), 6.0)
@@ -1125,14 +1121,51 @@ func _proj_launch(ev: Dictionary) -> void:
 	_proj[int(ev.get("a", 0))] = f
 
 
+## A sling stone or a tower's bolt on its way: big and bright enough to see coming and step out of.
+func _enemy_launch(ev: Dictionary, code: int, d: Vector2, speed: float, pitch: float) -> void:
+	var mesh: Mesh
+	if code == STONE_CODE:
+		var ball := SphereMesh.new()
+		ball.radius = 0.16
+		ball.height = 0.32
+		ball.radial_segments = 8
+		ball.rings = 4
+		mesh = ball
+	else:
+		var rod := BoxMesh.new()
+		rod.size = Vector3(0.1, 0.1, 1.3)
+		mesh = rod
+	var f := _fx_node(mesh, Color(1.0, 0.42, 0.2) if code == STONE_CODE else Color(1.0, 0.75, 0.3), 6.0)
+	var n := f["node"] as MeshInstance3D
+	var x := float(ev.get("x", 0))
+	var y := float(ev.get("y", 0))
+	n.position = Vector3(x, _gy(x, y) + (1.5 if code == STONE_CODE else 6.0), y)
+	f["grow"] = 0.0
+	f["proj"] = true
+	f["from"] = Vector2(x, y)
+	f["pv"] = Vector3(d.x * cos(pitch) * speed, sin(pitch) * speed, d.y * cos(pitch) * speed)
+	f["g"] = 9.0 if code == STONE_CODE else 5.0  # weapons.h kStone, kBolt
+	f["spin"] = false
+	_proj[int(ev.get("a", 0))] = f
+
+
 func _proj_land(ev: Dictionary) -> void:
 	var id := int(ev.get("a", 0))
+	var what := int(ev.get("b", 0))
+	if what >= 6 and _proj.has(id) and _combat != null:  # an enemy shot reached us: say where it came from
+		var lh: Array = Net.local_hero()
+		if lh.size() > 2 and Vector2(float(lh[1]), float(lh[2])).distance_to(Vector2(float(ev.get("x", 0)), float(ev.get("y", 0)))) < 4.0:
+			if what == 6:
+				Sfx.play("clank")
+				_combat.blocked()
+			else:
+				_combat.hurt_from(_proj[id]["from"])
 	if _proj.has(id):
 		_proj[id]["ttl"] = 0.0
 		_proj.erase(id)
 	var pos := Vector3(float(ev.get("x", 0)), float(ev.get("value", 0)) / 100.0, float(ev.get("y", 0)))
-	match int(ev.get("b", 0)):
-		3:
+	match what:
+		6, 3:
 			_flash(pos, 0.4, Color(0.8, 0.85, 1.0), 0.2)   # blocked by a shield: a pale spark
 		1:
 			_flash(pos, 0.25, Color(0.6, 0.55, 0.45), 0.25)  # stuck in a tree or rock
@@ -1260,6 +1293,9 @@ func _process(dt: float) -> void:
 				e["yaw"] = atan2(-step.x, -step.z)
 			UnitMotion.stride(node.get_child(0) as Node3D, Vector2(step.x, step.z).length())
 		node.rotation.y = lerp_angle(node.rotation.y, e["yaw"], k)
+		if e.get("tag", "") == "daimon":
+			# one dancing where the Spartan stands would fill his whole view with its robes: not drawn that close
+			node.visible = Vector2(node.position.x - _camera.position.x, node.position.z - _camera.position.z).length() > 3.0
 		if e.has("anim") and e["anim"] != null:
 			UnitMotion.drive(e, dt, int(e.get("order", 0)), int(e.get("hp_now", 1)), e.get("tag", "") == "unit4" and UnitMotion.at_work(node, _work_sites))
 	for f in _fx:

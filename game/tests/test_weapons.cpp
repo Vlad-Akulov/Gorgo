@@ -276,3 +276,30 @@ TEST(terrain_hills_rise_the_hero_walks_over_them_and_mountain_feet_are_level) {
                 map.terrain_at_tile(tx + 1, ty)->name == "mountain" && map.terrain_at_tile(tx - 1, ty)->name == "grass")
                 CHECK(std::fabs(map.ground_height(map.tile_center(tx, ty)) - 0.0f) < 0.01f);
 }
+
+TEST(weapons_a_sling_stone_flies_and_can_be_stepped_out_of_or_caught_on_the_shield) {
+    enum { Stand, Strafe, Guard, GuardBehind };
+    for (int how = Stand; how <= GuardBehind; ++how) {
+        Rig r;
+        const uint32_t id = r.unit(UnitKind::Slinger, 12.0f, 3.14159f);
+        const int hp = r.sim.heroes().at(r.hero).hp;
+        HeroInput in;
+        in.buttons = how == Guard || how == GuardBehind ? kBtnBash : 0;
+        in.yaw = how == GuardBehind ? 32768 : 0;  // the slinger is along +x
+        if (how == Guard) {  // the press itself is a bash: let the dash and nothing else happen out of reach
+            r.sim.set_hero_input(r.sp, in);
+        }
+        bool thrown = false, strafing = false;
+        for (int i = 0; i < 100 && r.sim.heroes().at(r.hero).hp == hp; ++i) {
+            if (!r.sim.projectiles().empty()) thrown = true;
+            if (thrown && how == Strafe && !strafing) in.move_x = 127, strafing = true;
+            r.sim.set_hero_input(r.sp, in);
+            r.sim.tick();
+            if (thrown && r.sim.projectiles().empty()) break;
+        }
+        CHECK(thrown);
+        const bool hurt = r.sim.heroes().at(r.hero).hp < hp;
+        CHECK_EQ(int(hurt), int(how == Stand || how == GuardBehind));
+        (void)id;
+    }
+}

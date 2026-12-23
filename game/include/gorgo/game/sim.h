@@ -75,6 +75,7 @@ struct HeroBody {
     float z = 0, vz = 0;
     float dash_left = 0;  // seconds left in a bash dash
     float bash_cd = 0;    // seconds until the next bash
+    bool bash_held = false;  // the bash button was down last input: a bash starts on the press, holding keeps the shield up
 };
 
 struct HeroStep {
@@ -289,6 +290,10 @@ struct Projectile {
     Vec2 pos, vel;        // metres, m/s along the ground
     float z = 0, vz = 0;  // height and vertical speed
     int damage = 0;
+    bool at_hero = false;   // an enemy's stone or bolt: hits only the Spartan
+    uint8_t shot = 0;       // ... and which (kStoneCode, kBoltCode)
+    int kleos_pct = 100;    // of the hero-kill reward, for an at_hero shot
+    bool armored = true;    // the hero's armour counts against it
     float age = 0;
     int pierced = 0;      // targets already passed through (Piercing)
     std::vector<uint32_t> passed;
@@ -311,6 +316,8 @@ struct Hero {
     float cry_cd = 0, volley_cd = 0;  // ability cooldowns, seconds
     uint8_t weapon = 0;               // 0 = javelin, 1..kWeaponOffers = the bought weapon of that shop slot
     bool next_weapon_was_down = false;
+    bool bash_held = false;  // see HeroBody
+    bool guarding = false;   // shield up: stops shots from the front and halves blows
     float since_hurt = 99.0f, regen_acc = 0;  // seconds since the last damage taken; health regained but not yet whole
     HeroInput input;           // the last input applied (held for buttons when none is waiting)
     std::deque<HeroInput> inputs;  // received, not yet applied: one is applied per tick
@@ -749,6 +756,9 @@ private:
     void damage_unit(Unit& u, int amount, uint8_t attacker_player);
     void damage_building(Building& b, int amount, uint8_t attacker_player);
     void damage_hero(Hero& h, int amount, int kleos_pct = 100, bool armored = true);
+    // An enemy's shot in flight, aimed at where the hero is now (`lead` seconds of his movement ahead).
+    void launch_at_hero(const Hero& h, Vec2 from, float from_height, uint8_t owner, uint8_t code, int damage, float lead, int kleos_pct, bool armored);
+    static bool shield_faces(const Hero& h, Vec2 travel);  // is the raised shield between him and something moving along `travel`?
     void add_kleos(Faction f, int amount);
     void emit(Event e) { events_.push_back(e); }
     void follow_path(Unit& u, float speed, float dt);
