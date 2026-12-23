@@ -6,6 +6,10 @@ extends SceneTree
 ## Devotion dropped and the curse shows in the world JSON.
 
 func _initialize() -> void:
+	_run.call_deferred()  # the root is not in the tree yet here, so Net cannot start
+
+
+func _run() -> void:
 	var out: String = OS.get_cmdline_user_args()[0] if OS.get_cmdline_user_args().size() > 0 else "/tmp/gods_e2e.png"
 	root.size = Vector2i(1280, 720)
 	var net := root.get_node("Net")
@@ -41,6 +45,6 @@ func _initialize() -> void:
 	print("e2e: devotion ", now, " curses ", net.world["curses"], " cd ", net.world["me"].get("cd"))
 	root.get_viewport().get_texture().get_image().save_png(out)
 	var cds: Array = net.world["me"].get("cd", [])
-	if cds.size() != 11:
-		print("e2e: expected 11 cooldowns, got ", cds); quit(1); return
+	if cds.size() != 12:
+		print("e2e: expected 12 cooldowns, got ", cds); quit(1); return
 	quit(0 if now < start else 1)

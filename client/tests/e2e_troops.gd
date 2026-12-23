@@ -11,6 +11,10 @@ func _hero(net: Node) -> Array:
 
 
 func _initialize() -> void:
+	_run.call_deferred()  # the root is not in the tree yet here, so Net cannot start
+
+
+func _run() -> void:
 	var out: String = OS.get_cmdline_user_args()[0] if OS.get_cmdline_user_args().size() > 0 else "/tmp/troops_e2e.png"
 	root.size = Vector2i(1280, 720)
 	var net := root.get_node("Net")

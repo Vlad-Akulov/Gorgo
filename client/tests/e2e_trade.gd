@@ -27,6 +27,10 @@ func _walk_to(net: Node, target: Vector2, reach: float, limit_ms: int) -> bool:
 
 
 func _initialize() -> void:
+	_run.call_deferred()  # the root is not in the tree yet here, so Net cannot start
+
+
+func _run() -> void:
 	var out: String = OS.get_cmdline_user_args()[0] if OS.get_cmdline_user_args().size() > 0 else "/tmp/trade_e2e.png"
 	root.size = Vector2i(1280, 720)
 	var net := root.get_node("Net")
