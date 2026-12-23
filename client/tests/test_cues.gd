@@ -34,6 +34,8 @@ func _run() -> void:
 		[ATHENS, 4, ["harbour_fee", 0, 3, 19], "keeps 19%"],
 		[THEBES, 1, ["guard_hired", 9, 1, 120], "is yours"],
 		[THEBES, 1, ["import_landed", 1, 1, 4], "brought you 4 Arms"],
+		[THEBES, 1, ["offering", 0, 1, 10], "accepts your offering"],
+		[ATHENS, 4, ["offering", 0, 1, 10], "Thebes made an offering"],
 		[MERCHANTS, 3, ["import_landed", 2, 4, 6], "6 timber for Athens"],
 		[THEBES, 1, ["cart_seized", 9, 1, 4], "seized an Athenian cart"],
 		[ATHENS, 4, ["cart_seized", 9, 1, 4], "escort your Traders"],

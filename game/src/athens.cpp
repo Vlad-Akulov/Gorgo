@@ -209,6 +209,7 @@ CommandResult Sim::arms_policy_command(uint8_t player_index, const Command& c) {
     Player& p = players_[player_index];
     if (c.building == kPactAct) return pact_command(player_index);
     if (c.building == kHireGuardAct) return hire_guard(player_index);
+    if (c.building == kOfferingAct) return offering(player_index);
     if (c.building == kGrainAct || c.building == kGrainAct + 1) {
         const bool keep = c.building == kGrainAct + 1;
         if (keep != p.grain_kept) emit({Event::Type::GrainBan, uint32_t(keep), player_index, {}, {}, 0});
@@ -252,7 +253,7 @@ void Sim::tick_athens(float dt) {
             b.stock = std::min(a.arms_cap, b.stock + made);
         }
     }
-    for (Player& p : players_) p.arms_policy_cd = std::max(0.0f, p.arms_policy_cd - dt);
+    for (Player& p : players_) p.arms_policy_cd = std::max(0.0f, p.arms_policy_cd - dt), p.offering_cd = std::max(0.0f, p.offering_cd - dt);
     // The Thebes buy Arms by standing a unit at a Workshop (the same way they trade at the shop), at Athens' price.
     const bool refused = arms_policy() == ArmsPolicy::Refuse;
     const int price = refused ? a.smuggled_arm_price : workshop_arm_price();
@@ -296,6 +297,36 @@ int Sim::stack_timber(uint8_t owner, int n) {
         if (k > 0) b.timber += k, placed += k;
     }
     return placed;
+}
+
+// A city with Silver to spare and the other city's goods buys glory with them: Thebes give Athenian Arms, Athens give
+// Theban timber from a Workshop's stack.
+CommandResult Sim::offering(uint8_t player_index) {
+    Player& p = players_[player_index];
+    const AthensConfig& a = config_.athens;
+    if (!config_.economy.scarce) return CommandResult::NotAllowed;
+    if (p.offering_cd > 0) return CommandResult::OnCooldown;
+    if (p.bronze < a.offering_silver) return CommandResult::CannotAfford;
+    if (p.faction == Faction::Thebes) {
+        if (p.arms < a.offering_arms) return CommandResult::CannotAfford;
+        p.arms -= a.offering_arms;
+    } else {
+        int have = 0;
+        for (const auto& [id, b] : buildings_)
+            if (b.kind == BuildingKind::Workshop && b.owner == player_index && b.hp > 0) have += b.timber;
+        if (have < a.offering_timber) return CommandResult::CannotAfford;
+        int left = a.offering_timber;
+        for (auto& [id, b] : buildings_) {
+            if (b.kind != BuildingKind::Workshop || b.owner != player_index || b.hp <= 0) continue;
+            const int k = std::min(left, b.timber);
+            b.timber -= k, left -= k;
+        }
+    }
+    p.bronze -= a.offering_silver;
+    p.offering_cd = a.offering_rest_s;
+    add_kleos(p.faction, a.offering_kleos);
+    emit({Event::Type::Offering, 0, player_index, {}, {}, a.offering_kleos});
+    return CommandResult::Ok;
 }
 
 // Theban timber, for an Athenian Trader with empty hands: a Workshop with Grain work and no wood is the reason to go.

@@ -189,6 +189,7 @@ struct Event {
         HarbourFee,       // Corinth changed its cut of the cities\' port sales: value = percent
         GuardHired,       // a city hired a Merchant guard: a = the guard's unit id, b = the city's player, value = what it paid
         ImportLanded,     // a Merchant ship brought goods: a = the Import, b = the city's player, value = how much
+        Offering,         // a city made an offering at Delphi: b = the city's player, value = the Kleos it earned
     };
     Type type = Type::Fire;
     uint32_t a = 0, b = 0;
@@ -406,6 +407,7 @@ struct Player {
     float doctrine_left = 0, doctrine_cd = 0;
     ArmsPolicy arms_policy = ArmsPolicy::Fair;  // Athens: what it asks of Thebes for an Arm
     float arms_policy_cd = 0;
+    float offering_cd = 0;              // a city: seconds until Delphi will take another offering
     bool grain_kept = false;            // Athens: the Farms are closed to Theban Traders
     bool market_first = false;          // Athens: Grain goes to the port, not the Workshop
     bool sells_timber = true;           // Thebes: whether Athenian Traders may buy wood at the Sawmills
@@ -769,6 +771,7 @@ private:
     void tick_athenian_trader(Unit& u);
     bool fetch_timber(Unit& u);
     void tick_seizures();
+    CommandResult offering(uint8_t player_index);
     bool land_import(Import cargo);
     int stack_timber(uint8_t owner, int n);
     void festival_sale(Player& seller, int grain);

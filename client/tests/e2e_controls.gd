@@ -363,6 +363,7 @@ func _test_thebes() -> void:
 	press(KEY_J, {"type": "trade", "act": 24}, "J brings the Grain home")
 	press(KEY_O, {"type": "trade", "act": 31}, "O signs the pact")
 	press(KEY_I, {"type": "trade", "act": 33}, "I hires a guard")
+	press(KEY_P, {"type": "trade", "act": 34}, "P makes an offering")
 	await _click_menus([["sawmill", "Y  ", {"type": "trade", "act": 22}], ["trader", "J  ", {"type": "trade", "act": 24}],
 			["their_farm", "J  ", {"type": "trade", "act": 24}], ["their_workshop", "H  ", {"type": "move"}],
 			["exchange", "G  ", {"type": "move"}], ["spartan", "U  ", {"type": "sell", "conduct": 1}]])
@@ -437,6 +438,7 @@ func _test_athens() -> void:
 	press(KEY_J, {"type": "trade", "act": 26}, "J closes the Farms to Thebes")
 	press(KEY_O, {"type": "trade", "act": 31}, "O signs the pact")
 	press(KEY_I, {"type": "trade", "act": 33}, "I hires a guard")
+	press(KEY_P, {"type": "trade", "act": 34}, "P makes an offering")
 	press(KEY_U, {"type": "sell", "conduct": 1}, "U offers safe passage")
 	await _click_menus([["farm", "J  ", {"type": "trade", "act": 26}], ["farm", "Y  ", {"type": "trade", "act": 28}],
 			["workshop", "Z  ", {"type": "trade", "act": 11}], ["workshop", "C  ", {"type": "trade", "act": 13}],
@@ -557,7 +559,7 @@ func _test_merchants() -> void:
 		click(button(menu, row[1]), "%s: %s" % row.slice(0, 2))
 		expect("%s row '%s' sends its order" % row.slice(0, 2), sent_cmd(row[2]))
 	view.inspected = {}
-	_no_town_keys([KEY_V, KEY_N, KEY_M, KEY_K, KEY_U, KEY_H, KEY_T, KEY_R, KEY_Y, KEY_J, KEY_O, KEY_I])
+	_no_town_keys([KEY_P, KEY_V, KEY_N, KEY_M, KEY_K, KEY_U, KEY_H, KEY_T, KEY_R, KEY_Y, KEY_J, KEY_O, KEY_I])
 	await camera()
 	await help_toggles(view.help_overlay)
 	await deals()
