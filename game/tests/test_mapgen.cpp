@@ -1,5 +1,6 @@
 // Fresh maps (docs/features/fresh-maps.md): the same seed gives the same ground, and every map keeps what a match needs.
 #include <fstream>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -91,5 +92,22 @@ TEST(mapgen_the_generators_solid_radii_match_the_clients) {
         const size_t at = all.find('"' + std::string(model) + "\": ", table);
         CHECK(at != std::string::npos);
         CHECK(std::stof(all.substr(at + std::string(model).size() + 4)) == solid_model_radius(model));
+    }
+}
+
+// Nothing stands on anything else: mines, trade spots, doors and both villages keep their distance.
+TEST(mapgen_nothing_on_a_fresh_map_is_built_on_top_of_something_else) {
+    for (uint32_t seed = 1; seed <= 40; ++seed) {
+        auto made = generate_map(seed * 2654435761u);
+        const auto map = std::make_shared<const GameMap>(std::move(*made));
+        Sim sim(map, SimConfig{});
+        sim.add_player(Faction::Thebes, "t", true);
+        sim.add_player(Faction::Athens, "a", true);
+        std::vector<Vec2> mines, buildings;
+        for (const auto& [id, n] : sim.nodes()) mines.push_back(n.pos);
+        for (const auto& [id, b] : sim.buildings()) buildings.push_back(b.pos);
+        for (const auto* list : {&mines, &buildings})
+            for (size_t i = 0; i < list->size(); ++i)
+                for (size_t j = i + 1; j < list->size(); ++j) CHECK(distance((*list)[i], (*list)[j]) >= 7.0f);
     }
 }

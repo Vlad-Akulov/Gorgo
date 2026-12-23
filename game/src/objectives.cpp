@@ -165,6 +165,13 @@ void Sim::tick_objectives(float dt) {
         else b.seen = b.seen + (b.pos - b.seen) * std::min(1.0f, dt / 0.15f);
         b.bite_cd = std::max(0.0f, b.bite_cd - dt);
         if (b.kind == kHydra) tick_hydra_heads(b, dt);
+        for (const auto& [hid, h] : heroes_) {  // the Spartan walking into it shoulders it back, so he is never looking out from inside
+            const float d = distance(h.pos, b.pos);
+            const float body = beast_kind(b.kind).body;
+            if (!h.alive || d >= body || b.rush_left > 0 || in_maze(h.pos) != in_maze(b.pos)) continue;
+            const Vec2 away = d > 0.01f ? normalized(b.pos - h.pos) : Vec2{1, 0};
+            b.pos = slide(b.pos, away * std::min(body - d, kBeastYield * dt), b.kind == kHydra ? kHydraGirth : 0.6f);
+        }
         Hero* prey = nullptr;
         const BeastKind& bk = beast_kind(b.kind);
         float best = c.beast_aggro * bk.aggro * (rouse_left_ > 0 ? config_.gods.rouse_aggro_mult : 1.0f);
@@ -202,7 +209,7 @@ void Sim::tick_objectives(float dt) {
                 const Vec2 out = (b.pos - prey->pos) * (1.0f / best);
                 target = prey->pos + Vec2{out.x * 0.76f - out.y * 0.65f, out.x * 0.65f + out.y * 0.76f} * 5.5f;
             }
-            if (b.kind != kHydra && best <= c.beast_reach && b.bite_cd <= 0) {
+            if (b.kind != kHydra && best <= std::max(c.beast_reach, bk.body + 0.3f) && b.bite_cd <= 0) {
                 b.bite_cd = c.beast_bite_period;
                 if (prey) hurt_hero(prey->id, bite, 0);  // an animal's kill gives Thebes nothing
                 else bite_unit(b, *meat, bite);
@@ -229,7 +236,7 @@ void Sim::tick_objectives(float dt) {
                     }
         }
         speed *= god_pace() * (b.chill > 0 ? 0.5f : 1.0f);
-        if (len > 0.05f && !((prey || meat) && best <= (b.kind == kHydra ? kHydraBody : c.beast_reach * 0.8f))) b.pos = slide(b.pos, d * (std::min(len, speed * dt) / len), b.kind == kHydra ? kHydraGirth : 0.6f);
+        if (len > 0.05f && !((prey || meat) && best <= (bk.body))) b.pos = slide(b.pos, d * (std::min(len, speed * dt) / len), b.kind == kHydra ? kHydraGirth : 0.6f);
         // caught on a corner of the land while wandering (stopped, or sliding to and fro): choose another way
         if (!free || b.chasing || b.path_index >= b.path.size()) {
             b.snagged = 0, b.anchor = b.pos;

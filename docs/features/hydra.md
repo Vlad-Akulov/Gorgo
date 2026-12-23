@@ -1,6 +1,8 @@
 # The Hydra
 
-One great beast, waking halfway through a match somewhere out of everyone's sight. It wanders the country like the
+One great beast, waking a fifth of the way into a match (4 minutes in a standard one, 2 in a quick one, 6 in a long
+one), out of everyone's sight but about 80 m from the Spartan. Every seat hears it roar and reads one line saying which
+way it lies. It wanders the country like the
 other beasts (no lair, no circle) and goes for whatever it meets: the Spartan, armies, Traders on the road. Ground
 close to a city's buildings and mines is still left alone.
 

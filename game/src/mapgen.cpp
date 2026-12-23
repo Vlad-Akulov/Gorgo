@@ -33,6 +33,8 @@ struct Model {
 constexpr Model kModels[] = {{"cypress_flame", 100}, {"olive_mature", 35}, {"oak_small", 90}, {"oak_holm", 120},
                              {"pine_stone", 40},     {"column_ruin", 50},  {"cover_low", 80}};
 constexpr int kTreeModels = 5;  // the first five
+// Where default_maze_gates (maze_host.cpp) looks for the Labyrinth's shaft doors: kept open, with nothing else there.
+constexpr int kShaftTiles[4][2] = {{14, 16}, {49, 16}, {14, 47}, {49, 47}};
 
 struct Pt {
     int x = 0, y = 0;
@@ -227,29 +229,43 @@ struct Candidate {
             clear(d, 2, 1, 2, 3);
             marks.push_back({"labyrinth_door", d});
         }
+        for (const auto& g : kShaftTiles) clear({g[0], g[1]}, 1, 1, 1, 3);
+        const auto at_a_shaft = [](Pt p) {
+            return std::any_of(std::begin(kShaftTiles), std::end(kShaftTiles), [&](const int* g) { return std::abs(p.x - g[0]) < 4 && std::abs(p.y - g[1]) < 4; });
+        };
         // Trade posts, beacons and shrines, each about where the fixed map keeps them.
         const auto site = [&](const char* type, int x, int y) {
-            const Pt p = off_ridge({x + dice.range(-3, 3), y + dice.range(-2, 2)}, 2);
+            Pt p;
+            for (int tries = 0; tries < 20; ++tries) {  // apart from the doors and from each other
+                p = off_ridge({x + dice.range(-3, 3), y + dice.range(-2, 2)}, 2);
+                if (at_a_shaft(p)) p.x += p.x < kW / 2 ? 5 : -5;
+                if (std::none_of(marks.begin(), marks.end(), [&](const Mark& m) { return std::abs(m.at.x - p.x) < 3 && std::abs(m.at.y - p.y) < 3; })) break;
+            }
             clear(p, 1, 1, 1, 1);
             marks.push_back({type, p});
         };
         site("trade_post", 19, 20), site("trade_post", 45, 22), site("trade_post", 15, 43), site("trade_post", 49, 42);
         site("beacon", 9, 23), site("beacon", 54, 40), site("beacon", 32, 45), site("beacon", 32, 18);
-        site("shrine", 16, 47), site("shrine", 48, 47), site("shrine", 32, 40);
-        // Bronze: four on each side of the ridge. Thebes' lie near it; the Spartan's last is up by the pass.
+        site("shrine", 22, 51), site("shrine", 42, 51), site("shrine", 32, 40);
+        // Bronze: four on each side of the ridge. Thebes' stand round the village, each its own way from the middle (the
+        // sim draws any farther out back to it, where they would heap up); the Spartan's last is up by the pass.
         const auto mine = [&](Pt home, int down, int reach_x, int lo, int hi) {
             for (int tries = 0; tries < 80; ++tries) {
                 const Pt p{home.x + dice.range(-reach_x, reach_x), home.y + down * dice.range(lo, hi)};
                 if (p.x < 7 || p.x > kW - 8 || p.y < 4 || p.y > kH - 5 || off_ridge(p, 2).y != p.y) continue;
                 const bool crowded = std::any_of(marks.begin(), marks.end(), [&](const Mark& m) { return std::abs(m.at.x - p.x) + std::abs(m.at.y - p.y) < 6; });
-                if (crowded || std::abs(p.x - home.x) + std::abs(p.y - home.y) < 7) continue;
+                if (crowded || at_a_shaft(p) || std::abs(p.x - home.x) + std::abs(p.y - home.y) < 7) continue;
                 clear(p, 1, 1, 1, 1);
                 marks.push_back({"bronze_mine", p});
                 return;
             }
         };
         const std::size_t before = marks.size();
-        for (int i = 0; i < 4; ++i) mine(thebes, 1, 13, -2, 13);
+        for (const Pt off : {Pt{-3, 0}, Pt{3, 0}, Pt{2, -2}, Pt{-2, -2}}) {
+            const Pt p{thebes.x + off.x, thebes.y + off.y};
+            clear(p, 1, 1, 1, 1);
+            marks.push_back({"bronze_mine", p});
+        }
         for (int i = 0; i < 3; ++i) mine(sparta, -1, 13, -3, 9);
         mine(sparta, -1, 8, 13, 16);
         const bool all_mines = marks.size() == before + 8;
@@ -266,6 +282,7 @@ struct Candidate {
         const auto at = [](const std::vector<int>& d, Pt p) { return d[size_t(p.y * kW + p.x)]; };
         bool reach = all_mines && at(from_sparta, thebes) >= 0 && at(from_sparta, athens) >= 0;
         for (const Mark& m : marks) reach = reach && at(from_sparta, m.at) >= 0;
+        for (const auto& g : kShaftTiles) reach = reach && at(from_sparta, {g[0], g[1]}) >= 0;
         const std::vector<int> from_choke = distances(choke);
         const auto apart = [](int a, int b) { return std::abs(a - b) * 100 / std::max(1, std::max(a, b)); };
         const int ds = at(from_choke, sparta), dt = at(from_choke, thebes), da = at(from_choke, athens);
@@ -318,6 +335,8 @@ std::vector<Prop> place_props(const Candidate& c, uint32_t seed) {
             if (near(p.x, p.y, centre(m.at), r + (m.type[0] == 'l' ? 1400 : 700))) return;
         for (const Pt home : {c.sparta, c.thebes, c.athens})
             if (near(p.x, p.y, centre(home), r + 3000)) return;
+        for (const auto& g : kShaftTiles)
+            if (near(p.x, p.y, centre({g[0], g[1]}), r + 1400)) return;
         for (const Prop& o : out)
             if (near(p.x, p.y, {o.x, o.y}, r + radius(o) + 130)) return;
         out.push_back(p);

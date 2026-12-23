@@ -589,6 +589,7 @@ func _on_world(w) -> void:
 			city = Models.MERCHANT_COLOR
 		var e := _ensure(id, "unit", kind, Models.unit_entity(kind, owner), city, own)
 		_set_state(e, Vector3(float(row[1]), _gy(float(row[1]), float(row[2])), float(row[2])), float(row[4]), int(row[3]), MAX_HP["unit%d" % kind], int(row[6]))
+		e["strike"] = (int(row[6]) & 0x08) != 0  # schema.h kFlagStrike
 		e["order"] = int(row[7])
 		if kind == 7:
 			Models.set_load(e.node, Models.unit_entity(kind, owner), (int(row[6]) & Models.FLAG_LOADED) != 0)
@@ -794,7 +795,7 @@ func _update_trade_marks(w: Dictionary) -> void:
 				_trade_mark(mark_key, Color(0.9, 0.3, 0.25), 0.8, 1.6, at, model)
 				(_trade_marks[mark_key] as Node3D).set_meta("model", model)
 				key = "%s_%d" % [key, bk]
-				(_trade_marks[key] as Node3D).visible = int(o[5]) == 0
+				(_trade_marks[key] as Node3D).visible = (int(o[5]) & 1) == 0
 			2:
 				_trade_mark(key, Color(0.4, 0.9, 1.0), 0.5, 3.0, at, "objective_relic")
 				(_trade_marks[key] as Node3D).visible = int(o[5]) == 0

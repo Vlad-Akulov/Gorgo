@@ -28,7 +28,7 @@ struct ObjectiveConfig {
     int beast_kleos = 1;
     float beast_respawn_s = 60.0f;
     // The Hydra (hydra.cpp): one, wandering the country from late in the match. 0 = none.
-    float hydra_at = 0.5f;             // share of the match that has passed when it wakes
+    float hydra_at = 0.2f;             // share of the match that has passed when it wakes (4 minutes in a standard one)
     // The Labyrinth's Minotaur can be killed with javelins (guesses). It comes back, stronger, after a while.
     int minotaur_hp = 400;
     int minotaur_drachma = 120;
@@ -87,19 +87,20 @@ struct Beast {
 struct BeastKind {
     const char* name;
     float hp, bite, speed, aggro, reward;
+    float body;  // metres from its middle to its nose as drawn: nothing stands closer to it than this
 };
 inline constexpr uint8_t kHydra = 4;
 inline constexpr int kHydraHeads = 5, kHydraBarsHero = 2, kHydraBarsCity = 1;  // bars of adamantium for the kill
-inline constexpr float kHydraBody = 3.4f;      // metres from its middle that the Spartan cannot be inside: clear of its heads as drawn
+inline constexpr float kBeastYield = 14.0f;    // m/s a beast gives ground when the Spartan walks into it: faster than he walks
 inline constexpr float kHydraGirth = 1.5f;     // metres it keeps from mountains and crags, so it is not drawn inside them
 inline constexpr int kHydraHide = 75;        // percent of a unit's blow that gets through its scales
 inline constexpr float kHydraRegrow = 6.0f;  // seconds after the last head came off
 inline constexpr BeastKind kBeastKinds[5] = {
-    {"boar", 1.0f, 1.0f, 1.0f, 1.0f, 1.0f},      // the baseline
-    {"wolf", 0.6f, 0.7f, 1.3f, 1.3f, 0.8f},      // frail but fast, notices you from afar
-    {"lion", 1.7f, 1.5f, 0.95f, 0.9f, 1.6f},     // a tough, rewarding fight
-    {"werewolf", 1.3f, 1.2f, 1.2f, 1.1f, 2.0f},  // fast and hard to kill; the best pay
-    {"hydra", 7.5f, 1.0f, 0.7f, 1.4f, 5.0f},     // slow and huge; its heads grow back and it strikes all round
+    {"boar", 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 2.7f},      // the baseline
+    {"wolf", 0.6f, 0.7f, 1.3f, 1.3f, 0.8f, 1.7f},      // frail but fast, notices you from afar
+    {"lion", 1.7f, 1.5f, 0.95f, 0.9f, 1.6f, 2.5f},     // a tough, rewarding fight
+    {"werewolf", 1.3f, 1.2f, 1.2f, 1.1f, 2.0f, 1.7f},  // fast and hard to kill; the best pay
+    {"hydra", 7.5f, 1.0f, 0.7f, 1.4f, 5.0f, 3.4f},     // slow and huge; its heads grow back and it strikes all round
 };
 inline const BeastKind& beast_kind(uint8_t k) { return kBeastKinds[k <= kHydra ? k : 0]; }
 inline float beast_radius(const Beast& b) { return b.kind == kHydra ? 1.9f : 0.9f; }  // as drawn
