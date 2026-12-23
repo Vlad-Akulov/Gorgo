@@ -28,4 +28,4 @@ On the wire a kind past the Hydra is in the high four bits of a beast's `reserve
 one continuous skin remeshed from "clay", vertex colours with baked occlusion, hair, a skeleton, and a light mesh
 for far off. `python tools/assets/blender/chimera.py` writes `assets/models/monster_chimera.glb`;
 `render.py chimera out.png` makes lit stills to judge it by. `client/scripts/skinned_monster.gd` moves its bones.
-The chimera, manticore, cyclops, harpy, griffin, Hydra and boar are made this way.
+The chimera, manticore, cyclops, harpy, griffin, Hydra, boar and wolf are made this way.
