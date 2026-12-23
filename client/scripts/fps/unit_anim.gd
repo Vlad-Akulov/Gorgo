@@ -49,7 +49,7 @@ static func profile_for(entity_name: String) -> Dictionary:
 static func make(entity_name: String, model_node: Node3D) -> UnitAnim:
 	var u := UnitAnim.new()
 	u.entity = entity_name
-	u.apply_profile(profile_for(entity_name.trim_suffix("_heavy")))  # a dressed-up model moves like its plain one
+	u.apply_profile(profile_for(entity_name if profiles().has(entity_name) else entity_name.trim_suffix("_heavy")))  # a dressed-up model without its own moves like its plain one
 	u.setup(model_node, u.gait, _model_height(model_node), DEFAULT_WINDUP.get(u.attack_style, 0.3))
 	if u.gait == "biped":
 		u.legs = LegRig.rig(entity_name, model_node)
