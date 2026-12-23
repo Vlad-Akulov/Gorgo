@@ -7,6 +7,7 @@ const BASES := ["Javelin", "Bow", "Axe", "Maul", "Sword", "Spear"]
 const EFFECTS := ["", "Spinning", "Piercing", "Burning", "Chilling", "Heavy", "Arcing", "Thirsting"]
 const GRAVITY := [9.0, 5.0, 17.0, 0.0, 0.0, 0.0]   # must match WeaponStats::gravity
 const MELEE := [false, false, false, true, true, true]
+const ARC_DEG := [0.0, 0.0, 0.0, 110.0, 130.0, 28.0]   # must match WeaponStats::arc_deg
 const BLURB := {
 	"Spinning": "ranged: bursts where it lands; melee: sweeps all around",
 	"Piercing": "ranged: passes through three targets; melee: longer reach",

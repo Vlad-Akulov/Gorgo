@@ -1,3 +1,4 @@
+#include <algorithm>
 // The bots use every system of their seat: a full bot-only match on the prototype map, checked for what each one touched.
 #include <memory>
 
@@ -52,9 +53,9 @@ TEST(bots_every_seat_touches_its_systems_in_a_full_match) {
         objectives += e.type == Event::Type::ObjectiveDone;
     }
     std::fprintf(stderr, "bots: spartan levels %d, weapons %d, shrines %d, objectives %d, goods events %d; theban levels %d, port sales %d; god casts %d; merchant trips %d, earned %.0f\n",
-                 spartan_levels, int(s.weapons_owned), shrine_takes, objectives, goods_sold, theban_levels, port_sales, casts, ship_or_caravan, sim.merchant().earned);
+                 spartan_levels, int(std::count_if(s.arsenal.begin(), s.arsenal.end(), [](uint8_t fx) { return fx != 0; })), shrine_takes, objectives, goods_sold, theban_levels, port_sales, casts, ship_or_caravan, sim.merchant().earned);
     CHECK(shrine_takes > 0);          // the Spartan walks to shrines
-    CHECK(spartan_levels + int(s.weapons_owned != 0) > 0 || s.spent > 0);  // and spends at the shop
+    CHECK(spartan_levels + int(std::any_of(s.arsenal.begin(), s.arsenal.end(), [](uint8_t fx) { return fx != 0; })) > 0 || s.spent > 0);  // and spends at the shop
     CHECK(bought > 0);
     CHECK(theban_levels > 0 || port_sales > 0);  // Thebes shops or trades
     CHECK(casts > 0);                 // the gods cast

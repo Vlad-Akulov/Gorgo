@@ -47,8 +47,9 @@ struct Rig {
         return id;
     }
     void equip(int slot) {  // give the hero the weapon on sale in `slot`
-        const_cast<Player*>(sim.player(sp))->weapons_owned = uint8_t(1u << slot);
-        const_cast<Hero&>(sim.heroes().at(hero)).weapon = uint8_t(slot + 1);
+        const WeaponDef w = sim.weapon_on_sale(slot);
+        const_cast<Player*>(sim.player(sp))->arsenal[size_t(w.base)] = uint8_t(w.effect);
+        const_cast<Hero&>(sim.heroes().at(hero)).weapon = uint8_t(w.base);
     }
     void hold_fire(float yaw_turns = 0) {
         HeroInput in;
@@ -169,27 +170,58 @@ TEST(weapons_the_shop_sells_the_weapons_and_the_hero_cycles_them) {
     const Vec2 shop = r.sim.shop().pos;
     r.sim.teleport_hero(r.hero, shop);
     const_cast<Player*>(r.sim.player(r.sp))->drachma = 500;
+    const int melee = int(r.sim.weapon_on_sale(1).base), third = int(r.sim.weapon_on_sale(2).base);
+    const auto held = [&] { return int(r.sim.heroes().at(r.hero).weapon); };
     Command buy;
     buy.type = Command::Type::Buy;
     buy.building = kWeaponItemBase + 1;
     CHECK(r.sim.command(r.sp, buy) == CommandResult::Ok);
-    CHECK_EQ(int(r.sim.heroes().at(r.hero).weapon), 2);
+    CHECK_EQ(held(), melee);
     CHECK(r.sim.command(r.sp, buy) == CommandResult::Invalid);  // already owned
     buy.building = kWeaponItemBase + 2;
     CHECK(r.sim.command(r.sp, buy) == CommandResult::Ok);
-    CHECK_EQ(int(r.sim.heroes().at(r.hero).weapon), 3);
-    HeroInput in;
-    in.buttons = kBtnNextWeapon;
-    r.sim.set_hero_input(r.sp, in);
-    run(r.sim, 0.1);
-    CHECK_EQ(int(r.sim.heroes().at(r.hero).weapon), 0);  // 3 -> back to the javelin
-    in.buttons = 0;
-    r.sim.set_hero_input(r.sp, in);
-    run(r.sim, 0.1);
-    in.buttons = kBtnNextWeapon;
-    r.sim.set_hero_input(r.sp, in);
-    run(r.sim, 0.1);
-    CHECK_EQ(int(r.sim.heroes().at(r.hero).weapon), 2);  // 0 -> the first owned
+    CHECK_EQ(held(), third);
+    const auto tab = [&] {
+        HeroInput in;
+        r.sim.set_hero_input(r.sp, in);
+        run(r.sim, 0.1);
+        in.buttons = kBtnNextWeapon;
+        r.sim.set_hero_input(r.sp, in);
+        run(r.sim, 0.1);
+        return held();
+    };
+    // javelin, then each owned kind in turn
+    const int first = std::min(melee, third), second = std::max(melee, third);
+    const int start = third == second ? 0 : second;
+    CHECK_EQ(tab(), start);
+    CHECK_EQ(tab(), start == 0 ? first : 0);
+}
+
+TEST(weapons_a_reroll_changes_the_counter_costs_more_each_time_and_keeps_what_was_bought) {
+    Rig r;
+    r.sim.teleport_hero(r.hero, r.sim.shop().pos);
+    Player& p = *const_cast<Player*>(r.sim.player(r.sp));
+    p.drachma = 1000;
+    Command buy;
+    buy.type = Command::Type::Buy;
+    buy.building = kWeaponItemBase;
+    const WeaponDef bought = r.sim.weapon_on_sale(0);
+    CHECK(r.sim.command(r.sp, buy) == CommandResult::Ok);
+    buy.building = kRerollItem;
+    bool changed = false;
+    for (int i = 0; i < 4; ++i) {
+        const int before = p.drachma, price = r.sim.reroll_price();
+        CHECK_EQ(price, kRerollPrice + kRerollStep * i);
+        const uint8_t was = weapon_code(r.sim.weapon_on_sale(0));
+        CHECK(r.sim.command(r.sp, buy) == CommandResult::Ok);
+        CHECK(p.drachma < before);
+        changed |= weapon_code(r.sim.weapon_on_sale(0)) != was;
+    }
+    CHECK(changed);
+    CHECK(p.owns(bought));
+    CHECK_EQ(int(r.sim.heroes().at(r.hero).weapon), int(bought.base));
+    p.drachma = 0;
+    CHECK(r.sim.command(r.sp, buy) == CommandResult::CannotAfford);
 }
 
 TEST(weapons_a_melee_swing_shoves_burns_and_chills) {
