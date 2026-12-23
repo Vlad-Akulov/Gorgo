@@ -28,3 +28,4 @@ straight line at where he stood when it set off. Numbers in `game/src/rush.cpp`;
 - Sling stones lead a moving target by half their flight time, so changing direction dodges them.
 - Shieldwalls hunting him together form a line across the way, shields towards him, and break ranks inside 5 m.
 - A drummer with no order backs away to stay 10 m from him.
+- Near the Spartan (20 m), anything gathering itself to rush lets out a cry, so one coming from behind is heard.
