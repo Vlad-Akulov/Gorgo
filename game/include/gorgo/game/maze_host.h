@@ -91,9 +91,20 @@ public:
         bool shifted = false;           // hallways moved: map() is a new one
         std::vector<uint32_t> blessed;  // heroes a shrine room healed
         std::vector<std::pair<uint32_t, size_t>> hoards;  // (hero, hoard index) emptied
+        bool sealed = false;            // a den shut its hallways on a hero this step
     };
+    // A den shuts every hallway into its room when a hero walks in on its beast, and opens them when the beast dies, the
+    // hero does, or after kSealTicks. Then it lets the next one pass for kDenRestTicks.
+    static constexpr int kSealTicks = 20 * 30, kDenRestTicks = 20 * 90;
+    static constexpr float kSealInsideM = 4.0f;  // this far inside, so a closing wall is never on top of the hero
+    void set_den_beast(size_t den, bool alive, Vec2 pos);
+    int sealed_room() const { return sealed_ < 0 ? -1 : den_rooms_[size_t(sealed_)]; }
+    // Deeds done on this visit (a den beast slain, a hoard or vault emptied): the way out pays for each.
+    int deeds(uint32_t hero) const { const auto it = deeds_.find(hero); return it == deeds_.end() ? 0 : it->second; }
+    void forget(uint32_t hero) { deeds_.erase(hero); }  // it died or left
     static constexpr float kExitReachM = 3.0f;
     static constexpr float kShiftKeepM = 28.0f;  // hallways this near a hero never change
+    static constexpr float kStirKeepM = 8.0f;    // ... but emptying a hoard moves all except the ones at its room
     static constexpr int kExitRestTicks = 20 * 180;  // the prize includes adamantium: not too often
     // Some rooms hold something: dens (a beast), shrines (stand by the altar to be healed) and treasure rooms. The rest are quiet.
     static constexpr int kDens = 6, kShrines = 3, kHoards = 5;
@@ -122,8 +133,15 @@ public:
 
 private:
     // Redraws the hallways that no hero can see.
-    void shift(const std::vector<Body>& heroes);
+    void shift(const std::vector<Body>& heroes, float keep_m);
     void move_exit();
+    void apply(const labyrinth::rooms::Links& links);
+    bool step_seal(const std::vector<Body>& heroes, Outcome& out);  // true when the walls changed
+    struct Den { bool alive = false; Vec2 pos; int rest = 0; };
+    std::array<Den, size_t(kDens)> den_state_{};
+    int sealed_ = -1, seal_left_ = 0;
+    labyrinth::rooms::Links before_seal_;
+    std::map<uint32_t, int> deeds_;
     std::vector<int> den_rooms_, feature_rooms_;
     std::vector<Altar> shrines_;
     std::vector<Vault> hoards_;

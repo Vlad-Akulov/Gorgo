@@ -58,7 +58,7 @@ void Sim::summon_beast(Vec2 at) {
     beasts_[b.id] = b;
 }
 
-void Sim::add_maze_beast(Vec2 at, uint8_t kind) {
+uint32_t Sim::add_maze_beast(Vec2 at, uint8_t kind) {
     Beast b;
     b.id = new_id();
     b.home = b.pos = at;
@@ -66,6 +66,7 @@ void Sim::add_maze_beast(Vec2 at, uint8_t kind) {
     b.hp = int(float(config_.objectives.beast_hp) * beast_kind(kind).hp);
     b.angle = float(beasts_.size()) * 1.7f;
     beasts_[b.id] = b;
+    return b.id;
 }
 
 void Sim::set_maze_map(std::shared_ptr<const GameMap> maze) {

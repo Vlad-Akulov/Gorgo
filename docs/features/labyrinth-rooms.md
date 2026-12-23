@@ -24,6 +24,13 @@ Which rooms are which is dealt out from the match seed; the rest are quiet.
 Adamantium still comes from the four vaults, the Minotaur and the way out. The way out now rests 3 minutes (was 45 s), so
 a match allows only a handful of exits. All numbers are guesses.
 
+## The doors close
+
+Walk well into a den room while its beast is alive and every hallway into that room shuts. They open when the beast is
+slain, when the hero dies, or after 30 s; the den then lets heroes pass for 90 s. Emptying a treasure room redraws every
+hallway except the ones at the hero's own room. The way out pays 30 silver and 5 Kleos more for each den beast slain,
+treasure room and vault emptied on that visit. All numbers are guesses.
+
 ## How rooms look
 
 `maze_room_plan` (maze_host.h) says what every room is, from the match seed. The bridge sends it with the "maze" message

@@ -31,6 +31,8 @@ var _built := false
 var _walls_hex := ""
 var _kit: Node3D  # everything that changes when the hallways move
 var _exit: Node3D
+var _hero_room := Vector2i(-1, -1)
+var _shut := false
 var _rooms: MazeRooms  # what stands on each room's floor and walls: it does not move with the hallways
 
 
@@ -66,6 +68,7 @@ func build(m: Dictionary) -> void:
 		push_warning("maze message has %d wall bytes, wanted %d" % [hex.length() / 2, size * size])
 		return
 	_walls_hex = hex
+	_hear_walls(hex.hex_decode(), size)
 	if _kit != null:
 		_kit.free()
 	_kit = Node3D.new()
@@ -102,6 +105,29 @@ func build(m: Dictionary) -> void:
 	for p in portals:
 		_add_gate(Vector3(float(p[0]), 0, float(p[1])))
 		_add_mark(Vector3(float(p[2]), FLOOR_TOP + 0.01, float(p[3])))
+
+
+## A den shuts every hallway into its room (maze_host.h): the grinding of stone is heard when the hero's own room closes
+## or opens again.
+func _hear_walls(walls: PackedByteArray, size: int) -> void:
+	var shut := _hero_room.x >= 0 and room_shut(walls, size, _hero_room.x, _hero_room.y)
+	if shut != _shut:
+		_shut = shut
+		var sfx := get_node_or_null("/root/Sfx")  # (looked up: tool scripts load this class without the autoloads)
+		if sfx != null:
+			sfx.call("play", "crumble", null, 2.0 if shut else -4.0)
+
+
+## Whether no hallway leaves room (i, j).
+static func room_shut(walls: PackedByteArray, size: int, i: int, j: int) -> bool:
+	var cx := 2 + 6 * i
+	var cy := 2 + 6 * j
+	if i == 3 and j == 3:
+		return false
+	for side in [[0, -1, N], [1, 0, E], [0, 1, S], [-1, 0, W]]:
+		if (int(walls[(cy + side[1]) * size + cx + side[0]]) & int(side[2])) != 0:
+			return false
+	return true
 
 
 ## Kit placements per piece, as Transform3Ds in the kit frame. A port of tools/labyrinth/place.py `place`; `walls` are
@@ -375,6 +401,33 @@ func set_exit(at: Vector3, open: bool) -> void:
 			piece.position = Vector3(cos(k * 1.05) * 0.55, FLOOR_TOP + box.size.y / 2.0, sin(k * 1.05) * 0.55) if k > 0 else Vector3(0, FLOOR_TOP + 0.22, 0)
 			piece.rotation.y = k * 0.7
 			_exit.add_child(piece)
+		# daylight falling from a hole in the roof: this is the way up
+		var sky := MeshInstance3D.new()
+		var hole := CylinderMesh.new()
+		hole.top_radius = 2.2
+		hole.bottom_radius = 2.2
+		hole.height = 0.02
+		sky.mesh = hole
+		sky.position.y = 4.97
+		sky.material_override = _glow(Color(0.95, 0.93, 0.8))
+		_exit.add_child(sky)
+		for r in [Vector2(2.2, 2.9), Vector2(1.1, 1.4)]:
+			var shaft := MeshInstance3D.new()
+			var sm := CylinderMesh.new()
+			sm.top_radius = r.x
+			sm.bottom_radius = r.y
+			sm.height = 5.0
+			sm.cap_top = false
+			sm.cap_bottom = false
+			shaft.mesh = sm
+			shaft.position.y = 2.5
+			var haze := StandardMaterial3D.new()
+			haze.albedo_color = Color(1.0, 0.95, 0.7, 0.11)
+			haze.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			haze.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			haze.cull_mode = BaseMaterial3D.CULL_DISABLED
+			shaft.material_override = haze
+			_exit.add_child(shaft)
 		var light := OmniLight3D.new()
 		light.position.y = 2.5
 		light.omni_range = 11.0
@@ -490,6 +543,7 @@ func update_hero(x: float, y: float, show: bool) -> Dictionary:
 		if d <= best_d:
 			best_d = d
 			best = {"inside": here}
+	_hero_room = Vector2i(clampi(roundi((x - SHIFT - 10.5) / 24.0), 0, 6), clampi(roundi((y - 10.5) / 24.0), 0, 6)) if here else Vector2i(-1, -1)
 	if _rooms != null:
 		_rooms.light_near(Vector3(x, 0, y))
 	_prompt.visible = show and not best.is_empty()

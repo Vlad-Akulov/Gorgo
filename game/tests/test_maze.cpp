@@ -383,3 +383,39 @@ TEST(maze_rooms_are_dealt_the_same_for_the_server_and_the_clients) {
     CHECK_EQ(host.dens().size(), plan.dens.size());
     for (size_t i = 0; i < plan.dens.size(); ++i) CHECK_EQ(plan.dens[i] >= 0 && plan.kind[size_t(plan.dens[i])] == RoomKind::Den, true);
 }
+
+TEST(maze_a_den_shuts_its_hallways_until_the_beast_is_slain) {
+    MazeHost host(3, 0);
+    const Vec2 den = host.dens()[0];
+    const RoomPlan plan = maze_room_plan(3, 0);
+    const int room = plan.dens[0];
+    const auto open_here = [&] {
+        int n = 0;
+        for (int l = 0; l < gorgo::labyrinth::rooms::kLinks; ++l) {
+            const auto e = gorgo::labyrinth::rooms::ends(l);
+            if ((e.a == room || e.b == room) && host.links().get(l)) ++n;
+        }
+        return n;
+    };
+    host.set_den_beast(0, true, den);
+    host.step({{1, den + Vec2{5.2f, 0}, false}});  // in the doorway: nothing closes on the hero
+    CHECK_EQ(host.sealed_room(), -1);
+    const MazeHost::Outcome in = host.step({{1, den, false}});
+    CHECK(in.sealed && in.shifted);
+    CHECK_EQ(host.sealed_room(), room);
+    CHECK_EQ(open_here(), 0);
+    CHECK(!host.step({{1, den, false}}).shifted);
+    // Slain: the hallways come back and the deed counts towards the way out.
+    host.set_den_beast(0, false, den);
+    CHECK(host.step({{1, den, false}}).shifted);
+    CHECK_EQ(host.sealed_room(), -1);
+    CHECK(open_here() > 0);
+    CHECK_EQ(host.deeds(1), 1);
+    // It rests, then shuts again; a hero who dies inside opens it.
+    host.set_den_beast(0, true, den);
+    CHECK(!host.step({{1, den, false}}).sealed);
+    for (int i = 0; i < MazeHost::kDenRestTicks; ++i) host.step({});
+    CHECK(host.step({{1, den, false}}).sealed);
+    CHECK(host.step({}).shifted);
+    CHECK(open_here() > 0);
+}
