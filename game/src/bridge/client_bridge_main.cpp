@@ -265,18 +265,6 @@ int main(int argc, char** argv) {
         const auto local = client.predicted_hero();
         const uint32_t pred_seq = local ? local->seq : 0;
         if (connected && (client.world().tick != last_tick || pred_seq != last_pred_seq) && now - last_world >= 1.0 / 60.0 - 0.001) {
-            if (surface_map) {  // the hero is predicted against the same walls the server has
-                for (const auto& o : client.world().objectives)
-                    if (o.s.owner == kObjTile)
-                        surface_map->set_terrain(surface_map->tile_of(float(o.s.x_cm) / 100.0f), surface_map->tile_of(float(o.s.y_cm) / 100.0f), char(o.s.reserved[0]));
-                std::vector<GameMap::Block> blocks;
-                for (const auto& b : client.world().buildings) {
-                    const Vec2 half = building_half(int(b.s.kind), b.s.owner == 4);  // 4: Athens' player index
-                    if (b.s.hp > 0 && half.x > 0) blocks.push_back({{float(b.s.x_cm) / 100.0f, float(b.s.y_cm) / 100.0f}, half});
-                }
-                for (const auto& n : client.world().nodes) blocks.push_back({{float(n.s.x_cm) / 100.0f, float(n.s.y_cm) / 100.0f}, kMineHalf});
-                surface_map->set_blocks(std::move(blocks));
-            }
             send_text(bridge::world_json(client.world(), local));
             last_tick = client.world().tick;
             last_pred_seq = pred_seq;

@@ -316,3 +316,30 @@ TEST(predictor_stops_at_mines_and_buildings_like_the_server) {
     CHECK(nearest < 4.0f);
     CHECK(worst < 0.05f);
 }
+
+// Athenian buildings are tagged with the Theban side, so the Agora's box (which tooth fields lack) goes by its owner.
+TEST(predictor_blocks_the_athenian_agora) {
+    auto map = arena();
+    MemoryNetwork net;
+    const Address server_addr = Address::ipv4(10, 0, 0, 1, 7000);
+    MemoryTransport smem(net, server_addr);
+    GameServer server(smem, map, GameServerConfig{});
+    MemoryTransport cmem(net, Address::ipv4(10, 0, 1, 1, 9000));
+    GameClientConfig cc;
+    cc.faction = Faction::Spectator;
+    GameClient client(cmem, cc);
+    client.connect(server_addr, 0);
+    double now = 0;
+    for (int i = 0; i < 120; ++i) {
+        now += 1.0 / 60.0;
+        client.update(now);
+        server.update(now);
+    }
+    Vec2 agora{-1, -1};
+    for (const auto& [id, b] : server.sim().buildings())
+        if (b.kind == BuildingKind::ToothField && server.sim().player(b.owner)->faction == Faction::Athens) agora = b.pos;
+    CHECK(agora.x >= 0);
+    bool blocked = false;
+    for (const auto& block : solid_blocks(client.world())) blocked |= distance(block.pos, agora) < 0.1f;
+    CHECK(blocked);
+}
