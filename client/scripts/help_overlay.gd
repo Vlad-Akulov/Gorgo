@@ -158,7 +158,7 @@ const MERCHANTS := {
 		["S", "Send a cargo ship to the port"],
 		["C", "Raise a caravan: your own Trader, which works the posts and the port by itself (up to 3)"],
 		["G", "Hire a guard: a tough, fairly quick unit (9 m/s, heroes run 12) that attacks any hero it sees. Click it, then right-click to move it, or A and click to attack-move. Each living guard also cuts a Spartan loot."],
-		["V", "Hold a festival (100 Silver): for 90 s the cities' Grain sells for double at the port, and every 2 brought is a Kleos for you"],
+		["V", "Hold a festival (100 Silver, and more each time): for 90 s the cities' Grain sells for double at the port, and every 2 brought is a Kleos for you"],
 		["1 - 4", "Raise that price by 10%; with Shift, lower it (50% to 200%). The - and + buttons do the same"],
 		["Space", "Look where your caravans or guards are under attack"],
 		["B", "Boycott: pick goods to withhold. It costs you sales but starves a side"],

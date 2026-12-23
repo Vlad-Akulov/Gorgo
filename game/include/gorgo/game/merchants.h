@@ -34,7 +34,7 @@ struct MerchantConfig {
     int max_caravans = 3;
     // A festival at the port (docs/features/festival.md): a use for Silver. The cities' Grain sells for double while it lasts,
     // and the Merchants earn Kleos from what is brought.
-    int festival_cost = 100;
+    int festival_cost = 100;         // the first; each one after costs this much more, up to five times it
     float festival_s = 90.0f, festival_rest_s = 60.0f;
     int festival_grain_per_kleos = 2;
 };
@@ -60,6 +60,7 @@ struct MerchantState {
     int trips = 0;
     float festival_left = 0, festival_rest = 0;  // seconds of the festival running, and until another may be held
     int festival_grain = 0;                      // Grain brought to this one
+    int festivals = 0;                           // held so far: the price rises with each
 };
 
 }  // namespace gorgo::game
