@@ -43,8 +43,9 @@ int32_t clamp_cm(float meters) {
 }  // namespace
 
 std::vector<net::ChannelConfig> game_channels() {
-    return {net::ChannelConfig(net::ChannelType::Reliable, 2.0), net::ChannelConfig(net::ChannelType::UnreliableSequenced, 1.0),
-            net::ChannelConfig(net::ChannelType::UnreliableSequenced, 3.0)};
+    net::ChannelConfig snapshots(net::ChannelType::UnreliableSequenced, 3.0);
+    snapshots.latest_only = true;  // only the newest picture of the world is worth sending
+    return {net::ChannelConfig(net::ChannelType::Reliable, 2.0), net::ChannelConfig(net::ChannelType::UnreliableSequenced, 1.0), snapshots};
 }
 
 std::optional<uint8_t> message_kind(std::span<const uint8_t> m) {
