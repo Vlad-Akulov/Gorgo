@@ -4,6 +4,7 @@
 #include "gorgo/game/game_server.h"
 #include "test.h"
 
+#include <algorithm>
 #include <map>
 #include <memory>
 #include <set>
@@ -229,6 +230,73 @@ TEST(match_restarts_after_the_result_screen) {
     CHECK(rig.server->matches_started() >= 2);
     CHECK(c.welcome().has_value());
     CHECK(c.world().match.has_value());
+}
+
+TEST(match_cities_at_war_stop_sharing_sight) {
+    Rig rig;
+    GameClient& th = rig.add(Faction::Thebes, "Cadmus");
+    GameClient& at = rig.add(Faction::Athens, "Theseus");
+    rig.run(1.5);
+    const uint8_t t = th.welcome()->player, a = at.welcome()->player;
+    const auto units_of = [](const GameClient& c, uint8_t owner) {
+        size_t n = 0;
+        for (const auto& u : c.world().units) n += u.s.owner == owner;
+        return n;
+    };
+    Sim& sim = rig.server->sim_for_tests();
+    // each city's people out in a corner of their own, out of reach of every eye of the other's
+    const auto corner = [&](uint8_t self, Vec2 taken) {
+        float best = 0;
+        Vec2 at{};
+        for (const Vec2 c : {Vec2{4, 4}, Vec2{sim.map().world_width() - 4, 4}, Vec2{4, sim.map().world_height() - 4}, Vec2{sim.map().world_width() - 4, sim.map().world_height() - 4}}) {
+            float nearest = distance(c, taken);
+            for (const auto& [id, u] : sim.units())
+                if (u.owner != a && u.owner != t) nearest = std::min(nearest, distance(u.pos, c));
+            for (const auto& [id, bld] : sim.buildings())
+                if (bld.owner != self) nearest = std::min(nearest, distance(bld.pos, c));
+            if (nearest > best) best = nearest, at = c;
+        }
+        CHECK(best > 50.0f);
+        return at;
+    };
+    const Vec2 far = corner(a, {-1000, -1000}), home = corner(t, far);
+    std::vector<uint32_t> theirs{sim.spawn_unit_for_tests(a, UnitKind::Worker, far)};
+    std::vector<uint32_t> ours{sim.spawn_unit_for_tests(t, UnitKind::Worker, home)};
+    for (const auto& [id, u] : sim.units()) {
+        if (u.owner == a && id != theirs[0]) theirs.push_back(id);
+        if (u.owner == t && id != ours[0]) ours.push_back(id);
+    }
+    for (const uint32_t id : theirs) CHECK(sim.teleport_unit(id, far));
+    for (const uint32_t id : ours) CHECK(sim.teleport_unit(id, home));
+    rig.run(0.5);
+    CHECK_EQ(units_of(th, a), theirs.size());  // at peace the two share sight
+    CHECK_EQ(units_of(at, t), ours.size());
+
+    CHECK(sim.set_stance(t, Faction::Athens, Stance::Enemy) == CommandResult::Ok);  // one side is enough
+    rig.run(0.5);
+    CHECK_EQ(units_of(th, a), size_t(0));
+    CHECK_EQ(units_of(at, t), size_t(0));
+    CHECK_EQ(units_of(th, t), ours.size());
+    CHECK_EQ(units_of(at, a), theirs.size());
+
+    CHECK(sim.teleport_unit(ours[0], far));  // seen by one of our own, they show again
+    rig.run(0.5);
+    CHECK_EQ(units_of(th, a), theirs.size());
+
+    th.disconnect();  // back in mid-war, the seat starts from nothing and is told no more than before
+    rig.run(0.5);
+    GameClient& again = rig.add(Faction::Thebes, "Cadmus");
+    CHECK(sim.teleport_unit(ours[0], home));
+    rig.run(1.5);
+    CHECK(again.welcome().has_value() && again.welcome()->player == t);
+    CHECK_EQ(units_of(again, a), size_t(0));
+    CHECK(units_of(again, t) > 0);
+
+    CHECK(sim.set_stance(t, Faction::Athens, Stance::Neutral) == CommandResult::Ok);
+    CHECK(sim.set_stance(a, Faction::Thebes, Stance::Neutral) == CommandResult::Ok);
+    rig.run(0.5);
+    CHECK(units_of(at, t) >= ours.size());  // (the bot that held the seat meanwhile may have raised more)
+    CHECK(units_of(again, a) >= theirs.size());
 }
 
 // A finished match stops the sim's tick, so the strategy seats' snapshot throttle must not apply to it: with the
