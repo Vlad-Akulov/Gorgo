@@ -112,7 +112,7 @@ inline constexpr BeastKind kBeastKinds[kBeastKindCount] = {
     {"lion", 1.7f, 1.5f, 0.95f, 0.9f, 1.6f, 2.5f},     // a tough, rewarding fight
     {"werewolf", 1.3f, 1.2f, 1.2f, 1.1f, 2.0f, 1.7f},  // fast and hard to kill; the best pay
     {"hydra", 7.5f, 1.0f, 0.7f, 1.4f, 5.0f, 3.4f},     // slow and huge; its heads grow back and it strikes all round
-    {"chimera", 1.4f, 1.0f, 0.9f, 1.0f, 1.7f, 2.4f},     // breathes fire ahead of itself
+    {"chimera", 1.4f, 1.0f, 0.9f, 1.0f, 1.7f, 2.2f},     // breathes fire ahead of itself
     {"manticore", 1.2f, 1.0f, 1.15f, 1.1f, 1.7f, 2.2f},  // lashes with its tail from beyond the reach of jaws
     {"cyclops", 1.6f, 1.0f, 0.75f, 1.2f, 1.9f, 1.6f},    // slow; bowls a boulder from far off
     {"harpy", 0.6f, 0.7f, 1.35f, 1.3f, 1.2f, 1.2f},      // frail, quick, snatching swoops
