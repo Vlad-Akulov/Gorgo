@@ -416,6 +416,12 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
         return CommandResult::Ok;
     }
 
+    if (c.building >= kSpawnItemBase && c.building < kSpawnItemBase + uint32_t(kSpawnPlaces)) {  // where to stand up
+        Hero* h = hero_of(player_index);
+        if (p.faction != Faction::Sparta || !h || h->alive) return CommandResult::Invalid;
+        h->spawn_choice = uint8_t(c.building - kSpawnItemBase + 1);
+        return CommandResult::Ok;
+    }
     if (c.building == kRerollItem) {  // other weapons on the counter; the ones already bought stay his
         if (p.faction != Faction::Sparta) return CommandResult::Invalid;
         if (!present) return CommandResult::OutOfReach;

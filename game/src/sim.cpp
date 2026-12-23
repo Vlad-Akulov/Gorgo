@@ -568,29 +568,74 @@ size_t Sim::population_cap(uint8_t player) const {
 
 size_t Sim::population_cap() const { return config_.economy.scarce ? size_t(config_.economy.scarce_pop_cap) : size_t(kPopCap); }
 
-// Where a fallen Spartan stands up: at home, unless enemies are waiting there; then the nearest clear ground around it
-// that he can walk home from. Without this an army parked on the spot killed him again and again.
-Vec2 Sim::spartan_spawn(uint8_t owner) const {
-    constexpr float kClear = 35.0f;
-    const Vec2 home = map_->nearest_walkable(map_->start("sparta") + Vec2{2.0f * float(owner), 0});
-    const auto nearest_foe = [this](Vec2 p) {
-        float d = 1e9f;
-        for (const auto& [id, u] : units_)
-            if (u.hp > 0) d = std::min(d, distance(u.pos, p));
-        return d;
-    };
-    Vec2 best = home;
-    float room = nearest_foe(home);
-    for (const float ring : {50.0f, 90.0f, 130.0f}) {
-        if (room >= kClear) break;
-        for (int i = 0; i < 8; ++i) {
+// How near the closest thing that would hurt a Spartan standing at `p` is.
+float Sim::foe_distance(Vec2 p) const {
+    float d = 1e9f;
+    for (const auto& [id, u] : units_)
+        if (u.hp > 0) d = std::min(d, distance(u.pos, p));
+    for (const auto& [id, b] : beasts_)
+        if (b.hp > 0) d = std::min(d, distance(b.pos, p));
+    for (const auto& [id, b] : buildings_)
+        if (b.hp > 0 && b.kind == BuildingKind::Tower && b.faction == Faction::Thebes) d = std::min(d, distance(b.pos, p));
+    return d;
+}
+
+Vec2 Sim::spawn_anchor(uint8_t owner, int place) const {
+    const Vec2 home = map_->start("sparta") + Vec2{2.0f * float(owner), 0};
+    if (place == 2 && port_.exists()) return port_.pos;
+    if (place == 3 && shop_.exists()) return shop_.pos;
+    if (place != 4) return home;
+    Vec2 best = home;  // the edge of the map: whichever stretch of it is quietest
+    float room = -1;
+    const float w = map_->world_width(), h = map_->world_height();
+    for (const float t : {0.25f, 0.5f, 0.75f})
+        for (const Vec2 p : {Vec2{12.0f, h * t}, Vec2{w - 12.0f, h * t}, Vec2{w * t, 12.0f}, Vec2{w * t, h - 12.0f}}) {
+            const Vec2 q = map_->nearest_walkable(p);
+            const float d = std::min(foe_distance(q), 200.0f);
+            if (d > room) best = q, room = d;
+        }
+    return best;
+}
+
+// Clear ground at or around `anchor` that he can walk home from: not in rock, water or a building, and as far from foes
+// as the nearest ring allows.
+Vec2 Sim::spawn_near(Vec2 anchor, Vec2 home, float& room) const {
+    Vec2 best = map_->nearest_walkable(anchor);
+    room = -1;
+    for (const float ring : {0.0f, 7.0f, 18.0f, 32.0f, 50.0f, 90.0f, 130.0f}) {
+        for (int i = 0; i < (ring > 0 ? 8 : 1); ++i) {
             const float a = float(i) * 0.785398f;
-            const Vec2 p = map_->nearest_walkable(home + Vec2{std::cos(a), std::sin(a)} * ring);
-            const float d = nearest_foe(p);
+            const Vec2 p = map_->push_out(map_->nearest_walkable(anchor + Vec2{std::cos(a), std::sin(a)} * ring), kHeroRadius + 0.3f);
+            if (!map_->walkable(p) || map_->in_solid(p)) continue;
+            const float d = foe_distance(p);
             if (d > room && !map_->find_path(p, home).empty()) best = p, room = d;
         }
+        if (room >= kSpawnClear) break;
     }
     return best;
+}
+
+// The place he chose; with none chosen, home if it is clear, else the quietest of them all. An army parked on one spot
+// cannot catch him again and again.
+Vec2 Sim::spartan_spawn(uint8_t owner, int place) const {
+    const Vec2 home = map_->nearest_walkable(spawn_anchor(owner, 1));
+    float room = 0;
+    if (place >= 1 && place <= kSpawnPlaces) return spawn_near(spawn_anchor(owner, place), home, room);
+    Vec2 best = home;
+    float most = -1;
+    for (int p = 1; p <= kSpawnPlaces; ++p) {
+        const Vec2 at = spawn_near(spawn_anchor(owner, p), home, room);
+        if (p == 1 && room >= kSpawnClear) return at;
+        if (room > most) best = at, most = room;
+    }
+    return best;
+}
+
+uint8_t Sim::spawn_danger(uint8_t owner) const {
+    uint8_t mask = 0;
+    for (int p = 1; p <= kSpawnPlaces; ++p)
+        if (foe_distance(map_->nearest_walkable(spawn_anchor(owner, p))) < kSpawnClear) mask |= uint8_t(1 << (p - 1));
+    return mask;
 }
 
 void Sim::tick_hero(Hero& h, float dt) {
@@ -604,7 +649,7 @@ void Sim::tick_hero(Hero& h, float dt) {
         if (h.respawn_in <= 0) {
             h.alive = true;
             h.hp = hero_max_hp(h.owner);
-            h.pos = spartan_spawn(h.owner);
+            h.pos = spartan_spawn(h.owner, h.spawn_choice);
             h.vel = {};
             h.z = in_maze(h.pos) ? 0.0f : map_->ground_height(h.pos), h.vz = 0;
             h.shield = kRespawnShield;
@@ -911,6 +956,7 @@ void Sim::damage_hero(Hero& h, int amount, int kleos_pct, bool armored) {
     if (h.hp <= 0) {
         h.alive = false;
         h.hp = 0;
+        h.spawn_choice = 0;
         h.respawn_in = std::min(12.0f, kRespawnSeconds + 1.5f * float(h.deaths)) * respawn_mult(h.owner);  // slower each time
         h.vel = {};
         h.dash_left = 0;

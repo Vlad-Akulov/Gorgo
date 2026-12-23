@@ -365,6 +365,7 @@ struct Hero {
     bool alive = true;
     int speed_pct = 100;  // movement axes are scaled by this (the Argo pocket's turn slows heroes inside it)
     float respawn_in = 0;
+    uint8_t spawn_choice = 0;  // while fallen: the SpawnPlace picked, 0 = none
     float shield = 0;  // seconds of respawn protection left: cannot be hurt, units ignore the hero
     float guard_for = 0;  // seconds since the bash button went down, while it stays down
     int deaths = 0;    // this match, for the diminishing reward
@@ -610,6 +611,7 @@ public:
     float regen_per_s(uint8_t player) const;
     int bash_damage(uint8_t player) const;
     float respawn_mult(uint8_t player) const;
+    uint8_t spawn_danger(uint8_t owner) const;  // bit n-1: enemies are close to SpawnPlace n
     double spartan_income(uint8_t player, int base) const;  // Drachma a Spartan earns from `base`, Merchant's eye applied
     int standing_pct(uint8_t player) const;                 // discount at the merchants for what the player has spent
     int item_price(uint8_t player, const ItemInfo& item, int level) const;
@@ -773,7 +775,11 @@ private:
     uint32_t match_entity_ = 0;
     Hero* hero_of(uint8_t player);
     void spawn_hero(Player& p);
-    Vec2 spartan_spawn(uint8_t owner) const;
+    // Where a fallen Spartan stands up (docs/features/respawn.md): `place` is a SpawnPlace he chose, or 0 for the safest.
+    Vec2 spartan_spawn(uint8_t owner, int place) const;
+    Vec2 spawn_anchor(uint8_t owner, int place) const;
+    Vec2 spawn_near(Vec2 anchor, Vec2 home, float& room) const;  // clear ground by `anchor`; room = metres to a foe
+    float foe_distance(Vec2 p) const;
     void tick_hero(Hero& h, float dt);
     CommandResult deal_offer(Player& gods, uint32_t id);
     CommandResult deal_reply(uint8_t player, bool accept);
