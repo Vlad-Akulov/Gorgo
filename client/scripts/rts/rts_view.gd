@@ -8,6 +8,7 @@ extends Node3D
 #
 # World units are metres. Sim (x, y) is Godot (x, 0, y).
 
+const SiteProps := preload("res://scripts/site_props.gd")
 const HudScript := preload("res://scripts/rts/rts_hud.gd")
 const GodFx := preload("res://scripts/god_fx.gd")
 
@@ -744,6 +745,14 @@ func minimap_stars() -> Array:
 			out.append(Vector2(float(o[2]), float(o[3])))
 	return out
 
+## Where running events are, with their kinds (the minimap marks them, fog or not, as the banner names them).
+func minimap_events() -> Array:
+	var out: Array = []
+	for o in _world.get("objectives", []):
+		if int(o[1]) == 12 and SiteProps.PLACED.has(int(o[5])):
+			out.append([Vector2(float(o[2]), float(o[3])), int(o[5])])
+	return out
+
 func minimap_daimons() -> Array:
 	var out: Array = []
 	for k in _trade_marks.keys():
@@ -837,10 +846,6 @@ func _update_trade_marks(w: Dictionary) -> void:
 				Landmarks.set_post_stock(_trade_marks[key], int(o[5]))
 			10:  # the Gods' Giant: a tall red pillar (no hero or unit can hurt it)
 				_trade_mark(key, Color(1.0, 0.35, 0.2), 3.0, 12.0, at, "gods_giant")
-			12:  # a world event with a place (kind in o[5]; the banner and tips are in WorldEventsHud)
-				if [1, 2, 5, 8].has(int(o[5])):  # (a place to hold marks itself: god_fx.gd, site_props.gd)
-					var ec: Color = WorldEventsHud.COLORS.get(int(o[5]), Color.WHITE)
-					_trade_mark(key, ec, 2.5, 22.0, at)
 			26:  # the Argo's star: a tall gold shaft, to be stood on or kept clear
 				_trade_mark("obj%d" % int(o[0]), Color(1.0, 0.85, 0.3), 0.7, 12.0, at)
 			6:  # a Theban beacon: lit by four fighters standing at it, put out by a lone hero

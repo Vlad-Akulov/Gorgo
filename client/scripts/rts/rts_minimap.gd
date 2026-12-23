@@ -151,6 +151,16 @@ func _draw() -> void:
 		var p := _to_px(s)
 		draw_line(p + Vector2(-5, 0), p + Vector2(5, 0), Color(1.0, 0.85, 0.3), 2.0)
 		draw_line(p + Vector2(0, -5), p + Vector2(0, 5), Color(1.0, 0.85, 0.3), 2.0)
+	for ev in view.minimap_events():  # a world event: a pulsing star in its colour, as in its banner
+		var at := _to_px(ev[0])
+		var beat := fmod(Time.get_ticks_msec() / 1200.0, 1.0)
+		var star := PackedVector2Array()
+		for i in 8:
+			star.append(at + Vector2.from_angle(TAU * i / 8.0 - PI / 2.0) * (7.0 if i % 2 == 0 else 2.8))
+		draw_colored_polygon(star, WorldEventsHud.COLORS.get(ev[1], Color.WHITE))
+		star.append(star[0])
+		draw_polyline(star, Color(0.05, 0.05, 0.08), 1.2)
+		draw_arc(at, 7.0 + 4.0 * beat, 0.0, TAU, 20, Color(WorldEventsHud.COLORS.get(ev[1], Color.WHITE), 1.0 - beat), 1.5)
 	for d in view.minimap_daimons():  # divine units are always shown, fog or not
 		draw_circle(_to_px(d), 4.0, Color(1.0, 0.85, 0.3))
 		draw_arc(_to_px(d), 6.0, 0.0, TAU, 16, Color(1.0, 0.95, 0.6), 1.5)

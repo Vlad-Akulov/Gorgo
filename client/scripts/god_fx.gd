@@ -181,11 +181,11 @@ func _viewer() -> Vector3:
 	return cam.global_position if cam != null else Vector3.ZERO
 
 
-## The places to hold of a running world event (site_props.gd).
+## What stands where a running world event is (site_props.gd).
 func _draw_sites(w: Dictionary) -> void:
 	var live := {}
 	for row in w.get("objectives", []):
-		if int(row[1]) != 12 or not [4, 7, 9, 11].has(int(row[5])):
+		if int(row[1]) != 12 or not SiteProps.PLACED.has(int(row[5])):
 			continue
 		var id := int(row[0])
 		live[id] = true
