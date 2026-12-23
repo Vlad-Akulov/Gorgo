@@ -55,7 +55,7 @@ bool Sim::tick_hydra_strike(Beast& b, const Hero* prey, const Unit* meat, float 
         const float d = distance(h.pos, b.pos);
         if (d >= kHydraBody) continue;
         const Vec2 away = d > 0.01f ? normalized(b.pos - h.pos) : Vec2{1, 0};
-        b.pos = map_->move_and_slide(b.pos, away * std::min(kHydraBody - d, kHydraYield * dt), 0.6f);
+        b.pos = map_->move_and_slide(b.pos, away * std::min(kHydraBody - d, kHydraYield * dt), kHydraGirth);
     }
     if (b.windup > 0) {
         b.windup -= dt;
