@@ -11,7 +11,7 @@ namespace {
 constexpr float kStrikeReach = 4.2f;   // metres from its middle
 constexpr float kStrikeWindup = 0.8f;  // it rears up: time to step out, or get the shield round
 constexpr float kStrikePeriod = 1.2f;  // after a strike, before the next rears up
-constexpr int kStrikeHero = 30, kStrikeUnit = 34;
+constexpr int kStrikeHero = 30, kStrikeUnit = 60;  // kills a Runner or a Slinger outright
 }  // namespace
 
 int Sim::beast_max_hp(uint8_t kind) const { return int(float(config_.objectives.beast_hp) * beast_kind(kind).hp); }

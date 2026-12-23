@@ -1207,7 +1207,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                 if (u.cooldown <= 0) {
                     u.cooldown = s.period;
                     if (s.reach >= 4.0f) emit({Event::Type::Fire, u.id, u.owner, u.pos, normalized(tpos - u.pos), int(distance(u.pos, tpos) * 100.0f)});  // the sling stone, for the client's tracer
-                    if (beast) hit_beast(beast->id, beat_damage, u.owner);
+                    if (beast) hit_beast(beast->id, beast->kind == kHydra ? beat_damage * kHydraHide / 100 : beat_damage, u.owner);
                     else if (hero && s.reach >= 4.0f) launch_at_hero(*hero, u.pos, 1.5f, u.owner, kStoneCode, beat_damage, kSlingLead * distance(u.pos, hero->pos) / kStone.speed, 100, true);
                     else if (hero) damage_hero(*hero, shield_faces(*hero, normalized(hero->pos - u.pos)) ? beat_damage / 2 : beat_damage);
                     else damage_building(*building, beat_damage, 255);
