@@ -27,6 +27,8 @@ var _last_tick := -1
 var _step_t := 0.0
 var _step_pos := Vector2.ZERO
 var _winding: Dictionary = {}   # ids gathering themselves to rush, so each cries once
+var _hoof_t := 0.0
+var _bull_mode := 0             # the Minotaur's last mode (nav.h: 0 patrol, 1 track, 2 charge, 3 stunned)
 var _log := OS.get_environment("GORGO_SFX_LOG") != ""   # set it to print every sound played
 
 
@@ -257,6 +259,7 @@ func _on_world() -> void:
 			_prev_obj.erase(id)
 	_footsteps(w, dt)
 	_rush_cries(w)
+	_minotaur_sounds(Net.world.get("monsters", []), dt)
 
 
 ## A cry as something near the Spartan gathers itself to rush him: it may be coming from behind.
@@ -279,6 +282,27 @@ func _cry(now: Dictionary, id: int, at: Vector2, me: Vector2, name: String) -> v
 	now[id] = true
 	if not _winding.has(id) and at.distance_to(me) < 20.0:
 		play(name, at, 2.0)
+
+
+## The Minotaur is heard before it is seen: its hooves through the walls, quicker when it is after someone, and a
+## bellow as it catches the scent. Distance does the rest (play() fades it, and drops it beyond HEAR_M).
+func _minotaur_sounds(monsters: Array, dt: float) -> void:
+	for mo in monsters:
+		if int(mo[6]) != 3:
+			continue
+		var at := Vector2(float(mo[1]), float(mo[2])) / 100.0
+		var mode := int(mo[4])
+		var hunting := mode == 1 or mode == 2
+		if hunting and _bull_mode != 1 and _bull_mode != 2:
+			play("bellow", at, 5.0)
+		_bull_mode = mode
+		if (int(mo[5]) & 1) == 0:  # standing still
+			_hoof_t = 0.0
+			continue
+		_hoof_t += dt
+		if _hoof_t >= (0.32 if hunting else 0.62):
+			_hoof_t = 0.0
+			play("hoof", at, 1.0)
 
 
 ## The Spartan's own steps, from the predicted position the bridge sends as `local`.
@@ -361,6 +385,15 @@ func _build(name: String) -> AudioStreamWAV:
 			b = _buf(1.0)
 			_noise(b, 0.0, 0.95, 0.9, 0.08, 3.0, 0.02)
 			_tone(b, 0.0, 0.8, 70.0, 38.0, 0.6, 0, 3.0)
+		"hoof":      # something very heavy setting a foot down
+			b = _buf(0.35)
+			_tone(b, 0.0, 0.3, 75.0, 32.0, 0.9, 0, 11.0)
+			_noise(b, 0.0, 0.06, 0.5, 0.25, 45.0, 0.0)
+		"bellow":    # a bull's voice in a stone hall
+			b = _buf(1.5)
+			_tone(b, 0.0, 1.3, 130.0, 62.0, 0.6, 1, 1.6)
+			_tone(b, 0.05, 1.3, 196.0, 90.0, 0.35, 1, 2.0)
+			_noise(b, 0.0, 1.4, 0.4, 0.08, 2.0, 0.1)
 		"plant":     # a standard driven into the ground, a bronze clank
 			b = _buf(0.7)
 			_tone(b, 0.0, 0.12, 120.0, 60.0, 0.8, 0, 25.0)

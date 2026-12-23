@@ -4,7 +4,7 @@ extends SceneTree
 
 const NAMES := ["thebes_select", "thebes_order", "athens_select", "athens_order", "throw", "hit", "kill", "crumble", "plant", "gong", "hero_down", "respawn", "horn", "event_horn", "fanfare", "pick", "bell",
 	"triumph", "roar", "daimon", "thunder", "quake", "godpower", "coins", "alarm", "whoosh", "thud", "swish", "tick", "buzz",
-	"beast_hurt", "beast_die", "beast_roar", "beacon_lit", "step", "wind"]
+	"beast_hurt", "beast_die", "beast_roar", "beacon_lit", "step", "wind", "hoof", "bellow"]
 
 
 func _initialize() -> void:
@@ -21,5 +21,15 @@ func _initialize() -> void:
 		if peak < 2000 or secs < 0.05:
 			failures += 1
 			print("FAIL: ", n, " peak ", peak, " secs ", secs)
+	# The Minotaur: silent standing still, hooves as it walks, one bellow as it starts after someone.
+	root.add_child(s)
+	await process_frame
+	s._minotaur_sounds([[1, 0, 0, 0, 0, 0, 3]], 1.0)
+	var quiet: bool = not s._last_play.has("hoof")
+	s._minotaur_sounds([[1, 0, 0, 0, 0, 1, 3]], 1.0)
+	s._minotaur_sounds([[1, 0, 0, 0, 2, 1, 3]], 1.0)
+	if not quiet or not s._last_play.has("hoof") or not s._last_play.has("bellow"):
+		failures += 1
+		print("FAIL: the Minotaur's sounds ", s._last_play.keys())
 	print("sfx: ", NAMES.size(), " sounds built, failures ", failures)
 	quit(1 if failures > 0 else 0)
