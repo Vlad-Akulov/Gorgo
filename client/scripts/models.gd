@@ -243,7 +243,7 @@ static func unit_entity(kind: int, owner: int) -> String:
 static func building_model(kind: int, owner: int) -> Array:
 	match kind:
 		1: return ["lambda_standard", 1.0]
-		3: return ["watch_tower", 1.0]
+		3: return ["athenian_wall_corner_tower", 0.62] if owner == ATHENS_PLAYER else ["watch_tower", 1.0]
 		4: return ["sawmill", 1.35]  # as big as the workshops beside it, not a shed a Brute looks over
 		5: return ["theban_bone_forge", 0.7]
 		6: return ["theban_serpent_pit_barracks", 0.5]
