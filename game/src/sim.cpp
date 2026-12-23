@@ -16,6 +16,7 @@ constexpr float kRespawnSeconds = 5.0f;
 constexpr float kBashTime = 0.18f;
 constexpr float kSlingerCrowded = 7.0f;   // metres: nearer than this a slinger gives ground between stones
 constexpr float kBackpedal = 0.7f;        // of walking speed while facing the hero
+constexpr float kDrummerCrowded = 10.0f;  // metres: an idle drummer keeps this far from the hero
 constexpr float kSlingLead = 0.5f;        // of the stone's flight: half of where a running hero will be
 constexpr float kFanFrom = 4.0f, kFanTo = 25.0f, kFanWidth = 6.0f, kFanPack = 8.0f;  // a pack comes in from the sides
 constexpr float kWallFrom = 5.0f, kWallTo = 25.0f;  // Shieldwalls this far out form up before closing
@@ -935,6 +936,19 @@ bool Sim::find_target(const Unit& u, float range, uint32_t& out) const {
     return found;
 }
 
+// A drummer left to itself edges away from the hero, so he has to get past the others to silence it.
+void Sim::keep_clear(Unit& u, float dt) {
+    for (const auto& [id, h] : heroes_) {
+        if (!h.alive || spares(u.owner, h) || distance(u.pos, h.pos) >= kDrummerCrowded) continue;
+        const float speed = stats_of(u.kind).speed * kBackpedal * (u.chill > 0 ? 0.5f : 1.0f);
+        const Vec2 next = map_->move_and_slide(u.pos, normalized(u.pos - h.pos) * (speed * dt), stats_of(u.kind).radius);
+        u.moving = distance(next, u.pos) > 1e-3f;
+        u.heading = std::atan2(h.pos.y - u.pos.y, h.pos.x - u.pos.x);
+        u.pos = next;
+        return;
+    }
+}
+
 // Runners and hoplites that hunt the hero together do not queue up behind one another: some swing left, some right,
 // and they close in as they arrive. One on its own comes straight.
 Vec2 Sim::flank_point(const Unit& u, Vec2 prey) const {
@@ -1094,6 +1108,7 @@ void Sim::tick_unit(Unit& u, float dt) {
 
     switch (u.order) {
         case Unit::Order::Idle:
+            if (u.kind == UnitKind::Drummer) keep_clear(u, dt);
             return;
         case Unit::Order::Move:
         case Unit::Order::AttackMove: {

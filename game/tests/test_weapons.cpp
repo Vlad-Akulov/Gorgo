@@ -324,6 +324,12 @@ TEST(weapons_a_pack_comes_from_the_sides_and_a_crowded_slinger_gives_ground) {
         const float d = r.sim.units().at(id).pos.x - r.mid().x;
         CHECK(d > 5.0f && d < 7.5f);
     }
+    {
+        Rig r;
+        const uint32_t id = r.unit(UnitKind::Drummer, 5.0f, 3.14159f);
+        run(r.sim, 2.0);
+        CHECK(r.sim.units().at(id).pos.x - r.mid().x > 9.5f);
+    }
 }
 
 TEST(weapons_shieldwalls_form_a_line_across_the_way_to_him) {

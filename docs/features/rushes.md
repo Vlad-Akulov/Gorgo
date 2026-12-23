@@ -25,3 +25,4 @@ straight line at where he stood when it set off. Numbers in `game/src/rush.cpp`;
 - A slinger with the Spartan inside 7 m walks backwards between stones, slower than he runs.
 - Sling stones lead a moving target by half their flight time, so changing direction dodges them.
 - Shieldwalls hunting him together form a line across the way, shields towards him, and break ranks inside 5 m.
+- A drummer with no order backs away to stay 10 m from him.
