@@ -22,6 +22,8 @@ var _fire: CPUParticles3D
 var _fire_left := 0.0
 var _struck := false
 var _walked := 0.0
+var _arms: Array = []      # the cyclops's shoulders, and how far out each side is
+var _held: Node3D          # the boulder between its hands
 var _gait := 0.0
 var _last := Vector3.INF
 var _t := 0.0
@@ -40,6 +42,8 @@ func _ready() -> void:
 	add_child(body)
 	if kind == "manticore":
 		_manticore(body)
+	elif kind == "cyclops":
+		_cyclops(body)
 	else:
 		_chimera(body)
 	_pose(0.0)
@@ -71,6 +75,8 @@ func _pose(delta: float) -> void:
 		(w[0] as Node3D).rotation.z = float(w[1]) * (0.25 + beat)
 	if kind == "manticore":
 		_pose_sting(lunge, rear)
+	elif kind == "cyclops":
+		_pose_throw(lunge, rear)
 	else:
 		_pose_chimera(delta, lunge, rear)
 
@@ -208,6 +214,84 @@ func _flames() -> CPUParticles3D:
 	heat.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
 	p.color_ramp = heat
 	return p
+
+
+# ---- the cyclops: a one-eyed giant who tears up boulders and bowls them ------------------------
+
+const ROCK := Color(0.45, 0.44, 0.42)
+const ROCK_SPEED := 14.0  # these three are monster_moves.cpp's: what is drawn is what hits
+const ROCK_ROLL := 1.3
+const NOSE := 1.6
+
+
+func _cyclops(body: Node3D) -> void:
+	var skin := Color(0.45, 0.56, 0.62)
+	var hide := Color(0.36, 0.20, 0.10)
+	for sx: float in [-1.0, 1.0]:
+		_leg(body, Vector3(sx * 0.5, 1.6, 0.05), 0.34, skin, skin.darkened(0.3), 0.0 if sx < 0 else PI, false)
+	_ball(body, 0.62, hide, Vector3(0, 1.65, 0.05), Vector3(1.25, 0.7, 0.9))  # a hide about the hips
+	_limb(body, Vector3(0, 1.7, 0.05), Vector3(0, 3.0, -0.1), 0.55, 0.9, skin)
+	_ball(body, 0.88, skin, Vector3(0, 2.95, -0.08), Vector3(1.1, 0.75, 0.8))
+	_head = _pivot(body, Vector3(0, 3.75, -0.25))
+	_ball(_head, 0.55, skin, Vector3.ZERO, Vector3(1.0, 1.05, 0.95))
+	_ball(_head, 0.26, Color(0.97, 0.95, 0.88), Vector3(0, 0.08, -0.4), Vector3(1.2, 0.9, 0.6))  # the one eye
+	_ball(_head, 0.12, Color(0.95, 0.25, 0.05), Vector3(0, 0.08, -0.57), Vector3.ONE, 1.6)
+	_limb(_head, Vector3(-0.34, 0.34, -0.42), Vector3(0.34, 0.34, -0.42), 0.09, 0.09, DARK)      # one brow
+	_point(_head, Vector3(0, 0.5, -0.05), Vector3(0, 1, -0.2), 0.42, 0.13, BONE)                  # and a horn
+	_jaw = _pivot(_head, Vector3(0, -0.28, -0.2))
+	_ball(_jaw, 0.3, skin.darkened(0.15), Vector3(0, -0.08, -0.12), Vector3(1.1, 0.55, 1.0))
+	for sx: float in [-1.0, 1.0]:
+		_point(_jaw, Vector3(sx * 0.17, 0.02, -0.38), Vector3.UP, 0.2, 0.06, BONE)  # tusks
+		var arm := _pivot(body, Vector3(sx * 1.02, 3.1, -0.08))
+		_ball(arm, 0.36, skin, Vector3.ZERO)
+		_limb(arm, Vector3.ZERO, Vector3(sx * 0.15, -0.95, 0.0), 0.3, 0.22, skin)
+		_limb(arm, Vector3(sx * 0.15, -0.95, 0.0), Vector3(sx * 0.05, -1.75, -0.35), 0.24, 0.2, skin)
+		_ball(arm, 0.28, skin.darkened(0.2), Vector3(sx * 0.05, -1.85, -0.4))
+		_arms.append([arm, sx])
+	_held = _boulder()
+	body.add_child(_held)
+
+
+func _boulder() -> Node3D:
+	var n := Node3D.new()
+	_ball(n, 0.85, ROCK, Vector3.ZERO, Vector3(1.0, 0.92, 1.05))
+	_ball(n, 0.45, ROCK.darkened(0.2), Vector3(0.45, 0.3, -0.3))
+	_ball(n, 0.4, ROCK.lightened(0.12), Vector3(-0.4, -0.2, -0.45))
+	return n
+
+
+func _pose_throw(lunge: float, rear: float) -> void:
+	_head.rotation.x = sin(_t * 1.2) * 0.05 + rear * 0.2 - lunge * 0.3
+	_jaw.rotation.x = -0.1 - 0.4 * maxf(rear, lunge)
+	for a: Array in _arms:
+		var swing := sin(_walked * 2.3 + (PI if float(a[1]) < 0 else 0.0)) * 0.35 * _gait
+		var up := rear * 2.85 + lunge * 1.2
+		(a[0] as Node3D).rotation = Vector3(up if up > 0.01 else swing, 0, -float(a[1]) * rear * 0.12)
+	_held.visible = rear > 0.05
+	_held.position = Vector3(0, lerpf(1.2, 5.2, rear), lerpf(-1.4, -0.1, rear))
+	if lunge > 0.05 and not _struck:
+		_bowl()
+	_struck = lunge > 0.05
+
+
+## The boulder leaves its hands: it drops, then rolls straight on as the server's does.
+func _bowl() -> void:
+	if not is_inside_tree():
+		return
+	var rock := _boulder()
+	get_parent().add_child(rock)
+	var ahead := -global_basis.z
+	ahead.y = 0.0
+	ahead = ahead.normalized()
+	var from := global_position + ahead * NOSE
+	rock.global_position = from + Vector3(0, 3.0, 0)
+	var side := ahead.cross(Vector3.UP).normalized()
+	var tw := rock.create_tween().set_parallel(true)
+	tw.tween_method(func(t: float) -> void:
+		var drop := maxf(0.0, 1.0 - t / 0.3)
+		rock.global_position = from + ahead * ROCK_SPEED * t + Vector3(0, 0.8 + 2.2 * drop * drop, 0)
+		rock.global_basis = Basis(side, -ROCK_SPEED * t / 0.85), 0.0, ROCK_ROLL, ROCK_ROLL)
+	tw.chain().tween_callback(rock.queue_free)
 
 
 # ---- the manticore: a red lion with a man's face, bat wings and a scorpion's tail ---------------

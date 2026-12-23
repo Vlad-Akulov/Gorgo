@@ -1101,7 +1101,8 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 				if biting and not bool(e.get("biting", false)):
 					e["bite_t"] = 0.0
 				e["biting"] = biting
-				if (int(o[6]) & 1) != 0 and d.length() <= 0.05:
+				# a monster's aim is fixed as it gathers itself, so it must not be seen turning after that
+				if (int(o[6]) & 1) != 0 and d.length() <= 0.05 and not (bk > 4 and (bool(e.get("winding", false)) or bool(e.get("biting", false)))):
 					_face_prey(e, pos, w)
 				var winding := (int(o[6]) & 8) != 0  # gathering to rush: rears back like a charging unit
 				if bool(e.get("winding", false)) and not winding and e.get("anim") != null:

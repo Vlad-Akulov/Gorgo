@@ -202,7 +202,7 @@ void Sim::tick_objectives(float dt) {
         b.chasing = prey != nullptr || meat != nullptr;
         if (b.kind == kHydra) {
             if (tick_hydra_strike(b, prey, meat, dt)) continue;
-        } else if (b.kind == kChimera || b.kind == kManticore) {
+        } else if (b.kind == kChimera || b.kind == kManticore || b.kind == kCyclops) {
             if (tick_monster_move(b, prey, meat, dt)) continue;
         } else if (!below && tick_beast_rush(b, prey, dt)) {
             continue;

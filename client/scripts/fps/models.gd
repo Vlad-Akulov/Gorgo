@@ -39,7 +39,7 @@ static func make(entity: String, fallback: Callable) -> Node3D:
 
 const HydraRig := preload("res://scripts/hydra_rig.gd")
 const MonsterRig := preload("res://scripts/monster_rig.gd")
-const BEAST_MODELS := ["calydonian_boar", "wolf_pack_wolf", "nemean_lion", "lycaon_werewolf", "lernaean_hydra_small", "monster_chimera", "monster_manticore"]
+const BEAST_MODELS := ["calydonian_boar", "wolf_pack_wolf", "nemean_lion", "lycaon_werewolf", "lernaean_hydra_small", "monster_chimera", "monster_manticore", "monster_cyclops"]
 
 
 ## Which beast an objective row [id, kind, x, y, progress, aux0, aux1] is: an index into BEAST_MODELS.

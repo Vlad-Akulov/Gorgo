@@ -70,6 +70,9 @@ struct Beast {
     float burn = 0, burn_acc = 0, chill = 0;  // weapon effects, as on a unit
     uint8_t burn_owner = 0;
     float dodge_cd = 0;     // the werewolf's leap aside from a throw
+    Vec2 rock;              // the cyclops's boulder, while it rolls (along rush_dir)
+    float rock_left = 0;    // seconds of roll left in it
+    uint8_t rock_hit = 0;   // heroes it has already struck, one bit each
     std::vector<Vec2> path; // the way to where it is wandering
     size_t path_index = 0;
     float rest = 0;         // seconds it stands before wandering on
@@ -78,7 +81,7 @@ struct Beast {
     uint32_t roams = 0;     // how many places it has picked: seeds the next
     bool chasing = false;
     bool summoned = false;  // called by the Gods: gone for good when killed
-    uint8_t kind = 0;       // 0 boar, 1 wolf, 2 lion, 3 werewolf, 4 Hydra, 5 chimera, 6 manticore (kBeastKinds)
+    uint8_t kind = 0;       // 0 boar, 1 wolf, 2 lion, 3 werewolf, 4 Hydra, 5 chimera, 6 manticore, 7 cyclops (kBeastKinds)
     int seared = 0;         // Hydra: heads that are cut and burnt shut
     float regrow = 0;       // Hydra: seconds until the open stumps grow their heads again
 };
@@ -89,9 +92,9 @@ struct BeastKind {
     float hp, bite, speed, aggro, reward;
     float body;  // metres from its middle to its nose as drawn: nothing stands closer to it than this
 };
-inline constexpr uint8_t kHydra = 4, kChimera = 5, kManticore = 6, kBeastKindCount = 7;
+inline constexpr uint8_t kHydra = 4, kChimera = 5, kManticore = 6, kCyclops = 7, kBeastKindCount = 8;
 // The kinds a roaming beast may turn up as (the Hydra comes once, on its own).
-inline constexpr uint8_t kWildKinds[] = {0, 1, 2, 3, kChimera, kManticore};
+inline constexpr uint8_t kWildKinds[] = {0, 1, 2, 3, kChimera, kManticore, kCyclops};
 inline constexpr int kHydraHeads = 5, kHydraBarsHero = 2, kHydraBarsCity = 1;  // bars of adamantium for the kill
 inline constexpr float kBeastYield = 14.0f;    // m/s a beast gives ground when the Spartan walks into it: faster than he walks
 inline constexpr float kHydraGirth = 1.5f;     // metres it keeps from mountains and crags, so it is not drawn inside them
@@ -105,9 +108,11 @@ inline constexpr BeastKind kBeastKinds[kBeastKindCount] = {
     {"hydra", 7.5f, 1.0f, 0.7f, 1.4f, 5.0f, 3.4f},     // slow and huge; its heads grow back and it strikes all round
     {"chimera", 1.4f, 1.0f, 0.9f, 1.0f, 1.7f, 2.4f},     // breathes fire ahead of itself
     {"manticore", 1.2f, 1.0f, 1.15f, 1.1f, 1.7f, 2.2f},  // lashes with its tail from beyond the reach of jaws
+    {"cyclops", 1.6f, 1.0f, 0.75f, 1.2f, 1.9f, 1.6f},    // slow; bowls a boulder from far off
 };
 inline const BeastKind& beast_kind(uint8_t k) { return kBeastKinds[k < kBeastKindCount ? k : 0]; }
-inline float beast_radius(const Beast& b) { return b.kind == kHydra ? 1.9f : 0.9f; }  // as drawn
+inline float beast_radius(const Beast& b) { return b.kind == kHydra ? 1.9f : b.kind == kCyclops ? 1.2f : 0.9f; }  // as drawn
+inline float beast_height(const Beast& b) { return b.kind == kCyclops ? 4.4f : b.kind == kHydra ? 3.2f : 2.5f; }  // a throw above this flies over
 
 struct Relic {
     uint32_t id = 0;

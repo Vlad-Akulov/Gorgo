@@ -251,3 +251,16 @@ TEST(objectives_stepping_aside_while_a_chimera_draws_breath_escapes_the_fire) {
     run(r.sim, 0.8);
     CHECK_EQ(r.sim.heroes().at(r.hero).hp, hp0);
 }
+
+TEST(objectives_a_cyclops_bowls_a_boulder_that_takes_time_to_arrive) {
+    Rig r;
+    const Vec2 at = r.beast().pos;
+    CHECK(r.sim.teleport_hero(r.hero, at + Vec2{12.0f, 0}));
+    const uint32_t id = r.sim.add_maze_beast(at, kCyclops);
+    const int hp0 = r.sim.heroes().at(r.hero).hp;
+    run(r.sim, 1.2);  // heaving it up, then it is on its way
+    CHECK(r.sim.beasts().at(id).rock_left > 0);
+    CHECK_EQ(r.sim.heroes().at(r.hero).hp, hp0);
+    run(r.sim, 1.0);
+    CHECK(r.sim.heroes().at(r.hero).hp < hp0);
+}
