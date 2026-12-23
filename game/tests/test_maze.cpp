@@ -461,3 +461,14 @@ TEST(maze_the_minotaurs_hall_shuts_on_you_both_and_opens_when_it_falls) {
     // A dead Minotaur leaves the rest of the Labyrinth working.
     CHECK(host.step({{1, host.hoards()[0].pos, false}}).hoards.size() == 1);
 }
+
+TEST(maze_a_catch_bursts_the_shut_doors) {
+    MazeHost host(3, 0);
+    const Vec2 hall = host.heart_pos();
+    CHECK(host.step({{1, hall + Vec2{5.0f, 0}, false}}).sealed);
+    bool caught = false;
+    for (int i = 0; i < MazeHost::kChamberTicks - 1 && !caught; ++i) caught = !host.step({{1, hall, false}}).caught.empty();
+    CHECK(caught);
+    host.step({{1, hall, false}});
+    CHECK_EQ(host.sealed_room(), -1);
+}

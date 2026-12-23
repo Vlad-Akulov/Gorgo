@@ -412,7 +412,10 @@ MazeHost::Outcome MazeHost::step(const std::vector<Body>& heroes) {
     }
     if (!beast_alive_) return out;
     const labyrinth::StepResult r = minotaur_->step(std::span<const labyrinth::Intruder>(in.data(), in.size()));
-    if (r.hit && *r.hit >= 1 && *r.hit <= ids.size()) out.caught.push_back(ids[*r.hit - 1]);
+    if (r.hit && *r.hit >= 1 && *r.hit <= ids.size()) {
+        out.caught.push_back(ids[*r.hit - 1]);
+        if (sealed_ >= 0) seal_left_ = 1;  // the bull's blow bursts the doors: nobody is gored twice behind shut walls
+    }
     return out;
 }
 
