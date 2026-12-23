@@ -173,3 +173,26 @@ TEST(whispers_need_a_runner_in_the_labyrinth_and_look_alike) {
     CHECK(r.sim.command(r.gd, c) == CommandResult::Invalid);  // nobody inside: nothing spent
     CHECK(r.devotion() == d0);
 }
+
+TEST(pacts_boons_stack_without_running_away_and_each_is_won_once) {
+    SimConfig c;
+    c.gods.oracle_pacts = false;
+    Rig r(c);
+    const int hp0 = r.sim.hero_max_hp(r.sp), dmg0 = r.sim.javelin_damage(r.sp), armour0 = r.sim.armor_pct(r.sp);
+    r.sim.add_devotion_for_tests(1000);
+    const std::pair<DealId, PactTask> all[] = {{DealId::ArtemisHunt, PactTask::Monsters}, {DealId::AresWrath, PactTask::Soldiers}, {DealId::AthenasAegis, PactTask::Douse}};
+    for (const auto& [id, task] : all) {
+        r.run(r.sim.config().gods.deal_cooldown_s + 0.1);
+        CHECK(r.offer(id) == CommandResult::Ok);
+        CHECK(r.reply(r.sp, true) == CommandResult::Ok);
+        r.sim.pact_progress(r.sp, task, 100);
+        r.run(0.1);
+        r.sim.add_devotion_for_tests(1000);
+        r.run(r.sim.config().gods.deal_cooldown_s + 0.1);
+        CHECK(r.offer(id) == CommandResult::Invalid);
+    }
+    CHECK_EQ(r.sim.blessings().size(), 3u);
+    CHECK_EQ(r.sim.hero_max_hp(r.sp), hp0);
+    CHECK_EQ(r.sim.javelin_damage(r.sp), dmg0 * 3 / 2);
+    CHECK_EQ(r.sim.armor_pct(r.sp), armour0 + 20);
+}

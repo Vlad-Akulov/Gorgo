@@ -18,10 +18,10 @@ The delivery contract between Thebes and Athens is `pacts.md`.)
 | Spartan | Athena's Aegis | Put out 2 beacons | 20% less damage taken |
 | Spartan | Minos' Descent | Take 2 Labyrinth treasures (dropped in at once) | 30% more health |
 | Thebes | Hestia's Flame | Keep a beacon lit 60 s | +10 population |
-| Thebes, Athens, Merchants | Hermes' Road | Deliver 20 cargo (Merchants 30) | What the Spartan sells you pays back 1.5x its price |
-| Thebes | Ares' Banner | Raze 2 Standards | Soldiers +30% health |
-| Athens | Athena's Olive | Raise 6 people | +10 population |
-| Athens | Hephaestus' Forge | Forge 8 Arms | Workshops 50% faster |
+| Thebes, Athens, Merchants | Hermes' Road | Deliver cargo: Thebes 20, Athens 40, Merchants 30 | What the Spartan sells you pays back 1.5x its price |
+| Thebes | Ares' Banner | Raze a Standard | Soldiers +30% health |
+| Athens | Athena's Olive | Raise 12 people | +10 population |
+| Athens | Hephaestus' Forge | Forge 16 Arms | Workshops 50% faster |
 | Merchants | Poseidon's Tide | Earn 150 silver from the counter cut | Caravans and guards 30% faster |
 | Merchants | Zeus Xenios | Take on 4 caravans or guards | Guards +30% health |
 
