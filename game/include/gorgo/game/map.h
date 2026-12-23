@@ -108,6 +108,9 @@ public:
     void set_blocks(std::vector<Block> blocks) { blocks_ = std::move(blocks); }
     // Pushes a circle of `radius` at `p` out of any solid or block it overlaps.
     Vec2 push_out(Vec2 p, float radius) const;
+    // Whether a walker of `radius` there stands in a building. (push_out cannot tell: between two that overlap, each
+    // pushes it back into the other and it ends where it began.)
+    bool in_block(Vec2 p, float radius) const { return crosses_block(p, p, radius - 0.01f); }
 
     // The height of the ground at a point, in metres: 0 on grass, hills rise to a few metres and slope smoothly (the
     // height of each tile corner is the mean of the WALKABLE tiles that meet there, so the foot of a mountain is at the

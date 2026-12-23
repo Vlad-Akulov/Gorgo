@@ -525,9 +525,6 @@ std::vector<Vec2> GameMap::find_path(Vec2 from, Vec2 to, float radius) const {
     std::vector<Vec2> tiles;
     for (int i = int(index(gx, gy)); i != -1; i = parent[size_t(i)]) tiles.push_back(tile_center(i % width_, i / width_));
     std::reverse(tiles.begin(), tiles.end());
-    // The walker skips its own tile's centre, unless a building stands between it and the next one: then going back
-    // through the centre is the way round.
-    if (tiles.size() < 2 || !crosses_block(from, tiles[1], 0.3f)) tiles.erase(tiles.begin());
     if (target_ok && !tiles.empty()) tiles.back() = goal;
     if (solid_count_ || !blocks_.empty())  // no waypoint inside a trunk or a wall
         for (Vec2& t : tiles) t = push_out(t, std::max(0.6f, radius + 0.02f));
@@ -535,6 +532,12 @@ std::vector<Vec2> GameMap::find_path(Vec2 from, Vec2 to, float radius) const {
     const float wide = std::max(0.5f, radius + 0.002f);
     for (Vec2& t : tiles)
         if (!fits(*this, t, wide)) t = eased(*this, t, wide);
+    // The walker skips its own tile's centre, unless a building stands between it and the next one and no way round
+    // leads from where it stands: then going back through the centre is the way round. (Going back whenever one stood
+    // between sent a walker that asks again twice a second to and fro for good.)
+    bool skip = tiles.size() < 2 || !crosses_block(from, tiles[1], 0.3f);
+    for (size_t j = 1; !skip && j < std::min(tiles.size(), size_t(4)); ++j) skip = !detour(from, tiles[j], radius + 0.02f).empty();
+    if (skip && !tiles.empty()) tiles.erase(tiles.begin());
 
     // String pulling: skip waypoints that can be passed over in a straight line.
     auto clear_line = [&](Vec2 a, Vec2 b) {
