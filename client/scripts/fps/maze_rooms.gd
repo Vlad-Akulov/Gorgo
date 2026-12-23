@@ -13,7 +13,7 @@ const LIGHTS := 4       # the compatibility renderer lights an object with few l
 
 ## Lamp colour per kind.
 const GLOW := {VAULT: Color(1.0, 0.8, 0.35), DEN: Color(1.0, 0.3, 0.2), SHRINE: Color(0.45, 0.7, 1.0),
-	TREASURE: Color(1.0, 0.75, 0.3), FLOODED: Color(0.3, 0.75, 0.9), GARDEN: Color(0.5, 0.95, 0.45),
+	TREASURE: Color(1.0, 0.75, 0.3), CHAMBER: Color(1.0, 0.45, 0.25), FLOODED: Color(0.3, 0.75, 0.9), GARDEN: Color(0.5, 0.95, 0.45),
 	OSSUARY: Color(0.75, 0.8, 0.9), BULL: Color(1.0, 0.55, 0.35), STARLIT: Color(0.65, 0.7, 1.0), LAMPS: Color(1.0, 0.7, 0.35)}
 
 var kinds := ""
@@ -64,6 +64,8 @@ func _dress(r: Node3D, kind: int, room: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7001 + room
 	match kind:
+		CHAMBER:
+			_bull_hall(r, rng)
 		FLOODED:
 			_floor(r, _tex("water"), 10.9, 0.01)
 			for i in 12:
@@ -105,6 +107,26 @@ func _dress(r: Node3D, kind: int, room: int) -> void:
 			_panels(r, _tex("amphora"), Vector2(2.4, 3.0), 2.0)
 		VAULT:
 			_floor(r, _tex("thread"), 10.0, 0.012)
+
+
+## The Minotaur's own hall: bull heads on the walls, fire bowls hung high and the bones of those who came before.
+func _bull_hall(r: Node3D, rng: RandomNumberGenerator) -> void:
+	var q := QuadMesh.new()
+	q.size = Vector2(3.4, 3.4)
+	for side in 4:
+		var turn := Basis(Vector3.UP, side * PI * 0.5)
+		for along in [-6.2, 6.2]:
+			var mi := _mesh(r, q, _painted(_tex("bull")))
+			mi.transform = Transform3D(turn, turn * Vector3(along, 2.5, -(HALF + 4.0)))
+			_hanging_lamp(r, turn * Vector3(along * 0.62, 3.3, -7.6), Color(1.0, 0.42, 0.12))
+	for i in 90:  # bones strewn toward the walls, ankle high
+		var long := i % 6 != 0
+		var mesh: Mesh = _capsule(0.05, rng.randf_range(0.35, 0.8)) if long else _capsule(0.15, 0.32)
+		var bone := _mesh(r, mesh, _mat(Color(0.8, 0.75, 0.62), 0.08))
+		var out := rng.randf_range(4.5, 8.8)
+		var across := rng.randf_range(-8.8, 8.8)
+		bone.position = Basis(Vector3.UP, (i % 4) * PI * 0.5) * Vector3(across, FLOOR + (0.06 if long else 0.14), -out)
+		bone.rotation = Vector3(PI * 0.5, rng.randf() * TAU, 0)
 
 
 func _mat(c: Color, glow := 0.0) -> StandardMaterial3D:
@@ -318,6 +340,21 @@ static func _paint(name: String, u: float, v: float, x: int, y: int, rng: Random
 			if haft or blade:
 				return Color(0.93, 0.76, 0.35)
 			return Color(0.55 + grain, 0.16, 0.11)
+		"bull":  # a horned head in black on a red roundel
+			if d > 0.98:
+				return clear
+			if d > 0.88:
+				return Color(0.72, 0.56, 0.24).lightened(grain)
+			var au := absf(u)
+			var head := Vector2(au / 0.3, (v - 0.14) / 0.36).length() < 1.0 or (au < 0.17 and v > 0.2 and v < 0.66)
+			var horn := absf((Vector2(au, v) - Vector2(0.2, -0.5)).length() - 0.44) < 0.085 * clampf(1.3 - au, 0.2, 1.0) and v > -0.55 and au > 0.2
+			var ear := Vector2(au - 0.36, (v + 0.04) * 1.8).length() < 0.13
+			var eye := Vector2(au - 0.13, v - 0.06).length() < 0.055
+			if eye:
+				return Color(1.0, 0.72, 0.2)
+			if head or horn or ear:
+				return Color(0.07, 0.05, 0.05)
+			return Color(0.5 + grain, 0.13, 0.09)
 		"claws":
 			for k in 4:
 				var line := u + 0.45 - 0.3 * k + 0.35 * v
