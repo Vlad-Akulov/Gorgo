@@ -412,3 +412,25 @@ TEST(athens_can_close_the_farms_to_thebes_and_send_grain_to_market) {
     run(r.sim, 20);
     CHECK(r.sim.buildings().at(shop).input <= input);
 }
+
+TEST(shutting_thebes_out_lets_their_fighters_seize_unescorted_carts) {
+    Rig r;
+    const Vec2 road = r.sim.map().start("sparta");
+    const uint32_t cart = r.sim.spawn_unit(r.at, UnitKind::Trader, road);
+    r.sim.set_grain_for_tests(cart, 4);
+    r.sim.spawn_unit(r.th, UnitKind::Runner, road);
+    r.sim.tick();
+    CHECK(r.sim.units().at(cart).cargo == 4);  // at peace
+    Command c;
+    c.type = Command::Type::Trade;
+    c.building = kGrainAct + 1;
+    CHECK(r.sim.command(r.at, c) == CommandResult::Ok);
+    const uint32_t guard = r.sim.spawn_unit(r.at, UnitKind::Hoplite, road);
+    r.sim.tick();
+    CHECK(r.sim.units().at(cart).cargo == 4);  // guarded
+    r.sim.damage_unit_for_tests(guard, 10000, 255);
+    const double silver = r.sim.player(r.th)->bronze;
+    r.sim.tick();
+    CHECK(r.sim.units().at(cart).cargo == 0);
+    CHECK(r.sim.player(r.th)->bronze > silver);
+}
