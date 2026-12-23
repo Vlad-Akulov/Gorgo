@@ -5,6 +5,7 @@ belly, a heavy black-tufted tail. Built on the chimera's lion (chimera.py), reco
 import math
 import os
 import random
+
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -38,27 +39,96 @@ def shade(p, n, c):
     return c
 
 
+def soft_mane(mat):
+    """A heavy mane as hair really lies: long locks in layers, combed back from the face and hanging under their own
+    weight, warm brown round the face and black behind, over one rounded mass."""
+    clay = chimera.mane_clay()
+    mass = skin("manemass", clay, mat, voxel=0.028, smooth=16, tris=3000)
+    bm = bmesh.new()
+    bm.from_mesh(mass.data)
+    gone = [v for v in bm.verts if v.co.y > 1.07 and abs(v.co.x) < 0.25 and 1.36 < v.co.z < 1.89]
+    bmesh.ops.delete(bm, geom=gone, context="VERTS")
+    bm.to_mesh(mass.data)
+    bm.free()
+
+    def colour(p):
+        r = math.hypot(p.x, p.z - 1.64)
+        if p.y > 0.98 and r < 0.46:
+            return mix(chimera.MANE_FACE, chimera.MANE, max(0.0, min(1.0, (r - 0.30) * 6)))
+        return mix(chimera.MANE, chimera.MANE_TIP, max(0.0, min(1.0, (1.45 - p.z) * 1.4 + (0.8 - p.y) * 1.2)))
+
+    for v in mass.data.vertices:  # fuller over the crown and shoulders
+        v.co = V((0, 0.85, 1.52)) + (v.co - V((0, 0.85, 1.52))) * (1.10 if v.co.y < 1.0 else 1.0)
+    set_colors(mass, [mix(colour(v.co), (0.0, 0.0, 0.0), 0.15) for v in mass.data.vertices])
+
+    def flow(p):  # out from the face, then back and down
+        away = V((p.x, 0, p.z - 1.64))
+        return away.normalized() * (0.25 + max(0.0, p.y - 0.9) * 1.6) + V((0, -0.85, -0.75))
+
+    under = coat("maneunder", mass, mat, 330, flow, 0.45, 0.040, colour, chimera.MANE_TIP, lift=0.03, jitter=0.07,
+                 wave=0.26, seed=5, rings=7, fall=0.22, shade_root=0.82, profile=LOCK)
+    over = coat("maneover", mass, mat, 300, flow, lambda p: 0.38 + max(0.0, min(0.14, (1.1 - p.y) * 0.25)), 0.026, colour,
+                mix(chimera.MANE_FACE, chimera.MANE, 0.35), lift=0.16, jitter=0.08, wave=0.30, seed=8, rings=7, fall=0.25,
+                shade_root=0.88, profile=LOCK)
+    frame = []
+    rnd = random.Random(11)
+    for row, (count, reach, shade) in enumerate(((44, 0.34, chimera.MANE_FACE), (44, 0.45, mix(chimera.MANE_FACE, chimera.MANE, 0.5)),
+                                                 (40, 0.56, chimera.MANE))):
+        for i in range(count):  # rooted round the face, curving out a little and then lying back and down
+            a = 2 * math.pi * (i + 0.5 * row) / count + rnd.uniform(-0.05, 0.05)
+            out = V((math.cos(a), 0, math.sin(a)))
+            root = V((out.x * (0.205 + row * 0.060), 1.14 - row * 0.078, 1.64 + out.z * (0.235 + row * 0.064)))
+            bib = max(0.0, -out.z - 0.25)  # under the chin it grows long and hangs on the chest
+            ln = reach * rnd.uniform(0.8, 1.2) * (1.0 + bib * 0.25)
+            fall = V((0, 0, -ln * (0.30 if out.z > 0.3 else 0.55 + bib * 0.1)))
+            path = [root, root + out * ln * 0.28 + V((0, -ln * 0.24, 0)), root + out * ln * 0.38 + V((0, -ln * 0.62, 0)) + fall * 0.45,
+                    root + out * ln * 0.36 + V((0, -ln * 0.98, 0)) + fall]
+            pts = spline(path, 7)
+            up = (V((0, 0.8, 0)) + out * 0.6).normalized()
+            ups = [up.lerp(out, min(1.0, k / 3)).normalized() for k in range(7)]
+            frame.append(ribbon("frame", pts, ups, 0.028, profile=LOCK, mat=mat, colour=lambda t, c=shade: mix(mix(c, (0, 0, 0), 0.12), mix(c, chimera.MANE, 0.35), min(1.0, t * 1.6))))
+    for i in range(26):  # the forelock: rooted on the brow and swept back up into the mane
+        x = (i / 25 - 0.5) * 0.30 + rnd.uniform(-0.01, 0.01)
+        z = 1.835 - x * x * 1.6 - (0.03 if i % 2 else 0.0)
+        root = V((x, 1.30 - x * x * 2.0, z))
+        ln = rnd.uniform(0.22, 0.32)
+        path = [root, root + V((x * 0.15, -ln * 0.30, ln * 0.32)), root + V((x * 0.35, -ln * 0.68, ln * 0.45)), root + V((x * 0.5, -ln * 1.05, ln * 0.40))]
+        frame.append(ribbon("frame", spline(path, 7), [V((x, 0.45, 1)).normalized()] * 7, 0.030, profile=LOCK, mat=mat,
+                            colour=lambda t: mix(chimera.MANE_FACE, mix(chimera.MANE_FACE, chimera.MANE, 0.6), t)))
+    return mass, join([under, over] + frame, "manehair")
+
+
 def black_hair(mat, body):
     """The mane does not stop at the shoulders: down the spine, under the belly, at the elbows and the tail's end."""
     dark = lambda p: mix(chimera.MANE, chimera.MANE_TIP, max(0.0, min(1.0, -p.y)))
-    ridge = flow_hair("ridge", body, mat, 150, lambda p: (p.x * 0.3, -1.0, 0.1), lambda p: 0.14 + max(0.0, p.y + 0.3) * 0.22, 0.036, dark,
-                      chimera.MANE_TIP, keep=lambda p, n: n.z > 0.6 and abs(p.x) < 0.11 and -0.75 < p.y < 0.55 and p.z > 1.2,
-                      lift=0.55, jitter=0.12, sides=4, flat=0.25, droop=0.0)
-    belly = flow_hair("belly", body, mat, 130, lambda p: (p.x * 0.4, -0.5, -1.0), 0.17, 0.034, chimera.MANE, chimera.MANE_TIP,
-                      keep=lambda p, n: n.z < -0.4 and abs(p.x) < 0.22 and -0.2 < p.y < 0.75 and 0.55 < p.z < 0.95,
-                      lift=0.15, jitter=0.15, sides=4, flat=0.25)
-    elbows = flow_hair("elbows", body, mat, 90, lambda p: (p.x * 0.3, -1.0, -0.8), 0.19, 0.030, chimera.MANE, chimera.MANE_TIP,
-                       keep=lambda p, n: 0.55 < p.z < 0.80 and 0.3 < p.y < 0.52 and n.y < -0.3 and abs(p.x) > 0.18,
-                       lift=0.25, jitter=0.15, sides=4, flat=0.25)
+    ridge = coat("ridge", body, mat, 150, lambda p: (p.x * 0.3, -1.0, 0.0), lambda p: 0.14 + max(0.0, p.y + 0.3) * 0.22, 0.026, dark,
+                 chimera.MANE_TIP, keep=lambda p, n: n.z > 0.6 and abs(p.x) < 0.11 and -0.75 < p.y < 0.55 and p.z > 1.2,
+                 lift=0.14, wave=0.15, fall=0.0)
+    belly = coat("belly", body, mat, 220, lambda p: (p.x * 0.3, -0.8, -0.8), 0.12, 0.030, mix(chimera.DUSK, chimera.MANE, 0.55), chimera.MANE,
+                 keep=lambda p, n: n.z < -0.25 and abs(p.x) < 0.24 and -0.2 < p.y < 0.75 and 0.55 < p.z < 0.98,
+                 lift=0.0, jitter=0.07, wave=0.15, fall=0.05, rings=7, shade_root=1.0)
+    chest = coat("chest", body, mat, 150, lambda p: (p.x * 0.5, -0.25, -1.0), 0.26, 0.030, chimera.MANE_FACE, chimera.MANE,
+                 keep=lambda p, n: n.y > 0.15 and p.y > 0.55 and abs(p.x) < 0.27 and 0.88 < p.z < 1.34,
+                 lift=0.08, jitter=0.07, wave=0.25, fall=0.1, rings=7, profile=LOCK, shade_root=0.85)
+    belly = join([belly, chest], "belly")
+    elbows = coat("elbows", body, mat, 80, lambda p: (p.x * 0.3, -1.0, -0.8), 0.12, 0.028, mix(chimera.DUSK, chimera.MANE, 0.6), chimera.MANE,
+                  keep=lambda p, n: 0.55 < p.z < 0.80 and 0.3 < p.y < 0.52 and n.y < -0.3 and abs(p.x) > 0.18,
+                  lift=0.0, wave=0.15, fall=0.05)
     rnd = random.Random(9)
     tip = V(TAIL[4])
     tuft = []
-    for i in range(44):
-        a, b = rnd.uniform(0, 2 * math.pi), rnd.uniform(0.02, 0.13)
-        d = V((math.cos(a) * b, -rnd.uniform(0.02, 0.18), math.sin(a) * b + rnd.uniform(0.05, 0.30)))
-        root = tip + V((0, 0.05, -0.07))
-        tuft.append(tube("tuft", [root, root + d * 0.6 + V((math.cos(a) * 0.05, 0, 0)), root + d * 1.25], [0.040, 0.034, 0.002],
-                         chimera.MANE, mat, sides=5, flat=0.4, rings=5, tip_color=chimera.MANE_TIP))
+    for row, (count, rad, ln, bulge) in enumerate(((22, 0.035, 0.30, 0.095), (18, 0.022, 0.36, 0.070), (12, 0.008, 0.42, 0.040))):
+        for i in range(count):  # a full, rounded brush, its locks curving in together at the end
+            a = 2 * math.pi * (i + 0.5 * row) / count + rnd.uniform(-0.2, 0.2)
+            out = V((math.cos(a), 0, math.sin(a)))
+            axis = V((0, -0.35, 1.0)).normalized()
+            out = (out - axis * out.dot(axis)).normalized()
+            root = tip + V((0, 0.05, -0.08)) + out * rad
+            length = ln * rnd.uniform(0.85, 1.12)
+            path = [root, root + axis * length * 0.35 + out * bulge, root + axis * length * 0.70 + out * bulge,
+                    root + axis * length + out * bulge * 0.3]
+            pts = spline(path, 6)
+            tuft.append(ribbon("tuft", pts, [out] * 6, 0.024, lambda t: mix(chimera.MANE, chimera.MANE_TIP, t), mat))
     return ridge, belly, elbows, join(tuft, "tuft")
 
 
@@ -71,10 +141,12 @@ def build():
     clay = body_clay()
     body = skin("body", clay, mat, voxel=0.022, smooth=6, tris=16000)
     paint(body, clay, shade=shade)
-    face_ob, jaw_ob, claws = chimera.face(mat, glow)
-    mane_ob = chimera.mane(hair)
+    face_ob, jaw_ob, claws = chimera.face(mat, glow, round_ears=True)
+    mass_ob, locks_ob = soft_mane(hair)
     ridge, belly, elbows, tuft = black_hair(hair, body)
-    bake_occlusion([body, mane_ob, face_ob, jaw_ob, ridge, belly, elbows])
+    bake_occlusion([body, mass_ob, face_ob, jaw_ob, locks_ob, ridge, belly, elbows, tuft],
+                   coats=(locks_ob, ridge, belly, elbows, tuft))
+    mane_ob = join([mass_ob, locks_ob], "mane")
 
     rig = skeleton(BONES)
     for ob in (body, ridge, belly, elbows):
