@@ -90,6 +90,7 @@ struct BeastKind {
 };
 inline constexpr uint8_t kHydra = 4;
 inline constexpr int kHydraHeads = 5, kHydraBarsHero = 2, kHydraBarsCity = 1;  // bars of adamantium for the kill
+inline constexpr int kHydraHide = 75;        // percent of a unit's blow that gets through its scales
 inline constexpr float kHydraRegrow = 6.0f;  // seconds after the last head came off
 inline constexpr BeastKind kBeastKinds[5] = {
     {"boar", 1.0f, 1.0f, 1.0f, 1.0f, 1.0f},      // the baseline

@@ -13,7 +13,9 @@ close to a city's buildings and mines is still left alone.
 - It is slow (a hero and most troops can walk away), shrugs off knockback, and does not come back once killed.
 
 Fighters that are idle or attack-moving go for it on sight, so a city can march an army onto it; they leave the
-lesser beasts alone until bitten. Slingers can hit it from outside its reach.
+lesser beasts alone until bitten. Slingers can hit it from outside its reach. Its scales turn part of every unit's
+blow (75% gets through; the Spartan's weapons are not dulled), and its strike kills Runners and Slingers outright: a
+city needs a large army and some minutes to bring it down.
 
 ## What it drops
 Adamantium, which both cities want for their heaviest troops: **2 bars** to the Spartan if he lands the last blow
