@@ -1199,7 +1199,7 @@ func _set_state(e: Dictionary, pos: Vector3, heading: float, hp: int, max_hp: in
 
 ## The town is bigger than the screen: say so when something of ours is hit where the player is not looking.
 func _raid_warning(e: Dictionary, pos: Vector3) -> void:
-	if cam == null or hud == null or Time.get_ticks_msec() - raid_ms < RAID_QUIET_MS or cam.is_position_in_frustum(pos):
+	if cam == null or hud == null or Time.get_ticks_msec() - raid_ms < RAID_QUIET_MS or not _on_map(pos) or cam.is_position_in_frustum(pos):
 		return
 	raid_ms = Time.get_ticks_msec()
 	raid_at = Vector2(pos.x, pos.z)
@@ -1441,7 +1441,7 @@ func minimap_others() -> Array:
 		return out
 	for id in ents:
 		var e = ents[id]
-		if not e.own and e.group in ["unit", "field", "sawmill"]:
+		if not e.own and e.group in ["unit", "field", "sawmill"] and _on_map(e.target):
 			out.append([Vector2(e.target.x, e.target.z), (e["color"] as Color).lightened(0.25), e.group != "unit"])
 	return out
 
@@ -1450,7 +1450,7 @@ func minimap_traders() -> Array:
 	var out := []
 	for id in ents:
 		var e = ents[id]
-		if e.group == "unit" and int(e.kind) == 7:
+		if e.group == "unit" and int(e.kind) == 7 and _on_map(e.target):
 			out.append(Vector2(e.target.x, e.target.z))
 	return out
 
@@ -1463,9 +1463,13 @@ func _positions(group: String, own_only: bool, own_value: bool) -> Array:
 	var out := []
 	for id in ents:
 		var e = ents[id]
-		if e.group == group and (not own_only or e.own == own_value):
+		if e.group == group and (not own_only or e.own == own_value) and _on_map(e.target):
 			out.append(Vector2(e.target.x, e.target.z))
 	return out
+
+## The Labyrinth lies far east of the map: what is down there has no place on the minimap, nor anywhere to look at.
+func _on_map(at: Vector3) -> bool:
+	return at.x < map_size.x
 
 func camera_footprint() -> PackedVector2Array:
 	var poly := PackedVector2Array()
@@ -1933,12 +1937,14 @@ func _update_sighting(heroes: Array) -> void:
 	for row in heroes:
 		if (int(row[7]) & 8) != 0:  # fallen: there is nobody to look for
 			_clear_sighting()
-		else:
-			sighting = Vector2(float(row[1]), float(row[2]))
-			sighting_ms = Time.get_ticks_msec()
-			sighting_hidden = false
-			if _sighting_mark != null:
-				_sighting_mark.visible = false
+			return
+		if float(row[1]) >= map_size.x:
+			break  # down in the Labyrinth: the mark stays where he was last seen above
+		sighting = Vector2(float(row[1]), float(row[2]))
+		sighting_ms = Time.get_ticks_msec()
+		sighting_hidden = false
+		if _sighting_mark != null:
+			_sighting_mark.visible = false
 		return
 	if sighting_ms < 0:
 		return
