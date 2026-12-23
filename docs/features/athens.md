@@ -49,7 +49,9 @@ The Theban mines moved with the village. On a map without an `athens` start Athe
 - The Deed: every Grain sold (port or Thebes) is one Kleos and every Arm sold to Thebes is three (1 per 2 Grain and 1 per Arm in the classic economy); first to the goal ahead of both
   sides wins (`Faction::Athens` Kleos track, like the Merchants').
 - Athens' buildings carry the wire faction `Thebes`, so the Spartan hero, towers, Gods powers and fog treat them as part of the
-  Theban side; the owner tells them apart. Both RTS seats share sight.
+  Theban side; the owner tells them apart. Both RTS seats share sight, until either holds the other enemy. Then neither sees
+  through the other's units and buildings, and the other's units are hidden outside its own sight (`GameServer::interested`);
+  the other's buildings stay on the map. Bots read the server's world directly and are not affected.
 - Seat order in `GameServer::reset_match`: Sparta, Thebes, Gods, Merchants, Athens (Athens is the fifth).
 
 ## Wire and bridge
