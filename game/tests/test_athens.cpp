@@ -495,3 +495,30 @@ TEST(athens_imported_timber_is_stacked_at_a_workshop) {
     CHECK(stacked == c.merchants.import_timber);
     CHECK(sim.player(at)->wood == 0);
 }
+
+TEST(athens_offering_takes_the_other_citys_goods_and_rests) {
+    SimConfig c;
+    c.economy.scarce = true;
+    Sim sim(arena(), c);
+    const uint8_t th = sim.add_player(Faction::Thebes, "t", false), at = sim.add_player(Faction::Athens, "a", false);
+    sim.begin_match();
+    auto offer = [&](uint8_t who) {
+        Command cmd;
+        cmd.type = Command::Type::Trade;
+        cmd.building = kOfferingAct;
+        return sim.command(who, cmd);
+    };
+    for (uint8_t i : {th, at}) const_cast<Player*>(sim.player(i))->bronze = 500;
+    CHECK(offer(th) == CommandResult::CannotAfford);  // no Athenian Arms
+    CHECK(offer(at) == CommandResult::CannotAfford);  // no Theban timber
+    const_cast<Player*>(sim.player(th))->arms = 5;
+    const int before = sim.kleos(Faction::Thebes);
+    CHECK(offer(th) == CommandResult::Ok);
+    CHECK(sim.player(th)->arms == 1);
+    CHECK(sim.kleos(Faction::Thebes) == before + c.athens.offering_kleos);
+    CHECK(offer(th) == CommandResult::OnCooldown);
+    for (const auto& [id, b] : sim.buildings())
+        if (b.kind == BuildingKind::Workshop && b.owner == at) const_cast<Building&>(b).timber = 3;
+    CHECK(offer(at) == CommandResult::Ok);
+    CHECK(sim.kleos(Faction::Athens) >= c.athens.offering_kleos);
+}

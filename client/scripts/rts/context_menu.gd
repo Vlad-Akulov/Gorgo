@@ -115,6 +115,19 @@ func _hire_row() -> Dictionary:
 	return _row("I  Hire a Merchant guard (%d Silver)  %d/%d" % [HIRE_COST, have, MAX_HIRED], view.hire_guard, false, why)
 
 
+func _offering_row() -> Dictionary:
+	var me: Dictionary = view.me()
+	var rest := int((view.delphi_rests_until - Time.get_ticks_msec()) / 1000.0)
+	var why := ""
+	if rest > 0:
+		why = "Delphi is ready again in %d s." % rest
+	elif int(me.get("bronze", 0)) < 80:
+		why = "Needs 80 Silver."
+	elif not view.athens and int(me.get("arms", 0)) < 4:
+		why = "Needs 4 Arms from Athens."
+	return _row("P  Offering at Delphi (%s): 10 Kleos" % view.offering_price(), view.make_offering, false, why)
+
+
 func _pact_rows(rows: Array) -> void:
 	var b: Button = view.hud.pact_button
 	if b.visible:
@@ -142,7 +155,7 @@ func _athens(what: String) -> Dictionary:
 			_pact_rows(rows)
 		"home":
 			title = view.building_name(2)
-			rows = [_hire_row()]
+			rows = [_hire_row(), _offering_row()]
 		"trader":
 			title = "Trader"
 			note = "Right-click a Trader with fighters selected to escort it."
@@ -178,7 +191,7 @@ func _thebes(what: String) -> Dictionary:
 			_pact_rows(rows)
 		"home":
 			title = view.building_name(2)
-			rows = [_hire_row()]
+			rows = [_hire_row(), _offering_row()]
 		"trader":
 			title = "Trader"
 			note = "Right-click a Trader with fighters selected to escort it."

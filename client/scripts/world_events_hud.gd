@@ -212,6 +212,11 @@ func _on_cue(ev: Dictionary) -> void:
 				_say("A Corinthian ship brought you %s" % what, gold)
 			elif f == Net.FACTION_MERCHANTS:
 				_say("Your ship landed %s for %s: +8 Kleos" % [what, "Thebes" if a == 1 else "Athens"], gold)
+		"offering":
+			if mine:
+				_say("Delphi accepts your offering: +%d Kleos" % value, gold)
+			elif f == Net.FACTION_THEBES or f == Net.FACTION_ATHENS:
+				_say("%s made an offering at Delphi: +%d Kleos" % ["Athens" if f == Net.FACTION_THEBES else "Thebes", value], gold)
 		"harbour_fee":
 			if f == Net.FACTION_THEBES or f == Net.FACTION_ATHENS:
 				_say("Corinth now keeps %d%% of what your Traders sell at the port" % value, gold)

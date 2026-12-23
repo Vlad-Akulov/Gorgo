@@ -73,6 +73,12 @@ void Bot::hired_guard(Sim& sim, uint8_t player) {
         sim.command(player, c);
         dispatched_.insert(id);
     }
+    if (p.offering_cd <= 0 && p.bronze >= 2 * sim.config().athens.offering_silver) {
+        Command c;
+        c.type = Command::Type::Trade;
+        c.building = kOfferingAct;
+        sim.command(player, c);  // refused without the goods: it tries again
+    }
     if (p.bronze >= 2 * sim.config().merchants.hire_cost && sim.population(player) + 3 >= sim.population_cap()) {
         Command c;
         c.type = Command::Type::Trade;

@@ -48,6 +48,12 @@ struct AthensConfig {
     int argo_bonus_ap = 3;             // ... for this many extra action points per unit
     int argo_price = 5;                // Bronze the Argo's charter pays Athens per Grain drawn
     int harbour_fee_pct = 15;          // the Merchants' cut of any city's sale at the port (only when they are seated)
+    // The offering at Delphi (docs/features/offering.md): late Silver for Kleos, paid with the other city's goods.
+    int offering_silver = 80;
+    int offering_arms = 4;             // Thebes: Athenian Arms
+    int offering_timber = 3;           // Athens: Theban timber stacked at a Workshop
+    int offering_kleos = 10;
+    float offering_rest_s = 120.0f;
 };
 
 }  // namespace gorgo::game
@@ -79,6 +85,7 @@ struct Pact {
 };
 inline constexpr uint32_t kGrainAct = 25;       // Command::Type::Trade from Athens: this = Thebes may buy Grain at the Farms, this + 1 = closed to them
 inline constexpr uint32_t kForgeAct = 27;       // ... : this = Grain feeds the Workshop first, this + 1 = it all goes to market (the port)
+inline constexpr uint32_t kOfferingAct = 34;    // Command::Type::Trade from either city: make an offering at Delphi
 inline constexpr uint32_t kHireGuardAct = 33;   // Command::Type::Trade from either city: hire one of the Merchants' guards (docs/features/hired-guards.md)
 inline constexpr uint32_t kPactAct = 31;  // Command::Type::Trade from either city: sign the pact on offer
 // Event::Type::Pact, field b.

@@ -181,6 +181,7 @@ func _on_event(ev: Variant) -> void:
 		"doctrine": play("event_horn" if value == 1 else "gong", null, -3.0 if value == 1 else -10.0)
 		"arms_bought": play("coins", at)
 		"guard_hired", "import_landed": play("coins", at)
+		"offering": play("gong", null, -4.0)
 		"pelts_sold": play("coins", at, 1.0)
 		"adamant_sold": play("gong", null, -2.0)
 		"tanned":
