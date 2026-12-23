@@ -492,6 +492,10 @@ public:
     // A beast that lives in a Labyrinth room (`at` in the shifted frame). Javelins, pay and respawn are as outside.
     uint32_t add_maze_beast(Vec2 at, uint8_t kind);
     void heal_hero(uint32_t hero_id);  // back to full health
+    bool heal_unit(uint32_t unit_id);  // back to full health; false if it had no wound
+    // A unit below came on a treasure room: its owner is paid in silver.
+    void unit_finds(uint32_t unit_id, int silver);
+    uint32_t casts() const { return casts_; }  // how many groups the Gods have dropped below
     void mend_hero(uint32_t hero_id, int hp);  // a little back, up to full
     void chart_labyrinth(uint32_t hero_id);    // its player now holds Ariadne's map
     void set_maze(std::shared_ptr<const GameMap> maze, std::vector<MazePortal> portals);
@@ -569,6 +573,7 @@ public:
     void damage_hero_for_tests(uint32_t hero_id, int amount);
     // Puts a unit on the map without going through a tooth field (tests only).
     void give_goods_for_tests(uint8_t player, int n) { if (player < players_.size()) players_[player].goods = n; }
+    void place_unit_for_tests(uint32_t id, Vec2 at) { units_.at(id).pos = units_.at(id).seen = at; }
     void summon_beast_for_tests(Vec2 at) { summon_beast(at); }
     bool hit_beast_for_tests(uint32_t id, int damage, uint8_t attacker) { return hit_beast(id, damage, attacker); }
     void set_cargo_for_tests(uint32_t unit_id, int cargo) { if (auto it = units_.find(unit_id); it != units_.end()) it->second.cargo = cargo; }

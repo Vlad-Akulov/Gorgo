@@ -346,6 +346,30 @@ bool MazeHost::in_chamber(Vec2 world) const {
     return nav.x >= 0 && nav.y >= 0 && std::abs(cx - kCentre) <= kChamberR && std::abs(cy - kCentre) <= kChamberR;
 }
 
+int MazeHost::raid(Vec2 at) {
+    for (size_t h = 0; h < hoards_.size(); ++h)
+        if (!hoards_[h].taken && distance(at, hoards_[h].pos) <= kHoardReachM) {
+            hoards_[h].taken = true;
+            return int(h);
+        }
+    return -1;
+}
+
+bool MazeHost::drink(Vec2 at) {
+    for (Altar& a : shrines_)
+        if (a.rest <= 0 && distance(at, a.pos) <= kShrineReachM) {
+            a.rest = kShrineRestTicks;
+            a.standing.clear();
+            return true;
+        }
+    return false;
+}
+
+void MazeHost::refill() {
+    if (in_room_.empty())
+        for (size_t h = 0; h < hoards_.size(); ++h) hoards_[h].taken = false;
+}
+
 MazeHost::Outcome MazeHost::step(const std::vector<Body>& heroes) {
     Outcome out;
     std::vector<labyrinth::Intruder> in;

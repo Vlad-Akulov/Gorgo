@@ -8,6 +8,9 @@ The Gods' power 23 (140 Devotion, 90 s): after a **4 second** warning on the gro
 - **Where:** one of the vaults' dead ends, deep in the maze, all of them together, dazed for 1.5 s.
 - **Orders:** their owner keeps command. An order whose target is in the Labyrinth moves only units down there; a surface
   order moves only units on the surface. Workers and Traders do no work below. A Trader keeps its cargo.
+- **Something to find:** a unit that reaches a treasure room empties it for its owner (8 silver), and a wounded one is
+  mended at a rested shrine. A fresh fall fills the treasure rooms again when no hero is below. So a group that is steered
+  can come up richer than it went down.
 - **Way out:** a unit that comes within 3.5 m of a gate or the green exit climbs out at a gate. One left without orders
   for 8 s sets off for the nearest way out by itself, so nothing is stuck for good.
 - **Dangers:** the dens' beasts hunt units there and units fight them; a unit fights the Spartan it can see; the

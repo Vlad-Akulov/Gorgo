@@ -67,6 +67,23 @@ int Sim::cast_below(Vec2 at) {
     return fell;
 }
 
+bool Sim::heal_unit(uint32_t unit_id) {
+    const auto it = units_.find(unit_id);
+    if (it == units_.end() || it->second.hp <= 0) return false;
+    Unit& u = it->second;
+    const int full = stats_of(u.kind).hp + unit_hp_bonus(u.owner, u.kind);
+    if (u.hp >= full) return false;
+    u.hp = full;
+    return true;
+}
+
+void Sim::unit_finds(uint32_t unit_id, int silver) {
+    const auto it = units_.find(unit_id);
+    if (it == units_.end() || it->second.owner >= players_.size()) return;
+    players_[it->second.owner].bronze += silver;
+    emit({Event::Type::ObjectiveDone, unit_id, it->second.owner, it->second.pos, {}, silver});
+}
+
 // A unit under the ground: it climbs out at a gate or the green exit, is mauled if the Minotaur reaches it, and one left
 // without orders sets off for the nearest way out by itself. False when the unit is no longer below (or is dead).
 bool Sim::tick_below(Unit& u, float dt) {
