@@ -81,6 +81,7 @@ TEST(pacts_a_completed_task_gives_a_boon_that_lasts_and_pays_the_gods) {
     r.sim.set_hero_input(r.sp, fire);
     r.run(0.05);
     CHECK_EQ(r.sim.projectiles().size(), 2u);
+    CHECK(std::abs(r.sim.projectiles()[0].vel.x * r.sim.projectiles()[1].vel.y - r.sim.projectiles()[0].vel.y * r.sim.projectiles()[1].vel.x) > 0.01f);  // side by side
 }
 
 TEST(pacts_room_for_more_people_goes_only_to_the_city_that_did_the_task) {
