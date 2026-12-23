@@ -230,7 +230,7 @@ func _build_world() -> void:
 ## Shows in the right hand what the Spartan has in it.
 func _hold_weapon() -> void:
 	var wcur := int(Net.world.get("me", {}).get("weapon", 0))
-	var code := int(Net.weapon_offers[wcur - 1]) if wcur > 0 and Net.weapon_offers.size() >= wcur else 0
+	var code := wcur  # the weapon code in hand (0 = javelin)
 	if code == _held:
 		return
 	_held = code

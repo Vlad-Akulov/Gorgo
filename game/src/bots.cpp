@@ -1061,7 +1061,7 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
             if (id >= kWeaponItemBase) {
                 const int slot = int(id - kWeaponItemBase);
                 static constexpr int price[kWeaponOffers] = {70, 110, 150};
-                can_buy |= !(p.weapons_owned & (1u << slot)) && p.drachma >= price[slot] * keep;
+                can_buy |= !p.owns(sim.weapon_on_sale(slot)) && p.drachma >= price[slot] * keep;
                 continue;
             }
             const ItemInfo* it = item_info(id);

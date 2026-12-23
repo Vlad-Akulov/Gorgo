@@ -264,6 +264,9 @@ func _handle(m: Dictionary) -> void:
 	match str(m.get("t", "")):
 		"world":
 			world = m
+			var counter: Variant = m.get("shop", null)
+			if counter is Dictionary and counter.has("offers"):
+				weapon_offers = counter.offers  # the welcome's list, until the Spartan rerolls it
 			interp.tick_hz = float(tick_hz)
 			interp.push(m, clock())
 		"events":
