@@ -27,11 +27,9 @@ constexpr float kBashSpeed = 22.0f;
 constexpr float kBashReach = 3.0f;
 // Shieldwall counterplay: the shield stops 45% of a javelin from the front, a bash breaks it for a while
 // (full damage and slowed), and a hit in the back does double.
-constexpr int kShieldFrontPercent = 55;
 constexpr float kShieldBreakTime = 3.0f;
 constexpr float kSeenLag = 0.15f;  // how far behind Unit::seen trails, in seconds
 constexpr float kBrokenSpeedFactor = 0.5f;
-constexpr int kShieldBackMultiplier = 2;
 constexpr float kBashKnockback = 3.0f;
 constexpr float kPlantPeriod = 8.0f;
 constexpr float kStandardSpacing = 20.0f;
