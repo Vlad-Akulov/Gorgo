@@ -7,6 +7,7 @@
 #include <set>
 
 #include "bridge_json.h"
+#include "gorgo/game/game_client.h"
 #include "gorgo/game/game_server.h"
 #include "gorgo/game/messages.h"
 #include "test.h"
@@ -616,4 +617,40 @@ TEST(maze_treasure_is_carried_until_it_is_got_out) {
     r.run(6);
     CHECK(r.server->maze_haul(r.hero()).rooms == 0);
     CHECK(silver() == held);
+}
+
+TEST(maze_the_panel_is_told_all_the_kleos_carried) {
+    MemoryNetwork net;
+    MemoryTransport smem{net, Address::ipv4(10, 0, 0, 1, 7000)}, cmem{net, Address::ipv4(10, 0, 0, 2, 7001)};
+    GameServerConfig cfg;
+    cfg.maze = true;
+    cfg.maze_shrine_kleos = 20;  // large, so a capped or rounded figure shows
+    GameServer server(smem, arena(), cfg);
+    GameClientConfig cc;
+    cc.faction = Faction::Sparta;
+    GameClient client(cmem, cc);
+    double t = 0;
+    const auto run = [&](int ticks) {
+        for (int i = 0; i < ticks; ++i) t += 1.0 / 60.0, server.update(t), client.update(t);
+    };
+    client.connect(Address::ipv4(10, 0, 0, 1, 7000), t);
+    run(240);  // past the spawn protection
+    Sim& sim = server.sim_for_tests();
+    const uint32_t hero = sim.heroes().begin()->first;
+    const MazeHost& host = *server.maze_for_tests();
+    for (size_t i = 0; i < host.hoards().size(); ++i) {
+        CHECK(sim.teleport_hero(hero, host.hoards()[i].pos));
+        run(12);
+    }
+    run(30);
+    const GameServer::Haul haul = server.maze_haul(hero);
+    CHECK(haul.rooms == MazeHost::kHoards && haul.kleos > 45);
+    bool told = false;
+    for (const auto& [id, o] : client.world().objectives)
+        if (o.owner == kObjHeart) {
+            told = true;
+            CHECK((o.reserved[0] >> 1) == haul.kleos);
+            CHECK(o.reserved[1] == haul.goods);
+        }
+    CHECK(told);
 }
