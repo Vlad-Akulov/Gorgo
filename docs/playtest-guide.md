@@ -21,7 +21,8 @@ You start with two Workers, a Runner, 4 silver and 4 wood.
 
 1. Your Workers wait for orders. Right click them onto a silver mine. Click a Worker to build a Sawmill, then a Barracks:
    the picked Workers raise it, and when it is done right click them onto the Sawmill.
-2. Sow a few Workers and send them to work, then spearmen (1 silver 2 wood) and archers (3 silver 1 wood).
+2. Sow a Trader and right click an Athenian Farm or a trade post with it; Shift + right click sets the route's other end.
+   Sow a few Workers and send them to work, then spearmen (1 silver 2 wood) and archers (3 silver 1 wood).
 3. Build a Tannery once the Spartan starts selling pelts.
 4. Press **U** (safe passage) when you would rather the Spartan reached you alive.
 
@@ -58,7 +59,7 @@ Right-click a loaded Trader with a few fighters selected. Did the escort arrive 
 
 As Thebes, try **J** with a few fighters hurt: was healing worth the silver you did not get?
 
-Watch your Trader fetch Theban timber: did the doubled Arms matter? As Thebes, did you ever press **Y** to keep your wood?
+Send a Trader onto the Theban Sawmill and watch it fetch timber: did the doubled Arms matter? As Thebes, did you ever press **Y** to keep your wood?
 
 Thebes are now across the map from you, with the port between. Did you ever send anything to guard that road? Was the walk
 long enough to matter, or only slow?

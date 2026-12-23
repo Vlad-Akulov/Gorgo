@@ -323,6 +323,31 @@ func _task_worker(group: String, kind: int, label: String) -> void:
 	view.selected.clear()
 
 
+## With a Trader picked, a right click on the port is its route, and Shift on a post sets the other end.
+func _task_trader() -> void:
+	var traders := _own(7)
+	if traders.is_empty():
+		view.net.send_command({"t": "cmd", "type": "sow", "building": view.field_for(7).get("id", 0), "kind": 7})
+		for i in 600:
+			await frames(1)
+			traders = _own(7)
+			if not traders.is_empty():
+				break
+	var port: Dictionary = view._world.get("port", {})
+	if traders.is_empty() or port.is_empty():
+		expect("a Trader and the port", false)
+		return
+	var at := Vector2(float(port.x), float(port.y))
+	view.focus_on(at)
+	await frames(3)
+	view.selected.clear()
+	view.selected[traders[0]] = true
+	sent.clear()
+	mouse(view.cam.unproject_position(Vector3(at.x, view._gy(at.x, at.y) + 1.0, at.y)), MOUSE_BUTTON_RIGHT)
+	expect("Right click on the port sends the Trader to it", sent.any(func(m): return m.get("type", "") == "move" and not m.has("then") and Vector2(float(m.x), float(m.y)).distance_to(at) < 0.1))
+	view.selected.clear()
+
+
 ## Clicking a thing opens its trade choices beside it; each row sends what its key sends.
 func _click_menus(rows: Array) -> void:
 	var menu: Node = view.hud.get_node("ContextMenu")
@@ -449,6 +474,7 @@ func _test_athens() -> void:
 	await _common_rts()
 	_build_keys([[KEY_B, 2], [KEY_V, 7], [KEY_N, 8], [KEY_K, 9]])
 	await _task_worker("sawmill", 7, "Farm")
+	await _task_trader()
 	await _builder_menu()
 	for s in [[KEY_1, 4, "1 raises a Worker"], [KEY_2, 7, "2 raises a Trader"], [KEY_3, 5, "3 raises a Slinger"],
 			[KEY_4, 9, "4 raises a Hoplite"], [KEY_5, 3, "5 raises a Champion"]]:

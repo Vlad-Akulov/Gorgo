@@ -444,6 +444,7 @@ std::optional<Command> parse_command(const Json& j) {
         if (!id || *id < 1 || *id > 0xFFFFFFFFLL) return std::nullopt;
         c.units.push_back(uint32_t(*id));
     }
+    if ((c.type == Command::Type::Move || c.type == Command::Type::AttackMove) && int_in(j, "then", 1, 1)) c.building = 1;  // Shift: a Trader route's other end
     if (c.type == Command::Type::Escort) {  // {"type":"escort","units":[..],"id":trader}
         auto cart = int_in(j, "id", 1, 0xFFFFFFFFLL);
         if (!cart) return std::nullopt;

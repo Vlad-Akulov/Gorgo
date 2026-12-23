@@ -99,6 +99,7 @@ private:
     void thebes_shop(Sim& sim, uint8_t player);
     void thebes_build(Sim& sim, uint8_t player);
     void task_workers(Sim& sim, uint8_t player);  // send builders to sites and put idle Workers to work
+    void route_traders(Sim& sim, uint8_t player);  // give Traders their routes
     float aim_error_ = 0;
     double aim_resample_ = 0;
 };

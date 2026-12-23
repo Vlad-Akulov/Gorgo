@@ -120,6 +120,7 @@ void Bot::think_athens(Sim& sim, uint8_t player) {
     if (clock_ < next_athens_) return;
     next_athens_ = clock_ + 2.0;
     task_workers(sim, player);
+    route_traders(sim, player);
     const AthensConfig& a = sim.config().athens;
     const Player& p = *sim.player(player);
     // Arm a rival that is pulling ahead less cheaply. (A bot never refuses outright: Arms sold are its own Kleos too.)
@@ -225,7 +226,7 @@ void Bot::think_athens(Sim& sim, uint8_t player) {
     // With no hero at the door, two Hoplites walk with the Trader that has something worth taking.
     if (!hero && hoplites.size() >= 2) {
         for (const auto& [id, u] : sim.units()) {
-            if (u.owner != player || u.kind != UnitKind::Trader || u.hp <= 0 || (u.timber <= 0 && !u.timber_run && u.cargo < a.port_load)) continue;
+            if (u.owner != player || u.kind != UnitKind::Trader || u.hp <= 0 || (u.timber <= 0 && u.cargo < a.port_load)) continue;
             Command guard;
             guard.type = Command::Type::Escort;
             guard.building = id;
@@ -611,12 +612,52 @@ void Bot::task_workers(Sim& sim, uint8_t player) {
     }
 }
 
+// Traders only run the routes they are given, so a bot gives them: Athens' carry Grain from a Farm, or one goes for
+// timber when a forge is bare; Thebes' first buys Athenian Grain, the next works the Exchange or a post.
+void Bot::route_traders(Sim& sim, uint8_t player) {
+    using Place = Sim::PlaceKind;
+    const Player& p = *sim.player(player);
+    const AthensConfig& a = sim.config().athens;
+    bool bare_forge = false;
+    for (const auto& [id, b] : sim.buildings())
+        bare_forge |= b.kind == BuildingKind::Workshop && b.owner == player && b.hp > 0 && b.build_left <= 0 && b.timber <= 0 && (b.input >= a.grain_per_arm || b.stock > 0);
+    bare_forge |= sim.pact().state == PactState::Running && sim.pact().kind == PactKind::Timber;
+    int n = 0;
+    for (const auto& [id, u] : sim.units()) {
+        if (u.owner != player || u.kind != UnitKind::Trader || u.hp <= 0) continue;
+        const int k = n++;
+        if ((u.cargo > 0 || u.timber > 0) && u.route[0]) continue;  // finish the run first
+        std::vector<Place> wants;
+        if (p.faction == Faction::Athens) {
+            if (k == 0 && bare_forge && p.bronze >= a.timber_price) wants = {Place::Sawmill, Place::Farm};
+            else wants = {Place::Farm, Place::Post};
+        } else {
+            const bool hungry = p.wants_rations || (sim.pact().state == PactState::Running && sim.pact().kind == PactKind::Grain);
+            if (k == 0 || hungry) wants = {Place::Farm, Place::Post};
+            else if (sim.merchant().warehouse > 0) wants = {Place::Exchange, Place::Post};
+            else wants = {Place::Post, Place::Farm};
+        }
+        for (Place kind : wants) {
+            const uint32_t to = sim.nearest_place(player, kind, u.pos);
+            if (!to) continue;
+            if (u.route[0] && Place(u.kinds[0]) == kind) break;  // already on it
+            Command c;
+            c.type = Command::Type::Move;
+            c.units = {id};
+            c.target = sim.place_pos(to);
+            sim.command(player, c);
+            break;
+        }
+    }
+}
+
 // ---- Thebes: raise units, gather a wave, send shields and brutes at the front, runners wide --------
 
 void Bot::think_thebes(Sim& sim, uint8_t player) {
     if (clock_ < next_decision_) return;
     next_decision_ = clock_ + 0.5;
     task_workers(sim, player);
+    route_traders(sim, player);
     thebes_arms(sim, player);
     thebes_raid(sim, player);
     thebes_doctrine(sim, player);

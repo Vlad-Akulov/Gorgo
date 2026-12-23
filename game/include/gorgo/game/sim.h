@@ -320,10 +320,15 @@ struct Unit {
     bool moving = false;
     int cargo = 0;             // goods a Trader carries
     int timber = 0;            // Theban wood an Athenian Trader carries
-    bool timber_run = false;   // ... or is on its way to fetch
     bool grain = false;        // a Theban Trader's cargo is Athenian Grain (it can be eaten)
     uint32_t escort = 0;       // the Trader this unit walks with
     uint32_t job = 0;          // the mine or building a Worker was ordered to work at or to raise
+    uint32_t route[2] = {0, 0};  // a city Trader's ordered route: place ids (Sim::place_kind); 0 = none
+    uint8_t kinds[2] = {0, 0};   // ... and what each was, so another can be found if it goes
+    uint8_t leg = 0;             // the end it is bound for
+    uint8_t blocked = 0;         // walks toward it that got no nearer
+    float tried = 0;             // how far off it was at the last one
+    uint32_t from = 0;           // where the cargo was bought
     float lost = 0;            // in the Labyrinth: seconds without orders (then it looks for the way out)
     float maul = 0;            // the Minotaur's harm not yet dealt
 };
@@ -603,6 +608,14 @@ public:
     const Shop& shop() const { return shop_; }
     const Port& port() const { return port_; }
     const std::vector<TradePost>& posts() const { return posts_; }
+    // ---- trade routes (game/src/routes.cpp)
+    enum class PlaceKind : uint8_t { None, Post, Port, Exchange, Farm, Workshop, Sawmill, Home };
+    static constexpr uint32_t kForgeOrPort = 0xFFFFFFFFu;  // the far end of an Athenian Farm run
+    PlaceKind place_kind(uint8_t player, uint32_t id) const;  // what this place is to that player's Traders
+    Vec2 place_pos(uint32_t id) const;
+    bool place_closed(uint8_t player, uint32_t id) const;
+    uint32_t place_at(uint8_t player, Vec2 at) const;  // the place an order onto this spot means; 0 for none
+    uint32_t nearest_place(uint8_t player, PlaceKind kind, Vec2 from, uint32_t not_a = 0, uint32_t not_b = 0) const;
     const std::vector<Beacon>& beacons() const { return beacons_; }
     const std::vector<WorldEvent>& world_events() const { return world_events_; }
     bool world_event_active(WorldEventKind k) const;
@@ -769,6 +782,14 @@ private:
     void use_portal(Hero& h);
     void init_trade();
     void tick_trader(Unit& u);
+    void run_route(Unit& u);
+    void set_route(Unit& u, uint32_t place, bool second);
+    uint32_t other_end(uint8_t player, uint32_t place) const;
+    uint32_t substitute(const Unit& u, uint32_t lost, PlaceKind kind) const;
+    bool trade_at(Unit& u, uint32_t place);
+    int post_price(uint32_t from, Vec2 here) const;
+    uint32_t hungry_forge(uint8_t player, Vec2 from) const;
+    bool forge_wants(uint8_t player) const;
     void init_objectives();
     CommandResult arms_policy_command(uint8_t player, const Command& c);
     // ---- Thebes' doctrines (game/src/doctrine.cpp)
@@ -780,8 +801,6 @@ private:
     float intel_[3] = {0, 0, 0};   // recent: hero damage dealt to units, Standards held (instant), mine raids
     // ---- Athens (athens.h, game/src/athens.cpp)
     void tick_athens(float dt);
-    void tick_athenian_trader(Unit& u);
-    bool fetch_timber(Unit& u);
     void tick_seizures();
     CommandResult offering(uint8_t player_index);
     bool land_import(Import cargo);
@@ -798,7 +817,7 @@ private:
     Pact pact_;
     CommandResult build_athenian(uint8_t player, const Command& c);
     bool athens_present() const;
-    bool theban_trader_farm(Unit& u);   // a Theban Trader buys Grain at an Athenian Farm; true if it acted
+    bool theban_trader_farm(Unit& u);   // a caravan buys Grain at an Athenian Farm; true if it acted
     int harbour_fee(int pay, Faction seller);  // what is left of a port sale after the Merchants' fee
     void athens_sale(int grain, int arms);   // trade that counts toward the Athenian Deed
     double athens_grain_progress_ = 0, athens_arms_progress_ = 0;
