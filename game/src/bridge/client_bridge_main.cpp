@@ -197,8 +197,10 @@ int main(int argc, char** argv) {
                 }
             } else if (*t->as_string() == "cmd") {
                 if (auto c = bridge::parse_command(*j)) client.send_command(*c);
+                else std::fprintf(stderr, "bridge: ignored a command it cannot read: %.*s\n", got, reinterpret_cast<const char*>(buf.data()));
             } else if (*t->as_string() == "pocket_orders") {
                 if (auto o = bridge::parse_pocket_orders(*j)) client.send_pocket_orders(*o);
+                else std::fprintf(stderr, "bridge: ignored pocket orders it cannot read: %.*s\n", got, reinterpret_cast<const char*>(buf.data()));
             }
         }
         if (!client_ptr) {  // no seat yet: tell Godot we are here and waiting
