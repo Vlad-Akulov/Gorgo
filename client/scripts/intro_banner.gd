@@ -43,6 +43,21 @@ func _ready() -> void:
 	for i in lines.size():
 		col.add_child(_l("%d.  %s" % [i + 1, lines[i]], 18, Color(0.95, 0.95, 1)))
 	col.add_child(_l("Esc: full controls and help", 14, Color(0.7, 0.7, 0.8)))
+	_box.minimum_size_changed.connect(_fit)
+	_box.resized.connect(_fit)
+	get_viewport().size_changed.connect(_fit)
+	_fit()
+
+## All of the card on screen: full size where it fits, scaled down in a smaller window.
+func _fit() -> void:
+	var win := get_viewport().get_visible_rect().size
+	var need := _box.get_combined_minimum_size()
+	if need.x <= 0 or need.y <= 0:
+		return
+	var f := minf(1.0, minf((win.x - 24.0) / need.x, (win.y - 24.0) / need.y))
+	_box.pivot_offset = Vector2(0.0 if left_width > 0 else _box.size.x * 0.5, 0.0)
+	_box.scale = Vector2(f, f)
+	_box.position.y = minf(top_y, maxf(12.0, win.y - need.y * f - 12.0))
 
 func _process(dt: float) -> void:
 	_t += dt
