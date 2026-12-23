@@ -37,6 +37,12 @@ struct GodConfig {
     int quake_hero_damage = 25;
     int quake_building_damage = 80;
     float quake_stun_s = 2.0f;
+    float crag_reach = 9.0f;          // a crag bursting up, and a river breaking out, hit whoever is close (guesses)
+    int crag_unit_damage = 40, crag_hero_damage = 25;
+    float river_reach = 6.0f, river_stun_s = 2.5f;
+    int river_unit_damage = 20, river_hero_damage = 15;
+    float lode_s = 120.0f, lode_reach = 3.0f;  // the ore a cleaved pass lays bare
+    int lode_drachma = 60, lode_goods = 2, lode_bronze = 120;
     // Summon beast at a point (a hostile extra beast with the same bounty; at most `summon_max` alive).
     int summon_max = 4;
     // Stillness: every tooth field stops raising units.

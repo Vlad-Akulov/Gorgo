@@ -70,6 +70,7 @@ void Sim::tick_gods(float dt) {
     stillness_left_ = std::max(0.0f, stillness_left_ - dt);
     rouse_left_ = std::max(0.0f, rouse_left_ - dt);
     tick_omens(dt);
+    tick_lodes(dt);
 }
 
 // Daimons: bless, restore at shrines, and die to javelins.

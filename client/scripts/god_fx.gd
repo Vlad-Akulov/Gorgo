@@ -6,6 +6,7 @@ extends Node3D
 const OMEN_KIND := 13
 const CLOUD_Y := 24.0
 const SEGMENTS := 48
+const LODE_KIND := 19  # ore laid bare by a cleaved pass
 
 ## power id -> [name, colour]
 const POWERS := {
@@ -31,6 +32,7 @@ var _ground: Callable  # (x, y) -> terrain height
 var _first_person := false
 var _omens := {}       # row id -> {root, edge, fill, cloud, light, power, radius, pos, left}
 var _marks := {}       # lingering curses: key -> mesh instance
+var _lodes := {}       # row id -> the ore lying in a cleaved pass
 var _bits: Array = []  # short-lived effects: {node, ttl, life, vel, grav, grow, alpha}
 var _shake := 0.0
 var _screen: ColorRect
@@ -234,6 +236,7 @@ func _process(dt: float) -> void:
 	_flash_col.a = maxf(0.0, _flash_col.a - dt * 2.2)
 	_screen.color = _flash_col if _flash_col.a > dark else Color(0.02, 0.02, 0.07, dark)
 	_update_marks(w, t)
+	_update_lodes(w, t)
 	_update_bits(dt)
 	var cam := get_viewport().get_camera_3d()
 	if cam != null:
@@ -245,6 +248,45 @@ func _process(dt: float) -> void:
 
 static func pulse_on(t: float) -> bool:
 	return fmod(t, 0.3) < 0.15
+
+
+# ---- ore laid bare -------------------------------------------------------------------------------------------------
+
+## A glinting heap in a cleaved pass, under a thread of gold that shows from across the map. Low: it stops nobody.
+func _update_lodes(w: Dictionary, t: float) -> void:
+	var seen := {}
+	for row in w.get("objectives", []):
+		if int(row[1]) != LODE_KIND:
+			continue
+		var id := int(row[0])
+		seen[id] = true
+		if not _lodes.has(id):
+			var root := Node3D.new()
+			add_child(root)
+			root.position = _ground_at(Vector2(float(row[2]), float(row[3])))
+			var shard := CylinderMesh.new()
+			shard.top_radius = 0.0
+			shard.bottom_radius = 0.35
+			shard.height = 0.9
+			shard.radial_segments = 5
+			for i in 11:
+				var off := Vector2.from_angle(i * 2.4) * (0.15 * i)
+				var piece := _part(shard, Color(1.0, 0.78, 0.25) if i % 3 else Color(0.45, 0.75, 0.7), Vector3(off.x, 0.3, off.y), 0.8, root)
+				piece.rotation = Vector3(sin(i) * 0.5, i, cos(i * 1.7) * 0.5)
+				piece.scale = Vector3.ONE * (1.0 - 0.04 * i)
+			var beam := CylinderMesh.new()
+			beam.top_radius = 0.1
+			beam.bottom_radius = 0.35
+			beam.height = 18.0
+			beam.cap_top = false
+			beam.cap_bottom = false
+			_part(beam, Color(1.0, 0.85, 0.35, 0.3), Vector3(0, 9.0, 0), 1.5, root)
+			_lodes[id] = root
+		(_lodes[id] as Node3D).scale = Vector3.ONE * (1.0 + 0.04 * sin(t * 3.0))
+	for id in _lodes.keys():
+		if not seen.has(id):
+			(_lodes[id] as Node).queue_free()
+			_lodes.erase(id)
 
 
 # ---- curses that are still running --------------------------------------------------------------------------------

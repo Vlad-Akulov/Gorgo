@@ -611,6 +611,13 @@ public:
         uint32_t id = 0;  // replication id
     };
     const std::vector<TileEdit>& tile_edits() const { return edits_; }
+    // Ore laid bare where the Gods cleaved a pass: the first hero or soldier to reach it takes it.
+    struct Lode {
+        uint32_t id = 0;
+        Vec2 pos;
+        float left = 0;  // seconds before the rubble buries it again
+    };
+    const std::vector<Lode>& lodes() const { return lodes_; }
     const std::vector<Giant>& giants() const { return giants_; }
     const std::vector<Whisper>& whispers() const { return whispers_; }
     // Where the Labyrinth's unopened goals are (the server tells the sim each tick; world frame): what Guide points at.
@@ -731,6 +738,10 @@ private:
     float lame_left_ = 0, harvest_left_ = 0, market_left_ = 0, stillness_left_ = 0, rouse_left_ = 0;
     std::vector<Omen> omens_;
     std::vector<TileEdit> edits_;
+    std::vector<Lode> lodes_;
+    void tick_lodes(float dt);
+    // The ground does not change gently: whoever stands within `reach` of the tile is hurt and dazed.
+    void heave(Vec2 at, float reach, int unit_damage, int hero_damage, float stun_s);
     std::vector<TileEdit> plan_terraform(Power power, Vec2 aim) const;
     void terraform(Power power, Vec2 aim);
     void tick_omens(float dt);

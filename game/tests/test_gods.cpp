@@ -410,6 +410,15 @@ TEST(gods_reshape_the_ground_after_a_warning_and_never_cut_the_map_in_two) {
             if (sim.map().walkable(at) || cast(Power::Pass, at) != CommandResult::Ok) continue;
             run(sim, std::max<double>(c.gods.warn_s, power_info(uint32_t(Power::Pass))->cooldown_s) + 0.1);
             CHECK(sim.map().walkable(at));
+            // The pass lays ore bare, and the hero who reaches it is paid.
+            CHECK_EQ(sim.lodes().size(), size_t(1));
+            const uint32_t hero = sim.heroes().begin()->first;
+            const uint8_t owner = sim.heroes().begin()->second.owner;
+            const int goods = sim.player(owner)->goods;
+            CHECK(sim.teleport_hero(hero, sim.lodes()[0].pos));
+            sim.tick();
+            CHECK(sim.lodes().empty());
+            CHECK_EQ(sim.player(owner)->goods, goods + c.gods.lode_goods);
             cut = 1;
         }
     CHECK(cut);
@@ -462,4 +471,36 @@ TEST(gods_a_new_crag_sends_a_beast_round_it) {
         if (h.alive) nearest = std::min(nearest, distance(sim.beasts().begin()->second.pos, h.pos));
     }
     CHECK(nearest <= c.objectives.beast_reach + 0.5f);
+}
+
+TEST(gods_a_crag_bursting_up_hurts_whoever_is_beside_it) {
+    std::string err;
+    auto loaded = GameMap::load_file(std::string(GORGO_MAPS_DIR) + "/proto0.json", &err);
+    CHECK(loaded.has_value());
+    auto map = std::make_shared<const GameMap>(std::move(*loaded));
+    SimConfig c;
+    Sim sim(map, c);
+    sim.add_player(Faction::Sparta, "s", false);
+    const uint8_t gd = sim.add_player(Faction::Gods, "g", false);
+    sim.begin_match();
+    const uint32_t hero = sim.heroes().begin()->first;
+    const Hero& h = sim.heroes().begin()->second;
+    for (int ty = 20; ty < 44; ++ty)
+        for (int tx = 10; tx < 54; ++tx) {
+            const Vec2 crag = map->tile_center(tx, ty), beside = map->tile_center(tx - 1, ty);
+            if (!map->walkable(crag) || !map->walkable(beside)) continue;
+            const_cast<Player*>(sim.player(gd))->devotion = 400;
+            Command cmd;
+            cmd.type = Command::Type::Power;
+            cmd.building = uint32_t(Power::RaiseCrag);
+            cmd.target = crag;
+            if (sim.command(gd, cmd) != CommandResult::Ok) continue;
+            CHECK(sim.teleport_hero(hero, beside));
+            const int before = h.hp;
+            for (int i = 0; i < 60 * 3; ++i) sim.tick();
+            CHECK(!sim.map().walkable(crag));
+            CHECK(h.hp < before);
+            return;
+        }
+    CHECK(false);
 }
