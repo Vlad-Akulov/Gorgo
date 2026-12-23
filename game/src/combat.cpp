@@ -23,7 +23,14 @@ constexpr int kPierceMax = 3;
 
 Vec2 dir_of(float a) { return {std::cos(a), std::sin(a)}; }
 float dot2(Vec2 a, Vec2 b) { return a.x * b.x + a.y * b.y; }
-float unit_height(float radius) { return radius * 3.6f + 0.3f; }
+float unit_height(float radius) { return radius * 3.6f + 0.65f; }  // a little over the model's head
+constexpr float kTrunkHeight = 2.5f;
+float segment_distance(Vec2 p, Vec2 a, Vec2 b) {
+    const Vec2 ab = b - a;
+    const float l2 = dot2(ab, ab);
+    const float t = l2 > 0 ? std::clamp(dot2(p - a, ab) / l2, 0.0f, 1.0f) : 0.0f;
+    return distance(p, a + ab * t);
+}
 }  // namespace
 
 WeaponDef Sim::hero_weapon(const Hero& h) const {
@@ -187,14 +194,16 @@ void Sim::tick_projectiles(float dt) {
                 done = true, what = 0;
                 break;
             }
-            if (p.z < map_->blocker_height_tile(map_->tile_of(p.pos.x), map_->tile_of(p.pos.y))) {
+            if (p.z < map_->blocker_height_tile(map_->tile_of(p.pos.x), map_->tile_of(p.pos.y)) ||
+                (p.z - map_->ground_height(p.pos) < kTrunkHeight && map_->in_solid(p.pos))) {
                 done = true, what = 1;
                 break;
             }
             for (auto& [id, u] : units_) {
                 if (u.hp <= 0 || u.owner == p.owner) continue;
                 const float r = stats_of(u.kind).radius + 0.3f;
-                if (std::fabs(u.pos.x - p.pos.x) > r || std::fabs(u.pos.y - p.pos.y) > r || distance(u.pos, p.pos) > r) continue;
+                // anywhere it has been in the last moment counts: the player aims at a slightly old picture
+                if (segment_distance(p.pos, u.seen, u.pos) > r) continue;
                 if (p.z - map_->ground_height(u.pos) > unit_height(stats_of(u.kind).radius)) continue;  // sailed over its head
                 if (std::find(p.passed.begin(), p.passed.end(), id) != p.passed.end()) continue;
                 int dmg = p.damage;
@@ -228,7 +237,7 @@ void Sim::tick_projectiles(float dt) {
             }
             if (done) break;
             for (auto& [id, b] : beasts_) {
-                if (b.hp <= 0 || p.z - map_->ground_height(b.pos) > 2.5f || distance(b.pos, p.pos) > 1.2f) continue;
+                if (b.hp <= 0 || p.z - map_->ground_height(b.pos) > 2.5f || segment_distance(p.pos, b.seen, b.pos) > 1.2f) continue;
                 hit_beast(id, p.damage, p.owner);
                 done = true, what = 5;
                 break;

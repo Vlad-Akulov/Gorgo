@@ -572,9 +572,6 @@ func _on_world(w) -> void:
 		e["order"] = int(row[7])
 		if kind == 7:
 			Models.set_load(e.node, Models.unit_entity(kind, owner), (int(row[6]) & Models.FLAG_LOADED) != 0)
-		if kind == 7 and own and net != null and int(net.me_faction) == Net.FACTION_MERCHANTS and not e.has("tag"):  # a Merchants' caravan: slow, so say so
-			e["tag"] = true
-			_tag(e.node, "CARAVAN", 4.5, Color(1.0, 0.85, 0.4))
 		seen[id] = true
 	for row in w.get("buildings", []):
 		var id := int(row[0])
@@ -595,25 +592,10 @@ func _on_world(w) -> void:
 		if fresh:
 			(e.model as Node3D).scale = Vector3.ONE * float(look[1])
 			Models.dress(e.model, look[0])
-		if (is_field or is_sawmill) and not e.has("tag"):
-			e["tag"] = true
-			var tag := Label3D.new()
-			tag.text = (ATHENS_NAMES if (owner == Models.ATHENS_PLAYER and ATHENS_NAMES.has(bk)) else BUILD_NAMES).get(bk, BUILD_NAMES[bk]).capitalize()
-			e["tag_label"] = tag
-			tag.font_size = 48
-			tag.pixel_size = 0.018
-			tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-			tag.no_depth_test = true
-			tag.position = Vector3(0, 6.5, 0)
-			tag.modulate = Color(1, 0.95, 0.8)
-			tag.outline_size = 12
-			e.node.add_child(tag)
 		_set_state(e, Vector3(float(row[1]), _gy(float(row[1]), float(row[2])), float(row[2])), 0.0, int(row[3]), MAX_HP[group], int(row[7]))
 		e.progress = float(row[6])
 		e.queued = int(row[9])
 		e["stock"] = stock
-		if (bk == 7 or bk == 8) and e.has("tag_label"):  # Grain on a farm, Arms in a workshop
-			e["tag_label"].text = "%s  %s %d" % [(ATHENS_NAMES[bk] as String).capitalize(), "grain" if bk == 7 else "arms", stock]
 		var raising: bool = (is_field or is_sawmill) and (int(row[7]) & 0x20) != 0   # still being built: progress is percent built
 		if e.get("building", false) and not raising and own:  # ours just finished: say so where it stands
 			hud.toast("%s is ready" % building_name(bk).capitalize())
@@ -654,7 +636,6 @@ func _on_world(w) -> void:
 		if site.group == "node" or (int(site.kind) in [4, 7] and site.group == "sawmill" and not site.get("building", false)):
 			_work_sites.append(site.node.position)
 	_update_fog()
-	_update_tags()
 	if not _focused_once:
 		# start looking at our own base
 		for id in ents:
@@ -700,44 +681,11 @@ func _trade_mark(key: String, color: Color, radius: float, height: float, pos: V
 
 const BEAST_MODELS := ["calydonian_boar", "wolf_pack_wolf", "nemean_lion", "lycaon_werewolf"]
 
-## A floating name over a map feature so the strategy camera can tell what is what.
-func _tag(node: Node3D, text: String, height: float, col := Color(1, 0.95, 0.8)) -> void:
-	var tag := Label3D.new()
-	tag.name = "Tag"
-	tag.text = text
-	tag.font_size = 44
-	tag.pixel_size = 0.03
-	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	tag.no_depth_test = true
-	tag.position = Vector3(0, height, 0)
-	tag.modulate = col
-	tag.outline_size = 12
-	tag.set_meta("full", text)
-	tag.add_to_group("map_tags")
-	node.add_child(tag)
-
-## From high up (spectators, the Gods, a zoomed-out commander) map names shrink to the bare name, so they stop
-## running over each other; the hint in brackets or after the colon comes back when you zoom in.
-const FAR_ZOOM := 140.0
-
-func _update_tags() -> void:
-	var far := zoom > FAR_ZOOM
-	for tag in get_tree().get_nodes_in_group("map_tags"):
-		var full := str(tag.get_meta("full"))
-		tag.text = full.get_slice(":", 0).get_slice(" (", 0).trim_suffix(" GATE") if far else full
-		if not tag.has_meta("size"):
-			tag.set_meta("size", tag.pixel_size)
-		tag.pixel_size = float(tag.get_meta("size")) * (0.65 if far else 1.0)
-
-const LANDMARK_TAGS := {"dock": ["DOCK: goods are sold here", 6.0], "post": ["TRADE POST", 5.0], "beacon": ["BEACON", 7.0], "lair": ["BEAST LAIR (fight inside the ring)", 4.0]}
-
 func _landmark(key: String, kind: String, pos: Vector2) -> void:
 	if not _trade_marks.has(key):
 		var n := Landmarks.make(kind)
 		add_child(n)
 		_trade_marks[key] = n
-		if LANDMARK_TAGS.has(kind):
-			_tag(n, LANDMARK_TAGS[kind][0], LANDMARK_TAGS[kind][1])
 	(_trade_marks[key] as Node3D).position = Vector3(pos.x, _gy(pos.x, pos.y), pos.y)
 
 func minimap_daimons() -> Array:
@@ -755,11 +703,6 @@ func minimap_gates() -> Array:
 	return out
 
 func _update_trade_marks(w: Dictionary) -> void:
-	var tag_scale := clampf(zoom / 60.0, 1.0, 8.0)  # names stay readable when the camera is pulled right back
-	for k in _trade_marks:
-		var tg := (_trade_marks[k] as Node3D).get_node_or_null("Tag") as Node3D
-		if tg != null:
-			tg.scale = Vector3.ONE * tag_scale
 	var gi := 0
 	for p in Net.maze.get("portals", []):  # the Labyrinth's gates on the surface (the Minotaur's door)
 		_landmark("gate%d" % gi, "gate", Vector2(float(p[0]), float(p[1])))
@@ -768,7 +711,6 @@ func _update_trade_marks(w: Dictionary) -> void:
 	if shop is Dictionary and _town == null:
 		_town = MerchantTown.new()
 		add_child(_town)
-		_tag(_town, "CORINTHIAN EXCHANGE", 9.0, Color(1.0, 0.85, 0.45))
 		_town.position = Vector3(float(shop.get("x", 0)), _gy(float(shop.get("x", 0)), float(shop.get("y", 0))), float(shop.get("y", 0)))
 	var live := {}
 	for o in w.get("objectives", []):
@@ -814,9 +756,6 @@ func _update_trade_marks(w: Dictionary) -> void:
 				(d.get_node("Halo") as Node3D).position.y = 2.4 + sin(Time.get_ticks_msec() / 300.0) * 0.15 + 0.0
 			1:
 				var bk := (int(o[6]) >> 1) & 3
-				var lair_key := "obj%d_lair" % int(o[0])
-				if not _trade_marks.has(lair_key):
-					_landmark(lair_key, "lair", at)  # fixed where the beast was first seen (its home)
 				_trade_mark("%s_%d" % [key, bk], Color(0.9, 0.3, 0.25), 0.8, 1.6, at, BEAST_MODELS[bk])
 				key = "%s_%d" % [key, bk]
 				(_trade_marks[key] as Node3D).visible = int(o[5]) == 0
@@ -837,15 +776,12 @@ func _update_trade_marks(w: Dictionary) -> void:
 				if int(o[5]) == 1 or int(o[5]) == 2 or int(o[5]) == 5:
 					var ec: Color = WorldEventsHud.COLORS.get(int(o[5]), Color.WHITE)
 					_trade_mark(key, ec, 2.5, 22.0, at)
-					if not (_trade_marks[key] as Node3D).has_node("Tag"):
-						_tag(_trade_marks[key], str(WorldEventsHud.NAMES.get(int(o[5]), "EVENT")), 26.0, ec)
 			6:  # a Theban beacon: lit by four fighters standing at it, put out by a lone hero
 				_landmark(key, "beacon", at)
 				Landmarks.set_beacon(_trade_marks[key], int(o[5]) == 1, int(o[4]))
 	for o in w.get("objectives", []):
 		live["div%d" % int(o[0]) if int(o[1]) == 5 else "obj%d_%d" % [int(o[0]), (int(o[6]) >> 1) & 3]] = true
 		live["obj%d" % int(o[0])] = true
-		live["obj%d_lair" % int(o[0])] = true
 	for k in _trade_marks.keys():  # Daimons and summoned beasts come and go
 		if (k.begins_with("div") or k.begins_with("obj")) and not live.has(k):
 			(_trade_marks[k] as Node3D).queue_free()
@@ -856,8 +792,6 @@ func _update_trade_marks(w: Dictionary) -> void:
 	for r in w.get("shrines", []):
 		var skey := "shrine%d" % int(r[0])
 		_trade_mark(skey, Color(0.5, 1.0, 0.5) if int(r[4]) == 0 else Color(0.5, 0.5, 0.5), 0.9, 3.0, Vector2(float(r[1]), float(r[2])), "altar_shrine")
-		if not (_trade_marks[skey] as Node3D).has_node("Tag"):
-			_tag(_trade_marks[skey], "SHRINE", 5.5, Color(0.7, 1.0, 0.7))
 		for mi in (_trade_marks[skey] as Node3D).find_children("*", "MeshInstance3D", true, false):  # a sealed shrine is dimmed
 			(mi as MeshInstance3D).transparency = 0.6 if int(r[4]) != 0 else 0.0
 
@@ -1284,9 +1218,6 @@ func _remove(id: int) -> void:
 
 ## A destroyed building: dust, then it leans and sinks into the ground.
 func _crumble(node: Node3D) -> void:
-	for child in node.get_children():
-		if child is Label3D:
-			(child as Label3D).visible = false
 	for offset in [Vector3(-1.6, 0, 0.8), Vector3(1.4, 0, -0.6), Vector3(0.2, 0, 1.6)]:
 		_burst(node.position + offset, Color(0.62, 0.55, 0.45), 4.0)
 	var t := node.create_tween()
@@ -1937,7 +1868,6 @@ var sighting := Vector2.ZERO   # where he was last seen
 var sighting_ms := -1          # when (Time ticks), -1 = nothing to show
 var sighting_hidden := false   # he is out of sight now, so the mark shows
 var _sighting_mark: Node3D
-var _sighting_text: Label3D
 
 func _update_sighting(heroes: Array) -> void:
 	if net == null or int(net.me_faction) != Net.FACTION_THEBES:
@@ -1964,7 +1894,6 @@ func _update_sighting(heroes: Array) -> void:
 		_make_sighting_mark()
 	_sighting_mark.visible = true
 	_sighting_mark.position = Vector3(sighting.x, _gy(sighting.x, sighting.y) + 0.15, sighting.y)
-	_sighting_text.text = "Hero seen %d s ago" % int(age)
 
 func _clear_sighting() -> void:
 	sighting_ms = -1
@@ -1984,13 +1913,4 @@ func _make_sighting_mark() -> void:
 	mat.albedo_color = Color(1.0, 0.3, 0.22)
 	ring.material_override = mat
 	_sighting_mark.add_child(ring)
-	_sighting_text = Label3D.new()
-	_sighting_text.font_size = 44
-	_sighting_text.outline_size = 10
-	_sighting_text.pixel_size = 0.025
-	_sighting_text.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_sighting_text.no_depth_test = true
-	_sighting_text.position = Vector3(0, 2.6, 0)
-	_sighting_text.modulate = Color(1.0, 0.62, 0.52)
-	_sighting_mark.add_child(_sighting_text)
 	add_child(_sighting_mark)

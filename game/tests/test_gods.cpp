@@ -438,6 +438,7 @@ TEST(gods_a_new_crag_sends_a_beast_round_it) {
     const Vec2 west = map->tile_center(cx - 1, cy), crag = map->tile_center(cx, cy), east = map->tile_center(cx + 1, cy);
     c.objectives.beast_spots = {west};
     c.objectives.beast_pace_radius = 0.0f;
+    c.objectives.beast_roam_radius = 0.0f;
     c.objectives.beast_aggro = 30.0f;
     c.objectives.beast_leash = 60.0f;
     Sim sim(map, c);

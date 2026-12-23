@@ -496,7 +496,7 @@ func _build_hud() -> void:
 		_intro = IntroBanner.make("You are the Spartan. Win by earning Kleos.", [
 			"Find a Theban mine (their guards gather there) and stand beside it for 4 s: strips it, +3 Kleos.",
 			"Press E to plant a Standard: it earns +1 Kleos every 5 s while it stands.",
-			"Javelin (left click) Runners, Brutes and Workers (kill the Workers at their mines: that starves Thebes); bash (right click) Shieldwalls.",
+			"Javelin (left click) Runners, Brutes and Workers (kill the Workers at their mines: that starves Thebes); bash (right click) a Shieldwall to stun it and turn its back to you, then throw.",
 			"Hunt beasts for pelts and sell them at the Exchange (striped stalls): F4 to Athens, F5 to Thebes. The buyer can gear up its spearmen.",
 		])
 		add_child(_intro)
@@ -741,17 +741,13 @@ func _ensure(id: int, tag: String, make: Callable) -> Dictionary:
 		(_entities[id]["node"] as Node3D).queue_free()
 	var node: Node3D = make.call()
 	add_child(node)
-	var bar := MeshInstance3D.new()
-	var quad := QuadMesh.new()
-	quad.size = Vector2(1.0, 0.1)
-	bar.mesh = quad
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	m.albedo_color = Color(0.9, 0.15, 0.1)
-	m.no_depth_test = true
-	bar.material_override = m
+	# A dark backing at full width and the health left on top of it. The billboard ignores node scale, so the
+	# health is shown by resizing the quad itself (_set_bar).
+	var bar := _bar_quad(Color(0.08, 0.05, 0.05), 10)
 	bar.visible = false
+	var fill := _bar_quad(Color(0.9, 0.15, 0.1), 11)
+	fill.name = "Fill"
+	bar.add_child(fill)
 	node.add_child(bar)
 	var e := {"node": node, "tag": tag, "target": Vector3.ZERO, "yaw": 0.0, "bar": bar, "max_hp": 1, "fresh": true}
 	_entities[id] = e
@@ -770,15 +766,38 @@ func _set_target(e: Dictionary, pos: Vector3, heading: float, hp: int, rotate: b
 	var bar := e["bar"] as MeshInstance3D
 	var frac := clampf(float(hp) / float(e["max_hp"]), 0.0, 1.0)
 	bar.visible = frac < 0.999 and hp > 0
-	var s := maxf(frac, 0.02)
-	bar.scale = Vector3(s, 1, 1) * (3.0 if e["tag"].begins_with("bld") else 1.5)
+	_set_bar(bar, maxf(frac, 0.02), 3.0 if e["tag"].begins_with("bld") else 1.5)
 	bar.position = Vector3(0, 6.0 if e["tag"] == "bld1" else (3.2 if e["tag"].begins_with("bld") else 2.5), 0)
 	bar.rotation.y = -node.rotation.y
 
 
+static func _bar_quad(color: Color, priority: int) -> MeshInstance3D:
+	var quad := QuadMesh.new()
+	quad.size = Vector2(1.0, 0.12)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA  # so that render_priority orders the two quads
+	m.albedo_color = color
+	m.no_depth_test = true
+	m.render_priority = priority
+	var bar := MeshInstance3D.new()
+	bar.mesh = quad
+	bar.material_override = m
+	bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return bar
+
+
+## `bar` is the backing; its child holds the health, shrinking toward the left.
+static func _set_bar(bar: MeshInstance3D, frac: float, width: float) -> void:
+	(bar.mesh as QuadMesh).size.x = width
+	var fill := (bar.get_node("Fill") as MeshInstance3D).mesh as QuadMesh
+	fill.size.x = width * frac
+	fill.center_offset.x = -width * (1.0 - frac) / 2.0
+
+
 var _town: Node3D  # the merchants' trading post at the shop spot
 var _port_mark: Node3D
-var _lair_marks := {}   # beast id -> its lair ring, fixed where it was first seen
 var _post_marks := {}   # trade post id -> its model
 
 
@@ -835,13 +854,8 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 		match kind:
 			1:
 				var bk := (int(o[6]) >> 1) & 3
-				if not _lair_marks.has(id):
-					var lair := Landmarks.make("lair")
-					add_child(lair)
-					lair.position = Vector3(pos.x, _gy(pos.x, pos.z), pos.z)
-					_lair_marks[id] = lair
 				e = _ensure(id, "beast%d" % bk, func() -> Node3D: return FpsModels.make(BEAST_MODELS[bk], FpsModels.beast_placeholder))
-				e["max_hp"] = 100
+				e["max_hp"] = 100  # beasts send their health as a percentage
 				var prev: Vector3 = e["target"]
 				var d := pos - prev
 				if d.length() > 0.05 and not e["fresh"]:
@@ -1009,6 +1023,14 @@ func _shot(ev: Dictionary, pos: Vector3) -> void:
 	var dist := float(ev.get("value", 0)) / 100.0
 	var lh: Array = Net.local_hero()
 	var own := lh.size() > 2 and int(ev.get("a", -1)) == int(lh[0])
+	# On the surface a Spartan's throw is a real projectile, drawn from its own proj_launch event. The "fire" event the
+	# server also sends is for the Labyrinth and the Argo disc: drawing it here too showed a second, flat javelin.
+	var hero_shot: bool = own or Net.world.get("heroes", []).any(func(h: Array) -> bool: return int(h[0]) == int(ev.get("a", -1)))
+	if hero_shot and not MazeView.inside(pos.x):
+		if own:
+			_recoil = 1.0
+			_vm_throw = 1.0
+		return
 	var from := Vector3(pos.x, _gy(pos.x, pos.z) + 1.6, pos.z)
 	var to := from + Vector3(d.x, 0, d.y) * dist
 	if own:
@@ -1094,6 +1116,9 @@ func _proj_launch(ev: Dictionary) -> void:
 	elif e == 4:
 		mat.albedo_color = Color(0.55, 0.85, 1.0)
 	n.position = Vector3(float(ev.get("x", 0)), _gy(float(ev.get("x", 0)), float(ev.get("y", 0))) + 1.5, float(ev.get("y", 0)))
+	var thrower: Array = Net.local_hero()
+	if thrower.size() > 3 and Vector2(float(thrower[1]), float(thrower[2])).distance_to(Vector2(n.position.x, n.position.z)) < 2.0:
+		n.position.y = float(thrower[3]) + 1.5  # our own throw leaves from our height, jumping included
 	f["pv"] = Vector3(d.x * cos(pitch) * speed, sin(pitch) * speed, d.y * cos(pitch) * speed)
 	f["g"] = float(WeaponNames.GRAVITY[base])
 	f["spin"] = base == 2 or e == 1
