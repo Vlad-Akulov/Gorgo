@@ -11,6 +11,7 @@ const DEALS := {
 	104: {"name": "Ares' Banner", "get": "Every one of your units is healed to full health."},
 	105: {"name": "Poseidon's Tide", "get": "You receive 100 Silver at once."},
 	106: {"name": "Minos' Descent", "get": "You are dropped into the Labyrinth, healed, and keep 30% more health for the rest of the match."},
+	107: {"name": "Hephaestus' Forge", "get": "You receive 30 silver, and every Farm is filled with Grain."},
 }
 const WRATH := {1: "Lame foot: you are slowed for 8 seconds.", 2: "Bad harvest: your income is halved for 30 seconds.", 5: "Market fever: prices rise for 45 seconds."}
 const VOW_KLEOS := 8   # GodConfig.deal_vow_kleos
@@ -75,7 +76,7 @@ func _my_row() -> Array:
 
 func _wrath_text() -> String:
 	var f: int = int(Net.me_faction)
-	return WRATH.get(1 if f == Net.FACTION_SPARTA else (2 if f == Net.FACTION_THEBES else 5), WRATH[5])
+	return WRATH.get(1 if f == Net.FACTION_SPARTA else (2 if f == Net.FACTION_THEBES or f == Net.FACTION_ATHENS else 5), WRATH[5])
 
 
 func _process(_dt: float) -> void:

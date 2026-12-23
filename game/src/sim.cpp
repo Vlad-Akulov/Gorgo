@@ -1325,7 +1325,7 @@ float Sim::bronze_income() const {
 void Sim::tick_economy(float dt) {
     const float income = bronze_income();
     for (Player& p : players_) {
-        if (p.faction == Faction::Athens) p.bronze += double(config_.athens.base_bronze * dt);
+        if (p.faction == Faction::Athens) p.bronze += double(config_.athens.base_bronze * athens_mult() * dt);
         if (p.faction == Faction::Thebes) {
             p.bronze += double(income * dt);
             if (config_.economy.tiered) p.wood += double(wood_income(p.index) * dt);

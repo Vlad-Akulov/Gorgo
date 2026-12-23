@@ -232,7 +232,7 @@ CommandResult Sim::arms_policy_command(uint8_t player_index, const Command& c) {
 void Sim::tick_athens(float dt) {
     if (!athens_present()) return;
     const AthensConfig& a = config_.athens;
-    const float harvest = harvest_left_ > 0 ? float(config_.gods.harvest_income_pct) / 100.0f : 1.0f;  // a bad harvest stunts the Farms too
+    const float harvest = athens_mult();  // a bad harvest stunts the Farms too
     for (auto& [id, b] : buildings_) {
         if (b.hp <= 0 || b.build_left > 0 || b.owner >= players_.size() || players_[b.owner].faction != Faction::Athens) continue;
         if (stillness_left_ > 0) continue;  // the Gods hold the Farms and forges still

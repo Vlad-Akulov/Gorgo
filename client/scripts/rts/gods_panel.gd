@@ -16,7 +16,7 @@ const POWERS := [
 	{"id": 10, "name": "Seal the shrines", "cost": 50, "aim": false, "what": "Every shrine rests for a minute"},
 	{"id": 11, "name": "Smite", "cost": 120, "aim": true, "what": "A thunderbolt kills everything in the marked circle 2.5 s after you cast"},
 	{"id": 15, "name": "Giant: crush", "cost": 200, "aim": true, "what": "Late game (6 min in): a giant tramples whatever it finds for 30 s"},
-	{"id": 16, "name": "Giant: hunt", "cost": 220, "aim": false, "what": "Late game (6 min in): a giant tracks down the Spartan for 30 s. He can outrun it, barely"},
+	{"id": 16, "name": "Giant: hunt", "cost": 220, "aim": true, "what": "Late game (6 min in): a giant hunts whoever stands nearest your mark, then more of their side, for 30 s"},
 	{"id": 19, "name": "Raise a crag", "cost": 60, "aim": true, "what": "A mountain bursts up on one tile and stays for the match"},
 	{"id": 20, "name": "Loose a river", "cost": 100, "aim": true, "what": "Water runs from the nearest shore to the point and stays"},
 	{"id": 21, "name": "Cleave a pass", "cost": 80, "aim": true, "what": "Aim at a mountain: a way opens through it"},
@@ -43,6 +43,7 @@ const DEAL_BUTTONS := [
 	{"id": 104, "name": "Ares' Banner", "to": "Thebes", "what": "Offer Thebes a full heal for every unit. Vow: 8 Kleos in 2 minutes, or their income is halved."},
 	{"id": 106, "name": "Minos' Descent", "to": "Spartan", "what": "Drop the Spartan into the Labyrinth with +30% health for good. Vow: 8 Kleos in 2 minutes, or he is slowed."},
 	{"id": 105, "name": "Poseidon's Tide", "to": "Merchants", "what": "Offer the Merchants 100 Silver. Vow: 8 Kleos in 2 minutes, or prices rise."},
+	{"id": 107, "name": "Hephaestus' Forge", "to": "Athens", "what": "Offer Athens 30 silver and every Farm filled with Grain. Vow: 8 Kleos in 2 minutes, or their income is halved."},
 ]
 var _deal_status: Label
 var _deal_buttons := {}

@@ -19,7 +19,7 @@ const GOD_ACTS := {
 	3: "Market fever: shop prices are up", 4: "The gods shake the earth", 5: "The gods summon a beast",
 	6: "The gods still all work", 7: "The gods rouse the beasts", 8: "The gods wake the Minotaur",
 	9: "A plague: every unit is hurt", 10: "The gods seal the shrines", 11: "The gods take aim: a bolt is falling",
-	15: "A Giant descends", 16: "A Giant hunts the Spartan",
+	15: "A Giant descends", 16: "A Giant goes hunting",
 	19: "The earth heaves: a crag is rising", 20: "The gods loose a river", 21: "The gods cleave the mountain", 22: "The gods turn the Labyrinth",
 	17: "A whisper sounds in the Labyrinth", 18: "A whisper sounds in the Labyrinth",
 }

@@ -57,6 +57,7 @@ void Sim::tick_merchants(float dt) {
             continue;
         }
         merchant_.ships.erase(merchant_.ships.begin() + long(i));
+        merchant_.ship_ids.erase(merchant_.ship_ids.begin() + long(i));
         ++merchant_.trips;
         for (Player& p : players_)
             if (p.faction == Faction::Merchants) p.bronze += m.ship_pay * lean_mult();
@@ -121,6 +122,7 @@ CommandResult Sim::merchant_command(uint8_t player_index, const Command& c) {
             if (p.bronze < m.ship_cost) return CommandResult::CannotAfford;
             p.bronze -= m.ship_cost;
             merchant_.ships.push_back(m.ship_s);
+            merchant_.ship_ids.push_back(new_id());
             return CommandResult::Ok;
         case MerchantAction::Caravan: {
             int alive = 0;

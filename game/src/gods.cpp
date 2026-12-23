@@ -21,7 +21,7 @@ const PowerInfo kPowers[] = {
     {Power::Smite, 120, 35.0f, true, "Smite", "a thunderbolt kills everything in a marked area"},
     {Power::Daimon, 40, 10.0f, true, "Send a Daimon", "a divine unit that heals the wounded near it; it restores its aura at shrines"},
     {Power::GiantCrush, 200, 240.0f, true, "Giant: crush", "a giant descends and tramples whatever it finds"},
-    {Power::GiantHunt, 220, 240.0f, false, "Giant: hunt", "a giant descends and tracks down the Spartan"},
+    {Power::GiantHunt, 220, 240.0f, true, "Giant: hunt", "a giant descends and tracks down whoever you point at"},
     {Power::Guide, 25, 10.0f, false, "Whisper: guide", "a cue in the Labyrinth that points at the nearest goal"},
     {Power::Mislead, 25, 10.0f, false, "Whisper: mislead", "the same cue, pointing at the Minotaur, who hears it too"},
     {Power::RaiseCrag, 60, 20.0f, true, "Raise a crag", "a mountain bursts from the ground"},
@@ -72,6 +72,7 @@ void Sim::tick_gods(float dt) {
     lure_left_ = std::max(0.0f, lure_left_ - dt);
     slow_left_ = std::max(0.0f, slow_left_ - dt);
     lean_left_ = std::max(0.0f, lean_left_ - dt);
+    forge_wrath_left_ = std::max(0.0f, forge_wrath_left_ - dt);
     rouse_left_ = std::max(0.0f, rouse_left_ - dt);
     tick_omens(dt);
     tick_lodes(dt);
@@ -170,7 +171,7 @@ int Sim::hero_speed_pct(const Hero& h) const {
 CommandResult Sim::god_command(uint8_t player_index, const Command& c) {
     Player& p = players_[player_index];
     if (p.faction != Faction::Gods) return CommandResult::NotAllowed;
-    if (c.building >= uint32_t(DealId::AthenasAegis) && c.building <= uint32_t(DealId::MinosDescent)) return deal_offer(p, c.building);
+    if (c.building >= uint32_t(DealId::AthenasAegis) && c.building <= uint32_t(DealId::HephaestusForge)) return deal_offer(p, c.building);
     if (c.building == kDaimonMove || c.building == kDaimonHeal) {  // free orders to a standing Daimon
         if (c.units.size() != 1) return CommandResult::Invalid;
         auto it = divines_.find(c.units[0]);
@@ -251,6 +252,20 @@ CommandResult Sim::god_command(uint8_t player_index, const Command& c) {
     return CommandResult::Ok;
 }
 
+bool Sim::find_prey(Vec2 from, const Faction* side, uint32_t& id, Faction& whose, Vec2& pos) const {
+    float best = 1e30f;
+    const auto offer = [&](uint32_t who, Faction f, Vec2 at) {
+        if ((!side || *side == f) && distance(at, from) < best) best = distance(at, from), id = who, whose = f, pos = at;
+    };
+    for (const auto& [hid, h] : heroes_)
+        if (h.alive && !in_maze(h.pos)) offer(hid, Faction::Sparta, h.pos);
+    for (const auto& [uid, u] : units_)
+        if (u.hp > 0 && u.owner < players_.size()) offer(uid, players_[u.owner].faction, u.pos);
+    for (const auto& [bid, b] : beasts_)
+        if (b.hp > 0 && !in_maze(b.pos)) offer(bid, Faction::None, b.pos);
+    return best < 1e30f;
+}
+
 void Sim::god_blow(Vec2 at, float radius, int unit_damage, int hero_damage, int beast_damage, int building_damage, float stun_s) {
     std::vector<uint32_t> hit;
     for (const auto& [id, u] : units_)
@@ -272,6 +287,13 @@ void Sim::god_blow(Vec2 at, float radius, int unit_damage, int hero_damage, int 
     for (uint32_t id : hit) {
         const auto it = buildings_.find(id);
         if (it != buildings_.end() && building_damage > 0) damage_building(it->second, building_damage, 255);
+    }
+    for (size_t i = merchant_.ships.size(); i-- > 0;) {  // a ship caught under it goes down with its cargo
+        Vec2 ship;
+        if (unit_damage <= 0 || !ship_at(i, ship) || distance(ship, at) > radius + 2.0f) continue;
+        emit({Event::Type::Hit, merchant_.ship_ids[i], 255, ship, {}, unit_damage});
+        merchant_.ships.erase(merchant_.ships.begin() + long(i));
+        merchant_.ship_ids.erase(merchant_.ship_ids.begin() + long(i));
     }
 }
 
@@ -295,7 +317,7 @@ Sim::Omen Sim::make_omen(Power power, uint8_t caster, Vec2 aim) {
         case Power::Earthquake: o.radius = g.quake_radius; break;
         case Power::Summon: o.radius = 4.0f; break;
         case Power::GiantCrush: o.radius = g.giant_radius; break;
-        case Power::GiantHunt: o.pos = o.aim = middle, o.radius = g.giant_radius; break;
+        case Power::GiantHunt: o.radius = g.giant_radius; break;
         case Power::RaiseCrag: o.radius = g.crag_reach; break;  // the mark is as wide as the harm
         case Power::River: o.radius = g.river_reach; break;
         case Power::Pass: o.radius = map_->tile_size() * 0.7f; break;
@@ -350,8 +372,12 @@ void Sim::strike(const Omen& o) {
             gt.id = new_id();
             gt.hunt = o.power == Power::GiantHunt;
             gt.goal = gt.pos = map_->nearest_walkable(o.aim);
+            if (gt.hunt) {  // its quarry: whoever stands nearest the mark
+                Vec2 at;
+                if (find_prey(o.aim, nullptr, gt.prey, gt.side, at)) gt.goal = at;
+            }
             gt.left = g.giant_s;
-            if (gt.hunt) {  // it lands on the Spartan's side of the map, far enough to be seen coming
+            if (gt.hunt) {  // it lands in the middle of the map, far enough to be seen coming
                 gt.pos = {map_->world_width() * 0.5f, map_->world_height() * 0.5f};
             }
             giants_.push_back(gt);
@@ -470,6 +496,11 @@ void Sim::apply_deal_boon(const Deal& d) {
                 if (u.owner == d.target && u.hp > 0) u.hp = stats_of(u.kind).hp + unit_hp_bonus(u.owner, u.kind);
             break;
         case DealId::PoseidonsTide: p.bronze += g.poseidon_silver; break;
+        case DealId::HephaestusForge:
+            p.bronze += g.forge_bronze;
+            for (auto& [id, b] : buildings_)
+                if (b.owner == d.target && b.kind == BuildingKind::Farm && b.hp > 0 && b.build_left <= 0) b.stock = config_.athens.farm_cap;
+            break;
         case DealId::MinosDescent:
         // Dropped into the Labyrinth at its entrance, healed, and stronger for good
             p.descended = true;
@@ -489,6 +520,7 @@ void Sim::apply_deal_wrath(const Deal& d) {
     switch (players_[d.target].faction) {
         case Faction::Sparta: lame_left_ = std::max(lame_left_, g.lame_s); break;
         case Faction::Thebes: harvest_left_ = std::max(harvest_left_, g.harvest_s); break;
+        case Faction::Athens: forge_wrath_left_ = std::max(forge_wrath_left_, g.harvest_s); break;
         default: market_left_ = std::max(market_left_, g.market_s); break;
     }
 }
@@ -546,9 +578,13 @@ void Sim::tick_giants(float dt) {
         bool have = false;
         Vec2 goal = gt.goal;
         if (gt.hunt) {
-            float best = 1e30f;
-            for (const auto& [id, h] : heroes_)
-                if (h.alive && !in_maze(h.pos) && distance(h.pos, gt.pos) < best) best = distance(h.pos, gt.pos), goal = h.pos, have = true;
+            if (const auto u = units_.find(gt.prey); u != units_.end() && u->second.hp > 0) goal = u->second.pos, have = true;
+            else if (const auto h = heroes_.find(gt.prey); h != heroes_.end() && h->second.alive && !in_maze(h->second.pos)) goal = h->second.pos, have = true;
+            else if (const auto b = beasts_.find(gt.prey); b != beasts_.end() && b->second.hp > 0 && !in_maze(b->second.pos)) goal = b->second.pos, have = true;
+            else {  // it fell, or went underground: another of the same side, else anyone
+                const Faction side = gt.side;
+                have = find_prey(gt.pos, &side, gt.prey, gt.side, goal) || find_prey(gt.pos, nullptr, gt.prey, gt.side, goal);
+            }
         } else {
             have = distance(gt.pos, gt.goal) > 2.0f;
             if (!have) {

@@ -499,6 +499,15 @@ void GameServer::publish() {
         s.pack(out);
         upsert(e.id, kTypeObjective, buf, kNodeStateSize, at, 0, Faction::None);
     }
+    for (size_t i = 0; i < sim_->merchant().ships.size(); ++i) {  // merchant ships, out on the water
+        Vec2 at;
+        if (!sim_->ship_at(i, at)) continue;
+        NodeState s;
+        s.x_cm = to_cm(at.x), s.y_cm = to_cm(at.y);
+        s.owner = kObjShip;
+        s.pack(out);
+        upsert(sim_->merchant().ship_ids[i], kTypeObjective, buf, kNodeStateSize, at, 0, Faction::None);
+    }
     for (const Sim::Lode& l : sim_->lodes()) {
         NodeState s;
         s.x_cm = to_cm(l.pos.x), s.y_cm = to_cm(l.pos.y);

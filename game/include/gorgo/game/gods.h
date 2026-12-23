@@ -87,6 +87,7 @@ struct GodConfig {
     float giant_warn_s = 4.0f;
     // Deals (Gods as patrons): the Gods offer a seat a boon with a vow. The offer costs Devotion up front, is refunded if
     // refused or ignored, and pays more if the vow is kept; a broken vow brings a curse on the oath-breaker.
+    int forge_bronze = 30;              // Hephaestus' Forge: silver to Athens, and every Farm filled
     int deal_cost = 30;
     int deal_kept_devotion = 45;        // paid to the Gods when the vow is kept (cost 30, so +15 net)
     int deal_kept_kleos = 2;            // the seat's reward for keeping it
@@ -118,7 +119,7 @@ inline constexpr int kPowerCount = 12;
 
 // Deals ride the Power command: the Gods offer with `building` = a DealId, any other seat answers with kDealAccept or
 // kDealRefuse. They replicate as objective rows of kind 9 (see schema.h).
-enum class DealId : uint8_t { AthenasAegis = 101, HermesPurse = 102, DemetersHarvest = 103, AresBanner = 104, PoseidonsTide = 105, MinosDescent = 106 };
+enum class DealId : uint8_t { AthenasAegis = 101, HermesPurse = 102, DemetersHarvest = 103, AresBanner = 104, PoseidonsTide = 105, MinosDescent = 106, HephaestusForge = 107 };
 inline constexpr uint32_t kDealAccept = 200, kDealRefuse = 201;
 struct DealInfo {
     DealId id;
@@ -132,6 +133,7 @@ inline constexpr DealInfo kDeals[] = {
     {DealId::AresBanner, Faction::Thebes, "Ares' Banner"},
     {DealId::PoseidonsTide, Faction::Merchants, "Poseidon's Tide"},
     {DealId::MinosDescent, Faction::Sparta, "Minos' Descent"},
+    {DealId::HephaestusForge, Faction::Athens, "Hephaestus' Forge"},
 };
 
 // A divine unit (see GodConfig, Daimons). Replicated as an objective row of kind 5.

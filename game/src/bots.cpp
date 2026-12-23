@@ -346,7 +346,7 @@ void Bot::think_gods(Sim& sim, uint8_t player) {
     }
     // Hinder whoever is ahead; the dearer powers when Devotion allows.
     if (sparta_ahead) {
-        if (cast(Power::GiantHunt)) return;  // late in the match: a giant after the leader (the server refuses it before its time)
+        if (hero_alive && cast(Power::GiantHunt, hero_pos)) return;  // late in the match: a giant after the leader (the server refuses it before its time)
         if (hero_alive && in_maze(hero_pos) && cast(Power::Turn)) return;  // shut him in and move the ways
         if (hero_alive && in_maze(hero_pos) && cast(Power::Mislead)) return;  // a whisper that points him at the Minotaur
         if (hero_alive && sim.shop().exists() && distance(hero_pos, sim.shop().pos) <= 20.0f && cast(Power::MarketFever)) return;
@@ -369,7 +369,7 @@ void Bot::think_gods(Sim& sim, uint8_t player) {
         if (hero_alive && cast(Power::Summon, hero_pos + Vec2{18.0f, 0})) return;
     } else {
         if (leader == Faction::Merchants && cast(Power::MarketFever)) return;
-        if (best >= 3 && cast(Power::GiantCrush, crowd)) return;  // a city or the Merchants lead: a giant to bring them down
+        if (best >= 3 && (cast(Power::GiantCrush, crowd) || cast(Power::GiantHunt, crowd))) return;  // a city or the Merchants lead: a giant to bring them down
         if (best >= 4 && clock_ >= next_reshape_ && cast(Power::River, crowd)) {  // loose a river into their army
             next_reshape_ = clock_ + 90.0;
             return;

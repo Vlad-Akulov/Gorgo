@@ -513,13 +513,13 @@ namespace {
 struct AllSides : Rig {
     uint8_t at = 0, mc = 0;
     Vec2 spot{};
-    static SimConfig quick() {
+    static SimConfig quick(float ship_s) {
         SimConfig c;
         c.gods.giant_after_s = 0;
-        c.merchants.ship_s = 5.0f;
+        c.merchants.ship_s = ship_s;
         return c;
     }
-    AllSides() : Rig(900.0f, quick()) {
+    explicit AllSides(float ship_s = 5.0f) : Rig(900.0f, quick(ship_s)) {
         at = sim.add_player(Faction::Athens, "a", false);
         mc = sim.add_player(Faction::Merchants, "m", false);
         CHECK(at != 255 && mc != 255);
@@ -656,4 +656,59 @@ TEST(gods_a_daimon_heals_every_side) {
         run(r.sim, 1.0);
         CHECK(r.hp(id) > before);
     }
+}
+
+TEST(gods_aimed_blows_sink_merchant_ships_and_the_hunt_takes_any_side) {
+    {
+        AllSides r(60.0f);  // the real voyage: slow enough to lead with a bolt
+        Command ship;
+        ship.type = Command::Type::Trade;
+        ship.building = uint32_t(MerchantAction::Ship);
+        CHECK(r.sim.command(r.mc, ship) == CommandResult::Ok);
+        run(r.sim, 1.0);
+        Vec2 at;
+        CHECK(r.sim.ship_at(0, at));  // it is out on the water where the Gods can see it
+        CHECK(!r.sim.map().walkable(at));
+        r.give(1000);
+        CHECK(r.cast(Power::Smite, at) == CommandResult::Ok);
+        run(r.sim, r.sim.config().gods.warn_s - 0.05);
+        CHECK(r.sim.ship_at(0, at));
+        const double silver = r.sim.player(r.mc)->bronze;
+        run(r.sim, 60.0);
+        CHECK(r.sim.merchant().ships.empty());
+        CHECK_EQ(r.sim.merchant().trips, 0);
+        CHECK_EQ(r.sim.player(r.mc)->bronze, silver);  // the cargo went down with it
+    }
+    for (int side = 0; side < 3; ++side) {
+        AllSides r;
+        const uint8_t owner[3] = {r.th, r.at, r.mc};
+        const Vec2 where = r.sim.heroes().at(r.hero).pos + Vec2{50.0f, 0};
+        const uint32_t id = r.sim.spawn_unit(owner[side], side == 2 ? UnitKind::Guard : UnitKind::Brute, where);
+        r.give(1000);
+        CHECK(r.cast(Power::GiantHunt, r.sim.units().at(id).pos) == CommandResult::Ok);
+        run(r.sim, r.sim.config().gods.giant_warn_s + 8.0);
+        CHECK(r.hp(id) < (side == 2 ? 600 : 400));
+    }
+}
+
+TEST(gods_offer_athens_a_deal_and_only_athens_pays_for_breaking_it) {
+    AllSides r;
+    r.give(1000);
+    const double before = r.sim.player(r.at)->bronze;
+    Command c;
+    c.type = Command::Type::Power;
+    c.building = uint32_t(DealId::HephaestusForge);
+    CHECK(r.sim.command(r.gd, c) == CommandResult::Ok);
+    Command yes;
+    yes.type = Command::Type::Power;
+    yes.building = kDealAccept;
+    CHECK(r.sim.command(r.at, yes) == CommandResult::Ok);
+    CHECK(r.sim.player(r.at)->bronze >= before + r.sim.config().gods.forge_bronze);
+    run(r.sim, r.sim.config().gods.deal_vow_s + 0.1);
+    CHECK(r.sim.deals().empty());
+    CHECK_EQ(r.sim.harvest_left(), 0.0f);  // Thebes is not punished for it
+    const double broke = r.sim.player(r.at)->bronze;
+    run(r.sim, 10.0);
+    const double halved = r.sim.config().athens.base_bronze * 10.0 * r.sim.config().gods.harvest_income_pct / 100.0;
+    CHECK(std::fabs(r.sim.player(r.at)->bronze - broke - halved) < 0.5);
 }
