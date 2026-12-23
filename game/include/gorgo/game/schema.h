@@ -74,6 +74,8 @@ inline constexpr uint8_t kFlagAttacking = 0x02; // mid attack
 inline constexpr uint8_t kFlagMoving = 0x04;
 inline constexpr uint8_t kFlagDead = 0x08;      // hero waiting to respawn
 inline constexpr uint8_t kFlagAirborne = 0x10;  // hero off the ground
+inline constexpr uint8_t kFlagChilled = 0x10;   // a unit slowed by a chilling weapon
+inline constexpr uint8_t kFlagBurning = 0x20;   // a unit on fire
 inline constexpr uint8_t kFlagLoaded = 0x40;    // trader carrying goods
 inline constexpr uint8_t kFlagWindup = 0x80;    // a unit gathering itself to leap or charge
 // Heroes only (the same bit as a building's below): the bash button was down on the last input applied. The bash starts on

@@ -334,7 +334,8 @@ void GameServer::publish() {
         s.heading = uint8_t(int(std::lround((u.heading < 0 ? u.heading + 6.2831853f : u.heading) * (255.0f / 6.2831853f))) & 0xFF);
         s.kind = uint8_t(u.kind);
         s.faction = uint8_t(Faction::Thebes);
-        s.flags = (u.hurt > 0 ? kFlagHurt : 0) | (u.moving ? kFlagMoving : 0) | (u.cargo > 0 || u.timber > 0 ? kFlagLoaded : 0) | (u.order == Unit::Order::Attack && u.cooldown > 0 ? kFlagAttacking : 0) | (u.windup > 0 ? kFlagWindup : 0);
+        s.flags = (u.hurt > 0 ? kFlagHurt : 0) | (u.moving ? kFlagMoving : 0) | (u.cargo > 0 || u.timber > 0 ? kFlagLoaded : 0) | (u.order == Unit::Order::Attack && u.cooldown > 0 ? kFlagAttacking : 0) | (u.windup > 0 ? kFlagWindup : 0) |
+                  (u.chill > 0 ? kFlagChilled : 0) | (u.burn > 0 ? kFlagBurning : 0);
         s.order = uint8_t(u.order);
         s.owner = u.owner;
         s.pack(out);
@@ -413,7 +414,7 @@ void GameServer::publish() {
         s.x_cm = to_cm(b.pos.x), s.y_cm = to_cm(b.pos.y);
         s.owner = kObjBeast;
         s.progress = uint8_t(std::clamp(b.hp * 100 / std::max(1, int(float(config_.sim.objectives.beast_hp) * beast_kind(b.kind).hp)), 0, 100));
-        s.reserved[0] = b.hp <= 0, s.reserved[1] = uint8_t(int(b.chasing) | (int(b.kind) << 1) | (b.windup > 0 ? 8 : 0) | (b.winded > 0 ? 16 : 0));
+        s.reserved[0] = b.hp <= 0, s.reserved[1] = uint8_t(int(b.chasing) | (int(b.kind) << 1) | (b.windup > 0 ? 8 : 0) | (b.winded > 0 ? 16 : 0) | (b.burn > 0 ? 32 : 0) | (b.chill > 0 ? 64 : 0));
         s.pack(out);
         upsert(id, kTypeObjective, buf, kNodeStateSize, b.pos, 0, Faction::None);
     }
