@@ -21,6 +21,7 @@ const BTN_PLANT := 8
 const BTN_CRY := 32   # Q: war cry, roots nearby Theban units
 const BTN_VOLLEY := 64  # R: three javelins in a fan
 const FLAG_WINDUP := 0x80  # schema.h kFlagWindup
+const FLASH_MS := 110
 const STONE_CODE := 48  # weapons.h kStoneCode, kBoltCode
 const BOLT_CODE := 56
 const BTN_NEXT := 128  # Tab: next weapon you own
@@ -68,6 +69,7 @@ var _vm_prev_pitch := 0.0
 var _vm_airborne := false
 var _vm_dead := false
 var _vm_bash_prev := false
+var _flash_mat: StandardMaterial3D
 var _vm_guard := 0.0
 var _vm_fire := false
 var _vm_draw := 0.0  # how far the bow is drawn, for the hands (the bar under the crosshair is the server's word)
@@ -779,6 +781,9 @@ func _set_target(e: Dictionary, pos: Vector3, heading: float, hp: int, rotate: b
 		node.position = pos
 		node.rotation.y = e["yaw"]
 		e["fresh"] = false
+	if hp < int(e.get("seen_hp", hp)):
+		e["flash_until"] = Time.get_ticks_msec() + FLASH_MS
+	e["seen_hp"] = hp
 	var bar := e["bar"] as MeshInstance3D
 	var frac := clampf(float(hp) / float(e["max_hp"]), 0.0, 1.0)
 	bar.visible = frac < 0.999 and hp > 0
@@ -810,6 +815,22 @@ static func _set_bar(bar: MeshInstance3D, frac: float, width: float) -> void:
 	var fill := (bar.get_node("Fill") as MeshInstance3D).mesh as QuadMesh
 	fill.size.x = width * frac
 	fill.center_offset.x = -width * (1.0 - frac) / 2.0
+
+
+## A struck body blinks white, so a hit reads even at the far end of a throw.
+func _flash_body(e: Dictionary, on: bool) -> void:
+	if bool(e.get("flashing", false)) == on:
+		return
+	e["flashing"] = on
+	if _flash_mat == null:
+		_flash_mat = StandardMaterial3D.new()
+		_flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_flash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_flash_mat.albedo_color = Color(1.0, 0.95, 0.85, 0.75)
+	var bar := e["bar"] as Node
+	for mi in (e["node"] as Node3D).find_children("*", "MeshInstance3D", true, false):
+		if mi != bar and mi.get_parent() != bar:
+			(mi as MeshInstance3D).material_overlay = _flash_mat if on else null
 
 
 var _town: Node3D  # the merchants' trading post at the shop spot
@@ -1307,6 +1328,8 @@ func _process(dt: float) -> void:
 				e["yaw"] = atan2(-step.x, -step.z)
 			UnitMotion.stride(node.get_child(0) as Node3D, Vector2(step.x, step.z).length())
 		node.rotation.y = lerp_angle(node.rotation.y, e["yaw"], k)
+		if e.has("flash_until"):
+			_flash_body(e, Time.get_ticks_msec() < int(e["flash_until"]))
 		if e.has("winding"):  # gathering itself: it rears back and sinks, then springs upright
 			var rear := 1.0 if e["winding"] else 0.0
 			e["rear"] = move_toward(float(e.get("rear", 0.0)), rear, dt * (5.0 if e["winding"] else 12.0))
