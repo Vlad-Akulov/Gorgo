@@ -3,7 +3,7 @@ extends Node3D
 ## A view tells it how the fight stands with two metas on this node, as for monster_rig.gd: "lunge" (0..1, the
 ## strike) and "rear" (0..1, gathering itself). Legs walk by how far the node has actually moved.
 
-const SIZE := {"chimera": 1.25, "manticore": 1.2, "cyclops": 1.0, "harpy": 1.05, "griffin": 1.1, "hydra": 1.0}  # the sculpt is scaled to the size the server's hitbox was set for
+const SIZE := {"chimera": 1.25, "manticore": 1.2, "cyclops": 1.0, "harpy": 1.05, "griffin": 1.1, "hydra": 1.0, "boar": 1.1}  # the sculpt is scaled to the size the server's hitbox was set for
 const FAR_M := 40.0              # beyond this the light mesh stands in
 
 static var _templates: Dictionary = {}
@@ -210,6 +210,8 @@ func _pose(delta: float) -> void:
 		_pose_chimera(rear, lunge)
 	elif kind == "manticore":
 		_pose_manticore(rear, lunge)
+	elif kind == "boar":
+		_pose_boar(rear, lunge)
 	_breathe(delta)
 
 
@@ -223,6 +225,19 @@ func _pose_chimera(rear: float, lunge: float) -> void:
 	if lunge > 0.05 and not _struck:
 		_fire_left = 0.55
 	_struck = lunge > 0.05
+
+
+## Gathering itself it drops its head and paws the ground; striking, it hooks its tusks up and over.
+func _pose_boar(rear: float, lunge: float) -> void:
+	var busy := maxf(rear, lunge)
+	_turn("neck", -rear * 0.3 + lunge * 0.3, sin(_t * 0.7) * 0.1 * (1.0 - busy))
+	_turn("head", sin(_t * 1.1) * 0.04 - rear * 0.25 + lunge * 0.5, sin(_t * 0.9 + 1.0) * 0.1 * (1.0 - busy) + lunge * 0.25)
+	_turn("jaw", -maxf(0.0, sin(_t * 2.1)) * 0.07 - busy * 0.35)
+	_turn("tail1", 0.0, sin(_t * 4.0) * 0.3)
+	if rear > 0.05:
+		var paw := sin(_t * 11.0)
+		_turn("fl_r_up", rear * (0.2 + 0.4 * paw))
+		_turn("fl_r_lo", -rear * (0.4 + 0.35 * paw))
 
 
 ## The tail sways over its back, draws further back to aim, and whips down past its head; the wings beat slowly and

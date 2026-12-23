@@ -25,6 +25,10 @@ static func _load_manifest() -> void:
 			_manifest[str(k)] = parsed[k]
 
 
+# the older beasts keep their names; where one has been sculpted it takes the old model's place
+const SCULPTED := {"calydonian_boar": "boar", "wolf_pack_wolf": "wolf", "nemean_lion": "lion", "lycaon_werewolf": "werewolf"}
+
+
 ## A new node for `entity` (e.g. "theban_runner"), ground-centred, facing -Z.
 static func make(entity: String, fallback: Callable) -> Node3D:
 	if entity.begins_with("lernaean_hydra"):  # built in code so its necks move (hydra_rig.gd)
@@ -37,6 +41,8 @@ static func make(entity: String, fallback: Callable) -> Node3D:
 	if entity.begins_with("monster_"):  # each moves its own way: sculpted ones, else built in code (monster_rig.gd)
 		var what := entity.trim_prefix("monster_")
 		return SkinnedMonster.new(what) if SkinnedMonster.available(what) else MonsterRig.new(what)
+	if SCULPTED.has(entity) and SkinnedMonster.available(SCULPTED[entity]):
+		return SkinnedMonster.new(SCULPTED[entity])
 	var n := Models.instance(entity)
 	if n == null:
 		n = Models.built(entity)  # the few things put together in code
