@@ -15,6 +15,8 @@ constexpr float kGravity = 22.0f;
 constexpr float kRespawnSeconds = 5.0f;
 constexpr float kBashPeriod = 2.5f;
 constexpr float kBashTime = 0.18f;
+constexpr float kGuardSpeed = 0.6f;    // of walking speed with the shield up: still 7 m/s
+constexpr float kTowerMuzzle = 6.0f;   // metres above the ground a tower's bolt leaves from
 constexpr float kBashSpeed = 22.0f;
 constexpr float kBashReach = 3.0f;
 // Shieldwall counterplay: the shield stops 45% of a javelin from the front, a bash breaks it for a while
@@ -116,6 +118,8 @@ HeroStep hero_step(const GameMap& map, HeroBody& b, const HeroInput& in, float d
     if (b.dash_left > 0) {
         b.dash_left -= dt;
         vel = forward * kBashSpeed;
+    } else if (in.buttons & kBtnBash) {
+        vel = vel * kGuardSpeed;  // behind a raised shield
     }
     // z is the height above sea level: the hero stands on the ground, which rises and falls under hills.
     const bool grounded = b.z <= map.ground_height(b.pos) + 0.05f && b.vz <= 0.0f;
@@ -129,11 +133,13 @@ HeroStep hero_step(const GameMap& map, HeroBody& b, const HeroInput& in, float d
         b.z += b.vz * dt;
         if (b.z <= ground) b.z = ground, b.vz = 0;
     }
-    if ((in.buttons & kBtnBash) && b.bash_cd <= 0) {
+    const bool bash_down = (in.buttons & kBtnBash) != 0;
+    if (bash_down && !b.bash_held && b.bash_cd <= 0) {
         b.bash_cd = kBashPeriod;
         b.dash_left = kBashTime;
         out.bash_started = true;
     }
+    b.bash_held = bash_down;
     out.vel = vel;
     return out;
 }
@@ -611,9 +617,9 @@ void Sim::tick_hero(Hero& h, float dt) {
         h.input = h.inputs.front();
         h.inputs.pop_front();
         h.applied_seq = h.input.seq;
-        HeroBody body{h.pos, h.z, h.vz, h.dash_left, h.bash_cd};
+        HeroBody body{h.pos, h.z, h.vz, h.dash_left, h.bash_cd, h.bash_held};
         const HeroStep r = hero_step_in(*map_, maze_.get(), body, with_speed(h.input, hero_speed_pct(h)), dt);
-        h.pos = body.pos, h.z = body.z, h.vz = body.vz, h.dash_left = body.dash_left, h.bash_cd = body.bash_cd;
+        h.pos = body.pos, h.z = body.z, h.vz = body.vz, h.dash_left = body.dash_left, h.bash_cd = body.bash_cd, h.bash_held = body.bash_held;
         h.vel = r.vel;
         bash |= r.bash_started;
     }
@@ -621,6 +627,7 @@ void Sim::tick_hero(Hero& h, float dt) {
     const HeroInput& in = h.input;
     h.yaw = yaw_to_radians(in.yaw);
     h.pitch = float(in.pitch) * (kPi / 2.0f / 32767.0f);
+    h.guarding = (in.buttons & kBtnBash) != 0 && h.dash_left <= 0;
     h.javelin_cd = std::max(0.0f, h.javelin_cd - dt);
     h.plant_cd = std::max(0.0f, h.plant_cd - dt);
 
@@ -629,7 +636,7 @@ void Sim::tick_hero(Hero& h, float dt) {
     const bool next_down = (in.buttons & kBtnNextWeapon) != 0;
     if (next_down && !h.next_weapon_was_down) cycle_weapon(h);
     h.next_weapon_was_down = next_down;
-    if ((in.buttons & kBtnFire) && h.javelin_cd <= 0) {
+    if ((in.buttons & kBtnFire) && h.javelin_cd <= 0 && !h.guarding) {  // no throwing from behind the shield
         if (in_maze(h.pos)) fire_javelin(h);  // the Labyrinth keeps its own flat throw
         else use_weapon(h);
     }
@@ -1096,7 +1103,8 @@ void Sim::tick_unit(Unit& u, float dt) {
                     u.cooldown = s.period;
                     if (s.reach >= 4.0f) emit({Event::Type::Fire, u.id, u.owner, u.pos, normalized(tpos - u.pos), int(distance(u.pos, tpos) * 100.0f)});  // the sling stone, for the client's tracer
                     if (beast) hit_beast(beast->id, beat_damage, u.owner);
-                    else if (hero) damage_hero(*hero, beat_damage);
+                    else if (hero && s.reach >= 4.0f) launch_at_hero(*hero, u.pos, 1.5f, u.owner, kStoneCode, beat_damage, 0.0f, 100, true);
+                    else if (hero) damage_hero(*hero, shield_faces(*hero, normalized(hero->pos - u.pos)) ? beat_damage / 2 : beat_damage);
                     else damage_building(*building, beat_damage, 255);
                 }
                 return;
@@ -1174,9 +1182,10 @@ void Sim::tick_buildings(float dt) {
             }
             if (!target) { b.kleos_in = 0.2f; continue; }
             b.kleos_in = kTowerPeriod;
-            emit({Event::Type::Fire, b.id, b.owner, b.pos, normalized(target->pos - b.pos), int(best * 100.0f)});
+            emit({Event::Type::Fire, b.id, b.owner, b.pos, normalized(target->pos - b.pos), int(best * 100.0f)});  // the far views' tracer
             const bool early = in_buildup() || config_.match_seconds - seconds_left_ < kTowerEarlySeconds;
-            damage_hero(*target, early ? kTowerDamageEarly : kTowerDamage, 100, false);  // bronze bolts punch through armor
+            // bronze bolts punch through armor, but a shield turns them
+            launch_at_hero(*target, b.pos, kTowerMuzzle, b.owner, kBoltCode, early ? kTowerDamageEarly : kTowerDamage, 0.15f, 100, false);
             continue;
         }
         if (b.build_left > 0) {

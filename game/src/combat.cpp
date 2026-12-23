@@ -81,6 +81,34 @@ void Sim::launch_projectile(Hero& h, const WeaponDef& w, float yaw, int damage_p
     emit({Event::Type::ProjLaunch, p.id, weapon_code(w), p.pos, d, (pitch_code << 16) | int(std::lround(speed * 10.0f))});
 }
 
+bool Sim::shield_faces(const Hero& h, Vec2 travel) { return h.guarding && dot2(travel, dir_of(h.yaw)) < -0.4f; }
+
+void Sim::launch_at_hero(const Hero& h, Vec2 from, float from_height, uint8_t owner, uint8_t code, int damage, float lead, int kleos_pct, bool armored) {
+    const EnemyShot shot = code == kBoltCode ? kBolt : kStone;
+    const Vec2 aim = h.pos + h.vel * lead;
+    const float d = std::max(0.5f, distance(from, aim));
+    const Vec2 dir = d > 0.5f ? (aim - from) * (1.0f / d) : Vec2{1, 0};
+    Projectile p;
+    p.id = next_projectile_++;
+    p.owner = owner;
+    p.at_hero = true;
+    p.shot = code;
+    p.damage = damage;
+    p.kleos_pct = kleos_pct;
+    p.armored = armored;
+    p.pos = from + dir * 0.6f;
+    p.z = map_->ground_height(from) + from_height;
+    // the low arc that lands on his chest
+    const float v2 = shot.speed * shot.speed, rise = h.z + 1.1f - p.z, reach = std::max(0.3f, d - 0.6f);
+    const float root = v2 * v2 - shot.gravity * (shot.gravity * reach * reach + 2.0f * rise * v2);
+    const float pitch = root > 0 ? std::atan((v2 - std::sqrt(root)) / (shot.gravity * reach)) : kPi / 4.0f;
+    p.vel = dir * (std::cos(pitch) * shot.speed);
+    p.vz = std::sin(pitch) * shot.speed;
+    projectiles_.push_back(p);
+    const int pitch_code = int(std::lround(pitch * 180.0f / kPi * 10.0f)) + 900;
+    emit({Event::Type::ProjLaunch, p.id, code, p.pos, dir, (pitch_code << 16) | int(std::lround(shot.speed * 10.0f))});
+}
+
 // What a hit does to a Theban unit beyond the damage: shields, the back, and the weapon's effect.
 void Sim::apply_weapon_hit(Unit& u, const WeaponDef& w, int dmg, Vec2 dir, uint8_t owner, bool guarded) {
     const WeaponStats& s = weapon_stats(w.base);
@@ -173,7 +201,7 @@ void Sim::tick_status(float dt) {
 void Sim::tick_projectiles(float dt) {
     for (size_t i = 0; i < projectiles_.size();) {
         Projectile& p = projectiles_[i];
-        const WeaponStats& s = weapon_stats(p.weapon.base);
+        const float gravity = !p.at_hero ? weapon_stats(p.weapon.base).gravity : (p.shot == kBoltCode ? kBolt.gravity : kStone.gravity);
         const float speed = std::max(1.0f, std::sqrt(p.vel.x * p.vel.x + p.vel.y * p.vel.y + p.vz * p.vz));
         const int steps = std::max(1, int(std::ceil(speed * dt / kProjStep)));
         const float h = dt / float(steps);
@@ -181,7 +209,7 @@ void Sim::tick_projectiles(float dt) {
         int what = 0;
         uint32_t hit_unit = 0;
         for (int k = 0; k < steps && !done; ++k) {
-            p.vz -= s.gravity * h;
+            p.vz -= gravity * h;
             p.pos = p.pos + p.vel * h;
             p.z += p.vz * h;
             p.age += h;
@@ -198,6 +226,21 @@ void Sim::tick_projectiles(float dt) {
                 (p.z - map_->ground_height(p.pos) < kTrunkHeight && map_->in_solid(p.pos))) {
                 done = true, what = 1;
                 break;
+            }
+            if (p.at_hero) {
+                for (auto& [hid, hero] : heroes_) {
+                    if (!hero.alive || spares(p.owner, hero) || distance(hero.pos, p.pos) > 0.75f) continue;
+                    if (p.z < hero.z - 0.2f || p.z > hero.z + 2.0f) continue;
+                    if (shield_faces(hero, flat)) {
+                        done = true, what = 6;  // rang off the shield
+                    } else {
+                        damage_hero(hero, p.damage, p.kleos_pct, p.armored);
+                        done = true, what = 7;
+                    }
+                    hit_unit = hid;
+                    break;
+                }
+                continue;  // it hurts nobody else
             }
             for (auto& [id, u] : units_) {
                 if (u.hp <= 0 || u.owner == p.owner) continue;
@@ -254,7 +297,7 @@ void Sim::tick_projectiles(float dt) {
             ++i;
             continue;
         }
-        if (p.weapon.effect == WeaponEffect::Whirl) splash(p.pos, kWhirlRadius, p.damage * kWhirlPct / 100, p.weapon, p.owner, hit_unit);
+        if (!p.at_hero && p.weapon.effect == WeaponEffect::Whirl) splash(p.pos, kWhirlRadius, p.damage * kWhirlPct / 100, p.weapon, p.owner, hit_unit);
         emit({Event::Type::ProjLand, p.id, uint32_t(what), p.pos, {}, int(std::lround(std::max(0.0f, p.z) * 100.0f))});
         projectiles_.erase(projectiles_.begin() + std::ptrdiff_t(i));
     }

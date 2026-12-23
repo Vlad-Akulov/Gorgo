@@ -11,6 +11,7 @@ HeroBody body_from_state(const HeroState& s) {
     b.vz = float(s.vz_cms) * 0.01f;
     b.dash_left = float(s.dash_ms) * 0.001f;
     b.bash_cd = float(s.bash_cd_cs) * 0.01f;
+    b.bash_held = (s.reserved & 1) != 0;
     return b;
 }
 
@@ -104,6 +105,7 @@ void HeroPredictor::reconcile(const HeroState& s) {
         // the discrete parts the server tracks exactly so they cannot drift.
         body_.dash_left = replay.dash_left;
         body_.bash_cd = replay.bash_cd;
+        body_.bash_held = replay.bash_held;
         body_.vz = replay.vz;
     }
 }
