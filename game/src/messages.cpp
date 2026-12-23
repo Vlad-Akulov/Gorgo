@@ -135,7 +135,7 @@ std::optional<std::vector<HeroInput>> decode_inputs(std::span<const uint8_t> m) 
         i.move_y = int8_t(r.u8());
         i.yaw = r.u16();
         i.pitch = int16_t(r.u16());
-        i.buttons = r.u8() & (kBtnFire | kBtnJump | kBtnBash | kBtnPlant | kBtnUse | kBtnCry | kBtnVolley);
+        i.buttons = r.u8();  // all eight bits are keys: a mask here has silently dropped a new one before (Tab)
     }
     return out;
 }
