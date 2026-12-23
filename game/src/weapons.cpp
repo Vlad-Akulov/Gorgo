@@ -15,7 +15,7 @@ constexpr WeaponStats kStats[kWeaponBases] = {
     {"Sword", true, 0.36f, 65, 0, 0, 2.5f, 130.0f, 1.2f},      // fast and short: many small cuts
     {"Spear", true, 0.7f, 135, 0, 0, 4.8f, 28.0f, 2.5f},       // a long thrust in a narrow line
 };
-constexpr const char* kEffects[kWeaponEffects] = {"", "Spinning", "Piercing", "Burning", "Chilling", "Heavy"};
+constexpr const char* kEffects[kWeaponEffects] = {"", "Spinning", "Piercing", "Burning", "Chilling", "Heavy", "Arcing", "Thirsting"};
 
 // splitmix64: small, deterministic and the same everywhere.
 uint64_t mix(uint64_t& s) {
@@ -54,7 +54,7 @@ WeaponDef weapon_offer(uint32_t seed, int slot) {
     // slot 2 is the other ranged weapon or another melee one
     const bool third_ranged = (mix(s) & 1) != 0;
     const int bases[kWeaponOffers] = {ranged[0], melee[0], third_ranged ? ranged[1] : melee[1]};
-    std::array<int, 5> fx{1, 2, 3, 4, 5};
+    std::array<int, kWeaponEffects - 1> fx{1, 2, 3, 4, 5, 6, 7};
     shuffle(fx, s);
     return {WeaponBase(bases[slot]), WeaponEffect(fx[size_t(slot)])};
 }

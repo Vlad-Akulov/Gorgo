@@ -1146,6 +1146,10 @@ func _proj_launch(ev: Dictionary) -> void:
 		mat.albedo_color = Color(1.0, 0.5, 0.15)
 	elif e == 4:
 		mat.albedo_color = Color(0.55, 0.85, 1.0)
+	elif e == 6:
+		mat.albedo_color = Color(0.75, 0.6, 1.0)
+	elif e == 7:
+		mat.albedo_color = Color(0.85, 0.15, 0.2)
 	n.position = Vector3(float(ev.get("x", 0)), _gy(float(ev.get("x", 0)), float(ev.get("y", 0))) + 1.5, float(ev.get("y", 0)))
 	var thrower: Array = Net.local_hero()
 	if thrower.size() > 3 and Vector2(float(thrower[1]), float(thrower[2])).distance_to(Vector2(n.position.x, n.position.z)) < 2.0:
@@ -1225,6 +1229,8 @@ func _swing(ev: Dictionary) -> void:
 	match WeaponNames.effect_of(code):
 		3: col = Color(1.0, 0.5, 0.2, 0.8)
 		4: col = Color(0.6, 0.85, 1.0, 0.8)
+		6: col = Color(0.75, 0.6, 1.0, 0.8)
+		7: col = Color(0.85, 0.2, 0.25, 0.8)
 	_flash(pos + Vector3(d.x, 0, d.y) * reach * 0.6, reach * 0.45, col, 0.18)
 	if int(ev.get("b", 0)) / 8 == 3:   # a maul: a ring on the ground
 		_ring(pos)

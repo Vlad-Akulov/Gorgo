@@ -12,8 +12,8 @@
 namespace gorgo::game {
 
 enum class WeaponBase : uint8_t { Javelin = 0, Bow = 1, Axe = 2, Maul = 3, Sword = 4, Spear = 5 };
-enum class WeaponEffect : uint8_t { None = 0, Whirl = 1, Pierce = 2, Burn = 3, Chill = 4, Heavy = 5 };
-inline constexpr int kWeaponBases = 6, kWeaponEffects = 6;
+enum class WeaponEffect : uint8_t { None = 0, Whirl = 1, Pierce = 2, Burn = 3, Chill = 4, Heavy = 5, Arc = 6, Thirst = 7 };
+inline constexpr int kWeaponBases = 6, kWeaponEffects = 8;  // eight is all a weapon code has room for
 inline constexpr int kWeaponOffers = 3;   // weapons for sale per match, bought with item ids kWeaponItemBase + slot
 inline constexpr uint32_t kWeaponItemBase = 21;
 

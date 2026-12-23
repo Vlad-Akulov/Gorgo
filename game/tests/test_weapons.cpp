@@ -219,6 +219,29 @@ TEST(weapons_a_melee_swing_shoves_burns_and_chills) {
     }
 }
 
+TEST(weapons_an_arcing_blow_jumps_and_a_thirsting_kill_heals) {
+    for (const WeaponEffect fx : {WeaponEffect::Arc, WeaponEffect::Thirst}) {
+        bool found = false;
+        for (uint32_t seed = 1; seed < 400 && !found; ++seed) {
+            if (weapon_offer(seed, 1).effect != fx) continue;
+            found = true;
+            Rig r(seed);
+            r.equip(1);  // a melee weapon
+            const uint32_t struck = r.unit(UnitKind::Brute, 2.0f);
+            const uint32_t beside = r.unit(UnitKind::Brute, -2.5f);  // behind him, out of the swing
+            Hero& h = const_cast<Hero&>(r.sim.heroes().at(r.hero));
+            if (fx == WeaponEffect::Thirst) const_cast<Unit&>(r.sim.units().at(struck)).hp = 1, h.hp = 50;
+            r.hold_fire();
+            r.sim.tick();
+            r.release();
+            if (fx == WeaponEffect::Arc && r.sim.weapon_on_sale(1).base != WeaponBase::Sword)
+                CHECK(r.sim.units().at(beside).hp < stats_of(UnitKind::Brute).hp);
+            if (fx == WeaponEffect::Thirst) CHECK(h.hp > 50);
+        }
+        CHECK(found);
+    }
+}
+
 TEST(weapons_burning_keeps_hurting_after_the_hit) {
     for (uint32_t seed = 1; seed < 200; ++seed) {
         Rig r(seed);
