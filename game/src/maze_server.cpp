@@ -18,6 +18,7 @@ void GameServer::maze_reset() {
     maze_entity_ = 0;
     maze_boss_alive_ = true;
     maze_wakes_ = 0;
+    maze_turns_ = 0;
     if (!config_.maze) return;
     maze_ = std::make_shared<MazeHost>(match_seed_, config_.maze_season);
     if (!maze_->map()) {
@@ -64,7 +65,9 @@ void GameServer::maze_tick() {
     for (const auto& [id, h] : sim_->heroes())
         if (!h.alive || !in_maze(h.pos)) maze_->forget(id);
     const MazeHost::Outcome out = maze_->step(bodies);
-    if (out.shifted) sim_->set_maze_map(maze_->map());
+    const bool turned = sim_->maze_turns() > maze_turns_ && maze_->turn(bodies);
+    maze_turns_ = sim_->maze_turns();
+    if (out.shifted || turned) sim_->set_maze_map(maze_->map());
     const uint32_t rooms_first = maze_vault_first_ + uint32_t(maze_->vaults().size() + 3);
     for (uint32_t id : out.blessed) {
         sim_->heal_hero(id);

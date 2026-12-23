@@ -419,3 +419,15 @@ TEST(maze_a_den_shuts_its_hallways_until_the_beast_is_slain) {
     CHECK(host.step({}).shifted);
     CHECK(open_here() > 0);
 }
+
+TEST(maze_the_gods_can_turn_it_on_the_runner) {
+    MazeHost host(3, 0);
+    const Vec2 room = maze_to_world_pos(maze_cell_centre(gorgo::labyrinth::rooms::centre_cell(1), gorgo::labyrinth::rooms::centre_cell(1)));
+    const gorgo::labyrinth::rooms::Links before = host.links();
+    CHECK(host.turn({{1, room, false}}));
+    CHECK_EQ(host.sealed_room(), gorgo::labyrinth::rooms::room_index(1, 1));
+    CHECK(!host.turn({{1, room, false}}));  // one shutting at a time
+    for (int i = 0; i < MazeHost::kTurnTicks; ++i) host.step({{1, room, false}});
+    CHECK_EQ(host.sealed_room(), -1);
+    CHECK(!(host.links() == before));
+}

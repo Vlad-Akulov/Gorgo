@@ -587,6 +587,7 @@ public:
     // ---- the Gods
     bool has_gods() const;
     double devotion() const;
+    int maze_turns() const { return maze_turns_; }  // how often the Gods have turned the Labyrinth
     float god_cooldown(Power p) const { return god_cd_[size_t(p)]; }
     struct Giant {
         uint32_t id = 0;
@@ -735,6 +736,7 @@ private:
     void summon_beast(Vec2 at);
     int hero_speed_pct(const Hero& h) const;
     float god_cd_[24] = {};
+    int maze_turns_ = 0;
     std::vector<Giant> giants_;
     std::vector<Whisper> whispers_;
     std::vector<Vec2> maze_goals_;

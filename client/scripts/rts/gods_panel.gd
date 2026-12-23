@@ -20,6 +20,7 @@ const POWERS := [
 	{"id": 19, "name": "Raise a crag", "cost": 60, "aim": true, "what": "A mountain bursts up on one tile and stays for the match"},
 	{"id": 20, "name": "Loose a river", "cost": 100, "aim": true, "what": "Water runs from the nearest shore to the point and stays"},
 	{"id": 21, "name": "Cleave a pass", "cost": 80, "aim": true, "what": "Aim at a mountain: a way opens through it"},
+	{"id": 22, "name": "Turn the Labyrinth", "cost": 70, "aim": false, "what": "Shuts the runner in the room they are in for 10 s, or moves the hallways around them"},
 	{"id": 17, "name": "Whisper: guide", "cost": 25, "aim": false, "what": "A chime in the Labyrinth that points the runner at the nearest goal"},
 	{"id": 18, "name": "Whisper: mislead", "cost": 25, "aim": false, "what": "The very same chime, pointing at the Minotaur"},
 	{"id": 12, "name": "Send a Daimon", "cost": 40, "aim": true, "what": "A divine unit that heals the wounded around it (either side), restores its aura at shrines; the Spartan can kill it"},

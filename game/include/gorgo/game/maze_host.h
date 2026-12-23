@@ -98,7 +98,11 @@ public:
     static constexpr int kSealTicks = 20 * 30, kDenRestTicks = 20 * 90;
     static constexpr float kSealInsideM = 4.0f;  // this far inside, so a closing wall is never on top of the hero
     void set_den_beast(size_t den, bool alive, Vec2 pos);
-    int sealed_room() const { return sealed_ < 0 ? -1 : den_rooms_[size_t(sealed_)]; }
+    int sealed_room() const { return sealed_; }
+    // The Gods turn it (Power::Turn): a hero well inside a room is shut in for kTurnTicks, otherwise the hallways move at
+    // once, all but those right beside a hero. True when the walls changed.
+    static constexpr int kTurnTicks = 20 * 10;
+    bool turn(const std::vector<Body>& heroes);
     // Deeds done on this visit (a den beast slain, a hoard or vault emptied): the way out pays for each.
     int deeds(uint32_t hero) const { const auto it = deeds_.find(hero); return it == deeds_.end() ? 0 : it->second; }
     void forget(uint32_t hero) { deeds_.erase(hero); }  // it died or left
@@ -139,7 +143,9 @@ private:
     bool step_seal(const std::vector<Body>& heroes, Outcome& out);  // true when the walls changed
     struct Den { bool alive = false; Vec2 pos; int rest = 0; };
     std::array<Den, size_t(kDens)> den_state_{};
-    int sealed_ = -1, seal_left_ = 0;
+    int sealed_ = -1, seal_left_ = 0;  // the shut room, or -1
+    int sealed_den_ = -1;              // the den that shut it (-1: the Gods did)
+    bool shut(int room, int den, int ticks, const std::vector<Body>& heroes);
     labyrinth::rooms::Links before_seal_;
     std::map<uint32_t, int> deeds_;
     std::vector<int> den_rooms_, feature_rooms_;

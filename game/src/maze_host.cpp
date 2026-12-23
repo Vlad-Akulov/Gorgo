@@ -236,8 +236,8 @@ bool MazeHost::step_seal(const std::vector<Body>& heroes, Outcome& out) {
     for (Den& d : den_state_)
         if (d.rest > 0) --d.rest;
     if (sealed_ >= 0) {
-        const Vec2 c = room_pos(den_rooms_[size_t(sealed_)]);
-        const bool slain = !den_state_[size_t(sealed_)].alive;
+        const Vec2 c = room_pos(sealed_);
+        const bool slain = sealed_den_ >= 0 && !den_state_[size_t(sealed_den_)].alive;
         bool held = false;
         for (const Body& b : heroes)
             if (within(b.pos, c, 6.0f)) {
@@ -245,33 +245,53 @@ bool MazeHost::step_seal(const std::vector<Body>& heroes, Outcome& out) {
                 if (slain) ++deeds_[b.id];
             }
         if (!slain && held && --seal_left_ > 0) return false;
-        den_state_[size_t(sealed_)].rest = kDenRestTicks;
-        sealed_ = -1;
-        if (before_seal_ == links_) return false;
-        apply(before_seal_);
-        return true;
+        const bool den = sealed_den_ >= 0;
+        if (den) den_state_[size_t(sealed_den_)].rest = kDenRestTicks;
+        sealed_ = sealed_den_ = -1;
+        const rooms::Links was = links_;
+        if (before_seal_ != links_) apply(before_seal_);
+        if (!den) shift(heroes, kStirKeepM);  // the Gods' doors open on a different Labyrinth
+        return was != links_;
     }
     const Vec2 beast{kMazeWorldX + kNavOffsetM + float(minotaur_->state().x) / 100.0f, kNavOffsetM + float(minotaur_->state().y) / 100.0f};
     for (size_t k = 0; k < den_rooms_.size() && k < den_state_.size(); ++k) {
         const Vec2 c = room_pos(den_rooms_[k]);
         const Den& d = den_state_[k];
         if (!d.alive || d.rest > 0 || !within(d.pos, c, 6.0f) || distance(beast, c) < 12.0f) continue;
-        bool inside = false, doorway = false;
-        for (const Body& b : heroes) {
-            if (within(b.pos, c, kSealInsideM)) inside = true;
-            else if (distance(b.pos, c) < 16.0f) doorway = true;  // someone in a hallway that would vanish
+        if (shut(den_rooms_[k], int(k), kSealTicks, heroes)) {
+            out.sealed = true;
+            return true;
         }
-        if (!inside || doorway) continue;
-        rooms::Links shut = links_;
-        for (int l = 0; l < rooms::kLinks; ++l)
-            if (const rooms::Ends e = rooms::ends(l); e.a == den_rooms_[k] || e.b == den_rooms_[k]) shut.set(l, false);
-        before_seal_ = links_;
-        sealed_ = int(k), seal_left_ = kSealTicks;
-        apply(shut);
-        out.sealed = true;
-        return true;
     }
     return false;
+}
+
+// Closes every hallway into `room` if a hero is well inside it and nobody is in one of those hallways.
+bool MazeHost::shut(int room, int den, int ticks, const std::vector<Body>& heroes) {
+    const Vec2 c = room_pos(room);
+    bool inside = false;
+    for (const Body& b : heroes) {
+        if (std::abs(b.pos.x - c.x) <= kSealInsideM && std::abs(b.pos.y - c.y) <= kSealInsideM) inside = true;
+        else if (distance(b.pos, c) < 16.0f) return false;  // someone in a hallway that would vanish
+    }
+    if (!inside) return false;
+    rooms::Links closed = links_;
+    for (int l = 0; l < rooms::kLinks; ++l)
+        if (const rooms::Ends e = rooms::ends(l); e.a == room || e.b == room) closed.set(l, false);
+    before_seal_ = links_;
+    sealed_ = room, sealed_den_ = den, seal_left_ = ticks;
+    apply(closed);
+    return true;
+}
+
+bool MazeHost::turn(const std::vector<Body>& heroes) {
+    if (sealed_ >= 0 || heroes.empty()) return false;
+    const int chamber = rooms::room_index(rooms::kRooms / 2, rooms::kRooms / 2);
+    for (int room = 0; room < rooms::kRoomCount; ++room)
+        if (room != chamber && shut(room, -1, kTurnTicks, heroes)) return true;
+    const rooms::Links was = links_;
+    shift(heroes, kStirKeepM);
+    return was != links_;
 }
 
 Vec2 MazeHost::heart_pos() const { return maze_to_world_pos(maze_cell_centre(kCentre, kCentre)); }
