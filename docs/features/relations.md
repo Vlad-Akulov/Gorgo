@@ -1,0 +1,39 @@
+# Relations: friend, neutral or enemy
+
+Every seat sets what it holds toward each other faction in one panel, opened with `` ` `` (the key left of 1) or the
+`` ` Relations `` button. Each side sets its own view, so it can be one-sided. Everyone starts neutral, and every
+seat's settings are public (the panel shows what each faction holds toward you).
+
+| Setting | What it does |
+|---|---|
+| Enemy | Your units, towers and guards attack that faction on sight (units, heroes, Standards; buildings when nobody is left to fight). Trade between you is shut. |
+| Neutral | They hold fire. When that faction hits something of yours, you turn enemy by yourself. |
+| Friendly | They never attack, and your weapons and powers pass that faction by. If it hits you, you are warned and nothing changes. |
+
+## What it replaced
+| Old control | Now |
+|---|---|
+| Thebes `Y`, keep your timber | enemy with Athens |
+| Athens `J`, close the Farms; `C`, refuse Arms | enemy with Thebes (Arms can still be smuggled through the Exchange) |
+| Cities `U`, safe passage | friendly with Sparta (the safe-passage price) |
+| Cart seizures | a city that cuts down an enemy's loaded Trader keeps the load |
+
+A pact needs both cities not to be enemies; turning enemy while it runs breaks it and costs the side that did.
+
+## Per seat
+- **Spartan**: aims by hand, so only *friendly* changes anything for his own weapons. His pelt and adamantium sales
+  stay open whatever the settings.
+- **Gods**: powers pass over friends and strike everyone else. Blows from the Gods never change anyone's setting. A city
+  that declares the Gods enemy can make no offering at Delphi.
+- **Merchants**: guards follow the setting; an enemy city can hire no guards and gets no imports. The Exchange itself
+  stays open.
+
+## Bots
+City and Merchant bots are the Spartan's enemy; a city bot turns friend for as long as it wants what the Spartan
+carries, and stops for 30 s if he strikes it. Between themselves they stay neutral until hit. A Theban bot at war with
+Athens sends two Runners after a loaded cart.
+
+## Code and wire
+`game/src/relations.cpp`; command type `Stance` (13); `MatchState::relations` (one 16-bit row per faction);
+`Event::Type::Stance`; protocol GORE, bridge 20. Sims built without `neutral_start` (the tests) begin with cities and Merchants as the
+Spartan's enemies.

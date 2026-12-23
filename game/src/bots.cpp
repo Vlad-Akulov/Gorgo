@@ -53,6 +53,7 @@ void Bot::think(Sim& sim, uint8_t player) {
     if (!p || sim.phase() != kPhaseRunning) return;
     answer_deals(sim, player);
     if (p->faction == Faction::Thebes || p->faction == Faction::Athens) safe_passage(sim, player), hired_guard(sim, player);
+    if (p->faction == Faction::Merchants) safe_passage(sim, player);
     if (p->faction == Faction::Sparta) think_sparta(sim, player);
     else if (p->faction == Faction::Thebes) think_thebes(sim, player);
     else if (p->faction == Faction::Gods) think_gods(sim, player);
@@ -90,28 +91,27 @@ void Bot::hired_guard(Sim& sim, uint8_t player) {
     }
 }
 
-// A city that is not ahead, can pay and has a use for what the Spartan carries offers him safe passage, and withdraws
-// it when any of that stops being true.
+// A bot city is the Spartan's enemy, unless it is not ahead, can pay and has a use for what he carries: then it is his
+// friend, for the safe-passage price. A friend that he strikes takes it back for a while.
 void Bot::safe_passage(Sim& sim, uint8_t player) {
-    if (!sim.config().economy.scarce || clock_ < next_conduct_) return;
+    if (clock_ < next_conduct_) return;
     next_conduct_ = clock_ + 3.0;
     const Player& p = *sim.player(player);
     const Faction rival = p.faction == Faction::Thebes ? Faction::Athens : Faction::Thebes;
     bool want = false;
-    for (size_t i = 0; i < sim.player_count(); ++i) {
-        const Player& s = *sim.player(uint8_t(i));
-        if (s.faction != Faction::Sparta) continue;
-        bool tannery = false;
-        for (const auto& [id, bd] : sim.buildings()) tannery |= bd.owner == player && bd.kind == BuildingKind::Tannery && bd.hp > 0;
-        want |= s.pelts > 0 && tannery && p.gear + p.pelts < sim.config().tannery.max_gear + sim.config().tannery.spare_pelts && p.bronze >= 2 * sim.config().tannery.pelt_price;
-        want |= s.adamant > 0 && p.adamant == 0 && p.bronze >= 2 * sim.config().adamant.price;
+    if (sim.config().economy.scarce && p.faction != Faction::Merchants) {
+        for (size_t i = 0; i < sim.player_count(); ++i) {
+            const Player& s = *sim.player(uint8_t(i));
+            if (s.faction != Faction::Sparta) continue;
+            bool tannery = false;
+            for (const auto& [id, bd] : sim.buildings()) tannery |= bd.owner == player && bd.kind == BuildingKind::Tannery && bd.hp > 0;
+            want |= s.pelts > 0 && tannery && p.gear + p.pelts < sim.config().tannery.max_gear + sim.config().tannery.spare_pelts && p.bronze >= 2 * sim.config().tannery.pelt_price;
+            want |= s.adamant > 0 && p.adamant == 0 && p.bronze >= 2 * sim.config().adamant.price;
+        }
+        want &= sim.kleos(p.faction) <= sim.kleos(rival) + 10 && p.wronged <= 0;
     }
-    want &= sim.kleos(p.faction) <= sim.kleos(rival) + 10;
-    if (want == p.conduct) return;
-    Command c;
-    c.type = Command::Type::Sell;
-    c.building = kOfferConduct;
-    sim.command(player, c);
+    const Stance stance = want ? Stance::Friendly : Stance::Enemy;
+    if (sim.stance(player, Faction::Sparta) != stance) sim.set_stance(player, Faction::Sparta, stance);
 }
 
 // ---- Athens: tend the farms, haul grain, make arms, raise hoplites, and answer a hero who comes near ----------------------
@@ -163,18 +163,12 @@ void Bot::think_athens(Sim& sim, uint8_t player) {
         ask.building = kArmsPolicyAct + uint32_t(want);
         sim.command(player, ask);
     }
-    // A Thebes pulling far ahead gets no Grain; a festival run by a harmless Corinth is worth selling into.
-    // (Only with Hoplites enough to guard the carts, or closing the Farms just hands Thebes the road.)
-    int guards = 0;
-    for (const auto& [id, u] : sim.units()) guards += u.owner == player && u.hp > 0 && u.kind == UnitKind::Hoplite;
-    const bool promised = sim.pact().state != PactState::Resting && sim.pact().kind == PactKind::Grain;  // (open for the offer, and after)
-    const bool keep = !promised && sim.kleos(Faction::Thebes) > sim.kleos(Faction::Athens) + 60 && guards >= 4;
+    // A festival run by a harmless Corinth is worth selling into.
     const bool market = sim.merchant().festival_left > 0 && sim.kleos(Faction::Merchants) <= sim.kleos(Faction::Athens);
-    for (const auto& [now, wanted, act] : {std::tuple{p.grain_kept, keep, kGrainAct}, std::tuple{p.market_first, market, kForgeAct}}) {
-        if (now == wanted) continue;
+    if (p.market_first != market) {
         Command ask;
         ask.type = Command::Type::Trade;
-        ask.building = act + uint32_t(wanted);
+        ask.building = kForgeAct + uint32_t(market);
         sim.command(player, ask);
     }
     int workers = 0, traders = 0, farms = 0, workshops = 0, agoras = 0;
@@ -182,7 +176,7 @@ void Bot::think_athens(Sim& sim, uint8_t player) {
         bool able = false;
         for (const auto& [id, b] : sim.buildings()) able |= pact.kind == PactKind::Arms && b.owner == player && b.hp > 0 && b.kind == BuildingKind::Workshop && b.build_left <= 0;
         for (const auto& [id, u] : sim.units()) able |= pact.kind == PactKind::Timber && u.owner == player && u.hp > 0 && u.kind == UnitKind::Trader;
-        able |= pact.kind == PactKind::Grain && !p.grain_kept;
+        able |= pact.kind == PactKind::Grain;
         if (able) {
             Command c;
             c.type = Command::Type::Trade;
@@ -291,10 +285,10 @@ void Bot::thebes_doctrine(Sim& sim, uint8_t player) {
     sim.command(player, c);
 }
 
-// Two Runners walk with a loaded Athenian cart, which is all it takes to empty it (Sim::tick_seizures).
+// At war with Athens, two Runners go after a loaded cart: the one who cuts it down keeps the load.
 void Bot::thebes_raid(Sim& sim, uint8_t player) {
     uint32_t cart = 0;
-    if (sim.grain_kept() || sim.arms_policy() == ArmsPolicy::Refuse)
+    if (sim.stance(player, Faction::Athens) == Stance::Enemy)
         for (const auto& [id, u] : sim.units())
             if (u.kind == UnitKind::Trader && u.hp > 0 && (u.cargo > 0 || u.timber > 0) && sim.player(u.owner)->faction == Faction::Athens) {
                 cart = id;
@@ -312,10 +306,9 @@ void Bot::thebes_raid(Sim& sim, uint8_t player) {
         if (u.owner == player && u.hp > 0 && u.kind == UnitKind::Runner && !dispatched_.count(id)) raiders_.push_back(id), dispatched_.insert(id);
     }
     Command c;
-    c.type = Command::Type::Escort;
-    c.building = cart;
-    for (uint32_t id : raiders_)
-        if (sim.units().at(id).escort != cart) c.units.push_back(id);
+    c.type = Command::Type::AttackMove;
+    c.target = sim.units().at(cart).pos;
+    c.units = raiders_;
     if (!c.units.empty()) sim.command(player, c);
 }
 
@@ -326,7 +319,7 @@ void Bot::thebes_arms(Sim& sim, uint8_t player) {
         if (arms_runner_) dispatched_.erase(arms_runner_);  // back to the army
         arms_runner_ = 0;
     };
-    const bool refused = sim.arms_policy() == ArmsPolicy::Refuse;
+    const bool refused = !sim.trade_open(Faction::Athens, Faction::Thebes);
     const int price = refused ? sim.config().athens.smuggled_arm_price : sim.workshop_arm_price();
     const bool owed = sim.pact().state == PactState::Running && sim.pact().kind == PactKind::Arms;  // a pact wants them fetched
     if (!sim.has_athens() || p.arms >= (refused ? sim.config().doctrine.arms_cost : owed ? sim.config().athens.theban_arms_cap : 3) || p.bronze < (sim.config().economy.scarce ? 2 : 80) + price) return release();
@@ -703,7 +696,7 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
         bool cart = false;
         for (const auto& [id, u] : sim.units()) cart |= u.owner == player && u.hp > 0 && u.kind == UnitKind::Trader;
         const bool able = pact.kind == PactKind::Arms     ? sim.player(player)->bronze >= 2 * sim.workshop_arm_price()
-                          : pact.kind == PactKind::Timber ? mill && sim.player(player)->sells_timber
+                          : pact.kind == PactKind::Timber ? mill
                                                           : cart && sim.player(player)->bronze >= double(pact.need * sim.config().athens.farm_price);
         if (able) {
             Command c;
@@ -719,15 +712,6 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
         Command c;
         c.type = Command::Type::Trade;
         c.building = eat ? kRationsAct + 1 : kRationsAct;
-        sim.command(player, c);
-    }
-    // Keep the wood from an Athens that is running away with the match; sell it again once the race is close.
-    // (Never mid-pact once signed: shutting the Sawmills would break it.)
-    const bool bound = sim.pact().state != PactState::Resting && sim.pact().kind == PactKind::Timber && sim.pact().thebes_signed;
-    if (const bool sell = bound || sim.kleos(Faction::Athens) <= sim.kleos(Faction::Thebes) + 30; sell != sim.player(player)->sells_timber) {
-        Command c;
-        c.type = Command::Type::Trade;
-        c.building = sell ? kTimberAct : kTimberAct + 1;
         sim.command(player, c);
     }
 
@@ -1029,7 +1013,7 @@ int crowd_at(const Sim& sim, Vec2 at, float range, Vec2* middle = nullptr, const
     int n = 0;
     Vec2 sum{0, 0};
     for (const auto& [id, u] : sim.units())
-        if (u.hp > 0 && u.kind != UnitKind::Worker && u.kind != UnitKind::Trader && distance(u.pos, at) < range && !(spared && sim.spares(u.owner, *spared))) ++n, sum = sum + u.pos;
+        if (u.hp > 0 && u.kind != UnitKind::Worker && u.kind != UnitKind::Trader && distance(u.pos, at) < range && !(spared && sim.friendly(u.owner, spared->owner))) ++n, sum = sum + u.pos;
     if (n > 0 && middle) *middle = sum * (1.0f / float(n));
     return n;
 }
@@ -1258,7 +1242,7 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
     float best = 1e30f, best_score = 1e30f;
     int near_count = 0;
     for (const auto& [id, u] : sim.units()) {
-        if (sim.spares(u.owner, h)) continue;  // under their safe passage: leave them be
+        if (sim.friendly(u.owner, h.owner)) continue;  // friends: leave them be
         const float d = distance(u.pos, h.pos);
         if (d < 12.0f) ++near_count;
         if (d > 40.0f) continue;

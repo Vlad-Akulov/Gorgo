@@ -269,21 +269,17 @@ TEST(an_athenian_trader_fetches_theban_timber_and_the_workshop_makes_two_arms) {
     r.sim.add_building_for_tests(mill);
     r.sim.give_wood_for_tests(r.th, 20);
     r.sim.give_grain_to_workshop_for_tests(workshop, 4);
-    Command keep;
-    keep.type = Command::Type::Trade;
-    keep.building = kTimberAct + 1;
-    CHECK(r.sim.command(r.th, keep) == CommandResult::Ok);
-    CHECK(r.sim.timber_refused());
+    CHECK(r.sim.set_stance(r.th, Faction::Athens, Stance::Enemy) == CommandResult::Ok);
+    CHECK(!r.sim.trade_open(Faction::Thebes, Faction::Athens));
     const uint32_t cart = r.sim.spawn_unit(r.at, UnitKind::Trader, mill.pos);
     uint32_t sawmill = 0;
     for (const auto& [id, b] : r.sim.buildings())
         if (b.kind == BuildingKind::Sawmill) sawmill = id;
     order(r.sim, r.at, cart, r.sim.buildings().at(sawmill).pos);
-    run(r.sim, 2);
+    run(r.sim, 0.1);  // (a moment: any longer and the Thebans reach the cart)
     CHECK(r.sim.units().at(cart).route[0] == 0);  // Thebes are not selling: no other market, so it waits
     CHECK(r.sim.athens_timber(r.at) == 0);  // Thebes keep their wood
-    keep.building = kTimberAct;
-    CHECK(r.sim.command(r.th, keep) == CommandResult::Ok);
+    CHECK(r.sim.set_stance(r.th, Faction::Athens, Stance::Neutral) == CommandResult::Ok);
     const double wood = r.sim.player(r.th)->wood;
     order(r.sim, r.at, cart, r.sim.buildings().at(sawmill).pos);
     CHECK(r.sim.units().at(cart).route[1] == workshop);
@@ -360,18 +356,14 @@ TEST(a_pact_needs_both_signatures_and_whoever_holds_it_up_pays) {
     // The next one is for timber: Thebes cannot sign with the Sawmills shut, and shutting them after signing breaks it at once.
     run(r.sim, c.rest_s);
     CHECK(r.sim.pact().state == PactState::Offered && r.sim.pact().kind == PactKind::Timber);
-    Command keep = sign;
-    keep.building = kTimberAct + 1;
-    CHECK(r.sim.command(r.th, keep) == CommandResult::Ok);
+    CHECK(r.sim.set_stance(r.th, Faction::Athens, Stance::Enemy) == CommandResult::Ok);
     CHECK(r.sim.command(r.th, sign) == CommandResult::NotAllowed);
-    Command open = sign;
-    open.building = kTimberAct;
-    CHECK(r.sim.command(r.th, open) == CommandResult::Ok);
+    CHECK(r.sim.set_stance(r.th, Faction::Athens, Stance::Neutral) == CommandResult::Ok);
     CHECK(r.sim.command(r.th, sign) == CommandResult::Ok);
     CHECK(r.sim.command(r.at, sign) == CommandResult::Ok);
     r.sim.give_silver_for_tests(r.th, 500);
     const double athens = r.sim.player(r.at)->bronze;
-    CHECK(r.sim.command(r.th, keep) == CommandResult::Ok);
+    CHECK(r.sim.set_stance(r.th, Faction::Athens, Stance::Enemy) == CommandResult::Ok);
     run(r.sim, 1);
     CHECK(r.sim.pact().state == PactState::Resting);
     CHECK(r.sim.player(r.at)->bronze >= athens + double(c.forfeit) - 1.0);
@@ -430,17 +422,16 @@ TEST(athens_can_close_the_farms_to_thebes_and_send_grain_to_market) {
         if (b.owner == r.at && b.kind == BuildingKind::Farm) farm = id;
         if (b.owner == r.at && b.kind == BuildingKind::Workshop) shop = id;
     }
+    CHECK(r.sim.set_stance(r.at, Faction::Thebes, Stance::Enemy) == CommandResult::Ok);
     Command c;
     c.type = Command::Type::Trade;
-    c.building = kGrainAct + 1;
-    CHECK(r.sim.command(r.th, c) != CommandResult::Ok);  // Athens' call
-    CHECK(r.sim.command(r.at, c) == CommandResult::Ok);
     r.sim.give_silver_for_tests(r.th, 500);
     r.sim.give_grain_to_farm_for_tests(farm, 6);
     const uint32_t theban = r.sim.spawn_unit(r.th, UnitKind::Trader, r.sim.buildings().at(farm).pos);
     order(r.sim, r.th, theban, r.sim.buildings().at(farm).pos);
-    run(r.sim, 1);
+    run(r.sim, 0.1);  // (a moment: any longer and the Athenians reach the cart)
     CHECK(r.sim.units().at(theban).cargo == 0);
+    CHECK(r.sim.set_stance(r.at, Faction::Thebes, Stance::Neutral) == CommandResult::Ok);
     c.building = kForgeAct + 1;
     CHECK(r.sim.command(r.at, c) == CommandResult::Ok);
     const int input = r.sim.buildings().at(shop).input;
@@ -449,26 +440,20 @@ TEST(athens_can_close_the_farms_to_thebes_and_send_grain_to_market) {
     CHECK(r.sim.buildings().at(shop).input <= input);
 }
 
-TEST(shutting_thebes_out_lets_their_fighters_seize_unescorted_carts) {
+TEST(a_city_keeps_the_load_of_an_enemy_cart_it_cuts_down) {
     Rig r;
     const Vec2 road = r.sim.map().start("sparta");
     const uint32_t cart = r.sim.spawn_unit(r.at, UnitKind::Trader, road);
     r.sim.set_grain_for_tests(cart, 4);
-    r.sim.spawn_unit(r.th, UnitKind::Runner, road);
-    r.sim.tick();
-    CHECK(r.sim.units().at(cart).cargo == 4);  // at peace
-    Command c;
-    c.type = Command::Type::Trade;
-    c.building = kGrainAct + 1;
-    CHECK(r.sim.command(r.at, c) == CommandResult::Ok);
-    const uint32_t guard = r.sim.spawn_unit(r.at, UnitKind::Hoplite, road);
-    r.sim.tick();
-    CHECK(r.sim.units().at(cart).cargo == 4);  // guarded
-    r.sim.damage_unit_for_tests(guard, 10000, 255);
+    r.sim.spawn_unit(r.th, UnitKind::Runner, road + Vec2{1.5f, 0.0f});
+    run(r.sim, 2);
+    CHECK(r.sim.units().count(cart) == 1 && r.sim.units().at(cart).cargo == 4);  // neutral: they hold fire
+    CHECK(r.sim.set_stance(r.th, Faction::Athens, Stance::Enemy) == CommandResult::Ok);
     const double silver = r.sim.player(r.th)->bronze;
-    r.sim.tick();
-    CHECK(r.sim.units().at(cart).cargo == 0);
+    run(r.sim, 20);
+    CHECK(r.sim.units().count(cart) == 0 || r.sim.units().at(cart).hp <= 0);
     CHECK(r.sim.player(r.th)->bronze > silver);
+    CHECK(r.sim.stance(r.at, Faction::Thebes) == Stance::Enemy);  // the blow made it war
 }
 
 TEST(the_third_pact_is_for_grain_and_theban_traders_meet_it_at_the_farms) {

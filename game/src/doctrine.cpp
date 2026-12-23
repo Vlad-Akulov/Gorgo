@@ -46,10 +46,6 @@ CommandResult Sim::doctrine_command(uint8_t player_index, const Command& c) {
     if (c.building == kPactAct) return pact_command(player_index);
     if (c.building == kHireGuardAct) return hire_guard(player_index);
     if (c.building == kOfferingAct) return offering(player_index);
-    if (c.building == kTimberAct || c.building == kTimberAct + 1) {  // whether Athens may buy wood at the Sawmills
-        p.sells_timber = c.building == kTimberAct;
-        return CommandResult::Ok;
-    }
     if (c.building == kRationsAct || c.building == kRationsAct + 1) {  // what becomes of Athenian Grain
         p.wants_rations = c.building == kRationsAct + 1;
         return CommandResult::Ok;

@@ -274,21 +274,21 @@ bool Sim::find_prey(Vec2 from, const Faction* side, uint32_t& id, Faction& whose
 void Sim::god_blow(Vec2 at, float radius, int unit_damage, int hero_damage, int beast_damage, int building_damage, float stun_s) {
     std::vector<uint32_t> hit;
     for (const auto& [id, u] : units_)
-        if (u.hp > 0 && distance(u.pos, at) <= radius) hit.push_back(id);
+        if (u.hp > 0 && !gods_spare(u.owner) && distance(u.pos, at) <= radius) hit.push_back(id);
     for (uint32_t id : hit) {
         Unit& u = units_[id];
         if (stun_s > 0) u.stun = std::max(u.stun, stun_s), u.path.clear();
         damage_unit(u, unit_damage, 255);
     }
     for (auto& [id, h] : heroes_)
-        if (h.alive && !in_maze(h.pos) && distance(h.pos, at) <= radius) damage_hero(h, hero_damage, 0, false);
+        if (h.alive && !gods_spare(h.owner) && !in_maze(h.pos) && distance(h.pos, at) <= radius) damage_hero(h, hero_damage, 0, false);
     hit.clear();
     for (const auto& [id, b] : beasts_)
         if (b.hp > 0 && !in_maze(b.pos) && distance(b.pos, at) <= radius) hit.push_back(id);
     for (uint32_t id : hit) hit_beast(id, beast_damage, 255);  // no bounty: nobody's javelin did it
     hit.clear();
     for (const auto& [id, b] : buildings_)
-        if (b.hp > 0 && distance(b.pos, at) <= radius) hit.push_back(id);
+        if (b.hp > 0 && !gods_spare(b.owner) && distance(b.pos, at) <= radius) hit.push_back(id);
     for (uint32_t id : hit) {
         const auto it = buildings_.find(id);
         if (it != buildings_.end() && building_damage > 0) damage_building(it->second, building_damage, 255);
@@ -422,12 +422,12 @@ void Sim::strike(const Omen& o) {
             break;
         case Power::Plague: {
             for (auto& [id, u] : units_) {
-                if (u.hp <= 0) continue;
+                if (u.hp <= 0 || gods_spare(u.owner)) continue;
                 damage_unit(u, std::max(1, stats_of(u.kind).hp * g.plague_pct / 100), 255);
                 ++effect;
             }
             for (auto& [id, h] : heroes_)
-                if (h.alive && !in_maze(h.pos)) damage_hero(h, std::max(1, hero_max_hp(h.owner) * g.plague_pct / 100), 0, false);
+                if (h.alive && !gods_spare(h.owner) && !in_maze(h.pos)) damage_hero(h, std::max(1, hero_max_hp(h.owner) * g.plague_pct / 100), 0, false);
             std::vector<std::pair<uint32_t, int>> sick;
             for (const auto& [id, b] : beasts_)
                 if (b.hp > 0 && !in_maze(b.pos)) sick.push_back({id, std::max(1, beast_max_hp(b.kind) * g.plague_pct / 100)});

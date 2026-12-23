@@ -75,6 +75,7 @@ var drag_from := Vector2.ZERO
 var drag_to := Vector2.ZERO
 var hud
 var lost_map: MazeMapHud  # our units cast into the Labyrinth are steered from here
+var relations: RelationsMenu
 var help_overlay: HelpOverlay
 var intro_banner: IntroBanner
 var fog_mat: ShaderMaterial
@@ -156,6 +157,9 @@ func setup(p_map_name: String = "") -> void:
 	help_overlay = HelpOverlay.make(seat_faction if (gods_panel != null or athens) else Net.FACTION_THEBES)
 	add_child(help_overlay)
 	add_child(DealPopup.new())  # pacts: Enter takes one, \ passes
+	if seat_faction != Net.FACTION_SPECTATOR:
+		relations = RelationsMenu.make(seat_faction, match_state, func(cmd: Dictionary): net.send_command(cmd))
+		add_child(relations)
 	if gods_panel != null:
 		hud.bottom_panel.visible = false
 	var _oa: Dictionary = Net.get_meta("args") if Net.has_meta("args") else {}
@@ -165,18 +169,19 @@ func setup(p_map_name: String = "") -> void:
 				"Click a power or press its key. Aimed powers then need a click on the map.",
 				"Powers cost Devotion, which the cities' followers and the Spartan's deeds give you (V shows how much).",
 				"Offer a player a pact: a task for a lasting boon. You gain when they take it and do it, and they suffer if they fail.",
+				"Your powers strike everyone except those you set to friend (`).",
 			])
 		elif seat_faction == Net.FACTION_MERCHANTS:
 			intro_banner = IntroBanner.make("You run the Exchange. Win by profit: every 20 Silver earned is a Kleos.", [
 				"Every sale over your counter pays you. Keys 1-5 raise a price (5 is your cut at the dock), Shift lowers it.",
 				"Press S to send a ship: 80 Silver out, 120 back.",
-				"Press C for a caravan to work the trade posts, and G for a guard, who cuts what the Spartan can loot.",
+				"Press C for a caravan to work the trade posts, and G for a guard, who cuts what the Spartan can loot and attacks your enemies (` sets them).",
 			])
 		elif athens:
 			intro_banner = IntroBanner.make("You run Athens. Win by trade: Grain and Arms sold earn Kleos.", [
 				"Workers wait for orders: pick them and right click your Farm to grow Grain. Press 1 at your Agora for more.",
 				"Press 2 for a Trader, then right click your Farm with it: it runs Grain to your Workshop (Arms) and the port.",
-				"Thebes buy your Arms. Select the Workshop and press 4 to raise a Hoplite (1 Arm) and guard the town from the Spartan.",
+				"Everyone starts neutral: ` sets Friend or Enemy. Thebes buy your Arms. Select the Workshop and press 4 to raise a Hoplite (1 Arm) and guard the town from the Spartan.",
 				"Right click their Sawmill with a Trader to buy timber, doubling your Arms. Pacts (O) pay both cities Kleos.",
 				"Traders are raided on the road: select Hoplites and right click a Trader to escort it.",
 			], 30.0)
@@ -186,7 +191,7 @@ func setup(p_map_name: String = "") -> void:
 				"Click a Worker to build (a Sawmill first), then right click Workers onto it to cut wood. Press 4 for more Workers.",
 				"Kleos wins: tear down Standards and corner the hero. Building, training, held mines and watch-fires score too.",
 				"Athens sells Arms: select a unit, press H. For 2 Arms take a doctrine (Z X C T R); the Scouts line says which one you need.",
-				"Right click an Athenian Farm with a Trader to buy Grain (J feeds it to the army). Athens buys timber (Y).",
+				"Right click an Athenian Farm with a Trader to buy Grain (J feeds it to the army). Athens buys your timber. ` sets who is friend or enemy (all start neutral).",
 				"Traders are raided on the road: select fighters and right click a Trader to escort it.",
 			], 30.0)
 		intro_banner.top_y = 190.0
@@ -1911,13 +1916,15 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_G: send_to_shop()
 			KEY_Z: arms_policy(1) if athens else doctrine(1)
 			KEY_X: arms_policy(2) if athens else doctrine(2)
-			KEY_C: arms_policy(3) if athens else doctrine(3)
+			KEY_C:
+				if not athens: doctrine(3)
 			KEY_T: doctrine(4)
 			KEY_R: doctrine(5)
 			KEY_H: send_to_workshop()
-			KEY_U: safe_passage()
-			KEY_Y: market_policy() if athens else timber_policy()
-			KEY_J: grain_ban() if athens else rations_policy()
+			KEY_Y:
+				if athens: market_policy()
+			KEY_J:
+				if not athens: rations_policy()
 			KEY_O: sign_pact()
 			KEY_I: hire_guard()
 			KEY_P: make_offering()
@@ -1938,26 +1945,12 @@ func unit_near_shop() -> bool:
 			return true
 	return false
 
-## Offer the Spartan safe passage while he carries goods, or withdraw it (docs/features/safe-passage.md).
-func safe_passage() -> void:
-	if is_scarce():
-		net.send_command({"t": "cmd", "type": "sell", "conduct": 1})
-
-## Whether Athens may buy wood at our Sawmills.
-func timber_policy() -> void:
-	if net != null and not athens and is_scarce():
-		net.send_command({"t": "cmd", "type": "trade", "act": 21 if int(match_state().get("timber_refused", 0)) == 1 else 22})
-
 ## Whether our Traders sell Athenian Grain at the port or bring it home to feed the army.
 func rations_policy() -> void:
 	if net != null and not athens and is_scarce():
 		net.send_command({"t": "cmd", "type": "trade", "act": 23 if int(match_state().get("rations", 0)) == 1 else 24})
 
-## Athens: whether Theban Traders may buy at our Farms, and whether our own Grain goes to the forge or to market.
-func grain_ban() -> void:
-	if net != null and athens and is_scarce():
-		net.send_command({"t": "cmd", "type": "trade", "act": 25 if int(match_state().get("grain_kept", 0)) == 1 else 26})
-
+## Athens: whether our own Grain goes to the forge or to market.
 func market_policy() -> void:
 	if net != null and athens and is_scarce():
 		net.send_command({"t": "cmd", "type": "trade", "act": 27 if int(match_state().get("market_first", 0)) == 1 else 28})
@@ -2019,25 +2012,33 @@ func buy(item: int) -> void:
 
 # ---- commands -------------------------------------------------------------------------
 
-## Where the work is, if Workers are picked and the click is on a job for them: a mine (Thebes), one of our Sawmills or
-## Farms, or a building of ours still going up. Else null.
+## Where the work is, if Workers are picked and the click is on a job for them. Else null.
 func job_at(screen: Vector2) -> Variant:
-	if not _picked(4):
-		return null
+	return _spot_under(screen, _job_spots())
+
+## The place to trade at, if Traders are picked and the click is on one. Else null.
+func stop_at(screen: Vector2) -> Variant:
+	return _spot_under(screen, _stop_spots())
+
+## Jobs for the picked Workers (none if none are picked): a mine (Thebes), one of our Sawmills or Farms, or a building
+## of ours still going up.
+func _job_spots() -> Array:
 	var spots := []
+	if not _picked(4):
+		return spots
 	for id in ents:
 		var e = ents[id]
 		var site: bool = e.own and e.group in ["field", "sawmill"] and (e.get("building", false) or int(e.kind) in [4, 7])
 		if site or (e.group == "node" and not athens):
 			spots.append(e.node.position)
-	return _spot_under(screen, spots)
+	return spots
 
-## The place to trade at, if Traders are picked and the click is on one: a post, the port, the Exchange, the Farms,
-## forges and Sawmills that trade with this city, or home (Thebes, for Grain to eat). Else null.
-func stop_at(screen: Vector2) -> Variant:
-	if not _picked(7):
-		return null
+## Places for the picked Traders: a post, the port, the Exchange, the Farms, forges and Sawmills that trade with this
+## city, or home (Thebes, for Grain to eat).
+func _stop_spots() -> Array:
 	var spots := []
+	if not _picked(7):
+		return spots
 	for o in _world.get("objectives", []):
 		if int(o[1]) == 4:
 			spots.append(Vector3(float(o[2]), _gy(float(o[2]), float(o[3])), float(o[3])))
@@ -2052,7 +2053,16 @@ func stop_at(screen: Vector2) -> Variant:
 		var k := int(e.kind)
 		if (e.own and k in [7, 8]) or (not e.own and k == 4) if athens else (not e.own and k == 7) or (e.own and k == 2):
 			spots.append(e.node.position)
-	return _spot_under(screen, spots)
+	return spots
+
+func _spot_near(world: Vector2, spots: Array, reach: float) -> Variant:
+	var best = null
+	for at in spots:
+		var d := Vector2(at.x, at.z).distance_to(world)
+		if d <= reach:
+			best = at
+			reach = d
+	return best
 
 func _picked(kind: int) -> bool:
 	return selected.keys().any(func(id): return ents.has(id) and ents[id].group == "unit" and int(ents[id].kind) == kind)
@@ -2094,18 +2104,24 @@ func issue_at(screen: Vector2, type: String, then := false) -> void:
 	var g = ground_point(screen)
 	if g == null:
 		return
-	var site = job_at(screen)
+	_order(g, job_at(screen), stop_at(screen), type, then)
+
+## The same order given on the minimap: a click near a job or a place to trade at (it is a small map) means that one.
+func issue_on_map(world: Vector2, reach: float, type: String, then := false) -> void:
+	var at := Vector3(world.x, _gy(world.x, world.y), world.y)
+	_order(at, _spot_near(world, _job_spots(), reach), _spot_near(world, _stop_spots(), reach), type, then)
+
+func _order(g: Vector3, site: Variant, stop: Variant, type: String, then: bool) -> void:
+	if not selected.is_empty():
+		_voice("order")
 	if site != null:  # Workers picked and a mine, Sawmill, Farm or building site clicked: that is their job
 		g = site
 		var workers := selected.keys().filter(func(id): return ents.has(id) and ents[id].group == "unit" and int(ents[id].kind) == 4).size()
 		if workers > 3 and not ents.values().any(func(e): return e.get("building", false) and e.node.position == site):
 			hud.toast("Only 3 Workers are any use at one mine, Sawmill or Farm: send the others elsewhere")
-	var stop = stop_at(screen)
 	if stop != null:  # Traders picked and a place to trade at clicked: that is their route (Shift: its other end)
 		g = stop
 		hud.toast("Route changed: the Trader works between those two" if then else "Trade route set. Shift + right click another place to set its other end")
-	if not selected.is_empty():
-		_voice("order")
 	command(type, Vector2(g.x, g.z), then)
 	_burst(Vector3(g.x, 0, g.z), Color(0.5, 1, 0.5) if type == "move" else Color(1, 0.5, 0.3), 0.8)
 

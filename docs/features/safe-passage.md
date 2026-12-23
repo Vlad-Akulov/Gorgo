@@ -1,5 +1,7 @@
 # Safe passage
 
+> The `U` switch is gone: a city offers safe passage by setting Sparta to friendly (docs/features/relations.md).
+
 Killing a Spartan on sight should not always be the best move. A city that wants what he carries can protect him.
 
 - **U** (or the button) in the Thebes or Athens view offers safe passage, and withdraws it. Scarce economy only.

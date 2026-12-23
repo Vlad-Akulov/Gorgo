@@ -296,11 +296,8 @@ func _on_cue(ev: Dictionary) -> void:
 				_say("Your fighters seized an Athenian cart's load", gold)
 			elif f == Net.FACTION_ATHENS:
 				_say("Thebes seized a cart's load on the road: escort your Traders", red, URGENT)
-		"grain_ban":
-			if f == Net.FACTION_THEBES:
-				_say("Athens close their Farms to you: your fighters may now seize their carts" if a == 1 else "Athens open their Farms to your Traders again", red if a == 1 else gold)
-			elif f == Net.FACTION_ATHENS:
-				_say("Your Farms are closed to Thebes" if a == 1 else "Thebes may buy at your Farms again", gold)
+		"relation":
+			_relation(a, int(ev.get("b", 0)), value, f)
 		"festival":
 			if f == Net.FACTION_MERCHANTS:
 				_say("Your festival is on: every 2 Grain the cities bring to the port is a Kleos" if a == 1 else "The festival is over: %d Grain was brought" % value, gold)
@@ -317,10 +314,9 @@ func _on_cue(ev: Dictionary) -> void:
 					4, 5: _say("Pact missed. %s" % cost, red)
 		"arms_policy":
 			if f == Net.FACTION_THEBES:
-				_say(["Athens sells you Arms at the fair price again: %d silver" % value, "Athens raises the price of Arms to %d silver: your doctrines cost more" % value,
-					"Athens refuses you Arms! H now smuggles them through the Exchange at double the price, and your fighters may seize Athens' carts"][clampi(a, 0, 2)], gold if a == 0 else red, URGENT)
+				_say(["Athens sells you Arms at the fair price again: %d silver" % value, "Athens raises the price of Arms to %d silver: your doctrines cost more" % value][clampi(a, 0, 1)], gold if a == 0 else red, URGENT)
 			elif f == Net.FACTION_ATHENS:
-				_say(["You sell Thebes Arms at the fair price", "You raise the price of Arms to Thebes", "You refuse Thebes any Arms"][clampi(a, 0, 2)], gold)
+				_say(["You sell Thebes Arms at the fair price", "You raise the price of Arms to Thebes"][clampi(a, 0, 1)], gold)
 		"arms_bought":
 			if mine:
 				_sale("arms", "Bought Arms: %d silver", value)
@@ -544,3 +540,19 @@ static func doctrine_result(id: int, value: int) -> String:
 		5:
 			return "Smugglers ended: the Merchants' prices are back"
 	return ""
+
+
+## `who` changed what they hold toward `toward` (factions). Value: 0 neutral, 1 friendly, 2 enemy; +4 when a blow did it.
+func _relation(who: int, toward: int, value: int, f: int) -> void:
+	var red := Color("ff7060")
+	var gold := Color("ffd060")
+	var stance := value & 3
+	var by_blow := value & 4 != 0
+	var them: String = str(RelationsMenu.NAMES.get(who if toward == f else toward, "They"))
+	if toward == f:
+		if by_blow:
+			_say(("%s: you drew blood, and are now their enemy" if stance == 2 else "You hit %s, who hold you a friend") % them, red)
+		else:
+			_say(["%s are neutral toward you again", "%s hold you a friend", "%s declare you an enemy"][clampi(stance, 0, 2)] % them, red if stance == 2 else gold, URGENT if stance == 2 else 0)
+	elif who == f and by_blow:
+		_say(("%s hit you and are now your enemy (` to change)" if stance == 2 else "%s hit you, and you hold them a friend (` to change)") % them, red, URGENT)

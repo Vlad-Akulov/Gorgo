@@ -241,7 +241,7 @@ void Sim::arc_from(Vec2 at, uint32_t struck, int damage, uint8_t owner) {
     Unit* next = nullptr;
     float best = kArcRadius;
     for (auto& [id, o] : units_) {
-        if (id == struck || o.hp <= 0 || o.owner == owner) continue;
+        if (id == struck || o.hp <= 0 || o.owner == owner || friendly(owner, o.owner)) continue;
         const float d = distance(o.pos, at);
         if (d < best) best = d, next = &o;
     }
@@ -254,7 +254,7 @@ void Sim::arc_from(Vec2 at, uint32_t struck, int damage, uint8_t owner) {
 
 void Sim::splash(Vec2 at, float radius, int damage, const WeaponDef& w, uint8_t owner, uint32_t except) {
     for (auto& [id, u] : units_) {
-        if (u.hp <= 0 || id == except) continue;
+        if (u.hp <= 0 || id == except || friendly(owner, u.owner)) continue;
         const float d = distance(u.pos, at);
         if (d > radius + stats_of(u.kind).radius) continue;
         const Vec2 away = d > 0.01f ? normalized(u.pos - at) : Vec2{1, 0};
@@ -297,7 +297,7 @@ void Sim::swing_weapon(Hero& h, const WeaponDef& w) {
         return d < 0.3f || dot2(normalized(v), dir) >= half_cos;
     };
     for (auto& [id, u] : units_) {
-        if (u.hp <= 0 || !in_arc(u.pos, stats_of(u.kind).radius)) continue;
+        if (u.hp <= 0 || friendly(h.owner, u.owner) || !in_arc(u.pos, stats_of(u.kind).radius)) continue;
         const Vec2 away = normalized(u.pos - h.pos);
         // a swing guarded by a shield from the front: a sword is turned aside, a maul is not
         apply_weapon_hit(u, w, damage, full_circle ? away : dir, h.owner, w.base != WeaponBase::Maul);
@@ -313,7 +313,7 @@ void Sim::swing_weapon(Hero& h, const WeaponDef& w) {
         if (hit) hit_divine(did, damage, h.owner);
     }
     for (auto& [id, b] : buildings_)
-        if (b.hp > 0 && b.faction == Faction::Thebes && in_arc(b.pos, 2.0f)) damage_building(b, damage, h.owner);
+        if (b.hp > 0 && b.faction == Faction::Thebes && !friendly(h.owner, b.owner) && in_arc(b.pos, 2.0f)) damage_building(b, damage, h.owner);
 }
 
 void Sim::tick_status(float dt) {
@@ -383,7 +383,7 @@ void Sim::tick_projectiles(float dt) {
             }
             if (p.at_hero) {
                 for (auto& [hid, hero] : heroes_) {
-                    if (!hero.alive || spares(p.owner, hero) || distance(hero.pos, p.pos) > 0.75f) continue;
+                    if (!hero.alive || friendly(p.owner, hero.owner) || distance(hero.pos, p.pos) > 0.75f) continue;
                     if (p.z < hero.z - 0.2f || p.z > hero.z + 2.0f) continue;
                     const bool fresh = hero.guard_for > 0 && hero.guard_for <= kReturnWindow;  // bashing into it counts
                     if (fresh && dot2(flat, dir_of(hero.yaw)) < -0.4f) {
@@ -391,7 +391,7 @@ void Sim::tick_projectiles(float dt) {
                     } else if (shield_faces(hero, flat)) {
                         done = true, what = 6;  // rang off the shield
                     } else {
-                        damage_hero(hero, p.damage, p.kleos_pct, p.armored);
+                        damage_hero(hero, p.damage, p.kleos_pct, p.armored, p.owner);
                         done = true, what = 7;
                     }
                     hit_unit = hid;
@@ -400,7 +400,7 @@ void Sim::tick_projectiles(float dt) {
                 continue;  // it hurts nobody else
             }
             for (auto& [id, u] : units_) {
-                if (u.hp <= 0 || u.owner == p.owner) continue;
+                if (u.hp <= 0 || u.owner == p.owner || friendly(p.owner, u.owner)) continue;
                 const float r = stats_of(u.kind).radius + 0.3f;
                 // anywhere it has been in the last moment counts: the player aims at a slightly old picture
                 if (segment_distance(p.pos, u.seen, u.pos) > r) continue;
@@ -430,7 +430,7 @@ void Sim::tick_projectiles(float dt) {
             }
             if (done) break;
             for (auto& [id, b] : buildings_) {
-                if (b.hp <= 0 || b.faction != Faction::Thebes || p.z - map_->ground_height(b.pos) > 5.0f) continue;
+                if (b.hp <= 0 || b.faction != Faction::Thebes || friendly(p.owner, b.owner) || p.z - map_->ground_height(b.pos) > 5.0f) continue;
                 if (distance(b.pos, p.pos) > 2.2f) continue;
                 damage_building(b, p.damage, p.owner);
                 done = true, what = 4;

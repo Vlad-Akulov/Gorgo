@@ -125,12 +125,13 @@ TEST(athens_prices_arms_and_a_refused_thebes_can_still_get_them) {
         c.building = kArmsPolicyAct - 1 + act;
         return r.sim.command(at, c);
     };
-    CHECK(policy(4) == CommandResult::Invalid);
+    CHECK(policy(3) == CommandResult::Invalid);
     CHECK(policy(2) == CommandResult::Ok);
     CHECK_EQ(r.sim.workshop_arm_price(), r.sim.config().athens.dear_arm_price);
-    CHECK(policy(3) == CommandResult::QueueFull);  // not twice in a breath
+    CHECK(policy(1) == CommandResult::QueueFull);  // not twice in a breath
     for (int i = 0; i < int(21 * r.sim.config().tick_hz); ++i) r.sim.tick();
-    CHECK(policy(3) == CommandResult::Ok);
+    CHECK(policy(1) == CommandResult::Ok);
+    CHECK(r.sim.set_stance(at, Faction::Thebes, Stance::Enemy) == CommandResult::Ok);  // Athens shut them out
     r.sim.spawn_unit(r.th, UnitKind::Shieldwall, r.sim.shop().pos);
     r.sim.give_silver_for_tests(r.th, r.sim.config().athens.smuggled_arm_price);
     r.sim.tick();

@@ -31,7 +31,6 @@ struct AdamantConfig {
 };
 
 // Command::Type::Sell with one of these as `building`: the pelts (or the adamantium) go to that city.
-inline constexpr uint32_t kOfferConduct = 0xFFFFFFC2u;  // Command::Sell from a city: offer safe passage, or withdraw it
 inline constexpr int kConductPayPct = 50;                // extra Drachma for a delivery made under it (the city pays double)
 inline constexpr float kConductBrokenS = 30.0f;
 inline constexpr uint32_t kPeltsToThebes = 0xFFFFFFF2u;

@@ -367,6 +367,28 @@ func _idle_key() -> void:
 	view.selected.clear()
 
 
+## A right click on the minimap orders the selection to that spot, and a job near the click is taken as meant.
+func _map_order() -> void:
+	var workers := _own(4)
+	var site: Node3D = null
+	for id in view.ents:
+		var en = view.ents[id]
+		if en.group == ("sawmill" if view.athens else "node") and (not view.athens or (en.own and int(en.kind) == 7)):
+			site = en.node
+			break
+	var mm: Control = view.hud.minimap
+	if workers.is_empty() or site == null or mm == null:
+		expect("a Worker, a job and the minimap", false)
+		return
+	view.selected.clear()
+	view.selected[workers[0]] = true
+	sent.clear()
+	var at := Vector2(site.position.x, site.position.z)
+	mouse(mm.global_position + mm._to_px(at) + Vector2(2, 0), MOUSE_BUTTON_RIGHT)
+	expect("Right click by a job on the minimap sends the Worker to it", sent.any(func(m): return m.get("type", "") == "move" and Vector2(float(m.x), float(m.y)).distance_to(at) < 0.1))
+	view.selected.clear()
+
+
 ## Clicking a thing opens its trade choices beside it; each row sends what its key sends.
 func _click_menus(rows: Array) -> void:
 	var menu: Node = view.hud.get_node("ContextMenu")
@@ -396,8 +418,12 @@ func _click_menus(rows: Array) -> void:
 		click(button(menu, row[1]), "%s: %s" % row.slice(0, 2))
 		# (a switch sends whichever way it is not set now)
 		var want: Dictionary = row[2]
+		if want.is_empty():  # a row that opens the relations panel
+			expect("%s row '%s' opens Relations" % row.slice(0, 2), view.relations.is_open())
+			view.relations.close()
+			continue
 		var back := want.duplicate()
-		if back.get("act", 0) in [22, 24, 26, 28]:
+		if back.get("act", 0) in [24, 28]:
 			back["act"] -= 1
 		expect("%s row '%s' sends its order" % row.slice(0, 2), sent_cmd(want) or sent_cmd(back))
 	key(KEY_ESCAPE)
@@ -419,6 +445,7 @@ func _test_thebes() -> void:
 	await frames(20)
 	await _common_rts()
 	_build_keys([[KEY_B, 2], [KEY_V, 4], [KEY_N, 5], [KEY_M, 6], [KEY_K, 9]])
+	await _map_order()
 	await _idle_key()
 	await _task_worker("node", -1, "mine")
 	await _builder_menu()
@@ -427,15 +454,14 @@ func _test_thebes() -> void:
 		_sow(s[0], s[1], s[2])
 	for d in [[KEY_Z, 1], [KEY_X, 2], [KEY_C, 3], [KEY_T, 4], [KEY_R, 5]]:
 		press(d[0], {"type": "trade", "act": d[1]}, "%s takes doctrine %d" % [OS.get_keycode_string(d[0]), d[1]])
-	press(KEY_U, {"type": "sell", "conduct": 1}, "U offers safe passage")
-	press(KEY_Y, {"type": "trade", "act": 22}, "Y keeps the timber")
+	await _relations(view.relations, 8)
 	press(KEY_J, {"type": "trade", "act": 24}, "J brings the Grain home")
 	press(KEY_O, {"type": "trade", "act": 31}, "O signs the pact")
 	press(KEY_I, {"type": "trade", "act": 33}, "I hires a guard")
 	press(KEY_P, {"type": "trade", "act": 34}, "P makes an offering")
-	await _click_menus([["sawmill", "Y  ", {"type": "trade", "act": 22}], ["trader", "J  ", {"type": "trade", "act": 24}],
+	await _click_menus([["trader", "J  ", {"type": "trade", "act": 24}],
 			["their_farm", "J  ", {"type": "trade", "act": 24}], ["their_workshop", "H  ", {"type": "move"}],
-			["exchange", "G  ", {"type": "move"}], ["spartan", "U  ", {"type": "sell", "conduct": 1}]])
+			["exchange", "G  ", {"type": "move"}], ["spartan", "`  Relations", {}]])
 	view.selected.clear()
 	quiet(KEY_G, "G with nothing selected only says so")
 	view.select_all_own()
@@ -462,8 +488,6 @@ func _test_thebes() -> void:
 		var d: Button = hud.doctrine_buttons[i + 1]
 		click(d, "doctrine %d" % (i + 1))
 		expect("doctrine button %d" % (i + 1), sent_cmd({"type": "trade", "act": i + 1}))
-	click(hud.safe_button, "safe passage")
-	expect("U Safe passage button", sent_cmd({"type": "sell", "conduct": 1}))
 	view.select_all_own()
 	await frames(3)
 	click(button(hud, "G Shop"), "G Shop")
@@ -493,6 +517,7 @@ func _test_athens() -> void:
 	view.select_all_own()
 	await _common_rts()
 	_build_keys([[KEY_B, 2], [KEY_V, 7], [KEY_N, 8], [KEY_K, 9]])
+	await _map_order()
 	await _idle_key()
 	await _task_worker("sawmill", 7, "Farm")
 	await _task_trader()
@@ -504,20 +529,36 @@ func _test_athens() -> void:
 		view.cancel_build()
 		quiet(code, "%s orders nothing for Athens" % OS.get_keycode_string(code))
 		expect("%s places nothing for Athens" % OS.get_keycode_string(code), not view.build_mode)
-	for spec in [[KEY_Z, 11, "Z sells Arms at the fair price"], [KEY_X, 12, "X charges Thebes dear"], [KEY_C, 13, "C refuses Thebes Arms"]]:
+	for spec in [[KEY_Z, 11, "Z sells Arms at the fair price"], [KEY_X, 12, "X charges Thebes dear"]]:
 		press(spec[0], {"type": "trade", "act": spec[1]}, spec[2])
 	press(KEY_Y, {"type": "trade", "act": 28}, "Y sends the Grain to market")
-	press(KEY_J, {"type": "trade", "act": 26}, "J closes the Farms to Thebes")
 	press(KEY_O, {"type": "trade", "act": 31}, "O signs the pact")
 	press(KEY_I, {"type": "trade", "act": 33}, "I hires a guard")
 	press(KEY_P, {"type": "trade", "act": 34}, "P makes an offering")
-	press(KEY_U, {"type": "sell", "conduct": 1}, "U offers safe passage")
-	await _click_menus([["farm", "J  ", {"type": "trade", "act": 26}], ["farm", "Y  ", {"type": "trade", "act": 28}],
-			["workshop", "Z  ", {"type": "trade", "act": 11}], ["workshop", "C  ", {"type": "trade", "act": 13}],
-			["trader", "Y  ", {"type": "trade", "act": 28}], ["spartan", "U  ", {"type": "sell", "conduct": 1}]])
+	await _relations(view.relations, 2)
+	await _click_menus([["farm", "Y  ", {"type": "trade", "act": 28}],
+			["workshop", "Z  ", {"type": "trade", "act": 11}], ["workshop", "X  ", {"type": "trade", "act": 12}],
+			["trader", "Y  ", {"type": "trade", "act": 28}], ["spartan", "`  Relations", {}]])
 	for s in [["1 Worker", 4], ["2 Trader", 7], ["3 Slinger", 5]]:
 		click(button(view.hud, s[0]), s[0])
 		expect("%s button raises it" % s[0], sent_cmd({"type": "sow", "kind": s[1]}))
+
+
+## The relations panel: ` opens it, a button says what we hold toward a faction, ` closes it.
+func _relations(menu: Node, other: int) -> void:
+	await frames(10)  # the match state names who is playing
+	sent.clear()
+	key(KEY_QUOTELEFT)
+	await frames(3)
+	expect("` opens Relations", menu.is_open())
+	for s in [2, 1, 0]:
+		var b: Button = menu._rows[other].buttons[s]
+		sent.clear()
+		click(b, "relations %d" % s)
+		expect("Relations button %d toward %d" % [s, other], sent_cmd({"type": "relation", "faction": other, "stance": s}))
+	key(KEY_QUOTELEFT)
+	await frames(3)
+	expect("` closes Relations", not menu.is_open())
 
 
 ## Watchers have no town: the town's keys must do nothing at all.
@@ -541,6 +582,7 @@ func _devout() -> void:
 func _test_gods() -> void:
 	hook = _devout
 	await frames(20)
+	await _relations(view.relations, 2)
 	var p: Node = view.gods_panel
 	var keys := {KEY_1: 1, KEY_2: 2, KEY_3: 3, KEY_4: 4, KEY_5: 5, KEY_6: 6, KEY_7: 7, KEY_8: 8, KEY_9: 9, KEY_0: 10, KEY_MINUS: 11, KEY_EQUAL: 12}
 	var names := {1: "Lame foot", 2: "Bad harvest", 3: "Market fever", 4: "Earthquake", 5: "Summon beast", 6: "Stillness", 7: "Rouse the beasts",
@@ -597,6 +639,7 @@ func _monied() -> void:
 func _test_merchants() -> void:
 	hook = _monied
 	await frames(20)
+	await _relations(view.relations, 2)
 	var p: Node = view.gods_panel
 	for g in 5:
 		press(KEY_1 + g, {"type": "trade", "act": 1, "a": g + 1, "b": 110}, "%d raises price %d" % [g + 1, g + 1])
@@ -690,6 +733,7 @@ func _at_the_shop() -> void:
 
 
 func _test_sparta() -> void:
+	await _relations(view._relations, 2)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	var moves := {KEY_W: ["my", 127], KEY_S: ["my", -127], KEY_D: ["mx", 127], KEY_A: ["mx", -127]}
 	var bits := {KEY_SPACE: view.BTN_JUMP, KEY_SHIFT: view.BTN_BASH, KEY_E: view.BTN_PLANT, KEY_F: view.BTN_USE, KEY_Q: view.BTN_CRY,

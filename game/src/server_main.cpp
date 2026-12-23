@@ -89,6 +89,7 @@ int main(int argc, char** argv) {
     if (match_seconds > 0) cfg.sim.match_seconds = float(match_seconds);
     cfg.sim.economy.tiered = !classic_economy;  // wood, sawmills and blueprints (docs/prototype.md)
     cfg.sim.economy.scarce = !classic_economy;  // small prices and a slow start (docs/features/scarce-economy.md)
+    cfg.sim.neutral_start = true;  // nobody is at war until they say so or are hit (docs/features/relations.md)
     cfg.gods_bot = !no_gods_bot;
     if (!monsters_path.empty()) {  // roaming monsters from a map's `monsters` list; the map must share the sim map's frame
         cfg.monsters = MonsterHost::load(monsters_path, behavior_dir, &err);

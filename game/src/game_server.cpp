@@ -702,8 +702,6 @@ void GameServer::publish() {
                                     (std::min<int>(p->upgrades[size_t(Item::ForcedMarch)], 3) << 2) | (std::min<int>(p->upgrades[size_t(Item::BronzePlates)], 3) << 4) | ((sim_->threat() & 3) << 6));  // bits 6-7: the Intel (low two bits; the high bit rides atop the pop cap)
             if (sim_->threat() & 4) s.reserved[3] |= 0x80;
         }
-        if (p->faction == Faction::Thebes || p->faction == Faction::Athens)  // a city: bit 0 = offering safe passage, bit 1 = the Spartan broke it for now
-            s.city_gear = uint8_t((p->conduct ? 1 : 0) | (p->conduct && p->conduct_broken > 0 ? 2 : 0));
         if (p->faction == Faction::Merchants)  // (no city's flags to carry: the byte is the harbour fee, as a percent of its usual rate)
             s.city_gear = uint8_t(std::clamp(sim_->merchant().price_pct[5], 0, 255));
         if (p->faction == Faction::Sparta) {  // what each city would gain from his pelts (tannery.h)
@@ -756,11 +754,20 @@ void GameServer::publish() {
         s.reserved[5] = uint8_t(pact.done);
         s.reserved[6] = uint8_t(std::clamp(int(std::ceil(pact.left)), 0, 255));
         s.reserved[7] = uint8_t(std::min(15, sim_->loaded_carts(Faction::Thebes)) | (std::min(15, sim_->loaded_carts(Faction::Athens)) << 4));
-        s.reserved[0] = uint8_t(uint8_t(sim_->arms_policy()) | (sim_->timber_refused() ? 0x80 : 0));
+        const bool open = sim_->trade_open(Faction::Athens, Faction::Thebes);
+        s.reserved[0] = uint8_t(open ? uint8_t(sim_->arms_policy()) : 2 | 4 | 0x80);  // shut: no Arms (2), no Grain (4), no timber (0x80)
         for (uint8_t i = 0; i < seats_.size(); ++i)  // bit 2: Athens keep their Grain from Thebes; bit 3: it goes to market first
             if (const Player& pl = *sim_->player(i); pl.faction == Faction::Athens)
-                s.reserved[0] = uint8_t(s.reserved[0] | (pl.grain_kept ? 4 : 0) | (pl.market_first ? 8 : 0));
+                s.reserved[0] = uint8_t(s.reserved[0] | (pl.market_first ? 8 : 0));
         if (pact.kind == PactKind::Grain) s.reserved[0] = uint8_t(s.reserved[0] | 16);  // bit 4 (reserved[4] has room for two kinds)
+        for (size_t i = 0; i < sim_->player_count(); ++i) {  // who holds whom how: for every seat to see
+            const Player& a = *sim_->player(uint8_t(i));
+            const int row = relation_row(a.faction);
+            if (row < 0) continue;
+            uint16_t bits = kRelationPresent;
+            for (int k = 0; k < kRelationRows; ++k) bits = uint16_t(bits | (uint16_t(sim_->stance(a.index, kRelationFactions[k])) << (2 * k)));
+            s.relations[row] = bits;
+        }
         s.pack(out);
         upsert(sim_->match_entity(), kTypeMatch, buf, kMatchStateSize, {}, 0, Faction::None);
     }

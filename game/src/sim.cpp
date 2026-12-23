@@ -130,6 +130,7 @@ uint8_t Sim::add_player(Faction faction, const std::string& name, bool bot) {
     p.bot = bot;
     p.bronze = config_.start_bronze;
     if (config_.economy.tiered) p.wood = config_.economy.start_wood;
+    if (!config_.neutral_start && (faction == Faction::Thebes || faction == Faction::Athens || faction == Faction::Merchants)) p.toward[size_t(Faction::Sparta)] = Stance::Enemy;
     p.entity = new_id();
     players_.push_back(p);
     Player& player = players_.back();
@@ -276,6 +277,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
     if (player_index >= players_.size()) return CommandResult::NotAllowed;
     Player& p = players_[player_index];
     if (phase_ != kPhaseRunning) return CommandResult::MatchNotRunning;
+    if (c.type == Command::Type::Stance) return set_stance(player_index, Faction(c.building & 0xFF), Stance((c.building >> 8) & 0xFF));
     if (c.type == Command::Type::Buy || c.type == Command::Type::Loot || c.type == Command::Type::Sell) return trade_command(player_index, c);
     if (c.type == Command::Type::Power && (c.building == kDealAccept || c.building == kDealRefuse)) return deal_reply(player_index, c.building == kDealAccept);
     if (c.type == Command::Type::Power) return god_command(player_index, c);
@@ -513,7 +515,6 @@ void Sim::tick() {
     tick_merchants(dt);
     tick_athens(dt);
     tick_rations(dt);
-    tick_seizures();
     tick_pact(dt);
     tick_doctrine(dt);
     tick_tannery(dt);
@@ -774,9 +775,9 @@ void Sim::fire_javelin_dir(Hero& h, Vec2 dir, int damage_pct, const WeaponDef& w
         if (hit_t < best.t) best = {std::max(0.0f, hit_t), id, is_unit, is_beast, is_boss};
     };
     for (auto& [id, u] : units_)
-        if (u.hp > 0) consider(id, u.pos, stats_of(u.kind).radius, true);
+        if (u.hp > 0 && !friendly(h.owner, u.owner)) consider(id, u.pos, stats_of(u.kind).radius, true);
     for (auto& [id, b] : buildings_)
-        if (b.hp > 0 && b.faction == Faction::Thebes) consider(id, b.pos, kToothFieldRadius, false);
+        if (b.hp > 0 && b.faction == Faction::Thebes && !friendly(h.owner, b.owner)) consider(id, b.pos, kToothFieldRadius, false);
 
     for (auto& [id, b] : beasts_)
         if (b.hp > 0) consider(id, b.pos, beast_radius(b), false, true);
@@ -805,7 +806,7 @@ void Sim::bash_hit(Hero& h) {
     const Vec2 dir = direction_of(h.yaw);
     bashes_.push_back({h.id, h.pos, dir, kBashReach, bash_damage(h.owner)});
     for (auto& [id, u] : units_) {
-        if (u.hp <= 0) continue;
+        if (u.hp <= 0 || friendly(h.owner, u.owner)) continue;
         const Vec2 v = u.pos - h.pos;
         const float d = length(v);
         if (d > kBashReach + stats_of(u.kind).radius || dot(normalized(v), dir) < 0.35f) continue;
@@ -839,17 +840,16 @@ void Sim::plant_standard(Hero& h) {
     if (!map_->walkable(b.pos)) b.pos = h.pos;
     b.hp = kStandardHp;
     h.plant_cd = kPlantPeriod;
-    for (Player& q : players_)
-        if (q.conduct) q.conduct_broken = kConductBrokenS;  // a Standard is an act of war: nobody's protection covers it
+    for (const Player& q : players_) provoke(q.index, h.owner);  // a Standard is an act of war
     ++p.standards;
     emit({Event::Type::StandardPlanted, b.id, h.owner, b.pos, {}, 0});
     buildings_[b.id] = b;
 }
 
 void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
-    if (u.hp <= 0) return;
+    if (u.hp <= 0 || friendly(attacker_player, u.owner)) return;
+    provoke(u.owner, attacker_player);
     if (attacker_player < players_.size() && players_[attacker_player].faction == Faction::Sparta && u.owner < players_.size() && players_[u.owner].faction != Faction::Merchants) {
-        if (players_[u.owner].conduct) players_[u.owner].conduct_broken = kConductBrokenS;  // he drew blood under their protection
         if (players_[u.owner].faction == Faction::Thebes) intel_[0] += float(amount);  // the Thebes' scouts are watching
         if (doctrine_of(u.owner) == 1) {  // Phalanx
             const int blunted = std::max(1, amount * config_.doctrine.phalanx_taken_pct / 100);
@@ -864,6 +864,15 @@ void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
     if (u.hp <= 0) {
         if (hades_open()) add_shade(u);
         if (u.kind == UnitKind::Trader) emit({Event::Type::Raided, u.id, u.owner, u.pos, {}, u.cargo + u.timber});
+        // A city that cuts down an enemy's loaded Trader keeps the load: Grain sells for silver, timber goes on the pile.
+        if (u.kind == UnitKind::Trader && (u.cargo > 0 || u.timber > 0) && attacker_player < players_.size() &&
+            (players_[attacker_player].faction == Faction::Thebes || players_[attacker_player].faction == Faction::Athens)) {
+            Player& thief = players_[attacker_player];
+            thief.bronze += double(u.cargo * config_.trade.port_bronze);
+            thief.wood += u.timber;
+            emit({Event::Type::CartSeized, u.id, attacker_player, u.pos, {}, u.cargo + u.timber});
+            u.cargo = 0, u.timber = 0;
+        }
         emit({Event::Type::Kill, u.id, attacker_player, u.pos, {}, int(u.kind)});
         add_devotion(-config_.gods.per_follower_lost);  // a follower lost
         if (attacker_player < players_.size() && u.owner < players_.size() && players_[attacker_player].faction != players_[u.owner].faction && u.kind != UnitKind::Worker && u.kind != UnitKind::Trader)
@@ -879,7 +888,8 @@ void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
 }
 
 void Sim::damage_building(Building& b, int amount, uint8_t attacker_player) {
-    if (b.hp <= 0) return;
+    if (b.hp <= 0 || friendly(attacker_player, b.owner)) return;
+    provoke(b.owner, attacker_player);
     if (b.kind == BuildingKind::Standard && attacker_player < players_.size() && doctrine_of(attacker_player) == 2) {  // Sappers
         const int heavy = amount * config_.doctrine.sapper_standard_pct / 100;
         players_[attacker_player].doctrine_tally += float(std::max(0, std::min(heavy, b.hp) - amount));
@@ -948,8 +958,9 @@ bool Sim::set_hero_speed_pct(uint32_t hero_id, int pct) {
     return true;
 }
 
-void Sim::damage_hero(Hero& h, int amount, int kleos_pct, bool armored) {
-    if (!h.alive || h.shield > 0) return;
+void Sim::damage_hero(Hero& h, int amount, int kleos_pct, bool armored, uint8_t attacker) {
+    if (!h.alive || h.shield > 0 || friendly(attacker, h.owner)) return;
+    provoke(h.owner, attacker);
     if (armored && amount > 0) amount = std::max(1, amount * (100 - armor_pct(h.owner)) / 100);
     h.since_hurt = 0;
     h.regen_acc = 0;
@@ -996,18 +1007,31 @@ void Sim::tick_buildings(float dt) {
             Hero* target = nullptr;
             float best = config_.tower.range;
             for (auto& [hid, h] : heroes_) {
-                if (!h.alive || spares(b.owner, h)) continue;
+                if (!h.alive || !hostile(b.owner, h.owner)) continue;
                 const float d = distance(h.pos, b.pos);
                 if (d >= best) continue;
                 const Vec2 dir = normalized(h.pos - b.pos);
                 if (map_->ray_distance(b.pos, dir, d) < d - 0.5f) continue;  // a wall is in the way
                 best = d, target = &h;
             }
-            if (!target) { b.kleos_in = 0.2f; continue; }
+            Unit* foe = nullptr;
+            if (!target) {  // with no hero in sight, the bolts are for enemy units
+                for (auto& [uid, o] : units_) {
+                    if (o.hp <= 0 || !hostile(b.owner, o.owner)) continue;
+                    const float d = distance(o.pos, b.pos);
+                    if (d >= best || d < 0.1f || map_->ray_distance(b.pos, normalized(o.pos - b.pos), d) < d - 0.5f) continue;
+                    best = d, foe = &o;
+                }
+            }
+            if (!target && !foe) { b.kleos_in = 0.2f; continue; }
             b.kleos_in = config_.tower.period;
-            emit({Event::Type::Fire, b.id, b.owner, b.pos, normalized(target->pos - b.pos), int(best * 100.0f)});  // the far views' tracer
+            emit({Event::Type::Fire, b.id, b.owner, b.pos, normalized((target ? target->pos : foe->pos) - b.pos), int(best * 100.0f)});  // the far views' tracer
             const bool early = in_buildup() || config_.match_seconds - seconds_left_ < config_.tower.early_seconds;
             // bronze bolts punch through armor, but a shield turns them
+            if (foe) {
+                damage_unit(*foe, early ? config_.tower.damage_early : config_.tower.damage, b.owner);
+                continue;
+            }
             launch_at_hero(*target, b.pos, kTowerMuzzle, b.owner, kBoltCode, early ? config_.tower.damage_early : config_.tower.damage, 0.15f, 100, false);
             continue;
         }
@@ -1177,7 +1201,9 @@ void Sim::tick_mines(float dt) {
     for (auto& [id, n] : nodes_) {
         bool theban = false, hero = false;
         for (const auto& [uid, u] : units_) theban |= u.hp > 0 && distance(u.pos, n.pos) <= kMineRadius;
-        for (const auto& [hid, h] : heroes_) hero |= h.alive && distance(h.pos, n.pos) <= kMineRadius;
+        uint8_t raider = 255;
+        for (const auto& [hid, h] : heroes_)
+            if (h.alive && distance(h.pos, n.pos) <= kMineRadius) hero = true, raider = h.owner;
         const bool claiming = theban && !hero && n.owner != Faction::Thebes;
         const bool raiding = hero && !theban && n.owner == Faction::Thebes;
         if (!claiming && !raiding) {
@@ -1193,8 +1219,8 @@ void Sim::tick_mines(float dt) {
             for (Player& q : players_)
                 if (q.faction == Faction::Thebes && q.doctrine_left > 0 && q.doctrine == 3) q.doctrine_tally += 1;
         if (raiding)
-            for (Player& q : players_)
-                if (q.faction == Faction::Thebes && q.conduct) q.conduct_broken = kConductBrokenS;
+            for (const Player& q : players_)
+                if (q.faction == Faction::Thebes) provoke(q.index, raider);
         emit({Event::Type::MineChanged, n.id, uint32_t(n.owner), n.pos, {}, 0});
     }
 }

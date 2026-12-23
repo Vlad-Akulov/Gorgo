@@ -95,9 +95,9 @@ func _grain_row() -> Dictionary:  # Athens: where its Grain goes
 	return _row("Y  Grain goes to %s (switch)" % ("market" if market else "the forge"), view.market_policy)
 
 
-func _ban_row() -> Dictionary:
-	var kept := _flag("grain_kept") == 1
-	return _row("J  Thebes %s (switch)" % ("are kept out" if kept else "may buy Grain"), view.grain_ban)
+## Opens the relations panel: who may trade here and who is attacked.
+func _relations_row(about: String) -> Dictionary:
+	return _row("`  Relations: %s" % about, view.relations.open)
 
 
 func _hire_row() -> Dictionary:
@@ -142,16 +142,17 @@ func _athens(what: String) -> Dictionary:
 		"farm":
 			title = "Farm"
 			note = "Who gets the Grain your Workers grow."
-			rows = [_ban_row(), _grain_row()]
+			rows = [_relations_row("Thebes"), _grain_row()]
 			_pact_rows(rows)
 		"workshop":
 			title = "Workshop"
 			note = "What Thebes pay for an Arm."
 			var policy := clampi(_flag("arms_policy"), 0, 2)
-			for i in 3:
-				var label: String = ["Z  Sell at %d Silver" % view.arm_price(0), "X  Raise to %d Silver" % view.arm_price(1), "C  Refuse Thebes"][i]
+			for i in 2:
+				var label: String = ["Z  Sell at %d Silver" % view.arm_price(0), "X  Raise to %d Silver" % view.arm_price(1)][i]
 				rows.append(_row(label, view.arms_policy.bind(i + 1), i == policy))
 			rows.append(_grain_row())
+			rows.append(_relations_row("Thebes"))
 			_pact_rows(rows)
 		"home":
 			title = view.building_name(2)
@@ -169,7 +170,8 @@ func _athens(what: String) -> Dictionary:
 			rows = [_hire_row()]
 		"their_sawmill":
 			title = "Theban Sawmill"
-			note = "Right-click here with a Trader to buy timber while Thebes sell it: it doubles a Workshop's Arms."
+			note = "Right-click here with a Trader to buy timber while you are at peace: it doubles a Workshop's Arms."
+			rows = [_relations_row("Thebes")]
 		"spartan":
 			return _spartan()
 		_:
@@ -181,13 +183,12 @@ func _thebes(what: String) -> Dictionary:
 	var rows := []
 	var note := ""
 	var title := ""
-	var timber := _row("Y  Timber is %s (switch)" % ("kept at home" if _flag("timber_refused") == 1 else "for sale to Athens"), view.timber_policy)
 	var rations := _row("J  Grain goes to %s (switch)" % ("the army" if _flag("rations") == 1 else "the port"), view.rations_policy)
 	match what:
 		"sawmill":
 			title = "Sawmill"
 			note = "Athenian Traders buy your wood here."
-			rows = [timber]
+			rows = [_relations_row("Athens")]
 			_pact_rows(rows)
 		"home":
 			title = view.building_name(2)
@@ -202,13 +203,13 @@ func _thebes(what: String) -> Dictionary:
 			rows = [rations]
 		"their_farm":
 			title = "Athenian Farm"
-			note = "Athens have shut their Farms to you." if _flag("grain_kept") == 1 else "Your Traders buy Grain here."
-			rows = [rations]
+			note = "Shut to you: you are enemies." if _flag("grain_kept") == 1 else "Your Traders buy Grain here."
+			rows = [rations, _relations_row("Athens")]
 			_pact_rows(rows)
 		"their_workshop":
 			title = "Athenian Workshop"
 			var refused := _flag("arms_policy") == 2
-			note = "Athens refuse you: Arms are smuggled through the Exchange." if refused else "An Arm costs %d Silver here." % view.arm_price(clampi(_flag("arms_policy"), 0, 1))
+			note = "You are enemies: Arms are smuggled through the Exchange." if refused else "An Arm costs %d Silver here." % view.arm_price(clampi(_flag("arms_policy"), 0, 1))
 			rows = [_row("H  Send a unit for Arms", _send_unit.bind(view.send_to_workshop), false, "" if _runner() != 0 else "You have no fighter to send.")]
 			_pact_rows(rows)
 		"exchange":
@@ -226,12 +227,8 @@ func _thebes(what: String) -> Dictionary:
 
 
 func _spartan() -> Dictionary:
-	var me: Dictionary = view.me()
-	var on := int(me.get("conduct", 0)) == 1
-	var why := "Broken: wait before offering again." if int(me.get("conduct_broken", 0)) == 1 else ""
-	return {"title": "The Spartan", "note": "Safe passage: your city holds its blows while he carries goods to sell.",
-		"rows": [_row("U  Safe passage is %s (switch)" % ("offered" if on else "off"), view.safe_passage, on, why)]}
-
+	return {"title": "The Spartan", "note": "Friendly: your people let him by and pay half again for what he brings.",
+		"rows": [_relations_row("Sparta")]}
 
 ## The unit an errand goes to: what was selected at the click, else the fighter nearest the place.
 func _runner() -> int:

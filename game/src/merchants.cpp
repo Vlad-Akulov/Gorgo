@@ -186,7 +186,7 @@ bool Sim::land_import(Import cargo) {
     const bool arms = cargo == Import::ArmsForThebes;
     for (uint8_t i = 0; i < players_.size(); ++i) {
         Player& q = players_[i];
-        if (q.faction != (arms ? Faction::Thebes : Faction::Athens)) continue;
+        if (q.faction != (arms ? Faction::Thebes : Faction::Athens) || !trade_open(q.faction, Faction::Merchants)) continue;
         const int n = arms ? std::min(m.import_arms, config_.athens.theban_arms_cap - q.arms) : stack_timber(i, m.import_timber);
         if (n <= 0) return false;
         if (arms) q.arms += n;
@@ -211,7 +211,7 @@ void Sim::festival_sale(Player& seller, int grain) {
 CommandResult Sim::hire_guard(uint8_t player_index) {
     Player& p = players_[player_index];
     const MerchantConfig& m = config_.merchants;
-    if (!config_.economy.scarce || !has_merchants()) return CommandResult::NotAllowed;
+    if (!config_.economy.scarce || !has_merchants() || !trade_open(p.faction, Faction::Merchants)) return CommandResult::NotAllowed;
     int alive = 0;
     for (const auto& [id, u] : units_) alive += u.owner == player_index && u.hp > 0 && u.kind == UnitKind::Guard;
     if (alive >= m.hired_guards) return CommandResult::QueueFull;

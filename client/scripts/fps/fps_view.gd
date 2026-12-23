@@ -44,6 +44,7 @@ const EV_MATCH_OVER := 8
 
 var _camera: Camera3D
 var _help: HelpOverlay
+var _relations: RelationsMenu
 var _money_label: Label  # in the top bar; SpartanHints fills it
 var _intro: IntroBanner
 var _viewmodel: Node3D
@@ -572,6 +573,10 @@ func _build_hud() -> void:
 	root.add_child(hints)
 	_help = HelpOverlay.make(Net.FACTION_SPARTA)
 	add_child(_help)
+	_relations = RelationsMenu.make(Net.FACTION_SPARTA, func() -> Dictionary: return Net.world.get("match", {}), Net.send_command)
+	add_child(_relations)
+	_relations.opened.connect(_on_relations.bind(true))
+	_relations.closed.connect(_on_relations.bind(false))
 	_whisper = WhisperCue.new()
 	add_child(_whisper)
 	add_child(DealPopup.new())  # pacts: Enter takes one, \ passes
@@ -581,6 +586,7 @@ func _build_hud() -> void:
 			"Press E to plant a Standard: it earns +1 Kleos every 5 s while it stands.",
 			"Javelin (left click) Runners, Brutes and Workers (kill the Workers at their mines: that starves Thebes); bash (right click) a Shieldwall to stun it and turn its back to you, then throw.",
 			"Hunt beasts for pelts and sell them at the Exchange (striped stalls): F4 to Athens, F5 to Thebes. The buyer can gear up its spearmen.",
+			"Press ` (left of 1) for Relations: cities hold fire until you hit them; your weapons pass friends by.",
 		])
 		_intro.goal_for = Net.FACTION_SPARTA
 		add_child(_intro)
@@ -605,7 +611,7 @@ func _input(event: InputEvent) -> void:
 		var mm := event as InputEventMouseMotion
 		_yaw = wrapf(_yaw + mm.relative.x * MOUSE_SENS * Settings.mouse_sens, 0.0, TAU)
 		_pitch = clampf(_pitch - mm.relative.y * MOUSE_SENS * Settings.mouse_sens, -1.45, 1.45)
-	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not (_help != null and _help.is_open()):
+	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not _menu_up():
 		_grab()
 	elif event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo and (event as InputEventKey).keycode == KEY_ESCAPE:
 		_toggle_help()
@@ -620,7 +626,7 @@ func _grab() -> void:
 ## True while the keys and buttons belong to the hero (not to a menu over the game).
 func _playing() -> bool:
 	if Settings.cursor_look:
-		return (_help == null or not _help.is_open()) and get_window().has_focus()
+		return not _menu_up() and get_window().has_focus()
 	return Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 
 
@@ -645,6 +651,21 @@ func _steer(dt: float) -> void:
 	turn *= Settings.mouse_sens * dt
 	_yaw = wrapf(_yaw + turn.x, 0.0, TAU)
 	_pitch = clampf(_pitch + turn.y, -1.45, 1.45)
+
+
+## A panel over the game has the mouse.
+func _menu_up() -> bool:
+	return (_help != null and _help.is_open()) or (_relations != null and _relations.is_open())
+
+
+## The relations panel needs a free pointer; the lock comes back when it closes.
+func _on_relations(open: bool) -> void:
+	if open:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		if _intro != null and is_instance_valid(_intro):
+			_intro.dismiss()
+	elif not _args.has("shot") and not _menu_up():
+		_grab()
 
 
 func _toggle_help() -> void:
