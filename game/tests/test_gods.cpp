@@ -838,7 +838,9 @@ TEST(gods_a_ship_that_goes_down_takes_its_papers_with_it) {
     const MerchantConfig m = r.sim.config().merchants;
     r.sim.give_silver_for_tests(r.mc, m.ship_cost - r.sim.player(r.mc)->bronze);
     CHECK(r.sim.command(r.mc, ship) == CommandResult::Ok);  // paid for this time
-    run(r.sim, m.ship_s + 1.0);
+    run(r.sim, m.ship_s - 0.5);
+    const double before = r.sim.player(r.mc)->bronze;  // whatever else came in meanwhile does not count
+    run(r.sim, 1.0);
     CHECK(r.sim.merchant().ships.empty());
-    CHECK(r.sim.player(r.mc)->bronze >= double(m.ship_pay));  // nothing taken back for the one that sank
+    CHECK(r.sim.player(r.mc)->bronze - before >= double(m.ship_pay));  // nothing taken back for the one that sank
 }
