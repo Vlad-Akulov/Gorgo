@@ -36,7 +36,8 @@ struct MerchantConfig {
     int max_caravans = 3;
     // A festival at the port (docs/features/festival.md): a use for Silver. The cities' Grain sells for double while it lasts,
     // and the Merchants earn Kleos from what is brought.
-    int festival_cost = 100;         // the first; each one after costs this much more, up to five times it
+    int festival_cost = 100;         // the first
+    int festival_step = 50;          // each one after costs this much more, four times at most (kept near what an import is worth)
     float festival_s = 90.0f, festival_rest_s = 60.0f;
     int festival_grain_per_kleos = 2;
     // Imports (docs/features/imports.md): a ship that brings a city goods instead of Silver home. No profit, but glory.

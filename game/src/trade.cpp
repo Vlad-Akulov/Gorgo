@@ -458,7 +458,7 @@ void Sim::tick_trader(Unit& u) {
         if (distance(u.pos, port_.pos) <= t.port_reach) {
             if (world_event_active(WorldEventKind::SeaStorm)) return;  // the port is shut: wait out the storm
             const int pay = u.cargo * t.port_bronze;
-            const int got = caravan ? pay : harbour_fee(pay);
+            const int got = caravan ? pay : harbour_fee(pay, players_[u.owner].faction);
             players_[u.owner].bronze += double(got);
             if (u.grain) festival_sale(players_[u.owner], u.cargo);
             if (caravan) {  // what a caravan brings back beyond its cost price is the merchants' profit
