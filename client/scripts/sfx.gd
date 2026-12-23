@@ -26,6 +26,7 @@ var _prev_obj: Dictionary = {}    # objective id -> [kind, hp, hidden, flag]
 var _last_tick := -1
 var _step_t := 0.0
 var _step_pos := Vector2.ZERO
+var _winding: Dictionary = {}   # ids gathering themselves to rush, so each cries once
 var _log := OS.get_environment("GORGO_SFX_LOG") != ""   # set it to print every sound played
 
 
@@ -244,6 +245,29 @@ func _on_world() -> void:
 		if not seen.has(id):
 			_prev_obj.erase(id)
 	_footsteps(w, dt)
+	_rush_cries(w)
+
+
+## A cry as something near the Spartan gathers itself to rush him: it may be coming from behind.
+func _rush_cries(w: Dictionary) -> void:
+	var l = w.get("local", null)
+	if int(Net.me_faction) != Net.FACTION_SPARTA or not (l is Dictionary):
+		return
+	var me := Vector2(float(l.get("x", 0)), float(l.get("y", 0)))
+	var now: Dictionary = {}
+	for u in w.get("units", []):
+		if (int(u[6]) & 0x80) != 0:  # schema.h kFlagWindup
+			_cry(now, int(u[0]), Vector2(float(u[1]), float(u[2])), me, "snarl")
+	for o in w.get("objectives", []):
+		if int(o[1]) == 1 and o.size() > 6 and (int(o[6]) & 8) != 0:  # a beast, winding up
+			_cry(now, int(o[0]), Vector2(float(o[2]), float(o[3])), me, "beast_roar")
+	_winding = now
+
+
+func _cry(now: Dictionary, id: int, at: Vector2, me: Vector2, name: String) -> void:
+	now[id] = true
+	if not _winding.has(id) and at.distance_to(me) < 20.0:
+		play(name, at, 2.0)
 
 
 ## The Spartan's own steps, from the predicted position the bridge sends as `local`.
@@ -302,6 +326,10 @@ func _build(name: String) -> AudioStreamWAV:
 			b = _buf(0.28)
 			_tone(b, 0.0, 0.2, 190.0, 110.0, 0.6, 1, 11.0)
 			_noise(b, 0.0, 0.07, 0.7, 0.2, 30.0, 0.0)
+		"snarl":     # someone about to spring: a short rising shout
+			b = _buf(0.35)
+			_tone(b, 0.0, 0.3, 160.0, 300.0, 0.6, 1, 5.0)
+			_noise(b, 0.0, 0.25, 0.4, 0.3, 8.0, 0.04)
 		"clank":     # a javelin off a shield
 			b = _buf(0.45)
 			_bell(b, 0.0, 780.0, 0.6, 9.0)
