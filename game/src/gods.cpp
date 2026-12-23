@@ -58,7 +58,10 @@ void Sim::add_devotion(double amount) {
 
 // Followers are the living Theban units; they pay the Gods a trickle.
 void Sim::tick_gods(float dt) {
-    if (!has_gods()) return;
+    if (!has_gods()) {
+        tick_omens(dt);  // a world event's earthquake needs no god (world_events.cpp)
+        return;
+    }
     int followers = 0;
     for (const auto& [id, u] : units_) followers += u.hp > 0 && (players_[u.owner].faction == Faction::Thebes || players_[u.owner].faction == Faction::Athens);  // both cities pray
     add_devotion(double(followers) * config_.gods.per_follower_per_s * dt);
@@ -166,7 +169,7 @@ void Sim::gods_share(int drachma) { add_devotion(double(drachma) * config_.gods.
 
 int Sim::hero_speed_pct(const Hero& h) const {
     int pct = lame_left_ > 0 ? std::min(h.speed_pct, config_.gods.lame_speed_pct) : h.speed_pct;
-    return pct;
+    return std::min(pct, event_pct(WorldEventKind::Downpour));
 }
 
 CommandResult Sim::god_command(uint8_t player_index, const Command& c) {
@@ -192,7 +195,7 @@ CommandResult Sim::god_command(uint8_t player_index, const Command& c) {
                            c.target.y > map_->world_height()))
         return CommandResult::Invalid;
     if (god_cd_[size_t(info->id)] > 0) return CommandResult::OnCooldown;
-    if (p.devotion < info->cost) return CommandResult::CannotAfford;
+    if (p.devotion < god_price(info->cost)) return CommandResult::CannotAfford;
     const GodConfig& g = config_.gods;
     int effect = 0;  // for the event: units hit, beasts summoned
     const bool giant = info->id == Power::GiantCrush || info->id == Power::GiantHunt;
@@ -248,7 +251,7 @@ CommandResult Sim::god_command(uint8_t player_index, const Command& c) {
             effect = 1;
             break;
     }
-    p.devotion -= info->cost;
+    p.devotion -= god_price(info->cost);
     god_cd_[size_t(info->id)] = info->cooldown_s;
     emit({Event::Type::GodPower, uint32_t(info->id), player_index, info->targeted ? c.target : (omens_.empty() ? c.target : omens_.back().pos), {}, effect});  // 1 = cast
     return CommandResult::Ok;

@@ -605,7 +605,9 @@ public:
     const std::vector<Beacon>& beacons() const { return beacons_; }
     const std::vector<WorldEvent>& world_events() const { return world_events_; }
     bool world_event_active(WorldEventKind k) const;
-    void start_world_event(WorldEventKind k);  // the timer calls this; tests and tools may too
+    void start_world_event(WorldEventKind k, float at_most = 1e9f);  // the timer calls this; tests and tools may too
+    const std::vector<WorldEventKind>& world_event_deck() const { return world_deck_; }  // this match's, once it runs
+    int god_price(int cost) const { return cost * event_pct(WorldEventKind::OlympusFavor) / 100; }
     // The Labyrinth's Minotaur as a javelin target: the server tells the sim where it stands (world frame) at 20 Hz.
     struct Boss {
         Vec2 pos;
@@ -822,7 +824,7 @@ private:
     // The parts of a curse that fall on every side (lame_left_ and harvest_left_ also serve a broken vow's lone oath-breaker).
     float slow_left_ = 0;  // Lame foot: every unit and beast
     float lean_left_ = 0;  // Bad harvest: the Spartan's and the Merchants' earnings
-    float god_pace() const { return slow_left_ > 0 ? float(config_.gods.lame_speed_pct) / 100.0f : 1.0f; }
+    float god_pace() const { return (slow_left_ > 0 ? float(config_.gods.lame_speed_pct) / 100.0f : 1.0f) * float(event_pct(WorldEventKind::Downpour)) / 100.0f; }
     float forge_wrath_left_ = 0;  // Athens broke a vow: theirs alone is halved
     float athens_mult() const { return lean_left_ > 0 || forge_wrath_left_ > 0 ? float(config_.gods.harvest_income_pct) / 100.0f : 1.0f; }
     std::vector<Vec2> sea_lane_;  // the water the Merchants' ships sail: from the port's berth out to sea (empty: no water there)
@@ -948,7 +950,17 @@ private:
     float next_world_event_ = 0;
     uint64_t world_rng_ = 0;
     uint32_t world_event_count_ = 0;
-    WorldEventKind last_world_event_ = WorldEventKind::None;
+    std::vector<WorldEventKind> world_deck_;
+    size_t world_next_ = 0;
+    bool world_drawn_ = false;
+    float world_clock_ = 0;
+    int event_pct(WorldEventKind k) const;
+    float world_event_length(WorldEventKind k) const;
+    float world_event_slot() const;
+    void draw_world_events();
+    void schedule_world_event();
+    void mark_tremor();
+    void mend_all(int hp);
     float world_rand();
     void tick_world_events(float dt);
     Boss boss_;

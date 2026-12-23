@@ -194,6 +194,7 @@ void Sim::tick_objectives(float dt) {
         }
         Vec2 target;
         float speed;
+        const int bite = int(float(c.beast_bite) * bk.bite) * (world_event_active(WorldEventKind::BloodMoon) ? config_.world_events.moon_bite_pct : 100) / 100;
         if (prey || meat) {
             b.path.clear();
             target = prey ? prey->pos : meat->pos, speed = c.beast_chase_speed * bk.speed;
@@ -203,8 +204,8 @@ void Sim::tick_objectives(float dt) {
             }
             if (b.kind != kHydra && best <= c.beast_reach && b.bite_cd <= 0) {
                 b.bite_cd = c.beast_bite_period;
-                if (prey) hurt_hero(prey->id, int(float(c.beast_bite) * bk.bite), 0);  // an animal's kill gives Thebes nothing
-                else bite_unit(b, *meat, int(float(c.beast_bite) * bk.bite));
+                if (prey) hurt_hero(prey->id, bite, 0);  // an animal's kill gives Thebes nothing
+                else bite_unit(b, *meat, bite);
             }
         } else if (below || c.beast_roam_radius <= 0) {
             b.angle += 0.4f * dt;
@@ -364,7 +365,7 @@ bool Sim::hit_beast(uint32_t id, int damage, uint8_t attacker) {
         if (b.kind == kHydra && attacker < players_.size())  // adamantium from its belly, for whoever killed it
             players_[attacker].adamant = std::min(15, players_[attacker].adamant + (players_[attacker].faction == Faction::Sparta ? kHydraBarsHero : kHydraBarsCity));
         if (attacker >= players_.size() || players_[attacker].faction != Faction::Sparta) return true;  // the city's own defence earns no bounty
-        const float pay = beast_kind(b.kind).reward;
+        const float pay = beast_kind(b.kind).reward * (world_event_active(WorldEventKind::BloodMoon) ? float(config_.world_events.moon_bounty_pct) / 100.0f : 1.0f);
         const int drachma = int(float(config_.objectives.beast_drachma) * pay);
         pay_spartan(attacker, drachma, int(float(config_.objectives.beast_kleos) * pay));
         if (attacker < players_.size() && players_[attacker].faction == Faction::Sparta) players_[attacker].maze_map = true;

@@ -247,7 +247,7 @@ void Sim::tick_trade(float dt) {
         if (s.progress < t.shrine_capture_s) continue;
         s.progress = 0;
         s.cooldown = t.shrine_cooldown_s;
-        const int fest = world_event_active(WorldEventKind::Festival) ? config_.world_events.festival_pct : 100;  // a festival doubles it
+        const int fest = event_pct(WorldEventKind::Festival);  // a festival doubles it
         const int drachma = t.shrine_drachma * fest / 100, kleos = t.shrine_kleos * fest / 100;
         if (taker->owner < players_.size()) players_[taker->owner].drachma += spartan_income(taker->owner, drachma);
         gods_share(drachma);
@@ -329,7 +329,7 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
             int n = p.goods;
             int pay = 0;
             if (at_port && (!tp || distance(port_.pos, h->pos) < distance(tp->pos, h->pos))) {
-                pay = n * t.port_sell_drachma;
+                pay = n * t.port_sell_drachma * event_pct(WorldEventKind::MarketDay) / 100;
                 port_.sold += n;
                 emit({Event::Type::GoodsSold, port_.id, player_index, port_.pos, {}, pay});
             } else {
@@ -337,7 +337,7 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
                 if (n <= 0) return CommandResult::Invalid;  // the stall is full
                 tp->stock += n;
                 tp->sold += n;
-                pay = n * t.post_sell_drachma;
+                pay = n * t.post_sell_drachma * event_pct(WorldEventKind::MarketDay) / 100;
                 emit({Event::Type::GoodsSold, tp->id, player_index, tp->pos, {}, pay});
             }
             p.goods -= n;
@@ -359,7 +359,7 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
                 mp->bronze -= double(n) * mc.goods_buy_silver;
                 merchant_.warehouse += n;
             }
-            const int pay = n * t.shop_goods_drachma;
+            const int pay = n * t.shop_goods_drachma * event_pct(WorldEventKind::MarketDay) / 100;
             p.goods -= n;
             p.drachma += spartan_income(player_index, pay);
             gods_share(pay);
@@ -377,7 +377,7 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
         p.goods -= n;
         tr.cargo += n;
         tr.grain = false;  // a mixed load is goods, not food
-        const int pay = n * t.trader_goods_drachma;
+        const int pay = n * t.trader_goods_drachma * event_pct(WorldEventKind::MarketDay) / 100;
         p.drachma += spartan_income(player_index, pay);
         gods_share(pay);
         emit({Event::Type::GoodsSold, tr.id, player_index, tr.pos, {}, pay});
@@ -447,7 +447,7 @@ void Sim::tick_trader(Unit& u) {
         if (!caravan && bring_rations(u)) return;
         if (distance(u.pos, port_.pos) <= t.port_reach) {
             if (world_event_active(WorldEventKind::SeaStorm)) return;  // the port is shut: wait out the storm
-            const int pay = u.cargo * t.port_bronze;
+            const int pay = u.cargo * t.port_bronze * event_pct(WorldEventKind::MarketDay) / 100;
             const int got = caravan ? pay : harbour_fee(pay, players_[u.owner].faction);
             players_[u.owner].bronze += double(got);
             if (u.grain) festival_sale(players_[u.owner], u.cargo);

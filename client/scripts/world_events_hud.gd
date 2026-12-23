@@ -5,9 +5,13 @@ extends CanvasLayer
 
 const NAMES := {
 	1: "WOLF PACK", 2: "FALLEN STAR", 3: "FESTIVAL OF THE GODS", 4: "RICH VEIN", 5: "SEA STORM",
+	6: "DOWNPOUR", 7: "HEALING SPRINGS", 8: "MARKET DAY", 9: "BUMPER HARVEST", 10: "BLOOD MOON",
+	11: "GAMES OF ARES", 12: "FAVOR OF OLYMPUS", 13: "TREMORS",
 }
 const COLORS := {
 	1: Color(1.0, 0.45, 0.35), 2: Color(0.55, 0.9, 1.0), 3: Color(1.0, 0.85, 0.4), 4: Color(1.0, 0.7, 0.3), 5: Color(0.6, 0.7, 1.0),
+	6: Color(0.55, 0.75, 0.95), 7: Color(0.5, 1.0, 0.65), 8: Color(1.0, 0.9, 0.55), 9: Color(0.75, 0.95, 0.4), 10: Color(1.0, 0.3, 0.3),
+	11: Color(1.0, 0.55, 0.25), 12: Color(0.85, 0.75, 1.0), 13: Color(0.8, 0.65, 0.45),
 }
 const WHAT := {
 	1: "Wolves have come down on the open country.",
@@ -15,6 +19,14 @@ const WHAT := {
 	3: "The shrines are blessed: they pay double.",
 	4: "A rich vein: Theban silver income doubles.",
 	5: "A storm has shut the port: nothing sells there.",
+	6: "Heavy rain: everyone walks slower.",
+	7: "The springs run sweet: heroes and troops mend.",
+	8: "Market day: goods sell for half again.",
+	9: "A bumper harvest: the cities' wood, Grain and Athenian silver come twice as fast.",
+	10: "A blood moon: beasts bite harder and pay a double bounty.",
+	11: "The Games of Ares: every kill scores double Kleos.",
+	12: "Olympus is generous: god powers cost half.",
+	13: "The earth shakes: watch for the marked ground and get out of it.",
 }
 ## What each kind of seat can do about it: [Spartan seats, Thebes, anyone else (Gods, Merchants, spectators), Athens].
 const TIPS := {
@@ -23,8 +35,17 @@ const TIPS := {
 	3: ["Take shrines now: double Drachma and Kleos.", "The Spartan will race the shrines: set a trap.", "Every shrine paid pays the Gods a share too.", "The hero will be busy at the shrines: a safe time to move Grain."],
 	4: ["Thebes is booming: strike its mines or its army now.", "Spend the extra silver: sow units while it lasts.", "Thebes pays more for goods while it lasts.", "Thebes is rich: they can afford your Arms. Keep the Workshop stocked."],
 	5: ["Keep your goods; the dock is shut until it passes.", "Traders wait at the port; hold them back or guard them.", "Ships and caravans cannot sell at the port.", "Feed the Workshop instead: Arms still sell to Thebes."],
+	6: ["You are slower too: pick your fights before you close in.", "Your troops march slowly: stay near home.", "Everyone is slow: easy marks for your powers.", "Your Traders crawl: guard the road."],
+	7: ["Press the fight: you mend as you go.", "Your army mends: a good time to push.", "Wounds close by themselves: strike all at once or wait.", "Your people mend: a good time to push."],
+	8: ["Sell your goods now.", "Send your Traders to the port now.", "Every sale pays more: watch the port.", "Send your Traders to the port now."],
+	9: ["The cities are booming: raid them.", "Keep your Sawmills manned.", "Both cities grow rich: curse their harvest or deal with them.", "Keep your Farms tended."],
+	10: ["Hunt beasts for double bounty, and watch your health.", "Keep workers and Traders away from beasts.", "The beasts are fierce: rouse or summon them.", "Keep your Traders away from beasts."],
+	11: ["Every unit and Standard you fell scores double.", "Bringing down the hero scores double.", "Kleos flows fast: a smite may change who leads.", "Keep your people out of harm's way."],
+	12: ["The Gods can do twice as much: keep moving.", "Spread your units: powers come cheap.", "Spend your Devotion now.", "Spread your people: powers come cheap."],
+	13: ["Get out of any marked circle.", "Move workers and troops out of marked ground.", "The earth does your work: herd them into it.", "Move workers and Traders out of marked ground."],
 }
 
+var active := 0  # the kind of the event now running, 0 = none
 var _banner: PanelContainer
 var _title: Label
 var _tip: Label
@@ -362,6 +383,7 @@ func _process(dt: float) -> void:
 func _refresh() -> void:
 	var w: Dictionary = Net.render_world
 	var shown := false
+	active = 0
 	for o in w.get("objectives", []):
 		if int(o[1]) != 12:
 			continue
@@ -369,6 +391,7 @@ func _refresh() -> void:
 		if not NAMES.has(kind):
 			continue
 		shown = true
+		active = kind
 		var col: Color = COLORS[kind]
 		_title.text = "%s   %d s" % [NAMES[kind], int(o[6])]
 		_title.add_theme_color_override("font_color", col)
