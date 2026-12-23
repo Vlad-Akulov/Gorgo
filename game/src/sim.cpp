@@ -958,6 +958,15 @@ void Sim::tick_buildings(float dt) {
         u.owner = b.owner;
         const float angle = float(spawn_counter_++) * 2.39996f;
         u.pos = map_->nearest_walkable(b.pos + direction_of(angle) * 3.2f);
+        // Not wedged among footprints: one stood between two that overlap could never walk out again.
+        const float body = stats_of(u.kind).radius;
+        for (int k = 0; k < 24; ++k) {  // all round the yard, then farther out
+            const Vec2 out = map_->push_out(map_->nearest_walkable(b.pos + direction_of(angle + 0.7854f * float(k)) * (3.2f + 2.0f * float(k / 8))), body);
+            if (map_->walkable(out) && !map_->in_block(out, body)) {
+                u.pos = out;
+                break;
+            }
+        }
         u.hp = stats_of(u.kind).hp + unit_hp_bonus(b.owner, u.kind);
         u.heading = angle;
         emit({Event::Type::UnitSown, u.id, b.owner, u.pos, {}, int(u.kind)});
