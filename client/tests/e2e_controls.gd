@@ -300,6 +300,29 @@ func _builder_menu() -> void:
 	view.selected.clear()
 
 
+## With a Worker picked, a right click on a job (the model, not just the ground at its foot) orders it there.
+func _task_worker(group: String, kind: int, label: String) -> void:
+	var workers := _own(4)
+	var site := 0
+	for id in view.ents:
+		var e = view.ents[id]
+		if e.group == group and (kind < 0 or (e.own and int(e.kind) == kind)):
+			site = id
+			break
+	if workers.is_empty() or site == 0:
+		expect("a Worker and a %s" % label, false)
+		return
+	var at: Vector3 = view.ents[site].node.position
+	view.focus_on(Vector2(at.x, at.z))
+	await frames(3)
+	view.selected.clear()
+	view.selected[workers[0]] = true
+	sent.clear()
+	mouse(view.cam.unproject_position(at + Vector3(0, 1.5, 0)), MOUSE_BUTTON_RIGHT)
+	expect("Right click on the %s sends the Worker to it" % label, sent.any(func(m): return m.get("type", "") == "move" and Vector2(float(m.x), float(m.y)).distance_to(Vector2(at.x, at.z)) < 0.1))
+	view.selected.clear()
+
+
 ## Clicking a thing opens its trade choices beside it; each row sends what its key sends.
 func _click_menus(rows: Array) -> void:
 	var menu: Node = view.hud.get_node("ContextMenu")
@@ -352,6 +375,7 @@ func _test_thebes() -> void:
 	await frames(20)
 	await _common_rts()
 	_build_keys([[KEY_B, 2], [KEY_V, 4], [KEY_N, 5], [KEY_M, 6], [KEY_K, 9]])
+	await _task_worker("node", -1, "mine")
 	await _builder_menu()
 	for s in [[KEY_1, 1, "1 sows a Runner"], [KEY_2, 2, "2 raises a Shieldwall"], [KEY_3, 3, "3 raises a Brute"], [KEY_4, 4, "4 sows a Worker"],
 			[KEY_5, 5, "5 raises a Slinger"], [KEY_6, 6, "6 raises a Drummer"], [KEY_7, 7, "7 sows a Trader"]]:
@@ -424,6 +448,7 @@ func _test_athens() -> void:
 	view.select_all_own()
 	await _common_rts()
 	_build_keys([[KEY_B, 2], [KEY_V, 7], [KEY_N, 8], [KEY_K, 9]])
+	await _task_worker("sawmill", 7, "Farm")
 	await _builder_menu()
 	for s in [[KEY_1, 4, "1 raises a Worker"], [KEY_2, 7, "2 raises a Trader"], [KEY_3, 5, "3 raises a Slinger"],
 			[KEY_4, 9, "4 raises a Hoplite"], [KEY_5, 3, "5 raises a Champion"]]:

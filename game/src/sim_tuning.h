@@ -28,7 +28,7 @@ inline constexpr float kGuardSpeed = 0.6f;    // of walking speed with the shiel
 inline constexpr float kTowerMuzzle = 6.0f;   // metres above the ground a tower's bolt leaves from
 inline constexpr float kBashSpeed = 22.0f;
 inline constexpr float kBashReach = 3.0f;
-inline constexpr float kBodyGap = 0.15f;    // metres kept between a unit and the Spartan (less than the slack in its reach)
+inline constexpr float kBodyGap = 0.55f;    // metres kept between a unit and the Spartan (less than the slack in its reach)
 inline constexpr float kBodyShove = 0.2f;   // and how fast, per tick, one that is inside him gives way
 // Shieldwall counterplay: the shield stops 45% of a javelin from the front, a bash breaks it for a while
 // (full damage and slowed), and a hit in the back does double.
@@ -60,6 +60,8 @@ inline constexpr float kGiveUpTime = 4.0f;
 inline constexpr float kBaseBronzePerSecond = 2.0f;   // a trickle: real income comes from workers
 inline constexpr int kWorkersPerMine = 3;             // more than this at one mine add nothing
 inline constexpr float kMineRadius = 8.0f;        // who is "at" a mine
+inline constexpr float kJobPick = 5.0f;           // an order this near a building or mine puts a Worker to it
+inline constexpr float kBuildWorkReach = 6.0f;    // how close a builder stands to a site
 inline constexpr float kMineClaimTime = 6.0f;     // Thebans alone at a mine that is nobody's
 inline constexpr float kMineRaidTime = 4.0f;      // the hero alone at a Theban mine
 inline constexpr int kKleosMineRaid = 3;

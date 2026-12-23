@@ -247,7 +247,7 @@ func _on_world() -> void:
 		var kind := int(o[1])
 		var at := Vector2(float(o[2]), float(o[3]))
 		var hp := int(o[4])
-		var hidden := int(o[5]) != 0
+		var hidden := (int(o[5]) & 1) != 0 if kind == 1 else int(o[5]) != 0
 		seen[id] = true
 		var prev: Array = _prev_obj.get(id, [])
 		if not prev.is_empty():
@@ -338,10 +338,10 @@ func _voices(w: Dictionary, dt: float) -> void:
 		_growl_t = _rng.randf_range(2.5, 5.0)
 		for o in w.get("objectives", []):
 			var at := Vector2(float(o[2]), float(o[3]))
-			if int(o[1]) == 1 and int(o[5]) == 0 and o.size() > 6 and (int(o[6]) & 128) != 0 and at.distance_to(here) < 45.0:
+			if int(o[1]) == 1 and (int(o[5]) & 1) == 0 and o.size() > 6 and (int(o[6]) & 128) != 0 and at.distance_to(here) < 45.0:
 				play("hydra_hiss", at, 3.0, _rng.randf_range(0.9, 1.1))  # five mouths: heard from farther than a beast
 				break
-			if int(o[1]) == 1 and int(o[5]) == 0 and at.distance_to(here) < 30.0:
+			if int(o[1]) == 1 and (int(o[5]) & 1) == 0 and at.distance_to(here) < 30.0:
 				play("growl", at, 0.0, _rng.randf_range(0.8, 1.15))
 				break
 	_drum_t -= dt

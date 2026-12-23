@@ -93,6 +93,34 @@ func _gui_input(event: InputEvent) -> void:
 		ordered.emit(local + Vector2(MazeView.SHIFT, 0), event.button_index == MOUSE_BUTTON_RIGHT)
 
 
+## The sides of a cell to draw as open although they are walled: the four short walls of a room whose walls wind round
+## its middle (rooms.cpp, Shape::Pinwheel). Drawn as lines, with the room's outline, they read as a swastika. The walls
+## still stand; only this map leaves them out.
+func _left_out(i: int, j: int) -> int:
+	if not MazeView.in_room(i, j):
+		return 0
+	@warning_ignore("integer_division")
+	var x := 2 + 6 * clampi((i + 1) / 6, 0, 6)
+	@warning_ignore("integer_division")
+	var y := 2 + 6 * clampi((j + 1) / 6, 0, 6)
+	if x == y and x == 20:  # the chamber has none
+		return 0
+	# each wall: the cell on its west or north side, and the side of that cell it closes
+	var walls := [[x - 1, y - 1, E], [x + 1, y - 1, S], [x, y + 1, E], [x - 1, y, S]]
+	for w in walls:
+		if int(_walls[w[1] * _size + w[0]]) & w[2]:
+			return 0  # not that kind of room
+	var out := 0
+	for w in walls:
+		if i == w[0] and j == w[1]:
+			out |= w[2]
+		if w[2] == E and i == w[0] + 1 and j == w[1]:
+			out |= W
+		if w[2] == S and i == w[0] and j == w[1] + 1:
+			out |= N
+	return out
+
+
 func _draw() -> void:
 	if _size == 0:
 		return
@@ -107,6 +135,7 @@ func _draw() -> void:
 			var c := CELL * k
 			if b == 0:
 				continue  # solid rock
+			b |= _left_out(i, j)
 			if (b & N) == 0:
 				draw_line(p, p + Vector2(c, 0), wc, 1.0)
 			if (b & W) == 0:

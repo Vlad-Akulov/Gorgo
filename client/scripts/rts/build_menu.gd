@@ -5,14 +5,14 @@ extends PanelContainer
 
 const SPECS_THEBES := [
 	{"kind": 2, "key": "B", "name": "Tooth field", "what": "Runners, Workers, Traders"},
-	{"kind": 4, "key": "V", "name": "Sawmill", "what": "Workers beside it cut wood"},
+	{"kind": 4, "key": "V", "name": "Sawmill", "what": "Send Workers to cut wood"},
 	{"kind": 5, "key": "N", "name": "Barracks", "what": "Spearmen (Shieldwall) and archers (Slinger)"},
 	{"kind": 6, "key": "M", "name": "Pit", "what": "Brutes and Drummers"},
 	{"kind": 9, "key": "K", "name": "Tannery", "what": "Works pelts into gear for spearmen"},
 ]
 const SPECS_ATHENS := [
 	{"kind": 2, "key": "B", "name": "Agora", "what": "Workers, Traders, Slingers"},
-	{"kind": 7, "key": "V", "name": "Farm", "what": "Workers beside it grow Grain"},
+	{"kind": 7, "key": "V", "name": "Farm", "what": "Send Workers to grow Grain"},
 	{"kind": 8, "key": "N", "name": "Workshop", "what": "Turns Grain into Arms; raises Hoplites"},
 	{"kind": 9, "key": "K", "name": "Tannery", "what": "Works pelts into gear for Hoplites"},
 ]

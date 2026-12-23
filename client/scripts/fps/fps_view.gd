@@ -20,6 +20,7 @@ const BTN_BASH := 4
 const BTN_PLANT := 8
 const BTN_CRY := 32   # Q: war cry, roots nearby Theban units
 const BTN_VOLLEY := 64  # R: three javelins in a fan
+const FLAG_STRIKE := 0x08  # schema.h kFlagStrike (units)
 const FLAG_WINDUP := 0x80  # schema.h kFlagWindup
 const FLAG_CHILLED := 16   # units only: the same bits mean other things on the Spartan and on buildings
 const FLAG_BURNING := 32
@@ -725,6 +726,7 @@ func _on_world() -> void:
 			(e["anim"] as UnitAnim).trigger_attack()  # it has just sprung
 		e["winding"] = winding
 		e["chilled"] = (int(u[6]) & FLAG_CHILLED) != 0
+		e["strike"] = (int(u[6]) & FLAG_STRIKE) != 0
 		e["burning"] = (int(u[6]) & FLAG_BURNING) != 0
 		_set_target(e, Vector3(float(u[1]), _gy(float(u[1]), float(u[2])), float(u[2])), float(u[4]), int(u[3]))
 		seen[id] = true
@@ -820,7 +822,8 @@ func _update_maze(mine: Array) -> void:
 	if _maze_map != null:
 		_maze_map.update_map(int(Net.world.get("me", {}).get("maze_map", 0)) == 1 and not _args.has("nohud"), Vector2(hx, hy), Net.world)
 	if _maze != null:
-		_maze.update_hero(hx, hy, not _args.has("nohud") and mine.size() > 2)
+		_maze.update_traps(Net.world.get("objectives", []))
+		_maze.update_hero(hx, hy, not _args.has("nohud") and mine.size() > 2, int(Net.world.get("me", {}).get("below_cd", 0)))
 	if _hades == null and Net.hades:
 		_hades = HadesView.new()
 		add_child(_hades)
@@ -901,6 +904,25 @@ static func _set_bar(bar: MeshInstance3D, frac: float, width: float) -> void:
 
 
 ## A struck body blinks white, so a hit reads even at the far end of a throw.
+## A beast standing over its prey turns to it (it used to bite facing wherever it last walked).
+func _face_prey(e: Dictionary, pos: Vector3, w: Dictionary) -> void:
+	var best := 6.0
+	var at := Vector2(pos.x, pos.z)
+	var prey := Vector2.INF
+	for u in w.get("units", []):
+		var p := Vector2(float(u[1]), float(u[2]))
+		if p.distance_to(at) < best:
+			best = p.distance_to(at)
+			prey = p
+	var me = w.get("local", null)
+	if me is Dictionary:
+		var p := Vector2(float(me.get("x", 0)), float(me.get("y", 0)))
+		if p.distance_to(at) < best:
+			prey = p
+	if prey != Vector2.INF:
+		e["yaw"] = atan2(-(prey.x - at.x), -(prey.y - at.y))
+
+
 ## A slain beast rolls over and sinks into the ground instead of blinking out. The body that falls is a copy: the
 ## entity itself is kept (hidden) for when the beast comes back.
 func _topple(e: Dictionary) -> void:
@@ -1032,9 +1054,10 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 		for mi in shrine.find_children("*", "MeshInstance3D", true, false):
 			(mi as MeshInstance3D).transparency = 0.6 if int(r[4]) != 0 else 0.0
 	var shop = w.get("shop", null)
-	if shop is Dictionary and _town == null:
-		_town = MerchantTown.new()
-		add_child(_town)
+	if shop is Dictionary:
+		if _town == null:
+			_town = MerchantTown.new()
+			add_child(_town)
 		_town.position = Vector3(float(shop.get("x", 0)), _gy(float(shop.get("x", 0)), float(shop.get("y", 0))), float(shop.get("y", 0)))
 	for o in w.get("objectives", []):
 		var id := int(o[0])
@@ -1063,9 +1086,15 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 				if d.length() > 0.05 and not e["fresh"]:
 					e["yaw"] = atan2(-d.x, -d.z)
 				_set_target(e, pos, 0.0, int(o[4]), false)
-				if (e["node"] as Node3D).visible and int(o[5]) != 0 and int(o[4]) <= 0:
+				if (e["node"] as Node3D).visible and (int(o[5]) & 1) != 0 and int(o[4]) <= 0:
 					_topple(e)  # killed where it could be seen
-				(e["node"] as Node3D).visible = int(o[5]) == 0
+				(e["node"] as Node3D).visible = (int(o[5]) & 1) == 0
+				var biting := (int(o[5]) & 2) != 0
+				if biting and not bool(e.get("biting", false)):
+					e["bite_t"] = 0.0
+				e["biting"] = biting
+				if (int(o[6]) & 1) != 0 and d.length() <= 0.05:
+					_face_prey(e, pos, w)
 				var winding := (int(o[6]) & 8) != 0  # gathering to rush: rears back like a charging unit
 				if bool(e.get("winding", false)) and not winding and e.get("anim") != null:
 					(e["anim"] as UnitAnim).trigger_attack()
@@ -1506,7 +1535,11 @@ func _process(dt: float) -> void:
 			var rear := 1.0 if e["winding"] else 0.0
 			e["rear"] = move_toward(float(e.get("rear", 0.0)), rear, dt * (6.0 if e["winding"] else 12.0))
 			var flinch := clampf(float(int(e.get("flash_until", 0)) - Time.get_ticks_msec()) / float(FLASH_MS), 0.0, 1.0)
-			node.rotation.x = 0.4 * float(e["rear"]) + 0.3 * flinch  # (head-on a lean barely shows: height and shake do the telling)
+			var lunge := 0.0  # the bite: head down and forward, then back
+			if e.has("bite_t"):
+				e["bite_t"] = float(e["bite_t"]) + dt
+				lunge = sin(PI * clampf(float(e["bite_t"]) / 0.35, 0.0, 1.0))
+			node.rotation.x = 0.4 * float(e["rear"]) + 0.3 * flinch - 0.35 * lunge  # (head-on a lean barely shows: height and shake do the telling)
 			if not e.has("tall"):
 				e["tall"] = node.scale.y
 			node.scale.y = float(e["tall"]) * (1.0 + 0.22 * float(e["rear"]))

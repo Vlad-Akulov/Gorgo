@@ -248,6 +248,7 @@ struct TowerConfig {
 
 struct SimConfig {
     double tick_hz = 60.0;
+    float maze_rest_s = 90.0f;  // after leaving the Labyrinth, a hero's gates stay barred this long (the Gods still cast down)
     float match_seconds = 600.0f;
     int kleos_goal = 180;
     int start_bronze = 100;
@@ -323,6 +324,7 @@ struct Unit {
     bool timber_run = false;   // ... or is on its way to fetch
     bool grain = false;        // a Theban Trader's cargo is Athenian Grain (it can be eaten)
     uint32_t escort = 0;       // the Trader this unit walks with
+    uint32_t job = 0;          // the mine or building a Worker was ordered to work at or to raise
     float lost = 0;            // in the Labyrinth: seconds without orders (then it looks for the way out)
     float maul = 0;            // the Minotaur's harm not yet dealt
 };
@@ -375,6 +377,8 @@ struct Hero {
     uint32_t applied_seq = 0;  // seq of the last input applied to movement
     bool plant_was_down = false;
     bool use_was_down = false;
+    bool was_below = false;
+    float below_cd = 0;  // seconds until a gate lets him down again
 };
 
 struct Building {
@@ -552,8 +556,8 @@ public:
     void tick_tannery(float dt);
     CommandResult sell_pelts(uint8_t player, Faction to);
     CommandResult sell_adamant(uint8_t player, Faction to);
-    int workers_near(Vec2 at, float radius, uint32_t except = 0, Faction who = Faction::Thebes) const;  // one city's workers only
-    int workers_at(const Node& mine, uint32_t except = 0) const;  // workers within a mine's radius
+    int workers_on(uint32_t job, Vec2 at, float radius) const;  // Workers tasked to it and there
+    int workers_at(const Node& mine) const;
     // Test hook: hurts a hero as an enemy would (respawn protection and the diminishing reward apply).
     void damage_hero_for_tests(uint32_t hero_id, int amount);
     // Puts a unit on the map without going through a tooth field (tests only).
@@ -879,7 +883,9 @@ private:
     void tick_unit(Unit& u, float dt);
     void tick_buildings(float dt);
     void tick_economy(float dt);
-    void assign_worker(Unit& u);
+    uint32_t job_at(uint8_t player, Vec2 at) const;  // what an order onto this spot puts a Worker to; 0 for nothing
+    bool job_spot(const Unit& u, Vec2& pos, float& reach) const;  // false once there is no such job any more
+    void work(Unit& u);
     void tick_mines(float dt);
     void tick_match(float dt);
     void damage_unit(Unit& u, int amount, uint8_t attacker_player);

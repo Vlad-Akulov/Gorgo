@@ -47,6 +47,7 @@ inline constexpr uint8_t kObjShift = 16;
 inline constexpr uint8_t kObjPrices = 20;
 inline constexpr uint8_t kObjShip = 21;  // a merchant ship at sea, where it can be seen (and struck)
 inline constexpr uint8_t kObjShade = 22, kObjThrone = 23, kObjHadesMouth = 24;  // Hades: a dead soldier (reserved[0] = its city's faction, reserved[1] = unit kind, progress = 1 while it follows), the throne, a way down/up
+inline constexpr uint8_t kObjTrap = 25;  // Labyrinth: a trap room's middle, progress = where its beat stands (0 = the strike)
 inline constexpr uint8_t kObjLode = 19;  // ore laid bare in a cleaved pass
 inline constexpr uint8_t kObjAltar = 17, kObjHoard = 18;  // Labyrinth rooms: a shrine (reserved[0] = 1 while it rests), a treasure (1 once taken)
 inline constexpr uint8_t kObjWorldEvent = 12;  // a world event: progress = time left percent, reserved[0] = WorldEventKind, reserved[1] = seconds left (cap 255), x, y = where
@@ -74,6 +75,8 @@ inline constexpr uint8_t kFlagHurt = 0x01;      // took damage very recently (fl
 inline constexpr uint8_t kFlagAttacking = 0x02; // mid attack
 inline constexpr uint8_t kFlagMoving = 0x04;
 inline constexpr uint8_t kFlagDead = 0x08;      // hero waiting to respawn
+inline constexpr uint8_t kFlagStrike = 0x08;    // a unit about to land its next blow (heroes use the bit for kFlagDead)
+inline constexpr float kStrikeLead = 0.3f;      // seconds ahead of the blow, so the swing lands with it
 inline constexpr uint8_t kFlagAirborne = 0x10;  // hero off the ground
 inline constexpr uint8_t kFlagChilled = 0x10;   // a unit slowed by a chilling weapon
 inline constexpr uint8_t kFlagBurning = 0x20;   // a unit on fire
