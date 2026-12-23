@@ -12,6 +12,9 @@ close to a city's buildings and mines is still left alone.
   Armies cannot sear: they have to keep cutting faster than it grows.
 - It is slow (a hero and most troops can walk away), shrugs off knockback, and does not come back once killed.
 
+Fighters that are idle or attack-moving go for it on sight, so a city can march an army onto it; they leave the
+lesser beasts alone until bitten. Slingers can hit it from outside its reach.
+
 ## What it drops
 Adamantium, which both cities want for their heaviest troops: **2 bars** to the Spartan if he lands the last blow
 (he chooses which city to sell to), **1 bar** to a city whose unit does. The Spartan also gets five times a boar's

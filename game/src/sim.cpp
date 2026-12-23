@@ -947,9 +947,11 @@ bool Sim::find_target(const Unit& u, float range, uint32_t& out) const {
         if (d <= range && d < best && (!in_maze(u.pos) || distance(u.pos, h.pos) < 0.1f || sight(u.pos, normalized(h.pos - u.pos), distance(u.pos, h.pos)) >= distance(u.pos, h.pos) - 0.1f))
             best = d, out = id, found = true;
     }
-    for (const auto& [id, b] : beasts_) {  // down below, a den's beast is as much an enemy as the Spartan
-        if (b.hp <= 0 || !in_maze(u.pos) || !in_maze(b.pos)) continue;
-        const float away = distance(u.pos, b.pos), d = away - 0.8f;
+    // Down below a den's beast is as much an enemy as the Spartan; up here fighters go for the Hydra on sight
+    // (its adamantium is worth it), and leave the lesser beasts until one bites them.
+    for (const auto& [id, b] : beasts_) {
+        if (b.hp <= 0 || u.kind == UnitKind::Worker || in_maze(u.pos) != in_maze(b.pos) || (!in_maze(u.pos) && b.kind != kHydra)) continue;
+        const float away = distance(u.pos, b.pos), d = away - (beast_radius(b) - 0.1f);
         if (d <= range && d < best && (away < 0.1f || sight(u.pos, normalized(b.pos - u.pos), away) >= away - 0.1f)) best = d, out = id, found = true;
     }
     for (const auto& [id, b] : buildings_) {

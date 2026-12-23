@@ -130,3 +130,12 @@ TEST(hydra_wakes_once_late_in_a_match_on_the_real_map) {
     run(sim, 15);
     CHECK_EQ(hydras(), 1);
 }
+
+TEST(hydra_is_attacked_by_fighters_that_stand_near_it_but_not_by_workers) {
+    Rig r;
+    const uint32_t slinger = r.sim.spawn_unit(r.th, UnitKind::Slinger, r.beast().pos + Vec2{7.0f, 0});
+    const uint32_t worker = r.sim.spawn_unit(r.th, UnitKind::Worker, r.beast().pos + Vec2{0, 9.0f});
+    run(r.sim, 0.2);
+    CHECK_EQ(r.sim.units().at(slinger).target, r.hydra);
+    CHECK(r.sim.units().at(worker).target != r.hydra);
+}
