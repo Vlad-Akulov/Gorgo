@@ -362,3 +362,51 @@ def export(path):
 
 def triangles(ob):
     return sum(len(p.vertices) - 2 for p in ob.data.polygons)
+
+
+# ---- feathers -------------------------------------------------------------------------------------------
+
+def feather(a, direction, length, width, main, end, mat, droop=0.06, rings=6, sides=6):
+    """One flight feather: a flat blade on a quill, darker or brighter toward the point."""
+    a, d = V(a), V(direction).normalized()
+    path = [a, a + d * length * 0.35, a + d * length * 0.72 + V((0, 0, -length * droop * 0.4)), a + d * length + V((0, 0, -length * droop))]
+    return tube("feather", path, [width * 0.25, width, width * 0.8, 0.002], lambda t, ang: mix(main, end, max(0.0, t - 0.45) * 1.7),
+                mat, sides=sides, flat=0.14, rings=rings)
+
+
+def feather_wing(s, shoulder, elbow, wrist, tip, main, end, cover, mat, ragged=0.22, seed=1, scale=1.0, bone_r=0.075, hang=0.0):
+    """A bird's wing held out: the arm, long primaries fanned from the hand, secondaries trailing from the forearm and
+    two rows of coverts over the joint. s is -1 for the left wing, +1 for the right; points are given for the right."""
+    rnd = random.Random(seed + s)
+    sh, el, wr, tp = [V((s * p[0], p[1], p[2])) for p in (shoulder, elbow, wrist, tip)]
+    parts = [tube("arm", [sh, el, wr, wr.lerp(tp, 0.45)], [bone_r, bone_r * 0.8, bone_r * 0.55, bone_r * 0.2], cover, mat, sides=8, rings=14)]
+
+    def add(at, d, ln, w, lift=0.0, c=main, e=end):
+        ln *= 1.0 - (rnd.random() * ragged if rnd.random() < 0.6 else 0.0)
+        parts.append(feather(at + V((0, 0, lift)), d, ln, w, c, e, mat))
+
+    for i in range(13):  # primaries
+        t = i / 12
+        at = wr.lerp(tp, 0.45 * t)
+        d = V((s * (0.12 + 0.88 * t), -(1.0 - 0.72 * t) * (1.0 - 0.6 * hang), -0.05 + 0.07 * t - hang * (1.0 - 0.8 * t)))
+        add(at, d, (0.85 + 0.45 * math.sin(math.pi * (0.25 + 0.75 * t) * 0.85)) * scale, 0.105 * scale, -0.006 * i)
+    for i in range(16):  # secondaries
+        t = i / 15
+        at = sh.lerp(el, t * 2) if t < 0.5 else el.lerp(wr, t * 2 - 1)
+        add(at, V((s * 0.14 * t, -1.0 + 0.55 * hang, -0.14 - hang)), (0.62 + 0.24 * t) * scale, 0.11 * scale, -0.02)
+    for row, (ln, w, lift) in enumerate(((0.44, 0.075, 0.025), (0.24, 0.06, 0.055))):
+        for i in range(18):
+            t = (i + 0.5 * row) / 18
+            at = sh.lerp(el, t * 2) if t < 0.5 else el.lerp(wr, min(1.0, t * 2 - 1))
+            add(at + V((0, 0.03 * hang, 0)), V((s * 0.25 * t, -1.0 + 0.55 * hang, -0.10 - hang)), ln * scale, w * scale, lift, cover, main)
+    parts.append(tube("claw", [wr, wr + V((s * 0.04, 0.13, 0.05)), wr + V((s * 0.02, 0.19, -0.05))], [0.035, 0.022, 0.001], (0.08, 0.06, 0.05), mat, sides=6))
+    return join(parts, "wing")
+
+
+def weigh_span(ob, side, s, elbow_x):
+    """A wing: the inner part turns with the shoulder bone, the outer with the elbow's."""
+    g1, g2 = ob.vertex_groups.new(name="wing_%s1" % side), ob.vertex_groups.new(name="wing_%s2" % side)
+    for v in ob.data.vertices:
+        out = max(0.0, min(1.0, (v.co.x * s - elbow_x + 0.22) / 0.44))
+        g2.add([v.index], out, "REPLACE")
+        g1.add([v.index], 1.0 - out, "REPLACE")
