@@ -11,6 +11,7 @@ extends Node3D
 const SiteProps := preload("res://scripts/site_props.gd")
 const HudScript := preload("res://scripts/rts/rts_hud.gd")
 const GodFx := preload("res://scripts/god_fx.gd")
+const OrderFlash := preload("res://scripts/rts/order_flash.gd")
 
 const VISION_M := 45.0
 ## What a god's cast says to whoever is watching, by power id (game/src/gods.cpp). Both whispers read alike:
@@ -625,6 +626,7 @@ func _on_world(w) -> void:
 		var fresh := not ents.has(id)
 		var e := _ensure(id, group, bk, look[0], tint, own)
 		e["square"] = true  # buildings stand square to the map, as the server's walls do
+		e["owner"] = owner
 		if fresh:
 			(e.model as Node3D).scale = Vector3.ONE * float(look[1])
 			Models.dress(e.model, look[0])
@@ -1035,7 +1037,7 @@ func build_blocked(bk: int) -> String:
 		return "Needs %d wood (build a sawmill and keep workers there)." % cost[1]
 	return ""
 
-## The first selected Worker's node, or null: who the build menu pops up beside.
+## The first selected Worker's node, or null: who has the build menu up.
 ## The Worker whose build menu to show: only when Workers alone are selected, so an army does not get it in the way.
 func selected_builder() -> Node3D:
 	var builder: Node3D = null
@@ -2013,6 +2015,7 @@ func send_to_shop() -> void:
 		hud.toast("Select a unit first")
 		return
 	command("move", shop_pos())
+	_order_flash(Vector3(shop_pos().x, _gy(shop_pos().x, shop_pos().y), shop_pos().y), OrderFlash.WORK)
 
 ## Sends the selection to Athens' workshop, where a unit standing by buys Arms (both strategy seats share sight).
 func send_to_workshop() -> void:
@@ -2028,6 +2031,7 @@ func send_to_workshop() -> void:
 		var e = ents[id]
 		if e.group == "field" and int(e.kind) == 8 and not e.own:
 			command("move", Vector2(e.target.x + 3.0, e.target.z))
+			_order_flash(e.node.position, OrderFlash.WORK)
 			return
 	hud.toast("No Athenian workshop stands")
 
@@ -2130,14 +2134,16 @@ func issue_at(screen: Vector2, type: String, then := false) -> void:
 	if g == null:
 		return
 	var beast = monster_at(screen)
+	var foe = _spot_under(screen, _foe_spots())
 	if beast != null:  # fighters ordered onto a monster: the server takes the spot it stands on to mean it
 		g = beast
-	_order(g, job_at(screen), stop_at(screen), type, then)
+		foe = beast
+	_order(g, job_at(screen), stop_at(screen), type, then, foe, _spot_under(screen, _visit_spots()))
 
 ## The monster under the cursor when fighters are picked, else null. Judged on screen: a click on its head or wings
 ## counts, though the ground behind the cursor there is some way past its feet.
 func monster_at(screen: Vector2) -> Variant:
-	if not selected.keys().any(func(id): return ents.has(id) and ents[id].group == "unit" and not int(ents[id].kind) in [4, 7]):
+	if not _picked_fighters():
 		return null
 	var best = null
 	var best_d := 1e9
@@ -2160,9 +2166,69 @@ func monster_at(screen: Vector2) -> Variant:
 ## The same order given on the minimap: a click near a job or a place to trade at (it is a small map) means that one.
 func issue_on_map(world: Vector2, reach: float, type: String, then := false) -> void:
 	var at := Vector3(world.x, _gy(world.x, world.y), world.y)
-	_order(at, _spot_near(world, _job_spots(), reach), _spot_near(world, _stop_spots(), reach), type, then)
+	_order(at, _spot_near(world, _job_spots(), reach), _spot_near(world, _stop_spots(), reach), type, then,
+			_spot_near(world, _foe_spots(), reach), _spot_near(world, _visit_spots(), reach))
 
-func _order(g: Vector3, site: Variant, stop: Variant, type: String, then: bool) -> void:
+func _picked_fighters() -> bool:
+	return selected.keys().any(func(id): return ents.has(id) and ents[id].group == "unit" and not int(ents[id].kind) in [4, 7])
+
+## Which side a building is (schema.h faction numbers).
+func _side_of(e: Dictionary) -> int:
+	if e.group == "standard":
+		return 1
+	return Net.FACTION_ATHENS if int(e.get("owner", 0)) == Models.ATHENS_PLAYER else Net.FACTION_THEBES
+
+func _at_war(side: int) -> bool:
+	var mine := int(net.me_faction) if net != null else 0
+	return side != mine and (RelationsMenu.stance_of(match_state(), mine, side) == 2 or RelationsMenu.stance_of(match_state(), side, mine) == 2)
+
+## Buildings the picked fighters will tear into once ordered there (none for anyone at peace with us).
+func _foe_spots() -> Array:
+	var spots := []
+	if not _picked_fighters():
+		return spots
+	for id in ents:
+		var e = ents[id]
+		if not e.own and e.group in ["field", "sawmill", "tower", "standard"] and _at_war(_side_of(e)):
+			spots.append(e.node.position)
+	return spots
+
+## Places worth standing by: the Exchange's shop, and for Thebes a Workshop that sells them Arms.
+func _visit_spots() -> Array:
+	var spots := []
+	if gods_panel != null or selected.is_empty() or _picked(7):
+		return spots
+	if shop_pos().x > -1e8:
+		spots.append(Vector3(shop_pos().x, _gy(shop_pos().x, shop_pos().y), shop_pos().y))
+	if not athens and int(match_state().get("arms_policy", 0)) != 2:
+		for id in ents:
+			var e = ents[id]
+			if not e.own and e.group == "field" and int(e.kind) == 8 and not e.get("building", false) and not _at_war(Net.FACTION_ATHENS):
+				spots.append(e.node.position)
+	return spots
+
+## Whether the other city has shut this place to our Traders.
+func _shut(spot: Vector3) -> bool:
+	for id in ents:
+		var e = ents[id]
+		if not e.own and e.group in ["field", "sawmill"] and e.node.position == spot:
+			return _at_war(_side_of(e))
+	return false
+
+## Shows that the building (or post, port, shop) at `spot` took the order.
+func _order_flash(spot: Vector3, color: Color) -> void:
+	var thing: Node3D = null
+	for id in ents:
+		var e = ents[id]
+		if e.group in ["field", "sawmill", "tower", "standard", "node"] and Vector2(e.node.position.x, e.node.position.z).distance_to(Vector2(spot.x, spot.z)) < 1.0:
+			thing = e.model
+	if thing == null:
+		for mark in _trade_marks.values() + ([_town] if _town != null else []):
+			if Vector2(mark.position.x, mark.position.z).distance_to(Vector2(spot.x, spot.z)) < 1.0:
+				thing = mark
+	OrderFlash.on(self, spot, thing, _gy, color)
+
+func _order(g: Vector3, site: Variant, stop: Variant, type: String, then: bool, foe: Variant = null, visit: Variant = null) -> void:
 	if not selected.is_empty():
 		_voice("order")
 	if site != null:  # Workers picked and a mine, Sawmill, Farm or building site clicked: that is their job
@@ -2174,7 +2240,20 @@ func _order(g: Vector3, site: Variant, stop: Variant, type: String, then: bool) 
 	if stop != null:  # Traders picked and a place to trade at clicked: that is their route (Shift: its other end)
 		g = stop
 		hud.toast("Route changed: the Trader works between those two" if then else "Trade route set. Shift + right click another place to set its other end")
+	if stop != null and _shut(stop):
+		hud.toast("Shut to your Traders while you are enemies")
+		stop = null
 	command(type, Vector2(g.x, g.z), then)
+	if net != null:
+		if site != null:
+			_order_flash(site, OrderFlash.WORK)
+		if stop != null and stop != site:
+			_order_flash(stop, OrderFlash.WORK)
+		if site == null and stop == null:
+			if foe != null:
+				_order_flash(foe, OrderFlash.FIGHT)
+			elif visit != null:
+				_order_flash(visit, OrderFlash.WORK)
 	_burst(Vector3(g.x, 0, g.z), Color(0.5, 1, 0.5) if type == "move" else Color(1, 0.5, 0.3), 0.8)
 
 ## An order from the Labyrinth map: for the selected units down there, or for all of ours if none is picked.

@@ -293,6 +293,7 @@ func _ready() -> void:
 		var menu: PanelContainer = load("res://scripts/rts/build_menu.gd").new()
 		menu.view = view
 		menu.z_index = 5  # above announcements: it is what the player just asked for
+		menu.name = "BuildMenu"
 		add_child(menu)
 	if view.gods_panel == null or int(view.net.me_faction) == Net.FACTION_MERCHANTS:
 		var context: PanelContainer = load("res://scripts/rts/context_menu.gd").new()
@@ -368,6 +369,11 @@ func _make_room() -> void:
 		trade_label.position.x = get_viewport().get_visible_rect().size.x - trade_label.size.x - 10.0 if under else 10.0
 		if under:
 			trade_label.position.y = 50.0
+		# The pop-up menus stand in the bottom right corner and may reach up to it: then it steps left of them.
+		for menu_name in ["BuildMenu", "ContextMenu"]:
+			var menu: Control = get_node_or_null(menu_name)
+			if menu != null and menu.visible and menu.get_rect().intersects(trade_label.get_rect()):
+				trade_label.position.x = menu.position.x - trade_label.size.x - 8.0
 	toast_label.position.y = minf(floor_y - 275.0, top - 34.0)
 	alarm_label.position.y = toast_label.position.y - 32.0
 	_centre(toast_label)
