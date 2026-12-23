@@ -27,6 +27,7 @@ int main(int argc, char** argv) {
     bool maze = true;  // the Labyrinth layer is on by default now (--no-maze turns it off)
     int monster_damage_pct = 100, monster_kleos_pct = 100;
     bool no_gods_bot = false;
+    int match_seconds = 0;  // 0: what --pace says
     std::string monsters_path, behavior_dir = "assets/behavior";
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
@@ -36,6 +37,7 @@ int main(int argc, char** argv) {
         else if (a == "--classic-economy") classic_economy = true;
         else if (a == "--pace" && i + 1 < argc) pace = argv[++i];
         else if (a == "--no-gods-bot") no_gods_bot = true;
+        else if (a == "--match-seconds" && i + 1 < argc) match_seconds = std::atoi(argv[++i]);  // short matches, for testing match end and rematch
         else if (a == "--map" && i + 1 < argc) map_path = argv[++i];
         else if (a == "--port" && i + 1 < argc) port = std::atoi(argv[++i]);
         else if (a == "--monster-damage-pct" && i + 1 < argc) monster_damage_pct = std::atoi(argv[++i]);
@@ -43,7 +45,7 @@ int main(int argc, char** argv) {
         else if (a == "--monsters" && i + 1 < argc) monsters_path = argv[++i];
         else if (a == "--behavior-dir" && i + 1 < argc) behavior_dir = argv[++i];
         else {
-            std::fprintf(stderr, "usage: gorgo_server [--map maps/proto0.json] [--port 7000] [--pocket-demo] [--no-maze] [--no-gods-bot] [--classic-economy] [--pace quick|standard|long] [--monsters maps/<name>/map.json] [--behavior-dir assets/behavior] [--monster-damage-pct 100] [--monster-kleos-pct 100]\n");
+            std::fprintf(stderr, "usage: gorgo_server [--map maps/proto0.json] [--port 7000] [--pocket-demo] [--no-maze] [--no-gods-bot] [--match-seconds N] [--classic-economy] [--pace quick|standard|long] [--monsters maps/<name>/map.json] [--behavior-dir assets/behavior] [--monster-damage-pct 100] [--monster-kleos-pct 100]\n");
             return 2;
         }
     }
@@ -77,6 +79,7 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "--pace must be quick, standard or long\n");
         return 2;
     }
+    if (match_seconds > 0) cfg.sim.match_seconds = float(match_seconds);
     cfg.sim.economy.tiered = !classic_economy;  // wood, sawmills and blueprints (docs/prototype.md)
     cfg.sim.economy.scarce = !classic_economy;  // small prices and a slow start (docs/features/scarce-economy.md)
     cfg.gods_bot = !no_gods_bot;
