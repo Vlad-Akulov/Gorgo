@@ -473,3 +473,27 @@ TEST(objectives_soldiers_can_hurt_every_kind_of_monster) {
         }
     }
 }
+
+// A monster that runs off is not followed over the whole map: a soldier who went for it on their own comes back.
+TEST(objectives_soldiers_give_up_a_long_chase_and_go_back) {
+    Rig r(one_quiet_beast());
+    Beast& b = const_cast<Beast&>(r.beast());
+    b.hp = 100000;
+    const Vec2 post = b.pos + Vec2{10.0f, 0};
+    const uint32_t id = r.sim.spawn_unit(1, UnitKind::Brute, post);
+    run(r.sim, 1.0);
+    CHECK(r.sim.units().at(id).order == Unit::Order::Attack);
+    const Vec2 away = b.pos.x < 128.5f ? Vec2{-1.0f, 0} : Vec2{1.0f, 0};
+    float farthest = 0;
+    for (int i = 0; i < 60 * 30; ++i) {  // it flees just ahead of them, far past where they would ever have noticed it
+        const Vec2 at = r.sim.units().at(id).pos;
+        if (distance(at, b.pos) < 8.0f) b.pos = at + away * 8.0f, b.home = b.pos;
+        r.sim.tick();
+        farthest = std::max(farthest, distance(r.sim.units().at(id).pos, post));
+    }
+    CHECK(farthest < 45.0f);
+    b.pos = post + away * 100.0f, b.home = b.pos;
+    run(r.sim, 30.0);
+    CHECK(distance(r.sim.units().at(id).pos, post) < 2.0f);
+    CHECK(r.sim.units().at(id).order == Unit::Order::Idle);
+}
