@@ -260,7 +260,7 @@ CommandResult Sim::god_command(uint8_t player_index, const Command& c) {
 bool Sim::find_prey(Vec2 from, const Faction* side, uint32_t& id, Faction& whose, Vec2& pos) const {
     float best = 1e30f;
     const auto offer = [&](uint32_t who, Faction f, Vec2 at) {
-        if ((!side || *side == f) && distance(at, from) < best) best = distance(at, from), id = who, whose = f, pos = at;
+        if ((!side || *side == f) && !gods_spare_side(f) && distance(at, from) < best) best = distance(at, from), id = who, whose = f, pos = at;
     };
     for (const auto& [hid, h] : heroes_)
         if (h.alive && !in_maze(h.pos)) offer(hid, Faction::Sparta, h.pos);
@@ -295,7 +295,7 @@ void Sim::god_blow(Vec2 at, float radius, int unit_damage, int hero_damage, int 
     }
     for (size_t i = merchant_.ships.size(); i-- > 0;) {  // a ship caught under it goes down with its cargo
         Vec2 ship;
-        if (unit_damage <= 0 || !ship_at(i, ship) || distance(ship, at) > radius + 2.0f) continue;
+        if (unit_damage <= 0 || gods_spare_side(Faction::Merchants) || !ship_at(i, ship) || distance(ship, at) > radius + 2.0f) continue;
         emit({Event::Type::Hit, merchant_.ship_ids[i], 255, ship, {}, unit_damage});
         merchant_.ships.erase(merchant_.ships.begin() + long(i));
         merchant_.ship_ids.erase(merchant_.ship_ids.begin() + long(i));
@@ -395,8 +395,14 @@ void Sim::strike(const Omen& o) {
         case Power::River:
         case Power::Pass: terraform(o.power, o.aim); break;
         case Power::CastBelow: effect = cast_below(o.aim); break;
-        case Power::LameFoot: lame_left_ = slow_left_ = g.lame_s; break;
-        case Power::BadHarvest: harvest_left_ = lean_left_ = g.harvest_s; break;
+        case Power::LameFoot:
+            slow_left_ = g.lame_s;  // god_pace passes the Gods' friends by
+            if (!gods_spare_side(Faction::Sparta)) lame_left_ = g.lame_s;
+            break;
+        case Power::BadHarvest:
+            lean_left_ = g.harvest_s;
+            if (!gods_spare_side(Faction::Thebes)) harvest_left_ = g.harvest_s;
+            break;
         case Power::MarketFever: market_left_ = g.market_s; break;
         case Power::Stillness: stillness_left_ = g.stillness_s; break;
         case Power::Earthquake:
@@ -475,11 +481,11 @@ void Sim::tick_giants(float dt) {
             if (!have) {
                 float best = 1e30f;
                 for (const auto& [id, u] : units_)
-                    if (u.hp > 0 && distance(u.pos, gt.pos) < best) best = distance(u.pos, gt.pos), goal = u.pos, have = true;
+                    if (u.hp > 0 && !gods_spare(u.owner) && distance(u.pos, gt.pos) < best) best = distance(u.pos, gt.pos), goal = u.pos, have = true;
                 for (const auto& [id, b] : buildings_)
-                    if (b.hp > 0 && distance(b.pos, gt.pos) < best) best = distance(b.pos, gt.pos), goal = b.pos, have = true;
+                    if (b.hp > 0 && !gods_spare(b.owner) && distance(b.pos, gt.pos) < best) best = distance(b.pos, gt.pos), goal = b.pos, have = true;
                 for (const auto& [id, h] : heroes_)
-                    if (h.alive && !in_maze(h.pos) && distance(h.pos, gt.pos) < best) best = distance(h.pos, gt.pos), goal = h.pos, have = true;
+                    if (h.alive && !gods_spare(h.owner) && !in_maze(h.pos) && distance(h.pos, gt.pos) < best) best = distance(h.pos, gt.pos), goal = h.pos, have = true;
                 for (const auto& [id, b] : beasts_)
                     if (b.hp > 0 && !in_maze(b.pos) && distance(b.pos, gt.pos) < best) best = distance(b.pos, gt.pos), goal = b.pos, have = true;
                 gt.goal = goal;

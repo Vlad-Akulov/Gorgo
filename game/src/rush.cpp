@@ -115,7 +115,7 @@ bool Sim::tick_beast_rush(Beast& b, const Hero* prey, float dt) {
     }
     if (b.rush_left > 0) {
         b.rush_left -= dt;
-        const float step = r.speed * god_pace() * (b.chill > 0 ? 0.5f : 1.0f) * dt;
+        const float step = r.speed * god_pace(255) * (b.chill > 0 ? 0.5f : 1.0f) * dt;
         const Vec2 from = b.pos;
         b.pos = map_->move_and_slide(b.pos, b.rush_dir * step, 0.6f);
         for (auto& [id, h] : heroes_) {

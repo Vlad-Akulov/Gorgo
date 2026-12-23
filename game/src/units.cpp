@@ -53,7 +53,7 @@ bool Sim::find_target(const Unit& u, float range, uint32_t& out) const {
 void Sim::keep_clear(Unit& u, float dt) {
     for (const auto& [id, h] : heroes_) {
         if (!h.alive || !hostile(u.owner, h.owner) || distance(u.pos, h.pos) >= kDrummerCrowded) continue;
-        const float speed = stats_of(u.kind).speed * kBackpedal * (u.chill > 0 ? 0.5f : 1.0f) * god_pace();
+        const float speed = stats_of(u.kind).speed * kBackpedal * (u.chill > 0 ? 0.5f : 1.0f) * god_pace(u.owner);
         const Vec2 next = slide(u.pos, normalized(u.pos - h.pos) * (speed * dt), stats_of(u.kind).radius);
         u.moving = distance(next, u.pos) > 1e-3f;
         u.heading = std::atan2(h.pos.y - u.pos.y, h.pos.x - u.pos.x);
@@ -162,7 +162,7 @@ void Sim::war_cry(Hero& h) {
     h.cry_cd = config_.abilities.cry_cooldown_s;
     int stunned = 0;
     for (auto& [id, u] : units_) {
-        if (u.hp <= 0 || distance(u.pos, h.pos) > config_.abilities.cry_radius) continue;
+        if (u.hp <= 0 || friendly(h.owner, u.owner) || distance(u.pos, h.pos) > config_.abilities.cry_radius) continue;
         u.stun = config_.abilities.cry_stun_s;
         u.path.clear();
         ++stunned;
@@ -170,7 +170,7 @@ void Sim::war_cry(Hero& h) {
     emit({Event::Type::WarCry, h.id, h.owner, h.pos, {}, stunned});
     // The Spartan's answer to a doctrine of the field (Phalanx, Sappers, Hounds): catch enough of those holding it.
     for (Player& p : players_) {
-        if (p.faction != Faction::Thebes || p.doctrine_left <= 0 || p.doctrine > 3) continue;
+        if (p.faction != Faction::Thebes || p.doctrine_left <= 0 || p.doctrine > 3 || friendly(h.owner, p.index)) continue;
         int caught = 0;
         for (const auto& [id, u] : units_) caught += u.owner == p.index && u.hp > 0 && distance(u.pos, h.pos) <= config_.abilities.cry_radius;
         if (caught >= config_.doctrine.cry_breaks_units) end_doctrine(p, true);
@@ -244,7 +244,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                     return;
                 }
             }
-            follow_path(u, s.speed * beat_speed * (u.kind == UnitKind::Guard ? 1.0f : unit_speed_mult(u.owner) * (is_spearman(u.kind) ? 1.0f + 0.01f * float(config_.tannery.march_pct_per_level * march_level(u.owner)) : 1.0f)) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f) * (u.chill > 0 ? 0.5f : 1.0f) * god_pace(), dt);
+            follow_path(u, s.speed * beat_speed * (u.kind == UnitKind::Guard ? 1.0f : unit_speed_mult(u.owner) * (is_spearman(u.kind) ? 1.0f + 0.01f * float(config_.tannery.march_pct_per_level * march_level(u.owner)) : 1.0f)) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f) * (u.chill > 0 ? 0.5f : 1.0f) * god_pace(u.owner), dt);
             // Progress is judged on net displacement over short windows: a unit shoving into a crowd moves
             // every tick and is pushed back every tick, so per-tick movement would look like progress.
             u.stall_clock += dt;
@@ -313,7 +313,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                 }
                 if (hero && u.kind == UnitKind::Slinger && edge < kSlingerCrowded) {  // slower backwards than he is forwards
                     const Vec2 away = normalized(u.pos - tpos);
-                    const Vec2 next = slide(u.pos, away * (s.speed * kBackpedal * beat_speed * (u.chill > 0 ? 0.5f : 1.0f) * god_pace() * dt), s.radius);
+                    const Vec2 next = slide(u.pos, away * (s.speed * kBackpedal * beat_speed * (u.chill > 0 ? 0.5f : 1.0f) * god_pace(u.owner) * dt), s.radius);
                     u.moving = distance(next, u.pos) > 1e-3f;
                     u.pos = next;
                 }
@@ -325,7 +325,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                 u.path_index = 0;
                 u.repath_in = 0.4f;
             }
-            follow_path(u, s.speed * beat_speed * unit_speed_mult(u.owner) * (is_spearman(u.kind) ? 1.0f + 0.01f * float(config_.tannery.march_pct_per_level * march_level(u.owner)) : 1.0f) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f) * (u.chill > 0 ? 0.5f : 1.0f) * god_pace(), dt);
+            follow_path(u, s.speed * beat_speed * unit_speed_mult(u.owner) * (is_spearman(u.kind) ? 1.0f + 0.01f * float(config_.tannery.march_pct_per_level * march_level(u.owner)) : 1.0f) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f) * (u.chill > 0 ? 0.5f : 1.0f) * god_pace(u.owner), dt);
             if (hero && u.kind == UnitKind::Shieldwall && distance(u.pos, tpos) < kWallTo) u.heading = std::atan2(tpos.y - u.pos.y, tpos.x - u.pos.x);  // shields front, whichever way the feet go
             return;
         }

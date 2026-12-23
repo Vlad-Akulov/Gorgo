@@ -112,7 +112,7 @@ bool Sim::tick_flier(Beast& b, const Hero* prey, const Unit* meat, float dt) {
         b.rush_left -= dt;
         b.alt = 1;
         const Vec2 from = b.pos;
-        b.pos = map_->move_and_slide(b.pos, b.rush_dir * (s.speed * god_pace() * (b.chill > 0 ? 0.5f : 1.0f) * dt), 0.6f);
+        b.pos = map_->move_and_slide(b.pos, b.rush_dir * (s.speed * god_pace(255) * (b.chill > 0 ? 0.5f : 1.0f) * dt), 0.6f);
         for (auto& [id, h] : heroes_) {
             if (!h.alive || h.shield > 0 || in_maze(h.pos) != in_maze(b.pos) || distance(h.pos, b.pos) > 1.5f) continue;
             hurt_hero(id, shield_faces(h, b.rush_dir) ? s.damage / 4 : s.damage, 0);

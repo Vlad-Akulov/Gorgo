@@ -195,10 +195,10 @@ CommandResult Sim::arms_policy_command(uint8_t player_index, const Command& c) {
 void Sim::tick_athens(float dt) {
     if (!athens_present()) return;
     const AthensConfig& a = config_.athens;
-    const float harvest = athens_mult();  // a bad harvest stunts the Farms too
     for (auto& [id, b] : buildings_) {
         if (b.hp <= 0 || b.build_left > 0 || b.owner >= players_.size() || players_[b.owner].faction != Faction::Athens) continue;
-        if (stillness_left_ > 0) continue;  // the Gods hold the Farms and forges still
+        if (stillness_left_ > 0 && !gods_spare(b.owner)) continue;  // the Gods hold the Farms and forges still
+        const float harvest = athens_mult(b.owner);  // a bad harvest stunts the Farms too
         if (b.kind == BuildingKind::Farm) {
             const int tenders = std::min(workers_on(id, b.pos, a.tend_radius), a.workers_per_farm);
             if (b.stock >= a.farm_cap || tenders <= 0) continue;
