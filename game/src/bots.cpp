@@ -907,9 +907,13 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
     if (clock_ < next_orders_) return;
     next_orders_ = clock_ + style_.order_period;
 
-    // Go for the nearest Spartan Standard; otherwise the Spartan start.
+    // Go for the nearest Spartan Standard; otherwise take the nearest mine Thebes does not hold, or the middle of the
+    // map. (Never the Spartan's start: armies parked there killed him as fast as he stood up.)
     const Vec2 home = sim.map().start("thebes");
-    Vec2 goal = sim.map().start("sparta");
+    Vec2 goal = sim.shop().exists() ? sim.shop().pos : (home + sim.map().start("sparta")) * 0.5f;
+    float near_mine = 1e30f;
+    for (const auto& [nid, n] : sim.nodes())
+        if (n.owner != Faction::Thebes && distance(n.pos, home) < near_mine) near_mine = distance(n.pos, home), goal = n.pos;
     float best = 1e30f;
     for (const auto& [id, b] : sim.buildings()) {
         if (b.kind != BuildingKind::Standard) continue;

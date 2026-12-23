@@ -259,6 +259,7 @@ func _process(dt: float) -> void:
 				warn = "%s..." % POWERS.get(int(o["power"]), ["THE GODS STIR"])[0]
 				warn_col = POWERS.get(int(o["power"]), ["", Color.WHITE])[1]
 	_warn.text = warn
+	WorldEventsHud.warning_up = warn != ""
 	_warn.add_theme_color_override("font_color", warn_col)
 	_flash_col.a = maxf(0.0, _flash_col.a - dt * 2.2)
 	_screen.color = _flash_col if _flash_col.a > dark else Color(0.02, 0.02, 0.07, dark)

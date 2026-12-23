@@ -53,7 +53,7 @@ func _ready() -> void:
 ## An event has just begun: its own sound, a beat after the horn.
 func opening(event_kind: int) -> void:
 	_open_kind = event_kind
-	_open_in = 1.1
+	_open_in = 2.1  # (after the horn and clear of the gap sfx.gd leaves between announcements)
 
 
 ## The kind that should be showing: the running one, unless there is no world, the match is over, or there
