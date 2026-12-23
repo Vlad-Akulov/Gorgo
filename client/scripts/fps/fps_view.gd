@@ -1490,6 +1490,7 @@ func _step_projectiles(dt: float) -> void:
 			if f.has("tumble"):  # end over end along its flight
 				f["tumble"] = float(f["tumble"]) - 16.0 * dt
 				n.look_at(n.position + v, Vector3.UP)
+				n.rotate_object_local(Vector3.BACK, 0.6)  # canted, so the thrower sees the blade and not just its edge
 				n.rotate_object_local(Vector3.RIGHT, f["tumble"])
 			elif bool(f.get("spin", false)):
 				n.rotation.z += 18.0 * dt
