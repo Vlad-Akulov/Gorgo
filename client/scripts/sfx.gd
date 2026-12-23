@@ -172,6 +172,10 @@ func _on_event(ev: Variant) -> void:
 				match power:
 					11: play("thunder", at, 4.0)
 					4, 15, 16, 19, 21, 23: play("quake", at, -1.0)  # (the densest sound: still the loudest at this gain)
+					7: play("beast_roar", at, 3.0, 0.8)
+					8: play("bellow", at, 4.0, 0.85)
+					9: play("swarm", at, 1.0)
+					20: play("torrent", at, 1.0)
 					_: play("godpower", at)
 		"bought": play("coins", null)
 		"doctrine": play("event_horn" if value == 1 else "gong", null, -3.0 if value == 1 else -10.0)
@@ -578,6 +582,15 @@ func _build(name: String) -> AudioStreamWAV:
 			b = _buf(1.8)
 			_noise(b, 0.0, 1.7, 0.8, 0.04, 1.6, 0.2)
 			_tone(b, 0.0, 1.7, 45.0, 30.0, 0.8, 0, 1.4)
+		"swarm":     # a plague: a cloud of flies
+			b = _buf(1.8)
+			for i in 4:
+				_tone(b, 0.1 * i, 1.4, 190.0 + 23.0 * i, 150.0 + 31.0 * i, 0.22, 1, 1.1)
+			_noise(b, 0.0, 1.7, 0.2, 0.5, 1.2, 0.5)
+		"torrent":   # a river breaking loose: water rushing in and on
+			b = _buf(2.4)
+			_noise(b, 0.0, 2.3, 0.8, 0.22, 0.9, 0.7)
+			_noise(b, 0.2, 2.0, 0.5, 0.05, 1.0, 0.4)
 		"godpower":
 			b = _buf(1.4)
 			_tone(b, 0.0, 1.2, 220.0, 880.0, 0.3, 0, 2.2)
