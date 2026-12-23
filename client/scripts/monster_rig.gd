@@ -24,6 +24,7 @@ var _struck := false
 var _walked := 0.0
 var _arms: Array = []      # the cyclops's shoulders, and how far out each side is
 var _held: Node3D          # the boulder between its hands
+var _alt := 4.0            # a flier's height off the ground
 var _gait := 0.0
 var _last := Vector3.INF
 var _t := 0.0
@@ -44,6 +45,10 @@ func _ready() -> void:
 		_manticore(body)
 	elif kind == "cyclops":
 		_cyclops(body)
+	elif kind == "harpy":
+		_harpy(body)
+	elif kind == "griffin":
+		_griffin(body)
 	else:
 		_chimera(body)
 	_pose(0.0)
@@ -51,6 +56,9 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	if _head == null and has_node("Body"):  # a dead copy: one that was flying drops
+		var body := get_node("Body") as Node3D
+		body.position.y = move_toward(body.position.y, 0.0, delta * 9.0)
 	_pose(delta)
 
 
@@ -72,11 +80,18 @@ func _pose(delta: float) -> void:
 		(leg[1] as Node3D).rotation.x = -maxf(0.0, s) * 0.6
 	for w: Array in _wings:
 		var beat := sin(_t * (2.0 + 5.0 * _gait)) * (0.16 + 0.2 * _gait) + rear * 0.55
-		(w[0] as Node3D).rotation.z = float(w[1]) * (0.25 + beat)
+		if flies():  # great slow strokes for the griffin, quick ones for the harpy; swept back to dive
+			var rate := 11.0 if kind == "harpy" else 6.5
+			(w[0] as Node3D).rotation.z = float(w[1]) * (sin(_t * rate) * 0.55 * (1.0 - lunge) + 0.12 + rear * 0.5)
+			(w[0] as Node3D).rotation.y = -float(w[1]) * lunge * 0.8
+		else:
+			(w[0] as Node3D).rotation.z = float(w[1]) * (0.25 + beat)
 	if kind == "manticore":
 		_pose_sting(lunge, rear)
 	elif kind == "cyclops":
 		_pose_throw(lunge, rear)
+	elif flies():
+		_pose_flight(delta, lunge, rear)
 	else:
 		_pose_chimera(delta, lunge, rear)
 
@@ -214,6 +229,125 @@ func _flames() -> CPUParticles3D:
 	heat.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
 	p.color_ramp = heat
 	return p
+
+
+# ---- the fliers ---------------------------------------------------------------------------------
+
+func flies() -> bool:
+	return kind == "harpy" or kind == "griffin"
+
+
+## How high it is comes from the server ("alt" meta, metres); it glides between the heights and bobs on its strokes.
+func _pose_flight(delta: float, lunge: float, rear: float) -> void:
+	var body := get_node("Body") as Node3D
+	_alt = float(get_meta("alt", 4.0)) if delta <= 0.0 else move_toward(_alt, float(get_meta("alt", 4.0)), delta * 9.0)
+	body.position.y = _alt + sin(_t * (5.5 if kind == "harpy" else 3.2)) * 0.18
+	body.rotation.x = -0.45 * lunge + 0.35 * rear  # it rears up in the air, then stoops head first
+	_head.rotation.x = sin(_t * 1.5) * 0.08 - rear * 0.3
+	_jaw.rotation.x = -0.1 - 0.4 * maxf(rear, lunge)
+	for a: Array in _arms:  # the talons come forward to seize
+		(a[0] as Node3D).rotation.x = -0.25 + maxf(rear, lunge) * 1.2 + sin(_t * 3.0) * 0.06
+
+
+func _harpy(body: Node3D) -> void:
+	var skin := Color(0.80, 0.66, 0.60)
+	var plume := Color(0.30, 0.20, 0.44)
+	var tipc := Color(0.62, 0.45, 0.75)
+	var shank := Color(0.95, 0.66, 0.15)
+	_ball(body, 0.34, plume, Vector3(0, 0.85, 0.1), Vector3(1.0, 0.95, 1.5))
+	_limb(body, Vector3(0, 0.95, -0.15), Vector3(0, 1.45, -0.35), 0.24, 0.2, skin)
+	_ball(body, 0.27, plume, Vector3(0, 1.22, -0.27), Vector3(1.1, 0.8, 0.9))
+	for i in [-1, 0, 1]:  # tail feathers
+		_point(body, Vector3(i * 0.14, 0.85, 0.5), Vector3(i * 0.35, -0.1, 1), 0.85, 0.13, tipc if i == 0 else plume)
+	_head = _pivot(body, Vector3(0, 1.72, -0.42))
+	_ball(_head, 0.24, skin, Vector3.ZERO)
+	for i in 7:  # wild hair streaming back
+		var a := PI * i / 6.0
+		_point(_head, Vector3(cos(a) * 0.17, sin(a) * 0.19, 0.06), Vector3(cos(a) * 0.5, sin(a) * 0.5 + 0.2, 1), 0.6, 0.09, DARK)
+	_point(_head, Vector3(0, 0.0, -0.21), Vector3(0, -0.6, -1), 0.2, 0.065, shank)  # a beak of a nose
+	for sx: float in [-1.0, 1.0]:
+		_ball(_head, 0.05, Color(1.0, 0.25, 0.1), Vector3(sx * 0.1, 0.06, -0.2), Vector3.ONE, 1.6)
+	_jaw = _pivot(_head, Vector3(0, -0.12, -0.1))
+	_ball(_jaw, 0.1, skin.darkened(0.15), Vector3(0, -0.04, -0.08), Vector3(1.2, 0.5, 1.2))
+	for sx: float in [-1.0, 1.0]:
+		_feathers(body, sx, Vector3(sx * 0.2, 1.35, -0.2), 2.3, plume, tipc)
+		var leg := _pivot(body, Vector3(sx * 0.2, 0.72, 0.1))
+		_limb(leg, Vector3.ZERO, Vector3(0, -0.3, 0.15), 0.13, 0.08, plume)
+		_limb(leg, Vector3(0, -0.3, 0.15), Vector3(0, -0.66, -0.05), 0.06, 0.05, shank)
+		for t in [-1, 0, 1]:
+			_point(leg, Vector3(0, -0.66, -0.05), Vector3(t * 0.45, -0.35, -1), 0.3, 0.045, DARK)
+		_arms.append([leg, sx])
+
+
+func _griffin(body: Node3D) -> void:
+	var gold := Color(0.84, 0.60, 0.18)
+	var white := Color(0.96, 0.94, 0.88)
+	var brown := Color(0.40, 0.24, 0.10)
+	var beak := Color(1.0, 0.72, 0.05)
+	_ball(body, 0.52, gold, Vector3(0, 1.0, 0.55), Vector3(1.0, 1.0, 1.35))
+	_ball(body, 0.62, brown, Vector3(0, 1.1, -0.3), Vector3(1.0, 1.0, 1.2))
+	_limb(body, Vector3(0, 1.25, -0.65), Vector3(0, 1.95, -1.1), 0.42, 0.25, white)
+	_head = _pivot(body, Vector3(0, 2.05, -1.18))
+	_ball(_head, 0.33, white, Vector3.ZERO, Vector3(0.95, 1.0, 1.1))
+	_limb(_head, Vector3(0, 0.02, -0.25), Vector3(0, -0.04, -0.65), 0.2, 0.12, beak)
+	_point(_head, Vector3(0, -0.04, -0.62), Vector3(0, -1, -0.45), 0.3, 0.12, beak)  # the hook
+	for sx: float in [-1.0, 1.0]:
+		_ball(_head, 0.07, DARK, Vector3(sx * 0.25, 0.09, -0.19))
+		_ball(_head, 0.035, EYE, Vector3(sx * 0.3, 0.1, -0.22), Vector3.ONE, 1.6)
+		_point(_head, Vector3(sx * 0.18, 0.22, 0.05), Vector3(sx * 0.3, 1, 0.45), 0.5, 0.11, white)  # ear tufts
+	_jaw = _pivot(_head, Vector3(0, -0.12, -0.2))
+	_limb(_jaw, Vector3(0, -0.03, 0), Vector3(0, -0.08, -0.38), 0.11, 0.05, beak.darkened(0.2))
+	for sx: float in [-1.0, 1.0]:
+		_feathers(body, sx, Vector3(sx * 0.42, 1.5, -0.25), 3.1, brown, white)
+		var fore := _pivot(body, Vector3(sx * 0.38, 0.9, -0.6))
+		_limb(fore, Vector3.ZERO, Vector3(0, -0.45, 0.0), 0.2, 0.13, brown)
+		_limb(fore, Vector3(0, -0.45, 0.0), Vector3(0, -0.8, -0.2), 0.09, 0.08, beak)
+		for t in [-1, 0, 1]:
+			_point(fore, Vector3(0, -0.8, -0.2), Vector3(t * 0.5, -0.4, -1), 0.34, 0.06, DARK)
+		_arms.append([fore, sx])
+		_limb(body, Vector3(sx * 0.35, 0.95, 0.75), Vector3(sx * 0.38, 0.4, 1.05), 0.24, 0.12, gold)
+		_limb(body, Vector3(sx * 0.38, 0.4, 1.05), Vector3(sx * 0.38, 0.1, 0.8), 0.11, 0.1, gold)
+		_ball(body, 0.15, gold.darkened(0.2), Vector3(sx * 0.38, 0.1, 0.72), Vector3(1.0, 0.7, 1.4))
+	var tail := [Vector3(0, 1.05, 1.1), Vector3(0, 0.85, 1.65), Vector3(0, 1.05, 2.15), Vector3(0, 1.45, 2.4)]
+	for i in tail.size() - 1:
+		_limb(body, tail[i], tail[i + 1], 0.1, 0.08, gold)
+	_ball(body, 0.2, brown, Vector3(0, 1.52, 2.45), Vector3(0.8, 1.2, 0.9))
+
+
+## A feathered wing: a leading bone and a fan of long flight feathers, pale at the ends.
+func _feathers(body: Node3D, sx: float, at: Vector3, span: float, main: Color, ends: Color) -> void:
+	var w := _pivot(body, at)
+	var elbow := Vector3(sx * span * 0.45, 0.2, -0.1)
+	var tip := Vector3(sx * span, 0.05, 0.25)
+	_limb(w, Vector3.ZERO, elbow, 0.12, 0.09, main)
+	_limb(w, elbow, tip, 0.09, 0.03, main)
+	var st := SurfaceTool.new()
+	var st2 := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st2.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var count := 9
+	for i in count:
+		var f := float(i) / count
+		var g := float(i + 0.85) / count
+		var a := Vector3.ZERO.lerp(elbow, f * 2.0) if f < 0.5 else elbow.lerp(tip, f * 2.0 - 1.0)
+		var b := Vector3.ZERO.lerp(elbow, g * 2.0) if g < 0.5 else elbow.lerp(tip, g * 2.0 - 1.0)
+		var length := span * (0.28 + 0.2 * f)
+		var back := Vector3(sx * f * 0.45, -0.08, 1.0).normalized() * length
+		var am := a + back * 0.65
+		var bm := b + back * 0.65
+		for v: Vector3 in [a, am, b, b, am, bm]:
+			st.add_vertex(v)
+		for v: Vector3 in [am, (a + b) * 0.5 + back, bm]:
+			st2.add_vertex(v)
+	for pair: Array in [[st, main], [st2, ends]]:
+		(pair[0] as SurfaceTool).generate_normals()
+		var m := MeshInstance3D.new()
+		m.mesh = (pair[0] as SurfaceTool).commit()
+		var mat := _mat(pair[1]).duplicate() as StandardMaterial3D
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.material_override = mat
+		w.add_child(m)
+	_wings.append([w, sx])
 
 
 # ---- the cyclops: a one-eyed giant who tears up boulders and bowls them ------------------------

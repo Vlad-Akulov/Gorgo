@@ -174,7 +174,7 @@ void Sim::tick_objectives(float dt) {
         for (const auto& [hid, h] : heroes_) {  // the Spartan walking into it shoulders it back, so he is never looking out from inside
             const float d = distance(h.pos, b.pos);
             const float body = beast_kind(b.kind).body;
-            if (!h.alive || d >= body || b.rush_left > 0 || in_maze(h.pos) != in_maze(b.pos)) continue;
+            if (!h.alive || d >= body || b.rush_left > 0 || b.alt >= 2 || in_maze(h.pos) != in_maze(b.pos)) continue;
             const Vec2 away = d > 0.01f ? normalized(b.pos - h.pos) : Vec2{1, 0};
             b.pos = slide(b.pos, away * std::min(body - d, kBeastYield * dt), b.kind == kHydra ? kHydraGirth : 0.6f);
         }
@@ -202,6 +202,8 @@ void Sim::tick_objectives(float dt) {
         b.chasing = prey != nullptr || meat != nullptr;
         if (b.kind == kHydra) {
             if (tick_hydra_strike(b, prey, meat, dt)) continue;
+        } else if (beast_flies(b.kind)) {
+            if (tick_flier(b, prey, meat, dt)) continue;
         } else if (b.kind == kChimera || b.kind == kManticore || b.kind == kCyclops) {
             if (tick_monster_move(b, prey, meat, dt)) continue;
         } else if (!below && tick_beast_rush(b, prey, dt)) {
@@ -213,11 +215,11 @@ void Sim::tick_objectives(float dt) {
         if (prey || meat) {
             b.path.clear();
             target = prey ? prey->pos : meat->pos, speed = c.beast_chase_speed * bk.speed;
-            if (prey && !below && b.kind == 1 && b.rush_cd > 0.3f && best < 9.0f && best > 0.5f) {  // a wolf circles between darts
+            if (prey && !below && (b.kind == 1 || beast_flies(b.kind)) && b.rush_cd > 0.3f && best < 9.0f && best > 0.5f) {  // a wolf circles between darts, a flier between swoops
                 const Vec2 out = (b.pos - prey->pos) * (1.0f / best);
                 target = prey->pos + Vec2{out.x * 0.76f - out.y * 0.65f, out.x * 0.65f + out.y * 0.76f} * 5.5f;
             }
-            if (b.kind != kHydra && best <= std::max(c.beast_reach, bk.body + 0.3f) && b.bite_cd <= 0) {
+            if (b.kind != kHydra && !beast_flies(b.kind) && best <= std::max(c.beast_reach, bk.body + 0.3f) && b.bite_cd <= 0) {
                 b.bite_cd = c.beast_bite_period;
                 if (prey) hurt_hero(prey->id, bite, 0);  // an animal's kill gives Thebes nothing
                 else bite_unit(b, *meat, bite);

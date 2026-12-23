@@ -17,6 +17,13 @@ constexpr Move kSting{6.5f, 0.26f, 0.45f, 3.5f, 20};  // the manticore: a narrow
 constexpr Move kThrow{17.0f, 0.0f, 1.0f, 5.0f, 24};    // the cyclops: a long heave, then a boulder along the ground
 constexpr float kRockSpeed = 14.0f, kRockRoll = 1.3f, kRockRadius = 1.1f;  // (the client draws it by the same numbers)
 
+struct Swoop {
+    float near, far, windup, time, speed, cooldown, recover;
+    int damage;
+};
+constexpr Swoop kSnatch{2.0f, 10.0f, 0.4f, 0.6f, 18.0f, 3.0f, 0.8f, 10};   // the harpy: often, and light
+constexpr Swoop kStoop{3.0f, 13.0f, 0.75f, 0.8f, 17.0f, 5.5f, 1.5f, 28};   // the griffin: seldom, and heavy
+
 bool in_cone(Vec2 from, Vec2 aim, Vec2 p, const Move& m) {
     const float d = distance(from, p);
     if (d > m.reach) return false;
@@ -81,6 +88,54 @@ void Sim::roll_rock(Beast& b, float dt) {
         b.rock_left = 0;  // the first body in the way stops it
         break;
     }
+}
+
+bool Sim::tick_flier(Beast& b, const Hero* prey, const Unit* meat, float dt) {
+    const Swoop& s = b.kind == kHarpy ? kSnatch : kStoop;
+    b.rush_cd = std::max(0.0f, b.rush_cd - dt);
+    if (b.low_left > 0) {  // down where a blade can reach it
+        b.low_left -= dt;
+        b.alt = 1;
+        return true;
+    }
+    if (b.windup > 0) {
+        b.alt = 3;
+        b.windup -= dt;
+        if (b.windup > 0) return true;
+        b.windup = 0;
+        b.rush_cd = s.cooldown;
+        b.rush_left = s.time;
+        b.bite_cd = config_.objectives.beast_bite_period;
+        return true;
+    }
+    if (b.rush_left > 0) {
+        b.rush_left -= dt;
+        b.alt = 1;
+        const Vec2 from = b.pos;
+        b.pos = map_->move_and_slide(b.pos, b.rush_dir * (s.speed * god_pace() * (b.chill > 0 ? 0.5f : 1.0f) * dt), 0.6f);
+        for (auto& [id, h] : heroes_) {
+            if (!h.alive || h.shield > 0 || in_maze(h.pos) != in_maze(b.pos) || distance(h.pos, b.pos) > 1.5f) continue;
+            hurt_hero(id, shield_faces(h, b.rush_dir) ? s.damage / 4 : s.damage, 0);
+            b.rush_left = 0;
+        }
+        for (auto& [id, u] : units_) {
+            if (b.rush_left <= 0 || u.hp <= 0 || distance(u.pos, b.pos) > 1.5f) continue;
+            bite_unit(b, u, s.damage);
+            b.rush_left = 0;
+        }
+        if (distance(from, b.pos) < 0.01f) b.rush_left = 0;
+        if (b.rush_left <= 0) b.rush_left = 0, b.low_left = s.recover;
+        return true;
+    }
+    b.alt = 3;
+    if (b.rush_cd > 0 || (!prey && !meat)) return false;
+    const Vec2 at = prey ? prey->pos : meat->pos;
+    const float d = distance(b.pos, at);
+    if (d > s.far || d < s.near) return false;
+    b.rush_dir = (at - b.pos) * (1.0f / d);
+    if (map_->ray_distance(b.pos, b.rush_dir, d) < d - 0.1f) return false;
+    b.windup = s.windup;
+    return true;
 }
 
 }  // namespace gorgo::game

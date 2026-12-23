@@ -801,6 +801,8 @@ func _update_trade_marks(w: Dictionary) -> void:
 					_trade_marks.erase(mark_key)
 				_trade_mark(mark_key, Color(0.9, 0.3, 0.25), 0.8, 1.6, at, model)
 				(_trade_marks[mark_key] as Node3D).set_meta("model", model)
+				if bk >= 8:  # a flier rides at the height the server gives it
+					(_trade_marks[mark_key] as Node3D).set_meta("alt", FpsModels.FLIGHT_HEIGHT[(int(o[5]) >> 2) & 3])
 				key = "%s_%d" % [key, bk]
 				(_trade_marks[key] as Node3D).visible = (int(o[5]) & 1) == 0
 			2:

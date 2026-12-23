@@ -1094,6 +1094,10 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 				if d.length() > 0.05 and not e["fresh"]:
 					e["yaw"] = atan2(-d.x, -d.z)
 				_set_target(e, pos, 0.0, int(o[4]), false)
+				if bk >= 8:  # a flier: its height, and its health bar with it
+					var up: float = FpsModels.FLIGHT_HEIGHT[(int(o[5]) >> 2) & 3]
+					(e["node"] as Node3D).set_meta("alt", up)
+					(e["bar"] as Node3D).position.y = up + 2.8
 				if (e["node"] as Node3D).visible and (int(o[5]) & 1) != 0 and int(o[4]) <= 0:
 					_topple(e)  # killed where it could be seen
 				(e["node"] as Node3D).visible = (int(o[5]) & 1) == 0

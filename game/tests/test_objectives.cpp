@@ -264,3 +264,22 @@ TEST(objectives_a_cyclops_bowls_a_boulder_that_takes_time_to_arrive) {
     run(r.sim, 1.0);
     CHECK(r.sim.heroes().at(r.hero).hp < hp0);
 }
+
+TEST(objectives_a_flier_stays_high_until_it_swoops_and_comes_down_to_blade_height) {
+    for (const uint8_t kind : {kHarpy, kGriffin}) {
+        Rig r;
+        const Vec2 at = r.beast().pos;
+        CHECK(r.sim.teleport_hero(r.hero, at + Vec2{7.0f, 0}));
+        const uint32_t id = r.sim.add_maze_beast(at, kind);
+        const int hp0 = r.sim.heroes().at(r.hero).hp;
+        run(r.sim, 0.2);
+        CHECK_EQ(int(r.sim.beasts().at(id).alt), 3);
+        bool came_down = false;
+        for (int i = 0; i < 20; ++i) {
+            run(r.sim, 0.1);
+            came_down |= r.sim.beasts().at(id).alt == 1;
+        }
+        CHECK(came_down);
+        CHECK(r.sim.heroes().at(r.hero).hp < hp0);
+    }
+}

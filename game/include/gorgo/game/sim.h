@@ -961,6 +961,7 @@ private:
     bool beast_dodges(Beast& b, const Projectile& p);       // start one, if this kind can from here
     bool tick_monster_move(Beast& b, const Hero* prey, const Unit* meat, float dt);  // a chimera's fire, a manticore's tail; true: it stands to do it
     void roll_rock(Beast& b, float dt);  // the cyclops's boulder on its way
+    bool tick_flier(Beast& b, const Hero* prey, const Unit* meat, float dt);  // a harpy's or griffin's swoop
     void launch_at_hero(const Hero& h, Vec2 from, float from_height, uint8_t owner, uint8_t code, int damage, float lead, int kleos_pct, bool armored);
     static bool shield_faces(const Hero& h, Vec2 travel);  // is the raised shield between him and something moving along `travel`?
     void add_kleos(Faction f, int amount, KleosFrom from = KleosFrom::Deeds);
