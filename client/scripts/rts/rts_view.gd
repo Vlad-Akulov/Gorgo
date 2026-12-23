@@ -2016,25 +2016,33 @@ func buy(item: int) -> void:
 
 # ---- commands -------------------------------------------------------------------------
 
-## Where the work is, if Workers are picked and the click is on a job for them: a mine (Thebes), one of our Sawmills or
-## Farms, or a building of ours still going up. Else null.
+## Where the work is, if Workers are picked and the click is on a job for them. Else null.
 func job_at(screen: Vector2) -> Variant:
-	if not _picked(4):
-		return null
+	return _spot_under(screen, _job_spots())
+
+## The place to trade at, if Traders are picked and the click is on one. Else null.
+func stop_at(screen: Vector2) -> Variant:
+	return _spot_under(screen, _stop_spots())
+
+## Jobs for the picked Workers (none if none are picked): a mine (Thebes), one of our Sawmills or Farms, or a building
+## of ours still going up.
+func _job_spots() -> Array:
 	var spots := []
+	if not _picked(4):
+		return spots
 	for id in ents:
 		var e = ents[id]
 		var site: bool = e.own and e.group in ["field", "sawmill"] and (e.get("building", false) or int(e.kind) in [4, 7])
 		if site or (e.group == "node" and not athens):
 			spots.append(e.node.position)
-	return _spot_under(screen, spots)
+	return spots
 
-## The place to trade at, if Traders are picked and the click is on one: a post, the port, the Exchange, the Farms,
-## forges and Sawmills that trade with this city, or home (Thebes, for Grain to eat). Else null.
-func stop_at(screen: Vector2) -> Variant:
-	if not _picked(7):
-		return null
+## Places for the picked Traders: a post, the port, the Exchange, the Farms, forges and Sawmills that trade with this
+## city, or home (Thebes, for Grain to eat).
+func _stop_spots() -> Array:
 	var spots := []
+	if not _picked(7):
+		return spots
 	for o in _world.get("objectives", []):
 		if int(o[1]) == 4:
 			spots.append(Vector3(float(o[2]), _gy(float(o[2]), float(o[3])), float(o[3])))
@@ -2049,7 +2057,16 @@ func stop_at(screen: Vector2) -> Variant:
 		var k := int(e.kind)
 		if (e.own and k in [7, 8]) or (not e.own and k == 4) if athens else (not e.own and k == 7) or (e.own and k == 2):
 			spots.append(e.node.position)
-	return _spot_under(screen, spots)
+	return spots
+
+func _spot_near(world: Vector2, spots: Array, reach: float) -> Variant:
+	var best = null
+	for at in spots:
+		var d := Vector2(at.x, at.z).distance_to(world)
+		if d <= reach:
+			best = at
+			reach = d
+	return best
 
 func _picked(kind: int) -> bool:
 	return selected.keys().any(func(id): return ents.has(id) and ents[id].group == "unit" and int(ents[id].kind) == kind)
@@ -2091,18 +2108,24 @@ func issue_at(screen: Vector2, type: String, then := false) -> void:
 	var g = ground_point(screen)
 	if g == null:
 		return
-	var site = job_at(screen)
+	_order(g, job_at(screen), stop_at(screen), type, then)
+
+## The same order given on the minimap: a click near a job or a place to trade at (it is a small map) means that one.
+func issue_on_map(world: Vector2, reach: float, type: String, then := false) -> void:
+	var at := Vector3(world.x, _gy(world.x, world.y), world.y)
+	_order(at, _spot_near(world, _job_spots(), reach), _spot_near(world, _stop_spots(), reach), type, then)
+
+func _order(g: Vector3, site: Variant, stop: Variant, type: String, then: bool) -> void:
+	if not selected.is_empty():
+		_voice("order")
 	if site != null:  # Workers picked and a mine, Sawmill, Farm or building site clicked: that is their job
 		g = site
 		var workers := selected.keys().filter(func(id): return ents.has(id) and ents[id].group == "unit" and int(ents[id].kind) == 4).size()
 		if workers > 3 and not ents.values().any(func(e): return e.get("building", false) and e.node.position == site):
 			hud.toast("Only 3 Workers are any use at one mine, Sawmill or Farm: send the others elsewhere")
-	var stop = stop_at(screen)
 	if stop != null:  # Traders picked and a place to trade at clicked: that is their route (Shift: its other end)
 		g = stop
 		hud.toast("Route changed: the Trader works between those two" if then else "Trade route set. Shift + right click another place to set its other end")
-	if not selected.is_empty():
-		_voice("order")
 	command(type, Vector2(g.x, g.z), then)
 	_burst(Vector3(g.x, 0, g.z), Color(0.5, 1, 0.5) if type == "move" else Color(1, 0.5, 0.3), 0.8)
 

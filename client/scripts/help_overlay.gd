@@ -108,7 +108,7 @@ const THEBES := {
 		["Z / X / C / T / R", "Counter doctrine for 2 Arms: Phalanx (ranged harm), Sappers (Standards), Hounds (mine raids), Hecatomb (the Gods), Smugglers (the Merchants)"],
 		["Arrows / Ctrl+WASD / screen edge", "Pan the camera"],
 		["Mouse wheel", "Zoom"],
-		["Click minimap", "Jump the camera"],
+		["Click minimap", "Jump the camera; right click there sends the selected units (to a job or a route too)"],
 		["Esc", "Clear selection; press again for this help"],
 	],
 	"tips": [
@@ -135,7 +135,7 @@ const GODS := {
 		["Esc", "Cancel aiming; press again for this help"],
 		["Arrows / Ctrl+WASD / screen edge", "Pan the camera"],
 		["Mouse wheel", "Zoom"],
-		["Click minimap", "Jump the camera"],
+		["Click minimap", "Jump the camera; right click there sends the selected units (to a job or a route too)"],
 	],
 	"tips": [
 		"Every curse falls on every side, so pick the one that hurts the leader most. Aimed powers hit whoever stands in the mark.",

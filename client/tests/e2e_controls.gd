@@ -367,6 +367,28 @@ func _idle_key() -> void:
 	view.selected.clear()
 
 
+## A right click on the minimap orders the selection to that spot, and a job near the click is taken as meant.
+func _map_order() -> void:
+	var workers := _own(4)
+	var site: Node3D = null
+	for id in view.ents:
+		var en = view.ents[id]
+		if en.group == ("sawmill" if view.athens else "node") and (not view.athens or (en.own and int(en.kind) == 7)):
+			site = en.node
+			break
+	var mm: Control = view.hud.minimap
+	if workers.is_empty() or site == null or mm == null:
+		expect("a Worker, a job and the minimap", false)
+		return
+	view.selected.clear()
+	view.selected[workers[0]] = true
+	sent.clear()
+	var at := Vector2(site.position.x, site.position.z)
+	mouse(mm.global_position + mm._to_px(at) + Vector2(2, 0), MOUSE_BUTTON_RIGHT)
+	expect("Right click by a job on the minimap sends the Worker to it", sent.any(func(m): return m.get("type", "") == "move" and Vector2(float(m.x), float(m.y)).distance_to(at) < 0.1))
+	view.selected.clear()
+
+
 ## Clicking a thing opens its trade choices beside it; each row sends what its key sends.
 func _click_menus(rows: Array) -> void:
 	var menu: Node = view.hud.get_node("ContextMenu")
@@ -419,6 +441,7 @@ func _test_thebes() -> void:
 	await frames(20)
 	await _common_rts()
 	_build_keys([[KEY_B, 2], [KEY_V, 4], [KEY_N, 5], [KEY_M, 6], [KEY_K, 9]])
+	await _map_order()
 	await _idle_key()
 	await _task_worker("node", -1, "mine")
 	await _builder_menu()
@@ -493,6 +516,7 @@ func _test_athens() -> void:
 	view.select_all_own()
 	await _common_rts()
 	_build_keys([[KEY_B, 2], [KEY_V, 7], [KEY_N, 8], [KEY_K, 9]])
+	await _map_order()
 	await _idle_key()
 	await _task_worker("sawmill", 7, "Farm")
 	await _task_trader()

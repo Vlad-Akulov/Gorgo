@@ -1,6 +1,6 @@
 extends Control
 # Minimap for the Theban view: terrain picture, dots for what we can see, and
-# the camera's footprint. Click or drag to move the camera.
+# the camera's footprint. Click or drag to move the camera; right click to send the selected units there.
 
 var view            # the RtsView node
 var map_size := Vector2(256, 256)
@@ -98,7 +98,16 @@ func _to_px(world: Vector2) -> Vector2:
 func _to_world(px: Vector2) -> Vector2:
 	return Vector2(px.x / size.x, px.y / size.y) * map_size
 
+const PICK_PX := 7.0  # how near a mine or a post an order on the map means it
+
 func _gui_input(ev: InputEvent) -> void:
+	var click: bool = ev is InputEventMouseButton and ev.pressed
+	if view and click and not view.selected.is_empty() and (ev.button_index == MOUSE_BUTTON_RIGHT or (ev.button_index == MOUSE_BUTTON_LEFT and view.attack_armed)):
+		var type: String = "attack_move" if view.attack_armed and ev.button_index == MOUSE_BUTTON_LEFT else "move"
+		view.issue_on_map(_to_world(ev.position), PICK_PX * map_size.x / size.x, type, ev.shift_pressed)
+		view.attack_armed = false
+		accept_event()
+		return
 	var press: bool = ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT
 	var drag: bool = ev is InputEventMouseMotion and (ev.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0
 	if (press or drag) and view:
