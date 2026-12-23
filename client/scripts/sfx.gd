@@ -256,6 +256,9 @@ func _on_world() -> void:
 						play("beast_die", at)
 					elif hp < int(prev[1]) and not hidden:
 						play("beast_hurt", at)
+					# the Hydra's stumps (bit 16 = open) close two ways: heads grown back, or seared shut
+					if o.size() > 6 and (int(o[6]) & 128) != 0 and not hidden and (int(prev[4]) & 16) != 0 and (int(o[6]) & 16) == 0:
+						play("hydra_regrow" if hp > int(prev[1]) else "hydra_sear", at, 4.0)
 				6:   # a beacon: the flag is 1 when lit
 					if int(o[5]) == 1 and int(prev[3]) != 1:
 						play("beacon_lit", at, 1.0)
@@ -268,7 +271,7 @@ func _on_world() -> void:
 			play("daimon", at)
 		elif kind == 1 and int(w.get("tick", 0)) > 120 and not hidden:
 			play("beast_roar", at)
-		_prev_obj[id] = [kind, hp, hidden, int(o[5])]
+		_prev_obj[id] = [kind, hp, hidden, int(o[5]), int(o[6]) if o.size() > 6 else 0]
 	for id in _prev_obj.keys():
 		if not seen.has(id):
 			_prev_obj.erase(id)
@@ -334,6 +337,9 @@ func _voices(w: Dictionary, dt: float) -> void:
 		_growl_t = _rng.randf_range(2.5, 5.0)
 		for o in w.get("objectives", []):
 			var at := Vector2(float(o[2]), float(o[3]))
+			if int(o[1]) == 1 and int(o[5]) == 0 and o.size() > 6 and (int(o[6]) & 128) != 0 and at.distance_to(here) < 45.0:
+				play("hydra_hiss", at, 3.0, _rng.randf_range(0.9, 1.1))  # five mouths: heard from farther than a beast
+				break
 			if int(o[1]) == 1 and int(o[5]) == 0 and at.distance_to(here) < 30.0:
 				play("growl", at, 0.0, _rng.randf_range(0.8, 1.15))
 				break
@@ -633,6 +639,21 @@ func _build(name: String) -> AudioStreamWAV:
 			b = _buf(0.9)
 			_noise(b, 0.0, 0.8, 0.45, 0.1, 3.0, 0.1)
 			_tone(b, 0.0, 0.8, 150.0, 100.0, 0.5, 1, 2.5)
+		"hydra_hiss":   # several heads at once: overlapping hisses over a low gurgle
+			b = _buf(1.4)
+			for i in 3:
+				_noise(b, 0.18 * i, 0.8, 0.28, 0.75 - 0.12 * i, 3.0, 0.15)
+			_tone(b, 0.0, 1.2, 75.0, 55.0, 0.35, 1, 2.0)
+		"hydra_sear":   # bronze on a raw neck: a sharp sizzle that dies away
+			b = _buf(0.9)
+			_noise(b, 0.0, 0.85, 0.8, 0.9, 4.0, 0.01)
+			_noise(b, 0.0, 0.2, 0.5, 0.3, 14.0, 0.0)
+		"hydra_regrow":  # wet, rising: the necks knit and the heads wake
+			b = _buf(1.2)
+			for i in 4:
+				_tone(b, 0.12 * i, 0.3, 90.0 + 35.0 * i, 220.0 + 70.0 * i, 0.35, 0, 7.0)
+				_noise(b, 0.12 * i, 0.18, 0.25, 0.08, 12.0, 0.02)
+			_noise(b, 0.5, 0.6, 0.3, 0.7, 4.0, 0.1)
 		"beacon_lit":
 			b = _buf(1.0)
 			_noise(b, 0.0, 0.9, 0.5, 0.06, 2.2, 0.35)
