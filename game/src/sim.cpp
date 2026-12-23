@@ -600,7 +600,8 @@ void Sim::damage_hero_for_tests(uint32_t hero_id, int amount) {
 
 size_t Sim::population(uint8_t player) const {
     size_t n = 0;
-    for (const auto& [id, u] : units_) n += u.owner == player && u.hp > 0;
+    const bool city = player < players_.size() && (players_[player].faction == Faction::Thebes || players_[player].faction == Faction::Athens);
+    for (const auto& [id, u] : units_) n += u.owner == player && u.hp > 0 && !(city && u.kind == UnitKind::Guard);  // hired guards are not citizens
     for (const auto& [id, b] : buildings_)
         if (raises_units(b.kind) && b.owner == player) n += b.queue.size();
     return n;

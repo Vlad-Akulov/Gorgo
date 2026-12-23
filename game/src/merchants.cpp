@@ -48,7 +48,8 @@ void Sim::tick_merchants(float dt) {
     if (!has_merchants()) return;
     const MerchantConfig& m = config_.merchants;
     int guards = 0;  // the counter that blunts a loot is the number of guards still standing
-    for (const auto& [uid, gu] : units_) guards += gu.kind == UnitKind::Guard && gu.hp > 0;
+    for (const auto& [uid, gu] : units_)  // (a city's hired guard does not stand at the counter)
+        guards += gu.kind == UnitKind::Guard && gu.hp > 0 && gu.owner < players_.size() && players_[gu.owner].faction == Faction::Merchants;
     merchant_.guards = guards;
     for (size_t i = 0; i < merchant_.ships.size();) {
         if (stillness_left_ <= 0) merchant_.ships[i] -= dt;  // becalmed
@@ -164,6 +165,26 @@ void Sim::festival_sale(Player& seller, int grain) {
     const int before = merchant_.festival_grain / per;
     merchant_.festival_grain += grain;
     add_kleos(Faction::Merchants, merchant_.festival_grain / per - before);
+}
+
+// A city with Silver to spare buys a blade from the Merchants: a guard of its own, outside the population cap.
+CommandResult Sim::hire_guard(uint8_t player_index) {
+    Player& p = players_[player_index];
+    const MerchantConfig& m = config_.merchants;
+    if (!config_.economy.scarce || !has_merchants()) return CommandResult::NotAllowed;
+    int alive = 0;
+    for (const auto& [id, u] : units_) alive += u.owner == player_index && u.hp > 0 && u.kind == UnitKind::Guard;
+    if (alive >= m.hired_guards) return CommandResult::QueueFull;
+    if (p.bronze < m.hire_cost) return CommandResult::CannotAfford;
+    p.bronze -= m.hire_cost;
+    for (Player& q : players_)
+        if (q.faction == Faction::Merchants) q.bronze += m.hire_cost;
+    merchant_.earned += m.hire_cost / 2;  // (the other half is the guard's wages: no Kleos in it)
+    merchant_.kleos_carry += m.hire_cost / 2;
+    const Vec2 home = map_->start(p.faction == Faction::Athens ? "athens" : "thebes");
+    const uint32_t id = spawn_unit(player_index, UnitKind::Guard, home + Vec2{4.0f, 6.0f});
+    emit({Event::Type::GuardHired, id, player_index, home, {}, m.hire_cost});
+    return CommandResult::Ok;
 }
 
 }  // namespace gorgo::game

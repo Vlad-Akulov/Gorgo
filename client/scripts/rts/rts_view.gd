@@ -1733,6 +1733,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_Y: market_policy() if athens else timber_policy()
 			KEY_J: grain_ban() if athens else rations_policy()
 			KEY_O: sign_pact()
+			KEY_I: hire_guard()
 
 # ---- shop -------------------------------------------------------------------------------
 
@@ -1775,6 +1776,11 @@ func market_policy() -> void:
 		net.send_command({"t": "cmd", "type": "trade", "act": 27 if int(match_state().get("market_first", 0)) == 1 else 28})
 
 ## Sign the pact on offer between the two cities.
+## A city hires one of the Merchants' guards: its own to command, outside the population cap.
+func hire_guard() -> void:
+	if net != null and is_scarce() and gods_panel == null and int(net.me_faction) != Net.FACTION_MERCHANTS:
+		net.send_command({"t": "cmd", "type": "trade", "act": 33})
+
 func sign_pact() -> void:
 	if net != null and is_scarce() and gods_panel == null:
 		net.send_command({"t": "cmd", "type": "trade", "act": 31})

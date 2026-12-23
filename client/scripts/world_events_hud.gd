@@ -201,6 +201,11 @@ func _on_cue(ev: Dictionary) -> void:
 				_say("Grain is in: your people heal for %d s" % value, gold)
 			elif f == Net.FACTION_ATHENS:
 				_sale("rations", "Thebes are eating your Grain", 0)
+		"guard_hired":
+			if mine:
+				_say("A guard of the Exchange is yours: right click a Trader to have him walk with it", gold)
+			elif f == Net.FACTION_MERCHANTS:
+				_say("A city hired one of your guards (+%d Silver)" % value, gold)
 		"harbour_fee":
 			if f == Net.FACTION_THEBES or f == Net.FACTION_ATHENS:
 				_say("Corinth now keeps %d%% of what your Traders sell at the port" % value, gold)

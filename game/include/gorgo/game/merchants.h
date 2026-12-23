@@ -22,6 +22,8 @@ struct MerchantConfig {
     int max_ships = 2;
     int guard_cost = 70;
     int max_guards = 3;
+    int hire_cost = 120;            // a city's price for a guard of its own, paid to the Merchants
+    int hired_guards = 2;           // as many as one city keeps at once; they take no room under its population cap
     int guard_loot_cut_pct = 20;    // each guard takes this much off a loot
     int loot_loss_pct = 50;         // of what the Spartan takes, the merchants lose from their purse too (never below 0)
     int silver_per_kleos = 20;
