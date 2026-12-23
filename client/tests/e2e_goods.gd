@@ -12,21 +12,6 @@ func _yaw(d: Vector2) -> int:
 	return int(fposmod(atan2(d.y, d.x), TAU) / TAU * 65536.0) & 0xFFFF
 
 
-func _walk_to(net: Node, target: Vector2, reach: float, limit_ms: int) -> bool:
-	var t0 := Time.get_ticks_msec()
-	while true:
-		var h := _hero(net)
-		var d := target - Vector2(float(h[1]), float(h[2]))
-		if d.length() < reach:
-			net.send_input(0, 0, 0, 0, 0)
-			return true
-		net.send_input(0, 127, _yaw(d), 0, 0)
-		await process_frame
-		if Time.get_ticks_msec() - t0 > limit_ms:
-			return false
-	return false
-
-
 func _initialize() -> void:
 	_run.call_deferred()  # the root is not in the tree yet here, so Net cannot start
 
@@ -43,6 +28,7 @@ func _run() -> void:
 	if not net.world.has("port"):
 		print("e2e: no port in the world"); quit(1); return
 	print("e2e: port ", net.world["port"])
+	var walker = load("res://tests/walker.gd").new(self, net)
 	var h := _hero(net)
 	var hp := Vector2(float(h[1]), float(h[2]))
 	var beasts: Array = []
@@ -55,7 +41,7 @@ func _run() -> void:
 	for b in beasts:
 		var id := int(b[0])
 		print("e2e: hunting beast ", id)
-		if not await _walk_to(net, Vector2(float(b[2]), float(b[3])), 40.0, 90000):
+		if not await walker.go(Vector2(float(b[2]), float(b[3])), 30.0, 90000):
 			continue
 		t0 = Time.get_ticks_msec()
 		while int(net.world["me"].get("goods", 0)) <= 0 and Time.get_ticks_msec() - t0 < 25000:
@@ -76,7 +62,7 @@ func _run() -> void:
 	if goods <= 0:
 		print("e2e: no goods from the hunt"); quit(1); return
 	var drachma := int(net.world["me"].get("drachma", 0))
-	if not await _walk_to(net, shop_at, 3.0, 120000):
+	if not await walker.go(shop_at, 3.0, 120000):
 		print("e2e: never reached the shop"); quit(1); return
 	net.send_command({"t": "cmd", "type": "sell"})
 	t0 = Time.get_ticks_msec()

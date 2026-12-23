@@ -193,6 +193,29 @@ TEST(match_bots_play_a_whole_match_and_it_ends) {
     CHECK(sim.kleos(Faction::Sparta) + sim.kleos(Faction::Thebes) > 0);
 }
 
+// With beasts, posts and a shop there is always an errand, and a hurt bot could back away from a far enemy for the
+// rest of the match: in some matches no Standard was ever planted. These match seeds were such.
+TEST(match_spartan_bot_plants_whatever_the_match_holds) {
+    for (const uint32_t seed : {5u, 7u, 13u, 25u, 34u, 38u}) {
+        SimConfig cfg;
+        cfg.match_seconds = 240;
+        cfg.weapon_seed = seed;
+        Sim sim(arena(), cfg);
+        sim.add_player(Faction::Sparta, "s", true);
+        sim.add_player(Faction::Thebes, "t", true);
+        Bot sb, tb;
+        sim.begin_match();
+        int planted = 0;
+        for (int i = 0; i < 240 * 60 && sim.phase() == kPhaseRunning && planted == 0; ++i) {
+            sb.think(sim, 0);
+            tb.think(sim, 1);
+            sim.tick();
+            for (const Event& e : sim.take_events()) planted += e.type == Event::Type::StandardPlanted;
+        }
+        CHECK(planted > 0);
+    }
+}
+
 TEST(match_restarts_after_the_result_screen) {
     GameServerConfig cfg;
     cfg.sim.match_seconds = 3;

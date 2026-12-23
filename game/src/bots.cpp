@@ -1106,10 +1106,13 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
         if (selling || goods.kind == Errand::Delve || (goods.kind == Errand::Beast && p.pelts == 0)) target = nullptr;
     }
 
-    if (clock_ > strafe_flip_) strafe_flip_ = clock_ + 0.8 + 0.8 * double(unit(rng_)), strafe_ = -strafe_;
-
-    // Hurt: fall back toward home (our start), shooting whatever is in front if there is something.
+    // Hurt: fall back toward home (our start), shooting whatever is close enough to matter.
     const bool hurt = float(h.hp) < style_.retreat_hp;
+    // Backing straight away from something far off is not going home: it can lead the other way, and he would pace to
+    // and fro at the edge of his sight for the rest of the match. So only what is near is fought off.
+    if (hurt && best > 20.0f) target = nullptr;
+
+    if (clock_ > strafe_flip_) strafe_flip_ = clock_ + 0.8 + 0.8 * double(unit(rng_)), strafe_ = -strafe_;
 
     if (target) {
         // A javelin takes time to arrive and falls on the way: lead a moving target and aim a little high.
@@ -1128,8 +1131,7 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
         if (near_count >= 4 && best < 30.0f) in.buttons |= kBtnVolley;
         const float want_min = style_.hold_min + 3.0f * float(near_count > 3);
         if (hurt) {
-            // run away from the target, toward home, firing back
-            in.move_y = -127;
+            in.move_y = best < 12.0f ? int8_t(-127) : int8_t(0);  // give ground, then stand and see it off
         } else {
             in.move_y = best < want_min ? int8_t(-127) : (best > style_.hold_max ? int8_t(70) : int8_t(0));
         }
@@ -1142,7 +1144,10 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
 
     // No enemy in sight: run an errand (shop, relic, shrines, riddle, trade posts, beasts) before the standing plan.
     // (A hurt one goes home, except in the scarce economy: nothing there heals him, and he would stand there all match.)
-    const Plan plan = hurt && !scarce ? Plan{} : choose_errand(sim, player, h);
+    // One out to plant does that before any errand: with beasts, posts and the shop there is always another, and
+    // some matches went by without a single Standard. (Only early on: a choke held against him must not stall him.)
+    const bool planting = style_.plant_first && sim.player(player)->standards == 0 && sim.config().match_seconds - sim.seconds_left() < 90.0f;
+    const Plan plan = hurt ? (scarce ? choose_errand(sim, player, h) : Plan{}) : (planting ? Plan{} : choose_errand(sim, player, h));
     Vec2 goal = map.start("sparta");
     const auto chokes = map.features_of("chokepoint");
     if (!hurt && style_.plant_first && !chokes.empty()) {
