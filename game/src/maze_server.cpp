@@ -56,7 +56,7 @@ void GameServer::maze_tick() {
     if (!maze_->exit_resting()) goals.push_back(maze_->exit_pos());
     if (!maze_->heart_claimed()) goals.push_back(maze_->heart_pos());
     sim_->set_maze_goals(std::move(goals));
-    if (!maze_boss_alive_) return;
+    maze_->set_minotaur_alive(maze_boss_alive_);
     std::vector<MazeHost::Body> bodies;
     for (const auto& [id, h] : sim_->heroes())
         if (h.alive && h.shield <= 0 && in_maze(h.pos)) bodies.push_back({id, h.pos, h.javelin_cd > kJavelinPeriod * 0.5f || h.dash_left > 0});

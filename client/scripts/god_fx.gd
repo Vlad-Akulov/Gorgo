@@ -33,6 +33,7 @@ var _ground: Callable  # (x, y) -> terrain height
 var _first_person := false
 var _omens := {}       # row id -> {root, edge, fill, cloud, light, power, radius, pos, left}
 var _marks := {}       # lingering curses: key -> mesh instance
+var _giants := {}      # row id -> [where it last trod, seconds till it may again]
 var _lodes := {}       # row id -> the ore lying in a cleaved pass
 var _bits: Array = []  # short-lived effects: {node, ttl, life, vel, grav, grow, alpha}
 var _shake := 0.0
@@ -238,6 +239,7 @@ func _process(dt: float) -> void:
 	_screen.color = _flash_col if _flash_col.a > dark else Color(0.02, 0.02, 0.07, dark)
 	_update_marks(w, t)
 	_update_lodes(w, t)
+	_update_giants(w, dt)
 	_update_bits(dt)
 	var cam := get_viewport().get_camera_3d()
 	if cam != null:
@@ -249,6 +251,31 @@ func _process(dt: float) -> void:
 
 static func pulse_on(t: float) -> bool:
 	return fmod(t, 0.3) < 0.15
+
+
+# ---- the Giant's tread ---------------------------------------------------------------------------------------------
+
+## Every few strides the ground jumps under it: dust, a ring, and a shake for whoever is near.
+func _update_giants(w: Dictionary, dt: float) -> void:
+	var seen := {}
+	for row in w.get("objectives", []):
+		if int(row[1]) != 10:
+			continue
+		var id := int(row[0])
+		var at := Vector2(float(row[2]), float(row[3]))
+		seen[id] = true
+		var g: Array = _giants.get(id, [at, 0.0])
+		g[1] = float(g[1]) - dt
+		if float(g[1]) <= 0.0 and at.distance_to(g[0]) > 2.0:
+			_shock(at, 4.5, Color(0.75, 0.6, 0.45, 0.8), 0.5)
+			_scatter(at, 2.5, 10, Color(0.6, 0.5, 0.38, 0.55), 0.8, 2.5, 3.0, 1.1)
+			_scorch(at, 1.6, Color(0.12, 0.08, 0.05, 0.5), 5.0)
+			_jolt(at, 0.75, 45.0)
+			g = [at, 0.55]
+		_giants[id] = g
+	for id in _giants.keys():
+		if not seen.has(id):
+			_giants.erase(id)
 
 
 # ---- ore laid bare -------------------------------------------------------------------------------------------------
@@ -492,6 +519,15 @@ func _on_event(ev: Dictionary) -> void:
 	if power == 12:
 		if value == 1:  # a Daimon comes down
 			_descend(at, 2.5, Color(1.0, 0.85, 0.35))
+		elif value == 3:  # it blessed someone: gold rises round them
+			_shock(at, 2.2, Color(1.0, 0.85, 0.35, 0.85), 0.6)
+			for i in 12:
+				var mote := _part(_sphere(0.09, 6), Color(1.0, 0.9, 0.5), _ground_at(_around(at, 1.1), randf_range(0.1, 1.0)), 2.0)
+				_bit(mote, randf_range(0.8, 1.4), Vector3(0, randf_range(1.5, 3.0), 0))
+		elif value == 4:  # it fell: its light scatters
+			_scatter(at, 1.0, 30, Color(0.92, 0.93, 1.0, 0.8), 0.22, 7.0, 3.0, 2.0)
+			_shock(at, 6.0, Color(0.9, 0.9, 1.0, 0.85), 0.8)
+			_light(at, Color(0.9, 0.9, 1.0), 0.8)
 		return
 	if value != 2 or not POWERS.has(power):
 		return  # the cast itself is shown by the omen row
