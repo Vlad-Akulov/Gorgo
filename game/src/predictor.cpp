@@ -52,7 +52,7 @@ void HeroPredictor::reconcile(const HeroState& s) {
         // Dead heroes do not move, and the first state we ever see is simply the truth.
         alive_ = alive;
         adopt(server);
-        history_.clear();
+        // The inputs stay: the first living state names one from a round trip ago, and without it we would have lost our place.
         last_correction_ = 0;
         return;
     }
@@ -69,16 +69,14 @@ void HeroPredictor::reconcile(const HeroState& s) {
         }
     }
     if (!found && !history_.empty() && s.input_seq == uint16_t((history_.front().seq - 1) & 0xFFFF)) found = true;  // just before the oldest we kept: replay all
-    if (!found) {
-        // Either the server has applied none of our inputs yet (nothing to compare), or it is so far
-        // behind or ahead that we cannot replay: then take its word.
-        if (!history_.empty() && s.input_seq != 0) {
-            const float jump = distance(body_.pos, server.pos);
-            last_correction_ = jump;
-            max_correction_ = std::max(max_correction_, jump);
-            adopt(server);
-            history_.clear();
-        }
+    // A number we do not know: none of ours applied yet (the seat still carries the bot's count), or the server is
+    // further behind than we remember. While we hold every input we sent, replay them all. Once some are trimmed,
+    // take its word. Either way keep them: the next states name them, and clearing them here never lets us catch up.
+    if (!found && history_.size() >= kHistory) {
+        const float jump = distance(body_.pos, server.pos);
+        last_correction_ = jump;
+        max_correction_ = std::max(max_correction_, jump);
+        adopt(server);
         return;
     }
 
