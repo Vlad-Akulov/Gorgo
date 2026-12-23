@@ -313,6 +313,9 @@ struct Unit {
     Vec2 stall_ref;            // where the unit was when this window began
     uint32_t target = 0;       // while attacking
     bool resume_attack_move = false;  // go back to the AttackMove in `goal` when the target is gone
+    bool hunting = false;      // went for a monster unasked: only so far from `post`, the spot it left
+    Vec2 post;
+    float spurn = 0;           // seconds left ignoring monsters, after giving up on one
     float cooldown = 0;
     float hurt = 0;
     float stun = 0;            // seconds left stunned by a war cry: no moving, no attacking

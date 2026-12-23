@@ -145,6 +145,23 @@ void GameServer::maze_tick() {
     for ([[maybe_unused]] uint32_t id : out.reached) sim_->award_kleos(Faction::Sparta, config_.maze_chamber_kleos);
 }
 
+MazeSight GameServer::maze_sight(uint32_t hero) const {
+    MazeSight s;
+    for (const auto& h : maze_->hoards())
+        if (!h.taken) s.treasure.push_back(h.pos);
+    for (const auto& v : maze_->vaults())
+        if (!v.taken) s.vaults.push_back(v.pos);
+    s.exit = maze_->exit_pos();
+    s.exit_open = !maze_->exit_resting();
+    const MonsterState bull = maze_->monster_state();
+    s.minotaur = {from_cm(bull.x_cm), from_cm(bull.y_cm)};
+    s.minotaur_alive = maze_boss_alive_;
+    const std::vector<Vec2> traps = maze_->traps();
+    for (size_t i = 0; i < traps.size(); ++i) s.traps.push_back({traps[i], maze_->trap_phase(i), i >= MazeHost::kFireFrom});
+    s.rooms = maze_haul(hero).rooms;
+    return s;
+}
+
 void GameServer::maze_bank(uint32_t hero, int pct) {
     const auto haul = maze_haul_.find(hero);
     const auto h = sim_->heroes().find(hero);

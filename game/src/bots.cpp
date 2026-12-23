@@ -1,5 +1,7 @@
 #include "gorgo/game/bots.h"
 
+#include "gorgo/game/maze_host.h"
+
 #include <tuple>
 #include <algorithm>
 #include <cmath>
@@ -364,7 +366,7 @@ void Bot::thebes_arms(Sim& sim, uint8_t player) {
     sim.command(player, c);
 }
 
-// ---- Pacts: a bot takes any it is offered, except the Descent (it cannot find its way in the Labyrinth) -----------
+// ---- Pacts: a bot takes any it is offered, except the Descent (it would be dropped in without meaning to go) -----------
 
 void Bot::answer_deals(Sim& sim, uint8_t player) {
     for (const auto& d : sim.deals()) {
@@ -1077,9 +1079,19 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
     }
     // 0b. The scarce economy's goods are worth a long walk: hunt the nearest beast for pelts, or delve at a mouth of the
     // Labyrinth for a bar.
+    // With the rooms in sight it goes down for real, when it is fresh, the gates are open to it and its Standards are not
+    // under attack.
+    if (sight_ && clock_ >= std::max(delve_next_, 90.0) && sim.seconds_left() > 60.0f && h.below_cd <= 0 && h.hp * 5 >= sim.hero_max_hp(player) * 4 && (!scarce || p.adamant == 0)) {
+        bool needed = false;
+        for (const auto& [id, b] : sim.buildings()) needed |= b.kind == BuildingKind::Standard && b.owner == player && crowd_at(sim, b.pos, 25.0f, nullptr, &h) > 0;
+        const MazePortal* mouth = nullptr;
+        for (const MazePortal& m : sim.maze_portals())
+            if (!mouth || risk(sim, m.surface, h.pos) < risk(sim, mouth->surface, h.pos)) mouth = &m;
+        if (!needed && mouth) return at(Errand::Delve, mouth->surface, kPortalReachM * 0.8f), plan;
+    }
     if (scarce) {
         const MazePortal* mouth = nullptr;
-        if (p.adamant == 0 && clock_ >= delve_next_)
+        if (!sight_ && p.adamant == 0 && clock_ >= delve_next_)
             for (const MazePortal& m : sim.maze_portals())
                 if (!mouth || risk(sim, m.surface, h.pos) < risk(sim, mouth->surface, h.pos)) mouth = &m;
         if (mouth) return at(Errand::Delve, mouth->surface, kPortalReachM), plan;
@@ -1198,6 +1210,134 @@ void Bot::shop_actions(Sim& sim, uint8_t player) {
     if (shop_idle_ >= 4.0) shop_block_until_ = clock_ + 45.0, shop_idle_ = 0;  // nothing to be had: go and do something else
 }
 
+// Down in the Labyrinth: empty the nearest treasure rooms and vaults, wait out the traps, run from the Minotaur, and
+// leave by a gate or the way out once it has enough or is hurt. One cast down (or blind to the rooms) just leaves.
+void Bot::walk_maze(Sim& sim, uint8_t player, const Hero& h) {
+    const Player& p = *sim.player(player);
+    const GameMap& maze = *sim.maze();
+    const Vec2 shift{kMazeWorldX, 0};
+    const Vec2 here = h.pos - shift;
+    if (!below_) {
+        below_ = true;
+        below_since_ = clock_;
+        want_rooms_ = going_below_ ? 1 + int(unit(rng_) * 2.999f) : 0;
+        going_below_ = false;
+        below_goal_.reset();
+        route_.clear();
+    }
+    HeroInput in;
+    in.seq = uint32_t(sim.tick_count());
+
+    const bool hurt = h.hp * 100 < sim.hero_max_hp(player) * 55;
+    const bool leaving = !sight_ || want_rooms_ == 0 || hurt || sight_->rooms >= want_rooms_ || clock_ - below_since_ > 90.0;
+    const bool bull = sight_ && sight_->minotaur_alive;
+    const auto gate_cost = [&](const MazePortal& m) {  // near, and not past the Minotaur
+        return distance(m.inside, h.pos) + (bull ? std::max(0.0f, 40.0f - distance(sight_->minotaur, m.inside)) : 0.0f);
+    };
+    const MazePortal* gate = &sim.maze_portals().front();
+    for (const MazePortal& m : sim.maze_portals())
+        if (gate_cost(m) < gate_cost(*gate)) gate = &m;
+
+    // Where to: the best thing still to be had, keeping to the last choice while it is still there.
+    std::vector<std::pair<Vec2, float>> wanted;  // place, how far off it feels
+    if (!leaving) {
+        for (const Vec2& at : sight_->treasure) wanted.push_back({at, distance(at, h.pos)});
+        for (const Vec2& at : sight_->vaults) wanted.push_back({at, distance(at, h.pos) * (p.adamant == 0 ? 0.6f : 1.2f)});
+        if (sight_->exit_open) wanted.push_back({sight_->exit, distance(sight_->exit, h.pos)});
+    }
+    Vec2 goal = gate->inside;
+    if (!wanted.empty()) {
+        float best = 1e30f;
+        for (const auto& [at, cost] : wanted)
+            if (cost < best) best = cost, goal = at;
+        for (const auto& [at, cost] : wanted)
+            if (below_goal_ && distance(at, *below_goal_) < 0.5f) goal = at;
+        below_goal_ = goal;
+    } else {
+        below_goal_.reset();
+        if (sight_ && want_rooms_ > 0 && !hurt && sight_->exit_open && distance(sight_->exit, h.pos) < distance(gate->inside, h.pos) + 20.0f) goal = sight_->exit;
+    }
+    const auto seen = [&](Vec2 at, float d) { return d > 0.1f && maze.ray_distance(here, (at - h.pos) * (1.0f / d), d) >= d - 0.1f; };
+    // The Minotaur near (its hooves carry): make for the gate whose way does not lead past it.
+    if (bull && distance(sight_->minotaur, h.pos) < 22.0f) {
+        const Vec2 it = sight_->minotaur - shift;
+        float best = 1e30f;
+        for (const MazePortal& m : sim.maze_portals()) {
+            float cost = 0;
+            Vec2 from = here;
+            bool past = false;
+            for (const Vec2& to : maze.find_path(here, m.inside - shift)) {
+                const Vec2 leg = to - from;
+                const float len = length(leg);
+                if (len > 0.01f) past |= distance(it, from + leg * (std::clamp(((it.x - from.x) * leg.x + (it.y - from.y) * leg.y) / (len * len), 0.0f, 1.0f))) < 7.0f && (it.x - here.x) * leg.x + (it.y - here.y) * leg.y > 0;
+                cost += len, from = to;
+            }
+            cost += past ? 500.0f : 0.0f;
+            if (cost > 0 && cost < best) best = cost, gate = &m;
+        }
+        goal = gate->inside;
+    }
+    if (distance(goal, gate->inside) < 0.5f && distance(h.pos, gate->inside) <= kPortalReachM * 0.8f) {
+        in.buttons = (sim.tick_count() & 1) ? kBtnUse : 0;  // a press, not a held key
+        sim.set_hero_input(player, in);
+        return;
+    }
+
+    route_age_ += sim.dt();
+    if (route_.empty() || below_map_ != &maze || distance(route_goal_, goal) > 1.0f || route_age_ > 0.5) {
+        route_ = maze.find_path(here, goal - shift);
+        route_goal_ = goal;
+        route_age_ = 0;
+        below_map_ = &maze;
+    }
+    std::optional<Vec2> next;  // none while a den has shut the ways: it stands and fights
+    for (const Vec2& at : route_)
+        if (distance(at, here) > 0.8f) {
+            next = at;
+            break;
+        }
+    Vec2 way = next ? normalized(*next - here) : Vec2{0, 0};
+
+    // Traps: do not step onto a floor about to strike, and get off one that is.
+    bool wait = false;
+    if (sight_)
+        for (const MazeSight::Trap& t : sight_->traps) {
+            const auto over = [&](Vec2 at) { return std::abs(at.x - t.pos.x) <= MazeHost::kTrapHalfM && std::abs(at.y - t.pos.y) <= MazeHost::kTrapHalfM; };
+            const auto soon = [&](Vec2 at, int ticks) {  // fire takes the west half on the beat and the east half a half beat later
+                const int strike = t.fire && at.x >= t.pos.x ? MazeHost::kTrapBeat / 2 : 0;
+                return (strike - t.phase + MazeHost::kTrapBeat) % MazeHost::kTrapBeat < ticks;
+            };
+            if (over(h.pos) && soon(h.pos, 24)) {
+                const Vec2 off = h.pos - t.pos;
+                way = std::abs(off.x) > std::abs(off.y) ? Vec2{off.x < 0 ? -1.0f : 1.0f, 0} : Vec2{0, off.y < 0 ? -1.0f : 1.0f};
+            } else if (!over(h.pos) && over(h.pos + way * 1.2f) && soon(h.pos + way * 1.2f, 30)) {
+                wait = true;
+            }
+        }
+
+    float near = 14.0f;
+    std::optional<Vec2> foe;
+    const auto look = [&](Vec2 at) {
+        const float d = distance(at, h.pos);
+        if (d < near && seen(at, d)) near = d, foe = at;
+    };
+    for (const auto& [id, u] : sim.units())
+        if (u.hp > 0 && !sim.friendly(h.owner, u.owner)) look(u.pos);
+    for (const auto& [id, b] : sim.beasts())
+        if (b.hp > 0) look(b.pos);
+    if (bull && distance(sight_->minotaur, h.pos) < 22.0f && near > 6.0f) foe.reset();  // throwing is loud: not with it about
+    const bool moving = !wait && (way.x != 0 || way.y != 0);
+    const Vec2 face = foe ? *foe - h.pos : (way.x != 0 || way.y != 0 ? way : Vec2{1, 0});
+    in.yaw = yaw_for(face);
+    if (moving) {  // the feet keep to the way while he looks at what he throws at
+        const float turn = std::atan2(way.y, way.x) - std::atan2(face.y, face.x);
+        in.move_y = int8_t(std::lround(std::cos(turn) * 127.0f));
+        in.move_x = int8_t(std::lround(std::sin(turn) * 127.0f));
+    }
+    if (foe) in.buttons = kBtnFire;
+    sim.set_hero_input(player, in);
+}
+
 void Bot::think_sparta(Sim& sim, uint8_t player) {
     const Player& p = *sim.player(player);
     auto hit = sim.heroes().find(p.hero);
@@ -1247,48 +1387,11 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
         return;
     }
 
-    // Cast into the Labyrinth: walk to the nearest way up, throwing at whatever stands in sight, and take it.
-    if (in_maze(h.pos) && sim.maze() && !sim.maze_portals().empty()) {
-        const GameMap& maze = *sim.maze();
-        const Vec2 shift{kMazeWorldX, 0};
-        const MazePortal* out = &sim.maze_portals().front();
-        for (const MazePortal& m : sim.maze_portals())
-            if (distance(m.inside, h.pos) < distance(out->inside, h.pos)) out = &m;
-        if (distance(h.pos, out->inside) <= kPortalReachM * 0.8f) {
-            in.buttons = (sim.tick_count() & 1) ? kBtnUse : 0;  // a press, not a held key
-        } else {
-            const std::vector<Vec2> path = maze.find_path(h.pos - shift, out->inside - shift);
-            Vec2 next = out->inside - shift;
-            for (const Vec2& p2 : path)
-                if (distance(p2, h.pos - shift) > 0.8f) {
-                    next = p2;
-                    break;
-                }
-            in.yaw = yaw_for(next - (h.pos - shift));
-            in.move_y = 127;
-            float near = 14.0f;
-            const Vec2* foe = nullptr;
-            const auto look = [&](const Vec2& at) {
-                const float d = distance(at, h.pos);
-                if (d < near && d > 0.1f && maze.ray_distance(h.pos - shift, (at - h.pos) * (1.0f / d), d) >= d - 0.1f) near = d, foe = &at;
-            };
-            for (const auto& [id, u] : sim.units())
-                if (u.hp > 0) look(u.pos);
-            for (const auto& [id, b] : sim.beasts())
-                if (b.hp > 0) look(b.pos);
-            if (foe) {  // turn and throw; the feet keep to the way (walk is relative to where he looks)
-                const Vec2 to = next - (h.pos - shift), aim = *foe - h.pos;
-                const float turn = std::atan2(to.y, to.x) - std::atan2(aim.y, aim.x);
-                in.yaw = yaw_for(aim);
-                in.move_y = int8_t(std::lround(std::cos(turn) * 127.0f));
-                in.move_x = int8_t(std::lround(std::sin(turn) * 127.0f));
-                in.buttons = kBtnFire;
-            }
-        }
-        route_.clear();
-        sim.set_hero_input(player, in);
-        return;
+    if (below_ && !in_maze(h.pos)) {  // up again (or dead and back): not straight down once more
+        below_ = false;
+        delve_next_ = clock_ + 150.0 + 90.0 * double(unit(rng_));
     }
+    if (in_maze(h.pos) && sim.maze() && !sim.maze_portals().empty()) return walk_maze(sim, player, h);
 
     // Aim error is re-drawn a few times a second (a hand, not a tremor).
     if (clock_ >= aim_resample_) {
@@ -1425,7 +1528,12 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
     if (plan.kind != Errand::None && distance(h.pos, plan.pos) < plan.reach + (plan.kind == Errand::Shop || plan.kind == Errand::Deliver ? 0.0f : 0.0f)) {
         // Arrived: do the errand's part. Shrines, posts, the relic and the stones work by standing on them.
         if (plan.kind == Errand::Shop || plan.kind == Errand::Deliver) shop_actions(sim, player);
-        if (plan.kind == Errand::Delve && sim.delve_at_mouth(player, float(sim.dt()))) delve_next_ = clock_ + sim.config().adamant.bot_bar_s;
+        if (plan.kind == Errand::Delve && sight_) {
+            going_below_ = true;
+            in.buttons = (sim.tick_count() & 1) ? kBtnUse : 0;
+        } else if (plan.kind == Errand::Delve && sim.delve_at_mouth(player, float(sim.dt()))) {
+            delve_next_ = clock_ + sim.config().adamant.bot_bar_s;
+        }
         if (plan.kind == Errand::Beast) {  // shoot it from here, a little high
             const float flight = std::min(1.0f, distance(plan.pos, h.pos) / 60.0f);
             const Vec2 to = plan.pos - h.pos;

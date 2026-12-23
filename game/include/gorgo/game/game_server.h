@@ -139,6 +139,7 @@ private:
     void maze_reset();
     void maze_tick();
     void maze_publish();
+    MazeSight maze_sight(uint32_t hero) const;  // for a bot Spartan
     void maze_bank(uint32_t hero, int pct);  // pays what `hero` carries, at pct percent, and empties it
     void handle_net_events();
     void handle_messages(uint16_t client);

@@ -274,7 +274,10 @@ void GameServer::handle_messages(uint16_t client) {
 void GameServer::step() {
     if (sim_->phase() == kPhaseRunning)
         for (uint8_t i = 0; i < seats_.size(); ++i)
-            if (!seats_[i].human() && sim_->player(i)->bot && (config_.gods_bot || sim_->player(i)->faction != Faction::Gods)) seats_[i].bot.think(*sim_, i);
+            if (!seats_[i].human() && sim_->player(i)->bot && (config_.gods_bot || sim_->player(i)->faction != Faction::Gods)) {
+                if (maze_ && sim_->player(i)->faction == Faction::Sparta) seats_[i].bot.see_maze(maze_sight(sim_->player(i)->hero));
+                seats_[i].bot.think(*sim_, i);
+            }
     step_monsters();  // before the tick, so a unit it kills is swept out by this tick instead of lingering at 0 hp
     sim_->tick();
     std::vector<Event> fresh = sim_->take_events();

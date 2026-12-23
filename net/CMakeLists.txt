@@ -42,7 +42,8 @@ else()
 endif()
 
 if(GORGO_NET_SANITIZE AND NOT MSVC)
-    target_compile_options(gorgo_net PUBLIC -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all)
+    # -O1 is what the sanitizers recommend: the same checks, and the bot-match tests run several times faster than at -O0.
+    target_compile_options(gorgo_net PUBLIC -O1 -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all)
     target_link_options(gorgo_net PUBLIC -fsanitize=address,undefined)
 endif()
 
