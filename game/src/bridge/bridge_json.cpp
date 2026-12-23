@@ -131,7 +131,8 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
             for (int id = 1; id <= 9; ++id) put(s, "%s%u", id > 1 ? "," : "", unsigned((packed >> (3 * (id - 1))) & 7));
             put(s, "],\"weapon\":%u,\"owned\":%u,\"standing\":%u,\"maze_map\":%u,\"goods\":%u,\"pelts\":%u,\"adamant\":%u", unsigned((packed >> 27) & 3), unsigned((packed >> 29) & 7), unsigned(m.reserved[4] & 0x7f), unsigned(m.reserved[4] >> 7), unsigned(m.goods), unsigned(m.pelts), unsigned(m.adamant));
             put(s, ",\"city_safe\":[%u,%u]", unsigned((m.city_gear >> 3) & 1), unsigned((m.city_gear >> 7) & 1));
-            put(s, ",\"city_gear\":[%u,%u],\"city_pelts\":[%u,%u]", unsigned(m.city_gear & 7), unsigned((m.city_gear >> 4) & 7), unsigned(m.city_pelts & 15), unsigned(m.city_pelts >> 4));  // Thebes, Athens
+            put(s, ",\"city_gear\":[%u,%u],\"city_pelts\":[%u,%u]", unsigned(m.city_gear & 7), unsigned((m.city_gear >> 4) & 7), unsigned(m.city_pelts & 7), unsigned((m.city_pelts >> 4) & 7));  // Thebes, Athens
+            put(s, ",\"city_broke\":[%u,%u]", unsigned((m.city_pelts >> 3) & 1), unsigned(m.city_pelts >> 7));
         } else if (!gods) put(s, ",\"arms\":%u,\"grain\":%u,\"pelts\":%u,\"gear\":%u,\"adamant\":%u", unsigned(m.goods), m.faction == uint8_t(Faction::Athens) ? unsigned(m.reserved[4]) : 0u, unsigned(m.pelts & 15), unsigned(m.pelts >> 4), unsigned(m.adamant));
         if (!sparta && !gods && !merchants) put(s, ",\"conduct\":%u,\"conduct_broken\":%u", unsigned(m.city_gear & 1), unsigned((m.city_gear >> 1) & 1));
         if (!sparta && !gods) put(s, ",\"doctrine\":%u,\"doctrine_cd\":%u,\"threat\":%u", unsigned((m.standards >> 4) & 7), unsigned(m.standards >> 7), unsigned((m.reserved[4] >> 6) | ((m.reserved[3] >> 7) << 2)));

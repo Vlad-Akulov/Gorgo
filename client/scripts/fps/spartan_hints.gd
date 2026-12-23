@@ -112,6 +112,8 @@ func _pelt_offer(me: Dictionary, key: String, city: String, i: int) -> String:
 	var waiting: Array = me.get("city_pelts", [0, 0])
 	var have := int(gear[i]) + int(waiting[i])
 	var safe := int((me.get("city_safe", [0, 0]) as Array)[i]) == 1
+	if int((me.get("city_broke", [0, 0]) as Array)[i]) == 1:
+		return "%s  %s: no silver to pay you yet" % [key, city]
 	var n := mini(int(me.get("pelts", 0)), MAX_GEAR + SPARE_HIDES - have)
 	if n <= 0:
 		return "%s  %s: has all the hides it can use" % [key, city]
@@ -385,7 +387,8 @@ func _process(dt: float) -> void:
 			if _goods > 0:
 				prompt += "\nT: sell %d goods (4 each)" % _goods
 			if int(me.get("adamant", 0)) > 0:  # only the city that buys it can raise its heaviest troops
-				prompt += "\n%d ADAMANTIUM:  F6 sell to Athens   F7 sell to Thebes" % int(me.get("adamant", 0))
+				var broke: Array = me.get("city_broke", [0, 0])
+				prompt += "\n%d ADAMANTIUM:  F6 sell to Athens%s   F7 sell to Thebes%s" % [int(me.get("adamant", 0)), " (no silver)" if int(broke[1]) == 1 else "", " (no silver)" if int(broke[0]) == 1 else ""]
 			if int(me.get("pelts", 0)) > 0:  # whoever buys them arms their spearmen with them
 				prompt += "\n%d PELTS" % int(me.get("pelts", 0))
 				prompt += "\n" + _pelt_offer(me, "F4", "Athens", 1) + "\n" + _pelt_offer(me, "F5", "Thebes", 0)
