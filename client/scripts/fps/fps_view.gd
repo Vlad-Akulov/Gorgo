@@ -392,8 +392,12 @@ func _swing_pose(base: int) -> Array:
 
 
 func _load_map() -> void:
-	if get_node_or_null("Map") != null:
-		return
+	var old := get_node_or_null("Map")
+	if old != null:
+		if old.get_meta("map", "") == Net.map_name:
+			return
+		remove_child(old)  # a new match on another map
+		old.queue_free()
 	var root := Net.repo_root()
 	var path := root.path_join("maps/%s.json" % Net.map_name)
 	if not FileAccess.file_exists(path):
@@ -403,6 +407,7 @@ func _load_map() -> void:
 		var mv: Node3D = script.new()
 		_map_view = mv
 		mv.name = "Map"
+		mv.set_meta("map", Net.map_name)
 		add_child(mv)
 		mv.call("load_map", path)
 		if _args.has("nowater") and mv.get_node_or_null("Water"):
@@ -411,6 +416,7 @@ func _load_map() -> void:
 	# stand-in until the shared MapView exists: a plain checkered plain
 	var ground := MeshInstance3D.new()
 	ground.name = "Map"
+	ground.set_meta("map", Net.map_name)
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(256, 256)
 	ground.mesh = plane

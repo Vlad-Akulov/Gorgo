@@ -34,6 +34,7 @@ class MazeHost;
 struct GameServerConfig {
     SimConfig sim;
     std::string map_name = "proto0";
+    bool fresh_maps = false;  // every match gets its own generated map (docs/features/fresh-maps.md)
     uint16_t max_clients = 16;  // the seats, spectators, and people still choosing one in the menu
     net::SipKey secret{};
     double result_screen_seconds = 10.0;  // how long a finished match stays up before the next one
