@@ -33,6 +33,12 @@ int Sim::loaded_carts(Faction city) const {
     return n;
 }
 
+bool Sim::grain_kept() const {
+    for (const Player& p : players_)
+        if (p.faction == Faction::Athens && p.grain_kept) return true;
+    return false;
+}
+
 bool Sim::rations_wanted() const {
     for (const Player& p : players_)
         if (p.faction == Faction::Thebes && p.wants_rations) return true;
@@ -179,6 +185,16 @@ ArmsPolicy Sim::arms_policy() const {
 CommandResult Sim::arms_policy_command(uint8_t player_index, const Command& c) {
     Player& p = players_[player_index];
     if (c.building == kPactAct) return pact_command(player_index);
+    if (c.building == kGrainAct || c.building == kGrainAct + 1) {
+        const bool keep = c.building == kGrainAct + 1;
+        if (keep != p.grain_kept) emit({Event::Type::GrainBan, uint32_t(keep), player_index, {}, {}, 0});
+        p.grain_kept = keep;
+        return CommandResult::Ok;
+    }
+    if (c.building == kForgeAct || c.building == kForgeAct + 1) {
+        p.market_first = c.building == kForgeAct + 1;
+        return CommandResult::Ok;
+    }
     if (c.building < kArmsPolicyAct || c.building > kArmsPolicyAct + 2) return CommandResult::Invalid;
     const ArmsPolicy want = ArmsPolicy(c.building - kArmsPolicyAct);
     if (want == p.arms_policy) return CommandResult::Ok;
@@ -314,7 +330,7 @@ void Sim::tick_athenian_trader(Unit& u) {
     if (u.cargo > 0) {
         Building* wk = nullptr;
         for (auto& [id, b] : buildings_)
-            if (b.kind == BuildingKind::Workshop && b.owner == u.owner && b.hp > 0 && b.build_left <= 0 && b.input < a.workshop_grain_cap && b.stock < a.arms_cap &&
+            if (!owner.market_first && b.kind == BuildingKind::Workshop && b.owner == u.owner && b.hp > 0 && b.build_left <= 0 && b.input < a.workshop_grain_cap && b.stock < a.arms_cap &&
                 (!wk || distance(u.pos, b.pos) < distance(u.pos, wk->pos)))
                 wk = &b;
         if (wk) {
@@ -349,7 +365,7 @@ void Sim::tick_athenian_trader(Unit& u) {
     if (best > a.reach) return go(farm->pos);
     bool forge_wants = false;  // the Workshop is next door; the port is a long walk, worth only a proper load
     for (const auto& [id, b] : buildings_)
-        forge_wants |= b.kind == BuildingKind::Workshop && b.owner == u.owner && b.hp > 0 && b.build_left <= 0 && b.input < a.workshop_grain_cap && b.stock < a.arms_cap;
+        forge_wants |= !owner.market_first && b.kind == BuildingKind::Workshop && b.owner == u.owner && b.hp > 0 && b.build_left <= 0 && b.input < a.workshop_grain_cap && b.stock < a.arms_cap;
     if (!forge_wants && farm->stock < a.port_load) return;
     const int n = std::min(farm->stock, t.trader_cargo_cap);
     farm->stock -= n;
@@ -360,6 +376,7 @@ void Sim::tick_athenian_trader(Unit& u) {
 bool Sim::theban_trader_farm(Unit& u) {
     const AthensConfig& a = config_.athens;
     Player& owner = players_[u.owner];
+    if (owner.faction == Faction::Thebes && grain_kept()) return false;  // closed to them; the posts still trade
     Building* farm = nullptr;
     float best = a.farm_search_m;  // the cities are far apart: a Theban Trader will cross the map for Grain
     for (auto& [id, b] : buildings_) {

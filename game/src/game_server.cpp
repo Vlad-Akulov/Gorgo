@@ -677,6 +677,9 @@ void GameServer::publish() {
         s.reserved[6] = uint8_t(std::clamp(int(std::ceil(pact.left)), 0, 255));
         s.reserved[7] = uint8_t(std::min(15, sim_->loaded_carts(Faction::Thebes)) | (std::min(15, sim_->loaded_carts(Faction::Athens)) << 4));
         s.reserved[0] = uint8_t(uint8_t(sim_->arms_policy()) | (sim_->timber_refused() ? 0x80 : 0));
+        for (uint8_t i = 0; i < seats_.size(); ++i)  // bit 2: Athens keep their Grain from Thebes; bit 3: it goes to market first
+            if (const Player& pl = *sim_->player(i); pl.faction == Faction::Athens)
+                s.reserved[0] = uint8_t(s.reserved[0] | (pl.grain_kept ? 4 : 0) | (pl.market_first ? 8 : 0));
         s.pack(out);
         upsert(sim_->match_entity(), kTypeMatch, buf, kMatchStateSize, {}, 0, Faction::None);
     }

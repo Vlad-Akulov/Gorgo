@@ -1,5 +1,6 @@
 #include "gorgo/game/bots.h"
 
+#include <tuple>
 #include <algorithm>
 #include <cmath>
 #include <iterator>
@@ -93,6 +94,16 @@ void Bot::think_athens(Sim& sim, uint8_t player) {
         Command ask;
         ask.type = Command::Type::Trade;
         ask.building = kArmsPolicyAct + uint32_t(want);
+        sim.command(player, ask);
+    }
+    // A Thebes pulling far ahead gets no Grain; a festival run by a harmless Corinth is worth selling into.
+    const bool keep = sim.kleos(Faction::Thebes) > sim.kleos(Faction::Athens) + 60;
+    const bool market = sim.merchant().festival_left > 0 && sim.kleos(Faction::Merchants) <= sim.kleos(Faction::Athens);
+    for (const auto& [now, wanted, act] : {std::tuple{p.grain_kept, keep, kGrainAct}, std::tuple{p.market_first, market, kForgeAct}}) {
+        if (now == wanted) continue;
+        Command ask;
+        ask.type = Command::Type::Trade;
+        ask.building = act + uint32_t(wanted);
         sim.command(player, ask);
     }
     int workers = 0, traders = 0, farms = 0, workshops = 0, agoras = 0;

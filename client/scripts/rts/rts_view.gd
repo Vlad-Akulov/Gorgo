@@ -1694,8 +1694,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_R: doctrine(5)
 			KEY_H: send_to_workshop()
 			KEY_U: safe_passage()
-			KEY_Y: timber_policy()
-			KEY_J: rations_policy()
+			KEY_Y: market_policy() if athens else timber_policy()
+			KEY_J: grain_ban() if athens else rations_policy()
 			KEY_O: sign_pact()
 
 # ---- shop -------------------------------------------------------------------------------
@@ -1728,6 +1728,15 @@ func timber_policy() -> void:
 func rations_policy() -> void:
 	if net != null and not athens and is_scarce():
 		net.send_command({"t": "cmd", "type": "trade", "act": 23 if int(match_state().get("rations", 0)) == 1 else 24})
+
+## Athens: whether Theban Traders may buy at our Farms, and whether our own Grain goes to the forge or to market.
+func grain_ban() -> void:
+	if net != null and athens and is_scarce():
+		net.send_command({"t": "cmd", "type": "trade", "act": 25 if int(match_state().get("grain_kept", 0)) == 1 else 26})
+
+func market_policy() -> void:
+	if net != null and athens and is_scarce():
+		net.send_command({"t": "cmd", "type": "trade", "act": 27 if int(match_state().get("market_first", 0)) == 1 else 28})
 
 ## Sign the pact on offer between the two cities.
 func sign_pact() -> void:

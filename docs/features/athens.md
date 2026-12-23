@@ -71,3 +71,10 @@ Tests: `game/tests/test_athens.cpp`.
   per unit, paying Athens. Raze or drain the Farms and the Argo goes hungry.
 
 A Trader with goods aboard shows sacks and a crate, in the RTS view and to the Spartan.
+
+## Athens' say over the Grain
+
+- **Y**: forge first (default: the Workshop is fed and only the surplus ships) or market first (every load goes to the port:
+  silver and Kleos now, no new Arms).
+- **J**: close the Farms to Theban Traders, or open them again. Closed, Thebes get no Grain to eat or to sell, and Athens
+  lose what they paid. The trade posts still sell to Thebes. Thebes are told either way.

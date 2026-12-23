@@ -55,6 +55,8 @@ const ATHENS := {
 		["U", "Safe passage: your fighters spare a Spartan carrying goods, so he can bring them to you"],
 		["Z / X / C", "Sell Thebes Arms at the fair price / dear / not at all"],
 		["(by itself)", "An idle Trader fetches timber from a Theban Sawmill: a Workshop with it makes 2 Arms from 2 Grain"],
+		["Y", "Your Grain: feed the forge first, or ship it all to market"],
+		["J", "Close your Farms to Theban Traders, or open them again"],
 		["O", "Sign the pact between Thebes and Athens (both must); closing your side then costs you"],
 		["5", "Raise a Champion at a Workshop (4 silver and 1 adamantium, which only the Spartan can bring you)"],
 		["Arrows / Ctrl+WASD / screen edge", "Pan the camera"],
