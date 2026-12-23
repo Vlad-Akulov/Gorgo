@@ -24,3 +24,4 @@ straight line at where he stood when it set off. Numbers in `game/src/rush.cpp`;
 - Runners and hoplites that hunt the Spartan together swing wide, some left and some right, then close in.
 - A slinger with the Spartan inside 7 m walks backwards between stones, slower than he runs.
 - Sling stones lead a moving target by half their flight time, so changing direction dodges them.
+- Shieldwalls hunting him together form a line across the way, shields towards him, and break ranks inside 5 m.

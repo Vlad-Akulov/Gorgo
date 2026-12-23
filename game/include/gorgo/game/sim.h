@@ -802,6 +802,7 @@ private:
     void add_kleos(Faction f, int amount);
     void emit(Event e) { events_.push_back(e); }
     Vec2 flank_point(const Unit& u, Vec2 prey) const;
+    Vec2 wall_point(const Unit& u, Vec2 prey) const;
     void follow_path(Unit& u, float speed, float dt);
     bool find_target(const Unit& u, float range, uint32_t& out) const;
     void separate_units();

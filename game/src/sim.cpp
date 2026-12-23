@@ -18,6 +18,8 @@ constexpr float kSlingerCrowded = 7.0f;   // metres: nearer than this a slinger 
 constexpr float kBackpedal = 0.7f;        // of walking speed while facing the hero
 constexpr float kSlingLead = 0.5f;        // of the stone's flight: half of where a running hero will be
 constexpr float kFanFrom = 4.0f, kFanTo = 25.0f, kFanWidth = 6.0f, kFanPack = 8.0f;  // a pack comes in from the sides
+constexpr float kWallFrom = 5.0f, kWallTo = 25.0f;  // Shieldwalls this far out form up before closing
+constexpr float kWallMates = 8.0f, kWallGap = 1.3f, kWallStep = 2.0f;
 constexpr float kGuardSpeed = 0.6f;    // of walking speed with the shield up: still 7 m/s
 constexpr float kTowerMuzzle = 6.0f;   // metres above the ground a tower's bolt leaves from
 constexpr float kBashSpeed = 22.0f;
@@ -936,6 +938,7 @@ bool Sim::find_target(const Unit& u, float range, uint32_t& out) const {
 // Runners and hoplites that hunt the hero together do not queue up behind one another: some swing left, some right,
 // and they close in as they arrive. One on its own comes straight.
 Vec2 Sim::flank_point(const Unit& u, Vec2 prey) const {
+    if (u.kind == UnitKind::Shieldwall) return wall_point(u, prey);
     if (u.kind != UnitKind::Runner && u.kind != UnitKind::Hoplite) return prey;
     const float d = distance(u.pos, prey);
     const int side = int(u.id % 3) - 1;
@@ -952,6 +955,28 @@ Vec2 Sim::flank_point(const Unit& u, Vec2 prey) const {
     const Vec2 spot = map_->push_out(prey + Vec2{-to.y, to.x} * wide, stats_of(u.kind).radius);
     const float reach = distance(prey, spot);  // never a flank on the far side of a wall from him
     return reach > 0.1f && map_->ray_distance(prey, (spot - prey) * (1.0f / reach), reach) >= reach - 0.1f ? spot : prey;
+}
+
+// Shieldwalls after the same hero advance abreast: each takes its place in a line across the way to him, a step ahead
+// of where the group is now. Close up, every one goes straight at him.
+Vec2 Sim::wall_point(const Unit& u, Vec2 prey) const {
+    const float d = distance(u.pos, prey);
+    if (d < kWallFrom || d > kWallTo) return prey;
+    Vec2 sum{0, 0};
+    int count = 0, place = 0;
+    for (const auto& [id, o] : units_) {
+        if (o.hp <= 0 || o.kind != UnitKind::Shieldwall || o.owner != u.owner || distance(o.pos, u.pos) > kWallMates) continue;
+        if (id != u.id && (o.order != Unit::Order::Attack || o.target != u.target)) continue;
+        sum = sum + o.pos, ++count;
+        if (id < u.id) ++place;
+    }
+    if (count < 2) return prey;
+    const Vec2 middle = sum * (1.0f / float(count));
+    const Vec2 front = normalized(prey - middle);
+    const float across = (float(place) - 0.5f * float(count - 1)) * kWallGap;
+    const Vec2 spot = map_->push_out(middle + front * kWallStep + Vec2{-front.y, front.x} * across, stats_of(u.kind).radius);
+    const float reach = distance(u.pos, spot);
+    return reach > 0.1f && map_->ray_distance(u.pos, (spot - u.pos) * (1.0f / reach), reach) >= reach - 0.1f ? spot : prey;
 }
 
 void Sim::follow_path(Unit& u, float speed, float dt) {
@@ -1157,6 +1182,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                 u.repath_in = 0.4f;
             }
             follow_path(u, s.speed * beat_speed * unit_speed_mult(u.owner) * (is_spearman(u.kind) ? 1.0f + 0.01f * float(config_.tannery.march_pct_per_level * march_level(u.owner)) : 1.0f) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f) * (u.chill > 0 ? 0.5f : 1.0f), dt);
+            if (hero && u.kind == UnitKind::Shieldwall && distance(u.pos, tpos) < kWallTo) u.heading = std::atan2(tpos.y - u.pos.y, tpos.x - u.pos.x);  // shields front, whichever way the feet go
             return;
         }
     }
