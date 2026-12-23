@@ -221,6 +221,14 @@ bool fits(const GameMap& m, Vec2 p, float r) {
             if (!m.walkable_tile(tx, ty)) return false;
     return true;
 }
+
+// The nearest point to `p` where a walker of radius `r` stands clear of the walls, or `p` if none is close.
+Vec2 eased(const GameMap& m, Vec2 p, float r) {
+    for (const float d : {0.002f, 0.05f, 0.15f, 0.3f, r})
+        for (const Vec2 dir : {Vec2{1, 0}, Vec2{-1, 0}, Vec2{0, 1}, Vec2{0, -1}, Vec2{1, 1}, Vec2{-1, 1}, Vec2{1, -1}, Vec2{-1, -1}})
+            if (const Vec2 q = p + dir * d; fits(m, q, r)) return q;
+    return p;
+}
 }  // namespace
 
 Vec2 GameMap::move_and_slide(Vec2 from, Vec2 delta, float radius) const {
@@ -229,6 +237,9 @@ Vec2 GameMap::move_and_slide(Vec2 from, Vec2 delta, float radius) const {
     const int steps = std::max(1, int(std::ceil(length(delta) / step_max)));
     const Vec2 step = delta * (1.0f / float(steps));
     Vec2 p = from;
+    // A walker already a hair inside a wall (a rounding in the Labyrinth's shifted frame, or set down or closed in too
+    // near one) would be refused every step, for good: first ease it clear.
+    if (!fits(*this, p, radius) && walkable_tile(tile_of(p.x), tile_of(p.y))) p = eased(*this, p, radius);
     for (int i = 0; i < steps; ++i) {
         const Vec2 before = p;
         if (fits(*this, {p.x + step.x, p.y}, radius)) p.x += step.x;
@@ -520,6 +531,10 @@ std::vector<Vec2> GameMap::find_path(Vec2 from, Vec2 to, float radius) const {
     if (target_ok && !tiles.empty()) tiles.back() = goal;
     if (solid_count_ || !blocks_.empty())  // no waypoint inside a trunk or a wall
         for (Vec2& t : tiles) t = push_out(t, std::max(0.6f, radius + 0.02f));
+    // Nor one too close to a wall for this walker to stand on: in the Labyrinth's 1 m tiles a wide one would stop dead.
+    const float wide = std::max(0.5f, radius + 0.002f);
+    for (Vec2& t : tiles)
+        if (!fits(*this, t, wide)) t = eased(*this, t, wide);
 
     // String pulling: skip waypoints that can be passed over in a straight line.
     auto clear_line = [&](Vec2 a, Vec2 b) {
@@ -527,7 +542,7 @@ std::vector<Vec2> GameMap::find_path(Vec2 from, Vec2 to, float radius) const {
         const int steps = std::max(1, int(std::ceil(len / (tile_size_ * 0.25f))));
         for (int i = 1; i <= steps; ++i) {
             const Vec2 p = a + (b - a) * (float(i) / float(steps));
-            if (!fits(*this, p, 0.5f)) return false;
+            if (!fits(*this, p, wide)) return false;
         }
         if (solid_count_ || !blocks_.empty()) {  // trunks are thin: look closer for them
             const int fine = std::max(1, int(std::ceil(len / 0.5f)));
