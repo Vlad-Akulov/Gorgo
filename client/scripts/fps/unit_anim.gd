@@ -25,6 +25,7 @@ var sway := 0.5
 var lurch := 0.0
 var attack_style := "thrust"
 var die_style := "collapse"
+var legs: Array = []          # hip pivots, left and right (LegRig), for the models that have legs to swing
 
 
 ## All profiles keyed by entity (loaded once).
@@ -50,6 +51,8 @@ static func make(entity_name: String, model_node: Node3D) -> UnitAnim:
 	u.entity = entity_name
 	u.apply_profile(profile_for(entity_name.trim_suffix("_heavy")))  # a dressed-up model moves like its plain one
 	u.setup(model_node, u.gait, _model_height(model_node), DEFAULT_WINDUP.get(u.attack_style, 0.3))
+	if u.gait == "biped":
+		u.legs = LegRig.rig(entity_name, model_node)
 	return u
 
 
@@ -177,6 +180,11 @@ func _apply() -> void:
 				rot.x += sin(ph) * 0.012 * w
 				rot.z += sin(ph * 0.5) * 0.015 * sway * w
 				rot.y += lurch * 0.03 * w * sin(ph * 0.5 + 1.0)
+
+	if legs.size() == 2:  # one step for every half turn of ph, in time with the bob above
+		var stride := sin(ph * 0.5) * (0.5 + 0.25 * c) * w
+		(legs[0] as Node3D).rotation.x = stride
+		(legs[1] as Node3D).rotation.x = -stride
 
 	if _attack_t >= 0.0 and not dead:
 		_apply_attack(pos, rot, h, t)

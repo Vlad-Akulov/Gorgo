@@ -51,6 +51,11 @@ var _yaw := 0.0
 var _pitch := 0.0
 var _have_view := false
 var _eye := Vector3.ZERO
+var _eased := Vector3.ZERO     # the eye smoothed, before the body's sway is added
+var _feel_y := 0.0
+var _fall_speed := 0.0         # fastest drop of the current jump
+var _land := 0.0               # 1 at a hard landing, decays
+var _lean := 0.0               # camera roll from sidestepping
 var _combat: CombatFx
 var _vm_other: Node3D  # the bought weapon in hand, when it is not a spear
 var _held := 0
@@ -229,10 +234,34 @@ func _hold_weapon() -> void:
 	_held = code
 	if _vm_other != null:
 		_vm_other.queue_free()
+	Sfx.play("ready", null, -6.0)
 	_vm_other = WeaponView.make(code)
 	if _vm_other != null:
 		_viewmodel.add_child(_vm_other)
 	_vm_spear.visible = _vm_other == null
+
+
+## Weight in the camera: a step in the run, a lean into a sidestep, a dip on landing that grows with the fall. It only
+## moves the picture; where the Spartan is and where he aims stay the server's and the mouse's.
+func _body_feel(dt: float) -> void:
+	var hero: Array = Net.local_hero()
+	if hero.size() <= 11 or _vm_dead or _args.has("shot") or dt <= 0.0:
+		return
+	var vel := Vector2(float(hero[10]), float(hero[11]))
+	var air := (int(hero[7]) & FLAG_AIRBORNE) != 0
+	var rise := (_eased.y - _feel_y) / dt
+	_feel_y = _eased.y
+	if air:
+		_fall_speed = maxf(_fall_speed, -rise)
+	elif _fall_speed > 0.0:
+		_land = clampf(_fall_speed / 9.0, 0.3, 1.0)
+		_fall_speed = 0.0
+	_land = move_toward(_land, 0.0, dt * 4.0)
+	var run := 0.0 if air else clampf(vel.length() / 12.0, 0.0, 1.0)
+	var side := clampf(vel.dot(Vector2(-sin(_yaw), cos(_yaw))) / 12.0, -1.0, 1.0)  # to the right of where he looks
+	_lean = lerpf(_lean, -side * 0.022, 1.0 - exp(-dt * 9.0))
+	_camera.position.y += absf(sin(_vm_bob)) * 0.05 * run - sin(_land * PI) * 0.22
+	_camera.rotation.z = _lean
 
 
 func _animate_viewmodel(dt: float) -> void:
@@ -335,6 +364,8 @@ func _animate_viewmodel(dt: float) -> void:
 		var arm := _vm_other.get_node("Arm") as Node3D
 		arm.quaternion = _vm_other.quaternion.inverse() * Quaternion.from_euler(sp_rot)
 		var drawing := _vm_fire and _held / 8 == 1 and not _vm_bash_prev
+		if drawing and _vm_draw <= 0.0:
+			Sfx.play("creak", null, -9.0)
 		_vm_draw = move_toward(_vm_draw, 1.0 if drawing else 0.0, dt / 0.8 if drawing else dt * 10.0)  # weapons.h kBowFull
 		_vm_other.position += Vector3(-0.12, 0.07, 0.1) * _vm_draw
 	if _vm_shield != null:
@@ -652,6 +683,7 @@ func _physics_process(_dt: float) -> void:
 	if bash_down and not _vm_bash_prev:  # holding it on raises the shield
 		_fov_kick = 10.0
 		_vm_bash = 1.0
+		Sfx.play("bash", null, -4.0)
 	_vm_bash_prev = bash_down
 	_vm_fire = (int(i["b"]) & BTN_FIRE) != 0
 	Net.send_input(int(i["mx"]), int(i["my"]), int(_yaw / TAU * 65536.0) & 0xFFFF, int(_pitch / (PI / 2.0) * 32767.0), int(i["b"]))
@@ -1480,9 +1512,11 @@ func _process(dt: float) -> void:
 
 	# camera
 	if _have_view:
-		_camera.position = _camera.position.lerp(_eye, 1.0 - exp(-dt * 40.0)) if _frames > 2 else _eye
+		_eased = _eased.lerp(_eye, 1.0 - exp(-dt * 40.0)) if _frames > 2 else _eye
+		_camera.position = _eased
 	_camera.rotation_order = EULER_ORDER_YXZ
 	_camera.rotation = Vector3(_pitch, -_yaw - PI / 2.0, 0.0)
+	_body_feel(dt)
 	if _args.has("cam"):
 		var c: PackedStringArray = str(_args["cam"]).split(",")
 		_camera.position = Vector3(float(c[0]), float(c[1]), float(c[2]))
