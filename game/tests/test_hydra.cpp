@@ -139,3 +139,16 @@ TEST(hydra_is_attacked_by_fighters_that_stand_near_it_but_not_by_workers) {
     CHECK_EQ(r.sim.units().at(slinger).target, r.hydra);
     CHECK(r.sim.units().at(worker).target != r.hydra);
 }
+
+TEST(hydra_never_stands_with_the_spartan_inside_it) {
+    Rig r;
+    r.sim.teleport_hero(r.hero, r.beast().pos + Vec2{0.5f, 0});
+    run(r.sim, 0.5);
+    CHECK(distance(r.sim.heroes().at(r.hero).pos, r.beast().pos) >= kHydraBody - 0.1f);
+    r.sim.teleport_hero(r.hero, r.beast().pos + Vec2{-10.0f, 0});
+    for (int i = 0; i < 180; ++i) {  // and closing on him, it stops short
+        r.sim.mend_hero(r.hero, 1000);
+        r.sim.tick();
+    }
+    CHECK(distance(r.sim.heroes().at(r.hero).pos, r.beast().pos) >= kHydraBody - 0.1f);
+}
