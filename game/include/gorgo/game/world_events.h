@@ -85,6 +85,7 @@ struct WorldEvent {
     float tick = 0;        // Springs: time towards the next mending
     Faction holder = Faction::Spectator;  // a place to hold: who has it alone
     float held = 0;        // ... and for how long towards the next payout
+    uint16_t won = 0;      // the sides it has paid (a bit per Faction)
 };
 
 }  // namespace gorgo::game

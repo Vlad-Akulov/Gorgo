@@ -102,7 +102,7 @@ void Sim::tick_merchants(float dt) {
     const int k = int(merchant_.kleos_carry / std::max(1, m.silver_per_kleos));
     if (k > 0) {
         merchant_.kleos_carry -= double(k) * m.silver_per_kleos;
-        add_kleos(Faction::Merchants, k);
+        add_kleos(Faction::Merchants, k, KleosFrom::Trade);
     }
 }
 
@@ -190,7 +190,7 @@ bool Sim::land_import(Import cargo) {
         const int n = arms ? std::min(m.import_arms, config_.athens.theban_arms_cap - q.arms) : stack_timber(i, m.import_timber);
         if (n <= 0) return false;
         if (arms) q.arms += n;
-        add_kleos(Faction::Merchants, m.import_kleos);
+        add_kleos(Faction::Merchants, m.import_kleos, KleosFrom::Trade);
         emit({Event::Type::ImportLanded, uint32_t(cargo), i, port_.pos, {}, n});
         return true;
     }
@@ -204,7 +204,7 @@ void Sim::festival_sale(Player& seller, int grain) {
     const int per = std::max(1, config_.merchants.festival_grain_per_kleos);
     const int before = merchant_.festival_grain / per;
     merchant_.festival_grain += grain;
-    add_kleos(Faction::Merchants, merchant_.festival_grain / per - before);
+    add_kleos(Faction::Merchants, merchant_.festival_grain / per - before, KleosFrom::Trade);
 }
 
 // A city with Silver to spare buys a blade from the Merchants: a guard of its own, outside the population cap.

@@ -547,6 +547,8 @@ public:
     const std::map<uint32_t, Building>& buildings() const { return buildings_; }
     const std::map<uint32_t, Node>& nodes() const { return nodes_; }
     int kleos(Faction f) const { return kleos_[size_t(f)]; }
+    int kleos_from(Faction f, KleosFrom from) const { return kleos_from_[size_t(f)][size_t(from)]; }
+    int events_won(Faction f) const { return events_won_[size_t(f)]; }
     uint8_t phase() const { return phase_; }
     Faction winner() const { return winner_; }
     float seconds_left() const { return seconds_left_; }
@@ -913,7 +915,8 @@ private:
     bool hit_divine(uint32_t id, int damage, uint8_t attacker);
     void tick_divines(float dt);
     std::map<uint32_t, Divine> divines_;
-    void pay_spartan(uint8_t player, int drachma, int kleos);
+    void pay_spartan(uint8_t player, int drachma, int kleos, KleosFrom from = KleosFrom::Deeds);
+    void event_won(struct WorldEvent& e, Faction side);  // counts an event once for each side it paid
     void tick_trade(float dt);
     void tick_beacons(float dt);
     void tick_theban_goals(float dt);
@@ -958,7 +961,7 @@ private:
     bool beast_dodges(Beast& b, const Projectile& p);       // start one, if this kind can from here
     void launch_at_hero(const Hero& h, Vec2 from, float from_height, uint8_t owner, uint8_t code, int damage, float lead, int kleos_pct, bool armored);
     static bool shield_faces(const Hero& h, Vec2 travel);  // is the raised shield between him and something moving along `travel`?
-    void add_kleos(Faction f, int amount);
+    void add_kleos(Faction f, int amount, KleosFrom from = KleosFrom::Deeds);
     void emit(Event e) { events_.push_back(e); }
     Vec2 flank_point(const Unit& u, Vec2 prey) const;
     void keep_clear(Unit& u, float dt);
@@ -1034,6 +1037,8 @@ private:
     std::vector<Projectile> projectiles_;
     uint32_t next_projectile_ = 1;
     int kleos_[9] = {};
+    int kleos_from_[9][kKleosSources] = {};  // where each side's Kleos came from, for the result screen
+    int events_won_[9] = {};
     uint32_t next_id_ = 1;
     uint8_t phase_ = kPhaseWaiting;
     Faction winner_ = Faction::None;

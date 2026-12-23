@@ -83,8 +83,8 @@ void Sim::pact_delivery(PactKind kind, int n) {
     if (pact_.state != PactState::Running || pact_.kind != kind) return;
     pact_.done = std::min(pact_.need, pact_.done + n);
     if (pact_.done < pact_.need) return;
-    add_kleos(Faction::Thebes, config_.pact.kleos);
-    add_kleos(Faction::Athens, config_.pact.kleos);
+    add_kleos(Faction::Thebes, config_.pact.kleos, KleosFrom::Pacts);
+    add_kleos(Faction::Athens, config_.pact.kleos, KleosFrom::Pacts);
     pact_event(kPactMet);
     pact_.state = PactState::Resting;
     pact_.left = config_.pact.rest_s;

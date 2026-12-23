@@ -486,7 +486,7 @@ CommandResult Sim::disband_command(uint8_t player_index, const Command& c) {
         --best_units_[k];
         const int halves = config_.trade.goals.unit_halves[k], before = growth_halves_ / 2;
         growth_halves_ -= halves;
-        add_kleos(Faction::Thebes, growth_halves_ / 2 - before);
+        add_kleos(Faction::Thebes, growth_halves_ / 2 - before, KleosFrom::Holdings);
     }
     return gone > 0 ? CommandResult::Ok : CommandResult::Invalid;
 }
@@ -536,7 +536,10 @@ void Sim::refresh_blocks() {
     map_->set_blocks(std::move(blocks));
 }
 
-void Sim::add_kleos(Faction f, int amount) { kleos_[size_t(f)] += amount; }
+void Sim::add_kleos(Faction f, int amount, KleosFrom from) {
+    kleos_[size_t(f)] += amount;
+    kleos_from_[size_t(f)][size_t(from)] += amount;
+}
 
 uint32_t Sim::spawn_unit(uint8_t owner, UnitKind kind, Vec2 pos) {
     Unit u;
@@ -983,7 +986,7 @@ void Sim::tick_buildings(float dt) {
             b.kleos_in -= dt;
             if (b.kleos_in <= 0) {
                 b.kleos_in += kStandardKleosPeriod;
-                add_kleos(Faction::Sparta, 1);
+                add_kleos(Faction::Sparta, 1, KleosFrom::Holdings);
             }
             continue;
         }

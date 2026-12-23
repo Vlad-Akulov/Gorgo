@@ -157,11 +157,13 @@ void Sim::tick_site(WorldEvent& e, float dt) {
             if (e.held < c.vein_dig_s) break;
             e.held = 0;
             players_[payee].adamant = std::min(15, players_[payee].adamant + 1);
+            event_won(e, now);
             emit({Event::Type::WorldEvent, uint32_t(e.kind), uint32_t(now), e.pos, {}, 3});
             break;
         case WorldEventKind::Harvest: {
             if (e.held < c.harvest_reap_s) break;
             e.held = 0;
+            event_won(e, now);
             if (now == Faction::Sparta) {
                 pay_spartan(uint8_t(payee), c.harvest_drachma, 0);
                 break;
@@ -174,10 +176,18 @@ void Sim::tick_site(WorldEvent& e, float dt) {
         case WorldEventKind::AresGames:
             if (e.held < c.ares_hold_s) break;
             e.held = 0;
-            add_kleos(now, 1);
+            add_kleos(now, 1, KleosFrom::Events);
+            event_won(e, now);
             break;
         default: break;
     }
+}
+
+void Sim::event_won(WorldEvent& e, Faction side) {
+    const uint16_t bit = uint16_t(1u << size_t(side));
+    if (e.won & bit) return;
+    e.won |= bit;
+    ++events_won_[size_t(side)];
 }
 
 void Sim::mend_side(Faction side, Vec2 at, int hp) {
@@ -254,12 +264,14 @@ void Sim::tick_world_events(float dt) {
             }
             if (hero_player != 255) {  // a hero at the crater wins it outright
                 e.claimed = true;
-                pay_spartan(hero_player, c.star_drachma, c.star_kleos);
+                pay_spartan(hero_player, c.star_drachma, c.star_kleos, KleosFrom::Events);
+                event_won(e, Faction::Sparta);
                 emit({Event::Type::WorldEvent, uint32_t(e.kind), uint32_t(Faction::Sparta), e.pos, {}, 3});
             } else if (theban_units >= c.star_units && theban_player != 255) {
                 e.claimed = true;
                 players_[theban_player].bronze += double(c.star_bronze);
-                add_kleos(Faction::Thebes, 1);
+                add_kleos(Faction::Thebes, 1, KleosFrom::Events);
+                event_won(e, Faction::Thebes);
                 emit({Event::Type::WorldEvent, uint32_t(e.kind), uint32_t(Faction::Thebes), e.pos, {}, 3});
             }
             if (e.claimed) e.left = std::min(e.left, 4.0f);  // the crater fades shortly after

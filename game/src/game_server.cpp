@@ -739,6 +739,13 @@ void GameServer::publish() {
         s.phase = sim_->phase();
         s.winner = uint8_t(sim_->winner());
         s.kleos_goal = uint16_t(sim_->config().kleos_goal);
+        if (s.phase == kPhaseOver) {
+            const Faction sides[4] = {Faction::Sparta, Faction::Thebes, Faction::Athens, Faction::Merchants};
+            for (size_t i = 0; i < 4; ++i) {
+                for (size_t k = 0; k < kKleosSources; ++k) s.from[i][k] = uint8_t(std::clamp(sim_->kleos_from(sides[i], KleosFrom(k)), 0, 255));
+                s.events_won[i] = uint8_t(std::clamp(sim_->events_won(sides[i]), 0, 255));
+            }
+        }
         for (uint8_t i = 0; i < seats_.size(); ++i)  // what the Thebes hold up is there for all to see
             if (sim_->player(i)->faction == Faction::Thebes) s.reserved[1] = uint8_t(sim_->doctrine_of(i));
         // bit 3: Thebes eat their Grain; bits 4-7: how long they stay fed, in steps of 8 s

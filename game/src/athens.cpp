@@ -158,7 +158,7 @@ void Sim::athens_sale(int grain, int arms) {
     if (k <= 0) return;
     athens_grain_progress_ -= std::floor(athens_grain_progress_ / std::max(1, a.grain_per_kleos)) * a.grain_per_kleos;
     athens_arms_progress_ -= std::floor(athens_arms_progress_ / std::max(1, a.arms_per_kleos)) * a.arms_per_kleos;
-    add_kleos(Faction::Athens, k);
+    add_kleos(Faction::Athens, k, KleosFrom::Trade);
 }
 
 CommandResult Sim::build_athenian(uint8_t player_index, const Command& c) {
@@ -327,7 +327,7 @@ CommandResult Sim::offering(uint8_t player_index) {
     }
     p.bronze -= a.offering_silver;
     p.offering_cd = a.offering_rest_s;
-    add_kleos(p.faction, a.offering_kleos);
+    add_kleos(p.faction, a.offering_kleos, KleosFrom::Trade);
     const Vec2 home = map_->start(p.faction == Faction::Athens ? "athens" : "thebes");  // where its tripod stands
     emit({Event::Type::Offering, 0, player_index, home, {}, a.offering_kleos});
     return CommandResult::Ok;

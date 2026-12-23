@@ -171,8 +171,15 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
         // (two calls: put() writes 256 bytes at most)
         put(s, ",\"doctrine\":%u,\"arms_policy\":%u,\"timber_refused\":%u,\"rations\":%u,\"fed\":%u,\"growth\":%u,\"mines\":%u", unsigned(m.reserved[1] & 7), unsigned(m.reserved[0] & 3),
             unsigned(m.reserved[0] >> 7), unsigned((m.reserved[1] >> 3) & 1), unsigned((m.reserved[1] >> 4) * 8), unsigned(m.reserved[2]), unsigned(m.reserved[3]));
-        put(s, ",\"pact\":%u,\"pact_done\":%u,\"pact_left\":%u,\"carts\":%u,\"festival\":%u,\"grain_kept\":%u,\"market_first\":%u,\"pact_grain\":%u}", unsigned(m.reserved[4] & 0x1f), unsigned(m.reserved[5]),
+        put(s, ",\"pact\":%u,\"pact_done\":%u,\"pact_left\":%u,\"carts\":%u,\"festival\":%u,\"grain_kept\":%u,\"market_first\":%u,\"pact_grain\":%u", unsigned(m.reserved[4] & 0x1f), unsigned(m.reserved[5]),
             unsigned(m.reserved[6]), unsigned(m.reserved[7]), unsigned((m.reserved[4] >> 5) * 15), unsigned((m.reserved[0] >> 2) & 1), unsigned((m.reserved[0] >> 3) & 1), unsigned((m.reserved[0] >> 4) & 1));
+        if (m.phase == 2) {  // where each side's Kleos came from: Sparta, Thebes, Athens, the Merchants
+            put(s, ",\"from\":[");
+            for (int k = 0; k < 4; ++k)
+                put(s, "%s[%u,%u,%u,%u,%u]", k ? "," : "", unsigned(m.from[k][0]), unsigned(m.from[k][1]), unsigned(m.from[k][2]), unsigned(m.from[k][3]), unsigned(m.from[k][4]));
+            put(s, "],\"events_won\":[%u,%u,%u,%u]", unsigned(m.events_won[0]), unsigned(m.events_won[1]), unsigned(m.events_won[2]), unsigned(m.events_won[3]));
+        }
+        put(s, "}");
     }
     s += ",\"units\":[";
     bool first = true;

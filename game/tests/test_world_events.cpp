@@ -3,6 +3,7 @@
 #include <set>
 #include <vector>
 
+#include "gorgo/game/schema.h"
 #include "gorgo/game/sim.h"
 #include "test.h"
 
@@ -145,6 +146,18 @@ TEST(a_place_to_hold_pays_the_side_that_is_there_alone) {
     for (int t = 0; t < 60 * 13; ++t) sim.tick();
     CHECK(sim.world_events()[0].holder == Faction::Sparta);
     CHECK(sim.kleos(Faction::Sparta) >= before + 2);
+    // The result screen: the arena's Kleos is put down to events, and the arena counts as one event won.
+    CHECK(sim.kleos_from(Faction::Sparta, KleosFrom::Events) >= 2);
+    CHECK_EQ(sim.events_won(Faction::Sparta), 1);
+    int sum = 0;
+    for (size_t k = 0; k < kKleosSources; ++k) sum += sim.kleos_from(Faction::Sparta, KleosFrom(k));
+    CHECK_EQ(sum, sim.kleos(Faction::Sparta));
+    MatchState m;
+    m.from[3][4] = 7, m.events_won[1] = 2;
+    uint8_t buf[kMatchStateSize];
+    m.pack(buf);
+    const auto back = MatchState::unpack(buf);
+    CHECK(back && back->from[3][4] == 7 && back->events_won[1] == 2);
     sim.spawn_unit_for_tests(1, UnitKind::Runner, at);
     sim.tick();
     CHECK(sim.world_events()[0].holder == Faction::Spectator);  // contested: nobody is paid

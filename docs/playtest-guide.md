@@ -108,6 +108,12 @@ A banner under the top bar says which is running and what your seat can do about
 - **Tremors** mark the ground 6 s before each quake. Is that enough time to move?
 - Does the weather or tint ever make something hard to see?
 
+## The start and end of a match
+
+Each seat's opening card says what winning takes this match (the Kleos goal and the clock). A line warns when a side is 80% of
+the way there and when two minutes are left. The result card shows where each side's Kleos came from: deeds, holdings, trade,
+pacts and world events.
+
 ## Only a person can judge these
 
 1. Do the walking, fighting and working animations look right while they move? They were checked as still frames.

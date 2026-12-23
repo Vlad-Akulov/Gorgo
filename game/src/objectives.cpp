@@ -129,11 +129,11 @@ void Sim::chart_labyrinth(uint32_t hero_id) {
     if (const auto it = heroes_.find(hero_id); it != heroes_.end() && it->second.owner < players_.size()) players_[it->second.owner].maze_map = true;
 }
 
-void Sim::pay_spartan(uint8_t player, int drachma, int kleos) {
+void Sim::pay_spartan(uint8_t player, int drachma, int kleos, KleosFrom from) {
     if (player >= players_.size()) return;
     players_[player].drachma += spartan_income(player, drachma);
     gods_share(drachma);
-    add_kleos(players_[player].faction, kleos);
+    add_kleos(players_[player].faction, kleos, from);
 }
 
 void Sim::pay_maze_loot(uint32_t row_id, uint8_t player, int drachma, int kleos, int goods, bool adamantium) {
