@@ -295,6 +295,7 @@ CommandResult Sim::offering(uint8_t player_index) {
 
 // A Merchants' caravan buys Grain at an Athenian Farm (cheaper than the port pays, so the walk to the port is its profit).
 bool Sim::theban_trader_farm(Unit& u) {
+    if (!trade_open(Faction::Merchants, Faction::Athens)) return false;  // enemies do not trade
     const AthensConfig& a = config_.athens;
     Player& owner = players_[u.owner];
     Building* farm = nullptr;
