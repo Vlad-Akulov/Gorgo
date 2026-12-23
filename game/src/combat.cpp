@@ -263,7 +263,7 @@ void Sim::splash(Vec2 at, float radius, int damage, const WeaponDef& w, uint8_t 
         apply_weapon_hit(u, plain, damage, away, owner, false);
     }
     for (auto& [id, b] : beasts_) {
-        if (b.hp <= 0 || id == except || distance(b.pos, at) > radius + beast_radius(b)) continue;
+        if (b.hp <= 0 || id == except || beast_aloft(b) || distance(b.pos, at) > radius + beast_radius(b)) continue;
         strike_beast(id, {w.base, WeaponEffect::None}, damage, normalized(b.pos - at), owner);
     }
 }
@@ -304,7 +304,7 @@ void Sim::swing_weapon(Hero& h, const WeaponDef& w) {
         if (slam && u.hp > 0) u.stun = std::max(u.stun, kSlamStun);
     }
     for (auto& [id, b] : beasts_)
-        if (b.hp > 0 && in_arc(b.pos, beast_radius(b))) strike_beast(id, w, damage, normalized(b.pos - h.pos), h.owner);
+        if (b.hp > 0 && !beast_aloft(b) && in_arc(b.pos, beast_radius(b))) strike_beast(id, w, damage, normalized(b.pos - h.pos), h.owner);
     if (below && boss_.alive && boss_.hp > 0 && in_arc(boss_.pos, 0.9f)) hit_boss(damage, h.owner);
     for (auto it = divines_.begin(); it != divines_.end();) {
         const uint32_t did = it->first;
@@ -438,7 +438,7 @@ void Sim::tick_projectiles(float dt) {
             }
             if (done) break;
             for (auto& [id, b] : beasts_) {
-                if (b.hp <= 0 || p.z - map_->ground_height(b.pos) > (b.kind == kHydra ? 3.2f : 2.5f) || segment_distance(p.pos, b.seen, b.pos) > beast_radius(b) + 0.3f) continue;
+                if (b.hp <= 0 || !beast_at_height(b, p.z - map_->ground_height(b.pos)) || segment_distance(p.pos, b.seen, b.pos) > beast_radius(b) + 0.3f) continue;
                 if (std::find(p.passed.begin(), p.passed.end(), id) != p.passed.end() || beast_dodges(b, p)) continue;
                 strike_beast(id, p.weapon, p.damage, flat, p.owner);
                 hit_unit = id;  // (a burst on landing does not hit it twice)

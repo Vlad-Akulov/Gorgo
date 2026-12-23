@@ -1,8 +1,5 @@
 # Monsters in the wild
 
-The cyclops, harpy and griffin are built but not yet in the pool: throws cannot reach them properly until
-`combat.cpp` knows their heights.
-
 The roaming beasts are drawn from a pool: boar, wolf, lion, werewolf, chimera, manticore, cyclops, harpy, griffin. A match starts with four
 different ones (which four depends on the match seed), and one that is killed comes back somewhere else as a random
 kind from the pool. The Hydra still comes once on its own (hydra.md).
@@ -16,7 +13,8 @@ kind from the pool. The Hydra still comes once on its own (hydra.md).
 | Griffin | White eagle head, golden lion body, broad wings | Stoops in a long heavy dive, then stays down a moment |
 
 The fliers cruise 4 m up, where only throws and arrows reach them; a blade can strike during a swoop and the moment
-after. Their height level is in bits 2 and 3 of `reserved[0]`.
+after. A throw meets a flier only at the height it is flying, so aim up at it; ground troops with blades wait
+under it. Their height level is in bits 2 and 3 of `reserved[0]`.
 
 Both aim when they start to gather themselves, so stepping aside or jumping escapes; a raised shield facing the blow
 takes three quarters of it. Units caught in the cone are hurt too. Numbers are in `monster_moves.cpp` and

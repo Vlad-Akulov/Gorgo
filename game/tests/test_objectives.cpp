@@ -283,3 +283,18 @@ TEST(objectives_a_flier_stays_high_until_it_swoops_and_comes_down_to_blade_heigh
         CHECK(r.sim.heroes().at(r.hero).hp < hp0);
     }
 }
+
+TEST(objectives_a_high_flier_is_out_of_a_blades_reach_and_is_met_only_at_its_own_height) {
+    Beast b;
+    b.kind = kGriffin, b.alt = 3;
+    CHECK(beast_aloft(b));
+    CHECK(!beast_at_height(b, 1.5f));
+    CHECK(beast_at_height(b, kFlightHeight[3] + 1.0f));
+    b.alt = 1;
+    CHECK(!beast_aloft(b));
+    CHECK(beast_at_height(b, 1.5f));
+    b.kind = kCyclops, b.alt = 0;
+    CHECK(beast_at_height(b, 4.0f));
+    b.kind = 0;
+    CHECK(!beast_at_height(b, 4.0f));
+}
