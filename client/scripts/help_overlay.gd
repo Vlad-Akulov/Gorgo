@@ -40,7 +40,7 @@ const SPARTA := {
 
 const ATHENS := {
 	"title": "ATHENS: the City League",
-	"goal": "You win by trade: every 2 Grain sold at the port or to Thebes and every Arm sold to Thebes is a Kleos, and the first to the goal wins. You make nothing from mines. Farms grow Grain while Workers you sent are at them, Traders carry it to your Workshop (which turns 2 Grain into an Arm) or to the port, and Hoplites need an Arm each. Thebes pay you for Arms and Grain; the Spartan hero raids all of it.",
+	"goal": "You win by trade: every Grain sold at the port or to Thebes is a Kleos, every Arm sold to Thebes is 2, and the first to the goal wins. You make nothing from mines. Farms grow Grain while Workers you sent are at them, Traders carry it to your Workshop (which turns 2 Grain into an Arm) or to the port, and Hoplites need an Arm each. Thebes pay you for Arms and Grain; the Spartan hero raids all of it.",
 	"controls": [
 		["Left click / drag", "Select units, or drag a box"],
 		["Right click", "Move (or attack what is there)"],
@@ -165,7 +165,7 @@ const SPECTATOR := {
 
 const MERCHANTS := {
 	"title": "THE MERCHANTS",
-	"goal": "You run the Corinthian shop. Every sale across your counter pays you a cut, cargo ships earn a profit, and you buy the Spartan's beast goods cheap and resell them to Theban Traders. Every 20 Silver of profit is a Kleos: reach the goal ahead of both sides and you win.",
+	"goal": "You run the Corinthian shop. Every sale across your counter pays you a cut, cargo ships earn a profit, and you buy the Spartan's beast goods cheap and resell them to Theban Traders. Every 10 Silver of profit is a Kleos: reach the goal ahead of both sides and you win.",
 	"controls": [
 		["Click the port, the Exchange, a caravan or a guard", "Its choices in a small panel: the same as the keys below"],
 		["S", "Send a cargo ship to the port"],

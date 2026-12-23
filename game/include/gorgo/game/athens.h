@@ -40,7 +40,7 @@ struct AthensConfig {
     int smuggled_arm_price = 44;       // at the Exchange, only while Athens refuses; the Merchants take the money
     float arms_policy_cooldown_s = 20.0f;
     int grain_per_kleos = 2;           // Grain sold at the port or to Thebes, per Kleos
-    int arms_per_kleos = 1;            // Arms sold to Thebes, per Kleos
+    int arm_kleos = 1;                 // Kleos for each Arm sold to Thebes
     int port_bonus_pct = 25;           // Athenian ships get this much more at the port
     int argo_grain = 2;                // the Argo draws this much Grain per turn from Athenian Farms ...
     int argo_bonus_ap = 3;             // ... for this many extra action points per unit

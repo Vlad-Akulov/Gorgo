@@ -31,6 +31,11 @@ void apply_scarce(SimConfig& c) {
     TradeConfig& t = c.trade;
     t.trader_buy_bronze = 1, t.port_bronze = 2, t.post_buy_price = 1;
     t.beacons.bronze_per_s = 0.1f;
+    // Kleos for trade. Thebes score for what stands and the Spartan for what falls; these two seats have only their sales, and
+    // the trade here is small, so each sale counts for more. All three are unplayed guesses (docs/features/scarce-economy.md).
+    a.grain_per_kleos = 1;                // Athens: Grain sold, per Kleos
+    a.arm_kleos = 2;                      // Athens: Kleos for each Arm sold to Thebes
+    c.merchants.silver_per_kleos = 10;    // Merchants: Silver of profit per Kleos
     c.world_events.star_bronze /= 8;
     c.merchants.goods_sell_bronze = std::max(1, c.merchants.goods_sell_bronze / 6);
 }

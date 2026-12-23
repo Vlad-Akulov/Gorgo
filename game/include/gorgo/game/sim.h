@@ -875,7 +875,7 @@ private:
     bool theban_trader_farm(Unit& u);   // a caravan buys Grain at an Athenian Farm; true if it acted
     int harbour_fee(int pay, Faction seller);  // what is left of a port sale after the Merchants' fee
     void athens_sale(int grain, int arms);   // trade that counts toward the Athenian Deed
-    double athens_grain_progress_ = 0, athens_arms_progress_ = 0;
+    double athens_grain_progress_ = 0;
 
     // ---- the Merchants (merchants.h, game/src/merchants.cpp)
     void tick_merchants(float dt);

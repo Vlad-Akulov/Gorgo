@@ -689,9 +689,9 @@ func _update_market(me: Dictionary) -> void:
 	for i in policy_buttons.size():
 		policy_buttons[i].self_modulate = Color(0.5, 1.9, 0.6) if i == policy else Color.WHITE
 	var arms := int(me.get("arms", 0))
-	var sale: String = "Thebes pay %d silver and 1 Kleos for each they fetch from a Workshop." % view.arm_price(policy) if policy < 2 else "Trade with Thebes is shut: they must smuggle Arms in through the Exchange, and you earn nothing from it."
+	var sale: String = "Thebes pay %d silver and 2 Kleos for each they fetch from a Workshop." % view.arm_price(policy) if policy < 2 else "Trade with Thebes is shut: they must smuggle Arms in through the Exchange, and you earn nothing from it."
 	var timber: String = "No Theban timber while you are enemies." if int(view.match_state().get("timber_refused", 0)) == 1 else "With Theban timber a Workshop gets 2 Arms from 2 Grain (your Traders fetch it)."
-	doctrine_label.text = "Market: %d Arm%s ready. %s\n%s\nEvery 2 Grain sold at the port or to Thebes is 1 Kleos." % [arms, "" if arms == 1 else "s", sale, timber]
+	doctrine_label.text = "Market: %d Arm%s ready. %s\n%s\nEvery Grain sold at the port or to Thebes is 1 Kleos." % [arms, "" if arms == 1 else "s", sale, timber]
 
 ## The scouts' report and the counter to it: what the rival is doing, which doctrine answers it, its price, and how long
 ## the one in force (or the rest after it) has left.
