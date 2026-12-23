@@ -38,6 +38,7 @@ static func real(net: Node) -> PocketFeed:
 	f._snap = f._empty_snapshot()
 	net.pocket_arena_received.connect(f._on_arena)
 	net.pocket_state_received.connect(f._on_state)
+	net.new_match.connect(func() -> void: f.next_patron = 8)  # the server's voyages start over, for Athens
 	if not net.pocket_arena.is_empty():
 		f._on_arena(net.pocket_arena)
 	return f
