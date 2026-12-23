@@ -1434,18 +1434,6 @@ func _fx_node(mesh: Mesh, color: Color, life: float) -> Dictionary:
 	return f
 
 
-func _tracer(from: Vector3, to: Vector3) -> void:
-	var len := from.distance_to(to)
-	if len < 0.1:
-		return
-	var box := BoxMesh.new()
-	box.size = Vector3(0.05, 0.05, len)
-	var f := _fx_node(box, Color(1.0, 0.9, 0.5), 0.14)
-	var n := f["node"] as MeshInstance3D
-	n.position = (from + to) * 0.5
-	n.look_at(to, Vector3.UP)
-
-
 func _flash(pos: Vector3, radius: float, color: Color, life: float) -> void:
 	var s := SphereMesh.new()
 	s.radius = radius

@@ -744,9 +744,8 @@ void Sim::fire_javelin_dir(Hero& h, Vec2 dir, int damage_pct, const WeaponDef& w
         launch_projectile(h, w, std::atan2(dir.y, dir.x), damage_pct);
         return;
     }
-    // Inside the Labyrinth javelins are still instant rays, against the Labyrinth's own (shifted) walls.
-    const bool inside = maze_ != nullptr;
-    const float wall = inside ? maze_->ray_distance(h.pos - Vec2{kMazeWorldX, 0}, dir, javelin_range(h.owner)) : map_->ray_distance(h.pos, dir, javelin_range(h.owner));
+    // Inside the Labyrinth javelins are still instant rays, against the Labyrinth's own walls.
+    const float wall = sight(h.pos, dir, javelin_range(h.owner));
 
     struct Hit {
         float t = 1e30f;
@@ -773,7 +772,7 @@ void Sim::fire_javelin_dir(Hero& h, Vec2 dir, int damage_pct, const WeaponDef& w
     for (auto& [id, b] : beasts_)
         if (b.hp > 0) consider(id, b.pos, beast_radius(b), false, true);
 
-    if (inside && boss_.alive && boss_.hp > 0) consider(kMinotaurEventId, boss_.pos, 0.9f, false, false, true);
+    if (maze_ && boss_.alive && boss_.hp > 0) consider(kMinotaurEventId, boss_.pos, 0.9f, false, false, true);
 
     const float travelled = best.id ? best.t : wall;
     emit({Event::Type::Fire, h.id, h.owner, h.pos, dir, int(travelled * 100.0f)});

@@ -978,9 +978,6 @@ func build_blocked(bk: int) -> String:
 		return "Needs %d wood (build a sawmill and keep workers there)." % cost[1]
 	return ""
 
-func can_afford_build() -> bool:
-	return build_blocked(2) == ""
-
 ## The first selected Worker's node, or null: who the build menu pops up beside.
 ## The Worker whose build menu to show: only when Workers alone are selected, so an army does not get it in the way.
 func selected_builder() -> Node3D:

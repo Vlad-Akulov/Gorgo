@@ -169,13 +169,12 @@ void Sim::tick_objectives(float dt) {
         const BeastKind& bk = beast_kind(b.kind);
         float best = c.beast_aggro * bk.aggro * (rouse_left_ > 0 ? config_.gods.rouse_aggro_mult : 1.0f);
         const bool below = maze_ != nullptr && in_maze(b.home);  // a Labyrinth room's beast: its own walls and prey
-        const Vec2 shift = below ? Vec2{kMazeWorldX, 0} : Vec2{};
         const bool free = roams_free(b);
         const float leash = c.beast_leash * (rouse_left_ > 0 ? config_.gods.rouse_aggro_mult : 1.0f);
         for (auto& [hid, h] : heroes_) {
             if (!h.alive || h.shield > 0 || in_maze(h.pos) != below) continue;
             const float d = distance(h.pos, b.pos);
-            if (below && d > 0.1f && maze_->ray_distance(b.pos - shift, (h.pos - b.pos) * (1.0f / d), d) < d - 0.1f) continue;  // not through walls
+            if (below && d > 0.1f && sight(b.pos, (h.pos - b.pos) * (1.0f / d), d) < d - 0.1f) continue;  // not through walls
             if (d < best && (free || distance(h.pos, b.home) < leash)) best = d, prey = &h;
         }
         // Every side's units are prey too: the nearest of hero or unit wins.
@@ -184,7 +183,7 @@ void Sim::tick_objectives(float dt) {
             if (in_maze(u.pos) != below || u.hp <= 0) continue;
             if (!below && (settled(u.pos) || (free && config_.match_seconds - seconds_left_ < c.beast_peace_s))) continue;  // the cities get their start in peace
             const float d = distance(u.pos, b.pos);
-            if (below && d > 0.1f && maze_->ray_distance(b.pos - shift, (u.pos - b.pos) * (1.0f / d), d) < d - 0.1f) continue;
+            if (below && d > 0.1f && sight(b.pos, (u.pos - b.pos) * (1.0f / d), d) < d - 0.1f) continue;
             if (d < best && (free || distance(u.pos, b.home) < leash)) best = d, meat = &u, prey = nullptr;
         }
         b.chasing = prey != nullptr || meat != nullptr;
@@ -229,7 +228,7 @@ void Sim::tick_objectives(float dt) {
                     }
         }
         speed *= god_pace() * (b.chill > 0 ? 0.5f : 1.0f);
-        if (len > 0.05f && !((prey || meat) && best <= (b.kind == kHydra ? kHydraBody : c.beast_reach * 0.8f))) b.pos = (below ? *maze_ : *map_).move_and_slide(b.pos - shift, d * (std::min(len, speed * dt) / len), 0.6f) + shift;
+        if (len > 0.05f && !((prey || meat) && best <= (b.kind == kHydra ? kHydraBody : c.beast_reach * 0.8f))) b.pos = slide(b.pos, d * (std::min(len, speed * dt) / len), 0.6f);
         // caught on a corner of the land while wandering (stopped, or sliding to and fro): choose another way
         if (!free || b.chasing || b.path_index >= b.path.size()) {
             b.snagged = 0, b.anchor = b.pos;

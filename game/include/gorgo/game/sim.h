@@ -609,7 +609,6 @@ public:
     bool shop_open() const;
     // ---- the Merchants (merchants.h)
     bool has_merchants() const;
-    bool is_rts(uint8_t player) const { return player < players_.size() && (players_[player].faction == Faction::Thebes || players_[player].faction == Faction::Athens); }  // seats that sow units
     bool has_athens() const { return athens_present(); }
     int theban_growth_halves() const { return growth_halves_; }  // Kleos from building and raising, in halves
     int manned_mines() const;                                // Theban mines with a Theban unit at them
@@ -636,7 +635,6 @@ public:
     const MerchantState& merchant() const { return merchant_; }
     bool ship_at(size_t i, Vec2& out) const;  // where the i-th sailing is on the water
     int festival_price() const { return config_.merchants.festival_cost * (1 + std::min(merchant_.festivals, 4)); }
-    int merchant_guards() const { return merchant_.guards; }
     // ---- the Gods
     bool has_gods() const;
     double devotion() const;

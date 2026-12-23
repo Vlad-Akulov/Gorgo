@@ -20,7 +20,6 @@ struct AthensConfig {
     int grain_per_arm = 2;
     float arm_s = 7.0f;                // seconds to make one Arm
     int arms_cap = 10;
-    int hoplite_bronze = 70;           // plus one Arm
     float reach = 7.0f;                // a Trader this close can load, unload and sell
     float farm_search_m = 800.0f;      // how far a Trader walks for Grain or timber: anywhere on the map
     int port_load = 4;                 // Grain an Athenian Trader waits for before making the long walk to the port
