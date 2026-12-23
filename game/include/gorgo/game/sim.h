@@ -248,6 +248,7 @@ struct TowerConfig {
 
 struct SimConfig {
     double tick_hz = 60.0;
+    float maze_rest_s = 90.0f;  // after leaving the Labyrinth, a hero's gates stay barred this long (the Gods still cast down)
     float match_seconds = 600.0f;
     int kleos_goal = 180;
     int start_bronze = 100;
@@ -375,6 +376,8 @@ struct Hero {
     uint32_t applied_seq = 0;  // seq of the last input applied to movement
     bool plant_was_down = false;
     bool use_was_down = false;
+    bool was_below = false;
+    float below_cd = 0;  // seconds until a gate lets him down again
 };
 
 struct Building {

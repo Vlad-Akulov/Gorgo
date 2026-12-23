@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
+#include <set>
 
 #include "bridge_json.h"
 #include "gorgo/game/game_server.h"
@@ -395,11 +396,12 @@ TEST(maze_rooms_hold_dens_shrines_and_treasure) {
 TEST(maze_rooms_are_dealt_the_same_for_the_server_and_the_clients) {
     const MazeHost host(12345, 0);
     const RoomPlan plan = maze_room_plan(12345, 0);
-    int kinds[12] = {};
+    int kinds[int(RoomKind::Trap) + 1] = {};
     for (const RoomKind k : plan.kind) ++kinds[int(k)];
     CHECK_EQ(kinds[int(RoomKind::Den)], MazeHost::kDens);
     CHECK_EQ(kinds[int(RoomKind::Shrine)], MazeHost::kShrines);
     CHECK_EQ(kinds[int(RoomKind::Treasure)], MazeHost::kHoards);
+    CHECK_EQ(kinds[int(RoomKind::Trap)], MazeHost::kTraps);
     for (int k = int(RoomKind::Flooded); k <= int(RoomKind::Lamps); ++k) CHECK(kinds[k] >= 3);
     CHECK_EQ(host.dens().size(), plan.dens.size());
     for (size_t i = 0; i < plan.dens.size(); ++i) CHECK_EQ(plan.dens[i] >= 0 && plan.kind[size_t(plan.dens[i])] == RoomKind::Den, true);
@@ -492,4 +494,59 @@ TEST(maze_a_catch_bursts_the_shut_doors) {
     CHECK(caught);
     host.step({{1, hall, false}});
     CHECK_EQ(host.sealed_room(), -1);
+}
+
+TEST(maze_a_gate_stays_barred_for_a_while_after_coming_up) {
+    MazeRig r;
+    Sim& sim = r.sim();
+    const MazePortal portal = sim.portals()[0];
+    const Hero& h = sim.heroes().begin()->second;
+    HeroInput idle = walk(1, 0);
+    idle.move_y = 0;
+    HeroInput use = idle;
+    use.buttons = kBtnUse;
+    const auto press = [&] {
+        sim.set_hero_input(0, idle), sim.tick();
+        sim.set_hero_input(0, use), sim.tick();
+    };
+    CHECK(sim.teleport_hero(r.hero(), portal.surface));
+    press();
+    CHECK(in_maze(h.pos));
+    CHECK(sim.teleport_hero(r.hero(), portal.inside));
+    press();  // out again
+    CHECK(!in_maze(h.pos));
+    sim.tick();
+    CHECK(h.below_cd > 0);
+    press();
+    CHECK(!in_maze(h.pos));
+    for (int i = 0; i < int(sim.config().maze_rest_s * 60.0f) + 2; ++i) sim.set_hero_input(0, idle), sim.tick();
+    CHECK(sim.teleport_hero(r.hero(), portal.surface));
+    press();
+    CHECK(in_maze(h.pos));
+}
+
+TEST(maze_trap_spikes_strike_the_middle_on_the_beat_and_never_the_rim) {
+    MazeHost host(3, 0);
+    CHECK(host.traps().size() == MazeHost::kTraps);
+    const Vec2 pit = host.traps()[0];
+    const Vec2 rim = pit + Vec2{MazeHost::kTrapHalfM + 1.0f, 0};
+    int struck = 0, rim_struck = 0;
+    for (int t = 0; t < 3 * MazeHost::kTrapBeat; ++t)
+        for (uint32_t id : host.step({{1, pit, false}, {2, rim, false}}).spiked) (id == 1 ? struck : rim_struck) += 1;
+    CHECK(struck == 3);
+    CHECK(rim_struck == 0);
+}
+
+TEST(maze_each_visit_draws_its_prize_and_fills_the_hoards_again) {
+    MazeHost host(3, 0);
+    const Vec2 gold = host.hoards()[0].pos;
+    std::set<int> prizes, kinds;
+    for (int visit = 0; visit < 40; ++visit) {
+        CHECK(host.step({{1, gold, false}}).hoards.size() == 1);  // full again on every visit
+        prizes.insert(host.prize(1));
+        kinds.insert(host.hoard_kind(0));
+        host.step({});  // up and out
+    }
+    CHECK(prizes.size() == MazeHost::kPrizes);
+    CHECK(kinds.size() == MazeHost::kPrizes);
 }

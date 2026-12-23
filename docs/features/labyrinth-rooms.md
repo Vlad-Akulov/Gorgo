@@ -65,3 +65,13 @@ The room rewards and exit prize are untested in real play.
 
 A misleading whisper is no longer only a trick: for 8 s the Minotaur hears the runner as if they were fighting, from twice as
 far, and comes looking.
+- **Rewards change every visit.** Each time a hero walks in, what the way out holds is drawn again (the even share, a
+  silver chest, Kleos, or a merchant's goods; always with adamantium), and the Labyrinth's panel says which. When nobody
+  else is below, the treasure rooms fill again with something new.
+- **A barred door.** A hero who has come up, by any way, cannot go down through a gate for 90 s (`SimConfig::maze_rest_s`);
+  the prompt at the gate counts it down. The Gods can still cast anyone below.
+- **Trap rooms.** Four rooms have spikes under a bronze-framed plate. The plate glows for 1.5 s, then the spikes strike
+  everyone on it (35% of a hero's health), every 5 s. The rim of the room, where the hallways open, is always safe. Units
+  are not hurt: they cannot time it.
+- **Ariadne's map** leaves out the short walls of rooms where they wind round the middle: drawn as lines they read as a
+  swastika. The rooms themselves are unchanged.

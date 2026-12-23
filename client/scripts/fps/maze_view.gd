@@ -710,9 +710,14 @@ static func inside(x: float) -> bool:
 	return x >= SHIFT * 0.5
 
 
+func update_traps(objectives: Array) -> void:
+	if _rooms != null:
+		_rooms.update_traps(objectives)
+
+
 ## The nearest gate the hero (world metres x, y) can use, as {"inside": bool}, or {} when none is in reach. Also shows
 ## the prompt.
-func update_hero(x: float, y: float, show: bool) -> Dictionary:
+func update_hero(x: float, y: float, show: bool, barred_s: int = 0) -> Dictionary:
 	var here := inside(x)
 	var best := {}
 	var best_d := REACH
@@ -726,5 +731,5 @@ func update_hero(x: float, y: float, show: bool) -> Dictionary:
 		_rooms.light_near(Vector3(x, 0, y))
 	_prompt.visible = show and not best.is_empty()
 	if _prompt.visible:
-		_prompt.text = "F   leave the Labyrinth" if here else "F   enter the Labyrinth (the Minotaur hunts here)"
+		_prompt.text = "F   leave the Labyrinth" if here else ("The door is barred: %d s" % barred_s if barred_s > 0 else "F   enter the Labyrinth (the Minotaur hunts here)")
 	return best
