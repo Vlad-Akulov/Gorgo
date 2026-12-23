@@ -90,6 +90,10 @@ HeroStep hero_step(const GameMap& map, HeroBody& body, const HeroInput& input, f
 // hero_step on the map the body's position belongs to: `maze` (local coordinates, shifted by kMazeWorldX) when the
 // body is in the Labyrinth and `maze` is set, the surface map otherwise.
 HeroStep hero_step_in(const GameMap& surface, const GameMap* maze, HeroBody& body, const HeroInput& input, float dt);
+// A position read back from a snapshot is rounded to the centimetre, which can put a hero who was sliding along a wall
+// or the map's edge a hair inside it, where every further step is refused. Returns the legal spot within a centimetre
+// (or `pos` itself when it is legal, or nothing near is).
+Vec2 unstick_hero(const GameMap& surface, const GameMap* maze, Vec2 pos);
 // The input as the hero sees it when slowed to `speed_pct` percent (the Argo pocket's turn): the move axes are
 // scaled. Server and client predictor both call this, so they stay in step.
 inline HeroInput with_speed(HeroInput in, int speed_pct) {

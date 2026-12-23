@@ -36,7 +36,8 @@ HeroInput HeroPredictor::step(HeroInput input) {
 }
 
 void HeroPredictor::reconcile(const HeroState& s) {
-    const HeroBody server = body_from_state(s);
+    HeroBody server = body_from_state(s);
+    server.pos = unstick_hero(*map_, maze_.get(), server.pos);
     speed_pct_ = 100 - s.slow_pct;  // inputs in flight are replayed at the slow the server reports now
     const bool alive = (s.flags & kFlagDead) == 0;
 
