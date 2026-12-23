@@ -24,6 +24,8 @@ for seat in "${seats[@]}"; do
     timeout 300 "$GODOT" --path client --rendering-driver opengl3 -s res://tests/e2e_controls.gd -- "$seat" > "/tmp/controls_$seat.log" 2>&1 || status=1
     grep -E "^FAIL|checks,|SCRIPT ERROR|Parse Error" "/tmp/controls_$seat.log" || { echo "$seat: no result (see /tmp/controls_$seat.log)"; status=1; }
     grep -qE "SCRIPT ERROR|Parse Error" "/tmp/controls_$seat.log" && status=1  # a script error cuts a seat's checks short
+    # A button that sends something the bridge cannot read does nothing in a real game, whatever the client thinks.
+    if grep -m5 "bridge: ignored" /tmp/gorgo_bridge.log; then status=1; fi
     kill $B $S 2>/dev/null; wait $B $S 2>/dev/null
 done
 exit $status
