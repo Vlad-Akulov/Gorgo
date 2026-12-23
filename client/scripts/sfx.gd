@@ -422,6 +422,20 @@ func _build(name: String) -> AudioStreamWAV:
 			b = _buf(0.08)
 			_tone(b, 0.0, 0.07, 1500.0, 1100.0, 0.5, 0, 45.0)
 			_noise(b, 0.0, 0.015, 0.4, 0.8, 80.0, 0.0)
+		"trap_arm":   # stone grinding on stone under the floor, then a catch
+			b = _buf(0.6)
+			_noise(b, 0.0, 0.5, 0.45, 0.12, 2.0, 0.08)
+			_tone(b, 0.0, 0.45, 70.0, 95.0, 0.35, 1, 2.0)
+			_noise(b, 0.45, 0.05, 0.8, 0.7, 50.0, 0.0)
+		"trap_spikes":  # iron leaving its sheaths
+			b = _buf(0.4)
+			_noise(b, 0.0, 0.14, 0.8, 0.85, 20.0, 0.0)
+			_tone(b, 0.02, 0.35, 1250.0, 1180.0, 0.35, 0, 10.0)
+			_tone(b, 0.02, 0.3, 1870.0, 1800.0, 0.2, 0, 13.0)
+		"trap_fire":    # a rush of flame
+			b = _buf(0.7)
+			_noise(b, 0.0, 0.65, 0.8, 0.22, 3.0, 0.07)
+			_noise(b, 0.0, 0.5, 0.35, 0.6, 6.0, 0.03)
 		"sling":     # a sling's whirr and snap
 			b = _buf(0.3)
 			_noise(b, 0.0, 0.2, 0.4, 0.5, 4.0, 0.12)

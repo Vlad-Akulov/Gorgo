@@ -162,6 +162,7 @@ void GameServer::maze_publish() {
         s.x_cm = to_cm(traps[i].x), s.y_cm = to_cm(traps[i].y);
         s.owner = kObjTrap;
         s.progress = uint8_t(maze_->trap_phase(i));
+        s.reserved[0] = i >= MazeHost::kFireFrom;
         row(size_t(3 + MazeHost::kShrines + MazeHost::kHoards) + i, traps[i], s);
     }
     if (!maze_boss_alive_) return;  // (a dead Minotaur vanishes from the clients' world)

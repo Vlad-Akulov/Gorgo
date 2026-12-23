@@ -26,7 +26,7 @@ var kinds := ""
 var _lamps: Array[OmniLight3D] = []
 var _lit: Array = []  # [room middle, colour]
 var _cache := {}
-var _traps := {}  # room -> [glow material, spikes node]
+var _traps := {}  # room -> {glow: a material per half, spikes, flames: a node per half, stage}
 
 
 ## Room middle in world metres.
@@ -64,11 +64,32 @@ func update_traps(objectives: Array) -> void:
 		var room := clampi(roundi((float(o[2]) - MazeView.SHIFT - 10.5) / 24.0), 0, 6) + 7 * clampi(roundi((float(o[3]) - 10.5) / 24.0), 0, 6)
 		if not _traps.has(room):
 			continue
+		var t: Dictionary = _traps[room]
 		var phase := int(o[4])
-		var glow: StandardMaterial3D = _traps[room][0]
-		var warn := clampf(float(phase - TRAP_WARN) / float(TRAP_BEAT - TRAP_WARN), 0.0, 1.0)
-		glow.albedo_color.a = 0.75 if phase < TRAP_UP else warn * 0.7
-		(_traps[room][1] as Node3D).position.y = FLOOR if phase < TRAP_UP else FLOOR - 0.95
+		var fire := int(o[5]) != 0
+		# Spikes strike the whole plate at 0; fire takes the west half at 0 and the east half midway.
+		var beats := [phase, (phase + TRAP_BEAT / 2) % TRAP_BEAT] if fire else [phase, phase]
+		for half in 2:
+			var p: int = beats[half]
+			var warn := clampf(float(p - TRAP_WARN) / float(TRAP_BEAT - TRAP_WARN), 0.0, 1.0)
+			var glow: StandardMaterial3D = t.glow[half]
+			glow.albedo_color.a = 0.75 if p < TRAP_UP else warn * 0.7
+			(t.flames[half] as Node3D).visible = fire and p < TRAP_UP
+		(t.spikes as Node3D).position.y = FLOOR if not fire and phase < TRAP_UP else FLOOR - 0.95
+		_trap_sounds(room, fire, phase, Vector2(float(o[2]), float(o[3])))
+
+
+## Heard as well as seen (the plate is underfoot, out of view): a grinding as it arms, then the blow.
+func _trap_sounds(room: int, fire: bool, phase: int, at: Vector2) -> void:
+	var t: Dictionary = _traps[room]
+	var beat := TRAP_BEAT / 2 if fire else TRAP_BEAT
+	var now := 2 if phase % beat < TRAP_UP else (1 if phase % beat >= beat - (TRAP_BEAT - TRAP_WARN) else 0)
+	if now == int(t.stage):
+		return
+	t.stage = now
+	var sfx := get_node_or_null("/root/Sfx")  # (looked up: tool scripts load this class without the autoloads)
+	if sfx != null and now > 0:
+		sfx.call("play", "trap_arm" if now == 1 else ("trap_fire" if fire else "trap_spikes"), at, 1.0)
 
 
 ## Spikes under a slab floor: the plate they rise through is framed in bronze, so the safe rim is plain to see.
@@ -80,13 +101,22 @@ func _trap(r: Node3D, room: int) -> void:
 		var bar := BoxMesh.new()
 		bar.size = Vector3(side + 0.2, 0.05, 0.2)
 		_mesh(r, bar, _mat(Color(0.55, 0.38, 0.16), 0.2)).transform = Transform3D(turn, turn * Vector3(0, FLOOR + 0.04, TRAP_HALF))
-	var plate := PlaneMesh.new()
-	plate.size = Vector2(side, side)
-	var glow := StandardMaterial3D.new()
-	glow.albedo_color = Color(1.0, 0.15, 0.05, 0.0)
-	glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_mesh(r, plate, glow).position.y = FLOOR + 0.03
+	var glow := []
+	var flames := []
+	for half in 2:  # west, east
+		var plate := PlaneMesh.new()
+		plate.size = Vector2(TRAP_HALF, side)
+		var m := StandardMaterial3D.new()
+		m.render_priority = 1  # after the painted floor, which also blends: each half's middle sits to one side of it
+		m.albedo_color = Color(1.0, 0.15, 0.05, 0.0)
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_mesh(r, plate, m).position = Vector3((half - 0.5) * TRAP_HALF, FLOOR + 0.03, 0)
+		glow.append(m)
+		var f := Node3D.new()
+		f.visible = false
+		r.add_child(f)
+		flames.append(f)
 	var spikes := Node3D.new()
 	spikes.position.y = FLOOR - 0.95
 	r.add_child(spikes)
@@ -95,6 +125,16 @@ func _trap(r: Node3D, room: int) -> void:
 	cone.bottom_radius = 0.11
 	cone.height = 0.9
 	cone.radial_segments = 5
+	var flame := CylinderMesh.new()
+	flame.top_radius = 0.0
+	flame.bottom_radius = 0.34
+	flame.height = 1.7
+	flame.radial_segments = 6
+	var fire := StandardMaterial3D.new()
+	fire.render_priority = 2  # over the glowing plate
+	fire.albedo_color = Color(1.0, 0.55, 0.1, 0.8)
+	fire.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	fire.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var hole := CylinderMesh.new()
 	hole.top_radius = 0.13
 	hole.bottom_radius = 0.13
@@ -105,7 +145,8 @@ func _trap(r: Node3D, room: int) -> void:
 			var at := Vector3(-2.75 + 1.1 * x, 0, -2.75 + 1.1 * z)
 			_mesh(r, hole, _mat(Color(0.06, 0.05, 0.05), 0.0)).position = at + Vector3(0, FLOOR + 0.025, 0)
 			_mesh(spikes, cone, _mat(Color(0.75, 0.72, 0.66), 0.15)).position = at + Vector3(0, 0.45, 0)
-	_traps[room] = [glow, spikes]
+			_mesh(flames[0 if x < 3 else 1], flame, fire).position = at + Vector3(0, FLOOR + 0.85, 0)
+	_traps[room] = {"glow": glow, "spikes": spikes, "flames": flames, "stage": 0}
 
 
 ## Puts the lamps in the rooms nearest `at`.
