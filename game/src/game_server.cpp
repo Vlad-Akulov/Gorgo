@@ -691,6 +691,8 @@ void GameServer::publish() {
             for (int b = 1; b < kWeaponBases; ++b) s.armory |= uint32_t(p->arsenal[size_t(b)] & 7) << (3 * (b - 1));
             if (auto hh = sim_->heroes().find(p->hero); hh != sim_->heroes().end()) s.armory |= uint32_t(hh->second.weapon & 7) << 15;
             s.armory |= uint32_t(std::min(sim_->reroll_price() / 10, 255)) << 24;
+            if (auto hh = sim_->heroes().find(p->hero); hh != sim_->heroes().end() && !hh->second.alive)
+                s.armory |= uint32_t(sim_->spawn_danger(uint8_t(i))) << 18;  // bits 18-21: which spawn places are watched
             for (int b = 0; b < 4; ++b) s.reserved[b] = uint8_t(packed >> (8 * b));
             s.reserved[4] = uint8_t(sim_->standing_pct(i) | (p->maze_map ? 0x80 : 0));  // bit 7: holds the Labyrinth map
         } else if (p->faction == Faction::Thebes) {

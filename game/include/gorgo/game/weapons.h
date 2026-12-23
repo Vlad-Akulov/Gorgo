@@ -17,6 +17,11 @@ inline constexpr int kWeaponBases = 6, kWeaponEffects = 8;  // eight is all a we
 inline constexpr int kWeaponOffers = 3;   // weapons for sale per match, bought with item ids kWeaponItemBase + slot
 inline constexpr uint32_t kWeaponItemBase = 21;
 inline constexpr uint32_t kRerollItem = 24;  // bought at the counter like a weapon: replaces all three offers
+// Not for sale: a fallen Spartan picks where to stand up (items kSpawnItemBase + 0..3: home, the port, the Exchange,
+// the edge of the map).
+inline constexpr uint32_t kSpawnItemBase = 31;
+inline constexpr int kSpawnPlaces = 4;
+inline constexpr float kSpawnClear = 35.0f;  // metres from any foe that count as clear
 inline constexpr int kRerollPrice = 40, kRerollStep = 30;  // Drachma, dearer every time
 inline constexpr float kWhirlRadius = 3.5f;
 inline constexpr int kWhirlPct = 60;

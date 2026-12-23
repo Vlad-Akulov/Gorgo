@@ -734,7 +734,12 @@ func _test_sparta() -> void:
 		key(code)
 		await frames(3)
 		expect("%s with empty hands explains" % OS.get_keycode_string(code), sent.is_empty() and view.find_children("*", "SpartanHints", true, false)[0]._sale_note.contains("You have no"))
+	hook = func() -> void: (net.world.get("me", {}) as Dictionary)["hero_alive"] = 0
+	await frames(20)
+	for i in 4:
+		press(KEY_1 + i, {"type": "buy", "item": 31 + i}, "fallen, %d picks a place to stand up" % (i + 1))
 	hook = Callable()
+	await frames(20)
 	await deals()
 	await help_toggles(view._help)
 	var sfx: Node = root.get_node("Sfx")

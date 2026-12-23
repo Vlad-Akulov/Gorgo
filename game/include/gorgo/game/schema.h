@@ -164,7 +164,7 @@ struct PlayerState {
     uint8_t city_gear = 0;   // a Spartan: what his buyers already have, gear (low nibble Thebes, high nibble Athens)
     uint8_t city_pelts = 0;  // ...and pelts still waiting for their Tanneries (same layout)
     // A Spartan's weapons: bits 0-14 = effect of each bought kind (3 bits each, Bow first, 0 = not owned), bits 15-17 =
-    // the kind in hand (0 javelin), bits 24-31 = what the next reroll of the shop costs, in tens of Drachma.
+    // the kind in hand (0 javelin), bits 18-21 = while fallen, which spawn places have enemies close, bits 24-31 = what the next reroll of the shop costs, in tens of Drachma.
     uint32_t armory = 0;
     void pack(std::span<uint8_t> out) const;
     static std::optional<PlayerState> unpack(std::span<const uint8_t> in);

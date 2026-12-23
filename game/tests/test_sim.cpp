@@ -3,6 +3,7 @@
 #include "gorgo/game/schema.h"
 #include <cmath>
 #include "gorgo/game/sim.h"
+#include "gorgo/game/mapgen.h"
 #include "test.h"
 
 #include <memory>
@@ -356,6 +357,81 @@ TEST(sim_hero_kill_reward_shrinks_and_respawn_is_protected) {
         CHECK(h.shield <= 0);
     }
     CHECK(first > last);  // later deaths are worth less
+}
+
+TEST(sim_a_fallen_spartan_stands_up_where_he_chose_and_never_in_a_camp) {
+    std::string err;
+    auto m = GameMap::load_file(std::string(GORGO_MAPS_DIR) + "/proto0.json", &err);
+    if (!m) gorgo::test::fail(__FILE__, __LINE__, "cannot load proto0: " + err);
+    auto map = std::make_shared<const GameMap>(std::move(*m));
+    Sim s(map);
+    const uint8_t sp = s.add_player(Faction::Sparta, "a", false);
+    const uint8_t th = s.add_player(Faction::Thebes, "b", false);
+    s.begin_match();
+    Hero& h = const_cast<Hero&>(s.heroes().begin()->second);
+    const auto die = [&](int place) {
+        h.shield = 0;
+        s.damage_hero_for_tests(h.id, 1000);
+        CHECK(!h.alive);
+        if (place) {
+            Command c;
+            c.type = Command::Type::Buy;
+            c.building = kSpawnItemBase + uint32_t(place - 1);
+            CHECK(s.command(sp, c) == CommandResult::Ok);
+        }
+        for (int i = 0; i < 60 * 13 && !h.alive; ++i) s.tick();
+        CHECK(h.alive);
+        CHECK(map->walkable(h.pos) && !map->in_solid(h.pos));
+    };
+    die(2);
+    CHECK(distance(h.pos, s.port().pos) < 40.0f);
+    die(3);
+    CHECK(distance(h.pos, s.shop().pos) < 40.0f);
+    die(4);
+    const float edge = std::min({h.pos.x, h.pos.y, map->world_width() - h.pos.x, map->world_height() - h.pos.y});
+    CHECK(edge < 60.0f);
+    die(0);  // nothing chosen and nobody about: home
+    const Vec2 home = map->start("sparta");
+    CHECK(distance(h.pos, home) < 20.0f);
+    // an army camps his home: it is marked, and left alone he stands up somewhere clear of it
+    for (int i = 0; i < 5; ++i) s.spawn_unit(th, UnitKind::Runner, home + Vec2{float(i) * 3.0f - 6.0f, 0});
+    CHECK(s.spawn_danger(sp) & 1);
+    die(0);
+    for (const auto& [id, u] : s.units()) CHECK(u.hp <= 0 || distance(u.pos, h.pos) >= 30.0f);
+    die(1);  // and even home, if he insists, is on clear ground near it
+    for (const auto& [id, u] : s.units()) CHECK(u.hp <= 0 || distance(u.pos, h.pos) >= 20.0f);
+    // choosing is only for the fallen
+    Command c;
+    c.type = Command::Type::Buy;
+    c.building = kSpawnItemBase;
+    CHECK(s.command(sp, c) == CommandResult::Invalid);
+}
+
+TEST(sim_every_place_to_stand_up_is_open_ground_on_fresh_maps_too) {
+    for (uint32_t seed = 1; seed <= 8; ++seed) {
+        auto m = generate_map(seed);
+        if (!m) continue;
+        auto map = std::make_shared<const GameMap>(std::move(*m));
+        Sim s(map);
+        const uint8_t sp = s.add_player(Faction::Sparta, "a", false);
+        s.add_player(Faction::Thebes, "b", false);
+        s.begin_match();
+        Hero& h = const_cast<Hero&>(s.heroes().begin()->second);
+        for (int place = 0; place <= kSpawnPlaces; ++place) {
+            h.shield = 0;
+            s.damage_hero_for_tests(h.id, 1000);
+            if (place) {
+                Command c;
+                c.type = Command::Type::Buy;
+                c.building = kSpawnItemBase + uint32_t(place - 1);
+                CHECK(s.command(sp, c) == CommandResult::Ok);
+            }
+            for (int i = 0; i < 60 * 13 && !h.alive; ++i) s.tick();
+            CHECK(h.alive);
+            CHECK(map->walkable(h.pos) && !map->in_solid(h.pos));
+            CHECK(!map->find_path(h.pos, map->nearest_walkable(map->start("sparta"))).empty() || distance(h.pos, map->start("sparta")) < 20.0f);
+        }
+    }
 }
 
 // A crowd ordered through the chokepoint must all arrive and finish its order. Before the fix units

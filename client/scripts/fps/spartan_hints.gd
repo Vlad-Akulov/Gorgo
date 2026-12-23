@@ -15,6 +15,8 @@ const ALARM_COL := Color(1.0, 0.3, 0.2)
 var camera: Camera3D
 var _objective: Label
 var _prompt: Label
+const SPAWN_PLACES := ["Home", "The port", "The Exchange", "The edge of the map"]  # weapons.h kSpawnItemBase + index
+var _spawn_pick := 0  # the place asked for while fallen, 1..4; 0 = none yet
 var _hint_at: Dictionary = {}  # idle reminder -> when it was last brought up (ms)
 const HINT_SHOWN_MS := 10000   # an idle reminder says its piece and leaves the view clear
 const HINT_AGAIN_MS := 90000
@@ -68,6 +70,11 @@ var _market_name := ""   # "post" or "dock" while the hero stands within sell re
 func _unhandled_key_input(event: InputEvent) -> void:
 	var k := event as InputEventKey
 	if k == null or not k.pressed or k.echo:
+		return
+	# Fallen: the number keys choose where to stand up.
+	if int((Net.world.get("me", {}) as Dictionary).get("hero_alive", 1)) == 0 and k.keycode >= KEY_1 and k.keycode < KEY_1 + SPAWN_PLACES.size():
+		_spawn_pick = k.keycode - KEY_1 + 1
+		Net.send_command({"t": "cmd", "type": "buy", "item": 30 + _spawn_pick})
 		return
 	# Every counter key gets an answer, wherever it is pressed: the server says why not.
 	if k.keycode == KEY_T:
@@ -135,6 +142,13 @@ func _pelt_offer(me: Dictionary, key: String, city: String, i: int) -> String:
 	return "%s  %s takes up to %d: %s  (gear %d/%d)%s" % [key, city, n, ", ".join(gains), int(gear[i]), MAX_GEAR, "  +50%% drachma" if safe else ""]
 
 ## A refused sale says why; without this the key just seems dead.
+func _spawn_menu(danger: int) -> String:
+	var lines := ["Where will you stand up?  (keys 1-4; left alone, the safest)"]
+	for i in SPAWN_PLACES.size():
+		lines.append("%s %d  %s%s" % [">" if _spawn_pick == i + 1 else " ", i + 1, SPAWN_PLACES[i], "   - enemies close by" if danger >> i & 1 else ""])
+	return "\n".join(lines)
+
+
 ## Advice nobody asked for is shown for a while, then stays away until it is worth saying again.
 func _idle_hint(key: String, text: String) -> String:
 	var now := Time.get_ticks_msec()
@@ -287,9 +301,10 @@ func _process(dt: float) -> void:
 		_abilities.text = "Q  War cry  %s     R  Volley  %s     Shift  Bash" % ["ready" if cry == 0 else "%d s" % ceili(cry / 15.0 * CRY_COOLDOWN), "ready" if vol == 0 else "%d s" % ceili(vol / 15.0 * VOLLEY_COOLDOWN)]
 	var dead := (int(hero[7]) & 8) != 0 or int(hero[6]) <= 0
 	if dead:
-		_prompt.text = ""  # the large countdown in the middle of the screen says it
+		_prompt.text = _spawn_menu(int(me.get("spawn_danger", 0)))  # under the large countdown
 		queue_redraw()
 		return
+	_spawn_pick = 0
 
 	# nearest Theban-owned mine
 	var best = null
