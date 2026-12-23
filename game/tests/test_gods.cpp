@@ -820,3 +820,27 @@ TEST(gods_a_bot_spartan_cast_below_finds_his_way_back_up) {
     }
     CHECK(!in_maze(r.sim.heroes().at(r.hero).pos));
 }
+
+TEST(gods_a_ship_that_goes_down_takes_its_papers_with_it) {
+    AllSides r(60.0f);
+    Command ship;
+    ship.type = Command::Type::Trade;
+    ship.building = uint32_t(MerchantAction::Ship);
+    r.sim.give_silver_for_tests(r.mc, -r.sim.player(r.mc)->bronze);
+    CHECK(r.sim.command(r.mc, ship) == CommandResult::Ok);  // on credit
+    run(r.sim, 1.0);
+    Vec2 at;
+    CHECK(r.sim.ship_at(0, at));
+    r.give(1000);
+    CHECK(r.cast(Power::Smite, at) == CommandResult::Ok);
+    run(r.sim, r.sim.config().gods.warn_s + 0.5);
+    CHECK(r.sim.merchant().ships.empty());
+    const MerchantConfig m = r.sim.config().merchants;
+    r.sim.give_silver_for_tests(r.mc, m.ship_cost - r.sim.player(r.mc)->bronze);
+    CHECK(r.sim.command(r.mc, ship) == CommandResult::Ok);  // paid for this time
+    run(r.sim, m.ship_s - 0.5);
+    const double before = r.sim.player(r.mc)->bronze;  // whatever else came in meanwhile does not count
+    run(r.sim, 1.0);
+    CHECK(r.sim.merchant().ships.empty());
+    CHECK(r.sim.player(r.mc)->bronze - before >= double(m.ship_pay));  // nothing taken back for the one that sank
+}
