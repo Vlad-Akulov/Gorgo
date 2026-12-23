@@ -582,3 +582,38 @@ TEST(maze_each_visit_draws_its_prize_and_fills_the_hoards_again) {
     CHECK(prizes.size() == MazeHost::kPrizes);
     CHECK(kinds.size() == MazeHost::kPrizes);
 }
+
+TEST(maze_treasure_is_carried_until_it_is_got_out) {
+    MazeRig r;
+    Sim& sim = r.sim();
+    const MazeHost& host = *r.server->maze_for_tests();
+    const auto silver = [&] { return sim.player(sim.heroes().begin()->second.owner)->drachma; };
+    const auto take = [&](size_t i) {
+        CHECK(sim.teleport_hero(r.hero(), host.hoards()[i].pos));
+        r.run(6);
+    };
+    const auto before = silver();
+    take(0);
+    const GameServer::Haul one = r.server->maze_haul(r.hero());
+    CHECK(one.rooms == 1 && one.drachma + one.goods + one.kleos > 0);
+    CHECK(silver() == before);  // carried, not paid
+    take(1);
+    CHECK(r.server->maze_haul(r.hero()).rooms == 2);
+    const GameServer::Haul two = r.server->maze_haul(r.hero());
+    CHECK(two.drachma + two.goods + two.kleos > one.drachma + one.goods + one.kleos);
+    const auto kleos = sim.kleos(Faction::Sparta);
+    CHECK(sim.teleport_hero(r.hero(), sim.maze_portals()[0].surface));  // out by a gate
+    r.run(6);
+    CHECK(r.server->maze_haul(r.hero()).rooms == 0);
+    CHECK(silver() == before + two.drachma);
+    CHECK(sim.kleos(Faction::Sparta) == kleos + two.kleos);
+    // Dying below loses it.
+    CHECK(sim.teleport_hero(r.hero(), sim.maze_portals()[0].inside));
+    take(2);
+    CHECK(r.server->maze_haul(r.hero()).rooms == 1);
+    const auto held = silver();
+    sim.hurt_hero(r.hero(), 100000, 255);
+    r.run(6);
+    CHECK(r.server->maze_haul(r.hero()).rooms == 0);
+    CHECK(silver() == held);
+}
