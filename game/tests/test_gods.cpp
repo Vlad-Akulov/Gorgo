@@ -323,7 +323,9 @@ TEST(beasts_come_in_four_kinds_with_different_strength) {
 }
 
 TEST(beasts_hunt_traders) {
-    Rig r;
+    SimConfig c;
+    c.objectives.beast_peace_s = 0.0f;
+    Rig r(900.0f, c);
     const Beast& b = r.sim.beasts().begin()->second;
     const uint32_t tid = r.sim.spawn_unit(r.th, UnitKind::Trader, b.pos + Vec2{3.0f, 0});
     const int before = r.sim.units().at(tid).hp;

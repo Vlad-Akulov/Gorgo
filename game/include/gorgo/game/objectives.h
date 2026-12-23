@@ -13,11 +13,12 @@ namespace gorgo::game {
 struct ObjectiveConfig {
     // Beasts: neutral animals that roam the country round their home and go for any hero or unit that comes close.
     int beast_count = 4;
+    float beast_peace_s = 90.0f;       // at the start of a match, wandering beasts leave units alone
     int beast_hp = 90;                 // three javelins with the base 33
     float beast_pace_radius = 5.0f;    // metres around home
     float beast_pace_speed = 2.5f;
     float beast_aggro = 12.0f;
-    float beast_roam_radius = 30.0f;   // wanders this far from home (0 = paces round it)
+    float beast_roam_radius = 30.0f;   // 0 = paces round its spot; above 0 it wanders (this far from a named spot, else the whole map)
     float beast_leash = 45.0f;         // gives up and walks home beyond this from home
     float beast_chase_speed = 6.0f;    // a hero (12 m/s) always outruns one
     float beast_reach = 2.0f;

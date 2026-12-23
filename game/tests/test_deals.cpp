@@ -19,7 +19,7 @@ std::shared_ptr<const GameMap> arena() {
 struct Rig {
     Sim sim;
     uint8_t sp = 0, th = 0, gd = 0;
-    Rig() : sim(arena()) {
+    explicit Rig(SimConfig c = SimConfig{}) : sim(arena(), c) {
         sp = sim.add_player(Faction::Sparta, "s", false);
         th = sim.add_player(Faction::Thebes, "t", false);
         gd = sim.add_player(Faction::Gods, "g", false);
@@ -91,7 +91,9 @@ TEST(deals_a_broken_vow_curses_the_oath_breaker_and_an_ignored_offer_lapses) {
 // ---- the Giant and the whispers ----
 
 TEST(giant_is_a_late_game_power_and_the_hunt_kills_the_spartan) {
-    Rig r;
+    SimConfig quiet;
+    quiet.objectives.beast_count = 0;  // only the giant may move him: a wandering beast could find him standing there
+    Rig r(quiet);
     r.sim.add_devotion_for_tests(400);
     Command c;
     c.type = Command::Type::Power;

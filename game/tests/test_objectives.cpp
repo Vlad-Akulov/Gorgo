@@ -197,3 +197,29 @@ TEST(objectives_each_beast_has_its_own_way_in) {
         CHECK(r.sim.heroes().at(r.hero).hp < 100);  // standing still is no answer to any of them
     }
 }
+
+TEST(objectives_beasts_start_anywhere_wild_and_come_back_somewhere_else) {
+    std::vector<Vec2> first;
+    for (const uint32_t seed : {1u, 2u}) {
+        SimConfig c;
+        c.weapon_seed = seed;
+        c.objectives.beast_respawn_s = 1.0f;
+        std::string err;
+        auto map = GameMap::load_file(std::string(GORGO_TEST_DATA) + "/test_arena.json", &err);
+        CHECK(map.has_value());
+        const auto m = std::make_shared<const GameMap>(std::move(*map));
+        Sim sim(m, c);
+        sim.add_player(Faction::Sparta, "s", false);
+        sim.begin_match();
+        CHECK(!sim.beasts().empty());
+        for (const auto& [id, b] : sim.beasts()) CHECK(distance(b.pos, m->start("sparta")) > 70.0f);
+        const uint32_t id = sim.beasts().begin()->first;
+        const Vec2 was = sim.beasts().at(id).pos;
+        first.push_back(was);
+        sim.hit_beast_for_tests(id, 100000, 0);
+        for (int i = 0; i < int(2.0f * c.tick_hz); ++i) sim.tick();
+        CHECK(sim.beasts().at(id).hp > 0);
+        CHECK(distance(sim.beasts().at(id).pos, was) > 10.0f);
+    }
+    CHECK(distance(first[0], first[1]) > 10.0f);  // another match, another place
+}
