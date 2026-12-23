@@ -33,6 +33,12 @@ static func make(entity: String, fallback: Callable) -> Node3D:
 	return n if n != null else fallback.call()
 
 
+## The Hydra as its health leaves it: a head is gone for every fifth it has lost (heads that grow back return).
+static func hydra_model(hp_percent: int) -> String:
+	var heads := 5 - clampi((100 - hp_percent) / 20, 0, 4)
+	return "lernaean_hydra_small" if heads == 5 else "lernaean_hydra_%d" % heads
+
+
 # ---- placeholders ------------------------------------------------------------
 
 static func mat(color: Color, emissive: float = 0.0) -> StandardMaterial3D:

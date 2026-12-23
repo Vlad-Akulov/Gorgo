@@ -7,13 +7,15 @@ close to a city's buildings and mines is still left alone.
 ## Fighting it
 - **It strikes all round.** When something is close it rears up (0.8 s), then hits every hero and unit within 4.2 m.
   Step out, jump it, or catch it on the shield (a third of the damage gets through).
+- **You can see the heads go.** The model loses one for every fifth of its health, leaving a raw stump, and shows
+  them again when they grow back.
 - **Its heads grow back.** It has five, each a fifth of its health. 6 s after the last one came off, every open
   stump grows again, unless the Spartan **bashes** it up close (or it is burning). Seared heads stay off.
   Armies cannot sear: they have to keep cutting faster than it grows.
 - You can hear it: it hisses from farther off than other beasts, sizzles when your bash sears its stumps, and
   gurgles when its heads grow back.
 - It is slow (a hero and most troops can walk away), shrugs off knockback, and does not come back once killed.
-- It stops at the edge of its own mound, and gives ground if the Spartan walks into it, so he is never inside it.
+- It stops short of you, clear of its own heads, and gives ground if the Spartan walks into it, so he is never inside it.
 
 Fighters that are idle or attack-moving go for it on sight, so a city can march an army onto it; they leave the
 lesser beasts alone until bitten. Slingers can hit it from outside its reach. Its scales turn part of every unit's
