@@ -223,3 +223,31 @@ TEST(objectives_beasts_start_anywhere_wild_and_come_back_somewhere_else) {
     }
     CHECK(distance(first[0], first[1]) > 10.0f);  // another match, another place
 }
+
+TEST(objectives_a_chimera_breathes_fire_and_a_manticore_lashes_from_beyond_its_jaws) {
+    for (const uint8_t kind : {kChimera, kManticore}) {
+        Rig r;
+        const Vec2 at = r.beast().pos;
+        CHECK(r.sim.teleport_hero(r.hero, at + Vec2{5.5f, 0}));  // past any bite
+        const uint32_t id = r.sim.add_maze_beast(at, kind);
+        const int hp0 = r.sim.heroes().at(r.hero).hp;
+        run(r.sim, 0.2);
+        CHECK(r.sim.beasts().at(id).windup > 0);
+        CHECK_EQ(r.sim.heroes().at(r.hero).hp, hp0);  // it shows itself before it strikes
+        run(r.sim, 1.0);
+        CHECK(r.sim.heroes().at(r.hero).hp < hp0);
+    }
+}
+
+TEST(objectives_stepping_aside_while_a_chimera_draws_breath_escapes_the_fire) {
+    Rig r;
+    const Vec2 at = r.beast().pos;
+    CHECK(r.sim.teleport_hero(r.hero, at + Vec2{5.5f, 0}));
+    const uint32_t id = r.sim.add_maze_beast(at, kChimera);
+    const int hp0 = r.sim.heroes().at(r.hero).hp;
+    run(r.sim, 0.2);
+    CHECK(r.sim.beasts().at(id).windup > 0);
+    CHECK(r.sim.teleport_hero(r.hero, r.sim.beasts().at(id).pos + Vec2{0, 6.0f}));
+    run(r.sim, 0.8);
+    CHECK_EQ(r.sim.heroes().at(r.hero).hp, hp0);
+}

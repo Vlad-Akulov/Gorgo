@@ -1,6 +1,7 @@
 // Bounty beasts, the relic and the riddle (objectives.h).
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 #include "gorgo/game/sim.h"
 
@@ -61,6 +62,7 @@ void Sim::init_objectives() {
         b.home = b.pos = map_->nearest_walkable(s);
         if (anywhere) b.home = b.pos = wild_spot(b.id, b.pos);
         b.kind = uint8_t(beasts_.size() % 4);
+        if (anywhere) b.kind = kWildKinds[((config_.weapon_seed ? scatter(config_.weapon_seed + 7u) : 0u) + beasts_.size()) % std::size(kWildKinds)];  // no two alike
         b.hp = beast_max_hp(b.kind);
         b.angle = float(beasts_.size()) * 1.7f;
         beasts_[b.id] = b;
@@ -155,7 +157,10 @@ void Sim::tick_objectives(float dt) {
         if (b.hp <= 0) {
             b.respawn -= dt;
             if (b.respawn <= 0) {
-                if (roams_free(b)) b.home = wild_spot(b.id + uint32_t(tick_count_), b.home);  // back somewhere else
+                if (roams_free(b)) {  // back somewhere else, and as something else
+                    b.home = wild_spot(b.id + uint32_t(tick_count_), b.home);
+                    b.kind = kWildKinds[scatter(config_.weapon_seed + b.id + uint32_t(tick_count_)) % std::size(kWildKinds)];
+                }
                 b.hp = beast_max_hp(b.kind), b.pos = b.home, b.respawn = 0, b.chasing = false;
                 b.path.clear();
                 b.rest = 0;
@@ -197,6 +202,8 @@ void Sim::tick_objectives(float dt) {
         b.chasing = prey != nullptr || meat != nullptr;
         if (b.kind == kHydra) {
             if (tick_hydra_strike(b, prey, meat, dt)) continue;
+        } else if (b.kind == kChimera || b.kind == kManticore) {
+            if (tick_monster_move(b, prey, meat, dt)) continue;
         } else if (!below && tick_beast_rush(b, prey, dt)) {
             continue;
         }
@@ -206,7 +213,7 @@ void Sim::tick_objectives(float dt) {
         if (prey || meat) {
             b.path.clear();
             target = prey ? prey->pos : meat->pos, speed = c.beast_chase_speed * bk.speed;
-            if (prey && !below && (b.kind & 3) == 1 && b.rush_cd > 0.3f && best < 9.0f && best > 0.5f) {  // a wolf circles between darts
+            if (prey && !below && b.kind == 1 && b.rush_cd > 0.3f && best < 9.0f && best > 0.5f) {  // a wolf circles between darts
                 const Vec2 out = (b.pos - prey->pos) * (1.0f / best);
                 target = prey->pos + Vec2{out.x * 0.76f - out.y * 0.65f, out.x * 0.65f + out.y * 0.76f} * 5.5f;
             }
