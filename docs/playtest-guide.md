@@ -65,11 +65,17 @@ Farm, Workshop, Traders: your Arms feed the Theban doctrines. Check that you und
 As Athens, try **X** (dear Arms) and **C** (refuse Thebes) when they pull ahead. As Thebes, was a refusal fair when you could
 smuggle Arms at the Exchange for 44?
 
+As Athens, try **Y** (send Grain to the market, not the forge) during a festival, and **J** (bar Thebes from your Farms) when
+they lead. While you have shut Thebes out, their fighters can seize your loaded carts: did you escort them?
+
+Loaded carts, sacks on porters' backs, spears and logs at a Workshop: could you read the trade from the camera alone?
+
 ## Then: the other seats (5 minutes each)
 
 - **Gods.** Curse from the panel; the minimap now shows every town. Is stalling a way to win that you enjoy?
-- **Merchants.** Keys 1-4 raise a price (Shift lowers), S ship, C caravan, G guard, B boycott. Once two ships, three
-  caravans and three guards are out, silver only piles up. What should it buy?
+- **Merchants.** Keys 1-5 raise a price (Shift lowers), S ship, C caravan, G guard, B boycott, V festival. Key 5 is the
+  cut you take when either city sells at the port ([features/harbour-fee.md](features/harbour-fee.md)); a
+  [festival](features/festival.md) costs more each time. Does Silver still pile up, and did either city notice your fee?
 - **Argo** (not on the menu): `tools/play.sh --argo`. Order your crew in turns and hold the star. It joins the same match as
   everyone else; is it worth keeping as a seat?
 
