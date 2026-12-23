@@ -557,6 +557,7 @@ void Sim::tick() {
     tick_world_events(dt);
     tick_theban_goals(dt);
     tick_gods(dt);
+    if (hades_open()) tick_hades(dt);
     tick_merchants(dt);
     tick_athens(dt);
     tick_rations(dt);
@@ -697,6 +698,7 @@ void Sim::set_maze(std::shared_ptr<const GameMap> maze, std::vector<MazePortal> 
 // on the surface spot of the portal. Either way the hero's dash and velocity stop; its health and cooldowns stay.
 void Sim::use_portal(Hero& h) {
     if (!maze_) return;
+    if (hades_open() && use_hades(h)) return;
     const bool inside = in_maze(h.pos);
     for (const MazePortal& p : portals_) {
         if (distance(h.pos, inside ? p.inside : p.surface) > kPortalReachM) continue;
@@ -822,6 +824,7 @@ void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
     u.hurt = 0.15f;
     emit({Event::Type::Hit, u.id, attacker_player, u.pos, {}, amount});
     if (u.hp <= 0) {
+        if (hades_open()) add_shade(u);
         if (u.kind == UnitKind::Trader) emit({Event::Type::Raided, u.id, u.owner, u.pos, {}, u.cargo + u.timber});
         emit({Event::Type::Kill, u.id, attacker_player, u.pos, {}, int(u.kind)});
         add_devotion(-config_.gods.per_follower_lost);  // a follower lost

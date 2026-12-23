@@ -17,6 +17,7 @@
 #include <string>
 #include <vector>
 
+#include "gorgo/game/hades.h"
 #include "gorgo/game/map.h"
 #include "gorgo/game/weapons.h"
 #include "gorgo/game/schema.h"
@@ -53,7 +54,21 @@ inline constexpr uint8_t kBtnNextWeapon = 128;  // cycle to the next weapon you 
 inline constexpr float kMazeWorldX = 4096.0f;
 inline constexpr uint32_t kMinotaurEventId = 0xFFF0;  // Event::a of the Minotaur (same as its monster id)
 inline constexpr float kPortalReachM = 3.5f;
-inline bool in_maze(Vec2 p) { return p.x >= kMazeWorldX * 0.5f; }
+inline bool in_maze(Vec2 p) { return p.x >= kMazeWorldX * 0.5f; }  // under the ground at all
+inline bool in_hades(Vec2 p) { return p.x >= kMazeWorldX + float(hades::kWestEdge); }
+inline bool in_labyrinth(Vec2 p) { return in_maze(p) && !in_hades(p); }
+// A dead soldier of a city, waiting in Hades (hades.cpp).
+struct Shade {
+    uint32_t id = 0;
+    uint8_t owner = 0;
+    UnitKind kind = UnitKind::Runner;
+    Vec2 pos, rest;       // world frame; `rest` is where it waits
+    uint32_t follows = 0;  // hero id, 0 = waiting
+};
+
+// Where the way down to Hades stands on the surface.
+Vec2 hades_mouth(const GameMap& map);
+
 struct MazePortal {
     Vec2 surface;  // where the entrance stands on the surface map
     Vec2 inside;   // world position (already shifted) of the matching cell in the Labyrinth
@@ -456,6 +471,12 @@ public:
     void chart_labyrinth(uint32_t hero_id);    // its player now holds Ariadne's map
     void set_maze(std::shared_ptr<const GameMap> maze, std::vector<MazePortal> portals);
     const GameMap* maze() const { return maze_.get(); }
+    // Hades, the trial layer: opened after set_maze with the surface place of its mouth.
+    void open_hades(Vec2 mouth);
+    bool hades_open() const { return hades_ids_ != 0; }
+    Vec2 hades_mouth_pos() const { return hades_mouth_; }
+    uint32_t hades_ids() const { return hades_ids_; }  // the throne's row; +1 the mouth above, +2 the way up
+    const std::vector<Shade>& shades() const { return shades_; }
     const std::vector<MazePortal>& maze_portals() const { return portals_; }
     // Bots cannot walk the Labyrinth: a bot Spartan standing at one of its mouths for long enough comes away with a bar
     // of adamantium (true the moment it does). Anyone may catch them there.
@@ -865,6 +886,13 @@ private:
 
     std::shared_ptr<GameMap> map_;  // the sim's own copy: buildings block it, and the Gods can reshape it
     std::shared_ptr<const GameMap> maze_;
+    bool use_hades(Hero& h);
+    void add_shade(const Unit& u);
+    void tick_hades(float dt);
+    std::vector<Shade> shades_;
+    Vec2 hades_mouth_{};
+    uint32_t hades_ids_ = 0;
+    int shades_taken_ = 0;  // for spacing where the next one stands
     void refresh_blocks();
     Vec2 roam_target(Beast& b, float dt);
     bool roams_free(const Beast& b) const;           // no home: starts, wanders and returns anywhere in the wilds

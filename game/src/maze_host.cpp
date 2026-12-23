@@ -1,3 +1,4 @@
+#include "gorgo/game/hades.h"
 #include "gorgo/game/maze_host.h"
 
 #include <algorithm>
@@ -20,7 +21,7 @@ constexpr float kNavOffsetM = 0.5f;    // map frame minus this = the Minotaur's 
 // The kit's geometry exactly (docs/labyrinth.md, "Kit and conventions"): wall posts on the 4 m lattice 1 m thick, so a
 // cell's clear floor is the 3 x 3 tiles 4x+1..4x+3, and an open passage is the 3 tiles of the lattice line between two
 // cells. The lattice posts and every closed segment stay wall. The map is the kit frame shifted by half a metre.
-std::shared_ptr<const GameMap> build_maze_map(const labyrinth::fair::Layout& l) {
+std::shared_ptr<const GameMap> build_maze_map(const labyrinth::fair::Layout& l, bool with_hades) {
     if (l.walls.size() != size_t(kSize) * kSize) return nullptr;
     std::vector<std::string> rows(size_t(kTiles), std::string(size_t(kTiles), '#'));
     auto open_bit = [&](int cx, int cy, int bit) { return (l.walls[size_t(cy * kSize + cx)] >> bit) & 1; };
@@ -35,14 +36,21 @@ std::shared_ptr<const GameMap> build_maze_map(const labyrinth::fair::Layout& l) 
             if (cy + 1 < kSize && open_bit(cx, cy, 2))
                 for (int d = 1; d <= 3; ++d) rows[size_t(4 * cy + 4)][size_t(4 * cx + d)] = '.';
         }
-    std::string text = "{\"format\":1,\"name\":\"Labyrinth\",\"tile_size_m\":1,\"width\":" + std::to_string(kTiles) +
+    const int width = with_hades ? hades::kWidthTiles : kTiles;
+    if (with_hades)
+        for (int y = 0; y < kTiles; ++y) {
+            rows[size_t(y)].resize(size_t(width), '#');
+            for (int x = hades::kX0; x < hades::kX1; ++x)
+                if (hades::floor_at(x, y)) rows[size_t(y)][size_t(x)] = '.';
+        }
+    std::string text = "{\"format\":1,\"name\":\"Labyrinth\",\"tile_size_m\":1,\"width\":" + std::to_string(width) +
                        ",\"height\":" + std::to_string(kTiles) +
                        ",\"legend\":{\".\":{\"name\":\"floor\",\"walkable\":true},\"#\":{\"name\":\"wall\",\"walkable\":false,\"cover\":3}}"
                        ",\"terrain\":[";
     std::string reg = "\"regions\":[";
     for (int y = 0; y < kTiles; ++y) {
         text += (y ? ",\"" : "\"") + rows[size_t(y)] + "\"";
-        reg += (y ? ",\"" : "\"") + std::string(size_t(kTiles), 'a') + "\"";
+        reg += (y ? ",\"" : "\"") + std::string(size_t(width), 'a') + "\"";
     }
     text += "]," + reg + "],\"region_info\":{\"a\":{\"name\":\"Labyrinth\",\"kind\":\"maze\"}},";
     text += "\"starts\":{\"sparta\":[82,81],\"thebes\":[82,83]},\"features\":[]}";  // both in the chamber
@@ -163,8 +171,8 @@ Vec2 room_pos(int room) {
 }
 }  // namespace
 
-MazeHost::MazeHost(uint64_t match_seed, uint32_t season)
-    : layout_(maze_layout(match_seed, season, rooms::initial(match_seed, season))), graph_(layout_), map_(build_maze_map(layout_)), match_seed_(match_seed), layout_season_(season) {
+MazeHost::MazeHost(uint64_t match_seed, uint32_t season, bool with_hades)
+    : hades_(with_hades), layout_(maze_layout(match_seed, season, rooms::initial(match_seed, season))), graph_(layout_), map_(build_maze_map(layout_, with_hades)), match_seed_(match_seed), layout_season_(season) {
     links_ = rooms::initial(match_seed, season);
     minotaur_ = std::make_unique<labyrinth::Minotaur>(&graph_, minotaur_config(), match_seed ^ season);
     RoomPlan plan = maze_room_plan(match_seed, season);
@@ -224,7 +232,7 @@ void MazeHost::apply(const rooms::Links& links) {
     links_ = links;
     layout_ = rooms::build(match_seed_, layout_.shaft_open, links_);
     graph_ = labyrinth::NavGraph(layout_);
-    map_ = build_maze_map(layout_);
+    map_ = build_maze_map(layout_, hades_);
     minotaur_->relayout();
 }
 

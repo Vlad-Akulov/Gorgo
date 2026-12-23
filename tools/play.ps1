@@ -1,11 +1,12 @@
 # One command to play on Windows: builds if needed, starts the server and one bridge, opens Godot at the menu.
-#   tools\play.bat [-Pace quick|standard|long] [-Argo] [-NoBuild]
+#   tools\play.bat [-Pace quick|standard|long] [-Hades] [-Argo] [-NoBuild]
 #   tools\play.bat -Join IP[:PORT]        play on someone else's server (starts only the bridge and Godot)
 # Godot 4.5 is taken from -Godot, $env:GODOT or your PATH, else downloaded once into %LOCALAPPDATA%\Gorgo.
 param(
     [string]$Join,
     [ValidateSet('quick', 'standard', 'long')][string]$Pace,
     [switch]$Argo,
+    [switch]$Hades,   # the trial underworld (docs/features/hades.md)
     [switch]$NoBuild,
     [string]$Godot = $env:GODOT,
     [int]$Port = 7000,
@@ -136,6 +137,7 @@ try {
         $serverArgs = @('--port', "$Port")
         if ($Pace) { $serverArgs += @('--pace', $Pace) }
         if ($Argo) { $serverArgs += '--pocket-demo' }
+        if ($Hades) { $serverArgs += '--hades' }
         Start-Part 'server' (Find-Built 'gorgo_server') $serverArgs
         $server = "127.0.0.1:$Port"
     }

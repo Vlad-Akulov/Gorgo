@@ -158,6 +158,7 @@ void GameServer::on_join(uint16_t client, const Join& j) {
         w.map = config_.map_name;
         w.maze = maze_ != nullptr;
         w.maze_season = config_.maze_season;
+        w.hades = w.maze && config_.hades;
         server_.send(client, kChannelReliable, encode(w));
         server_.set_send_rate(client, 30.0);
         if (sim_->phase() == kPhaseWaiting) sim_->begin_match();
@@ -203,6 +204,7 @@ void GameServer::on_join(uint16_t client, const Join& j) {
         w.map = config_.map_name;
         w.maze = maze_ != nullptr;
         w.maze_season = config_.maze_season;
+        w.hades = w.maze && config_.hades;
         server_.send(client, kChannelReliable, encode(w));
         server_.set_send_rate(client, j.faction == Faction::Sparta ? 60.0 : 30.0);
         pocket_welcome(client);
@@ -509,6 +511,23 @@ void GameServer::publish() {
         s.owner = kObjShip;
         s.pack(out);
         upsert(sim_->merchant().ship_ids[i], kTypeObjective, buf, kNodeStateSize, at, 0, Faction::None);
+    }
+    if (sim_->hades_open()) {
+        const auto row = [&](uint32_t id, uint8_t kind, Vec2 at, uint8_t a, uint8_t b, uint8_t progress) {
+            NodeState s;
+            s.x_cm = to_cm(at.x), s.y_cm = to_cm(at.y);
+            s.owner = kind;
+            s.progress = progress;
+            s.reserved[0] = a, s.reserved[1] = b;
+            s.pack(out);
+            upsert(id, kTypeObjective, buf, kNodeStateSize, at, 0, Faction::None);
+        };
+        const Vec2 shift{kMazeWorldX, 0};
+        row(sim_->hades_ids(), kObjThrone, Vec2{hades::kThroneX, hades::kThroneY} + shift, 0, 0, 0);
+        row(sim_->hades_ids() + 1, kObjHadesMouth, sim_->hades_mouth_pos(), 0, 0, 0);
+        row(sim_->hades_ids() + 2, kObjHadesMouth, Vec2{hades::kArriveX, hades::kArriveY} + shift, 0, 0, 1);
+        for (const Shade& d : sim_->shades())
+            row(d.id, kObjShade, d.pos, uint8_t(sim_->player(d.owner) ? uint8_t(sim_->player(d.owner)->faction) : 0), uint8_t(d.kind), d.follows ? 1 : 0);
     }
     for (const Sim::Lode& l : sim_->lodes()) {
         NodeState s;

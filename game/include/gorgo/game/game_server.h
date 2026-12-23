@@ -48,6 +48,7 @@ struct GameServerConfig {
     bool pocket_demo = false;             // host one Argo pocket (docs/pocket.md); see pocket_server.cpp
     // The enterable Labyrinth layer (docs/labyrinth.md, "Entering the Labyrinth"): heroes press Use at a gate to go in.
     bool maze = false;
+    bool hades = false;  // the trial underworld (--hades); needs the maze
     uint32_t maze_season = 0;
     // Kleos the Spartans earn the first time a hero reaches the chamber each match (guess).
     int maze_chamber_kleos = 30;

@@ -47,6 +47,7 @@ var pocket_arena: Dictionary = {}  # last arena message, for a view that starts 
 var weapon_offers: Array = []  # weapon codes (WeaponNames) the shop sells this match, from the welcome
 var match_seed: int = 0  # from the welcome; monster routes and other cosmetic detail derive from it
 var match_seconds: int = 0  # the match length, from the welcome; 0 until it arrives
+var hades := false  # the server runs the trial underworld (from the welcome)
 
 var interp = InterpScript.new()
 var show_debug := false
@@ -259,6 +260,7 @@ func _handle(m: Dictionary) -> void:
 				new_match.emit()
 			match_seed = seed_now
 			weapon_offers = m.get("weapons", [])
+			hades = int(m.get("hades", 0)) == 1
 			match_seconds = int(m.get("match_seconds", 0))
 			interp.tick_hz = float(tick_hz)  # (the bridge repeats the welcome every second: do not clear here)
 			welcome_received.emit(m)

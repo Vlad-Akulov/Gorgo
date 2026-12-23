@@ -39,7 +39,7 @@ inline Vec2 maze_cell_centre(int cx, int cy) { return {4.0f * float(cx) + 2.5f, 
 std::vector<Vec2> default_maze_gates(const GameMap& map, size_t n);
 
 // The tile map of a layout. Never null for a valid layout.
-std::shared_ptr<const GameMap> build_maze_map(const labyrinth::fair::Layout& layout);
+std::shared_ptr<const GameMap> build_maze_map(const labyrinth::fair::Layout& layout, bool with_hades = false);
 // The room-and-hallway layout (world/labyrinth/rooms.h) for a match with these hallways open. Server and client both.
 labyrinth::fair::Layout maze_layout(uint64_t match_seed, uint32_t season, const labyrinth::rooms::Links& links);
 // The open hallways as they travel in their objective row (schema.h kObjShift).
@@ -61,7 +61,7 @@ std::vector<MazeCell> maze_entrances(const labyrinth::fair::Layout& layout);
 
 class MazeHost {
 public:
-    MazeHost(uint64_t match_seed, uint32_t season);
+    MazeHost(uint64_t match_seed, uint32_t season, bool with_hades = false);
 
     const labyrinth::fair::Layout& layout() const { return layout_; }
     std::shared_ptr<const GameMap> map() const { return map_; }
@@ -146,6 +146,7 @@ public:
     bool in_chamber(Vec2 world) const;
 
 private:
+    bool hades_ = false;  // the trial layer is stamped beside the maze (hades.h)
     // Redraws the hallways that no hero can see.
     void shift(const std::vector<Body>& heroes, float keep_m);
     void move_exit();

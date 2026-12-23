@@ -256,8 +256,8 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
 
 std::string welcome_json(const Welcome& w) {
     std::string s;
-    put(s, "{\"t\":\"welcome\",\"player\":%u,\"faction\":%u,\"map\":\"%s\",\"tick_hz\":%u,\"kleos_goal\":%u,\"match_seconds\":%u,\"seed\":%u,\"maze\":%u,\"maze_season\":%u,\"weapons\":[%u,%u,%u]}", w.player,
-        unsigned(w.faction), escape(w.map).c_str(), w.tick_hz, w.kleos_goal, w.match_seconds, w.seed, w.maze ? 1u : 0u, w.maze_season,
+    put(s, "{\"t\":\"welcome\",\"player\":%u,\"faction\":%u,\"map\":\"%s\",\"tick_hz\":%u,\"kleos_goal\":%u,\"match_seconds\":%u,\"seed\":%u,\"maze\":%u,\"maze_season\":%u,\"hades\":%u,\"weapons\":[%u,%u,%u]}", w.player,
+        unsigned(w.faction), escape(w.map).c_str(), w.tick_hz, w.kleos_goal, w.match_seconds, w.seed, w.maze ? 1u : 0u, w.maze_season, w.hades ? 1u : 0u,
         unsigned(weapon_code(weapon_offer(w.seed, 0))), unsigned(weapon_code(weapon_offer(w.seed, 1))), unsigned(weapon_code(weapon_offer(w.seed, 2))));
     return s;
 }

@@ -19,6 +19,7 @@ add_library(gorgo_game
     src/gods.cpp
     src/terraform.cpp
     src/below.cpp
+    src/hades.cpp
     src/merchants.cpp
     src/athens.cpp
     src/economy.cpp
@@ -89,6 +90,7 @@ if(GORGO_NET_TESTS)
         tests/test_troops.cpp
         tests/test_weapons.cpp
         tests/test_gods.cpp
+        tests/test_hades.cpp
         tests/test_merchants.cpp
         tests/test_athens.cpp
     tests/test_selling.cpp

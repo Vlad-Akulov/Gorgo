@@ -210,7 +210,7 @@ CommandResult Sim::god_command(uint8_t player_index, const Command& c) {
     }
     if ((info->id == Power::RaiseCrag || info->id == Power::River || info->id == Power::Pass) && plan_terraform(info->id, c.target).empty())
         return CommandResult::Invalid;  // nothing would change there, or it would bury or cut off something
-    if (info->id == Power::Turn && std::none_of(heroes_.begin(), heroes_.end(), [](const auto& h) { return h.second.alive && in_maze(h.second.pos); }))
+    if (info->id == Power::Turn && std::none_of(heroes_.begin(), heroes_.end(), [](const auto& h) { return h.second.alive && in_labyrinth(h.second.pos); }))
         return CommandResult::Invalid;  // nobody to turn it on
     if (info->id == Power::CastBelow && (!maze_ || maze_pits_.empty())) return CommandResult::Invalid;
     if (info->id == Power::Guide || info->id == Power::Mislead) {
