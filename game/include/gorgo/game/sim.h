@@ -164,6 +164,7 @@ struct Event {
         RationsIn,        // a = tooth field id, b = the Theban player, value = seconds the army is now fed for
         Pact,             // a = PactKind, b = what happened (kPactOffered.. in athens.h), value = how much is owed
         Festival,         // at the port: a = 1 opened (value = seconds), 2 over (value = Grain brought)
+        GrainBan,         // a = 1 Athens close their Farms to Thebes, 0 open them; b = the Athenian player
     };
     Type type = Type::Fire;
     uint32_t a = 0, b = 0;
@@ -368,6 +369,8 @@ struct Player {
     float doctrine_left = 0, doctrine_cd = 0;
     ArmsPolicy arms_policy = ArmsPolicy::Fair;  // Athens: what it asks of Thebes for an Arm
     float arms_policy_cd = 0;
+    bool grain_kept = false;            // Athens: the Farms are closed to Theban Traders
+    bool market_first = false;          // Athens: Grain goes to the port, not the Workshop
     bool sells_timber = true;           // Thebes: whether Athenian Traders may buy wood at the Sawmills
     bool wants_rations = false;         // Thebes: Traders bring Athenian Grain home instead of selling it
     float fed_left = 0;                 // Thebes: seconds the army stays fed
@@ -504,6 +507,7 @@ public:
     void add_building_for_tests(const Building& b) { buildings_[b.id] = b; }
     void give_wood_for_tests(uint8_t player, double n) { players_[player].wood = n; }
     void give_grain_to_workshop_for_tests(uint32_t id, int n) { buildings_.at(id).input = n; }
+    void give_grain_to_farm_for_tests(uint32_t id, int n) { buildings_.at(id).stock = n; }
     void give_arms_for_tests(uint8_t player, int n) { if (player < players_.size()) players_[player].arms = n; }
     void give_pelts_for_tests(uint8_t player, int n) { players_[player].pelts = n; }
     void give_adamant_for_tests(uint8_t player, int n) { players_[player].adamant = n; }
@@ -564,7 +568,8 @@ public:
     int theban_growth_halves() const { return growth_halves_; }  // Kleos from building and raising, in halves
     int manned_mines() const;                                // Theban mines with a Theban unit at them
     ArmsPolicy arms_policy() const;  // Athens' (Fair without one)
-    bool timber_refused() const;     // Thebes keep their wood
+    bool timber_refused() const;
+    bool grain_kept() const;     // Thebes keep their wood
     int athens_timber(uint8_t player) const;  // wood waiting in that player's Workshops
     bool rations_wanted() const;              // by the Thebes
     float fed_left() const;                   // seconds the Theban army stays fed

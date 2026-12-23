@@ -387,3 +387,28 @@ TEST(a_merchant_festival_pays_double_for_grain_and_gives_corinth_kleos) {
     CHECK(r.sim.merchant().festival_left == 0);
     CHECK(r.sim.command(mc, hold) != CommandResult::Ok);  // resting
 }
+
+TEST(athens_can_close_the_farms_to_thebes_and_send_grain_to_market) {
+    Rig r;
+    uint32_t farm = 0, shop = 0;
+    for (const auto& [id, b] : r.sim.buildings()) {
+        if (b.owner == r.at && b.kind == BuildingKind::Farm) farm = id;
+        if (b.owner == r.at && b.kind == BuildingKind::Workshop) shop = id;
+    }
+    Command c;
+    c.type = Command::Type::Trade;
+    c.building = kGrainAct + 1;
+    CHECK(r.sim.command(r.th, c) != CommandResult::Ok);  // Athens' call
+    CHECK(r.sim.command(r.at, c) == CommandResult::Ok);
+    r.sim.give_silver_for_tests(r.th, 500);
+    r.sim.give_grain_to_farm_for_tests(farm, 6);
+    const uint32_t theban = r.sim.spawn_unit(r.th, UnitKind::Trader, r.sim.buildings().at(farm).pos);
+    run(r.sim, 1);
+    CHECK(r.sim.units().at(theban).cargo == 0);
+    c.building = kForgeAct + 1;
+    CHECK(r.sim.command(r.at, c) == CommandResult::Ok);
+    const int input = r.sim.buildings().at(shop).input;
+    r.sim.spawn_unit(r.at, UnitKind::Trader, r.sim.buildings().at(farm).pos);
+    run(r.sim, 20);
+    CHECK(r.sim.buildings().at(shop).input <= input);
+}

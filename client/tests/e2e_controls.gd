@@ -388,8 +388,8 @@ func _test_athens() -> void:
 		expect("%s places nothing for Athens" % OS.get_keycode_string(code), not view.build_mode)
 	for spec in [[KEY_Z, 11, "Z sells Arms at the fair price"], [KEY_X, 12, "X charges Thebes dear"], [KEY_C, 13, "C refuses Thebes Arms"]]:
 		press(spec[0], {"type": "trade", "act": spec[1]}, spec[2])
-	quiet(KEY_Y, "Y is Thebes' timber key, nothing for Athens")
-	quiet(KEY_J, "J is Thebes' Grain key, nothing for Athens")
+	press(KEY_Y, {"type": "trade", "act": 28}, "Y sends the Grain to market")
+	press(KEY_J, {"type": "trade", "act": 26}, "J closes the Farms to Thebes")
 	press(KEY_O, {"type": "trade", "act": 31}, "O signs the pact")
 	press(KEY_U, {"type": "sell", "conduct": 1}, "U offers safe passage")
 	for s in [["1 Worker", 4], ["2 Trader", 7], ["3 Slinger", 5]]:

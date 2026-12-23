@@ -37,6 +37,8 @@ var bronze_label: Label
 var safe_button: Button
 var timber_button: Button
 var rations_button: Button
+var forge_button: Button   # Athens: Grain to the forge or to market
+var grain_button: Button   # Athens: whether Thebes may buy at the Farms
 var _minimap_frame: PanelContainer
 var _refresh_in := 0.0
 var _shown := ""  # the selection and order mode the panel was last drawn for
@@ -214,6 +216,16 @@ func _ready() -> void:
 			pb.pressed.connect(func(): view.arms_policy(act))
 			prow.add_child(pb)
 			policy_buttons.append(pb)
+		forge_button = Button.new()
+		forge_button.custom_minimum_size = Vector2(104, 42)
+		forge_button.tooltip_text = "Forge first feeds your Workshop and ships what is left. Market first ships it all: silver and Kleos now, no new Arms."
+		forge_button.pressed.connect(func(): view.market_policy())
+		prow.add_child(forge_button)
+		grain_button = Button.new()
+		grain_button.custom_minimum_size = Vector2(104, 42)
+		grain_button.tooltip_text = "Close your Farms to Theban Traders: they cannot feed their army or sell your Grain, and you lose what they paid."
+		grain_button.pressed.connect(func(): view.grain_ban())
+		prow.add_child(grain_button)
 	for d in DOCTRINES:
 		var db := Button.new()
 		db.text = "%s %s\n2 arms" % [d.key, d.name]
@@ -646,6 +658,11 @@ func _update_scoring(m: Dictionary, me: Dictionary) -> void:
 
 ## Athens' side of the same line: not a threat to answer but a customer to supply.
 func _update_market(me: Dictionary) -> void:
+	if forge_button != null:
+		forge_button.visible = view.is_scarce()
+		grain_button.visible = view.is_scarce()
+		forge_button.text = "Y Grain to\n%s" % ("market" if int(view.match_state().get("market_first", 0)) == 1 else "the forge")
+		grain_button.text = "J Thebes\n%s" % ("kept out" if int(view.match_state().get("grain_kept", 0)) == 1 else "may buy")
 	var policy := clampi(int(view.match_state().get("arms_policy", 0)), 0, 2)
 	for i in policy_buttons.size():
 		policy_buttons[i].self_modulate = Color(0.5, 1.9, 0.6) if i == policy else Color.WHITE
