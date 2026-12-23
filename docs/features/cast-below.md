@@ -15,4 +15,8 @@ The Gods' power 23 (140 Devotion, 90 s): after a **4 second** warning on the gro
 
 The Spartan leaves as usual, through a gate or the exit.
 
+**Steering:** while any of their units are below, the cities and the Merchants get a Labyrinth map (cities top right,
+Merchants top left). Click it to send the selected units down there, or all of them if none is selected; right-click to
+attack on the way. The bot Gods cast it on a crowd of four or more when a city or the Merchants lead.
+
 Code: `game/src/below.cpp`; numbers in `GodConfig` (`cast_*`).

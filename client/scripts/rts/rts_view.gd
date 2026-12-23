@@ -72,6 +72,7 @@ var drag_active := false
 var drag_from := Vector2.ZERO
 var drag_to := Vector2.ZERO
 var hud
+var lost_map: MazeMapHud  # our units cast into the Labyrinth are steered from here
 var help_overlay: HelpOverlay
 var intro_banner: IntroBanner
 var fog_mat: ShaderMaterial
@@ -141,6 +142,11 @@ func setup(p_map_name: String = "") -> void:
 	if gods_panel != null:
 		gods_panel.view = self
 		add_child(gods_panel)
+	if seat_faction != Net.FACTION_GODS and seat_faction != Net.FACTION_SPECTATOR:
+		lost_map = MazeMapHud.new()
+		add_child(lost_map)
+		lost_map.takes_orders = true
+		lost_map.ordered.connect(order_below)
 	hud = HudScript.new()
 	hud.view = self
 	add_child(hud)
@@ -1331,6 +1337,12 @@ func _process(dt: float) -> void:
 		return
 	_pan(dt)
 	_apply_camera()
+	if lost_map != null and net != null:
+		lost_map.only_owner = net.me_player
+		# Top right for the cities (their panels are on the left), top left for the Merchants (their counter is on the right).
+		var at_left: bool = int(net.me_faction) == Net.FACTION_MERCHANTS
+		lost_map.position = Vector2(12.0 if at_left else get_viewport().get_visible_rect().size.x - MazeMapHud.PX - 24.0, 90.0)
+		lost_map.update_map(true, Vector2.ZERO, net.world)
 	var k := 1.0 - exp(-60.0 * dt)  # Net.render_world is already interpolated
 	var standing := 0 if (athens or gods_panel != null) else clampi(int(me().get("doctrine", 0)), 0, 5)
 	for id in ents:
@@ -1820,6 +1832,23 @@ func issue_at(screen: Vector2, type: String) -> void:
 		_voice("order")
 	command(type, Vector2(g.x, g.z))
 	_burst(Vector3(g.x, 0, g.z), Color(0.5, 1, 0.5) if type == "move" else Color(1, 0.5, 0.3), 0.8)
+
+## An order from the Labyrinth map: for the selected units down there, or for all of ours if none is picked.
+func order_below(world: Vector2, attack: bool) -> void:
+	if net == null:
+		return
+	var mine: Array = []
+	var picked: Array = []
+	for u in net.world.get("units", []):
+		if int(u[8]) == net.me_player and MazeView.inside(float(u[1])):
+			mine.append(int(u[0]))
+			if selected.has(int(u[0])):
+				picked.append(int(u[0]))
+	var ids := picked if not picked.is_empty() else mine
+	if ids.is_empty():
+		return
+	_voice("order")
+	net.send_command({"t": "cmd", "type": "attack_move" if attack else "move", "units": ids.slice(0, 64), "x": world.x, "y": world.y})
 
 func command(type: String, target: Vector2) -> void:
 	var ids := []

@@ -3,6 +3,9 @@ extends Control
 ## Ariadne's map: the whole Labyrinth in a corner of the screen while you are inside it, with the vaults, the heart,
 ## the Minotaur and you. Only a hero that holds the map (server: Player::maze_map, `me.maze_map`) sees it.
 
+## A click on a map that takes orders: where to, in world metres, and whether to fight on the way.
+signal ordered(world: Vector2, attack: bool)
+
 const CELL := 4.0
 const N := 1
 const E := 2
@@ -18,6 +21,11 @@ var _goals: Array = []  # [Vector2 local metres, Color]
 var _beast := Vector2(-1, -1)
 var _exits: Array = []
 var _people: Array = []  # [Vector2 local metres, Color]: units cast down here
+var only_owner := -1     # show (and open for) this player's units alone; -1 = everyone's
+var takes_orders := false:
+	set(on):
+		takes_orders = on
+		mouse_filter = Control.MOUSE_FILTER_STOP if on else Control.MOUSE_FILTER_IGNORE
 
 
 func _ready() -> void:
@@ -29,9 +37,9 @@ func _ready() -> void:
 	visible = false
 
 
-static func any_below(w: Dictionary) -> bool:
+static func any_below(w: Dictionary, owner := -1) -> bool:
 	for u in w.get("units", []):
-		if MazeView.inside(float(u[1])):
+		if MazeView.inside(float(u[1])) and (owner < 0 or int(u[8]) == owner):
 			return true
 	return false
 
@@ -40,7 +48,7 @@ static func any_below(w: Dictionary) -> bool:
 ## the units that are down there).
 func update_map(has_map: bool, hero: Vector2, w: Dictionary) -> void:
 	var m: Dictionary = Net.maze
-	if not has_map or not (MazeView.inside(hero.x) or any_below(w)) or m.is_empty():
+	if not has_map or not (MazeView.inside(hero.x) or any_below(w, only_owner)) or m.is_empty():
 		visible = false
 		return
 	if str(m.get("walls", "")) != _hex:  # the hallways moved
@@ -57,7 +65,7 @@ func update_map(has_map: bool, hero: Vector2, w: Dictionary) -> void:
 	_me = hero - Vector2(MazeView.SHIFT, 0)
 	_people.clear()
 	for u in w.get("units", []):
-		if MazeView.inside(float(u[1])) and int(u[3]) > 0:
+		if MazeView.inside(float(u[1])) and int(u[3]) > 0 and (only_owner < 0 or int(u[8]) == only_owner):
 			var side: Color = Models.ATHENS_COLOR if int(u[8]) == Models.ATHENS_PLAYER else (Models.MERCHANT_COLOR if int(u[8]) == Models.MERCHANT_PLAYER else Color(0.75, 0.5, 0.95))
 			_people.append([Vector2(float(u[1]) - MazeView.SHIFT, float(u[2])), side])
 	_goals.clear()
@@ -71,6 +79,18 @@ func update_map(has_map: bool, hero: Vector2, w: Dictionary) -> void:
 		if int(mo[6]) == 3:
 			_beast = Vector2(float(mo[1]) / 100.0 - MazeView.SHIFT, float(mo[2]) / 100.0)
 	queue_redraw()
+
+
+func _gui_input(event: InputEvent) -> void:
+	if not takes_orders or _size == 0 or not (event is InputEventMouseButton) or not event.pressed:
+		return
+	if not event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+		return
+	accept_event()
+	var local: Vector2 = (event.position - Vector2(6, 6)) / (PX / (float(_size) * CELL))
+	var side := float(_size) * CELL
+	if local.x >= 0.0 and local.y >= 0.0 and local.x < side and local.y < side:
+		ordered.emit(local + Vector2(MazeView.SHIFT, 0), event.button_index == MOUSE_BUTTON_RIGHT)
 
 
 func _draw() -> void:
@@ -105,4 +125,4 @@ func _draw() -> void:
 		draw_rect(Rect2(o + q[0] * k - Vector2(2.5, 2.5), Vector2(5, 5)), q[1])
 	if _me.x >= 0.0:
 		draw_circle(o + _me * k, 4.0, Color(0.3, 1.0, 0.4))
-	draw_string(ThemeDB.fallback_font, o + Vector2(2, size.y - 8), "Ariadne's map   gold: shard   red: heart   green: exit   blue: shrine", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.9, 0.85, 0.7))
+	draw_string(ThemeDB.fallback_font, o + Vector2(2, size.y - 8), "Click to send your lost units (right-click: fight)" if takes_orders else "Ariadne's map   gold: shard   red: heart   green: exit   blue: shrine", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.9, 0.85, 0.7))
