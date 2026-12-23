@@ -70,7 +70,7 @@ var _market_name := ""   # "post" or "dock" while the hero stands within sell re
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	var k := event as InputEventKey
-	if k == null or not k.pressed or k.echo:
+	if k == null or not k.pressed or k.echo or UiKit.covered(get_tree()):
 		return
 	# Fallen: the number keys choose where to stand up.
 	if int((Net.world.get("me", {}) as Dictionary).get("hero_alive", 1)) == 0 and k.keycode >= KEY_1 and k.keycode < KEY_1 + SPAWN_PLACES.size():

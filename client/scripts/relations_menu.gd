@@ -51,6 +51,7 @@ static func stance_of(m: Dictionary, from: int, to: int) -> int:
 func _ready() -> void:
 	layer = 55  # over the seat's HUD, under the Esc help
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	add_to_group(UiKit.COVER)
 	_opener = Button.new()
 	_opener.text = "` Relations"
 	_opener.focus_mode = Control.FOCUS_NONE
@@ -173,7 +174,7 @@ func _input(event: InputEvent) -> void:
 	if k == null or not k.pressed:
 		return
 	if is_key(k):
-		if not k.echo:
+		if not k.echo and (is_open() or not UiKit.covered(get_tree())):  # not under the Esc help
 			toggle()
 		get_viewport().set_input_as_handled()
 	elif is_open():
