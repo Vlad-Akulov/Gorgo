@@ -521,6 +521,7 @@ func _on_new_match() -> void:
 	selected.clear()
 	selected_field = 0
 	inspected = {}
+	delphi_rests_until = 0
 	for k in _trade_marks:
 		(_trade_marks[k] as Node3D).queue_free()
 	_trade_marks.clear()
@@ -539,6 +540,8 @@ func _on_command_result(r) -> void:
 	var res := str(r.get("result", "ok")) if r is Dictionary else "ok"
 	var seat := int(net.me_faction)
 	match res:
+		"cannot_afford" when Time.get_ticks_msec() - _offered_at < 1000: hud.toast("An offering costs %s%s" % [offering_price(), ", stacked at your Workshops" if athens else ""])
+		"on_cooldown" when Time.get_ticks_msec() - _offered_at < 1000: hud.toast("Delphi is not ready for another offering yet")
 		"cannot_afford": hud.toast("Not enough Devotion" if seat == Net.FACTION_GODS else ("Not enough Silver" if seat == Net.FACTION_MERCHANTS else "Not enough resources"))
 		"queue_full": hud.toast("Your city already keeps two guards" if Time.get_ticks_msec() - _hired_at < 1000 else "Queue is full")
 		"population_cap": hud.toast("Population cap reached")
@@ -561,6 +564,8 @@ func _on_status(s) -> void:
 		return
 	var seat_name: String = {Net.FACTION_GODS: "the Gods", Net.FACTION_MERCHANTS: "the Merchants", Net.FACTION_ATHENS: "Athens"}.get(int(net.me_faction), "Thebes")
 	var text: String = net.link_text(seat_name)
+	if s.get("denied", null) != null and is_instance_valid(intro_banner):
+		intro_banner.dismiss()  # no seat: the first steps would only hide the reason
 	if text != "":
 		hud.toast(text)
 
@@ -977,9 +982,6 @@ func build_blocked(bk: int) -> String:
 	if is_tiered() and int(me().get("wood", 0)) < cost[1]:
 		return "Needs %d wood (build a sawmill and keep workers there)." % cost[1]
 	return ""
-
-func can_afford_build() -> bool:
-	return build_blocked(2) == ""
 
 ## The first selected Worker's node, or null: who the build menu pops up beside.
 ## The Worker whose build menu to show: only when Workers alone are selected, so an army does not get it in the way.
@@ -1794,6 +1796,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_J: grain_ban() if athens else rations_policy()
 			KEY_O: sign_pact()
 			KEY_I: hire_guard()
+			KEY_P: make_offering()
 
 # ---- shop -------------------------------------------------------------------------------
 
@@ -1843,6 +1846,19 @@ func hire_guard() -> void:
 	if net != null and is_scarce() and gods_panel == null and int(net.me_faction) != Net.FACTION_MERCHANTS:
 		_hired_at = Time.get_ticks_msec()
 		net.send_command({"t": "cmd", "type": "trade", "act": 33})
+
+var _offered_at := -10000      # when P was last pressed (ms), so that a refusal can say what Delphi wants
+var delphi_rests_until := 0    # ms: when Delphi will take another of our offerings
+
+## Late Silver and the other city's goods, given for Kleos (docs/features/offering.md).
+func make_offering() -> void:
+	if net != null and is_scarce() and gods_panel == null:
+		_offered_at = Time.get_ticks_msec()
+		net.send_command({"t": "cmd", "type": "trade", "act": 34})
+
+## What an offering costs this city, in words.
+func offering_price() -> String:
+	return "80 Silver + %s" % ("3 timber" if athens else "4 Arms")
 
 func sign_pact() -> void:
 	if net != null and is_scarce() and gods_panel == null:

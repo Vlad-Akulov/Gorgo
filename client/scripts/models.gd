@@ -43,16 +43,6 @@ static func has(entity: String) -> bool:
 	return _manifest.has(entity) and FileAccess.file_exists(_file_of(entity))
 
 
-static func height_of(entity: String, default := 1.0) -> float:
-	_load_manifest()
-	return float(_manifest.get(entity, {}).get("height_m", default))
-
-
-static func radius_of(entity: String, default := 0.5) -> float:
-	_load_manifest()
-	return float(_manifest.get(entity, {}).get("radius_m", default))
-
-
 static func _file_of(entity: String) -> String:
 	var rel := "assets/models/%s.glb" % entity
 	if _manifest.has(entity):

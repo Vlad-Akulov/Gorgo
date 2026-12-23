@@ -3,85 +3,13 @@
 #include <algorithm>
 #include <cmath>
 
+#include "sim_tuning.h"
+
 namespace gorgo::game {
 
-namespace {
+using namespace tuning;
 
-constexpr float kPi = 3.14159265358979f;
-constexpr float kHeroRadius = 0.5f;
-constexpr float kHeroSpeed = 12.0f;  // strictly faster than every unit (fastest is the runner at 10.5): a lone hero can always walk away
-constexpr float kJumpSpeed = 7.5f;
-constexpr float kGravity = 22.0f;
-constexpr float kRespawnSeconds = 5.0f;
-constexpr float kBashTime = 0.18f;
-constexpr float kSlingerCrowded = 7.0f;   // metres: nearer than this a slinger gives ground between stones
-constexpr float kBackpedal = 0.7f;        // of walking speed while facing the hero
-constexpr float kDrummerCrowded = 10.0f;  // metres: an idle drummer keeps this far from the hero
-constexpr float kSlingLead = 0.5f;        // of the stone's flight: half of where a running hero will be
-constexpr float kFanFrom = 4.0f, kFanTo = 25.0f, kFanWidth = 6.0f, kFanPack = 8.0f;  // a pack comes in from the sides
-constexpr float kWallFrom = 5.0f, kWallTo = 25.0f;  // Shieldwalls this far out form up before closing
-constexpr float kWallMates = 8.0f, kWallGap = 1.3f, kWallStep = 2.0f;
-constexpr float kGuardSpeed = 0.6f;    // of walking speed with the shield up: still 7 m/s
-constexpr float kTowerMuzzle = 6.0f;   // metres above the ground a tower's bolt leaves from
-constexpr float kBashSpeed = 22.0f;
-constexpr float kBashReach = 3.0f;
-constexpr float kBodyGap = 0.15f;    // metres kept between a unit and the Spartan (less than the slack in its reach)
-constexpr float kBodyShove = 0.2f;   // and how fast, per tick, one that is inside him gives way
-// Shieldwall counterplay: the shield stops 45% of a javelin from the front, a bash breaks it for a while
-// (full damage and slowed), and a hit in the back does double.
-constexpr float kShieldBreakTime = 3.0f;
-constexpr float kSeenLag = 0.15f;  // how far behind Unit::seen trails, in seconds
-constexpr float kBrokenSpeedFactor = 0.5f;
-constexpr float kBashKnockback = 3.0f;
-constexpr float kPlantPeriod = 8.0f;
-constexpr float kStandardSpacing = 20.0f;
-constexpr int kMaxStandards = 2;
-constexpr int kStandardHp = 500;
-constexpr float kStandardRadius = 1.0f;
-constexpr int kToothFieldHp = 500;
-constexpr float kVillageRadius = 26.0f;   // Theban-side mines are pulled to within this of the start
-constexpr int kTowerHp = 600;             // the village tower: a hero has to bring it down with javelins
-constexpr float kTowerRange = 42.0f;      // metres; needs a clear line to the hero
-constexpr float kTowerPeriod = 0.9f;      // seconds between shots
-constexpr int kTowerDamage = 40;          // a hero has 100 hp: three shots, about 2 seconds, and he is dead
-constexpr int kTowerDamageEarly = 100;    // in the build-up window a single bolt kills
-constexpr float kTowerEarlySeconds = 240.0f;
-constexpr float kToothFieldRadius = 2.0f;
-constexpr size_t kSowQueueMax = 4;
-constexpr size_t kMaxPlayers = 8;
-constexpr float kAggroIdle = 30.0f;
-constexpr float kAggroAttackMove = 20.0f;
-constexpr float kLeash = 60.0f;
-// A Move/AttackMove ends when the unit is this close to its goal, or when it has been unable to make
-// progress for kStallTime seconds while within kCrowdArrive of it (a crowd fills the destination, so
-// the rear units can never get within kArriveRadius), or for kGiveUpTime seconds anywhere else.
-constexpr float kArriveRadius = 1.5f;
-constexpr float kCrowdArrive = 10.0f;
-constexpr float kStallTime = 1.2f;
-constexpr float kStallWindow = 0.4f;
-constexpr float kGiveUpTime = 4.0f;
-constexpr float kBaseBronzePerSecond = 2.0f;   // a trickle: real income comes from workers
-constexpr int kWorkersPerMine = 3;             // more than this at one mine add nothing
-constexpr float kMineRadius = 8.0f;        // who is "at" a mine
-constexpr float kMineClaimTime = 6.0f;     // Thebans alone at a mine that is nobody's
-constexpr float kMineRaidTime = 4.0f;      // the hero alone at a Theban mine
-constexpr int kKleosMineRaid = 3;
-constexpr int kFieldCost = 90;
-constexpr float kFieldBuildTime = 10.0f;
-constexpr size_t kMaxFields = 4;           // tooth fields per Theban player, the two starting ones included
-constexpr float kFieldReach = 30.0f;       // a new field goes up within this of something already theirs
-constexpr int kKleosHeroKill = 40;        // first hero death; each later one is worth kKleosHeroKillStep less ...
-constexpr int kKleosHeroKillStep = 14;
-constexpr int kKleosHeroKillMin = 4;      // ... down to this, so hunting the hero is not a quick win
-constexpr float kRespawnShield = 3.0f;    // seconds a respawned hero cannot be hurt
-constexpr size_t kPopCap = 80;            // live plus queued Theban units per player
-constexpr int kKleosStandardKill = 50;
-constexpr int kKleosToothFieldKill = 15;
-constexpr float kStandardKleosPeriod = 5.0f;
-constexpr size_t kMaxCommandUnits = 64;
-constexpr size_t kMaxQueuedInputs = 6;
-constexpr size_t kDrainAbove = 2;      // more waiting than this: apply an extra input now and then
-constexpr uint64_t kDrainEvery = 6;    // ... on every sixth tick, so at most about 17% faster than real time
+namespace {
 
 const UnitStats kStats[] = {
     {},                                                // index 0 unused
@@ -95,10 +23,6 @@ const UnitStats kStats[] = {
     {600, 9.0f, 0.6f, 35, 0.8f, 0.8f, 70, 3.0f, 3},    // guard: the Merchants' hired blade. Tough and hits hard, quick but slower than a hero (12 m/s)
     {320, 6.5f, 0.5f, 18, 1.0f, 0.7f, 70, 4.5f, 2},    // hoplite: Athens' citizen soldier, solid and quick enough to chase; costs an Arm as well as Bronze
 };
-
-float yaw_to_radians(uint16_t yaw) { return float(yaw) * (2.0f * kPi / 65536.0f); }
-Vec2 direction_of(float angle) { return {std::cos(angle), std::sin(angle)}; }
-float dot(Vec2 a, Vec2 b) { return a.x * b.x + a.y * b.y; }
 
 }  // namespace
 
@@ -233,8 +157,8 @@ uint8_t Sim::add_player(Faction faction, const std::string& name, bool bot) {
             b.faction = Faction::Thebes;
             b.owner = player.index;
             b.pos = map_->nearest_walkable(at);
-            b.hp = tower ? kTowerHp : kToothFieldHp;
-            if (tower) b.kleos_in = kTowerPeriod;
+            b.hp = tower ? config_.tower.hp : kToothFieldHp;
+            if (tower) b.kleos_in = config_.tower.period;
             buildings_[b.id] = b;
         };
         raise(BuildingKind::ToothField, start + Vec2{-4.0f, -6.0f}, false);
@@ -273,8 +197,8 @@ uint8_t Sim::add_player(Faction faction, const std::string& name, bool bot) {
             t.faction = Faction::Thebes;
             t.owner = player.index;
             t.pos = map_->nearest_walkable(start + toward * 12.0f + side * lateral);
-            t.hp = kTowerHp;
-            t.kleos_in = kTowerPeriod;
+            t.hp = config_.tower.hp;
+            t.kleos_in = config_.tower.period;
             buildings_[t.id] = t;
         }
         if (config_.economy.scarce) {  // two workers and a runner
@@ -744,9 +668,8 @@ void Sim::fire_javelin_dir(Hero& h, Vec2 dir, int damage_pct, const WeaponDef& w
         launch_projectile(h, w, std::atan2(dir.y, dir.x), damage_pct);
         return;
     }
-    // Inside the Labyrinth javelins are still instant rays, against the Labyrinth's own (shifted) walls.
-    const bool inside = maze_ != nullptr;
-    const float wall = inside ? maze_->ray_distance(h.pos - Vec2{kMazeWorldX, 0}, dir, javelin_range(h.owner)) : map_->ray_distance(h.pos, dir, javelin_range(h.owner));
+    // Inside the Labyrinth javelins are still instant rays, against the Labyrinth's own walls.
+    const float wall = sight(h.pos, dir, javelin_range(h.owner));
 
     struct Hit {
         float t = 1e30f;
@@ -773,7 +696,7 @@ void Sim::fire_javelin_dir(Hero& h, Vec2 dir, int damage_pct, const WeaponDef& w
     for (auto& [id, b] : beasts_)
         if (b.hp > 0) consider(id, b.pos, beast_radius(b), false, true);
 
-    if (inside && boss_.alive && boss_.hp > 0) consider(kMinotaurEventId, boss_.pos, 0.9f, false, false, true);
+    if (maze_ && boss_.alive && boss_.hp > 0) consider(kMinotaurEventId, boss_.pos, 0.9f, false, false, true);
 
     const float travelled = best.id ? best.t : wall;
     emit({Event::Type::Fire, h.id, h.owner, h.pos, dir, int(travelled * 100.0f)});
@@ -964,349 +887,6 @@ void Sim::damage_hero(Hero& h, int amount, int kleos_pct, bool armored) {
     }
 }
 
-// ---- units ---------------------------------------------------------------------
-
-bool Sim::find_target(const Unit& u, float range, uint32_t& out) const {
-    float best = 1e30f;
-    bool found = false;
-    for (const auto& [id, h] : heroes_) {
-        if (!h.alive || h.shield > 0 || spares(u.owner, h)) continue;
-        const float d = distance(u.pos, h.pos) - kHeroRadius;
-        if (d <= range && d < best && (!in_maze(u.pos) || distance(u.pos, h.pos) < 0.1f || sight(u.pos, normalized(h.pos - u.pos), distance(u.pos, h.pos)) >= distance(u.pos, h.pos) - 0.1f))
-            best = d, out = id, found = true;
-    }
-    // Down below a den's beast is as much an enemy as the Spartan; up here fighters go for the Hydra on sight
-    // (its adamantium is worth it), and leave the lesser beasts until one bites them.
-    for (const auto& [id, b] : beasts_) {
-        if (b.hp <= 0 || u.kind == UnitKind::Worker || in_maze(u.pos) != in_maze(b.pos) || (!in_maze(u.pos) && b.kind != kHydra)) continue;
-        const float away = distance(u.pos, b.pos), d = away - (beast_radius(b) - 0.1f);
-        if (d <= range && d < best && (away < 0.1f || sight(u.pos, normalized(b.pos - u.pos), away) >= away - 0.1f)) best = d, out = id, found = true;
-    }
-    for (const auto& [id, b] : buildings_) {
-        if (b.faction != Faction::Sparta || b.hp <= 0) continue;
-        const float d = distance(u.pos, b.pos) - kStandardRadius;
-        if (d <= range && d < best) best = d, out = id, found = true;
-    }
-    return found;
-}
-
-// A drummer left to itself edges away from the hero, so he has to get past the others to silence it.
-void Sim::keep_clear(Unit& u, float dt) {
-    for (const auto& [id, h] : heroes_) {
-        if (!h.alive || spares(u.owner, h) || distance(u.pos, h.pos) >= kDrummerCrowded) continue;
-        const float speed = stats_of(u.kind).speed * kBackpedal * (u.chill > 0 ? 0.5f : 1.0f) * god_pace();
-        const Vec2 next = slide(u.pos, normalized(u.pos - h.pos) * (speed * dt), stats_of(u.kind).radius);
-        u.moving = distance(next, u.pos) > 1e-3f;
-        u.heading = std::atan2(h.pos.y - u.pos.y, h.pos.x - u.pos.x);
-        u.pos = next;
-        return;
-    }
-}
-
-// Runners and hoplites that hunt the hero together do not queue up behind one another: some swing left, some right,
-// and they close in as they arrive. One on its own comes straight.
-Vec2 Sim::flank_point(const Unit& u, Vec2 prey) const {
-    if (u.kind == UnitKind::Shieldwall) return wall_point(u, prey);
-    if (u.kind != UnitKind::Runner && u.kind != UnitKind::Hoplite) return prey;
-    const float d = distance(u.pos, prey);
-    const int side = int(u.id % 3) - 1;
-    if (side == 0 || d < kFanFrom || d > kFanTo) return prey;
-    bool pack = false;
-    for (const auto& [id, o] : units_)
-        if (id != u.id && o.hp > 0 && o.owner == u.owner && o.order == Unit::Order::Attack && o.target == u.target && distance(o.pos, u.pos) < kFanPack) {
-            pack = true;
-            break;
-        }
-    if (!pack) return prey;
-    const Vec2 to = (prey - u.pos) * (1.0f / d);
-    const float wide = std::min(d * 0.45f, kFanWidth) * float(side);
-    const Vec2 spot = push_clear(prey + Vec2{-to.y, to.x} * wide, stats_of(u.kind).radius);
-    const float reach = distance(prey, spot);  // never a flank on the far side of a wall from him
-    return reach > 0.1f && sight(prey, (spot - prey) * (1.0f / reach), reach) >= reach - 0.1f ? spot : prey;
-}
-
-// Shieldwalls after the same hero advance abreast: each takes its place in a line across the way to him, a step ahead
-// of where the group is now. Close up, every one goes straight at him.
-Vec2 Sim::wall_point(const Unit& u, Vec2 prey) const {
-    const float d = distance(u.pos, prey);
-    if (d < kWallFrom || d > kWallTo) return prey;
-    Vec2 sum{0, 0};
-    int count = 0, place = 0;
-    for (const auto& [id, o] : units_) {
-        if (o.hp <= 0 || o.kind != UnitKind::Shieldwall || o.owner != u.owner || distance(o.pos, u.pos) > kWallMates) continue;
-        if (id != u.id && (o.order != Unit::Order::Attack || o.target != u.target)) continue;
-        sum = sum + o.pos, ++count;
-        if (id < u.id) ++place;
-    }
-    if (count < 2) return prey;
-    const Vec2 middle = sum * (1.0f / float(count));
-    const Vec2 front = normalized(prey - middle);
-    const float across = (float(place) - 0.5f * float(count - 1)) * kWallGap;
-    const Vec2 spot = push_clear(middle + front * kWallStep + Vec2{-front.y, front.x} * across, stats_of(u.kind).radius);
-    const float reach = distance(u.pos, spot);
-    return reach > 0.1f && sight(u.pos, (spot - u.pos) * (1.0f / reach), reach) >= reach - 0.1f ? spot : prey;
-}
-
-void Sim::follow_path(Unit& u, float speed, float dt) {
-    float budget = speed * dt;
-    u.moving = false;
-    while (budget > 1e-4f && u.path_index < u.path.size()) {
-        const Vec2 wp = u.path[u.path_index];
-        const Vec2 to = wp - u.pos;
-        const float d = length(to);
-        // A corner of the route can be held by a neighbour who wants the same spot: once progress has stalled, being
-        // close is enough to go on to the next one (never for the last, the destination itself).
-        if (d <= 0.05f || (u.stall > 0 && d <= kArriveRadius && u.path_index + 1 < u.path.size())) {
-            ++u.path_index;
-            continue;
-        }
-        const float step = std::min(budget, d);
-        const Vec2 dir = to * (1.0f / d);
-        const Vec2 next = slide(u.pos, dir * step, stats_of(u.kind).radius);
-        u.heading = std::atan2(dir.y, dir.x);
-        u.moving = true;
-        if (distance(next, u.pos) < step * 0.25f) {  // blocked: ask for a new path soon
-            u.repath_in = std::min(u.repath_in, 0.1f);
-            u.pos = next;
-            return;
-        }
-        u.pos = next;
-        budget -= step;
-        if (step >= d - 1e-4f) ++u.path_index;
-    }
-}
-
-void Sim::tick_units(float dt) {
-    const float catch_up = std::min(1.0f, dt / kSeenLag);
-    for (auto& [id, u] : units_) {
-        if (distance(u.seen, u.pos) > 4.0f) u.seen = u.pos;  // new, or moved in one jump
-        else u.seen = u.seen + (u.pos - u.seen) * catch_up;
-        tick_unit(u, dt);
-    }
-    separate_units();
-}
-
-bool Sim::drum_near(const Unit& u) const {
-    if (u.kind == UnitKind::Drummer) return false;
-    const float r = config_.abilities.drum_radius;
-    for (const auto& [id, d] : units_)
-        if (d.kind == UnitKind::Drummer && d.hp > 0 && d.owner == u.owner && distance(d.pos, u.pos) <= r) return true;
-    return false;
-}
-
-bool Sim::drummed(uint32_t unit_id) const {
-    auto it = units_.find(unit_id);
-    return it != units_.end() && drum_near(it->second);
-}
-
-void Sim::war_cry(Hero& h) {
-    h.cry_cd = config_.abilities.cry_cooldown_s;
-    int stunned = 0;
-    for (auto& [id, u] : units_) {
-        if (u.hp <= 0 || distance(u.pos, h.pos) > config_.abilities.cry_radius) continue;
-        u.stun = config_.abilities.cry_stun_s;
-        u.path.clear();
-        ++stunned;
-    }
-    emit({Event::Type::WarCry, h.id, h.owner, h.pos, {}, stunned});
-    // The Spartan's answer to a doctrine of the field (Phalanx, Sappers, Hounds): catch enough of those holding it.
-    for (Player& p : players_) {
-        if (p.faction != Faction::Thebes || p.doctrine_left <= 0 || p.doctrine > 3) continue;
-        int caught = 0;
-        for (const auto& [id, u] : units_) caught += u.owner == p.index && u.hp > 0 && distance(u.pos, h.pos) <= config_.abilities.cry_radius;
-        if (caught >= config_.doctrine.cry_breaks_units) end_doctrine(p, true);
-    }
-}
-
-void Sim::tick_unit(Unit& u, float dt) {
-    if (u.hp <= 0) return;
-    const UnitStats& s = stats_of(u.kind);
-    u.cooldown = std::max(0.0f, u.cooldown - dt);
-    u.hurt = std::max(0.0f, u.hurt - dt);
-    u.shield_broken = std::max(0.0f, u.shield_broken - dt);
-    u.stun = std::max(0.0f, u.stun - dt);
-    u.repath_in -= dt;
-    u.moving = false;
-    u.rush_cd = std::max(0.0f, u.rush_cd - dt);
-    if (u.stun > 0) {  // a war cry rooted it
-        u.windup = u.rush_left = 0;
-        return;
-    }
-    const bool deep = maze_ && in_maze(u.pos);
-    if (deep && !tick_below(u, dt)) return;
-    if (tick_rush(u, dt)) return;
-    if (u.escort) follow_escort(u);
-    const bool beat = drum_near(u);  // inside a friendly drummer's aura
-    const float beat_speed = beat ? 1.0f + 0.01f * float(config_.abilities.drum_speed_pct) : 1.0f;
-    const int beat_damage = beat ? s.damage * (100 + config_.abilities.drum_damage_pct) / 100 : s.damage;
-
-    if (deep && (u.kind == UnitKind::Worker || u.kind == UnitKind::Trader)) {  // no work down here: orders only
-        if (u.order == Unit::Order::Idle) return;
-    } else if (u.kind == UnitKind::Worker) {  // workers never fight: no aggro, they go to work when idle
-        if (u.order == Unit::Order::Idle) {
-            u.cooldown -= 0;  // (cooldown unused by workers; the repath timer paces the search)
-            if (u.repath_in <= 0) {
-                assign_worker(u);
-                u.repath_in = 1.0f;
-            }
-            if (u.order == Unit::Order::Idle) return;
-        }
-    } else if (u.kind == UnitKind::Trader) {  // traders never fight; loaded and idle they go to the port
-        tick_trader(u);
-    } else if (u.kind != UnitKind::Drummer && (u.order == Unit::Order::Idle || u.order == Unit::Order::AttackMove)) {
-        uint32_t t;
-        if (find_target(u, u.order == Unit::Order::Idle ? kAggroIdle : kAggroAttackMove, t)) {
-            u.resume_attack_move = u.order == Unit::Order::AttackMove;
-            u.order = Unit::Order::Attack;
-            u.target = t;
-            u.path.clear();
-            u.repath_in = 0;
-        }
-    }
-
-    switch (u.order) {
-        case Unit::Order::Idle:
-            if (u.kind == UnitKind::Drummer) keep_clear(u, dt);
-            return;
-        case Unit::Order::Move:
-        case Unit::Order::AttackMove: {
-            const Vec2 goal = push_clear(u.goal, s.radius);  // an order onto a building means up to its wall
-            const float to_goal = distance(u.pos, goal);
-            if (to_goal <= kArriveRadius) {
-                u.order = Unit::Order::Idle;
-                u.path.clear();
-                return;
-            }
-            if (u.path_index >= u.path.size() && u.repath_in <= 0) {
-                u.path = path_between(u.pos, goal, s.radius);
-                u.path_index = 0;
-                u.repath_in = 0.5f;
-                if (u.path.empty()) {
-                    u.order = Unit::Order::Idle;  // no way there
-                    return;
-                }
-            }
-            follow_path(u, s.speed * beat_speed * (u.kind == UnitKind::Guard ? 1.0f : unit_speed_mult(u.owner) * (is_spearman(u.kind) ? 1.0f + 0.01f * float(config_.tannery.march_pct_per_level * march_level(u.owner)) : 1.0f)) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f) * (u.chill > 0 ? 0.5f : 1.0f) * god_pace(), dt);
-            // Progress is judged on net displacement over short windows: a unit shoving into a crowd moves
-            // every tick and is pushed back every tick, so per-tick movement would look like progress.
-            u.stall_clock += dt;
-            if (u.stall_clock >= kStallWindow) {
-                if (distance(u.pos, u.stall_ref) < 0.25f * s.speed * u.stall_clock) u.stall += u.stall_clock;
-                else u.stall = 0;
-                u.stall_clock = 0;
-                u.stall_ref = u.pos;
-            }
-            if (u.stall >= kGiveUpTime || (u.stall >= kStallTime && distance(u.pos, u.goal) <= kCrowdArrive)) {
-                u.order = Unit::Order::Idle;
-                u.path.clear();
-                u.stall = 0;
-            }
-            return;
-        }
-        case Unit::Order::Attack: {
-            Vec2 tpos;
-            float tradius = 0;
-            Hero* hero = nullptr;
-            Building* building = nullptr;
-            if (auto h = heroes_.find(u.target); h != heroes_.end() && h->second.alive && !spares(u.owner, h->second)) {
-                hero = &h->second, tpos = hero->pos, tradius = kHeroRadius;
-            } else if (auto b = buildings_.find(u.target); b != buildings_.end() && b->second.hp > 0) {
-                building = &b->second, tpos = building->pos, tradius = kStandardRadius;
-            }
-            Beast* beast = nullptr;
-            if (auto b = beasts_.find(u.target); b != beasts_.end() && b->second.hp > 0) beast = &b->second, tpos = beast->pos, tradius = beast_radius(*beast) - 0.1f;
-            if ((!hero && !building && !beast) || distance(u.pos, tpos) > kLeash) {
-                u.target = 0;
-                u.path.clear();
-                u.order = u.resume_attack_move ? Unit::Order::AttackMove : Unit::Order::Idle;
-                u.repath_in = 0;
-                u.stall = 0;
-                return;
-            }
-            const float edge = distance(u.pos, tpos) - tradius - s.radius;
-            // A ranged unit (slinger) needs a clear line; the others reach only a few steps.
-            const bool clear = s.reach < 4.0f || sight(u.pos, normalized(tpos - u.pos), distance(u.pos, tpos)) >= distance(u.pos, tpos) - 0.1f;
-            if (hero) {
-                maybe_rush(u, *hero);
-                if (u.windup > 0) return;
-            }
-            if (edge <= s.reach + 0.35f && clear) {  // a little slack so a crowd's shoving does not flip it between hit and step
-                u.heading = std::atan2(tpos.y - u.pos.y, tpos.x - u.pos.x);
-                if (u.cooldown <= 0) {
-                    u.cooldown = s.period;
-                    if (s.reach >= 4.0f) emit({Event::Type::Fire, u.id, u.owner, u.pos, normalized(tpos - u.pos), int(distance(u.pos, tpos) * 100.0f)});  // the sling stone, for the client's tracer
-                    if (beast) hit_beast(beast->id, beast->kind == kHydra ? beat_damage * kHydraHide / 100 : beat_damage, u.owner);
-                    else if (hero && s.reach >= 4.0f) launch_at_hero(*hero, u.pos, 1.5f, u.owner, kStoneCode, beat_damage, kSlingLead * distance(u.pos, hero->pos) / kStone.speed, 100, true);
-                    else if (hero) damage_hero(*hero, shield_faces(*hero, normalized(hero->pos - u.pos)) ? beat_damage / 2 : beat_damage);
-                    else damage_building(*building, beat_damage, 255);
-                }
-                if (hero && u.kind == UnitKind::Slinger && edge < kSlingerCrowded) {  // slower backwards than he is forwards
-                    const Vec2 away = normalized(u.pos - tpos);
-                    const Vec2 next = slide(u.pos, away * (s.speed * kBackpedal * beat_speed * (u.chill > 0 ? 0.5f : 1.0f) * god_pace() * dt), s.radius);
-                    u.moving = distance(next, u.pos) > 1e-3f;
-                    u.pos = next;
-                }
-                return;
-            }
-            if (u.repath_in <= 0 || u.path_index >= u.path.size()) {
-                // A straight line is the common case; only use the grid search when something is in the way.
-                u.path = path_between(u.pos, hero ? flank_point(u, tpos) : tpos, s.radius);
-                u.path_index = 0;
-                u.repath_in = 0.4f;
-            }
-            follow_path(u, s.speed * beat_speed * unit_speed_mult(u.owner) * (is_spearman(u.kind) ? 1.0f + 0.01f * float(config_.tannery.march_pct_per_level * march_level(u.owner)) : 1.0f) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f) * (u.chill > 0 ? 0.5f : 1.0f) * god_pace(), dt);
-            if (hero && u.kind == UnitKind::Shieldwall && distance(u.pos, tpos) < kWallTo) u.heading = std::atan2(tpos.y - u.pos.y, tpos.x - u.pos.x);  // shields front, whichever way the feet go
-            return;
-        }
-    }
-}
-
-void Sim::separate_units() {
-    // Units must not stack on one point. Every overlap adds a push to each unit; the pushes are summed,
-    // softened and capped, then applied once. Resolving pair by pair at full strength made big crowds
-    // vibrate: each unit was shoved by many neighbours in turn and walked back the next tick.
-    std::vector<Unit*> list;
-    list.reserve(units_.size());
-    for (auto& [id, u] : units_)
-        if (u.hp > 0) list.push_back(&u);
-    std::vector<Vec2> push(list.size(), Vec2{0, 0});
-    for (size_t i = 0; i < list.size(); ++i) {
-        for (size_t j = i + 1; j < list.size(); ++j) {
-            const Unit &a = *list[i], &b = *list[j];
-            const float min_d = stats_of(a.kind).radius + stats_of(b.kind).radius;
-            Vec2 d = b.pos - a.pos;
-            if (std::abs(d.x) >= min_d || std::abs(d.y) >= min_d) continue;
-            const float dist = length(d);
-            if (dist >= min_d) continue;
-            d = dist < 1e-4f ? Vec2{1, 0} : d * (1.0f / dist);
-            const float p = (min_d - dist) * 0.25f;
-            push[i] = push[i] + d * -p;
-            push[j] = push[j] + d * p;
-        }
-    }
-    constexpr float kMaxPush = 0.06f;  // metres per tick: a crowd drifts apart, it does not snap
-    for (size_t i = 0; i < list.size(); ++i) {
-        const float len = length(push[i]);
-        if (len < 1e-5f) continue;
-        if (len > kMaxPush) push[i] = push[i] * (kMaxPush / len);
-        list[i]->pos = slide(list[i]->pos, push[i], stats_of(list[i]->kind).radius);
-    }
-    // Nor may one stand inside the Spartan, where it fills his whole view. Only the unit gives way, so what the
-    // Spartan's own client predicts stays true.
-    for (const auto& [hid, h] : heroes_) {
-        if (!h.alive || (!in_maze(h.pos) && h.z - map_->ground_height(h.pos) > 1.5f)) continue;  // (not while he sails over)
-        for (Unit* u : list) {
-            const float radius = stats_of(u->kind).radius;
-            const float min_d = radius + kHeroRadius + kBodyGap;
-            const Vec2 d = u->pos - h.pos;
-            const float dist = length(d);
-            if (dist >= min_d) continue;
-            const Vec2 away = dist < 1e-4f ? Vec2{std::cos(h.yaw), std::sin(h.yaw)} : d * (1.0f / dist);
-            u->pos = slide(u->pos, away * std::min(min_d - dist, kBodyShove), radius);
-        }
-    }
-}
-
 // ---- buildings, economy, match ----------------------------------------------------
 
 void Sim::tick_buildings(float dt) {
@@ -1325,7 +905,7 @@ void Sim::tick_buildings(float dt) {
             b.kleos_in -= dt;
             if (b.kleos_in > 0) continue;
             Hero* target = nullptr;
-            float best = kTowerRange;
+            float best = config_.tower.range;
             for (auto& [hid, h] : heroes_) {
                 if (!h.alive || spares(b.owner, h)) continue;
                 const float d = distance(h.pos, b.pos);
@@ -1335,11 +915,11 @@ void Sim::tick_buildings(float dt) {
                 best = d, target = &h;
             }
             if (!target) { b.kleos_in = 0.2f; continue; }
-            b.kleos_in = kTowerPeriod;
+            b.kleos_in = config_.tower.period;
             emit({Event::Type::Fire, b.id, b.owner, b.pos, normalized(target->pos - b.pos), int(best * 100.0f)});  // the far views' tracer
-            const bool early = in_buildup() || config_.match_seconds - seconds_left_ < kTowerEarlySeconds;
+            const bool early = in_buildup() || config_.match_seconds - seconds_left_ < config_.tower.early_seconds;
             // bronze bolts punch through armor, but a shield turns them
-            launch_at_hero(*target, b.pos, kTowerMuzzle, b.owner, kBoltCode, early ? kTowerDamageEarly : kTowerDamage, 0.15f, 100, false);
+            launch_at_hero(*target, b.pos, kTowerMuzzle, b.owner, kBoltCode, early ? config_.tower.damage_early : config_.tower.damage, 0.15f, 100, false);
             continue;
         }
         if (b.build_left > 0) {

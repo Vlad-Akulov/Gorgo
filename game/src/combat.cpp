@@ -282,7 +282,7 @@ void Sim::swing_weapon(Hero& h, const WeaponDef& w) {
         const Vec2 v = at - h.pos;
         const float d = length(v);
         if (d > reach + radius) return false;
-        if (below && d > 0.3f && maze_->ray_distance(h.pos - Vec2{kMazeWorldX, 0}, normalized(v), d) < d - radius) return false;  // a wall is in the way
+        if (below && d > 0.3f && sight(h.pos, normalized(v), d) < d - radius) return false;  // a wall is in the way
         return d < 0.3f || dot2(normalized(v), dir) >= half_cos;
     };
     for (auto& [id, u] : units_) {

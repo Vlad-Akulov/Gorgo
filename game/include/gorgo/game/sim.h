@@ -189,6 +189,7 @@ struct Event {
         HarbourFee,       // Corinth changed its cut of the cities\' port sales: value = percent
         GuardHired,       // a city hired a Merchant guard: a = the guard's unit id, b = the city's player, value = what it paid
         ImportLanded,     // a Merchant ship brought goods: a = the Import, b = the city's player, value = how much
+        Offering,         // a city made an offering at Delphi: b = the city's player, value = the Kleos it earned
     };
     Type type = Type::Fire;
     uint32_t a = 0, b = 0;
@@ -235,6 +236,16 @@ struct EconomyConfig {
     bool scarce = false;
 };
 
+// The village towers, which shoot at the Spartan.
+struct TowerConfig {
+    int hp = 600;                  // a hero has to bring it down with javelins
+    float range = 42.0f;           // metres; needs a clear line to the hero
+    float period = 0.9f;           // seconds between shots
+    int damage = 40;               // a hero has 100 hp: three shots, about 2 seconds, and he is dead
+    int damage_early = 100;        // in the build-up window a single bolt kills
+    float early_seconds = 240.0f;
+};
+
 struct SimConfig {
     double tick_hz = 60.0;
     float match_seconds = 600.0f;
@@ -253,6 +264,7 @@ struct SimConfig {
     TanneryConfig tannery;
     AdamantConfig adamant;
     EconomyConfig economy;
+    TowerConfig tower;
 };
 
 // Rewrites every price and income that touches the two cities' purses when economy.scarce is set.
@@ -406,6 +418,7 @@ struct Player {
     float doctrine_left = 0, doctrine_cd = 0;
     ArmsPolicy arms_policy = ArmsPolicy::Fair;  // Athens: what it asks of Thebes for an Arm
     float arms_policy_cd = 0;
+    float offering_cd = 0;              // a city: seconds until Delphi will take another offering
     bool grain_kept = false;            // Athens: the Farms are closed to Theban Traders
     bool market_first = false;          // Athens: Grain goes to the port, not the Workshop
     bool sells_timber = true;           // Thebes: whether Athenian Traders may buy wood at the Sawmills
@@ -609,7 +622,6 @@ public:
     bool shop_open() const;
     // ---- the Merchants (merchants.h)
     bool has_merchants() const;
-    bool is_rts(uint8_t player) const { return player < players_.size() && (players_[player].faction == Faction::Thebes || players_[player].faction == Faction::Athens); }  // seats that sow units
     bool has_athens() const { return athens_present(); }
     int theban_growth_halves() const { return growth_halves_; }  // Kleos from building and raising, in halves
     int manned_mines() const;                                // Theban mines with a Theban unit at them
@@ -636,7 +648,6 @@ public:
     const MerchantState& merchant() const { return merchant_; }
     bool ship_at(size_t i, Vec2& out) const;  // where the i-th sailing is on the water
     int festival_price() const { return config_.merchants.festival_cost * (1 + std::min(merchant_.festivals, 4)); }
-    int merchant_guards() const { return merchant_.guards; }
     // ---- the Gods
     bool has_gods() const;
     double devotion() const;
@@ -771,6 +782,7 @@ private:
     void tick_athenian_trader(Unit& u);
     bool fetch_timber(Unit& u);
     void tick_seizures();
+    CommandResult offering(uint8_t player_index);
     bool land_import(Import cargo);
     int stack_timber(uint8_t owner, int n);
     void festival_sale(Player& seller, int grain);

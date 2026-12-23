@@ -11,6 +11,7 @@ add_library(gorgo_game
     src/schema.cpp
     src/monsters.cpp
     src/sim.cpp
+    src/units.cpp
     src/trade.cpp
     src/world_events.cpp
     src/weapons.cpp

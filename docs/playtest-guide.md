@@ -14,6 +14,9 @@ Set `GODOT` if Godot 4.5 is not on your path. Pick a seat in the menu. **Esc** s
 
 ## First: Thebes (10 minutes)
 
+Every trade choice has a key, and also opens when you click the thing it belongs to: a yard, a Trader, the port, a guard
+([table](features/click-choices.md)). Did you find them that way, or did you still hunt for keys?
+
 You start with two Workers, a Runner, 4 silver and 4 wood.
 
 1. Click a Worker: a menu pops up. Build a Sawmill, then a Barracks.
@@ -71,6 +74,9 @@ they lead. While you have shut Thebes out, their fighters can seize your loaded 
 Once your city is full and Silver piles up, press **I** to [hire a Merchant guard](features/hired-guards.md). Was 120
 silver the right price, and did you send him with a Trader or keep him at home?
 
+With Silver to spare and the other city's goods, press **P** for an [offering at Delphi](features/offering.md). Thebes:
+did you pick an offering or two doctrines? Athens: did you have the timber when you wanted it?
+
 Loaded carts, sacks on porters' backs, spears and logs at a Workshop: could you read the trade from the camera alone?
 
 ## Then: the other seats (5 minutes each)
@@ -79,6 +85,8 @@ Loaded carts, sacks on porters' backs, spears and logs at a Workshop: could you 
 - **Merchants.** Keys 1-5 raise a price (Shift lowers), S ship, C caravan, G guard, B boycott, V festival. Key 5 is the
   cut you take when either city sells at the port ([features/harbour-fee.md](features/harbour-fee.md)); a
   [festival](features/festival.md) costs more each time. Does Silver still pile up, and did either city notice your fee?
+  When Silver piles up, **Z** ships Arms to Thebes and **X** timber to Athens ([imports](features/imports.md)): 8 Kleos, no
+  Silver back. Did you care which city you strengthened?
 - **Argo** (not on the menu): `tools/play.sh --argo`. Order your crew in turns and hold the star. It joins the same match as
   everyone else; is it worth keeping as a seat?
 

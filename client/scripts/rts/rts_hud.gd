@@ -527,6 +527,8 @@ func _refresh() -> void:
 				more.append("%s still fit (%d, needs adamantium)." % ["Champions" if view.athens else "Brutes", places])
 			if not view.athens:
 				more.append("Spare silver buys upgrades: send a unit to the Exchange.")
+			if bronze >= 80:
+				more.append("P makes an offering for Kleos (%s)." % view.offering_price())
 			sow_hint.text = "City full (%d/%d). %s" % [pop, pop_cap, " ".join(more)]
 	elif queued >= 4:
 		sow_hint.text = "Queue full."
@@ -766,6 +768,8 @@ func _update_doctrines(me: Dictionary) -> void:
 
 
 func _on_hud_event(ev: Dictionary) -> void:
+	if str(ev.get("type", "")) == "offering" and int(ev.get("b", -1)) == Net.me_player:
+		view.delphi_rests_until = Time.get_ticks_msec() + 120000
 	if str(ev.get("type", "")) == "doctrine_result" and int(ev.get("b", -1)) == Net.me_player:
 		var id := int(ev.get("a", 0))
 		_last_result = preload("res://scripts/world_events_hud.gd").doctrine_result(id, int(ev.get("value", 0)))
