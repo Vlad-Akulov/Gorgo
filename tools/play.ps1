@@ -128,6 +128,21 @@ function Start-Part($name, $path, $arguments) {
     Write-Host "$name pid $($p.Id) (log: $log)"
 }
 
+# For the host: the line a friend on the same home network types. Only home-network addresses are shown.
+function Show-JoinLine {
+    try {
+        $mine = @(Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway } | ForEach-Object { $_.IPv4Address.IPAddress } |
+            Where-Object { $_ -match '^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)' })
+    } catch { return }
+    if ($mine.Count -eq 0) { return }
+    $at = if ($Port -eq 7000) { '' } else { ":$Port" }
+    Write-Host ''
+    Write-Host 'Friends on the same home network can join with:' -ForegroundColor Cyan
+    foreach ($ip in $mine) { Write-Host "    .\tools\play.bat -Join $ip$at" -ForegroundColor Cyan }
+    Write-Host 'If Windows asks whether to let gorgo_server through the firewall, allow it on Private networks only.'
+    Write-Host ''
+}
+
 $code = 1
 try {
     if ($Join) {
@@ -138,6 +153,7 @@ try {
         if ($Argo) { $serverArgs += '--pocket-demo' }
         Start-Part 'server' (Find-Built 'gorgo_server') $serverArgs
         $server = "127.0.0.1:$Port"
+        if ($onWindows) { Show-JoinLine }
     }
     Start-Part 'bridge' (Find-Built 'gorgo_client_bridge') @('--server', $server)
     if ($Check) {
