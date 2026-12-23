@@ -79,6 +79,14 @@ void Sim::heal_hero(uint32_t hero_id) {
     if (auto it = heroes_.find(hero_id); it != heroes_.end() && it->second.alive) it->second.hp = hero_max_hp(it->second.owner);
 }
 
+void Sim::mend_hero(uint32_t hero_id, int hp) {
+    if (auto it = heroes_.find(hero_id); it != heroes_.end() && it->second.alive) it->second.hp = std::min(it->second.hp + hp, hero_max_hp(it->second.owner));
+}
+
+void Sim::chart_labyrinth(uint32_t hero_id) {
+    if (const auto it = heroes_.find(hero_id); it != heroes_.end() && it->second.owner < players_.size()) players_[it->second.owner].maze_map = true;
+}
+
 void Sim::pay_spartan(uint8_t player, int drachma, int kleos) {
     if (player >= players_.size()) return;
     players_[player].drachma += spartan_income(player, drachma);

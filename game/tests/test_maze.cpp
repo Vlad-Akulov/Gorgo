@@ -419,3 +419,31 @@ TEST(maze_a_den_shuts_its_hallways_until_the_beast_is_slain) {
     CHECK(host.step({}).shifted);
     CHECK(open_here() > 0);
 }
+
+TEST(maze_the_gods_can_turn_it_on_the_runner) {
+    MazeHost host(3, 0);
+    const Vec2 room = maze_to_world_pos(maze_cell_centre(gorgo::labyrinth::rooms::centre_cell(1), gorgo::labyrinth::rooms::centre_cell(1)));
+    const gorgo::labyrinth::rooms::Links before = host.links();
+    CHECK(host.turn({{1, room, false}}));
+    CHECK_EQ(host.sealed_room(), gorgo::labyrinth::rooms::room_index(1, 1));
+    CHECK(!host.turn({{1, room, false}}));  // one shutting at a time
+    for (int i = 0; i < MazeHost::kTurnTicks; ++i) host.step({{1, room, false}});
+    CHECK_EQ(host.sealed_room(), -1);
+    CHECK(!(host.links() == before));
+}
+
+TEST(maze_gardens_mend_and_the_stars_give_the_map) {
+    MazeHost host(3, 0);
+    const RoomPlan plan = maze_room_plan(3, 0);
+    const auto middle = [&](RoomKind kind) {
+        for (int room = 0; room < gorgo::labyrinth::rooms::kRoomCount; ++room)
+            if (plan.kind[size_t(room)] == kind)
+                return maze_to_world_pos(maze_cell_centre(gorgo::labyrinth::rooms::centre_cell(room % 7), gorgo::labyrinth::rooms::centre_cell(room / 7)));
+        return Vec2{};
+    };
+    int mended = 0, charted = 0;
+    for (int i = 0; i < 4 * MazeHost::kMendTicks; ++i) mended += int(host.step({{1, middle(RoomKind::Garden), false}}).mended.size());
+    CHECK_EQ(mended, 4);
+    for (int i = 0; i < 2 * MazeHost::kStarTicks; ++i) charted += int(host.step({{1, middle(RoomKind::Starlit), false}}).charted.size());
+    CHECK_EQ(charted, 1);
+}

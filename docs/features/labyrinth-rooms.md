@@ -31,6 +31,14 @@ slain, when the hero dies, or after 30 s; the den then lets heroes pass for 90 s
 hallway except the ones at the hero's own room. The way out pays 30 silver and 5 Kleos more for each den beast slain,
 treasure room and vault emptied on that visit. All numbers are guesses.
 
+Two of the quiet looks are worth finding: resting in a garden room heals 2 health a second, and standing 3 s in the
+starlit room's light gives Ariadne's map.
+
+## The Gods can turn it
+
+"Turn the Labyrinth" (70 Devotion, 45 s) warns for 2.5 s like other powers. Then a hero well inside a room is shut in for
+10 s and comes out to different hallways; a hero caught between rooms sees every hallway but the nearest move.
+
 ## How rooms look
 
 `maze_room_plan` (maze_host.h) says what every room is, from the match seed. The bridge sends it with the "maze" message

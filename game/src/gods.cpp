@@ -27,6 +27,7 @@ const PowerInfo kPowers[] = {
     {Power::RaiseCrag, 60, 20.0f, true, "Raise a crag", "a mountain bursts from the ground"},
     {Power::River, 100, 45.0f, true, "Loose a river", "water runs from the nearest shore to the point"},
     {Power::Pass, 80, 45.0f, true, "Cleave a pass", "a way opens through the mountain at the point"},
+    {Power::Turn, 70, 45.0f, false, "Turn the Labyrinth", "the room the runner is in shuts; then the hallways around him move"},
 };
 }  // namespace
 
@@ -204,6 +205,8 @@ CommandResult Sim::god_command(uint8_t player_index, const Command& c) {
     }
     if ((info->id == Power::RaiseCrag || info->id == Power::River || info->id == Power::Pass) && plan_terraform(info->id, c.target).empty())
         return CommandResult::Invalid;  // nothing would change there, or it would bury or cut off something
+    if (info->id == Power::Turn && std::none_of(heroes_.begin(), heroes_.end(), [](const auto& h) { return h.second.alive && in_maze(h.second.pos); }))
+        return CommandResult::Invalid;  // nobody to turn it on
     if (info->id == Power::Guide || info->id == Power::Mislead) {
         const CommandResult r = cast_whisper(info->id == Power::Guide);
         if (r != CommandResult::Ok) return r;  // nothing spent when nobody is inside the Labyrinth
@@ -359,6 +362,10 @@ void Sim::strike(const Omen& o) {
                 b.hp = int(float(config_.objectives.beast_hp) * beast_kind(b.kind).hp), b.pos = b.home, b.respawn = 0, b.chasing = false;
                 ++effect;
             }
+            break;
+        case Power::Turn:
+            ++maze_turns_;  // the Labyrinth itself belongs to the server (maze_server.cpp)
+            effect = 1;
             break;
         case Power::WakeMinotaur:
             if (!maze_) break;

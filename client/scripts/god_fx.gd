@@ -26,6 +26,7 @@ const POWERS := {
 	19: ["THE EARTH HEAVES", Color(0.8, 0.65, 0.45)],
 	20: ["WATERS ARE COMING", Color(0.25, 0.65, 0.95)],
 	21: ["THE MOUNTAIN SPLITS", Color(0.95, 0.75, 0.4)],
+	22: ["THE LABYRINTH TURNS", Color(0.75, 0.6, 0.9)],
 }
 
 var _ground: Callable  # (x, y) -> terrain height
@@ -509,7 +510,7 @@ func _on_event(ev: Dictionary) -> void:
 		5: _claws(at, maxf(radius, 4.0))
 		6: _still(at)
 		7: _rouse()
-		8: _minotaur(at)
+		8, 22: _minotaur(at)  # (both stir what is below: the gates show it)
 		9: _plague(at)
 		10: _seal(at)
 		20: _splash(at, maxf(radius, 6.0))

@@ -309,6 +309,7 @@ void Bot::think_gods(Sim& sim, uint8_t player) {
     // Hinder whoever is ahead; the dearer powers when Devotion allows.
     if (sparta_ahead) {
         if (cast(Power::GiantHunt)) return;  // late in the match: a giant after the leader (the server refuses it before its time)
+        if (hero_alive && in_maze(hero_pos) && cast(Power::Turn)) return;  // shut him in and move the ways
         if (hero_alive && in_maze(hero_pos) && cast(Power::Mislead)) return;  // a whisper that points him at the Minotaur
         if (hero_alive && sim.shop().exists() && distance(hero_pos, sim.shop().pos) <= 20.0f && cast(Power::MarketFever)) return;
         if (hero_alive && cast(Power::LameFoot)) return;

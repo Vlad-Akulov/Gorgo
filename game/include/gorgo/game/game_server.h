@@ -164,6 +164,7 @@ private:
     std::shared_ptr<MazeHost> maze_;
     uint32_t maze_entity_ = 0;
     uint32_t maze_vault_first_ = 0;  // ids of the four vault rows, then the heart row
+    int maze_turns_ = 0;             // the Gods' turns already carried out
     std::vector<uint32_t> maze_dens_;  // the beasts of the den rooms, in MazeHost::dens() order
     bool maze_boss_alive_ = true;
     int maze_wakes_ = 0;  // Gods' wake-the-Minotaur casts already applied to it
