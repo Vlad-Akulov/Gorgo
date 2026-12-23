@@ -100,7 +100,7 @@ void Bot::think_athens(Sim& sim, uint8_t player) {
     // (Only with Hoplites enough to guard the carts, or closing the Farms just hands Thebes the road.)
     int guards = 0;
     for (const auto& [id, u] : sim.units()) guards += u.owner == player && u.hp > 0 && u.kind == UnitKind::Hoplite;
-    const bool promised = sim.pact().state != PactState::Resting && sim.pact().kind == PactKind::Grain && sim.pact().athens_signed;
+    const bool promised = sim.pact().state != PactState::Resting && sim.pact().kind == PactKind::Grain;  // (open for the offer, and after)
     const bool keep = !promised && sim.kleos(Faction::Thebes) > sim.kleos(Faction::Athens) + 60 && guards >= 4;
     const bool market = sim.merchant().festival_left > 0 && sim.kleos(Faction::Merchants) <= sim.kleos(Faction::Athens);
     for (const auto& [now, wanted, act] : {std::tuple{p.grain_kept, keep, kGrainAct}, std::tuple{p.market_first, market, kForgeAct}}) {
