@@ -4,6 +4,9 @@
 #include <algorithm>
 #include <cmath>
 #include <iterator>
+#include <map>
+
+#include "sim_tuning.h"
 
 namespace gorgo::game {
 
@@ -116,6 +119,7 @@ void Bot::safe_passage(Sim& sim, uint8_t player) {
 void Bot::think_athens(Sim& sim, uint8_t player) {
     if (clock_ < next_athens_) return;
     next_athens_ = clock_ + 2.0;
+    task_workers(sim, player);
     const AthensConfig& a = sim.config().athens;
     const Player& p = *sim.player(player);
     // Arm a rival that is pulling ahead less cheaply. (A bot never refuses outright: Arms sold are its own Kleos too.)
@@ -539,11 +543,80 @@ void Bot::thebes_build(Sim& sim, uint8_t player) {
     }
 }
 
+// Workers only do what they are told, so a bot tells them: one to each site going up, the rest to the Farms, or to the
+// mines with a third of them on wood.
+void Bot::task_workers(Sim& sim, uint8_t player) {
+    const Player& p = *sim.player(player);
+    const EconomyConfig& ec = sim.config().economy;
+    std::vector<const Unit*> workers;
+    std::map<uint32_t, int> on;  // Workers tasked to each job
+    for (const auto& [id, u] : sim.units())
+        if (u.owner == player && u.kind == UnitKind::Worker && u.hp > 0) workers.push_back(&u), ++on[u.job];
+    auto send = [&](const Unit& u, Vec2 to) {
+        Command c;
+        c.type = Command::Type::Move;
+        c.units = {u.id};
+        c.target = to;
+        sim.command(player, c);
+    };
+    for (const auto& [id, b] : sim.buildings()) {
+        if (b.owner != player || b.hp <= 0 || b.build_left <= 0 || on[id] > 0) continue;
+        const Unit* pick = nullptr;
+        auto rank = [&](const Unit& u) { return distance(u.pos, b.pos) + (u.job ? 1000.0f : 0.0f); };  // the idle before the busy
+        for (const Unit* u : workers)
+            if (!pick || rank(*u) < rank(*pick)) pick = u;
+        if (pick) {
+            --on[pick->job], ++on[id];
+            send(*pick, b.pos);
+            return;  // one order per thought: the next look sees it
+        }
+    }
+    auto finished = [&](uint32_t job, BuildingKind kind) {
+        const auto it = sim.buildings().find(job);
+        return it != sim.buildings().end() && it->second.kind == kind && it->second.build_left <= 0 && it->second.hp > 0;
+    };
+    // The nearest of this kind of place with room for another Worker.
+    auto open_building = [&](const Unit& u, BuildingKind kind, int room) {
+        const Building* best = nullptr;
+        for (const auto& [id, b] : sim.buildings())
+            if (b.owner == player && b.hp > 0 && b.kind == kind && b.build_left <= 0 && on[id] < room && (!best || distance(u.pos, b.pos) < distance(u.pos, best->pos))) best = &b;
+        return best;
+    };
+    auto open_mine = [&](const Unit& u) {
+        const Node* best = nullptr;
+        for (const auto& [id, n] : sim.nodes())
+            if (n.owner == Faction::Thebes && on[id] < tuning::kWorkersPerMine && (!best || distance(u.pos, n.pos) < distance(u.pos, best->pos))) best = &n;
+        return best;
+    };
+    int cutting = 0;
+    for (const Unit* u : workers) cutting += finished(u->job, BuildingKind::Sawmill);
+    const bool short_of_wood = ec.scarce ? cutting < int(workers.size() + 1) / 3 : ec.tiered && p.wood < p.bronze * 0.6 + 40.0;
+    for (const Unit* u : workers) {
+        const bool idle = u->job == 0 && u->order == Unit::Order::Idle;
+        if (p.faction == Faction::Athens) {
+            if (!idle) continue;
+            if (const Building* farm = open_building(*u, BuildingKind::Farm, sim.config().athens.workers_per_farm)) send(*u, farm->pos), ++on[farm->id];
+            continue;
+        }
+        const bool mining = sim.nodes().count(u->job) > 0;
+        if (!idle && !(mining && short_of_wood)) continue;
+        if (short_of_wood)
+            if (const Building* mill = open_building(*u, BuildingKind::Sawmill, ec.workers_per_sawmill)) {
+                send(*u, mill->pos), ++on[mill->id];
+                return;  // one miner to the saws at a time
+            }
+        if (!idle) continue;
+        if (const Node* mine = open_mine(*u)) send(*u, mine->pos), ++on[mine->id];
+        else if (const Building* mill = open_building(*u, BuildingKind::Sawmill, ec.workers_per_sawmill)) send(*u, mill->pos), ++on[mill->id];
+    }
+}
+
 // ---- Thebes: raise units, gather a wave, send shields and brutes at the front, runners wide --------
 
 void Bot::think_thebes(Sim& sim, uint8_t player) {
     if (clock_ < next_decision_) return;
     next_decision_ = clock_ + 0.5;
+    task_workers(sim, player);
     thebes_arms(sim, player);
     thebes_raid(sim, player);
     thebes_doctrine(sim, player);

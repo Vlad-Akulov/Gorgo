@@ -236,7 +236,15 @@ TEST(sim_theban_can_raise_a_third_field_but_only_near_their_own_and_within_means
     sow.kind = UnitKind::Runner;
     CHECK(s.command(th, sow) == CommandResult::Invalid);
     run(s, 11);
+    CHECK(s.command(th, sow) == CommandResult::Invalid);  // nobody is building it
+    Command send;
+    send.type = Command::Type::Move;
+    send.units = {s.spawn_unit(th, UnitKind::Worker, own)};
+    send.target = s.buildings().at(fresh).pos;
+    CHECK(s.command(th, send) == CommandResult::Ok);
+    run(s, 16);
     CHECK(s.command(th, sow) != CommandResult::Invalid);
+    for (const auto& [id, u] : s.units()) CHECK(u.job == 0);  // the builder waits for its next order
     // two more fields reach the cap of four; a fifth is refused
     const_cast<Player*>(s.player(th))->bronze = 1000;
     Command more;
@@ -581,7 +589,7 @@ TEST(sim_a_bash_breaks_the_shield_for_a_few_seconds) {
     CHECK(s.units().at(id).shield_broken <= 0);
 }
 
-TEST(sim_workers_mine_bronze_three_per_mine_and_walk_to_work) {
+TEST(sim_workers_mine_bronze_only_where_they_are_sent_three_per_mine) {
     Sim s(arena());
     s.add_player(Faction::Sparta, "a", false);
     const uint8_t th = s.add_player(Faction::Thebes, "b", false);
@@ -601,9 +609,33 @@ TEST(sim_workers_mine_bronze_three_per_mine_and_walk_to_work) {
         run(s, 2.0);
     }
     CHECK_EQ(s.population(th), 5);
-    // idle workers take themselves to an owned mine, and stay there
+    // new workers wait for an order
     run(s, 40.0);
-    CHECK(s.workers_at(*mine) <= 3);  // never more than three per mine; the rest went to the other one
+    CHECK(std::abs(s.bronze_income() - base) < 0.01f);
+    std::vector<uint32_t> hands;
+    for (const auto& [id, u] : s.units()) hands.push_back(id);
+    const Node* other = nullptr;
+    for (auto& [id, m] : s.nodes()) if (m.owner == Faction::Thebes && &m != mine) other = &m;
+    CHECK(other != nullptr);
+    Command send;
+    send.type = Command::Type::Move;
+    send.units = {hands.begin(), hands.begin() + 3};
+    send.target = mine->pos;
+    CHECK(s.command(th, send) == CommandResult::Ok);
+    send.units = {hands.begin() + 3, hands.end()};
+    send.target = other->pos;
+    CHECK(s.command(th, send) == CommandResult::Ok);
+    run(s, 40.0);
+    CHECK(s.workers_at(*mine) == 3);
+    Command halt;
+    halt.type = Command::Type::Stop;
+    halt.units = {hands[0]};
+    CHECK(s.command(th, halt) == CommandResult::Ok);
+    CHECK(s.workers_at(*mine) == 2);  // told to stop, it is off the job though it stands there
+    send.units = {hands[0]};
+    send.target = mine->pos;
+    CHECK(s.command(th, send) == CommandResult::Ok);
+    run(s, 8.0);
     // each mine pays for its first three workers only
     int at_mines = 0;
     for (auto& [id, m] : s.nodes()) if (m.owner == Faction::Thebes) at_mines += std::min(s.workers_at(m), 3);

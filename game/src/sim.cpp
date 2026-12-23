@@ -386,12 +386,19 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         u->path.clear();
         u->path_index = 0;
         u->escort = 0;  // a new order ends the escort
+        u->job = 0;     // ... and the job
         if (c.type == Command::Type::Stop) {
             u->order = Unit::Order::Idle;
         } else {
             u->order = c.type == Command::Type::Move ? Unit::Order::Move : Unit::Order::AttackMove;
             // A goal inside a wall, water or off the map would never be reached: aim at the nearest ground.
             u->goal = nearest_open(target);
+            if (u->kind == UnitKind::Worker && !deep) {
+                u->job = job_at(player_index, target);
+                Vec2 pos;
+                float reach = 0;
+                if (u->job && job_spot(*u, pos, reach)) u->goal = nearest_open(pos + direction_of(float(u->id) * 2.1f) * 3.5f);  // round it, not on one point
+            }
             u->stall = 0;
             u->stall_clock = 0;
             u->stall_ref = u->pos;
@@ -922,8 +929,11 @@ void Sim::tick_buildings(float dt) {
             launch_at_hero(*target, b.pos, kTowerMuzzle, b.owner, kBoltCode, early ? config_.tower.damage_early : config_.tower.damage, 0.15f, 100, false);
             continue;
         }
-        if (b.build_left > 0) {
-            b.build_left -= dt;
+        if (b.build_left > 0) {  // it goes up only while a builder is at it
+            if (workers_on(id, b.pos, kBuildWorkReach) > 0) b.build_left -= dt;
+            if (b.build_left <= 0)
+                for (auto& [uid, u] : units_)
+                    if (u.job == id) u.job = 0;  // done: the builders wait for their next order
             continue;
         }
         if (b.queue.empty()) {
@@ -953,16 +963,16 @@ void Sim::tick_buildings(float dt) {
     }
 }
 
-// Workers standing at a Theban-owned mine produce Bronze; the third worker at a mine is the last
-// that adds anything. Everything else is a small flat trickle.
-int Sim::workers_near(Vec2 at, float radius, uint32_t except, Faction who) const {
+// Workers ordered to a Theban-owned mine produce Bronze; the third at a mine is the last that adds anything. Everything
+// else is a small flat trickle.
+int Sim::workers_on(uint32_t job, Vec2 at, float radius) const {
     int count = 0;
     for (const auto& [id, u] : units_)
-        if (id != except && u.kind == UnitKind::Worker && u.hp > 0 && players_[u.owner].faction == who && distance(u.pos, at) <= radius) ++count;
+        if (u.kind == UnitKind::Worker && u.hp > 0 && u.job == job && distance(u.pos, at) <= radius) ++count;
     return count;
 }
 
-int Sim::workers_at(const Node& n, uint32_t except) const { return workers_near(n.pos, kMineRadius, except); }
+int Sim::workers_at(const Node& n) const { return workers_on(n.id, n.pos, kMineRadius); }
 
 float Sim::bronze_income() const {
     float income = config_.economy.tiered ? config_.economy.base_bronze : kBaseBronzePerSecond;
@@ -983,14 +993,14 @@ void Sim::tick_economy(float dt) {
     }
 }
 
-// Workers within a Sawmill's yard cut wood: three at most per mill.
+// Workers ordered to a Sawmill and in its yard cut wood: three at most per mill.
 float Sim::wood_income(uint8_t player) const {
     const EconomyConfig& ec = config_.economy;
     if (!ec.tiered) return 0;
     float income = 0;
     for (const auto& [id, b] : buildings_)
         if (b.kind == BuildingKind::Sawmill && b.owner == player && b.hp > 0 && b.build_left <= 0)
-            income += ec.wood_per_worker * float(std::min(workers_near(b.pos, ec.sawmill_radius), ec.workers_per_sawmill));
+            income += ec.wood_per_worker * float(std::min(workers_on(id, b.pos, ec.sawmill_radius), ec.workers_per_sawmill));
     return income;
 }
 
@@ -1009,99 +1019,48 @@ bool Sim::can_make(const Building& b, UnitKind kind) const {
     }
 }
 
-// An idle worker walks to the nearest Theban mine with a free slot and stays there. Players can
-// still move workers wherever they like; once idle somewhere useless they go back to work.
-void Sim::assign_worker(Unit& u) {
-    if (players_[u.owner].faction == Faction::Athens) {  // Athenian workers tend the Farms
-        const Building* farm = nullptr;
-        for (const auto& [bid, b] : buildings_) {
-            if (b.kind != BuildingKind::Farm || b.owner != u.owner || b.hp <= 0 || b.build_left > 0) continue;
-            const float r = config_.athens.tend_radius;
-            int load = workers_near(b.pos, r, u.id, Faction::Athens);
-            for (const auto& [uid, o] : units_)
-                if (uid != u.id && o.kind == UnitKind::Worker && o.hp > 0 && o.order == Unit::Order::Move && distance(o.goal, b.pos) <= r && distance(o.pos, b.pos) > r) ++load;
-            if (load >= config_.athens.workers_per_farm) continue;
-            if (!farm || distance(u.pos, b.pos) < distance(u.pos, farm->pos)) farm = &b;
-        }
-        if (!farm || distance(u.pos, farm->pos) <= config_.athens.tend_radius) return;
-        u.order = Unit::Order::Move;
-        u.goal = map_->nearest_walkable(farm->pos + direction_of(float(u.id) * 2.1f) * 3.5f);
-        u.path.clear();
-        u.path_index = 0;
-        u.repath_in = 0;
+// An order onto a building still going up, a Sawmill, a Farm or a mine puts a Worker to it (a site first).
+uint32_t Sim::job_at(uint8_t player, Vec2 at) const {
+    uint32_t job = 0;
+    float best = kJobPick;
+    for (const auto& [id, b] : buildings_) {
+        if (b.owner != player || b.hp <= 0) continue;
+        const bool site = b.build_left > 0;
+        if (!site && b.kind != BuildingKind::Sawmill && b.kind != BuildingKind::Farm) continue;
+        const float d = distance(b.pos, at) - (site ? kJobPick : 0.0f);
+        if (d < best && distance(b.pos, at) <= kJobPick) best = d, job = id;
+    }
+    if (job || players_[player].faction != Faction::Thebes) return job;
+    for (const auto& [id, n] : nodes_)
+        if (const float d = distance(n.pos, at); d < best) best = d, job = id;
+    return job;
+}
+
+bool Sim::job_spot(const Unit& u, Vec2& pos, float& reach) const {
+    if (auto n = nodes_.find(u.job); n != nodes_.end()) {
+        pos = n->second.pos, reach = kMineRadius;
+        return true;
+    }
+    const auto b = buildings_.find(u.job);
+    if (b == buildings_.end() || b->second.hp <= 0) return false;
+    pos = b->second.pos;
+    reach = b->second.build_left > 0                   ? kBuildWorkReach
+            : b->second.kind == BuildingKind::Farm     ? config_.athens.tend_radius
+                                                       : config_.economy.sawmill_radius;
+    return true;
+}
+
+// A Worker goes back to the job it was given whenever something has moved it off; with no job it waits.
+void Sim::work(Unit& u) {
+    Vec2 pos;
+    float reach = 0;
+    if (!job_spot(u, pos, reach)) {
+        u.job = 0;
         return;
     }
-    if (config_.economy.scarce) {  // a steady third of the workers cut wood: purses this small swing too fast to chase
-        const float r = config_.economy.sawmill_radius;
-        auto at_or_heading = [&](const Unit& o, Vec2 p) { return distance(o.pos, p) <= r || (o.order == Unit::Order::Move && distance(o.goal, p) <= r); };
-        int workers = 0, cutting = 0;
-        for (const auto& [uid, o] : units_) {
-            if (o.kind != UnitKind::Worker || o.hp <= 0 || o.owner != u.owner) continue;
-            ++workers;
-            if (uid == u.id) continue;
-            for (const auto& [bid, b] : buildings_)
-                if (b.kind == BuildingKind::Sawmill && b.owner == u.owner && b.hp > 0 && b.build_left <= 0 && at_or_heading(o, b.pos)) { ++cutting; break; }
-        }
-        if (cutting < (workers + 1) / 3) {
-            const Building* mill = nullptr;
-            for (const auto& [bid, b] : buildings_) {
-                if (b.kind != BuildingKind::Sawmill || b.owner != u.owner || b.hp <= 0 || b.build_left > 0) continue;
-                int load = 0;
-                for (const auto& [uid, o] : units_) load += uid != u.id && o.kind == UnitKind::Worker && o.hp > 0 && at_or_heading(o, b.pos);
-                if (load >= config_.economy.workers_per_sawmill) continue;
-                if (!mill || distance(u.pos, b.pos) < distance(u.pos, mill->pos)) mill = &b;
-            }
-            if (mill) {
-                if (distance(u.pos, mill->pos) <= r) return;
-                u.order = Unit::Order::Move;
-                u.goal = map_->nearest_walkable(mill->pos + direction_of(float(u.id) * 2.1f) * 3.5f);
-                u.path.clear();
-                u.path_index = 0;
-                u.repath_in = 0;
-                return;
-            }
-        }
-    } else if (config_.economy.tiered) {  // wood first while it is short of the gold
-        const Player& pl = players_[u.owner];
-        const Building* mill = nullptr;
-        if (pl.wood < pl.bronze * 0.6 + 40.0) {
-            for (const auto& [bid, b] : buildings_) {
-                if (b.kind != BuildingKind::Sawmill || b.owner != u.owner || b.hp <= 0 || b.build_left > 0) continue;
-                const float r = config_.economy.sawmill_radius;
-                int load = workers_near(b.pos, r, u.id);
-                for (const auto& [uid, o] : units_)
-                    if (uid != u.id && o.kind == UnitKind::Worker && o.hp > 0 && o.order == Unit::Order::Move && distance(o.goal, b.pos) <= r && distance(o.pos, b.pos) > r) ++load;
-                if (load >= config_.economy.workers_per_sawmill) continue;
-                if (!mill || distance(u.pos, b.pos) < distance(u.pos, mill->pos)) mill = &b;
-            }
-        }
-        if (mill) {
-            if (distance(u.pos, mill->pos) <= config_.economy.sawmill_radius) return;
-            u.order = Unit::Order::Move;
-            u.goal = map_->nearest_walkable(mill->pos + direction_of(float(u.id) * 2.1f) * 3.5f);
-            u.path.clear();
-            u.path_index = 0;
-            u.repath_in = 0;
-            return;
-        }
-    }
-    const Node* best = nullptr;
-    int best_load = 0;
-    for (const auto& [id, n] : nodes_) {
-        if (n.owner != Faction::Thebes) continue;
-        int load = workers_at(n, u.id);
-        for (const auto& [uid, o] : units_)  // workers already heading there count too
-            if (uid != u.id && o.kind == UnitKind::Worker && o.hp > 0 && o.order == Unit::Order::Move && distance(o.goal, n.pos) <= kMineRadius &&
-                distance(o.pos, n.pos) > kMineRadius)
-                ++load;
-        if (load >= kWorkersPerMine) continue;
-        if (!best || distance(u.pos, n.pos) < distance(u.pos, best->pos)) best = &n, best_load = load;
-    }
-    if (!best) return;
-    if (distance(u.pos, best->pos) <= kMineRadius) return;  // already there
-    const float angle = float(best_load) * 2.1f;
+    if (distance(u.pos, pos) <= reach) return;
     u.order = Unit::Order::Move;
-    u.goal = map_->nearest_walkable(best->pos + direction_of(angle) * 3.0f);
+    u.goal = map_->nearest_walkable(pos + direction_of(float(u.id) * 2.1f) * 3.5f);
     u.path.clear();
     u.path_index = 0;
     u.repath_in = 0;

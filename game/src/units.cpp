@@ -187,11 +187,10 @@ void Sim::tick_unit(Unit& u, float dt) {
 
     if (deep && (u.kind == UnitKind::Worker || u.kind == UnitKind::Trader)) {  // no work down here: orders only
         if (u.order == Unit::Order::Idle) return;
-    } else if (u.kind == UnitKind::Worker) {  // workers never fight: no aggro, they go to work when idle
+    } else if (u.kind == UnitKind::Worker) {  // workers never fight and never choose: idle, they only go back to their job
         if (u.order == Unit::Order::Idle) {
-            u.cooldown -= 0;  // (cooldown unused by workers; the repath timer paces the search)
-            if (u.repath_in <= 0) {
-                assign_worker(u);
+            if (u.job && u.repath_in <= 0) {
+                work(u);
                 u.repath_in = 1.0f;
             }
             if (u.order == Unit::Order::Idle) return;

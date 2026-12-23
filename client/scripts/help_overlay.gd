@@ -39,7 +39,7 @@ const SPARTA := {
 
 const ATHENS := {
 	"title": "ATHENS: the City League",
-	"goal": "You win by trade: every 2 Grain sold at the port or to Thebes and every Arm sold to Thebes is a Kleos, and the first to the goal wins. You make nothing from mines. Farms grow Grain when Workers stand at them, Traders carry it to your Workshop (which turns 2 Grain into an Arm) or to the port, and Hoplites need an Arm each. Thebes pay you for Arms and Grain; the Spartan hero raids all of it.",
+	"goal": "You win by trade: every 2 Grain sold at the port or to Thebes and every Arm sold to Thebes is a Kleos, and the first to the goal wins. You make nothing from mines. Farms grow Grain while Workers you sent are at them, Traders carry it to your Workshop (which turns 2 Grain into an Arm) or to the port, and Hoplites need an Arm each. Thebes pay you for Arms and Grain; the Spartan hero raids all of it.",
 	"controls": [
 		["Left click / drag", "Select units, or drag a box"],
 		["Right click", "Move (or attack what is there)"],
@@ -66,7 +66,7 @@ const ATHENS := {
 		["Esc", "Clear selection; press again for this help"],
 	],
 	"tips": [
-		"Workers walk to a Farm on their own, three per Farm. More workers at a Farm means Grain faster.",
+		"Workers do nothing until told: pick them and right click a Farm (three per Farm) or a building site.",
 		"Idle Traders do the loop by themselves: Farm, then Workshop while it has room, then the port. Send one to a Farm to start it sooner.",
 		"Thebes buy Arms by standing a unit at your Workshop, and Grain from your Farms. Keep them supplied and your silver follows.",
 		"Hoplites guard the town; the Spartan hero hunts Traders and Farms first.",
@@ -105,7 +105,7 @@ const THEBES := {
 		["Esc", "Clear selection; press again for this help"],
 	],
 	"tips": [
-		"Silver and wood come from Workers (key 4): they walk to your mines on their own, and each mine pays for 3. Protect them; the Spartan will hunt them.",
+		"Silver and wood come from Workers (key 4) you send: right click a mine or Sawmill with them (3 each), or a site to build it. Protect them.",
 		"Do not spend everything on units at once. Fields cost silver too, and a big army without income stalls.",
 		"A lone Spartan loses to a crowd, but chasing across the map loses to its speed. Corner them near a mine or a Standard.",
 		"Destroy planted Standards: each one you kill is a big Kleos swing for Thebes.",

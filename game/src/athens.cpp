@@ -241,7 +241,7 @@ void Sim::tick_athens(float dt) {
         if (b.hp <= 0 || b.build_left > 0 || b.owner >= players_.size() || players_[b.owner].faction != Faction::Athens) continue;
         if (stillness_left_ > 0) continue;  // the Gods hold the Farms and forges still
         if (b.kind == BuildingKind::Farm) {
-            const int tenders = std::min(workers_near(b.pos, a.tend_radius, 0, Faction::Athens), a.workers_per_farm);
+            const int tenders = std::min(workers_on(id, b.pos, a.tend_radius), a.workers_per_farm);
             if (b.stock >= a.farm_cap || tenders <= 0) continue;
             b.prod += dt * float(tenders) * harvest;
             if (b.prod >= a.grain_s) b.prod = 0, ++b.stock;
