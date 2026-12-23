@@ -36,7 +36,7 @@ CommandResult Sim::set_stance(uint8_t player_index, Faction to, Stance want) {
     if (to == p.faction || std::none_of(players_.begin(), players_.end(), [&](const Player& q) { return q.faction == to; })) return CommandResult::Invalid;
     if (p.toward[size_t(to)] == want) return CommandResult::Ok;
     p.toward[size_t(to)] = want;
-    emit({Event::Type::Stance, player_index, uint32_t(to), {}, {}, int(want)});
+    emit({Event::Type::Stance, uint32_t(p.faction), uint32_t(to), {}, {}, int(want)});
     return CommandResult::Ok;
 }
 
@@ -50,10 +50,10 @@ void Sim::provoke(uint8_t victim, uint8_t attacker) {
     Stance& s = p.toward[size_t(who)];
     if (s == Stance::Neutral) {
         s = Stance::Enemy;
-        emit({Event::Type::Stance, victim, uint32_t(who), {}, {}, int(Stance::Enemy) | kStanceByBlow});
+        emit({Event::Type::Stance, uint32_t(p.faction), uint32_t(who), {}, {}, int(Stance::Enemy) | kStanceByBlow});
     } else if (s == Stance::Friendly && p.wronged < kConductBrokenS - kWarnEveryS) {
         p.wronged = kConductBrokenS;
-        emit({Event::Type::Stance, victim, uint32_t(who), {}, {}, int(Stance::Friendly) | kStanceByBlow});
+        emit({Event::Type::Stance, uint32_t(p.faction), uint32_t(who), {}, {}, int(Stance::Friendly) | kStanceByBlow});
     }
 }
 

@@ -75,6 +75,7 @@ var drag_from := Vector2.ZERO
 var drag_to := Vector2.ZERO
 var hud
 var lost_map: MazeMapHud  # our units cast into the Labyrinth are steered from here
+var relations: RelationsMenu
 var help_overlay: HelpOverlay
 var intro_banner: IntroBanner
 var fog_mat: ShaderMaterial
@@ -156,6 +157,9 @@ func setup(p_map_name: String = "") -> void:
 	help_overlay = HelpOverlay.make(seat_faction if (gods_panel != null or athens) else Net.FACTION_THEBES)
 	add_child(help_overlay)
 	add_child(DealPopup.new())  # the Gods' deals: Y accepts, N refuses
+	if seat_faction != Net.FACTION_SPECTATOR:
+		relations = RelationsMenu.make(seat_faction, match_state, func(cmd: Dictionary): net.send_command(cmd))
+		add_child(relations)
 	if gods_panel != null:
 		hud.bottom_panel.visible = false
 	var _oa: Dictionary = Net.get_meta("args") if Net.has_meta("args") else {}
@@ -165,18 +169,19 @@ func setup(p_map_name: String = "") -> void:
 				"Click a power or press its key. Aimed powers then need a click on the map.",
 				"Powers cost Devotion, which the cities' followers and the Spartan's deeds give you (V shows how much).",
 				"Offer a deal to tempt a player into a vow: you gain if they keep it, and they suffer if they do not.",
+				"Your powers strike everyone except those you set to friend (`).",
 			])
 		elif seat_faction == Net.FACTION_MERCHANTS:
 			intro_banner = IntroBanner.make("You run the Exchange. Win by profit: every 20 Silver earned is a Kleos.", [
 				"Every sale over your counter pays you. Keys 1-5 raise a price (5 is your cut at the dock), Shift lowers it.",
 				"Press S to send a ship: 80 Silver out, 120 back.",
-				"Press C for a caravan to work the trade posts, and G for a guard, who cuts what the Spartan can loot.",
+				"Press C for a caravan to work the trade posts, and G for a guard, who cuts what the Spartan can loot and attacks your enemies (` sets them).",
 			])
 		elif athens:
 			intro_banner = IntroBanner.make("You run Athens. Win by trade: Grain and Arms sold earn Kleos.", [
 				"Workers wait for orders: pick them and right click your Farm to grow Grain. Press 1 at your Agora for more.",
 				"Press 2 for a Trader, then right click your Farm with it: it runs Grain to your Workshop (Arms) and the port.",
-				"Thebes buy your Arms. Select the Workshop and press 4 to raise a Hoplite (1 Arm) and guard the town from the Spartan.",
+				"Everyone starts neutral: ` sets Friend or Enemy. Thebes buy your Arms. Select the Workshop and press 4 to raise a Hoplite (1 Arm) and guard the town from the Spartan.",
 				"Right click their Sawmill with a Trader to buy timber, doubling your Arms. Pacts (O) pay both cities Kleos.",
 				"Traders are raided on the road: select Hoplites and right click a Trader to escort it.",
 			], 30.0)
@@ -186,7 +191,7 @@ func setup(p_map_name: String = "") -> void:
 				"Click a Worker to build (a Sawmill first), then right click Workers onto it to cut wood. Press 4 for more Workers.",
 				"Kleos wins: tear down Standards and corner the hero. Building, training, held mines and watch-fires score too.",
 				"Athens sells Arms: select a unit, press H. For 2 Arms take a doctrine (Z X C T R); the Scouts line says which one you need.",
-				"Right click an Athenian Farm with a Trader to buy Grain (J feeds it to the army). Athens buys timber (Y).",
+				"Right click an Athenian Farm with a Trader to buy Grain (J feeds it to the army). Athens buys your timber. ` sets who is friend or enemy (all start neutral).",
 				"Traders are raided on the road: select fighters and right click a Trader to escort it.",
 			], 30.0)
 		intro_banner.top_y = 190.0
@@ -1908,13 +1913,15 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_G: send_to_shop()
 			KEY_Z: arms_policy(1) if athens else doctrine(1)
 			KEY_X: arms_policy(2) if athens else doctrine(2)
-			KEY_C: arms_policy(3) if athens else doctrine(3)
+			KEY_C:
+				if not athens: doctrine(3)
 			KEY_T: doctrine(4)
 			KEY_R: doctrine(5)
 			KEY_H: send_to_workshop()
-			KEY_U: safe_passage()
-			KEY_Y: market_policy() if athens else timber_policy()
-			KEY_J: grain_ban() if athens else rations_policy()
+			KEY_Y:
+				if athens: market_policy()
+			KEY_J:
+				if not athens: rations_policy()
 			KEY_O: sign_pact()
 			KEY_I: hire_guard()
 			KEY_P: make_offering()
@@ -1935,26 +1942,12 @@ func unit_near_shop() -> bool:
 			return true
 	return false
 
-## Offer the Spartan safe passage while he carries goods, or withdraw it (docs/features/safe-passage.md).
-func safe_passage() -> void:
-	if is_scarce():
-		net.send_command({"t": "cmd", "type": "sell", "conduct": 1})
-
-## Whether Athens may buy wood at our Sawmills.
-func timber_policy() -> void:
-	if net != null and not athens and is_scarce():
-		net.send_command({"t": "cmd", "type": "trade", "act": 21 if int(match_state().get("timber_refused", 0)) == 1 else 22})
-
 ## Whether our Traders sell Athenian Grain at the port or bring it home to feed the army.
 func rations_policy() -> void:
 	if net != null and not athens and is_scarce():
 		net.send_command({"t": "cmd", "type": "trade", "act": 23 if int(match_state().get("rations", 0)) == 1 else 24})
 
-## Athens: whether Theban Traders may buy at our Farms, and whether our own Grain goes to the forge or to market.
-func grain_ban() -> void:
-	if net != null and athens and is_scarce():
-		net.send_command({"t": "cmd", "type": "trade", "act": 25 if int(match_state().get("grain_kept", 0)) == 1 else 26})
-
+## Athens: whether our own Grain goes to the forge or to market.
 func market_policy() -> void:
 	if net != null and athens and is_scarce():
 		net.send_command({"t": "cmd", "type": "trade", "act": 27 if int(match_state().get("market_first", 0)) == 1 else 28})
