@@ -3,7 +3,7 @@ extends Node3D
 ## A view tells it how the fight stands with two metas on this node, as for monster_rig.gd: "lunge" (0..1, the
 ## strike) and "rear" (0..1, gathering itself). Legs walk by how far the node has actually moved.
 
-const SIZE := {"chimera": 1.25, "manticore": 1.2, "cyclops": 1.0}  # the sculpt is scaled to the size the server's hitbox was set for
+const SIZE := {"chimera": 1.25, "manticore": 1.2, "cyclops": 1.0, "harpy": 1.05}  # the sculpt is scaled to the size the server's hitbox was set for
 const FAR_M := 40.0              # beyond this the light mesh stands in
 
 static var _templates: Dictionary = {}
@@ -16,6 +16,7 @@ var _mouth: BoneAttachment3D
 var _flames: Array = []          # [puff, from, velocity, age]
 static var _soft: GradientTexture2D
 var _fire_left := 0.0
+var _alt := -1.0              # a flier's height off the ground, metres
 var _held: Node3D              # the cyclops's boulder while he heaves it up
 var _struck := false
 var _walked := 0.0
@@ -67,6 +68,10 @@ func _ready() -> void:
 		_skel.add_child(_mouth)
 		_mouth.bone_name = "head"
 	_pose(0.0)
+
+
+func flies() -> bool:
+	return kind == "harpy" or kind == "griffin"
 
 
 func _load(what := "") -> Node3D:
@@ -173,6 +178,9 @@ func _pose(delta: float) -> void:
 	if kind == "cyclops":
 		_pose_cyclops(rear, lunge)
 		return
+	if flies():
+		_pose_flier(delta, rear, lunge)
+		return
 	# a cat's walk: hind, then fore on the same side, then the other hind and fore
 	for leg: Array in [["hl_l", 0.0, true], ["fl_l", 0.25, false], ["hl_r", 0.5, true], ["fl_r", 0.75, false]]:
 		var p := step + float(leg[1]) * TAU
@@ -227,6 +235,36 @@ func _pose_manticore(rear: float, lunge: float) -> void:
 		var s := float(side[1])
 		_turn(side[0] + "1", 0.0, s * (-rear * 0.25 + lunge * 0.35), s * (beat * 0.16 + flare * 0.3))
 		_turn(side[0] + "2", 0.0, s * -flare * 0.2, s * (sin(_t * 1.6 + _walked * 1.1 - 0.8) * 0.2 - 0.1 + flare * 0.2))
+
+
+## In the air. How high comes from the server ("alt" meta, metres): it glides between the heights and heaves with each
+## stroke. It rears back with its talons coming up, then stoops head first with the wings swept behind it.
+func _pose_flier(delta: float, rear: float, lunge: float) -> void:
+	var want := float(get_meta("alt", 4.0))
+	_alt = want if _alt < 0.0 or delta <= 0.0 else move_toward(_alt, want, delta * 9.0)
+	var rate := 8.5 if kind == "harpy" else 5.0  # quick ragged strokes, or great slow ones
+	var beat := sin(_t * rate)
+	var trail := sin(_t * rate - 1.0)
+	var dive := maxf(0.0, lunge)
+	(get_node("Body") as Node3D).position.y = _alt - beat * 0.14 * (1.0 - dive)
+	_turn("body", rear * 0.35 - dive * 0.55)
+	for side: Array in [["l", -1.0], ["r", 1.0]]:
+		var n := String(side[0])
+		var s := float(side[1])
+		_turn("wing_%s1" % n, 0.0, -s * dive * 0.75, s * ((beat * 0.5 - 0.12) * (1.0 - dive) + rear * 0.4))
+		_turn("wing_%s2" % n, 0.0, -s * dive * 0.45, s * (trail * 0.42 * (1.0 - dive) + rear * 0.15 - dive * 0.3))
+		var reach := maxf(rear, dive)
+		_turn("leg_" + n, -0.3 + reach * 1.25 + sin(_t * 3.0 + s) * 0.06)
+		_turn("foot_" + n, 0.25 - reach * 0.5)
+		_turn("leg_%s_up" % n, -0.45 + reach * 0.9 + sin(_t * 2.3 + s) * 0.06)  # a griffin's four legs
+		_turn("leg_%s_lo" % n, 0.35 - reach * 0.6)
+		_turn("arm_%s_up" % n, 0.2 + reach * 1.0 + sin(_t * 2.3 - s) * 0.06)
+		_turn("arm_%s_lo" % n, -0.7 + reach * 0.8)
+	_turn("chest", trail * 0.03)
+	_turn("neck", -rear * 0.3 + dive * 0.4 + sin(_t * 1.3) * 0.06, sin(_t * 0.7) * 0.2 * (1.0 - maxf(rear, dive)))
+	_turn("head", -rear * 0.1 + dive * 0.15 + sin(_t * 1.7) * 0.05, sin(_t * 1.1) * 0.15 * (1.0 - maxf(rear, dive)))
+	_turn("jaw", -0.03 - maxf(rear, dive) * 0.55 - maxf(0.0, sin(_t * 0.9)) * 0.08)
+	_turn("tail", sin(_t * rate - 1.6) * 0.12 + rear * 0.3, sin(_t * 1.2) * 0.1)
 
 
 ## The chimera's breath: soft round puffs thrown from the mouth, swelling and reddening as they go. (Sprites moved
