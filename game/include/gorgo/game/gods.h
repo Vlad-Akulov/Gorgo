@@ -16,6 +16,7 @@ struct GodConfig {
     float start_devotion = 40.0f;
     float devotion_cap = 400.0f;
     float per_follower_per_s = 0.03f;   // each living Theban unit
+    float prayers_min_per_s = 0.6f;     // the least any followers pray: young cities are few, and the Gods had nothing to do
     float per_new_follower = 2.0f;
     float per_follower_lost = 4.0f;     // taken away when a Theban unit dies (never below 0)
     int deed_share_pct = 50;            // of the Drachma a Spartan deed pays

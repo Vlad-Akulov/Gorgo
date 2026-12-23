@@ -65,7 +65,8 @@ void Sim::tick_gods(float dt) {
     }
     int followers = 0;
     for (const auto& [id, u] : units_) followers += u.hp > 0 && (players_[u.owner].faction == Faction::Thebes || players_[u.owner].faction == Faction::Athens);  // both cities pray
-    add_devotion(double(followers) * config_.gods.per_follower_per_s * dt);
+    const float prayers = followers > 0 ? std::max(float(followers) * config_.gods.per_follower_per_s, config_.gods.prayers_min_per_s) : 0.0f;
+    add_devotion(double(prayers) * dt);
     for (float& c : god_cd_) c = std::max(0.0f, c - dt);
     tick_divines(dt);
     tick_giants(dt);
