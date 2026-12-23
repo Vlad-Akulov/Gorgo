@@ -86,6 +86,13 @@ func _process(dt: float) -> void:
 	if int(m.get("phase", 1)) == 2:
 		_label.text += "   (match over, a new one starts soon)"
 
+## The view asks its side panel these two, whichever seat's panel it is (see gods_panel.gd).
+func refusal() -> String:
+	return ""
+
+func forget_match() -> void:  # a rematch: open on the whole map again
+	_go(6)
+
 func consume_click(_screen: Vector2) -> bool:
 	return false
 

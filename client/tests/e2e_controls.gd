@@ -46,6 +46,10 @@ func _run() -> void:
 		view.select_all_own()
 		quiet(KEY_DELETE, "Delete asks before removing units")
 		press(KEY_DELETE, {"type": "disband"}, "Delete again removes the selection")
+	if view.get("gods_panel") != null:  # every side panel answers what the view asks of it (a missing one is a SCRIPT ERROR)
+		net.command_result.emit({"t": "cmd_result", "result": "not_allowed"})
+		net.new_match.emit()
+		await frames(10)
 	for f in failed:
 		print("FAIL %s: %s" % [seat, f])
 	print("%s: %d checks, %d failed" % [seat, checks, failed.size()])
