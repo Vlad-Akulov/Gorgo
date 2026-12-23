@@ -20,8 +20,8 @@ A ring is held by a side when only that side (the Spartan, Thebes, Athens or the
 | Favor of Olympus | 40 s | God powers cost half (only drawn when the Gods are played) | Gods |
 | Tremors | 36 s | Three earthquakes at mines, shrines or the port, each marked on the ground 6 s ahead | Everyone |
 
-Wire format: objective row kind 12 (`progress` = time-left %, `reserved[0]` = event kind, `reserved[1]` = seconds left). Bridge event `world_event` (value 1 began, 2 ended, 3 claimed). Client: `WorldEventsHud` banner and announcement, Spartan HUD marker, RTS pillar and tag, `event_horn` sound.
+Wire format: objective row kind 12 (`progress` = time-left %, `reserved[0]` = event kind, `reserved[1]` = seconds left). Bridge event `world_event` (value 1 began, 2 ended, 3 claimed). Client: `WorldEventsHud` banner and announcement, Spartan HUD marker, `event_horn` sound. Every event with a place stands in the world as itself, in every view (`client/scripts/site_props.gd`: wolf den, star in its crater, vein crystals, spring, wheat, arena, storm cloud or fair stalls over the port) and as a pulsing star on the minimap. None of it is solid.
 
-Bots: the Spartan bot and both cities go to a fallen star or a ring (a city goes for a star only on its own half) (see docs/features/seat-bots.md). Not done yet: no minimap dot.
+Bots: the Spartan bot and both cities go to a fallen star or a ring (a city goes for a star only on its own half) (see docs/features/seat-bots.md).
 
 Each event also has its own light and weather over the 3D view (tint, rain, motes, flecks, glints) and an opening sound: `client/scripts/event_ambience.gd`. It draws no words, sits under the HUD and is off underground.
