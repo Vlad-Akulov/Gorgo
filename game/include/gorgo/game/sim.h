@@ -171,6 +171,7 @@ struct Event {
         Festival,         // at the port: a = 1 opened (value = seconds), 2 over (value = Grain brought)
         GrainBan,         // a = 1 Athens close their Farms to Thebes, 0 open them; b = the Athenian player
         CartSeized,       // Thebes took an Athenian cart\'s load: a = trader unit id, b = the Theban player, value = how much it carried
+        HarbourFee,       // Corinth changed its cut of the cities\' port sales: value = percent
     };
     Type type = Type::Fire;
     uint32_t a = 0, b = 0;

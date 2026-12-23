@@ -136,7 +136,7 @@ bool Sim::argo_provisions(bool consume) {
 // Every sale a city makes at the port pays the Merchants a fee: their profit rides on others' trade.
 int Sim::harbour_fee(int pay) {
     if (!has_merchants()) return pay;
-    const int fee = pay * config_.athens.harbour_fee_pct / 100;
+    const int fee = pay * config_.athens.harbour_fee_pct * merchant_.price_pct[5] / 10000;
     for (Player& p : players_) {
         if (p.faction != Faction::Merchants) continue;
         p.bronze += double(fee);

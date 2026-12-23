@@ -663,6 +663,8 @@ void GameServer::publish() {
         }
         if (p->faction == Faction::Thebes || p->faction == Faction::Athens)  // a city: bit 0 = offering safe passage, bit 1 = the Spartan broke it for now
             s.city_gear = uint8_t((p->conduct ? 1 : 0) | (p->conduct && p->conduct_broken > 0 ? 2 : 0));
+        if (p->faction == Faction::Merchants)  // (no city's flags to carry: the byte is the harbour fee, as a percent of its usual rate)
+            s.city_gear = uint8_t(std::clamp(sim_->merchant().price_pct[5], 0, 255));
         if (p->faction == Faction::Sparta) {  // what each city would gain from his pelts (tannery.h)
             for (uint8_t k = 0; k < sim_->player_count(); ++k) {
                 const Player& c = *sim_->player(k);
