@@ -554,6 +554,7 @@ func _on_status(s) -> void:
 	if text != "":
 		hud.toast(text)
 
+var _festival_dress: Node3D  # the Merchants' festival at the port
 func _on_world(w) -> void:
 	if not (w is Dictionary) or not is_inside_tree():  # one more may arrive while the view is being left
 		return
@@ -789,6 +790,11 @@ func _update_trade_marks(w: Dictionary) -> void:
 	var port = w.get("port", null)
 	if port is Dictionary:  # the neutral port: a blue pillar Thebes traders walk to
 		_landmark("port", "dock", Vector2(float(port.get("x", 0)), float(port.get("y", 0))))
+		if _festival_dress == null:
+			_festival_dress = Models.festival_dress()
+			add_child(_festival_dress)
+		_festival_dress.position = Vector3(float(port.get("x", 0)), _gy(float(port.get("x", 0)), float(port.get("y", 0))), float(port.get("y", 0)))
+		_festival_dress.visible = int((w.get("match", {}) as Dictionary).get("festival", 0)) > 0
 	for r in w.get("shrines", []):
 		var skey := "shrine%d" % int(r[0])
 		_trade_mark(skey, Color(0.5, 1.0, 0.5) if int(r[4]) == 0 else Color(0.5, 0.5, 0.5), 0.9, 3.0, Vector2(float(r[1]), float(r[2])), "altar_shrine")

@@ -287,6 +287,32 @@ static func set_load(node: Node3D, entity: String, loaded: bool) -> void:
 		node.add_child(heap)
 	heap.visible = loaded
 
+## The Merchants' festival: a ring of poles with pennants round the port, gone when it ends.
+static func festival_dress() -> Node3D:
+	var root := Node3D.new()
+	var pole := CylinderMesh.new()
+	pole.top_radius = 0.12
+	pole.bottom_radius = 0.16
+	pole.height = 5.0
+	pole.radial_segments = 6
+	var flag := PrismMesh.new()
+	flag.size = Vector3(1.6, 0.9, 0.08)
+	var colours := [Color(0.95, 0.25, 0.2), Color(1.0, 0.8, 0.2), Color(0.3, 0.6, 1.0), Color(0.5, 0.85, 0.3)]
+	for i in 10:
+		var turn := TAU * i / 10.0
+		var post := MeshInstance3D.new()
+		post.mesh = pole
+		post.material_override = _matte(Color(0.45, 0.3, 0.18))
+		post.position = Vector3(cos(turn) * 7.0, 2.5, sin(turn) * 7.0)
+		root.add_child(post)
+		var pennant := MeshInstance3D.new()
+		pennant.mesh = flag
+		pennant.material_override = _glow(colours[i % colours.size()])
+		pennant.position = Vector3(0.82, 2.0, 0.0)
+		pennant.rotation.z = -PI / 2.0  # the point of the prism flies out from the pole
+		post.add_child(pennant)
+	return root
+
 static func _matte(c: Color) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = c
