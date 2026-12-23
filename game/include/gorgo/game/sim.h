@@ -294,6 +294,8 @@ struct Unit {
     bool timber_run = false;   // ... or is on its way to fetch
     bool grain = false;        // a Theban Trader's cargo is Athenian Grain (it can be eaten)
     uint32_t escort = 0;       // the Trader this unit walks with
+    float lost = 0;            // in the Labyrinth: seconds without orders (then it looks for the way out)
+    float maul = 0;            // the Minotaur's harm not yet dealt
 };
 
 // A thrown weapon in flight: it has a position in the air, falls, and hits what it meets.
@@ -659,6 +661,9 @@ public:
     const std::vector<Whisper>& whispers() const { return whispers_; }
     // Where the Labyrinth's unopened goals are (the server tells the sim each tick; world frame): what Guide points at.
     void set_maze_goals(std::vector<Vec2> goals) { maze_goals_ = std::move(goals); }
+    // Where the Gods' Cast below drops people (deep rooms), and the Labyrinth's green exit (another way out).
+    void set_maze_pits(std::vector<Vec2> pits) { maze_pits_ = std::move(pits); }
+    void set_maze_exit(Vec2 at, bool open) { maze_exit_ = at, maze_exit_open_ = open; }
     struct Deal {
         uint32_t row = 0;       // replication id
         DealId id = DealId::AthenasAegis;
@@ -817,6 +822,19 @@ private:
     CommandResult trade_command(uint8_t player, const Command& c);
     CommandResult loot_shop(uint8_t player);  // the shop's till, for whoever is standing there (the Spartan's Loot, the Spartan's Loot)
     void tick_units(float dt);
+    // The ground under a position: the surface, or the Labyrinth for positions down there (below.cpp).
+    bool open_at(Vec2 p) const;
+    Vec2 nearest_open(Vec2 p) const;
+    Vec2 slide(Vec2 pos, Vec2 delta, float radius) const;
+    Vec2 push_clear(Vec2 p, float radius) const;
+    float sight(Vec2 from, Vec2 dir, float range) const;
+    std::vector<Vec2> path_between(Vec2 from, Vec2 to, float radius = 0.55f) const;
+    int cast_below(Vec2 at);
+    bool tick_below(Unit& u, float dt);
+    std::vector<Vec2> maze_pits_;
+    Vec2 maze_exit_{};
+    bool maze_exit_open_ = false;
+    uint32_t casts_ = 0;
     void tick_unit(Unit& u, float dt);
     void tick_buildings(float dt);
     void tick_economy(float dt);

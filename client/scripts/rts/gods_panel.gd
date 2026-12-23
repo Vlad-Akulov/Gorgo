@@ -21,6 +21,7 @@ const POWERS := [
 	{"id": 20, "name": "Loose a river", "cost": 100, "aim": true, "what": "Water runs from the nearest shore to the point and stays"},
 	{"id": 21, "name": "Cleave a pass", "cost": 80, "aim": true, "what": "Aim at a mountain: a way opens through it"},
 	{"id": 22, "name": "Turn the Labyrinth", "cost": 70, "aim": false, "what": "Shuts the runner in the room they are in for 10 s, or moves the hallways around them"},
+	{"id": 23, "name": "Cast below", "cost": 140, "aim": true, "what": "4 s after you mark it, whoever is in the circle (any side, the Spartan too) falls into the Labyrinth"},
 	{"id": 17, "name": "Whisper: guide", "cost": 25, "aim": false, "what": "A chime in the Labyrinth that points the runner at the nearest goal"},
 	{"id": 18, "name": "Whisper: mislead", "cost": 25, "aim": false, "what": "The very same chime, pointing at the Minotaur, who hears it too"},
 	{"id": 12, "name": "Send a Daimon", "cost": 40, "aim": true, "what": "A divine unit that heals the wounded around it (either side), restores its aura at shrines; the Spartan can kill it"},
@@ -168,7 +169,7 @@ func _process(dt: float) -> void:
 	for h in Net.world.get("heroes", []):
 		if MazeView.inside(float(h[1])):
 			runner = Vector2(float(h[1]), float(h[2]))
-	_below.update_map(runner != Vector2.ZERO, runner, Net.world)
+	_below.update_map(runner != Vector2.ZERO or MazeMapHud.any_below(Net.world), runner, Net.world)
 	_refresh_daimon_box()
 	hint_label.visible = _age < 20.0  # the one-line goal fades
 	var me: Dictionary = view.me()

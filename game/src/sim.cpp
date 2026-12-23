@@ -449,11 +449,14 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
     if (c.units.empty() || c.units.size() > kMaxCommandUnits) return CommandResult::Invalid;
     if (c.type != Command::Type::Stop && (!std::isfinite(c.target.x) || !std::isfinite(c.target.y))) return CommandResult::Invalid;
 
+    const bool deep = maze_ && in_maze(c.target);  // an order given on the Labyrinth's map moves only those below
     Vec2 target{std::clamp(c.target.x, 0.0f, map_->world_width() - 0.01f), std::clamp(c.target.y, 0.0f, map_->world_height() - 0.01f)};
+    if (deep) target = {std::clamp(c.target.x, kMazeWorldX, kMazeWorldX + maze_->world_width() - 0.01f), std::clamp(c.target.y, 0.0f, maze_->world_height() - 0.01f)};
     int applied = 0;
     for (uint32_t id : c.units) {
         Unit* u = find_unit(id);
         if (!u || u->owner != player_index) continue;  // not theirs: ignored, never an error that leaks what exists
+        if (c.type != Command::Type::Stop && in_maze(u->pos) != deep) continue;  // no walking between the two
         u->target = 0;
         u->resume_attack_move = false;
         u->path.clear();
@@ -464,7 +467,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         } else {
             u->order = c.type == Command::Type::Move ? Unit::Order::Move : Unit::Order::AttackMove;
             // A goal inside a wall, water or off the map would never be reached: aim at the nearest ground.
-            u->goal = map_->nearest_walkable(target);
+            u->goal = nearest_open(target);
             u->stall = 0;
             u->stall_clock = 0;
             u->stall_ref = u->pos;
@@ -781,7 +784,7 @@ void Sim::bash_hit(Hero& h) {
         const Vec2 v = u.pos - h.pos;
         const float d = length(v);
         if (d > kBashReach + stats_of(u.kind).radius || dot(normalized(v), dir) < 0.35f) continue;
-        u.pos = map_->move_and_slide(u.pos, dir * kBashKnockback, stats_of(u.kind).radius);
+        u.pos = slide(u.pos, dir * kBashKnockback, stats_of(u.kind).radius);
         u.path.clear();
         if (u.kind == UnitKind::Shieldwall) {  // rammed: stunned and spun round, so its back is to the Spartan
             u.shield_broken = u.stun = kShieldBreakTime;
@@ -946,7 +949,13 @@ bool Sim::find_target(const Unit& u, float range, uint32_t& out) const {
     for (const auto& [id, h] : heroes_) {
         if (!h.alive || h.shield > 0 || spares(u.owner, h)) continue;
         const float d = distance(u.pos, h.pos) - kHeroRadius;
-        if (d <= range && d < best) best = d, out = id, found = true;
+        if (d <= range && d < best && (!in_maze(u.pos) || distance(u.pos, h.pos) < 0.1f || sight(u.pos, normalized(h.pos - u.pos), distance(u.pos, h.pos)) >= distance(u.pos, h.pos) - 0.1f))
+            best = d, out = id, found = true;
+    }
+    for (const auto& [id, b] : beasts_) {  // down below, a den's beast is as much an enemy as the Spartan
+        if (b.hp <= 0 || !in_maze(u.pos) || !in_maze(b.pos)) continue;
+        const float away = distance(u.pos, b.pos), d = away - 0.8f;
+        if (d <= range && d < best && (away < 0.1f || sight(u.pos, normalized(b.pos - u.pos), away) >= away - 0.1f)) best = d, out = id, found = true;
     }
     for (const auto& [id, b] : buildings_) {
         if (b.faction != Faction::Sparta || b.hp <= 0) continue;
@@ -961,7 +970,7 @@ void Sim::keep_clear(Unit& u, float dt) {
     for (const auto& [id, h] : heroes_) {
         if (!h.alive || spares(u.owner, h) || distance(u.pos, h.pos) >= kDrummerCrowded) continue;
         const float speed = stats_of(u.kind).speed * kBackpedal * (u.chill > 0 ? 0.5f : 1.0f) * god_pace();
-        const Vec2 next = map_->move_and_slide(u.pos, normalized(u.pos - h.pos) * (speed * dt), stats_of(u.kind).radius);
+        const Vec2 next = slide(u.pos, normalized(u.pos - h.pos) * (speed * dt), stats_of(u.kind).radius);
         u.moving = distance(next, u.pos) > 1e-3f;
         u.heading = std::atan2(h.pos.y - u.pos.y, h.pos.x - u.pos.x);
         u.pos = next;
@@ -986,9 +995,9 @@ Vec2 Sim::flank_point(const Unit& u, Vec2 prey) const {
     if (!pack) return prey;
     const Vec2 to = (prey - u.pos) * (1.0f / d);
     const float wide = std::min(d * 0.45f, kFanWidth) * float(side);
-    const Vec2 spot = map_->push_out(prey + Vec2{-to.y, to.x} * wide, stats_of(u.kind).radius);
+    const Vec2 spot = push_clear(prey + Vec2{-to.y, to.x} * wide, stats_of(u.kind).radius);
     const float reach = distance(prey, spot);  // never a flank on the far side of a wall from him
-    return reach > 0.1f && map_->ray_distance(prey, (spot - prey) * (1.0f / reach), reach) >= reach - 0.1f ? spot : prey;
+    return reach > 0.1f && sight(prey, (spot - prey) * (1.0f / reach), reach) >= reach - 0.1f ? spot : prey;
 }
 
 // Shieldwalls after the same hero advance abreast: each takes its place in a line across the way to him, a step ahead
@@ -1008,9 +1017,9 @@ Vec2 Sim::wall_point(const Unit& u, Vec2 prey) const {
     const Vec2 middle = sum * (1.0f / float(count));
     const Vec2 front = normalized(prey - middle);
     const float across = (float(place) - 0.5f * float(count - 1)) * kWallGap;
-    const Vec2 spot = map_->push_out(middle + front * kWallStep + Vec2{-front.y, front.x} * across, stats_of(u.kind).radius);
+    const Vec2 spot = push_clear(middle + front * kWallStep + Vec2{-front.y, front.x} * across, stats_of(u.kind).radius);
     const float reach = distance(u.pos, spot);
-    return reach > 0.1f && map_->ray_distance(u.pos, (spot - u.pos) * (1.0f / reach), reach) >= reach - 0.1f ? spot : prey;
+    return reach > 0.1f && sight(u.pos, (spot - u.pos) * (1.0f / reach), reach) >= reach - 0.1f ? spot : prey;
 }
 
 void Sim::follow_path(Unit& u, float speed, float dt) {
@@ -1028,7 +1037,7 @@ void Sim::follow_path(Unit& u, float speed, float dt) {
         }
         const float step = std::min(budget, d);
         const Vec2 dir = to * (1.0f / d);
-        const Vec2 next = map_->move_and_slide(u.pos, dir * step, stats_of(u.kind).radius);
+        const Vec2 next = slide(u.pos, dir * step, stats_of(u.kind).radius);
         u.heading = std::atan2(dir.y, dir.x);
         u.moving = true;
         if (distance(next, u.pos) < step * 0.25f) {  // blocked: ask for a new path soon
@@ -1098,13 +1107,17 @@ void Sim::tick_unit(Unit& u, float dt) {
         u.windup = u.rush_left = 0;
         return;
     }
+    const bool deep = maze_ && in_maze(u.pos);
+    if (deep && !tick_below(u, dt)) return;
     if (tick_rush(u, dt)) return;
     if (u.escort) follow_escort(u);
     const bool beat = drum_near(u);  // inside a friendly drummer's aura
     const float beat_speed = beat ? 1.0f + 0.01f * float(config_.abilities.drum_speed_pct) : 1.0f;
     const int beat_damage = beat ? s.damage * (100 + config_.abilities.drum_damage_pct) / 100 : s.damage;
 
-    if (u.kind == UnitKind::Worker) {  // workers never fight: no aggro, they go to work when idle
+    if (deep && (u.kind == UnitKind::Worker || u.kind == UnitKind::Trader)) {  // no work down here: orders only
+        if (u.order == Unit::Order::Idle) return;
+    } else if (u.kind == UnitKind::Worker) {  // workers never fight: no aggro, they go to work when idle
         if (u.order == Unit::Order::Idle) {
             u.cooldown -= 0;  // (cooldown unused by workers; the repath timer paces the search)
             if (u.repath_in <= 0) {
@@ -1132,7 +1145,7 @@ void Sim::tick_unit(Unit& u, float dt) {
             return;
         case Unit::Order::Move:
         case Unit::Order::AttackMove: {
-            const Vec2 goal = map_->push_out(u.goal, s.radius);  // an order onto a building means up to its wall
+            const Vec2 goal = push_clear(u.goal, s.radius);  // an order onto a building means up to its wall
             const float to_goal = distance(u.pos, goal);
             if (to_goal <= kArriveRadius) {
                 u.order = Unit::Order::Idle;
@@ -1140,7 +1153,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                 return;
             }
             if (u.path_index >= u.path.size() && u.repath_in <= 0) {
-                u.path = map_->find_path(u.pos, goal, s.radius);
+                u.path = path_between(u.pos, goal, s.radius);
                 u.path_index = 0;
                 u.repath_in = 0.5f;
                 if (u.path.empty()) {
@@ -1187,7 +1200,7 @@ void Sim::tick_unit(Unit& u, float dt) {
             }
             const float edge = distance(u.pos, tpos) - tradius - s.radius;
             // A ranged unit (slinger) needs a clear line; the others reach only a few steps.
-            const bool clear = s.reach < 4.0f || map_->ray_distance(u.pos, normalized(tpos - u.pos), distance(u.pos, tpos)) >= distance(u.pos, tpos) - 0.1f;
+            const bool clear = s.reach < 4.0f || sight(u.pos, normalized(tpos - u.pos), distance(u.pos, tpos)) >= distance(u.pos, tpos) - 0.1f;
             if (hero) {
                 maybe_rush(u, *hero);
                 if (u.windup > 0) return;
@@ -1204,7 +1217,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                 }
                 if (hero && u.kind == UnitKind::Slinger && edge < kSlingerCrowded) {  // slower backwards than he is forwards
                     const Vec2 away = normalized(u.pos - tpos);
-                    const Vec2 next = map_->move_and_slide(u.pos, away * (s.speed * kBackpedal * beat_speed * (u.chill > 0 ? 0.5f : 1.0f) * god_pace() * dt), s.radius);
+                    const Vec2 next = slide(u.pos, away * (s.speed * kBackpedal * beat_speed * (u.chill > 0 ? 0.5f : 1.0f) * god_pace() * dt), s.radius);
                     u.moving = distance(next, u.pos) > 1e-3f;
                     u.pos = next;
                 }
@@ -1212,7 +1225,7 @@ void Sim::tick_unit(Unit& u, float dt) {
             }
             if (u.repath_in <= 0 || u.path_index >= u.path.size()) {
                 // A straight line is the common case; only use the grid search when something is in the way.
-                u.path = map_->find_path(u.pos, hero ? flank_point(u, tpos) : tpos);
+                u.path = path_between(u.pos, hero ? flank_point(u, tpos) : tpos);
                 u.path_index = 0;
                 u.repath_in = 0.4f;
             }
@@ -1251,7 +1264,7 @@ void Sim::separate_units() {
         const float len = length(push[i]);
         if (len < 1e-5f) continue;
         if (len > kMaxPush) push[i] = push[i] * (kMaxPush / len);
-        list[i]->pos = map_->move_and_slide(list[i]->pos, push[i], stats_of(list[i]->kind).radius);
+        list[i]->pos = slide(list[i]->pos, push[i], stats_of(list[i]->kind).radius);
     }
 }
 

@@ -2,6 +2,7 @@
 #include <cmath>
 #include <memory>
 
+#include "gorgo/game/maze_host.h"
 #include "gorgo/game/sim.h"
 #include "test.h"
 
@@ -713,4 +714,83 @@ TEST(gods_offer_athens_a_deal_and_only_athens_pays_for_breaking_it) {
     run(r.sim, 10.0);
     const double halved = r.sim.config().athens.base_bronze * 10.0 * r.sim.config().gods.harvest_income_pct / 100.0;
     CHECK(std::fabs(r.sim.player(r.at)->bronze - broke - halved) < 0.5);
+}
+
+// ---- Cast below ---------------------------------------------------------------------------------------------------
+
+namespace {
+
+struct Below : AllSides {
+    MazeHost host{1, 0};
+    std::vector<MazePortal> gates;
+    Below() {
+        const std::vector<Vec2> inside = host.entrance_positions();
+        for (size_t i = 0; i < inside.size(); ++i) gates.push_back({{40.0f + 8.0f * float(i), 40.0f}, inside[i]});
+        sim.set_maze(host.map(), gates);
+        std::vector<Vec2> pits;
+        for (const auto& v : host.vaults()) pits.push_back(v.pos);
+        sim.set_maze_pits(pits);
+        give(1000);
+        sim.set_boss_pos({kMazeWorldX - 500.0f, 0.0f});  // out of the way
+    }
+    void throw_at(Vec2 at) {
+        CHECK(cast(Power::CastBelow, at) == CommandResult::Ok);
+        run(sim, sim.config().gods.cast_warn_s + 0.05);
+    }
+    Vec2 pos(uint32_t u) const { return sim.units().at(u).pos; }
+    CommandResult order(uint8_t player, uint32_t unit, Vec2 to) {
+        Command c;
+        c.type = Command::Type::Move;
+        c.units = {unit};
+        c.target = to;
+        return sim.command(player, c);
+    }
+};
+
+}  // namespace
+
+TEST(gods_cast_below_takes_every_side_in_the_ring_and_nobody_else) {
+    Below r;
+    const Vec2 at{120.0f, 120.0f};
+    const uint32_t theban = r.sim.spawn_unit(r.th, UnitKind::Runner, at);
+    const uint32_t athenian = r.sim.spawn_unit(r.at, UnitKind::Trader, at + Vec2{2, 0});
+    const uint32_t far = r.sim.spawn_unit(r.th, UnitKind::Trader, at - Vec2{30, 0});  // (a fighter would come running)
+    r.sim.teleport_hero(r.hero, at + Vec2{0, 2});
+    CHECK(r.cast(Power::CastBelow, at) == CommandResult::Ok);
+    run(r.sim, r.sim.config().gods.cast_warn_s - 0.3);
+    CHECK(!in_maze(r.pos(theban)));  // the warning is time to run
+    run(r.sim, 0.4);
+    CHECK(in_maze(r.pos(theban)));
+    CHECK(in_maze(r.pos(athenian)));
+    CHECK(!in_maze(r.pos(far)));
+    CHECK(in_maze(r.sim.heroes().at(r.hero).pos));
+}
+
+TEST(gods_a_unit_below_answers_its_owner_there_and_left_alone_finds_the_way_out) {
+    Below r;
+    const Vec2 at{120.0f, 120.0f};
+    const uint32_t u = r.sim.spawn_unit(r.th, UnitKind::Runner, at);
+    r.throw_at(at);
+    CHECK(in_maze(r.pos(u)));
+    CHECK(r.order(r.th, u, at) == CommandResult::Invalid);  // nobody walks up through the rock
+    const Vec2 pit = r.pos(u);
+    CHECK(r.order(r.th, u, r.gates[0].inside) == CommandResult::Ok);
+    run(r.sim, 3);
+    CHECK(distance(r.pos(u), pit) > 1.0f);
+    Command stop;
+    stop.type = Command::Type::Stop;
+    stop.units = {u};
+    CHECK(r.sim.command(r.th, stop) == CommandResult::Ok);
+    for (int i = 0; i < 300 && in_maze(r.pos(u)); ++i) run(r.sim, 1);
+    CHECK(!in_maze(r.pos(u)));
+}
+
+TEST(gods_the_minotaur_kills_what_it_reaches_below) {
+    Below r;
+    const Vec2 at{120.0f, 120.0f};
+    const uint32_t u = r.sim.spawn_unit(r.th, UnitKind::Runner, at);
+    r.throw_at(at);
+    r.sim.set_boss_pos(r.pos(u));
+    run(r.sim, 2);
+    CHECK(r.sim.units().count(u) == 0 || r.sim.units().at(u).hp <= 0);
 }

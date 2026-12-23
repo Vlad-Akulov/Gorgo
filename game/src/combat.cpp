@@ -194,7 +194,7 @@ void Sim::apply_weapon_hit(Unit& u, const WeaponDef& w, int dmg, Vec2 dir, uint8
     }
     if (knock > 0) {
         const Vec2 from = u.pos;
-        u.pos = map_->move_and_slide(u.pos, dir * knock, stats_of(u.kind).radius);
+        u.pos = slide(u.pos, dir * knock, stats_of(u.kind).radius);
         u.path.clear();
         const float stopped = knock - distance(from, u.pos);
         if (stopped >= kSlamInto) {  // hurled into rock or a wall

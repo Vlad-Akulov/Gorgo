@@ -133,7 +133,7 @@ void Sim::terraform(Power power, Vec2 aim) {
     }
     // Whoever was standing there is set down on the nearest open ground, and everyone plans their way again.
     for (auto& [id, u] : units_) {
-        if (!map_->walkable(u.pos)) u.pos = map_->nearest_walkable(u.pos);
+        if (!in_maze(u.pos) && !map_->walkable(u.pos)) u.pos = map_->nearest_walkable(u.pos);
         u.path.clear();
         u.path_index = 0;
         u.repath_in = 0;
