@@ -103,13 +103,13 @@ uint32_t Sim::other_end(uint8_t player, uint32_t place) const {
 
 // The order itself. `second` (Shift) keeps the first end and sets the other.
 void Sim::set_route(Unit& u, uint32_t place, bool second) {
-    if (second && u.route[0] && u.route[0] != place) {
+    if (second && place && u.route[0] && u.route[0] != place) {
         u.route[1] = place;
     } else {
         u.route[0] = place;
         u.route[1] = place ? other_end(u.owner, place) : 0;
     }
-    u.leg = second && u.route[1] == place ? 1 : 0;
+    u.leg = second && place && u.route[1] == place ? 1 : 0;
     for (int i = 0; i < 2; ++i) u.kinds[i] = uint8_t(place_kind(u.owner, u.route[i]));
     u.blocked = 0, u.tried = 0;
 }
