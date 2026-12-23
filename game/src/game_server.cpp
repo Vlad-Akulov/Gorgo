@@ -333,7 +333,7 @@ void GameServer::publish() {
         s.heading = uint8_t(int(std::lround((u.heading < 0 ? u.heading + 6.2831853f : u.heading) * (255.0f / 6.2831853f))) & 0xFF);
         s.kind = uint8_t(u.kind);
         s.faction = uint8_t(Faction::Thebes);
-        s.flags = (u.hurt > 0 ? kFlagHurt : 0) | (u.moving ? kFlagMoving : 0) | (u.cargo > 0 || u.timber > 0 ? kFlagLoaded : 0) | (u.order == Unit::Order::Attack && u.cooldown > 0 ? kFlagAttacking : 0);
+        s.flags = (u.hurt > 0 ? kFlagHurt : 0) | (u.moving ? kFlagMoving : 0) | (u.cargo > 0 || u.timber > 0 ? kFlagLoaded : 0) | (u.order == Unit::Order::Attack && u.cooldown > 0 ? kFlagAttacking : 0) | (u.windup > 0 ? kFlagWindup : 0);
         s.order = uint8_t(u.order);
         s.owner = u.owner;
         s.pack(out);

@@ -274,6 +274,11 @@ struct Unit {
     uint8_t burn_owner = 0;
     float chill = 0;           // seconds left slowed to half speed
     float shield_broken = 0;   // shieldwall: seconds left with the shield knocked aside by a bash
+    // The rush at the Spartan (rush.cpp): a Runner leaps, a Brute charges.
+    float rush_cd = 0;         // until it may try again
+    float windup = 0;          // gathering itself: the moment to step aside, raise the shield or shoot
+    float rush_left = 0;       // seconds of the rush still to run
+    Vec2 rush_dir;             // fixed when it sets off
     Vec2 seen;                 // where it was a moment ago: where a player still sees it, so a shot there counts
     bool moving = false;
     int cargo = 0;             // goods a Trader carries
@@ -759,6 +764,8 @@ private:
     void damage_building(Building& b, int amount, uint8_t attacker_player);
     void damage_hero(Hero& h, int amount, int kleos_pct = 100, bool armored = true);
     // An enemy's shot in flight, aimed at where the hero is now (`lead` seconds of his movement ahead).
+    bool tick_rush(Unit& u, float dt);             // true while winding up or rushing (nothing else happens to it)
+    void maybe_rush(Unit& u, const Hero& h);       // start one, if this kind can from here
     void launch_at_hero(const Hero& h, Vec2 from, float from_height, uint8_t owner, uint8_t code, int damage, float lead, int kleos_pct, bool armored);
     static bool shield_faces(const Hero& h, Vec2 travel);  // is the raised shield between him and something moving along `travel`?
     void add_kleos(Faction f, int amount);

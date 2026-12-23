@@ -69,6 +69,7 @@ inline constexpr uint8_t kFlagMoving = 0x04;
 inline constexpr uint8_t kFlagDead = 0x08;      // hero waiting to respawn
 inline constexpr uint8_t kFlagAirborne = 0x10;  // hero off the ground
 inline constexpr uint8_t kFlagLoaded = 0x40;    // trader carrying goods
+inline constexpr uint8_t kFlagWindup = 0x80;    // a unit gathering itself to leap or charge
 inline constexpr uint8_t kFlagBuilding = 0x20;  // tooth field still being raised (progress = percent built)
 
 struct UnitState {

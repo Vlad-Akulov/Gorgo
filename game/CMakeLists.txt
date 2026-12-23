@@ -14,7 +14,7 @@ add_library(gorgo_game
     src/trade.cpp
     src/world_events.cpp
     src/weapons.cpp
-    src/combat.cpp
+    src/combat.cpp src/rush.cpp
     src/objectives.cpp
     src/gods.cpp
     src/terraform.cpp

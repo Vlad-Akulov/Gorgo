@@ -303,3 +303,35 @@ TEST(weapons_a_sling_stone_flies_and_can_be_stepped_out_of_or_caught_on_the_shie
         (void)id;
     }
 }
+
+TEST(weapons_a_rush_hits_a_hero_who_stands_and_has_an_answer_for_one_who_does_not) {
+    enum { Stand, Guard, Aside };
+    for (const UnitKind kind : {UnitKind::Runner, UnitKind::Brute})
+        for (int how = Stand; how <= Aside; ++how) {
+            Rig r;
+            const uint32_t id = r.unit(kind, 7.0f, 3.14159f);
+            const int hp = r.sim.heroes().at(r.hero).hp;
+            HeroInput in;
+            if (how == Guard) in.buttons = kBtnBash;
+            if (how == Guard) in.yaw = 0;
+            bool wound = false, sprang = false;
+            for (int i = 0; i < 240 && r.sim.heroes().at(r.hero).hp == hp; ++i) {
+                const Unit& u = r.sim.units().at(id);
+                wound = wound || u.windup > 0;
+                sprang = sprang || u.rush_left > 0;
+                if (how == Aside && sprang) in.move_x = 127;
+                r.sim.set_hero_input(r.sp, in);
+                r.sim.tick();
+                if (sprang && r.sim.units().at(id).rush_left <= 0) break;
+            }
+            CHECK(wound);
+            CHECK(sprang);
+            const int taken = hp - r.sim.heroes().at(r.hero).hp;
+            const Unit& u = r.sim.units().at(id);
+            if (how == Stand) CHECK(taken > 0);
+            if (how == Aside) CHECK_EQ(taken, 0);
+            if (how == Aside && kind == UnitKind::Brute) CHECK(u.stun > 0);
+            if (how == Guard && kind == UnitKind::Runner) CHECK(taken == 0 && u.stun > 0);
+            if (how == Guard && kind == UnitKind::Brute) CHECK(taken > 0);
+        }
+}
