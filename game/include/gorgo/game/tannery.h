@@ -13,6 +13,7 @@ struct TanneryConfig {
     int pelt_drachma = 15;          // and the Spartan is paid this much
     float tan_s = 12.0f;            // seconds to work one pelt
     int max_gear = 4;               // pelts 1 and 3 become armour, 2 and 4 marching sandals
+    int spare_pelts = 3;            // a city buys this many beyond its gear: each becomes an Arm (a hide shield)
     int armour_pct_per_level = 15;  // damage taken by spearmen, cut per level
     int march_pct_per_level = 12;   // spearmen's speed, added per level
     int tannery_bronze = 60, tannery_wood = 30, athens_tannery_bronze = 100;

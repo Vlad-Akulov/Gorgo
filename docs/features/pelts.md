@@ -5,12 +5,16 @@ counter: **F4** to Athens, **F5** to Thebes. The buying city pays 2 silver a pel
 paid 15 drachma.
 
 A city's **Tannery** (K, or click a Worker; 4 silver 3 wood, Athens 6 silver) works one pelt every 12 s into gear for
-its spearmen (Theban Shieldwalls, Athenian Hoplites), up to four (a city that has all it can wear buys no more):
+its spearmen (Theban Shieldwalls, Athenian Hoplites), up to four:
 
 1. leather: 15% less damage taken
 2. marching sandals: 12% faster
 3. thicker leather: 30% less damage
 4. better sandals: 24% faster
+
+Past that a city still buys up to three spare pelts, and its Tannery stretches each into a shield: one **Arm** (for
+Thebes' doctrines, or on an Athenian Workshop's rack to use or sell). So the Spartan keeps a market late in a match, and
+still has to think about whom he arms.
 
 So the Spartan chooses which rival grows stronger. Everyone is told who bought. Bots sell to whichever city is behind
 on Kleos. Numbers are guesses; `TanneryConfig` in `game/include/gorgo/game/tannery.h` and `game/src/economy.cpp`.

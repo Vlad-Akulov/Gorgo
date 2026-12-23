@@ -265,9 +265,11 @@ func _on_cue(ev: Dictionary) -> void:
 			var ours := f == int(ev.get("b", 0))
 			_say("The Spartan sold adamantium to %s" % ("you: raise your heaviest troops" if ours else buyer) + ("  (+%d Drachma)" % value if f == Net.FACTION_SPARTA else ""), gold if ours or f == Net.FACTION_SPARTA else red)
 		"tanned":
-			if mine:
+			if mine and value == 0:
+				_say("Tannery: a spare hide became a shield (+1 Arm)", gold)
+			elif mine:
 				_say("Tannery: your spearmen have %s" % ("thicker leather (less damage)" if value % 2 == 1 else "marching sandals (faster)"), gold)
-			elif f == Net.FACTION_SPARTA:
+			elif f == Net.FACTION_SPARTA and value > 0:
 				_say("A Tannery has armed a city's spearmen", red)
 		"raided":
 			if mine:

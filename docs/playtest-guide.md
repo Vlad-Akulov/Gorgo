@@ -90,5 +90,5 @@ smuggle Arms at the Exchange for 44?
 ## Known gaps
 
 - Bots cannot walk the Labyrinth: a bot Spartan waits at one of its mouths for a bar instead.
-- Once a city's spearmen have all four upgrades it stops buying pelts, so late trade is mostly adamantium.
+- Once a city's spearmen have all four upgrades it buys only three more pelts, each made into an Arm.
 - A sale refused because the city is out of silver says so only after you press the key.
