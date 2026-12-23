@@ -375,6 +375,7 @@ void Bot::think_gods(Sim& sim, uint8_t player) {
             return;
         }
         if (best >= 6 && cast(Power::Plague)) return;
+        if (best >= 4 && cast(Power::CastBelow, crowd)) return;  // swallow their army: the long walk home stalls them
         if (best >= 3 && cast(Power::Smite, crowd)) return;
         if (best >= 4 && cast(Power::Earthquake, crowd)) return;
         if (cast(Power::BadHarvest)) return;
