@@ -224,7 +224,7 @@ TEST(objectives_beasts_start_anywhere_wild_and_come_back_somewhere_else) {
     CHECK(distance(first[0], first[1]) > 10.0f);  // another match, another place
 }
 
-TEST(objectives_a_chimera_breathes_fire_and_a_manticore_lashes_from_beyond_its_jaws) {
+TEST(objectives_a_chimera_breathes_fire_and_a_manticore_shoots_from_beyond_its_jaws) {
     for (const uint8_t kind : {kChimera, kManticore}) {
         Rig r;
         const Vec2 at = r.beast().pos;
@@ -311,5 +311,75 @@ TEST(objectives_a_flier_draws_off_to_swoop_at_a_spartan_standing_under_it) {
             came_down = r.sim.beasts().at(id).alt == 1;
         }
         CHECK(came_down);
+    }
+}
+
+static uint16_t yaw_of(Vec2 d) { return uint16_t(int(std::lround(std::atan2(d.y, d.x) / 6.2831853f * 65536.0f)) & 0xFFFF); }
+
+TEST(objectives_a_manticore_gives_ground_and_its_quills_ring_off_a_raised_shield) {
+    SimConfig c;
+    c.objectives.beast_count = 0;
+    Rig r(c);
+    const Vec2 at{128.0f, 128.0f};
+    CHECK(r.sim.teleport_hero(r.hero, at + Vec2{10.0f, 0}));
+    const uint32_t id = r.sim.add_maze_beast(at, kManticore);
+    Hero& h = const_cast<Hero&>(r.sim.heroes().at(r.hero));
+    h.shield = 0;
+    const int hp0 = h.hp;
+    HeroInput in;
+    in.yaw = 32768;  // facing it
+    in.buttons = kBtnBash;
+    const auto hold = [&](float seconds) {  // a client sends its input every tick
+        for (int i = 0, n = int(seconds * r.sim.config().tick_hz); i < n; ++i) r.sim.set_hero_input(r.sp, in), r.sim.tick();
+    };
+    hold(0.9f);  // the tail is back and the quills are away
+    CHECK(r.sim.beasts().at(id).quills != 0);
+    hold(0.5f);
+    CHECK_EQ(h.hp, hp0);
+    run(r.sim, 1.0);
+    CHECK(distance(r.sim.beasts().at(id).pos, h.pos) > 7.0f);
+}
+
+TEST(objectives_a_harpy_makes_off_with_drachma_and_gives_them_up_when_it_dies) {
+    SimConfig c;
+    c.objectives.beast_count = 0;
+    Rig r(c);
+    const Vec2 at{128.0f, 128.0f};
+    CHECK(r.sim.teleport_hero(r.hero, at + Vec2{7.0f, 0}));
+    const_cast<Player*>(r.sim.player(r.sp))->drachma = 100;
+    const uint32_t id = r.sim.add_maze_beast(at, kHarpy);
+    for (int i = 0; i < 40 && r.sim.beasts().at(id).loot_drachma == 0; ++i) run(r.sim, 0.1);
+    CHECK_EQ(r.sim.beasts().at(id).loot_drachma, 30);
+    CHECK_EQ(r.sim.player(r.sp)->drachma, 70);
+    const float near = distance(r.sim.beasts().at(id).pos, r.sim.heroes().at(r.hero).pos);
+    run(r.sim, 3.0);
+    CHECK(distance(r.sim.beasts().at(id).pos, r.sim.heroes().at(r.hero).pos) > near + 5.0f);
+    r.sim.hit_beast_for_tests(id, 100000, r.sp);
+    CHECK(r.sim.player(r.sp)->drachma >= 100);
+}
+
+TEST(objectives_a_wolf_waits_for_the_spartans_back) {
+    for (const bool watching : {true, false}) {
+        SimConfig c;
+        c.objectives.beast_count = 1;
+        c.objectives.beast_spots = {{128.0f, 128.0f}};
+        c.objectives.beast_roam_radius = 0.0f;
+        c.objectives.beast_pace_radius = 0.0f;
+        Rig r(c);
+        Beast& b = const_cast<Beast&>(r.beast());
+        b.kind = 1;
+        r.sim.teleport_hero(r.hero, b.pos + Vec2{6.0f, 0});
+        Hero& h = const_cast<Hero&>(r.sim.heroes().at(r.hero));
+        h.shield = 0;
+        bool wound = false;
+        for (int i = 0; i < int(2.0f * r.sim.config().tick_hz); ++i) {
+            const Vec2 to = r.beast().pos - h.pos;
+            HeroInput in;
+            in.yaw = yaw_of(watching ? to : to * -1.0f);
+            r.sim.set_hero_input(r.sp, in);
+            r.sim.tick();
+            wound = wound || r.beast().windup > 0;
+        }
+        CHECK_EQ(wound, !watching);
     }
 }

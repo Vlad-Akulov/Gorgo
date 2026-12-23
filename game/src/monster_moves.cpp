@@ -13,7 +13,8 @@ struct Move {
     int damage;
 };
 constexpr Move kFire{8.0f, 0.52f, 0.8f, 6.0f, 22};   // the chimera: a wide tongue of flame
-constexpr Move kSting{6.5f, 0.26f, 0.45f, 3.5f, 20};  // the manticore: a narrow, quick lash, overhead
+constexpr Move kVolley{14.0f, 0.0f, 0.8f, 4.0f, 20};  // the manticore: its tail arches back, then five quills fan out
+constexpr float kQuillSpeed = 22.0f, kQuillRange = 16.0f, kQuillSpread = 0.2f, kQuillRadius = 0.45f, kQuillNose = 1.6f;  // (and these)
 constexpr Move kThrow{17.0f, 0.0f, 1.0f, 5.0f, 24};    // the cyclops: a long heave, then a boulder along the ground
 constexpr float kRockSpeed = 14.0f, kRockRoll = 1.3f, kRockRadius = 1.1f;  // (the client draws it by the same numbers)
 
@@ -23,6 +24,8 @@ struct Swoop {
 };
 constexpr Swoop kSnatch{2.0f, 10.0f, 0.4f, 0.6f, 18.0f, 3.0f, 0.8f, 10};   // the harpy: often, and light
 constexpr Swoop kStoop{3.0f, 13.0f, 0.75f, 0.8f, 17.0f, 5.5f, 1.5f, 28};   // the griffin: seldom, and heavy
+constexpr int kSnatchPurse = 30;                  // drachma the harpy makes off with, or else a pelt
+constexpr float kFleeTime = 8.0f, kFleeSpeed = 8.0f;  // slower than a Spartan
 
 bool in_cone(Vec2 from, Vec2 aim, Vec2 p, const Move& m) {
     const float d = distance(from, p);
@@ -34,8 +37,11 @@ bool in_cone(Vec2 from, Vec2 aim, Vec2 p, const Move& m) {
 }  // namespace
 
 bool Sim::tick_monster_move(Beast& b, const Hero* prey, const Unit* meat, float dt) {
-    const Move& m = b.kind == kChimera ? kFire : b.kind == kCyclops ? kThrow : kSting;
-    if (b.rock_left > 0) roll_rock(b, dt);
+    const Move& m = b.kind == kChimera ? kFire : b.kind == kCyclops ? kThrow : kVolley;
+    if (b.rock_left > 0) {
+        if (b.kind == kManticore) fly_quills(b, dt);
+        else roll_rock(b, dt);
+    }
     b.rush_cd = std::max(0.0f, b.rush_cd - dt);
     if (b.windup > 0) {
         b.windup -= dt;
@@ -45,6 +51,10 @@ bool Sim::tick_monster_move(Beast& b, const Hero* prey, const Unit* meat, float 
         b.bite_cd = config_.objectives.beast_bite_period;  // the client sees it strike
         if (b.kind == kCyclops) {
             b.rock = b.pos + b.rush_dir * beast_kind(b.kind).body, b.rock_left = kRockRoll, b.rock_hit = 0;
+            return true;
+        }
+        if (b.kind == kManticore) {
+            b.rock = b.pos + b.rush_dir * kQuillNose, b.rock_left = kQuillRange / kQuillSpeed, b.rock_hit = 0, b.quills = 31;
             return true;
         }
         for (auto& [id, h] : heroes_) {
@@ -90,12 +100,76 @@ void Sim::roll_rock(Beast& b, float dt) {
     }
 }
 
+// Five quills, fanned: stand between two, jump them, or take them on the shield, which stops them dead.
+void Sim::fly_quills(Beast& b, float dt) {
+    const float life = kQuillRange / kQuillSpeed;
+    const float was = (life - b.rock_left) * kQuillSpeed;
+    b.rock_left = std::max(0.0f, b.rock_left - dt);
+    const float now = (life - b.rock_left) * kQuillSpeed;
+    for (int i = 0; i < 5; ++i) {
+        const uint8_t bit = uint8_t(1u << i);
+        if (!(b.quills & bit)) continue;
+        const float a = float(i - 2) * kQuillSpread, c = std::cos(a), s = std::sin(a);
+        const Vec2 dir{b.rush_dir.x * c - b.rush_dir.y * s, b.rush_dir.x * s + b.rush_dir.y * c};
+        const Vec2 from = b.rock + dir * was, to = b.rock + dir * now;
+        const auto struck = [&](Vec2 p) {  // within reach of the stretch it has just flown
+            const float along = std::clamp((p.x - from.x) * dir.x + (p.y - from.y) * dir.y, 0.0f, now - was);
+            return distance(p, from + dir * along) <= kQuillRadius;
+        };
+        for (auto& [id, h] : heroes_) {
+            if (!(b.quills & bit) || !h.alive || h.shield > 0 || in_maze(h.pos) != in_maze(b.pos) || !struck(h.pos)) continue;
+            if (h.z - map_->ground_height(h.pos) > 1.2f) continue;  // jumped over it
+            b.quills &= uint8_t(~bit);
+            const uint8_t mine = uint8_t(1u << (h.owner & 7));
+            if (shield_faces(h, dir) || (b.rock_hit & mine)) continue;  // rang off, or one of them is in him already
+            b.rock_hit |= mine;
+            hurt_hero(id, kVolley.damage, 0);
+        }
+        for (auto& [id, u] : units_) {
+            if (!(b.quills & bit) || u.hp <= 0 || in_maze(u.pos) != in_maze(b.pos) || !struck(u.pos)) continue;
+            bite_unit(b, u, kVolley.damage);
+            b.quills &= uint8_t(~bit);
+        }
+        if (!in_maze(b.pos) && !map_->walkable(to)) b.quills &= uint8_t(~bit);  // into a crag
+    }
+}
+
+// What the harpy takes from a Spartan it catches with his shield down.
+void Sim::snatch(Beast& b, const Hero& h) {
+    if (h.owner >= players_.size() || b.loot_drachma > 0 || b.loot_pelts > 0) return;
+    Player& p = players_[h.owner];
+    const int purse = std::min(kSnatchPurse, int(p.drachma));
+    if (purse > 0) {
+        p.drachma -= purse, b.loot_drachma = purse;
+    } else if (p.pelts > 0) {
+        --p.pelts, b.loot_pelts = 1;
+    } else {
+        return;
+    }
+    b.flee_left = kFleeTime;
+}
+
 bool Sim::tick_flier(Beast& b, const Hero* prey, const Unit* meat, float dt) {
     const Swoop& s = b.kind == kHarpy ? kSnatch : kStoop;
     b.rush_cd = std::max(0.0f, b.rush_cd - dt);
     if (b.low_left > 0) {  // down where a blade can reach it
         b.low_left -= dt;
         b.alt = 1;
+        return true;
+    }
+    if (b.flee_left > 0) {  // making off with it, low enough for a throw
+        b.flee_left -= dt;
+        b.alt = 2;
+        const Hero* from = nullptr;
+        for (const auto& [id, h] : heroes_)
+            if (h.alive && (!from || distance(h.pos, b.pos) < distance(from->pos, b.pos))) from = &h;
+        if (from) {
+            const Vec2 away = distance(b.pos, from->pos) > 0.1f ? normalized(b.pos - from->pos) : Vec2{1, 0};
+            const float step = kFleeSpeed * god_pace(255) * (b.chill > 0 ? 0.5f : 1.0f) * dt;
+            const Vec2 was = b.pos;
+            b.pos = map_->move_and_slide(b.pos, away * step, 0.6f);
+            if (distance(was, b.pos) < step * 0.5f) b.pos = map_->move_and_slide(was, Vec2{-away.y, away.x} * step, 0.6f);
+        }
         return true;
     }
     if (b.windup > 0) {
@@ -115,6 +189,7 @@ bool Sim::tick_flier(Beast& b, const Hero* prey, const Unit* meat, float dt) {
         b.pos = map_->move_and_slide(b.pos, b.rush_dir * (s.speed * god_pace(255) * (b.chill > 0 ? 0.5f : 1.0f) * dt), 0.6f);
         for (auto& [id, h] : heroes_) {
             if (!h.alive || h.shield > 0 || in_maze(h.pos) != in_maze(b.pos) || distance(h.pos, b.pos) > 1.5f) continue;
+            if (b.kind == kHarpy && !shield_faces(h, b.rush_dir)) snatch(b, h);
             hurt_hero(id, shield_faces(h, b.rush_dir) ? s.damage / 4 : s.damage, 0);
             b.rush_left = 0;
         }

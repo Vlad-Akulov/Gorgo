@@ -934,8 +934,8 @@ static func _set_bar(bar: MeshInstance3D, frac: float, width: float, tall: float
 
 ## A struck body blinks white, so a hit reads even at the far end of a throw.
 ## A beast standing over its prey turns to it (it used to bite facing wherever it last walked).
-func _face_prey(e: Dictionary, pos: Vector3, w: Dictionary) -> void:
-	var best := 6.0
+func _face_prey(e: Dictionary, pos: Vector3, w: Dictionary, reach := 6.0) -> void:
+	var best := reach
 	var at := Vector2(pos.x, pos.z)
 	var prey := Vector2.INF
 	for u in w.get("units", []):
@@ -1131,11 +1131,16 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 				# a monster's aim is fixed as it gathers itself, so it must not be seen turning after that
 				if (int(o[6]) & 1) != 0 and d.length() <= 0.05 and not (bk > 4 and (bool(e.get("winding", false)) or bool(e.get("biting", false)))):
 					_face_prey(e, pos, w)
+				# the manticore backs away as it shoots: it keeps its face to whoever it is shooting at
+				if bk == 6 and (int(o[6]) & 1) != 0 and not (bool(e.get("winding", false)) or bool(e.get("biting", false))):
+					_face_prey(e, pos, w, 15.0)
 				var winding := (int(o[6]) & 8) != 0  # gathering to rush: rears back like a charging unit
 				if bool(e.get("winding", false)) and not winding and e.get("anim") != null:
 					(e["anim"] as UnitAnim).trigger_attack()
 				e["winding"] = winding
-				e["winded"] = (int(o[6]) & 16) != 0
+				e["winded"] = bk != 8 and (int(o[6]) & 16) != 0
+				if bk == 8:  # the harpy's bit says it is making off with something
+					(e["node"] as Node3D).set_meta("laden", (int(o[6]) & 16) != 0)
 				e["burning"] = (int(o[6]) & 32) != 0
 				e["chilled"] = (int(o[6]) & 64) != 0
 			5:  # a Daimon (shoot it: it heals the Theban side)
