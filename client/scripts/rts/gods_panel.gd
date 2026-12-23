@@ -219,7 +219,7 @@ func _process(dt: float) -> void:
 		lines.append("Boons won: " + ", ".join(tally))
 	_deal_box.visible = not lines.is_empty()
 	_deal_status.text = "PACTS\n" + "\n".join(lines)
-	_deal_box.position = Vector2(12, 372 if _below.visible else 64)  # under the Labyrinth's map while that shows
+	_deal_box.position = Vector2(12, _below.position.y + _below.size.y + 8 if _below.visible else 64.0)  # under the Labyrinth's map while that shows
 	_deal_box.size = Vector2.ZERO  # (shrinks back when lines go)
 	for f in _seat_tabs:
 		(_seat_tabs[f] as Button).button_pressed = f == _deal_seat
