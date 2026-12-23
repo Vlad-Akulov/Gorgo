@@ -16,6 +16,8 @@ Code: `Sim::tick_bow`, `Sim::swing_weapon` (game/src/combat.cpp). Numbers are gu
 **Crashes:** a unit shoved by a heavy blow into rock, a wall or the water's edge is hurt again for the distance it could
 not travel (12 per metre, from 1 m) and stunned for 1 s. Line them up with something solid behind.
 
+**In the Labyrinth** the bought weapons work too: melee ones swing (walls stop them), a bow or axe flies flat and instantly.
+
 **In the hand:** a bought weapon is held by an arm; a maul slams down from overhead and a sword slashes from alternate sides.
 
 **Seeing them:** in first person a burning enemy or beast carries flames and a chilled one turns frost blue.

@@ -28,8 +28,6 @@ constexpr float kChillSeconds = 3.0f;
 constexpr float kHeavyKnock = 4.0f, kHeavyStun = 0.6f;
 constexpr float kArcRadius = 5.0f;  // how far lightning jumps from the unit struck
 constexpr int kArcPct = 50, kThirstHeal = 8;
-constexpr float kWhirlRadius = 3.5f;
-constexpr int kWhirlPct = 60;
 constexpr float kShieldBreak = 3.0f;
 constexpr float kSlamReach = 4.5f, kSlamStun = 1.5f;
 constexpr float kComboWindow = 0.8f;
@@ -72,6 +70,7 @@ void Sim::use_weapon(Hero& h) {
     // upgrades that speed the throw speed every weapon up by the same ratio
     h.javelin_cd = s.period * javelin_period(h.owner) / kJavelinPeriod;
     if (s.melee) swing_weapon(h, w);
+    else if (in_maze(h.pos)) fire_javelin_dir(h, dir_of(h.yaw), s.damage_pct, w);  // flat and instant down there
     else launch_projectile(h, w, h.yaw, 100);
 }
 
@@ -266,7 +265,8 @@ void Sim::swing_weapon(Hero& h, const WeaponDef& w) {
     bool full_circle = w.effect == WeaponEffect::Whirl;
     int pct = s.damage_pct;
     // Each melee weapon has its own trick (docs/features/weapon-tricks.md).
-    const bool slam = w.base == WeaponBase::Maul && h.z - map_->ground_height(h.pos) > 0.15f;  // swung while off the ground
+    const bool below = in_maze(h.pos);
+    const bool slam = w.base == WeaponBase::Maul && h.z - (below ? 0.0f : map_->ground_height(h.pos)) > 0.15f;  // swung while off the ground
     const bool lance = w.base == WeaponBase::Spear && h.bash_cd > kBashPeriod - 0.7f;            // thrust out of a bash
     if (slam) reach = kSlamReach, full_circle = true;
     if (lance) reach *= 1.4f, pct = pct * 5 / 2;
@@ -282,6 +282,7 @@ void Sim::swing_weapon(Hero& h, const WeaponDef& w) {
         const Vec2 v = at - h.pos;
         const float d = length(v);
         if (d > reach + radius) return false;
+        if (below && d > 0.3f && maze_->ray_distance(h.pos - Vec2{kMazeWorldX, 0}, normalized(v), d) < d - radius) return false;  // a wall is in the way
         return d < 0.3f || dot2(normalized(v), dir) >= half_cos;
     };
     for (auto& [id, u] : units_) {
@@ -293,6 +294,7 @@ void Sim::swing_weapon(Hero& h, const WeaponDef& w) {
     }
     for (auto& [id, b] : beasts_)
         if (b.hp > 0 && in_arc(b.pos, 0.9f)) strike_beast(id, w, damage, normalized(b.pos - h.pos), h.owner);
+    if (below && boss_.alive && boss_.hp > 0 && in_arc(boss_.pos, 0.9f)) hit_boss(damage, h.owner);
     for (auto it = divines_.begin(); it != divines_.end();) {
         const uint32_t did = it->first;
         const bool hit = in_arc(it->second.pos, 0.6f);

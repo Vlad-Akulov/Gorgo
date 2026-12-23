@@ -3,6 +3,7 @@
 #include <memory>
 #include <set>
 
+#include "gorgo/game/maze_host.h"
 #include "gorgo/game/sim.h"
 #include "test.h"
 
@@ -583,4 +584,33 @@ TEST(weapons_a_throw_from_a_hill_hits_harder) {
     run(s, 0.4);
     const int taken = hp - s.units().at(id).hp;
     CHECK(taken > 33);
+}
+
+TEST(weapons_a_bought_weapon_works_in_the_labyrinth_too) {
+    MazeHost host{1, 0};
+    for (const int slot : {0, 1}) {  // the ranged one and the melee one
+        Rig r(7);
+        r.sim.set_maze(host.map(), {});
+        r.sim.set_boss_pos({kMazeWorldX - 500.0f, 0.0f});  // out of the way
+        const Vec2 cell = host.entrance_positions().front();
+        r.sim.teleport_hero(r.hero, cell);
+        r.equip(slot);
+        int open = 0;  // the quarter turn with the most room before a wall
+        float room = 0;
+        const Vec2 ways[4] = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}};
+        for (int w = 0; w < 4; ++w) {
+            const float d = host.map()->ray_distance(cell - Vec2{kMazeWorldX, 0}, ways[w], 20.0f);
+            if (d > room) room = d, open = w;
+        }
+        CHECK(room > 2.5f);
+        r.sim.summon_beast_for_tests(cell + ways[open] * 1.5f);
+        const uint32_t id = r.sim.beasts().rbegin()->first;
+        const int whole = r.sim.beasts().at(id).hp;
+        bool swung = false;
+        r.hold_fire(0.25f * float(open));
+        r.sim.tick();
+        for (const auto& e : r.sim.take_events()) swung |= e.type == Event::Type::Swing;
+        CHECK(swung == weapon_stats(r.sim.weapon_on_sale(slot).base).melee);
+        CHECK(r.sim.beasts().at(id).hp < whole);
+    }
 }

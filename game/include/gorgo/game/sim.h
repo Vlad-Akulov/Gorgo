@@ -725,7 +725,7 @@ private:
     void splash(Vec2 at, float radius, int damage, const WeaponDef& w, uint8_t owner, uint32_t except);
     void cycle_weapon(Hero& h);
     WeaponDef hero_weapon(const Hero& h) const;
-    void fire_javelin_dir(Hero& h, Vec2 dir, int damage_pct);
+    void fire_javelin_dir(Hero& h, Vec2 dir, int damage_pct, const WeaponDef& w = {});
     void war_cry(Hero& h);
     bool drum_near(const Unit& u) const;
     void bash_hit(Hero& h);
