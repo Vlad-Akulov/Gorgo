@@ -110,6 +110,11 @@ void Sim::set_maze_map(std::shared_ptr<const GameMap> maze) {
     maze_ = std::move(maze);
     for (auto& [id, b] : beasts_)  // a beast that had wandered into a hallway must not end up inside the rock
         if (in_maze(b.home) && !b.chasing) b.pos = b.home;
+    for (auto& [id, u] : units_) {  // the same for units down there: out of the rock, and a new way found
+        if (!in_maze(u.pos)) continue;
+        if (!open_at(u.pos)) u.pos = nearest_open(u.pos);
+        u.path.clear(), u.path_index = 0, u.repath_in = 0;
+    }
 }
 
 void Sim::heal_hero(uint32_t hero_id) {
@@ -174,8 +179,10 @@ void Sim::tick_objectives(float dt) {
         // Every side's units are prey too: the nearest of hero or unit wins.
         Unit* meat = nullptr;
         for (auto& [uid, u] : units_) {
-            if (below || u.hp <= 0 || settled(u.pos) || (free && config_.match_seconds - seconds_left_ < c.beast_peace_s)) continue;  // the cities get their start in peace
+            if (in_maze(u.pos) != below || u.hp <= 0) continue;
+            if (!below && (settled(u.pos) || (free && config_.match_seconds - seconds_left_ < c.beast_peace_s))) continue;  // the cities get their start in peace
             const float d = distance(u.pos, b.pos);
+            if (below && d > 0.1f && maze_->ray_distance(b.pos - shift, (u.pos - b.pos) * (1.0f / d), d) < d - 0.1f) continue;
             if (d < best && (free || distance(u.pos, b.home) < leash)) best = d, meat = &u, prey = nullptr;
         }
         b.chasing = prey != nullptr || meat != nullptr;

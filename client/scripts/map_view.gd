@@ -127,7 +127,7 @@ func is_walkable(x: float, y: float) -> bool:
 	return _walkable[ty * width + tx] == 1
 
 func height_at(x: float, y: float) -> float:
-	if not _loaded:
+	if not _loaded or x >= 2048.0:  # the Labyrinth's floor is flat (MazeView.SHIFT is 4096)
 		return 0.0
 	var fx := clampf(x / tile_size, 0.0, float(width) - 0.001)
 	var fy := clampf(y / tile_size, 0.0, float(height) - 0.001)

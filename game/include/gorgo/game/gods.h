@@ -108,13 +108,20 @@ struct GodConfig {
     float giant_stomp_s = 0.6f;
     float giant_radius = 4.5f;
     int giant_unit_damage = 150, giant_building_damage = 100, giant_hero_damage = 60;
+    // Cast below (docs/features/cast-below.md): after a longer warning, everyone in the ring falls into the Labyrinth.
+    float cast_warn_s = 4.0f;
+    float cast_radius = 6.0f;
+    int cast_max = 8;                   // units taken at once, the nearest to the mark first
+    float cast_stun_s = 1.5f;           // dazed by the fall
+    float cast_lost_s = 8.0f;           // left without orders this long below, a unit looks for the way out
+    float cast_minotaur_reach = 3.0f, cast_minotaur_dps = 120.0f;
     // Whispers: a cue (sound and a pointer) heard by the Spartan inside the Labyrinth. Guide points at the nearest goal
     // (an unopened vault or the heart), Mislead at the Minotaur. The cue is the same either way.
     float whisper_s = 3.0f;
     float whisper_distance_m = 12.0f;
 };
 
-enum class Power : uint8_t { LameFoot = 1, BadHarvest = 2, MarketFever = 3, Earthquake = 4, Summon = 5, Stillness = 6, RouseBeasts = 7, WakeMinotaur = 8, Plague = 9, SealShrines = 10, Smite = 11, Daimon = 12, GiantCrush = 15, GiantHunt = 16, Guide = 17, Mislead = 18, RaiseCrag = 19, River = 20, Pass = 21, Turn = 22 };
+enum class Power : uint8_t { LameFoot = 1, BadHarvest = 2, MarketFever = 3, Earthquake = 4, Summon = 5, Stillness = 6, RouseBeasts = 7, WakeMinotaur = 8, Plague = 9, SealShrines = 10, Smite = 11, Daimon = 12, GiantCrush = 15, GiantHunt = 16, Guide = 17, Mislead = 18, RaiseCrag = 19, River = 20, Pass = 21, Turn = 22, CastBelow = 23 };
 inline constexpr int kPowerCount = 12;
 
 // Deals ride the Power command: the Gods offer with `building` = a DealId, any other seat answers with kDealAccept or

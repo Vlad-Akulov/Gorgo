@@ -29,6 +29,7 @@ const POWERS := {
 	20: ["WATERS ARE COMING", Color(0.25, 0.65, 0.95)],
 	21: ["THE MOUNTAIN SPLITS", Color(0.95, 0.75, 0.4)],
 	22: ["THE LABYRINTH TURNS", Color(0.75, 0.6, 0.9)],
+	23: ["THE GROUND WILL OPEN", Color(0.55, 0.3, 0.75)],
 }
 
 var _ground: Callable  # (x, y) -> terrain height
@@ -584,7 +585,7 @@ func _on_event(ev: Dictionary) -> void:
 		return
 	if value != 2 or not POWERS.has(power):
 		return  # the cast itself is shown by the omen row
-	var radius := {4: 14.0, 5: 4.0, 11: 8.0, 15: 4.5, 16: 4.5}.get(power, 0.0) as float
+	var radius := {4: 14.0, 5: 4.0, 11: 8.0, 15: 4.5, 16: 4.5, 23: 6.0}.get(power, 0.0) as float
 	for o in _omens.values():
 		if int(o["power"]) == power:
 			radius = o["radius"]
@@ -603,8 +604,22 @@ func _on_event(ev: Dictionary) -> void:
 		9: _plague(at)
 		10: _seal(at)
 		20: _splash(at, maxf(radius, 6.0))
+		23: _swallow(at, maxf(radius, 6.0))
 		_:
 			_descend(at, radius, POWERS[power][1])
+
+
+## The ground opens and takes them: a black pit that closes again, earth thrown up round its lip.
+func _swallow(at: Vector2, radius: float) -> void:
+	var hole := CylinderMesh.new()
+	hole.top_radius = radius
+	hole.bottom_radius = radius * 0.6
+	hole.height = 0.3
+	_bit(_part(hole, Color(0.02, 0.0, 0.04, 0.92), _ground_at(at, 0.2), 0.0), 2.2)
+	_shock(at, radius * 1.3, Color(0.6, 0.35, 0.85, 0.9), 0.9)
+	_scatter(at, radius, 40, Color(0.35, 0.27, 0.2), 0.35, 5.0, -6.0, 1.6)
+	_light(at, Color(0.6, 0.35, 0.9), 0.9)
+	_finish(at, Color(0.55, 0.3, 0.75))
 
 
 # ---- each curse has its own shape, on the things it takes hold of ----------------------------------------------------

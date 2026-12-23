@@ -28,6 +28,7 @@ const PowerInfo kPowers[] = {
     {Power::River, 100, 45.0f, true, "Loose a river", "water runs from the nearest shore to the point"},
     {Power::Pass, 80, 45.0f, true, "Cleave a pass", "a way opens through the mountain at the point"},
     {Power::Turn, 70, 45.0f, false, "Turn the Labyrinth", "the room the runner is in shuts; then the hallways around him move"},
+    {Power::CastBelow, 140, 90.0f, true, "Cast below", "everyone in the ring falls into the Labyrinth"},
 };
 }  // namespace
 
@@ -211,6 +212,7 @@ CommandResult Sim::god_command(uint8_t player_index, const Command& c) {
         return CommandResult::Invalid;  // nothing would change there, or it would bury or cut off something
     if (info->id == Power::Turn && std::none_of(heroes_.begin(), heroes_.end(), [](const auto& h) { return h.second.alive && in_maze(h.second.pos); }))
         return CommandResult::Invalid;  // nobody to turn it on
+    if (info->id == Power::CastBelow && (!maze_ || maze_pits_.empty())) return CommandResult::Invalid;
     if (info->id == Power::Guide || info->id == Power::Mislead) {
         const CommandResult r = cast_whisper(info->id == Power::Guide);
         if (r != CommandResult::Ok) return r;  // nothing spent when nobody is inside the Labyrinth
@@ -305,7 +307,7 @@ Sim::Omen Sim::make_omen(Power power, uint8_t caster, Vec2 aim) {
     o.power = power;
     o.caster = caster;
     o.aim = o.pos = aim;
-    o.total = o.left = power == Power::GiantCrush || power == Power::GiantHunt ? g.giant_warn_s : g.warn_s;
+    o.total = o.left = power == Power::GiantCrush || power == Power::GiantHunt ? g.giant_warn_s : power == Power::CastBelow ? g.cast_warn_s : g.warn_s;
     const Vec2 middle{map_->world_width() * 0.5f, map_->world_height() * 0.5f};
     Vec2 city{0, 0};
     int n = 0;
@@ -314,6 +316,7 @@ Sim::Omen Sim::make_omen(Power power, uint8_t caster, Vec2 aim) {
     city = n ? city * (1.0f / float(n)) : middle;
     switch (power) {
         case Power::Smite: o.radius = g.smite_radius; break;
+        case Power::CastBelow: o.radius = g.cast_radius; break;
         case Power::Earthquake: o.radius = g.quake_radius; break;
         case Power::Summon: o.radius = 4.0f; break;
         case Power::GiantCrush: o.radius = g.giant_radius; break;
@@ -387,6 +390,7 @@ void Sim::strike(const Omen& o) {
         case Power::RaiseCrag:
         case Power::River:
         case Power::Pass: terraform(o.power, o.aim); break;
+        case Power::CastBelow: effect = cast_below(o.aim); break;
         case Power::LameFoot: lame_left_ = slow_left_ = g.lame_s; break;
         case Power::BadHarvest: harvest_left_ = lean_left_ = g.harvest_s; break;
         case Power::MarketFever: market_left_ = g.market_s; break;

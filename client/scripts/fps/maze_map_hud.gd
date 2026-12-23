@@ -17,6 +17,7 @@ var _me := Vector2.ZERO
 var _goals: Array = []  # [Vector2 local metres, Color]
 var _beast := Vector2(-1, -1)
 var _exits: Array = []
+var _people: Array = []  # [Vector2 local metres, Color]: units cast down here
 
 
 func _ready() -> void:
@@ -28,10 +29,18 @@ func _ready() -> void:
 	visible = false
 
 
-## Called every frame: `has_map` is me.maze_map, `hero` the local hero's world x/y.
+static func any_below(w: Dictionary) -> bool:
+	for u in w.get("units", []):
+		if MazeView.inside(float(u[1])):
+			return true
+	return false
+
+
+## Called every frame: `has_map` is me.maze_map, `hero` the local hero's world x/y (Vector2.ZERO when watching only
+## the units that are down there).
 func update_map(has_map: bool, hero: Vector2, w: Dictionary) -> void:
 	var m: Dictionary = Net.maze
-	if not has_map or not MazeView.inside(hero.x) or m.is_empty():
+	if not has_map or not (MazeView.inside(hero.x) or any_below(w)) or m.is_empty():
 		visible = false
 		return
 	if str(m.get("walls", "")) != _hex:  # the hallways moved
@@ -46,6 +55,11 @@ func update_map(has_map: bool, hero: Vector2, w: Dictionary) -> void:
 		return
 	visible = true
 	_me = hero - Vector2(MazeView.SHIFT, 0)
+	_people.clear()
+	for u in w.get("units", []):
+		if MazeView.inside(float(u[1])) and int(u[3]) > 0:
+			var side: Color = Models.ATHENS_COLOR if int(u[8]) == Models.ATHENS_PLAYER else (Models.MERCHANT_COLOR if int(u[8]) == Models.MERCHANT_PLAYER else Color(0.75, 0.5, 0.95))
+			_people.append([Vector2(float(u[1]) - MazeView.SHIFT, float(u[2])), side])
 	_goals.clear()
 	for o in w.get("objectives", []):
 		var kind := int(o[1])
@@ -87,5 +101,8 @@ func _draw() -> void:
 		draw_circle(o + g[0] * k, 4.0, g[1])
 	if _beast.x >= 0.0:
 		draw_circle(o + _beast * k, 4.0, Color(1.0, 0.15, 0.1))
-	draw_circle(o + _me * k, 4.0, Color(0.3, 1.0, 0.4))
+	for q in _people:
+		draw_rect(Rect2(o + q[0] * k - Vector2(2.5, 2.5), Vector2(5, 5)), q[1])
+	if _me.x >= 0.0:
+		draw_circle(o + _me * k, 4.0, Color(0.3, 1.0, 0.4))
 	draw_string(ThemeDB.fallback_font, o + Vector2(2, size.y - 8), "Ariadne's map   gold: shard   red: heart   green: exit   blue: shrine", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.9, 0.85, 0.7))

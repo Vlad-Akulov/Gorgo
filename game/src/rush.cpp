@@ -45,7 +45,7 @@ void Sim::maybe_rush(Unit& u, const Hero& h) {
     const float d = distance(u.pos, h.pos);
     if (d < r->near || d > r->far) return;
     const Vec2 dir = (h.pos - u.pos) * (1.0f / d);
-    if (map_->ray_distance(u.pos, dir, d) < d - 0.1f) return;  // nothing to run into on the way
+    if (sight(u.pos, dir, d) < d - 0.1f) return;  // nothing to run into on the way
     u.windup = r->windup;
     u.heading = std::atan2(dir.y, dir.x);
     u.path.clear();
@@ -74,7 +74,7 @@ bool Sim::tick_rush(Unit& u, float dt) {
     u.rush_left -= dt;
     const float step = r->speed * (u.chill > 0 ? 0.5f : 1.0f) * dt;
     const Vec2 from = u.pos;
-    u.pos = map_->move_and_slide(u.pos, u.rush_dir * step, stats_of(u.kind).radius);
+    u.pos = slide(u.pos, u.rush_dir * step, stats_of(u.kind).radius);
     u.moving = true;
     for (auto& [id, h] : heroes_) {
         if (!h.alive || spares(u.owner, h) || distance(h.pos, u.pos) > stats_of(u.kind).radius + 0.8f) continue;
