@@ -49,6 +49,19 @@ struct Rig {
     }
 };
 
+// Run on, ordering every Athenian Worker without a job to the Farm (nobody starts work unasked).
+void tend(Rig& r, double seconds) {
+    for (double t = 0; t < seconds; t += 1.0) {
+        Command c;
+        c.type = Command::Type::Move;
+        for (const auto& [id, u] : r.sim.units())
+            if (u.owner == r.at && u.kind == UnitKind::Worker && !u.job) c.units.push_back(id);
+        c.target = r.find(r.at, BuildingKind::Farm)->pos;
+        if (!c.units.empty()) CHECK(r.sim.command(r.at, c) == CommandResult::Ok);
+        run(r.sim, 1.0);
+    }
+}
+
 }  // namespace
 
 TEST(athens_starts_with_its_own_town) {
@@ -100,7 +113,7 @@ TEST(grain_flows_from_farm_to_workshop_to_hoplite) {
     const Building* agora = r.find(r.at, BuildingKind::ToothField);
     for (int i = 0; i < 3; ++i) CHECK(r.sow(r.at, *agora, UnitKind::Worker) == CommandResult::Ok);
     CHECK(r.sow(r.at, *agora, UnitKind::Trader) == CommandResult::Ok);
-    run(r.sim, 240);
+    tend(r, 240);
     const Building* workshop = r.find(r.at, BuildingKind::Workshop);
     // Workers tended the farm, the trader carried grain over, the workshop turned it into arms.
     CHECK(workshop->stock > 0 || workshop->input > 0);
@@ -125,7 +138,7 @@ TEST(thebes_buy_arms_by_standing_at_the_workshop) {
     const Building* agora = r.find(r.at, BuildingKind::ToothField);
     for (int i = 0; i < 3; ++i) r.sow(r.at, *agora, UnitKind::Worker);
     r.sow(r.at, *agora, UnitKind::Trader);
-    run(r.sim, 300);
+    tend(r, 300);
     CHECK(w->stock > 0);
     const double before = r.sim.player(r.at)->bronze;
     r.sim.spawn_unit(r.th, UnitKind::Runner, w->pos + Vec2{2.0f, 0});
@@ -168,7 +181,7 @@ TEST(razing_a_stocked_workshop_gives_the_hero_its_goods) {
     const Building* agora = r.find(r.at, BuildingKind::ToothField);
     for (int i = 0; i < 3; ++i) r.sow(r.at, *agora, UnitKind::Worker);
     r.sow(r.at, *agora, UnitKind::Trader);
-    run(r.sim, 300);
+    tend(r, 300);
     const Building* w = r.find(r.at, BuildingKind::Workshop);
     CHECK(w->stock > 0);
     r.sim.damage_building_for_tests(w->id, 100000, r.sp);
@@ -180,7 +193,7 @@ TEST(the_argo_draws_provisions_from_athenian_farms) {
     CHECK(!r.sim.argo_provisions(false));  // empty Farms: a hungry Argo
     const Building* agora = r.find(r.at, BuildingKind::ToothField);
     for (int i = 0; i < 3; ++i) r.sow(r.at, *agora, UnitKind::Worker);
-    run(r.sim, 90);
+    tend(r, 90);
     const Building* farm = r.find(r.at, BuildingKind::Farm);
     CHECK(farm->stock >= 2);
     const int before = farm->stock;

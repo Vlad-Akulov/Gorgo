@@ -174,7 +174,7 @@ func setup(p_map_name: String = "") -> void:
 			])
 		elif athens:
 			intro_banner = IntroBanner.make("You run Athens. Win by trade: Grain and Arms sold earn Kleos.", [
-				"Click a Worker to build. Select your Agora and press 1 for more: they walk to your Farm and grow Grain.",
+				"Workers wait for orders: pick them and right click your Farm to grow Grain. Press 1 at your Agora for more.",
 				"Press 2 for a Trader: it carries Grain to your Workshop, which makes Arms, and the rest to the port.",
 				"Thebes buy your Arms. Select the Workshop and press 4 to raise a Hoplite (1 Arm) and guard the town from the Spartan.",
 				"Trade with Thebes: a Trader buys timber at their Sawmill, doubling your Arms. Pacts (O) pay both cities Kleos.",
@@ -182,8 +182,8 @@ func setup(p_map_name: String = "") -> void:
 			], 30.0)
 		else:
 			intro_banner = IntroBanner.make("You command Thebes. Win by earning Kleos.", [
-				"Drag a box to select units, right click to move them. Send some to every silver mine.",
-				"You start with almost nothing. Click a Worker to build (a Sawmill first), and press 4 for more Workers at 2 silver.",
+				"Drag a box to select units, right click to move them. Workers wait for orders: right click them onto a silver mine.",
+				"Click a Worker to build (a Sawmill first), then right click Workers onto it to cut wood. Press 4 for more Workers.",
 				"Kleos wins: tear down Standards and corner the hero. Building, training, held mines and watch-fires score too.",
 				"Athens sells Arms: select a unit, press H. For 2 Arms take a doctrine (Z X C T R); the Scouts line says which one you need.",
 				"A Trader brings Athenian Grain home to feed the army (J), Athens buys your timber (Y), pacts (O) pay both cities.",
@@ -1090,7 +1090,9 @@ func confirm_build() -> void:
 	# The builders who were picked walk over to the site.
 	var builders: Array = selected.keys().filter(func(id): return ents.has(id) and ents[id].group == "unit" and int(ents[id].kind) == 4)
 	if not builders.is_empty():
-		net.send_command({"t": "cmd", "type": "move", "units": builders.slice(0, 64), "x": _build_pos.x + 3.0, "y": _build_pos.y + 3.0})
+		net.send_command({"t": "cmd", "type": "move", "units": builders.slice(0, 64), "x": _build_pos.x, "y": _build_pos.y})
+	else:
+		hud.toast("No builder sent: pick Workers and right click the site")
 	cancel_build()
 
 func _ensure(id: int, group: String, kind: int, entity: String, color: Color, own: bool) -> Dictionary:
@@ -1959,6 +1961,29 @@ func buy(item: int) -> void:
 
 # ---- commands -------------------------------------------------------------------------
 
+## Where the work is, if Workers are picked and the click is on a job for them: a mine (Thebes), one of our Sawmills or
+## Farms, or a building of ours still going up. Judged on screen, so a click on the model itself counts. Else null.
+func job_at(screen: Vector2) -> Variant:
+	if not selected.keys().any(func(id): return ents.has(id) and ents[id].group == "unit" and int(ents[id].kind) == 4):
+		return null
+	var best = null
+	var best_d := 1e9
+	for id in ents:
+		var e = ents[id]
+		var site: bool = e.own and e.group in ["field", "sawmill"] and (e.get("building", false) or int(e.kind) in [4, 7])
+		if not (site or (e.group == "node" and not athens)):
+			continue
+		var at: Vector3 = e.node.position
+		if cam.is_position_behind(at):
+			continue
+		var mid := cam.unproject_position(at + Vector3(0, 1.0, 0))
+		var reach := mid.distance_to(cam.unproject_position(at + Vector3(0, 1.0, 0) + cam.global_basis.x * 3.5))
+		var d := mid.distance_to(screen)
+		if d < reach and d < best_d:
+			best = at
+			best_d = d
+	return best
+
 ## Right-click on a city's Trader with fighters selected: they walk with it and fight whoever comes at it.
 func escort_at(screen: Vector2) -> bool:
 	return escort(_pick_at(screen))
@@ -1981,6 +2006,9 @@ func issue_at(screen: Vector2, type: String) -> void:
 	var g = ground_point(screen)
 	if g == null:
 		return
+	var site = job_at(screen)
+	if site != null:  # Workers picked and a mine, Sawmill, Farm or building site clicked: that is their job
+		g = site
 	if not selected.is_empty():
 		_voice("order")
 	command(type, Vector2(g.x, g.z))

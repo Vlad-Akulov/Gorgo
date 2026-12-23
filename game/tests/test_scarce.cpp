@@ -108,6 +108,12 @@ TEST(pelts_sold_to_a_city_become_gear_for_its_spearmen) {
         }
     }
     CHECK(built);
+    Command send;
+    send.type = Command::Type::Move;
+    for (const auto& [id, u] : sim.units())
+        if (u.owner == at && u.kind == UnitKind::Worker) send.units = {id};
+    send.target = build.target;
+    CHECK(sim.command(at, send) == CommandResult::Ok);
     for (int i = 0; i < 60 * 40; ++i) sim.tick();
     CHECK(sim.player(at)->gear >= 1);
     CHECK(sim.armour_level(at) == 1);
