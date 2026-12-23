@@ -5,7 +5,7 @@ extends SceneTree
 ## Orders are read from Net.command_sent. So that no button is greyed for want of money, each world update is made
 ## rich after the view has taken it (the server still refuses what cannot really be paid; only the client is tested).
 
-const SEATS := {"sparta": 1, "thebes": 2, "gods": 4, "merchants": 5, "spectate": 6, "athens": 8, "argo": 1}
+const SEATS := {"sparta": 1, "thebes": 2, "gods": 4, "merchants": 5, "spectate": 6, "athens": 8, "argo": 3}
 
 var net: Node
 var view: Node

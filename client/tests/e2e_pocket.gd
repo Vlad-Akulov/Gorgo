@@ -6,12 +6,17 @@ extends SceneTree
 ## screenshot and exits 0 only if the unit really moved on the server.
 
 func _initialize() -> void:
+	_run.call_deferred()  # the root is not in the tree yet here, so Net cannot start
+
+
+func _run() -> void:
 	var out: String = OS.get_cmdline_user_args()[0] if OS.get_cmdline_user_args().size() > 0 else "/tmp/pocket_e2e.png"
 	root.size = Vector2i(1280, 720)
 	var net := root.get_node("Net")
-	net.start_real(1)
-	var feed := PocketFeed.real(net)
-	var v := PocketView.new()
+	net.start_real(3)  # the Argo seat: only it may give orders
+	# loaded here, not named: these scripts use the Net autoload, which this file cannot when it is compiled
+	var feed: Object = load("res://scripts/pocket/pocket_feed.gd").real(net)
+	var v: Control = load("res://scripts/pocket/pocket_view.gd").new()
 	v.feed = feed
 	v.size = Vector2(1280, 720)
 	root.add_child(v)
@@ -25,8 +30,8 @@ func _initialize() -> void:
 	print("e2e: arena ok, unit 0 at ", start, " objective ", feed.snapshot()["objective"])
 	# Walk toward the objective, a few cells at a time.
 	var goal: Vector2i = feed.snapshot()["objective"]
-	var model := feed.model()
-	var path := model.find_path(start, goal, v.unit_cells(0))
+	var model: Object = feed.model()
+	var path: Array = model.find_path(start, goal, v.unit_cells(0))
 	var n := mini(4, path.size())
 	for i in n:
 		feed.add_order(0, {"k": "move", "x": path[i].x, "y": path[i].y})

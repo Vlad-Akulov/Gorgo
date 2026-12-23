@@ -60,6 +60,7 @@ void GameServer::pocket_join_argo(uint16_t client) {
     w.seed = match_seed_;
     server_.send(client, kChannelReliable, encode(w));
     pocket_welcome(client);
+    if (sim_->phase() == kPhaseWaiting) sim_->begin_match();  // alone or not, the mission's clock has to run
 }
 
 void GameServer::pocket_orders(uint16_t client, const std::vector<uint8_t>& m) {
