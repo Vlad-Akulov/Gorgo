@@ -150,9 +150,10 @@ func _process(dt: float) -> void:
 		b.text = (GROUPS[0] if bit == 3 else (GROUPS[1] if bit == 4 else (GROUPS[3] if bit == 5 else _weapon_name(bit))))
 	var ships := int(me.get("ships", 0))
 	var guards := int(me.get("guards", 0))
-	ship_button.text = "S  Send a ship (%d Silver, pays back 120)  %d/2 at sea" % [SHIP_COST, ships]
-	ship_button.disabled = ships >= 2 or silver < SHIP_COST
-	ship_button.tooltip_text = _why("Both ships are at sea." if ships >= 2 else "", SHIP_COST, silver)
+	var credit := silver < SHIP_COST and ships == 0  # never stuck: one ship may sail on credit
+	ship_button.text = "S  Send a ship on credit (pays back 40+)" if credit else "S  Send a ship (%d Silver, pays 120+)  %d/2 at sea" % [SHIP_COST, ships]
+	ship_button.disabled = ships >= 2 or (silver < SHIP_COST and not credit)
+	ship_button.tooltip_text = _why("Both ships are at sea." if ships >= 2 else "", SHIP_COST, silver) if ship_button.disabled else "Pays 2 more for each load brought to the port while it is out (up to 40)."
 	for i in IMPORTS.size():
 		var ib := import_buttons[i]
 		ib.text = "%s  %s (%d Silver, +8 Kleos)" % [IMPORTS[i][0], IMPORTS[i][1], IMPORT_COST]

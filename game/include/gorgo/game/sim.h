@@ -600,6 +600,7 @@ public:
     void set_cargo_for_tests(uint32_t unit_id, int cargo) { if (auto it = units_.find(unit_id); it != units_.end()) it->second.cargo = cargo; }
     void set_grain_for_tests(uint32_t id, int n) { units_.at(id).cargo = n, units_.at(id).grain = true; }
     void give_stock_for_tests(uint32_t id, int n) { buildings_.at(id).stock = n; }
+    void give_cargo_for_tests(uint32_t unit, int n) { units_.at(unit).cargo = n; }
     void add_building_for_tests(const Building& b) { buildings_[b.id] = b; }
     void give_wood_for_tests(uint8_t player, double n) { players_[player].wood = n; }
     void give_grain_to_workshop_for_tests(uint32_t id, int n) { buildings_.at(id).input = n; }

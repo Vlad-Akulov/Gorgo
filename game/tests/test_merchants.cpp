@@ -128,8 +128,27 @@ TEST(merchants_ships_cost_silver_come_home_with_profit_and_earn_kleos) {
     run(r.sim, m.ship_s + 1);
     CHECK_EQ(int(r.purse(r.mc).bronze), 1000 + 2 * (m.ship_pay - m.ship_cost));
     CHECK_EQ(r.sim.kleos(Faction::Merchants), 2 * (m.ship_pay - m.ship_cost) / m.silver_per_kleos);
+    // Too poor to fit one out, they are not stuck: one ship sails on credit and brings home the difference.
     r.purse(r.mc).bronze = 10;
+    CHECK(r.act(MerchantAction::Ship) == CommandResult::Ok);
     CHECK(r.act(MerchantAction::Ship) == CommandResult::CannotAfford);
+    run(r.sim, m.ship_s + 1);
+    CHECK_EQ(int(r.purse(r.mc).bronze), 10 + m.ship_pay - m.ship_cost);
+}
+
+TEST(merchants_a_ship_earns_more_when_the_port_was_busy_while_it_was_out) {
+    Rig r;
+    const MerchantConfig& m = r.sim.config().merchants;
+    r.purse(r.mc).bronze = 1000;
+    CHECK(r.act(MerchantAction::Ship) == CommandResult::Ok);
+    const uint32_t cart = r.sim.spawn_unit(r.mc, UnitKind::Trader, r.sim.port().pos);
+    r.sim.give_cargo_for_tests(cart, 8);
+    run(r.sim, 1.0);
+    CHECK_EQ(r.sim.port().sold, 8);
+    const double before = r.purse(r.mc).bronze;
+    run(r.sim, m.ship_s);
+    CHECK(r.sim.merchant().ships.empty());
+    CHECK(r.purse(r.mc).bronze >= before + m.ship_pay + 8 * m.ship_share);
 }
 
 TEST(merchants_guards_blunt_a_loot_and_the_loot_costs_them) {
