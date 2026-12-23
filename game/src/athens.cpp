@@ -327,7 +327,8 @@ CommandResult Sim::offering(uint8_t player_index) {
     p.bronze -= a.offering_silver;
     p.offering_cd = a.offering_rest_s;
     add_kleos(p.faction, a.offering_kleos);
-    emit({Event::Type::Offering, 0, player_index, {}, {}, a.offering_kleos});
+    const Vec2 home = map_->start(p.faction == Faction::Athens ? "athens" : "thebes");  // where its tripod stands
+    emit({Event::Type::Offering, 0, player_index, home, {}, a.offering_kleos});
     return CommandResult::Ok;
 }
 

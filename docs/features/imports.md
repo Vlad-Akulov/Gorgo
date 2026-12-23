@@ -10,3 +10,5 @@ It costs 100 Silver, takes a ship for 60 s like any sailing, brings no Silver ba
 Merchants. The choice is which side to strengthen: usually the one that is behind, since it is also a rival.
 If Thebes have no room for Arms, the ship sells abroad like a normal one. Numbers are unplayed guesses.
 Constants: `import_*` in `game/include/gorgo/game/merchants.h`. Also on the port's panel.
+
+At sea, a supply ship shows its load (spears or logs on deck) and flies the colour of the city it is bound for.

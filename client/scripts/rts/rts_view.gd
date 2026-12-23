@@ -63,6 +63,7 @@ var _work_sites: Array = []  # mines, sawmills and farms that stand: idle Worker
 var ents := {}          # id -> {node, kind, group, owner, target, heading, hp, own, px, pz}
 var selected := {}      # unit id -> true
 var selected_field := 0
+var _tripods: Array[Node3D] = []  # offerings burning at the cities' homes
 var inspected := {}  # the thing clicked for its trade choices: {what, id or at, units} (context_menu.gd)
 var raid_at := Vector2.ZERO   # where our people were last hit off screen (Space looks there)
 var raid_ms := -100000
@@ -522,6 +523,9 @@ func _on_new_match() -> void:
 	selected_field = 0
 	inspected = {}
 	delphi_rests_until = 0
+	for stand in _tripods:
+		stand.queue_free()
+	_tripods.clear()
 	for k in _trade_marks:
 		(_trade_marks[k] as Node3D).queue_free()
 	_trade_marks.clear()
@@ -1271,6 +1275,8 @@ func _on_event(ev) -> void:
 		var owner := int(ev.get("b", 0))
 		hud.toast("A silver mine was claimed by Thebes" if owner == 2 else "A silver mine was stripped by the Spartan")
 		_burst(p, OWN_COLOR if owner == 2 else ENEMY_COLOR, 3.0)
+	elif t == "offering":
+		_tripod(Vector3(p.x - 9.0, _gy(p.x - 9.0, p.z - 11.0), p.z - 11.0))
 	elif t == "god_power":
 		if int(ev.get("a", 0)) == 12:  # a Daimon: 3 = it blessed someone, 4 = one fell
 			if int(ev.get("value", 0)) == 1:
@@ -1298,6 +1304,53 @@ func _on_event(ev) -> void:
 		_burst(p, Color(1, 0.9, 0.3), 2.5)
 	elif t.contains("sown"):
 		_burst(p, Color(0.8, 0.6, 1.0), 2.0)
+
+const TRIPOD_S := 120.0  # as long as Delphi rests (AthensConfig::offering_rest_s): while it burns, no second offering
+
+## The bronze tripod a city sets up for its offering: it burns at home until Delphi will take another.
+func _tripod(at: Vector3) -> void:
+	var stand := Node3D.new()
+	stand.name = "Tripod"
+	stand.position = at
+	var bronze := _mat(Color(0.72, 0.48, 0.2), 0.15)
+	var part := func(mesh: Mesh, pos: Vector3, tilt: Vector3, mat: Material) -> void:
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.position = pos
+		mi.rotation = tilt
+		mi.material_override = mat
+		stand.add_child(mi)
+	var leg := CylinderMesh.new()
+	leg.top_radius = 0.09
+	leg.bottom_radius = 0.14
+	leg.height = 2.3
+	for i in 3:
+		var a := TAU * i / 3.0
+		var out := Vector3(cos(a), 0, sin(a))
+		part.call(leg, out * 0.5 + Vector3(0, 1.1, 0), Vector3(-out.z, 0, out.x) * 0.24, bronze)
+	var bowl := CylinderMesh.new()
+	bowl.top_radius = 0.85
+	bowl.bottom_radius = 0.4
+	bowl.height = 0.5
+	part.call(bowl, Vector3(0, 2.35, 0), Vector3.ZERO, bronze)
+	var flame := CylinderMesh.new()
+	flame.top_radius = 0.0
+	flame.bottom_radius = 0.45
+	flame.height = 1.2
+	part.call(flame, Vector3(0, 3.15, 0), Vector3.ZERO, _mat(Color(1.0, 0.6, 0.15), 2.5))
+	var step := CylinderMesh.new()
+	step.top_radius = 1.1
+	step.bottom_radius = 1.25
+	step.height = 0.3
+	part.call(step, Vector3(0, 0.15, 0), Vector3.ZERO, _mat(Color(0.86, 0.84, 0.78), 0.0))
+	add_child(stand)
+	_tripods.append(stand)
+	_burst(at, Color(1.0, 0.8, 0.3), 6.0)
+	var out_at := create_tween()
+	out_at.tween_interval(TRIPOD_S)
+	out_at.tween_callback(func():
+		_tripods.erase(stand)
+		stand.queue_free())
 
 func _burst(pos: Vector3, color: Color, size: float) -> void:
 	var mi := MeshInstance3D.new()

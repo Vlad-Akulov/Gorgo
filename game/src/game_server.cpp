@@ -512,6 +512,7 @@ void GameServer::publish() {
         NodeState s;
         s.x_cm = to_cm(at.x), s.y_cm = to_cm(at.y);
         s.owner = kObjShip;
+        if (i < sim_->merchant().cargo.size()) s.reserved[0] = uint8_t(sim_->merchant().cargo[i]);  // an Import, or 0 for Silver
         s.pack(out);
         upsert(sim_->merchant().ship_ids[i], kTypeObjective, buf, kNodeStateSize, at, 0, Faction::None);
     }

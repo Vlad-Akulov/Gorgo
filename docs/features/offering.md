@@ -8,3 +8,6 @@ Tooth field / Agora): 80 Silver and the other city's goods for 10 Kleos, once ev
 
 So a city that shuts its side of the trade also shuts the other out of its offerings, and Thebes must choose between
 an offering and two doctrines. Numbers are unplayed guesses: `offering_*` in `game/include/gorgo/game/athens.h`.
+
+While Delphi rests, a bronze tripod burns beside the city that made the offering, so both cities can see who did
+and when the next one is possible.
