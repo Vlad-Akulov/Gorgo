@@ -39,6 +39,7 @@ add_library(gorgo_game
     src/pocket_wire.cpp
     src/pocket_host.cpp
     src/pocket_server.cpp
+    src/argo_bot.cpp
     src/maze_host.cpp
     src/maze_server.cpp
     src/predictor.cpp
