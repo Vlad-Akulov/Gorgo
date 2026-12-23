@@ -19,10 +19,17 @@ Which rooms are which is dealt out from the match seed; the rest are quiet.
 - **6 dens.** A lion or a werewolf that only sees through open floor. Javelins kill it and it pays as outside (silver,
   Kleos, pelts, goods), then returns.
 - **3 shrines.** Stand by the altar for 3 s: full health and 3 Kleos, then it rests for 60 s.
-- **5 treasure rooms.** 25 silver and 1 goods, once per match. No adamantium.
+- **5 treasure rooms.** Silver, goods, both or Kleos. No adamantium. What they give is carried (below).
 
 Adamantium still comes from the four vaults, the Minotaur and the way out. The way out now rests 3 minutes (was 45 s), so
 a match allows only a handful of exits. All numbers are guesses.
+
+## Leave now or go deeper
+
+Treasure is not paid where it is found: the hero carries it. The second room on a visit is worth two shares and the
+third and later ones three. Leaving by a gate (F) banks what is carried; finding the way out banks it and half again;
+being gored by the Minotaur spills half; dying loses it all. The Labyrinth's panel says what is carried. Shard vaults,
+the Heart, den beasts and adamantium pay at once, as before. All numbers are guesses.
 
 ## The doors close
 

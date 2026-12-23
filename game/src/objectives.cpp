@@ -138,14 +138,21 @@ void Sim::pay_spartan(uint8_t player, int drachma, int kleos, KleosFrom from) {
     add_kleos(players_[player].faction, kleos, from);
 }
 
-void Sim::pay_maze_loot(uint32_t row_id, uint8_t player, int drachma, int kleos, int goods, bool adamantium) {
-    pact_progress(player, PactTask::Loot);
+void Sim::pay_maze_loot(uint32_t row_id, uint8_t player, int drachma, int kleos, int goods, bool adamantium, bool deed) {
+    if (deed) pact_progress(player, PactTask::Loot);
     if (player >= players_.size()) return;
     pay_spartan(player, drachma, kleos);
     players_[player].goods += goods;
     if (adamantium) players_[player].adamant = std::min(15, players_[player].adamant + config_.adamant.per_vault);
     const Hero* h = hero_of(player);
     emit({Event::Type::ObjectiveDone, row_id, player, h ? h->pos : Vec2{}, {}, drachma});
+}
+
+void Sim::maze_find(uint32_t row_id, uint8_t player) {
+    pact_progress(player, PactTask::Loot);
+    if (player >= players_.size()) return;
+    const Hero* h = hero_of(player);
+    emit({Event::Type::ObjectiveDone, row_id, player, h ? h->pos : Vec2{}, {}, 0});
 }
 
 void Sim::tick_objectives(float dt) {
