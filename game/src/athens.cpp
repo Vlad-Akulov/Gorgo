@@ -3,12 +3,12 @@
 #include <cmath>
 
 #include "gorgo/game/sim.h"
+#include "sim_tuning.h"
 
 namespace gorgo::game {
 
 namespace {
 constexpr int kBuildingHp = 500;
-constexpr int kTimberStack = 12;       // wood a Workshop can stack
 constexpr float kBuildTime = 10.0f;
 constexpr float kBuildReach = 30.0f;   // a new building goes up within this of something already theirs
 constexpr float kClearance = 5.0f;     // not on top of another building
@@ -295,7 +295,7 @@ int Sim::stack_timber(uint8_t owner, int n) {
     int placed = 0;
     for (auto& [id, b] : buildings_) {
         if (b.kind != BuildingKind::Workshop || b.owner != owner || b.hp <= 0 || b.build_left > 0) continue;
-        const int k = std::min(n - placed, kTimberStack - b.timber);
+        const int k = std::min(n - placed, tuning::kTimberStack - b.timber);
         if (k > 0) b.timber += k, placed += k;
     }
     return placed;
@@ -332,121 +332,10 @@ CommandResult Sim::offering(uint8_t player_index) {
     return CommandResult::Ok;
 }
 
-// Theban timber, for an Athenian Trader with empty hands: a Workshop with Grain work and no wood is the reason to go.
-// One Trader fetches at a time, so the Grain keeps moving. Returns whether this Trader is busy with it.
-bool Sim::fetch_timber(Unit& u) {
-    const AthensConfig& a = config_.athens;
-    Player& owner = players_[u.owner];
-    auto stop = [&] {
-        u.timber_run = false;
-        return false;
-    };
-    const bool owed = pact_.state == PactState::Running && pact_.kind == PactKind::Timber;
-    bool wanted = false;
-    for (const auto& [id, b] : buildings_)
-        wanted |= b.kind == BuildingKind::Workshop && b.owner == u.owner && b.hp > 0 && b.build_left <= 0 && (owed ? b.timber < kTimberStack : b.timber <= 0 && (b.input >= a.grain_per_arm || b.stock > 0));
-    if (!wanted || owner.bronze < a.timber_price) return stop();
-    for (const auto& [id, o] : units_)
-        if (id != u.id && o.owner == u.owner && o.hp > 0 && (o.timber_run || o.timber > 0)) return stop();
-    Building* mill = nullptr;
-    float best = a.farm_search_m;
-    for (auto& [id, b] : buildings_) {
-        if (b.kind != BuildingKind::Sawmill || b.hp <= 0 || b.build_left > 0 || b.owner >= players_.size()) continue;
-        const Player& seller = players_[b.owner];
-        if (seller.faction != Faction::Thebes || !seller.sells_timber || seller.wood < double(a.timber_reserve + 1)) continue;
-        const float d = distance(u.pos, b.pos);
-        if (d < best) best = d, mill = &b;
-    }
-    if (!mill) return stop();
-    u.timber_run = true;
-    if (best > a.reach) {
-        u.order = Unit::Order::Move, u.goal = mill->pos, u.path.clear(), u.repath_in = 0;
-        return true;
-    }
-    Player& seller = players_[mill->owner];
-    const int n = std::min({a.timber_load, int(seller.wood) - a.timber_reserve, int(owner.bronze) / std::max(1, a.timber_price)});
-    u.timber_run = false;
-    if (n <= 0) return false;
-    seller.wood -= n;
-    seller.bronze += double(n * a.timber_price);
-    owner.bronze -= double(n * a.timber_price);
-    u.timber = n;
-    pact_delivery(PactKind::Timber, n);
-    emit({Event::Type::TimberSold, mill->id, mill->owner, mill->pos, {}, n * a.timber_price});
-    return true;
-}
-
-// An Athenian Trader carries Grain from the Farms to the Workshop (while it has room) and the rest to the port.
-void Sim::tick_athenian_trader(Unit& u) {
-    const AthensConfig& a = config_.athens;
-    const TradeConfig& t = config_.trade;
-    auto go = [&](Vec2 to) { u.order = Unit::Order::Move, u.goal = to, u.path.clear(), u.repath_in = 0; };
-    Player& owner = players_[u.owner];
-    if (u.timber > 0) {
-        Building* wk = nullptr;
-        for (auto& [id, b] : buildings_)
-            if (b.kind == BuildingKind::Workshop && b.owner == u.owner && b.hp > 0 && b.build_left <= 0 && b.timber < kTimberStack &&
-                (!wk || distance(u.pos, b.pos) < distance(u.pos, wk->pos)))
-                wk = &b;
-        if (wk) {  // with nowhere to stack it, it rides along and the Grain still moves
-            if (distance(u.pos, wk->pos) > a.reach) return go(wk->pos);
-            const int n = std::min(u.timber, kTimberStack - wk->timber);
-            wk->timber += n;
-            u.timber -= n;
-            return;
-        }
-    }
-    if (u.cargo <= 0 && fetch_timber(u)) return;
-    if (u.cargo > 0) {
-        Building* wk = nullptr;
-        for (auto& [id, b] : buildings_)
-            if (!owner.market_first && b.kind == BuildingKind::Workshop && b.owner == u.owner && b.hp > 0 && b.build_left <= 0 && b.input < a.workshop_grain_cap && b.stock < a.arms_cap &&
-                (!wk || distance(u.pos, b.pos) < distance(u.pos, wk->pos)))
-                wk = &b;
-        if (wk) {
-            if (distance(u.pos, wk->pos) > a.reach) return go(wk->pos);
-            const int n = std::min(u.cargo, a.workshop_grain_cap - wk->input);
-            wk->input += n;
-            u.cargo -= n;
-            if (n > 0) emit({Event::Type::GrainDelivered, u.id, u.owner, wk->pos, {}, n});
-            if (u.cargo > 0) go(port_.pos);
-            return;
-        }
-        if (distance(u.pos, port_.pos) > t.port_reach) return go(port_.pos);
-        if (world_event_active(WorldEventKind::SeaStorm)) return;
-        const int pay = u.cargo * t.port_bronze * (100 + a.port_bonus_pct) / 100 * event_pct(WorldEventKind::MarketDay) / 100;
-        const int got = harbour_fee(pay, Faction::Athens);
-        owner.bronze += double(got);
-        festival_sale(owner, u.cargo);
-        port_.sold += u.cargo;
-        athens_sale(u.cargo, 0);
-        u.cargo = 0;
-        emit({Event::Type::PortSale, u.id, u.owner, port_.pos, {}, got});
-        return;
-    }
-    Building* farm = nullptr;
-    float best = a.farm_search_m;  // from the port back to the Farms is further than a walk between posts
-    for (auto& [id, b] : buildings_) {
-        if (b.kind != BuildingKind::Farm || b.owner != u.owner || b.hp <= 0 || b.stock <= 0) continue;
-        const float d = distance(u.pos, b.pos);
-        if (d < best) best = d, farm = &b;
-    }
-    if (!farm) return;
-    if (best > a.reach) return go(farm->pos);
-    bool forge_wants = false;  // the Workshop is next door; the port is a long walk, worth only a proper load
-    for (const auto& [id, b] : buildings_)
-        forge_wants |= !owner.market_first && b.kind == BuildingKind::Workshop && b.owner == u.owner && b.hp > 0 && b.build_left <= 0 && b.input < a.workshop_grain_cap && b.stock < a.arms_cap;
-    if (!forge_wants && farm->stock < a.port_load) return;
-    const int n = std::min(farm->stock, t.trader_cargo_cap);
-    farm->stock -= n;
-    u.cargo = n;
-}
-
-// A Theban Trader buys Grain at an Athenian Farm (cheaper than the port pays, so the walk to the port is its profit).
+// A Merchants' caravan buys Grain at an Athenian Farm (cheaper than the port pays, so the walk to the port is its profit).
 bool Sim::theban_trader_farm(Unit& u) {
     const AthensConfig& a = config_.athens;
     Player& owner = players_[u.owner];
-    if (owner.faction == Faction::Thebes && grain_kept()) return false;  // closed to them; the posts still trade
     Building* farm = nullptr;
     float best = a.farm_search_m;  // the cities are far apart: a Theban Trader will cross the map for Grain
     for (auto& [id, b] : buildings_) {
@@ -466,7 +355,6 @@ bool Sim::theban_trader_farm(Unit& u) {
     u.cargo = n;
     u.grain = true;
     athens_sale(n, 0);
-    if (owner.faction == Faction::Thebes) pact_delivery(PactKind::Grain, n);
     emit({Event::Type::GrainSold, farm->id, farm->owner, farm->pos, {}, n * a.farm_price});
     return true;
 }

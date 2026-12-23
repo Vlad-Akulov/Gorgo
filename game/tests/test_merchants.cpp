@@ -54,6 +54,16 @@ struct Rig {
     void to_shop() { CHECK(sim.teleport_hero(hero, sim.shop().pos)); }
 };
 
+// A city's Trader does nothing until ordered: onto a place, and it works that route.
+void order(Sim& s, uint8_t player, uint32_t unit, Vec2 to, bool then = false) {
+    Command c;
+    c.type = Command::Type::Move;
+    c.units = {unit};
+    c.target = to;
+    c.building = then;
+    CHECK(s.command(player, c) == CommandResult::Ok);
+}
+
 }  // namespace
 
 TEST(merchants_one_seat_and_a_starting_purse) {
@@ -226,13 +236,17 @@ TEST(posts_grow_goods_and_an_idle_trader_runs_post_to_port_for_profit) {
     CHECK(r.sim.posts()[0].stock > start_stock);
     const uint32_t tr = r.sim.spawn_unit(r.th, UnitKind::Trader, {105.0f, 100.0f});
     r.purse(r.th).bronze = 100;
+    run(r.sim, 1.0);
+    CHECK_EQ(r.sim.units().at(tr).cargo, 0);  // not sent yet
+    order(r.sim, r.th, tr, r.sim.posts()[0].pos);
     run(r.sim, 1.0);  // it is at the post: buys what is there
     CHECK(r.sim.units().at(tr).cargo > 0);
     const int bought = r.sim.units().at(tr).cargo;
     CHECK(r.purse(r.th).bronze < 100);  // it paid (the Theban income trickles in meanwhile)
     run(r.sim, 30.0);  // walks to the port and sells
     CHECK(r.sim.port().sold >= bought);
-    CHECK(r.sim.port().sold >= bought);
+    run(r.sim, 90.0);  // and it keeps to the route
+    CHECK(r.sim.port().sold >= bought * 2);
 }
 
 TEST(merchants_caravans_are_units_that_load_at_the_shop_and_sell_at_the_port) {

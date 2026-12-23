@@ -158,7 +158,7 @@ func _athens(what: String) -> Dictionary:
 			rows = [_hire_row(), _offering_row()]
 		"trader":
 			title = "Trader"
-			note = "Right-click a Trader with fighters selected to escort it."
+			note = "Right-click a place with it to set its route; Shift for the other end. Fighters can escort it."
 			rows = [_grain_row()]
 		"port":
 			title = "Port"
@@ -169,7 +169,7 @@ func _athens(what: String) -> Dictionary:
 			rows = [_hire_row()]
 		"their_sawmill":
 			title = "Theban Sawmill"
-			note = "Your Traders buy timber here while Thebes sell it: it doubles a Workshop's Arms."
+			note = "Right-click here with a Trader to buy timber while Thebes sell it: it doubles a Workshop's Arms."
 		"spartan":
 			return _spartan()
 		_:
@@ -194,7 +194,7 @@ func _thebes(what: String) -> Dictionary:
 			rows = [_hire_row(), _offering_row()]
 		"trader":
 			title = "Trader"
-			note = "Right-click a Trader with fighters selected to escort it."
+			note = "Right-click a place with it to set its route; Shift for the other end. Fighters can escort it."
 			rows = [rations]
 		"port":
 			title = "Port"

@@ -24,6 +24,7 @@ add_library(gorgo_game
     src/hades.cpp
     src/merchants.cpp
     src/athens.cpp
+    src/routes.cpp
     src/economy.cpp
     src/tannery.cpp
     src/doctrine.cpp
