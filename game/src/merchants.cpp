@@ -36,6 +36,15 @@ void Sim::merchant_sale(int paid) {
 }
 
 void Sim::tick_merchants(float dt) {
+    merchant_.festival_rest = std::max(0.0f, merchant_.festival_rest - dt);
+    if (merchant_.festival_left > 0) {
+        merchant_.festival_left -= dt;
+        if (merchant_.festival_left <= 0) {
+            merchant_.festival_left = 0;
+            merchant_.festival_rest = config_.merchants.festival_rest_s;
+            emit({Event::Type::Festival, 2, 255, port_.pos, {}, merchant_.festival_grain});
+        }
+    }
     if (!has_merchants()) return;
     const MerchantConfig& m = config_.merchants;
     int guards = 0;  // the counter that blunts a loot is the number of guards still standing
@@ -129,8 +138,27 @@ CommandResult Sim::merchant_command(uint8_t player_index, const Command& c) {
             spawn_unit(player_index, UnitKind::Guard, shop_.pos + Vec2{-3.0f, 0});  // a real unit: the Merchants steer it like Thebes steer theirs
             ++merchant_.guards;
             return CommandResult::Ok;
+        case MerchantAction::Festival:
+            if (!athens_present()) return CommandResult::Invalid;  // the Grain it wants is Athenian
+            if (merchant_.festival_left > 0 || merchant_.festival_rest > 0) return CommandResult::OnCooldown;
+            if (p.bronze < m.festival_cost) return CommandResult::CannotAfford;
+            p.bronze -= m.festival_cost;
+            merchant_.festival_left = m.festival_s;
+            merchant_.festival_grain = 0;
+            emit({Event::Type::Festival, 1, player_index, port_.pos, {}, int(m.festival_s)});
+            return CommandResult::Ok;
     }
     return CommandResult::Invalid;
+}
+
+// A city's Grain reaching the port during a festival: the seller is paid as much again, and Corinth gets the glory.
+void Sim::festival_sale(Player& seller, int grain) {
+    if (merchant_.festival_left <= 0 || grain <= 0) return;
+    seller.bronze += double(grain * config_.trade.port_bronze);
+    const int per = std::max(1, config_.merchants.festival_grain_per_kleos);
+    const int before = merchant_.festival_grain / per;
+    merchant_.festival_grain += grain;
+    add_kleos(Faction::Merchants, merchant_.festival_grain / per - before);
 }
 
 }  // namespace gorgo::game

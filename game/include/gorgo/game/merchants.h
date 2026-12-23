@@ -32,6 +32,11 @@ struct MerchantConfig {
     int warehouse_cap = 120;
     int caravan_cost = 40;          // Silver: a caravan is a Trader unit the merchants own (it runs the posts and the port by itself)
     int max_caravans = 3;
+    // A festival at the port (docs/features/festival.md): a use for Silver. The cities' Grain sells for double while it lasts,
+    // and the Merchants earn Kleos from what is brought.
+    int festival_cost = 100;
+    float festival_s = 90.0f, festival_rest_s = 60.0f;
+    int festival_grain_per_kleos = 2;
 };
 
 // Command::building values for Command::Type::Trade; the arguments ride in Command::target.
@@ -41,6 +46,7 @@ enum class MerchantAction : uint8_t {
     Ship = 3,      // send a cargo ship to the port
     Guard = 4,     // hire a guard for the counter
     Caravan = 5,   // raise a caravan (a Trader unit) at the shop
+    Festival = 6,  // hold a festival at the port
 };
 
 struct MerchantState {
@@ -52,6 +58,8 @@ struct MerchantState {
     double earned = 0;                        // profit so far
     double kleos_carry = 0;
     int trips = 0;
+    float festival_left = 0, festival_rest = 0;  // seconds of the festival running, and until another may be held
+    int festival_grain = 0;                      // Grain brought to this one
 };
 
 }  // namespace gorgo::game

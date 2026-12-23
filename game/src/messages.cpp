@@ -241,7 +241,7 @@ std::optional<std::vector<Event>> decode_events(std::span<const uint8_t> m) {
     std::vector<Event> out(n);
     for (Event& e : out) {
         const uint8_t t = r.u8();
-        if (t > uint8_t(Event::Type::Pact)) return std::nullopt;
+        if (t > uint8_t(Event::Type::Festival)) return std::nullopt;
         e.type = Event::Type(t);
         e.a = r.u32();
         e.b = r.u8();

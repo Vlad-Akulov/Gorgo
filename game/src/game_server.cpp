@@ -671,6 +671,7 @@ void GameServer::publish() {
         s.reserved[1] = uint8_t(s.reserved[1] | (sim_->rations_wanted() ? 8 : 0) | (std::min(15, int(std::ceil(sim_->fed_left() / 8.0f))) << 4));
         const Pact& pact = sim_->pact();
         s.reserved[4] = uint8_t(uint8_t(pact.state) | (uint8_t(pact.kind) << 2) | (pact.thebes_signed ? 8 : 0) | (pact.athens_signed ? 16 : 0));
+        s.reserved[4] = uint8_t(s.reserved[4] | (std::min(7, int(std::ceil(sim_->merchant().festival_left / 15.0f))) << 5));  // bits 5-7: festival, 15 s steps
         s.reserved[5] = uint8_t(pact.done);
         s.reserved[6] = uint8_t(std::clamp(int(std::ceil(pact.left)), 0, 255));
         s.reserved[7] = uint8_t(std::min(15, sim_->loaded_carts(Faction::Thebes)) | (std::min(15, sim_->loaded_carts(Faction::Athens)) << 4));

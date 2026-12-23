@@ -162,6 +162,7 @@ struct Event {
         TimberSold,       // a = sawmill id, b = the Theban player, value = Bronze Athens paid
         RationsIn,        // a = tooth field id, b = the Theban player, value = seconds the army is now fed for
         Pact,             // a = PactKind, b = what happened (kPactOffered.. in athens.h), value = how much is owed
+        Festival,         // at the port: a = 1 opened (value = seconds), 2 over (value = Grain brought)
     };
     Type type = Type::Fire;
     uint32_t a = 0, b = 0;
@@ -683,6 +684,7 @@ private:
     void tick_athens(float dt);
     void tick_athenian_trader(Unit& u);
     bool fetch_timber(Unit& u);
+    void festival_sale(Player& seller, int grain);
     CommandResult escort_command(uint8_t player, const Command& c);
     void follow_escort(Unit& u);
     bool bring_rations(Unit& u);

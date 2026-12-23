@@ -363,3 +363,27 @@ TEST(a_met_pact_pays_kleos_to_both_cities) {
     CHECK(r.sim.kleos(Faction::Thebes) >= thebes + r.sim.config().pact.kleos);
     CHECK(r.sim.kleos(Faction::Athens) >= athens + r.sim.config().pact.kleos);
 }
+
+TEST(a_merchant_festival_pays_double_for_grain_and_gives_corinth_kleos) {
+    Rig r;
+    const uint8_t mc = r.sim.add_player(Faction::Merchants, "m", false);
+    Command hold;
+    hold.type = Command::Type::Trade;
+    hold.building = uint32_t(MerchantAction::Festival);
+    CHECK(r.sim.command(r.th, hold) != CommandResult::Ok);
+    const double silver = r.sim.player(mc)->bronze;
+    CHECK(r.sim.command(mc, hold) == CommandResult::Ok);
+    CHECK(r.sim.player(mc)->bronze == silver - r.sim.config().merchants.festival_cost);
+    CHECK(r.sim.command(mc, hold) == CommandResult::OnCooldown);
+    const int before = r.sim.kleos(Faction::Merchants);
+    const double bronze = r.sim.player(r.th)->bronze;
+    const uint32_t trader = r.sim.spawn_unit(r.th, UnitKind::Trader, r.sim.port().pos);
+    r.sim.set_grain_for_tests(trader, 6);
+    run(r.sim, 1);
+    CHECK(r.sim.units().at(trader).cargo == 0);
+    CHECK(r.sim.player(r.th)->bronze >= bronze + 1.8 * 6 * r.sim.config().trade.port_bronze - 1.0);  // (the harbour fee comes off the first half)
+    CHECK(r.sim.kleos(Faction::Merchants) == before + 3);
+    run(r.sim, r.sim.config().merchants.festival_s);
+    CHECK(r.sim.merchant().festival_left == 0);
+    CHECK(r.sim.command(mc, hold) != CommandResult::Ok);  // resting
+}

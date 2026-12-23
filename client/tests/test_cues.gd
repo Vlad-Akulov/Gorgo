@@ -31,6 +31,8 @@ func _run() -> void:
 		[ATHENS, 4, ["timber_sold", 9, 1, 3], "Theban timber home"],
 		[THEBES, 1, ["rations_in", 9, 1, 36], "heal for 36 s"],
 		[ATHENS, 4, ["rations_in", 9, 1, 36], "eating your Grain"],
+		[THEBES, 1, ["festival", 1, 3, 90], "Grain sells for double"],
+		[MERCHANTS, 3, ["festival", 2, 255, 12], "12 Grain was brought"],
 		[THEBES, 1, ["pact", 0, 1, 3], "press O to sign"],
 		[ATHENS, 4, ["pact", 0, 3, 3], "+4 Kleos"],
 		[THEBES, 1, ["pact", 0, 4, 3], "You held it up"],
