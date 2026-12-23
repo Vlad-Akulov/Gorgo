@@ -1,5 +1,8 @@
 # Monsters in the wild
 
+The cyclops, harpy and griffin are built but not yet in the pool: throws cannot reach them properly until
+`combat.cpp` knows their heights.
+
 The roaming beasts are drawn from a pool: boar, wolf, lion, werewolf, chimera, manticore, cyclops, harpy, griffin. A match starts with four
 different ones (which four depends on the match seed), and one that is killed comes back somewhere else as a random
 kind from the pool. The Hydra still comes once on its own (hydra.md).

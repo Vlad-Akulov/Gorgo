@@ -98,8 +98,9 @@ inline constexpr uint8_t kHydra = 4, kChimera = 5, kManticore = 6, kCyclops = 7,
 inline bool beast_flies(uint8_t k) { return k == kHarpy || k == kGriffin; }
 // A flier's height off the ground by its level (two bits on the wire): down in a swoop, or high, out of a blade's reach.
 inline constexpr float kFlightHeight[4] = {0.0f, 1.2f, 2.5f, 4.0f};
-// The kinds a roaming beast may turn up as (the Hydra comes once, on its own).
-inline constexpr uint8_t kWildKinds[] = {0, 1, 2, 3, kChimera, kManticore, kCyclops, kHarpy, kGriffin};
+// The kinds a roaming beast may turn up as (the Hydra comes once, on its own). The cyclops, harpy and griffin are
+// built but held back until throws can reach their heads and their heights (combat.cpp).
+inline constexpr uint8_t kWildKinds[] = {0, 1, 2, 3, kChimera, kManticore};
 inline constexpr int kHydraHeads = 5, kHydraBarsHero = 2, kHydraBarsCity = 1;  // bars of adamantium for the kill
 inline constexpr float kBeastYield = 14.0f;    // m/s a beast gives ground when the Spartan walks into it: faster than he walks
 inline constexpr float kHydraGirth = 1.5f;     // metres it keeps from mountains and crags, so it is not drawn inside them
