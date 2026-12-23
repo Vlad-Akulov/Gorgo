@@ -157,8 +157,8 @@ uint8_t Sim::add_player(Faction faction, const std::string& name, bool bot) {
             b.faction = Faction::Thebes;
             b.owner = player.index;
             b.pos = map_->nearest_walkable(at);
-            b.hp = tower ? kTowerHp : kToothFieldHp;
-            if (tower) b.kleos_in = kTowerPeriod;
+            b.hp = tower ? config_.tower.hp : kToothFieldHp;
+            if (tower) b.kleos_in = config_.tower.period;
             buildings_[b.id] = b;
         };
         raise(BuildingKind::ToothField, start + Vec2{-4.0f, -6.0f}, false);
@@ -197,8 +197,8 @@ uint8_t Sim::add_player(Faction faction, const std::string& name, bool bot) {
             t.faction = Faction::Thebes;
             t.owner = player.index;
             t.pos = map_->nearest_walkable(start + toward * 12.0f + side * lateral);
-            t.hp = kTowerHp;
-            t.kleos_in = kTowerPeriod;
+            t.hp = config_.tower.hp;
+            t.kleos_in = config_.tower.period;
             buildings_[t.id] = t;
         }
         if (config_.economy.scarce) {  // two workers and a runner
@@ -905,7 +905,7 @@ void Sim::tick_buildings(float dt) {
             b.kleos_in -= dt;
             if (b.kleos_in > 0) continue;
             Hero* target = nullptr;
-            float best = kTowerRange;
+            float best = config_.tower.range;
             for (auto& [hid, h] : heroes_) {
                 if (!h.alive || spares(b.owner, h)) continue;
                 const float d = distance(h.pos, b.pos);
@@ -915,11 +915,11 @@ void Sim::tick_buildings(float dt) {
                 best = d, target = &h;
             }
             if (!target) { b.kleos_in = 0.2f; continue; }
-            b.kleos_in = kTowerPeriod;
+            b.kleos_in = config_.tower.period;
             emit({Event::Type::Fire, b.id, b.owner, b.pos, normalized(target->pos - b.pos), int(best * 100.0f)});  // the far views' tracer
-            const bool early = in_buildup() || config_.match_seconds - seconds_left_ < kTowerEarlySeconds;
+            const bool early = in_buildup() || config_.match_seconds - seconds_left_ < config_.tower.early_seconds;
             // bronze bolts punch through armor, but a shield turns them
-            launch_at_hero(*target, b.pos, kTowerMuzzle, b.owner, kBoltCode, early ? kTowerDamageEarly : kTowerDamage, 0.15f, 100, false);
+            launch_at_hero(*target, b.pos, kTowerMuzzle, b.owner, kBoltCode, early ? config_.tower.damage_early : config_.tower.damage, 0.15f, 100, false);
             continue;
         }
         if (b.build_left > 0) {
