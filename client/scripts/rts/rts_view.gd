@@ -717,7 +717,6 @@ func _trade_mark(key: String, color: Color, radius: float, height: float, pos: V
 			mark.set_meta("walked", walked)
 			LegRig.trot(mark.get_child(0).get_meta("legs"), walked, 1.0)
 
-const BEAST_MODELS := ["calydonian_boar", "wolf_pack_wolf", "nemean_lion", "lycaon_werewolf", "lernaean_hydra_small"]
 
 func _landmark(key: String, kind: String, pos: Vector2) -> void:
 	if not _trade_marks.has(key):
@@ -794,14 +793,16 @@ func _update_trade_marks(w: Dictionary) -> void:
 					(d.get_node("Halo") as Node3D).scale *= 1.5 if gods_panel.selected_daimon == int(o[0]) else 1.0  # the picked one has a bigger halo
 				(d.get_node("Halo") as Node3D).position.y = 2.4 + sin(Time.get_ticks_msec() / 300.0) * 0.15 + 0.0
 			1:
-				var bk := 4 if (int(o[6]) & 128) != 0 else (int(o[6]) >> 1) & 3
-				var model: String = FpsModels.hydra_model(int(o[4])) if bk == 4 else BEAST_MODELS[bk]
+				var bk := FpsModels.beast_kind(o)
+				var model: String = FpsModels.hydra_model(int(o[4])) if bk == 4 else FpsModels.BEAST_MODELS[bk]
 				var mark_key := "%s_%d" % [key, bk]
 				if _trade_marks.has(mark_key) and str(_trade_marks[mark_key].get_meta("model", model)) != model:
 					(_trade_marks[mark_key] as Node3D).queue_free()  # the Hydra has lost or grown a head
 					_trade_marks.erase(mark_key)
 				_trade_mark(mark_key, Color(0.9, 0.3, 0.25), 0.8, 1.6, at, model)
 				(_trade_marks[mark_key] as Node3D).set_meta("model", model)
+				if bk >= 8:  # a flier rides at the height the server gives it
+					(_trade_marks[mark_key] as Node3D).set_meta("alt", FpsModels.FLIGHT_HEIGHT[(int(o[5]) >> 2) & 3])
 				key = "%s_%d" % [key, bk]
 				(_trade_marks[key] as Node3D).visible = (int(o[5]) & 1) == 0
 			2:
@@ -825,7 +826,7 @@ func _update_trade_marks(w: Dictionary) -> void:
 				_landmark(key, "beacon", at)
 				Landmarks.set_beacon(_trade_marks[key], int(o[5]) == 1, int(o[4]))
 	for o in w.get("objectives", []):
-		live["div%d" % int(o[0]) if int(o[1]) == 5 else "obj%d_%d" % [int(o[0]), 4 if (int(o[6]) & 128) != 0 else (int(o[6]) >> 1) & 3]] = true
+		live["div%d" % int(o[0]) if int(o[1]) == 5 else "obj%d_%d" % [int(o[0]), FpsModels.beast_kind(o)]] = true
 		live["obj%d" % int(o[0])] = true
 	for k in _trade_marks.keys():  # Daimons and summoned beasts come and go
 		if (k.begins_with("div") or k.begins_with("obj")) and not live.has(k):

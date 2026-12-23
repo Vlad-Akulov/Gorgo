@@ -124,15 +124,15 @@ bool Sim::tick_beast_rush(Beast& b, const Hero* prey, float dt) {
             b.rush_left = 0;
             b.bite_cd = config_.objectives.beast_bite_period;
             if (shield_faces(h, b.rush_dir)) {
-                if ((b.kind & 3) == 2) b.winded = kLionWinded;  // the lion lands on bronze and reels
-                if ((b.kind & 3) == 0) hurt_hero(id, r.damage / 2, 0);  // no shield stops a boar
+                if (b.kind == 2) b.winded = kLionWinded;  // the lion lands on bronze and reels
+                if (b.kind == 0) hurt_hero(id, r.damage / 2, 0);  // no shield stops a boar
             } else {
                 hurt_hero(id, r.damage, 0);
             }
             return true;
         }
         if (distance(from, b.pos) < step * 0.4f) b.rush_left = 0;
-        if (b.rush_left <= 0 && (b.kind & 3) == 0) b.winded = kBoarWinded;
+        if (b.rush_left <= 0 && b.kind == 0) b.winded = kBoarWinded;
         return true;
     }
     if (!prey || b.rush_cd > 0) return false;
@@ -145,7 +145,7 @@ bool Sim::tick_beast_rush(Beast& b, const Hero* prey, float dt) {
 
 bool Sim::beast_dodges(Beast& b, const Projectile& p) {
     // the werewolf sees a throw from afar coming; up close, or while it is busy springing, it cannot get clear
-    if ((b.kind & 3) != 3 || b.dodge_cd > 0 || b.windup > 0 || b.rush_left > 0 || b.winded > 0 || p.age < 0.14f || in_maze(b.pos)) return false;
+    if (b.kind != 3 || b.dodge_cd > 0 || b.windup > 0 || b.rush_left > 0 || b.winded > 0 || p.age < 0.14f || in_maze(b.pos)) return false;
     const Vec2 along = normalized(p.vel);
     Vec2 side{-along.y, along.x};
     const Vec2 off = b.pos - p.pos;

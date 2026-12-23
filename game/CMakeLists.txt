@@ -17,6 +17,7 @@ add_library(gorgo_game
     src/weapons.cpp
     src/combat.cpp src/rush.cpp
     src/hydra.cpp
+    src/monster_moves.cpp
     src/objectives.cpp
     src/gods.cpp
   src/god_pacts.cpp
