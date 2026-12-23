@@ -398,7 +398,66 @@ Vec2 GameMap::nearest_walkable(Vec2 p) const {
     return p;
 }
 
-std::vector<Vec2> GameMap::find_path(Vec2 from, Vec2 to) const {
+std::vector<Vec2> GameMap::detour(Vec2 from, Vec2 to, float radius) const {
+    constexpr float kCell = 0.5f, kMargin = 14.0f;
+    const Vec2 lo{std::min(from.x, to.x) - kMargin, std::min(from.y, to.y) - kMargin};
+    const int w = int((std::fabs(to.x - from.x) + 2 * kMargin) / kCell) + 1, h = int((std::fabs(to.y - from.y) + 2 * kMargin) / kCell) + 1;
+    if (w * h > 40000) return {};  // too far apart to search this finely
+    auto at = [&](int x, int y) { return Vec2{lo.x + float(x) * kCell, lo.y + float(y) * kCell}; };
+    auto open_point = [&](Vec2 p) { return fits(*this, p, radius) && push_out(p, radius) == p; };
+    std::vector<int8_t> passable(size_t(w) * size_t(h), -1);  // looked at only when the search gets there
+    auto ok = [&](int x, int y) {
+        int8_t& v = passable[size_t(y) * size_t(w) + size_t(x)];
+        if (v < 0) v = open_point(at(x, y)) ? 1 : 0;
+        return v == 1;
+    };
+    std::vector<float> cost(size_t(w) * size_t(h), 1e30f);
+    std::vector<int> parent(size_t(w) * size_t(h), -1);
+    using Node = std::pair<float, int>;
+    std::priority_queue<Node, std::vector<Node>, std::greater<>> open;
+    const int sx = int(std::lround((from.x - lo.x) / kCell)), sy = int(std::lround((from.y - lo.y) / kCell));
+    cost[size_t(sy) * size_t(w) + size_t(sx)] = 0;
+    open.push({distance(at(sx, sy), to), sy * w + sx});
+    int end = -1;
+    while (!open.empty() && end < 0) {
+        const auto [f, idx] = open.top();
+        open.pop();
+        const int cx = idx % w, cy = idx / w;
+        if (f - distance(at(cx, cy), to) > cost[size_t(idx)] + 1e-3f) continue;
+        if (distance(at(cx, cy), to) <= kCell * 1.5f) end = idx;
+        for (int dy = -1; dy <= 1; ++dy)
+            for (int dx = -1; dx <= 1; ++dx) {
+                const int nx = cx + dx, ny = cy + dy;
+                if ((dx == 0 && dy == 0) || nx < 0 || ny < 0 || nx >= w || ny >= h || !ok(nx, ny)) continue;
+                const size_t n = size_t(ny) * size_t(w) + size_t(nx);
+                const float c = cost[size_t(idx)] + (dx != 0 && dy != 0 ? 1.41421356f : 1.0f) * kCell;
+                if (c < cost[n]) cost[n] = c, parent[n] = idx, open.push({c + distance(at(nx, ny), to), int(n)});
+            }
+    }
+    if (end < 0) return {};
+    std::vector<Vec2> cells;
+    for (int i = end; parent[size_t(i)] >= 0; i = parent[size_t(i)]) cells.push_back(at(i % w, i / w));
+    std::reverse(cells.begin(), cells.end());
+    if (open_point(to)) cells.push_back(to);
+    auto clear_line = [&](Vec2 a, Vec2 b) {
+        const int steps = std::max(1, int(std::ceil(distance(a, b) / 0.25f)));
+        for (int i = 1; i <= steps; ++i)
+            if (!open_point(a + (b - a) * (float(i) / float(steps)))) return false;
+        return true;
+    };
+    std::vector<Vec2> out;
+    Vec2 anchor = from;
+    for (size_t i = 0; i < cells.size();) {
+        size_t far = i;
+        for (size_t j = i + 1; j < cells.size() && clear_line(anchor, cells[j]); ++j) far = j;
+        out.push_back(cells[far]);
+        anchor = cells[far];
+        i = far + 1;
+    }
+    return out;
+}
+
+std::vector<Vec2> GameMap::find_path(Vec2 from, Vec2 to, float radius) const {
     const int sx = tile_of(from.x), sy = tile_of(from.y);
     if (!walkable_tile(sx, sy)) return {};
     const bool target_ok = walkable(to);
@@ -460,7 +519,7 @@ std::vector<Vec2> GameMap::find_path(Vec2 from, Vec2 to) const {
     if (tiles.size() < 2 || !crosses_block(from, tiles[1], 0.3f)) tiles.erase(tiles.begin());
     if (target_ok && !tiles.empty()) tiles.back() = goal;
     if (solid_count_ || !blocks_.empty())  // no waypoint inside a trunk or a wall
-        for (Vec2& t : tiles) t = push_out(t, 0.6f);
+        for (Vec2& t : tiles) t = push_out(t, std::max(0.6f, radius + 0.02f));
 
     // String pulling: skip waypoints that can be passed over in a straight line.
     auto clear_line = [&](Vec2 a, Vec2 b) {
@@ -486,6 +545,19 @@ std::vector<Vec2> GameMap::find_path(Vec2 from, Vec2 to) const {
         size_t far = i;
         for (size_t j = i; j < tiles.size(); ++j)
             if (clear_line(anchor, tiles[j])) far = j;
+        // A building across this leg: find the way round it, to this tile or one of the next few.
+        if (far == i && !blocks_.empty() && !clear_line(anchor, tiles[i]) && crosses_block(anchor, tiles[i], radius - 0.03f)) {
+            std::vector<Vec2> round;
+            size_t j = i;
+            for (; j < std::min(tiles.size(), i + 4); ++j)
+                if (!(round = detour(anchor, tiles[j], radius + 0.02f)).empty()) break;
+            if (!round.empty()) {
+                out.insert(out.end(), round.begin(), round.end());
+                anchor = round.back();
+                i = j + 1;
+                continue;
+            }
+        }
         out.push_back(tiles[far]);
         anchor = tiles[far];
         i = far + 1;
