@@ -134,9 +134,11 @@ bool Sim::argo_provisions(bool consume) {
 }
 
 // Every sale a city makes at the port pays the Merchants a fee: their profit rides on others' trade.
-int Sim::harbour_fee(int pay) {
+int Sim::harbour_fee(int pay, Faction seller) {
     if (!has_merchants()) return pay;
-    const int fee = pay * config_.athens.harbour_fee_pct * merchant_.price_pct[5] / 10000;
+    // Smugglers slip past a raised fee as they do past a raised price.
+    const int pct = seller == Faction::Thebes && smuggling() ? std::min(100, merchant_.price_pct[5]) : merchant_.price_pct[5];
+    const int fee = pay * config_.athens.harbour_fee_pct * pct / 10000;
     for (Player& p : players_) {
         if (p.faction != Faction::Merchants) continue;
         p.bronze += double(fee);
@@ -412,7 +414,7 @@ void Sim::tick_athenian_trader(Unit& u) {
         if (distance(u.pos, port_.pos) > t.port_reach) return go(port_.pos);
         if (world_event_active(WorldEventKind::SeaStorm)) return;
         const int pay = u.cargo * t.port_bronze * (100 + a.port_bonus_pct) / 100;
-        const int got = harbour_fee(pay);
+        const int got = harbour_fee(pay, Faction::Athens);
         owner.bronze += double(got);
         festival_sale(owner, u.cargo);
         port_.sold += u.cargo;

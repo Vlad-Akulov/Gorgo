@@ -169,7 +169,7 @@ func _process(dt: float) -> void:
 	guard_button.disabled = guards >= 3 or silver < GUARD_COST
 	guard_button.tooltip_text = _why("You have all three guards." if guards >= 3 else "", GUARD_COST, silver)
 	var festival := int(match_d.get("festival", 0))
-	var price_now := FESTIVAL_COST * (1 + mini(int(me.get("festivals", 0)), 4))  # each costs more than the last
+	var price_now := FESTIVAL_COST + 50 * mini(int(me.get("festivals", 0)), 4)  # each costs more than the last
 	festival_button.text = "V  Festival: about %d s left" % festival if festival > 0 else "V  Hold a festival (%d Silver)" % price_now
 	festival_button.disabled = festival > 0 or silver < price_now
 	festival_button.tooltip_text = _why("A festival is on." if festival > 0 else "", price_now, silver) if festival_button.disabled else "For 90 s the cities' Grain sells for double at the port, and every 2 brought is a Kleos for you."
