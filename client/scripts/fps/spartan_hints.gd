@@ -15,6 +15,9 @@ const ALARM_COL := Color(1.0, 0.3, 0.2)
 var camera: Camera3D
 var _objective: Label
 var _prompt: Label
+var _hint_at: Dictionary = {}  # idle reminder -> when it was last brought up (ms)
+const HINT_SHOWN_MS := 10000   # an idle reminder says its piece and leaves the view clear
+const HINT_AGAIN_MS := 90000
 var _mine_t: Vector3 = Vector3.ZERO
 var _mine_valid := false
 var _mine_dist := 0.0
@@ -132,6 +135,14 @@ func _pelt_offer(me: Dictionary, key: String, city: String, i: int) -> String:
 	return "%s  %s takes up to %d: %s  (gear %d/%d)%s" % [key, city, n, ", ".join(gains), int(gear[i]), MAX_GEAR, "  +50%% drachma" if safe else ""]
 
 ## A refused sale says why; without this the key just seems dead.
+## Advice nobody asked for is shown for a while, then stays away until it is worth saying again.
+func _idle_hint(key: String, text: String) -> String:
+	var now := Time.get_ticks_msec()
+	if not _hint_at.has(key) or now - int(_hint_at[key]) > HINT_AGAIN_MS:
+		_hint_at[key] = now
+	return text if now - int(_hint_at[key]) < HINT_SHOWN_MS else ""
+
+
 func _on_command_result(r: Dictionary) -> void:
 	if Time.get_ticks_msec() - _sale_at > 1500:
 		return
@@ -152,7 +163,8 @@ func _on_command_result(r: Dictionary) -> void:
 func _ready() -> void:
 	Net.new_match.connect(func() -> void:
 		_standard_hp.clear()
-		_standard_hit.clear())
+		_standard_hit.clear()
+		_hint_at.clear())
 	Net.command_result.connect(_on_command_result)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -430,20 +442,20 @@ func _process(dt: float) -> void:
 	elif below:
 		pass  # shops, Standards and mines are all up on the surface
 	elif _shop_valid and int(me.get("drachma", 0)) >= 40 and bool(shop.get("open", true)):
-		prompt = "You have %d Drachma: spend it at the SHOP (the Corinthian Exchange, %s)" % [int(me.get("drachma", 0)), _way(_shop_t)]
+		prompt = _idle_hint("shop", "You have %d Drachma: spend it at the SHOP (the Corinthian Exchange, %s)" % [int(me.get("drachma", 0)), _way(_shop_t)])
 	elif int(me.get("standards", 0)) < 2:
-		prompt = "Press E to plant a Standard"
-		if best != null:
-			prompt += "   |   mines sit where Theban guards gather"
+		prompt = _idle_hint("standard", "Press E to plant a Standard" + ("   |   mines sit where Theban guards gather" if best != null else ""))
 	elif best != null:
-		prompt = "Explore for a Theban mine: guards gather around them"
+		prompt = _idle_hint("mine", "Explore for a Theban mine: guards gather around them")
 	var haul := []  # what is waiting to be sold: say which way the buyers are
 	if int(me.get("pelts", 0)) > 0: haul.append("pelts")
 	if int(me.get("adamant", 0)) > 0: haul.append("adamantium")
 	if not haul.is_empty() and _shop_valid and _shop_dist > SHOP_REACH and not below and _trader_id == 0:
 		if prompt.begins_with("You have"):
 			prompt = ""  # the haul matters more than spare Drachma, and it goes to the same place
-		prompt += ("\n" if prompt != "" else "") + "Sell your %s at the Exchange (%s) or to a Theban Trader" % [" and ".join(haul), _way(_shop_t)]
+		var sell := _idle_hint("sell " + ",".join(haul), "Sell your %s at the Exchange (%s) or to a Theban Trader" % [" and ".join(haul), _way(_shop_t)])
+		if sell != "":
+			prompt += ("\n" if prompt != "" else "") + sell
 	var bars := int(me.get("adamant", 0))
 	if bars > _bars and below:
 		_sale_note = "Adamantium in hand: carry it out by a gate and sell it"
