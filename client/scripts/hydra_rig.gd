@@ -21,6 +21,11 @@ var _t := 0.0
 func _init(count := 5) -> void:
 	heads = count
 	_t = randf() * 10.0
+
+
+func _ready() -> void:
+	if has_node("Mound"):
+		return  # a copy of a dead one (the view's topple): it keeps the pose it was copied in and lies still
 	_mound()
 	for i in NECKS.size():
 		_necks.append(_neck(i, i > 0 and i <= 5 - heads))  # the same necks fall first as ever
@@ -116,7 +121,7 @@ func _neck(i: int, cut: bool) -> Dictionary:
 
 
 func _mound() -> void:
-	_add(self, _tube(1.1, 1.8, 0.9, 10), _mat(SKIN.darkened(0.25)), Vector3(0, 0.45, 0))
+	_add(self, _tube(1.1, 1.8, 0.9, 10), _mat(SKIN.darkened(0.25)), Vector3(0, 0.45, 0)).name = "Mound"
 	_add(self, _ball(1.1, 10), _mat(SKIN.darkened(0.1)), Vector3(0, 0.9, 0)).scale = Vector3(1, 0.36, 1)
 	for i in 6:
 		var a := TAU * i / 6.0 + 0.1
