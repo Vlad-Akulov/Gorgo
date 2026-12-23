@@ -51,7 +51,6 @@ var _daimon_box: PanelContainer
 var _daimon_title: Label
 var _mask_buttons := []
 var armed := 0  # id of a targeted power waiting for a click, else 0
-var devotion_label: Label
 var curse_label: Label
 var hint_label: Label
 var _src_button: Button
@@ -82,7 +81,6 @@ func _ready() -> void:
 	_below.position = Vector2(12, 90)
 	var col := VBoxContainer.new()
 	panel.add_child(col)
-	devotion_label = _label("", 1, Color.WHITE)  # (the top bar shows Devotion)
 	curse_label = _label("", 14, Color(1, 0.6, 0.5))
 	col.add_child(curse_label)
 	var grid := GridContainer.new()  # two columns: sixteen powers in one ran up over the top bar and hid the clock

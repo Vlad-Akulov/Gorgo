@@ -178,6 +178,10 @@ func _send(m: Dictionary) -> void:
 		_udp.put_packet(JSON.stringify(m).to_utf8_buffer())
 
 
+func _exit_tree() -> void:  # quitting
+	load("res://scripts/release_caches.gd").all()
+
+
 ## Closing the game window is leaving on purpose: give the seat up now, or the server holds it for a "lost" player.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and _listening and not fake:
