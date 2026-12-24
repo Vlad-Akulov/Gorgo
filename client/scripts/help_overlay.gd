@@ -13,7 +13,7 @@ const SPARTA := {
 		["W A S D / Space", "Move / jump"],
 		["Mouse", "Look (if it won't lock, hold it off centre; arrows also turn)"],
 		["Left click", "Use your weapon; thrown ones arc, so aim a little high"],
-		["Right click / Shift", "Bash; hold to block, raise just in time to send shots back"],
+		["Right click / Shift", "Bash (in mid-air it dashes you forward); hold to block, raise just in time to send shots back"],
 		["Tab", "Next weapon you own"],
 		["E", "Plant a Standard (two at most, 20 m apart)"],
 		["F", "Go in or out of the Labyrinth at a gate"],

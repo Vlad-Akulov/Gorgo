@@ -103,6 +103,7 @@ TEST(bridge_parses_input_and_commands_strictly) {
 
 TEST(bridge_world_json_carries_the_predicted_hero) {
     PredictedHero p;
+    p.bash_cd = 2.5f, p.dashing = true;
     p.pos = {12.5f, 34.25f};
     p.z = 1.5f;
     p.seq = 77;
