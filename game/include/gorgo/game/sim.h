@@ -123,7 +123,7 @@ inline HeroInput with_speed(HeroInput in, int speed_pct) {
 }
 
 struct Command {
-    enum class Type : uint8_t { Move = 1, AttackMove = 2, Stop = 3, Sow = 4, Build = 5, Buy = 6, Loot = 7, Sell = 8, Power = 9, Trade = 10, Disband = 11, Escort = 12, Stance = 13 };  // Buy: the item id in `building`; Stance: faction | stance << 8
+    enum class Type : uint8_t { Move = 1, AttackMove = 2, Stop = 3, Sow = 4, Build = 5, Buy = 6, Loot = 7, Sell = 8, Power = 9, Trade = 10, Disband = 11, Escort = 12, Stance = 13, Rally = 14 };  // Rally: a producing building in `building` and where its new units walk (on the building itself: none);  Buy: the item id in `building`; Stance: faction | stance << 8
     Type type = Type::Stop;
     std::vector<uint32_t> units;  // for Move, AttackMove, Stop
     Vec2 target;                  // metres, for Move and AttackMove; for Build, where the new tooth field goes
@@ -231,7 +231,7 @@ struct AbilityConfig {
 // The tiered Theban economy (docs/prototype.md, "Wood and blueprints"). Off by default so the old rules keep their tests;
 // the server turns it on (--classic-economy turns it off again). Every number is a guess.
 struct EconomyConfig {
-    int scarce_pop_cap = 30;        // scarce: a city stays small, so each person (and each bar of adamantium) counts
+    int scarce_pop_cap = 40;        // scarce: a city stays small, so each person (and each bar of adamantium) counts
     int scarce_elite_room = 6;      // scarce: troops that cost adamantium may stand this far above the cap
     float scarce_hero_regen = 2.0f; // scarce: a Spartan who gets clear heals this much a second
     bool tiered = false;
@@ -431,6 +431,8 @@ struct Building {
     int timber = 0;              // Athens: Theban wood a Workshop holds; each batch it uses gives two Arms
     float prod = 0;              // Athens: seconds of work toward the next Grain / Arm
     int ore_thebes = 0, ore_merchants = 0;  // Craftsman: raw ore waiting, by who shares the bar it makes
+    bool rallies = false;         // its new units are ordered to `rally` as they come out
+    Vec2 rally;
 };
 
 struct Node {
@@ -479,7 +481,6 @@ struct Player {
     uint32_t hero = 0;  // Spartan players
     uint32_t entity = 0;  // id of the player's private state entity
     int standards = 0;
-    bool maze_map = false;   // holds Ariadne's map of the Labyrinth: the first beast slain (a Spartan) or the till robbed
 };
 
 
@@ -527,7 +528,6 @@ public:
     void unit_finds(uint32_t unit_id, int silver);
     uint32_t casts() const { return casts_; }  // how many groups the Gods have dropped below
     void mend_hero(uint32_t hero_id, int hp);  // a little back, up to full
-    void chart_labyrinth(uint32_t hero_id);    // its player now holds Ariadne's map
     void set_maze(std::shared_ptr<const GameMap> maze, std::vector<MazePortal> portals);
     const GameMap* maze() const { return maze_.get(); }
     // Hades, the trial layer: opened after set_maze with the surface place of its mouth.
@@ -637,6 +637,7 @@ public:
     void give_arms_for_tests(uint8_t player, int n) { if (player < players_.size()) players_[player].arms = n; }
     void give_pelts_for_tests(uint8_t player, int n) { players_[player].pelts = n; }
     void give_adamant_for_tests(uint8_t player, int n) { players_[player].adamant = n; }
+    void give_kleos_for_tests(Faction f, int n) { kleos_[size_t(f)] += n; }
     void give_silver_for_tests(uint8_t player, double n) { players_[player].bronze = n; }
     void damage_unit_for_tests(uint32_t id, int amount, uint8_t attacker) { if (Unit* u = find_unit(id)) damage_unit(*u, amount, attacker); }
     void damage_building_for_tests(uint32_t id, int amount, uint8_t attacker) { if (auto it = buildings_.find(id); it != buildings_.end()) damage_building(it->second, amount, attacker); }
@@ -644,6 +645,10 @@ public:
     // Live plus queued units of a Theban player, and the cap Sow enforces.
     size_t population(uint8_t player) const;
     size_t population_cap() const;
+    // A city's way out of a dead end: a first Sawmill, or a tooth field when it has neither one nor a Worker, costs nothing.
+    bool free_build(uint8_t player, BuildingKind kind) const;
+    // No Worker alive and no finished tooth field to train one: a tooth field then raises itself.
+    bool stranded(uint8_t player) const;
     size_t population_cap(uint8_t player) const;  // with any pact's extra room
     double dt() const { return 1.0 / config_.tick_hz; }
 
@@ -842,6 +847,7 @@ private:
     uint32_t match_entity_ = 0;
     Hero* hero_of(uint8_t player);
     void spawn_hero(Player& p);
+    void raise_start_sawmill(uint8_t player, Vec2 start, Vec2 toward);
     // Where a fallen Spartan stands up (docs/features/respawn.md): `place` is a SpawnPlace he chose, or 0 for the safest.
     Vec2 spartan_spawn(uint8_t owner, int place) const;
     Vec2 spawn_anchor(uint8_t owner, int place) const;
@@ -977,6 +983,9 @@ private:
     bool stomp_lands(Vec2 at) const;  // is anything the Giant would hurt under its foot?
     void god_blow(Vec2 at, float radius, int unit_damage, int hero_damage, int beast_damage, int building_damage, float stun_s);
     std::vector<Giant> giants_;
+    // The side a Giant may be sent against now: the leader by giant_lead or more, not sent one lately. None if nobody.
+    Faction giant_target() const;
+    float giant_again_[size_t(Faction::Athens) + 1] = {};  // seconds before each side may be sent another
     std::vector<Whisper> whispers_;
     std::vector<Vec2> maze_goals_;
     std::vector<Deal> deals_;

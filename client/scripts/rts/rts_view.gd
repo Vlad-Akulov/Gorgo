@@ -67,6 +67,8 @@ var _work_sites: Array = []  # mines, sawmills and farms that stand: idle Worker
 var ents := {}          # id -> {node, kind, group, owner, target, heading, hp, own, px, pz}
 var selected := {}      # unit id -> true
 var selected_field := 0
+var rallies := {}  # building id -> where we told its new units to gather
+var _rally_flag: Node3D
 var _tripods: Array[Node3D] = []  # offerings burning at the cities' homes
 var inspected := {}  # the thing clicked for its trade choices: {what, id or at, units} (context_menu.gd)
 var raid_at := Vector2.ZERO   # where our people were last hit off screen (Space looks there)
@@ -260,6 +262,7 @@ func _load_map(name: String) -> void:
 		var script = load("res://scripts/map_view.gd")
 		map_view = script.new()
 		map_view.vegetation_scale = 0.55  # seen from above, full-size canopies would hide the units
+		map_view.low_relief = true        # and nor should a mountain
 		add_child(map_view)
 		map_view.load_map(path)
 		map_view.reshaped.connect(func() -> void:  # the Gods changed the ground: the minimap too
@@ -533,6 +536,7 @@ func _on_new_match() -> void:
 	ents.clear()
 	selected.clear()
 	selected_field = 0
+	rallies.clear()
 	inspected = {}
 	delphi_rests_until = 0
 	for stand in _tripods:
@@ -565,6 +569,7 @@ func _on_command_result(r) -> void:
 		"not_allowed", "invalid" when Time.get_ticks_msec() - _signed_at < 1000 and pact_why() != "": hud.toast(pact_why())
 		"out_of_reach" when Time.get_ticks_msec() - _hired_at < 1000: hud.toast("Walk one of your own up to them first")
 		"not_allowed" when Time.get_ticks_msec() - _hired_at < 1000: hud.toast("Corinth is your enemy: nobody there will hire on with you")
+		"queue_full" when Time.get_ticks_msec() - _doctrine_at < 1000: hud.toast(hud.doctrine_busy())
 		"queue_full": hud.toast("Your city already keeps two hired blades" if Time.get_ticks_msec() - _hired_at < 1000 else "Queue is full")
 		"population_cap": hud.toast("Population cap reached")
 		"locked": hud.toast("Not unlocked yet")
@@ -965,7 +970,17 @@ func unit_price(kind: int) -> Array:
 		return [4, 0, 1]
 	return SCARCE_UNIT[kind]
 
+## A city's way out of a dead end (Sim::free_build): the first Sawmill, or a tooth field with neither one nor a Worker.
+func free_build(bk: int) -> bool:
+	if me().is_empty() or not is_tiered() or count_own(bk) > 0:
+		return false
+	if bk == 4:
+		return not athens
+	return bk == 2 and not _own_units().any(func(id): return int(ents[id].kind) == 4)
+
 func build_price(bk: int) -> Array:
+	if free_build(bk):
+		return [0, 0]
 	if not is_scarce():
 		return BUILD_COSTS[bk]
 	if athens and (bk == 2 or bk == 9):
@@ -1082,6 +1097,10 @@ func cancel_build() -> void:
 		_build_ghost.visible = false
 
 func _near_own(p: Vector2) -> bool:
+	if map_view:  # home can always be rebuilt on, even with nothing left
+		var city := "athens" if athens and map_view.starts.has("athens") else "thebes"
+		if map_view.starts.has(city) and p.distance_to((Vector2(map_view.starts[city][0], map_view.starts[city][1]) + Vector2(0.5, 0.5)) * map_view.tile_size) <= BUILD_RANGE_M:
+			return true
 	for id in ents:
 		var e = ents[id]
 		if e.own and e.group in ["field", "sawmill", "tower", "unit"] and Vector2(e.target.x, e.target.z).distance_to(p) <= BUILD_RANGE_M:
@@ -1113,10 +1132,23 @@ func _update_build_ghost() -> void:
 	_build_ghost.position = Vector3(g.x, h, g.z)
 	(_build_ghost.get_node("disc") as MeshInstance3D).material_override = _mat(Color(0.3, 1, 0.35) if build_valid else Color(1, 0.25, 0.2), 1.0)
 
+## Why the ghost is red: the ground, the distance, what stands there, or what it costs.
+func _site_why() -> String:
+	var no := "Cannot build a %s there: " % building_name(build_kind).to_lower()
+	if build_blocked(build_kind) != "":
+		return build_blocked(build_kind)
+	if map_view and map_view.has_method("is_walkable") and not map_view.is_walkable(_build_pos.x, _build_pos.y):
+		return no + "nothing can stand on that ground."
+	if not _near_own(_build_pos):
+		return no + "too far from your people and buildings."
+	if _on_building(_build_pos):
+		return no + "too close to another building."
+	return no.trim_suffix(": ") + "."
+
 ## `then` (Shift): the builders take this up after what they are raising, and another can be placed straight away.
 func confirm_build(then := false) -> void:
 	if not build_valid or net == null:
-		hud.toast("Cannot build a %s there" % building_name(build_kind).to_lower())
+		hud.toast(_site_why() if net != null else "")
 		return
 	_build_pending = true
 	net.send_command({"t": "cmd", "type": "build", "x": _build_pos.x, "y": _build_pos.y, "kind": build_kind})
@@ -1465,7 +1497,7 @@ func _process(dt: float) -> void:
 		# Top right for the cities (their panels are on the left), top left for the Merchants (their counter is on the right).
 		var at_left: bool = int(net.me_faction) == Net.FACTION_MERCHANTS
 		lost_map.position = Vector2(12.0 if at_left else get_viewport().get_visible_rect().size.x - MazeMapHud.PX - 24.0, 90.0)
-		lost_map.update_map(true, Vector2.ZERO, net.world)
+		lost_map.update_map(net.world)
 	var k := 1.0 - exp(-60.0 * dt)  # Net.render_world is already interpolated
 	var standing := 0 if (athens or side_panel != null) else clampi(int(me().get("doctrine", 0)), 0, 5)
 	for id in ents:
@@ -1481,6 +1513,7 @@ func _process(dt: float) -> void:
 			_doctrine_mark(e, standing)
 		e.bar.visible = e.damaged or selected.has(id) or e.get("building", false) or (e.group == "node" and int(e.get("arc_prog", 0)) > 0)
 	_update_build_ghost()
+	_update_rally_flag()
 	if hud and hud.minimap:
 		hud.minimap.view = self
 
@@ -1676,6 +1709,10 @@ func active_field() -> Dictionary:
 func ground_point(screen: Vector2):
 	var from := cam.project_ray_origin(screen)
 	var d := cam.project_ray_normal(screen)
+	if map_view != null and map_view.has_method("ground_point_from_ray"):
+		var hit = map_view.ground_point_from_ray(from, d)  # where the ground drawn is, hills and all
+		if hit != null and hit.y > 0.0:
+			return hit
 	if absf(d.y) < 1e-4:
 		return null
 	var t := -from.y / d.y
@@ -2001,6 +2038,7 @@ func market_policy() -> void:
 		net.send_command({"t": "cmd", "type": "trade", "act": 27 if int(match_state().get("market_first", 0)) == 1 else 28})
 
 ## Sign the pact on offer between the two cities.
+var _doctrine_at := -10000  # when a doctrine was last asked for (ms), so that a refusal can say what stands in the way
 var _signed_at := -10000  # when O was last pressed (ms), so that a refusal can say why nothing was signed
 var _hired_at := -10000  # when I was last pressed (ms), so that a refusal can say what was full
 
@@ -2116,9 +2154,9 @@ func stop_at(screen: Vector2) -> Variant:
 
 ## Jobs for the picked Workers (none if none are picked): a mine (Thebes), one of our Sawmills or Farms, or a building
 ## of ours still going up.
-func _job_spots() -> Array:
+func _job_spots(anyone := false) -> Array:
 	var spots := []
-	if not _picked(4):
+	if not anyone and not _picked(4):
 		return spots
 	for id in ents:
 		var e = ents[id]
@@ -2221,6 +2259,9 @@ func issue_at(screen: Vector2, type: String, then := false) -> void:
 	var g = ground_point(screen)
 	if g == null:
 		return
+	if selected.is_empty() and _rally_field() != 0:
+		set_rally(selected_field, screen, g)
+		return
 	var beast = monster_at(screen)
 	var foe = _spot_under(screen, _foe_spots())
 	if beast == null:
@@ -2229,6 +2270,63 @@ func issue_at(screen: Vector2, type: String, then := false) -> void:
 		g = beast
 		foe = beast
 	_order(g, job_at(screen), stop_at(screen), type, then, foe, _spot_under(screen, _visit_spots()))
+
+## Our picked building, if it is one that raises troops: a right click then says where they gather. Else 0.
+func _rally_field() -> int:
+	if not ents.has(selected_field):
+		return 0
+	var e = ents[selected_field]
+	return selected_field if e.own and e.group == "field" and MAKES.has(int(e.kind)) else 0
+
+## Right click with a building picked: its new units walk to the spot; on a mine, Sawmill or Farm a new Worker goes to
+## work there. A click on the building itself takes the rally point away.
+func set_rally(id: int, screen: Vector2, g: Vector3) -> void:
+	var at: Vector3 = ents[id].node.position
+	var own := cam.unproject_position(at)
+	if screen.distance_to(own) <= maxf(14.0, own.distance_to(cam.unproject_position(at + cam.global_basis.x * ents[id].radius))):
+		g = at
+		rallies.erase(id)
+		hud.toast("Rally point cleared")
+	else:
+		var job = _spot_under(screen, _job_spots(true))
+		if job != null:
+			g = job
+		rallies[id] = Vector2(g.x, g.z)
+		hud.toast("New units from here will gather there. Right click the building to clear it.")
+	net.send_command({"t": "cmd", "type": "rally", "building": id, "x": g.x, "y": g.z})
+
+## The flag on the ground, only while its building is picked.
+func _update_rally_flag() -> void:
+	var id := _rally_field()
+	if id == 0 or not rallies.has(id):
+		if _rally_flag != null:
+			_rally_flag.visible = false
+		return
+	if _rally_flag == null:
+		_rally_flag = Node3D.new()
+		var pole := MeshInstance3D.new()
+		var stick := CylinderMesh.new()
+		stick.top_radius = 0.09
+		stick.bottom_radius = 0.09
+		stick.height = 3.0
+		pole.mesh = stick
+		pole.position.y = 1.5
+		var cloth := MeshInstance3D.new()
+		var sheet := BoxMesh.new()
+		sheet.size = Vector3(1.3, 0.8, 0.08)
+		cloth.mesh = sheet
+		cloth.position = Vector3(0.72, 2.6, 0)
+		for part in [pole, cloth]:
+			var mat := StandardMaterial3D.new()
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mat.albedo_color = Color(0.92, 0.9, 0.84) if part == pole else Color(0.95, 0.72, 0.2)
+			part.material_override = mat
+			_rally_flag.add_child(part)
+		add_child(_rally_flag)
+	var p: Vector2 = rallies[id]
+	_rally_flag.position = Vector3(p.x, _gy(p.x, p.y), p.y)
+	_rally_flag.scale = Vector3.ONE * clampf(zoom / 50.0, 1.0, 5.0)  # still seen from high up
+	_rally_flag.visible = true
 
 ## The monster under the cursor when fighters are picked, else null. Judged on screen: a click on its head or wings
 ## counts, though the ground behind the cursor there is some way past its feet.
@@ -2440,6 +2538,7 @@ func doctrine(id: int) -> void:
 	if int(me().get("arms", 0)) < 2:
 		hud.toast("A doctrine takes 2 Arms: press H to buy them at Athens' workshop")
 		return
+	_doctrine_at = Time.get_ticks_msec()
 	net.send_command({"t": "cmd", "type": "trade", "act": id})
 
 func sow(kind: int) -> void:

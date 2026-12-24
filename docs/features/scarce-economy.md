@@ -7,10 +7,14 @@ Read with [pelts.md](pelts.md) (tannery gear), [adamantium.md](adamantium.md) (h
 [safe-passage.md](safe-passage.md) (protecting the delivery), [athens.md](athens.md) and [doctrines.md](doctrines.md).
 To try it, see [the playtest guide](../playtest-guide.md).
 
-- **Start:** 4 silver, and three people: Thebes two Workers and a Runner, Athens two Workers and a Trader.
+- **Start:** 4 silver, and three people: Thebes two Workers and a Runner, Athens two Workers and a Trader. Thebes also
+  start with a Sawmill standing behind the village (any tiered economy).
+- **No dead ends:** with no Sawmill standing or being built, Thebes raise one free. A city with no tooth field (Agora)
+  and no Worker raises one free, and it goes up with no builder. A city can always build round its home, even with
+  nothing left standing.
 - **Gathering:** about 1 silver every 22 s per Worker at a mine, wood a little slower at a Sawmill. A third of the
   Theban Workers go to the wood on their own.
-- **A small city:** 30 people at most. Troops that cost adamantium get 6 places of their own above that, so a full city
+- **A small city:** 40 people at most. Troops that cost adamantium get 6 places of their own above that, so a full city
   still has a use for a bar.
 - **The Spartan heals** 2 health a second once clear of a fight, so getting away is worth it.
 - **No blueprints:** a Barracks or a Pit only needs its silver and wood.

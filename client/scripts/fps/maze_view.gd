@@ -414,6 +414,15 @@ func _add_mark(at: Vector3) -> void:
 	_doors.add_child(disc)
 
 
+## The doors up on the surface stand on the ground, which may be a hill, and which the Gods may reshape.
+func settle_gates(ground: Callable) -> void:
+	if _doors == null:
+		return
+	for g: Node3D in _doors.get_children():
+		if not inside(g.position.x):
+			g.position.y = ground.call(g.position.x, g.position.z)
+
+
 ## A gate on the surface: the kit's door piece (a bronze gate) when it is there, else two pillars and a lintel.
 func _add_gate(at: Vector3) -> void:
 	var g: Node3D = Models.instance("labyrinth_gate_bronze")

@@ -2,6 +2,7 @@
 #include <cmath>
 #include <cstdio>
 #include <memory>
+#include <vector>
 
 #include "gorgo/game/bots.h"
 #include "gorgo/game/sim.h"
@@ -170,6 +171,74 @@ TEST(a_bot_delves_only_while_standing_at_a_mouth) {
     CHECK(sim.player(sp)->adamant == 1);
     sim.teleport_hero(hero, mouth + Vec2{20.0f, 0.0f});
     CHECK(!sim.delve_at_mouth(sp, 100.0f));
+}
+
+TEST(a_city_with_nothing_left_always_has_a_way_back) {
+    Sim sim(arena(), scarce());
+    const uint8_t th = sim.add_player(Faction::Thebes, "t", false);
+    sim.begin_match();
+    auto count = [&](BuildingKind k, bool finished) {
+        int n = 0;
+        for (const auto& [id, b] : sim.buildings()) n += b.owner == th && b.kind == k && b.hp > 0 && (!finished || b.build_left <= 0);
+        return n;
+    };
+    CHECK(sim.population_cap() == 40);
+    CHECK(count(BuildingKind::Sawmill, true) == 1);  // and it starts with one
+    CHECK(!sim.free_build(th, BuildingKind::Sawmill));
+    CHECK(!sim.free_build(th, BuildingKind::ToothField));  // it has fields
+    // Everything falls, and everyone.
+    std::vector<uint32_t> ids;
+    for (const auto& [id, b] : sim.buildings())
+        if (b.owner == th) ids.push_back(id);
+    for (uint32_t id : ids) sim.damage_building_for_tests(id, 100000, 255);
+    ids.clear();
+    for (const auto& [id, u] : sim.units())
+        if (u.owner == th) ids.push_back(id);
+    for (uint32_t id : ids) sim.damage_unit_for_tests(id, 100000, 255);
+    for (int i = 0; i < 2; ++i) sim.tick();
+    CHECK(sim.free_build(th, BuildingKind::Sawmill));
+    CHECK(sim.free_build(th, BuildingKind::ToothField));
+    const double silver = sim.player(th)->bronze, wood = sim.player(th)->wood;
+    Command build;
+    build.type = Command::Type::Build;
+    build.building = uint32_t(BuildingKind::ToothField);
+    build.target = sim.map().nearest_walkable(sim.map().start("thebes"));
+    CHECK(sim.command(th, build) == CommandResult::Ok);  // at home, with nothing of theirs near
+    CHECK(sim.player(th)->bronze >= silver && sim.player(th)->wood >= wood);
+    for (int i = 0; i < int(30 * sim.config().tick_hz); ++i) sim.tick();
+    CHECK(count(BuildingKind::ToothField, true) == 1);  // it goes up with no Worker to raise it
+}
+
+TEST(rally_a_new_worker_walks_to_the_rally_point_and_takes_a_job_there) {
+    Sim sim(arena(), scarce());
+    const uint8_t th = sim.add_player(Faction::Thebes, "t", false), other = sim.add_player(Faction::Athens, "a", false);
+    sim.begin_match();
+    uint32_t field = 0, mill = 0;
+    for (const auto& [id, b] : sim.buildings())
+        if (b.owner == th) {
+            if (b.kind == BuildingKind::ToothField) field = id;
+            if (b.kind == BuildingKind::Sawmill) mill = id;
+        }
+    Command rally;
+    rally.type = Command::Type::Rally;
+    rally.building = field;
+    rally.target = sim.buildings().at(mill).pos;
+    CHECK(sim.command(other, rally) == CommandResult::Invalid);  // not theirs
+    CHECK(sim.command(th, rally) == CommandResult::Ok);
+    CHECK(sim.buildings().at(field).rallies);
+    sim.give_silver_for_tests(th, 20);
+    Command sow;
+    sow.type = Command::Type::Sow;
+    sow.building = field;
+    sow.kind = UnitKind::Worker;
+    CHECK(sim.command(th, sow) == CommandResult::Ok);
+    for (int i = 0; i < int(30 * sim.config().tick_hz); ++i) sim.tick();
+    int at_mill = 0;
+    for (const auto& [id, u] : sim.units()) at_mill += u.owner == th && u.kind == UnitKind::Worker && u.job == mill;
+    CHECK(at_mill == 1);
+    rally.target = sim.buildings().at(field).pos;  // a click on the building itself takes it away
+    CHECK(sim.command(th, rally) == CommandResult::Ok);
+    CHECK(!sim.buildings().at(field).rallies);
 }
 
 TEST(a_scarce_city_stays_small_but_adamantium_troops_get_room) {

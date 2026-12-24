@@ -723,6 +723,13 @@ func _update_market(me: Dictionary) -> void:
 
 ## The scouts' report and the counter to it: what the rival is doing, which doctrine answers it, its price, and how long
 ## the one in force (or the rest after it) has left.
+## Why another doctrine cannot be taken now: one is in force, or the scholars rest after it.
+func doctrine_busy() -> String:
+	var active := clampi(int(view.me().get("doctrine", 0)), 0, 5)
+	if active > 0:
+		return "%s is in force: one doctrine at a time." % DOCTRINES[active - 1].name
+	return "Your scholars are still resting from the last doctrine."
+
 func _update_doctrines(me: Dictionary) -> void:
 	var active := clampi(int(me.get("doctrine", 0)), 0, 5)
 	var resting := int(me.get("doctrine_cd", 0)) == 1

@@ -786,8 +786,9 @@ void Bot::thebes_build(Sim& sim, uint8_t player) {
     const bool may_barracks = ec.scarce || p.upgrades[size_t(Item::ShieldwallDrill)];
     const bool may_pit = ec.scarce || p.upgrades[size_t(Item::BruteDrill)];
     const TanneryConfig& tc = sim.config().tannery;
-    if (count[int(BuildingKind::Tannery)] == 0 && p.pelts > 0 && ec.tiered && has(tc.tannery_bronze, tc.tannery_wood)) want = BuildingKind::Tannery, any = true;
-    else if (count[int(BuildingKind::Sawmill)] == 0 && workers >= 2 && has(ec.sawmill_bronze, 0)) want = BuildingKind::Sawmill, any = true;
+    if (count[int(BuildingKind::ToothField)] == 0 && (sim.free_build(player, BuildingKind::ToothField) || has(ec.scarce ? 6 : 90, ec.field_wood))) any = true;  // nothing trains without one
+    else if (count[int(BuildingKind::Tannery)] == 0 && p.pelts > 0 && ec.tiered && has(tc.tannery_bronze, tc.tannery_wood)) want = BuildingKind::Tannery, any = true;
+    else if (count[int(BuildingKind::Sawmill)] == 0 && workers >= 2 && (sim.free_build(player, BuildingKind::Sawmill) || has(ec.sawmill_bronze, 0))) want = BuildingKind::Sawmill, any = true;
     else if (count[int(BuildingKind::Barracks)] == 0 && may_barracks && has(ec.barracks_bronze, ec.barracks_wood)) want = BuildingKind::Barracks, any = true;
     else if (count[int(BuildingKind::Pit)] == 0 && may_pit && has(ec.pit_bronze, ec.pit_wood) && (!ec.scarce || count[int(BuildingKind::Barracks)] > 0)) want = BuildingKind::Pit, any = true;
     // (The first Tannery is worth Kleos, so it goes up once the town stands, pelts or no pelts.)

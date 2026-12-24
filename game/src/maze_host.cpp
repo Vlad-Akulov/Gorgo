@@ -219,7 +219,7 @@ void MazeHost::regenerate() {
     while (minotaur_->level() < level) minotaur_->fail_attempt();
     den_state_ = {};
     sealed_ = -1, seal_left_ = 0, sealed_den_ = kByGods, chamber_rest_ = 0;
-    resting_.clear(), gazing_.clear(), in_room_.clear();
+    resting_.clear(), in_room_.clear();
     beat_ = 0;
     furnish();
 }
@@ -465,7 +465,7 @@ MazeHost::Outcome MazeHost::step(const std::vector<Body>& heroes) {
         }
         a.standing = a.rest > 0 ? std::map<uint32_t, int>{} : std::move(standing);
     }
-    std::map<uint32_t, int> resting, gazing;
+    std::map<uint32_t, int> resting;
     for (const Body& b : heroes)
         for (int room = 0; room < rooms::kRoomCount; ++room) {
             const RoomKind kind = plan_.kind[size_t(room)];
@@ -473,12 +473,8 @@ MazeHost::Outcome MazeHost::step(const std::vector<Body>& heroes) {
                 resting[b.id] = resting_[b.id] + 1;
                 if (resting[b.id] % kMendTicks == 0) out.mended.push_back(b.id);
             }
-            if (kind == RoomKind::Starlit && distance(b.pos, room_pos(room)) <= kStarReachM) {
-                gazing[b.id] = gazing_[b.id] + 1;
-                if (gazing[b.id] == kStarTicks) out.charted.push_back(b.id);
-            }
         }
-    resting_ = std::move(resting), gazing_ = std::move(gazing);
+    resting_ = std::move(resting);
     bool stir = false;  // greed stirs the Labyrinth: an emptied hoard redraws every hallway but those at a hero's room
     for (const Body& b : heroes)
         for (size_t h = 0; h < hoards_.size(); ++h)

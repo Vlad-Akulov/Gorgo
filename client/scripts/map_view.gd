@@ -21,6 +21,12 @@ var legend := {}
 var features: Array = []
 ## Multiplies the size of trees, foliage and rocks (the RTS camera wants them smaller).
 var vegetation_scale := 1.0
+## For the views from above: mountains are low rock (low_rock.gd) and tall trees are pressed down, so that nothing on the
+## ground is hidden behind them. Set before load_map. Only drawing changes: the ground that can be stood on is the same.
+## The Spartan's view leaves it off.
+var low_relief := false
+const LOW_PROP_M := 3.0    # no tree is taller than this
+const LOW_GRAVEL := Color("a39a7c")  # the blocked ground where the rock does not quite cover it
 var starts := {}
 var _corner_h: PackedFloat32Array  # (width+1)*(height+1)
 var _walkable: PackedByteArray     # per tile
@@ -243,11 +249,15 @@ func _build_fields() -> void:
 			# craggy variation inside mountains only: never where anything can stand
 			if nw == 0 and hgt > 1.0:
 				hgt += (_hash(cx, cy, 3) - 0.5) * 3.2
+				if low_relief:
+					hgt = 0.0  # LowRock draws the rock over this
 			_corner_h[cy * w + cx] = hgt
 
 func _tile_color(tx: int, ty: int, hgt: float) -> Color:
 	var k := _kind(tx, ty)
 	var v := _hash(tx, ty, 11)
+	if low_relief and k == "mountain":
+		return LOW_GRAVEL.lerp(COL_GRASS2, 0.3 + v * 0.3)
 	match k:
 		"mountain":
 			return COL_MOUNTAIN.lerp(COL_MOUNTAIN_TOP, clampf(hgt / 14.0, 0.0, 1.0)).darkened(v * 0.12)
@@ -361,6 +371,9 @@ func _build_terrain() -> void:
 ## A sheer rock face along every edge where a mountain meets open ground, exactly on the line that blocks movement, so
 ## what you bump into is something you can see (the smooth slope alone looked walkable all the way to the edge).
 func _build_cliffs() -> void:
+	if low_relief:
+		add_child(LowRock.build(self))
+		return
 	var verts := PackedVector3Array()
 	var cols := PackedColorArray()
 	var norms := PackedVector3Array()
@@ -557,6 +570,7 @@ func _build_model_props(map_path: String) -> bool:
 	md.height_override = func(p: Vector2) -> float: return height_at(p.x, p.y)
 	_md = md
 	_placements = PropPlacer.place(md)
+	_lay_low(_placements, assets)
 	_assets = assets
 	_builder = PropsBuilder.new()
 	_builder.skip = ["bronze_mine"]  # the views draw the mines where the server has them
@@ -590,9 +604,35 @@ func _rebuild_props() -> void:
 		var ty := int(float(p["pos"].z) / tile_size)
 		return tx < 0 or ty < 0 or tx >= width or ty >= height or terrain[ty][tx] == _original[ty][tx])
 	PropPlacer._mountain_tiles(md, list)
+	_lay_low(list, _assets)
 	var props := _builder.build_from(list, _assets)
 	props.name = "Props"
 	add_child(props)
+
+## Presses tall trees down for the views from above, and leaves the mountains' big rocks to LowRock.
+func _lay_low(list: Array, assets: String) -> void:
+	if not low_relief:
+		return
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(assets.path_join("manifest.json")))
+	var tall := {}
+	for a in (parsed.get("assets", []) if parsed is Dictionary else parsed):
+		tall[str(a.get("entity", ""))] = float(a.get("height_m", 0.0))
+	for i in range(list.size() - 1, -1, -1):
+		var p: Dictionary = list[i]
+		var tx := int(float(p["pos"].x) / tile_size)
+		var ty := int(float(p["pos"].z) / tile_size)
+		if p["entity"] in PropPlacer.MOUNTAIN_MODELS and _kind(tx, ty) == "mountain":
+			list.remove_at(i)
+			continue
+		var h: float = tall.get(p["entity"], 0.0) * float(p["scale"])
+		if h > LOW_PROP_M and _is_growth(str(p["entity"])):
+			p["squash"] = LOW_PROP_M / h
+
+static func _is_growth(entity: String) -> bool:
+	for word: String in ["tree", "pine", "cypress", "oak", "olive", "palm", "boulder", "rock", "formation", "cliff", "mountain", "mesa", "stack"]:
+		if word in entity:
+			return true
+	return false
 
 func vs_scaled(_t: Transform3D) -> Transform3D:
 	return Transform3D(Basis.from_scale(Vector3.ONE * vegetation_scale), Vector3.ZERO)

@@ -140,7 +140,7 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
             for (unsigned k = 1; k <= 5; ++k)
                 if (const unsigned fx = (m.armory >> (3 * (k - 1))) & 7) mine += (mine.empty() ? "" : ",") + std::to_string(k * 8 + fx);
             const unsigned in_hand = held ? held * 8 + ((m.armory >> (3 * (held - 1))) & 7) : 0;
-            put(s, "],\"spawn_danger\":%u,\"weapon\":%u,\"arsenal\":[%s],\"reroll\":%u,\"standing\":%u,\"maze_map\":%u,\"goods\":%u,\"pelts\":%u,\"adamant\":%u", unsigned((m.armory >> 18) & 15), in_hand, mine.c_str(), unsigned(m.armory >> 24) * 10, unsigned(m.reserved[4] & 0x7f), unsigned(m.reserved[4] >> 7), unsigned(m.goods), unsigned(m.pelts), unsigned(m.adamant));
+            put(s, "],\"spawn_danger\":%u,\"weapon\":%u,\"arsenal\":[%s],\"reroll\":%u,\"standing\":%u,\"goods\":%u,\"pelts\":%u,\"adamant\":%u", unsigned((m.armory >> 18) & 15), in_hand, mine.c_str(), unsigned(m.armory >> 24) * 10, unsigned(m.reserved[4] & 0x7f), unsigned(m.goods), unsigned(m.pelts), unsigned(m.adamant));
             put(s, ",\"takes\":[%u,%u,%u,%u,%u,%u,%u,%u]", unsigned(m.takes[0]), unsigned(m.takes[1]), unsigned(m.takes[2]), unsigned(m.takes[3]), unsigned(m.takes[4]), unsigned(m.takes[5]), unsigned(m.takes[6]), unsigned(m.takes[7]));  // Sim::SaleRoom
             put(s, ",\"city_safe\":[%u,%u]", unsigned((m.city_gear >> 3) & 1), unsigned((m.city_gear >> 7) & 1));
             put(s, ",\"city_gear\":[%u,%u],\"city_pelts\":[%u,%u]", unsigned(m.city_gear & 7), unsigned((m.city_gear >> 4) & 7), unsigned(m.city_pelts & 7), unsigned((m.city_pelts >> 4) & 7));  // Thebes, Athens
@@ -386,6 +386,7 @@ std::optional<Command> parse_command(const Json& j) {
     else if (ty == "stop") c.type = Command::Type::Stop;
     else if (ty == "disband") c.type = Command::Type::Disband;
     else if (ty == "escort") c.type = Command::Type::Escort;
+    else if (ty == "rally") c.type = Command::Type::Rally;
     else if (ty == "sow") c.type = Command::Type::Sow;
     else if (ty == "build") c.type = Command::Type::Build;
     else if (ty == "buy") c.type = Command::Type::Buy;
@@ -460,6 +461,14 @@ std::optional<Command> parse_command(const Json& j) {
         if (!b || !k) return std::nullopt;
         c.building = uint32_t(*b);
         c.kind = UnitKind(*k);
+        return c;
+    }
+    if (c.type == Command::Type::Rally) {  // {"type":"rally","building":id,"x":m,"y":m}: where its new units walk
+        auto b = int_in(j, "building", 1, 0xFFFFFFFFLL);
+        auto x = num_in(j, "x"), y = num_in(j, "y");
+        if (!b || !x || !y) return std::nullopt;
+        c.building = uint32_t(*b);
+        c.target = {float(*x), float(*y)};
         return c;
     }
     const Json* us = j.find("units");

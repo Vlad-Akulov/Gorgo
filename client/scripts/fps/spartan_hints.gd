@@ -391,6 +391,9 @@ func _way(at: Vector3) -> String:
 func _draw() -> void:
 	if camera == null:
 		return
+	var hero: Array = Net.local_hero()
+	if hero.size() > 2 and MazeView.inside(float(hero[1])):
+		return  # no waypoints in the Labyrinth: what is down there is found by looking
 	for r in _shrines:
 		_marker(r[0], SHRINE_COL if r[2] == 0 else Color(0.5, 0.5, 0.5), "SHRINE %s" % ("" if r[2] == 0 else "(rests)"))
 	for ob in _objs:
@@ -399,7 +402,6 @@ func _draw() -> void:
 		_marker(_shop_t, SHOP_COL, "SHOP  %dm" % int(_shop_dist))
 	if _mine_valid and _mine_dist > MINE_RADIUS:
 		_marker(_mine_t, GOLD, "MINE  %dm" % int(_mine_dist))
-	var hero: Array = Net.local_hero()
 	for st in _standards:
 		var at: Vector3 = st[0]
 		var d := 0.0
@@ -412,11 +414,18 @@ func _draw() -> void:
 ## is within `sight` metres and on screen. Only the player's own Standards still get an edge arrow.
 const SIGHT := 90.0
 
+## A point exactly level with the camera has no place on screen (the engine logs an error every frame for it): take it
+## a hand's breadth further ahead, which keeps it far off to the same side.
+static func off_camera_plane(cam: Camera3D, p: Vector3) -> Vector3:
+	var ahead := -cam.global_basis.z
+	return p + ahead * 0.1 if absf((p - cam.global_position).dot(ahead)) < 0.05 else p
+
 func _marker(p: Vector3, col: Color, text: String, edge_arrow := false) -> void:
 	text = IconText.mark(text)
 	if not edge_arrow and camera.global_position.distance_to(p) > SIGHT:
 		return
 	var sz := get_viewport_rect().size
+	p = off_camera_plane(camera, p)
 	var behind := camera.is_position_behind(p)
 	var sp := camera.unproject_position(p)
 	var margin := 48.0

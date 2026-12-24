@@ -108,7 +108,6 @@ void GameServer::maze_tick() {
         sim_->award_kleos(Faction::Sparta, config_.maze_shrine_kleos);
     }
     for (uint32_t id : out.mended) sim_->mend_hero(id, 1);
-    for (uint32_t id : out.charted) sim_->chart_labyrinth(id);
     for (const auto& [id, h] : out.hoards)
         if (const auto it = sim_->heroes().find(id); it != sim_->heroes().end())
         {  // silver, bales, a bit of both, or honour: what this visit's hoard holds, and more for each one already carried
