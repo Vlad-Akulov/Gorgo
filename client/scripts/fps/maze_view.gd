@@ -30,6 +30,8 @@ var _prompt: Label
 var _gated: Array = []  # the portals the doorways stand at: a fresh map moves them between matches
 var _doors: Node3D
 var _walls_hex := ""
+var _walls := PackedByteArray()
+var _size := 0
 var _kit: Node3D  # everything that changes when the hallways move
 var _exit: Node3D
 var _hero_room := Vector2i(-1, -1)
@@ -69,6 +71,8 @@ func build(m: Dictionary) -> void:
 		push_warning("maze message has %d wall bytes, wanted %d" % [hex.length() / 2, size * size])
 		return
 	_walls_hex = hex
+	_walls = hex.hex_decode()
+	_size = size
 	_hear_walls(hex.hex_decode(), size)
 	if _kit != null:
 		_kit.free()
@@ -126,6 +130,18 @@ func _hear_walls(walls: PackedByteArray, size: int) -> void:
 
 
 ## Whether no hallway leaves room (i, j).
+## Whether nothing but open floor lies between two places (world metres).
+func sees(a: Vector2, b: Vector2) -> bool:
+	if _walls.is_empty():
+		return false
+	var steps := int(a.distance_to(b) / 0.5) + 1
+	for i in steps + 1:
+		var p := a.lerp(b, float(i) / steps) - Vector2(SHIFT, 0)
+		if not _tile_floor(_walls, _size, int(floor(p.x)), int(floor(p.y))):
+			return false
+	return true
+
+
 static func room_shut(walls: PackedByteArray, size: int, i: int, j: int) -> bool:
 	var cx := 2 + 6 * i
 	var cy := 2 + 6 * j

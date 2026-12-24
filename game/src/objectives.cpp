@@ -123,8 +123,9 @@ void Sim::reset_maze_beast(uint32_t id, Vec2 at) {
     it->second = b;
 }
 
-void Sim::restore_boss() {
-    if (boss_.alive) boss_.hp = config_.objectives.minotaur_hp;
+void Sim::revive_boss() {
+    boss_.alive = true, boss_.respawn = 0;
+    boss_.hp = config_.objectives.minotaur_hp + 100 * std::min(boss_.deaths, 5);
 }
 
 void Sim::set_maze_map(std::shared_ptr<const GameMap> maze) {
