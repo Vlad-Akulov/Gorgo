@@ -34,8 +34,8 @@ The Theban mines moved with the village. On a map without an `athens` start Athe
 ## What makes it coupled
 
 - **Escorts.** Right-click a city's Trader with fighters selected (yours or the other city's): they walk with it,
-  fight whoever comes at it, and stay until it dies or they get another order. The Athens bot sends two Hoplites with a
-  loaded Trader.
+  fight whoever comes at it, and stay until it dies or they get another order. The Athens bot sends two Hoplites with
+  each Trader.
 - **Rations.** Theban Traders buy Grain at Athenian Farms. Thebes press **J** to have it brought home to a tooth field
   instead of sold at the port: each Grain keeps the army fed for 12 s (up to 2 minutes), and fed Thebans heal 2 health a
   second, even in a fight. The Theban bot eats once it has 12 people.
@@ -73,6 +73,13 @@ Tests: `game/tests/test_athens.cpp`.
   per unit, paying Athens. Raze or drain the Farms and the Argo goes hungry.
 
 A Trader with goods aboard shows sacks and a crate, in the RTS view and to the Spartan.
+
+## The phalanx
+
+Two Hoplites within 5 m of each other stop everything the Spartan throws or shoots at anything of their city's (or a
+friend's) within 5 m of them, Traders included. A bash knocks a Hoplite out of it for 3 s, as it does a Shieldwall's
+shield. Escorting Hoplites keep close to the cart and only fight what comes within 3 m. The Athens bot sends a pair
+with every Trader. Nothing is drawn for it. To undo: the Hoplite case in `Sim::shielded` (`kPhalanxReach`).
 
 ## Athens' say over the Grain
 

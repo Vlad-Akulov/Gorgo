@@ -688,3 +688,19 @@ TEST(a_shieldwall_keeps_pace_with_the_cart_it_walks_with_and_keeps_it_covered) {
         CHECK(distance(r.sim.units().at(shield).pos, r.sim.units().at(cart).pos) <= kShieldAura);
     }
 }
+
+TEST(two_hoplites_together_cover_what_stands_by_them_until_one_is_knocked_out) {
+    Rig r;
+    uint32_t field = 0;
+    for (const auto& [id, b] : r.sim.buildings())
+        if (b.owner == r.th && b.kind == BuildingKind::ToothField) field = id;
+    const Vec2 home = r.sim.buildings().at(field).pos;
+    const uint32_t cart = r.sim.spawn_unit(r.at, UnitKind::Trader, home + Vec2{20.0f, 0.0f});
+    const uint32_t one = r.sim.spawn_unit(r.at, UnitKind::Hoplite, home + Vec2{22.0f, 0.0f});
+    CHECK(!r.sim.shielded(r.sim.units().at(cart)));  // one Hoplite is no phalanx
+    r.sim.spawn_unit(r.at, UnitKind::Hoplite, home + Vec2{23.5f, 0.0f});
+    CHECK(r.sim.shielded(r.sim.units().at(cart)));
+    CHECK(r.sim.shielded(r.sim.units().at(one)));
+    r.sim.break_shield_for_tests(one, 3.0f);
+    CHECK(!r.sim.shielded(r.sim.units().at(cart)));
+}
