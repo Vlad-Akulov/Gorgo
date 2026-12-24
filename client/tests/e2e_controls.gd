@@ -829,7 +829,7 @@ func _test_spectate() -> void:
 		key(j[0])
 		expect("%s jumps and comes close" % j[1], view.zoom < far and view.focus.distance_to(whole) > 5.0)
 		key(KEY_M)
-		click(button(p, j[1]), j[1])
+		click(p.buttons[j[1].left(1)], j[1])
 		expect("%sbutton jumps" % j[1], view.zoom < far)
 	key(KEY_M)
 	var far_zoom: float = view.zoom

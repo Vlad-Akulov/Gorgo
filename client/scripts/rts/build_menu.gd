@@ -33,7 +33,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	add_theme_stylebox_override("panel", UiKit.panel_style())
 	var grid := GridContainer.new()
-	grid.columns = 3
+	grid.columns = 4  # two rows at most, so it stays low
 	add_child(grid)
 	for spec in _specs():
 		var kind: int = spec.kind
