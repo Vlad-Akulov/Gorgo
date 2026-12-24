@@ -36,12 +36,12 @@ const MAX_FIELDS := 4
 const MAX_AGORAS := 3   # AthensConfig::max_agoras (game/include/gorgo/game/athens.h)
 const BUILD_CLEAR_M := 5.0  # no building goes up closer than this to another's middle
 ## Tiered economy: [bronze, wood] per building kind (2 tooth field, 4 sawmill, 5 barracks, 6 pit). Mirrors EconomyConfig in game/include/gorgo/game/sim.h.
-const BUILD_COSTS := {2: [90, 30], 4: [80, 0], 5: [70, 60], 6: [90, 80], 7: [100, 0], 8: [160, 0], 9: [60, 30]}
+const BUILD_COSTS := {2: [90, 30], 3: [120, 60, 1], 4: [80, 0], 5: [70, 60], 6: [90, 80], 7: [100, 0], 8: [160, 0], 9: [60, 30]}
 # The scarce economy, the server's default (game/src/economy.cpp): [silver, wood].
-const SCARCE_BUILD := {2: [6, 3], 4: [4, 0], 5: [5, 4], 6: [9, 6], 7: [5, 0], 8: [10, 0], 9: [4, 3]}
+const SCARCE_BUILD := {2: [6, 3], 3: [8, 8, 1], 4: [4, 0], 5: [5, 4], 6: [9, 6], 7: [5, 0], 8: [10, 0], 9: [4, 3]}
 const SCARCE_UNIT := {1: [2, 0], 2: [1, 2], 3: [4, 3, 1], 4: [2, 0], 5: [3, 1], 6: [4, 2], 7: [2, 1], 9: [3, 0], 10: [2, 4, 1]}
 const RICH_UNIT := {1: [15, 0], 2: [30, 10], 3: [60, 20], 4: [12, 0], 5: [40, 13], 6: [70, 23], 7: [25, 0], 9: [70, 0], 10: [80, 26]}
-const BUILD_NAMES := {2: "tooth field", 4: "sawmill", 5: "barracks", 6: "pit", 7: "farm", 8: "workshop", 9: "tannery"}
+const BUILD_NAMES := {2: "tooth field", 3: "tower", 4: "sawmill", 5: "barracks", 6: "pit", 7: "farm", 8: "workshop", 9: "tannery"}
 const ATHENS_NAMES := {2: "agora", 7: "farm", 8: "workshop", 9: "tannery"}
 var athens := false  # we are the Athens seat: same view, its own buildings and troops
 const BUILD_TINT := {7: Color(0.55, 0.75, 0.3), 8: Color(0.8, 0.55, 0.25), 4: Color(0.62, 0.42, 0.22), 5: Color(0.85, 0.3, 0.25), 6: Color(0.35, 0.3, 0.4), 9: Color(0.6, 0.45, 0.3)}
@@ -638,7 +638,7 @@ func _on_world(w) -> void:
 			Models.set_stock(e.node, bk, stock)
 		if bk == 8:
 			Models.set_logs(e.node, (int(row[7]) & Models.FLAG_LOADED) != 0)
-		var raising: bool = (is_field or is_sawmill) and (int(row[7]) & 0x20) != 0   # still being built: progress is percent built
+		var raising: bool = (is_field or is_sawmill or bk == 3) and (int(row[7]) & 0x20) != 0   # still being built: progress is percent built
 		if e.get("building", false) and not raising and own:  # ours just finished: say so where it stands
 			hud.toast("%s is ready" % building_name(bk).capitalize())
 			_burst(e.node.position, Color(1.0, 0.9, 0.5), 3.0)
@@ -970,7 +970,7 @@ func build_blocked(bk: int) -> String:
 	if athens:
 		if int(me().get("bronze", 0)) < cost[0]:
 			return "Needs %d %s." % [cost[0], coin()]
-		if bk == 4 or bk == 5 or bk == 6:
+		if bk == 3 or bk == 4 or bk == 5 or bk == 6:
 			return "Athens build agoras (B), farms (V) and workshops (N)."
 		if (bk == 2 and count_own(2) >= MAX_AGORAS) or (bk == 7 and count_own(7) >= 5) or (bk == 8 and count_own(8) >= 2) or (bk == 9 and count_own(9) >= 1):
 			return "That is as many as you may build."
@@ -989,6 +989,8 @@ func build_blocked(bk: int) -> String:
 		return "Buy the Pit blueprint at the Corinthian Exchange (G)."
 	if (bk == 5 or bk == 6) and count_own(bk) >= 2:
 		return "Two of these is the limit."
+	if cost.size() > 2 and int(me().get("adamant", 0)) < cost[2]:
+		return "A tower needs adamantium: the Spartan brings it out of the Labyrinth and sells it."
 	if int(me().get("bronze", 0)) < cost[0]:
 		return "Needs %d %s." % [cost[0], coin()]
 	if is_tiered() and int(me().get("wood", 0)) < cost[1]:
@@ -1888,6 +1890,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_N: start_build(8 if athens else 5)
 			KEY_M: start_build(6)
 			KEY_K: start_build(9)
+			KEY_U: start_build(3)
 			KEY_ESCAPE:
 				cancel_build()
 				attack_armed = false

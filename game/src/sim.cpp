@@ -332,7 +332,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         const EconomyConfig& ec = config_.economy;
         BuildingKind kind = BuildingKind::ToothField;
         if (c.building != 0) {
-            if (c.building < 2 || c.building == 3 || c.building == 7 || c.building == 8 || c.building > 9) return CommandResult::Invalid;
+            if (c.building < 2 || c.building == 7 || c.building == 8 || c.building > 9) return CommandResult::Invalid;
             kind = BuildingKind(c.building);
             if (kind != BuildingKind::ToothField && !ec.tiered) return CommandResult::Invalid;
         }
@@ -363,22 +363,27 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
             else if (kind == BuildingKind::Barracks) {
                 if (!ec.scarce && upgrade_level(player_index, Item::ShieldwallDrill) == 0) return CommandResult::Locked;  // the blueprint
                 bronze = ec.barracks_bronze, wood = ec.barracks_wood;
+            } else if (kind == BuildingKind::Tower) {
+                bronze = ec.tower_bronze, wood = ec.tower_wood;
             } else {
                 if (!ec.scarce && upgrade_level(player_index, Item::BruteDrill) == 0) return CommandResult::Locked;
                 bronze = ec.pit_bronze, wood = ec.pit_wood;
             }
         }
-        if (p.bronze < bronze || p.wood < wood) return CommandResult::CannotAfford;
+        const int bars = kind == BuildingKind::Tower ? 1 : 0;
+        if (p.bronze < bronze || p.wood < wood || p.adamant < bars) return CommandResult::CannotAfford;
         p.bronze -= bronze;
         p.wood -= wood;
+        p.adamant -= bars;
         Building b;
         b.id = new_id();
         b.kind = kind;
         b.faction = Faction::Thebes;
         b.owner = player_index;
         b.pos = c.target;
-        b.hp = kToothFieldHp;
-        b.build_left = kFieldBuildTime;
+        b.hp = kind == BuildingKind::Tower ? config_.tower.hp : kToothFieldHp;
+        if (kind == BuildingKind::Tower) b.kleos_in = config_.tower.period;
+        b.build_left = build_time(kind);
         buildings_[b.id] = b;
         return CommandResult::Ok;
     }
@@ -1025,7 +1030,7 @@ void Sim::tick_buildings(float dt) {
             }
             continue;
         }
-        if (b.kind == BuildingKind::Tower) {  // kleos_in doubles as the reload timer
+        if (b.kind == BuildingKind::Tower && b.build_left <= 0) {  // kleos_in doubles as the reload timer
             b.kleos_in -= dt;
             if (b.kleos_in > 0) continue;
             Hero* target = nullptr;
@@ -1142,6 +1147,8 @@ float Sim::wood_income(uint8_t player) const {
             income += ec.wood_per_worker * float(std::min(workers_on(id, b.pos, ec.sawmill_radius), ec.workers_per_sawmill));
     return income;
 }
+
+float Sim::build_time(BuildingKind kind) { return kind == BuildingKind::Tower ? kTowerBuildTime : kFieldBuildTime; }
 
 bool Sim::can_make(const Building& b, UnitKind kind) const {
     if (b.owner < players_.size() && players_[b.owner].faction == Faction::Athens) {

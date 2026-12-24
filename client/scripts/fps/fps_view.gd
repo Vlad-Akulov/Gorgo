@@ -790,7 +790,7 @@ func _on_world() -> void:
 			Models.set_stock(e["node"], kind, int(b[10]))
 		if kind == 8:
 			Models.set_logs(e["node"], (int(b[7]) & Models.FLAG_LOADED) != 0)
-		Construction.update(e["node"], int(b[6]), kind != 1 and kind != 3 and (int(b[7]) & 0x20) != 0)
+		Construction.update(e["node"], int(b[6]), kind != 1 and (int(b[7]) & 0x20) != 0)
 		seen[id] = true
 	for n in w.get("nodes", []):
 		var id := int(n[0])

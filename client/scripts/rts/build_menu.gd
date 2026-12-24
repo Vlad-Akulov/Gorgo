@@ -9,6 +9,7 @@ const SPECS_THEBES := [
 	{"kind": 5, "key": "N", "name": "Barracks", "what": "Spearmen (Shieldwall) and archers (Slinger)"},
 	{"kind": 6, "key": "M", "name": "Pit", "what": "Brutes and Drummers"},
 	{"kind": 9, "key": "K", "name": "Tannery", "what": "Works pelts into gear for spearmen"},
+	{"kind": 3, "key": "U", "name": "Tower", "what": "Shoots the Spartan; 90 s of a Worker's work"},
 ]
 const SPECS_ATHENS := [
 	{"kind": 2, "key": "B", "name": "Agora", "what": "Workers, Traders, Slingers"},
