@@ -2,7 +2,15 @@
 
 A Trader of Thebes or Athens waits until it is sent somewhere. Right click a place with it and it works that route until
 ordered otherwise; Shift + right click a second place makes that the route's other end. A plain order elsewhere, or
-Stop, ends the route. Merchants' caravans still run themselves.
+Stop, ends the route.
+
+## Merchants' caravans
+
+Sent the same way, and a quarter slower than a city's Trader. They can fetch Athenian Grain from a Farm or Theban timber
+from a Sawmill (the city is paid the usual 1 silver, and Athens earn their Grain Kleos), buy at a trade post, or load
+the warehouse at the Exchange for free. At the port they pay no fee and get double the margin (3 silver a load unit in
+the scarce economy, against a Trader's 2), and the margin counts toward the Merchants' Kleos. A city at war with them
+is closed to them. Right clicking the port sends a caravan to a Farm if it can, else a Sawmill, else a post.
 
 | Clicked | Thebes | Athens |
 | --- | --- | --- |

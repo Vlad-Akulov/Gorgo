@@ -296,12 +296,12 @@ func _ready() -> void:
 		menu.z_index = 5  # above announcements: it is what the player just asked for
 		menu.name = "BuildMenu"
 		add_child(menu)
+	if view.side_panel == null or int(view.net.me_faction) == Net.FACTION_MERCHANTS:
 		var routes: PanelContainer = load("res://scripts/rts/route_panel.gd").new()
 		routes.view = view
 		routes.z_index = 5
 		routes.name = "RoutePanel"
 		add_child(routes)
-	if view.side_panel == null or int(view.net.me_faction) == Net.FACTION_MERCHANTS:
 		var context: PanelContainer = load("res://scripts/rts/context_menu.gd").new()
 		context.name = "ContextMenu"
 		context.view = view

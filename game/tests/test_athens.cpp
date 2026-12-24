@@ -663,10 +663,25 @@ TEST(corinths_caravans_buy_no_grain_across_an_enmity) {
     CHECK(farm->stock > 0);
     CHECK(r.sim.set_stance(r.at, Faction::Merchants, Stance::Enemy) == CommandResult::Ok);
     r.sim.give_silver_for_tests(mc, 100);
-    r.sim.spawn_unit(mc, UnitKind::Trader, farm->pos + Vec2{3.0f, 0.0f});
+    Command send;
+    send.type = Command::Type::Move;
+    send.units = {r.sim.spawn_unit(mc, UnitKind::Trader, farm->pos + Vec2{3.0f, 0.0f})};
+    send.target = farm->pos;
+    CHECK(r.sim.command(mc, send) == CommandResult::Ok);
     (void)r.sim.take_events();
-    r.sim.tick();
+    run(r.sim, 2);
     for (const Event& e : r.sim.take_events()) CHECK(e.type != Event::Type::GrainSold);
+    // At peace the same order buys Grain, and the port pays it back double on the margin.
+    CHECK(r.sim.set_stance(r.at, Faction::Merchants, Stance::Neutral) == CommandResult::Ok);
+    CHECK(r.sim.set_stance(mc, Faction::Athens, Stance::Neutral) == CommandResult::Ok);  // (the fighting made it mutual)
+    send.units = {r.sim.spawn_unit(mc, UnitKind::Trader, farm->pos + Vec2{3.0f, 0.0f})};
+    CHECK(r.sim.command(mc, send) == CommandResult::Ok);
+    bool bought = false;
+    for (int i = 0; i < 600 && !bought; ++i) {
+        r.sim.tick();
+        for (const Event& e : r.sim.take_events()) bought |= e.type == Event::Type::GrainSold;
+    }
+    CHECK(bought);
 }
 
 TEST(a_shieldwall_keeps_pace_with_the_cart_it_walks_with_and_keeps_it_covered) {

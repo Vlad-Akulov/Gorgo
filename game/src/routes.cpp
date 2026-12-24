@@ -1,6 +1,7 @@
 // Trade routes: a city's Trader does what it was told and nothing else (docs/features/trade-routes.md). An order onto a
 // place (a trade post, the port, the Exchange, a Farm, a Workshop, a Sawmill, home) makes a route between that place and
-// its other end, which the Trader then runs until ordered otherwise. Merchants' caravans still run themselves (trade.cpp).
+// its other end, which the Trader then runs until ordered otherwise. Merchants' caravans are sent the same way; they can
+// also carry what the cities sell (Athenian Grain, Theban timber) and make double the profit at the port.
 #include <algorithm>
 
 #include "gorgo/game/sim.h"
@@ -30,6 +31,9 @@ Sim::PlaceKind Sim::place_kind(uint8_t player, uint32_t id) const {
         if (b.kind == BuildingKind::Farm && b.owner == player) return PlaceKind::Farm;
         if (b.kind == BuildingKind::Workshop && b.owner == player) return PlaceKind::Workshop;
         if (b.kind == BuildingKind::Sawmill && theirs == Faction::Thebes) return PlaceKind::Sawmill;
+    } else if (mine == Faction::Merchants) {
+        if (b.kind == BuildingKind::Farm && theirs == Faction::Athens) return PlaceKind::Farm;
+        if (b.kind == BuildingKind::Sawmill && theirs == Faction::Thebes) return PlaceKind::Sawmill;
     }
     return PlaceKind::None;
 }
@@ -47,8 +51,10 @@ Vec2 Sim::place_pos(uint32_t id) const {
 bool Sim::place_closed(uint8_t player, uint32_t id) const {
     const PlaceKind k = place_kind(player, id);
     if (k == PlaceKind::None) return true;
-    if (k == PlaceKind::Farm && players_[player].faction == Faction::Thebes) return !trade_open(Faction::Thebes, Faction::Athens);
-    if (k == PlaceKind::Sawmill) return !trade_open(Faction::Thebes, Faction::Athens);
+    if (k == PlaceKind::Farm || k == PlaceKind::Sawmill) {
+        const Faction mine = players_[player].faction, theirs = players_[buildings_.at(id).owner].faction;
+        return mine != theirs && !trade_open(mine, theirs);
+    }
     return false;
 }
 
@@ -92,11 +98,15 @@ uint32_t Sim::other_end(uint8_t player, uint32_t place) const {
         case PlaceKind::Exchange: return port_.id;
         case PlaceKind::Farm: return athens ? kForgeOrPort : port_.id;
         case PlaceKind::Port:
+            if (players_[player].faction == Faction::Merchants) {  // the cities' goods first
+                if (const uint32_t farm = near_of(PlaceKind::Farm); farm && !place_closed(player, farm)) return farm;
+                if (const uint32_t mill = near_of(PlaceKind::Sawmill); mill && !place_closed(player, mill)) return mill;
+            }
             if (const uint32_t farm = near_of(PlaceKind::Farm); athens && farm) return farm;
             return near_of(PlaceKind::Post);
         case PlaceKind::Home: return near_of(PlaceKind::Farm);
         case PlaceKind::Workshop: return near_of(PlaceKind::Farm);
-        case PlaceKind::Sawmill: return near_of(PlaceKind::Workshop);
+        case PlaceKind::Sawmill: return athens ? near_of(PlaceKind::Workshop) : port_.id;
         default: return 0;
     }
 }
@@ -145,7 +155,7 @@ uint32_t Sim::substitute(const Unit& u, uint32_t lost, PlaceKind kind) const {
         case PlaceKind::Home: return other == port_.id || lost == port_.id ? 0 : port_.id;
         case PlaceKind::Port:
         case PlaceKind::Exchange:
-        case PlaceKind::Farm: return players_[u.owner].faction == Faction::Thebes || kind != PlaceKind::Farm ? nearest_place(u.owner, PlaceKind::Post, u.pos, lost, other) : 0;
+        case PlaceKind::Farm: return players_[u.owner].faction != Faction::Athens || kind != PlaceKind::Farm ? nearest_place(u.owner, PlaceKind::Post, u.pos, lost, other) : 0;
         default: return 0;
     }
 }
@@ -164,12 +174,26 @@ bool Sim::trade_at(Unit& u, uint32_t id) {
     const AthensConfig& a = config_.athens;
     const TradeConfig& t = config_.trade;
     Player& owner = players_[u.owner];
-    const bool athens = owner.faction == Faction::Athens;
+    const bool athens = owner.faction == Faction::Athens, caravan = owner.faction == Faction::Merchants;
     const int room = std::max(0, t.trader_cargo_cap - u.cargo);
     switch (place_kind(u.owner, id)) {
         case PlaceKind::Port: {
-            if (u.cargo <= 0) return true;
+            const int load = u.cargo + (caravan ? u.timber : 0);
+            if (load <= 0) return true;
             if (world_event_active(WorldEventKind::SeaStorm)) return false;  // the port is shut: wait out the storm
+            if (caravan) {  // Corinth's own caravan: no fee, double the margin, and the margin counts toward their Deed
+                const int margin = std::max(0, t.port_bronze - t.post_buy_price);
+                const int pay = load * (t.port_bronze + margin) * event_pct(WorldEventKind::MarketDay) / 100;
+                owner.bronze += double(pay);
+                if (u.grain) festival_sale(owner, u.cargo);
+                merchant_.earned += double(load * margin * 2);
+                merchant_.kleos_carry += double(load * margin * 2);
+                port_.sold += load;
+                pact_progress(u.owner, PactTask::Cargo, float(load));
+                u.cargo = 0, u.timber = 0, u.grain = false, u.from = 0;
+                emit({Event::Type::PortSale, u.id, u.owner, port_.pos, {}, pay});
+                return true;
+            }
             const bool athenian_grain = athens && u.grain;
             const int pay = u.cargo * t.port_bronze * (athenian_grain ? 100 + a.port_bonus_pct : 100) / 100 * event_pct(WorldEventKind::MarketDay) / 100;
             const int got = harbour_fee(pay, owner.faction);
@@ -188,7 +212,8 @@ bool Sim::trade_at(Unit& u, uint32_t id) {
                 if (tp.id == id) post = &tp;
             bool sold = false;
             if (u.cargo > 0 && u.from != id) {
-                const int got = harbour_fee(u.cargo * post_price(u.from, post->pos) * event_pct(WorldEventKind::MarketDay) / 100, owner.faction);
+                const int pay = u.cargo * post_price(u.from, post->pos) * event_pct(WorldEventKind::MarketDay) / 100;
+                const int got = caravan ? pay : harbour_fee(pay, owner.faction);
                 owner.bronze += double(got);
                 pact_progress(u.owner, PactTask::Cargo, float(u.cargo));
                 u.cargo = 0, u.grain = false, u.from = 0;
@@ -226,7 +251,7 @@ bool Sim::trade_at(Unit& u, uint32_t id) {
                 farm.stock -= n;
                 u.cargo = n;
                 athens_sale(n, 0);
-                pact_delivery(PactKind::Grain, n);
+                if (!caravan) pact_delivery(PactKind::Grain, n);  // the cities' pacts are between the two of them
                 emit({Event::Type::GrainSold, farm.id, farm.owner, farm.pos, {}, n * a.farm_price});
             }
             u.grain = true, u.from = id;
@@ -248,13 +273,13 @@ bool Sim::trade_at(Unit& u, uint32_t id) {
             if (u.timber > 0) return true;
             Building& mill = buildings_.at(id);
             Player& seller = players_[mill.owner];
-            const int n = std::min({a.timber_load, int(seller.wood) - a.timber_reserve, int(owner.bronze) / std::max(1, a.timber_price)});
+            const int n = std::min({caravan ? t.trader_cargo_cap - u.cargo : a.timber_load, int(seller.wood) - a.timber_reserve, int(owner.bronze) / std::max(1, a.timber_price)});
             if (n <= 0) return false;
             seller.wood -= n;
             seller.bronze += double(n * a.timber_price);
             owner.bronze -= double(n * a.timber_price);
             u.timber = n;
-            pact_delivery(PactKind::Timber, n);
+            if (!caravan) pact_delivery(PactKind::Timber, n);
             emit({Event::Type::TimberSold, mill.id, mill.owner, mill.pos, {}, n * a.timber_price});
             return true;
         }

@@ -133,7 +133,7 @@ const MERCHANTS := {
 		["1 - 5 / Shift", "Raise / lower that price by 10% (5: harbour fee)"],
 		["S", "Ship: 80 out, 120 back, +2 per good reaching port meanwhile"],
 		["Z / X", "Ship Arms to Thebes / timber to Athens: 100 Silver, 8 Kleos"],
-		["C", "Raise a caravan that trades by itself (up to 3)"],
+		["C", "Raise a caravan (up to 3), then send it: right click a place, as a city sends Traders"],
 		["G", "Hire a guard (up to 3); he also cuts the hero's loot"],
 		["V", "Festival: port Grain sells double, and earns you Kleos"],
 		["B", "Boycott a good: costs you sales, starves a side"],

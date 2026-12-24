@@ -292,32 +292,4 @@ CommandResult Sim::offering(uint8_t player_index) {
     return CommandResult::Ok;
 }
 
-// A Merchants' caravan buys Grain at an Athenian Farm (cheaper than the port pays, so the walk to the port is its profit).
-bool Sim::theban_trader_farm(Unit& u) {
-    if (!trade_open(Faction::Merchants, Faction::Athens)) return false;  // enemies do not trade
-    const AthensConfig& a = config_.athens;
-    Player& owner = players_[u.owner];
-    Building* farm = nullptr;
-    float best = a.farm_search_m;  // the cities are far apart: a Theban Trader will cross the map for Grain
-    for (auto& [id, b] : buildings_) {
-        if (b.kind != BuildingKind::Farm || b.hp <= 0 || b.stock <= 0 || b.build_left > 0) continue;
-        const float d = distance(u.pos, b.pos);
-        if (d < best) best = d, farm = &b;
-    }
-    if (!farm || owner.bronze < a.farm_price) return false;
-    if (best > a.reach) {
-        u.order = Unit::Order::Move, u.goal = farm->pos, u.path.clear(), u.repath_in = 0;
-        return true;
-    }
-    const int n = std::min({farm->stock, config_.trade.trader_cargo_cap, int(owner.bronze) / a.farm_price});
-    owner.bronze -= double(n) * a.farm_price;
-    players_[farm->owner].bronze += double(n) * a.farm_price;
-    farm->stock -= n;
-    u.cargo = n;
-    u.grain = true;
-    athens_sale(n, 0);
-    emit({Event::Type::GrainSold, farm->id, farm->owner, farm->pos, {}, n * a.farm_price});
-    return true;
-}
-
 }  // namespace gorgo::game

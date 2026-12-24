@@ -2047,7 +2047,10 @@ func _stop_spots() -> Array:
 		if not e.group in ["field", "sawmill"] or e.get("building", false):
 			continue
 		var k := int(e.kind)
-		if (e.own and k in [7, 8]) or (not e.own and k == 4) if athens else (not e.own and k == 7) or (e.own and k == 2):
+		var fits: bool = (e.own and k in [7, 8]) or (not e.own and k == 4) if athens else (not e.own and k == 7) or (e.own and k == 2)
+		if is_merchants():  # a caravan fetches what the cities sell: Athenian Grain, Theban timber
+			fits = k == 7 or (k == 4 and e.group == "sawmill")
+		if fits:
 			spots.append(e.node.position)
 	return spots
 
@@ -2199,6 +2202,9 @@ func _visit_spots() -> Array:
 			if not e.own and e.group == "field" and int(e.kind) == 8 and not e.get("building", false) and not _at_war(Net.FACTION_ATHENS):
 				spots.append(e.node.position)
 	return spots
+
+func is_merchants() -> bool:
+	return net != null and int(net.me_faction) == Net.FACTION_MERCHANTS
 
 ## Whether the other city has shut this place to our Traders.
 func _shut(spot: Vector3) -> bool:
