@@ -4,6 +4,9 @@ extends CanvasLayer
 ## takes it, \ passes (buttons work too). The box below it counts the tasks under way and lists the boons won.
 ## Rows: objective kind 9 = [id, 9, seat, pact_id, time_left_pct, state, done]; state 0 offered, 1 under way, 2 won, +4 = the Gods'.
 
+const IconButton := preload("res://scripts/ui/icon_button.gd")
+const TASK_SYMBOLS := ["hounds", "swords", "offering", "maze", "queue", "goods", "flag", "pop", "arms", "silver"]
+const BOON_SYMBOLS := ["bow", "swords", "phalanx", "health", "home", "march", "flag", "workshop", "trident"]
 ## The words for a pact's terms. Tasks and boons number as PactTask and PactBoon in game/include/gorgo/game/gods.h.
 const TASKS := ["Slay %d beasts or monsters", "Slay %d enemy soldiers", "Put out %d beacon(s)", "Take %d treasure(s) in the Labyrinth (you are dropped in at once)",
 	"Keep a beacon lit for %d s", "Deliver %d cargo", "Raze %d Standard(s)", "Raise %d more people", "Forge %d Arms", "Earn %d silver from your cut at the counter"]
@@ -22,19 +25,25 @@ static func terms(o: Array) -> Dictionary:
 	var amount := (v >> 18) & 255
 	if task >= TASKS.size() or boon >= BOONS.size():
 		return {}
-	return {"seat": (v >> 26) & 15, "name": BOONS[boon][0], "task": TASKS[task] % goal, "goal": goal, "boon": BOONS[boon][1] % amount}
+	return {"seat": (v >> 26) & 15, "name": BOONS[boon][0], "task": TASKS[task] % goal, "goal": goal, "boon": BOONS[boon][1] % amount,
+			"task_symbol": TASK_SYMBOLS[task], "boon_symbol": BOON_SYMBOLS[boon],
+			"amount": ("+%d%%" if "%%" in str(BOONS[boon][1]) else "+%d") % amount}
 
 
 const CURSE := {Net.FACTION_SPARTA: "you are slowed", Net.FACTION_THEBES: "your income is halved for a while", Net.FACTION_ATHENS: "your income is halved for a while", Net.FACTION_MERCHANTS: "prices rise for a while"}
 const TASK_S := 300.0  # GodConfig.deal_vow_s
 const OFFER_S := 40.0  # GodConfig.deal_offer_s
 
-var _panel: PanelContainer
-var _title: Label
-var _body: Label
-var _tracker: Label
-var _tracker_box: PanelContainer
+var _panel: PanelContainer  # the offer
+var _task_icon: Button
+var _boon_icon: Button
+var _words: PanelContainer  # the Spartan's mouse is locked: hold Alt to read it all
+var _words_text: Label
+var _tracker: VBoxContainer  # tasks under way, then the boons won
+var _tasks: VBoxContainer
+var _won: HFlowContainer
 var _stack: VBoxContainer
+var _about := {}  # button -> what its pop-up says
 var _won_before := -1  # boons held last frame, and whether an offer stood: each change is heard
 var _offered := false
 
@@ -50,45 +59,53 @@ func _ready() -> void:
 	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(stack)
 	_stack = stack
-	_tracker_box = PanelContainer.new()
-	_tracker_box.add_theme_stylebox_override("panel", UiKit.panel_style(0.85))
-	_tracker_box.size_flags_horizontal = Control.SIZE_SHRINK_END
-	_tracker_box.visible = false
-	stack.add_child(_tracker_box)
-	_tracker = UiKit.label("", UiKit.FONT_SMALL, Color.WHITE)
-	_tracker.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_tracker.custom_minimum_size = Vector2(290, 0)
-	_tracker_box.add_child(_tracker)
+	_tracker = VBoxContainer.new()
+	_tracker.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_tracker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stack.add_child(_tracker)
+	_tasks = VBoxContainer.new()
+	_tracker.add_child(_tasks)
+	_won = HFlowContainer.new()
+	_won.custom_minimum_size.x = 4 * 72
+	_won.alignment = FlowContainer.ALIGNMENT_END
+	_won.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tracker.add_child(_won)
 	_panel = PanelContainer.new()
 	_panel.add_theme_stylebox_override("panel", UiKit.panel_style(0.95))
 	_panel.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_panel.visible = false
 	stack.add_child(_panel)
-	var col := VBoxContainer.new()
-	_panel.add_child(col)
-	_title = UiKit.label("", UiKit.FONT_SMALL, UiKit.accent_text())
-	col.add_child(_title)
-	_body = UiKit.label("", UiKit.FONT_SMALL, Color.WHITE)
-	_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_body.custom_minimum_size = Vector2(290, 0)
-	col.add_child(_body)
 	var row := HBoxContainer.new()
-	col.add_child(row)
-	var yes := Button.new()
-	yes.text = "Enter  Take it"
-	yes.focus_mode = Control.FOCUS_NONE
-	yes.pressed.connect(_reply.bind(true))
-	row.add_child(yes)
-	var no := Button.new()
-	no.text = "\\  Pass"
-	no.focus_mode = Control.FOCUS_NONE
-	no.pressed.connect(_reply.bind(false))
-	row.add_child(no)
+	_panel.add_child(row)
+	_task_icon = _icon(row)
+	_boon_icon = _icon(row)
+	for spec in [["Enter", "yes", true, "Take the pact"], ["\\", "no", false, "Pass"]]:
+		var b := _icon(row)
+		b.set_key(spec[0])
+		b.set_symbol(spec[1])
+		b.pressed.connect(_reply.bind(spec[2]))
+		_about[b] = {"title": spec[3], "key": spec[0]}
+	_words = PanelContainer.new()
+	_words.add_theme_stylebox_override("panel", UiKit.panel_style(0.95))
+	_words.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_words.visible = false
+	stack.add_child(_words)
+	_words_text = UiKit.label("", UiKit.FONT_SMALL, Color.WHITE)
+	_words_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_words_text.custom_minimum_size = Vector2(290, 0)
+	_words.add_child(_words_text)
+
+
+func _icon(row: Control) -> Button:
+	var b := IconButton.new()
+	b.about = func() -> Dictionary: return _about.get(b, {})
+	row.add_child(b)
+	return b
 
 
 func _process(_dt: float) -> void:
 	var offer := []
-	var lines := []
+	var under := []  # [terms, done, seconds left]
 	var won := []
 	for o in Net.world.get("objectives", []):
 		if int(o[1]) != 9 or int(o[2]) != Net.me_player:
@@ -100,13 +117,45 @@ func _process(_dt: float) -> void:
 			0:
 				offer = o
 			1:
-				lines.append("%s: %s\n   %d / %d, %d s left" % [p.name, p.task, mini(int(o[6]), int(p.goal)), p.goal, int(ceil(float(o[4]) / 100.0 * TASK_S))])
+				under.append([p, mini(int(o[6]), int(p.goal)), int(ceil(float(o[4]) / 100.0 * TASK_S))])
 			2:
-				won.append("%s: %s" % [p.name, p.boon])
-	if not won.is_empty():
-		lines.append("BOONS WON\n" + "\n".join(won))
-	_tracker_box.visible = not lines.is_empty()
-	_tracker.text = "\n".join(lines)
+				won.append(p)
+	var words: PackedStringArray = []
+	while _tasks.get_child_count() < under.size():
+		var row := HBoxContainer.new()
+		row.alignment = BoxContainer.ALIGNMENT_END
+		_tasks.add_child(row)
+		_icon(row)
+		_icon(row)
+	for i in _tasks.get_child_count():
+		var row := _tasks.get_child(i) as Control
+		row.visible = i < under.size()
+		if not row.visible:
+			continue
+		var p: Dictionary = under[i][0]
+		var task := row.get_child(0) as Button
+		var boon := row.get_child(1) as Button
+		task.set_symbol(p.task_symbol)
+		task.set_key("%d s" % under[i][2])
+		task.set_badge("%d/%d" % [under[i][1], p.goal])
+		boon.set_symbol(p.boon_symbol)
+		boon.set_badge(p.amount)
+		boon.self_modulate = Color(1, 1, 1, 0.65)  # not won yet
+		_about[task] = {"title": "Task", "body": "%s: %d of %d, %d s left." % [p.task, under[i][1], p.goal, under[i][2]]}
+		_about[boon] = {"title": p.name, "body": "When the task is done: %s." % p.boon}
+		words.append("%s: %s\n   %d / %d, %d s left" % [p.name, p.task, under[i][1], p.goal, under[i][2]])
+	while _won.get_child_count() < won.size():
+		_icon(_won)
+	for i in _won.get_child_count():
+		var b := _won.get_child(i) as Button
+		b.visible = i < won.size()
+		if b.visible:
+			b.set_symbol(won[i].boon_symbol)
+			b.set_badge(won[i].amount)
+			_about[b] = {"title": won[i].name, "body": "Won: %s." % won[i].boon}
+			words.append("Won, %s: %s" % [won[i].name, won[i].boon])
+	_tracker.visible = not under.is_empty() or not won.is_empty()
+	_won.visible = not won.is_empty()
 	_stack.position.y = _clear_of_maps()
 	_clear_of_menus()
 	var sfx := get_node_or_null("/root/Sfx")
@@ -118,14 +167,23 @@ func _process(_dt: float) -> void:
 	_won_before = won.size()
 	_offered = not offer.is_empty()
 	_panel.visible = not offer.is_empty()
-	if offer.is_empty():
-		return
-	var p := terms(offer)
-	var gods := (int(offer[5]) & 4) != 0
-	_title.text = "%s: %s  (%d s)" % ["THE GODS OFFER A PACT" if gods else "AN ORACLE'S PACT", p.name, int(ceil(float(offer[4]) / 100.0 * OFFER_S))]
-	_body.text = "%s within %d minutes.\nFor the rest of the match %s." % [p.task, int(TASK_S / 60.0), p.boon]
-	if gods:
-		_body.text += "\nIf you take it and fail, %s." % CURSE.get(int(Net.me_faction), "you are cursed")
+	if not offer.is_empty():
+		var p := terms(offer)
+		var gods := (int(offer[5]) & 4) != 0
+		var left := int(ceil(float(offer[4]) / 100.0 * OFFER_S))
+		var body := "%s within %d minutes." % [p.task, int(TASK_S / 60.0)]
+		var why: String = "If you take it and fail, %s." % CURSE.get(int(Net.me_faction), "you are cursed") if gods else ""
+		_task_icon.set_symbol(p.task_symbol)
+		_task_icon.set_badge(str(p.goal))
+		_task_icon.set_key("%d s" % left)  # (to answer in)
+		_boon_icon.set_symbol(p.boon_symbol)
+		_boon_icon.set_badge(p.amount)
+		_about[_task_icon] = {"title": "%s: the task" % ("The Gods' pact" if gods else "An oracle's pact"), "body": body, "why": why}
+		_about[_boon_icon] = {"title": p.name, "body": "For the rest of the match %s." % p.boon}
+		words.insert(0, "%s  (%d s)\n%s\nFor the rest of the match %s.%s\nEnter takes it, \\ passes." % [p.name, left, body, p.boon, "\n" + why if why != "" else ""])
+	var spartan := int(Net.me_faction) == Net.FACTION_SPARTA
+	_words.visible = spartan and not words.is_empty() and Input.is_key_pressed(KEY_ALT)
+	_words_text.text = "\n".join(words)
 
 
 ## While an offer stands, Enter and \ answer it and go no further.

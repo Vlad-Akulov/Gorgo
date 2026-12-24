@@ -20,7 +20,14 @@ out, why. Once a player knows the pictures there is nothing to read.
 - **Buildings.** The builder's menu is a grid of building pictures.
 - **City orders.** Doctrines, arms, rations, hire, shop and pact are one row of symbols; amounts and seconds left sit in the corner. The scouts' advice glows gold, the doctrine in force green.
 
+## Pacts and world events
+
+- A world event is one symbol under the top bar with the seconds left, and who holds it. Hover for what it is and what to do.
+- A Gods' pact is a row of symbols: the task with its count, the boon with its amount, take and pass. Running tasks and won
+  boons stay as small symbols down the right side.
+- The Spartan's mouse is locked: **hold Alt** to read them.
+- Short news lines (sales, warnings) are still words: they carry amounts and fade by themselves.
+
 ## Not yet
 
-Pacts and world events, the clicked-building choices, the other seats. The Spartan's mouse is locked, so that seat
-needs something other than hovering.
+The clicked-building choices, the other seats.

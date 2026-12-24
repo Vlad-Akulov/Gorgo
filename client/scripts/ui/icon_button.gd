@@ -14,6 +14,7 @@ var _picture: TextureRect
 var _key: Label
 var _symbol: Label
 var _badge: Label
+var _held := false  # the card is held open by a key, for a seat whose mouse is locked
 
 
 func _init(key := "", describe := Callable()) -> void:
@@ -45,6 +46,11 @@ func _ready() -> void:
 
 func set_picture(texture: Texture2D) -> void:
 	_picture.texture = texture
+
+
+## The key shown in the corner.
+func set_key(text: String) -> void:
+	_key.text = text
 
 
 ## One of the game's symbols (icon_text.gd) instead of a picture.
@@ -80,6 +86,17 @@ func set_blocked(blocked: bool) -> void:
 	for part in [_picture, _symbol]:
 		if part != null:
 			part.modulate = Color(0.6, 0.6, 0.64) if blocked else Color.WHITE
+
+
+## Shows the card without the mouse (the Spartan's is locked), or lets it go again.
+func hold_open(held: bool) -> void:
+	if held:
+		_held = true
+		if _card == null or not _card.visible:  # (hiding and showing the button closes it)
+			_open()
+	elif _held:
+		_held = false
+		_close()
 
 
 func card() -> PanelContainer:
