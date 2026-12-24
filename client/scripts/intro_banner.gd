@@ -65,12 +65,10 @@ func _fit() -> void:
 	_box.position.y = minf(top_y, maxf(12.0, win.y - need.y * f - 12.0))
 
 ## What winning takes, from the match's own goal and clock.
-static func goal_text(faction: int, goal: int, left: int) -> String:
+static func goal_text(_faction: int, goal: int, left: int) -> String:
 	if goal <= 0 or left <= 0:
 		return " "
 	var clock := "%d:%02d" % [left / 60, left % 60]
-	if faction == 8 or faction == 5:  # Athens, the Merchants
-		return "Reach %d Kleos first, within %s. When time runs out you cannot win." % [goal, clock]
 	return "First to %d Kleos wins. Time: %s. When it runs out, the most Kleos wins." % [goal, clock]
 
 func _process(dt: float) -> void:

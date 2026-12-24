@@ -33,14 +33,14 @@ const SPARTA := {
 		"Labyrinth treasure is yours once carried out: a gate keeps it, the way out adds half. Death loses it.",
 		"Dying also spills half your pelts and adamantium.",
 		"Brutes are soft at the back. Nothing you throw gets past a Shieldwall or its aura: go in and bash it.",
-		"If a crowd forms, run: you outpace any single Theban.",
+		"If a crowd forms, run: you outpace any Theban that has no Drummers near.",
 		"World events come and go: the box at the top says what each one does for you.",
 	],
 }
 
 const ATHENS := {
 	"title": "ATHENS: the City League",
-	"goal": "Win by trade: be first to the Kleos goal before the clock runs out. Every Grain sold at the port or to Thebes is 1 Kleos, every Arm sold to Thebes 3. Farms grow Grain, Workshops turn 2 Grain into an Arm, and each Hoplite needs one.",
+	"goal": "Win by trade: be first to the Kleos goal, or have the most when the clock runs out. Every Grain sold at the port or to Thebes is 1 Kleos, every Arm sold to Thebes 3. Farms grow Grain, Workshops turn 2 Grain into an Arm, and each Hoplite needs one.",
 	"controls": [
 		["Left click / drag", "Select a unit, or drag a box; double-click: all of that kind"],
 		["Right click", "Move, attack or set to work. On a Trader: fighters escort it"],
@@ -107,7 +107,7 @@ const THEBES := {
 	"tips": [
 		"Workers do nothing until sent: right click a mine, Sawmill or site with them (3 per mine or Sawmill).",
 		"Trader on a trade post, then Shift + right click another post or the Exchange: the road pays free silver.",
-		"Corner the hero near a mine or a Standard; chasing him across the map loses to his speed.",
+		"Corner the hero near a mine or a Standard; without Drummers, chasing him loses to his speed.",
 		"Out of Arms? Keep one unit standing at Athens' Workshop: it buys one when there is stock and silver.",
 		"World events come and go: the box at the top says what each one does for you.",
 	],
@@ -132,7 +132,7 @@ const SPECTATOR := {
 
 const MERCHANTS := {
 	"title": "THE MERCHANTS",
-	"goal": "You run the Exchange: every sale pays you a cut and ships earn a profit. Every 6 Silver of profit is a Kleos. Reach the goal before the clock runs out.",
+	"goal": "You run the Exchange: every sale pays you a cut and ships earn a profit. Every 6 Silver of profit is a Kleos. Be first to the goal, or have the most when the clock runs out.",
 	"controls": [
 		["1 - 5 / Shift", "Raise / lower that price by 10% (5: harbour fee)"],
 		["S", "Ship: 80 out, 120 back, +2 per good reaching port meanwhile"],
