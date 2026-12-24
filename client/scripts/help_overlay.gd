@@ -40,6 +40,7 @@ const ATHENS := {
 	"controls": [
 		["Left click / drag", "Select a unit, or drag a box; double-click: all of that kind"],
 		["Right click", "Move, attack or set to work. On a Trader: fighters escort it"],
+		["Building, right click", "Rally point: its new units gather there (on the building: clear)"],
 		["A, then click", "Attack-move (S: stop)"],
 		["Click a Worker", "Build menu (B Agora, V Farm, N Workshop, K Tannery, M Craftsman)"],
 		["1 / 2 / 3", "Raise Worker / Trader / Slinger at an Agora"],
@@ -78,6 +79,7 @@ const THEBES := {
 	"controls": [
 		["Left click / drag", "Select a unit, or drag a box; double-click: all of that kind"],
 		["Right click", "Move, attack or set to work. On a Trader: fighters escort it"],
+		["Building, right click", "Rally point: its new units gather there (on the building: clear)"],
 		["A, then click", "Attack-move (S: stop)"],
 		["Click a Worker", "Build menu (B field, V Sawmill, N Barracks, M Pit, K Tannery, U Tower)"],
 		["1 / 4 / 7", "Sow Runner / Worker / Trader at a tooth field"],

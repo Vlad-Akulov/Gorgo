@@ -350,6 +350,16 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
     if (p.faction != Faction::Thebes && p.faction != Faction::Athens && !(p.faction == Faction::Merchants && orders_only)) return CommandResult::NotAllowed;  // the Merchants steer their guards, nothing else
     if (c.type == Command::Type::Build && p.faction == Faction::Athens) return build_athenian(player_index, c);
 
+    if (c.type == Command::Type::Rally) {
+        const auto it = buildings_.find(c.building);
+        if (it == buildings_.end() || it->second.owner != player_index || it->second.hp <= 0 || !raises_units(it->second.kind)) return CommandResult::Invalid;
+        if (!std::isfinite(c.target.x) || !std::isfinite(c.target.y) || c.target.x < 0 || c.target.y < 0 || c.target.x >= map_->world_width() || c.target.y >= map_->world_height())
+            return CommandResult::Invalid;
+        it->second.rallies = distance(c.target, it->second.pos) > kToothFieldRadius + 1.0f;
+        it->second.rally = c.target;
+        return CommandResult::Ok;
+    }
+
     if (c.type == Command::Type::Sow) {
         auto it = buildings_.find(c.building);
         if (it == buildings_.end() || !raises_units(it->second.kind)) return CommandResult::Invalid;
@@ -1188,6 +1198,13 @@ void Sim::tick_buildings(float dt) {
         units_[u.id] = u;
         b.queue.pop_front();
         b.sow_left = 0;
+        if (b.rallies) {  // the order its owner would give: a Worker rallied onto a yard or mine with room goes to work there
+            Command walk;
+            walk.type = Command::Type::Move;
+            walk.units = {u.id};
+            walk.target = b.rally;
+            command(b.owner, walk);
+        }
     }
 }
 

@@ -209,6 +209,38 @@ TEST(a_city_with_nothing_left_always_has_a_way_back) {
     CHECK(count(BuildingKind::ToothField, true) == 1);  // it goes up with no Worker to raise it
 }
 
+TEST(rally_a_new_worker_walks_to_the_rally_point_and_takes_a_job_there) {
+    Sim sim(arena(), scarce());
+    const uint8_t th = sim.add_player(Faction::Thebes, "t", false), other = sim.add_player(Faction::Athens, "a", false);
+    sim.begin_match();
+    uint32_t field = 0, mill = 0;
+    for (const auto& [id, b] : sim.buildings())
+        if (b.owner == th) {
+            if (b.kind == BuildingKind::ToothField) field = id;
+            if (b.kind == BuildingKind::Sawmill) mill = id;
+        }
+    Command rally;
+    rally.type = Command::Type::Rally;
+    rally.building = field;
+    rally.target = sim.buildings().at(mill).pos;
+    CHECK(sim.command(other, rally) == CommandResult::Invalid);  // not theirs
+    CHECK(sim.command(th, rally) == CommandResult::Ok);
+    CHECK(sim.buildings().at(field).rallies);
+    sim.give_silver_for_tests(th, 20);
+    Command sow;
+    sow.type = Command::Type::Sow;
+    sow.building = field;
+    sow.kind = UnitKind::Worker;
+    CHECK(sim.command(th, sow) == CommandResult::Ok);
+    for (int i = 0; i < int(30 * sim.config().tick_hz); ++i) sim.tick();
+    int at_mill = 0;
+    for (const auto& [id, u] : sim.units()) at_mill += u.owner == th && u.kind == UnitKind::Worker && u.job == mill;
+    CHECK(at_mill == 1);
+    rally.target = sim.buildings().at(field).pos;  // a click on the building itself takes it away
+    CHECK(sim.command(th, rally) == CommandResult::Ok);
+    CHECK(!sim.buildings().at(field).rallies);
+}
+
 TEST(a_scarce_city_stays_small_but_adamantium_troops_get_room) {
     SimConfig c = scarce();
     c.economy.scarce_pop_cap = 3;  // the three people it starts with
