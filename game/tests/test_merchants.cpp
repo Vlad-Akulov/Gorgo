@@ -442,12 +442,13 @@ TEST(a_spartan_does_not_stand_up_among_the_army_that_killed_him) {
 }
 
 TEST(merchants_guards_leave_a_spartan_at_the_counter_alone_until_he_strikes) {
+  for (const float knife : {0.0f, 1.0f}) {
     Rig r;
     r.purse(r.mc).bronze = 1000;
-    CHECK(r.act(MerchantAction::Guard) == CommandResult::Ok);
+    CHECK(r.act(MerchantAction::Guard, knife) == CommandResult::Ok);
     uint32_t guard = 0;
     for (const auto& [id, u] : r.sim.units())
-        if (u.kind == UnitKind::Guard) guard = id;
+        if (is_hired(u.kind)) guard = id;
     r.purse(r.mc).toward[size_t(Faction::Sparta)] = Stance::Enemy;
     r.to_shop();
     const int hp = r.sim.heroes().at(r.hero).hp;
@@ -456,6 +457,7 @@ TEST(merchants_guards_leave_a_spartan_at_the_counter_alone_until_he_strikes) {
     r.sim.damage_unit_for_tests(guard, 5, r.sp);
     run(r.sim, 6);
     CHECK(r.sim.heroes().at(r.hero).hp < hp);
+  }
 }
 
 TEST(merchants_what_the_screen_is_told_a_sale_will_move_is_what_it_moves) {

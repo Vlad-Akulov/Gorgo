@@ -758,7 +758,7 @@ func _on_world() -> void:
 		var id := int(u[0])
 		var kind := int(u[5])
 		var ent := Models.unit_entity(kind, int(u[8]))
-		var e := _ensure(id, "unit%d" % kind, func() -> Node3D:
+		var e := _ensure(id, "unit%d %s" % [kind, ent], func() -> Node3D:
 			return UnitMotion.make_anim(ent, FpsModels.make(ent, func() -> Node3D: return FpsModels.unit_placeholder(kind))))
 		e["anim"] = e["node"]
 		if kind == 7:
@@ -1657,7 +1657,7 @@ func _process(dt: float) -> void:
 			var shake := sin(Time.get_ticks_msec() * 0.045) * 0.09 * float(e["rear"])
 			node.rotation.z = shake + (0.3 if e.get("winded", false) else 0.0)  # winded: listing, spent
 		if e.has("anim") and e["anim"] != null:
-			UnitMotion.drive(e, dt, int(e.get("order", 0)), int(e.get("hp_now", 1)), e.get("tag", "") == "unit4" and UnitMotion.at_work(node, _work_sites))
+			UnitMotion.drive(e, dt, int(e.get("order", 0)), int(e.get("hp_now", 1)), str(e.get("tag", "")).begins_with("unit4 ") and UnitMotion.at_work(node, _work_sites))
 	for f in _fx:
 		f["ttl"] -= dt
 		var n := f["node"] as MeshInstance3D
