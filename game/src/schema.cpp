@@ -115,7 +115,7 @@ void MatchState::pack(std::span<uint8_t> out) const {
     for (uint8_t b : reserved) w.u8(b);
     for (uint16_t b : relations) w.u16(b);
     for (const auto& side : from)
-        for (uint8_t b : side) w.u8(b);
+        for (uint16_t b : side) w.u16(b);
     for (uint8_t b : events_won) w.u8(b);
 }
 std::optional<MatchState> MatchState::unpack(std::span<const uint8_t> in) {
@@ -126,7 +126,7 @@ std::optional<MatchState> MatchState::unpack(std::span<const uint8_t> in) {
     for (auto& b : s.reserved) b = r.u8();
     for (auto& b : s.relations) b = r.u16();
     for (auto& side : s.from)
-        for (auto& b : side) b = r.u8();
+        for (auto& b : side) b = r.u16();
     for (auto& b : s.events_won) b = r.u8();
     return r.ok() ? std::optional<MatchState>(s) : std::nullopt;
 }

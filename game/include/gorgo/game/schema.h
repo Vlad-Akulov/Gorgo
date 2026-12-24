@@ -66,7 +66,7 @@ inline constexpr size_t kHeroStateSize = 32;
 inline constexpr size_t kBuildingStateSize = 16;
 inline constexpr size_t kNodeStateSize = 12;
 inline constexpr size_t kPlayerStateSize = 33;
-inline constexpr size_t kMatchStateSize = 56;
+inline constexpr size_t kMatchStateSize = 76;
 // MatchState::relations: one row per faction, in this order. Two bits per faction of the same list (0 neutral,
 // 1 friendly, 2 enemy) and kRelationPresent when that faction is in the match.
 inline constexpr int kRelationRows = 5;
@@ -200,7 +200,7 @@ struct MatchState {
                                // loaded carts on the road (low half Theban, high half Athenian)
     uint16_t relations[kRelationRows] = {};
     // Filled once the match is over, for the result screen: Sparta, Thebes, Athens, the Merchants.
-    uint8_t from[4][kKleosSources] = {};  // Kleos by KleosFrom (saturates at 255)
+    uint16_t from[4][kKleosSources] = {};  // Kleos by KleosFrom: a side's row adds up to its score
     uint8_t events_won[4] = {};
     void pack(std::span<uint8_t> out) const;
     static std::optional<MatchState> unpack(std::span<const uint8_t> in);
