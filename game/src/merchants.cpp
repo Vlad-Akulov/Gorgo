@@ -51,7 +51,7 @@ void Sim::tick_merchants(float dt) {
     const MerchantConfig& m = config_.merchants;
     int guards = 0;  // the counter that blunts a loot is the number of guards still standing
     for (const auto& [uid, gu] : units_)  // (a city's hired guard does not stand at the counter)
-        guards += gu.kind == UnitKind::Guard && gu.hp > 0 && gu.owner < players_.size() && players_[gu.owner].faction == Faction::Merchants;
+        guards += is_hired(gu.kind) && gu.hp > 0 && gu.owner < players_.size() && players_[gu.owner].faction == Faction::Merchants;
     merchant_.guards = guards;
     for (size_t i = 0; i < merchant_.ships.size();) {
         if (stillness_left_ <= 0 || gods_spare_side(Faction::Merchants)) merchant_.ships[i] -= dt;  // becalmed
@@ -170,14 +170,18 @@ CommandResult Sim::merchant_command(uint8_t player_index, const Command& c) {
             pact_progress(player_index, PactTask::Raise);
             return CommandResult::Ok;
         }
-        case MerchantAction::Guard:
+        case MerchantAction::Guard: {
+            const bool knife = c.target.x == 1.0f;
+            const int cost = knife ? m.cutthroat_cost : m.guard_cost;
             if (merchant_.guards >= m.max_guards || !shop_.exists()) return CommandResult::Invalid;
-            if (p.bronze < m.guard_cost) return CommandResult::CannotAfford;
-            p.bronze -= m.guard_cost;
-            spawn_unit(player_index, UnitKind::Guard, shop_.pos + Vec2{-3.0f, 0});  // a real unit: the Merchants steer it like Thebes steer theirs
+            if (p.bronze < cost) return CommandResult::CannotAfford;
+            p.bronze -= cost;
+            // A real unit: the Merchants steer it like Thebes steer theirs.
+            spawn_unit(player_index, knife ? UnitKind::Cutthroat : UnitKind::Guard, shop_.pos + Vec2{-3.0f, 0});
             ++merchant_.guards;
             pact_progress(player_index, PactTask::Raise);
             return CommandResult::Ok;
+        }
         case MerchantAction::Festival:
             if (!athens_present()) return CommandResult::Invalid;  // the Grain it wants is Athenian
             if (merchant_.festival_left > 0 || merchant_.festival_rest > 0) return CommandResult::OnCooldown;
@@ -221,22 +225,23 @@ void Sim::festival_sale(Player& seller, int grain) {
 }
 
 // A city with Silver to spare buys a blade from the Merchants: a guard of its own, outside the population cap.
-CommandResult Sim::hire_guard(uint8_t player_index) {
+CommandResult Sim::hire_guard(uint8_t player_index, bool knife) {
     Player& p = players_[player_index];
     const MerchantConfig& m = config_.merchants;
     if (!config_.economy.scarce || !has_merchants() || !trade_open(p.faction, Faction::Merchants)) return CommandResult::NotAllowed;
     int alive = 0;
-    for (const auto& [id, u] : units_) alive += u.owner == player_index && u.hp > 0 && u.kind == UnitKind::Guard;
+    for (const auto& [id, u] : units_) alive += u.owner == player_index && u.hp > 0 && is_hired(u.kind);
+    const int cost = knife ? m.cutthroat_hire : m.hire_cost;
     if (alive >= m.hired_guards) return CommandResult::QueueFull;
-    if (p.bronze < m.hire_cost) return CommandResult::CannotAfford;
-    p.bronze -= m.hire_cost;
+    if (p.bronze < cost) return CommandResult::CannotAfford;
+    p.bronze -= cost;
     for (Player& q : players_)
-        if (q.faction == Faction::Merchants) q.bronze += m.hire_cost;
-    merchant_.earned += m.hire_cost / 2;  // (the other half is the guard's wages: no Kleos in it)
-    merchant_.kleos_carry += m.hire_cost / 2;
+        if (q.faction == Faction::Merchants) q.bronze += cost;
+    merchant_.earned += cost / 2;  // (the other half is the hireling's wages: no Kleos in it)
+    merchant_.kleos_carry += cost / 2;
     const Vec2 home = map_->start(p.faction == Faction::Athens ? "athens" : "thebes");
-    const uint32_t id = spawn_unit(player_index, UnitKind::Guard, home + Vec2{4.0f, 6.0f});
-    emit({Event::Type::GuardHired, id, player_index, home, {}, m.hire_cost});
+    const uint32_t id = spawn_unit(player_index, knife ? UnitKind::Cutthroat : UnitKind::Guard, home + Vec2{4.0f, 6.0f});
+    emit({Event::Type::GuardHired, id, player_index, home, {}, cost});
     return CommandResult::Ok;
 }
 

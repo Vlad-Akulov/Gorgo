@@ -1,12 +1,19 @@
-# Hired guards
+# Hired blades
 
-Silver piles up once a city is full. Either city can spend it: **I** (or the button) pays the Merchants 120 silver for
-one of their guards, two at most per city.
+The Merchants hire two kinds of fighter, four at most between them. They replace the old automaton guards.
 
-- The guard is the city's to command. Right click a Trader with him selected and he walks with it, so it is not seized.
-- He takes no room under the population cap.
-- The Merchants are paid, and half of it counts as their profit (Kleos).
-- He does not count as one of the Merchants' own guards against a loot.
+| | Mercenary | Cutthroat |
+| --- | --- | --- |
+| Health | 240 | 110 |
+| Damage | 24 every 0.9 s | 18 every 0.55 s |
+| Speed | 7.5 m/s | 10 m/s |
+| Merchants pay (G / H) | 70 silver | 40 silver |
+| A city pays (I / Shift+I) | 120 silver | 70 silver |
 
-Bot cities hire when nearly full with twice the price in hand. The numbers are guesses (`MerchantConfig` in
-`game/include/gorgo/game/merchants.h`).
+- Each one still standing at the counter cuts what the Spartan can loot.
+- Either city can hire one of its own, two at most. It is the city's to command and takes no room under the population
+  cap. Right click a Trader with it selected and it walks with the cart. The Merchants are paid, and half counts as
+  their profit (Kleos).
+
+Bot Merchants hire both kinds while the till is worth guarding. Bot cities hire when nearly full with silver to spare.
+The numbers are guesses (`MerchantConfig` in `game/include/gorgo/game/merchants.h`, stats in `game/src/sim.cpp`).

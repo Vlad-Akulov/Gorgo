@@ -26,8 +26,8 @@ const GOD_ACTS := {
 	19: "The earth heaves: a crag is rising", 20: "The gods loose a river", 21: "The gods cleave the mountain", 22: "The gods turn the Labyrinth", 23: "The gods are opening the ground: clear the circle",
 	17: "A whisper sounds in the Labyrinth", 18: "A whisper sounds in the Labyrinth",
 }
-const MAX_HP := {"unit1": 40, "unit2": 60, "unit3": 400, "unit4": 40, "unit5": 30, "unit6": 80, "unit7": 60, "unit8": 600, "unit9": 320, "unit10": 200, "farm": 500, "field": 500, "sawmill": 500, "standard": 400, "tower": 600, "hero": 100}
-const KIND_RADIUS := {9: 0.5, 1: 0.4, 2: 0.55, 3: 0.8, 4: 0.4, 5: 0.4, 6: 0.5, 7: 0.45, 8: 0.6}
+const MAX_HP := {"unit1": 40, "unit2": 60, "unit3": 400, "unit4": 40, "unit5": 30, "unit6": 80, "unit7": 60, "unit8": 240, "unit9": 320, "unit10": 200, "unit11": 110, "farm": 500, "field": 500, "sawmill": 500, "standard": 400, "tower": 600, "hero": 100}
+const KIND_RADIUS := {9: 0.5, 1: 0.4, 2: 0.55, 3: 0.8, 4: 0.4, 5: 0.4, 6: 0.5, 7: 0.45, 8: 0.5, 11: 0.4}
 const OWN_COLOR := Color(0.62, 0.35, 0.85)
 const ENEMY_COLOR := Color(0.85, 0.15, 0.12)
 const BUILD_COST := 90
@@ -171,7 +171,7 @@ func setup(p_map_name: String = "") -> void:
 			intro_banner = IntroBanner.make("You run the Exchange. Win by profit: every 6 Silver earned is a Kleos.", [
 				"Every sale over your counter pays you. Keys 1-5 raise a price (5 is your cut at the dock), Shift lowers it.",
 				"Press S to send a ship: 80 Silver out, 120 back.",
-				"Press C for a caravan to work the trade posts, and G for a guard, who cuts what the Spartan can loot and attacks your enemies (` sets them).",
+				"Press C for a caravan to work the trade posts, and G or H to hire a mercenary or a cutthroat, who cut what the Spartan can loot and attack your enemies (` sets them).",
 			])
 		elif athens:
 			intro_banner = IntroBanner.make("You run Athens. Win by trade: Grain and Arms sold earn Kleos.", [
@@ -559,7 +559,7 @@ func _on_command_result(r) -> void:
 		"cannot_afford" when Time.get_ticks_msec() - _offered_at < 1000: hud.toast("An offering costs %s%s" % [offering_price(), ", stacked at your Workshops" if athens else ""])
 		"on_cooldown" when Time.get_ticks_msec() - _offered_at < 1000: hud.toast("Delphi is not ready for another offering yet")
 		"cannot_afford": hud.toast("Not enough Silver" if seat == Net.FACTION_MERCHANTS else "Not enough resources")
-		"queue_full": hud.toast("Your city already keeps two guards" if Time.get_ticks_msec() - _hired_at < 1000 else "Queue is full")
+		"queue_full": hud.toast("Your city already keeps two hired blades" if Time.get_ticks_msec() - _hired_at < 1000 else "Queue is full")
 		"population_cap": hud.toast("Population cap reached")
 		"locked": hud.toast("Not unlocked yet")
 		"out_of_reach": hud.toast("Send a unit to the Exchange first (G)")
@@ -1802,7 +1802,7 @@ func _click_select(screen: Vector2, additive: bool) -> void:
 			selected.clear()
 		selected_field = 0
 		selected[id] = true
-		if int(e.kind) == 7 or int(e.kind) == 8:
+		if int(e.kind) in [7, 8, 11]:
 			inspected = {"what": "trader" if int(e.kind) == 7 else "guard", "id": id}
 		_voice("select")
 
@@ -1919,7 +1919,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_J:
 				if not athens: rations_policy()
 			KEY_O: sign_pact()
-			KEY_I: hire_guard()
+			KEY_I: hire_guard(ev.shift_pressed)
 			KEY_P: make_offering()
 
 # ---- shop -------------------------------------------------------------------------------
@@ -1952,10 +1952,13 @@ func market_policy() -> void:
 var _hired_at := -10000  # when I was last pressed (ms), so that a refusal can say what was full
 
 ## A city hires one of the Merchants' guards: its own to command, outside the population cap.
-func hire_guard() -> void:
+func hire_guard(knife := false) -> void:
 	if net != null and is_scarce() and side_panel == null and int(net.me_faction) != Net.FACTION_MERCHANTS:
 		_hired_at = Time.get_ticks_msec()
-		net.send_command({"t": "cmd", "type": "trade", "act": 33})
+		var cmd := {"t": "cmd", "type": "trade", "act": 33}
+		if knife:
+			cmd["a"] = 1
+		net.send_command(cmd)
 
 var _crowded_at := -10000      # when more Workers than fit were sent to one job (ms)
 var _offered_at := -10000      # when P was last pressed (ms), so that a refusal can say what Delphi wants

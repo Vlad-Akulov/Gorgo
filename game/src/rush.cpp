@@ -35,6 +35,7 @@ const Rush* rush_of(UnitKind k) {
         case UnitKind::Brute: return &kCharge;
         case UnitKind::Hoplite: return &kLunge;
         case UnitKind::Guard: return &kRush;
+        case UnitKind::Cutthroat: return &kLeap;
         default: return nullptr;
     }
 }

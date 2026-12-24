@@ -34,7 +34,7 @@ void Sim::open_hades(Vec2 mouth) {
 void Sim::add_shade(const Unit& u) {
     if (u.owner >= players_.size() || in_hades(u.pos)) return;
     const Faction f = players_[u.owner].faction;
-    if ((f != Faction::Thebes && f != Faction::Athens) || u.kind == UnitKind::Guard) return;
+    if ((f != Faction::Thebes && f != Faction::Athens) || is_hired(u.kind)) return;
     if (shades_.size() >= kShadesMax) {
         const auto old = std::find_if(shades_.begin(), shades_.end(), [](const Shade& s) { return s.follows == 0; });
         if (old != shades_.end()) shades_.erase(old);

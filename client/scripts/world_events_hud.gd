@@ -273,9 +273,9 @@ func _on_cue(ev: Dictionary) -> void:
 				_sale("rations", "Thebes are eating your Grain", 0)
 		"guard_hired":
 			if mine:
-				_say("A guard of the Exchange is yours: right click a Trader to have him walk with it", gold)
+				_say("A hired blade is yours: right click a Trader to have them walk with it", gold)
 			elif f == Net.FACTION_MERCHANTS:
-				_say("A city hired one of your guards (+%d Silver)" % value, gold)
+				_say("A city hired one of your blades (+%d Silver)" % value, gold)
 		"import_landed":
 			var what := "%d Arms" % value if a == 1 else "%d timber" % value  # (timber is stacked at the Workshops)
 			if mine:

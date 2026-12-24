@@ -4,7 +4,8 @@ extends PanelContainer
 ## still decides. view.inspected says what was clicked (rts_view.gd).
 
 const BuildMenu := preload("res://scripts/rts/build_menu.gd")
-const HIRE_COST := 120   # what a city pays for a guard (MerchantConfig in merchants.h)
+const HIRE_COST := 120   # what a city pays for a mercenary (MerchantConfig in merchants.h)
+const KNIFE_COST := 70   # and for a cutthroat
 const MAX_HIRED := 2
 
 var view
@@ -92,19 +93,21 @@ func _relations_row(about: String) -> Dictionary:
 	return _row("`  Relations: %s" % about, view.relations.open)
 
 
-func _hire_row() -> Dictionary:
+func _hire_row(knife := false) -> Dictionary:
 	var me: Dictionary = view.me()
 	var have := 0
 	for id in view.ents:
 		var e = view.ents[id]
-		if e.own and e.group == "unit" and int(e.kind) == 8:
+		if e.own and e.group == "unit" and int(e.kind) in [8, 11]:
 			have += 1
 	var why := ""
 	if have >= MAX_HIRED:
-		why = "Your city already keeps two guards."
-	elif int(me.get("bronze", 0)) < HIRE_COST:
-		why = "Needs %d Silver." % HIRE_COST
-	return _row("I  Hire a Merchant guard (%d Silver)  %d/%d" % [HIRE_COST, have, MAX_HIRED], view.hire_guard, false, why)
+		why = "Your city already keeps two hired blades."
+	var cost := KNIFE_COST if knife else HIRE_COST
+	if why == "" and int(me.get("bronze", 0)) < cost:
+		why = "Needs %d Silver." % cost
+	var label := "Shift+I  Hire a cutthroat" if knife else "I  Hire a mercenary"
+	return _row("%s (%d Silver)  %d/%d" % [label, cost, have, MAX_HIRED], view.hire_guard.bind(knife), false, why)
 
 
 func _offering_row() -> Dictionary:
@@ -263,14 +266,14 @@ func _merchants(what: String) -> Dictionary:
 				_row("Shift+5  Lower the harbour fee", panel._nudge.bind(5, -10), false, "The fee is at its lowest." if pct <= panel.MIN_PCT else "")]
 		"trader":
 			title = "Caravan"
-			note = "Right-click the road to send it; it trades on its own."
+			note = "Right click a Farm, Sawmill, post or the Exchange to send it."
 			rows = [mirror.call(panel.caravan_button)]
 		"guard":
-			title = "Guard"
-			rows = [mirror.call(panel.guard_button)]
+			title = "Hired blades"
+			rows = [mirror.call(panel.guard_button), mirror.call(panel.knife_button)]
 		"exchange":
 			title = "Your counter"
-			rows = [mirror.call(panel.caravan_button), mirror.call(panel.guard_button), mirror.call(panel.festival_button)]
+			rows = [mirror.call(panel.caravan_button), mirror.call(panel.guard_button), mirror.call(panel.knife_button), mirror.call(panel.festival_button)]
 		_:
 			return {}
 	return {"title": title, "note": note, "rows": rows}
