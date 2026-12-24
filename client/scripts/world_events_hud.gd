@@ -65,6 +65,7 @@ const TIPS := {
 var active := 0  # the kind of the event now running, 0 = none
 var holder := 0  # a place to hold: the faction that has it alone, 0 = nobody
 const SIDES := {1: "Sparta", 2: "Thebes", 5: "Corinth", 8: "Athens"}
+const BEGUN := {18: "The revel has begun: keep clear of one another", 19: "The woods are burning: keep off the flames", 20: "The cold has come: stay by a building or a shrine"}
 var _ambience: CanvasLayer  # its weather and light (event_ambience.gd)
 var _banner: VBoxContainer
 var _fires: Label  # the standing line while all the watch-fires burn
@@ -86,6 +87,8 @@ var _trade_key := ""
 var _trade_sum := 0
 var _hydra_seen := 1  # 0 = it has been looked for and is not about; 1 = seen, or not looked yet
 var _hydra_tick := 0
+var _works := {}       # pact row id -> [state, faction, boon]: the other seats' great works, as last seen
+var _works_tick := -1
 var _took_ms := -100000  # when "you took goods" was last said
 var _stretch := {}       # what has been said about the end coming: "clock", and each side close to the goal
 
@@ -209,7 +212,9 @@ func _on_event(ev: Variant) -> void:
 			_ambience.opening(kind)
 		3 when kind == 15:
 			_say("You are a pig. RUN", COLORS[kind], URGENT)
-		3:
+		3 when kind in BEGUN:  # its warning is over (nobody has taken anything)
+			_say(BEGUN[kind], COLORS[kind], URGENT)
+		3 when kind == 2 or kind == 4:
 			var side := int(ev.get("b", 0))
 			var who := str(SIDES.get(side, ""))
 			var mine := side == int(Net.me_faction)
@@ -622,6 +627,40 @@ const MERCHANT_RING_TIP := "Walk a caravan in: alone in the ring, it is paid lik
 
 ## All of Thebes' watch-fires burning at once stops everyone else scoring, so every seat is told when it starts, where to
 ## go while it lasts, and when it ends.
+## The Spartan sees only his own pacts, so he is told when a city takes up a great work and when it gets it: some of
+## them are turned on him. (Boons number as PactBoon; the great works are 9 to 16.)
+const WORKS := {9: ["The Builders' Road", "their dead now refund their cost"], 10: ["Ares' Sure Bolts", "their ballistas reach twice as far and their bolts follow you. Your shield still stops them"],
+	11: ["Hermes' Sandals", "everyone of theirs walks faster"], 12: ["The Cyclopes' Oath", "two Cyclopes now stand guard for them"],
+	14: ["The Long Walls", "a wall with four gates rises round their city"], 15: ["Sisyphus' Trick", "their hired blades come back after they fall"]}
+
+
+func _watch_works(w: Dictionary) -> void:
+	if int(Net.me_faction) != Net.FACTION_SPARTA or w.is_empty():
+		return
+	var tick := int(w.get("tick", 0))
+	var first := _works_tick < 0 or tick < _works_tick  # just joined, or a new match: what is already there is not news
+	_works_tick = tick
+	if first:
+		_works.clear()
+	for o in w.get("objectives", []):
+		if int(o[1]) != 9 or int(o[2]) == Net.me_player:
+			continue
+		var p := DealPopup.terms(o)
+		if p.is_empty():
+			continue
+		var boon := (int(round(float(o[3]) * 100.0)) >> 5) & 31
+		var state := int(o[5]) & 3
+		var was := int(_works.get(int(o[0]), -1))
+		_works[int(o[0])] = state
+		if first or state == was or state == 0 or not WORKS.has(boon):
+			continue
+		var side := str(SIDES.get(int(p.seat), ""))
+		if state == 1:
+			_say("%s has taken up a great work: %s" % [side, WORKS[boon][0]], Color(1.0, 0.8, 0.35))
+		else:
+			_say("%s has finished %s: %s" % [side, WORKS[boon][0], WORKS[boon][1]], Color(1.0, 0.45, 0.35), URGENT)
+
+
 func _watch_fires(w: Dictionary) -> void:
 	var objectives: Array = w.get("objectives", [])
 	if objectives.is_empty():
@@ -668,6 +707,7 @@ func _refresh() -> void:
 	var w: Dictionary = Net.render_world
 	_watch_hydra(w)
 	_watch_fires(w)
+	_watch_works(w)
 	var shown := false
 	active = 0
 	for o in w.get("objectives", []):
