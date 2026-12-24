@@ -484,7 +484,7 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
         p.drachma -= price;
         p.spent += price;
         shop_.till += price;
-        merchant_sale(price);
+        merchant_sale(price, false);
         p.rerolls = uint8_t(std::min(p.rerolls + 1, 255));
         emit({Event::Type::Bought, c.building, player_index, shop_.pos, {}, 1});
         return CommandResult::Ok;
@@ -503,7 +503,7 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
         p.drachma -= price;
         p.spent += price;
         shop_.till += price;
-        merchant_sale(price);
+        merchant_sale(price, false);
         p.arsenal[size_t(offer.base)] = uint8_t(offer.effect);  // one of each kind: a new Bow replaces the old Bow
         if (Hero* h = hero_of(player_index)) h->weapon = uint8_t(offer.base);  // bought weapons go straight into the hand
         emit({Event::Type::Bought, c.building, player_index, shop_.pos, {}, 1});
@@ -527,7 +527,7 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
     p.spent += worth;
     add_devotion(double(worth) * config_.gods.tithe_pct / 100.0);  // the gods take their tithe
     shop_.till += worth;
-    merchant_sale(worth);
+    merchant_sale(worth, p.faction != Faction::Sparta);
     ++level;
     if (item->id == Item::HeroHp) {  // the extra health arrives at once, not at the next respawn
         if (Hero* h = hero_of(player_index)) h->hp += config_.trade.hero_hp_per_level;

@@ -912,7 +912,7 @@ private:
     // ---- the Merchants (merchants.h, game/src/merchants.cpp)
     void tick_merchants(float dt);
     CommandResult merchant_command(uint8_t player_index, const Command& c);
-    void merchant_sale(int paid);                    // the counter took `paid`: the merchants keep their cut
+    void merchant_sale(int paid, bool deed = true);                    // the counter took `paid`: the merchants keep their cut
     int markup_pct(bool weapon, Faction buyer) const;  // the merchants' price setting for what that buyer wants (100 = list price)
     bool withheld(bool weapon, int slot, Faction buyer) const;
     MerchantState merchant_;

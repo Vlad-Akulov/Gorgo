@@ -24,15 +24,16 @@ bool Sim::withheld(bool weapon, int slot, Faction buyer) const {
     return (w >> (buyer == Faction::Sparta ? 3 : 4)) & 1;
 }
 
-// The counter took `paid`; the merchants keep their cut and the profit counts toward their Deed.
-void Sim::merchant_sale(int paid) {
+// The counter took `paid`; the merchants keep their cut. It counts toward their Deed only if `deed`: what the Spartan
+// spends on himself pays Corinth but earns it no glory (they did nothing for it).
+void Sim::merchant_sale(int paid, bool deed) {
     for (Player& p : players_) {
         if (p.faction != Faction::Merchants) continue;
         const double cut = double(paid) * config_.merchants.cut_pct / 100.0 * lean_mult(p.index);
         p.bronze += cut;
         pact_progress(p.index, PactTask::Counter, float(cut));
         merchant_.earned += cut;
-        merchant_.kleos_carry += cut;
+        if (deed) merchant_.kleos_carry += cut;
     }
 }
 

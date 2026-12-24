@@ -29,6 +29,6 @@ const OTHER := [
 	["Offering → Delphi (P)", "Thebes, Athens", "80 silver and 4 Arms (Thebes) or 3 timber (Athens) for 10 Kleos, once every 2 minutes."],
 ]
 const NOTES := [
-	"The Merchants keep 15% of every sale a city makes at the port or a post (they can set 7 to 30%), and 40% of what is paid at their counter.",
+	"The Merchants keep 15% of every sale a city makes at the port or a post (they can set 7 to 30%), and 40% of what is paid at their counter (the Spartan's share is silver only: it earns them no Kleos).",
 	"The Spartan takes a post's goods free by walking up, and a Trader's load by killing it. An enemy city that kills one keeps the load: 2 silver a good, timber as wood.",
 ]
