@@ -61,6 +61,8 @@ if(GORGO_NET_TESTS)
     )
     target_link_libraries(gorgo_net_tests PRIVATE gorgo_net)
     add_test(NAME gorgo_net_tests COMMAND gorgo_net_tests)
+    # It times real sleeps (test_nap.cpp): beside the heavy game tests on a small CI machine those run late.
+    set_tests_properties(gorgo_net_tests PROPERTIES RUN_SERIAL ON)
 endif()
 
 if(GORGO_NET_BENCH)

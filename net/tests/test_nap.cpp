@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cstdio>
 
 #include "gorgo/net/nap.h"
 #include "test.h"
@@ -17,6 +18,7 @@ TEST(a_nap_is_short_enough_for_a_60_hz_loop) {
     }
     std::sort(naps.begin(), naps.end());
     const double middle = naps[naps.size() / 2];
+    if (middle >= 0.009) std::printf("         middle nap %.1f ms, shortest %.1f ms\n", middle * 1000, naps.front() * 1000);
     CHECK(middle >= 0.0009);
     CHECK(middle < 0.009);
 }
