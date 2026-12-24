@@ -16,7 +16,7 @@ const COLOURS := {
 const ICONS := {
 	"silver": 0xE000, "bronze": 0xE000, "drachma": 0xE001, "wood": 0xE002, "timber": 0xE002, "grain": 0xE003,
 	"arm": 0xE004, "arms": 0xE004, "goods": 0xE005, "pelt": 0xE006, "pelts": 0xE006, "adamant": 0xE007,
-	"adamantium": 0xE007, "devotion": 0xE008, "kleos": 0xE009, "pop": 0xE00A,
+	"adamantium": 0xE007, "devotion": 0xE008, "kleos": 0xE009, "pop": 0xE00A, "queue": 0xE00B, "health": 0xE00C,
 	# (places: shown only where asked for by name, as on the Trader's route panel)
 	"post": 0xE010, "port": 0xE011, "exchange": 0xE012, "farm": 0xE013, "workshop": 0xE014, "sawmill": 0xE015, "home": 0xE016,
 }

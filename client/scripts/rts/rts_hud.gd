@@ -3,6 +3,21 @@ extends CanvasLayer
 # field panel (sow buttons, queue), selection summary, minimap, selection box.
 
 const MinimapScript := preload("res://scripts/rts/rts_minimap.gd")
+const IconText := preload("res://scripts/icon_text.gd")
+const IconButton := preload("res://scripts/ui/icon_button.gd")
+const Portraits := preload("res://scripts/ui/portraits.gd")
+## What a troop is for, as its pop-up says it.
+const TROOP_HELP := {
+	1: "Cheap, light fighter.",
+	2: "Spearman: the shield stops what is thrown at its front.",
+	3: "Heavy champion, soft at the back.",
+	4: "Works mines, fields and building sites where you send them.",
+	5: "Ranged: fights from behind the others.",
+	6: "Drummer: troops near it move faster.",
+	7: "Carries goods along the route you set.",
+	9: "Hoplite: two side by side stop every throw.",
+	10: "Siege machine that shoots heavy bolts.",
+}
 const DOCTRINES := [
 	{"id": 1, "name": "Phalanx", "key": "Z", "what": "60 s: the hero deals 35% less damage to your units."},
 	{"id": 2, "name": "Sappers", "key": "X", "what": "60 s: your units wreck Spartan Standards more than twice as fast."},
@@ -77,6 +92,8 @@ var shop_buttons := {}
 var minimap
 var bottom_panel: Control  # the Theban order panel (hidden for the Gods)
 var box_layer: Control
+var _column: VBoxContainer  # the bottom panel's rows
+var _city: VBoxContainer    # the city's orders, put away while a building is picked
 var _toast_time := 0.0
 var _panel_bg_style: StyleBoxFlat
 
@@ -163,6 +180,7 @@ func _ready() -> void:
 	var col := VBoxContainer.new()
 	col.custom_minimum_size = Vector2(430, 0)
 	panel.add_child(col)
+	_column = col
 	var info_row := HBoxContainer.new()
 	col.add_child(info_row)
 	info_label = _label("Nothing selected", 18, Color.WHITE)
@@ -182,15 +200,17 @@ func _ready() -> void:
 	sow_hint = _label("", 14, Color(1, 0.9, 0.6))
 	sow_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(sow_hint)
-	var brow := HFlowContainer.new()  # wraps rather than run off a narrow screen
+	var brow := HBoxContainer.new()  # the picked building's troops
+	brow.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_child(brow)
 	for s in (SOW_ATHENS if view.athens else SOW):
-		var b := Button.new()
-		b.text = "%s %s\n%s" % [s.key, s.name, view.price_text(view.unit_price(s.kind))]
-		b.custom_minimum_size = Vector2(78, 46)
-		b.pressed.connect(func(): view.sow(s.kind))
+		var kind: int = s.kind
+		var b := IconButton.new(s.key, troop_card.bind(kind))
+		b.set_picture(Portraits.unit(kind, Models.ATHENS_PLAYER if view.athens else 0))
+		b.pressed.connect(func(): view.sow(kind))
+		b.visible = false  # until a building that raises them is picked
 		brow.add_child(b)
-		sow_buttons[s.kind] = b
+		sow_buttons[kind] = b
 	build_button = Button.new()
 	build_button.text = "B Field"
 	build_button.custom_minimum_size = Vector2(78, 46)
@@ -208,14 +228,16 @@ func _ready() -> void:
 		house_buttons[bk] = bb
 	# Thebes' counter doctrines: what the scouts report, and three answers bought with Athenian Arms.
 	doctrine_label = _label("", 14, UiKit.accent_text() if view.athens else Color(1.0, 0.85, 0.5))
-	col.add_child(doctrine_label)
+	_city = VBoxContainer.new()  # everything the city as a whole can order
+	col.add_child(_city)
+	_city.add_child(doctrine_label)
 	var drow := HBoxContainer.new()
-	col.add_child(drow)
+	_city.add_child(drow)
 	drow.visible = not view.athens
 	# Athens reads this line too: there it is the market report (_update_market).
 	if view.athens:
 		var prow := HBoxContainer.new()
-		col.add_child(prow)
+		_city.add_child(prow)
 		for spec in [[1, "Z Fair price\n%d silver" % view.arm_price(0)], [2, "X Dear\n%d silver" % view.arm_price(1)]]:
 			var pb := Button.new()
 			pb.text = spec[1]
@@ -257,9 +279,9 @@ func _ready() -> void:
 		drow.add_child(pact_button)
 	shop_label = _label("", 14, Color(1.0, 0.7, 0.95))
 	shop_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	col.add_child(shop_label)
+	_city.add_child(shop_label)
 	var srow := HBoxContainer.new()
-	col.add_child(srow)
+	_city.add_child(srow)
 	srow.visible = false
 	for it in ShopItems.THEBES:
 		var sb := Button.new()
@@ -284,7 +306,7 @@ func _ready() -> void:
 	go.custom_minimum_size = Vector2(78, 46)
 	go.tooltip_text = "Send the selected units to the Corinthian Exchange"
 	go.pressed.connect(func(): view.send_to_shop())
-	brow.add_child(go)
+	drow.add_child(go)
 	go.visible = not view.athens  # the Exchange sells to Thebes and Sparta only
 	shop_row = srow
 	hint_label = _label(UiKit.hint_for(int(view.net.me_faction) if (view.side_panel != null or view.athens) else Net.FACTION_THEBES), UiKit.FONT_SMALL, UiKit.MUTED)
@@ -360,6 +382,16 @@ func _process(dt: float) -> void:
 		_shown = now
 		_refresh()
 	_make_room()
+
+
+## A container grows with its rows but does not shrink back by itself: the panel goes back to what it needs.
+func _shrink() -> void:
+	var need := bottom_panel.get_combined_minimum_size()
+	if not bottom_panel.size.is_equal_approx(need):
+		bottom_panel.offset_left = 0.0
+		bottom_panel.offset_right = 0.0
+		bottom_panel.offset_top = -10.0
+		bottom_panel.offset_bottom = -10.0
 
 
 ## With a unit at the Exchange the bottom panel is nearly as wide and tall as a 1280x720 window: the minimap and the
@@ -475,24 +507,24 @@ func _refresh() -> void:
 		info_label.text += "   [attack-move: click a target]"
 
 	var field: Dictionary = view.active_field()
-	field_label.visible = not field.is_empty()
-	field_bar.visible = not field.is_empty()
-	if not field.is_empty():
-		var fname: String = view.building_name(int(field.get("bk", 2)))
-		field_label.text = "%s   queued %d / 4   hp %d" % [fname, int(field.queued), int(field.hp)]
-		field_bar.value = field.progress
-	if not field.is_empty() and field.get("building", false):
-		field_label.text = "%s being raised" % view.building_name(int(field.get("bk", 2)))
+	var picked := _picked_field()
+	field_label.visible = not picked.is_empty()
+	field_bar.visible = not picked.is_empty()
+	if not picked.is_empty():
+		field_label.text = "%s %d/4    %s %d" % [IconText.icon("queue"), int(picked.queued), IconText.icon("health"), int(picked.hp)]
+		field_bar.value = picked.progress
 	goal_label.visible = view.side_panel == null and not is_instance_valid(view.intro_banner) and view.selected_builder() == null and _age < 12.0 and int(m.get("phase", 1)) != 2
 	_update_scoring(m, me)
 	_update_trade(m, me)
-	var queued: int = int(field.get("queued", 0)) if not field.is_empty() else 0
-	var season_n := int((view._world.get("shop", {}) as Dictionary).get("season", 3)) if view._world.get("shop", null) is Dictionary else 3
+	# A picked building shows its troops and not the city's orders, so the panel stays low and the field in view.
+	var troops_only := not picked.is_empty()
+	_city.visible = not troops_only
+	_column.custom_minimum_size.x = 0.0 if troops_only else 430.0
+	var makes := _makes(picked)
 	for s in (SOW_ATHENS if view.athens else SOW):
-		var why := sow_why(s.kind)
-		sow_buttons[s.kind].disabled = why != ""
-		sow_buttons[s.kind].text = "%s %s\n%s" % [s.key, s.name, view.price_text(view.unit_price(s.kind))]  # (the economy is only known once the world arrives)
-		sow_buttons[s.kind].tooltip_text = why
+		var b = sow_buttons[s.kind]
+		b.visible = s.kind in makes
+		b.set_blocked(sow_why(s.kind) != "")
 	# One line that always says what to do, or what is in the way.
 	if view.wiped_out():  # the server only builds beside something of yours: with nothing left there is no way back
 		sow_hint.text = "Your city has fallen: nothing is left to rebuild from. The match plays on."
@@ -504,7 +536,7 @@ func _refresh() -> void:
 	elif field.get("building", false):
 		sow_hint.text = "%s being raised..." % view.building_name(int(field.get("bk", 2)))
 	elif capped:
-		sow_hint.text = "Population cap (%d/%d)." % [pop, pop_cap]
+		sow_hint.text = ""  # the top bar turns red, and a greyed troop says why
 		if view.is_scarce():  # a full city piles up silver: say what it is still good for
 			var places: int = pop_cap + view.ELITE_ROOM - pop  # adamantium troops have places of their own
 			var more := []
@@ -515,12 +547,10 @@ func _refresh() -> void:
 			if bronze >= 80:
 				more.append("P makes an offering for Kleos (%s)." % view.offering_price())
 			sow_hint.text = "City full (%d/%d). %s" % [pop, pop_cap, " ".join(more)]
-	elif queued >= 4:
-		sow_hint.text = "Queue full."
 	else:
 		sow_hint.text = ""  # nothing in the way: say nothing
 	sow_hint.visible = sow_hint.text != ""
-	hint_label.visible = _age < 20.0
+	hint_label.visible = _age < 20.0 and not troops_only
 	var tiered: bool = view.is_tiered()
 	build_button.disabled = view.build_blocked(2) != ""
 	build_button.text = "%s\n%s" % ["B Agora" if view.athens else "B Field", view.price_text(view.build_price(2))]
@@ -535,6 +565,7 @@ func _refresh() -> void:
 	if view.build_mode:
 		info_label.text = "Click a green spot for the %s (Esc cancels)" % view.building_name(view.build_kind).to_lower()
 	info_label.visible = info_label.text != ""
+	_shrink()
 
 
 func _update_shop(me: Dictionary, bronze: int) -> void:
@@ -582,6 +613,43 @@ func _update_shop(me: Dictionary, bronze: int) -> void:
 				why = "Not enough %s: it costs %d, you have %d." % [view.coin(), p, bronze]
 			b.disabled = why != ""  # (the row only shows with a unit at the Exchange)
 			b.tooltip_text = why
+
+
+## The building the player clicked, if it is one of theirs.
+func _picked_field() -> Dictionary:
+	var e: Dictionary = view.ents.get(view.selected_field, {})
+	return e if not e.is_empty() and e.group == "field" and e.own else {}
+
+
+## The troops the picked building raises: what the bottom row shows.
+func _makes(field: Dictionary) -> Array:
+	if field.is_empty() or field.get("building", false):
+		return []
+	if not view.is_tiered():
+		return SOW.map(func(s): return s.kind)
+	var kind := int(field.get("bk", 2))
+	var makes: Array = view.MAKES.get(kind, [])
+	return makes + [5] if view.athens and kind == 2 else makes
+
+
+## A troop's pop-up: name, key, price and why not now.
+func troop_card(kind: int) -> Dictionary:
+	var me: Dictionary = view.me()
+	var price: Array = view.unit_price(kind)
+	var cost := [[view.coin(), price[0], int(me.get("bronze", 0)) < price[0]]]
+	if int(price[1]) > 0:
+		cost.append(["wood", price[1], int(me.get("wood", 0)) < price[1] and int(me.get("arms", 0)) == 0])
+	if price.size() > 2:
+		cost.append(["adamant", price[2], int(me.get("adamant", 0)) < price[2]])
+	if view.athens and kind == 9:
+		cost.append(["arm", 1, int(_picked_field().get("stock", 0)) <= 0])
+	var body: String = "Heavy champion of the Workshop." if view.athens and kind == 3 else TROOP_HELP[kind]
+	var info := {"cost": cost, "body": body, "why": sow_why(kind)}
+	for s in (SOW_ATHENS if view.athens else SOW):
+		if s.kind == kind:
+			info.title = s.name
+			info.key = s.key
+	return info
 
 
 ## Troops that are not available yet: Shieldwalls and Brutes need their drill in the build-up (the shop sells them),
