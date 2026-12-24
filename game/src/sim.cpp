@@ -222,8 +222,58 @@ uint8_t Sim::add_player(Faction faction, const std::string& name, bool bot) {
             for (float dy : {-2.0f, 2.0f}) spawn_unit(me, UnitKind::Worker, map_->nearest_walkable(start + Vec2{0.0f, dy}));
             spawn_unit(me, UnitKind::Runner, map_->nearest_walkable(start + Vec2{3.0f, 0.0f}));
         }
+        if (config_.economy.tiered) raise_start_sawmill(uint8_t(players_.size() - 1), start, toward);
     }
     return uint8_t(players_.size() - 1);
+}
+
+// The Sawmill a city starts with: behind the village (away from the Spartan) where there is room for it, clear of the
+// other buildings and of the mines.
+void Sim::raise_start_sawmill(uint8_t player, Vec2 start, Vec2 toward) {
+    const Vec2 side{-toward.y, toward.x};
+    auto clear = [&](Vec2 at) {
+        if (!map_->walkable(at)) return false;
+        for (const auto& [id, b] : buildings_)
+            if (distance(b.pos, at) < 2.0f * kToothFieldRadius + 1.0f) return false;
+        for (const auto& [id, n] : nodes_)
+            if (distance(n.pos, at) < kJobPick + 1.0f) return false;
+        return true;
+    };
+    Vec2 at = map_->nearest_walkable(start);
+    bool found = false;
+    for (float out = 12.0f; out <= 28.0f && !found; out += 4.0f)
+        for (float lateral : {0.0f, -8.0f, 8.0f, -16.0f, 16.0f}) {
+            const Vec2 spot = start - toward * out + side * lateral;
+            if (clear(spot)) { at = spot, found = true; break; }
+        }
+    Building b;
+    b.id = new_id();
+    b.kind = BuildingKind::Sawmill;
+    b.faction = Faction::Thebes;
+    b.owner = player;
+    b.pos = at;
+    b.hp = kToothFieldHp;
+    buildings_[b.id] = b;
+}
+
+bool Sim::free_build(uint8_t player, BuildingKind kind) const {
+    if (!config_.economy.tiered || player >= players_.size()) return false;
+    const Faction f = players_[player].faction;
+    if (kind == BuildingKind::Sawmill ? f != Faction::Thebes : kind != BuildingKind::ToothField || (f != Faction::Thebes && f != Faction::Athens)) return false;
+    for (const auto& [id, b] : buildings_)
+        if (b.owner == player && b.hp > 0 && b.kind == kind) return false;
+    if (kind == BuildingKind::ToothField)
+        for (const auto& [id, u] : units_)
+            if (u.owner == player && u.kind == UnitKind::Worker && u.hp > 0) return false;
+    return true;
+}
+
+bool Sim::stranded(uint8_t player) const {
+    for (const auto& [id, u] : units_)
+        if (u.owner == player && u.kind == UnitKind::Worker && u.hp > 0) return false;
+    for (const auto& [id, b] : buildings_)
+        if (b.owner == player && b.hp > 0 && b.kind == BuildingKind::ToothField && b.build_left <= 0) return false;
+    return true;
 }
 
 void Sim::set_bot(uint8_t player, bool bot) {
@@ -349,6 +399,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
             near_own |= distance(b.pos, c.target) <= kFieldReach;
         }
         for (const auto& [id, u] : units_) near_own |= u.owner == player_index && u.hp > 0 && distance(u.pos, c.target) <= kFieldReach;
+        near_own |= distance(map_->start("thebes"), c.target) <= kFieldReach;  // a town with nothing left can still rebuild at home
         if (!near_own) return CommandResult::Invalid;
         if (kind == BuildingKind::ToothField && fields >= kMaxFields) return CommandResult::Invalid;
         if (kind == BuildingKind::Sawmill && int(of_kind) >= ec.max_sawmills) return CommandResult::Invalid;
@@ -373,6 +424,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
                 bronze = ec.pit_bronze, wood = ec.pit_wood;
             }
         }
+        if (free_build(player_index, kind)) bronze = 0, wood = 0;
         const int bars = kind == BuildingKind::Tower ? 1 : 0;
         if (p.bronze < bronze || p.wood < wood || p.adamant < bars) return CommandResult::CannotAfford;
         p.bronze -= bronze;
@@ -1096,7 +1148,7 @@ void Sim::tick_buildings(float dt) {
             continue;
         }
         if (b.build_left > 0) {  // it goes up only while a builder is at it
-            if (workers_on(id, b.pos, kBuildWorkReach) > 0) b.build_left -= dt;
+            if (workers_on(id, b.pos, kBuildWorkReach) > 0 || (b.kind == BuildingKind::ToothField && stranded(b.owner))) b.build_left -= dt;
             if (b.build_left <= 0)
                 for (auto& [uid, u] : units_)
                     if (u.job == id) next_job(u);  // done: on to what was queued, else wait for an order

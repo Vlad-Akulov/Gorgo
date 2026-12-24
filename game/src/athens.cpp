@@ -150,9 +150,11 @@ CommandResult Sim::build_athenian(uint8_t player_index, const Command& c) {
         near_own |= distance(b.pos, c.target) <= kBuildReach;
     }
     for (const auto& [id, u] : units_) near_own |= u.owner == player_index && u.hp > 0 && distance(u.pos, c.target) <= kBuildReach;
+    near_own |= distance(map_->start(map_->has_start("athens") ? "athens" : "thebes"), c.target) <= kBuildReach;
     if (!near_own || have >= limit) return CommandResult::Invalid;
     for (const auto& [id, b] : buildings_)
         if (b.hp > 0 && distance(b.pos, c.target) < kClearance) return CommandResult::Invalid;
+    if (free_build(player_index, kind)) cost = 0;
     if (p.bronze < cost) return CommandResult::CannotAfford;
     p.bronze -= cost;
     Building b;
