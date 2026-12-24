@@ -127,14 +127,9 @@ void Sim::plan_walls() {
     std::vector<TileEdit> plan;
     for (int y = cy - r; y <= cy + r; ++y)
         for (int x = cx - r; x <= cx + r; ++x) {
-            if (std::max(std::abs(x - cx), std::abs(y - cy)) != r || std::abs(x - cx) <= 1 || std::abs(y - cy) <= 1) continue;
+            if (std::max(std::abs(x - cx), std::abs(y - cy)) != r || x == cx || y == cy) continue;  // a one-tile gate mid-side
             if (!m.walkable_tile(x, y)) continue;
-            const auto on = [&](Vec2 p) { return m.tile_of(p.x) == x && m.tile_of(p.y) == y; };
-            bool taken = false;
-            for (const auto& [id, u] : units_) taken |= on(u.pos);
-            for (const auto& [id, h] : heroes_) taken |= on(h.pos);
-            for (const auto& [id, b] : beasts_) taken |= on(b.pos);
-            if (!taken) plan.push_back({x, y, rock});
+            plan.push_back({x, y, rock});  // whoever stands there is set down beside it
         }
     raise_ground(plan);
 }
@@ -232,6 +227,31 @@ bool Sim::warm(Vec2 at) const {
     if (shop_.exists() && distance(shop_.pos, at) <= c.warm_building_m) return true;
     if (port_.exists() && distance(port_.pos, at) <= c.warm_building_m) return true;
     return map_->has_start("sparta") && distance(map_->start("sparta"), at) <= c.warm_building_m;
+}
+
+bool Sim::wintering() const {
+    return std::any_of(world_events_.begin(), world_events_.end(), [](const WorldEvent& e) { return e.kind == WorldEventKind::BoreasWinter; });
+}
+
+// Their own roofs, the shrines, the counter and the harbour; an enemy's roof is warm too, but no bot walks to it.
+Vec2 Sim::shelter(uint8_t owner, Vec2 from) const {
+    Vec2 best = from;
+    float near = 1e30f;
+    const auto look = [&](Vec2 at) {
+        if (const float d = distance(at, from); d < near) near = d, best = at;
+    };
+    for (const auto& [id, b] : buildings_)
+        if (b.hp > 0 && b.owner == owner) look(b.pos);
+    for (const auto& [id, s] : shrines_) look(s.pos);
+    if (shop_.exists()) look(shop_.pos);
+    if (port_.exists()) look(port_.pos);
+    if (owner < players_.size() && players_[owner].faction == Faction::Sparta && map_->has_start("sparta")) look(map_->start("sparta"));
+    return best;
+}
+
+bool Sim::burning(Vec2 at) const {
+    if (in_maze(at)) return false;
+    return std::any_of(fires_.begin(), fires_.end(), [&](const Fire& f) { return distance(map_->tile_center(f.tx, f.ty), at) < map_->tile_size() * 1.1f; });
 }
 
 void Sim::tick_winter(WorldEvent& e, float dt) {

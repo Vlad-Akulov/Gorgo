@@ -16,7 +16,7 @@ costs nothing beyond what was already paid.
 | Sparta | The Titan's Bargain | the Spartan stands 10 s at the shrine farthest from his camp | half his health for good, and his javelins hit twice as hard. He keeps his shield |
 | Thebes | Ares' Sure Bolts | 3 Brutes led to the altar in front of Athens, where they are gone | ballistas reach twice as far; their bolts follow the Spartan (a shield or a wall still stops them) |
 
-| Athens | The Long Walls | 6 Arms carried to the shrine farthest from Athens by Workers or Traders | a square of rock rises 40 m round the city, with a gate in the middle of each side, for good |
+| Athens | The Long Walls | 6 Arms carried to the shrine farthest from Athens by Workers or Traders | a square of rock rises 40 m round the city, with an 8 m gate in the middle of each side, for good |
 | Corinth | Sisyphus' Trick | 100 silver handed over by hired blades at the shrine farthest from the counter | every hired blade of theirs that falls is back at the counter 20 s later (a Cyclops as a Cyclops) |
 | Sparta | The Nemean Hide | 6 pelts laid at the shrine farthest from his camp (he has to stay there) | arrows, stones, bolts and fireballs do him a third of the harm. Monsters' blows are unchanged |
 

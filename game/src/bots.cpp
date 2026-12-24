@@ -62,6 +62,11 @@ void Bot::think(Sim& sim, uint8_t player) {
     if (!p || sim.phase() != kPhaseRunning) return;
     if (sim.pigs()) return run_from_the_feast(sim, player);
     if (sim.gaze() != 0) return hold_still(sim, player);
+    if (sim.wintering() && p->faction != Faction::Sparta && p->faction != Faction::Gods) {
+        answer_deals(sim, player);
+        huddle(sim, player);
+        return flee_flames(sim, player);
+    }
     answer_deals(sim, player);
     if (clock_ >= next_works_) next_works_ = clock_ + 0.5, do_works(sim, player);
     if (p->faction == Faction::Thebes || p->faction == Faction::Athens) safe_passage(sim, player), hired_guard(sim, player);
@@ -73,6 +78,61 @@ void Bot::think(Sim& sim, uint8_t player) {
     else if (p->faction == Faction::Merchants) think_merchants(sim, player);
     else if (p->faction == Faction::Athens) think_athens(sim, player);
     if (p->faction == Faction::Athens || p->faction == Faction::Merchants) break_fires(sim, player);
+    flee_flames(sim, player);  // last: it overrides wherever anyone was being sent
+}
+
+// Whoever is out in the cold goes to the nearest fire; whoever is in the warm is not sent out of it.
+void Bot::huddle(Sim& sim, uint8_t player) {
+    if (clock_ < next_huddle_) return;
+    next_huddle_ = clock_ + 1.0;
+    for (const auto& [id, u] : sim.units()) {
+        if (u.owner != player || u.hp <= 0 || u.stone > 0) continue;
+        const bool walking = u.order == Unit::Order::Move || u.order == Unit::Order::AttackMove;
+        if (walking && sim.warm(u.goal)) continue;
+        Command c;
+        c.units = {id};
+        if (sim.warm(u.pos)) {
+            if (!walking) continue;
+            c.type = Command::Type::Stop;
+        } else {
+            const Vec2 fire = sim.shelter(player, u.pos);
+            c.type = Command::Type::Move;
+            c.target = sim.map().nearest_walkable(fire + normalized(u.pos - fire) * 6.0f);
+        }
+        sim.command(player, c);
+    }
+}
+
+void Bot::flee_flames(Sim& sim, uint8_t player) {
+    if (sim.fires().empty()) return;
+    const auto clear = [&](Vec2 from) {
+        for (float r = 8.0f; r <= 40.0f; r += 8.0f)
+            for (int i = 0; i < 8; ++i) {
+                const float a = kTwoPi * float(i) / 8.0f;
+                const Vec2 at = from + Vec2{std::cos(a), std::sin(a)} * r;
+                if (sim.map().walkable(at) && !sim.burning(at)) return at;
+            }
+        return from;
+    };
+    for (const auto& [id, h] : sim.heroes()) {
+        if (h.owner != player || !h.alive || !sim.burning(h.pos)) continue;
+        HeroInput in;
+        in.seq = uint32_t(sim.tick_count());
+        in.yaw = yaw_for(clear(h.pos) - h.pos);
+        in.move_y = 127;
+        sim.set_hero_input(player, in);
+    }
+    if (clock_ < next_flight_) return;
+    next_flight_ = clock_ + 0.4;
+    for (const auto& [id, u] : sim.units()) {
+        if (u.owner != player || u.hp <= 0 || u.stone > 0 || !sim.burning(u.pos)) continue;
+        if (u.order == Unit::Order::Move && !sim.burning(u.goal)) continue;
+        Command c;
+        c.type = Command::Type::Move;
+        c.units = {id};
+        c.target = clear(u.pos);
+        sim.command(player, c);
+    }
 }
 
 // Circe's draught: whoever has a feeding monster near steps directly away from it.
@@ -1538,6 +1598,11 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
     if (scarce && shop_ok && ((p.pelts > 0 && buyer_of(sim, false) != Faction::Spectator) || (p.adamant > 0 && buyer_of(sim, true) != Faction::Spectator))) {
         at(Errand::Shop, sim.shop().pos, t.shop_reach * 0.6f);
         return plan;
+    }
+    // Boreas: he waits it out by a fire.
+    if (sim.wintering()) {
+        const Vec2 fire = sim.shelter(player, h.pos);
+        return at(Errand::Beacon, fire, 6.0f, 1), plan;
     }
     // 0a. A pact he has taken comes before wandering: hunt for it, raid for it, or put its beacons out.
     for (const Sim::Deal& d : sim.deals()) {

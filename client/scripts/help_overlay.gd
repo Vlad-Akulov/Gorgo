@@ -30,7 +30,7 @@ const SPARTA := {
 		"Brutes are soft at the back. Nothing you throw gets past a Shieldwall or its aura: go in and bash it. Pikemen have no shield.",
 		"Put out a watch-fire by standing alone in its ring. With all three lit, only Thebes score.",
 		"The Hydra: cut off all five heads, and bash each stump up close so it stays off.",
-		"World events and great works show as symbols: hold Alt to read them. Against the Gorgon's open eye, stand still.",
+		"World events and great works show as symbols: hold Alt to read them. Against the Gorgon's open eye, stand still. Boreas' winter: stay by a building or a shrine. Prometheus' fire: keep off the flames.",
 	],
 }
 
@@ -69,7 +69,7 @@ const ATHENS := {
 		"A Trader sent to your Farm takes Grain to the Workshop, then the port; sent to a Theban Sawmill, it buys timber.",
 		"The hero hunts Traders and Farms first: keep Pikemen by them. With all three watch-fires lit, only Thebes score: put one out.",
 		"Adamantium: Workers at your Craftsman refine raw ore (a Theban or Corinthian brings it), a bar for each of you.",
-		"Events and pacts show as symbols: hover them. When the Gorgon's eye stirs, select your people and press S.",
+		"Events and pacts show as symbols: hover them. When the Gorgon's eye stirs, select your people and press S. Boreas' winter: stay by a building or a shrine. Prometheus' fire: keep off the flames.",
 	],
 }
 
@@ -110,7 +110,7 @@ const THEBES := {
 		"Corner the hero near a mine or a Standard; without Drummers, chasing him loses to his speed.",
 		"Out of Arms? Keep one unit standing at Athens' Workshop: it buys one when there is stock and silver.",
 		"Adamantium: a Trader takes a mine's raw ore to Athens' Craftsman, or Workers smelt it at a Pit once a caravan brings the sacred fire.",
-		"Events and pacts show as symbols: hover them. When the Gorgon's eye stirs, select your people and press S.",
+		"Events and pacts show as symbols: hover them. When the Gorgon's eye stirs, select your people and press S. Boreas' winter: stay by a building or a shrine. Prometheus' fire: keep off the flames.",
 	],
 }
 
@@ -159,7 +159,7 @@ const MERCHANTS := {
 		"Under 80 Silver with no ship at sea, one still sails, on credit.",
 		"Guards attack your enemies on sight and can put out watch-fires. Enemy cities get no hired guards or imports.",
 		"Raise the price of what the leader needs; keep the trailing side buying.",
-		"Events and pacts show as symbols: hover them. A great work's price buys a power for the whole match.",
+		"Events and pacts show as symbols: hover them. A great work's price buys a power for the whole match. Boreas' winter: stay by a building or a shrine. Prometheus' fire: keep off the flames.",
 	],
 }
 

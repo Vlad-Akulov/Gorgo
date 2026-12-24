@@ -627,6 +627,10 @@ public:
     int hands_on(uint32_t job) const;  // living Workers given this job, there or walking
     // Test hook: hurts a hero as an enemy would (respawn protection and the diminishing reward apply).
     void damage_hero_for_tests(uint32_t hero_id, int amount);
+    void shoot_hero_for_tests(uint32_t hero_id, uint8_t owner, int damage) {
+        const Hero& h = heroes_.at(hero_id);
+        launch_at_hero(h, h.pos - Vec2{6.0f, 0.0f}, 1.5f, owner, 0, damage, 0.0f, 0, false);
+    }
     void place_hero_for_tests(uint32_t hero_id, Vec2 at) { heroes_.at(hero_id).pos = at; }
     // Puts a unit on the map without going through a tooth field (tests only).
     void give_goods_for_tests(uint8_t player, int n) { if (player < players_.size()) players_[player].goods = n; }
@@ -798,6 +802,10 @@ public:
         uint32_t id = 0;  // replication id
     };
     const std::vector<Fire>& fires() const { return fires_; }
+    bool burning(Vec2 at) const;               // in the flames, or a step from them
+    bool wintering() const;                    // Boreas is warned of or blowing
+    bool warm(Vec2 at) const;                  // out of his reach
+    Vec2 shelter(uint8_t owner, Vec2 from) const;  // the nearest warm spot worth walking to
     int gaze() const;   // Gorgon's eye: 0 shut (or no gaze on), 1 stirring, 2 open
     bool pigs() const;  // Circe's draught has taken hold: everyone above ground is a pig
     Vec2 work_site(PactTask task) const;          // where a great work is done
@@ -1048,7 +1056,6 @@ private:
     void tick_fire(WorldEvent& e, float dt);
     bool kindle(int tx, int ty);
     void tick_winter(WorldEvent& e, float dt);
-    bool warm(Vec2 at) const;
     float fire_spread_in_ = 0, fire_spark_in_ = 0, scorch_in_ = 0, cold_in_ = 0;
     void raise_dead();
     void bury(Vec2 at);          // remember where someone fell
