@@ -84,7 +84,7 @@ const THEBES := {
 		["Click a Worker", "Build menu (B field, V Sawmill, N Barracks, M Pit, K Tannery)"],
 		["1 / 4 / 7", "Sow Runner / Worker / Trader at a tooth field"],
 		["2 / 5", "Shieldwall / Slinger at a Barracks"],
-		["3 / 6", "Brute (needs adamantium) / Drummer at a Pit"],
+		["3 / 6 / 8", "Brute / Drummer / Ballista at a Pit (Brute and Ballista need adamantium)"],
 		["F", "Select all your units"],
 		["H / G", "Send units to buy Arms at Athens / to the Exchange"],
 		["Z X C T R", "Doctrine for 2 Arms: the Scouts line says which"],

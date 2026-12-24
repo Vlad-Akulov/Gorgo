@@ -26,7 +26,7 @@ const GOD_ACTS := {
 	19: "The earth heaves: a crag is rising", 20: "The gods loose a river", 21: "The gods cleave the mountain", 22: "The gods turn the Labyrinth", 23: "The gods are opening the ground: clear the circle",
 	17: "A whisper sounds in the Labyrinth", 18: "A whisper sounds in the Labyrinth",
 }
-const MAX_HP := {"unit1": 40, "unit2": 60, "unit3": 400, "unit4": 40, "unit5": 30, "unit6": 80, "unit7": 60, "unit8": 600, "unit9": 320, "farm": 500, "field": 500, "sawmill": 500, "standard": 400, "tower": 600, "hero": 100}
+const MAX_HP := {"unit1": 40, "unit2": 60, "unit3": 400, "unit4": 40, "unit5": 30, "unit6": 80, "unit7": 60, "unit8": 600, "unit9": 320, "unit10": 200, "farm": 500, "field": 500, "sawmill": 500, "standard": 400, "tower": 600, "hero": 100}
 const KIND_RADIUS := {9: 0.5, 1: 0.4, 2: 0.55, 3: 0.8, 4: 0.4, 5: 0.4, 6: 0.5, 7: 0.45, 8: 0.6}
 const OWN_COLOR := Color(0.62, 0.35, 0.85)
 const ENEMY_COLOR := Color(0.85, 0.15, 0.12)
@@ -39,13 +39,13 @@ const BUILD_CLEAR_M := 5.0  # no building goes up closer than this to another's 
 const BUILD_COSTS := {2: [90, 30], 4: [80, 0], 5: [70, 60], 6: [90, 80], 7: [100, 0], 8: [160, 0], 9: [60, 30]}
 # The scarce economy, the server's default (game/src/economy.cpp): [silver, wood].
 const SCARCE_BUILD := {2: [6, 3], 4: [4, 0], 5: [5, 4], 6: [9, 6], 7: [5, 0], 8: [10, 0], 9: [4, 3]}
-const SCARCE_UNIT := {1: [2, 0], 2: [1, 2], 3: [4, 3, 1], 4: [2, 0], 5: [3, 1], 6: [4, 2], 7: [2, 1], 9: [3, 0]}
-const RICH_UNIT := {1: [15, 0], 2: [30, 10], 3: [60, 20], 4: [12, 0], 5: [40, 13], 6: [70, 23], 7: [25, 0], 9: [70, 0]}
+const SCARCE_UNIT := {1: [2, 0], 2: [1, 2], 3: [4, 3, 1], 4: [2, 0], 5: [3, 1], 6: [4, 2], 7: [2, 1], 9: [3, 0], 10: [2, 4, 1]}
+const RICH_UNIT := {1: [15, 0], 2: [30, 10], 3: [60, 20], 4: [12, 0], 5: [40, 13], 6: [70, 23], 7: [25, 0], 9: [70, 0], 10: [80, 26]}
 const BUILD_NAMES := {2: "tooth field", 4: "sawmill", 5: "barracks", 6: "pit", 7: "farm", 8: "workshop", 9: "tannery"}
 const ATHENS_NAMES := {2: "agora", 7: "farm", 8: "workshop", 9: "tannery"}
 var athens := false  # we are the Athens seat: same view, its own buildings and troops
 const BUILD_TINT := {7: Color(0.55, 0.75, 0.3), 8: Color(0.8, 0.55, 0.25), 4: Color(0.62, 0.42, 0.22), 5: Color(0.85, 0.3, 0.25), 6: Color(0.35, 0.3, 0.4), 9: Color(0.6, 0.45, 0.3)}
-const MAKES := {2: [1, 4, 7], 5: [2, 5], 6: [3, 6], 8: [9, 3]}  # which troops each building raises (tiered economy)
+const MAKES := {2: [1, 4, 7], 5: [2, 5], 6: [3, 6, 10], 8: [9, 3]}  # which troops each building raises (tiered economy)
 var build_kind := 2
 var tiered := false  # sticky: the Thebes start with wood only when the server runs the tiered economy
 
@@ -1587,7 +1587,7 @@ func selection_counts() -> Dictionary:
 func raised_at(kind: int) -> int:
 	if athens:
 		return 8 if kind in [9, 3] else 2
-	return 5 if kind in [2, 5] else (6 if kind in [3, 6] else 2)
+	return 5 if kind in [2, 5] else (6 if kind in [3, 6, 10] else 2)
 
 ## A building's name as this seat knows it, capitalised for the start of a label.
 func building_name(bk: int) -> String:
@@ -1900,6 +1900,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_5: sow(3 if athens else 5)
 			KEY_6: sow(6)
 			KEY_7: sow(7)
+			KEY_8:
+				if not athens: sow(10)
 			KEY_G: send_to_shop()
 			KEY_Z: arms_policy(1) if athens else doctrine(1)
 			KEY_X: arms_policy(2) if athens else doctrine(2)

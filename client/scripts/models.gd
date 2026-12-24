@@ -73,6 +73,8 @@ static func _template(entity: String) -> Node3D:
 					_silver_ore(node)
 				elif entity == "athenian_house":
 					_house_openings(node)
+				elif entity == "theban_bone_ballista":
+					node.scale *= 0.65  # two metres across, as wide as it can be hit (gorgo::game kStats)
 				elif entity == "wolf_pack_wolf":
 					node.scale *= 1.5  # beside the other beasts it was a lap dog, and hard to pick out from above
 	if node == null:
@@ -226,7 +228,7 @@ const MERCHANT_PLAYER := 3
 const MERCHANT_COLOR := Color(0.5, 0.72, 0.28)  # the counter's green: caravans and guards are not Theban
 
 const THEBAN_UNITS := {1: "theban_runner", 2: "theban_shieldwall", 3: "theban_brute_heavy", 4: "theban_sower", 5: "theban_bone_slinger", 6: "theban_war_drum_carrier", 7: "theban_trader", 8: "bronze_automaton_guard",  # (7 is code-built, 8 the Exchange's hired guard)
-	 9: "theban_shieldwall"}
+	 9: "theban_shieldwall", 10: "theban_bone_ballista"}
 const ATHENIAN_UNITS := {3: "athenian_strategos_hero", 4: "athenian_farmer_with_scythe", 5: "athenian_archer", 7: "athenian_porter", 9: "athenian_hoplite"}
 
 static func unit_entity(kind: int, owner: int) -> String:

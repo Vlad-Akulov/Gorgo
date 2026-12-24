@@ -22,6 +22,7 @@ const UnitStats kStats[] = {
     {60, 5.5f, 0.45f, 0, 1.0f, 0.5f, 25, 3.0f, 2},     // trader: buys goods from the Spartan and carries them to the port
     {600, 9.0f, 0.6f, 35, 0.8f, 0.8f, 70, 3.0f, 3},    // guard: the Merchants' hired blade. Tough and hits hard, quick but slower than a hero (12 m/s)
     {320, 6.5f, 0.5f, 18, 1.0f, 0.7f, 70, 4.5f, 2},    // hoplite: Athens' citizen soldier, solid and quick enough to chase; costs an Arm as well as Bronze
+    {200, 3.0f, 0.9f, 35, 3.5f, 55.0f, 80, 8.0f, 3},    // ballista: slow, outranges his 45 m throw, costs a bar of adamantium (guess)
 };
 
 }  // namespace
@@ -303,7 +304,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         if (field.owner != player_index) return CommandResult::NotAllowed;
         if (!can_make(field, c.kind)) return CommandResult::Invalid;
         if (field.build_left > 0) return CommandResult::Invalid;  // still being raised
-        if (c.kind < UnitKind::Runner || c.kind > UnitKind::Hoplite || c.kind == UnitKind::Guard) return CommandResult::Invalid;
+        if (c.kind < UnitKind::Runner || c.kind > UnitKind::Ballista || c.kind == UnitKind::Guard) return CommandResult::Invalid;
         if (!unit_unlocked(player_index, c.kind)) return CommandResult::Locked;
         if (field.queue.size() >= kSowQueueMax) return CommandResult::QueueFull;
         const bool elite = config_.economy.scarce && price_of(c.kind, p.faction == Faction::Athens).adamant > 0;
@@ -1152,7 +1153,7 @@ bool Sim::can_make(const Building& b, UnitKind kind) const {
     switch (b.kind) {
         case BuildingKind::ToothField: return kind == UnitKind::Runner || kind == UnitKind::Worker || kind == UnitKind::Trader;
         case BuildingKind::Barracks: return kind == UnitKind::Shieldwall || kind == UnitKind::Slinger;
-        case BuildingKind::Pit: return kind == UnitKind::Brute || kind == UnitKind::Drummer;
+        case BuildingKind::Pit: return kind == UnitKind::Brute || kind == UnitKind::Drummer || kind == UnitKind::Ballista;
         default: return false;
     }
 }

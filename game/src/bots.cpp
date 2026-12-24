@@ -819,6 +819,7 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
                 c.kind = (spears >= 3 * (slings + 1) && sim.unit_unlocked(player, UnitKind::Slinger)) ? UnitKind::Slinger : UnitKind::Shieldwall;
             }
             else c.kind = (n % 3 == 2 && sim.unit_unlocked(player, UnitKind::Drummer)) ? UnitKind::Drummer : UnitKind::Brute;
+            if (c.kind == UnitKind::Brute && n % 2 == 0 && sim.player(player)->adamant > 0) c.kind = UnitKind::Ballista;  // every other bar goes to one
             if (c.kind == UnitKind::Brute && sim.config().economy.scarce && sim.player(player)->adamant == 0 && sim.unit_unlocked(player, UnitKind::Drummer)) c.kind = UnitKind::Drummer;
             if (sim.command(player, c) == CommandResult::Ok) ++sow_counter_;
             continue;
