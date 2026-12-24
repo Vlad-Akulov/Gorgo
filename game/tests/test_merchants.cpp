@@ -390,3 +390,20 @@ TEST(a_spartan_does_not_stand_up_among_the_army_that_killed_him) {
     CHECK(h.alive);
     for (const auto& [id, u] : r.sim.units()) CHECK(u.hp <= 0 || distance(u.pos, h.pos) > 10.0f);
 }
+
+TEST(merchants_guards_leave_a_spartan_at_the_counter_alone_until_he_strikes) {
+    Rig r;
+    r.purse(r.mc).bronze = 1000;
+    CHECK(r.act(MerchantAction::Guard) == CommandResult::Ok);
+    uint32_t guard = 0;
+    for (const auto& [id, u] : r.sim.units())
+        if (u.kind == UnitKind::Guard) guard = id;
+    r.purse(r.mc).toward[size_t(Faction::Sparta)] = Stance::Enemy;
+    r.to_shop();
+    const int hp = r.sim.heroes().at(r.hero).hp;
+    run(r.sim, 6);
+    CHECK_EQ(r.sim.heroes().at(r.hero).hp, hp);
+    r.sim.damage_unit_for_tests(guard, 5, r.sp);
+    run(r.sim, 6);
+    CHECK(r.sim.heroes().at(r.hero).hp < hp);
+}

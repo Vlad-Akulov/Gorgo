@@ -32,7 +32,7 @@ bool Sim::find_target(const Unit& u, float range, uint32_t& out) const {
     float best = 1e30f;
     bool found = false;
     for (const auto& [id, h] : heroes_) {
-        if (!h.alive || h.shield > 0 || !hostile(u.owner, h.owner)) continue;
+        if (!h.alive || h.shield > 0 || !hostile(u.owner, h.owner) || counter_peace(u, h)) continue;
         const float d = distance(u.pos, h.pos) - kHeroRadius;
         if (d <= range && d < best && (!in_maze(u.pos) || distance(u.pos, h.pos) < 0.1f || sight(u.pos, normalized(h.pos - u.pos), distance(u.pos, h.pos)) >= distance(u.pos, h.pos) - 0.1f))
             best = d, out = id, found = true;
@@ -66,6 +66,12 @@ bool Sim::find_target(const Unit& u, float range, uint32_t& out) const {
             if (d <= range && d < best) best = d, out = id, found = true;
         }
     return found;
+}
+
+// The Exchange's own guards let a Spartan at the counter be, unless he has just struck at Corinth.
+bool Sim::counter_peace(const Unit& guard, const Hero& h) const {
+    if (guard.kind != UnitKind::Guard || guard.owner >= players_.size() || players_[guard.owner].faction != Faction::Merchants) return false;
+    return players_[guard.owner].struck <= 0 && shop_.exists() && !in_maze(h.pos) && distance(h.pos, shop_.pos) <= config_.trade.shop_reach + 2.0f;
 }
 
 // A Shieldwall walking with a cart keeps the cart's pace, or it would fall behind and leave it uncovered.
@@ -297,7 +303,7 @@ void Sim::tick_unit(Unit& u, float dt) {
             float tradius = 0;
             Hero* hero = nullptr;
             Building* building = nullptr;
-            if (auto h = heroes_.find(u.target); h != heroes_.end() && h->second.alive && hostile(u.owner, h->second.owner)) {
+            if (auto h = heroes_.find(u.target); h != heroes_.end() && h->second.alive && hostile(u.owner, h->second.owner) && !counter_peace(u, h->second)) {
                 hero = &h->second, tpos = hero->pos, tradius = kHeroRadius;
             } else if (auto b = buildings_.find(u.target); b != buildings_.end() && b->second.hp > 0 && hostile(u.owner, b->second.owner)) {
                 building = &b->second, tpos = building->pos, tradius = building->kind == BuildingKind::Standard ? kStandardRadius : kToothFieldRadius;

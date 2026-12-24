@@ -1,7 +1,7 @@
 # Pelts and tanneries
 
 The Spartan skins what he slays (a beast: 2 pelts, the Minotaur: 5) and can only sell pelts over the Exchange's
-counter: **F4** to Athens, **F5** to Thebes. The buying city pays 2 silver a pelt (it must have it) and the Spartan is
+counter: to Athens or to Thebes (press **T** there). The buying city pays 2 silver a pelt (it must have it) and the Spartan is
 paid 15 drachma.
 
 A city's **Tannery** (K, or click a Worker; 4 silver 3 wood, Athens 6 silver) works one pelt every 12 s into gear for

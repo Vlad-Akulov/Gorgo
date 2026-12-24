@@ -66,8 +66,8 @@ Did it help you hunt, or was it noise?
 
 ## Second: Sparta (10 minutes)
 
-Hunt a beast, carry the pelts to the Exchange (the striped stalls) and read the two offers before pressing **F4** (Athens) or **F5**
-(Thebes). Adamantium is in the Labyrinth: **F6** / **F7** sell it.
+Hunt a beast, carry the pelts to the Exchange (the striped stalls) and press **T** to read the two offers and
+click a city. Adamantium is in the Labyrinth and sells the same way.
 
 Look for:
 

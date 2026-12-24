@@ -47,6 +47,7 @@ void Sim::provoke(uint8_t victim, uint8_t attacker) {
     Player& p = players_[victim];
     const Faction who = players_[attacker].faction;
     if (who == p.faction || who == Faction::Gods) return;
+    if (p.faction == Faction::Merchants && who == Faction::Sparta) p.struck = 30.0f;
     Stance& s = p.toward[size_t(who)];
     if (s == Stance::Neutral) {
         s = Stance::Enemy;

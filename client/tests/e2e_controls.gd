@@ -706,6 +706,11 @@ func _at_the_shop() -> void:
 	net.world.erase("local")
 	var me: Dictionary = net.world.get("me", {})
 	me["goods"] = 3
+	me["drachma"] = 2000
+	me["city_broke"] = [0, 0]
+	me["city_gear"] = [0, 0]
+	me["city_pelts"] = [0, 0]
+	net.world.get("shop", {})["withheld"] = 0
 	me["pelts"] = carried
 	me["adamant"] = carried
 
@@ -737,25 +742,25 @@ func _test_sparta() -> void:
 		Input.flush_buffered_events()
 	hook = _at_the_shop
 	await frames(20)
-	for i in 9:
-		press(KEY_1 + i, {"type": "buy", "item": i + 1}, "%d buys upgrade %d" % [i + 1, i + 1])
-	for i in 3:
-		press(KEY_F1 + i, {"type": "buy", "item": 21 + i}, "F%d buys weapon %d" % [i + 1, i + 1])
-	press(KEY_X, {"type": "buy", "item": 24}, "X rerolls the shop's weapons")
-	expect("buying a weapon with F3 leaves the network overlay alone", not net.show_debug)
-	press(KEY_L, {"type": "loot"}, "L loots the till")
-	press(KEY_T, {"type": "sell"}, "T sells goods")
-	press(KEY_F4, {"type": "sell", "pelts": net.FACTION_ATHENS}, "F4 sells pelts to Athens")
-	press(KEY_F5, {"type": "sell", "pelts": net.FACTION_THEBES}, "F5 sells pelts to Thebes")
-	press(KEY_F6, {"type": "sell", "adamant": net.FACTION_ATHENS}, "F6 sells adamantium to Athens")
-	press(KEY_F7, {"type": "sell", "adamant": net.FACTION_THEBES}, "F7 sells adamantium to Thebes")
-	carried = 0  # with nothing to sell the key says so and sends nothing
-	await frames(20)
-	for code in [KEY_F4, KEY_F6]:
+	var shop: Variant = view._shop
+	key(KEY_T)
+	expect("T opens the trading screen and frees the mouse", shop.is_open() and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE)
+	hold(KEY_W, true)
+	expect("the hero stands still while trading", view._read_input()["my"] == 0)
+	hold(KEY_W, false)
+	await frames(3)
+	expect("the trading screen fits the window", view.get_viewport().get_visible_rect().encloses(shop._center.get_child(0).get_global_rect()))
+	for want in [["SellAll", {"type": "sell"}], ["SellGoods", {"type": "sell"}], ["Sell_pelts_Athens", {"type": "sell", "pelts": net.FACTION_ATHENS}],
+			["Sell_adamant_Thebes", {"type": "sell", "adamant": net.FACTION_THEBES}], ["Buy_1", {"type": "buy", "item": 1}],
+			["Weapon_2", {"type": "buy", "item": 23}], ["Reroll", {"type": "buy", "item": 24}]]:
+		var found: Array = shop.find_children(want[0], "Button", true, false)
 		sent.clear()
-		key(code)
-		await frames(3)
-		expect("%s with empty hands explains" % OS.get_keycode_string(code), sent.is_empty() and view.find_children("*", "SpartanHints", true, false)[0]._sale_note.contains("You have no"))
+		if found.size() == 1 and not found[0].disabled:
+			mouse(found[0].get_global_rect().get_center())
+		expect("clicking %s" % want[0], sent_cmd(want[1]))
+	key(KEY_ESCAPE)
+	expect("Esc shuts the trading screen, not the help", not shop.is_open() and not view._help.is_open())
+	expect("and takes the mouse back", Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
 	hook = func() -> void: (net.world.get("me", {}) as Dictionary)["hero_alive"] = 0
 	await frames(20)
 	for i in 4:

@@ -300,6 +300,8 @@ CommandResult Sim::loot_shop(uint8_t player_index) {
         if (mp.faction == Faction::Merchants) mp.bronze = std::max(0.0, mp.bronze - take * config_.merchants.loot_loss_pct / 100.0);
     shop_.closed = t.shop_closed_s;
     ++shop_.loots;
+    for (Player& mp : players_)
+        if (mp.faction == Faction::Merchants) mp.struck = 30.0f;  // robbery ends the truce at the counter
     p.drachma += take;
     p.maze_map = true;  // the Exchange keeps a chart of the Labyrinth among its stock
     add_kleos(players_[player_index].faction, t.loot_kleos);

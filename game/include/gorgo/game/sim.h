@@ -457,6 +457,7 @@ struct Player {
     int adamant = 0;                    // bars: carried by the Spartan, or held by a city for its heaviest troops
     std::array<Stance, kStanceSlots> toward{};  // toward each faction (relations.cpp)
     float wronged = 0;                  // seconds left of a grievance against a friend who hit it
+    float struck = 0;  // Merchants: seconds the guards go on defending the counter after a Spartan struck something of theirs
     float delve = 0;                    // a bot Spartan's time spent delving at a mouth of the Labyrinth (tannery.h)
     double drachma = 0;                 // Spartan money (shrines, kills), spent at the shop
     uint8_t upgrades[kItemSlots] = {};  // levels bought, indexed by Item
@@ -846,6 +847,7 @@ private:
     void fire_javelin_dir(Hero& h, Vec2 dir, int damage_pct, const WeaponDef& w = {});
     void war_cry(Hero& h);
     float walk_speed(const Unit& u) const;
+    bool counter_peace(const Unit& guard, const Hero& h) const;  // a Merchant guard leaving a Spartan to trade
     float drum_strength(const Unit& u) const;  // how much of the drummers' bonus it has: 0 with none near
     void bash_hit(Hero& h);
     void plant_standard(Hero& h);
