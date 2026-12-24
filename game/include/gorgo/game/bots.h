@@ -62,6 +62,9 @@ public:
 
 private:
     void run_from_the_feast(Sim& sim, uint8_t player);
+    void huddle(Sim& sim, uint8_t player);       // Boreas: bring everyone in
+    void flee_flames(Sim& sim, uint8_t player);  // Prometheus: step off the burning ground
+    double next_flight_ = 0, next_huddle_ = 0;
     void think_sparta(Sim& sim, uint8_t player);
     void walk_maze(Sim& sim, uint8_t player, const Hero& h);
     std::optional<MazeSight> sight_;

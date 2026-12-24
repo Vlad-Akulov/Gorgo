@@ -181,15 +181,17 @@ func _viewer() -> Vector3:
 	return cam.global_position if cam != null else Vector3.ZERO
 
 
-## Ground the wildfire has alight (kind 30): tongues of flame over the tile, leaping.
+## Ground the wildfire has alight (kind 30): a glow on the earth, thin tongues of flame leaping and smoke rising.
 const FIRE_KIND := 30
+const FIRE_TONGUES := 11
 var _fires := {}  # row id -> node
 var _flame_mesh: CylinderMesh
+var _puff_mesh: SphereMesh
 
 
 func _draw_fires(w: Dictionary) -> void:
 	var live := {}
-	var t := Time.get_ticks_msec() / 110.0
+	var t := Time.get_ticks_msec() / 1000.0
 	for row in w.get("objectives", []):
 		if int(row[1]) != FIRE_KIND:
 			continue
@@ -197,9 +199,18 @@ func _draw_fires(w: Dictionary) -> void:
 		live[id] = true
 		if not _fires.has(id):
 			_fires[id] = _build_fire(Vector2(float(row[2]), float(row[3])), id)
-		var flames := (_fires[id] as Node3D).get_children()
-		for i in flames.size():
-			(flames[i] as Node3D).scale.y = 0.75 + 0.35 * sin(t + i * 2.1 + id)
+		var parts := (_fires[id] as Node3D).get_children()
+		for i in parts.size():
+			var part := parts[i] as MeshInstance3D
+			var foot: Vector3 = part.get_meta("foot", Vector3.ZERO)
+			if part.mesh == _flame_mesh:  # each tongue leaps to its own beat
+				var tall: float = part.get_meta("tall") * (0.7 + 0.35 * sin(t * 9.0 + i * 2.1 + id) + 0.15 * sin(t * 23.0 + i))
+				part.scale.y = tall
+				part.position = foot + Vector3(0.12 * sin(t * 6.0 + i), tall * 0.5, 0)
+			elif part.mesh == _puff_mesh:  # smoke climbs, swells and starts again
+				var rise := fmod(t * 0.35 + i * 0.37 + id * 0.13, 1.0)
+				part.position = foot + Vector3(rise * 1.5, 1.5 + rise * 7.0, 0)
+				part.scale = Vector3.ONE * (0.4 + rise * 1.3) * (1.0 - rise * rise * 0.6)
 	for id in _fires.keys():
 		if not live.has(id):
 			(_fires[id] as Node).queue_free()
@@ -212,15 +223,36 @@ func _build_fire(at: Vector2, id: int) -> Node3D:
 	if _flame_mesh == null:
 		_flame_mesh = CylinderMesh.new()
 		_flame_mesh.top_radius = 0.0
-		_flame_mesh.bottom_radius = 1.2
-		_flame_mesh.height = 3.6
+		_flame_mesh.bottom_radius = 0.38
+		_flame_mesh.height = 1.0
 		_flame_mesh.radial_segments = 5
 		_flame_mesh.rings = 1
+		_puff_mesh = SphereMesh.new()
+		_puff_mesh.radius = 0.8
+		_puff_mesh.height = 1.6
+		_puff_mesh.radial_segments = 7
+		_puff_mesh.rings = 4
 	var rng := RandomNumberGenerator.new()
 	rng.seed = id
-	for i in 7:
-		var p := at + Vector2(rng.randf_range(-3.4, 3.4), rng.randf_range(-3.4, 3.4))
-		_part(_flame_mesh, Color(1.0, 0.35 + 0.4 * rng.randf(), 0.05, 0.85), _ground_at(p) + Vector3(0, 1.8, 0), 2.5, root)
+	var glow := ArrayMesh.new()
+	_band(glow, at, 0.0, 3.8, 0.12)
+	_part(glow, Color(1.0, 0.3, 0.02, 0.45), Vector3.ZERO, 1.2, root, true)
+	for n in FIRE_TONGUES:
+		var p := at + Vector2(rng.randf_range(-3.3, 3.3), rng.randf_range(-3.3, 3.3))
+		var tall := rng.randf_range(1.5, 3.4)
+		var fat := rng.randf_range(1.0, 1.9)
+		for layer in 2:  # red outside, a yellow heart just before it
+			var q := p + Vector2(0.0, 0.12 * layer)
+			var col := Color(1.0, 0.28, 0.02, 0.8) if layer == 0 else Color(1.0, 0.82, 0.2, 0.9)
+			var tongue := _part(_flame_mesh, col, _ground_at(q), 1.8, root, true)
+			var size := 1.0 if layer == 0 else 0.55
+			tongue.scale = Vector3(fat * size, tall * size, fat * size)
+			tongue.set_meta("tall", tall * size)
+			tongue.set_meta("foot", _ground_at(q))
+	for n in 4:
+		var p := at + Vector2(rng.randf_range(-2.5, 2.5), rng.randf_range(-2.5, 2.5))
+		var puff := _part(_puff_mesh, Color(0.3, 0.27, 0.25, 0.18), _ground_at(p, 2.0), 0.0, root, true)
+		puff.set_meta("foot", _ground_at(p))
 	return root
 
 

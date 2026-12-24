@@ -4,6 +4,7 @@
 #include <set>
 #include <vector>
 
+#include "gorgo/game/bots.h"
 #include "gorgo/game/schema.h"
 #include "gorgo/game/sim.h"
 #include "test.h"
@@ -540,6 +541,12 @@ TEST(the_second_great_works_give_walls_a_way_past_death_and_a_lions_hide) {
         sim.tick();
     }
     CHECK(sim.blessed(0, PactBoon::Nemean));
+    for (int t = 0; t < 60 * 60 && !(sim.heroes().at(hero).alive && sim.heroes().at(hero).shield <= 0); ++t) sim.tick();
+    sim.place_hero_for_tests(hero, sim.map().start("sparta"));
+    const int before_shot = sim.heroes().at(hero).hp;
+    sim.shoot_hero_for_tests(hero, 1, 30);
+    for (int t = 0; t < 60; ++t) sim.tick();
+    CHECK_EQ(before_shot - sim.heroes().at(hero).hp, 30 * cfg.world_events.hide_pct / 100);
     CHECK(sim.blessed(1, PactBoon::Walls));
     CHECK(sim.blessed(2, PactBoon::Sisyphus));
     CHECK_EQ(sim.player(0)->pelts, 4);
@@ -552,4 +559,53 @@ TEST(the_second_great_works_give_walls_a_way_past_death_and_a_lions_hide) {
     CHECK_EQ(guards(), had - 1);
     for (int t = 0; t < int((cfg.world_events.sisyphus_s + 1.0f) * 60.0f); ++t) sim.tick();
     CHECK_EQ(guards(), had);
+}
+
+TEST(bots_bring_their_people_in_from_the_cold) {
+    SimConfig cfg;
+    cfg.world_events.first_s = 1000.0f;
+    cfg.gods.oracle_pacts = false;
+    Sim sim(load_map(), cfg);
+    sim.add_player(Faction::Sparta, "s", true);
+    sim.add_player(Faction::Thebes, "t", true);
+    sim.begin_match();
+    const Vec2 home = sim.map().start("thebes");
+    const uint32_t out = sim.spawn_unit_for_tests(1, UnitKind::Shieldwall, sim.map().nearest_walkable(home + Vec2{-50.0f, 60.0f}));
+    CHECK(!sim.warm(sim.units().at(out).pos));
+    Bot bot;
+    sim.start_world_event(WorldEventKind::BoreasWinter);
+    for (int t = 0; t < 60 * 40; ++t) bot.think(sim, 1), sim.tick();
+    CHECK(sim.units().count(out) && sim.warm(sim.units().at(out).pos));
+}
+
+TEST(the_long_walls_leave_every_way_open) {
+    SimConfig cfg;
+    cfg.world_events.first_s = 1000.0f;
+    cfg.gods.oracle_pacts = false;
+    Sim sim(load_map(), cfg);
+    sim.add_player(Faction::Sparta, "s", false);
+    sim.add_player(Faction::Athens, "a", false);
+    sim.begin_match();
+    sim.tick();
+    while (sim.offer_great_work(1)) {
+        const bool wanted = sim.deals().back().terms.task == PactTask::WallArms;
+        sim.deal_reply_for_tests(1, wanted);
+        if (wanted) break;
+    }
+    sim.give_arms_for_tests(1, 10);
+    const Vec2 home = sim.map().start("athens");
+    // One stands where the wall will rise.
+    const Vec2 under = sim.map().nearest_walkable(home + Vec2{-40.0f, -24.0f});
+    const uint32_t stander = sim.spawn_unit_for_tests(1, UnitKind::Shieldwall, under);
+    for (int i = 0; i < 2; ++i) sim.spawn_unit_for_tests(1, UnitKind::Worker, sim.work_site(PactTask::WallArms));
+    for (int t = 0; t < 60 * 30; ++t) sim.tick();
+    CHECK(sim.blessed(1, PactBoon::Walls));
+    CHECK(sim.map().walkable(sim.units().at(stander).pos));
+    std::vector<Vec2> ends{sim.map().start("thebes"), sim.map().start("sparta")};
+    if (sim.shop().exists()) ends.push_back(sim.shop().pos);
+    if (sim.port().exists()) ends.push_back(sim.port().pos);
+    for (const Vec2 to : ends) {
+        const auto route = sim.map().find_path(home, sim.map().nearest_walkable(to));
+        CHECK(!route.empty() && distance(route.back(), to) < 12.0f);
+    }
 }

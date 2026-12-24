@@ -12,7 +12,7 @@ const TASKS := ["Slay %d beasts or monsters", "Slay %d enemy soldiers", "Put out
 	"Keep a beacon lit for %d s", "Deliver %d cargo", "Raze %d Standard(s)", "Raise %d more people", "Forge %d Arms", "Earn %d silver from your cut at the counter",
 	"Send Workers or Traders to the far shrine, south-west, to hand over %d wood", "Lead %d Brutes to the altar before Athens as a sacrifice",
 	"Stand %d Pikemen together at the shrine marked on your map", "Lead %d hired blades to the shrine marked on your map, and give them up", "Stand at the shrine marked on your map for %d seconds",
-	"Send Workers or Traders to the shrine marked on your map with %d Arms", "Send your guards to the shrine marked on your map to hand over %d silver", "Lay %d pelts at the shrine marked on your map"]
+	"Send Workers or Traders to the shrine marked on your map with %d Arms", "Send your hired guards or cutthroats to the shrine marked on your map to hand over %d silver", "Lay %d pelts at the shrine marked on your map"]
 const BOONS := [["Artemis' Hunt", "every shot looses %d more javelin or arrow, every cut is followed by another"], ["Ares' Wrath", "your blows and javelins do %d%% more damage"],
 	["Athena's Aegis", "you take %d%% less damage"], ["Asclepius' Vigour", "you have %d%% more health"], ["Hestia's Hearth", "room for %d more people"],
 	["Hermes' Road", "what the Spartan sells you earns you %d%% of its price back"], ["Ares' Banner", "your soldiers have %d%% more health"],
