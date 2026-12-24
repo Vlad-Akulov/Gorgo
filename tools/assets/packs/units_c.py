@@ -60,6 +60,7 @@ def tube(m, mat, p0, p1, r0, r1=None, seg=6):
 def place(m, sub, off=(0, 0, 0), ry=0.0, s=1.0):
     """Copy every triangle of sub into m, rotated about Y, scaled, then moved."""
     c, sn = math.cos(ry), math.sin(ry)
+    m.materials.update(sub.materials)
     for k, ts in sub.tris.items():
         out = m.tris.setdefault(k, [])
         for t in ts:
@@ -300,11 +301,86 @@ def spartan_peltast(m, A, B):
     place(m, s, s=1.0)
 
 
+# ---- a hooded human head ---------------------------------------------------------
+
+def surface(m, mat, rows, centre, both=False):
+    """Triangles between rows of points, wound to face away from `centre` (and also toward it if `both`)."""
+    out = m.tris.setdefault(mat, [])
+    for r0, r1 in zip(rows, rows[1:]):
+        for i in range(len(r0) - 1):
+            for a, b, c in ((r0[i], r1[i], r1[i + 1]), (r0[i], r1[i + 1], r0[i + 1])):
+                u = [b[k] - a[k] for k in range(3)]
+                v = [c[k] - a[k] for k in range(3)]
+                n = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
+                if n == (0, 0, 0):
+                    continue
+                if sum(n[k] * ((a[k] + b[k] + c[k]) / 3 - centre[k]) for k in range(3)) < 0:
+                    b, c = c, b
+                out.append((a, b, c))
+                if both:
+                    out.append((a, c, b))
+
+
+def oval(c, rx, ry, rz, az, el):
+    """A point of an ellipsoid: azimuth 0 is straight ahead (+z), elevation 90 degrees the top."""
+    az, el = math.radians(az), math.radians(el)
+    return (c[0] + rx * math.sin(az) * math.cos(el), c[1] + ry * math.sin(el), c[2] + rz * math.cos(az) * math.cos(el))
+
+
+def hooded_head(m, cloth, c):
+    """A man's head in a cloth hood that is open at the front, a scarf over his mouth."""
+    skin = m.material("krypteia_skin", (0.50, 0.26, 0.15))
+    dark = m.material("krypteia_scarf", (0.035, 0.045, 0.085))
+    x, y, z = c
+    tube(m, skin, (x, y - 0.21, z - 0.045), (x, y - 0.07, z - 0.01), 0.058, 0.052, 10)  # the neck
+
+    def face(az, el, grow=0.0):
+        chin = 1.0 - 0.28 * max(0.0, -math.sin(math.radians(el))) ** 2  # the jaw narrows to the chin
+        return oval(c, (0.108 + grow) * chin, 0.138 + grow, 0.118 + grow, az, el)
+
+    round_ = [i * 18 - 180 for i in range(21)]
+    surface(m, skin, [[face(az, el) for az in round_] for el in (-90, -68, -48, -30, -12, 4, 20, 38, 56, 74, 90)], c)
+    front = [i * 14 - 112 for i in range(17)]  # the scarf: from the bridge of the nose down round the jaw
+    surface(m, dark, [[face(az, el, 0.009) for az in front] for el in (-86, -66, -46, -28, -8)], c)
+    tube(m, dark, (x, y - 0.115, z - 0.005), (x, y - 0.165, z - 0.015), 0.088, 0.07, 12)  # wound once round the neck
+    surface(m, dark, [[face(-40, -70, 0.012), face(0, -80, 0.02), face(40, -70, 0.012)],
+                      [(x - 0.03, y - 0.27, z + 0.085), (x, y - 0.3, z + 0.09), (x + 0.03, y - 0.27, z + 0.085)]], c, both=True)
+    nose = [face(0, 14, 0.0), face(-11, -8, 0.014), face(0, -8, 0.046), face(11, -8, 0.014)]
+    surface(m, skin, [[nose[0], nose[0], nose[0], nose[0]], [nose[1], nose[2], nose[3], nose[3]]], c)
+    for side in (-1, 1):  # eyes under straight brows
+        surface(m, dark, [[face(side * 26 + d, 9, 0.006) for d in (-8, 0, 8)], [face(side * 26 + d, -1, 0.006) for d in (-8, 0, 8)]], c)
+        surface(m, dark, [[face(side * 26 + d, 20, 0.009) for d in (-12, 0, 12)], [face(side * 26 + d, 15, 0.009) for d in (-12, 0, 12)]], c)
+
+    # the hood: rows from the crown down, each open by `gap` degrees either side of straight ahead
+    hc = (x, y + 0.012, z - 0.022)
+    rows = []
+    for el, gap, rx, ry, rz in ((90, 0, 0.150, 0.170, 0.165), (74, 0, 0.152, 0.170, 0.168), (58, 0, 0.152, 0.170, 0.170),
+                                (47, 40, 0.152, 0.170, 0.170), (30, 56, 0.150, 0.168, 0.166), (10, 62, 0.146, 0.168, 0.160),
+                                (-12, 62, 0.140, 0.170, 0.152), (-34, 56, 0.138, 0.180, 0.146), (-52, 46, 0.180, 0.200, 0.180),
+                                (-60, 34, 0.270, 0.230, 0.235)):
+        row = []
+        for i in range(21):
+            az = gap + (360 - 2 * gap) * i / 20
+            back = max(0.0, -math.cos(math.radians(az)))
+            p = oval(hc, rx, ry, rz, az, el)
+            peak = back ** 3 * max(0.0, 1.0 - abs(el - 50) / 45.0)  # the cloth falls to a soft point behind
+            row.append((p[0], p[1] - 0.01 * peak, p[2] - 0.075 * peak))
+        rows.append(row)
+    surface(m, cloth, rows, hc, both=True)
+    for edge in (0, -1):  # the hem round the face
+        line = [row[edge] for row in rows[3:]]
+        for p0, p1 in zip(line, line[1:]):
+            tube(m, cloth, p0, p1, 0.016, 0.016, 6)
+    brow = rows[3]
+    tube(m, cloth, brow[0], (x, brow[0][1] + 0.012, brow[0][2] + 0.012), 0.016, 0.016, 6)
+    tube(m, cloth, (x, brow[0][1] + 0.012, brow[0][2] + 0.012), brow[-1], 0.016, 0.016, 6)
+
+
 # ---- 5. krypteia scout -----------------------------------------------------------
 
 @asset("spartan_krypteia_scout", "sparta",
        "Krypteia scout: hooded dark cloak, crouched, dagger drawn low",
-       R[0], R[1], 0.45)
+       R[0], R[1], 0.45, mats=4)
 def spartan_krypteia_scout(m, A, B):
     s = newsub(m)
     # crouched legs
@@ -315,10 +391,7 @@ def spartan_krypteia_scout(m, A, B):
     # hunched torso (bronze-tan jerkin) and long crimson cloak sweeping down the back
     tbox(s, B, 0.72, 1.12, 0.2, 0.12, 0.22, 0.14, 0, 0.0, 0.16)
     tbox(s, A, 0.12, 1.2, 0.32, 0.05, 0.24, 0.05, 0, -0.36, 0.02)
-    # hood: crimson dome over a bronze face slit
-    s.sphere(A, (0, 1.32, 0.26), 0.17, 3, 8, squash=1.05)
-    s.box(B, (0, 1.24, 0.38), (0.12, 0.09, 0.05))
-    tbox(s, A, 1.1, 1.3, 0.2, 0.05, 0.17, 0.05, 0, 0.05, 0.1)  # shoulder cowl
+    hooded_head(s, A, (0, 1.313, 0.25))
     # arms: dagger low forward, other hand steadying
     arm(s, B, (0.25, 1.05, 0.15), (0.3, 0.7, 0.62), 0.045)
     tbox(s, B, 0.66, 0.74, 0.04, 0.02, 0.04, 0.02, 0.3, 0.62, 0.62)  # guard

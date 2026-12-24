@@ -28,7 +28,7 @@ def main():
         assert a["name"] not in seen, "duplicate asset " + a["name"]
         seen.add(a["name"])
         m = build(a)
-        assert len(m.tris) <= 2, a["name"]
+        assert len(m.tris) <= a["mats"], a["name"]
         assert m.tri_count() < MAX_TRIS, a["name"]
         lo, hi = m.bounds()
         assert a.get("floating") or abs(lo[1]) < 1e-6, f"{a['name']} must sit on the ground (min y = {lo[1]})"
