@@ -1,7 +1,7 @@
 # Adamantium
 
 The late-game metal. Only the Spartan can bring it out of the earth: a shard vault in the Labyrinth gives one bar, the
-Minotaur's hoard three. He sells it over the Exchange's counter, **F6** to Athens or **F7** to Thebes (3 silver a bar
+Minotaur's hoard three. He sells it over the Exchange's counter, to Athens or to Thebes (press **T** there) (3 silver a bar
 from the city, 40 drachma to him).
 
 In the scarce economy each heavy troop costs one bar:
