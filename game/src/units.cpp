@@ -147,17 +147,21 @@ void Sim::tick_units(float dt) {
     separate_units();
 }
 
-bool Sim::drum_near(const Unit& u) const {
-    if (u.kind == UnitKind::Drummer) return false;
+// One drummer is worth less than the usual bonus and each more adds less than the last, with no ceiling:
+// 0.6 of it for one, 1 + ln(n / 2) of it for n of them (2: 1, 3: 1.4, 4: 1.7, 5: 1.9, 10: 2.6).
+float Sim::drum_strength(const Unit& u) const {
+    if (u.kind == UnitKind::Drummer) return 0.0f;
     const float r = config_.abilities.drum_radius;
+    int n = 0;
     for (const auto& [id, d] : units_)
-        if (d.kind == UnitKind::Drummer && d.hp > 0 && d.owner == u.owner && distance(d.pos, u.pos) <= r) return true;
-    return false;
+        if (d.kind == UnitKind::Drummer && d.hp > 0 && d.owner == u.owner && distance(d.pos, u.pos) <= r) ++n;
+    if (n == 0) return 0.0f;
+    return n == 1 ? 0.6f : 1.0f + std::log(float(n) / 2.0f);
 }
 
 bool Sim::drummed(uint32_t unit_id) const {
     auto it = units_.find(unit_id);
-    return it != units_.end() && drum_near(it->second);
+    return it != units_.end() && drum_strength(it->second) > 0;
 }
 
 void Sim::war_cry(Hero& h) {
@@ -198,9 +202,9 @@ void Sim::tick_unit(Unit& u, float dt) {
     if (deep && !tick_below(u, dt)) return;
     if (tick_rush(u, dt)) return;
     if (u.escort) follow_escort(u);
-    const bool beat = drum_near(u);  // inside a friendly drummer's aura
-    const float beat_speed = beat ? 1.0f + 0.01f * float(config_.abilities.drum_speed_pct) : 1.0f;
-    const int beat_damage = beat ? s.damage * (100 + config_.abilities.drum_damage_pct) / 100 : s.damage;
+    const float beat = drum_strength(u);  // friendly drummers in earshot
+    const float beat_speed = 1.0f + 0.01f * float(config_.abilities.drum_speed_pct) * beat;
+    const int beat_damage = int(float(s.damage) * (1.0f + 0.01f * float(config_.abilities.drum_damage_pct) * beat));
 
     if (deep && (u.kind == UnitKind::Worker || u.kind == UnitKind::Trader)) {  // no work down here: orders only
         if (u.order == Unit::Order::Idle) return;

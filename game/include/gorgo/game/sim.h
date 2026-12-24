@@ -648,6 +648,7 @@ public:
     float unit_speed_mult(uint8_t player) const;
     int unit_hp_bonus(uint8_t player, UnitKind kind) const;
     bool drummed(uint32_t unit_id) const;  // inside a living drummer's aura (own side)
+    float drum_strength_for_tests(uint32_t unit_id) const { return drum_strength(units_.at(unit_id)); }
     const std::map<uint32_t, Shrine>& shrines() const { return shrines_; }
     const Shop& shop() const { return shop_; }
     const Port& port() const { return port_; }
@@ -843,7 +844,7 @@ private:
     WeaponDef hero_weapon(const Hero& h) const;
     void fire_javelin_dir(Hero& h, Vec2 dir, int damage_pct, const WeaponDef& w = {});
     void war_cry(Hero& h);
-    bool drum_near(const Unit& u) const;
+    float drum_strength(const Unit& u) const;  // how much of the drummers' bonus it has: 0 with none near
     void bash_hit(Hero& h);
     void plant_standard(Hero& h);
     void use_portal(Hero& h);
