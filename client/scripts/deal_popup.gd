@@ -108,6 +108,7 @@ func _process(_dt: float) -> void:
 	_tracker_box.visible = not lines.is_empty()
 	_tracker.text = "\n".join(lines)
 	_stack.position.y = _clear_of_maps()
+	_clear_of_menus()
 	var sfx := get_node_or_null("/root/Sfx")
 	if sfx != null:
 		if _won_before >= 0 and won.size() > _won_before:
@@ -149,3 +150,16 @@ func _clear_of_maps() -> float:
 		if map.is_visible_in_tree() and r.end.x > _stack.get_global_rect().position.x:
 			top = maxf(top, r.end.y + 8.0)
 	return top
+
+
+## The city's pop-up menus stand in the bottom right and reach high: the pacts move left of one rather than cover it.
+func _clear_of_menus() -> void:
+	var room := _stack.get_viewport_rect().size.x
+	var right := room - 8.0
+	for menu in get_tree().get_nodes_in_group("corner_menu"):
+		var r: Rect2 = menu.get_global_rect()
+		var here := Rect2(room - 8.0 - _stack.size.x, _stack.position.y, _stack.size.x, _stack.size.y)
+		if menu.is_visible_in_tree() and r.intersects(here):
+			right = minf(right, r.position.x - 8.0)
+	_stack.offset_left = right - room
+	_stack.offset_right = right - room

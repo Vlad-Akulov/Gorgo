@@ -159,5 +159,27 @@ func _init() -> void:
 		biggest = maxf(biggest, xs[i + 1] - xs[i])
 		check(xs[i + 1] >= xs[i] - 0.001, "a slide never goes back")
 	check(biggest < 0.7 and is_equal_approx(xs[0], 0.0) and is_equal_approx(xs.back(), 4.0), "shove slid, biggest step %f: %s" % [biggest, xs])
+	# 10. beasts are objectives, [id, kind 1, x, y, ...]: they glide between snapshots, a thrown one slides and is
+	# named in "shoved", and other objectives are left alone
+	ip = InterpScript.new()
+	ip.fixed_delay = 0.0
+	for i in 21:
+		var at := 0.1 * i if i < 10 else 0.1 * i + 2.0
+		var w := world(i * 3, 0.0, 0.0)
+		w["objectives"] = [[7, 1, at, 0.0, 100, 0, 0], [8, 9, float(i), 0.0, 0, 0, 0]]
+		ip.push(w, float(i) * 0.05)
+	var mid: Dictionary = ip.compute(0.225)
+	check(absf(float(mid.objectives[0][2]) - 0.45) < 0.02, "a beast glides between snapshots, got %f" % float(mid.objectives[0][2]))
+	check(float(mid.objectives[1][2]) == floorf(float(mid.objectives[1][2])), "another objective is not blended")
+	var was_at := float(ip.compute(0.42).objectives[0][2])
+	var step := 0.0
+	var named := false
+	for i in 40:
+		var now_w: Dictionary = ip.compute(0.43 + i * 0.01)
+		var bx := float(now_w.objectives[0][2])
+		named = named or now_w.get("shoved", {}).has(7)
+		step = maxf(step, bx - was_at)
+		was_at = bx
+	check(named and step < 0.7, "a thrown beast slides, biggest step %f" % step)
 	print("interp tests: ", "ok" if failures == 0 else "%d FAILED" % failures)
 	quit(1 if failures > 0 else 0)
