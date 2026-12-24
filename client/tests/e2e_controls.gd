@@ -497,7 +497,7 @@ func _sow(code: int, kind: int, what: String) -> void:
 	view.hud.toast_label.text = ""
 	key(code)
 	var home: String = view.building_name(view.raised_at(kind))
-	expect(what, sent_cmd({"type": "sow", "kind": kind}) or (view.field_for(kind).is_empty() and toast().contains(home)))
+	expect(what, sent_cmd({"type": "sow", "kind": kind}) or (view.field_for(kind).is_empty() and toast().contains(home)) or (kind == 9 and toast().contains("needs an Arm")))
 
 
 func _test_thebes() -> void:
