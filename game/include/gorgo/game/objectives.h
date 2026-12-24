@@ -31,9 +31,9 @@ struct ObjectiveConfig {
     float hydra_at = 0.2f;             // share of the match that has passed when it wakes (4 minutes in a standard one)
     // The Labyrinth's Minotaur can be killed with javelins (guesses). It comes back, stronger, after a while.
     int minotaur_hp = 400;
-    int minotaur_drachma = 120;
-    int minotaur_kleos = 25;
-    int minotaur_goods = 6;
+    int minotaur_drachma = 350;
+    int minotaur_kleos = 45;
+    int minotaur_goods = 12;
     float minotaur_respawn_s = 90.0f;
     // Relic: touch it to carry it, bring it to the shop. It goes home if dropped, then comes back after a delivery.
     bool relic_enabled = true;

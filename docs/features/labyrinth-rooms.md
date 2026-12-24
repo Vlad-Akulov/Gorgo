@@ -8,7 +8,7 @@ the same 41 x 41 cell grid as before, so the tile map and the Minotaur read it u
 - **It shifts.** Each time a hero walks into another room, the server redraws every hallway more than 28 m from every
   hero. Every room can always be reached. The Minotaur is never walled into the rock.
 - **The way out.** One room on the outer ring holds a ring of light and a hoard. The first hero to reach it gets
-  80 silver, 20 Kleos, 3 goods and adamantium, and is put back on the surface by one of the gates. The way out opens
+  250 silver, 35 Kleos, 8 goods and adamantium, and is put back on the surface by one of the gates. The way out opens
   again 3 minutes later in a different room. The rewards are guesses (`GameServerConfig::maze_exit_*`).
 - The four Thread shard vaults sit in rooms near the corners; the gates and the Heart are as before.
 
@@ -18,7 +18,7 @@ As a hero walks in, the whole Labyrinth is built again (`MazeHost::regenerate`):
 the traps, the way out's room, and every den beast back whole in a new den. The Minotaur keeps the strength it had and
 starts from its post. While another hero is below nothing is rebuilt round them. Units the Gods cast down are set on the
 nearest open floor. What does not change: the gates, which of the four shard vaults have already been emptied (or a hero
-could collect adamantium again every visit), the chamber's once-only reward and the way out's 3 minute rest. There are 16
+could collect adamantium again every visit). Everything else starts over: the way out is open and the chamber pays again. There are 16
 buildings per match, taken in turn; the number travels with the hallway bits.
 
 ## What is in the rooms
@@ -30,8 +30,8 @@ Which rooms are which is dealt out from the match seed and the visit; the rest a
 - **3 shrines.** Stand by the altar for 3 s: full health and 3 Kleos, then it rests for 60 s.
 - **5 treasure rooms.** Silver, goods, both or Kleos. No adamantium. What they give is carried (below).
 
-Adamantium still comes from the four vaults, the Minotaur and the way out. The way out now rests 3 minutes (was 45 s), so
-a match allows only a handful of exits. All numbers are guesses.
+Adamantium still comes from the four vaults, the Minotaur and the way out. After an exit the way out rests 3 minutes, or until
+someone walks into a new Labyrinth. All numbers are guesses.
 
 ## Leave now or go deeper
 
