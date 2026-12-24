@@ -93,6 +93,8 @@ struct Beast {
     float regrow = 0;       // Hydra: seconds until the open stumps grow their heads again
     float pile = 0;         // Spartos: seconds it still lies as a heap of bones before it stands again
     bool risen = false;     // Spartos: it has stood up once, so the next fall is its last
+    uint8_t combo = 0;      // Spartos: leaps made in the run it is on (the bones are thrown after the last)
+    bool combo_bit = false; // Spartos: one of those leaps found something
 };
 
 // Per-kind multipliers on the ObjectiveConfig beast numbers. All guesses.
@@ -105,7 +107,11 @@ inline constexpr uint8_t kHydra = 4, kChimera = 5, kManticore = 6, kCyclops = 7,
 // The Spartos, the Labyrinth's own: it stalks, leaps with an overhead chop, and falls into bones that stand up again
 // unless a shield bash scatters them. All guesses.
 inline constexpr float kChopNear = 3.0f, kChopFar = 9.0f, kChopWindup = 0.75f, kChopLeap = 0.4f, kChopRadius = 2.2f, kChopCooldown = 4.0f;
-inline constexpr float kChopSpent = 1.2f;   // seconds it stands open to double damage after a chop that hit nobody
+inline constexpr float kChopSpent = 1.2f;   // seconds it stands open to double damage after a run of chops that hit nobody
+// A run: this many leaps, each after the first gathered quickly and aimed afresh, then it draws back and flings five
+// splinters of bone in a fan (they fly and strike as the manticore's quills do).
+inline constexpr int kChopRun = 2;
+inline constexpr float kChainWindup = 0.45f, kBoneWindup = 0.7f;
 inline constexpr int kChopDamage = 28;
 inline constexpr float kPileTime = 3.5f;
 inline constexpr int kRisenPercent = 40;    // of its health, when it stands up again
@@ -149,7 +155,7 @@ inline float beast_girth(const Beast& b) { return b.kind == kHydra ? kHydraGirth
 inline float beast_radius(const Beast& b) { return b.kind == kHydra ? 1.9f : b.kind == kCyclops ? 1.2f : b.kind == kSpartos ? 0.6f : 0.9f; }  // as drawn
 inline float beast_height(const Beast& b) { return b.pile > 0 ? 0.7f : b.kind == kCyclops ? 4.4f : b.kind == kHydra ? 3.2f : 2.5f; }  // (a heap of bones is low)  // a throw above this flies over
 // High on the wing: no blade reaches it, and neither does anything that bursts on the ground.
-inline bool beast_aloft(const Beast& b) { return b.alt >= 2; }
+inline bool beast_aloft(const Beast& b) { return beast_flies(b.kind) && b.alt >= 2; }  // (the Spartos uses alt for its stance)
 // Whether a throw passing `rise` metres above the ground under it meets the beast.
 inline bool beast_at_height(const Beast& b, float rise) {
     if (!beast_flies(b.kind)) return rise <= beast_height(b);

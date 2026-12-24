@@ -40,6 +40,7 @@ var _rooms: MazeRooms  # what stands on each room's floor and walls: it does not
 
 
 func _ready() -> void:
+	add_to_group("maze_view")
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	_prompt = Label.new()
@@ -132,14 +133,19 @@ func _hear_walls(walls: PackedByteArray, size: int) -> void:
 ## Whether no hallway leaves room (i, j).
 ## Whether nothing but open floor lies between two places (world metres).
 func sees(a: Vector2, b: Vector2) -> bool:
-	if _walls.is_empty():
-		return false
 	var steps := int(a.distance_to(b) / 0.5) + 1
 	for i in steps + 1:
-		var p := a.lerp(b, float(i) / steps) - Vector2(SHIFT, 0)
-		if not _tile_floor(_walls, _size, int(floor(p.x)), int(floor(p.y))):
+		if not open_at(a.lerp(b, float(i) / steps)):
 			return false
 	return true
+
+
+## Whether a place (world metres) is floor; everywhere up on the surface counts as open.
+func open_at(at: Vector2) -> bool:
+	if not inside(at.x):
+		return true
+	var p := at - Vector2(SHIFT, 0)
+	return not _walls.is_empty() and _tile_floor(_walls, _size, int(floor(p.x)), int(floor(p.y)))
 
 
 static func room_shut(walls: PackedByteArray, size: int, i: int, j: int) -> bool:

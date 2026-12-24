@@ -429,6 +429,7 @@ bool Sim::hit_beast(uint32_t id, int damage, uint8_t attacker) {
     if (b.hp <= 0 && b.kind == kSpartos && !b.risen) {
         b.hp = 1, b.pile = kPileTime, b.risen = true, b.alt = 2, b.chasing = false;
         b.windup = b.rush_left = b.winded = b.burn = b.chill = 0;
+        b.combo = 0, b.combo_bit = false, b.rock_left = 0;
         return true;
     }
     if (b.hp <= 0) {

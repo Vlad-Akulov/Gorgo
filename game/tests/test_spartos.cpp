@@ -97,3 +97,36 @@ TEST(spartos_chop_misses_one_who_steps_away_and_leaves_it_open) {
     r.sim.hit_beast_for_tests(r.id, 10, r.sp);
     CHECK_EQ(r.beast().hp, hp - 20);
 }
+
+// One who stands still takes both leaps of the run and then the bones.
+TEST(spartos_leaps_twice_and_then_flings_its_bones) {
+    Rig r;
+    r.stand(7.0f);
+    const int before = r.me().hp;
+    run(r.sim, kChopWindup + kChopLeap + 0.05);
+    CHECK_EQ(before - r.me().hp, kChopDamage);
+    CHECK(r.beast().windup > 0 && r.beast().combo == 1);
+    run(r.sim, kChainWindup + kChopLeap + 0.05);
+    CHECK_EQ(before - r.me().hp, 2 * kChopDamage);
+    CHECK(r.beast().windup > 0 && r.beast().combo == kChopRun);
+    CHECK_EQ(int(r.beast().alt), 3);  // the client sees it draw back to throw
+    run(r.sim, kBoneWindup + 0.3);
+    CHECK(before - r.me().hp > 2 * kChopDamage);
+    CHECK(r.beast().winded == 0);  // the run found him
+}
+
+// A shield held to the bones turns them.
+TEST(spartos_bones_ring_off_a_raised_shield) {
+    Rig r;
+    r.stand(7.0f);
+    run(r.sim, kChopWindup + kChopLeap + kChainWindup + kChopLeap + 0.1);
+    CHECK(r.beast().combo == kChopRun);
+    const int before = r.me().hp;
+    HeroInput in;
+    in.yaw = 0;  // facing east, at it
+    in.buttons = kBtnBash;  // held: the shield stays up
+    r.sim.set_hero_input(r.sp, in);
+    run(r.sim, kBoneWindup + 0.3);
+    CHECK(r.beast().combo == 0);
+    CHECK_EQ(r.me().hp, before);
+}

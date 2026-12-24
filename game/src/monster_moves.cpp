@@ -130,7 +130,7 @@ void Sim::fly_quills(Beast& b, float dt) {
             bite_unit(b, u, kVolley.damage);
             b.quills &= uint8_t(~bit);
         }
-        if (!in_maze(b.pos) && !map_->walkable(to)) b.quills &= uint8_t(~bit);  // into a crag
+        if (in_maze(b.pos) ? sight(from, dir, now - was) < now - was - 0.01f : !map_->walkable(to)) b.quills &= uint8_t(~bit);  // into a crag or a wall
     }
 }
 
@@ -213,18 +213,47 @@ bool Sim::tick_flier(Beast& b, const Hero* prey, const Unit* meat, float dt) {
     return true;
 }
 
-// It gathers itself with its aim fixed on where its prey stands, leaps there and brings the sword down: step aside, or
-// take it on the shield. A chop that bites nothing but stone leaves it spent.
+// It gathers itself with its aim fixed on where its prey stands, leaps there and brings the sword down; then again,
+// quicker, at wherever the prey has got to; then it draws back and flings its own bones. Step aside of each leap, and
+// stand between the splinters, jump them or take them on the shield. A run that bites nothing leaves it spent.
 bool Sim::tick_spartos(Beast& b, const Hero* prey, const Unit* meat, float dt) {
+    if (b.rock_left > 0) fly_quills(b, dt);
     b.rush_cd = std::max(0.0f, b.rush_cd - dt);
     b.alt = 0;
     if (b.winded > 0) {
         b.winded = std::max(0.0f, b.winded - dt);
         return true;
     }
+    // Takes aim at its prey, if it has one in reach and in sight, and gathers itself for `windup` seconds.
+    const auto aim = [&](float nearest, float windup) {
+        if (!prey && !meat) return false;
+        const Vec2 at = prey ? prey->pos : meat->pos;
+        const float d = distance(b.pos, at);
+        if (d < nearest || d > kChopFar || d < 0.05f) return false;
+        const Vec2 dir = (at - b.pos) * (1.0f / d);
+        if (sight(b.pos, dir, d) < d - 0.1f) return false;
+        b.rush_dir = dir, b.rock = at;
+        b.windup = windup;
+        return true;
+    };
+    const auto done = [&] {
+        if (!b.combo_bit) b.winded = kChopSpent;
+        b.combo = 0, b.combo_bit = false;
+        b.rush_cd = kChopCooldown;
+    };
     if (b.windup > 0) {
+        const bool bones = b.combo >= kChopRun;
         b.windup -= dt;
-        if (b.windup <= 0) b.windup = 0, b.rush_left = kChopLeap;
+        b.alt = bones ? 3 : 0;
+        if (b.windup > 0) return true;
+        b.windup = 0;
+        if (!bones) {
+            b.rush_left = kChopLeap;
+            return true;
+        }
+        b.alt = 0;
+        b.rock = b.pos + b.rush_dir * beast_radius(b), b.rock_left = kQuillRange / kQuillSpeed, b.rock_hit = 0, b.quills = 31;
+        done();
         return true;
     }
     if (b.rush_left > 0) {
@@ -235,27 +264,21 @@ bool Sim::tick_spartos(Beast& b, const Hero* prey, const Unit* meat, float dt) {
         b.rush_left -= dt;
         if (b.rush_left > 0.0001f) return true;
         b.rush_left = 0, b.alt = 0;
-        b.rush_cd = kChopCooldown;
         b.bite_cd = config_.objectives.beast_bite_period;  // the client sees it strike
-        bool bit = false;
         for (auto& [id, h] : heroes_) {
             if (!h.alive || h.shield > 0 || in_maze(h.pos) != in_maze(b.pos) || distance(h.pos, b.rock) > kChopRadius) continue;
             hurt_hero(id, shield_faces(h, b.rush_dir) ? kChopDamage / 4 : kChopDamage, 0);
-            bit = true;
+            b.combo_bit = true;
         }
         for (auto& [id, u] : units_)
-            if (u.hp > 0 && in_maze(u.pos) == in_maze(b.pos) && distance(u.pos, b.rock) <= kChopRadius) bite_unit(b, u, kChopDamage), bit = true;
-        if (!bit) b.winded = kChopSpent;
+            if (u.hp > 0 && in_maze(u.pos) == in_maze(b.pos) && distance(u.pos, b.rock) <= kChopRadius) bite_unit(b, u, kChopDamage), b.combo_bit = true;
+        ++b.combo;
+        // the next of the run, at once: another leap, or (from wherever it stands) the bones
+        if (!aim(0.0f, b.combo >= kChopRun ? kBoneWindup : kChainWindup)) done();
         return true;
     }
-    if (b.rush_cd > 0 || (!prey && !meat)) return false;
-    const Vec2 at = prey ? prey->pos : meat->pos;
-    const float d = distance(b.pos, at);
-    if (d < kChopNear || d > kChopFar) return false;
-    const Vec2 dir = (at - b.pos) * (1.0f / d);
-    if (sight(b.pos, dir, d) < d - 0.1f) return false;
-    b.rush_dir = dir, b.rock = at;
-    b.windup = kChopWindup;
+    if (b.rush_cd > 0 || !aim(kChopNear, kChopWindup)) return false;
+    b.combo = 0, b.combo_bit = false;
     return true;
 }
 
