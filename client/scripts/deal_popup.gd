@@ -10,9 +10,9 @@ const BOON_SYMBOLS := ["bow", "swords", "phalanx", "health", "home", "march", "f
 ## The words for a pact's terms. Tasks and boons number as PactTask and PactBoon in game/include/gorgo/game/gods.h.
 const TASKS := ["Slay %d beasts or monsters", "Slay %d enemy soldiers", "Put out %d beacon(s)", "Take %d treasure(s) in the Labyrinth (you are dropped in at once)",
 	"Keep a beacon lit for %d s", "Deliver %d cargo", "Raze %d Standard(s)", "Raise %d more people", "Forge %d Arms", "Earn %d silver from your cut at the counter",
-	"Send Workers or Traders to the far shrine, south-west, to hand over %d wood", "Lead %d Brutes to the altar before Athens as a sacrifice",
-	"Stand %d Pikemen together at the shrine marked on your map", "Lead %d hired blades to the shrine marked on your map, and give them up", "Stand at the shrine marked on your map for %d seconds",
-	"Send Workers or Traders to the shrine marked on your map with %d Arms", "Send your hired guards or cutthroats to the shrine marked on your map to hand over %d silver", "Lay %d pelts at the shrine marked on your map"]
+	"Send Workers or Traders to the far shrine, south-west, to hand over %d wood", "Lead %d Brutes (raised at a Pit, a bar of adamantium each) to the altar before Athens as a sacrifice",
+	"Stand %d Pikemen together at the shrine marked on your map", "Lead %d hired blades to the shrine marked on your map, and give them up", "Stand at your great work's shrine (follow its marker) for %d seconds",
+	"Send Workers or Traders to the shrine marked on your map with %d Arms", "Send your hired guards or cutthroats to the shrine marked on your map to hand over %d silver", "Lay %d pelts at your great work's shrine (follow its marker)"]
 const BOONS := [["Artemis' Hunt", "every shot looses %d more javelin or arrow, every cut is followed by another"], ["Ares' Wrath", "your blows and javelins do %d%% more damage"],
 	["Athena's Aegis", "you take %d%% less damage"], ["Asclepius' Vigour", "you have %d%% more health"], ["Hestia's Hearth", "room for %d more people"],
 	["Hermes' Road", "what the Spartan sells you earns you %d%% of its price back"], ["Ares' Banner", "your soldiers have %d%% more health"],
@@ -43,6 +43,8 @@ static func terms(o: Array) -> Dictionary:
 
 const CURSE := {Net.FACTION_SPARTA: "you are slowed", Net.FACTION_THEBES: "your income is halved for a while", Net.FACTION_ATHENS: "your income is halved for a while", Net.FACTION_MERCHANTS: "prices rise for a while"}
 const TASK_S := 300.0  # GodConfig.deal_vow_s
+const LONG_TASK := 11  # the sacrifice: three Brutes take far longer to raise (WorldEventConfig.sacrifice_vow_s)
+const LONG_TASK_S := 900.0
 const OFFER_S := 40.0  # GodConfig.deal_offer_s
 
 var _panel: PanelContainer  # the offer
@@ -107,6 +109,11 @@ func _ready() -> void:
 	_words.add_child(_words_text)
 
 
+## How long a row's task is given once taken.
+static func _window(o: Array) -> float:
+	return LONG_TASK_S if (int(round(float(o[3]) * 100.0)) & 31) == LONG_TASK else TASK_S
+
+
 func _icon(row: Control) -> Button:
 	var b := IconButton.new()
 	b.about = func() -> Dictionary: return _about.get(b, {})
@@ -128,7 +135,7 @@ func _process(_dt: float) -> void:
 			0:
 				offer = o
 			1:
-				under.append([p, mini(int(o[6]), int(p.goal)), int(ceil(float(o[4]) / 100.0 * TASK_S))])
+				under.append([p, mini(int(o[6]), int(p.goal)), int(ceil(float(o[4]) / 100.0 * _window(o)))])
 			2:
 				won.append(p)
 	var words: PackedStringArray = []
@@ -182,7 +189,7 @@ func _process(_dt: float) -> void:
 		var p := terms(offer)
 		var gods := (int(offer[5]) & 4) != 0
 		var left := int(ceil(float(offer[4]) / 100.0 * OFFER_S))
-		var body := "%s within %d minutes." % [p.task, int(TASK_S / 60.0)]
+		var body := "%s within %d minutes." % [p.task, int(_window(offer) / 60.0)]
 		var why: String = "If you take it and fail, %s." % CURSE.get(int(Net.me_faction), "you are cursed") if gods else ""
 		_task_icon.set_symbol(p.task_symbol)
 		_task_icon.set_badge(str(p.goal))

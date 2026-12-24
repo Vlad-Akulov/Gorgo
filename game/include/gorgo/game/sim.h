@@ -809,6 +809,7 @@ public:
     int gaze() const;   // Gorgon's eye: 0 shut (or no gaze on), 1 stirring, 2 open
     bool pigs() const;  // Circe's draught has taken hold: everyone above ground is a pig
     Vec2 work_site(PactTask task) const;          // where a great work is done
+    float vow_s(PactTask task) const { return task == PactTask::Sacrifice ? config_.world_events.sacrifice_vow_s : config_.gods.deal_vow_s; }
     bool offer_great_work(uint8_t player);        // the next one the seat has not been offered; false: it has none left
     // Ore laid bare where the Gods cleaved a pass: the first hero or soldier to reach it takes it.
     struct Lode {

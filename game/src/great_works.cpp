@@ -55,6 +55,10 @@ bool Sim::offer_great_work(uint8_t player) {
         if (w.task == PactTask::ShrineWood && !config_.economy.tiered) continue;
         if ((w.task == PactTask::Tithe || w.task == PactTask::TollSilver) && !shop_.exists()) continue;
         if (w.task == PactTask::WallArms && !map_->has_start("athens")) continue;
+        // Brutes come from a Pit: without one the offer would be thrown away.
+        if (w.task == PactTask::Sacrifice && config_.economy.scarce && std::none_of(buildings_.begin(), buildings_.end(), [&](const auto& b) {
+                return b.second.kind == BuildingKind::Pit && b.second.owner == player && b.second.hp > 0 && b.second.build_left <= 0;
+            })) continue;
         open.push_back(i);
     }
     if (open.empty()) return false;
@@ -81,7 +85,8 @@ void Sim::nation_turn() {
     }
     for (size_t tries = 0; tries < turn_order_.size(); ++tries) {
         const uint8_t seat = turn_order_[turns_taken_++ % turn_order_.size()];
-        if (std::any_of(deals_.begin(), deals_.end(), [&](const Deal& d) { return d.target == seat; })) continue;
+        // The sacrifice is a long vow: it does not hold up the city's other turns.
+        if (std::any_of(deals_.begin(), deals_.end(), [&](const Deal& d) { return d.target == seat && !(d.active && d.terms.task == PactTask::Sacrifice); })) continue;
         if (offer_great_work(seat)) return;
         if (const std::optional<PactTerms> terms = roll_pact(seat)) push_offer(seat, *terms, false);
         return;
@@ -109,13 +114,19 @@ void Sim::tick_great_works(float dt) {
                 for (const auto& [id, h] : heroes_) there |= h.owner == d.target && h.alive && distance(h.pos, site) <= c.work_reach;
             else
                 for (const auto& [id, u] : units_) there |= u.owner == d.target && u.hp > 0 && (u.kind == UnitKind::Worker || u.kind == UnitKind::Trader) && distance(u.pos, site) <= c.work_reach;
-            int& purse = d.terms.task == PactTask::HidePelts ? p.pelts : p.arms;
-            if (!there || purse <= 0) {
+            // His pelts are on him. An Athenian Arm is on a Workshop's rack, not in any purse.
+            int* purse = &p.pelts;
+            if (d.terms.task == PactTask::WallArms) {
+                purse = nullptr;
+                for (auto& [id, b] : buildings_)
+                    if (b.kind == BuildingKind::Workshop && b.owner == d.target && b.hp > 0 && b.stock > 0) purse = &b.stock;
+            }
+            if (!there || !purse || *purse <= 0) {
                 d.done = std::floor(d.done);
                 continue;
             }
             const float next = d.done + dt * (d.terms.task == PactTask::HidePelts ? c.hide_pelts_per_s : c.walls_arms_per_s);
-            if (std::floor(next + 0.001f) > std::floor(d.done + 0.001f)) --purse, d.done = std::floor(next + 0.001f);
+            if (std::floor(next + 0.001f) > std::floor(d.done + 0.001f)) --*purse, d.done = std::floor(next + 0.001f);
             else d.done = next;
             continue;
         }

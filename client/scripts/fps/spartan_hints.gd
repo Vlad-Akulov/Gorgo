@@ -240,6 +240,8 @@ func _process(dt: float) -> void:
 		var kind := int(o[1])
 		var p3 := Vector3(float(o[2]), 2.5, float(o[3]))
 		var d := hp.distance_to(Vector2(p3.x, p3.z))
+		if kind == 29 and int(o[6]) == Net.me_player and not MazeView.inside(hp.x):  # his great work: he has no map
+			_objs.append([Vector3(p3.x, 2.5, p3.z), Color.WHITE, "GREAT WORK  %dm" % int(d), true])
 		if kind == 15:
 			_prize = int(o[6])
 		if kind == 3:

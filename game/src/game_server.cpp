@@ -656,7 +656,7 @@ void GameServer::publish() {
         upsert(row, kTypeObjective, buf, kNodeStateSize, {float(target), 0}, 0, Faction::None);
     };
     for (const Sim::Deal& d : sim_->deals()) {
-        const float total = d.active ? config_.sim.gods.deal_vow_s : config_.sim.gods.deal_offer_s;
+        const float total = d.active ? sim_->vow_s(d.terms.task) : config_.sim.gods.deal_offer_s;
         pact_row(d.row, d.target, d.terms, int(d.left / std::max(1.0f, total) * 100.0f), (d.active ? 1 : 0) | (d.from_gods ? 4 : 0), sim_->deal_progress(d));
     }
     for (const Sim::Blessing& b : sim_->blessings()) pact_row(b.row, b.target, b.terms, 0, 2, 0);
