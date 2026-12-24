@@ -224,6 +224,7 @@ void MazeHost::regenerate() {
     sealed_ = -1, seal_left_ = 0, sealed_den_ = kByGods, chamber_rest_ = 0;
     resting_.clear(), in_room_.clear();
     beat_ = 0;
+    exit_rest_ = 0, rewarded_.clear();  // everything is to be won again: all but the vaults' adamantium, once a match each
     furnish();
 }
 

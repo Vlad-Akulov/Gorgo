@@ -299,6 +299,19 @@ static func set_load(node: Node3D, entity: String, loaded: bool, precious := "")
 		node.add_child(heap)
 	heap.visible = loaded
 
+## A raw ore waiting on a mine: the same glowing rock its carrier will wear, held over the mine where it shows at once.
+static func set_ore_mark(node: Node3D, on: bool) -> void:
+	var mark: Node3D = node.get_node_or_null("OreMark")
+	if mark == null:
+		if not on:
+			return
+		mark = Node3D.new()
+		mark.name = "OreMark"
+		mark.position = Vector3(0, 1.4, -0.81)  # (over the mine's mouth: _set_precious sets it back and up, as on a porter)
+		mark.scale = Vector3.ONE * 1.8
+		node.add_child(mark)
+	_set_precious(mark, "", "ore" if on else "")
+
 ## The loads worth hunting, told apart at a glance and lit so that they show from far off: "ore" (raw adamantium, dark
 ## rock with blue veins), "bar" (refined, pale ingots) and "fire" (a brazier of sacred fire). "" takes it away.
 static func _set_precious(node: Node3D, entity: String, kind: String) -> void:

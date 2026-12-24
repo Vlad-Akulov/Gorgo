@@ -183,6 +183,23 @@ static void test_charges_in_a_run() {
     CHECK(m->state().timer == w.cfg.chain_stun_ticks);
 }
 
+// With a run of charges set, a charge under way holds its line though its prey stands in plain sight to one side.
+static void test_a_committed_charge_cannot_be_steered() {
+    World w(42);
+    w.cfg.chain_charges = 2;
+    int c = -1;
+    for (int i = 0; i < kCells && c < 0; ++i)
+        if (w.graph.neighbour(i, 1) >= 0 && w.graph.neighbour(i, 2) >= 0) c = i;
+    CHECK(c >= 0);
+    MinotaurState s = at_cell(c, Mode::kCharge, 1);
+    s.target_id = 7;
+    auto m = Minotaur::restore(&w.graph, w.cfg, s);
+    CHECK(m.has_value());
+    const Intruder aside = at_cell_intruder(w.graph.neighbour(c, 2), 7);
+    m->step(std::span<const Intruder>(&aside, 1));
+    CHECK(m->state().dir == 1 || m->state().mode == Mode::kStunned);  // on east, not turned south (or it caught them)
+}
+
 static void test_noise_tracking_and_deafness() {
     World w(9001);
     // Find a cell pair: path distance 5..8 and no line of sight.
@@ -325,6 +342,7 @@ int main() {
     test_line_of_sight();
     test_charge_and_catch();
     test_charges_in_a_run();
+    test_a_committed_charge_cannot_be_steered();
     test_noise_tracking_and_deafness();
     test_loses_interest();
     test_many_intruders_is_order_independent();

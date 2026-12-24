@@ -69,6 +69,7 @@ void Bot::think(Sim& sim, uint8_t player) {
     else if (p->faction == Faction::Gods) think_gods(sim, player);
     else if (p->faction == Faction::Merchants) think_merchants(sim, player);
     else if (p->faction == Faction::Athens) think_athens(sim, player);
+    if (p->faction == Faction::Athens || p->faction == Faction::Merchants) break_fires(sim, player);
 }
 
 // A full city with Silver piling up hires guards, and walks them with its Traders.
@@ -189,6 +190,28 @@ void Bot::contest_event(Sim& sim, uint8_t player) {
     for (uint32_t id : star_squad_)
         if (distance(sim.units().at(id).pos, want->pos) > sim.config().world_events.site_radius * 0.6f) c.units.push_back(id);
     if (!c.units.empty()) sim.command(player, c);
+}
+
+// With all the watch-fires lit only Thebes earn: the other cities send every fighter they have to the one nearest them.
+void Bot::break_fires(Sim& sim, uint8_t player) {
+    if (!sim.all_fires_lit()) return;
+    Command c;
+    c.type = Command::Type::AttackMove;
+    Vec2 middle{};
+    for (const auto& [id, u] : sim.units()) {
+        if (u.owner != player || u.hp <= 0 || u.kind == UnitKind::Worker || u.kind == UnitKind::Trader || c.units.size() >= 64) continue;
+        c.units.push_back(id);
+        middle = middle + u.pos;
+    }
+    if (c.units.empty()) return;
+    middle = middle * (1.0f / float(c.units.size()));
+    const Beacon* near = nullptr;
+    for (const Beacon& bc : sim.beacons())
+        if (!near || distance(bc.pos, middle) < distance(near->pos, middle)) near = &bc;
+    c.target = near->pos;
+    bool far = false;
+    for (uint32_t id : c.units) far |= distance(sim.units().at(id).pos, near->pos) > 6.0f && sim.units().at(id).order == Unit::Order::Idle;
+    if (far) sim.command(player, c);
 }
 
 void Bot::think_athens(Sim& sim, uint8_t player) {
@@ -1145,8 +1168,19 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
         if (sworn)
             for (auto& [id, squad] : beacon_squads_)
                 if (id != sworn->id) squad.clear();
+        // All of them at once stops everyone else scoring: a comeback, so the last is only taken while Thebes are behind.
+        const int ours = sim.kleos(Faction::Thebes);
+        const bool behind = ours < std::max({sim.kleos(Faction::Sparta), sim.kleos(Faction::Athens), sim.kleos(Faction::Merchants)});
+        const Beacon* spare = nullptr;
+        if (!behind)
+            for (const Beacon& bc : sim.beacons())
+                if (!spare || distance(bc.pos, sim.map().start("thebes")) > distance(spare->pos, sim.map().start("thebes"))) spare = &bc;
+        if (spare) {
+            for (uint32_t u : beacon_squads_[spare->id]) dispatched_.erase(u);
+            beacon_squads_[spare->id].clear();
+        }
         for (const Beacon& bc : sim.beacons()) {
-            if (sworn && &bc != sworn) continue;
+            if ((sworn && &bc != sworn) || &bc == spare) continue;
             auto& squad = beacon_squads_[bc.id];
             for (auto it = squad.begin(); it != squad.end();) it = (sim.units().count(*it) && sim.units().at(*it).hp > 0) ? std::next(it) : squad.erase(it);
             for (const auto& [id, u] : sim.units()) {
@@ -1515,13 +1549,22 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
         for (const Stone& s : sim.stones())
             if (s.order == lit + 1 && distance(s.pos, h.pos) < 120.0f) return at(Errand::Stone, s.pos, 1.0f, s.id), plan;
     }
-    // 4b. A lit Theban beacon with no fighters beside it: put it out.
+    // 4b. A lit Theban beacon with no fighters beside it: put it out. With all of them lit nobody else earns a thing, so
+    // any of them will do, however far and however guarded: the least guarded, then the nearest.
     const Beacon* fire = nullptr;
     for (const Beacon& bc : sim.beacons()) {
         if (!bc.lit || distance(bc.pos, h.pos) > 140.0f) continue;
         int fighters = 0;
         for (const auto& [uid, u] : sim.units()) fighters += u.hp > 0 && distance(u.pos, bc.pos) <= 14.0f;
         if (fighters <= 2 && (!fire || distance(bc.pos, h.pos) < distance(fire->pos, h.pos))) fire = &bc;
+    }
+    if (!fire && sim.all_fires_lit()) {
+        int best = 0;
+        for (const Beacon& bc : sim.beacons()) {
+            int fighters = 0;
+            for (const auto& [uid, u] : sim.units()) fighters += u.hp > 0 && distance(u.pos, bc.pos) <= 14.0f;
+            if (!fire || fighters < best) fire = &bc, best = fighters;
+        }
     }
     if (fire) return at(Errand::Beacon, fire->pos, 2.5f, fire->id), plan;
     // 5. A trade post with goods worth taking.

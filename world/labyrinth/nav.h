@@ -75,7 +75,7 @@ struct MinotaurConfig {
     uint32_t track_memory_ticks = 240;  // keep hunting a noise this long
     uint32_t stun_ticks = 30;           // after charging into a wall
     uint32_t feed_ticks = 40;           // pause after catching someone
-    uint32_t chain_charges = 0;         // charges it follows a missed one with, after only a short breather
+    uint32_t chain_charges = 0;         // charges it follows a missed one with, after only a short breather; none is steered
     uint32_t chain_stun_ticks = 14;     // that breather
     uint32_t melee_cm = 130;          // anyone this near is caught, whichever side of it they are
     uint32_t horns_cm = 340;          // and this far straight ahead: it gores from where its prey can see it coming

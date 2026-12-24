@@ -270,7 +270,8 @@ void Minotaur::decide(std::span<const Intruder> intruders, StepResult& res) {
         }
     }
 
-    if (seen != nullptr) {
+    // With a run of charges set, a charge is committed: it cannot be steered once under way, so a step aside dodges it.
+    if (seen != nullptr && !(s_.mode == Mode::kCharge && eff_.chain_charges > 0)) {
         int ic = cell_of_cm(seen->x_cm, seen->y_cm);
         s_.goal = static_cast<uint16_t>(ic);
         s_.target_id = seen->id;
@@ -286,7 +287,6 @@ void Minotaur::decide(std::span<const Intruder> intruders, StepResult& res) {
             ++s_.timer;  // cells run blind
         }
     } else if (heard != nullptr) {
-        chained_ = 0;  // the scent is all it has: the run of charges is over
         s_.goal = static_cast<uint16_t>(cell_of_cm(heard->x_cm, heard->y_cm));
         s_.target_id = heard->id;
         s_.mode = Mode::kTrack;

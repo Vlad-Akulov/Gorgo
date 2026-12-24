@@ -50,6 +50,8 @@ var holder := 0  # a place to hold: the faction that has it alone, 0 = nobody
 const SIDES := {1: "Sparta", 2: "Thebes", 5: "Corinth", 8: "Athens"}
 var _ambience: CanvasLayer  # its weather and light (event_ambience.gd)
 var _banner: PanelContainer
+var _fires: Label  # the standing line while all the watch-fires burn
+var fires_lit := false
 var _title: Label
 var _tip: Label
 var _intro_t := 0.0    # while above 0, the event's panel says what has happened; after, what to do about it
@@ -104,6 +106,8 @@ func _ready() -> void:
 	col.add_child(_tip)
 	_cue = _line(20, 136)
 	_trade = _line(18, 166)
+	_fires = _line(16, 48)
+	_fires.add_theme_color_override("font_color", Color(1.0, 0.6, 0.25))
 	Net.event_received.connect(_on_event)
 	Net.world_updated.connect(_refresh)
 	Net.world_updated.connect(_watch_the_end)
@@ -584,9 +588,54 @@ func _map_middle() -> Vector2:
 const MERCHANT_RING_TIP := "Walk a caravan in: alone in the ring, it is paid like anyone."
 
 
+## All of Thebes' watch-fires burning at once stops everyone else scoring, so every seat is told when it starts, where to
+## go while it lasts, and when it ends.
+func _watch_fires(w: Dictionary) -> void:
+	var objectives: Array = w.get("objectives", [])
+	if objectives.is_empty():
+		return
+	var lit: Array = []
+	var total := 0
+	for o in objectives:
+		if int(o[1]) == 6:
+			total += 1
+			if int(o[5]) == 1:
+				lit.append(Vector2(float(o[2]), float(o[3])))
+	var all := total > 0 and lit.size() == total
+	var f := int(Net.me_faction)
+	if all != fires_lit:
+		fires_lit = all
+		if all:
+			Sfx.play("event_horn", null, 3.0)
+			_say("ALL THE WATCH-FIRES BURN: only you earn Kleos until one is put out" if f == Net.FACTION_THEBES else "ALL THE WATCH-FIRES BURN: only Thebes earn Kleos until one is put out", Color(1.0, 0.55, 0.2), URGENT)
+		else:
+			Sfx.play("fanfare", null)
+			_say("A watch-fire is out: everyone earns Kleos again", Color(1.0, 0.85, 0.45), URGENT)
+	_fires.visible = all
+	if not all:
+		return
+	var here := _map_middle()
+	var cam := get_viewport().get_camera_3d()
+	if cam != null:
+		here = Vector2(cam.global_position.x, cam.global_position.z)
+	var near: Vector2 = lit[0]
+	for at: Vector2 in lit:
+		if here.distance_to(at) < here.distance_to(near):
+			near = at
+	var how := "Hold all three with your fighters."
+	if f == Net.FACTION_SPARTA:
+		how = "Stand alone at one for 5 s. Nearest: %s." % _which_way(near)
+	elif f in [Net.FACTION_ATHENS, Net.FACTION_MERCHANTS]:
+		how = "Put fighters at one with no Theban near it. They are marked on your map."
+	elif f != Net.FACTION_THEBES:
+		how = "They are marked on the map."
+	_fires.text = "Only Thebes are scoring. " + how
+
+
 func _refresh() -> void:
 	var w: Dictionary = Net.render_world
 	_watch_hydra(w)
+	_watch_fires(w)
 	var shown := false
 	active = 0
 	for o in w.get("objectives", []):
