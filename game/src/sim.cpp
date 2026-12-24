@@ -14,7 +14,7 @@ namespace {
 const UnitStats kStats[] = {
     {},                                                // index 0 unused
     {40, 10.5f, 0.4f, 10, 0.45f, 0.5f, 15, 1.5f, 1},     // runner: fast and fragile
-    {200, 4.5f, 0.55f, 12, 0.9f, 0.6f, 30, 3.0f, 1},   // shieldwall: hold ground
+    {60, 4.5f, 0.55f, 12, 0.9f, 0.6f, 30, 3.0f, 1},   // shieldwall: hold ground
     {400, 3.5f, 0.8f, 30, 1.4f, 0.8f, 60, 5.0f, 2},    // brute: slow anchor
     {40, 5.5f, 0.4f, 0, 1.0f, 0.5f, 12, 1.5f, 1},      // worker: mines Bronze, cannot fight
     {30, 7.5f, 0.4f, 11, 1.6f, 15.0f, 40, 2.5f, 2},    // slinger: fragile, hits from 15 m (needs a clear line)
@@ -818,11 +818,11 @@ void Sim::fire_javelin_dir(Hero& h, Vec2 dir, int damage_pct, const WeaponDef& w
     } else if (best.beast) {
         strike_beast(best.id, w, dmg, dir, h.owner);
     } else if (best.unit) {
-        apply_weapon_hit(units_[best.id], w, dmg, dir, h.owner, true);  // shields, backs and the weapon's effect
+        if (!shielded(units_[best.id])) apply_weapon_hit(units_[best.id], w, dmg, dir, h.owner, false);  // backs and the weapon's effect
     } else {
         damage_building(buildings_[best.id], dmg, h.owner);
     }
-    if (w.effect == WeaponEffect::Whirl) splash(at, kWhirlRadius, dmg * kWhirlPct / 100, w, h.owner, best.id);
+    if (w.effect == WeaponEffect::Whirl) splash(at, kWhirlRadius, dmg * kWhirlPct / 100, w, h.owner, best.id, true);
 }
 
 void Sim::bash_hit(Hero& h) {

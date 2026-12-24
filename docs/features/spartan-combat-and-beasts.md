@@ -1,5 +1,6 @@
 # Spartan combat and beasts
 
+- **Shield aura:** a Shieldwall (60 health) stops every javelin, arrow and thrown axe within 5 m of it, its own side's Traders included, from any direction. Blades and the bash still land. A bash (or a maul) knocks the shield aside and drops the aura for a few seconds. Nothing is drawn on the ground: the throw rings off the unit it would have hit.
 - **Shield bash:** a Shieldwall that is rammed is stunned for 3 s and spun round, so its back (double damage) faces the hero.
 - **Where a shot counts:** anywhere a unit or beast has been in roughly the last 0.15 s, because the player aims at a
   slightly old picture. Forest tiles no longer stop shots as a block; only the drawn trunks and walls do.

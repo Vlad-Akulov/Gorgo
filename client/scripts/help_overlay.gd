@@ -32,7 +32,7 @@ const SPARTA := {
 		"Friendly factions are passed by your weapons. Enemies attack on sight; a neutral turns enemy when you hit it.",
 		"Labyrinth treasure is yours once carried out: a gate keeps it, the way out adds half. Death loses it.",
 		"Dying also spills half your pelts and adamantium.",
-		"Brutes are soft at the back. Bash a Shieldwall: it stands stunned with its back to you.",
+		"Brutes are soft at the back. Nothing you throw gets past a Shieldwall or its aura: go in and bash it.",
 		"If a crowd forms, run: you outpace any single Theban.",
 		"World events come and go: the box at the top says what each one does for you.",
 	],
