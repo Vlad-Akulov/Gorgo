@@ -48,7 +48,6 @@ inline constexpr uint8_t kBtnFire = 1, kBtnJump = 2, kBtnBash = 4, kBtnPlant = 8
 // Use: on the press, enter or leave the Labyrinth at a portal within kPortalReachM (docs/labyrinth.md, "Entering").
 inline constexpr uint8_t kBtnUse = 16;
 inline constexpr uint8_t kBtnCry = 32;      // war cry (Q)
-inline constexpr uint8_t kBtnVolley = 64;   // javelin volley (R)
 inline constexpr uint8_t kBtnNextWeapon = 128;  // cycle to the next weapon you own (rising edge)
 
 // The Labyrinth is a second layer with its own tile map. A hero inside it keeps world positions shifted by
@@ -216,9 +215,6 @@ struct AbilityConfig {
     float cry_cooldown_s = 25.0f;
     float cry_radius = 14.0f;       // metres: Theban units this close are stunned
     float cry_stun_s = 2.5f;
-    float volley_cooldown_s = 12.0f;
-    int volley_damage_pct = 60;     // of a javelin, per dart
-    float volley_spread = 0.16f;    // radians between the three darts
     // Theban troops (UnitStats holds hp, speed and the rest): the drummer's aura.
     float drum_radius = 12.0f;
     int drum_speed_pct = 20;
@@ -389,7 +385,7 @@ struct Hero {
     float guard_for = 0;  // seconds since the bash button went down, while it stays down
     int deaths = 0;    // this match, for the diminishing reward
     float javelin_cd = 0, bash_cd = 0, dash_left = 0, plant_cd = 0, hurt = 0;
-    float cry_cd = 0, volley_cd = 0;  // ability cooldowns, seconds
+    float cry_cd = 0;  // the war cry's cooldown, seconds
     uint8_t weapon = 0;               // in hand: 0 = javelin, else the WeaponBase of a bought weapon (Player::arsenal)
     bool next_weapon_was_down = false;
     bool bash_held = false;  // see HeroBody

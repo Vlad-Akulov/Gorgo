@@ -747,7 +747,6 @@ void Sim::tick_hero(Hero& h, float dt) {
 
     if (stillness_left_ <= 0 || gods_spare(h.owner)) {  // the Gods' stillness: nothing recharges
         h.cry_cd = std::max(0.0f, h.cry_cd - dt);
-        h.volley_cd = std::max(0.0f, h.volley_cd - dt);
     }
     const bool next_down = (in.buttons & kBtnNextWeapon) != 0;
     if (next_down && !h.next_weapon_was_down) cycle_weapon(h);
@@ -757,11 +756,6 @@ void Sim::tick_hero(Hero& h, float dt) {
         use_weapon(h);
     }
     if ((in.buttons & kBtnCry) && h.cry_cd <= 0 && !in_maze(h.pos)) war_cry(h);
-    if ((in.buttons & kBtnVolley) && h.volley_cd <= 0 && !in_maze(h.pos)) {
-        h.volley_cd = config_.abilities.volley_cooldown_s;
-        const float a = h.yaw, spread = config_.abilities.volley_spread;
-        for (float off : {-spread, 0.0f, spread}) fire_javelin_dir(h, direction_of(a + off), config_.abilities.volley_damage_pct);
-    }
     if (bash) bash_hit(h);
     const bool plant_down = (in.buttons & kBtnPlant) != 0;
     if (plant_down && !h.plant_was_down && !in_maze(h.pos)) plant_standard(h);
@@ -804,7 +798,7 @@ void Sim::fire_javelin(Hero& h) {
 }
 
 void Sim::fire_javelin_dir(Hero& h, Vec2 dir, int damage_pct, const WeaponDef& w) {
-    if (!in_maze(h.pos)) {  // on the surface the volley's javelins are real projectiles too
+    if (!in_maze(h.pos)) {  // on the surface javelins are real projectiles
         launch_projectile(h, w, std::atan2(dir.y, dir.x), damage_pct);
         return;
     }

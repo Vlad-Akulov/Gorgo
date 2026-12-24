@@ -80,10 +80,10 @@ TEST(messages_command_reply_carries_the_population_cap_result) {
 TEST(messages_hero_input_keeps_the_ability_buttons) {
     std::vector<HeroInput> in(1);
     in[0].seq = 1;
-    in[0].buttons = kBtnFire | kBtnCry | kBtnVolley;
+    in[0].buttons = kBtnFire | kBtnCry | kBtnUse;
     auto back = decode_inputs(encode_inputs(in));
     CHECK(back && !back->empty());
-    CHECK_EQ(int(back->back().buttons), int(kBtnFire | kBtnCry | kBtnVolley));
+    CHECK_EQ(int(back->back().buttons), int(kBtnFire | kBtnCry | kBtnUse));
 }
 
 // Every button bit survives the trip to the server, one at a time and together. A mask in the decoder once ate Tab.

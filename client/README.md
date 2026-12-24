@@ -71,6 +71,6 @@ Labyrinth: `scripts/fps/maze_view.gd`, live check `tests/e2e_maze.gd` (header ex
 Build-up and shop: HUD in `scripts/fps/spartan_hints.gd` (Spartan: keys 1-9 buy, L loots) and `scripts/rts/rts_hud.gd` (Thebes shop buttons, G sends the selection to the shop); live check `tests/e2e_trade.gd` (header explains how). The Gods have no seat: the game plays them (`game/src/bots.cpp`).
 Catalogue shared by both HUDs: `scripts/shop_items.gd` (mirrors `game/src/trade.cpp`); merchant town model: `scripts/merchant_town.gd`.
 More objectives (beasts, relic, riddle): `scripts/fps/fps_view.gd` (`_update_objectives`) and `spartan_hints.gd`; live check `tests/e2e_objectives.gd`.
-Unit animation: `scripts/unit_motion.gd` (drives UnitAnim in both views); Spartan Q war cry / R volley in `fps_view.gd` and `spartan_hints.gd`; live check `tests/e2e_troops.gd`.
+Unit animation: `scripts/unit_motion.gd` (drives UnitAnim in both views); Spartan Q war cry in `fps_view.gd` and `spartan_hints.gd`; live check `tests/e2e_troops.gd`.
 Pocket live check: `tests/e2e_pocket.gd` (header explains how). Tests: `godot --headless --path . --script tests/test_pocket_model.gd`.
 Screenshots: `xvfb-run -a godot --path . --rendering-driver opengl3 -s res://tests/shot_pocket.gd -- out.png [mode] [x,y] [unit] [near]`.
