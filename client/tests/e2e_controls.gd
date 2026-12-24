@@ -421,6 +421,22 @@ func _route_panel(key: String, act: int) -> void:
 	expect("a route row sends both ends", sent.size() == 2 and sent_cmd({"type": "move"}) and sent[1].get("then", 0) == 1)
 
 
+## One of Corinth's blades, clicked: the panel offers to pay them over. (Stood up by hand: a match may not have one in sight.)
+func _blade_menu() -> void:
+	var menu: Node = view.hud.get_node("ContextMenu")
+	view._ensure(999999, "unit", 11, "spartan_krypteia_scout", Color.GREEN, false)
+	view.inspected = {"what": "blade", "id": 999999}
+	var page: Dictionary = menu._page("blade")
+	expect("a Merchant blade has its panel", page.get("title", "") == "Corinth's cutthroat")
+	sent.clear()
+	if page.has("rows"):
+		page.rows[0].call.call()
+	expect("paying them over sends the offer", sent_cmd({"type": "trade", "act": 35, "a": 999999}))
+	view.inspected = {}
+	view.ents[999999].node.queue_free()
+	view.ents.erase(999999)
+
+
 func _click_menus(rows: Array) -> void:
 	var menu: Node = view.hud.get_node("ContextMenu")
 	var home := 0
@@ -490,6 +506,7 @@ func _test_thebes() -> void:
 	press(KEY_J, {"type": "trade", "act": 24}, "J brings the Grain home")
 	press(KEY_O, {"type": "trade", "act": 31}, "O signs the pact")
 	press(KEY_I, {"type": "trade", "act": 33}, "I hires a guard")
+	_blade_menu()
 	press(KEY_P, {"type": "trade", "act": 34}, "P makes an offering")
 	await _click_menus([["their_farm", "J  ", {"type": "trade", "act": 24}], ["their_workshop", "H  ", {"type": "move"}],
 			["exchange", "G  ", {"type": "move"}], ["spartan", "`  Relations", {}]])
@@ -565,6 +582,7 @@ func _test_athens() -> void:
 	press(KEY_Y, {"type": "trade", "act": 28}, "Y sends the Grain to market")
 	press(KEY_O, {"type": "trade", "act": 31}, "O signs the pact")
 	press(KEY_I, {"type": "trade", "act": 33}, "I hires a guard")
+	_blade_menu()
 	press(KEY_P, {"type": "trade", "act": 34}, "P makes an offering")
 	await _relations(view.relations, 2)
 	await _route_panel("Y  ", 28)
