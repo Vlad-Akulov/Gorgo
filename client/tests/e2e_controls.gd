@@ -657,6 +657,25 @@ func _test_merchants() -> void:
 		click(button(menu, row[1]), "%s: %s" % row.slice(0, 2))
 		expect("%s row '%s' sends its order" % row.slice(0, 2), sent_cmd(row[2]))
 	view.inspected = {}
+	var caravans := _own(7)
+	for i in 3000:  # (the bot may have spent the purse before the seat was taken: a ship brings more home)
+		if not caravans.is_empty():
+			break
+		if i % 40 == 0:
+			view.net.send_command({"t": "cmd", "type": "trade", "act": 5, "a": 0.0, "b": 0.0})
+		await frames(1)
+		caravans = _own(7)
+	expect("a caravan to send", not caravans.is_empty())
+	if not caravans.is_empty():
+		view.selected.clear()
+		view.selected[caravans[0]] = true
+		await frames(3)
+		var routes: Control = view.hud.get_node("RoutePanel")
+		expect("a picked caravan shows the route panel", routes.visible)
+		sent.clear()
+		click(button(routes, "%s Trade post → " % IconText.icon("post")), "caravan post route row")
+		expect("a caravan's route row sends both ends", sent.size() == 2 and sent_cmd({"type": "move"}) and sent[1].get("then", 0) == 1)
+		view.selected.clear()
 	_no_town_keys([KEY_P, KEY_V, KEY_N, KEY_M, KEY_K, KEY_U, KEY_H, KEY_T, KEY_R, KEY_Y, KEY_J, KEY_O, KEY_I])
 	await camera()
 	await help_toggles(view.help_overlay)

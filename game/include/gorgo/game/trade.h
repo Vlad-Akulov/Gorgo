@@ -116,7 +116,7 @@ struct TradeConfig {
     float road_post_m = 150.0f;      // post to post: closer pairs than this pay nothing
     float road_exchange_m = 60.0f;   // post to Exchange pays more: it is the road the Spartan crosses
     int road_traders = 3;            // only this many of a city's Traders on such roads are paid, as with workers at a mine
-    float caravan_speed_pct = 65;    // a caravan plods
+    float caravan_speed_pct = 75;    // a caravan plods: a quarter slower than a city's Trader
     int post_raid_kleos = 1;         // the hero emptying a post of four or more goods
     float post_search_m = 170.0f;    // how far an idle empty Trader will walk to a post (each city has one that near)
     std::vector<Vec2> post_spots;    // overrides (tests); empty = derived from the map

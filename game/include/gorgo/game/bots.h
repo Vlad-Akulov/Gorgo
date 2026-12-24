@@ -72,6 +72,7 @@ private:
     void think_thebes(Sim& sim, uint8_t player);
     void think_gods(Sim& sim, uint8_t player);
     void think_merchants(Sim& sim, uint8_t player);
+    void route_caravans(Sim& sim, uint8_t player);  // send idle caravans out
     void think_athens(Sim& sim, uint8_t player);
     void thebes_escorts(Sim& sim, uint8_t player);  // a Shieldwall walks with each Trader: its aura covers the cart
     void thebes_tower(Sim& sim, uint8_t player);    // spare adamantium goes into a tower on the Spartan's side of town

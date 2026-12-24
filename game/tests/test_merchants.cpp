@@ -143,6 +143,11 @@ TEST(merchants_a_ship_earns_more_when_the_port_was_busy_while_it_was_out) {
     CHECK(r.act(MerchantAction::Ship) == CommandResult::Ok);
     const uint32_t cart = r.sim.spawn_unit(r.mc, UnitKind::Trader, r.sim.port().pos);
     r.sim.give_cargo_for_tests(cart, 8);
+    Command send;
+    send.type = Command::Type::Move;
+    send.units = {cart};
+    send.target = r.sim.port().pos;
+    CHECK(r.sim.command(r.mc, send) == CommandResult::Ok);
     run(r.sim, 1.0);
     CHECK_EQ(r.sim.port().sold, 8);
     const double before = r.purse(r.mc).bronze;
@@ -287,10 +292,15 @@ TEST(merchants_caravans_are_units_that_load_at_the_shop_and_sell_at_the_port) {
     sell.type = Command::Type::Sell;
     CHECK(r.sim.command(r.sp, sell) == CommandResult::Ok);
     CHECK_EQ(r.sim.merchant().warehouse, 8);
-    run(r.sim, 1.0);
-    CHECK(r.sim.merchant().warehouse < 8);
+    Command send;  // a caravan waits to be told: the Exchange, then (by itself) on to the port
+    send.type = Command::Type::Move;
+    for (const auto& [id, u] : r.sim.units())
+        if (u.owner == r.mc && u.kind == UnitKind::Trader) send.units.push_back(id);
+    send.target = r.sim.shop().pos;
     const double silver = r.purse(r.mc).bronze;
-    run(r.sim, 60.0);
+    CHECK(r.sim.command(r.mc, send) == CommandResult::Ok);
+    run(r.sim, 30.0);
+    CHECK(r.sim.merchant().warehouse < 8);
     CHECK(r.purse(r.mc).bronze > silver);
     CHECK(r.sim.port().sold > 0);
 }

@@ -909,7 +909,6 @@ private:
     Pact pact_;
     CommandResult build_athenian(uint8_t player, const Command& c);
     bool athens_present() const;
-    bool theban_trader_farm(Unit& u);   // a caravan buys Grain at an Athenian Farm; true if it acted
     int harbour_fee(int pay, Faction seller);  // what is left of a port sale after the Merchants' fee
     void athens_sale(int grain, int arms);   // trade that counts toward the Athenian Deed
     double athens_grain_progress_ = 0;  // Grain toward the next Kleos, weighted

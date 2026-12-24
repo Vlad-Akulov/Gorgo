@@ -424,7 +424,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         u->escort = 0;  // a new order ends the escort
         u->job = 0;     // ... and the job
         const Faction city = players_[player_index].faction;
-        if (u->kind == UnitKind::Trader && (city == Faction::Thebes || city == Faction::Athens) && !deep) {
+        if (u->kind == UnitKind::Trader && (city == Faction::Thebes || city == Faction::Athens || city == Faction::Merchants) && !deep) {
             if (c.type == Command::Type::Stop) set_route(*u, 0, false);
             else set_route(*u, place_at(player_index, target), c.building == 1);  // onto a place: trade there; elsewhere: just go
         }

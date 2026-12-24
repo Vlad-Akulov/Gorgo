@@ -602,6 +602,43 @@ void Bot::think_merchants(Sim& sim, uint8_t player) {
     act(MerchantAction::Ship);
     if (sim.player(player)->bronze >= sim.festival_price() + 100) act(MerchantAction::Festival);  // Silver to spare
     if (sim.player(player)->bronze >= 100) act(MerchantAction::Caravan);  // a caravan or two keep the posts and the port busy
+    route_caravans(sim, player);
+}
+
+// Idle caravans are sent out, one kind of goods each while there are places to fetch them: Athenian Grain, Theban timber,
+// then a trade post. Each runs to the port and back.
+void Bot::route_caravans(Sim& sim, uint8_t player) {
+    std::vector<uint32_t> farms, mills, posts;
+    for (const auto& [id, b] : sim.buildings()) {
+        if (b.hp <= 0 || b.build_left > 0 || b.owner >= sim.player_count()) continue;
+        const Faction f = sim.player(b.owner)->faction;
+        if (!sim.trade_open(Faction::Merchants, f)) continue;
+        if (b.kind == BuildingKind::Farm && f == Faction::Athens) farms.push_back(id);
+        if (b.kind == BuildingKind::Sawmill && f == Faction::Thebes) mills.push_back(id);
+    }
+    int n = 0;
+    for (const auto& [id, u] : sim.units()) {
+        if (u.owner != player || u.kind != UnitKind::Trader || u.hp <= 0) continue;
+        const int slot = n++;
+        if (u.route[0] || u.order != Unit::Order::Idle) continue;
+        Vec2 to{};
+        bool have = false;
+        if (slot % 3 == 0 && !farms.empty()) to = sim.buildings().at(farms.front()).pos, have = true;
+        else if (slot % 3 == 1 && !mills.empty()) to = sim.buildings().at(mills.front()).pos, have = true;
+        else {
+            float best = 0;
+            for (const TradePost& tp : sim.posts()) {
+                const float d = distance(u.pos, tp.pos);
+                if (!have || d < best) to = tp.pos, best = d, have = true;
+            }
+        }
+        if (!have) continue;
+        Command c;
+        c.type = Command::Type::Move;
+        c.units = {id};
+        c.target = to;
+        sim.command(player, c);
+    }
 }
 
 // ---- Thebes at the shop: drills and upgrades, bought by sending one unit there ----------------------------------------

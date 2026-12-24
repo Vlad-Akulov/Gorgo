@@ -540,59 +540,9 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
 
 namespace gorgo::game {
 
-// A Trader never fights. A city's follows the route it was given (routes.cpp). A Merchants' caravan runs itself: loaded
-// it walks to the neutral port and sells, empty it works the Farms and posts. (Orders still win: this acts on an idle one.)
+// A Trader never fights: a city's, or a Merchants' caravan, follows the route it was given (routes.cpp) and nothing else.
 void Sim::tick_trader(Unit& u) {
-    if (u.order != Unit::Order::Idle || !port_.exists()) return;
-    if (players_[u.owner].faction != Faction::Merchants) return run_route(u);  // a city's Trader goes only where it is told
-    const TradeConfig& t = config_.trade;
-    const Vec2 home = shop_.pos;
-    auto go = [&](Vec2 to) { u.order = Unit::Order::Move, u.goal = to, u.path.clear(), u.repath_in = 0; };
-    if (u.cargo > 0) {
-        if (distance(u.pos, port_.pos) <= t.port_reach) {
-            if (world_event_active(WorldEventKind::SeaStorm)) return;  // the port is shut: wait out the storm
-            const int pay = u.cargo * t.port_bronze * event_pct(WorldEventKind::MarketDay) / 100;
-            const int got = pay;
-            players_[u.owner].bronze += double(got);
-            if (u.grain) festival_sale(players_[u.owner], u.cargo);
-            const double profit = double(u.cargo) * std::max(0, t.port_bronze - t.post_buy_price);  // beyond its cost price: the Merchants' profit
-            merchant_.earned += profit;
-            merchant_.kleos_carry += profit;
-            port_.sold += u.cargo;
-            pact_progress(u.owner, PactTask::Cargo, float(u.cargo));
-            u.cargo = 0, u.grain = false;
-            emit({Event::Type::PortSale, u.id, u.owner, port_.pos, {}, got});
-        } else {
-            go(port_.pos);
-        }
-        return;
-    }
-    // Empty: at a post with goods, buy; else walk to the nearest post that has some; else go back to the Exchange, where
-    // tick_merchants loads it from the warehouse.
-    Player& owner = players_[u.owner];
-    if (athens_present() && theban_trader_farm(u)) return;  // (Merchants' caravans buy Athenian Grain too, with Silver)
-    TradePost* near_post = nullptr;
-    float best = t.post_search_m;
-    for (TradePost& tp : posts_) {
-        if (tp.stock <= 0) continue;
-        const float d = distance(u.pos, tp.pos);
-        if (d < best) best = d, near_post = &tp;
-    }
-    if (near_post) {
-        if (best <= t.post_reach) {
-            const int n = std::min({near_post->stock, t.trader_cargo_cap, int(owner.bronze) / std::max(1, t.post_buy_price)});
-            if (n > 0) {
-                owner.bronze -= double(n) * t.post_buy_price;
-                near_post->stock -= n;
-                u.cargo = n;
-                return;
-            }
-        } else if (owner.bronze >= t.post_buy_price) {
-            go(near_post->pos);
-            return;
-        }
-    }
-    if (distance(u.pos, port_.pos) <= t.port_reach + 8.0f) go(home);
+    if (u.order == Unit::Order::Idle && port_.exists()) run_route(u);
 }
 
 }  // namespace gorgo::game

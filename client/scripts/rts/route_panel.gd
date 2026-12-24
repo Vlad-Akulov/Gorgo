@@ -17,6 +17,7 @@ var view
 var _col: VBoxContainer
 var _buttons: Array[Button] = []
 var _switch: Button
+var _foot: Label
 var _rows: Array = []
 
 
@@ -36,7 +37,8 @@ func _ready() -> void:
 		else:
 			view.rations_policy())
 	_col.add_child(_switch)
-	_col.add_child(UiKit.label("Road silver: 3 Traders a city. Corinth takes a cut of sales.", UiKit.FONT_SMALL, UiKit.MUTED))
+	_foot = UiKit.label("Road silver: 3 Traders a city. Corinth takes a cut of sales.", UiKit.FONT_SMALL, UiKit.MUTED)
+	_col.add_child(_foot)
 	visible = false
 
 
@@ -55,7 +57,8 @@ func _traders() -> Array:
 
 func _process(_dt: float) -> void:
 	var ids := _traders()
-	visible = not ids.is_empty() and view.side_panel == null and view.is_scarce() and view.cam != null
+	var corinth: bool = view.is_merchants()  # their counter is a side panel: this docks beside it
+	visible = not ids.is_empty() and (corinth or (view.side_panel == null and view.is_scarce())) and view.cam != null  # (a counter has no wood to tell the economy by)
 	if not visible:
 		return
 	var at := Vector2.ZERO
@@ -82,6 +85,8 @@ func _process(_dt: float) -> void:
 		b.disabled = row.why != ""
 		b.self_modulate = Color(1, 1, 1, 0.55) if b.disabled else Color.WHITE
 	var flags: Dictionary = view.match_state()
+	_switch.visible = not corinth
+	_foot.text = "No port fee, and double the profit on a load." if corinth else "Road silver: 3 Traders a city. Corinth takes a cut of sales."
 	if view.athens:
 		_switch.text = "Y  Grain goes to %s (switch)" % ("market" if int(flags.get("market_first", 0)) == 1 else "the forge")
 	else:
@@ -107,7 +112,8 @@ func _built(kind: int, own: bool) -> Array:
 	var out := []
 	for id in view.ents:
 		var e = view.ents[id]
-		if e.group in ["field", "sawmill"] and int(e.kind) == kind and e.own == own and not e.get("building", false):
+		if e.group in ["field", "sawmill"] and int(e.kind) == kind and e.own == own and not e.get("building", false) \
+				and not (view.is_merchants() and view._at_war(view._side_of(e))):
 			out.append(Vector2(e.node.position.x, e.node.position.z))
 	return out
 
@@ -153,6 +159,13 @@ func rows(at: Vector2) -> Array:
 	var p := _place("post", "Trade post")
 	var dock := _place("port", "Port")
 	var market := _place("exchange", "Exchange")
+	if view.is_merchants():
+		return [
+			_row("%s → %s" % [_place("farm", "Athenian Farm"), dock], "grain: pay 1 silver each, get 3 silver", _nearest(_built(FARM, false), at), port),
+			_row("%s → %s" % [_place("sawmill", "Theban Sawmill"), dock], "timber: pay 1 silver a wood, get 3 silver", _nearest(_built(SAWMILL, false), at), port),
+			_row("%s → %s" % [p, dock], "goods: pay 1 silver each, get 3 silver", post, port),
+			_row("%s → %s" % [market, dock], "goods the Spartan sold you, get 3 silver", shop, port),
+		]
 	var out := [_row("%s → %s" % [p, dock], "goods: pay 1 silver each, get 2 silver", post, port)]
 	var road := _best_road(posts, posts, ROAD_POST_M, at)
 	var pay := int((road[0] as Vector2).distance_to(road[1]) / ROAD_POST_M) if road else 0
