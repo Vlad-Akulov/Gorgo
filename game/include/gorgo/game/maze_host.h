@@ -215,7 +215,8 @@ private:
     std::unique_ptr<labyrinth::Minotaur> minotaur_;
     std::set<uint32_t> rewarded_;
     std::vector<Vault> vaults_;
-    uint64_t match_seed_ = 0, layout_season_ = 0;
+    uint64_t match_seed_ = 0;
+    uint32_t layout_season_ = 0;
     uint32_t respawns_ = 0;
 };
 
