@@ -260,6 +260,7 @@ func _load_map(name: String) -> void:
 		var script = load("res://scripts/map_view.gd")
 		map_view = script.new()
 		map_view.vegetation_scale = 0.55  # seen from above, full-size canopies would hide the units
+		map_view.low_relief = true        # and nor should a mountain
 		add_child(map_view)
 		map_view.load_map(path)
 		map_view.reshaped.connect(func() -> void:  # the Gods changed the ground: the minimap too
