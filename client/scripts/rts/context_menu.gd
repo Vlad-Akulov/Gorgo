@@ -160,6 +160,14 @@ func _pact_rows(rows: Array) -> void:
 		rows.append(_row("O  Sign the pact between the cities", view.sign_pact, false, "Open your side of the delivery first." if b.disabled else ""))
 
 
+## "Workers 2/3. ..." for the yard or mine that was clicked.
+func _hands(what: String) -> String:
+	var id := int(view.inspected.get("id", 0))
+	if not view.ents.has(id):
+		return what + "."
+	return "Workers %d/%d. %s." % [view.job_hands(id), view.WORKER_ROOM, what]
+
+
 func _athens(what: String) -> Dictionary:
 	var rows := []
 	var note := ""
@@ -167,7 +175,7 @@ func _athens(what: String) -> Dictionary:
 	match what:
 		"farm":
 			title = "Farm"
-			note = "Who gets the Grain your Workers grow."
+			note = _hands("Workers here grow Grain") + " Who gets it:"
 			rows = [_relations_row("Thebes"), _grain_row()]
 			_pact_rows(rows)
 		"workshop":
@@ -207,9 +215,12 @@ func _thebes(what: String) -> Dictionary:
 	var title := ""
 	var rations := _row("J  Grain goes to %s (switch)" % ("the army" if _flag("rations") == 1 else "the port"), view.rations_policy)
 	match what:
+		"mine":
+			title = "Mine"
+			note = _hands("Workers here add silver")
 		"sawmill":
 			title = "Sawmill"
-			note = "Athenian Traders buy your wood here."
+			note = _hands("Workers here cut wood") + " Athenian Traders buy your wood here."
 			rows = [_relations_row("Athens")]
 			_pact_rows(rows)
 		"home":

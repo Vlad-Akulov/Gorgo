@@ -604,6 +604,8 @@ public:
     CommandResult sell_adamant(uint8_t player, Faction to);
     int workers_on(uint32_t job, Vec2 at, float radius) const;  // Workers tasked to it and there
     int workers_at(const Node& mine) const;
+    int job_room(uint32_t job) const;  // Workers a mine, Sawmill or Farm can use; 0 for anything else
+    int hands_on(uint32_t job) const;  // living Workers given this job, there or walking
     // Test hook: hurts a hero as an enemy would (respawn protection and the diminishing reward apply).
     void damage_hero_for_tests(uint32_t hero_id, int amount);
     // Puts a unit on the map without going through a tooth field (tests only).

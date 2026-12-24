@@ -215,7 +215,7 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
     for (const auto& n : w.nodes) {
         if (!first) s += ',';
         first = false;
-        put(s, "[%u,%s,%s,%u,%u]", n.id, metres(n.s.x_cm).c_str(), metres(n.s.y_cm).c_str(), n.s.owner, n.s.progress);
+        put(s, "[%u,%s,%s,%u,%u,%u]", n.id, metres(n.s.x_cm).c_str(), metres(n.s.y_cm).c_str(), n.s.owner, n.s.progress, n.s.reserved[0]);
     }
     // Neutral objectives: [id, x, y, capture percent, cooldown seconds left]; the shop: {x, y, open, season, till}.
     s += "],\"shrines\":[";

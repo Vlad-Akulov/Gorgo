@@ -396,9 +396,20 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
     const bool deep = maze_ && in_maze(c.target);  // an order given on the Labyrinth's map moves only those below
     Vec2 target{std::clamp(c.target.x, 0.0f, map_->world_width() - 0.01f), std::clamp(c.target.y, 0.0f, map_->world_height() - 0.01f)};
     if (deep) target = {std::clamp(c.target.x, kMazeWorldX, kMazeWorldX + maze_->world_width() - 0.01f), std::clamp(c.target.y, 0.0f, maze_->world_height() - 0.01f)};
-    // A group of Workers ordered onto a job sends only as many as it can use; the rest keep what they were doing.
+    // A mine, Sawmill or Farm takes as many Workers as it can use, whether they come together or one at a time: the rest
+    // keep what they were doing, and the answer says it was full. (A builder queuing it for later is not counted yet.)
+    const auto queues = [&](const Unit& u) {
+        if (c.type == Command::Type::Stop || c.building != 1 || u.kind != UnitKind::Worker || deep) return false;
+        const auto site = buildings_.find(u.job);
+        return site != buildings_.end() && site->second.build_left > 0;
+    };
     std::vector<uint32_t> surplus;
-    if (c.type != Command::Type::Stop && c.building != 1 && !deep) surplus = surplus_workers(player_index, c.units, target);
+    if (c.type != Command::Type::Stop && !deep) {
+        std::vector<uint32_t> now;
+        for (uint32_t id : c.units)
+            if (const Unit* u = find_unit(id); u && !queues(*u)) now.push_back(id);
+        surplus = surplus_workers(player_index, now, target);
+    }
     int applied = 0;
     for (uint32_t id : c.units) {
         if (std::find(surplus.begin(), surplus.end(), id) != surplus.end()) continue;
@@ -406,14 +417,11 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         if (!u || u->owner != player_index) continue;  // not theirs: ignored, never an error that leaks what exists
         if (c.type != Command::Type::Stop && in_maze(u->pos) != deep) continue;  // no walking between the two
         // Shift on a builder: this is what it does after the site it is on, which it does not leave.
-        if (c.type != Command::Type::Stop && c.building == 1 && u->kind == UnitKind::Worker && !deep) {
-            const auto site = buildings_.find(u->job);
-            if (site != buildings_.end() && site->second.build_left > 0) {
-                const uint32_t job = job_at(player_index, target);
-                if (job && job != u->job && u->next_jobs.size() < kMaxQueuedJobs && std::find(u->next_jobs.begin(), u->next_jobs.end(), job) == u->next_jobs.end())
-                    u->next_jobs.push_back(job), ++applied;
-                if (job) continue;
-            }
+        if (queues(*u)) {
+            const uint32_t job = job_at(player_index, target);
+            if (job && job != u->job && u->next_jobs.size() < kMaxQueuedJobs && std::find(u->next_jobs.begin(), u->next_jobs.end(), job) == u->next_jobs.end())
+                u->next_jobs.push_back(job), ++applied;
+            if (job) continue;
         }
         u->next_jobs.clear();
         u->target = 0;
@@ -471,6 +479,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         }
         ++applied;
     }
+    if (!surplus.empty()) return CommandResult::QueueFull;  // some found no room (any others have their order)
     return applied > 0 ? CommandResult::Ok : CommandResult::Invalid;
 }
 
@@ -1201,21 +1210,30 @@ uint32_t Sim::job_at(uint8_t player, Vec2 at) const {
     return job;
 }
 
-// Of the Workers in one order, those a mine, Sawmill or Farm has no room for (a building site takes any number). The
-// ones already on it go first, then those with no job, then the nearest. A Worker ordered alone always goes.
+// Workers a mine, Sawmill or Farm can use; 0 for anything else (a building site takes any number).
+int Sim::job_room(uint32_t job) const {
+    if (nodes_.count(job)) return kWorkersPerMine;
+    const auto b = buildings_.find(job);
+    if (b == buildings_.end() || b->second.hp <= 0 || b->second.build_left > 0) return 0;
+    if (b->second.kind == BuildingKind::Farm) return config_.athens.workers_per_farm;
+    return b->second.kind == BuildingKind::Sawmill ? config_.economy.workers_per_sawmill : 0;
+}
+
+// The living Workers given this job, at it or still on their way.
+int Sim::hands_on(uint32_t job) const {
+    int n = 0;
+    for (const auto& [id, u] : units_) n += u.kind == UnitKind::Worker && u.hp > 0 && u.job == job;
+    return n;
+}
+
+// Of the Workers in one order, those a mine, Sawmill or Farm has no room for. The ones already on it go first, then
+// those with no job, then the nearest.
 std::vector<uint32_t> Sim::surplus_workers(uint8_t player, const std::vector<uint32_t>& ordered, Vec2 at) const {
     const uint32_t job = job_at(player, at);
     if (!job) return {};
-    int room = kWorkersPerMine;
-    Vec2 pos;
-    if (const auto n = nodes_.find(job); n != nodes_.end()) {
-        pos = n->second.pos;
-    } else {
-        const Building& b = buildings_.at(job);
-        if (b.build_left > 0) return {};
-        room = b.kind == BuildingKind::Farm ? config_.athens.workers_per_farm : config_.economy.workers_per_sawmill;
-        pos = b.pos;
-    }
+    int room = job_room(job);
+    if (room <= 0) return {};
+    const Vec2 pos = nodes_.count(job) ? nodes_.at(job).pos : buildings_.at(job).pos;
     struct Hand {
         int rank;
         float away;
@@ -1228,7 +1246,6 @@ std::vector<uint32_t> Sim::surplus_workers(uint8_t player, const std::vector<uin
         const Unit& u = it->second;
         hands.push_back({u.job == job ? 0 : u.job == 0 ? 1 : 2, distance(u.pos, pos), id});
     }
-    if (hands.size() < 2) return {};
     for (const auto& [id, u] : units_)  // those there already and not part of this order hold their places
         if (u.owner == player && u.hp > 0 && u.job == job && std::find(ordered.begin(), ordered.end(), id) == ordered.end()) --room;
     std::sort(hands.begin(), hands.end(), [](const Hand& a, const Hand& b) { return a.rank != b.rank ? a.rank < b.rank : a.away != b.away ? a.away < b.away : a.id < b.id; });
@@ -1259,7 +1276,8 @@ void Sim::next_job(Unit& u) {
         const auto b = buildings_.find(job);
         const bool site = b != buildings_.end() && b->second.hp > 0 && b->second.build_left > 0;
         const bool yard = b != buildings_.end() && b->second.hp > 0 && (b->second.kind == BuildingKind::Sawmill || b->second.kind == BuildingKind::Farm);
-        if (site || yard || nodes_.count(job)) u.job = job;  // (one that another builder finished is no longer work)
+        const bool room = site || hands_on(job) < job_room(job);  // (others may have taken the places meanwhile)
+        if ((site || yard || nodes_.count(job)) && room) u.job = job;  // (one that another builder finished is no longer work)
     }
     u.repath_in = 0;
 }
