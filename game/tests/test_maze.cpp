@@ -755,3 +755,68 @@ TEST(maze_every_visit_is_to_a_new_labyrinth_with_the_taken_vaults_still_empty) {
     for (const Vec2 den : host.dens()) in_a_den = in_a_den || distance(den, beast.home) < 0.1f;
     CHECK(in_a_den && beast.hp > 0);
 }
+
+TEST(maze_units_below_keep_their_footing_and_way_out_through_a_rebuild) {
+    MazeRig r;
+    Sim& sim = r.sim();
+    const MazeHost& host = *r.server->maze_for_tests();
+    uint8_t th = 255;
+    for (uint8_t i = 0; i < 8 && sim.player(i); ++i)
+        if (sim.player(i)->faction == Faction::Thebes) th = i;
+    // Someone has to be watching, or the server starts the match afresh after a quarter of a minute.
+    MemoryTransport cmem{r.net, Address::ipv4(10, 0, 0, 2, 7001)};
+    GameClientConfig cc;
+    cc.faction = Faction::Sparta;
+    GameClient client(cmem, cc);
+    const auto run = [&](int ticks) {
+        for (int i = 0; i < ticks; ++i) r.run(1), client.update(r.t_);
+    };
+    client.connect(Address::ipv4(10, 0, 0, 1, 7000), r.t_);
+    run(240);
+    const Vec2 shift{kMazeWorldX, 0};
+    const Vec2 gate_up = sim.maze_portals()[0].surface;
+    uint64_t s = 99;
+    const auto somewhere = [&] {  // an open spot anywhere on the present map, hallways included
+        s = s * 6364136223846793005ull + 1442695040888963407ull;
+        const Vec2 p{float(int((s >> 20) % 1600) - 800) / 10.0f, float(int((s >> 40) % 1600) - 800) / 10.0f};
+        return host.map()->nearest_walkable(p) + shift;
+    };
+    std::vector<uint32_t> ids;
+    for (int i = 0; i < 24; ++i) ids.push_back(sim.spawn_unit(th, UnitKind::Brute, {10, 10}));
+    int visits = 0;
+    for (int visit = 0; visit < 8; ++visit) {
+        for (size_t i = 0; i < ids.size(); ++i) {
+            sim.place_unit_for_tests(ids[i], somewhere());
+            Unit& u = const_cast<Unit&>(sim.units().at(ids[i]));
+            u.order = i % 2 ? Unit::Order::Move : Unit::Order::Idle;  // half are on their way somewhere
+            u.goal = somewhere();
+        }
+        sim.heal_hero(r.hero());
+        const int before = host.build_number();
+        r.walk_in();
+        visits += host.build_number() != before;
+        for (uint32_t id : ids) {
+            if (!in_maze(sim.units().at(id).pos)) continue;  // near a gate, and already out
+            const Vec2 p = sim.units().at(id).pos - shift;
+            CHECK(host.map()->walkable(p));
+            CHECK(host.map()->path_length(p, sim.maze_portals()[0].inside - shift) >= 0);
+        }
+        CHECK(sim.teleport_hero(r.hero(), gate_up));
+        r.run(6);
+    }
+    CHECK(visits == 8);
+    sim.hit_boss_for_tests(100000, 255);  // out of the way for the walk home
+    int still_below = int(ids.size());
+    for (int sec = 0; sec < 600 && still_below; ++sec) {
+        run(60);
+        still_below = 0;
+        for (uint32_t id : ids) {
+            const auto it = sim.units().find(id);
+            still_below += it != sim.units().end() && in_maze(it->second.pos);
+        }
+    }
+    CHECK(still_below == 0);
+    int out = 0;
+    for (uint32_t id : ids) out += int(sim.units().count(id));
+    CHECK(out >= 20);  // a den beast or the Minotaur may take one, as on any visit
+}
