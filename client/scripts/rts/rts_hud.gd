@@ -556,9 +556,13 @@ func _refresh() -> void:
 	# One line that always says what to do, or what is in the way.
 	if view.wiped_out():  # the server only builds beside something of yours: with nothing left there is no way back
 		sow_hint.text = "Your city has fallen: nothing is left to rebuild from. The match plays on."
-	elif not view.athens and int(me.get("fire_left", 0)) > 0:  # it will not wait
+	elif not view.athens and view.side_panel == null and int(me.get("fire_left", 0)) > 0:  # it will not wait
 		var burn := int(me.get("fire_left", 0))
-		sow_hint.text = "Sacred fire, %d:%02d left, %d%% smelted: once the caravan is at your Pit, right click it with Workers (you need a raw ore in a mine)." % [burn / 60, burn % 60, int(me.get("fire_smelt", 0))]
+		sow_hint.text = "Sacred fire in your forge, %d:%02d left. Ore stored: %d, %d%% smelted. Workers on the forge do the smelting." % [burn / 60, burn % 60, int(me.get("fire_ore", 0)), int(me.get("fire_smelt", 0))]
+	elif not view.athens and view.side_panel == null and int(me.get("fire_road", 0)) > 0:
+		sow_hint.text = "Corinth is bringing the sacred fire to your forge. Ore stored: %d." % int(me.get("fire_ore", 0))
+	elif not view.athens and view.side_panel == null and (int(me.get("fire_due", 0)) > 0 or int(me.get("fire_dock", 0)) > 0):
+		sow_hint.text = "Corinth has bought the sacred fire. Ore stored in your forge: %d." % int(me.get("fire_ore", 0))
 	elif field.is_empty():
 		sow_hint.text = "No %s: click a Worker to build one, or press B (%s)." % ["agora" if view.athens else "tooth field", view.price_text(view.build_price(2))]
 	elif field.get("building", false):

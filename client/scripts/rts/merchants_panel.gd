@@ -212,7 +212,7 @@ func _process(dt: float) -> void:
 	var at_dock := int(me.get("fire_dock", 0)) != 0
 	var landing := int(me.get("fire_due", 0))
 	var no_fire := "A ship is already bringing one." if landing > 0 else ("A sacred fire is waiting at the dock already." if at_dock else "")
-	_note_row(fire_button, "Order the sacred fire (%d Silver)" % FIRE_COST, "It lands at the dock in 30 s. Right click Thebes' Pit with a caravan to take it there.", _why(no_fire, FIRE_COST, silver))
+	_note_row(fire_button, "Order the sacred fire (%d Silver)" % FIRE_COST, "It lands at the dock in 30 s. Right click Thebes' forge with a caravan to take it there.", _why(no_fire, FIRE_COST, silver))
 	for i in 2:
 		var city: String = ["Thebes", "Athens"][i]
 		_note_row(sell_buttons[i], "Sell a bar to %s (%d)" % [city, BAR_SALE], "They pay %d Silver for one bar." % BAR_SALE, "You have no adamantium to sell." if bars <= 0 else "")

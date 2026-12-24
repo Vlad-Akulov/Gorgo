@@ -108,10 +108,19 @@ def athenian_pottery_kiln():  # a domed furnace with its mouth alight
             shape("M56 116 C56 106 64 104 66 96 C70 104 76 108 72 116 Z", GOLD, 0)]
 
 
+def theban_cracked_forge():  # a split stone hearth with its fire up
+    return [shape("M30 52 C18 36 40 32 40 14 C52 24 54 30 58 36 C62 22 74 18 74 4 C92 20 86 34 92 38 C96 34 98 30 98 24 C112 38 104 50 98 52 Z", FIRE, 4),
+            shape("M54 50 C52 40 66 38 66 26 C78 36 80 44 74 50 Z", GOLD, 0),
+            shape("M10 50 H118 V66 H10 Z", PURPLE), shape("M18 66 H110 V118 H18 Z", "#a7a09a"),
+            shape("M30 118 V94 C30 76 62 76 62 94 V118 Z", INK),
+            shape("M86 66 L76 82 L88 92 L74 118 L86 118 L98 92 L86 82 L96 66 Z", INK, 2)]
+
+
 DRAWINGS = {
     "tooth_field": tooth_field, "sawmill": sawmill, "theban_bone_forge": barracks, "theban_serpent_pit_barracks": pit,
     "tannery": tannery, "watch_tower": watch_tower, "agora_market": agora_market, "wheat_field_patch": wheat_field_patch,
     "athenian_workshop_forge": athenian_workshop_forge, "athenian_pottery_kiln": athenian_pottery_kiln,
+    "theban_cracked_forge": theban_cracked_forge,
 }
 
 if __name__ == "__main__":

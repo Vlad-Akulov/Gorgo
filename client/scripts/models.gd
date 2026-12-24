@@ -249,6 +249,7 @@ static func building_model(kind: int, owner: int) -> Array:
 		8: return ["athenian_workshop_forge", 0.65]
 		9: return ["tannery", 1.35]
 		10: return ["athenian_pottery_kiln", 0.65]  # the Craftsman's furnace
+		11: return ["theban_cracked_forge", 1.0]
 	return ["agora_market", 0.75] if owner == ATHENS_PLAYER else ["tooth_field", 1.0]
 
 const FLAG_LOADED := 0x40  # gorgo::game::kFlagLoaded: a Trader with goods on it
@@ -460,6 +461,92 @@ static func festival_dress() -> Node3D:
 
 ## What a Farm or a Workshop has waiting, stacked at its front: sheaves of Grain, or spears in a rack. Either side can see
 ## from the road whether it is worth a visit.
+static func _box(root: Node3D, size: Vector3, at: Vector3, mat: Material, turn := Vector3.ZERO) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	m.mesh = mesh
+	m.material_override = mat
+	m.position = at
+	m.rotation_degrees = turn
+	root.add_child(m)
+	return m
+
+## The cracked forge (Thebes): an old stone hearth split down its face, a broken chimney and an anvil. The flames and
+## the stored ore are put on by set_forge.
+static func _build_forge(root: Node3D) -> void:
+	var stone := _matte(Color(0.56, 0.53, 0.50))
+	var dark := _matte(Color(0.30, 0.28, 0.28))
+	var soot := _matte(Color(0.10, 0.08, 0.08))
+	var trim := _matte(Color(0.50, 0.12, 0.46))
+	var iron := _matte(Color(0.22, 0.24, 0.28))
+	_box(root, Vector3(4.6, 0.35, 4.0), Vector3(0, 0.17, 0), dark)
+	_box(root, Vector3(3.0, 1.5, 2.2), Vector3(-0.5, 1.10, -0.3), stone)        # the hearth
+	_box(root, Vector3(3.2, 0.25, 2.4), Vector3(-0.5, 1.95, -0.3), trim)        # its lip, in the city's purple
+	_box(root, Vector3(2.4, 0.08, 1.6), Vector3(-0.5, 2.10, -0.3), soot)        # the fire bed
+	_box(root, Vector3(1.0, 0.8, 0.06), Vector3(-0.9, 0.85, 0.82), soot)        # the mouth
+	# the crack: a jagged split down the face and over the lip
+	for part: Array in [[Vector3(0.25, 1.75, 0.81), 24.0], [Vector3(0.14, 1.35, 0.81), -30.0], [Vector3(0.30, 0.95, 0.81), 28.0], [Vector3(0.18, 0.55, 0.81), -22.0]]:
+		_box(root, Vector3(0.14, 0.52, 0.05), part[0], soot, Vector3(0, 0, part[1]))
+	# the chimney, snapped off, with the fallen piece beside it
+	_box(root, Vector3(0.9, 1.6, 0.9), Vector3(-1.3, 2.9, -0.8), stone)
+	_box(root, Vector3(0.45, 0.5, 0.9), Vector3(-1.52, 3.9, -0.8), stone, Vector3(0, 0, 10))
+	_box(root, Vector3(0.8, 0.6, 0.8), Vector3(-1.7, 0.6, 1.3), stone, Vector3(18, 30, 22))
+	# the anvil on its stump
+	_box(root, Vector3(0.6, 0.7, 0.6), Vector3(1.55, 0.7, 0.8), _matte(Color(0.45, 0.30, 0.16)))
+	_box(root, Vector3(1.15, 0.28, 0.45), Vector3(1.55, 1.2, 0.8), iron)
+
+## The forge's state at a glance: tall flames while the sacred fire burns in it, a lump of veined rock for each raw ore
+## waiting to be smelted.
+static func set_forge(node: Node3D, burning: bool, ore: int) -> void:
+	var unscale := 1.0 / maxf(node.scale.x, 0.01)
+	var flame: Node3D = node.get_node_or_null("Flame")
+	if flame == null and burning:
+		flame = Node3D.new()
+		flame.name = "Flame"
+		flame.scale = Vector3.ONE * unscale
+		for spec: Array in [[Vector3(-0.5, 2.9, -0.3), 0.75, 1.9, Color(1.0, 0.45, 0.1)], [Vector3(-1.15, 2.6, -0.1), 0.42, 1.1, Color(1.0, 0.6, 0.15)],
+				[Vector3(0.15, 2.65, -0.45), 0.46, 1.2, Color(1.0, 0.6, 0.15)], [Vector3(-0.45, 2.55, 0.1), 0.36, 0.9, Color(1.0, 0.9, 0.4)]]:
+			var m := MeshInstance3D.new()
+			var cone := CylinderMesh.new()
+			cone.top_radius = 0.0
+			cone.bottom_radius = spec[1]
+			cone.height = spec[2]
+			cone.radial_segments = 7
+			m.mesh = cone
+			m.material_override = _glow(spec[3])
+			m.position = spec[0]
+			flame.add_child(m)
+		_box(flame, Vector3(0.9, 0.7, 0.07), Vector3(-0.9, 0.85, 0.84), _glow(Color(1.0, 0.5, 0.1)))
+		node.add_child(flame)
+	if flame != null:
+		flame.visible = burning
+	var wanted := mini(ore, 4)
+	var pile: Node3D = node.get_node_or_null("Stock")
+	if pile == null:
+		if wanted <= 0:
+			return
+		pile = Node3D.new()
+		pile.name = "Stock"
+		pile.scale = Vector3.ONE * unscale
+		for i in 4:
+			var rock := Node3D.new()
+			rock.position = Vector3(-1.3 + i * 0.85, 0.62, 1.55)
+			var lump := SphereMesh.new()
+			lump.radius = 0.34
+			lump.height = 0.54
+			lump.radial_segments = 6
+			lump.rings = 3
+			var m := MeshInstance3D.new()
+			m.mesh = lump
+			m.material_override = _matte(Color(0.16, 0.17, 0.24))
+			rock.add_child(m)
+			_box(rock, Vector3(0.12, 0.30, 0.12), Vector3(0.08, 0.20, 0.05), _glow(Color(0.35, 0.6, 1.0)), Vector3(0, 0, -30))
+			pile.add_child(rock)
+		node.add_child(pile)
+	for i in pile.get_child_count():
+		(pile.get_child(i) as Node3D).visible = i < wanted
+
 static func set_stock(node: Node3D, kind: int, stock: int) -> void:
 	var wanted := mini((stock + 1) / 2, 6) if kind == 7 else mini(stock, 8)
 	var stack: Node3D = node.get_node_or_null("Stock")
@@ -543,6 +630,9 @@ static func _matte(c: Color) -> StandardMaterial3D:
 ## Things assembled from other assets, for entities that have no model of their own.
 static func built(entity: String) -> Node3D:
 	var root := Node3D.new()
+	if entity == "theban_cracked_forge":
+		_build_forge(root)
+		return root
 	if entity == "theban_trader":  # a Sower between the shafts of a hand cart, so it cannot be taken for a Worker
 		var puller := instance("theban_sower")
 		var cart := instance("wooden_cart")

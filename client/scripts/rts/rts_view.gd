@@ -39,17 +39,17 @@ const MAX_FIELDS := 4
 const MAX_AGORAS := 3   # AthensConfig::max_agoras (game/include/gorgo/game/athens.h)
 const BUILD_CLEAR_M := 5.0  # no building goes up closer than this to another's middle
 ## Tiered economy: [bronze, wood] per building kind (2 tooth field, 4 sawmill, 5 barracks, 6 pit). Mirrors EconomyConfig in game/include/gorgo/game/sim.h.
-const BUILD_COSTS := {2: [90, 30], 3: [120, 60, 1], 4: [80, 0], 5: [70, 60], 6: [90, 80], 7: [100, 0], 8: [160, 0], 9: [60, 30], 10: [90, 0]}
+const BUILD_COSTS := {2: [90, 30], 3: [120, 60, 1], 4: [80, 0], 5: [70, 60], 6: [90, 80], 7: [100, 0], 8: [160, 0], 9: [60, 30], 10: [90, 0], 11: [90, 70]}
 # The scarce economy, the server's default (game/src/economy.cpp): [silver, wood].
-const SCARCE_BUILD := {2: [6, 3], 3: [8, 8, 1], 4: [4, 0], 5: [5, 4], 6: [9, 6], 7: [5, 0], 8: [10, 0], 9: [4, 3], 10: [6, 0]}
+const SCARCE_BUILD := {2: [6, 3], 3: [8, 8, 1], 4: [4, 0], 5: [5, 4], 6: [9, 6], 7: [5, 0], 8: [10, 0], 9: [4, 3], 10: [6, 0], 11: [5, 4]}
 const SCARCE_UNIT := {1: [2, 0], 2: [1, 2], 3: [4, 3, 1], 4: [2, 0], 5: [3, 1], 6: [4, 2], 7: [2, 1], 9: [3, 0], 10: [2, 4, 1]}
 const RICH_UNIT := {1: [15, 0], 2: [30, 10], 3: [60, 20], 4: [12, 0], 5: [40, 13], 6: [70, 23], 7: [25, 0], 9: [70, 0], 10: [80, 26]}
-const BUILD_NAMES := {2: "tooth field", 3: "tower", 4: "sawmill", 5: "barracks", 6: "pit", 7: "farm", 8: "workshop", 9: "tannery", 10: "craftsman"}
+const BUILD_NAMES := {2: "tooth field", 3: "tower", 4: "sawmill", 5: "barracks", 6: "pit", 7: "farm", 8: "workshop", 9: "tannery", 10: "craftsman", 11: "cracked forge"}
 const ATHENS_NAMES := {2: "agora", 7: "farm", 8: "workshop", 9: "tannery", 10: "craftsman"}
 const Heading := preload("res://scripts/heading.gd")
 const HydraHeads := preload("res://scripts/hydra_heads.gd")
 var athens := false  # we are the Athens seat: same view, its own buildings and troops
-const BUILD_TINT := {7: Color(0.55, 0.75, 0.3), 8: Color(0.8, 0.55, 0.25), 4: Color(0.62, 0.42, 0.22), 5: Color(0.85, 0.3, 0.25), 6: Color(0.35, 0.3, 0.4), 9: Color(0.6, 0.45, 0.3), 10: Color(0.55, 0.62, 0.72)}
+const BUILD_TINT := {7: Color(0.55, 0.75, 0.3), 8: Color(0.8, 0.55, 0.25), 4: Color(0.62, 0.42, 0.22), 5: Color(0.85, 0.3, 0.25), 6: Color(0.35, 0.3, 0.4), 9: Color(0.6, 0.45, 0.3), 10: Color(0.55, 0.62, 0.72), 11: Color(0.8, 0.4, 0.2)}
 const MAKES := {2: [1, 4, 7], 5: [2, 5], 6: [3, 6, 10], 8: [9, 3]}  # which troops each building raises (tiered economy)
 var build_kind := 2
 var tiered := false  # sticky: the Thebes start with wood only when the server runs the tiered economy
@@ -650,7 +650,7 @@ func _on_world(w) -> void:
 		var bk := int(row[4])
 		var own := int(row[5]) == 2 and (my_player < 0 or int(row[8]) == my_player)
 		var is_field := bk == 2 or bk == 5 or bk == 6 or bk == 8   # raises troops
-		var is_sawmill := bk == 4 or bk == 7 or bk == 9 or bk == 10   # (a farm is a yard like the sawmill: workers stand at it)
+		var is_sawmill := bk == 4 or bk == 7 or bk == 9 or bk == 10 or bk == 11   # (a farm is a yard like the sawmill: workers stand at it)
 		var stock: int = int(row[10]) if row.size() > 10 else 0
 		var group := "field" if is_field else ("sawmill" if is_sawmill else ("tower" if bk == 3 else "standard"))
 		var owner := int(row[8])
@@ -673,6 +673,8 @@ func _on_world(w) -> void:
 			Models.set_stock(e.node, bk, stock)
 		if bk == 8:
 			Models.set_logs(e.node, (int(row[7]) & Models.FLAG_LOADED) != 0)
+		if bk == 11:
+			Models.set_forge(e.node, (int(row[7]) & Models.FLAG_LOADED) != 0, stock)
 		var raising: bool = (is_field or is_sawmill or bk == 3) and (int(row[7]) & 0x20) != 0   # still being built: progress is percent built
 		if e.get("building", false) and not raising and own:  # ours just finished: say so where it stands
 			hud.toast("%s is ready" % building_name(bk).capitalize())
@@ -711,7 +713,7 @@ func _on_world(w) -> void:
 			_remove(id)
 	_work_sites.clear()
 	for site in ents.values():
-		if site.group == "node" or (int(site.kind) in [4, 7, 10] and site.group == "sawmill" and not site.get("building", false)) \
+		if site.group == "node" or (int(site.kind) in [4, 7, 10, 11] and site.group == "sawmill" and not site.get("building", false)) \
 				or (site.get("building", false) and site.model.has_node("Works") and site.model.get_node("Works").is_in_group(Construction.GROUP)):
 			_work_sites.append(site.node.position)
 	_update_fog()
@@ -1067,13 +1069,15 @@ func build_blocked(bk: int) -> String:
 	if athens:
 		if int(me().get("bronze", 0)) < cost[0]:
 			return "Needs %d %s." % [cost[0], coin()]
-		if bk == 3 or bk == 4 or bk == 5 or bk == 6:
+		if bk == 3 or bk == 4 or bk == 5 or bk == 6 or bk == 11:
 			return "Athens build agoras (B), farms (V) and workshops (N)."
 		if (bk == 2 and count_own(2) >= MAX_AGORAS) or (bk == 7 and count_own(7) >= 5) or (bk == 8 and count_own(8) >= 2) or (bk == 9 and count_own(9) >= 1) or (bk == 10 and count_own(10) >= 1):
 			return "That is as many as you may build."
 		return ""
 	if bk == 7 or bk == 8 or bk == 10:
 		return "Only Athens build that."
+	if bk == 11 and count_own(11) >= 1:
+		return "One forge is enough."
 	if bk == 9 and count_own(9) >= 1:
 		return "One tannery is enough."
 	if bk == 2 and count_own(2) >= MAX_FIELDS:
@@ -1916,7 +1920,7 @@ func inspected_at():
 		return null
 	return ents[id].node.position
 
-const PLACES := {2: "home", 4: "sawmill", 7: "farm", 8: "workshop", 10: "craftsman"}  # building kinds with a trade choice of their own
+const PLACES := {2: "home", 4: "sawmill", 7: "farm", 8: "workshop", 10: "craftsman", 11: "forge"}  # building kinds with a trade choice of their own
 
 ## The thing under the cursor that is not one of ours to select: a yard, a rival's building, the Spartan, the port
 ## or the Exchange. Empty when there is nothing there.
@@ -1940,10 +1944,8 @@ func _pick_place(screen: Vector2) -> Dictionary:
 		elif e.group in ["field", "sawmill"] and PLACES.has(int(e.kind)):
 			if e.own:
 				what = PLACES[int(e.kind)]
-			elif int(e.kind) in [4, 7, 8, 10]:
+			elif int(e.kind) in [4, 7, 8, 10] or (int(e.kind) == 11 and is_merchants()):
 				what = "their_" + str(PLACES[int(e.kind)])
-		elif e.group == "field" and int(e.kind) == 6 and not e.own and is_merchants():
-			what = "their_pit"
 		elif e.group == "node" and side_panel == null and not athens:
 			what = "mine"
 			reach = 4.0
@@ -2086,6 +2088,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_V: start_build(7 if athens else 4)
 			KEY_N: start_build(8 if athens else 5)
 			KEY_M: start_build(10 if athens else 6)
+			KEY_Y when not athens and side_panel == null: start_build(11)
 			KEY_K: start_build(9)
 			KEY_U: start_build(3)
 			KEY_ESCAPE:
@@ -2267,7 +2270,7 @@ func _job_spots(anyone := false) -> Array:
 		return spots
 	for id in ents:
 		var e = ents[id]
-		var site: bool = e.own and e.group in ["field", "sawmill"] and (e.get("building", false) or int(e.kind) in [4, 7, 10] or (int(e.kind) == 6 and not athens))
+		var site: bool = e.own and e.group in ["field", "sawmill"] and (e.get("building", false) or int(e.kind) in [4, 7, 10, 11])
 		if site or (e.group == "node" and not athens):
 			spots.append(e.node.position)
 	return spots
@@ -2297,7 +2300,7 @@ func _stop_spots() -> Array:
 			fits = k == 7 or (k == 4 and e.group == "sawmill")
 		if k == 10 and not athens:  # the ore run
 			fits = true
-		if k == 6 and is_merchants() and not e.own:  # the fire run
+		if k == 11 and not athens and (e.own or is_merchants()):  # Traders bring it ore, caravans the sacred fire
 			fits = true
 		if fits:
 			spots.append(e.node.position)
@@ -2348,17 +2351,17 @@ func escort(id: int) -> bool:
 	hud.toast("Escorting the Trader: they follow it and fight whoever comes at it")
 	return true
 
-## A Theban Pit: an order onto it, from a caravan, is the fire run.
+## The Theban forge: an order onto it, from a caravan, is the fire run (from a Theban Trader, the ore run).
 func _fire_spot(at: Vector3) -> bool:
 	for e in ents.values():
-		if not e.own and e.group == "field" and int(e.kind) == 6 and e.node.position == at:
+		if not e.own and e.group == "sawmill" and int(e.kind) == 11 and e.node.position == at:
 			return is_merchants()
 	return false
 
 ## A Craftsman, or a mine with raw ore in it: an order onto either is the ore run.
 func _ore_spot(at: Vector3) -> bool:
 	for e in ents.values():
-		if e.node.position == at and ((e.group == "node" and e.get("ore", false)) or (e.group == "sawmill" and int(e.kind) == 10)):
+		if e.node.position == at and ((e.group == "node" and e.get("ore", false)) or (e.group == "sawmill" and int(e.kind) in [10, 11])):
 			return true
 	return false
 
@@ -2563,9 +2566,9 @@ func _order(g: Vector3, site: Variant, stop: Variant, type: String, then: bool, 
 	if stop != null:  # Traders picked and a place to trade at clicked: that is their route (Shift: its other end)
 		g = stop
 		if _fire_spot(stop):
-			hud.toast("Fire run set: the caravan takes each sacred fire to this Pit")
+			hud.toast("Fire run set: the caravan takes each sacred fire to this forge")
 		elif _ore_spot(stop):  # the ore run has no other end to set
-			hud.toast("Ore run set: each raw ore goes to the Craftsman")
+			hud.toast("Ore run set: each raw ore goes there")
 		else:
 			hud.toast("Route changed: the Trader works between those two" if then else "Trade route set. Shift + right click another place to set its other end")
 	if stop != null and _shut(stop):

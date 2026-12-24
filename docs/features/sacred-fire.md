@@ -1,17 +1,23 @@
-# The sacred fire: Corinth and Thebes
+# The sacred fire and the cracked forge: Corinth and Thebes
 
 Scarce economy only. The other two routes to adamantium run through Athens (adamantium-raw.md).
 
-1. Corinth buys a fire (L, 4 silver). A ship lands it at the dock 30 s later.
-2. A caravan right clicked onto a Theban Pit fetches it. It burns for 2 minutes from the moment it is picked up. The
-   walk from the dock is under a minute on the maps measured (35 to 225 m).
-3. At the Pit, up to three Theban Workers sent to it smelt one of Thebes' own raw ores (one lying in a mine) for 30
-   Worker-seconds. If the fire goes out first, the ore stays where it was and the fire is wasted.
-4. Thebes get a bar at once. Corinth's bar rides home with the caravan, at half speed, and counts when it reaches the
-   Exchange.
+1. Thebes build the **cracked forge** (Y, or the Worker's menu; 5 silver and 4 wood, one of them). A Theban Trader right
+   clicked onto the forge fetches each raw ore that turns up in the mines, and any number wait there.
+2. Corinth buys a fire (L, 4 silver). A ship lands it at the dock 30 s later.
+3. A caravan right clicked onto the forge fetches it. The fire burns for 3 minutes from the moment it reaches the forge
+   (not on the road).
+4. While it burns, up to three Theban Workers sent to the forge smelt the stored ores one after another, 30
+   Worker-seconds each. Every ore is a bar for Thebes at once and a bar for Corinth. Ore not smelted when the fire goes
+   out stays in the forge for the next one.
+5. The caravan waits at the forge and, when the fire is out, carries all of Corinth's bars home at half speed. They count
+   when they reach the Exchange.
 
-A caravan with the fire walks at its usual pace and carries a burning brazier. If it dies the fire is lost. Whoever cuts
-down a caravan carrying a bar takes the bar.
+A caravan with the fire walks at its usual pace and carries a burning brazier. If it dies on the way the fire is lost.
+Whoever cuts down a caravan carrying bars takes them.
+
+The forge shows its state: flames while the fire burns, a lump of ore for each one stored (four at most). Click it for
+the count, the fire's time left and who it is waiting on.
 
 Corinth sells a bar to a city for 10 silver (N, M); a city holding two is sold no more. The margin over the 4 paid counts
 double towards Corinth's Deed.

@@ -14,7 +14,7 @@ const WORKSHOP := 8
 const SAWMILL := 4
 const TOOTH_FIELD := 2
 const CRAFTSMAN := 10
-const PIT := 6
+const FORGE := 11
 
 var view
 var _grid: GridContainer
@@ -217,10 +217,10 @@ func rows(at: Vector2) -> Array:
 	return out
 
 
-## The fire run, likewise one order, onto the Theban Pit.
+## The fire run, likewise one order, onto the Theban forge.
 func _fire_row(from: String, source: Variant, at: Vector2) -> Dictionary:
-	var pit = _nearest(_built(PIT, false), at)
-	var row := _row("%s → Theban Pit" % from, "the sacred fire: a bar each, and yours must be carried home", pit, pit, "Thebes have no Pit yet." if pit == null else "")
+	var forge = _nearest(_built(FORGE, false), at)
+	var row := _row("%s → Theban forge" % from, "the sacred fire: a bar each for every ore smelted, and yours must be carried home", forge, forge, "Thebes have no forge yet." if forge == null else "")
 	row["one"] = true
 	return row
 
