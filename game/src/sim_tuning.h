@@ -21,6 +21,7 @@ inline constexpr float kBashJumpGrace = 0.15f;  // a jump this soon after a bash
 inline constexpr float kSlingerCrowded = 7.0f;   // metres: nearer than this a slinger gives ground between stones
 inline constexpr float kBackpedal = 0.7f;        // of walking speed while facing the hero
 inline constexpr float kDrummerCrowded = 10.0f;  // metres: an idle drummer keeps this far from the hero
+inline constexpr float kBallistaMuzzle = 1.0f;  // metres above the ground its bolt leaves from
 inline constexpr float kSlingLead = 0.5f;        // of the stone's flight: half of where a running hero will be
 inline constexpr float kFanFrom = 4.0f, kFanTo = 25.0f, kFanWidth = 6.0f, kFanPack = 8.0f;  // a pack comes in from the sides
 inline constexpr float kWallFrom = 5.0f, kWallTo = 25.0f;  // Shieldwalls this far out form up before closing

@@ -359,6 +359,7 @@ void GameServer::publish() {
         s.owner = u.owner;
         s.pack(out);
         upsert(id, kTypeUnit, buf, kUnitStateSize, u.pos, u.owner, Faction::Thebes);
+        if (u.kind == UnitKind::Ballista) vis_.back().eyes = stats_of(u.kind).reach + 3.0f;
     }
     for (const auto& [id, h] : sim_->heroes()) {
         HeroState s;
@@ -842,7 +843,8 @@ bool GameServer::interested(uint16_t client, const net::EntityInfo& e) const {
     for (const Vis& o : vis_) {
         if ((o.type != kTypeUnit && o.type != kTypeBuilding) || o.faction != Faction::Thebes || rival_city(peer.player, o.owner)) continue;
         const Vec2 d = v.pos - o.pos;
-        if (d.x * d.x + d.y * d.y <= r * r) return true;
+        const float see = std::max(r, o.eyes);
+        if (d.x * d.x + d.y * d.y <= see * see) return true;
     }
     return false;
 }

@@ -663,6 +663,22 @@ TEST(sim_a_bash_breaks_the_shield_for_a_few_seconds) {
     CHECK(s.units().at(id).shield_broken <= 0);
 }
 
+TEST(sim_a_ballista_outranges_the_spartan_and_shoots_him_from_beyond_his_throw) {
+    Sim s(open_field());
+    s.add_player(Faction::Sparta, "s", false);
+    const uint8_t th = s.add_player(Faction::Thebes, "t", false);
+    s.begin_match();
+    const Hero& hero = s.heroes().begin()->second;
+    s.teleport_hero(hero.id, {10.0f, 30.0f});
+    const uint32_t id = s.spawn_unit(th, UnitKind::Ballista, Vec2{62.0f, 30.0f});  // 52 m off
+    CHECK(distance(s.units().at(id).pos, hero.pos) > 45.0f);
+    run(s, 4.0);  // past any protection after spawning
+    const int hp = hero.hp;
+    run(s, 6.0);
+    CHECK(hero.hp < hp || !hero.alive);
+    CHECK(distance(s.units().at(id).pos, Vec2{62.0f, 30.0f}) < 1.0f);  // it shot from where it stood
+}
+
 TEST(sim_a_group_sent_to_a_mine_sends_only_as_many_as_it_uses) {
     Sim s(arena());
     s.add_player(Faction::Sparta, "a", false);

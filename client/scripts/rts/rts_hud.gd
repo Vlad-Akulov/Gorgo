@@ -30,6 +30,7 @@ const SOW := [
 	{"kind": 5, "name": "Slinger", "cost": 40, "key": "5"},
 	{"kind": 6, "name": "Drummer", "cost": 70, "key": "6"},
 	{"kind": 7, "name": "Trader", "cost": 25, "key": "7"},
+	{"kind": 10, "name": "Ballista", "cost": 80, "key": "8"},
 ]
 
 var view
@@ -180,7 +181,7 @@ func _ready() -> void:
 	sow_hint = _label("", 14, Color(1, 0.9, 0.6))
 	sow_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(sow_hint)
-	var brow := HBoxContainer.new()
+	var brow := HFlowContainer.new()  # wraps rather than run off a narrow screen
 	col.add_child(brow)
 	for s in (SOW_ATHENS if view.athens else SOW):
 		var b := Button.new()
@@ -454,7 +455,7 @@ func _refresh() -> void:
 	var counts = view.selection_counts()
 	var total := 0
 	var parts := []
-	var kind_names := {1: "Runner", 2: "Shieldwall", 3: "Brute", 4: "Worker", 5: "Slinger", 6: "Drummer", 7: "Trader", 9: "Hoplite"}
+	var kind_names := {1: "Runner", 2: "Shieldwall", 3: "Brute", 4: "Worker", 5: "Slinger", 6: "Drummer", 7: "Trader", 9: "Hoplite", 10: "Ballista"}
 	for k in kind_names:
 		if counts.get(k, 0) > 0:
 			total += counts[k]
@@ -607,13 +608,13 @@ func _locked(kind: int, me: Dictionary, season: int) -> bool:
 	if view.athens:
 		return false
 	if view.is_tiered():
-		return kind == 5 or kind == 6 if season <= 2 else false
+		return kind in [5, 6, 10] if season <= 2 else false
 	if season > 2:
 		return false
 	match kind:
 		2: return int(me.get("shield_drill", 0)) == 0
 		3: return int(me.get("brute_drill", 0)) == 0
-		5, 6: return true
+		5, 6, 10: return true
 	return false
 
 

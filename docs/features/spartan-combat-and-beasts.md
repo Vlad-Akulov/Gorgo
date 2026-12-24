@@ -1,6 +1,7 @@
 # Spartan combat and beasts
 
 - **Shield aura:** a Shieldwall (60 health) stops every javelin, arrow and thrown axe within 5 m of it, its own side's Traders included, from any direction. Blades and the bash still land. A bash (or a maul) knocks the shield aside and drops the aura for a few seconds. Nothing is drawn on the ground: the throw rings off the unit it would have hit.
+- **Ballista:** a Theban engine raised at the Pit for a bar of adamantium (with 2 silver, 4 wood). 200 health, walks at 3 m/s, and shoots a bolt 55 m for 35 damage every 3.5 s; the Spartan throws 45 m. The bolt takes about 1.5 s to arrive at full range, so it can be stepped out of or caught on the shield. Its crew sees as far as it shoots.
 - **Shield bash:** a Shieldwall that is rammed is stunned for 3 s and spun round, so its back (double damage) faces the hero.
 - **Where a shot counts:** anywhere a unit or beast has been in roughly the last 0.15 s, because the player aims at a
   slightly old picture. Forest tiles no longer stop shots as a block; only the drawn trunks and walls do.

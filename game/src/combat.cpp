@@ -37,6 +37,7 @@ constexpr int kPierceMax = 3;
 Vec2 dir_of(float a) { return {std::cos(a), std::sin(a)}; }
 float dot2(Vec2 a, Vec2 b) { return a.x * b.x + a.y * b.y; }
 float unit_height(float radius) { return radius * 3.6f + 0.65f; }  // a little over the model's head
+float unit_height(UnitKind k) { return k == UnitKind::Ballista ? 1.5f : unit_height(stats_of(k).radius); }  // the ballista is long and low
 constexpr float kTrunkHeight = 2.5f;
 float segment_distance(Vec2 p, Vec2 a, Vec2 b) {
     const Vec2 ab = b - a;
@@ -412,7 +413,7 @@ void Sim::tick_projectiles(float dt) {
                 const float r = stats_of(u.kind).radius + 0.3f;
                 // anywhere it has been in the last moment counts: the player aims at a slightly old picture
                 if (segment_distance(p.pos, u.seen, u.pos) > r) continue;
-                if (p.z - map_->ground_height(u.pos) > unit_height(stats_of(u.kind).radius)) continue;  // sailed over its head
+                if (p.z - map_->ground_height(u.pos) > unit_height(u.kind)) continue;  // sailed over its head
                 if (std::find(p.passed.begin(), p.passed.end(), id) != p.passed.end()) continue;
                 int dmg = p.damage;
                 if (p.from_ground - map_->ground_height(u.pos) > kHighGround) dmg = dmg * kHighGroundPct / 100;
