@@ -10,7 +10,7 @@ tactics, economy) in one shared world.
 - **Thebes:** a strategy city that starts with almost nothing and answers the Spartan with doctrines.
 - **Athens:** a strategy city that grows Grain, makes Arms and sells them to Thebes, or won't.
 - **The Gods:** not a seat. The game plays them: omens, curses, reshaped ground and pacts.
-- **The Merchants:** run the shop, ships and caravans.
+- **Corinth:** run the shop, ships and caravans.
 
 Empty seats are played by bots, and you can also just watch. See [docs/features/athens.md](docs/features/athens.md) and
 [docs/features/doctrines.md](docs/features/doctrines.md).

@@ -28,7 +28,7 @@ func _ready() -> void:
 const MENU_SEATS := [
 	[1, "Sparta: the hero", "First-person raids for glory. Needs the cities to buy what you hunt.", "fps", false],
 	[2, "Thebes: the Sown Men", "Strategy army. Needs Athens for Arms, Sparta for pelts and adamantium.", "rts", false],
-	[5, "The Merchants", "Prices, cargo, caravans. Needs Sparta and the cities to buy and sell.", "merchants", false],
+	[5, "Corinth", "Prices, cargo, caravans. Needs Sparta and the cities to buy and sell.", "merchants", false],
 	[8, "Athens: the City League", "Farm and forge to win on trade. Needs Thebes to buy, Sparta for pelts.", "athens", false],
 	[6, "Spectate", "No seat: the bots play and you see everything, with a free camera.", "spectate", false],
 	[0, "Demo: Sparta, no server", "Try the Spartan offline against a scripted world.", "fps", true],

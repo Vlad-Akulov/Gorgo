@@ -99,7 +99,7 @@ still smuggle Arms at the Exchange for twice the price?
 As Athens, try **Y** (send Grain to the market, not the forge) during a festival. While you and Thebes are enemies, their
 fighters can seize your loaded carts: did you escort them?
 
-Once your city is full and Silver piles up, press **I** to [hire a Merchant guard](features/hired-guards.md). Was 120
+Once your city is full and Silver piles up, press **I** to [hire a Corinthian guard](features/hired-guards.md). Was 120
 silver the right price, and did you send him with a Trader or keep him at home?
 
 With Silver to spare and the other city's goods, press **P** for an [offering at Delphi](features/offering.md). Thebes:
@@ -109,7 +109,7 @@ Loaded carts, sacks on porters' backs, spears and logs at a Workshop: could you 
 
 ## Then: the other seats (5 minutes each)
 
-- **Merchants.** A ship now pays more when the port was busy while it was out, and one sails on credit if you are broke
+- **Corinth.** A ship now pays more when the port was busy while it was out, and one sails on credit if you are broke
   ([charters](features/charters.md)): did you watch the port, and were you ever stuck?
   Keys 1-5 raise a price (Shift lowers), S ship (stop, with units selected), C caravan, G guard, B boycott, V festival. Key 5 is the
   cut you take when either city sells at the port ([features/harbour-fee.md](features/harbour-fee.md)); a

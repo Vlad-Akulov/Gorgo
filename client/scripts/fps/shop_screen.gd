@@ -411,7 +411,7 @@ func _buying(me: Dictionary, shop: Dictionary) -> VBoxContainer:
 	if not open_now:
 		head = "The Exchange is shut: it has been looted"
 	elif withheld & 8:
-		head = "Upgrades: the Merchants are boycotting you"
+		head = "Upgrades: Corinth is boycotting you"
 	elif standing > 0:
 		head = "Upgrades   (%d%% off for you)" % standing
 	col.add_child(UiKit.label(head, UiKit.FONT_HEAD, UiKit.accent_text()))

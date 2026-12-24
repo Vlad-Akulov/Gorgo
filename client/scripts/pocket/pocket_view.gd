@@ -25,7 +25,7 @@ const COL_OVERWATCH := Color(1.0, 0.62, 0.15, 0.10)
 const COL_GOLD := Color("e7c14a")
 const UNIT_HP := 400.0              # an Argo unit's full health (world/pocket)
 const GUARDIAN_ID := 0xF000         # intruder ids from here are the star's guardians
-const PATRONS := {1: "Sparta", 2: "Thebes", 5: "the Merchants", 8: "Athens"}
+const PATRONS := {1: "Sparta", 2: "Thebes", 5: "Corinth", 8: "Athens"}
 
 var feed: PocketFeed
 var selected := 0
@@ -439,7 +439,7 @@ func _draw_clock(font: Font) -> void:
 		draw_multiline_string(font, Vector2(x, 260), str(ENDINGS.get(s["status"], s["status"])), HORIZONTAL_ALIGNMENT_LEFT, w, 18, 3, Color("ff7a6a") if s["status"] != "won" else Color("6fe36f"))
 		draw_multiline_string(font, Vector2(x, 340), "Another star rises soon.", HORIZONTAL_ALIGNMENT_LEFT, w, 12, 2, Color(1, 1, 1, 0.65))
 	draw_string(font, Vector2(x, 400), "SAILING FOR", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, COL_GOLD)
-	draw_string(font, Vector2(x, 420), str(PATRONS.get(feed.patron, "")).capitalize() if feed.patron != 5 else "The Merchants", HORIZONTAL_ALIGNMENT_LEFT, int(w), 15, Color.WHITE)
+	draw_string(font, Vector2(x, 420), str(PATRONS.get(feed.patron, "")).capitalize() if feed.patron != 5 else "Corinth", HORIZONTAL_ALIGNMENT_LEFT, int(w), 15, Color.WHITE)
 	draw_multiline_string(font, Vector2(x, 440), IconText.mark("A star won is Kleos for them. Their people never block it."), HORIZONTAL_ALIGNMENT_LEFT, w, 11, 3, Color(1, 1, 1, 0.65))
 	draw_multiline_string(font, Vector2(x, 494), "Q  Next star: %s" % PATRONS.get(feed.next_patron, ""), HORIZONTAL_ALIGNMENT_LEFT, w, 12, 2, Color(1, 1, 1, 0.85))
 
