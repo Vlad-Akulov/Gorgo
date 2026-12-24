@@ -43,7 +43,12 @@ out, why. Once a player knows the pictures there is nothing to read.
 - The Spartan's shop sells squares with a drawing, level and price; what each does is in the pop-up.
 - Corinth's counter is a grid of symbols; each price is a symbol with its percent and - / +.
 
+## Layout
+
+The line of keys runs along the very bottom, outside the order panel and between the minimap and Relations, so the
+panel is only as wide as its buttons. The builder's menu is four wide. The spectator's camera jumps are icons.
+
 ## Still in words
 
-Selling rows in the shop (they are amounts), short news lines, the Spartan's HUD, the spectator's camera buttons, the
+Selling rows in the shop (they are amounts), short news lines, the Spartan's HUD, the
 Trader-route and help pop-ups themselves.
