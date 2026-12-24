@@ -7,6 +7,18 @@ extends RefCounted
 static var _tex_cache := {}
 
 
+## The dock's line out from the quay, in the port model's own x and z (see tools/assets/blender/harbour.py).
+const DOCK_PATH: Array[Vector2] = [Vector2(2.0, 0.6), Vector2(1.0, 7.0), Vector2(-3.0, 12.5), Vector2(-9.0, 15.5)]
+
+## Whether that spot (x and z on the ground) is on the dock of the placed port `dock`.
+static func on_dock(dock: Node3D, at: Vector2) -> bool:
+	var local := dock.transform.affine_inverse() * Vector3(at.x, dock.position.y, at.y)
+	var p := Vector2(local.x, local.z)
+	for i in DOCK_PATH.size() - 1:
+		if Geometry2D.get_closest_point_to_segment(p, DOCK_PATH[i], DOCK_PATH[i + 1]).distance_to(p) <= 2.2:
+			return true
+	return false
+
 static func _tex(kind: String) -> ImageTexture:
 	if _tex_cache.has(kind):
 		return _tex_cache[kind]

@@ -1,10 +1,11 @@
-"""The port: a stone quay, timber piers on piles, moored ships, a stoa for the goods, a crane, cargo and nets, a
-lighthouse and a trident column at the harbour mouth.
+"""The port: a stone quay, one long crooked timber dock on piles with ships moored along it, a stoa for the goods, a
+crane, cargo and nets, a handful of shacks and a lighthouse at the harbour mouth.
     python tools/assets/blender/harbour.py            # writes assets/models/harbour_port.glb
 
 Everything is laid out in the game's own axes, about the point where the shore meets the port: x along the coast,
-y up, z out to sea (negative z is land). What stands on the land and blocks walking is listed again, as circles, in
-GameMap::add_port_solids (game/src/map.cpp): move one, move the other.
+y up, z out to sea (negative z is land). What stands on the land and blocks walking is listed again, as boxes, in
+GameMap::add_port_blocks (game/src/map.cpp), and the dock's line in GameMap::on_dock there and Landmarks.DOCK_PATH
+(client/scripts/landmarks.gd), which is what a click on it goes by: move one, move the other.
 """
 import math
 import os
@@ -156,7 +157,8 @@ def quay():
     x = -18.2
     while x < 18.0:
         w = R.uniform(1.3, 2.2)
-        block(x + w / 2, 0.26, 0.45, w - 0.06, 0.16, 1.5, shade(STONE_L), bevel=0.05)
+        block(x + w / 2, 0.26 + R.uniform(-0.02, 0.02), 0.45 + R.uniform(-0.22, 0.22), w - 0.06, 0.16, 1.5,
+              shade(STONE_L, 0.09), yaw=R.uniform(-0.06, 0.06), bevel=0.05)
         x += w
     # paving of the landing, laid flush enough to walk on
     for iz, z in enumerate((-0.85, -1.85, -2.75)):
@@ -171,31 +173,80 @@ def quay():
               shade(STONE_D), sides=10)
 
 
-# ---- the piers ---------------------------------------------------------------------------------------------------
+# ---- the dock ----------------------------------------------------------------------------------------------------
 
-def pier(cx, length, width=2.4):
-    z = 1.0
-    while z < 1.0 + length:  # deck planks, none quite square
+DOCK = ((2.0, 0.6), (1.0, 7.0), (-3.0, 12.5), (-9.0, 15.5))  # (x, z), from the quay out to the head
+DOCK_W = 2.7
+
+
+def dock_at(d):
+    """The point `d` metres along the dock and its heading (a yaw: 0 is straight out to sea), bends rounded off."""
+    p = [V((x, 0, z)) for x, z in DOCK]
+    p = [p[0] * 2 - p[1]] + p + [p[-1] * 2 - p[-2]]
+    line = []
+    for i in range(1, len(p) - 2):
+        for k in range(24):
+            t = k / 24
+            line.append(0.5 * (2 * p[i] + (p[i + 1] - p[i - 1]) * t + (2 * p[i - 1] - 5 * p[i] + 4 * p[i + 1] - p[i + 2]) * t * t
+                               + (3 * p[i] - p[i - 1] - 3 * p[i + 1] + p[i + 2]) * t ** 3))
+    line.append(p[-2])
+    gone = 0.0
+    for a, b in zip(line, line[1:]):
+        step = (b - a).length
+        if gone + step >= d or b is line[-1]:
+            q = a.lerp(b, max(0.0, min(1.0, (d - gone) / step)))
+            return q.x, q.z, math.atan2(b.x - a.x, b.z - a.z)
+        gone += step
+
+
+def dock_length():
+    return sum((V((b[0], 0, b[1])) - V((a[0], 0, a[1]))).length for a, b in zip(DOCK, DOCK[1:]))
+
+
+def beside(d, off):
+    """A spot `off` metres to one side of the dock, `d` metres along it (positive: toward +x at the root)."""
+    x, z, yaw = dock_at(d)
+    return x + math.cos(yaw) * off, z - math.sin(yaw) * off, yaw
+
+
+def dock():
+    length = dock_length()
+    d = 0.1
+    while d < length:  # deck planks, none quite square
         w = R.uniform(0.36, 0.46)
-        block(cx + R.uniform(-0.06, 0.06), 0.3, z + w / 2, width + R.uniform(-0.12, 0.14), 0.1, w - 0.045,
-              shade(WOOD if R.random() < 0.7 else WOOD_L, 0.12), yaw=R.uniform(-0.02, 0.02), bevel=0.025)
-        z += w
+        x, z, yaw = beside(d + w / 2, R.uniform(-0.09, 0.09))
+        block(x, 0.3 + R.uniform(-0.012, 0.012), z, DOCK_W + R.uniform(-0.2, 0.22), 0.1, w - 0.04,
+              shade(WOOD if R.random() < 0.7 else WOOD_L, 0.14), yaw=yaw + R.uniform(-0.035, 0.035), bevel=0.025)
+        d += w
     for side in (-1, 1):
-        tube([(cx + side * width * 0.42, 0.17, 0.9), (cx + side * width * 0.42, 0.17, 1.0 + length)], [0.11], WOOD_D, sides=8)
+        rail = []
+        for i in range(25):
+            x, z, _ = beside(0.1 + (length - 0.1) * i / 24, side * DOCK_W * 0.42)
+            rail.append((x, 0.17, z))
+        tube(rail, [0.11], WOOD_D, sides=8)
         k = 0
-        z = 1.6
-        while z <= 1.0 + length:
-            top = 0.85 if k % 2 == 0 else 0.45
-            x = cx + side * width * 0.5
-            tube([(x + R.uniform(-0.05, 0.05), -1.8, z), (x, top, z)], [0.18, 0.14], shade(WOOD_D, 0.15), sides=9)
+        d = 0.9
+        while d <= length:
+            top = (0.85 if k % 2 == 0 else 0.45) + R.uniform(-0.07, 0.1)
+            x, z, _ = beside(d, side * DOCK_W * 0.52)
+            tube([(x + R.uniform(-0.14, 0.14), -1.8, z + R.uniform(-0.14, 0.14)), (x, top, z)], [0.18, 0.14], shade(WOOD_D, 0.15), sides=9)
             lathe(x, top, z, [(0.14, 0), (0.12, 0.06), (0.0, 0.09)], WOOD_L, sides=9)
             if k % 2 == 0:  # lashed round the head
                 for h in (0.58, 0.66):
                     lathe(x, h, z, [(0.16, 0), (0.19, 0.035), (0.16, 0.07)], shade(ROPE), sides=9)
             k += 1
-            z += 1.85
-    # cross braces under the deck end
-    tube([(cx - width / 2, -0.7, 1.0 + length - 0.5), (cx + width / 2, 0.15, 1.0 + length - 0.5)], [0.08], WOOD_D, sides=6)
+            d += R.uniform(1.6, 2.1)
+    # the head: a few planks wider, for the lamp post
+    x, z, yaw = dock_at(length)
+    for i in range(5):
+        px, pz = x + math.sin(yaw) * (i * 0.42), z + math.cos(yaw) * (i * 0.42)
+        block(px, 0.3, pz, 4.0 + R.uniform(-0.2, 0.2), 0.1, 0.39, shade(WOOD, 0.14), yaw=yaw + R.uniform(-0.03, 0.03), bevel=0.025)
+    for off in (-1.8, 1.8):
+        px, pz = x + math.cos(yaw) * off + math.sin(yaw) * 1.6, z - math.sin(yaw) * off + math.cos(yaw) * 1.6
+        tube([(px, -1.8, pz), (px, 1.0, pz)], [0.19, 0.15], shade(WOOD_D, 0.15), sides=9)
+    px, pz = x + math.sin(yaw) * 1.5, z + math.cos(yaw) * 1.5
+    tube([(px, 0.3, pz), (px, 2.3, pz)], [0.09, 0.07], WOOD_D, sides=7)
+    lathe(px, 2.3, pz, [(0.0, 0), (0.22, 0.04), (0.18, 0.34), (0.3, 0.38), (0.0, 0.56)], BRONZE, sides=8)
 
 
 # ---- ships -------------------------------------------------------------------------------------------------------
@@ -300,26 +351,38 @@ def mast_and_sail(place, height, spread, furled, color, stripe):
 
 
 def ships():
-    big = hull(-5.6, 6.3, 9.0, 3.0, 1.9, WOOD, OCHRE)
+    big = hull(5.0, 7.3, 9.0, 3.0, 1.9, WOOD, OCHRE, yaw=-0.34)
     mast_and_sail(big, 5.6, 4.6, True, SAIL, SAIL_R)
     for i in range(4):
         p = big(R.uniform(-0.5, 0.5), 0.45, -2.2 + i * 0.55)
         amphora(p.x, p.y, p.z, 0.8)
-    other = hull(5.6, 5.6, 7.6, 2.6, 1.7, (0.45, 0.30, 0.19), BLUE, yaw=math.pi)
+    other = hull(-6.3, 9.3, 7.6, 2.6, 1.7, (0.45, 0.30, 0.19), BLUE, yaw=1.88)
     mast_and_sail(other, 4.8, 3.8, False, SAIL, BLUE)
     for i in range(3):
         p = other(R.uniform(-0.4, 0.4), 0.55, 1.2 + i * 0.6)
         sack(p.x, p.y, p.z, 0.8)
-    skiff = hull(14.2, 3.6, 4.2, 1.5, 0.9, WOOD_L, BLUE, yaw=0.35, eye=False)
-    for side in (-1, 1):
-        a = skiff(side * 0.2, 0.55, 0.2)
-        tube([a, skiff(side * 1.7, -0.05, -0.5)], [0.04], WOOD_D, sides=6)
-        b = skiff(side * 1.75, -0.07, -0.52)
-        block(b.x, b.y, b.z, 0.5, 0.05, 0.18, WOOD, yaw=side * 0.6 + 0.35, bevel=0.015)
-    rope((-13.0, 0.75, 0.6), (-7.0, 0.4, 3.0), 0.35)
-    rope((-3.6, 0.75, 0.6), big(0.9, 0.9, -3.0), 0.3)
-    rope((3.6, 0.75, 0.6), other(0.8, 0.9, 2.6), 0.3)
-    rope((13.0, 0.75, 0.6), skiff(0.0, 0.7, -1.7), 0.25)
+    skiffs = []
+    for x, z, yaw, col, trim in ((-2.6, 4.6, 0.55, WOOD_L, BLUE), (13.6, 3.3, -0.7, (0.5, 0.36, 0.24), OCHRE)):
+        skiff = hull(x, z, 4.2, 1.5, 0.9, col, trim, yaw=yaw, eye=False)
+        for side in (-1, 1):
+            a = skiff(side * 0.2, 0.55, 0.2)
+            tube([a, skiff(side * 1.7, -0.05, -0.5)], [0.04], WOOD_D, sides=6)
+            b = skiff(side * 1.75, -0.07, -0.52)
+            block(b.x, b.y, b.z, 0.5, 0.05, 0.18, WOOD, yaw=side * 0.6 + yaw, bevel=0.015)
+        skiffs.append(skiff)
+
+    def post(d, off):
+        x, z, _ = beside(d, off)
+        return (x, 0.75, z)
+
+    rope(post(4.0, 1.35), big(-0.8, 0.9, -3.0), 0.3)
+    rope(post(9.5, 1.35), big(-0.6, 1.0, 3.2), 0.25)
+    near = beside(14.0, -1.35)
+    rope((near[0], 0.75, near[1]), other(0.7, 0.9, 2.8), 0.3)
+    near = beside(17.5, -1.35)
+    rope((near[0], 0.75, near[1]), other(0.7, 0.9, -2.8), 0.25)
+    rope(post(2.6, -1.35), skiffs[0](0.0, 0.7, -1.7), 0.25)
+    rope((13.0, 0.75, 0.6), skiffs[1](0.0, 0.7, -1.7), 0.25)
 
 
 # ---- cargo -------------------------------------------------------------------------------------------------------
@@ -372,10 +435,14 @@ def cargo():
     coil(9.3, 0, -0.9)
     coil(-9.4, 0.3, 0.0, 0.34)
     amphora(-2.0 - 6.2, 0.34, 0.0, 0.8)
-    for x, z in ((-11.4, 2.0), (-10.6, 2.6), (11.3, 7.6)):
+    for d, off in ((3.2, -0.7), (3.9, -0.85), (12.6, 0.75)):
+        x, z, _ = beside(d, off)
         sack(x, 0.35, z, 0.75)
-    crate(-10.7, 0.35, 7.4, 0.8, 0.3)
-    for x, z in ((0.6, 7.9), (-0.5, 8.4), (0.4, 8.8)):
+    for d, off, size in ((8.3, -0.75, 0.8), (16.6, 0.65, 0.9)):
+        x, z, yaw = beside(d, off)
+        crate(x, 0.35, z, size, yaw + 0.3)
+    for d, off in ((15.0, -0.8), (15.6, -0.55), (10.4, -0.85)):
+        x, z, _ = beside(d, off)
         amphora(x, 0.35, z, 0.75)
 
 
@@ -510,6 +577,77 @@ def stoa():
             sack(x, 0.28, zb - 1.05, 0.95)
 
 
+# ---- the shacks ---------------------------------------------------------------------------------------------------
+
+THATCH, THATCH_D, GREY = (0.78, 0.64, 0.32), (0.60, 0.47, 0.24), (0.50, 0.46, 0.40)
+
+
+def shack(x, z, w, d, h, yaw, wall, roof, door):
+    """A fisher's hut w wide (along the coast) and d deep. roof: "thatch", "tile" or "boards"."""
+    def place(dx, y, dz):
+        return V((x + dx * math.cos(yaw) + dz * math.sin(yaw), y, z - dx * math.sin(yaw) + dz * math.cos(yaw)))
+
+    def put(dx, y, dz, sx, sy, sz, c, turn=0.0, tilt=0.0):
+        p = place(dx, y, dz)
+        block(p.x, p.y, p.z, sx, sy, sz, c, yaw=yaw + turn, bevel=0.025, tilt=tilt)
+
+    for face in (-1, 1):  # upright boards, their tops ragged
+        for axis, span, depth in ((0, w, d), (1, d, w)):
+            n = int(span / 0.3)
+            for i in range(n):
+                u = -span / 2 + (i + 0.5) * span / n
+                tall = h + R.uniform(-0.06, 0.05)
+                dx, dz = (u, face * (depth / 2 - 0.06)) if axis == 0 else (face * (depth / 2 - 0.06), u)
+                put(dx, tall / 2, dz, span / n - 0.02 if axis == 0 else 0.12, tall, 0.12 if axis == 0 else span / n - 0.02, shade(wall, 0.14))
+    for dx in (-w / 2, w / 2):  # corner posts
+        for dz in (-d / 2, d / 2):
+            tube([place(dx, 0, dz), place(dx, h + 0.1, dz)], [0.1, 0.08], WOOD_D, sides=7)
+    for face in (-1, 1):  # a door on both long sides, a shuttered window beside it
+        put(-w * 0.18, 0.66, face * d / 2, 0.66, 1.32, 0.08, shade(door))
+        put(-w * 0.18, 1.38, face * d / 2, 0.82, 0.12, 0.12, WOOD_D)
+        put(w * 0.24, 1.05, face * d / 2, 0.48, 0.42, 0.08, BLACK)
+        put(w * 0.24 + 0.36, 1.05, face * (d / 2 + 0.03), 0.22, 0.46, 0.05, shade(door), turn=face * 0.35)
+    rise = 0.85
+    eave, ridge = h - 0.02, h + rise
+    for face in (-1, 1):
+        edge = face * (d / 2 + 0.3)
+        if roof == "boards":
+            n = int((w + 0.4) / 0.34)
+            for i in range(n):
+                u = -(w + 0.4) / 2 + (i + 0.5) * (w + 0.4) / n
+                a, b = place(u, eave + R.uniform(-0.03, 0.05), edge + R.uniform(-0.08, 0.08)), place(u, ridge + 0.04, 0)
+                tube([a, b], [0.17, 0.17], shade(GREY if i % 3 else WOOD, 0.14), sides=6, flat=0.3)
+        else:
+            across = int((w + 0.4) / (0.2 if roof == "thatch" else 0.3))
+            for i in range(across):
+                u = -(w + 0.4) / 2 + (i + 0.5) * (w + 0.4) / across
+                for j in range(3):
+                    t0, t1 = j / 3, min(1.0, (j + 1.3) / 3)
+                    a = place(u + R.uniform(-0.03, 0.03), eave + rise * t0 + R.uniform(0.02, 0.09), edge * (1 - t0))
+                    b = place(u, eave + rise * t1, edge * (1 - t1))
+                    if roof == "thatch":
+                        tube([a, b], [0.13, 0.1], shade(THATCH if (i + j) % 5 else THATCH_D, 0.12), sides=6, flat=0.6)
+                    else:
+                        tube([a, b], [0.165, 0.14], shade(TILE if (i * 3 + j) % 5 else TILE_D, 0.14), sides=6, flat=0.55)
+    tube([place(-w / 2 - 0.3, ridge + 0.07, 0), place(w / 2 + 0.3, ridge + 0.04, 0)], [0.13 if roof == "thatch" else 0.1],
+         THATCH_D if roof == "thatch" else WOOD_D, sides=8)
+    for sx in (-w / 2 + 0.04, w / 2 - 0.04):  # gables
+        pts = [at(*place(sx, h - 0.1, -d / 2)), at(*place(sx, h - 0.1, d / 2)), at(*place(sx, ridge - 0.05, 0))]
+        add(pts, [[0, 1, 2], [2, 1, 0]], shade(wall, 0.08))
+
+
+def shacks():
+    # where each stands is repeated as a box in GameMap::add_port_blocks
+    shack(-14.6, -3.6, 3.0, 2.2, 1.7, 0.14, WOOD, "thatch", BLUE)
+    shack(-22.5, -7.4, 2.6, 2.6, 1.9, -0.12, PLASTER, "tile", WOOD_D)
+    shack(15.6, -3.9, 3.2, 2.2, 1.6, -0.10, GREY, "boards", OCHRE)
+    shack(22.6, -9.2, 2.6, 2.8, 1.8, 0.13, WOOD_L, "thatch", WOOD_D)
+    shack(15.0, -15.2, 3.4, 2.4, 1.75, 0.06, OCHRE, "boards", BLUE)
+    for x, z in ((-12.6, -3.1), (20.6, -10.2), (13.1, -14.8), (-20.6, -6.4)):
+        amphora(x, 0, z, R.uniform(0.75, 0.9))
+    coil(17.8, 0, -3.4)
+
+
 # ---- at the harbour mouth ----------------------------------------------------------------------------------------
 
 def rock_base(x, z, r, seed):
@@ -555,19 +693,6 @@ def lighthouse(x, z):
     return (x, top + 0.6, z)
 
 
-def trident_column(x, z):
-    rock_base(x, z, 1.9, 9)
-    block(x, 0.55, z, 2.0, 0.45, 2.0, STONE, bevel=0.1)
-    block(x, 0.95, z, 1.4, 0.4, 1.4, STONE_L, bevel=0.08)
-    lathe(x, 1.15, z, [(0.55, 0), (0.45, 0.2), (0.34, 4.0), (0.52, 4.25), (0.52, 4.4), (0.0, 4.4)], MARBLE, sides=18)
-    y = 5.55
-    tube([(x, y, z), (x, y + 2.3, z)], [0.09, 0.08], BRONZE)
-    tube([(x - 0.6, y + 2.1, z), (x - 0.5, y + 1.7, z), (x, y + 1.55, z), (x + 0.5, y + 1.7, z), (x + 0.6, y + 2.1, z)], [0.075], BRONZE)
-    for dx, top in ((-0.6, 2.75), (0.0, 3.05), (0.6, 2.75)):
-        tube([(x + dx, y + 2.05, z), (x + dx, y + top, z)], [0.07, 0.06], BRONZE)
-        lathe(x + dx, y + top - 0.05, z, [(0.0, 0), (0.17, 0.02), (0.0, 0.42)], BRONZE, sides=6)
-
-
 def flames(x, y, z):
     pts, polys, colors = [], [], []
     for i, (r, h, c) in enumerate(((0.42, 0.95, (1.0, 0.45, 0.08)), (0.26, 0.75, (1.0, 0.72, 0.12)), (0.14, 0.5, (1.0, 0.93, 0.5)))):
@@ -600,15 +725,14 @@ def build():
     verts.clear(), faces.clear(), cols.clear()
     R.seed(11)
     quay()
-    for x, length in ((-11.0, 7.6), (0.0, 8.6), (11.0, 7.6)):
-        pier(x, length)
+    dock()
     ships()
     cargo()
     net_frame()
     crane()
     stoa()
+    shacks()
     fire = lighthouse(-23.0, 11.0)
-    trident_column(22.0, 10.0)
     port = mesh_object("harbour_port", verts, faces, cols, material("harbour"))
     bake_occlusion([port], rays=14, reach=0.7, strength=0.5)
     glow = material("fire", 0.6, emit=(1.0, 0.55, 0.1))
