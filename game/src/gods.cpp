@@ -154,6 +154,23 @@ bool Sim::find_prey(Vec2 from, const Faction* side, uint32_t& id, Faction& whose
     return best < 1e30f;
 }
 
+bool Sim::stomp_lands(Vec2 at) const {
+    const float r = config_.gods.giant_radius;
+    for (const auto& [id, u] : units_)
+        if (u.hp > 0 && !gods_spare(u.owner) && distance(u.pos, at) <= r) return true;
+    for (const auto& [id, b] : buildings_)
+        if (b.hp > 0 && !gods_spare(b.owner) && distance(b.pos, at) <= r) return true;
+    for (const auto& [id, h] : heroes_)
+        if (h.alive && !gods_spare(h.owner) && !in_maze(h.pos) && distance(h.pos, at) <= r) return true;
+    for (const auto& [id, b] : beasts_)
+        if (b.hp > 0 && !in_maze(b.pos) && distance(b.pos, at) <= r) return true;
+    for (size_t i = 0; i < merchant_.ships.size(); ++i) {
+        Vec2 ship;
+        if (!gods_spare_side(Faction::Merchants) && ship_at(i, ship) && distance(ship, at) <= r + 2.0f) return true;
+    }
+    return false;
+}
+
 void Sim::god_blow(Vec2 at, float radius, int unit_damage, int hero_damage, int beast_damage, int building_damage, float stun_s) {
     std::vector<uint32_t> hit;
     for (const auto& [id, u] : units_)
@@ -382,6 +399,7 @@ void Sim::tick_giants(float dt) {
         gt.stomp -= dt;
         if (gt.stomp > 0) continue;
         gt.stomp = g.giant_stomp_s;
+        if (!stomp_lands(gt.pos)) continue;  // it only brings a foot down on someone or something, never on bare ground
         god_blow(gt.pos, g.giant_radius, g.giant_unit_damage, g.giant_hero_damage, g.giant_unit_damage, g.giant_building_damage, 0);
         emit({Event::Type::GodPower, uint32_t(gt.hunt ? Power::GiantHunt : Power::GiantCrush), 0, gt.pos, {}, 2});  // 2 = a stomp
     }
