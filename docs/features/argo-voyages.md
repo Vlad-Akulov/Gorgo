@@ -22,4 +22,4 @@ All numbers are guesses and nobody has played them. City bots do not go to stop 
 
 Code: `game/src/pocket_server.cpp`; settings `GameServerConfig::pocket_guards`, `pocket_rest_s`, `pocket_prize_kleos`
 (the server sets them with `--pocket-demo`; tests start with none). Wire: `PocketArenaMsg::patron`, an orders message for
-unit 4 names the next patron, objective kind 26 is the star, `Event::Type::Voyage`; protocol GORF, bridge 22.
+unit 4 names the next patron, objective kind 26 is the star, `Event::Type::Voyage`; protocol GORF, bridge 22 (at the time).
