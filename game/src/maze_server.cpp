@@ -21,6 +21,7 @@ void GameServer::maze_reset() {
     maze_turns_ = 0;
     maze_casts_ = 0;
     maze_haul_.clear();
+    maze_below_.clear();
     if (!config_.maze) return;
     maze_ = std::make_shared<MazeHost>(match_seed_, config_.maze_season, config_.hades);
     if (!maze_->map()) {
@@ -44,6 +45,19 @@ void GameServer::maze_reset() {
     for (size_t i = 0; i < dens.size(); ++i) maze_dens_.push_back(sim_->add_maze_beast(dens[i], i % 2 ? 2 : 3));  // lions and werewolves
 }
 
+void GameServer::maze_rebuild() {
+    maze_->regenerate();
+    sim_->set_maze_map(maze_->map());
+    std::vector<Vec2> pits;
+    for (const auto& v : maze_->vaults()) pits.push_back(v.pos);
+    sim_->set_maze_pits(std::move(pits));
+    const std::vector<Vec2> dens = maze_->dens();
+    for (size_t i = 0; i < maze_dens_.size() && i < dens.size(); ++i) sim_->reset_maze_beast(maze_dens_[i], dens[i]);
+    sim_->restore_boss();
+    sim_->set_boss_pos({from_cm(maze_->monster_state().x_cm), from_cm(maze_->monster_state().y_cm)});
+    sim_->set_maze_exit(maze_->exit_pos(), !maze_->exit_resting());
+}
+
 void GameServer::maze_tick() {
     if (!maze_ || sim_->phase() != kPhaseRunning) return;
     const uint64_t every = std::max<uint64_t>(1, uint64_t(config_.sim.tick_hz / 20.0));
@@ -64,6 +78,15 @@ void GameServer::maze_tick() {
     sim_->set_maze_goals(std::move(goals));
     sim_->set_maze_exit(maze_->exit_pos(), !maze_->exit_resting());
     maze_->set_minotaur_alive(maze_boss_alive_);
+    // Every visit is to a new Labyrinth: built as a hero walks in, unless another is already below (it is never pulled
+    // out from round anyone). Units the Gods cast down are set back on open floor by set_maze_map.
+    std::set<uint32_t> below_now;
+    for (const auto& [id, h] : sim_->heroes())
+        if (h.alive && in_labyrinth(h.pos)) below_now.insert(id);
+    bool entered = false, stayed = false;
+    for (uint32_t id : below_now) (maze_below_.count(id) ? stayed : entered) = true;
+    maze_below_ = std::move(below_now);
+    if (entered && !stayed) maze_rebuild();
     std::vector<MazeHost::Body> bodies;
     for (const auto& [id, h] : sim_->heroes())
         if (h.alive && h.shield <= 0 && in_labyrinth(h.pos)) bodies.push_back({id, h.pos, h.javelin_cd > kJavelinPeriod * 0.5f || h.dash_left > 0 || sim_->maze_lured()});
@@ -204,7 +227,7 @@ void GameServer::maze_publish() {
     row(1, maze_->exit_pos(), exit);
     NodeState halls;
     halls.owner = kObjShift;
-    links_to_row(maze_->links(), halls);
+    links_to_row(maze_->links(), halls, maze_->build_number());
     row(2, maze_->heart_pos(), halls);
     for (int i = 0; i < MazeHost::kShrines + MazeHost::kHoards; ++i) {
         const bool altar = i < MazeHost::kShrines;

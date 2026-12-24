@@ -506,6 +506,8 @@ public:
     void set_maze_map(std::shared_ptr<const GameMap> maze);
     // A beast that lives in a Labyrinth room (`at` in the shifted frame). Javelins, pay and respawn are as outside.
     uint32_t add_maze_beast(Vec2 at, uint8_t kind);
+    void reset_maze_beast(uint32_t id, Vec2 at);  // whole again, in a new den
+    void restore_boss();                          // a living Minotaur's wounds close
     void heal_hero(uint32_t hero_id);  // back to full health
     bool heal_unit(uint32_t unit_id);  // back to full health; false if it had no wound
     // A unit below came on a treasure room: its owner is paid in silver.

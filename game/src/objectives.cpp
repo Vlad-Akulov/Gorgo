@@ -111,6 +111,22 @@ uint32_t Sim::add_maze_beast(Vec2 at, uint8_t kind) {
     return b.id;
 }
 
+void Sim::reset_maze_beast(uint32_t id, Vec2 at) {
+    const auto it = beasts_.find(id);
+    if (it == beasts_.end()) return;
+    Beast b;
+    b.id = id;
+    b.home = b.pos = at;
+    b.kind = it->second.kind;
+    b.hp = beast_max_hp(b.kind);
+    b.angle = it->second.angle;
+    it->second = b;
+}
+
+void Sim::restore_boss() {
+    if (boss_.alive) boss_.hp = config_.objectives.minotaur_hp;
+}
+
 void Sim::set_maze_map(std::shared_ptr<const GameMap> maze) {
     maze_ = std::move(maze);
     for (auto& [id, b] : beasts_)  // a beast that had wandered into a hallway must not end up inside the rock
