@@ -29,8 +29,9 @@ enum class WorldEventKind : uint8_t {
     CirceDraught = 15,   // everyone above ground is a pig for a while, and monsters come to feed
     GorgonGaze = 16,     // her eye opens every few seconds: whatever moves then turns to stone
     RestlessDead = 17,   // everyone who has died in the match stands up where they fell and hunts the living
+    DionysusRevel = 18,  // drunk: everyone staggers and swings at whoever is beside them, friend or foe
 };
-inline constexpr int kWorldEventKinds = 17;
+inline constexpr int kWorldEventKinds = 18;
 
 inline bool world_event_is_disaster(WorldEventKind k) { return int(k) >= int(WorldEventKind::PoseidonWrath); }
 
@@ -61,6 +62,12 @@ struct WorldEventConfig {
     float dead_speed = 3.4f;     // slower than anyone alive: they can be outrun
     int dead_bite = 9, dead_hero_bite = 7;
     float dead_bite_s = 1.4f;
+    float revel_warn_s = 10.0f;  // Dionysus' revel
+    float revel_s = 45.0f;
+    float revel_reach = 2.6f;    // a unit swings at whoever is this near ...
+    float revel_swing_s = 1.6f;  // ... this often
+    int revel_punch = 6;
+    float revel_stagger = 1.2f;  // m/s of drifting about
     float tail_s = 10.0f;         // nothing starts or runs in the match's last seconds
     float wolves_s = 80.0f;
     int wolves = 3;

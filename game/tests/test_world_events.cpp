@@ -379,3 +379,25 @@ TEST(the_restless_dead_stand_where_they_fell_and_crumble_after) {
     for (int t = 0; t < int(cfg.world_events.dead_s * 60.0f); ++t) sim.tick();
     CHECK_EQ(dead(), 0);
 }
+
+TEST(a_drunk_crowd_hurts_its_own_and_one_standing_apart_is_safe) {
+    SimConfig cfg;
+    cfg.world_events.first_s = 1000.0f;
+    Sim sim(load_map(), cfg);
+    sim.add_player(Faction::Sparta, "a", false);
+    sim.add_player(Faction::Thebes, "b", false);
+    sim.begin_match();
+    const Vec2 home = sim.map().start("thebes");
+    std::vector<uint32_t> crowd;
+    for (int i = 0; i < 6; ++i) crowd.push_back(sim.spawn_unit_for_tests(1, UnitKind::Shieldwall, sim.map().nearest_walkable(home + Vec2{-8.0f + 1.2f * float(i), 12.0f})));
+    const uint32_t alone = sim.spawn_unit_for_tests(1, UnitKind::Shieldwall, sim.map().nearest_walkable(home + Vec2{70.0f, 70.0f}));
+    const int whole = sim.units().at(alone).hp;
+    sim.start_world_event(WorldEventKind::DionysusRevel);
+    for (int t = 0; t < int((cfg.world_events.revel_warn_s + cfg.world_events.revel_s) * 60.0f); ++t) sim.tick();
+    int left = 0, hurt = 0;
+    for (uint32_t id : crowd)
+        if (sim.units().count(id)) ++left, hurt += sim.units().at(id).hp < whole;
+    CHECK(hurt > 0 || left < 6);
+    CHECK(left >= 3);  // never more than half
+    CHECK_EQ(sim.units().at(alone).hp, whole);
+}

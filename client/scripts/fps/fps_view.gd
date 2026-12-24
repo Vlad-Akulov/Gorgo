@@ -58,6 +58,7 @@ var _money_label: Label  # in the top bar; SpartanHints fills it
 var _intro: IntroBanner
 var _viewmodel: Node3D
 var _pig := false
+var _drunk := false
 var _entities: Dictionary = {}  # id -> {"node": Node3D, "target": Vector3, "yaw": float, "bar": MeshInstance3D, "max_hp": int}
 var _fx: Array = []             # {"node", "ttl", "life", "vel", "grow"}
 var _yaw := 0.0
@@ -700,6 +701,14 @@ func _toggle_help() -> void:
 		_grab()
 
 
+## Dionysus' revel is on: world_events.h kind 18, its last revel_s seconds (the warning comes first).
+static func _revelling(w: Dictionary) -> bool:
+	for row in w.get("objectives", []):
+		if int(row[1]) == 12 and int(row[5]) == 18:
+			return float(row[6]) <= 45.0
+	return false
+
+
 func _read_input() -> Dictionary:
 	var mx := 0
 	var my := 0
@@ -727,6 +736,10 @@ func _read_input() -> Dictionary:
 		if Input.is_key_pressed(KEY_TAB): b |= BTN_NEXT
 	if _pig:
 		b &= BTN_JUMP  # as the server has it, so that the prediction agrees
+	if _drunk:  # the revel: his feet do not go quite where he tells them (what is sent is what is predicted)
+		var sway := Vector2(mx, my).rotated(0.9 * sin(Time.get_ticks_msec() / 620.0))
+		mx = clampi(roundi(sway.x), -127, 127)
+		my = clampi(roundi(sway.y), -127, 127)
 	return {"mx": mx, "my": my, "b": b}
 
 
@@ -1360,6 +1373,7 @@ func _update_hud(mine: Array) -> void:
 		_center_label.text = ""
 	if mine.size() > 0:
 		_pig = Circe.active(Net.world) and float(mine[1]) < 2048.0
+		_drunk = float(mine[1]) < 2048.0 and _revelling(Net.world)
 		var target := Vector3(float(mine[1]), float(mine[3]) + (0.4 if dead else PIG_EYE if _pig else EYE_HEIGHT), float(mine[2]))
 		if not _have_view:
 			_eye = target
@@ -1817,6 +1831,8 @@ func _process(dt: float) -> void:
 		_camera.position = _eased
 	_camera.rotation_order = EULER_ORDER_YXZ
 	_camera.rotation = Vector3(_pitch, -_yaw - PI / 2.0, 0.0)
+	if _drunk:
+		_camera.rotation.z += 0.13 * sin(Time.get_ticks_msec() / 800.0)
 	_body_feel(dt)
 	_slump = move_toward(_slump, 1.0, dt * 2.2) if _vm_dead else 0.0  # he goes down, and is up again at once on return
 	_crosshair.visible = not _vm_dead
