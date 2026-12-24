@@ -12,6 +12,8 @@ note whatever feels wrong.
 - **Adamantium** can be made by two seats together: Theban raw ore or Corinth's (**O**) refined at Athens' Craftsman
   ([raw ore](features/adamantium-raw.md)), or Corinth's sacred fire (**L**) carried to the Theban cracked forge (**Y**)
   ([sacred fire](features/sacred-fire.md)).
+- **The Library** (**L**): each city builds one, and only there do Thebes take doctrines and Athens set the price of
+  Arms ([details](features/library.md)).
 - **Three watch-fires:** while all three are lit, only Thebes earn Kleos.
 - **Rally points:** pick a building that raises troops and right click where they should go.
 - **Icon menus** replaced the words; hover for the name, price and key. As the Spartan hold **Alt**.
@@ -36,7 +38,7 @@ Nobody has played these. Say which felt wrong; one line each is enough.
 | Second great works | 6 Arms (walls); 100 silver (blades come back); 6 pelts (thrown things do a third) | Too strong? |
 | Wildfire / winter | 6 health a second in the flames; cold takes 2 a second (Spartan 1) | Fair warning? |
 | Sacred fire | burns 3 min in the forge; 4 silver | Can you get it there in time? |
-| Raw ore | about one per 300 Worker-seconds underground | Too rare to bother? |
+| Raw ore | about one per 1500 Worker-seconds underground (25 minutes for one Worker, 5 for five) | Too rare to bother? |
 | Three watch-fires | everyone else earns nothing; 5 s to douse one | Fair, or a match-ender? |
 | Hydra | wakes a fifth of the way in; 10 s to sear a stump; 2 bars | Beatable alone? |
 | Minotaur | 10% faster, 3 charges, a wall broken at most every 20 s | Can you dodge it? |

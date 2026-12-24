@@ -2382,6 +2382,16 @@ func _ore_spot(at: Vector3) -> bool:
 			return true
 	return false
 
+## Whether an ore run has somewhere to end: our own finished forge, or an Athenian Craftsman open to us. (A mine can be
+## clicked with neither, and the server then gives the Trader no run.)
+func _ore_has_home() -> bool:
+	for e in ents.values():
+		if e.group != "sawmill" or e.get("building", false):
+			continue
+		if (int(e.kind) == 11 and e.own) or (int(e.kind) == 10 and not _at_war(_side_of(e))):
+			return true
+	return false
+
 func issue_at(screen: Vector2, type: String, then := false) -> void:
 	var g = ground_point(screen)
 	if g == null:
@@ -2585,7 +2595,7 @@ func _order(g: Vector3, site: Variant, stop: Variant, type: String, then: bool, 
 		if _fire_spot(stop):
 			hud.toast("Fire run set: the caravan takes each sacred fire to this forge")
 		elif _ore_spot(stop):  # the ore run has no other end to set
-			hud.toast("Ore run set: each raw ore goes there")
+			hud.toast("Ore run set: each raw ore goes there" if _ore_has_home() else "Nowhere to take the ore yet: build a cracked forge (Y) or wait for Athens' Craftsman")
 		else:
 			hud.toast("Route changed: the Trader works between those two" if then else "Trade route set. Shift + right click another place to set its other end")
 	if stop != null and _shut(stop):
