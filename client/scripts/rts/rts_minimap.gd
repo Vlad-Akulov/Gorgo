@@ -161,9 +161,6 @@ func _draw() -> void:
 		star.append(star[0])
 		draw_polyline(star, Color(0.05, 0.05, 0.08), 1.2)
 		draw_arc(at, 7.0 + 4.0 * beat, 0.0, TAU, 20, Color(WorldEventsHud.COLORS.get(ev[1], Color.WHITE), 1.0 - beat), 1.5)
-	for d in view.minimap_daimons():  # divine units are always shown, fog or not
-		draw_circle(_to_px(d), 4.0, Color(1.0, 0.85, 0.3))
-		draw_arc(_to_px(d), 6.0, 0.0, TAU, 16, Color(1.0, 0.95, 0.6), 1.5)
 	for e in view.minimap_enemies():
 		if not is_visible_now(e):
 			continue  # last-known positions are not shown: the enemy is only on the map while we see it

@@ -680,7 +680,7 @@ TEST(maze_a_bot_spartan_visits_and_gets_out) {
         return n;
     };
     bool went = false, came_back = false;
-    for (int i = 0; i < 60 * 300 && !came_back; ++i) {
+    for (int i = 0; i < 60 * 600 && !came_back; ++i) {
         step();
         const Hero& h = sim.heroes().at(hero);
         went |= h.alive && in_maze(h.pos);

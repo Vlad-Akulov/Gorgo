@@ -1,6 +1,6 @@
 # God omens
 
-Every power the Gods cast (except the Daimon, which is friendly and simply descends, and the whispers, which are a sound)
+Every power the Gods cast (except the whispers, which are a sound)
 is an omen first. Clouds gather over the place, the ground is marked, an inner ring grows out to the rim, and only then
 does it happen. Devotion and cooldown are paid at the cast.
 

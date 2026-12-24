@@ -441,15 +441,6 @@ void GameServer::publish() {
         s.pack(out);
         upsert(id, kTypeObjective, buf, kNodeStateSize, b.pos, 0, Faction::None);
     }
-    for (const auto& [id, d] : sim_->divines()) {  // Daimons: kind 5, progress = hp percent, reserved[0] = aura, reserved[1] = mode (0 posted, 1 blessing, 2 restoring)
-        NodeState s;
-        s.x_cm = to_cm(d.pos.x), s.y_cm = to_cm(d.pos.y);
-        s.owner = kObjDivine;
-        s.progress = uint8_t(std::clamp(d.hp * 100 / std::max(1, config_.sim.gods.daimon_hp), 0, 100));
-        s.reserved[0] = uint8_t(std::clamp(d.aura, 0.0f, 255.0f)), s.reserved[1] = uint8_t((d.flash > 0 ? 1 : (d.restoring ? 2 : 0)) | (d.mask << 4));  // mode in the low nibble, whom it heals above
-        s.pack(out);
-        upsert(id, kTypeObjective, buf, kNodeStateSize, d.pos, 0, Faction::None);
-    }
     if (sim_->relic().id) {
         const Relic& r = sim_->relic();
         NodeState s;
@@ -693,7 +684,7 @@ void GameServer::publish() {
             for (int k = 1; k <= 11; ++k) bits |= uint64_t(std::clamp(int(std::ceil(sim_->god_cooldown(Power(k)) / 2.0f)), 0, 31)) << (5 * (k - 1));
             for (int b = 0; b < 5; ++b) s.reserved[size_t(b)] = uint8_t(bits >> (8 * b));
             s.standards = uint8_t(bits >> 40);
-            s.goods = uint8_t(bits >> 48 | (sim_->god_cooldown(Power::Daimon) > 0 ? 0x80 : 0));  // bit 55 = the Daimon is resting
+            s.goods = uint8_t(bits >> 48);
         }
         if (p->faction == Faction::Merchants) {
             // Silver rides in `bronze`; reserved[0..2] = markup percent for groups 1..3, [3] = withheld bits, [4] = seconds to the first ship's return;

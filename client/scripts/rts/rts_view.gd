@@ -763,14 +763,6 @@ func minimap_events() -> Array:
 			out.append([Vector2(float(o[2]), float(o[3])), int(o[5])])
 	return out
 
-func minimap_daimons() -> Array:
-	var out: Array = []
-	for k in _trade_marks.keys():
-		if k.begins_with("div"):
-			var n := _trade_marks[k] as Node3D
-			out.append(Vector2(n.position.x, n.position.z))
-	return out
-
 func minimap_gates() -> Array:
 	var out: Array = []
 	for p in Net.maze.get("portals", []):
@@ -793,43 +785,6 @@ func _update_trade_marks(w: Dictionary) -> void:
 		var at := Vector2(float(o[2]), float(o[3]))
 		var key := "obj%d" % int(o[0])
 		match int(o[1]):
-			5:  # a Daimon: a pale dancer in a gold halo; the halo shrinks as its aura is spent
-				key = "div%d" % int(o[0])
-				_trade_mark(key, Color(1.0, 0.95, 0.6), 0.5, 2.2, at, "nereid_siren_dancer")
-				var d := _trade_marks[key] as Node3D
-				d.scale = Vector3.ONE * 1.6  # bigger than a unit, with a tall beam: it must be seen from the camera height
-				if not d.has_node("Beam"):
-					var beam := MeshInstance3D.new()
-					beam.name = "Beam"
-					var cm := CylinderMesh.new()
-					cm.top_radius = 0.12
-					cm.bottom_radius = 0.35
-					cm.height = 16.0
-					beam.mesh = cm
-					var bm := _mat(Color(1.0, 0.9, 0.4), 2.5)
-					bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-					bm.albedo_color.a = 0.35
-					beam.material_override = bm
-					beam.position = Vector3(0, 8.0, 0)
-					d.add_child(beam)
-				if not d.has_node("Halo"):
-					var halo := MeshInstance3D.new()
-					halo.name = "Halo"
-					var tm := TorusMesh.new()
-					tm.inner_radius = 0.9
-					tm.outer_radius = 1.05
-					halo.mesh = tm
-					halo.material_override = _mat(Color(1.0, 0.85, 0.3), 2.0)
-					halo.position = Vector3(0, 0.15, 0)
-					d.add_child(halo)
-					Models.tint(d.get_child(0), Color(1.0, 0.95, 0.7), 0.6)
-				var aura := float(int(o[5])) / 100.0
-				if side_panel != null and side_panel.has_method("daimon_seen"):
-					side_panel.daimon_seen(int(o[0]), Vector2(at.x, at.y), int(o[4]), int(o[5]), int(o[6]) >> 4)
-				(d.get_node("Halo") as Node3D).scale = Vector3.ONE * (0.4 + 0.9 * aura) * (1.6 if (int(o[6]) & 15) == 1 else 1.0)
-				if side_panel != null and "selected_daimon" in side_panel:
-					(d.get_node("Halo") as Node3D).scale *= 1.5 if side_panel.selected_daimon == int(o[0]) else 1.0  # the picked one has a bigger halo
-				(d.get_node("Halo") as Node3D).position.y = 2.4 + sin(Time.get_ticks_msec() / 300.0) * 0.15 + 0.0
 			1:
 				var bk := FpsModels.beast_kind(o)
 				var model: String = FpsModels.hydra_model(int(o[4])) if bk == 4 else FpsModels.BEAST_MODELS[bk]
@@ -864,10 +819,10 @@ func _update_trade_marks(w: Dictionary) -> void:
 				_landmark(key, "beacon", at)
 				Landmarks.set_beacon(_trade_marks[key], int(o[5]) == 1, int(o[4]))
 	for o in w.get("objectives", []):
-		live["div%d" % int(o[0]) if int(o[1]) == 5 else "obj%d_%d" % [int(o[0]), FpsModels.beast_kind(o)]] = true
+		live["obj%d_%d" % [int(o[0]), FpsModels.beast_kind(o)]] = true
 		live["obj%d" % int(o[0])] = true
-	for k in _trade_marks.keys():  # Daimons and summoned beasts come and go
-		if (k.begins_with("div") or k.begins_with("obj")) and not live.has(k):
+	for k in _trade_marks.keys():  # summoned beasts come and go
+		if k.begins_with("obj") and not live.has(k):
 			(_trade_marks[k] as Node3D).queue_free()
 			_trade_marks.erase(k)
 	var port = w.get("port", null)
@@ -1364,16 +1319,6 @@ func _on_event(ev) -> void:
 	elif t == "offering":
 		_tripod(Vector3(p.x - 9.0, _gy(p.x - 9.0, p.z - 11.0), p.z - 11.0))
 	elif t == "god_power":
-		if int(ev.get("a", 0)) == 12:  # a Daimon: 3 = it blessed someone, 4 = one fell
-			if int(ev.get("value", 0)) == 1:
-				_burst(p, Color(1.0, 0.9, 0.4), 5.0)
-				hud.toast("The gods send a Daimon")
-			elif int(ev.get("value", 0)) == 3:
-				_burst(p, Color(1.0, 0.9, 0.4), 2.5)
-			elif int(ev.get("value", 0)) == 4:
-				_burst(p, Color(0.9, 0.9, 1.0), 4.0)
-				hud.toast("A Daimon fell")
-			return
 		var power := int(ev.get("a", 0))
 		if int(ev.get("value", 0)) == 2:
 			return  # it strikes (god_fx.gd shows it); the cast was already announced
