@@ -239,6 +239,7 @@ TEST(sacred_fire_goes_out_and_thebes_keep_their_ore) {
 
 TEST(bots_run_the_sacred_fire) {
     Rig r(60.0f);
+    pit(r);  // (when a bot raises its own Pit turns on how the whole match ran; the route is what is tested here)
     Bot thebes(2), corinth(4);
     int smelted = 0, home = 0;
     for (int i = 0, n = int(1500 * r.sim.config().tick_hz); i < n; ++i) {

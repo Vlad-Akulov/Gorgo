@@ -238,6 +238,7 @@ void Sim::tick_unit(Unit& u, float dt) {
     }
     const bool deep = maze_ && in_maze(u.pos);
     if (deep && !tick_below(u, dt)) return;
+    if (!deep && pigs()) return tick_pig(u, dt);
     if (tick_rush(u, dt)) return;
     if (u.escort) follow_escort(u);
     const float beat = drum_strength(u);  // friendly drummers in earshot

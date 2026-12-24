@@ -178,6 +178,7 @@ void Sim::tick_objectives(float dt) {
     // ---- beasts
     if (!hydra_come_ && c.hydra_at > 0 && c.beast_count > 0 && config_.match_seconds - seconds_left_ >= c.hydra_at * config_.match_seconds) wake_hydra();
     for (auto& [id, b] : beasts_) {
+        if (b.feast) continue;  // Circe's feeding monsters move to their own rule (disasters.cpp)
         if (b.hp <= 0) {
             b.respawn -= dt;
             if (b.respawn <= 0) {

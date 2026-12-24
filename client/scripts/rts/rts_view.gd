@@ -12,6 +12,7 @@ const SiteProps := preload("res://scripts/site_props.gd")
 const HudScript := preload("res://scripts/rts/rts_hud.gd")
 const Construction := preload("res://scripts/construction.gd")
 const GodFx := preload("res://scripts/god_fx.gd")
+const Circe := preload("res://scripts/circe.gd")
 const OrderFlash := preload("res://scripts/rts/order_flash.gd")
 
 const VISION_M := 45.0
@@ -605,6 +606,7 @@ func _on_world(w) -> void:
 		return
 	_world = w
 	var seen := {}
+	var swine := Circe.active(w)
 	for row in w.get("units", []):
 		var id := int(row[0])
 		var kind := int(row[5])
@@ -628,6 +630,7 @@ func _on_world(w) -> void:
 		var order := int(row[7]) & 0x0F  # 4: standing, but a Worker with a job or a Trader with a route
 		e["order"] = 0 if order == 4 else order
 		e["busy"] = order == 4
+		Circe.dress(e.node, [e.model], swine and float(row[1]) < 2048.0, city)
 		if kind == 4:
 			Construction.builder(e.node, order == 4)  # only one told to build it holds a hammer
 		e["idle"] = own and kind in [4, 7] and order == 0  # standing with nothing to do: it is waiting to be told
@@ -679,6 +682,7 @@ func _on_world(w) -> void:
 		e.dead = (int(row[7]) & 8) != 0
 		e["owner"] = int(row[9]) if row.size() > 9 else 0
 		e.node.visible = not e.dead
+		Circe.dress(e.node, [e.model], swine and float(row[1]) < 2048.0, Color(0.8, 0.15, 0.1))
 		seen[id] = true
 	_update_sighting(w.get("heroes", []))
 	for row in w.get("nodes", []):

@@ -42,6 +42,7 @@ void Sim::draw_world_events() {
         const auto k = WorldEventKind(i);
         if ((k == WorldEventKind::SeaStorm || k == WorldEventKind::MarketDay) && !port_.exists()) continue;
         if (k == WorldEventKind::OlympusFavor && !has_gods()) continue;
+        if (world_event_is_disaster(k) && config_.match_seconds < 300.0f) continue;  // no room for one (test matches)
         pool.push_back(k);
     }
     for (size_t i = pool.size(); i > 1; --i) std::swap(pool[i - 1], pool[std::min(i - 1, size_t(world_rand() * float(i)))]);
@@ -104,6 +105,7 @@ float Sim::world_event_length(WorldEventKind k) const {
         case WorldEventKind::OlympusFavor: return c.favor_s;
         case WorldEventKind::Tremors: return c.tremors_s;
         case WorldEventKind::PoseidonWrath: return c.flood_warn_s;
+        case WorldEventKind::CirceDraught: return c.circe_warn_s + c.pigs_s;
         default: return 0;
     }
 }
@@ -248,6 +250,7 @@ void Sim::start_world_event(WorldEventKind k, float at_most) {
         for (TileEdit& t : flood_) t.id = new_id();
         flood_done_ = true;
     }
+    if (k == WorldEventKind::CirceDraught) e.total = c.circe_warn_s + c.pigs_s;  // never cut short
     e.left = e.total;
     if (k == WorldEventKind::WolfPack) {
         for (int i = 0; i < c.wolves; ++i) {
@@ -298,6 +301,7 @@ void Sim::tick_world_events(float dt) {
             if (e.claimed) e.left = std::min(e.left, 4.0f);  // the crater fades shortly after
         }
         if (world_event_is_site(e.kind)) tick_site(e, dt);
+        if (e.kind == WorldEventKind::CirceDraught) tick_circe(e, dt);
         if (e.kind == WorldEventKind::Tremors && e.quakes < c.tremors && e.total - e.left >= float(e.quakes) * e.total / float(std::max(1, c.tremors))) {
             ++e.quakes;
             mark_tremor();
@@ -309,6 +313,7 @@ void Sim::tick_world_events(float dt) {
             continue;
         }
         if (it->kind == WorldEventKind::PoseidonWrath) flood();
+        if (it->kind == WorldEventKind::CirceDraught) end_circe();
         emit({Event::Type::WorldEvent, uint32_t(it->kind), 0, it->pos, {}, 2});
         it = world_events_.erase(it);
     }

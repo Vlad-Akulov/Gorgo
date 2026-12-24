@@ -3,7 +3,9 @@ extends Node3D
 
 const Construction := preload("res://scripts/construction.gd")
 const EYE_HEIGHT := 1.6
+const PIG_EYE := 0.75  # as a pig (circe.gd)
 const GodFx := preload("res://scripts/god_fx.gd")
+const Circe := preload("res://scripts/circe.gd")
 # First-person viewmodel: two models, animated apart (tools/assets/packs/viewmodel_fp.py is where these
 # offsets come from; it is built for a 78 degree vertical FOV, -Z forward).
 const SHIELD_REST := Vector3(-0.30, -0.17, -0.62)  # origin = centre of the aspis face; low and left of the crosshair
@@ -53,6 +55,7 @@ var _shop: ShopScreen
 var _money_label: Label  # in the top bar; SpartanHints fills it
 var _intro: IntroBanner
 var _viewmodel: Node3D
+var _pig := false
 var _entities: Dictionary = {}  # id -> {"node": Node3D, "target": Vector3, "yaw": float, "bar": MeshInstance3D, "max_hp": int}
 var _fx: Array = []             # {"node", "ttl", "life", "vel", "grow"}
 var _yaw := 0.0
@@ -281,7 +284,7 @@ func _body_feel(dt: float) -> void:
 
 
 func _animate_viewmodel(dt: float) -> void:
-	if _vm_dead:
+	if _vm_dead or _pig:  # (a pig holds nothing)
 		_viewmodel.visible = false
 		return
 	_viewmodel.visible = true
@@ -720,6 +723,8 @@ func _read_input() -> Dictionary:
 		if Input.is_key_pressed(KEY_F): b |= BTN_USE
 		if Input.is_key_pressed(KEY_Q): b |= BTN_CRY
 		if Input.is_key_pressed(KEY_TAB): b |= BTN_NEXT
+	if _pig:
+		b &= BTN_JUMP  # as the server has it, so that the prediction agrees
 	return {"mx": mx, "my": my, "b": b}
 
 
@@ -772,6 +777,7 @@ func _on_world() -> void:
 			Models.dress_unit(model, kind, owner)  # (after: rigging the legs cuts new meshes)
 			return anim)
 		e["anim"] = e["node"]
+		Circe.dress(e["node"], [(e["node"] as Node3D).get_child(0)], Circe.active(w) and float(u[1]) < 2048.0, Circe.band(owner))
 		if kind == 7:
 			Models.set_load(e["node"], ent, (int(u[6]) & Models.FLAG_LOADED) != 0, Models.precious(int(u[7])))
 		e["max_hp"] = [40, 60, 400, 40, 30, 80, 60, 240, 320, 200, 110][clampi(kind - 1, 0, 10)]  # kinds 1..11, as in rts_view
@@ -829,6 +835,8 @@ func _on_world() -> void:
 		e["max_hp"] = 100
 		_set_target(e, Vector3(float(h[1]), float(h[3]), float(h[2])), float(h[4]), int(h[6]), true)
 		(e["node"] as Node3D).visible = (int(h[7]) & FLAG_DEAD) == 0
+		var body: Array = (e["node"] as Node3D).get_children().filter(func(c: Node) -> bool: return c is Node3D and c != e["bar"] and c.name != Circe.NAME)
+		Circe.dress(e["node"], body, Circe.active(w) and float(h[1]) < 2048.0, Color(0.8, 0.15, 0.1))
 		seen[id] = true
 	_update_objectives(w, seen)
 	_update_maze(mine)
@@ -1348,7 +1356,8 @@ func _update_hud(mine: Array) -> void:
 	else:
 		_center_label.text = ""
 	if mine.size() > 0:
-		var target := Vector3(float(mine[1]), float(mine[3]) + (0.4 if dead else EYE_HEIGHT), float(mine[2]))
+		_pig = Circe.active(Net.world) and float(mine[1]) < 2048.0
+		var target := Vector3(float(mine[1]), float(mine[3]) + (0.4 if dead else PIG_EYE if _pig else EYE_HEIGHT), float(mine[2]))
 		if not _have_view:
 			_eye = target
 			_yaw = wrapf(float(mine[4]), 0.0, TAU)

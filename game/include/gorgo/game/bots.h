@@ -61,6 +61,7 @@ public:
     void see_maze(std::optional<MazeSight> sight) { sight_ = std::move(sight); }
 
 private:
+    void run_from_the_feast(Sim& sim, uint8_t player);
     void think_sparta(Sim& sim, uint8_t player);
     void walk_maze(Sim& sim, uint8_t player, const Hero& h);
     std::optional<MazeSight> sight_;

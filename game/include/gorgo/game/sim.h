@@ -784,6 +784,7 @@ public:
     };
     const std::vector<TileEdit>& tile_edits() const { return edits_; }
     const std::vector<TileEdit>& flood_marks() const { return flood_; }  // ground the rivers are about to take
+    bool pigs() const;  // Circe's draught has taken hold: everyone above ground is a pig
     // Ore laid bare where the Gods cleaved a pass: the first hero or soldier to reach it takes it.
     struct Lode {
         uint32_t id = 0;
@@ -1013,6 +1014,12 @@ private:
     std::vector<TileEdit> flood_;  // where the rivers are about to run
     size_t flooded_tiles_ = 0;
     bool flood_done_ = false;
+    void tick_circe(WorldEvent& e, float dt);
+    void call_feast();
+    void end_circe();
+    void tick_feast(float dt);
+    void tick_pig(Unit& u, float dt);
+    std::vector<int> larder_;  // per seat: how many more of its people the feeding monsters may finish off
     void tick_omens(float dt);
     void strike(const Omen& o);
     Omen make_omen(Power power, uint8_t caster, Vec2 aim);
