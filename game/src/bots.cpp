@@ -1058,20 +1058,40 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
             send(w.drums, Command::Type::Move, sim.map().nearest_walkable(middle - normalized(goal - middle) * 7.0f));
         }
         if (w.launched) {
+            // The army marches at the Drummers' pace: whoever has got well ahead of them stops until they are up.
+            std::set<uint32_t> waiting;
+            if (!w.drums.empty()) {
+                Vec2 beat{0, 0};
+                for (uint32_t id : w.drums) beat = beat + sim.units().at(id).pos;
+                beat = beat * (1.0f / float(w.drums.size()));
+                Command halt;
+                halt.type = Command::Type::Stop;
+                for (auto* ids : {&w.anchors, &w.swarm})
+                    for (uint32_t id : *ids) {
+                        const Unit& u = sim.units().at(id);
+                        const float lead = distance(beat, goal) - distance(u.pos, goal);
+                        if (lead <= 10.0f || distance(u.pos, beat) > 120.0f) continue;  // (too far gone to be worth waiting)
+                        waiting.insert(id);
+                        if (u.order == Unit::Order::AttackMove && halt.units.size() < 64) halt.units.push_back(id);
+                    }
+                if (!halt.units.empty()) sim.command(player, halt);
+            }
             // stragglers that went idle join the attack
             Command regroup;
             regroup.type = Command::Type::AttackMove;
             regroup.target = goal;
             for (auto* ids : {&w.anchors, &w.swarm})
                 for (uint32_t id : *ids)
-                    if (sim.units().at(id).order == Unit::Order::Idle && regroup.units.size() < 64) regroup.units.push_back(id);
+                    if (sim.units().at(id).order == Unit::Order::Idle && !waiting.count(id) && regroup.units.size() < 64) regroup.units.push_back(id);
             if (!regroup.units.empty()) sim.command(player, regroup);
             continue;
         }
         int total = 0, ready = 0;
         for (uint32_t id : w.anchors) ++total, ready += distance(sim.units().at(id).pos, w.stage) < 16.0f;
         for (uint32_t id : w.swarm) ++total, ready += distance(sim.units().at(id).pos, w.stage_flank) < 16.0f;
-        if (total > 0 && (ready * 10 >= total * 8 || clock_ - w.t0 > 45.0)) {
+        bool drums_up = true;  // and it does not set out ahead of its Drummers
+        for (uint32_t id : w.drums) drums_up &= distance(sim.units().at(id).pos, w.stage) < 24.0f;
+        if (total > 0 && ((ready * 10 >= total * 8 && drums_up) || clock_ - w.t0 > (w.drums.empty() ? 45.0 : 90.0))) {
             w.launched = true;
             send(w.anchors, Command::Type::AttackMove, goal);
             send(w.swarm, Command::Type::AttackMove, goal);
