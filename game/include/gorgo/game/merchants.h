@@ -22,9 +22,11 @@ struct MerchantConfig {
     int ship_share_max = 40;        //     up to this (the cities' trade and their own caravans': docs/features/charters.md)
     float ship_s = 60.0f;
     int max_ships = 2;
-    int guard_cost = 70;
-    int max_guards = 3;
-    int hire_cost = 120;            // a city's price for a guard of its own, paid to the Merchants
+    int guard_cost = 70;            // a mercenary for the counter
+    int cutthroat_cost = 40;
+    int max_guards = 4;             // mercenaries and cutthroats together
+    int hire_cost = 120;            // a city's price for a mercenary of its own, paid to the Merchants
+    int cutthroat_hire = 70;        // ...and for a cutthroat
     int hired_guards = 2;           // as many as one city keeps at once; they take no room under its population cap
     int guard_loot_cut_pct = 20;    // each guard takes this much off a loot
     int loot_loss_pct = 50;         // of what the Spartan takes, the merchants lose from their purse too (never below 0)
@@ -57,7 +59,7 @@ enum class MerchantAction : uint8_t {
                    // 5 the harbour fee on what the cities sell at the port), target.y = percent
     Withhold = 2,  // target.x = bit (0..2 weapon slots, 3 Spartan upgrades, 4 Theban upgrades, 5 goods for Traders), target.y = 1 withhold, 0 sell again
     Ship = 3,      // send a cargo ship to the port
-    Guard = 4,     // hire a guard for the counter
+    Guard = 4,     // hire a blade for the counter: target.x = 1 a cutthroat, else a mercenary
     Caravan = 5,   // raise a caravan (a Trader unit) at the shop
     Festival = 6,  // hold a festival at the port
     Import = 7,    // send a ship for goods: target.x = 1 Arms for Thebes, 2 timber for Athens

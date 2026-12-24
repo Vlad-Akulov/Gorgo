@@ -72,7 +72,7 @@ void Bot::hired_guard(Sim& sim, uint8_t player) {
     for (const auto& [id, u] : sim.units())
         if (u.owner == player && u.kind == UnitKind::Trader && u.hp > 0) cart = id;
     for (const auto& [id, u] : sim.units()) {
-        if (u.owner != player || u.kind != UnitKind::Guard || u.hp <= 0 || u.escort || !cart) continue;
+        if (u.owner != player || !is_hired(u.kind) || u.hp <= 0 || u.escort || !cart) continue;
         Command c;
         c.type = Command::Type::Escort;
         c.building = cart;
@@ -90,6 +90,8 @@ void Bot::hired_guard(Sim& sim, uint8_t player) {
         Command c;
         c.type = Command::Type::Trade;
         c.building = kHireGuardAct;
+        for (const auto& [id, u] : sim.units()) c.target.x += u.owner == player && u.hp > 0 && u.kind == UnitKind::Guard;  // a mercenary first, then a knife
+        c.target.x = c.target.x > 0 ? 1.0f : 0.0f;
         sim.command(player, c);
     }
 }
@@ -595,7 +597,7 @@ void Bot::think_merchants(Sim& sim, uint8_t player) {
         price(5, std::min(sim.kleos(Faction::Thebes), sim.kleos(Faction::Athens)) > sim.kleos(Faction::Merchants) ? 130 : 100);  // trailing both: take more at the dock
         act(MerchantAction::Withhold, 3.0f, s >= goal * 8 / 10 && s > th ? 1.0f : 0.0f);
     }
-    if (sim.shop().till >= 150 && sim.merchant().guards < 2 && act(MerchantAction::Guard)) return;
+    if (sim.shop().till >= 150 && sim.merchant().guards < 3 && act(MerchantAction::Guard, sim.merchant().guards == 1 ? 1.0f : 0.0f)) return;
     // Silver to spare: supply whichever city is further behind, so the leader has company
     if (sim.player(player)->bronze >= sim.config().merchants.import_cost * 2)
         act(MerchantAction::Import, sim.kleos(Faction::Thebes) <= sim.kleos(Faction::Athens) ? 1.0f : 2.0f);

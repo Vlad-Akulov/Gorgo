@@ -20,9 +20,10 @@ const UnitStats kStats[] = {
     {30, 7.5f, 0.4f, 11, 1.6f, 15.0f, 40, 2.5f, 2},    // slinger: fragile, hits from 15 m (needs a clear line)
     {80, 5.0f, 0.5f, 0, 1.0f, 0.5f, 70, 4.0f, 3},      // drummer: no attack, its beat speeds and strengthens the units near it
     {60, 5.5f, 0.45f, 0, 1.0f, 0.5f, 25, 3.0f, 2},     // trader: buys goods from the Spartan and carries them to the port
-    {600, 9.0f, 0.6f, 35, 0.8f, 0.8f, 70, 3.0f, 3},    // guard: the Merchants' hired blade. Tough and hits hard, quick but slower than a hero (12 m/s)
+    {240, 7.5f, 0.5f, 24, 0.9f, 1.0f, 70, 3.0f, 3},    // mercenary (Guard): the Merchants' hired spear. Solid and hits hard
     {320, 6.5f, 0.5f, 18, 1.0f, 0.7f, 70, 4.5f, 2},    // hoplite: Athens' citizen soldier, solid and quick enough to chase; costs an Arm as well as Bronze
     {200, 3.0f, 0.9f, 35, 3.5f, 55.0f, 80, 8.0f, 3},    // ballista: slow, outranges his 45 m throw, costs a bar of adamantium (guess)
+    {110, 10.0f, 0.4f, 18, 0.55f, 0.6f, 40, 2.0f, 2},  // cutthroat: hired knife, fast and frail, quick strikes (slower than a hero, 12 m/s)
 };
 
 }  // namespace
@@ -604,7 +605,7 @@ void Sim::damage_hero_for_tests(uint32_t hero_id, int amount) {
 size_t Sim::population(uint8_t player) const {
     size_t n = 0;
     const bool city = player < players_.size() && (players_[player].faction == Faction::Thebes || players_[player].faction == Faction::Athens);
-    for (const auto& [id, u] : units_) n += u.owner == player && u.hp > 0 && !(city && u.kind == UnitKind::Guard);  // hired guards are not citizens
+    for (const auto& [id, u] : units_) n += u.owner == player && u.hp > 0 && !(city && is_hired(u.kind));  // hired guards are not citizens
     for (const auto& [id, b] : buildings_)
         if (raises_units(b.kind) && b.owner == player) n += b.queue.size();
     return n;

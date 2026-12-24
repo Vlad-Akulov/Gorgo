@@ -8,6 +8,8 @@ const MIN_PCT := 50
 const MAX_PCT := 200
 const SHIP_COST := 80
 const GUARD_COST := 70
+const KNIFE_COST := 40
+const MAX_HIRED := 4
 const CARAVAN_COST := 40
 const FESTIVAL_COST := 100
 const IMPORT_COST := 100
@@ -22,6 +24,7 @@ var _boycott: Button
 var withhold_buttons := {}  # bit -> Button
 var ship_button: Button
 var guard_button: Button
+var knife_button: Button
 var caravan_button: Button
 var festival_button: Button
 var import_buttons: Array[Button] = []
@@ -95,6 +98,9 @@ func _ready() -> void:
 	guard_button = Button.new()
 	guard_button.pressed.connect(_guard)
 	col.add_child(guard_button)
+	knife_button = Button.new()
+	knife_button.pressed.connect(_knife)
+	col.add_child(knife_button)
 	festival_button = Button.new()
 	festival_button.pressed.connect(_festival)
 	col.add_child(festival_button)
@@ -163,9 +169,13 @@ func _process(dt: float) -> void:
 	caravan_button.text = "C  Raise a caravan (%d Silver)  %d/3 on the road" % [CARAVAN_COST, caravans]
 	caravan_button.disabled = caravans >= 3 or silver < CARAVAN_COST
 	caravan_button.tooltip_text = _why("Three caravans are already on the road." if caravans >= 3 else "", CARAVAN_COST, silver)
-	guard_button.text = "G  Hire a guard (%d Silver)  %d/3" % [GUARD_COST, guards]
-	guard_button.disabled = guards >= 3 or silver < GUARD_COST
-	guard_button.tooltip_text = _why("You have all three guards." if guards >= 3 else "", GUARD_COST, silver)
+	var full := "You have all %d hired blades." % MAX_HIRED if guards >= MAX_HIRED else ""
+	guard_button.text = "G  Hire a mercenary (%d Silver)  %d/%d" % [GUARD_COST, guards, MAX_HIRED]
+	guard_button.disabled = full != "" or silver < GUARD_COST
+	guard_button.tooltip_text = _why(full, GUARD_COST, silver)
+	knife_button.text = "H  Hire a cutthroat (%d Silver)" % KNIFE_COST
+	knife_button.disabled = full != "" or silver < KNIFE_COST
+	knife_button.tooltip_text = _why(full, KNIFE_COST, silver)
 	var festival := int(match_d.get("festival", 0))
 	var price_now := FESTIVAL_COST + 50 * mini(int(me.get("festivals", 0)), 4)  # each costs more than the last
 	festival_button.text = "V  Festival: about %d s left" % festival if festival > 0 else "V  Hold a festival (%d Silver)" % price_now
@@ -206,6 +216,9 @@ func _caravan() -> void:
 func _guard() -> void:
 	_send(4, 0, 0)
 
+func _knife() -> void:
+	_send(4, 1, 0)
+
 func _festival() -> void:
 	_send(6, 0, 0)
 
@@ -232,7 +245,7 @@ func key(code: int) -> bool:
 	if code == KEY_B:
 		_boycott.button_pressed = not _boycott.button_pressed
 		return true
-	var greyed: Button = {KEY_S: ship_button, KEY_C: caravan_button, KEY_G: guard_button, KEY_V: festival_button, KEY_Z: import_buttons[0], KEY_X: import_buttons[1]}.get(code)
+	var greyed: Button = {KEY_S: ship_button, KEY_C: caravan_button, KEY_G: guard_button, KEY_H: knife_button, KEY_V: festival_button, KEY_Z: import_buttons[0], KEY_X: import_buttons[1]}.get(code)
 	if greyed != null and greyed.disabled:
 		view.hud.toast(greyed.tooltip_text)
 		return true
@@ -247,5 +260,8 @@ func key(code: int) -> bool:
 		return true
 	if code == KEY_G:
 		_guard()
+		return true
+	if code == KEY_H:
+		_knife()
 		return true
 	return false

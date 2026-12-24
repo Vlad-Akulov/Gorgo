@@ -70,7 +70,7 @@ bool Sim::find_target(const Unit& u, float range, uint32_t& out) const {
 
 // The Exchange's own guards let a Spartan at the counter be, unless he has just struck at Corinth.
 bool Sim::counter_peace(const Unit& guard, const Hero& h) const {
-    if (guard.kind != UnitKind::Guard || guard.owner >= players_.size() || players_[guard.owner].faction != Faction::Merchants) return false;
+    if (!is_hired(guard.kind) || guard.owner >= players_.size() || players_[guard.owner].faction != Faction::Merchants) return false;
     return players_[guard.owner].struck <= 0 && shop_.exists() && !in_maze(h.pos) && distance(h.pos, shop_.pos) <= config_.trade.shop_reach + 2.0f;
 }
 
@@ -290,7 +290,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                     return;
                 }
             }
-            follow_path(u, walk_speed(u) * beat_speed * (u.kind == UnitKind::Guard ? 1.0f : city_pace(u)) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f) * chill_pace(u.chill) * god_pace(u.owner), dt);
+            follow_path(u, walk_speed(u) * beat_speed * (is_hired(u.kind) ? 1.0f : city_pace(u)) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f) * chill_pace(u.chill) * god_pace(u.owner), dt);
             // Progress is judged on net displacement over short windows: a unit shoving into a crowd moves
             // every tick and is pushed back every tick, so per-tick movement would look like progress.
             u.stall_clock += dt;

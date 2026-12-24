@@ -58,7 +58,9 @@ inline constexpr uint8_t kObjVault = 7, kObjHeart = 8;  // Labyrinth: a Thread s
 inline constexpr uint8_t kObjBeacon = 6;  // beacon (6): progress = percent lit, reserved[0] = 1 lit, reserved[1] = douse percent
 inline constexpr uint8_t kTypeMonster = 7; // a roaming neutral monster (world/wander), see monsters.h
 
-enum class UnitKind : uint8_t { Runner = 1, Shieldwall = 2, Brute = 3, Worker = 4, Slinger = 5, Drummer = 6, Trader = 7, Guard = 8, Hoplite = 9, Ballista = 10 };
+enum class UnitKind : uint8_t { Runner = 1, Shieldwall = 2, Brute = 3, Worker = 4, Slinger = 5, Drummer = 6, Trader = 7, Guard = 8, Hoplite = 9, Ballista = 10, Cutthroat = 11 };
+// The Merchants' hired blades: Guard is the mercenary, Cutthroat the knife.
+inline bool is_hired(UnitKind k) { return k == UnitKind::Guard || k == UnitKind::Cutthroat; }
 enum class BuildingKind : uint8_t { Standard = 1, ToothField = 2, Tower = 3, Sawmill = 4, Barracks = 5, Pit = 6, Farm = 7, Workshop = 8, Tannery = 9 };  // Farm and Workshop are Athens': BuildingState.queued = queue length (low nibble) | stock (high nibble: grain on a Farm, arms in a Workshop)
 
 inline constexpr size_t kUnitStateSize = 16;

@@ -327,7 +327,8 @@ TEST(merchants_guards_are_real_units_the_merchants_steer_and_they_fight_heroes) 
     CHECK(gid != 0);
     CHECK(stats_of(UnitKind::Guard).speed < 12.0f);  // quick, but slower than a hero
     CHECK(stats_of(UnitKind::Guard).speed > stats_of(UnitKind::Brute).speed);
-    CHECK(stats_of(UnitKind::Guard).hp > stats_of(UnitKind::Brute).hp);
+    CHECK(stats_of(UnitKind::Guard).hp > stats_of(UnitKind::Cutthroat).hp);  // the mercenary stands, the knife runs
+    CHECK(stats_of(UnitKind::Cutthroat).speed > stats_of(UnitKind::Guard).speed);
     Command mv;
     mv.type = Command::Type::AttackMove;
     mv.units = {gid};
@@ -345,6 +346,20 @@ TEST(merchants_guards_are_real_units_the_merchants_steer_and_they_fight_heroes) 
     const int hp0 = r.sim.heroes().at(r.hero).hp;
     run(r.sim, 2);
     CHECK(r.sim.heroes().at(r.hero).hp < hp0 || !r.sim.heroes().at(r.hero).alive);
+}
+
+TEST(merchants_hire_mercenaries_and_cutthroats_up_to_four) {
+    Rig r;
+    const MerchantConfig& m = r.sim.config().merchants;
+    r.purse(r.mc).bronze = 1000;
+    CHECK(r.act(MerchantAction::Guard, 1.0f) == CommandResult::Ok);
+    CHECK_EQ(int(r.purse(r.mc).bronze), 1000 - m.cutthroat_cost);
+    for (int i = 1; i < m.max_guards; ++i) CHECK(r.act(MerchantAction::Guard) == CommandResult::Ok);
+    CHECK(r.act(MerchantAction::Guard, 1.0f) == CommandResult::Invalid);
+    int knives = 0, spears = 0;
+    for (const auto& [id, u] : r.sim.units()) knives += u.kind == UnitKind::Cutthroat, spears += u.kind == UnitKind::Guard;
+    CHECK_EQ(knives, 1);
+    CHECK_EQ(spears, m.max_guards - 1);
 }
 
 TEST(merchants_a_city_hires_a_guard_of_its_own_outside_the_cap) {
