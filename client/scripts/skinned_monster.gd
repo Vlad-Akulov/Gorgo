@@ -20,6 +20,7 @@ var _fire_left := 0.0
 var _alt := -1.0              # a flier's height off the ground, metres
 var _down := 0.0             # the Spartos: 0 standing, 1 a heap of bones
 var _leapt := 0.0            # and how far through its leap it is, seconds
+var _drawn := 0.0            # and how far it has drawn back to fling its bones
 var _held: Node3D              # the cyclops's boulder while he heaves it up
 var _struck := false
 var _loot: Node3D              # what the harpy carries off
@@ -105,7 +106,7 @@ const QUILL_RANGE := 16.0
 const QUILL_SPREAD := 0.2
 
 
-## Five quills fan out from the manticore, straight and flat as the server flies them. One that reaches the Spartan
+## Five quills fan out from the manticore (or five splinters of bone from the Spartos), straight and flat as the server flies them. One that reaches the Spartan
 ## stops there (in him, or on his shield); jumping carries him over.
 func _shoot() -> void:
 	if not is_inside_tree():
@@ -120,9 +121,13 @@ func _shoot() -> void:
 		get_parent().add_child(quill)
 		quill.global_position = from
 		quill.global_basis = Basis(Quaternion(Vector3.UP, dir))
+		var maze := get_tree().get_first_node_in_group("maze_view")
 		var tw := quill.create_tween()
 		tw.tween_method(func(t: float) -> void:
 			quill.global_position = from + dir * QUILL_SPEED * t
+			if maze != null and not maze.open_at(Vector2(quill.global_position.x, quill.global_position.z)):
+				quill.queue_free()  # into a wall of the Labyrinth
+				return
 			var cam := quill.get_viewport().get_camera_3d()
 			if cam != null and Vector2(cam.global_position.x - quill.global_position.x, cam.global_position.z - quill.global_position.z).length() < 0.5 and cam.global_position.y - quill.global_position.y < 1.0:
 				quill.queue_free(), 0.0, QUILL_RANGE / QUILL_SPEED, QUILL_RANGE / QUILL_SPEED)
@@ -132,7 +137,8 @@ func _shoot() -> void:
 ## A bone-pale spike with a venom-red point, long enough to see coming.
 func _quill() -> Node3D:
 	var root := Node3D.new()
-	for part: Array in [[0.09, 0.09, 0.9, 0.0, Color(0.95, 0.88, 0.62)], [0.0, 0.13, 0.35, 0.6, Color(0.9, 0.08, 0.05)]]:
+	var point := Color(0.86, 0.82, 0.7) if kind == "spartos" else Color(0.9, 0.08, 0.05)  # bone, or venom
+	for part: Array in [[0.09, 0.09, 0.9, 0.0, Color(0.95, 0.88, 0.62)], [0.0, 0.13, 0.35, 0.6, point]]:
 		var mesh := CylinderMesh.new()
 		mesh.top_radius = part[0]
 		mesh.bottom_radius = part[1]
@@ -271,6 +277,10 @@ func _pose_werewolf(rear: float, lunge: float) -> void:
 ## The "state" meta is the server's: 1 in the air, 2 lying as bones.
 func _pose_spartos(delta: float, rear: float, lunge: float) -> void:
 	var state := int(get_meta("state", 0))
+	if _drawn > 0.5 and state == 0:  # both arms come forward: the bones are away
+		_shoot()
+		_drawn = 0.0
+	_drawn = move_toward(_drawn, 1.0 if state == 3 else 0.0, delta * 8.0)
 	var was_down := _down
 	_down = move_toward(_down, 1.0 if state == 2 else 0.0, delta * (4.0 if state == 2 else 1.8))
 	_leapt = _leapt + delta if state == 1 else 0.0
@@ -298,7 +308,7 @@ func _pose_spartos(delta: float, rear: float, lunge: float) -> void:
 			_turn("fore_r", high * 0.7 + chop * 0.1 + 0.15 * free)
 			_turn("hand_r", high * -0.9 - chop * 0.5)
 		else:  # the shield arm stays across the body, and is flung wide to strike or to fall
-			_turn("arm_l", 0.35 * free - high * 0.2 + chop * -0.4 + swing * 0.08 - d * 0.1, -0.2 * free, -0.5 * high - 0.4 * chop - d * 1.2 + breath * 0.02)
+			_turn("arm_l", 0.35 * free - high * 0.2 + chop * -0.4 + swing * 0.08 - d * 0.1 + _drawn * 2.6, -0.2 * free, -0.5 * high - 0.4 * chop - d * 1.2 + breath * 0.02)  # (both arms up: the bones are coming)
 			_turn("fore_l", 0.5 * free + 0.2 * high, -0.25 * free)
 			_turn("hand_l", 0.0)
 	var body := get_node("Body") as Node3D

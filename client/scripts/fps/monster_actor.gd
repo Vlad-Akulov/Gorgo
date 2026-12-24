@@ -122,6 +122,63 @@ func die() -> void:
 		anim.set_state(MonsterAnim.State.DEAD)
 
 
+const RISE_S := 1.4   ## how long it takes to heave up out of the floor
+const LIE_S := 2.6    ## how long the body lies before the floor takes it
+
+## The arrival: up out of the floor in a burst of dust and red light, and a swing of the horns once it stands.
+func rise() -> void:
+	if anim == null:
+		return
+	anim.position.y = -3.4
+	var t := create_tween()
+	t.tween_property(anim, "position:y", 0.0, RISE_S).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_callback(anim.trigger_attack)
+	_dust()
+	var light := OmniLight3D.new()
+	light.position.y = 1.2
+	light.light_color = Color(1.0, 0.25, 0.1)
+	light.light_energy = 5.0
+	light.omni_range = 9.0
+	add_child(light)
+	var fade := light.create_tween()
+	fade.tween_property(light, "light_energy", 0.0, RISE_S + 0.6)
+	fade.tween_callback(light.queue_free)
+
+
+## The death: it topples, lies, and sinks into the floor. The node frees itself.
+func fall() -> void:
+	die()
+	var t := create_tween()
+	t.tween_interval(LIE_S)
+	t.tween_callback(_dust)
+	t.tween_property(self, "position:y", position.y - 3.0, 1.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	t.tween_callback(queue_free)
+
+
+func _dust() -> void:
+	var p := CPUParticles3D.new()
+	var bit := BoxMesh.new()
+	bit.size = Vector3.ONE * 0.16
+	var stone := StandardMaterial3D.new()
+	stone.albedo_color = Color(0.5, 0.42, 0.32)
+	bit.material = stone
+	p.mesh = bit
+	p.amount = 70
+	p.lifetime = 1.3
+	p.one_shot = true
+	p.explosiveness = 0.7
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 1.3
+	p.direction = Vector3.UP
+	p.spread = 55.0
+	p.initial_velocity_min = 2.0
+	p.initial_velocity_max = 5.0
+	p.gravity = Vector3(0, -9.0, 0)
+	add_child(p)
+	p.emitting = true
+	get_tree().create_timer(2.5).timeout.connect(p.queue_free)
+
+
 func stagger() -> void:
 	if anim != null and anim.state != MonsterAnim.State.DEAD:
 		anim.set_state(MonsterAnim.State.STAGGER)

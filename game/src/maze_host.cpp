@@ -175,6 +175,9 @@ namespace {
 labyrinth::MinotaurConfig minotaur_config() {
     labyrinth::MinotaurConfig c;
     c.patrol_max_depth = 200;  // hallways make long walks; it may go anywhere it can reach
+    // A tenth faster than the library's own pace (the person asked, 2026-12-24).
+    c.patrol_cm_per_tick = 24, c.track_cm_per_tick = 31, c.charge_cm_per_tick = 66;
+    c.chain_charges = 2;  // it charges, gathers itself for a moment and charges again, three times over, before it reels
     return c;
 }
 Vec2 room_pos(int room) {

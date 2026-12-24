@@ -29,6 +29,7 @@ const STONE_CODE := 48  # weapons.h kStoneCode, kBoltCode
 const BOLT_CODE := 56
 const BAR_FULL_M := 9.0  # health bars are full size from this far out
 const BTN_NEXT := 128  # Tab: next weapon you own
+const MINOTAUR_EVENT_ID := 0xFFF0  # kMinotaurEventId (sim.h)
 const BTN_USE := 16  # F: enter or leave the Labyrinth at a gate (needs the server's --maze)
 
 # event types, as numbered by the server
@@ -96,6 +97,9 @@ var _args: Dictionary = {}
 var _maze: MazeView
 var _hades: HadesView  # the trial layer, only when the server runs it
 var _minotaur: MonsterActor  # the Labyrinth's Minotaur, once the server shows it
+var _bull_due := true       # it has yet to rise: the next time the hero lays eyes on it, it does
+var _bull_fell_ms := -10000  # when it was last killed (a late snapshot must not stand it up again)
+var _was_under := false
 var _maze_light: OmniLight3D  # follows the camera inside the maze, where the sun does not reach
 var _env: Environment
 var _frames := 0
@@ -866,24 +870,62 @@ func _on_new_match() -> void:
 	_carried = Vector2i.ZERO
 
 
-## The Labyrinth: the Minotaur (a monster entity of kind 3), the gate prompt, and the lighting that suits being underground.
-func _update_maze(mine: Array) -> void:
+## The Minotaur (a monster entity of kind 3). Every visit finds it whole: it heaves up out of the floor when the hero
+## first sees it, and lies and sinks when it is slain.
+func _update_minotaur(under: bool, hero: Vector2) -> void:
+	if under and not _was_under:  # a new Labyrinth, a new bull
+		_bull_due = true
+		if _minotaur != null:
+			_minotaur.queue_free()
+			_minotaur = null
+	_was_under = under
+	var row = null
 	for mo in Net.world.get("monsters", []):
-		if int(mo[6]) != 3:
-			continue  # roaming monsters of the surface are drawn by their own view
-		if _minotaur == null:
-			_minotaur = MonsterActor.new().setup("minotaur", FpsModels.hero_placeholder)
-			add_child(_minotaur)
-		# nav.h Mode: 0 patrol, 1 track, 2 charge, 3 stunned. The monster animator knows patrol / chase / return.
-		var nav_mode := int(mo[4])
-		_minotaur.apply_server_state(Vector3(float(mo[1]) / 100.0, 0, float(mo[2]) / 100.0), float(mo[3]) * TAU / 65536.0,
-			0 if nav_mode == 0 or nav_mode == 3 else 1, (int(mo[5]) & 1) != 0)
+		if int(mo[6]) == 3:
+			row = mo
+	if row == null or Time.get_ticks_msec() - _bull_fell_ms < 1000:
+		if _minotaur != null:
+			_minotaur.visible = false  # out of sight of the server's snapshot
+		return
+	if _minotaur == null:
+		_minotaur = MonsterActor.new().setup("minotaur", FpsModels.hero_placeholder)
+		add_child(_minotaur)
+		_minotaur.visible = false
+	# nav.h Mode: 0 patrol, 1 track, 2 charge, 3 stunned. The monster animator knows patrol / chase / return.
+	var nav_mode := int(row[4])
+	var at := Vector2(float(row[1]), float(row[2])) / 100.0
+	_minotaur.apply_server_state(Vector3(at.x, 0, at.y), float(row[3]) * TAU / 65536.0,
+		0 if nav_mode == 0 or nav_mode == 3 else 1, (int(row[5]) & 1) != 0)
+	if not _bull_due:
+		_minotaur.visible = true
+	elif under and (hero.distance_to(at) < 6.0 or (hero.distance_to(at) < 25.0 and _maze != null and _maze.sees(hero, at))):
+		_bull_due = false
+		_minotaur.visible = true
+		_minotaur.rise()
+		Sfx.play("bellow", at, 6.0)
+
+
+func _minotaur_falls() -> void:
+	if _minotaur == null:
+		return
+	var at := Vector2(_minotaur.position.x, _minotaur.position.z)
+	_minotaur.visible = true
+	_minotaur.fall()
+	_minotaur = null
+	_bull_due = true
+	_bull_fell_ms = Time.get_ticks_msec()
+	Sfx.play("bellow", at, 6.0, 0.6)
+
+
+## The Labyrinth: the Minotaur, the gate prompt, and the lighting that suits being underground.
+func _update_maze(mine: Array) -> void:
 	var hx := 0.0
 	var hy := 0.0
 	if mine.size() > 2:
 		hx = float(mine[1])
 		hy = float(mine[2])
 	var under := MazeView.inside(hx)
+	_update_minotaur(under, Vector2(hx, hy))
 	_maze_light.visible = under
 	if _maze != null:
 		_maze.settle_gates(_gy)
@@ -1315,6 +1357,8 @@ func _on_event(ev: Dictionary) -> void:
 		_flash(pos + Vector3(0, 1.0, 0), 9.0, Color(1.0, 0.8, 0.3), 0.45)
 		return
 	var etype := str(ev.get("type", ""))
+	if etype == "objective_done" and int(ev.get("a", 0)) == MINOTAUR_EVENT_ID:
+		_minotaur_falls()
 	if etype == "proj_launch":
 		_proj_launch(ev)
 		var lh: Array = Net.local_hero()
@@ -1399,7 +1443,7 @@ func _hurt_by(me: Vector2) -> void:
 		from = Vector2(best["target"].x, best["target"].z)
 		if best.get("anim") != null:
 			(best["anim"] as UnitAnim).trigger_attack()
-	if from == null and _minotaur != null and me.distance_to(Vector2(_minotaur.position.x, _minotaur.position.z)) < 9.0:
+	if from == null and _minotaur != null and _minotaur.visible and me.distance_to(Vector2(_minotaur.position.x, _minotaur.position.z)) < 9.0:
 		from = Vector2(_minotaur.position.x, _minotaur.position.z)
 	if from != null and _combat != null:
 		_combat.hurt_from(from)

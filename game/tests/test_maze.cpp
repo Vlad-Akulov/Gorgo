@@ -820,3 +820,52 @@ TEST(maze_units_below_keep_their_footing_and_way_out_through_a_rebuild) {
     for (uint32_t id : ids) out += int(sim.units().count(id));
     CHECK(out >= 20);  // a den beast or the Minotaur may take one, as on any visit
 }
+
+// An entity that has gone cannot come back under its old id once younger ones exist (GameServer::flush_pending), so
+// each new Minotaur needs a new one, or nobody sees it.
+TEST(maze_a_new_minotaur_is_seen_by_the_players) {
+    MemoryNetwork net;
+    MemoryTransport smem{net, Address::ipv4(10, 0, 0, 1, 7000)}, cmem{net, Address::ipv4(10, 0, 0, 2, 7001)};
+    GameServerConfig cfg;
+    cfg.maze = true;
+    cfg.sim.objectives.minotaur_respawn_s = 2.0f;
+    cfg.maze_catch_pct = 1;  // the hero stands beside it to look
+    GameServer server(smem, arena(), cfg);
+    GameClientConfig cc;
+    cc.faction = Faction::Sparta;
+    GameClient client(cmem, cc);
+    double t = 0;
+    const auto run = [&](int ticks) {
+        for (int i = 0; i < ticks; ++i) t += 1.0 / 60.0, server.update(t), client.update(t);
+    };
+    client.connect(Address::ipv4(10, 0, 0, 1, 7000), t);
+    run(240);
+    Sim& sim = server.sim_for_tests();
+    sim.begin_match();
+    const uint32_t hero = sim.heroes().begin()->first;
+    const auto seen = [&] {
+        for (const auto& m : client.world().monsters)
+            if (m.s.kind == kMonsterKindMinotaur) return true;
+        return false;
+    };
+    const auto go_in = [&] {  // to the hall, where it stands
+        CHECK(sim.teleport_hero(hero, sim.maze_portals()[0].inside));
+        run(6);
+        CHECK(sim.teleport_hero(hero, server.maze_for_tests()->heart_pos() + Vec2{6.0f, 0}));
+        run(30);
+    };
+    go_in();
+    CHECK(sim.boss().alive && seen());
+    CHECK(sim.hit_boss_for_tests(100000, 0));
+    sim.spawn_unit_for_tests(1, UnitKind::Brute, {40.0f, 40.0f});  // a younger entity than the old Minotaur
+    run(30);
+    CHECK(!seen());
+    run(60 * 3);
+    CHECK(sim.boss().alive && seen());
+    // Killed again, it is back the moment a hero walks in anew (long before its own time).
+    CHECK(sim.hit_boss_for_tests(100000, 0));
+    CHECK(sim.teleport_hero(hero, sim.maze_portals()[0].surface));
+    run(12);
+    go_in();
+    CHECK(sim.boss().alive && seen());
+}
