@@ -1142,7 +1142,7 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 	for o in w.get("objectives", []):
 		var id := int(o[0])
 		var kind := int(o[1])
-		var pos := Vector3(float(o[2]), 0, float(o[3]))
+		var pos := Vector3(float(o[2]), _gy(float(o[2]), float(o[3])), float(o[3]))  # on the ground: a hill lifts it (beasts stood at 0 and waded into hills)
 		var e: Dictionary
 		match kind:
 			1:
