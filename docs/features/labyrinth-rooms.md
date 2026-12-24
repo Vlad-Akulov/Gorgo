@@ -25,7 +25,7 @@ buildings per match, taken in turn; the number travels with the hallway bits.
 
 Which rooms are which is dealt out from the match seed and the visit; the rest are quiet.
 
-- **6 dens.** A lion or a werewolf that only sees through open floor. Javelins kill it and it pays as outside (silver,
+- **6 dens.** A Spartos (docs/features/spartoi.md) that only sees through open floor. Javelins kill it and it pays as outside (silver,
   Kleos, pelts, goods), then returns.
 - **3 shrines.** Stand by the altar for 3 s: full health and 3 Kleos, then it rests for 60 s.
 - **5 treasure rooms.** Silver, goods, both or Kleos. No adamantium. What they give is carried (below).

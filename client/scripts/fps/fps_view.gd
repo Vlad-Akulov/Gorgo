@@ -951,7 +951,7 @@ func _set_target(e: Dictionary, pos: Vector3, heading: float, hp: int, rotate: b
 	if _camera != null:
 		near = clampf(_camera.position.distance_to(pos) / BAR_FULL_M, 0.2, 1.0)
 	_set_bar(bar, maxf(frac, 0.02), (3.0 if e["tag"].begins_with("bld") else 1.5) * near, 0.12 * near)
-	bar.position = Vector3(0, 6.0 if e["tag"] == "bld1" else (3.2 if e["tag"].begins_with("bld") else (3.8 if str(e["tag"]).begins_with("beast4") else (3.5 if bool(e.get("rigged", false)) else 2.5))), 0)  # (the Hydra stands tall)
+	bar.position = Vector3(0, 6.0 if e["tag"] == "bld1" else (3.2 if e["tag"].begins_with("bld") else (3.8 if str(e["tag"]).begins_with("beast4") else (3.5 if bool(e.get("rigged", false)) and not str(e["tag"]).begins_with("beast10") else 2.7))), 0)  # (the Hydra stands tall)
 	bar.rotation.y = -node.rotation.y
 
 
@@ -1169,7 +1169,9 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 				if d.length() > 0.05 and not e["fresh"] and not holding and not w.get("shoved", {}).has(id):
 					e["yaw"] = atan2(-d.x, -d.z)
 				_set_target(e, pos, 0.0, int(o[4]), false)
-				if bk >= 8:  # a flier: its height, and its health bar with it
+				if bk == 10:  # the Spartos: in the air, or lying as bones
+					(e["node"] as Node3D).set_meta("state", (int(o[5]) >> 2) & 3)
+				elif bk >= 8:  # a flier: its height, and its health bar with it
 					var up: float = FpsModels.FLIGHT_HEIGHT[(int(o[5]) >> 2) & 3]
 					(e["node"] as Node3D).set_meta("alt", up)
 					(e["bar"] as Node3D).position.y = up + 2.8

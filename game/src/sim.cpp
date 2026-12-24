@@ -875,10 +875,12 @@ void Sim::bash_hit(Hero& h) {
         }
         damage_unit(u, bash_damage(h.owner), h.owner);  // a shield does not help against being rammed
     }
-    for (auto& [id, b] : beasts_) {  // a bash up close sears the Hydra's stumps shut
-        if (b.kind != kHydra || b.hp <= 0) continue;
+    for (auto& [id, b] : beasts_) {  // a bash up close sears the Hydra's stumps shut, and scatters a Spartos's bones
+        if ((b.kind != kHydra && b.pile <= 0) || b.hp <= 0 || in_maze(b.pos) != in_maze(h.pos)) continue;
         const Vec2 v = b.pos - h.pos;
-        if (length(v) <= kBashReach + beast_radius(b) && dot(normalized(v), dir) >= 0.35f) sear_hydra(b);
+        if (length(v) > kBashReach + beast_radius(b) || dot(normalized(v), dir) < 0.35f) continue;
+        if (b.kind == kHydra) sear_hydra(b);
+        else scatter_bones(b, h.owner);
     }
 }
 
