@@ -25,6 +25,8 @@ var _walked := 0.0
 var _pace := 0.0             # how fast it has been going, m/s
 var _hurry := 0.0            # 0 a walk, 1 a charge
 var _gait := 0.0
+var _facing := 0.0           # a flier's heading last frame, and how far it is leaning into a turn
+var _bank := 0.0
 var _last := Vector3.INF
 var _t := 0.0
 
@@ -186,7 +188,9 @@ func _pose_cyclops(rear: float, lunge: float) -> void:
 		_turn("arm_" + n, up - swing * 0.35 * free, 0.0, s * (rear * 0.22 + breath * 0.02 + 0.03))
 		_turn("fore_" + n, rear * 0.3 + lunge * 0.2 + 0.12 * free - swing * 0.15 * free)
 		_turn("hand_" + n, rear * 0.2)
-	_turn("hips", 0.0, sin(step) * 0.09 * _gait, sin(step) * 0.05 * _gait)
+	(get_node("Body") as Node3D).position.y = absf(sin(step)) * 0.22 * _gait
+	(get_node("Body") as Node3D).rotation.z = sin(step) * 0.07 * _gait * free
+	_turn("hips", 0.0, sin(step) * 0.12 * _gait, sin(step) * 0.08 * _gait)
 	_turn("spine", -0.07 + rear * 0.2 - lunge * 0.35, -sin(step) * 0.06 * _gait)
 	_turn("chest", breath * 0.018 - 0.05 + rear * 0.1 - lunge * 0.2, -sin(step) * 0.06 * _gait)
 	_turn("neck", -rear * 0.1 + lunge * 0.2, sin(_t * 0.6) * 0.2 * free)
@@ -287,6 +291,29 @@ func _process(delta: float) -> void:
 	_pose(delta)
 
 
+## A cat's walk (hind, then fore on the same side, then the other two), which turns into a bounding run when it
+## hurries: the hind legs drive together, then the fore legs reach together. The whole body rides the stride.
+func _walk_on_four(rear: float) -> void:
+	_hurry = move_toward(_hurry, clampf((_pace - 3.5) / 2.5, 0.0, 1.0), 0.05)
+	var step := _walked * lerpf(2.4, 1.7, _hurry)  # longer strides at a run
+	for leg: Array in [["hl_l", 0.0, 0.0, true], ["fl_l", 0.25, 0.5, false], ["hl_r", 0.5, 0.08, true], ["fl_r", 0.75, 0.58, false]]:
+		var p := step + lerp_angle(float(leg[1]) * TAU, float(leg[2]) * TAU, _hurry)
+		var swing := sin(p) * _gait
+		var lift := maxf(0.0, cos(p)) * _gait  # off the ground while it comes forward
+		var reach := 1.0 + 0.4 * _hurry
+		if leg[3]:
+			_turn(leg[0] + "_up", swing * 0.52 * reach + lift * 0.2 + rear * 0.22)
+			_turn(leg[0] + "_lo", -lift * 0.75 - rear * 0.38)
+			_turn(leg[0] + "_paw", lift * 0.6 + rear * 0.18)
+		else:
+			_turn(leg[0] + "_up", swing * 0.5 * reach + lift * 0.18 - rear * 0.1)
+			_turn(leg[0] + "_lo", lift * 0.45 + rear * 0.22)
+			_turn(leg[0] + "_paw", -lift * 1.3 - rear * 0.12)
+	var body := get_node("Body") as Node3D
+	body.position.y = (absf(sin(step)) * 0.1 * (1.0 - _hurry) + maxf(0.0, sin(step + 1.2)) * 0.34 * _hurry) * _gait
+	body.rotation.x = sin(step + 0.4) * 0.09 * _hurry * _gait
+
+
 ## Turns a bone from rest about the model's own axes: x up and down (positive lifts what points ahead, and swings
 ## a hanging leg forward), y left and right, z roll.
 func _turn(bone: String, x: float, y := 0.0, z := 0.0) -> void:
@@ -325,25 +352,14 @@ func _pose(delta: float) -> void:
 	if flies():
 		_pose_flier(delta, rear, lunge)
 		return
-	# a cat's walk: hind, then fore on the same side, then the other hind and fore
-	for leg: Array in [["hl_l", 0.0, true], ["fl_l", 0.25, false], ["hl_r", 0.5, true], ["fl_r", 0.75, false]]:
-		var p := step + float(leg[1]) * TAU
-		var swing := sin(p) * _gait
-		var lift := maxf(0.0, cos(p)) * _gait  # off the ground while it comes forward
-		if leg[2]:
-			_turn(leg[0] + "_up", swing * 0.36 + lift * 0.12 + rear * 0.22)
-			_turn(leg[0] + "_lo", -lift * 0.42 - rear * 0.38)
-			_turn(leg[0] + "_paw", lift * 0.34 + rear * 0.18)
-		else:
-			_turn(leg[0] + "_up", swing * 0.34 + lift * 0.1 - rear * 0.1)
-			_turn(leg[0] + "_lo", lift * 0.25 + rear * 0.22)
-			_turn(leg[0] + "_paw", -lift * 0.9 - rear * 0.12)
+	_walk_on_four(rear)
 	var breath := sin(_t * 2.1)
-	_turn("hips", sin(step * 2.0) * 0.025 * _gait, sin(step) * 0.05 * _gait)
-	_turn("spine", -rear * 0.05, -sin(step) * 0.03 * _gait)
-	_turn("chest", breath * 0.012 - rear * 0.12 + lunge * 0.06, -sin(step) * 0.04 * _gait)
+	var bound := _hurry * _gait
+	_turn("hips", sin(step * 2.0) * 0.05 * _gait + sin(step) * 0.12 * bound, sin(step) * 0.1 * _gait * (1.0 - _hurry), sin(step) * 0.07 * _gait * (1.0 - _hurry))
+	_turn("spine", -rear * 0.05 - sin(step) * 0.14 * bound, -sin(step) * 0.07 * _gait * (1.0 - _hurry))
+	_turn("chest", breath * 0.012 - rear * 0.12 + lunge * 0.06 - sin(step) * 0.08 * bound, -sin(step) * 0.08 * _gait * (1.0 - _hurry), -sin(step) * 0.06 * _gait)
 	# head back to draw breath, then thrust out low to pour it
-	_turn("neck", breath * 0.025 + rear * 0.34 - lunge * 0.22, sin(_t * 0.7) * 0.14 * (1.0 - maxf(rear, lunge)))
+	_turn("neck", breath * 0.025 + rear * 0.34 - lunge * 0.22 + sin(step * 2.0 + 0.6) * 0.08 * _gait + sin(step) * 0.1 * bound, sin(_t * 0.7) * 0.14 * (1.0 - maxf(rear, lunge)))
 	_turn("head", sin(_t * 1.1) * 0.04 + rear * 0.18 + lunge * 0.08, sin(_t * 0.9 + 1.0) * 0.08 * (1.0 - maxf(rear, lunge)))
 	_turn("jaw", -0.02 - maxf(0.0, breath) * 0.06 - rear * 0.25 - lunge * 0.4)
 	if kind == "chimera":
@@ -421,7 +437,17 @@ func _pose_flier(delta: float, rear: float, lunge: float) -> void:
 	if _loot != null:
 		_loot.visible = laden
 		_loot.position = Vector3(sin(_t * 3.0) * 0.12, _alt - 0.25, -0.1)
-	(get_node("Body") as Node3D).position.y = _alt - beat * 0.14 * (1.0 - dive)
+	# The whole animal flies: it is thrown up by each downstroke and sinks on the recovery, pitches with it, leans into
+	# the way it is going, banks as it turns and never hangs quite still.
+	var soar := 1.0 - maxf(rear, dive)
+	var body := get_node("Body") as Node3D
+	var heave := -sin(_t * rate - 0.9)
+	body.position = Vector3(sin(_t * 0.9) * 0.22 * soar, _alt + (heave * 0.45 + sin(_t * 1.3) * 0.15) * soar, cos(_t * 1.1) * 0.15 * soar)
+	var turned := 0.0 if delta <= 0.0 else wrapf(global_rotation.y - _facing, -PI, PI) / delta
+	_facing = global_rotation.y
+	_bank = lerpf(_bank, clampf(turned * 0.35, -0.5, 0.5), 1.0 - exp(-5.0 * delta))
+	body.rotation.x = (cos(_t * rate - 0.9) * 0.18 - (0.45 if kind == "harpy" else 0.22) * _gait) * soar
+	body.rotation.z = _bank + sin(_t * 0.9 + 1.0) * 0.1 * soar
 	_turn("body", rear * 0.35 - dive * 0.55)
 	for side: Array in [["l", -1.0], ["r", 1.0]]:
 		var n := String(side[0])

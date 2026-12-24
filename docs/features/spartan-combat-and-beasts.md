@@ -8,6 +8,7 @@
 - **Where a shot counts:** anywhere a unit or beast has been in roughly the last 0.15 s, because the player aims at a
   slightly old picture. Forest tiles no longer stop shots as a block; only the drawn trunks and walls do.
 - **One javelin:** the surface throw is drawn from `proj_launch`. The `fire` event is only drawn in the Labyrinth.
+- **How they move:** beasts on four legs walk with a full stride and break into a bounding run when they hurry; the cyclops heaves from foot to foot; griffins and harpies are thrown up by each wingbeat, pitch and sway with it, lean forward and bank into turns. Only the animation changed, not the models.
 - **Beasts:** no lairs. Each match they start at random spots and walk to random places across the whole map; a slain
   one comes back somewhere new, at least 60 m from any hero or building and 40 m from any unit. They walk in legs of 40 to 140 m,
   and pick another way if snagged on the land. A spot is never within 70 m of a side's start, and they
