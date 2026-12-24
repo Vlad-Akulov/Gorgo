@@ -158,7 +158,7 @@ TEST(maze_minotaur_catch_and_chamber_reward) {
     CHECK(sim.teleport_hero(r.hero(), chamber));
     r.run(60);
     const int after = sim.kleos(Faction::Sparta);
-    CHECK(after == kleos0 + 30);
+    CHECK(after == kleos0 + GameServerConfig{}.maze_chamber_kleos);
     CHECK(sim.teleport_hero(r.hero(), maze_to_world_pos(maze_cell_centre(20, 21))));
     CHECK(sim.teleport_hero(r.hero(), chamber));
     r.run(60);
@@ -306,11 +306,11 @@ TEST(maze_vaults_pay_once_and_a_catch_no_longer_kills_outright) {
     r.walk_in();
     CHECK(sim.teleport_hero(r.hero(), host.vaults()[0].pos));
     r.run(5);
-    CHECK(sim.kleos(Faction::Sparta) == kleos0 + 12);
-    CHECK(sim.goods(0) == goods0 + 2);
+    CHECK(sim.kleos(Faction::Sparta) == kleos0 + GameServerConfig{}.maze_vault_kleos);
+    CHECK(sim.goods(0) == goods0 + GameServerConfig{}.maze_vault_goods);
     CHECK(sim.teleport_hero(r.hero(), host.vaults()[0].pos));
     r.run(5);
-    CHECK(sim.kleos(Faction::Sparta) == kleos0 + 12);
+    CHECK(sim.kleos(Faction::Sparta) == kleos0 + GameServerConfig{}.maze_vault_kleos);
     // The first catch hurts but does not kill: the hero is still alive one second after reaching the chamber.
     const Hero& h = sim.heroes().begin()->second;
     const Vec2 chamber = maze_to_world_pos(maze_cell_centre(20, 20));
@@ -829,6 +829,7 @@ TEST(maze_a_new_minotaur_is_seen_by_the_players) {
     GameServerConfig cfg;
     cfg.maze = true;
     cfg.sim.objectives.minotaur_respawn_s = 2.0f;
+    cfg.sim.kleos_goal = 10000;  // two slain Minotaurs must not end the match
     cfg.maze_catch_pct = 1;  // the hero stands beside it to look
     GameServer server(smem, arena(), cfg);
     GameClientConfig cc;
