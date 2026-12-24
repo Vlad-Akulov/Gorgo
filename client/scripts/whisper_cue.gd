@@ -47,8 +47,11 @@ func listen(world: Dictionary, cam: Camera3D, parent: Node3D) -> void:
 
 
 func _ring(parent: Node3D, at: Vector3) -> void:
+	if not Sfx.enabled:  # muted means muted: the line on screen still says where it came from
+		return
 	var p := AudioStreamPlayer3D.new()
 	p.stream = _chime()
+	p.volume_db = Sfx.master_db - Settings.DEFAULT_VOLUME_DB
 	p.unit_size = 10.0
 	p.max_distance = 60.0
 	parent.add_child(p)
