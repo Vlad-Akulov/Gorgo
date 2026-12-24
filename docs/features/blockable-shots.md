@@ -5,7 +5,6 @@
   walking to 60% and stops throwing. A press is still a bash.
 - Server: `Sim::launch_at_hero`, `shield_faces`; shot speeds in `weapons.h` (`kStone`, `kBolt`), mirrored in
   `fps_view.gd` `_enemy_launch`.
-- The first-person view does not draw a Daimon within 3 m, or it fills the screen.
 
 ## Sending one back
 

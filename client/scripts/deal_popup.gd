@@ -4,22 +4,27 @@ extends CanvasLayer
 ## takes it, \ passes (buttons work too). The box below it counts the tasks under way and lists the boons won.
 ## Rows: objective kind 9 = [id, 9, seat, pact_id, time_left_pct, state, done]; state 0 offered, 1 under way, 2 won, +4 = the Gods'.
 
-## Goals and boons as in game/include/gorgo/game/gods.h (kDeals, GodConfig).
-const PACTS := {
-	101: {"name": "Artemis' Hunt", "seat": Net.FACTION_SPARTA, "task": "Slay 10 beasts or monsters", "goal": 10, "boon": "every shot looses a second javelin or arrow, every cut is followed by a second"},
-	102: {"name": "Ares' Wrath", "seat": Net.FACTION_SPARTA, "task": "Slay 15 enemy soldiers", "goal": 15, "boon": "your blows and javelins do 50% more damage"},
-	103: {"name": "Athena's Aegis", "seat": Net.FACTION_SPARTA, "task": "Put out 2 beacons", "goal": 2, "boon": "you take 20% less damage"},
-	104: {"name": "Minos' Descent", "seat": Net.FACTION_SPARTA, "task": "Take 2 treasures in the Labyrinth (you are dropped in at once)", "goal": 2, "boon": "30% more health"},
-	105: {"name": "Hestia's Flame", "seat": Net.FACTION_THEBES, "task": "Keep a beacon lit for 60 s", "goal": 60, "boon": "room for 10 more people"},
-	106: {"name": "Hermes' Road", "seat": Net.FACTION_THEBES, "task": "Deliver 20 cargo with your Traders", "goal": 20, "boon": "what the Spartan sells you earns you 1.5x its price back"},
-	107: {"name": "Ares' Banner", "seat": Net.FACTION_THEBES, "task": "Raze a Standard", "goal": 1, "boon": "your soldiers have 30% more health"},
-	108: {"name": "Athena's Olive", "seat": Net.FACTION_ATHENS, "task": "Raise 12 more people", "goal": 12, "boon": "room for 10 more people"},
-	109: {"name": "Hermes' Road", "seat": Net.FACTION_ATHENS, "task": "Deliver 40 cargo with your Traders", "goal": 40, "boon": "what the Spartan sells you earns you 1.5x its price back"},
-	110: {"name": "Hephaestus' Forge", "seat": Net.FACTION_ATHENS, "task": "Forge 16 Arms", "goal": 16, "boon": "your Workshops work half again as fast"},
-	111: {"name": "Hermes' Road", "seat": Net.FACTION_MERCHANTS, "task": "Deliver 30 cargo (a ship home counts 5)", "goal": 30, "boon": "what the Spartan sells you earns you 1.5x its price back"},
-	112: {"name": "Poseidon's Tide", "seat": Net.FACTION_MERCHANTS, "task": "Earn 150 silver from your cut at the counter", "goal": 150, "boon": "your caravans and guards move 30% faster"},
-	113: {"name": "Zeus Xenios", "seat": Net.FACTION_MERCHANTS, "task": "Take on 4 more caravans or guards", "goal": 4, "boon": "your guards have 30% more health"},
-}
+## The words for a pact's terms. Tasks and boons number as PactTask and PactBoon in game/include/gorgo/game/gods.h.
+const TASKS := ["Slay %d beasts or monsters", "Slay %d enemy soldiers", "Put out %d beacon(s)", "Take %d treasure(s) in the Labyrinth (you are dropped in at once)",
+	"Keep a beacon lit for %d s", "Deliver %d cargo", "Raze %d Standard(s)", "Raise %d more people", "Forge %d Arms", "Earn %d silver from your cut at the counter"]
+const BOONS := [["Artemis' Hunt", "every shot looses %d more javelin or arrow, every cut is followed by another"], ["Ares' Wrath", "your blows and javelins do %d%% more damage"],
+	["Athena's Aegis", "you take %d%% less damage"], ["Asclepius' Vigour", "you have %d%% more health"], ["Hestia's Hearth", "room for %d more people"],
+	["Hermes' Road", "what the Spartan sells you earns you %d%% of its price back"], ["Ares' Banner", "your soldiers have %d%% more health"],
+	["Hephaestus' Forge", "your Workshops work %d%% faster"], ["Poseidon's Tide", "your caravans and guards move %d%% faster"]]
+
+
+## The terms packed into a pact row's y (game_server.cpp).
+static func terms(o: Array) -> Dictionary:
+	var v := int(round(float(o[3]) * 100.0))
+	var task := v & 15
+	var boon := (v >> 4) & 15
+	var goal := (v >> 8) & 1023
+	var amount := (v >> 18) & 255
+	if task >= TASKS.size() or boon >= BOONS.size():
+		return {}
+	return {"seat": (v >> 26) & 15, "name": BOONS[boon][0], "task": TASKS[task] % goal, "goal": goal, "boon": BOONS[boon][1] % amount}
+
+
 const CURSE := {Net.FACTION_SPARTA: "you are slowed", Net.FACTION_THEBES: "your income is halved for a while", Net.FACTION_ATHENS: "your income is halved for a while", Net.FACTION_MERCHANTS: "prices rise for a while"}
 const TASK_S := 300.0  # GodConfig.deal_vow_s
 const OFFER_S := 40.0  # GodConfig.deal_offer_s
@@ -86,9 +91,11 @@ func _process(_dt: float) -> void:
 	var lines := []
 	var won := []
 	for o in Net.world.get("objectives", []):
-		if int(o[1]) != 9 or int(o[2]) != Net.me_player or not PACTS.has(int(o[3])):
+		if int(o[1]) != 9 or int(o[2]) != Net.me_player:
 			continue
-		var p: Dictionary = PACTS[int(o[3])]
+		var p := terms(o)
+		if p.is_empty():
+			continue
 		match int(o[5]) & 3:
 			0:
 				offer = o
@@ -101,6 +108,7 @@ func _process(_dt: float) -> void:
 	_tracker_box.visible = not lines.is_empty()
 	_tracker.text = "\n".join(lines)
 	_stack.position.y = _clear_of_maps()
+	_clear_of_menus()
 	var sfx := get_node_or_null("/root/Sfx")
 	if sfx != null:
 		if _won_before >= 0 and won.size() > _won_before:
@@ -112,7 +120,7 @@ func _process(_dt: float) -> void:
 	_panel.visible = not offer.is_empty()
 	if offer.is_empty():
 		return
-	var p: Dictionary = PACTS[int(offer[3])]
+	var p := terms(offer)
 	var gods := (int(offer[5]) & 4) != 0
 	_title.text = "%s: %s  (%d s)" % ["THE GODS OFFER A PACT" if gods else "AN ORACLE'S PACT", p.name, int(ceil(float(offer[4]) / 100.0 * OFFER_S))]
 	_body.text = "%s within %d minutes.\nFor the rest of the match %s." % [p.task, int(TASK_S / 60.0), p.boon]
@@ -142,3 +150,16 @@ func _clear_of_maps() -> float:
 		if map.is_visible_in_tree() and r.end.x > _stack.get_global_rect().position.x:
 			top = maxf(top, r.end.y + 8.0)
 	return top
+
+
+## The city's pop-up menus stand in the bottom right and reach high: the pacts move left of one rather than cover it.
+func _clear_of_menus() -> void:
+	var room := _stack.get_viewport_rect().size.x
+	var right := room - 8.0
+	for menu in get_tree().get_nodes_in_group("corner_menu"):
+		var r: Rect2 = menu.get_global_rect()
+		var here := Rect2(room - 8.0 - _stack.size.x, _stack.position.y, _stack.size.x, _stack.size.y)
+		if menu.is_visible_in_tree() and r.intersects(here):
+			right = minf(right, r.position.x - 8.0)
+	_stack.offset_left = right - room
+	_stack.offset_right = right - room

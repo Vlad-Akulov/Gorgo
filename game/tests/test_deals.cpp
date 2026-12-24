@@ -1,6 +1,9 @@
 // The Gods as patrons: offers, vows, refunds and curses (gods.h, "Deals").
+#include <algorithm>
 #include <cstdio>
 #include <memory>
+#include <set>
+#include <tuple>
 
 #include "gorgo/game/sim.h"
 #include "test.h"
@@ -26,10 +29,10 @@ struct Rig {
         sim.begin_match();
     }
     void run(double s) { for (int i = 0, n = int(s * sim.config().tick_hz); i < n; ++i) sim.tick(); }
-    CommandResult offer(DealId d) {
+    CommandResult offer(Faction f) {  // the Gods offer that seat a pact
         Command c;
         c.type = Command::Type::Power;
-        c.building = uint32_t(d);
+        c.building = kDealOffer + uint32_t(std::find(std::begin(kPactSeats), std::end(kPactSeats), f) - std::begin(kPactSeats));
         return sim.command(gd, c);
     }
     CommandResult reply(uint8_t player, bool accept) {
@@ -47,21 +50,46 @@ struct Rig {
 TEST(pacts_an_offer_from_the_gods_costs_devotion_and_a_refusal_refunds_it) {
     Rig r;
     const double d0 = r.devotion();
-    CHECK(r.offer(DealId::ArtemisHunt) == CommandResult::Ok);
+    CHECK(r.offer(Faction::Sparta) == CommandResult::Ok);
     CHECK(r.devotion() == d0 - r.sim.config().gods.deal_cost);
     CHECK(r.sim.deals().size() == 1 && !r.sim.deals()[0].active);
     r.run(r.sim.config().gods.deal_cooldown_s + 0.1);
-    CHECK(r.offer(DealId::AresWrath) == CommandResult::Invalid);  // one of the Gods' pacts per seat at a time
+    CHECK(r.offer(Faction::Sparta) == CommandResult::Invalid);  // one of the Gods' pacts per seat at a time
     CHECK(r.reply(r.sp, false) == CommandResult::Ok);
     CHECK(r.sim.deals().empty());
     CHECK(r.devotion() >= d0);
     CHECK(r.reply(r.sp, true) == CommandResult::Invalid);  // nothing to answer
 }
 
+TEST(pacts_a_rolled_task_is_worth_what_its_boon_is_and_offers_differ) {
+    Rig r;
+    std::set<std::tuple<int, int, int, int>> seen;
+    for (const uint8_t seat : {r.sp, r.th})
+        for (int i = 0; i < 200; ++i) {
+            const auto t = r.sim.roll_pact(seat);
+            CHECK(t.has_value());
+            const Faction f = r.sim.player(seat)->faction;
+            float boon = 0, task = 0;
+            int most = 0;
+            for (const BoonPrice& p : kBoonPrices)
+                if (p.who == f && p.boon == t->boon) {
+                    boon = p.points * float(t->amount);
+                    CHECK(t->amount >= p.step && t->amount <= p.most);
+                }
+            for (const TaskPrice& p : kTaskPrices)
+                if (p.who == f && p.task == t->task) task = p.points * float(t->goal), most = p.most;
+            CHECK(boon > 0 && task > 0);  // both are this seat's
+            // Within rounding, unless the task hit the most it may ask.
+            (void)most;
+            CHECK(std::abs(task - boon) <= 0.25f * boon);
+            seen.insert({int(t->task), t->goal, int(t->boon), t->amount});
+        }
+    CHECK(seen.size() > 60);  // (a fixed list held 13)
+}
+
 TEST(pacts_a_completed_task_gives_a_boon_that_lasts_and_pays_the_gods) {
     Rig r;
-    r.sim.add_devotion_for_tests(100);
-    CHECK(r.offer(DealId::ArtemisHunt) == CommandResult::Ok);
+    r.sim.offer_pact(r.sp, {PactTask::Monsters, 10, PactBoon::ExtraShot, 1}, true);
     CHECK(r.reply(r.sp, true) == CommandResult::Ok);
     const double d0 = r.devotion();
     r.sim.pact_progress(r.sp, PactTask::Monsters, 9);
@@ -73,7 +101,6 @@ TEST(pacts_a_completed_task_gives_a_boon_that_lasts_and_pays_the_gods) {
     r.run(0.1);
     CHECK(r.sim.blessed(r.sp, PactBoon::ExtraShot));
     CHECK(r.devotion() >= d0 + r.sim.config().gods.deal_kept_devotion);
-    CHECK(r.offer(DealId::ArtemisHunt) == CommandResult::Invalid);  // already theirs
 
     // Artemis' Hunt: a throw is now two javelins.
     HeroInput fire;
@@ -86,26 +113,25 @@ TEST(pacts_a_completed_task_gives_a_boon_that_lasts_and_pays_the_gods) {
 
 TEST(pacts_room_for_more_people_goes_only_to_the_city_that_did_the_task) {
     Rig r;
-    r.sim.add_devotion_for_tests(100);
-    CHECK(r.offer(DealId::HestiasFlame) == CommandResult::Ok);
+    r.sim.offer_pact(r.th, {PactTask::BeaconLit, 60, PactBoon::PopRoom, 7});
     CHECK(r.reply(r.th, true) == CommandResult::Ok);
     r.sim.pact_progress(r.th, PactTask::BeaconLit, 60);
     r.run(0.1);
-    CHECK_EQ(r.sim.population_cap(r.th), r.sim.population_cap() + size_t(r.sim.config().gods.pact_pop));
+    CHECK_EQ(r.sim.population_cap(r.th), r.sim.population_cap() + 7u);
     CHECK_EQ(r.sim.population_cap(r.sp), r.sim.population_cap());
 }
 
 TEST(pacts_a_missed_one_of_the_gods_curses_and_an_ignored_offer_lapses) {
     Rig r;
     r.sim.add_devotion_for_tests(100);
-    CHECK(r.offer(DealId::ThebanRoad) == CommandResult::Ok);
+    CHECK(r.offer(Faction::Thebes) == CommandResult::Ok);
     CHECK(r.reply(r.th, true) == CommandResult::Ok);
     r.run(r.sim.config().gods.deal_vow_s + 1.0);
     CHECK(r.sim.deals().empty());
     CHECK(r.sim.harvest_left() > 0);  // Bad harvest on Thebes
     r.run(r.sim.config().gods.deal_cooldown_s);
     const double d1 = r.devotion();
-    CHECK(r.offer(DealId::AresWrath) == CommandResult::Ok);
+    CHECK(r.offer(Faction::Sparta) == CommandResult::Ok);
     r.run(r.sim.config().gods.deal_offer_s + 1.0);
     CHECK(r.sim.deals().empty());
     CHECK(r.devotion() >= d1);
@@ -126,7 +152,7 @@ TEST(pacts_the_oracle_offers_every_seat_one_with_no_gods_and_no_curse) {
     yes.type = Command::Type::Power;
     yes.building = kDealAccept;
     CHECK(sim.command(sp, yes) == CommandResult::Ok);
-    const DealId first = sim.deals()[0].target == sp ? sim.deals()[0].id : sim.deals()[1].id;
+    const uint32_t first = sim.deals()[0].target == sp ? sim.deals()[0].row : sim.deals()[1].row;
     Command no = yes;
     no.building = kDealRefuse;
     CHECK(sim.command(th, no) == CommandResult::Ok);
@@ -134,7 +160,7 @@ TEST(pacts_the_oracle_offers_every_seat_one_with_no_gods_and_no_curse) {
     run(sim.config().gods.pact_gap_s + 1.0);
     CHECK_EQ(sim.deals().size(), 2u);  // another for Thebes; the Spartan is at his
     run(sim.config().gods.deal_vow_s);
-    for (const auto& d : sim.deals()) CHECK(!(d.active && d.id == first));
+    for (const auto& d : sim.deals()) CHECK(!(d.active && d.row == first));
     CHECK(sim.effective_speed_pct(sim.player(sp)->hero) == 100);  // no lame foot for missing a free one
 }
 
@@ -175,25 +201,23 @@ TEST(whispers_need_a_runner_in_the_labyrinth_and_look_alike) {
     CHECK(r.devotion() == d0);
 }
 
-TEST(pacts_boons_stack_without_running_away_and_each_is_won_once) {
+TEST(pacts_boons_add_up_to_no_more_than_a_seat_may_hold) {
     SimConfig c;
     c.gods.oracle_pacts = false;
     Rig r(c);
     const int hp0 = r.sim.hero_max_hp(r.sp), dmg0 = r.sim.javelin_damage(r.sp), armour0 = r.sim.armor_pct(r.sp);
-    r.sim.add_devotion_for_tests(1000);
-    const std::pair<DealId, PactTask> all[] = {{DealId::ArtemisHunt, PactTask::Monsters}, {DealId::AresWrath, PactTask::Soldiers}, {DealId::AthenasAegis, PactTask::Douse}};
-    for (const auto& [id, task] : all) {
-        r.run(r.sim.config().gods.deal_cooldown_s + 0.1);
-        CHECK(r.offer(id) == CommandResult::Ok);
+    const auto win = [&](PactBoon boon, int amount) {
+        r.sim.offer_pact(r.sp, {PactTask::Monsters, 1, boon, amount});
         CHECK(r.reply(r.sp, true) == CommandResult::Ok);
-        r.sim.pact_progress(r.sp, task, 100);
+        r.sim.pact_progress(r.sp, PactTask::Monsters, 1);
         r.run(0.1);
-        r.sim.add_devotion_for_tests(1000);
-        r.run(r.sim.config().gods.deal_cooldown_s + 0.1);
-        CHECK(r.offer(id) == CommandResult::Invalid);
-    }
-    CHECK_EQ(r.sim.blessings().size(), 3u);
-    CHECK_EQ(r.sim.hero_max_hp(r.sp), hp0);
+    };
+    win(PactBoon::Damage, 50);
     CHECK_EQ(r.sim.javelin_damage(r.sp), dmg0 * 3 / 2);
+    win(PactBoon::Damage, 50);
+    CHECK_EQ(r.sim.javelin_damage(r.sp), dmg0 * 175 / 100);
+    win(PactBoon::Armour, 20);
     CHECK_EQ(r.sim.armor_pct(r.sp), armour0 + 20);
+    CHECK_EQ(r.sim.hero_max_hp(r.sp), hp0);
+    for (int i = 0; i < 300; ++i) CHECK(r.sim.roll_pact(r.sp)->boon != PactBoon::Damage);  // full: not offered again
 }

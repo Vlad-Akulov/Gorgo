@@ -55,11 +55,10 @@ inline constexpr uint8_t kObjWorldEvent = 12;  // a world event: progress = time
 inline constexpr uint8_t kObjGiant = 10, kObjWhisper = 11;  // the Gods' Giant (reserved[0] = hunting) and a Labyrinth cue heard at x, y
 inline constexpr uint8_t kObjDeal = 9;  // a pact: x = the seat's player index (metres), y = pact id, progress = time left percent, reserved[0] = 0 offered / 1 under way / 2 done (+4: the Gods offered it), reserved[1] = how much of the task is done
 inline constexpr uint8_t kObjVault = 7, kObjHeart = 8;  // Labyrinth: a Thread shard vault (reserved[0] = 1 once taken), the chamber prize (reserved[0] = 1 once claimed)
-inline constexpr uint8_t kObjBeacon = 6, kObjDivine = 5;  // beacon (6): progress = percent lit, reserved[0] = 1 lit, reserved[1] = douse percent
-// (kObjDivine:) a Gods' Daimon: progress = hp percent, reserved[0] = aura, reserved[1] = mode
+inline constexpr uint8_t kObjBeacon = 6;  // beacon (6): progress = percent lit, reserved[0] = 1 lit, reserved[1] = douse percent
 inline constexpr uint8_t kTypeMonster = 7; // a roaming neutral monster (world/wander), see monsters.h
 
-enum class UnitKind : uint8_t { Runner = 1, Shieldwall = 2, Brute = 3, Worker = 4, Slinger = 5, Drummer = 6, Trader = 7, Guard = 8, Hoplite = 9 };
+enum class UnitKind : uint8_t { Runner = 1, Shieldwall = 2, Brute = 3, Worker = 4, Slinger = 5, Drummer = 6, Trader = 7, Guard = 8, Hoplite = 9, Ballista = 10 };
 enum class BuildingKind : uint8_t { Standard = 1, ToothField = 2, Tower = 3, Sawmill = 4, Barracks = 5, Pit = 6, Farm = 7, Workshop = 8, Tannery = 9 };  // Farm and Workshop are Athens': BuildingState.queued = queue length (low nibble) | stock (high nibble: grain on a Farm, arms in a Workshop)
 
 inline constexpr size_t kUnitStateSize = 16;

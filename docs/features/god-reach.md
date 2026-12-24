@@ -11,7 +11,6 @@ Every side: the Spartan, Thebes, Athens (with its Traders), the Merchants' carav
 | Bad harvest | halves Theban and Athenian income, the Merchants' sales and ships, and the Spartan's Drachma |
 | Stillness | no unit is raised, no Grain grown or Arm forged, ships lie becalmed, the war cry and volley do not recharge |
 | Market fever | dearer at the Exchange for whoever buys |
-| Send a Daimon | heals the hero, Theban and Athenian units, guards and caravans |
 
 **Giant: hunt** is aimed: it goes after whoever stands nearest the mark, and when that one falls, another of the same side.
 
@@ -22,7 +21,6 @@ alone: a slowed hero, a halved income or dearer prices.
 
 ## Left limited on purpose or for now
 
-- **Daimon** does not heal beasts: a Daimon among monsters would only feed them.
 - **Wake the Minotaur, Turn the Labyrinth, the whispers** act underground, where only the Spartan goes. No surface blow reaches down there.
 - **Seal the shrines** matters to the Spartan alone, the only one who claims them.
 - **Roaming monsters** (the wandering creatures outside the four beast kinds) cannot be hurt by anything yet, the Gods included.

@@ -5,7 +5,7 @@
 ## tools/test_rematch.sh runs every seat.
 extends SceneTree
 
-const SEATS := {"sparta": 1, "thebes": 2, "gods": 4, "merchants": 5, "spectate": 6, "athens": 8}
+const SEATS := {"sparta": 1, "thebes": 2, "merchants": 5, "spectate": 6, "athens": 8}
 
 
 func _initialize() -> void:

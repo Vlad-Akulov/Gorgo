@@ -28,21 +28,21 @@ const WHAT := {
 	12: "Olympus is generous: god powers cost half.",
 	13: "The earth shakes: watch for the marked ground and get out of it.",
 }
-## What each kind of seat can do about it: [Spartan seats, Thebes, anyone else (Gods, Merchants, spectators), Athens].
+## What each kind of seat can do about it: [Spartan seats, Thebes, anyone else (Merchants, spectators), Athens].
 const TIPS := {
 	1: ["Hunt them for the bounty before they reach the roads.", "Keep Traders and workers away from the pack.", "Wolves threaten caravans and Traders; the Gods can rouse them further.", "Hold your Traders close; Hoplites can guard the road."],
-	2: ["Be first to the crater alone: Drachma and Kleos.", "Hold the crater with three units and no hero: silver.", "Smite whoever reaches it, or sell to the winner.", "Three Hoplites with no hero nearby can hold the crater: silver."],
-	3: ["Take shrines now: double Drachma and Kleos.", "The Spartan will race the shrines: set a trap.", "Every shrine paid pays the Gods a share too.", "The hero will be busy at the shrines: a safe time to move Grain."],
-	4: ["Hold it alone for adamantium to sell.", "Hold it with troops: adamantium raises your best soldiers.", "A fight in the ring feeds you Devotion.", "Send Hoplites: the adamantium is yours if you hold it."],
+	2: ["Be first to the crater alone: Drachma and Kleos.", "Hold the crater with three units and no hero: silver.", "Sell to whoever wins it.", "Three Hoplites with no hero nearby can hold the crater: silver."],
+	3: ["Take shrines now: double Drachma and Kleos.", "The Spartan will race the shrines: set a trap.", "Watch who takes them: they will have money to spend.", "The hero will be busy at the shrines: a safe time to move Grain."],
+	4: ["Hold it alone for adamantium to sell.", "Hold it with troops: adamantium raises your best soldiers.", "The adamantium comes to market: watch who wins it.", "Send Hoplites: the adamantium is yours if you hold it."],
 	5: ["Keep your goods; the dock is shut until it passes.", "Traders wait at the port; hold them back or guard them.", "Ships and caravans cannot sell at the port.", "Feed the Workshop instead: Arms still sell to Thebes."],
-	6: ["They are slow and you are not: raid now.", "Your troops wade: pull back or bunch up.", "The mortals wade: easy marks for your powers.", "Your Traders wade: guard them from the Spartan."],
-	7: ["Hold it alone and mend, or cut down whoever drinks there.", "Fight from the spring: hold it alone and your troops mend.", "A fight at the spring feeds you Devotion.", "Hold it with Hoplites and they mend."],
+	6: ["They are slow and you are not: raid now.", "Your troops wade: pull back or bunch up.", "Everyone wades: expect slow roads.", "Your Traders wade: guard them from the Spartan."],
+	7: ["Hold it alone and mend, or cut down whoever drinks there.", "Fight from the spring: hold it alone and your troops mend.", "Armies will gather there: watch the roads.", "Hold it with Hoplites and they mend."],
 	8: ["Sell at the port, or ambush the road to it.", "Run your Traders to the port, under guard.", "The port road is crowded: a fine place to strike.", "Run your Traders to the port, under guard."],
-	9: ["Drive them off and reap the Drachma.", "Stand units in it for silver and wood.", "A fight in the field feeds you Devotion.", "Stand units in it for silver."],
-	10: ["Hunt beasts for double bounty, and watch your health.", "Keep workers and Traders away from beasts.", "The beasts are fierce: rouse or summon them.", "Keep your Traders away from beasts."],
-	11: ["Hold it alone for Kleos.", "Hold it with troops for Kleos, and keep him out.", "A fight in the arena feeds you Devotion.", "Hold it with Hoplites for Kleos."],
-	12: ["The Gods can do twice as much: keep moving.", "Spread your units: powers come cheap.", "Spend your Devotion now.", "Spread your people: powers come cheap."],
-	13: ["Get out of any marked circle.", "Move workers and troops out of marked ground.", "The earth does your work: herd them into it.", "Move workers and Traders out of marked ground."],
+	9: ["Drive them off and reap the Drachma.", "Stand units in it for silver and wood.", "The winners will have money to spend.", "Stand units in it for silver."],
+	10: ["Hunt beasts for double bounty, and watch your health.", "Keep workers and Traders away from beasts.", "Guard your caravans from the beasts.", "Keep your Traders away from beasts."],
+	11: ["Hold it alone for Kleos.", "Hold it with troops for Kleos, and keep him out.", "See who takes it: that is the side to watch.", "Hold it with Hoplites for Kleos."],
+	12: ["The Gods can do twice as much: keep moving.", "Spread your units: powers come cheap.", "The gods strike more often now: stay spread out.", "Spread your people: powers come cheap."],
+	13: ["Get out of any marked circle.", "Move workers and troops out of marked ground.", "Keep your guards out of marked ground.", "Move workers and Traders out of marked ground."],
 }
 
 var active := 0  # the kind of the event now running, 0 = none
@@ -169,8 +169,7 @@ func _seat_group() -> int:
 func _on_event(ev: Variant) -> void:
 	if not (ev is Dictionary):
 		return
-	# The Gods' panel reaches nearly to the top of the screen: their lines sit left of it.
-	var shift := -270.0 if int(Net.me_faction) == Net.FACTION_GODS else 0.0
+	var shift := 0.0
 	for l: Label in [_cue, _trade]:
 		l.offset_left = shift
 		l.offset_right = shift

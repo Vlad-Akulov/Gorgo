@@ -72,6 +72,11 @@ private:
     void think_gods(Sim& sim, uint8_t player);
     void think_merchants(Sim& sim, uint8_t player);
     void think_athens(Sim& sim, uint8_t player);
+    void thebes_escorts(Sim& sim, uint8_t player);  // a Shieldwall walks with each Trader: its aura covers the cart
+    void thebes_tower(Sim& sim, uint8_t player);    // spare adamantium goes into a tower on the Spartan's side of town
+    std::set<uint32_t> escorts_;
+    int towers_raised_ = 0;
+    bool tower_wanted_ = false;
     void thebes_arms(Sim& sim, uint8_t player);  // a Theban unit walks to an Athenian Workshop to buy Arms
     void thebes_raid(Sim& sim, uint8_t player);  // while Athens shut Thebes out, two units go after a loaded cart
     void thebes_doctrine(Sim& sim, uint8_t player);
@@ -87,6 +92,7 @@ private:
     double clock_ = 0;
     double next_decision_ = 0;
     double next_reshape_ = 0;  // the Gods: when the ground may be reshaped again
+    double next_pass_ = 240.0;
     double next_orders_ = 0;
     int sow_counter_ = 0;
     double strafe_flip_ = 0;
@@ -97,6 +103,7 @@ private:
     double route_age_ = 0;
     struct Wave {
         std::vector<uint32_t> anchors, swarm;  // shields and brutes hold the front; runners swing wide
+        std::vector<uint32_t> drums;           // Drummers walk together behind them
         Vec2 stage, stage_flank;
         double t0 = 0;
         bool launched = false;

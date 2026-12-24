@@ -82,7 +82,7 @@ TEST(a_doctrine_reports_what_it_achieved_when_it_ends) {
     r.sim.give_arms_for_tests(r.th, 2);
     CHECK(r.doctrine(1) == CommandResult::Ok);
     r.sim.damage_unit_for_tests(a, 40, r.sp);
-    const int taken = 200 - r.sim.units().at(a).hp;
+    const int taken = 60 - r.sim.units().at(a).hp;
     r.sim.take_events();
     int results = 0, value = -1;
     for (int i = 0; i < int(61 * r.sim.config().tick_hz); ++i) {

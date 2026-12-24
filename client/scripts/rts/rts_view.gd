@@ -26,7 +26,7 @@ const GOD_ACTS := {
 	19: "The earth heaves: a crag is rising", 20: "The gods loose a river", 21: "The gods cleave the mountain", 22: "The gods turn the Labyrinth", 23: "The gods are opening the ground: clear the circle",
 	17: "A whisper sounds in the Labyrinth", 18: "A whisper sounds in the Labyrinth",
 }
-const MAX_HP := {"unit1": 40, "unit2": 200, "unit3": 400, "unit4": 40, "unit5": 30, "unit6": 80, "unit7": 60, "unit8": 600, "unit9": 320, "farm": 500, "field": 500, "sawmill": 500, "standard": 400, "tower": 600, "hero": 100}
+const MAX_HP := {"unit1": 40, "unit2": 60, "unit3": 400, "unit4": 40, "unit5": 30, "unit6": 80, "unit7": 60, "unit8": 600, "unit9": 320, "unit10": 200, "farm": 500, "field": 500, "sawmill": 500, "standard": 400, "tower": 600, "hero": 100}
 const KIND_RADIUS := {9: 0.5, 1: 0.4, 2: 0.55, 3: 0.8, 4: 0.4, 5: 0.4, 6: 0.5, 7: 0.45, 8: 0.6}
 const OWN_COLOR := Color(0.62, 0.35, 0.85)
 const ENEMY_COLOR := Color(0.85, 0.15, 0.12)
@@ -36,16 +36,16 @@ const MAX_FIELDS := 4
 const MAX_AGORAS := 3   # AthensConfig::max_agoras (game/include/gorgo/game/athens.h)
 const BUILD_CLEAR_M := 5.0  # no building goes up closer than this to another's middle
 ## Tiered economy: [bronze, wood] per building kind (2 tooth field, 4 sawmill, 5 barracks, 6 pit). Mirrors EconomyConfig in game/include/gorgo/game/sim.h.
-const BUILD_COSTS := {2: [90, 30], 4: [80, 0], 5: [70, 60], 6: [90, 80], 7: [100, 0], 8: [160, 0], 9: [60, 30]}
+const BUILD_COSTS := {2: [90, 30], 3: [120, 60, 1], 4: [80, 0], 5: [70, 60], 6: [90, 80], 7: [100, 0], 8: [160, 0], 9: [60, 30]}
 # The scarce economy, the server's default (game/src/economy.cpp): [silver, wood].
-const SCARCE_BUILD := {2: [6, 3], 4: [4, 0], 5: [5, 4], 6: [9, 6], 7: [5, 0], 8: [10, 0], 9: [4, 3]}
-const SCARCE_UNIT := {1: [2, 0], 2: [1, 2], 3: [4, 3, 1], 4: [2, 0], 5: [3, 1], 6: [4, 2], 7: [2, 1], 9: [3, 0]}
-const RICH_UNIT := {1: [15, 0], 2: [30, 10], 3: [60, 20], 4: [12, 0], 5: [40, 13], 6: [70, 23], 7: [25, 0], 9: [70, 0]}
-const BUILD_NAMES := {2: "tooth field", 4: "sawmill", 5: "barracks", 6: "pit", 7: "farm", 8: "workshop", 9: "tannery"}
+const SCARCE_BUILD := {2: [6, 3], 3: [8, 8, 1], 4: [4, 0], 5: [5, 4], 6: [9, 6], 7: [5, 0], 8: [10, 0], 9: [4, 3]}
+const SCARCE_UNIT := {1: [2, 0], 2: [1, 2], 3: [4, 3, 1], 4: [2, 0], 5: [3, 1], 6: [4, 2], 7: [2, 1], 9: [3, 0], 10: [2, 4, 1]}
+const RICH_UNIT := {1: [15, 0], 2: [30, 10], 3: [60, 20], 4: [12, 0], 5: [40, 13], 6: [70, 23], 7: [25, 0], 9: [70, 0], 10: [80, 26]}
+const BUILD_NAMES := {2: "tooth field", 3: "tower", 4: "sawmill", 5: "barracks", 6: "pit", 7: "farm", 8: "workshop", 9: "tannery"}
 const ATHENS_NAMES := {2: "agora", 7: "farm", 8: "workshop", 9: "tannery"}
 var athens := false  # we are the Athens seat: same view, its own buildings and troops
 const BUILD_TINT := {7: Color(0.55, 0.75, 0.3), 8: Color(0.8, 0.55, 0.25), 4: Color(0.62, 0.42, 0.22), 5: Color(0.85, 0.3, 0.25), 6: Color(0.35, 0.3, 0.4), 9: Color(0.6, 0.45, 0.3)}
-const MAKES := {2: [1, 4, 7], 5: [2, 5], 6: [3, 6], 8: [9, 3]}  # which troops each building raises (tiered economy)
+const MAKES := {2: [1, 4, 7], 5: [2, 5], 6: [3, 6, 10], 8: [9, 3]}  # which troops each building raises (tiered economy)
 var build_kind := 2
 var tiered := false  # sticky: the Thebes start with wood only when the server runs the tiered economy
 
@@ -94,7 +94,7 @@ var build_valid := false
 var _build_ghost: Node3D
 var _build_pos := Vector2.ZERO
 var _mouse := Vector2.ZERO    # last pointer position seen in input events (also works for synthetic input)
-var gods_panel   # set when we are the Gods seat
+var side_panel   # set for the Merchants and spectators, who have no town
 var _build_pending := false   # the last command sent was a Build (to explain a refusal)
 
 func _ready() -> void:
@@ -139,18 +139,16 @@ func setup(p_map_name: String = "") -> void:
 	athens = seat_faction == Net.FACTION_ATHENS
 	if athens:
 		tiered = true
-	if seat_faction == Net.FACTION_GODS:  # (before the HUD, which sizes itself for the seat)
-		gods_panel = load("res://scripts/rts/gods_panel.gd").new()
-	elif seat_faction == Net.FACTION_SPECTATOR:
-		gods_panel = load("res://scripts/rts/spectator_panel.gd").new()  # no fog, no orders: a free camera over an all-bot match
+	if seat_faction == Net.FACTION_SPECTATOR:  # (before the HUD, which sizes itself for the seat)
+		side_panel = load("res://scripts/rts/spectator_panel.gd").new()  # no fog, no orders: a free camera over an all-bot match
 	elif seat_faction == Net.FACTION_MERCHANTS:
-		gods_panel = load("res://scripts/rts/merchants_panel.gd").new()  # same hooks as the Gods panel: whole map, no Theban orders
-	if gods_panel != null:
-		gods_panel.view = self
-		add_child(gods_panel)
-		for b in gods_panel.find_children("*", "Button", true, false):
+		side_panel = load("res://scripts/rts/merchants_panel.gd").new()  # whole map, no Theban orders
+	if side_panel != null:
+		side_panel.view = self
+		add_child(side_panel)
+		for b in side_panel.find_children("*", "Button", true, false):
 			(b as Button).focus_mode = Control.FOCUS_NONE  # a clicked button must not answer Space or Enter later, panel open or not
-	if seat_faction != Net.FACTION_GODS and seat_faction != Net.FACTION_SPECTATOR:
+	if seat_faction != Net.FACTION_SPECTATOR:
 		lost_map = MazeMapHud.new()
 		add_child(lost_map)
 		lost_map.takes_orders = true
@@ -159,24 +157,17 @@ func setup(p_map_name: String = "") -> void:
 	hud.view = self
 	add_child(hud)
 
-	help_overlay = HelpOverlay.make(seat_faction if (gods_panel != null or athens) else Net.FACTION_THEBES)
+	help_overlay = HelpOverlay.make(seat_faction if (side_panel != null or athens) else Net.FACTION_THEBES)
 	add_child(help_overlay)
 	add_child(DealPopup.new())  # pacts: Enter takes one, \ passes
 	if seat_faction != Net.FACTION_SPECTATOR:
 		relations = RelationsMenu.make(seat_faction, match_state, func(cmd: Dictionary): net.send_command(cmd))
 		add_child(relations)
-	if gods_panel != null:
+	if side_panel != null:
 		hud.bottom_panel.visible = false
 	var _oa: Dictionary = Net.get_meta("args") if Net.has_meta("args") else {}
 	if not _oa.has("nointro") and seat_faction != Net.FACTION_SPECTATOR:
-		if seat_faction == Net.FACTION_GODS:
-			intro_banner = IntroBanner.make("You are the Gods. Win by stalling: if the clock runs out, you win.", [
-				"Click a power or press its key. Aimed powers then need a click on the map.",
-				"Powers cost Devotion, which the cities' followers and the Spartan's deeds give you (V shows how much).",
-				"Offer a player a pact: a task for a lasting boon. You gain when they take it and do it, and they suffer if they fail.",
-				"Your powers strike everyone except those you set to friend (`).",
-			])
-		elif seat_faction == Net.FACTION_MERCHANTS:
+		if seat_faction == Net.FACTION_MERCHANTS:
 			intro_banner = IntroBanner.make("You run the Exchange. Win by profit: every 6 Silver earned is a Kleos.", [
 				"Every sale over your counter pays you. Keys 1-5 raise a price (5 is your cut at the dock), Shift lowers it.",
 				"Press S to send a ship: 80 Silver out, 120 back.",
@@ -200,9 +191,8 @@ func setup(p_map_name: String = "") -> void:
 				"Traders are raided on the road: select fighters and right click a Trader to escort it.",
 			], 30.0)
 		intro_banner.top_y = 190.0
-		if seat_faction != Net.FACTION_GODS:  # (their title says it)
-			intro_banner.goal_for = seat_faction
-		if gods_panel != null or seat_faction == Net.FACTION_MERCHANTS:
+		intro_banner.goal_for = seat_faction
+		if side_panel != null or seat_faction == Net.FACTION_MERCHANTS:
 			intro_banner.left_width = 690.0  # the powers and the shop counter stay readable
 		else:
 			intro_banner.top_y = 50.0  # a town's first order is given in the field below it
@@ -384,8 +374,8 @@ func _in_sight(at: Vector3) -> bool:
 	return false
 
 func _update_fog() -> void:
-	_fog_mesh.visible = gods_panel == null  # the Gods and spectators see the whole map
-	if gods_panel != null:
+	_fog_mesh.visible = side_panel == null  # the Merchants and spectators see the whole map
+	if side_panel != null:
 		return
 	var circles := vision_circles()
 	if circles.size() > 96:
@@ -558,8 +548,8 @@ func _on_new_match() -> void:
 	_focused_once = false  # look at our own base again
 	if hud != null:
 		hud.minimap.reset_fog()
-	if gods_panel != null:
-		gods_panel.forget_match()
+	if side_panel != null:
+		side_panel.forget_match()
 
 func _on_command_result(r) -> void:
 	var res := str(r.get("result", "ok")) if r is Dictionary else "ok"
@@ -568,7 +558,7 @@ func _on_command_result(r) -> void:
 		"invalid" when Time.get_ticks_msec() - _crowded_at < 1000: hud.toast("That one already has its 3 Workers")
 		"cannot_afford" when Time.get_ticks_msec() - _offered_at < 1000: hud.toast("An offering costs %s%s" % [offering_price(), ", stacked at your Workshops" if athens else ""])
 		"on_cooldown" when Time.get_ticks_msec() - _offered_at < 1000: hud.toast("Delphi is not ready for another offering yet")
-		"cannot_afford": hud.toast("Not enough Devotion" if seat == Net.FACTION_GODS else ("Not enough Silver" if seat == Net.FACTION_MERCHANTS else "Not enough resources"))
+		"cannot_afford": hud.toast("Not enough Silver" if seat == Net.FACTION_MERCHANTS else "Not enough resources")
 		"queue_full": hud.toast("Your city already keeps two guards" if Time.get_ticks_msec() - _hired_at < 1000 else "Queue is full")
 		"population_cap": hud.toast("Population cap reached")
 		"locked": hud.toast("Not unlocked yet")
@@ -576,8 +566,8 @@ func _on_command_result(r) -> void:
 		"shop_closed": hud.toast("The Exchange is shut")
 		"on_cooldown": hud.toast("That power is still resting")
 		"not_allowed", "invalid":
-			if gods_panel != null and gods_panel.has_method("refusal") and gods_panel.refusal() != "":  # (the Merchants' counter sits here too)
-				hud.toast(gods_panel.refusal())
+			if side_panel != null and side_panel.has_method("refusal") and side_panel.refusal() != "":  # (the Merchants' counter sits here too)
+				hud.toast(side_panel.refusal())
 			elif _build_pending:
 				hud.toast("Cannot build a %s there (too far, blocked, or too many)" % building_name(build_kind).to_lower())
 			else:
@@ -588,7 +578,7 @@ func _on_command_result(r) -> void:
 func _on_status(s) -> void:
 	if not (s is Dictionary):
 		return
-	var seat_name: String = {Net.FACTION_GODS: "the Gods", Net.FACTION_MERCHANTS: "the Merchants", Net.FACTION_ATHENS: "Athens"}.get(int(net.me_faction), "Thebes")
+	var seat_name: String = {Net.FACTION_MERCHANTS: "the Merchants", Net.FACTION_ATHENS: "Athens"}.get(int(net.me_faction), "Thebes")
 	var text: String = net.link_text(seat_name)
 	if s.get("denied", null) != null and is_instance_valid(intro_banner):
 		intro_banner.dismiss()  # no seat: the first steps would only hide the reason
@@ -610,6 +600,7 @@ func _on_world(w) -> void:
 		if owner == Models.MERCHANT_PLAYER:
 			city = Models.MERCHANT_COLOR
 		var e := _ensure(id, "unit", kind, Models.unit_entity(kind, owner), city, own)
+		e["owner"] = owner
 		_set_state(e, Vector3(float(row[1]), _gy(float(row[1]), float(row[2])), float(row[2])), float(row[4]), int(row[3]), MAX_HP["unit%d" % kind], int(row[6]))
 		e["strike"] = (int(row[6]) & 0x08) != 0  # schema.h kFlagStrike
 		var order := int(row[7])  # 4: standing, but a Worker with a job or a Trader with a route
@@ -630,8 +621,8 @@ func _on_world(w) -> void:
 		var group := "field" if is_field else ("sawmill" if is_sawmill else ("tower" if bk == 3 else "standard"))
 		var owner := int(row[8])
 		var look := Models.building_model(bk, owner)
-		var tint: Color = BUILD_TINT[bk] if (own and BUILD_TINT.has(bk)) else (OWN_COLOR if own or gods_panel != null else ENEMY_COLOR)  # (to a watcher nobody is the enemy)
-		if owner == Models.ATHENS_PLAYER and (bk == 2 or gods_panel != null):
+		var tint: Color = BUILD_TINT[bk] if (own and BUILD_TINT.has(bk)) else (OWN_COLOR if own or side_panel != null else ENEMY_COLOR)  # (to a watcher nobody is the enemy)
+		if owner == Models.ATHENS_PLAYER and (bk == 2 or side_panel != null):
 			tint = Models.ATHENS_COLOR
 		var fresh := not ents.has(id)
 		var e := _ensure(id, group, bk, look[0], tint, own)
@@ -648,7 +639,7 @@ func _on_world(w) -> void:
 			Models.set_stock(e.node, bk, stock)
 		if bk == 8:
 			Models.set_logs(e.node, (int(row[7]) & Models.FLAG_LOADED) != 0)
-		var raising: bool = (is_field or is_sawmill) and (int(row[7]) & 0x20) != 0   # still being built: progress is percent built
+		var raising: bool = (is_field or is_sawmill or bk == 3) and (int(row[7]) & 0x20) != 0   # still being built: progress is percent built
 		if e.get("building", false) and not raising and own:  # ours just finished: say so where it stands
 			hud.toast("%s is ready" % building_name(bk).capitalize())
 			_burst(e.node.position, Color(1.0, 0.9, 0.5), 3.0)
@@ -656,11 +647,7 @@ func _on_world(w) -> void:
 		e.building = raising
 		Construction.update(e.model, int(e.progress), raising)
 		if raising:
-			var fill: MeshInstance3D = e.bar.get_meta("fill")
-			var f := clampf(e.progress / 100.0, 0.001, 1.0)
-			fill.scale.x = f
-			fill.position.x = -0.72 * (1.0 - f)
-			(fill.material_override as StandardMaterial3D).albedo_color = Color(0.45, 0.65, 1.0)
+			_fill_bar(e.bar, e.progress / 100.0, Color(0.45, 0.65, 1.0))
 		seen[id] = true
 	for row in w.get("heroes", []):
 		var id := int(row[0])
@@ -695,7 +682,7 @@ func _on_world(w) -> void:
 			if ents[id].group == "field" and ents[id].own:
 				focus_on(Vector2(ents[id].target.x, ents[id].target.z + 14.0))
 				zoom = 36.0
-				if gods_panel == null:
+				if side_panel == null:
 					_frame_the_work(ents[id].target)
 				_focused_once = true
 				break
@@ -705,7 +692,7 @@ var _trade_marks := {}
 var _town: Node3D  # the merchants' trading post at the shop spot
 
 ## `entity` (optional) shows that glb instead of the coloured pillar; a pillar remains the fallback.
-func _trade_mark(key: String, color: Color, radius: float, height: float, pos: Vector2, entity := "") -> void:
+func _trade_mark(key: String, color: Color, radius: float, height: float, pos: Vector2, entity := "", turns := true) -> void:
 	if not _trade_marks.has(key) and entity != "":
 		var model: Node3D
 		if entity in FpsModels.BEAST_MODELS or entity.begins_with("lernaean_hydra"):  # as the Spartan sees them: sized and moving
@@ -734,7 +721,7 @@ func _trade_mark(key: String, color: Color, radius: float, height: float, pos: V
 	var mark := _trade_marks[key] as Node3D
 	var from := mark.position
 	mark.position = Vector3(pos.x, _gy(pos.x, pos.y) if entity != "" else 0.0, pos.y)
-	if entity != "" and from.distance_to(mark.position) > 0.05 and from != Vector3.ZERO:
+	if entity != "" and turns and from.distance_to(mark.position) > 0.05 and from != Vector3.ZERO:
 		mark.rotation.y = atan2(-(mark.position.x - from.x), -(mark.position.z - from.z))
 		if entity == "gods_giant":
 			UnitMotion.stride(mark.get_child(0) as Node3D, from.distance_to(mark.position))
@@ -743,6 +730,17 @@ func _trade_mark(key: String, color: Color, radius: float, height: float, pos: V
 			mark.set_meta("walked", walked)
 			LegRig.trot(mark.get_child(0).get_meta("legs"), walked, 1.0)
 
+
+## A monster's health (the server sends it as a percentage), shown once it has been hurt.
+func _beast_bar(mark: Node3D, frac: float, alt: float) -> void:
+	if not mark.has_node("Health"):
+		var made := _make_bar("beast")
+		made.name = "Health"
+		mark.add_child(made)
+	var bar := mark.get_node("Health") as Node3D
+	bar.visible = frac < 0.999 and frac > 0.0
+	bar.position.y = 5.2 + alt
+	_fill_bar(bar, frac, _health_color(frac))
 
 func _landmark(key: String, kind: String, pos: Vector2) -> void:
 	if not _trade_marks.has(key):
@@ -764,14 +762,6 @@ func minimap_events() -> Array:
 	for o in _world.get("objectives", []):
 		if int(o[1]) == 12 and SiteProps.PLACED.has(int(o[5])):
 			out.append([Vector2(float(o[2]), float(o[3])), int(o[5])])
-	return out
-
-func minimap_daimons() -> Array:
-	var out: Array = []
-	for k in _trade_marks.keys():
-		if k.begins_with("div"):
-			var n := _trade_marks[k] as Node3D
-			out.append(Vector2(n.position.x, n.position.z))
 	return out
 
 func minimap_gates() -> Array:
@@ -796,43 +786,6 @@ func _update_trade_marks(w: Dictionary) -> void:
 		var at := Vector2(float(o[2]), float(o[3]))
 		var key := "obj%d" % int(o[0])
 		match int(o[1]):
-			5:  # a Daimon: a pale dancer in a gold halo; the halo shrinks as its aura is spent
-				key = "div%d" % int(o[0])
-				_trade_mark(key, Color(1.0, 0.95, 0.6), 0.5, 2.2, at, "nereid_siren_dancer")
-				var d := _trade_marks[key] as Node3D
-				d.scale = Vector3.ONE * 1.6  # bigger than a unit, with a tall beam: it must be seen from the camera height
-				if not d.has_node("Beam"):
-					var beam := MeshInstance3D.new()
-					beam.name = "Beam"
-					var cm := CylinderMesh.new()
-					cm.top_radius = 0.12
-					cm.bottom_radius = 0.35
-					cm.height = 16.0
-					beam.mesh = cm
-					var bm := _mat(Color(1.0, 0.9, 0.4), 2.5)
-					bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-					bm.albedo_color.a = 0.35
-					beam.material_override = bm
-					beam.position = Vector3(0, 8.0, 0)
-					d.add_child(beam)
-				if not d.has_node("Halo"):
-					var halo := MeshInstance3D.new()
-					halo.name = "Halo"
-					var tm := TorusMesh.new()
-					tm.inner_radius = 0.9
-					tm.outer_radius = 1.05
-					halo.mesh = tm
-					halo.material_override = _mat(Color(1.0, 0.85, 0.3), 2.0)
-					halo.position = Vector3(0, 0.15, 0)
-					d.add_child(halo)
-					Models.tint(d.get_child(0), Color(1.0, 0.95, 0.7), 0.6)
-				var aura := float(int(o[5])) / 100.0
-				if gods_panel != null and gods_panel.has_method("daimon_seen"):
-					gods_panel.daimon_seen(int(o[0]), Vector2(at.x, at.y), int(o[4]), int(o[5]), int(o[6]) >> 4)
-				(d.get_node("Halo") as Node3D).scale = Vector3.ONE * (0.4 + 0.9 * aura) * (1.6 if (int(o[6]) & 15) == 1 else 1.0)
-				if gods_panel != null and "selected_daimon" in gods_panel:
-					(d.get_node("Halo") as Node3D).scale *= 1.5 if gods_panel.selected_daimon == int(o[0]) else 1.0  # the picked one has a bigger halo
-				(d.get_node("Halo") as Node3D).position.y = 2.4 + sin(Time.get_ticks_msec() / 300.0) * 0.15 + 0.0
 			1:
 				var bk := FpsModels.beast_kind(o)
 				var model: String = FpsModels.hydra_model(int(o[4])) if bk == 4 else FpsModels.BEAST_MODELS[bk]
@@ -840,12 +793,14 @@ func _update_trade_marks(w: Dictionary) -> void:
 				if _trade_marks.has(mark_key) and str(_trade_marks[mark_key].get_meta("model", model)) != model:
 					(_trade_marks[mark_key] as Node3D).queue_free()  # the Hydra has lost or grown a head
 					_trade_marks.erase(mark_key)
-				_trade_mark(mark_key, Color(0.9, 0.3, 0.25), 0.8, 1.6, at, model)
+				_trade_mark(mark_key, Color(0.9, 0.3, 0.25), 0.8, 1.6, at, model, not w.get("shoved", {}).has(int(o[0])))
 				(_trade_marks[mark_key] as Node3D).set_meta("model", model)
 				if bk >= 8:  # a flier rides at the height the server gives it
 					((_trade_marks[mark_key] as Node3D).get_child(0) as Node3D).set_meta("alt", FpsModels.FLIGHT_HEIGHT[(int(o[5]) >> 2) & 3])
 				key = "%s_%d" % [key, bk]
 				(_trade_marks[key] as Node3D).visible = (int(o[5]) & 1) == 0
+				var up: float = FpsModels.FLIGHT_HEIGHT[(int(o[5]) >> 2) & 3] if bk >= 8 else 0.0
+				_beast_bar(_trade_marks[key], int(o[4]) / 100.0, up)
 			2:
 				_trade_mark(key, Color(0.4, 0.9, 1.0), 0.5, 3.0, at, "objective_relic")
 				(_trade_marks[key] as Node3D).visible = int(o[5]) == 0
@@ -865,10 +820,10 @@ func _update_trade_marks(w: Dictionary) -> void:
 				_landmark(key, "beacon", at)
 				Landmarks.set_beacon(_trade_marks[key], int(o[5]) == 1, int(o[4]))
 	for o in w.get("objectives", []):
-		live["div%d" % int(o[0]) if int(o[1]) == 5 else "obj%d_%d" % [int(o[0]), FpsModels.beast_kind(o)]] = true
+		live["obj%d_%d" % [int(o[0]), FpsModels.beast_kind(o)]] = true
 		live["obj%d" % int(o[0])] = true
-	for k in _trade_marks.keys():  # Daimons and summoned beasts come and go
-		if (k.begins_with("div") or k.begins_with("obj")) and not live.has(k):
+	for k in _trade_marks.keys():  # summoned beasts come and go
+		if k.begins_with("obj") and not live.has(k):
 			(_trade_marks[k] as Node3D).queue_free()
 			_trade_marks.erase(k)
 	var port = w.get("port", null)
@@ -1016,7 +971,7 @@ func build_blocked(bk: int) -> String:
 	if athens:
 		if int(me().get("bronze", 0)) < cost[0]:
 			return "Needs %d %s." % [cost[0], coin()]
-		if bk == 4 or bk == 5 or bk == 6:
+		if bk == 3 or bk == 4 or bk == 5 or bk == 6:
 			return "Athens build agoras (B), farms (V) and workshops (N)."
 		if (bk == 2 and count_own(2) >= MAX_AGORAS) or (bk == 7 and count_own(7) >= 5) or (bk == 8 and count_own(8) >= 2) or (bk == 9 and count_own(9) >= 1):
 			return "That is as many as you may build."
@@ -1035,6 +990,8 @@ func build_blocked(bk: int) -> String:
 		return "Buy the Pit blueprint at the Corinthian Exchange (G)."
 	if (bk == 5 or bk == 6) and count_own(bk) >= 2:
 		return "Two of these is the limit."
+	if cost.size() > 2 and int(me().get("adamant", 0)) < cost[2]:
+		return "A tower needs adamantium: the Spartan brings it out of the Labyrinth and sells it."
 	if int(me().get("bronze", 0)) < cost[0]:
 		return "Needs %d %s." % [cost[0], coin()]
 	if is_tiered() and int(me().get("wood", 0)) < cost[1]:
@@ -1225,8 +1182,9 @@ func _make_bar(group: String) -> Node3D:
 		"hero": h = 2.7
 		"unit": h = 2.2
 	bar.position.y = h
+	var size := Vector2(4.0, 0.55) if group == "beast" else (Vector2(2.4, 0.38) if group in ["unit", "hero"] else Vector2(3.2, 0.45))  # read from high up
 	var back := MeshInstance3D.new()
-	var q := QuadMesh.new(); q.size = Vector2(1.5, 0.2)
+	var q := QuadMesh.new(); q.size = size
 	back.mesh = q
 	var bm := StandardMaterial3D.new()
 	bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -1237,20 +1195,32 @@ func _make_bar(group: String) -> Node3D:
 	back.material_override = bm
 	bar.add_child(back)
 	var fill := MeshInstance3D.new()
-	var q2 := QuadMesh.new(); q2.size = Vector2(1.44, 0.14)
+	var q2 := QuadMesh.new(); q2.size = size - Vector2(0.06, 0.06)
 	fill.mesh = q2
 	var fm := StandardMaterial3D.new()
 	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	fm.albedo_color = Color(0.3, 0.9, 0.3)
 	fm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	fm.no_depth_test = true
+	fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA  # drawn with the backing, so render_priority puts it on top
 	fm.render_priority = 1
 	fill.material_override = fm
 	fill.name = "fill"
 	bar.add_child(fill)
 	bar.set_meta("fill", fill)
+	bar.set_meta("width", size.x - 0.06)
 	bar.visible = false
 	return bar
+
+## Shortens a bar toward the left. A billboard ignores its node's scale, so the quad itself is resized.
+func _fill_bar(bar: Node3D, frac: float, color: Color) -> void:
+	var fill: MeshInstance3D = bar.get_meta("fill")
+	var full := float(bar.get_meta("width"))
+	frac = clampf(frac, 0.02, 1.0)
+	var quad := fill.mesh as QuadMesh
+	quad.size.x = full * frac
+	quad.center_offset.x = -full * (1.0 - frac) / 2.0
+	(fill.material_override as StandardMaterial3D).albedo_color = color
 
 func _gy(x: float, y: float) -> float:
 	return map_view.height_at(x, y) if map_view else 0.0
@@ -1267,17 +1237,16 @@ func _set_state(e: Dictionary, pos: Vector3, heading: float, hp: int, max_hp: in
 		e.node.position = pos
 		e.node.rotation.y = 0.0 if e.has("square") else _yaw_for(heading)
 	var frac := clampf(float(hp) / float(max_hp), 0.0, 1.0)
-	var fill: MeshInstance3D = e.bar.get_meta("fill")
-	fill.scale.x = maxf(frac, 0.001)
-	fill.position.x = -0.72 * (1.0 - frac)
-	var mat: StandardMaterial3D = fill.material_override
-	mat.albedo_color = Color(0.3, 0.9, 0.3).lerp(Color(0.95, 0.2, 0.15), 1.0 - frac)
+	_fill_bar(e.bar, frac, _health_color(frac))
 	e.damaged = frac < 0.999
 	if (flags & 1) != 0:
 		e["hit_ms"] = Time.get_ticks_msec()
 		_flash(e)
 		if e.get("own", false):
 			_raid_warning(e, pos)
+
+func _health_color(frac: float) -> Color:
+	return Color(0.3, 0.9, 0.3).lerp(Color(0.95, 0.2, 0.15), 1.0 - frac)
 
 ## The town is bigger than the screen: say so when something of ours is hit where the player is not looking.
 func _raid_warning(e: Dictionary, pos: Vector3) -> void:
@@ -1353,16 +1322,6 @@ func _on_event(ev) -> void:
 	elif t == "offering":
 		_tripod(Vector3(p.x - 9.0, _gy(p.x - 9.0, p.z - 11.0), p.z - 11.0))
 	elif t == "god_power":
-		if int(ev.get("a", 0)) == 12:  # a Daimon: 3 = it blessed someone, 4 = one fell
-			if int(ev.get("value", 0)) == 1:
-				_burst(p, Color(1.0, 0.9, 0.4), 5.0)
-				hud.toast("The gods send a Daimon")
-			elif int(ev.get("value", 0)) == 3:
-				_burst(p, Color(1.0, 0.9, 0.4), 2.5)
-			elif int(ev.get("value", 0)) == 4:
-				_burst(p, Color(0.9, 0.9, 1.0), 4.0)
-				hud.toast("A Daimon fell")
-			return
 		var power := int(ev.get("a", 0))
 		if int(ev.get("value", 0)) == 2:
 			return  # it strikes (god_fx.gd shows it); the cast was already announced
@@ -1476,7 +1435,7 @@ func _process(dt: float) -> void:
 		lost_map.position = Vector2(12.0 if at_left else get_viewport().get_visible_rect().size.x - MazeMapHud.PX - 24.0, 90.0)
 		lost_map.update_map(true, Vector2.ZERO, net.world)
 	var k := 1.0 - exp(-60.0 * dt)  # Net.render_world is already interpolated
-	var standing := 0 if (athens or gods_panel != null) else clampi(int(me().get("doctrine", 0)), 0, 5)
+	var standing := 0 if (athens or side_panel != null) else clampi(int(me().get("doctrine", 0)), 0, 5)
 	for id in ents:
 		var e = ents[id]
 		var n: Node3D = e.node
@@ -1572,7 +1531,7 @@ func minimap_units(own_only: bool) -> Array:
 ## [position, colour, is a building] for every unit and field that is not ours, for seats that see the whole map.
 func minimap_others() -> Array:
 	var out := []
-	if gods_panel == null:
+	if side_panel == null:
 		return out
 	for id in ents:
 		var e = ents[id]
@@ -1631,7 +1590,7 @@ func selection_counts() -> Dictionary:
 func raised_at(kind: int) -> int:
 	if athens:
 		return 8 if kind in [9, 3] else 2
-	return 5 if kind in [2, 5] else (6 if kind in [3, 6] else 2)
+	return 5 if kind in [2, 5] else (6 if kind in [3, 6, 10] else 2)
 
 ## A building's name as this seat knows it, capitalised for the start of a label.
 func building_name(bk: int) -> String:
@@ -1693,7 +1652,7 @@ func _own_units() -> Array:
 
 ## Workers and Traders of ours with nothing to do (a town seat only: the Merchants' caravans run themselves).
 func idle_hands() -> Array:
-	if gods_panel != null:
+	if side_panel != null:
 		return []
 	var out := _own_units().filter(func(id): return ents[id].get("idle", false))
 	out.sort()
@@ -1744,7 +1703,7 @@ func _pick_at(screen: Vector2) -> int:
 
 # Each city answers in its own voice: Thebes with drums, Athens with a lyre.
 func _voice(what: String) -> void:
-	if gods_panel == null:
+	if side_panel == null:
 		Sfx.play("%s_%s" % ["athens" if athens else "thebes", what], null, -6.0)
 
 ## Double-click: every unit of that kind of ours that is on screen.
@@ -1854,11 +1813,11 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode == KEY_ESCAPE and help_overlay.is_open():
 			help_overlay.close()
 		return
-	if gods_panel != null and ev is InputEventKey and ev.pressed and not ev.echo and not ev.ctrl_pressed and gods_panel.key(ev.keycode):  # (Ctrl+WASD pans)
+	if side_panel != null and ev is InputEventKey and ev.pressed and not ev.echo and not ev.ctrl_pressed and side_panel.key(ev.keycode):  # (Ctrl+WASD pans)
 		return
-	if gods_panel != null and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and gods_panel.consume_click(ev.position):
+	if side_panel != null and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and side_panel.consume_click(ev.position):
 		return
-	if gods_panel != null and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_RIGHT and gods_panel.has_method("consume_right_click") and gods_panel.consume_right_click(ev.position):
+	if side_panel != null and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_RIGHT and side_panel.has_method("consume_right_click") and side_panel.consume_right_click(ev.position):
 		return
 	if ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode == KEY_ESCAPE:
 		# Esc: close help, else cancel what is active, else open help
@@ -1915,8 +1874,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 	elif ev is InputEventMouseMotion and drag_active:
 		drag_to = ev.position
 	elif ev is InputEventKey and ev.pressed and not ev.echo and not ev.ctrl_pressed:
-		# The Gods, the Merchants and spectators have no town: only the keys that command a guard or move the eye.
-		if gods_panel != null and not (ev.keycode in [KEY_A, KEY_S, KEY_F, KEY_SPACE]):
+		# The Merchants and spectators have no town: only the keys that command a guard or move the eye.
+		if side_panel != null and not (ev.keycode in [KEY_A, KEY_S, KEY_F, KEY_SPACE]):
 			return
 		match ev.keycode:
 			KEY_A: attack_armed = true
@@ -1932,6 +1891,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_N: start_build(8 if athens else 5)
 			KEY_M: start_build(6)
 			KEY_K: start_build(9)
+			KEY_U: start_build(3)
 			KEY_ESCAPE:
 				cancel_build()
 				attack_armed = false
@@ -1944,6 +1904,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_5: sow(3 if athens else 5)
 			KEY_6: sow(6)
 			KEY_7: sow(7)
+			KEY_8:
+				if not athens: sow(10)
 			KEY_G: send_to_shop()
 			KEY_Z: arms_policy(1) if athens else doctrine(1)
 			KEY_X: arms_policy(2) if athens else doctrine(2)
@@ -1991,7 +1953,7 @@ var _hired_at := -10000  # when I was last pressed (ms), so that a refusal can s
 
 ## A city hires one of the Merchants' guards: its own to command, outside the population cap.
 func hire_guard() -> void:
-	if net != null and is_scarce() and gods_panel == null and int(net.me_faction) != Net.FACTION_MERCHANTS:
+	if net != null and is_scarce() and side_panel == null and int(net.me_faction) != Net.FACTION_MERCHANTS:
 		_hired_at = Time.get_ticks_msec()
 		net.send_command({"t": "cmd", "type": "trade", "act": 33})
 
@@ -2001,7 +1963,7 @@ var delphi_rests_until := 0    # ms: when Delphi will take another of our offeri
 
 ## Late Silver and the other city's goods, given for Kleos (docs/features/offering.md).
 func make_offering() -> void:
-	if net != null and is_scarce() and gods_panel == null:
+	if net != null and is_scarce() and side_panel == null:
 		_offered_at = Time.get_ticks_msec()
 		net.send_command({"t": "cmd", "type": "trade", "act": 34})
 
@@ -2010,7 +1972,7 @@ func offering_price() -> String:
 	return "80 Silver + %s" % ("3 timber" if athens else "4 Arms")
 
 func sign_pact() -> void:
-	if net != null and is_scarce() and gods_panel == null:
+	if net != null and is_scarce() and side_panel == null:
 		net.send_command({"t": "cmd", "type": "trade", "act": 31})
 
 func send_to_shop() -> void:
@@ -2121,7 +2083,7 @@ func escort_at(screen: Vector2) -> bool:
 	return escort(_pick_at(screen))
 
 func escort(id: int) -> bool:
-	if gods_panel != null or net == null or not ents.has(id) or ents[id].group != "unit" or int(ents[id].kind) != 7:
+	if side_panel != null or net == null or not ents.has(id) or ents[id].group != "unit" or int(ents[id].kind) != 7:
 		return false
 	var ids := []
 	for u in selected:
@@ -2140,7 +2102,9 @@ func issue_at(screen: Vector2, type: String, then := false) -> void:
 		return
 	var beast = monster_at(screen)
 	var foe = _spot_under(screen, _foe_spots())
-	if beast != null:  # fighters ordered onto a monster: the server takes the spot it stands on to mean it
+	if beast == null:
+		beast = enemy_at(screen)
+	if beast != null:  # fighters ordered onto a monster or an enemy: the server takes the spot it stands on to mean it
 		g = beast
 		foe = beast
 	_order(g, job_at(screen), stop_at(screen), type, then, foe, _spot_under(screen, _visit_spots()))
@@ -2165,6 +2129,30 @@ func monster_at(screen: Vector2) -> Variant:
 			var d := mid.distance_to(screen)
 			if d < mid.distance_to(cam.unproject_position(at + cam.global_basis.x * 2.0)) and d < best_d:
 				best = foot
+				best_d = d
+	return best
+
+## The enemy unit or Spartan under the cursor when fighters are picked, else null: where the server last had it.
+func enemy_at(screen: Vector2) -> Variant:
+	if not _picked_fighters():
+		return null
+	var best = null
+	var best_d := 1e9
+	for id in ents:
+		var e = ents[id]
+		if e.own or not e.group in ["unit", "hero"] or not e.node.visible or e.dead or e.target.x >= map_size.x:
+			continue
+		var side := 1 if e.group == "hero" else (Net.FACTION_MERCHANTS if int(e.get("owner", 0)) == Models.MERCHANT_PLAYER else _side_of(e))
+		if not _at_war(side):
+			continue
+		for up in [0.4, 1.4]:
+			var at: Vector3 = e.node.position + Vector3(0, up, 0)
+			if cam.is_position_behind(at):
+				continue
+			var mid := cam.unproject_position(at)
+			var d := mid.distance_to(screen)
+			if d < mid.distance_to(cam.unproject_position(at + cam.global_basis.x * 1.0)) and d < best_d:
+				best = e.target
 				best_d = d
 	return best
 
@@ -2201,7 +2189,7 @@ func _foe_spots() -> Array:
 ## Places worth standing by: the Exchange's shop, and for Thebes a Workshop that sells them Arms.
 func _visit_spots() -> Array:
 	var spots := []
-	if gods_panel != null or selected.is_empty() or _picked(7):
+	if side_panel != null or selected.is_empty() or _picked(7):
 		return spots
 	if shop_pos().x > -1e8:
 		spots.append(Vector3(shop_pos().x, _gy(shop_pos().x, shop_pos().y), shop_pos().y))

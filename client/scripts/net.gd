@@ -178,6 +178,10 @@ func _send(m: Dictionary) -> void:
 		_udp.put_packet(JSON.stringify(m).to_utf8_buffer())
 
 
+func _exit_tree() -> void:  # quitting
+	load("res://scripts/release_caches.gd").all()
+
+
 ## Closing the game window is leaving on purpose: give the seat up now, or the server holds it for a "lost" player.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and _listening and not fake:
@@ -313,7 +317,7 @@ func _handle(m: Dictionary) -> void:
 static func _faction_of(v: Variant) -> int:
 	if typeof(v) == TYPE_STRING:
 		var s := str(v).to_lower()
-		return FACTION_SPARTA if s == "sparta" else (FACTION_THEBES if s == "thebes" else (FACTION_GODS if s == "gods" else (FACTION_MERCHANTS if s == "merchants" else (FACTION_SPECTATOR if s == "spectator" else (FACTION_ATHENS if s == "athens" else (FACTION_ARGO if s == "argo" else 0))))))
+		return FACTION_SPARTA if s == "sparta" else (FACTION_THEBES if s == "thebes" else (FACTION_MERCHANTS if s == "merchants" else (FACTION_SPECTATOR if s == "spectator" else (FACTION_ATHENS if s == "athens" else (FACTION_ARGO if s == "argo" else 0)))))
 	return int(v)
 
 

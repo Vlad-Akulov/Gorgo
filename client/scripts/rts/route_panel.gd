@@ -55,7 +55,7 @@ func _traders() -> Array:
 
 func _process(_dt: float) -> void:
 	var ids := _traders()
-	visible = not ids.is_empty() and view.gods_panel == null and view.is_scarce() and view.cam != null
+	visible = not ids.is_empty() and view.side_panel == null and view.is_scarce() and view.cam != null
 	if not visible:
 		return
 	var at := Vector2.ZERO

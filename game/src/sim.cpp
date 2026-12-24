@@ -14,7 +14,7 @@ namespace {
 const UnitStats kStats[] = {
     {},                                                // index 0 unused
     {40, 10.5f, 0.4f, 10, 0.45f, 0.5f, 15, 1.5f, 1},     // runner: fast and fragile
-    {200, 4.5f, 0.55f, 12, 0.9f, 0.6f, 30, 3.0f, 1},   // shieldwall: hold ground
+    {60, 4.5f, 0.55f, 12, 0.9f, 0.6f, 30, 3.0f, 1},   // shieldwall: hold ground
     {400, 3.5f, 0.8f, 30, 1.4f, 0.8f, 60, 5.0f, 2},    // brute: slow anchor
     {40, 5.5f, 0.4f, 0, 1.0f, 0.5f, 12, 1.5f, 1},      // worker: mines Bronze, cannot fight
     {30, 7.5f, 0.4f, 11, 1.6f, 15.0f, 40, 2.5f, 2},    // slinger: fragile, hits from 15 m (needs a clear line)
@@ -22,6 +22,7 @@ const UnitStats kStats[] = {
     {60, 5.5f, 0.45f, 0, 1.0f, 0.5f, 25, 3.0f, 2},     // trader: buys goods from the Spartan and carries them to the port
     {600, 9.0f, 0.6f, 35, 0.8f, 0.8f, 70, 3.0f, 3},    // guard: the Merchants' hired blade. Tough and hits hard, quick but slower than a hero (12 m/s)
     {320, 6.5f, 0.5f, 18, 1.0f, 0.7f, 70, 4.5f, 2},    // hoplite: Athens' citizen soldier, solid and quick enough to chase; costs an Arm as well as Bronze
+    {200, 3.0f, 0.9f, 35, 3.5f, 55.0f, 80, 8.0f, 3},    // ballista: slow, outranges his 45 m throw, costs a bar of adamantium (guess)
 };
 
 }  // namespace
@@ -70,7 +71,8 @@ HeroStep hero_step(const GameMap& map, HeroBody& b, const HeroInput& in, float d
     }
     // z is the height above sea level: the hero stands on the ground, which rises and falls under hills.
     const bool grounded = b.z <= map.ground_height(b.pos) + 0.05f && b.vz <= 0.0f;
-    if (grounded && (in.buttons & kBtnJump)) b.vz = kJumpSpeed;
+    const bool jumped = grounded && (in.buttons & kBtnJump) != 0;
+    if (jumped) b.vz = kJumpSpeed;
     b.pos = map.move_and_slide(b.pos, vel * dt, kHeroRadius);
     const float ground = map.ground_height(b.pos);
     if (grounded && b.vz <= 0) {
@@ -81,10 +83,15 @@ HeroStep hero_step(const GameMap& map, HeroBody& b, const HeroInput& in, float d
         if (b.z <= ground) b.z = ground, b.vz = 0;
     }
     const bool bash_down = (in.buttons & kBtnBash) != 0;
+    // The ram and the shield work anywhere; only a bash off the ground carries you forward. A jump on this very input
+    // counts, and so does one that comes a moment after the bash: the two keys are rarely pressed on the same tick.
+    const bool airborne = b.vz > 0.0f || b.z > map.ground_height(b.pos) + 0.05f;
     if (bash_down && !b.bash_held && b.bash_cd <= 0) {
         b.bash_cd = kBashPeriod;
-        b.dash_left = kBashTime;
+        if (airborne) b.dash_left = kBashTime;
         out.bash_started = true;
+    } else if (jumped && b.bash_cd > kBashPeriod - kBashJumpGrace) {
+        b.dash_left = kBashTime;
     }
     b.bash_held = bash_down;
     out.vel = vel;
@@ -114,6 +121,7 @@ Sim::Sim(std::shared_ptr<const GameMap> map, const SimConfig& config) : map_(std
     init_trade();
     init_objectives();
     world_rng_ = 0x9E3779B97F4A7C15ull ^ (uint64_t(config_.weapon_seed) * 0xBF58476D1CE4E5B9ull);
+    pact_rng_ = world_rng_ ^ 0x6A09E667F3BCC908ull;  // every match rolls its own pacts
     next_world_event_ = config_.world_events.first_s;
 }
 
@@ -296,7 +304,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         if (field.owner != player_index) return CommandResult::NotAllowed;
         if (!can_make(field, c.kind)) return CommandResult::Invalid;
         if (field.build_left > 0) return CommandResult::Invalid;  // still being raised
-        if (c.kind < UnitKind::Runner || c.kind > UnitKind::Hoplite || c.kind == UnitKind::Guard) return CommandResult::Invalid;
+        if (c.kind < UnitKind::Runner || c.kind > UnitKind::Ballista || c.kind == UnitKind::Guard) return CommandResult::Invalid;
         if (!unit_unlocked(player_index, c.kind)) return CommandResult::Locked;
         if (field.queue.size() >= kSowQueueMax) return CommandResult::QueueFull;
         const bool elite = config_.economy.scarce && price_of(c.kind, p.faction == Faction::Athens).adamant > 0;
@@ -324,7 +332,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         const EconomyConfig& ec = config_.economy;
         BuildingKind kind = BuildingKind::ToothField;
         if (c.building != 0) {
-            if (c.building < 2 || c.building == 3 || c.building == 7 || c.building == 8 || c.building > 9) return CommandResult::Invalid;
+            if (c.building < 2 || c.building == 7 || c.building == 8 || c.building > 9) return CommandResult::Invalid;
             kind = BuildingKind(c.building);
             if (kind != BuildingKind::ToothField && !ec.tiered) return CommandResult::Invalid;
         }
@@ -355,22 +363,27 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
             else if (kind == BuildingKind::Barracks) {
                 if (!ec.scarce && upgrade_level(player_index, Item::ShieldwallDrill) == 0) return CommandResult::Locked;  // the blueprint
                 bronze = ec.barracks_bronze, wood = ec.barracks_wood;
+            } else if (kind == BuildingKind::Tower) {
+                bronze = ec.tower_bronze, wood = ec.tower_wood;
             } else {
                 if (!ec.scarce && upgrade_level(player_index, Item::BruteDrill) == 0) return CommandResult::Locked;
                 bronze = ec.pit_bronze, wood = ec.pit_wood;
             }
         }
-        if (p.bronze < bronze || p.wood < wood) return CommandResult::CannotAfford;
+        const int bars = kind == BuildingKind::Tower ? 1 : 0;
+        if (p.bronze < bronze || p.wood < wood || p.adamant < bars) return CommandResult::CannotAfford;
         p.bronze -= bronze;
         p.wood -= wood;
+        p.adamant -= bars;
         Building b;
         b.id = new_id();
         b.kind = kind;
         b.faction = Faction::Thebes;
         b.owner = player_index;
         b.pos = c.target;
-        b.hp = kToothFieldHp;
-        b.build_left = kFieldBuildTime;
+        b.hp = kind == BuildingKind::Tower ? config_.tower.hp : kToothFieldHp;
+        if (kind == BuildingKind::Tower) b.kleos_in = config_.tower.period;
+        b.build_left = build_time(kind);
         buildings_[b.id] = b;
         return CommandResult::Ok;
     }
@@ -428,6 +441,19 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
                     const float d = distance(target, b.pos);
                     if (b.hp > 0 && !in_maze(b.pos) && d <= beast_kind(b.kind).body + kBeastClick && d < nearest) nearest = d, u->target = beast;
                 }
+                if (!u->target) {  // or onto an enemy this city can see: Spartan or unit
+                    nearest = 1e30f;
+                    const auto consider = [&](uint32_t foe, uint8_t owner, Vec2 pos, float body) {
+                        const float d = distance(target, pos);
+                        if (hostile(player_index, owner) && !in_maze(pos) && d <= body + kFoeClick && d < nearest && city_sees(player_index, pos))
+                            nearest = d, u->target = u->ordered = foe, u->post = pos;
+                    };
+                    for (const auto& [hid, h] : heroes_)
+                        if (h.alive) consider(hid, h.owner, h.pos, kHeroRadius);
+                    for (const auto& [uid, o] : units_)
+                        if (o.hp > 0) consider(uid, o.owner, o.pos, stats_of(o.kind).radius);
+                    if (u->target) u->resume_attack_move = c.type == Command::Type::AttackMove;
+                }
                 if (u->target) u->order = Unit::Order::Attack;
             }
             if (u->kind == UnitKind::Worker && !deep) {
@@ -478,9 +504,11 @@ void Sim::follow_escort(Unit& u) {
         u.escort = 0;
         return;
     }
-    if (u.order == Unit::Order::Attack) return;  // busy defending it
-    if (distance(u.pos, cart->pos) <= kEscortSlack) return;
-    if (u.order == Unit::Order::Idle || distance(u.goal, cart->pos) > kEscortRepath) {
+    const bool shield = u.kind == UnitKind::Shieldwall;  // it stays close, so that its aura covers the cart
+    if (u.order == Unit::Order::Attack && !(shield && distance(u.pos, cart->pos) > kShieldAura)) return;  // busy defending it
+    if (u.order == Unit::Order::Attack) u.order = Unit::Order::Idle, u.target = 0;
+    if (distance(u.pos, cart->pos) <= (shield ? 2.5f : kEscortSlack)) return;
+    if (u.order == Unit::Order::Idle || distance(u.goal, cart->pos) > (shield ? 1.5f : kEscortRepath)) {
         u.order = Unit::Order::AttackMove;
         u.goal = cart->pos;
         u.path.clear(), u.path_index = 0, u.repath_in = 0, u.stall = 0, u.stall_clock = 0, u.stall_ref = u.pos;
@@ -583,7 +611,7 @@ size_t Sim::population(uint8_t player) const {
 }
 
 size_t Sim::population_cap(uint8_t player) const {
-    return population_cap() + (blessed(player, PactBoon::PopRoom) ? size_t(config_.gods.pact_pop) : 0);
+    return population_cap() + size_t(boon(player, PactBoon::PopRoom));
 }
 
 size_t Sim::population_cap() const { return config_.economy.scarce ? size_t(config_.economy.scarce_pop_cap) : size_t(kPopCap); }
@@ -811,11 +839,11 @@ void Sim::fire_javelin_dir(Hero& h, Vec2 dir, int damage_pct, const WeaponDef& w
     } else if (best.beast) {
         strike_beast(best.id, w, dmg, dir, h.owner);
     } else if (best.unit) {
-        apply_weapon_hit(units_[best.id], w, dmg, dir, h.owner, true);  // shields, backs and the weapon's effect
+        if (!shielded(units_[best.id])) apply_weapon_hit(units_[best.id], w, dmg, dir, h.owner, false);  // backs and the weapon's effect
     } else {
         damage_building(buildings_[best.id], dmg, h.owner);
     }
-    if (w.effect == WeaponEffect::Whirl) splash(at, kWhirlRadius, dmg * kWhirlPct / 100, w, h.owner, best.id);
+    if (w.effect == WeaponEffect::Whirl) splash(at, kWhirlRadius, dmg * kWhirlPct / 100, w, h.owner, best.id, true);
 }
 
 void Sim::bash_hit(Hero& h) {
@@ -856,7 +884,8 @@ void Sim::plant_standard(Hero& h) {
     if (!map_->walkable(b.pos)) b.pos = h.pos;
     b.hp = kStandardHp;
     h.plant_cd = kPlantPeriod;
-    for (const Player& q : players_) provoke(q.index, h.owner);  // a Standard is an act of war
+    for (const Player& q : players_)  // a Standard is an act of war on the cities; it claims nothing of Corinth's
+        if (q.faction != Faction::Merchants) provoke(q.index, h.owner);
     ++p.standards;
     emit({Event::Type::StandardPlanted, b.id, h.owner, b.pos, {}, 0});
     buildings_[b.id] = b;
@@ -1017,7 +1046,7 @@ void Sim::tick_buildings(float dt) {
             }
             continue;
         }
-        if (b.kind == BuildingKind::Tower) {  // kleos_in doubles as the reload timer
+        if (b.kind == BuildingKind::Tower && b.build_left <= 0) {  // kleos_in doubles as the reload timer
             b.kleos_in -= dt;
             if (b.kleos_in > 0) continue;
             Hero* target = nullptr;
@@ -1135,6 +1164,8 @@ float Sim::wood_income(uint8_t player) const {
     return income;
 }
 
+float Sim::build_time(BuildingKind kind) { return kind == BuildingKind::Tower ? kTowerBuildTime : kFieldBuildTime; }
+
 bool Sim::can_make(const Building& b, UnitKind kind) const {
     if (b.owner < players_.size() && players_[b.owner].faction == Faction::Athens) {
         if (b.kind == BuildingKind::Workshop) return kind == UnitKind::Hoplite || (config_.economy.scarce && kind == UnitKind::Brute);  // Athens' champion
@@ -1145,7 +1176,7 @@ bool Sim::can_make(const Building& b, UnitKind kind) const {
     switch (b.kind) {
         case BuildingKind::ToothField: return kind == UnitKind::Runner || kind == UnitKind::Worker || kind == UnitKind::Trader;
         case BuildingKind::Barracks: return kind == UnitKind::Shieldwall || kind == UnitKind::Slinger;
-        case BuildingKind::Pit: return kind == UnitKind::Brute || kind == UnitKind::Drummer;
+        case BuildingKind::Pit: return kind == UnitKind::Brute || kind == UnitKind::Drummer || kind == UnitKind::Ballista;
         default: return false;
     }
 }
@@ -1287,14 +1318,14 @@ void Sim::tick_match(float dt) {
 
     seconds_left_ = std::max(0.0f, seconds_left_);
     phase_ = kPhaseOver;
-    const int s = kleos_[size_t(Faction::Sparta)], t = kleos_[size_t(Faction::Thebes)];
-    winner_ = s == t ? Faction::None : (s > t ? Faction::Sparta : Faction::Thebes);
-    // The gods want nothing to change: if the clock ran out before either side reached the goal, they win.
-    // The merchants' Deed: profit. They win by reaching the goal ahead of both sides' Kleos.
-    if (merchant_goal && kleos_[size_t(Faction::Merchants)] > std::max(s, t)) winner_ = Faction::Merchants;
-    if (!sparta_goal && !thebes_goal && !merchant_goal && !athens_goal && has_gods()) winner_ = Faction::Gods;
-    // The Athenian Deed is trade, and the race is the same: first to the goal, ahead of both sides' Kleos.
-    if (athens_goal && kleos_[size_t(Faction::Athens)] > std::max(s, t) && winner_ != Faction::Merchants) winner_ = Faction::Athens;
+    // Whoever has the most Kleos, whether it reached the goal or the clock ran out; a tie at the top is nobody's.
+    winner_ = Faction::None;
+    int top = -1;
+    for (const Faction f : {Faction::Sparta, Faction::Thebes, Faction::Athens, Faction::Merchants}) {
+        const int k = kleos_[size_t(f)];
+        if (k > top) top = k, winner_ = f;
+        else if (k == top) winner_ = Faction::None;
+    }
     emit({Event::Type::MatchOver, 0, 0, {}, {}, int(winner_)});
 }
 

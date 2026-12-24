@@ -7,7 +7,8 @@ const PATH := "user://settings.cfg"
 const WINDOW_SIZES := ["1280x720", "1600x900", "1920x1080", "2560x1440"]
 
 var path := PATH  # tests point this elsewhere
-var volume_db := -4.0
+const DEFAULT_VOLUME_DB := -4.0
+var volume_db := DEFAULT_VOLUME_DB
 var sound_on := true
 var mouse_sens := 1.0   # multiplies the Spartan's look speed
 var cursor_look := CursorLook.needed_here()  # steer with a free cursor instead of locking the mouse

@@ -17,13 +17,19 @@ note whatever feels wrong.
 - **Labyrinth:** treasure is carried until you get out, so decide when to leave. Trap rooms, new rewards each visit, and a
   90 s wait before going back in.
 - **Spartan:** pick where you stand up again (**1-4**), pay **X** for three other weapons in the shop.
+- **The Gods** have no seat now: the game plays them. When time runs out the most Kleos wins.
 - **God pacts:** every seat is offered a task for a lasting boon (**Enter** takes it, **\\** passes).
+- **Fighting:** a Shieldwall's aura stops everything thrown within 5 m of it until you bash it. A bash in mid-air dashes
+  you forward. Thebes have a long-range Ballista, can raise more towers (**U**), and Drummers now stack
+  ([details](features/spartan-combat-and-beasts.md)). Is the Shieldwall fair to get at?
+- **Right click an enemy** as Thebes or Athens and your fighters go after it for as long as your city can see it.
+- **Traders:** select only Traders for a panel of every run they could make ([routes](features/trade-routes.md)).
 - **Hades** is still off. To try it: `tools\play.bat -Hades` (Windows) or `tools/play.sh --hades` ([what it does](features/hades.md)).
 
 ## Start
 
 ```
-tools/play.sh --pace standard      # 360 Kleos or 20 minutes; bots fill the empty seats
+tools/play.sh --pace standard      # 360 Kleos or 25 minutes; bots fill the empty seats
 ```
 
 To join someone else's game instead: `tools/play.sh --join THEIR_IP` (see [features/joining.md](features/joining.md)).
@@ -60,8 +66,8 @@ Did it help you hunt, or was it noise?
 
 ## Second: Sparta (10 minutes)
 
-Hunt a beast, carry the pelts to the Exchange (the striped stalls) and read the two offers before pressing **F4** (Athens) or **F5**
-(Thebes). Adamantium is in the Labyrinth: **F6** / **F7** sell it.
+Hunt a beast, carry the pelts to the Exchange (the striped stalls) and press **T** to read the two offers and
+click a city. Adamantium is in the Labyrinth and sells the same way.
 
 Look for:
 
@@ -103,7 +109,6 @@ Loaded carts, sacks on porters' backs, spears and logs at a Workshop: could you 
 
 ## Then: the other seats (5 minutes each)
 
-- **Gods.** Curse from the panel; the minimap now shows every town. Is stalling a way to win that you enjoy?
 - **Merchants.** A ship now pays more when the port was busy while it was out, and one sails on credit if you are broke
   ([charters](features/charters.md)): did you watch the port, and were you ever stuck?
   Keys 1-5 raise a price (Shift lowers), S ship, C caravan, G guard, B boycott, V festival. Key 5 is the

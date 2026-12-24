@@ -3,7 +3,7 @@ extends CanvasLayer
 # It stands until the server starts the next match.
 
 const SIDES := [["Sparta", "sparta", 1], ["Thebes", "thebes", 2], ["Athens", "athens", 8], ["Merchants", "merchants", 5]]  # name, key, faction
-const NAMES := {1: "Sparta wins", 2: "Thebes win", 4: "The Gods win", 5: "The Merchants win", 8: "Athens wins"}
+const NAMES := {1: "Sparta wins", 2: "Thebes win", 5: "The Merchants win", 8: "Athens wins"}
 const FROM := ["deeds", "holdings", "trade", "pacts", "events"]  # schema.h KleosFrom
 const GOLD := Color(1.0, 0.85, 0.4)
 const RED := Color(1.0, 0.45, 0.35)

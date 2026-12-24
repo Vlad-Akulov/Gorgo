@@ -154,6 +154,10 @@ void GameServer::on_join(uint16_t client, const Join& j) {
     Peer& peer = peers_[client];
     if (peer.player != kNone || peer.argo || peer.spectator) return;  // already seated
     if (j.faction == Faction::Argo) return pocket_join_argo(client);
+    if (j.faction == Faction::Gods) {  // the game runs the Gods itself: nobody sits there
+        server_.send(client, kChannelReliable, encode_denied(DenyReason::SeatTaken));
+        return;
+    }
     if (j.faction == Faction::Spectator) {  // no seat: the bots play, the spectator sees everything
         peer.spectator = true;
         writer_->add_client(client);
@@ -355,6 +359,7 @@ void GameServer::publish() {
         s.owner = u.owner;
         s.pack(out);
         upsert(id, kTypeUnit, buf, kUnitStateSize, u.pos, u.owner, Faction::Thebes);
+        if (u.kind == UnitKind::Ballista) vis_.back().eyes = stats_of(u.kind).reach + 3.0f;
     }
     for (const auto& [id, h] : sim_->heroes()) {
         HeroState s;
@@ -397,7 +402,7 @@ void GameServer::publish() {
         s.flags = b.hurt > 0 ? kFlagHurt : 0;
         if (b.build_left > 0) {
             s.flags |= kFlagBuilding;
-            s.progress = uint8_t(std::clamp(int((1.0f - b.build_left / 10.0f) * 100.0f), 0, 100));
+            s.progress = uint8_t(std::clamp(int((1.0f - b.build_left / Sim::build_time(b.kind)) * 100.0f), 0, 100));
         }
         if (b.kind == BuildingKind::Workshop && b.timber > 0) s.flags |= kFlagLoaded;  // Theban timber waiting: a log pile
         s.owner = b.owner;
@@ -436,15 +441,6 @@ void GameServer::publish() {
             s.reserved[1] = uint8_t(128 | int(b.chasing) | (b.windup > 0 ? 8 : 0) | (b.regrow > 0 ? 16 : 0) | (b.burn > 0 ? 32 : 0) | (b.chill > 0 ? 64 : 0));
         s.pack(out);
         upsert(id, kTypeObjective, buf, kNodeStateSize, b.pos, 0, Faction::None);
-    }
-    for (const auto& [id, d] : sim_->divines()) {  // Daimons: kind 5, progress = hp percent, reserved[0] = aura, reserved[1] = mode (0 posted, 1 blessing, 2 restoring)
-        NodeState s;
-        s.x_cm = to_cm(d.pos.x), s.y_cm = to_cm(d.pos.y);
-        s.owner = kObjDivine;
-        s.progress = uint8_t(std::clamp(d.hp * 100 / std::max(1, config_.sim.gods.daimon_hp), 0, 100));
-        s.reserved[0] = uint8_t(std::clamp(d.aura, 0.0f, 255.0f)), s.reserved[1] = uint8_t((d.flash > 0 ? 1 : (d.restoring ? 2 : 0)) | (d.mask << 4));  // mode in the low nibble, whom it heals above
-        s.pack(out);
-        upsert(id, kTypeObjective, buf, kNodeStateSize, d.pos, 0, Faction::None);
     }
     if (sim_->relic().id) {
         const Relic& r = sim_->relic();
@@ -588,23 +584,25 @@ void GameServer::publish() {
         s.pack(out);
         upsert(w.id, kTypeObjective, buf, kNodeStateSize, w.pos, 0, Faction::None);
     }
-    // Pacts: kind 9, x = the seat, y = pact id, reserved[0] = 0 offered / 1 under way / 2 done, +4 if the Gods offered it.
-    const auto pact_row = [&](uint32_t row, uint8_t target, DealId id, int left_pct, int state, int progress) {
+    // Pacts: kind 9, x = the seat, y = the terms (task | boon << 4 | goal << 8 | amount << 18 | the seat's faction << 26, in hundredths), progress =
+    // time left, reserved[0] = 0 offered / 1 under way / 2 done (+4 if the Gods offered it), reserved[1] = the task's count.
+    const auto pact_row = [&](uint32_t row, uint8_t target, const PactTerms& t, int left_pct, int state, int done) {
         NodeState s;
-        const Vec2 at{float(target), float(int(id))};
-        s.x_cm = to_cm(at.x), s.y_cm = to_cm(at.y);
+        s.x_cm = to_cm(float(target));
+        s.y_cm = int32_t(uint32_t(t.task) | uint32_t(t.boon) << 4 | uint32_t(std::clamp(t.goal, 0, 1023)) << 8 | uint32_t(std::clamp(t.amount, 0, 255)) << 18 |
+                         uint32_t(sim_->player(target)->faction) << 26);
         s.owner = kObjDeal;
         s.progress = uint8_t(std::clamp(left_pct, 0, 100));
         s.reserved[0] = uint8_t(state);
-        s.reserved[1] = uint8_t(std::clamp(progress, 0, 255));
+        s.reserved[1] = uint8_t(std::clamp(done, 0, 255));
         s.pack(out);
-        upsert(row, kTypeObjective, buf, kNodeStateSize, at, 0, Faction::None);
+        upsert(row, kTypeObjective, buf, kNodeStateSize, {float(target), 0}, 0, Faction::None);
     };
     for (const Sim::Deal& d : sim_->deals()) {
         const float total = d.active ? config_.sim.gods.deal_vow_s : config_.sim.gods.deal_offer_s;
-        pact_row(d.row, d.target, d.id, int(d.left / std::max(1.0f, total) * 100.0f), (d.active ? 1 : 0) | (d.from_gods ? 4 : 0), sim_->deal_progress(d));
+        pact_row(d.row, d.target, d.terms, int(d.left / std::max(1.0f, total) * 100.0f), (d.active ? 1 : 0) | (d.from_gods ? 4 : 0), sim_->deal_progress(d));
     }
-    for (const Sim::Blessing& b : sim_->blessings()) pact_row(b.row, b.target, b.id, 0, 2, 0);
+    for (const Sim::Blessing& b : sim_->blessings()) pact_row(b.row, b.target, b.terms, 0, 2, 0);
     if (sim_->port().exists()) {
         NodeState s;
         s.x_cm = to_cm(sim_->port().pos.x), s.y_cm = to_cm(sim_->port().pos.y);
@@ -687,7 +685,7 @@ void GameServer::publish() {
             for (int k = 1; k <= 11; ++k) bits |= uint64_t(std::clamp(int(std::ceil(sim_->god_cooldown(Power(k)) / 2.0f)), 0, 31)) << (5 * (k - 1));
             for (int b = 0; b < 5; ++b) s.reserved[size_t(b)] = uint8_t(bits >> (8 * b));
             s.standards = uint8_t(bits >> 40);
-            s.goods = uint8_t(bits >> 48 | (sim_->god_cooldown(Power::Daimon) > 0 ? 0x80 : 0));  // bit 55 = the Daimon is resting
+            s.goods = uint8_t(bits >> 48);
         }
         if (p->faction == Faction::Merchants) {
             // Silver rides in `bronze`; reserved[0..2] = markup percent for groups 1..3, [3] = withheld bits, [4] = seconds to the first ship's return;
@@ -845,7 +843,8 @@ bool GameServer::interested(uint16_t client, const net::EntityInfo& e) const {
     for (const Vis& o : vis_) {
         if ((o.type != kTypeUnit && o.type != kTypeBuilding) || o.faction != Faction::Thebes || rival_city(peer.player, o.owner)) continue;
         const Vec2 d = v.pos - o.pos;
-        if (d.x * d.x + d.y * d.y <= r * r) return true;
+        const float see = std::max(r, o.eyes);
+        if (d.x * d.x + d.y * d.y <= see * see) return true;
     }
     return false;
 }

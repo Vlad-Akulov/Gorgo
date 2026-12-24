@@ -353,7 +353,7 @@ A fourth, optional seat (`Faction::Gods` = 4): no units, no hero, it sees the wh
 - **Devotion income:** 40 at the start (cap 400); 0.03/s per living Theban unit; +2 for every unit sown, -4 for every follower lost; 50% of the Drachma a Spartan earns from shrines, bounty beasts and the relic.
 - **Powers** (cost / cooldown): 1 Lame foot 40/20 (Spartan at 55% speed for 8 s); 2 Bad harvest 60/45 (Theban income halved for 30 s); 3 Market fever 40/40 (shop prices x1.5 for 45 s); 4 Earthquake 80/30 at a point (units 45, hero 25, buildings 80 damage in 14 m, units stunned 2 s); 5 Summon beast 70/25 at a point (an extra hostile beast, at most 4 alive, same bounty); 6 Stillness 60/40 (tooth fields stop sowing for 20 s). Server checks cost, cooldown and aim; refusals are `cannot_afford`, `on_cooldown`, `invalid`.
 - **Wire:** command type 9 `Power` (id, point); the new `GodFx` entity (type 12, public) carries the curse timers so the other seats can show them; the Gods' PlayerState carries Devotion in `bronze` and the cooldowns in `reserved`. Bridge: `--faction gods`, `{"type":"power","id":4,"x":..,"y":..}`, world `me.devotion`/`me.cd[6]` and `curses`.
-- **Godot:** the Theban camera view with fog off and `scripts/rts/gods_panel.gd` (keys 1-6, click to aim; Esc cancels). Live check `client/tests/e2e_gods.gd`.
+- **Godot:** (the Gods seat and its panel were removed: the game plays the Gods itself.)
 - **Not built:** a "think of other stuff" list of more powers. (The Minotaur kill share and the Spartan HUD curse line are in "The Minotaur can be killed" below.)
 - **Fixed on the way:** the bridge only allowed sow kinds 1..4, so Slingers and Drummers (kinds 5, 6, PR 71) could not be sown from the Godot client through the bridge; it is 1..7 now.
 
@@ -433,23 +433,18 @@ Note: an extra `reserve_ids` in `GameServer::reset_match` shifted ids and made `
 
 The Gods panel lists every Devotion source with its amount and the live follower trickle; the top bar shows Devotion with the current rate. With no Theban units it warns that only the Spartan's deeds pay.
 
-## Daimons, beast kinds and surface textures
+## Beast kinds and surface textures
 
 All numbers are guesses (`GodConfig` in gods.h, `kBeastKinds` in objectives.h).
 
-- **Power 12, Send a Daimon** (Devotion 40, 10 s cooldown, key `=`, click to aim): a divine unit stands at the point and blesses the most wounded unit or hero within 10 m, Theban or Spartan, whichever the Gods put it beside: +25% of maximum health, every 3 s, 25 aura each. A blessing pays the Gods 2 Devotion. At 100 aura max, a Daimon under 25 walks to the nearest shrine, restores 14 aura/s within 4 m, then returns to its post at 90. Three can stand; sending a fourth moves the oldest. Javelins and blows kill it (120 hp); each loss costs 10 Devotion. The Gods bot sends one beside the side that is behind.
-- Wire: a Daimon is an objective row of kind 5: `[id, 5, x, y, hp%, aura, mode (0 posted, 1 blessing, 2 restoring)]`. Event `god_power` with `a=12`: `value` 3 = a blessing, 4 = a Daimon fell. The Gods `cd` array has a 12th entry: 10 while the power rests (bit 55 of the packed cooldowns).
 - **Beast kinds**: boar, wolf (frail, fast, notices from afar), lion (tough, pays 1.6x), werewolf (fast, 1.3x hp, pays 2x). Assigned by spawn order (summoned ones by id). The kind rides in bit 1-2 of an objective row's aux1 (`aux1 >> 1 & 3`; bit 0 is still "chasing"). The client picks `calydonian_boar`, `wolf_pack_wolf`, `nemean_lion`, `lycaon_werewolf`.
-- **Textures**: `client/scripts/detail_tex.gd` gives every glb material a tiling procedural albedo (stone, fur, wood or cloth, chosen from the entity name) with triplanar mapping, applied once in `Models._template`. Shrines now draw the `altar_shrine` model (dimmed while sealed) in both the RTS and Spartan views, the port draws `athenian_harbor_dock_long`, beasts and Daimons draw models.
-- Live check: `client/tests/e2e_divine.gd` (server `--no-gods-bot`, one bridge).
+- **Textures**: `client/scripts/detail_tex.gd` gives every glb material a tiling procedural albedo (stone, fur, wood or cloth, chosen from the entity name) with triplanar mapping, applied once in `Models._template`. Shrines now draw the `altar_shrine` model (dimmed while sealed) in both the RTS and Spartan views, the port draws `athenian_harbor_dock_long`, beasts draw models.
 
 ## Spectate
 
 Menu entry "Spectate (watch the bots)" joins as faction 6 (bridge hello `{"t":"hello","faction":6}`, or `--faction spectator`). The spectator holds no seat, sees every entity (no fog) and the four bots play the match. Keys: 1 hero, 2 Thebes base, 3 Exchange, 4 dock, F follow; free camera otherwise.
 
-### Daimons you can see, beasts that hunt Traders
-- The Gods bot sent no Daimon during its first 90 s grace and only beside a Theban crowd, so one rarely stood. It now always keeps one standing (at the shop if nothing else suits).
-- Daimons are 1.6x size with a tall gold beam in the RTS, Gods and spectator views, show on the minimap even under fog, toast on being sent, and the Spartan view draws a beam and a "DAIMON" marker within 120 m.
+### Beasts that hunt Traders
 - Bounty beasts now also chase and bite any Trader (Theban or a merchants' caravan) in their notice range, whichever is nearer than the hero. The roaming `kTypeMonster` wanderers are not changed.
 
 ## Wood and blueprints (tiered Theban economy)
@@ -475,14 +470,13 @@ Until now the only goal inside the maze was to step into the chamber (30 Kleos o
 - **A catch hurts, it does not kill**: it takes 60% of the hero's maximum health (`maze_catch_pct`; 100 gives the old instant kill) and the Minotaur then feeds for 2 s, which is the runner's chance. A second catch kills.
 - **Wire**: objective rows of kind 7 (vault, `reserved[0]`/o[5] = 1 once taken) and kind 8 (the heart, o[5] = 1 once anyone reached it), published every tick while the Labyrinth exists (`maze_publish`). The Spartan view draws a gold or red pillar and the HUD shows markers with distance, plus a goal line while any maze row is within 400 m.
 - Later (the Gods' sound cues) builds on these rows.
-## Daimon orders, markets for everyone, top-down names
+## Markets for everyone, top-down names
 
-- Daimons now have 300 health and move at 9.5 m/s; hit, one runs from the nearest hero or unit for 3 s. The Gods click a Daimon (bigger halo) to pick it: a bottom panel toggles whom it heals (Thebans, the Spartan, Merchants) and a right-click sends it to a point. Wire: power ids 13 (move) and 14 (heal mask in x), `{"type":"power","id":14,"daimon":id,"x":mask}`; the objective row's `aux1` high nibble carries the mask.
 - Markets: the Spartan sells goods at a trade post (5 each; they join its stock for Traders to buy) or at the dock (6 each, gone from the map) with T, within 8 m. Theban Traders buy at the posts again, and at the Merchants' warehouse. Caravans move at 65% speed.
 - Names float over the dock, posts, shrines, beacons, the Exchange and the Labyrinth gates in the strategy view (they scale with zoom), and the gates are red squares on the minimap.
 ## Match length (`--pace`)
 
-`gorgo_server --pace quick|standard|long` (or `tools/play.sh --pace quick`) sets the Kleos goal and the clock together: quick 180 Kleos / 10 min (the old testing pace, rushed matches end in about 5 minutes), standard 360 / 20 min (default), long 540 / 30 min. Earn rates are unchanged, so a bigger goal is a longer match. Tests and the headless playtests still use the library defaults (180 / 600).
+`gorgo_server --pace quick|standard|long` (or `tools/play.sh --pace quick`) sets the Kleos goal and the clock together: quick 180 Kleos / 15 min (the old testing pace, rushed matches end in about 5 minutes), standard 360 / 25 min (default), long 540 / 35 min. Earn rates are unchanged, so a bigger goal is a longer match. Tests and the headless playtests still use the library defaults (180 / 600).
 
 ## Gods deals (the Gods as patrons)
 
@@ -500,7 +494,6 @@ All numbers are guesses (`GodConfig` giant_*, whisper_*).
 
 - **Giant: crush (15) and Giant: hunt (16)**, 200 and 220 Devotion, 240 s rest, only once 6 minutes of the match have passed, one at a time. The Giant cannot be hurt and lasts 30 s. Crush walks to the aimed point (7 m/s) and then on to the nearest Theban units and buildings; Hunt (10.5 m/s, the hero runs 12) tracks the Spartan on the surface. Every 0.6 s it stomps within 4.5 m: 150 to units, 100 to Theban buildings, 60 to a hero (two stomps kill him). Objective row kind 10 `[id, 10, x, y, time_left_pct, hunting, 0]`; stomps are `god_power` events (value 2).
 - **Whisper: guide (17) and Whisper: mislead (18)**, 25 Devotion, 10 s rest, refused (nothing spent) with nobody in the Labyrinth. Each hero inside hears a chime a few metres off, toward the nearest unopened vault or the heart (guide) or toward the Minotaur (mislead). The cue rows (kind 11) are identical either way, so the runner has to decide whether to believe. Godot: `scripts/whisper_cue.gd` plays a generated chime at the spot and says which way it came from.
-- Daimon order ids 13 and 14 are taken (`kDaimonMove`, `kDaimonHeal`), so the new powers start at 15. Their cooldowns are not in the 12 packed cooldown bits: the panel only checks Devotion and the server refuses early repeats (`on_cooldown`). The Gods bot does not use them yet.
 - Tests: `test_deals.cpp` (giant, whisper).
 
 ### Descent deals (the Gods)

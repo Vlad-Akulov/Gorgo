@@ -595,7 +595,7 @@ TEST(sim_a_hero_walking_away_cannot_be_caught_by_any_single_unit) {
     }
 }
 
-TEST(sim_a_lone_shieldwall_is_killable_but_not_trivial) {
+TEST(sim_a_lone_shieldwall_falls_only_once_it_is_bashed) {
     auto kill_time = [](const char* style) {
         Sim s(open_field());
         const uint8_t sp = s.add_player(Faction::Sparta, "s", false);
@@ -614,8 +614,9 @@ TEST(sim_a_lone_shieldwall_is_killable_but_not_trivial) {
         for (int i = 0; i < 40 * 60 && s.units().count(id); ++i, t += 1.0 / 60.0) {
             Unit* up = const_cast<Unit*>(&s.units().at(id));
             up->order = Unit::Order::Idle;  // a lone, unmoving target
-            up->heading = (mode == "back") ? 0.0f : 3.14159265f;
+            if (up->stun <= 0) up->heading = 3.14159265f;
             in.buttons = kBtnFire;
+            in.move_y = mode == "bash" && distance(up->pos, s.heroes().begin()->second.pos) > 2.5f ? int8_t(127) : int8_t(0);
             if (mode == "bash" && up->shield_broken <= 0 && s.heroes().begin()->second.bash_cd <= 0 && distance(up->pos, s.heroes().begin()->second.pos) < 3.5f)
                 in.buttons |= kBtnBash;
             s.set_hero_input(sp, in);
@@ -623,12 +624,8 @@ TEST(sim_a_lone_shieldwall_is_killable_but_not_trivial) {
         }
         return s.units().count(id) ? 99.0 : t;
     };
-    const double front = kill_time("front");
-    const double back = kill_time("back");
-    std::printf("      lone shieldwall: front-on javelins %.1f s, from behind %.1f s\n", front, back);
-    CHECK(front < 20.0);  // killable by one hero
-    CHECK(front > 4.0);   // not trivial
-    CHECK(back < front * 0.6);  // flanking pays
+    CHECK(kill_time("throw") >= 40.0);  // javelins alone never get there
+    CHECK(kill_time("bash") < 20.0);
 }
 
 TEST(sim_a_bash_breaks_the_shield_for_a_few_seconds) {
@@ -653,17 +650,33 @@ TEST(sim_a_bash_breaks_the_shield_for_a_few_seconds) {
     u2.order = Unit::Order::Idle;
     u2.pos = hero.pos + Vec2{10, 0};
     u2.heading = 3.14159265f;
-    const int hp_before = u2.hp;
+    CHECK(!s.shielded(u2));
+    u2.hp = 200;  // room for a full-strength throw
     in.buttons = kBtnFire;
     s.set_hero_input(sp, in);
     run(s, 0.4);
-    const int taken = hp_before - s.units().at(id).hp;
-    CHECK(taken >= 33);
+    CHECK(200 - s.units().at(id).hp >= 33);
     // ... and the shield comes back
     in.buttons = 0;
     s.set_hero_input(sp, in);
     run(s, 4.0);
     CHECK(s.units().at(id).shield_broken <= 0);
+}
+
+TEST(sim_a_ballista_outranges_the_spartan_and_shoots_him_from_beyond_his_throw) {
+    Sim s(open_field());
+    s.add_player(Faction::Sparta, "s", false);
+    const uint8_t th = s.add_player(Faction::Thebes, "t", false);
+    s.begin_match();
+    const Hero& hero = s.heroes().begin()->second;
+    s.teleport_hero(hero.id, {10.0f, 30.0f});
+    const uint32_t id = s.spawn_unit(th, UnitKind::Ballista, Vec2{62.0f, 30.0f});  // 52 m off
+    CHECK(distance(s.units().at(id).pos, hero.pos) > 45.0f);
+    run(s, 4.0);  // past any protection after spawning
+    const int hp = hero.hp;
+    run(s, 6.0);
+    CHECK(hero.hp < hp || !hero.alive);
+    CHECK(distance(s.units().at(id).pos, Vec2{62.0f, 30.0f}) < 1.0f);  // it shot from where it stood
 }
 
 TEST(sim_a_group_sent_to_a_mine_sends_only_as_many_as_it_uses) {
@@ -883,4 +896,27 @@ TEST(sim_a_builder_takes_up_queued_sites_one_after_another) {
     CHECK(s.buildings().at(sites[1]).build_left <= 0);
     CHECK(s.units().at(hand).job == 0);  // both done: it waits
     CHECK(s.units().at(hand).next_jobs.empty());
+}
+
+TEST(sim_a_bash_dashes_in_the_air_and_not_on_the_ground) {
+    const auto map = open_field();
+    const float dt = 1.0f / 60.0f;
+    // how far a hero gets in half a second, pressing jump and bash on the given ticks (-1: never)
+    auto travel = [&](int jump_at, int bash_at) {
+        HeroBody b;
+        b.pos = map->start("sparta");
+        b.z = map->ground_height(b.pos);
+        const Vec2 from = b.pos;
+        for (int t = 0; t < 30; ++t) {
+            HeroInput in;
+            in.buttons = uint8_t((t == jump_at ? kBtnJump : 0) | (t == bash_at ? kBtnBash : 0));
+            hero_step(*map, b, in, dt);
+        }
+        return distance(from, b.pos);
+    };
+    CHECK(travel(-1, 2) < 0.05f);          // on the ground: the ram only
+    CHECK(travel(2, 12) > 3.0f);           // in mid-air
+    CHECK(travel(5, 5) > 3.0f);            // both keys at once
+    CHECK(travel(8, 5) > 3.0f);            // bash a moment before the jump
+    CHECK(travel(25, 2) < 0.05f);          // long before it: that was a ground bash
 }

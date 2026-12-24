@@ -324,6 +324,38 @@ TEST(predictor_replays_a_held_bash_after_the_volley_without_corrections) {
     CHECK(worst < 0.05f);
 }
 
+// The state carries the bash cooldown in centiseconds. A jump on the last tick of the grace window must still be read
+// the same way from a rounded cooldown, or the prediction and the server disagree about the dash.
+TEST(predictor_agrees_on_a_late_jump_from_any_rounded_state) {
+    auto map = arena();
+    const float dt = 1.0f / 60.0f;
+    for (int late = 1; late < 16; ++late) {
+        std::vector<HeroBody> truth{HeroBody{}};
+        truth[0].pos = map->start("sparta");
+        truth[0].z = map->ground_height(truth[0].pos);
+        std::vector<HeroInput> inputs;
+        for (int t = 0; t < 40; ++t) {
+            HeroInput in;
+            in.buttons = uint16_t((t == 0 ? kBtnBash : 0) | (t == late ? kBtnJump : 0));
+            inputs.push_back(in);
+            HeroBody b = truth.back();
+            hero_step(*map, b, in, dt);
+            truth.push_back(b);
+        }
+        for (int from = 1; from <= late; ++from) {
+            const HeroBody& t = truth[size_t(from)];
+            HeroState s;
+            s.x_cm = to_cm(t.pos.x), s.y_cm = to_cm(t.pos.y), s.z_cm = to_cm(t.z);
+            s.dash_ms = uint8_t(std::lround(std::max(0.0f, t.dash_left) * 1000.0f));
+            s.bash_cd_cs = uint8_t(std::lround(t.bash_cd * 100.0f));
+            s.flags = t.bash_held ? kFlagBashHeld : 0;
+            HeroBody replay = body_from_state(s);
+            for (size_t i = size_t(from); i < inputs.size(); ++i) hero_step(*map, replay, inputs[i], dt);
+            CHECK(distance(replay.pos, truth.back().pos) < 0.05f);
+        }
+    }
+}
+
 // The server stops the hero at mines and buildings. The prediction once knew nothing of them: it walked on into the
 // wall while each snapshot hauled the camera back.
 TEST(predictor_stops_at_mines_and_buildings_like_the_server) {

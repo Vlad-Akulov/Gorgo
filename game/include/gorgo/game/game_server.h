@@ -104,6 +104,7 @@ private:
         Vec2 pos;
         uint8_t owner = 0;
         Faction faction = Faction::None;
+        float eyes = 0;  // sees farther than a city's usual fog radius (a ballista, out to its shot)
     };
     struct Seat {
         uint16_t client = 0xFFFF;

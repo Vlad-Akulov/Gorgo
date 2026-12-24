@@ -119,3 +119,56 @@ TEST(relations_the_gods_curses_pass_their_friends_by) {
     CHECK(f.sim.harvest_left() > 0);  // Thebes is not
     CHECK(f.sim.bronze_income() < before);
 }
+
+TEST(relations_a_city_does_not_chase_what_it_can_no_longer_see) {
+    Field f;
+    CHECK(f.sim.set_stance(f.th, Faction::Athens, Stance::Enemy) == CommandResult::Ok);
+    const Vec2 mid{f.sim.map().world_width() * 0.5f, f.sim.map().world_height() * 0.5f};
+    const Vec2 toward = (mid - f.open) * (1.0f / distance(mid, f.open));
+    const uint32_t a = f.sim.spawn_unit_for_tests(f.th, UnitKind::Brute, f.open), prey = f.sim.spawn_unit_for_tests(f.at, UnitKind::Worker, f.open + toward * 8.0f);
+    f.sim.tick();
+    CHECK(f.sim.units().at(a).order == Unit::Order::Attack);
+    f.sim.place_unit_for_tests(prey, f.sim.units().at(a).pos + toward * 55.0f);  // inside the leash, out of sight
+    f.sim.tick();
+    CHECK(f.sim.units().at(a).order == Unit::Order::Move);
+    f.run(20);
+    CHECK(f.sim.units().at(a).order != Unit::Order::Move || distance(f.sim.units().at(a).pos, f.open) < 55.0f);
+    CHECK(distance(f.sim.units().at(a).goal, f.open) < 48.0f);  // where it left their sight, not where it went
+}
+
+TEST(relations_an_order_onto_an_enemy_unit_is_an_order_to_kill_it) {
+    Field f;
+    CHECK(f.sim.set_stance(f.th, Faction::Athens, Stance::Enemy) == CommandResult::Ok);
+    const Vec2 mid{f.sim.map().world_width() * 0.5f, f.sim.map().world_height() * 0.5f};
+    const Vec2 toward = (mid - f.open) * (1.0f / distance(mid, f.open));
+    const uint32_t a = f.sim.spawn_unit_for_tests(f.th, UnitKind::Brute, f.open), prey = f.sim.spawn_unit_for_tests(f.at, UnitKind::Worker, f.open + toward * 40.0f);
+    Command go;
+    go.type = Command::Type::Move;
+    go.units = {a};
+    go.target = f.open + toward * 40.5f;  // on the Worker, near enough
+    CHECK(f.sim.command(f.th, go) == CommandResult::Ok);
+    CHECK(f.sim.units().at(a).order == Unit::Order::Attack);
+    CHECK_EQ(f.sim.units().at(a).target, prey);
+    // Past the leash, but a second unit of ours still sees it: the chase goes on.
+    f.sim.spawn_unit_for_tests(f.th, UnitKind::Worker, f.open + toward * 70.0f);
+    f.sim.place_unit_for_tests(prey, f.open + toward * 75.0f);
+    f.sim.tick();
+    CHECK(f.sim.units().at(a).order == Unit::Order::Attack);
+    // Gone from sight: to where it was last seen, and no farther.
+    f.sim.place_unit_for_tests(prey, f.open + toward * 75.0f + Vec2{-toward.y, toward.x} * 70.0f);
+    f.sim.tick();
+    CHECK(f.sim.units().at(a).order == Unit::Order::Move);
+    CHECK(distance(f.sim.units().at(a).goal, f.open + toward * 75.0f) < 3.0f);
+}
+
+TEST(relations_an_order_beside_a_neutral_unit_is_only_a_move) {
+    Field f;
+    const uint32_t a = f.sim.spawn_unit_for_tests(f.th, UnitKind::Brute, f.open);
+    f.sim.spawn_unit_for_tests(f.at, UnitKind::Worker, f.open + Vec2{8.0f, 0.0f});
+    Command go;
+    go.type = Command::Type::Move;
+    go.units = {a};
+    go.target = f.open + Vec2{8.0f, 0.0f};
+    CHECK(f.sim.command(f.th, go) == CommandResult::Ok);
+    CHECK(f.sim.units().at(a).order == Unit::Order::Move);
+}

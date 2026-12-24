@@ -37,18 +37,13 @@ struct Rig {
 TEST(gods_descent_deals_drop_a_solo_hero_into_the_labyrinth_and_pay_in_health) {
     Rig r;
     Sim& sim = r.sim();
-    uint8_t gd = 255, sp = 255;
+    uint8_t sp = 255;
     for (uint8_t i = 0; i < 8 && sim.player(i); ++i) {
-        if (sim.player(i)->faction == Faction::Gods) gd = i;
         if (sim.player(i)->faction == Faction::Sparta) sp = i;
     }
-    CHECK(gd != 255 && sp != 255);
-    sim.add_devotion_for_tests(500);
+    CHECK(sp != 255);
     const int hp0 = sim.hero_max_hp(sp);
-    Command offer;
-    offer.type = Command::Type::Power;
-    offer.building = uint32_t(DealId::MinosDescent);
-    CHECK(sim.command(gd, offer) == CommandResult::Ok);
+    sim.offer_pact(sp, {PactTask::Loot, 2, PactBoon::Health, 30});
     Command yes;
     yes.type = Command::Type::Power;
     yes.building = kDealAccept;
@@ -59,5 +54,5 @@ TEST(gods_descent_deals_drop_a_solo_hero_into_the_labyrinth_and_pay_in_health) {
     CHECK_EQ(sim.hero_max_hp(sp), hp0);  // the health is for the task done below
     sim.pact_progress(sp, PactTask::Loot, 2);
     for (int i = 0; i < 2; ++i) sim.tick();
-    CHECK(sim.hero_max_hp(sp) == hp0 * (100 + sim.config().gods.descent_hp_pct) / 100);
+    CHECK(sim.hero_max_hp(sp) == hp0 * 130 / 100);
 }

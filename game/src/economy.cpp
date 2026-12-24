@@ -18,6 +18,7 @@ void apply_scarce(SimConfig& c) {
     e.sawmill_bronze = 4;
     e.barracks_bronze = 5, e.barracks_wood = 4;
     e.pit_bronze = 9, e.pit_wood = 6;
+    e.tower_bronze = 8, e.tower_wood = 8;
     AthensConfig& a = c.athens;
     a.start_bronze = 4;
     a.base_bronze = 0.05f;
@@ -44,7 +45,7 @@ UnitPrice Sim::price_of(UnitKind kind, bool athenian) const {
     if (!config_.economy.scarce) {
         const int cost = stats_of(kind).cost;
         const bool timber = !athenian && config_.economy.tiered && kind != UnitKind::Runner && kind != UnitKind::Worker && kind != UnitKind::Trader;
-        return {cost, timber ? cost / 3 : 0};
+        return {cost, timber ? cost / 3 : 0, kind == UnitKind::Ballista ? 1 : 0};
     }
     switch (kind) {
         case UnitKind::Worker: return {2, 0};
@@ -54,6 +55,7 @@ UnitPrice Sim::price_of(UnitKind kind, bool athenian) const {
         case UnitKind::Trader: return athenian ? UnitPrice{3, 0} : UnitPrice{2, 1};
         case UnitKind::Brute: return athenian ? UnitPrice{4, 0, 1} : UnitPrice{4, 3, 1};           // and a bar of adamantium
         case UnitKind::Drummer: return {4, 2};
+        case UnitKind::Ballista: return {2, 4, 1};                                    // timber, and a bar of adamantium
         case UnitKind::Hoplite: return {3, 0};                                        // and one Arm
         default: return {stats_of(kind).cost, 0};
     }

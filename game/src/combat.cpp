@@ -21,7 +21,6 @@ float arc_pitch(float speed, float gravity, float reach, float rise) {
 constexpr float kSlamInto = 1.0f;     // metres of a shove cut short by rock or wall before it counts as a crash
 constexpr float kCrashPerMetre = 12.0f;    // damage per metre of shove the obstacle stopped
 constexpr float kCrashStun = 1.0f;
-constexpr float kShieldGuardMaxDescent = 6.0f;  // a shot falling faster than this comes down over the shield
 constexpr int kShieldFrontPct = 55;
 constexpr float kBurnSeconds = 3.0f, kBurnDps = 6.0f;
 constexpr float kChillSeconds = 3.0f;
@@ -38,6 +37,7 @@ constexpr int kPierceMax = 3;
 Vec2 dir_of(float a) { return {std::cos(a), std::sin(a)}; }
 float dot2(Vec2 a, Vec2 b) { return a.x * b.x + a.y * b.y; }
 float unit_height(float radius) { return radius * 3.6f + 0.65f; }  // a little over the model's head
+float unit_height(UnitKind k) { return k == UnitKind::Ballista ? 1.5f : unit_height(stats_of(k).radius); }  // the ballista is long and low
 constexpr float kTrunkHeight = 2.5f;
 float segment_distance(Vec2 p, Vec2 a, Vec2 b) {
     const Vec2 ab = b - a;
@@ -81,7 +81,9 @@ void Sim::use_weapon(Hero& h) {
 
 // Which ways a throw goes: straight ahead, and once Artemis' Hunt is done a second one close beside it.
 std::vector<float> Sim::shot_fan(uint8_t player) const {
-    return blessed(player, PactBoon::ExtraShot) ? std::vector<float>{0.0f, 0.035f} : std::vector<float>{0.0f};
+    const int extra = boon(player, PactBoon::ExtraShot);
+    if (extra >= 2) return {0.0f, 0.035f, -0.035f};
+    return extra == 1 ? std::vector<float>{0.0f, 0.035f} : std::vector<float>{0.0f};
 }
 
 // The bow is drawn while fire is held and looses on release: a snatched shot is slow and weak, a full one hits hard.
@@ -252,9 +254,15 @@ void Sim::arc_from(Vec2 at, uint32_t struck, int damage, uint8_t owner) {
     else if (beast) hit_beast(beast, damage, owner);
 }
 
-void Sim::splash(Vec2 at, float radius, int damage, const WeaponDef& w, uint8_t owner, uint32_t except) {
+bool Sim::shielded(const Unit& u) const {
+    for (const auto& [id, s] : units_)
+        if (s.kind == UnitKind::Shieldwall && s.hp > 0 && s.shield_broken <= 0 && (s.owner == u.owner || friendly(s.owner, u.owner)) && distance(s.pos, u.pos) <= kShieldAura) return true;
+    return false;
+}
+
+void Sim::splash(Vec2 at, float radius, int damage, const WeaponDef& w, uint8_t owner, uint32_t except, bool thrown) {
     for (auto& [id, u] : units_) {
-        if (u.hp <= 0 || id == except || friendly(owner, u.owner)) continue;
+        if (u.hp <= 0 || id == except || friendly(owner, u.owner) || (thrown && shielded(u))) continue;
         const float d = distance(u.pos, at);
         if (d > radius + stats_of(u.kind).radius) continue;
         const Vec2 away = d > 0.01f ? normalized(u.pos - at) : Vec2{1, 0};
@@ -307,12 +315,6 @@ void Sim::swing_weapon(Hero& h, const WeaponDef& w) {
         for (auto& [id, b] : beasts_)
             if (b.hp > 0 && !beast_aloft(b) && in_arc(b.pos, beast_radius(b))) strike_beast(id, w, amount, normalized(b.pos - h.pos), h.owner);
         if (below && boss_.alive && boss_.hp > 0 && in_arc(boss_.pos, 0.9f)) hit_boss(amount, h.owner);
-        for (auto it = divines_.begin(); it != divines_.end();) {
-            const uint32_t did = it->first;
-            const bool hit = in_arc(it->second.pos, 0.6f);
-            ++it;  // hit_divine may erase the entry
-            if (hit) hit_divine(did, amount, h.owner);
-        }
         for (auto& [id, b] : buildings_)
             if (b.hp > 0 && b.faction == Faction::Thebes && !friendly(h.owner, b.owner) && in_arc(b.pos, 2.0f)) damage_building(b, amount, h.owner);
     };
@@ -411,24 +413,18 @@ void Sim::tick_projectiles(float dt) {
                 const float r = stats_of(u.kind).radius + 0.3f;
                 // anywhere it has been in the last moment counts: the player aims at a slightly old picture
                 if (segment_distance(p.pos, u.seen, u.pos) > r) continue;
-                if (p.z - map_->ground_height(u.pos) > unit_height(stats_of(u.kind).radius)) continue;  // sailed over its head
+                if (p.z - map_->ground_height(u.pos) > unit_height(u.kind)) continue;  // sailed over its head
                 if (std::find(p.passed.begin(), p.passed.end(), id) != p.passed.end()) continue;
                 int dmg = p.damage;
                 if (p.from_ground - map_->ground_height(u.pos) > kHighGround) dmg = dmg * kHighGroundPct / 100;
-                bool blocked = false;
-                const bool flat_shot = p.vz > -kShieldGuardMaxDescent;
-                const float rise = p.z - map_->ground_height(u.pos);  // height above the unit's feet
-                if (u.kind == UnitKind::Shieldwall && u.shield_broken <= 0 && flat_shot && dot2(flat, dir_of(u.heading)) < -0.5f && rise > 0.2f &&
-                    rise < 2.0f && p.weapon.base == WeaponBase::Bow) {
-                    blocked = true;  // an arrow cannot get through a shield wall
-                }
+                // a shield's aura stops everything thrown or shot, from any side: to hurt what stands in it he has to go in
+                const bool blocked = shielded(u);
                 if (blocked) {
                     emit({Event::Type::Hit, id, p.owner, u.pos, {}, 0});
                     done = true, what = 3;
                     break;
                 }
-                // javelins and axes into a raised shield lose part of their force (apply_weapon_hit); lobs come over the top
-                apply_weapon_hit(u, p.weapon, dmg, flat, p.owner, flat_shot);
+                apply_weapon_hit(u, p.weapon, dmg, flat, p.owner, false);  // no shield in the way, or it would have stopped
                 hit_unit = id;
                 p.passed.push_back(id);
                 if (p.weapon.effect == WeaponEffect::Pierce && ++p.pierced < kPierceMax) continue;
@@ -455,18 +451,12 @@ void Sim::tick_projectiles(float dt) {
                 break;
             }
             if (done) break;
-            for (auto& [id, d] : divines_) {
-                if (p.z - map_->ground_height(d.pos) > 2.8f || distance(d.pos, p.pos) > 1.0f) continue;
-                hit_divine(id, p.damage, p.owner);
-                done = true, what = 5;
-                break;
-            }
         }
         if (!done) {
             ++i;
             continue;
         }
-        if (!p.at_hero && p.weapon.effect == WeaponEffect::Whirl) splash(p.pos, kWhirlRadius, p.damage * kWhirlPct / 100, p.weapon, p.owner, hit_unit);
+        if (!p.at_hero && p.weapon.effect == WeaponEffect::Whirl) splash(p.pos, kWhirlRadius, p.damage * kWhirlPct / 100, p.weapon, p.owner, hit_unit, true);
         emit({Event::Type::ProjLand, p.id, uint32_t(what), p.pos, {}, int(std::lround(std::max(0.0f, p.z) * 100.0f))});
         projectiles_.erase(projectiles_.begin() + std::ptrdiff_t(i));
     }

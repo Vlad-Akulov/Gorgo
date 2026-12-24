@@ -86,7 +86,7 @@ func _process(dt: float) -> void:
 	if int(m.get("phase", 1)) == 2:
 		_label.text += "   (match over, a new one starts soon)"
 
-## The view asks its side panel these two, whichever seat's panel it is (see gods_panel.gd).
+## The view asks its side panel these two, whichever seat's panel it is.
 func refusal() -> String:
 	return ""
 

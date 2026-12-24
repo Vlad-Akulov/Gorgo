@@ -90,6 +90,17 @@ TEST(troops_a_drummer_speeds_and_strengthens_units_near_it) {
     CHECK_EQ(r.sim.heroes().at(r.hero).hp, hp0);
 }
 
+TEST(troops_drummers_stack_less_and_less_with_no_ceiling) {
+    Rig r;
+    const Vec2 spot = r.mid();
+    const uint32_t runner = r.sim.spawn_unit(r.th, UnitKind::Runner, spot);
+    const float want[] = {0.6f, 1.0f, 1.405f, 1.693f, 1.916f, 2.099f};
+    for (int n = 0; n < 6; ++n) {
+        r.sim.spawn_unit(r.th, UnitKind::Drummer, spot + Vec2{3.0f, float(n) - 2.5f});
+        CHECK(std::fabs(r.sim.drum_strength_for_tests(runner) - want[n]) < 0.01f);
+    }
+}
+
 TEST(spartan_war_cry_roots_nearby_units_and_then_rests) {
     Rig r;
     const Vec2 spot = r.mid();

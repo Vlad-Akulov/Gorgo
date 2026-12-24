@@ -1,4 +1,8 @@
 #include <cmath>
+#include <fstream>
+#include <regex>
+#include <set>
+#include <sstream>
 
 #include "bridge_json.h"
 #include "test.h"
@@ -103,6 +107,7 @@ TEST(bridge_parses_input_and_commands_strictly) {
 
 TEST(bridge_world_json_carries_the_predicted_hero) {
     PredictedHero p;
+    p.bash_cd = 2.5f, p.dashing = true;
     p.pos = {12.5f, 34.25f};
     p.z = 1.5f;
     p.seq = 77;
@@ -151,4 +156,40 @@ TEST(bridge_parses_the_shift_order_that_sets_a_routes_other_end) {
         CHECK(c && c->type == gorgo::game::Command::Type::Move);
         CHECK(c && c->building == then);
     }
+}
+
+// The client smooths what moves between snapshots, and slides what is thrown. It once knew nothing of the monsters,
+// which popped across the ground whenever a shot moved them. So client/scripts/interp.gd must say, for every list the
+// bridge sends and every kind of objective, whether it moves or stands.
+TEST(bridge_every_position_is_named_in_the_client_smoothing) {
+    const std::string root = std::string(GORGO_MAPS_DIR) + "/..";
+    const auto read = [&](const char* file) {
+        std::ifstream in(root + file);
+        std::stringstream all;
+        all << in.rdbuf();
+        return all.str();
+    };
+    const std::string interp = read("/client/scripts/interp.gd"), schema = read("/game/include/gorgo/game/schema.h");
+    CHECK(!interp.empty());
+    CHECK(!schema.empty());
+
+    const std::string world = world_json(WorldView{});
+    const std::regex list("\"(\\w+)\":\\[");
+    int lists = 0;
+    for (std::sregex_iterator it(world.begin(), world.end(), list), end; it != end; ++it, ++lists)
+        if (interp.find("\"" + (*it)[1].str() + "\"") == std::string::npos) gorgo::test::fail(__FILE__, __LINE__, "interp.gd does not name the list " + (*it)[1].str());
+    CHECK(lists >= 8);
+
+    std::set<int> named;
+    for (const char* which : {"const MOVING_KINDS := [", "const STILL_KINDS := ["}) {
+        const size_t at = interp.find(which);
+        CHECK(at != std::string::npos);
+        std::stringstream in(interp.substr(at + std::string(which).size(), interp.find(']', at + std::string(which).size()) - at - std::string(which).size()));
+        for (std::string n; std::getline(in, n, ',');) named.insert(std::stoi(n));
+    }
+    const std::regex kind("(kObj\\w+) = (\\d+)");
+    int kinds = 0;
+    for (std::sregex_iterator it(schema.begin(), schema.end(), kind), end; it != end; ++it, ++kinds)
+        if (!named.count(std::stoi((*it)[2].str()))) gorgo::test::fail(__FILE__, __LINE__, (*it)[1].str() + " is in neither MOVING_KINDS nor STILL_KINDS of interp.gd");
+    CHECK(kinds >= 20);
 }

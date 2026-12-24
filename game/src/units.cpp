@@ -11,11 +11,28 @@ using namespace tuning;
 
 // ---- units ---------------------------------------------------------------------
 
+// Whether a city has eyes on a spot: a unit or building of its own, or of the other city while the two are not at war.
+bool Sim::city_sees(uint8_t owner, Vec2 at) const {
+    const auto city = [](Faction f) { return f == Faction::Thebes || f == Faction::Athens; };
+    if (owner >= players_.size() || !city(players_[owner].faction)) return true;  // only the cities live in fog
+    const Faction mine = players_[owner].faction;
+    const auto ours = [&](uint8_t p) {
+        if (p >= players_.size()) return false;
+        const Faction f = players_[p].faction;
+        return f == mine || (city(f) && trade_open(mine, f));
+    };
+    for (const auto& [id, u] : units_)
+        if (u.hp > 0 && ours(u.owner) && distance(u.pos, at) <= (u.kind == UnitKind::Ballista ? stats_of(u.kind).reach + 3.0f : kCitySight)) return true;
+    for (const auto& [id, b] : buildings_)
+        if (ours(b.owner) && distance(b.pos, at) <= kCitySight) return true;
+    return false;
+}
+
 bool Sim::find_target(const Unit& u, float range, uint32_t& out) const {
     float best = 1e30f;
     bool found = false;
     for (const auto& [id, h] : heroes_) {
-        if (!h.alive || h.shield > 0 || !hostile(u.owner, h.owner)) continue;
+        if (!h.alive || h.shield > 0 || !hostile(u.owner, h.owner) || counter_peace(u, h)) continue;
         const float d = distance(u.pos, h.pos) - kHeroRadius;
         if (d <= range && d < best && (!in_maze(u.pos) || distance(u.pos, h.pos) < 0.1f || sight(u.pos, normalized(h.pos - u.pos), distance(u.pos, h.pos)) >= distance(u.pos, h.pos) - 0.1f))
             best = d, out = id, found = true;
@@ -49,6 +66,17 @@ bool Sim::find_target(const Unit& u, float range, uint32_t& out) const {
             if (d <= range && d < best) best = d, out = id, found = true;
         }
     return found;
+}
+
+// The Exchange's own guards let a Spartan at the counter be, unless he has just struck at Corinth.
+bool Sim::counter_peace(const Unit& guard, const Hero& h) const {
+    if (guard.kind != UnitKind::Guard || guard.owner >= players_.size() || players_[guard.owner].faction != Faction::Merchants) return false;
+    return players_[guard.owner].struck <= 0 && shop_.exists() && !in_maze(h.pos) && distance(h.pos, shop_.pos) <= config_.trade.shop_reach + 2.0f;
+}
+
+// A Shieldwall walking with a cart keeps the cart's pace, or it would fall behind and leave it uncovered.
+float Sim::walk_speed(const Unit& u) const {
+    return u.escort && u.kind == UnitKind::Shieldwall ? stats_of(UnitKind::Trader).speed * 1.1f : stats_of(u.kind).speed;
 }
 
 // A drummer left to itself edges away from the hero, so he has to get past the others to silence it.
@@ -147,17 +175,21 @@ void Sim::tick_units(float dt) {
     separate_units();
 }
 
-bool Sim::drum_near(const Unit& u) const {
-    if (u.kind == UnitKind::Drummer) return false;
+// One drummer is worth less than the usual bonus and each more adds less than the last, with no ceiling:
+// 0.6 of it for one, 1 + ln(n / 2) of it for n of them (2: 1, 3: 1.4, 4: 1.7, 5: 1.9, 10: 2.6).
+float Sim::drum_strength(const Unit& u) const {
+    if (u.kind == UnitKind::Drummer) return 0.0f;
     const float r = config_.abilities.drum_radius;
+    int n = 0;
     for (const auto& [id, d] : units_)
-        if (d.kind == UnitKind::Drummer && d.hp > 0 && d.owner == u.owner && distance(d.pos, u.pos) <= r) return true;
-    return false;
+        if (d.kind == UnitKind::Drummer && d.hp > 0 && d.owner == u.owner && distance(d.pos, u.pos) <= r) ++n;
+    if (n == 0) return 0.0f;
+    return n == 1 ? 0.6f : 1.0f + std::log(float(n) / 2.0f);
 }
 
 bool Sim::drummed(uint32_t unit_id) const {
     auto it = units_.find(unit_id);
-    return it != units_.end() && drum_near(it->second);
+    return it != units_.end() && drum_strength(it->second) > 0;
 }
 
 void Sim::war_cry(Hero& h) {
@@ -198,9 +230,9 @@ void Sim::tick_unit(Unit& u, float dt) {
     if (deep && !tick_below(u, dt)) return;
     if (tick_rush(u, dt)) return;
     if (u.escort) follow_escort(u);
-    const bool beat = drum_near(u);  // inside a friendly drummer's aura
-    const float beat_speed = beat ? 1.0f + 0.01f * float(config_.abilities.drum_speed_pct) : 1.0f;
-    const int beat_damage = beat ? s.damage * (100 + config_.abilities.drum_damage_pct) / 100 : s.damage;
+    const float beat = drum_strength(u);  // friendly drummers in earshot
+    const float beat_speed = 1.0f + 0.01f * float(config_.abilities.drum_speed_pct) * beat;
+    const int beat_damage = int(float(s.damage) * (1.0f + 0.01f * float(config_.abilities.drum_damage_pct) * beat));
 
     if (deep && (u.kind == UnitKind::Worker || u.kind == UnitKind::Trader)) {  // no work down here: orders only
         if (u.order == Unit::Order::Idle) return;
@@ -216,7 +248,8 @@ void Sim::tick_unit(Unit& u, float dt) {
         tick_trader(u);
     } else if (u.kind != UnitKind::Drummer && (u.order == Unit::Order::Idle || u.order == Unit::Order::AttackMove)) {
         uint32_t t;
-        if (find_target(u, u.order == Unit::Order::Idle ? kAggroIdle : kAggroAttackMove, t)) {
+        const float notice = u.escort && u.kind == UnitKind::Shieldwall ? 3.0f : u.kind == UnitKind::Ballista ? s.reach : u.order == Unit::Order::Idle ? kAggroIdle : kAggroAttackMove;  // a ballista shoots whatever it can reach
+        if (find_target(u, notice, t)) {
             u.resume_attack_move = u.order == Unit::Order::AttackMove;
             u.order = Unit::Order::Attack;
             u.target = t;
@@ -248,7 +281,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                     return;
                 }
             }
-            follow_path(u, s.speed * beat_speed * (u.kind == UnitKind::Guard ? 1.0f : unit_speed_mult(u.owner) * (is_spearman(u.kind) ? 1.0f + 0.01f * float(config_.tannery.march_pct_per_level * march_level(u.owner)) : 1.0f)) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f) * (u.chill > 0 ? 0.5f : 1.0f) * god_pace(u.owner), dt);
+            follow_path(u, walk_speed(u) * beat_speed * (u.kind == UnitKind::Guard ? 1.0f : unit_speed_mult(u.owner) * (is_spearman(u.kind) ? 1.0f + 0.01f * float(config_.tannery.march_pct_per_level * march_level(u.owner)) : 1.0f)) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f) * (u.chill > 0 ? 0.5f : 1.0f) * god_pace(u.owner), dt);
             // Progress is judged on net displacement over short windows: a unit shoving into a crowd moves
             // every tick and is pushed back every tick, so per-tick movement would look like progress.
             u.stall_clock += dt;
@@ -270,7 +303,7 @@ void Sim::tick_unit(Unit& u, float dt) {
             float tradius = 0;
             Hero* hero = nullptr;
             Building* building = nullptr;
-            if (auto h = heroes_.find(u.target); h != heroes_.end() && h->second.alive && hostile(u.owner, h->second.owner)) {
+            if (auto h = heroes_.find(u.target); h != heroes_.end() && h->second.alive && hostile(u.owner, h->second.owner) && !counter_peace(u, h->second)) {
                 hero = &h->second, tpos = hero->pos, tradius = kHeroRadius;
             } else if (auto b = buildings_.find(u.target); b != buildings_.end() && b->second.hp > 0 && hostile(u.owner, b->second.owner)) {
                 building = &b->second, tpos = building->pos, tradius = building->kind == BuildingKind::Standard ? kStandardRadius : kToothFieldRadius;
@@ -289,7 +322,8 @@ void Sim::tick_unit(Unit& u, float dt) {
             }
             Beast* beast = nullptr;
             if (auto b = beasts_.find(u.target); b != beasts_.end() && b->second.hp > 0) beast = &b->second, tpos = beast->pos, tradius = std::max(beast_radius(*beast) - 0.1f, beast_kind(beast->kind).body - 1.0f);
-            if ((!hero && !building && !beast && !foe) || distance(u.pos, tpos) > kLeash) {
+            const bool ordered = u.ordered == u.target;
+            if ((!hero && !building && !beast && !foe) || (!ordered && distance(u.pos, tpos) > kLeash)) {
                 u.target = 0;
                 u.path.clear();
                 u.order = u.resume_attack_move ? Unit::Order::AttackMove : Unit::Order::Idle;
@@ -300,6 +334,19 @@ void Sim::tick_unit(Unit& u, float dt) {
                 u.hunting = false;
                 return;
             }
+            // A city cannot follow what it can no longer see: it makes for where that was last seen, and no farther.
+            if ((hero || foe) && distance(u.pos, tpos) > kCitySight && !city_sees(u.owner, tpos)) {
+                u.target = 0;
+                u.hunting = false;
+                u.path.clear();
+                u.repath_in = 0;
+                u.stall = 0;
+                if (u.resume_attack_move) u.order = Unit::Order::AttackMove;
+                else u.order = Unit::Order::Move, u.goal = nearest_open(ordered ? u.post : u.pos + normalized(tpos - u.pos) * kCitySight);  // where it left their sight
+                u.stall_clock = 0, u.stall_ref = u.pos;
+                return;
+            }
+            if (ordered) u.post = tpos;  // where it was last seen
             // A monster can run or wander a long way: one who went for it unasked does not follow it over the whole map.
             if (beast && u.hunting && !deep) {
                 const Unit* cart = u.escort ? find_unit(u.escort) : nullptr;
@@ -331,6 +378,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                     if (s.reach >= 4.0f) emit({Event::Type::Fire, u.id, u.owner, u.pos, normalized(tpos - u.pos), int(distance(u.pos, tpos) * 100.0f)});  // the sling stone, for the client's tracer
                     if (beast && beast_aloft(*beast) && s.reach < 4.0f) {}  // out of a blade's reach: they wait under it
                     else if (beast) hit_beast(beast->id, beast->kind == kHydra ? beat_damage * kHydraHide / 100 : beat_damage, u.owner);
+                    else if (hero && u.kind == UnitKind::Ballista) launch_at_hero(*hero, u.pos, kBallistaMuzzle, u.owner, kBoltCode, beat_damage, kSlingLead * distance(u.pos, hero->pos) / kBolt.speed, 100, false);
                     else if (hero && s.reach >= 4.0f) launch_at_hero(*hero, u.pos, 1.5f, u.owner, kStoneCode, beat_damage, kSlingLead * distance(u.pos, hero->pos) / kStone.speed, 100, true);
                     else if (hero) damage_hero(*hero, shield_faces(*hero, normalized(hero->pos - u.pos)) ? beat_damage / 2 : beat_damage, 100, true, u.owner);
                     else if (foe) damage_unit(*foe, beat_damage, u.owner);
@@ -350,7 +398,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                 u.path_index = 0;
                 u.repath_in = 0.4f;
             }
-            follow_path(u, s.speed * beat_speed * unit_speed_mult(u.owner) * (is_spearman(u.kind) ? 1.0f + 0.01f * float(config_.tannery.march_pct_per_level * march_level(u.owner)) : 1.0f) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f) * (u.chill > 0 ? 0.5f : 1.0f) * god_pace(u.owner), dt);
+            follow_path(u, walk_speed(u) * beat_speed * unit_speed_mult(u.owner) * (is_spearman(u.kind) ? 1.0f + 0.01f * float(config_.tannery.march_pct_per_level * march_level(u.owner)) : 1.0f) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f) * (u.chill > 0 ? 0.5f : 1.0f) * god_pace(u.owner), dt);
             if (hero && u.kind == UnitKind::Shieldwall && distance(u.pos, tpos) < kWallTo) u.heading = std::atan2(tpos.y - u.pos.y, tpos.x - u.pos.x);  // shields front, whichever way the feet go
             return;
         }

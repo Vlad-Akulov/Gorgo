@@ -19,7 +19,6 @@ const PowerInfo kPowers[] = {
     {Power::Plague, 70, 45.0f, false, "Plague", "every fighter and beast on the map loses a quarter of its health"},
     {Power::SealShrines, 50, 40.0f, false, "Seal the shrines", "every shrine rests for a minute"},
     {Power::Smite, 120, 35.0f, true, "Smite", "a thunderbolt kills everything in a marked area"},
-    {Power::Daimon, 40, 10.0f, true, "Send a Daimon", "a divine unit that heals the wounded near it; it restores its aura at shrines"},
     {Power::GiantCrush, 200, 240.0f, true, "Giant: crush", "a giant descends and tramples whatever it finds"},
     {Power::GiantHunt, 220, 240.0f, true, "Giant: hunt", "a giant descends and tracks down whoever you point at"},
     {Power::Guide, 25, 10.0f, false, "Whisper: guide", "a cue in the Labyrinth that points at the nearest goal"},
@@ -68,7 +67,6 @@ void Sim::tick_gods(float dt) {
     const float prayers = followers > 0 ? std::max(float(followers) * config_.gods.per_follower_per_s, config_.gods.prayers_min_per_s) : 0.0f;
     add_devotion(double(prayers) * dt);
     for (float& c : god_cd_) c = std::max(0.0f, c - dt);
-    tick_divines(dt);
     tick_giants(dt);
     lame_left_ = std::max(0.0f, lame_left_ - dt);
     harvest_left_ = std::max(0.0f, harvest_left_ - dt);
@@ -83,88 +81,6 @@ void Sim::tick_gods(float dt) {
     tick_lodes(dt);
 }
 
-// Daimons: bless, restore at shrines, and die to javelins.
-void Sim::tick_divines(float dt) {
-    const GodConfig& g = config_.gods;
-    for (auto& [id, d] : divines_) {
-        d.age += dt, d.bless_cd = std::max(0.0f, d.bless_cd - dt), d.flash = std::max(0.0f, d.flash - dt);
-        Vec2 goal = d.post;
-        if (d.hurt > 0) {  // hit: run from the nearest hero or unit, blessings wait
-            d.hurt -= dt;
-            goal = d.pos + d.away * 30.0f;
-        }
-        if (d.hurt <= 0 && (d.restoring || d.aura < g.aura_seek_below)) {
-            d.restoring = true;
-            const Shrine* nearest = nullptr;
-            for (const auto& [sid, sh] : shrines_)
-                if (!nearest || distance(sh.pos, d.pos) < distance(nearest->pos, d.pos)) nearest = &sh;
-            if (nearest) {
-                goal = nearest->pos;
-                if (distance(nearest->pos, d.pos) <= g.shrine_reach) d.aura = std::min(g.aura_max, d.aura + g.shrine_aura_per_s * dt);
-            } else {
-                d.aura = std::min(g.aura_max, d.aura + 2.0f * dt);  // no shrine on the map: it recovers slowly where it stands
-            }
-            if (d.aura >= g.aura_full_at) d.restoring = false;
-        }
-        const Vec2 v = goal - d.pos;
-        const float len = length(v);
-        if (len > 0.5f) d.pos = map_->move_and_slide(d.pos, v * (std::min(len, g.daimon_speed * dt) / len), 0.5f);
-        if (d.hurt > 0 || d.restoring || d.bless_cd > 0 || d.aura < g.bless_aura_cost) continue;
-        // The most wounded (lowest share of health) living unit or hero in reach.
-        float worst = 0.999f;
-        Unit* unit = nullptr;
-        Hero* hero = nullptr;
-        for (auto& [uid, u] : units_) {
-            if (u.hp <= 0 || distance(u.pos, d.pos) > g.bless_radius) continue;
-            const bool caravan = u.owner < players_.size() && players_[u.owner].faction == Faction::Merchants;
-            if (!((d.mask >> (caravan ? 2 : 0)) & 1)) continue;
-            const float f = float(u.hp) / float(std::max(1, stats_of(u.kind).hp + unit_hp_bonus(u.owner, u.kind)));
-            if (f < worst) worst = f, unit = &u, hero = nullptr;
-        }
-        for (auto& [hid, h] : heroes_) {
-            if (!(d.mask & 2) || !h.alive || in_maze(h.pos) || distance(h.pos, d.pos) > g.bless_radius) continue;
-            const float f = float(h.hp) / float(std::max(1, hero_max_hp(h.owner)));
-            if (f < worst) worst = f, hero = &h, unit = nullptr;
-        }
-        if (!unit && !hero) continue;
-        if (unit) {
-            const int cap = stats_of(unit->kind).hp + unit_hp_bonus(unit->owner, unit->kind);
-            unit->hp = std::min(cap, unit->hp + cap * g.bless_heal_pct / 100);
-        } else {
-            const int cap = hero_max_hp(hero->owner);
-            hero->hp = std::min(cap, hero->hp + cap * g.bless_heal_pct / 100);
-        }
-        d.aura -= g.bless_aura_cost, d.bless_cd = g.bless_period_s, d.flash = 0.7f;
-        add_devotion(double(g.bless_devotion));
-        emit({Event::Type::GodPower, uint32_t(Power::Daimon), 0, unit ? unit->pos : hero->pos, {}, 3});  // 3 = a blessing
-    }
-}
-
-// A javelin or blow that hit Daimon `id`: returns true if it was one.
-bool Sim::hit_divine(uint32_t id, int damage, uint8_t attacker) {
-    auto it = divines_.find(id);
-    if (it == divines_.end()) return false;
-    it->second.hp -= damage;
-    emit({Event::Type::Hit, id, attacker, it->second.pos, {}, damage});
-    {  // run from whatever is nearest: the Spartan hero or a Theban unit
-        Vec2 from = it->second.pos + Vec2{1, 0};
-        float best = 1e9f;
-        for (const auto& [hid, h] : heroes_)
-            if (h.alive && distance(h.pos, it->second.pos) < best) best = distance(h.pos, it->second.pos), from = h.pos;
-        for (const auto& [uid, u] : units_)
-            if (u.hp > 0 && distance(u.pos, it->second.pos) < best) best = distance(u.pos, it->second.pos), from = u.pos;
-        Vec2 away = it->second.pos - from;
-        it->second.away = length(away) < 0.05f ? Vec2{1, 0} : normalized(away);
-        it->second.hurt = config_.gods.daimon_flee_s;
-    }
-    if (it->second.hp <= 0) {
-        add_devotion(-double(config_.gods.daimon_lost_devotion));
-        emit({Event::Type::GodPower, uint32_t(Power::Daimon), 0, it->second.pos, {}, 4});  // 4 = a Daimon fell
-        divines_.erase(it);
-    }
-    return true;
-}
-
 // A share of what a Spartan deed pays goes to the Gods as Devotion.
 void Sim::gods_share(int drachma) { add_devotion(double(drachma) * config_.gods.deed_share_pct / 100.0); }
 
@@ -176,20 +92,7 @@ int Sim::hero_speed_pct(const Hero& h) const {
 CommandResult Sim::god_command(uint8_t player_index, const Command& c) {
     Player& p = players_[player_index];
     if (p.faction != Faction::Gods) return CommandResult::NotAllowed;
-    if (deal_info(c.building)) return deal_offer(p, c.building);
-    if (c.building == kDaimonMove || c.building == kDaimonHeal) {  // free orders to a standing Daimon
-        if (c.units.size() != 1) return CommandResult::Invalid;
-        auto it = divines_.find(c.units[0]);
-        if (it == divines_.end()) return CommandResult::Invalid;
-        if (!std::isfinite(c.target.x) || !std::isfinite(c.target.y)) return CommandResult::Invalid;
-        if (c.building == kDaimonHeal) {
-            it->second.mask = uint8_t(int(c.target.x) & 7);
-        } else {
-            it->second.post = map_->nearest_walkable({std::clamp(c.target.x, 0.0f, map_->world_width() - 0.01f), std::clamp(c.target.y, 0.0f, map_->world_height() - 0.01f)});
-            it->second.restoring = false;  // an order beats the shrine walk (it will still go when the aura falls again)
-        }
-        return CommandResult::Ok;
-    }
+    if (c.building >= kDealOffer && c.building < kDealOffer + std::size(kPactSeats)) return deal_offer(p, c.building);
     const PowerInfo* info = power_info(c.building);
     if (!info) return CommandResult::Invalid;
     if (info->targeted && (!std::isfinite(c.target.x) || !std::isfinite(c.target.y) || c.target.x < 0 || c.target.y < 0 || c.target.x > map_->world_width() ||
@@ -226,27 +129,6 @@ CommandResult Sim::god_command(uint8_t player_index, const Command& c) {
     switch (info->id) {
         case Power::Guide:
         case Power::Mislead: break;  // a sound cue: nothing to warn of
-        case Power::Daimon: {
-            const Vec2 at = map_->nearest_walkable(c.target);
-            int stand = 0;
-            Divine* oldest = nullptr;
-            for (auto& [id, d] : divines_) {
-                ++stand;
-                if (!oldest || d.age > oldest->age) oldest = &d;
-            }
-            if (stand >= g.daimon_max) {
-                oldest->post = at;  // sent again: the longest-standing Daimon is moved
-                oldest->age = 0;
-            } else {
-                Divine d;
-                d.id = new_id();
-                d.pos = d.post = at;
-                d.hp = g.daimon_hp;
-                divines_[d.id] = d;
-            }
-            effect = 1;
-            break;
-        }
         default:  // everything else gathers first and strikes when the warning runs out
             omens_.push_back(make_omen(info->id, player_index, info->targeted ? c.target : Vec2{}));
             effect = 1;
@@ -375,7 +257,6 @@ void Sim::strike(const Omen& o) {
     switch (o.power) {
         case Power::Guide:
         case Power::Mislead:
-        case Power::Daimon: break;  // immediate
         case Power::GiantCrush:
         case Power::GiantHunt: {
             Giant gt;

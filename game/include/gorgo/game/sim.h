@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <deque>
 #include <map>
+#include <optional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -40,6 +41,7 @@ inline constexpr float kJavelinBaseRange = 45.0f;  // metres
 inline constexpr int kBashBaseDamage = 40;
 inline constexpr int kJavelinBaseDamage = 33;
 
+inline constexpr float kShieldAura = 5.0f;  // metres: nothing the Spartan throws or shoots gets through this close to a Shieldwall
 inline constexpr float kBashPeriod = 2.5f;  // seconds between bashes
 inline constexpr uint8_t kBtnFire = 1, kBtnJump = 2, kBtnBash = 4, kBtnPlant = 8;
 // Use: on the press, enter or leave the Labyrinth at a portal within kPortalReachM (docs/labyrinth.md, "Entering").
@@ -237,6 +239,7 @@ struct EconomyConfig {
     int sawmill_bronze = 80;           // no wood: it is how you get wood
     int barracks_bronze = 70, barracks_wood = 60;   // Shieldwalls and Slingers; needs the Barracks blueprint from the shop
     int pit_bronze = 90, pit_wood = 80;             // Brutes and Drummers; needs the Pit blueprint
+    int tower_bronze = 120, tower_wood = 60;        // a tower Thebes raise themselves: these and a bar of adamantium (guesses)
     float bronze_per_worker = 1.5f;    // per worker at an owned mine, per second
     // The scarce economy (the server's default, docs/features/scarce-economy.md): tiny prices, slow gathering,
     // two or three starting units, no blueprints. Sim applies it over this whole config (apply_scarce).
@@ -312,6 +315,7 @@ struct Unit {
     float stall_clock = 0;     // progress is checked in windows: time since this window began
     Vec2 stall_ref;            // where the unit was when this window began
     uint32_t target = 0;       // while attacking
+    uint32_t ordered = 0;      // the enemy the player pointed at: followed past the leash while it can be seen (post: where it was)
     bool resume_attack_move = false;  // go back to the AttackMove in `goal` when the target is gone
     bool hunting = false;      // went for a monster unasked: only so far from `post`, the spot it left
     Vec2 post;
@@ -453,6 +457,7 @@ struct Player {
     int adamant = 0;                    // bars: carried by the Spartan, or held by a city for its heaviest troops
     std::array<Stance, kStanceSlots> toward{};  // toward each faction (relations.cpp)
     float wronged = 0;                  // seconds left of a grievance against a friend who hit it
+    float struck = 0;  // Merchants: seconds the guards go on defending the counter after a Spartan struck something of theirs
     float delve = 0;                    // a bot Spartan's time spent delving at a mouth of the Labyrinth (tannery.h)
     double drachma = 0;                 // Spartan money (shrines, kills), spent at the shop
     uint8_t upgrades[kItemSlots] = {};  // levels bought, indexed by Item
@@ -555,6 +560,8 @@ public:
         int damage = 0;
     };
     std::vector<BashRam> take_bashes();
+    // Is this unit under a friendly shield: a Shieldwall close by (or itself) whose shield a bash has not knocked aside.
+    bool shielded(const Unit& u) const;
 
     // Advances the world by one tick (1 / tick_hz seconds).
     void tick();
@@ -586,6 +593,7 @@ public:
     int armour_level(uint8_t player) const;  // tannery gear on this city's spearmen
     int march_level(uint8_t player) const;
     bool can_make(const Building& b, UnitKind kind) const;
+    static float build_time(BuildingKind kind);  // seconds of a Worker's work to raise one
     static bool is_spearman(UnitKind k) { return k == UnitKind::Shieldwall || k == UnitKind::Hoplite; }
     static bool raises_units(BuildingKind k) { return k == BuildingKind::ToothField || k == BuildingKind::Barracks || k == BuildingKind::Pit || k == BuildingKind::Workshop; }
     void tick_tannery(float dt);
@@ -642,6 +650,7 @@ public:
     float unit_speed_mult(uint8_t player) const;
     int unit_hp_bonus(uint8_t player, UnitKind kind) const;
     bool drummed(uint32_t unit_id) const;  // inside a living drummer's aura (own side)
+    float drum_strength_for_tests(uint32_t unit_id) const { return drum_strength(units_.at(unit_id)); }
     const std::map<uint32_t, Shrine>& shrines() const { return shrines_; }
     const Shop& shop() const { return shop_; }
     const Port& port() const { return port_; }
@@ -752,7 +761,7 @@ public:
     void set_maze_exit(Vec2 at, bool open) { maze_exit_ = at, maze_exit_open_ = open; }
     struct Deal {
         uint32_t row = 0;       // replication id
-        DealId id = DealId::ArtemisHunt;
+        PactTerms terms;
         uint8_t target = 0;     // player index
         bool active = false;    // accepted: the task is under way
         bool from_gods = false; // the Gods offered it (else the oracle): missing it brings a curse
@@ -761,13 +770,18 @@ public:
     };
     struct Blessing {           // a completed pact: its boon lasts the match
         uint32_t row = 0;
-        DealId id = DealId::ArtemisHunt;
+        PactTerms terms;
         uint8_t target = 0;
     };
     const std::vector<Deal>& deals() const { return deals_; }
     const std::vector<Blessing>& blessings() const { return blessings_; }
     int deal_progress(const Deal& d) const;
-    bool blessed(uint8_t player, PactBoon boon) const;
+    int boon(uint8_t player, PactBoon boon) const;  // how much of it the seat has won (PactTerms::amount, added up)
+    bool blessed(uint8_t player, PactBoon b) const { return boon(player, b) > 0; }
+    // A pact as it would be offered to this seat now, or nothing when it has all it can hold.
+    std::optional<PactTerms> roll_pact(uint8_t player);
+    // For tests and tools: put these terms to a seat, as the oracle would.
+    void offer_pact(uint8_t player, const PactTerms& terms, bool from_gods = false) { push_offer(player, terms, from_gods); }
     // Something a pact may be counting was done by `player`.
     void pact_progress(uint8_t player, PactTask task, float n = 1);
     float lame_left() const { return lame_left_; }
@@ -779,8 +793,6 @@ public:
     int effective_speed_pct(uint32_t hero_id) const { auto it = heroes_.find(hero_id); return it == heroes_.end() ? 100 : hero_speed_pct(it->second); }
     // ---- bounty beasts, the relic and the riddle (objectives.h, game/src/objectives.cpp)
     const std::map<uint32_t, Beast>& beasts() const { return beasts_; }
-    const std::map<uint32_t, Divine>& divines() const { return divines_; }
-    bool hit_divine_for_tests(uint32_t id, int damage) { return hit_divine(id, damage, 0); }
     const std::vector<Projectile>& projectiles() const { return projectiles_; }
     WeaponDef weapon_on_sale(int slot) const;  // the counter's offers: new ones after each reroll
     int reroll_price() const;
@@ -810,8 +822,8 @@ private:
     CommandResult cast_whisper(bool guide);
     void complete_deal(size_t index);
     void tick_oracle(float dt);
-    bool can_offer(uint8_t player, const DealInfo& info) const;
-    void push_offer(uint8_t player, DealId id, bool from_gods);
+    void push_offer(uint8_t player, const PactTerms& terms, bool from_gods);
+    uint64_t pact_rng_ = 0;
     void sale_to(Player& buyer, double paid);
     void apply_deal_wrath(const Deal& d);
     void end_deal(size_t index);
@@ -829,12 +841,14 @@ private:
     void arc_from(Vec2 at, uint32_t struck, int damage, uint8_t owner);
     void slake(uint8_t owner);  // a thirsting weapon's kill heals its wielder
     void strike_beast(uint32_t id, const WeaponDef& w, int damage, Vec2 dir, uint8_t owner);  // hit_beast plus the effect
-    void splash(Vec2 at, float radius, int damage, const WeaponDef& w, uint8_t owner, uint32_t except);
+    void splash(Vec2 at, float radius, int damage, const WeaponDef& w, uint8_t owner, uint32_t except, bool thrown = false);
     void cycle_weapon(Hero& h);
     WeaponDef hero_weapon(const Hero& h) const;
     void fire_javelin_dir(Hero& h, Vec2 dir, int damage_pct, const WeaponDef& w = {});
     void war_cry(Hero& h);
-    bool drum_near(const Unit& u) const;
+    float walk_speed(const Unit& u) const;
+    bool counter_peace(const Unit& guard, const Hero& h) const;  // a Merchant guard leaving a Spartan to trade
+    float drum_strength(const Unit& u) const;  // how much of the drummers' bonus it has: 0 with none near
     void bash_hit(Hero& h);
     void plant_standard(Hero& h);
     void use_portal(Hero& h);
@@ -937,9 +951,6 @@ private:
     void tick_objectives(float dt);
     void riddle_reset();
     bool hit_beast(uint32_t id, int damage, uint8_t attacker);
-    bool hit_divine(uint32_t id, int damage, uint8_t attacker);
-    void tick_divines(float dt);
-    std::map<uint32_t, Divine> divines_;
     void pay_spartan(uint8_t player, int drachma, int kleos, KleosFrom from = KleosFrom::Deeds);
     void event_won(struct WorldEvent& e, Faction side);  // counts an event once for each side it paid
     void tick_trade(float dt);
@@ -998,6 +1009,7 @@ private:
     void keep_clear(Unit& u, float dt);
     Vec2 wall_point(const Unit& u, Vec2 prey) const;
     void follow_path(Unit& u, float speed, float dt);
+    bool city_sees(uint8_t owner, Vec2 at) const;
     bool find_target(const Unit& u, float range, uint32_t& out) const;
     void separate_units();
     Unit* find_unit(uint32_t id);

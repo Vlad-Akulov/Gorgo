@@ -13,7 +13,7 @@ fi
 cd "$ROOT"
 "$GODOT" --headless --path client --import >/dev/null 2>&1
 seats=("$@")
-[ ${#seats[@]} -gt 0 ] || seats=(sparta thebes athens gods merchants spectate)
+[ ${#seats[@]} -gt 0 ] || seats=(sparta thebes athens merchants spectate)
 status=0
 for seat in "${seats[@]}"; do
     "$BUILD/game/gorgo_server" --port "$PORT" --match-seconds 25 > /tmp/gorgo_server.log 2>&1 & S=$!

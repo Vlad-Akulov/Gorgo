@@ -44,38 +44,38 @@ int Sim::upgrade_level(uint8_t player, Item item) const {
 bool Sim::unit_unlocked(uint8_t player, UnitKind kind) const {
     if (player < players_.size() && players_[player].faction == Faction::Athens) return true;  // no build-up for them: trade is their pace
     if (kind == UnitKind::Trader) return true;
-    if (kind != UnitKind::Shieldwall && kind != UnitKind::Brute && kind != UnitKind::Slinger && kind != UnitKind::Drummer) return true;
+    if (kind != UnitKind::Shieldwall && kind != UnitKind::Brute && kind != UnitKind::Slinger && kind != UnitKind::Drummer && kind != UnitKind::Ballista) return true;
     if (!in_buildup()) return true;
     if (config_.economy.tiered && (kind == UnitKind::Shieldwall || kind == UnitKind::Brute)) return true;  // the Barracks and the Pit are the gate
-    if (kind == UnitKind::Slinger || kind == UnitKind::Drummer) return false;  // the new troops arrive when the build-up ends (guess)
+    if (kind == UnitKind::Slinger || kind == UnitKind::Drummer || kind == UnitKind::Ballista) return false;  // the new troops arrive when the build-up ends (guess)
     return upgrade_level(player, kind == UnitKind::Shieldwall ? Item::ShieldwallDrill : Item::BruteDrill) > 0;
 }
 
 int Sim::hero_max_hp(uint8_t player) const {
     int hp = kHeroBaseHp + config_.trade.hero_hp_per_level * upgrade_level(player, Item::HeroHp);
-    if (blessed(player, PactBoon::Health)) hp = hp * (100 + config_.gods.descent_hp_pct) / 100;
+    hp = hp * (100 + boon(player, PactBoon::Health)) / 100;
     return hp;
 }
 int Sim::javelin_damage(uint8_t player) const {
     const int d = kJavelinBaseDamage + config_.trade.javelin_damage_per_level * upgrade_level(player, Item::JavelinDamage);
-    return blessed(player, PactBoon::Damage) ? d * (100 + config_.gods.pact_damage_pct) / 100 : d;
+    return d * (100 + boon(player, PactBoon::Damage)) / 100;
 }
 float Sim::javelin_period(uint8_t player) const {
     const int cut = std::min(60, config_.trade.javelin_cooldown_cut_pct * upgrade_level(player, Item::JavelinSpeed));
     return kJavelinPeriod * float(100 - cut) / 100.0f;
 }
 float Sim::unit_speed_mult(uint8_t player) const {
-    if (player < players_.size() && players_[player].faction == Faction::Merchants) return 0.01f * config_.trade.caravan_speed_pct * (blessed(player, PactBoon::March) ? 0.01f * float(config_.gods.pact_march_pct) : 1.0f);  // caravans plod
-    return (blessed(player, PactBoon::March) ? 0.01f * float(config_.gods.pact_march_pct) : 1.0f) * (1.0f + 0.01f * float(config_.trade.unit_speed_pct_per_level * upgrade_level(player, Item::ForcedMarch))) * (doctrine_of(player) == 3 ? float(config_.doctrine.hounds_speed_pct) / 100.0f : 1.0f);
+    if (player < players_.size() && players_[player].faction == Faction::Merchants) return 0.01f * config_.trade.caravan_speed_pct * 0.01f * float(100 + boon(player, PactBoon::March));  // caravans plod
+    return 0.01f * float(100 + boon(player, PactBoon::March)) * (1.0f + 0.01f * float(config_.trade.unit_speed_pct_per_level * upgrade_level(player, Item::ForcedMarch))) * (doctrine_of(player) == 3 ? float(config_.doctrine.hounds_speed_pct) / 100.0f : 1.0f);
 }
 int Sim::unit_hp_bonus(uint8_t player, UnitKind kind) const {
-    const bool banner = kind != UnitKind::Worker && kind != UnitKind::Trader && blessed(player, PactBoon::SoldierHealth);
-    return stats_of(kind).hp * (config_.trade.unit_hp_pct_per_level * upgrade_level(player, Item::BronzePlates) + (banner ? config_.gods.pact_soldier_hp_pct : 0)) / 100;
+    const int banner = kind != UnitKind::Worker && kind != UnitKind::Trader ? boon(player, PactBoon::SoldierHealth) : 0;
+    return stats_of(kind).hp * (config_.trade.unit_hp_pct_per_level * upgrade_level(player, Item::BronzePlates) + banner) / 100;
 }
 
 float Sim::javelin_range(uint8_t player) const { return kJavelinBaseRange + config_.trade.range_per_level * float(upgrade_level(player, Item::JavelinRange)); }
 int Sim::armor_pct(uint8_t player) const {
-    return std::min(80, config_.trade.armor_pct_per_level * upgrade_level(player, Item::Armor) + (blessed(player, PactBoon::Armour) ? config_.gods.pact_armour_pct : 0));
+    return std::min(80, config_.trade.armor_pct_per_level * upgrade_level(player, Item::Armor) + boon(player, PactBoon::Armour));
 }
 float Sim::regen_per_s(uint8_t player) const {
     return config_.trade.regen_per_level * float(upgrade_level(player, Item::Regen)) + (config_.economy.scarce ? config_.economy.scarce_hero_regen : 0.0f);
@@ -300,6 +300,8 @@ CommandResult Sim::loot_shop(uint8_t player_index) {
         if (mp.faction == Faction::Merchants) mp.bronze = std::max(0.0, mp.bronze - take * config_.merchants.loot_loss_pct / 100.0);
     shop_.closed = t.shop_closed_s;
     ++shop_.loots;
+    for (Player& mp : players_)
+        if (mp.faction == Faction::Merchants) mp.struck = 30.0f;  // robbery ends the truce at the counter
     p.drachma += take;
     p.maze_map = true;  // the Exchange keeps a chart of the Labyrinth among its stock
     add_kleos(players_[player_index].faction, t.loot_kleos);

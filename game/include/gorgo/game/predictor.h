@@ -37,6 +37,8 @@ struct PredictedHero {
     uint32_t seq = 0;       // newest input applied locally
     float correction_m = 0; // how far the last reconcile moved the hero (before smoothing)
     bool alive = true;
+    float bash_cd = 0;      // seconds until the next bash
+    bool dashing = false;
 };
 
 class HeroPredictor {

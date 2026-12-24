@@ -111,31 +111,32 @@ TEST(weapons_a_javelin_aimed_high_goes_over_a_runners_head_and_lands_beyond) {
     CHECK_EQ(r.sim.units().at(id).hp, hp);  // sailed over it
 }
 
-TEST(weapons_an_arrow_cannot_pass_a_raised_shield_but_a_javelin_can) {
-    {
-        Rig r;
-        r.equip(0);  // slot 0 is a Bow or an Axe; find which
-        const WeaponDef w = r.sim.weapon_on_sale(0);
-        const uint32_t id = r.unit(UnitKind::Shieldwall, 18.0f, 3.14159265f);  // facing the hero
-        const int hp = r.sim.units().at(id).hp;
-        r.hold_fire();
-        run(r.sim, 0.5);
-        r.release();
-        run(r.sim, 1.0);
-        const int taken = hp - r.sim.units().at(id).hp;
-        if (w.base == WeaponBase::Bow) CHECK_EQ(taken, 0);   // blocked outright
-        else CHECK(taken > 0 && taken < hp / 2);             // an axe is only softened
+TEST(weapons_nothing_thrown_gets_through_a_shield_or_its_aura) {
+    for (const int slot : {-1, 0}) {  // the plain javelin, then whatever bow or axe the shop has first
+        for (const float facing : {3.14159265f, 0.0f}) {  // from the front and from behind alike
+            Rig r;
+            if (slot >= 0) r.equip(slot);
+            const uint32_t id = r.unit(UnitKind::Shieldwall, 18.0f, facing);
+            const int hp = r.sim.units().at(id).hp;
+            r.hold_fire();
+            run(r.sim, 0.5);
+            r.release();
+            run(r.sim, 1.0);
+            CHECK_EQ(r.sim.units().at(id).hp, hp);
+        }
     }
-    {
-        Rig r;  // the plain javelin gets through at reduced force
-        const uint32_t id = r.unit(UnitKind::Shieldwall, 18.0f, 3.14159265f);
-        const int hp = r.sim.units().at(id).hp;
+    for (const float behind : {2.0f, 9.0f}) {  // a Trader inside the aura is safe, one well outside it is not
+        Rig r;
+        const uint32_t trader = r.unit(UnitKind::Trader, 18.0f);
+        const uint32_t guard = r.unit(UnitKind::Shieldwall, 18.0f + behind);
+        CHECK(r.sim.shielded(r.sim.units().at(trader)) == (behind < kShieldAura));
+        const int hp = r.sim.units().at(trader).hp;
         r.hold_fire();
         run(r.sim, 0.5);
         r.release();
         run(r.sim, 1.0);
-        const int taken = hp - r.sim.units().at(id).hp;
-        CHECK(taken > 0 && taken < 33);
+        CHECK((r.sim.units().count(trader) == 0 || r.sim.units().at(trader).hp < hp) == (behind > kShieldAura));
+        CHECK(r.sim.units().count(guard) == 1);
     }
 }
 

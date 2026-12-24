@@ -14,7 +14,6 @@ const IMPORT_COST := 100
 const IMPORTS := [["Z", "Arms ship for Thebes", "4 Arms for their doctrines"], ["X", "Timber ship for Athens", "6 timber: their Workshops make double"]]
 
 var view
-var silver_label: Label
 var deed_label: Label
 var status_label: Label
 var hint_label: Label
@@ -45,7 +44,6 @@ func _ready() -> void:
 	add_child(UiKit.hint_line(Net.FACTION_MERCHANTS))
 	var col := VBoxContainer.new()
 	panel.add_child(col)
-	silver_label = _label("", 1, Color.WHITE)  # (the top bar shows Silver)
 	deed_label = _label("", UiKit.FONT_SMALL, UiKit.MUTED)
 	col.add_child(deed_label)
 	for g in range(5):
@@ -128,7 +126,6 @@ func _process(dt: float) -> void:
 	_age_label.visible = _age < 20.0
 	var me: Dictionary = view.me()
 	var silver := int(me.get("silver", 0))
-	silver_label.text = "Silver  %d" % silver
 	_look += dt
 	if me.has("silver") and (_look >= 1.0 or silver < _seen_silver):  # sales, ships home and caravans were silent
 		if _seen_silver >= 0 and silver > _seen_silver:
@@ -217,7 +214,7 @@ func _send(act: int, a: float, b: float) -> void:
 		return
 	view.net.send_command({"t": "cmd", "type": "trade", "act": act, "a": a, "b": b})
 
-## The view asks its side panel these two, whichever seat's panel it is (see gods_panel.gd).
+## The view asks its side panel these two, whichever seat's panel it is.
 func refusal() -> String:
 	return ""  # nothing to add to the view's own words
 

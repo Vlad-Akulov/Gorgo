@@ -1,5 +1,6 @@
 // Pacts (docs/features/god-pacts.md): a task, and a boon that lasts the match once it is done.
 #include <algorithm>
+#include <cmath>
 
 #include "gorgo/game/sim.h"
 
@@ -11,25 +12,53 @@ bool plays(Faction f) { return f == Faction::Sparta || f == Faction::Thebes || f
 
 int Sim::deal_progress(const Deal& d) const { return int(d.done); }
 
-bool Sim::blessed(uint8_t player, PactBoon boon) const {
+int Sim::boon(uint8_t player, PactBoon boon) const {
+    if (player >= players_.size()) return 0;
+    int sum = 0;
     for (const Blessing& b : blessings_)
-        if (b.target == player && deal_info(uint32_t(b.id))->boon == boon) return true;
-    return false;
+        if (b.target == player && b.terms.boon == boon) sum += b.terms.amount;
+    for (const BoonPrice& p : kBoonPrices)  // two pacts under way at once cannot pass the most a seat may hold
+        if (p.boon == boon && p.who == players_[player].faction) return std::min(sum, p.most);
+    return sum;
 }
 
-// Not one the seat holds or is already being asked about; the Descent needs a Labyrinth to drop into.
-bool Sim::can_offer(uint8_t player, const DealInfo& info) const {
-    if (info.target != players_[player].faction || blessed(player, info.boon)) return false;
-    if (info.id == DealId::MinosDescent && portals_.empty()) return false;
-    for (const Deal& d : deals_)
-        if (d.target == player && d.id == info.id && d.active) return false;
-    return true;
+// The boon first, among those the seat can still take more of, then a task of the same worth. The Descent's task (the
+// Labyrinth's treasures) needs a Labyrinth.
+std::optional<PactTerms> Sim::roll_pact(uint8_t player) {
+    if (player >= players_.size()) return std::nullopt;
+    const Faction f = players_[player].faction;
+    const auto draw = [&](size_t n) {  // splitmix64, seeded by the match
+        uint64_t z = (pact_rng_ += 0x9E3779B97F4A7C15ull);
+        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
+        z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
+        return size_t((z ^ (z >> 31)) % n);
+    };
+    std::vector<const BoonPrice*> boons;
+    for (const BoonPrice& p : kBoonPrices)
+        if (p.who == f && this->boon(player, p.boon) + p.step <= p.most) boons.push_back(&p);
+    std::vector<const TaskPrice*> tasks;
+    for (const TaskPrice& p : kTaskPrices)
+        if (p.who == f && (p.task != PactTask::Loot || !portals_.empty())) tasks.push_back(&p);
+    if (boons.empty() || tasks.empty()) return std::nullopt;
+    const BoonPrice& b = *boons[draw(boons.size())];
+    const float size = float(kPactPointsMin + 10 * int(draw((kPactPointsMax - kPactPointsMin) / 10 + 1)));
+    PactTerms t;
+    t.boon = b.boon;
+    const auto amount_for = [&](float points) {
+        return std::clamp(int(std::lround(points / b.points / float(b.step))) * b.step, b.step, b.most - this->boon(player, b.boon));
+    };
+    const TaskPrice& task = *tasks[draw(tasks.size())];
+    t.task = task.task;
+    t.goal = std::clamp(int(std::lround(float(amount_for(size)) * b.points / task.points)), 1, task.most);
+    if (t.goal >= 20) t.goal = (t.goal + 2) / 5 * 5;
+    t.amount = amount_for(float(t.goal) * task.points);  // tasks come in bigger lumps than boons: the boon is matched to it
+    return t;
 }
 
-void Sim::push_offer(uint8_t player, DealId id, bool from_gods) {
+void Sim::push_offer(uint8_t player, const PactTerms& terms, bool from_gods) {
     Deal d;
     d.row = new_id();
-    d.id = id;
+    d.terms = terms;
     d.target = player;
     d.from_gods = from_gods;
     d.left = config_.gods.deal_offer_s;
@@ -38,21 +67,22 @@ void Sim::push_offer(uint8_t player, DealId id, bool from_gods) {
 
 // A seat has at most one offer to answer, one of the Gods' pacts and one of the oracle's.
 CommandResult Sim::deal_offer(Player& gods, uint32_t id) {
-    const DealInfo* info = deal_info(id);
-    if (!info) return CommandResult::Invalid;
+    if (id < kDealOffer || id >= kDealOffer + std::size(kPactSeats)) return CommandResult::Invalid;
     int target = -1;
     for (uint8_t i = 0; i < players_.size(); ++i)
-        if (players_[i].faction == info->target) { target = i; break; }
-    if (target < 0 || !can_offer(uint8_t(target), *info)) return CommandResult::Invalid;
+        if (players_[i].faction == kPactSeats[id - kDealOffer]) { target = i; break; }
+    if (target < 0) return CommandResult::Invalid;
     for (const Deal& d : deals_)
         if (d.target == target && d.from_gods) return CommandResult::Invalid;
     if (deal_cd_ > 0) return CommandResult::OnCooldown;
     if (gods.devotion < config_.gods.deal_cost) return CommandResult::CannotAfford;
+    const std::optional<PactTerms> terms = roll_pact(uint8_t(target));
+    if (!terms) return CommandResult::Invalid;
     gods.devotion -= config_.gods.deal_cost;
     deal_cd_ = config_.gods.deal_cooldown_s;
     // The Gods speak over the oracle: its unanswered offer gives way.
     deals_.erase(std::remove_if(deals_.begin(), deals_.end(), [&](const Deal& d) { return d.target == target && !d.active; }), deals_.end());
-    push_offer(uint8_t(target), info->id, true);
+    push_offer(uint8_t(target), *terms, true);
     return CommandResult::Ok;
 }
 
@@ -69,7 +99,7 @@ CommandResult Sim::deal_reply(uint8_t player, bool accept) {
         d.active = true;
         d.left = config_.gods.deal_vow_s;
         add_devotion(config_.gods.deal_taken_devotion);
-        if (d.id == DealId::MinosDescent) {  // taken at its word: down into the Labyrinth, whole
+        if (d.terms.task == PactTask::Loot) {  // taken at its word: down into the Labyrinth, whole
             if (Hero* h = hero_of(player); h && h->alive && !portals_.empty()) {
                 h->pos = portals_.front().inside;
                 h->vel = {};
@@ -84,16 +114,16 @@ CommandResult Sim::deal_reply(uint8_t player, bool accept) {
 
 void Sim::pact_progress(uint8_t player, PactTask task, float n) {
     for (Deal& d : deals_)
-        if (d.active && d.target == player && deal_info(uint32_t(d.id))->task == task) d.done += n;
+        if (d.active && d.target == player && d.terms.task == task) d.done += n;
 }
 
 void Sim::complete_deal(size_t index) {
     const Deal d = deals_[index];
-    const PactBoon boon = deal_info(uint32_t(d.id))->boon;
+    const PactBoon boon = d.terms.boon;
     std::vector<std::pair<uint32_t, int>> before;
     for (const auto& [id, u] : units_)
         if (u.owner == d.target) before.push_back({id, unit_hp_bonus(u.owner, u.kind)});
-    blessings_.push_back({d.row, d.id, d.target});
+    blessings_.push_back({d.row, d.terms, d.target});
     for (const auto& [id, bonus] : before)  // the new strength is felt at once
         if (Unit& u = units_.at(id); u.hp > 0) u.hp += unit_hp_bonus(u.owner, u.kind) - bonus;
     if (boon == PactBoon::Health)
@@ -117,7 +147,7 @@ void Sim::apply_deal_wrath(const Deal& d) {
 
 void Sim::end_deal(size_t index) { deals_.erase(deals_.begin() + std::ptrdiff_t(index)); }
 
-// The oracle: every playing seat without a free pact hears of the next one it does not yet hold.
+// The oracle: every playing seat without a free pact hears of a fresh one.
 void Sim::tick_oracle(float dt) {
     if (!config_.gods.oracle_pacts) return;
     for (uint8_t i = 0; i < players_.size() && i < 8; ++i) {
@@ -125,10 +155,7 @@ void Sim::tick_oracle(float dt) {
         bool busy = false;
         for (const Deal& d : deals_) busy |= d.target == i && (!d.active || !d.from_gods);
         if (busy || (oracle_wait_[i] -= dt) > 0) continue;
-        std::vector<DealId> can;
-        for (const DealInfo& info : kDeals)
-            if (can_offer(i, info)) can.push_back(info.id);
-        if (!can.empty()) push_offer(i, can[oracle_next_[i]++ % can.size()], false);
+        if (const std::optional<PactTerms> terms = roll_pact(i)) push_offer(i, *terms, false);
     }
 }
 
@@ -140,7 +167,7 @@ void Sim::tick_deals(float dt) {
         d.left -= dt;
         if (!d.active) {
             if (players_[d.target].bot) {  // a bot seat takes what it can do (it cannot find its way in the Labyrinth)
-                deal_reply(d.target, d.id != DealId::MinosDescent);
+                deal_reply(d.target, d.terms.task != PactTask::Loot);
             } else if (d.left <= 0) {  // it lapsed
                 if (d.from_gods) add_devotion(config_.gods.deal_cost);
                 else oracle_wait_[d.target] = config_.gods.pact_gap_s;
@@ -148,7 +175,7 @@ void Sim::tick_deals(float dt) {
             }
             continue;
         }
-        if (d.done >= float(deal_info(uint32_t(d.id))->goal)) {
+        if (d.done >= float(d.terms.goal)) {
             complete_deal(i);
         } else if (d.left <= 0) {
             if (d.from_gods) apply_deal_wrath(d), add_devotion(config_.gods.deal_broken_devotion);
@@ -160,7 +187,7 @@ void Sim::tick_deals(float dt) {
 
 // What the Spartan sells to `buyer` pays it back with interest while Hermes' Road is theirs.
 void Sim::sale_to(Player& buyer, double paid) {
-    if (blessed(buyer.index, PactBoon::SalesGold)) buyer.bronze += paid * config_.gods.pact_sales_pct / 100.0;
+    if (blessed(buyer.index, PactBoon::SalesGold)) buyer.bronze += paid * boon(buyer.index, PactBoon::SalesGold) / 100.0;
 }
 
 }  // namespace gorgo::game

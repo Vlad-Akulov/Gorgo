@@ -245,3 +245,44 @@ TEST(a_fully_geared_city_still_buys_a_few_pelts_and_makes_arms_of_them) {
     CHECK_EQ(sim.player(th)->pelts, 0);
     CHECK_EQ(sim.player(th)->arms, t.spare_pelts);
 }
+
+TEST(scarce_thebes_raise_a_tower_slowly_for_a_bar_of_adamantium) {
+    SimConfig c = scarce();
+    c.economy.tiered = true;
+    Sim sim(arena(), c);
+    sim.add_player(Faction::Sparta, "s", false);
+    const uint8_t th = sim.add_player(Faction::Thebes, "t", false);
+    sim.begin_match();
+    uint32_t worker = 0;
+    for (const auto& [id, u] : sim.units())
+        if (u.owner == th && u.kind == UnitKind::Worker) worker = id;
+    const Vec2 near = sim.units().at(worker).pos;
+    sim.give_silver_for_tests(th, 100);
+    sim.give_wood_for_tests(th, 100);
+    Command build;
+    build.type = Command::Type::Build;
+    build.building = uint32_t(BuildingKind::Tower);
+    CommandResult got = CommandResult::Invalid;
+    for (int i = 0; i < 24 && got == CommandResult::Invalid; ++i) {
+        build.target = sim.map().nearest_walkable(near + Vec2{std::cos(float(i)), std::sin(float(i))} * (9.0f + float(i % 3) * 3.0f));
+        got = sim.command(th, build);
+    }
+    CHECK(got == CommandResult::CannotAfford);  // no adamantium yet
+    sim.give_adamant_for_tests(th, 1);
+    CHECK(sim.command(th, build) == CommandResult::Ok);
+    CHECK(sim.player(th)->adamant == 0);
+    uint32_t tower = 0;
+    for (const auto& [id, b] : sim.buildings())
+        if (b.kind == BuildingKind::Tower && b.build_left > 0) tower = id;
+    CHECK(tower != 0);
+    CHECK(Sim::build_time(BuildingKind::Tower) >= 60.0f);
+    Command go;
+    go.type = Command::Type::Move;
+    go.units = {worker};
+    go.target = build.target;
+    CHECK(sim.command(th, go) == CommandResult::Ok);
+    for (int i = 0; i < 60 * 60; ++i) sim.tick();
+    CHECK(sim.buildings().at(tower).build_left > 0);  // a minute in, still going up
+    for (int i = 0; i < 80 * 60; ++i) sim.tick();
+    CHECK(sim.buildings().at(tower).build_left <= 0);
+}

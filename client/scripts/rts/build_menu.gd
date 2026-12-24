@@ -7,8 +7,9 @@ const SPECS_THEBES := [
 	{"kind": 2, "key": "B", "name": "Tooth field", "what": "Runners, Workers, Traders"},
 	{"kind": 4, "key": "V", "name": "Sawmill", "what": "Send Workers to cut wood"},
 	{"kind": 5, "key": "N", "name": "Barracks", "what": "Spearmen (Shieldwall) and archers (Slinger)"},
-	{"kind": 6, "key": "M", "name": "Pit", "what": "Brutes and Drummers"},
+	{"kind": 6, "key": "M", "name": "Pit", "what": "Brutes, Drummers and Ballistas"},
 	{"kind": 9, "key": "K", "name": "Tannery", "what": "Works pelts into gear for spearmen"},
+	{"kind": 3, "key": "U", "name": "Tower", "what": "Shoots your enemies; 90 s of a Worker's work"},
 ]
 const SPECS_ATHENS := [
 	{"kind": 2, "key": "B", "name": "Agora", "what": "Workers, Traders, Slingers"},
@@ -60,10 +61,11 @@ func _process(_dt: float) -> void:
 ## Both pop-up menus stand in one place: the bottom right corner, above whatever is already there (the Relations button,
 ## the order panel where the window is too narrow for both) and left of the Gods' and Merchants' panel.
 static func dock(menu: Control, rts) -> void:
+	menu.add_to_group("corner_menu")  # (the pact offer steps aside for these)
 	var room := menu.get_viewport_rect().size
 	var right := room.x - 8.0
 	var bottom := room.y - 40.0  # (the Relations button)
-	var side: Control = rts.gods_panel.get_node_or_null("SidePanel") if rts.gods_panel != null else null
+	var side: Control = rts.side_panel.get_node_or_null("SidePanel") if rts.side_panel != null else null
 	if side != null and side.visible:
 		right = side.position.x - 8.0
 	var x := maxf(8.0, right - menu.size.x)

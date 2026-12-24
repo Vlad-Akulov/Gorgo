@@ -178,12 +178,12 @@ TEST(gods_stillness_holds_the_tooth_fields) {
     CHECK(r.sim.units().size() > units);
 }
 
-TEST(gods_win_when_the_clock_runs_out_but_not_when_a_side_reaches_the_goal) {
+TEST(gods_never_win_the_most_kleos_takes_a_match_that_runs_out_and_a_tie_is_nobodys) {
     {
         Rig r(20.0f);
         run(r.sim, 21);
         CHECK(r.sim.phase() == kPhaseOver);
-        CHECK(r.sim.winner() == Faction::Gods);
+        CHECK(r.sim.winner() == Faction::None);  // (nobody has any Kleos)
     }
     {
         SimConfig c;
@@ -288,32 +288,6 @@ TEST(gods_a_dead_spartan_and_shop_sales_feed_devotion) {
     CHECK(q.devotion() > 0.0);
 }
 
-TEST(gods_a_daimon_heals_the_wounded_then_walks_to_a_shrine_to_restore_its_aura) {
-    SimConfig c;
-    c.gods.start_devotion = 500.0f;
-    Rig r(900.0f, c);
-    const Vec2 at = r.sim.heroes().at(r.hero).pos;
-    r.sim.damage_hero_for_tests(r.hero, 60);
-    const int before = r.sim.heroes().at(r.hero).hp;
-    CHECK(r.cast(Power::Daimon, at) == CommandResult::Ok);
-    CHECK_EQ(r.sim.divines().size(), size_t(1));
-    run(r.sim, 1.0);
-    CHECK(r.sim.heroes().at(r.hero).hp > before);
-    CHECK(r.sim.divines().begin()->second.aura < r.sim.config().gods.aura_max);
-    // Sending more than the cap moves the oldest instead of adding.
-    for (int i = 0; i < 6; ++i) {
-        run(r.sim, 11.0);
-        r.cast(Power::Daimon, at);
-    }
-    CHECK(r.sim.divines().size() <= size_t(r.sim.config().gods.daimon_max));
-    // A javelin kills one and costs Devotion.
-    const uint32_t id = r.sim.divines().begin()->first;
-    const double dev = r.devotion();
-    CHECK(r.sim.hit_divine_for_tests(id, 100000));
-    CHECK(r.sim.divines().count(id) == 0);
-    CHECK(r.devotion() < dev);
-}
-
 TEST(beasts_come_in_four_kinds_with_different_strength) {
     Rig r;
     bool seen[4] = {};
@@ -333,44 +307,6 @@ TEST(beasts_hunt_traders) {
     const int before = r.sim.units().at(tid).hp;
     run(r.sim, 4.0);
     CHECK(r.sim.units().count(tid) == 0 || r.sim.units().at(tid).hp < before);
-}
-
-TEST(gods_daimon_orders_choose_whom_it_heals_and_where_it_stands_and_a_hit_makes_it_run) {
-    SimConfig c;
-    c.gods.start_devotion = 500.0f;
-    Rig r(900.0f, c);
-    const Vec2 at = r.sim.heroes().at(r.hero).pos;
-    r.sim.damage_hero_for_tests(r.hero, 60);
-    const int before = r.sim.heroes().at(r.hero).hp;
-    CHECK(r.cast(Power::Daimon, at) == CommandResult::Ok);
-    const uint32_t id = r.sim.divines().begin()->first;
-    Command heal;  // heal Thebans only: the Spartan is left alone
-    heal.type = Command::Type::Power;
-    heal.building = kDaimonHeal;
-    heal.units = {id};
-    heal.target = {1.0f, 0};
-    CHECK(r.sim.command(r.gd, heal) == CommandResult::Ok);
-    CHECK_EQ(int(r.sim.divines().at(id).mask), 1);
-    run(r.sim, 4.0);
-    CHECK_EQ(r.sim.heroes().at(r.hero).hp, before);
-    heal.target = {2.0f, 0};  // now the Spartan
-    CHECK(r.sim.command(r.gd, heal) == CommandResult::Ok);
-    run(r.sim, 4.0);
-    CHECK(r.sim.heroes().at(r.hero).hp > before);
-    Command mv;
-    mv.type = Command::Type::Power;
-    mv.building = kDaimonMove;
-    mv.units = {id};
-    mv.target = at + Vec2{20, 0};
-    CHECK(r.sim.command(r.gd, mv) == CommandResult::Ok);
-    mv.units = {9999};
-    CHECK(r.sim.command(r.gd, mv) == CommandResult::Invalid);
-    // Hit: it runs (and survives what used to kill it).
-    const Vec2 p0 = r.sim.divines().at(id).pos;
-    CHECK(r.sim.hit_divine_for_tests(id, 100));
-    run(r.sim, 1.0);
-    CHECK(r.sim.divines().count(id) == 1);
-    CHECK(distance(r.sim.divines().at(id).pos, p0) > 4.0f);
 }
 
 TEST(gods_reshape_the_ground_after_a_warning_and_never_cut_the_map_in_two) {
@@ -646,22 +582,6 @@ TEST(gods_bad_harvest_and_stillness_fall_on_the_spartan_and_the_merchants_too) {
     CHECK_EQ(r.sim.merchant().trips, 0);             // and the ship lies becalmed
 }
 
-TEST(gods_a_daimon_heals_every_side) {
-    for (int side = 0; side < 4; ++side) {
-        AllSides r;
-        const uint8_t owner[4] = {r.th, r.at, r.mc, r.mc};
-        const Vec2 where = r.sim.heroes().at(r.hero).pos;
-        r.give(1000);
-        const uint32_t id = r.sim.spawn_unit(owner[side], side == 2 ? UnitKind::Guard : side == 3 ? UnitKind::Trader : UnitKind::Brute, where);
-        r.sim.hurt_unit(id, 20, 255);
-        CHECK(r.sim.teleport_hero(r.hero, where + Vec2{60.0f, 0}));
-        const int before = r.hp(id);
-        CHECK(r.cast(Power::Daimon, r.sim.units().at(id).pos) == CommandResult::Ok);
-        run(r.sim, 1.0);
-        CHECK(r.hp(id) > before);
-    }
-}
-
 TEST(gods_aimed_blows_sink_merchant_ships_and_the_hunt_takes_any_side) {
     {
         AllSides r(60.0f);  // the real voyage: slow enough to lead with a bolt
@@ -700,7 +620,7 @@ TEST(gods_offer_athens_a_deal_and_only_athens_pays_for_breaking_it) {
     r.give(1000);
     Command c;
     c.type = Command::Type::Power;
-    c.building = uint32_t(DealId::HephaestusForge);
+    c.building = kDealOffer + 2;  // (kPactSeats: Athens)
     CHECK(r.sim.command(r.gd, c) == CommandResult::Ok);
     Command yes;
     yes.type = Command::Type::Power;

@@ -144,10 +144,6 @@ void Sim::terraform(Power power, Vec2 aim) {
         if (!map_->walkable(b.pos)) b.pos = map_->nearest_walkable(b.pos);
         if (!map_->walkable(b.home)) b.home = map_->nearest_walkable(b.home);
     }
-    for (auto& [id, d] : divines_) {
-        d.pos = map_->nearest_walkable(d.pos);
-        d.post = map_->nearest_walkable(d.post);
-    }
 }
 
 void Sim::heave(Vec2 at, float reach, int unit_damage, int hero_damage, float stun_s) {
