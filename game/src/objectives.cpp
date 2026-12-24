@@ -189,6 +189,7 @@ void Sim::tick_objectives(float dt) {
                 }
                 b.hp = beast_max_hp(b.kind), b.pos = b.home, b.respawn = 0, b.chasing = false;
                 b.rock_left = b.flee_left = b.stare = 0, b.quills = 0, b.loot_drachma = b.loot_pelts = 0;
+                b.pile = 0, b.risen = false, b.alt = 0;
                 b.path.clear();
                 b.rest = 0;
             }
@@ -199,6 +200,10 @@ void Sim::tick_objectives(float dt) {
         b.bite_cd = std::max(0.0f, b.bite_cd - dt);
         b.raiding = std::max(0.0f, b.raiding - dt);
         if (b.kind == kHydra) tick_hydra_heads(b, dt);
+        if (b.pile > 0) {
+            tick_pile(b, dt);
+            continue;
+        }
         for (const auto& [hid, h] : heroes_) {  // the Spartan walking into it shoulders it back, so he is never looking out from inside
             const float d = distance(h.pos, b.pos);
             const float body = beast_kind(b.kind).body;
@@ -230,6 +235,8 @@ void Sim::tick_objectives(float dt) {
         b.chasing = prey != nullptr || meat != nullptr;
         if (b.kind == kHydra) {
             if (tick_hydra_strike(b, prey, meat, dt)) continue;
+        } else if (b.kind == kSpartos) {
+            if (tick_spartos(b, prey, meat, dt)) continue;
         } else if (beast_flies(b.kind)) {
             if (tick_flier(b, prey, meat, dt)) continue;
         } else if (b.kind == kChimera || b.kind == kManticore || b.kind == kCyclops) {
@@ -413,6 +420,7 @@ bool Sim::hit_beast(uint32_t id, int damage, uint8_t attacker) {
     auto it = beasts_.find(id);
     if (it == beasts_.end() || it->second.hp <= 0) return false;
     Beast& b = it->second;
+    if (b.pile > 0) return true;  // nothing but a shield does anything to a heap of bones
     if (b.winded > 0) damage *= 2;
     const int before = b.hp;
     b.hp -= damage;
@@ -421,6 +429,11 @@ bool Sim::hit_beast(uint32_t id, int damage, uint8_t attacker) {
         if ((max - b.hp) / head > (max - before) / head) b.regrow = kHydraRegrow;
     }
     emit({Event::Type::Hit, id, attacker, b.pos, {}, damage});
+    if (b.hp <= 0 && b.kind == kSpartos && !b.risen) {
+        b.hp = 1, b.pile = kPileTime, b.risen = true, b.alt = 2, b.chasing = false;
+        b.windup = b.rush_left = b.winded = b.burn = b.chill = 0;
+        return true;
+    }
     if (b.hp <= 0) {
         if (attacker < players_.size() && players_[attacker].faction == Faction::Sparta) {  // what a harpy took falls with it
             players_[attacker].drachma += b.loot_drachma;

@@ -61,7 +61,7 @@ inline constexpr uint8_t kTypeMonster = 7; // a roaming neutral monster (world/w
 enum class UnitKind : uint8_t { Runner = 1, Shieldwall = 2, Brute = 3, Worker = 4, Slinger = 5, Drummer = 6, Trader = 7, Guard = 8, Hoplite = 9, Ballista = 10, Cutthroat = 11 };
 // The Merchants' hired blades: Guard is the mercenary, Cutthroat the knife.
 inline bool is_hired(UnitKind k) { return k == UnitKind::Guard || k == UnitKind::Cutthroat; }
-enum class BuildingKind : uint8_t { Standard = 1, ToothField = 2, Tower = 3, Sawmill = 4, Barracks = 5, Pit = 6, Farm = 7, Workshop = 8, Tannery = 9 };  // Farm and Workshop are Athens': BuildingState.queued = queue length (low nibble) | stock (high nibble: grain on a Farm, arms in a Workshop)
+enum class BuildingKind : uint8_t { Standard = 1, ToothField = 2, Tower = 3, Sawmill = 4, Barracks = 5, Pit = 6, Farm = 7, Workshop = 8, Tannery = 9, Craftsman = 10 };  // Farm and Workshop are Athens': BuildingState.queued = queue length (low nibble) | stock (high nibble: grain on a Farm, arms in a Workshop, raw ore at a Craftsman, whose progress is the refining)
 
 inline constexpr size_t kUnitStateSize = 16;
 inline constexpr size_t kHeroStateSize = 32;
@@ -101,6 +101,7 @@ inline constexpr uint8_t kFlagBuilding = 0x20;  // tooth field still being raise
 
 // UnitState::order on the wire, beyond Unit::Order: standing, but a Worker with a job or a Trader with a route.
 inline constexpr uint8_t kOrderBusy = 4;
+inline constexpr uint8_t kOrderOre = 0x10;  // set over a unit's order: it carries raw adamantium, which every client draws
 
 struct UnitState {
     int32_t x_cm = 0, y_cm = 0;

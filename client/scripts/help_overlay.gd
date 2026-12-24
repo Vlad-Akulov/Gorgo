@@ -41,7 +41,7 @@ const ATHENS := {
 		["Left click / drag", "Select a unit, or drag a box; double-click: all of that kind"],
 		["Right click", "Move, attack or set to work. On a Trader: fighters escort it"],
 		["A, then click", "Attack-move (S: stop)"],
-		["Click a Worker", "Build menu (B Agora, V Farm, N Workshop, K Tannery)"],
+		["Click a Worker", "Build menu (B Agora, V Farm, N Workshop, K Tannery, M Craftsman)"],
 		["1 / 2 / 3", "Raise Worker / Trader / Slinger at an Agora"],
 		["4 / 5", "Workshop: Hoplite (1 Arm; two together block throws) / Champion (1 adamantium)"],
 		["Z / X", "Sell Thebes Arms at the fair price / dear"],
@@ -67,6 +67,7 @@ const ATHENS := {
 		"Trader on a trade post, then Shift + right click another post or the Exchange: the road pays free silver.",
 		"A Trader sent to your Farm takes Grain to the Workshop, then the port; sent to a Theban Sawmill, it buys timber.",
 		"The hero hunts Traders and Farms first: keep Hoplites by them.",
+		"Raw adamantium (from Thebes or Corinth) is refined at your Craftsman by Workers: you get a bar of each.",
 		"World events come and go: the box at the top says what each one does for you.",
 	],
 }
@@ -129,7 +130,7 @@ const SPECTATOR := {
 }
 
 const MERCHANTS := {
-	"title": "THE MERCHANTS",
+	"title": "CORINTH",
 	"goal": "You run the Exchange: every sale pays you a cut and ships earn a profit. Every 6 Silver of profit is a Kleos. Be first to the goal, or have the most when the clock runs out.",
 	"controls": [
 		["1 - 5 / Shift", "Raise / lower that price by 10% (5: harbour fee)"],
@@ -139,6 +140,8 @@ const MERCHANTS := {
 		["C", "Raise a caravan (up to 3), then send it: right click a place, as a city sends Traders"],
 		["G / H", "Hire a mercenary / a cutthroat (4 at most); they cut the hero's loot"],
 		["V", "Festival: port Grain sells double, and earns you Kleos"],
+		["O", "Order raw adamantium (30 Silver), then right click Athens' Craftsman with a caravan"],
+		["N / M", "Sell a bar of adamantium to Thebes / Athens (6 Silver)"],
 		["B", "Boycott a good: costs you sales, starves a side"],
 		["Click a hired blade", "Select it; right click moves, A then click attack-moves"],
 		["Click port, Exchange, caravan", "Its choices in a small panel"],

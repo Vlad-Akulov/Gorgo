@@ -3,7 +3,7 @@ extends Node3D
 ## A view tells it how the fight stands with two metas on this node, as for monster_rig.gd: "lunge" (0..1, the
 ## strike) and "rear" (0..1, gathering itself). Legs walk by how far the node has actually moved.
 
-const SIZE := {"chimera": 1.25, "manticore": 1.2, "cyclops": 1.0, "harpy": 1.05, "griffin": 1.1, "hydra": 1.0, "boar": 1.1, "wolf": 1.15, "werewolf": 1.05, "lion": 1.35, "minotaur": 1.0}  # the sculpt is scaled to the size the server's hitbox was set for
+const SIZE := {"chimera": 1.25, "manticore": 1.2, "cyclops": 1.0, "harpy": 1.05, "griffin": 1.1, "hydra": 1.0, "boar": 1.1, "wolf": 1.15, "werewolf": 1.05, "lion": 1.35, "minotaur": 1.0, "spartos": 1.0}  # the sculpt is scaled to the size the server's hitbox was set for
 const FAR_M := 40.0              # beyond this the light mesh stands in
 
 static var _templates: Dictionary = {}
@@ -18,6 +18,8 @@ var _flames: Array = []          # [puff, from, velocity, age]
 static var _soft: GradientTexture2D
 var _fire_left := 0.0
 var _alt := -1.0              # a flier's height off the ground, metres
+var _down := 0.0             # the Spartos: 0 standing, 1 a heap of bones
+var _leapt := 0.0            # and how far through its leap it is, seconds
 var _held: Node3D              # the cyclops's boulder while he heaves it up
 var _struck := false
 var _loot: Node3D              # what the harpy carries off
@@ -264,6 +266,54 @@ func _pose_werewolf(rear: float, lunge: float) -> void:
 		_turn("tail%d" % (i + 1), rear * 0.3, sin(_t * 2.1 - i * 0.8) * 0.2)
 
 
+## A dead man's walk: stooped, stiff and lurching, the shield held up in front. Gathering itself it crouches with the
+## sword raised high behind its head, leaps, and brings it down. Struck down it falls into a heap, stirs, and stands.
+## The "state" meta is the server's: 1 in the air, 2 lying as bones.
+func _pose_spartos(delta: float, rear: float, lunge: float) -> void:
+	var state := int(get_meta("state", 0))
+	var was_down := _down
+	_down = move_toward(_down, 1.0 if state == 2 else 0.0, delta * (4.0 if state == 2 else 1.8))
+	_leapt = _leapt + delta if state == 1 else 0.0
+	var air := sin(clampf(_leapt / 0.4, 0.0, 1.0) * PI)  # kChopLeap
+	var d := _down * _down * (3.0 - 2.0 * _down)
+	var up := 1.0 - d
+	# bones stirring: a rattle once it has lain a while, and as it pulls itself up
+	var stir := sin(_t * 31.0) * 0.05 * (1.0 if state == 2 and was_down >= 1.0 and fmod(_t, 1.1) < 0.3 else 0.0)
+	var step := _walked * 2.3
+	var breath := sin(_t * 1.6)
+	var high := maxf(rear, air) * up  # sword overhead
+	var chop := lunge * up
+	var free := up * (1.0 - maxf(high, chop))
+	for side: Array in [["l", -1.0, 0.0], ["r", 1.0, PI]]:
+		var n := String(side[0])
+		var s := float(side[1])
+		var p := step + float(side[2])
+		var swing := sin(p) * _gait * up
+		var lift := maxf(0.0, cos(p)) * _gait * up
+		_turn("leg_%s_up" % n, swing * 0.45 + lift * 0.2 + high * 0.35 - chop * (0.3 if s < 0.0 else -0.4) + d * 1.55, s * d * 0.25, s * (d * 0.3 + stir))
+		_turn("leg_%s_lo" % n, -lift * 0.6 - high * 0.7 - chop * 0.2 - d * 0.1)
+		_turn("leg_%s_paw" % n, lift * 0.3 + high * 0.35)
+		if s > 0.0:  # the sword arm
+			_turn("arm_r", high * 2.7 + chop * 1.0 - swing * 0.25 * free - d * 0.2, 0.0, high * 0.2 + d * 1.1 + 0.05 * up)
+			_turn("fore_r", high * 0.7 + chop * 0.1 + 0.15 * free)
+			_turn("hand_r", high * -0.9 - chop * 0.5)
+		else:  # the shield arm stays across the body, and is flung wide to strike or to fall
+			_turn("arm_l", 0.35 * free - high * 0.2 + chop * -0.4 + swing * 0.08 - d * 0.1, -0.2 * free, -0.5 * high - 0.4 * chop - d * 1.2 + breath * 0.02)
+			_turn("fore_l", 0.5 * free + 0.2 * high, -0.25 * free)
+			_turn("hand_l", 0.0)
+	var body := get_node("Body") as Node3D
+	body.position.y = (absf(sin(step)) * 0.08 * _gait - rear * 0.2 - chop * 0.18) * up + air * 1.5 - d * 0.9
+	body.rotation.z = sin(step) * 0.05 * _gait * free
+	_turn("hips", -d * 0.15, sin(step) * 0.14 * _gait * up + stir, sin(step) * 0.07 * _gait * up)
+	_turn("spine", -0.1 * free + high * 0.3 - chop * 0.45 - d * 0.75, -sin(step) * 0.08 * _gait * up, d * 0.2)
+	_turn("chest", breath * 0.015 - 0.06 * free + high * 0.2 - chop * 0.3 - d * 0.6, -sin(step) * 0.08 * _gait * up + stir)
+	_turn("neck", -high * 0.2 + chop * 0.2 - d * 0.4, sin(_t * 0.7) * 0.18 * free, stir * 2.0)
+	# the skull tips and ticks as no living head would
+	var tick := 0.22 * signf(sin(_t * 0.83)) * clampf(absf(sin(_t * 0.83)) * 8.0 - 6.5, 0.0, 1.0)
+	_turn("head", chop * 0.2 - d * 0.5, sin(_t * 1.1) * 0.1 * free, tick * free + d * 0.7)
+	_turn("jaw", -maxf(0.0, sin(_t * 9.0)) * 0.12 * free * float(_gait > 0.5) - high * 0.55 - chop * 0.2 - d * 0.5)
+
+
 ## The boulder leaves his hands: it drops, then rolls straight on as the server's does.
 func _bowl() -> void:
 	if not is_inside_tree():
@@ -348,6 +398,9 @@ func _pose(delta: float) -> void:
 		return
 	if kind == "hydra":
 		_pose_hydra(rear, lunge)
+		return
+	if kind == "spartos":
+		_pose_spartos(delta, rear, lunge)
 		return
 	if flies():
 		_pose_flier(delta, rear, lunge)

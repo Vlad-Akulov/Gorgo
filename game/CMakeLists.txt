@@ -26,6 +26,7 @@ add_library(gorgo_game
     src/hades.cpp
     src/merchants.cpp
     src/athens.cpp
+    src/adamant.cpp
     src/routes.cpp
     src/relations.cpp
     src/economy.cpp
@@ -84,6 +85,7 @@ if(GORGO_NET_TESTS)
         tests/test_json.cpp
         tests/test_map.cpp
         tests/test_sim.cpp
+        tests/test_adamant.cpp
         tests/test_messages.cpp
         tests/test_match.cpp
         tests/test_stability.cpp
@@ -95,6 +97,7 @@ if(GORGO_NET_TESTS)
         tests/test_world_events.cpp
         tests/test_port.cpp
         tests/test_hydra.cpp
+        tests/test_spartos.cpp
         tests/test_objectives.cpp
         tests/test_troops.cpp
         tests/test_weapons.cpp

@@ -1,0 +1,170 @@
+// Raw adamantium, the bar two seats make between them (docs/features/adamantium.md). Theban miners turn up a raw ore now
+// and then, or the Merchants pay for one to be shipped in. A Trader carries it to Athens' Craftsman, whose Workers refine
+// it, and Athens and whoever brought it each get a bar.
+#include <algorithm>
+
+#include "gorgo/game/sim.h"
+#include "sim_tuning.h"
+
+namespace gorgo::game {
+
+namespace {
+int bars_up(int held, int n) { return std::min(255, held + n); }
+}  // namespace
+
+uint32_t Sim::craftsman() const {
+    for (const auto& [id, b] : buildings_)
+        if (b.kind == BuildingKind::Craftsman && b.hp > 0 && b.build_left <= 0) return id;
+    return 0;
+}
+
+int Sim::ore_at_mines() const {
+    int n = 0;
+    for (const auto& [id, node] : nodes_) n += node.ore;
+    return n;
+}
+
+bool Sim::ore_stop(const Unit& u, Vec2& at) const {
+    if (u.ore) {
+        if (!u.route[0]) return false;
+        at = place_pos(u.route[0]);
+        return true;
+    }
+    if (players_[u.owner].faction == Faction::Merchants) {
+        if ((merchant_.ore_at_dock <= 0 && merchant_.ore_due <= 0) || !port_.exists()) return false;  // one on the way is met at the dock
+        at = port_.pos;
+        return true;
+    }
+    bool found = false;
+    for (const auto& [id, n] : nodes_)
+        if (n.ore && (!found || distance(u.pos, n.pos) < distance(u.pos, at))) at = n.pos, found = true;
+    return found;
+}
+
+// A Trader on the run: fetch a raw ore, carry it to the Craftsman, fetch the next. With none to fetch it waits.
+void Sim::run_ore(Unit& u) {
+    if (place_kind(u.owner, u.route[0]) != PlaceKind::Craftsman || place_closed(u.owner, u.route[0])) {
+        const uint32_t next = craftsman();
+        if (!next || place_closed(u.owner, next)) {
+            u.route[0] = u.route[1] = 0;
+            return;
+        }
+        u.route[0] = next;
+    }
+    Vec2 at;
+    if (!ore_stop(u, at)) return;
+    const bool merchant = players_[u.owner].faction == Faction::Merchants;
+    const float reach = u.ore ? config_.athens.reach : merchant ? config_.trade.port_reach : tuning::kMineRadius;
+    if (distance(u.pos, at) > reach) {
+        u.order = Unit::Order::Move, u.goal = map_->nearest_walkable(at), u.path.clear(), u.repath_in = 0;
+        return;
+    }
+    if (u.ore) {
+        Building& shop = buildings_.at(u.route[0]);
+        ++(merchant ? shop.ore_merchants : shop.ore_thebes);
+        u.ore = false;
+        emit({Event::Type::Adamant, kOreDelivered, u.owner, shop.pos, {}, int(players_[u.owner].faction)});
+        return;
+    }
+    if (merchant) {
+        if (merchant_.ore_at_dock <= 0) return;  // still at sea
+        --merchant_.ore_at_dock;
+    } else {
+        for (auto& [id, n] : nodes_)
+            if (n.ore && distance(u.pos, n.pos) <= tuning::kMineRadius) {
+                n.ore = false;
+                break;
+            }
+    }
+    u.ore = true;
+}
+
+void Sim::tick_ore(float dt) {
+    for (auto& [id, u] : units_)  // whoever dies with an ore loses it
+        if (u.hp <= 0 && u.ore) u.ore = false, emit({Event::Type::Adamant, kOreLost, u.owner, u.pos, {}, int(players_[u.owner].faction)});
+    if (!config_.economy.scarce || !athens_present()) return;
+    const AdamantConfig& a = config_.adamant;
+
+    if (merchant_.ore_due > 0) {
+        merchant_.ore_due -= dt;
+        if (merchant_.ore_due <= 0) {
+            merchant_.ore_due = 0;
+            ++merchant_.ore_at_dock;
+            for (const Player& p : players_)
+                if (p.faction == Faction::Merchants) emit({Event::Type::Adamant, kOreLanded, p.index, port_.pos, {}, 0});
+        }
+    }
+
+    for (const Player& miner : players_) {
+        if (miner.faction != Faction::Thebes || ore_at_mines() >= a.ore_max) continue;
+        std::vector<uint32_t> worked;  // one entry a Worker underground, naming its mine
+        for (const auto& [id, u] : units_) {
+            if (u.owner != miner.index || u.kind != UnitKind::Worker || u.hp <= 0) continue;
+            const auto n = nodes_.find(u.job);
+            if (n != nodes_.end() && n->second.owner == Faction::Thebes && distance(u.pos, n->second.pos) <= tuning::kMineRadius) worked.push_back(u.job);
+        }
+        if (worked.empty()) continue;
+        ore_work_ += dt * float(worked.size());
+        if (ore_work_ < ore_next_) continue;
+        ore_rng_ ^= ore_rng_ << 13, ore_rng_ ^= ore_rng_ >> 7, ore_rng_ ^= ore_rng_ << 17;
+        std::vector<uint32_t> bare;
+        for (uint32_t id : worked)
+            if (!nodes_.at(id).ore) bare.push_back(id);
+        if (bare.empty()) continue;
+        Node& n = nodes_.at(bare[size_t(ore_rng_ % bare.size())]);
+        n.ore = true;
+        ore_work_ = 0;
+        ore_next_ = a.ore_dig_s * (2.0f + 2.0f * float((ore_rng_ >> 20) % 1000) / 1000.0f) / 3.0f;
+        emit({Event::Type::Adamant, kOreDug, miner.index, n.pos, {}, ore_at_mines()});
+    }
+
+    for (auto& [id, b] : buildings_) {
+        if (b.kind != BuildingKind::Craftsman || b.hp <= 0 || b.build_left > 0 || b.ore_thebes + b.ore_merchants <= 0) continue;
+        if (stillness_left_ > 0 && !gods_spare(b.owner)) continue;
+        const int hands = std::min(workers_on(id, b.pos, config_.athens.tend_radius), a.craftsman_workers);
+        if (hands <= 0) continue;
+        b.prod += dt * float(hands);
+        if (b.prod < a.refine_s) continue;
+        b.prod = 0;
+        const Faction sharer = b.ore_thebes > 0 ? Faction::Thebes : Faction::Merchants;
+        --(b.ore_thebes > 0 ? b.ore_thebes : b.ore_merchants);
+        players_[b.owner].adamant = bars_up(players_[b.owner].adamant, 1);
+        for (Player& p : players_)
+            if (p.faction == sharer) {
+                p.adamant = bars_up(p.adamant, 1);
+                emit({Event::Type::Adamant, kOreRefined, p.index, b.pos, {}, int(sharer)});
+            }
+    }
+}
+
+CommandResult Sim::order_ore(uint8_t player_index) {
+    Player& p = players_[player_index];
+    const AdamantConfig& a = config_.adamant;
+    if (!config_.economy.scarce || !athens_present() || !port_.exists()) return CommandResult::Invalid;
+    if (merchant_.ore_due > 0 || merchant_.ore_at_dock >= a.ore_dock_max) return CommandResult::QueueFull;
+    if (p.bronze < a.ore_price) return CommandResult::CannotAfford;
+    p.bronze -= a.ore_price;
+    merchant_.ore_due = a.ore_ship_s;
+    emit({Event::Type::Adamant, kOreOrdered, player_index, port_.pos, {}, a.ore_price});
+    return CommandResult::Ok;
+}
+
+// The Merchants' own bar, sold to a city for what it can pay in its small change.
+CommandResult Sim::sell_bar(uint8_t player_index, Faction to) {
+    Player& p = players_[player_index];
+    if (p.adamant <= 0 || !trade_open(Faction::Merchants, to)) return CommandResult::Invalid;
+    const int price = config_.adamant.bar_sale;
+    for (Player& city : players_) {
+        if (city.faction != to) continue;
+        if (city.bronze < price || city.adamant >= 255) return CommandResult::CannotAfford;
+        city.bronze -= price;
+        ++city.adamant;
+        --p.adamant;
+        p.bronze += price;
+        emit({Event::Type::Adamant, kOreSold, player_index, shop_.pos, {}, int(to)});
+        return CommandResult::Ok;
+    }
+    return CommandResult::Invalid;
+}
+
+}  // namespace gorgo::game

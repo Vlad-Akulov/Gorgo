@@ -352,10 +352,10 @@ void GameServer::publish() {
         s.heading = uint8_t(int(std::lround((u.heading < 0 ? u.heading + 6.2831853f : u.heading) * (255.0f / 6.2831853f))) & 0xFF);
         s.kind = uint8_t(u.kind);
         s.faction = uint8_t(Faction::Thebes);
-        s.flags = (u.hurt > 0 ? kFlagHurt : 0) | (u.moving ? kFlagMoving : 0) | (u.cargo > 0 || u.timber > 0 ? kFlagLoaded : 0) | (u.order == Unit::Order::Attack && u.cooldown > 0 ? kFlagAttacking : 0) | (u.windup > 0 ? kFlagWindup : 0) |
+        s.flags = (u.hurt > 0 ? kFlagHurt : 0) | (u.moving ? kFlagMoving : 0) | (u.cargo > 0 || u.timber > 0 || u.ore ? kFlagLoaded : 0) | (u.order == Unit::Order::Attack && u.cooldown > 0 ? kFlagAttacking : 0) | (u.windup > 0 ? kFlagWindup : 0) |
                   (u.order == Unit::Order::Attack && u.cooldown > 0 && u.cooldown <= kStrikeLead ? kFlagStrike : 0) |
                   (u.chill > 0 ? kFlagChilled : 0) | (u.burn > 0 ? kFlagBurning : 0);
-        s.order = u.order == Unit::Order::Idle && (u.job || u.route[0]) ? kOrderBusy : uint8_t(u.order);
+        s.order = uint8_t((u.order == Unit::Order::Idle && (u.job || u.route[0]) ? kOrderBusy : uint8_t(u.order)) | (u.ore ? kOrderOre : 0));
         s.owner = u.owner;
         s.pack(out);
         upsert(id, kTypeUnit, buf, kUnitStateSize, u.pos, u.owner, Faction::Thebes);
@@ -403,11 +403,14 @@ void GameServer::publish() {
             s.flags |= kFlagBuilding;
             s.progress = uint8_t(std::clamp(int((1.0f - b.build_left / Sim::build_time(b.kind)) * 100.0f), 0, 100));
         }
+        if (b.kind == BuildingKind::Craftsman && b.build_left <= 0)
+            s.progress = uint8_t(std::clamp(int(b.prod / config_.sim.adamant.refine_s * 100.0f), 0, 100));
         if (b.kind == BuildingKind::Workshop && b.timber > 0) s.flags |= kFlagLoaded;  // Theban timber waiting: a log pile
         s.owner = b.owner;
         // A Sawmill or Farm raises nothing: its queue count carries the Workers it has instead.
-        const bool yard = b.kind == BuildingKind::Sawmill || b.kind == BuildingKind::Farm;
-        s.queued = uint8_t(std::min<size_t>(yard ? size_t(sim_->hands_on(id)) : b.queue.size(), 15) | (b.kind == BuildingKind::Farm || b.kind == BuildingKind::Workshop ? std::clamp(b.stock, 0, 15) << 4 : 0));
+        const bool yard = Sim::takes_workers(b.kind);
+        s.queued = uint8_t(std::min<size_t>(yard ? size_t(sim_->hands_on(id)) : b.queue.size(), 15) | (b.kind == BuildingKind::Farm || b.kind == BuildingKind::Workshop ? std::clamp(b.stock, 0, 15) << 4 : 0) |
+                           (b.kind == BuildingKind::Craftsman ? std::clamp(b.ore_thebes + b.ore_merchants, 0, 15) << 4 : 0));
         s.pack(out);
         upsert(id, kTypeBuilding, buf, kBuildingStateSize, b.pos, b.owner, b.faction);
     }
@@ -417,6 +420,7 @@ void GameServer::publish() {
         s.owner = uint8_t(n.owner);
         s.progress = uint8_t(std::clamp(int(n.capture / (n.owner == Faction::Thebes ? 4.0f : 6.0f) * 100.0f), 0, 100));
         s.reserved[0] = uint8_t(std::min(sim_->hands_on(id), 255));  // Workers given this mine
+        s.reserved[1] = n.ore;                                        // raw adamantium lying there
         s.pack(out);
         upsert(id, kTypeNode, buf, kNodeStateSize, n.pos, 0, Faction::None);
     }
@@ -695,7 +699,10 @@ void GameServer::publish() {
             const MerchantState& m = sim_->merchant();
             for (int k = 1; k <= 3; ++k) s.reserved[size_t(k - 1)] = uint8_t(std::clamp(m.price_pct[k], 0, 255));
             s.reserved[3] = m.withheld;
-            s.adamant = uint8_t(std::min(m.festivals, 255));  // (nor any adamant: the byte counts festivals, for their price)
+            s.adamant = uint8_t(std::min(m.festivals, 255));  // (the byte counts festivals, for their price ...
+            s.pelts = uint8_t(std::clamp(p->adamant, 0, 255));  // ... and their bars ride where they have no pelts)
+            const int due = m.ore_due > 0 ? std::clamp(int(std::ceil(m.ore_due)), 1, 63) : 0;
+            s.goods = uint8_t(std::clamp(m.ore_at_dock, 0, 3) | due << 2);  // raw ore at the dock, and seconds to the next
             s.hero_alive = uint8_t(std::clamp(m.warehouse, 0, 255));  // (the merchants have no hero: the two spare bytes carry the warehouse and the goods price)
             s.respawn_ds = uint8_t(std::clamp(m.price_pct[4], 0, 255));
             float soon = 255.0f;
