@@ -441,7 +441,7 @@ func _adamant(step: int, value: int, mine: bool, f: int, gold: Color, red: Color
 				_say("A ship is bringing the sacred fire to the dock: about 30 s", gold)
 		9:
 			if mine:
-				_say("The sacred fire is at the dock: right click Thebes' forge with a caravan", gold)
+				_say("The sacred fire is at the dock: right click Thebes' forge with a caravan (they must have built one)", gold)
 		10:
 			if mine:
 				_say("Your caravan took the sacred fire: get it to Thebes' forge", gold)
