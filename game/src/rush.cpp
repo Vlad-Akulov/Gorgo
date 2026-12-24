@@ -1,4 +1,4 @@
-// The rushes: what Runners, Brutes, Hoplites and hired Guards do to close on the Spartan, and how each is answered (docs/features/rushes.md).
+// The rushes: what Runners, Brutes and hired Guards do to close on the Spartan, and how each is answered (docs/features/rushes.md).
 #include <algorithm>
 #include <cmath>
 
@@ -14,10 +14,9 @@ struct Rush {
 };
 constexpr Rush kLeap{3.5f, 8.0f, 0.4f, 19.0f, 0.45f, 4.0f, 16};
 constexpr Rush kCharge{5.0f, 16.0f, 0.8f, 15.0f, 1.2f, 7.0f, 45};
-constexpr Rush kLunge{3.0f, 6.0f, 0.45f, 15.0f, 0.35f, 4.5f, 24};   // a Hoplite's spear lunge
 constexpr Rush kRush{4.0f, 10.0f, 0.55f, 17.0f, 0.55f, 5.0f, 40};    // a Guard's blade: longer and harder
 constexpr float kParried = 1.5f;   // a leap caught on the shield leaves the Runner sprawled this long
-constexpr float kTurned = 1.0f;    // and a lunge or a blade leaves a Hoplite or a Guard open this long
+constexpr float kTurned = 1.0f;    // and a blade leaves a Guard open this long
 constexpr float kOverrun = 2.0f;   // a charge that finds nothing leaves the Brute winded, its soft back to him
 constexpr Rush kBoar{5.0f, 14.0f, 0.7f, 14.0f, 1.1f, 6.0f, 22};
 constexpr Rush kPounce{3.0f, 9.0f, 0.45f, 18.0f, 0.5f, 4.5f, 26};
@@ -33,7 +32,6 @@ const Rush* rush_of(UnitKind k) {
     switch (k) {
         case UnitKind::Runner: return &kLeap;
         case UnitKind::Brute: return &kCharge;
-        case UnitKind::Hoplite: return &kLunge;
         case UnitKind::Guard: return &kRush;
         case UnitKind::Cutthroat: return &kLeap;
         default: return nullptr;

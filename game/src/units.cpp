@@ -83,10 +83,10 @@ float Sim::city_pace(const Unit& u) const {
     return unit_speed_mult(u.owner) * march;
 }
 
-// A Shieldwall walking with a cart keeps the cart's pace, or it would fall behind and leave it uncovered.
+// A spearman walking with a cart keeps the cart's pace, or it would fall behind and leave it.
 float Sim::walk_speed(const Unit& u) const {
     if (u.ore || u.bar) return stats_of(u.kind).speed * 0.5f;  // adamantium is heavy: whoever carries it walks at half pace
-    return u.escort && u.kind == UnitKind::Shieldwall ? stats_of(UnitKind::Trader).speed * kEscortPace : stats_of(u.kind).speed;
+    return u.escort && is_spearman(u.kind) ? stats_of(UnitKind::Trader).speed * kEscortPace : stats_of(u.kind).speed;
 }
 
 // A drummer left to itself edges away from the hero, so he has to get past the others to silence it.
@@ -102,11 +102,11 @@ void Sim::keep_clear(Unit& u, float dt) {
     }
 }
 
-// Runners and hoplites that hunt the hero together do not queue up behind one another: some swing left, some right,
+// Runners that hunt the hero together do not queue up behind one another: some swing left, some right,
 // and they close in as they arrive. One on its own comes straight.
 Vec2 Sim::flank_point(const Unit& u, Vec2 prey) const {
-    if (u.kind == UnitKind::Shieldwall) return wall_point(u, prey);
-    if (u.kind != UnitKind::Runner && u.kind != UnitKind::Hoplite) return prey;
+    if (is_spearman(u.kind)) return wall_point(u, prey);
+    if (u.kind != UnitKind::Runner) return prey;
     const float d = distance(u.pos, prey);
     const int side = int(u.id % 3) - 1;
     if (side == 0 || d < kFanFrom || d > kFanTo) return prey;
@@ -124,7 +124,7 @@ Vec2 Sim::flank_point(const Unit& u, Vec2 prey) const {
     return reach > 0.1f && sight(prey, (spot - prey) * (1.0f / reach), reach) >= reach - 0.1f ? spot : prey;
 }
 
-// Shieldwalls after the same hero advance abreast: each takes its place in a line across the way to him, a step ahead
+// Spearmen after the same hero advance abreast: each takes its place in a line across the way to him, a step ahead
 // of where the group is now. Close up, every one goes straight at him.
 Vec2 Sim::wall_point(const Unit& u, Vec2 prey) const {
     const float d = distance(u.pos, prey);
@@ -132,7 +132,7 @@ Vec2 Sim::wall_point(const Unit& u, Vec2 prey) const {
     Vec2 sum{0, 0};
     int count = 0, place = 0;
     for (const auto& [id, o] : units_) {
-        if (o.hp <= 0 || o.kind != UnitKind::Shieldwall || o.owner != u.owner || distance(o.pos, u.pos) > kWallMates) continue;
+        if (o.hp <= 0 || !is_spearman(o.kind) || o.owner != u.owner || distance(o.pos, u.pos) > kWallMates) continue;
         if (id != u.id && (o.order != Unit::Order::Attack || o.target != u.target)) continue;
         sum = sum + o.pos, ++count;
         if (id < u.id) ++place;
@@ -409,7 +409,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                 u.repath_in = 0.4f;
             }
             follow_path(u, walk_speed(u) * beat_speed * city_pace(u) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f) * chill_pace(u.chill) * god_pace(u.owner), dt);
-            if (hero && u.kind == UnitKind::Shieldwall && distance(u.pos, tpos) < kWallTo) u.heading = std::atan2(tpos.y - u.pos.y, tpos.x - u.pos.x);  // shields front, whichever way the feet go
+            if (hero && is_spearman(u.kind) && distance(u.pos, tpos) < kWallTo) u.heading = std::atan2(tpos.y - u.pos.y, tpos.x - u.pos.x);  // shields and points to the front, whichever way the feet go
             return;
         }
     }

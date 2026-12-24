@@ -28,13 +28,13 @@ The Theban mines moved with the village. On a map without an `athens` start Athe
 - **Traders** (Agora, 25 Bronze) work by themselves when idle: load Grain at a Farm, carry it to a **Workshop** with room, else to
   the port, which pays 25% more to Athens than to anyone else.
 - **Workshops** (build N, 160 Bronze, up to 2) turn 2 Grain into 1 Arm in 7 s (hold 10 Arms, 8 Grain).
-- **Hoplites** (Workshop, 70 Bronze + 1 Arm): 320 hp, 6.5 m/s, 18 damage. **Slingers**, Workers and Traders come from the Agora.
+- **Pikemen** (Workshop, 3 silver + 1 Arm; `Hoplite` in code): 60 hp, 4.5 m/s, 10 damage, long reach, no shield. **Slingers**, Workers and Traders come from the Agora.
 - **Income**: 0.8 Bronze/s base, the port, and Thebes.
 
 ## What makes it coupled
 
 - **Escorts.** Right-click a city's Trader with fighters selected (yours or the other city's): they walk with it,
-  fight whoever comes at it, and stay until it dies or they get another order. The Athens bot sends two Hoplites with
+  fight whoever comes at it, and stay until it dies or they get another order. The Athens bot sends two Pikemen with
   each Trader.
 - **Rations.** Theban Traders buy Grain at Athenian Farms. Thebes press **J** to have it brought home to a tooth field
   instead of sold at the port: each Grain keeps the army fed for 12 s (up to 2 minutes), and fed Thebans heal 2 health a
@@ -59,7 +59,7 @@ The Theban mines moved with the village. On a map without an `athens` start Athe
 - Faction 8; UnitKind 9 Hoplite; BuildingKind 7 Farm, 8 Workshop. `BuildingState.queued` = queue (low nibble) | stock (high nibble).
 - Player state: Athens `reserved[4]` = Grain on the Farms, `goods` = Arms in the Workshops; a Thebes player's `goods` = Arms held.
 - Bridge JSON: building rows have an 11th element `stock`; `me` has `arms` and `grain`; build `kind` 7 and 8; sow `kind` 9.
-- Client: `--view=athens` (menu card "Athens"), keys 1-4 sow Worker/Trader/Slinger/Hoplite, B/V/N build Agora/Farm/Workshop.
+- Client: `--view=athens` (menu card "Athens"), keys 1-4 sow Worker/Trader/Slinger/Pikeman, B/V/N build Agora/Farm/Workshop.
 - Bot: `Bot::think_athens`; Theban bots send a Runner to a stocked Workshop (`Bot::thebes_arms`).
 
 Tests: `game/tests/test_athens.cpp`.
@@ -74,12 +74,12 @@ Tests: `game/tests/test_athens.cpp`.
 
 A Trader with goods aboard shows sacks and a crate, in the RTS view and to the Spartan.
 
-## The phalanx
+## The pikemen
 
-Two Hoplites within 5 m of each other stop everything the Spartan throws or shoots at anything of their city's (or a
-friend's) within 5 m of them, Traders included. A bash knocks a Hoplite out of it for 3 s, as it does a Shieldwall's
-shield. Escorting Hoplites keep close to the cart and only fight what comes within 3 m. The Athens bot sends a pair
-with every Trader. Nothing is drawn for it. To undo: the Hoplite case in `Sim::shielded` (`kPhalanxReach`).
+The Athenian spearman is a Macedonian-style pikeman with a two-handed sarissa. It moves and fights like the Theban
+spearman (lines abreast, a bash stuns it) but has no shield: nothing the Spartan throws or shoots is stopped by it, at
+its front or for anyone near it. It hits for 10 (the Theban 12), reaches 1.6 m past its body (0.6) and costs 3 silver and
+1 Arm (1 silver and 2 wood). How Athens answers the Spartan is still to be decided. Numbers are guesses.
 
 ## Athens' say over the Grain
 

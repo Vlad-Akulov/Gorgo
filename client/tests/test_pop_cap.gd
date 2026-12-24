@@ -31,7 +31,7 @@ func _run() -> void:
 		[true, 8, 3, 35, 1, true, ""],
 		[true, 8, 3, 36, 1, false, "cap"],
 		[true, 8, 3, 30, 0, false, "adamantium"],
-		[true, 8, 9, 30, 1, false, "cap"],  # a Hoplite gets no extra place
+		[true, 8, 9, 30, 1, false, "cap"],  # a Pikeman gets no extra place
 		[false, 6, 3, 30, 1, true, ""],    # the Theban Brute
 		[false, 6, 3, 36, 1, false, "cap"],
 		[false, 5, 2, 30, 1, false, "cap"],

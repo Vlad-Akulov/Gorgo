@@ -15,7 +15,7 @@ const TROOP_HELP := {
 	5: "Ranged: fights from behind the others.",
 	6: "Drummer: troops near it move faster.",
 	7: "Carries goods along the route you set.",
-	9: "Hoplite: two side by side stop every throw.",
+	9: "Pikeman: a very long spear, no shield wall. Costs an Arm.",
 	10: "Siege machine that shoots heavy bolts.",
 }
 const SHOP_SYMBOLS := {11: "phalanx", 12: "guard", 13: "march", 14: "plates"}
@@ -36,7 +36,7 @@ const SOW_ATHENS := [
 	{"kind": 4, "name": "Worker", "cost": 12, "key": "1"},
 	{"kind": 7, "name": "Trader", "cost": 25, "key": "2"},
 	{"kind": 5, "name": "Slinger", "cost": 40, "key": "3"},
-	{"kind": 9, "name": "Hoplite", "cost": 70, "key": "4"},
+	{"kind": 9, "name": "Pikeman", "cost": 70, "key": "4"},
 	{"kind": 3, "name": "Champion", "cost": 0, "key": "5"},
 ]
 const SOW := [
@@ -523,7 +523,7 @@ func _refresh() -> void:
 	var counts = view.selection_counts()
 	var total := 0
 	var parts := []
-	var kind_names := {1: "Runner", 2: "Shieldwall", 3: "Brute", 4: "Worker", 5: "Slinger", 6: "Drummer", 7: "Trader", 9: "Hoplite", 10: "Ballista"}
+	var kind_names := {1: "Runner", 2: "Shieldwall", 3: "Brute", 4: "Worker", 5: "Slinger", 6: "Drummer", 7: "Trader", 9: "Pikeman", 10: "Ballista"}
 	for k in kind_names:
 		if counts.get(k, 0) > 0:
 			total += counts[k]
@@ -708,7 +708,7 @@ func sow_why(kind: int) -> String:
 	if int(field.get("queued", 0)) >= 4:
 		return "That building's queue is full (4)."
 	if kind == 9 and int(field.get("stock", 0)) <= 0:
-		return "A Hoplite needs an Arm: haul Grain from a Farm to the Workshop and wait."
+		return "A Pikeman needs an Arm: haul Grain from a Farm to the Workshop and wait."
 	if not view.has_room(kind):
 		return "Population cap reached (%d/%d)." % [int(me.get("pop", 0)), int(me.get("pop_cap", 0))]
 	if int(me.get("bronze", 0)) < price[0]:

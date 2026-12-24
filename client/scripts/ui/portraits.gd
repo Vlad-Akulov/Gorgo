@@ -17,7 +17,10 @@ static func unit(kind: int, owner: int) -> Texture2D:
 		if node == null:
 			return null
 		Models.dress_unit(node, kind, owner)
-		_cache[key] = _studio(node)
+		if node.has_method("pose"):
+			node.pose(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, false)  # standing, arms where the march has them
+		# The pikeman's pike is twice the man: fitted whole, he would be a speck, so its top runs out of the picture.
+		_cache[key] = _studio(node, 2.5 if entity == "athenian_hoplite" else INF)
 	return (_cache[key] as SubViewport).get_texture()
 
 
@@ -36,7 +39,7 @@ static func building(kind: int, owner: int) -> Texture2D:
 
 
 ## A little studio of its own: the model, one light and an orthographic camera fitted to it, drawn a single time.
-static func _studio(model: Node3D) -> SubViewport:
+static func _studio(model: Node3D, tallest := INF) -> SubViewport:
 	var view := SubViewport.new()
 	view.size = Vector2i(SIZE, SIZE)
 	view.own_world_3d = true
@@ -59,6 +62,7 @@ static func _studio(model: Node3D) -> SubViewport:
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	view.add_child(camera)
 	var box := _bounds(model)
+	box.size.y = minf(box.size.y, tallest)
 	var from := Basis(Vector3.UP, deg_to_rad(28.0)) * Vector3(0, 0.28, -1).normalized()
 	camera.transform = Transform3D(Basis(), box.get_center() + from * 20.0).looking_at(box.get_center())
 	# The largest reach of the box across the picture, so nothing is cut off and nothing is smaller than it must be.

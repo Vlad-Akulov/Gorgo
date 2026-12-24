@@ -41,7 +41,6 @@ inline constexpr float kJavelinBaseRange = 45.0f;  // metres
 inline constexpr int kBashBaseDamage = 40;
 inline constexpr int kJavelinBaseDamage = 33;
 
-inline constexpr float kPhalanxReach = 5.0f;  // metres between two Hoplites for them to stand as a phalanx
 inline constexpr float kShieldAura = 5.0f;  // metres: nothing the Spartan throws or shoots gets through this close to a Shieldwall
 inline constexpr float kBashPeriod = 2.5f;  // seconds between bashes
 inline constexpr uint8_t kBtnFire = 1, kBtnJump = 2, kBtnBash = 4, kBtnPlant = 8;

@@ -27,7 +27,7 @@ To try it, see [the playtest guide](../playtest-guide.md).
 | Trader | 2 (Athens 3) | 1 (Athens 0) |
 | Brute | 4 | 3, and 1 adamantium |
 | Drummer | 4 | 2 |
-| Hoplite | 3 and 1 Arm | 0 |
+| Pikeman | 3 and 1 Arm | 0 |
 
 Buildings: tooth field 6s 3w, Sawmill 4s, Barracks 5s 4w, Pit 9s 6w, Agora 6s, Farm 5s, Athenian Workshop 10s.
 Trade: an Arm 4s, Grain at a Farm 1s. All numbers live in `game/src/economy.cpp` and are guesses for a playtest.

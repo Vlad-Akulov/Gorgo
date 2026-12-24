@@ -21,7 +21,7 @@ const UnitStats kStats[] = {
     {80, 5.0f, 0.5f, 0, 1.0f, 0.5f, 70, 4.0f, 3},      // drummer: no attack, its beat speeds and strengthens the units near it
     {60, 5.5f, 0.45f, 0, 1.0f, 0.5f, 25, 3.0f, 2},     // trader: buys goods from the Spartan and carries them to the port
     {240, 7.5f, 0.5f, 24, 0.9f, 1.0f, 70, 3.0f, 3},    // mercenary (Guard): the Merchants' hired spear. Solid and hits hard
-    {320, 6.5f, 0.5f, 18, 1.0f, 0.7f, 70, 4.5f, 2},    // hoplite: Athens' citizen soldier, solid and quick enough to chase; costs an Arm as well as Bronze
+    {60, 4.5f, 0.55f, 10, 0.9f, 1.6f, 70, 4.5f, 1},    // pikeman (Hoplite): the spearman with a long pike and no shield, hits less hard, costs more (guess)
     {200, 3.0f, 0.9f, 35, 3.5f, 55.0f, 80, 8.0f, 3},    // ballista: slow, outranges his 45 m throw, costs a bar of adamantium (guess)
     {110, 10.0f, 0.4f, 18, 0.55f, 0.6f, 40, 2.0f, 2},  // cutthroat: hired knife, fast and frail, quick strikes (slower than a hero, 12 m/s)
 };
@@ -582,7 +582,7 @@ void Sim::follow_escort(Unit& u) {
         u.escort = 0;
         return;
     }
-    const bool shield = is_spearman(u.kind);  // it stays close, so that the cart is covered
+    const bool shield = u.kind == UnitKind::Shieldwall;  // it stays close, so that the cart is covered
     if (u.order == Unit::Order::Attack && !(shield && distance(u.pos, cart->pos) > kShieldAura)) return;  // busy defending it
     if (u.order == Unit::Order::Attack) u.order = Unit::Order::Idle, u.target = 0;
     if (distance(u.pos, cart->pos) <= (shield ? 2.5f : kEscortSlack)) return;
@@ -930,11 +930,9 @@ void Sim::bash_hit(Hero& h) {
         if (d > kBashReach + stats_of(u.kind).radius || dot(normalized(v), dir) < 0.35f) continue;
         u.pos = slide(u.pos, dir * kBashKnockback, stats_of(u.kind).radius);
         u.path.clear();
-        if (u.kind == UnitKind::Shieldwall) {  // rammed: stunned and spun round, so its back is to the Spartan
+        if (is_spearman(u.kind)) {  // rammed: stunned and spun round, so its back is to the Spartan
             u.shield_broken = u.stun = kShieldBreakTime;
             u.heading = std::atan2(dir.y, dir.x);
-        } else if (u.kind == UnitKind::Hoplite) {
-            u.shield_broken = kShieldBreakTime;  // knocked out of the phalanx
         }
         damage_unit(u, bash_damage(h.owner), h.owner);  // a shield does not help against being rammed
     }

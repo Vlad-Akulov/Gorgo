@@ -628,21 +628,18 @@ TEST(sim_a_lone_shieldwall_falls_only_once_it_is_bashed) {
     CHECK(kill_time("bash") < 20.0);
 }
 
-TEST(sim_a_bash_knocks_a_hoplite_out_of_the_phalanx) {
+TEST(sim_a_bash_stuns_an_athenian_pikeman_like_a_spearman) {
     Sim s(open_field());
     const uint8_t sp = s.add_player(Faction::Sparta, "s", false);
     const uint8_t th = s.add_player(Faction::Thebes, "t", false);
     s.begin_match();
     const Hero& hero = s.heroes().begin()->second;
     const uint32_t near = s.spawn_unit(th, UnitKind::Hoplite, hero.pos + Vec2{2.5f, 0});
-    const uint32_t behind = s.spawn_unit(th, UnitKind::Hoplite, hero.pos + Vec2{6.0f, 0});
-    CHECK(s.shielded(s.units().at(behind)));
     HeroInput in;
     in.buttons = kBtnBash;
     s.set_hero_input(sp, in);
     run(s, 0.6);
-    CHECK(s.units().at(near).shield_broken > 0);
-    CHECK(!s.shielded(s.units().at(behind)));  // its mate is out of it, so it stands alone
+    CHECK(s.units().at(near).stun > 0);
 }
 
 TEST(sim_a_bash_breaks_the_shield_for_a_few_seconds) {

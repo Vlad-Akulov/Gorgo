@@ -14,8 +14,8 @@ const SPECS_THEBES := [
 const SPECS_ATHENS := [
 	{"kind": 2, "key": "B", "name": "Agora", "what": "Workers, Traders, Slingers"},
 	{"kind": 7, "key": "V", "name": "Farm", "what": "Send Workers to grow Grain"},
-	{"kind": 8, "key": "N", "name": "Workshop", "what": "Turns Grain into Arms; raises Hoplites"},
-	{"kind": 9, "key": "K", "name": "Tannery", "what": "Works pelts into gear for Hoplites"},
+	{"kind": 8, "key": "N", "name": "Workshop", "what": "Turns Grain into Arms; raises Pikemen"},
+	{"kind": 9, "key": "K", "name": "Tannery", "what": "Works pelts into gear for Pikemen"},
 	{"kind": 10, "key": "M", "name": "Craftsman", "what": "Workers refine raw adamantium"},
 ]
 

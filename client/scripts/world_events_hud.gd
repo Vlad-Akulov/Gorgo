@@ -32,17 +32,17 @@ const WHAT := {
 }
 ## What each kind of seat can do about it: [Spartan seats, Thebes, anyone else (Merchants, spectators), Athens].
 const TIPS := {
-	1: ["Hunt them for the bounty before they reach the roads.", "Keep Traders and workers away from the pack.", "Wolves threaten caravans and Traders; the Gods can rouse them further.", "Hold your Traders close; Hoplites can guard the road."],
-	2: ["Be first to the crater alone: Drachma and Kleos.", "Hold the crater with three units and no hero: silver.", "Sell to whoever wins it.", "Three Hoplites with no hero nearby can hold the crater: silver."],
+	1: ["Hunt them for the bounty before they reach the roads.", "Keep Traders and workers away from the pack.", "Wolves threaten caravans and Traders; the Gods can rouse them further.", "Hold your Traders close; Pikemen can guard the road."],
+	2: ["Be first to the crater alone: Drachma and Kleos.", "Hold the crater with three units and no hero: silver.", "Sell to whoever wins it.", "Three Pikemen with no hero nearby can hold the crater: silver."],
 	3: ["Take shrines now: double Drachma and Kleos.", "The Spartan will race the shrines: set a trap.", "Watch who takes them: they will have money to spend.", "The hero will be busy at the shrines: a safe time to move Grain."],
-	4: ["Hold it alone for adamantium to sell.", "Hold it with troops: adamantium raises your best soldiers.", "The adamantium comes to market: watch who wins it.", "Send Hoplites: the adamantium is yours if you hold it."],
+	4: ["Hold it alone for adamantium to sell.", "Hold it with troops: adamantium raises your best soldiers.", "The adamantium comes to market: watch who wins it.", "Send Pikemen: the adamantium is yours if you hold it."],
 	5: ["Keep your goods; the dock is shut until it passes.", "Traders wait at the port; hold them back or guard them.", "Ships and caravans cannot sell at the port.", "Feed the Workshop instead: Arms still sell to Thebes."],
 	6: ["They are slow and you are not: raid now.", "Your troops wade: pull back or bunch up.", "Everyone wades: expect slow roads.", "Your Traders wade: guard them from the Spartan."],
-	7: ["Hold it alone and mend, or cut down whoever drinks there.", "Fight from the spring: hold it alone and your troops mend.", "Armies will gather there: watch the roads.", "Hold it with Hoplites and they mend."],
+	7: ["Hold it alone and mend, or cut down whoever drinks there.", "Fight from the spring: hold it alone and your troops mend.", "Armies will gather there: watch the roads.", "Hold it with Pikemen and they mend."],
 	8: ["Sell at the port, or ambush the road to it.", "Run your Traders to the port, under guard.", "The port road is crowded: a fine place to strike.", "Run your Traders to the port, under guard."],
 	9: ["Drive them off and reap the Drachma.", "Stand units in it for silver and wood.", "The winners will have money to spend.", "Stand units in it for silver."],
 	10: ["Hunt beasts for double bounty, and watch your health.", "Keep workers and Traders away from beasts.", "Guard your caravans from the beasts.", "Keep your Traders away from beasts."],
-	11: ["Hold it alone for Kleos.", "Hold it with troops for Kleos, and keep him out.", "See who takes it: that is the side to watch.", "Hold it with Hoplites for Kleos."],
+	11: ["Hold it alone for Kleos.", "Hold it with troops for Kleos, and keep him out.", "See who takes it: that is the side to watch.", "Hold it with Pikemen for Kleos."],
 	12: ["The Gods can do twice as much: keep moving.", "Spread your units: powers come cheap.", "The gods strike more often now: stay spread out.", "Spread your people: powers come cheap."],
 	13: ["Get out of any marked circle.", "Move workers and troops out of marked ground.", "Keep your guards out of marked ground.", "Move workers and Traders out of marked ground."],
 }
