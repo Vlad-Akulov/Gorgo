@@ -51,6 +51,7 @@ inline constexpr size_t kMaxPlayers = 8;
 inline constexpr float kAggroIdle = 30.0f;
 inline constexpr float kAggroAttackMove = 20.0f;
 inline constexpr float kLeash = 60.0f;
+inline constexpr float kCitySight = 45.0f;  // how far a city's units and buildings see (GameServerConfig::theban_view_m)
 inline constexpr float kBeastNotice = 12.0f;   // a soldier goes for a monster this close on its own
 inline constexpr float kBeastDefend = 30.0f;   // ... and this far off for one that is biting Workers or Traders
 inline constexpr float kBeastRaidS = 6.0f;     // how long after a bite it still counts

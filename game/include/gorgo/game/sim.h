@@ -1004,6 +1004,7 @@ private:
     void keep_clear(Unit& u, float dt);
     Vec2 wall_point(const Unit& u, Vec2 prey) const;
     void follow_path(Unit& u, float speed, float dt);
+    bool city_sees(uint8_t owner, Vec2 at) const;
     bool find_target(const Unit& u, float range, uint32_t& out) const;
     void separate_units();
     Unit* find_unit(uint32_t id);

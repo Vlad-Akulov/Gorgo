@@ -11,6 +11,23 @@ using namespace tuning;
 
 // ---- units ---------------------------------------------------------------------
 
+// Whether a city has eyes on a spot: a unit or building of its own, or of the other city while the two are not at war.
+bool Sim::city_sees(uint8_t owner, Vec2 at) const {
+    const auto city = [](Faction f) { return f == Faction::Thebes || f == Faction::Athens; };
+    if (owner >= players_.size() || !city(players_[owner].faction)) return true;  // only the cities live in fog
+    const Faction mine = players_[owner].faction;
+    const auto ours = [&](uint8_t p) {
+        if (p >= players_.size()) return false;
+        const Faction f = players_[p].faction;
+        return f == mine || (city(f) && trade_open(mine, f));
+    };
+    for (const auto& [id, u] : units_)
+        if (u.hp > 0 && ours(u.owner) && distance(u.pos, at) <= (u.kind == UnitKind::Ballista ? stats_of(u.kind).reach + 3.0f : kCitySight)) return true;
+    for (const auto& [id, b] : buildings_)
+        if (ours(b.owner) && distance(b.pos, at) <= kCitySight) return true;
+    return false;
+}
+
 bool Sim::find_target(const Unit& u, float range, uint32_t& out) const {
     float best = 1e30f;
     bool found = false;
@@ -299,6 +316,18 @@ void Sim::tick_unit(Unit& u, float dt) {
                 // The monster they went for is dead or gone: back to where they stood.
                 if (u.hunting && !u.resume_attack_move && !u.escort && !deep && distance(u.pos, u.post) > kArriveRadius) u.order = Unit::Order::Move, u.goal = u.post, u.stall_clock = 0, u.stall_ref = u.pos;
                 u.hunting = false;
+                return;
+            }
+            // A city cannot follow what it can no longer see: it makes for where that was last seen, and no farther.
+            if ((hero || foe) && distance(u.pos, tpos) > kCitySight && !city_sees(u.owner, tpos)) {
+                u.target = 0;
+                u.hunting = false;
+                u.path.clear();
+                u.repath_in = 0;
+                u.stall = 0;
+                if (u.resume_attack_move) u.order = Unit::Order::AttackMove;
+                else u.order = Unit::Order::Move, u.goal = nearest_open(u.pos + normalized(tpos - u.pos) * kCitySight);  // where it left their sight
+                u.stall_clock = 0, u.stall_ref = u.pos;
                 return;
             }
             // A monster can run or wander a long way: one who went for it unasked does not follow it over the whole map.

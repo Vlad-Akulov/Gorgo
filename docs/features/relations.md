@@ -6,7 +6,7 @@ seat's settings are public (the panel shows what each faction holds toward you).
 
 | Setting | What it does |
 |---|---|
-| Enemy | Your units, towers and guards attack that faction on sight (units, heroes, Standards; buildings when nobody is left to fight). Trade between you is shut; between Thebes and Athens, shared sight ends too (either side is enough). |
+| Enemy | Your units, towers and guards attack that faction on sight (units, heroes, Standards; buildings when nobody is left to fight). Trade between you is shut; between Thebes and Athens, shared sight ends too (either side is enough). A city's fighters give up a chase once nothing of theirs can see the prey, and walk to where they lost it. |
 | Neutral | They hold fire. When that faction hits something of yours, you turn enemy by yourself. |
 | Friendly | They never attack, and your weapons and powers pass that faction by. If it hits you, you are warned and nothing changes. |
 
@@ -23,8 +23,7 @@ A pact needs both cities not to be enemies; turning enemy while it runs breaks i
 ## Per seat
 - **Spartan**: aims by hand, so only *friendly* changes anything for his own weapons. His pelt and adamantium sales
   stay open whatever the settings.
-- **Gods**: powers pass over friends and strike everyone else. Blows from the Gods never change anyone's setting. A city
-  that declares the Gods enemy can make no offering at Delphi.
+- **The Gods** have no seat and no row in the panel: the game plays them.
 - **Merchants**: guards follow the setting; an enemy city can hire no guards and gets no imports. The Exchange itself
   stays open.
 
