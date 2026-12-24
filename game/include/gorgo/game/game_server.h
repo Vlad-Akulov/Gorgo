@@ -56,14 +56,14 @@ struct GameServerConfig {
     bool maze = false;
     bool hades = false;  // the trial underworld (--hades); needs the maze
     uint32_t maze_season = 0;
-    // Kleos the Spartans earn the first time a hero reaches the chamber each match (guess).
-    int maze_chamber_kleos = 30;
+    // Kleos the Spartans earn the first time a hero reaches the chamber on a visit (guess).
+    int maze_chamber_kleos = 20;
     // Each Thread shard vault (four per Labyrinth): Kleos, Drachma and monster goods for the Spartan who opens it (guesses).
-    int maze_vault_kleos = 12, maze_vault_drachma = 40, maze_vault_goods = 2;
-    int maze_exit_kleos = 20, maze_exit_drachma = 80, maze_exit_goods = 3;  // finding the way out (guesses)
-    int maze_deed_drachma = 30, maze_deed_kleos = 5;  // on top, per den beast slain and hoard or vault emptied that visit (guesses)
+    int maze_vault_kleos = 20, maze_vault_drachma = 120, maze_vault_goods = 4;
+    int maze_exit_kleos = 35, maze_exit_drachma = 250, maze_exit_goods = 8;  // finding the way out (guesses)
+    int maze_deed_drachma = 75, maze_deed_kleos = 8;  // on top, per den beast slain and hoard or vault emptied that visit (guesses)
     int maze_unit_hoard_silver = 8;  // to the owner of a unit cast below that reaches a treasure room (guess)
-    int maze_hoard_drachma = 25, maze_hoard_goods = 1, maze_shrine_kleos = 3;  // treasure and shrine rooms (guesses)
+    int maze_hoard_drachma = 75, maze_hoard_goods = 3, maze_shrine_kleos = 3;  // treasure and shrine rooms (guesses)
     // A hero's treasure is carried, not paid: each further room on a visit is worth another share (up to
     // maze_haul_shares of them), a gate banks it, the way out adds to it, a goring spills some and death all (guesses).
     int maze_haul_shares = 3, maze_haul_exit_pct = 150, maze_haul_spill_pct = 50;
