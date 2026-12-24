@@ -72,6 +72,7 @@ private:
     void think_thebes(Sim& sim, uint8_t player);
     void think_gods(Sim& sim, uint8_t player);
     void think_merchants(Sim& sim, uint8_t player);
+    static bool pact_wants(const Sim& sim, uint8_t player, PactTask task);  // it has a pact under way for this
     void route_caravans(Sim& sim, uint8_t player);  // send idle caravans out
     void think_athens(Sim& sim, uint8_t player);
     void thebes_escorts(Sim& sim, uint8_t player);  // a Shieldwall walks with each Trader: its aura covers the cart

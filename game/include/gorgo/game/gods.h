@@ -130,8 +130,8 @@ inline constexpr TaskPrice kTaskPrices[] = {
     {Faction::Thebes, PactTask::BeaconLit, 1, 180},  {Faction::Thebes, PactTask::Cargo, 10, 24},
     {Faction::Thebes, PactTask::Standards, 120, 2},  {Faction::Thebes, PactTask::Raise, 10, 18},
     {Faction::Athens, PactTask::Raise, 10, 18},      {Faction::Athens, PactTask::Cargo, 3, 70},
-    {Faction::Athens, PactTask::ArmsForged, 8, 24},  {Faction::Merchants, PactTask::Cargo, 3, 60},
-    {Faction::Merchants, PactTask::Counter, 0.65f, 280}, {Faction::Merchants, PactTask::Raise, 30, 6},
+    {Faction::Athens, PactTask::ArmsForged, 11, 18},  {Faction::Merchants, PactTask::Cargo, 4, 45},
+    {Faction::Merchants, PactTask::Counter, 1.3f, 140}, {Faction::Merchants, PactTask::Raise, 20, 6},
 };
 // What one unit of a boon is worth, the most a seat may hold of it over a match, and the step amounts come in.
 struct BoonPrice {
