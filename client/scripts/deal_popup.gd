@@ -5,18 +5,22 @@ extends CanvasLayer
 ## Rows: objective kind 9 = [id, 9, seat, pact_id, time_left_pct, state, done]; state 0 offered, 1 under way, 2 won, +4 = the Gods'.
 
 const IconButton := preload("res://scripts/ui/icon_button.gd")
-const TASK_SYMBOLS := ["hounds", "swords", "offering", "maze", "queue", "goods", "flag", "pop", "arms", "silver", "home", "swords"]
-const BOON_SYMBOLS := ["bow", "swords", "phalanx", "health", "home", "march", "flag", "workshop", "trident", "exchange", "bow"]
+const TASK_SYMBOLS := ["hounds", "swords", "offering", "maze", "queue", "goods", "flag", "pop", "arms", "silver", "home", "swords", "moon", "storm", "offering"]
+const BOON_SYMBOLS := ["bow", "swords", "phalanx", "health", "home", "march", "flag", "workshop", "trident", "exchange", "bow", "march", "hounds", "comet"]
 ## The words for a pact's terms. Tasks and boons number as PactTask and PactBoon in game/include/gorgo/game/gods.h.
 const TASKS := ["Slay %d beasts or monsters", "Slay %d enemy soldiers", "Put out %d beacon(s)", "Take %d treasure(s) in the Labyrinth (you are dropped in at once)",
 	"Keep a beacon lit for %d s", "Deliver %d cargo", "Raze %d Standard(s)", "Raise %d more people", "Forge %d Arms", "Earn %d silver from your cut at the counter",
-	"Send Workers or Traders to the far shrine, south-west, to hand over %d wood", "Lead %d Brutes to the altar before Athens as a sacrifice"]
+	"Send Workers or Traders to the far shrine, south-west, to hand over %d wood", "Lead %d Brutes to the altar before Athens as a sacrifice",
+	"Stand %d Pikemen together at the shrine marked on your map", "Lead %d hired blades to the shrine marked on your map, and give them up", "Stand at the shrine marked on your map for %d seconds"]
 const BOONS := [["Artemis' Hunt", "every shot looses %d more javelin or arrow, every cut is followed by another"], ["Ares' Wrath", "your blows and javelins do %d%% more damage"],
 	["Athena's Aegis", "you take %d%% less damage"], ["Asclepius' Vigour", "you have %d%% more health"], ["Hestia's Hearth", "room for %d more people"],
 	["Hermes' Road", "what the Spartan sells you earns you %d%% of its price back"], ["Ares' Banner", "your soldiers have %d%% more health"],
 	["Hephaestus' Forge", "your Workshops work %d%% faster"], ["Poseidon's Tide", "your caravans and guards move %d%% faster"],
 	["The Builders' Road", "a new trade post stands by that shrine, and every one of yours who falls gives back what they cost"],
-	["Ares' Sure Bolts", "your ballistas reach twice as far and their bolts follow the Spartan"]]
+	["Ares' Sure Bolts", "your ballistas reach twice as far and their bolts follow the Spartan"],
+	["Hermes' Sandals", "everyone of yours walks a third faster"],
+	["The Cyclopes' Oath", "two Cyclopes stand guard for you, each worth five of your blades"],
+	["The Titan's Bargain", "you give up half your health for good, and your javelins hit twice as hard"]]
 
 
 ## The terms packed into a pact row's y (game_server.cpp).

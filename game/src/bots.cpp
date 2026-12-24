@@ -63,6 +63,7 @@ void Bot::think(Sim& sim, uint8_t player) {
     if (sim.pigs()) return run_from_the_feast(sim, player);
     if (sim.gaze() != 0) return hold_still(sim, player);
     answer_deals(sim, player);
+    if (clock_ >= next_works_) next_works_ = clock_ + 0.5, do_works(sim, player);
     if (p->faction == Faction::Thebes || p->faction == Faction::Athens) safe_passage(sim, player), hired_guard(sim, player);
     if (p->faction == Faction::Merchants) safe_passage(sim, player);
     if (p->faction == Faction::Thebes || p->faction == Faction::Athens) rivalry(sim, player);
@@ -1060,21 +1061,27 @@ void Bot::route_traders(Sim& sim, uint8_t player) {
 
 // ---- Thebes: raise units, gather a wave, send shields and brutes at the front, runners wide --------
 
-void Bot::thebes_works(Sim& sim, uint8_t player) {
+void Bot::do_works(Sim& sim, uint8_t player) {
     const Sim::Deal* work = nullptr;
     for (const auto& d : sim.deals())
-        if (d.active && d.target == player && (d.terms.task == PactTask::ShrineWood || d.terms.task == PactTask::Sacrifice)) work = &d;
-    const bool altar = work && work->terms.task == PactTask::Sacrifice;
+        if (d.active && d.target == player && d.terms.task >= PactTask::ShrineWood && d.terms.task != PactTask::BloodPrice) work = &d;  // (the Spartan's is an errand)
+    const PactTask task = work ? work->terms.task : PactTask::ShrineWood;
+    const bool altar = task == PactTask::Sacrifice || task == PactTask::Tithe;
     for (auto it = work_hands_.begin(); it != work_hands_.end();) {
         const auto u = sim.units().find(*it);
         if (!work || u == sim.units().end() || u->second.hp <= 0) dispatched_.erase(*it), it = work_hands_.erase(it);
         else ++it;
     }
     if (!work) return;
-    const size_t want = altar ? size_t(std::max(0.0f, float(work->terms.goal) - work->done)) : 3;
-    const UnitKind kind = altar ? UnitKind::Brute : UnitKind::Worker;
+    const size_t want = altar ? size_t(std::max(0.0f, float(work->terms.goal) - work->done)) : task == PactTask::Muster ? size_t(work->terms.goal) : 3;
+    const auto fits = [&](const Unit& u) {
+        if (task == PactTask::Sacrifice) return u.kind == UnitKind::Brute;
+        if (task == PactTask::Tithe) return (u.kind == UnitKind::Guard || u.kind == UnitKind::Cutthroat) && !u.giant;
+        if (task == PactTask::Muster) return u.kind == UnitKind::Shieldwall || u.kind == UnitKind::Hoplite;
+        return u.kind == UnitKind::Worker;
+    };
     for (const auto& [id, u] : sim.units())
-        if (work_hands_.size() < want && u.owner == player && u.hp > 0 && u.kind == kind) work_hands_.insert(id), dispatched_.insert(id);
+        if (work_hands_.size() < want && u.owner == player && u.hp > 0 && fits(u)) work_hands_.insert(id), dispatched_.insert(id);
     const Vec2 site = sim.work_site(work->terms.task);
     for (uint32_t id : work_hands_) {
         const Unit& u = sim.units().at(id);
@@ -1091,7 +1098,6 @@ void Bot::thebes_works(Sim& sim, uint8_t player) {
 void Bot::think_thebes(Sim& sim, uint8_t player) {
     if (clock_ < next_decision_) return;
     next_decision_ = clock_ + 0.5;
-    thebes_works(sim, player);
     task_workers(sim, player);
     route_traders(sim, player);
     thebes_arms(sim, player);
@@ -1550,6 +1556,8 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
             for (const auto& [uid, u] : sim.units())
                 if (u.hp > 0 && !sim.friendly(u.owner, h.owner) && !sim.shielded(u)) nearer(u.pos, uid);
             if (id) return at(Errand::Raid, spot, 14.0f, id), plan;
+        } else if (d.terms.task == PactTask::BloodPrice) {
+            return at(Errand::Beacon, sim.work_site(d.terms.task), 3.0f, 1), plan;
         } else if (d.terms.task == PactTask::Douse) {
             for (const Beacon& bc : sim.beacons())
                 if (bc.lit && crowd_at(sim, bc.pos, 14.0f, nullptr, &h) <= 4) nearer(bc.pos, bc.id);

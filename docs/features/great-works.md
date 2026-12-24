@@ -11,9 +11,12 @@ costs nothing beyond what was already paid.
 | Seat | Work | Price | Reward |
 | --- | --- | --- | --- |
 | Thebes | The Builders' Road | 50 wood, handed over by Workers or Traders standing at the south-west shrine (about 2 a second each) | a new trade post there; every Theban who falls refunds what they cost |
+| Athens | Hermes' Sandals | 4 Pikemen standing together at the shrine farthest from Athens | everyone of theirs walks 35% faster |
+| Corinth | The Cyclopes' Oath | 3 hired blades led to the shrine farthest from the counter, where they are gone | two Cyclopes: five times the health and three times the blow of a mercenary |
+| Sparta | The Titan's Bargain | the Spartan stands 10 s at the shrine farthest from his camp | half his health for good, and his javelins hit twice as hard. He keeps his shield |
 | Thebes | Ares' Sure Bolts | 3 Brutes led to the altar in front of Athens, where they are gone | ballistas reach twice as far; their bolts follow the Spartan (a shield or a wall still stops them) |
 
-Athens, Corinth and Sparta have no great works yet: their turns bring ordinary pacts.
+Each seat is offered each of its works once; after that its turns bring ordinary pacts.
 
 Code: `game/src/great_works.cpp`; the site marker is `kObjWork` (`_draw_works` in `god_fx.gd`). All numbers are
 unplayed guesses (`WorldEventConfig`).

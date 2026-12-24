@@ -261,7 +261,7 @@ void Sim::tick_unit(Unit& u, float dt) {
     if (u.escort) follow_escort(u);
     const float beat = drum_strength(u);  // friendly drummers in earshot
     const float beat_speed = 1.0f + 0.01f * float(config_.abilities.drum_speed_pct) * beat;
-    const int beat_damage = int(float(s.damage) * (1.0f + 0.01f * float(config_.abilities.drum_damage_pct) * beat));
+    const int beat_damage = int(float(s.damage) * (1.0f + 0.01f * float(config_.abilities.drum_damage_pct) * beat)) * (u.giant ? config_.world_events.cyclops_hit_times : 1);
 
     if (deep && (u.kind == UnitKind::Worker || u.kind == UnitKind::Trader)) {  // no work down here: orders only
         if (u.order == Unit::Order::Idle) return;

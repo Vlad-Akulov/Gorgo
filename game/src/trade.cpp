@@ -54,11 +54,11 @@ bool Sim::unit_unlocked(uint8_t player, UnitKind kind) const {
 int Sim::hero_max_hp(uint8_t player) const {
     int hp = kHeroBaseHp + config_.trade.hero_hp_per_level * upgrade_level(player, Item::HeroHp);
     hp = hp * (100 + boon(player, PactBoon::Health)) / 100;
-    return hp;
+    return blessed(player, PactBoon::Titan) ? hp / 2 : hp;
 }
 int Sim::javelin_damage(uint8_t player) const {
     const int d = kJavelinBaseDamage + config_.trade.javelin_damage_per_level * upgrade_level(player, Item::JavelinDamage);
-    return d * (100 + boon(player, PactBoon::Damage)) / 100;
+    return d * (100 + boon(player, PactBoon::Damage)) / 100 * (blessed(player, PactBoon::Titan) ? 2 : 1);
 }
 float Sim::javelin_period(uint8_t player) const {
     const int cut = std::min(60, config_.trade.javelin_cooldown_cut_pct * upgrade_level(player, Item::JavelinSpeed));

@@ -621,14 +621,15 @@ func _on_world(w) -> void:
 			ents.erase(id)
 			selected.erase(id)
 		var fresh := not ents.has(id)
-		var e := _ensure(id, "unit", kind, Models.unit_entity(kind, owner), city, own)
+		var giant := (int(row[7]) & 0x08) != 0  # schema.h kOrderGiant: a Cyclops
+		var e := _ensure(id, "unit", kind, "monster_cyclops" if giant else Models.unit_entity(kind, owner), city, own)
 		e["owner"] = owner
 		if fresh:
 			Models.dress_unit(e.model, kind, owner)
-		_set_state(e, Vector3(float(row[1]), _gy(float(row[1]), float(row[2])), float(row[2])), float(row[4]), int(row[3]), MAX_HP["unit%d" % kind], int(row[6]))
+		_set_state(e, Vector3(float(row[1]), _gy(float(row[1]), float(row[2])), float(row[2])), float(row[4]), int(row[3]), MAX_HP["unit%d" % kind] * (5 if giant else 1), int(row[6]))
 		e["strike"] = (int(row[6]) & 0x08) != 0  # schema.h kFlagStrike
 		var precious := Models.precious(int(row[7]))
-		var order := int(row[7]) & 0x0F  # 4: standing, but a Worker with a job or a Trader with a route
+		var order := int(row[7]) & 0x07  # 4: standing, but a Worker with a job or a Trader with a route
 		e["order"] = 0 if order == 4 else order
 		e["busy"] = order == 4
 		Circe.dress(e.node, [e.model], swine and float(row[1]) < 2048.0, city)

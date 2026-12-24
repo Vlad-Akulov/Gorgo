@@ -356,6 +356,7 @@ void GameServer::publish() {
                   (u.order == Unit::Order::Attack && u.cooldown > 0 && u.cooldown <= kStrikeLead ? kFlagStrike : 0) |
                   (u.chill > 0 ? kFlagChilled : 0) | (u.burn > 0 ? kFlagBurning : 0);
         s.order = uint8_t((u.order == Unit::Order::Idle && (u.job || u.route[0]) ? kOrderBusy : uint8_t(u.order)) | (u.ore ? kOrderOre : 0) | (u.bar ? kOrderBar : 0) | (u.fire > 0 ? kOrderFire : 0));
+        if (u.giant) s.order |= kOrderGiant;
         if (u.stone > 0) s.order |= kOrderStone, s.flags = uint8_t(s.flags & ~(kFlagMoving | kFlagAttacking | kFlagStrike | kFlagWindup));
         s.owner = u.owner;
         s.pack(out);
@@ -577,7 +578,7 @@ void GameServer::publish() {
         upsert(l.id, kTypeObjective, buf, kNodeStateSize, l.pos, 0, Faction::None);
     }
     for (const Sim::Deal& d : sim_->deals()) {  // kind 29: where a great work is being done
-        if (!d.active || (d.terms.task != PactTask::ShrineWood && d.terms.task != PactTask::Sacrifice)) continue;
+        if (!d.active || d.terms.task < PactTask::ShrineWood) continue;
         const Vec2 at = sim_->work_site(d.terms.task);
         NodeState s;
         s.x_cm = to_cm(at.x), s.y_cm = to_cm(at.y);

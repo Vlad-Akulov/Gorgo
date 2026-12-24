@@ -329,6 +329,7 @@ struct Unit {
     float hurt = 0;
     float stun = 0;            // seconds left stunned by a war cry: no moving, no attacking
     float stone = 0;           // seconds left as stone (Gorgon's gaze)
+    bool giant = false;        // one of Corinth's Cyclopes
     float swing = 0;           // drunk: seconds to its next blow at a neighbour
     bool braced = false;       // told to stop while her eye stirred: holds still, then carries on with its order
     float burn = 0, burn_acc = 0;  // seconds of burning left, and damage not yet dealt
@@ -625,6 +626,7 @@ public:
     int hands_on(uint32_t job) const;  // living Workers given this job, there or walking
     // Test hook: hurts a hero as an enemy would (respawn protection and the diminishing reward apply).
     void damage_hero_for_tests(uint32_t hero_id, int amount);
+    void place_hero_for_tests(uint32_t hero_id, Vec2 at) { heroes_.at(hero_id).pos = at; }
     // Puts a unit on the map without going through a tooth field (tests only).
     void give_goods_for_tests(uint8_t player, int n) { if (player < players_.size()) players_[player].goods = n; }
     void place_unit_for_tests(uint32_t id, Vec2 at) { units_.at(id).pos = units_.at(id).seen = at; }
@@ -984,7 +986,7 @@ private:
     float lean_left_ = 0;  // Bad harvest: the Spartan's and the Merchants' earnings
     // (What the Gods lay on everyone passes their friends by; a broken vow's curse does not.)
     bool gods_spare_side(Faction f) const;
-    float god_pace(uint8_t owner) const { return (slow_left_ > 0 && !gods_spare(owner) ? float(config_.gods.lame_speed_pct) / 100.0f : 1.0f) * float(event_pct(WorldEventKind::Downpour)) / 100.0f; }
+    float god_pace(uint8_t owner) const { return (owner < players_.size() && blessed(owner, PactBoon::Swift) ? float(config_.world_events.muster_speed_pct) / 100.0f : 1.0f) * (slow_left_ > 0 && !gods_spare(owner) ? float(config_.gods.lame_speed_pct) / 100.0f : 1.0f) * float(event_pct(WorldEventKind::Downpour)) / 100.0f; }
     float forge_wrath_left_ = 0;  // Athens broke a vow: theirs alone is halved
     float athens_mult(uint8_t owner) const { return (lean_left_ > 0 && !gods_spare(owner)) || forge_wrath_left_ > 0 ? float(config_.gods.harvest_income_pct) / 100.0f : 1.0f; }
     std::vector<Vec2> sea_lane_;  // the water the Merchants' ships sail: from the port's berth out to sea (empty: no water there)
