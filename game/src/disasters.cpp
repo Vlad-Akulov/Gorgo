@@ -173,10 +173,51 @@ void Sim::call_feast() {
     }
 }
 
+void Sim::bury(Vec2 at) {
+    if (in_maze(at)) return;
+    graves_.push_back(at);
+    if (graves_.size() > size_t(std::max(1, config_.world_events.dead_max))) graves_.erase(graves_.begin());
+}
+
+// Where they fell, and if too few have fallen, round the living.
+void Sim::raise_dead() {
+    const WorldEventConfig& c = config_.world_events;
+    std::vector<Vec2> spots = graves_;
+    std::vector<Vec2> living;
+    for (const auto& [id, u] : units_)
+        if (u.hp > 0 && !in_maze(u.pos)) living.push_back(u.pos);
+    for (const auto& [id, h] : heroes_)
+        if (h.alive && !in_maze(h.pos)) living.push_back(h.pos);
+    while (spots.size() < size_t(c.dead_min) && !living.empty()) {
+        const Vec2 by = living[std::min(living.size() - 1, size_t(world_rand() * float(living.size())))];
+        const float a = 6.2831853f * world_rand(), far = 22.0f + 18.0f * world_rand();
+        spots.push_back(by + Vec2{std::cos(a), std::sin(a)} * far);
+    }
+    for (const Vec2 at : spots) {
+        Beast b;
+        b.id = new_id();
+        b.kind = kSpartos;
+        b.home = b.pos = map_->nearest_walkable(at);
+        b.hp = c.dead_hp;
+        b.summoned = b.feast = b.restless = b.risen = true;
+        b.pile = c.dead_warn_s, b.alt = 2;  // bones on the ground until the warning is over
+        beasts_[b.id] = b;
+    }
+    graves_.clear();
+    larder_.assign(players_.size(), 0);  // the dead take at most half of a side: nobody is left with nothing
+    for (const auto& [id, u] : units_)
+        if (u.hp > 0 && u.owner < larder_.size()) ++larder_[u.owner];
+    for (int& n : larder_) n /= 2;
+}
+
 void Sim::tick_feast(float dt) {
     const WorldEventConfig& c = config_.world_events;
     for (auto& [id, b] : beasts_) {
         if (!b.feast || b.hp <= 0) continue;
+        if (b.pile > 0) {
+            if ((b.pile -= dt) <= 0) b.pile = 0, b.alt = 0, b.chasing = true;
+            continue;
+        }
         b.repath_in -= dt;
         if ((b.rest -= dt) > 0) continue;  // feeding
         Unit* meat = nullptr;
@@ -189,9 +230,16 @@ void Sim::tick_feast(float dt) {
         if (!meat && !man) continue;
         const Vec2 at = man ? man->pos : meat->pos;
         if (best <= beast_radius(b) + 1.2f) {
-            b.rest = c.feast_eat_s;
+            b.rest = b.restless ? c.dead_bite_s : c.feast_eat_s;
             b.path.clear();
-            if (man) damage_hero(*man, c.feast_hero_bite, 0, false, 255);
+            if (b.restless) {
+                if (man) damage_hero(*man, c.dead_hero_bite, 0, false, 255);
+                else {
+                    damage_unit(*meat, c.dead_bite, 255);
+                    if (meat->hp <= 0) --larder_[meat->owner];
+                }
+            }
+            else if (man) damage_hero(*man, c.feast_hero_bite, 0, false, 255);
             else {
                 damage_unit(*meat, std::max(1, (stats_of(meat->kind).hp + unit_hp_bonus(meat->owner, meat->kind)) * c.feast_bite_pct / 100), 255);
                 if (meat->hp <= 0) --larder_[meat->owner];
@@ -202,7 +250,7 @@ void Sim::tick_feast(float dt) {
             b.path = map_->find_path(b.pos, at, beast_radius(b));
             b.repath_in = 0.7f;
         }
-        float step = (man ? c.feast_hero_speed : c.feast_speed) * dt;
+        float step = (b.restless ? c.dead_speed : man ? c.feast_hero_speed : c.feast_speed) * dt;
         while (step > 0 && !b.path.empty()) {
             const Vec2 to = b.path.front() - b.pos;
             const float d = length(to);

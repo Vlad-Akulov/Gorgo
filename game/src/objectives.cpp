@@ -439,6 +439,10 @@ bool Sim::hit_beast(uint32_t id, int damage, uint8_t attacker, int head) {
         b.combo = 0, b.combo_bit = false, b.rock_left = 0;
         return true;
     }
+    if (b.hp <= 0 && b.restless) {  // back to bones: no bounty for the already dead
+        b.hp = 0, b.chasing = false;
+        return true;
+    }
     if (b.hp <= 0) {
         if (attacker < players_.size() && players_[attacker].faction == Faction::Sparta) {  // what a harpy took falls with it
             players_[attacker].drachma += b.loot_drachma;

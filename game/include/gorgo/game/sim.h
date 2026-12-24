@@ -1021,6 +1021,9 @@ private:
     std::vector<TileEdit> flood_;  // where the rivers are about to run
     size_t flooded_tiles_ = 0;
     bool flood_done_ = false;
+    void raise_dead();
+    void bury(Vec2 at);          // remember where someone fell
+    std::vector<Vec2> graves_;   // the latest `dead_max` of them
     void tick_circe(WorldEvent& e, float dt);
     void call_feast();
     void end_circe();
