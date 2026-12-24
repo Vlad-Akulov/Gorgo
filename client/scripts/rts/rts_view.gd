@@ -71,6 +71,8 @@ var _work_sites: Array = []  # mines, sawmills and farms that stand: idle Worker
 var ents := {}          # id -> {node, kind, group, owner, target, heading, hp, own, px, pz}
 var selected := {}      # unit id -> true
 var selected_field := 0
+const FIRE_CODE := 64  # weapons.h kFireCode
+var _fireballs := {}  # projectile id -> the ball in the air
 var rallies := {}  # building id -> where we told its new units to gather
 var _rally_flag: Node3D
 var _tripods: Array[Node3D] = []  # offerings burning at the cities' homes
@@ -541,6 +543,9 @@ func _on_new_match() -> void:
 	selected.clear()
 	selected_field = 0
 	rallies.clear()
+	for f in _fireballs.values():
+		f.node.queue_free()
+	_fireballs.clear()
 	inspected = {}
 	delphi_rests_until = 0
 	for stand in _tripods:
@@ -1415,6 +1420,17 @@ func _on_event(ev) -> void:
 		return
 	var t := str(ev.get("type", ev.get("t", ""))).to_lower()
 	var p := _event_xy(ev)
+	if t == "proj_launch":
+		if int(ev.get("b", 0)) == FIRE_CODE:
+			_fireball(ev)
+		return
+	if t == "proj_land":
+		var ball: Dictionary = _fireballs.get(int(ev.get("a", 0)), {})
+		if not ball.is_empty():
+			_fireballs.erase(int(ev.get("a", 0)))
+			ball.node.queue_free()
+			_burst(p, Color(1.0, 0.45, 0.05), 1.6)  # the ground it burns (objectives.h kFireBurst)
+		return
 	if t == "mine_changed":
 		var owner := int(ev.get("b", 0))
 		hud.toast("A silver mine was claimed by Thebes" if owner == 2 else "A silver mine was stripped by the Spartan")
@@ -1502,6 +1518,33 @@ func _burst(pos: Vector3, color: Color, size: float) -> void:
 	t.tween_property(m, "albedo_color:a", 0.0, 0.35)
 	t.chain().tween_callback(mi.queue_free)
 
+## The Hydra's fireball in flight, so that an army can see it coming (the Spartan's view draws its own).
+func _fireball(ev: Dictionary) -> void:
+	var at := _event_xy(ev)
+	var value := int(ev.get("value", 0))
+	var speed := float(value & 0xFFFF) / 10.0
+	var pitch := deg_to_rad(float((value >> 16) - 900) / 10.0)
+	var d := Vector2(float(ev.get("dx", 1.0)), float(ev.get("dy", 0.0)))
+	var mi := MeshInstance3D.new()
+	var ball := SphereMesh.new()
+	ball.radius = 0.6  # larger than in the Spartan's view: seen from far overhead
+	ball.height = 1.2
+	mi.mesh = ball
+	mi.material_override = _mat(Color(1.0, 0.55, 0.05), 3.0)
+	mi.position = Vector3(at.x, _gy(at.x, at.z) + 2.0, at.z)
+	add_child(mi)
+	_fireballs[int(ev.get("a", 0))] = {"node": mi, "v": Vector3(d.x * cos(pitch) * speed, sin(pitch) * speed, d.y * cos(pitch) * speed), "left": 4.0}
+
+func _fly_fireballs(dt: float) -> void:
+	for id in _fireballs.keys():
+		var f: Dictionary = _fireballs[id]
+		f.v.y -= 2.0 * dt  # weapons.h kFireShot
+		f.node.position += f.v * dt
+		f.left -= dt
+		if f.left <= 0:  # its landing went unheard
+			f.node.queue_free()
+			_fireballs.erase(id)
+
 func _javelin(from: Vector3, ev: Dictionary) -> void:
 	var dir := Vector3(float(ev.get("dx", ev.get("dir_x", 1.0))), 0, float(ev.get("dy", ev.get("dir_y", 0.0))))
 	if dir.length() < 0.01:
@@ -1528,6 +1571,7 @@ func _process(dt: float) -> void:
 		return
 	_pan(dt)
 	_apply_camera()
+	_fly_fireballs(dt)
 	if lost_map != null and net != null:
 		lost_map.only_owner = net.me_player
 		# Top right for the cities (their panels are on the left), top left for the Merchants (their counter is on the right).

@@ -15,7 +15,7 @@ a throw the one it is flying at, a swing or thrust the one you face. It dies whe
   in a close fight something is always coming.
 - **Two heads breathe fire** (the outer two, orange bars). Fire gathers in the mouth for a second, then a fireball
   flies at where you stood. Step aside or raise the shield. A shield raised just in time throws it back. They reach
-  18 m, and the burst burns units standing round where it lands. The strategy views show the heads and bars but not
+  18 m, and the burst burns units standing round where it lands. The strategy views show the heads, the bars and
   the fireballs in flight.
 - **Cut heads grow back.** 10 s after the last one came off, every open stump grows whole again, unless the Spartan
   **bashes** it up close (or it is burning). Seared heads stay off. A head that was only wounded stays wounded.
