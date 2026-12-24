@@ -64,6 +64,9 @@ TEST(pacts_an_offer_from_the_gods_costs_devotion_and_a_refusal_refunds_it) {
 TEST(pacts_a_rolled_task_is_worth_what_its_boon_is_and_offers_differ) {
     Rig r;
     std::set<std::tuple<int, int, int, int>> seen;
+    // Mid-match: an army to cut into and a beacon to put out.
+    for (int i = 0; i < kPactMinSoldiers; ++i) r.sim.spawn_unit_for_tests(r.th, UnitKind::Runner, r.sim.map().start("thebes"));
+    r.sim.light_beacon_for_tests(0);
     for (const uint8_t seat : {r.sp, r.th})
         for (int i = 0; i < 200; ++i) {
             const auto t = r.sim.roll_pact(seat);
@@ -222,4 +225,21 @@ TEST(pacts_boons_add_up_to_no_more_than_a_seat_may_hold) {
     CHECK_EQ(r.sim.armor_pct(r.sp), armour0 + 20);
     CHECK_EQ(r.sim.hero_max_hp(r.sp), hp0);
     for (int i = 0; i < 300; ++i) CHECK(r.sim.roll_pact(r.sp)->boon != PactBoon::Damage);  // full: not offered again
+}
+
+// Only what can be done is asked (docs/features/god-pacts.md).
+TEST(pacts_soldiers_and_beacons_are_only_asked_when_there_are_some) {
+    Rig r;
+    auto asked = [&](uint8_t seat, PactTask t) {
+        for (int i = 0; i < 300; ++i)
+            if (const auto x = r.sim.roll_pact(seat); x && x->task == t) return x->goal;
+        return 0;
+    };
+    CHECK(asked(r.sp, PactTask::Soldiers) == 0);
+    CHECK(asked(r.sp, PactTask::Douse) == 0);
+    for (int i = 0; i < kPactMinSoldiers; ++i) r.sim.spawn_unit_for_tests(r.th, UnitKind::Runner, r.sim.map().start("thebes"));
+    CHECK(asked(r.sp, PactTask::Soldiers) >= 1);
+    CHECK(asked(r.sp, PactTask::Soldiers) <= kPactMinSoldiers);
+    r.sim.light_beacon_for_tests(0);
+    CHECK(asked(r.sp, PactTask::Douse) == 1);
 }

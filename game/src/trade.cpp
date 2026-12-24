@@ -444,7 +444,6 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
                 if (n <= 0) return CommandResult::CannotAfford;
                 mp->bronze -= double(n) * mc.goods_buy_silver;
                 merchant_.warehouse += n;
-                sale_to(*mp, double(n) * mc.goods_buy_silver);
             }
             const int pay = n * t.shop_goods_drachma;
             p.goods -= n;
@@ -461,7 +460,6 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
         int n = goods_to_trader(p, tr);
         if (n <= 0) return tr.cargo >= t.trader_cargo_cap ? CommandResult::Invalid : CommandResult::CannotAfford;
         buyer.bronze -= double(n * t.trader_buy_bronze);
-        sale_to(buyer, double(n * t.trader_buy_bronze));
         p.goods -= n;
         tr.cargo += n;
         tr.grain = false;  // a mixed load is goods, not food

@@ -899,7 +899,8 @@ private:
     void tick_oracle(float dt);
     void push_offer(uint8_t player, const PactTerms& terms, bool from_gods);
     uint64_t pact_rng_ = 0;
-    void sale_to(Player& buyer, double paid);
+    int sale_pay(uint8_t player, int pay) const;  // a sale of the seat's own, with any pact's bonus
+    int pact_most(uint8_t player, const TaskPrice& p) const;  // the most of a task the board allows now
     void apply_deal_wrath(const Deal& d);
     void end_deal(size_t index);
     void fire_javelin(Hero& h);

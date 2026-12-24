@@ -130,13 +130,13 @@ struct TaskPrice {
     int most;  // never ask for more than this
 };
 inline constexpr TaskPrice kTaskPrices[] = {
-    {Faction::Sparta, PactTask::Monsters, 22, 10},   {Faction::Sparta, PactTask::Soldiers, 8, 25},
+    {Faction::Sparta, PactTask::Monsters, 22, 7},    {Faction::Sparta, PactTask::Soldiers, 12, 25},
     {Faction::Sparta, PactTask::Douse, 150, 2},       {Faction::Sparta, PactTask::Loot, 60, 3},
-    {Faction::Thebes, PactTask::BeaconLit, 1, 180},  {Faction::Thebes, PactTask::Cargo, 10, 24},
+    {Faction::Thebes, PactTask::BeaconLit, 1, 180},  {Faction::Thebes, PactTask::Cargo, 10, 14},
     {Faction::Thebes, PactTask::Standards, 120, 2},  {Faction::Thebes, PactTask::Raise, 10, 18},
-    {Faction::Athens, PactTask::Raise, 10, 18},      {Faction::Athens, PactTask::Cargo, 3, 70},
-    {Faction::Athens, PactTask::ArmsForged, 11, 18},  {Faction::Merchants, PactTask::Cargo, 4, 45},
-    {Faction::Merchants, PactTask::Counter, 1.3f, 140}, {Faction::Merchants, PactTask::Raise, 20, 6},
+    {Faction::Athens, PactTask::Raise, 10, 18},      {Faction::Athens, PactTask::Cargo, 5, 28},
+    {Faction::Athens, PactTask::ArmsForged, 14, 10},  {Faction::Merchants, PactTask::Cargo, 4, 35},
+    {Faction::Merchants, PactTask::Raise, 20, 6},
 };
 // What one unit of a boon is worth, the most a seat may hold of it over a match, and the step amounts come in.
 struct BoonPrice {
@@ -148,12 +148,13 @@ struct BoonPrice {
 inline constexpr BoonPrice kBoonPrices[] = {
     {Faction::Sparta, PactBoon::ExtraShot, 150, 2, 1},     {Faction::Sparta, PactBoon::Damage, 2.4f, 75, 5},
     {Faction::Sparta, PactBoon::Armour, 6, 40, 5},         {Faction::Sparta, PactBoon::Health, 4, 60, 5},
-    {Faction::Thebes, PactBoon::PopRoom, 12, 24, 1},       {Faction::Thebes, PactBoon::SalesGold, 1, 200, 10},
+    {Faction::Thebes, PactBoon::PopRoom, 12, 24, 1},       {Faction::Thebes, PactBoon::SalesGold, 3, 60, 5},   
     {Faction::Thebes, PactBoon::SoldierHealth, 4, 60, 5},  {Faction::Athens, PactBoon::PopRoom, 12, 24, 1},
-    {Faction::Athens, PactBoon::SalesGold, 1, 200, 10},    {Faction::Athens, PactBoon::SoldierHealth, 4, 60, 5},
-    {Faction::Athens, PactBoon::ForgeSpeed, 2.4f, 100, 5}, {Faction::Merchants, PactBoon::SalesGold, 1, 200, 10},
+    {Faction::Athens, PactBoon::SalesGold, 3, 60, 5},       {Faction::Athens, PactBoon::SoldierHealth, 4, 60, 5},
+    {Faction::Athens, PactBoon::ForgeSpeed, 2.4f, 100, 5}, {Faction::Merchants, PactBoon::SalesGold, 3, 60, 5},
     {Faction::Merchants, PactBoon::SoldierHealth, 4, 60, 5}, {Faction::Merchants, PactBoon::March, 4, 60, 5},
 };
+inline constexpr int kPactMinSoldiers = 12;                     // fewer enemy soldiers than this: killing them is not asked
 inline constexpr int kPactPointsMin = 90, kPactPointsMax = 180;  // how big a pact comes, in steps of 10
 
 struct PowerInfo {

@@ -17,10 +17,14 @@ Every offer is rolled fresh. First the reward, then a task worth about the same 
 
 | Seat | Rewards (points each, most a seat can hold) | Tasks (points each) |
 |---|---|---|
-| Spartan | extra javelin or cut (150, 2) · damage (2.4 per %, 75%) · armour (6 per %, 40%) · health (4 per %, 60%) | beast or monster 22 · soldier 8 · beacon put out 150 · Labyrinth treasure 60 (you are dropped in) |
-| Thebes | room for people (12, 24) · sales paid back (1 per %, 200%) · soldier health (4 per %, 60%) | second of lit beacon 1 · cargo 10 · Standard razed 120 (only asked while one stands) · person raised 10 |
-| Athens | room for people · sales paid back · soldier health · Workshop speed (2.4 per %, 100%) | person 10 · cargo 3 · Arm forged 11 |
-| Merchants | sales paid back · guard health · caravan and guard speed (4 per %, 60%) | cargo 4 · silver of counter cut 1.3 · caravan or guard 20 |
+| Spartan | extra javelin or cut (150, 2) · damage (2.4 per %, 75%) · armour (6 per %, 40%) · health (4 per %, 60%) | beast or monster 22 · soldier 12 · beacon put out 150 · Labyrinth treasure 60 (you are dropped in) |
+| Thebes | room for people (12, 24) · better sales (3 per %, 60%: port, posts and ships pay more) · soldier health (4 per %, 60%) | second of lit beacon 1 · cargo 10 · Standard razed 120 (only asked while one stands) · person raised 10 |
+| Athens | room for people · better sales · soldier health · Workshop speed (2.4 per %, 100%) | person 10 · cargo 5 · Arm forged 14 |
+| Merchants | better sales · guard health · caravan and guard speed (4 per %, 60%) | cargo 4 · caravan or guard 20 (no more than there is room for) |
+
+**Only what can be done is asked.** Each task has a ceiling that fits in the five minutes (measured with scripted
+play: e.g. one Athenian Trader brings about 30 cargo, a Workshop holds 10 Arms). Soldiers are only asked once 12 enemy
+soldiers stand, a beacon only while one burns, a Standard only while one is planted.
 
 **What the Gods get:** 10 Devotion whenever any pact is taken; 45 when one of theirs is done (15 for the oracle's); 20
 and the curse when one of theirs is missed; their 30 back if it is passed.
