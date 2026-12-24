@@ -615,6 +615,7 @@ void Sim::tick_beacons(float dt) {
         for (const auto& [hid, h] : heroes_)
             if (h.alive && !in_maze(h.pos) && distance(h.pos, b.pos) <= bc.radius) hero = h.owner;
         if (!b.lit) {
+            if (pigs()) continue;  // pigs light no fires
             if (theban >= bc.min_units && hero == kNobody) b.light += dt;
             else b.light = std::max(0.0f, b.light - 0.5f * dt);
             if (b.light >= bc.light_s) {
@@ -628,7 +629,7 @@ void Sim::tick_beacons(float dt) {
         b.tick += dt;
         if (b.tick >= bc.kleos_period_s) b.tick = 0, add_kleos(Faction::Thebes, 1, KleosFrom::Holdings);
         const uint8_t douser = hero != kNobody ? hero : rival;
-        if (douser != kNobody && theban == 0) b.douse += dt;
+        if (douser != kNobody && theban == 0 && !pigs()) b.douse += dt;
         else b.douse = std::max(0.0f, b.douse - 0.5f * dt);
         if (b.douse >= bc.douse_s && douser != kNobody) {
             b.lit = false, b.douse = 0, b.light = 0;  // (first: with one out, its douser can be paid again)
