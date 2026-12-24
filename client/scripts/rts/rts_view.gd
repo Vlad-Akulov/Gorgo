@@ -67,6 +67,8 @@ var _work_sites: Array = []  # mines, sawmills and farms that stand: idle Worker
 var ents := {}          # id -> {node, kind, group, owner, target, heading, hp, own, px, pz}
 var selected := {}      # unit id -> true
 var selected_field := 0
+var rallies := {}  # building id -> where we told its new units to gather
+var _rally_flag: Node3D
 var _tripods: Array[Node3D] = []  # offerings burning at the cities' homes
 var inspected := {}  # the thing clicked for its trade choices: {what, id or at, units} (context_menu.gd)
 var raid_at := Vector2.ZERO   # where our people were last hit off screen (Space looks there)
@@ -534,6 +536,7 @@ func _on_new_match() -> void:
 	ents.clear()
 	selected.clear()
 	selected_field = 0
+	rallies.clear()
 	inspected = {}
 	delphi_rests_until = 0
 	for stand in _tripods:
@@ -1509,6 +1512,7 @@ func _process(dt: float) -> void:
 			_doctrine_mark(e, standing)
 		e.bar.visible = e.damaged or selected.has(id) or e.get("building", false) or (e.group == "node" and int(e.get("arc_prog", 0)) > 0)
 	_update_build_ghost()
+	_update_rally_flag()
 	if hud and hud.minimap:
 		hud.minimap.view = self
 
@@ -2143,9 +2147,9 @@ func stop_at(screen: Vector2) -> Variant:
 
 ## Jobs for the picked Workers (none if none are picked): a mine (Thebes), one of our Sawmills or Farms, or a building
 ## of ours still going up.
-func _job_spots() -> Array:
+func _job_spots(anyone := false) -> Array:
 	var spots := []
-	if not _picked(4):
+	if not anyone and not _picked(4):
 		return spots
 	for id in ents:
 		var e = ents[id]
@@ -2239,6 +2243,9 @@ func issue_at(screen: Vector2, type: String, then := false) -> void:
 	var g = ground_point(screen)
 	if g == null:
 		return
+	if selected.is_empty() and _rally_field() != 0:
+		set_rally(selected_field, screen, g)
+		return
 	var beast = monster_at(screen)
 	var foe = _spot_under(screen, _foe_spots())
 	if beast == null:
@@ -2247,6 +2254,63 @@ func issue_at(screen: Vector2, type: String, then := false) -> void:
 		g = beast
 		foe = beast
 	_order(g, job_at(screen), stop_at(screen), type, then, foe, _spot_under(screen, _visit_spots()))
+
+## Our picked building, if it is one that raises troops: a right click then says where they gather. Else 0.
+func _rally_field() -> int:
+	if not ents.has(selected_field):
+		return 0
+	var e = ents[selected_field]
+	return selected_field if e.own and e.group == "field" and MAKES.has(int(e.kind)) else 0
+
+## Right click with a building picked: its new units walk to the spot; on a mine, Sawmill or Farm a new Worker goes to
+## work there. A click on the building itself takes the rally point away.
+func set_rally(id: int, screen: Vector2, g: Vector3) -> void:
+	var at: Vector3 = ents[id].node.position
+	var own := cam.unproject_position(at)
+	if screen.distance_to(own) <= maxf(14.0, own.distance_to(cam.unproject_position(at + cam.global_basis.x * ents[id].radius))):
+		g = at
+		rallies.erase(id)
+		hud.toast("Rally point cleared")
+	else:
+		var job = _spot_under(screen, _job_spots(true))
+		if job != null:
+			g = job
+		rallies[id] = Vector2(g.x, g.z)
+		hud.toast("New units from here will gather there. Right click the building to clear it.")
+	net.send_command({"t": "cmd", "type": "rally", "building": id, "x": g.x, "y": g.z})
+
+## The flag on the ground, only while its building is picked.
+func _update_rally_flag() -> void:
+	var id := _rally_field()
+	if id == 0 or not rallies.has(id):
+		if _rally_flag != null:
+			_rally_flag.visible = false
+		return
+	if _rally_flag == null:
+		_rally_flag = Node3D.new()
+		var pole := MeshInstance3D.new()
+		var stick := CylinderMesh.new()
+		stick.top_radius = 0.09
+		stick.bottom_radius = 0.09
+		stick.height = 3.0
+		pole.mesh = stick
+		pole.position.y = 1.5
+		var cloth := MeshInstance3D.new()
+		var sheet := BoxMesh.new()
+		sheet.size = Vector3(1.3, 0.8, 0.08)
+		cloth.mesh = sheet
+		cloth.position = Vector3(0.72, 2.6, 0)
+		for part in [pole, cloth]:
+			var mat := StandardMaterial3D.new()
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mat.albedo_color = Color(0.92, 0.9, 0.84) if part == pole else Color(0.95, 0.72, 0.2)
+			part.material_override = mat
+			_rally_flag.add_child(part)
+		add_child(_rally_flag)
+	var p: Vector2 = rallies[id]
+	_rally_flag.position = Vector3(p.x, _gy(p.x, p.y), p.y)
+	_rally_flag.scale = Vector3.ONE * clampf(zoom / 50.0, 1.0, 5.0)  # still seen from high up
+	_rally_flag.visible = true
 
 ## The monster under the cursor when fighters are picked, else null. Judged on screen: a click on its head or wings
 ## counts, though the ground behind the cursor there is some way past its feet.

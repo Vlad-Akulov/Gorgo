@@ -123,7 +123,7 @@ inline HeroInput with_speed(HeroInput in, int speed_pct) {
 }
 
 struct Command {
-    enum class Type : uint8_t { Move = 1, AttackMove = 2, Stop = 3, Sow = 4, Build = 5, Buy = 6, Loot = 7, Sell = 8, Power = 9, Trade = 10, Disband = 11, Escort = 12, Stance = 13 };  // Buy: the item id in `building`; Stance: faction | stance << 8
+    enum class Type : uint8_t { Move = 1, AttackMove = 2, Stop = 3, Sow = 4, Build = 5, Buy = 6, Loot = 7, Sell = 8, Power = 9, Trade = 10, Disband = 11, Escort = 12, Stance = 13, Rally = 14 };  // Rally: a producing building in `building` and where its new units walk (on the building itself: none);  Buy: the item id in `building`; Stance: faction | stance << 8
     Type type = Type::Stop;
     std::vector<uint32_t> units;  // for Move, AttackMove, Stop
     Vec2 target;                  // metres, for Move and AttackMove; for Build, where the new tooth field goes
@@ -426,6 +426,8 @@ struct Building {
     int timber = 0;              // Athens: Theban wood a Workshop holds; each batch it uses gives two Arms
     float prod = 0;              // Athens: seconds of work toward the next Grain / Arm
     int ore_thebes = 0, ore_merchants = 0;  // Craftsman: raw ore waiting, by who shares the bar it makes
+    bool rallies = false;         // its new units are ordered to `rally` as they come out
+    Vec2 rally;
 };
 
 struct Node {

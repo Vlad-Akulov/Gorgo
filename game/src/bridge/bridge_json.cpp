@@ -385,6 +385,7 @@ std::optional<Command> parse_command(const Json& j) {
     else if (ty == "stop") c.type = Command::Type::Stop;
     else if (ty == "disband") c.type = Command::Type::Disband;
     else if (ty == "escort") c.type = Command::Type::Escort;
+    else if (ty == "rally") c.type = Command::Type::Rally;
     else if (ty == "sow") c.type = Command::Type::Sow;
     else if (ty == "build") c.type = Command::Type::Build;
     else if (ty == "buy") c.type = Command::Type::Buy;
@@ -459,6 +460,14 @@ std::optional<Command> parse_command(const Json& j) {
         if (!b || !k) return std::nullopt;
         c.building = uint32_t(*b);
         c.kind = UnitKind(*k);
+        return c;
+    }
+    if (c.type == Command::Type::Rally) {  // {"type":"rally","building":id,"x":m,"y":m}: where its new units walk
+        auto b = int_in(j, "building", 1, 0xFFFFFFFFLL);
+        auto x = num_in(j, "x"), y = num_in(j, "y");
+        if (!b || !x || !y) return std::nullopt;
+        c.building = uint32_t(*b);
+        c.target = {float(*x), float(*y)};
         return c;
     }
     const Json* us = j.find("units");
