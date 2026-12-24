@@ -21,7 +21,6 @@ float arc_pitch(float speed, float gravity, float reach, float rise) {
 constexpr float kSlamInto = 1.0f;     // metres of a shove cut short by rock or wall before it counts as a crash
 constexpr float kCrashPerMetre = 12.0f;    // damage per metre of shove the obstacle stopped
 constexpr float kCrashStun = 1.0f;
-constexpr float kShieldGuardMaxDescent = 6.0f;  // a shot falling faster than this comes down over the shield
 constexpr int kShieldFrontPct = 55;
 constexpr float kBurnSeconds = 3.0f, kBurnDps = 6.0f;
 constexpr float kChillSeconds = 3.0f;
@@ -254,9 +253,15 @@ void Sim::arc_from(Vec2 at, uint32_t struck, int damage, uint8_t owner) {
     else if (beast) hit_beast(beast, damage, owner);
 }
 
-void Sim::splash(Vec2 at, float radius, int damage, const WeaponDef& w, uint8_t owner, uint32_t except) {
+bool Sim::shielded(const Unit& u) const {
+    for (const auto& [id, s] : units_)
+        if (s.kind == UnitKind::Shieldwall && s.hp > 0 && s.shield_broken <= 0 && (s.owner == u.owner || friendly(s.owner, u.owner)) && distance(s.pos, u.pos) <= kShieldAura) return true;
+    return false;
+}
+
+void Sim::splash(Vec2 at, float radius, int damage, const WeaponDef& w, uint8_t owner, uint32_t except, bool thrown) {
     for (auto& [id, u] : units_) {
-        if (u.hp <= 0 || id == except || friendly(owner, u.owner)) continue;
+        if (u.hp <= 0 || id == except || friendly(owner, u.owner) || (thrown && shielded(u))) continue;
         const float d = distance(u.pos, at);
         if (d > radius + stats_of(u.kind).radius) continue;
         const Vec2 away = d > 0.01f ? normalized(u.pos - at) : Vec2{1, 0};
@@ -411,20 +416,14 @@ void Sim::tick_projectiles(float dt) {
                 if (std::find(p.passed.begin(), p.passed.end(), id) != p.passed.end()) continue;
                 int dmg = p.damage;
                 if (p.from_ground - map_->ground_height(u.pos) > kHighGround) dmg = dmg * kHighGroundPct / 100;
-                bool blocked = false;
-                const bool flat_shot = p.vz > -kShieldGuardMaxDescent;
-                const float rise = p.z - map_->ground_height(u.pos);  // height above the unit's feet
-                if (u.kind == UnitKind::Shieldwall && u.shield_broken <= 0 && flat_shot && dot2(flat, dir_of(u.heading)) < -0.5f && rise > 0.2f &&
-                    rise < 2.0f && p.weapon.base == WeaponBase::Bow) {
-                    blocked = true;  // an arrow cannot get through a shield wall
-                }
+                // a shield's aura stops everything thrown or shot, from any side: to hurt what stands in it he has to go in
+                const bool blocked = shielded(u);
                 if (blocked) {
                     emit({Event::Type::Hit, id, p.owner, u.pos, {}, 0});
                     done = true, what = 3;
                     break;
                 }
-                // javelins and axes into a raised shield lose part of their force (apply_weapon_hit); lobs come over the top
-                apply_weapon_hit(u, p.weapon, dmg, flat, p.owner, flat_shot);
+                apply_weapon_hit(u, p.weapon, dmg, flat, p.owner, false);  // no shield in the way, or it would have stopped
                 hit_unit = id;
                 p.passed.push_back(id);
                 if (p.weapon.effect == WeaponEffect::Pierce && ++p.pierced < kPierceMax) continue;
@@ -456,7 +455,7 @@ void Sim::tick_projectiles(float dt) {
             ++i;
             continue;
         }
-        if (!p.at_hero && p.weapon.effect == WeaponEffect::Whirl) splash(p.pos, kWhirlRadius, p.damage * kWhirlPct / 100, p.weapon, p.owner, hit_unit);
+        if (!p.at_hero && p.weapon.effect == WeaponEffect::Whirl) splash(p.pos, kWhirlRadius, p.damage * kWhirlPct / 100, p.weapon, p.owner, hit_unit, true);
         emit({Event::Type::ProjLand, p.id, uint32_t(what), p.pos, {}, int(std::lround(std::max(0.0f, p.z) * 100.0f))});
         projectiles_.erase(projectiles_.begin() + std::ptrdiff_t(i));
     }

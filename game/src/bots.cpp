@@ -1418,6 +1418,8 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
             const float front = -(facing.x * (h.pos.x - u.pos.x) + facing.y * (h.pos.y - u.pos.y)) / std::max(d, 0.1f);
             if (front < -0.5f) score += 25.0f * style_.skill;  // its shield faces us
         }
+        // Under a shield nothing thrown lands: take something in the open, else go for the shield itself.
+        if (sim.shielded(u)) score += u.kind == UnitKind::Shieldwall ? 8.0f : 16.0f;
         if (u.kind == UnitKind::Runner) score -= 6.0f * style_.skill;
         if (score < best_score) best_score = score, best = d, target = &u;
     }
@@ -1489,7 +1491,9 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
         if (near_count >= 3) in.buttons |= kBtnCry;  // root the crowd (the server holds the cooldown)
         if (near_count >= 4 && best < 30.0f) in.buttons |= kBtnVolley;
         const float want_min = style_.hold_min + 3.0f * float(near_count > 3);
-        if (hurt) {
+        if (sim.shielded(*target) && !hurt) {
+            in.move_y = best > 2.5f ? int8_t(127) : int8_t(0);  // close in and bash the shield aside
+        } else if (hurt) {
             in.move_y = best < 12.0f ? int8_t(-127) : int8_t(0);  // give ground, then stand and see it off
         } else {
             in.move_y = best < want_min ? int8_t(-127) : (best > style_.hold_max ? int8_t(70) : int8_t(0));

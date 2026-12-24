@@ -41,6 +41,7 @@ inline constexpr float kJavelinBaseRange = 45.0f;  // metres
 inline constexpr int kBashBaseDamage = 40;
 inline constexpr int kJavelinBaseDamage = 33;
 
+inline constexpr float kShieldAura = 5.0f;  // metres: nothing the Spartan throws or shoots gets through this close to a Shieldwall
 inline constexpr float kBashPeriod = 2.5f;  // seconds between bashes
 inline constexpr uint8_t kBtnFire = 1, kBtnJump = 2, kBtnBash = 4, kBtnPlant = 8;
 // Use: on the press, enter or leave the Labyrinth at a portal within kPortalReachM (docs/labyrinth.md, "Entering").
@@ -556,6 +557,8 @@ public:
         int damage = 0;
     };
     std::vector<BashRam> take_bashes();
+    // Is this unit under a friendly shield: a Shieldwall close by (or itself) whose shield a bash has not knocked aside.
+    bool shielded(const Unit& u) const;
 
     // Advances the world by one tick (1 / tick_hz seconds).
     void tick();
@@ -833,7 +836,7 @@ private:
     void arc_from(Vec2 at, uint32_t struck, int damage, uint8_t owner);
     void slake(uint8_t owner);  // a thirsting weapon's kill heals its wielder
     void strike_beast(uint32_t id, const WeaponDef& w, int damage, Vec2 dir, uint8_t owner);  // hit_beast plus the effect
-    void splash(Vec2 at, float radius, int damage, const WeaponDef& w, uint8_t owner, uint32_t except);
+    void splash(Vec2 at, float radius, int damage, const WeaponDef& w, uint8_t owner, uint32_t except, bool thrown = false);
     void cycle_weapon(Hero& h);
     WeaponDef hero_weapon(const Hero& h) const;
     void fire_javelin_dir(Hero& h, Vec2 dir, int damage_pct, const WeaponDef& w = {});

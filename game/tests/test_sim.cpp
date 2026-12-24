@@ -595,7 +595,7 @@ TEST(sim_a_hero_walking_away_cannot_be_caught_by_any_single_unit) {
     }
 }
 
-TEST(sim_a_lone_shieldwall_is_killable_but_not_trivial) {
+TEST(sim_a_lone_shieldwall_falls_only_once_it_is_bashed) {
     auto kill_time = [](const char* style) {
         Sim s(open_field());
         const uint8_t sp = s.add_player(Faction::Sparta, "s", false);
@@ -614,8 +614,9 @@ TEST(sim_a_lone_shieldwall_is_killable_but_not_trivial) {
         for (int i = 0; i < 40 * 60 && s.units().count(id); ++i, t += 1.0 / 60.0) {
             Unit* up = const_cast<Unit*>(&s.units().at(id));
             up->order = Unit::Order::Idle;  // a lone, unmoving target
-            up->heading = (mode == "back") ? 0.0f : 3.14159265f;
+            if (up->stun <= 0) up->heading = 3.14159265f;
             in.buttons = kBtnFire;
+            in.move_y = mode == "bash" && distance(up->pos, s.heroes().begin()->second.pos) > 2.5f ? int8_t(127) : int8_t(0);
             if (mode == "bash" && up->shield_broken <= 0 && s.heroes().begin()->second.bash_cd <= 0 && distance(up->pos, s.heroes().begin()->second.pos) < 3.5f)
                 in.buttons |= kBtnBash;
             s.set_hero_input(sp, in);
@@ -623,12 +624,8 @@ TEST(sim_a_lone_shieldwall_is_killable_but_not_trivial) {
         }
         return s.units().count(id) ? 99.0 : t;
     };
-    const double front = kill_time("front");
-    const double back = kill_time("back");
-    std::printf("      lone shieldwall: front-on javelins %.1f s, from behind %.1f s\n", front, back);
-    CHECK(front < 20.0);  // killable by one hero
-    CHECK(front > 4.0);   // not trivial
-    CHECK(back < front * 0.6);  // flanking pays
+    CHECK(kill_time("throw") >= 40.0);  // javelins alone never get there
+    CHECK(kill_time("bash") < 20.0);
 }
 
 TEST(sim_a_bash_breaks_the_shield_for_a_few_seconds) {
@@ -653,12 +650,12 @@ TEST(sim_a_bash_breaks_the_shield_for_a_few_seconds) {
     u2.order = Unit::Order::Idle;
     u2.pos = hero.pos + Vec2{10, 0};
     u2.heading = 3.14159265f;
-    const int hp_before = u2.hp;
+    CHECK(!s.shielded(u2));
+    u2.hp = 200;  // room for a full-strength throw
     in.buttons = kBtnFire;
     s.set_hero_input(sp, in);
     run(s, 0.4);
-    const int taken = hp_before - s.units().at(id).hp;
-    CHECK(taken >= 33);
+    CHECK(200 - s.units().at(id).hp >= 33);
     // ... and the shield comes back
     in.buttons = 0;
     s.set_hero_input(sp, in);
