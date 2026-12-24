@@ -414,13 +414,13 @@ func _route_panel(key: String, act: int) -> void:
 	var panel: Control = view.hud.get_node("RoutePanel")
 	expect("a picked Trader shows the route panel", panel.visible)
 	sent.clear()
-	click(button(panel, key), "trader switch '%s'" % key)
+	click(panel._switch, "trader switch '%s'" % key)
 	expect("the route panel's '%s' sends its order" % key, sent_cmd({"type": "trade", "act": act}) or sent_cmd({"type": "trade", "act": act - 1}))  # (whichever way it is not set now)
 	await frames(20)
-	click(button(panel, key), "switch back")  # leave it as it was
+	click(panel._switch, "switch back")  # leave it as it was
 	await frames(20)
 	sent.clear()
-	click(button(panel, "%s Trade post → " % IconText.icon("post")), "trade post route row")
+	click(_route(panel), "trade post route row")
 	expect("a route row sends both ends", sent.size() == 2 and sent_cmd({"type": "move"}) and sent[1].get("then", 0) == 1)
 
 
@@ -462,8 +462,8 @@ func _click_menus(rows: Array) -> void:
 	view.selected.clear()
 	mouse(view.cam.unproject_position(view.ents[home].node.position))
 	await frames(3)
-	expect("Clicking the %s opens its choices" % view.building_name(2), menu.visible and button(menu, "I  ") != null)
-	click(button(menu, "I  "), "hire row")
+	expect("Clicking the %s opens its choices" % view.building_name(2), menu.visible and _symbol(menu, "I") != null)
+	click(_symbol(menu, "I"), "hire row")
 	expect("The hire row hires", sent_cmd({"type": "trade", "act": 33}))
 	var port: Dictionary = view._world.get("port", {})
 	view.focus_on(Vector2(float(port.get("x", 0)), float(port.get("y", 0))))
@@ -475,7 +475,7 @@ func _click_menus(rows: Array) -> void:
 	for row in rows:  # [the thing, how its row starts, the command]
 		view.inspected = {"what": row[0], "at": view.focus, "units": []}
 		await frames(3)
-		click(button(menu, row[1]), "%s: %s" % row.slice(0, 2))
+		click(_symbol(menu, str(row[1]).split("  ")[0]), "%s: %s" % row.slice(0, 2))
 		# (a switch sends whichever way it is not set now)
 		var want: Dictionary = row[2]
 		if want.is_empty():  # a row that opens the relations panel
@@ -618,9 +618,17 @@ func _test_athens() -> void:
 	await _troop_icons(agora, [[4, "Worker"], [7, "Trader"], [5, "Slinger"]], "raises")
 
 
-## The city order with this key in its corner.
+## The first route row out of a trade post.
+func _route(panel: Node) -> Button:
+	for i in panel._rows.size():
+		if str(panel._rows[i].title).begins_with("%s Trade post → " % IconText.icon("post")):
+			return panel._buttons[i]
+	return null
+
+
+## The button under this node with this key in its corner.
 func _symbol(hud: Node, key_name: String) -> Button:
-	for b in hud.bottom_panel.find_children("*", "Button", true, false):
+	for b in hud.find_children("*", "Button", true, false):
 		if b.has_method("set_symbol") and b.is_visible_in_tree() and b._key.text == key_name:
 			return b
 	return null
@@ -733,7 +741,7 @@ func _test_merchants() -> void:
 			["guard", "G  ", {"type": "trade", "act": 4}]]:
 		view.inspected = {"what": row[0], "at": view.focus}
 		await frames(3)
-		click(button(menu, row[1]), "%s: %s" % row.slice(0, 2))
+		click(_symbol(menu, str(row[1]).split("  ")[0]), "%s: %s" % row.slice(0, 2))
 		expect("%s row '%s' sends its order" % row.slice(0, 2), sent_cmd(row[2]))
 	view.inspected = {}
 	var caravans := _own(7)
@@ -754,7 +762,7 @@ func _test_merchants() -> void:
 		press(KEY_S, {"type": "stop"}, "S stops the picked caravan instead of sending a ship")
 		expect("no ship goes with it", not sent_cmd({"type": "trade", "act": 3}))
 		sent.clear()
-		click(button(routes, "%s Trade post → " % IconText.icon("post")), "caravan post route row")
+		click(_route(routes), "caravan post route row")
 		expect("a caravan's route row sends both ends", sent.size() == 2 and sent_cmd({"type": "move"}) and sent[1].get("then", 0) == 1)
 		view.selected.clear()
 	_no_town_keys([KEY_P, KEY_V, KEY_K, KEY_U, KEY_T, KEY_R, KEY_Y, KEY_J, KEY_I])

@@ -4,6 +4,11 @@ extends PanelContainer
 ## still decides. view.inspected says what was clicked (rts_view.gd).
 
 const BuildMenu := preload("res://scripts/rts/build_menu.gd")
+const IconButton := preload("res://scripts/ui/icon_button.gd")
+## The symbol of the thing clicked, on the tile that says what it is.
+const PLACE_SYMBOLS := {"mine": "silver", "their_craftsman": "adamant", "sawmill": "sawmill", "home": "home", "port": "port", "their_farm": "farm",
+	"their_workshop": "workshop", "exchange": "exchange", "guard": "guard", "spartan": "swords", "blade": "guard", "farm": "farm", "workshop": "workshop",
+	"craftsman": "adamant", "their_sawmill": "sawmill", "their_pit": "offering", "trader": "goods"}
 const HIRE_COST := 120   # what a city pays for a mercenary (MerchantConfig in merchants.h)
 const KNIFE_COST := 70   # and for a cutthroat
 const POACH_PREMIUM := 40  # on top, to take one of Corinth's own
@@ -11,24 +16,22 @@ const POACH_REACH := 15.0
 const MAX_HIRED := 2
 
 var view
-var _col: VBoxContainer
-var _title: Label
-var _note: Label
+var _grid: GridContainer
+var _about_tile: Button  # what was clicked: its pop-up says what it does; its number is the hands at work there
 var _buttons: Array[Button] = []
-var _calls: Array[Callable] = []
+var _rows: Array = []
+var _about := {}
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	add_theme_stylebox_override("panel", UiKit.panel_style())
-	_col = VBoxContainer.new()
-	add_child(_col)
-	_title = UiKit.label("", UiKit.FONT_BODY, UiKit.accent_text())
-	_col.add_child(_title)
-	_note = UiKit.label("", UiKit.FONT_SMALL, UiKit.MUTED)
-	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_note.custom_minimum_size = Vector2(300, 0)
-	_col.add_child(_note)
+	_grid = GridContainer.new()
+	_grid.columns = 4
+	add_child(_grid)
+	_about_tile = IconButton.new("", func() -> Dictionary: return _about)
+	_about_tile.flat = true
+	_grid.add_child(_about_tile)
 	visible = false
 
 
@@ -38,39 +41,45 @@ func _process(_dt: float) -> void:
 	visible = not page.is_empty() and view.cam != null
 	if not visible:
 		return
-	_title.text = page.title
-	_note.text = page.note
-	var rows: Array = page.rows
-	while _buttons.size() < rows.size():
-		var b := Button.new()
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.custom_minimum_size = Vector2(300, 32)
-		b.focus_mode = Control.FOCUS_NONE
+	_rows = page.rows
+	_about = {"title": page.title, "body": page.note}
+	_about_tile.set_symbol(PLACE_SYMBOLS.get(str(view.inspected.what), "home"))
+	_about_tile.set_badge(str(page.get("count", "")))
+	while _buttons.size() < _rows.size():
+		var b := IconButton.new("", _card.bind(_buttons.size()))
 		b.pressed.connect(_press.bind(_buttons.size()))
-		_col.add_child(b)
+		_grid.add_child(b)
 		_buttons.append(b)
-		_calls.append(Callable())
 	for i in _buttons.size():
 		var b := _buttons[i]
-		b.visible = i < rows.size()
+		b.visible = i < _rows.size()
 		if not b.visible:
 			continue
-		var row: Dictionary = rows[i]
-		b.text = row.text
-		b.disabled = str(row.get("why", "")) != ""
-		b.tooltip_text = str(row.get("why", ""))
-		b.self_modulate = Color(0.5, 1.9, 0.6) if row.get("current", false) else Color.WHITE  # the choice in force
-		_calls[i] = row.call
+		var row: Dictionary = _rows[i]
+		b.set_key(row.key)
+		b.set_symbol(row.symbol)
+		b.set_badge(row.badge)
+		b.set_blocked(str(row.why) != "")
+		b.self_modulate = Color(0.5, 1.9, 0.6) if row.current else Color.WHITE  # the choice in force
 	reset_size()
 	BuildMenu.dock(self, view)
 
 
+func _card(i: int) -> Dictionary:
+	if i >= _rows.size():
+		return {}
+	var row: Dictionary = _rows[i]
+	return {"title": row.title, "key": row.key, "body": "This is how it stands now." if row.current else "", "why": row.why}
+
+
 func _press(i: int) -> void:
-	_calls[i].call()
+	_rows[i].call.call()
 
 
-func _row(text: String, call: Callable, current: bool = false, why: String = "") -> Dictionary:
-	return {"text": text, "call": call, "current": current, "why": why}
+## `text` is "KEY  what it does", as the help page names it.
+func _row(symbol: String, text: String, call: Callable, current: bool = false, why: String = "", badge: String = "") -> Dictionary:
+	var parts := text.split("  ", true, 1)
+	return {"symbol": symbol, "key": parts[0] if parts.size() > 1 else "", "title": parts[parts.size() - 1], "call": call, "current": current, "why": why, "badge": badge}
 
 
 func _page(what: String) -> Dictionary:
@@ -89,12 +98,12 @@ func _flag(name: String) -> int:
 
 func _grain_row() -> Dictionary:  # Athens: where its Grain goes
 	var market := _flag("market_first") == 1
-	return _row("Y  Grain goes to %s (switch)" % ("market" if market else "the forge"), view.market_policy)
+	return _row("port" if market else "workshop", "Y  Grain goes to %s (switch)" % ("market" if market else "the forge"), view.market_policy)
 
 
 ## Opens the relations panel: who may trade here and who is attacked.
 func _relations_row(about: String) -> Dictionary:
-	return _row("`  Relations: %s" % about, view.relations.open)
+	return _row("pact", "`  Relations: %s" % about, view.relations.open)
 
 
 func _hire_row(knife := false) -> Dictionary:
@@ -107,7 +116,7 @@ func _hire_row(knife := false) -> Dictionary:
 	var cost := KNIFE_COST if knife else HIRE_COST
 	var why: String = view.hire_why(knife)
 	var label := "Shift+I  Hire a cutthroat" if knife else "I  Hire a mercenary"
-	return _row("%s (%d Silver)  %d/%d" % [label, cost, have, MAX_HIRED], view.hire_guard.bind(knife), false, why)
+	return _row("swords" if knife else "guard", "%s (%d Silver), you have %d of %d" % [label, cost, have, MAX_HIRED], view.hire_guard.bind(knife), false, why, "%d/%d" % [have, MAX_HIRED])
 
 
 ## One of Corinth's blades: what it costs to pay them over, or how to fight them.
@@ -134,7 +143,7 @@ func _blade() -> Dictionary:
 	elif int(view.me().get("bronze", 0)) < cost:
 		why = "Needs %d Silver." % cost
 	return {"title": "Corinth's %s" % ("cutthroat" if knife else "mercenary"), "note": "Pay them and they are yours. Or make Corinth your enemy and your troops will fight them.",
-			"rows": [_row("Pay them over (%d Silver)" % cost, view.poach.bind(id), false, why), _relations_row("Corinth")]}
+			"rows": [_row("silver", "Pay them over (%d Silver)" % cost, view.poach.bind(id), false, why, str(cost)), _relations_row("Corinth")]}
 
 
 func _offering_row() -> Dictionary:
@@ -147,13 +156,13 @@ func _offering_row() -> Dictionary:
 		why = "Needs 80 Silver."
 	elif not view.athens and int(me.get("arms", 0)) < 4:
 		why = "Needs 4 Arms from Athens."
-	return _row("P  Offering at Delphi (%s): 10 Kleos" % view.offering_price(), view.make_offering, false, why)
+	return _row("offering", "P  Offering at Delphi (%s): 10 Kleos" % view.offering_price(), view.make_offering, false, why)
 
 
 func _pact_rows(rows: Array) -> void:
 	var b: Button = view.hud.pact_button
 	if b.visible:
-		rows.append(_row("O  Sign the pact between the cities", view.sign_pact, false, "Open your side of the delivery first." if b.disabled else ""))
+		rows.append(_row("pact", "O  Sign the pact between the cities", view.sign_pact, false, "Open your side of the delivery first." if b.disabled else ""))
 
 
 ## "Workers 2/3. ..." for the yard or mine that was clicked.
@@ -162,6 +171,12 @@ func _hands(what: String) -> String:
 	if not view.ents.has(id):
 		return what + "."
 	return "Workers %d/%d. %s." % [view.job_hands(id), view.WORKER_ROOM, what]
+
+
+## The number on the tile: hands at work where hands are counted.
+func _count(what: String) -> String:
+	var id := int(view.inspected.get("id", 0))
+	return "%d/%d" % [view.job_hands(id), view.WORKER_ROOM] if what in ["farm", "mine", "sawmill", "craftsman"] and view.ents.has(id) else ""
 
 
 ## What a Craftsman holds, and who it is waiting on.
@@ -197,7 +212,7 @@ func _athens(what: String) -> Dictionary:
 			var policy := clampi(_flag("arms_policy"), 0, 2)
 			for i in 2:
 				var label: String = ["Z  Sell at %d Silver" % view.arm_price(0), "X  Raise to %d Silver" % view.arm_price(1)][i]
-				rows.append(_row(label, view.arms_policy.bind(i + 1), i == policy))
+				rows.append(_row("arms", label, view.arms_policy.bind(i + 1), i == policy, "", str(view.arm_price(i))))
 			rows.append(_grain_row())
 			rows.append(_relations_row("Thebes"))
 			_pact_rows(rows)
@@ -222,14 +237,14 @@ func _athens(what: String) -> Dictionary:
 			return _spartan()
 		_:
 			return {}
-	return {"title": title, "note": note, "rows": rows}
+	return {"title": title, "note": note, "rows": rows, "count": _count(what)}
 
 
 func _thebes(what: String) -> Dictionary:
 	var rows := []
 	var note := ""
 	var title := ""
-	var rations := _row("J  Grain goes to %s (switch)" % ("the army" if _flag("rations") == 1 else "the port"), view.rations_policy)
+	var rations := _row("guard" if _flag("rations") == 1 else "port", "J  Grain goes to %s (switch)" % ("the army" if _flag("rations") == 1 else "the port"), view.rations_policy)
 	match what:
 		"mine":
 			title = "Mine"
@@ -262,12 +277,12 @@ func _thebes(what: String) -> Dictionary:
 			title = "Athenian Workshop"
 			var refused := _flag("arms_policy") == 2
 			note = "You are enemies: Arms are smuggled through the Exchange." if refused else "An Arm costs %d Silver here." % view.arm_price(clampi(_flag("arms_policy"), 0, 1))
-			rows = [_row("H  Send a unit for Arms", _send_unit.bind(view.send_to_workshop), false, "" if _runner() != 0 else "You have no fighter to send.")]
+			rows = [_row("arms", "H  Send a unit for Arms", _send_unit.bind(view.send_to_workshop), false, "" if _runner() != 0 else "You have no fighter to send.")]
 			_pact_rows(rows)
 		"exchange":
 			title = "Corinthian Exchange"
 			note = "The shop opens while a unit of yours stands here."
-			rows = [_row("G  Send a unit", _send_unit.bind(view.send_to_shop), false, "" if _runner() != 0 else "You have no fighter to send.")]
+			rows = [_row("exchange", "G  Send a unit", _send_unit.bind(view.send_to_shop), false, "" if _runner() != 0 else "You have no fighter to send.")]
 		"guard":
 			title = "Guard"
 			rows = [_hire_row()]
@@ -275,7 +290,7 @@ func _thebes(what: String) -> Dictionary:
 			return _spartan()
 		_:
 			return {}
-	return {"title": title, "note": note, "rows": rows}
+	return {"title": title, "note": note, "rows": rows, "count": _count(what)}
 
 
 func _spartan() -> Dictionary:
@@ -316,8 +331,8 @@ func _merchants(what: String) -> Dictionary:
 	var panel = view.side_panel
 	if not (panel is CanvasLayer and "festival_button" in panel):
 		return {}
-	var mirror := func(b: Button) -> Dictionary:
-		return _row(b.text, func(): b.pressed.emit(), false, b.tooltip_text if b.disabled else "")
+	var mirror := func(symbol: String, b: Button) -> Dictionary:
+		return _row(symbol, b.text, func(): b.pressed.emit(), false, b.tooltip_text if b.disabled else "")
 	var title := ""
 	var note := ""
 	var rows := []
@@ -326,27 +341,27 @@ func _merchants(what: String) -> Dictionary:
 			title = "Port"
 			var pct := int(view.me().get("harbour_price", 100))
 			note = "The cities pay a harbour fee here: now %d%%." % pct
-			rows = [mirror.call(panel.ship_button), mirror.call(panel.import_buttons[0]), mirror.call(panel.import_buttons[1]), mirror.call(panel.festival_button), mirror.call(panel.ore_button), mirror.call(panel.fire_button),
-				_row("5  Raise the harbour fee", panel._nudge.bind(5, 10), false, "The fee is at its highest." if pct >= panel.MAX_PCT else ""),
-				_row("Shift+5  Lower the harbour fee", panel._nudge.bind(5, -10), false, "The fee is at its lowest." if pct <= panel.MIN_PCT else "")]
+			rows = [mirror.call("port", panel.ship_button), mirror.call("arms", panel.import_buttons[0]), mirror.call("wood", panel.import_buttons[1]), mirror.call("kleos", panel.festival_button), mirror.call("adamant", panel.ore_button), mirror.call("offering", panel.fire_button),
+				_row("port", "5  Raise the harbour fee", panel._nudge.bind(5, 10), false, "The fee is at its highest." if pct >= panel.MAX_PCT else "", "+"),
+				_row("port", "Shift+5  Lower the harbour fee", panel._nudge.bind(5, -10), false, "The fee is at its lowest." if pct <= panel.MIN_PCT else "", "-")]
 		"trader":
 			title = "Caravan"
 			note = "Right click a Farm, Sawmill, post or the Exchange to send it."
-			rows = [mirror.call(panel.caravan_button)]
+			rows = [mirror.call("goods", panel.caravan_button)]
 		"guard":
 			title = "Hired blades"
-			rows = [mirror.call(panel.guard_button), mirror.call(panel.knife_button)]
+			rows = [mirror.call("guard", panel.guard_button), mirror.call("swords", panel.knife_button)]
 		"their_craftsman":
 			title = "Athenian Craftsman"
 			note = "Right click it with a caravan: they carry each raw ore from the dock here, at half speed. Athens' Workers refine it, and you and Athens each get a bar."
-			rows = [mirror.call(panel.ore_button)]
+			rows = [mirror.call("adamant", panel.ore_button)]
 		"their_pit":
 			title = "Theban Pit"
 			note = "Right click it with a caravan: they take each sacred fire from the dock here. Theban Workers smelt one of their own ores over it, and your bar comes home with the caravan."
-			rows = [mirror.call(panel.fire_button)]
+			rows = [mirror.call("offering", panel.fire_button)]
 		"exchange":
 			title = "Your counter"
-			rows = [mirror.call(panel.caravan_button), mirror.call(panel.guard_button), mirror.call(panel.knife_button), mirror.call(panel.festival_button)]
+			rows = [mirror.call("goods", panel.caravan_button), mirror.call("guard", panel.guard_button), mirror.call("swords", panel.knife_button), mirror.call("kleos", panel.festival_button)]
 		_:
 			return {}
-	return {"title": title, "note": note, "rows": rows}
+	return {"title": title, "note": note, "rows": rows, "count": _count(what)}
