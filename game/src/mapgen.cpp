@@ -333,7 +333,7 @@ std::vector<Prop> place_props(const Candidate& c, uint32_t seed) {
         const Pt mid = centre({tx, ty});
         if (near(p.x, p.y, mid, r + 100)) p.x = mid.x + (p.x < mid.x ? -1 : 1) * (r + 110);
         for (const Mark& m : c.marks)
-            if (near(p.x, p.y, centre(m.at), r + (m.type[0] == 'l' ? 1400 : 700))) return;
+            if (near(p.x, p.y, centre(m.at), r + (m.type[0] == 'l' ? 1400 : std::string(m.type) == "port" ? 2600 : 700))) return;
         for (const Pt home : {c.sparta, c.thebes, c.athens})
             if (near(p.x, p.y, centre(home), r + 3000)) return;
         for (const auto& g : kShaftTiles)
