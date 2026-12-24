@@ -246,6 +246,8 @@ func key(code: int) -> bool:
 	if code == KEY_B:
 		_boycott.button_pressed = not _boycott.button_pressed
 		return true
+	if code == KEY_S and not view.selected.is_empty():  # with units picked S stops them, as it does for the cities
+		return false
 	var greyed: Button = {KEY_S: ship_button, KEY_C: caravan_button, KEY_G: guard_button, KEY_H: knife_button, KEY_V: festival_button, KEY_Z: import_buttons[0], KEY_X: import_buttons[1]}.get(code)
 	if greyed != null and greyed.disabled:
 		view.hud.toast(greyed.tooltip_text)

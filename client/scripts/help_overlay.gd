@@ -134,6 +134,7 @@ const MERCHANTS := {
 	"controls": [
 		["1 - 5 / Shift", "Raise / lower that price by 10% (5: harbour fee)"],
 		["S", "Ship: 80 out, 120 back, +2 per good reaching port meanwhile"],
+		["S with units selected", "Stop them instead"],
 		["Z / X", "Ship Arms to Thebes / timber to Athens: 100 Silver, 8 Kleos"],
 		["C", "Raise a caravan (up to 3), then send it: right click a place, as a city sends Traders"],
 		["G / H", "Hire a mercenary / a cutthroat (4 at most); they cut the hero's loot"],
