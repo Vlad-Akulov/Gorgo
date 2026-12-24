@@ -53,6 +53,22 @@ TEST(hero_state_round_trips_with_prediction_fields) {
     CHECK(!HeroState::unpack({buf, kHeroStateSize - 1}).has_value());
 }
 
+TEST(a_hero_turned_to_stone_is_not_predicted_to_jump_or_bash) {
+    const auto map = arena();
+    HeroPredictor p(map, 60.0);
+    HeroState s;
+    const Vec2 at = map->start("sparta");
+    s.x_cm = to_cm(at.x), s.y_cm = to_cm(at.y), s.z_cm = to_cm(map->ground_height(at));
+    s.slow_pct = 100, s.flags = kFlagWindup;  // as the server sends a stone hero
+    p.reconcile(s);
+    HeroInput in;
+    in.move_y = 127, in.buttons = kBtnJump | kBtnBash;
+    for (int i = 0; i < 20; ++i) p.step(in);
+    CHECK(distance(p.view().pos, at) < 0.05f);
+    CHECK(std::fabs(p.view().z - map->ground_height(at)) < 0.05f);
+    CHECK(!p.view().dashing);
+}
+
 TEST(hero_step_matches_the_server_exactly) {
     // The server applies queued inputs one per tick with hero_step; a body driven with the
     // same inputs by hand must end up in exactly the same place, walls, jumps and dashes included.

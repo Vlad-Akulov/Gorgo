@@ -317,3 +317,26 @@ TEST(stability_arms_policy_and_doctrines_survive_a_bad_link_a_rejoin_and_a_remat
         CHECK_EQ(int(p->client->world().match->reserved[1]), 0);
     }
 }
+
+// Ground changed during a match is state, not news: someone who was not there gets all of it.
+TEST(stability_a_late_watcher_gets_the_ground_as_it_stands) {
+    GameServerConfig cfg = full_game();
+    cfg.sim.world_events.first_s = 100000.0f;
+    LinkConditioner::Settings bad;
+    bad.latency = 0.07, bad.jitter = 0.03, bad.loss = 0.04;
+    Seats s(bad, cfg);
+    s.add(Faction::Sparta);
+    s.run(2.0);
+    Sim& sim = s.server->sim_for_tests();
+    sim.start_world_event(WorldEventKind::PoseidonWrath);
+    s.run(cfg.sim.world_events.flood_warn_s + 2.0);
+    CHECK(!sim.tile_edits().empty());
+    Seats::Player& late = s.add(Faction::Spectator);
+    late.client->set_map(proto0());
+    s.run(4.0);
+    CHECK(late.client->ground() != nullptr);
+    int wrong = 0;
+    for (const Sim::TileEdit& e : sim.tile_edits())
+        wrong += late.client->ground()->terrain_at_tile(e.tx, e.ty)->name != sim.map().terrain_at_tile(e.tx, e.ty)->name;
+    CHECK_EQ(wrong, 0);
+}
