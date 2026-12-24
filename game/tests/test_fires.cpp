@@ -1,0 +1,81 @@
+// The three watch-fires (docs/features/thebes-scoring.md): all lit, only Thebes earn Kleos, and anyone can put one out.
+#include <memory>
+
+#include "gorgo/game/sim.h"
+#include "test.h"
+
+using namespace gorgo::game;
+
+namespace {
+std::shared_ptr<const GameMap> arena() {
+    std::string err;
+    auto m = GameMap::load_file(std::string(GORGO_TEST_DATA) + "/test_arena.json", &err);
+    if (!m) gorgo::test::fail(__FILE__, __LINE__, "cannot load arena: " + err);
+    return std::make_shared<const GameMap>(std::move(*m));
+}
+struct Rig {
+    Sim sim;
+    uint8_t th, at, me;
+    static SimConfig cfg() {
+        SimConfig c;
+        c.match_seconds = 3000.0f;
+        c.kleos_goal = 100000;
+        return c;
+    }
+    Rig() : sim(arena(), cfg()) {
+        th = sim.add_player(Faction::Thebes, "t", false);
+        at = sim.add_player(Faction::Athens, "a", false);
+        me = sim.add_player(Faction::Merchants, "m", false);
+        sim.begin_match();
+    }
+    void run(double s) {
+        for (int i = 0, n = int(s * sim.config().tick_hz); i < n; ++i) sim.tick();
+    }
+    void light_all() {
+        for (size_t i = 0; i < sim.beacons().size(); ++i) sim.light_beacon_for_tests(i);
+    }
+    void stand(uint8_t who, UnitKind kind, size_t fire, int n = 1) {
+        for (int i = 0; i < n; ++i) sim.spawn_unit_for_tests(who, kind, sim.beacons()[fire].pos + Vec2{float(i), 0});
+    }
+};
+}  // namespace
+
+TEST(all_three_fires_stop_everyone_but_thebes_earning) {
+    Rig r;
+    r.light_all();
+    CHECK(r.sim.all_fires_lit());
+    const int athens = r.sim.kleos(Faction::Athens), thebes = r.sim.kleos(Faction::Thebes);
+    r.sim.add_kleos_for_tests(Faction::Athens, 5);
+    r.sim.add_kleos_for_tests(Faction::Merchants, 5);
+    r.sim.add_kleos_for_tests(Faction::Sparta, 5);
+    r.sim.add_kleos_for_tests(Faction::Thebes, 5);
+    CHECK_EQ(r.sim.kleos(Faction::Athens), athens);
+    CHECK_EQ(r.sim.kleos(Faction::Merchants), 0);
+    CHECK_EQ(r.sim.kleos(Faction::Sparta), 0);
+    CHECK_EQ(r.sim.kleos(Faction::Thebes), thebes + 5);
+}
+
+TEST(athenian_and_corinthian_fighters_put_a_fire_out_and_everyone_earns_again) {
+    for (int k = 0; k < 2; ++k) {
+        Rig r;
+        r.light_all();
+        r.stand(k ? r.me : r.at, k ? UnitKind::Brute : UnitKind::Hoplite, 0);
+        r.run(8);
+        CHECK(!r.sim.all_fires_lit());
+        CHECK(!r.sim.beacons()[0].lit);
+        CHECK_EQ(r.sim.kleos(k ? Faction::Merchants : Faction::Athens), r.sim.config().trade.beacons.douse_kleos);
+    }
+}
+
+TEST(a_theban_guard_keeps_a_fire_lit_and_others_cannot_light_one_for_them) {
+    Rig r;
+    r.light_all();
+    r.stand(r.th, UnitKind::Shieldwall, 0);
+    r.stand(r.at, UnitKind::Hoplite, 0);
+    r.run(8);
+    CHECK(r.sim.beacons()[0].lit);
+    Rig s;
+    s.stand(s.at, UnitKind::Hoplite, 0, 5);
+    s.run(12);
+    CHECK(!s.sim.beacons()[0].lit);
+}

@@ -20,3 +20,12 @@ raises a Tannery once its town stands.
 
 **Removing units.** Select your own units and press **Delete** twice (Thebes and Athens). No refund, and Thebes lose the
 Kleos that unit earned for being raised, so swapping kinds scores nothing.
+
+## All three fires
+
+While every watch-fire is lit, only Thebes earn Kleos: everyone else's earnings in that time are lost, not held over.
+It ends the moment one is put out. Every seat is told when it starts and ends, sees a line at the top saying what to do,
+and (in the strategy views) sees the three fires beating on the minimap.
+
+Only Theban fighters light or guard a fire. It is put out by the Spartan alone, or by Athenian or Corinthian fighters,
+standing at it for 5 s with no Theban fighter in the ring; whoever does it gets the 2 Kleos.

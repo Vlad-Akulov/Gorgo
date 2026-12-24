@@ -661,6 +661,7 @@ void Sim::refresh_blocks() {
 }
 
 void Sim::add_kleos(Faction f, int amount, KleosFrom from) {
+    if (amount > 0 && f != Faction::Thebes && all_fires_lit()) return;  // the three fires: nobody else earns
     kleos_[size_t(f)] += amount;
     kleos_from_[size_t(f)][size_t(from)] += amount;
 }
