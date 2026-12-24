@@ -822,7 +822,7 @@ func minimap_works() -> Array:
 	var out: Array = []
 	for o in _world.get("objectives", []):
 		if int(o[1]) == GodFx.WORK_KIND:
-			out.append(Vector2(float(o[2]), float(o[3])))
+			out.append([Vector2(float(o[2]), float(o[3])), int(o[6]) == Net.me_player])  # another nation's work is not ours to pay
 	return out
 
 

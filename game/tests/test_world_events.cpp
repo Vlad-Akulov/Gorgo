@@ -531,7 +531,8 @@ TEST(the_second_great_works_give_walls_a_way_past_death_and_a_lions_hide) {
         }
     const size_t changed = sim.tile_edits().size();
     sim.give_pelts_for_tests(0, 10);
-    sim.give_arms_for_tests(1, 10);
+    for (const auto& [id, b] : sim.buildings())
+        if (b.kind == BuildingKind::Workshop && b.owner == 1) sim.give_stock_for_tests(id, 10);
     sim.give_silver_for_tests(2, 200);
     const uint32_t hero = sim.heroes().begin()->first;
     for (int i = 0; i < 2; ++i) sim.spawn_unit_for_tests(1, UnitKind::Worker, sim.work_site(PactTask::WallArms) + Vec2{float(i), 0.0f});
@@ -550,7 +551,10 @@ TEST(the_second_great_works_give_walls_a_way_past_death_and_a_lions_hide) {
     CHECK(sim.blessed(1, PactBoon::Walls));
     CHECK(sim.blessed(2, PactBoon::Sisyphus));
     CHECK_EQ(sim.player(0)->pelts, 4);
-    CHECK_EQ(sim.player(1)->arms, 4);
+    int racked = 0;
+    for (const auto& [id, b] : sim.buildings())
+        if (b.kind == BuildingKind::Workshop && b.owner == 1) racked += b.stock;
+    CHECK_EQ(racked, 4);
     CHECK(sim.tile_edits().size() > changed + 10);
     const auto guards = [&] { return std::count_if(sim.units().begin(), sim.units().end(), [](const auto& u) { return u.second.owner == 2 && u.second.kind == UnitKind::Guard; }); };
     const auto had = guards();
@@ -592,7 +596,8 @@ TEST(the_long_walls_leave_every_way_open) {
         sim.deal_reply_for_tests(1, wanted);
         if (wanted) break;
     }
-    sim.give_arms_for_tests(1, 10);
+    for (const auto& [id, b] : sim.buildings())
+        if (b.kind == BuildingKind::Workshop && b.owner == 1) sim.give_stock_for_tests(id, 10);
     const Vec2 home = sim.map().start("athens");
     // One stands where the wall will rise.
     const Vec2 under = sim.map().nearest_walkable(home + Vec2{-40.0f, -24.0f});

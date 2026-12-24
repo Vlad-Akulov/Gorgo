@@ -100,7 +100,7 @@ CommandResult Sim::deal_reply(uint8_t player, bool accept) {
             return CommandResult::Ok;
         }
         d.active = true;
-        d.left = config_.gods.deal_vow_s;
+        d.left = vow_s(d.terms.task);
         add_devotion(config_.gods.deal_taken_devotion);
         if (d.terms.task == PactTask::Loot) {  // taken at its word: down into the Labyrinth, whole
             if (Hero* h = hero_of(player); h && h->alive && !portals_.empty()) {
