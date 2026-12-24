@@ -9,6 +9,9 @@ class FakeNet:
 
 class FakeHud:
 	var said := ""
+	var real  # rts_hud.gd, for its words for a refusal; nothing is drawn
+	func sow_why(kind: int) -> String:
+		return real.sow_why(kind)
 	func toast(text: String) -> void:
 		said = text
 
@@ -37,16 +40,19 @@ func _run() -> void:
 		var view = script.new()
 		var net := FakeNet.new()
 		var hud := FakeHud.new()
+		hud.real = load("res://scripts/rts/rts_hud.gd").new()
+		hud.real.view = view
 		view.net = net
 		view.hud = hud
 		view.athens = c[0]
 		view.tiered = true
 		view._world = {"me": {"bronze": 50, "wood": 50, "adamant": c[4], "pop": c[3], "pop_cap": 30}}
-		view.ents = {7: {"group": "field", "own": true, "kind": c[1], "queued": 0, "progress": 0.0, "hp": 100}}
+		view.ents = {7: {"group": "field", "own": true, "kind": c[1], "queued": 0, "stock": 1, "progress": 0.0, "hp": 100}}
 		view.sow(c[2])
 		if (net.sent.size() == 1) != c[5] or (c[6] != "" and not hud.said.contains(c[6])):
 			failed += 1
 			print("FAIL %s kind %d at %d with %d adamant: sent %d, said \"%s\"" % ["Athens" if c[0] else "Thebes", c[2], c[3], c[4], net.sent.size(), hud.said])
 		view.free()
+		hud.real.free()
 	print("pop cap: %d cases, %d failed" % [cases.size(), failed])
 	quit(1 if failed > 0 else 0)

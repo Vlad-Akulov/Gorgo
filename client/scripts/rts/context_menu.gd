@@ -164,6 +164,23 @@ func _hands(what: String) -> String:
 	return "Workers %d/%d. %s." % [view.job_hands(id), view.WORKER_ROOM, what]
 
 
+## What a Craftsman holds, and who it is waiting on.
+func _craftsman_note() -> String:
+	var id := int(view.inspected.get("id", 0))
+	if not view.ents.has(id):
+		return ""
+	var e = view.ents[id]
+	var ore := int(e.get("stock", 0))
+	var hands: int = view.job_hands(id)
+	var text := "Workers %d/%d. " % [hands, view.WORKER_ROOM]
+	if ore == 0:
+		return text + "No raw ore: waiting on a Theban Trader or a Corinthian caravan to bring one."
+	text += "%d raw ore waiting, %d%% refined." % [ore, int(e.progress)]
+	if hands == 0:
+		text += " Right click here with Workers to refine it."
+	return text
+
+
 func _athens(what: String) -> Dictionary:
 	var rows := []
 	var note := ""
@@ -184,6 +201,9 @@ func _athens(what: String) -> Dictionary:
 			rows.append(_grain_row())
 			rows.append(_relations_row("Thebes"))
 			_pact_rows(rows)
+		"craftsman":
+			title = "Craftsman"
+			note = _craftsman_note()
 		"home":
 			title = view.building_name(2)
 			rows = [_hire_row(), _offering_row()]
@@ -214,6 +234,13 @@ func _thebes(what: String) -> Dictionary:
 		"mine":
 			title = "Mine"
 			note = _hands("Workers here add silver")
+			var here = view.ents.get(int(view.inspected.get("id", 0)), null)
+			if here != null and here.get("ore", false):
+				note += " Raw adamantium lies here: right click it with a Trader to carry it to Athens' Craftsman."
+		"their_craftsman":
+			title = "Athenian Craftsman"
+			note = "Right click it with a Trader: they carry each raw ore from your mines here, at half speed. Athens' Workers refine it, and each city gets a bar of adamantium."
+			rows = [_relations_row("Athens")]
 		"sawmill":
 			title = "Sawmill"
 			note = _hands("Workers here cut wood") + " Athenian Traders buy your wood here."
@@ -299,7 +326,7 @@ func _merchants(what: String) -> Dictionary:
 			title = "Port"
 			var pct := int(view.me().get("harbour_price", 100))
 			note = "The cities pay a harbour fee here: now %d%%." % pct
-			rows = [mirror.call(panel.ship_button), mirror.call(panel.import_buttons[0]), mirror.call(panel.import_buttons[1]), mirror.call(panel.festival_button),
+			rows = [mirror.call(panel.ship_button), mirror.call(panel.import_buttons[0]), mirror.call(panel.import_buttons[1]), mirror.call(panel.festival_button), mirror.call(panel.ore_button),
 				_row("5  Raise the harbour fee", panel._nudge.bind(5, 10), false, "The fee is at its highest." if pct >= panel.MAX_PCT else ""),
 				_row("Shift+5  Lower the harbour fee", panel._nudge.bind(5, -10), false, "The fee is at its lowest." if pct <= panel.MIN_PCT else "")]
 		"trader":
@@ -309,6 +336,10 @@ func _merchants(what: String) -> Dictionary:
 		"guard":
 			title = "Hired blades"
 			rows = [mirror.call(panel.guard_button), mirror.call(panel.knife_button)]
+		"their_craftsman":
+			title = "Athenian Craftsman"
+			note = "Right click it with a caravan: they carry each raw ore from the dock here, at half speed. Athens' Workers refine it, and you and Athens each get a bar."
+			rows = [mirror.call(panel.ore_button)]
 		"exchange":
 			title = "Your counter"
 			rows = [mirror.call(panel.caravan_button), mirror.call(panel.guard_button), mirror.call(panel.knife_button), mirror.call(panel.festival_button)]

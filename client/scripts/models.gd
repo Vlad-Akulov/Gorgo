@@ -248,12 +248,16 @@ static func building_model(kind: int, owner: int) -> Array:
 		7: return ["wheat_field_patch", 1.0]
 		8: return ["athenian_workshop_forge", 0.65]
 		9: return ["tannery", 1.35]
+		10: return ["athenian_pottery_kiln", 0.65]  # the Craftsman's furnace
 	return ["agora_market", 0.75] if owner == ATHENS_PLAYER else ["tooth_field", 1.0]
 
 const FLAG_LOADED := 0x40  # gorgo::game::kFlagLoaded: a Trader with goods on it
+const ORDER_ORE := 0x10  # gorgo::game::kOrderOre, over a unit's order: it carries raw adamantium
 
 ## A heap of sacks and a crate on a loaded Trader, so that either side can pick out the cart worth raiding or guarding.
-static func set_load(node: Node3D, entity: String, loaded: bool) -> void:
+static func set_load(node: Node3D, entity: String, loaded: bool, precious := "") -> void:
+	_set_precious(node, entity, precious)
+	loaded = loaded and precious == ""  # what glows takes the sacks' place
 	var heap: Node3D = node.get_node_or_null("Load")
 	if heap == null:
 		if not loaded:
@@ -284,6 +288,124 @@ static func set_load(node: Node3D, entity: String, loaded: bool) -> void:
 		heap.add_child(crate)
 		node.add_child(heap)
 	heap.visible = loaded
+
+## The loads worth hunting, told apart at a glance and lit so that they show from far off: "ore" (raw adamantium, dark
+## rock with blue veins), "bar" (refined, pale ingots) and "fire" (a brazier of sacred fire). "" takes it away.
+static func _set_precious(node: Node3D, entity: String, kind: String) -> void:
+	var old: Node3D = node.get_node_or_null("Precious")
+	if old != null:
+		if str(old.get_meta("kind")) == kind:
+			return
+		node.remove_child(old)
+		old.queue_free()
+	if kind == "":
+		return
+	var root := Node3D.new()
+	root.name = "Precious"
+	root.set_meta("kind", kind)
+	root.position = Vector3(0, 1.1, 1.15) if entity == "theban_trader" else Vector3(0, 1.75, 0.45)
+	var add := func(mesh: Mesh, mat: Material, at: Vector3, turn := Vector3.ZERO) -> void:
+		var m := MeshInstance3D.new()
+		m.mesh = mesh
+		m.material_override = mat
+		m.position = at
+		m.rotation = turn
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(m)
+	var light := Color(0.1, 0.35, 1.0)
+	match kind:
+		"ore":
+			var rock := SphereMesh.new()
+			rock.radius = 0.42
+			rock.height = 0.7
+			rock.radial_segments = 6
+			rock.rings = 3
+			var stone := _lit(Color(0.16, 0.2, 0.3), Color(0.1, 0.25, 0.7), 0.6)
+			add.call(rock, stone, Vector3(0, 0.1, 0), Vector3(0.4, 0.3, 0.2))
+			var vein := PrismMesh.new()
+			vein.size = Vector3(0.2, 0.55, 0.2)
+			var blue := _lit(light, light, 3.0)
+			for i in 5:
+				var turn := TAU * i / 5.0
+				add.call(vein, blue, Vector3(cos(turn) * 0.34, 0.2 + 0.12 * (i % 2), sin(turn) * 0.34), Vector3(sin(turn) * 0.8, 0, -cos(turn) * 0.8))
+		"bar":
+			light = Color(0.55, 1.0, 1.0)
+			var bar := BoxMesh.new()
+			bar.size = Vector3(0.95, 0.2, 0.3)
+			var metal := _lit(Color(0.8, 0.95, 1.0), light, 2.2)
+			for at in [Vector3(0, 0, -0.18), Vector3(0, 0, 0.18), Vector3(0, 0.23, 0)]:
+				add.call(bar, metal, at)
+		"fire":
+			light = Color(1.0, 0.42, 0.05)
+			var bowl := CylinderMesh.new()
+			bowl.top_radius = 0.42
+			bowl.bottom_radius = 0.2
+			bowl.height = 0.32
+			add.call(bowl, _matte(Color(0.6, 0.4, 0.15)), Vector3.ZERO)
+			var flame := CylinderMesh.new()
+			flame.top_radius = 0.0
+			flame.bottom_radius = 0.24
+			flame.height = 0.95
+			var outer := _lit(Color(1.0, 0.45, 0.05), light, 2.5)
+			add.call(flame, outer, Vector3(0, 0.62, 0))
+			add.call(flame, outer, Vector3(-0.18, 0.45, 0.08), Vector3(0, 0, 0.35))
+			add.call(flame, outer, Vector3(0.18, 0.45, -0.08), Vector3(0, 0, -0.35))
+			add.call(flame, _lit(Color(1.0, 0.95, 0.5), Color(1.0, 0.9, 0.4), 3.0), Vector3(0, 0.45, 0.12))
+	root.scale = Vector3.ONE * 1.5
+	root.add_child(_halo(light))
+	var lamp := OmniLight3D.new()
+	lamp.light_color = light
+	lamp.light_energy = 3.0
+	lamp.omni_range = 7.0
+	lamp.position = Vector3(0, 0.5, 0)
+	root.add_child(lamp)
+	node.add_child(root)
+
+## A soft bloom of the load's colour round the whole carrier: what the eye picks up across a field. It grows with the
+## distance (up to three times), so it is still a clear patch of colour where the carrier itself is a few pixels.
+const HALO_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, fog_disabled, blend_mix;
+uniform vec4 tint : source_color;
+void vertex() {
+	vec3 centre = (MODELVIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+	float grow = clamp(length(centre) / 18.0, 1.0, 3.0);
+	POSITION = PROJECTION_MATRIX * vec4(centre + vec3(VERTEX.xy * grow, 0.0), 1.0);
+}
+void fragment() {
+	float r = length(UV - vec2(0.5)) * 2.0;
+	float core = 1.0 - smoothstep(0.0, 0.45, r);
+	float glow = 1.0 - smoothstep(0.1, 1.0, r);
+	ALBEDO = mix(tint.rgb, vec3(1.0), core * 0.35);
+	ALPHA = clamp(glow * 0.6 + core * 0.3, 0.0, 0.85);
+}
+"""
+static var _halo_shader: Shader
+
+static func _halo(c: Color) -> MeshInstance3D:
+	if _halo_shader == null:
+		_halo_shader = Shader.new()
+		_halo_shader.code = HALO_SHADER
+	var mat := ShaderMaterial.new()
+	mat.shader = _halo_shader
+	mat.set_shader_parameter("tint", c)
+	var quad := QuadMesh.new()
+	quad.size = Vector2(2.4, 2.4)
+	var m := MeshInstance3D.new()
+	m.mesh = quad
+	m.material_override = mat
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.extra_cull_margin = 8.0
+	return m
+
+static func _lit(albedo: Color, glow: Color, energy: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = albedo
+	m.roughness = 0.35
+	m.emission_enabled = true
+	m.emission = glow
+	m.emission_energy_multiplier = energy
+	return m
 
 ## The Merchants' festival: a ring of poles with pennants round the port, gone when it ends.
 static func festival_dress() -> Node3D:

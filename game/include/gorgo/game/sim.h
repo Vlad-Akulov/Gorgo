@@ -199,6 +199,7 @@ struct Event {
         HarbourFee,       // Corinth changed its cut of the cities\' port sales: value = percent
         GuardHired,       // a city hired a Merchant guard: a = the guard's unit id, b = the city's player, value = what it paid
         ImportLanded,     // a Merchant ship brought goods: a = the Import, b = the city's player, value = how much
+        Adamant,          // raw ore: a = an OreStep, b = a player, value = who shares the bar (a Faction) or the price
         Offering,         // a city made an offering at Delphi: b = the city's player, value = the Kleos it earned
         Voyage,           // the Argo's star: a = 1 it rose, 2 the Argo took it, 3 it was lost; b = the Faction it sails for, pos, value = Kleos
     };
@@ -207,6 +208,10 @@ struct Event {
     Vec2 pos, dir;
     int value = 0;
 };
+
+// Event::Type::Adamant, field a: b is Thebes for Dug, the bringer's owner for Delivered and Lost, the sharer for Refined,
+// the Merchants for Ordered, Landed and Sold.
+enum OreStep : uint32_t { kOreDug = 1, kOreDelivered = 2, kOreRefined = 3, kOreLost = 4, kOreOrdered = 5, kOreLanded = 6, kOreSold = 7 };
 
 // ---- the world ------------------------------------------------------------------
 
@@ -337,6 +342,7 @@ struct Unit {
     int timber = 0;            // Theban wood an Athenian Trader carries
     bool grain = false;        // a Theban Trader's cargo is Athenian Grain (it can be eaten)
     uint32_t escort = 0;       // the Trader this unit walks with
+    bool ore = false;          // a Trader carrying a raw adamantium ore (lost if it dies)
     uint32_t job = 0;          // the mine or building a Worker was ordered to work at or to raise
     std::vector<uint32_t> next_jobs;  // queued with Shift while raising a building, taken up one by one as each is done
     uint32_t route[2] = {0, 0};  // a city Trader's ordered route: place ids (Sim::place_kind); 0 = none
@@ -419,6 +425,7 @@ struct Building {
     int input = 0;               // Athens: Grain a Workshop is waiting to work
     int timber = 0;              // Athens: Theban wood a Workshop holds; each batch it uses gives two Arms
     float prod = 0;              // Athens: seconds of work toward the next Grain / Arm
+    int ore_thebes = 0, ore_merchants = 0;  // Craftsman: raw ore waiting, by who shares the bar it makes
 };
 
 struct Node {
@@ -427,6 +434,7 @@ struct Node {
     Faction side = Faction::None;  // whose half it is in; Theban-side mines start owned by Thebes
     Faction owner = Faction::None; // who is harvesting it now: Thebes, or nobody
     float capture = 0;             // seconds of uncontested presence toward the next change of owner
+    bool ore = false;              // a raw adamantium ore dug up here, waiting for a Theban Trader
 };
 
 struct Player {
@@ -596,6 +604,7 @@ public:
     bool can_make(const Building& b, UnitKind kind) const;
     static float build_time(BuildingKind kind);  // seconds of a Worker's work to raise one
     static bool is_spearman(UnitKind k) { return k == UnitKind::Shieldwall || k == UnitKind::Hoplite; }
+    static bool takes_workers(BuildingKind k) { return k == BuildingKind::Sawmill || k == BuildingKind::Farm || k == BuildingKind::Craftsman; }
     static bool raises_units(BuildingKind k) { return k == BuildingKind::ToothField || k == BuildingKind::Barracks || k == BuildingKind::Pit || k == BuildingKind::Workshop; }
     void tick_tannery(float dt);
     CommandResult sell_pelts(uint8_t player, Faction to);
@@ -666,8 +675,9 @@ public:
     const Port& port() const { return port_; }
     const std::vector<TradePost>& posts() const { return posts_; }
     // ---- trade routes (game/src/routes.cpp)
-    enum class PlaceKind : uint8_t { None, Post, Port, Exchange, Farm, Workshop, Sawmill, Home };
+    enum class PlaceKind : uint8_t { None, Post, Port, Exchange, Farm, Workshop, Sawmill, Home, Craftsman, Mine };
     static constexpr uint32_t kForgeOrPort = 0xFFFFFFFFu;  // the far end of an Athenian Farm run
+    static constexpr uint32_t kOreRun = 0xFFFFFFFEu;      // the far end of a run to a Craftsman: wherever raw ore waits
     PlaceKind place_kind(uint8_t player, uint32_t id) const;  // what this place is to that player's Traders
     Vec2 place_pos(uint32_t id) const;
     bool place_closed(uint8_t player, uint32_t id) const;
@@ -693,6 +703,11 @@ public:
     bool hit_boss_for_tests(int damage, uint8_t attacker) { return hit_boss(damage, attacker); }
     int goods(uint8_t player) const { return player < players_.size() ? players_[player].goods : 0; }
     bool shop_open() const;
+    // ---- raw adamantium (game/src/adamant.cpp)
+    uint32_t craftsman() const;  // Athens' finished Craftsman, or 0
+    bool ore_stop(const Unit& u, Vec2& at) const;  // where a Trader on an ore run is bound just now; false: it waits
+    int ore_at_mines() const;
+    void dig_ore_for_tests(uint32_t node) { nodes_.at(node).ore = true; }
     // ---- the Merchants (merchants.h)
     bool has_merchants() const;
     bool has_athens() const { return athens_present(); }
@@ -874,6 +889,10 @@ private:
     bool on_road(const Unit& u) const;                // its route is post to post, or post to Exchange
     void pay_road(Unit& u, uint32_t here);
     void run_route(Unit& u);
+    void run_ore(Unit& u);
+    void tick_ore(float dt);
+    CommandResult order_ore(uint8_t player_index);
+    CommandResult sell_bar(uint8_t player_index, Faction to);
     void set_route(Unit& u, uint32_t place, bool second);
     uint32_t other_end(uint8_t player, uint32_t place) const;
     uint32_t substitute(const Unit& u, uint32_t lost, PlaceKind kind) const;
@@ -1077,6 +1096,8 @@ private:
     std::vector<WorldEvent> world_events_;
     float next_world_event_ = 0;
     uint64_t world_rng_ = 0;
+    uint64_t ore_rng_ = 0;
+    float ore_work_ = 0, ore_next_ = 0;  // Theban Worker-seconds since the last ore, and how many the next one takes
     uint32_t world_event_count_ = 0;
     std::vector<WorldEventKind> world_deck_;
     size_t world_next_ = 0;
