@@ -42,6 +42,8 @@ void Sim::draw_world_events() {
         const auto k = WorldEventKind(i);
         if ((k == WorldEventKind::SeaStorm || k == WorldEventKind::MarketDay) && !port_.exists()) continue;
         if (k == WorldEventKind::OlympusFavor && !has_gods()) continue;
+        // The "hold this ring for a reward" events are retired from the deck: they changed nothing about a match.
+        if (k == WorldEventKind::RichVein || k == WorldEventKind::Springs || k == WorldEventKind::Harvest || k == WorldEventKind::AresGames) continue;
         if (world_event_is_disaster(k) && config_.match_seconds < 300.0f) continue;  // no room for one (test matches)
         pool.push_back(k);
     }

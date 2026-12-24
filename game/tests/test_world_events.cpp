@@ -401,3 +401,40 @@ TEST(a_drunk_crowd_hurts_its_own_and_one_standing_apart_is_safe) {
     CHECK(left >= 3);  // never more than half
     CHECK_EQ(sim.units().at(alone).hp, whole);
 }
+
+TEST(athens_corinth_and_sparta_pay_for_their_great_works) {
+    SimConfig cfg;
+    cfg.world_events.first_s = 1000.0f;
+    cfg.gods.oracle_pacts = false;
+    Sim sim(load_map(), cfg);
+    sim.add_player(Faction::Sparta, "s", false);
+    sim.add_player(Faction::Athens, "a", false);
+    sim.add_player(Faction::Merchants, "m", false);
+    sim.begin_match();
+    sim.tick();
+    for (uint8_t p = 0; p < 3; ++p) {
+        CHECK(sim.offer_great_work(p));
+        CHECK(sim.deal_reply_for_tests(p, true) == CommandResult::Ok);
+        CHECK(!sim.offer_great_work(p));  // one each
+    }
+    const int hp = sim.hero_max_hp(0), javelin = sim.javelin_damage(0);
+    const uint32_t hero = sim.heroes().begin()->first;
+    std::vector<uint32_t> pikes, blades;
+    const Vec2 muster = sim.work_site(PactTask::Muster), tithe = sim.work_site(PactTask::Tithe);
+    for (int i = 0; i < 4; ++i) pikes.push_back(sim.spawn_unit_for_tests(1, UnitKind::Shieldwall, muster + Vec2{float(i), 0.0f}));
+    for (int i = 0; i < 3; ++i) blades.push_back(sim.spawn_unit_for_tests(2, UnitKind::Guard, tithe + Vec2{float(i), 0.0f}));
+    for (int t = 0; t < int((float(cfg.world_events.blood_s) + 1.0f) * 60.0f); ++t) {
+        sim.place_hero_for_tests(hero, sim.work_site(PactTask::BloodPrice));
+        sim.tick();
+    }
+    CHECK(sim.blessed(1, PactBoon::Swift));
+    CHECK(sim.blessed(2, PactBoon::Cyclopes));
+    CHECK(sim.blessed(0, PactBoon::Titan));
+    for (uint32_t id : blades) CHECK(!sim.units().count(id));
+    int giants = 0;
+    for (const auto& [id, u] : sim.units()) giants += u.giant && u.owner == 2;
+    CHECK_EQ(giants, 2);
+    CHECK(sim.hero_max_hp(0) <= hp / 2 + 1);
+    CHECK_EQ(sim.javelin_damage(0), javelin * 2);
+    CHECK(sim.heroes().begin()->second.hp <= sim.hero_max_hp(0));
+}

@@ -119,6 +119,11 @@ struct WorldEventConfig {
     int shrine_wood = 50;          // great works: the wood the far shrine wants,
     float shrine_wood_per_s = 2.0f;  // handed over by each Worker or Trader standing there
     int sacrifice_brutes = 3;
+    int muster_pikes = 4;          // Athens: this many Pikemen at the far shrine at once
+    int muster_speed_pct = 135;    // ...and then everyone of theirs walks this fast
+    int tithe_guards = 3;          // Corinth: hired blades given up for two Cyclopes
+    int cyclops_hp_times = 5, cyclops_hit_times = 3;
+    int blood_s = 10;              // Sparta: seconds he stands at the far shrine; half his health for twice the javelin
     float work_reach = 8.0f;       // how near the site counts
     int feast_share = 3;           // they finish off at most one in this many of a seat's people, so nobody is wiped out
     float feast_from_m = 45.0f;    // how far off they appear

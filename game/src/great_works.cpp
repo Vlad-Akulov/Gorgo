@@ -17,19 +17,28 @@ struct Work {
 constexpr Work kWorks[] = {
     {Faction::Thebes, PactTask::ShrineWood, PactBoon::Builders},
     {Faction::Thebes, PactTask::Sacrifice, PactBoon::SureBolts},
+    {Faction::Athens, PactTask::Muster, PactBoon::Swift},
+    {Faction::Merchants, PactTask::Tithe, PactBoon::Cyclopes},
+    {Faction::Sparta, PactTask::BloodPrice, PactBoon::Titan},
 };
 }  // namespace
 
-// The far shrine is the one nearest the map's bottom left; the sacrifice is made on the open ground before Athens.
+// Thebes' road goes to the shrine nearest the map's bottom left, and its sacrifice to the open ground before Athens.
+// The others are sent to the shrine farthest from where they start.
 Vec2 Sim::work_site(PactTask task) const {
     if (task == PactTask::Sacrifice) {
         const Vec2 camp = map_->has_start("athens") ? map_->start("athens") : map_->start("thebes");
         return map_->nearest_walkable(camp + Vec2{0.0f, 20.0f});
     }
+    const Vec2 from = task == PactTask::Muster ? (map_->has_start("athens") ? map_->start("athens") : map_->start("thebes"))
+                      : task == PactTask::Tithe ? shop_.pos
+                                                : map_->start("sparta");
     Vec2 best{};
-    float score = 1e30f;
-    for (const auto& [id, s] : shrines_)
-        if (s.pos.x - s.pos.y < score) score = s.pos.x - s.pos.y, best = s.pos;
+    float score = -1e30f;
+    for (const auto& [id, s] : shrines_) {
+        const float far = task == PactTask::ShrineWood ? s.pos.y - s.pos.x : distance(s.pos, from);
+        if (far > score) score = far, best = s.pos;
+    }
     return best;
 }
 
@@ -39,7 +48,9 @@ bool Sim::offer_great_work(uint8_t player) {
     for (int i = 0; i < int(std::size(kWorks)); ++i) {
         const Work& w = kWorks[i];
         if (w.who != players_[player].faction || (works_offered_[player] & (1 << i))) continue;
-        if (w.task == PactTask::ShrineWood && (shrines_.empty() || !config_.economy.tiered)) continue;
+        if (w.task != PactTask::Sacrifice && shrines_.empty()) continue;
+        if (w.task == PactTask::ShrineWood && !config_.economy.tiered) continue;
+        if (w.task == PactTask::Tithe && !shop_.exists()) continue;
         open.push_back(i);
     }
     if (open.empty()) return false;
@@ -48,7 +59,8 @@ bool Sim::offer_great_work(uint8_t player) {
     PactTerms t;
     t.task = kWorks[pick].task;
     t.boon = kWorks[pick].boon;
-    t.goal = t.task == PactTask::ShrineWood ? config_.world_events.shrine_wood : config_.world_events.sacrifice_brutes;
+    const WorldEventConfig& c = config_.world_events;
+    t.goal = t.task == PactTask::ShrineWood ? c.shrine_wood : t.task == PactTask::Sacrifice ? c.sacrifice_brutes : t.task == PactTask::Muster ? c.muster_pikes : t.task == PactTask::Tithe ? c.tithe_guards : c.blood_s;
     t.amount = 1;  // there or not: the boon has no size
     push_offer(player, t, false);
     return true;
@@ -75,21 +87,34 @@ void Sim::nation_turn() {
 void Sim::tick_great_works(float dt) {
     const WorldEventConfig& c = config_.world_events;
     for (Deal& d : deals_) {
-        if (!d.active || (d.terms.task != PactTask::ShrineWood && d.terms.task != PactTask::Sacrifice)) continue;
+        if (!d.active || d.terms.task < PactTask::ShrineWood) continue;
         const Vec2 site = work_site(d.terms.task);
+        const float goal = float(d.terms.goal);
+        if (d.terms.task == PactTask::BloodPrice) {  // he has to stay for all of it
+            bool there = false;
+            for (const auto& [id, h] : heroes_) there |= h.owner == d.target && h.alive && distance(h.pos, site) <= c.work_reach;
+            d.done = there ? std::min(goal, d.done + dt) : 0.0f;
+            continue;
+        }
+        if (d.terms.task == PactTask::Muster) {  // all at once
+            int n = 0;
+            for (const auto& [id, u] : units_) n += u.owner == d.target && u.hp > 0 && is_spearman(u.kind) && distance(u.pos, site) <= c.work_reach;
+            d.done = std::min(goal, float(n));
+            continue;
+        }
         for (auto& [id, u] : units_) {
-            if (u.owner != d.target || u.hp <= 0 || distance(u.pos, site) > c.work_reach || d.done >= float(d.terms.goal)) continue;
-            if (d.terms.task == PactTask::Sacrifice) {
-                if (u.kind != UnitKind::Brute) continue;
+            if (u.owner != d.target || u.hp <= 0 || distance(u.pos, site) > c.work_reach || d.done >= goal) continue;
+            if (d.terms.task == PactTask::Sacrifice || d.terms.task == PactTask::Tithe) {
+                if (d.terms.task == PactTask::Sacrifice ? u.kind != UnitKind::Brute : !is_hired(u.kind) || u.giant) continue;
                 u.hp = 0;  // given, not lost: nothing comes back for it
                 d.done += 1.0f;
             } else if (u.kind == UnitKind::Worker || u.kind == UnitKind::Trader) {
                 Player& p = players_[d.target];
-                const double give = std::min({p.wood, double(c.shrine_wood_per_s * dt), double(float(d.terms.goal) - d.done)});
+                const double give = std::min({p.wood, double(c.shrine_wood_per_s * dt), double(goal - d.done)});
                 if (give <= 0) continue;
                 p.wood -= give;
                 d.done += float(give);
-                if (float(d.terms.goal) - d.done < 0.01f) d.done = float(d.terms.goal);
+                if (goal - d.done < 0.01f) d.done = goal;
             }
         }
     }
@@ -97,6 +122,18 @@ void Sim::tick_great_works(float dt) {
 
 // What a finished work leaves standing. (The Builders' Road is a trade post as well as a boon.)
 void Sim::finish_great_work(const Deal& d) {
+    if (d.terms.task == PactTask::BloodPrice)
+        for (auto& [id, h] : heroes_)
+            if (h.owner == d.target) h.hp = std::min(h.hp, hero_max_hp(d.target));
+    if (d.terms.task == PactTask::Tithe) {
+        for (int i = 0; i < 2; ++i) {
+            const uint32_t id = spawn_unit(d.target, UnitKind::Guard, shop_.pos + Vec2{-4.0f, float(i) * 3.0f});
+            Unit* u = find_unit(id);
+            u->giant = true;
+            u->hp *= config_.world_events.cyclops_hp_times;
+            emit({Event::Type::UnitSown, id, d.target, u->pos, {}, int(UnitKind::Guard)});
+        }
+    }
     if (d.terms.task != PactTask::ShrineWood) return;
     TradePost post;
     post.id = new_id();
