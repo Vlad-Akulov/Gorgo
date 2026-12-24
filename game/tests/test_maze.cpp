@@ -462,7 +462,7 @@ TEST(maze_the_gods_can_turn_it_on_the_runner) {
     CHECK(!(host.links() == before));
 }
 
-TEST(maze_gardens_mend_and_the_stars_give_the_map) {
+TEST(maze_gardens_mend) {
     MazeHost host(3, 0);
     const RoomPlan plan = maze_room_plan(3, 0);
     const auto middle = [&](RoomKind kind) {
@@ -471,11 +471,9 @@ TEST(maze_gardens_mend_and_the_stars_give_the_map) {
                 return maze_to_world_pos(maze_cell_centre(gorgo::labyrinth::rooms::centre_cell(room % 7), gorgo::labyrinth::rooms::centre_cell(room / 7)));
         return Vec2{};
     };
-    int mended = 0, charted = 0;
+    int mended = 0;
     for (int i = 0; i < 4 * MazeHost::kMendTicks; ++i) mended += int(host.step({{1, middle(RoomKind::Garden), false}}).mended.size());
     CHECK_EQ(mended, 4);
-    for (int i = 0; i < 2 * MazeHost::kStarTicks; ++i) charted += int(host.step({{1, middle(RoomKind::Starlit), false}}).charted.size());
-    CHECK_EQ(charted, 1);
 }
 
 TEST(maze_the_minotaurs_hall_shuts_on_you_both_and_opens_when_it_falls) {

@@ -1,7 +1,7 @@
 class_name MazeMapHud
 extends Control
-## Ariadne's map: the whole Labyrinth in a corner of the screen while you are inside it, with the vaults, the heart,
-## the Minotaur and you. Only a hero that holds the map (server: Player::maze_map, `me.maze_map`) sees it.
+## The Labyrinth in a corner of the screen, for a city whose units have been cast down into it: the vaults, the heart,
+## the Minotaur and the lost units. The Spartan has no map down there.
 
 ## A click on a map that takes orders: where to, in world metres, and whether to fight on the way.
 signal ordered(world: Vector2, attack: bool)
@@ -17,7 +17,6 @@ const TALL := PX + 34.0  # the map and two lines of key under it
 var _size := 0
 var _walls := PackedByteArray()
 var _hex := ""
-var _me := Vector2.ZERO
 var _goals: Array = []  # [Vector2 local metres, Color]
 var _beast := Vector2(-1, -1)
 var _exits: Array = []
@@ -48,11 +47,10 @@ static func any_below(w: Dictionary, owner := -1) -> bool:
 	return false
 
 
-## Called every frame: `has_map` is me.maze_map, `hero` the local hero's world x/y (Vector2.ZERO when watching only
-## the units that are down there).
-func update_map(has_map: bool, hero: Vector2, w: Dictionary) -> void:
+## Called every frame; shown while any watched unit is down there.
+func update_map(w: Dictionary) -> void:
 	var m: Dictionary = Net.maze
-	if not has_map or not (MazeView.inside(hero.x) or any_below(w, only_owner)) or m.is_empty():
+	if not any_below(w, only_owner) or m.is_empty():
 		visible = false
 		return
 	if str(m.get("walls", "")) != _hex:  # the hallways moved
@@ -66,7 +64,6 @@ func update_map(has_map: bool, hero: Vector2, w: Dictionary) -> void:
 		visible = false
 		return
 	visible = true
-	_me = hero - Vector2(MazeView.SHIFT, 0)
 	_people.clear()
 	for u in w.get("units", []):
 		if MazeView.inside(float(u[1])) and int(u[3]) > 0 and (only_owner < 0 or int(u[8]) == only_owner):
@@ -156,7 +153,5 @@ func _draw() -> void:
 		draw_circle(o + _beast * k, 4.0, Color(1.0, 0.15, 0.1))
 	for q in _people:
 		draw_rect(Rect2(o + q[0] * k - Vector2(2.5, 2.5), Vector2(5, 5)), q[1])
-	if _me.x >= 0.0:
-		draw_circle(o + _me * k, 4.0, Color(0.3, 1.0, 0.4))
-	var key := "Click to send your lost units (right-click: fight). orange: treasure" if takes_orders else "Ariadne's map. gold: shard, red: heart, green: exit, blue: shrine"
+	var key := "Click to send your lost units (right-click: fight). orange: treasure"
 	draw_multiline_string(ThemeDB.fallback_font, o + Vector2(0, PX + 12), key, HORIZONTAL_ALIGNMENT_LEFT, PX, 10, -1, Color(0.9, 0.85, 0.7))

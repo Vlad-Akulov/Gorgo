@@ -391,6 +391,9 @@ func _way(at: Vector3) -> String:
 func _draw() -> void:
 	if camera == null:
 		return
+	var hero: Array = Net.local_hero()
+	if hero.size() > 2 and MazeView.inside(float(hero[1])):
+		return  # no waypoints in the Labyrinth: what is down there is found by looking
 	for r in _shrines:
 		_marker(r[0], SHRINE_COL if r[2] == 0 else Color(0.5, 0.5, 0.5), "SHRINE %s" % ("" if r[2] == 0 else "(rests)"))
 	for ob in _objs:
@@ -399,7 +402,6 @@ func _draw() -> void:
 		_marker(_shop_t, SHOP_COL, "SHOP  %dm" % int(_shop_dist))
 	if _mine_valid and _mine_dist > MINE_RADIUS:
 		_marker(_mine_t, GOLD, "MINE  %dm" % int(_mine_dist))
-	var hero: Array = Net.local_hero()
 	for st in _standards:
 		var at: Vector3 = st[0]
 		var d := 0.0

@@ -1,8 +1,7 @@
-# Ariadne's map
+# No map and no waypoints in the Labyrinth
 
-A hero who holds the map sees the whole Labyrinth (walls, unopened shards, the heart, the gates and the Minotaur) in the top-right corner while inside it. Without it the maze is a blind run.
-
-- Who: the Spartan. `Player::maze_map`.
-- How to get it: slay your first beast (any beast, `hit_beast`), or rob the Merchants' till (`loot_shop`, the Spartan's Loot).
-- Wire: bit 7 of the Spartan-faction `reserved[4]` byte (the low 7 bits stay the merchants' discount percent); the bridge sends `me.maze_map`.
-- Client: `client/scripts/fps/maze_map_hud.gd`, updated from `fps_view.gd`.
+The person asked (2026-12-24) for the Labyrinth to be a harder, better-paying choice: inside it the Spartan has no map
+and no waypoint markers. Ariadne's map, which used to be won by a first kill, the till or the starlit room, is gone.
+The way out is found by looking: a shaft of daylight and a green glow stand in its room, and the gates are lit.
+The surface keeps its markers. A city whose units are cast down still sees them on a small map, to give them orders
+(`client/scripts/fps/maze_map_hud.gd`).

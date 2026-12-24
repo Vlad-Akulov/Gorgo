@@ -839,7 +839,6 @@ func _test_sparta() -> void:
 	hook = Callable()
 	await frames(20)
 	await deals()
-	expect("the Labyrinth map lies on the screen", view.get_viewport().get_visible_rect().encloses(view._maze_map.get_global_rect()))
 	await help_toggles(view._help)
 	var sfx: Node = root.get_node("Sfx")
 	var on: bool = sfx.enabled

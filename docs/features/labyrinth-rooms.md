@@ -1,7 +1,7 @@
 # The Labyrinth: rooms, hallways that move, and a way out
 
 The Labyrinth is no longer a tight maze of corridors. It is 49 rooms joined by hallways (`world/labyrinth/rooms.h`), in
-the same 41 x 41 cell grid as before, so the tile map, the Minotaur and Ariadne's map read it unchanged.
+the same 41 x 41 cell grid as before, so the tile map and the Minotaur read it unchanged.
 
 - **Rooms** are 11 m across (the middle one is the 19 m chamber where the Heart is), big enough for a shrine or a pack of
   monsters later. Each is clear floor, a pillared hall, or has short walls inside (a pinwheel, or two galleries); the walls are cover in a fight and stay put when the hallways move. Hallways are 3 m wide. Everything else is rock.
@@ -47,8 +47,7 @@ slain, when the hero dies, or after 30 s; the den then lets heroes pass for 90 s
 hallway except the ones at the hero's own room. The way out pays 30 silver and 5 Kleos more for each den beast slain,
 treasure room and vault emptied on that visit. All numbers are guesses.
 
-Two of the quiet looks are worth finding: resting in a garden room heals 2 health a second, and standing 3 s in the
-starlit room's light gives Ariadne's map.
+One of the quiet looks is worth finding: resting in a garden room heals 2 health a second.
 
 ## The Minotaur's hall
 
@@ -90,5 +89,5 @@ far, and comes looking.
   everyone on it (35% of a hero's health), every 5 s. The rim of the room, where the hallways open, is always safe. Units
   are not hurt: they cannot time it. The other two rooms breathe fire instead: one half of the plate glows and burns,
   then the other, so there is always a half to stand on. The floor is heard grinding as it arms, before it strikes.
-- **Ariadne's map** leaves out the short walls of rooms where they wind round the middle: drawn as lines they read as a
+- **The city map** (for units cast down) leaves out the short walls of rooms where they wind round the middle: drawn as lines they read as a
   swastika. The rooms themselves are unchanged.

@@ -476,7 +476,6 @@ struct Player {
     uint32_t hero = 0;  // Spartan players
     uint32_t entity = 0;  // id of the player's private state entity
     int standards = 0;
-    bool maze_map = false;   // holds Ariadne's map of the Labyrinth: the first beast slain (a Spartan) or the till robbed
 };
 
 
@@ -524,7 +523,6 @@ public:
     void unit_finds(uint32_t unit_id, int silver);
     uint32_t casts() const { return casts_; }  // how many groups the Gods have dropped below
     void mend_hero(uint32_t hero_id, int hp);  // a little back, up to full
-    void chart_labyrinth(uint32_t hero_id);    // its player now holds Ariadne's map
     void set_maze(std::shared_ptr<const GameMap> maze, std::vector<MazePortal> portals);
     const GameMap* maze() const { return maze_.get(); }
     // Hades, the trial layer: opened after set_maze with the surface place of its mouth.

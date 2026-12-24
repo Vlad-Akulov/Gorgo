@@ -103,15 +103,14 @@ public:
         std::vector<std::pair<uint32_t, size_t>> hoards;  // (hero, hoard index) emptied
         bool sealed = false;            // a den shut its hallways on a hero this step
         std::vector<uint32_t> mended;   // heroes a garden room's herbs gave a point of health
-        std::vector<uint32_t> charted;  // heroes who read the stars long enough to know the ways (Ariadne's map)
         std::vector<uint32_t> spiked;   // heroes standing on a trap when it struck
     };
     // A den shuts every hallway into its room when a hero walks in on its beast, and opens them when the beast dies, the
     // hero does, or after kSealTicks. Then it lets the next one pass for kDenRestTicks.
     static constexpr int kSealTicks = 20 * 30, kDenRestTicks = 20 * 90;
-    // Two quiet rooms are worth finding: resting in a garden heals, and standing in a starlit room's light gives the map.
-    static constexpr float kGardenReachM = 5.0f, kStarReachM = 2.4f;
-    static constexpr int kMendTicks = 10, kStarTicks = 20 * 3;
+    // One quiet room is worth finding: resting in a garden heals.
+    static constexpr float kGardenReachM = 5.0f;
+    static constexpr int kMendTicks = 10;
     static constexpr float kSealInsideM = 4.0f;  // this far inside, so a closing wall is never on top of the hero
     void set_den_beast(size_t den, bool alive, Vec2 pos);
     int sealed_room() const { return sealed_; }
@@ -189,7 +188,7 @@ private:
     struct Den { bool alive = false; Vec2 pos; int rest = 0; };
     std::array<Den, size_t(kDens)> den_state_{};
     RoomPlan plan_;
-    std::map<uint32_t, int> resting_, gazing_;  // ticks a hero has spent in a garden, under the stars
+    std::map<uint32_t, int> resting_;  // ticks a hero has spent in a garden
     int sealed_ = -1, seal_left_ = 0;  // the shut room, or -1
     static constexpr int kByGods = -1, kByChamber = -2;
     int sealed_den_ = kByGods;         // the den that shut it, or one of the above

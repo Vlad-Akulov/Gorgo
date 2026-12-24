@@ -8,4 +8,4 @@ A seat nobody sits in is played by a bot (`game/src/bots.cpp`). Status:
 - **Pacts:** bots take every pact offered and refuse the ones that drop the Spartan into the Labyrinth.
 - **Argo (pocket seat):** has no bot: it is a separate session type.
 
-Gaps: no bot goes for the heart of the Labyrinth or for Ariadne's map.
+Gaps: no bot goes for the heart of the Labyrinth.
