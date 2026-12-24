@@ -13,11 +13,15 @@ out, why. Once a player knows the pictures there is nothing to read.
 
 - `client/scripts/ui/icon_button.gd` – the square button with its key in the corner.
 - `client/scripts/ui/hover_card.gd` – the pop-up. Red numbers are what you are short of.
-- `client/scripts/ui/portraits.gd` – pictures rendered at run time from the battlefield models.
+- `client/scripts/ui/portraits.gd` – unit pictures rendered at run time from the battlefield models, then cut to what
+  was drawn and centred, so they sit right whatever the renderer does.
+- `tools/make_building_icons.py` – draws the building icons into `client/assets/icons_buildings/`, one per model name
+  from `Models.building_model()`. A new building adds a drawing there; `client/tests/test_portraits.gd` fails without it.
 
 ## Built next
 
-- **Buildings.** The builder's menu is a grid of building pictures.
+- **Buildings.** The builder's menu is a grid of drawn icons, one style: fangs (tooth field), saw and log, shield and
+  spears (Barracks), serpent (Pit), stretched hide (Tannery), tower, temple (Agora), sheaf, anvil (Workshop), kiln.
 - **City orders.** Doctrines, arms, rations, hire, shop and pact are one row of symbols; amounts and seconds left sit in the corner. The scouts' advice glows gold, the doctrine in force green.
 
 ## Pacts and world events

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <path d="M49 118 L64 84 L24 54" fill="none" stroke="#17141d" stroke-width="14" stroke-linejoin="round" stroke-linecap="round"/><path d="M49 118 L64 84 L24 54" fill="none" stroke="#c08a24" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+  <g transform="rotate(-34 24 46)"><ellipse cx="24" cy="46" rx="11" ry="21" fill="#f2c14e" stroke="#17141d" stroke-width="5"/></g>
+  <path d="M57 118 L64 84 L42 36" fill="none" stroke="#17141d" stroke-width="14" stroke-linejoin="round" stroke-linecap="round"/><path d="M57 118 L64 84 L42 36" fill="none" stroke="#c08a24" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+  <g transform="rotate(-16 42 28)"><ellipse cx="42" cy="28" rx="11" ry="21" fill="#f2c14e" stroke="#17141d" stroke-width="5"/></g>
+  <path d="M64 118 L64 84 L64 28" fill="none" stroke="#17141d" stroke-width="14" stroke-linejoin="round" stroke-linecap="round"/><path d="M64 118 L64 84 L64 28" fill="none" stroke="#c08a24" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+  <g transform="rotate(0 64 20)"><ellipse cx="64" cy="20" rx="11" ry="21" fill="#f2c14e" stroke="#17141d" stroke-width="5"/></g>
+  <path d="M71 118 L64 84 L86 36" fill="none" stroke="#17141d" stroke-width="14" stroke-linejoin="round" stroke-linecap="round"/><path d="M71 118 L64 84 L86 36" fill="none" stroke="#c08a24" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+  <g transform="rotate(16 86 28)"><ellipse cx="86" cy="28" rx="11" ry="21" fill="#f2c14e" stroke="#17141d" stroke-width="5"/></g>
+  <path d="M79 118 L64 84 L104 54" fill="none" stroke="#17141d" stroke-width="14" stroke-linejoin="round" stroke-linecap="round"/><path d="M79 118 L64 84 L104 54" fill="none" stroke="#c08a24" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+  <g transform="rotate(34 104 46)"><ellipse cx="104" cy="46" rx="11" ry="21" fill="#f2c14e" stroke="#17141d" stroke-width="5"/></g>
+  <path d="M46 80 H82 V94 H46 Z" fill="#d9713c" stroke="#17141d" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

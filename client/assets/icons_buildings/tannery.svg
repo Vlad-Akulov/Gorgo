@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <path d="M18 122 V14" fill="none" stroke="#17141d" stroke-width="18" stroke-linejoin="round" stroke-linecap="round"/><path d="M18 122 V14" fill="none" stroke="#b07a45" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M110 122 V14" fill="none" stroke="#17141d" stroke-width="18" stroke-linejoin="round" stroke-linecap="round"/><path d="M110 122 V14" fill="none" stroke="#b07a45" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M10 18 H118" fill="none" stroke="#17141d" stroke-width="18" stroke-linejoin="round" stroke-linecap="round"/><path d="M10 18 H118" fill="none" stroke="#b07a45" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M10 108 H118" fill="none" stroke="#17141d" stroke-width="18" stroke-linejoin="round" stroke-linecap="round"/><path d="M10 108 H118" fill="none" stroke="#b07a45" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M22 22 L38 34" fill="none" stroke="#17141d" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/><path d="M22 22 L38 34" fill="none" stroke="#f1e8cf" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M106 22 L90 34" fill="none" stroke="#17141d" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/><path d="M106 22 L90 34" fill="none" stroke="#f1e8cf" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M22 104 L40 90" fill="none" stroke="#17141d" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/><path d="M22 104 L40 90" fill="none" stroke="#f1e8cf" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M106 104 L88 90" fill="none" stroke="#17141d" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/><path d="M106 104 L88 90" fill="none" stroke="#f1e8cf" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M34 30 C48 40 56 34 64 30 C72 34 80 40 94 30 C96 46 82 50 86 62 C90 76 100 82 92 96 C80 90 72 90 64 100 C56 90 48 90 36 96 C28 82 38 76 42 62 C46 50 32 46 34 30 Z" fill="#d9713c" stroke="#17141d" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>
