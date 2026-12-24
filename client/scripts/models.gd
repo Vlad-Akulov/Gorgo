@@ -250,6 +250,7 @@ static func building_model(kind: int, owner: int) -> Array:
 		9: return ["tannery", 1.35]
 		10: return ["athenian_pottery_kiln", 0.65]  # the Craftsman's furnace
 		11: return ["theban_cracked_forge", 1.0]
+		12: return ["athenian_library", 1.0] if owner == ATHENS_PLAYER else ["theban_library", 1.0]
 	return ["agora_market", 0.75] if owner == ATHENS_PLAYER else ["tooth_field", 1.0]
 
 const FLAG_LOADED := 0x40  # gorgo::game::kFlagLoaded: a Trader with goods on it
@@ -496,6 +497,25 @@ static func _build_forge(root: Node3D) -> void:
 	_box(root, Vector3(0.6, 0.7, 0.6), Vector3(1.55, 0.7, 0.8), _matte(Color(0.45, 0.30, 0.16)))
 	_box(root, Vector3(1.15, 0.28, 0.45), Vector3(1.55, 1.2, 0.8), iron)
 
+## A city's Library: a small colonnaded hall under a pitched roof in the city's colour, with scrolls on the step.
+static func _build_library(root: Node3D, colour: Color) -> void:
+	var stone := _matte(Color(0.82, 0.79, 0.72))
+	var shade := _matte(Color(0.45, 0.42, 0.40))
+	var trim := _matte(colour)
+	var paper := _matte(Color(0.93, 0.86, 0.66))
+	_box(root, Vector3(4.6, 0.25, 4.0), Vector3(0, 0.12, 0), shade)
+	_box(root, Vector3(4.2, 0.25, 3.6), Vector3(0, 0.37, 0), stone)
+	_box(root, Vector3(3.2, 1.8, 2.0), Vector3(0, 1.4, -0.55), shade)      # the back room
+	for x: float in [-1.65, -0.55, 0.55, 1.65]:
+		_box(root, Vector3(0.36, 1.8, 0.36), Vector3(x, 1.4, 1.05), stone)
+	_box(root, Vector3(4.2, 0.3, 3.2), Vector3(0, 2.45, 0.05), stone)
+	for side: float in [-1.0, 1.0]:                                        # the roof, two slopes
+		_box(root, Vector3(2.35, 0.22, 3.4), Vector3(side * 1.02, 3.02, 0.05), trim, Vector3(0, 0, -side * 24.0))
+	_box(root, Vector3(0.28, 0.28, 3.5), Vector3(0, 3.55, 0.05), stone)
+	for at: Vector3 in [Vector3(-1.1, 0.68, 1.65), Vector3(-0.65, 0.68, 1.65), Vector3(-0.87, 1.0, 1.65), Vector3(1.0, 0.68, 1.6)]:
+		_box(root, Vector3(0.38, 0.34, 0.62), at, paper)                    # scrolls
+		_box(root, Vector3(0.40, 0.36, 0.12), at, trim)
+
 ## The forge's state at a glance: tall flames while the sacred fire burns in it, a lump of veined rock for each raw ore
 ## waiting to be smelted.
 static func set_forge(node: Node3D, burning: bool, ore: int) -> void:
@@ -630,6 +650,9 @@ static func _matte(c: Color) -> StandardMaterial3D:
 ## Things assembled from other assets, for entities that have no model of their own.
 static func built(entity: String) -> Node3D:
 	var root := Node3D.new()
+	if entity.ends_with("_library"):
+		_build_library(root, Color(0.50, 0.12, 0.46) if entity == "theban_library" else Color(0.15, 0.35, 0.75))
+		return root
 	if entity == "theban_cracked_forge":
 		_build_forge(root)
 		return root

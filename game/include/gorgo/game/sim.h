@@ -245,6 +245,7 @@ struct EconomyConfig {
     int barracks_bronze = 70, barracks_wood = 60;   // Shieldwalls and Slingers; needs the Barracks blueprint from the shop
     int pit_bronze = 90, pit_wood = 80;             // Brutes and Drummers; needs the Pit blueprint
     int forge_bronze = 90, forge_wood = 70;         // the cracked forge: sacred fire and raw ore (scarce economy only)
+    int library_bronze = 80, library_wood = 60;     // Thebes' Library, where doctrines are taken (needed in the scarce economy)
     int tower_bronze = 120, tower_wood = 60;        // a tower Thebes raise themselves: these and a bar of adamantium (guesses)
     float bronze_per_worker = 1.5f;    // per worker at an owned mine, per second
     // The scarce economy (the server's default, docs/features/scarce-economy.md): tiny prices, slow gathering,
@@ -730,6 +731,9 @@ public:
     bool shop_open() const;
     // ---- raw adamantium (game/src/adamant.cpp)
     uint32_t craftsman() const;  // Athens' finished Craftsman, or 0
+    uint32_t library_of(uint8_t player) const;  // their finished Library, or 0
+    // Whether a city may give the orders its Library holds: Thebes' doctrines and Athens' price of Arms.
+    bool may_order_city(uint8_t player) const { return !config_.economy.scarce || library_of(player) != 0; }
     bool ore_stop(const Unit& u, Vec2& at) const;  // where a Trader on an ore or fire run is bound just now; false: it waits
     int ore_at_mines() const;
     void dig_ore_for_tests(uint32_t node) { nodes_.at(node).ore = true; }

@@ -1,5 +1,7 @@
 # Thebes' counter doctrines
 
+In the scarce economy a doctrine is taken at the Theban Library ([library.md](library.md)).
+
 Thebes are the counter faction: the scouts report what the hero is doing, and Thebes answer it with Arms bought from Athens.
 
 | Scouts report | Doctrine (key) | Effect for 60 s |

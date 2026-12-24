@@ -11,6 +11,7 @@ const SPECS_THEBES := [
 	{"kind": 9, "key": "K", "name": "Tannery", "what": "Works pelts into gear for spearmen"},
 	{"kind": 3, "key": "U", "name": "Tower", "what": "Shoots your enemies; 90 s of a Worker's work"},
 	{"kind": 11, "key": "Y", "name": "Cracked forge", "what": "Traders store raw ore here; Workers smelt it over Corinth's sacred fire"},
+	{"kind": 12, "key": "L", "name": "Library", "what": "Doctrines are taken here"},
 ]
 const SPECS_ATHENS := [
 	{"kind": 2, "key": "B", "name": "Agora", "what": "Workers, Traders, Slingers"},
@@ -18,6 +19,7 @@ const SPECS_ATHENS := [
 	{"kind": 8, "key": "N", "name": "Workshop", "what": "Turns Grain into Arms; raises Pikemen"},
 	{"kind": 9, "key": "K", "name": "Tannery", "what": "Works pelts into gear for Pikemen"},
 	{"kind": 10, "key": "M", "name": "Craftsman", "what": "Workers refine raw adamantium"},
+	{"kind": 12, "key": "L", "name": "Library", "what": "Set what Thebes pay for Arms"},
 ]
 
 const IconButton := preload("res://scripts/ui/icon_button.gd")

@@ -136,6 +136,7 @@ CommandResult Sim::build_athenian(uint8_t player_index, const Command& c) {
         case 7: kind = BuildingKind::Farm, cost = a.farm_cost, limit = a.max_farms; break;
         case 8: kind = BuildingKind::Workshop, cost = a.workshop_cost, limit = a.max_workshops; break;
         case 9: kind = BuildingKind::Tannery, cost = config_.tannery.athens_tannery_bronze, limit = 1; break;
+        case 12: kind = BuildingKind::Library, cost = a.library_silver, limit = 1; break;
         case 10:  // only the scarce economy has raw ore to refine
             if (!config_.economy.scarce) return CommandResult::Invalid;
             kind = BuildingKind::Craftsman, cost = config_.adamant.craftsman_silver, limit = 1;
@@ -169,6 +170,12 @@ CommandResult Sim::build_athenian(uint8_t player_index, const Command& c) {
     return CommandResult::Ok;
 }
 
+uint32_t Sim::library_of(uint8_t player) const {
+    for (const auto& [id, b] : buildings_)
+        if (b.kind == BuildingKind::Library && b.owner == player && b.hp > 0 && b.build_left <= 0) return id;
+    return 0;
+}
+
 ArmsPolicy Sim::arms_policy() const {
     for (const Player& p : players_)
         if (p.faction == Faction::Athens) return p.arms_policy;
@@ -190,6 +197,7 @@ CommandResult Sim::arms_policy_command(uint8_t player_index, const Command& c) {
     if (c.building < kArmsPolicyAct || c.building > kArmsPolicyAct + 1) return CommandResult::Invalid;
     const ArmsPolicy want = ArmsPolicy(c.building - kArmsPolicyAct);
     if (want == p.arms_policy) return CommandResult::Ok;
+    if (!may_order_city(player_index)) return CommandResult::Locked;
     if (p.arms_policy_cd > 0) return CommandResult::QueueFull;
     p.arms_policy = want;
     p.arms_policy_cd = config_.athens.arms_policy_cooldown_s;
