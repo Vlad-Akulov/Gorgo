@@ -23,8 +23,7 @@ A pact needs both cities not to be enemies; turning enemy while it runs breaks i
 ## Per seat
 - **Spartan**: aims by hand, so only *friendly* changes anything for his own weapons. His pelt and adamantium sales
   stay open whatever the settings.
-- **Gods**: powers pass over friends and strike everyone else. Blows from the Gods never change anyone's setting. A city
-  that declares the Gods enemy can make no offering at Delphi.
+- **The Gods** have no seat and no row in the panel: the game plays them.
 - **Merchants**: guards follow the setting; an enemy city can hire no guards and gets no imports. The Exchange itself
   stays open.
 
