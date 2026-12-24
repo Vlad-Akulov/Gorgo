@@ -16,7 +16,7 @@ const PELT_PAY := 15
 const BAR_PAY := 40
 const PLACE := {"shop": "The Corinthian Exchange", "post": "Trade post", "dock": "The dock", "trader": "Theban Trader"}
 const CITY := [["Thebes", Net.FACTION_THEBES], ["Athens", Net.FACTION_ATHENS]]  # the order of the server's city_* pairs
-const REFUSED := {"cannot_afford": "Not enough silver for that", "locked": "Not on sale yet: a later season", "out_of_reach": "Too far from the counter",
+const REFUSED := {"cannot_afford": "Not enough Drachma for that", "locked": "Not on sale yet: a later season", "out_of_reach": "Too far from the counter",
 	"shop_closed": "The Exchange is shut", "not_allowed": "You cannot do that now", "invalid": "The buyer cannot take that"}
 
 var _shade: ColorRect
@@ -28,6 +28,7 @@ var _trader := 0
 var _sig := ""       # what the screen was built from: it is only rebuilt when this changes
 var _hp := 0
 var _asked_at := -10000
+var _asked_sale := false
 
 
 ## A card's picture, drawn: the nine upgrades by item id, the weapons by 20 + base (weapon_names.gd).
@@ -89,7 +90,7 @@ class Icon extends Control:
 
 
 func _ready() -> void:
-	layer = 6
+	layer = 52  # over pacts and banners, which would cover the cards; under Relations and the Esc help
 	visible = false
 	add_to_group(UiKit.COVER)
 	_shade = ColorRect.new()
@@ -179,26 +180,47 @@ func _look() -> void:
 	if shop is Dictionary and near.call(shop, SHOP_REACH):
 		_place = "shop"
 		return
+	var best := TRADER_REACH
 	for u in w.get("units", []):
-		if int(u[5]) == 7 and at.distance_to(Vector2(float(u[1]), float(u[2]))) <= TRADER_REACH:
-			_place = "trader"
+		var d := at.distance_to(Vector2(float(u[1]), float(u[2])))
+		if int(u[5]) == 7 and d <= best:
+			best = d
 			_trader = int(u[0])
-			return
+	if _trader != 0:
+		_place = "trader"
+		return
+	var post := INF
 	for o in w.get("objectives", []):
-		if int(o[1]) == 4 and at.distance_to(Vector2(float(o[2]), float(o[3]))) <= SHOP_REACH:
-			_place = "post"
+		if int(o[1]) == 4:
+			post = minf(post, at.distance_to(Vector2(float(o[2]), float(o[3]))))
 	var port = w.get("port", null)
-	if _place == "" and port is Dictionary and near.call(port, SHOP_REACH):
-		_place = "dock"
+	var dock := at.distance_to(Vector2(float(port.get("x", 0)), float(port.get("y", 0)))) if port is Dictionary else INF
+	if minf(post, dock) <= SHOP_REACH:
+		_place = "post" if post <= dock else "dock"
 
 
 # ---- what he can sell -------------------------------------------------------------------------------
 
-## Drachma for `n` things at `each`, with his Merchant's eye.
+## Drachma for `n` things at `each`, with his Merchant's eye, and halved while the Gods' bad harvest lasts.
 func _pay(n: int, each: float) -> int:
 	var lv: Array = Net.world.get("me", {}).get("lv", [])
 	var eye := int(lv[6]) if lv.size() > 6 else 0
-	return int(n * each * (100 + 10 * eye) / 100.0)
+	var lean := 0.5 if _takes(7) == 1 else 1.0  # gods.h harvest_income_pct
+	return int(n * each * (100 + 10 * eye) / 100.0 * lean)
+
+
+## What a good fetches where he stands: the fair at the port doubles the dock's price.
+func _goods_each() -> int:
+	var each: int = GOODS_PAY[_place]
+	if _place == "dock" and Net.world.get("objectives", []).any(func(o: Array) -> bool: return int(o[1]) == 12 and int(o[5]) == 8):
+		each *= 2
+	return each
+
+
+## How many the buyer would take now (the server's count, Sim::SaleRoom).
+func _takes(i: int) -> int:
+	var a: Array = Net.world.get("me", {}).get("takes", [])
+	return int(a[i]) if a.size() > i else 0
 
 
 func _pair(key: String, i: int) -> int:
@@ -212,15 +234,14 @@ func _offers(kind: String) -> Array:
 	var out := []
 	for i in CITY.size():
 		var safe := _pair("city_safe", i) == 1
-		var n := have
+		var n := mini(have, _takes((1 if kind == "pelts" else 3) + i))
 		var why := ""
-		if kind == "pelts":
-			n = mini(have, MAX_GEAR + SPARE_HIDES - _pair("city_gear", i) - _pair("city_pelts", i))
-			if n <= 0:
+		if n <= 0:
+			if kind == "pelts" and MAX_GEAR + SPARE_HIDES - _pair("city_gear", i) - _pair("city_pelts", i) <= 0:
 				why = "has all the hides it can use"
-		if _pair("city_broke", i) == 1:
-			why = "cannot pay yet"
-		out.append({"city": CITY[i][0], "faction": CITY[i][1], "n": maxi(n, 0), "why": why, "safe": safe,
+			else:
+				why = "cannot pay yet"
+		out.append({"city": CITY[i][0], "faction": CITY[i][1], "n": maxi(n, 0), "why": why, "safe": safe, "i": i,
 			"pay": 0 if why != "" else _pay(n, (PELT_PAY if kind == "pelts" else BAR_PAY) * (1.5 if safe else 1.0))})
 	# Equal pay goes to the city that is behind, so that selling everything does not feed the leader.
 	var m: Dictionary = Net.world.get("match", {})
@@ -244,21 +265,31 @@ func _sell_all() -> Dictionary:
 	var cmds := []
 	var pay := 0
 	var words: Array[String] = []
-	var goods := int(me.get("goods", 0))
+	var goods := mini(int(me.get("goods", 0)), _takes(0))
 	if goods > 0:
 		cmds.append(_goods_command())
-		pay += _pay(goods, GOODS_PAY[_place])
+		pay += _pay(goods, _goods_each())
 		words.append("%d goods" % goods)
 	if _place == "shop":
+		var pelts_to := -1
 		for kind: String in ["pelts", "adamant"]:
 			if int(me.get(kind, 0)) <= 0:
 				continue
 			var best: Dictionary = _offers(kind)[0]
 			if best.why != "":
 				continue
+			var n: int = best.n
+			var got: int = best.pay
+			if kind == "pelts":
+				pelts_to = best.i
+			elif best.i == pelts_to:  # that city will have paid for the pelts first
+				n = mini(int(me.get(kind, 0)), _takes(5 + best.i))
+				got = _pay(n, BAR_PAY * (1.5 if best.safe else 1.0))
+				if n <= 0:
+					continue
 			cmds.append({"t": "cmd", "type": "sell", kind: best.faction})
-			pay += int(best.pay)
-			words.append("%d %s to %s" % [best.n, "pelts" if kind == "pelts" else "adamantium", best.city])
+			pay += got
+			words.append("%d %s to %s" % [n, "pelts" if kind == "pelts" else "adamantium", best.city])
 	return {"cmds": cmds, "pay": pay, "words": ", ".join(words)}
 
 
@@ -268,7 +299,7 @@ func _refresh() -> void:
 	var me: Dictionary = Net.world.get("me", {})
 	var shop: Dictionary = Net.world.get("shop", {}) if Net.world.get("shop", null) is Dictionary else {}
 	var sig := str([_place, _trader, me.get("drachma"), me.get("goods"), me.get("pelts"), me.get("adamant"), me.get("lv"), me.get("arsenal"), me.get("standing"),
-		me.get("reroll"), me.get("city_gear"), me.get("city_pelts"), me.get("city_safe"), me.get("city_broke"), shop.get("open"), shop.get("season"),
+		me.get("reroll"), me.get("city_gear"), me.get("city_pelts"), me.get("city_safe"), me.get("takes"), _goods_each(), _pay(100, 1.0), shop.get("open"), shop.get("season"),
 		shop.get("markup"), shop.get("withheld"), shop.get("till"), Net.weapon_offers, get_viewport().get_visible_rect().size])
 	if sig == _sig:
 		return
@@ -315,6 +346,7 @@ func _button(text: String, pressed: Callable, off := false) -> Button:
 
 func _send(cmds: Array) -> void:
 	_asked_at = Time.get_ticks_msec()
+	_asked_sale = not cmds.is_empty() and cmds[0].type == "sell"
 	if _note != null:
 		_note.text = ""
 	for c: Dictionary in cmds:
@@ -339,7 +371,11 @@ func _selling(me: Dictionary, shop: Dictionary) -> VBoxContainer:
 		col.add_child(what)
 	var goods := int(me.get("goods", 0))
 	if goods > 0:
-		var b := _button("%d goods   +%d" % [goods, _pay(goods, GOODS_PAY[_place])], func() -> void: _send([_goods_command()]), shut)
+		var n := mini(goods, _takes(0))
+		var text := "%d goods: the buyer can take none now" % goods
+		if n > 0:
+			text = "%d goods   +%d" % [n, _pay(n, _goods_each())] if n == goods else "%d of %d goods   +%d" % [n, goods, _pay(n, _goods_each())]
+		var b := _button(text, func() -> void: _send([_goods_command()]), shut or n <= 0)
 		b.name = "SellGoods"
 		col.add_child(b)
 	if _place != "shop":
@@ -354,7 +390,8 @@ func _selling(me: Dictionary, shop: Dictionary) -> VBoxContainer:
 		var offers := _offers(kind)
 		offers.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.faction > b.faction)  # Athens, then Thebes: a fixed place to click
 		for o: Dictionary in offers:
-			var text: String = "%s %s" % [o.city, o.why] if o.why != "" else "To %s   +%d%s" % [o.city, o.pay, "  (friend's price)" if o.safe else ""]
+			var some: String = "" if o.n >= have else "   %d of %d" % [o.n, have]
+			var text: String = "%s %s" % [o.city, o.why] if o.why != "" else "To %s%s   +%d%s" % [o.city, some, o.pay, "  (friend's price)" if o.safe else ""]
 			var faction: int = o.faction
 			var b := _button(text, func() -> void: _send([{"t": "cmd", "type": "sell", kind: faction}]), o.why != "" or shut)
 			b.name = "Sell_%s_%s" % [kind, o.city]
@@ -434,7 +471,7 @@ func _buying(me: Dictionary, shop: Dictionary) -> VBoxContainer:
 func _card(node: String, icon: int, title: String, what: String, corner: String, status: String, can: bool, item: int) -> Button:
 	var b := _button("", func() -> void: _send([{"t": "cmd", "type": "buy", "item": item}]), not can)
 	b.name = node
-	b.custom_minimum_size = Vector2(262, 96)
+	b.custom_minimum_size = Vector2(262, 106)  # three lines of text and the price
 	var row := HBoxContainer.new()
 	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
 	row.add_theme_constant_override("separation", 8)
@@ -473,4 +510,4 @@ func _on_command_result(r: Dictionary) -> void:
 	if visible and _note != null and Time.get_ticks_msec() - _asked_at < 1500:
 		var res := str(r.get("result", "ok"))
 		if res != "ok":
-			_note.text = REFUSED.get(res, "")
+			_note.text = "The buyer cannot pay for that" if _asked_sale and res == "cannot_afford" else REFUSED.get(res, "")

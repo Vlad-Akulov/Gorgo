@@ -407,3 +407,31 @@ TEST(merchants_guards_leave_a_spartan_at_the_counter_alone_until_he_strikes) {
     run(r.sim, 6);
     CHECK(r.sim.heroes().at(r.hero).hp < hp);
 }
+
+TEST(merchants_what_the_screen_is_told_a_sale_will_move_is_what_it_moves) {
+    SimConfig c;
+    c.economy.scarce = true;
+    Rig r(c);
+    r.to_shop();
+    r.sim.give_goods_for_tests(r.sp, 6);
+    r.sim.give_pelts_for_tests(r.sp, 3);
+    r.sim.give_adamant_for_tests(r.sp, 2);
+    r.purse(r.mc).bronze = 7;  // two goods' worth
+    r.purse(r.th).bronze = 5;  // two pelts' worth, and nothing left over for a bar
+    const Sim::SaleRoom room = r.sim.sale_room(r.sp);
+    CHECK_EQ(room.goods, 2);
+    CHECK_EQ(room.pelts[0], 2);
+    CHECK_EQ(room.bars[0], 1);
+    CHECK_EQ(room.bars_after[0], 0);
+    CHECK_EQ(room.pelts[1], 0);  // no Athens in this match
+    CHECK(!room.lean);
+    Command sell;
+    sell.type = Command::Type::Sell;
+    CHECK(r.sim.command(r.sp, sell) == CommandResult::Ok);
+    sell.building = kPeltsToThebes;
+    CHECK(r.sim.command(r.sp, sell) == CommandResult::Ok);
+    sell.building = kAdamantToThebes;
+    CHECK(r.sim.command(r.sp, sell) == CommandResult::CannotAfford);
+    CHECK_EQ(r.sim.player(r.sp)->goods, 4);
+    CHECK_EQ(r.sim.player(r.sp)->pelts, 1);
+}
