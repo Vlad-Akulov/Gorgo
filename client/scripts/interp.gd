@@ -17,12 +17,14 @@ const SHOVE_MIN_M := 0.8
 const SHOVE_S := 0.18       # how long the slide takes
 
 # Entity sections of a world message: name -> {angle indices, extra scalar-lerp indices}.
-# Positions are always indices 1 and 2.
+# Positions are indices 1 and 2, except where "at" says where x stands.
+# Objectives are [id, kind, x, y, ...], and only the beasts (kind 1) are positions worth smoothing.
 const SECTIONS := {
 	"units": {"angles": [4], "lerp": []},
 	"heroes": {"angles": [4], "lerp": [3, 5, 10, 11]},   # yaw; z, pitch, vx, vy
 	"buildings": {"angles": [], "lerp": []},
 	"nodes": {"angles": [], "lerp": []},
+	"objectives": {"angles": [], "lerp": [], "at": 2, "only": 1},
 }
 
 var tick_hz := 60.0
@@ -37,7 +39,7 @@ var delay := 0.1               # the delay currently used
 var offset := 0.0              # arrival time minus server time for the fastest recent snapshot
 var _have_offset := false
 var _last_arrival := -1.0
-var _shoves := {}            # unit id -> {t: server time it was thrown, from: where it stood}
+var _shoves := {}            # unit or beast id -> {t: server time it was thrown, from: where it stood}
 
 
 func clear() -> void:
@@ -89,7 +91,8 @@ func push(world: Dictionary, arrival: float) -> void:
 			m[int(e[0])] = e
 		idx[s] = m
 	if not snaps.is_empty():
-		_note_shoves(snaps.back(), idx.units, t)
+		for s in ["units", "objectives"]:
+			_note_shoves(snaps.back(), idx, s, t)
 	snaps.append({"t": t, "arrival": arrival, "w": world, "idx": idx})
 	while snaps.size() > 2 and t - float(snaps[0].t) > WINDOW:
 		snaps.pop_front()
@@ -103,35 +106,48 @@ func current_delay() -> float:
 	return fixed_delay if fixed_delay >= 0.0 else delay
 
 
-func _note_shoves(prev: Dictionary, units: Dictionary, t: float) -> void:
-	var was: Dictionary = prev.idx.units
+func _note_shoves(prev: Dictionary, idx: Dictionary, section: String, t: float) -> void:
+	var was: Dictionary = prev.idx[section]
+	var now: Dictionary = idx[section]
+	var spec: Dictionary = SECTIONS[section]
+	var x: int = spec.get("at", 1)
 	var reach := maxf(SHOVE_MIN_M, SHOVE_SPEED * (t - float(prev.t)))
-	for id in units:
-		if was.has(id):
-			var from := Vector2(float(was[id][1]), float(was[id][2]))
-			var moved := from.distance_to(Vector2(float(units[id][1]), float(units[id][2])))
+	for id in now:
+		if was.has(id) and _moves(now[id], spec):
+			var from := Vector2(float(was[id][x]), float(was[id][x + 1]))
+			var moved := from.distance_to(Vector2(float(now[id][x]), float(now[id][x + 1])))
 			if moved > reach and moved <= TELEPORT_M:
 				_shoves[id] = {"t": float(prev.t), "from": from}
 
 
-## Holds a thrown unit back along the way it came, easing to where it is over SHOVE_S.
+func _moves(e: Array, spec: Dictionary) -> bool:
+	return not spec.has("only") or int(e[1]) == int(spec.only)
+
+
+## Holds a thrown unit or beast back along the way it came, easing to where it is over SHOVE_S.
+## "shoved" names those on the way, so that a view does not turn them to face where they are thrown.
 func _slide_shoves(w: Dictionary, rt: float) -> Dictionary:
-	var units: Array = w.get("units", []).duplicate()
-	for i in units.size():
-		var id := int(units[i][0])
-		if not _shoves.has(id):
-			continue
-		var k := (rt - float(_shoves[id].t)) / SHOVE_S
-		if k >= 1.0:
-			_shoves.erase(id)
-		elif k >= 0.0:
-			var r: Array = units[i].duplicate()
-			var p: Vector2 = (_shoves[id].from as Vector2).lerp(Vector2(float(r[1]), float(r[2])), 1.0 - (1.0 - k) * (1.0 - k))
-			r[1] = p.x
-			r[2] = p.y
-			units[i] = r
 	var out := w.duplicate()
-	out["units"] = units
+	var shoved := {}
+	for section in ["units", "objectives"]:
+		var x: int = SECTIONS[section].get("at", 1)
+		var rows: Array = w.get(section, []).duplicate()
+		for i in rows.size():
+			var id := int(rows[i][0])
+			if not _shoves.has(id):
+				continue
+			var k := (rt - float(_shoves[id].t)) / SHOVE_S
+			if k >= 1.0:
+				_shoves.erase(id)
+			elif k >= 0.0:
+				var r: Array = rows[i].duplicate()
+				var p: Vector2 = (_shoves[id].from as Vector2).lerp(Vector2(float(r[x]), float(r[x + 1])), 1.0 - (1.0 - k) * (1.0 - k))
+				r[x] = p.x
+				r[x + 1] = p.y
+				rows[i] = r
+				shoved[id] = true
+		out[section] = rows
+	out["shoved"] = shoved
 	return out
 
 
@@ -190,13 +206,16 @@ func _blend(a: Dictionary, b: Dictionary, alpha: float) -> Dictionary:
 func _lerp_entity(ea: Array, eb: Array, alpha: float, spec: Dictionary) -> Array:
 	var near: Array = eb if alpha >= 0.5 else ea
 	var r := near.duplicate()
-	var pa := Vector2(float(ea[1]), float(ea[2]))
-	var pb := Vector2(float(eb[1]), float(eb[2]))
+	if not _moves(eb, spec):
+		return r
+	var x: int = spec.get("at", 1)
+	var pa := Vector2(float(ea[x]), float(ea[x + 1]))
+	var pb := Vector2(float(eb[x]), float(eb[x + 1]))
 	if pa.distance_to(pb) > TELEPORT_M:
 		return r   # a jump (respawn, spawn point): do not slide across the map
 	var p := pa.lerp(pb, alpha)
-	r[1] = p.x
-	r[2] = p.y
+	r[x] = p.x
+	r[x + 1] = p.y
 	for k in spec.angles:
 		r[k] = lerp_angle(float(ea[k]), float(eb[k]), alpha)
 	for k in spec.lerp:
@@ -216,12 +235,14 @@ func _extrapolate(a: Dictionary, b: Dictionary, ahead: float) -> Dictionary:
 		var arr: Array = []
 		for e in b.idx[s].values():
 			var r: Array = e.duplicate()
-			if ai.has(int(e[0])):
+			var spec: Dictionary = SECTIONS[s]
+			var x: int = spec.get("at", 1)
+			if ai.has(int(e[0])) and _moves(e, spec):
 				var ea: Array = ai[int(e[0])]
-				var d := Vector2(float(e[1]) - float(ea[1]), float(e[2]) - float(ea[2]))
+				var d := Vector2(float(e[x]) - float(ea[x]), float(e[x + 1]) - float(ea[x + 1]))
 				if d.length() <= TELEPORT_M:
-					r[1] = float(e[1]) + d.x / span * ahead
-					r[2] = float(e[2]) + d.y / span * ahead
+					r[x] = float(e[x]) + d.x / span * ahead
+					r[x + 1] = float(e[x + 1]) + d.y / span * ahead
 			arr.append(r)
 		out[s] = arr
 	return out

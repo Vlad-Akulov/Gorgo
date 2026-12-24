@@ -1133,7 +1133,7 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 				var d := pos - prev
 				# a monster gathering or striking keeps its aim: shouldered back by the Spartan, it must not turn its back
 				var holding := bk > 4 and ((int(o[6]) & 8) != 0 or (int(o[5]) & 2) != 0)
-				if d.length() > 0.05 and not e["fresh"] and not holding:
+				if d.length() > 0.05 and not e["fresh"] and not holding and not w.get("shoved", {}).has(id):
 					e["yaw"] = atan2(-d.x, -d.z)
 				_set_target(e, pos, 0.0, int(o[4]), false)
 				if bk >= 8:  # a flier: its height, and its health bar with it

@@ -61,6 +61,7 @@ func _process(_dt: float) -> void:
 ## Both pop-up menus stand in one place: the bottom right corner, above whatever is already there (the Relations button,
 ## the order panel where the window is too narrow for both) and left of the Gods' and Merchants' panel.
 static func dock(menu: Control, rts) -> void:
+	menu.add_to_group("corner_menu")  # (the pact offer steps aside for these)
 	var room := menu.get_viewport_rect().size
 	var right := room.x - 8.0
 	var bottom := room.y - 40.0  # (the Relations button)

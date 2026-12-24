@@ -69,5 +69,5 @@ func _draw() -> void:
 		var font := ThemeDB.fallback_font
 		var at := c + Vector2(-200, 58)
 		var col := Color(0.8, 0.88, 1.0, clampf(_block_t / 0.4, 0.0, 1.0))
-		draw_string_outline(font, at, "SHIELD: bash it or get behind", HORIZONTAL_ALIGNMENT_CENTER, 400, 18, 6, Color(0, 0, 0, col.a))
-		draw_string(font, at, "SHIELD: bash it or get behind", HORIZONTAL_ALIGNMENT_CENTER, 400, 18, col)
+		draw_string_outline(font, at, "SHIELD: go in and bash it", HORIZONTAL_ALIGNMENT_CENTER, 400, 18, 6, Color(0, 0, 0, col.a))
+		draw_string(font, at, "SHIELD: go in and bash it", HORIZONTAL_ALIGNMENT_CENTER, 400, 18, col)

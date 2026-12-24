@@ -691,7 +691,7 @@ var _trade_marks := {}
 var _town: Node3D  # the merchants' trading post at the shop spot
 
 ## `entity` (optional) shows that glb instead of the coloured pillar; a pillar remains the fallback.
-func _trade_mark(key: String, color: Color, radius: float, height: float, pos: Vector2, entity := "") -> void:
+func _trade_mark(key: String, color: Color, radius: float, height: float, pos: Vector2, entity := "", turns := true) -> void:
 	if not _trade_marks.has(key) and entity != "":
 		var model: Node3D
 		if entity in FpsModels.BEAST_MODELS or entity.begins_with("lernaean_hydra"):  # as the Spartan sees them: sized and moving
@@ -720,7 +720,7 @@ func _trade_mark(key: String, color: Color, radius: float, height: float, pos: V
 	var mark := _trade_marks[key] as Node3D
 	var from := mark.position
 	mark.position = Vector3(pos.x, _gy(pos.x, pos.y) if entity != "" else 0.0, pos.y)
-	if entity != "" and from.distance_to(mark.position) > 0.05 and from != Vector3.ZERO:
+	if entity != "" and turns and from.distance_to(mark.position) > 0.05 and from != Vector3.ZERO:
 		mark.rotation.y = atan2(-(mark.position.x - from.x), -(mark.position.z - from.z))
 		if entity == "gods_giant":
 			UnitMotion.stride(mark.get_child(0) as Node3D, from.distance_to(mark.position))
@@ -792,7 +792,7 @@ func _update_trade_marks(w: Dictionary) -> void:
 				if _trade_marks.has(mark_key) and str(_trade_marks[mark_key].get_meta("model", model)) != model:
 					(_trade_marks[mark_key] as Node3D).queue_free()  # the Hydra has lost or grown a head
 					_trade_marks.erase(mark_key)
-				_trade_mark(mark_key, Color(0.9, 0.3, 0.25), 0.8, 1.6, at, model)
+				_trade_mark(mark_key, Color(0.9, 0.3, 0.25), 0.8, 1.6, at, model, not w.get("shoved", {}).has(int(o[0])))
 				(_trade_marks[mark_key] as Node3D).set_meta("model", model)
 				if bk >= 8:  # a flier rides at the height the server gives it
 					((_trade_marks[mark_key] as Node3D).get_child(0) as Node3D).set_meta("alt", FpsModels.FLIGHT_HEIGHT[(int(o[5]) >> 2) & 3])
