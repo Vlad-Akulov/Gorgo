@@ -45,6 +45,7 @@ const RICH_UNIT := {1: [15, 0], 2: [30, 10], 3: [60, 20], 4: [12, 0], 5: [40, 13
 const BUILD_NAMES := {2: "tooth field", 3: "tower", 4: "sawmill", 5: "barracks", 6: "pit", 7: "farm", 8: "workshop", 9: "tannery", 10: "craftsman"}
 const ATHENS_NAMES := {2: "agora", 7: "farm", 8: "workshop", 9: "tannery", 10: "craftsman"}
 const Heading := preload("res://scripts/heading.gd")
+const HydraHeads := preload("res://scripts/hydra_heads.gd")
 var athens := false  # we are the Athens seat: same view, its own buildings and troops
 const BUILD_TINT := {7: Color(0.55, 0.75, 0.3), 8: Color(0.8, 0.55, 0.25), 4: Color(0.62, 0.42, 0.22), 5: Color(0.85, 0.3, 0.25), 6: Color(0.35, 0.3, 0.4), 9: Color(0.6, 0.45, 0.3), 10: Color(0.55, 0.62, 0.72)}
 const MAKES := {2: [1, 4, 7], 5: [2, 5], 6: [3, 6, 10], 8: [9, 3]}  # which troops each building raises (tiered economy)
@@ -819,13 +820,9 @@ func _update_trade_marks(w: Dictionary) -> void:
 		match int(o[1]):
 			1:
 				var bk := FpsModels.beast_kind(o)
-				var model: String = FpsModels.hydra_model(int(o[4])) if bk == 4 else FpsModels.BEAST_MODELS[bk]
+				var model: String = FpsModels.BEAST_MODELS[bk]
 				var mark_key := "%s_%d" % [key, bk]
-				if _trade_marks.has(mark_key) and str(_trade_marks[mark_key].get_meta("model", model)) != model:
-					(_trade_marks[mark_key] as Node3D).queue_free()  # the Hydra has lost or grown a head
-					_trade_marks.erase(mark_key)
-				_trade_mark(mark_key, Color(0.9, 0.3, 0.25), 0.8, 1.6, at, model, not w.get("shoved", {}).has(int(o[0])))
-				(_trade_marks[mark_key] as Node3D).set_meta("model", model)
+				_trade_mark(mark_key, Color(0.9, 0.3, 0.25), 0.8, 1.6, at, model, bk != 4 and not w.get("shoved", {}).has(int(o[0])))
 				if bk == 10:
 					((_trade_marks[mark_key] as Node3D).get_child(0) as Node3D).set_meta("state", (int(o[5]) >> 2) & 3)
 				elif bk >= 8:  # a flier rides at the height the server gives it
@@ -833,7 +830,12 @@ func _update_trade_marks(w: Dictionary) -> void:
 				key = "%s_%d" % [key, bk]
 				(_trade_marks[key] as Node3D).visible = (int(o[5]) & 1) == 0
 				var up: float = FpsModels.FLIGHT_HEIGHT[(int(o[5]) >> 2) & 3] if bk == 8 or bk == 9 else 0.0
-				_beast_bar(_trade_marks[key], int(o[4]) / 100.0, up)
+				if bk == 4:  # turned by the server, with a bar over each head
+					var hydra := _trade_marks[key] as Node3D
+					hydra.rotation.y = _yaw_for(float(int(o[5]) >> 2) / 64.0 * TAU)
+					HydraHeads.apply(hydra.get_child(0) as Node3D, hydra, HydraHeads.read(w.get("objectives", [])), 1.3)
+				else:
+					_beast_bar(_trade_marks[key], int(o[4]) / 100.0, up)
 			2:
 				_trade_mark(key, Color(0.4, 0.9, 1.0), 0.5, 3.0, at, "objective_relic")
 				(_trade_marks[key] as Node3D).visible = int(o[5]) == 0

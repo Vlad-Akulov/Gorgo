@@ -218,6 +218,7 @@ func _on_event(ev: Variant) -> void:
 			match int(ev.get("b", 0)) / 8:
 				6: play("sling", at, -1.0)      # a slinger's stone coming
 				7: play("ballista", at, 1.0)    # a tower's bolt
+				8: play("whoosh", at, 3.0, 0.5)  # the Hydra's fire
 				1: play("twang", at, -3.0)
 				2: play("whoosh", at, -2.0, 0.65)
 				_: play("whoosh", at, -3.0)

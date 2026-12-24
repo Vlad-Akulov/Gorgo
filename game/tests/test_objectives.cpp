@@ -461,6 +461,8 @@ TEST(objectives_soldiers_can_hurt_every_kind_of_monster) {
             Beast& b = const_cast<Beast&>(r.beast());
             b.kind = kind;
             b.hp = 100000;
+            if (kind == kHydra)  // its health is its heads'
+                for (HydraHead& h : b.heads) h.hp = 100000 / kHydraHeads;
             std::vector<uint32_t> ids;
             for (int i = 0; i < 3; ++i) ids.push_back(r.sim.spawn_unit(1, unit, b.pos + Vec2{8.0f, float(i) * 2.0f}));
             Command c;

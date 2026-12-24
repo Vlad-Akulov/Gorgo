@@ -10,6 +10,11 @@ static var _templates: Dictionary = {}
 
 var kind := "chimera"
 var heads := 5                 # the Hydra's, those still on it
+var _wind := [0.0, 0.0, 0.0, 0.0, 0.0]  # how far each of its heads has drawn back, and struck
+var _hit := [0.0, 0.0, 0.0, 0.0, 0.0]
+var _look := [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+var _hydra_t := 0.0
+var _glows := {}
 var _skel: Skeleton3D
 var _ids: Dictionary = {}       # bone name -> index
 var _rest: Dictionary = {}      # index -> [parent's global rest basis inverted, own global rest basis]
@@ -539,10 +544,20 @@ const JOINTS := 6
 ## Five necks, each swaying on its own, jaws working, the front three darting down to bite. A neck cut off ends at a
 ## raw stump (the same necks fall first as ever). The great body walks under them.
 func _pose_hydra(rear: float, lunge: float) -> void:
+	var told: Array = get_meta("heads", [])  # the server's word on each head (hydra_heads.gd); none in a menu or a test
+	var delta := _t - _hydra_t
+	_hydra_t = _t
+	for i in told.size():
+		_wind[i] = move_toward(float(_wind[i]), 1.0 if int(told[i]["phase"]) == 1 else 0.0, delta * 3.0)
+		_hit[i] = move_toward(float(_hit[i]), 1.0 if int(told[i]["phase"]) == 2 else 0.0, delta * (12.0 if int(told[i]["phase"]) == 2 else 4.0))
 	for i in NECKS.size():
 		var bearing := deg_to_rad(float(NECKS[i][0]))
 		var dir := Vector3(sin(bearing), 0, -cos(bearing))
 		var side := dir.cross(Vector3.UP)
+		var fire := i >= 3
+		var head: Dictionary = told[i] if i < told.size() else {}
+		var wind := float(_wind[i])
+		var hit := float(_hit[i])
 		var strike := lunge * (1.0 if i < 3 else 0.35)
 		var rest_tip := dir * float(NECKS[i][2]) + Vector3(0, float(NECKS[i][1]), 0)
 		var p0 := dir * 0.45 + Vector3(0, 1.15, 0)
@@ -550,9 +565,23 @@ func _pose_hydra(rear: float, lunge: float) -> void:
 		var rest_p2 := rest_tip - dir * 0.75 + Vector3(0, 0.45, 0)
 		var tip := rest_tip + side * sin(_t * 1.3 + i * 1.7) * 0.22 + Vector3(0, sin(_t * 1.9 + i * 2.3) * 0.14, 0)
 		tip += dir * (sin(_t * 0.9 + i) * 0.12 - rear * 0.35) + Vector3(0, -1.25, -1.1) * strike
+		if not head.is_empty():
+			var aim := head["aim"] as Vector2
+			var here := global_position
+			var spot := global_transform.affine_inverse() * Vector3(aim.x, here.y + 0.7, aim.y)
+			if fire:  # it rears, turns its mouth on the spot and throws its head forward as it spits
+				var way := (spot - rest_tip).normalized()
+				tip += Vector3(0, 0.35, 0) * wind - way * 0.3 * wind + way * 0.7 * hit
+				if int(head["phase"]) != 0:
+					_look[i] = way
+			else:  # drawn back high, then down onto the spot
+				tip += (Vector3(0, 0.75, 0) - dir * 0.55) * wind
+				# the head comes down just short of the spot, so that it is seen landing and not only its neck
+				tip = tip.lerp(p0 + (spot - p0).limit_length(4.6) - dir * 1.3 + Vector3(0, 0.5, 0), hit)
+				strike = maxf(strike, hit)
 		var p1 := rest_p1 + side * sin(_t * 1.1 + i) * 0.2
 		var p2 := tip - dir * 0.75 + Vector3(0, 0.45, 0)
-		var cut: bool = i > 0 and i <= 5 - heads
+		var cut: bool = (i > 0 and i <= 5 - heads) if head.is_empty() else int(head["hp"]) <= 0
 		var turned := Basis.IDENTITY
 		var at := p0
 		for k in (4 if cut else JOINTS):
@@ -571,11 +600,15 @@ func _pose_hydra(rear: float, lunge: float) -> void:
 		_shrink(stump)
 		var rest_look := Basis.looking_at((dir + Vector3(0, -0.22, 0)).normalized())
 		var look := (dir + Vector3(0, -0.22 - 0.3 * strike, 0) + side * sin(_t * 1.7 + i) * 0.18).normalized()
+		if fire and maxf(wind, hit) > 0.05 and _look[i] != Vector3.ZERO:
+			look = look.lerp(_look[i] as Vector3, maxf(wind, hit)).normalized()
 		var d := Basis.looking_at(look) * rest_look.inverse()
 		_place("n%d_head" % i, d, tip)
+		if fire:  # the fire gathers in its mouth
+			_glow(i, tip + look * 0.55, wind)
 		var jaw: int = _ids.get("n%d_jaw" % i, -1)
 		if jaw >= 0:
-			var gape := 0.12 * maxf(0.0, sin(_t * 2.2 + i * 2.9)) + 0.55 * strike + 0.6 * rear
+			var gape := 0.12 * maxf(0.0, sin(_t * 2.2 + i * 2.9)) + 0.55 * strike + 0.6 * rear + (0.7 * maxf(wind, hit) if fire else 0.4 * wind)
 			var hinge := _skel.get_bone_global_rest(jaw).origin - rest_tip
 			_place("n%d_jaw" % i, d * Basis(rest_look.x, -gape), tip + d * hinge)
 	var step := _walked * 2.4
@@ -587,6 +620,25 @@ func _pose_hydra(rear: float, lunge: float) -> void:
 		_turn("leg_%s_lo" % leg[0], -lift * 0.2)
 	for i in 3:
 		_turn("tail%d" % (i + 1), 0.0, sin(_t * 1.1 - i * 0.9) * (0.08 + 0.07 * i) + sin(step) * 0.1 * _gait)
+
+
+func _glow(i: int, at: Vector3, size: float) -> void:
+	var ball := _glows.get(i) as MeshInstance3D
+	if ball == null:
+		var mesh := SphereMesh.new()
+		mesh.radius = 0.3
+		mesh.height = 0.6
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_color = Color(1.0, 0.6, 0.05)
+		ball = MeshInstance3D.new()
+		ball.mesh = mesh
+		ball.material_override = m
+		add_child(ball)
+		_glows[i] = ball
+	ball.visible = size > 0.05
+	ball.position = at
+	ball.scale = Vector3.ONE * maxf(size, 0.01)
 
 
 ## Puts a bone at `at` (the model's own space), turned by `turn` from how it rests. Parents must be placed first.

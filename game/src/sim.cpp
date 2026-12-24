@@ -911,7 +911,8 @@ void Sim::fire_javelin_dir(Hero& h, Vec2 dir, int damage_pct, const WeaponDef& w
     if (best.boss) {
         hit_boss(dmg, h.owner);
     } else if (best.beast) {
-        strike_beast(best.id, w, dmg, dir, h.owner);
+        const Beast& struck = beasts_.at(best.id);
+        strike_beast(best.id, w, dmg, dir, h.owner, struck.kind == kHydra ? hydra_head_toward(struck, h.pos, dir) : -1);
     } else if (best.unit) {
         if (!shielded(units_[best.id])) apply_weapon_hit(units_[best.id], w, dmg, dir, h.owner, false);  // backs and the weapon's effect
     } else {

@@ -40,6 +40,11 @@ struct Rig {
     }
     const Beast& beast() const { return sim.beasts().at(hydra); }
     int head() const { return sim.config().objectives.beast_hp * 15 / 2 / kHydraHeads; }
+    int cut() const {
+        int n = 0;
+        for (const HydraHead& h : beast().heads) n += h.hp <= 0;
+        return n;
+    }
     // one throw from 12 m west of wherever it stands
     void throw_once() {
         sim.mend_hero(hero, 1000);
@@ -55,9 +60,8 @@ struct Rig {
         run(sim, 0.9);
     }
     void cut_a_head() {
-        const int was = beast().hp, max = sim.config().objectives.beast_hp * 15 / 2;
-        const int want = (max - was) / head() + 1;
-        for (int i = 0; i < 12 && (max - beast().hp) / head() < want; ++i) throw_once();
+        const int want = cut() + 1;
+        for (int i = 0; i < 12 && cut() < want; ++i) throw_once();
     }
 };
 
@@ -71,7 +75,8 @@ TEST(hydra_grows_a_cut_head_back_after_a_few_seconds) {
     CHECK(r.beast().regrow > 0);
     r.sim.teleport_hero(r.hero, r.beast().pos + Vec2{-40.0f, 0});
     run(r.sim, kHydraRegrow + 1.0f);
-    CHECK_EQ(r.beast().hp, full);
+    CHECK_EQ(r.cut(), 0);  // whole heads again (a head that was only wounded stays wounded)
+    CHECK(r.beast().hp > full - r.head());
 }
 
 TEST(hydra_stumps_seared_by_a_bash_stay_off) {
@@ -84,24 +89,52 @@ TEST(hydra_stumps_seared_by_a_bash_stay_off) {
     bash.buttons = kBtnBash;
     r.sim.set_hero_input(r.sp, bash);
     run(r.sim, 0.1);
-    CHECK_EQ(r.beast().seared, 1);
+    CHECK_EQ(r.cut(), 1);
+    CHECK(r.beast().heads[0].seared || r.beast().heads[1].seared || r.beast().heads[2].seared || r.beast().heads[3].seared || r.beast().heads[4].seared);
     r.sim.set_hero_input(r.sp, HeroInput{});
     r.sim.teleport_hero(r.hero, r.beast().pos + Vec2{-40.0f, 0});
     run(r.sim, kHydraRegrow + 1.0f);
     CHECK(r.beast().hp <= full - r.head());
 }
 
-TEST(hydra_strikes_everything_round_it_at_once) {
+TEST(hydra_swings_its_heads_one_after_another_at_whatever_is_in_reach) {
     Rig r;
-    const uint32_t a = r.sim.spawn_unit(r.th, UnitKind::Brute, r.beast().pos + Vec2{2.5f, 0});
-    const uint32_t b = r.sim.spawn_unit(r.th, UnitKind::Brute, r.beast().pos + Vec2{-2.5f, 0});
-    const int hp = r.sim.units().at(a).hp;
-    r.sim.teleport_hero(r.hero, r.beast().pos + Vec2{0, 3.0f});
-    const int hero_hp = r.sim.heroes().at(r.hero).hp;
-    run(r.sim, 1.2);
-    CHECK(!r.sim.units().count(a) || r.sim.units().at(a).hp < hp);
-    CHECK(!r.sim.units().count(b) || r.sim.units().at(b).hp < hp);
-    CHECK(r.sim.heroes().at(r.hero).hp < hero_hp);
+    r.sim.teleport_hero(r.hero, r.beast().pos + Vec2{0, 3.5f});
+    const int full = r.sim.heroes().at(r.hero).hp;
+    int most = 0;
+    for (int i = 0; i < 180; ++i) {
+        r.sim.tick();
+        int up = 0;
+        for (int h = 0; h < 3; ++h) up += r.beast().heads[h].windup > 0;
+        most = std::max(most, up);
+    }
+    CHECK(most >= 2);  // the next draws back before the first has landed
+    CHECK(r.sim.heroes().at(r.hero).hp < full);
+}
+
+TEST(hydra_spits_fire_at_a_spartan_out_of_its_necks_reach_and_a_step_aside_dodges_it) {
+    for (const bool moves : {false, true}) {
+        Rig r;
+        r.sim.teleport_hero(r.hero, r.beast().pos + Vec2{12.0f, 0});
+        const int full = r.sim.heroes().at(r.hero).hp;
+        bool spat = false;
+        for (int i = 0; i < 180 && !spat; ++i) {
+            r.sim.tick();
+            for (const auto& p : r.sim.projectiles()) spat |= p.shot == kFireCode;
+        }
+        CHECK(spat);
+        if (moves) r.sim.teleport_hero(r.hero, r.sim.heroes().at(r.hero).pos + Vec2{0, 3.0f});
+        run(r.sim, 1.1);
+        CHECK_EQ(r.sim.heroes().at(r.hero).hp < full, !moves);
+    }
+}
+
+TEST(hydra_is_killed_head_by_head_and_a_throw_takes_the_head_it_flies_at) {
+    Rig r;
+    r.throw_once();
+    int hurt = 0;
+    for (const HydraHead& h : r.beast().heads) hurt += h.hp < r.head();
+    CHECK_EQ(hurt, 1);
 }
 
 TEST(hydra_leaves_adamantium_to_the_spartan_who_kills_it) {

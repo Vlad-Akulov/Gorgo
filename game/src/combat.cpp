@@ -133,7 +133,7 @@ void Sim::launch_projectile(Hero& h, const WeaponDef& w, float yaw, int damage_p
 bool Sim::shield_faces(const Hero& h, Vec2 travel) { return h.guarding && dot2(travel, dir_of(h.yaw)) < -0.4f; }
 
 void Sim::launch_at_hero(const Hero& h, Vec2 from, float from_height, uint8_t owner, uint8_t code, int damage, float lead, int kleos_pct, bool armored) {
-    const EnemyShot shot = code == kBoltCode ? kBolt : kStone;
+    const EnemyShot shot = enemy_shot(code);
     const Vec2 aim = h.pos + h.vel * lead;
     const float d = std::max(0.5f, distance(from, aim));
     const Vec2 dir = d > 0.5f ? (aim - from) * (1.0f / d) : Vec2{1, 0};
@@ -157,11 +157,31 @@ void Sim::launch_at_hero(const Hero& h, Vec2 from, float from_height, uint8_t ow
     emit({Event::Type::ProjLaunch, p.id, code, p.pos, dir, (pitch_code << 16) | int(std::lround(shot.speed * 10.0f))});
 }
 
+void Sim::spit_fire(Vec2 from, float from_height, Vec2 at, float at_z) {
+    const float d = std::max(0.5f, distance(from, at));
+    const Vec2 dir = (at - from) * (1.0f / d);
+    Projectile p;
+    p.id = next_projectile_++;
+    p.owner = 255;  // nobody's: it burns every side
+    p.at_hero = true;
+    p.shot = kFireCode;
+    p.damage = kFireHero;
+    p.kleos_pct = 0;
+    p.pos = p.from = from;
+    p.z = map_->ground_height(from) + from_height;
+    const float pitch = arc_pitch(kFireShot.speed, kFireShot.gravity, d, at_z - p.z);
+    p.vel = dir * (std::cos(pitch) * kFireShot.speed);
+    p.vz = std::sin(pitch) * kFireShot.speed;
+    projectiles_.push_back(p);
+    const int pitch_code = int(std::lround(pitch * 180.0f / kPi * 10.0f)) + 900;
+    emit({Event::Type::ProjLaunch, p.id, kFireCode, p.pos, dir, (pitch_code << 16) | int(std::lround(kFireShot.speed * 10.0f))});
+}
+
 // A shot met by a freshly raised shield becomes the hero's own throw, aimed at where it was thrown from.
 void Sim::return_shot(Projectile& p, const Hero& h) {
     emit({Event::Type::ProjLand, p.id, 6, p.pos, {}, int(p.z * 100.0f)});  // the clang; the old stone is gone
     const bool bolt = p.shot == kBoltCode;
-    const EnemyShot shot = bolt ? kBolt : kStone;
+    const EnemyShot shot = enemy_shot(p.shot);
     const float d = std::max(0.5f, distance(p.pos, p.from));
     const Vec2 dir = (p.from - p.pos) * (1.0f / d);
     const float pitch = arc_pitch(shot.speed, shot.gravity, std::max(0.3f, d), map_->ground_height(p.from) + 1.0f - p.z);
@@ -220,8 +240,8 @@ void Sim::slake(uint8_t owner) {
     if (Hero* h = hero_of(owner); h && h->alive) h->hp = std::min(hero_max_hp(owner), h->hp + kThirstHeal);
 }
 
-void Sim::strike_beast(uint32_t id, const WeaponDef& w, int damage, Vec2 dir, uint8_t owner) {
-    if (!hit_beast(id, damage, owner)) return;
+void Sim::strike_beast(uint32_t id, const WeaponDef& w, int damage, Vec2 dir, uint8_t owner, int head) {
+    if (!hit_beast(id, damage, owner, head)) return;
     auto it = beasts_.find(id);
     if (it == beasts_.end()) return;
     Beast& b = it->second;
@@ -320,7 +340,8 @@ void Sim::swing_weapon(Hero& h, const WeaponDef& w) {
             if (slam && u.hp > 0) u.stun = std::max(u.stun, kSlamStun);
         }
         for (auto& [id, b] : beasts_)
-            if (b.hp > 0 && !beast_aloft(b) && in_arc(b.pos, beast_radius(b))) strike_beast(id, w, amount, normalized(b.pos - h.pos), h.owner);
+            if (b.hp > 0 && !beast_aloft(b) && in_arc(b.pos, beast_radius(b))) strike_beast(id, w, amount, normalized(b.pos - h.pos), h.owner,
+                                                                              b.kind == kHydra ? hydra_head_toward(b, h.pos, dir) : -1);
         if (below && boss_.alive && boss_.hp > 0 && in_arc(boss_.pos, 0.9f)) hit_boss(amount, h.owner);
         for (auto& [id, b] : buildings_)
             if (b.hp > 0 && b.faction == Faction::Thebes && !friendly(h.owner, b.owner) && in_arc(b.pos, 2.0f)) damage_building(b, amount, h.owner);
@@ -371,7 +392,7 @@ void Sim::tick_status(float dt) {
 void Sim::tick_projectiles(float dt) {
     for (size_t i = 0; i < projectiles_.size();) {
         Projectile& p = projectiles_[i];
-        const float gravity = !p.at_hero ? weapon_stats(p.weapon.base).gravity : (p.shot == kBoltCode ? kBolt.gravity : kStone.gravity);
+        const float gravity = !p.at_hero ? weapon_stats(p.weapon.base).gravity : enemy_shot(p.shot).gravity;
         const float speed = std::max(1.0f, std::sqrt(p.vel.x * p.vel.x + p.vel.y * p.vel.y + p.vz * p.vz));
         const int steps = std::max(1, int(std::ceil(speed * dt / kProjStep)));
         const float h = dt / float(steps);
@@ -450,7 +471,7 @@ void Sim::tick_projectiles(float dt) {
             for (auto& [id, b] : beasts_) {
                 if (b.hp <= 0 || !beast_at_height(b, p.z - map_->ground_height(b.pos)) || segment_distance(p.pos, b.seen, b.pos) > beast_radius(b) + 0.3f) continue;
                 if (std::find(p.passed.begin(), p.passed.end(), id) != p.passed.end() || beast_dodges(b, p)) continue;
-                strike_beast(id, p.weapon, p.damage, flat, p.owner);
+                strike_beast(id, p.weapon, p.damage, flat, p.owner, b.kind == kHydra ? hydra_head_on_line(b, p, map_->ground_height(b.pos)) : -1);
                 hit_unit = id;  // (a burst on landing does not hit it twice)
                 p.passed.push_back(id);
                 if (p.weapon.effect == WeaponEffect::Pierce && ++p.pierced < kPierceMax) continue;
@@ -462,6 +483,10 @@ void Sim::tick_projectiles(float dt) {
         if (!done) {
             ++i;
             continue;
+        }
+        if (p.at_hero && p.shot == kFireCode && what != 6) {  // a fireball bursts over whatever stands where it comes down
+            for (auto& [id, u] : units_)
+                if (u.hp > 0 && distance(u.pos, p.pos) <= kFireBurst + stats_of(u.kind).radius && p.z - map_->ground_height(u.pos) < 2.5f) damage_unit(u, kFireUnit, p.owner);
         }
         if (!p.at_hero && p.weapon.effect == WeaponEffect::Whirl) splash(p.pos, kWhirlRadius, p.damage * kWhirlPct / 100, p.weapon, p.owner, hit_unit, true);
         emit({Event::Type::ProjLand, p.id, uint32_t(what), p.pos, {}, int(std::lround(std::max(0.0f, p.z) * 100.0f))});

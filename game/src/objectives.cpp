@@ -106,6 +106,7 @@ uint32_t Sim::add_maze_beast(Vec2 at, uint8_t kind) {
     b.home = b.pos = at;
     b.kind = kind;
     b.hp = beast_max_hp(kind);
+    if (kind == kHydra) grow_hydra(b);
     b.angle = float(beasts_.size()) * 1.7f;
     beasts_[b.id] = b;
     return b.id;
@@ -231,7 +232,7 @@ void Sim::tick_objectives(float dt) {
         }
         b.chasing = prey != nullptr || meat != nullptr;
         if (b.kind == kHydra) {
-            if (tick_hydra_strike(b, prey, meat, dt)) continue;
+            tick_hydra_attacks(b, prey, meat, dt);  // and it walks on as they swing
         } else if (b.kind == kSpartos) {
             if (tick_spartos(b, prey, meat, dt)) continue;
         } else if (beast_flies(b.kind)) {
@@ -413,18 +414,23 @@ void Sim::bite_unit(const Beast& b, Unit& u, int damage) {
 }
 
 // A javelin that hit beast `id`: returns true if it was a beast.
-bool Sim::hit_beast(uint32_t id, int damage, uint8_t attacker) {
+bool Sim::hit_beast(uint32_t id, int damage, uint8_t attacker, int head) {
     auto it = beasts_.find(id);
     if (it == beasts_.end() || it->second.hp <= 0) return false;
     Beast& b = it->second;
     if (b.pile > 0) return true;  // nothing but a shield does anything to a heap of bones
     if (b.winded > 0) damage *= 2;
-    const int before = b.hp;
-    b.hp -= damage;
-    if (b.kind == kHydra && b.hp > 0) {  // another head off: the clock to grow them all back starts again
-        const int head = std::max(1, beast_max_hp(kHydra) / kHydraHeads), max = beast_max_hp(kHydra);
-        if ((max - b.hp) / head > (max - before) / head) b.regrow = kHydraRegrow;
+    if (b.kind == kHydra) {  // every blow lands on one head, and only that one feels it
+        if (head < 0 || head >= kHydraHeads || b.heads[head].hp <= 0) head = hydra_head_near(b, b.pos);
+        HydraHead& struck = b.heads[head];
+        damage = std::min(damage, struck.hp);
+        struck.hp -= damage;
+        if (struck.hp <= 0) {  // off: the clock to grow them back starts again
+            struck.windup = struck.struck = 0;
+            b.regrow = kHydraRegrow;
+        }
     }
+    b.hp -= damage;
     emit({Event::Type::Hit, id, attacker, b.pos, {}, damage});
     if (b.hp <= 0 && b.kind == kSpartos && !b.risen) {
         b.hp = 1, b.pile = kPileTime, b.risen = true, b.alt = 2, b.chasing = false;

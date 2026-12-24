@@ -44,6 +44,8 @@ const EV_SOWN := 7
 const EV_MATCH_OVER := 8
 
 const Heading := preload("res://scripts/heading.gd")
+const HydraHeads := preload("res://scripts/hydra_heads.gd")
+const FIRE_CODE := 64  # weapons.h kFireCode
 var _camera: Camera3D
 var _help: HelpOverlay
 var _relations: RelationsMenu
@@ -1046,6 +1048,8 @@ func _topple(e: Dictionary) -> void:
 	var bar := body.get_node_or_null(node.get_path_to(e["bar"] as Node)) as Node3D
 	if bar != null:
 		bar.visible = false
+	if body.has_node("HeadBars"):
+		(body.get_node("HeadBars") as Node3D).visible = false
 	for mi in body.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).material_overlay = null
 	add_child(body)
@@ -1075,7 +1079,7 @@ func _flash_body(e: Dictionary, on: bool) -> void:
 		_flash_mat.albedo_color = Color(1.0, 0.95, 0.85, 0.75)
 	var bar := e["bar"] as Node
 	for mi in (e["node"] as Node3D).find_children("*", "MeshInstance3D", true, false):
-		if mi != bar and mi.get_parent() != bar:
+		if mi != bar and mi.get_parent() != bar and mi.get_parent().name != "HeadBars":
 			(mi as MeshInstance3D).material_overlay = _flash_mat if want == 1 else (_chill_mat if want == 2 else null)
 
 
@@ -1188,7 +1192,7 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 				if HadesView.inside(pos.x):
 					e = _ensure(id, "cerberus", HadesView.make_hound)
 				else:
-					var model: String = FpsModels.hydra_model(int(o[4])) if bk == 4 else FpsModels.BEAST_MODELS[bk]
+					var model: String = FpsModels.BEAST_MODELS[bk]
 					var kept: Dictionary = _entities.get(id, {})  # a head lost or grown swaps the model; it keeps facing the same way
 					e = _ensure(id, "beast%d_%s" % [bk, model], func() -> Node3D:
 						var body := FpsModels.make(model, FpsModels.beast_placeholder)
@@ -1210,6 +1214,9 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 				var holding := bk > 4 and ((int(o[6]) & 8) != 0 or (int(o[5]) & 2) != 0)
 				var now := Time.get_ticks_msec()
 				var way := Heading.step(e, pos, now)
+				if bk == 4:  # the server turns it: its heads must hang where they are struck
+					way = NAN
+					e["yaw"] = _ground_yaw(float(int(o[5]) >> 2) / 64.0 * TAU)
 				if not is_nan(way) and not holding and not w.get("shoved", {}).has(id):
 					e["yaw"] = way
 				var still := Heading.standing(e, now)
@@ -1228,12 +1235,12 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 					e["bite_t"] = 0.0
 				e["biting"] = biting
 				# a monster's aim is fixed as it gathers itself, so it must not be seen turning after that
-				if (int(o[6]) & 1) != 0 and still and not (bk > 4 and (bool(e.get("winding", false)) or bool(e.get("biting", false)))):
+				if (int(o[6]) & 1) != 0 and still and bk != 4 and not (bk > 4 and (bool(e.get("winding", false)) or bool(e.get("biting", false)))):
 					_face_prey(e, pos, w)
 				# the manticore backs away as it shoots: it keeps its face to whoever it is shooting at
 				if bk == 6 and (int(o[6]) & 1) != 0 and not (bool(e.get("winding", false)) or bool(e.get("biting", false))):
 					_face_prey(e, pos, w, 15.0)
-				var winding := (int(o[6]) & 8) != 0  # gathering to rush: rears back like a charging unit
+				var winding := (int(o[6]) & 8) != 0 and bk != 4  # gathering to rush: rears back like a charging unit
 				if bool(e.get("winding", false)) and not winding and e.get("anim") != null:
 					(e["anim"] as UnitAnim).trigger_attack()
 				e["winding"] = winding
@@ -1242,6 +1249,9 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 					(e["node"] as Node3D).set_meta("laden", (int(o[6]) & 16) != 0)
 				e["burning"] = (int(o[6]) & 32) != 0
 				e["chilled"] = (int(o[6]) & 64) != 0
+				if bk == 4:  # a bar over each head instead of one over the whole beast
+					HydraHeads.apply(e["node"] as Node3D, e["node"] as Node3D, HydraHeads.read(w.get("objectives", [])), 0.8)
+					(e["bar"] as Node3D).visible = false
 			2:
 				e = _ensure(id, "relic", func() -> Node3D: return FpsModels.make("objective_relic", FpsModels.relic_placeholder))
 				_set_target(e, pos, 0.0, 100, false)
@@ -1490,7 +1500,7 @@ func _proj_launch(ev: Dictionary) -> void:
 	var pitch := deg_to_rad(float((value >> 16) - 900) / 10.0)
 	var d := Vector2(float(ev.get("dx", 1)), float(ev.get("dy", 0)))
 	var base := WeaponNames.base_of(code)
-	if code == STONE_CODE or code == BOLT_CODE:
+	if code == STONE_CODE or code == BOLT_CODE or code == FIRE_CODE:
 		_enemy_launch(ev, code, d, speed, pitch)
 		return
 	var mesh := BoxMesh.new()
@@ -1533,10 +1543,10 @@ func _proj_launch(ev: Dictionary) -> void:
 ## A sling stone or a tower's bolt on its way: big and bright enough to see coming and step out of.
 func _enemy_launch(ev: Dictionary, code: int, d: Vector2, speed: float, pitch: float) -> void:
 	var mesh: Mesh
-	if code == STONE_CODE:
+	if code == STONE_CODE or code == FIRE_CODE:
 		var ball := SphereMesh.new()
-		ball.radius = 0.16
-		ball.height = 0.32
+		ball.radius = 0.16 if code == STONE_CODE else 0.34
+		ball.height = ball.radius * 2.0
 		ball.radial_segments = 8
 		ball.rings = 4
 		mesh = ball
@@ -1544,11 +1554,12 @@ func _enemy_launch(ev: Dictionary, code: int, d: Vector2, speed: float, pitch: f
 		var rod := BoxMesh.new()
 		rod.size = Vector3(0.1, 0.1, 1.3)
 		mesh = rod
-	var f := _fx_node(mesh, Color(1.0, 0.42, 0.2) if code == STONE_CODE else Color(1.0, 0.75, 0.3), 6.0)
+	var f := _fx_node(mesh, Color(1.0, 0.42, 0.2) if code == STONE_CODE else (Color(1.0, 0.55, 0.05) if code == FIRE_CODE else Color(1.0, 0.75, 0.3)), 6.0)
+	f["fire"] = code == FIRE_CODE
 	var n := f["node"] as MeshInstance3D
 	var x := float(ev.get("x", 0))
 	var y := float(ev.get("y", 0))
-	n.position = Vector3(x, _gy(x, y) + (1.5 if code == STONE_CODE else 6.0), y)
+	n.position = Vector3(x, _gy(x, y) + (1.5 if code == STONE_CODE else (2.0 if code == FIRE_CODE else 6.0)), y)
 	var me: Array = Net.local_hero()
 	if me.size() > 3 and Vector2(float(me[1]), float(me[2])).distance_to(Vector2(x, y)) < 2.0:
 		n.position.y = float(me[3]) + 1.1  # sent back off our shield, not thrown down from a tower
@@ -1556,7 +1567,7 @@ func _enemy_launch(ev: Dictionary, code: int, d: Vector2, speed: float, pitch: f
 	f["proj"] = true
 	f["from"] = Vector2(x, y)
 	f["pv"] = Vector3(d.x * cos(pitch) * speed, sin(pitch) * speed, d.y * cos(pitch) * speed)
-	f["g"] = 9.0 if code == STONE_CODE else 5.0  # weapons.h kStone, kBolt
+	f["g"] = 9.0 if code == STONE_CODE else (2.0 if code == FIRE_CODE else 5.0)  # weapons.h kStone, kFireShot, kBolt
 	f["spin"] = false
 	_proj[int(ev.get("a", 0))] = f
 
@@ -1573,6 +1584,8 @@ func _proj_land(ev: Dictionary) -> void:
 			else:
 				_combat.hurt_from(_proj[id]["from"])
 	if _proj.has(id):
+		if bool(_proj[id].get("fire", false)) and what != 6 and what != 7:  # it bursts where it lands (on him, the hurt says it)
+			_flash(Vector3(float(ev.get("x", 0)), maxf(float(ev.get("value", 0)) / 100.0, _gy(float(ev.get("x", 0)), float(ev.get("y", 0))) + 0.3), float(ev.get("y", 0))), 0.6, Color(1.0, 0.45, 0.05, 0.85), 0.35)
 		_proj[id]["ttl"] = 0.0
 		_proj.erase(id)
 	var pos := Vector3(float(ev.get("x", 0)), float(ev.get("value", 0)) / 100.0, float(ev.get("y", 0)))
@@ -1648,6 +1661,12 @@ func _step_projectiles(dt: float) -> void:
 		v.y -= float(f["g"]) * dt
 		f["pv"] = v
 		n.position += v * dt
+		if bool(f.get("fire", false)):  # a tail of flame, so it reads as fire and shows which way it comes
+			var ember := SphereMesh.new()
+			ember.radius = 0.2
+			ember.height = 0.4
+			var puff := _fx_node(ember, Color(1.0, randf_range(0.25, 0.5), 0.02, 0.8), 0.28)
+			(puff["node"] as Node3D).position = n.position + Vector3(randf_range(-0.12, 0.12), randf_range(-0.05, 0.15), randf_range(-0.12, 0.12))
 		if v.length() > 0.1:
 			if f.has("tumble"):  # end over end along its flight
 				f["tumble"] = float(f["tumble"]) - 16.0 * dt
