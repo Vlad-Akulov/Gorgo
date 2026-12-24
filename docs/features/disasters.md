@@ -24,3 +24,11 @@ Ten seconds' warning, then for 50 s everyone above ground, of every side, is a p
   gets away). Two bites finish a soldier; they stop 2 s over each.
 - They finish off at most one in three of a side's people, so nobody is wiped out. The monsters leave with the spell.
 - Jobs and Trader routes are still there afterwards, unless the unit was sent elsewhere meanwhile.
+
+## The Gorgon's gaze
+
+Warned for 12 s, then for 64 s an eye at the top of every view cycles: shut 7 s, stirring 2 s, open 2.5 s. A unit
+that walks while it is open is stone for 20 s (it cannot act, and takes double damage); the Spartan for 4 s. Standing
+still is safe, and so is looking around. City players select their people and press S while the eye stirs: they hold,
+then carry on with their orders. A unit that was caught forgets where it was marching. Corinth's caravans are blinkered and pass (nobody steers them). A Spartan who is stone sees grey. The numbers are unplayed guesses
+(`WorldEventConfig`).

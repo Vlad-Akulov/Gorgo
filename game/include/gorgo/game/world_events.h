@@ -27,8 +27,9 @@ enum class WorldEventKind : uint8_t {
     // Disasters (docs/features/disasters.md): they change the match, and at least every other event is one.
     PoseidonWrath = 14,  // rivers break out across the whole map and stay
     CirceDraught = 15,   // everyone above ground is a pig for a while, and monsters come to feed
+    GorgonGaze = 16,     // her eye opens every few seconds: whatever moves then turns to stone
 };
-inline constexpr int kWorldEventKinds = 15;
+inline constexpr int kWorldEventKinds = 16;
 
 inline bool world_event_is_disaster(WorldEventKind k) { return int(k) >= int(WorldEventKind::PoseidonWrath); }
 
@@ -45,6 +46,13 @@ struct WorldEventConfig {
     float site_radius = 8.0f;     // the ring of a place to hold (the client draws the same: site_props.gd RADIUS)
     bool take_turns = false;      // world events and the nations' pacts alternate, one nation a turn (the server sets it);
                                   // off, the oracle offers each seat pacts on its own clock
+    float gorgon_warn_s = 12.0f;  // Gorgon's gaze: warned, then `gaze_s` of the eye shutting, stirring and opening
+    float gaze_s = 64.0f;
+    float eye_shut_s = 7.0f;
+    float eye_stirs_s = 2.0f;     // the warning of each opening
+    float eye_open_s = 2.5f;
+    float stone_s = 20.0f;        // a unit or beast caught moving stands as stone this long, and breaks twice as easily
+    float stone_hero_s = 4.0f;
     float tail_s = 10.0f;         // nothing starts or runs in the match's last seconds
     float wolves_s = 80.0f;
     int wolves = 3;

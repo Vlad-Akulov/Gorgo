@@ -6,6 +6,7 @@ const EYE_HEIGHT := 1.6
 const PIG_EYE := 0.75  # as a pig (circe.gd)
 const GodFx := preload("res://scripts/god_fx.gd")
 const Circe := preload("res://scripts/circe.gd")
+const Gorgon := preload("res://scripts/gorgon.gd")
 # First-person viewmodel: two models, animated apart (tools/assets/packs/viewmodel_fp.py is where these
 # offsets come from; it is built for a 78 degree vertical FOV, -Z forward).
 const SHIELD_REST := Vector3(-0.30, -0.17, -0.62)  # origin = centre of the aspis face; low and left of the crosshair
@@ -779,6 +780,7 @@ func _on_world() -> void:
 			return anim)
 		e["anim"] = e["node"]
 		Circe.dress(e["node"], [(e["node"] as Node3D).get_child(0)], Circe.active(w) and float(u[1]) < 2048.0, Circe.band(owner))
+		Gorgon.petrify((e["node"] as Node3D).get_child(0), (int(u[7]) & Gorgon.ORDER_STONE) != 0)
 		if kind == 7:
 			Models.set_load(e["node"], ent, (int(u[6]) & Models.FLAG_LOADED) != 0, Models.precious(int(u[7])))
 		e["max_hp"] = [40, 60, 400, 40, 30, 80, 60, 240, 320, 200, 110][clampi(kind - 1, 0, 10)]  # kinds 1..11, as in rts_view

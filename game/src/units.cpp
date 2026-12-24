@@ -180,7 +180,25 @@ void Sim::tick_units(float dt) {
     for (auto& [id, u] : units_) {
         if (distance(u.seen, u.pos) > 4.0f) u.seen = u.pos;  // new, or moved in one jump
         else u.seen = u.seen + (u.pos - u.seen) * catch_up;
+        if (u.stone > 0) {
+            u.stone -= dt, u.moving = false, u.hurt = std::max(0.0f, u.hurt - dt);
+            continue;
+        }
+        if (u.braced && gaze() == 0) u.braced = false;
+        if (u.braced) {
+            u.moving = false;
+            continue;
+        }
+        const Vec2 before = u.pos;
         tick_unit(u, dt);
+        // Walking while her eye is open. (A shove from a neighbour comes after this, so it does not count.)
+        const bool caravan = u.kind == UnitKind::Trader && u.owner < players_.size() && players_[u.owner].faction == Faction::Merchants;  // blinkered: nobody steers them
+        if (gaze() == 2 && !caravan && !(maze_ && in_maze(u.pos)) && distance(before, u.pos) > 0.5f * dt) {
+            u.stone = config_.world_events.stone_s;
+            u.order = Unit::Order::Idle;  // it forgets its march, so it does not walk into the next opening by itself
+            u.path.clear();
+            u.windup = u.rush_left = 0;
+        }
     }
     separate_units();
 }

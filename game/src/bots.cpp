@@ -61,6 +61,7 @@ void Bot::think(Sim& sim, uint8_t player) {
     const Player* p = sim.player(player);
     if (!p || sim.phase() != kPhaseRunning) return;
     if (sim.pigs()) return run_from_the_feast(sim, player);
+    if (sim.gaze() != 0) return hold_still(sim, player);
     answer_deals(sim, player);
     if (p->faction == Faction::Thebes || p->faction == Faction::Athens) safe_passage(sim, player), hired_guard(sim, player);
     if (p->faction == Faction::Merchants) safe_passage(sim, player);
@@ -508,6 +509,18 @@ void Bot::thebes_arms(Sim& sim, uint8_t player) {
     c.units = {u->id};
     c.target = counter;
     sim.command(player, c);
+}
+
+// The Gorgon's eye is stirring: everyone stops until it shuts.
+void Bot::hold_still(Sim& sim, uint8_t player) {
+    Command halt;
+    halt.type = Command::Type::Stop;
+    for (const auto& [id, u] : sim.units())
+        if (u.owner == player && u.hp > 0 && !u.braced && u.stone <= 0) {
+            halt.units.push_back(id);
+            if (halt.units.size() == tuning::kMaxCommandUnits) sim.command(player, halt), halt.units.clear();
+        }
+    if (!halt.units.empty()) sim.command(player, halt);
 }
 
 bool Bot::pact_wants(const Sim& sim, uint8_t player, PactTask task) {
