@@ -36,6 +36,7 @@ var _kit: Node3D  # everything that changes when the hallways move
 var _exit: Node3D
 var _hero_room := Vector2i(-1, -1)
 var _shut := false
+var _walls_hit: Array = []  # MazeSmash: the wall the Minotaur is at, and the holes he has left
 var _rooms: MazeRooms  # what stands on each room's floor and walls: it does not move with the hallways
 
 
@@ -130,7 +131,6 @@ func _hear_walls(walls: PackedByteArray, size: int) -> void:
 			sfx.call("play", "crumble", null, 2.0 if shut else -4.0)
 
 
-## Whether no hallway leaves room (i, j).
 ## Whether nothing but open floor lies between two places (world metres).
 func sees(a: Vector2, b: Vector2) -> bool:
 	var steps := int(a.distance_to(b) / 0.5) + 1
@@ -146,6 +146,52 @@ func open_at(at: Vector2) -> bool:
 		return true
 	var p := at - Vector2(SHIFT, 0)
 	return not _walls.is_empty() and _tile_floor(_walls, _size, int(floor(p.x)), int(floor(p.y)))
+
+
+## The Minotaur's place, heading (sim radians) and nav.h mode. While he gathers at a wall (4), the far side of it
+## (yours) cracks and sheds dust; once it has opened it bursts, and rubble is left in the mouth of the hole.
+func minotaur_wall(at: Vector2, heading: float, mode: int) -> void:
+	var last: MazeSmash = _walls_hit.back() if not _walls_hit.is_empty() else null
+	if last != null and not last.broken:
+		if mode != 4 and last.is_open(open_at):
+			last.burst()
+		elif mode != 4 and mode != 2:  # something stopped him before he set off
+			_walls_hit.pop_back()
+			last.queue_free()
+	elif mode == 4:
+		var dir := Vector2(roundf(cos(heading)), roundf(sin(heading)))
+		var faces := wall_faces(at, dir)
+		if faces.is_empty():
+			return
+		var smash := MazeSmash.new()
+		add_child(smash)
+		smash.crack(faces[0], faces[1], dir)
+		_walls_hit.append(smash)
+
+
+## A new Labyrinth has no holes in it yet.
+func forget_walls() -> void:
+	for w: Node in _walls_hit:
+		w.queue_free()
+	_walls_hit.clear()
+
+
+## The two faces (world metres) of the rock ahead of `at` along `dir`: the near one and the one beyond it, or [].
+func wall_faces(at: Vector2, dir: Vector2) -> Array:
+	var near := Vector2.ZERO
+	var rock := false
+	for i in range(1, 200):
+		var p := at + dir * (i * 0.25)
+		var open := open_at(p)
+		if not rock and not open:
+			rock = true
+			near = p
+		elif rock and open:
+			# (to the tile edge: tiles are 1 m, whole metres in the maze's frame)
+			var along := dir.x * (near.x - SHIFT) + dir.y * near.y
+			var far_along := dir.x * (p.x - SHIFT) + dir.y * p.y
+			return [near + dir * (floorf(along) - along), p + dir * (floorf(far_along) - far_along)]
+	return []
 
 
 static func room_shut(walls: PackedByteArray, size: int, i: int, j: int) -> bool:

@@ -91,3 +91,14 @@ far, and comes looking.
   then the other, so there is always a half to stand on. The floor is heard grinding as it arms, before it strikes.
 - **The city map** (for units cast down) leaves out the short walls of rooms where they wind round the middle: drawn as lines they read as a
   swastika. The rooms themselves are unchanged.
+
+## The Minotaur comes through the wall
+
+A hero in the room next to the Minotaur's, with no hallway between the two, is not safe from him. He walks to the middle
+of his room, faces the wall and paws at it for two seconds (`MazeHost::kRamTicks`), bellowing. On the hero's side the wall
+cracks and sheds dust. Then it bursts and he charges straight down the new way, so stepping out of the middle dodges him.
+The hole stays for the rest of that visit, for both of them, and he does it at most once every 20 seconds.
+
+The hole is an ordinary hallway bit (`rooms::Links`), so the server's map, the client's prediction and the drawing agree
+without anything new on the wire but his wind-up (`nav.h Mode::kRam`). `MazeHost::broken()` keeps the hallway shuffle
+from building it up again. It only ever opens a way, never closes one.

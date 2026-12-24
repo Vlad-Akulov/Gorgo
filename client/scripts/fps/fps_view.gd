@@ -902,6 +902,8 @@ func _on_new_match() -> void:
 func _update_minotaur(under: bool, hero: Vector2) -> void:
 	if under and not _was_under:  # a new Labyrinth, a new bull
 		_bull_due = true
+		if _maze != null:
+			_maze.forget_walls()
 		if _minotaur != null:
 			_minotaur.queue_free()
 			_minotaur = null
@@ -919,10 +921,15 @@ func _update_minotaur(under: bool, hero: Vector2) -> void:
 		add_child(_minotaur)
 		_minotaur.visible = false
 	# nav.h Mode: 0 patrol, 1 track, 2 charge, 3 stunned. The monster animator knows patrol / chase / return.
-	var nav_mode := int(row[4])
+	var nav_mode := int(row[4])  # (4: gathering at a wall he is about to smash)
 	var at := Vector2(float(row[1]), float(row[2])) / 100.0
 	_minotaur.apply_server_state(Vector3(at.x, 0, at.y), float(row[3]) * TAU / 65536.0,
-		0 if nav_mode == 0 or nav_mode == 3 else 1, (int(row[5]) & 1) != 0)
+		0 if nav_mode == 0 or nav_mode >= 3 else 1, (int(row[5]) & 1) != 0)
+	_minotaur.anim.brace = 1.0 if nav_mode == 4 else 0.0
+	if _maze != null:
+		_maze.minotaur_wall(at, float(row[3]) * TAU / 65536.0, nav_mode)
+		if nav_mode == 4:
+			_bull_due = false  # he does not rise out of the floor once you have heard him at the wall
 	if not _bull_due:
 		_minotaur.visible = true
 	elif under and (hero.distance_to(at) < 6.0 or (hero.distance_to(at) < 25.0 and _maze != null and _maze.sees(hero, at))):
