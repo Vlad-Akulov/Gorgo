@@ -1787,7 +1787,7 @@ func _pick_place(screen: Vector2) -> Dictionary:
 			best_d = d
 	if not best.is_empty():
 		return best
-	for spot in [["port", _world.get("port", null), 6.0], ["exchange", _world.get("shop", null), 8.0]]:
+	for spot in [["port", _world.get("port", null), 12.0], ["exchange", _world.get("shop", null), 8.0]]:
 		if spot[1] is Dictionary:
 			var p := Vector2(float(spot[1].get("x", 0)), float(spot[1].get("y", 0)))
 			if p.distance_to(at) <= float(spot[2]):

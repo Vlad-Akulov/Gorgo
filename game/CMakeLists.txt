@@ -93,6 +93,7 @@ if(GORGO_NET_TESTS)
         tests/test_maze.cpp
         tests/test_trade.cpp
         tests/test_world_events.cpp
+        tests/test_port.cpp
         tests/test_hydra.cpp
         tests/test_objectives.cpp
         tests/test_troops.cpp
