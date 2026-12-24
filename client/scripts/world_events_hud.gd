@@ -47,7 +47,7 @@ const TIPS := {
 
 var active := 0  # the kind of the event now running, 0 = none
 var holder := 0  # a place to hold: the faction that has it alone, 0 = nobody
-const SIDES := {1: "Sparta", 2: "Thebes", 5: "the Merchants", 8: "Athens"}
+const SIDES := {1: "Sparta", 2: "Thebes", 5: "Corinth", 8: "Athens"}
 var _ambience: CanvasLayer  # its weather and light (event_ambience.gd)
 var _banner: PanelContainer
 var _title: Label
@@ -78,7 +78,7 @@ const SALE_EVERY_SECS := 25.0
 const URGENT := 2
 const LAST_SECS := 120          # the clock warning
 const CLOSE_PCT := 80           # a side this far to the goal is announced, once
-const RACE := [["Sparta", "sparta", 1], ["Thebes", "thebes", 2], ["Athens", "athens", 8], ["The Merchants", "merchants", 5]]
+const RACE := [["Sparta", "sparta", 1], ["Thebes", "thebes", 2], ["Athens", "athens", 8], ["Corinth", "merchants", 5]]
 const DOCTRINE_NAMES := ["", "Phalanx", "Sappers", "Hounds", "Hecatomb", "Smugglers"]
 
 
@@ -290,7 +290,7 @@ func _on_cue(ev: Dictionary) -> void:
 			elif f == Net.FACTION_THEBES or f == Net.FACTION_ATHENS:
 				_say("%s made an offering at Delphi: +%d Kleos" % ["Athens" if f == Net.FACTION_THEBES else "Thebes", value], gold)
 		"voyage":
-			var whom: String = {Net.FACTION_SPARTA: "Sparta", Net.FACTION_THEBES: "Thebes", Net.FACTION_ATHENS: "Athens", Net.FACTION_MERCHANTS: "the Merchants"}.get(int(ev.get("b", 0)), "nobody")
+			var whom: String = {Net.FACTION_SPARTA: "Sparta", Net.FACTION_THEBES: "Thebes", Net.FACTION_ATHENS: "Athens", Net.FACTION_MERCHANTS: "Corinth"}.get(int(ev.get("b", 0)), "nobody")
 			var ours := f == int(ev.get("b", 0))
 			match a:
 				1:
@@ -551,7 +551,7 @@ static func doctrine_result(id: int, value: int) -> String:
 		4:
 			return "Hecatomb ended: %d s of the Gods' curse lifted" % value if value > 0 else "Hecatomb ended: there was no curse to lift"
 		5:
-			return "Smugglers ended: the Merchants' prices are back"
+			return "Smugglers ended: Corinth's prices are back"
 	return ""
 
 

@@ -2,8 +2,8 @@ extends CanvasLayer
 # How a match ended, the same card from every seat: who won and why, whether that was you, and how far each side got.
 # It stands until the server starts the next match.
 
-const SIDES := [["Sparta", "sparta", 1], ["Thebes", "thebes", 2], ["Athens", "athens", 8], ["Merchants", "merchants", 5]]  # name, key, faction
-const NAMES := {1: "Sparta wins", 2: "Thebes win", 5: "The Merchants win", 8: "Athens wins"}
+const SIDES := [["Sparta", "sparta", 1], ["Thebes", "thebes", 2], ["Athens", "athens", 8], ["Corinth", "merchants", 5]]  # name, key, faction
+const NAMES := {1: "Sparta wins", 2: "Thebes win", 5: "Corinth wins", 8: "Athens wins"}
 const FROM := ["deeds", "holdings", "trade", "pacts", "events"]  # schema.h KleosFrom
 const GOLD := Color(1.0, 0.85, 0.4)
 const RED := Color(1.0, 0.45, 0.35)

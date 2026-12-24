@@ -578,7 +578,7 @@ func _on_command_result(r) -> void:
 func _on_status(s) -> void:
 	if not (s is Dictionary):
 		return
-	var seat_name: String = {Net.FACTION_MERCHANTS: "the Merchants", Net.FACTION_ATHENS: "Athens"}.get(int(net.me_faction), "Thebes")
+	var seat_name: String = {Net.FACTION_MERCHANTS: "Corinth", Net.FACTION_ATHENS: "Athens"}.get(int(net.me_faction), "Thebes")
 	var text: String = net.link_text(seat_name)
 	if s.get("denied", null) != null and is_instance_valid(intro_banner):
 		intro_banner.dismiss()  # no seat: the first steps would only hide the reason
