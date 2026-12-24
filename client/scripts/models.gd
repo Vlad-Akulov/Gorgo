@@ -477,6 +477,53 @@ static func dress(node: Node3D, entity: String) -> void:
 				c.albedo_color = Color(0.45, 0.2, 0.65)
 				mi.set_surface_override_material(s, c)
 
+const THEBAN_CLOTH := Color(0.45, 0.2, 0.65)  # as on their towers
+
+## The paint and pennants that say whose a unit is, where the stock model cannot: the Merchants' hirelings wear their
+## owner's colour (green until a city buys them), their caravans fly a green pennant and a Ballista a purple one.
+static func dress_unit(node: Node3D, kind: int, owner: int) -> void:
+	var side := MERCHANT_COLOR if owner == MERCHANT_PLAYER else (ATHENS_COLOR if owner == ATHENS_PLAYER else THEBAN_CLOTH)
+	if kind == 8 or kind == 11:  # mercenary, cutthroat
+		_paint_primary(node, side)
+	elif kind == 10:  # Ballista (its model is drawn at 0.65)
+		_paint_primary(node, side)
+		_pennant(node, side, Vector3(0.8, 0.6, 1.5), 3.0)
+	elif kind == 7 and owner == MERCHANT_PLAYER:  # a caravan: otherwise it is a Theban Trader's twin
+		_pennant(node, side, Vector3(0.45, 0.4, 1.5), 3.0)
+
+## Every model names its cloth "<entity>_primary"; the trim and skin keep their own colours.
+static func _paint_primary(node: Node3D, color: Color) -> void:
+	for m in node.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		for s in mi.mesh.get_surface_count():
+			var base := mi.get_active_material(s) as StandardMaterial3D
+			if base != null and base.resource_name.ends_with("_primary"):
+				var c := base.duplicate() as StandardMaterial3D
+				c.albedo_color = color
+				mi.set_surface_override_material(s, c)
+
+static func _pennant(node: Node3D, color: Color, foot: Vector3, height: float) -> void:
+	var pole := MeshInstance3D.new()
+	var shaft := CylinderMesh.new()
+	shaft.top_radius = 0.05
+	shaft.bottom_radius = 0.06
+	shaft.height = height - foot.y
+	shaft.radial_segments = 6
+	pole.mesh = shaft
+	pole.material_override = _matte(Color(0.4, 0.27, 0.15))
+	pole.position = Vector3(foot.x, (height + foot.y) * 0.5, foot.z)
+	node.add_child(pole)
+	var flag := MeshInstance3D.new()
+	var cloth := PrismMesh.new()
+	cloth.size = Vector3(0.8, 1.2, 0.07)
+	flag.mesh = cloth
+	flag.material_override = _matte(color)
+	flag.position = Vector3(foot.x, height - 0.4, foot.z + 0.62)  # streams out behind (units face -z)
+	flag.rotation = Vector3(0.0, PI / 2.0, PI / 2.0)  # on its side: the point trails, the flat shows from the flank
+	node.add_child(flag)
+
 static func _flat(c: Color) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = c
