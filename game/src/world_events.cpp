@@ -45,9 +45,21 @@ void Sim::draw_world_events() {
         pool.push_back(k);
     }
     for (size_t i = pool.size(); i > 1; --i) std::swap(pool[i - 1], pool[std::min(i - 1, size_t(world_rand() * float(i)))]);
+    const std::vector<WorldEventKind> shuffled = pool;
     const int lo = std::max(0, c.count_min), hi = std::max(lo, c.count_max);
     const int n = lo + std::min(hi - lo, int(world_rand() * float(hi - lo + 1)));
     pool.resize(std::min(pool.size(), size_t(n)));
+    // A disaster every other event, starting with the second: all of them before any comes round again.
+    std::vector<WorldEventKind> big, small;
+    for (WorldEventKind k : shuffled)
+        if (world_event_is_disaster(k)) big.push_back(k);
+    for (WorldEventKind k : pool)
+        if (!world_event_is_disaster(k)) small.push_back(k);
+    pool.clear();
+    for (size_t i = 0; pool.size() < size_t(n) && (i < big.size() || i < small.size()); ++i) {
+        if (i < small.size()) pool.push_back(small[i]);
+        if (i < big.size() && pool.size() < size_t(n)) pool.push_back(big[i]);
+    }
     world_deck_ = std::move(pool);
     world_drawn_ = true;
 }
@@ -91,6 +103,7 @@ float Sim::world_event_length(WorldEventKind k) const {
         case WorldEventKind::AresGames: return c.ares_s;
         case WorldEventKind::OlympusFavor: return c.favor_s;
         case WorldEventKind::Tremors: return c.tremors_s;
+        case WorldEventKind::PoseidonWrath: return c.flood_warn_s;
         default: return 0;
     }
 }
@@ -227,6 +240,14 @@ void Sim::start_world_event(WorldEventKind k, float at_most) {
     }
     e.total = std::min(world_event_length(k), at_most);
     if (e.total <= 0) return;
+    if (k == WorldEventKind::PoseidonWrath) {
+        if (flood_done_) return;  // the rivers are there already
+        e.total = c.flood_warn_s;  // the warning is never cut short
+        flood_ = plan_flood();
+        if (flood_.empty()) return;
+        for (TileEdit& t : flood_) t.id = new_id();
+        flood_done_ = true;
+    }
     e.left = e.total;
     if (k == WorldEventKind::WolfPack) {
         for (int i = 0; i < c.wolves; ++i) {
@@ -287,13 +308,17 @@ void Sim::tick_world_events(float dt) {
             ++it;
             continue;
         }
+        if (it->kind == WorldEventKind::PoseidonWrath) flood();
         emit({Event::Type::WorldEvent, uint32_t(it->kind), 0, it->pos, {}, 2});
         it = world_events_.erase(it);
     }
     if (!world_events_.empty() || world_next_ >= size_t(world_event_count())) return;
     if (world_clock_ < next_world_event_) return;
+    WorldEventKind next = world_deck_[world_next_ % world_deck_.size()];
+    for (size_t i = 1; flood_done_ && next == WorldEventKind::PoseidonWrath && i < world_deck_.size(); ++i)
+        next = world_deck_[(world_next_ + i) % world_deck_.size()];  // the rivers come only once
     // a short slice cuts an event short, so that there is a quiet spell before the next
-    start_world_event(world_deck_[world_next_ % world_deck_.size()], std::max(1.0f, world_event_slot() * 0.7f));
+    start_world_event(next, std::max(1.0f, world_event_slot() * 0.7f));
     ++world_next_;
     schedule_world_event();
 }

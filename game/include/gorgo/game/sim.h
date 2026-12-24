@@ -783,6 +783,7 @@ public:
         uint32_t id = 0;  // replication id
     };
     const std::vector<TileEdit>& tile_edits() const { return edits_; }
+    const std::vector<TileEdit>& flood_marks() const { return flood_; }  // ground the rivers are about to take
     // Ore laid bare where the Gods cleaved a pass: the first hero or soldier to reach it takes it.
     struct Lode {
         uint32_t id = 0;
@@ -1004,6 +1005,14 @@ private:
     void heave(Vec2 at, float reach, int unit_damage, int hero_damage, float stun_s);
     std::vector<TileEdit> plan_terraform(Power power, Vec2 aim) const;
     void terraform(Power power, Vec2 aim);
+    void settle_ground();
+    // ---- disasters (game/src/disasters.cpp)
+    std::vector<TileEdit> plan_flood();
+    void trim_flood(std::vector<TileEdit>& plan) const;
+    void flood();
+    std::vector<TileEdit> flood_;  // where the rivers are about to run
+    size_t flooded_tiles_ = 0;
+    bool flood_done_ = false;
     void tick_omens(float dt);
     void strike(const Omen& o);
     Omen make_omen(Power power, uint8_t caster, Vec2 aim);

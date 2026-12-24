@@ -796,6 +796,15 @@ func minimap_events() -> Array:
 			out.append([Vector2(float(o[2]), float(o[3])), int(o[5])])
 	return out
 
+## The middles of the tiles Poseidon is about to flood.
+func minimap_flood() -> Array:
+	var out: Array = []
+	for o in _world.get("objectives", []):
+		if int(o[1]) == GodFx.FLOOD_KIND:
+			out.append(Vector2(float(o[2]), float(o[3])))
+	return out
+
+
 func minimap_gates() -> Array:
 	var out: Array = []
 	for p in Net.maze.get("portals", []):
