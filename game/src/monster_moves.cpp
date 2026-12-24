@@ -213,4 +213,68 @@ bool Sim::tick_flier(Beast& b, const Hero* prey, const Unit* meat, float dt) {
     return true;
 }
 
+// It gathers itself with its aim fixed on where its prey stands, leaps there and brings the sword down: step aside, or
+// take it on the shield. A chop that bites nothing but stone leaves it spent.
+bool Sim::tick_spartos(Beast& b, const Hero* prey, const Unit* meat, float dt) {
+    b.rush_cd = std::max(0.0f, b.rush_cd - dt);
+    b.alt = 0;
+    if (b.winded > 0) {
+        b.winded = std::max(0.0f, b.winded - dt);
+        return true;
+    }
+    if (b.windup > 0) {
+        b.windup -= dt;
+        if (b.windup <= 0) b.windup = 0, b.rush_left = kChopLeap;
+        return true;
+    }
+    if (b.rush_left > 0) {
+        b.alt = 1;
+        const float to_go = (b.rock.x - b.pos.x) * b.rush_dir.x + (b.rock.y - b.pos.y) * b.rush_dir.y - 1.3f;  // pulls up a sword's length short
+        const float step = std::max(0.0f, to_go) * std::min(1.0f, dt / b.rush_left);
+        b.pos = slide(b.pos, b.rush_dir * step, kBeastGirth);
+        b.rush_left -= dt;
+        if (b.rush_left > 0.0001f) return true;
+        b.rush_left = 0, b.alt = 0;
+        b.rush_cd = kChopCooldown;
+        b.bite_cd = config_.objectives.beast_bite_period;  // the client sees it strike
+        bool bit = false;
+        for (auto& [id, h] : heroes_) {
+            if (!h.alive || h.shield > 0 || in_maze(h.pos) != in_maze(b.pos) || distance(h.pos, b.rock) > kChopRadius) continue;
+            hurt_hero(id, shield_faces(h, b.rush_dir) ? kChopDamage / 4 : kChopDamage, 0);
+            bit = true;
+        }
+        for (auto& [id, u] : units_)
+            if (u.hp > 0 && in_maze(u.pos) == in_maze(b.pos) && distance(u.pos, b.rock) <= kChopRadius) bite_unit(b, u, kChopDamage), bit = true;
+        if (!bit) b.winded = kChopSpent;
+        return true;
+    }
+    if (b.rush_cd > 0 || (!prey && !meat)) return false;
+    const Vec2 at = prey ? prey->pos : meat->pos;
+    const float d = distance(b.pos, at);
+    if (d < kChopNear || d > kChopFar) return false;
+    const Vec2 dir = (at - b.pos) * (1.0f / d);
+    if (sight(b.pos, dir, d) < d - 0.1f) return false;
+    b.rush_dir = dir, b.rock = at;
+    b.windup = kChopWindup;
+    return true;
+}
+
+void Sim::tick_pile(Beast& b, float dt) {
+    for (const auto& [id, h] : heroes_)  // a bash that carries him into it counts as well as one struck beside it
+        if (h.alive && h.dash_left > 0 && in_maze(h.pos) == in_maze(b.pos) && distance(h.pos, b.pos) <= beast_radius(b) + 1.0f) {
+            scatter_bones(b, h.owner);
+            return;
+        }
+    b.pile -= dt;
+    if (b.pile > 0) return;
+    b.pile = 0, b.alt = 0;
+    b.hp = beast_max_hp(b.kind) * kRisenPercent / 100;
+    b.rush_cd = 1.0f;
+}
+
+void Sim::scatter_bones(Beast& b, uint8_t by) {
+    b.pile = 0, b.alt = 0;
+    hit_beast(b.id, b.hp, by);
+}
+
 }  // namespace gorgo::game

@@ -809,11 +809,13 @@ func _update_trade_marks(w: Dictionary) -> void:
 					_trade_marks.erase(mark_key)
 				_trade_mark(mark_key, Color(0.9, 0.3, 0.25), 0.8, 1.6, at, model, not w.get("shoved", {}).has(int(o[0])))
 				(_trade_marks[mark_key] as Node3D).set_meta("model", model)
-				if bk >= 8:  # a flier rides at the height the server gives it
+				if bk == 10:
+					((_trade_marks[mark_key] as Node3D).get_child(0) as Node3D).set_meta("state", (int(o[5]) >> 2) & 3)
+				elif bk >= 8:  # a flier rides at the height the server gives it
 					((_trade_marks[mark_key] as Node3D).get_child(0) as Node3D).set_meta("alt", FpsModels.FLIGHT_HEIGHT[(int(o[5]) >> 2) & 3])
 				key = "%s_%d" % [key, bk]
 				(_trade_marks[key] as Node3D).visible = (int(o[5]) & 1) == 0
-				var up: float = FpsModels.FLIGHT_HEIGHT[(int(o[5]) >> 2) & 3] if bk >= 8 else 0.0
+				var up: float = FpsModels.FLIGHT_HEIGHT[(int(o[5]) >> 2) & 3] if bk == 8 or bk == 9 else 0.0
 				_beast_bar(_trade_marks[key], int(o[4]) / 100.0, up)
 			2:
 				_trade_mark(key, Color(0.4, 0.9, 1.0), 0.5, 3.0, at, "objective_relic")
