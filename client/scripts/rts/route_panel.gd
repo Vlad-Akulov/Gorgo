@@ -12,6 +12,7 @@ const FARM := 7
 const WORKSHOP := 8
 const SAWMILL := 4
 const TOOTH_FIELD := 2
+const CRAFTSMAN := 10
 
 var view
 var _col: VBoxContainer
@@ -86,6 +87,7 @@ func _process(_dt: float) -> void:
 		b.self_modulate = Color(1, 1, 1, 0.55) if b.disabled else Color.WHITE
 	var flags: Dictionary = view.match_state()
 	_switch.visible = not corinth
+	_foot.visible = _rows.size() < 7  # (the ore run takes its room)
 	_foot.text = "No port fee, and double the profit on a load." if corinth else "Road silver: 3 Traders a city. Corinth takes a cut of sales."
 	if view.athens:
 		_switch.text = "Y  Grain goes to %s (switch)" % ("market" if int(flags.get("market_first", 0)) == 1 else "the forge")
@@ -165,6 +167,7 @@ func rows(at: Vector2) -> Array:
 			_row("%s → %s" % [_place("sawmill", "Theban Sawmill"), dock], "timber: pay 1 silver a wood, get 3 silver", _nearest(_built(SAWMILL, false), at), port),
 			_row("%s → %s" % [p, dock], "goods: pay 1 silver each, get 3 silver", post, port),
 			_row("%s → %s" % [market, dock], "goods the Spartan sold you, get 3 silver", shop, port),
+			_ore_row(dock, port, at),
 		]
 	var out := [_row("%s → %s" % [p, dock], "goods: pay 1 silver each, get 2 silver", post, port)]
 	var road := _best_road(posts, posts, ROAD_POST_M, at)
@@ -186,7 +189,27 @@ func rows(at: Vector2) -> Array:
 		var farm = _nearest(_built(FARM, false), at)
 		out.append(_row("%s → %s" % [_place("farm", "Athenian Farm"), dock], "grain: pay 1 silver each, get 2 silver", farm, port, war))
 		out.append(_row("%s → %s" % [_place("farm", "Athenian Farm"), _place("home", "Your army")], "pay 1 silver a grain; it heals your units", farm, _nearest(_built(TOOTH_FIELD, true), at), war))
+		var mine = null
+		for id in view.ents:
+			if view.ents[id].group == "node" and view.ents[id].get("ore", false):
+				mine = Vector2(view.ents[id].node.position.x, view.ents[id].node.position.z)
+		if mine != null or not _built(CRAFTSMAN, false).is_empty():  # nothing to say before there is either
+			out.append(_ore_row("Your mines", mine, at))
 	return out
+
+
+## The ore run is one order, onto the Craftsman: the Trader finds the ore itself and waits when there is none.
+func _ore_row(from: String, source: Variant, at: Vector2) -> Dictionary:
+	var shop = _nearest(_built(CRAFTSMAN, false), at)
+	var why := "Athens have no Craftsman yet." if shop == null else ""
+	if why == "" and not view.is_merchants() and _at_war():
+		why = "Shut: the two cities are at war."
+	var pays := "raw ore you paid for: a bar for you, one for Athens"
+	if not view.is_merchants():
+		pays = "a bar of adamantium for each city" if source != null else "a bar for each city; none dug up yet, so it waits"
+	var row := _row("%s → Athenian Craftsman" % from, pays, shop, shop, why)
+	row["one"] = true
+	return row
 
 
 func _at_war() -> bool:
@@ -198,6 +221,10 @@ func _press(i: int) -> void:
 		return
 	var row: Dictionary = _rows[i]
 	var ids := _traders().slice(0, 64)
+	if row.get("one", false):
+		view.net.send_command({"t": "cmd", "type": "move", "units": ids, "x": row.b.x, "y": row.b.y})
+		view.hud.toast("Route set: %s" % row.title)
+		return
 	# Feeding a forge must name it second; for the rest, naming the source second sends the Trader there first.
 	var first: Vector2 = row.b
 	var second: Vector2 = row.a

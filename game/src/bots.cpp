@@ -254,9 +254,16 @@ void Bot::think_athens(Sim& sim, uint8_t player) {
     const double k = sim.config().economy.scarce ? 1.0 / 15.0 : 1.0;  // the bot's spare-change thresholds, in this economy's money
     int tanneries = 0;
     for (const auto& [id, bl] : sim.buildings()) tanneries += bl.owner == player && bl.hp > 0 && bl.kind == BuildingKind::Tannery;
+    bool shop_going_up = false, ore_partner = false;
+    for (const auto& [id, bl] : sim.buildings()) shop_going_up |= bl.owner == player && bl.hp > 0 && bl.kind == BuildingKind::Craftsman;
+    for (size_t i = 0; i < sim.player_count(); ++i) {
+        const Faction f = sim.player(uint8_t(i))->faction;
+        ore_partner |= sim.config().economy.scarce && (f == Faction::Thebes || f == Faction::Merchants);
+    }
     if (tanneries == 0 && p.pelts > 0 && p.bronze >= sim.config().tannery.athens_tannery_bronze) build(BuildingKind::Tannery);
     else if (farms < 2 && p.bronze >= a.farm_cost) build(BuildingKind::Farm);
     else if (workshops < 2 && p.bronze >= a.workshop_cost + 120 * k) build(BuildingKind::Workshop);
+    else if (ore_partner && !sim.craftsman() && !shop_going_up && p.bronze >= sim.config().adamant.craftsman_silver) build(BuildingKind::Craftsman);
     else if (farms < a.max_farms && p.bronze >= a.farm_cost + 150 * k) build(BuildingKind::Farm);
     // Put silver by while the Spartan carries something worth buying.
     bool save = false;
@@ -625,6 +632,13 @@ void Bot::think_merchants(Sim& sim, uint8_t player) {
     act(MerchantAction::Ship);
     if (sim.player(player)->bronze >= sim.festival_price() + 100) act(MerchantAction::Festival);  // Silver to spare
     if (sim.player(player)->bronze >= 100) act(MerchantAction::Caravan);  // a caravan or two keep the posts and the port busy
+    // Raw ore: ship one in while there is a Craftsman to take it, and sell the bar it makes to whoever can pay.
+    if (sim.craftsman() && sim.merchant().ore_at_dock == 0 && sim.player(player)->adamant < 2 && sim.player(player)->bronze >= sim.config().adamant.ore_price + 40)
+        act(MerchantAction::Ore);
+    if (sim.player(player)->adamant > 0) {
+        const float first = sim.kleos(Faction::Thebes) <= sim.kleos(Faction::Athens) ? 1.0f : 2.0f;
+        if (!act(MerchantAction::SellBar, first)) act(MerchantAction::SellBar, 3.0f - first);
+    }
     route_caravans(sim, player);
 }
 
@@ -639,11 +653,28 @@ void Bot::route_caravans(Sim& sim, uint8_t player) {
         if (b.kind == BuildingKind::Farm && f == Faction::Athens) farms.push_back(id);
         if (b.kind == BuildingKind::Sawmill && f == Faction::Thebes) mills.push_back(id);
     }
+    // One caravan fetches any raw ore shipped in; with none to fetch it goes back to goods.
+    const uint32_t shop = sim.craftsman();
+    const bool ore_coming = sim.merchant().ore_at_dock > 0 || sim.merchant().ore_due > 0;
+    bool fetching = false;
+    for (const auto& [id, u] : sim.units())
+        fetching |= u.owner == player && u.hp > 0 && u.kind == UnitKind::Trader && (u.ore || (u.route[1] == Sim::kOreRun && ore_coming));
     int n = 0;
     for (const auto& [id, u] : sim.units()) {
         if (u.owner != player || u.kind != UnitKind::Trader || u.hp <= 0) continue;
         const int slot = n++;
-        if (u.route[0] || u.order != Unit::Order::Idle) continue;
+        if (u.ore && u.route[1] == Sim::kOreRun) continue;
+        if (shop && (u.ore || (ore_coming && !fetching && u.cargo == 0 && u.timber == 0))) {
+            fetching = true;
+            Command c;
+            c.type = Command::Type::Move;
+            c.units = {id};
+            c.target = sim.place_pos(shop);
+            sim.command(player, c);
+            continue;
+        }
+        const bool done = u.route[1] == Sim::kOreRun && !ore_coming;
+        if (!done && (u.route[0] || u.order != Unit::Order::Idle)) continue;
         Vec2 to{};
         bool have = false;
         if (slot % 3 == 0 && !farms.empty()) to = sim.buildings().at(farms.front()).pos, have = true;
@@ -806,7 +837,14 @@ void Bot::task_workers(Sim& sim, uint8_t player) {
     for (const Unit* u : workers) {
         const bool idle = u->job == 0 && u->order == Unit::Order::Idle;
         if (p.faction == Faction::Athens) {
-            if (!idle) continue;
+            const auto shop = sim.buildings().find(sim.craftsman());
+            const bool ore = shop != sim.buildings().end() && shop->second.ore_thebes + shop->second.ore_merchants > 0;
+            const bool at_shop = shop != sim.buildings().end() && u->job == shop->first;
+            if (ore && !at_shop && on[shop->first] < sim.config().adamant.craftsman_workers) {  // the bar comes before the Grain
+                send(*u, shop->second.pos), ++on[shop->first];
+                return;
+            }
+            if (!idle && !(at_shop && !ore)) continue;
             if (const Building* farm = open_building(*u, BuildingKind::Farm, sim.config().athens.workers_per_farm)) send(*u, farm->pos), ++on[farm->id];
             continue;
         }
@@ -833,9 +871,31 @@ void Bot::route_traders(Sim& sim, uint8_t player) {
     for (const auto& [id, b] : sim.buildings())
         bare_forge |= b.kind == BuildingKind::Workshop && b.owner == player && b.hp > 0 && b.build_left <= 0 && b.timber <= 0 && (b.input >= a.grain_per_arm || b.stock > 0);
     bare_forge |= sim.pact().state == PactState::Running && sim.pact().kind == PactKind::Timber;
+    // Thebes: one Trader runs raw ore to Athens' Craftsman while there is any to carry.
+    uint32_t ore_runner = 0;
+    const uint32_t shop = p.faction == Faction::Thebes ? sim.craftsman() : 0;
+    if (shop && sim.trade_open(Faction::Thebes, Faction::Athens))
+        for (const auto& [id, u] : sim.units()) {
+            if (u.owner != player || u.kind != UnitKind::Trader || u.hp <= 0) continue;
+            if (u.ore || (u.route[1] == Sim::kOreRun && sim.ore_at_mines() > 0)) {
+                ore_runner = id;
+                break;
+            }
+            if (!ore_runner && sim.ore_at_mines() > 0 && u.cargo == 0 && u.timber == 0) ore_runner = id;
+        }
     int n = 0;
     for (const auto& [id, u] : sim.units()) {
         if (u.owner != player || u.kind != UnitKind::Trader || u.hp <= 0) continue;
+        if (id == ore_runner) {
+            if (u.route[1] != Sim::kOreRun) {
+                Command c;
+                c.type = Command::Type::Move;
+                c.units = {id};
+                c.target = sim.place_pos(shop);
+                sim.command(player, c);
+            }
+            continue;
+        }
         const int k = n++;
         const bool hauling = pact_wants(sim, player, PactTask::Cargo);
         const bool on_road = u.route[0] && u.route[1] && Place(u.kinds[0]) == Place::Post && Place(u.kinds[1]) != Place::Port;

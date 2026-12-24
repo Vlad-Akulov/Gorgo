@@ -136,6 +136,10 @@ CommandResult Sim::build_athenian(uint8_t player_index, const Command& c) {
         case 7: kind = BuildingKind::Farm, cost = a.farm_cost, limit = a.max_farms; break;
         case 8: kind = BuildingKind::Workshop, cost = a.workshop_cost, limit = a.max_workshops; break;
         case 9: kind = BuildingKind::Tannery, cost = config_.tannery.athens_tannery_bronze, limit = 1; break;
+        case 10:  // only the scarce economy has raw ore to refine
+            if (!config_.economy.scarce) return CommandResult::Invalid;
+            kind = BuildingKind::Craftsman, cost = config_.adamant.craftsman_silver, limit = 1;
+            break;
         default: return CommandResult::Invalid;
     }
     int have = 0;

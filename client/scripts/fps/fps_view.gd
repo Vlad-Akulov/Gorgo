@@ -766,9 +766,9 @@ func _on_world() -> void:
 			return anim)
 		e["anim"] = e["node"]
 		if kind == 7:
-			Models.set_load(e["node"], ent, (int(u[6]) & Models.FLAG_LOADED) != 0)
+			Models.set_load(e["node"], ent, (int(u[6]) & Models.FLAG_LOADED) != 0, "ore" if (int(u[7]) & Models.ORDER_ORE) != 0 else "")
 		e["max_hp"] = [40, 60, 400, 40, 30, 80, 60, 240, 320, 200, 110][clampi(kind - 1, 0, 10)]  # kinds 1..11, as in rts_view
-		e["order"] = int(u[7]) % 4  # (4: standing at a job or route)
+		e["order"] = (int(u[7]) & 0x0F) % 4  # (4: standing at a job or route)
 		if kind == 4:
 			Construction.builder(e["node"], int(u[7]) == 4 or int(u[7]) == 0)
 		e["hp_now"] = int(u[3])

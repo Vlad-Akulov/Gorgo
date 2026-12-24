@@ -1,6 +1,6 @@
 # Adamantium
 
-The late-game metal. Only the Spartan can bring it out of the earth: a shard vault in the Labyrinth gives one bar, the
+The late-game metal. (Two seats can also make it between them from raw ore: [adamantium-raw.md](adamantium-raw.md).) Out of the earth only the Spartan can bring it: a shard vault in the Labyrinth gives one bar, the
 Minotaur's hoard three. He sells it over the Exchange's counter, to Athens or to Thebes (press **T** there) (3 silver a bar
 from the city, 40 drachma to him).
 

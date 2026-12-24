@@ -28,6 +28,16 @@ struct AdamantConfig {
     // A bot Spartan cannot walk the maze or plan a hunt, so while one holds the seat it is supplied on a timer.
     float bot_delve_s = 20.0f;       // a bot stands this long at a mouth of the Labyrinth for a bar
     float bot_bar_s = 150.0f;        // and leaves the mouths alone this long after one
+    // Raw ore (docs/features/adamantium.md): the other way to a bar, which two seats have to make between them.
+    float ore_dig_s = 300.0f;        // Theban Worker-seconds underground for one raw ore, on average (200 to 400)
+    int ore_max = 2;                 // lying at the mines at once; nothing more turns up until one is carried off
+    float refine_s = 30.0f;          // Athenian Worker-seconds to refine one
+    int craftsman_silver = 6;
+    int craftsman_workers = 3;
+    int ore_price = 30;              // the Merchants' Silver for one shipped in
+    float ore_ship_s = 30.0f;
+    int ore_dock_max = 2;            // at the dock or on the way
+    int bar_sale = 6;                // a city's Silver for one of the Merchants' bars
 };
 
 // Command::Type::Sell with one of these as `building`: the pelts (or the adamantium) go to that city.

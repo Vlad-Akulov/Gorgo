@@ -278,6 +278,8 @@ func _on_cue(ev: Dictionary) -> void:
 				_say("A hired blade is yours: right click a Trader to have them walk with it", gold)
 			elif f == Net.FACTION_MERCHANTS:
 				_say("A city hired one of your blades (+%d Silver)" % value, gold)
+		"adamant":
+			_adamant(a, value, mine, f, gold, red)
 		"import_landed":
 			var what := "%d Arms" % value if a == 1 else "%d timber" % value  # (timber is stacked at the Workshops)
 			if mine:
@@ -374,6 +376,42 @@ func _on_cue(ev: Dictionary) -> void:
 
 ## One line of news at a time. Urgent news shows at once. Ordinary news waits its turn (the latest two). News about
 ## other people (rank 0) shows only if the line is free, and is otherwise dropped.
+## The steps of a raw ore's journey (gorgo::game::OreStep): each says who it is waiting on.
+func _adamant(step: int, value: int, mine: bool, f: int, gold: Color, red: Color) -> void:
+	var athens := f == Net.FACTION_ATHENS
+	match step:
+		1:
+			if mine:
+				_say("Your miners dug up raw adamantium: right click Athens' Craftsman with a Trader", gold)
+			elif athens:
+				_say("Thebes dug up raw adamantium: it needs your Craftsman (M) and their Trader", gold)
+		2:
+			if athens:
+				_say("Raw adamantium is at your Craftsman: put Workers on it", gold)
+			elif mine:
+				_say("Your ore is at the Craftsman: waiting on Athens' Workers", gold)
+		3:
+			if athens:
+				_say("Ore refined: +1 adamantium for you, and one for %s" % ("Thebes" if value == Net.FACTION_THEBES else "Corinth"), gold)
+			elif mine:
+				_say("Athens refined your ore: +1 adamantium", gold)
+		4:
+			if mine:
+				_say("Your Trader died carrying raw adamantium: it is lost", red)
+			elif athens:
+				_say("A raw ore on its way to you was lost with its Trader", red)
+		5:
+			if mine:
+				_say("A ship is bringing raw adamantium to the dock: about 30 s", gold)
+		6:
+			if mine:
+				_say("Raw adamantium is at the dock: send a caravan to Athens' Craftsman", gold)
+		7:
+			if mine:
+				_say("Sold a bar of adamantium to %s" % ("Thebes" if value == Net.FACTION_THEBES else "Athens"), gold)
+			elif f == value:
+				_say("Corinth sold you a bar of adamantium", gold)
+
 func _say(text: String, col: Color, rank := 1) -> void:
 	if col == UiKit.MUTED and rank < URGENT:
 		rank = 0

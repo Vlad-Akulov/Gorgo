@@ -91,6 +91,7 @@ const char* event_name(Event::Type t) {
         case Event::Type::GrainSold: return "grain_sold";
         case Event::Type::ArmsBought: return "arms_bought";
         case Event::Type::Voyage: return "voyage";
+        case Event::Type::Adamant: return "adamant";
         case Event::Type::Raided: return "raided";
         case Event::Type::PeltsSold: return "pelts_sold";
         case Event::Type::Tanned: return "tanned";
@@ -152,6 +153,7 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
             put(s, ",\"silver\":%u,\"price\":[%u,%u,%u],\"withheld\":%u,\"ship_s\":%u,\"guards\":%u,\"ships\":%u,\"trips\":%u,\"warehouse\":%u,\"goods_price\":%u", m.bronze, unsigned(m.reserved[0]), unsigned(m.reserved[1]),
                 unsigned(m.reserved[2]), unsigned(m.reserved[3]), unsigned(m.reserved[4]), unsigned(m.standards & 3), unsigned((m.standards >> 2) & 3), unsigned(m.standards >> 4), unsigned(m.hero_alive), unsigned(m.respawn_ds));
             put(s, ",\"festivals\":%u,\"harbour_price\":%u", unsigned(m.adamant), unsigned(m.city_gear));
+            put(s, ",\"adamant\":%u,\"ore_dock\":%u,\"ore_due\":%u", unsigned(m.pelts), unsigned(m.goods & 3), unsigned(m.goods >> 2));
         } else if (gods) {  // `bronze` carries Devotion; the cooldowns (powers 1..11, 5 bits each in steps of 2 s) ride in reserved/standards/goods
             put(s, ",\"devotion\":%u,\"cd\":[", m.bronze);
             uint64_t bits = 0;
@@ -215,7 +217,7 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
     for (const auto& n : w.nodes) {
         if (!first) s += ',';
         first = false;
-        put(s, "[%u,%s,%s,%u,%u,%u]", n.id, metres(n.s.x_cm).c_str(), metres(n.s.y_cm).c_str(), n.s.owner, n.s.progress, n.s.reserved[0]);
+        put(s, "[%u,%s,%s,%u,%u,%u,%u]", n.id, metres(n.s.x_cm).c_str(), metres(n.s.y_cm).c_str(), n.s.owner, n.s.progress, n.s.reserved[0], n.s.reserved[1]);
     }
     // Neutral objectives: [id, x, y, capture percent, cooldown seconds left]; the shop: {x, y, open, season, till}.
     s += "],\"shrines\":[";

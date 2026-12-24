@@ -20,9 +20,13 @@ Sim::PlaceKind Sim::place_kind(uint8_t player, uint32_t id) const {
     if (shop_.exists() && id == shop_.id) return PlaceKind::Exchange;
     for (const TradePost& tp : posts_)
         if (tp.id == id) return PlaceKind::Post;
+    if (const auto n = nodes_.find(id); n != nodes_.end())  // a mine means something to a Trader only while ore lies there
+        return players_[player].faction == Faction::Thebes && n->second.ore ? PlaceKind::Mine : PlaceKind::None;
     const auto it = buildings_.find(id);
     if (it == buildings_.end() || it->second.hp <= 0 || it->second.build_left > 0 || it->second.owner >= players_.size()) return PlaceKind::None;
     const Building& b = it->second;
+    if (b.kind == BuildingKind::Craftsman)
+        return players_[player].faction == Faction::Thebes || players_[player].faction == Faction::Merchants ? PlaceKind::Craftsman : PlaceKind::None;
     const Faction mine = players_[player].faction, theirs = players_[b.owner].faction;
     if (mine == Faction::Thebes) {
         if (b.kind == BuildingKind::Farm && theirs == Faction::Athens) return PlaceKind::Farm;
@@ -43,6 +47,7 @@ Vec2 Sim::place_pos(uint32_t id) const {
     if (id == shop_.id) return shop_.pos;
     for (const TradePost& tp : posts_)
         if (tp.id == id) return tp.pos;
+    if (const auto n = nodes_.find(id); n != nodes_.end()) return n->second.pos;
     const auto it = buildings_.find(id);
     return it != buildings_.end() ? it->second.pos : Vec2{};
 }
@@ -51,7 +56,7 @@ Vec2 Sim::place_pos(uint32_t id) const {
 bool Sim::place_closed(uint8_t player, uint32_t id) const {
     const PlaceKind k = place_kind(player, id);
     if (k == PlaceKind::None) return true;
-    if (k == PlaceKind::Farm || k == PlaceKind::Sawmill) {
+    if (k == PlaceKind::Farm || k == PlaceKind::Sawmill || k == PlaceKind::Craftsman) {
         const Faction mine = players_[player].faction, theirs = players_[buildings_.at(id).owner].faction;
         return mine != theirs && !trade_open(mine, theirs);
     }
@@ -85,6 +90,7 @@ uint32_t Sim::place_at(uint8_t player, Vec2 at) const {
     if (shop_.exists()) consider(shop_.id, shop_.pos, config_.trade.shop_reach);
     for (const TradePost& tp : posts_) consider(tp.id, tp.pos, kPlacePick);
     for (const auto& [id, b] : buildings_) consider(id, b.pos, kPlacePick);
+    for (const auto& [id, n] : nodes_) consider(id, n.pos, kPlacePick);
     return best;
 }
 
@@ -113,6 +119,17 @@ uint32_t Sim::other_end(uint8_t player, uint32_t place) const {
 
 // The order itself. `second` (Shift) keeps the first end and sets the other.
 void Sim::set_route(Unit& u, uint32_t place, bool second) {
+    // The Craftsman, or a mine with raw ore in it, means the ore run: the one order covers both ends.
+    if (const PlaceKind k = place_kind(u.owner, place); k == PlaceKind::Craftsman || k == PlaceKind::Mine) {
+        const uint32_t shop = k == PlaceKind::Craftsman ? place : craftsman();
+        const bool open = shop && !place_closed(u.owner, shop);
+        u.route[0] = open ? shop : 0;
+        u.route[1] = open ? kOreRun : 0;
+        u.kinds[0] = u.kinds[1] = 0;
+        u.leg = 0, u.blocked = 0, u.tried = 0, u.road_from = 0;
+        return;
+    }
+    if (second && u.route[1] == kOreRun) second = false;
     if (second && place && u.route[0] && u.route[0] != place) {
         u.route[1] = place;
     } else {
@@ -312,6 +329,7 @@ bool Sim::forge_wants(uint8_t player) const { return hungry_forge(player, {}) !=
 
 void Sim::run_route(Unit& u) {
     if (!u.route[0]) return;
+    if (u.route[1] == kOreRun) return run_ore(u);
     if (!u.route[1]) u.leg = 0;
     uint32_t stop = u.route[u.leg];
     if (stop == kForgeOrPort) {  // an Athenian Farm run: the forge while it has room, the rest to the port

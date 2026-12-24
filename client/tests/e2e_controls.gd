@@ -577,7 +577,7 @@ func _test_athens() -> void:
 	await frames(20)
 	view.select_all_own()
 	await _common_rts()
-	_build_keys([[KEY_B, 2], [KEY_V, 7], [KEY_N, 8], [KEY_K, 9]])
+	_build_keys([[KEY_B, 2], [KEY_V, 7], [KEY_N, 8], [KEY_K, 9], [KEY_M, 10]])
 	await _map_order()
 	await _idle_key()
 	await _task_worker("sawmill", 7, "Farm")
@@ -586,7 +586,7 @@ func _test_athens() -> void:
 	for s in [[KEY_1, 4, "1 raises a Worker"], [KEY_2, 7, "2 raises a Trader"], [KEY_3, 5, "3 raises a Slinger"],
 			[KEY_4, 9, "4 raises a Hoplite"], [KEY_5, 3, "5 raises a Champion"]]:
 		_sow(s[0], s[1], s[2])
-	for code in [KEY_M, KEY_T, KEY_R, KEY_H]:
+	for code in [KEY_T, KEY_R, KEY_H]:
 		view.cancel_build()
 		quiet(code, "%s orders nothing for Athens" % OS.get_keycode_string(code))
 		expect("%s places nothing for Athens" % OS.get_keycode_string(code), not view.build_mode)
@@ -643,6 +643,9 @@ func _monied() -> void:
 	me["ships"] = 0
 	me["guards"] = 0
 	me["withheld"] = 0
+	me["adamant"] = 2
+	me["ore_dock"] = 0
+	me["ore_due"] = 0
 
 
 func _test_merchants() -> void:
@@ -661,6 +664,12 @@ func _test_merchants() -> void:
 	press(KEY_C, {"type": "trade", "act": 5}, "C raises a caravan")
 	press(KEY_G, {"type": "trade", "act": 4}, "G hires a mercenary")
 	press(KEY_H, {"type": "trade", "act": 4, "a": 1}, "H hires a cutthroat")
+	press(KEY_O, {"type": "trade", "act": 8}, "O orders raw adamantium")
+	press(KEY_N, {"type": "trade", "act": 9, "a": 1}, "N sells Thebes a bar")
+	press(KEY_M, {"type": "trade", "act": 9, "a": 2}, "M sells Athens a bar")
+	for s in [["O  ", {"type": "trade", "act": 8}], ["N  ", {"type": "trade", "act": 9, "a": 1}], ["M  ", {"type": "trade", "act": 9, "a": 2}]]:
+		click(button(p, s[0]), s[0])
+		expect("%sbutton" % s[0], sent_cmd(s[1]))
 	key(KEY_B)
 	expect("B opens the boycott", p._boycott.button_pressed)
 	await frames(3)
@@ -710,7 +719,7 @@ func _test_merchants() -> void:
 		click(button(routes, "%s Trade post → " % IconText.icon("post")), "caravan post route row")
 		expect("a caravan's route row sends both ends", sent.size() == 2 and sent_cmd({"type": "move"}) and sent[1].get("then", 0) == 1)
 		view.selected.clear()
-	_no_town_keys([KEY_P, KEY_V, KEY_N, KEY_M, KEY_K, KEY_U, KEY_T, KEY_R, KEY_Y, KEY_J, KEY_O, KEY_I])
+	_no_town_keys([KEY_P, KEY_V, KEY_K, KEY_U, KEY_T, KEY_R, KEY_Y, KEY_J, KEY_I])
 	await camera()
 	await help_toggles(view.help_overlay)
 	await deals()

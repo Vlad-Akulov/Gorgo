@@ -65,6 +65,8 @@ enum class MerchantAction : uint8_t {
     Caravan = 5,   // raise a caravan (a Trader unit) at the shop
     Festival = 6,  // hold a festival at the port
     Import = 7,    // send a ship for goods: target.x = 1 Arms for Thebes, 2 timber for Athens
+    Ore = 8,       // pay for a raw adamantium ore to be shipped to the dock
+    SellBar = 9,   // sell a bar of adamantium to a city: target.x = 1 Thebes, 2 Athens
 };
 
 struct MerchantState {
@@ -83,6 +85,8 @@ struct MerchantState {
     float festival_left = 0, festival_rest = 0;  // seconds of the festival running, and until another may be held
     int festival_grain = 0;                      // Grain brought to this one
     int festivals = 0;                           // held so far: the price rises with each
+    int ore_at_dock = 0;                         // raw ore waiting for a caravan
+    float ore_due = 0;                           // seconds until the one on the way lands (0: none on the way)
 };
 
 }  // namespace gorgo::game

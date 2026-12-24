@@ -185,6 +185,12 @@ CommandResult Sim::merchant_command(uint8_t player_index, const Command& c) {
             pact_progress(player_index, PactTask::Raise);
             return CommandResult::Ok;
         }
+        case MerchantAction::Ore: return order_ore(player_index);
+        case MerchantAction::SellBar: {
+            const int to = int(std::lround(c.target.x));
+            if (!std::isfinite(c.target.x) || to < 1 || to > 2) return CommandResult::Invalid;
+            return sell_bar(player_index, to == 1 ? Faction::Thebes : Faction::Athens);
+        }
         case MerchantAction::Festival:
             if (!athens_present()) return CommandResult::Invalid;  // the Grain it wants is Athenian
             if (merchant_.festival_left > 0 || merchant_.festival_rest > 0) return CommandResult::OnCooldown;
