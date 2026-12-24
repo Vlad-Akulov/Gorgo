@@ -15,5 +15,11 @@ The Merchants hire two kinds of fighter, four at most between them. They replace
   cap. Right click a Trader with it selected and it walks with the cart. The Merchants are paid, and half counts as
   their profit (Kleos).
 
+## Paying them over, or fighting them
+
+A city can take one of the Merchants' own blades: with a unit of the city within 15 m, click the blade and pay its
+hire price plus 40 silver (mercenary 160, cutthroat 110). It counts toward the city's two, and the Merchants get none
+of the money. A city at war with Corinth cannot bargain; its troops fight the blades on sight.
+
 Bot Merchants hire both kinds while the till is worth guarding. Bot cities hire when nearly full with silver to spare.
 The numbers are guesses (`MerchantConfig` in `game/include/gorgo/game/merchants.h`, stats in `game/src/sim.cpp`).

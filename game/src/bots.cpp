@@ -86,6 +86,18 @@ void Bot::hired_guard(Sim& sim, uint8_t player) {
         c.building = kOfferingAct;
         sim.command(player, c);  // refused without the goods: it tries again
     }
+    // One of Corinth's blades close by and silver to spare: pay them over (refused while the city keeps its two).
+    const MerchantConfig& mc = sim.config().merchants;
+    if (p.bronze >= 2 * (mc.hire_cost + mc.poach_premium)) {
+        for (const auto& [id, u] : sim.units()) {
+            if (!is_hired(u.kind) || u.hp <= 0 || sim.player(u.owner)->faction != Faction::Merchants) continue;
+            Command c;
+            c.type = Command::Type::Trade;
+            c.building = kPoachAct;
+            c.target.x = float(id);
+            if (sim.command(player, c) == CommandResult::Ok) break;
+        }
+    }
     if (p.bronze >= 2 * sim.config().merchants.hire_cost && sim.population(player) + 3 >= sim.population_cap(player)) {
         Command c;
         c.type = Command::Type::Trade;

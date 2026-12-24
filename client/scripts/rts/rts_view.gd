@@ -1725,7 +1725,7 @@ func inspected_at():
 	if not inspected.has("id"):
 		return inspected.at
 	var id: int = inspected.id
-	if not ents.has(id) or (ents[id].group == "unit" and (selected.size() != 1 or not selected.has(id))):
+	if not ents.has(id) or (ents[id].group == "unit" and ents[id].own and (selected.size() != 1 or not selected.has(id))):
 		return null
 	return ents[id].node.position
 
@@ -1746,6 +1746,9 @@ func _pick_place(screen: Vector2) -> Dictionary:
 		var reach := 3.2
 		if e.group == "hero" and e.node.visible:
 			what = "spartan"
+			reach = 1.6
+		elif side_panel == null and e.group == "unit" and not e.own and int(e.kind) in [8, 11] and int(e.get("owner", -1)) == Models.MERCHANT_PLAYER:
+			what = "blade"  # one of Corinth's, who can be paid to change sides
 			reach = 1.6
 		elif e.group in ["field", "sawmill"] and PLACES.has(int(e.kind)):
 			if e.own:
@@ -1959,6 +1962,12 @@ func hire_guard(knife := false) -> void:
 		if knife:
 			cmd["a"] = 1
 		net.send_command(cmd)
+
+## A city pays one of the Merchants' own blades to change sides.
+func poach(id: int) -> void:
+	if net != null:
+		_hired_at = Time.get_ticks_msec()
+		net.send_command({"t": "cmd", "type": "trade", "act": 35, "a": id})
 
 var _crowded_at := -10000      # when more Workers than fit were sent to one job (ms)
 var _offered_at := -10000      # when P was last pressed (ms), so that a refusal can say what Delphi wants
