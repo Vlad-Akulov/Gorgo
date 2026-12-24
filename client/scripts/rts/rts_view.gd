@@ -603,8 +603,11 @@ func _on_world(w) -> void:
 			ents[id].node.queue_free()
 			ents.erase(id)
 			selected.erase(id)
+		var fresh := not ents.has(id)
 		var e := _ensure(id, "unit", kind, Models.unit_entity(kind, owner), city, own)
 		e["owner"] = owner
+		if fresh:
+			Models.dress_unit(e.model, kind, owner)
 		_set_state(e, Vector3(float(row[1]), _gy(float(row[1]), float(row[2])), float(row[2])), float(row[4]), int(row[3]), MAX_HP["unit%d" % kind], int(row[6]))
 		e["strike"] = (int(row[6]) & 0x08) != 0  # schema.h kFlagStrike
 		var order := int(row[7])  # 4: standing, but a Worker with a job or a Trader with a route

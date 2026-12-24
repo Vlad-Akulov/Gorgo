@@ -166,7 +166,8 @@ CommandResult Sim::merchant_command(uint8_t player_index, const Command& c) {
             if (alive >= m.max_caravans || !shop_.exists()) return CommandResult::QueueFull;
             if (p.bronze < m.caravan_cost) return CommandResult::CannotAfford;
             p.bronze -= m.caravan_cost;
-            spawn_unit(player_index, UnitKind::Trader, shop_.pos + Vec2{3.0f, 0});
+            const uint32_t id = spawn_unit(player_index, UnitKind::Trader, shop_.pos + Vec2{3.0f, 0});
+            emit({Event::Type::UnitSown, id, player_index, find_unit(id)->pos, {}, int(UnitKind::Trader)});  // the far views' horn
             pact_progress(player_index, PactTask::Raise);
             return CommandResult::Ok;
         }
@@ -177,7 +178,9 @@ CommandResult Sim::merchant_command(uint8_t player_index, const Command& c) {
             if (p.bronze < cost) return CommandResult::CannotAfford;
             p.bronze -= cost;
             // A real unit: the Merchants steer it like Thebes steer theirs.
-            spawn_unit(player_index, knife ? UnitKind::Cutthroat : UnitKind::Guard, shop_.pos + Vec2{-3.0f, 0});
+            const UnitKind blade = knife ? UnitKind::Cutthroat : UnitKind::Guard;
+            const uint32_t id = spawn_unit(player_index, blade, shop_.pos + Vec2{-3.0f, 0});
+            emit({Event::Type::UnitSown, id, player_index, find_unit(id)->pos, {}, int(blade)});
             ++merchant_.guards;
             pact_progress(player_index, PactTask::Raise);
             return CommandResult::Ok;

@@ -148,7 +148,7 @@ func _on_event(ev: Variant) -> void:
 	var at: Variant = Vector2(x, y) if (x != 0.0 or y != 0.0) else null
 	var value := int(ev.get("value", 0))
 	match t:
-		"fire": play("throw", at)
+		"fire": play("ballista" if _is_engine(int(ev.get("a", 0))) else "throw", at)
 		"hit":
 			var hero: Array = Net.local_hero()
 			if hero.size() > 0 and int(ev.get("a", -1)) == int(hero[0]):
@@ -163,6 +163,8 @@ func _on_event(ev: Variant) -> void:
 				play("mark", null, -5.0, 0.6)
 			if value >= 100:
 				play("crumble", at, -2.0)
+			elif value == 10:  # UnitKind::Ballista: timber and bone coming apart
+				play("crumble", at, -7.0, 1.4)
 		"standard_planted": play("plant", at)
 		"standard_lost": play("gong", at)
 		"hero_died": play("hero_down", at, 2.0)
@@ -233,6 +235,17 @@ func _on_event(ev: Variant) -> void:
 			match int(ev.get("value", 0)):
 				1: play("event_horn", null, 1.0)
 				3: play("triumph", at)
+
+
+## A Ballista or a tower: what it looses is a bolt, not a javelin.
+func _is_engine(id: int) -> bool:
+	for u in Net.render_world.get("units", []):
+		if int(u[0]) == id:
+			return int(u[5]) == 10  # UnitKind::Ballista
+	for b in Net.render_world.get("buildings", []):
+		if int(b[0]) == id:
+			return int(b[4]) == 3  # BuildingKind::Tower
+	return false
 
 
 func _spartans_own(ev: Dictionary) -> bool:
