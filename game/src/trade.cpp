@@ -604,12 +604,12 @@ void Sim::tick_beacons(float dt) {
         for (const Player& p : players_)
             if (p.faction == Faction::Thebes) pact_progress(p.index, PactTask::BeaconLit, dt);
     for (Beacon& b : beacons_) {
-        int theban = 0, rivals = 0;  // only Theban fighters light and hold a fire; anyone else's can put one out
+        int theban = 0;  // only Theban fighters light and hold a fire; anyone else's can put one out
         uint8_t rival = kNobody;
         for (const auto& [uid, u] : units_) {
             if (u.hp <= 0 || u.kind == UnitKind::Worker || u.kind == UnitKind::Trader || u.owner >= players_.size() || distance(u.pos, b.pos) > bc.radius) continue;
             if (players_[u.owner].faction == Faction::Thebes) ++theban;
-            else ++rivals, rival = u.owner;
+            else rival = u.owner;
         }
         uint8_t hero = kNobody;
         for (const auto& [hid, h] : heroes_)
