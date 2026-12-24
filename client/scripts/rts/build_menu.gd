@@ -7,9 +7,9 @@ const SPECS_THEBES := [
 	{"kind": 2, "key": "B", "name": "Tooth field", "what": "Runners, Workers, Traders"},
 	{"kind": 4, "key": "V", "name": "Sawmill", "what": "Send Workers to cut wood"},
 	{"kind": 5, "key": "N", "name": "Barracks", "what": "Spearmen (Shieldwall) and archers (Slinger)"},
-	{"kind": 6, "key": "M", "name": "Pit", "what": "Brutes and Drummers"},
+	{"kind": 6, "key": "M", "name": "Pit", "what": "Brutes, Drummers and Ballistas"},
 	{"kind": 9, "key": "K", "name": "Tannery", "what": "Works pelts into gear for spearmen"},
-	{"kind": 3, "key": "U", "name": "Tower", "what": "Shoots the Spartan; 90 s of a Worker's work"},
+	{"kind": 3, "key": "U", "name": "Tower", "what": "Shoots your enemies; 90 s of a Worker's work"},
 ]
 const SPECS_ATHENS := [
 	{"kind": 2, "key": "B", "name": "Agora", "what": "Workers, Traders, Slingers"},

@@ -19,6 +19,11 @@ note whatever feels wrong.
 - **Spartan:** pick where you stand up again (**1-4**), pay **X** for three other weapons in the shop.
 - **The Gods** have no seat now: the game plays them. When time runs out the most Kleos wins.
 - **God pacts:** every seat is offered a task for a lasting boon (**Enter** takes it, **\\** passes).
+- **Fighting:** a Shieldwall's aura stops everything thrown within 5 m of it until you bash it. A bash in mid-air dashes
+  you forward. Thebes have a long-range Ballista, can raise more towers (**U**), and Drummers now stack
+  ([details](features/spartan-combat-and-beasts.md)). Is the Shieldwall fair to get at?
+- **Right click an enemy** as Thebes or Athens and your fighters go after it for as long as your city can see it.
+- **Traders:** select only Traders for a panel of every run they could make ([routes](features/trade-routes.md)).
 - **Hades** is still off. To try it: `tools\play.bat -Hades` (Windows) or `tools/play.sh --hades` ([what it does](features/hades.md)).
 
 ## Start
