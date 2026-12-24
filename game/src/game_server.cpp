@@ -406,7 +406,9 @@ void GameServer::publish() {
         }
         if (b.kind == BuildingKind::Workshop && b.timber > 0) s.flags |= kFlagLoaded;  // Theban timber waiting: a log pile
         s.owner = b.owner;
-        s.queued = uint8_t(std::min<size_t>(b.queue.size(), 15) | (b.kind == BuildingKind::Farm || b.kind == BuildingKind::Workshop ? std::clamp(b.stock, 0, 15) << 4 : 0));
+        // A Sawmill or Farm raises nothing: its queue count carries the Workers it has instead.
+        const bool yard = b.kind == BuildingKind::Sawmill || b.kind == BuildingKind::Farm;
+        s.queued = uint8_t(std::min<size_t>(yard ? size_t(sim_->hands_on(id)) : b.queue.size(), 15) | (b.kind == BuildingKind::Farm || b.kind == BuildingKind::Workshop ? std::clamp(b.stock, 0, 15) << 4 : 0));
         s.pack(out);
         upsert(id, kTypeBuilding, buf, kBuildingStateSize, b.pos, b.owner, b.faction);
     }
@@ -415,6 +417,7 @@ void GameServer::publish() {
         s.x_cm = to_cm(n.pos.x), s.y_cm = to_cm(n.pos.y);
         s.owner = uint8_t(n.owner);
         s.progress = uint8_t(std::clamp(int(n.capture / (n.owner == Faction::Thebes ? 4.0f : 6.0f) * 100.0f), 0, 100));
+        s.reserved[0] = uint8_t(std::min(sim_->hands_on(id), 255));  // Workers given this mine
         s.pack(out);
         upsert(id, kTypeNode, buf, kNodeStateSize, n.pos, 0, Faction::None);
     }

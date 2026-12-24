@@ -709,7 +709,8 @@ TEST(sim_a_group_sent_to_a_mine_sends_only_as_many_as_it_uses) {
     send.type = Command::Type::Move;
     for (int i = 0; i < 6; ++i) send.units.push_back(s.spawn_unit(th, UnitKind::Worker, mine->pos + Vec2{12.0f + float(i), 0.0f}));
     send.target = mine->pos;
-    CHECK(s.command(th, send) == CommandResult::Ok);
+    CHECK(s.command(th, send) == CommandResult::QueueFull);  // three go; the answer says the others found no room
+    CHECK_EQ(s.hands_on(mine->id), 3);                        // counted while they are still walking there
     run(s, 20.0);
     CHECK_EQ(s.workers_at(*mine), 3);
     int idle = 0;
@@ -719,18 +720,36 @@ TEST(sim_a_group_sent_to_a_mine_sends_only_as_many_as_it_uses) {
     rest.units.clear();
     for (uint32_t id : send.units)
         if (s.units().at(id).job == 0) rest.units.push_back(id);
-    CHECK(s.command(th, rest) == CommandResult::Invalid);
+    CHECK(s.command(th, rest) == CommandResult::QueueFull);
     send.target = other->pos;  // the same six again: the three with nothing to do go, the miners stay
-    CHECK(s.command(th, send) == CommandResult::Ok);
+    CHECK(s.command(th, send) == CommandResult::QueueFull);
     run(s, 40.0);
     CHECK_EQ(s.workers_at(*mine), 3);
     CHECK_EQ(s.workers_at(*other), 3);
-    Command one;  // a Worker ordered alone goes where it is told
+    // One at a time is no way round it: a Worker sent to a full mine stays at the job it had.
+    Command one;
     one.type = Command::Type::Move;
     one.units = {send.units[0]};
     one.target = other->pos;
+    const uint32_t before = s.units().at(send.units[0]).job;
+    const Vec2 goal = s.units().at(send.units[0]).goal;
+    CHECK(s.command(th, one) == CommandResult::QueueFull);
+    CHECK_EQ(s.units().at(send.units[0]).job, before);
+    CHECK(distance(s.units().at(send.units[0]).goal, goal) < 0.01f);
+    // Nor is queuing it on Shift.
+    one.building = 1;
+    CHECK(s.command(th, one) == CommandResult::QueueFull);
+    CHECK_EQ(s.hands_on(other->id), 3);
+    // A dead Worker gives up the place, and the next one takes it.
+    uint32_t dead = 0;
+    for (uint32_t id : send.units)
+        if (s.units().at(id).job == other->id) dead = id;
+    s.damage_unit_for_tests(dead, 100000, 0);
+    CHECK_EQ(s.hands_on(other->id), 2);
+    one.building = 0;
     CHECK(s.command(th, one) == CommandResult::Ok);
     CHECK_EQ(s.units().at(send.units[0]).job, other->id);
+    CHECK_EQ(s.hands_on(other->id), 3);
 }
 
 TEST(sim_workers_mine_bronze_only_where_they_are_sent_three_per_mine) {
