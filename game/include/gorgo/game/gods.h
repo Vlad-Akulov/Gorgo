@@ -82,7 +82,9 @@ struct GodConfig {
     float deal_cooldown_s = 15.0f;      // between the Gods' offers
     // The Giant (a late-game power): descends for giant_s seconds, cannot be hurt, and stomps every giant_stomp_s.
     // Crush walks to the aimed point and then on to the nearest Theban units and buildings; Hunt tracks the Spartan.
-    float giant_after_s = 360.0f;       // not before this much of the match has passed
+    float giant_after_s = 600.0f;       // not before this much of the match has passed
+    int giant_lead = 50;                // and only against a side this many Kleos ahead of the next
+    float giant_again_s = 300.0f;       // the same side is not sent one twice within this
     float giant_s = 30.0f;
     float crush_speed = 7.0f, hunt_speed = 10.5f;  // the hero runs 12: he can outrun a Hunt he sees coming, but not by much
     float giant_stomp_s = 0.6f;

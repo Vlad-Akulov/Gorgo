@@ -169,6 +169,8 @@ TEST(pacts_the_oracle_offers_every_seat_one_with_no_gods_and_no_curse) {
 TEST(giant_is_a_late_game_power_and_the_hunt_kills_the_spartan) {
     SimConfig quiet;
     quiet.objectives.beast_count = 0;  // only the giant may move him: a wandering beast could find him standing there
+    quiet.gods.giant_lead = 0;         // who it may be sent against has its own test
+    quiet.match_seconds = 900.0f;
     Rig r(quiet);
     r.sim.add_devotion_for_tests(400);
     Command c;

@@ -12,6 +12,10 @@ Every side: the Spartan, Thebes, Athens (with its Traders), the Merchants' carav
 | Stillness | no unit is raised, no Grain grown or Arm forged, ships lie becalmed, the war cry does not recharge |
 | Market fever | dearer at the Exchange for whoever buys |
 
+**When a Giant may come** (`GodConfig`): only after 10 minutes, only while the leading side is at least 50 Kleos ahead of
+the next, one at a time, and not against the same side again within 5 minutes. Nothing limits what it may trample. The
+other powers have no such rule.
+
 **Giant: hunt** is aimed: it goes after whoever stands nearest the mark, and when that one falls, another of the same side.
 
 Merchant ships sail from the water nearest the port, out and back, so the Gods can see them and lead them with a bolt.

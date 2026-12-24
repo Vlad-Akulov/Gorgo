@@ -456,6 +456,7 @@ struct AllSides : Rig {
     static SimConfig quick(float ship_s) {
         SimConfig c;
         c.gods.giant_after_s = 0;
+        c.gods.giant_lead = 0;
         c.merchants.ship_s = ship_s;
         return c;
     }
@@ -518,6 +519,28 @@ TEST(gods_every_harmful_blow_reaches_every_side_and_the_beasts) {
                               r.hp(c.theban), a, r.hp(c.athenian), g, r.hp(c.guard), v, r.hp(c.caravan), b, r.beast_hp(c.beast), h, r.hero_hp());
         CHECK(all);
     }
+}
+
+TEST(gods_the_giant_comes_only_for_a_clear_leader_late_on_and_not_twice_running) {
+    Rig r;
+    r.give(2000);
+    r.sim.give_kleos_for_tests(Faction::Thebes, 120);
+    const Vec2 at = r.sim.map().start("thebes");
+    run(r.sim, 590.0);
+    r.give(2000);
+    CHECK(r.cast(Power::GiantCrush, at) == CommandResult::Invalid);  // not in the first ten minutes
+    run(r.sim, 11.0);
+    r.give(2000);
+    r.sim.give_kleos_for_tests(Faction::Sparta, r.sim.kleos(Faction::Thebes) - r.sim.kleos(Faction::Sparta) - 49);
+    CHECK(r.cast(Power::GiantCrush, at) == CommandResult::Invalid);  // 49 ahead is not enough
+    r.sim.give_kleos_for_tests(Faction::Sparta, -1);
+    CHECK(r.cast(Power::GiantCrush, at) == CommandResult::Ok);
+    run(r.sim, 250.0);  // past the power's own cooldown
+    r.give(2000);
+    r.sim.give_kleos_for_tests(Faction::Thebes, 200);
+    CHECK(r.cast(Power::GiantCrush, at) == CommandResult::Invalid);  // the same side, too soon
+    r.sim.give_kleos_for_tests(Faction::Sparta, 500);
+    CHECK(r.cast(Power::GiantCrush, at) == CommandResult::Ok);  // another side that runs away with it is fair game
 }
 
 TEST(gods_lame_foot_slows_every_side) {
