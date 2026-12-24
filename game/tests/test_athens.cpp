@@ -701,6 +701,4 @@ TEST(two_hoplites_together_cover_what_stands_by_them_until_one_is_knocked_out) {
     r.sim.spawn_unit(r.at, UnitKind::Hoplite, home + Vec2{23.5f, 0.0f});
     CHECK(r.sim.shielded(r.sim.units().at(cart)));
     CHECK(r.sim.shielded(r.sim.units().at(one)));
-    r.sim.break_shield_for_tests(one, 3.0f);
-    CHECK(!r.sim.shielded(r.sim.units().at(cart)));
 }

@@ -74,16 +74,25 @@ bool Sim::counter_peace(const Unit& guard, const Hero& h) const {
     return players_[guard.owner].struck <= 0 && shop_.exists() && !in_maze(h.pos) && distance(h.pos, shop_.pos) <= config_.trade.shop_reach + 2.0f;
 }
 
+namespace {
+constexpr float kEscortPace = 1.1f;  // of a cart's own speed: enough to make good a step lost
+}  // namespace
+
+float Sim::city_pace(const Unit& u) const {
+    const float march = is_spearman(u.kind) ? 1.0f + 0.01f * float(config_.tannery.march_pct_per_level * march_level(u.owner)) : 1.0f;
+    return unit_speed_mult(u.owner) * march;
+}
+
 // A Shieldwall walking with a cart keeps the cart's pace, or it would fall behind and leave it uncovered.
 float Sim::walk_speed(const Unit& u) const {
-    return u.escort && u.kind == UnitKind::Shieldwall ? stats_of(UnitKind::Trader).speed * 1.1f : stats_of(u.kind).speed;
+    return u.escort && u.kind == UnitKind::Shieldwall ? stats_of(UnitKind::Trader).speed * kEscortPace : stats_of(u.kind).speed;
 }
 
 // A drummer left to itself edges away from the hero, so he has to get past the others to silence it.
 void Sim::keep_clear(Unit& u, float dt) {
     for (const auto& [id, h] : heroes_) {
         if (!h.alive || !hostile(u.owner, h.owner) || distance(u.pos, h.pos) >= kDrummerCrowded) continue;
-        const float speed = stats_of(u.kind).speed * kBackpedal * (u.chill > 0 ? 0.5f : 1.0f) * god_pace(u.owner);
+        const float speed = stats_of(u.kind).speed * kBackpedal * chill_pace(u.chill) * god_pace(u.owner);
         const Vec2 next = slide(u.pos, normalized(u.pos - h.pos) * (speed * dt), stats_of(u.kind).radius);
         u.moving = distance(next, u.pos) > 1e-3f;
         u.heading = std::atan2(h.pos.y - u.pos.y, h.pos.x - u.pos.x);
@@ -281,7 +290,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                     return;
                 }
             }
-            follow_path(u, walk_speed(u) * beat_speed * (u.kind == UnitKind::Guard ? 1.0f : unit_speed_mult(u.owner) * (is_spearman(u.kind) ? 1.0f + 0.01f * float(config_.tannery.march_pct_per_level * march_level(u.owner)) : 1.0f)) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f) * (u.chill > 0 ? 0.5f : 1.0f) * god_pace(u.owner), dt);
+            follow_path(u, walk_speed(u) * beat_speed * (u.kind == UnitKind::Guard ? 1.0f : city_pace(u)) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f) * chill_pace(u.chill) * god_pace(u.owner), dt);
             // Progress is judged on net displacement over short windows: a unit shoving into a crowd moves
             // every tick and is pushed back every tick, so per-tick movement would look like progress.
             u.stall_clock += dt;
@@ -386,7 +395,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                 }
                 if (hero && u.kind == UnitKind::Slinger && edge < kSlingerCrowded) {  // slower backwards than he is forwards
                     const Vec2 away = normalized(u.pos - tpos);
-                    const Vec2 next = slide(u.pos, away * (s.speed * kBackpedal * beat_speed * (u.chill > 0 ? 0.5f : 1.0f) * god_pace(u.owner) * dt), s.radius);
+                    const Vec2 next = slide(u.pos, away * (s.speed * kBackpedal * beat_speed * chill_pace(u.chill) * god_pace(u.owner) * dt), s.radius);
                     u.moving = distance(next, u.pos) > 1e-3f;
                     u.pos = next;
                 }
@@ -398,7 +407,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                 u.path_index = 0;
                 u.repath_in = 0.4f;
             }
-            follow_path(u, walk_speed(u) * beat_speed * unit_speed_mult(u.owner) * (is_spearman(u.kind) ? 1.0f + 0.01f * float(config_.tannery.march_pct_per_level * march_level(u.owner)) : 1.0f) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f) * (u.chill > 0 ? 0.5f : 1.0f) * god_pace(u.owner), dt);
+            follow_path(u, walk_speed(u) * beat_speed * city_pace(u) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f) * chill_pace(u.chill) * god_pace(u.owner), dt);
             if (hero && u.kind == UnitKind::Shieldwall && distance(u.pos, tpos) < kWallTo) u.heading = std::atan2(tpos.y - u.pos.y, tpos.x - u.pos.x);  // shields front, whichever way the feet go
             return;
         }

@@ -188,7 +188,7 @@ void Sim::tick_objectives(float dt) {
             const float body = beast_kind(b.kind).body;
             if (!h.alive || d >= body || b.rush_left > 0 || b.alt >= 2 || in_maze(h.pos) != in_maze(b.pos)) continue;
             const Vec2 away = d > 0.01f ? normalized(b.pos - h.pos) : Vec2{1, 0};
-            b.pos = slide(b.pos, away * std::min(body - d, kBeastYield * dt), b.kind == kHydra ? kHydraGirth : 0.6f);
+            b.pos = slide(b.pos, away * std::min(body - d, kBeastYield * dt), beast_girth(b));
         }
         Hero* prey = nullptr;
         const BeastKind& bk = beast_kind(b.kind);
@@ -270,8 +270,8 @@ void Sim::tick_objectives(float dt) {
                         break;
                     }
         }
-        speed *= god_pace(255) * (b.chill > 0 ? 0.5f : 1.0f);
-        if (len > 0.05f && !((prey || meat) && !recoils && !beast_flies(b.kind) && best <= halt)) b.pos = slide(b.pos, d * (std::min(len, speed * dt) / len), b.kind == kHydra ? kHydraGirth : 0.6f);
+        speed *= god_pace(255) * chill_pace(b.chill);
+        if (len > 0.05f && !((prey || meat) && !recoils && !beast_flies(b.kind) && best <= halt)) b.pos = slide(b.pos, d * (std::min(len, speed * dt) / len), beast_girth(b));
         // caught on a corner of the land while wandering (stopped, or sliding to and fro): choose another way
         if (!free || b.chasing || b.path_index >= b.path.size()) {
             b.snagged = 0, b.anchor = b.pos;

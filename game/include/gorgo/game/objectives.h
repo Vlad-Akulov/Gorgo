@@ -133,6 +133,9 @@ inline bool beast_arrives(Vec2 from, Vec2 dir, Vec2 him, uint8_t kind, float gir
     const float ahead = to.x * dir.x + to.y * dir.y, aside = to.x * dir.y - to.y * dir.x;
     return length(to) <= girth || (ahead > 0 && ahead <= beast_stand(kind) - 0.3f && aside <= girth && aside >= -girth);
 }
+// Metres a monster keeps from walls as it moves: less than it is drawn, save for the Hydra.
+inline constexpr float kBeastGirth = 0.6f;
+inline float beast_girth(const Beast& b) { return b.kind == kHydra ? kHydraGirth : kBeastGirth; }
 inline float beast_radius(const Beast& b) { return b.kind == kHydra ? 1.9f : b.kind == kCyclops ? 1.2f : 0.9f; }  // as drawn
 inline float beast_height(const Beast& b) { return b.kind == kCyclops ? 4.4f : b.kind == kHydra ? 3.2f : 2.5f; }  // a throw above this flies over
 // High on the wing: no blade reaches it, and neither does anything that bursts on the ground.
