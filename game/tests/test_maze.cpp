@@ -56,6 +56,11 @@ struct MazeRig {
         for (int i = 0; i < ticks; ++i) server->update(t_ += 1.0 / 60.0);
     }
     uint32_t hero() { return sim().heroes().begin()->first; }
+    // In by a gate and a moment there: the Labyrinth is built as a hero walks in, so look at its rooms only after.
+    void walk_in() {
+        sim().teleport_hero(hero(), sim().maze_portals()[0].inside);
+        run(6);
+    }
 };
 
 }  // namespace
@@ -298,6 +303,7 @@ TEST(maze_vaults_pay_once_and_a_catch_no_longer_kills_outright) {
     // Opening a vault pays Kleos, Drachma and goods, once.
     const int kleos0 = sim.kleos(Faction::Sparta);
     const int goods0 = sim.goods(0);
+    r.walk_in();
     CHECK(sim.teleport_hero(r.hero(), host.vaults()[0].pos));
     r.run(5);
     CHECK(sim.kleos(Faction::Sparta) == kleos0 + 12);
@@ -594,6 +600,7 @@ TEST(maze_treasure_is_carried_until_it_is_got_out) {
         r.run(6);
     };
     const auto before = silver();
+    r.walk_in();
     take(0);
     const GameServer::Haul one = r.server->maze_haul(r.hero());
     CHECK(one.rooms == 1 && one.drachma + one.goods + one.kleos > 0);
@@ -609,7 +616,7 @@ TEST(maze_treasure_is_carried_until_it_is_got_out) {
     CHECK(silver() == before + two.drachma);
     CHECK(sim.kleos(Faction::Sparta) == kleos + two.kleos);
     // Dying below loses it.
-    CHECK(sim.teleport_hero(r.hero(), sim.maze_portals()[0].inside));
+    r.walk_in();
     take(2);
     CHECK(r.server->maze_haul(r.hero()).rooms == 1);
     const auto held = silver();
@@ -638,18 +645,28 @@ TEST(maze_the_panel_is_told_all_the_kleos_carried) {
     Sim& sim = server.sim_for_tests();
     const uint32_t hero = sim.heroes().begin()->first;
     const MazeHost& host = *server.maze_for_tests();
-    for (size_t i = 0; i < host.hoards().size(); ++i) {
-        CHECK(sim.teleport_hero(hero, host.hoards()[i].pos));
+    // What a hoard holds is drawn each visit: go in again until one pays well in Kleos (more than the panel's first bits).
+    GameServer::Haul haul;
+    for (int visit = 0; visit < 30 && haul.kleos <= 45; ++visit) {
+        CHECK(sim.teleport_hero(hero, sim.maze_portals()[0].surface));
         run(12);
+        CHECK(sim.teleport_hero(hero, sim.maze_portals()[0].inside));  // the rooms are dealt as he walks in
+        run(12);
+        for (size_t i = 0; i < host.hoards().size(); ++i) {
+            CHECK(sim.teleport_hero(hero, host.hoards()[i].pos));
+            run(12);
+        }
+        run(30);
+        haul = server.maze_haul(hero);
+        CHECK(haul.rooms == MazeHost::kHoards);
     }
-    run(30);
-    const GameServer::Haul haul = server.maze_haul(hero);
-    CHECK(haul.rooms == MazeHost::kHoards && haul.kleos > 45);
+    CHECK(haul.kleos > 45);
+    CHECK(host.build_number() > 0 && client.maze_build() == host.build_number());  // the client predicts in the same building
     bool told = false;
     for (const auto& [id, o] : client.world().objectives)
         if (o.owner == kObjHeart) {
             told = true;
-            CHECK((o.reserved[0] >> 1) == haul.kleos);
+            CHECK((o.reserved[0] >> 1) == std::min(127, haul.kleos));
             CHECK(o.reserved[1] == haul.goods);
         }
     CHECK(told);
@@ -688,4 +705,53 @@ TEST(maze_a_bot_spartan_visits_and_gets_out) {
     }
     CHECK(went);
     CHECK(came_back);
+}
+
+TEST(maze_each_building_is_different_and_keeps_its_gates) {
+    MazeHost host(12345, 0);
+    const auto gates = host.entrance_positions();
+    const auto first = host.layout().walls;
+    for (int i = 0; i < kMazeBuilds + 2; ++i) {
+        host.regenerate();
+        CHECK(host.entrance_positions().size() == gates.size());
+        for (size_t g = 0; g < gates.size(); ++g) {
+            CHECK(distance(host.entrance_positions()[g], gates[g]) < 0.01f);
+            const Vec2 at = gates[g] - Vec2{kMazeWorldX, 0};
+            CHECK(!host.map()->find_path(at, host.heart_pos() - Vec2{kMazeWorldX, 0}, 0.4f).empty());
+        }
+        CHECK(host.shrines().size() == size_t(MazeHost::kShrines));
+        CHECK(host.hoards().size() == size_t(MazeHost::kHoards));
+    }
+    CHECK(host.build_number() == 2);
+    CHECK(host.layout().walls != first);
+    NodeState row;
+    links_to_row(host.links(), row, host.build_number());
+    CHECK(links_from_row(row) == host.links());
+    CHECK(build_from_row(row) == host.build_number());
+}
+
+TEST(maze_every_visit_is_to_a_new_labyrinth_with_the_taken_vaults_still_empty) {
+    MazeRig r;
+    Sim& sim = r.sim();
+    const MazeHost& host = *r.server->maze_for_tests();
+    r.walk_in();
+    const uint8_t first = host.build_number();
+    CHECK(sim.teleport_hero(r.hero(), host.vaults()[0].pos));
+    r.run(6);
+    CHECK(host.vaults()[0].taken);
+    CHECK(host.build_number() == first);  // walking about inside changes nothing but the hallways
+    uint32_t lair = 0;
+    for (const auto& [id, b] : sim.beasts())
+        if (in_maze(b.home)) { lair = id; break; }
+    CHECK(sim.teleport_hero(r.hero(), sim.maze_portals()[0].surface));
+    r.run(6);
+    CHECK(host.build_number() == first);  // nor does leaving
+    r.walk_in();
+    CHECK(host.build_number() == first + 1);
+    CHECK(host.vaults()[0].taken && !host.vaults()[1].taken);
+    for (const auto& h : host.hoards()) CHECK(!h.taken);
+    const Beast& beast = sim.beasts().at(lair);
+    bool in_a_den = false;
+    for (const Vec2 den : host.dens()) in_a_den = in_a_den || distance(den, beast.home) < 0.1f;
+    CHECK(in_a_den && beast.hp > 0);
 }
