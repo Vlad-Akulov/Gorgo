@@ -412,11 +412,18 @@ func _draw() -> void:
 ## is within `sight` metres and on screen. Only the player's own Standards still get an edge arrow.
 const SIGHT := 90.0
 
+## A point exactly level with the camera has no place on screen (the engine logs an error every frame for it): take it
+## a hand's breadth further ahead, which keeps it far off to the same side.
+static func off_camera_plane(cam: Camera3D, p: Vector3) -> Vector3:
+	var ahead := -cam.global_basis.z
+	return p + ahead * 0.1 if absf((p - cam.global_position).dot(ahead)) < 0.05 else p
+
 func _marker(p: Vector3, col: Color, text: String, edge_arrow := false) -> void:
 	text = IconText.mark(text)
 	if not edge_arrow and camera.global_position.distance_to(p) > SIGHT:
 		return
 	var sz := get_viewport_rect().size
+	p = off_camera_plane(camera, p)
 	var behind := camera.is_position_behind(p)
 	var sp := camera.unproject_position(p)
 	var margin := 48.0
