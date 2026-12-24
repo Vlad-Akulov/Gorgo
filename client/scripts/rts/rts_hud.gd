@@ -653,7 +653,7 @@ func _makes(field: Dictionary) -> Array:
 		return []
 	if not view.is_tiered():
 		return SOW.map(func(s): return s.kind)
-	var kind := int(field.get("bk", 2))
+	var kind := int(field.kind)
 	var makes: Array = view.MAKES.get(kind, [])
 	return makes + [5] if view.athens and kind == 2 else makes
 
