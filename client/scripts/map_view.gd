@@ -21,16 +21,12 @@ var legend := {}
 var features: Array = []
 ## Multiplies the size of trees, foliage and rocks (the RTS camera wants them smaller).
 var vegetation_scale := 1.0
-## For the views from above: mountains lie nearly flat behind a short sloped face, and tall trees and rocks are pressed
-## down, so that nothing on the ground is hidden behind them. Set before load_map. Only drawing changes: the ground that
-## can be stood on is the same. The Spartan's view leaves it off.
+## For the views from above: mountains are low rock (low_rock.gd) and tall trees are pressed down, so that nothing on the
+## ground is hidden behind them. Set before load_map. Only drawing changes: the ground that can be stood on is the same.
+## The Spartan's view leaves it off.
 var low_relief := false
-const LOW_TOP_M := 1.3     # how high a flattened mountain stands above the ground at its foot
-const LOW_SLOPE_M := 1.8   # how far in from the blocked line its face leans back
-const LOW_PROP_M := 3.0    # no tree or rock is taller than this
-const LOW_ROCK := Color("93897a")  # the flattened tops: darker than the land, so the two never run together
-const LOW_FACE := Color("332c24")  # the foot of a face
-const LOW_LIP := Color("bdb39c")   # and the bright edge at the top of it
+const LOW_PROP_M := 3.0    # no tree is taller than this
+const LOW_GRAVEL := Color("a39a7c")  # the blocked ground where the rock does not quite cover it
 var starts := {}
 var _corner_h: PackedFloat32Array  # (width+1)*(height+1)
 var _walkable: PackedByteArray     # per tile
@@ -254,14 +250,14 @@ func _build_fields() -> void:
 			if nw == 0 and hgt > 1.0:
 				hgt += (_hash(cx, cy, 3) - 0.5) * 3.2
 				if low_relief:
-					hgt = LOW_TOP_M + (_hash(cx, cy, 3) - 0.5) * 0.7
+					hgt = 0.0  # LowRock draws the rock over this
 			_corner_h[cy * w + cx] = hgt
 
 func _tile_color(tx: int, ty: int, hgt: float) -> Color:
 	var k := _kind(tx, ty)
 	var v := _hash(tx, ty, 11)
 	if low_relief and k == "mountain":
-		return LOW_ROCK.darkened(v * 0.14)
+		return LOW_GRAVEL.lerp(COL_GRASS2, 0.3 + v * 0.3)
 	match k:
 		"mountain":
 			return COL_MOUNTAIN.lerp(COL_MOUNTAIN_TOP, clampf(hgt / 14.0, 0.0, 1.0)).darkened(v * 0.12)
@@ -375,6 +371,9 @@ func _build_terrain() -> void:
 ## A sheer rock face along every edge where a mountain meets open ground, exactly on the line that blocks movement, so
 ## what you bump into is something you can see (the smooth slope alone looked walkable all the way to the edge).
 func _build_cliffs() -> void:
+	if low_relief:
+		add_child(LowRock.build(self))
+		return
 	var verts := PackedVector3Array()
 	var cols := PackedColorArray()
 	var norms := PackedVector3Array()
@@ -413,32 +412,14 @@ func _build_cliffs() -> void:
 					# crags: the top edge wanders, hashed on world position so neighbouring tiles agree
 					var top0 := _cliff_top(q0)
 					var top1 := _cliff_top(q1)
-					var up0 := _lean_back(q0)
-					var up1 := _lean_back(q1)
-					var quad := [Vector3(q0.x, b0, q0.y), Vector3(q1.x, b1, q1.y), Vector3(up1.x, top1, up1.y), Vector3(up0.x, top0, up0.y)]
-					var face := n
-					if low_relief:  # a slope, lit as one
-						face = (quad[1] - quad[0]).cross(quad[3] - quad[0]).normalized()
-						if face.y < 0:
-							face = -face
+					var quad := [Vector3(q0.x, b0, q0.y), Vector3(q1.x, b1, q1.y), Vector3(q1.x, top1, q1.y), Vector3(q0.x, top0, q0.y)]
 					var idx := [0, 1, 2, 0, 2, 3]
 					for k in idx:
 						var v: Vector3 = quad[k]
 						verts.append(v)
-						norms.append(face)
+						norms.append(n)
 						var shade := clampf((v.y - 0.0) / 17.0, 0.0, 1.0)
-						var col := Color("6f675c").lerp(Color("b9b0a0"), shade)
-						if low_relief:  # dark at the foot and lighter above: it reads as a cliff without standing tall
-							col = Color("8a7f6c") if (k == 2 or k >= 4) else LOW_FACE
-						cols.append(col.darkened(0.1 * _hash(int(v.x * 2.0), int(v.z * 2.0), 43)))
-					if low_relief:  # a bright line along the brow, a hand above the face's top edge
-						var lip := [Vector3(up0.x, top0 + 0.06, up0.y), Vector3(up1.x, top1 + 0.06, up1.y)]
-						var in0 := up0 - Vector2(n.x, n.z) * 0.35
-						var in1 := up1 - Vector2(n.x, n.z) * 0.35
-						for v: Vector3 in [lip[0], lip[1], Vector3(in1.x, top1 + 0.1, in1.y), lip[0], Vector3(in1.x, top1 + 0.1, in1.y), Vector3(in0.x, top0 + 0.1, in0.y)]:
-							verts.append(v)
-							norms.append(Vector3.UP)
-							cols.append(LOW_LIP)
+						cols.append(Color("6f675c").lerp(Color("b9b0a0"), shade).darkened(0.1 * _hash(int(v.x * 2.0), int(v.z * 2.0), 43)))
 	# Roofs: where a mountain tile's ground lies low (beside open land) the cliffs alone would be a hollow box.
 	for ty in height:
 		for tx in width:
@@ -446,7 +427,7 @@ func _build_cliffs() -> void:
 				continue
 			var low := false
 			for c in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
-				low = low or (_is_foot(tx + c.x, ty + c.y) if low_relief else _corner_h[(ty + c.y) * w + tx + c.x] < 8.0)
+				low = low or _corner_h[(ty + c.y) * w + tx + c.x] < 8.0
 			if not low:
 				continue
 			var rim: Array = []  # once round the tile, clockwise from its north-west corner
@@ -463,11 +444,8 @@ func _build_cliffs() -> void:
 					var h := lerpf(_roof_corner(ca.x, ca.y), _roof_corner(cb.x, cb.y), t)
 					if cliff:
 						h = _cliff_top(q)
-					var at := _lean_back(q)  # (a corner on the blocked line leans in even from a side shared with rock)
-					rim.append(Vector3(at.x, h, at.y))
+					rim.append(Vector3(q.x, h, q.y))
 			var peak := Vector3((tx + 0.5) * cs, 15.0 + 3.0 * _hash(tx, ty, 47), (ty + 0.5) * cs)
-			if low_relief:
-				peak.y = LOW_TOP_M + 0.3 + 0.9 * _hash(tx, ty, 47)
 			for i in rim.size():
 				var a: Vector3 = rim[i]
 				var b: Vector3 = rim[(i + 1) % rim.size()]
@@ -477,10 +455,7 @@ func _build_cliffs() -> void:
 				for v in [peak, a, b]:
 					verts.append(v)
 					norms.append(n)
-					var rock := Color("8d8577").lerp(Color("b9b0a0"), clampf((v.y - 13.0) / 5.0, 0.0, 1.0))
-					if low_relief:
-						rock = LOW_ROCK.darkened(0.12 * _hash(tx, ty, 49))
-					cols.append(rock.darkened(0.1 * _hash(int(v.x * 2.0), int(v.z * 2.0), 43)))
+					cols.append(Color("8d8577").lerp(Color("b9b0a0"), clampf((v.y - 13.0) / 5.0, 0.0, 1.0)).darkened(0.1 * _hash(int(v.x * 2.0), int(v.z * 2.0), 43)))
 	if verts.is_empty():
 		return
 	var arrays := []
@@ -501,72 +476,10 @@ func _build_cliffs() -> void:
 	add_child(mi)
 
 func _cliff_top(q: Vector2) -> float:
-	if low_relief:
-		return _foot_height(q) + LOW_TOP_M + 0.5 * _hash(int(q.x * 4.0), int(q.y * 4.0), 41)
 	return 14.0 + 3.0 * _hash(int(q.x * 4.0), int(q.y * 4.0), 41)
-
-## The height of the walkable ground along a mountain's foot, at a point on the line between two tiles.
-func _foot_height(q: Vector2) -> float:
-	var w := width + 1
-	var f := q / tile_size
-	var a := Vector2i(int(floor(f.x + 0.001)), int(floor(f.y + 0.001))).clamp(Vector2i.ZERO, Vector2i(width, height))
-	var b := Vector2i(int(ceil(f.x - 0.001)), int(ceil(f.y - 0.001))).clamp(Vector2i.ZERO, Vector2i(width, height))
-	var t := maxf(f.x - a.x, f.y - a.y)
-	return lerpf(_corner_h[a.y * w + a.x], _corner_h[b.y * w + b.x], clampf(t, 0.0, 1.0))
-
-## Where the top of the face over point `q` of the blocked line sits: the same place in the Spartan's view, further into
-## the mountain in the views from above. A function of the point alone, so faces and roofs meet at every corner.
-func _lean_back(q: Vector2) -> Vector2:
-	if not low_relief:
-		return q
-	var in_dir := Vector2.ZERO
-	for o: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
-		var p := (q + o * 0.05) / tile_size
-		if _kind(int(floor(p.x)), int(floor(p.y))) == "mountain":
-			in_dir += o
-	return q + in_dir.normalized() * LOW_SLOPE_M
-
-## Whether walkable ground meets this corner.
-func _is_foot(cx: int, cy: int) -> bool:
-	for o: Vector2i in [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(0, 0)]:
-		var t := Vector2i(cx, cy) + o
-		if t.x >= 0 and t.y >= 0 and t.x < width and t.y < height and _walkable[t.y * width + t.x] == 1:
-			return true
-	return false
-
-func _roof_height_over(p: Vector2) -> float:
-	return height_at(p.x, p.y) + 0.2
-
-## Presses tall trees and the mountains' rocks down for the views from above.
-func _lay_low(list: Array, assets: String) -> void:
-	if not low_relief:
-		return
-	var parsed = JSON.parse_string(FileAccess.get_file_as_string(assets.path_join("manifest.json")))
-	var tall := {}
-	for a in (parsed.get("assets", []) if parsed is Dictionary else parsed):
-		tall[str(a.get("entity", ""))] = float(a.get("height_m", 0.0))
-	for p: Dictionary in list:
-		if p["entity"] == "formation_stratified_outcrop":  # pressed flat it is a wide pale slab that flickers
-			p["entity"] = "boulder_large_b"
-			p["scale"] = minf(float(p["scale"]), 0.9)
-		var h: float = tall.get(p["entity"], 0.0) * float(p["scale"])
-		var rock: bool = p["entity"] in PropPlacer.MOUNTAIN_MODELS
-		if rock:
-			p["pos"].y = _roof_height_over(Vector2(p["pos"].x, p["pos"].z))
-		var most := LOW_PROP_M * 0.4 if rock else LOW_PROP_M
-		if h > most and (rock or _is_growth(str(p["entity"]))):
-			p["squash"] = most / h
-
-static func _is_growth(entity: String) -> bool:
-	for word: String in ["tree", "pine", "cypress", "oak", "olive", "palm", "boulder", "rock", "formation", "cliff", "mountain", "mesa", "stack"]:
-		if word in entity:
-			return true
-	return false
 
 func _roof_corner(cx: int, cy: int) -> float:
 	var h := _corner_h[cy * (width + 1) + cx]
-	if low_relief:
-		return _cliff_top(Vector2(cx, cy) * tile_size) if _is_foot(cx, cy) else h
 	return h if h >= 8.0 else _cliff_top(Vector2(cx, cy) * tile_size)
 
 func _build_water() -> void:
@@ -690,13 +603,36 @@ func _rebuild_props() -> void:
 		var tx := int(float(p["pos"].x) / tile_size)
 		var ty := int(float(p["pos"].z) / tile_size)
 		return tx < 0 or ty < 0 or tx >= width or ty >= height or terrain[ty][tx] == _original[ty][tx])
-	var rocks: Array = []
-	PropPlacer._mountain_tiles(md, rocks)
-	_lay_low(rocks, _assets)
-	list.append_array(rocks)
+	PropPlacer._mountain_tiles(md, list)
+	_lay_low(list, _assets)
 	var props := _builder.build_from(list, _assets)
 	props.name = "Props"
 	add_child(props)
+
+## Presses tall trees down for the views from above, and leaves the mountains' big rocks to LowRock.
+func _lay_low(list: Array, assets: String) -> void:
+	if not low_relief:
+		return
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(assets.path_join("manifest.json")))
+	var tall := {}
+	for a in (parsed.get("assets", []) if parsed is Dictionary else parsed):
+		tall[str(a.get("entity", ""))] = float(a.get("height_m", 0.0))
+	for i in range(list.size() - 1, -1, -1):
+		var p: Dictionary = list[i]
+		var tx := int(float(p["pos"].x) / tile_size)
+		var ty := int(float(p["pos"].z) / tile_size)
+		if p["entity"] in PropPlacer.MOUNTAIN_MODELS and _kind(tx, ty) == "mountain":
+			list.remove_at(i)
+			continue
+		var h: float = tall.get(p["entity"], 0.0) * float(p["scale"])
+		if h > LOW_PROP_M and _is_growth(str(p["entity"])):
+			p["squash"] = LOW_PROP_M / h
+
+static func _is_growth(entity: String) -> bool:
+	for word: String in ["tree", "pine", "cypress", "oak", "olive", "palm", "boulder", "rock", "formation", "cliff", "mountain", "mesa", "stack"]:
+		if word in entity:
+			return true
+	return false
 
 func vs_scaled(_t: Transform3D) -> Transform3D:
 	return Transform3D(Basis.from_scale(Vector3.ONE * vegetation_scale), Vector3.ZERO)
