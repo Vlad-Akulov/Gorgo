@@ -84,6 +84,18 @@ static func _post(parent: Node3D, pos: Vector3, h: float, r: float = 0.18) -> vo
 	parent.add_child(mi)
 
 
+## How far the pier is run out from the port (where Traders stop) towards the water.
+const DOCK_OUT_M := 4.0
+
+## Stands the dock on the shore at the port: the pier runs out over the nearest water and the boat lies off its end.
+static func place_dock(dock: Node3D, port: Vector2, ground: float, map: Node) -> void:
+	var sea: Vector2 = map.call("water_side", port) if map != null and map.has_method("water_side") else Vector2.ZERO
+	var at := port + sea * DOCK_OUT_M
+	dock.position = Vector3(at.x, ground, at.y)
+	if sea != Vector2.ZERO:
+		dock.rotation.y = atan2(sea.x, sea.y)  # (the boat is modelled on the +z side)
+
+
 static func make(kind: String) -> Node3D:
 	var n: Node3D
 	match kind:
@@ -150,11 +162,11 @@ static func _dock() -> Node3D:
 	_box(root, Vector3(9, 0.35, 4), Vector3(0, 0.6, 0), "planks", Vector3(4, 2, 1))
 	for x in [-4.0, 0.0, 4.0]:
 		for z in [-1.7, 1.7]:
-			_post(root, Vector3(x, 0, z), 1.0)
-	var hull := _box(root, Vector3(6, 0.9, 2.2), Vector3(0, 0.45, 4.2), "hull", Vector3(3, 1, 1))
+			_post(root, Vector3(x, -1.6, z), 2.6)  # driven into the harbour bed
+	var hull := _box(root, Vector3(6, 0.9, 2.2), Vector3(0, -0.2, 4.2), "hull", Vector3(3, 1, 1))  # afloat alongside
 	hull.rotation.y = 0.05
-	_post(root, Vector3(0, 0.8, 4.2), 5.0, 0.15)
-	var sail := _box(root, Vector3(0.1, 3.2, 3.0), Vector3(0.1, 3.4, 4.2), "sail")
+	_post(root, Vector3(0, 0.15, 4.2), 5.0, 0.15)
+	var sail := _box(root, Vector3(0.1, 3.2, 3.0), Vector3(0.1, 2.75, 4.2), "sail")
 	sail.rotation.y = 0.0
 	sail.name = "sail"
 	for p in [Vector3(-3, 0.9, 0.3), Vector3(-2.2, 0.9, -0.5), Vector3(-2.6, 1.6, 0.0)]:

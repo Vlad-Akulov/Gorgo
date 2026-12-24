@@ -1111,11 +1111,13 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 		if _port_mark == null:
 			_port_mark = Landmarks.make("dock")
 			add_child(_port_mark)
-		_port_mark.position = Vector3(float(port.get("x", 0)), _gy(float(port.get("x", 0)), float(port.get("y", 0))), float(port.get("y", 0)))
+		var at := Vector2(float(port.get("x", 0)), float(port.get("y", 0)))
+		Landmarks.place_dock(_port_mark, at, _gy(at.x, at.y), _map_view)
 		if _festival_dress == null:
 			_festival_dress = Models.festival_dress()
 			add_child(_festival_dress)
-		_festival_dress.position = _port_mark.position
+		_festival_dress.position = Vector3(at.x, _gy(at.x, at.y), at.y)
+		_festival_dress.rotation.y = _port_mark.rotation.y
 		_festival_dress.visible = int((w.get("match", {}) as Dictionary).get("festival", 0)) > 0
 	for r in w.get("shrines", []):  # shrines: the altar model, dimmed while sealed
 		var sid := int(r[0])

@@ -126,6 +126,15 @@ func is_walkable(x: float, y: float) -> bool:
 		return false
 	return _walkable[ty * width + tx] == 1
 
+## Which way the nearest water lies from a spot on the shore (north, south, east or west), or zero if none is close.
+func water_side(at: Vector2) -> Vector2:
+	for step in range(1, 5):
+		for way: Vector2 in [Vector2(0, -1), Vector2(-1, 0), Vector2(1, 0), Vector2(0, 1)]:
+			var p := at + way * (step * tile_size * 0.75)
+			if _kind(int(floor(p.x / tile_size)), int(floor(p.y / tile_size))) == "water":
+				return way
+	return Vector2.ZERO
+
 func height_at(x: float, y: float) -> float:
 	if not _loaded or x >= 2048.0:  # the Labyrinth's floor is flat (MazeView.SHIFT is 4096)
 		return 0.0

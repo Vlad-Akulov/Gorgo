@@ -336,10 +336,10 @@ func _update_ships(w: Dictionary, t: float) -> void:
 				mi.material_override = mat
 				mi.position = part[1]
 				root.add_child(mi)
-			root.position = _ground_at(at, 0.4)
+			root.position = _afloat(at)
 			_ships[id] = root
 		var ship := _ships[id] as Node3D
-		var to := _ground_at(at, 0.4 + 0.12 * sin(t * 2.0 + id))
+		var to := _afloat(at) + Vector3(0, 0.08 * sin(t * 2.0 + id), 0)
 		var course := Vector2(to.x - ship.position.x, to.z - ship.position.z)
 		if course.length() > 0.02:
 			ship.rotation.y = lerp_angle(ship.rotation.y, atan2(course.x, course.y), 0.15)
@@ -349,6 +349,11 @@ func _update_ships(w: Dictionary, t: float) -> void:
 		if not seen.has(id):
 			(_ships[id] as Node3D).queue_free()
 			_ships.erase(id)
+
+
+## A ship rides on the water's surface (MapView's plane), not on the bed below it.
+func _afloat(at: Vector2) -> Vector3:
+	return Vector3(at.x, maxf(_y(at.x, at.y), -0.45) + 0.15, at.y)
 
 
 ## The deck load, big enough to read from the strategy camera: a rack of spears for Thebes' Arms, a stack of logs

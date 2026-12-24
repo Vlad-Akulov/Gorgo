@@ -298,6 +298,8 @@ static func festival_dress() -> Node3D:
 	var colours := [Color(0.95, 0.25, 0.2), Color(1.0, 0.8, 0.2), Color(0.3, 0.6, 1.0), Color(0.5, 0.85, 0.3)]
 	for i in 10:
 		var turn := TAU * i / 10.0
+		if sin(turn) > 0.5:
+			continue  # that side of the port is the harbour: no poles stand in the water
 		var post := MeshInstance3D.new()
 		post.mesh = pole
 		post.material_override = _matte(Color(0.45, 0.3, 0.18))
