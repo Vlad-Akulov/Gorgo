@@ -91,6 +91,7 @@ public:
     // The locally predicted hero, once the first hero snapshot has arrived and a map is set.
     std::optional<PredictedHero> predicted_hero() const;
     const HeroPredictor* predictor() const { return predictor_.get(); }
+    const GameMap* ground() const { return ground_.get(); }  // the surface the prediction walks on, as it stands now
     void send_command(const Command& c);
 
     const WorldView& world() const { return world_; }

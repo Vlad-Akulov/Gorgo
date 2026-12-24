@@ -15,6 +15,15 @@ HeroBody body_from_state(const HeroState& s) {
     return b;
 }
 
+namespace {
+// What the server makes of an input while the hero is stone (the Gorgon): no button does anything. Its slow already
+// comes as speed 0.
+HeroInput as_applied(HeroInput in, int speed_pct, bool stone) {
+    if (stone) in.buttons = 0;
+    return with_speed(in, speed_pct);
+}
+}  // namespace
+
 HeroPredictor::HeroPredictor(std::shared_ptr<const GameMap> map, double tick_hz) : map_(std::move(map)), dt_(float(1.0 / tick_hz)) {}
 
 void HeroPredictor::reset() {
@@ -23,13 +32,14 @@ void HeroPredictor::reset() {
     offset_z_ = 0;
     ready_ = false;
     alive_ = true;
+    stone_ = false;
     last_correction_ = max_correction_ = 0;
     // next_seq_ keeps counting: a new connection never reuses numbers the server might still hold.
 }
 
 HeroInput HeroPredictor::step(HeroInput input) {
     input.seq = next_seq_++;
-    if (ready_ && alive_) hero_step_in(*map_, maze_.get(), body_, with_speed(input, speed_pct_), dt_);
+    if (ready_ && alive_) hero_step_in(*map_, maze_.get(), body_, as_applied(input, speed_pct_, stone_), dt_);
     history_.push_back({input.seq, input});
     while (history_.size() > kHistory) history_.pop_front();
     return input;
@@ -39,6 +49,7 @@ void HeroPredictor::reconcile(const HeroState& s) {
     HeroBody server = body_from_state(s);
     server.pos = unstick_hero(*map_, maze_.get(), server.pos);
     speed_pct_ = 100 - s.slow_pct;  // inputs in flight are replayed at the slow the server reports now
+    stone_ = (s.flags & kFlagWindup) != 0;  // (for a hero that bit means stone)
     const bool alive = (s.flags & kFlagDead) == 0;
 
     auto adopt = [&](const HeroBody& b) {
@@ -83,7 +94,7 @@ void HeroPredictor::reconcile(const HeroState& s) {
     // Covered inputs stay in the history (the ring trims it): the server repeats a seq whenever it
     // had no new input to apply, and a later snapshot may name an older one than the last.
     HeroBody replay = server;
-    for (size_t i = covered; i < history_.size(); ++i) hero_step_in(*map_, maze_.get(), replay, with_speed(history_[i].input, speed_pct_), dt_);
+    for (size_t i = covered; i < history_.size(); ++i) hero_step_in(*map_, maze_.get(), replay, as_applied(history_[i].input, speed_pct_, stone_), dt_);
 
     const Vec2 dp = body_.pos - replay.pos;
     const float dz = body_.z - replay.z;
