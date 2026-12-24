@@ -266,8 +266,9 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
             unsigned(f.s.size_cm), unsigned(f.s.age));
     }
     s += "]";
-    if (local) put(s, ",\"local\":{\"x\":%s,\"y\":%s,\"z\":%s,\"seq\":%u,\"corr\":%s,\"alive\":%s}", fnum(double(local->pos.x)).c_str(), fnum(double(local->pos.y)).c_str(),
-                   fnum(double(local->z)).c_str(), local->seq, fnum(double(local->correction_m)).c_str(), local->alive ? "true" : "false");
+    if (local) put(s, ",\"local\":{\"x\":%s,\"y\":%s,\"z\":%s,\"seq\":%u,\"corr\":%s,\"alive\":%s,\"bash\":%s,\"dash\":%s}", fnum(double(local->pos.x)).c_str(), fnum(double(local->pos.y)).c_str(),
+                   fnum(double(local->z)).c_str(), local->seq, fnum(double(local->correction_m)).c_str(), local->alive ? "true" : "false",
+                   fnum(double(local->bash_cd)).c_str(), local->dashing ? "true" : "false");
     s += "}";
     return s;
 }

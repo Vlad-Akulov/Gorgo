@@ -82,6 +82,8 @@ var _vm_prev_pitch := 0.0
 var _vm_airborne := false
 var _vm_dead := false
 var _vm_bash_prev := false
+var _bash_cd := 0.0            # the predicted bash cooldown last seen, to tell when a bash really started
+var _dashing := false
 var _chill_mat: StandardMaterial3D
 var _flash_mat: StandardMaterial3D
 var _vm_guard := 0.0
@@ -715,10 +717,21 @@ func _physics_process(_dt: float) -> void:
 		return  # wait for our hero: until then we do not know which way it faces
 	var i := _read_input()
 	var bash_down := (int(i["b"]) & BTN_BASH) != 0
-	if bash_down and not _vm_bash_prev:  # holding it on raises the shield
-		_fov_kick = 10.0
+	# The slam is shown when the bash happens, not on every press: a press on cooldown used to look like a bash that
+	# failed to work.
+	var me = Net.world.get("local", null)
+	var slam := bash_down and not _vm_bash_prev
+	var dash := false
+	if me is Dictionary and me.has("bash"):
+		slam = float(me["bash"]) > _bash_cd + 1.0
+		_bash_cd = float(me["bash"])
+		dash = bool(me["dash"]) and not _dashing
+		_dashing = bool(me["dash"])
+	if slam:  # holding it on raises the shield
 		_vm_bash = 1.0
 		Sfx.play("bash", null, -4.0)
+	if dash:
+		_fov_kick = 10.0
 	_vm_bash_prev = bash_down
 	_vm_fire = (int(i["b"]) & BTN_FIRE) != 0
 	Net.send_input(int(i["mx"]), int(i["my"]), int(_yaw / TAU * 65536.0) & 0xFFFF, int(_pitch / (PI / 2.0) * 32767.0), int(i["b"]))

@@ -884,3 +884,26 @@ TEST(sim_a_builder_takes_up_queued_sites_one_after_another) {
     CHECK(s.units().at(hand).job == 0);  // both done: it waits
     CHECK(s.units().at(hand).next_jobs.empty());
 }
+
+TEST(sim_a_bash_dashes_in_the_air_and_not_on_the_ground) {
+    const auto map = open_field();
+    const float dt = 1.0f / 60.0f;
+    // how far a hero gets in half a second, pressing jump and bash on the given ticks (-1: never)
+    auto travel = [&](int jump_at, int bash_at) {
+        HeroBody b;
+        b.pos = map->start("sparta");
+        b.z = map->ground_height(b.pos);
+        const Vec2 from = b.pos;
+        for (int t = 0; t < 30; ++t) {
+            HeroInput in;
+            in.buttons = uint8_t((t == jump_at ? kBtnJump : 0) | (t == bash_at ? kBtnBash : 0));
+            hero_step(*map, b, in, dt);
+        }
+        return distance(from, b.pos);
+    };
+    CHECK(travel(-1, 2) < 0.05f);          // on the ground: the ram only
+    CHECK(travel(2, 12) > 3.0f);           // in mid-air
+    CHECK(travel(5, 5) > 3.0f);            // both keys at once
+    CHECK(travel(8, 5) > 3.0f);            // bash a moment before the jump
+    CHECK(travel(25, 2) < 0.05f);          // long before it: that was a ground bash
+}

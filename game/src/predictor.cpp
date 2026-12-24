@@ -124,6 +124,8 @@ PredictedHero HeroPredictor::view() const {
     v.seq = next_seq_ - 1;
     v.correction_m = last_correction_;
     v.alive = alive_;
+    v.bash_cd = body_.bash_cd;
+    v.dashing = body_.dash_left > 0;
     return v;
 }
 

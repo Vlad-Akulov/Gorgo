@@ -3,6 +3,10 @@
 **Camera (first person, picture only):** a small step bob while running, a slight lean into a sidestep and a dip on
 landing that grows with the fall. Movement itself is unchanged, so client prediction still matches the server.
 
+**Bash dash:** a shield bash in mid-air carries the Spartan forward about 4 m; on the ground the bash rams and raises the
+shield without moving him. A jump up to 0.15 s after a bash still takes the dash. A press while the bash is recharging
+(2.5 s) does nothing and shows nothing.
+
 **Sounds** (synthesised in `client/scripts/sfx.gd`): jumping, landing, shield bash, readying a weapon, drawing a bow,
 slingers' stones, tower bolts, points hitting stone, nearby beasts growling, the Theban drum, and birds and cicadas on the
 surface.

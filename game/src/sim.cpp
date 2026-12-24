@@ -70,7 +70,8 @@ HeroStep hero_step(const GameMap& map, HeroBody& b, const HeroInput& in, float d
     }
     // z is the height above sea level: the hero stands on the ground, which rises and falls under hills.
     const bool grounded = b.z <= map.ground_height(b.pos) + 0.05f && b.vz <= 0.0f;
-    if (grounded && (in.buttons & kBtnJump)) b.vz = kJumpSpeed;
+    const bool jumped = grounded && (in.buttons & kBtnJump) != 0;
+    if (jumped) b.vz = kJumpSpeed;
     b.pos = map.move_and_slide(b.pos, vel * dt, kHeroRadius);
     const float ground = map.ground_height(b.pos);
     if (grounded && b.vz <= 0) {
@@ -81,10 +82,15 @@ HeroStep hero_step(const GameMap& map, HeroBody& b, const HeroInput& in, float d
         if (b.z <= ground) b.z = ground, b.vz = 0;
     }
     const bool bash_down = (in.buttons & kBtnBash) != 0;
+    // The ram and the shield work anywhere; only a bash off the ground carries you forward. A jump on this very input
+    // counts, and so does one that comes a moment after the bash: the two keys are rarely pressed on the same tick.
+    const bool airborne = b.vz > 0.0f || b.z > map.ground_height(b.pos) + 0.05f;
     if (bash_down && !b.bash_held && b.bash_cd <= 0) {
         b.bash_cd = kBashPeriod;
-        b.dash_left = kBashTime;
+        if (airborne) b.dash_left = kBashTime;
         out.bash_started = true;
+    } else if (jumped && b.bash_cd > kBashPeriod - kBashJumpGrace) {
+        b.dash_left = kBashTime;
     }
     b.bash_held = bash_down;
     out.vel = vel;
