@@ -258,7 +258,7 @@ void Sim::tick_trade(float dt) {
         bool contested = false;
         for (const auto& [uid, u] : units_)
             if (u.hp > 0 && distance(u.pos, s.pos) <= t.shrine_radius + 3.0f) contested = true;
-        if (taker && !contested) {
+        if (taker && !contested && !pigs()) {
             s.progress += dt;
         } else {
             s.progress = std::max(0.0f, s.progress - 0.5f * dt);  // leaving lets it drift back, slowly
@@ -555,6 +555,7 @@ namespace gorgo::game {
 constexpr float kMineHoldRadius = 8.0f;  // as near as a unit must be to hold a mine
 
 int Sim::manned_mines() const {
+    if (pigs()) return 0;  // a pig holds no mine
     int n = 0;
     for (const auto& [id, node] : nodes_) {
         if (node.owner != Faction::Thebes) continue;

@@ -54,6 +54,7 @@ inline constexpr uint8_t kObjTrap = 25;  // Labyrinth: a trap room's middle, pro
 inline constexpr uint8_t kObjHydraHead = 27;
 inline constexpr uint8_t kObjFlood = 28;  // ground a river is about to take: x, y = the tile's middle, progress = warning left percent
 inline constexpr uint8_t kObjWork = 29;  // the site of a great work under way: progress = percent done, reserved[0] = PactTask, reserved[1] = the seat
+inline constexpr uint8_t kObjFire = 30;  // a tile the wildfire has alight
 inline constexpr uint8_t kObjLode = 19;  // ore laid bare in a cleaved pass
 inline constexpr uint8_t kObjAltar = 17, kObjHoard = 18;  // Labyrinth rooms: a shrine (reserved[0] = 1 while it rests), a treasure (1 once taken)
 inline constexpr uint8_t kObjWorldEvent = 12;  // a world event: progress = time left percent, reserved[0] = WorldEventKind, reserved[1] = seconds left (cap 255), x, y = where
@@ -102,6 +103,7 @@ inline constexpr uint8_t kFlagWindup = 0x80;    // a unit gathering itself to le
 // Heroes only (the same bit as a building's below): the bash button was down on the last input applied. The bash starts on
 // the press, so the bridge's replay must know whether it has already seen one.
 inline constexpr uint8_t kFlagBashHeld = 0x20;
+inline constexpr uint8_t kFlagFreezing = 0x40;  // a hero out in Boreas' cold
 inline constexpr uint8_t kFlagBuilding = 0x20;  // tooth field still being raised (progress = percent built)
 
 // UnitState::order on the wire, beyond Unit::Order: standing, but a Worker with a job or a Trader with a route.

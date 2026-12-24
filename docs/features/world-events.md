@@ -19,6 +19,8 @@ A ring is held by a side when only that side (the Spartan, Thebes, Athens or the
 | The Gorgon's Gaze | 12 s warning, 64 s | Whoever moves while her eye is open turns to stone (disasters.md) | Everyone |
 | The Restless Dead | 12 s warning, 60 s | The fallen stand up and hunt the living (disasters.md) | Everyone |
 | Dionysus' Revel | 10 s warning, 45 s | Drunk units drift and punch their neighbours (disasters.md) | Everyone |
+| Prometheus' Fire | 10 s warning, 60 s | The woods burn and stay burnt (disasters.md) | Everyone |
+| Boreas' Winter | 12 s warning, 60 s | Whoever is away from a building or a shrine freezes (disasters.md) | Everyone |
 | Tremors | 36 s | Three earthquakes at mines, shrines or the port, each marked on the ground 6 s ahead | Everyone |
 
 Wire format: objective row kind 12 (`progress` = time-left %, `reserved[0]` = event kind, `reserved[1]` = seconds left). Bridge event `world_event` (value 1 began, 2 ended, 3 claimed). Client: `WorldEventsHud` banner and announcement, Spartan HUD marker, `event_horn` sound. Every event with a place stands in the world as itself, in every view (`client/scripts/site_props.gd`: wolf den, star in its crater, vein crystals, spring, wheat, arena, storm cloud or fair stalls over the port) and as a pulsing star on the minimap. None of it is solid.

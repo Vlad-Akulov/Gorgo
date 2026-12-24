@@ -384,6 +384,7 @@ struct Projectile {
 };
 
 struct Hero {
+    bool freezing = false;     // out in Boreas' cold
     float stone = 0;           // seconds left as stone (Gorgon's gaze)
     uint32_t id = 0;
     uint8_t owner = 0;
@@ -791,6 +792,12 @@ public:
     };
     const std::vector<TileEdit>& tile_edits() const { return edits_; }
     const std::vector<TileEdit>& flood_marks() const { return flood_; }  // ground the rivers are about to take
+    struct Fire {
+        int tx = 0, ty = 0;
+        float left = 0;
+        uint32_t id = 0;  // replication id
+    };
+    const std::vector<Fire>& fires() const { return fires_; }
     int gaze() const;   // Gorgon's eye: 0 shut (or no gaze on), 1 stirring, 2 open
     bool pigs() const;  // Circe's draught has taken hold: everyone above ground is a pig
     Vec2 work_site(PactTask task) const;          // where a great work is done
@@ -1021,11 +1028,28 @@ private:
     std::vector<TileEdit> plan_flood();
     void trim_flood(std::vector<TileEdit>& plan) const;
     void flood();
+    std::vector<Fire> fires_;
     std::vector<TileEdit> flood_;  // where the rivers are about to run
     size_t flooded_tiles_ = 0;
     bool flood_done_ = false;
     void tick_revel(WorldEvent& e, float dt);
     void share_out(int of);      // larder_: each side may lose one in `of` of its people
+    struct Return {              // one of Corinth's who cheated death, on the way back
+        uint8_t owner = 0;
+        UnitKind kind = UnitKind::Guard;
+        bool giant = false;
+        float left = 0;
+    };
+    std::vector<Return> returns_;
+    void cheat_death(const Unit& u);
+    void tick_returns(float dt);
+    void plan_walls();           // Athens' Long Walls go up at once
+    void raise_ground(std::vector<TileEdit>& plan);
+    void tick_fire(WorldEvent& e, float dt);
+    bool kindle(int tx, int ty);
+    void tick_winter(WorldEvent& e, float dt);
+    bool warm(Vec2 at) const;
+    float fire_spread_in_ = 0, fire_spark_in_ = 0, scorch_in_ = 0, cold_in_ = 0;
     void raise_dead();
     void bury(Vec2 at);          // remember where someone fell
     std::vector<Vec2> graves_;   // the latest `dead_max` of them

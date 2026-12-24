@@ -371,7 +371,7 @@ void GameServer::publish() {
         s.pitch = int16_t(std::clamp(int(h.pitch * (32767.0f / 1.5707963f)), -32767, 32767));
         s.hp = uint16_t(std::max(0, h.hp));
         s.rage = uint8_t(std::clamp(h.rage, 0, 255));
-        s.flags = (h.hurt > 0 ? kFlagHurt : 0) | (h.alive ? 0 : kFlagDead) | (h.z > sim_->map().ground_height(h.pos) + 0.05f ? kFlagAirborne : 0) | (length(h.vel) > 0.5f ? kFlagMoving : 0) | (h.bash_held ? kFlagBashHeld : 0) | (h.stone > 0 ? kFlagWindup : 0);  // (for a hero the windup bit means stone)
+        s.flags = (h.hurt > 0 ? kFlagHurt : 0) | (h.alive ? 0 : kFlagDead) | (h.z > sim_->map().ground_height(h.pos) + 0.05f ? kFlagAirborne : 0) | (length(h.vel) > 0.5f ? kFlagMoving : 0) | (h.bash_held ? kFlagBashHeld : 0) | (h.stone > 0 ? kFlagWindup : 0) | (h.freezing ? kFlagFreezing : 0);  // (for a hero the windup bit means stone)
         // while the bow is drawn the same bar fills with the draw
         s.cooldown = uint8_t(std::clamp(int((h.draw > 0 ? std::max(0.0f, 1.0f - h.draw / kBowFull) : h.javelin_cd / kJavelinPeriod) * 255.0f), 0, 255));
         s.owner = h.owner;
@@ -590,6 +590,14 @@ void GameServer::publish() {
         if (work_ids_.find(d.row) == work_ids_.end()) work_ids_[d.row] = sim_->reserve_ids(1);
         upsert(work_ids_[d.row], kTypeObjective, buf, kNodeStateSize, at, 0, Faction::None);
     }
+    for (const Sim::Fire& f : sim_->fires()) {  // kind 30
+        const Vec2 at = sim_->map().tile_center(f.tx, f.ty);
+        NodeState s;
+        s.x_cm = to_cm(at.x), s.y_cm = to_cm(at.y);
+        s.owner = kObjFire;
+        s.pack(out);
+        upsert(f.id, kTypeObjective, buf, kNodeStateSize, at, 0, Faction::None);
+    }
     for (const Sim::TileEdit& e : sim_->flood_marks()) {  // kind 28; the same id then carries the flooded tile
         const Vec2 at = sim_->map().tile_center(e.tx, e.ty);
         NodeState s;
@@ -633,13 +641,13 @@ void GameServer::publish() {
         s.pack(out);
         upsert(w.id, kTypeObjective, buf, kNodeStateSize, w.pos, 0, Faction::None);
     }
-    // Pacts: kind 9, x = the seat, y = the terms (task | boon << 4 | goal << 8 | amount << 18 | the seat's faction << 26, in hundredths), progress =
+    // Pacts: kind 9, x = the seat, y = the terms (task | boon << 5 | goal << 10 | amount << 20 | the seat's faction << 28, in hundredths), progress =
     // time left, reserved[0] = 0 offered / 1 under way / 2 done (+4 if the Gods offered it), reserved[1] = the task's count.
     const auto pact_row = [&](uint32_t row, uint8_t target, const PactTerms& t, int left_pct, int state, int done) {
         NodeState s;
         s.x_cm = to_cm(float(target));
-        s.y_cm = int32_t(uint32_t(t.task) | uint32_t(t.boon) << 4 | uint32_t(std::clamp(t.goal, 0, 1023)) << 8 | uint32_t(std::clamp(t.amount, 0, 255)) << 18 |
-                         uint32_t(sim_->player(target)->faction) << 26);
+        s.y_cm = int32_t(uint32_t(t.task) | uint32_t(t.boon) << 5 | uint32_t(std::clamp(t.goal, 0, 1023)) << 10 | uint32_t(std::clamp(t.amount, 0, 255)) << 20 |
+                         uint32_t(sim_->player(target)->faction) << 28);
         s.owner = kObjDeal;
         s.progress = uint8_t(std::clamp(left_pct, 0, 100));
         s.reserved[0] = uint8_t(state);

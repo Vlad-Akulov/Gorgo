@@ -1064,7 +1064,7 @@ void Bot::route_traders(Sim& sim, uint8_t player) {
 void Bot::do_works(Sim& sim, uint8_t player) {
     const Sim::Deal* work = nullptr;
     for (const auto& d : sim.deals())
-        if (d.active && d.target == player && d.terms.task >= PactTask::ShrineWood && d.terms.task != PactTask::BloodPrice) work = &d;  // (the Spartan's is an errand)
+        if (d.active && d.target == player && d.terms.task >= PactTask::ShrineWood && d.terms.task != PactTask::BloodPrice && d.terms.task != PactTask::HidePelts) work = &d;  // (the Spartan's is an errand)
     const PactTask task = work ? work->terms.task : PactTask::ShrineWood;
     const bool altar = task == PactTask::Sacrifice || task == PactTask::Tithe;
     for (auto it = work_hands_.begin(); it != work_hands_.end();) {
@@ -1078,6 +1078,7 @@ void Bot::do_works(Sim& sim, uint8_t player) {
         if (task == PactTask::Sacrifice) return u.kind == UnitKind::Brute;
         if (task == PactTask::Tithe) return (u.kind == UnitKind::Guard || u.kind == UnitKind::Cutthroat) && !u.giant;
         if (task == PactTask::Muster) return u.kind == UnitKind::Shieldwall || u.kind == UnitKind::Hoplite;
+        if (task == PactTask::TollSilver) return is_hired(u.kind);
         return u.kind == UnitKind::Worker;
     };
     for (const auto& [id, u] : sim.units())
@@ -1556,7 +1557,7 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
             for (const auto& [uid, u] : sim.units())
                 if (u.hp > 0 && !sim.friendly(u.owner, h.owner) && !sim.shielded(u)) nearer(u.pos, uid);
             if (id) return at(Errand::Raid, spot, 14.0f, id), plan;
-        } else if (d.terms.task == PactTask::BloodPrice) {
+        } else if (d.terms.task == PactTask::BloodPrice || (d.terms.task == PactTask::HidePelts && p.pelts > 0)) {
             return at(Errand::Beacon, sim.work_site(d.terms.task), 3.0f, 1), plan;
         } else if (d.terms.task == PactTask::Douse) {
             for (const Beacon& bc : sim.beacons())

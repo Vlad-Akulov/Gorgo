@@ -181,6 +181,49 @@ func _viewer() -> Vector3:
 	return cam.global_position if cam != null else Vector3.ZERO
 
 
+## Ground the wildfire has alight (kind 30): tongues of flame over the tile, leaping.
+const FIRE_KIND := 30
+var _fires := {}  # row id -> node
+var _flame_mesh: CylinderMesh
+
+
+func _draw_fires(w: Dictionary) -> void:
+	var live := {}
+	var t := Time.get_ticks_msec() / 110.0
+	for row in w.get("objectives", []):
+		if int(row[1]) != FIRE_KIND:
+			continue
+		var id := int(row[0])
+		live[id] = true
+		if not _fires.has(id):
+			_fires[id] = _build_fire(Vector2(float(row[2]), float(row[3])), id)
+		var flames := (_fires[id] as Node3D).get_children()
+		for i in flames.size():
+			(flames[i] as Node3D).scale.y = 0.75 + 0.35 * sin(t + i * 2.1 + id)
+	for id in _fires.keys():
+		if not live.has(id):
+			(_fires[id] as Node).queue_free()
+			_fires.erase(id)
+
+
+func _build_fire(at: Vector2, id: int) -> Node3D:
+	var root := Node3D.new()
+	add_child(root)
+	if _flame_mesh == null:
+		_flame_mesh = CylinderMesh.new()
+		_flame_mesh.top_radius = 0.0
+		_flame_mesh.bottom_radius = 1.2
+		_flame_mesh.height = 3.6
+		_flame_mesh.radial_segments = 5
+		_flame_mesh.rings = 1
+	var rng := RandomNumberGenerator.new()
+	rng.seed = id
+	for i in 7:
+		var p := at + Vector2(rng.randf_range(-3.4, 3.4), rng.randf_range(-3.4, 3.4))
+		_part(_flame_mesh, Color(1.0, 0.35 + 0.4 * rng.randf(), 0.05, 0.85), _ground_at(p) + Vector3(0, 1.8, 0), 2.5, root)
+	return root
+
+
 ## Where a great work is under way (great_works.cpp): for the shrine, posts and a stack of timber that grows as it is
 ## brought; for the sacrifice, a stone altar whose fire grows with each Brute given.
 const WORK_KIND := 29
@@ -327,6 +370,7 @@ func _process(dt: float) -> void:
 	_draw_sites(w)
 	_draw_flood(w)
 	_draw_works(w)
+	_draw_fires(w)
 	var seen := {}
 	for row in w.get("objectives", []):
 		if int(row[1]) != OMEN_KIND:

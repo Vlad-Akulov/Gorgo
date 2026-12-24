@@ -247,6 +247,7 @@ SimConfig with_post(Vec2 post, Vec2 port) {
     c.trade.post_spots = {post};
     c.trade.has_port_spot = true;
     c.trade.port_spot = port;
+    c.world_events.enabled = false;  // scripted trade: no fair or storm in the middle of it
     return c;
 }
 }  // namespace
