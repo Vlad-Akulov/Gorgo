@@ -943,6 +943,7 @@ private:
     float lean_mult(uint8_t owner) const { return lean_left_ > 0 && !gods_spare(owner) ? float(config_.gods.harvest_income_pct) / 100.0f : 1.0f; }
     // A blow from the sky at `at`: everyone of every side on the surface within `radius`, beasts and buildings included.
     bool find_prey(Vec2 from, const Faction* side, uint32_t& id, Faction& whose, Vec2& pos) const;
+    bool stomp_lands(Vec2 at) const;  // is anything the Giant would hurt under its foot?
     void god_blow(Vec2 at, float radius, int unit_damage, int hero_damage, int beast_damage, int building_damage, float stun_s);
     std::vector<Giant> giants_;
     std::vector<Whisper> whispers_;
