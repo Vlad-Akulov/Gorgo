@@ -439,14 +439,14 @@ void Bot::thebes_arms(Sim& sim, uint8_t player) {
     sim.command(player, c);
 }
 
-// ---- Pacts: a bot takes any it is offered, except one for Labyrinth treasure (it would be dropped in without meaning to go) -----------
+// ---- Pacts: a bot takes any it is offered -----------
 
 void Bot::answer_deals(Sim& sim, uint8_t player) {
     for (const auto& d : sim.deals()) {
         if (d.target != player || d.active) continue;
         Command c;
         c.type = Command::Type::Power;
-        c.building = d.terms.task == PactTask::Loot ? kDealRefuse : kDealAccept;
+        c.building = kDealAccept;
         sim.command(player, c);
         return;
     }
@@ -1290,6 +1290,33 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
     if (scarce && shop_ok && ((p.pelts > 0 && buyer_of(sim, false) != Faction::Spectator) || (p.adamant > 0 && buyer_of(sim, true) != Faction::Spectator))) {
         at(Errand::Shop, sim.shop().pos, t.shop_reach * 0.6f);
         return plan;
+    }
+    // 0a. A pact he has taken comes before wandering: hunt for it, raid for it, or put its beacons out.
+    for (const Sim::Deal& d : sim.deals()) {
+        if (d.target != player || !d.active) continue;
+        const Vec2 none{};
+        Vec2 spot = none;
+        float best = 1e30f;
+        uint32_t id = 0;
+        const auto nearer = [&](Vec2 pos, uint32_t which) {
+            if (const float r = risk(sim, pos, h.pos); r < best) best = r, spot = pos, id = which;
+        };
+        if (d.terms.task == PactTask::Monsters) {
+            for (const auto& [bid, b] : sim.beasts())
+                if (b.respawn <= 0 && b.hp > 0 && b.kind != kHydra && !in_maze(b.pos)) nearer(b.pos, bid);
+            if (id) return at(Errand::Beast, spot, 22.0f, id), plan;
+        } else if (d.terms.task == PactTask::Soldiers) {  // the thinnest crowd within a walk: he does not stand against armies
+            for (const auto& [uid, u] : sim.units())
+                if (u.hp > 0 && !sim.friendly(u.owner, h.owner) && !sim.shielded(u)) nearer(u.pos, uid);
+            if (id) return at(Errand::Raid, spot, 14.0f, id), plan;
+        } else if (d.terms.task == PactTask::Douse) {
+            for (const Beacon& bc : sim.beacons())
+                if (bc.lit && crowd_at(sim, bc.pos, 14.0f, nullptr, &h) <= 4) nearer(bc.pos, bc.id);
+            if (id) return at(Errand::Beacon, spot, 2.5f, id), plan;
+        } else if (d.terms.task == PactTask::Loot && sight_ && h.below_cd <= 0 && h.hp * 2 >= sim.hero_max_hp(player)) {
+            for (const MazePortal& m : sim.maze_portals()) nearer(m.surface, 1);
+            if (id) return at(Errand::Delve, spot, kPortalReachM * 0.8f), plan;
+        }
     }
     // 0b. The scarce economy's goods are worth a long walk: hunt the nearest beast for pelts, or delve at a mouth of the
     // Labyrinth for a bar.
