@@ -30,6 +30,15 @@ const DOCTRINES := [
 # What the scouts see the rival doing; index = the threat, which is also the id of the doctrine that answers it.
 const THREATS := ["All quiet. No rival needs answering.", "The hero is cutting your soldiers down.", "The hero has planted a Standard: it earns him Kleos.",
 	"The hero is raiding your mines.", "The Gods have cursed your harvest.", "Corinth is charging you more."]
+# Athens' stratagems (athens.h: 6, 7, 8), at their Library; one at a time, as the doctrines are.
+const STRATAGEMS := [
+	{"id": 1, "name": "Megarian Decree", "key": "Z", "symbol": "no", "silver": 8,
+		"what": "60 s: Corinth's caravans and ships cannot use the port, and your sales there pay them no fee."},
+	{"id": 2, "name": "Public Porters", "key": "X", "symbol": "grain", "silver": 5,
+		"what": "60 s: Grain carries itself from your Farms to your Workshops (or to market), so your Traders are free."},
+	{"id": 3, "name": "Arms Convoy", "key": "C", "symbol": "march", "silver": 0,
+		"what": "At once: your Workshops send Thebes the Arms they lack for a doctrine, and Thebes pay your price."},
+]
 const DOCTRINE_S := 60
 const REST_S := 25
 const SOW_ATHENS := [
@@ -310,6 +319,25 @@ func _silver_cost(amount: int) -> Array:
 	return [view.coin(), amount, int(view.me().get("bronze", 0)) < amount]
 
 
+func stratagem_card(id: int) -> Dictionary:
+	var me: Dictionary = view.me()
+	var d: Dictionary = STRATAGEMS[id - 1]
+	var active := clampi(int(me.get("doctrine", 0)), 0, 2)
+	var why := ""
+	var cost := []
+	if int(d.silver) > 0:
+		cost = [_silver_cost(int(d.silver))]
+	if id == active:
+		why = "In force now, %d s left." % doctrine_left()
+	elif active > 0:
+		why = "One stratagem at a time: %s is in force." % STRATAGEMS[active - 1].name
+	elif int(me.get("doctrine_cd", 0)) == 1:
+		why = "The Assembly rests for %d s." % maxi(0, REST_S - int((Time.get_ticks_msec() - _resting_since) / 1000.0))
+	elif int(me.get("bronze", 0)) < int(d.silver):
+		why = "Needs %d silver." % d.silver
+	return {"title": d.name, "key": d.key, "cost": cost, "body": d.what, "why": why}
+
+
 func doctrine_card(id: int) -> Dictionary:
 	var me: Dictionary = view.me()
 	var d: Dictionary = DOCTRINES[id - 1]
@@ -493,6 +521,7 @@ func _refresh() -> void:
 	if view.side_panel == null and not view.athens:
 		_update_doctrines(me)
 	elif view.side_panel == null:
+		_clock_orders(me)
 		_update_market(me)
 	var pop: int = int(me.get("pop", 0))
 	var pop_cap: int = int(me.get("pop_cap", 0))
@@ -818,16 +847,18 @@ func _update_market(_me: Dictionary) -> void:
 
 ## Why another doctrine cannot be taken now: one is in force, or the scholars rest after it.
 func doctrine_busy() -> String:
+	if view.athens:
+		var held := clampi(int(view.me().get("doctrine", 0)), 0, 2)
+		return "%s is in force: one stratagem at a time." % STRATAGEMS[held - 1].name if held > 0 else "The Assembly is still resting from the last stratagem."
 	var active := clampi(int(view.me().get("doctrine", 0)), 0, 5)
 	if active > 0:
 		return "%s is in force: one doctrine at a time." % DOCTRINES[active - 1].name
 	return "Your scholars are still resting from the last doctrine."
 
-## The advised doctrine glows gold and the one in force green, with its seconds; a new threat is said once.
-func _update_doctrines(me: Dictionary) -> void:
+## When the order in force began and when the rest after it did, for their countdowns.
+func _clock_orders(me: Dictionary) -> void:
 	var active := clampi(int(me.get("doctrine", 0)), 0, 5)
 	var resting := int(me.get("doctrine_cd", 0)) == 1
-	var advised := clampi(int(me.get("threat", 0)), 0, 5)
 	var now := Time.get_ticks_msec()
 	if active != _doctrine_seen:
 		_doctrine_seen = active
@@ -835,6 +866,14 @@ func _update_doctrines(me: Dictionary) -> void:
 	if resting != _was_resting:
 		_was_resting = resting
 		_resting_since = now
+
+
+## The advised doctrine glows gold and the one in force green, with its seconds; a new threat is said once.
+func _update_doctrines(me: Dictionary) -> void:
+	_clock_orders(me)
+	var active := clampi(int(me.get("doctrine", 0)), 0, 5)
+	var resting := int(me.get("doctrine_cd", 0)) == 1
+	var advised := clampi(int(me.get("threat", 0)), 0, 5)
 	if advised != _threat_seen:
 		_threat_seen = advised
 		if advised > 0 and active == 0:

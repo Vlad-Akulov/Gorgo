@@ -208,6 +208,14 @@ bool Sim::trade_at(Unit& u, uint32_t id) {
             const int load = u.cargo + (caravan ? u.timber : 0);
             if (load <= 0) return true;
             if (world_event_active(WorldEventKind::SeaStorm)) return false;  // the port is shut: wait out the storm
+            if (caravan && decreed()) {  // turned away: it waits for the Decree to lapse
+                if (!u.turned_away)
+                    for (Player& p : players_)
+                        if (p.faction == Faction::Athens) p.doctrine_tally += 1;
+                u.turned_away = true;
+                return false;
+            }
+            if (caravan) u.turned_away = false;
             if (caravan) {  // Corinth's own caravan: no fee, double the margin, and the margin counts toward their Deed
                 const int margin = std::max(0, t.port_bronze - t.post_buy_price);
                 const int pay = sale_pay(u.owner, load * (t.port_bronze + margin) * event_pct(WorldEventKind::MarketDay) / 100);

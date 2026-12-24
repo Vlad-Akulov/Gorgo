@@ -295,7 +295,7 @@ TEST(doctrines_and_city_orders_need_a_library_in_the_scarce_economy) {
     dear.building = kArmsPolicyAct + uint32_t(ArmsPolicy::Dear);
     market.building = kForgeAct + 1;
     CHECK(r.sim.command(r.th, phalanx) == CommandResult::Locked);
-    CHECK(r.sim.command(r.at, dear) == CommandResult::Locked);
+    CHECK(r.sim.command(r.at, dear) == CommandResult::Ok);  // the price of Arms is set at the Workshop
     CHECK(r.sim.command(r.at, market) == CommandResult::Ok);  // where the Grain goes is trade, and needs none
     CHECK_EQ(r.p(r.th).arms, 2);  // nothing is paid for a refusal
 
@@ -320,7 +320,6 @@ TEST(doctrines_and_city_orders_need_a_library_in_the_scarce_economy) {
     CHECK(r.sim.library_of(r.th) != 0);
     CHECK(r.sim.library_of(r.at) != 0);
     CHECK(r.sim.command(r.th, phalanx) == CommandResult::Ok);
-    CHECK(r.sim.command(r.at, dear) == CommandResult::Ok);
 }
 
 TEST(bot_cities_raise_libraries) {
@@ -333,4 +332,102 @@ TEST(bot_cities_raise_libraries) {
     }
     CHECK(r.sim.library_of(r.th) != 0);
     CHECK(r.sim.library_of(r.at) != 0);
+}
+
+namespace {
+
+// A scarce match with Athens' Library standing and silver to spend.
+void athens_library(Rig& r) {
+    Building b;
+    b.id = r.sim.reserve_ids(1);
+    b.kind = BuildingKind::Library;
+    b.faction = Faction::Thebes;
+    b.owner = r.at;
+    b.pos = r.town(r.at) + Vec2{9.0f, 0};
+    b.hp = 500;
+    r.sim.add_building_for_tests(b);
+    r.p(r.at).bronze = 100;
+}
+
+CommandResult stratagem(Rig& r, uint32_t which) {
+    Command c;
+    c.type = Command::Type::Trade;
+    c.building = which;
+    return r.sim.command(r.at, c);
+}
+
+uint32_t first_of(Rig& r, uint8_t owner, BuildingKind kind) {
+    for (const auto& [id, b] : r.sim.buildings())
+        if (b.owner == owner && b.kind == kind) return id;
+    return 0;
+}
+
+}  // namespace
+
+TEST(athenian_stratagems_need_the_library_and_hold_one_at_a_time) {
+    Rig r;
+    r.p(r.at).bronze = 100;
+    CHECK(stratagem(r, kPublicPorters) == CommandResult::Locked);
+    athens_library(r);
+    CHECK(stratagem(r, kPublicPorters) == CommandResult::Ok);
+    CHECK_EQ(r.p(r.at).bronze, 100.0 - r.sim.config().stratagem.porters_silver);
+    CHECK(stratagem(r, kMegarianDecree) == CommandResult::QueueFull);
+    CHECK_EQ(r.sim.doctrine_of(r.at), int(kPublicPorters));
+    r.run(r.sim.config().doctrine.duration_s + 1);
+    CHECK_EQ(r.sim.doctrine_of(r.at), 0);
+    r.run(r.sim.config().doctrine.cooldown_s + 1);
+    CHECK(stratagem(r, kMegarianDecree) == CommandResult::Ok);
+    CHECK(r.sim.decreed());
+}
+
+TEST(public_porters_carry_grain_to_the_workshop_with_no_trader) {
+    Rig r;
+    athens_library(r);
+    const uint32_t farm = first_of(r, r.at, BuildingKind::Farm), shop = first_of(r, r.at, BuildingKind::Workshop);
+    CHECK(farm != 0 && shop != 0);
+    r.sim.give_grain_to_farm_for_tests(farm, 6);
+    CHECK(stratagem(r, kPublicPorters) == CommandResult::Ok);
+    r.run(20);
+    const Building& w = r.sim.buildings().at(shop);
+    CHECK_EQ(r.sim.buildings().at(farm).stock, 0);
+    CHECK(w.input + w.stock * r.sim.config().athens.grain_per_arm >= 5);  // taken in, and worked into Arms
+}
+
+TEST(megarian_decree_turns_corinths_caravans_from_the_port) {
+    Rig r;
+    athens_library(r);
+    const uint32_t cart = r.sim.spawn_unit_for_tests(r.me, UnitKind::Trader, r.sim.port().pos);
+    r.sim.give_cargo_for_tests(cart, 3);
+    CHECK(stratagem(r, kMegarianDecree) == CommandResult::Ok);
+    const double before = r.p(r.me).bronze;
+    CHECK(r.order(r.me, {cart}, r.sim.port().pos) == CommandResult::Ok);
+    r.run(20);
+    CHECK_EQ(r.sim.units().at(cart).cargo, 3);
+    CHECK_EQ(r.p(r.me).bronze, before);
+    r.run(r.sim.config().doctrine.duration_s);  // it lapses, and the waiting cargo is sold
+    CHECK_EQ(r.sim.units().at(cart).cargo, 0);
+    CHECK(r.p(r.me).bronze > before);
+}
+
+TEST(arms_convoy_sends_thebes_what_a_doctrine_takes) {
+    Rig r;
+    athens_library(r);
+    const uint32_t shop = first_of(r, r.at, BuildingKind::Workshop);
+    r.p(r.th).bronze = 100;
+    CHECK(stratagem(r, kArmsConvoy) == CommandResult::CannotAfford);  // the Workshop is empty
+    r.sim.give_stock_for_tests(shop, 5);
+    const double paid = r.p(r.at).bronze;
+    CHECK(stratagem(r, kArmsConvoy) == CommandResult::Ok);
+    CHECK_EQ(r.p(r.th).arms, 2);
+    CHECK_EQ(r.sim.buildings().at(shop).stock, 3);
+    CHECK_EQ(r.p(r.at).bronze, paid + 2 * r.sim.workshop_arm_price());
+}
+
+TEST(the_athenian_bot_takes_a_stratagem) {
+    Rig r;
+    athens_library(r);
+    r.sim.give_grain_to_farm_for_tests(first_of(r, r.at, BuildingKind::Farm), 8);
+    Bot athens(3);
+    athens.think(r.sim, r.at);
+    CHECK(r.sim.doctrine_of(r.at) != 0);
 }

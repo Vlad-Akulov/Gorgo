@@ -326,6 +326,23 @@ void Bot::think_athens(Sim& sim, uint8_t player) {
         ask.building = kArmsPolicyAct + uint32_t(want);
         sim.command(player, ask);
     }
+    // The Library's stratagems (one at a time, after a rest): shut the port on a Corinth that is level or ahead, send a
+    // short Thebes their Arms, or set the porters on full Farms.
+    if (sim.may_order_city(player) && p.doctrine_left <= 0 && p.doctrine_cd <= 0) {
+        int grain = 0;
+        for (const auto& [id, b] : sim.buildings()) grain += b.owner == player && b.hp > 0 && b.kind == BuildingKind::Farm ? b.stock : 0;
+        auto order = [&](uint32_t which) {
+            Command c;
+            c.type = Command::Type::Trade;
+            c.building = which;
+            return sim.command(player, c) == CommandResult::Ok;
+        };
+        const StratagemConfig& st = sim.config().stratagem;
+        const bool rival = sim.kleos(Faction::Merchants) > 0 && sim.kleos(Faction::Merchants) >= sim.kleos(Faction::Athens);
+        bool done = rival && p.bronze >= 2 * st.decree_silver && order(kMegarianDecree);
+        if (!done && sim.kleos(Faction::Thebes) <= sim.kleos(Faction::Athens) + 30) done = order(kArmsConvoy);
+        if (!done && grain >= 6 && p.bronze >= 2 * st.porters_silver) order(kPublicPorters);
+    }
     // A festival run by a harmless Corinth is worth selling into.
     const bool market = sim.merchant().festival_left > 0 && sim.kleos(Faction::Merchants) <= sim.kleos(Faction::Athens);
     if (p.market_first != market) {

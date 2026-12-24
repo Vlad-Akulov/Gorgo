@@ -19,7 +19,7 @@ const SPECS_ATHENS := [
 	{"kind": 8, "key": "N", "name": "Workshop", "what": "Turns Grain into Arms; raises Pikemen"},
 	{"kind": 9, "key": "K", "name": "Tannery", "what": "Works pelts into gear for Pikemen"},
 	{"kind": 10, "key": "M", "name": "Craftsman", "what": "Workers refine raw adamantium"},
-	{"kind": 12, "key": "L", "name": "Library", "what": "Set what Thebes pay for Arms"},
+	{"kind": 12, "key": "L", "name": "Library", "what": "Athens' stratagems are taken here"},
 ]
 
 const IconButton := preload("res://scripts/ui/icon_button.gd")

@@ -195,8 +195,8 @@ func _on_event(ev: Variant) -> void:
 		"bought": play("coins", null)
 		"doctrine":  # heard by Thebes and by whoever it is aimed at; to anyone else it is only a line of news
 			var id := int(ev.get("a", 0))
-			var at_me: int = {1: Net.FACTION_SPARTA, 2: Net.FACTION_SPARTA, 3: Net.FACTION_SPARTA, 4: Net.FACTION_GODS, 5: Net.FACTION_MERCHANTS}.get(id, -1)
-			if int(Net.me_faction) == Net.FACTION_THEBES or (value == 1 and int(Net.me_faction) == at_me):
+			var at_me: int = {1: Net.FACTION_SPARTA, 2: Net.FACTION_SPARTA, 3: Net.FACTION_SPARTA, 4: Net.FACTION_GODS, 5: Net.FACTION_MERCHANTS, 6: Net.FACTION_MERCHANTS, 8: Net.FACTION_THEBES}.get(id, -1)
+			if int(Net.me_faction) == (Net.FACTION_ATHENS if id > 5 else Net.FACTION_THEBES) or (value == 1 and int(Net.me_faction) == at_me):
 				play("horn" if value == 1 else "gong", null, -3.0 if value == 1 else -10.0)
 		"arms_bought": play("coins", at)
 		"guard_hired", "import_landed": play("coins", at)

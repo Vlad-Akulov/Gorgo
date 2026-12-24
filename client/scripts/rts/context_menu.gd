@@ -230,12 +230,14 @@ func _library() -> Dictionary:
 	var me: Dictionary = view.me()
 	var hud = view.hud
 	if view.athens:
-		var policy := clampi(_flag("arms_policy"), 0, 2)
-		for act in [1, 2]:
-			var row := _row("arms", "%s  Arms" % ("Z" if act == 1 else "X"), view.arms_policy.bind(act), act - 1 == policy, "", str(view.arm_price(act - 1)))
-			row["card"] = hud.price_card.bind(act)
+		var held := clampi(int(me.get("doctrine", 0)), 0, 2)
+		for d: Dictionary in hud.STRATAGEMS:
+			var id: int = d.id
+			var badge := "%ds" % hud.doctrine_left() if id == held else str(d.silver if int(d.silver) > 0 else "")
+			var row := _row(d.symbol, "%s  %s" % [d.key, d.name], view.stratagem.bind(id), id == held, str(hud.stratagem_card(id).why), badge)
+			row["card"] = hud.stratagem_card.bind(id)
 			rows.append(row)
-		return {"title": "Library", "note": "Set what Thebes pay for an Arm.", "rows": rows}
+		return {"title": "Library", "note": "Stratagems, one at a time; each holds for 60 s, then the Assembly rests.", "rows": rows}
 	var active := clampi(int(me.get("doctrine", 0)), 0, 5)
 	var advised := clampi(int(me.get("threat", 0)), 0, 5)
 	for d: Dictionary in hud.DOCTRINES:
@@ -261,7 +263,12 @@ func _athens(what: String) -> Dictionary:
 			_pact_rows(rows)
 		"workshop":
 			title = "Workshop"
-			note = "Thebes pay %d Silver for an Arm. Set the price at your Library." % view.arm_price(clampi(_flag("arms_policy"), 0, 1))
+			note = "What Thebes pay for an Arm."
+			var policy := clampi(_flag("arms_policy"), 0, 2)
+			for act in [1, 2]:
+				var price := _row("arms", "%s  Arms" % ("Z" if act == 1 else "X"), view.arms_policy.bind(act), act - 1 == policy, "", str(view.arm_price(act - 1)))
+				price["card"] = view.hud.price_card.bind(act)
+				rows.append(price)
 			rows.append(_grain_row())
 			rows.append(_relations_row("Thebes"))
 			_pact_rows(rows)

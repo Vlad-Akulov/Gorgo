@@ -60,6 +60,16 @@ struct AthensConfig {
 
 namespace gorgo::game {
 
+// Athens' stratagems (docs/features/library.md), taken at their Library: Command::Type::Trade with building = one of these.
+// They follow the doctrines' numbers (1 to 5), share their one-at-a-time rule, length and rest, and every number is a guess.
+inline constexpr uint32_t kMegarianDecree = 6;  // the port is shut to Corinth, and Athens' sales there pay no fee
+inline constexpr uint32_t kPublicPorters = 7;   // Grain carries itself from the Farms to the Workshops or to market
+inline constexpr uint32_t kArmsConvoy = 8;      // at once: Arms from the Workshops to Thebes, up to one doctrine's worth
+struct StratagemConfig {
+    int decree_silver = 90, porters_silver = 60;
+    float porter_s = 2.0f;             // a Farm's Grain leaves one at a time, this often
+};
+
 enum class ArmsPolicy : uint8_t { Fair = 0, Dear = 1 };
 inline constexpr uint32_t kArmsPolicyAct = 11;  // Command::Type::Trade from Athens: building = this + ArmsPolicy
 inline constexpr uint32_t kRationsAct = 23;     // ... : this = sell Athenian Grain at the port, this + 1 = bring it home to eat

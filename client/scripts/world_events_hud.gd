@@ -98,6 +98,7 @@ const LAST_SECS := 120          # the clock warning
 const CLOSE_PCT := 80           # a side this far to the goal is announced, once
 const RACE := [["Sparta", "sparta", 1], ["Thebes", "thebes", 2], ["Athens", "athens", 8], ["Corinth", "merchants", 5]]
 const DOCTRINE_NAMES := ["", "Phalanx", "Sappers", "Hounds", "Hecatomb", "Smugglers"]
+const STRATAGEM_NAMES := {6: "Megarian Decree", 7: "Public Porters", 8: "Arms Convoy"}  # Athens' (athens.h)
 
 
 func _ready() -> void:
@@ -229,9 +230,16 @@ func _on_cue(ev: Dictionary) -> void:
 	var red := Color(1.0, 0.45, 0.35)
 	match t:
 		"doctrine_result":
+			if mine and a == 6:
+				_say("The Megarian Decree has lapsed: %d caravan%s turned away" % [value, "" if value == 1 else "s"], gold, URGENT)
+			elif mine and a == 7:
+				_say("The Public Porters are done: they carried %d Grain" % value, gold, URGENT)
 			if mine and a >= 1 and a < DOCTRINE_NAMES.size():
 				_say(doctrine_result(a, value), gold if (value > 0 or a == 5) else UiKit.MUTED, URGENT)
 		"doctrine":
+			if STRATAGEM_NAMES.has(a):
+				_stratagem(a, value, mine, f, gold, red)
+				return
 			if a < 1 or a >= DOCTRINE_NAMES.size():
 				return
 			if value == 2:
@@ -689,6 +697,22 @@ func _refresh() -> void:
 		_about = {"title": str(NAMES[kind]).capitalize(), "body": body}
 		break
 	_banner.visible = shown
+
+
+## An Athenian stratagem begins (value 1) or ends.
+func _stratagem(id: int, value: int, mine: bool, f: int, gold: Color, red: Color) -> void:
+	if value != 1:
+		if id == 6 and f == Net.FACTION_MERCHANTS:
+			_say("The Megarian Decree has lapsed: the port is yours again", gold)
+		return
+	if mine:
+		_say(STRATAGEM_NAMES[id] + (": sent to Thebes" if id == 8 else " is in force"), gold, URGENT)
+	elif id == 6 and f == Net.FACTION_MERCHANTS:
+		_say("Athens pass the Megarian Decree: the port is shut to you for 60 s", red, URGENT)
+	elif id == 8 and f == Net.FACTION_THEBES:
+		_say("Athens' Arms convoy arrives: enough for a doctrine", gold, URGENT)
+	elif id == 6:
+		_say("Athens shut the port to Corinth", UiKit.MUTED)
 
 
 ## What a doctrine that has just ended did for Thebes (`value` as in Event::Type::DoctrineResult).
