@@ -1157,6 +1157,12 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 							if kept.has(k):
 								e[k] = kept[k]
 				e["max_hp"] = 100  # beasts send their health as a percentage
+				e["span"] = FpsModels.BEAST_SPANS.get(bk, Vector2.ZERO)
+				if bk >= 8 and ((int(o[5]) >> 2) & 3) != 0:
+					e["span"] = Vector2.ZERO  # on the wing
+				if e["span"] != Vector2.ZERO:  # over a dip its ends rest on the banks, not in them
+					var ahead := Vector3(-sin(e["yaw"]), 0, -cos(e["yaw"])) * (e["span"] as Vector2).x
+					pos.y = maxf(pos.y, (_gy(pos.x + ahead.x, pos.z + ahead.z) + _gy(pos.x - ahead.x, pos.z - ahead.z)) * 0.5)
 				var prev: Vector3 = e["target"]
 				var d := pos - prev
 				# a monster gathering or striking keeps its aim: shouldered back by the Spartan, it must not turn its back
@@ -1400,6 +1406,27 @@ func _hurt_by(me: Vector2) -> void:
 
 
 ## The bridge names event types ("fire", "hit", ...); the fake world uses the numbers.
+## A long body follows the ground under it: nose to tail and flank to flank (two-legged ones have no span and stay
+## upright). Added to whatever lean the frame has already given it.
+func _lie_on_slope(e: Dictionary, node: Node3D, dt: float) -> void:
+	var span: Vector2 = e["span"]  # half its length, half its width
+	var want := Vector2.ZERO
+	if span != Vector2.ZERO:
+		var at := node.position
+		var ahead := Vector3(-sin(node.rotation.y), 0, -cos(node.rotation.y)) * span.x
+		var right := Vector3(cos(node.rotation.y), 0, -sin(node.rotation.y)) * span.y
+		want.x = atan2(_gy(at.x + ahead.x, at.z + ahead.z) - _gy(at.x - ahead.x, at.z - ahead.z), 2.0 * span.x)
+		want.y = atan2(_gy(at.x + right.x, at.z + right.z) - _gy(at.x - right.x, at.z - right.z), 2.0 * span.y)
+		want = want.clampf(-0.6, 0.6)
+	var slope: Vector2 = (e.get("slope", want) as Vector2).lerp(want, 1.0 - exp(-dt * 10.0))
+	e["slope"] = slope
+	if not e.has("winding"):  # (a winding body's lean was set afresh just above)
+		node.rotation.x = 0.0
+		node.rotation.z = 0.0
+	node.rotation.x += slope.x
+	node.rotation.z += slope.y
+
+
 func _gy(x: float, y: float) -> float:
 	return _map_view.call("height_at", x, y) if _map_view != null else 0.0
 
@@ -1681,6 +1708,8 @@ func _process(dt: float) -> void:
 			node.scale.y = float(e["tall"]) * (1.0 + 0.22 * float(e["rear"]))
 			var shake := sin(Time.get_ticks_msec() * 0.045) * 0.09 * float(e["rear"])
 			node.rotation.z = shake + (0.3 if e.get("winded", false) else 0.0)  # winded: listing, spent
+		if e.has("span"):
+			_lie_on_slope(e, node, dt)
 		if e.has("anim") and e["anim"] != null:
 			UnitMotion.drive(e, dt, int(e.get("order", 0)), int(e.get("hp_now", 1)), e.get("busy", false) and str(e.get("tag", "")).begins_with("unit4 ") and UnitMotion.at_work(node, _work_sites))
 	for f in _fx:
