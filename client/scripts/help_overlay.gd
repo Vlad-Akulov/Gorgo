@@ -36,7 +36,7 @@ const SPARTA := {
 
 const ATHENS := {
 	"title": "ATHENS: the City League",
-	"goal": "Win by trade: be first to the Kleos goal, or have the most when the clock runs out. Every Grain sold at the port or to Thebes is 1 Kleos, every Arm sold to Thebes 3. Farms grow Grain, Workshops turn 2 Grain into an Arm, and each Hoplite needs one.",
+	"goal": "Win by trade: be first to the Kleos goal, or have the most when the clock runs out. Every 4 Grain sold at the port or to Thebes are 5 Kleos, every Arm sold to Thebes 4. Farms grow Grain, Workshops turn 2 Grain into an Arm, and each Hoplite needs one.",
 	"controls": [
 		["Left click / drag", "Select a unit, or drag a box; double-click: all of that kind"],
 		["Right click", "Move, attack or set to work. On a Trader: fighters escort it"],

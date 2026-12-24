@@ -151,7 +151,7 @@ func _athens(what: String) -> Dictionary:
 			rows = [_hire_row(), _offering_row()]
 		"port":
 			title = "Port"
-			note = "Every Grain sold here is 1 Kleos."
+			note = "Every 4 Grain sold here are 5 Kleos."
 			rows = [_grain_row()]
 		"guard":
 			title = "Guard"

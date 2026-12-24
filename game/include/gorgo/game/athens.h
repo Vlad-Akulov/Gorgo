@@ -41,6 +41,7 @@ struct AthensConfig {
     float arms_policy_cooldown_s = 20.0f;
     int grain_per_kleos = 2;           // Grain sold at the port or to Thebes, per Kleos
     int arm_kleos = 1;                 // Kleos for each Arm sold to Thebes
+    float grain_weight = 1.0f;         // each Grain sold counts for this many toward the next Kleos
     int port_bonus_pct = 25;           // Athenian ships get this much more at the port
     int argo_grain = 2;                // the Argo draws this much Grain per turn from Athenian Farms ...
     int argo_bonus_ap = 3;             // ... for this many extra action points per unit

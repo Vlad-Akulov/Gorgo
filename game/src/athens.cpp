@@ -118,7 +118,7 @@ void Sim::athens_sale(int grain, int arms) {
     if (!athens_present()) return;
     const AthensConfig& a = config_.athens;
     const int per = std::max(1, a.grain_per_kleos);
-    athens_grain_progress_ += grain;
+    athens_grain_progress_ += float(grain) * a.grain_weight;
     const int whole = int(athens_grain_progress_ / per);
     athens_grain_progress_ -= whole * per;
     const int k = whole + arms * a.arm_kleos;

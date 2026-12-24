@@ -680,7 +680,7 @@ func _update_scoring(m: Dictionary, me: Dictionary) -> void:
 	var growth := int(m.get("growth", 0))
 	scoring_label.text = "\n".join([
 		"Standing Kleos",
-		"Mines held: %d  (1 each per 100 s%s)" % [int(m.get("mines", 0)), ", after the build-up" if building_up else ""],
+		"Mines held: %d  (1 each per 60 s%s)" % [int(m.get("mines", 0)), ", after the build-up" if building_up else ""],
 		"Watch-fires lit: %d  (1 each per 20 s)" % fires,
 		"Built and raised: %s%s" % [str(growth / 2), ".5" if growth % 2 == 1 else ""],
 		"Buildings 1 to 5, units 0.5 to 3 (Esc)",
@@ -699,7 +699,7 @@ func _update_market(me: Dictionary) -> void:
 	for i in policy_buttons.size():
 		policy_buttons[i].self_modulate = Color(0.5, 1.9, 0.6) if i == policy else Color.WHITE
 	var arms := int(me.get("arms", 0))
-	var sale: String = "Thebes pay %d silver and 3 Kleos for each they fetch from a Workshop." % view.arm_price(policy) if policy < 2 else "Trade with Thebes is shut: they must smuggle Arms in through the Exchange, and you earn nothing from it."
+	var sale: String = "Thebes pay %d silver and 4 Kleos for each they fetch from a Workshop." % view.arm_price(policy) if policy < 2 else "Trade with Thebes is shut: they must smuggle Arms in through the Exchange, and you earn nothing from it."
 	var timber: String = "No Theban timber while you are enemies." if int(view.match_state().get("timber_refused", 0)) == 1 else "With Theban timber a Workshop gets 2 Arms from 2 Grain (your Traders fetch it)."
 	doctrine_label.text = "Market: %d Arm%s ready. %s\n%s\nEvery Grain sold at the port or to Thebes is 1 Kleos." % [arms, "" if arms == 1 else "s", sale, timber]
 

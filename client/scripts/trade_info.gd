@@ -9,15 +9,15 @@ const ROUTES := [
 	["Trade post ↔ Trade post", "Thebes, Athens", "Free silver on each arrival: 1 per 150 m between them (neighbours pay none). Goods still go: buy 1, sell 1 or 2."],
 	["Trade post ↔ Exchange", "Thebes, Athens", "Free silver on each arrival, more: 1 per 60 m. Exchange goods ride along to the post. The Spartan crosses this road."],
 	["Exchange → Port", "Thebes, Athens", "Only goods the Spartan has sold there. Pay 1 silver a good (Merchants may ask 2), the port pays 2."],
-	["Athenian Farm → Port", "Thebes", "Pay Athens 1 silver a Grain (1 Kleos to Athens), the port pays you 2."],
+	["Athenian Farm → Port", "Thebes", "Pay Athens 1 silver a Grain (Athens get 5 Kleos per 4), the port pays you 2."],
 	["Athenian Farm → your tooth field", "Thebes", "Pay 1 silver a Grain. Eaten: your units heal 2 health a second, 12 s for each Grain."],
-	["Your Farm → Port", "Athens", "Free Grain, the port pays 2.5 each, and 1 Kleos each."],
+	["Your Farm → Port", "Athens", "Free Grain, the port pays 2.5 each, and 5 Kleos per 4."],
 	["Your Farm → Workshop", "Athens", "Free Grain. The Workshop turns 2 Grain into 1 Arm (2 Arms if it has timber)."],
 	["Theban Sawmill → Workshop", "Athens", "Pay Thebes 1 silver a wood, 3 a load. Thebes always keep 2."],
 ]
 const OTHER_TITLE := "Other trades"
 const OTHER := [
-	["Athenian Workshop → Theban unit (H)", "Thebes, Athens", "Thebes pay 4 silver an Arm (6 if Athens ask dear). Athens get 3 Kleos. Enemies: 8 at the Exchange, to the Merchants."],
+	["Athenian Workshop → Theban unit (H)", "Thebes, Athens", "Thebes pay 4 silver an Arm (6 if Athens ask dear). Athens get 4 Kleos. Enemies: 8 at the Exchange, to the Merchants."],
 	["Goods → Exchange / post / port", "Spartan (T)", "4 / 5 / 6 Drachma a good. At the Exchange the Merchants pay 3 silver and stock it."],
 	["Goods → a city's Trader (T)", "Spartan", "7 Drachma a good, and the city pays 1 silver."],
 	["Pelts → a city, at the Exchange", "Spartan (T)", "15 Drachma, the city pays 2 silver and its Tannery arms spearmen. A city friendly to Sparta pays 4, you get 22."],

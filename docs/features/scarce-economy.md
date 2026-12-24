@@ -31,6 +31,6 @@ Trade: an Arm 4s, Grain at a Farm 1s. All numbers live in `game/src/economy.cpp`
 ## Kleos for trade
 
 Thebes score for what stands and the Spartan for what falls. Athens and the Merchants have only their sales, and trade here
-is small, so each counts for more: Athens get 1 Kleos per Grain sold and 3 per Arm sold to Thebes, and the Merchants 1 per
+is small, so each counts for more: Athens get 5 Kleos per 4 Grain sold and 4 per Arm sold to Thebes, and the Merchants 1 per
 6 Silver of profit (`apply_scarce` in `game/src/economy.cpp`). Bringing down the Spartan is worth 30 to Thebes (less each
 later death). The numbers come from a few bot-only matches, not from people playing.
