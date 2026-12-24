@@ -839,6 +839,11 @@ func _test_sparta() -> void:
 	hook = Callable()
 	await frames(20)
 	await deals()
+	# posts, watch-fires and the Labyrinth's doors stand on the ground, hill or no hill
+	var standing: Array = view._post_marks.values()
+	standing.append_array(view._maze._doors.get_children().filter(func(c: Node3D) -> bool: return c.position.x < 2048.0))
+	var sunk := standing.filter(func(n: Node3D) -> bool: return absf(n.position.y - view._gy(n.position.x, n.position.z)) > 0.1)
+	expect("%d posts, fires and doors stand on the ground (%d do not)" % [standing.size(), sunk.size()], not standing.is_empty() and sunk.is_empty())
 	await help_toggles(view._help)
 	var sfx: Node = root.get_node("Sfx")
 	var on: bool = sfx.enabled
