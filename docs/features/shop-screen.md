@@ -7,6 +7,8 @@ on, so it also closes when he is hurt.
   tie, the city that is behind). Each thing also has its own button. Upgrades and weapons are cards; the reroll and,
   from season 4, the loot sit below them.
 - **At a post, the dock or a Theban Trader:** it only buys goods.
+- **The amounts are what you get.** A buyer short of silver or room takes only some (the button says "2 of 6"), and the
+  Gods' bad harvest and the fair at the port are counted in. The server sends the counts (`Sim::sale_room`).
 
 ## Trading in safety
 

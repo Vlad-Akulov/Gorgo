@@ -13,6 +13,18 @@ bool Sim::offers_conduct(uint8_t city) const {
 int Sim::armour_level(uint8_t player) const { return player < players_.size() ? (std::min(players_[player].gear, config_.tannery.max_gear) + 1) / 2 : 0; }
 int Sim::march_level(uint8_t player) const { return player < players_.size() ? std::min(players_[player].gear, config_.tannery.max_gear) / 2 : 0; }
 
+int Sim::pelts_taken(const Player& seller, const Player& city) const {
+    const TanneryConfig& t = config_.tannery;
+    const int room = t.max_gear + t.spare_pelts - city.gear - city.pelts;  // past full gear, only a few for shields
+    const int price = t.pelt_price * (offers_conduct(city.index) ? 2 : 1);
+    return std::max(0, std::min({seller.pelts, room, int(city.bronze) / std::max(1, price)}));
+}
+
+int Sim::bars_taken(const Player& seller, const Player& city, double already_spent) const {
+    const int price = config_.adamant.price * (offers_conduct(city.index) ? 2 : 1);
+    return std::max(0, std::min(seller.adamant, int(city.bronze - already_spent) / std::max(1, price)));
+}
+
 CommandResult Sim::sell_pelts(uint8_t player_index, Faction to) {
     Player& p = players_[player_index];
     if (p.pelts <= 0) return CommandResult::Invalid;
@@ -21,11 +33,10 @@ CommandResult Sim::sell_pelts(uint8_t player_index, Faction to) {
         if (q.faction == to) city = &q;
     if (!city) return CommandResult::Invalid;
     const TanneryConfig& t = config_.tannery;
-    const int room = t.max_gear + t.spare_pelts - city->gear - city->pelts;  // past full gear, only a few for shields
-    if (room <= 0) return CommandResult::Invalid;
+    if (t.max_gear + t.spare_pelts - city->gear - city->pelts <= 0) return CommandResult::Invalid;
     const bool safe = offers_conduct(city->index);
     const int price = t.pelt_price * (safe ? 2 : 1);
-    const int n = std::min({p.pelts, room, int(city->bronze) / std::max(1, price)});
+    const int n = pelts_taken(p, *city);
     if (n <= 0) return CommandResult::CannotAfford;  // that city cannot pay for even one
     city->bronze -= double(n) * price;
     city->pelts += n;
@@ -48,7 +59,7 @@ CommandResult Sim::sell_adamant(uint8_t player_index, Faction to) {
     const AdamantConfig& a = config_.adamant;
     const bool safe = offers_conduct(city->index);
     const int price = a.price * (safe ? 2 : 1);
-    const int n = std::min(p.adamant, int(city->bronze) / std::max(1, price));
+    const int n = bars_taken(p, *city, 0);
     if (n <= 0) return CommandResult::CannotAfford;
     city->bronze -= double(n) * price;
     city->adamant = std::min(255, city->adamant + n);

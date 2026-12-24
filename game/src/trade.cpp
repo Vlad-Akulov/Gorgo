@@ -309,6 +309,64 @@ CommandResult Sim::loot_shop(uint8_t player_index) {
     return CommandResult::Ok;
 }
 
+int Sim::goods_to_merchants(const Player& seller) const {
+    if (!has_merchants()) return seller.goods;
+    const MerchantConfig& mc = config_.merchants;
+    int n = seller.goods;
+    for (const Player& q : players_)
+        if (q.faction == Faction::Merchants) n = std::min({n, int(q.bronze) / std::max(1, mc.goods_buy_silver), mc.warehouse_cap - merchant_.warehouse});
+    return std::max(0, n);
+}
+
+int Sim::goods_to_trader(const Player& seller, const Unit& trader) const {
+    const TradeConfig& t = config_.trade;
+    const Player& buyer = players_[trader.owner];
+    return std::max(0, std::min({seller.goods, t.trader_cargo_cap - trader.cargo, int(buyer.bronze) / std::max(1, t.trader_buy_bronze)}));
+}
+
+const TradePost* Sim::post_in_reach(Vec2 at) const {
+    const float reach = config_.trade.spartan_market_reach;
+    const TradePost* tp = nullptr;
+    for (const TradePost& q : posts_)
+        if (distance(q.pos, at) <= reach && (!tp || distance(q.pos, at) < distance(tp->pos, at))) tp = &q;
+    if (tp && port_.exists() && distance(port_.pos, at) <= reach && distance(port_.pos, at) < distance(tp->pos, at)) return nullptr;
+    return tp;
+}
+
+Sim::SaleRoom Sim::sale_room(uint8_t player_index) const {
+    SaleRoom out;
+    if (player_index >= players_.size()) return out;
+    const Player& p = players_[player_index];
+    const Hero* h = nullptr;
+    if (const auto it = heroes_.find(p.hero); it != heroes_.end()) h = &it->second;
+    if (p.faction != Faction::Sparta || !h || !h->alive || in_maze(h->pos)) return out;
+    out.lean = lean_mult(player_index) < 1.0f;
+    const TradeConfig& t = config_.trade;
+    // The same buyer the trading screen names: the Exchange, else the nearest Trader, else a post or the dock.
+    const Unit* trader = nullptr;
+    for (const auto& [id, u] : units_)
+        if (u.kind == UnitKind::Trader && u.hp > 0 && distance(u.pos, h->pos) <= t.trader_reach &&
+            (!trader || distance(u.pos, h->pos) < distance(trader->pos, h->pos))) trader = &u;
+    if (shop_.exists() && distance(h->pos, shop_.pos) <= t.shop_reach) {
+        out.goods = goods_to_merchants(p);
+    } else if (trader) {
+        out.goods = goods_to_trader(p, *trader);
+    } else if (const TradePost* tp = post_in_reach(h->pos)) {
+        out.goods = std::max(0, std::min(p.goods, t.post_stock_max - tp->stock));
+    } else {
+        out.goods = world_event_active(WorldEventKind::SeaStorm) ? 0 : p.goods;  // the storm has shut the dock
+    }
+    for (const Player& city : players_) {
+        if (city.faction != Faction::Thebes && city.faction != Faction::Athens) continue;
+        const int i = city.faction == Faction::Thebes ? 0 : 1;
+        out.pelts[i] = pelts_taken(p, city);
+        out.bars[i] = bars_taken(p, city, 0);
+        const int price = config_.tannery.pelt_price * (offers_conduct(city.index) ? 2 : 1);
+        out.bars_after[i] = bars_taken(p, city, double(out.pelts[i]) * price);
+    }
+    return out;
+}
+
 CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
     Player& p = players_[player_index];
     const TradeConfig& t = config_.trade;
@@ -347,15 +405,13 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
         }
         if (!h || !h->alive || in_maze(h->pos) || p.goods <= 0) return CommandResult::Invalid;
         if (c.building == 0 && !present) {  // not at the shop: a post or the dock buys too
-            TradePost* tp = nullptr;
-            for (TradePost& q : posts_)
-                if (distance(q.pos, h->pos) <= t.spartan_market_reach && (!tp || distance(q.pos, h->pos) < distance(tp->pos, h->pos))) tp = &q;
+            TradePost* tp = const_cast<TradePost*>(post_in_reach(h->pos));
             const bool at_port = port_.exists() && distance(port_.pos, h->pos) <= t.spartan_market_reach;
             if (!tp && !at_port) return CommandResult::OutOfReach;
-            if (at_port && !tp && world_event_active(WorldEventKind::SeaStorm)) return CommandResult::ShopClosed;  // the storm has shut the dock
+            if (!tp && world_event_active(WorldEventKind::SeaStorm)) return CommandResult::ShopClosed;  // the storm has shut the dock
             int n = p.goods;
             int pay = 0;
-            if (at_port && (!tp || distance(port_.pos, h->pos) < distance(tp->pos, h->pos))) {
+            if (!tp) {
                 pay = n * t.port_sell_drachma * event_pct(WorldEventKind::MarketDay) / 100;
                 port_.sold += n;
                 emit({Event::Type::GoodsSold, port_.id, player_index, port_.pos, {}, pay});
@@ -381,7 +437,7 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
                 Player* mp = nullptr;
                 for (Player& q : players_)
                     if (q.faction == Faction::Merchants) mp = &q;
-                n = std::min({n, int(mp->bronze) / std::max(1, mc.goods_buy_silver), mc.warehouse_cap - merchant_.warehouse});
+                n = goods_to_merchants(p);
                 if (n <= 0) return CommandResult::CannotAfford;
                 mp->bronze -= double(n) * mc.goods_buy_silver;
                 merchant_.warehouse += n;
@@ -399,7 +455,7 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
         Unit& tr = it->second;
         if (distance(tr.pos, h->pos) > t.trader_reach) return CommandResult::OutOfReach;
         Player& buyer = players_[tr.owner];
-        int n = std::min({p.goods, t.trader_cargo_cap - tr.cargo, int(buyer.bronze) / std::max(1, t.trader_buy_bronze)});
+        int n = goods_to_trader(p, tr);
         if (n <= 0) return tr.cargo >= t.trader_cargo_cap ? CommandResult::Invalid : CommandResult::CannotAfford;
         buyer.bronze -= double(n * t.trader_buy_bronze);
         sale_to(buyer, double(n * t.trader_buy_bronze));

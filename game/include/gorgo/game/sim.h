@@ -653,6 +653,13 @@ public:
     float drum_strength_for_tests(uint32_t unit_id) const { return drum_strength(units_.at(unit_id)); }
     const std::map<uint32_t, Shrine>& shrines() const { return shrines_; }
     const Shop& shop() const { return shop_; }
+    // What a sale by this Spartan would move now: goods to the buyer beside him, pelts and bars to each city (Thebes,
+    // Athens). The last pair is the bars each could still pay for after buying the pelts, as "Sell everything" does.
+    struct SaleRoom {
+        int goods = 0, pelts[2] = {}, bars[2] = {}, bars_after[2] = {};
+        bool lean = false;  // the Gods' bad harvest has his earnings cut just now (not the same clock as the Thebans')
+    };
+    SaleRoom sale_room(uint8_t player) const;
     const Port& port() const { return port_; }
     const std::vector<TradePost>& posts() const { return posts_; }
     // ---- trade routes (game/src/routes.cpp)
@@ -847,6 +854,11 @@ private:
     void fire_javelin_dir(Hero& h, Vec2 dir, int damage_pct, const WeaponDef& w = {});
     void war_cry(Hero& h);
     float walk_speed(const Unit& u) const;
+    int pelts_taken(const Player& seller, const Player& city) const;
+    int bars_taken(const Player& seller, const Player& city, double already_spent) const;
+    int goods_to_merchants(const Player& seller) const;
+    int goods_to_trader(const Player& seller, const Unit& trader) const;
+    const TradePost* post_in_reach(Vec2 at) const;  // the post that would buy there, if it is nearer than the dock
     bool counter_peace(const Unit& guard, const Hero& h) const;  // a Merchant guard leaving a Spartan to trade
     float drum_strength(const Unit& u) const;  // how much of the drummers' bonus it has: 0 with none near
     void bash_hit(Hero& h);
