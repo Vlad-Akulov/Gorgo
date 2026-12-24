@@ -748,6 +748,7 @@ public:
         float left = 0, total = 0, radius = 0;  // radius 0: nowhere in particular, the sky alone
     };
     const std::vector<Omen>& omens() const { return omens_; }
+    bool can_terraform(Power power, Vec2 at) const { return !plan_terraform(power, at).empty(); }  // would it change anything there?
     // Tiles the Gods have reshaped this match (game/src/terraform.cpp).
     struct TileEdit {
         int tx = 0, ty = 0;

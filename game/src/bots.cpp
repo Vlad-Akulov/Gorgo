@@ -464,71 +464,111 @@ void Bot::think_gods(Sim& sim, uint8_t player) {
         for (const auto& [id2, v] : sim.units()) n += u.hp > 0 && v.hp > 0 && distance(u.pos, v.pos) <= 14.0f;
         if (n > best) best = n, crowd = u.pos;
     }
-    auto cast = [&](Power pw, Vec2 at = {}) {
+    if (grace) return;
+    // Patron: whoever is last is offered a task with a boon, so the help goes where the match needs it (any of the four).
+    bool patron = false;
+    for (const auto& d : sim.deals()) patron |= d.from_gods;
+    if (!patron && clock_ >= next_patron_ && me->devotion >= 90) {
+        const Faction seats[] = {Faction::Sparta, Faction::Thebes, Faction::Athens, Faction::Merchants};  // the order of kDealOffer
+        uint32_t last = 0;
+        for (uint32_t i = 1; i < 4; ++i)
+            if (sim.kleos(seats[i]) < sim.kleos(seats[last])) last = i;
+        Command dc;
+        dc.type = Command::Type::Power;
+        dc.building = kDealOffer + last;
+        if (sim.command(player, dc) == CommandResult::Ok) {
+            next_patron_ = clock_ + 90.0;
+            return;
+        }
+    }
+    if (clock_ < next_power_) return;  // a breath between acts, so that each one is noticed
+
+    // What could be done right now, and where. Targeted powers aim where the leader is busy.
+    const bool sparta_ahead = leader == Faction::Sparta;
+    const auto hh = sim.heroes().find(hero_id);
+    const bool hero_up = hero_alive && hh != sim.heroes().end() && !in_maze(hero_pos);
+    const bool hero_below = hero_alive && in_maze(hero_pos);
+    const Vec2 hero_vel = hero_up ? hh->second.vel : Vec2{};
+    std::vector<std::pair<Power, Vec2>> options;
+    const auto may = [&](bool when, Power pw, Vec2 at = {}) {
+        if (when) options.push_back({pw, at});
+    };
+    if (hero_below) {
+        may(sparta_ahead, Power::Turn);       // shut him in and move the ways
+        may(sparta_ahead, Power::Mislead);    // a whisper that points him at the Minotaur
+        may(sparta_ahead, Power::WakeMinotaur);
+        may(!sparta_ahead, Power::Guide);     // behind, and in the dark: show him the way
+    }
+    if (sparta_ahead && hero_up) {
+        bool shrine_near = false, beast_near = false;
+        for (const auto& [sid, sh] : sim.shrines()) shrine_near |= distance(sh.pos, hero_pos) <= 10.0f && sh.cooldown <= 0;
+        for (const auto& [bid, b] : sim.beasts()) beast_near |= b.hp > 0 && distance(b.pos, hero_pos) <= 40.0f;
+        const Vec2 ahead = hero_pos + hero_vel * (sim.config().gods.warn_s * 0.5f);  // part of the way ahead of him
+        may(true, Power::GiantHunt, hero_pos);
+        may(true, Power::LameFoot);
+        may(true, Power::MarketFever);
+        may(true, Power::Smite, ahead);
+        may(true, Power::Earthquake, ahead);
+        may(true, Power::Summon, hero_pos + Vec2{18.0f, 0});
+        may(true, Power::CastBelow, hero_pos);
+        may(shrine_near, Power::SealShrines);
+        may(beast_near, Power::RouseBeasts);
+        if (length(hero_vel) > 3.0f) {  // change the ground under him: a crag across the way he is running
+            const Vec2 across = hero_pos + normalized(hero_vel) * (length(hero_vel) * sim.config().gods.warn_s + 8.0f);
+            may(clock_ >= next_reshape_, Power::RaiseCrag, across);
+            may(clock_ >= next_reshape_, Power::River, across);
+        }
+    } else if (!sparta_ahead) {
+        const bool army = best >= (leader == Faction::Merchants ? 1 : 3);
+        may(true, Power::MarketFever);
+        may(true, Power::BadHarvest);
+        may(true, Power::Stillness);
+        may(best >= 4, Power::LameFoot);
+        may(best >= 6, Power::Plague);
+        may(army, Power::GiantCrush, crowd);
+        may(army, Power::GiantHunt, crowd);
+        may(army, Power::Smite, crowd);
+        may(army, Power::Earthquake, crowd);
+        may(army, Power::Summon, crowd + Vec2{12.0f, 0});
+        may(best >= 4, Power::CastBelow, crowd);
+        may(army && clock_ >= next_reshape_, Power::River, crowd);
+        may(army && clock_ >= next_reshape_, Power::RaiseCrag, crowd);
+    }
+    // A pass is cleft where the action is, through whatever ridge stands nearest: the ore it lays bare is worth a fight.
+    const Vec2 action = best > 0 ? crowd : hero_pos;
+    if ((best > 0 || hero_alive) && clock_ >= next_pass_)
+        for (int i = 0; i < 40; ++i) {
+            const Vec2 at = action + Vec2{noise(), noise()} * 90.0f;
+            if (sim.can_terraform(Power::Pass, at)) {
+                options.push_back({Power::Pass, at});
+                break;
+            }
+        }
+    // The one not used for longest goes first, and dear ones are saved for: otherwise the cheap powers, always affordable,
+    // are all anyone ever sees.
+    std::stable_sort(options.begin(), options.end(), [&](const auto& a, const auto& b) { return used_[size_t(a.first)] < used_[size_t(b.first)]; });
+    for (const auto& [pw, at] : options) {
         Command c;
         c.type = Command::Type::Power;
         c.building = uint32_t(pw);
         c.target = at;
-        return sim.command(player, c) == CommandResult::Ok;
-    };
-    const bool sparta_ahead = leader == Faction::Sparta;
-    if (grace) return;
-    // Patron: keep the match close by offering the side that is behind a task with a boon (it pays the Gods when done).
-    bool patron = false;
-    for (const auto& d : sim.deals()) patron |= d.from_gods;
-    if (!patron && me->devotion >= 90) {
-        Command dc;
-        dc.type = Command::Type::Power;
-        dc.building = kDealOffer + (sparta_ahead ? 1u : 0u);  // Thebes when the Spartan leads, else the Spartan
-        if (sim.command(player, dc) == CommandResult::Ok) return;
-    }
-    // Now and then a way is cleft through a ridge: the ore it lays bare is worth fighting over.
-    if (clock_ >= next_pass_) {
-        next_pass_ = clock_ + 180.0;
-        for (int i = 0; i < 60; ++i) {
-            const Vec2 at{(noise() * 0.5f + 0.5f) * sim.map().world_width(), (noise() * 0.5f + 0.5f) * sim.map().world_height()};
-            if (cast(Power::Pass, at)) return;
-        }
-    }
-    // Hinder whoever is ahead; the dearer powers when Devotion allows.
-    if (sparta_ahead) {
-        if (hero_alive && cast(Power::GiantHunt, hero_pos)) return;  // late in the match: a giant after the leader (the server refuses it before its time)
-        if (hero_alive && in_maze(hero_pos) && cast(Power::Turn)) return;  // shut him in and move the ways
-        if (hero_alive && in_maze(hero_pos) && cast(Power::Mislead)) return;  // a whisper that points him at the Minotaur
-        if (hero_alive && sim.shop().exists() && distance(hero_pos, sim.shop().pos) <= 20.0f && cast(Power::MarketFever)) return;
-        // Change the ground under him: a crag across the way he is running (not too often: it stays for the match).
-        if (const auto hh = sim.heroes().find(hero_id); hero_alive && !in_maze(hero_pos) && hh != sim.heroes().end() && clock_ >= next_reshape_ &&
-            length(hh->second.vel) > 3.0f && cast(Power::RaiseCrag, hero_pos + normalized(hh->second.vel) * (length(hh->second.vel) * sim.config().gods.warn_s + 8.0f))) {
-            next_reshape_ = clock_ + 60.0;
+        const CommandResult r = sim.command(player, c);
+        if (r == CommandResult::Ok) {
+            used_[size_t(pw)] = clock_;
+            saving_since_ = 0;
+            next_power_ = clock_ + 18.0;
+            if (pw == Power::RaiseCrag || pw == Power::River) next_reshape_ = clock_ + 90.0;  // they stay for the match
+            if (pw == Power::Pass) next_pass_ = clock_ + 180.0;
             return;
         }
-        if (hero_alive && cast(Power::LameFoot)) return;
-        if (hero_alive && in_maze(hero_pos) && cast(Power::WakeMinotaur)) return;  // the Labyrinth is where he hides
-        if (hero_alive && !in_maze(hero_pos)) {
-            for (const auto& [sid, sh] : sim.shrines())
-                if (distance(sh.pos, hero_pos) <= 10.0f && sh.cooldown <= 0 && cast(Power::SealShrines)) return;
-            for (const auto& [bid, b] : sim.beasts())
-                if (b.hp > 0 && distance(b.pos, hero_pos) <= 40.0f && cast(Power::RouseBeasts)) return;
-            const auto hh = sim.heroes().find(hero_id);
-            if (hh != sim.heroes().end() && cast(Power::Smite, hero_pos + hh->second.vel * sim.config().gods.warn_s * 0.5f)) return;  // part of the way ahead of him
-        }
-        if (hero_alive && cast(Power::Summon, hero_pos + Vec2{18.0f, 0})) return;
-    } else {
-        if (leader == Faction::Merchants && cast(Power::MarketFever)) return;
-        if (best >= 3 && (cast(Power::GiantCrush, crowd) || cast(Power::GiantHunt, crowd))) return;  // a city or the Merchants lead: a giant to bring them down
-        if (best >= 4 && clock_ >= next_reshape_ && cast(Power::River, crowd)) {  // loose a river into their army
-            next_reshape_ = clock_ + 90.0;
+        if (r == CommandResult::CannotAfford) {
+            if (saving_since_ <= 0) saving_since_ = clock_;
+            if (clock_ - saving_since_ < 60.0) return;  // hold on for it
+            used_[size_t(pw)] = clock_;                 // waited long enough: something else
+            saving_since_ = 0;
             return;
         }
-        if (best >= 6 && cast(Power::Plague)) return;
-        if (best >= 4 && cast(Power::CastBelow, crowd)) return;  // swallow their army: the long walk home stalls them
-        if (best >= 3 && cast(Power::Smite, crowd)) return;
-        if (best >= 4 && cast(Power::Earthquake, crowd)) return;
-        if (cast(Power::BadHarvest)) return;
-        if (cast(Power::Stillness)) return;
     }
-    (void)hero_id;
-    (void)me;
 }
 
 // ---- Merchants: keep a ship or two at sea, hire guards once the shop has something worth taking -------------------
