@@ -1,6 +1,6 @@
 class_name HelpOverlay
 extends CanvasLayer
-# Escape help screen shared by every view (Spartan, Thebes, Gods, the merchants' seat). One table per seat above. It never pauses anything: the server keeps running behind it.
+# Escape help screen shared by every view (Spartan, Thebes, the merchants' seat). One table per seat above. It never pauses anything: the server keeps running behind it.
 # Usage: var h := HelpOverlay.make(Net.FACTION_SPARTA); add_child(h); h.toggle()
 
 signal opened
@@ -8,7 +8,7 @@ signal closed
 
 const SPARTA := {
 	"title": "SPARTA: the Hero",
-	"goal": "One hero against Thebes. Be first to the Kleos goal shown at the top. If the clock runs out, the Gods win if anyone plays them (a bot does by default), else whoever of Sparta and Thebes has more. Kleos: strip a Theban mine (+3), hold planted Standards (+1 each per 5 s), kill Thebans and their tooth fields.",
+	"goal": "One hero against Thebes. Be first to the Kleos goal shown at the top. If the clock runs out, whoever has the most Kleos wins. Kleos: strip a Theban mine (+3), hold planted Standards (+1 each per 5 s), kill Thebans and their tooth fields.",
 	"controls": [
 		["W A S D / Space", "Move / jump"],
 		["Mouse", "Look (if it won't lock, hold it off centre; arrows also turn)"],
@@ -76,7 +76,7 @@ const ATHENS := {
 
 const THEBES := {
 	"title": "THEBES: the Sown Men",
-	"goal": "Be first to the Kleos goal. Kill the hero (less each time) and his Standards. Finished buildings, units raised, held mines and lit watch-fires score too; replacing losses does not. At time the Gods win if played.",
+	"goal": "Be first to the Kleos goal. Kill the hero (less each time) and his Standards. Finished buildings, units raised, held mines and lit watch-fires score too; replacing losses does not. At time the most Kleos wins.",
 	"controls": [
 		["Left click / drag", "Select a unit, or drag a box; double-click: all of that kind"],
 		["Right click", "Move, attack or set to work. On a Trader: fighters escort it"],
@@ -109,27 +109,6 @@ const THEBES := {
 		"Trader on a trade post, then Shift + right click another post or the Exchange: the road pays free silver.",
 		"Corner the hero near a mine or a Standard; chasing him across the map loses to his speed.",
 		"Out of Arms? Keep one unit standing at Athens' Workshop: it buys one when there is stock and silver.",
-		"World events come and go: the box at the top says what each one does for you.",
-	],
-}
-
-const GODS := {
-	"title": "THE GODS: stall the match",
-	"goal": "No army and no hero: you see the whole map and spend Devotion on powers. If the clock runs out before anyone reaches the Kleos goal, you win.",
-	"controls": [
-		["1 - 9, 0, -, =", "The powers in the panel's order"],
-		["Click a power", "Same as its key; the only way to cast the rest"],
-		["Left click (aiming)", "Choose where it lands"],
-		["Pact buttons", "Offer a player a task (30 Devotion); missing it curses them"],
-		["V", "Where your Devotion comes from"],
-		["` (left of 1)", "Relations: friend, neutral or enemy toward each faction"],
-		["Esc", "Cancel aiming; again for this help"],
-		["Arrows / Ctrl+WASD / edge", "Pan the camera (wheel zooms)"],
-		["Click minimap", "Jump the camera"],
-	],
-	"tips": [
-		"Your powers pass over friends and strike everyone else, so hit whoever leads.",
-		"Powers gather for a few seconds before they strike: aim where the target is going.",
 		"World events come and go: the box at the top says what each one does for you.",
 	],
 }
@@ -216,7 +195,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
 	add_to_group(UiKit.COVER)
-	var data: Dictionary = {1: SPARTA, 2: THEBES, 3: ARGO, 4: GODS, 5: MERCHANTS, 6: SPECTATOR, 8: ATHENS}.get(faction, SPARTA)
+	var data: Dictionary = {1: SPARTA, 2: THEBES, 3: ARGO, 5: MERCHANTS, 6: SPECTATOR, 8: ATHENS}.get(faction, SPARTA)
 
 	var dim := ColorRect.new()
 	dim.color = Color(0.03, 0.02, 0.06, 0.78)

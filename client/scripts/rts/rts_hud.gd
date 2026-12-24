@@ -285,11 +285,11 @@ func _ready() -> void:
 	brow.add_child(go)
 	go.visible = not view.athens  # the Exchange sells to Thebes and Sparta only
 	shop_row = srow
-	hint_label = _label(UiKit.hint_for(int(view.net.me_faction) if (view.gods_panel != null or view.athens) else Net.FACTION_THEBES), UiKit.FONT_SMALL, UiKit.MUTED)
+	hint_label = _label(UiKit.hint_for(int(view.net.me_faction) if (view.side_panel != null or view.athens) else Net.FACTION_THEBES), UiKit.FONT_SMALL, UiKit.MUTED)
 	col.add_child(hint_label)
 
 	Net.event_received.connect(_on_hud_event)
-	if view.gods_panel == null:
+	if view.side_panel == null:
 		var menu: PanelContainer = load("res://scripts/rts/build_menu.gd").new()
 		menu.view = view
 		menu.z_index = 5  # above announcements: it is what the player just asked for
@@ -300,7 +300,7 @@ func _ready() -> void:
 		routes.z_index = 5
 		routes.name = "RoutePanel"
 		add_child(routes)
-	if view.gods_panel == null or int(view.net.me_faction) == Net.FACTION_MERCHANTS:
+	if view.side_panel == null or int(view.net.me_faction) == Net.FACTION_MERCHANTS:
 		var context: PanelContainer = load("res://scripts/rts/context_menu.gd").new()
 		context.name = "ContextMenu"
 		context.view = view
@@ -389,7 +389,7 @@ func _make_room() -> void:
 func _centre(l: Label) -> void:
 	l.size = l.get_minimum_size()
 	var right := get_viewport().get_visible_rect().size.x
-	var side: Control = view.gods_panel.get_node_or_null("SidePanel") if view.gods_panel != null else null
+	var side: Control = view.side_panel.get_node_or_null("SidePanel") if view.side_panel != null else null
 	var x := (right - l.size.x) * 0.5
 	if side != null and side.visible and l.position.y + l.size.y > side.position.y:
 		x = minf(x, side.position.x - l.size.x - 12.0)
@@ -401,12 +401,10 @@ func _refresh() -> void:
 	var m: Dictionary = view.match_state()
 	var bronze: int = int(me.get("bronze", 0))
 	var income = me.get("income", null)
-	if view.gods_panel != null and int(view.net.me_faction) == Net.FACTION_SPECTATOR:
+	if view.side_panel != null and int(view.net.me_faction) == Net.FACTION_SPECTATOR:
 		bronze_label.text = "Spectating"
-	elif view.gods_panel != null and int(view.net.me_faction) == Net.FACTION_MERCHANTS:  # (the seat, not the world: that has not arrived yet)
+	elif view.side_panel != null and int(view.net.me_faction) == Net.FACTION_MERCHANTS:  # (the seat, not the world: that has not arrived yet)
 		bronze_label.text = "Silver  %d" % int(me.get("silver", 0))
-	elif view.gods_panel != null:
-		bronze_label.text = "Devotion  %d  (+%.2f/s from followers)" % [int(me.get("devotion", 0)), view.gods_panel.prayer_rate()]
 	else:
 		bronze_label.text = "%s  %d" % [view.coin(), bronze] if income == null else "%s  %d  (+%.1f/s)" % [view.coin(), bronze, float(income)]
 		if view.athens:
@@ -417,9 +415,9 @@ func _refresh() -> void:
 			bronze_label.text += "   Wood  %d" % int(me.get("wood", 0)) + ("   Arms  %d" % int(me.get("arms", 0)) if int(me.get("arms", 0)) > 0 else "")
 			if int(view.match_state().get("fed", 0)) > 0:
 				bronze_label.text += "   Fed  %d s" % int(view.match_state().get("fed", 0))
-	if view.gods_panel == null and int(me.get("adamant", 0)) > 0:
+	if view.side_panel == null and int(me.get("adamant", 0)) > 0:
 		bronze_label.text += "   Adamantium  %d" % int(me.get("adamant", 0))
-	if view.gods_panel == null:  # only what you have: the bar has to leave room for four scores and the clock
+	if view.side_panel == null:  # only what you have: the bar has to leave room for four scores and the clock
 		var gear := int(me.get("gear", 0))
 		if int(me.get("pelts", 0)) > 0:
 			bronze_label.text += "   Pelts  %d" % int(me.get("pelts", 0))
@@ -428,9 +426,9 @@ func _refresh() -> void:
 		if gear > 1:
 			bronze_label.text += "   March +%d" % (gear / 2)
 	_update_shop(me, bronze)
-	if view.gods_panel == null and not view.athens:
+	if view.side_panel == null and not view.athens:
 		_update_doctrines(me)
-	elif view.gods_panel == null:
+	elif view.side_panel == null:
 		_update_market(me)
 	var pop: int = int(me.get("pop", 0))
 	var pop_cap: int = int(me.get("pop_cap", 0))
@@ -480,7 +478,7 @@ func _refresh() -> void:
 		field_bar.value = field.progress
 	if not field.is_empty() and field.get("building", false):
 		field_label.text = "%s being raised" % view.building_name(int(field.get("bk", 2)))
-	goal_label.visible = view.gods_panel == null and not is_instance_valid(view.intro_banner) and view.selected_builder() == null and _age < 12.0 and int(m.get("phase", 1)) != 2
+	goal_label.visible = view.side_panel == null and not is_instance_valid(view.intro_banner) and view.selected_builder() == null and _age < 12.0 and int(m.get("phase", 1)) != 2
 	_update_scoring(m, me)
 	_update_trade(m, me)
 	var queued: int = int(field.get("queued", 0)) if not field.is_empty() else 0
@@ -625,7 +623,7 @@ func _locked_why(kind: int) -> String:
 
 ## The pact between the two cities, and the carts on the road (docs/features/pacts.md).
 func _update_trade(m: Dictionary, me: Dictionary) -> void:
-	trade_label.visible = view.is_scarce() and view.gods_panel == null and not goal_label.visible and not me.is_empty() and int(m.get("phase", 1)) != 2
+	trade_label.visible = view.is_scarce() and view.side_panel == null and not goal_label.visible and not me.is_empty() and int(m.get("phase", 1)) != 2
 	pact_button.visible = false
 	if not trade_label.visible:
 		return
@@ -670,7 +668,7 @@ func _update_trade(m: Dictionary, me: Dictionary) -> void:
 
 ## Thebes' standing Kleos (game/include/gorgo/game/trade.h, ThebanGoalsConfig).
 func _update_scoring(m: Dictionary, me: Dictionary) -> void:
-	scoring_label.visible = not goal_label.visible and view.gods_panel == null and not view.athens and not me.is_empty() and int(m.get("phase", 1)) != 2
+	scoring_label.visible = not goal_label.visible and view.side_panel == null and not view.athens and not me.is_empty() and int(m.get("phase", 1)) != 2
 	if not scoring_label.visible:
 		return
 	var fires := 0

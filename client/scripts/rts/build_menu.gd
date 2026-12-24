@@ -63,7 +63,7 @@ static func dock(menu: Control, rts) -> void:
 	var room := menu.get_viewport_rect().size
 	var right := room.x - 8.0
 	var bottom := room.y - 40.0  # (the Relations button)
-	var side: Control = rts.gods_panel.get_node_or_null("SidePanel") if rts.gods_panel != null else null
+	var side: Control = rts.side_panel.get_node_or_null("SidePanel") if rts.side_panel != null else null
 	if side != null and side.visible:
 		right = side.position.x - 8.0
 	var x := maxf(8.0, right - menu.size.x)

@@ -40,7 +40,7 @@ const char* problem_text(LinkProblem p) {
 double seconds_since(Clock::time_point t0) { return std::chrono::duration<double>(Clock::now() - t0).count(); }
 
 void usage() {
-    std::fprintf(stderr, "usage: gorgo_client_bridge --server host:port [--faction sparta|thebes|argo|gods|merchants|athens|spectator]  (omit it and Godot picks the seat with a hello message) [--listen-port 7101] [--godot-port 7102] [--name NAME] [--maps-dir maps] [--key-file ~/.gorgo_seat_<listen-port>]\n");
+    std::fprintf(stderr, "usage: gorgo_client_bridge --server host:port [--faction sparta|thebes|argo|merchants|athens|spectator]  (omit it and Godot picks the seat with a hello message) [--listen-port 7101] [--godot-port 7102] [--name NAME] [--maps-dir maps] [--key-file ~/.gorgo_seat_<listen-port>]\n");
 }
 // The secret that gets this player their seat back after a crash, kept between runs. One per listen port, so two bridges
 // on one machine are two players.
@@ -83,7 +83,6 @@ int main(int argc, char** argv) {
             if (f == "sparta") faction = Faction::Sparta;
             else if (f == "thebes") faction = Faction::Thebes;
             else if (f == "argo") faction = Faction::Argo;
-            else if (f == "gods") faction = Faction::Gods;
             else if (f == "merchants") faction = Faction::Merchants;
             else if (f == "spectator") faction = Faction::Spectator;
             else if (f == "athens") faction = Faction::Athens;

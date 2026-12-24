@@ -82,7 +82,7 @@ struct Seats {
     }
 };
 
-const Faction kAllSeats[] = {Faction::Sparta, Faction::Thebes, Faction::Gods, Faction::Merchants, Faction::Athens, Faction::Spectator};
+const Faction kAllSeats[] = {Faction::Sparta, Faction::Thebes, Faction::Merchants, Faction::Athens, Faction::Spectator};
 
 }  // namespace
 
@@ -104,10 +104,10 @@ TEST(stability_end_of_match_reaches_every_seat_on_a_bad_link) {
         CHECK_EQ(p->events[uint8_t(Event::Type::MatchOver)], 1);
         CHECK_EQ(w.buildings.size() <= sim.buildings().size(), true);
     }
-    const auto& gods = *s.players[2]->client;  // sees the whole map: once the match has stopped it must agree exactly
-    CHECK_EQ(gods.world().units.size(), sim.units().size());
-    CHECK_EQ(gods.world().buildings.size(), sim.buildings().size());
-    for (const auto& u : gods.world().units) {
+    const auto& all = *s.players[4]->client;  // the spectator sees the whole map: once the match has stopped it must agree exactly
+    CHECK_EQ(all.world().units.size(), sim.units().size());
+    CHECK_EQ(all.world().buildings.size(), sim.buildings().size());
+    for (const auto& u : all.world().units) {
         auto it = sim.units().find(u.id);
         CHECK(it != sim.units().end());
         CHECK_EQ(int(u.s.hp), std::max(0, it->second.hp));
@@ -122,7 +122,7 @@ TEST(stability_a_dropped_player_rejoins_and_gets_their_state_back) {
     Seats s(bad, full_game());
     for (Faction f : kAllSeats) s.add(f, 100 + uint64_t(f));
     s.run(5.0);
-    for (size_t seat : {size_t(0), size_t(1), size_t(4)}) {  // the Spartan, Thebes, Athens
+    for (size_t seat : {size_t(0), size_t(1), size_t(3)}) {  // the Spartan, Thebes, Athens
         const Faction f = s.players[seat]->client->welcome()->faction;
         const uint8_t me = s.players[seat]->client->welcome()->player;
         s.server->sim_for_tests().give_pelts_for_tests(me, 3);
@@ -279,7 +279,7 @@ TEST(stability_arms_policy_and_doctrines_survive_a_bad_link_a_rejoin_and_a_remat
     Command order;
     order.type = Command::Type::Trade;
     order.building = kArmsPolicyAct + uint32_t(ArmsPolicy::Dear);
-    s.players[4]->client->send_command(order);
+    s.players[3]->client->send_command(order);
     order.building = 1;  // Phalanx
     s.players[1]->client->send_command(order);
     s.run(4.0);

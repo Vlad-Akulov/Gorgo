@@ -87,6 +87,7 @@ private:
     double clock_ = 0;
     double next_decision_ = 0;
     double next_reshape_ = 0;  // the Gods: when the ground may be reshaped again
+    double next_pass_ = 240.0;
     double next_orders_ = 0;
     int sow_counter_ = 0;
     double strafe_flip_ = 0;

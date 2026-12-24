@@ -353,7 +353,7 @@ A fourth, optional seat (`Faction::Gods` = 4): no units, no hero, it sees the wh
 - **Devotion income:** 40 at the start (cap 400); 0.03/s per living Theban unit; +2 for every unit sown, -4 for every follower lost; 50% of the Drachma a Spartan earns from shrines, bounty beasts and the relic.
 - **Powers** (cost / cooldown): 1 Lame foot 40/20 (Spartan at 55% speed for 8 s); 2 Bad harvest 60/45 (Theban income halved for 30 s); 3 Market fever 40/40 (shop prices x1.5 for 45 s); 4 Earthquake 80/30 at a point (units 45, hero 25, buildings 80 damage in 14 m, units stunned 2 s); 5 Summon beast 70/25 at a point (an extra hostile beast, at most 4 alive, same bounty); 6 Stillness 60/40 (tooth fields stop sowing for 20 s). Server checks cost, cooldown and aim; refusals are `cannot_afford`, `on_cooldown`, `invalid`.
 - **Wire:** command type 9 `Power` (id, point); the new `GodFx` entity (type 12, public) carries the curse timers so the other seats can show them; the Gods' PlayerState carries Devotion in `bronze` and the cooldowns in `reserved`. Bridge: `--faction gods`, `{"type":"power","id":4,"x":..,"y":..}`, world `me.devotion`/`me.cd[6]` and `curses`.
-- **Godot:** the Theban camera view with fog off and `scripts/rts/gods_panel.gd` (keys 1-6, click to aim; Esc cancels). Live check `client/tests/e2e_gods.gd`.
+- **Godot:** (the Gods seat and its panel were removed: the game plays the Gods itself.)
 - **Not built:** a "think of other stuff" list of more powers. (The Minotaur kill share and the Spartan HUD curse line are in "The Minotaur can be killed" below.)
 - **Fixed on the way:** the bridge only allowed sow kinds 1..4, so Slingers and Drummers (kinds 5, 6, PR 71) could not be sown from the Godot client through the bridge; it is 1..7 now.
 
@@ -441,7 +441,7 @@ All numbers are guesses (`GodConfig` in gods.h, `kBeastKinds` in objectives.h).
 - Wire: a Daimon is an objective row of kind 5: `[id, 5, x, y, hp%, aura, mode (0 posted, 1 blessing, 2 restoring)]`. Event `god_power` with `a=12`: `value` 3 = a blessing, 4 = a Daimon fell. The Gods `cd` array has a 12th entry: 10 while the power rests (bit 55 of the packed cooldowns).
 - **Beast kinds**: boar, wolf (frail, fast, notices from afar), lion (tough, pays 1.6x), werewolf (fast, 1.3x hp, pays 2x). Assigned by spawn order (summoned ones by id). The kind rides in bit 1-2 of an objective row's aux1 (`aux1 >> 1 & 3`; bit 0 is still "chasing"). The client picks `calydonian_boar`, `wolf_pack_wolf`, `nemean_lion`, `lycaon_werewolf`.
 - **Textures**: `client/scripts/detail_tex.gd` gives every glb material a tiling procedural albedo (stone, fur, wood or cloth, chosen from the entity name) with triplanar mapping, applied once in `Models._template`. Shrines now draw the `altar_shrine` model (dimmed while sealed) in both the RTS and Spartan views, the port draws `athenian_harbor_dock_long`, beasts and Daimons draw models.
-- Live check: `client/tests/e2e_divine.gd` (server `--no-gods-bot`, one bridge).
+- (The live Daimon check went with the Gods seat.)
 
 ## Spectate
 

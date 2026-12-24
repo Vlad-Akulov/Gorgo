@@ -1294,14 +1294,14 @@ void Sim::tick_match(float dt) {
 
     seconds_left_ = std::max(0.0f, seconds_left_);
     phase_ = kPhaseOver;
-    const int s = kleos_[size_t(Faction::Sparta)], t = kleos_[size_t(Faction::Thebes)];
-    winner_ = s == t ? Faction::None : (s > t ? Faction::Sparta : Faction::Thebes);
-    // The gods want nothing to change: if the clock ran out before either side reached the goal, they win.
-    // The merchants' Deed: profit. They win by reaching the goal ahead of both sides' Kleos.
-    if (merchant_goal && kleos_[size_t(Faction::Merchants)] > std::max(s, t)) winner_ = Faction::Merchants;
-    if (!sparta_goal && !thebes_goal && !merchant_goal && !athens_goal && has_gods()) winner_ = Faction::Gods;
-    // The Athenian Deed is trade, and the race is the same: first to the goal, ahead of both sides' Kleos.
-    if (athens_goal && kleos_[size_t(Faction::Athens)] > std::max(s, t) && winner_ != Faction::Merchants) winner_ = Faction::Athens;
+    // Whoever has the most Kleos, whether it reached the goal or the clock ran out; a tie at the top is nobody's.
+    winner_ = Faction::None;
+    int top = -1;
+    for (const Faction f : {Faction::Sparta, Faction::Thebes, Faction::Athens, Faction::Merchants}) {
+        const int k = kleos_[size_t(f)];
+        if (k > top) top = k, winner_ = f;
+        else if (k == top) winner_ = Faction::None;
+    }
     emit({Event::Type::MatchOver, 0, 0, {}, {}, int(winner_)});
 }
 

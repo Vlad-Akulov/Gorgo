@@ -46,7 +46,7 @@ func _update_fog(circles: PackedVector4Array) -> void:
 	if _fog_img == null or _fog_w * _fog_h != _explored.size():
 		reset_fog()
 	# The Gods, the Merchants and spectators see the whole map on screen, so the minimap hides nothing from them.
-	if view.gods_panel != null:
+	if view.side_panel != null:
 		_visible.fill(1)
 		_explored.fill(1)
 	else:

@@ -154,6 +154,10 @@ void GameServer::on_join(uint16_t client, const Join& j) {
     Peer& peer = peers_[client];
     if (peer.player != kNone || peer.argo || peer.spectator) return;  // already seated
     if (j.faction == Faction::Argo) return pocket_join_argo(client);
+    if (j.faction == Faction::Gods) {  // the game runs the Gods itself: nobody sits there
+        server_.send(client, kChannelReliable, encode_denied(DenyReason::SeatTaken));
+        return;
+    }
     if (j.faction == Faction::Spectator) {  // no seat: the bots play, the spectator sees everything
         peer.spectator = true;
         writer_->add_client(client);

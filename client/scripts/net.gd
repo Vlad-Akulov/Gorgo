@@ -317,7 +317,7 @@ func _handle(m: Dictionary) -> void:
 static func _faction_of(v: Variant) -> int:
 	if typeof(v) == TYPE_STRING:
 		var s := str(v).to_lower()
-		return FACTION_SPARTA if s == "sparta" else (FACTION_THEBES if s == "thebes" else (FACTION_GODS if s == "gods" else (FACTION_MERCHANTS if s == "merchants" else (FACTION_SPECTATOR if s == "spectator" else (FACTION_ATHENS if s == "athens" else (FACTION_ARGO if s == "argo" else 0))))))
+		return FACTION_SPARTA if s == "sparta" else (FACTION_THEBES if s == "thebes" else (FACTION_MERCHANTS if s == "merchants" else (FACTION_SPECTATOR if s == "spectator" else (FACTION_ATHENS if s == "athens" else (FACTION_ARGO if s == "argo" else 0)))))
 	return int(v)
 
 

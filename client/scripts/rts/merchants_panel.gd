@@ -214,7 +214,7 @@ func _send(act: int, a: float, b: float) -> void:
 		return
 	view.net.send_command({"t": "cmd", "type": "trade", "act": act, "a": a, "b": b})
 
-## The view asks its side panel these two, whichever seat's panel it is (see gods_panel.gd).
+## The view asks its side panel these two, whichever seat's panel it is.
 func refusal() -> String:
 	return ""  # nothing to add to the view's own words
 

@@ -1,9 +1,8 @@
-// The Gods: a third seat that wants the match to drag on (docs/prototype.md, "The Gods").
+// The Gods: a power the game itself plays (bots.cpp think_gods); no person sits in their seat.
 //
 // Devotion is their currency. It flows in from Theban followers (every living Theban unit pays a trickle, every new unit a
 // lump, every follower that dies takes a lump away) and from the Spartan's deeds (a share of every Drachma a hunt, a
-// shrine, the relic or the riddle pays). They spend it on powers that hinder both sides. If the clock runs out before either
-// side reaches the Kleos goal, the Gods win. Every number is a guess for the playtest to move.
+// shrine, the relic or the riddle pays). They spend it on powers that hinder whoever leads. Every number is a guess for the playtest to move.
 #pragma once
 
 #include <cstdint>

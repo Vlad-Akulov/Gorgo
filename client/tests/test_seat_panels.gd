@@ -1,4 +1,4 @@
-## The RTS view puts one side panel up for the Gods, the Merchants or a spectator, and calls the same hooks on whichever
+## The RTS view puts one side panel up for the Merchants or a spectator, and calls the same hooks on whichever
 ## it is: a panel without one of them is a script error on the first refused order or the first rematch.
 ##   godot --headless --path client -s res://tests/test_seat_panels.gd
 extends SceneTree
@@ -10,7 +10,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var failed := 0
-	for name in ["gods_panel", "merchants_panel", "spectator_panel"]:
+	for name in ["merchants_panel", "spectator_panel"]:
 		var panel: Object = load("res://scripts/rts/%s.gd" % name).new()
 		for hook in ["refusal", "forget_match", "key", "consume_click"]:
 			if not panel.has_method(hook):
