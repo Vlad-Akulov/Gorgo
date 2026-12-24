@@ -1,6 +1,7 @@
 #include <algorithm>
 // The bots use every system of their seat: a full bot-only match on the prototype map, checked for what each one touched.
 #include <memory>
+#include <set>
 
 #include "gorgo/game/bots.h"
 #include "gorgo/game/sim.h"
@@ -27,6 +28,7 @@ TEST(bots_every_seat_touches_its_systems_in_a_full_match) {
     int shrine_takes = 0;
     int casts = 0, ship_or_caravan = 0;
     std::vector<Event> events;
+    std::set<uint32_t> powers;
     for (int i = 0, n = int(cfg.match_seconds * cfg.tick_hz); i < n && sim.phase() == kPhaseRunning; ++i) {
         bs.think(sim, sp);
         bt.think(sim, th);
@@ -36,6 +38,7 @@ TEST(bots_every_seat_touches_its_systems_in_a_full_match) {
         for (const Event& e : sim.take_events()) {
             shrine_takes += e.type == Event::Type::ShrineTaken;
             casts += e.type == Event::Type::GodPower;
+            if (e.type == Event::Type::GodPower && e.value != 2) powers.insert(e.a);  // (2 is a strike landing, not a cast)
             events.push_back(e);
         }
     }
@@ -58,6 +61,6 @@ TEST(bots_every_seat_touches_its_systems_in_a_full_match) {
     CHECK(spartan_levels + int(std::any_of(s.arsenal.begin(), s.arsenal.end(), [](uint8_t fx) { return fx != 0; })) > 0 || s.spent > 0);  // and spends at the shop
     CHECK(bought > 0);
     CHECK(theban_levels > 0 || port_sales > 0);  // Thebes shops or trades
-    CHECK(casts > 0);                 // the gods cast
+    CHECK(powers.size() >= 8);        // the gods cast, and not the same few cheap powers over and over
     CHECK(sim.merchant().trips > 0);  // the merchants' ships come home
 }

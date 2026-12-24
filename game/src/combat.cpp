@@ -2,6 +2,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "sim_tuning.h"
+
 #include "gorgo/game/sim.h"
 
 namespace gorgo::game {
@@ -27,7 +29,6 @@ constexpr float kChillSeconds = 3.0f;
 constexpr float kHeavyKnock = 4.0f, kHeavyStun = 0.6f;
 constexpr float kArcRadius = 5.0f;  // how far lightning jumps from the unit struck
 constexpr int kArcPct = 50, kThirstHeal = 8;
-constexpr float kShieldBreak = 3.0f;
 constexpr float kSlamReach = 4.5f, kSlamStun = 1.5f;
 constexpr float kComboWindow = 0.8f;
 constexpr float kHighGround = 1.2f;     // metres of hill between thrower and target ...
@@ -189,7 +190,7 @@ void Sim::apply_weapon_hit(Unit& u, const WeaponDef& w, int dmg, Vec2 dir, uint8
     }
     if (u.kind == UnitKind::Brute && facing > 0.5f) dmg *= 3;  // the back is soft
     // a maul smashes the shield aside, and so does a falling axe
-    if ((w.base == WeaponBase::Maul || w.base == WeaponBase::Axe) && u.kind == UnitKind::Shieldwall) u.shield_broken = kShieldBreak;
+    if ((w.base == WeaponBase::Maul || w.base == WeaponBase::Axe) && is_spearman(u.kind)) u.shield_broken = tuning::kShieldBreakTime;
     damage_unit(u, dmg, owner);
     if (w.effect == WeaponEffect::Arc) arc_from(u.pos, u.id, dmg * kArcPct / 100, owner);
     if (u.hp <= 0) {
@@ -232,7 +233,7 @@ void Sim::strike_beast(uint32_t id, const WeaponDef& w, int damage, Vec2 dir, ui
     if (w.effect == WeaponEffect::Burn) b.burn = kBurnSeconds, b.burn_owner = owner;
     if (w.effect == WeaponEffect::Chill) b.chill = kChillSeconds;
     if (w.effect == WeaponEffect::Heavy && b.kind != kHydra) {  // knocked back and off its stride: a rush it was gathering is lost
-        if (!in_maze(b.pos)) b.pos = map_->move_and_slide(b.pos, dir * (kHeavyKnock * 0.5f), 0.6f);
+        if (!in_maze(b.pos)) b.pos = map_->move_and_slide(b.pos, dir * (kHeavyKnock * 0.5f), kBeastGirth);
         b.windup = b.rush_left = 0;
         b.winded = std::max(b.winded, kHeavyStun);
     }
@@ -254,9 +255,15 @@ void Sim::arc_from(Vec2 at, uint32_t struck, int damage, uint8_t owner) {
     else if (beast) hit_beast(beast, damage, owner);
 }
 
+// A Shieldwall covers what stands near it by itself; a Hoplite only in a phalanx, with another of its city's beside it.
+// A bash takes either out of it for a moment.
 bool Sim::shielded(const Unit& u) const {
-    for (const auto& [id, s] : units_)
-        if (s.kind == UnitKind::Shieldwall && s.hp > 0 && s.shield_broken <= 0 && (s.owner == u.owner || friendly(s.owner, u.owner)) && distance(s.pos, u.pos) <= kShieldAura) return true;
+    for (const auto& [id, s] : units_) {
+        if (!is_spearman(s.kind) || s.hp <= 0 || s.shield_broken > 0 || (s.owner != u.owner && !friendly(s.owner, u.owner)) || distance(s.pos, u.pos) > kShieldAura) continue;
+        if (s.kind == UnitKind::Shieldwall) return true;
+        for (const auto& [mid, m] : units_)
+            if (mid != id && m.kind == UnitKind::Hoplite && m.owner == s.owner && m.hp > 0 && m.shield_broken <= 0 && distance(m.pos, s.pos) <= kPhalanxReach) return true;
+    }
     return false;
 }
 

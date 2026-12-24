@@ -8,6 +8,7 @@
 // opponents instead of one script.
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <map>
 #include <optional>
@@ -94,6 +95,9 @@ private:
     double next_decision_ = 0;
     double next_reshape_ = 0;  // the Gods: when the ground may be reshaped again
     double next_pass_ = 240.0;
+    double next_power_ = 0, next_patron_ = 0;
+    double saving_since_ = 0;            // the Gods: when they began to save for a power they cannot yet pay
+    std::array<double, 32> used_{};     // the Gods: when each power was last cast (by its number)
     double next_orders_ = 0;
     int sow_counter_ = 0;
     double strafe_flip_ = 0;

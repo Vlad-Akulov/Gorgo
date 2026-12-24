@@ -41,6 +41,7 @@ inline constexpr float kJavelinBaseRange = 45.0f;  // metres
 inline constexpr int kBashBaseDamage = 40;
 inline constexpr int kJavelinBaseDamage = 33;
 
+inline constexpr float kPhalanxReach = 5.0f;  // metres between two Hoplites for them to stand as a phalanx
 inline constexpr float kShieldAura = 5.0f;  // metres: nothing the Spartan throws or shoots gets through this close to a Shieldwall
 inline constexpr float kBashPeriod = 2.5f;  // seconds between bashes
 inline constexpr uint8_t kBtnFire = 1, kBtnJump = 2, kBtnBash = 4, kBtnPlant = 8;
@@ -57,6 +58,8 @@ inline constexpr float kMazeWorldX = 4096.0f;
 inline constexpr uint32_t kMinotaurEventId = 0xFFF0;  // Event::a of the Minotaur (same as its monster id)
 inline constexpr float kPortalReachM = 3.5f;
 inline bool in_maze(Vec2 p) { return p.x >= kMazeWorldX * 0.5f; }  // under the ground at all
+// A chilled unit or monster goes at half pace.
+inline float chill_pace(float chill) { return chill > 0 ? 0.5f : 1.0f; }
 inline bool in_hades(Vec2 p) { return p.x >= kMazeWorldX + float(hades::kWestEdge); }
 inline bool in_labyrinth(Vec2 p) { return in_maze(p) && !in_hades(p); }
 // A dead soldier of a city, waiting in Hades (hades.cpp).
@@ -745,6 +748,7 @@ public:
         float left = 0, total = 0, radius = 0;  // radius 0: nowhere in particular, the sky alone
     };
     const std::vector<Omen>& omens() const { return omens_; }
+    bool can_terraform(Power power, Vec2 at) const { return !plan_terraform(power, at).empty(); }  // would it change anything there?
     // Tiles the Gods have reshaped this match (game/src/terraform.cpp).
     struct TileEdit {
         int tx = 0, ty = 0;
@@ -859,6 +863,7 @@ private:
     int goods_to_merchants(const Player& seller) const;
     int goods_to_trader(const Player& seller, const Unit& trader) const;
     const TradePost* post_in_reach(Vec2 at) const;  // the post that would buy there, if it is nearer than the dock
+    float city_pace(const Unit& u) const;  // what its city adds to a unit's step: upgrades, and a spearman's sandals
     bool counter_peace(const Unit& guard, const Hero& h) const;  // a Merchant guard leaving a Spartan to trade
     float drum_strength(const Unit& u) const;  // how much of the drummers' bonus it has: 0 with none near
     void bash_hit(Hero& h);
