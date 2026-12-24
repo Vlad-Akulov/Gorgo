@@ -49,6 +49,12 @@ inline constexpr uint8_t kObjShip = 21;  // a merchant ship at sea, where it can
 inline constexpr uint8_t kObjShade = 22, kObjThrone = 23, kObjHadesMouth = 24;  // Hades: a dead soldier (reserved[0] = its city's faction, reserved[1] = unit kind, progress = 1 while it follows), the throne, a way down/up
 inline constexpr uint8_t kObjStar = 26;  // the Argo's star (the middle of its pocket): progress = turns held, reserved[0] = the Faction it sails for
 inline constexpr uint8_t kObjTrap = 25;  // Labyrinth: a trap room's middle, progress = where its beat stands (0 = the strike), reserved[0] = 1 for fire
+// A Hydra's head: x, y = where it hangs, or where its blow or fire is going while it winds up and strikes;
+// progress = its health percent (0 = cut off), reserved[0] = which of the five (8 = burnt shut), reserved[1] = 1 winding up, 2 just struck.
+inline constexpr uint8_t kObjHydraHead = 27;
+inline constexpr uint8_t kObjFlood = 28;  // ground a river is about to take: x, y = the tile's middle, progress = warning left percent
+inline constexpr uint8_t kObjWork = 29;  // the site of a great work under way: progress = percent done, reserved[0] = PactTask, reserved[1] = the seat
+inline constexpr uint8_t kObjFire = 30;  // a tile the wildfire has alight
 inline constexpr uint8_t kObjLode = 19;  // ore laid bare in a cleaved pass
 inline constexpr uint8_t kObjAltar = 17, kObjHoard = 18;  // Labyrinth rooms: a shrine (reserved[0] = 1 while it rests), a treasure (1 once taken)
 inline constexpr uint8_t kObjWorldEvent = 12;  // a world event: progress = time left percent, reserved[0] = WorldEventKind, reserved[1] = seconds left (cap 255), x, y = where
@@ -97,6 +103,7 @@ inline constexpr uint8_t kFlagWindup = 0x80;    // a unit gathering itself to le
 // Heroes only (the same bit as a building's below): the bash button was down on the last input applied. The bash starts on
 // the press, so the bridge's replay must know whether it has already seen one.
 inline constexpr uint8_t kFlagBashHeld = 0x20;
+inline constexpr uint8_t kFlagFreezing = 0x40;  // a hero out in Boreas' cold
 inline constexpr uint8_t kFlagBuilding = 0x20;  // tooth field still being raised (progress = percent built)
 
 // UnitState::order on the wire, beyond Unit::Order: standing, but a Worker with a job or a Trader with a route.
@@ -104,6 +111,8 @@ inline constexpr uint8_t kOrderBusy = 4;
 inline constexpr uint8_t kOrderOre = 0x10;  // set over a unit's order: it carries raw adamantium, which every client draws
 inline constexpr uint8_t kOrderBar = 0x20;  // ... a finished bar
 inline constexpr uint8_t kOrderFire = 0x40; // ... the sacred fire
+inline constexpr uint8_t kOrderGiant = 0x08;  // one of Corinth's Cyclopes
+inline constexpr uint8_t kOrderStone = 0x80;  // turned to stone by the Gorgon
 
 struct UnitState {
     int32_t x_cm = 0, y_cm = 0;

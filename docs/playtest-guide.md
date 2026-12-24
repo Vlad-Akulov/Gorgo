@@ -5,26 +5,43 @@ note whatever feels wrong.
 
 ## New since you last played
 
-- **Relations** (the key left of 1, or the button bottom right) replaces the old per-faction switches: set every other
-  faction to friendly, neutral or enemy ([how it works](features/relations.md)). Is one menu enough?
-- **Nobody works by themselves.** Workers and Traders wait for orders. A group sent to a mine, Sawmill or Farm sends only
-  as many as it uses, so you can pick them all and click each job in turn.
-- **Pacts met in a row** are worth 4, 7, 10, then 13 Kleos to each city. Did the row make you sign one you would have
-  passed, or keep the other city alive?
-- **Monsters** are new: chimera, manticore, cyclops, harpy, griffin and the rest, remade, roaming anywhere
-  ([list](features/monsters.md)). Do you like the style? Nothing else gets remade until you say.
-- **Soldiers:** the Theban spearman and Athenian hoplite are remade too. Same question.
-- **Labyrinth:** treasure is carried until you get out, so decide when to leave. Trap rooms, new rewards each visit, and a
-  90 s wait before going back in.
-- **Spartan:** pick where you stand up again (**1-4**), pay **X** for three other weapons in the shop.
-- **The Gods** have no seat now: the game plays them. When time runs out the most Kleos wins.
-- **God pacts:** every seat is offered a task for a lasting boon (**Enter** takes it, **\\** passes).
-- **Fighting:** a Shieldwall's aura stops everything thrown within 5 m of it until you bash it. A bash in mid-air dashes
-  you forward. Thebes have a long-range Ballista, can raise more towers (**U**), and Drummers now stack
-  ([details](features/spartan-combat-and-beasts.md)). Is the Shieldwall fair to get at?
-- **Right click an enemy** as Thebes or Athens and your fighters go after it for as long as your city can see it.
-- **Traders:** select only Traders for a panel of every run they could make ([routes](features/trade-routes.md)).
-- **Hades** is still off. To try it: `tools\play.bat -Hades` (Windows) or `tools/play.sh --hades` ([what it does](features/hades.md)).
+- **World events** now change the whole match: Poseidon's rivers, Circe's pigs, the Gorgon's gaze, the restless dead,
+  Dionysus' revel, Prometheus' fire and Boreas' winter ([disasters](features/disasters.md)). They take turns with the nations' pacts.
+- **Great works:** each nation's first pact turns offer a heavy price for a power that lasts the match
+  ([list](features/great-works.md)).
+- **Adamantium** can be made by two seats together: Theban raw ore or Corinth's (**O**) refined at Athens' Craftsman
+  ([raw ore](features/adamantium-raw.md)), or Corinth's sacred fire (**L**) carried to a Theban Pit
+  ([sacred fire](features/sacred-fire.md)).
+- **Three watch-fires:** while all three are lit, only Thebes earn Kleos.
+- **Rally points:** pick a building that raises troops and right click where they should go.
+- **Icon menus** replaced the words; hover for the name, price and key. As the Spartan hold **Alt**.
+- **The Hydra** has five heads with their own health: three swing, two breathe fire ([how to fight it](features/hydra.md)).
+- **Labyrinth:** built anew for every visit, much bigger prizes, a skeleton warrior in the dens, and a Minotaur that
+  returns each time, charges three times and smashes through a wall to reach you. No map or waypoints down there.
+- **Athenian pikemen** replace the shield wall: long reach, no shield.
+- **Thebes and Athens** hold up to 40 people, and Thebes start with a second Sawmill. No city can be left with no way back.
+- **The Stomping Giant** only comes after 10 minutes, against a side 50 Kleos ahead.
+
+## Numbers we are least sure of
+
+Nobody has played these. Say which felt wrong; one line each is enough.
+
+| What | Now | Ask yourself |
+| --- | --- | --- |
+| Circe's pigs | 50 s, monsters take up to 1 in 3 of your people | Tense, or too long? |
+| Gorgon's gaze | eye open 2.5 s in every 11.5, stone 20 s (Spartan 4 s) | Enough warning to stop? |
+| Revel / restless dead | 45 s / 60 s, at most half your units lost | Fun, or a tax? |
+| Poseidon's rivers | 16 m wide, a ford every 13 tiles, for good | Does it spoil your side of the map? |
+| Great works | 50 wood; 3 Brutes; 4 Pikemen; 3 hired blades; half the Spartan's health | Would you pay it? |
+| Second great works | 6 Arms (walls); 100 silver (blades come back); 6 pelts (thrown things do a third) | Too strong? |
+| Wildfire / winter | 6 health a second in the flames; cold takes 2 a second (Spartan 1) | Fair warning? |
+| Sacred fire | burns 2 min; 4 silver | Can you get it there in time? |
+| Raw ore | about one per 300 Worker-seconds underground | Too rare to bother? |
+| Three watch-fires | everyone else earns nothing; 5 s to douse one | Fair, or a match-ender? |
+| Hydra | wakes a fifth of the way in; 10 s to sear a stump; 2 bars | Beatable alone? |
+| Minotaur | 10% faster, 3 charges, a wall broken at most every 20 s | Can you dodge it? |
+| Pikemen | 60 hp, 10 damage, 3 silver + 1 Arm | Worth it against the Spartan? |
+| Spartos | two leaps, then splinters; 28 and 20 damage | Readable? |
 
 ## Start
 
@@ -40,10 +57,10 @@ Set `GODOT` if Godot 4.5 is not on your path. Pick a seat in the menu. **Esc** s
 Every trade choice has a key, and also opens when you click the thing it belongs to: a yard, a Trader, the port, a guard
 ([table](features/click-choices.md)). Did you find them that way, or did you still hunt for keys?
 
-You start with a Sawmill, two Workers, a Runner, 4 silver and 4 wood.
+You start with two Sawmills, two Workers, a Runner, 4 silver and 4 wood.
 
-1. Your Workers wait for orders. Right click them onto a silver mine. Click a Worker to build a Sawmill, then a Barracks:
-   the picked Workers raise it, and when it is done right click them onto the Sawmill.
+1. Your Workers wait for orders. Right click them onto a silver mine or a Sawmill. Click a Worker to build a Barracks:
+   the picked Workers raise it, and when it is done send them back to work.
 2. Sow a Trader and right click an Athenian Farm or a trade post with it; Shift + right click sets the route's other end.
    For free silver, make the other end a second trade post, or better the Exchange. Is the Exchange road worth the
    raids, and does three paid Traders feel like the right limit?
@@ -128,10 +145,9 @@ Loaded carts, sacks on porters' backs, spears and logs at a Workshop: could you 
 
 ## Random events
 
-Each match draws 3 to 10 of the 13 events ([the list](features/world-events.md)); the first comes after about a minute.
-A banner under the top bar says which is running and what your seat can do about it.
+Each match draws 3 to 10 [world events](features/world-events.md); the first comes after about a minute. A symbol under
+the top bar shows which is running and how long is left; hover it (Spartan: hold **Alt**) for what your seat can do.
 
-- The **vein, golden field, spring and arena** pay only whoever is alone inside the thin ring. Is it worth leaving home for?
 - **Tremors** mark the ground 6 s before each quake. Is that enough time to move?
 - Does the weather or tint ever make something hard to see?
 

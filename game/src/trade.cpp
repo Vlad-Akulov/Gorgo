@@ -54,11 +54,11 @@ bool Sim::unit_unlocked(uint8_t player, UnitKind kind) const {
 int Sim::hero_max_hp(uint8_t player) const {
     int hp = kHeroBaseHp + config_.trade.hero_hp_per_level * upgrade_level(player, Item::HeroHp);
     hp = hp * (100 + boon(player, PactBoon::Health)) / 100;
-    return hp;
+    return blessed(player, PactBoon::Titan) ? hp / 2 : hp;
 }
 int Sim::javelin_damage(uint8_t player) const {
     const int d = kJavelinBaseDamage + config_.trade.javelin_damage_per_level * upgrade_level(player, Item::JavelinDamage);
-    return d * (100 + boon(player, PactBoon::Damage)) / 100;
+    return d * (100 + boon(player, PactBoon::Damage)) / 100 * (blessed(player, PactBoon::Titan) ? 2 : 1);
 }
 float Sim::javelin_period(uint8_t player) const {
     const int cut = std::min(60, config_.trade.javelin_cooldown_cut_pct * upgrade_level(player, Item::JavelinSpeed));
@@ -258,7 +258,7 @@ void Sim::tick_trade(float dt) {
         bool contested = false;
         for (const auto& [uid, u] : units_)
             if (u.hp > 0 && distance(u.pos, s.pos) <= t.shrine_radius + 3.0f) contested = true;
-        if (taker && !contested) {
+        if (taker && !contested && !pigs()) {
             s.progress += dt;
         } else {
             s.progress = std::max(0.0f, s.progress - 0.5f * dt);  // leaving lets it drift back, slowly
@@ -555,6 +555,7 @@ namespace gorgo::game {
 constexpr float kMineHoldRadius = 8.0f;  // as near as a unit must be to hold a mine
 
 int Sim::manned_mines() const {
+    if (pigs()) return 0;  // a pig holds no mine
     int n = 0;
     for (const auto& [id, node] : nodes_) {
         if (node.owner != Faction::Thebes) continue;
@@ -615,6 +616,7 @@ void Sim::tick_beacons(float dt) {
         for (const auto& [hid, h] : heroes_)
             if (h.alive && !in_maze(h.pos) && distance(h.pos, b.pos) <= bc.radius) hero = h.owner;
         if (!b.lit) {
+            if (pigs()) continue;  // pigs light no fires
             if (theban >= bc.min_units && hero == kNobody) b.light += dt;
             else b.light = std::max(0.0f, b.light - 0.5f * dt);
             if (b.light >= bc.light_s) {
@@ -628,7 +630,7 @@ void Sim::tick_beacons(float dt) {
         b.tick += dt;
         if (b.tick >= bc.kleos_period_s) b.tick = 0, add_kleos(Faction::Thebes, 1, KleosFrom::Holdings);
         const uint8_t douser = hero != kNobody ? hero : rival;
-        if (douser != kNobody && theban == 0) b.douse += dt;
+        if (douser != kNobody && theban == 0 && !pigs()) b.douse += dt;
         else b.douse = std::max(0.0f, b.douse - 0.5f * dt);
         if (b.douse >= bc.douse_s && douser != kNobody) {
             b.lit = false, b.douse = 0, b.light = 0;  // (first: with one out, its douser can be paid again)

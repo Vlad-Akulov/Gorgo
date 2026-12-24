@@ -1,0 +1,60 @@
+# Disasters
+
+World events that change the whole match, instead of a spot to hold. At least every other world event is one (the deck
+takes them all before any of the smaller ones beyond its share). Numbers are in `WorldEventConfig` and are guesses.
+
+## Poseidon's wrath
+
+Rivers break out and stay for the rest of the match: two running east to west and one north to south, two tiles (16 m)
+wide, with a ford every 13 tiles. Where they run is rolled per match.
+
+- The whole course is washed blue on the ground (and on the cities' minimap) for 20 s first.
+- No water within a tile and a half of a building, mine, shrine, post, beacon, door, shop, port or start.
+- No ground is ever cut off: a river that would seal somewhere off is left open there.
+- Whoever stands where the water comes is set down on the nearest dry ground, unhurt.
+- Once a match. Sim: `game/src/disasters.cpp`; marks are objective kind 28, the water is kind 14 (as the Gods' rivers).
+
+## Circe's draught
+
+Ten seconds' warning, then for 50 s everyone above ground, of every side, is a pig.
+
+- Pigs walk (5.5 m/s) and nothing else: no fighting, no work, no building, no tower or mine, no lighting or putting
+  out watch-fires, no progress on a great work. The Spartan can run and
+  jump at 60% pace. Each pig wears a collar in its side's colour.
+- Monsters appear 45 m from each side's people and feed on whoever is nearest (4.6 m/s, so a pig that is kept moving
+  gets away). Two bites finish a soldier; they stop 2 s over each.
+- They finish off at most one in three of a side's people, so nobody is wiped out. The monsters leave with the spell.
+- Jobs and Trader routes are still there afterwards, unless the unit was sent elsewhere meanwhile.
+
+## The Gorgon's gaze
+
+Warned for 12 s, then for 64 s an eye at the top of every view cycles: shut 7 s, stirring 2 s, open 2.5 s. A unit
+that walks while it is open is stone for 20 s (it cannot act, and takes double damage); the Spartan for 4 s. Standing
+still is safe, and so is looking around. City players select their people and press S while the eye stirs: they hold,
+then carry on with their orders. A unit that was caught forgets where it was marching. Corinth's caravans are blinkered and pass (nobody steers them). A Spartan who is stone sees grey. The numbers are unplayed guesses
+(`WorldEventConfig`).
+
+## The restless dead
+
+The match remembers where the last 40 units and Spartans fell. When this comes, bones show at those places (at least
+16, made up near the living if too few have died) for 12 s, then they stand and hunt anyone for 60 s. They are slower
+than everything alive, have 45 health and pay no bounty. They take at most half of each side's units. All crumble when it ends. The numbers are unplayed guesses.
+
+## Dionysus' revel
+
+Warned for 10 s, then for 45 s every unit above ground drifts about and, every 1.6 s, punches whoever is within 2.6 m,
+friend or foe. Spreading an army out keeps it safe. A side loses at most half its units. The Spartan's steps wander and
+his view rolls (done in the client, so prediction agrees). The numbers are unplayed guesses.
+
+## Prometheus' fire
+
+Ten seconds' warning, then five woods catch. Every 2 s each flame may take each forest tile beside it, and every 6 s a
+spark lands near somebody of every side, never against a building. A tile burns for 7 s, and at most 90 burn at once.
+Standing in it costs 6 health a second. No new fire in the last 7 s of its 60 s. Forest that burned is open ground for
+the rest of the match, so the cover it gave is gone. The numbers are unplayed guesses.
+
+## Boreas' winter
+
+Twelve seconds' warning, then 60 s of cold. Warm: within 20 m of any building, the counter, the harbour or the
+Spartan's camp, or 14 m of a shrine, and below ground. Anyone else walks slower; units lose 2 health a second and the
+Spartan 1, with frost at the edges of his view. Beasts don't mind. The numbers are unplayed guesses.

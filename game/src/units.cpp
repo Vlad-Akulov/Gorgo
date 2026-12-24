@@ -22,7 +22,7 @@ bool Sim::city_sees(uint8_t owner, Vec2 at) const {
         return f == mine || (city(f) && trade_open(mine, f));
     };
     for (const auto& [id, u] : units_)
-        if (u.hp > 0 && ours(u.owner) && distance(u.pos, at) <= (u.kind == UnitKind::Ballista ? stats_of(u.kind).reach + 3.0f : kCitySight)) return true;
+        if (u.hp > 0 && ours(u.owner) && distance(u.pos, at) <= (u.kind == UnitKind::Ballista ? reach_of(u) + 3.0f : kCitySight)) return true;
     for (const auto& [id, b] : buildings_)
         if (ours(b.owner) && distance(b.pos, at) <= kCitySight) return true;
     return false;
@@ -180,7 +180,25 @@ void Sim::tick_units(float dt) {
     for (auto& [id, u] : units_) {
         if (distance(u.seen, u.pos) > 4.0f) u.seen = u.pos;  // new, or moved in one jump
         else u.seen = u.seen + (u.pos - u.seen) * catch_up;
+        if (u.stone > 0) {
+            u.stone -= dt, u.moving = false, u.hurt = std::max(0.0f, u.hurt - dt);
+            continue;
+        }
+        if (u.braced && gaze() == 0) u.braced = false;
+        if (u.braced) {
+            u.moving = false;
+            continue;
+        }
+        const Vec2 before = u.pos;
         tick_unit(u, dt);
+        // Walking while her eye is open. (A shove from a neighbour comes after this, so it does not count.)
+        const bool caravan = u.kind == UnitKind::Trader && u.owner < players_.size() && players_[u.owner].faction == Faction::Merchants;  // blinkered: nobody steers them
+        if (gaze() == 2 && !caravan && !(maze_ && in_maze(u.pos)) && distance(before, u.pos) > 0.5f * dt) {
+            u.stone = config_.world_events.stone_s;
+            u.order = Unit::Order::Idle;  // it forgets its march, so it does not walk into the next opening by itself
+            u.path.clear();
+            u.windup = u.rush_left = 0;
+        }
     }
     separate_units();
 }
@@ -238,11 +256,12 @@ void Sim::tick_unit(Unit& u, float dt) {
     }
     const bool deep = maze_ && in_maze(u.pos);
     if (deep && !tick_below(u, dt)) return;
+    if (!deep && pigs()) return tick_pig(u, dt);
     if (tick_rush(u, dt)) return;
     if (u.escort) follow_escort(u);
     const float beat = drum_strength(u);  // friendly drummers in earshot
     const float beat_speed = 1.0f + 0.01f * float(config_.abilities.drum_speed_pct) * beat;
-    const int beat_damage = int(float(s.damage) * (1.0f + 0.01f * float(config_.abilities.drum_damage_pct) * beat));
+    const int beat_damage = int(float(s.damage) * (1.0f + 0.01f * float(config_.abilities.drum_damage_pct) * beat)) * (u.giant ? config_.world_events.cyclops_hit_times : 1);
 
     if (deep && (u.kind == UnitKind::Worker || u.kind == UnitKind::Trader)) {  // no work down here: orders only
         if (u.order == Unit::Order::Idle) return;
@@ -258,7 +277,7 @@ void Sim::tick_unit(Unit& u, float dt) {
         tick_trader(u);
     } else if (u.kind != UnitKind::Drummer && (u.order == Unit::Order::Idle || u.order == Unit::Order::AttackMove)) {
         uint32_t t;
-        const float notice = u.escort && is_spearman(u.kind) ? 3.0f : u.kind == UnitKind::Ballista ? s.reach : u.order == Unit::Order::Idle ? kAggroIdle : kAggroAttackMove;  // a ballista shoots whatever it can reach
+        const float notice = u.escort && is_spearman(u.kind) ? 3.0f : u.kind == UnitKind::Ballista ? reach_of(u) : u.order == Unit::Order::Idle ? kAggroIdle : kAggroAttackMove;  // a ballista shoots whatever it can reach
         if (find_target(u, notice, t)) {
             u.resume_attack_move = u.order == Unit::Order::AttackMove;
             u.order = Unit::Order::Attack;
@@ -381,14 +400,14 @@ void Sim::tick_unit(Unit& u, float dt) {
                 maybe_rush(u, *hero);
                 if (u.windup > 0) return;
             }
-            if (edge <= s.reach + 0.35f && clear) {  // a little slack so a crowd's shoving does not flip it between hit and step
+            if (edge <= reach_of(u) + 0.35f && clear) {  // a little slack so a crowd's shoving does not flip it between hit and step
                 u.heading = std::atan2(tpos.y - u.pos.y, tpos.x - u.pos.x);
                 if (u.cooldown <= 0) {
                     u.cooldown = s.period;
                     if (s.reach >= 4.0f) emit({Event::Type::Fire, u.id, u.owner, u.pos, normalized(tpos - u.pos), int(distance(u.pos, tpos) * 100.0f)});  // the sling stone, for the client's tracer
                     if (beast && beast_aloft(*beast) && s.reach < 4.0f) {}  // out of a blade's reach: they wait under it
-                    else if (beast) hit_beast(beast->id, beast->kind == kHydra ? beat_damage * kHydraHide / 100 : beat_damage, u.owner);
-                    else if (hero && u.kind == UnitKind::Ballista) launch_at_hero(*hero, u.pos, kBallistaMuzzle, u.owner, kBoltCode, beat_damage, kSlingLead * distance(u.pos, hero->pos) / kBolt.speed, 100, false);
+                    else if (beast) hit_beast(beast->id, beast->kind == kHydra ? beat_damage * kHydraHide / 100 : beat_damage, u.owner, beast->kind == kHydra ? hydra_head_near(*beast, u.pos) : -1);
+                    else if (hero && u.kind == UnitKind::Ballista) launch_at_hero(*hero, u.pos, kBallistaMuzzle, u.owner, blessed(u.owner, PactBoon::SureBolts) ? kSureBoltCode : kBoltCode, beat_damage, kSlingLead * distance(u.pos, hero->pos) / kBolt.speed, 100, false);
                     else if (hero && s.reach >= 4.0f) launch_at_hero(*hero, u.pos, 1.5f, u.owner, kStoneCode, beat_damage, kSlingLead * distance(u.pos, hero->pos) / kStone.speed, 100, true);
                     else if (hero) damage_hero(*hero, shield_faces(*hero, normalized(hero->pos - u.pos)) ? beat_damage / 2 : beat_damage, 100, true, u.owner);
                     else if (foe) damage_unit(*foe, beat_damage, u.owner);

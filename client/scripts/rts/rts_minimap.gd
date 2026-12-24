@@ -167,6 +167,15 @@ func _draw() -> void:
 		var p := _to_px(s)
 		draw_line(p + Vector2(-5, 0), p + Vector2(5, 0), Color(1.0, 0.85, 0.3), 2.0)
 		draw_line(p + Vector2(0, -5), p + Vector2(0, 5), Color(1.0, 0.85, 0.3), 2.0)
+	var cell := _to_px(Vector2(8, 8)) - _to_px(Vector2.ZERO)  # one map tile
+	for f in view.minimap_flood():  # where the rivers are about to run, fog or not
+		draw_rect(Rect2(_to_px(f) - cell * 0.5, cell), Color(0.25, 0.6, 1.0, 0.45 + 0.35 * sin(Time.get_ticks_msec() / 150.0)))
+	for blaze in view.minimap_blaze():
+		draw_rect(Rect2(_to_px(blaze) - Vector2.ONE * 2.0, Vector2.ONE * 4.0), Color(1.0, 0.5, 0.05))
+	for site in view.minimap_works():  # a great work under way: our own is a white square that beats
+		var side := 7.0 + 3.0 * fmod(Time.get_ticks_msec() / 900.0, 1.0) if site[1] else 6.0
+		var shade := Color.WHITE if site[1] else Color(0.6, 0.6, 0.6, 0.7)
+		draw_rect(Rect2(_to_px(site[0]) - Vector2.ONE * side * 0.5, Vector2.ONE * side), shade, false, 2.0 if site[1] else 1.0)
 	for ev in view.minimap_events():  # a world event: a pulsing star in its colour, as in its banner
 		var at := _to_px(ev[0])
 		var beat := fmod(Time.get_ticks_msec() / 1200.0, 1.0)

@@ -60,7 +60,15 @@ void Bot::think(Sim& sim, uint8_t player) {
     clock_ += sim.dt();
     const Player* p = sim.player(player);
     if (!p || sim.phase() != kPhaseRunning) return;
+    if (sim.pigs()) return run_from_the_feast(sim, player);
+    if (sim.gaze() != 0) return hold_still(sim, player);
+    if (sim.wintering() && p->faction != Faction::Sparta && p->faction != Faction::Gods) {
+        answer_deals(sim, player);
+        huddle(sim, player);
+        return flee_flames(sim, player);
+    }
     answer_deals(sim, player);
+    if (clock_ >= next_works_) next_works_ = clock_ + 0.5, do_works(sim, player);
     if (p->faction == Faction::Thebes || p->faction == Faction::Athens) safe_passage(sim, player), hired_guard(sim, player);
     if (p->faction == Faction::Merchants) safe_passage(sim, player);
     if (p->faction == Faction::Thebes || p->faction == Faction::Athens) rivalry(sim, player);
@@ -70,6 +78,94 @@ void Bot::think(Sim& sim, uint8_t player) {
     else if (p->faction == Faction::Merchants) think_merchants(sim, player);
     else if (p->faction == Faction::Athens) think_athens(sim, player);
     if (p->faction == Faction::Athens || p->faction == Faction::Merchants) break_fires(sim, player);
+    flee_flames(sim, player);  // last: it overrides wherever anyone was being sent
+}
+
+// Whoever is out in the cold goes to the nearest fire; whoever is in the warm is not sent out of it.
+void Bot::huddle(Sim& sim, uint8_t player) {
+    if (clock_ < next_huddle_) return;
+    next_huddle_ = clock_ + 1.0;
+    for (const auto& [id, u] : sim.units()) {
+        if (u.owner != player || u.hp <= 0 || u.stone > 0) continue;
+        const bool walking = u.order == Unit::Order::Move || u.order == Unit::Order::AttackMove;
+        if (walking && sim.warm(u.goal)) continue;
+        Command c;
+        c.units = {id};
+        if (sim.warm(u.pos)) {
+            if (!walking) continue;
+            c.type = Command::Type::Stop;
+        } else {
+            const Vec2 fire = sim.shelter(player, u.pos);
+            c.type = Command::Type::Move;
+            c.target = sim.map().nearest_walkable(fire + normalized(u.pos - fire) * 6.0f);
+        }
+        sim.command(player, c);
+    }
+}
+
+void Bot::flee_flames(Sim& sim, uint8_t player) {
+    if (sim.fires().empty()) return;
+    const auto clear = [&](Vec2 from) {
+        for (float r = 8.0f; r <= 40.0f; r += 8.0f)
+            for (int i = 0; i < 8; ++i) {
+                const float a = kTwoPi * float(i) / 8.0f;
+                const Vec2 at = from + Vec2{std::cos(a), std::sin(a)} * r;
+                if (sim.map().walkable(at) && !sim.burning(at)) return at;
+            }
+        return from;
+    };
+    for (const auto& [id, h] : sim.heroes()) {
+        if (h.owner != player || !h.alive || !sim.burning(h.pos)) continue;
+        HeroInput in;
+        in.seq = uint32_t(sim.tick_count());
+        in.yaw = yaw_for(clear(h.pos) - h.pos);
+        in.move_y = 127;
+        sim.set_hero_input(player, in);
+    }
+    if (clock_ < next_flight_) return;
+    next_flight_ = clock_ + 0.4;
+    for (const auto& [id, u] : sim.units()) {
+        if (u.owner != player || u.hp <= 0 || u.stone > 0 || !sim.burning(u.pos)) continue;
+        if (u.order == Unit::Order::Move && !sim.burning(u.goal)) continue;
+        Command c;
+        c.type = Command::Type::Move;
+        c.units = {id};
+        c.target = clear(u.pos);
+        sim.command(player, c);
+    }
+}
+
+// Circe's draught: whoever has a feeding monster near steps directly away from it.
+void Bot::run_from_the_feast(Sim& sim, uint8_t player) {
+    const auto nearest = [&](Vec2 at, float within) -> const Beast* {
+        const Beast* found = nullptr;
+        for (const auto& [id, b] : sim.beasts())
+            if (b.feast && b.hp > 0 && distance(b.pos, at) < within) within = distance(b.pos, at), found = &b;
+        return found;
+    };
+    if (sim.player(player)->faction == Faction::Sparta) {
+        const Hero* h = nullptr;
+        for (const auto& [id, hero] : sim.heroes())
+            if (hero.owner == player && hero.alive) h = &hero;
+        if (!h) return;
+        HeroInput in;
+        in.seq = uint32_t(sim.tick_count());
+        if (const Beast* b = nearest(h->pos, 30.0f)) in.yaw = yaw_for(h->pos - b->pos), in.move_y = 127;
+        sim.set_hero_input(player, in);
+        return;
+    }
+    if (clock_ < next_orders_) return;
+    next_orders_ = clock_ + 0.6;
+    for (const auto& [id, u] : sim.units()) {
+        if (u.owner != player || u.hp <= 0) continue;
+        const Beast* b = nearest(u.pos, 18.0f);
+        if (!b) continue;
+        Command c;
+        c.type = Command::Type::Move;
+        c.units = {id};
+        c.target = sim.map().nearest_walkable(u.pos + normalized(u.pos - b->pos) * 14.0f);
+        sim.command(player, c);
+    }
 }
 
 // A full city with Silver piling up hires guards, and walks them with its Traders.
@@ -476,6 +572,18 @@ void Bot::thebes_arms(Sim& sim, uint8_t player) {
     sim.command(player, c);
 }
 
+// The Gorgon's eye is stirring: everyone stops until it shuts.
+void Bot::hold_still(Sim& sim, uint8_t player) {
+    Command halt;
+    halt.type = Command::Type::Stop;
+    for (const auto& [id, u] : sim.units())
+        if (u.owner == player && u.hp > 0 && !u.braced && u.stone <= 0) {
+            halt.units.push_back(id);
+            if (halt.units.size() == tuning::kMaxCommandUnits) sim.command(player, halt), halt.units.clear();
+        }
+    if (!halt.units.empty()) sim.command(player, halt);
+}
+
 bool Bot::pact_wants(const Sim& sim, uint8_t player, PactTask task) {
     for (const auto& d : sim.deals())
         if (d.active && d.target == player && d.terms.task == task) return true;
@@ -846,7 +954,7 @@ void Bot::task_workers(Sim& sim, uint8_t player) {
     std::vector<const Unit*> workers;
     std::map<uint32_t, int> on;  // Workers tasked to each job
     for (const auto& [id, u] : sim.units())
-        if (u.owner == player && u.kind == UnitKind::Worker && u.hp > 0) workers.push_back(&u), ++on[u.job];
+        if (u.owner == player && u.kind == UnitKind::Worker && u.hp > 0 && !work_hands_.count(id)) workers.push_back(&u), ++on[u.job];
     auto send = [&](const Unit& u, Vec2 to) {
         Command c;
         c.type = Command::Type::Move;
@@ -1012,6 +1120,41 @@ void Bot::route_traders(Sim& sim, uint8_t player) {
 }
 
 // ---- Thebes: raise units, gather a wave, send shields and brutes at the front, runners wide --------
+
+void Bot::do_works(Sim& sim, uint8_t player) {
+    const Sim::Deal* work = nullptr;
+    for (const auto& d : sim.deals())
+        if (d.active && d.target == player && d.terms.task >= PactTask::ShrineWood && d.terms.task != PactTask::BloodPrice && d.terms.task != PactTask::HidePelts) work = &d;  // (the Spartan's is an errand)
+    const PactTask task = work ? work->terms.task : PactTask::ShrineWood;
+    const bool altar = task == PactTask::Sacrifice || task == PactTask::Tithe;
+    for (auto it = work_hands_.begin(); it != work_hands_.end();) {
+        const auto u = sim.units().find(*it);
+        if (!work || u == sim.units().end() || u->second.hp <= 0) dispatched_.erase(*it), it = work_hands_.erase(it);
+        else ++it;
+    }
+    if (!work) return;
+    const size_t want = altar ? size_t(std::max(0.0f, float(work->terms.goal) - work->done)) : task == PactTask::Muster ? size_t(work->terms.goal) : 3;
+    const auto fits = [&](const Unit& u) {
+        if (task == PactTask::Sacrifice) return u.kind == UnitKind::Brute;
+        if (task == PactTask::Tithe) return (u.kind == UnitKind::Guard || u.kind == UnitKind::Cutthroat) && !u.giant;
+        if (task == PactTask::Muster) return u.kind == UnitKind::Shieldwall || u.kind == UnitKind::Hoplite;
+        if (task == PactTask::TollSilver) return is_hired(u.kind);
+        return u.kind == UnitKind::Worker;
+    };
+    for (const auto& [id, u] : sim.units())
+        if (work_hands_.size() < want && u.owner == player && u.hp > 0 && fits(u)) work_hands_.insert(id), dispatched_.insert(id);
+    const Vec2 site = sim.work_site(work->terms.task);
+    for (uint32_t id : work_hands_) {
+        const Unit& u = sim.units().at(id);
+        if (distance(u.pos, site) <= sim.config().world_events.work_reach - 2.0f) continue;
+        if (u.order == Unit::Order::Move && distance(u.goal, site) < 6.0f) continue;  // already on the way
+        Command c;
+        c.type = Command::Type::Move;
+        c.units = {id};
+        c.target = site;
+        sim.command(player, c);
+    }
+}
 
 void Bot::think_thebes(Sim& sim, uint8_t player) {
     if (clock_ < next_decision_) return;
@@ -1456,6 +1599,11 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
         at(Errand::Shop, sim.shop().pos, t.shop_reach * 0.6f);
         return plan;
     }
+    // Boreas: he waits it out by a fire.
+    if (sim.wintering()) {
+        const Vec2 fire = sim.shelter(player, h.pos);
+        return at(Errand::Beacon, fire, 6.0f, 1), plan;
+    }
     // 0a. A pact he has taken comes before wandering: hunt for it, raid for it, or put its beacons out.
     for (const Sim::Deal& d : sim.deals()) {
         if (d.target != player || !d.active) continue;
@@ -1474,6 +1622,8 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
             for (const auto& [uid, u] : sim.units())
                 if (u.hp > 0 && !sim.friendly(u.owner, h.owner) && !sim.shielded(u)) nearer(u.pos, uid);
             if (id) return at(Errand::Raid, spot, 14.0f, id), plan;
+        } else if (d.terms.task == PactTask::BloodPrice || (d.terms.task == PactTask::HidePelts && p.pelts > 0)) {
+            return at(Errand::Beacon, sim.work_site(d.terms.task), 3.0f, 1), plan;
         } else if (d.terms.task == PactTask::Douse) {
             for (const Beacon& bc : sim.beacons())
                 if (bc.lit && crowd_at(sim, bc.pos, 14.0f, nullptr, &h) <= 4) nearer(bc.pos, bc.id);

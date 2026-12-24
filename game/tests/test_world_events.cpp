@@ -1,8 +1,10 @@
 // World events: they start on a timer, announce themselves, apply their effect and end.
+#include <algorithm>
 #include <memory>
 #include <set>
 #include <vector>
 
+#include "gorgo/game/bots.h"
 #include "gorgo/game/schema.h"
 #include "gorgo/game/sim.h"
 #include "test.h"
@@ -184,4 +186,431 @@ TEST(a_fight_over_a_ring_feeds_the_gods_and_caravans_can_hold_one) {
     sim.spawn_unit_for_tests(1, UnitKind::Runner, at);
     for (int t = 0; t < 30; ++t) sim.tick();
     CHECK(sim.player(gods)->devotion > before + 30.0);
+}
+
+TEST(poseidons_rivers_are_marked_first_stay_and_cut_nothing_off) {
+    SimConfig cfg;
+    cfg.world_events.first_s = 1000.0f;
+    for (uint32_t seed = 1; seed <= 6; ++seed) {
+        cfg.weapon_seed = seed;
+        Sim sim(load_map(), cfg);
+        sim.add_player(Faction::Sparta, "a", false);
+        sim.add_player(Faction::Thebes, "b", false);
+        sim.begin_match();
+        const GameMap before = sim.map();
+        sim.start_world_event(WorldEventKind::PoseidonWrath);
+        CHECK(sim.flood_marks().size() > 100);
+        CHECK(sim.tile_edits().empty());  // only marked so far
+        for (int t = 0; t < int((cfg.world_events.flood_warn_s + 1.0f) * 60.0f); ++t) sim.tick();
+        CHECK(sim.flood_marks().empty());
+        CHECK(sim.tile_edits().size() > 100);
+        const GameMap& after = sim.map();
+        const Vec2 from = after.start("sparta");
+        for (const char* who : {"thebes", "athens"}) CHECK(!after.find_path(from, after.start(who)).empty());
+        for (const TradePost& p : sim.posts()) CHECK(!after.find_path(from, p.pos).empty());
+        int cut_off = 0;  // no dry land that could be walked to before is out of reach now
+        for (int y = 0; y < after.height(); ++y)
+            for (int x = 0; x < after.width(); ++x) {
+                const Vec2 at = after.tile_center(x, y);
+                if (after.walkable_tile(x, y) && before.walkable_tile(x, y) && !before.find_path(from, at).empty() && after.find_path(from, at).empty()) ++cut_off;
+            }
+        CHECK_EQ(cut_off, 0);
+        sim.start_world_event(WorldEventKind::PoseidonWrath);
+        CHECK(sim.flood_marks().empty());  // once a match
+    }
+}
+
+TEST(circes_pigs_light_no_watch_fires) {
+    SimConfig cfg;
+    cfg.world_events.first_s = 1000.0f;
+    Sim sim(load_map(), cfg);
+    sim.add_player(Faction::Sparta, "a", false);
+    const uint8_t th = sim.add_player(Faction::Thebes, "b", false);
+    sim.begin_match();
+    CHECK(!sim.beacons().empty());
+    const Vec2 at = sim.beacons()[0].pos;
+    sim.start_world_event(WorldEventKind::CirceDraught);
+    const int warned = int((cfg.world_events.circe_warn_s + 0.5f) * 60.0f);
+    for (int t = 0; t < warned; ++t) sim.tick();
+    for (int i = 0; i < 6; ++i) sim.spawn_unit_for_tests(th, UnitKind::Shieldwall, at + Vec2{float(i % 3), float(i / 3)});
+    for (int t = 0; t < 30 * 60; ++t) sim.tick();
+    CHECK(sim.pigs());
+    CHECK(!sim.beacons()[0].lit);
+}
+
+TEST(circes_draught_turns_everyone_to_pigs_that_can_get_away) {
+    SimConfig cfg;
+    cfg.world_events.first_s = 1000.0f;
+    Sim sim(load_map(), cfg);
+    sim.add_player(Faction::Sparta, "a", false);
+    sim.add_player(Faction::Thebes, "b", false);
+    sim.begin_match();
+    for (int i = 0; i < 8; ++i) sim.spawn_unit_for_tests(1, UnitKind::Runner, sim.map().start("thebes") + Vec2{float(i), 8.0f});
+    const size_t beasts = sim.beasts().size();
+    sim.start_world_event(WorldEventKind::CirceDraught);
+    CHECK(!sim.pigs());  // warned first
+    for (int t = 0; t < int((cfg.world_events.circe_warn_s + 0.5f) * 60.0f); ++t) sim.tick();
+    CHECK(sim.pigs());
+    CHECK(sim.beasts().size() >= beasts + 4);
+    const auto thebans = [&] { return std::count_if(sim.units().begin(), sim.units().end(), [](const auto& u) { return u.second.owner == 1; }); };
+    const auto herd = thebans();
+    for (int t = 0; t < int((cfg.world_events.pigs_s + 1.0f) * 60.0f); ++t) sim.tick();
+    CHECK(!sim.pigs());
+    CHECK(thebans() < herd);                          // standing still is fed upon ...
+    CHECK(thebans() >= herd - herd / cfg.world_events.feast_share - 1);  // ... but never wiped out
+    CHECK_EQ(sim.beasts().size(), beasts);  // the feeding monsters are gone with the spell
+    for (const auto& [id, b] : sim.beasts()) CHECK(!b.feast);
+}
+
+TEST(the_builders_road_is_paid_for_in_wood_and_refunds_the_dead) {
+    SimConfig cfg;
+    cfg.world_events.first_s = 1000.0f;
+    cfg.gods.oracle_pacts = false;
+    cfg.economy.tiered = true;
+    Sim sim(load_map(), cfg);
+    sim.add_player(Faction::Sparta, "a", false);
+    sim.add_player(Faction::Thebes, "b", false);
+    sim.begin_match();
+    sim.tick();
+    CHECK(sim.offer_great_work(1));
+    while (!sim.deals().empty() && sim.deals().front().terms.task != PactTask::ShrineWood) {  // the other one came up first
+        sim.deal_reply_for_tests(1, false);
+        CHECK(sim.offer_great_work(1));
+    }
+    CHECK(sim.deal_reply_for_tests(1, true) == CommandResult::Ok);
+    const Vec2 site = sim.work_site(PactTask::ShrineWood);
+    CHECK(site.x < sim.map().start("thebes").x || site.y > sim.map().start("thebes").y);
+    const size_t posts = sim.posts().size();
+    for (int i = 0; i < 3; ++i) sim.spawn_unit_for_tests(1, UnitKind::Worker, site + Vec2{float(i), 1.0f});
+    sim.give_wood_for_tests(1, 60);
+    for (int t = 0; t < 60 * 15; ++t) sim.tick();
+    CHECK(sim.blessed(1, PactBoon::Builders));
+    CHECK_EQ(sim.posts().size(), posts + 1);
+    const uint32_t runner = sim.spawn_unit_for_tests(1, UnitKind::Runner, site);
+    const double silver = sim.player(1)->bronze;
+    sim.damage_unit_for_tests(runner, 10000, 0);
+    CHECK(sim.player(1)->bronze > silver);
+}
+
+TEST(three_brutes_buy_ballistas_that_reach_twice_as_far) {
+    SimConfig cfg;
+    cfg.world_events.first_s = 1000.0f;
+    cfg.gods.oracle_pacts = false;
+    Sim sim(load_map(), cfg);
+    sim.add_player(Faction::Sparta, "a", false);
+    sim.add_player(Faction::Thebes, "b", false);
+    sim.begin_match();
+    sim.tick();
+    CHECK(sim.offer_great_work(1));
+    while (!sim.deals().empty() && sim.deals().front().terms.task != PactTask::Sacrifice) {
+        sim.deal_reply_for_tests(1, false);
+        CHECK(sim.offer_great_work(1));
+    }
+    CHECK(sim.deal_reply_for_tests(1, true) == CommandResult::Ok);
+    std::vector<uint32_t> brutes;
+    for (int i = 0; i < 3; ++i) brutes.push_back(sim.spawn_unit_for_tests(1, UnitKind::Brute, sim.work_site(PactTask::Sacrifice) + Vec2{float(i), 0.0f}));
+    for (int t = 0; t < 10; ++t) sim.tick();
+    for (uint32_t id : brutes) CHECK(!sim.units().count(id));
+    CHECK(sim.blessed(1, PactBoon::SureBolts));
+}
+
+TEST(events_and_nations_take_turns_and_every_nation_gets_one) {
+    SimConfig cfg;
+    cfg.match_seconds = 1500.0f;
+    cfg.world_events.take_turns = true;
+    cfg.world_events.first_s = 30.0f;
+    cfg.world_events.count_min = cfg.world_events.count_max = 8;
+    Sim sim(load_map(), cfg);
+    sim.add_player(Faction::Sparta, "s", false);
+    sim.add_player(Faction::Thebes, "t", false);
+    sim.add_player(Faction::Athens, "a", false);
+    sim.add_player(Faction::Merchants, "m", false);
+    sim.begin_match();
+    std::set<uint8_t> offered;
+    std::set<uint32_t> rows;
+    size_t events = 0;
+    for (int t = 0; t < 60 * 1500; ++t) {
+        sim.tick();
+        for (const Event& e : sim.take_events()) events += e.type == Event::Type::WorldEvent && e.value == 1;
+        for (const auto& d : sim.deals())
+            if (rows.insert(d.row).second) offered.insert(d.target);
+    }
+    CHECK_EQ(offered.size(), 4u);
+    CHECK(rows.size() + 2 >= events && rows.size() <= events);  // about one nation turn to each event
+}
+
+TEST(the_gorgons_open_eye_turns_walkers_to_stone_and_spares_the_braced) {
+    SimConfig cfg;
+    cfg.world_events.first_s = 1000.0f;
+    Sim sim(load_map(), cfg);
+    sim.add_player(Faction::Sparta, "a", false);
+    sim.add_player(Faction::Thebes, "b", false);
+    sim.begin_match();
+    const Vec2 home = sim.map().start("thebes");
+    const uint32_t walker = sim.spawn_unit_for_tests(1, UnitKind::Runner, sim.map().nearest_walkable(home + Vec2{-4.0f, 10.0f}));
+    const uint32_t wary = sim.spawn_unit_for_tests(1, UnitKind::Runner, sim.map().nearest_walkable(home + Vec2{4.0f, 10.0f}));
+    sim.start_world_event(WorldEventKind::GorgonGaze);
+    Command go;
+    go.type = Command::Type::Move;
+    go.units = {walker, wary};
+    go.target = sim.map().nearest_walkable(home + Vec2{0.0f, 120.0f});
+    while (sim.gaze() != 1) sim.tick();
+    CHECK(sim.command(1, go) == CommandResult::Ok);
+    Command halt;
+    halt.type = Command::Type::Stop;
+    halt.units = {wary};
+    CHECK(sim.command(1, halt) == CommandResult::Ok);
+    const Vec2 held = sim.units().at(wary).pos;
+    while (sim.gaze() != 2) sim.tick();
+    for (int t = 0; t < 30; ++t) sim.tick();
+    CHECK(sim.units().at(walker).stone > 0);
+    CHECK(sim.units().at(wary).stone <= 0);
+    CHECK(distance(sim.units().at(wary).pos, held) < 0.5f);
+    while (sim.gaze() != 0) sim.tick();
+    for (int t = 0; t < 90; ++t) sim.tick();
+    CHECK(distance(sim.units().at(wary).pos, held) > 1.0f);  // it carries on with its order
+    for (int t = 0; t < int(cfg.world_events.stone_s * 60.0f); ++t) sim.tick();
+    CHECK(sim.units().at(walker).stone <= 0);
+}
+
+TEST(the_restless_dead_stand_where_they_fell_and_crumble_after) {
+    SimConfig cfg;
+    cfg.world_events.first_s = 1000.0f;
+    Sim sim(load_map(), cfg);
+    sim.add_player(Faction::Sparta, "a", false);
+    sim.add_player(Faction::Thebes, "b", false);
+    sim.begin_match();
+    const Vec2 field = sim.map().nearest_walkable(sim.map().start("thebes") + Vec2{-30.0f, 40.0f});
+    const uint32_t fallen = sim.spawn_unit_for_tests(1, UnitKind::Runner, field);
+    sim.damage_unit_for_tests(fallen, 10000, 255);
+    for (int i = 0; i < 3; ++i) sim.spawn_unit_for_tests(1, UnitKind::Worker, sim.map().start("thebes"));
+    sim.start_world_event(WorldEventKind::RestlessDead);
+    const auto dead = [&] { return std::count_if(sim.beasts().begin(), sim.beasts().end(), [](const auto& b) { return b.second.restless; }); };
+    CHECK(dead() >= cfg.world_events.dead_min);
+    CHECK(std::any_of(sim.beasts().begin(), sim.beasts().end(), [&](const auto& b) { return b.second.restless && distance(b.second.pos, field) < 2.0f; }));
+    const uint32_t watcher = sim.spawn_unit_for_tests(1, UnitKind::Worker, sim.map().nearest_walkable(field + Vec2{8.0f, 0.0f}));
+    sim.spawn_unit_for_tests(1, UnitKind::Worker, sim.map().start("thebes"));
+    const int whole = sim.units().at(watcher).hp;
+    for (int t = 0; t < int((cfg.world_events.dead_warn_s - 1.0f) * 60.0f); ++t) sim.tick();
+    CHECK_EQ(sim.units().at(watcher).hp, whole);  // only bones yet
+    for (int t = 0; t < 60 * 8; ++t) sim.tick();
+    CHECK(!sim.units().count(watcher) || sim.units().at(watcher).hp < whole);
+    for (int t = 0; t < int(cfg.world_events.dead_s * 60.0f); ++t) sim.tick();
+    CHECK_EQ(dead(), 0);
+}
+
+TEST(a_drunk_crowd_hurts_its_own_and_one_standing_apart_is_safe) {
+    SimConfig cfg;
+    cfg.world_events.first_s = 1000.0f;
+    Sim sim(load_map(), cfg);
+    sim.add_player(Faction::Sparta, "a", false);
+    sim.add_player(Faction::Thebes, "b", false);
+    sim.begin_match();
+    const Vec2 home = sim.map().start("thebes");
+    std::vector<uint32_t> crowd;
+    for (int i = 0; i < 6; ++i) crowd.push_back(sim.spawn_unit_for_tests(1, UnitKind::Shieldwall, sim.map().nearest_walkable(home + Vec2{-8.0f + 1.2f * float(i), 12.0f})));
+    const uint32_t alone = sim.spawn_unit_for_tests(1, UnitKind::Shieldwall, sim.map().nearest_walkable(home + Vec2{70.0f, 70.0f}));
+    const int whole = sim.units().at(alone).hp;
+    sim.start_world_event(WorldEventKind::DionysusRevel);
+    for (int t = 0; t < int((cfg.world_events.revel_warn_s + cfg.world_events.revel_s) * 60.0f); ++t) sim.tick();
+    int left = 0, hurt = 0;
+    for (uint32_t id : crowd)
+        if (sim.units().count(id)) ++left, hurt += sim.units().at(id).hp < whole;
+    CHECK(hurt > 0 || left < 6);
+    CHECK(left >= 3);  // never more than half
+    CHECK_EQ(sim.units().at(alone).hp, whole);
+}
+
+TEST(athens_corinth_and_sparta_pay_for_their_great_works) {
+    SimConfig cfg;
+    cfg.world_events.first_s = 1000.0f;
+    cfg.gods.oracle_pacts = false;
+    Sim sim(load_map(), cfg);
+    sim.add_player(Faction::Sparta, "s", false);
+    sim.add_player(Faction::Athens, "a", false);
+    sim.add_player(Faction::Merchants, "m", false);
+    sim.begin_match();
+    sim.tick();
+    const PactTask first[3] = {PactTask::BloodPrice, PactTask::Muster, PactTask::Tithe};
+    for (uint8_t p = 0; p < 3; ++p) {  // two each now: take the first of them
+        while (sim.offer_great_work(p)) {
+            const bool wanted = sim.deals().back().terms.task == first[p];
+            CHECK(sim.deal_reply_for_tests(p, wanted) == CommandResult::Ok);
+            if (wanted) break;
+        }
+    }
+    const int hp = sim.hero_max_hp(0), javelin = sim.javelin_damage(0);
+    const uint32_t hero = sim.heroes().begin()->first;
+    std::vector<uint32_t> pikes, blades;
+    const Vec2 muster = sim.work_site(PactTask::Muster), tithe = sim.work_site(PactTask::Tithe);
+    for (int i = 0; i < 4; ++i) pikes.push_back(sim.spawn_unit_for_tests(1, UnitKind::Shieldwall, muster + Vec2{float(i), 0.0f}));
+    for (int i = 0; i < 3; ++i) blades.push_back(sim.spawn_unit_for_tests(2, UnitKind::Guard, tithe + Vec2{float(i), 0.0f}));
+    for (int t = 0; t < int((float(cfg.world_events.blood_s) + 1.0f) * 60.0f); ++t) {
+        sim.place_hero_for_tests(hero, sim.work_site(PactTask::BloodPrice));
+        sim.tick();
+    }
+    CHECK(sim.blessed(1, PactBoon::Swift));
+    CHECK(sim.blessed(2, PactBoon::Cyclopes));
+    CHECK(sim.blessed(0, PactBoon::Titan));
+    for (uint32_t id : blades) CHECK(!sim.units().count(id));
+    int giants = 0;
+    for (const auto& [id, u] : sim.units()) giants += u.giant && u.owner == 2;
+    CHECK_EQ(giants, 2);
+    CHECK(sim.hero_max_hp(0) <= hp / 2 + 1);
+    CHECK_EQ(sim.javelin_damage(0), javelin * 2);
+    CHECK(sim.heroes().begin()->second.hp <= sim.hero_max_hp(0));
+}
+
+TEST(pigs_hold_neither_mines_nor_shrines) {
+    SimConfig cfg;
+    cfg.world_events.first_s = 1000.0f;
+    Sim sim(load_map(), cfg);
+    sim.add_player(Faction::Sparta, "s", false);
+    sim.add_player(Faction::Thebes, "t", false);
+    sim.begin_match();
+    sim.start_world_event(WorldEventKind::CirceDraught);
+    while (!sim.pigs()) sim.tick();
+    const Vec2 shrine = sim.work_site(PactTask::ShrineWood);
+    const uint32_t hero = sim.heroes().begin()->first;
+    for (int t = 0; t < 60 * 20; ++t) {
+        sim.place_hero_for_tests(hero, shrine);
+        sim.tick();
+        for (const Event& e : sim.take_events()) CHECK(e.type != Event::Type::ShrineTaken);
+    }
+    CHECK_EQ(sim.manned_mines(), 0);
+}
+
+TEST(the_wildfire_bares_the_woods_for_good_and_winter_bites_those_away_from_shelter) {
+    SimConfig cfg;
+    cfg.world_events.first_s = 1000.0f;
+    cfg.gods.oracle_pacts = false;
+    Sim sim(load_map(), cfg);
+    sim.add_player(Faction::Sparta, "s", false);
+    sim.add_player(Faction::Thebes, "t", false);
+    sim.begin_match();
+    const auto woods = [&] {
+        int n = 0;
+        for (int y = 0; y < sim.map().height(); ++y)
+            for (int x = 0; x < sim.map().width(); ++x) n += sim.map().terrain_char(x, y) == sim.map().terrain_code("forest");
+        return n;
+    };
+    const int before = woods();
+    sim.start_world_event(WorldEventKind::Wildfire);
+    for (int t = 0; t < int((cfg.world_events.fire_warn_s + cfg.world_events.fire_s + 1.0f) * 60.0f); ++t) sim.tick();
+    CHECK(sim.fires().empty());
+    CHECK(woods() < before - 10);
+
+    const Vec2 home = sim.map().start("thebes");
+    const uint32_t safe = sim.spawn_unit_for_tests(1, UnitKind::Shieldwall, sim.map().nearest_walkable(home + Vec2{3.0f, 8.0f}));
+    const uint32_t out = sim.spawn_unit_for_tests(1, UnitKind::Shieldwall, sim.map().nearest_walkable(home + Vec2{-90.0f, 110.0f}));
+    const int whole = sim.units().at(out).hp;
+    sim.start_world_event(WorldEventKind::BoreasWinter);
+    for (int t = 0; t < int((cfg.world_events.winter_warn_s + 8.0f) * 60.0f); ++t) sim.tick();
+    CHECK(sim.units().at(out).hp < whole);
+    CHECK_EQ(sim.units().at(safe).hp, whole);
+}
+
+TEST(the_second_great_works_give_walls_a_way_past_death_and_a_lions_hide) {
+    SimConfig cfg;
+    cfg.world_events.first_s = 1000.0f;
+    cfg.gods.oracle_pacts = false;
+    Sim sim(load_map(), cfg);
+    sim.add_player(Faction::Sparta, "s", false);
+    sim.add_player(Faction::Athens, "a", false);
+    sim.add_player(Faction::Merchants, "m", false);
+    sim.begin_match();
+    sim.tick();
+    const PactTask want[3] = {PactTask::HidePelts, PactTask::WallArms, PactTask::TollSilver};
+    for (uint8_t p = 0; p < 3; ++p)
+        while (sim.offer_great_work(p)) {
+            if (sim.deals().back().terms.task == want[p]) {
+                CHECK(sim.deal_reply_for_tests(p, true) == CommandResult::Ok);
+                break;
+            }
+            sim.deal_reply_for_tests(p, false);
+        }
+    const size_t changed = sim.tile_edits().size();
+    sim.give_pelts_for_tests(0, 10);
+    for (const auto& [id, b] : sim.buildings())
+        if (b.kind == BuildingKind::Workshop && b.owner == 1) sim.give_stock_for_tests(id, 10);
+    sim.give_silver_for_tests(2, 200);
+    const uint32_t hero = sim.heroes().begin()->first;
+    for (int i = 0; i < 2; ++i) sim.spawn_unit_for_tests(1, UnitKind::Worker, sim.work_site(PactTask::WallArms) + Vec2{float(i), 0.0f});
+    const uint32_t blade = sim.spawn_unit_for_tests(2, UnitKind::Guard, sim.work_site(PactTask::TollSilver));
+    for (int t = 0; t < 60 * 30; ++t) {
+        sim.place_hero_for_tests(hero, sim.work_site(PactTask::HidePelts));
+        sim.tick();
+    }
+    CHECK(sim.blessed(0, PactBoon::Nemean));
+    for (int t = 0; t < 60 * 60 && !(sim.heroes().at(hero).alive && sim.heroes().at(hero).shield <= 0); ++t) sim.tick();
+    sim.place_hero_for_tests(hero, sim.map().start("sparta"));
+    const int before_shot = sim.heroes().at(hero).hp;
+    sim.shoot_hero_for_tests(hero, 1, 30);
+    for (int t = 0; t < 60; ++t) sim.tick();
+    CHECK_EQ(before_shot - sim.heroes().at(hero).hp, 30 * cfg.world_events.hide_pct / 100);
+    CHECK(sim.blessed(1, PactBoon::Walls));
+    CHECK(sim.blessed(2, PactBoon::Sisyphus));
+    CHECK_EQ(sim.player(0)->pelts, 4);
+    int racked = 0;
+    for (const auto& [id, b] : sim.buildings())
+        if (b.kind == BuildingKind::Workshop && b.owner == 1) racked += b.stock;
+    CHECK_EQ(racked, 4);
+    CHECK(sim.tile_edits().size() > changed + 10);
+    const auto guards = [&] { return std::count_if(sim.units().begin(), sim.units().end(), [](const auto& u) { return u.second.owner == 2 && u.second.kind == UnitKind::Guard; }); };
+    const auto had = guards();
+    sim.damage_unit_for_tests(blade, 100000, 255);
+    sim.tick();
+    CHECK_EQ(guards(), had - 1);
+    for (int t = 0; t < int((cfg.world_events.sisyphus_s + 1.0f) * 60.0f); ++t) sim.tick();
+    CHECK_EQ(guards(), had);
+}
+
+TEST(bots_bring_their_people_in_from_the_cold) {
+    SimConfig cfg;
+    cfg.world_events.first_s = 1000.0f;
+    cfg.gods.oracle_pacts = false;
+    Sim sim(load_map(), cfg);
+    sim.add_player(Faction::Sparta, "s", true);
+    sim.add_player(Faction::Thebes, "t", true);
+    sim.begin_match();
+    const Vec2 home = sim.map().start("thebes");
+    const uint32_t out = sim.spawn_unit_for_tests(1, UnitKind::Shieldwall, sim.map().nearest_walkable(home + Vec2{-50.0f, 60.0f}));
+    CHECK(!sim.warm(sim.units().at(out).pos));
+    Bot bot;
+    sim.start_world_event(WorldEventKind::BoreasWinter);
+    for (int t = 0; t < 60 * 40; ++t) bot.think(sim, 1), sim.tick();
+    CHECK(sim.units().count(out) && sim.warm(sim.units().at(out).pos));
+}
+
+TEST(the_long_walls_leave_every_way_open) {
+    SimConfig cfg;
+    cfg.world_events.first_s = 1000.0f;
+    cfg.gods.oracle_pacts = false;
+    Sim sim(load_map(), cfg);
+    sim.add_player(Faction::Sparta, "s", false);
+    sim.add_player(Faction::Athens, "a", false);
+    sim.begin_match();
+    sim.tick();
+    while (sim.offer_great_work(1)) {
+        const bool wanted = sim.deals().back().terms.task == PactTask::WallArms;
+        sim.deal_reply_for_tests(1, wanted);
+        if (wanted) break;
+    }
+    for (const auto& [id, b] : sim.buildings())
+        if (b.kind == BuildingKind::Workshop && b.owner == 1) sim.give_stock_for_tests(id, 10);
+    const Vec2 home = sim.map().start("athens");
+    // One stands where the wall will rise.
+    const Vec2 under = sim.map().nearest_walkable(home + Vec2{-40.0f, -24.0f});
+    const uint32_t stander = sim.spawn_unit_for_tests(1, UnitKind::Shieldwall, under);
+    for (int i = 0; i < 2; ++i) sim.spawn_unit_for_tests(1, UnitKind::Worker, sim.work_site(PactTask::WallArms));
+    for (int t = 0; t < 60 * 30; ++t) sim.tick();
+    CHECK(sim.blessed(1, PactBoon::Walls));
+    CHECK(sim.map().walkable(sim.units().at(stander).pos));
+    std::vector<Vec2> ends{sim.map().start("thebes"), sim.map().start("sparta")};
+    if (sim.shop().exists()) ends.push_back(sim.shop().pos);
+    if (sim.port().exists()) ends.push_back(sim.port().pos);
+    for (const Vec2 to : ends) {
+        const auto route = sim.map().find_path(home, sim.map().nearest_walkable(to));
+        CHECK(!route.empty() && distance(route.back(), to) < 12.0f);
+    }
 }

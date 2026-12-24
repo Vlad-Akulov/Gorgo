@@ -218,6 +218,7 @@ func _on_event(ev: Variant) -> void:
 			match int(ev.get("b", 0)) / 8:
 				6: play("sling", at, -1.0)      # a slinger's stone coming
 				7: play("ballista", at, 1.0)    # a tower's bolt
+				8: play("whoosh", at, 3.0, 0.5)  # the Hydra's fire
 				1: play("twang", at, -3.0)
 				2: play("whoosh", at, -2.0, 0.65)
 				_: play("whoosh", at, -3.0)
@@ -346,6 +347,15 @@ func _minotaur_sounds(monsters: Array, dt: float) -> void:
 		var at := Vector2(float(mo[1]), float(mo[2])) / 100.0
 		var mode := int(mo[4])
 		var hunting := mode == 1 or mode == 2
+		if mode == 4:  # pawing at a wall he means to come through
+			if _bull_mode != 4:
+				play("bellow", at, 9.0, 0.8)
+			_hoof_t += dt
+			if _hoof_t >= 0.24:
+				_hoof_t = 0.0
+				play("hoof", at, 7.0)
+			_bull_mode = mode
+			continue
 		if hunting and _bull_mode != 1 and _bull_mode != 2:
 			play("bellow", at, 5.0)
 		_bull_mode = mode

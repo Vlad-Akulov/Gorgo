@@ -57,7 +57,7 @@ private:
     std::vector<int16_t> depth_;
 };
 
-enum class Mode : uint8_t { kPatrol = 0, kTrack = 1, kCharge = 2, kStunned = 3 };
+enum class Mode : uint8_t { kPatrol = 0, kTrack = 1, kCharge = 2, kStunned = 3, kRam = 4 };  // kRam: gathering at a wall he is about to break
 
 struct Intruder {
     uint16_t id = 0;
@@ -110,6 +110,7 @@ bool plausible(const NavGraph& g, const MinotaurConfig& cfg, const MinotaurState
 struct StepResult {
     std::optional<uint16_t> hit;  // intruder caught this tick
     bool mode_changed = false;
+    bool rammed = false;          // the wind-up is over: the owner opens the wall now, he charges from the next tick
 };
 
 class Minotaur {
@@ -127,6 +128,10 @@ public:
     void fail_attempt();
     // The hallways moved under it (same graph object, new walls): forget the goal and patrol what is reachable now.
     void relayout();
+    // Break a wall: walk to the middle of `cell`, stand `windup` ticks facing `dir`, then charge through it. Sighting
+    // someone on the way there, or catching them, calls it off.
+    void ram(int cell, int dir, uint32_t windup);
+    bool ramming() const { return ram_cell_ >= 0 || s_.mode == Mode::kRam; }
     unsigned level() const { return s_.attempts < kMaxLevel ? s_.attempts : kMaxLevel; }
 
     const MinotaurState& state() const { return s_; }
@@ -146,6 +151,9 @@ private:
     MinotaurConfig eff_;   // base values at the current level
     MinotaurState s_;
     std::vector<uint16_t> patrol_;  // cells eligible as patrol goals, ascending
+    int ram_cell_ = -1;             // where he is going to break through from (server side only, like chained_)
+    uint8_t ram_dir_ = 0;
+    uint32_t ram_ticks_ = 0;
     uint32_t chained_ = 0;          // charges already followed up (server side only: not part of the state on the wire)
 };
 

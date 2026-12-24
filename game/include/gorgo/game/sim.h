@@ -328,6 +328,10 @@ struct Unit {
     float cooldown = 0;
     float hurt = 0;
     float stun = 0;            // seconds left stunned by a war cry: no moving, no attacking
+    float stone = 0;           // seconds left as stone (Gorgon's gaze)
+    bool giant = false;        // one of Corinth's Cyclopes
+    float swing = 0;           // drunk: seconds to its next blow at a neighbour
+    bool braced = false;       // told to stop while her eye stirred: holds still, then carries on with its order
     float burn = 0, burn_acc = 0;  // seconds of burning left, and damage not yet dealt
     uint8_t burn_owner = 0;
     float chill = 0;           // seconds left slowed to half speed
@@ -380,6 +384,8 @@ struct Projectile {
 };
 
 struct Hero {
+    bool freezing = false;     // out in Boreas' cold
+    float stone = 0;           // seconds left as stone (Gorgon's gaze)
     uint32_t id = 0;
     uint8_t owner = 0;
     Vec2 pos, vel;
@@ -588,6 +594,7 @@ public:
     const std::map<uint32_t, Building>& buildings() const { return buildings_; }
     const std::map<uint32_t, Node>& nodes() const { return nodes_; }
     int kleos(Faction f) const { return kleos_[size_t(f)]; }
+    CommandResult deal_reply_for_tests(uint8_t player, bool accept) { return deal_reply(player, accept); }
     void add_kleos_for_tests(Faction f, int n) { add_kleos(f, n); }
     int kleos_from(Faction f, KleosFrom from) const { return kleos_from_[size_t(f)][size_t(from)]; }
     int events_won(Faction f) const { return events_won_[size_t(f)]; }
@@ -620,6 +627,11 @@ public:
     int hands_on(uint32_t job) const;  // living Workers given this job, there or walking
     // Test hook: hurts a hero as an enemy would (respawn protection and the diminishing reward apply).
     void damage_hero_for_tests(uint32_t hero_id, int amount);
+    void shoot_hero_for_tests(uint32_t hero_id, uint8_t owner, int damage) {
+        const Hero& h = heroes_.at(hero_id);
+        launch_at_hero(h, h.pos - Vec2{6.0f, 0.0f}, 1.5f, owner, 0, damage, 0.0f, 0, false);
+    }
+    void place_hero_for_tests(uint32_t hero_id, Vec2 at) { heroes_.at(hero_id).pos = at; }
     // Puts a unit on the map without going through a tooth field (tests only).
     void give_goods_for_tests(uint8_t player, int n) { if (player < players_.size()) players_[player].goods = n; }
     void place_unit_for_tests(uint32_t id, Vec2 at) { units_.at(id).pos = units_.at(id).seen = at; }
@@ -783,6 +795,22 @@ public:
         uint32_t id = 0;  // replication id
     };
     const std::vector<TileEdit>& tile_edits() const { return edits_; }
+    const std::vector<TileEdit>& flood_marks() const { return flood_; }  // ground the rivers are about to take
+    struct Fire {
+        int tx = 0, ty = 0;
+        float left = 0;
+        uint32_t id = 0;  // replication id
+    };
+    const std::vector<Fire>& fires() const { return fires_; }
+    bool burning(Vec2 at) const;               // in the flames, or a step from them
+    bool wintering() const;                    // Boreas is warned of or blowing
+    bool warm(Vec2 at) const;                  // out of his reach
+    Vec2 shelter(uint8_t owner, Vec2 from) const;  // the nearest warm spot worth walking to
+    int gaze() const;   // Gorgon's eye: 0 shut (or no gaze on), 1 stirring, 2 open
+    bool pigs() const;  // Circe's draught has taken hold: everyone above ground is a pig
+    Vec2 work_site(PactTask task) const;          // where a great work is done
+    float vow_s(PactTask task) const { return task == PactTask::Sacrifice ? config_.world_events.sacrifice_vow_s : config_.gods.deal_vow_s; }
+    bool offer_great_work(uint8_t player);        // the next one the seat has not been offered; false: it has none left
     // Ore laid bare where the Gods cleaved a pass: the first hero or soldier to reach it takes it.
     struct Lode {
         uint32_t id = 0;
@@ -831,6 +859,8 @@ public:
     int effective_speed_pct(uint32_t hero_id) const { auto it = heroes_.find(hero_id); return it == heroes_.end() ? 100 : hero_speed_pct(it->second); }
     // ---- bounty beasts, the relic and the riddle (objectives.h, game/src/objectives.cpp)
     const std::map<uint32_t, Beast>& beasts() const { return beasts_; }
+    static Vec2 hydra_head_pos(const Beast& b, int head);  // where that head hangs (hydra.cpp)
+    int hydra_head_hp() const { return std::max(1, beast_max_hp(kHydra) / kHydraHeads); }
     const std::vector<Projectile>& projectiles() const { return projectiles_; }
     WeaponDef weapon_on_sale(int slot) const;  // the counter's offers: new ones after each reroll
     int reroll_price() const;
@@ -879,7 +909,7 @@ private:
     void return_shot(Projectile& p, const Hero& h);
     void arc_from(Vec2 at, uint32_t struck, int damage, uint8_t owner);
     void slake(uint8_t owner);  // a thirsting weapon's kill heals its wielder
-    void strike_beast(uint32_t id, const WeaponDef& w, int damage, Vec2 dir, uint8_t owner);  // hit_beast plus the effect
+    void strike_beast(uint32_t id, const WeaponDef& w, int damage, Vec2 dir, uint8_t owner, int head = -1);  // hit_beast plus the effect
     void splash(Vec2 at, float radius, int damage, const WeaponDef& w, uint8_t owner, uint32_t except, bool thrown = false);
     void cycle_weapon(Hero& h);
     WeaponDef hero_weapon(const Hero& h) const;
@@ -972,7 +1002,7 @@ private:
     float lean_left_ = 0;  // Bad harvest: the Spartan's and the Merchants' earnings
     // (What the Gods lay on everyone passes their friends by; a broken vow's curse does not.)
     bool gods_spare_side(Faction f) const;
-    float god_pace(uint8_t owner) const { return (slow_left_ > 0 && !gods_spare(owner) ? float(config_.gods.lame_speed_pct) / 100.0f : 1.0f) * float(event_pct(WorldEventKind::Downpour)) / 100.0f; }
+    float god_pace(uint8_t owner) const { return (owner < players_.size() && blessed(owner, PactBoon::Swift) ? float(config_.world_events.muster_speed_pct) / 100.0f : 1.0f) * (slow_left_ > 0 && !gods_spare(owner) ? float(config_.gods.lame_speed_pct) / 100.0f : 1.0f) * float(event_pct(WorldEventKind::Downpour)) / 100.0f; }
     float forge_wrath_left_ = 0;  // Athens broke a vow: theirs alone is halved
     float athens_mult(uint8_t owner) const { return (lean_left_ > 0 && !gods_spare(owner)) || forge_wrath_left_ > 0 ? float(config_.gods.harvest_income_pct) / 100.0f : 1.0f; }
     std::vector<Vec2> sea_lane_;  // the water the Merchants' ships sail: from the port's berth out to sea (empty: no water there)
@@ -1002,12 +1032,57 @@ private:
     void heave(Vec2 at, float reach, int unit_damage, int hero_damage, float stun_s);
     std::vector<TileEdit> plan_terraform(Power power, Vec2 aim) const;
     void terraform(Power power, Vec2 aim);
+    void settle_ground();
+    // ---- disasters (game/src/disasters.cpp)
+    std::vector<TileEdit> plan_flood();
+    void trim_flood(std::vector<TileEdit>& plan) const;
+    void flood();
+    std::vector<Fire> fires_;
+    std::vector<TileEdit> flood_;  // where the rivers are about to run
+    size_t flooded_tiles_ = 0;
+    bool flood_done_ = false;
+    void tick_revel(WorldEvent& e, float dt);
+    void share_out(int of);      // larder_: each side may lose one in `of` of its people
+    struct Return {              // one of Corinth's who cheated death, on the way back
+        uint8_t owner = 0;
+        UnitKind kind = UnitKind::Guard;
+        bool giant = false;
+        float left = 0;
+    };
+    std::vector<Return> returns_;
+    void cheat_death(const Unit& u);
+    void tick_returns(float dt);
+    void plan_walls();           // Athens' Long Walls go up at once
+    void raise_ground(std::vector<TileEdit>& plan);
+    void tick_fire(WorldEvent& e, float dt);
+    bool kindle(int tx, int ty);
+    void tick_winter(WorldEvent& e, float dt);
+    float fire_spread_in_ = 0, fire_spark_in_ = 0, scorch_in_ = 0, cold_in_ = 0;
+    void raise_dead();
+    void bury(Vec2 at);          // remember where someone fell
+    std::vector<Vec2> graves_;   // the latest `dead_max` of them
+    void tick_circe(WorldEvent& e, float dt);
+    void call_feast();
+    void end_circe();
+    void tick_feast(float dt);
+    void tick_pig(Unit& u, float dt);
+    // ---- the nations' turns and great works (game/src/great_works.cpp)
+    void nation_turn();
+    void tick_great_works(float dt);
+    void finish_great_work(const Deal& d);
+    void refund(const Unit& u);
+    float reach_of(const Unit& u) const;
+    std::vector<uint8_t> turn_order_;  // the seats, in the order their turns come round
+    size_t turns_taken_ = 0;
+    float nation_turn_at_ = 0;         // on the world events' clock; 0: none pending
+    uint8_t works_offered_[8] = {};    // per seat: a bit for each great work it has been offered
+    std::vector<int> larder_;  // per seat: how many more of its people the feeding monsters may finish off
     void tick_omens(float dt);
     void strike(const Omen& o);
     Omen make_omen(Power power, uint8_t caster, Vec2 aim);
     void tick_objectives(float dt);
     void riddle_reset();
-    bool hit_beast(uint32_t id, int damage, uint8_t attacker);
+    bool hit_beast(uint32_t id, int damage, uint8_t attacker, int head = -1);
     void pay_spartan(uint8_t player, int drachma, int kleos, KleosFrom from = KleosFrom::Deeds);
     void event_won(struct WorldEvent& e, Faction side);  // counts an event once for each side it paid
     void tick_trade(float dt);
@@ -1055,7 +1130,12 @@ private:
     int beast_max_hp(uint8_t kind) const;
     void wake_hydra();
     void tick_hydra_heads(Beast& b, float dt);
-    bool tick_hydra_strike(Beast& b, const Hero* prey, const Unit* meat, float dt);  // true: it stands, striking
+    void tick_hydra_attacks(Beast& b, const Hero* prey, const Unit* meat, float dt);  // each head on its own
+    static int hydra_head_near(const Beast& b, Vec2 to);                        // the living head nearest a fighter
+    static int hydra_head_toward(const Beast& b, Vec2 from, Vec2 dir);          // ... the one a blow is aimed at
+    static int hydra_head_on_line(const Beast& b, const Projectile& p, float ground);  // ... the one a throw is flying at
+    void grow_hydra(Beast& b);                                                        // all five heads, whole
+    void spit_fire(Vec2 from, float from_height, Vec2 at, float at_z);
     void sear_hydra(Beast& b);
     bool hydra_come_ = false;
     bool beast_dodges(Beast& b, const Projectile& p);       // start one, if this kind can from here

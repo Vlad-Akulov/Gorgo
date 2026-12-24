@@ -26,11 +26,11 @@ const SPARTA := {
 	],
 	"tips": [
 		"Friendly factions are passed by your weapons. Enemies attack on sight; a neutral turns enemy when you hit it.",
-		"Labyrinth treasure is yours once carried out: a gate keeps it, the way out adds half. Death loses it.",
-		"Dying also spills half your pelts and adamantium.",
-		"Brutes are soft at the back. Nothing you throw gets past a Shieldwall or its aura: go in and bash it.",
-		"If a crowd forms, run: you outpace any Theban that has no Drummers near.",
-		"World events come and go: the box at the top says what each one does for you.",
+		"Labyrinth treasure is yours once carried out (the way out adds half); death loses it and spills half your goods. Sidestep the Minotaur's charge.",
+		"Brutes are soft at the back. Nothing you throw gets past a Shieldwall or its aura: go in and bash it. Pikemen have no shield.",
+		"Put out a watch-fire by standing alone in its ring. With all three lit, only Thebes score.",
+		"The Hydra: cut off all five heads, and bash each stump up close so it stays off.",
+		"World events and great works show as symbols: hold Alt to read them. Against the Gorgon's open eye, stand still. Boreas' winter: stay by a building or a shrine. Prometheus' fire: keep off the flames.",
 	],
 }
 
@@ -67,9 +67,9 @@ const ATHENS := {
 		"Workers do nothing until sent: right click a Farm (three per Farm) or a building site with them.",
 		"Trader on a trade post, then Shift + right click another post or the Exchange: the road pays free silver.",
 		"A Trader sent to your Farm takes Grain to the Workshop, then the port; sent to a Theban Sawmill, it buys timber.",
-		"The hero hunts Traders and Farms first: keep Pikemen by them.",
-		"Raw adamantium (from Thebes or Corinth) is refined at your Craftsman by Workers: you get a bar of each.",
-		"World events come and go: the box at the top says what each one does for you.",
+		"The hero hunts Traders and Farms first: keep Pikemen by them. With all three watch-fires lit, only Thebes score: put one out.",
+		"Adamantium: Workers at your Craftsman refine raw ore (a Theban or Corinthian brings it), a bar for each of you.",
+		"Events and pacts show as symbols: hover them. When the Gorgon's eye stirs, select your people and press S. Boreas' winter: stay by a building or a shrine. Prometheus' fire: keep off the flames.",
 	],
 }
 
@@ -107,10 +107,10 @@ const THEBES := {
 	],
 	"tips": [
 		"Workers do nothing until sent: right click a mine, Sawmill or site with them (3 per mine or Sawmill).",
-		"Trader on a trade post, then Shift + right click another post or the Exchange: the road pays free silver.",
 		"Corner the hero near a mine or a Standard; without Drummers, chasing him loses to his speed.",
 		"Out of Arms? Keep one unit standing at Athens' Workshop: it buys one when there is stock and silver.",
-		"World events come and go: the box at the top says what each one does for you.",
+		"Adamantium: a Trader takes a mine's raw ore to Athens' Craftsman, or Workers smelt it at a Pit once a caravan brings the sacred fire.",
+		"Events and pacts show as symbols: hover them. When the Gorgon's eye stirs, select your people and press S. Boreas' winter: stay by a building or a shrine. Prometheus' fire: keep off the flames.",
 	],
 }
 
@@ -157,9 +157,9 @@ const MERCHANTS := {
 	],
 	"tips": [
 		"Under 80 Silver with no ship at sea, one still sails, on credit.",
-		"Guards attack your enemies on sight. Enemy cities get no hired guards or imports.",
+		"Guards attack your enemies on sight and can put out watch-fires. Enemy cities get no hired guards or imports.",
 		"Raise the price of what the leader needs; keep the trailing side buying.",
-		"World events come and go: the box at the top says what each one does for you.",
+		"Events and pacts show as symbols: hover them. A great work's price buys a power for the whole match. Boreas' winter: stay by a building or a shrine. Prometheus' fire: keep off the flames.",
 	],
 }
 

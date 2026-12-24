@@ -30,6 +30,7 @@ struct Rig {
         c.match_seconds = 3000.0f;
         c.kleos_goal = 100000;
         c.adamant.ore_dig_s = dig_s;
+        c.world_events.enabled = false;  // nothing random: these follow one ore from end to end
         return c;
     }
     explicit Rig(float dig_s = 6.0f) : sim(arena(), cfg(dig_s)) {
@@ -239,6 +240,7 @@ TEST(sacred_fire_goes_out_and_thebes_keep_their_ore) {
 
 TEST(bots_run_the_sacred_fire) {
     Rig r(60.0f);
+    pit(r);  // (when a bot raises its own Pit turns on how the whole match ran; the route is what is tested here)
     Bot thebes(2), corinth(4);
     int smelted = 0, home = 0;
     for (int i = 0, n = int(1500 * r.sim.config().tick_hz); i < n; ++i) {

@@ -870,3 +870,77 @@ TEST(maze_a_new_minotaur_is_seen_by_the_players) {
     go_in();
     CHECK(sim.boss().alive && seen());
 }
+
+namespace {
+// A Labyrinth where no hallway leads east from the Minotaur's hall, and where a hero stands in the room beyond.
+struct RamSetup {
+    MazeHost maze;
+    int link = -1;
+    Vec2 room, hall;
+    explicit RamSetup(uint64_t seed) : maze(seed, 0) {}
+};
+std::unique_ptr<RamSetup> ram_setup() {
+    namespace rooms = gorgo::labyrinth::rooms;
+    for (uint64_t seed = 1; seed < 200; ++seed) {
+        auto s = std::make_unique<RamSetup>(seed);
+        const int chamber = rooms::room_index(3, 3), east = rooms::room_index(4, 3);
+        for (int k = 0; k < rooms::kLinks; ++k)
+            if (const rooms::Ends e = rooms::ends(k); e.a == chamber && e.b == east && !s->maze.links().get(k)) s->link = k;
+        if (s->link < 0) continue;
+        s->hall = s->maze.heart_pos();
+        s->room = {s->hall.x + 24.0f, s->hall.y};
+        return s;
+    }
+    return nullptr;
+}
+bool gored(const MazeHost::Outcome& o) { return !o.caught.empty(); }
+}  // namespace
+
+TEST(maze_the_minotaur_smashes_through_the_wall_to_the_room_next_door) {
+    auto s = ram_setup();
+    CHECK(s != nullptr);
+    if (!s) return;
+    MazeHost& maze = s->maze;
+    const std::vector<MazeHost::Body> in_lane{{7, s->room, false}};
+    const Vec2 wall{s->hall.x + 12.0f, s->hall.y};  // the rock between the two rooms
+    const auto solid = [&] { return !maze.map()->walkable_tile(maze.map()->tile_of(wall.x - kMazeWorldX), maze.map()->tile_of(wall.y)); };
+    CHECK(solid());
+    maze.step(in_lane);
+    CHECK(maze.minotaur().mode == gorgo::labyrinth::Mode::kRam);  // he paws at the wall: time to get out of the way
+    uint8_t wire[kMonsterStateSize];
+    maze.monster_state().pack(wire);
+    CHECK(MonsterState::unpack(wire).has_value());  // the clients must be told, or they get no warning
+    for (int t = 0; t < MazeHost::kRamTicks - 1; ++t) maze.step(in_lane);
+    CHECK(!maze.links().get(s->link));
+    CHECK(solid());
+    const MazeHost::Outcome broke = maze.step(in_lane);
+    CHECK(broke.shifted);
+    CHECK(maze.links().get(s->link));
+    CHECK(maze.broken().get(s->link));
+    CHECK(!solid());
+    bool caught = false;
+    for (int t = 0; t < 60 && !caught; ++t) caught = gored(maze.step(in_lane));
+    CHECK(caught);  // whoever stayed in the way
+    // The hallways move as he walks about; the hole is not built up again.
+    for (int i = 0; i < 6; ++i) maze.step({{7, {s->hall.x + (i % 2 ? 72.0f : -72.0f), s->hall.y}, false}});
+    CHECK(maze.links().get(s->link));
+    maze.regenerate();
+    CHECK(maze.broken() == gorgo::labyrinth::rooms::Links{});
+}
+
+TEST(maze_stepping_aside_dodges_the_wall_charge) {
+    auto s = ram_setup();
+    CHECK(s != nullptr);
+    if (!s) return;
+    MazeHost& maze = s->maze;
+    std::vector<MazeHost::Body> hero{{7, s->room, false}};
+    maze.step(hero);
+    CHECK(maze.minotaur().mode == gorgo::labyrinth::Mode::kRam);
+    hero[0].pos.y += 4.0f;  // a cell to the side, well within the two seconds
+    bool caught = false;
+    for (int t = 0; t < MazeHost::kRamTicks + 60 && maze.minotaur().mode != gorgo::labyrinth::Mode::kStunned; ++t)
+        caught = gored(maze.step(hero)) || caught;
+    CHECK(maze.broken().get(s->link));
+    CHECK(maze.minotaur().mode == gorgo::labyrinth::Mode::kStunned);
+    CHECK(!caught);
+}

@@ -6,14 +6,15 @@ extends CanvasLayer
 const NAMES := {
 	1: "WOLF PACK", 2: "FALLEN STAR", 3: "FESTIVAL OF THE GODS", 4: "ADAMANT VEIN", 5: "SEA STORM",
 	6: "DOWNPOUR", 7: "HEALING SPRING", 8: "FAIR AT THE PORT", 9: "GOLDEN FIELD", 10: "BLOOD MOON",
-	11: "ARENA OF ARES", 12: "FAVOR OF OLYMPUS", 13: "TREMORS",
+	11: "ARENA OF ARES", 12: "FAVOR OF OLYMPUS", 13: "TREMORS", 14: "POSEIDON'S WRATH", 15: "CIRCE'S DRAUGHT", 16: "THE GORGON'S GAZE", 17: "THE RESTLESS DEAD", 18: "DIONYSUS' REVEL", 19: "PROMETHEUS' FIRE", 20: "BOREAS' WINTER",
 }
 const IconButton := preload("res://scripts/ui/icon_button.gd")
-const SYMBOLS := {1: "hounds", 2: "comet", 3: "offering", 4: "adamant", 5: "storm", 6: "rain", 7: "spring", 8: "exchange", 9: "grain", 10: "moon", 11: "swords", 12: "temple", 13: "quake"}
+const SYMBOLS := {1: "hounds", 2: "comet", 3: "offering", 4: "adamant", 5: "storm", 6: "rain", 7: "spring", 8: "exchange", 9: "grain", 10: "moon", 11: "swords", 12: "temple", 13: "quake", 14: "storm", 15: "hounds", 16: "moon", 17: "swords", 18: "grain", 19: "comet", 20: "storm"}
 const COLORS := {
 	1: Color(1.0, 0.45, 0.35), 2: Color(0.55, 0.9, 1.0), 3: Color(1.0, 0.85, 0.4), 4: Color(1.0, 0.7, 0.3), 5: Color(0.6, 0.7, 1.0),
 	6: Color(0.55, 0.75, 0.95), 7: Color(0.5, 1.0, 0.65), 8: Color(1.0, 0.9, 0.55), 9: Color(0.75, 0.95, 0.4), 10: Color(1.0, 0.3, 0.3),
-	11: Color(1.0, 0.55, 0.25), 12: Color(0.85, 0.75, 1.0), 13: Color(0.8, 0.65, 0.45),
+	11: Color(1.0, 0.55, 0.25), 12: Color(0.85, 0.75, 1.0), 13: Color(0.8, 0.65, 0.45), 14: Color(0.35, 0.65, 1.0),
+	15: Color(1.0, 0.6, 0.75), 16: Color(0.75, 0.9, 0.35), 17: Color(0.82, 0.86, 0.8), 18: Color(0.85, 0.45, 0.9), 19: Color(1.0, 0.55, 0.15), 20: Color(0.75, 0.9, 1.0),
 }
 const WHAT := {
 	1: "Wolves have come down on the open country.",
@@ -29,6 +30,13 @@ const WHAT := {
 	11: "Ares opens an arena: hold it alone to win Kleos.",
 	12: "Olympus is generous: god powers cost half.",
 	13: "The earth shakes: watch for the marked ground and get out of it.",
+	14: "Poseidon splits the land: when the time runs out the marked ground becomes river, for the rest of the match. Cross at the fords.",
+	15: "Circe has poisoned the wells: ten seconds after this began, everyone becomes a pig for fifty seconds and monsters come to feed. Pigs cannot fight or work, only run.",
+	16: "The Gorgon is waking. When the eye above opens, whatever is moving turns to stone.",
+	17: "Everyone who has died is standing up where they fell. Bones show the places; in twelve seconds they rise and hunt the living for a minute.",
+	18: "Dionysus pours for everyone: in ten seconds all are drunk for forty-five, staggering and swinging at whoever stands beside them, friend or foe.",
+	19: "Fire has been stolen: in ten seconds the woods catch. It spreads, sparks fly near your people, and what burns is bare for the rest of the match.",
+	20: "The north wind is coming: in twelve seconds, whoever is away from a building or a shrine freezes, for a minute.",
 }
 ## What each kind of seat can do about it: [Spartan seats, Thebes, anyone else (Merchants, spectators), Athens].
 const TIPS := {
@@ -45,6 +53,13 @@ const TIPS := {
 	11: ["Hold it alone for Kleos.", "Hold it with troops for Kleos, and keep him out.", "See who takes it: that is the side to watch.", "Hold it with Pikemen for Kleos."],
 	12: ["The Gods can do twice as much: keep moving.", "Spread your units: powers come cheap.", "The gods strike more often now: stay spread out.", "Spread your people: powers come cheap."],
 	13: ["Get out of any marked circle.", "Move workers and troops out of marked ground.", "Keep your guards out of marked ground.", "Move workers and Traders out of marked ground."],
+	14: ["Pick your side of the river now. A ford is the only way over, and every soldier must use one too.", "Get your army to the side you want it on. Fords are where your Traders can be ambushed.", "Your caravans must go round by the fords: guard them there.", "Get your people to the side you want them on. Guard the fords."],
+	15: ["As a pig you can only run and jump. Keep moving until it wears off.", "Keep your pigs moving away from the monsters. Standing still gets them eaten.", "Run your caravans' pigs from the monsters.", "Keep your pigs moving away from the monsters. Standing still gets them eaten."],
+	16: ["Stand still while the eye is open. Looking around is safe.", "When the eye stirs, select your people and press S: they hold, then carry on with their orders.", "When the eye stirs, select your guards and press S.", "When the eye stirs, select your people and press S: they hold, then carry on with their orders."],
+	17: ["They are slow and you are not. A javelin or two puts one down.", "Pull your Workers and Traders back to your fighters before the bones stand.", "Keep your caravans by their guards.", "Pull your villagers and Traders back to your fighters before the bones stand."],
+	18: ["Your feet wander. Their soldiers are beating each other: a good time to pick off the hurt.", "Spread your people out: only those standing apart are safe.", "Spread your guards out: only those standing apart are safe.", "Spread your people out: only those standing apart are safe."],
+	19: ["Watch where you step. The woods you hid in will be gone.", "Move your people off any burning ground, and off the woods.", "Keep your caravans out of the woods.", "Move your people off any burning ground, and off the woods."],
+	20: ["Stay by a shrine or a building until it passes.", "Bring your people home, or to a shrine, before it strikes.", "Bring your caravans and guards to the counter or a shrine.", "Bring your people home, or to a shrine, before it strikes."],
 }
 
 var active := 0  # the kind of the event now running, 0 = none
@@ -90,6 +105,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_ambience = preload("res://scripts/event_ambience.gd").new()
 	add_child(_ambience)
+	add_child(preload("res://scripts/gorgon.gd").new())
 	_banner = VBoxContainer.new()
 	_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -183,10 +199,15 @@ func _on_event(ev: Variant) -> void:
 	var value := int(ev.get("value", 0))
 	if not NAMES.has(kind):
 		return
-	match value:  # (its end needs no words: the panel goes)
+	match value:  # (its end mostly needs no words: the panel goes)
+		2:
+			if kind == 14:
+				_say("The rivers have broken out: cross at the fords", COLORS[kind], URGENT)
 		1:
 			holder = 0
 			_ambience.opening(kind)
+		3 when kind == 15:
+			_say("You are a pig. RUN", COLORS[kind], URGENT)
 		3:
 			var side := int(ev.get("b", 0))
 			var who := str(SIDES.get(side, ""))

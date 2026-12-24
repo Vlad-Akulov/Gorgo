@@ -181,6 +181,204 @@ func _viewer() -> Vector3:
 	return cam.global_position if cam != null else Vector3.ZERO
 
 
+## Ground the wildfire has alight (kind 30): a glow on the earth, thin tongues of flame leaping and smoke rising.
+const FIRE_KIND := 30
+const FIRE_TONGUES := 11
+var _fires := {}  # row id -> node
+var _flame_mesh: CylinderMesh
+var _puff_mesh: SphereMesh
+
+
+func _draw_fires(w: Dictionary) -> void:
+	var live := {}
+	var t := Time.get_ticks_msec() / 1000.0
+	for row in w.get("objectives", []):
+		if int(row[1]) != FIRE_KIND:
+			continue
+		var id := int(row[0])
+		live[id] = true
+		if not _fires.has(id):
+			_fires[id] = _build_fire(Vector2(float(row[2]), float(row[3])), id)
+		var parts := (_fires[id] as Node3D).get_children()
+		for i in parts.size():
+			var part := parts[i] as MeshInstance3D
+			var foot: Vector3 = part.get_meta("foot", Vector3.ZERO)
+			if part.mesh == _flame_mesh:  # each tongue leaps to its own beat
+				var tall: float = part.get_meta("tall") * (0.7 + 0.35 * sin(t * 9.0 + i * 2.1 + id) + 0.15 * sin(t * 23.0 + i))
+				part.scale.y = tall
+				part.position = foot + Vector3(0.12 * sin(t * 6.0 + i), tall * 0.5, 0)
+			elif part.mesh == _puff_mesh:  # smoke climbs, swells and starts again
+				var rise := fmod(t * 0.35 + i * 0.37 + id * 0.13, 1.0)
+				part.position = foot + Vector3(rise * 1.5, 1.5 + rise * 7.0, 0)
+				part.scale = Vector3.ONE * (0.4 + rise * 1.3) * (1.0 - rise * rise * 0.6)
+	for id in _fires.keys():
+		if not live.has(id):
+			(_fires[id] as Node).queue_free()
+			_fires.erase(id)
+
+
+func _build_fire(at: Vector2, id: int) -> Node3D:
+	var root := Node3D.new()
+	add_child(root)
+	if _flame_mesh == null:
+		_flame_mesh = CylinderMesh.new()
+		_flame_mesh.top_radius = 0.0
+		_flame_mesh.bottom_radius = 0.38
+		_flame_mesh.height = 1.0
+		_flame_mesh.radial_segments = 5
+		_flame_mesh.rings = 1
+		_puff_mesh = SphereMesh.new()
+		_puff_mesh.radius = 0.8
+		_puff_mesh.height = 1.6
+		_puff_mesh.radial_segments = 7
+		_puff_mesh.rings = 4
+	var rng := RandomNumberGenerator.new()
+	rng.seed = id
+	var glow := ArrayMesh.new()
+	_band(glow, at, 0.0, 3.8, 0.12)
+	_part(glow, Color(1.0, 0.3, 0.02, 0.45), Vector3.ZERO, 1.2, root, true)
+	for n in FIRE_TONGUES:
+		var p := at + Vector2(rng.randf_range(-3.3, 3.3), rng.randf_range(-3.3, 3.3))
+		var tall := rng.randf_range(1.5, 3.4)
+		var fat := rng.randf_range(1.0, 1.9)
+		for layer in 2:  # red outside, a yellow heart just before it
+			var q := p + Vector2(0.0, 0.12 * layer)
+			var col := Color(1.0, 0.28, 0.02, 0.8) if layer == 0 else Color(1.0, 0.82, 0.2, 0.9)
+			var tongue := _part(_flame_mesh, col, _ground_at(q), 1.8, root, true)
+			var size := 1.0 if layer == 0 else 0.55
+			tongue.scale = Vector3(fat * size, tall * size, fat * size)
+			tongue.set_meta("tall", tall * size)
+			tongue.set_meta("foot", _ground_at(q))
+	for n in 4:
+		var p := at + Vector2(rng.randf_range(-2.5, 2.5), rng.randf_range(-2.5, 2.5))
+		var puff := _part(_puff_mesh, Color(0.3, 0.27, 0.25, 0.18), _ground_at(p, 2.0), 0.0, root, true)
+		puff.set_meta("foot", _ground_at(p))
+	return root
+
+
+## Where a great work is under way (great_works.cpp): for the shrine, posts and a stack of timber that grows as it is
+## brought; for the sacrifice, a stone altar whose fire grows with each Brute given.
+const WORK_KIND := 29
+const WOOD_TASK := 10
+var _works := {}  # row id -> {root, pile, fire}
+
+
+func _draw_works(w: Dictionary) -> void:
+	var live := {}
+	for row in w.get("objectives", []):
+		if int(row[1]) != WORK_KIND:
+			continue
+		var id := int(row[0])
+		live[id] = true
+		if not _works.has(id):
+			_works[id] = _build_work(Vector2(float(row[2]), float(row[3])), int(row[5]))
+		var done := float(row[4]) / 100.0
+		var parts: Array = _works[id]["parts"]
+		for i in parts.size():
+			(parts[i] as Node3D).visible = float(i) / parts.size() < done
+		var flame := _works[id].get("fire") as Node3D
+		if flame != null:
+			flame.scale = Vector3.ONE * (0.4 + done + 0.08 * sin(Time.get_ticks_msec() / 90.0))
+	for id in _works.keys():
+		if not live.has(id):
+			(_works[id]["root"] as Node).queue_free()
+			_works.erase(id)
+
+
+func _build_work(at: Vector2, task: int) -> Dictionary:
+	var root := Node3D.new()
+	add_child(root)
+	root.position = _ground_at(at)
+	var parts: Array = []
+	var out := {"root": root, "parts": parts}
+	var wood := Color(0.55, 0.38, 0.2)
+	if task == WOOD_TASK:
+		var post := CylinderMesh.new()
+		post.top_radius = 0.14
+		post.bottom_radius = 0.18
+		post.height = 4.0
+		for corner: Vector2 in [Vector2(-3, -3), Vector2(3, -3), Vector2(3, 3), Vector2(-3, 3)]:
+			_part(post, wood, Vector3(corner.x, 2.0, corner.y), 0.0, root)
+		var beam := BoxMesh.new()
+		beam.size = Vector3(6.2, 0.2, 0.2)
+		for z: float in [-3.0, 3.0]:
+			_part(beam, wood, Vector3(0, 3.9, z), 0.0, root)
+		var log_mesh := CylinderMesh.new()
+		log_mesh.top_radius = 0.22
+		log_mesh.bottom_radius = 0.22
+		log_mesh.height = 2.6
+		for i in 15:  # a stack, five to a layer
+			var log_part := _part(log_mesh, Color(0.66, 0.47, 0.26), Vector3((i % 5 - 2) * 0.5, 0.25 + (i / 5) * 0.42, 4.6), 0.0, root)
+			log_part.rotation.x = PI / 2.0
+			parts.append(log_part)
+	else:
+		var slab := BoxMesh.new()
+		slab.size = Vector3(2.6, 0.9, 1.8)
+		_part(slab, Color(0.82, 0.8, 0.74), Vector3(0, 0.45, 0), 0.0, root)
+		var cap := BoxMesh.new()
+		cap.size = Vector3(3.0, 0.2, 2.1)
+		_part(cap, Color(0.9, 0.88, 0.82), Vector3(0, 1.0, 0), 0.0, root)
+		var tongue := CylinderMesh.new()
+		tongue.top_radius = 0.0
+		tongue.bottom_radius = 0.9
+		tongue.height = 2.2
+		tongue.radial_segments = 6
+		var flame := _part(tongue, Color(1.0, 0.45, 0.1, 0.9), Vector3(0, 2.2, 0), 3.0, root)
+		out["fire"] = flame
+	return out
+
+
+## The ground Poseidon is about to take (world_events.h): each marked tile washed blue, stronger as the time runs out.
+## It covers exactly the tiles that will be water.
+const FLOOD_KIND := 28
+const FLOOD_TILE := 8.0
+var _flood: MeshInstance3D
+var _flood_sig := ""
+
+
+func _draw_flood(w: Dictionary) -> void:
+	var tiles: Array = []
+	var left := 100.0
+	for row in w.get("objectives", []):
+		if int(row[1]) == FLOOD_KIND:
+			tiles.append(Vector2(float(row[2]), float(row[3])))
+			left = float(row[4])
+	if tiles.is_empty():
+		if _flood != null:
+			_flood.queue_free()
+			_flood = null
+			_flood_sig = ""
+		return
+	if _flood == null:
+		_flood = MeshInstance3D.new()
+		var paint := StandardMaterial3D.new()
+		paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_flood.material_override = paint
+		add_child(_flood)
+	var sig := str(tiles)
+	if sig != _flood_sig:
+		_flood_sig = sig
+		var verts := PackedVector3Array()
+		var step := FLOOD_TILE / 4.0
+		for c: Vector2 in tiles:
+			for i in 4:
+				for j in 4:
+					var o := c - Vector2.ONE * FLOOD_TILE * 0.5 + Vector2(i, j) * step
+					for p: Vector2 in [o, o + Vector2(step, 0), o + Vector2(step, step), o, o + Vector2(step, step), o + Vector2(0, step)]:
+						verts.append(Vector3(p.x, _y(p.x, p.y) + 0.15, p.y))
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = verts
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		_flood.mesh = mesh
+	var done := 1.0 - left / 100.0
+	var beat := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * (4.0 + 12.0 * done))
+	(_flood.material_override as StandardMaterial3D).albedo_color = Color(0.2, 0.7, 1.0, 0.4 + 0.2 * done + 0.15 * beat)
+
+
 ## What stands where a running world event is (site_props.gd).
 func _draw_sites(w: Dictionary) -> void:
 	var live := {}
@@ -202,6 +400,9 @@ func _draw_sites(w: Dictionary) -> void:
 func _process(dt: float) -> void:
 	var w: Dictionary = Net.world
 	_draw_sites(w)
+	_draw_flood(w)
+	_draw_works(w)
+	_draw_fires(w)
 	var seen := {}
 	for row in w.get("objectives", []):
 		if int(row[1]) != OMEN_KIND:

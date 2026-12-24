@@ -42,12 +42,27 @@ void Sim::draw_world_events() {
         const auto k = WorldEventKind(i);
         if ((k == WorldEventKind::SeaStorm || k == WorldEventKind::MarketDay) && !port_.exists()) continue;
         if (k == WorldEventKind::OlympusFavor && !has_gods()) continue;
+        // The "hold this ring for a reward" events are retired from the deck: they changed nothing about a match.
+        if (k == WorldEventKind::RichVein || k == WorldEventKind::Springs || k == WorldEventKind::Harvest || k == WorldEventKind::AresGames) continue;
+        if (world_event_is_disaster(k) && config_.match_seconds < 300.0f) continue;  // no room for one (test matches)
         pool.push_back(k);
     }
     for (size_t i = pool.size(); i > 1; --i) std::swap(pool[i - 1], pool[std::min(i - 1, size_t(world_rand() * float(i)))]);
+    const std::vector<WorldEventKind> shuffled = pool;
     const int lo = std::max(0, c.count_min), hi = std::max(lo, c.count_max);
     const int n = lo + std::min(hi - lo, int(world_rand() * float(hi - lo + 1)));
     pool.resize(std::min(pool.size(), size_t(n)));
+    // A disaster every other event, starting with the second: all of them before any comes round again.
+    std::vector<WorldEventKind> big, small;
+    for (WorldEventKind k : shuffled)
+        if (world_event_is_disaster(k)) big.push_back(k);
+    for (WorldEventKind k : pool)
+        if (!world_event_is_disaster(k)) small.push_back(k);
+    pool.clear();
+    for (size_t i = 0; pool.size() < size_t(n) && (i < big.size() || i < small.size()); ++i) {
+        if (i < small.size()) pool.push_back(small[i]);
+        if (i < big.size() && pool.size() < size_t(n)) pool.push_back(big[i]);
+    }
     world_deck_ = std::move(pool);
     world_drawn_ = true;
 }
@@ -91,6 +106,13 @@ float Sim::world_event_length(WorldEventKind k) const {
         case WorldEventKind::AresGames: return c.ares_s;
         case WorldEventKind::OlympusFavor: return c.favor_s;
         case WorldEventKind::Tremors: return c.tremors_s;
+        case WorldEventKind::PoseidonWrath: return c.flood_warn_s;
+        case WorldEventKind::CirceDraught: return c.circe_warn_s + c.pigs_s;
+        case WorldEventKind::GorgonGaze: return c.gorgon_warn_s + c.gaze_s;
+        case WorldEventKind::RestlessDead: return c.dead_warn_s + c.dead_s;
+        case WorldEventKind::DionysusRevel: return c.revel_warn_s + c.revel_s;
+        case WorldEventKind::Wildfire: return c.fire_warn_s + c.fire_s;
+        case WorldEventKind::BoreasWinter: return c.winter_warn_s + c.winter_s;
         default: return 0;
     }
 }
@@ -227,6 +249,20 @@ void Sim::start_world_event(WorldEventKind k, float at_most) {
     }
     e.total = std::min(world_event_length(k), at_most);
     if (e.total <= 0) return;
+    if (k == WorldEventKind::PoseidonWrath) {
+        if (flood_done_) return;  // the rivers are there already
+        e.total = c.flood_warn_s;  // the warning is never cut short
+        flood_ = plan_flood();
+        if (flood_.empty()) return;
+        for (TileEdit& t : flood_) t.id = new_id();
+        flood_done_ = true;
+    }
+    if (k == WorldEventKind::CirceDraught) e.total = c.circe_warn_s + c.pigs_s;  // never cut short
+    if (k == WorldEventKind::GorgonGaze) e.total = c.gorgon_warn_s + c.gaze_s;
+    if (k == WorldEventKind::DionysusRevel) e.total = c.revel_warn_s + c.revel_s;
+    if (k == WorldEventKind::Wildfire) e.total = c.fire_warn_s + c.fire_s;
+    if (k == WorldEventKind::BoreasWinter) e.total = c.winter_warn_s + c.winter_s;
+    if (k == WorldEventKind::RestlessDead) e.total = c.dead_warn_s + c.dead_s, raise_dead();
     e.left = e.total;
     if (k == WorldEventKind::WolfPack) {
         for (int i = 0; i < c.wolves; ++i) {
@@ -250,6 +286,7 @@ void Sim::tick_world_events(float dt) {
     if (!c.enabled || phase_ != kPhaseRunning) return;
     if (!world_drawn_) draw_world_events(), schedule_world_event();
     world_clock_ += dt;
+    if (c.take_turns && nation_turn_at_ > 0 && world_clock_ >= nation_turn_at_) nation_turn_at_ = 0, nation_turn();
     for (WorldEvent& e : world_events_) {
         e.left -= dt;
         if (e.kind == WorldEventKind::FallenStar && !e.claimed) {
@@ -277,6 +314,11 @@ void Sim::tick_world_events(float dt) {
             if (e.claimed) e.left = std::min(e.left, 4.0f);  // the crater fades shortly after
         }
         if (world_event_is_site(e.kind)) tick_site(e, dt);
+        if (e.kind == WorldEventKind::CirceDraught) tick_circe(e, dt);
+        if (e.kind == WorldEventKind::RestlessDead) tick_feast(dt);
+        if (e.kind == WorldEventKind::DionysusRevel) tick_revel(e, dt);
+        if (e.kind == WorldEventKind::Wildfire) tick_fire(e, dt);
+        if (e.kind == WorldEventKind::BoreasWinter) tick_winter(e, dt);
         if (e.kind == WorldEventKind::Tremors && e.quakes < c.tremors && e.total - e.left >= float(e.quakes) * e.total / float(std::max(1, c.tremors))) {
             ++e.quakes;
             mark_tremor();
@@ -287,13 +329,22 @@ void Sim::tick_world_events(float dt) {
             ++it;
             continue;
         }
+        if (it->kind == WorldEventKind::PoseidonWrath) flood();
+        if (it->kind == WorldEventKind::Wildfire) fires_.clear();
+        if (it->kind == WorldEventKind::BoreasWinter)
+            for (auto& [id, h] : heroes_) h.freezing = false;
+        if (it->kind == WorldEventKind::CirceDraught || it->kind == WorldEventKind::RestlessDead) end_circe();  // the conjured go
         emit({Event::Type::WorldEvent, uint32_t(it->kind), 0, it->pos, {}, 2});
         it = world_events_.erase(it);
     }
     if (!world_events_.empty() || world_next_ >= size_t(world_event_count())) return;
     if (world_clock_ < next_world_event_) return;
+    WorldEventKind next = world_deck_[world_next_ % world_deck_.size()];
+    for (size_t i = 1; flood_done_ && next == WorldEventKind::PoseidonWrath && i < world_deck_.size(); ++i)
+        next = world_deck_[(world_next_ + i) % world_deck_.size()];  // the rivers come only once
     // a short slice cuts an event short, so that there is a quiet spell before the next
-    start_world_event(world_deck_[world_next_ % world_deck_.size()], std::max(1.0f, world_event_slot() * 0.7f));
+    start_world_event(next, std::max(1.0f, world_event_slot() * 0.7f));
+    nation_turn_at_ = world_clock_ + 0.5f * world_event_slot();
     ++world_next_;
     schedule_world_event();
 }

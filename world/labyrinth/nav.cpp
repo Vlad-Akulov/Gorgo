@@ -126,7 +126,7 @@ bool unpack(gorgo::net::ByteReader& r, MinotaurState& out) {
     uint8_t mode = r.u8();
     s.dir = r.u8();
     s.attempts = r.u8();
-    if (!r.ok() || mode > static_cast<uint8_t>(Mode::kStunned) || s.dir > 3) return false;
+    if (!r.ok() || mode > static_cast<uint8_t>(Mode::kRam) || s.dir > 3) return false;
     if (s.x < 0 || s.x >= kExtentCm || s.y < 0 || s.y >= kExtentCm) return false;
     if (s.goal != kNoCell && s.goal >= kCells) return false;
     s.mode = static_cast<Mode>(mode);
@@ -215,6 +215,12 @@ void Minotaur::relayout() {
     if (s_.mode == Mode::kTrack) s_.mode = Mode::kPatrol;
 }
 
+void Minotaur::ram(int cell, int dir, uint32_t windup) {
+    ram_cell_ = cell;
+    ram_dir_ = static_cast<uint8_t>(dir & 3);
+    ram_ticks_ = windup;
+}
+
 uint64_t Minotaur::rand() { return splitmix_next(s_.rng); }
 
 bool Minotaur::at_centre() const { return on_centre(s_.x, s_.y); }
@@ -267,6 +273,27 @@ void Minotaur::decide(std::span<const Intruder> intruders, StepResult& res) {
         if (pd >= 0 && pd <= reach && (pd < heard_len || (pd == heard_len && in.id < heard->id))) {
             heard = &in;
             heard_len = pd;
+        }
+    }
+
+    if (ram_cell_ >= 0) {
+        if (seen != nullptr) {
+            ram_cell_ = -1;  // no wall between them after all
+        } else if (me == ram_cell_) {
+            s_.mode = Mode::kRam;
+            s_.dir = ram_dir_;
+            s_.timer = ram_ticks_;
+            s_.goal = kNoCell;
+            res.mode_changed = true;
+            return;
+        } else {
+            s_.mode = Mode::kTrack;
+            s_.goal = static_cast<uint16_t>(ram_cell_);
+            s_.timer = eff_.track_memory_ticks;
+            const int d = g_->step_toward(me, g_->distance_field(ram_cell_));
+            if (d >= 0) s_.dir = static_cast<uint8_t>(d);
+            res.mode_changed = s_.mode != before;
+            return;
         }
     }
 
@@ -341,11 +368,22 @@ StepResult Minotaur::step(std::span<const Intruder> intruders) {
             res.hit = best->id;
             fail_attempt();
             chained_ = 0;
+            ram_cell_ = -1;
             s_.mode = Mode::kStunned;
             s_.timer = eff_.feed_ticks;
             res.mode_changed = true;
             return res;
         }
+    }
+
+    if (s_.mode == Mode::kRam) {
+        if (s_.timer > 0) --s_.timer;
+        if (s_.timer == 0) {
+            s_.mode = Mode::kCharge;
+            ram_cell_ = -1;
+            res.mode_changed = res.rammed = true;
+        }
+        return res;
     }
 
     if (at_centre()) {

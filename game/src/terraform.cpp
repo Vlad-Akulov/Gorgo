@@ -59,7 +59,7 @@ std::vector<Sim::TileEdit> Sim::plan_terraform(Power power, Vec2 aim) const {
             for (int i = -lo; i <= hi; ++i) plan.push_back({ax + i * ux, ay + i * uy, m.terrain_code("grass")});
         }
     }
-    if (plan.empty() || edits_.size() + plan.size() > kMaxEdits) return {};
+    if (plan.empty() || edits_.size() - flooded_tiles_ + plan.size() > kMaxEdits) return {};
     if (power == Power::Pass) return plan;  // opening ground can break nothing
 
     // Never on top of something that stands there, and never cutting the map in two.
@@ -131,7 +131,12 @@ void Sim::terraform(Power power, Vec2 aim) {
         if (have) have->code = e.code;
         else edits_.push_back(e), edits_.back().id = new_id();
     }
-    // Whoever was standing there is set down on the nearest open ground, and everyone plans their way again.
+    settle_ground();
+}
+
+// The ground has changed: whoever was standing on it is set down on the nearest open ground, and everyone plans their
+// way again.
+void Sim::settle_ground() {
     for (auto& [id, u] : units_) {
         if (!in_maze(u.pos) && !map_->walkable(u.pos)) u.pos = map_->nearest_walkable(u.pos);
         u.path.clear();

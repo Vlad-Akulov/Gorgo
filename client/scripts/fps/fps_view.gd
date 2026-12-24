@@ -3,7 +3,10 @@ extends Node3D
 
 const Construction := preload("res://scripts/construction.gd")
 const EYE_HEIGHT := 1.6
+const PIG_EYE := 0.75  # as a pig (circe.gd)
 const GodFx := preload("res://scripts/god_fx.gd")
+const Circe := preload("res://scripts/circe.gd")
+const Gorgon := preload("res://scripts/gorgon.gd")
 # First-person viewmodel: two models, animated apart (tools/assets/packs/viewmodel_fp.py is where these
 # offsets come from; it is built for a 78 degree vertical FOV, -Z forward).
 const SHIELD_REST := Vector3(-0.30, -0.17, -0.62)  # origin = centre of the aspis face; low and left of the crosshair
@@ -27,6 +30,7 @@ const FLAG_BURNING := 32
 const FLASH_MS := 110
 const STONE_CODE := 48  # weapons.h kStoneCode, kBoltCode
 const BOLT_CODE := 56
+const SURE_BOLT_CODE := 57  # weapons.h kSureBoltCode: it follows the hero
 const BAR_FULL_M := 9.0  # health bars are full size from this far out
 const BTN_NEXT := 128  # Tab: next weapon you own
 const MINOTAUR_EVENT_ID := 0xFFF0  # kMinotaurEventId (sim.h)
@@ -44,6 +48,8 @@ const EV_SOWN := 7
 const EV_MATCH_OVER := 8
 
 const Heading := preload("res://scripts/heading.gd")
+const HydraHeads := preload("res://scripts/hydra_heads.gd")
+const FIRE_CODE := 64  # weapons.h kFireCode
 var _camera: Camera3D
 var _help: HelpOverlay
 var _relations: RelationsMenu
@@ -51,6 +57,8 @@ var _shop: ShopScreen
 var _money_label: Label  # in the top bar; SpartanHints fills it
 var _intro: IntroBanner
 var _viewmodel: Node3D
+var _pig := false
+var _drunk := false
 var _entities: Dictionary = {}  # id -> {"node": Node3D, "target": Vector3, "yaw": float, "bar": MeshInstance3D, "max_hp": int}
 var _fx: Array = []             # {"node", "ttl", "life", "vel", "grow"}
 var _yaw := 0.0
@@ -279,7 +287,7 @@ func _body_feel(dt: float) -> void:
 
 
 func _animate_viewmodel(dt: float) -> void:
-	if _vm_dead:
+	if _vm_dead or _pig:  # (a pig holds nothing)
 		_viewmodel.visible = false
 		return
 	_viewmodel.visible = true
@@ -693,6 +701,14 @@ func _toggle_help() -> void:
 		_grab()
 
 
+## Dionysus' revel is on: world_events.h kind 18, its last revel_s seconds (the warning comes first).
+static func _revelling(w: Dictionary) -> bool:
+	for row in w.get("objectives", []):
+		if int(row[1]) == 12 and int(row[5]) == 18:
+			return float(row[6]) <= 45.0
+	return false
+
+
 func _read_input() -> Dictionary:
 	var mx := 0
 	var my := 0
@@ -718,6 +734,12 @@ func _read_input() -> Dictionary:
 		if Input.is_key_pressed(KEY_F): b |= BTN_USE
 		if Input.is_key_pressed(KEY_Q): b |= BTN_CRY
 		if Input.is_key_pressed(KEY_TAB): b |= BTN_NEXT
+	if _pig:
+		b &= BTN_JUMP  # as the server has it, so that the prediction agrees
+	if _drunk:  # the revel: his feet do not go quite where he tells them (what is sent is what is predicted)
+		var sway := Vector2(mx, my).rotated(0.9 * sin(Time.get_ticks_msec() / 620.0))
+		mx = clampi(roundi(sway.x), -127, 127)
+		my = clampi(roundi(sway.y), -127, 127)
 	return {"mx": mx, "my": my, "b": b}
 
 
@@ -763,20 +785,23 @@ func _on_world() -> void:
 		var id := int(u[0])
 		var kind := int(u[5])
 		var owner := int(u[8])
-		var ent := Models.unit_entity(kind, owner)
+		var giant := (int(u[7]) & 0x08) != 0  # schema.h kOrderGiant: a Cyclops
+		var ent: String = "monster_cyclops" if giant else Models.unit_entity(kind, owner)
 		var e := _ensure(id, "unit%d %s %d" % [kind, ent, owner], func() -> Node3D:
 			var model: Node3D = FpsModels.make(ent, func() -> Node3D: return FpsModels.unit_placeholder(kind))
 			var anim := UnitMotion.make_anim(ent, model)
 			Models.dress_unit(model, kind, owner)  # (after: rigging the legs cuts new meshes)
 			return anim)
 		e["anim"] = e["node"]
+		Circe.dress(e["node"], [(e["node"] as Node3D).get_child(0)], Circe.active(w) and float(u[1]) < 2048.0, Circe.band(owner))
+		Gorgon.petrify((e["node"] as Node3D).get_child(0), (int(u[7]) & Gorgon.ORDER_STONE) != 0)
 		if kind == 7:
 			Models.set_load(e["node"], ent, (int(u[6]) & Models.FLAG_LOADED) != 0, Models.precious(int(u[7])))
-		e["max_hp"] = [40, 60, 400, 40, 30, 80, 60, 240, 320, 200, 110][clampi(kind - 1, 0, 10)]  # kinds 1..11, as in rts_view
-		e["busy"] = (int(u[7]) & 0x0F) == 4
-		e["order"] = (int(u[7]) & 0x0F) % 4  # (4: standing at a job or route)
+		e["max_hp"] = [40, 60, 400, 40, 30, 80, 60, 240, 320, 200, 110][clampi(kind - 1, 0, 10)] * (5 if giant else 1)  # kinds 1..11, as in rts_view
+		e["busy"] = (int(u[7]) & 0x07) == 4
+		e["order"] = (int(u[7]) & 0x07) % 4  # (4: standing at a job or route)
 		if kind == 4:
-			Construction.builder(e["node"], (int(u[7]) & 0x0F) == 4)
+			Construction.builder(e["node"], (int(u[7]) & 0x07) == 4)
 		e["hp_now"] = int(u[3])
 		var winding := (int(u[6]) & FLAG_WINDUP) != 0
 		if bool(e.get("winding", false)) and not winding and e.get("anim") != null:
@@ -827,6 +852,8 @@ func _on_world() -> void:
 		e["max_hp"] = 100
 		_set_target(e, Vector3(float(h[1]), float(h[3]), float(h[2])), float(h[4]), int(h[6]), true)
 		(e["node"] as Node3D).visible = (int(h[7]) & FLAG_DEAD) == 0
+		var body: Array = (e["node"] as Node3D).get_children().filter(func(c: Node) -> bool: return c is Node3D and c != e["bar"] and c.name != Circe.NAME)
+		Circe.dress(e["node"], body, Circe.active(w) and float(h[1]) < 2048.0, Color(0.8, 0.15, 0.1))
 		seen[id] = true
 	_update_objectives(w, seen)
 	_update_maze(mine)
@@ -876,6 +903,8 @@ func _on_new_match() -> void:
 func _update_minotaur(under: bool, hero: Vector2) -> void:
 	if under and not _was_under:  # a new Labyrinth, a new bull
 		_bull_due = true
+		if _maze != null:
+			_maze.forget_walls()
 		if _minotaur != null:
 			_minotaur.queue_free()
 			_minotaur = null
@@ -893,10 +922,15 @@ func _update_minotaur(under: bool, hero: Vector2) -> void:
 		add_child(_minotaur)
 		_minotaur.visible = false
 	# nav.h Mode: 0 patrol, 1 track, 2 charge, 3 stunned. The monster animator knows patrol / chase / return.
-	var nav_mode := int(row[4])
+	var nav_mode := int(row[4])  # (4: gathering at a wall he is about to smash)
 	var at := Vector2(float(row[1]), float(row[2])) / 100.0
 	_minotaur.apply_server_state(Vector3(at.x, 0, at.y), float(row[3]) * TAU / 65536.0,
-		0 if nav_mode == 0 or nav_mode == 3 else 1, (int(row[5]) & 1) != 0)
+		0 if nav_mode == 0 or nav_mode >= 3 else 1, (int(row[5]) & 1) != 0)
+	_minotaur.anim.brace = 1.0 if nav_mode == 4 else 0.0
+	if _maze != null:
+		_maze.minotaur_wall(at, float(row[3]) * TAU / 65536.0, nav_mode)
+		if nav_mode == 4:
+			_bull_due = false  # he does not rise out of the floor once you have heard him at the wall
 	if not _bull_due:
 		_minotaur.visible = true
 	elif under and (hero.distance_to(at) < 6.0 or (hero.distance_to(at) < 25.0 and _maze != null and _maze.sees(hero, at))):
@@ -1046,6 +1080,8 @@ func _topple(e: Dictionary) -> void:
 	var bar := body.get_node_or_null(node.get_path_to(e["bar"] as Node)) as Node3D
 	if bar != null:
 		bar.visible = false
+	if body.has_node("HeadBars"):
+		(body.get_node("HeadBars") as Node3D).visible = false
 	for mi in body.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).material_overlay = null
 	add_child(body)
@@ -1075,7 +1111,7 @@ func _flash_body(e: Dictionary, on: bool) -> void:
 		_flash_mat.albedo_color = Color(1.0, 0.95, 0.85, 0.75)
 	var bar := e["bar"] as Node
 	for mi in (e["node"] as Node3D).find_children("*", "MeshInstance3D", true, false):
-		if mi != bar and mi.get_parent() != bar:
+		if mi != bar and mi.get_parent() != bar and mi.get_parent().name != "HeadBars":
 			(mi as MeshInstance3D).material_overlay = _flash_mat if want == 1 else (_chill_mat if want == 2 else null)
 
 
@@ -1188,7 +1224,7 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 				if HadesView.inside(pos.x):
 					e = _ensure(id, "cerberus", HadesView.make_hound)
 				else:
-					var model: String = FpsModels.hydra_model(int(o[4])) if bk == 4 else FpsModels.BEAST_MODELS[bk]
+					var model: String = FpsModels.BEAST_MODELS[bk]
 					var kept: Dictionary = _entities.get(id, {})  # a head lost or grown swaps the model; it keeps facing the same way
 					e = _ensure(id, "beast%d_%s" % [bk, model], func() -> Node3D:
 						var body := FpsModels.make(model, FpsModels.beast_placeholder)
@@ -1210,6 +1246,9 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 				var holding := bk > 4 and ((int(o[6]) & 8) != 0 or (int(o[5]) & 2) != 0)
 				var now := Time.get_ticks_msec()
 				var way := Heading.step(e, pos, now)
+				if bk == 4:  # the server turns it: its heads must hang where they are struck
+					way = NAN
+					e["yaw"] = _ground_yaw(float(int(o[5]) >> 2) / 64.0 * TAU)
 				if not is_nan(way) and not holding and not w.get("shoved", {}).has(id):
 					e["yaw"] = way
 				var still := Heading.standing(e, now)
@@ -1228,12 +1267,12 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 					e["bite_t"] = 0.0
 				e["biting"] = biting
 				# a monster's aim is fixed as it gathers itself, so it must not be seen turning after that
-				if (int(o[6]) & 1) != 0 and still and not (bk > 4 and (bool(e.get("winding", false)) or bool(e.get("biting", false)))):
+				if (int(o[6]) & 1) != 0 and still and bk != 4 and not (bk > 4 and (bool(e.get("winding", false)) or bool(e.get("biting", false)))):
 					_face_prey(e, pos, w)
 				# the manticore backs away as it shoots: it keeps its face to whoever it is shooting at
 				if bk == 6 and (int(o[6]) & 1) != 0 and not (bool(e.get("winding", false)) or bool(e.get("biting", false))):
 					_face_prey(e, pos, w, 15.0)
-				var winding := (int(o[6]) & 8) != 0  # gathering to rush: rears back like a charging unit
+				var winding := (int(o[6]) & 8) != 0 and bk != 4  # gathering to rush: rears back like a charging unit
 				if bool(e.get("winding", false)) and not winding and e.get("anim") != null:
 					(e["anim"] as UnitAnim).trigger_attack()
 				e["winding"] = winding
@@ -1242,6 +1281,9 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 					(e["node"] as Node3D).set_meta("laden", (int(o[6]) & 16) != 0)
 				e["burning"] = (int(o[6]) & 32) != 0
 				e["chilled"] = (int(o[6]) & 64) != 0
+				if bk == 4:  # a bar over each head instead of one over the whole beast
+					HydraHeads.apply(e["node"] as Node3D, e["node"] as Node3D, HydraHeads.read(w.get("objectives", [])), 0.8)
+					(e["bar"] as Node3D).visible = false
 			2:
 				e = _ensure(id, "relic", func() -> Node3D: return FpsModels.make("objective_relic", FpsModels.relic_placeholder))
 				_set_target(e, pos, 0.0, 100, false)
@@ -1338,7 +1380,9 @@ func _update_hud(mine: Array) -> void:
 	else:
 		_center_label.text = ""
 	if mine.size() > 0:
-		var target := Vector3(float(mine[1]), float(mine[3]) + (0.4 if dead else EYE_HEIGHT), float(mine[2]))
+		_pig = Circe.active(Net.world) and float(mine[1]) < 2048.0
+		_drunk = float(mine[1]) < 2048.0 and _revelling(Net.world)
+		var target := Vector3(float(mine[1]), float(mine[3]) + (0.4 if dead else PIG_EYE if _pig else EYE_HEIGHT), float(mine[2]))
 		if not _have_view:
 			_eye = target
 			_yaw = wrapf(float(mine[4]), 0.0, TAU)
@@ -1490,7 +1534,7 @@ func _proj_launch(ev: Dictionary) -> void:
 	var pitch := deg_to_rad(float((value >> 16) - 900) / 10.0)
 	var d := Vector2(float(ev.get("dx", 1)), float(ev.get("dy", 0)))
 	var base := WeaponNames.base_of(code)
-	if code == STONE_CODE or code == BOLT_CODE:
+	if code == STONE_CODE or code == BOLT_CODE or code == SURE_BOLT_CODE or code == FIRE_CODE:
 		_enemy_launch(ev, code, d, speed, pitch)
 		return
 	var mesh := BoxMesh.new()
@@ -1533,10 +1577,10 @@ func _proj_launch(ev: Dictionary) -> void:
 ## A sling stone or a tower's bolt on its way: big and bright enough to see coming and step out of.
 func _enemy_launch(ev: Dictionary, code: int, d: Vector2, speed: float, pitch: float) -> void:
 	var mesh: Mesh
-	if code == STONE_CODE:
+	if code == STONE_CODE or code == FIRE_CODE:
 		var ball := SphereMesh.new()
-		ball.radius = 0.16
-		ball.height = 0.32
+		ball.radius = 0.16 if code == STONE_CODE else 0.34
+		ball.height = ball.radius * 2.0
 		ball.radial_segments = 8
 		ball.rings = 4
 		mesh = ball
@@ -1544,11 +1588,12 @@ func _enemy_launch(ev: Dictionary, code: int, d: Vector2, speed: float, pitch: f
 		var rod := BoxMesh.new()
 		rod.size = Vector3(0.1, 0.1, 1.3)
 		mesh = rod
-	var f := _fx_node(mesh, Color(1.0, 0.42, 0.2) if code == STONE_CODE else Color(1.0, 0.75, 0.3), 6.0)
+	var f := _fx_node(mesh, Color(1.0, 0.42, 0.2) if code == STONE_CODE else (Color(1.0, 0.55, 0.05) if code == FIRE_CODE else Color(1.0, 0.75, 0.3)), 6.0)
+	f["fire"] = code == FIRE_CODE
 	var n := f["node"] as MeshInstance3D
 	var x := float(ev.get("x", 0))
 	var y := float(ev.get("y", 0))
-	n.position = Vector3(x, _gy(x, y) + (1.5 if code == STONE_CODE else 6.0), y)
+	n.position = Vector3(x, _gy(x, y) + (1.5 if code == STONE_CODE else (2.0 if code == FIRE_CODE else 6.0)), y)
 	var me: Array = Net.local_hero()
 	if me.size() > 3 and Vector2(float(me[1]), float(me[2])).distance_to(Vector2(x, y)) < 2.0:
 		n.position.y = float(me[3]) + 1.1  # sent back off our shield, not thrown down from a tower
@@ -1556,7 +1601,8 @@ func _enemy_launch(ev: Dictionary, code: int, d: Vector2, speed: float, pitch: f
 	f["proj"] = true
 	f["from"] = Vector2(x, y)
 	f["pv"] = Vector3(d.x * cos(pitch) * speed, sin(pitch) * speed, d.y * cos(pitch) * speed)
-	f["g"] = 9.0 if code == STONE_CODE else 5.0  # weapons.h kStone, kBolt
+	f["g"] = 9.0 if code == STONE_CODE else (2.0 if code == FIRE_CODE else (0.0 if code == SURE_BOLT_CODE else 5.0))  # weapons.h kStone, kFireShot, kBolt
+	f["seek"] = code == SURE_BOLT_CODE
 	f["spin"] = false
 	_proj[int(ev.get("a", 0))] = f
 
@@ -1573,6 +1619,8 @@ func _proj_land(ev: Dictionary) -> void:
 			else:
 				_combat.hurt_from(_proj[id]["from"])
 	if _proj.has(id):
+		if bool(_proj[id].get("fire", false)) and what != 6 and what != 7:  # it bursts where it lands (on him, the hurt says it)
+			_flash(Vector3(float(ev.get("x", 0)), maxf(float(ev.get("value", 0)) / 100.0, _gy(float(ev.get("x", 0)), float(ev.get("y", 0))) + 0.3), float(ev.get("y", 0))), 0.6, Color(1.0, 0.45, 0.05, 0.85), 0.35)
 		_proj[id]["ttl"] = 0.0
 		_proj.erase(id)
 	var pos := Vector3(float(ev.get("x", 0)), float(ev.get("value", 0)) / 100.0, float(ev.get("y", 0)))
@@ -1646,8 +1694,18 @@ func _step_projectiles(dt: float) -> void:
 		var n := f["node"] as MeshInstance3D
 		var v: Vector3 = f["pv"]
 		v.y -= float(f["g"]) * dt
+		if bool(f.get("seek", false)):  # it turns after us, as the server's does
+			var me: Array = Net.local_hero()
+			if me.size() > 3:
+				v = (Vector3(float(me[1]), float(me[3]) + 1.1, float(me[2])) - n.position).normalized() * 36.0
 		f["pv"] = v
 		n.position += v * dt
+		if bool(f.get("fire", false)):  # a tail of flame, so it reads as fire and shows which way it comes
+			var ember := SphereMesh.new()
+			ember.radius = 0.2
+			ember.height = 0.4
+			var puff := _fx_node(ember, Color(1.0, randf_range(0.25, 0.5), 0.02, 0.8), 0.28)
+			(puff["node"] as Node3D).position = n.position + Vector3(randf_range(-0.12, 0.12), randf_range(-0.05, 0.15), randf_range(-0.12, 0.12))
 		if v.length() > 0.1:
 			if f.has("tumble"):  # end over end along its flight
 				f["tumble"] = float(f["tumble"]) - 16.0 * dt
@@ -1781,6 +1839,8 @@ func _process(dt: float) -> void:
 		_camera.position = _eased
 	_camera.rotation_order = EULER_ORDER_YXZ
 	_camera.rotation = Vector3(_pitch, -_yaw - PI / 2.0, 0.0)
+	if _drunk:
+		_camera.rotation.z += 0.13 * sin(Time.get_ticks_msec() / 800.0)
 	_body_feel(dt)
 	_slump = move_toward(_slump, 1.0, dt * 2.2) if _vm_dead else 0.0  # he goes down, and is up again at once on return
 	_crosshair.visible = not _vm_dead

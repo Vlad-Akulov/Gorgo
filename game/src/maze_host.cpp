@@ -223,6 +223,7 @@ void MazeHost::regenerate() {
     den_state_ = {};
     sealed_ = -1, seal_left_ = 0, sealed_den_ = kByGods, chamber_rest_ = 0;
     resting_.clear(), in_room_.clear();
+    broken_ = {}, ram_link_ = -1, ram_rest_ = 0;
     beat_ = 0;
     exit_rest_ = 0, rewarded_.clear();  // everything is to be won again: all but the vaults' adamantium, once a match each
     furnish();
@@ -267,6 +268,10 @@ void MazeHost::shift(const std::vector<Body>& heroes, float keep_m) {
     for (int k = 0; k < rooms::kLinks; ++k) {
         const rooms::Ends e = rooms::ends(k);
         const Vec2 a = room_pos(e.a), b = room_pos(e.b);
+        if (broken_.get(k)) {  // a smashed wall is not built up again
+            frozen.set(k, true);
+            continue;
+        }
         bool keep = beast_alive_ && links_.get(k) && near(beast, a, b) < 6.0f;  // never wall the Minotaur into the rock
         for (const Body& h : heroes) keep = keep || near(h.pos, a, b) < keep_m;
         frozen.set(k, keep);
@@ -347,6 +352,41 @@ bool MazeHost::shut(int room, int den, int ticks, const std::vector<Body>& heroe
     sealed_ = room, sealed_den_ = den, seal_left_ = ticks;
     apply(closed);
     return true;
+}
+
+// The room a cell stands in, or -1 in a hallway.
+static int room_holding(int cx, int cy) {
+    for (int room = 0; room < rooms::kRoomCount; ++room) {
+        const int i = room % rooms::kRooms, j = room / rooms::kRooms;
+        const int r = i == rooms::kRooms / 2 && j == rooms::kRooms / 2 ? kChamberR : 1;
+        if (std::abs(cx - rooms::centre_cell(i)) <= r && std::abs(cy - rooms::centre_cell(j)) <= r) return room;
+    }
+    return -1;
+}
+
+void MazeHost::aim_ram(const std::vector<Body>& heroes) {
+    if (ram_rest_ > 0) {
+        --ram_rest_;
+        return;
+    }
+    const labyrinth::MinotaurState& s = minotaur_->state();
+    if (sealed_ >= 0 || minotaur_->ramming() || (s.mode != labyrinth::Mode::kPatrol && s.mode != labyrinth::Mode::kTrack)) return;
+    const int mine = room_holding(s.x / 400, s.y / 400);
+    if (mine < 0) return;
+    for (const Body& b : heroes) {
+        const int his = room_holding(int((b.pos.x - kMazeWorldX - kNavOffsetM) / 4.0f), int((b.pos.y - kNavOffsetM) / 4.0f));
+        if (his < 0) continue;
+        for (int k = 0; k < rooms::kLinks; ++k) {
+            const rooms::Ends e = rooms::ends(k);
+            if (links_.get(k) || !((e.a == mine && e.b == his) || (e.a == his && e.b == mine))) continue;
+            const bool across = e.b == e.a + 1;  // west-east, else north-south
+            const int dir = across ? (his > mine ? 1 : 3) : (his > mine ? 2 : 0);
+            const int cell = labyrinth::cell_index(rooms::centre_cell(mine % rooms::kRooms), rooms::centre_cell(mine / rooms::kRooms));
+            minotaur_->ram(cell, dir, kRamTicks);
+            ram_link_ = k, ram_rest_ = kRamRestTicks;
+            return;
+        }
+    }
 }
 
 bool MazeHost::turn(const std::vector<Body>& heroes) {
@@ -506,7 +546,17 @@ MazeHost::Outcome MazeHost::step(const std::vector<Body>& heroes) {
         out.shifted = !(links_ == before);
     }
     if (!beast_alive_) return out;
+    aim_ram(heroes);
     const labyrinth::StepResult r = minotaur_->step(std::span<const labyrinth::Intruder>(in.data(), in.size()));
+    if (r.rammed && ram_link_ >= 0) {
+        rooms::Links open = links_;
+        open.set(ram_link_, true);
+        broken_.set(ram_link_, true);
+        before_seal_.set(ram_link_, true);  // (a den that shut meanwhile opens again onto the hole)
+        ram_link_ = -1;
+        apply(open);
+        out.shifted = true;
+    }
     if (r.hit && *r.hit >= 1 && *r.hit <= ids.size()) {
         out.caught.push_back(ids[*r.hit - 1]);
         if (sealed_ >= 0) seal_left_ = 1;  // the bull's blow bursts the doors: nobody is gored twice behind shut walls
@@ -523,7 +573,7 @@ MonsterState MazeHost::monster_state() const {
     m.heading = kHeading[s.dir & 3];
     m.id = kMinotaurMonsterId;
     m.mode = uint8_t(s.mode);
-    m.flags = s.mode == labyrinth::Mode::kStunned ? 0 : kMonsterMoving;
+    m.flags = s.mode == labyrinth::Mode::kStunned || s.mode == labyrinth::Mode::kRam ? 0 : kMonsterMoving;
     m.kind = kMonsterKindMinotaur;
     return m;
 }

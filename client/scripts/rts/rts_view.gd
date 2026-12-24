@@ -12,6 +12,8 @@ const SiteProps := preload("res://scripts/site_props.gd")
 const HudScript := preload("res://scripts/rts/rts_hud.gd")
 const Construction := preload("res://scripts/construction.gd")
 const GodFx := preload("res://scripts/god_fx.gd")
+const Circe := preload("res://scripts/circe.gd")
+const Gorgon := preload("res://scripts/gorgon.gd")
 const OrderFlash := preload("res://scripts/rts/order_flash.gd")
 
 const VISION_M := 45.0
@@ -45,6 +47,7 @@ const RICH_UNIT := {1: [15, 0], 2: [30, 10], 3: [60, 20], 4: [12, 0], 5: [40, 13
 const BUILD_NAMES := {2: "tooth field", 3: "tower", 4: "sawmill", 5: "barracks", 6: "pit", 7: "farm", 8: "workshop", 9: "tannery", 10: "craftsman"}
 const ATHENS_NAMES := {2: "agora", 7: "farm", 8: "workshop", 9: "tannery", 10: "craftsman"}
 const Heading := preload("res://scripts/heading.gd")
+const HydraHeads := preload("res://scripts/hydra_heads.gd")
 var athens := false  # we are the Athens seat: same view, its own buildings and troops
 const BUILD_TINT := {7: Color(0.55, 0.75, 0.3), 8: Color(0.8, 0.55, 0.25), 4: Color(0.62, 0.42, 0.22), 5: Color(0.85, 0.3, 0.25), 6: Color(0.35, 0.3, 0.4), 9: Color(0.6, 0.45, 0.3), 10: Color(0.55, 0.62, 0.72)}
 const MAKES := {2: [1, 4, 7], 5: [2, 5], 6: [3, 6, 10], 8: [9, 3]}  # which troops each building raises (tiered economy)
@@ -68,6 +71,8 @@ var _work_sites: Array = []  # mines, sawmills and farms that stand: idle Worker
 var ents := {}          # id -> {node, kind, group, owner, target, heading, hp, own, px, pz}
 var selected := {}      # unit id -> true
 var selected_field := 0
+const FIRE_CODE := 64  # weapons.h kFireCode
+var _fireballs := {}  # projectile id -> the ball in the air
 var rallies := {}  # building id -> where we told its new units to gather
 var _rally_flag: Node3D
 var _tripods: Array[Node3D] = []  # offerings burning at the cities' homes
@@ -538,6 +543,9 @@ func _on_new_match() -> void:
 	selected.clear()
 	selected_field = 0
 	rallies.clear()
+	for f in _fireballs.values():
+		f.node.queue_free()
+	_fireballs.clear()
 	inspected = {}
 	delphi_rests_until = 0
 	for stand in _tripods:
@@ -604,6 +612,7 @@ func _on_world(w) -> void:
 		return
 	_world = w
 	var seen := {}
+	var swine := Circe.active(w)
 	for row in w.get("units", []):
 		var id := int(row[0])
 		var kind := int(row[5])
@@ -617,16 +626,19 @@ func _on_world(w) -> void:
 			ents.erase(id)
 			selected.erase(id)
 		var fresh := not ents.has(id)
-		var e := _ensure(id, "unit", kind, Models.unit_entity(kind, owner), city, own)
+		var giant := (int(row[7]) & 0x08) != 0  # schema.h kOrderGiant: a Cyclops
+		var e := _ensure(id, "unit", kind, "monster_cyclops" if giant else Models.unit_entity(kind, owner), city, own)
 		e["owner"] = owner
 		if fresh:
 			Models.dress_unit(e.model, kind, owner)
-		_set_state(e, Vector3(float(row[1]), _gy(float(row[1]), float(row[2])), float(row[2])), float(row[4]), int(row[3]), MAX_HP["unit%d" % kind], int(row[6]))
+		_set_state(e, Vector3(float(row[1]), _gy(float(row[1]), float(row[2])), float(row[2])), float(row[4]), int(row[3]), MAX_HP["unit%d" % kind] * (5 if giant else 1), int(row[6]))
 		e["strike"] = (int(row[6]) & 0x08) != 0  # schema.h kFlagStrike
 		var precious := Models.precious(int(row[7]))
-		var order := int(row[7]) & 0x0F  # 4: standing, but a Worker with a job or a Trader with a route
+		var order := int(row[7]) & 0x07  # 4: standing, but a Worker with a job or a Trader with a route
 		e["order"] = 0 if order == 4 else order
 		e["busy"] = order == 4
+		Circe.dress(e.node, [e.model], swine and float(row[1]) < 2048.0, city)
+		Gorgon.petrify(e.model, (int(row[7]) & Gorgon.ORDER_STONE) != 0)
 		if kind == 4:
 			Construction.builder(e.node, order == 4)  # only one told to build it holds a hammer
 		e["idle"] = own and kind in [4, 7] and order == 0  # standing with nothing to do: it is waiting to be told
@@ -678,6 +690,8 @@ func _on_world(w) -> void:
 		e.dead = (int(row[7]) & 8) != 0
 		e["owner"] = int(row[9]) if row.size() > 9 else 0
 		e.node.visible = not e.dead
+		Circe.dress(e.node, [e.model], swine and float(row[1]) < 2048.0, Color(0.8, 0.15, 0.1))
+		Gorgon.petrify(e.model, (int(row[7]) & Gorgon.HERO_STONE) != 0)
 		seen[id] = true
 	_update_sighting(w.get("heroes", []))
 	for row in w.get("nodes", []):
@@ -795,6 +809,32 @@ func minimap_events() -> Array:
 			out.append([Vector2(float(o[2]), float(o[3])), int(o[5])])
 	return out
 
+## Ground the wildfire has alight.
+func minimap_blaze() -> Array:
+	var out: Array = []
+	for o in _world.get("objectives", []):
+		if int(o[1]) == GodFx.FIRE_KIND:
+			out.append(Vector2(float(o[2]), float(o[3])))
+	return out
+
+## The middles of the tiles Poseidon is about to flood.
+func minimap_works() -> Array:
+	var out: Array = []
+	for o in _world.get("objectives", []):
+		if int(o[1]) == GodFx.WORK_KIND:
+			out.append([Vector2(float(o[2]), float(o[3])), int(o[6]) == Net.me_player])  # another nation's work is not ours to pay
+	return out
+
+
+## The middles of the tiles Poseidon is about to flood.
+func minimap_flood() -> Array:
+	var out: Array = []
+	for o in _world.get("objectives", []):
+		if int(o[1]) == GodFx.FLOOD_KIND:
+			out.append(Vector2(float(o[2]), float(o[3])))
+	return out
+
+
 func minimap_gates() -> Array:
 	var out: Array = []
 	for p in Net.maze.get("portals", []):
@@ -819,13 +859,9 @@ func _update_trade_marks(w: Dictionary) -> void:
 		match int(o[1]):
 			1:
 				var bk := FpsModels.beast_kind(o)
-				var model: String = FpsModels.hydra_model(int(o[4])) if bk == 4 else FpsModels.BEAST_MODELS[bk]
+				var model: String = FpsModels.BEAST_MODELS[bk]
 				var mark_key := "%s_%d" % [key, bk]
-				if _trade_marks.has(mark_key) and str(_trade_marks[mark_key].get_meta("model", model)) != model:
-					(_trade_marks[mark_key] as Node3D).queue_free()  # the Hydra has lost or grown a head
-					_trade_marks.erase(mark_key)
-				_trade_mark(mark_key, Color(0.9, 0.3, 0.25), 0.8, 1.6, at, model, not w.get("shoved", {}).has(int(o[0])))
-				(_trade_marks[mark_key] as Node3D).set_meta("model", model)
+				_trade_mark(mark_key, Color(0.9, 0.3, 0.25), 0.3 if bk == 10 else 0.8, 0.9 if bk == 10 else 1.6, at, model, bk != 4 and not w.get("shoved", {}).has(int(o[0])))
 				if bk == 10:
 					((_trade_marks[mark_key] as Node3D).get_child(0) as Node3D).set_meta("state", (int(o[5]) >> 2) & 3)
 				elif bk >= 8:  # a flier rides at the height the server gives it
@@ -833,7 +869,12 @@ func _update_trade_marks(w: Dictionary) -> void:
 				key = "%s_%d" % [key, bk]
 				(_trade_marks[key] as Node3D).visible = (int(o[5]) & 1) == 0
 				var up: float = FpsModels.FLIGHT_HEIGHT[(int(o[5]) >> 2) & 3] if bk == 8 or bk == 9 else 0.0
-				_beast_bar(_trade_marks[key], int(o[4]) / 100.0, up)
+				if bk == 4:  # turned by the server, with a bar over each head
+					var hydra := _trade_marks[key] as Node3D
+					hydra.rotation.y = _yaw_for(float(int(o[5]) >> 2) / 64.0 * TAU)
+					HydraHeads.apply(hydra.get_child(0) as Node3D, hydra, HydraHeads.read(w.get("objectives", [])), 1.3)
+				else:
+					_beast_bar(_trade_marks[key], int(o[4]) / 100.0, up)
 			2:
 				_trade_mark(key, Color(0.4, 0.9, 1.0), 0.5, 3.0, at, "objective_relic")
 				(_trade_marks[key] as Node3D).visible = int(o[5]) == 0
@@ -1387,6 +1428,17 @@ func _on_event(ev) -> void:
 		return
 	var t := str(ev.get("type", ev.get("t", ""))).to_lower()
 	var p := _event_xy(ev)
+	if t == "proj_launch":
+		if int(ev.get("b", 0)) == FIRE_CODE:
+			_fireball(ev)
+		return
+	if t == "proj_land":
+		var ball: Dictionary = _fireballs.get(int(ev.get("a", 0)), {})
+		if not ball.is_empty():
+			_fireballs.erase(int(ev.get("a", 0)))
+			ball.node.queue_free()
+			_burst(p, Color(1.0, 0.45, 0.05), 1.6)  # the ground it burns (objectives.h kFireBurst)
+		return
 	if t == "mine_changed":
 		var owner := int(ev.get("b", 0))
 		hud.toast("A silver mine was claimed by Thebes" if owner == 2 else "A silver mine was stripped by the Spartan")
@@ -1474,6 +1526,33 @@ func _burst(pos: Vector3, color: Color, size: float) -> void:
 	t.tween_property(m, "albedo_color:a", 0.0, 0.35)
 	t.chain().tween_callback(mi.queue_free)
 
+## The Hydra's fireball in flight, so that an army can see it coming (the Spartan's view draws its own).
+func _fireball(ev: Dictionary) -> void:
+	var at := _event_xy(ev)
+	var value := int(ev.get("value", 0))
+	var speed := float(value & 0xFFFF) / 10.0
+	var pitch := deg_to_rad(float((value >> 16) - 900) / 10.0)
+	var d := Vector2(float(ev.get("dx", 1.0)), float(ev.get("dy", 0.0)))
+	var mi := MeshInstance3D.new()
+	var ball := SphereMesh.new()
+	ball.radius = 0.6  # larger than in the Spartan's view: seen from far overhead
+	ball.height = 1.2
+	mi.mesh = ball
+	mi.material_override = _mat(Color(1.0, 0.55, 0.05), 3.0)
+	mi.position = Vector3(at.x, _gy(at.x, at.z) + 2.0, at.z)
+	add_child(mi)
+	_fireballs[int(ev.get("a", 0))] = {"node": mi, "v": Vector3(d.x * cos(pitch) * speed, sin(pitch) * speed, d.y * cos(pitch) * speed), "left": 4.0}
+
+func _fly_fireballs(dt: float) -> void:
+	for id in _fireballs.keys():
+		var f: Dictionary = _fireballs[id]
+		f.v.y -= 2.0 * dt  # weapons.h kFireShot
+		f.node.position += f.v * dt
+		f.left -= dt
+		if f.left <= 0:  # its landing went unheard
+			f.node.queue_free()
+			_fireballs.erase(id)
+
 func _javelin(from: Vector3, ev: Dictionary) -> void:
 	var dir := Vector3(float(ev.get("dx", ev.get("dir_x", 1.0))), 0, float(ev.get("dy", ev.get("dir_y", 0.0))))
 	if dir.length() < 0.01:
@@ -1500,6 +1579,7 @@ func _process(dt: float) -> void:
 		return
 	_pan(dt)
 	_apply_camera()
+	_fly_fireballs(dt)
 	if lost_map != null and net != null:
 		lost_map.only_owner = net.me_player
 		# Top right for the cities (their panels are on the left), top left for the Merchants (their counter is on the right).

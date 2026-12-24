@@ -61,6 +61,10 @@ public:
     void see_maze(std::optional<MazeSight> sight) { sight_ = std::move(sight); }
 
 private:
+    void run_from_the_feast(Sim& sim, uint8_t player);
+    void huddle(Sim& sim, uint8_t player);       // Boreas: bring everyone in
+    void flee_flames(Sim& sim, uint8_t player);  // Prometheus: step off the burning ground
+    double next_flight_ = 0, next_huddle_ = 0;
     void think_sparta(Sim& sim, uint8_t player);
     void walk_maze(Sim& sim, uint8_t player, const Hero& h);
     std::optional<MazeSight> sight_;
@@ -135,6 +139,10 @@ private:
     uint32_t buyer_ = 0;
     void thebes_shop(Sim& sim, uint8_t player);
     void thebes_build(Sim& sim, uint8_t player);
+    void hold_still(Sim& sim, uint8_t player);
+    void do_works(Sim& sim, uint8_t player);  // send who a great work needs to where it is done
+    double next_works_ = 0;
+    std::set<uint32_t> work_hands_;               // who it sent
     void task_workers(Sim& sim, uint8_t player);  // send builders to sites and put idle Workers to work
     void route_traders(Sim& sim, uint8_t player);  // give Traders their routes
     void rivalry(Sim& sim, uint8_t player);        // war with the other city while it runs away with the match

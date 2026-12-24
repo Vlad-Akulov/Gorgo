@@ -457,6 +457,14 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
     if (c.units.empty() || c.units.size() > kMaxCommandUnits) return CommandResult::Invalid;
     if (c.type != Command::Type::Stop && (!std::isfinite(c.target.x) || !std::isfinite(c.target.y))) return CommandResult::Invalid;
 
+    if (c.type == Command::Type::Stop && gaze() != 0) {  // eyes shut: they hold, and carry on with their orders after
+        for (uint32_t id : c.units)
+            if (const auto it = units_.find(id); it != units_.end() && it->second.owner == player_index) it->second.braced = true;
+        return CommandResult::Ok;
+    }
+    if (c.type != Command::Type::Stop)
+        for (uint32_t id : c.units)
+            if (const auto it = units_.find(id); it != units_.end() && it->second.owner == player_index) it->second.braced = false;
     const bool deep = maze_ && in_maze(c.target);  // an order given on the Labyrinth's map moves only those below
     Vec2 target{std::clamp(c.target.x, 0.0f, map_->world_width() - 0.01f), std::clamp(c.target.y, 0.0f, map_->world_height() - 0.01f)};
     if (deep) target = {std::clamp(c.target.x, kMazeWorldX, kMazeWorldX + maze_->world_width() - 0.01f), std::clamp(c.target.y, 0.0f, maze_->world_height() - 0.01f)};
@@ -626,21 +634,22 @@ void Sim::tick() {
     tick_projectiles(dt);
     tick_units(dt);
     tick_status(dt);
-    tick_buildings(dt);
-    tick_mines(dt);
+    const bool swine = pigs();  // nobody works, keeps watch or takes a mine as a pig
+    if (!swine) tick_buildings(dt), tick_mines(dt);
     tick_trade(dt);
     tick_objectives(dt);
     tick_world_events(dt);
+    tick_great_works(dt);
+    tick_returns(dt);
     tick_theban_goals(dt);
     tick_gods(dt);
     if (hades_open()) tick_hades(dt);
     tick_merchants(dt);
-    tick_athens(dt);
+    if (!swine) tick_athens(dt);
     tick_rations(dt);
     tick_pact(dt);
     tick_doctrine(dt);
-    tick_tannery(dt);
-    tick_ore(dt);
+    if (!swine) tick_tannery(dt), tick_ore(dt);
     tick_economy(dt);
     tick_match(dt);
 
@@ -800,6 +809,8 @@ void Sim::tick_hero(Hero& h, float dt) {
         h.input = h.inputs.front();
         h.inputs.pop_front();
         h.applied_seq = h.input.seq;
+        if (pigs() && !in_maze(h.pos)) h.input.buttons &= kBtnJump;  // a pig can walk and hop
+        if (h.stone > 0) h.input.buttons = 0;
         HeroBody body{h.pos, h.z, h.vz, h.dash_left, h.bash_cd, h.bash_held};
         const HeroStep r = hero_step_in(*map_, maze_.get(), body, with_speed(h.input, hero_speed_pct(h)), dt);
         h.pos = body.pos, h.z = body.z, h.vz = body.vz, h.dash_left = body.dash_left, h.bash_cd = body.bash_cd, h.bash_held = body.bash_held;
@@ -807,6 +818,8 @@ void Sim::tick_hero(Hero& h, float dt) {
         bash |= r.bash_started;
     }
     if (steps == 0) h.vel = {};  // nothing to apply: stand still, buttons stay held
+    h.stone = std::max(0.0f, h.stone - dt);
+    if (h.stone <= 0 && gaze() == 2 && !in_maze(h.pos) && std::hypot(h.vel.x, h.vel.y) > 1.0f) h.stone = config_.world_events.stone_hero_s;
     const HeroInput& in = h.input;
     h.yaw = yaw_to_radians(in.yaw);
     h.pitch = float(in.pitch) * (kPi / 2.0f / 32767.0f);
@@ -911,7 +924,8 @@ void Sim::fire_javelin_dir(Hero& h, Vec2 dir, int damage_pct, const WeaponDef& w
     if (best.boss) {
         hit_boss(dmg, h.owner);
     } else if (best.beast) {
-        strike_beast(best.id, w, dmg, dir, h.owner);
+        const Beast& struck = beasts_.at(best.id);
+        strike_beast(best.id, w, dmg, dir, h.owner, struck.kind == kHydra ? hydra_head_toward(struck, h.pos, dir) : -1);
     } else if (best.unit) {
         if (!shielded(units_[best.id])) apply_weapon_hit(units_[best.id], w, dmg, dir, h.owner, false);  // backs and the weapon's effect
     } else {
@@ -968,6 +982,7 @@ void Sim::plant_standard(Hero& h) {
 }
 
 void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
+    if (u.stone > 0) amount *= 2;  // stone breaks
     if (u.hp <= 0 || friendly(attacker_player, u.owner)) return;
     provoke(u.owner, attacker_player);
     if (attacker_player < players_.size() && players_[attacker_player].faction == Faction::Sparta && u.owner < players_.size() && players_[u.owner].faction != Faction::Merchants) {
@@ -984,6 +999,9 @@ void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
     emit({Event::Type::Hit, u.id, attacker_player, u.pos, {}, amount});
     if (u.hp <= 0) {
         if (hades_open()) add_shade(u);
+        refund(u);
+        cheat_death(u);
+        bury(u.pos);
         if (u.kind == UnitKind::Trader) emit({Event::Type::Raided, u.id, u.owner, u.pos, {}, u.cargo + u.timber});
         if (u.bar && attacker_player < players_.size() && players_[attacker_player].faction != Faction::Merchants && players_[attacker_player].adamant < 255) {
             ++players_[attacker_player].adamant;  // a finished bar is loot: the killer has it
@@ -1096,6 +1114,7 @@ void Sim::damage_hero(Hero& h, int amount, int kleos_pct, bool armored, uint8_t 
     if (h.hp <= 0) {
         h.alive = false;
         h.hp = 0;
+        bury(h.pos);
         h.spawn_choice = 0;
         h.respawn_in = std::min(12.0f, kRespawnSeconds + 1.5f * float(h.deaths)) * respawn_mult(h.owner);  // slower each time
         h.vel = {};

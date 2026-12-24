@@ -100,7 +100,7 @@ CommandResult Sim::deal_reply(uint8_t player, bool accept) {
             return CommandResult::Ok;
         }
         d.active = true;
-        d.left = config_.gods.deal_vow_s;
+        d.left = vow_s(d.terms.task);
         add_devotion(config_.gods.deal_taken_devotion);
         if (d.terms.task == PactTask::Loot) {  // taken at its word: down into the Labyrinth, whole
             if (Hero* h = hero_of(player); h && h->alive && !portals_.empty()) {
@@ -135,6 +135,7 @@ void Sim::complete_deal(size_t index) {
     add_kleos(players_[d.target].faction, config_.gods.deal_kept_kleos, KleosFrom::Pacts);
     if (!d.from_gods) oracle_wait_[d.target] = config_.gods.pact_gap_s;
     end_deal(index);
+    finish_great_work(d);
 }
 
 // A missed pact of the Gods': the oath-breaker's own curse (the same ones the Gods cast by hand).
@@ -153,6 +154,7 @@ void Sim::end_deal(size_t index) { deals_.erase(deals_.begin() + std::ptrdiff_t(
 // The oracle: every playing seat without a free pact hears of a fresh one.
 void Sim::tick_oracle(float dt) {
     if (!config_.gods.oracle_pacts) return;
+    if (config_.world_events.enabled && config_.world_events.take_turns) return;  // the nations take turns (great_works.cpp)
     for (uint8_t i = 0; i < players_.size() && i < 8; ++i) {
         if (!plays(players_[i].faction)) continue;
         bool busy = false;
