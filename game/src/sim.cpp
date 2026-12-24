@@ -395,14 +395,15 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         const EconomyConfig& ec = config_.economy;
         BuildingKind kind = BuildingKind::ToothField;
         if (c.building != 0) {
-            if (c.building < 2 || c.building == 7 || c.building == 8 || c.building > 9) return CommandResult::Invalid;
+            if (c.building < 2 || c.building == 7 || c.building == 8 || c.building == 10 || c.building > 11) return CommandResult::Invalid;
             kind = BuildingKind(c.building);
             if (kind != BuildingKind::ToothField && !ec.tiered) return CommandResult::Invalid;
+            if (kind == BuildingKind::Forge && !ec.scarce) return CommandResult::Invalid;  // only the scarce economy has raw ore
         }
         size_t fields = 0, of_kind = 0;
         bool near_own = false;
         for (const auto& [id, b] : buildings_) {
-            if (!raises_units(b.kind) && b.kind != BuildingKind::Sawmill && b.kind != BuildingKind::Tannery) continue;
+            if (!raises_units(b.kind) && b.kind != BuildingKind::Sawmill && b.kind != BuildingKind::Tannery && b.kind != BuildingKind::Forge) continue;
             if (b.owner != player_index || b.hp <= 0) continue;
             if (b.kind == BuildingKind::ToothField) ++fields;
             if (b.kind == kind) ++of_kind;
@@ -413,7 +414,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         if (!near_own) return CommandResult::Invalid;
         if (kind == BuildingKind::ToothField && fields >= kMaxFields) return CommandResult::Invalid;
         if (kind == BuildingKind::Sawmill && int(of_kind) >= ec.max_sawmills) return CommandResult::Invalid;
-        if (kind == BuildingKind::Tannery && of_kind >= 1) return CommandResult::Invalid;
+        if ((kind == BuildingKind::Tannery || kind == BuildingKind::Forge) && of_kind >= 1) return CommandResult::Invalid;
         if (kind == BuildingKind::Barracks && int(of_kind) >= ec.max_barracks) return CommandResult::Invalid;
         if (kind == BuildingKind::Pit && int(of_kind) >= ec.max_pits) return CommandResult::Invalid;
         for (const auto& [id, b] : buildings_)
@@ -423,6 +424,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         if (ec.tiered) {
             if (kind == BuildingKind::ToothField) bronze = field, wood = ec.field_wood;
             else if (kind == BuildingKind::Sawmill) bronze = ec.sawmill_bronze;
+            else if (kind == BuildingKind::Forge) bronze = ec.forge_bronze, wood = ec.forge_wood;
             else if (kind == BuildingKind::Tannery) bronze = config_.tannery.tannery_bronze, wood = config_.tannery.tannery_wood;
             else if (kind == BuildingKind::Barracks) {
                 if (!ec.scarce && upgrade_level(player_index, Item::ShieldwallDrill) == 0) return CommandResult::Locked;  // the blueprint
@@ -1004,8 +1006,8 @@ void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
         bury(u.pos);
         if (u.kind == UnitKind::Trader) emit({Event::Type::Raided, u.id, u.owner, u.pos, {}, u.cargo + u.timber});
         if (u.bar && attacker_player < players_.size() && players_[attacker_player].faction != Faction::Merchants && players_[attacker_player].adamant < 255) {
-            ++players_[attacker_player].adamant;  // a finished bar is loot: the killer has it
-            u.bar = false;
+            players_[attacker_player].adamant = std::min(255, players_[attacker_player].adamant + u.bar);  // finished bars are loot
+            u.bar = 0;
             emit({Event::Type::Adamant, kBarRobbed, attacker_player, u.pos, {}, int(players_[u.owner].faction)});
         }
         // A city that cuts down an enemy's loaded Trader keeps the load: Grain sells for silver, timber goes on the pile.
@@ -1295,7 +1297,7 @@ uint32_t Sim::job_at(uint8_t player, Vec2 at) const {
     for (const auto& [id, b] : buildings_) {
         if (b.owner != player || b.hp <= 0) continue;
         const bool site = b.build_left > 0;
-        if (!site && !takes_workers(b.kind) && b.kind != BuildingKind::Pit) continue;
+        if (!site && !takes_workers(b.kind)) continue;
         const float d = distance(b.pos, at) - (site ? kJobPick : 0.0f);
         if (d < best && distance(b.pos, at) <= kJobPick) best = d, job = id;
     }
@@ -1312,7 +1314,7 @@ int Sim::job_room(uint32_t job) const {
     if (b == buildings_.end() || b->second.hp <= 0 || b->second.build_left > 0) return 0;
     if (b->second.kind == BuildingKind::Farm) return config_.athens.workers_per_farm;
     if (b->second.kind == BuildingKind::Craftsman) return config_.adamant.craftsman_workers;
-    if (b->second.kind == BuildingKind::Pit) return config_.adamant.pit_workers;
+    if (b->second.kind == BuildingKind::Forge) return config_.adamant.forge_workers;
     return b->second.kind == BuildingKind::Sawmill ? config_.economy.workers_per_sawmill : 0;
 }
 
@@ -1360,7 +1362,7 @@ bool Sim::job_spot(const Unit& u, Vec2& pos, float& reach) const {
     if (b == buildings_.end() || b->second.hp <= 0) return false;
     pos = b->second.pos;
     reach = b->second.build_left > 0                   ? kBuildWorkReach
-            : b->second.kind == BuildingKind::Farm || b->second.kind == BuildingKind::Craftsman || b->second.kind == BuildingKind::Pit ? config_.athens.tend_radius
+            : b->second.kind == BuildingKind::Farm || b->second.kind == BuildingKind::Craftsman || b->second.kind == BuildingKind::Forge ? config_.athens.tend_radius
                                                        : config_.economy.sawmill_radius;
     return true;
 }
@@ -1372,7 +1374,7 @@ void Sim::next_job(Unit& u) {
         u.next_jobs.erase(u.next_jobs.begin());
         const auto b = buildings_.find(job);
         const bool site = b != buildings_.end() && b->second.hp > 0 && b->second.build_left > 0;
-        const bool yard = b != buildings_.end() && b->second.hp > 0 && (takes_workers(b->second.kind) || b->second.kind == BuildingKind::Pit);
+        const bool yard = b != buildings_.end() && b->second.hp > 0 && takes_workers(b->second.kind);
         const bool room = site || hands_on(job) < job_room(job);  // (others may have taken the places meanwhile)
         if ((site || yard || nodes_.count(job)) && room) u.job = job;  // (one that another builder finished is no longer work)
     }

@@ -2,6 +2,7 @@
 // and then, or the Merchants pay for one to be shipped in. A Trader carries it to Athens' Craftsman, whose Workers refine
 // it, and Athens and whoever brought it each get a bar.
 #include <algorithm>
+#include <utility>
 
 #include "gorgo/game/sim.h"
 #include "sim_tuning.h"
@@ -30,9 +31,11 @@ bool Sim::ore_stop(const Unit& u, Vec2& at) const {
         return shop_.exists();
     }
     if (u.route[1] == kFireRun) {
-        if (u.fire > 0) {
-            if (!u.route[0]) return false;
-            at = place_pos(u.route[0]);
+        const auto forge = buildings_.find(u.route[0]);
+        if (forge == buildings_.end()) return false;
+        // With the fire: to the forge. Then wait by it while it burns, and collect Corinth's share when it is out.
+        if (u.fire > 0 || forge->second.fire > 0 || forge->second.bars_merchants > 0) {
+            at = forge->second.pos;
             return true;
         }
         if ((!merchant_.fire_at_dock && merchant_.fire_due <= 0) || !port_.exists()) return false;
@@ -57,7 +60,8 @@ bool Sim::ore_stop(const Unit& u, Vec2& at) const {
 
 // A Trader on the run: fetch a raw ore, carry it to the Craftsman, fetch the next. With none to fetch it waits.
 void Sim::run_ore(Unit& u) {
-    if (place_kind(u.owner, u.route[0]) != PlaceKind::Craftsman || place_closed(u.owner, u.route[0])) {
+    const PlaceKind end = place_kind(u.owner, u.route[0]);
+    if ((end != PlaceKind::Craftsman && end != PlaceKind::Forge) || place_closed(u.owner, u.route[0])) {
         const uint32_t next = craftsman();
         if (!next || place_closed(u.owner, next)) {
             u.route[0] = u.route[1] = 0;
@@ -78,7 +82,7 @@ void Sim::run_ore(Unit& u) {
         return;
     }
     if (u.ore) {
-        Building& shop = buildings_.at(u.route[0]);
+        Building& shop = buildings_.at(u.route[0]);  // (a forge only ever takes Theban ore)
         ++(merchant ? shop.ore_merchants : shop.ore_thebes);
         u.ore = false;
         emit({Event::Type::Adamant, kOreDelivered, u.owner, shop.pos, {}, int(players_[u.owner].faction)});
@@ -97,12 +101,18 @@ void Sim::run_ore(Unit& u) {
     u.ore = true;
 }
 
-// A caravan on the fire run: fetch the fire at the dock, take it to the Pit and wait there while it is used, carry
-// Corinth's bar home, and go again when another fire has been bought.
+uint32_t Sim::forge_of_thebes() const {
+    for (const auto& [id, b] : buildings_)
+        if (b.kind == BuildingKind::Forge && b.hp > 0 && b.build_left <= 0 && b.owner < players_.size() && players_[b.owner].faction == Faction::Thebes) return id;
+    return 0;
+}
+
+// A caravan on the fire run: fetch the fire at the dock, leave it in the Theban forge, wait while it burns, carry
+// Corinth's bars home, and go again when another fire has been bought.
 void Sim::run_fire(Unit& u) {
-    if (!u.bar && (place_kind(u.owner, u.route[0]) != PlaceKind::Pit || place_closed(u.owner, u.route[0]))) {
-        const uint32_t next = nearest_place(u.owner, PlaceKind::Pit, u.pos, 0, 0);
-        if (!next) {
+    if (!u.bar && (place_kind(u.owner, u.route[0]) != PlaceKind::Forge || place_closed(u.owner, u.route[0]))) {
+        const uint32_t next = forge_of_thebes();
+        if (!next || place_closed(u.owner, next)) {
             u.route[0] = u.route[1] = 0;
             return;
         }
@@ -110,16 +120,28 @@ void Sim::run_fire(Unit& u) {
     }
     Vec2 at;
     if (!ore_stop(u, at)) return;
-    const bool to_port = !u.bar && u.fire <= 0;
+    const bool to_port = !u.bar && u.fire <= 0 && at == port_.pos;
     const float reach = u.bar ? config_.trade.shop_reach : to_port ? config_.trade.port_reach : config_.athens.reach;
     if (distance(u.pos, at) > reach) {
         u.order = Unit::Order::Move, u.goal = map_->nearest_walkable(at), u.path.clear(), u.repath_in = 0;
         return;
     }
-    if (to_port && merchant_.fire_at_dock && !u.ore) {
-        merchant_.fire_at_dock = false;
-        u.fire = config_.adamant.fire_s, u.smelt = 0;
-        emit({Event::Type::Adamant, kFireTaken, u.owner, port_.pos, {}, int(u.fire)});
+    if (u.bar) return;
+    if (to_port) {
+        if (merchant_.fire_at_dock && !u.ore) {
+            merchant_.fire_at_dock = false;
+            u.fire = config_.adamant.fire_s;
+            emit({Event::Type::Adamant, kFireTaken, u.owner, port_.pos, {}, int(u.fire)});
+        }
+        return;
+    }
+    Building& forge = buildings_.at(u.route[0]);
+    if (u.fire > 0) {
+        forge.fire = u.fire, u.fire = 0;
+        for (const Player& p : players_)
+            if (p.index == forge.owner || p.index == u.owner) emit({Event::Type::Adamant, kFireLit, p.index, forge.pos, {}, int(forge.fire)});
+    } else if (forge.fire <= 0 && forge.bars_merchants > 0) {
+        u.bar = std::exchange(forge.bars_merchants, 0);
     }
 }
 
@@ -137,39 +159,31 @@ void Sim::tick_fire(float dt) {
     for (auto& [id, u] : units_) {
         if (u.hp <= 0) {
             if (u.fire > 0) u.fire = 0, emit({Event::Type::Adamant, kFireLost, u.owner, u.pos, {}, 0});
-            if (u.bar) u.bar = false, emit({Event::Type::Adamant, kOreLost, u.owner, u.pos, {}, -1});  // (a bar, not ore)
+            if (u.bar) u.bar = 0, emit({Event::Type::Adamant, kOreLost, u.owner, u.pos, {}, -1});  // (a bar, not ore)
             continue;
         }
         if (u.bar && shop_.exists() && distance(u.pos, shop_.pos) <= config_.trade.shop_reach) {
-            u.bar = false;
-            players_[u.owner].adamant = bars_up(players_[u.owner].adamant, 1);
+            players_[u.owner].adamant = bars_up(players_[u.owner].adamant, u.bar);
+            u.bar = 0;
             emit({Event::Type::Adamant, kBarHome, u.owner, shop_.pos, {}, players_[u.owner].adamant});
         }
-        if (u.fire <= 0) continue;
-        if (ore_at_mines() > 0) {
-            for (auto& [bid, b] : buildings_) {
-                if (b.kind != BuildingKind::Pit || b.hp <= 0 || b.build_left > 0 || players_[b.owner].faction != Faction::Thebes) continue;
-                if (distance(u.pos, b.pos) > config_.athens.reach || !trade_open(Faction::Merchants, Faction::Thebes)) continue;
-                if (stillness_left_ > 0 && !gods_spare(b.owner)) continue;
-                const int hands = std::min(workers_on(bid, b.pos, config_.athens.tend_radius), a.pit_workers);
-                if (hands <= 0) continue;
-                u.smelt += dt * float(hands);
-                if (u.smelt < a.smelt_s) break;
-                for (auto& [nid, n] : nodes_)
-                    if (n.ore) {
-                        n.ore = false;
-                        break;
-                    }
-                u.fire = 0, u.smelt = 0, u.bar = true;
+    }
+    for (auto& [id, b] : buildings_) {
+        if (b.kind != BuildingKind::Forge || b.hp <= 0 || b.fire <= 0) continue;
+        if (b.ore_thebes > 0 && !(stillness_left_ > 0 && !gods_spare(b.owner))) {
+            b.prod += dt * float(std::min(workers_on(id, b.pos, config_.athens.tend_radius), a.forge_workers));
+            if (b.prod >= a.smelt_s) {
+                b.prod = 0, --b.ore_thebes, ++b.bars_merchants;
                 players_[b.owner].adamant = bars_up(players_[b.owner].adamant, 1);
                 emit({Event::Type::Adamant, kFireSmelted, b.owner, b.pos, {}, int(Faction::Thebes)});
-                emit({Event::Type::Adamant, kFireSmelted, u.owner, b.pos, {}, int(Faction::Merchants)});
-                break;
+                for (const Player& p : players_)
+                    if (p.faction == Faction::Merchants) emit({Event::Type::Adamant, kFireSmelted, p.index, b.pos, {}, int(Faction::Merchants)});
             }
         }
-        if (u.fire > 0) {
-            u.fire -= dt;
-            if (u.fire <= 0) u.fire = 0, u.smelt = 0, emit({Event::Type::Adamant, kFireOut, u.owner, u.pos, {}, 0});
+        b.fire -= dt;
+        if (b.fire <= 0) {
+            b.fire = 0, b.prod = 0;  // the ore stays for the next one
+            emit({Event::Type::Adamant, kFireOut, b.owner, b.pos, {}, 0});
         }
     }
 }

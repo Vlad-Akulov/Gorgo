@@ -19,6 +19,7 @@ void apply_scarce(SimConfig& c) {
     e.barracks_bronze = 5, e.barracks_wood = 4;
     e.pit_bronze = 9, e.pit_wood = 6;
     e.tower_bronze = 8, e.tower_wood = 8;
+    e.forge_bronze = 5, e.forge_wood = 4;
     AthensConfig& a = c.athens;
     a.start_bronze = 4;
     a.base_bronze = 0.05f;

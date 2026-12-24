@@ -21,7 +21,7 @@ namespace gorgo::game {
 
 // Change this whenever a message or a replicated state changes shape, so that a mismatched pair is told so instead of
 // misreading each other.
-inline constexpr uint32_t kProtocolId = 0x474F524D;  // "GORM" (the twenty-ninth)
+inline constexpr uint32_t kProtocolId = 0x474F524E;  // "GORN" (the thirtieth)
 inline constexpr size_t kChannelReliable = 0, kChannelInput = 1, kChannelSnapshot = 2;
 std::vector<net::ChannelConfig> game_channels();
 
