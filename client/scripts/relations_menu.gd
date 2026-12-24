@@ -18,7 +18,6 @@ const HELP := {
 	2: "Enemy: your fighters and towers attack on sight, and trade with them is shut.\nAt war with each other, the cities also stop sharing sight.\nNeutral: they hold fire, and turn enemy if hit.\nFriendly: never attacked. A friendly city pays the Spartan more for what he brings.",
 	8: "Enemy: your Hoplites attack on sight, and trade with them is shut.\nAt war with each other, the cities also stop sharing sight.\nNeutral: they hold fire, and turn enemy if hit.\nFriendly: never attacked. A friendly city pays the Spartan more for what he brings.",
 	5: "Enemy: your guards attack on sight; they cannot hire guards or take your imports.\nNeutral: guards hold fire, and turn enemy if hit.\nFriendly: never attacked.",
-	4: "Friendly: your powers pass over them.\nNeutral and enemy: your powers strike them.",
 }
 
 var faction := 0
@@ -83,7 +82,7 @@ func _ready() -> void:
 	_empty = UiKit.label("No other faction is in this match.", UiKit.FONT_BODY, UiKit.MUTED)
 	col.add_child(_empty)
 	for other: int in ORDER:
-		if other == faction:
+		if other == faction or other == 4:  # the Gods have no seat: nothing to be at war or peace with
 			continue
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
