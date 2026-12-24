@@ -17,9 +17,9 @@ to the Craftsman, and wait when there is none. When it is refined, Athens and Th
 
 ## With Corinth
 
-Corinth pays 30 silver (O) and the ore lands at the dock 30 s later. A caravan right clicked onto the Craftsman fetches
-it. Refined, Athens and Corinth get a bar each. Corinth can sell a bar to either city for 6 of that city's silver
-(N Thebes, M Athens). It has no other use for them yet.
+Corinth pays 4 silver (O) and the ore lands at the dock 30 s later. A caravan right clicked onto the Craftsman fetches
+it. Refined, Athens and Corinth get a bar each. Corinth can sell a bar to either city for 10 of that city's silver
+(N Thebes, M Athens), and the city is told what it bought. A city already holding two bars is not sold another. The sale's margin counts double towards Corinth's Deed.
 
 ## Carrying
 

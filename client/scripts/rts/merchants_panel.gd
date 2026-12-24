@@ -14,7 +14,7 @@ const CARAVAN_COST := 40
 const FESTIVAL_COST := 100
 const IMPORT_COST := 100
 const ORE_COST := 30     # AdamantConfig in tannery.h
-const BAR_SALE := 6
+const BAR_SALE := 10
 const IMPORTS := [["Z", "Arms ship for Thebes", "4 Arms for their doctrines"], ["X", "Timber ship for Athens", "6 timber: their Workshops make double"]]
 
 var view
@@ -248,6 +248,9 @@ func _sell(city: int) -> void:
 ## A sale the server turned down is the buyer's empty purse, not ours.
 func sale_refused() -> String:
 	return "%s cannot pay %d Silver just now" % [_sold_to, BAR_SALE] if Time.get_ticks_msec() - _sold_ms < 1000 else ""
+
+func sale_full() -> String:
+	return "%s already holds 2 bars" % _sold_to if Time.get_ticks_msec() - _sold_ms < 1000 else ""
 
 func _ship() -> void:
 	_send(3, 0, 0)

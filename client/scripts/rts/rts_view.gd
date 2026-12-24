@@ -560,6 +560,7 @@ func _on_command_result(r) -> void:
 		"on_cooldown" when Time.get_ticks_msec() - _offered_at < 1000: hud.toast("Delphi is not ready for another offering yet")
 		"cannot_afford" when seat == Net.FACTION_MERCHANTS and side_panel.sale_refused() != "": hud.toast(side_panel.sale_refused())
 		"cannot_afford": hud.toast("Not enough Silver" if seat == Net.FACTION_MERCHANTS else "Not enough resources")
+		"queue_full" when seat == Net.FACTION_MERCHANTS and side_panel.sale_full() != "": hud.toast(side_panel.sale_full())
 		"queue_full" when Time.get_ticks_msec() - _job_sent_at < 2000 and ents.has(_job_sent): hud.toast(full_text(_job_sent))
 		"not_allowed", "invalid" when Time.get_ticks_msec() - _signed_at < 1000 and pact_why() != "": hud.toast(pact_why())
 		"out_of_reach" when Time.get_ticks_msec() - _hired_at < 1000: hud.toast("Walk one of your own up to them first")

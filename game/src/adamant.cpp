@@ -156,11 +156,15 @@ CommandResult Sim::sell_bar(uint8_t player_index, Faction to) {
     const int price = config_.adamant.bar_sale;
     for (Player& city : players_) {
         if (city.faction != to) continue;
-        if (city.bronze < price || city.adamant >= 255) return CommandResult::CannotAfford;
+        if (city.adamant >= config_.adamant.bar_sale_room) return CommandResult::QueueFull;
+        if (city.bronze < price) return CommandResult::CannotAfford;
         city.bronze -= price;
         ++city.adamant;
         --p.adamant;
         p.bronze += price;
+        const int margin = std::max(0, price - config_.adamant.ore_price);  // counted double towards Kleos, as a caravan's is
+        merchant_.earned += double(margin * 2);
+        merchant_.kleos_carry += double(margin * 2);
         emit({Event::Type::Adamant, kOreSold, player_index, shop_.pos, {}, int(to)});
         return CommandResult::Ok;
     }

@@ -34,10 +34,11 @@ struct AdamantConfig {
     float refine_s = 30.0f;          // Athenian Worker-seconds to refine one
     int craftsman_silver = 6;
     int craftsman_workers = 3;
-    int ore_price = 30;              // the Merchants' Silver for one shipped in
+    int ore_price = 4;               // the Merchants' Silver for one shipped in
     float ore_ship_s = 30.0f;
     int ore_dock_max = 2;            // at the dock or on the way
-    int bar_sale = 6;                // a city's Silver for one of the Merchants' bars
+    int bar_sale = 10;               // a city's Silver for one of the Merchants' bars
+    int bar_sale_room = 2;           // a city holding this many is sold no more: nobody is charged for bars they never use
 };
 
 // Command::Type::Sell with one of these as `building`: the pelts (or the adamantium) go to that city.

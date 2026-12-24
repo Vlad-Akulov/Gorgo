@@ -410,7 +410,7 @@ func _adamant(step: int, value: int, mine: bool, f: int, gold: Color, red: Color
 			if mine:
 				_say("Sold a bar of adamantium to %s" % ("Thebes" if value == Net.FACTION_THEBES else "Athens"), gold)
 			elif f == value:
-				_say("Corinth sold you a bar of adamantium", gold)
+				_say("Corinth sold you a bar of adamantium for 10 silver", gold)
 
 func _say(text: String, col: Color, rank := 1) -> void:
 	if col == UiKit.MUTED and rank < URGENT:

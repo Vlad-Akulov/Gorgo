@@ -162,7 +162,10 @@ TEST(merchants_ship_ore_in_carry_it_over_and_sell_their_bar) {
     CHECK(r.trade(r.me, MerchantAction::SellBar, 1) == CommandResult::Ok);
     CHECK_EQ(r.p(r.th).adamant, 1);
     CHECK_EQ(r.p(r.me).adamant, 0);
-    CHECK_EQ(int(r.p(r.me).bronze - purse), 6);
+    CHECK_EQ(int(r.p(r.me).bronze - purse), 10);
+    r.p(r.me).adamant = 1, r.p(r.th).adamant = 2, r.p(r.th).bronze = 50;  // a city with bars to spare is not charged
+    CHECK(r.trade(r.me, MerchantAction::SellBar, 1) == CommandResult::QueueFull);
+    CHECK_EQ(int(r.p(r.th).bronze), 50);
 }
 
 TEST(bots_run_both_ore_routes) {
