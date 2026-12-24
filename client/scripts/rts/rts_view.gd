@@ -801,6 +801,15 @@ func minimap_events() -> Array:
 	return out
 
 ## The middles of the tiles Poseidon is about to flood.
+func minimap_works() -> Array:
+	var out: Array = []
+	for o in _world.get("objectives", []):
+		if int(o[1]) == GodFx.WORK_KIND:
+			out.append(Vector2(float(o[2]), float(o[3])))
+	return out
+
+
+## The middles of the tiles Poseidon is about to flood.
 func minimap_flood() -> Array:
 	var out: Array = []
 	for o in _world.get("objectives", []):

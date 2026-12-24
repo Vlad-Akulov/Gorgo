@@ -58,10 +58,11 @@ inline constexpr float kBowTired = 1.5f;  // the arm gives out and looses by its
 inline constexpr uint8_t kStoneCode = 48;  // a slinger's stone
 inline constexpr uint8_t kFireCode = 64;   // the Hydra's fireball
 inline constexpr uint8_t kBoltCode = 56;   // a village tower's bronze bolt
+inline constexpr uint8_t kSureBoltCode = 57;  // a ballista's bolt that follows the Spartan (Ares' Sure Bolts)
 struct EnemyShot {
     float speed, gravity;
 };
 inline constexpr EnemyShot kStone{24.0f, 9.0f}, kBolt{36.0f, 5.0f}, kFireShot{13.0f, 2.0f};  // the fire is slow: seen coming
-inline constexpr EnemyShot enemy_shot(uint8_t code) { return code == kBoltCode ? kBolt : code == kFireCode ? kFireShot : kStone; }
+inline constexpr EnemyShot enemy_shot(uint8_t code) { return code == kBoltCode || code == kSureBoltCode ? kBolt : code == kFireCode ? kFireShot : kStone; }
 
 }  // namespace gorgo::game

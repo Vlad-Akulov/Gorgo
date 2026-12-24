@@ -242,3 +242,80 @@ TEST(circes_draught_turns_everyone_to_pigs_that_can_get_away) {
     CHECK_EQ(sim.beasts().size(), beasts);  // the feeding monsters are gone with the spell
     for (const auto& [id, b] : sim.beasts()) CHECK(!b.feast);
 }
+
+TEST(the_builders_road_is_paid_for_in_wood_and_refunds_the_dead) {
+    SimConfig cfg;
+    cfg.world_events.first_s = 1000.0f;
+    cfg.gods.oracle_pacts = false;
+    cfg.economy.tiered = true;
+    Sim sim(load_map(), cfg);
+    sim.add_player(Faction::Sparta, "a", false);
+    sim.add_player(Faction::Thebes, "b", false);
+    sim.begin_match();
+    sim.tick();
+    CHECK(sim.offer_great_work(1));
+    while (!sim.deals().empty() && sim.deals().front().terms.task != PactTask::ShrineWood) {  // the other one came up first
+        sim.deal_reply_for_tests(1, false);
+        CHECK(sim.offer_great_work(1));
+    }
+    CHECK(sim.deal_reply_for_tests(1, true) == CommandResult::Ok);
+    const Vec2 site = sim.work_site(PactTask::ShrineWood);
+    CHECK(site.x < sim.map().start("thebes").x || site.y > sim.map().start("thebes").y);
+    const size_t posts = sim.posts().size();
+    for (int i = 0; i < 3; ++i) sim.spawn_unit_for_tests(1, UnitKind::Worker, site + Vec2{float(i), 1.0f});
+    sim.give_wood_for_tests(1, 60);
+    for (int t = 0; t < 60 * 15; ++t) sim.tick();
+    CHECK(sim.blessed(1, PactBoon::Builders));
+    CHECK_EQ(sim.posts().size(), posts + 1);
+    const uint32_t runner = sim.spawn_unit_for_tests(1, UnitKind::Runner, site);
+    const double silver = sim.player(1)->bronze;
+    sim.damage_unit_for_tests(runner, 10000, 0);
+    CHECK(sim.player(1)->bronze > silver);
+}
+
+TEST(three_brutes_buy_ballistas_that_reach_twice_as_far) {
+    SimConfig cfg;
+    cfg.world_events.first_s = 1000.0f;
+    cfg.gods.oracle_pacts = false;
+    Sim sim(load_map(), cfg);
+    sim.add_player(Faction::Sparta, "a", false);
+    sim.add_player(Faction::Thebes, "b", false);
+    sim.begin_match();
+    sim.tick();
+    CHECK(sim.offer_great_work(1));
+    while (!sim.deals().empty() && sim.deals().front().terms.task != PactTask::Sacrifice) {
+        sim.deal_reply_for_tests(1, false);
+        CHECK(sim.offer_great_work(1));
+    }
+    CHECK(sim.deal_reply_for_tests(1, true) == CommandResult::Ok);
+    std::vector<uint32_t> brutes;
+    for (int i = 0; i < 3; ++i) brutes.push_back(sim.spawn_unit_for_tests(1, UnitKind::Brute, sim.work_site(PactTask::Sacrifice) + Vec2{float(i), 0.0f}));
+    for (int t = 0; t < 10; ++t) sim.tick();
+    for (uint32_t id : brutes) CHECK(!sim.units().count(id));
+    CHECK(sim.blessed(1, PactBoon::SureBolts));
+}
+
+TEST(events_and_nations_take_turns_and_every_nation_gets_one) {
+    SimConfig cfg;
+    cfg.match_seconds = 1500.0f;
+    cfg.world_events.take_turns = true;
+    cfg.world_events.first_s = 30.0f;
+    cfg.world_events.count_min = cfg.world_events.count_max = 8;
+    Sim sim(load_map(), cfg);
+    sim.add_player(Faction::Sparta, "s", false);
+    sim.add_player(Faction::Thebes, "t", false);
+    sim.add_player(Faction::Athens, "a", false);
+    sim.add_player(Faction::Merchants, "m", false);
+    sim.begin_match();
+    std::set<uint8_t> offered;
+    std::set<uint32_t> rows;
+    size_t events = 0;
+    for (int t = 0; t < 60 * 1500; ++t) {
+        sim.tick();
+        for (const Event& e : sim.take_events()) events += e.type == Event::Type::WorldEvent && e.value == 1;
+        for (const auto& d : sim.deals())
+            if (rows.insert(d.row).second) offered.insert(d.target);
+    }
+    CHECK_EQ(offered.size(), 4u);
+    CHECK(rows.size() + 2 >= events && rows.size() <= events);  // about one nation turn to each event
+}

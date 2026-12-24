@@ -136,6 +136,8 @@ private:
     uint32_t buyer_ = 0;
     void thebes_shop(Sim& sim, uint8_t player);
     void thebes_build(Sim& sim, uint8_t player);
+    void thebes_works(Sim& sim, uint8_t player);  // carry the wood to the far shrine, lead the Brutes to the altar
+    std::set<uint32_t> work_hands_;               // who it sent
     void task_workers(Sim& sim, uint8_t player);  // send builders to sites and put idle Workers to work
     void route_traders(Sim& sim, uint8_t player);  // give Traders their routes
     void rivalry(Sim& sim, uint8_t player);        // war with the other city while it runs away with the match

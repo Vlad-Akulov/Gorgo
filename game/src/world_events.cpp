@@ -274,6 +274,7 @@ void Sim::tick_world_events(float dt) {
     if (!c.enabled || phase_ != kPhaseRunning) return;
     if (!world_drawn_) draw_world_events(), schedule_world_event();
     world_clock_ += dt;
+    if (c.take_turns && nation_turn_at_ > 0 && world_clock_ >= nation_turn_at_) nation_turn_at_ = 0, nation_turn();
     for (WorldEvent& e : world_events_) {
         e.left -= dt;
         if (e.kind == WorldEventKind::FallenStar && !e.claimed) {
@@ -324,6 +325,7 @@ void Sim::tick_world_events(float dt) {
         next = world_deck_[(world_next_ + i) % world_deck_.size()];  // the rivers come only once
     // a short slice cuts an event short, so that there is a quiet spell before the next
     start_world_event(next, std::max(1.0f, world_event_slot() * 0.7f));
+    nation_turn_at_ = world_clock_ + 0.5f * world_event_slot();
     ++world_next_;
     schedule_world_event();
 }

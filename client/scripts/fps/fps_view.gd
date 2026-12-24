@@ -29,6 +29,7 @@ const FLAG_BURNING := 32
 const FLASH_MS := 110
 const STONE_CODE := 48  # weapons.h kStoneCode, kBoltCode
 const BOLT_CODE := 56
+const SURE_BOLT_CODE := 57  # weapons.h kSureBoltCode: it follows the hero
 const BAR_FULL_M := 9.0  # health bars are full size from this far out
 const BTN_NEXT := 128  # Tab: next weapon you own
 const MINOTAUR_EVENT_ID := 0xFFF0  # kMinotaurEventId (sim.h)
@@ -1509,7 +1510,7 @@ func _proj_launch(ev: Dictionary) -> void:
 	var pitch := deg_to_rad(float((value >> 16) - 900) / 10.0)
 	var d := Vector2(float(ev.get("dx", 1)), float(ev.get("dy", 0)))
 	var base := WeaponNames.base_of(code)
-	if code == STONE_CODE or code == BOLT_CODE or code == FIRE_CODE:
+	if code == STONE_CODE or code == BOLT_CODE or code == SURE_BOLT_CODE or code == FIRE_CODE:
 		_enemy_launch(ev, code, d, speed, pitch)
 		return
 	var mesh := BoxMesh.new()
@@ -1576,7 +1577,8 @@ func _enemy_launch(ev: Dictionary, code: int, d: Vector2, speed: float, pitch: f
 	f["proj"] = true
 	f["from"] = Vector2(x, y)
 	f["pv"] = Vector3(d.x * cos(pitch) * speed, sin(pitch) * speed, d.y * cos(pitch) * speed)
-	f["g"] = 9.0 if code == STONE_CODE else (2.0 if code == FIRE_CODE else 5.0)  # weapons.h kStone, kFireShot, kBolt
+	f["g"] = 9.0 if code == STONE_CODE else (2.0 if code == FIRE_CODE else (0.0 if code == SURE_BOLT_CODE else 5.0))  # weapons.h kStone, kFireShot, kBolt
+	f["seek"] = code == SURE_BOLT_CODE
 	f["spin"] = false
 	_proj[int(ev.get("a", 0))] = f
 
@@ -1668,6 +1670,10 @@ func _step_projectiles(dt: float) -> void:
 		var n := f["node"] as MeshInstance3D
 		var v: Vector3 = f["pv"]
 		v.y -= float(f["g"]) * dt
+		if bool(f.get("seek", false)):  # it turns after us, as the server's does
+			var me: Array = Net.local_hero()
+			if me.size() > 3:
+				v = (Vector3(float(me[1]), float(me[3]) + 1.1, float(me[2])) - n.position).normalized() * 36.0
 		f["pv"] = v
 		n.position += v * dt
 		if bool(f.get("fire", false)):  # a tail of flame, so it reads as fire and shows which way it comes

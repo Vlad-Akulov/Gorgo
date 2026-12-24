@@ -15,6 +15,7 @@ add_library(gorgo_game
     src/trade.cpp
     src/world_events.cpp
     src/disasters.cpp
+    src/great_works.cpp
     src/weapons.cpp
     src/combat.cpp src/rush.cpp
     src/hydra.cpp

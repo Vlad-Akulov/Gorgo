@@ -588,6 +588,7 @@ public:
     const std::map<uint32_t, Building>& buildings() const { return buildings_; }
     const std::map<uint32_t, Node>& nodes() const { return nodes_; }
     int kleos(Faction f) const { return kleos_[size_t(f)]; }
+    CommandResult deal_reply_for_tests(uint8_t player, bool accept) { return deal_reply(player, accept); }
     void add_kleos_for_tests(Faction f, int n) { add_kleos(f, n); }
     int kleos_from(Faction f, KleosFrom from) const { return kleos_from_[size_t(f)][size_t(from)]; }
     int events_won(Faction f) const { return events_won_[size_t(f)]; }
@@ -785,6 +786,8 @@ public:
     const std::vector<TileEdit>& tile_edits() const { return edits_; }
     const std::vector<TileEdit>& flood_marks() const { return flood_; }  // ground the rivers are about to take
     bool pigs() const;  // Circe's draught has taken hold: everyone above ground is a pig
+    Vec2 work_site(PactTask task) const;          // where a great work is done
+    bool offer_great_work(uint8_t player);        // the next one the seat has not been offered; false: it has none left
     // Ore laid bare where the Gods cleaved a pass: the first hero or soldier to reach it takes it.
     struct Lode {
         uint32_t id = 0;
@@ -1019,6 +1022,16 @@ private:
     void end_circe();
     void tick_feast(float dt);
     void tick_pig(Unit& u, float dt);
+    // ---- the nations' turns and great works (game/src/great_works.cpp)
+    void nation_turn();
+    void tick_great_works(float dt);
+    void finish_great_work(const Deal& d);
+    void refund(const Unit& u);
+    float reach_of(const Unit& u) const;
+    std::vector<uint8_t> turn_order_;  // the seats, in the order their turns come round
+    size_t turns_taken_ = 0;
+    float nation_turn_at_ = 0;         // on the world events' clock; 0: none pending
+    uint8_t works_offered_[8] = {};    // per seat: a bit for each great work it has been offered
     std::vector<int> larder_;  // per seat: how many more of its people the feeding monsters may finish off
     void tick_omens(float dt);
     void strike(const Omen& o);

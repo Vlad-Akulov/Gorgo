@@ -631,6 +631,7 @@ void Sim::tick() {
     tick_trade(dt);
     tick_objectives(dt);
     tick_world_events(dt);
+    tick_great_works(dt);
     tick_theban_goals(dt);
     tick_gods(dt);
     if (hades_open()) tick_hades(dt);
@@ -985,6 +986,7 @@ void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
     emit({Event::Type::Hit, u.id, attacker_player, u.pos, {}, amount});
     if (u.hp <= 0) {
         if (hades_open()) add_shade(u);
+        refund(u);
         if (u.kind == UnitKind::Trader) emit({Event::Type::Raided, u.id, u.owner, u.pos, {}, u.cargo + u.timber});
         if (u.bar && attacker_player < players_.size() && players_[attacker_player].faction != Faction::Merchants && players_[attacker_player].adamant < 255) {
             ++players_[attacker_player].adamant;  // a finished bar is loot: the killer has it
