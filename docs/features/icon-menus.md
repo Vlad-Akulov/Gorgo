@@ -28,6 +28,11 @@ out, why. Once a player knows the pictures there is nothing to read.
 - The Spartan's mouse is locked: **hold Alt** to read them.
 - Short news lines (sales, warnings) are still words: they carry amounts and fade by themselves.
 
+## Clicked buildings and Traders
+
+- Clicking a building shows its choices as symbols, after a tile that says what was clicked (its number: hands at work).
+- A picked Trader or caravan shows each run as two place symbols; hovering says what it pays.
+
 ## Not yet
 
-The clicked-building choices, the other seats.
+Corinth's counter, Sparta's shop and HUD, the top-left score and trade boxes.

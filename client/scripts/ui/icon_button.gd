@@ -65,6 +65,13 @@ func set_symbol(word: String) -> void:
 	_symbol.text = IconText.icon(word)
 
 
+## Two symbols side by side, for a run from one place to another (`there` starts with its arrow).
+func set_symbols(here: String, there: String) -> void:
+	set_symbol("silver")
+	_symbol.add_theme_font_size_override("font_size", 28)
+	_symbol.text = here + " " + there
+
+
 ## A small number or mark in the bottom right corner: an amount, seconds left, where something goes.
 func set_badge(text: String) -> void:
 	if _badge == null:

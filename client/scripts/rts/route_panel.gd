@@ -6,6 +6,7 @@ extends PanelContainer
 
 const BuildMenu := preload("res://scripts/rts/build_menu.gd")
 const IconText := preload("res://scripts/icon_text.gd")
+const IconButton := preload("res://scripts/ui/icon_button.gd")
 const ROAD_POST_M := 150.0      # road silver: 1 an arrival for each of these between two posts,
 const ROAD_EXCHANGE_M := 60.0   # or between a post and the Exchange
 const FARM := 7
@@ -16,32 +17,42 @@ const CRAFTSMAN := 10
 const PIT := 6
 
 var view
-var _col: VBoxContainer
+var _grid: GridContainer
 var _buttons: Array[Button] = []
 var _switch: Button
-var _foot: Label
 var _rows: Array = []
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	add_theme_stylebox_override("panel", UiKit.panel_style())
-	_col = VBoxContainer.new()
-	_col.add_theme_constant_override("separation", 3)
-	add_child(_col)
-	_col.add_child(UiKit.label("Trader routes (click one)", UiKit.FONT_BODY, UiKit.accent_text()))
-	_switch = Button.new()
-	_switch.focus_mode = Control.FOCUS_NONE
-	_switch.add_theme_font_size_override("font_size", UiKit.FONT_SMALL)
+	_grid = GridContainer.new()
+	_grid.columns = 3
+	add_child(_grid)
+	_switch = IconButton.new("J", _switch_card)
 	_switch.pressed.connect(func():
 		if view.athens:
 			view.market_policy()
 		else:
 			view.rations_policy())
-	_col.add_child(_switch)
-	_foot = UiKit.label("Road silver: 3 Traders a city. Corinth takes a cut of sales.", UiKit.FONT_SMALL, UiKit.MUTED)
-	_col.add_child(_foot)
+	_grid.add_child(_switch)
 	visible = false
+
+
+## Where Grain goes now, as the switch says it.
+func _switch_card() -> Dictionary:
+	var flags: Dictionary = view.match_state()
+	var to := ("market" if int(flags.get("market_first", 0)) == 1 else "the forge") if view.athens else ("the army" if int(flags.get("rations", 0)) == 1 else "the port")
+	return {"title": "Grain goes to %s (switch)" % to, "key": "Y" if view.athens else "J"}
+
+
+## A route's pop-up: the run, what it pays, and the rule of the road.
+func _route_card(i: int) -> Dictionary:
+	if i >= _rows.size():
+		return {}
+	var row: Dictionary = _rows[i]
+	var rule := "No port fee, and double the profit on a load." if view.is_merchants() else "Road silver: 3 Traders a city. Corinth takes a cut of sales."
+	return {"title": row.title, "body": "%s\n%s" % [row.pays, rule], "why": row.why}
 
 
 ## The picked Traders, or none while anything else is picked with them.
@@ -68,14 +79,10 @@ func _process(_dt: float) -> void:
 		at += Vector2(view.ents[id].node.position.x, view.ents[id].node.position.z)
 	_rows = rows(at / ids.size())
 	while _buttons.size() < _rows.size():
-		var b := Button.new()
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(350, 0)
-		b.add_theme_font_size_override("font_size", UiKit.FONT_SMALL)
+		var b := IconButton.new("", _route_card.bind(_buttons.size()))
+		b.custom_minimum_size = Vector2(104, 52)
 		b.pressed.connect(_press.bind(_buttons.size()))
-		_col.add_child(b)
-		_col.move_child(b, _buttons.size() + 1)
+		_grid.add_child(b)
 		_buttons.append(b)
 	for i in _buttons.size():
 		var b := _buttons[i]
@@ -83,17 +90,16 @@ func _process(_dt: float) -> void:
 		if not b.visible:
 			continue
 		var row: Dictionary = _rows[i]
-		b.text = "%s\n      %s" % [row.title, row.why if row.why != "" else row.pays]
-		b.disabled = row.why != ""
-		b.self_modulate = Color(1, 1, 1, 0.55) if b.disabled else Color.WHITE
+		b.set_symbols(row.ends[0], row.ends[1])
+		b.set_badge(row.get("earns", ""))
+		b.set_blocked(row.why != "")
 	var flags: Dictionary = view.match_state()
 	_switch.visible = not corinth
-	_foot.visible = _rows.size() < 7  # (the ore run takes its room)
-	_foot.text = "No port fee, and double the profit on a load." if corinth else "Road silver: 3 Traders a city. Corinth takes a cut of sales."
+	_switch.set_key("Y" if view.athens else "J")
 	if view.athens:
-		_switch.text = "Y  Grain goes to %s (switch)" % ("market" if int(flags.get("market_first", 0)) == 1 else "the forge")
+		_switch.set_symbol("port" if int(flags.get("market_first", 0)) == 1 else "workshop")
 	else:
-		_switch.text = "J  Grain goes to %s (switch)" % ("the army" if int(flags.get("rations", 0)) == 1 else "the port")
+		_switch.set_symbol("guard" if int(flags.get("rations", 0)) == 1 else "port")
 	reset_size()
 	BuildMenu.dock(self, view)
 
@@ -139,10 +145,17 @@ static func _best_road(posts: Array, others: Array, step: float, at: Vector2) ->
 	return best
 
 
+## The two places in a title ("<symbol> name → <symbol> name"), and which way the run goes.
+static func _ends(title: String) -> Array:
+	var arrow := "↔" if "↔" in title else "→"
+	var sides := title.split(" %s " % arrow)
+	return [sides[0].left(1), arrow + sides[1].left(1)]
+
+
 static func _row(title: String, pays: String, a: Variant, b: Variant, why: String = "") -> Dictionary:
 	if why == "" and (a == null or b == null):
 		why = "Nothing to run it between yet."
-	return {"title": title, "pays": pays, "a": a, "b": b, "why": why}
+	return {"title": title, "ends": _ends(title), "pays": pays, "a": a, "b": b, "why": why}
 
 
 ## Each row: what it says, and the two places (the first is where the load comes from).
@@ -176,9 +189,13 @@ func rows(at: Vector2) -> Array:
 	var pay := int((road[0] as Vector2).distance_to(road[1]) / ROAD_POST_M) if road else 0
 	out.append(_row("%s ↔ %s" % [p, p], "free +%d silver each arrival; goods still trade" % pay, road[0] if road else null, road[1] if road else null,
 			"These posts are too close to pay." if road and pay <= 0 else ""))
+	if pay > 0:
+		out[out.size() - 1]["earns"] = "+%d" % pay
 	road = _best_road(posts, [shop] if shop != null else [], ROAD_EXCHANGE_M, at)
 	pay = int((road[0] as Vector2).distance_to(road[1]) / ROAD_EXCHANGE_M) if road else 0
 	out.append(_row("%s ↔ %s" % [p, market], "free +%d silver each arrival; the Spartan crosses it" % pay, road[0] if road else null, road[1] if road else null))
+	if pay > 0:
+		out[out.size() - 1]["earns"] = "+%d" % pay
 	out.append(_row("%s → %s" % [market, dock], "goods the Spartan sold: pay 1 silver, get 2 silver", shop, port))
 	var war := "Shut: the two cities are at war." if _at_war() else ""
 	if view.athens:
