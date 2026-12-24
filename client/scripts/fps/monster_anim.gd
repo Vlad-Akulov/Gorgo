@@ -30,6 +30,7 @@ var _t := 0.0               ## animation clock (frozen once the death topple is 
 var _walk_amt := 0.0        ## smoothed 0..1 weights so state changes blend
 var _chase_amt := 0.0
 var _attack_t := -1.0       ## < 0: no attack running
+var brace := 0.0            ## 0..1: held back, gathering itself, for as long as the view says so
 var _stagger_t := -1.0
 var _dead_t := 0.0
 var _topple_roll := true    ## fall sideways (true) or forwards/backwards (false); all gaits fall on their side
@@ -206,7 +207,7 @@ func _apply() -> void:
 		var a_now := _attack_t if state != State.DEAD else -1.0
 		var gathering := 0.0 if a_now < 0.0 or a_now >= windup_s else _ease(a_now / windup_s)
 		var striking := 0.0 if a_now < windup_s else 1.0 - _ease((a_now - windup_s - STRIKE_S) / RECOIL_S)
-		model.set_meta("rear", gathering)
+		model.set_meta("rear", maxf(gathering, brace))
 		model.set_meta("lunge", striking)
 
 	# stagger: recoil backwards with a shiver, decays to rest
