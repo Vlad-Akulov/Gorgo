@@ -453,7 +453,7 @@ std::optional<Command> parse_command(const Json& j) {
     }
 
     if (c.type == Command::Type::Sow) {
-        auto b = int_in(j, "building", 1, 0xFFFFFFFFLL), k = int_in(j, "kind", 1, 9);
+        auto b = int_in(j, "building", 1, 0xFFFFFFFFLL), k = int_in(j, "kind", 1, int(UnitKind::Ballista));  // (the sim says which building raises which)
         if (!b || !k) return std::nullopt;
         c.building = uint32_t(*b);
         c.kind = UnitKind(*k);
