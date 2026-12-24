@@ -617,8 +617,9 @@ func _on_world(w) -> void:
 		e["strike"] = (int(row[6]) & 0x08) != 0  # schema.h kFlagStrike
 		var order := int(row[7])  # 4: standing, but a Worker with a job or a Trader with a route
 		e["order"] = 0 if order == 4 else order
+		e["busy"] = order == 4
 		if kind == 4:
-			Construction.builder(e.node, order == 4 or order == 0)
+			Construction.builder(e.node, order == 4)  # only one told to build it holds a hammer
 		e["idle"] = own and kind in [4, 7] and order == 0  # standing with nothing to do: it is waiting to be told
 		if kind == 7:
 			Models.set_load(e.node, Models.unit_entity(kind, owner), (int(row[6]) & Models.FLAG_LOADED) != 0)
@@ -1468,7 +1469,7 @@ func _process(dt: float) -> void:
 		if e.group == "unit" or e.group == "hero":
 			n.rotation.y = lerp_angle(n.rotation.y, _yaw_for(e.heading), 1.0 - exp(-12.0 * dt))
 		if e.group == "unit":
-			UnitMotion.drive(e, dt, int(e.order), int(e.hp), int(e.kind) == 4 and UnitMotion.at_work(n, _work_sites))
+			UnitMotion.drive(e, dt, int(e.order), int(e.hp), int(e.kind) == 4 and e.get("busy", false) and UnitMotion.at_work(n, _work_sites))
 		e.ring.visible = selected.has(id) or (e.group == "field" and selected_field == id) or (e.group == "sawmill" and int(inspected.get("id", 0)) == id)
 		if e.group == "unit" and e.own:
 			_doctrine_mark(e, standing)

@@ -11,7 +11,7 @@ const RECENT_HURT_MS := 700
 const WORK_REACH_M := 7.0  # the sim's tend and sawmill radius
 
 
-## A Worker standing at a mine, sawmill or farm is working it, though the sim gives it no order for that.
+## Is this unit beside something to work? Only a Worker with a job swings there (`busy`, order 4 on the wire).
 static func at_work(node: Node3D, sites: Array) -> bool:
 	for p in sites:
 		if Vector2(node.position.x - p.x, node.position.z - p.z).length() <= WORK_REACH_M:
