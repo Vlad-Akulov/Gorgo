@@ -30,8 +30,10 @@ enum class WorldEventKind : uint8_t {
     GorgonGaze = 16,     // her eye opens every few seconds: whatever moves then turns to stone
     RestlessDead = 17,   // everyone who has died in the match stands up where they fell and hunts the living
     DionysusRevel = 18,  // drunk: everyone staggers and swings at whoever is beside them, friend or foe
+    Wildfire = 19,       // the forests burn: the fire spreads, and what burns is bare ground for the rest of the match
+    BoreasWinter = 20,   // a killing cold: whoever is away from buildings, shrines and hearths freezes
 };
-inline constexpr int kWorldEventKinds = 18;
+inline constexpr int kWorldEventKinds = 20;
 
 inline bool world_event_is_disaster(WorldEventKind k) { return int(k) >= int(WorldEventKind::PoseidonWrath); }
 
@@ -68,6 +70,29 @@ struct WorldEventConfig {
     float revel_swing_s = 1.6f;  // ... this often
     int revel_punch = 6;
     float revel_stagger = 1.2f;  // m/s of drifting about
+    float fire_warn_s = 10.0f;   // the wildfire
+    float fire_s = 60.0f;
+    float fire_tile_s = 7.0f;    // how long a tile burns
+    float fire_spread_s = 2.0f;  // every so often each flame may take each forest beside it ...
+    float fire_spread_chance = 0.3f;
+    float fire_spark_s = 6.0f;   // ... and a spark lands near somebody of every side
+    int fire_max = 90;           // tiles alight at once
+    int fire_dps = 6;
+    float winter_warn_s = 12.0f;  // Boreas' winter
+    float winter_s = 60.0f;
+    float warm_building_m = 20.0f, warm_shrine_m = 14.0f;
+    int cold_dps = 2;
+    int cold_hero_dps = 1;       // he has 100: the whole winter in the open leaves him standing
+    int cold_hero_pct = 70;      // the Spartan's pace in the cold
+    int walls_arms = 6;          // Athens: Arms carried to the far shrine, and the walls rise
+    float walls_arms_per_s = 0.5f;
+    int walls_radius = 5;        // tiles from the middle of the city to the wall
+    int toll_silver = 100;       // Corinth: silver handed over, and their hired blades cheat death
+    float toll_silver_per_s = 6.0f;
+    float sisyphus_s = 20.0f;
+    int hide_pelts = 6;          // Sparta: pelts laid at the far shrine, and thrown things barely hurt him
+    float hide_pelts_per_s = 0.6f;
+    int hide_pct = 33;
     float tail_s = 10.0f;         // nothing starts or runs in the match's last seconds
     float wolves_s = 80.0f;
     int wolves = 3;

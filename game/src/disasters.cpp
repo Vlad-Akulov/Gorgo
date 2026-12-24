@@ -98,15 +98,177 @@ void Sim::trim_flood(std::vector<TileEdit>& plan) const {
 }
 
 void Sim::flood() {
-    trim_flood(flood_);  // something may have been raised on the marked ground since
-    for (const TileEdit& e : flood_) {
+    raise_ground(flood_);
+    flood_.clear();
+}
+
+// Lay a disaster's or a great work's ground. No tile the plan was not trimmed for, and none cut off.
+void Sim::raise_ground(std::vector<TileEdit>& plan) {
+    trim_flood(plan);  // something may have been raised on the marked ground since
+    for (TileEdit& e : plan) {
         map_->set_terrain(e.tx, e.ty, e.code);
         const auto old = std::find_if(edits_.begin(), edits_.end(), [&](const TileEdit& o) { return o.tx == e.tx && o.ty == e.ty; });
         if (old != edits_.end()) old->code = e.code;
-        else edits_.push_back(e), ++flooded_tiles_;
+        else {
+            if (!e.id) e.id = new_id();
+            edits_.push_back(e), ++flooded_tiles_;
+        }
     }
-    flood_.clear();
     settle_ground();
+}
+
+// Athens' Long Walls: a square of rock round the city with a gate in the middle of each side.
+void Sim::plan_walls() {
+    const GameMap& m = *map_;
+    const char rock = m.terrain_code("mountain");
+    if (!rock || !m.has_start("athens")) return;
+    const Vec2 home = m.start("athens");
+    const int cx = m.tile_of(home.x), cy = m.tile_of(home.y), r = config_.world_events.walls_radius;
+    std::vector<TileEdit> plan;
+    for (int y = cy - r; y <= cy + r; ++y)
+        for (int x = cx - r; x <= cx + r; ++x) {
+            if (std::max(std::abs(x - cx), std::abs(y - cy)) != r || std::abs(x - cx) <= 1 || std::abs(y - cy) <= 1) continue;
+            if (!m.walkable_tile(x, y)) continue;
+            const auto on = [&](Vec2 p) { return m.tile_of(p.x) == x && m.tile_of(p.y) == y; };
+            bool taken = false;
+            for (const auto& [id, u] : units_) taken |= on(u.pos);
+            for (const auto& [id, h] : heroes_) taken |= on(h.pos);
+            for (const auto& [id, b] : beasts_) taken |= on(b.pos);
+            if (!taken) plan.push_back({x, y, rock});
+        }
+    raise_ground(plan);
+}
+
+// ---- Prometheus' fire ----
+
+bool Sim::kindle(int tx, int ty) {
+    const WorldEventConfig& c = config_.world_events;
+    if (!map_->walkable_tile(tx, ty) || fires_.size() >= size_t(c.fire_max)) return false;
+    for (const Fire& f : fires_)
+        if (f.tx == tx && f.ty == ty) return false;
+    fires_.push_back({tx, ty, c.fire_tile_s, new_id()});
+    return true;
+}
+
+void Sim::tick_fire(WorldEvent& e, float dt) {
+    const WorldEventConfig& c = config_.world_events;
+    const GameMap& m = *map_;
+    if (e.total - e.left < c.fire_warn_s) return;
+    const char forest = m.terrain_code("forest"), grass = m.terrain_code("grass");
+    const auto wooded = [&](int x, int y) { return m.walkable_tile(x, y) && m.terrain_char(x, y) == forest; };
+    if (!e.claimed) {  // it breaks out in five woods
+        e.claimed = true;
+        fire_spread_in_ = c.fire_spread_s, fire_spark_in_ = c.fire_spark_s;
+        std::vector<std::pair<int, int>> woods;
+        for (int y = 0; y < m.height(); ++y)
+            for (int x = 0; x < m.width(); ++x)
+                if (wooded(x, y)) woods.push_back({x, y});
+        for (int i = 0; i < 5 && !woods.empty(); ++i) {
+            const auto [x, y] = woods[std::min(woods.size() - 1, size_t(world_rand() * float(woods.size())))];
+            kindle(x, y);
+        }
+        emit({Event::Type::WorldEvent, uint32_t(e.kind), 0, e.pos, {}, 3});
+    }
+    const bool raging = e.left > c.fire_tile_s;  // at the end it only burns out
+    if (raging && (fire_spread_in_ -= dt) <= 0) {
+        fire_spread_in_ = c.fire_spread_s;
+        const std::vector<Fire> now = fires_;
+        for (const Fire& f : now)
+            for (const auto& [x, y] : {std::pair{f.tx + 1, f.ty}, std::pair{f.tx - 1, f.ty}, std::pair{f.tx, f.ty + 1}, std::pair{f.tx, f.ty - 1}})
+                if (wooded(x, y) && world_rand() < c.fire_spread_chance) kindle(x, y);
+    }
+    if (raging && (fire_spark_in_ -= dt) <= 0) {  // near somebody of every side, grass or not, never on a building
+        fire_spark_in_ = c.fire_spark_s;
+        std::vector<Vec2> of(players_.size());
+        std::vector<int> seen(players_.size(), 0);
+        const auto pick = [&](uint8_t owner, Vec2 at) {
+            if (owner < of.size() && !in_maze(at) && world_rand() < 1.0f / float(++seen[owner])) of[owner] = at;
+        };
+        for (const auto& [id, u] : units_) pick(u.owner, u.pos);
+        for (const auto& [id, h] : heroes_)
+            if (h.alive) pick(h.owner, h.pos);
+        for (size_t p = 0; p < of.size(); ++p) {
+            if (!seen[p]) continue;
+            const float a = 6.2831853f * world_rand();
+            const Vec2 at = of[p] + Vec2{std::cos(a), std::sin(a)} * (1.5f * m.tile_size());
+            const bool built = std::any_of(buildings_.begin(), buildings_.end(), [&](const auto& b) { return distance(b.second.pos, at) < 1.5f * m.tile_size(); });
+            if (!built && at.x > 0 && at.y > 0) kindle(m.tile_of(at.x), m.tile_of(at.y));
+        }
+    }
+    bool bared = false;
+    std::erase_if(fires_, [&](Fire& f) {
+        if ((f.left -= dt) > 0) return false;
+        if (wooded(f.tx, f.ty) && grass) {  // the wood is gone for good
+            map_->set_terrain(f.tx, f.ty, grass);
+            const auto old = std::find_if(edits_.begin(), edits_.end(), [&](const TileEdit& o) { return o.tx == f.tx && o.ty == f.ty; });
+            if (old != edits_.end()) old->code = grass;
+            else edits_.push_back({f.tx, f.ty, grass, new_id()}), ++flooded_tiles_;
+            bared = true;
+        }
+        return true;
+    });
+    if (bared) settle_ground();
+    if ((scorch_in_ -= dt) > 0) return;
+    scorch_in_ = 0.5f;
+    const auto alight = [&](Vec2 at) {
+        return !in_maze(at) && std::any_of(fires_.begin(), fires_.end(), [&](const Fire& f) { return f.tx == m.tile_of(at.x) && f.ty == m.tile_of(at.y); });
+    };
+    for (auto& [id, u] : units_)
+        if (u.hp > 0 && alight(u.pos)) damage_unit(u, c.fire_dps / 2, 255);
+    for (auto& [id, h] : heroes_)
+        if (h.alive && h.shield <= 0 && alight(h.pos)) damage_hero(h, c.fire_dps / 2, 0, false, 255);
+}
+
+// ---- Boreas' winter ----
+
+bool Sim::warm(Vec2 at) const {
+    const WorldEventConfig& c = config_.world_events;
+    if (in_maze(at)) return true;
+    for (const auto& [id, b] : buildings_)
+        if (b.hp > 0 && distance(b.pos, at) <= c.warm_building_m) return true;
+    for (const auto& [id, s] : shrines_)
+        if (distance(s.pos, at) <= c.warm_shrine_m) return true;
+    // The counter, the harbour and the Spartan's own hearth.
+    if (shop_.exists() && distance(shop_.pos, at) <= c.warm_building_m) return true;
+    if (port_.exists() && distance(port_.pos, at) <= c.warm_building_m) return true;
+    return map_->has_start("sparta") && distance(map_->start("sparta"), at) <= c.warm_building_m;
+}
+
+void Sim::tick_winter(WorldEvent& e, float dt) {
+    const WorldEventConfig& c = config_.world_events;
+    if (e.total - e.left < c.winter_warn_s) return;
+    if (!e.claimed) e.claimed = true, cold_in_ = 1.0f, emit({Event::Type::WorldEvent, uint32_t(e.kind), 0, e.pos, {}, 3});
+    const bool bite = (cold_in_ -= dt) <= 0;
+    if (bite) cold_in_ = 1.0f;
+    const bool over = e.left <= dt;
+    for (auto& [id, u] : units_) {
+        if (u.hp <= 0 || over || warm(u.pos)) continue;
+        u.chill = std::max(u.chill, 0.3f);  // slowed, and drawn frosted
+        if (bite) damage_unit(u, c.cold_dps, 255);
+    }
+    for (auto& [id, h] : heroes_) {
+        h.freezing = h.alive && !over && !warm(h.pos);
+        if (h.freezing && bite && h.shield <= 0) damage_hero(h, c.cold_hero_dps, 0, false, 255);
+    }
+}
+
+// ---- Sisyphus: Corinth's hired blades cheat death ----
+
+void Sim::cheat_death(const Unit& u) {
+    if (u.owner >= players_.size() || !is_hired(u.kind) || !blessed(u.owner, PactBoon::Sisyphus)) return;
+    returns_.push_back({u.owner, u.kind, u.giant, config_.world_events.sisyphus_s});
+}
+
+void Sim::tick_returns(float dt) {
+    std::erase_if(returns_, [&](Return& r) {
+        if ((r.left -= dt) > 0 || !shop_.exists()) return false;
+        const uint32_t id = spawn_unit(r.owner, r.kind, shop_.pos + Vec2{-4.0f, 0.0f});
+        Unit* u = find_unit(id);
+        u->giant = r.giant;
+        if (r.giant) u->hp *= config_.world_events.cyclops_hp_times;
+        emit({Event::Type::UnitSown, id, r.owner, u->pos, {}, int(r.kind)});
+        return true;
+    });
 }
 
 // Circe's draught: for a while everyone above ground, of every side, is a pig. Pigs can walk and nothing else: no

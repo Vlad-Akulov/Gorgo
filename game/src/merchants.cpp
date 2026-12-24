@@ -174,7 +174,7 @@ CommandResult Sim::merchant_command(uint8_t player_index, const Command& c) {
         case MerchantAction::Guard: {
             const bool knife = c.target.x == 1.0f;
             const int cost = knife ? m.cutthroat_cost : m.guard_cost;
-            if (merchant_.guards >= m.max_guards || !shop_.exists()) return CommandResult::Invalid;
+            if (merchant_.guards + int(returns_.size()) >= m.max_guards || !shop_.exists()) return CommandResult::Invalid;
             if (p.bronze < cost) return CommandResult::CannotAfford;
             p.bronze -= cost;
             // A real unit: the Merchants steer it like Thebes steer theirs.

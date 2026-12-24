@@ -45,3 +45,16 @@ than everything alive, have 45 health and pay no bounty. They take at most half 
 Warned for 10 s, then for 45 s every unit above ground drifts about and, every 1.6 s, punches whoever is within 2.6 m,
 friend or foe. Spreading an army out keeps it safe. A side loses at most half its units. The Spartan's steps wander and
 his view rolls (done in the client, so prediction agrees). The numbers are unplayed guesses.
+
+## Prometheus' fire
+
+Ten seconds' warning, then five woods catch. Every 2 s each flame may take each forest tile beside it, and every 6 s a
+spark lands near somebody of every side, never against a building. A tile burns for 7 s, and at most 90 burn at once.
+Standing in it costs 6 health a second. No new fire in the last 7 s of its 60 s. Forest that burned is open ground for
+the rest of the match, so the cover it gave is gone. The numbers are unplayed guesses.
+
+## Boreas' winter
+
+Twelve seconds' warning, then 60 s of cold. Warm: within 20 m of any building, the counter, the harbour or the
+Spartan's camp, or 14 m of a shrine, and below ground. Anyone else walks slower; units lose 2 health a second and the
+Spartan 1, with frost at the edges of his view. Beasts don't mind. The numbers are unplayed guesses.

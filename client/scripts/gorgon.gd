@@ -7,12 +7,14 @@ const KIND := 16
 const WORLD_EVENT := 12  # schema.h kObjWorldEvent; its progress byte is the eye: 0 shut, 1 stirring, 2 open
 const ORDER_STONE := 0x80  # schema.h kOrderStone
 const HERO_STONE := 0x80  # a hero's flags
+const HERO_FREEZING := 0x40  # ... out in Boreas' cold
 const GREY := Color(0.56, 0.58, 0.56)
 
 static var _stone: StandardMaterial3D
 
 var eye := -1  # -1: no gaze on
 var stoned := false  # our own hero is stone
+var cold := false  # our own hero is freezing
 var _lid := 0.0  # 0 shut .. 1 wide, eased
 
 
@@ -55,13 +57,18 @@ func _process(dt: float) -> void:
 	eye = now
 	var me: Array = Net.local_hero()
 	stoned = me.size() > 7 and (int(me[7]) & HERO_STONE) != 0
-	visible = eye >= 0 or stoned
+	cold = me.size() > 7 and (int(me[7]) & HERO_FREEZING) != 0
+	visible = eye >= 0 or stoned or cold
 	_lid = move_toward(_lid, [0.0, 0.45, 1.0][clampi(eye, 0, 2)], dt * 3.0)
 	if visible:
 		queue_redraw()
 
 
 func _draw() -> void:
+	if cold:  # rime creeping in from the edges
+		for i in 7:
+			var rim := 14.0 * i
+			draw_rect(Rect2(Vector2.ONE * rim, size - Vector2.ONE * rim * 2.0), Color(0.82, 0.92, 1.0, 0.34 - 0.045 * i), false, 14.0)
 	if stoned:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.45, 0.47, 0.45, 0.55))
 	elif eye == 2:

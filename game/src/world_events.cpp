@@ -111,6 +111,8 @@ float Sim::world_event_length(WorldEventKind k) const {
         case WorldEventKind::GorgonGaze: return c.gorgon_warn_s + c.gaze_s;
         case WorldEventKind::RestlessDead: return c.dead_warn_s + c.dead_s;
         case WorldEventKind::DionysusRevel: return c.revel_warn_s + c.revel_s;
+        case WorldEventKind::Wildfire: return c.fire_warn_s + c.fire_s;
+        case WorldEventKind::BoreasWinter: return c.winter_warn_s + c.winter_s;
         default: return 0;
     }
 }
@@ -258,6 +260,8 @@ void Sim::start_world_event(WorldEventKind k, float at_most) {
     if (k == WorldEventKind::CirceDraught) e.total = c.circe_warn_s + c.pigs_s;  // never cut short
     if (k == WorldEventKind::GorgonGaze) e.total = c.gorgon_warn_s + c.gaze_s;
     if (k == WorldEventKind::DionysusRevel) e.total = c.revel_warn_s + c.revel_s;
+    if (k == WorldEventKind::Wildfire) e.total = c.fire_warn_s + c.fire_s;
+    if (k == WorldEventKind::BoreasWinter) e.total = c.winter_warn_s + c.winter_s;
     if (k == WorldEventKind::RestlessDead) e.total = c.dead_warn_s + c.dead_s, raise_dead();
     e.left = e.total;
     if (k == WorldEventKind::WolfPack) {
@@ -313,6 +317,8 @@ void Sim::tick_world_events(float dt) {
         if (e.kind == WorldEventKind::CirceDraught) tick_circe(e, dt);
         if (e.kind == WorldEventKind::RestlessDead) tick_feast(dt);
         if (e.kind == WorldEventKind::DionysusRevel) tick_revel(e, dt);
+        if (e.kind == WorldEventKind::Wildfire) tick_fire(e, dt);
+        if (e.kind == WorldEventKind::BoreasWinter) tick_winter(e, dt);
         if (e.kind == WorldEventKind::Tremors && e.quakes < c.tremors && e.total - e.left >= float(e.quakes) * e.total / float(std::max(1, c.tremors))) {
             ++e.quakes;
             mark_tremor();
@@ -324,6 +330,9 @@ void Sim::tick_world_events(float dt) {
             continue;
         }
         if (it->kind == WorldEventKind::PoseidonWrath) flood();
+        if (it->kind == WorldEventKind::Wildfire) fires_.clear();
+        if (it->kind == WorldEventKind::BoreasWinter)
+            for (auto& [id, h] : heroes_) h.freezing = false;
         if (it->kind == WorldEventKind::CirceDraught || it->kind == WorldEventKind::RestlessDead) end_circe();  // the conjured go
         emit({Event::Type::WorldEvent, uint32_t(it->kind), 0, it->pos, {}, 2});
         it = world_events_.erase(it);
