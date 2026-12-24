@@ -94,7 +94,12 @@ TEST(bridge_parses_input_and_commands_strictly) {
     auto s = parse_command(*Json::parse(R"({"type":"sow","building":7,"kind":3})"));
     CHECK(s && s->type == Command::Type::Sow && s->building == 7 && s->kind == UnitKind::Brute);
     CHECK(parse_command(*Json::parse(R"({"type":"stop","units":[1]})")).has_value());
-    CHECK(!parse_command(*Json::parse(R"({"type":"sow","building":7,"kind":10})")));
+    CHECK(!parse_command(*Json::parse(R"({"type":"sow","building":7,"kind":11})")));
+    // Every troop a building raises gets through, the Ballista (the last of them) too: it was once dropped here.
+    for (const int kind : {1, 2, 3, 4, 5, 6, 7, 9, 10}) {
+        auto c = parse_command(*Json::parse(R"({"type":"sow","building":7,"kind":)" + std::to_string(kind) + "}"));
+        CHECK(c && int(c->kind) == kind);
+    }
     CHECK(!parse_command(*Json::parse(R"({"type":"move","units":[],"x":1,"y":1})")));
     CHECK(!parse_command(*Json::parse(R"({"type":"move","units":["a"],"x":1,"y":1})")));
     CHECK(!parse_command(*Json::parse(R"({"type":"move","units":[1],"x":1})")));

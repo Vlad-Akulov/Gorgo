@@ -757,9 +757,13 @@ func _on_world() -> void:
 	for u in w.get("units", []):
 		var id := int(u[0])
 		var kind := int(u[5])
-		var ent := Models.unit_entity(kind, int(u[8]))
-		var e := _ensure(id, "unit%d" % kind, func() -> Node3D:
-			return UnitMotion.make_anim(ent, FpsModels.make(ent, func() -> Node3D: return FpsModels.unit_placeholder(kind))))
+		var owner := int(u[8])
+		var ent := Models.unit_entity(kind, owner)
+		var e := _ensure(id, "unit%d %s %d" % [kind, ent, owner], func() -> Node3D:
+			var model: Node3D = FpsModels.make(ent, func() -> Node3D: return FpsModels.unit_placeholder(kind))
+			var anim := UnitMotion.make_anim(ent, model)
+			Models.dress_unit(model, kind, owner)  # (after: rigging the legs cuts new meshes)
+			return anim)
 		e["anim"] = e["node"]
 		if kind == 7:
 			Models.set_load(e["node"], ent, (int(u[6]) & Models.FLAG_LOADED) != 0)
@@ -790,6 +794,9 @@ func _on_world() -> void:
 			Models.dress(node, look[0])
 			return node)
 		e["max_hp"] = 400 if kind == 1 else (600 if kind == 3 else 500)
+		if int(b[3]) < int(e.get("hp_seen", 0)):
+			e["hurt_ms"] = Time.get_ticks_msec()
+		e["hp_seen"] = int(b[3])
 		_set_target(e, Vector3(float(b[1]), _gy(float(b[1]), float(b[2])), float(b[2])), 0.0, int(b[3]), false)
 		if (kind == 7 or kind == 8) and b.size() > 10:
 			Models.set_stock(e["node"], kind, int(b[10]))
@@ -822,6 +829,8 @@ func _on_world() -> void:
 			var gone: Dictionary = _entities[id]
 			if gone.has("anim") and UnitMotion.looks_dead(gone):
 				UnitMotion.retire(gone, self)  # falls instead of popping out
+			elif gone["tag"] == "bld3" and Time.get_ticks_msec() - int(gone.get("hurt_ms", -100000)) < UnitMotion.RECENT_HURT_MS:
+				_fall(gone)  # a tower pulled down, not one that only passed out of sight
 			else:
 				if str(gone["tag"]).begins_with("beast") and (gone["node"] as Node3D).visible:
 					_topple(gone)  # a summoned beast is struck off the list as it dies
@@ -832,6 +841,19 @@ func _on_world() -> void:
 		if site.get("tag", "") in ["node", "bld4", "bld7"]:
 			_work_sites.append(site["target"])
 	_update_hud(mine)
+
+
+## A destroyed tower: it leans and sinks in its own dust, as in the strategy view.
+func _fall(e: Dictionary) -> void:
+	var node := e["node"] as Node3D
+	(e["bar"] as Node3D).visible = false
+	for offset in [Vector3(-1.6, 1.0, 0.8), Vector3(1.4, 2.5, -0.6), Vector3(0.2, 4.0, 1.0)]:
+		_flash(node.position + offset, 1.3, Color(0.62, 0.55, 0.45, 0.8), 0.9)
+	var t := node.create_tween()
+	t.set_parallel(true)
+	t.tween_property(node, "position:y", node.position.y - 7.0, 1.4).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	t.tween_property(node, "rotation:z", 0.2, 1.4)
+	t.chain().tween_callback(node.queue_free)
 
 
 ## A rematch: entity ids start again, and last match's best health and carried goods say nothing about this one.
@@ -1089,11 +1111,13 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 		if _port_mark == null:
 			_port_mark = Landmarks.make("dock")
 			add_child(_port_mark)
-		_port_mark.position = Vector3(float(port.get("x", 0)), _gy(float(port.get("x", 0)), float(port.get("y", 0))), float(port.get("y", 0)))
+		var at := Vector2(float(port.get("x", 0)), float(port.get("y", 0)))
+		Landmarks.place_dock(_port_mark, at, _gy(at.x, at.y), _map_view)
 		if _festival_dress == null:
 			_festival_dress = Models.festival_dress()
 			add_child(_festival_dress)
-		_festival_dress.position = _port_mark.position
+		_festival_dress.position = Vector3(at.x, _gy(at.x, at.y), at.y)
+		_festival_dress.rotation.y = _port_mark.rotation.y
 		_festival_dress.visible = int((w.get("match", {}) as Dictionary).get("festival", 0)) > 0
 	for r in w.get("shrines", []):  # shrines: the altar model, dimmed while sealed
 		var sid := int(r[0])
@@ -1657,7 +1681,7 @@ func _process(dt: float) -> void:
 			var shake := sin(Time.get_ticks_msec() * 0.045) * 0.09 * float(e["rear"])
 			node.rotation.z = shake + (0.3 if e.get("winded", false) else 0.0)  # winded: listing, spent
 		if e.has("anim") and e["anim"] != null:
-			UnitMotion.drive(e, dt, int(e.get("order", 0)), int(e.get("hp_now", 1)), e.get("tag", "") == "unit4" and UnitMotion.at_work(node, _work_sites))
+			UnitMotion.drive(e, dt, int(e.get("order", 0)), int(e.get("hp_now", 1)), str(e.get("tag", "")).begins_with("unit4 ") and UnitMotion.at_work(node, _work_sites))
 	for f in _fx:
 		f["ttl"] -= dt
 		var n := f["node"] as MeshInstance3D

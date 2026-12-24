@@ -152,7 +152,6 @@ func _process(dt: float) -> void:
 		b.button_pressed = (wh >> bit) & 1 == 1
 		b.text = (GROUPS[0] if bit == 3 else (GROUPS[1] if bit == 4 else (GROUPS[3] if bit == 5 else _weapon_name(bit))))
 	var ships := int(me.get("ships", 0))
-	var guards := int(me.get("guards", 0))
 	var credit := silver < SHIP_COST and ships == 0  # never stuck: one ship may sail on credit
 	ship_button.text = "S  Send a ship on credit (pays back 40+)" if credit else "S  Send a ship (%d Silver, pays 120+)  %d/2 at sea" % [SHIP_COST, ships]
 	ship_button.disabled = ships >= 2 or (silver < SHIP_COST and not credit)
@@ -163,9 +162,11 @@ func _process(dt: float) -> void:
 		ib.disabled = ships >= 2 or silver < IMPORT_COST
 		ib.tooltip_text = _why("Both ships are at sea." if ships >= 2 else "", IMPORT_COST, silver) if ib.disabled else "The ship brings %s. You earn the Kleos, not the Silver." % IMPORTS[i][2]
 	var caravans := 0
+	var guards := 0  # counted here: `me.guards` on the wire stops at 3, one short of the four allowed
 	for u in view._world.get("units", []) if view._world is Dictionary else []:
-		if int(u[8]) == int(view.net.me_player) and int(u[5]) == 7:
-			caravans += 1
+		if int(u[8]) == int(view.net.me_player):
+			caravans += 1 if int(u[5]) == 7 else 0
+			guards += 1 if int(u[5]) in [8, 11] else 0
 	caravan_button.text = "C  Raise a caravan (%d Silver)  %d/3 on the road" % [CARAVAN_COST, caravans]
 	caravan_button.disabled = caravans >= 3 or silver < CARAVAN_COST
 	caravan_button.tooltip_text = _why("Three caravans are already on the road." if caravans >= 3 else "", CARAVAN_COST, silver)
@@ -245,6 +246,8 @@ func key(code: int) -> bool:
 	if code == KEY_B:
 		_boycott.button_pressed = not _boycott.button_pressed
 		return true
+	if code == KEY_S and not view.selected.is_empty():  # with units picked S stops them, as it does for the cities
+		return false
 	var greyed: Button = {KEY_S: ship_button, KEY_C: caravan_button, KEY_G: guard_button, KEY_H: knife_button, KEY_V: festival_button, KEY_Z: import_buttons[0], KEY_X: import_buttons[1]}.get(code)
 	if greyed != null and greyed.disabled:
 		view.hud.toast(greyed.tooltip_text)

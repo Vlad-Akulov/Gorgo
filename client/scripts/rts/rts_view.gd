@@ -599,8 +599,15 @@ func _on_world(w) -> void:
 		var city := Models.ATHENS_COLOR if owner == Models.ATHENS_PLAYER else (OWN_COLOR if own else Color(0.55, 0.42, 0.66))
 		if owner == Models.MERCHANT_PLAYER:
 			city = Models.MERCHANT_COLOR
+		if ents.has(id) and int(ents[id].get("owner", owner)) != owner:  # paid over: made again, in its new side's colours
+			ents[id].node.queue_free()
+			ents.erase(id)
+			selected.erase(id)
+		var fresh := not ents.has(id)
 		var e := _ensure(id, "unit", kind, Models.unit_entity(kind, owner), city, own)
 		e["owner"] = owner
+		if fresh:
+			Models.dress_unit(e.model, kind, owner)
 		_set_state(e, Vector3(float(row[1]), _gy(float(row[1]), float(row[2])), float(row[2])), float(row[4]), int(row[3]), MAX_HP["unit%d" % kind], int(row[6]))
 		e["strike"] = (int(row[6]) & 0x08) != 0  # schema.h kFlagStrike
 		var order := int(row[7])  # 4: standing, but a Worker with a job or a Trader with a route
@@ -828,11 +835,14 @@ func _update_trade_marks(w: Dictionary) -> void:
 			_trade_marks.erase(k)
 	var port = w.get("port", null)
 	if port is Dictionary:  # the neutral port: a blue pillar Thebes traders walk to
-		_landmark("port", "dock", Vector2(float(port.get("x", 0)), float(port.get("y", 0))))
+		var at := Vector2(float(port.get("x", 0)), float(port.get("y", 0)))
+		_landmark("port", "dock", at)
+		Landmarks.place_dock(_trade_marks["port"], at, _gy(at.x, at.y), map_view)
 		if _festival_dress == null:
 			_festival_dress = Models.festival_dress()
 			add_child(_festival_dress)
-		_festival_dress.position = Vector3(float(port.get("x", 0)), _gy(float(port.get("x", 0)), float(port.get("y", 0))), float(port.get("y", 0)))
+		_festival_dress.position = Vector3(at.x, _gy(at.x, at.y), at.y)
+		_festival_dress.rotation.y = (_trade_marks["port"] as Node3D).rotation.y
 		_festival_dress.visible = int((w.get("match", {}) as Dictionary).get("festival", 0)) > 0
 	for r in w.get("shrines", []):
 		var skey := "shrine%d" % int(r[0])
@@ -2335,6 +2345,10 @@ func sow(kind: int) -> void:
 	if f.is_empty() or net == null or f.get("building", false):
 		if is_tiered() and net != null:
 			hud.toast("No %s yet: build one first." % building_name(raised_at(kind)))
+		return
+	var season := int((_world.get("shop", {}) as Dictionary).get("season", 3)) if _world.get("shop", null) is Dictionary else 3
+	if is_tiered() and not athens and kind in [5, 6, 10] and season <= 2:
+		hud.toast("That arrives when the build-up ends (season 3)")
 		return
 	var cost: Array = unit_price(kind)
 	if int(me().get("bronze", 0)) < cost[0]:

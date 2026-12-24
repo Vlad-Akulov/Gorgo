@@ -84,4 +84,10 @@ jobs:
       - name: Launch script (Windows)
         if: runner.os == 'Windows'
         shell: cmd
-        run: tools\play.bat -Check -BuildDir build
+        run: |
+          chcp 437
+          call tools\play.bat -Check -BuildDir build
+          if errorlevel 1 exit /b 1
+          rem The launcher must hand the terminal back as it found it: another code page makes cmd change its font.
+          chcp
+          chcp | findstr /c:": 437"

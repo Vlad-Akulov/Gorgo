@@ -111,7 +111,7 @@ Loaded carts, sacks on porters' backs, spears and logs at a Workshop: could you 
 
 - **Merchants.** A ship now pays more when the port was busy while it was out, and one sails on credit if you are broke
   ([charters](features/charters.md)): did you watch the port, and were you ever stuck?
-  Keys 1-5 raise a price (Shift lowers), S ship, C caravan, G guard, B boycott, V festival. Key 5 is the
+  Keys 1-5 raise a price (Shift lowers), S ship (stop, with units selected), C caravan, G guard, B boycott, V festival. Key 5 is the
   cut you take when either city sells at the port ([features/harbour-fee.md](features/harbour-fee.md)); a
   [festival](features/festival.md) costs more each time. Does Silver still pile up, and did either city notice your fee?
   When Silver piles up, **Z** ships Arms to Thebes and **X** timber to Athens ([imports](features/imports.md)): 8 Kleos, no

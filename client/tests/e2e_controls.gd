@@ -17,6 +17,9 @@ var checks := 0
 var hook := Callable()
 
 
+const Models := preload("res://scripts/models.gd")
+
+
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -435,6 +438,16 @@ func _blade_menu() -> void:
 	view.inspected = {}
 	view.ents[999999].node.queue_free()
 	view.ents.erase(999999)
+	# A blade paid over is the same unit with a new owner: the view must hand it to its new side.
+	var mine := _own()
+	if mine.is_empty():
+		return
+	var world: Dictionary = view._world.duplicate(true)
+	for row in world.units:
+		if int(row[0]) == mine[0]:
+			row[8] = Models.MERCHANT_PLAYER
+	view._on_world(world)
+	expect("a unit that changes side stops being ours", not view.ents[mine[0]].own)
 
 
 func _click_menus(rows: Array) -> void:
@@ -691,6 +704,8 @@ func _test_merchants() -> void:
 		await frames(3)
 		var routes: Control = view.hud.get_node("RoutePanel")
 		expect("a picked caravan shows the route panel", routes.visible)
+		press(KEY_S, {"type": "stop"}, "S stops the picked caravan instead of sending a ship")
+		expect("no ship goes with it", not sent_cmd({"type": "trade", "act": 3}))
 		sent.clear()
 		click(button(routes, "%s Trade post → " % IconText.icon("post")), "caravan post route row")
 		expect("a caravan's route row sends both ends", sent.size() == 2 and sent_cmd({"type": "move"}) and sent[1].get("then", 0) == 1)
