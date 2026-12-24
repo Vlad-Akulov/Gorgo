@@ -20,7 +20,6 @@ const BTN_JUMP := 2
 const BTN_BASH := 4
 const BTN_PLANT := 8
 const BTN_CRY := 32   # Q: war cry, roots nearby Theban units
-const BTN_VOLLEY := 64  # R: three javelins in a fan
 const FLAG_STRIKE := 0x08  # schema.h kFlagStrike (units)
 const FLAG_WINDUP := 0x80  # schema.h kFlagWindup
 const FLAG_CHILLED := 16   # units only: the same bits mean other things on the Spartan and on buildings
@@ -83,6 +82,7 @@ var _vm_prev_pitch := 0.0
 var _vm_airborne := false
 var _vm_dead := false
 var _vm_bash_prev := false
+var _bash_icon: BashCooldown
 var _bash_cd := 0.0            # the predicted bash cooldown last seen, to tell when a bash really started
 var _dashing := false
 var _chill_mat: StandardMaterial3D
@@ -518,6 +518,9 @@ func _build_hud() -> void:
 	_cd_bar.max_value = 255
 	cross.add_child(_cd_bar)
 
+	_bash_icon = BashCooldown.new()
+	root.add_child(_bash_icon)
+
 	# bottom left: health
 	var bl := Control.new()
 	bl.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
@@ -712,7 +715,6 @@ func _read_input() -> Dictionary:
 		if Input.is_key_pressed(KEY_E): b |= BTN_PLANT
 		if Input.is_key_pressed(KEY_F): b |= BTN_USE
 		if Input.is_key_pressed(KEY_Q): b |= BTN_CRY
-		if Input.is_key_pressed(KEY_R): b |= BTN_VOLLEY
 		if Input.is_key_pressed(KEY_TAB): b |= BTN_NEXT
 	return {"mx": mx, "my": my, "b": b}
 
@@ -730,6 +732,7 @@ func _physics_process(_dt: float) -> void:
 	if me is Dictionary and me.has("bash"):
 		slam = float(me["bash"]) > _bash_cd + 1.0
 		_bash_cd = float(me["bash"])
+		_bash_icon.set_left(_bash_cd)
 		dash = bool(me["dash"]) and not _dashing
 		_dashing = bool(me["dash"])
 	if slam:  # holding it on raises the shield
@@ -768,9 +771,10 @@ func _on_world() -> void:
 		if kind == 7:
 			Models.set_load(e["node"], ent, (int(u[6]) & Models.FLAG_LOADED) != 0, "ore" if (int(u[7]) & Models.ORDER_ORE) != 0 else "")
 		e["max_hp"] = [40, 60, 400, 40, 30, 80, 60, 240, 320, 200, 110][clampi(kind - 1, 0, 10)]  # kinds 1..11, as in rts_view
+		e["busy"] = (int(u[7]) & 0x0F) == 4
 		e["order"] = (int(u[7]) & 0x0F) % 4  # (4: standing at a job or route)
 		if kind == 4:
-			Construction.builder(e["node"], int(u[7]) == 4 or int(u[7]) == 0)
+			Construction.builder(e["node"], (int(u[7]) & 0x0F) == 4)
 		e["hp_now"] = int(u[3])
 		var winding := (int(u[6]) & FLAG_WINDUP) != 0
 		if bool(e.get("winding", false)) and not winding and e.get("anim") != null:
@@ -1138,7 +1142,7 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 	for o in w.get("objectives", []):
 		var id := int(o[0])
 		var kind := int(o[1])
-		var pos := Vector3(float(o[2]), 0, float(o[3]))
+		var pos := Vector3(float(o[2]), _gy(float(o[2]), float(o[3])), float(o[3]))  # on the ground: a hill lifts it (beasts stood at 0 and waded into hills)
 		var e: Dictionary
 		match kind:
 			1:
@@ -1681,7 +1685,7 @@ func _process(dt: float) -> void:
 			var shake := sin(Time.get_ticks_msec() * 0.045) * 0.09 * float(e["rear"])
 			node.rotation.z = shake + (0.3 if e.get("winded", false) else 0.0)  # winded: listing, spent
 		if e.has("anim") and e["anim"] != null:
-			UnitMotion.drive(e, dt, int(e.get("order", 0)), int(e.get("hp_now", 1)), str(e.get("tag", "")).begins_with("unit4 ") and UnitMotion.at_work(node, _work_sites))
+			UnitMotion.drive(e, dt, int(e.get("order", 0)), int(e.get("hp_now", 1)), e.get("busy", false) and str(e.get("tag", "")).begins_with("unit4 ") and UnitMotion.at_work(node, _work_sites))
 	for f in _fx:
 		f["ttl"] -= dt
 		var n := f["node"] as MeshInstance3D

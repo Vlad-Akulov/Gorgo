@@ -135,7 +135,7 @@ struct HeroState {
     uint8_t dash_ms = 0;     // time left in a bash dash, milliseconds
     uint8_t bash_cd_cs = 0;  // bash cooldown left, centiseconds (0..250)
     uint8_t slow_pct = 0;  // movement slow in percent (0 = none), e.g. inside an Argo turn; the predictor applies it too
-    uint8_t reserved = 0;  // ability cooldowns for the HUD: war cry in the high nibble, volley in the low
+    uint8_t reserved = 0;  // ability cooldowns for the HUD: the war cry in the high nibble
     void pack(std::span<uint8_t> out) const;
     static std::optional<HeroState> unpack(std::span<const uint8_t> in);
 };

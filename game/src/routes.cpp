@@ -11,6 +11,7 @@ namespace gorgo::game {
 
 namespace {
 constexpr float kPlacePick = 5.0f;  // an order this near a place means that place
+constexpr float kPortPick = 12.0f;  // ...the port from farther: its quay and piers are wide
 constexpr int kBlockedTries = 3;    // walks that got no nearer before the place counts as cut off
 }  // namespace
 
@@ -86,7 +87,10 @@ uint32_t Sim::place_at(uint8_t player, Vec2 at) const {
         const float d = distance(at, p);
         if (d <= reach && place_kind(player, id) != PlaceKind::None && (!best || d < best_d)) best = id, best_d = d;
     };
-    if (port_.exists()) consider(port_.id, port_.pos, kPlacePick + 1.0f);
+    if (port_.exists()) {
+        consider(port_.id, port_.pos, kPortPick);
+        if (map_->on_dock(at)) consider(port_.id, port_.pos, 1e9f);  // anywhere along the dock is the port
+    }
     if (shop_.exists()) consider(shop_.id, shop_.pos, config_.trade.shop_reach);
     for (const TradePost& tp : posts_) consider(tp.id, tp.pos, kPlacePick);
     for (const auto& [id, b] : buildings_) consider(id, b.pos, kPlacePick);

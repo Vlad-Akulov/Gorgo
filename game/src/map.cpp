@@ -153,6 +153,7 @@ std::optional<GameMap> GameMap::parse(const Json& json, std::string* error) {
             m.features_.push_back(std::move(feature));
         }
     }
+    m.add_port_blocks();
     return m;
 }
 
@@ -272,6 +273,47 @@ void GameMap::set_terrain(int tx, int ty, char code) {
         solid_count_ -= solids_[i].size();
         solids_[i].clear();
     }
+}
+
+// What stands on the land of the port and stops a walker, where tools/assets/blender/harbour.py draws it: move one,
+// move the other. {along the coast, out to sea (negative: inland), half width, half depth} in metres from the shore;
+// the sea is north on every map that has a port, so along-the-coast runs west and out-to-sea runs north. They are
+// blocks, like buildings, so that walkers find their way round them; unlike buildings they never come down.
+void GameMap::add_port_blocks() {
+    static constexpr float kParts[][4] = {
+        {-13.0f, -10.0f, 4.0f, 2.0f},  // the stoa
+        {8.0f, -2.0f, 1.0f, 1.0f},     // the crane
+        {11.7f, -9.7f, 2.0f, 1.6f},    // amphorae, crates and sacks
+        {18.0f, -9.0f, 0.5f, 1.2f},    // the net frame
+        {-14.6f, -3.6f, 1.64f, 1.3f},  // the shacks
+        {-22.5f, -7.4f, 1.45f, 1.45f},
+        {15.6f, -3.9f, 1.7f, 1.26f},
+        {22.6f, -9.2f, 1.47f, 1.56f},
+        {15.0f, -15.2f, 1.77f, 1.3f}};
+    for (const Feature& f : features_) {
+        const TerrainType* sea = f.type == "port" ? terrain_at_tile(f.tx, f.ty - 1) : nullptr;
+        if (!sea || sea->name != "water") continue;
+        const Vec2 shore = tile_center(f.tx, f.ty) + Vec2{0.0f, -4.0f};
+        for (const auto& part : kParts) fixed_blocks_.push_back({shore + Vec2{-part[0], -part[1]}, {part[2], part[3]}});
+    }
+    blocks_ = fixed_blocks_;
+}
+
+bool GameMap::on_dock(Vec2 p) const {
+    static constexpr float kLine[][2] = {{2.0f, 0.6f}, {1.0f, 7.0f}, {-3.0f, 12.5f}, {-9.0f, 15.5f}};
+    constexpr float kHalf = 2.2f;
+    for (const Feature& f : features_) {
+        const TerrainType* sea = f.type == "port" ? terrain_at_tile(f.tx, f.ty - 1) : nullptr;
+        if (!sea || sea->name != "water") continue;
+        const Vec2 shore = tile_center(f.tx, f.ty) + Vec2{0.0f, -4.0f};
+        for (size_t i = 0; i + 1 < std::size(kLine); ++i) {
+            const Vec2 a = shore + Vec2{-kLine[i][0], -kLine[i][1]}, b = shore + Vec2{-kLine[i + 1][0], -kLine[i + 1][1]};
+            const Vec2 ab = b - a, ap = p - a;
+            const float t = std::clamp((ap.x * ab.x + ap.y * ab.y) / (ab.x * ab.x + ab.y * ab.y), 0.0f, 1.0f);
+            if (distance(p, a + ab * t) <= kHalf) return true;
+        }
+    }
+    return false;
 }
 
 void GameMap::add_solid(Solid s) {

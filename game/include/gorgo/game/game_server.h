@@ -14,6 +14,7 @@
 // they leave the bot takes it back.
 #pragma once
 
+#include <set>
 #include <array>
 #include <map>
 #include <memory>
@@ -140,6 +141,8 @@ private:
     bool pocket_serves(uint8_t owner) const;  // is this player the seat the Argo sails for?
     // The Labyrinth layer, all in maze_server.cpp.
     void maze_reset();
+    void maze_rebuild();
+    std::set<uint32_t> maze_below_;  // the heroes in the Labyrinth at the last tick
     void maze_tick();
     void maze_publish();
     MazeSight maze_sight(uint32_t hero) const;  // for a bot Spartan

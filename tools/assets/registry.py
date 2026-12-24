@@ -5,7 +5,7 @@ Run from anywhere:  python3 tools/assets/gen_assets.py
 
 Format (docs/prototype.md, "Assets"): assets/models/<entity>.glb, 1 unit = 1 m,
 Y up, model faces -Z, origin at ground level at the footprint centre, under 5000
-triangles, at most two flat-colour materials. Builders below are written facing
+triangles, at most two flat-colour materials (more only where an asset asks, with mats=). Builders below are written facing
 +Z for convenience; main() turns them 180 degrees about Y before writing.
 
 Each model has a primary colour (the faction colour, large surfaces) and an
@@ -31,10 +31,10 @@ GOLD = (0.85, 0.68, 0.20)
 ASSETS = []
 
 
-def asset(name, faction, role, primary, accent, radius, prototype0=False, floating=False):
+def asset(name, faction, role, primary, accent, radius, prototype0=False, floating=False, mats=2):
     def deco(fn):
         ASSETS.append(dict(name=name, faction=faction, role=role, primary=primary,
-                           accent=accent, radius=radius, p0=prototype0, floating=floating, fn=fn))
+                           accent=accent, radius=radius, p0=prototype0, floating=floating, mats=mats, fn=fn))
         return fn
     return deco
 

@@ -178,7 +178,7 @@ void Sim::init_trade() {
     }
 }
 
-// The berth is the water tile nearest the port; the lane runs from it to the farthest water within reach of a voyage.
+// The berth is the nearest water tile clear of the port's piers; the lane runs from it to the farthest water within reach of a voyage.
 void Sim::chart_sea_lane() {
     sea_lane_.clear();
     const int w = map_->width(), h = map_->height();
@@ -187,7 +187,11 @@ void Sim::chart_sea_lane() {
     float best = 1e30f;
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x)
-            if (wet(x, y) && distance(map_->tile_center(x, y), port_.pos) < best) best = distance(map_->tile_center(x, y), port_.pos), berth = y * w + x;
+            if (wet(x, y)) {
+                // (water closer in than the pier heads counts as far off: it serves only if there is nothing better)
+                const float d = distance(map_->tile_center(x, y), port_.pos), rank = d < 20.0f ? d + 1000.0f : d;
+                if (rank < best) best = rank, berth = y * w + x;
+            }
     if (berth < 0) return;
     const int reach = std::max(2, int(96.0f / map_->tile_size()));
     std::vector<int> from(size_t(w) * size_t(h), -1), steps(size_t(w) * size_t(h), -1), open{berth};

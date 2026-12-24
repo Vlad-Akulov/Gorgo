@@ -12,9 +12,18 @@ the same 41 x 41 cell grid as before, so the tile map, the Minotaur and Ariadne'
   again 3 minutes later in a different room. The rewards are guesses (`GameServerConfig::maze_exit_*`).
 - The four Thread shard vaults sit in rooms near the corners; the gates and the Heart are as before.
 
+## A new one on every visit
+
+As a hero walks in, the whole Labyrinth is built again (`MazeHost::regenerate`): rooms, hallways, which room holds what,
+the traps, the way out's room, and every den beast back whole in a new den. The Minotaur keeps the strength it had and
+starts from its post. While another hero is below nothing is rebuilt round them. Units the Gods cast down are set on the
+nearest open floor. What does not change: the gates, which of the four shard vaults have already been emptied (or a hero
+could collect adamantium again every visit), the chamber's once-only reward and the way out's 3 minute rest. There are 16
+buildings per match, taken in turn; the number travels with the hallway bits.
+
 ## What is in the rooms
 
-Which rooms are which is dealt out from the match seed; the rest are quiet.
+Which rooms are which is dealt out from the match seed and the visit; the rest are quiet.
 
 - **6 dens.** A lion or a werewolf that only sees through open floor. Javelins kill it and it pays as outside (silver,
   Kleos, pelts, goods), then returns.
@@ -62,7 +71,7 @@ Hallways are roofed with timber beams, with a studded lintel over every mouth in
 
 ## How clients stay in step
 
-The layout is a pure function of the match seed and the 84 open-hallway bits. The bits travel in one objective row
+The layout is a pure function of the match seed, the building's number and the 84 open-hallway bits. The bits travel in one objective row
 (`kObjShift`); the C++ client rebuilds its prediction map from them and the bridge sends Godot a new `maze` message.
 The exit is objective row `kObjExit`. `fair_labyrinth` still supplies which corner shafts are open.
 

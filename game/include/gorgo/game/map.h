@@ -97,6 +97,8 @@ public:
         Vec2 pos;
         float radius = 0;
     };
+    // Is `p` on the timber dock that runs out from the port (where the map's port faces the sea)?
+    bool on_dock(Vec2 p) const;
     void add_solid(Solid s);
     // Is `p` inside the trunk or wall of one of them? Shots stop there.
     bool in_solid(Vec2 p) const;
@@ -105,7 +107,10 @@ public:
     struct Block {
         Vec2 pos, half;
     };
-    void set_blocks(std::vector<Block> blocks) { blocks_ = std::move(blocks); }
+    void set_blocks(std::vector<Block> blocks) {  // what has been built this tick, on top of what the map itself has
+        blocks.insert(blocks.end(), fixed_blocks_.begin(), fixed_blocks_.end());
+        blocks_ = std::move(blocks);
+    }
     // Pushes a circle of `radius` at `p` out of any solid or block it overlaps.
     Vec2 push_out(Vec2 p, float radius) const;
     // Whether a walker of `radius` there stands in a building. (push_out cannot tell: between two that overlap, each
@@ -167,6 +172,8 @@ private:
     // The way from `from` to `to` among buildings, on a half-metre grid near the two. Empty if there is none.
     std::vector<Vec2> detour(Vec2 from, Vec2 to, float radius) const;
     std::vector<Block> blocks_;
+    std::vector<Block> fixed_blocks_;  // the port's warehouse, shacks and cargo
+    void add_port_blocks();            // if the port stands on the water
     bool crosses_block(Vec2 a, Vec2 b, float radius) const;
     size_t solid_count_ = 0;
     std::array<bool, 256> in_legend_{};

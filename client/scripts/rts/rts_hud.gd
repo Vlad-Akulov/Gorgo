@@ -48,6 +48,7 @@ var banner: Label
 var idle_button: Button
 var info_label: Label
 var hint_label: Label
+const HIRE_HELP := "Pay Corinth for a guard of your own (two at most). He takes no room under your population cap: right click a Trader to have them walk with it."
 var sow_hint: Label     # says what the panel is for, and why a button is greyed out
 var shop_row: Control   # the shop buttons, shown only while a unit stands at the shop
 var goal_label: Label   # the objective, shown for the first minute
@@ -275,7 +276,7 @@ func _ready() -> void:
 	hire_button = Button.new()
 	hire_button.text = "I Hire guard\n120 silver"
 	hire_button.custom_minimum_size = Vector2(104, 42)
-	hire_button.tooltip_text = "Pay Corinth for a guard of your own (two at most). He takes no room under your population cap: right click a Trader to have him walk with it."
+	hire_button.tooltip_text = HIRE_HELP
 	hire_button.pressed.connect(func(): view.hire_guard())
 	drow.add_child(hire_button)
 	var go := Button.new()
@@ -436,6 +437,9 @@ func _refresh() -> void:
 	rations_button.visible = not view.athens and view.is_tiered()
 	if not view.athens:
 		hire_button.visible = view.is_scarce()
+	var hire_no: String = view.hire_why()
+	hire_button.disabled = hire_no != ""
+	hire_button.tooltip_text = hire_no if hire_no != "" else HIRE_HELP
 	rations_button.text = "J Grain\n%s" % ("to the army" if int(view.match_state().get("rations", 0)) == 1 else "to the port")
 	var capped: bool = pop_cap > 0 and pop >= pop_cap
 	pop_label.visible = pop_cap > 0
@@ -485,32 +489,7 @@ func _refresh() -> void:
 	var queued: int = int(field.get("queued", 0)) if not field.is_empty() else 0
 	var season_n := int((view._world.get("shop", {}) as Dictionary).get("season", 3)) if view._world.get("shop", null) is Dictionary else 3
 	for s in (SOW_ATHENS if view.athens else SOW):
-		var why := ""
-		var field_k: Dictionary = view.field_for(s.kind) if view.is_tiered() else field
-		if view.is_tiered() and field_k.is_empty():
-			var home: int = view.raised_at(s.kind)
-			why = "%s is raised at the %s: build one (%s)." % [s.name, view.building_name(home), {2: "B", 5: "N", 6: "M", 8: "N"}[home]]
-			why += " Click a Worker to build."
-		elif view.is_tiered() and int(field_k.queued) >= 4:
-			why = "That building's queue is full (4)."
-		elif s.kind == 9 and int(field_k.get("stock", 0)) <= 0:
-			why = "A Hoplite needs an Arm: haul Grain from a Farm to the Workshop and wait."
-		elif field.is_empty() and not view.is_tiered():
-			why = "You have no tooth field. Press B to build one."
-		elif not view.is_tiered() and field.get("building", false):
-			why = "This tooth field is still being raised."
-		elif not view.has_room(s.kind):
-			why = "Population cap reached (%d/%d)." % [pop, pop_cap]
-		elif not view.is_tiered() and queued >= 4:
-			why = "This tooth field's queue is full (4)."
-		elif _locked(s.kind, me, season_n):
-			why = "%s: %s" % [s.name, _locked_why(s.kind)]
-		elif bronze < view.unit_price(s.kind)[0]:
-			why = "Not enough %s: %s costs %d, you have %d." % [view.coin(), s.name, view.unit_price(s.kind)[0], bronze]
-		elif view.unit_price(s.kind).size() > 2 and int(me.get("adamant", 0)) < 1:
-			why = "%s needs adamantium: the Spartan brings it out of the Labyrinth and sells it." % s.name
-		elif view.unit_price(s.kind)[1] > int(me.get("wood", 0)) and int(me.get("arms", 0)) == 0:
-			why = "Not enough wood: %s needs %d (build a sawmill)." % [s.name, view.unit_price(s.kind)[1]]
+		var why := sow_why(s.kind)
 		sow_buttons[s.kind].disabled = why != ""
 		sow_buttons[s.kind].text = "%s %s\n%s" % [s.key, s.name, view.price_text(view.unit_price(s.kind))]  # (the economy is only known once the world arrives)
 		sow_buttons[s.kind].tooltip_text = why
@@ -604,6 +583,42 @@ func _update_shop(me: Dictionary, bronze: int) -> void:
 
 ## Troops that are not available yet: Shieldwalls and Brutes need their drill in the build-up (the shop sells them),
 ## Slingers and Drummers arrive when the build-up ends (season 3).
+## Why this troop cannot be ordered now, "" if it can. The button's tooltip and the key's message say the same.
+func sow_why(kind: int) -> String:
+	var me: Dictionary = view.me()
+	var season := int((view._world.get("shop", {}) as Dictionary).get("season", 3)) if view._world.get("shop", null) is Dictionary else 3
+	var name := ""
+	for s in (SOW_ATHENS if view.athens else SOW):
+		if s.kind == kind:
+			name = s.name
+	var field: Dictionary = view.field_for(kind) if view.is_tiered() else view.active_field()
+	var price: Array = view.unit_price(kind)
+	if field.is_empty():
+		if not view.is_tiered():
+			return "You have no tooth field. Press B to build one."
+		var home: int = view.raised_at(kind)
+		if view.raising(home):
+			return "The %s is still being built." % view.building_name(home)
+		return "%s is raised at the %s: build one (%s). Click a Worker to build." % [name, view.building_name(home), {2: "B", 5: "N", 6: "M", 8: "N"}[home]]
+	if not view.is_tiered() and field.get("building", false):
+		return "This tooth field is still being raised."
+	if _locked(kind, me, season):
+		return "%s: %s" % [name, _locked_why(kind)]
+	if int(field.get("queued", 0)) >= 4:
+		return "That building's queue is full (4)."
+	if kind == 9 and int(field.get("stock", 0)) <= 0:
+		return "A Hoplite needs an Arm: haul Grain from a Farm to the Workshop and wait."
+	if not view.has_room(kind):
+		return "Population cap reached (%d/%d)." % [int(me.get("pop", 0)), int(me.get("pop_cap", 0))]
+	if int(me.get("bronze", 0)) < price[0]:
+		return "Not enough %s: %s costs %d, you have %d." % [view.coin(), name, price[0], int(me.get("bronze", 0))]
+	if price.size() > 2 and int(me.get("adamant", 0)) < price[2]:
+		return "%s needs adamantium: the Spartan brings it out of the Labyrinth and sells it." % name
+	if int(price[1]) > int(me.get("wood", 0)) and int(me.get("arms", 0)) == 0:
+		return "Not enough wood: %s needs %d (build a sawmill)." % [name, price[1]]
+	return ""
+
+
 func _locked(kind: int, me: Dictionary, season: int) -> bool:
 	if view.athens:
 		return false

@@ -60,19 +60,25 @@ std::shared_ptr<const GameMap> build_maze_map(const labyrinth::fair::Layout& l, 
     return std::make_shared<const GameMap>(std::move(*m));
 }
 
-labyrinth::fair::Layout maze_layout(uint64_t match_seed, uint32_t season, const rooms::Links& links) {
-    return rooms::build(match_seed, labyrinth::fair::generate(match_seed, season).shaft_open, links);
+uint64_t maze_seed(uint64_t match_seed, uint8_t build) { return match_seed ^ (uint64_t(build) * 0xD1B54A32D192ED03ull); }
+
+labyrinth::fair::Layout maze_layout(uint64_t match_seed, uint32_t season, const rooms::Links& links, uint8_t build) {
+    return rooms::build(maze_seed(match_seed, build), labyrinth::fair::generate(match_seed, season).shaft_open, links);
 }
 
-void links_to_row(const rooms::Links& links, NodeState& row) {
+// The 84 hallway bits leave the top four of the last byte free for the building's number.
+static_assert(rooms::kLinks <= 84);
+void links_to_row(const rooms::Links& links, NodeState& row, uint8_t build) {
     row.x_cm = int32_t(uint32_t(links.lo)), row.y_cm = int32_t(uint32_t(links.lo >> 32));
-    row.progress = uint8_t(links.hi), row.reserved[0] = uint8_t(links.hi >> 8), row.reserved[1] = uint8_t(links.hi >> 16);
+    row.progress = uint8_t(links.hi), row.reserved[0] = uint8_t(links.hi >> 8), row.reserved[1] = uint8_t(((links.hi >> 16) & 15) | (build << 4));
 }
+
+uint8_t build_from_row(const NodeState& row) { return uint8_t(row.reserved[1] >> 4); }
 
 rooms::Links links_from_row(const NodeState& row) {
     rooms::Links l;
     l.lo = uint64_t(uint32_t(row.x_cm)) | (uint64_t(uint32_t(row.y_cm)) << 32);
-    l.hi = uint32_t(row.progress) | (uint32_t(row.reserved[0]) << 8) | (uint32_t(row.reserved[1]) << 16);
+    l.hi = uint32_t(row.progress) | (uint32_t(row.reserved[0]) << 8) | (uint32_t(row.reserved[1] & 15) << 16);
     return l;
 }
 
@@ -128,7 +134,8 @@ uint64_t draw(uint64_t& s) {
 }  // namespace
 
 // Never deals a feature to the chamber, a room a gate or shaft opens into, or a vault room.
-RoomPlan maze_room_plan(uint64_t match_seed, uint32_t season) {
+RoomPlan maze_room_plan(uint64_t match_seed, uint32_t season, uint8_t build) {
+    match_seed = maze_seed(match_seed, build);
     RoomPlan p;
     p.rng = match_seed * 0x9E3779B97F4A7C15ull + season + 0x5851F42D4C957F2Dull;
     const int last = rooms::kRooms - 1;
@@ -177,18 +184,44 @@ Vec2 room_pos(int room) {
 
 MazeHost::MazeHost(uint64_t match_seed, uint32_t season, bool with_hades)
     : hades_(with_hades), layout_(maze_layout(match_seed, season, rooms::initial(match_seed, season))), graph_(layout_), map_(build_maze_map(layout_, with_hades)), match_seed_(match_seed), layout_season_(season) {
+    shafts_ = layout_.shaft_open;
     links_ = rooms::initial(match_seed, season);
     minotaur_ = std::make_unique<labyrinth::Minotaur>(&graph_, minotaur_config(), match_seed ^ season);
-    RoomPlan plan = maze_room_plan(match_seed, season);
+    furnish();
+}
+
+void MazeHost::furnish() {
+    RoomPlan plan = maze_room_plan(match_seed_, layout_season_, build_);
     rng_ = plan.rng;
     plan_ = plan;
     vault_rooms_ = plan.vaults;
-    for (int room : vault_rooms_) vaults_.push_back({room_pos(room), false});
+    std::vector<bool> taken;
+    for (const Vault& v : vaults_) taken.push_back(v.taken);
+    vaults_.clear(), shrines_.clear(), hoards_.clear(), feature_rooms_.clear();
+    for (size_t i = 0; i < vault_rooms_.size(); ++i) vaults_.push_back({room_pos(vault_rooms_[i]), i < taken.size() && taken[i]});
     den_rooms_ = plan.dens;
     for (int room : plan.shrines) shrines_.push_back({room_pos(room), 0, {}});
     for (int room : plan.hoards) hoards_.push_back({room_pos(room), false});
     for (const auto* list : {&plan.dens, &plan.shrines, &plan.hoards, &plan.traps}) feature_rooms_.insert(feature_rooms_.end(), list->begin(), list->end());
     move_exit();
+}
+
+void MazeHost::regenerate() {
+    build_ = uint8_t((build_ + 1) % kMazeBuilds);
+    const uint64_t seed = maze_seed(match_seed_, build_);
+    const unsigned level = minotaur_->level();
+    links_ = rooms::initial(seed, layout_season_);
+    layout_ = rooms::build(seed, shafts_, links_);
+    graph_ = labyrinth::NavGraph(layout_);
+    map_ = build_maze_map(layout_, hades_);
+    ++respawns_;
+    minotaur_ = std::make_unique<labyrinth::Minotaur>(&graph_, minotaur_config(), seed ^ (uint64_t(respawns_) << 32));
+    while (minotaur_->level() < level) minotaur_->fail_attempt();
+    den_state_ = {};
+    sealed_ = -1, seal_left_ = 0, sealed_den_ = kByGods, chamber_rest_ = 0;
+    resting_.clear(), gazing_.clear(), in_room_.clear();
+    beat_ = 0;
+    furnish();
 }
 
 std::vector<Vec2> MazeHost::traps() const {
@@ -240,7 +273,7 @@ void MazeHost::shift(const std::vector<Body>& heroes, float keep_m) {
 
 void MazeHost::apply(const rooms::Links& links) {
     links_ = links;
-    layout_ = rooms::build(match_seed_, layout_.shaft_open, links_);
+    layout_ = rooms::build(maze_seed(match_seed_, build_), shafts_, links_);
     graph_ = labyrinth::NavGraph(layout_);
     map_ = build_maze_map(layout_, hades_);
     minotaur_->relayout();

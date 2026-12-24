@@ -291,8 +291,8 @@ TEST(predictor_does_not_stick_on_a_position_rounded_into_the_edge) {
 
 // On a perfect link the replay has nothing to correct. The bash starts on the press of the button, so the replay needs
 // to know whether the server had already seen it held; it once read that bit from the ability cooldowns, and pulled
-// the hero back up to 0.7 m after using the volley and then bashing.
-TEST(predictor_replays_a_held_bash_after_the_volley_without_corrections) {
+// the hero back up to 0.7 m after using an ability and then bashing.
+TEST(predictor_replays_a_held_bash_after_the_war_cry_without_corrections) {
     auto map = arena();
     MemoryNetwork net;
     const Address server_addr = Address::ipv4(10, 0, 0, 1, 7000);
@@ -314,7 +314,7 @@ TEST(predictor_replays_a_held_bash_after_the_volley_without_corrections) {
         in.move_y = 127;
         in.yaw = uint16_t((i / 90) * 16384);  // a square, so no wall holds the hero for long
         const int beat = i % 200;
-        in.buttons = beat == 30 ? kBtnVolley : (beat >= 40 && beat < 120 ? kBtnBash : 0);
+        in.buttons = beat == 30 ? kBtnCry : (beat >= 40 && beat < 120 ? kBtnBash : 0);
         client.set_input(in);
         client.update(now);
         server.update(now);

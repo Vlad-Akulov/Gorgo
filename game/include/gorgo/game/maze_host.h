@@ -40,11 +40,16 @@ std::vector<Vec2> default_maze_gates(const GameMap& map, size_t n);
 
 // The tile map of a layout. Never null for a valid layout.
 std::shared_ptr<const GameMap> build_maze_map(const labyrinth::fair::Layout& layout, bool with_hades = false);
+// The Labyrinth is built anew for each visit. Which building this is travels as a number, 0..15; this is the seed its
+// rooms, hallways and contents come from (the match's own for the first). The corner shafts, and so the gates, never change.
+inline constexpr uint8_t kMazeBuilds = 16;
+uint64_t maze_seed(uint64_t match_seed, uint8_t build);
 // The room-and-hallway layout (world/labyrinth/rooms.h) for a match with these hallways open. Server and client both.
-labyrinth::fair::Layout maze_layout(uint64_t match_seed, uint32_t season, const labyrinth::rooms::Links& links);
-// The open hallways as they travel in their objective row (schema.h kObjShift).
-void links_to_row(const labyrinth::rooms::Links& links, NodeState& row);
+labyrinth::fair::Layout maze_layout(uint64_t match_seed, uint32_t season, const labyrinth::rooms::Links& links, uint8_t build = 0);
+// The open hallways and the building's number as they travel in their objective row (schema.h kObjShift).
+void links_to_row(const labyrinth::rooms::Links& links, NodeState& row, uint8_t build = 0);
 labyrinth::rooms::Links links_from_row(const NodeState& row);
+uint8_t build_from_row(const NodeState& row);
 // What each of the 49 rooms is, dealt from the match seed and season: the server fills them, the clients dress them.
 enum class RoomKind : uint8_t {
     Chamber, Door, Vault, Den, Shrine, Treasure,
@@ -56,7 +61,7 @@ struct RoomPlan {
     std::vector<int> vaults, dens, shrines, hoards, traps;  // room indices, in the order the server numbers them
     uint64_t rng = 0;                                // the deal's state afterwards, for the server's later draws
 };
-RoomPlan maze_room_plan(uint64_t match_seed, uint32_t season);
+RoomPlan maze_room_plan(uint64_t match_seed, uint32_t season, uint8_t build = 0);
 // The entrance cells in a fixed order: gate N, gate S, then each open shaft (NW, NE, SE, SW).
 std::vector<MazeCell> maze_entrances(const labyrinth::fair::Layout& layout);
 
@@ -64,6 +69,10 @@ class MazeHost {
 public:
     MazeHost(uint64_t match_seed, uint32_t season, bool with_hades = false);
 
+    // A new Labyrinth: other rooms, hallways and contents, a Minotaur as strong as before at its post. What stays: the
+    // gates, which shard vaults have been taken, who has been paid for the chamber, and the way out's rest.
+    void regenerate();
+    uint8_t build_number() const { return build_; }
     const labyrinth::fair::Layout& layout() const { return layout_; }
     std::shared_ptr<const GameMap> map() const { return map_; }
     // World-frame (shifted) position of every entrance, in maze_entrances() order.
@@ -169,6 +178,9 @@ public:
 
 private:
     bool hades_ = false;  // the trial layer is stamped beside the maze (hades.h)
+    uint8_t build_ = 0;
+    std::array<bool, 4> shafts_{};
+    void furnish();  // the rooms' contents for this building
     // Redraws the hallways that no hero can see.
     void shift(const std::vector<Body>& heroes, float keep_m);
     void move_exit();
@@ -203,7 +215,8 @@ private:
     std::unique_ptr<labyrinth::Minotaur> minotaur_;
     std::set<uint32_t> rewarded_;
     std::vector<Vault> vaults_;
-    uint64_t match_seed_ = 0, layout_season_ = 0;
+    uint64_t match_seed_ = 0;
+    uint32_t layout_season_ = 0;
     uint32_t respawns_ = 0;
 };
 

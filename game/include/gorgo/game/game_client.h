@@ -64,6 +64,7 @@ class GameClient {
 public:
     // Which Labyrinth hallways are open now.
     const labyrinth::rooms::Links& maze_links() const { return maze_links_; }
+    uint8_t maze_build() const { return maze_build_; }
     GameClient(net::Transport& transport, const GameClientConfig& config);
 
     void connect(const net::Address& server, double now);
@@ -134,6 +135,7 @@ private:
     std::shared_ptr<GameMap> ground_;
     void refresh_ground();
     labyrinth::rooms::Links maze_links_;
+    uint8_t maze_build_ = 0;
     uint32_t input_seq_ = 0;
     std::vector<Event> events_;
     std::vector<CommandResult> results_;

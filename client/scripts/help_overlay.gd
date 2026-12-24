@@ -17,7 +17,7 @@ const SPARTA := {
 		["Tab", "Next weapon you own"],
 		["E", "Plant a Standard (two at most, 20 m apart)"],
 		["F", "Go in or out of the Labyrinth at a gate"],
-		["Q / R", "War cry (roots Thebans near you) / javelin volley"],
+		["Q", "War cry (roots Thebans near you)"],
 		["T", "Trade: at the Exchange sell, buy upgrades and weapons with the mouse; posts, the dock and Traders buy goods"],
 		["1-4 while fallen", "Stand up: home, port, Exchange, map edge"],
 		["` (left of 1)", "Relations: friend, neutral or enemy toward each faction"],

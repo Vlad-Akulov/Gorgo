@@ -45,7 +45,6 @@ var _weapon: Label
 var _abilities: Label
 
 const CRY_COOLDOWN := 25.0     # seconds, game/include/gorgo/game/sim.h AbilityConfig
-const VOLLEY_COOLDOWN := 12.0
 var _sale_at := -10000  # when the passing note below was set (ms)
 var _sale_note := ""
 var _bars := 0  # adamantium in hand, to notice the moment one is won
@@ -191,11 +190,9 @@ func _process(dt: float) -> void:
 		queue_redraw()
 		return
 	var hp := Vector2(float(hero[1]), float(hero[2]))
-	if hero.size() > 12:  # [..., reserved]: high nibble war cry, low nibble volley (15 = just used)
-		var packed := int(hero[12])
-		var cry := (packed >> 4) & 15
-		var vol := packed & 15
-		_abilities.text = "Q  War cry  %s     R  Volley  %s     Shift  Bash" % ["ready" if cry == 0 else "%d s" % ceili(cry / 15.0 * CRY_COOLDOWN), "ready" if vol == 0 else "%d s" % ceili(vol / 15.0 * VOLLEY_COOLDOWN)]
+	if hero.size() > 12:  # [..., reserved]: the war cry's cooldown in the high nibble (15 = just used)
+		var cry := (int(hero[12]) >> 4) & 15
+		_abilities.text = "Q  War cry  %s" % ("ready" if cry == 0 else "%d s" % ceili(cry / 15.0 * CRY_COOLDOWN))
 	var dead := (int(hero[7]) & 8) != 0 or int(hero[6]) <= 0
 	if dead:
 		_prompt.text = _spawn_menu(int(me.get("spawn_danger", 0)))  # under the large countdown

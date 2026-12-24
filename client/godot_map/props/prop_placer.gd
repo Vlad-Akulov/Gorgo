@@ -51,6 +51,11 @@ static func place(m: MapData, scatter: MapScatter = null, water_roads: WaterRoad
 	_features(m, out)
 	if water_roads != null:
 		out.append_array(FloraPlacer.place(m, water_roads))
+	# The port is its own piece of work (landmarks.gd): nothing else is strewn over it.
+	for f in m.features:
+		if f["type"] == "port":
+			var at: Vector2 = f["position"]
+			out = out.filter(func(p: Dictionary) -> bool: return Vector2(p["pos"].x, p["pos"].z).distance_to(at) > PORT_CLEAR_M)
 	# A generated map says itself where the solid things stand: the server stops walkers at exactly these.
 	if m.lists_props:
 		out = out.filter(func(p: Dictionary) -> bool: return not SOLID.has(p["entity"]))
@@ -169,6 +174,7 @@ static func _clearance(m: MapData, p: Vector2, tx: int, ty: int) -> float:
 ## reads these circles from maps/<name>.solids.json (written by godot_map/export_solids.gd from this very list).
 const SOLID := {"cypress_flame": 1.0, "olive_mature": 0.35, "oak_small": 0.9, "oak_holm": 1.2, "pine_stone": 0.4,
 	"column_ruin": 0.5, "cover_low": 0.8, "athenian_house": 2.3, "watch_tower": 1.6}
+const PORT_CLEAR_M := 24.0
 const UNIT_GAP := 1.3   # room between two solids for anything to pass
 # Where default_maze_gates (maze_host.cpp) puts the doors on proto0, in tiles; a test there keeps them clear.
 const GATE_TILES := [Vector2(6.5, 24.5), Vector2(54.5, 37.5), Vector2(15.5, 18.5), Vector2(49.5, 16.5), Vector2(15.5, 47.5), Vector2(49.5, 47.5)]

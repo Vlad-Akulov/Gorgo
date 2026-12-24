@@ -19,7 +19,8 @@ std::string welcome_json(const Welcome& w);
 // the entrance cells (gate N, gate S, then open shafts) and the portals as [surface x, surface y, inside x, inside y] in world metres (inside is already shifted by kMazeWorldX).
 // Empty when the server has no maze.
 // `links`: the hallways open now; null for the ones the match started with.
-std::string maze_json(const Welcome& w, const GameMap& surface, const labyrinth::rooms::Links* links = nullptr);
+std::string maze_json(const Welcome& w, const GameMap& surface, const labyrinth::rooms::Links* links = nullptr,
+                      uint8_t build = 0);
 std::string events_json(const std::vector<Event>& events);
 std::string cmd_result_json(CommandResult r);
 // Bump with any change to the JSON below that Godot must follow (client/scripts/net.gd has the same number).

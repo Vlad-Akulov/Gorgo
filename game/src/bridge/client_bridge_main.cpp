@@ -143,6 +143,7 @@ int main(int argc, char** argv) {
     std::string map_file;   // the name Godot loads the match's map by
     std::string maze_text;  // the Labyrinth message, rebuilt when its hallways move
     labyrinth::rooms::Links maze_text_links;
+    uint8_t maze_text_build = 0;
     double last_input_sent = 0, last_world = 0, last_status = -10;
     uint32_t last_tick = ~0u;
     std::optional<DenyReason> last_denied;
@@ -253,9 +254,10 @@ int main(int argc, char** argv) {
             Welcome told = *client.welcome();
             if (told.map == kFreshMapName) told.map = map_file;
             send_text(bridge::welcome_json(told));
-            if (surface_map && client.welcome()->maze && (maze_text.empty() || !(maze_text_links == client.maze_links()))) {
+            if (surface_map && client.welcome()->maze && (maze_text.empty() || !(maze_text_links == client.maze_links()) || maze_text_build != client.maze_build())) {
                 maze_text_links = client.maze_links();
-                maze_text = bridge::maze_json(*client.welcome(), *pristine_map, &maze_text_links);
+                maze_text_build = client.maze_build();
+                maze_text = bridge::maze_json(*client.welcome(), *pristine_map, &maze_text_links, maze_text_build);
             }
             if (!maze_text.empty()) send_text(maze_text);
             sent_welcome = true;

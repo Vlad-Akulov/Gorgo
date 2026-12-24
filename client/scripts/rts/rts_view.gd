@@ -30,6 +30,7 @@ const MAX_HP := {"unit1": 40, "unit2": 60, "unit3": 400, "unit4": 40, "unit5": 3
 const KIND_RADIUS := {9: 0.5, 1: 0.4, 2: 0.55, 3: 0.8, 4: 0.4, 5: 0.4, 6: 0.5, 7: 0.45, 8: 0.5, 11: 0.4}
 const OWN_COLOR := Color(0.62, 0.35, 0.85)
 const ENEMY_COLOR := Color(0.85, 0.15, 0.12)
+const ContextMenuScript := preload("res://scripts/rts/context_menu.gd")
 const BUILD_COST := 90
 const BUILD_RANGE_M := 30.0   # a new field must be this close to one of our fields or units
 const MAX_FIELDS := 4
@@ -560,12 +561,16 @@ func _on_command_result(r) -> void:
 		"cannot_afford" when seat == Net.FACTION_MERCHANTS and side_panel.sale_refused() != "": hud.toast(side_panel.sale_refused())
 		"cannot_afford": hud.toast("Not enough Silver" if seat == Net.FACTION_MERCHANTS else "Not enough resources")
 		"queue_full" when Time.get_ticks_msec() - _job_sent_at < 2000 and ents.has(_job_sent): hud.toast(full_text(_job_sent))
+		"not_allowed", "invalid" when Time.get_ticks_msec() - _signed_at < 1000 and pact_why() != "": hud.toast(pact_why())
+		"out_of_reach" when Time.get_ticks_msec() - _hired_at < 1000: hud.toast("Walk one of your own up to them first")
+		"not_allowed" when Time.get_ticks_msec() - _hired_at < 1000: hud.toast("Corinth is your enemy: nobody there will hire on with you")
 		"queue_full": hud.toast("Your city already keeps two hired blades" if Time.get_ticks_msec() - _hired_at < 1000 else "Queue is full")
 		"population_cap": hud.toast("Population cap reached")
 		"locked": hud.toast("Not unlocked yet")
 		"out_of_reach": hud.toast("Send a unit to the Exchange first (G)")
 		"shop_closed": hud.toast("The Exchange is shut")
-		"on_cooldown": hud.toast("That power is still resting")
+		"on_cooldown" when side_panel != null: hud.toast("Too soon after the last festival: the port rests a minute between them")
+		"on_cooldown": hud.toast("That is still resting")
 		"not_allowed", "invalid":
 			if side_panel != null and side_panel.has_method("refusal") and side_panel.refusal() != "":  # (the Merchants' counter sits here too)
 				hud.toast(side_panel.refusal())
@@ -614,8 +619,9 @@ func _on_world(w) -> void:
 		var ore := (int(row[7]) & Models.ORDER_ORE) != 0
 		var order := int(row[7]) & 0x0F  # 4: standing, but a Worker with a job or a Trader with a route
 		e["order"] = 0 if order == 4 else order
+		e["busy"] = order == 4
 		if kind == 4:
-			Construction.builder(e.node, order == 4 or order == 0)
+			Construction.builder(e.node, order == 4)  # only one told to build it holds a hammer
 		e["idle"] = own and kind in [4, 7] and order == 0  # standing with nothing to do: it is waiting to be told
 		if kind == 7:
 			Models.set_load(e.node, Models.unit_entity(kind, owner), (int(row[6]) & Models.FLAG_LOADED) != 0, "ore" if ore else "")
@@ -928,6 +934,14 @@ func coin() -> String:
 
 const WORKER_ROOM := 3  # Workers a mine, Sawmill or Farm can use (sim_tuning.h, workers_per_sawmill and _farm)
 const ELITE_ROOM := 6  # places past the cap kept for adamantium troops (scarce_elite_room in game/include/gorgo/game/sim.h)
+
+## One of ours of this kind is going up and not finished.
+func raising(bk: int) -> bool:
+	for id in ents:
+		var e = ents[id]
+		if e.own and e.get("building", false) and int(e.kind) == bk:
+			return true
+	return false
 
 ## Is there a place in the city for one more of this kind?
 func has_room(kind: int) -> bool:
@@ -1458,7 +1472,7 @@ func _process(dt: float) -> void:
 		if e.group == "unit" or e.group == "hero":
 			n.rotation.y = lerp_angle(n.rotation.y, _yaw_for(e.heading), 1.0 - exp(-12.0 * dt))
 		if e.group == "unit":
-			UnitMotion.drive(e, dt, int(e.order), int(e.hp), int(e.kind) == 4 and UnitMotion.at_work(n, _work_sites))
+			UnitMotion.drive(e, dt, int(e.order), int(e.hp), int(e.kind) == 4 and e.get("busy", false) and UnitMotion.at_work(n, _work_sites))
 		e.ring.visible = selected.has(id) or (e.group == "field" and selected_field == id) or (e.group == "sawmill" and int(inspected.get("id", 0)) == id)
 		if e.group == "unit" and e.own:
 			_doctrine_mark(e, standing)
@@ -1790,10 +1804,11 @@ func _pick_place(screen: Vector2) -> Dictionary:
 			best_d = d
 	if not best.is_empty():
 		return best
-	for spot in [["port", _world.get("port", null), 6.0], ["exchange", _world.get("shop", null), 8.0]]:
+	for spot in [["port", _world.get("port", null), 12.0], ["exchange", _world.get("shop", null), 8.0]]:
 		if spot[1] is Dictionary:
 			var p := Vector2(float(spot[1].get("x", 0)), float(spot[1].get("y", 0)))
-			if p.distance_to(at) <= float(spot[2]):
+			var docked: bool = spot[0] == "port" and _trade_marks.has("port") and Landmarks.on_dock(_trade_marks["port"], at)
+			if p.distance_to(at) <= float(spot[2]) or docked:
 				return {"what": spot[0], "at": Vector3(p.x, _gy(p.x, p.y), p.y)}
 	return {}
 
@@ -1981,11 +1996,32 @@ func market_policy() -> void:
 		net.send_command({"t": "cmd", "type": "trade", "act": 27 if int(match_state().get("market_first", 0)) == 1 else 28})
 
 ## Sign the pact on offer between the two cities.
+var _signed_at := -10000  # when O was last pressed (ms), so that a refusal can say why nothing was signed
 var _hired_at := -10000  # when I was last pressed (ms), so that a refusal can say what was full
+
+## Why a city cannot hire a blade from the Merchants now, "" if it can (the key, the button and the menu all say this).
+func hire_why(knife := false) -> String:
+	if _at_war(Net.FACTION_MERCHANTS):
+		return "Corinth is your enemy: nobody there will hire on with you."
+	var have := 0
+	for id in ents:
+		var e = ents[id]
+		if e.own and e.group == "unit" and int(e.kind) in [8, 11]:
+			have += 1
+	if have >= ContextMenuScript.MAX_HIRED:
+		return "Your city already keeps two hired blades."
+	var cost: int = ContextMenuScript.KNIFE_COST if knife else ContextMenuScript.HIRE_COST
+	if int(me().get("bronze", 0)) < cost:
+		return "A %s costs %d Silver, you have %d." % ["cutthroat" if knife else "mercenary", cost, int(me().get("bronze", 0))]
+	return ""
 
 ## A city hires one of the Merchants' guards: its own to command, outside the population cap.
 func hire_guard(knife := false) -> void:
 	if net != null and is_scarce() and side_panel == null and int(net.me_faction) != Net.FACTION_MERCHANTS:
+		var why := hire_why(knife)
+		if why != "":
+			hud.toast(why)
+			return
 		_hired_at = Time.get_ticks_msec()
 		var cmd := {"t": "cmd", "type": "trade", "act": 33}
 		if knife:
@@ -2013,8 +2049,23 @@ func make_offering() -> void:
 func offering_price() -> String:
 	return "80 Silver + %s" % ("3 timber" if athens else "4 Arms")
 
+## Why O would sign nothing now, "" if there is a pact to sign.
+func pact_why() -> String:
+	var m := match_state()
+	var bits := int(m.get("pact", 0))
+	if bits & 3 == 0:
+		return "No pact is on offer: the next comes in %d s." % int(m.get("pact_left", 0))
+	if bits & 3 != 1:
+		return "The pact is already under way."
+	if bits & (16 if athens else 8):
+		return "Already signed: waiting for %s." % ("Thebes" if athens else "Athens")
+	if int(m.get("arms_policy", 0)) == 2:
+		return "No pacts between enemies (` Relations)."
+	return ""
+
 func sign_pact() -> void:
 	if net != null and is_scarce() and side_panel == null:
+		_signed_at = Time.get_ticks_msec()
 		net.send_command({"t": "cmd", "type": "trade", "act": 31})
 
 func send_to_shop() -> void:
@@ -2376,31 +2427,13 @@ func doctrine(id: int) -> void:
 	net.send_command({"t": "cmd", "type": "trade", "act": id})
 
 func sow(kind: int) -> void:
+	if net == null:
+		return
+	var why: String = hud.sow_why(kind)
+	if why != "":
+		hud.toast(why)
+		return
 	var f := field_for(kind)
-	if f.is_empty() or net == null or f.get("building", false):
-		if is_tiered() and net != null:
-			hud.toast("No %s yet: build one first." % building_name(raised_at(kind)))
-		return
-	var season := int((_world.get("shop", {}) as Dictionary).get("season", 3)) if _world.get("shop", null) is Dictionary else 3
-	if is_tiered() and not athens and kind in [5, 6, 10] and season <= 2:
-		hud.toast("That arrives when the build-up ends (season 3)")
-		return
-	var cost: Array = unit_price(kind)
-	if int(me().get("bronze", 0)) < cost[0]:
-		hud.toast("Not enough %s" % coin())
-		return
-	if int(cost[1]) > 0 and int(me().get("wood", 0)) < cost[1] and int(me().get("arms", 0)) == 0:
-		hud.toast("Not enough wood")
-		return
-	if cost.size() > 2 and int(me().get("adamant", 0)) < cost[2]:
-		hud.toast("Needs adamantium: the Spartan brings it out of the Labyrinth and sells it")
-		return
-	if int(f.queued) >= 4:
-		hud.toast("Queue is full")
-		return
-	if not has_room(kind):
-		hud.toast("Population cap reached")
-		return
 	net.send_command({"t": "cmd", "type": "sow", "building": f.id, "kind": kind})
 
 # ---- where the hero was last spotted (Thebes) -----------------------------------------

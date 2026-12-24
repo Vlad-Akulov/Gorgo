@@ -104,12 +104,8 @@ func _hire_row(knife := false) -> Dictionary:
 		var e = view.ents[id]
 		if e.own and e.group == "unit" and int(e.kind) in [8, 11]:
 			have += 1
-	var why := ""
-	if have >= MAX_HIRED:
-		why = "Your city already keeps two hired blades."
 	var cost := KNIFE_COST if knife else HIRE_COST
-	if why == "" and int(me.get("bronze", 0)) < cost:
-		why = "Needs %d Silver." % cost
+	var why: String = view.hire_why(knife)
 	var label := "Shift+I  Hire a cutthroat" if knife else "I  Hire a mercenary"
 	return _row("%s (%d Silver)  %d/%d" % [label, cost, have, MAX_HIRED], view.hire_guard.bind(knife), false, why)
 

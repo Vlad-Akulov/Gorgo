@@ -7,6 +7,18 @@ extends RefCounted
 static var _tex_cache := {}
 
 
+## The dock's line out from the quay, in the port model's own x and z (see tools/assets/blender/harbour.py).
+const DOCK_PATH: Array[Vector2] = [Vector2(2.0, 0.6), Vector2(1.0, 7.0), Vector2(-3.0, 12.5), Vector2(-9.0, 15.5)]
+
+## Whether that spot (x and z on the ground) is on the dock of the placed port `dock`.
+static func on_dock(dock: Node3D, at: Vector2) -> bool:
+	var local := dock.transform.affine_inverse() * Vector3(at.x, dock.position.y, at.y)
+	var p := Vector2(local.x, local.z)
+	for i in DOCK_PATH.size() - 1:
+		if Geometry2D.get_closest_point_to_segment(p, DOCK_PATH[i], DOCK_PATH[i + 1]).distance_to(p) <= 2.2:
+			return true
+	return false
+
 static func _tex(kind: String) -> ImageTexture:
 	if _tex_cache.has(kind):
 		return _tex_cache[kind]
@@ -122,12 +134,9 @@ static func _animate(root: Node3D, kind: String) -> void:
 			if flag != null:
 				_loop(root, flag, "rotation:y", -0.35, 0.35, 0.9)
 		"dock":
-			var sail := root.get_node_or_null("sail") as Node3D
-			if sail != null:
-				_loop(root, sail, "rotation:y", -0.1, 0.1, 2.6)
 			var lamp := root.get_node_or_null("lamp") as OmniLight3D
 			if lamp != null:
-				_loop(root, lamp, "light_energy", 0.6, 1.0, 0.8)
+				_loop(root, lamp, "light_energy", 0.7, 1.4, 0.55)
 		"gate":
 			for i in 2:
 				var fire := root.get_node_or_null("fire%d" % i) as Node3D
@@ -155,29 +164,19 @@ static func _flat(c: Color) -> StandardMaterial3D:
 	return m
 
 
-## A wooden pier with a moored boat, a sail and crates: where goods leave the map.
+## The port, sculpted (tools/assets/blender/harbour.py): its origin is on the shoreline and the sea is toward +z.
 static func _dock() -> Node3D:
 	var root := Node3D.new()
 	root.name = "dock"
-	_box(root, Vector3(9, 0.35, 4), Vector3(0, 0.6, 0), "planks", Vector3(4, 2, 1))
-	for x in [-4.0, 0.0, 4.0]:
-		for z in [-1.7, 1.7]:
-			_post(root, Vector3(x, -1.6, z), 2.6)  # driven into the harbour bed
-	var hull := _box(root, Vector3(6, 0.9, 2.2), Vector3(0, -0.2, 4.2), "hull", Vector3(3, 1, 1))  # afloat alongside
-	hull.rotation.y = 0.05
-	_post(root, Vector3(0, 0.15, 4.2), 5.0, 0.15)
-	var sail := _box(root, Vector3(0.1, 3.2, 3.0), Vector3(0.1, 2.75, 4.2), "sail")
-	sail.rotation.y = 0.0
-	sail.name = "sail"
-	for p in [Vector3(-3, 0.9, 0.3), Vector3(-2.2, 0.9, -0.5), Vector3(-2.6, 1.6, 0.0)]:
-		_box(root, Vector3(0.8, 0.8, 0.8), p, "crate")
-	_box(root, Vector3(0.9, 3.4, 0.9), Vector3(4.3, 1.7, -1.8), "stone", Vector3(1, 3, 1))  # a lantern pillar
-	var lamp := OmniLight3D.new()
+	var port: Node3D = Models.instance("harbour_port")
+	if port != null:
+		root.add_child(port)
+	var lamp := OmniLight3D.new()  # the lighthouse fire
 	lamp.name = "lamp"
-	lamp.position = Vector3(4.3, 3.8, -1.8)
-	lamp.light_color = Color(1.0, 0.8, 0.5)
-	lamp.omni_range = 9.0
-	lamp.light_energy = 0.8
+	lamp.position = Vector3(-23.0, 9.0, 11.0)
+	lamp.light_color = Color(1.0, 0.7, 0.35)
+	lamp.omni_range = 14.0
+	lamp.light_energy = 1.0
 	root.add_child(lamp)
 	return root
 

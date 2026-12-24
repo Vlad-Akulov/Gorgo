@@ -283,9 +283,9 @@ std::string welcome_json(const Welcome& w) {
     return s;
 }
 
-std::string maze_json(const Welcome& w, const GameMap& surface, const labyrinth::rooms::Links* links) {
+std::string maze_json(const Welcome& w, const GameMap& surface, const labyrinth::rooms::Links* links, uint8_t build) {
     if (!w.maze) return {};
-    const auto layout = maze_layout(w.seed, w.maze_season, links ? *links : labyrinth::rooms::initial(w.seed, w.maze_season));
+    const auto layout = maze_layout(w.seed, w.maze_season, links ? *links : labyrinth::rooms::initial(maze_seed(w.seed, build), w.maze_season), build);
     const auto entrances = maze_entrances(layout);
     const auto gates = default_maze_gates(surface, entrances.size());
     std::string s = "{\"t\":\"maze\",\"size\":" + std::to_string(labyrinth::fair::kSize) + ",\"walls\":\"";
@@ -299,7 +299,7 @@ std::string maze_json(const Welcome& w, const GameMap& surface, const labyrinth:
         put(s, "%s[%s,%s,%s,%s]", i ? "," : "", fnum(gates[i].x).c_str(), fnum(gates[i].y).c_str(), fnum(in.x).c_str(), fnum(in.y).c_str());
     }
     s += "],\"rooms\":\"";  // one hex digit per room, row by row (maze_host.h RoomKind)
-    for (const RoomKind k : maze_room_plan(w.seed, w.maze_season).kind) s += hex[int(k)];
+    for (const RoomKind k : maze_room_plan(w.seed, w.maze_season, build).kind) s += hex[int(k)];
     s += "\"}";
     return s;
 }

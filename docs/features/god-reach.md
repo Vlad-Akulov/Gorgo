@@ -9,7 +9,7 @@ Every side: the Spartan, Thebes, Athens (with its Traders), the Merchants' carav
 | Plague | a quarter of maximum health from every hero, unit and beast on the surface |
 | Lame foot | slows the hero, every unit and every beast |
 | Bad harvest | halves Theban and Athenian income, the Merchants' sales and ships, and the Spartan's Drachma |
-| Stillness | no unit is raised, no Grain grown or Arm forged, ships lie becalmed, the war cry and volley do not recharge |
+| Stillness | no unit is raised, no Grain grown or Arm forged, ships lie becalmed, the war cry does not recharge |
 | Market fever | dearer at the Exchange for whoever buys |
 
 **Giant: hunt** is aimed: it goes after whoever stands nearest the mark, and when that one falls, another of the same side.
