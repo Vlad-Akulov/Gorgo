@@ -555,10 +555,10 @@ func _on_command_result(r) -> void:
 	var res := str(r.get("result", "ok")) if r is Dictionary else "ok"
 	var seat := int(net.me_faction)
 	match res:
-		"invalid" when Time.get_ticks_msec() - _crowded_at < 1000: hud.toast("That one already has its 3 Workers")
 		"cannot_afford" when Time.get_ticks_msec() - _offered_at < 1000: hud.toast("An offering costs %s%s" % [offering_price(), ", stacked at your Workshops" if athens else ""])
 		"on_cooldown" when Time.get_ticks_msec() - _offered_at < 1000: hud.toast("Delphi is not ready for another offering yet")
 		"cannot_afford": hud.toast("Not enough Silver" if seat == Net.FACTION_MERCHANTS else "Not enough resources")
+		"queue_full" when Time.get_ticks_msec() - _job_sent_at < 2000 and ents.has(_job_sent): hud.toast(full_text(_job_sent))
 		"queue_full": hud.toast("Your city already keeps two hired blades" if Time.get_ticks_msec() - _hired_at < 1000 else "Queue is full")
 		"population_cap": hud.toast("Population cap reached")
 		"locked": hud.toast("Not unlocked yet")
@@ -672,6 +672,7 @@ func _on_world(w) -> void:
 		var owner := int(row[3]) if row.size() > 3 else 0
 		var prog := int(row[4]) if row.size() > 4 else 0
 		_update_mine(e, owner, prog)
+		e["hands"] = int(row[5]) if row.size() > 5 else 0
 		seen[id] = true
 	_update_trade_marks(w)
 	for id in ents.keys():
@@ -922,6 +923,7 @@ func is_scarce() -> bool:
 func coin() -> String:
 	return "Silver" if is_scarce() else "Bronze"
 
+const WORKER_ROOM := 3  # Workers a mine, Sawmill or Farm can use (sim_tuning.h, workers_per_sawmill and _farm)
 const ELITE_ROOM := 6  # places past the cap kept for adamantium troops (scarce_elite_room in game/include/gorgo/game/sim.h)
 
 ## Is there a place in the city for one more of this kind?
@@ -1596,6 +1598,17 @@ func selection_counts() -> Dictionary:
 	return d
 
 ## The building that raises this troop kind: the selected one if it can, else the first of yours that can (tiered economy).
+## A mine's, Sawmill's or Farm's name, and the Workers it has of the three it can use.
+func job_name(id: int) -> String:
+	var e = ents[id]
+	return "Mine" if e.group == "node" else building_name(int(e.kind))
+
+func job_hands(id: int) -> int:
+	return int(ents[id].get("hands", 0)) if ents[id].group == "node" else int(ents[id].queued)
+
+func full_text(id: int) -> String:
+	return "%s is full (%d/%d)" % [job_name(id), WORKER_ROOM, WORKER_ROOM]
+
 ## The building that raises a troop in the tiered economy (the other half of MAKES, per seat).
 func raised_at(kind: int) -> int:
 	if athens:
@@ -1765,6 +1778,9 @@ func _pick_place(screen: Vector2) -> Dictionary:
 				what = PLACES[int(e.kind)]
 			elif int(e.kind) in [4, 7, 8]:
 				what = "their_" + str(PLACES[int(e.kind)])
+		elif e.group == "node" and side_panel == null and not athens:
+			what = "mine"
+			reach = 4.0
 		var d := Vector2(e.node.position.x, e.node.position.z).distance_to(at)
 		if what != "" and d < reach and d < best_d:
 			best = {"what": what, "id": id}
@@ -1979,7 +1995,8 @@ func poach(id: int) -> void:
 		_hired_at = Time.get_ticks_msec()
 		net.send_command({"t": "cmd", "type": "trade", "act": 35, "a": id})
 
-var _crowded_at := -10000      # when more Workers than fit were sent to one job (ms)
+var _job_sent := 0             # the mine, Sawmill or Farm Workers were last sent to,
+var _job_sent_at := -10000     # and when (ms)
 var _offered_at := -10000      # when P was last pressed (ms), so that a refusal can say what Delphi wants
 var delphi_rests_until := 0    # ms: when Delphi will take another of our offerings
 
@@ -2254,10 +2271,11 @@ func _order(g: Vector3, site: Variant, stop: Variant, type: String, then: bool, 
 		_voice("order")
 	if site != null:  # Workers picked and a mine, Sawmill, Farm or building site clicked: that is their job
 		g = site
-		var workers := selected.keys().filter(func(id): return ents.has(id) and ents[id].group == "unit" and int(ents[id].kind) == 4).size()
-		if workers > 3 and not ents.values().any(func(e): return e.get("building", false) and e.node.position == site):
-			_crowded_at = Time.get_ticks_msec()
-			hud.toast("Only 3 Workers are any use at one mine, Sawmill or Farm: the others carry on as before")
+		for id in ents:  # remembered, so that a "full" answer can say what was
+			var e = ents[id]
+			if e.group in ["node", "sawmill"] and e.node.position == site:
+				_job_sent = id
+				_job_sent_at = Time.get_ticks_msec()
 	if stop != null:  # Traders picked and a place to trade at clicked: that is their route (Shift: its other end)
 		g = stop
 		hud.toast("Route changed: the Trader works between those two" if then else "Trade route set. Shift + right click another place to set its other end")
