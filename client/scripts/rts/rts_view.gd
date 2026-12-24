@@ -1708,6 +1708,10 @@ func active_field() -> Dictionary:
 func ground_point(screen: Vector2):
 	var from := cam.project_ray_origin(screen)
 	var d := cam.project_ray_normal(screen)
+	if map_view != null and map_view.has_method("ground_point_from_ray"):
+		var hit = map_view.ground_point_from_ray(from, d)  # where the ground drawn is, hills and all
+		if hit != null and hit.y > 0.0:
+			return hit
 	if absf(d.y) < 1e-4:
 		return null
 	var t := -from.y / d.y
