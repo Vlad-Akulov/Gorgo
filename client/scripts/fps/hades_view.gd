@@ -227,9 +227,9 @@ func update(world: Dictionary, hero: Vector2, ground: Callable, dt: float, show:
 	var local := hero - Vector2(MazeView.SHIFT, 0)
 	if inside(hero.x):
 		if local.distance_to(ARRIVE) <= REACH:
-			text = "F   go back up (each city buys back the dead you lead, if it can)"
+			text = "F   go back up\n(each city buys back the dead you lead, if it can)"
 		elif local.distance_to(THRONE) <= REACH:
-			text = "F   give the dead you lead to Hades (1 Kleos each)"
+			text = "F   give the dead you lead to Hades\n(1 Kleos each)"
 	elif hero.distance_to(_mouth_at) <= MazeView.REACH:
 		text = "F   go down to Hades"
 	_prompt.visible = show and text != ""

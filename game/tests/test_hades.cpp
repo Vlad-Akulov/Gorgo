@@ -1,6 +1,7 @@
 // Hades, the trial layer (hades.h).
 #include <memory>
 
+#include "gorgo/game/bots.h"
 #include "gorgo/game/maze_host.h"
 #include "gorgo/game/sim.h"
 #include "test.h"
@@ -121,4 +122,16 @@ TEST(hades_shades_given_at_the_throne_are_worth_kleos) {
     r.use();
     CHECK(r.sim.shades().empty());
     CHECK_EQ(r.sim.kleos(Faction::Sparta), before + 1);
+}
+
+TEST(hades_a_bot_that_takes_the_seat_down_there_goes_back_up) {
+    Under r;
+    r.stand({hades::kThroneX, hades::kThroneY + 6});  // as far from the way up as it gets, over the river
+    r.sim.set_bot(r.sp, true);
+    Bot bot(3);
+    for (int i = 0; i < 60 * 60 && in_maze(r.h().pos) && r.h().alive; ++i) {
+        bot.think(r.sim, r.sp);
+        r.sim.tick();
+    }
+    CHECK(!in_maze(r.h().pos));
 }

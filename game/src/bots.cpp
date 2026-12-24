@@ -1347,6 +1347,23 @@ void Bot::walk_maze(Sim& sim, uint8_t player, const Hero& h) {
     HeroInput in;
     in.seq = uint32_t(sim.tick_count());
 
+    // Hades has no gates, and a bot only finds itself there by taking the seat over: straight back up the way down.
+    if (in_hades(h.pos)) {
+        const Vec2 up = Vec2{hades::kArriveX, hades::kArriveY} + shift;
+        if (distance(h.pos, up) <= 2.0f) {
+            in.buttons = (sim.tick_count() & 1) ? kBtnUse : 0;
+        } else {
+            for (const Vec2& at : maze.find_path(here, up - shift))
+                if (distance(at, here) > 0.8f) {
+                    in.yaw = yaw_for(at - here);
+                    in.move_y = 127;
+                    break;
+                }
+        }
+        sim.set_hero_input(player, in);
+        return;
+    }
+
     const bool hurt = h.hp * 100 < sim.hero_max_hp(player) * 55;
     const bool leaving = !sight_ || want_rooms_ == 0 || hurt || sight_->rooms >= want_rooms_ || clock_ - below_since_ > 90.0;
     const bool bull = sight_ && sight_->minotaur_alive;
