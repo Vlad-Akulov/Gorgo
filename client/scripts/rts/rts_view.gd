@@ -1585,6 +1585,17 @@ func focus_on(world: Vector2) -> void:
 
 # ---- queries used by the HUD ----------------------------------------------------------
 
+## Every watch-fire, while all of them burn (only Thebes score until one is put out); else none.
+func minimap_fires() -> Array:
+	var out := []
+	var total := 0
+	for o in _world.get("objectives", []):
+		if int(o[1]) == 6:
+			total += 1
+			if int(o[5]) == 1:
+				out.append(Vector2(float(o[2]), float(o[3])))
+	return out if total > 0 and out.size() == total else []
+
 ## Mines with a raw ore waiting to be picked up.
 func minimap_ore() -> Array:
 	var out := []

@@ -589,6 +589,7 @@ public:
     const std::map<uint32_t, Building>& buildings() const { return buildings_; }
     const std::map<uint32_t, Node>& nodes() const { return nodes_; }
     int kleos(Faction f) const { return kleos_[size_t(f)]; }
+    void add_kleos_for_tests(Faction f, int n) { add_kleos(f, n); }
     int kleos_from(Faction f, KleosFrom from) const { return kleos_from_[size_t(f)][size_t(from)]; }
     int events_won(Faction f) const { return events_won_[size_t(f)]; }
     uint8_t phase() const { return phase_; }
@@ -1012,6 +1013,12 @@ private:
     void event_won(struct WorldEvent& e, Faction side);  // counts an event once for each side it paid
     void tick_trade(float dt);
     void tick_beacons(float dt);
+
+public:
+    bool all_fires_lit() const;
+    void light_beacon_for_tests(size_t i) { beacons_.at(i).lit = true; }
+
+private:
     void tick_theban_goals(float dt);
     CommandResult trade_command(uint8_t player, const Command& c);
     CommandResult loot_shop(uint8_t player);  // the shop's till, for whoever is standing there (the Spartan's Loot, the Spartan's Loot)

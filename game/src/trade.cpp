@@ -598,18 +598,24 @@ void Sim::tick_theban_goals(float dt) {
 
 // Beacons: Theban fighters light them, the lone Spartan hero puts them out; lit ones pay Bronze and Kleos.
 void Sim::tick_beacons(float dt) {
+    constexpr uint8_t kNobody = 255;
     const BeaconConfig& bc = config_.trade.beacons;
     if (std::any_of(beacons_.begin(), beacons_.end(), [](const Beacon& b) { return b.lit; }))
         for (const Player& p : players_)
             if (p.faction == Faction::Thebes) pact_progress(p.index, PactTask::BeaconLit, dt);
     for (Beacon& b : beacons_) {
-        int fighters = 0;
-        for (const auto& [uid, u] : units_)
-            fighters += u.hp > 0 && u.kind != UnitKind::Worker && u.kind != UnitKind::Trader && distance(u.pos, b.pos) <= bc.radius;
-        bool hero = false;
-        for (const auto& [hid, h] : heroes_) hero |= h.alive && !in_maze(h.pos) && distance(h.pos, b.pos) <= bc.radius;
+        int theban = 0, rivals = 0;  // only Theban fighters light and hold a fire; anyone else's can put one out
+        uint8_t rival = kNobody;
+        for (const auto& [uid, u] : units_) {
+            if (u.hp <= 0 || u.kind == UnitKind::Worker || u.kind == UnitKind::Trader || u.owner >= players_.size() || distance(u.pos, b.pos) > bc.radius) continue;
+            if (players_[u.owner].faction == Faction::Thebes) ++theban;
+            else ++rivals, rival = u.owner;
+        }
+        uint8_t hero = kNobody;
+        for (const auto& [hid, h] : heroes_)
+            if (h.alive && !in_maze(h.pos) && distance(h.pos, b.pos) <= bc.radius) hero = h.owner;
         if (!b.lit) {
-            if (fighters >= bc.min_units && !hero) b.light += dt;
+            if (theban >= bc.min_units && hero == kNobody) b.light += dt;
             else b.light = std::max(0.0f, b.light - 0.5f * dt);
             if (b.light >= bc.light_s) {
                 b.lit = true, b.light = 0, b.douse = 0, b.tick = 0;
@@ -621,16 +627,21 @@ void Sim::tick_beacons(float dt) {
             if (p.faction == Faction::Thebes) p.bronze += double(bc.bronze_per_s * dt);
         b.tick += dt;
         if (b.tick >= bc.kleos_period_s) b.tick = 0, add_kleos(Faction::Thebes, 1, KleosFrom::Holdings);
-        if (hero && fighters == 0) b.douse += dt;
+        const uint8_t douser = hero != kNobody ? hero : rival;
+        if (douser != kNobody && theban == 0) b.douse += dt;
         else b.douse = std::max(0.0f, b.douse - 0.5f * dt);
-        if (b.douse >= bc.douse_s) {
-            for (const auto& [hid, h] : heroes_)
-                if (h.alive && !in_maze(h.pos) && distance(h.pos, b.pos) <= bc.radius) pact_progress(h.owner, PactTask::Douse);
-            b.lit = false, b.douse = 0, b.light = 0;
-            add_kleos(Faction::Sparta, bc.douse_kleos);
+        if (b.douse >= bc.douse_s && douser != kNobody) {
+            b.lit = false, b.douse = 0, b.light = 0;  // (first: with one out, its douser can be paid again)
+            pact_progress(douser, PactTask::Douse);
+            add_kleos(players_[douser].faction, bc.douse_kleos);
             emit({Event::Type::MineChanged, b.id, uint32_t(Faction::None), b.pos, {}, 2});
         }
     }
+}
+
+// All the watch-fires burning at once: until one is put out, only Thebes earn Kleos (docs/features/thebes-scoring.md).
+bool Sim::all_fires_lit() const {
+    return !beacons_.empty() && std::all_of(beacons_.begin(), beacons_.end(), [](const Beacon& b) { return b.lit; });
 }
 
 }  // namespace gorgo::game

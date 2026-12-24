@@ -70,6 +70,7 @@ private:
     std::optional<Vec2> below_goal_;
     const GameMap* below_map_ = nullptr;        // the walls the route was found on: they move
     void think_thebes(Sim& sim, uint8_t player);
+    void break_fires(Sim& sim, uint8_t player);
     void think_gods(Sim& sim, uint8_t player);
     void think_merchants(Sim& sim, uint8_t player);
     static bool pact_wants(const Sim& sim, uint8_t player, PactTask task);  // it has a pact under way for this

@@ -75,7 +75,7 @@ const ATHENS := {
 
 const THEBES := {
 	"title": "THEBES: the Sown Men",
-	"goal": "Be first to the Kleos goal. Kill the hero (less each time) and his Standards. Finished buildings, units raised, held mines and lit watch-fires score too; replacing losses does not. At time the most Kleos wins.",
+	"goal": "Be first to the Kleos goal. Kill the hero (less each time) and his Standards. Finished buildings, units raised, held mines and lit watch-fires score too; replacing losses does not. With all three watch-fires lit, nobody else earns Kleos. At time the most Kleos wins.",
 	"controls": [
 		["Left click / drag", "Select a unit, or drag a box; double-click: all of that kind"],
 		["Right click", "Move, attack or set to work. On a Trader: fighters escort it"],
