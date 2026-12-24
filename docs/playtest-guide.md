@@ -107,7 +107,7 @@ Send a Trader onto the Theban Sawmill and watch it fetch timber: did the doubled
 Thebes are now across the map from you, with the port between. Did you ever send anything to guard that road? Was the walk
 long enough to matter, or only slow?
 
-Farm, Workshop, Traders: your Arms feed the Theban doctrines. Check that you understand what to do without reading
+Farm, Workshop, Traders: your Arms feed the Theban doctrines, taken at their Library (**L**). Check that you understand what to do without reading
 [features/athens.md](features/athens.md) first.
 
 As Athens, try **X** (dear Arms) when Thebes pull ahead, or make them an enemy. As Thebes, was that fair when you could

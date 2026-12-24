@@ -116,11 +116,28 @@ def theban_cracked_forge():  # a split stone hearth with its fire up
             shape("M86 66 L76 82 L88 92 L74 118 L86 118 L98 92 L86 82 L96 66 Z", INK, 2)]
 
 
+def library(trim):  # a columned hall with a scroll before it
+    return [shape("M6 46 L64 8 L122 46 Z", trim), shape("M10 46 H118 V60 H10 Z", "#e6dfcc"),
+            shape("M18 60 H34 V108 H18 Z", "#e6dfcc", 4), shape("M94 60 H110 V108 H94 Z", "#e6dfcc", 4),
+            shape("M8 108 H120 V122 H8 Z", "#a7a09a"),
+            shape("M44 70 H84 V100 H44 Z", "#f2dc9c"), oval(44, 85, 7, 17, "#d9b96a"), oval(84, 85, 7, 17, "#d9b96a"),
+            shape("M52 78 H76 V81 H52 Z M52 87 H76 V90 H52 Z", INK, 0)]
+
+
+def theban_library():
+    return library(PURPLE)
+
+
+def athenian_library():
+    return library("#2f62c0")
+
+
 DRAWINGS = {
     "tooth_field": tooth_field, "sawmill": sawmill, "theban_bone_forge": barracks, "theban_serpent_pit_barracks": pit,
     "tannery": tannery, "watch_tower": watch_tower, "agora_market": agora_market, "wheat_field_patch": wheat_field_patch,
     "athenian_workshop_forge": athenian_workshop_forge, "athenian_pottery_kiln": athenian_pottery_kiln,
     "theban_cracked_forge": theban_cracked_forge,
+    "theban_library": theban_library, "athenian_library": athenian_library,
 }
 
 if __name__ == "__main__":

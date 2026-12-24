@@ -54,7 +54,6 @@ var view
 var bronze_label: Label
 var hire_button: Button
 var rations_button: Button
-var forge_button: Button   # Athens: Grain to the forge or to market
 var _minimap_frame: PanelContainer
 var _refresh_in := 0.0
 var _shown := ""  # the selection and order mode the panel was last drawn for
@@ -84,6 +83,7 @@ var sow_buttons := {}
 var build_button: Button
 var house_buttons := {}  # building kind -> button (tiered economy)
 var doctrine_buttons := {}
+var forge_button: Button   # Athens: Grain to the forge or to market
 var policy_buttons: Array[Button] = []  # Athens: the price of Arms to Thebes
 var _doctrine_seen := 0
 var _doctrine_since := 0
@@ -317,7 +317,7 @@ func doctrine_card(id: int) -> Dictionary:
 	var arms := int(me.get("arms", 0))
 	var why := ""
 	if id == active:
-		why = "In force now, %d s left." % _doctrine_left()
+		why = "In force now, %d s left." % doctrine_left()
 	elif active > 0:
 		why = "Only one doctrine at a time: %s is in force." % DOCTRINES[active - 1].name
 	elif int(me.get("doctrine_cd", 0)) == 1:
@@ -330,7 +330,7 @@ func doctrine_card(id: int) -> Dictionary:
 	return {"title": d.name, "key": d.key, "cost": [["arm", 2, arms < 2]], "body": body, "why": why}
 
 
-func _doctrine_left() -> int:
+func doctrine_left() -> int:
 	return maxi(0, DOCTRINE_S - int((Time.get_ticks_msec() - _doctrine_since) / 1000.0))
 
 
@@ -805,12 +805,14 @@ func _update_scoring(m: Dictionary, me: Dictionary) -> void:
 		"Replacements pay nothing",
 	])
 
-## Athens' side of the row: what it charges Thebes and where its Grain goes.
+## Athens' side of the row: where its Grain goes, and (without the scarce economy, which has no Library) what it
+## charges Thebes.
 func _update_market(_me: Dictionary) -> void:
 	forge_button.visible = view.is_scarce()
 	forge_button.set_symbol("port" if int(view.match_state().get("market_first", 0)) == 1 else "workshop")
 	var policy := clampi(int(view.match_state().get("arms_policy", 0)), 0, 2)
 	for i in policy_buttons.size():
+		policy_buttons[i].visible = not view.is_scarce()  # (scarce: these are at the Library)
 		policy_buttons[i].self_modulate = Color(0.5, 1.9, 0.6) if i == policy else Color.WHITE
 		policy_buttons[i].set_badge(str(view.arm_price(i)))
 
@@ -840,7 +842,8 @@ func _update_doctrines(me: Dictionary) -> void:
 	for id in doctrine_buttons:
 		var button = doctrine_buttons[id]
 		button.self_modulate = Color(0.5, 1.9, 0.6) if id == active else (Color(1.9, 1.5, 0.45) if active == 0 and id == advised else Color.WHITE)
-		button.set_badge("%ds" % _doctrine_left() if id == active else "")
+		button.visible = not view.is_scarce()  # (scarce: doctrines are taken at the Library)
+		button.set_badge("%ds" % doctrine_left() if id == active else "")
 		button.set_blocked(active > 0 and id != active or resting or int(me.get("arms", 0)) < 2)
 
 

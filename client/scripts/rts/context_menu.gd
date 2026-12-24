@@ -8,7 +8,7 @@ const IconButton := preload("res://scripts/ui/icon_button.gd")
 ## The symbol of the thing clicked, on the tile that says what it is.
 const PLACE_SYMBOLS := {"mine": "silver", "their_craftsman": "adamant", "sawmill": "sawmill", "home": "home", "port": "port", "their_farm": "farm",
 	"their_workshop": "workshop", "exchange": "exchange", "guard": "guard", "spartan": "swords", "blade": "guard", "farm": "farm", "workshop": "workshop",
-	"craftsman": "adamant", "their_sawmill": "sawmill", "forge": "offering", "their_forge": "offering", "trader": "goods"}
+	"craftsman": "adamant", "their_sawmill": "sawmill", "forge": "offering", "their_forge": "offering", "library": "pact", "trader": "goods"}
 const HIRE_COST := 120   # what a city pays for a mercenary (MerchantConfig in merchants.h)
 const KNIFE_COST := 70   # and for a cutthroat
 const POACH_PREMIUM := 40  # on top, to take one of Corinth's own
@@ -60,7 +60,7 @@ func _process(_dt: float) -> void:
 		b.set_symbol(row.symbol)
 		b.set_badge(row.badge)
 		b.set_blocked(str(row.why) != "")
-		b.self_modulate = Color(0.5, 1.9, 0.6) if row.current else Color.WHITE  # the choice in force
+		b.self_modulate = row.get("tint", Color(0.5, 1.9, 0.6) if row.current else Color.WHITE)  # the choice in force
 	reset_size()
 	BuildMenu.dock(self, view)
 
@@ -69,6 +69,8 @@ func _card(i: int) -> Dictionary:
 	if i >= _rows.size():
 		return {}
 	var row: Dictionary = _rows[i]
+	if row.has("card"):  # an order with a price and words of its own
+		return row.card.call()
 	return {"title": row.title, "key": row.key, "body": "This is how it stands now." if row.current else "", "why": row.why}
 
 
@@ -89,6 +91,8 @@ func _page(what: String) -> Dictionary:
 		return {}
 	if what == "blade":
 		return _blade()
+	if what == "library":
+		return _library()
 	return _athens(what) if view.athens else _thebes(what)
 
 
@@ -220,6 +224,31 @@ func _forge_note() -> String:
 	return "Workers %d/%d. " % [view.job_hands(id), view.WORKER_ROOM] + text
 
 
+## The Library: what only the city as a whole can order. Thebes' doctrines, Athens' price of Arms and their Grain.
+func _library() -> Dictionary:
+	var rows := []
+	var me: Dictionary = view.me()
+	var hud = view.hud
+	if view.athens:
+		var policy := clampi(_flag("arms_policy"), 0, 2)
+		for act in [1, 2]:
+			var row := _row("arms", "%s  Arms" % ("Z" if act == 1 else "X"), view.arms_policy.bind(act), act - 1 == policy, "", str(view.arm_price(act - 1)))
+			row["card"] = hud.price_card.bind(act)
+			rows.append(row)
+		return {"title": "Library", "note": "Set what Thebes pay for an Arm.", "rows": rows}
+	var active := clampi(int(me.get("doctrine", 0)), 0, 5)
+	var advised := clampi(int(me.get("threat", 0)), 0, 5)
+	for d: Dictionary in hud.DOCTRINES:
+		var id: int = d.id
+		var why: String = str(hud.doctrine_card(id).why)
+		var row := _row(str(d.name).to_lower(), "%s  %s" % [d.key, d.name], view.doctrine.bind(id), id == active, why, "%ds" % hud.doctrine_left() if id == active else "2")
+		row["card"] = hud.doctrine_card.bind(id)
+		if active == 0 and id == advised:
+			row["tint"] = Color(1.9, 1.5, 0.45)  # the Scouts' advice
+		rows.append(row)
+	return {"title": "Library", "note": "A doctrine costs 2 Arms and holds for 60 s. The one the Scouts advise glows gold.", "rows": rows}
+
+
 func _athens(what: String) -> Dictionary:
 	var rows := []
 	var note := ""
@@ -232,11 +261,7 @@ func _athens(what: String) -> Dictionary:
 			_pact_rows(rows)
 		"workshop":
 			title = "Workshop"
-			note = "What Thebes pay for an Arm."
-			var policy := clampi(_flag("arms_policy"), 0, 2)
-			for i in 2:
-				var label: String = ["Z  Sell at %d Silver" % view.arm_price(0), "X  Raise to %d Silver" % view.arm_price(1)][i]
-				rows.append(_row("arms", label, view.arms_policy.bind(i + 1), i == policy, "", str(view.arm_price(i))))
+			note = "Thebes pay %d Silver for an Arm. Set the price at your Library." % view.arm_price(clampi(_flag("arms_policy"), 0, 1))
 			rows.append(_grain_row())
 			rows.append(_relations_row("Thebes"))
 			_pact_rows(rows)

@@ -380,7 +380,8 @@ void Bot::think_athens(Sim& sim, uint8_t player) {
     const double k = sim.config().economy.scarce ? 1.0 / 15.0 : 1.0;  // the bot's spare-change thresholds, in this economy's money
     int tanneries = 0;
     for (const auto& [id, bl] : sim.buildings()) tanneries += bl.owner == player && bl.hp > 0 && bl.kind == BuildingKind::Tannery;
-    bool shop_going_up = false, ore_partner = false;
+    bool shop_going_up = false, ore_partner = false, library = false;
+    for (const auto& [id, bl] : sim.buildings()) library |= bl.owner == player && bl.hp > 0 && bl.kind == BuildingKind::Library;
     for (const auto& [id, bl] : sim.buildings()) shop_going_up |= bl.owner == player && bl.hp > 0 && bl.kind == BuildingKind::Craftsman;
     for (size_t i = 0; i < sim.player_count(); ++i) {
         const Faction f = sim.player(uint8_t(i))->faction;
@@ -390,6 +391,7 @@ void Bot::think_athens(Sim& sim, uint8_t player) {
     else if (farms < 2 && p.bronze >= a.farm_cost) build(BuildingKind::Farm);
     else if (workshops < 2 && p.bronze >= a.workshop_cost + 120 * k) build(BuildingKind::Workshop);
     else if (ore_partner && !sim.craftsman() && !shop_going_up && p.bronze >= sim.config().adamant.craftsman_silver) build(BuildingKind::Craftsman);
+    else if (sim.config().economy.scarce && !library && workshops > 0 && p.bronze >= a.library_silver) build(BuildingKind::Library);
     else if (farms < a.max_farms && p.bronze >= a.farm_cost + 150 * k) build(BuildingKind::Farm);
     // Put silver by while the Spartan carries something worth buying.
     bool save = false;
@@ -918,14 +920,19 @@ void Bot::thebes_build(Sim& sim, uint8_t player) {
     const bool may_barracks = ec.scarce || p.upgrades[size_t(Item::ShieldwallDrill)];
     const bool may_pit = ec.scarce || p.upgrades[size_t(Item::BruteDrill)];
     const TanneryConfig& tc = sim.config().tannery;
-    bool corinth_plays = false;
-    for (size_t i = 0; i < sim.player_count(); ++i) corinth_plays |= sim.player(uint8_t(i))->faction == Faction::Merchants;
+    bool corinth_plays = false, athens_plays = false;
+    for (size_t i = 0; i < sim.player_count(); ++i) {
+        corinth_plays |= sim.player(uint8_t(i))->faction == Faction::Merchants;
+        athens_plays |= sim.player(uint8_t(i))->faction == Faction::Athens;
+    }
     if (count[int(BuildingKind::ToothField)] == 0 && (sim.free_build(player, BuildingKind::ToothField) || has(ec.scarce ? 6 : 90, ec.field_wood))) any = true;  // nothing trains without one
     else if (count[int(BuildingKind::Tannery)] == 0 && p.pelts > 0 && ec.tiered && has(tc.tannery_bronze, tc.tannery_wood)) want = BuildingKind::Tannery, any = true;
     else if (count[int(BuildingKind::Sawmill)] == 0 && workers >= 2 && (sim.free_build(player, BuildingKind::Sawmill) || has(ec.sawmill_bronze, 0))) want = BuildingKind::Sawmill, any = true;
     else if (count[int(BuildingKind::Barracks)] == 0 && may_barracks && has(ec.barracks_bronze, ec.barracks_wood)) want = BuildingKind::Barracks, any = true;
     else if (count[int(BuildingKind::Pit)] == 0 && may_pit && has(ec.pit_bronze, ec.pit_wood) && (!ec.scarce || count[int(BuildingKind::Barracks)] > 0)) want = BuildingKind::Pit, any = true;
     else if (ec.scarce && count[int(BuildingKind::Forge)] == 0 && count[int(BuildingKind::Barracks)] > 0 && corinth_plays && has(ec.forge_bronze, ec.forge_wood)) want = BuildingKind::Forge, any = true;
+    // (The doctrines are bought with Athens' Arms, so the Library is for a match they are in.)
+    else if (ec.scarce && count[int(BuildingKind::Library)] == 0 && count[int(BuildingKind::Barracks)] > 0 && athens_plays && has(ec.library_bronze, ec.library_wood)) want = BuildingKind::Library, any = true;
     // (The first Tannery is worth Kleos, so it goes up once the town stands, pelts or no pelts.)
     else if (ec.scarce && count[int(BuildingKind::Tannery)] == 0 && count[int(BuildingKind::Barracks)] > 0 && sim.population(player) >= 14 && has(tc.tannery_bronze, tc.tannery_wood)) want = BuildingKind::Tannery, any = true;
     else if (count[int(BuildingKind::Sawmill)] == 1 && workers >= 6 && has(ec.scarce ? 10 : 200, 0)) want = BuildingKind::Sawmill, any = true;
