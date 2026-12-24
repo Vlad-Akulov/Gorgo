@@ -185,3 +185,35 @@ TEST(a_fight_over_a_ring_feeds_the_gods_and_caravans_can_hold_one) {
     for (int t = 0; t < 30; ++t) sim.tick();
     CHECK(sim.player(gods)->devotion > before + 30.0);
 }
+
+TEST(poseidons_rivers_are_marked_first_stay_and_cut_nothing_off) {
+    SimConfig cfg;
+    cfg.world_events.first_s = 1000.0f;
+    for (uint32_t seed = 1; seed <= 6; ++seed) {
+        cfg.weapon_seed = seed;
+        Sim sim(load_map(), cfg);
+        sim.add_player(Faction::Sparta, "a", false);
+        sim.add_player(Faction::Thebes, "b", false);
+        sim.begin_match();
+        const GameMap before = sim.map();
+        sim.start_world_event(WorldEventKind::PoseidonWrath);
+        CHECK(sim.flood_marks().size() > 100);
+        CHECK(sim.tile_edits().empty());  // only marked so far
+        for (int t = 0; t < int((cfg.world_events.flood_warn_s + 1.0f) * 60.0f); ++t) sim.tick();
+        CHECK(sim.flood_marks().empty());
+        CHECK(sim.tile_edits().size() > 100);
+        const GameMap& after = sim.map();
+        const Vec2 from = after.start("sparta");
+        for (const char* who : {"thebes", "athens"}) CHECK(!after.find_path(from, after.start(who)).empty());
+        for (const TradePost& p : sim.posts()) CHECK(!after.find_path(from, p.pos).empty());
+        int cut_off = 0;  // no dry land that could be walked to before is out of reach now
+        for (int y = 0; y < after.height(); ++y)
+            for (int x = 0; x < after.width(); ++x) {
+                const Vec2 at = after.tile_center(x, y);
+                if (after.walkable_tile(x, y) && before.walkable_tile(x, y) && !before.find_path(from, at).empty() && after.find_path(from, at).empty()) ++cut_off;
+            }
+        CHECK_EQ(cut_off, 0);
+        sim.start_world_event(WorldEventKind::PoseidonWrath);
+        CHECK(sim.flood_marks().empty());  // once a match
+    }
+}

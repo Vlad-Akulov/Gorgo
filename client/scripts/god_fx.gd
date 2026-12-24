@@ -181,6 +181,57 @@ func _viewer() -> Vector3:
 	return cam.global_position if cam != null else Vector3.ZERO
 
 
+## The ground Poseidon is about to take (world_events.h): each marked tile washed blue, stronger as the time runs out.
+## It covers exactly the tiles that will be water.
+const FLOOD_KIND := 28
+const FLOOD_TILE := 8.0
+var _flood: MeshInstance3D
+var _flood_sig := ""
+
+
+func _draw_flood(w: Dictionary) -> void:
+	var tiles: Array = []
+	var left := 100.0
+	for row in w.get("objectives", []):
+		if int(row[1]) == FLOOD_KIND:
+			tiles.append(Vector2(float(row[2]), float(row[3])))
+			left = float(row[4])
+	if tiles.is_empty():
+		if _flood != null:
+			_flood.queue_free()
+			_flood = null
+			_flood_sig = ""
+		return
+	if _flood == null:
+		_flood = MeshInstance3D.new()
+		var paint := StandardMaterial3D.new()
+		paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_flood.material_override = paint
+		add_child(_flood)
+	var sig := str(tiles)
+	if sig != _flood_sig:
+		_flood_sig = sig
+		var verts := PackedVector3Array()
+		var step := FLOOD_TILE / 4.0
+		for c: Vector2 in tiles:
+			for i in 4:
+				for j in 4:
+					var o := c - Vector2.ONE * FLOOD_TILE * 0.5 + Vector2(i, j) * step
+					for p: Vector2 in [o, o + Vector2(step, 0), o + Vector2(step, step), o, o + Vector2(step, step), o + Vector2(0, step)]:
+						verts.append(Vector3(p.x, _y(p.x, p.y) + 0.15, p.y))
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = verts
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		_flood.mesh = mesh
+	var done := 1.0 - left / 100.0
+	var beat := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * (4.0 + 12.0 * done))
+	(_flood.material_override as StandardMaterial3D).albedo_color = Color(0.2, 0.7, 1.0, 0.4 + 0.2 * done + 0.15 * beat)
+
+
 ## What stands where a running world event is (site_props.gd).
 func _draw_sites(w: Dictionary) -> void:
 	var live := {}
@@ -202,6 +253,7 @@ func _draw_sites(w: Dictionary) -> void:
 func _process(dt: float) -> void:
 	var w: Dictionary = Net.world
 	_draw_sites(w)
+	_draw_flood(w)
 	var seen := {}
 	for row in w.get("objectives", []):
 		if int(row[1]) != OMEN_KIND:

@@ -24,8 +24,12 @@ enum class WorldEventKind : uint8_t {
     AresGames = 11,  // an arena: the side that holds it alone earns Kleos
     OlympusFavor = 12,  // god powers cost half (only drawn when somebody plays the Gods)
     Tremors = 13,    // the earth shakes at contested places, each quake marked on the ground before it hits
+    // Disasters (docs/features/disasters.md): they change the match, and at least every other event is one.
+    PoseidonWrath = 14,  // rivers break out across the whole map and stay
 };
-inline constexpr int kWorldEventKinds = 13;
+inline constexpr int kWorldEventKinds = 14;
+
+inline bool world_event_is_disaster(WorldEventKind k) { return int(k) >= int(WorldEventKind::PoseidonWrath); }
 
 inline bool world_event_is_site(WorldEventKind k) {
     return k == WorldEventKind::RichVein || k == WorldEventKind::Springs || k == WorldEventKind::Harvest || k == WorldEventKind::AresGames;
@@ -73,6 +77,10 @@ struct WorldEventConfig {
     float tremors_s = 36.0f;
     int tremors = 3;
     float tremor_warn_s = 6.0f;   // the ground is marked this long before each quake
+    float flood_warn_s = 20.0f;   // the rivers' course is marked this long before they break out
+    int river_width = 2;          // tiles: too wide to jump
+    int ford_every = 13;          // tiles of river between one ford and the next
+    int ford_width = 2;
 };
 
 struct WorldEvent {

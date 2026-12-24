@@ -574,6 +574,16 @@ void GameServer::publish() {
         s.pack(out);
         upsert(l.id, kTypeObjective, buf, kNodeStateSize, l.pos, 0, Faction::None);
     }
+    for (const Sim::TileEdit& e : sim_->flood_marks()) {  // kind 28; the same id then carries the flooded tile
+        const Vec2 at = sim_->map().tile_center(e.tx, e.ty);
+        NodeState s;
+        s.x_cm = to_cm(at.x), s.y_cm = to_cm(at.y);
+        s.owner = kObjFlood;
+        for (const WorldEvent& we : sim_->world_events())
+            if (we.kind == WorldEventKind::PoseidonWrath) s.progress = uint8_t(std::clamp(int(we.left / std::max(1.0f, we.total) * 100.0f), 0, 100));
+        s.pack(out);
+        upsert(e.id, kTypeObjective, buf, kNodeStateSize, at, 0, Faction::None);
+    }
     for (const WorldEvent& we : sim_->world_events()) {  // kind 12: where and for how long, see schema.h
         NodeState s;
         s.x_cm = to_cm(we.pos.x), s.y_cm = to_cm(we.pos.y);
