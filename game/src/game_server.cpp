@@ -759,7 +759,7 @@ void GameServer::publish() {
         if (s.phase == kPhaseOver) {
             const Faction sides[4] = {Faction::Sparta, Faction::Thebes, Faction::Athens, Faction::Merchants};
             for (size_t i = 0; i < 4; ++i) {
-                for (size_t k = 0; k < kKleosSources; ++k) s.from[i][k] = uint8_t(std::clamp(sim_->kleos_from(sides[i], KleosFrom(k)), 0, 255));
+                for (size_t k = 0; k < kKleosSources; ++k) s.from[i][k] = uint16_t(std::clamp(sim_->kleos_from(sides[i], KleosFrom(k)), 0, 65535));
                 s.events_won[i] = uint8_t(std::clamp(sim_->events_won(sides[i]), 0, 255));
             }
         }

@@ -154,10 +154,12 @@ TEST(a_place_to_hold_pays_the_side_that_is_there_alone) {
     CHECK_EQ(sum, sim.kleos(Faction::Sparta));
     MatchState m;
     m.from[3][4] = 7, m.events_won[1] = 2;
+    m.from[3][2] = 288;  // a long match's source is past a byte: the result screen's rows must still add up
     uint8_t buf[kMatchStateSize];
     m.pack(buf);
     const auto back = MatchState::unpack(buf);
     CHECK(back && back->from[3][4] == 7 && back->events_won[1] == 2);
+    CHECK(back && back->from[3][2] == 288);
     sim.spawn_unit_for_tests(1, UnitKind::Runner, at);
     sim.tick();
     CHECK(sim.world_events()[0].holder == Faction::Spectator);  // contested: nobody is paid
