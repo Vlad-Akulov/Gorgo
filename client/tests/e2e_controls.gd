@@ -514,7 +514,10 @@ func _test_thebes() -> void:
 			[KEY_5, 5, "5 raises a Slinger"], [KEY_6, 6, "6 raises a Drummer"], [KEY_7, 7, "7 sows a Trader"]]:
 		_sow(s[0], s[1], s[2])
 	_own_troops([[2, "1 4 7"], [5, "2 5"], [6, "3 6 10"]])
+	view.inspected = {}
+	quiet(KEY_Z, "Z without the Library picked orders nothing")
 	for d in [[KEY_Z, 1], [KEY_X, 2], [KEY_C, 3], [KEY_T, 4], [KEY_R, 5]]:
+		view.inspected = {"what": "library", "at": view.focus}
 		press(d[0], {"type": "trade", "act": d[1]}, "%s takes doctrine %d" % [OS.get_keycode_string(d[0]), d[1]])
 	await _relations(view.relations, 8)
 	press(KEY_J, {"type": "trade", "act": 24}, "J brings the Grain home")
@@ -554,10 +557,7 @@ func _test_thebes() -> void:
 	await _troop_icons(field, [[1, "Runner"], [4, "Worker"], [7, "Trader"]], "sows")
 	view.selected_field = 0
 	await frames(10)
-	for i in 5:
-		var d: Button = hud.doctrine_buttons[i + 1]
-		click(d, "doctrine %d" % (i + 1))
-		expect("doctrine button %d" % (i + 1), sent_cmd({"type": "trade", "act": i + 1}))
+	expect("No doctrine icons outside the Library", not hud.doctrine_buttons[1].is_visible_in_tree())
 	view.select_all_own()
 	await frames(3)
 	click(_symbol(hud, "G"), "G Shop")
@@ -601,7 +601,9 @@ func _test_athens() -> void:
 		quiet(code, "%s orders nothing for Athens" % OS.get_keycode_string(code))
 		expect("%s places nothing for Athens" % OS.get_keycode_string(code), not view.build_mode)
 	for spec in [[KEY_Z, 11, "Z sells Arms at the fair price"], [KEY_X, 12, "X charges Thebes dear"]]:
+		view.inspected = {"what": "library", "at": view.focus}
 		press(spec[0], {"type": "trade", "act": spec[1]}, spec[2])
+	view.inspected = {}
 	press(KEY_Y, {"type": "trade", "act": 28}, "Y sends the Grain to market")
 	press(KEY_O, {"type": "trade", "act": 31}, "O signs the pact")
 	press(KEY_I, {"type": "trade", "act": 33}, "I hires a guard")
@@ -610,7 +612,7 @@ func _test_athens() -> void:
 	await _relations(view.relations, 2)
 	await _route_panel("Y  ", 28)
 	await _click_menus([["farm", "Y  ", {"type": "trade", "act": 28}],
-			["workshop", "Z  ", {"type": "trade", "act": 11}], ["workshop", "X  ", {"type": "trade", "act": 12}],
+			["library", "Z  ", {"type": "trade", "act": 11}], ["library", "X  ", {"type": "trade", "act": 12}],
 			["spartan", "`  Relations", {}]])
 	var agora := 0
 	for id in view.ents:

@@ -52,6 +52,7 @@ CommandResult Sim::doctrine_command(uint8_t player_index, const Command& c) {
         return CommandResult::Ok;
     }
     if (c.building < 1 || c.building > 5) return CommandResult::Invalid;
+    if (!may_order_city(player_index)) return CommandResult::Locked;  // doctrines are taken at the Library
     if (p.doctrine_left > 0 || p.doctrine_cd > 0) return CommandResult::QueueFull;
     if (p.arms < config_.doctrine.arms_cost) return CommandResult::CannotAfford;
     p.arms -= config_.doctrine.arms_cost;

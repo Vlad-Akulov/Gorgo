@@ -39,12 +39,12 @@ const MAX_FIELDS := 4
 const MAX_AGORAS := 3   # AthensConfig::max_agoras (game/include/gorgo/game/athens.h)
 const BUILD_CLEAR_M := 5.0  # no building goes up closer than this to another's middle
 ## Tiered economy: [bronze, wood] per building kind (2 tooth field, 4 sawmill, 5 barracks, 6 pit). Mirrors EconomyConfig in game/include/gorgo/game/sim.h.
-const BUILD_COSTS := {2: [90, 30], 3: [120, 60, 1], 4: [80, 0], 5: [70, 60], 6: [90, 80], 7: [100, 0], 8: [160, 0], 9: [60, 30], 10: [90, 0], 11: [90, 70]}
+const BUILD_COSTS := {2: [90, 30], 3: [120, 60, 1], 4: [80, 0], 5: [70, 60], 6: [90, 80], 7: [100, 0], 8: [160, 0], 9: [60, 30], 10: [90, 0], 11: [90, 70], 12: [80, 60]}
 # The scarce economy, the server's default (game/src/economy.cpp): [silver, wood].
-const SCARCE_BUILD := {2: [6, 3], 3: [8, 8, 1], 4: [4, 0], 5: [5, 4], 6: [9, 6], 7: [5, 0], 8: [10, 0], 9: [4, 3], 10: [6, 0], 11: [5, 4]}
+const SCARCE_BUILD := {2: [6, 3], 3: [8, 8, 1], 4: [4, 0], 5: [5, 4], 6: [9, 6], 7: [5, 0], 8: [10, 0], 9: [4, 3], 10: [6, 0], 11: [5, 4], 12: [5, 3]}
 const SCARCE_UNIT := {1: [2, 0], 2: [1, 2], 3: [4, 3, 1], 4: [2, 0], 5: [3, 1], 6: [4, 2], 7: [2, 1], 9: [3, 0], 10: [2, 4, 1]}
 const RICH_UNIT := {1: [15, 0], 2: [30, 10], 3: [60, 20], 4: [12, 0], 5: [40, 13], 6: [70, 23], 7: [25, 0], 9: [70, 0], 10: [80, 26]}
-const BUILD_NAMES := {2: "tooth field", 3: "tower", 4: "sawmill", 5: "barracks", 6: "pit", 7: "farm", 8: "workshop", 9: "tannery", 10: "craftsman", 11: "cracked forge"}
+const BUILD_NAMES := {2: "tooth field", 3: "tower", 4: "sawmill", 5: "barracks", 6: "pit", 7: "farm", 8: "workshop", 9: "tannery", 10: "craftsman", 11: "cracked forge", 12: "library"}
 const ATHENS_NAMES := {2: "agora", 7: "farm", 8: "workshop", 9: "tannery", 10: "craftsman"}
 const Heading := preload("res://scripts/heading.gd")
 const HydraHeads := preload("res://scripts/hydra_heads.gd")
@@ -195,7 +195,7 @@ func setup(p_map_name: String = "") -> void:
 				"Drag a box to select units, right click to move them. Workers wait for orders: right click them onto a silver mine.",
 				"Click a Worker to build (a Sawmill first), then right click Workers onto it to cut wood. Press 4 for more Workers.",
 				"Kleos wins: tear down Standards and corner the hero. Building, training, held mines and watch-fires score too.",
-				"Athens sells Arms: select a unit, press H. For 2 Arms take a doctrine (Z X C T R); the Scouts line says which one you need.",
+				"Athens sells Arms: select a unit, press H. For 2 Arms take a doctrine at your Library (L builds one); the Scouts say which one you need.",
 				"Right click an Athenian Farm with a Trader to buy Grain (J feeds it to the army). Athens buys your timber. ` sets who is friend or enemy (all start neutral).",
 				"Traders are raided on the road: select fighters and right click a Trader to escort it.",
 			], 30.0)
@@ -650,7 +650,7 @@ func _on_world(w) -> void:
 		var bk := int(row[4])
 		var own := int(row[5]) == 2 and (my_player < 0 or int(row[8]) == my_player)
 		var is_field := bk == 2 or bk == 5 or bk == 6 or bk == 8   # raises troops
-		var is_sawmill := bk == 4 or bk == 7 or bk == 9 or bk == 10 or bk == 11   # (a farm is a yard like the sawmill: workers stand at it)
+		var is_sawmill := bk == 4 or bk == 7 or bk == 9 or bk == 10 or bk == 11 or bk == 12   # (a farm is a yard like the sawmill: workers stand at it)
 		var stock: int = int(row[10]) if row.size() > 10 else 0
 		var group := "field" if is_field else ("sawmill" if is_sawmill else ("tower" if bk == 3 else "standard"))
 		var owner := int(row[8])
@@ -1036,6 +1036,8 @@ func build_price(bk: int) -> Array:
 		return BUILD_COSTS[bk]
 	if athens and (bk == 2 or bk == 9):
 		return [6, 0]
+	if athens and bk == 12:
+		return [8, 0]
 	return SCARCE_BUILD[bk]
 
 ## A price as a button shows it: "3 silver 1 wood" or "90". (Not "3s": on a button that reads as three seconds.)
@@ -1066,6 +1068,8 @@ func build_blocked(bk: int) -> String:
 	var cost: Array = build_price(bk)
 	if bk != 2 and not is_tiered():
 		return "Only the tiered economy has this building."
+	if bk == 12 and count_own(12) >= 1:
+		return "One Library is enough."
 	if athens:
 		if int(me().get("bronze", 0)) < cost[0]:
 			return "Needs %d %s." % [cost[0], coin()]
@@ -1920,7 +1924,7 @@ func inspected_at():
 		return null
 	return ents[id].node.position
 
-const PLACES := {2: "home", 4: "sawmill", 7: "farm", 8: "workshop", 10: "craftsman", 11: "forge"}  # building kinds with a trade choice of their own
+const PLACES := {2: "home", 4: "sawmill", 7: "farm", 8: "workshop", 10: "craftsman", 11: "forge", 12: "library"}  # building kinds with a trade choice of their own
 
 ## The thing under the cursor that is not one of ours to select: a yard, a rival's building, the Spartan, the port
 ## or the Exchange. Empty when there is nothing there.
@@ -2091,6 +2095,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_Y when not athens and side_panel == null: start_build(11)
 			KEY_K: start_build(9)
 			KEY_U: start_build(3)
+			KEY_L: start_build(12)
 			KEY_ESCAPE:
 				cancel_build()
 				attack_armed = false
@@ -2106,12 +2111,14 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_8:
 				if not athens: sow(10)
 			KEY_G: send_to_shop()
-			KEY_Z: arms_policy(1) if athens else doctrine(1)
-			KEY_X: arms_policy(2) if athens else doctrine(2)
+			KEY_Z: _library_key(arms_policy.bind(1) if athens else doctrine.bind(1))
+			KEY_X: _library_key(arms_policy.bind(2) if athens else doctrine.bind(2))
 			KEY_C:
-				if not athens: doctrine(3)
-			KEY_T: doctrine(4)
-			KEY_R: doctrine(5)
+				if not athens: _library_key(doctrine.bind(3))
+			KEY_T:
+				if not athens: _library_key(doctrine.bind(4))
+			KEY_R:
+				if not athens: _library_key(doctrine.bind(5))
 			KEY_H: send_to_workshop()
 			KEY_Y:
 				if athens: market_policy()
@@ -2141,6 +2148,16 @@ func unit_near_shop() -> bool:
 func rations_policy() -> void:
 	if net != null and not athens and is_scarce():
 		net.send_command({"t": "cmd", "type": "trade", "act": 23 if int(match_state().get("rations", 0)) == 1 else 24})
+
+## The city's own orders are given at its Library: a key for one works while the Library is picked, like a troop key at
+## its building.
+func _library_key(order: Callable) -> void:
+	if not is_scarce() or str(inspected.get("what", "")) == "library":
+		order.call()
+	elif count_own(12) == 0:
+		hud.toast("That is done at a Library: click a Worker and build one (L).")
+	else:
+		hud.toast("Click your Library first.")
 
 ## Athens: whether our own Grain goes to the forge or to market.
 func market_policy() -> void:

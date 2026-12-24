@@ -395,7 +395,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         const EconomyConfig& ec = config_.economy;
         BuildingKind kind = BuildingKind::ToothField;
         if (c.building != 0) {
-            if (c.building < 2 || c.building == 7 || c.building == 8 || c.building == 10 || c.building > 11) return CommandResult::Invalid;
+            if (c.building < 2 || c.building == 7 || c.building == 8 || c.building == 10 || c.building > 12) return CommandResult::Invalid;
             kind = BuildingKind(c.building);
             if (kind != BuildingKind::ToothField && !ec.tiered) return CommandResult::Invalid;
             if (kind == BuildingKind::Forge && !ec.scarce) return CommandResult::Invalid;  // only the scarce economy has raw ore
@@ -403,7 +403,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         size_t fields = 0, of_kind = 0;
         bool near_own = false;
         for (const auto& [id, b] : buildings_) {
-            if (!raises_units(b.kind) && b.kind != BuildingKind::Sawmill && b.kind != BuildingKind::Tannery && b.kind != BuildingKind::Forge) continue;
+            if (!raises_units(b.kind) && b.kind != BuildingKind::Sawmill && b.kind != BuildingKind::Tannery && b.kind != BuildingKind::Forge && b.kind != BuildingKind::Library) continue;
             if (b.owner != player_index || b.hp <= 0) continue;
             if (b.kind == BuildingKind::ToothField) ++fields;
             if (b.kind == kind) ++of_kind;
@@ -414,7 +414,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         if (!near_own) return CommandResult::Invalid;
         if (kind == BuildingKind::ToothField && fields >= kMaxFields) return CommandResult::Invalid;
         if (kind == BuildingKind::Sawmill && int(of_kind) >= ec.max_sawmills) return CommandResult::Invalid;
-        if ((kind == BuildingKind::Tannery || kind == BuildingKind::Forge) && of_kind >= 1) return CommandResult::Invalid;
+        if ((kind == BuildingKind::Tannery || kind == BuildingKind::Forge || kind == BuildingKind::Library) && of_kind >= 1) return CommandResult::Invalid;
         if (kind == BuildingKind::Barracks && int(of_kind) >= ec.max_barracks) return CommandResult::Invalid;
         if (kind == BuildingKind::Pit && int(of_kind) >= ec.max_pits) return CommandResult::Invalid;
         for (const auto& [id, b] : buildings_)
@@ -425,6 +425,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
             if (kind == BuildingKind::ToothField) bronze = field, wood = ec.field_wood;
             else if (kind == BuildingKind::Sawmill) bronze = ec.sawmill_bronze;
             else if (kind == BuildingKind::Forge) bronze = ec.forge_bronze, wood = ec.forge_wood;
+            else if (kind == BuildingKind::Library) bronze = ec.library_bronze, wood = ec.library_wood;
             else if (kind == BuildingKind::Tannery) bronze = config_.tannery.tannery_bronze, wood = config_.tannery.tannery_wood;
             else if (kind == BuildingKind::Barracks) {
                 if (!ec.scarce && upgrade_level(player_index, Item::ShieldwallDrill) == 0) return CommandResult::Locked;  // the blueprint

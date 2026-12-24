@@ -20,8 +20,10 @@ void apply_scarce(SimConfig& c) {
     e.pit_bronze = 9, e.pit_wood = 6;
     e.tower_bronze = 8, e.tower_wood = 8;
     e.forge_bronze = 5, e.forge_wood = 4;
+    e.library_bronze = 5, e.library_wood = 3;
     AthensConfig& a = c.athens;
     a.start_bronze = 4;
+    a.library_silver = 8;
     a.base_bronze = 0.05f;
     a.agora_cost = 6, a.farm_cost = 5, a.workshop_cost = 10;
     a.farm_price = 1, a.arm_price = 4, a.argo_price = 1, a.timber_price = 1, a.timber_reserve = 2;

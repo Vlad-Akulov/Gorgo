@@ -285,3 +285,52 @@ TEST(bots_run_both_ore_routes) {
     CHECK(refined[0] > 0);
     CHECK(refined[1] > 0);
 }
+
+TEST(doctrines_and_city_orders_need_a_library_in_the_scarce_economy) {
+    Rig r;
+    r.sim.give_arms_for_tests(r.th, 2);
+    Command phalanx, dear, market;
+    phalanx.type = dear.type = market.type = Command::Type::Trade;
+    phalanx.building = 1;
+    dear.building = kArmsPolicyAct + uint32_t(ArmsPolicy::Dear);
+    market.building = kForgeAct + 1;
+    CHECK(r.sim.command(r.th, phalanx) == CommandResult::Locked);
+    CHECK(r.sim.command(r.at, dear) == CommandResult::Locked);
+    CHECK(r.sim.command(r.at, market) == CommandResult::Ok);  // where the Grain goes is trade, and needs none
+    CHECK_EQ(r.p(r.th).arms, 2);  // nothing is paid for a refusal
+
+    for (const uint8_t who : {r.th, r.at}) {
+        r.p(who).bronze = 100, r.p(who).wood = 100;
+        bool built = false;
+        for (float a = 0; a < 6.2f && !built; a += 0.5f) {
+            Command c;
+            c.type = Command::Type::Build;
+            c.building = uint32_t(BuildingKind::Library);
+            c.target = r.town(who) + Vec2{std::cos(a), std::sin(a)} * 9.0f;
+            built = r.sim.command(who, c) == CommandResult::Ok;
+            if (built) {
+                CHECK_EQ(r.sim.library_of(who), 0u);  // not until it stands
+                r.order(who, r.workers(who, 1, c.target), c.target);
+                CHECK(r.sim.command(who, c) == CommandResult::Invalid);  // one each
+            }
+        }
+        CHECK(built);
+    }
+    r.run(40);
+    CHECK(r.sim.library_of(r.th) != 0);
+    CHECK(r.sim.library_of(r.at) != 0);
+    CHECK(r.sim.command(r.th, phalanx) == CommandResult::Ok);
+    CHECK(r.sim.command(r.at, dear) == CommandResult::Ok);
+}
+
+TEST(bot_cities_raise_libraries) {
+    Rig r;
+    Bot thebes(2), athens(3);
+    for (int i = 0, n = int(1500 * r.sim.config().tick_hz); i < n && (!r.sim.library_of(r.th) || !r.sim.library_of(r.at)); ++i) {
+        thebes.think(r.sim, r.th);
+        athens.think(r.sim, r.at);
+        r.sim.tick();
+    }
+    CHECK(r.sim.library_of(r.th) != 0);
+    CHECK(r.sim.library_of(r.at) != 0);
+}

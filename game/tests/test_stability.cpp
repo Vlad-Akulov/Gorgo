@@ -276,6 +276,17 @@ TEST(stability_arms_policy_and_doctrines_survive_a_bad_link_a_rejoin_and_a_remat
     s.run(4.0);
     const uint8_t thebes = s.players[1]->client->welcome()->player;
     s.server->sim_for_tests().give_arms_for_tests(thebes, 2);
+    for (size_t who : {size_t(1), size_t(3)}) {  // both cities give these orders at their Library
+        Sim& sim = s.server->sim_for_tests();
+        Building b;
+        b.id = sim.reserve_ids(1);
+        b.kind = BuildingKind::Library;
+        b.faction = Faction::Thebes;
+        b.owner = s.players[who]->client->welcome()->player;
+        b.pos = s.server->sim().map().start("thebes") + Vec2{float(who) * 8.0f, 20.0f};
+        b.hp = 500;
+        sim.add_building_for_tests(b);
+    }
     Command order;
     order.type = Command::Type::Trade;
     order.building = kArmsPolicyAct + uint32_t(ArmsPolicy::Dear);
