@@ -563,6 +563,7 @@ func _on_command_result(r) -> void:
 		"not_allowed", "invalid" when Time.get_ticks_msec() - _signed_at < 1000 and pact_why() != "": hud.toast(pact_why())
 		"out_of_reach" when Time.get_ticks_msec() - _hired_at < 1000: hud.toast("Walk one of your own up to them first")
 		"not_allowed" when Time.get_ticks_msec() - _hired_at < 1000: hud.toast("Corinth is your enemy: nobody there will hire on with you")
+		"queue_full" when Time.get_ticks_msec() - _doctrine_at < 1000: hud.toast(hud.doctrine_busy())
 		"queue_full": hud.toast("Your city already keeps two hired blades" if Time.get_ticks_msec() - _hired_at < 1000 else "Queue is full")
 		"population_cap": hud.toast("Population cap reached")
 		"locked": hud.toast("Not unlocked yet")
@@ -1107,10 +1108,23 @@ func _update_build_ghost() -> void:
 	_build_ghost.position = Vector3(g.x, h, g.z)
 	(_build_ghost.get_node("disc") as MeshInstance3D).material_override = _mat(Color(0.3, 1, 0.35) if build_valid else Color(1, 0.25, 0.2), 1.0)
 
+## Why the ghost is red: the ground, the distance, what stands there, or what it costs.
+func _site_why() -> String:
+	var no := "Cannot build a %s there: " % building_name(build_kind).to_lower()
+	if build_blocked(build_kind) != "":
+		return build_blocked(build_kind)
+	if map_view and map_view.has_method("is_walkable") and not map_view.is_walkable(_build_pos.x, _build_pos.y):
+		return no + "nothing can stand on that ground."
+	if not _near_own(_build_pos):
+		return no + "too far from your people and buildings."
+	if _on_building(_build_pos):
+		return no + "too close to another building."
+	return no.trim_suffix(": ") + "."
+
 ## `then` (Shift): the builders take this up after what they are raising, and another can be placed straight away.
 func confirm_build(then := false) -> void:
 	if not build_valid or net == null:
-		hud.toast("Cannot build a %s there" % building_name(build_kind).to_lower())
+		hud.toast(_site_why() if net != null else "")
 		return
 	_build_pending = true
 	net.send_command({"t": "cmd", "type": "build", "x": _build_pos.x, "y": _build_pos.y, "kind": build_kind})
@@ -1993,6 +2007,7 @@ func market_policy() -> void:
 		net.send_command({"t": "cmd", "type": "trade", "act": 27 if int(match_state().get("market_first", 0)) == 1 else 28})
 
 ## Sign the pact on offer between the two cities.
+var _doctrine_at := -10000  # when a doctrine was last asked for (ms), so that a refusal can say what stands in the way
 var _signed_at := -10000  # when O was last pressed (ms), so that a refusal can say why nothing was signed
 var _hired_at := -10000  # when I was last pressed (ms), so that a refusal can say what was full
 
@@ -2407,6 +2422,7 @@ func doctrine(id: int) -> void:
 	if int(me().get("arms", 0)) < 2:
 		hud.toast("A doctrine takes 2 Arms: press H to buy them at Athens' workshop")
 		return
+	_doctrine_at = Time.get_ticks_msec()
 	net.send_command({"t": "cmd", "type": "trade", "act": id})
 
 func sow(kind: int) -> void:
