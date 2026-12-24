@@ -2343,6 +2343,10 @@ func sow(kind: int) -> void:
 		if is_tiered() and net != null:
 			hud.toast("No %s yet: build one first." % building_name(raised_at(kind)))
 		return
+	var season := int((_world.get("shop", {}) as Dictionary).get("season", 3)) if _world.get("shop", null) is Dictionary else 3
+	if is_tiered() and not athens and kind in [5, 6, 10] and season <= 2:
+		hud.toast("That arrives when the build-up ends (season 3)")
+		return
 	var cost: Array = unit_price(kind)
 	if int(me().get("bronze", 0)) < cost[0]:
 		hud.toast("Not enough %s" % coin())
