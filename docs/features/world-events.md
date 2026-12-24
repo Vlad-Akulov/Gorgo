@@ -9,14 +9,10 @@ A ring is held by a side when only that side (the Spartan, Thebes, Athens or the
 | Wolf Pack | 80 s | 3 extra beasts spawn at a marked spot | Spartan hunts them for loot; Thebes avoids the area |
 | Fallen Star | 60 s | Marked spot: first to stand there wins Drachma, Kleos, Bronze | Spartan hero (drachma/kleos) or 3+ Theban units (Bronze, +1 Kleos) |
 | Festival | 50 s | Shrine payouts doubled | Shrine holders, Merchants |
-| Adamant Vein | 50 s | A ring at a fair spot: hold it alone for 12 s to dig a bar of adamantium | Everyone |
 | Sea Storm | 40 s | Docks closed: traders wait, Spartan dock sale refused | Merchants, Spartan |
 | Downpour | 40 s | Troops and beasts walk at 60%, the Spartan at full speed | Cities pull back, Spartan raids |
-| Healing Spring | 40 s | A ring: the side holding it alone mends 8 health a second | Everyone |
 | Fair at the Port | 45 s | Sales at the port pay double | Traders, Spartan ambushes |
-| Golden Field | 50 s | A ring: cities holding it alone reap silver (Thebes wood too), the Spartan Drachma | Everyone |
 | Blood Moon | 50 s | Beasts bite 50% harder and pay double bounty | Spartan, anyone on the roads |
-| Arena of Ares | 50 s | A ring: the side holding it alone earns a Kleos every 6 s | Everyone |
 | Favor of Olympus | 40 s | God powers cost half (only drawn when the Gods are played) | Gods |
 | Poseidon's Wrath | 20 s warning, then for good | Rivers with fords break out across the map (disasters.md) | Everyone |
 | Circe's Draught | 10 s warning, 50 s | Everyone is a pig and monsters come to feed (disasters.md) | Everyone |
@@ -27,3 +23,6 @@ Wire format: objective row kind 12 (`progress` = time-left %, `reserved[0]` = ev
 Bots: the Spartan bot and both cities go to a fallen star or a ring (a city goes for a star only on its own half) (see docs/features/seat-bots.md).
 
 Each event also has its own light and weather over the 3D view (tint, rain, motes, flecks, glints) and an opening sound: `client/scripts/event_ambience.gd`. It draws no words, sits under the HUD and is off underground.
+
+The four "hold this ring for a reward" events (Adamant Vein, Healing Spring, Golden Field, Arena of Ares) are no longer
+dealt into a match. The bigger events that replaced them are in [disasters.md](disasters.md).
