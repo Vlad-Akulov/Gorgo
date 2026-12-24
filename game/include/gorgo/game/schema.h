@@ -65,7 +65,7 @@ inline constexpr size_t kUnitStateSize = 16;
 inline constexpr size_t kHeroStateSize = 32;
 inline constexpr size_t kBuildingStateSize = 16;
 inline constexpr size_t kNodeStateSize = 12;
-inline constexpr size_t kPlayerStateSize = 25;
+inline constexpr size_t kPlayerStateSize = 33;
 inline constexpr size_t kMatchStateSize = 56;
 // MatchState::relations: one row per faction, in this order. Two bits per faction of the same list (0 neutral,
 // 1 friendly, 2 enemy) and kRelationPresent when that faction is in the match.
@@ -176,6 +176,8 @@ struct PlayerState {
     // A Spartan's weapons: bits 0-14 = effect of each bought kind (3 bits each, Bow first, 0 = not owned), bits 15-17 =
     // the kind in hand (0 javelin), bits 18-21 = while fallen, which spawn places have enemies close, bits 24-31 = what the next reroll of the shop costs, in tens of Drachma.
     uint32_t armory = 0;
+    // A Spartan: how many the buyer beside him would take now, in the order of Sim::SaleRoom (the trading screen).
+    uint8_t takes[8] = {};
     void pack(std::span<uint8_t> out) const;
     static std::optional<PlayerState> unpack(std::span<const uint8_t> in);
 };

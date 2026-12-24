@@ -707,7 +707,7 @@ func _at_the_shop() -> void:
 	var me: Dictionary = net.world.get("me", {})
 	me["goods"] = 3
 	me["drachma"] = 2000
-	me["city_broke"] = [0, 0]
+	me["takes"] = [99, 9, 9, 9, 9, 9, 9, 0]  # what the buyers will take (Sim::sale_room)
 	me["city_gear"] = [0, 0]
 	me["city_pelts"] = [0, 0]
 	net.world.get("shop", {})["withheld"] = 0
