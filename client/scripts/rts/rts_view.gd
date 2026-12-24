@@ -656,11 +656,7 @@ func _on_world(w) -> void:
 		e.building = raising
 		Construction.update(e.model, int(e.progress), raising)
 		if raising:
-			var fill: MeshInstance3D = e.bar.get_meta("fill")
-			var f := clampf(e.progress / 100.0, 0.001, 1.0)
-			fill.scale.x = f
-			fill.position.x = -0.72 * (1.0 - f)
-			(fill.material_override as StandardMaterial3D).albedo_color = Color(0.45, 0.65, 1.0)
+			_fill_bar(e.bar, e.progress / 100.0, Color(0.45, 0.65, 1.0))
 		seen[id] = true
 	for row in w.get("heroes", []):
 		var id := int(row[0])
@@ -743,6 +739,17 @@ func _trade_mark(key: String, color: Color, radius: float, height: float, pos: V
 			mark.set_meta("walked", walked)
 			LegRig.trot(mark.get_child(0).get_meta("legs"), walked, 1.0)
 
+
+## A monster's health (the server sends it as a percentage), shown once it has been hurt.
+func _beast_bar(mark: Node3D, frac: float, alt: float) -> void:
+	if not mark.has_node("Health"):
+		var made := _make_bar("beast")
+		made.name = "Health"
+		mark.add_child(made)
+	var bar := mark.get_node("Health") as Node3D
+	bar.visible = frac < 0.999 and frac > 0.0
+	bar.position.y = 5.2 + alt
+	_fill_bar(bar, frac, _health_color(frac))
 
 func _landmark(key: String, kind: String, pos: Vector2) -> void:
 	if not _trade_marks.has(key):
@@ -846,6 +853,8 @@ func _update_trade_marks(w: Dictionary) -> void:
 					((_trade_marks[mark_key] as Node3D).get_child(0) as Node3D).set_meta("alt", FpsModels.FLIGHT_HEIGHT[(int(o[5]) >> 2) & 3])
 				key = "%s_%d" % [key, bk]
 				(_trade_marks[key] as Node3D).visible = (int(o[5]) & 1) == 0
+				var up: float = FpsModels.FLIGHT_HEIGHT[(int(o[5]) >> 2) & 3] if bk >= 8 else 0.0
+				_beast_bar(_trade_marks[key], int(o[4]) / 100.0, up)
 			2:
 				_trade_mark(key, Color(0.4, 0.9, 1.0), 0.5, 3.0, at, "objective_relic")
 				(_trade_marks[key] as Node3D).visible = int(o[5]) == 0
@@ -1225,8 +1234,9 @@ func _make_bar(group: String) -> Node3D:
 		"hero": h = 2.7
 		"unit": h = 2.2
 	bar.position.y = h
+	var size := Vector2(4.0, 0.55) if group == "beast" else (Vector2(2.4, 0.38) if group in ["unit", "hero"] else Vector2(3.2, 0.45))  # read from high up
 	var back := MeshInstance3D.new()
-	var q := QuadMesh.new(); q.size = Vector2(1.5, 0.2)
+	var q := QuadMesh.new(); q.size = size
 	back.mesh = q
 	var bm := StandardMaterial3D.new()
 	bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -1237,20 +1247,32 @@ func _make_bar(group: String) -> Node3D:
 	back.material_override = bm
 	bar.add_child(back)
 	var fill := MeshInstance3D.new()
-	var q2 := QuadMesh.new(); q2.size = Vector2(1.44, 0.14)
+	var q2 := QuadMesh.new(); q2.size = size - Vector2(0.06, 0.06)
 	fill.mesh = q2
 	var fm := StandardMaterial3D.new()
 	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	fm.albedo_color = Color(0.3, 0.9, 0.3)
 	fm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	fm.no_depth_test = true
+	fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA  # drawn with the backing, so render_priority puts it on top
 	fm.render_priority = 1
 	fill.material_override = fm
 	fill.name = "fill"
 	bar.add_child(fill)
 	bar.set_meta("fill", fill)
+	bar.set_meta("width", size.x - 0.06)
 	bar.visible = false
 	return bar
+
+## Shortens a bar toward the left. A billboard ignores its node's scale, so the quad itself is resized.
+func _fill_bar(bar: Node3D, frac: float, color: Color) -> void:
+	var fill: MeshInstance3D = bar.get_meta("fill")
+	var full := float(bar.get_meta("width"))
+	frac = clampf(frac, 0.02, 1.0)
+	var quad := fill.mesh as QuadMesh
+	quad.size.x = full * frac
+	quad.center_offset.x = -full * (1.0 - frac) / 2.0
+	(fill.material_override as StandardMaterial3D).albedo_color = color
 
 func _gy(x: float, y: float) -> float:
 	return map_view.height_at(x, y) if map_view else 0.0
@@ -1267,17 +1289,16 @@ func _set_state(e: Dictionary, pos: Vector3, heading: float, hp: int, max_hp: in
 		e.node.position = pos
 		e.node.rotation.y = 0.0 if e.has("square") else _yaw_for(heading)
 	var frac := clampf(float(hp) / float(max_hp), 0.0, 1.0)
-	var fill: MeshInstance3D = e.bar.get_meta("fill")
-	fill.scale.x = maxf(frac, 0.001)
-	fill.position.x = -0.72 * (1.0 - frac)
-	var mat: StandardMaterial3D = fill.material_override
-	mat.albedo_color = Color(0.3, 0.9, 0.3).lerp(Color(0.95, 0.2, 0.15), 1.0 - frac)
+	_fill_bar(e.bar, frac, _health_color(frac))
 	e.damaged = frac < 0.999
 	if (flags & 1) != 0:
 		e["hit_ms"] = Time.get_ticks_msec()
 		_flash(e)
 		if e.get("own", false):
 			_raid_warning(e, pos)
+
+func _health_color(frac: float) -> Color:
+	return Color(0.3, 0.9, 0.3).lerp(Color(0.95, 0.2, 0.15), 1.0 - frac)
 
 ## The town is bigger than the screen: say so when something of ours is hit where the player is not looking.
 func _raid_warning(e: Dictionary, pos: Vector3) -> void:
