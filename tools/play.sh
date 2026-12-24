@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One command to play locally: builds if needed, starts the server and one bridge, opens Godot at the menu.
-# The bridge needs no --faction: pick Sparta, Thebes, Athens, the Gods or the Merchants in the Godot menu.
+# The bridge needs no --faction: pick Sparta, Thebes, Athens, the Gods or Corinth in the Godot menu.
 #   tools/play.sh [--no-build] [--headless] [--pace quick|standard|long] [--hades] [--fresh-maps] [--argo] [-- extra Godot args, e.g. --view=gods]
 #   tools/play.sh --join IP[:PORT]        play on someone else's server (starts only the bridge and Godot)
 # Environment: GODOT (path to Godot 4.5, default `godot`), BUILD (build dir, default build), PORT (server, default 7000).

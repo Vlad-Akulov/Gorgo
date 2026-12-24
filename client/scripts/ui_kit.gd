@@ -210,7 +210,7 @@ static func set_seat(root: Window, faction: int) -> void:
 ## any (and always for whoever sits there).
 static func score_line(m: Dictionary, faction: int, goal: int) -> String:
 	var parts := []
-	for side in [["Sparta", "sparta", Net.FACTION_SPARTA], ["Thebes", "thebes", Net.FACTION_THEBES], ["Athens", "athens", Net.FACTION_ATHENS], ["Merchants", "merchants", Net.FACTION_MERCHANTS]]:
+	for side in [["Sparta", "sparta", Net.FACTION_SPARTA], ["Thebes", "thebes", Net.FACTION_THEBES], ["Athens", "athens", Net.FACTION_ATHENS], ["Corinth", "merchants", Net.FACTION_MERCHANTS]]:
 		var score := int(m.get(side[1], 0))
 		var half: String = ".5" if side[1] == "thebes" and int(m.get("growth", 0)) % 2 == 1 else ""  # Thebes score in halves
 		if score > 0 or faction == side[2] or side[1] == "sparta" or side[1] == "thebes":

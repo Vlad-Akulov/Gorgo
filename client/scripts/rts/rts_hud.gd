@@ -8,11 +8,11 @@ const DOCTRINES := [
 	{"id": 2, "name": "Sappers", "key": "X", "what": "60 s: your units wreck Spartan Standards more than twice as fast."},
 	{"id": 3, "name": "Hounds", "key": "C", "what": "60 s: your units move 30% faster."},
 	{"id": 4, "name": "Hecatomb", "key": "T", "what": "Lifts the Gods' bad harvest and holds it off for 60 s."},
-	{"id": 5, "name": "Smugglers", "key": "R", "what": "60 s: no Merchant markup, raised port fee or boycott on Thebes."},
+	{"id": 5, "name": "Smugglers", "key": "R", "what": "60 s: no Corinthian markup, raised port fee or boycott on Thebes."},
 ]
 # What the scouts see the rival doing; index = the threat, which is also the id of the doctrine that answers it.
 const THREATS := ["All quiet. No rival needs answering.", "The hero is cutting your soldiers down.", "The hero has planted a Standard: it earns him Kleos.",
-	"The hero is raiding your mines.", "The Gods have cursed your harvest.", "The Merchants are charging you more."]
+	"The hero is raiding your mines.", "The Gods have cursed your harvest.", "Corinth is charging you more."]
 const DOCTRINE_S := 60
 const REST_S := 25
 const SOW_ATHENS := [
@@ -48,7 +48,7 @@ var banner: Label
 var idle_button: Button
 var info_label: Label
 var hint_label: Label
-const HIRE_HELP := "Pay the Merchants for a guard of your own (two at most). He takes no room under your population cap: right click a Trader to have them walk with it."
+const HIRE_HELP := "Pay Corinth for a guard of your own (two at most). He takes no room under your population cap: right click a Trader to have them walk with it."
 var sow_hint: Label     # says what the panel is for, and why a button is greyed out
 var shop_row: Control   # the shop buttons, shown only while a unit stands at the shop
 var goal_label: Label   # the objective, shown for the first minute
@@ -574,7 +574,7 @@ func _update_shop(me: Dictionary, bronze: int) -> void:
 			if not bool(shop.get("open", true)):
 				why = "The Exchange is shut: it was looted."
 			elif int(shop.get("withheld", 0)) & 16:
-				why = "The Merchants are boycotting you."
+				why = "Corinth is boycotting you."
 			elif bronze < p:
 				why = "Not enough %s: it costs %d, you have %d." % [view.coin(), p, bronze]
 			b.disabled = why != ""  # (the row only shows with a unit at the Exchange)
