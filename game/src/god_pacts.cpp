@@ -36,9 +36,11 @@ std::optional<PactTerms> Sim::roll_pact(uint8_t player) {
     std::vector<const BoonPrice*> boons;
     for (const BoonPrice& p : kBoonPrices)
         if (p.who == f && this->boon(player, p.boon) + p.step <= p.most) boons.push_back(&p);
+    int standing = 0;  // the Spartan's Standards: a razing is only asked for while there is one to raze
+    for (const auto& [id, bld] : buildings_) standing += bld.kind == BuildingKind::Standard;
     std::vector<const TaskPrice*> tasks;
     for (const TaskPrice& p : kTaskPrices)
-        if (p.who == f && (p.task != PactTask::Loot || !portals_.empty())) tasks.push_back(&p);
+        if (p.who == f && (p.task != PactTask::Loot || !portals_.empty()) && (p.task != PactTask::Standards || standing > 0)) tasks.push_back(&p);
     if (boons.empty() || tasks.empty()) return std::nullopt;
     const BoonPrice& b = *boons[draw(boons.size())];
     const float size = float(kPactPointsMin + 10 * int(draw((kPactPointsMax - kPactPointsMin) / 10 + 1)));
@@ -51,6 +53,7 @@ std::optional<PactTerms> Sim::roll_pact(uint8_t player) {
     t.task = task.task;
     t.goal = std::clamp(int(std::lround(float(amount_for(size)) * b.points / task.points)), 1, task.most);
     if (t.goal >= 20) t.goal = (t.goal + 2) / 5 * 5;
+    if (task.task == PactTask::Standards) t.goal = std::min(t.goal, standing);
     t.amount = amount_for(float(t.goal) * task.points);  // tasks come in bigger lumps than boons: the boon is matched to it
     return t;
 }

@@ -439,6 +439,12 @@ void Bot::thebes_arms(Sim& sim, uint8_t player) {
     sim.command(player, c);
 }
 
+bool Bot::pact_wants(const Sim& sim, uint8_t player, PactTask task) {
+    for (const auto& d : sim.deals())
+        if (d.active && d.target == player && d.terms.task == task) return true;
+    return false;
+}
+
 // ---- Pacts: a bot takes any it is offered -----------
 
 void Bot::answer_deals(Sim& sim, uint8_t player) {
@@ -609,6 +615,9 @@ void Bot::think_merchants(Sim& sim, uint8_t player) {
         price(5, std::min(sim.kleos(Faction::Thebes), sim.kleos(Faction::Athens)) > sim.kleos(Faction::Merchants) ? 130 : 100);  // trailing both: take more at the dock
         act(MerchantAction::Withhold, 3.0f, s >= goal * 8 / 10 && s > th ? 1.0f : 0.0f);
     }
+    // A pact to raise caravans or guards is met by raising them, whatever the till holds.
+    if (pact_wants(sim, player, PactTask::Raise) && sim.merchant().guards < sim.config().merchants.max_guards)
+        act(MerchantAction::Guard, 1.0f);  // (a cutthroat: the cheaper)
     if (sim.shop().till >= 150 && sim.merchant().guards < 3 && act(MerchantAction::Guard, sim.merchant().guards == 1 ? 1.0f : 0.0f)) return;
     // Silver to spare: supply whichever city is further behind, so the leader has company
     if (sim.player(player)->bronze >= sim.config().merchants.import_cost * 2)
@@ -828,10 +837,13 @@ void Bot::route_traders(Sim& sim, uint8_t player) {
     for (const auto& [id, u] : sim.units()) {
         if (u.owner != player || u.kind != UnitKind::Trader || u.hp <= 0) continue;
         const int k = n++;
-        if ((u.cargo > 0 || u.timber > 0) && u.route[0]) continue;  // finish the run first
+        const bool hauling = pact_wants(sim, player, PactTask::Cargo);
+        const bool on_road = u.route[0] && u.route[1] && Place(u.kinds[0]) == Place::Post && Place(u.kinds[1]) != Place::Port;
+        if ((u.cargo > 0 || u.timber > 0) && u.route[0] && !(hauling && on_road)) continue;  // finish the run first
         // The road between a post and the Exchange pays for the walking: the Traders past those with other work run it.
         // (Scarce economy only: a couple of silver is nothing in classic money.)
-        const bool road = sim.config().economy.scarce && sim.shop().exists() && (p.faction == Faction::Athens ? k >= 2 : k >= 1 && !(k == 1 && sim.pact().state == PactState::Running && sim.pact().kind == PactKind::Grain));
+        // A pact for cargo wants loads delivered, and the road back and forth delivers none: everyone to the port runs.
+        const bool road = !hauling && sim.config().economy.scarce && sim.shop().exists() && (p.faction == Faction::Athens ? k >= 2 : k >= 1 && !(k == 1 && sim.pact().state == PactState::Running && sim.pact().kind == PactKind::Grain));
         if (road) {
             if (u.route[0] && Place(u.kinds[0]) == Place::Post && Place(u.kinds[1]) == Place::Exchange) continue;
             if (const uint32_t post = sim.nearest_place(player, Place::Post, u.pos)) {
@@ -852,14 +864,15 @@ void Bot::route_traders(Sim& sim, uint8_t player) {
             else wants = {Place::Farm, Place::Post};
         } else {
             const bool hungry = p.wants_rations || (sim.pact().state == PactState::Running && sim.pact().kind == PactKind::Grain);
-            if (k == 0 || hungry) wants = {Place::Farm, Place::Post};
+            if (hauling) wants = {Place::Post, Place::Farm};  // the short run, and the most loads
+            else if (k == 0 || hungry) wants = {Place::Farm, Place::Post};
             else if (sim.merchant().warehouse > 0) wants = {Place::Exchange, Place::Post};
             else wants = {Place::Post, Place::Farm};
         }
         for (Place kind : wants) {
             const uint32_t to = sim.nearest_place(player, kind, u.pos);
             if (!to) continue;
-            if (u.route[0] && Place(u.kinds[0]) == kind) break;  // already on it
+            if (u.route[0] && Place(u.kinds[0]) == kind && !(hauling && on_road)) break;  // already on it
             Command c;
             c.type = Command::Type::Move;
             c.units = {id};
@@ -899,7 +912,7 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
     // An army in the field wants feeding; otherwise the Grain is worth more sold.
     // Unless there is a festival on and Corinth is no threat: then it sells for double.
     const bool festival = sim.merchant().festival_left > 0 && sim.kleos(Faction::Merchants) <= sim.kleos(Faction::Thebes);
-    if (const bool eat = sim.population(player) >= 12 && !festival; eat != sim.player(player)->wants_rations) {
+    if (const bool eat = sim.population(player) >= 12 && !festival && !pact_wants(sim, player, PactTask::Cargo); eat != sim.player(player)->wants_rations) {
         Command c;
         c.type = Command::Type::Trade;
         c.building = eat ? kRationsAct + 1 : kRationsAct;
@@ -1015,11 +1028,24 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
 
     // Beacons: a small squad of fighters holds each one, so the swarm splits into a few posts and a main body.
     if (!sim.beacons().empty() && clock_ > 60) {
+        // With a pact for a lit beacon, one squad gets the men first, and more of them: the one nearest home.
+        const Beacon* sworn = nullptr;
+        if (pact_wants(sim, player, PactTask::BeaconLit))
+            for (const Beacon& bc : sim.beacons())
+                if (!sworn || distance(bc.pos, sim.map().start("thebes")) < distance(sworn->pos, sim.map().start("thebes"))) sworn = &bc;
+        if (sworn)
+            for (auto& [id, squad] : beacon_squads_)
+                if (id != sworn->id)
+                    for (uint32_t u : squad) dispatched_.erase(u);
+        if (sworn)
+            for (auto& [id, squad] : beacon_squads_)
+                if (id != sworn->id) squad.clear();
         for (const Beacon& bc : sim.beacons()) {
+            if (sworn && &bc != sworn) continue;
             auto& squad = beacon_squads_[bc.id];
             for (auto it = squad.begin(); it != squad.end();) it = (sim.units().count(*it) && sim.units().at(*it).hp > 0) ? std::next(it) : squad.erase(it);
             for (const auto& [id, u] : sim.units()) {
-                if (squad.size() >= 5) break;
+                if (squad.size() >= (sworn ? 10u : 5u)) break;
                 if (u.owner != player || u.hp <= 0 || dispatched_.count(id)) continue;
                 if (u.kind != UnitKind::Shieldwall && u.kind != UnitKind::Runner && u.kind != UnitKind::Brute) continue;
                 squad.insert(id), dispatched_.insert(id);
