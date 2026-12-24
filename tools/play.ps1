@@ -15,6 +15,11 @@ param(
     [switch]$Check,   # for CI: join as the Spartan without a window, then exit
     [Parameter(ValueFromRemainingArguments = $true)][string[]]$GodotArgs
 )
+# Godot turns the console to UTF-8 (code page 65001) and leaves it so, and the old Windows console then changes its
+# font. Whatever happens below (a failed build, Ctrl+C), the finally at the end hands the terminal back as it was.
+$consoleWas = $null
+try { $consoleWas = @([Console]::OutputEncoding, [Console]::InputEncoding) } catch {}   # (no console: nothing to keep)
+try {
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'   # Windows PowerShell downloads crawl with the progress bar on
 $root = Split-Path -Parent $PSScriptRoot
@@ -172,3 +177,8 @@ try {
     foreach ($p in $started) { if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force } }
 }
 exit $code
+} finally {
+    if ($consoleWas) {
+        try { [Console]::OutputEncoding = $consoleWas[0]; [Console]::InputEncoding = $consoleWas[1] } catch {}
+    }
+}
