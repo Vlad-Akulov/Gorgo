@@ -43,7 +43,7 @@ const ATHENS := {
 		["A, then click", "Attack-move (S: stop)"],
 		["Click a Worker", "Build menu (B Agora, V Farm, N Workshop, K Tannery)"],
 		["1 / 2 / 3", "Raise Worker / Trader / Slinger at an Agora"],
-		["4 / 5", "Workshop: Hoplite (1 Arm) / Champion (1 adamantium)"],
+		["4 / 5", "Workshop: Hoplite (1 Arm; two together block throws) / Champion (1 adamantium)"],
 		["Z / X", "Sell Thebes Arms at the fair price / dear"],
 		["Y", "Your Grain: feed the forge first, or ship it all"],
 		["P", "Delphi offering: 80 silver and 3 timber for 10 Kleos"],

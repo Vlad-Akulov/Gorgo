@@ -41,6 +41,7 @@ inline constexpr float kJavelinBaseRange = 45.0f;  // metres
 inline constexpr int kBashBaseDamage = 40;
 inline constexpr int kJavelinBaseDamage = 33;
 
+inline constexpr float kPhalanxReach = 5.0f;  // metres between two Hoplites for them to stand as a phalanx
 inline constexpr float kShieldAura = 5.0f;  // metres: nothing the Spartan throws or shoots gets through this close to a Shieldwall
 inline constexpr float kBashPeriod = 2.5f;  // seconds between bashes
 inline constexpr uint8_t kBtnFire = 1, kBtnJump = 2, kBtnBash = 4, kBtnPlant = 8;
@@ -622,6 +623,7 @@ public:
     void give_adamant_for_tests(uint8_t player, int n) { players_[player].adamant = n; }
     void give_silver_for_tests(uint8_t player, double n) { players_[player].bronze = n; }
     void damage_unit_for_tests(uint32_t id, int amount, uint8_t attacker) { if (Unit* u = find_unit(id)) damage_unit(*u, amount, attacker); }
+    void break_shield_for_tests(uint32_t id, float s) { units_.at(id).shield_broken = s; }
     void damage_building_for_tests(uint32_t id, int amount, uint8_t attacker) { if (auto it = buildings_.find(id); it != buildings_.end()) damage_building(it->second, amount, attacker); }
     uint32_t spawn_unit(uint8_t owner, UnitKind kind, Vec2 pos);  // puts one on the map (starting people, tests)
     // Live plus queued units of a Theban player, and the cap Sow enforces.

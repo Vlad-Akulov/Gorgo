@@ -272,19 +272,23 @@ void Bot::think_athens(Sim& sim, uint8_t player) {
     const Hero* hero = nullptr;
     for (const auto& [id, h] : sim.heroes())
         if (h.alive && distance(h.pos, base) < 70.0f) hero = &h;
-    // With no hero at the door, two Hoplites walk with the Trader that has something worth taking.
-    if (!hero && hoplites.size() >= 2) {
-        for (const auto& [id, u] : sim.units()) {
-            if (u.owner != player || u.kind != UnitKind::Trader || u.hp <= 0 || (u.timber <= 0 && u.cargo < a.port_load)) continue;
-            Command guard;
-            guard.type = Command::Type::Escort;
-            guard.building = id;
-            guard.units.assign(hoplites.begin(), hoplites.begin() + 2);
-            const Unit& first = sim.units().at(hoplites[0]);
-            if (first.escort != id) sim.command(player, guard);
-            hoplites.erase(hoplites.begin(), hoplites.begin() + 2);
-            break;
-        }
+    // Every Trader walks with a pair: two Hoplites together are a phalanx, and it covers the cart.
+    std::map<uint32_t, int> walking;
+    std::erase_if(hoplites, [&](uint32_t id) {
+        const uint32_t cart = sim.units().at(id).escort;
+        if (cart) ++walking[cart];
+        return cart != 0;
+    });
+    for (const auto& [id, u] : sim.units()) {
+        if (u.owner != player || u.kind != UnitKind::Trader || u.hp <= 0) continue;
+        const size_t need = size_t(std::max(0, 2 - walking[id]));
+        if (need == 0 || hoplites.size() < need) continue;
+        std::sort(hoplites.begin(), hoplites.end(), [&](uint32_t a_, uint32_t b_) { return distance(sim.units().at(a_).pos, u.pos) < distance(sim.units().at(b_).pos, u.pos); });
+        Command guard;
+        guard.type = Command::Type::Escort;
+        guard.building = id;
+        guard.units.assign(hoplites.begin(), hoplites.begin() + long(need));
+        if (sim.command(player, guard) == CommandResult::Ok) hoplites.erase(hoplites.begin(), hoplites.begin() + long(need));
     }
     if (!hoplites.empty()) {
         Command c;

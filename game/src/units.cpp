@@ -248,7 +248,7 @@ void Sim::tick_unit(Unit& u, float dt) {
         tick_trader(u);
     } else if (u.kind != UnitKind::Drummer && (u.order == Unit::Order::Idle || u.order == Unit::Order::AttackMove)) {
         uint32_t t;
-        const float notice = u.escort && u.kind == UnitKind::Shieldwall ? 3.0f : u.kind == UnitKind::Ballista ? s.reach : u.order == Unit::Order::Idle ? kAggroIdle : kAggroAttackMove;  // a ballista shoots whatever it can reach
+        const float notice = u.escort && is_spearman(u.kind) ? 3.0f : u.kind == UnitKind::Ballista ? s.reach : u.order == Unit::Order::Idle ? kAggroIdle : kAggroAttackMove;  // a ballista shoots whatever it can reach
         if (find_target(u, notice, t)) {
             u.resume_attack_move = u.order == Unit::Order::AttackMove;
             u.order = Unit::Order::Attack;

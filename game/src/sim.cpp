@@ -504,7 +504,7 @@ void Sim::follow_escort(Unit& u) {
         u.escort = 0;
         return;
     }
-    const bool shield = u.kind == UnitKind::Shieldwall;  // it stays close, so that its aura covers the cart
+    const bool shield = is_spearman(u.kind);  // it stays close, so that the cart is covered
     if (u.order == Unit::Order::Attack && !(shield && distance(u.pos, cart->pos) > kShieldAura)) return;  // busy defending it
     if (u.order == Unit::Order::Attack) u.order = Unit::Order::Idle, u.target = 0;
     if (distance(u.pos, cart->pos) <= (shield ? 2.5f : kEscortSlack)) return;
@@ -859,6 +859,8 @@ void Sim::bash_hit(Hero& h) {
         if (u.kind == UnitKind::Shieldwall) {  // rammed: stunned and spun round, so its back is to the Spartan
             u.shield_broken = u.stun = kShieldBreakTime;
             u.heading = std::atan2(dir.y, dir.x);
+        } else if (u.kind == UnitKind::Hoplite) {
+            u.shield_broken = kShieldBreakTime;  // knocked out of the phalanx
         }
         damage_unit(u, bash_damage(h.owner), h.owner);  // a shield does not help against being rammed
     }
