@@ -329,6 +329,7 @@ struct Unit {
     float hurt = 0;
     float stun = 0;            // seconds left stunned by a war cry: no moving, no attacking
     float stone = 0;           // seconds left as stone (Gorgon's gaze)
+    float swing = 0;           // drunk: seconds to its next blow at a neighbour
     bool braced = false;       // told to stop while her eye stirred: holds still, then carries on with its order
     float burn = 0, burn_acc = 0;  // seconds of burning left, and damage not yet dealt
     uint8_t burn_owner = 0;
@@ -1021,6 +1022,8 @@ private:
     std::vector<TileEdit> flood_;  // where the rivers are about to run
     size_t flooded_tiles_ = 0;
     bool flood_done_ = false;
+    void tick_revel(WorldEvent& e, float dt);
+    void share_out(int of);      // larder_: each side may lose one in `of` of its people
     void raise_dead();
     void bury(Vec2 at);          // remember where someone fell
     std::vector<Vec2> graves_;   // the latest `dead_max` of them

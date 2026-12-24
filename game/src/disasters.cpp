@@ -204,10 +204,42 @@ void Sim::raise_dead() {
         beasts_[b.id] = b;
     }
     graves_.clear();
-    larder_.assign(players_.size(), 0);  // the dead take at most half of a side: nobody is left with nothing
+    share_out(2);  // the dead take at most half of a side: nobody is left with nothing
+}
+
+void Sim::share_out(int of) {
+    larder_.assign(players_.size(), 0);
     for (const auto& [id, u] : units_)
         if (u.hp > 0 && u.owner < larder_.size()) ++larder_[u.owner];
-    for (int& n : larder_) n /= 2;
+    for (int& n : larder_) n /= of;
+}
+
+// Dionysus' revel: warned, then everyone above ground drifts about and swings at whoever is beside them.
+void Sim::tick_revel(WorldEvent& e, float dt) {
+    const WorldEventConfig& c = config_.world_events;
+    if (e.left > c.revel_s) return;
+    if (!e.claimed) {
+        e.claimed = true;
+        share_out(2);
+        emit({Event::Type::WorldEvent, uint32_t(e.kind), 0, e.pos, {}, 3});
+    }
+    const float t = e.total - e.left;
+    for (auto& [id, u] : units_) {
+        if (u.hp <= 0 || u.stun > 0 || in_maze(u.pos)) continue;
+        const float way = float(id) * 2.4f + t * 0.7f + 2.0f * std::sin(t * 1.3f + float(id));
+        u.pos = map_->move_and_slide(u.pos, Vec2{std::cos(way), std::sin(way)} * (c.revel_stagger * dt), stats_of(u.kind).radius);
+        if (u.swing <= 0) u.swing = c.revel_swing_s * float(id % 8) / 8.0f + 0.1f;  // not all at once
+        if ((u.swing -= dt) > 0) continue;
+        u.swing = c.revel_swing_s;
+        Unit* by = nullptr;
+        float best = c.revel_reach;
+        for (auto& [oid, o] : units_)
+            if (oid != id && o.hp > 0 && distance(o.pos, u.pos) <= best && o.owner < larder_.size() && (o.hp > c.revel_punch || larder_[o.owner] > 0)) best = distance(o.pos, u.pos), by = &o;
+        if (!by) continue;
+        u.heading = std::atan2(by->pos.y - u.pos.y, by->pos.x - u.pos.x);
+        damage_unit(*by, c.revel_punch, 255);
+        if (by->hp <= 0) --larder_[by->owner];
+    }
 }
 
 void Sim::tick_feast(float dt) {
