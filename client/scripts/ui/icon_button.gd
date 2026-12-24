@@ -1,0 +1,74 @@
+extends Button
+## A square picture with its key in the corner; hovering shows the HoverCard. The one button of every icon menu
+## (docs/features/icon-menus.md). `about` returns what the card says, asked again while it is open, so prices and the
+## reason for greying out stay true.
+
+const HoverCard := preload("res://scripts/ui/hover_card.gd")
+const SIDE := 64
+
+var about := Callable()
+var _card: PanelContainer
+var _picture: TextureRect
+var _key: Label
+
+
+func _init(key := "", describe := Callable()) -> void:
+	about = describe
+	custom_minimum_size = Vector2(SIDE, SIDE)
+	focus_mode = Control.FOCUS_NONE
+	_picture = TextureRect.new()
+	_picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 3)
+	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_picture)
+	_key = UiKit.outlined(UiKit.label(key, UiKit.FONT_SMALL, UiKit.GOLD_TEXT), 5)
+	_key.position = Vector2(5, 1)
+	add_child(_key)
+	mouse_entered.connect(_open)
+	mouse_exited.connect(_close)
+	visibility_changed.connect(_close)
+
+
+func _ready() -> void:
+	set_process(false)  # (only while the card is open)
+
+
+func set_picture(texture: Texture2D) -> void:
+	_picture.texture = texture
+
+
+## Greyed buttons stay hoverable: the card is where the reason is.
+func set_blocked(blocked: bool) -> void:
+	disabled = blocked
+	_picture.modulate = Color(0.42, 0.42, 0.46) if blocked else Color.WHITE
+
+
+func card() -> PanelContainer:
+	return _card
+
+
+func _open() -> void:
+	if not about.is_valid() or not is_visible_in_tree():
+		return
+	if _card == null:
+		_card = HoverCard.new()
+		add_child(_card)
+	_card.visible = true
+	_refresh()
+	set_process(true)
+
+
+func _close() -> void:
+	if _card != null:
+		_card.visible = false
+	set_process(false)
+
+
+func _process(_dt: float) -> void:
+	_refresh()
+
+
+func _refresh() -> void:
+	_card.fill(about.call())
+	_card.place_over(self)

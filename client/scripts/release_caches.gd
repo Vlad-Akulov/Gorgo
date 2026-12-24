@@ -8,6 +8,7 @@ const Monsters := preload("res://scripts/monster_rig.gd")
 const Hydra := preload("res://scripts/hydra_rig.gd")
 const MazeRooms := preload("res://scripts/fps/maze_rooms.gd")
 const Words := preload("res://scripts/icon_text.gd")
+const Portraits := preload("res://scripts/ui/portraits.gd")
 
 
 static func all() -> void:
@@ -20,6 +21,7 @@ static func all() -> void:
 		cache.clear()
 	Skinned._soft = null
 	WhisperCue._wav = null
+	Portraits.release()
 	Words.uninstall()
 	for font: Font in [ThemeDB.fallback_font, ThemeDB.get_default_theme().default_font]:
 		if font != null and font.fallbacks.has(Words.FONT):

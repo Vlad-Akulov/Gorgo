@@ -542,9 +542,15 @@ func _test_thebes() -> void:
 	view.selected.clear()
 	# the buttons
 	var hud: Node = view.hud
-	for s in [["1 Runner", 1], ["4 Worker", 4], ["7 Trader", 7]]:
-		click(button(hud, s[0]), s[0])
-		expect("%s button sows it" % s[0], sent_cmd({"type": "sow", "kind": s[1]}))
+	view.selected_field = 0
+	await frames(3)
+	expect("No troop icons until a building is picked", not hud.sow_buttons[1].is_visible_in_tree())
+	var field := 0
+	for id in view.ents:
+		var e = view.ents[id]
+		if e.group == "field" and e.own and int(e.kind) == 2:
+			field = id
+	await _troop_icons(field, [[1, "Runner"], [4, "Worker"], [7, "Trader"]], "sows")
 	for i in 5:
 		var d: Button = hud.doctrine_buttons[i + 1]
 		click(d, "doctrine %d" % (i + 1))
@@ -602,9 +608,30 @@ func _test_athens() -> void:
 	await _click_menus([["farm", "Y  ", {"type": "trade", "act": 28}],
 			["workshop", "Z  ", {"type": "trade", "act": 11}], ["workshop", "X  ", {"type": "trade", "act": 12}],
 			["spartan", "`  Relations", {}]])
-	for s in [["1 Worker", 4], ["2 Trader", 7], ["3 Slinger", 5]]:
-		click(button(view.hud, s[0]), s[0])
-		expect("%s button raises it" % s[0], sent_cmd({"type": "sow", "kind": s[1]}))
+	var agora := 0
+	for id in view.ents:
+		var e = view.ents[id]
+		if e.group == "field" and e.own and int(e.kind) == 2:
+			agora = id
+	await _troop_icons(agora, [[4, "Worker"], [7, "Trader"], [5, "Slinger"]], "raises")
+
+
+## The bottom row of a picked building: each icon raises its troop, and hovering one shows its card.
+func _troop_icons(building: int, troops: Array, verb: String) -> void:
+	view.selected.clear()
+	view.inspected = {}
+	view.selected_field = building
+	await frames(10)
+	for s in troops:
+		var b: Button = view.hud.sow_buttons[s[0]]
+		click(b, "%s icon" % s[1])
+		expect("The %s icon %s it" % [s[1], verb], sent_cmd({"type": "sow", "kind": s[0]}))
+		var at := InputEventMouseMotion.new()
+		at.position = b.get_global_rect().get_center()
+		at.global_position = at.position
+		root.push_input(at, true)
+		await frames(3)
+		expect("Hovering the %s icon shows its card" % s[1], b.card() != null and b.card().visible and b.card().find_children("*", "Label", true, false)[0].text.begins_with(s[1]))
 
 
 ## The relations panel: ` opens it, a button says what we hold toward a faction, ` closes it.
