@@ -885,6 +885,8 @@ func _update_maze(mine: Array) -> void:
 		hy = float(mine[2])
 	var under := MazeView.inside(hx)
 	_maze_light.visible = under
+	if _maze != null:
+		_maze.settle_gates(_gy)
 	_env.ambient_light_energy = 0.1 if under else SceneLight.HERO_AMBIENT
 	_env.background_color = Color(0.02, 0.02, 0.03) if under else Color(0.55, 0.7, 0.85)
 	_env.fog_enabled = under or not _args.has("nofog")
@@ -1198,7 +1200,7 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 				if not _post_marks.has(id):
 					_post_marks[id] = Landmarks.make("post")
 					add_child(_post_marks[id])
-				(_post_marks[id] as Node3D).position = Vector3(pos.x, _gy(pos.x, pos.y), pos.z)
+				(_post_marks[id] as Node3D).position = pos  # (pos.y is already the ground's height there)
 				Landmarks.set_post_stock(_post_marks[id], int(o[5]))
 				seen[id] = true
 				continue
@@ -1206,7 +1208,7 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 				if not _post_marks.has(id):
 					_post_marks[id] = Landmarks.make("beacon")
 					add_child(_post_marks[id])
-				(_post_marks[id] as Node3D).position = Vector3(pos.x, _gy(pos.x, pos.y), pos.z)
+				(_post_marks[id] as Node3D).position = pos  # (pos.y is already the ground's height there)
 				Landmarks.set_beacon(_post_marks[id], int(o[5]) == 1, int(o[4]))
 				seen[id] = true
 				continue
