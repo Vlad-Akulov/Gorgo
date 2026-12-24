@@ -102,6 +102,8 @@ inline constexpr uint8_t kFlagBuilding = 0x20;  // tooth field still being raise
 // UnitState::order on the wire, beyond Unit::Order: standing, but a Worker with a job or a Trader with a route.
 inline constexpr uint8_t kOrderBusy = 4;
 inline constexpr uint8_t kOrderOre = 0x10;  // set over a unit's order: it carries raw adamantium, which every client draws
+inline constexpr uint8_t kOrderBar = 0x20;  // ... a finished bar
+inline constexpr uint8_t kOrderFire = 0x40; // ... the sacred fire
 
 struct UnitState {
     int32_t x_cm = 0, y_cm = 0;

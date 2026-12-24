@@ -496,6 +496,9 @@ func _refresh() -> void:
 	# One line that always says what to do, or what is in the way.
 	if view.wiped_out():  # the server only builds beside something of yours: with nothing left there is no way back
 		sow_hint.text = "Your city has fallen: nothing is left to rebuild from. The match plays on."
+	elif not view.athens and int(me.get("fire_left", 0)) > 0:  # it will not wait
+		var burn := int(me.get("fire_left", 0))
+		sow_hint.text = "Sacred fire, %d:%02d left, %d%% smelted: once the caravan is at your Pit, right click it with Workers (you need a raw ore in a mine)." % [burn / 60, burn % 60, int(me.get("fire_smelt", 0))]
 	elif field.is_empty():
 		sow_hint.text = "No %s: click a Worker to build one, or press B (%s)." % ["agora" if view.athens else "tooth field", view.price_text(view.build_price(2))]
 	elif field.get("building", false):

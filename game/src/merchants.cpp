@@ -186,6 +186,7 @@ CommandResult Sim::merchant_command(uint8_t player_index, const Command& c) {
             return CommandResult::Ok;
         }
         case MerchantAction::Ore: return order_ore(player_index);
+        case MerchantAction::Fire: return order_fire(player_index);
         case MerchantAction::SellBar: {
             const int to = int(std::lround(c.target.x));
             if (!std::isfinite(c.target.x) || to < 1 || to > 2) return CommandResult::Invalid;

@@ -352,10 +352,10 @@ void GameServer::publish() {
         s.heading = uint8_t(int(std::lround((u.heading < 0 ? u.heading + 6.2831853f : u.heading) * (255.0f / 6.2831853f))) & 0xFF);
         s.kind = uint8_t(u.kind);
         s.faction = uint8_t(Faction::Thebes);
-        s.flags = (u.hurt > 0 ? kFlagHurt : 0) | (u.moving ? kFlagMoving : 0) | (u.cargo > 0 || u.timber > 0 || u.ore ? kFlagLoaded : 0) | (u.order == Unit::Order::Attack && u.cooldown > 0 ? kFlagAttacking : 0) | (u.windup > 0 ? kFlagWindup : 0) |
+        s.flags = (u.hurt > 0 ? kFlagHurt : 0) | (u.moving ? kFlagMoving : 0) | (u.cargo > 0 || u.timber > 0 || u.ore || u.bar || u.fire > 0 ? kFlagLoaded : 0) | (u.order == Unit::Order::Attack && u.cooldown > 0 ? kFlagAttacking : 0) | (u.windup > 0 ? kFlagWindup : 0) |
                   (u.order == Unit::Order::Attack && u.cooldown > 0 && u.cooldown <= kStrikeLead ? kFlagStrike : 0) |
                   (u.chill > 0 ? kFlagChilled : 0) | (u.burn > 0 ? kFlagBurning : 0);
-        s.order = uint8_t((u.order == Unit::Order::Idle && (u.job || u.route[0]) ? kOrderBusy : uint8_t(u.order)) | (u.ore ? kOrderOre : 0));
+        s.order = uint8_t((u.order == Unit::Order::Idle && (u.job || u.route[0]) ? kOrderBusy : uint8_t(u.order)) | (u.ore ? kOrderOre : 0) | (u.bar ? kOrderBar : 0) | (u.fire > 0 ? kOrderFire : 0));
         s.owner = u.owner;
         s.pack(out);
         upsert(id, kTypeUnit, buf, kUnitStateSize, u.pos, u.owner, Faction::Thebes);
@@ -692,6 +692,18 @@ void GameServer::publish() {
             for (int b = 0; b < 5; ++b) s.reserved[size_t(b)] = uint8_t(bits >> (8 * b));
             s.standards = uint8_t(bits >> 40);
             s.goods = uint8_t(bits >> 48);
+        }
+        if (p->faction == Faction::Merchants || p->faction == Faction::Thebes) {
+            // The sacred fire, in the bytes only a Spartan's buyers use: takes[0] = seconds it has left to burn (carried), [1] =
+            // percent smelted, [2] = one waits at the dock, [3] = seconds until one lands.
+            for (const auto& [id, u] : sim_->units()) {
+                if (u.fire <= 0 || u.hp <= 0) continue;
+                s.takes[0] = uint8_t(std::clamp(int(std::ceil(u.fire)), 1, 255));
+                s.takes[1] = uint8_t(std::clamp(int(u.smelt / config_.sim.adamant.smelt_s * 100.0f), 0, 100));
+                break;
+            }
+            s.takes[2] = sim_->merchant().fire_at_dock;
+            s.takes[3] = uint8_t(std::clamp(int(std::ceil(sim_->merchant().fire_due)), 0, 255));
         }
         if (p->faction == Faction::Merchants) {
             // Silver rides in `bronze`; reserved[0..2] = markup percent for groups 1..3, [3] = withheld bits, [4] = seconds to the first ship's return;

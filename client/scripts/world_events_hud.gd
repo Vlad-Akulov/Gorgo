@@ -382,7 +382,7 @@ func _adamant(step: int, value: int, mine: bool, f: int, gold: Color, red: Color
 	match step:
 		1:
 			if mine:
-				_say("Your miners dug up raw adamantium: right click Athens' Craftsman with a Trader", gold)
+				_say("Your miners dug up raw adamantium: it goes to Athens' Craftsman, or over Corinth's sacred fire at your Pit", gold)
 			elif athens:
 				_say("Thebes dug up raw adamantium: it needs your Craftsman (M) and their Trader", gold)
 		2:
@@ -396,7 +396,9 @@ func _adamant(step: int, value: int, mine: bool, f: int, gold: Color, red: Color
 			elif mine:
 				_say("Athens refined your ore: +1 adamantium", gold)
 		4:
-			if mine:
+			if mine and value < 0:
+				_say("Your caravan died carrying your bar: it is lost", red)
+			elif mine:
 				_say("Your Trader died carrying raw adamantium: it is lost", red)
 			elif athens:
 				_say("A raw ore on its way to you was lost with its Trader", red)
@@ -410,7 +412,41 @@ func _adamant(step: int, value: int, mine: bool, f: int, gold: Color, red: Color
 			if mine:
 				_say("Sold a bar of adamantium to %s" % ("Thebes" if value == Net.FACTION_THEBES else "Athens"), gold)
 			elif f == value:
-				_say("Corinth sold you a bar of adamantium", gold)
+				_say("Corinth sold you a bar of adamantium for 10 silver", gold)
+		8:
+			if mine:
+				_say("A ship is bringing the sacred fire to the dock: about 30 s", gold)
+		9:
+			if mine:
+				_say("The sacred fire is at the dock: right click Thebes' Pit with a caravan", gold)
+		10:
+			if mine:
+				_say("Your caravan took the sacred fire: it burns for 2 minutes. Get it to Thebes' Pit", gold)
+			elif f == Net.FACTION_THEBES:
+				_say("Corinth is bringing you the sacred fire: have a raw ore ready and put Workers on your Pit", gold)
+		11:
+			if mine:
+				_say("The sacred fire went out", red)
+			elif f == Net.FACTION_THEBES:
+				_say("The sacred fire went out before the smelting was done: your ore is safe", red)
+		12:
+			if mine:
+				_say("Your caravan died, and the sacred fire with it", red)
+			elif f == Net.FACTION_THEBES:
+				_say("The sacred fire was lost on the way", red)
+		13:
+			if mine and value == Net.FACTION_THEBES:
+				_say("Smelted over the sacred fire: +1 adamantium", gold)
+			elif mine:
+				_say("Thebes smelted over your fire: bring your bar home to the Exchange", gold)
+		14:
+			if mine:
+				_say("Your bar is home: +1 adamantium", gold)
+		15:
+			if mine:
+				_say("You took a bar of adamantium from a Corinthian caravan", gold)
+			elif f == value:
+				_say("Your bar was taken along with its caravan", red)
 
 func _say(text: String, col: Color, rank := 1) -> void:
 	if col == UiKit.MUTED and rank < URGENT:

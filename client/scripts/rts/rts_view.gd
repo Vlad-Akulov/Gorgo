@@ -564,6 +564,7 @@ func _on_command_result(r) -> void:
 		"on_cooldown" when Time.get_ticks_msec() - _offered_at < 1000: hud.toast("Delphi is not ready for another offering yet")
 		"cannot_afford" when seat == Net.FACTION_MERCHANTS and side_panel.sale_refused() != "": hud.toast(side_panel.sale_refused())
 		"cannot_afford": hud.toast("Not enough Silver" if seat == Net.FACTION_MERCHANTS else "Not enough resources")
+		"queue_full" when seat == Net.FACTION_MERCHANTS and side_panel.sale_full() != "": hud.toast(side_panel.sale_full())
 		"queue_full" when Time.get_ticks_msec() - _job_sent_at < 2000 and ents.has(_job_sent): hud.toast(full_text(_job_sent))
 		"not_allowed", "invalid" when Time.get_ticks_msec() - _signed_at < 1000 and pact_why() != "": hud.toast(pact_why())
 		"out_of_reach" when Time.get_ticks_msec() - _hired_at < 1000: hud.toast("Walk one of your own up to them first")
@@ -621,7 +622,7 @@ func _on_world(w) -> void:
 			Models.dress_unit(e.model, kind, owner)
 		_set_state(e, Vector3(float(row[1]), _gy(float(row[1]), float(row[2])), float(row[2])), float(row[4]), int(row[3]), MAX_HP["unit%d" % kind], int(row[6]))
 		e["strike"] = (int(row[6]) & 0x08) != 0  # schema.h kFlagStrike
-		var ore := (int(row[7]) & Models.ORDER_ORE) != 0
+		var precious := Models.precious(int(row[7]))
 		var order := int(row[7]) & 0x0F  # 4: standing, but a Worker with a job or a Trader with a route
 		e["order"] = 0 if order == 4 else order
 		e["busy"] = order == 4
@@ -629,7 +630,7 @@ func _on_world(w) -> void:
 			Construction.builder(e.node, order == 4)  # only one told to build it holds a hammer
 		e["idle"] = own and kind in [4, 7] and order == 0  # standing with nothing to do: it is waiting to be told
 		if kind == 7:
-			Models.set_load(e.node, Models.unit_entity(kind, owner), (int(row[6]) & Models.FLAG_LOADED) != 0, "ore" if ore else "")
+			Models.set_load(e.node, Models.unit_entity(kind, owner), (int(row[6]) & Models.FLAG_LOADED) != 0, precious)
 		seen[id] = true
 	for row in w.get("buildings", []):
 		var id := int(row[0])
@@ -1834,6 +1835,8 @@ func _pick_place(screen: Vector2) -> Dictionary:
 				what = PLACES[int(e.kind)]
 			elif int(e.kind) in [4, 7, 8, 10]:
 				what = "their_" + str(PLACES[int(e.kind)])
+		elif e.group == "field" and int(e.kind) == 6 and not e.own and is_merchants():
+			what = "their_pit"
 		elif e.group == "node" and side_panel == null and not athens:
 			what = "mine"
 			reach = 4.0
@@ -2157,7 +2160,7 @@ func _job_spots(anyone := false) -> Array:
 		return spots
 	for id in ents:
 		var e = ents[id]
-		var site: bool = e.own and e.group in ["field", "sawmill"] and (e.get("building", false) or int(e.kind) in [4, 7, 10])
+		var site: bool = e.own and e.group in ["field", "sawmill"] and (e.get("building", false) or int(e.kind) in [4, 7, 10] or (int(e.kind) == 6 and not athens))
 		if site or (e.group == "node" and not athens):
 			spots.append(e.node.position)
 	return spots
@@ -2186,6 +2189,8 @@ func _stop_spots() -> Array:
 		if is_merchants():  # a caravan fetches what the cities sell: Athenian Grain, Theban timber
 			fits = k == 7 or (k == 4 and e.group == "sawmill")
 		if k == 10 and not athens:  # the ore run
+			fits = true
+		if k == 6 and is_merchants() and not e.own:  # the fire run
 			fits = true
 		if fits:
 			spots.append(e.node.position)
@@ -2235,6 +2240,13 @@ func escort(id: int) -> bool:
 	_voice("order")
 	hud.toast("Escorting the Trader: they follow it and fight whoever comes at it")
 	return true
+
+## A Theban Pit: an order onto it, from a caravan, is the fire run.
+func _fire_spot(at: Vector3) -> bool:
+	for e in ents.values():
+		if not e.own and e.group == "field" and int(e.kind) == 6 and e.node.position == at:
+			return is_merchants()
+	return false
 
 ## A Craftsman, or a mine with raw ore in it: an order onto either is the ore run.
 func _ore_spot(at: Vector3) -> bool:
@@ -2443,7 +2455,9 @@ func _order(g: Vector3, site: Variant, stop: Variant, type: String, then: bool, 
 				_job_sent_at = Time.get_ticks_msec()
 	if stop != null:  # Traders picked and a place to trade at clicked: that is their route (Shift: its other end)
 		g = stop
-		if _ore_spot(stop):  # the ore run has no other end to set
+		if _fire_spot(stop):
+			hud.toast("Fire run set: the caravan takes each sacred fire to this Pit")
+		elif _ore_spot(stop):  # the ore run has no other end to set
 			hud.toast("Ore run set: each raw ore goes to the Craftsman")
 		else:
 			hud.toast("Route changed: the Trader works between those two" if then else "Trade route set. Shift + right click another place to set its other end")

@@ -85,7 +85,7 @@ float Sim::city_pace(const Unit& u) const {
 
 // A Shieldwall walking with a cart keeps the cart's pace, or it would fall behind and leave it uncovered.
 float Sim::walk_speed(const Unit& u) const {
-    if (u.ore) return stats_of(u.kind).speed * 0.5f;  // adamantium is heavy: whoever carries it walks at half pace
+    if (u.ore || u.bar) return stats_of(u.kind).speed * 0.5f;  // adamantium is heavy: whoever carries it walks at half pace
     return u.escort && u.kind == UnitKind::Shieldwall ? stats_of(UnitKind::Trader).speed * kEscortPace : stats_of(u.kind).speed;
 }
 

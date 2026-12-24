@@ -54,6 +54,16 @@ TEST(bridge_world_json_is_valid_json_with_the_right_numbers) {
     CHECK(std::fabs(*(*hero)[10].as_number() + 3.0) < 1e-6);
     CHECK_EQ((*(*j->find("buildings")->as_array())[0].as_array())[9].as_int().value(), 4);
     CHECK_EQ((*j->find("nodes")->as_array())[0].as_array()->size(), size_t(7));
+    for (Faction f : {Faction::Thebes, Faction::Merchants}) {  // both halves of the sacred fire see it burn
+        WorldView fw;
+        PlayerState fp;
+        fp.faction = uint8_t(f);
+        fp.takes[0] = 90, fp.takes[3] = 12;
+        fw.me = fp;
+        auto fj = Json::parse(world_json(fw), &err);
+        CHECK_EQ(fj->find("me")->find("fire_left")->as_int().value(), 90);
+        CHECK_EQ(fj->find("me")->find("fire_due")->as_int().value(), 12);
+    }
     // an empty world is still valid
     CHECK(Json::parse(world_json(WorldView{})).has_value());
 }

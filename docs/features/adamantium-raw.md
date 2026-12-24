@@ -17,9 +17,9 @@ to the Craftsman, and wait when there is none. When it is refined, Athens and Th
 
 ## With Corinth
 
-Corinth pays 30 silver (O) and the ore lands at the dock 30 s later. A caravan right clicked onto the Craftsman fetches
-it. Refined, Athens and Corinth get a bar each. Corinth can sell a bar to either city for 6 of that city's silver
-(N Thebes, M Athens). It has no other use for them yet.
+Corinth pays 4 silver (O) and the ore lands at the dock 30 s later. A caravan right clicked onto the Craftsman fetches
+it. Refined, Athens and Corinth get a bar each. Corinth can sell a bar to either city for 10 of that city's silver
+(N Thebes, M Athens), and the city is told what it bought. A city already holding two bars is not sold another. The sale's margin counts double towards Corinth's Deed.
 
 ## Carrying
 
@@ -31,3 +31,5 @@ the ore inside it.
 A Trader or caravan with adamantium on it is lit by its load, and a bloom of the load's colour grows with distance so the
 Spartan can pick it out across the map: blue for raw ore. The looks for a refined bar (white-cyan) and the sacred fire
 (orange) are in `client/scripts/models.gd` (`_set_precious`) for the routes that will carry them.
+
+Corinth has a second route, over a fire shipped to the Theban Pit: [sacred-fire.md](sacred-fire.md).

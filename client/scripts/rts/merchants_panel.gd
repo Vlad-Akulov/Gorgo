@@ -13,8 +13,9 @@ const MAX_HIRED := 4
 const CARAVAN_COST := 40
 const FESTIVAL_COST := 100
 const IMPORT_COST := 100
-const ORE_COST := 30     # AdamantConfig in tannery.h
-const BAR_SALE := 6
+const FIRE_COST := 4  # AdamantConfig in tannery.h
+const ORE_COST := 4       # AdamantConfig in tannery.h
+const BAR_SALE := 10
 const IMPORTS := [["Z", "Arms ship for Thebes", "4 Arms for their doctrines"], ["X", "Timber ship for Athens", "6 timber: their Workshops make double"]]
 
 var view
@@ -30,6 +31,7 @@ var knife_button: Button
 var caravan_button: Button
 var festival_button: Button
 var ore_button: Button
+var fire_button: Button
 var sell_buttons: Array[Button] = []
 var _sold_ms := -10000  # when a bar was last offered, and to whom
 var _sold_to := ""
@@ -113,6 +115,9 @@ func _ready() -> void:
 	ore_button = Button.new()
 	ore_button.pressed.connect(_ore)
 	col.add_child(ore_button)
+	fire_button = Button.new()
+	fire_button.pressed.connect(_fire)
+	col.add_child(fire_button)
 	var sales := HBoxContainer.new()
 	col.add_child(sales)
 	for i in 2:
@@ -206,6 +211,13 @@ func _process(dt: float) -> void:
 	ore_button.text = "O  Order raw adamantium (%d Silver)" % ORE_COST
 	ore_button.disabled = no_ore != "" or silver < ORE_COST
 	ore_button.tooltip_text = _why(no_ore, ORE_COST, silver) if ore_button.disabled else "It lands at the dock in 30 s. Send a caravan to Athens' Craftsman with it."
+	var burning := int(me.get("fire_left", 0))
+	var at_dock := int(me.get("fire_dock", 0)) != 0
+	var landing := int(me.get("fire_due", 0))
+	var no_fire := "A ship is already bringing one." if landing > 0 else ("A sacred fire is waiting at the dock already." if at_dock else "")
+	fire_button.text = "L  Order the sacred fire (%d Silver)" % FIRE_COST
+	fire_button.disabled = no_fire != "" or silver < FIRE_COST
+	fire_button.tooltip_text = _why(no_fire, FIRE_COST, silver) if fire_button.disabled else "It lands at the dock in 30 s. Right click Thebes' Pit with a caravan to take it there."
 	for i in 2:
 		var sb := sell_buttons[i]
 		sb.text = "%s  Sell a bar to %s (%d)" % [["N", "M"][i], ["Thebes", "Athens"][i], BAR_SALE]
@@ -215,6 +227,9 @@ func _process(dt: float) -> void:
 	if bars > 0: parts.append("adamantium %d" % bars)
 	if dock > 0: parts.append("%d raw ore at the dock" % dock)
 	if due > 0: parts.append("raw ore lands in %ds" % due)
+	if at_dock: parts.append("sacred fire at the dock")
+	if landing > 0: parts.append("sacred fire lands in %ds" % landing)
+	if burning > 0: parts.append("fire burns %d:%02d, %d%% smelted" % [burning / 60, burning % 60, int(me.get("fire_smelt", 0))])
 	if ships > 0: parts.append("next ship home in %ds" % int(me.get("ship_s", 0)))
 	parts.append("trips %d" % int(me.get("trips", 0)))
 	parts.append("warehouse %d goods" % int(me.get("warehouse", 0)))
@@ -237,6 +252,9 @@ func _toggle(bit: int) -> void:
 	var wh := int(view.me().get("withheld", 0))
 	_send(2, bit, 0 if (wh >> bit) & 1 == 1 else 1)
 
+func _fire() -> void:
+	_send(10, 0, 0)
+
 func _ore() -> void:
 	_send(8, 0, 0)
 
@@ -248,6 +266,9 @@ func _sell(city: int) -> void:
 ## A sale the server turned down is the buyer's empty purse, not ours.
 func sale_refused() -> String:
 	return "%s cannot pay %d Silver just now" % [_sold_to, BAR_SALE] if Time.get_ticks_msec() - _sold_ms < 1000 else ""
+
+func sale_full() -> String:
+	return "%s already holds 2 bars" % _sold_to if Time.get_ticks_msec() - _sold_ms < 1000 else ""
 
 func _ship() -> void:
 	_send(3, 0, 0)
@@ -292,7 +313,7 @@ func key(code: int) -> bool:
 		return true
 	if code == KEY_S and not view.selected.is_empty():  # with units picked S stops them, as it does for the cities
 		return false
-	var greyed: Button = {KEY_S: ship_button, KEY_C: caravan_button, KEY_G: guard_button, KEY_H: knife_button, KEY_V: festival_button, KEY_Z: import_buttons[0], KEY_X: import_buttons[1], KEY_O: ore_button, KEY_N: sell_buttons[0], KEY_M: sell_buttons[1]}.get(code)
+	var greyed: Button = {KEY_S: ship_button, KEY_C: caravan_button, KEY_G: guard_button, KEY_H: knife_button, KEY_V: festival_button, KEY_Z: import_buttons[0], KEY_X: import_buttons[1], KEY_O: ore_button, KEY_L: fire_button, KEY_N: sell_buttons[0], KEY_M: sell_buttons[1]}.get(code)
 	if greyed != null and greyed.disabled:
 		view.hud.toast(greyed.tooltip_text)
 		return true
@@ -301,6 +322,9 @@ func key(code: int) -> bool:
 		return true
 	if code == KEY_Z or code == KEY_X:
 		_import(1 if code == KEY_Z else 2)
+		return true
+	if code == KEY_L:
+		_fire()
 		return true
 	if code == KEY_O:
 		_ore()
