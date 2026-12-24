@@ -29,7 +29,7 @@ struct AdamantConfig {
     float bot_delve_s = 20.0f;       // a bot stands this long at a mouth of the Labyrinth for a bar
     float bot_bar_s = 150.0f;        // and leaves the mouths alone this long after one
     // Raw ore (docs/features/adamantium.md): the other way to a bar, which two seats have to make between them.
-    float ore_dig_s = 300.0f;        // Theban Worker-seconds underground for one raw ore, on average (200 to 400)
+    float ore_dig_s = 1500.0f;       // Theban Worker-seconds underground for one raw ore, on average (1000 to 2000)
     int ore_max = 2;                 // lying at the mines at once; nothing more turns up until one is carried off
     float refine_s = 30.0f;          // Athenian Worker-seconds to refine one
     int craftsman_silver = 6;
@@ -38,13 +38,13 @@ struct AdamantConfig {
     float ore_ship_s = 30.0f;
     int ore_dock_max = 2;            // at the dock or on the way
     int bar_sale = 10;               // a city's Silver for one of the Merchants' bars
-    // The sacred fire (docs/features/sacred-fire.md): Corinth ships it in, a caravan takes it to a Theban Pit, and Theban
-    // Workers smelt one of their own raw ores on it before it goes out.
+    // The sacred fire (docs/features/sacred-fire.md): Corinth ships it in, a caravan takes it to the Theban forge, and
+    // Theban Workers smelt the raw ore stored there, one ore after another, while it burns.
     int fire_price = 4;
     float fire_ship_s = 30.0f;
-    float fire_s = 120.0f;           // it burns this long from the moment it is picked up
-    float smelt_s = 30.0f;           // Theban Worker-seconds at the Pit
-    int pit_workers = 3;
+    float fire_s = 180.0f;           // it burns this long from the moment it reaches the forge
+    float smelt_s = 30.0f;           // Theban Worker-seconds at the forge for each ore
+    int forge_workers = 3;
     int bar_sale_room = 2;           // a city holding this many is sold no more: nobody is charged for bars they never use
 };
 

@@ -10,6 +10,7 @@ const SPECS_THEBES := [
 	{"kind": 6, "key": "M", "name": "Pit", "what": "Brutes, Drummers and Ballistas"},
 	{"kind": 9, "key": "K", "name": "Tannery", "what": "Works pelts into gear for spearmen"},
 	{"kind": 3, "key": "U", "name": "Tower", "what": "Shoots your enemies; 90 s of a Worker's work"},
+	{"kind": 11, "key": "Y", "name": "Cracked forge", "what": "Traders store raw ore here; Workers smelt it over Corinth's sacred fire"},
 ]
 const SPECS_ATHENS := [
 	{"kind": 2, "key": "B", "name": "Agora", "what": "Workers, Traders, Slingers"},

@@ -21,11 +21,11 @@ uint64_t splitmix(uint64_t& s) {
 }
 float unit(uint64_t& s) { return float(double(splitmix(s) >> 11) * (1.0 / 9007199254740992.0)); }
 constexpr float kTwoPi = 6.2831853f;
-// Thebes' finished Pit, for the sacred fire. 0: they have none.
-uint32_t theban_pit(const Sim& sim) {
+// Thebes' finished forge, for the sacred fire. null: they have none.
+const Building* theban_forge(const Sim& sim) {
     for (const auto& [id, b] : sim.buildings())
-        if (b.kind == BuildingKind::Pit && b.hp > 0 && b.build_left <= 0 && b.owner < sim.player_count() && sim.player(b.owner)->faction == Faction::Thebes) return id;
-    return 0;
+        if (b.kind == BuildingKind::Forge && b.hp > 0 && b.build_left <= 0 && b.owner < sim.player_count() && sim.player(b.owner)->faction == Faction::Thebes) return &b;
+    return nullptr;
 }
 
 }  // namespace
@@ -773,10 +773,11 @@ void Bot::think_merchants(Sim& sim, uint8_t player) {
     // Raw ore: ship one in while there is a Craftsman to take it, and sell the bar it makes to whoever can pay.
     if (sim.craftsman() && sim.merchant().ore_at_dock == 0 && sim.player(player)->adamant < 2 && sim.player(player)->bronze >= sim.config().adamant.ore_price + 40)
         act(MerchantAction::Ore);
-    // The sacred fire: buy one while Thebes has a Pit to take it to and an ore to smelt on it.
+    // The sacred fire: buy one while Thebes has ore waiting in their forge to smelt on it.
     bool firing = sim.merchant().fire_at_dock || sim.merchant().fire_due > 0;
     for (const auto& [id, u] : sim.units()) firing |= u.owner == player && u.hp > 0 && (u.fire > 0 || u.bar);
-    if (!firing && theban_pit(sim) && sim.ore_at_mines() > 0 && sim.player(player)->adamant < 2 && sim.player(player)->bronze >= sim.config().adamant.fire_price + 40 &&
+    const Building* forge = theban_forge(sim);
+    if (!firing && forge && forge->ore_thebes > 0 && forge->fire <= 0 && sim.player(player)->adamant < 2 && sim.player(player)->bronze >= sim.config().adamant.fire_price + 40 &&
         sim.trade_open(Faction::Merchants, Faction::Thebes))
         act(MerchantAction::Fire);
     if (sim.player(player)->adamant > 0) {
@@ -804,22 +805,22 @@ void Bot::route_caravans(Sim& sim, uint8_t player) {
     bool fetching = false;
     for (const auto& [id, u] : sim.units())
         fetching |= u.owner == player && u.hp > 0 && u.kind == UnitKind::Trader && (u.ore || (u.route[1] == Sim::kOreRun && ore_coming));
-    // ... and one takes the sacred fire to the Theban Pit whenever one has been bought.
-    const uint32_t pit = theban_pit(sim);
+    // ... and one takes the sacred fire to the Theban forge whenever one has been bought.
+    const Building* forge = theban_forge(sim);
     const bool fire_coming = sim.merchant().fire_at_dock || sim.merchant().fire_due > 0;
     for (const auto& [id, u] : sim.units())
-        if (u.owner == player && u.hp > 0 && u.kind == UnitKind::Trader && u.route[1] == Sim::kFireRun && (fire_coming || u.fire > 0 || u.bar)) fire_runner = id;
+        if (u.owner == player && u.hp > 0 && u.kind == UnitKind::Trader && u.route[1] == Sim::kFireRun && (fire_coming || u.fire > 0 || u.bar || (forge && (forge->fire > 0 || forge->bars_merchants > 0)))) fire_runner = id;
     int n = 0;
     for (const auto& [id, u] : sim.units()) {
         if (u.owner != player || u.kind != UnitKind::Trader || u.hp <= 0) continue;
         const int slot = n++;
         if ((u.ore && u.route[1] == Sim::kOreRun) || u.bar || u.fire > 0 || id == fire_runner) continue;
-        if (pit && fire_coming && !fire_runner && !u.ore && sim.trade_open(Faction::Merchants, Faction::Thebes)) {
+        if (forge && (fire_coming || forge->bars_merchants > 0) && !fire_runner && !u.ore && sim.trade_open(Faction::Merchants, Faction::Thebes)) {
             fire_runner = id;
             Command c;
             c.type = Command::Type::Move;
             c.units = {id};
-            c.target = sim.place_pos(pit);
+            c.target = forge->pos;
             sim.command(player, c);
             continue;
         }
@@ -917,11 +918,14 @@ void Bot::thebes_build(Sim& sim, uint8_t player) {
     const bool may_barracks = ec.scarce || p.upgrades[size_t(Item::ShieldwallDrill)];
     const bool may_pit = ec.scarce || p.upgrades[size_t(Item::BruteDrill)];
     const TanneryConfig& tc = sim.config().tannery;
+    bool corinth_plays = false;
+    for (size_t i = 0; i < sim.player_count(); ++i) corinth_plays |= sim.player(uint8_t(i))->faction == Faction::Merchants;
     if (count[int(BuildingKind::ToothField)] == 0 && (sim.free_build(player, BuildingKind::ToothField) || has(ec.scarce ? 6 : 90, ec.field_wood))) any = true;  // nothing trains without one
     else if (count[int(BuildingKind::Tannery)] == 0 && p.pelts > 0 && ec.tiered && has(tc.tannery_bronze, tc.tannery_wood)) want = BuildingKind::Tannery, any = true;
     else if (count[int(BuildingKind::Sawmill)] == 0 && workers >= 2 && (sim.free_build(player, BuildingKind::Sawmill) || has(ec.sawmill_bronze, 0))) want = BuildingKind::Sawmill, any = true;
     else if (count[int(BuildingKind::Barracks)] == 0 && may_barracks && has(ec.barracks_bronze, ec.barracks_wood)) want = BuildingKind::Barracks, any = true;
     else if (count[int(BuildingKind::Pit)] == 0 && may_pit && has(ec.pit_bronze, ec.pit_wood) && (!ec.scarce || count[int(BuildingKind::Barracks)] > 0)) want = BuildingKind::Pit, any = true;
+    else if (ec.scarce && count[int(BuildingKind::Forge)] == 0 && count[int(BuildingKind::Barracks)] > 0 && corinth_plays && has(ec.forge_bronze, ec.forge_wood)) want = BuildingKind::Forge, any = true;
     // (The first Tannery is worth Kleos, so it goes up once the town stands, pelts or no pelts.)
     else if (ec.scarce && count[int(BuildingKind::Tannery)] == 0 && count[int(BuildingKind::Barracks)] > 0 && sim.population(player) >= 14 && has(tc.tannery_bronze, tc.tannery_wood)) want = BuildingKind::Tannery, any = true;
     else if (count[int(BuildingKind::Sawmill)] == 1 && workers >= 6 && has(ec.scarce ? 10 : 200, 0)) want = BuildingKind::Sawmill, any = true;
@@ -1008,17 +1012,14 @@ void Bot::task_workers(Sim& sim, uint8_t player) {
             if (const Building* farm = open_building(*u, BuildingKind::Farm, sim.config().athens.workers_per_farm)) send(*u, farm->pos), ++on[farm->id];
             continue;
         }
-        // A fire at the Pit and an ore to smelt on it: hands to the Pit while it burns, and back to work after.
-        const uint32_t pit = theban_pit(sim);
-        bool fire_here = false;
-        for (const auto& [fid, f] : sim.units())
-            fire_here |= pit && f.hp > 0 && f.fire > 0 && distance(f.pos, sim.buildings().at(pit).pos) <= sim.config().athens.reach;
-        fire_here = fire_here && sim.ore_at_mines() > 0;
-        if (fire_here && u->job != pit && on[pit] < sim.config().adamant.pit_workers) {
-            send(*u, sim.buildings().at(pit).pos), ++on[pit];
+        // A fire in the forge and ore to smelt on it: hands to the forge while it burns, and back to work after.
+        const Building* forge = theban_forge(sim);
+        const bool fire_here = forge && forge->fire > 0 && forge->ore_thebes > 0;
+        if (fire_here && u->job != forge->id && on[forge->id] < sim.config().adamant.forge_workers) {
+            send(*u, forge->pos), ++on[forge->id];
             return;
         }
-        if (pit && u->job == pit) {
+        if (forge && u->job == forge->id) {
             if (fire_here) continue;
             if (const Node* mine = open_mine(*u)) send(*u, mine->pos), ++on[mine->id];
             continue;
@@ -1046,24 +1047,28 @@ void Bot::route_traders(Sim& sim, uint8_t player) {
     for (const auto& [id, b] : sim.buildings())
         bare_forge |= b.kind == BuildingKind::Workshop && b.owner == player && b.hp > 0 && b.build_left <= 0 && b.timber <= 0 && (b.input >= a.grain_per_arm || b.stock > 0);
     bare_forge |= sim.pact().state == PactState::Running && sim.pact().kind == PactKind::Timber;
-    // Thebes: one Trader runs raw ore to Athens' Craftsman while there is any to carry.
-    uint32_t ore_runner = 0;
-    const uint32_t shop = p.faction == Faction::Thebes ? sim.craftsman() : 0;
-    if (shop && sim.trade_open(Faction::Thebes, Faction::Athens))
+    // Thebes: one Trader runs raw ore while there is any to carry: a couple banked in the forge for the sacred fire,
+    // the rest to Athens' Craftsman.
+    uint32_t ore_runner = 0, shop = 0;
+    if (p.faction == Faction::Thebes) {
+        const Building* forge = theban_forge(sim);
+        const uint32_t craftsman = sim.trade_open(Faction::Thebes, Faction::Athens) ? sim.craftsman() : 0;
+        shop = forge && (forge->ore_thebes < 2 || !craftsman) ? forge->id : craftsman;
+    }
+    if (shop)
         for (const auto& [id, u] : sim.units()) {
             if (u.owner != player || u.kind != UnitKind::Trader || u.hp <= 0) continue;
             if (u.ore || (u.route[1] == Sim::kOreRun && sim.ore_at_mines() > 0)) {
                 ore_runner = id;
                 break;
             }
-            const bool fire_wants = sim.merchant().fire_at_dock || sim.merchant().fire_due > 0;  // that one is smelted at home
-            if (!ore_runner && sim.ore_at_mines() > (fire_wants ? 1 : 0) && u.cargo == 0 && u.timber == 0) ore_runner = id;
+            if (!ore_runner && sim.ore_at_mines() > 0 && u.cargo == 0 && u.timber == 0) ore_runner = id;
         }
     int n = 0;
     for (const auto& [id, u] : sim.units()) {
         if (u.owner != player || u.kind != UnitKind::Trader || u.hp <= 0) continue;
         if (id == ore_runner) {
-            if (u.route[1] != Sim::kOreRun) {
+            if (u.route[1] != Sim::kOreRun || (!u.ore && u.route[0] != shop)) {
                 Command c;
                 c.type = Command::Type::Move;
                 c.units = {id};

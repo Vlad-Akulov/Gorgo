@@ -212,7 +212,7 @@ struct Event {
 // the Merchants for Ordered, Landed and Sold.
 enum OreStep : uint32_t { kOreDug = 1, kOreDelivered = 2, kOreRefined = 3, kOreLost = 4, kOreOrdered = 5, kOreLanded = 6, kOreSold = 7,
     // The sacred fire (value: seconds it has left, or the Faction concerned).
-    kFireOrdered = 8, kFireLanded = 9, kFireTaken = 10, kFireOut = 11, kFireLost = 12, kFireSmelted = 13, kBarHome = 14, kBarRobbed = 15 };
+    kFireOrdered = 8, kFireLanded = 9, kFireTaken = 10, kFireOut = 11, kFireLost = 12, kFireSmelted = 13, kBarHome = 14, kBarRobbed = 15, kFireLit = 16 };
 
 // ---- the world ------------------------------------------------------------------
 
@@ -244,6 +244,7 @@ struct EconomyConfig {
     int sawmill_bronze = 80;           // no wood: it is how you get wood
     int barracks_bronze = 70, barracks_wood = 60;   // Shieldwalls and Slingers; needs the Barracks blueprint from the shop
     int pit_bronze = 90, pit_wood = 80;             // Brutes and Drummers; needs the Pit blueprint
+    int forge_bronze = 90, forge_wood = 70;         // the cracked forge: sacred fire and raw ore (scarce economy only)
     int tower_bronze = 120, tower_wood = 60;        // a tower Thebes raise themselves: these and a bar of adamantium (guesses)
     float bronze_per_worker = 1.5f;    // per worker at an owned mine, per second
     // The scarce economy (the server's default, docs/features/scarce-economy.md): tiny prices, slow gathering,
@@ -348,9 +349,8 @@ struct Unit {
     bool grain = false;        // a Theban Trader's cargo is Athenian Grain (it can be eaten)
     uint32_t escort = 0;       // the Trader this unit walks with
     bool ore = false;          // a Trader carrying a raw adamantium ore (lost if it dies)
-    bool bar = false;    // carries Corinth's finished bar home: heavy, and whoever cuts it down takes it
-    float fire = 0;      // seconds left on the sacred fire it carries (0: none)
-    float smelt = 0;     // Theban Worker-seconds spent at the Pit on the fire it carries
+    int bar = 0;         // Corinth's finished bars it carries home: heavy, and whoever cuts it down takes them
+    float fire = 0;      // the sacred fire it carries: seconds it will burn once in a forge (0: none); it does not burn on the road
     uint32_t job = 0;          // the mine or building a Worker was ordered to work at or to raise
     std::vector<uint32_t> next_jobs;  // queued with Shift while raising a building, taken up one by one as each is done
     uint32_t route[2] = {0, 0};  // a city Trader's ordered route: place ids (Sim::place_kind); 0 = none
@@ -435,7 +435,9 @@ struct Building {
     int input = 0;               // Athens: Grain a Workshop is waiting to work
     int timber = 0;              // Athens: Theban wood a Workshop holds; each batch it uses gives two Arms
     float prod = 0;              // Athens: seconds of work toward the next Grain / Arm
-    int ore_thebes = 0, ore_merchants = 0;  // Craftsman: raw ore waiting, by who shares the bar it makes
+    int ore_thebes = 0, ore_merchants = 0;  // Craftsman: raw ore waiting, by who shares the bar it makes; Forge: ore stored (ore_thebes)
+    float fire = 0;                         // Forge: seconds the sacred fire still burns in it
+    int bars_merchants = 0;                 // Forge: Corinth's share of what was smelted, waiting for a caravan
     bool rallies = false;         // its new units are ordered to `rally` as they come out
     Vec2 rally;
 };
@@ -616,7 +618,7 @@ public:
     bool can_make(const Building& b, UnitKind kind) const;
     static float build_time(BuildingKind kind);  // seconds of a Worker's work to raise one
     static bool is_spearman(UnitKind k) { return k == UnitKind::Shieldwall || k == UnitKind::Hoplite; }
-    static bool takes_workers(BuildingKind k) { return k == BuildingKind::Sawmill || k == BuildingKind::Farm || k == BuildingKind::Craftsman; }
+    static bool takes_workers(BuildingKind k) { return k == BuildingKind::Sawmill || k == BuildingKind::Farm || k == BuildingKind::Craftsman || k == BuildingKind::Forge; }
     static bool raises_units(BuildingKind k) { return k == BuildingKind::ToothField || k == BuildingKind::Barracks || k == BuildingKind::Pit || k == BuildingKind::Workshop; }
     void tick_tannery(float dt);
     CommandResult sell_pelts(uint8_t player, Faction to);
@@ -697,10 +699,10 @@ public:
     const Port& port() const { return port_; }
     const std::vector<TradePost>& posts() const { return posts_; }
     // ---- trade routes (game/src/routes.cpp)
-    enum class PlaceKind : uint8_t { None, Post, Port, Exchange, Farm, Workshop, Sawmill, Home, Craftsman, Mine, Pit };
+    enum class PlaceKind : uint8_t { None, Post, Port, Exchange, Farm, Workshop, Sawmill, Home, Craftsman, Mine, Forge };
     static constexpr uint32_t kForgeOrPort = 0xFFFFFFFFu;  // the far end of an Athenian Farm run
     static constexpr uint32_t kOreRun = 0xFFFFFFFEu;      // the far end of a run to a Craftsman: wherever raw ore waits
-    static constexpr uint32_t kFireRun = 0xFFFFFFFDu;     // the far end of a run to a Theban Pit: the sacred fire at the dock
+    static constexpr uint32_t kFireRun = 0xFFFFFFFDu;     // the far end of a run to a Theban forge: the sacred fire at the dock
     PlaceKind place_kind(uint8_t player, uint32_t id) const;  // what this place is to that player's Traders
     Vec2 place_pos(uint32_t id) const;
     bool place_closed(uint8_t player, uint32_t id) const;
@@ -937,6 +939,7 @@ private:
     CommandResult order_ore(uint8_t player_index);
     CommandResult order_fire(uint8_t player_index);
     void run_fire(Unit& u);
+    uint32_t forge_of_thebes() const;  // a finished Theban forge, or 0
     void tick_fire(float dt);
     CommandResult sell_bar(uint8_t player_index, Faction to);
     void set_route(Unit& u, uint32_t place, bool second);

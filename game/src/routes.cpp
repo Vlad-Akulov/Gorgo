@@ -29,7 +29,8 @@ Sim::PlaceKind Sim::place_kind(uint8_t player, uint32_t id) const {
     if (b.kind == BuildingKind::Craftsman)
         return players_[player].faction == Faction::Thebes || players_[player].faction == Faction::Merchants ? PlaceKind::Craftsman : PlaceKind::None;
     const Faction mine = players_[player].faction, theirs = players_[b.owner].faction;
-    if (b.kind == BuildingKind::Pit) return mine == Faction::Merchants && theirs == Faction::Thebes ? PlaceKind::Pit : PlaceKind::None;
+    if (b.kind == BuildingKind::Forge)  // Corinth bring it the fire, its own Traders the ore
+        return theirs == Faction::Thebes && (mine == Faction::Merchants || it->second.owner == player) ? PlaceKind::Forge : PlaceKind::None;
     if (mine == Faction::Thebes) {
         if (b.kind == BuildingKind::Farm && theirs == Faction::Athens) return PlaceKind::Farm;
         if (b.kind == BuildingKind::ToothField && b.owner == player) return PlaceKind::Home;
@@ -58,7 +59,7 @@ Vec2 Sim::place_pos(uint32_t id) const {
 bool Sim::place_closed(uint8_t player, uint32_t id) const {
     const PlaceKind k = place_kind(player, id);
     if (k == PlaceKind::None) return true;
-    if (k == PlaceKind::Farm || k == PlaceKind::Sawmill || k == PlaceKind::Craftsman || k == PlaceKind::Pit) {
+    if (k == PlaceKind::Farm || k == PlaceKind::Sawmill || k == PlaceKind::Craftsman || k == PlaceKind::Forge) {
         const Faction mine = players_[player].faction, theirs = players_[buildings_.at(id).owner].faction;
         return mine != theirs && !trade_open(mine, theirs);
     }
@@ -124,20 +125,16 @@ uint32_t Sim::other_end(uint8_t player, uint32_t place) const {
 
 // The order itself. `second` (Shift) keeps the first end and sets the other.
 void Sim::set_route(Unit& u, uint32_t place, bool second) {
-    // The Craftsman, or a mine with raw ore in it, means the ore run: the one order covers both ends.
-    if (const PlaceKind k = place_kind(u.owner, place); k == PlaceKind::Craftsman || k == PlaceKind::Mine) {
-        const uint32_t shop = k == PlaceKind::Craftsman ? place : craftsman();
+    // The Craftsman, the Theban forge or a mine with raw ore in it means the ore run for a Trader, and a forge means the
+    // fire run for a caravan: the one order covers both ends. An ore from a mine goes to the forge if Thebes have one.
+    const PlaceKind k = place_kind(u.owner, place);
+    const bool caravan = players_[u.owner].faction == Faction::Merchants;
+    if (k == PlaceKind::Craftsman || k == PlaceKind::Mine || k == PlaceKind::Forge) {
+        const uint32_t forge = caravan ? 0 : forge_of_thebes();
+        const uint32_t shop = k != PlaceKind::Mine ? place : forge && buildings_.at(forge).owner == u.owner ? forge : craftsman();
         const bool open = shop && !place_closed(u.owner, shop);
         u.route[0] = open ? shop : 0;
-        u.route[1] = open ? kOreRun : 0;
-        u.kinds[0] = u.kinds[1] = 0;
-        u.leg = 0, u.blocked = 0, u.tried = 0, u.road_from = 0;
-        return;
-    }
-    if (place_kind(u.owner, place) == PlaceKind::Pit) {  // a caravan sent to a Theban Pit runs the sacred fire
-        const bool open = !place_closed(u.owner, place);
-        u.route[0] = open ? place : 0;
-        u.route[1] = open ? kFireRun : 0;
+        u.route[1] = !open ? 0 : k == PlaceKind::Forge && caravan ? kFireRun : kOreRun;
         u.kinds[0] = u.kinds[1] = 0;
         u.leg = 0, u.blocked = 0, u.tried = 0, u.road_from = 0;
         return;

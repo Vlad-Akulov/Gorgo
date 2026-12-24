@@ -405,7 +405,7 @@ func _adamant(step: int, value: int, mine: bool, f: int, gold: Color, red: Color
 	match step:
 		1:
 			if mine:
-				_say("Your miners dug up raw adamantium: it goes to Athens' Craftsman, or over Corinth's sacred fire at your Pit", gold)
+				_say("Your miners dug up raw adamantium: it goes to Athens' Craftsman, or to your cracked forge (Y) for Corinth's sacred fire", gold)
 			elif athens:
 				_say("Thebes dug up raw adamantium: it needs your Craftsman (M) and their Trader", gold)
 		2:
@@ -441,17 +441,17 @@ func _adamant(step: int, value: int, mine: bool, f: int, gold: Color, red: Color
 				_say("A ship is bringing the sacred fire to the dock: about 30 s", gold)
 		9:
 			if mine:
-				_say("The sacred fire is at the dock: right click Thebes' Pit with a caravan", gold)
+				_say("The sacred fire is at the dock: right click Thebes' forge with a caravan", gold)
 		10:
 			if mine:
-				_say("Your caravan took the sacred fire: it burns for 2 minutes. Get it to Thebes' Pit", gold)
+				_say("Your caravan took the sacred fire: get it to Thebes' forge", gold)
 			elif f == Net.FACTION_THEBES:
-				_say("Corinth is bringing you the sacred fire: have a raw ore ready and put Workers on your Pit", gold)
+				_say("Corinth is bringing you the sacred fire: store raw ore in your forge", gold)
 		11:
 			if mine:
 				_say("The sacred fire went out", red)
 			elif f == Net.FACTION_THEBES:
-				_say("The sacred fire went out before the smelting was done: your ore is safe", red)
+				_say("The sacred fire went out: ore not yet smelted stays in your forge", red)
 		12:
 			if mine:
 				_say("Your caravan died, and the sacred fire with it", red)
@@ -461,10 +461,15 @@ func _adamant(step: int, value: int, mine: bool, f: int, gold: Color, red: Color
 			if mine and value == Net.FACTION_THEBES:
 				_say("Smelted over the sacred fire: +1 adamantium", gold)
 			elif mine:
-				_say("Thebes smelted over your fire: bring your bar home to the Exchange", gold)
+				_say("Thebes smelted over your fire: your caravan brings the bars home when it goes out", gold)
 		14:
 			if mine:
 				_say("Your bar is home: +1 adamantium", gold)
+		16:
+			if f == Net.FACTION_THEBES:
+				_say("The sacred fire burns in your forge: put Workers on it", gold)
+			else:
+				_say("The fire is in Thebes' forge: your caravan waits for the bars", gold)
 		15:
 			if mine:
 				_say("You took a bar of adamantium from a Corinthian caravan", gold)

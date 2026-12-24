@@ -63,6 +63,7 @@ TEST(bridge_world_json_is_valid_json_with_the_right_numbers) {
         auto fj = Json::parse(world_json(fw), &err);
         CHECK_EQ(fj->find("me")->find("fire_left")->as_int().value(), 90);
         CHECK_EQ(fj->find("me")->find("fire_due")->as_int().value(), 12);
+        CHECK_EQ(fj->find("me")->find("fire_road")->as_int().value(), 0);
     }
     // an empty world is still valid
     CHECK(Json::parse(world_json(WorldView{})).has_value());

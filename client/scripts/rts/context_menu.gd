@@ -8,7 +8,7 @@ const IconButton := preload("res://scripts/ui/icon_button.gd")
 ## The symbol of the thing clicked, on the tile that says what it is.
 const PLACE_SYMBOLS := {"mine": "silver", "their_craftsman": "adamant", "sawmill": "sawmill", "home": "home", "port": "port", "their_farm": "farm",
 	"their_workshop": "workshop", "exchange": "exchange", "guard": "guard", "spartan": "swords", "blade": "guard", "farm": "farm", "workshop": "workshop",
-	"craftsman": "adamant", "their_sawmill": "sawmill", "their_pit": "offering", "trader": "goods"}
+	"craftsman": "adamant", "their_sawmill": "sawmill", "forge": "offering", "their_forge": "offering", "trader": "goods"}
 const HIRE_COST := 120   # what a city pays for a mercenary (MerchantConfig in merchants.h)
 const KNIFE_COST := 70   # and for a cutthroat
 const POACH_PREMIUM := 40  # on top, to take one of Corinth's own
@@ -176,7 +176,7 @@ func _hands(what: String) -> String:
 ## The number on the tile: hands at work where hands are counted.
 func _count(what: String) -> String:
 	var id := int(view.inspected.get("id", 0))
-	return "%d/%d" % [view.job_hands(id), view.WORKER_ROOM] if what in ["farm", "mine", "sawmill", "craftsman"] and view.ents.has(id) else ""
+	return "%d/%d" % [view.job_hands(id), view.WORKER_ROOM] if what in ["farm", "mine", "sawmill", "craftsman", "forge"] and view.ents.has(id) else ""
 
 
 ## What a Craftsman holds, and who it is waiting on.
@@ -194,6 +194,30 @@ func _craftsman_note() -> String:
 	if hands == 0:
 		text += " Right click here with Workers to refine it."
 	return text
+
+
+## What the forge holds and how long its fire has, or who is bringing one.
+func _forge_note() -> String:
+	var id := int(view.inspected.get("id", 0))
+	if not view.ents.has(id):
+		return ""
+	var e = view.ents[id]
+	var me: Dictionary = view.me()
+	var ore := int(e.get("stock", 0))
+	var text := "Raw ore stored: %d. " % ore
+	var left := int(me.get("fire_left", 0))
+	if left > 0:
+		text += "The sacred fire burns for %d:%02d more" % [left / 60, left % 60]
+		text += ", this ore %d%% smelted." % int(e.progress) if ore > 0 else ": nothing stored to smelt."
+	elif int(me.get("fire_road", 0)) > 0:
+		text += "Corinth's caravan is bringing the sacred fire."
+	elif int(me.get("fire_due", 0)) > 0 or int(me.get("fire_dock", 0)) > 0:
+		text += "Corinth has bought the sacred fire; it is not on its way here yet."
+	else:
+		text += "No fire: Corinth must bring one. Right click here with a Trader: they fetch each ore from your mines."
+	if ore > 0 and view.job_hands(id) == 0:
+		text += " Right click here with Workers to smelt."
+	return "Workers %d/%d. " % [view.job_hands(id), view.WORKER_ROOM] + text
 
 
 func _athens(what: String) -> Dictionary:
@@ -251,7 +275,10 @@ func _thebes(what: String) -> Dictionary:
 			note = _hands("Workers here add silver")
 			var here = view.ents.get(int(view.inspected.get("id", 0)), null)
 			if here != null and here.get("ore", false):
-				note += " Raw adamantium lies here: right click it with a Trader to carry it to Athens' Craftsman."
+				note += " Raw adamantium lies here: right click it with a Trader to carry it to your forge (or Athens' Craftsman)."
+		"forge":
+			title = "Cracked forge"
+			note = _forge_note()
 		"their_craftsman":
 			title = "Athenian Craftsman"
 			note = "Right click it with a Trader: they carry each raw ore from your mines here, at half speed. Athens' Workers refine it, and each city gets a bar of adamantium."
@@ -355,9 +382,9 @@ func _merchants(what: String) -> Dictionary:
 			title = "Athenian Craftsman"
 			note = "Right click it with a caravan: they carry each raw ore from the dock here, at half speed. Athens' Workers refine it, and you and Athens each get a bar."
 			rows = [mirror.call("adamant", panel.ore_button)]
-		"their_pit":
-			title = "Theban Pit"
-			note = "Right click it with a caravan: they take each sacred fire from the dock here. Theban Workers smelt one of their own ores over it, and your bar comes home with the caravan."
+		"their_forge":
+			title = "Theban forge"
+			note = "Right click it with a caravan: they take each sacred fire from the dock here. Theban Workers smelt their stored ore over it, and your bars come home with the caravan when it goes out."
 			rows = [mirror.call("offering", panel.fire_button)]
 		"exchange":
 			title = "Your counter"

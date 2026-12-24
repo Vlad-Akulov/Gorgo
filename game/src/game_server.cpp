@@ -407,12 +407,16 @@ void GameServer::publish() {
         }
         if (b.kind == BuildingKind::Craftsman && b.build_left <= 0)
             s.progress = uint8_t(std::clamp(int(b.prod / config_.sim.adamant.refine_s * 100.0f), 0, 100));
+        if (b.kind == BuildingKind::Forge && b.build_left <= 0) {
+            s.progress = uint8_t(std::clamp(int(b.prod / config_.sim.adamant.smelt_s * 100.0f), 0, 100));
+            if (b.fire > 0) s.flags |= kFlagLoaded;  // the sacred fire is burning in it
+        }
         if (b.kind == BuildingKind::Workshop && b.timber > 0) s.flags |= kFlagLoaded;  // Theban timber waiting: a log pile
         s.owner = b.owner;
         // A Sawmill or Farm raises nothing: its queue count carries the Workers it has instead.
         const bool yard = Sim::takes_workers(b.kind);
         s.queued = uint8_t(std::min<size_t>(yard ? size_t(sim_->hands_on(id)) : b.queue.size(), 15) | (b.kind == BuildingKind::Farm || b.kind == BuildingKind::Workshop ? std::clamp(b.stock, 0, 15) << 4 : 0) |
-                           (b.kind == BuildingKind::Craftsman ? std::clamp(b.ore_thebes + b.ore_merchants, 0, 15) << 4 : 0));
+                           (b.kind == BuildingKind::Craftsman || b.kind == BuildingKind::Forge ? std::clamp(b.ore_thebes + b.ore_merchants, 0, 15) << 4 : 0));
         s.pack(out);
         upsert(id, kTypeBuilding, buf, kBuildingStateSize, b.pos, b.owner, b.faction);
     }
@@ -745,14 +749,17 @@ void GameServer::publish() {
             s.goods = uint8_t(bits >> 48);
         }
         if (p->faction == Faction::Merchants || p->faction == Faction::Thebes) {
-            // The sacred fire, in the bytes only a Spartan's buyers use: takes[0] = seconds it has left to burn (carried), [1] =
-            // percent smelted, [2] = one waits at the dock, [3] = seconds until one lands.
-            for (const auto& [id, u] : sim_->units()) {
-                if (u.fire <= 0 || u.hp <= 0) continue;
-                s.takes[0] = uint8_t(std::clamp(int(std::ceil(u.fire)), 1, 255));
-                s.takes[1] = uint8_t(std::clamp(int(u.smelt / config_.sim.adamant.smelt_s * 100.0f), 0, 100));
-                break;
+            // The sacred fire, in the bytes only a Spartan's buyers use: takes[0] = seconds it still burns in the forge, [1] =
+            // percent of the ore being smelted, [2] = one waits at the dock, [3] = seconds until one lands, [4] = a caravan
+            // is bringing one, [5] = raw ore stored in the forge.
+            for (const auto& [id, b] : sim_->buildings()) {
+                if (b.kind != BuildingKind::Forge || b.hp <= 0) continue;
+                s.takes[0] = uint8_t(std::clamp(int(std::ceil(b.fire)), 0, 255));
+                s.takes[1] = uint8_t(std::clamp(int(b.prod / config_.sim.adamant.smelt_s * 100.0f), 0, 100));
+                s.takes[5] = uint8_t(std::clamp(b.ore_thebes, 0, 255));
             }
+            for (const auto& [id, u] : sim_->units())
+                if (u.fire > 0 && u.hp > 0) s.takes[4] = 1;
             s.takes[2] = sim_->merchant().fire_at_dock;
             s.takes[3] = uint8_t(std::clamp(int(std::ceil(sim_->merchant().fire_due)), 0, 255));
         }

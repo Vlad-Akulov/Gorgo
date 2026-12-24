@@ -11,9 +11,10 @@ waiting there: 30 Worker-seconds each, so three Workers take 10 s. Click it to s
 
 ## With Thebes
 
-While Theban Workers are in a mine, a raw ore turns up about once every 300 Worker-seconds (200 to 400). At most two lie
-at the mines at once. Right click Athens' Craftsman (or a mine that holds ore) with a Theban Trader: they fetch each ore
-to the Craftsman, and wait when there is none. When it is refined, Athens and Thebes get a bar each.
+While Theban Workers are in a mine, a raw ore turns up about once every 1500 Worker-seconds (1000 to 2000). At most two lie
+at the mines at once. Right click Athens' Craftsman with a Theban Trader: they fetch each ore to the Craftsman, and wait when there is none.
+When it is refined, Athens and Thebes get a bar each. (Right click the Theban forge to store ore there instead. A right click on a mine that holds ore goes to the
+forge if Thebes have one, and to the Craftsman if not.)
 
 ## With Corinth
 
@@ -32,4 +33,4 @@ A Trader or caravan with adamantium on it is lit by its load, and a bloom of the
 Spartan can pick it out across the map: blue for raw ore. The looks for a refined bar (white-cyan) and the sacred fire
 (orange) are in `client/scripts/models.gd` (`_set_precious`) for the routes that will carry them.
 
-Corinth has a second route, over a fire shipped to the Theban Pit: [sacred-fire.md](sacred-fire.md).
+Corinth has a second route, over a fire shipped to the Theban forge: [sacred-fire.md](sacred-fire.md).

@@ -10,7 +10,7 @@ note whatever feels wrong.
 - **Great works:** each nation's first pact turns offer a heavy price for a power that lasts the match
   ([list](features/great-works.md)).
 - **Adamantium** can be made by two seats together: Theban raw ore or Corinth's (**O**) refined at Athens' Craftsman
-  ([raw ore](features/adamantium-raw.md)), or Corinth's sacred fire (**L**) carried to a Theban Pit
+  ([raw ore](features/adamantium-raw.md)), or Corinth's sacred fire (**L**) carried to the Theban cracked forge (**Y**)
   ([sacred fire](features/sacred-fire.md)).
 - **Three watch-fires:** while all three are lit, only Thebes earn Kleos.
 - **Rally points:** pick a building that raises troops and right click where they should go.
@@ -35,7 +35,7 @@ Nobody has played these. Say which felt wrong; one line each is enough.
 | Great works | 50 wood; 3 Brutes; 4 Pikemen; 3 hired blades; half the Spartan's health | Would you pay it? |
 | Second great works | 6 Arms (walls); 100 silver (blades come back); 6 pelts (thrown things do a third) | Too strong? |
 | Wildfire / winter | 6 health a second in the flames; cold takes 2 a second (Spartan 1) | Fair warning? |
-| Sacred fire | burns 2 min; 4 silver | Can you get it there in time? |
+| Sacred fire | burns 3 min in the forge; 4 silver | Can you get it there in time? |
 | Raw ore | about one per 300 Worker-seconds underground | Too rare to bother? |
 | Three watch-fires | everyone else earns nothing; 5 s to douse one | Fair, or a match-ender? |
 | Hydra | wakes a fifth of the way in; 10 s to sear a stump; 2 bars | Beatable alone? |
