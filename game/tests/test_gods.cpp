@@ -663,6 +663,31 @@ TEST(gods_a_giant_only_stomps_where_something_stands) {
     CHECK(bare <= 1);  // (the blow that kills the last one there leaves nobody to count)
 }
 
+TEST(gods_a_giant_comes_down_where_its_mark_was) {
+    for (const Power power : {Power::GiantCrush, Power::GiantHunt}) {
+        AllSides r;
+        r.give(1000);
+        const Vec2 size{r.sim.map().world_width(), r.sim.map().world_height()};
+        // Well away from the middle, once on open ground and once on rock or water.
+        Vec2 blocked{-1, -1};
+        for (float y = 2.0f; y < size.y * 0.25f && blocked.x < 0; y += 1.0f)
+            for (float x = 2.0f; x < size.x * 0.25f && blocked.x < 0; x += 1.0f)
+                if (!r.sim.map().walkable({x, y})) blocked = {x, y};
+        for (const Vec2 aim : {r.sim.map().start("thebes"), blocked}) {
+            if (aim.x < 0) continue;
+            AllSides t;
+            t.give(1000);
+            CHECK(t.cast(power, aim) == CommandResult::Ok);
+            CHECK_EQ(t.sim.omens().size(), 1u);
+            const Vec2 mark = t.sim.omens()[0].pos;
+            CHECK(distance(mark, t.sim.map().nearest_walkable(aim)) < 0.01f);
+            for (int i = 0; i < 1000 && t.sim.giants().empty(); ++i) t.sim.tick();
+            CHECK_EQ(t.sim.giants().size(), 1u);
+            CHECK(distance(t.sim.giants()[0].pos, mark) < 0.01f);
+        }
+    }
+}
+
 TEST(gods_offer_athens_a_deal_and_only_athens_pays_for_breaking_it) {
     AllSides r;
     r.give(1000);
