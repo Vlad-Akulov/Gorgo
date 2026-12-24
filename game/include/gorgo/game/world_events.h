@@ -26,8 +26,9 @@ enum class WorldEventKind : uint8_t {
     Tremors = 13,    // the earth shakes at contested places, each quake marked on the ground before it hits
     // Disasters (docs/features/disasters.md): they change the match, and at least every other event is one.
     PoseidonWrath = 14,  // rivers break out across the whole map and stay
+    CirceDraught = 15,   // everyone above ground is a pig for a while, and monsters come to feed
 };
-inline constexpr int kWorldEventKinds = 14;
+inline constexpr int kWorldEventKinds = 15;
 
 inline bool world_event_is_disaster(WorldEventKind k) { return int(k) >= int(WorldEventKind::PoseidonWrath); }
 
@@ -81,6 +82,17 @@ struct WorldEventConfig {
     int river_width = 2;          // tiles: too wide to jump
     int ford_every = 13;          // tiles of river between one ford and the next
     int ford_width = 2;
+    float circe_warn_s = 10.0f;    // time to gather or scatter before the change
+    float pigs_s = 50.0f;          // how long it lasts (the client shares this: circe.gd PIGS_S)
+    float pig_speed = 5.5f;        // every unit's pace as a pig, m/s
+    int pig_hero_pct = 60;         // the Spartan's pace as a pig
+    float feast_speed = 4.6f;      // a feeding monster after a pig ...
+    float feast_hero_speed = 6.4f; // ... and after the Spartan
+    float feast_eat_s = 2.0f;      // it stops this long over each bite
+    int feast_bite_pct = 55;       // of a unit's full health: two bites finish it
+    int feast_hero_bite = 20;
+    int feast_share = 3;           // they finish off at most one in this many of a seat's people, so nobody is wiped out
+    float feast_from_m = 45.0f;    // how far off they appear
 };
 
 struct WorldEvent {

@@ -13,3 +13,14 @@ wide, with a ford every 13 tiles. Where they run is rolled per match.
 - No ground is ever cut off: a river that would seal somewhere off is left open there.
 - Whoever stands where the water comes is set down on the nearest dry ground, unhurt.
 - Once a match. Sim: `game/src/disasters.cpp`; marks are objective kind 28, the water is kind 14 (as the Gods' rivers).
+
+## Circe's draught
+
+Ten seconds' warning, then for 50 s everyone above ground, of every side, is a pig.
+
+- Pigs walk (5.5 m/s) and nothing else: no fighting, no work, no building, no tower or mine. The Spartan can run and
+  jump at 60% pace. Each pig wears a collar in its side's colour.
+- Monsters appear 45 m from each side's people and feed on whoever is nearest (4.6 m/s, so a pig that is kept moving
+  gets away). Two bites finish a soldier; they stop 2 s over each.
+- They finish off at most one in three of a side's people, so nobody is wiped out. The monsters leave with the spell.
+- Jobs and Trader routes are still there afterwards, unless the unit was sent elsewhere meanwhile.

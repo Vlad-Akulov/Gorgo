@@ -626,8 +626,8 @@ void Sim::tick() {
     tick_projectiles(dt);
     tick_units(dt);
     tick_status(dt);
-    tick_buildings(dt);
-    tick_mines(dt);
+    const bool swine = pigs();  // nobody works, keeps watch or takes a mine as a pig
+    if (!swine) tick_buildings(dt), tick_mines(dt);
     tick_trade(dt);
     tick_objectives(dt);
     tick_world_events(dt);
@@ -635,12 +635,11 @@ void Sim::tick() {
     tick_gods(dt);
     if (hades_open()) tick_hades(dt);
     tick_merchants(dt);
-    tick_athens(dt);
+    if (!swine) tick_athens(dt);
     tick_rations(dt);
     tick_pact(dt);
     tick_doctrine(dt);
-    tick_tannery(dt);
-    tick_ore(dt);
+    if (!swine) tick_tannery(dt), tick_ore(dt);
     tick_economy(dt);
     tick_match(dt);
 
@@ -800,6 +799,7 @@ void Sim::tick_hero(Hero& h, float dt) {
         h.input = h.inputs.front();
         h.inputs.pop_front();
         h.applied_seq = h.input.seq;
+        if (pigs() && !in_maze(h.pos)) h.input.buttons &= kBtnJump;  // a pig can walk and hop
         HeroBody body{h.pos, h.z, h.vz, h.dash_left, h.bash_cd, h.bash_held};
         const HeroStep r = hero_step_in(*map_, maze_.get(), body, with_speed(h.input, hero_speed_pct(h)), dt);
         h.pos = body.pos, h.z = body.z, h.vz = body.vz, h.dash_left = body.dash_left, h.bash_cd = body.bash_cd, h.bash_held = body.bash_held;

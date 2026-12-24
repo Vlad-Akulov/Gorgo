@@ -101,6 +101,8 @@ struct Beast {
     std::vector<Vec2> path; // the way to where it is wandering
     size_t path_index = 0;
     float rest = 0;         // seconds it stands before wandering on
+    bool feast = false;  // one of Circe's: hunts pigs and nothing else, and goes when the draught wears off
+    float repath_in = 0;
     float snagged = 0;      // seconds since `anchor` was taken: its headway is checked against it
     Vec2 anchor;
     uint32_t roams = 0;     // how many places it has picked: seeds the next

@@ -86,6 +86,7 @@ void Sim::gods_share(int drachma) { add_devotion(double(drachma) * config_.gods.
 
 int Sim::hero_speed_pct(const Hero& h) const {
     int pct = lame_left_ > 0 ? std::min(h.speed_pct, config_.gods.lame_speed_pct) : h.speed_pct;
+    if (pigs() && !in_maze(h.pos)) pct = std::min(pct, config_.world_events.pig_hero_pct);
     return pct;
 }
 

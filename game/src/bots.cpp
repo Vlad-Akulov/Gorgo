@@ -60,6 +60,7 @@ void Bot::think(Sim& sim, uint8_t player) {
     clock_ += sim.dt();
     const Player* p = sim.player(player);
     if (!p || sim.phase() != kPhaseRunning) return;
+    if (sim.pigs()) return run_from_the_feast(sim, player);
     answer_deals(sim, player);
     if (p->faction == Faction::Thebes || p->faction == Faction::Athens) safe_passage(sim, player), hired_guard(sim, player);
     if (p->faction == Faction::Merchants) safe_passage(sim, player);
@@ -70,6 +71,39 @@ void Bot::think(Sim& sim, uint8_t player) {
     else if (p->faction == Faction::Merchants) think_merchants(sim, player);
     else if (p->faction == Faction::Athens) think_athens(sim, player);
     if (p->faction == Faction::Athens || p->faction == Faction::Merchants) break_fires(sim, player);
+}
+
+// Circe's draught: whoever has a feeding monster near steps directly away from it.
+void Bot::run_from_the_feast(Sim& sim, uint8_t player) {
+    const auto nearest = [&](Vec2 at, float within) -> const Beast* {
+        const Beast* found = nullptr;
+        for (const auto& [id, b] : sim.beasts())
+            if (b.feast && b.hp > 0 && distance(b.pos, at) < within) within = distance(b.pos, at), found = &b;
+        return found;
+    };
+    if (sim.player(player)->faction == Faction::Sparta) {
+        const Hero* h = nullptr;
+        for (const auto& [id, hero] : sim.heroes())
+            if (hero.owner == player && hero.alive) h = &hero;
+        if (!h) return;
+        HeroInput in;
+        in.seq = uint32_t(sim.tick_count());
+        if (const Beast* b = nearest(h->pos, 30.0f)) in.yaw = yaw_for(h->pos - b->pos), in.move_y = 127;
+        sim.set_hero_input(player, in);
+        return;
+    }
+    if (clock_ < next_orders_) return;
+    next_orders_ = clock_ + 0.6;
+    for (const auto& [id, u] : sim.units()) {
+        if (u.owner != player || u.hp <= 0) continue;
+        const Beast* b = nearest(u.pos, 18.0f);
+        if (!b) continue;
+        Command c;
+        c.type = Command::Type::Move;
+        c.units = {id};
+        c.target = sim.map().nearest_walkable(u.pos + normalized(u.pos - b->pos) * 14.0f);
+        sim.command(player, c);
+    }
 }
 
 // A full city with Silver piling up hires guards, and walks them with its Traders.

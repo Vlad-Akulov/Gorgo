@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <deque>
+#include <iterator>
 
 #include "gorgo/game/sim.h"
 
@@ -106,6 +107,130 @@ void Sim::flood() {
     }
     flood_.clear();
     settle_ground();
+}
+
+// Circe's draught: for a while everyone above ground, of every side, is a pig. Pigs can walk and nothing else: no
+// fighting, no work, no watch kept on a tower. Monsters come to feed on them.
+bool Sim::pigs() const {
+    for (const WorldEvent& e : world_events_)
+        if (e.kind == WorldEventKind::CirceDraught && e.claimed) return true;
+    return false;
+}
+
+void Sim::tick_circe(WorldEvent& e, float dt) {
+    if (!e.claimed) {
+        if (e.total - e.left < config_.world_events.circe_warn_s) return;
+        e.claimed = true;
+        call_feast();
+        emit({Event::Type::WorldEvent, uint32_t(e.kind), 0, e.pos, {}, 3});
+    }
+    tick_feast(dt);
+}
+
+// A few monsters near each side's people, far enough off that a player who acts gets everyone away.
+void Sim::call_feast() {
+    struct Herd {
+        Vec2 sum;
+        int n = 0;
+        bool hero = false;
+    };
+    std::vector<Herd> herds(players_.size());
+    for (const auto& [id, u] : units_)
+        if (u.hp > 0 && u.owner < herds.size() && !in_maze(u.pos)) herds[u.owner].sum = herds[u.owner].sum + u.pos, ++herds[u.owner].n;
+    for (const auto& [id, h] : heroes_)
+        if (h.alive && h.owner < herds.size() && !in_maze(h.pos)) herds[h.owner] = {h.pos, 1, true};
+    larder_.assign(players_.size(), 0);
+    for (size_t p = 0; p < herds.size(); ++p)  // one in three, and always one from a side that has two to spare
+        if (!herds[p].hero && herds[p].n > 1) larder_[p] = std::max(1, herds[p].n / std::max(1, config_.world_events.feast_share));
+    for (const Herd& herd : herds) {
+        if (!herd.n) continue;
+        const Vec2 middle = herd.sum * (1.0f / float(herd.n));
+        const int count = herd.hero ? 2 : std::clamp(1 + herd.n / 4, 2, 6);
+        const float from = 6.2831853f * world_rand();
+        for (int i = 0; i < count; ++i) {
+            const float a = from + 6.2831853f * float(i) / float(count);
+            Beast b;
+            b.id = new_id();
+            b.kind = kWildKinds[std::min(std::size(kWildKinds) - 1, size_t(world_rand() * float(std::size(kWildKinds))))];
+            b.home = b.pos = map_->nearest_walkable(middle + Vec2{std::cos(a), std::sin(a)} * config_.world_events.feast_from_m);
+            b.hp = beast_max_hp(b.kind);
+            b.summoned = b.feast = b.chasing = true;
+            b.rest = 1.0f;  // a moment to see it coming
+            beasts_[b.id] = b;
+        }
+    }
+}
+
+void Sim::tick_feast(float dt) {
+    const WorldEventConfig& c = config_.world_events;
+    for (auto& [id, b] : beasts_) {
+        if (!b.feast || b.hp <= 0) continue;
+        b.repath_in -= dt;
+        if ((b.rest -= dt) > 0) continue;  // feeding
+        Unit* meat = nullptr;
+        Hero* man = nullptr;
+        float best = 1e30f;
+        for (auto& [uid, u] : units_)
+            if (u.hp > 0 && u.owner < larder_.size() && larder_[u.owner] > 0 && !in_maze(u.pos) && distance(u.pos, b.pos) < best) best = distance(u.pos, b.pos), meat = &u;
+        for (auto& [hid, h] : heroes_)
+            if (h.alive && h.shield <= 0 && !in_maze(h.pos) && distance(h.pos, b.pos) < best) best = distance(h.pos, b.pos), man = &h, meat = nullptr;
+        if (!meat && !man) continue;
+        const Vec2 at = man ? man->pos : meat->pos;
+        if (best <= beast_radius(b) + 1.2f) {
+            b.rest = c.feast_eat_s;
+            b.path.clear();
+            if (man) damage_hero(*man, c.feast_hero_bite, 0, false, 255);
+            else {
+                damage_unit(*meat, std::max(1, (stats_of(meat->kind).hp + unit_hp_bonus(meat->owner, meat->kind)) * c.feast_bite_pct / 100), 255);
+                if (meat->hp <= 0) --larder_[meat->owner];
+            }
+            continue;
+        }
+        if (b.repath_in <= 0 || b.path.empty()) {
+            b.path = map_->find_path(b.pos, at, beast_radius(b));
+            b.repath_in = 0.7f;
+        }
+        float step = (man ? c.feast_hero_speed : c.feast_speed) * dt;
+        while (step > 0 && !b.path.empty()) {
+            const Vec2 to = b.path.front() - b.pos;
+            const float d = length(to);
+            if (d <= step) {
+                b.pos = b.path.front(), step -= d;
+                b.path.erase(b.path.begin());
+                continue;
+            }
+            b.pos = map_->move_and_slide(b.pos, to * (step / d), beast_radius(b));
+            step = 0;
+        }
+    }
+}
+
+void Sim::end_circe() {
+    std::erase_if(beasts_, [](const auto& entry) { return entry.second.feast; });
+    for (auto& [id, u] : units_) u.repath_in = 0;
+}
+
+// A pig goes where it is sent, and that is all it does. (Its job or route is waiting when it is itself again.)
+void Sim::tick_pig(Unit& u, float dt) {
+    u.windup = u.rush_left = 0;
+    u.target = 0;
+    u.resume_attack_move = false;
+    if (u.order == Unit::Order::Attack) u.order = Unit::Order::Idle, u.path.clear();
+    if (u.order == Unit::Order::Idle) return;
+    const float radius = stats_of(u.kind).radius;
+    const Vec2 goal = push_clear(u.goal, radius);
+    if (distance(u.pos, goal) <= 1.0f) {
+        u.order = Unit::Order::Idle;
+        u.path.clear();
+        return;
+    }
+    if (u.path_index >= u.path.size() && u.repath_in <= 0) {
+        u.path = path_between(u.pos, goal, radius);
+        u.path_index = 0;
+        u.repath_in = 0.5f;
+        if (u.path.empty()) u.order = Unit::Order::Idle;
+    }
+    follow_path(u, config_.world_events.pig_speed, dt);
 }
 
 }  // namespace gorgo::game

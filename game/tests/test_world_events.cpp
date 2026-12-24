@@ -1,4 +1,5 @@
 // World events: they start on a timer, announce themselves, apply their effect and end.
+#include <algorithm>
 #include <memory>
 #include <set>
 #include <vector>
@@ -216,4 +217,28 @@ TEST(poseidons_rivers_are_marked_first_stay_and_cut_nothing_off) {
         sim.start_world_event(WorldEventKind::PoseidonWrath);
         CHECK(sim.flood_marks().empty());  // once a match
     }
+}
+
+TEST(circes_draught_turns_everyone_to_pigs_that_can_get_away) {
+    SimConfig cfg;
+    cfg.world_events.first_s = 1000.0f;
+    Sim sim(load_map(), cfg);
+    sim.add_player(Faction::Sparta, "a", false);
+    sim.add_player(Faction::Thebes, "b", false);
+    sim.begin_match();
+    for (int i = 0; i < 8; ++i) sim.spawn_unit_for_tests(1, UnitKind::Runner, sim.map().start("thebes") + Vec2{float(i), 8.0f});
+    const size_t beasts = sim.beasts().size();
+    sim.start_world_event(WorldEventKind::CirceDraught);
+    CHECK(!sim.pigs());  // warned first
+    for (int t = 0; t < int((cfg.world_events.circe_warn_s + 0.5f) * 60.0f); ++t) sim.tick();
+    CHECK(sim.pigs());
+    CHECK(sim.beasts().size() >= beasts + 4);
+    const auto thebans = [&] { return std::count_if(sim.units().begin(), sim.units().end(), [](const auto& u) { return u.second.owner == 1; }); };
+    const auto herd = thebans();
+    for (int t = 0; t < int((cfg.world_events.pigs_s + 1.0f) * 60.0f); ++t) sim.tick();
+    CHECK(!sim.pigs());
+    CHECK(thebans() < herd);                          // standing still is fed upon ...
+    CHECK(thebans() >= herd - herd / cfg.world_events.feast_share - 1);  // ... but never wiped out
+    CHECK_EQ(sim.beasts().size(), beasts);  // the feeding monsters are gone with the spell
+    for (const auto& [id, b] : sim.beasts()) CHECK(!b.feast);
 }
