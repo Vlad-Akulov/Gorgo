@@ -73,7 +73,7 @@ bool Sim::tick_rush(Unit& u, float dt) {
     }
     if (u.rush_left <= 0) return false;
     u.rush_left -= dt;
-    const float step = r->speed * (u.chill > 0 ? 0.5f : 1.0f) * dt;
+    const float step = r->speed * chill_pace(u.chill) * dt;
     const Vec2 from = u.pos;
     u.pos = slide(u.pos, u.rush_dir * step, stats_of(u.kind).radius);
     u.moving = true;
@@ -116,9 +116,9 @@ bool Sim::tick_beast_rush(Beast& b, const Hero* prey, float dt) {
     }
     if (b.rush_left > 0) {
         b.rush_left -= dt;
-        const float step = r.speed * god_pace(255) * (b.chill > 0 ? 0.5f : 1.0f) * dt;
+        const float step = r.speed * god_pace(255) * chill_pace(b.chill) * dt;
         const Vec2 from = b.pos;
-        b.pos = map_->move_and_slide(b.pos, b.rush_dir * step, 0.6f);
+        b.pos = map_->move_and_slide(b.pos, b.rush_dir * step, kBeastGirth);
         for (auto& [id, h] : heroes_) {
             if (!h.alive || h.shield > 0 || !beast_arrives(b.pos, b.rush_dir, h.pos, b.kind, 1.4f)) continue;
             if (h.z - map_->ground_height(h.pos) > 1.4f) continue;
@@ -158,7 +158,7 @@ bool Sim::beast_dodges(Beast& b, const Projectile& p) {
     const Vec2 off = b.pos - p.pos;
     if (off.x * side.x + off.y * side.y < 0) side = side * -1.0f;
     const Vec2 from = b.pos;
-    b.pos = map_->move_and_slide(b.pos, side * 2.6f, 0.6f);
+    b.pos = map_->move_and_slide(b.pos, side * 2.6f, kBeastGirth);
     if (distance(from, b.pos) < 1.5f) return false;  // nowhere to go
     b.seen = b.pos;
     b.dodge_cd = 2.5f;

@@ -58,6 +58,8 @@ inline constexpr float kMazeWorldX = 4096.0f;
 inline constexpr uint32_t kMinotaurEventId = 0xFFF0;  // Event::a of the Minotaur (same as its monster id)
 inline constexpr float kPortalReachM = 3.5f;
 inline bool in_maze(Vec2 p) { return p.x >= kMazeWorldX * 0.5f; }  // under the ground at all
+// A chilled unit or monster goes at half pace.
+inline float chill_pace(float chill) { return chill > 0 ? 0.5f : 1.0f; }
 inline bool in_hades(Vec2 p) { return p.x >= kMazeWorldX + float(hades::kWestEdge); }
 inline bool in_labyrinth(Vec2 p) { return in_maze(p) && !in_hades(p); }
 // A dead soldier of a city, waiting in Hades (hades.cpp).
@@ -623,7 +625,6 @@ public:
     void give_adamant_for_tests(uint8_t player, int n) { players_[player].adamant = n; }
     void give_silver_for_tests(uint8_t player, double n) { players_[player].bronze = n; }
     void damage_unit_for_tests(uint32_t id, int amount, uint8_t attacker) { if (Unit* u = find_unit(id)) damage_unit(*u, amount, attacker); }
-    void break_shield_for_tests(uint32_t id, float s) { units_.at(id).shield_broken = s; }
     void damage_building_for_tests(uint32_t id, int amount, uint8_t attacker) { if (auto it = buildings_.find(id); it != buildings_.end()) damage_building(it->second, amount, attacker); }
     uint32_t spawn_unit(uint8_t owner, UnitKind kind, Vec2 pos);  // puts one on the map (starting people, tests)
     // Live plus queued units of a Theban player, and the cap Sow enforces.
@@ -861,6 +862,7 @@ private:
     int goods_to_merchants(const Player& seller) const;
     int goods_to_trader(const Player& seller, const Unit& trader) const;
     const TradePost* post_in_reach(Vec2 at) const;  // the post that would buy there, if it is nearer than the dock
+    float city_pace(const Unit& u) const;  // what its city adds to a unit's step: upgrades, and a spearman's sandals
     bool counter_peace(const Unit& guard, const Hero& h) const;  // a Merchant guard leaving a Spartan to trade
     float drum_strength(const Unit& u) const;  // how much of the drummers' bonus it has: 0 with none near
     void bash_hit(Hero& h);

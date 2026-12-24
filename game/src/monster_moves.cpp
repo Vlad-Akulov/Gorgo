@@ -165,10 +165,10 @@ bool Sim::tick_flier(Beast& b, const Hero* prey, const Unit* meat, float dt) {
             if (h.alive && (!from || distance(h.pos, b.pos) < distance(from->pos, b.pos))) from = &h;
         if (from) {
             const Vec2 away = distance(b.pos, from->pos) > 0.1f ? normalized(b.pos - from->pos) : Vec2{1, 0};
-            const float step = kFleeSpeed * god_pace(255) * (b.chill > 0 ? 0.5f : 1.0f) * dt;
+            const float step = kFleeSpeed * god_pace(255) * chill_pace(b.chill) * dt;
             const Vec2 was = b.pos;
-            b.pos = map_->move_and_slide(b.pos, away * step, 0.6f);
-            if (distance(was, b.pos) < step * 0.5f) b.pos = map_->move_and_slide(was, Vec2{-away.y, away.x} * step, 0.6f);
+            b.pos = map_->move_and_slide(b.pos, away * step, kBeastGirth);
+            if (distance(was, b.pos) < step * 0.5f) b.pos = map_->move_and_slide(was, Vec2{-away.y, away.x} * step, kBeastGirth);
         }
         return true;
     }
@@ -186,7 +186,7 @@ bool Sim::tick_flier(Beast& b, const Hero* prey, const Unit* meat, float dt) {
         b.rush_left -= dt;
         b.alt = 1;
         const Vec2 from = b.pos;
-        b.pos = map_->move_and_slide(b.pos, b.rush_dir * (s.speed * god_pace(255) * (b.chill > 0 ? 0.5f : 1.0f) * dt), 0.6f);
+        b.pos = map_->move_and_slide(b.pos, b.rush_dir * (s.speed * god_pace(255) * chill_pace(b.chill) * dt), kBeastGirth);
         for (auto& [id, h] : heroes_) {
             if (!h.alive || h.shield > 0 || in_maze(h.pos) != in_maze(b.pos) || !beast_arrives(b.pos, b.rush_dir, h.pos, b.kind, 1.5f)) continue;
             if (b.kind == kHarpy && !shield_faces(h, b.rush_dir)) snatch(b, h);
