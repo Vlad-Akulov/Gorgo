@@ -880,7 +880,7 @@ void Bot::task_workers(Sim& sim, uint8_t player) {
     std::vector<const Unit*> workers;
     std::map<uint32_t, int> on;  // Workers tasked to each job
     for (const auto& [id, u] : sim.units())
-        if (u.owner == player && u.kind == UnitKind::Worker && u.hp > 0) workers.push_back(&u), ++on[u.job];
+        if (u.owner == player && u.kind == UnitKind::Worker && u.hp > 0 && !work_hands_.count(id)) workers.push_back(&u), ++on[u.job];
     auto send = [&](const Unit& u, Vec2 to) {
         Command c;
         c.type = Command::Type::Move;
@@ -1047,9 +1047,38 @@ void Bot::route_traders(Sim& sim, uint8_t player) {
 
 // ---- Thebes: raise units, gather a wave, send shields and brutes at the front, runners wide --------
 
+void Bot::thebes_works(Sim& sim, uint8_t player) {
+    const Sim::Deal* work = nullptr;
+    for (const auto& d : sim.deals())
+        if (d.active && d.target == player && (d.terms.task == PactTask::ShrineWood || d.terms.task == PactTask::Sacrifice)) work = &d;
+    const bool altar = work && work->terms.task == PactTask::Sacrifice;
+    for (auto it = work_hands_.begin(); it != work_hands_.end();) {
+        const auto u = sim.units().find(*it);
+        if (!work || u == sim.units().end() || u->second.hp <= 0) dispatched_.erase(*it), it = work_hands_.erase(it);
+        else ++it;
+    }
+    if (!work) return;
+    const size_t want = altar ? size_t(std::max(0.0f, float(work->terms.goal) - work->done)) : 3;
+    const UnitKind kind = altar ? UnitKind::Brute : UnitKind::Worker;
+    for (const auto& [id, u] : sim.units())
+        if (work_hands_.size() < want && u.owner == player && u.hp > 0 && u.kind == kind) work_hands_.insert(id), dispatched_.insert(id);
+    const Vec2 site = sim.work_site(work->terms.task);
+    for (uint32_t id : work_hands_) {
+        const Unit& u = sim.units().at(id);
+        if (distance(u.pos, site) <= sim.config().world_events.work_reach - 2.0f) continue;
+        if (u.order == Unit::Order::Move && distance(u.goal, site) < 6.0f) continue;  // already on the way
+        Command c;
+        c.type = Command::Type::Move;
+        c.units = {id};
+        c.target = site;
+        sim.command(player, c);
+    }
+}
+
 void Bot::think_thebes(Sim& sim, uint8_t player) {
     if (clock_ < next_decision_) return;
     next_decision_ = clock_ + 0.5;
+    thebes_works(sim, player);
     task_workers(sim, player);
     route_traders(sim, player);
     thebes_arms(sim, player);

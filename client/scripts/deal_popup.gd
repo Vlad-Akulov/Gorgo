@@ -5,15 +5,18 @@ extends CanvasLayer
 ## Rows: objective kind 9 = [id, 9, seat, pact_id, time_left_pct, state, done]; state 0 offered, 1 under way, 2 won, +4 = the Gods'.
 
 const IconButton := preload("res://scripts/ui/icon_button.gd")
-const TASK_SYMBOLS := ["hounds", "swords", "offering", "maze", "queue", "goods", "flag", "pop", "arms", "silver"]
-const BOON_SYMBOLS := ["bow", "swords", "phalanx", "health", "home", "march", "flag", "workshop", "trident"]
+const TASK_SYMBOLS := ["hounds", "swords", "offering", "maze", "queue", "goods", "flag", "pop", "arms", "silver", "home", "swords"]
+const BOON_SYMBOLS := ["bow", "swords", "phalanx", "health", "home", "march", "flag", "workshop", "trident", "exchange", "bow"]
 ## The words for a pact's terms. Tasks and boons number as PactTask and PactBoon in game/include/gorgo/game/gods.h.
 const TASKS := ["Slay %d beasts or monsters", "Slay %d enemy soldiers", "Put out %d beacon(s)", "Take %d treasure(s) in the Labyrinth (you are dropped in at once)",
-	"Keep a beacon lit for %d s", "Deliver %d cargo", "Raze %d Standard(s)", "Raise %d more people", "Forge %d Arms", "Earn %d silver from your cut at the counter"]
+	"Keep a beacon lit for %d s", "Deliver %d cargo", "Raze %d Standard(s)", "Raise %d more people", "Forge %d Arms", "Earn %d silver from your cut at the counter",
+	"Send Workers or Traders to the far shrine, south-west, to hand over %d wood", "Lead %d Brutes to the altar before Athens as a sacrifice"]
 const BOONS := [["Artemis' Hunt", "every shot looses %d more javelin or arrow, every cut is followed by another"], ["Ares' Wrath", "your blows and javelins do %d%% more damage"],
 	["Athena's Aegis", "you take %d%% less damage"], ["Asclepius' Vigour", "you have %d%% more health"], ["Hestia's Hearth", "room for %d more people"],
 	["Hermes' Road", "what the Spartan sells you earns you %d%% of its price back"], ["Ares' Banner", "your soldiers have %d%% more health"],
-	["Hephaestus' Forge", "your Workshops work %d%% faster"], ["Poseidon's Tide", "your caravans and guards move %d%% faster"]]
+	["Hephaestus' Forge", "your Workshops work %d%% faster"], ["Poseidon's Tide", "your caravans and guards move %d%% faster"],
+	["The Builders' Road", "a new trade post stands by that shrine, and every one of yours who falls gives back what they cost"],
+	["Ares' Sure Bolts", "your ballistas reach twice as far and their bolts follow the Spartan"]]
 
 
 ## The terms packed into a pact row's y (game_server.cpp).
@@ -25,9 +28,9 @@ static func terms(o: Array) -> Dictionary:
 	var amount := (v >> 18) & 255
 	if task >= TASKS.size() or boon >= BOONS.size():
 		return {}
-	return {"seat": (v >> 26) & 15, "name": BOONS[boon][0], "task": TASKS[task] % goal, "goal": goal, "boon": BOONS[boon][1] % amount,
+	return {"seat": (v >> 26) & 15, "name": BOONS[boon][0], "task": TASKS[task] % goal, "goal": goal, "boon": BOONS[boon][1] % amount if "%d" in str(BOONS[boon][1]) else str(BOONS[boon][1]),
 			"task_symbol": TASK_SYMBOLS[task], "boon_symbol": BOON_SYMBOLS[boon],
-			"amount": ("+%d%%" if "%%" in str(BOONS[boon][1]) else "+%d") % amount}
+			"amount": "" if task >= 10 else ("+%d%%" if "%%" in str(BOONS[boon][1]) else "+%d") % amount}
 
 
 const CURSE := {Net.FACTION_SPARTA: "you are slowed", Net.FACTION_THEBES: "your income is halved for a while", Net.FACTION_ATHENS: "your income is halved for a while", Net.FACTION_MERCHANTS: "prices rise for a while"}

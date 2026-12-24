@@ -389,7 +389,17 @@ void Sim::tick_status(float dt) {
 void Sim::tick_projectiles(float dt) {
     for (size_t i = 0; i < projectiles_.size();) {
         Projectile& p = projectiles_[i];
-        const float gravity = !p.at_hero ? weapon_stats(p.weapon.base).gravity : enemy_shot(p.shot).gravity;
+        const bool sure = p.at_hero && p.shot == kSureBoltCode;
+        const float gravity = sure ? 0.0f : !p.at_hero ? weapon_stats(p.weapon.base).gravity : enemy_shot(p.shot).gravity;
+        if (sure)  // it turns after him as he moves; a shield or a wall still stops it
+            for (const auto& [hid, hero] : heroes_) {
+                if (!hero.alive || friendly(p.owner, hero.owner)) continue;
+                const float dx = hero.pos.x - p.pos.x, dy = hero.pos.y - p.pos.y, dz = hero.z + 1.1f - p.z;
+                const float len = std::max(0.01f, std::sqrt(dx * dx + dy * dy + dz * dz));
+                p.vel = {dx / len * kBolt.speed, dy / len * kBolt.speed};
+                p.vz = dz / len * kBolt.speed;
+                break;
+            }
         const float speed = std::max(1.0f, std::sqrt(p.vel.x * p.vel.x + p.vel.y * p.vel.y + p.vz * p.vz));
         const int steps = std::max(1, int(std::ceil(speed * dt / kProjStep)));
         const float h = dt / float(steps);

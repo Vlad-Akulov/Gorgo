@@ -574,6 +574,19 @@ void GameServer::publish() {
         s.pack(out);
         upsert(l.id, kTypeObjective, buf, kNodeStateSize, l.pos, 0, Faction::None);
     }
+    for (const Sim::Deal& d : sim_->deals()) {  // kind 29: where a great work is being done
+        if (!d.active || (d.terms.task != PactTask::ShrineWood && d.terms.task != PactTask::Sacrifice)) continue;
+        const Vec2 at = sim_->work_site(d.terms.task);
+        NodeState s;
+        s.x_cm = to_cm(at.x), s.y_cm = to_cm(at.y);
+        s.owner = kObjWork;
+        s.progress = uint8_t(std::clamp(int(100.0f * d.done / float(std::max(1, d.terms.goal))), 0, 100));
+        s.reserved[0] = uint8_t(d.terms.task);
+        s.reserved[1] = d.target;
+        s.pack(out);
+        if (work_ids_.find(d.row) == work_ids_.end()) work_ids_[d.row] = sim_->reserve_ids(1);
+        upsert(work_ids_[d.row], kTypeObjective, buf, kNodeStateSize, at, 0, Faction::None);
+    }
     for (const Sim::TileEdit& e : sim_->flood_marks()) {  // kind 28; the same id then carries the flooded tile
         const Vec2 at = sim_->map().tile_center(e.tx, e.ty);
         NodeState s;

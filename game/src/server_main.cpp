@@ -88,6 +88,7 @@ int main(int argc, char** argv) {
         return 2;
     }
     if (match_seconds > 0) cfg.sim.match_seconds = float(match_seconds);
+    cfg.sim.world_events.take_turns = true;  // events and the nations' pacts alternate
     cfg.sim.economy.tiered = !classic_economy;  // wood, sawmills and blueprints (docs/prototype.md)
     cfg.sim.economy.scarce = !classic_economy;  // small prices and a slow start (docs/features/scarce-economy.md)
     cfg.sim.neutral_start = true;  // nobody is at war until they say so or are hit (docs/features/relations.md)

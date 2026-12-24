@@ -43,6 +43,8 @@ struct WorldEventConfig {
     int count_max = 10;
     float spacing_s = 110.0f;     // about how often one starts: a long match goes round its deck again
     float site_radius = 8.0f;     // the ring of a place to hold (the client draws the same: site_props.gd RADIUS)
+    bool take_turns = false;      // world events and the nations' pacts alternate, one nation a turn (the server sets it);
+                                  // off, the oracle offers each seat pacts on its own clock
     float tail_s = 10.0f;         // nothing starts or runs in the match's last seconds
     float wolves_s = 80.0f;
     int wolves = 3;
@@ -91,6 +93,10 @@ struct WorldEventConfig {
     float feast_eat_s = 2.0f;      // it stops this long over each bite
     int feast_bite_pct = 55;       // of a unit's full health: two bites finish it
     int feast_hero_bite = 20;
+    int shrine_wood = 50;          // great works: the wood the far shrine wants,
+    float shrine_wood_per_s = 2.0f;  // handed over by each Worker or Trader standing there
+    int sacrifice_brutes = 3;
+    float work_reach = 8.0f;       // how near the site counts
     int feast_share = 3;           // they finish off at most one in this many of a seat's people, so nobody is wiped out
     float feast_from_m = 45.0f;    // how far off they appear
 };

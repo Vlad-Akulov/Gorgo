@@ -109,8 +109,11 @@ enum class Power : uint8_t { LameFoot = 1, BadHarvest = 2, MarketFever = 3, Eart
 // other seat answers with kDealAccept or kDealRefuse. They replicate as objective rows of kind 9 (see game_server.cpp).
 inline constexpr uint32_t kDealOffer = 101, kDealAccept = 200, kDealRefuse = 201;
 inline constexpr Faction kPactSeats[] = {Faction::Sparta, Faction::Thebes, Faction::Athens, Faction::Merchants};
-enum class PactTask : uint8_t { Monsters, Soldiers, Douse, Loot, BeaconLit, Cargo, Standards, Raise, ArmsForged, Counter };
-enum class PactBoon : uint8_t { ExtraShot, Damage, Armour, Health, PopRoom, SalesGold, SoldierHealth, ForgeSpeed, March };
+enum class PactTask : uint8_t { Monsters, Soldiers, Douse, Loot, BeaconLit, Cargo, Standards, Raise, ArmsForged, Counter,
+                                // Great works (great_works.cpp): never rolled, offered by name on a nation's turn.
+                                ShrineWood, Sacrifice };
+enum class PactBoon : uint8_t { ExtraShot, Damage, Armour, Health, PopRoom, SalesGold, SoldierHealth, ForgeSpeed, March,
+                                Builders, SureBolts };
 // A pact is rolled when it is offered (docs/features/god-pacts.md): a boon worth some points, and a task worth the same.
 struct PactTerms {
     PactTask task = PactTask::Monsters;

@@ -181,6 +181,78 @@ func _viewer() -> Vector3:
 	return cam.global_position if cam != null else Vector3.ZERO
 
 
+## Where a great work is under way (great_works.cpp): for the shrine, posts and a stack of timber that grows as it is
+## brought; for the sacrifice, a stone altar whose fire grows with each Brute given.
+const WORK_KIND := 29
+const WOOD_TASK := 10
+var _works := {}  # row id -> {root, pile, fire}
+
+
+func _draw_works(w: Dictionary) -> void:
+	var live := {}
+	for row in w.get("objectives", []):
+		if int(row[1]) != WORK_KIND:
+			continue
+		var id := int(row[0])
+		live[id] = true
+		if not _works.has(id):
+			_works[id] = _build_work(Vector2(float(row[2]), float(row[3])), int(row[5]))
+		var done := float(row[4]) / 100.0
+		var parts: Array = _works[id]["parts"]
+		for i in parts.size():
+			(parts[i] as Node3D).visible = float(i) / parts.size() < done
+		var flame := _works[id].get("fire") as Node3D
+		if flame != null:
+			flame.scale = Vector3.ONE * (0.4 + done + 0.08 * sin(Time.get_ticks_msec() / 90.0))
+	for id in _works.keys():
+		if not live.has(id):
+			(_works[id]["root"] as Node).queue_free()
+			_works.erase(id)
+
+
+func _build_work(at: Vector2, task: int) -> Dictionary:
+	var root := Node3D.new()
+	add_child(root)
+	root.position = _ground_at(at)
+	var parts: Array = []
+	var out := {"root": root, "parts": parts}
+	var wood := Color(0.55, 0.38, 0.2)
+	if task == WOOD_TASK:
+		var post := CylinderMesh.new()
+		post.top_radius = 0.14
+		post.bottom_radius = 0.18
+		post.height = 4.0
+		for corner: Vector2 in [Vector2(-3, -3), Vector2(3, -3), Vector2(3, 3), Vector2(-3, 3)]:
+			_part(post, wood, Vector3(corner.x, 2.0, corner.y), 0.0, root)
+		var beam := BoxMesh.new()
+		beam.size = Vector3(6.2, 0.2, 0.2)
+		for z: float in [-3.0, 3.0]:
+			_part(beam, wood, Vector3(0, 3.9, z), 0.0, root)
+		var log_mesh := CylinderMesh.new()
+		log_mesh.top_radius = 0.22
+		log_mesh.bottom_radius = 0.22
+		log_mesh.height = 2.6
+		for i in 15:  # a stack, five to a layer
+			var log_part := _part(log_mesh, Color(0.66, 0.47, 0.26), Vector3((i % 5 - 2) * 0.5, 0.25 + (i / 5) * 0.42, 4.6), 0.0, root)
+			log_part.rotation.x = PI / 2.0
+			parts.append(log_part)
+	else:
+		var slab := BoxMesh.new()
+		slab.size = Vector3(2.6, 0.9, 1.8)
+		_part(slab, Color(0.82, 0.8, 0.74), Vector3(0, 0.45, 0), 0.0, root)
+		var cap := BoxMesh.new()
+		cap.size = Vector3(3.0, 0.2, 2.1)
+		_part(cap, Color(0.9, 0.88, 0.82), Vector3(0, 1.0, 0), 0.0, root)
+		var tongue := CylinderMesh.new()
+		tongue.top_radius = 0.0
+		tongue.bottom_radius = 0.9
+		tongue.height = 2.2
+		tongue.radial_segments = 6
+		var flame := _part(tongue, Color(1.0, 0.45, 0.1, 0.9), Vector3(0, 2.2, 0), 3.0, root)
+		out["fire"] = flame
+	return out
+
+
 ## The ground Poseidon is about to take (world_events.h): each marked tile washed blue, stronger as the time runs out.
 ## It covers exactly the tiles that will be water.
 const FLOOD_KIND := 28
@@ -254,6 +326,7 @@ func _process(dt: float) -> void:
 	var w: Dictionary = Net.world
 	_draw_sites(w)
 	_draw_flood(w)
+	_draw_works(w)
 	var seen := {}
 	for row in w.get("objectives", []):
 		if int(row[1]) != OMEN_KIND:
