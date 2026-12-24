@@ -251,10 +251,10 @@ TEST(bridge_and_wire_carry_every_order_a_player_can_give) {
     CHECK_EQ(wrong_blade, 0);
     if (lost) std::fprintf(stderr, "      %d of %d orders lost, the first: %s\n", lost, sent, first_lost.c_str());
     CHECK_EQ(lost, 0);
-    // All thirteen kinds of order went through. A new one needs its line above: this fails until the list here grows too.
+    // All fourteen kinds of order went through. A new one needs its line above: this fails until the list here grows too.
     CHECK_EQ(seen.size(), size_t(14));
     Command beyond;
-    beyond.type = Command::Type(14);
+    beyond.type = Command::Type(15);
     CHECK(!decode_command(encode_command(beyond)).has_value());
 }
 
