@@ -78,7 +78,7 @@ bool Sim::delve_at_mouth(uint8_t player, float dt) {
 }
 
 void Sim::tick_tannery(float dt) {
-    for (Player& p : players_) p.wronged = std::max(0.0f, p.wronged - dt);
+    for (Player& p : players_) p.wronged = std::max(0.0f, p.wronged - dt), p.struck = std::max(0.0f, p.struck - dt);
     for (const auto& [id, b] : buildings_) {
         if (b.kind != BuildingKind::Tannery || b.hp <= 0 || b.build_left > 0 || b.owner >= players_.size()) continue;
         Player& p = players_[b.owner];

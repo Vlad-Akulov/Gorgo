@@ -40,21 +40,15 @@ var _carried := []  # treasure not yet got out: silver, goods, Kleos
 var _shop_valid := false
 var _shop_t := Vector3.ZERO
 var _shop_dist := 1e9
-var _shop_text := ""       # the catalogue lines, shown while near an open shop
 var _money: Label
 var _weapon: Label
 var _abilities: Label
-var _shop_panel: Label
 
 const CRY_COOLDOWN := 25.0     # seconds, game/include/gorgo/game/sim.h AbilityConfig
 const VOLLEY_COOLDOWN := 12.0
-var _sale_at := -10000  # when a sale key was last pressed (ms)
+var _sale_at := -10000  # when the passing note below was set (ms)
 var _sale_note := ""
 var _bars := 0  # adamantium in hand, to notice the moment one is won
-var _looting := false
-var _buying := false  # the last shop key was a purchase, not a sale to a city
-const MAX_GEAR := 4  # TanneryConfig::max_gear
-const SPARE_HIDES := 3  # TanneryConfig::spare_pelts: bought past full gear, each made into an Arm
 const SHOP_REACH := 8.0
 const SHRINE_RADIUS := 5.0
 const BEAST_COL := Color(1.0, 0.45, 0.35)
@@ -78,72 +72,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_spawn_pick = k.keycode - KEY_1 + 1
 		Net.send_command({"t": "cmd", "type": "buy", "item": 30 + _spawn_pick})
 		return
-	# Every counter key gets an answer, wherever it is pressed: the server says why not.
-	if k.keycode == KEY_T:
-		_asked(false)
-		if _goods <= 0:
-			_sale_note = "You carry no goods: beasts drop them and trade posts hold them"
-		elif _trader_id != 0:
-			Net.send_command({"t": "cmd", "type": "sell", "target": _trader_id})
-		else:
-			Net.send_command({"t": "cmd", "type": "sell"})
-		return
-	for slot in 3:
-		if k.keycode == KEY_F1 + slot:
-			_asked(true)
-			Net.send_command({"t": "cmd", "type": "buy", "item": 21 + slot})
-			return
-	if k.keycode == KEY_X:
-		_asked(true)
-		Net.send_command({"t": "cmd", "type": "buy", "item": 24})  # weapons.h kRerollItem
-		return
-	for it in ShopItems.SPARTAN:
-		if k.keycode == it.key:
-			_asked(true)
-			Net.send_command({"t": "cmd", "type": "buy", "item": it.id})
-			return
-	if k.keycode == KEY_L:
-		_asked(true)
-		_looting = true
-		Net.send_command({"t": "cmd", "type": "loot"})
-	if k.keycode >= KEY_F4 and k.keycode <= KEY_F7:
-		_asked(false)
-		var me: Dictionary = Net.world.get("me", {})
-		var pelts := k.keycode <= KEY_F5
-		if int(me.get("pelts" if pelts else "adamant", 0)) <= 0:
-			_sale_note = "You have no pelts: hunt beasts for them" if pelts else "You have no adamantium: it lies in the Labyrinth"
-			return
-	if k.keycode == KEY_F6 or k.keycode == KEY_F7:  # adamantium: to Athens (8) or to Thebes (2)
-		Net.send_command({"t": "cmd", "type": "sell", "adamant": Net.FACTION_ATHENS if k.keycode == KEY_F6 else Net.FACTION_THEBES})
-	if k.keycode == KEY_F4 or k.keycode == KEY_F5:  # pelts: to Athens (8) or to Thebes (2)
-		Net.send_command({"t": "cmd", "type": "sell", "pelts": Net.FACTION_ATHENS if k.keycode == KEY_F4 else Net.FACTION_THEBES})
-
-func _asked(buying: bool) -> void:
-	_sale_at = Time.get_ticks_msec()
-	_sale_note = ""
-	_buying = buying
-	_looting = false
-
-## What one city would get from the pelts now carried: its Tannery turns them into leather and sandals in turn (tannery.h).
-func _pelt_offer(me: Dictionary, key: String, city: String, i: int) -> String:
-	var gear: Array = me.get("city_gear", [0, 0])
-	var waiting: Array = me.get("city_pelts", [0, 0])
-	var have := int(gear[i]) + int(waiting[i])
-	var safe := int((me.get("city_safe", [0, 0]) as Array)[i]) == 1
-	if int((me.get("city_broke", [0, 0]) as Array)[i]) == 1:
-		return "%s  %s: no silver to pay you yet" % [key, city]
-	var n := mini(int(me.get("pelts", 0)), MAX_GEAR + SPARE_HIDES - have)
-	if n <= 0:
-		return "%s  %s: has all the hides it can use" % [key, city]
-	var gains: Array[String] = []
-	for g in range(have + 1, mini(have + n, MAX_GEAR) + 1):
-		gains.append("tougher spears" if g % 2 == 1 and g == have + 1 else ("tougher" if g % 2 == 1 else "faster"))
-	var shields := have + n - maxi(have, MAX_GEAR)
-	if shields > 0:
-		gains.append("%d for Arms" % shields)
-	return "%s  %s takes up to %d: %s  (gear %d/%d)%s" % [key, city, n, ", ".join(gains), int(gear[i]), MAX_GEAR, "  +50%% drachma" if safe else ""]
-
-## A refused sale says why; without this the key just seems dead.
 func _spawn_menu(danger: int) -> String:
 	var lines := ["Where will you stand up?  (keys 1-4; left alone, the safest)"]
 	for i in SPAWN_PLACES.size():
@@ -159,29 +87,11 @@ func _idle_hint(key: String, text: String) -> String:
 	return text if now - int(_hint_at[key]) < HINT_SHOWN_MS else ""
 
 
-func _on_command_result(r: Dictionary) -> void:
-	if Time.get_ticks_msec() - _sale_at > 1500:
-		return
-	var res := str(r.get("result", "ok"))
-	if _looting and res == "locked":
-		_sale_note = "The till can only be looted from season 4"
-		return
-	if _buying:
-		_sale_note = {"cannot_afford": "Not enough Drachma for that", "locked": "Not on sale yet: a later season", "out_of_reach": "Stand at the counter to buy",
-			"shop_closed": "The Exchange is shut", "not_allowed": "You cannot buy that now", "invalid": "You cannot buy that now"}.get(res, "")
-		return
-	match res:
-		"cannot_afford": _sale_note = "That city has no silver to pay with yet"
-		"invalid": _sale_note = "Nothing to sell here, or the buyer can take no more"
-		"shop_closed": _sale_note = "The shop is closed"
-		"out_of_reach": _sale_note = "Too far to sell: go to the Exchange counter"
-
 func _ready() -> void:
 	Net.new_match.connect(func() -> void:
 		_standard_hp.clear()
 		_standard_hit.clear()
 		_hint_at.clear())
-	Net.command_result.connect(_on_command_result)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var panel := PanelContainer.new()
@@ -192,20 +102,8 @@ func _ready() -> void:
 	_objective = Label.new()
 	_objective.add_theme_font_size_override("font_size", 14)
 	_objective.add_theme_color_override("font_color", Color(0.95, 0.95, 1))
-	_objective.text = "Shrines: stand 6 s\nStrip Theban mines: 4 s\nPlant Standards: E\nShop (striped stalls): keys 1-9\nLit Theban fire: stand alone in the ring\nEsc: help"
+	_objective.text = "Shrines: stand 6 s\nStrip Theban mines: 4 s\nPlant Standards: E\nTrade at the striped stalls: T\nLit Theban fire: stand alone in the ring\nEsc: help"
 	panel.add_child(_objective)
-	_shop_panel = Label.new()
-	_shop_panel.position = Vector2(14, 290)
-	_shop_panel.add_theme_font_size_override("font_size", 15)
-	_shop_panel.add_theme_color_override("font_color", Color(1.0, 0.85, 0.95))
-	_shop_panel.add_theme_color_override("font_outline_color", Color.BLACK)
-	_shop_panel.add_theme_constant_override("outline_size", 5)
-	_shop_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_shop_panel.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_shop_panel.size = Vector2(536, 0)
-	_shop_panel.add_theme_stylebox_override("normal", UiKit.panel_style(0.85))  # the list stands against bright rock and sky
-	_shop_panel.visible = false
-	add_child(_shop_panel)
 	_abilities = Label.new()
 	_abilities.position = Vector2(24, 560)
 	_abilities.add_theme_font_size_override("font_size", 17)
@@ -262,9 +160,6 @@ func _process(dt: float) -> void:
 	_mine_valid = false
 	_standards.clear()
 	_shrines.clear()
-	_shop_text = ""
-	_shop_panel.text = ""
-	_shop_panel.position = Vector2(get_viewport_rect().size.x - 550.0, 64)  # top right, clear of the sale prompt below
 	_objs.clear()
 	_maze_goal.text = ""
 	_maze_goal.visible = not is_instance_valid(intro)  # the first-run card stands in the same place
@@ -417,41 +312,15 @@ func _process(dt: float) -> void:
 	var port = w.get("port", null)
 	if port is Dictionary and hp.distance_to(Vector2(float(port.get("x", 0)), float(port.get("y", 0)))) <= market_d:
 		_market_name = "dock"
-	if _market_name != "" and _goods > 0 and not (_shop_valid and _shop_dist <= SHOP_REACH):
-		prompt = "T: sell %d goods at the %s (%s)" % [_goods, _market_name, "stocks it for Traders, 5 each" if _market_name == "post" else "6 each, they leave the map"]
+	var at_shop := _shop_valid and _shop_dist <= SHOP_REACH
+	if at_shop:
+		prompt = "T: trade at the Exchange" if bool(shop.get("open", true)) else "The shop is closed (looted)"
 	elif _trader_id != 0 and _goods > 0:
-		prompt = "Trader: T sells %d goods (7 each)" % _goods
-	elif _carrying and not (_shop_valid and _shop_dist <= SHOP_REACH):
+		prompt = "T: trade with the Trader"
+	elif _market_name != "" and _goods > 0:
+		prompt = "T: trade at the %s" % _market_name
+	elif _carrying:
 		prompt = "Relic: take it to the shop"
-	elif _shop_valid and _shop_dist <= SHOP_REACH:
-		if not bool(shop.get("open", true)):
-			prompt = "The shop is closed (looted)"
-		else:
-			var off := int(me.get("standing", 0))
-			prompt = "EXCHANGE  (1-9 buy)" + ("  %d%% off" % off if off > 0 else "")
-			if _goods > 0:
-				prompt += "\nT: sell %d goods (4 each)" % _goods
-			if int(me.get("adamant", 0)) > 0:  # only the city that buys it can raise its heaviest troops
-				var broke: Array = me.get("city_broke", [0, 0])
-				prompt += "\n%d ADAMANTIUM:  F6 sell to Athens%s   F7 sell to Thebes%s" % [int(me.get("adamant", 0)), " (no silver)" if int(broke[1]) == 1 else "", " (no silver)" if int(broke[0]) == 1 else ""]
-			if int(me.get("pelts", 0)) > 0:  # whoever buys them arms their spearmen with them
-				prompt += "\n%d PELTS" % int(me.get("pelts", 0))
-				prompt += "\n" + _pelt_offer(me, "F4", "Athens", 1) + "\n" + _pelt_offer(me, "F5", "Thebes", 0)
-			var lv: Array = me.get("lv", [])
-			for it in ShopItems.SPARTAN:
-				var level := int(lv[it.id - 1]) if lv.size() >= it.id else 0
-				_shop_text += "\n" + ShopItems.spartan_line(it, level, int(me.get("standing", 0)), season, int(me.get("drachma", 0)), ShopItems.markup(shop, 0))
-			if int(shop.get("withheld", 0)) & 8:
-				_shop_text += "\nThe Merchants are boycotting you: no upgrades for now."
-			_shop_text += "\nWEAPONS (F1-F3):"
-			for slot in mini(3, Net.weapon_offers.size()):
-				var have := 0
-				for mine in me.get("arsenal", []):
-					have += 1 if int(mine) == int(Net.weapon_offers[slot]) else 0
-				_shop_text += "\n  F%d  %s   %s" % [slot + 1, WeaponNames.describe(int(Net.weapon_offers[slot])), "(bought)" if have == 1 else ("boycotted" if int(shop.get("withheld", 0)) >> slot & 1 else "%d drachma" % ShopItems.charged(WeaponNames.PRICES[slot], 0, ShopItems.markup(shop, 2)))]
-			_shop_text += "\n  X  Three other weapons   %d drachma" % ShopItems.charged(int(me.get("reroll", 40)), 0, ShopItems.markup(shop, 2))
-			if season >= 4:
-				prompt += "\nL: loot the till (%d)" % int(shop.get("till", 0))
 	elif near_shrine != null:
 		prompt = "Shrine resting: %d s" % near_shrine[2] if near_shrine[2] > 0 else "Taking the shrine: %d%%" % near_shrine[1]
 	elif best != null and best_d <= MINE_RADIUS:
@@ -510,8 +379,6 @@ func _process(dt: float) -> void:
 	elif Time.get_ticks_msec() - _sale_at >= 3000:
 		_sale_note = ""
 	_prompt.text = "" if int(w.get("match", {}).get("phase", 1)) == 2 else prompt  # the result card has the middle of the screen
-	_shop_panel.text = _shop_text
-	_shop_panel.visible = _shop_text != ""
 	queue_redraw()
 
 ## How far and which way, in words: "about 80 m, to your left".

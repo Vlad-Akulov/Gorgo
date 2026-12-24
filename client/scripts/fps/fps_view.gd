@@ -46,6 +46,7 @@ const EV_MATCH_OVER := 8
 var _camera: Camera3D
 var _help: HelpOverlay
 var _relations: RelationsMenu
+var _shop: ShopScreen
 var _money_label: Label  # in the top bar; SpartanHints fills it
 var _intro: IntroBanner
 var _viewmodel: Node3D
@@ -578,8 +579,12 @@ func _build_hud() -> void:
 	add_child(_help)
 	_relations = RelationsMenu.make(Net.FACTION_SPARTA, func() -> Dictionary: return Net.world.get("match", {}), Net.send_command)
 	add_child(_relations)
-	_relations.opened.connect(_on_relations.bind(true))
-	_relations.closed.connect(_on_relations.bind(false))
+	_relations.opened.connect(_on_cover.bind(true))
+	_relations.closed.connect(_on_cover.bind(false))
+	_shop = ShopScreen.new()
+	add_child(_shop)
+	_shop.opened.connect(_on_cover.bind(true))
+	_shop.closed.connect(_on_cover.bind(false))
 	_whisper = WhisperCue.new()
 	add_child(_whisper)
 	add_child(DealPopup.new())  # pacts: Enter takes one, \ passes
@@ -588,7 +593,7 @@ func _build_hud() -> void:
 			"Find a Theban mine (their guards gather there) and stand beside it for 4 s: strips it, +3 Kleos.",
 			"Press E to plant a Standard: it earns +1 Kleos every 5 s while it stands.",
 			"Left click throws your javelin; right click bashes. Bash a Shieldwall to turn its back to you, then throw.",
-			"Hunt beasts for pelts and sell them at the Exchange (striped stalls): F4 to Athens, F5 to Thebes. The buyer can gear up its spearmen.",
+			"Hunt beasts for pelts and sell them at the Exchange (striped stalls): press T there. The city you sell to can gear up its spearmen.",
 			"Press ` (left of 1) for Relations: bot cities start as your enemies; your weapons pass friends by.",
 		])
 		_intro.goal_for = Net.FACTION_SPARTA
@@ -658,11 +663,11 @@ func _steer(dt: float) -> void:
 
 ## A panel over the game has the mouse.
 func _menu_up() -> bool:
-	return (_help != null and _help.is_open()) or (_relations != null and _relations.is_open())
+	return (_help != null and _help.is_open()) or (_relations != null and _relations.is_open()) or (_shop != null and _shop.is_open())
 
 
-## The relations panel needs a free pointer; the lock comes back when it closes.
-func _on_relations(open: bool) -> void:
+## The relations panel and the trading screen need a free pointer; the lock comes back when they close.
+func _on_cover(open: bool) -> void:
 	if open:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		if _intro != null and is_instance_valid(_intro):

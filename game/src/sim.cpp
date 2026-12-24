@@ -884,7 +884,8 @@ void Sim::plant_standard(Hero& h) {
     if (!map_->walkable(b.pos)) b.pos = h.pos;
     b.hp = kStandardHp;
     h.plant_cd = kPlantPeriod;
-    for (const Player& q : players_) provoke(q.index, h.owner);  // a Standard is an act of war
+    for (const Player& q : players_)  // a Standard is an act of war on the cities; it claims nothing of Corinth's
+        if (q.faction != Faction::Merchants) provoke(q.index, h.owner);
     ++p.standards;
     emit({Event::Type::StandardPlanted, b.id, h.owner, b.pos, {}, 0});
     buildings_[b.id] = b;
