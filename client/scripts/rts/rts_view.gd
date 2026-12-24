@@ -1803,7 +1803,8 @@ func _pick_place(screen: Vector2) -> Dictionary:
 	for spot in [["port", _world.get("port", null), 12.0], ["exchange", _world.get("shop", null), 8.0]]:
 		if spot[1] is Dictionary:
 			var p := Vector2(float(spot[1].get("x", 0)), float(spot[1].get("y", 0)))
-			if p.distance_to(at) <= float(spot[2]):
+			var docked: bool = spot[0] == "port" and _trade_marks.has("port") and Landmarks.on_dock(_trade_marks["port"], at)
+			if p.distance_to(at) <= float(spot[2]) or docked:
 				return {"what": spot[0], "at": Vector3(p.x, _gy(p.x, p.y), p.y)}
 	return {}
 

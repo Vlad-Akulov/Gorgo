@@ -97,6 +97,8 @@ public:
         Vec2 pos;
         float radius = 0;
     };
+    // Is `p` on the timber dock that runs out from the port (where the map's port faces the sea)?
+    bool on_dock(Vec2 p) const;
     void add_solid(Solid s);
     // Is `p` inside the trunk or wall of one of them? Shots stop there.
     bool in_solid(Vec2 p) const;
@@ -170,7 +172,7 @@ private:
     // The way from `from` to `to` among buildings, on a half-metre grid near the two. Empty if there is none.
     std::vector<Vec2> detour(Vec2 from, Vec2 to, float radius) const;
     std::vector<Block> blocks_;
-    std::vector<Block> fixed_blocks_;  // the port's warehouse and cargo
+    std::vector<Block> fixed_blocks_;  // the port's warehouse, shacks and cargo
     void add_port_blocks();            // if the port stands on the water
     bool crosses_block(Vec2 a, Vec2 b, float radius) const;
     size_t solid_count_ = 0;

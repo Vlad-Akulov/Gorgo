@@ -3,7 +3,7 @@
 #include "gorgo/game/sim.h"
 #include "test.h"
 using namespace gorgo::game;
-// The port's warehouse and cargo are solid: walkers sent to the dock from all round must still find their way.
+// The port's warehouse, shacks and cargo are solid: walkers sent to the dock from all round must still find their way.
 TEST(port_every_walker_sent_to_the_dock_gets_there) {
     std::string err;
     auto m = GameMap::load_file(std::string(GORGO_MAPS_DIR) + "/proto0.json", &err);
@@ -29,4 +29,15 @@ TEST(port_every_walker_sent_to_the_dock_gets_there) {
         lost += d < 0 || d > 3.0f;
     }
     CHECK(lost == 0);
+}
+
+TEST(port_the_whole_dock_is_the_port) {
+    std::string err;
+    auto m = GameMap::load_file(std::string(GORGO_MAPS_DIR) + "/proto0.json", &err);
+    CHECK(m.has_value());
+    const auto marks = m->features_of("port");
+    CHECK(!marks.empty());
+    const Vec2 port = m->tile_center(marks[0]->tx, marks[0]->ty);
+    CHECK(m->on_dock(port + Vec2{9.0f, -19.5f}));    // its head, far out
+    CHECK(!m->on_dock(port + Vec2{-12.0f, -19.5f}));  // open water on the other side
 }
