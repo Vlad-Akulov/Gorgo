@@ -5,6 +5,7 @@
 #include <sstream>
 
 #include "bridge_json.h"
+#include "gorgo/game/messages.h"
 #include "test.h"
 
 using namespace gorgo::game;
@@ -94,12 +95,6 @@ TEST(bridge_parses_input_and_commands_strictly) {
     auto s = parse_command(*Json::parse(R"({"type":"sow","building":7,"kind":3})"));
     CHECK(s && s->type == Command::Type::Sow && s->building == 7 && s->kind == UnitKind::Brute);
     CHECK(parse_command(*Json::parse(R"({"type":"stop","units":[1]})")).has_value());
-    CHECK(!parse_command(*Json::parse(R"({"type":"sow","building":7,"kind":11})")));
-    // Every troop a building raises gets through, the Ballista (the last of them) too: it was once dropped here.
-    for (const int kind : {1, 2, 3, 4, 5, 6, 7, 9, 10}) {
-        auto c = parse_command(*Json::parse(R"({"type":"sow","building":7,"kind":)" + std::to_string(kind) + "}"));
-        CHECK(c && int(c->kind) == kind);
-    }
     CHECK(!parse_command(*Json::parse(R"({"type":"move","units":[],"x":1,"y":1})")));
     CHECK(!parse_command(*Json::parse(R"({"type":"move","units":["a"],"x":1,"y":1})")));
     CHECK(!parse_command(*Json::parse(R"({"type":"move","units":[1],"x":1})")));
@@ -197,4 +192,84 @@ TEST(bridge_every_position_is_named_in_the_client_smoothing) {
     for (std::sregex_iterator it(schema.begin(), schema.end(), kind), end; it != end; ++it, ++kinds)
         if (!named.count(std::stoi((*it)[2].str()))) gorgo::test::fail(__FILE__, __LINE__, (*it)[1].str() + " is in neither MOVING_KINDS nor STILL_KINDS of interp.gd");
     CHECK(kinds >= 20);
+}
+
+// Every order a player can give must survive both hops: Godot's JSON through the bridge, and the bridge to the server.
+// A limit too tight on either once dropped the Ballista without a word. The numbers (which unit, building, item,
+// action) are swept over everything a byte holds: saying which of them mean something is the sim's job, not the wire's.
+TEST(bridge_and_wire_carry_every_order_a_player_can_give) {
+    std::set<Command::Type> seen;
+    int sent = 0, lost = 0;
+    std::string first_lost;
+    const auto carry = [&](const std::string& json) {
+        ++sent;
+        const auto parsed = parse_command(*Json::parse(json));
+        std::optional<Command> arrived;
+        if (parsed) arrived = decode_command(encode_command(*parsed));
+        const bool whole = arrived && arrived->type == parsed->type && arrived->kind == parsed->kind && arrived->building == parsed->building &&
+                           arrived->units == parsed->units && std::fabs(arrived->target.x - parsed->target.x) < 0.02f &&
+                           std::fabs(arrived->target.y - parsed->target.y) < 0.02f;
+        if (whole) seen.insert(arrived->type);
+        else if (lost++ == 0) first_lost = json;
+    };
+    std::string units = "[";
+    for (int i = 1; i <= 64; ++i) units += (i > 1 ? "," : "") + std::to_string(1000 * i);
+    units += "]";
+    for (const char* type : {"move", "attack_move"}) {
+        carry(std::string(R"({"type":")") + type + R"(","units":)" + units + R"(,"x":500.5,"y":499})");
+        carry(std::string(R"({"type":")") + type + R"(","units":[3],"x":1,"y":2,"then":1})");
+    }
+    carry(R"({"type":"stop","units":)" + units + "}");
+    carry(R"({"type":"disband","units":[3]})");
+    carry(R"({"type":"escort","units":[3],"id":900000})");
+    carry(R"({"type":"loot"})");
+    carry(R"({"type":"sell"})");
+    carry(R"({"type":"sell","target":900000})");
+    for (const int city : {2, 8}) {
+        carry(R"({"type":"sell","pelts":)" + std::to_string(city) + "}");
+        carry(R"({"type":"sell","adamant":)" + std::to_string(city) + "}");
+    }
+    for (int f = 1; f <= 8; ++f)
+        for (int stance = 0; stance <= 2; ++stance) carry(R"({"type":"relation","faction":)" + std::to_string(f) + R"(,"stance":)" + std::to_string(stance) + "}");
+    for (int n = 1; n <= 255; ++n) {
+        const std::string v = std::to_string(n);
+        carry(R"({"type":"sow","building":900000,"kind":)" + v + "}");       // every unit
+        if (n >= 2) carry(R"({"type":"build","x":10,"y":20,"kind":)" + v + "}");  // every building, towers too
+        carry(R"({"type":"buy","item":)" + v + "}");                          // upgrades, weapons, rerolls, where to respawn
+        carry(R"({"type":"trade","act":)" + v + R"(,"a":19000,"b":140})");   // hiring and paying over blades, pacts, the counter
+        carry(R"({"type":"power","id":)" + v + R"(,"x":10,"y":20})");         // powers, and taking or refusing a deal
+    }
+    // Paying a blade over names it by number where a position goes: the same number must come out, not one short of it.
+    // (The wire holds positions to 20 000, far past the ids of one match.)
+    int wrong_blade = 0;
+    for (uint32_t id = 1; id <= 20000; ++id) {
+        const auto parsed = parse_command(*Json::parse(R"({"type":"trade","act":35,"a":)" + std::to_string(id) + "}"));
+        const auto arrived = parsed ? decode_command(encode_command(*parsed)) : std::nullopt;
+        wrong_blade += !arrived || uint32_t(arrived->target.x) != id;
+    }
+    CHECK_EQ(wrong_blade, 0);
+    if (lost) std::fprintf(stderr, "      %d of %d orders lost, the first: %s\n", lost, sent, first_lost.c_str());
+    CHECK_EQ(lost, 0);
+    // All thirteen kinds of order went through. A new one needs its line above: this fails until the list here grows too.
+    CHECK_EQ(seen.size(), size_t(13));
+    Command beyond;
+    beyond.type = Command::Type(14);
+    CHECK(!decode_command(encode_command(beyond)).has_value());
+}
+
+// The sim has its own gate on what may be raised: nothing a building makes may fall outside it.
+TEST(bridge_no_building_raises_a_troop_the_sim_would_turn_away) {
+    SimConfig c;
+    c.economy.tiered = c.economy.scarce = true;
+    auto map = GameMap::load_file(std::string(GORGO_TEST_DATA) + "/test_arena.json");
+    CHECK(map.has_value());
+    Sim sim(std::make_shared<const GameMap>(std::move(*map)), c);
+    const uint8_t th = sim.add_player(Faction::Thebes, "t", false), at = sim.add_player(Faction::Athens, "a", false);
+    for (const uint8_t owner : {th, at})
+        for (int bk = 1; bk <= 255; ++bk)
+            for (int k = 0; k <= 255; ++k) {
+                Building b;
+                b.owner = owner, b.kind = BuildingKind(bk);
+                if (sim.can_make(b, UnitKind(k))) CHECK(k >= int(UnitKind::Runner) && k <= int(UnitKind::Ballista) && k != int(UnitKind::Guard));
+            }
 }

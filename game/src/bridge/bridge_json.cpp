@@ -448,12 +448,12 @@ std::optional<Command> parse_command(const Json& j) {
         const double dx = *x->as_number(), dy = *y->as_number();
         if (!(dx >= 0 && dx <= 100000 && dy >= 0 && dy <= 100000)) return std::nullopt;
         c.target = {float(dx), float(dy)};
-        if (auto k = int_in(j, "kind", 2, 9)) c.building = uint32_t(*k);  // 2 field (default), 4 sawmill, 5 barracks, 6 pit; Athens: 7 farm, 8 workshop
+        if (auto k = int_in(j, "kind", 2, 255)) c.building = uint32_t(*k);  // (the sim refuses what it cannot build)  // 2 field (default), 4 sawmill, 5 barracks, 6 pit; Athens: 7 farm, 8 workshop
         return c;
     }
 
     if (c.type == Command::Type::Sow) {
-        auto b = int_in(j, "building", 1, 0xFFFFFFFFLL), k = int_in(j, "kind", 1, int(UnitKind::Ballista));  // (the sim says which building raises which)
+        auto b = int_in(j, "building", 1, 0xFFFFFFFFLL), k = int_in(j, "kind", 1, 255);  // (the sim says which building raises which)
         if (!b || !k) return std::nullopt;
         c.building = uint32_t(*b);
         c.kind = UnitKind(*k);
