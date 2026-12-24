@@ -622,19 +622,6 @@ func _on_event(ev: Dictionary) -> void:
 	var power := int(ev.get("a", 0))
 	var value := int(ev.get("value", 0))
 	var at := Vector2(float(ev.get("x", 0)), float(ev.get("y", 0)))
-	if power == 12:
-		if value == 1:  # a Daimon comes down
-			_descend(at, 2.5, Color(1.0, 0.85, 0.35))
-		elif value == 3:  # it blessed someone: gold rises round them
-			_shock(at, 2.2, Color(1.0, 0.85, 0.35, 0.85), 0.6)
-			for i in 12:
-				var mote := _part(_sphere(0.09, 6), Color(1.0, 0.9, 0.5), _ground_at(_around(at, 1.1), randf_range(0.1, 1.0)), 2.0)
-				_bit(mote, randf_range(0.8, 1.4), Vector3(0, randf_range(1.5, 3.0), 0))
-		elif value == 4:  # it fell: its light scatters
-			_scatter(at, 1.0, 30, Color(0.92, 0.93, 1.0, 0.8), 0.22, 7.0, 3.0, 2.0)
-			_shock(at, 6.0, Color(0.9, 0.9, 1.0, 0.85), 0.8)
-			_light(at, Color(0.9, 0.9, 1.0), 0.8)
-		return
 	if value != 2 or not POWERS.has(power):
 		return  # the cast itself is shown by the omen row
 	var radius := {4: 14.0, 5: 4.0, 11: 8.0, 15: 4.5, 16: 4.5, 23: 6.0}.get(power, 0.0) as float

@@ -1055,21 +1055,6 @@ var _post_marks := {}   # trade post id -> its model
 
 
 var _shrine_nodes := {}
-func _daimon_node() -> Node3D:
-	var root := FpsModels.make("nereid_siren_dancer", FpsModels.beast_placeholder)
-	root.scale = Vector3.ONE * 1.5
-	var beam := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.08
-	cm.bottom_radius = 0.25
-	cm.height = 14.0
-	beam.mesh = cm
-	beam.material_override = FpsModels.mat(Color(1.0, 0.9, 0.4), 2.5)
-	beam.position = Vector3(0, 7.0, 0)
-	root.add_child(beam)
-	return root
-
-
 ## Beasts, the relic and the riddle stones: [id, kind, x, y, progress, aux0, aux1] (docs/prototype.md).
 var _whisper: WhisperCue
 
@@ -1177,10 +1162,6 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 					(e["node"] as Node3D).set_meta("laden", (int(o[6]) & 16) != 0)
 				e["burning"] = (int(o[6]) & 32) != 0
 				e["chilled"] = (int(o[6]) & 64) != 0
-			5:  # a Daimon (shoot it: it heals the Theban side)
-				e = _ensure(id, "daimon", func() -> Node3D: return _daimon_node())
-				e["max_hp"] = 100
-				_set_target(e, pos, 0.0, int(o[4]), false)
 			2:
 				e = _ensure(id, "relic", func() -> Node3D: return FpsModels.make("objective_relic", FpsModels.relic_placeholder))
 				_set_target(e, pos, 0.0, 100, false)
@@ -1370,7 +1351,7 @@ func _hurt_by(me: Vector2) -> void:
 	for id in _entities:
 		var e: Dictionary = _entities[id]
 		var tag := str(e["tag"])
-		if not (tag.begins_with("unit") or tag.begins_with("beast") or tag == "giant" or tag == "daimon") or not (e["node"] as Node3D).visible:
+		if not (tag.begins_with("unit") or tag.begins_with("beast") or tag == "giant") or not (e["node"] as Node3D).visible:
 			continue
 		var at: Vector3 = e["target"]
 		var dd := me.distance_to(Vector2(at.x, at.z))
@@ -1670,9 +1651,6 @@ func _process(dt: float) -> void:
 			node.scale.y = float(e["tall"]) * (1.0 + 0.22 * float(e["rear"]))
 			var shake := sin(Time.get_ticks_msec() * 0.045) * 0.09 * float(e["rear"])
 			node.rotation.z = shake + (0.3 if e.get("winded", false) else 0.0)  # winded: listing, spent
-		if e.get("tag", "") == "daimon":
-			# one dancing where the Spartan stands would fill his whole view with its robes: not drawn that close
-			node.visible = Vector2(node.position.x - _camera.position.x, node.position.z - _camera.position.z).length() > 3.0
 		if e.has("anim") and e["anim"] != null:
 			UnitMotion.drive(e, dt, int(e.get("order", 0)), int(e.get("hp_now", 1)), e.get("tag", "") == "unit4" and UnitMotion.at_work(node, _work_sites))
 	for f in _fx:

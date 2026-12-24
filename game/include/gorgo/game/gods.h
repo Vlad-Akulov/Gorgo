@@ -61,27 +61,8 @@ struct GodConfig {
     int smite_hero_damage = 1000;
     int smite_unit_damage = 1000;
     int smite_building_damage = 200;
-    // Daimons: divine units. Sent to a point, one stands there and blesses (heals) the most wounded unit or hero in reach, Theban
-    // or Spartan, whichever the Gods placed it beside. Each blessing spends aura; a spent Daimon walks to the nearest shrine to
-    // restore it, then returns to its post. A blessing pays a little Devotion; a Daimon slain costs some. Sending again when
-    // `daimon_max` stand moves the one that has been there longest.
-    int daimon_max = 3;
-    int daimon_hp = 300;                // tougher than a Theban runner many times over: it takes a pack to bring one down
-    float daimon_speed = 9.5f;          // and nearly as quick as the hero (12), so a hunted one can run
-    float daimon_flee_s = 3.0f;         // after a hit it runs from whoever is near for this long
-    float bless_radius = 10.0f;
-    float bless_period_s = 3.0f;
-    int bless_heal_pct = 25;            // of the target's maximum health
-    float aura_max = 100.0f;
-    float bless_aura_cost = 25.0f;
-    float aura_seek_below = 25.0f;      // go to a shrine when the aura falls under this
-    float aura_full_at = 90.0f;         // and head back at this
-    float shrine_aura_per_s = 14.0f;    // restored within `shrine_reach` of a shrine
-    float shrine_reach = 4.0f;
-    int bless_devotion = 2;
-    int daimon_lost_devotion = 10;
     float reach = 1.0e9f;               // the Gods can aim anywhere
-    // Every power but the Daimon and the whispers is an omen first: the sky gathers and the ground is marked for warn_s
+    // Every power but the whispers is an omen first: the sky gathers and the ground is marked for warn_s
     // seconds before anything happens (docs/features/god-omens.md).
     float warn_s = 2.5f;
     float giant_warn_s = 4.0f;
@@ -120,7 +101,7 @@ struct GodConfig {
     float whisper_distance_m = 12.0f;
 };
 
-enum class Power : uint8_t { LameFoot = 1, BadHarvest = 2, MarketFever = 3, Earthquake = 4, Summon = 5, Stillness = 6, RouseBeasts = 7, WakeMinotaur = 8, Plague = 9, SealShrines = 10, Smite = 11, Daimon = 12, GiantCrush = 15, GiantHunt = 16, Guide = 17, Mislead = 18, RaiseCrag = 19, River = 20, Pass = 21, Turn = 22, CastBelow = 23 };
+enum class Power : uint8_t { LameFoot = 1, BadHarvest = 2, MarketFever = 3, Earthquake = 4, Summon = 5, Stillness = 6, RouseBeasts = 7, WakeMinotaur = 8, Plague = 9, SealShrines = 10, Smite = 11, GiantCrush = 15, GiantHunt = 16, Guide = 17, Mislead = 18, RaiseCrag = 19, River = 20, Pass = 21, Turn = 22, CastBelow = 23 };
 
 // Pacts ride the Power command: the Gods offer with `building` = kDealOffer + the seat (the order of kPactSeats), any
 // other seat answers with kDealAccept or kDealRefuse. They replicate as objective rows of kind 9 (see game_server.cpp).
@@ -168,22 +149,6 @@ inline constexpr BoonPrice kBoonPrices[] = {
     {Faction::Merchants, PactBoon::SoldierHealth, 4, 60, 5}, {Faction::Merchants, PactBoon::March, 4, 60, 5},
 };
 inline constexpr int kPactPointsMin = 90, kPactPointsMax = 180;  // how big a pact comes, in steps of 10
-
-// A divine unit (see GodConfig, Daimons). Replicated as an objective row of kind 5.
-struct Divine {
-    uint32_t id = 0;
-    Vec2 pos, post;
-    int hp = 0;
-    float aura = 100.0f;
-    float bless_cd = 0;
-    float flash = 0;      // seconds left of the blessing glow
-    float age = 0;
-    bool restoring = false;  // walking to or standing at a shrine
-    uint8_t mask = 7;        // whom it blesses: bit0 Theban units, bit1 the Spartan hero, bit2 the Merchants' caravans (Daimon orders, power ids 13 and 14)
-    float hurt = 0;          // seconds left of running away
-    Vec2 away;              // the direction it flees
-};
-inline constexpr uint32_t kDaimonMove = 13, kDaimonHeal = 14;  // orders to one Daimon: Command::units = {its id}; move: target = the new post; heal: target.x = the mask
 
 struct PowerInfo {
     Power id;
