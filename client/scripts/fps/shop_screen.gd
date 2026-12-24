@@ -31,6 +31,9 @@ var _asked_at := -10000
 var _asked_sale := false
 
 
+const IconButton := preload("res://scripts/ui/icon_button.gd")
+
+
 ## A card's picture, drawn: the nine upgrades by item id, the weapons by 20 + base (weapon_names.gd).
 class Icon extends Control:
 	var kind := 0
@@ -416,7 +419,7 @@ func _buying(me: Dictionary, shop: Dictionary) -> VBoxContainer:
 		head = "Upgrades   (%d%% off for you)" % standing
 	col.add_child(UiKit.label(head, UiKit.FONT_HEAD, UiKit.accent_text()))
 	var grid := GridContainer.new()
-	grid.columns = 3
+	grid.columns = 5
 	grid.add_theme_constant_override("h_separation", 6)
 	grid.add_theme_constant_override("v_separation", 6)
 	col.add_child(grid)
@@ -434,7 +437,7 @@ func _buying(me: Dictionary, shop: Dictionary) -> VBoxContainer:
 				price = ShopItems.price(it, level, standing, ShopItems.markup(shop, 0))
 				can = purse >= price and open_now and not withheld & 8
 				status = "%d Drachma%s" % [price, "" if purse >= price else "   (%d short)" % (price - purse)]
-		grid.add_child(_card("Buy_%d" % it.id, int(it.id), it.name, it.what, "%d/%d" % [level, levels], status, can, int(it.id)))
+		grid.add_child(_card("Buy_%d" % it.id, int(it.id), it.name, it.what, "%d/%d" % [level, levels], status, can, int(it.id), price))
 	col.add_child(UiKit.label("Weapons", UiKit.FONT_HEAD, UiKit.accent_text()))
 	var row := GridContainer.new()
 	row.columns = 3
@@ -452,7 +455,8 @@ func _buying(me: Dictionary, shop: Dictionary) -> VBoxContainer:
 		var price := ShopItems.charged(WeaponNames.PRICES[slot], 0, ShopItems.markup(shop, 2))
 		var out := bool(withheld >> slot & 1)
 		var status := "Owned" if owned else ("Boycotted" if out else "%d Drachma%s" % [price, "" if purse >= price else "   (%d short)" % (price - purse)])
-		row.add_child(_card("Weapon_%d" % slot, 20 + base, WeaponNames.weapon_name(code), what, "melee" if WeaponNames.MELEE[base] else "thrown", status, not owned and not out and open_now and purse >= price, 21 + slot))
+		what = ("Melee. " if WeaponNames.MELEE[base] else "Thrown. ") + what
+		row.add_child(_card("Weapon_%d" % slot, 20 + base, WeaponNames.weapon_name(code), what, "", status, not owned and not out and open_now and purse >= price, 21 + slot, 0 if owned or out else price))
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", 6)
 	col.add_child(foot)
@@ -467,42 +471,30 @@ func _buying(me: Dictionary, shop: Dictionary) -> VBoxContainer:
 	return col
 
 
-## One thing for sale: the whole card is the button.
-func _card(node: String, icon: int, title: String, what: String, corner: String, status: String, can: bool, item: int) -> Button:
-	var b := _button("", func() -> void: _send([{"t": "cmd", "type": "buy", "item": item}]), not can)
+## One thing for sale: a square with its drawing, its level and its price. Hovering says the rest.
+func _card(node: String, icon: int, title: String, what: String, corner: String, status: String, can: bool, item: int, price: int) -> Button:
+	var key := str(item) if item <= 9 else ""
+	var about := {"title": title, "body": what, "why": "" if can else status}
+	if price > 0:
+		about["cost"] = [["drachma", price, not can and "short" in status]]
+	var b := IconButton.new(key, func() -> Dictionary: return about)
+	b.pressed.connect(func() -> void: _send([{"t": "cmd", "type": "buy", "item": item}]))
 	b.name = node
-	b.custom_minimum_size = Vector2(262, 106)  # three lines of text and the price
-	var row := HBoxContainer.new()
-	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
-	row.add_theme_constant_override("separation", 8)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.add_child(row)
+	b.custom_minimum_size = Vector2(86, 86)
 	var picture := Icon.new()
 	picture.kind = icon
 	picture.tint = UiKit.accent_text() if can else UiKit.MUTED.darkened(0.3)
-	picture.custom_minimum_size = Vector2(42, 42)
-	picture.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	picture.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
+	picture.custom_minimum_size = Vector2(44, 44)
+	picture.offset_left = -22
+	picture.offset_top = -24
+	picture.offset_right = 22
+	picture.offset_bottom = 20
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(picture)
-	var text := VBoxContainer.new()
-	text.add_theme_constant_override("separation", 1)
-	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(text)
-	var top := HBoxContainer.new()
-	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	text.add_child(top)
-	var name_label := UiKit.label(title, 15, UiKit.TEXT if can else UiKit.MUTED)
-	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	name_label.clip_text = true
-	top.add_child(name_label)
-	top.add_child(UiKit.label(corner, 12, UiKit.MUTED))
-	var line := UiKit.label(what, 12, UiKit.MUTED)
-	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	line.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	line.max_lines_visible = 3
-	text.add_child(line)
-	text.add_child(UiKit.label(status, 14, UiKit.GOLD_TEXT if can else UiKit.WARN.darkened(0.15)))
+	b.add_child(picture)
+	b.set_level(corner)
+	b.set_badge(str(price) if price > 0 else ("✓" if status in ["Owned", "Fully upgraded"] else "✗"))
+	b.disabled = not can
 	return b
 
 

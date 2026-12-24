@@ -69,8 +69,10 @@ const HIRE_HELP := "Pay Corinth for a guard of your own (two at most). They take
 var sow_hint: Label     # says what the panel is for, and why a button is greyed out
 var shop_row: Control   # the shop buttons, shown only while a unit stands at the shop
 var goal_label: Label   # the objective, shown for the first minute
-var scoring_label: Label  # Thebes: what earns Kleos besides hunting, and how much it has
-var trade_label: Label    # both cities: the pact between them and what is on the road
+var scoring_tile: Button  # Thebes: what earns Kleos besides hunting, and how much it has
+var trade_tile: Button    # both cities: the pact between them and what is on the road
+var _scoring_text := ""
+var _trade_text := ""
 var pact_button: Button
 var _age := 0.0
 var alarm_label: Label
@@ -148,15 +150,19 @@ func _ready() -> void:
 	goal_label.visible = false  # until the first world says which seat and phase this is
 	add_child(goal_label)
 
-	scoring_label = _label("", 13, Color(0.95, 0.92, 1.0))
-	scoring_label.add_theme_stylebox_override("normal", UiKit.panel_style(0.8))
-	scoring_label.position = Vector2(10, 50)
-	scoring_label.visible = false
-	add_child(scoring_label)
-	trade_label = _label("", 13, Color(1.0, 0.93, 0.7))
-	trade_label.add_theme_stylebox_override("normal", UiKit.panel_style(0.8))
-	trade_label.visible = false
-	add_child(trade_label)
+	# Top left, two symbols: what Thebes score by standing still, and the pact between the cities.
+	var corner := HBoxContainer.new()
+	corner.position = Vector2(10, 52)
+	corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(corner)
+	scoring_tile = IconButton.new("", func(): return {"title": "Standing Kleos", "body": _scoring_text})
+	scoring_tile.set_symbol("kleos")
+	scoring_tile.visible = false
+	corner.add_child(scoring_tile)
+	trade_tile = IconButton.new("", func(): return {"title": "Pact between the cities", "body": _trade_text})
+	trade_tile.set_symbol("pact")
+	trade_tile.visible = false
+	corner.add_child(trade_tile)
 
 	# Minimap, bottom left
 	var mm_frame := PanelContainer.new()
@@ -437,16 +443,6 @@ func _make_room() -> void:
 		top = bottom_panel.position.y
 	var covers := bottom_panel.visible and bottom_panel.position.x < _minimap_frame.position.x + _minimap_frame.size.x
 	_minimap_frame.position.y = (top - 6.0 if covers else floor_y - 8.0) - _minimap_frame.size.y
-	if trade_label.visible:  # the lifted minimap would lie over the pact: that moves to the other corner
-		var under := trade_label.position.y + trade_label.size.y > _minimap_frame.position.y
-		trade_label.position.x = get_viewport().get_visible_rect().size.x - trade_label.size.x - 10.0 if under else 10.0
-		if under:
-			trade_label.position.y = 50.0
-		# The pop-up menus stand in the bottom right corner and may reach up to it: then it steps left of them.
-		for menu_name in ["BuildMenu", "ContextMenu", "RoutePanel"]:
-			var menu: Control = get_node_or_null(menu_name)
-			if menu != null and menu.visible and menu.get_rect().intersects(trade_label.get_rect()):
-				trade_label.position.x = menu.position.x - trade_label.size.x - 8.0
 	toast_label.position.y = minf(floor_y - 275.0, top - 34.0)
 	alarm_label.position.y = toast_label.position.y - 32.0
 	_centre(toast_label)
@@ -740,9 +736,9 @@ func _locked_why(kind: int) -> String:
 
 ## The pact between the two cities, and the carts on the road (docs/features/pacts.md).
 func _update_trade(m: Dictionary, me: Dictionary) -> void:
-	trade_label.visible = view.is_scarce() and view.side_panel == null and not goal_label.visible and not me.is_empty() and int(m.get("phase", 1)) != 2
+	trade_tile.visible = view.is_scarce() and view.side_panel == null and not goal_label.visible and not me.is_empty() and int(m.get("phase", 1)) != 2
 	pact_button.visible = false
-	if not trade_label.visible:
+	if not trade_tile.visible:
 		return
 	var bits := int(m.get("pact", 0))
 	var state := bits & 3
@@ -779,15 +775,16 @@ func _update_trade(m: Dictionary, me: Dictionary) -> void:
 			lines.append("Forge them: feed the Workshop." if view.athens else "Send a unit to the Workshop (H).")
 	var carts := int(m.get("carts", 0))
 	lines.append("Loaded carts: Thebes %d, Athens %d" % [carts & 15, carts >> 4])
-	trade_label.text = "\n".join(lines)
-	trade_label.position = Vector2(10, scoring_label.position.y + scoring_label.size.y + 4 if scoring_label.visible else 50.0)
-	trade_label.reset_size()
+	_trade_text = "\n".join(lines)
+	# The number on the tile: seconds to the next offer or to sign, then how much of it is delivered.
+	trade_tile.set_badge("%d/%d" % [int(m.get("pact_done", 0)), need] if state > 1 else "%d s" % left)
+	trade_tile.self_modulate = Color(1.6, 1.4, 0.6) if state == 1 and not signed else Color.WHITE
 	pact_button.visible = state == 1 and not signed
 
 ## Thebes' standing Kleos (game/include/gorgo/game/trade.h, ThebanGoalsConfig).
 func _update_scoring(m: Dictionary, me: Dictionary) -> void:
-	scoring_label.visible = not goal_label.visible and view.side_panel == null and not view.athens and not me.is_empty() and int(m.get("phase", 1)) != 2
-	if not scoring_label.visible:
+	scoring_tile.visible = not goal_label.visible and view.side_panel == null and not view.athens and not me.is_empty() and int(m.get("phase", 1)) != 2
+	if not scoring_tile.visible:
 		return
 	var fires := 0
 	for o in view._world.get("objectives", []):
@@ -795,8 +792,8 @@ func _update_scoring(m: Dictionary, me: Dictionary) -> void:
 	var shop = view._world.get("shop", null)
 	var building_up: bool = shop is Dictionary and int(shop.get("season", 3)) <= 2
 	var growth := int(m.get("growth", 0))
-	scoring_label.text = "\n".join([
-		"Standing Kleos",
+	scoring_tile.set_badge("%s%s" % [str(growth / 2), ".5" if growth % 2 == 1 else ""])
+	_scoring_text = "\n".join([
 		"Mines held: %d  (1 each per 60 s%s)" % [int(m.get("mines", 0)), ", after the build-up" if building_up else ""],
 		"Watch-fires lit: %d  (1 each per 20 s)" % fires,
 		"Built and raised: %s%s" % [str(growth / 2), ".5" if growth % 2 == 1 else ""],

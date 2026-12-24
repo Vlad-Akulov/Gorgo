@@ -33,6 +33,13 @@ out, why. Once a player knows the pictures there is nothing to read.
 - Clicking a building shows its choices as symbols, after a tile that says what was clicked (its number: hands at work).
 - A picked Trader or caravan shows each run as two place symbols; hovering says what it pays.
 
-## Not yet
+## The score boxes, the shop and Corinth's counter
 
-Corinth's counter, Sparta's shop and HUD, the top-left score and trade boxes.
+- Top left, Thebes' standing Kleos and the cities' pact are two symbols; hovering reads them.
+- The Spartan's shop sells squares with a drawing, level and price; what each does is in the pop-up.
+- Corinth's counter is a grid of symbols; each price is a symbol with its percent and - / +.
+
+## Still in words
+
+Selling rows in the shop (they are amounts), short news lines, the Spartan's HUD, the spectator's camera buttons, the
+Trader-route and help pop-ups themselves.
