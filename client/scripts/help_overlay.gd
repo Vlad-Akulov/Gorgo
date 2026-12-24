@@ -36,7 +36,7 @@ const SPARTA := {
 
 const ATHENS := {
 	"title": "ATHENS: the City League",
-	"goal": "Win by trade: be first to the Kleos goal, or have the most when the clock runs out. Every 4 Grain sold at the port or to Thebes are 5 Kleos, every Arm sold to Thebes 4. Farms grow Grain, Workshops turn 2 Grain into an Arm, and each Hoplite needs one.",
+	"goal": "Win by trade: be first to the Kleos goal, or have the most when the clock runs out. Every 4 Grain sold at the port or to Thebes are 5 Kleos, every Arm sold to Thebes 4. Farms grow Grain, Workshops turn 2 Grain into an Arm, and each Pikeman needs one.",
 	"controls": [
 		["Left click / drag", "Select a unit, or drag a box; double-click: all of that kind"],
 		["Right click", "Move, attack or set to work. On a Trader: fighters escort it"],
@@ -44,7 +44,7 @@ const ATHENS := {
 		["A, then click", "Attack-move (S: stop)"],
 		["Click a Worker", "Build menu (B Agora, V Farm, N Workshop, K Tannery, M Craftsman)"],
 		["1 / 2 / 3", "Raise Worker / Trader / Slinger at an Agora"],
-		["4 / 5", "Workshop: Hoplite (1 Arm; two together block throws) / Champion (1 adamantium)"],
+		["4 / 5", "Workshop: Pikeman (1 Arm) / Champion (1 adamantium)"],
 		["Z / X", "Sell Thebes Arms at the fair price / dear"],
 		["Y", "Your Grain: feed the forge first, or ship it all"],
 		["P", "Delphi offering: 80 silver and 3 timber for 10 Kleos"],
@@ -67,7 +67,7 @@ const ATHENS := {
 		"Workers do nothing until sent: right click a Farm (three per Farm) or a building site with them.",
 		"Trader on a trade post, then Shift + right click another post or the Exchange: the road pays free silver.",
 		"A Trader sent to your Farm takes Grain to the Workshop, then the port; sent to a Theban Sawmill, it buys timber.",
-		"The hero hunts Traders and Farms first: keep Hoplites by them.",
+		"The hero hunts Traders and Farms first: keep Pikemen by them.",
 		"Raw adamantium (from Thebes or Corinth) is refined at your Craftsman by Workers: you get a bar of each.",
 		"World events come and go: the box at the top says what each one does for you.",
 	],

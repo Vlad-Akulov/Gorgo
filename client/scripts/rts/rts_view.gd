@@ -181,9 +181,9 @@ func setup(p_map_name: String = "") -> void:
 			intro_banner = IntroBanner.make("You run Athens. Win by trade: Grain and Arms sold earn Kleos.", [
 				"Workers wait for orders: pick them and right click your Farm to grow Grain. Press 1 at your Agora for more.",
 				"Press 2 for a Trader, then right click your Farm with it: it runs Grain to your Workshop (Arms) and the port.",
-				"Everyone starts neutral: ` sets Friend or Enemy. Thebes buy your Arms. Select the Workshop and press 4 to raise a Hoplite (1 Arm) and guard the town from the Spartan.",
+				"Everyone starts neutral: ` sets Friend or Enemy. Thebes buy your Arms. Select the Workshop and press 4 to raise a Pikeman (1 Arm) and guard the town from the Spartan.",
 				"Right click their Sawmill with a Trader to buy timber, doubling your Arms. Pacts (O) pay both cities Kleos.",
-				"Traders are raided on the road: select Hoplites and right click a Trader to escort it.",
+				"Traders are raided on the road: select Pikemen and right click a Trader to escort it.",
 			], 30.0)
 		else:
 			intro_banner = IntroBanner.make("You command Thebes. Win by earning Kleos.", [
@@ -2013,7 +2013,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 				attack_armed = false
 				selected.clear()
 				selected_field = 0
-			KEY_1: sow(4 if athens else 1)   # Athens: 1 Worker, 2 Trader, 3 Slinger, 4 Hoplite
+			KEY_1: sow(4 if athens else 1)   # Athens: 1 Worker, 2 Trader, 3 Slinger, 4 Pikeman (UnitKind Hoplite)
 			KEY_2: sow(7 if athens else 2)
 			KEY_3: sow(5 if athens else 3)
 			KEY_4: sow(9 if athens else 4)

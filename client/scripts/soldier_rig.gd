@@ -6,9 +6,15 @@ extends Node3D
 const FILES := {"theban_shieldwall": "unit_theban_spearman", "athenian_hoplite": "unit_athenian_hoplite"}
 const FAR_M := 35.0  # beyond this the light mesh stands in
 const LEVEL := -1.52  # the spear's turn from upright to couched, point ahead
+# The pikeman (Athens) holds a long pike in both hands. Places are in the skeleton's space (x right, y up, -z ahead).
+const PIKE := "athenian_hoplite"
+const PIKE_UPRIGHT := Vector3(0.18, 1.00, -0.28)  # the right hand's grip on the march (soldier.py PIKE_GRIP)
+const PIKE_COUCHED := Vector3(0.27, 1.02, 0.22)   # ... and levelled, drawn back at the hip
+const HANDS := {"r": Vector3(0.40, 1.08, -0.245), "l": Vector3(-0.34, 1.11, -0.23)}  # where the model's hands are at rest
 
 static var _templates: Dictionary = {}
 
+var _pike := false
 var _skel: Skeleton3D
 var _body: Node3D
 var _ids: Dictionary = {}   # bone name -> index
@@ -51,6 +57,7 @@ func _build(entity: String) -> bool:
 		_templates[entity] = scene
 	_body = (_templates[entity] as Node3D).duplicate() as Node3D
 	_body.name = "Body"
+	_pike = entity == PIKE
 	add_child(_body)
 	_side = 1.0 if randf() < 0.5 else -1.0
 	return true
@@ -115,6 +122,13 @@ func pose(t: float, ph: float, walk: float, charge: float, wind: float, strike: 
 			sin(t * 55.0) * hit * 0.06)
 	_turn("head", hit * 0.35 - 0.05 * jab + down * 0.3, (sin(t * 0.7) * 0.25 * (1.0 - walk) if not ready else 0.0) + wind * 0.25 - jab * 0.3, down * 0.4 * _side)
 
+	if _pike:
+		var levelled := maxf(_couched, maxf(wind, strike)) * alive
+		_turn("chest", breath * 0.015 - 0.10 * charge * walk - jab * 0.15 + hit * 0.45, -0.7 * levelled - wind * 0.15 + jab * 0.2,
+				sin(t * 55.0) * hit * 0.06)
+		_wield(levelled, wind * alive, jab, bob)
+		return
+
 	# the spear arm: upright on the march; couched to fight, drawn back and driven through
 	var swing := -sin(step) * 0.20 * walk * (1.0 - _couched)
 	var arm := (swing - 0.30 * _couched - wind * 0.75 + jab * 1.55) * (1.0 - down)
@@ -127,3 +141,42 @@ func pose(t: float, ph: float, walk: float, charge: float, wind: float, strike: 
 	# the shield arm: held up in a fight, knocked back by a blow, flung wide in death
 	_turn("arm_l", 0.20 * _couched + sin(step) * 0.10 * walk + wind * 0.25 - jab * 0.45 - hit * 0.5 - down * 0.1, down * 0.3, -down * 0.9)
 	_turn("fore_l", 0.10 * _couched - hit * 0.2, -sin(step) * 0.06 * walk, -down * 0.5)
+
+
+## The pike goes where the fight wants it (upright, or levelled and driven forward), and both arms reach for it.
+func _wield(levelled: float, wind: float, jab: float, bob: float) -> void:
+	var i: int = _ids.get("spear", -1)
+	if i < 0:
+		return
+	var grip := PIKE_UPRIGHT.lerp(PIKE_COUCHED + Vector3(0, 0, wind * 0.22 - jab * 0.60), levelled) + Vector3(0, bob * 0.5, 0)
+	var turn := Basis(Vector3.RIGHT, LEVEL * levelled - 0.04 * (1.0 - levelled))
+	var parent := _skel.get_bone_global_pose(_skel.get_bone_parent(i))
+	var local := parent.affine_inverse() * Transform3D(turn * (_rest[i][1] as Basis), grip)
+	_skel.set_bone_pose_position(i, local.origin)
+	_skel.set_bone_pose_rotation(i, local.basis.get_rotation_quaternion())
+	_reach("r", grip)
+	_reach("l", grip + turn * Vector3.UP * lerpf(0.34, 0.55, levelled))
+
+
+## Bends one arm so that its hand lands on `target` (or as near as it can stretch), elbow out and down.
+func _reach(side: String, target: Vector3) -> void:
+	var upper: int = _ids["arm_" + side]
+	var fore: int = _ids["fore_" + side]
+	var a := _skel.get_bone_global_rest(upper).origin
+	var e := _skel.get_bone_global_rest(fore).origin
+	var h: Vector3 = HANDS[side]
+	var one := a.distance_to(e)
+	var two := e.distance_to(h)
+	var above := _skel.get_bone_global_pose(_skel.get_bone_parent(upper))
+	var shoulder := above * (_skel.get_bone_global_rest(_skel.get_bone_parent(upper)).affine_inverse() * a)
+	var line := target - shoulder
+	var d := clampf(line.length(), absf(one - two) + 0.01, one + two - 0.002)
+	line = line.normalized()
+	var along := (one * one - two * two + d * d) / (2.0 * d)
+	var out := Vector3(1.0 if side == "r" else -1.0, -0.8, 0.4)
+	out = (out - line * out.dot(line)).normalized()
+	var elbow := shoulder + line * along + out * sqrt(maxf(0.0, one * one - along * along))
+	var first := Basis(Quaternion((e - a).normalized(), (elbow - shoulder).normalized())) * (_rest[upper][1] as Basis)
+	var second := Basis(Quaternion((h - e).normalized(), (shoulder + line * d - elbow).normalized())) * (_rest[fore][1] as Basis)
+	_skel.set_bone_pose_rotation(upper, (above.basis.orthonormalized().inverse() * first).get_rotation_quaternion())
+	_skel.set_bone_pose_rotation(fore, (first.inverse() * second).get_rotation_quaternion())

@@ -323,7 +323,7 @@ void Bot::think_athens(Sim& sim, uint8_t player) {
     const Hero* hero = nullptr;
     for (const auto& [id, h] : sim.heroes())
         if (h.alive && distance(h.pos, base) < 70.0f) hero = &h;
-    // Every Trader walks with a pair: two Hoplites together are a phalanx, and it covers the cart.
+    // Every Trader walks with a pair of pikemen to see off raiders.
     std::map<uint32_t, int> walking;
     std::erase_if(hoplites, [&](uint32_t id) {
         const uint32_t cart = sim.units().at(id).escort;

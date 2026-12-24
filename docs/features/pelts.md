@@ -5,7 +5,7 @@ counter: to Athens or to Thebes (press **T** there). The buying city pays 2 silv
 paid 15 drachma.
 
 A city's **Tannery** (K, or click a Worker; 4 silver 3 wood, Athens 6 silver) works one pelt every 12 s into gear for
-its spearmen (Theban Shieldwalls, Athenian Hoplites), up to four:
+its spearmen (Theban Shieldwalls, Athenian Pikemen), up to four:
 
 1. leather: 15% less damage taken
 2. marching sandals: 12% faster

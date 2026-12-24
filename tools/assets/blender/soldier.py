@@ -1,8 +1,9 @@
-"""The line soldiers: a Theban spearman and an Athenian hoplite, one build with two dressings.
+"""The line soldiers: a Theban spearman and an Athenian pikeman (Macedonian style), one build with two dressings.
     python tools/assets/blender/soldier.py     # writes assets/models/unit_theban_spearman.glb and unit_athenian_hoplite.glb
 Few triangles (sixty and more stand on the field at once) and every piece hangs on one bone, so the armour never
 stretches. client/scripts/soldier_rig.gd moves them. Thebes: bronze cap, ivory shield bitten in at the sides, wine
-purple. Athens: tall white crest, round blue shield, azure.
+purple. Athens: bronze Phrygian cap with a white tuft, a small round blue shield strapped to the arm, a two-handed sarissa,
+azure. (The files and ids keep the old name "hoplite".)
 """
 import math
 import os
@@ -127,7 +128,10 @@ def body(kit, c):
     kit.limb("fore_r", [(0.36, -0.02, 1.14), (0.40, 0.22, 1.08)], [0.068, 0.048], SKIN, rings=3)
     kit.ball("fore_r", (0.40, 0.245, 1.08), 0.062, SKIN, (1, 1, 1), 1)
     kit.limb("fore_l", [(-0.37, 0.02, 1.15), (-0.34, 0.23, 1.11)], [0.068, 0.050], SKIN, rings=3)
-    # spear: held upright; the game levels it to thrust
+
+
+def short_spear(kit):
+    # held upright; the game levels it to thrust
     kit.limb("spear", [(0.40, 0.25, 0.22), (0.40, 0.25, 2.38)], [0.030, 0.030], WOOD, sides=5, rings=2)
     kit.limb("spear", [(0.40, 0.25, 2.34), (0.40, 0.25, 2.46), (0.40, 0.25, 2.66)], [0.030, 0.062, 0.001], IRON, sides=4, flat=0.3, rings=5)
     kit.limb("spear", [(0.40, 0.25, 0.26), (0.40, 0.25, 0.14)], [0.028, 0.001], BRONZE, sides=5, rings=2)
@@ -149,28 +153,27 @@ def theban_head(kit, c):
              c["cloth"], sides=6, flat=0.8, rings=8)
 
 
+PIKE_GRIP = (0.18, 0.28, 1.00)  # where the right hand holds it upright; soldier_rig.gd moves it from here
+
+
+def sarissa(kit):
+    x, y, z = PIKE_GRIP
+    kit.limb("spear", [(x, y, z - 0.97), (x, y, z + 2.95)], [0.036, 0.032], WOOD, sides=5, rings=2)
+    kit.limb("spear", [(x, y, z + 2.90), (x, y, z + 3.05), (x, y, z + 3.34)], [0.032, 0.078, 0.001], IRON, sides=4, flat=0.3, rings=5)
+    kit.limb("spear", [(x, y, z - 0.94), (x, y, z - 1.0)], [0.050, 0.022], BRONZE, sides=5, rings=2)  # butt spike
+    kit.limb("spear", [(x, y, z + 0.95), (x, y, z + 1.11)], [0.046, 0.046], BRONZE, sides=5, rings=2)  # the joint of the two halves
+
+
 def athenian_head(kit, c):
     face(kit)
-    # a closed bronze helm: cheek pieces, nose bar and a tall crest of white horsehair, front to back
-    kit.ball("head", (0, -0.005, 1.715), 0.158, BRONZE, (1.0, 1.06, 0.92))
+    # the Phrygian cap in bronze: the peak curls forward, with cheek pieces and a white tuft behind
+    kit.limb("head", [(0, 0, 1.69), (0, 0, 1.745)], [0.185, 0.170], BRONZE_DARK, sides=12, rings=2)
+    kit.limb("head", [(0, -0.01, 1.73), (0, -0.02, 1.88), (0, 0.02, 2.00), (0, 0.13, 2.03), (0, 0.21, 1.95)], [0.162, 0.125, 0.085, 0.060, 0.025],
+             BRONZE, sides=10, rings=8)
     for s in (-1, 1):
-        kit.limb("head", [(s * 0.135, 0.02, 1.69), (s * 0.105, 0.10, 1.58)], [0.062, 0.028], BRONZE, sides=5, flat=0.45, rings=2)
-    kit.limb("head", [(0, 0.165, 1.73), (0, 0.158, 1.63)], [0.020, 0.014], BRONZE, sides=4, rings=2)
-    crest = [(0, 0.18, 1.84), (0, 0.13, 2.06), (0, -0.04, 2.16), (0, -0.22, 2.06), (0, -0.31, 1.82), (0, -0.30, 1.55)]
-    verts, colors, faces = [], [], []
-    for i, p in enumerate(crest):
-        q = V(p)
-        base = V((0, -0.005, 1.74))
-        inner = base + (q - base) * 0.62
-        for x, v, col in ((-0.022, inner, BRONZE_DARK), (-0.062, q, (0.97, 0.97, 0.95)), (0.062, q, (0.97, 0.97, 0.95)), (0.022, inner, BRONZE_DARK)):
-            verts.append((x, v.y, v.z))
-            colors.append(col)
-    for i in range(len(crest) - 1):
-        a = i * 4
-        for j in range(4):
-            faces.append((a + j, a + (j + 1) % 4, a + 4 + (j + 1) % 4, a + 4 + j))
-    faces += [(0, 3, 2, 1), tuple((len(crest) - 1) * 4 + j for j in range(4))]
-    kit.mesh("head", verts, faces, colors)
+        kit.limb("head", [(s * 0.135, 0.02, 1.70), (s * 0.105, 0.10, 1.58)], [0.062, 0.028], BRONZE, sides=5, flat=0.45, rings=2)
+    kit.limb("head", [(0, -0.10, 1.92), (0, -0.24, 1.90), (0, -0.33, 1.72), (0, -0.33, 1.52)], [0.040, 0.085, 0.070, 0.006],
+             (0.97, 0.97, 0.95), sides=6, flat=0.8, rings=7)
 
 
 def on_shield(kit, center, ob):
@@ -191,20 +194,13 @@ def theban_arms(kit, c):
 
 
 def athenian_arms(kit, c):
-    shield(kit, (-0.20, 0.30, 1.14), 0.48, 0.48, 0.0, c["shield"], c["rim"])
-    # the owl of Athena, in white: a squat body, gold eyes under a frowning brow
-    mid = (-0.20, 0.30, 1.14)
-    x0 = mid[0]
-    on_shield(kit, mid, kit.ball("fore_l", (x0, 0.395, 1.07), 0.15, c["emblem"], (0.9, 0.22, 1.25)))
-    on_shield(kit, mid, kit.ball("fore_l", (x0, 0.400, 1.25), 0.135, c["emblem"], (1.15, 0.25, 0.8)))
-    for s in (-1, 1):
-        on_shield(kit, mid, kit.ball("fore_l", (x0 + s * 0.064, 0.430, 1.245), 0.044, BRONZE, (1, 0.35, 1), 1))
-        on_shield(kit, mid, kit.ball("fore_l", (x0 + s * 0.064, 0.446, 1.243), 0.019, (0.03, 0.03, 0.08), (1, 0.5, 1), 1))
-        on_shield(kit, mid, kit.limb("fore_l", [(x0 + s * 0.005, 0.45, 1.265), (x0 + s * 0.175, 0.415, 1.355)], [0.026, 0.008], c["cloth_dark"],
-                                     sides=4, flat=0.5, rings=2))
-        on_shield(kit, mid, kit.limb("fore_l", [(x0 + s * 0.11, 0.41, 1.08), (x0 + s * 0.17, 0.39, 0.93)], [0.040, 0.004], c["emblem"],
-                                     sides=4, flat=0.3, rings=2))  # folded wing tips
-    on_shield(kit, mid, kit.limb("fore_l", [(x0, 0.445, 1.23), (x0, 0.45, 1.17)], [0.022, 0.001], BRONZE, sides=4, rings=2))
+    # a small round shield on the upper arm, leaving both hands to the pike
+    mid = (-0.44, 0.03, 1.28)
+    face_out = [(-0.44, 0.03, 1.28), (-0.475, 0.03, 1.28), (-0.50, 0.03, 1.28)]
+    kit.limb("arm_l", face_out[:2], [0.29, 0.27], c["rim"], sides=16, rings=2)
+    kit.limb("arm_l", face_out[1:], [0.245, 0.17], c["shield"], sides=16, rings=2)
+    kit.ball("arm_l", (-0.505, 0.03, 1.28), 0.075, c["emblem"], (0.45, 1.0, 1.0))
+    kit.ball("arm_l", (mid[0] - 0.09, mid[1], mid[2]), 0.030, BRONZE, (0.8, 1, 1), 1)
 
 
 def build(name="theban_spearman"):
@@ -217,11 +213,13 @@ def build(name="theban_spearman"):
     theban = name.startswith("theban")
     (theban_head if theban else athenian_head)(kit, c)
     (theban_arms if theban else athenian_arms)(kit, c)
+    (short_spear if theban else sarissa)(kit)
     bake_occlusion(kit.parts, rays=14, reach=0.25, strength=0.35)
     near = join(kit.parts, "near")
     for p in near.data.polygons:
         p.use_smooth = False
-    rig = skeleton(BONES)
+    # the pike has a bone of its own, not the fist's: the game places it and brings both hands to it
+    rig = skeleton(BONES if theban else [("spear", PIKE_GRIP, "root") if b[0] == "spear" else b for b in BONES])
     bind(near, rig)
     far = near.copy()
     far.data = near.data.copy()
