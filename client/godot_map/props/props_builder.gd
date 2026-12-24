@@ -41,7 +41,9 @@ func build_from(placements: Array, assets_dir: String) -> Node3D:
 			var mesh: Mesh = _shaded(part["mesh"]) if entity in PropPlacer.MOUNTAIN_MODELS else part["mesh"]
 			var xforms: Array = []
 			for pl: Dictionary in list:
-				var xf := Transform3D(Basis(Vector3.UP, pl["yaw"]).scaled(Vector3.ONE * pl["scale"]), pl["pos"])
+				var s: float = pl["scale"]
+				var size := Vector3(s, s * float(pl.get("squash", 1.0)), s)
+				var xf := Transform3D(Basis(Vector3.UP, pl["yaw"]).scaled(size), pl["pos"])
 				xforms.append(xf * (part["xform"] as Transform3D))
 			var groups := chunks(mesh, xforms)
 			for g in groups.size():
