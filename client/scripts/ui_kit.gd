@@ -43,7 +43,7 @@ const HINTS := {
 	8: "Drag select  ·  RMB move  ·  A attack-move  ·  S stop  ·  1 Worker  ·  2 Trader  ·  3 Slinger  ·  4 Pikeman  ·  5 Champion  ·  B agora  ·  V farm  ·  N workshop  ·  M craftsman  ·  ` relations  ·  Esc help",
 	3: "Click a unit, then a tile to order  ·  Esc help",
 	6: "1 hero  ·  2 Thebes  ·  3 Exchange  ·  4 dock  ·  5 Athens  ·  F follow  ·  M whole map  ·  Arrows pan  ·  Wheel zoom  ·  Esc help",
-	5: "1-5 raise a price (Shift lowers)  ·  S ship (stop, with units picked)  ·  Z/X supply a city  ·  C caravan (right click to send it)  ·  G mercenary  ·  H cutthroat  ·  V festival  ·  O raw adamantium  ·  N/M sell a bar  ·  B boycott  ·  ` relations  ·  Esc help",
+	5: "1-5 prices (Shift lowers)  ·  S ship  ·  Z/X supply  ·  C caravan  ·  G/H hire  ·  V festival  ·  O raw ore  ·  L fire  ·  N/M sell bar  ·  B boycott  ·  ` relations  ·  Esc help",
 }
 
 

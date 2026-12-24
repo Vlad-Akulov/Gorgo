@@ -86,6 +86,7 @@ void Sim::nation_turn() {
 // Wood is carried up by whoever stands at the shrine; Brutes who reach the altar are taken.
 void Sim::tick_great_works(float dt) {
     const WorldEventConfig& c = config_.world_events;
+    if (pigs()) return;  // a pig hauls no wood, stands to no muster and is no sacrifice
     for (Deal& d : deals_) {
         if (!d.active || d.terms.task < PactTask::ShrineWood) continue;
         const Vec2 site = work_site(d.terms.task);

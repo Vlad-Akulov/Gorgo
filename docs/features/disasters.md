@@ -18,7 +18,8 @@ wide, with a ford every 13 tiles. Where they run is rolled per match.
 
 Ten seconds' warning, then for 50 s everyone above ground, of every side, is a pig.
 
-- Pigs walk (5.5 m/s) and nothing else: no fighting, no work, no building, no tower or mine. The Spartan can run and
+- Pigs walk (5.5 m/s) and nothing else: no fighting, no work, no building, no tower or mine, no lighting or putting
+  out watch-fires, no progress on a great work. The Spartan can run and
   jump at 60% pace. Each pig wears a collar in its side's colour.
 - Monsters appear 45 m from each side's people and feed on whoever is nearest (4.6 m/s, so a pig that is kept moving
   gets away). Two bites finish a soldier; they stop 2 s over each.

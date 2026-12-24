@@ -219,6 +219,24 @@ TEST(poseidons_rivers_are_marked_first_stay_and_cut_nothing_off) {
     }
 }
 
+TEST(circes_pigs_light_no_watch_fires) {
+    SimConfig cfg;
+    cfg.world_events.first_s = 1000.0f;
+    Sim sim(load_map(), cfg);
+    sim.add_player(Faction::Sparta, "a", false);
+    const uint8_t th = sim.add_player(Faction::Thebes, "b", false);
+    sim.begin_match();
+    CHECK(!sim.beacons().empty());
+    const Vec2 at = sim.beacons()[0].pos;
+    sim.start_world_event(WorldEventKind::CirceDraught);
+    const int warned = int((cfg.world_events.circe_warn_s + 0.5f) * 60.0f);
+    for (int t = 0; t < warned; ++t) sim.tick();
+    for (int i = 0; i < 6; ++i) sim.spawn_unit_for_tests(th, UnitKind::Shieldwall, at + Vec2{float(i % 3), float(i / 3)});
+    for (int t = 0; t < 30 * 60; ++t) sim.tick();
+    CHECK(sim.pigs());
+    CHECK(!sim.beacons()[0].lit);
+}
+
 TEST(circes_draught_turns_everyone_to_pigs_that_can_get_away) {
     SimConfig cfg;
     cfg.world_events.first_s = 1000.0f;
