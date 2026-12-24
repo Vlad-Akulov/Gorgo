@@ -143,7 +143,7 @@ struct WorldEventConfig {
     int feast_hero_bite = 20;
     int shrine_wood = 50;          // great works: the wood the far shrine wants,
     float shrine_wood_per_s = 2.0f;  // handed over by each Worker or Trader standing there
-    float sacrifice_vow_s = 900.0f;  // three Brutes cost three bars of adamantium: five minutes could never raise them
+    float sacrifice_vow_s = 3600.0f;  // the rest of the match: each of the three Brutes costs a bar, and bars are rare
     int sacrifice_brutes = 3;
     int muster_pikes = 4;          // Athens: this many Pikemen at the far shrine at once
     int muster_speed_pct = 135;    // ...and then everyone of theirs walks this fast

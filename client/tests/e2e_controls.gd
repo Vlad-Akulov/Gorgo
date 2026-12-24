@@ -193,7 +193,8 @@ func deals() -> void:
 		if before.is_valid():
 			before.call()
 		var rows: Array = net.world.get("objectives", [])
-		rows.append([99999, 9, net.me_player, 101, 80, 0, 0])
+		var terms := (1 << 5) | (5 << 10) | (10 << 20)  # a whole pact: 5 kills for 10%% more damage (deal_popup.terms)
+		rows.append([99999, 9, net.me_player, terms / 100.0, 80, 0, 0])
 		net.world["objectives"] = rows
 	await frames(20)
 	for pair in [[KEY_ENTER, 200, "Enter takes a pact"], [KEY_BACKSLASH, 201, "\\ passes a pact"]]:

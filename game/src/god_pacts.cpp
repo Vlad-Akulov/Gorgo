@@ -22,6 +22,38 @@ int Sim::boon(uint8_t player, PactBoon boon) const {
     return sum;
 }
 
+// The most of a task that can be asked now: what the board holds. 0: not asked at all.
+int Sim::pact_most(uint8_t player, const TaskPrice& p) const {
+    int room = p.most;
+    switch (p.task) {
+        case PactTask::Standards: {  // only while there is one to raze
+            int standing = 0;
+            for (const auto& [id, b] : buildings_) standing += b.kind == BuildingKind::Standard;
+            room = standing;
+            break;
+        }
+        case PactTask::Douse:  // only while a beacon burns
+            room = int(std::count_if(beacons_.begin(), beacons_.end(), [](const Beacon& b) { return b.lit; }));
+            break;
+        case PactTask::Soldiers: {  // only once there is an army to cut into
+            int soldiers = 0;
+            for (const auto& [id, u] : units_)
+                soldiers += u.hp > 0 && u.owner != player && u.kind != UnitKind::Worker && u.kind != UnitKind::Trader;
+            room = soldiers >= kPactMinSoldiers ? soldiers : 0;
+            break;
+        }
+        case PactTask::Raise:
+            if (players_[player].faction == Faction::Merchants) {  // caravans and blades have their own limits
+                int caravans = 0;
+                for (const auto& [id, u] : units_) caravans += u.owner == player && u.hp > 0 && u.kind == UnitKind::Trader;
+                room = config_.merchants.max_caravans - caravans + config_.merchants.max_guards - merchant_.guards - int(returns_.size());
+            }
+            break;
+        default: break;
+    }
+    return std::clamp(room, 0, p.most);
+}
+
 // The boon first, among those the seat can still take more of, then a task of the same worth. The Descent's task (the
 // Labyrinth's treasures) needs a Labyrinth.
 std::optional<PactTerms> Sim::roll_pact(uint8_t player) {
@@ -36,11 +68,9 @@ std::optional<PactTerms> Sim::roll_pact(uint8_t player) {
     std::vector<const BoonPrice*> boons;
     for (const BoonPrice& p : kBoonPrices)
         if (p.who == f && this->boon(player, p.boon) + p.step <= p.most) boons.push_back(&p);
-    int standing = 0;  // the Spartan's Standards: a razing is only asked for while there is one to raze
-    for (const auto& [id, bld] : buildings_) standing += bld.kind == BuildingKind::Standard;
     std::vector<const TaskPrice*> tasks;
     for (const TaskPrice& p : kTaskPrices)
-        if (p.who == f && (p.task != PactTask::Loot || !portals_.empty()) && (p.task != PactTask::Standards || standing > 0)) tasks.push_back(&p);
+        if (p.who == f && (p.task != PactTask::Loot || !portals_.empty()) && pact_most(player, p) > 0) tasks.push_back(&p);
     if (boons.empty() || tasks.empty()) return std::nullopt;
     const BoonPrice& b = *boons[draw(boons.size())];
     const float size = float(kPactPointsMin + 10 * int(draw((kPactPointsMax - kPactPointsMin) / 10 + 1)));
@@ -51,9 +81,10 @@ std::optional<PactTerms> Sim::roll_pact(uint8_t player) {
     };
     const TaskPrice& task = *tasks[draw(tasks.size())];
     t.task = task.task;
-    t.goal = std::clamp(int(std::lround(float(amount_for(size)) * b.points / task.points)), 1, task.most);
+    const int most = pact_most(player, task);
+    t.goal = std::clamp(int(std::lround(float(amount_for(size)) * b.points / task.points)), 1, most);
     if (t.goal >= 20) t.goal = (t.goal + 2) / 5 * 5;
-    if (task.task == PactTask::Standards) t.goal = std::min(t.goal, standing);
+    t.goal = std::min(t.goal, most);
     t.amount = amount_for(float(t.goal) * task.points);  // tasks come in bigger lumps than boons: the boon is matched to it
     return t;
 }
@@ -190,9 +221,7 @@ void Sim::tick_deals(float dt) {
     }
 }
 
-// What the Spartan sells to `buyer` pays it back with interest while Hermes' Road is theirs.
-void Sim::sale_to(Player& buyer, double paid) {
-    if (blessed(buyer.index, PactBoon::SalesGold)) buyer.bronze += paid * boon(buyer.index, PactBoon::SalesGold) / 100.0;
-}
+// A sale of the seat's own (at the port, a post, or a ship home) pays more while Hermes' Road is theirs.
+int Sim::sale_pay(uint8_t player, int pay) const { return pay * (100 + boon(player, PactBoon::SalesGold)) / 100; }
 
 }  // namespace gorgo::game
