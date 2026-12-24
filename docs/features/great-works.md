@@ -14,7 +14,7 @@ costs nothing beyond what was already paid.
 | Athens | Hermes' Sandals | 4 Pikemen standing together at the shrine farthest from Athens | everyone of theirs walks 35% faster |
 | Corinth | The Cyclopes' Oath | 3 hired blades led to the shrine farthest from the counter, where they are gone | two Cyclopes: five times the health and three times the blow of a mercenary |
 | Sparta | The Titan's Bargain | the Spartan stands 10 s at the shrine farthest from his camp | half his health for good, and his javelins hit twice as hard. He keeps his shield |
-| Thebes | Ares' Sure Bolts | 3 Brutes led to the altar in front of Athens, where they are gone. 15 minutes, offered once Thebes have a Pit | ballistas reach twice as far; their bolts follow the Spartan (a shield or a wall still stops them) |
+| Thebes | Ares' Sure Bolts | 3 Brutes led to the altar in front of Athens, where they are gone. No time limit (each Brute costs a bar, and bars are rare), offered once Thebes have a Pit | ballistas reach twice as far; their bolts follow the Spartan (a shield or a wall still stops them) |
 
 | Athens | The Long Walls | 6 Arms carried to the shrine farthest from Athens by Workers or Traders | a square of rock rises 40 m round the city, with an 8 m gate in the middle of each side, for good |
 | Corinth | Sisyphus' Trick | 100 silver handed over by hired blades at the shrine farthest from the counter | every hired blade of theirs that falls is back at the counter 20 s later (a Cyclops as a Cyclops) |

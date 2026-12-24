@@ -15,7 +15,7 @@ const TASKS := ["Slay %d beasts or monsters", "Slay %d enemy soldiers", "Put out
 	"Send Workers or Traders to the shrine marked on your map with %d Arms", "Send your hired guards or cutthroats to the shrine marked on your map to hand over %d silver", "Lay %d pelts at your great work's shrine (follow its marker)"]
 const BOONS := [["Artemis' Hunt", "every shot looses %d more javelin or arrow, every cut is followed by another"], ["Ares' Wrath", "your blows and javelins do %d%% more damage"],
 	["Athena's Aegis", "you take %d%% less damage"], ["Asclepius' Vigour", "you have %d%% more health"], ["Hestia's Hearth", "room for %d more people"],
-	["Hermes' Road", "what the Spartan sells you earns you %d%% of its price back"], ["Ares' Banner", "your soldiers have %d%% more health"],
+	["Hermes' Road", "what you sell at the port and the posts pays %d%% more"], ["Ares' Banner", "your soldiers have %d%% more health"],
 	["Hephaestus' Forge", "your Workshops work %d%% faster"], ["Poseidon's Tide", "your caravans and guards move %d%% faster"],
 	["The Builders' Road", "a new trade post stands by that shrine, and every one of yours who falls gives back what they cost"],
 	["Ares' Sure Bolts", "your ballistas reach twice as far and their bolts follow the Spartan"],
@@ -43,8 +43,8 @@ static func terms(o: Array) -> Dictionary:
 
 const CURSE := {Net.FACTION_SPARTA: "you are slowed", Net.FACTION_THEBES: "your income is halved for a while", Net.FACTION_ATHENS: "your income is halved for a while", Net.FACTION_MERCHANTS: "prices rise for a while"}
 const TASK_S := 300.0  # GodConfig.deal_vow_s
-const LONG_TASK := 11  # the sacrifice: three Brutes take far longer to raise (WorldEventConfig.sacrifice_vow_s)
-const LONG_TASK_S := 900.0
+const LONG_TASK := 11  # the sacrifice: no time limit short of the match's end (WorldEventConfig.sacrifice_vow_s)
+const LONG_TASK_S := 3600.0
 const OFFER_S := 40.0  # GodConfig.deal_offer_s
 
 var _panel: PanelContainer  # the offer
@@ -114,6 +114,11 @@ static func _window(o: Array) -> float:
 	return LONG_TASK_S if (int(round(float(o[3]) * 100.0)) & 31) == LONG_TASK else TASK_S
 
 
+## The time left on a task, in words; nothing for one that has no real limit.
+static func _left(s: int) -> String:
+	return "" if s > int(TASK_S) else ", %d s left" % s
+
+
 func _icon(row: Control) -> Button:
 	var b := IconButton.new()
 	b.about = func() -> Dictionary: return _about.get(b, {})
@@ -154,14 +159,14 @@ func _process(_dt: float) -> void:
 		var task := row.get_child(0) as Button
 		var boon := row.get_child(1) as Button
 		task.set_symbol(p.task_symbol)
-		task.set_key("%d s" % under[i][2])
+		task.set_key("%d s" % under[i][2] if under[i][2] <= int(TASK_S) else "")
 		task.set_badge("%d/%d" % [under[i][1], p.goal])
 		boon.set_symbol(p.boon_symbol)
 		boon.set_badge(p.amount)
 		boon.self_modulate = Color(1, 1, 1, 0.65)  # not won yet
-		_about[task] = {"title": "Task", "body": "%s: %d of %d, %d s left." % [p.task, under[i][1], p.goal, under[i][2]]}
+		_about[task] = {"title": "Task", "body": "%s: %d of %d%s." % [p.task, under[i][1], p.goal, _left(under[i][2])]}
 		_about[boon] = {"title": p.name, "body": "When the task is done: %s." % p.boon}
-		words.append("%s: %s\n   %d / %d, %d s left" % [p.name, p.task, under[i][1], p.goal, under[i][2]])
+		words.append("%s: %s\n   %d / %d%s" % [p.name, p.task, under[i][1], p.goal, _left(under[i][2])])
 	while _won.get_child_count() < won.size():
 		_icon(_won)
 	for i in _won.get_child_count():
@@ -189,7 +194,7 @@ func _process(_dt: float) -> void:
 		var p := terms(offer)
 		var gods := (int(offer[5]) & 4) != 0
 		var left := int(ceil(float(offer[4]) / 100.0 * OFFER_S))
-		var body := "%s within %d minutes." % [p.task, int(_window(offer) / 60.0)]
+		var body: String = "%s, any time before the match ends." % p.task if _window(offer) == LONG_TASK_S else "%s within %d minutes." % [p.task, int(_window(offer) / 60.0)]
 		var why: String = "If you take it and fail, %s." % CURSE.get(int(Net.me_faction), "you are cursed") if gods else ""
 		_task_icon.set_symbol(p.task_symbol)
 		_task_icon.set_badge(str(p.goal))

@@ -72,7 +72,7 @@ void Sim::tick_merchants(float dt) {
             if (p.faction == Faction::Merchants) pact_progress(p.index, PactTask::Cargo, 5);
         if (cargo != Import::Silver && land_import(cargo)) continue;
         for (Player& p : players_)
-            if (p.faction == Faction::Merchants) p.bronze += std::max(0.0, double(m.ship_pay + share) * double(lean_mult(p.index)) - owed);
+            if (p.faction == Faction::Merchants) p.bronze += std::max(0.0, double(sale_pay(p.index, m.ship_pay + share)) * double(lean_mult(p.index)) - owed);
         const bool lean = lean_left_ > 0 && !gods_spare_side(Faction::Merchants);
         const double profit = double(m.ship_pay + share) * (lean ? double(config_.gods.harvest_income_pct) / 100.0 : 1.0) - double(m.ship_cost);
         merchant_.earned += profit;
