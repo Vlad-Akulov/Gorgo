@@ -42,7 +42,7 @@ void GameServer::maze_reset() {
     sim_->set_maze_pits(std::move(pits));
     const std::vector<Vec2> dens = maze_->dens();
     maze_dens_.clear();
-    for (size_t i = 0; i < dens.size(); ++i) maze_dens_.push_back(sim_->add_maze_beast(dens[i], i % 2 ? 2 : 3));  // lions and werewolves
+    for (size_t i = 0; i < dens.size(); ++i) maze_dens_.push_back(sim_->add_maze_beast(dens[i], kSpartos));  // the Labyrinth's own: nothing from the surface
 }
 
 void GameServer::maze_rebuild() {

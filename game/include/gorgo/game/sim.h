@@ -1018,6 +1018,9 @@ private:
     bool tick_monster_move(Beast& b, const Hero* prey, const Unit* meat, float dt);  // a chimera's fire, a manticore's tail; true: it stands to do it
     void roll_rock(Beast& b, float dt);
     void fly_quills(Beast& b, float dt);
+    bool tick_spartos(Beast& b, const Hero* prey, const Unit* meat, float dt);  // the leaping chop
+    void tick_pile(Beast& b, float dt);                                          // lying as bones, until bashed or risen
+    void scatter_bones(Beast& b, uint8_t by);
     void snatch(Beast& b, const Hero& h);  // the cyclops's boulder on its way
     bool tick_flier(Beast& b, const Hero* prey, const Unit* meat, float dt);  // a harpy's or griffin's swoop
     void launch_at_hero(const Hero& h, Vec2 from, float from_height, uint8_t owner, uint8_t code, int damage, float lead, int kleos_pct, bool armored);

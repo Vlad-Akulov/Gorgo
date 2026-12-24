@@ -754,6 +754,8 @@ TEST(maze_every_visit_is_to_a_new_labyrinth_with_the_taken_vaults_still_empty) {
     bool in_a_den = false;
     for (const Vec2 den : host.dens()) in_a_den = in_a_den || distance(den, beast.home) < 0.1f;
     CHECK(in_a_den && beast.hp > 0);
+    for (const auto& [id, b] : sim.beasts())  // nothing from the surface lives down here
+        CHECK(!in_maze(b.home) || b.kind == kSpartos);
 }
 
 TEST(maze_units_below_keep_their_footing_and_way_out_through_a_rebuild) {
