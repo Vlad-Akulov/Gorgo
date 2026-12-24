@@ -44,6 +44,7 @@ const SCARCE_UNIT := {1: [2, 0], 2: [1, 2], 3: [4, 3, 1], 4: [2, 0], 5: [3, 1], 
 const RICH_UNIT := {1: [15, 0], 2: [30, 10], 3: [60, 20], 4: [12, 0], 5: [40, 13], 6: [70, 23], 7: [25, 0], 9: [70, 0], 10: [80, 26]}
 const BUILD_NAMES := {2: "tooth field", 3: "tower", 4: "sawmill", 5: "barracks", 6: "pit", 7: "farm", 8: "workshop", 9: "tannery", 10: "craftsman"}
 const ATHENS_NAMES := {2: "agora", 7: "farm", 8: "workshop", 9: "tannery", 10: "craftsman"}
+const Heading := preload("res://scripts/heading.gd")
 var athens := false  # we are the Athens seat: same view, its own buildings and troops
 const BUILD_TINT := {7: Color(0.55, 0.75, 0.3), 8: Color(0.8, 0.55, 0.25), 4: Color(0.62, 0.42, 0.22), 5: Color(0.85, 0.3, 0.25), 6: Color(0.35, 0.3, 0.4), 9: Color(0.6, 0.45, 0.3), 10: Color(0.55, 0.62, 0.72)}
 const MAKES := {2: [1, 4, 7], 5: [2, 5], 6: [3, 6, 10], 8: [9, 3]}  # which troops each building raises (tiered economy)
@@ -744,8 +745,14 @@ func _trade_mark(key: String, color: Color, radius: float, height: float, pos: V
 	var mark := _trade_marks[key] as Node3D
 	var from := mark.position
 	mark.position = Vector3(pos.x, _gy(pos.x, pos.y) if entity != "" else 0.0, pos.y)
-	if entity != "" and turns and from.distance_to(mark.position) > 0.05 and from != Vector3.ZERO:
-		mark.rotation.y = atan2(-(mark.position.x - from.x), -(mark.position.z - from.z))
+	if entity == "":
+		return
+	if not mark.has_meta("heading"):
+		mark.set_meta("heading", {})
+	var way := Heading.step(mark.get_meta("heading"), mark.position, Time.get_ticks_msec())
+	if turns and not is_nan(way):
+		mark.rotation.y = way
+	if turns and from.distance_to(mark.position) > 0.001 and from != Vector3.ZERO:  # it walks however short the step
 		if entity == "gods_giant":
 			UnitMotion.stride(mark.get_child(0) as Node3D, from.distance_to(mark.position))
 		elif mark.get_child(0).has_meta("legs"):
