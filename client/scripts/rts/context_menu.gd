@@ -332,7 +332,7 @@ func _merchants(what: String) -> Dictionary:
 	if not (panel is CanvasLayer and "festival_button" in panel):
 		return {}
 	var mirror := func(symbol: String, b: Button) -> Dictionary:
-		return _row(symbol, b.text, func(): b.pressed.emit(), false, b.tooltip_text if b.disabled else "")
+		return _row(symbol, str(b.get_meta("label", "")), func(): b.pressed.emit(), false, str(b.get_meta("why", "")))
 	var title := ""
 	var note := ""
 	var rows := []

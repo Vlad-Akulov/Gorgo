@@ -16,13 +16,17 @@ const IMPORT_COST := 100
 const FIRE_COST := 4  # AdamantConfig in tannery.h
 const ORE_COST := 4       # AdamantConfig in tannery.h
 const BAR_SALE := 10
+const IconButton := preload("res://scripts/ui/icon_button.gd")
+const IconText := preload("res://scripts/icon_text.gd")
+const GROUP_SYMBOLS := ["plates", "march", "bow", "goods", "port"]
+const WEAPON_SYMBOL := "swords"
 const IMPORTS := [["Z", "Arms ship for Thebes", "4 Arms for their doctrines"], ["X", "Timber ship for Athens", "6 timber: their Workshops make double"]]
 
 var view
 var deed_label: Label
 var status_label: Label
 var hint_label: Label
-var price_labels := []
+var price_tiles := []
 var _boycott: Button
 var withhold_buttons := {}  # bit -> Button
 var ship_button: Button
@@ -57,75 +61,51 @@ func _ready() -> void:
 	panel.add_child(col)
 	deed_label = _label("", UiKit.FONT_SMALL, UiKit.MUTED)
 	col.add_child(deed_label)
+	var prices := HBoxContainer.new()  # one column a price: what it is, its percent, and less or more
+	col.add_child(prices)
 	for g in range(5):
-		var row := HBoxContainer.new()
-		var minus := Button.new()
-		minus.text = "-"
-		minus.custom_minimum_size = Vector2(30, 0)
-		minus.tooltip_text = "Lower this price by 10%% (Shift+%d)" % (g + 1)
-		minus.pressed.connect(_nudge.bind(g + 1, -10))
-		var plus := Button.new()
-		plus.text = "+"
-		plus.custom_minimum_size = Vector2(30, 0)
-		plus.tooltip_text = "Raise this price by 10%% (%d)" % (g + 1)
-		plus.pressed.connect(_nudge.bind(g + 1, 10))
-		var lab := _label("", 15, Color.WHITE)
-		lab.custom_minimum_size = Vector2(230, 0)
-		price_labels.append(lab)
-		row.add_child(minus)
-		row.add_child(plus)
-		row.add_child(lab)
-		col.add_child(row)
-	var boycott := Button.new()
-	_boycott = boycott
-	boycott.text = "B  Boycott a good (costs you sales)"
-	boycott.toggle_mode = true
-	col.add_child(boycott)
+		var column := VBoxContainer.new()
+		prices.add_child(column)
+		var tile := IconButton.new(str(g + 1), _price_card.bind(g))
+		tile.set_symbol(GROUP_SYMBOLS[g])
+		tile.pressed.connect(func() -> void: _nudge(g + 1, -10 if Input.is_key_pressed(KEY_SHIFT) else 10))
+		column.add_child(tile)
+		price_tiles.append(tile)
+		var pair := HBoxContainer.new()
+		column.add_child(pair)
+		for step: Array in [["-", -10], ["+", 10]]:
+			var b := Button.new()
+			b.text = step[0]
+			b.custom_minimum_size = Vector2(32, 0)
+			b.tooltip_text = "%s this price by 10%%" % ("Lower" if step[1] < 0 else "Raise")
+			b.pressed.connect(_nudge.bind(g + 1, step[1]))
+			pair.add_child(b)
+	var grid := GridContainer.new()  # everything else the counter does
+	grid.columns = 5
+	col.add_child(grid)
+	_boycott = _tile(grid, "B", "no", Callable())
+	_boycott.toggle_mode = true
+	_note_row(_boycott, "Boycott a good", "Refuse to sell something; it costs you sales.")
 	var wrow := HFlowContainer.new()
-	wrow.custom_minimum_size = Vector2(310, 0)
+	wrow.custom_minimum_size = Vector2(350, 0)
 	wrow.visible = false
-	boycott.toggled.connect(func(on: bool) -> void: wrow.visible = on)
+	_boycott.toggled.connect(func(on: bool) -> void: wrow.visible = on)
 	col.add_child(wrow)
 	for bit in [3, 4, 5, 0, 1, 2]:
-		var b := Button.new()
+		var b := _tile(wrow, "" if bit > 2 else str(bit + 1), GROUP_SYMBOLS[{3: 0, 4: 1, 5: 3}[bit]] if bit > 2 else WEAPON_SYMBOL, _toggle.bind(bit))
 		b.toggle_mode = true
-		b.pressed.connect(_toggle.bind(bit))
-		wrow.add_child(b)
 		withhold_buttons[bit] = b
-	ship_button = Button.new()
-	ship_button.pressed.connect(_ship)
-	col.add_child(ship_button)
+	ship_button = _tile(grid, "S", "port", _ship)
 	for i in IMPORTS.size():
-		var ib := Button.new()
-		ib.pressed.connect(_import.bind(i + 1))
-		col.add_child(ib)
-		import_buttons.append(ib)
-	caravan_button = Button.new()
-	caravan_button.pressed.connect(_caravan)
-	col.add_child(caravan_button)
-	guard_button = Button.new()
-	guard_button.pressed.connect(_guard)
-	col.add_child(guard_button)
-	knife_button = Button.new()
-	knife_button.pressed.connect(_knife)
-	col.add_child(knife_button)
-	festival_button = Button.new()
-	festival_button.pressed.connect(_festival)
-	col.add_child(festival_button)
-	ore_button = Button.new()
-	ore_button.pressed.connect(_ore)
-	col.add_child(ore_button)
-	fire_button = Button.new()
-	fire_button.pressed.connect(_fire)
-	col.add_child(fire_button)
-	var sales := HBoxContainer.new()
-	col.add_child(sales)
+		import_buttons.append(_tile(grid, IMPORTS[i][0], "arms" if i == 0 else "wood", _import.bind(i + 1)))
+	caravan_button = _tile(grid, "C", "goods", _caravan)
+	guard_button = _tile(grid, "G", "guard", _guard)
+	knife_button = _tile(grid, "H", "swords", _knife)
+	festival_button = _tile(grid, "V", "kleos", _festival)
+	ore_button = _tile(grid, "O", "adamant", _ore)
+	fire_button = _tile(grid, "L", "offering", _fire)
 	for i in 2:
-		var sb := Button.new()
-		sb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		sb.pressed.connect(_sell.bind(i + 1))
-		sales.add_child(sb)
-		sell_buttons.append(sb)
+		sell_buttons.append(_tile(grid, ["N", "M"][i], "silver", _sell.bind(i + 1)))
 	status_label = _label("", 14, Color(1, 0.85, 0.6))
 	col.add_child(status_label)
 	hint_label = _label("Every 6 Silver of profit is a Kleos.", UiKit.FONT_SMALL, UiKit.MUTED)
@@ -133,6 +113,32 @@ func _ready() -> void:
 	hint_label.custom_minimum_size = Vector2(310, 0)
 	col.add_child(hint_label)
 	_age_label = hint_label
+
+func _tile(row: Control, key_name: String, symbol: String, act: Callable) -> Button:
+	var b := IconButton.new(key_name)
+	b.about = func() -> Dictionary: return b.get_meta("card", {})
+	b.set_symbol(symbol)
+	if act.is_valid():
+		b.pressed.connect(act)
+	row.add_child(b)
+	return b
+
+## What a counter button says when hovered, and when its key is pressed while it is greyed.
+func _note_row(b: Button, label: String, body: String, why: String = "") -> void:
+	b.set_meta("label", "%s  %s" % [b.key_text(), label])
+	b.set_meta("why", why)
+	b.set_meta("card", {"title": label, "key": b.key_text(), "body": body, "why": why})
+	b.set_blocked(why != "")
+
+func _price_card(g: int) -> Dictionary:
+	return {"title": GROUPS[g], "key": str(g + 1), "body": "Your price: %d%%. Click raises it, Shift+click lowers it." % _price(g)}
+
+func _price(g: int) -> int:
+	var me: Dictionary = view.me()
+	var price: Array = me.get("price", [100, 100, 100]).duplicate()
+	price.append(int(me.get("goods_price", 100)))
+	price.append(int(me.get("harbour_price", 100)))
+	return int(price[g]) if price.size() > g else 100
 
 func _label(t: String, size: int, c: Color) -> Label:
 	var l := Label.new()
@@ -162,67 +168,55 @@ func _process(dt: float) -> void:
 		_look = 0.0
 	var match_d: Dictionary = view._world.get("match", {}) if view._world is Dictionary else {}
 	deed_label.text = "Profit Kleos  %d / %d" % [int(me.get("kleos", 0)), int(match_d.get("goal", 180))]
-	var price: Array = me.get("price", [100, 100, 100])
-	var goods_price := int(me.get("goods_price", 100))
-	price.append(goods_price)
-	price.append(int(me.get("harbour_price", 100)))
 	for g in range(5):
-		price_labels[g].text = "%d  %s  %d%%" % [g + 1, GROUPS[g], int(price[g]) if price.size() > g else 100]
+		price_tiles[g].set_badge("%d%%" % _price(g))
 	var wh := int(me.get("withheld", 0))
 	for bit in withhold_buttons:
 		var b: Button = withhold_buttons[bit]
 		b.button_pressed = (wh >> bit) & 1 == 1
-		b.text = (GROUPS[0] if bit == 3 else (GROUPS[1] if bit == 4 else (GROUPS[3] if bit == 5 else _weapon_name(bit))))
+		var good: String = GROUPS[0] if bit == 3 else (GROUPS[1] if bit == 4 else (GROUPS[3] if bit == 5 else _weapon_name(bit)))
+		b.self_modulate = Color(2.0, 0.6, 0.5) if b.button_pressed else Color.WHITE  # (red while boycotted)
+		b.set_meta("card", {"title": good, "body": "Boycotted: you do not sell it." if b.button_pressed else "Click to boycott."})
 	var ships := int(me.get("ships", 0))
 	var credit := silver < SHIP_COST and ships == 0  # never stuck: one ship may sail on credit
-	ship_button.text = "S  Send a ship on credit (pays back 40+)" if credit else "S  Send a ship (%d Silver, pays 120+)  %d/2 at sea" % [SHIP_COST, ships]
-	ship_button.disabled = ships >= 2 or (silver < SHIP_COST and not credit)
-	ship_button.tooltip_text = _why("Both ships are at sea." if ships >= 2 else "", SHIP_COST, silver) if ship_button.disabled else "Pays 2 more for each good brought to the port while it is out (up to 40)."
+	var no_ship := _why("Both ships are at sea." if ships >= 2 else "", 0 if credit else SHIP_COST, silver)
+	_note_row(ship_button, "Send a ship on credit (pays back 40+)" if credit else "Send a ship (%d Silver, pays 120+)" % SHIP_COST,
+			"Pays 2 more for each good brought to the port while it is out (up to 40). %d of 2 at sea." % ships, no_ship)
+	ship_button.set_badge("%d/2" % ships)
 	for i in IMPORTS.size():
-		var ib := import_buttons[i]
-		ib.text = "%s  %s (%d Silver, +8 Kleos)" % [IMPORTS[i][0], IMPORTS[i][1], IMPORT_COST]
-		ib.disabled = ships >= 2 or silver < IMPORT_COST
-		ib.tooltip_text = _why("Both ships are at sea." if ships >= 2 else "", IMPORT_COST, silver) if ib.disabled else "The ship brings %s. You earn the Kleos, not the Silver." % IMPORTS[i][2]
+		_note_row(import_buttons[i], "%s (%d Silver, +8 Kleos)" % [IMPORTS[i][1], IMPORT_COST], "The ship brings %s. You earn the Kleos, not the Silver." % IMPORTS[i][2],
+				_why("Both ships are at sea." if ships >= 2 else "", IMPORT_COST, silver))
 	var caravans := 0
 	var guards := 0  # counted here: `me.guards` on the wire stops at 3, one short of the four allowed
 	for u in view._world.get("units", []) if view._world is Dictionary else []:
 		if int(u[8]) == int(view.net.me_player):
 			caravans += 1 if int(u[5]) == 7 else 0
 			guards += 1 if int(u[5]) in [8, 11] else 0
-	caravan_button.text = "C  Raise a caravan (%d Silver)  %d/3 on the road" % [CARAVAN_COST, caravans]
-	caravan_button.disabled = caravans >= 3 or silver < CARAVAN_COST
-	caravan_button.tooltip_text = _why("Three caravans are already on the road." if caravans >= 3 else "", CARAVAN_COST, silver)
+	_note_row(caravan_button, "Raise a caravan (%d Silver)" % CARAVAN_COST, "%d of 3 on the road." % caravans, _why("Three caravans are already on the road." if caravans >= 3 else "", CARAVAN_COST, silver))
+	caravan_button.set_badge("%d/3" % caravans)
 	var full := "You have all %d hired blades." % MAX_HIRED if guards >= MAX_HIRED else ""
-	guard_button.text = "G  Hire a mercenary (%d Silver)  %d/%d" % [GUARD_COST, guards, MAX_HIRED]
-	guard_button.disabled = full != "" or silver < GUARD_COST
-	guard_button.tooltip_text = _why(full, GUARD_COST, silver)
-	knife_button.text = "H  Hire a cutthroat (%d Silver)" % KNIFE_COST
-	knife_button.disabled = full != "" or silver < KNIFE_COST
-	knife_button.tooltip_text = _why(full, KNIFE_COST, silver)
+	_note_row(guard_button, "Hire a mercenary (%d Silver)" % GUARD_COST, "%d of %d hired blades." % [guards, MAX_HIRED], _why(full, GUARD_COST, silver))
+	guard_button.set_badge("%d/%d" % [guards, MAX_HIRED])
+	_note_row(knife_button, "Hire a cutthroat (%d Silver)" % KNIFE_COST, "A blade for hire that strikes from hiding.", _why(full, KNIFE_COST, silver))
 	var festival := int(match_d.get("festival", 0))
 	var price_now := FESTIVAL_COST + 50 * mini(int(me.get("festivals", 0)), 4)  # each costs more than the last
-	festival_button.text = "V  Festival: about %d s left" % festival if festival > 0 else "V  Hold a festival (%d Silver)" % price_now
-	festival_button.disabled = festival > 0 or silver < price_now
-	festival_button.tooltip_text = _why("A festival is on." if festival > 0 else "", price_now, silver) if festival_button.disabled else "For 90 s the cities' Grain sells for double at the port, and every 2 brought is a Kleos for you."
+	_note_row(festival_button, "Festival: about %d s left" % festival if festival > 0 else "Hold a festival (%d Silver)" % price_now,
+			"For 90 s the cities' Grain sells for double at the port, and every 2 brought is a Kleos for you.", _why("A festival is on." if festival > 0 else "", price_now, silver))
+	festival_button.set_badge("%ds" % festival if festival > 0 else "")
 	var bars := int(me.get("adamant", 0))
 	var dock := int(me.get("ore_dock", 0))
 	var due := int(me.get("ore_due", 0))
 	var no_ore := "A ship is already bringing one." if due > 0 else ("Two raw ores are waiting at the dock already." if dock >= 2 else "")
-	ore_button.text = "O  Order raw adamantium (%d Silver)" % ORE_COST
-	ore_button.disabled = no_ore != "" or silver < ORE_COST
-	ore_button.tooltip_text = _why(no_ore, ORE_COST, silver) if ore_button.disabled else "It lands at the dock in 30 s. Send a caravan to Athens' Craftsman with it."
+	_note_row(ore_button, "Order raw adamantium (%d Silver)" % ORE_COST, "It lands at the dock in 30 s. Send a caravan to Athens' Craftsman with it.", _why(no_ore, ORE_COST, silver))
 	var burning := int(me.get("fire_left", 0))
 	var at_dock := int(me.get("fire_dock", 0)) != 0
 	var landing := int(me.get("fire_due", 0))
 	var no_fire := "A ship is already bringing one." if landing > 0 else ("A sacred fire is waiting at the dock already." if at_dock else "")
-	fire_button.text = "L  Order the sacred fire (%d Silver)" % FIRE_COST
-	fire_button.disabled = no_fire != "" or silver < FIRE_COST
-	fire_button.tooltip_text = _why(no_fire, FIRE_COST, silver) if fire_button.disabled else "It lands at the dock in 30 s. Right click Thebes' Pit with a caravan to take it there."
+	_note_row(fire_button, "Order the sacred fire (%d Silver)" % FIRE_COST, "It lands at the dock in 30 s. Right click Thebes' Pit with a caravan to take it there.", _why(no_fire, FIRE_COST, silver))
 	for i in 2:
-		var sb := sell_buttons[i]
-		sb.text = "%s  Sell a bar to %s (%d)" % [["N", "M"][i], ["Thebes", "Athens"][i], BAR_SALE]
-		sb.disabled = bars <= 0
-		sb.tooltip_text = "You have no adamantium to sell." if sb.disabled else "They pay %d Silver for one bar." % BAR_SALE
+		var city: String = ["Thebes", "Athens"][i]
+		_note_row(sell_buttons[i], "Sell a bar to %s (%d)" % [city, BAR_SALE], "They pay %d Silver for one bar." % BAR_SALE, "You have no adamantium to sell." if bars <= 0 else "")
+		sell_buttons[i].set_badge(city.left(3))
 	var parts := []
 	if bars > 0: parts.append("adamantium %d" % bars)
 	if dock > 0: parts.append("%d raw ore at the dock" % dock)
@@ -315,7 +309,7 @@ func key(code: int) -> bool:
 		return false
 	var greyed: Button = {KEY_S: ship_button, KEY_C: caravan_button, KEY_G: guard_button, KEY_H: knife_button, KEY_V: festival_button, KEY_Z: import_buttons[0], KEY_X: import_buttons[1], KEY_O: ore_button, KEY_L: fire_button, KEY_N: sell_buttons[0], KEY_M: sell_buttons[1]}.get(code)
 	if greyed != null and greyed.disabled:
-		view.hud.toast(greyed.tooltip_text)
+		view.hud.toast(str(greyed.get_meta("why", "")))
 		return true
 	if code == KEY_S:
 		_ship()

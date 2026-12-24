@@ -714,7 +714,7 @@ func _test_merchants() -> void:
 	press(KEY_N, {"type": "trade", "act": 9, "a": 1}, "N sells Thebes a bar")
 	press(KEY_M, {"type": "trade", "act": 9, "a": 2}, "M sells Athens a bar")
 	for s in [["O  ", {"type": "trade", "act": 8}], ["L  ", {"type": "trade", "act": 10}], ["N  ", {"type": "trade", "act": 9, "a": 1}], ["M  ", {"type": "trade", "act": 9, "a": 2}]]:
-		click(button(p, s[0]), s[0])
+		click(_symbol(p, str(s[0]).strip_edges()), s[0])
 		expect("%sbutton" % s[0], sent_cmd(s[1]))
 	key(KEY_B)
 	expect("B opens the boycott", p._boycott.button_pressed)
@@ -733,7 +733,7 @@ func _test_merchants() -> void:
 		click(minus[g], "-")
 		expect("- button lowers price %d" % (g + 1), sent_cmd({"type": "trade", "act": 1, "a": g + 1, "b": 90}))
 	for s in [["S  ", 3], ["C  ", 5], ["G  ", 4]]:
-		click(button(p, s[0]), s[0])
+		click(_symbol(p, str(s[0]).strip_edges()), s[0])
 		expect("%sbutton" % s[0], sent_cmd({"type": "trade", "act": s[1]}))
 	var menu: Node = view.hud.get_node("ContextMenu")
 	for row in [["port", "S  ", {"type": "trade", "act": 3}], ["port", "Z  ", {"type": "trade", "act": 7, "a": 1}], ["port", "V  ", {"type": "trade", "act": 6}],
