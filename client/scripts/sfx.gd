@@ -356,8 +356,10 @@ func _minotaur_sounds(monsters: Array, dt: float) -> void:
 				play("hoof", at, 7.0)
 			_bull_mode = mode
 			continue
-		if hunting and _bull_mode != 1 and _bull_mode != 2:
+		if hunting and _bull_mode != 1 and _bull_mode != 2 and _bull_mode != 4:
 			play("bellow", at, 5.0)
+		elif mode == 2 and (_bull_mode == 1 or _bull_mode == 3):  # he was after you already, and now puts his head down: that is heard too
+			play("bellow", at, 5.0, 1.35)
 		_bull_mode = mode
 		if (int(mo[5]) & 1) == 0:  # standing still
 			_hoof_t = 0.0

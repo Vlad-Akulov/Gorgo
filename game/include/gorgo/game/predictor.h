@@ -83,7 +83,7 @@ private:
     float offset_z_ = 0;
     std::deque<Entry> history_;
     uint32_t next_seq_ = 1;
-    bool ready_ = false, alive_ = true;
+    bool ready_ = false, alive_ = true, stone_ = false;
     int speed_pct_ = 100;  // the server's latest slow for this hero (HeroState::slow_pct)
     float last_correction_ = 0, max_correction_ = 0;
 };

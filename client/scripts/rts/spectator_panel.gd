@@ -2,11 +2,13 @@ extends CanvasLayer
 # Spectating: an all-bot match, no fog, a free camera. The server sends everything public; this panel only jumps the camera.
 # Same hooks as the Gods and Merchants panels (view, key(), consume_click()); it never sends a command.
 
+const IconButton := preload("res://scripts/ui/icon_button.gd")
+const JUMPS := [["1", "Spartan hero", "guard", 1], ["2", "Thebes base", "home", 2], ["3", "The Exchange", "exchange", 3],
+	["4", "The dock", "port", 4], ["5", "Athens city", "temple", 7], ["F", "Follow the hero", "march", 5], ["M", "Whole map", "flag", 6]]
+
 var view
 var _follow := false
-var _label: Label
-var _age := 0.0
-var _hint: Label
+var buttons := {}  # key -> IconButton
 
 func _ready() -> void:
 	layer = 11
@@ -19,19 +21,19 @@ func _ready() -> void:
 	panel.offset_bottom = -28
 	add_child(panel)
 	add_child(UiKit.hint_line(Net.FACTION_SPECTATOR))
-	var col := VBoxContainer.new()
-	panel.add_child(col)
-	for jump in [["1", "Spartan hero", 1], ["2", "Thebes base", 2], ["3", "The Exchange", 3], ["4", "The dock", 4], ["5", "Athens city", 7], ["F", "Follow the hero", 5], ["M", "Whole map", 6]]:
-		var b := Button.new()
-		b.text = "%s  %s" % [jump[0], jump[1]]
-		b.custom_minimum_size = Vector2(220, 30)
-		b.pressed.connect(_go.bind(int(jump[2])))
-		col.add_child(b)
-	_label = UiKit.label("", UiKit.FONT_SMALL, UiKit.MUTED)
-	col.add_child(_label)
+	var grid := GridContainer.new()
+	grid.columns = 4
+	panel.add_child(grid)
+	for jump in JUMPS:
+		var b := IconButton.new(jump[0], _card.bind(jump[1]))
+		b.set_symbol(jump[2])
+		b.pressed.connect(_go.bind(int(jump[3])))
+		grid.add_child(b)
+		buttons[jump[0]] = b
 	_go.call_deferred(6)  # open on the whole map: it is big
-	_hint = UiKit.label("Watching the bots play: no fog, nothing to command.", UiKit.FONT_SMALL, UiKit.MUTED)
-	col.add_child(_hint)
+
+func _card(title: String) -> Dictionary:
+	return {"title": title}
 
 func _hero_pos() -> Variant:
 	for row in view._world.get("heroes", []):
@@ -72,19 +74,14 @@ func _go(which: int) -> void:
 					view.focus_on(Vector2(float(b[1]), float(b[2])))
 					break
 
-func _process(dt: float) -> void:
+func _process(_dt: float) -> void:
 	if view == null:
 		return
-	_age += dt
-	_hint.visible = _age < 20.0
 	if _follow:
 		var h = _hero_pos()
 		if h != null:
 			view.focus_on(h)
-	var m: Dictionary = view.match_state()
-	_label.text = "Follow: %s" % ("on" if _follow else "off")
-	if int(m.get("phase", 1)) == 2:
-		_label.text += "   (match over, a new one starts soon)"
+	buttons["F"].self_modulate = Color(0.5, 1.9, 0.6) if _follow else Color.WHITE  # lit while it follows
 
 ## The view asks its side panel these two, whichever seat's panel it is.
 func refusal() -> String:
