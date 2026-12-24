@@ -722,7 +722,7 @@ void GameServer::publish() {
             if (auto hh = sim_->heroes().find(p->hero); hh != sim_->heroes().end() && !hh->second.alive)
                 s.armory |= uint32_t(sim_->spawn_danger(uint8_t(i))) << 18;  // bits 18-21: which spawn places are watched
             for (int b = 0; b < 4; ++b) s.reserved[b] = uint8_t(packed >> (8 * b));
-            s.reserved[4] = uint8_t(sim_->standing_pct(i) | (p->maze_map ? 0x80 : 0));  // bit 7: holds the Labyrinth map
+            s.reserved[4] = uint8_t(sim_->standing_pct(i));
             const Sim::SaleRoom room = sim_->sale_room(i);
             const int takes[8] = {room.goods, room.pelts[0], room.pelts[1], room.bars[0], room.bars[1], room.bars_after[0], room.bars_after[1], room.lean};
             for (size_t k = 0; k < 8; ++k) s.takes[k] = uint8_t(std::clamp(takes[k], 0, 255));

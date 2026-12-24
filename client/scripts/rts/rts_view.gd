@@ -1496,7 +1496,7 @@ func _process(dt: float) -> void:
 		# Top right for the cities (their panels are on the left), top left for the Merchants (their counter is on the right).
 		var at_left: bool = int(net.me_faction) == Net.FACTION_MERCHANTS
 		lost_map.position = Vector2(12.0 if at_left else get_viewport().get_visible_rect().size.x - MazeMapHud.PX - 24.0, 90.0)
-		lost_map.update_map(true, Vector2.ZERO, net.world)
+		lost_map.update_map(net.world)
 	var k := 1.0 - exp(-60.0 * dt)  # Net.render_world is already interpolated
 	var standing := 0 if (athens or side_panel != null) else clampi(int(me().get("doctrine", 0)), 0, 5)
 	for id in ents:

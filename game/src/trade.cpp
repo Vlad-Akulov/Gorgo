@@ -307,7 +307,6 @@ CommandResult Sim::loot_shop(uint8_t player_index) {
     for (Player& mp : players_)
         if (mp.faction == Faction::Merchants) mp.struck = 30.0f;  // robbery ends the truce at the counter
     p.drachma += take;
-    p.maze_map = true;  // the Exchange keeps a chart of the Labyrinth among its stock
     add_kleos(players_[player_index].faction, t.loot_kleos);
     emit({Event::Type::ShopLooted, shop_.id, player_index, shop_.pos, {}, take});
     return CommandResult::Ok;
