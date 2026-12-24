@@ -94,7 +94,7 @@ var build_valid := false
 var _build_ghost: Node3D
 var _build_pos := Vector2.ZERO
 var _mouse := Vector2.ZERO    # last pointer position seen in input events (also works for synthetic input)
-var gods_panel   # set when we are the Gods seat
+var side_panel   # set for the Merchants and spectators, who have no town
 var _build_pending := false   # the last command sent was a Build (to explain a refusal)
 
 func _ready() -> void:
@@ -139,18 +139,16 @@ func setup(p_map_name: String = "") -> void:
 	athens = seat_faction == Net.FACTION_ATHENS
 	if athens:
 		tiered = true
-	if seat_faction == Net.FACTION_GODS:  # (before the HUD, which sizes itself for the seat)
-		gods_panel = load("res://scripts/rts/gods_panel.gd").new()
-	elif seat_faction == Net.FACTION_SPECTATOR:
-		gods_panel = load("res://scripts/rts/spectator_panel.gd").new()  # no fog, no orders: a free camera over an all-bot match
+	if seat_faction == Net.FACTION_SPECTATOR:  # (before the HUD, which sizes itself for the seat)
+		side_panel = load("res://scripts/rts/spectator_panel.gd").new()  # no fog, no orders: a free camera over an all-bot match
 	elif seat_faction == Net.FACTION_MERCHANTS:
-		gods_panel = load("res://scripts/rts/merchants_panel.gd").new()  # same hooks as the Gods panel: whole map, no Theban orders
-	if gods_panel != null:
-		gods_panel.view = self
-		add_child(gods_panel)
-		for b in gods_panel.find_children("*", "Button", true, false):
+		side_panel = load("res://scripts/rts/merchants_panel.gd").new()  # whole map, no Theban orders
+	if side_panel != null:
+		side_panel.view = self
+		add_child(side_panel)
+		for b in side_panel.find_children("*", "Button", true, false):
 			(b as Button).focus_mode = Control.FOCUS_NONE  # a clicked button must not answer Space or Enter later, panel open or not
-	if seat_faction != Net.FACTION_GODS and seat_faction != Net.FACTION_SPECTATOR:
+	if seat_faction != Net.FACTION_SPECTATOR:
 		lost_map = MazeMapHud.new()
 		add_child(lost_map)
 		lost_map.takes_orders = true
@@ -159,24 +157,17 @@ func setup(p_map_name: String = "") -> void:
 	hud.view = self
 	add_child(hud)
 
-	help_overlay = HelpOverlay.make(seat_faction if (gods_panel != null or athens) else Net.FACTION_THEBES)
+	help_overlay = HelpOverlay.make(seat_faction if (side_panel != null or athens) else Net.FACTION_THEBES)
 	add_child(help_overlay)
 	add_child(DealPopup.new())  # pacts: Enter takes one, \ passes
 	if seat_faction != Net.FACTION_SPECTATOR:
 		relations = RelationsMenu.make(seat_faction, match_state, func(cmd: Dictionary): net.send_command(cmd))
 		add_child(relations)
-	if gods_panel != null:
+	if side_panel != null:
 		hud.bottom_panel.visible = false
 	var _oa: Dictionary = Net.get_meta("args") if Net.has_meta("args") else {}
 	if not _oa.has("nointro") and seat_faction != Net.FACTION_SPECTATOR:
-		if seat_faction == Net.FACTION_GODS:
-			intro_banner = IntroBanner.make("You are the Gods. Win by stalling: if the clock runs out, you win.", [
-				"Click a power or press its key. Aimed powers then need a click on the map.",
-				"Powers cost Devotion, which the cities' followers and the Spartan's deeds give you (V shows how much).",
-				"Offer a player a pact: a task for a lasting boon. You gain when they take it and do it, and they suffer if they fail.",
-				"Your powers strike everyone except those you set to friend (`).",
-			])
-		elif seat_faction == Net.FACTION_MERCHANTS:
+		if seat_faction == Net.FACTION_MERCHANTS:
 			intro_banner = IntroBanner.make("You run the Exchange. Win by profit: every 6 Silver earned is a Kleos.", [
 				"Every sale over your counter pays you. Keys 1-5 raise a price (5 is your cut at the dock), Shift lowers it.",
 				"Press S to send a ship: 80 Silver out, 120 back.",
@@ -200,9 +191,8 @@ func setup(p_map_name: String = "") -> void:
 				"Traders are raided on the road: select fighters and right click a Trader to escort it.",
 			], 30.0)
 		intro_banner.top_y = 190.0
-		if seat_faction != Net.FACTION_GODS:  # (their title says it)
-			intro_banner.goal_for = seat_faction
-		if gods_panel != null or seat_faction == Net.FACTION_MERCHANTS:
+		intro_banner.goal_for = seat_faction
+		if side_panel != null or seat_faction == Net.FACTION_MERCHANTS:
 			intro_banner.left_width = 690.0  # the powers and the shop counter stay readable
 		else:
 			intro_banner.top_y = 50.0  # a town's first order is given in the field below it
@@ -384,8 +374,8 @@ func _in_sight(at: Vector3) -> bool:
 	return false
 
 func _update_fog() -> void:
-	_fog_mesh.visible = gods_panel == null  # the Gods and spectators see the whole map
-	if gods_panel != null:
+	_fog_mesh.visible = side_panel == null  # the Merchants and spectators see the whole map
+	if side_panel != null:
 		return
 	var circles := vision_circles()
 	if circles.size() > 96:
@@ -558,8 +548,8 @@ func _on_new_match() -> void:
 	_focused_once = false  # look at our own base again
 	if hud != null:
 		hud.minimap.reset_fog()
-	if gods_panel != null:
-		gods_panel.forget_match()
+	if side_panel != null:
+		side_panel.forget_match()
 
 func _on_command_result(r) -> void:
 	var res := str(r.get("result", "ok")) if r is Dictionary else "ok"
@@ -568,7 +558,7 @@ func _on_command_result(r) -> void:
 		"invalid" when Time.get_ticks_msec() - _crowded_at < 1000: hud.toast("That one already has its 3 Workers")
 		"cannot_afford" when Time.get_ticks_msec() - _offered_at < 1000: hud.toast("An offering costs %s%s" % [offering_price(), ", stacked at your Workshops" if athens else ""])
 		"on_cooldown" when Time.get_ticks_msec() - _offered_at < 1000: hud.toast("Delphi is not ready for another offering yet")
-		"cannot_afford": hud.toast("Not enough Devotion" if seat == Net.FACTION_GODS else ("Not enough Silver" if seat == Net.FACTION_MERCHANTS else "Not enough resources"))
+		"cannot_afford": hud.toast("Not enough Silver" if seat == Net.FACTION_MERCHANTS else "Not enough resources")
 		"queue_full": hud.toast("Your city already keeps two guards" if Time.get_ticks_msec() - _hired_at < 1000 else "Queue is full")
 		"population_cap": hud.toast("Population cap reached")
 		"locked": hud.toast("Not unlocked yet")
@@ -576,8 +566,8 @@ func _on_command_result(r) -> void:
 		"shop_closed": hud.toast("The Exchange is shut")
 		"on_cooldown": hud.toast("That power is still resting")
 		"not_allowed", "invalid":
-			if gods_panel != null and gods_panel.has_method("refusal") and gods_panel.refusal() != "":  # (the Merchants' counter sits here too)
-				hud.toast(gods_panel.refusal())
+			if side_panel != null and side_panel.has_method("refusal") and side_panel.refusal() != "":  # (the Merchants' counter sits here too)
+				hud.toast(side_panel.refusal())
 			elif _build_pending:
 				hud.toast("Cannot build a %s there (too far, blocked, or too many)" % building_name(build_kind).to_lower())
 			else:
@@ -588,7 +578,7 @@ func _on_command_result(r) -> void:
 func _on_status(s) -> void:
 	if not (s is Dictionary):
 		return
-	var seat_name: String = {Net.FACTION_GODS: "the Gods", Net.FACTION_MERCHANTS: "the Merchants", Net.FACTION_ATHENS: "Athens"}.get(int(net.me_faction), "Thebes")
+	var seat_name: String = {Net.FACTION_MERCHANTS: "the Merchants", Net.FACTION_ATHENS: "Athens"}.get(int(net.me_faction), "Thebes")
 	var text: String = net.link_text(seat_name)
 	if s.get("denied", null) != null and is_instance_valid(intro_banner):
 		intro_banner.dismiss()  # no seat: the first steps would only hide the reason
@@ -630,8 +620,8 @@ func _on_world(w) -> void:
 		var group := "field" if is_field else ("sawmill" if is_sawmill else ("tower" if bk == 3 else "standard"))
 		var owner := int(row[8])
 		var look := Models.building_model(bk, owner)
-		var tint: Color = BUILD_TINT[bk] if (own and BUILD_TINT.has(bk)) else (OWN_COLOR if own or gods_panel != null else ENEMY_COLOR)  # (to a watcher nobody is the enemy)
-		if owner == Models.ATHENS_PLAYER and (bk == 2 or gods_panel != null):
+		var tint: Color = BUILD_TINT[bk] if (own and BUILD_TINT.has(bk)) else (OWN_COLOR if own or side_panel != null else ENEMY_COLOR)  # (to a watcher nobody is the enemy)
+		if owner == Models.ATHENS_PLAYER and (bk == 2 or side_panel != null):
 			tint = Models.ATHENS_COLOR
 		var fresh := not ents.has(id)
 		var e := _ensure(id, group, bk, look[0], tint, own)
@@ -691,7 +681,7 @@ func _on_world(w) -> void:
 			if ents[id].group == "field" and ents[id].own:
 				focus_on(Vector2(ents[id].target.x, ents[id].target.z + 14.0))
 				zoom = 36.0
-				if gods_panel == null:
+				if side_panel == null:
 					_frame_the_work(ents[id].target)
 				_focused_once = true
 				break
@@ -834,11 +824,11 @@ func _update_trade_marks(w: Dictionary) -> void:
 					d.add_child(halo)
 					Models.tint(d.get_child(0), Color(1.0, 0.95, 0.7), 0.6)
 				var aura := float(int(o[5])) / 100.0
-				if gods_panel != null and gods_panel.has_method("daimon_seen"):
-					gods_panel.daimon_seen(int(o[0]), Vector2(at.x, at.y), int(o[4]), int(o[5]), int(o[6]) >> 4)
+				if side_panel != null and side_panel.has_method("daimon_seen"):
+					side_panel.daimon_seen(int(o[0]), Vector2(at.x, at.y), int(o[4]), int(o[5]), int(o[6]) >> 4)
 				(d.get_node("Halo") as Node3D).scale = Vector3.ONE * (0.4 + 0.9 * aura) * (1.6 if (int(o[6]) & 15) == 1 else 1.0)
-				if gods_panel != null and "selected_daimon" in gods_panel:
-					(d.get_node("Halo") as Node3D).scale *= 1.5 if gods_panel.selected_daimon == int(o[0]) else 1.0  # the picked one has a bigger halo
+				if side_panel != null and "selected_daimon" in side_panel:
+					(d.get_node("Halo") as Node3D).scale *= 1.5 if side_panel.selected_daimon == int(o[0]) else 1.0  # the picked one has a bigger halo
 				(d.get_node("Halo") as Node3D).position.y = 2.4 + sin(Time.get_ticks_msec() / 300.0) * 0.15 + 0.0
 			1:
 				var bk := FpsModels.beast_kind(o)
@@ -1497,7 +1487,7 @@ func _process(dt: float) -> void:
 		lost_map.position = Vector2(12.0 if at_left else get_viewport().get_visible_rect().size.x - MazeMapHud.PX - 24.0, 90.0)
 		lost_map.update_map(true, Vector2.ZERO, net.world)
 	var k := 1.0 - exp(-60.0 * dt)  # Net.render_world is already interpolated
-	var standing := 0 if (athens or gods_panel != null) else clampi(int(me().get("doctrine", 0)), 0, 5)
+	var standing := 0 if (athens or side_panel != null) else clampi(int(me().get("doctrine", 0)), 0, 5)
 	for id in ents:
 		var e = ents[id]
 		var n: Node3D = e.node
@@ -1593,7 +1583,7 @@ func minimap_units(own_only: bool) -> Array:
 ## [position, colour, is a building] for every unit and field that is not ours, for seats that see the whole map.
 func minimap_others() -> Array:
 	var out := []
-	if gods_panel == null:
+	if side_panel == null:
 		return out
 	for id in ents:
 		var e = ents[id]
@@ -1714,7 +1704,7 @@ func _own_units() -> Array:
 
 ## Workers and Traders of ours with nothing to do (a town seat only: the Merchants' caravans run themselves).
 func idle_hands() -> Array:
-	if gods_panel != null:
+	if side_panel != null:
 		return []
 	var out := _own_units().filter(func(id): return ents[id].get("idle", false))
 	out.sort()
@@ -1765,7 +1755,7 @@ func _pick_at(screen: Vector2) -> int:
 
 # Each city answers in its own voice: Thebes with drums, Athens with a lyre.
 func _voice(what: String) -> void:
-	if gods_panel == null:
+	if side_panel == null:
 		Sfx.play("%s_%s" % ["athens" if athens else "thebes", what], null, -6.0)
 
 ## Double-click: every unit of that kind of ours that is on screen.
@@ -1875,11 +1865,11 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode == KEY_ESCAPE and help_overlay.is_open():
 			help_overlay.close()
 		return
-	if gods_panel != null and ev is InputEventKey and ev.pressed and not ev.echo and not ev.ctrl_pressed and gods_panel.key(ev.keycode):  # (Ctrl+WASD pans)
+	if side_panel != null and ev is InputEventKey and ev.pressed and not ev.echo and not ev.ctrl_pressed and side_panel.key(ev.keycode):  # (Ctrl+WASD pans)
 		return
-	if gods_panel != null and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and gods_panel.consume_click(ev.position):
+	if side_panel != null and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and side_panel.consume_click(ev.position):
 		return
-	if gods_panel != null and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_RIGHT and gods_panel.has_method("consume_right_click") and gods_panel.consume_right_click(ev.position):
+	if side_panel != null and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_RIGHT and side_panel.has_method("consume_right_click") and side_panel.consume_right_click(ev.position):
 		return
 	if ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode == KEY_ESCAPE:
 		# Esc: close help, else cancel what is active, else open help
@@ -1936,8 +1926,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 	elif ev is InputEventMouseMotion and drag_active:
 		drag_to = ev.position
 	elif ev is InputEventKey and ev.pressed and not ev.echo and not ev.ctrl_pressed:
-		# The Gods, the Merchants and spectators have no town: only the keys that command a guard or move the eye.
-		if gods_panel != null and not (ev.keycode in [KEY_A, KEY_S, KEY_F, KEY_SPACE]):
+		# The Merchants and spectators have no town: only the keys that command a guard or move the eye.
+		if side_panel != null and not (ev.keycode in [KEY_A, KEY_S, KEY_F, KEY_SPACE]):
 			return
 		match ev.keycode:
 			KEY_A: attack_armed = true
@@ -2012,7 +2002,7 @@ var _hired_at := -10000  # when I was last pressed (ms), so that a refusal can s
 
 ## A city hires one of the Merchants' guards: its own to command, outside the population cap.
 func hire_guard() -> void:
-	if net != null and is_scarce() and gods_panel == null and int(net.me_faction) != Net.FACTION_MERCHANTS:
+	if net != null and is_scarce() and side_panel == null and int(net.me_faction) != Net.FACTION_MERCHANTS:
 		_hired_at = Time.get_ticks_msec()
 		net.send_command({"t": "cmd", "type": "trade", "act": 33})
 
@@ -2022,7 +2012,7 @@ var delphi_rests_until := 0    # ms: when Delphi will take another of our offeri
 
 ## Late Silver and the other city's goods, given for Kleos (docs/features/offering.md).
 func make_offering() -> void:
-	if net != null and is_scarce() and gods_panel == null:
+	if net != null and is_scarce() and side_panel == null:
 		_offered_at = Time.get_ticks_msec()
 		net.send_command({"t": "cmd", "type": "trade", "act": 34})
 
@@ -2031,7 +2021,7 @@ func offering_price() -> String:
 	return "80 Silver + %s" % ("3 timber" if athens else "4 Arms")
 
 func sign_pact() -> void:
-	if net != null and is_scarce() and gods_panel == null:
+	if net != null and is_scarce() and side_panel == null:
 		net.send_command({"t": "cmd", "type": "trade", "act": 31})
 
 func send_to_shop() -> void:
@@ -2142,7 +2132,7 @@ func escort_at(screen: Vector2) -> bool:
 	return escort(_pick_at(screen))
 
 func escort(id: int) -> bool:
-	if gods_panel != null or net == null or not ents.has(id) or ents[id].group != "unit" or int(ents[id].kind) != 7:
+	if side_panel != null or net == null or not ents.has(id) or ents[id].group != "unit" or int(ents[id].kind) != 7:
 		return false
 	var ids := []
 	for u in selected:
@@ -2222,7 +2212,7 @@ func _foe_spots() -> Array:
 ## Places worth standing by: the Exchange's shop, and for Thebes a Workshop that sells them Arms.
 func _visit_spots() -> Array:
 	var spots := []
-	if gods_panel != null or selected.is_empty() or _picked(7):
+	if side_panel != null or selected.is_empty() or _picked(7):
 		return spots
 	if shop_pos().x > -1e8:
 		spots.append(Vector3(shop_pos().x, _gy(shop_pos().x, shop_pos().y), shop_pos().y))

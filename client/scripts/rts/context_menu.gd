@@ -71,7 +71,7 @@ func _row(text: String, call: Callable, current: bool = false, why: String = "")
 
 
 func _page(what: String) -> Dictionary:
-	if view.gods_panel != null:
+	if view.side_panel != null:
 		return _merchants(what)
 	if not view.is_scarce():
 		return {}
@@ -245,7 +245,7 @@ func _send_unit(order: Callable) -> void:
 
 ## The Merchants: each counter button, reachable from the thing it is about (the same buttons as their side panel).
 func _merchants(what: String) -> Dictionary:
-	var panel = view.gods_panel
+	var panel = view.side_panel
 	if not (panel is CanvasLayer and "festival_button" in panel):
 		return {}
 	var mirror := func(b: Button) -> Dictionary:

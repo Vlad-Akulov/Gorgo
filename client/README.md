@@ -68,7 +68,7 @@ objective and the round clock. Keys: 1 move, 2 attack, 3 overwatch, Tab next uni
 Scene `scenes/pocket/pocket_view.tscn`. Against a real server: start `gorgo_server --pocket-demo`, the bridge, then Godot with `-- --view=pocket`
 (`PocketFeed.real(Net)`; left click adds an order for the selected unit in the current mode, right click clears its queue).
 Labyrinth: `scripts/fps/maze_view.gd`, live check `tests/e2e_maze.gd` (header explains how; server needs `--maze`).
-Build-up and shop: HUD in `scripts/fps/spartan_hints.gd` (Spartan: keys 1-9 buy, L loots) and `scripts/rts/rts_hud.gd` (Thebes shop buttons, G sends the selection to the shop); live check `tests/e2e_trade.gd` (header explains how). The Gods seat (`--faction gods`, `scripts/rts/gods_panel.gd`) is checked by `tests/e2e_gods.gd`.
+Build-up and shop: HUD in `scripts/fps/spartan_hints.gd` (Spartan: keys 1-9 buy, L loots) and `scripts/rts/rts_hud.gd` (Thebes shop buttons, G sends the selection to the shop); live check `tests/e2e_trade.gd` (header explains how). The Gods have no seat: the game plays them (`game/src/bots.cpp`).
 Catalogue shared by both HUDs: `scripts/shop_items.gd` (mirrors `game/src/trade.cpp`); merchant town model: `scripts/merchant_town.gd`.
 More objectives (beasts, relic, riddle): `scripts/fps/fps_view.gd` (`_update_objectives`) and `spartan_hints.gd`; live check `tests/e2e_objectives.gd`.
 Unit animation: `scripts/unit_motion.gd` (drives UnitAnim in both views); Spartan Q war cry / R volley in `fps_view.gd` and `spartan_hints.gd`; live check `tests/e2e_troops.gd`.

@@ -169,8 +169,7 @@ func _seat_group() -> int:
 func _on_event(ev: Variant) -> void:
 	if not (ev is Dictionary):
 		return
-	# The Gods' panel reaches nearly to the top of the screen: their lines sit left of it.
-	var shift := -270.0 if int(Net.me_faction) == Net.FACTION_GODS else 0.0
+	var shift := 0.0
 	for l: Label in [_cue, _trade]:
 		l.offset_left = shift
 		l.offset_right = shift

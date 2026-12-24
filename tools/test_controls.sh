@@ -13,7 +13,7 @@ fi
 cd "$ROOT"
 "$GODOT" --headless --path client --import >/dev/null 2>&1
 seats=("$@")
-[ ${#seats[@]} -gt 0 ] || seats=(sparta thebes athens gods merchants spectate argo)
+[ ${#seats[@]} -gt 0 ] || seats=(sparta thebes athens merchants spectate argo)
 status=0
 for seat in "${seats[@]}"; do
     extra=(); [ "$seat" = argo ] && extra=(--pocket-demo)

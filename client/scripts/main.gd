@@ -2,7 +2,7 @@ extends Control
 ## Start screen. Command line (after `--`):
 ##   --fake             play a synthetic world, no server
 ##   --view=fps|rts|gods|merchants|spectate  skip the menu
-##   --faction=1|2|4|5|8  seat to ask for (1 Sparta, 2 Thebes, 4 the Gods, 5 the Merchants, 8 Athens; --view=gods picks 4)
+##   --faction=1|2|5|8  seat to ask for (1 Sparta, 2 Thebes, 5 the Merchants, 8 Athens)
 ##   --shot=PATH        (fps view) save a screenshot after a moment and quit
 ##   --script-input     (fps view) drive the hero with scripted input, for screenshots
 
@@ -28,7 +28,6 @@ func _ready() -> void:
 const MENU_SEATS := [
 	[1, "Sparta: the hero", "First-person raids for glory. Needs the cities to buy what you hunt.", "fps", false],
 	[2, "Thebes: the Sown Men", "Strategy army. Needs Athens for Arms, Sparta for pelts and adamantium.", "rts", false],
-	[4, "The Gods", "Curse and bless from above. Needs mortals to act; wins if time runs out.", "gods", false],
 	[5, "The Merchants", "Prices, cargo, caravans. Needs Sparta and the cities to buy and sell.", "merchants", false],
 	[8, "Athens: the City League", "Farm and forge to win on trade. Needs Thebes to buy, Sparta for pelts.", "athens", false],
 	[6, "Spectate", "No seat: the bots play and you see everything, with a free camera.", "spectate", false],
@@ -194,5 +193,5 @@ func _start(view: String, fake: bool) -> void:
 
 
 static func _faction_for(view: String) -> int:
-	return int({"thebes": Net.FACTION_THEBES, "rts": Net.FACTION_THEBES, "gods": Net.FACTION_GODS, "merchants": Net.FACTION_MERCHANTS,
+	return int({"thebes": Net.FACTION_THEBES, "rts": Net.FACTION_THEBES, "merchants": Net.FACTION_MERCHANTS,
 		"spectate": Net.FACTION_SPECTATOR, "athens": Net.FACTION_ATHENS, "pocket": Net.FACTION_ARGO}.get(view, Net.FACTION_SPARTA))

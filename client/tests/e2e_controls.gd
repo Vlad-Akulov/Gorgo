@@ -6,7 +6,7 @@ extends SceneTree
 ## rich after the view has taken it (the server still refuses what cannot really be paid; only the client is tested).
 
 const IconText := preload("res://scripts/icon_text.gd")
-const SEATS := {"sparta": 1, "thebes": 2, "gods": 4, "merchants": 5, "spectate": 6, "athens": 8, "argo": 3}
+const SEATS := {"sparta": 1, "thebes": 2, "merchants": 5, "spectate": 6, "athens": 8, "argo": 3}
 
 var net: Node
 var view: Node
@@ -47,7 +47,7 @@ func _run() -> void:
 		view.select_all_own()
 		quiet(KEY_DELETE, "Delete asks before removing units")
 		press(KEY_DELETE, {"type": "disband"}, "Delete again removes the selection")
-	if view.get("gods_panel") != null:  # every side panel answers what the view asks of it (a missing one is a SCRIPT ERROR)
+	if view.get("side_panel") != null:  # every side panel answers what the view asks of it (a missing one is a SCRIPT ERROR)
 		net.command_result.emit({"t": "cmd_result", "result": "not_allowed"})
 		net.new_match.emit()
 		await frames(10)
@@ -66,9 +66,9 @@ func _ready_to_test() -> bool:
 		"thebes", "athens":
 			return view._focused_once
 		"spectate":
-			return net.world.has("match") and view.gods_panel != null
+			return net.world.has("match") and view.side_panel != null
 		_:
-			return net.world.has("me") and view.gods_panel != null
+			return net.world.has("me") and view.side_panel != null
 
 
 # ---- helpers ------------------------------------------------------------------------------------
@@ -603,59 +603,6 @@ func _no_town_keys(keys: Array) -> void:
 		view.cancel_build()
 
 
-func _devout() -> void:
-	var me: Dictionary = view._world.get("me", {})
-	me["devotion"] = 999
-	me["cd"] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-	var m: Dictionary = view._world.get("match", {})
-	m["left"] = 1  # past the hour the Giants wake
-
-
-func _test_gods() -> void:
-	hook = _devout
-	await frames(20)
-	await _relations(view.relations, 2)
-	var p: Node = view.gods_panel
-	var keys := {KEY_1: 1, KEY_2: 2, KEY_3: 3, KEY_4: 4, KEY_5: 5, KEY_6: 6, KEY_7: 7, KEY_8: 8, KEY_9: 9, KEY_0: 10, KEY_MINUS: 11, KEY_EQUAL: 12}
-	var names := {1: "Lame foot", 2: "Bad harvest", 3: "Market fever", 4: "Earthquake", 5: "Summon beast", 6: "Stillness", 7: "Rouse the beasts",
-		8: "Wake the Minotaur", 9: "Plague", 10: "Seal the shrines", 11: "Smite", 12: "Send a Daimon"}  # the help page's order
-	for code in keys:
-		var id: int = keys[code]
-		var info: Dictionary = p._power(id)
-		expect("%s is %s" % [OS.get_keycode_string(code), names[id]], info.get("name", "") == names[id])
-		sent.clear()
-		key(code)
-		if bool(info.get("aim", false)):
-			expect("%s waits for a click" % names[id], p.armed == id and sent.is_empty())
-			mouse(Vector2(400, 200))
-			expect("%s lands where clicked" % names[id], sent_cmd({"type": "power", "id": id}) and p.armed == 0)
-		else:
-			expect("%s casts" % names[id], sent_cmd({"type": "power", "id": id}))
-	key(KEY_4)
-	key(KEY_ESCAPE)
-	expect("Esc cancels aiming", p.armed == 0)
-	for id in p.buttons:
-		var info: Dictionary = p._power(id)
-		click(p.buttons[id], str(info.name))
-		if bool(info.aim):
-			mouse(Vector2(400, 200))
-		expect("%s button casts it" % info.name, sent_cmd({"type": "power", "id": id}))
-	for seat_tab in p._seat_tabs:
-		click(p._seat_tabs[seat_tab], "seat tab %d" % seat_tab)
-		await frames(3)
-		var id := 101 + [1, 2, 8, 5].find(seat_tab)  # Sparta, Thebes, Athens, Merchants
-		p._deal_button.disabled = false
-		click(p._deal_button, "offer a pact")
-		expect("the pact button offers seat %d one" % seat_tab, sent_cmd({"type": "power", "id": id}))
-	var was: bool = p._src_button.button_pressed
-	key(KEY_V)
-	expect("V shows where Devotion comes from", p._src_button.button_pressed != was)
-	key(KEY_V)
-	_no_town_keys([KEY_B, KEY_N, KEY_M, KEY_K, KEY_G, KEY_U, KEY_H, KEY_Z, KEY_X, KEY_C, KEY_T, KEY_R, KEY_Y, KEY_J, KEY_O, KEY_I])
-	await camera()
-	await help_toggles(view.help_overlay)
-
-
 func _monied() -> void:
 	var me: Dictionary = view._world.get("me", {})
 	me["silver"] = 999
@@ -671,7 +618,7 @@ func _test_merchants() -> void:
 	hook = _monied
 	await frames(20)
 	await _relations(view.relations, 2)
-	var p: Node = view.gods_panel
+	var p: Node = view.side_panel
 	for g in 5:
 		press(KEY_1 + g, {"type": "trade", "act": 1, "a": g + 1, "b": 110}, "%d raises price %d" % [g + 1, g + 1])
 		hold(KEY_SHIFT, true)
@@ -717,7 +664,7 @@ func _test_merchants() -> void:
 
 
 func _test_spectate() -> void:
-	var p: Node = view.gods_panel
+	var p: Node = view.side_panel
 	await frames(20)
 	for j in [[KEY_2, "2  "], [KEY_3, "3  "], [KEY_4, "4  "], [KEY_5, "5  "]]:
 		key(KEY_M)

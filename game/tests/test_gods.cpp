@@ -178,12 +178,12 @@ TEST(gods_stillness_holds_the_tooth_fields) {
     CHECK(r.sim.units().size() > units);
 }
 
-TEST(gods_win_when_the_clock_runs_out_but_not_when_a_side_reaches_the_goal) {
+TEST(gods_never_win_the_most_kleos_takes_a_match_that_runs_out_and_a_tie_is_nobodys) {
     {
         Rig r(20.0f);
         run(r.sim, 21);
         CHECK(r.sim.phase() == kPhaseOver);
-        CHECK(r.sim.winner() == Faction::Gods);
+        CHECK(r.sim.winner() == Faction::None);  // (nobody has any Kleos)
     }
     {
         SimConfig c;

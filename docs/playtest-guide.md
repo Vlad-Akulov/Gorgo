@@ -17,6 +17,7 @@ note whatever feels wrong.
 - **Labyrinth:** treasure is carried until you get out, so decide when to leave. Trap rooms, new rewards each visit, and a
   90 s wait before going back in.
 - **Spartan:** pick where you stand up again (**1-4**), pay **X** for three other weapons in the shop.
+- **The Gods** have no seat now: the game plays them. When time runs out the most Kleos wins.
 - **God pacts:** every seat is offered a task for a lasting boon (**Enter** takes it, **\\** passes).
 - **Hades** is still off. To try it: `tools\play.bat -Hades` (Windows) or `tools/play.sh --hades` ([what it does](features/hades.md)).
 
@@ -103,7 +104,6 @@ Loaded carts, sacks on porters' backs, spears and logs at a Workshop: could you 
 
 ## Then: the other seats (5 minutes each)
 
-- **Gods.** Curse from the panel; the minimap now shows every town. Is stalling a way to win that you enjoy?
 - **Merchants.** A ship now pays more when the port was busy while it was out, and one sails on credit if you are broke
   ([charters](features/charters.md)): did you watch the port, and were you ever stuck?
   Keys 1-5 raise a price (Shift lowers), S ship, C caravan, G guard, B boycott, V festival. Key 5 is the

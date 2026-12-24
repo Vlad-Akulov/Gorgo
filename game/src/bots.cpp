@@ -429,6 +429,14 @@ void Bot::think_gods(Sim& sim, uint8_t player) {
         dc.building = kDealOffer + (sparta_ahead ? 1u : 0u);  // Thebes when the Spartan leads, else the Spartan
         if (sim.command(player, dc) == CommandResult::Ok) return;
     }
+    // Now and then a way is cleft through a ridge: the ore it lays bare is worth fighting over.
+    if (clock_ >= next_pass_) {
+        next_pass_ = clock_ + 180.0;
+        for (int i = 0; i < 60; ++i) {
+            const Vec2 at{(noise() * 0.5f + 0.5f) * sim.map().world_width(), (noise() * 0.5f + 0.5f) * sim.map().world_height()};
+            if (cast(Power::Pass, at)) return;
+        }
+    }
     // Hinder whoever is ahead; the dearer powers when Devotion allows.
     if (sparta_ahead) {
         if (hero_alive && cast(Power::GiantHunt, hero_pos)) return;  // late in the match: a giant after the leader (the server refuses it before its time)
