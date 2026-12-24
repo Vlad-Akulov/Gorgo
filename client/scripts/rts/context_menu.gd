@@ -107,7 +107,7 @@ func _grain_row() -> Dictionary:  # Athens: where its Grain goes
 
 ## Opens the relations panel: who may trade here and who is attacked.
 func _relations_row(about: String) -> Dictionary:
-	return _row("pact", "`  Relations: %s" % about, view.relations.open)
+	return _row("flag", "`  Relations: %s" % about, view.relations.open)
 
 
 func _hire_row(knife := false) -> Dictionary:

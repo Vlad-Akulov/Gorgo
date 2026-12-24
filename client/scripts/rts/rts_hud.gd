@@ -278,8 +278,10 @@ func _ready() -> void:
 		var sb := _order(srow, "", SHOP_SYMBOLS[item], shop_card.bind(item), func(): view.buy(item))
 		shop_buttons[item] = sb
 	shop_row = srow
-	hint_label = _label(UiKit.hint_for(int(view.net.me_faction) if (view.side_panel != null or view.athens) else Net.FACTION_THEBES), UiKit.FONT_SMALL, UiKit.MUTED)
-	col.add_child(hint_label)
+	# The keys, along the very bottom and outside the panel, which would otherwise be as wide as the line. The Corinthians'
+	# and watchers' panels draw their own.
+	hint_label = UiKit.hint_line(Net.FACTION_ATHENS if view.athens else Net.FACTION_THEBES)
+	add_child(hint_label)
 
 	Net.event_received.connect(_on_hud_event)
 	if view.side_panel == null:
@@ -455,11 +457,12 @@ func _process(dt: float) -> void:
 ## A container grows with its rows but does not shrink back by itself: the panel goes back to what it needs.
 func _shrink() -> void:
 	var need := bottom_panel.get_combined_minimum_size()
-	if not bottom_panel.size.is_equal_approx(need):
+	var lift := -28.0 if hint_label.visible else -10.0  # (above the line of keys while that shows)
+	if not bottom_panel.size.is_equal_approx(need) or bottom_panel.offset_bottom != lift:
 		bottom_panel.offset_left = 0.0
 		bottom_panel.offset_right = 0.0
-		bottom_panel.offset_top = -10.0
-		bottom_panel.offset_bottom = -10.0
+		bottom_panel.offset_top = lift
+		bottom_panel.offset_bottom = lift
 
 
 ## With a unit at the Exchange the bottom panel is nearly as wide and tall as a 1280x720 window: the minimap and the
@@ -611,7 +614,7 @@ func _refresh() -> void:
 	else:
 		sow_hint.text = ""  # nothing in the way: say nothing
 	sow_hint.visible = sow_hint.text != ""
-	hint_label.visible = _age < 20.0 and not troops_only
+	hint_label.visible = view.side_panel == null and _age < 20.0 and not troops_only
 	var tiered: bool = view.is_tiered()
 	build_button.disabled = view.build_blocked(2) != ""
 	build_button.text = "%s\n%s" % ["B Agora" if view.athens else "B Field", view.price_text(view.build_price(2))]
