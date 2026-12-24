@@ -513,6 +513,7 @@ func _test_thebes() -> void:
 	for s in [[KEY_1, 1, "1 sows a Runner"], [KEY_2, 2, "2 raises a Shieldwall"], [KEY_3, 3, "3 raises a Brute"], [KEY_4, 4, "4 sows a Worker"],
 			[KEY_5, 5, "5 raises a Slinger"], [KEY_6, 6, "6 raises a Drummer"], [KEY_7, 7, "7 sows a Trader"]]:
 		_sow(s[0], s[1], s[2])
+	_own_troops([[2, "1 4 7"], [5, "2 5"], [6, "3 6 10"]])
 	for d in [[KEY_Z, 1], [KEY_X, 2], [KEY_C, 3], [KEY_T, 4], [KEY_R, 5]]:
 		press(d[0], {"type": "trade", "act": d[1]}, "%s takes doctrine %d" % [OS.get_keycode_string(d[0]), d[1]])
 	await _relations(view.relations, 8)
@@ -594,6 +595,7 @@ func _test_athens() -> void:
 	for s in [[KEY_1, 4, "1 raises a Worker"], [KEY_2, 7, "2 raises a Trader"], [KEY_3, 5, "3 raises a Slinger"],
 			[KEY_4, 9, "4 raises a Pikeman"], [KEY_5, 3, "5 raises a Champion"]]:
 		_sow(s[0], s[1], s[2])
+	_own_troops([[2, "4 5 7"], [8, "3 9"]])
 	for code in [KEY_T, KEY_R, KEY_H]:
 		view.cancel_build()
 		quiet(code, "%s orders nothing for Athens" % OS.get_keycode_string(code))
@@ -650,6 +652,43 @@ func _troop_icons(building: int, troops: Array, verb: String) -> void:
 		root.push_input(at, true)
 		await frames(3)
 		expect("Hovering the %s icon shows its card" % s[1], b.card() != null and b.card().visible and b.card().find_children("*", "Label", true, false)[0].text.begins_with(s[1]))
+
+
+## Every troop building shows its own troops and no other's, and a click on one orders it from that building. The
+## buildings are stand-ins put straight into the view (a real Pit costs more than a test match earns), so everything
+## here happens before the next world update takes them away again.
+func _own_troops(cases: Array) -> void:
+	var stand_ins := {}
+	var shop: Variant = view._world.get("shop", null)
+	if shop is Dictionary:
+		shop["season"] = 3  # past the build-up, so Slingers, Drummers and Ballistas are not locked
+	for c in cases:
+		var id: int = 900000 + int(c[0])
+		var e: Dictionary = view._ensure(id, "field", c[0], str(Models.building_model(c[0], 0)[0]), Color.WHITE, true)
+		e["stock"] = 1
+		stand_ins[c[0]] = id
+	for c in cases:
+		view.selected.clear()
+		view.selected_field = stand_ins[c[0]]
+		view.hud._refresh()
+		var shown: Array = view.hud.sow_buttons.keys().filter(func(k): return view.hud.sow_buttons[k].visible)
+		shown.sort()
+		var names := " ".join(PackedStringArray(shown.map(func(k): return str(k))))
+		expect("Building %d shows troops %s, not %s" % [c[0], c[1], names], names == c[1])
+		for k in shown:
+			sent.clear()
+			view.hud.sow_buttons[k].pressed.emit()
+			var from := int(view.field_for(k).get("id", 0))
+			expect("Troop %d is ordered from building %d" % [k, c[0]], view.raised_at(k) == c[0] and sent_cmd({"type": "sow", "kind": k, "building": from}) and int(view.ents[from].kind) == c[0])
+			var shortcut: String = view.hud.troop_card(k).key
+			sent.clear()
+			key(OS.find_keycode_from_string(shortcut))
+			expect("Key %s orders troop %d from building %d" % [shortcut, k, c[0]], sent_cmd({"type": "sow", "kind": k, "building": from}))
+	for id in stand_ins.values():
+		view.ents[id].node.queue_free()
+		view.ents.erase(id)
+	view.selected_field = 0
+	view.hud._refresh()
 
 
 ## The relations panel: ` opens it, a button says what we hold toward a faction, ` closes it.
