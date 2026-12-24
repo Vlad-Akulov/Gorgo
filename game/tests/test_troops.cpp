@@ -1,4 +1,4 @@
-// New Theban troops (slinger, drummer) and the Spartan's war cry and javelin volley.
+// New Theban troops (slinger, drummer) and the Spartan's war cry.
 #include <cmath>
 #include <memory>
 
@@ -121,19 +121,3 @@ TEST(spartan_war_cry_roots_nearby_units_and_then_rests) {
     CHECK(r.sim.heroes().at(r.hero).cry_cd > cd - 2.0f);
 }
 
-TEST(spartan_volley_throws_three_weaker_darts) {
-    Rig r;
-    const Vec2 spot = r.mid();
-    CHECK(r.sim.teleport_hero(r.hero, spot));
-    const uint32_t a = r.sim.spawn_unit(r.th, UnitKind::Brute, spot + Vec2{20.0f, 0});
-    r.sim.set_bot(r.th, false);
-    HeroInput in;
-    in.yaw = 0;
-    in.buttons = kBtnVolley;
-    r.sim.set_hero_input(r.sp, in);
-    run(r.sim, 0.6);  // 20 m of flight
-    const int hp = r.sim.units().at(a).hp;
-    CHECK(hp < stats_of(UnitKind::Brute).hp);  // the centre dart landed
-    CHECK(stats_of(UnitKind::Brute).hp - hp <= r.sim.javelin_damage(r.sp) * 3);
-    CHECK(r.sim.heroes().at(r.hero).volley_cd > 0);
-}

@@ -773,11 +773,14 @@ func _test_sparta() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	var moves := {KEY_W: ["my", 127], KEY_S: ["my", -127], KEY_D: ["mx", 127], KEY_A: ["mx", -127]}
 	var bits := {KEY_SPACE: view.BTN_JUMP, KEY_SHIFT: view.BTN_BASH, KEY_E: view.BTN_PLANT, KEY_F: view.BTN_USE, KEY_Q: view.BTN_CRY,
-		KEY_R: view.BTN_VOLLEY, KEY_TAB: view.BTN_NEXT}
+		KEY_TAB: view.BTN_NEXT}
 	for code in moves:
 		hold(code, true)
 		expect("%s moves" % OS.get_keycode_string(code), view._read_input()[moves[code][0]] == moves[code][1])
 		hold(code, false)
+	hold(KEY_R, true)
+	expect("R does nothing now", view._read_input()["b"] == 0)
+	hold(KEY_R, false)
 	for code in bits:
 		hold(code, true)
 		expect("%s does its action" % OS.get_keycode_string(code), view._read_input()["b"] == bits[code])
@@ -793,6 +796,12 @@ func _test_sparta() -> void:
 		e.pressed = false
 		Input.parse_input_event(e)
 		Input.flush_buffered_events()
+	var icon: Control = view._bash_icon
+	expect("the bash icon is on the screen", icon.is_visible_in_tree() and view.get_viewport().get_visible_rect().encloses(icon.get_global_rect()))
+	icon.set_left(1.25)
+	expect("it shows the bash recharging", not icon.ready_to_bash())
+	icon.set_left(0.0)
+	expect("and ready again", icon.ready_to_bash())
 	hook = _at_the_shop
 	await frames(20)
 	var shop: Variant = view._shop

@@ -1772,7 +1772,6 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
         in.buttons = kBtnFire;
         if (best < 3.5f && h.bash_cd <= 0) in.buttons |= kBtnBash;  // a press, not a held guard
         if (near_count >= 3) in.buttons |= kBtnCry;  // root the crowd (the server holds the cooldown)
-        if (near_count >= 4 && best < 30.0f) in.buttons |= kBtnVolley;
         const float want_min = style_.hold_min + 3.0f * float(near_count > 3);
         if (sim.shielded(*target) && !hurt) {
             in.move_y = best > 2.5f ? int8_t(127) : int8_t(0);  // close in and bash the shield aside

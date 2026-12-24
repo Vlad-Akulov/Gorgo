@@ -20,7 +20,6 @@ const BTN_JUMP := 2
 const BTN_BASH := 4
 const BTN_PLANT := 8
 const BTN_CRY := 32   # Q: war cry, roots nearby Theban units
-const BTN_VOLLEY := 64  # R: three javelins in a fan
 const FLAG_STRIKE := 0x08  # schema.h kFlagStrike (units)
 const FLAG_WINDUP := 0x80  # schema.h kFlagWindup
 const FLAG_CHILLED := 16   # units only: the same bits mean other things on the Spartan and on buildings
@@ -83,6 +82,7 @@ var _vm_prev_pitch := 0.0
 var _vm_airborne := false
 var _vm_dead := false
 var _vm_bash_prev := false
+var _bash_icon: BashCooldown
 var _bash_cd := 0.0            # the predicted bash cooldown last seen, to tell when a bash really started
 var _dashing := false
 var _chill_mat: StandardMaterial3D
@@ -518,6 +518,9 @@ func _build_hud() -> void:
 	_cd_bar.max_value = 255
 	cross.add_child(_cd_bar)
 
+	_bash_icon = BashCooldown.new()
+	root.add_child(_bash_icon)
+
 	# bottom left: health
 	var bl := Control.new()
 	bl.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
@@ -712,7 +715,6 @@ func _read_input() -> Dictionary:
 		if Input.is_key_pressed(KEY_E): b |= BTN_PLANT
 		if Input.is_key_pressed(KEY_F): b |= BTN_USE
 		if Input.is_key_pressed(KEY_Q): b |= BTN_CRY
-		if Input.is_key_pressed(KEY_R): b |= BTN_VOLLEY
 		if Input.is_key_pressed(KEY_TAB): b |= BTN_NEXT
 	return {"mx": mx, "my": my, "b": b}
 
@@ -730,6 +732,7 @@ func _physics_process(_dt: float) -> void:
 	if me is Dictionary and me.has("bash"):
 		slam = float(me["bash"]) > _bash_cd + 1.0
 		_bash_cd = float(me["bash"])
+		_bash_icon.set_left(_bash_cd)
 		dash = bool(me["dash"]) and not _dashing
 		_dashing = bool(me["dash"])
 	if slam:  # holding it on raises the shield
