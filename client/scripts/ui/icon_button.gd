@@ -4,7 +4,8 @@ extends Button
 ## reason for greying out stay true.
 
 const HoverCard := preload("res://scripts/ui/hover_card.gd")
-const SIDE := 64
+const SIDE := 68
+const TILE := Color(0.62, 0.64, 0.7, 0.3)  # a lighter tile behind the picture, so dark models stand out
 
 var about := Callable()
 var _card: PanelContainer
@@ -16,6 +17,11 @@ func _init(key := "", describe := Callable()) -> void:
 	about = describe
 	custom_minimum_size = Vector2(SIDE, SIDE)
 	focus_mode = Control.FOCUS_NONE
+	var tile := ColorRect.new()
+	tile.color = TILE
+	tile.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 3)
+	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(tile)
 	_picture = TextureRect.new()
 	_picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 3)
 	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -41,7 +47,7 @@ func set_picture(texture: Texture2D) -> void:
 ## Greyed buttons stay hoverable: the card is where the reason is.
 func set_blocked(blocked: bool) -> void:
 	disabled = blocked
-	_picture.modulate = Color(0.42, 0.42, 0.46) if blocked else Color.WHITE
+	_picture.modulate = Color(0.6, 0.6, 0.64) if blocked else Color.WHITE
 
 
 func card() -> PanelContainer:

@@ -31,47 +31,55 @@ static func _studio(model: Node3D) -> SubViewport:
 	view.render_target_update_mode = SubViewport.UPDATE_ONCE
 	var env := Environment.new()
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.75, 0.75, 0.82)
+	env.ambient_light_color = Color(1.0, 1.0, 1.0)
+	env.ambient_light_energy = 1.25
 	var world := WorldEnvironment.new()
 	world.environment = env
 	view.add_child(world)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-35, 150, 0)  # from over the camera's shoulder: models face -Z
-	sun.light_energy = 0.7
+	sun.light_energy = 1.1
 	view.add_child(sun)
 	view.add_child(model)
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	view.add_child(camera)
-	(Engine.get_main_loop() as SceneTree).root.add_child(view)
 	var box := _bounds(model)
 	var from := Basis(Vector3.UP, deg_to_rad(28.0)) * Vector3(0, 0.28, -1).normalized()
-	camera.look_at_from_position(box.get_center() + from * 20.0, box.get_center())
+	camera.transform = Transform3D(Basis(), box.get_center() + from * 20.0).looking_at(box.get_center())
 	# The largest reach of the box across the picture, so nothing is cut off and nothing is smaller than it must be.
 	var reach := 0.01
 	var to_camera := camera.transform.affine_inverse()
 	for i in 8:
 		var p := to_camera * box.get_endpoint(i)
 		reach = maxf(reach, maxf(absf(p.x), absf(p.y)))
-	camera.size = reach * 2.0
+	camera.size = reach * 1.92  # (the reach is to a corner of the box, a little past the model)
+	# (deferred: the first buttons are made while the window is still setting up its children)
+	(Engine.get_main_loop() as SceneTree).root.add_child.call_deferred(view)
 	return view
 
 
+## The box round what shows of the model, worked out before it is in the tree.
 static func _bounds(model: Node3D) -> AABB:
 	var box := AABB()
 	var first := true
 	for m in model.find_children("*", "MeshInstance3D", true, false):
 		var mi := m as MeshInstance3D
-		if not mi.is_visible_in_tree() or mi.mesh == null:
+		var xf := Transform3D.IDENTITY
+		var shown := mi.mesh != null
+		var at: Node = mi
+		while at is Node3D:
+			xf = (at as Node3D).transform * xf
+			shown = shown and (at as Node3D).visible
+			at = at.get_parent()
+		if not shown:
 			continue
-		var b: AABB = mi.global_transform * mi.get_aabb()
+		var b: AABB = xf * mi.get_aabb()
 		box = b if first else box.merge(b)
 		first = false
 	return box
 
 
+## At quit: the studios hang under the window, which frees them itself (freeing them here, mid-teardown, crashes).
 static func release() -> void:
-	for view: SubViewport in _cache.values():
-		if is_instance_valid(view):
-			view.free()
 	_cache.clear()

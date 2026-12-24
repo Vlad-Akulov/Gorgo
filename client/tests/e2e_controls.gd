@@ -551,6 +551,8 @@ func _test_thebes() -> void:
 		if e.group == "field" and e.own and int(e.kind) == 2:
 			field = id
 	await _troop_icons(field, [[1, "Runner"], [4, "Worker"], [7, "Trader"]], "sows")
+	view.selected_field = 0
+	await frames(10)
 	for i in 5:
 		var d: Button = hud.doctrine_buttons[i + 1]
 		click(d, "doctrine %d" % (i + 1))

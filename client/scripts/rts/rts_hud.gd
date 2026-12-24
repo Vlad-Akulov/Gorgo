@@ -92,6 +92,8 @@ var shop_buttons := {}
 var minimap
 var bottom_panel: Control  # the Theban order panel (hidden for the Gods)
 var box_layer: Control
+var _column: VBoxContainer  # the bottom panel's rows
+var _city: VBoxContainer    # the city's orders, put away while a building is picked
 var _toast_time := 0.0
 var _panel_bg_style: StyleBoxFlat
 
@@ -178,6 +180,7 @@ func _ready() -> void:
 	var col := VBoxContainer.new()
 	col.custom_minimum_size = Vector2(430, 0)
 	panel.add_child(col)
+	_column = col
 	var info_row := HBoxContainer.new()
 	col.add_child(info_row)
 	info_label = _label("Nothing selected", 18, Color.WHITE)
@@ -197,7 +200,8 @@ func _ready() -> void:
 	sow_hint = _label("", 14, Color(1, 0.9, 0.6))
 	sow_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(sow_hint)
-	var brow := HFlowContainer.new()  # wraps rather than run off a narrow screen
+	var brow := HBoxContainer.new()  # the picked building's troops
+	brow.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_child(brow)
 	for s in (SOW_ATHENS if view.athens else SOW):
 		var kind: int = s.kind
@@ -224,14 +228,16 @@ func _ready() -> void:
 		house_buttons[bk] = bb
 	# Thebes' counter doctrines: what the scouts report, and three answers bought with Athenian Arms.
 	doctrine_label = _label("", 14, UiKit.accent_text() if view.athens else Color(1.0, 0.85, 0.5))
-	col.add_child(doctrine_label)
+	_city = VBoxContainer.new()  # everything the city as a whole can order
+	col.add_child(_city)
+	_city.add_child(doctrine_label)
 	var drow := HBoxContainer.new()
-	col.add_child(drow)
+	_city.add_child(drow)
 	drow.visible = not view.athens
 	# Athens reads this line too: there it is the market report (_update_market).
 	if view.athens:
 		var prow := HBoxContainer.new()
-		col.add_child(prow)
+		_city.add_child(prow)
 		for spec in [[1, "Z Fair price\n%d silver" % view.arm_price(0)], [2, "X Dear\n%d silver" % view.arm_price(1)]]:
 			var pb := Button.new()
 			pb.text = spec[1]
@@ -273,9 +279,9 @@ func _ready() -> void:
 		drow.add_child(pact_button)
 	shop_label = _label("", 14, Color(1.0, 0.7, 0.95))
 	shop_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	col.add_child(shop_label)
+	_city.add_child(shop_label)
 	var srow := HBoxContainer.new()
-	col.add_child(srow)
+	_city.add_child(srow)
 	srow.visible = false
 	for it in ShopItems.THEBES:
 		var sb := Button.new()
@@ -300,7 +306,7 @@ func _ready() -> void:
 	go.custom_minimum_size = Vector2(78, 46)
 	go.tooltip_text = "Send the selected units to the Corinthian Exchange"
 	go.pressed.connect(func(): view.send_to_shop())
-	brow.add_child(go)
+	drow.add_child(go)
 	go.visible = not view.athens  # the Exchange sells to Thebes and Sparta only
 	shop_row = srow
 	hint_label = _label(UiKit.hint_for(int(view.net.me_faction) if (view.side_panel != null or view.athens) else Net.FACTION_THEBES), UiKit.FONT_SMALL, UiKit.MUTED)
@@ -376,6 +382,16 @@ func _process(dt: float) -> void:
 		_shown = now
 		_refresh()
 	_make_room()
+
+
+## A container grows with its rows but does not shrink back by itself: the panel goes back to what it needs.
+func _shrink() -> void:
+	var need := bottom_panel.get_combined_minimum_size()
+	if not bottom_panel.size.is_equal_approx(need):
+		bottom_panel.offset_left = 0.0
+		bottom_panel.offset_right = 0.0
+		bottom_panel.offset_top = -10.0
+		bottom_panel.offset_bottom = -10.0
 
 
 ## With a unit at the Exchange the bottom panel is nearly as wide and tall as a 1280x720 window: the minimap and the
@@ -500,6 +516,10 @@ func _refresh() -> void:
 	goal_label.visible = view.side_panel == null and not is_instance_valid(view.intro_banner) and view.selected_builder() == null and _age < 12.0 and int(m.get("phase", 1)) != 2
 	_update_scoring(m, me)
 	_update_trade(m, me)
+	# A picked building shows its troops and not the city's orders, so the panel stays low and the field in view.
+	var troops_only := not picked.is_empty()
+	_city.visible = not troops_only
+	_column.custom_minimum_size.x = 0.0 if troops_only else 430.0
 	var makes := _makes(picked)
 	for s in (SOW_ATHENS if view.athens else SOW):
 		var b = sow_buttons[s.kind]
@@ -530,7 +550,7 @@ func _refresh() -> void:
 	else:
 		sow_hint.text = ""  # nothing in the way: say nothing
 	sow_hint.visible = sow_hint.text != ""
-	hint_label.visible = _age < 20.0
+	hint_label.visible = _age < 20.0 and not troops_only
 	var tiered: bool = view.is_tiered()
 	build_button.disabled = view.build_blocked(2) != ""
 	build_button.text = "%s\n%s" % ["B Agora" if view.athens else "B Field", view.price_text(view.build_price(2))]
@@ -545,6 +565,7 @@ func _refresh() -> void:
 	if view.build_mode:
 		info_label.text = "Click a green spot for the %s (Esc cancels)" % view.building_name(view.build_kind).to_lower()
 	info_label.visible = info_label.text != ""
+	_shrink()
 
 
 func _update_shop(me: Dictionary, bronze: int) -> void:
