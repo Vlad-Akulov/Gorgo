@@ -227,6 +227,7 @@ func _on_event(ev: Variant) -> void:
 				0: play("thud", at, -5.0)       # into the ground
 				1: play("tock", at)             # off rock or a trunk
 				4: play("thud", at)
+				8: play("thunder", at, -8.0)  # Zeus' Javelins
 		"swing":
 			match int(ev.get("b", 0)) / 8:
 				3: play("heave", at, -1.0)

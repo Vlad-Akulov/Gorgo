@@ -497,6 +497,10 @@ void Sim::tick_projectiles(float dt) {
                 if (u.hp > 0 && distance(u.pos, p.pos) <= kFireBurst + stats_of(u.kind).radius && p.z - map_->ground_height(u.pos) < 2.5f) damage_unit(u, kFireUnit, p.owner);
         }
         if (!p.at_hero && p.weapon.effect == WeaponEffect::Whirl) splash(p.pos, kWhirlRadius, p.damage * kWhirlPct / 100, p.weapon, p.owner, hit_unit, true);
+        if (!p.at_hero && blessed(p.owner, PactBoon::Thunder)) {  // Zeus' Javelins: a bolt where it lands, through any shield
+            splash(p.pos, config_.world_events.thunder_radius, p.damage, {p.weapon.base, WeaponEffect::None}, p.owner, hit_unit, false);
+            what = 8;
+        }
         emit({Event::Type::ProjLand, p.id, uint32_t(what), p.pos, {}, int(std::lround(std::max(0.0f, p.z) * 100.0f))});
         projectiles_.erase(projectiles_.begin() + std::ptrdiff_t(i));
     }

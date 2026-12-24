@@ -149,6 +149,14 @@ struct WorldEventConfig {
     int muster_speed_pct = 135;    // ...and then everyone of theirs walks this fast
     int tithe_guards = 3;          // Corinth: hired blades given up for two Cyclopes
     int cyclops_hp_times = 5, cyclops_hit_times = 3;
+    // Zeus' Javelins, Dragon's Teeth, Demeter's Bounty, Hermes' Monopoly: their tasks are ordinary pact tasks.
+    int thunder_kills = 6;         // Sparta: beasts or monsters slain
+    float thunder_radius = 6.0f;   // ...and then every javelin and arrow of his bursts this wide where it lands
+    int teeth_people = 14;         // Thebes: people raised
+    int teeth_room = 12;           // ...and then their fallen foes rise for them, this far past their population cap
+    int bounty_cargo = 24;         // Athens: cargo delivered; then Farms and Workshops work by themselves
+    int monopoly_cargo = 30;       // Corinth: cargo delivered
+    int monopoly_pct = 50;         // ...and then every sale a city makes pays Corinth this much of it too
     int blood_s = 10;              // Sparta: seconds he stands at the far shrine; half his health for twice the javelin
     float work_reach = 8.0f;       // how near the site counts
     int feast_share = 3;           // they finish off at most one in this many of a seat's people, so nobody is wiped out

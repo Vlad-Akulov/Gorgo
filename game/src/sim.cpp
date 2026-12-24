@@ -1024,6 +1024,9 @@ void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
         add_devotion(-config_.gods.per_follower_lost);  // a follower lost
         if (attacker_player < players_.size() && u.owner < players_.size() && players_[attacker_player].faction != players_[u.owner].faction && u.kind != UnitKind::Worker && u.kind != UnitKind::Trader)
             pact_progress(attacker_player, PactTask::Soldiers);
+        if (attacker_player < players_.size() && u.owner < players_.size() && players_[attacker_player].faction != players_[u.owner].faction &&
+            u.kind != UnitKind::Worker && u.kind != UnitKind::Trader && blessed(attacker_player, PactBoon::Teeth))
+            sow_teeth(attacker_player, u.pos);
         if (attacker_player < players_.size() && players_[attacker_player].faction == Faction::Sparta) {
             Player& sp = players_[attacker_player];
             sp.goods = std::min(config_.trade.goods_cap, sp.goods + u.cargo + u.timber);  // a loaded trader's cargo is plunder

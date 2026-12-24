@@ -6,7 +6,7 @@ extends CanvasLayer
 
 const IconButton := preload("res://scripts/ui/icon_button.gd")
 const TASK_SYMBOLS := ["hounds", "swords", "offering", "maze", "queue", "goods", "flag", "pop", "arms", "silver", "home", "swords", "moon", "storm", "offering", "temple", "exchange", "hounds"]
-const BOON_SYMBOLS := ["bow", "swords", "phalanx", "health", "home", "march", "flag", "workshop", "trident", "exchange", "bow", "march", "hounds", "comet", "temple", "moon", "offering"]
+const BOON_SYMBOLS := ["bow", "swords", "phalanx", "health", "home", "march", "flag", "workshop", "trident", "exchange", "bow", "march", "hounds", "comet", "temple", "moon", "offering", "storm", "pop", "goods", "silver"]
 ## The words for a pact's terms. Tasks and boons number as PactTask and PactBoon in game/include/gorgo/game/gods.h.
 const TASKS := ["Slay %d beasts or monsters", "Slay %d enemy soldiers", "Put out %d beacon(s)", "Take %d treasure(s) in the Labyrinth (you are dropped in at once)",
 	"Keep a beacon lit for %d s", "Deliver %d cargo", "Raze %d Standard(s)", "Raise %d more people", "Forge %d Arms", "Earn %d silver from your cut at the counter",
@@ -24,7 +24,11 @@ const BOONS := [["Artemis' Hunt", "every shot looses %d more javelin or arrow, e
 	["The Titan's Bargain", "you give up half your health for good, and your javelins hit twice as hard"],
 	["The Long Walls", "a wall of rock with four gates rises round your city"],
 	["Sisyphus' Trick", "your hired blades cheat death: each is back at the counter soon after it falls"],
-	["The Nemean Hide", "arrows, stones, bolts and fire do you a third of the harm"]]
+	["The Nemean Hide", "arrows, stones, bolts and fire do you a third of the harm"],
+	["Zeus' Javelins", "lightning bursts where every javelin or arrow of yours lands, through any shield"],
+	["Dragon's Teeth", "every enemy soldier your city kills rises again as a soldier of yours"],
+	["Demeter's Bounty", "your Farms grow with no Workers and your Workshops forge with no Grain"],
+	["Hermes' Monopoly", "whenever either city sells at the port or a post, you are paid half as much again as they are"]]
 
 
 ## The terms packed into a pact row's y (game_server.cpp).
@@ -38,7 +42,7 @@ static func terms(o: Array) -> Dictionary:
 		return {}
 	return {"seat": (v >> 28) & 15, "name": BOONS[boon][0], "task": TASKS[task] % goal, "goal": goal, "boon": BOONS[boon][1] % amount if "%d" in str(BOONS[boon][1]) else str(BOONS[boon][1]),
 			"task_symbol": TASK_SYMBOLS[task], "boon_symbol": BOON_SYMBOLS[boon],
-			"amount": "" if task >= 10 else ("+%d%%" if "%%" in str(BOONS[boon][1]) else "+%d") % amount}
+			"amount": "" if boon >= 9 else ("+%d%%" if "%%" in str(BOONS[boon][1]) else "+%d") % amount}
 
 
 const CURSE := {Net.FACTION_SPARTA: "you are slowed", Net.FACTION_THEBES: "your income is halved for a while", Net.FACTION_ATHENS: "your income is halved for a while", Net.FACTION_MERCHANTS: "prices rise for a while"}

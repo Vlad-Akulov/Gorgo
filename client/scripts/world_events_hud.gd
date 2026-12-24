@@ -628,10 +628,12 @@ const MERCHANT_RING_TIP := "Walk a caravan in: alone in the ring, it is paid lik
 ## All of Thebes' watch-fires burning at once stops everyone else scoring, so every seat is told when it starts, where to
 ## go while it lasts, and when it ends.
 ## The Spartan sees only his own pacts, so he is told when a city takes up a great work and when it gets it: some of
-## them are turned on him. (Boons number as PactBoon; the great works are 9 to 16.)
+## them are turned on him. (Boons number as PactBoon; the great works are 9 to 20.)
 const WORKS := {9: ["The Builders' Road", "their dead now refund their cost"], 10: ["Ares' Sure Bolts", "their ballistas reach twice as far and their bolts follow you. Your shield still stops them"],
 	11: ["Hermes' Sandals", "everyone of theirs walks faster"], 12: ["The Cyclopes' Oath", "two Cyclopes now stand guard for them"],
-	14: ["The Long Walls", "a wall with four gates rises round their city"], 15: ["Sisyphus' Trick", "their hired blades come back after they fall"]}
+	14: ["The Long Walls", "a wall with four gates rises round their city"], 15: ["Sisyphus' Trick", "their hired blades come back after they fall"],
+	18: ["Dragon's Teeth", "every soldier they kill rises as one of theirs"], 19: ["Demeter's Bounty", "their Farms and Workshops now work by themselves"],
+	20: ["Hermes' Monopoly", "every sale the cities make now pays them too"]}
 
 
 func _watch_works(w: Dictionary) -> void:

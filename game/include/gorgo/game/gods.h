@@ -113,7 +113,8 @@ enum class PactTask : uint8_t { Monsters, Soldiers, Douse, Loot, BeaconLit, Carg
                                 // Great works (great_works.cpp): never rolled, offered by name on a nation's turn.
                                 ShrineWood, Sacrifice, Muster, Tithe, BloodPrice, WallArms, TollSilver, HidePelts };
 enum class PactBoon : uint8_t { ExtraShot, Damage, Armour, Health, PopRoom, SalesGold, SoldierHealth, ForgeSpeed, March,
-                                Builders, SureBolts, Swift, Cyclopes, Titan, Walls, Sisyphus, Nemean };
+                                Builders, SureBolts, Swift, Cyclopes, Titan, Walls, Sisyphus, Nemean,
+                                Thunder, Teeth, Bounty, Monopoly };
 // A pact is rolled when it is offered (docs/features/god-pacts.md): a boon worth some points, and a task worth the same.
 struct PactTerms {
     PactTask task = PactTask::Monsters;

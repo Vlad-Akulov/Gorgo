@@ -5,6 +5,7 @@ const Construction := preload("res://scripts/construction.gd")
 const EYE_HEIGHT := 1.6
 const PIG_EYE := 0.75  # as a pig (circe.gd)
 const GodFx := preload("res://scripts/god_fx.gd")
+var _god_fx: GodFx
 const Circe := preload("res://scripts/circe.gd")
 const Gorgon := preload("res://scripts/gorgon.gd")
 # First-person viewmodel: two models, animated apart (tools/assets/packs/viewmodel_fp.py is where these
@@ -137,6 +138,7 @@ var _last_dead := false
 
 func _ready() -> void:
 	var god_fx := GodFx.new()  # omens and strikes
+	_god_fx = god_fx
 	god_fx.setup(_gy, true)
 	add_child(god_fx)
 	if Net.has_meta("args"):
@@ -1612,7 +1614,7 @@ func _enemy_launch(ev: Dictionary, code: int, d: Vector2, speed: float, pitch: f
 func _proj_land(ev: Dictionary) -> void:
 	var id := int(ev.get("a", 0))
 	var what := int(ev.get("b", 0))
-	if what >= 6 and _proj.has(id) and _combat != null:  # an enemy shot reached us: say where it came from
+	if (what == 6 or what == 7) and _proj.has(id) and _combat != null:  # an enemy shot reached us: say where it came from
 		var lh: Array = Net.local_hero()
 		if lh.size() > 2 and Vector2(float(lh[1]), float(lh[2])).distance_to(Vector2(float(ev.get("x", 0)), float(ev.get("y", 0)))) < 4.0:
 			if what == 6:
@@ -1626,6 +1628,8 @@ func _proj_land(ev: Dictionary) -> void:
 		_proj[id]["ttl"] = 0.0
 		_proj.erase(id)
 	var pos := Vector3(float(ev.get("x", 0)), float(ev.get("value", 0)) / 100.0, float(ev.get("y", 0)))
+	if what == 8:
+		_god_fx.thunder(Vector2(pos.x, pos.z))
 	match what:
 		6, 3:
 			_flash(pos, 0.4, Color(0.8, 0.85, 1.0), 0.2)   # blocked by a shield: a pale spark
