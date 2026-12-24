@@ -887,6 +887,8 @@ private:
     void tick_doctrine(float dt);
     CommandResult doctrine_command(uint8_t player, const Command& c);
     CommandResult hire_guard(uint8_t player_index, bool knife);
+    CommandResult poach_guard(uint8_t player_index, uint32_t unit);
+    int hired_alive(uint8_t player_index) const;
     CommandResult disband_command(uint8_t player, const Command& c);
     void end_doctrine(Player& p, bool broken);
     float intel_[3] = {0, 0, 0};   // recent: hero damage dealt to units, Standards held (instant), mine raids

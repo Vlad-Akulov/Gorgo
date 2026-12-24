@@ -27,6 +27,8 @@ struct MerchantConfig {
     int max_guards = 4;             // mercenaries and cutthroats together
     int hire_cost = 120;            // a city's price for a mercenary of its own, paid to the Merchants
     int cutthroat_hire = 70;        // ...and for a cutthroat
+    int poach_premium = 40;         // paid on top of that to take one of the Merchants' own
+    float poach_reach = 15.0f;      // a unit of the city must be this near to make the offer
     int hired_guards = 2;           // as many as one city keeps at once; they take no room under its population cap
     int guard_loot_cut_pct = 20;    // each guard takes this much off a loot
     int loot_loss_pct = 50;         // of what the Spartan takes, the merchants lose from their purse too (never below 0)

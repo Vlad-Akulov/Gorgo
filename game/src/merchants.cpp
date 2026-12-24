@@ -229,10 +229,8 @@ CommandResult Sim::hire_guard(uint8_t player_index, bool knife) {
     Player& p = players_[player_index];
     const MerchantConfig& m = config_.merchants;
     if (!config_.economy.scarce || !has_merchants() || !trade_open(p.faction, Faction::Merchants)) return CommandResult::NotAllowed;
-    int alive = 0;
-    for (const auto& [id, u] : units_) alive += u.owner == player_index && u.hp > 0 && is_hired(u.kind);
     const int cost = knife ? m.cutthroat_hire : m.hire_cost;
-    if (alive >= m.hired_guards) return CommandResult::QueueFull;
+    if (hired_alive(player_index) >= m.hired_guards) return CommandResult::QueueFull;
     if (p.bronze < cost) return CommandResult::CannotAfford;
     p.bronze -= cost;
     for (Player& q : players_)
@@ -242,6 +240,35 @@ CommandResult Sim::hire_guard(uint8_t player_index, bool knife) {
     const Vec2 home = map_->start(p.faction == Faction::Athens ? "athens" : "thebes");
     const uint32_t id = spawn_unit(player_index, knife ? UnitKind::Cutthroat : UnitKind::Guard, home + Vec2{4.0f, 6.0f});
     emit({Event::Type::GuardHired, id, player_index, home, {}, cost});
+    return CommandResult::Ok;
+}
+
+int Sim::hired_alive(uint8_t player_index) const {
+    int n = 0;
+    for (const auto& [id, u] : units_) n += u.owner == player_index && u.hp > 0 && is_hired(u.kind);
+    return n;
+}
+
+// A blade goes to whoever pays: a city buys one of the Merchants' own from under them, face to face. The silver is the
+// hireling's, so Corinth sees none of it. Enemies of Corinth cannot bargain: they fight.
+CommandResult Sim::poach_guard(uint8_t player_index, uint32_t unit) {
+    Player& p = players_[player_index];
+    const MerchantConfig& m = config_.merchants;
+    if (!config_.economy.scarce || !has_merchants() || !trade_open(p.faction, Faction::Merchants)) return CommandResult::NotAllowed;
+    Unit* u = find_unit(unit);
+    if (!u || u->hp <= 0 || !is_hired(u->kind) || u->owner >= players_.size() || players_[u->owner].faction != Faction::Merchants) return CommandResult::Invalid;
+    if (hired_alive(player_index) >= m.hired_guards) return CommandResult::QueueFull;
+    bool near = false;
+    for (const auto& [id, o] : units_) near |= o.owner == player_index && o.hp > 0 && distance(o.pos, u->pos) <= m.poach_reach;
+    if (!near) return CommandResult::OutOfReach;
+    const int cost = (u->kind == UnitKind::Cutthroat ? m.cutthroat_hire : m.hire_cost) + m.poach_premium;
+    if (p.bronze < cost) return CommandResult::CannotAfford;
+    p.bronze -= cost;
+    u->owner = player_index;
+    u->order = Unit::Order::Idle;
+    u->target = 0, u->escort = 0, u->hunting = false, u->resume_attack_move = false;
+    u->path.clear(), u->path_index = 0;
+    emit({Event::Type::GuardHired, u->id, player_index, u->pos, {}, -cost});
     return CommandResult::Ok;
 }
 

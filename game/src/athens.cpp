@@ -175,6 +175,7 @@ CommandResult Sim::arms_policy_command(uint8_t player_index, const Command& c) {
     Player& p = players_[player_index];
     if (c.building == kPactAct) return pact_command(player_index);
     if (c.building == kHireGuardAct) return hire_guard(player_index, c.target.x == 1.0f);
+    if (c.building == kPoachAct) return poach_guard(player_index, uint32_t(std::max(0.0f, c.target.x)));
     if (c.building == kOfferingAct) return offering(player_index);
     if (c.building == kForgeAct || c.building == kForgeAct + 1) {
         p.market_first = c.building == kForgeAct + 1;

@@ -385,6 +385,31 @@ TEST(merchants_a_city_hires_a_guard_of_its_own_outside_the_cap) {
     CHECK(r.sim.command(r.sp, hire) != CommandResult::Ok);
 }
 
+TEST(merchants_a_city_pays_their_blade_over_face_to_face) {
+    SimConfig c;
+    c.economy.tiered = c.economy.scarce = true;
+    Rig r(c);
+    const MerchantConfig& m = r.sim.config().merchants;
+    r.purse(r.mc).bronze = 1000;
+    CHECK(r.act(MerchantAction::Guard, 1.0f) == CommandResult::Ok);
+    uint32_t knife = 0;
+    for (const auto& [id, u] : r.sim.units())
+        if (u.kind == UnitKind::Cutthroat) knife = id;
+    Command offer;
+    offer.type = Command::Type::Trade;
+    offer.building = kPoachAct;
+    offer.target = {float(knife), 0.0f};
+    r.purse(r.th).bronze = 500;
+    CHECK(r.sim.command(r.th, offer) == CommandResult::OutOfReach);  // nobody there to make the offer
+    r.sim.spawn_unit(r.th, UnitKind::Runner, r.sim.units().at(knife).pos + Vec2{3.0f, 0});
+    const double before = r.purse(r.mc).bronze;
+    CHECK(r.sim.command(r.th, offer) == CommandResult::Ok);
+    CHECK_EQ(r.sim.units().at(knife).owner, r.th);
+    CHECK_EQ(int(r.purse(r.th).bronze), 500 - m.cutthroat_hire - m.poach_premium);
+    CHECK_EQ(r.purse(r.mc).bronze, before);  // Corinth sees none of it
+    CHECK(r.sim.command(r.th, offer) == CommandResult::Invalid);  // no longer theirs to sell
+}
+
 TEST(merchants_ship_supplies_a_city_for_glory_not_silver) {
     SimConfig c;
     c.economy.scarce = true;

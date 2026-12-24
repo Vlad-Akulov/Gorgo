@@ -6,6 +6,8 @@ extends PanelContainer
 const BuildMenu := preload("res://scripts/rts/build_menu.gd")
 const HIRE_COST := 120   # what a city pays for a mercenary (MerchantConfig in merchants.h)
 const KNIFE_COST := 70   # and for a cutthroat
+const POACH_PREMIUM := 40  # on top, to take one of Corinth's own
+const POACH_REACH := 15.0
 const MAX_HIRED := 2
 
 var view
@@ -76,6 +78,8 @@ func _page(what: String) -> Dictionary:
 		return _merchants(what)
 	if not view.is_scarce():
 		return {}
+	if what == "blade":
+		return _blade()
 	return _athens(what) if view.athens else _thebes(what)
 
 
@@ -108,6 +112,33 @@ func _hire_row(knife := false) -> Dictionary:
 		why = "Needs %d Silver." % cost
 	var label := "Shift+I  Hire a cutthroat" if knife else "I  Hire a mercenary"
 	return _row("%s (%d Silver)  %d/%d" % [label, cost, have, MAX_HIRED], view.hire_guard.bind(knife), false, why)
+
+
+## One of Corinth's blades: what it costs to pay them over, or how to fight them.
+func _blade() -> Dictionary:
+	var id := int(view.inspected.get("id", 0))
+	if not view.ents.has(id):
+		return {}
+	var knife := int(view.ents[id].kind) == 11
+	var cost := (KNIFE_COST if knife else HIRE_COST) + POACH_PREMIUM
+	var have := 0
+	var near := false
+	for u in view.ents:
+		var e = view.ents[u]
+		if e.own and e.group == "unit":
+			have += 1 if int(e.kind) in [8, 11] else 0
+			near = near or e.node.position.distance_to(view.ents[id].node.position) <= POACH_REACH
+	var why := ""
+	if view._at_war(Net.FACTION_MERCHANTS):
+		why = "Corinth is your enemy: there is nothing to talk about."
+	elif have >= MAX_HIRED:
+		why = "Your city already keeps two hired blades."
+	elif not near:
+		why = "Walk one of your own up to them first."
+	elif int(view.me().get("bronze", 0)) < cost:
+		why = "Needs %d Silver." % cost
+	return {"title": "Corinth's %s" % ("cutthroat" if knife else "mercenary"), "note": "Pay them and they are yours. Or make Corinth your enemy and your troops will fight them.",
+			"rows": [_row("Pay them over (%d Silver)" % cost, view.poach.bind(id), false, why), _relations_row("Corinth")]}
 
 
 func _offering_row() -> Dictionary:
