@@ -8,6 +8,8 @@ const NAMES := {
 	6: "DOWNPOUR", 7: "HEALING SPRING", 8: "FAIR AT THE PORT", 9: "GOLDEN FIELD", 10: "BLOOD MOON",
 	11: "ARENA OF ARES", 12: "FAVOR OF OLYMPUS", 13: "TREMORS",
 }
+const IconButton := preload("res://scripts/ui/icon_button.gd")
+const SYMBOLS := {1: "hounds", 2: "comet", 3: "offering", 4: "adamant", 5: "storm", 6: "rain", 7: "spring", 8: "exchange", 9: "grain", 10: "moon", 11: "swords", 12: "temple", 13: "quake"}
 const COLORS := {
 	1: Color(1.0, 0.45, 0.35), 2: Color(0.55, 0.9, 1.0), 3: Color(1.0, 0.85, 0.4), 4: Color(1.0, 0.7, 0.3), 5: Color(0.6, 0.7, 1.0),
 	6: Color(0.55, 0.75, 0.95), 7: Color(0.5, 1.0, 0.65), 8: Color(1.0, 0.9, 0.55), 9: Color(0.75, 0.95, 0.4), 10: Color(1.0, 0.3, 0.3),
@@ -49,12 +51,12 @@ var active := 0  # the kind of the event now running, 0 = none
 var holder := 0  # a place to hold: the faction that has it alone, 0 = nobody
 const SIDES := {1: "Sparta", 2: "Thebes", 5: "Corinth", 8: "Athens"}
 var _ambience: CanvasLayer  # its weather and light (event_ambience.gd)
-var _banner: PanelContainer
+var _banner: VBoxContainer
 var _fires: Label  # the standing line while all the watch-fires burn
 var fires_lit := false
-var _title: Label
-var _tip: Label
-var _intro_t := 0.0    # while above 0, the event's panel says what has happened; after, what to do about it
+var _icon: Button    # the event's symbol; its pop-up says what it is and what your seat can do about it
+var _holder: Label   # who has a place to hold
+var _about := {}     # what that pop-up says
 var warning_up := false  # a god power's warning is on screen (god_fx.gd): only urgent news shows beside it
 var _cue: Label        # news: what another seat just did to you. Never more than one line; the next ones wait their turn
 var _cue_t := 0.0
@@ -74,7 +76,6 @@ var _stretch := {}       # what has been said about the end coming: "clock", and
 
 const CUE_SECS := 3.5
 const CUE_MIN_SECS := 1.5  # news is read for at least this long before the next replaces it
-const INTRO_SECS := 7.0
 const REPEAT_SECS := 30.0   # the same news is not told twice in this long (urgent news is)
 const SALE_EVERY_SECS := 25.0
 const URGENT := 2
@@ -89,21 +90,19 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_ambience = preload("res://scripts/event_ambience.gd").new()
 	add_child(_ambience)
-	_banner = PanelContainer.new()
+	_banner = VBoxContainer.new()
 	_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_banner.offset_top = 64
+	_banner.offset_top = 52
 	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_banner.visible = false
 	add_child(_banner)
-	var col := VBoxContainer.new()
-	_banner.add_child(col)
-	_title = UiKit.label("", 20, Color.WHITE)
-	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(_title)
-	_tip = UiKit.label("", UiKit.FONT_SMALL, UiKit.MUTED)
-	_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(_tip)
+	_icon = IconButton.new("", func() -> Dictionary: return _about)
+	_icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_banner.add_child(_icon)
+	_holder = UiKit.outlined(UiKit.label("", UiKit.FONT_SMALL), 6)
+	_holder.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_banner.add_child(_holder)
 	_cue = _line(20, 136)
 	_trade = _line(18, 166)
 	_fires = _line(16, 48)
@@ -187,7 +186,6 @@ func _on_event(ev: Variant) -> void:
 	match value:  # (its end needs no words: the panel goes)
 		1:
 			holder = 0
-			_intro_t = INTRO_SECS
 			_ambience.opening(kind)
 		3:
 			var side := int(ev.get("b", 0))
@@ -520,7 +518,7 @@ func _process(dt: float) -> void:
 		var next: Array = _cue_queue.pop_front()
 		_said.erase(next[0])
 		_say(next[0], next[1], next[2])
-	_intro_t = maxf(0.0, _intro_t - dt)
+	_icon.hold_open(_banner.visible and _seat_group() == 0 and Input.is_key_pressed(KEY_ALT))
 	if _trade_t > 0.0:
 		_trade_t -= dt
 		_trade.modulate.a = clampf(_trade_t / 0.6, 0.0, 1.0)
@@ -646,18 +644,23 @@ func _refresh() -> void:
 			continue
 		shown = true
 		active = kind
-		var col: Color = COLORS[kind]
-		_title.text = "%s   %d s" % [NAMES[kind], int(o[6])]
-		if [4, 7, 9, 11].has(kind):
-			_title.text += "   %s" % ("held by %s" % SIDES[holder] if SIDES.has(holder) else "nobody holds it")
-		_title.add_theme_color_override("font_color", col)
-		_tip.text = WHAT[kind] if _intro_t > 0.0 else str((TIPS[kind] as Array)[_seat_group()])
-		if int(Net.me_faction) == Net.FACTION_MERCHANTS and [4, 7, 9, 11].has(kind) and _intro_t <= 0.0:
-			_tip.text = MERCHANT_RING_TIP
-		_tip.visible = not Net.get_meta("argo", false)  # the advice is for seats out in the world
-		var sb := UiKit.panel_style()
-		sb.border_color = col
-		_banner.add_theme_stylebox_override("panel", sb)
+		var ring: bool = [4, 7, 9, 11].has(kind)
+		var spartan := _seat_group() == 0
+		_icon.set_symbol(SYMBOLS[kind])
+		_icon.set_key("Alt" if spartan else "")
+		_icon.set_badge("%d s" % int(o[6]))
+		_icon.self_modulate = (COLORS[kind] as Color).lightened(0.3)
+		_holder.text = str(SIDES.get(holder, "")) if ring else ""
+		_holder.visible = _holder.text != ""
+		var tip := str((TIPS[kind] as Array)[_seat_group()])
+		if int(Net.me_faction) == Net.FACTION_MERCHANTS and ring:
+			tip = MERCHANT_RING_TIP
+		var body: String = WHAT[kind]
+		if not Net.get_meta("argo", false):  # the advice is for seats out in the world
+			body += "\n\n" + tip
+		if ring:
+			body += "\n" + ("Held by %s." % SIDES[holder] if SIDES.has(holder) else "Nobody holds it.")
+		_about = {"title": str(NAMES[kind]).capitalize(), "body": body}
 		break
 	_banner.visible = shown
 
