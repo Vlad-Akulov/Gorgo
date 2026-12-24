@@ -36,7 +36,7 @@ def main():
         seen.add(a["name"])
         m = build(a)
         lo, hi = m.bounds()
-        if len(m.tris) > 2:
+        if len(m.tris) > a["mats"]:
             problems.append(f"{len(m.tris)} materials")
         if m.tri_count() >= MAX_TRIS:
             problems.append("too many triangles")
