@@ -835,11 +835,14 @@ func _update_trade_marks(w: Dictionary) -> void:
 			_trade_marks.erase(k)
 	var port = w.get("port", null)
 	if port is Dictionary:  # the neutral port: a blue pillar Thebes traders walk to
-		_landmark("port", "dock", Vector2(float(port.get("x", 0)), float(port.get("y", 0))))
+		var at := Vector2(float(port.get("x", 0)), float(port.get("y", 0)))
+		_landmark("port", "dock", at)
+		Landmarks.place_dock(_trade_marks["port"], at, _gy(at.x, at.y), map_view)
 		if _festival_dress == null:
 			_festival_dress = Models.festival_dress()
 			add_child(_festival_dress)
-		_festival_dress.position = Vector3(float(port.get("x", 0)), _gy(float(port.get("x", 0)), float(port.get("y", 0))), float(port.get("y", 0)))
+		_festival_dress.position = Vector3(at.x, _gy(at.x, at.y), at.y)
+		_festival_dress.rotation.y = (_trade_marks["port"] as Node3D).rotation.y
 		_festival_dress.visible = int((w.get("match", {}) as Dictionary).get("festival", 0)) > 0
 	for r in w.get("shrines", []):
 		var skey := "shrine%d" % int(r[0])
