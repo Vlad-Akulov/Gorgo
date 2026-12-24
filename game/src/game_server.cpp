@@ -444,9 +444,25 @@ void GameServer::publish() {
         s.reserved[0] = uint8_t(int(b.hp <= 0) | (b.hp > 0 && b.bite_cd > config_.sim.objectives.beast_bite_period - 0.35f ? 2 : 0) | (b.kind > kHydra ? b.kind << 4 : 0) | ((b.alt & 3) << 2));
         s.reserved[1] = uint8_t(int(b.chasing) | ((int(b.kind) & 3) << 1) | (b.windup > 0 ? 8 : 0) | ((b.kind == kHarpy ? b.loot_drachma + b.loot_pelts > 0 : b.winded > 0) ? 16 : 0) | (b.burn > 0 ? 32 : 0) | (b.chill > 0 ? 64 : 0));
         if (b.kind == kHydra)  // bit 128 marks it (the kind bits hold 0 to 3); 16 = stumps open
-            s.reserved[1] = uint8_t(128 | int(b.chasing) | (b.windup > 0 ? 8 : 0) | (b.regrow > 0 ? 16 : 0) | (b.burn > 0 ? 32 : 0) | (b.chill > 0 ? 64 : 0));
+            s.reserved[1] = uint8_t(128 | int(b.chasing) | (std::any_of(std::begin(b.heads), std::end(b.heads), [](const HydraHead& h) { return h.windup > 0; }) ? 8 : 0) | (b.regrow > 0 ? 16 : 0) | (b.burn > 0 ? 32 : 0) | (b.chill > 0 ? 64 : 0));
+        if (b.kind == kHydra)  // no flight and no other kind to tell: bits 4 to 252 hold which way its body is turned, in 64ths of a turn
+            s.reserved[0] = uint8_t(int(b.hp <= 0) | (int(std::lround(b.facing / 6.2831853f * 64.0f)) & 63) << 2);
         s.pack(out);
         upsert(id, kTypeObjective, buf, kNodeStateSize, b.pos, 0, Faction::None);
+        if (b.kind != kHydra) continue;
+        const int whole = sim_->hydra_head_hp();
+        for (int i = 0; i < kHydraHeads; ++i) {
+            const HydraHead& h = b.heads[i];
+            const Vec2 at = h.windup > 0 || h.struck > 0 ? h.aim : Sim::hydra_head_pos(b, i);
+            NodeState head;
+            head.x_cm = to_cm(at.x), head.y_cm = to_cm(at.y);
+            head.owner = kObjHydraHead;
+            head.progress = uint8_t(std::clamp((h.hp * 100 + whole - 1) / whole, 0, 100));
+            head.reserved[0] = uint8_t(i | (h.seared ? 8 : 0));
+            head.reserved[1] = uint8_t(h.windup > 0 ? 1 : h.struck > 0 ? 2 : 0);
+            head.pack(out);
+            upsert(h.id, kTypeObjective, buf, kNodeStateSize, b.pos, 0, Faction::None);
+        }
     }
     if (sim_->relic().id) {
         const Relic& r = sim_->relic();

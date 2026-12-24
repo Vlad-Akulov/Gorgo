@@ -831,6 +831,8 @@ public:
     int effective_speed_pct(uint32_t hero_id) const { auto it = heroes_.find(hero_id); return it == heroes_.end() ? 100 : hero_speed_pct(it->second); }
     // ---- bounty beasts, the relic and the riddle (objectives.h, game/src/objectives.cpp)
     const std::map<uint32_t, Beast>& beasts() const { return beasts_; }
+    static Vec2 hydra_head_pos(const Beast& b, int head);  // where that head hangs (hydra.cpp)
+    int hydra_head_hp() const { return std::max(1, beast_max_hp(kHydra) / kHydraHeads); }
     const std::vector<Projectile>& projectiles() const { return projectiles_; }
     WeaponDef weapon_on_sale(int slot) const;  // the counter's offers: new ones after each reroll
     int reroll_price() const;
@@ -879,7 +881,7 @@ private:
     void return_shot(Projectile& p, const Hero& h);
     void arc_from(Vec2 at, uint32_t struck, int damage, uint8_t owner);
     void slake(uint8_t owner);  // a thirsting weapon's kill heals its wielder
-    void strike_beast(uint32_t id, const WeaponDef& w, int damage, Vec2 dir, uint8_t owner);  // hit_beast plus the effect
+    void strike_beast(uint32_t id, const WeaponDef& w, int damage, Vec2 dir, uint8_t owner, int head = -1);  // hit_beast plus the effect
     void splash(Vec2 at, float radius, int damage, const WeaponDef& w, uint8_t owner, uint32_t except, bool thrown = false);
     void cycle_weapon(Hero& h);
     WeaponDef hero_weapon(const Hero& h) const;
@@ -1007,7 +1009,7 @@ private:
     Omen make_omen(Power power, uint8_t caster, Vec2 aim);
     void tick_objectives(float dt);
     void riddle_reset();
-    bool hit_beast(uint32_t id, int damage, uint8_t attacker);
+    bool hit_beast(uint32_t id, int damage, uint8_t attacker, int head = -1);
     void pay_spartan(uint8_t player, int drachma, int kleos, KleosFrom from = KleosFrom::Deeds);
     void event_won(struct WorldEvent& e, Faction side);  // counts an event once for each side it paid
     void tick_trade(float dt);
@@ -1055,7 +1057,12 @@ private:
     int beast_max_hp(uint8_t kind) const;
     void wake_hydra();
     void tick_hydra_heads(Beast& b, float dt);
-    bool tick_hydra_strike(Beast& b, const Hero* prey, const Unit* meat, float dt);  // true: it stands, striking
+    void tick_hydra_attacks(Beast& b, const Hero* prey, const Unit* meat, float dt);  // each head on its own
+    static int hydra_head_near(const Beast& b, Vec2 to);                        // the living head nearest a fighter
+    static int hydra_head_toward(const Beast& b, Vec2 from, Vec2 dir);          // ... the one a blow is aimed at
+    static int hydra_head_on_line(const Beast& b, const Projectile& p, float ground);  // ... the one a throw is flying at
+    void grow_hydra(Beast& b);                                                        // all five heads, whole
+    void spit_fire(Vec2 from, float from_height, Vec2 at, float at_z);
     void sear_hydra(Beast& b);
     bool hydra_come_ = false;
     bool beast_dodges(Beast& b, const Projectile& p);       // start one, if this kind can from here

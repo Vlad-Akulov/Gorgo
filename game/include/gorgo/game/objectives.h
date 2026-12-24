@@ -56,6 +56,25 @@ struct ObjectiveConfig {
     std::vector<Vec2> riddle_spots;    // three, in order; empty = derived
 };
 
+// The Hydra's heads (hydra.cpp). Each has its own health and is killed on its own; three swing and two breathe fire.
+inline constexpr int kHydraHeads = 5;
+// Where each neck holds its head at rest: degrees from dead ahead (to its right), height and metres out from its
+// middle. The model's necks are built on the same numbers (skinned_monster.gd NECKS, hydra.py).
+struct HydraNeck { float bearing, height, reach; bool fire; };
+inline constexpr HydraNeck kHydraNecks[kHydraHeads] = {
+    {0.0f, 3.1f, 1.25f, false}, {-48.0f, 2.45f, 1.55f, false}, {48.0f, 2.6f, 1.5f, false},
+    {-105.0f, 1.95f, 1.6f, true}, {105.0f, 2.1f, 1.55f, true},
+};
+struct HydraHead {
+    int hp = 0;             // 0 = cut off
+    bool seared = false;    // cut and burnt shut: it stays off
+    float windup = 0;       // seconds until it swings down or spits
+    float cd = 0;           // ... and until it may again
+    float struck = 0;       // seconds left of showing the blow it has just dealt
+    Vec2 aim;               // where its blow or its fire is going
+    uint32_t id = 0;        // its entity on the wire
+};
+
 struct Beast {
     uint32_t id = 0;
     Vec2 pos, home;
@@ -89,8 +108,10 @@ struct Beast {
     float raiding = 0;      // seconds since it bit a Worker or a Trader, counted down: soldiers come from farther off
     bool summoned = false;  // called by the Gods: gone for good when killed
     uint8_t kind = 0;       // 0 boar, 1 wolf, 2 lion, 3 werewolf, 4 Hydra, 5 chimera, 6 manticore, 7 cyclops, 8 harpy, 9 griffin (kBeastKinds)
-    int seared = 0;         // Hydra: heads that are cut and burnt shut
     float regrow = 0;       // Hydra: seconds until the open stumps grow their heads again
+    HydraHead heads[kHydraHeads] = {};
+    float facing = 0;       // Hydra: which way its body is turned, radians as a sim heading
+    float next_swing = 0;   // Hydra: seconds before another of its heads may start
     float pile = 0;         // Spartos: seconds it still lies as a heap of bones before it stands again
     bool risen = false;     // Spartos: it has stood up once, so the next fall is its last
     uint8_t combo = 0;      // Spartos: leaps made in the run it is on (the bones are thrown after the last)
@@ -120,11 +141,13 @@ inline bool beast_flies(uint8_t k) { return k == kHarpy || k == kGriffin; }
 inline constexpr float kFlightHeight[4] = {0.0f, 1.2f, 2.5f, 4.0f};
 // The kinds a roaming beast may turn up as (the Hydra comes once, on its own).
 inline constexpr uint8_t kWildKinds[] = {0, 1, 2, 3, kChimera, kManticore, kCyclops, kHarpy, kGriffin};
-inline constexpr int kHydraHeads = 5, kHydraBarsHero = 2, kHydraBarsCity = 1;  // bars of adamantium for the kill
+inline constexpr int kHydraBarsHero = 2, kHydraBarsCity = 1;  // bars of adamantium for the kill
 inline constexpr float kBeastYield = 14.0f;    // m/s a beast gives ground when the Spartan walks into it: faster than he walks
 inline constexpr float kHydraGirth = 1.5f;     // metres it keeps from mountains and crags, so it is not drawn inside them
 inline constexpr int kHydraHide = 75;        // percent of a unit's blow that gets through its scales
-inline constexpr float kHydraRegrow = 6.0f;  // seconds after the last head came off
+inline constexpr float kFireBurst = 1.6f;      // metres round a fireball's landing that burn
+inline constexpr int kFireHero = 16, kFireUnit = 35;
+inline constexpr float kHydraRegrow = 10.0f;  // seconds after the last head came off
 inline constexpr BeastKind kBeastKinds[kBeastKindCount] = {
     {"boar", 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 2.7f},      // the baseline
     {"wolf", 0.6f, 0.7f, 1.3f, 1.3f, 0.8f, 1.7f},      // frail but fast, notices you from afar
