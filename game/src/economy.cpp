@@ -24,6 +24,7 @@ void apply_scarce(SimConfig& c) {
     AthensConfig& a = c.athens;
     a.start_bronze = 4;
     a.library_silver = 8;
+    c.stratagem.decree_silver = 8, c.stratagem.porters_silver = 5;
     a.base_bronze = 0.05f;
     a.agora_cost = 6, a.farm_cost = 5, a.workshop_cost = 10;
     a.farm_price = 1, a.arm_price = 4, a.argo_price = 1, a.timber_price = 1, a.timber_reserve = 2;

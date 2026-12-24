@@ -602,9 +602,14 @@ func _test_athens() -> void:
 		quiet(code, "%s orders nothing for Athens" % OS.get_keycode_string(code))
 		expect("%s places nothing for Athens" % OS.get_keycode_string(code), not view.build_mode)
 	for spec in [[KEY_Z, 11, "Z sells Arms at the fair price"], [KEY_X, 12, "X charges Thebes dear"]]:
-		view.inspected = {"what": "library", "at": view.focus}
+		view.inspected = {"what": "workshop", "at": view.focus}
 		press(spec[0], {"type": "trade", "act": spec[1]}, spec[2])
 	view.inspected = {}
+	for spec in [[KEY_Z, 6], [KEY_X, 7], [KEY_C, 8]]:
+		view.inspected = {"what": "library", "at": view.focus}
+		press(spec[0], {"type": "trade", "act": spec[1]}, "%s takes a stratagem" % OS.get_keycode_string(spec[0]))
+	view.inspected = {}
+	quiet(KEY_C, "C without the Library picked orders nothing")
 	press(KEY_Y, {"type": "trade", "act": 28}, "Y sends the Grain to market")
 	press(KEY_O, {"type": "trade", "act": 31}, "O signs the pact")
 	press(KEY_I, {"type": "trade", "act": 33}, "I hires a guard")
@@ -613,7 +618,8 @@ func _test_athens() -> void:
 	await _relations(view.relations, 2)
 	await _route_panel("Y  ", 28)
 	await _click_menus([["farm", "Y  ", {"type": "trade", "act": 28}],
-			["library", "Z  ", {"type": "trade", "act": 11}], ["library", "X  ", {"type": "trade", "act": 12}],
+			["workshop", "Z  ", {"type": "trade", "act": 11}], ["workshop", "X  ", {"type": "trade", "act": 12}],
+			["library", "Z  ", {"type": "trade", "act": 6}], ["library", "X  ", {"type": "trade", "act": 7}],
 			["spartan", "`  Relations", {}]])
 	var agora := 0
 	for id in view.ents:

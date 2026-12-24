@@ -54,7 +54,7 @@ void Sim::tick_merchants(float dt) {
         guards += is_hired(gu.kind) && gu.hp > 0 && gu.owner < players_.size() && players_[gu.owner].faction == Faction::Merchants;
     merchant_.guards = guards;
     for (size_t i = 0; i < merchant_.ships.size();) {
-        if (stillness_left_ <= 0 || gods_spare_side(Faction::Merchants)) merchant_.ships[i] -= dt;  // becalmed
+        if ((stillness_left_ <= 0 || gods_spare_side(Faction::Merchants)) && !(decreed() && merchant_.ships[i] <= dt)) merchant_.ships[i] -= dt;  // becalmed, or held off the port by Athens' Decree
         if (merchant_.ships[i] > 0) {
             ++i;
             continue;

@@ -796,6 +796,10 @@ void GameServer::publish() {
             const Sim::SaleRoom room = sim_->sale_room(i);
             const int takes[8] = {room.goods, room.pelts[0], room.pelts[1], room.bars[0], room.bars[1], room.bars_after[0], room.bars_after[1], room.lean};
             for (size_t k = 0; k < 8; ++k) s.takes[k] = uint8_t(std::clamp(takes[k], 0, 255));
+        } else if (p->faction == Faction::Athens) {
+            // Bits 4-6 = the stratagem in force (1 Decree, 2 Porters), 7 = resting, as a Theban's doctrine byte.
+            const int held = sim_->doctrine_of(i);
+            s.standards = uint8_t(((held >= int(kMegarianDecree) ? held - int(kMegarianDecree) + 1 : 0) << 4) | (p->doctrine_cd > 0 ? 128 : 0));
         } else if (p->faction == Faction::Thebes) {
             // A Theban has no Standards: bits 0-3 = merchants' discount percent, 4-6 = active doctrine, 7 = doctrine resting.
             s.standards = uint8_t((sim_->standing_pct(i) & 15) | (sim_->doctrine_of(i) << 4) | (p->doctrine_cd > 0 ? 128 : 0));

@@ -103,6 +103,7 @@ int Sim::harbour_fee(int pay, Faction seller) {
     if (!has_merchants()) return pay;
     // Smugglers slip past a raised fee as they do past a raised price.
     const int pct = seller == Faction::Thebes && smuggling() ? std::min(100, merchant_.price_pct[5]) : merchant_.price_pct[5];
+    if (seller == Faction::Athens && decreed()) return pay;  // the Decree: Corinth takes nothing from Athens
     const int fee = pay * config_.athens.harbour_fee_pct * pct / 10000;
     for (Player& p : players_) {
         if (p.faction != Faction::Merchants) continue;
@@ -194,10 +195,10 @@ CommandResult Sim::arms_policy_command(uint8_t player_index, const Command& c) {
         p.market_first = c.building == kForgeAct + 1;
         return CommandResult::Ok;
     }
+    if (c.building >= kMegarianDecree && c.building <= kArmsConvoy) return stratagem_command(player_index, c);
     if (c.building < kArmsPolicyAct || c.building > kArmsPolicyAct + 1) return CommandResult::Invalid;
     const ArmsPolicy want = ArmsPolicy(c.building - kArmsPolicyAct);
     if (want == p.arms_policy) return CommandResult::Ok;
-    if (!may_order_city(player_index)) return CommandResult::Locked;
     if (p.arms_policy_cd > 0) return CommandResult::QueueFull;
     p.arms_policy = want;
     p.arms_policy_cd = config_.athens.arms_policy_cooldown_s;

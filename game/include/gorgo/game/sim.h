@@ -280,6 +280,7 @@ struct SimConfig {
     AthensConfig athens;
     PactConfig pact;
     DoctrineConfig doctrine;
+    StratagemConfig stratagem;
     TanneryConfig tannery;
     AdamantConfig adamant;
     EconomyConfig economy;
@@ -350,6 +351,7 @@ struct Unit {
     bool grain = false;        // a Theban Trader's cargo is Athenian Grain (it can be eaten)
     uint32_t escort = 0;       // the Trader this unit walks with
     bool ore = false;          // a Trader carrying a raw adamantium ore (lost if it dies)
+    bool turned_away = false;  // Corinth's caravan waiting out the Megarian Decree (counted once)
     int bar = 0;         // Corinth's finished bars it carries home: heavy, and whoever cuts it down takes them
     float fire = 0;      // the sacred fire it carries: seconds it will burn once in a forge (0: none); it does not burn on the road
     uint32_t job = 0;          // the mine or building a Worker was ordered to work at or to raise
@@ -472,6 +474,7 @@ struct Player {
     bool wants_rations = false;         // Thebes: Traders bring Athenian Grain home instead of selling it
     float fed_left = 0;                 // Thebes: seconds the army stays fed
     float ration_acc = 0;
+    float porter_acc = 0;               // Athens: toward the next load of the Public Porters
     float doctrine_tally = 0;           // what the doctrine in force has achieved (Event::Type::DoctrineResult)
     int pelts = 0;                      // the Spartan: skins he carries. A city: skins waiting for its Tannery
     int gear = 0;                       // a city: pelts its Tannery has worked into gear for its spearmen (tannery.h)
@@ -759,6 +762,7 @@ public:
         uint8_t withheld = 0;                                      // bits 0..2 the weapons, 3 Spartan upgrades, 4 Theban upgrades
     };
     ShopPrices shop_prices() const;
+    bool decreed() const;    // the Megarian Decree stands: Corinth cannot use the port
     bool smuggling() const;  // the Smugglers doctrine: Thebes pay no markup and feel no boycott
     int doctrine_of(uint8_t player) const { return player < players_.size() && players_[player].doctrine_left > 0 ? players_[player].doctrine : 0; }
     const MerchantState& merchant() const { return merchant_; }
@@ -959,6 +963,8 @@ private:
     // ---- Thebes' doctrines (game/src/doctrine.cpp)
     void tick_doctrine(float dt);
     CommandResult doctrine_command(uint8_t player, const Command& c);
+    CommandResult stratagem_command(uint8_t player, const Command& c);  // Athens'
+    void tick_porters(Player& p, float dt);
     CommandResult hire_guard(uint8_t player_index, bool knife);
     CommandResult poach_guard(uint8_t player_index, uint32_t unit);
     int hired_alive(uint8_t player_index) const;

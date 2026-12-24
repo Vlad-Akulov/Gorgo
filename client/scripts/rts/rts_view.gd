@@ -2111,10 +2111,9 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_8:
 				if not athens: sow(10)
 			KEY_G: send_to_shop()
-			KEY_Z: _library_key(arms_policy.bind(1) if athens else doctrine.bind(1))
-			KEY_X: _library_key(arms_policy.bind(2) if athens else doctrine.bind(2))
-			KEY_C:
-				if not athens: _library_key(doctrine.bind(3))
+			KEY_Z: _athens_key(1) if athens else _library_key(doctrine.bind(1))
+			KEY_X: _athens_key(2) if athens else _library_key(doctrine.bind(2))
+			KEY_C: _library_key(stratagem.bind(3) if athens else doctrine.bind(3))
 			KEY_T:
 				if not athens: _library_key(doctrine.bind(4))
 			KEY_R:
@@ -2148,6 +2147,20 @@ func unit_near_shop() -> bool:
 func rations_policy() -> void:
 	if net != null and not athens and is_scarce():
 		net.send_command({"t": "cmd", "type": "trade", "act": 23 if int(match_state().get("rations", 0)) == 1 else 24})
+
+## Z and X for Athens: the two prices of Arms while a Workshop is picked, else the Library's first two stratagems.
+func _athens_key(n: int) -> void:
+	if str(inspected.get("what", "")) == "workshop":
+		arms_policy(n)
+	else:
+		_library_key(stratagem.bind(n))
+
+## An Athenian stratagem (1 Megarian Decree, 2 Public Porters, 3 Arms Convoy); the server checks the rest.
+func stratagem(id: int) -> void:
+	if not athens or net == null:
+		return
+	_doctrine_at = Time.get_ticks_msec()
+	net.send_command({"t": "cmd", "type": "trade", "act": 5 + id})
 
 ## The city's own orders are given at its Library: a key for one works while the Library is picked, like a troop key at
 ## its building.
