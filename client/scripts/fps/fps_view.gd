@@ -785,7 +785,8 @@ func _on_world() -> void:
 		var id := int(u[0])
 		var kind := int(u[5])
 		var owner := int(u[8])
-		var ent := Models.unit_entity(kind, owner)
+		var giant := (int(u[7]) & 0x08) != 0  # schema.h kOrderGiant: a Cyclops
+		var ent: String = "monster_cyclops" if giant else Models.unit_entity(kind, owner)
 		var e := _ensure(id, "unit%d %s %d" % [kind, ent, owner], func() -> Node3D:
 			var model: Node3D = FpsModels.make(ent, func() -> Node3D: return FpsModels.unit_placeholder(kind))
 			var anim := UnitMotion.make_anim(ent, model)
@@ -796,11 +797,11 @@ func _on_world() -> void:
 		Gorgon.petrify((e["node"] as Node3D).get_child(0), (int(u[7]) & Gorgon.ORDER_STONE) != 0)
 		if kind == 7:
 			Models.set_load(e["node"], ent, (int(u[6]) & Models.FLAG_LOADED) != 0, Models.precious(int(u[7])))
-		e["max_hp"] = [40, 60, 400, 40, 30, 80, 60, 240, 320, 200, 110][clampi(kind - 1, 0, 10)]  # kinds 1..11, as in rts_view
-		e["busy"] = (int(u[7]) & 0x0F) == 4
-		e["order"] = (int(u[7]) & 0x0F) % 4  # (4: standing at a job or route)
+		e["max_hp"] = [40, 60, 400, 40, 30, 80, 60, 240, 320, 200, 110][clampi(kind - 1, 0, 10)] * (5 if giant else 1)  # kinds 1..11, as in rts_view
+		e["busy"] = (int(u[7]) & 0x07) == 4
+		e["order"] = (int(u[7]) & 0x07) % 4  # (4: standing at a job or route)
 		if kind == 4:
-			Construction.builder(e["node"], (int(u[7]) & 0x0F) == 4)
+			Construction.builder(e["node"], (int(u[7]) & 0x07) == 4)
 		e["hp_now"] = int(u[3])
 		var winding := (int(u[6]) & FLAG_WINDUP) != 0
 		if bool(e.get("winding", false)) and not winding and e.get("anim") != null:

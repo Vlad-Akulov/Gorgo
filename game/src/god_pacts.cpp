@@ -134,8 +134,8 @@ void Sim::complete_deal(size_t index) {
     add_devotion(d.from_gods ? config_.gods.deal_kept_devotion : config_.gods.oracle_kept_devotion);
     add_kleos(players_[d.target].faction, config_.gods.deal_kept_kleos, KleosFrom::Pacts);
     if (!d.from_gods) oracle_wait_[d.target] = config_.gods.pact_gap_s;
-    finish_great_work(d);
     end_deal(index);
+    finish_great_work(d);
 }
 
 // A missed pact of the Gods': the oath-breaker's own curse (the same ones the Gods cast by hand).
