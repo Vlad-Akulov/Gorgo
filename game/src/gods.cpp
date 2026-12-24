@@ -250,6 +250,8 @@ Sim::Omen Sim::make_omen(Power power, uint8_t caster, Vec2 aim) {
         }
         default: o.pos = middle, o.radius = 0.0f; break;
     }
+    // What is sent down to stand somewhere lands on open ground: mark that spot, not the rock or water beside it.
+    if (power == Power::GiantCrush || power == Power::GiantHunt || power == Power::Summon) o.aim = o.pos = map_->nearest_walkable(aim);
     return o;
 }
 
@@ -287,9 +289,6 @@ void Sim::strike(const Omen& o) {
                 if (find_prey(o.aim, nullptr, gt.prey, gt.side, at)) gt.goal = at;
             }
             gt.left = g.giant_s;
-            if (gt.hunt) {  // it lands in the middle of the map, far enough to be seen coming
-                gt.pos = {map_->world_width() * 0.5f, map_->world_height() * 0.5f};
-            }
             giants_.push_back(gt);
             effect = 1;
             break;
