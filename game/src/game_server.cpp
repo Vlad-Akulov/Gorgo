@@ -693,6 +693,18 @@ void GameServer::publish() {
             s.standards = uint8_t(bits >> 40);
             s.goods = uint8_t(bits >> 48);
         }
+        if (p->faction == Faction::Merchants || p->faction == Faction::Thebes) {
+            // The sacred fire, in the bytes only a Spartan's buyers use: takes[0] = seconds it has left to burn (carried), [1] =
+            // percent smelted, [2] = one waits at the dock, [3] = seconds until one lands.
+            for (const auto& [id, u] : sim_->units()) {
+                if (u.fire <= 0 || u.hp <= 0) continue;
+                s.takes[0] = uint8_t(std::clamp(int(std::ceil(u.fire)), 1, 255));
+                s.takes[1] = uint8_t(std::clamp(int(u.smelt / config_.sim.adamant.smelt_s * 100.0f), 0, 100));
+                break;
+            }
+            s.takes[2] = sim_->merchant().fire_at_dock;
+            s.takes[3] = uint8_t(std::clamp(int(std::ceil(sim_->merchant().fire_due)), 0, 255));
+        }
         if (p->faction == Faction::Merchants) {
             // Silver rides in `bronze`; reserved[0..2] = markup percent for groups 1..3, [3] = withheld bits, [4] = seconds to the first ship's return;
             // `standards` = guards (bits 0-1) | ships out (bits 2-3) | trips made (bits 4-7).

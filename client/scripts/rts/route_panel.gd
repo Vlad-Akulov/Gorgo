@@ -13,6 +13,7 @@ const WORKSHOP := 8
 const SAWMILL := 4
 const TOOTH_FIELD := 2
 const CRAFTSMAN := 10
+const PIT := 6
 
 var view
 var _col: VBoxContainer
@@ -168,6 +169,7 @@ func rows(at: Vector2) -> Array:
 			_row("%s → %s" % [p, dock], "goods: pay 1 silver each, get 3 silver", post, port),
 			_row("%s → %s" % [market, dock], "goods the Spartan sold you, get 3 silver", shop, port),
 			_ore_row(dock, port, at),
+			_fire_row(dock, port, at),
 		]
 	var out := [_row("%s → %s" % [p, dock], "goods: pay 1 silver each, get 2 silver", post, port)]
 	var road := _best_road(posts, posts, ROAD_POST_M, at)
@@ -196,6 +198,14 @@ func rows(at: Vector2) -> Array:
 		if mine != null or not _built(CRAFTSMAN, false).is_empty():  # nothing to say before there is either
 			out.append(_ore_row("Your mines", mine, at))
 	return out
+
+
+## The fire run, likewise one order, onto the Theban Pit.
+func _fire_row(from: String, source: Variant, at: Vector2) -> Dictionary:
+	var pit = _nearest(_built(PIT, false), at)
+	var row := _row("%s → Theban Pit" % from, "the sacred fire: a bar each, and yours must be carried home", pit, pit, "Thebes have no Pit yet." if pit == null else "")
+	row["one"] = true
+	return row
 
 
 ## The ore run is one order, onto the Craftsman: the Trader finds the ore itself and waits when there is none.

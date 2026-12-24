@@ -253,6 +253,16 @@ static func building_model(kind: int, owner: int) -> Array:
 
 const FLAG_LOADED := 0x40  # gorgo::game::kFlagLoaded: a Trader with goods on it
 const ORDER_ORE := 0x10  # gorgo::game::kOrderOre, over a unit's order: it carries raw adamantium
+const ORDER_BAR := 0x20   # ... a finished bar
+const ORDER_FIRE := 0x40  # ... the sacred fire
+
+## Which of the loads worth hunting a unit's order byte says it carries, for set_load ("" for none).
+static func precious(order: int) -> String:
+	if order & ORDER_FIRE:
+		return "fire"
+	if order & ORDER_BAR:
+		return "bar"
+	return "ore" if order & ORDER_ORE else ""
 
 ## A heap of sacks and a crate on a loaded Trader, so that either side can pick out the cart worth raiding or guarding.
 static func set_load(node: Node3D, entity: String, loaded: bool, precious := "") -> void:

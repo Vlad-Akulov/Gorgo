@@ -665,9 +665,10 @@ func _test_merchants() -> void:
 	press(KEY_G, {"type": "trade", "act": 4}, "G hires a mercenary")
 	press(KEY_H, {"type": "trade", "act": 4, "a": 1}, "H hires a cutthroat")
 	press(KEY_O, {"type": "trade", "act": 8}, "O orders raw adamantium")
+	press(KEY_L, {"type": "trade", "act": 10}, "L orders the sacred fire")
 	press(KEY_N, {"type": "trade", "act": 9, "a": 1}, "N sells Thebes a bar")
 	press(KEY_M, {"type": "trade", "act": 9, "a": 2}, "M sells Athens a bar")
-	for s in [["O  ", {"type": "trade", "act": 8}], ["N  ", {"type": "trade", "act": 9, "a": 1}], ["M  ", {"type": "trade", "act": 9, "a": 2}]]:
+	for s in [["O  ", {"type": "trade", "act": 8}], ["L  ", {"type": "trade", "act": 10}], ["N  ", {"type": "trade", "act": 9, "a": 1}], ["M  ", {"type": "trade", "act": 9, "a": 2}]]:
 		click(button(p, s[0]), s[0])
 		expect("%sbutton" % s[0], sent_cmd(s[1]))
 	key(KEY_B)

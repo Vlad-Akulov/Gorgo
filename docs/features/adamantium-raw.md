@@ -31,3 +31,5 @@ the ore inside it.
 A Trader or caravan with adamantium on it is lit by its load, and a bloom of the load's colour grows with distance so the
 Spartan can pick it out across the map: blue for raw ore. The looks for a refined bar (white-cyan) and the sacred fire
 (orange) are in `client/scripts/models.gd` (`_set_precious`) for the routes that will carry them.
+
+Corinth has a second route, over a fire shipped to the Theban Pit: [sacred-fire.md](sacred-fire.md).

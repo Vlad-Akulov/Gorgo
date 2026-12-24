@@ -137,7 +137,7 @@ void Sim::tick_fire(float dt) {
     for (auto& [id, u] : units_) {
         if (u.hp <= 0) {
             if (u.fire > 0) u.fire = 0, emit({Event::Type::Adamant, kFireLost, u.owner, u.pos, {}, 0});
-            if (u.bar) u.bar = false, emit({Event::Type::Adamant, kOreLost, u.owner, u.pos, {}, int(players_[u.owner].faction)});
+            if (u.bar) u.bar = false, emit({Event::Type::Adamant, kOreLost, u.owner, u.pos, {}, -1});  // (a bar, not ore)
             continue;
         }
         if (u.bar && shop_.exists() && distance(u.pos, shop_.pos) <= config_.trade.shop_reach) {

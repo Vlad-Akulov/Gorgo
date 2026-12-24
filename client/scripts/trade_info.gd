@@ -24,6 +24,7 @@ const OTHER := [
 	["Adamantium → a city, at the Exchange", "Spartan (T)", "40 Drachma, the city pays 3 silver: it can raise its heaviest troops. Friendly city: 6 and 60."],
 	["Raw adamantium: mine → Craftsman", "Thebes, then Athens", "Miners dig one up now and then; a Trader carries it at half speed. 30 Worker-seconds there: a bar for each city."],
 	["Raw adamantium: dock → Craftsman", "Corinth (O), then Athens", "4 silver, lands in 30 s; a caravan carries it at half speed. A bar for Corinth and one for Athens."],
+	["Sacred fire: dock → Theban Pit", "Corinth (L), then Thebes", "4 silver, lands in 30 s and burns 2 min once picked up. 30 Worker-seconds at the Pit over a Theban ore: a bar each; Corinth's rides home at half speed."],
 	["Corinth's bar → a city (N, M)", "Corinth", "The city pays 10 silver. One holding 2 bars takes no more."],
 	["Cargo ship → abroad", "Corinth (S)", "80 silver out, 120 back, +2 per good reaching the port meanwhile (40 at most)."],
 	["Supply ship → a city", "Corinth (Z X)", "100 silver: 4 Arms to Thebes or 6 timber to Athens, and 8 Kleos."],

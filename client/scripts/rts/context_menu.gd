@@ -326,7 +326,7 @@ func _merchants(what: String) -> Dictionary:
 			title = "Port"
 			var pct := int(view.me().get("harbour_price", 100))
 			note = "The cities pay a harbour fee here: now %d%%." % pct
-			rows = [mirror.call(panel.ship_button), mirror.call(panel.import_buttons[0]), mirror.call(panel.import_buttons[1]), mirror.call(panel.festival_button), mirror.call(panel.ore_button),
+			rows = [mirror.call(panel.ship_button), mirror.call(panel.import_buttons[0]), mirror.call(panel.import_buttons[1]), mirror.call(panel.festival_button), mirror.call(panel.ore_button), mirror.call(panel.fire_button),
 				_row("5  Raise the harbour fee", panel._nudge.bind(5, 10), false, "The fee is at its highest." if pct >= panel.MAX_PCT else ""),
 				_row("Shift+5  Lower the harbour fee", panel._nudge.bind(5, -10), false, "The fee is at its lowest." if pct <= panel.MIN_PCT else "")]
 		"trader":
@@ -340,6 +340,10 @@ func _merchants(what: String) -> Dictionary:
 			title = "Athenian Craftsman"
 			note = "Right click it with a caravan: they carry each raw ore from the dock here, at half speed. Athens' Workers refine it, and you and Athens each get a bar."
 			rows = [mirror.call(panel.ore_button)]
+		"their_pit":
+			title = "Theban Pit"
+			note = "Right click it with a caravan: they take each sacred fire from the dock here. Theban Workers smelt one of their own ores over it, and your bar comes home with the caravan."
+			rows = [mirror.call(panel.fire_button)]
 		"exchange":
 			title = "Your counter"
 			rows = [mirror.call(panel.caravan_button), mirror.call(panel.guard_button), mirror.call(panel.knife_button), mirror.call(panel.festival_button)]
