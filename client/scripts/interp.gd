@@ -18,13 +18,21 @@ const SHOVE_S := 0.18       # how long the slide takes
 
 # Entity sections of a world message: name -> {angle indices, extra scalar-lerp indices}.
 # Positions are indices 1 and 2, except where "at" says where x stands.
-# Objectives are [id, kind, x, y, ...], and only the beasts (kind 1) are positions worth smoothing.
+# Objectives are [id, kind, x, y, ...]: the kinds in MOVING_KINDS are smoothed. Every section the bridge sends and
+# every kObj kind in schema.h must be named here (test_bridge_json.cpp), so that nothing new is left to jump.
+# Kinds that walk or ride: beast, relic, Giant, omen, ship, shade.
+const MOVING_KINDS := [1, 2, 10, 13, 21, 22]
+# Kinds that stand where they are put (or whose x, y are not a place): stone, post, beacon, vault, heart, pact,
+# whisper, world event, tile, exit, shift, altar, hoard, lode, prices, throne, mouth, trap, star.
+const STILL_KINDS := [3, 4, 6, 7, 8, 9, 11, 12, 14, 15, 16, 17, 18, 19, 20, 23, 24, 25, 26]
+# Sections not smoothed here: shrines stand still, monsters smooth themselves (monster_actor.gd), fx are effects.
+const OTHER_SECTIONS := ["shrines", "monsters", "fx"]
 const SECTIONS := {
 	"units": {"angles": [4], "lerp": []},
 	"heroes": {"angles": [4], "lerp": [3, 5, 10, 11]},   # yaw; z, pitch, vx, vy
 	"buildings": {"angles": [], "lerp": []},
 	"nodes": {"angles": [], "lerp": []},
-	"objectives": {"angles": [], "lerp": [], "at": 2, "only": 1},
+	"objectives": {"angles": [], "lerp": [], "at": 2, "kinds": MOVING_KINDS},
 }
 
 var tick_hz := 60.0
@@ -121,7 +129,7 @@ func _note_shoves(prev: Dictionary, idx: Dictionary, section: String, t: float) 
 
 
 func _moves(e: Array, spec: Dictionary) -> bool:
-	return not spec.has("only") or int(e[1]) == int(spec.only)
+	return not spec.has("kinds") or int(e[1]) in spec.kinds
 
 
 ## Holds a thrown unit or beast back along the way it came, easing to where it is over SHOVE_S.
