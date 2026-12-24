@@ -14,6 +14,7 @@ var _picture: TextureRect
 var _key: Label
 var _symbol: Label
 var _badge: Label
+var _level: Label
 var _held := false  # the card is held open by a key, for a seat whose mouse is locked
 
 
@@ -48,6 +49,10 @@ func set_picture(texture: Texture2D) -> void:
 	_picture.texture = texture
 
 
+func key_text() -> String:
+	return _key.text
+
+
 ## The key shown in the corner.
 func set_key(text: String) -> void:
 	_key.text = text
@@ -78,6 +83,7 @@ func set_badge(text: String) -> void:
 		if text == "":
 			return
 		_badge = UiKit.outlined(UiKit.label("", UiKit.FONT_SMALL), 5)
+		_badge.name = "Badge"
 		_badge.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 		_badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 		_badge.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -85,6 +91,18 @@ func set_badge(text: String) -> void:
 		_badge.offset_bottom = -2
 		add_child(_badge)
 	_badge.text = text
+
+
+## A second small mark, in the top right corner (a level: 2/5).
+func set_level(text: String) -> void:
+	if _level == null:
+		_level = UiKit.outlined(UiKit.label("", UiKit.FONT_SMALL, UiKit.MUTED), 5)
+		_level.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		_level.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		_level.offset_right = -4
+		_level.offset_top = 1
+		add_child(_level)
+	_level.text = text
 
 
 ## Greyed buttons stay hoverable: the card is where the reason is.
