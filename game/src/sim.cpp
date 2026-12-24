@@ -473,7 +473,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
                 float reach = 0;
                 if (u->job && job_spot(*u, pos, reach)) u->goal = nearest_open(pos + direction_of(float(u->id) * 2.1f) * 3.5f);  // round it, not on one point
             }
-            if (u->route[1] == kOreRun) {
+            if (u->route[1] == kOreRun || u->route[1] == kFireRun) {
                 if (Vec2 at; ore_stop(*u, at)) u->goal = nearest_open(at);
             } else if (u->route[0]) {
                 u->goal = nearest_open(place_pos(u->route[u->leg] == kForgeOrPort ? u->route[0] : u->route[u->leg]));
@@ -922,6 +922,11 @@ void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
     if (u.hp <= 0) {
         if (hades_open()) add_shade(u);
         if (u.kind == UnitKind::Trader) emit({Event::Type::Raided, u.id, u.owner, u.pos, {}, u.cargo + u.timber});
+        if (u.bar && attacker_player < players_.size() && players_[attacker_player].faction != Faction::Merchants && players_[attacker_player].adamant < 255) {
+            ++players_[attacker_player].adamant;  // a finished bar is loot: the killer has it
+            u.bar = false;
+            emit({Event::Type::Adamant, kBarRobbed, attacker_player, u.pos, {}, int(players_[u.owner].faction)});
+        }
         // A city that cuts down an enemy's loaded Trader keeps the load: Grain sells for silver, timber goes on the pile.
         if (u.kind == UnitKind::Trader && (u.cargo > 0 || u.timber > 0) && attacker_player < players_.size() &&
             (players_[attacker_player].faction == Faction::Thebes || players_[attacker_player].faction == Faction::Athens)) {
@@ -1201,7 +1206,7 @@ uint32_t Sim::job_at(uint8_t player, Vec2 at) const {
     for (const auto& [id, b] : buildings_) {
         if (b.owner != player || b.hp <= 0) continue;
         const bool site = b.build_left > 0;
-        if (!site && !takes_workers(b.kind)) continue;
+        if (!site && !takes_workers(b.kind) && b.kind != BuildingKind::Pit) continue;
         const float d = distance(b.pos, at) - (site ? kJobPick : 0.0f);
         if (d < best && distance(b.pos, at) <= kJobPick) best = d, job = id;
     }
@@ -1218,6 +1223,7 @@ int Sim::job_room(uint32_t job) const {
     if (b == buildings_.end() || b->second.hp <= 0 || b->second.build_left > 0) return 0;
     if (b->second.kind == BuildingKind::Farm) return config_.athens.workers_per_farm;
     if (b->second.kind == BuildingKind::Craftsman) return config_.adamant.craftsman_workers;
+    if (b->second.kind == BuildingKind::Pit) return config_.adamant.pit_workers;
     return b->second.kind == BuildingKind::Sawmill ? config_.economy.workers_per_sawmill : 0;
 }
 
@@ -1265,7 +1271,7 @@ bool Sim::job_spot(const Unit& u, Vec2& pos, float& reach) const {
     if (b == buildings_.end() || b->second.hp <= 0) return false;
     pos = b->second.pos;
     reach = b->second.build_left > 0                   ? kBuildWorkReach
-            : b->second.kind == BuildingKind::Farm || b->second.kind == BuildingKind::Craftsman ? config_.athens.tend_radius
+            : b->second.kind == BuildingKind::Farm || b->second.kind == BuildingKind::Craftsman || b->second.kind == BuildingKind::Pit ? config_.athens.tend_radius
                                                        : config_.economy.sawmill_radius;
     return true;
 }
@@ -1277,7 +1283,7 @@ void Sim::next_job(Unit& u) {
         u.next_jobs.erase(u.next_jobs.begin());
         const auto b = buildings_.find(job);
         const bool site = b != buildings_.end() && b->second.hp > 0 && b->second.build_left > 0;
-        const bool yard = b != buildings_.end() && b->second.hp > 0 && takes_workers(b->second.kind);
+        const bool yard = b != buildings_.end() && b->second.hp > 0 && (takes_workers(b->second.kind) || b->second.kind == BuildingKind::Pit);
         const bool room = site || hands_on(job) < job_room(job);  // (others may have taken the places meanwhile)
         if ((site || yard || nodes_.count(job)) && room) u.job = job;  // (one that another builder finished is no longer work)
     }

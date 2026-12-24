@@ -1,5 +1,6 @@
 // Raw adamantium (docs/features/adamantium.md): dug up in Theban mines or shipped to the dock, carried to Athens'
 // Craftsman and refined there, a bar each.
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <memory>
@@ -144,7 +145,7 @@ TEST(merchants_ship_ore_in_carry_it_over_and_sell_their_bar) {
     CHECK(r.sim.port().exists());
     r.p(r.me).bronze = 40;
     CHECK(r.trade(r.me, MerchantAction::Ore) == CommandResult::Ok);
-    CHECK_EQ(int(r.p(r.me).bronze), 10);
+    CHECK_EQ(int(r.p(r.me).bronze), 36);
     CHECK(r.trade(r.me, MerchantAction::Ore) == CommandResult::QueueFull);  // one on the way at a time
     const uint32_t cart = r.sim.spawn_unit_for_tests(r.me, UnitKind::Trader, r.sim.port().pos + Vec2{0, -10.0f});
     CHECK(r.order(r.me, {cart}, shop->pos) == CommandResult::Ok);
@@ -166,6 +167,90 @@ TEST(merchants_ship_ore_in_carry_it_over_and_sell_their_bar) {
     r.p(r.me).adamant = 1, r.p(r.th).adamant = 2, r.p(r.th).bronze = 50;  // a city with bars to spare is not charged
     CHECK(r.trade(r.me, MerchantAction::SellBar, 1) == CommandResult::QueueFull);
     CHECK_EQ(int(r.p(r.th).bronze), 50);
+}
+
+namespace {
+// A Theban Pit, finished, beside their town.
+const Building* pit(Rig& r) {
+    r.p(r.th).bronze = 100, r.p(r.th).wood = 100;
+    for (float d = 6.0f; d < 30.0f; d += 4.0f)
+        for (float a = 0; a < 6.2f; a += 0.7f) {
+            Command c;
+            c.type = Command::Type::Build;
+            c.building = uint32_t(BuildingKind::Pit);
+            c.target = r.town(r.th) + Vec2{std::cos(a), std::sin(a)} * d;
+            if (r.sim.command(r.th, c) != CommandResult::Ok) continue;
+            CHECK(r.order(r.th, r.workers(r.th, 1, c.target), c.target) == CommandResult::Ok);
+            r.run(60);
+            for (const auto& [id, b] : r.sim.buildings())
+                if (b.kind == BuildingKind::Pit && b.build_left <= 0) return &b;
+        }
+    gorgo::test::fail(__FILE__, __LINE__, "nowhere to raise the Pit");
+    return nullptr;
+}
+
+// Corinth buys a fire and sends a caravan from beside the dock to the Pit; returns it once it holds the fire.
+uint32_t fetch_fire(Rig& r, const Building* shop) {
+    r.p(r.me).bronze = 40;
+    CHECK(r.trade(r.me, MerchantAction::Fire) == CommandResult::Ok);
+    CHECK(r.trade(r.me, MerchantAction::Fire) == CommandResult::QueueFull);
+    const uint32_t cart = r.sim.spawn_unit_for_tests(r.me, UnitKind::Trader, r.sim.port().pos + Vec2{0, -8.0f});
+    CHECK(r.order(r.me, {cart}, shop->pos) == CommandResult::Ok);
+    for (int i = 0; i < 600 && r.sim.units().at(cart).fire <= 0; ++i) r.run(0.1);
+    CHECK(r.sim.units().at(cart).fire > 0);
+    return cart;
+}
+}  // namespace
+
+TEST(sacred_fire_smelts_a_theban_ore_and_corinth_carries_its_bar_home) {
+    Rig r(100000.0f);
+    const Building* shop = pit(r);
+    const uint32_t mine_id = r.sim.nodes().begin()->first;
+    r.sim.dig_ore_for_tests(mine_id);
+    const uint32_t cart = fetch_fire(r, shop);
+    r.run(60);  // the walk: well inside the two minutes
+    CHECK(distance(r.sim.units().at(cart).pos, shop->pos) <= r.sim.config().athens.reach);
+    CHECK(r.sim.units().at(cart).fire > 30.0f);
+    CHECK_EQ(r.p(r.th).adamant, 0);  // nothing without Workers
+    const auto hands = r.workers(r.th, 4, shop->pos);
+    r.order(r.th, hands, shop->pos);
+    CHECK_EQ(r.sim.hands_on(shop->id), 3);
+    r.run(13);
+    CHECK_EQ(r.p(r.th).adamant, 1);
+    CHECK_EQ(r.sim.ore_at_mines(), 0);
+    CHECK(r.sim.units().at(cart).bar);
+    CHECK_EQ(r.p(r.me).adamant, 0);  // theirs only once it is home
+    CHECK(r.sim.walk_speed_for_tests(cart) < 0.6f * r.sim.walk_speed_for_tests(r.sim.spawn_unit_for_tests(r.me, UnitKind::Trader, shop->pos)));
+    for (int i = 0; i < 90 && r.sim.units().at(cart).bar; ++i) r.run(1);
+    CHECK(!r.sim.units().at(cart).bar);
+    CHECK_EQ(r.p(r.me).adamant, 1);
+}
+
+TEST(sacred_fire_goes_out_and_thebes_keep_their_ore) {
+    Rig r(100000.0f);
+    const Building* shop = pit(r);
+    r.sim.dig_ore_for_tests(r.sim.nodes().begin()->first);
+    const uint32_t cart = fetch_fire(r, shop);
+    r.run(121);
+    CHECK(r.sim.units().at(cart).fire <= 0);
+    CHECK_EQ(r.sim.ore_at_mines(), 1);
+    CHECK_EQ(r.p(r.th).adamant, 0);
+}
+
+TEST(bots_run_the_sacred_fire) {
+    Rig r(60.0f);
+    Bot thebes(2), corinth(4);
+    int smelted = 0, home = 0;
+    for (int i = 0, n = int(1500 * r.sim.config().tick_hz); i < n; ++i) {
+        thebes.think(r.sim, r.th);
+        corinth.think(r.sim, r.me);
+        r.sim.tick();
+        for (const Event& e : r.sim.take_events())
+            if (e.type == Event::Type::Adamant) smelted += e.a == kFireSmelted, home += e.a == kBarHome;
+    }
+    std::printf("fire smelts %d, bars home %d, pit %d, ore %d\n", smelted, home, int(std::count_if(r.sim.buildings().begin(), r.sim.buildings().end(), [](const auto& b) { return b.second.kind == BuildingKind::Pit; })), r.sim.ore_at_mines());
+    CHECK(smelted > 0);
+    CHECK(home > 0);
 }
 
 TEST(bots_run_both_ore_routes) {

@@ -67,6 +67,7 @@ enum class MerchantAction : uint8_t {
     Import = 7,    // send a ship for goods: target.x = 1 Arms for Thebes, 2 timber for Athens
     Ore = 8,       // pay for a raw adamantium ore to be shipped to the dock
     SellBar = 9,   // sell a bar of adamantium to a city: target.x = 1 Thebes, 2 Athens
+    Fire = 10,     // pay for the sacred fire to be shipped to the dock
 };
 
 struct MerchantState {
@@ -87,6 +88,8 @@ struct MerchantState {
     int festivals = 0;                           // held so far: the price rises with each
     int ore_at_dock = 0;                         // raw ore waiting for a caravan
     float ore_due = 0;                           // seconds until the one on the way lands (0: none on the way)
+    bool fire_at_dock = false;                   // the sacred fire, not yet picked up (it burns down only once carried)
+    float fire_due = 0;                          // seconds until the one on the way lands
 };
 
 }  // namespace gorgo::game

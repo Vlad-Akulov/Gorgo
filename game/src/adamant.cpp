@@ -25,6 +25,20 @@ int Sim::ore_at_mines() const {
 }
 
 bool Sim::ore_stop(const Unit& u, Vec2& at) const {
+    if (u.bar) {  // home with it, whatever else it was doing
+        at = shop_.pos;
+        return shop_.exists();
+    }
+    if (u.route[1] == kFireRun) {
+        if (u.fire > 0) {
+            if (!u.route[0]) return false;
+            at = place_pos(u.route[0]);
+            return true;
+        }
+        if ((!merchant_.fire_at_dock && merchant_.fire_due <= 0) || !port_.exists()) return false;
+        at = port_.pos;
+        return true;
+    }
     if (u.ore) {
         if (!u.route[0]) return false;
         at = place_pos(u.route[0]);
@@ -53,6 +67,10 @@ void Sim::run_ore(Unit& u) {
     }
     Vec2 at;
     if (!ore_stop(u, at)) return;
+    if (u.bar) {
+        if (distance(u.pos, at) > config_.trade.shop_reach) u.order = Unit::Order::Move, u.goal = map_->nearest_walkable(at), u.path.clear(), u.repath_in = 0;
+        return;
+    }
     const bool merchant = players_[u.owner].faction == Faction::Merchants;
     const float reach = u.ore ? config_.athens.reach : merchant ? config_.trade.port_reach : tuning::kMineRadius;
     if (distance(u.pos, at) > reach) {
@@ -79,10 +97,105 @@ void Sim::run_ore(Unit& u) {
     u.ore = true;
 }
 
+// A caravan on the fire run: fetch the fire at the dock, take it to the Pit and wait there while it is used, carry
+// Corinth's bar home, and go again when another fire has been bought.
+void Sim::run_fire(Unit& u) {
+    if (!u.bar && (place_kind(u.owner, u.route[0]) != PlaceKind::Pit || place_closed(u.owner, u.route[0]))) {
+        const uint32_t next = nearest_place(u.owner, PlaceKind::Pit, u.pos, 0, 0);
+        if (!next) {
+            u.route[0] = u.route[1] = 0;
+            return;
+        }
+        u.route[0] = next;
+    }
+    Vec2 at;
+    if (!ore_stop(u, at)) return;
+    const bool to_port = !u.bar && u.fire <= 0;
+    const float reach = u.bar ? config_.trade.shop_reach : to_port ? config_.trade.port_reach : config_.athens.reach;
+    if (distance(u.pos, at) > reach) {
+        u.order = Unit::Order::Move, u.goal = map_->nearest_walkable(at), u.path.clear(), u.repath_in = 0;
+        return;
+    }
+    if (to_port && merchant_.fire_at_dock && !u.ore) {
+        merchant_.fire_at_dock = false;
+        u.fire = config_.adamant.fire_s, u.smelt = 0;
+        emit({Event::Type::Adamant, kFireTaken, u.owner, port_.pos, {}, int(u.fire)});
+    }
+}
+
+void Sim::tick_fire(float dt) {
+    const AdamantConfig& a = config_.adamant;
+    if (merchant_.fire_due > 0) {
+        merchant_.fire_due -= dt;
+        if (merchant_.fire_due <= 0) {
+            merchant_.fire_due = 0;
+            merchant_.fire_at_dock = true;
+            for (const Player& p : players_)
+                if (p.faction == Faction::Merchants) emit({Event::Type::Adamant, kFireLanded, p.index, port_.pos, {}, 0});
+        }
+    }
+    for (auto& [id, u] : units_) {
+        if (u.hp <= 0) {
+            if (u.fire > 0) u.fire = 0, emit({Event::Type::Adamant, kFireLost, u.owner, u.pos, {}, 0});
+            if (u.bar) u.bar = false, emit({Event::Type::Adamant, kOreLost, u.owner, u.pos, {}, int(players_[u.owner].faction)});
+            continue;
+        }
+        if (u.bar && shop_.exists() && distance(u.pos, shop_.pos) <= config_.trade.shop_reach) {
+            u.bar = false;
+            players_[u.owner].adamant = bars_up(players_[u.owner].adamant, 1);
+            emit({Event::Type::Adamant, kBarHome, u.owner, shop_.pos, {}, players_[u.owner].adamant});
+        }
+        if (u.fire <= 0) continue;
+        if (ore_at_mines() > 0) {
+            for (auto& [bid, b] : buildings_) {
+                if (b.kind != BuildingKind::Pit || b.hp <= 0 || b.build_left > 0 || players_[b.owner].faction != Faction::Thebes) continue;
+                if (distance(u.pos, b.pos) > config_.athens.reach || !trade_open(Faction::Merchants, Faction::Thebes)) continue;
+                if (stillness_left_ > 0 && !gods_spare(b.owner)) continue;
+                const int hands = std::min(workers_on(bid, b.pos, config_.athens.tend_radius), a.pit_workers);
+                if (hands <= 0) continue;
+                u.smelt += dt * float(hands);
+                if (u.smelt < a.smelt_s) break;
+                for (auto& [nid, n] : nodes_)
+                    if (n.ore) {
+                        n.ore = false;
+                        break;
+                    }
+                u.fire = 0, u.smelt = 0, u.bar = true;
+                players_[b.owner].adamant = bars_up(players_[b.owner].adamant, 1);
+                emit({Event::Type::Adamant, kFireSmelted, b.owner, b.pos, {}, int(Faction::Thebes)});
+                emit({Event::Type::Adamant, kFireSmelted, u.owner, b.pos, {}, int(Faction::Merchants)});
+                break;
+            }
+        }
+        if (u.fire > 0) {
+            u.fire -= dt;
+            if (u.fire <= 0) u.fire = 0, u.smelt = 0, emit({Event::Type::Adamant, kFireOut, u.owner, u.pos, {}, 0});
+        }
+    }
+}
+
+CommandResult Sim::order_fire(uint8_t player_index) {
+    Player& p = players_[player_index];
+    const AdamantConfig& a = config_.adamant;
+    bool thebes = false;
+    for (const Player& q : players_) thebes |= q.faction == Faction::Thebes;
+    if (!config_.economy.scarce || !thebes || !port_.exists()) return CommandResult::Invalid;
+    if (merchant_.fire_due > 0 || merchant_.fire_at_dock) return CommandResult::QueueFull;
+    if (p.bronze < a.fire_price) return CommandResult::CannotAfford;
+    p.bronze -= a.fire_price;
+    merchant_.fire_due = a.fire_ship_s;
+    emit({Event::Type::Adamant, kFireOrdered, player_index, port_.pos, {}, a.fire_price});
+    return CommandResult::Ok;
+}
+
 void Sim::tick_ore(float dt) {
     for (auto& [id, u] : units_)  // whoever dies with an ore loses it
         if (u.hp <= 0 && u.ore) u.ore = false, emit({Event::Type::Adamant, kOreLost, u.owner, u.pos, {}, int(players_[u.owner].faction)});
-    if (!config_.economy.scarce || !athens_present()) return;
+    if (!config_.economy.scarce) return;
+    tick_fire(dt);
+    bool corinth = false;
+    for (const Player& p : players_) corinth |= p.faction == Faction::Merchants;
+    if (!athens_present() && !corinth) return;  // nobody to make a bar with
     const AdamantConfig& a = config_.adamant;
 
     if (merchant_.ore_due > 0) {

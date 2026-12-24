@@ -29,6 +29,7 @@ Sim::PlaceKind Sim::place_kind(uint8_t player, uint32_t id) const {
     if (b.kind == BuildingKind::Craftsman)
         return players_[player].faction == Faction::Thebes || players_[player].faction == Faction::Merchants ? PlaceKind::Craftsman : PlaceKind::None;
     const Faction mine = players_[player].faction, theirs = players_[b.owner].faction;
+    if (b.kind == BuildingKind::Pit) return mine == Faction::Merchants && theirs == Faction::Thebes ? PlaceKind::Pit : PlaceKind::None;
     if (mine == Faction::Thebes) {
         if (b.kind == BuildingKind::Farm && theirs == Faction::Athens) return PlaceKind::Farm;
         if (b.kind == BuildingKind::ToothField && b.owner == player) return PlaceKind::Home;
@@ -57,7 +58,7 @@ Vec2 Sim::place_pos(uint32_t id) const {
 bool Sim::place_closed(uint8_t player, uint32_t id) const {
     const PlaceKind k = place_kind(player, id);
     if (k == PlaceKind::None) return true;
-    if (k == PlaceKind::Farm || k == PlaceKind::Sawmill || k == PlaceKind::Craftsman) {
+    if (k == PlaceKind::Farm || k == PlaceKind::Sawmill || k == PlaceKind::Craftsman || k == PlaceKind::Pit) {
         const Faction mine = players_[player].faction, theirs = players_[buildings_.at(id).owner].faction;
         return mine != theirs && !trade_open(mine, theirs);
     }
@@ -133,7 +134,15 @@ void Sim::set_route(Unit& u, uint32_t place, bool second) {
         u.leg = 0, u.blocked = 0, u.tried = 0, u.road_from = 0;
         return;
     }
-    if (second && u.route[1] == kOreRun) second = false;
+    if (place_kind(u.owner, place) == PlaceKind::Pit) {  // a caravan sent to a Theban Pit runs the sacred fire
+        const bool open = !place_closed(u.owner, place);
+        u.route[0] = open ? place : 0;
+        u.route[1] = open ? kFireRun : 0;
+        u.kinds[0] = u.kinds[1] = 0;
+        u.leg = 0, u.blocked = 0, u.tried = 0, u.road_from = 0;
+        return;
+    }
+    if (second && (u.route[1] == kOreRun || u.route[1] == kFireRun)) second = false;
     if (second && place && u.route[0] && u.route[0] != place) {
         u.route[1] = place;
     } else {
@@ -334,6 +343,7 @@ bool Sim::forge_wants(uint8_t player) const { return hungry_forge(player, {}) !=
 void Sim::run_route(Unit& u) {
     if (!u.route[0]) return;
     if (u.route[1] == kOreRun) return run_ore(u);
+    if (u.route[1] == kFireRun) return run_fire(u);
     if (!u.route[1]) u.leg = 0;
     uint32_t stop = u.route[u.leg];
     if (stop == kForgeOrPort) {  // an Athenian Farm run: the forge while it has room, the rest to the port
