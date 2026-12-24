@@ -102,6 +102,7 @@ struct Beast {
     size_t path_index = 0;
     float rest = 0;         // seconds it stands before wandering on
     bool feast = false;  // one of Circe's: hunts pigs and nothing else, and goes when the draught wears off
+    bool restless = false;  // one of the restless dead (a feast beast too): hunts anyone, pays nothing, crumbles with the event
     float repath_in = 0;
     float snagged = 0;      // seconds since `anchor` was taken: its headway is checked against it
     Vec2 anchor;

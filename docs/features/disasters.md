@@ -32,3 +32,9 @@ that walks while it is open is stone for 20 s (it cannot act, and takes double d
 still is safe, and so is looking around. City players select their people and press S while the eye stirs: they hold,
 then carry on with their orders. A unit that was caught forgets where it was marching. Corinth's caravans are blinkered and pass (nobody steers them). A Spartan who is stone sees grey. The numbers are unplayed guesses
 (`WorldEventConfig`).
+
+## The restless dead
+
+The match remembers where the last 40 units and Spartans fell. When this comes, bones show at those places (at least
+16, made up near the living if too few have died) for 12 s, then they stand and hunt anyone for 60 s. They are slower
+than everything alive, have 45 health and pay no bounty. They take at most half of each side's units. All crumble when it ends. The numbers are unplayed guesses.

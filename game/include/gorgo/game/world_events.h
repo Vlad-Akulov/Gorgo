@@ -28,8 +28,9 @@ enum class WorldEventKind : uint8_t {
     PoseidonWrath = 14,  // rivers break out across the whole map and stay
     CirceDraught = 15,   // everyone above ground is a pig for a while, and monsters come to feed
     GorgonGaze = 16,     // her eye opens every few seconds: whatever moves then turns to stone
+    RestlessDead = 17,   // everyone who has died in the match stands up where they fell and hunts the living
 };
-inline constexpr int kWorldEventKinds = 16;
+inline constexpr int kWorldEventKinds = 17;
 
 inline bool world_event_is_disaster(WorldEventKind k) { return int(k) >= int(WorldEventKind::PoseidonWrath); }
 
@@ -53,6 +54,13 @@ struct WorldEventConfig {
     float eye_open_s = 2.5f;
     float stone_s = 20.0f;        // a unit or beast caught moving stands as stone this long, and breaks twice as easily
     float stone_hero_s = 4.0f;
+    float dead_warn_s = 12.0f;   // the restless dead: their bones show where they fell, then they stand
+    float dead_s = 60.0f;        // ...and hunt for this long before they crumble
+    int dead_min = 16, dead_max = 40;  // how many rise, however few or many have died
+    int dead_hp = 45;
+    float dead_speed = 3.4f;     // slower than anyone alive: they can be outrun
+    int dead_bite = 9, dead_hero_bite = 7;
+    float dead_bite_s = 1.4f;
     float tail_s = 10.0f;         // nothing starts or runs in the match's last seconds
     float wolves_s = 80.0f;
     int wolves = 3;

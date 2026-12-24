@@ -999,6 +999,7 @@ void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
     if (u.hp <= 0) {
         if (hades_open()) add_shade(u);
         refund(u);
+        bury(u.pos);
         if (u.kind == UnitKind::Trader) emit({Event::Type::Raided, u.id, u.owner, u.pos, {}, u.cargo + u.timber});
         if (u.bar && attacker_player < players_.size() && players_[attacker_player].faction != Faction::Merchants && players_[attacker_player].adamant < 255) {
             ++players_[attacker_player].adamant;  // a finished bar is loot: the killer has it
@@ -1111,6 +1112,7 @@ void Sim::damage_hero(Hero& h, int amount, int kleos_pct, bool armored, uint8_t 
     if (h.hp <= 0) {
         h.alive = false;
         h.hp = 0;
+        bury(h.pos);
         h.spawn_choice = 0;
         h.respawn_in = std::min(12.0f, kRespawnSeconds + 1.5f * float(h.deaths)) * respawn_mult(h.owner);  // slower each time
         h.vel = {};

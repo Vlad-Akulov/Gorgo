@@ -107,6 +107,7 @@ float Sim::world_event_length(WorldEventKind k) const {
         case WorldEventKind::PoseidonWrath: return c.flood_warn_s;
         case WorldEventKind::CirceDraught: return c.circe_warn_s + c.pigs_s;
         case WorldEventKind::GorgonGaze: return c.gorgon_warn_s + c.gaze_s;
+        case WorldEventKind::RestlessDead: return c.dead_warn_s + c.dead_s;
         default: return 0;
     }
 }
@@ -253,6 +254,7 @@ void Sim::start_world_event(WorldEventKind k, float at_most) {
     }
     if (k == WorldEventKind::CirceDraught) e.total = c.circe_warn_s + c.pigs_s;  // never cut short
     if (k == WorldEventKind::GorgonGaze) e.total = c.gorgon_warn_s + c.gaze_s;
+    if (k == WorldEventKind::RestlessDead) e.total = c.dead_warn_s + c.dead_s, raise_dead();
     e.left = e.total;
     if (k == WorldEventKind::WolfPack) {
         for (int i = 0; i < c.wolves; ++i) {
@@ -305,6 +307,7 @@ void Sim::tick_world_events(float dt) {
         }
         if (world_event_is_site(e.kind)) tick_site(e, dt);
         if (e.kind == WorldEventKind::CirceDraught) tick_circe(e, dt);
+        if (e.kind == WorldEventKind::RestlessDead) tick_feast(dt);
         if (e.kind == WorldEventKind::Tremors && e.quakes < c.tremors && e.total - e.left >= float(e.quakes) * e.total / float(std::max(1, c.tremors))) {
             ++e.quakes;
             mark_tremor();
@@ -316,7 +319,7 @@ void Sim::tick_world_events(float dt) {
             continue;
         }
         if (it->kind == WorldEventKind::PoseidonWrath) flood();
-        if (it->kind == WorldEventKind::CirceDraught) end_circe();
+        if (it->kind == WorldEventKind::CirceDraught || it->kind == WorldEventKind::RestlessDead) end_circe();  // the conjured go
         emit({Event::Type::WorldEvent, uint32_t(it->kind), 0, it->pos, {}, 2});
         it = world_events_.erase(it);
     }

@@ -440,7 +440,8 @@ void GameServer::publish() {
         NodeState s;
         s.x_cm = to_cm(b.pos.x), s.y_cm = to_cm(b.pos.y);
         s.owner = kObjBeast;
-        s.progress = uint8_t(std::clamp(b.hp * 100 / std::max(1, int(float(config_.sim.objectives.beast_hp) * beast_kind(b.kind).hp)), 0, 100));
+        const int whole_hp = b.restless ? config_.sim.world_events.dead_hp : int(float(config_.sim.objectives.beast_hp) * beast_kind(b.kind).hp);
+        s.progress = uint8_t(std::clamp(b.hp * 100 / std::max(1, whole_hp), 0, 100));
         // reserved[0]: 1 = dead, 2 = its jaws have just closed (the client lunges), 4|8 = a flier's height level, high four bits = a kind past the Hydra
         s.reserved[0] = uint8_t(int(b.hp <= 0) | (b.hp > 0 && b.bite_cd > config_.sim.objectives.beast_bite_period - 0.35f ? 2 : 0) | (b.kind > kHydra ? b.kind << 4 : 0) | ((b.alt & 3) << 2));
         s.reserved[1] = uint8_t(int(b.chasing) | ((int(b.kind) & 3) << 1) | (b.windup > 0 ? 8 : 0) | ((b.kind == kHarpy ? b.loot_drachma + b.loot_pelts > 0 : b.winded > 0) ? 16 : 0) | (b.burn > 0 ? 32 : 0) | (b.chill > 0 ? 64 : 0));

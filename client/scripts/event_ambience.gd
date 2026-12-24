@@ -21,12 +21,13 @@ const LOOKS := {
 	14: {"tint": Color(0.05, 0.2, 0.45, 0.16), "drift": "rain", "n": 120, "col": Color(0.6, 0.8, 1.0)},             # Poseidon
 	15: {"tint": Color(0.55, 0.15, 0.4, 0.14), "drift": "rise", "n": 50, "col": Color(1.0, 0.65, 0.85)},            # Circe
 	16: {"tint": Color(0.2, 0.32, 0.12, 0.14), "drift": "fleck", "n": 30, "col": Color(0.6, 0.68, 0.5)},           # the Gorgon
+	17: {"tint": Color(0.08, 0.14, 0.16, 0.26), "drift": "rise", "n": 35, "col": Color(0.75, 0.85, 0.8)},          # the restless dead
 }
 ## The sound each begins with, after the event horn: name in sfx.gd, pitch.
 const OPENS := {
 	1: ["howl", 1.0], 2: ["daimon", 1.3], 3: ["bell", 1.2], 4: ["pick", 0.8], 5: ["thunder", 0.8], 6: ["thunder", 1.0],
 	7: ["daimon", 1.0], 8: ["coins", 1.0], 9: ["bell", 0.8], 10: ["howl", 0.65], 11: ["horn", 1.25], 12: ["godpower", 1.2],
-	13: ["quake", 1.0], 14: ["quake", 0.7], 15: ["daimon", 0.6], 16: ["daimon", 0.45],
+	13: ["quake", 1.0], 14: ["quake", 0.7], 15: ["daimon", 0.6], 16: ["daimon", 0.45], 17: ["howl", 0.5],
 }
 const WET := [5, 6]
 const FADE_S := 2.0

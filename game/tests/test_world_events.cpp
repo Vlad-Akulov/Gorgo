@@ -353,3 +353,29 @@ TEST(the_gorgons_open_eye_turns_walkers_to_stone_and_spares_the_braced) {
     for (int t = 0; t < int(cfg.world_events.stone_s * 60.0f); ++t) sim.tick();
     CHECK(sim.units().at(walker).stone <= 0);
 }
+
+TEST(the_restless_dead_stand_where_they_fell_and_crumble_after) {
+    SimConfig cfg;
+    cfg.world_events.first_s = 1000.0f;
+    Sim sim(load_map(), cfg);
+    sim.add_player(Faction::Sparta, "a", false);
+    sim.add_player(Faction::Thebes, "b", false);
+    sim.begin_match();
+    const Vec2 field = sim.map().nearest_walkable(sim.map().start("thebes") + Vec2{-30.0f, 40.0f});
+    const uint32_t fallen = sim.spawn_unit_for_tests(1, UnitKind::Runner, field);
+    sim.damage_unit_for_tests(fallen, 10000, 255);
+    for (int i = 0; i < 3; ++i) sim.spawn_unit_for_tests(1, UnitKind::Worker, sim.map().start("thebes"));
+    sim.start_world_event(WorldEventKind::RestlessDead);
+    const auto dead = [&] { return std::count_if(sim.beasts().begin(), sim.beasts().end(), [](const auto& b) { return b.second.restless; }); };
+    CHECK(dead() >= cfg.world_events.dead_min);
+    CHECK(std::any_of(sim.beasts().begin(), sim.beasts().end(), [&](const auto& b) { return b.second.restless && distance(b.second.pos, field) < 2.0f; }));
+    const uint32_t watcher = sim.spawn_unit_for_tests(1, UnitKind::Worker, sim.map().nearest_walkable(field + Vec2{8.0f, 0.0f}));
+    sim.spawn_unit_for_tests(1, UnitKind::Worker, sim.map().start("thebes"));
+    const int whole = sim.units().at(watcher).hp;
+    for (int t = 0; t < int((cfg.world_events.dead_warn_s - 1.0f) * 60.0f); ++t) sim.tick();
+    CHECK_EQ(sim.units().at(watcher).hp, whole);  // only bones yet
+    for (int t = 0; t < 60 * 8; ++t) sim.tick();
+    CHECK(!sim.units().count(watcher) || sim.units().at(watcher).hp < whole);
+    for (int t = 0; t < int(cfg.world_events.dead_s * 60.0f); ++t) sim.tick();
+    CHECK_EQ(dead(), 0);
+}
