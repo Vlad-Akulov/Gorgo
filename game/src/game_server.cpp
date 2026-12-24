@@ -402,7 +402,7 @@ void GameServer::publish() {
         s.flags = b.hurt > 0 ? kFlagHurt : 0;
         if (b.build_left > 0) {
             s.flags |= kFlagBuilding;
-            s.progress = uint8_t(std::clamp(int((1.0f - b.build_left / 10.0f) * 100.0f), 0, 100));
+            s.progress = uint8_t(std::clamp(int((1.0f - b.build_left / Sim::build_time(b.kind)) * 100.0f), 0, 100));
         }
         if (b.kind == BuildingKind::Workshop && b.timber > 0) s.flags |= kFlagLoaded;  // Theban timber waiting: a log pile
         s.owner = b.owner;

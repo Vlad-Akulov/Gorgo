@@ -77,6 +77,7 @@ inline constexpr float kMineRaidTime = 4.0f;      // the hero alone at a Theban 
 inline constexpr int kKleosMineRaid = 3;
 inline constexpr int kFieldCost = 90;
 inline constexpr float kFieldBuildTime = 10.0f;
+inline constexpr float kTowerBuildTime = 90.0f;  // long on purpose: a Spartan who sees it going up has time to come and stop it
 inline constexpr size_t kMaxFields = 4;           // tooth fields per Theban player, the two starting ones included
 inline constexpr float kFieldReach = 30.0f;       // a new field goes up within this of something already theirs
 inline constexpr int kKleosHeroKill = 30;        // first hero death; each later one is worth kKleosHeroKillStep less ...

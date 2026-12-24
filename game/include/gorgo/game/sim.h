@@ -239,6 +239,7 @@ struct EconomyConfig {
     int sawmill_bronze = 80;           // no wood: it is how you get wood
     int barracks_bronze = 70, barracks_wood = 60;   // Shieldwalls and Slingers; needs the Barracks blueprint from the shop
     int pit_bronze = 90, pit_wood = 80;             // Brutes and Drummers; needs the Pit blueprint
+    int tower_bronze = 120, tower_wood = 60;        // a tower Thebes raise themselves: these and a bar of adamantium (guesses)
     float bronze_per_worker = 1.5f;    // per worker at an owned mine, per second
     // The scarce economy (the server's default, docs/features/scarce-economy.md): tiny prices, slow gathering,
     // two or three starting units, no blueprints. Sim applies it over this whole config (apply_scarce).
@@ -590,6 +591,7 @@ public:
     int armour_level(uint8_t player) const;  // tannery gear on this city's spearmen
     int march_level(uint8_t player) const;
     bool can_make(const Building& b, UnitKind kind) const;
+    static float build_time(BuildingKind kind);  // seconds of a Worker's work to raise one
     static bool is_spearman(UnitKind k) { return k == UnitKind::Shieldwall || k == UnitKind::Hoplite; }
     static bool raises_units(BuildingKind k) { return k == BuildingKind::ToothField || k == BuildingKind::Barracks || k == BuildingKind::Pit || k == BuildingKind::Workshop; }
     void tick_tannery(float dt);

@@ -81,7 +81,7 @@ const THEBES := {
 		["Left click / drag", "Select a unit, or drag a box; double-click: all of that kind"],
 		["Right click", "Move, attack or set to work. On a Trader: fighters escort it"],
 		["A, then click", "Attack-move (S: stop)"],
-		["Click a Worker", "Build menu (B field, V Sawmill, N Barracks, M Pit, K Tannery)"],
+		["Click a Worker", "Build menu (B field, V Sawmill, N Barracks, M Pit, K Tannery, U Tower)"],
 		["1 / 4 / 7", "Sow Runner / Worker / Trader at a tooth field"],
 		["2 / 5", "Shieldwall / Slinger at a Barracks"],
 		["3 / 6 / 8", "Brute / Drummer / Ballista at a Pit (Brute and Ballista need adamantium)"],
