@@ -45,6 +45,12 @@ void GameServer::maze_reset() {
     for (size_t i = 0; i < dens.size(); ++i) maze_dens_.push_back(sim_->add_maze_beast(dens[i], kSpartos));  // the Labyrinth's own: nothing from the surface
 }
 
+// An entity that has gone cannot return under its old id once younger ones exist (flush_pending): a new one each time.
+void GameServer::new_minotaur_entity() {
+    maze_entity_ = sim_->reserve_ids(1);
+    maze_boss_alive_ = true;
+}
+
 void GameServer::maze_rebuild() {
     maze_->regenerate();
     sim_->set_maze_map(maze_->map());
@@ -53,7 +59,13 @@ void GameServer::maze_rebuild() {
     sim_->set_maze_pits(std::move(pits));
     const std::vector<Vec2> dens = maze_->dens();
     for (size_t i = 0; i < maze_dens_.size() && i < dens.size(); ++i) sim_->reset_maze_beast(maze_dens_[i], dens[i]);
-    sim_->restore_boss();
+    // The Minotaur is there again on every visit, whole, and as strong as its deaths have made it.
+    if (!sim_->boss().alive) {
+        maze_->respawn(sim_->boss().deaths + sim_->boss().wakes);
+        new_minotaur_entity();
+    }
+    sim_->revive_boss();
+    maze_->set_minotaur_alive(true);
     sim_->set_boss_pos({from_cm(maze_->monster_state().x_cm), from_cm(maze_->monster_state().y_cm)});
     sim_->set_maze_exit(maze_->exit_pos(), !maze_->exit_resting());
 }
@@ -64,8 +76,10 @@ void GameServer::maze_tick() {
     if (sim_->tick_count() % every != 0) return;
     // The Minotaur is a javelin target (Sim::boss): the sim learns where it stands; when it was killed and comes back,
     // the host builds a new one (a level stronger for each death).
-    if (sim_->boss().alive && !maze_boss_alive_) maze_->respawn(sim_->boss().deaths + sim_->boss().wakes);
-    else if (sim_->boss().alive && sim_->boss().wakes > maze_wakes_) maze_->enrage(sim_->boss().wakes - maze_wakes_);  // woken while alive: stronger now
+    if (sim_->boss().alive && !maze_boss_alive_) {
+        maze_->respawn(sim_->boss().deaths + sim_->boss().wakes);
+        new_minotaur_entity();
+    } else if (sim_->boss().alive && sim_->boss().wakes > maze_wakes_) maze_->enrage(sim_->boss().wakes - maze_wakes_);  // woken while alive: stronger now
     maze_wakes_ = sim_->boss().wakes;
     maze_boss_alive_ = sim_->boss().alive;
     const MonsterState ms = maze_->monster_state();

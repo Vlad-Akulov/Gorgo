@@ -324,7 +324,7 @@ func _rush_cries(w: Dictionary) -> void:
 			_cry(now, int(u[0]), Vector2(float(u[1]), float(u[2])), me, "snarl")
 	for o in w.get("objectives", []):
 		if int(o[1]) == 1 and o.size() > 6 and (int(o[6]) & 8) != 0:  # a beast, winding up
-			var cry: String = {1: "snarl", 6: "rattle", 8: "screech"}.get(FpsModels.beast_kind(o), "beast_roar")
+			var cry: String = {1: "snarl", 6: "rattle", 8: "screech", 10: "rattle"}.get(FpsModels.beast_kind(o), "beast_roar")
 			_cry(now, int(o[0]), Vector2(float(o[2]), float(o[3])), me, cry)
 		if int(o[1]) == 1 and o.size() > 6 and FpsModels.beast_kind(o) == 8 and (int(o[6]) & 16) != 0:  # a harpy with your purse
 			_cry(now, -int(o[0]), Vector2(float(o[2]), float(o[3])), me, "snatch")

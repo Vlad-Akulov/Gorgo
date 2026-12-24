@@ -166,6 +166,23 @@ static void test_charge_and_catch() {
     CHECK(caught > 30 && caught < 70);
 }
 
+// With a run of charges set, the first walls it meets cost it only a breather; the last one stuns it for long.
+static void test_charges_in_a_run() {
+    World w(42);
+    w.cfg.chain_charges = 2;
+    int wall = -1;
+    for (int c = 0; c < kCells && wall < 0; ++c)
+        if (w.graph.neighbour(c, 1) < 0 && w.graph.neighbour(c, 3) >= 0) wall = c;
+    CHECK(wall >= 0);
+    MinotaurState s = at_cell(wall, Mode::kCharge, 1);
+    s.target_id = 7;
+    auto m = Minotaur::restore(&w.graph, w.cfg, s);
+    CHECK(m.has_value());
+    m->step({});
+    CHECK(m->state().mode == Mode::kStunned);
+    CHECK(m->state().timer == w.cfg.chain_stun_ticks);
+}
+
 static void test_noise_tracking_and_deafness() {
     World w(9001);
     // Find a cell pair: path distance 5..8 and no line of sight.
@@ -307,6 +324,7 @@ int main() {
     test_wire_rejects_garbage();
     test_line_of_sight();
     test_charge_and_catch();
+    test_charges_in_a_run();
     test_noise_tracking_and_deafness();
     test_loses_interest();
     test_many_intruders_is_order_independent();

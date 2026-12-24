@@ -189,7 +189,16 @@ MinotaurConfig scaled(const MinotaurConfig& b, unsigned level) {
     auto sooner = [&](uint32_t v) { uint32_t cut = 8 * level; return v > cut + 10 ? v - cut : (v < 10 ? v : 10u); };
     c.stun_ticks = sooner(b.stun_ticks);
     c.feed_ticks = sooner(b.feed_ticks);
+    c.chain_stun_ticks = sooner(b.chain_stun_ticks);
     return c;
+}
+
+void Minotaur::end_charge(StepResult& res) {
+    const bool again = chained_ < eff_.chain_charges;
+    chained_ = again ? chained_ + 1 : 0;
+    s_.mode = Mode::kStunned;
+    s_.timer = again ? eff_.chain_stun_ticks : eff_.stun_ticks;
+    res.mode_changed = true;
 }
 
 void Minotaur::fail_attempt() {
@@ -272,19 +281,19 @@ void Minotaur::decide(std::span<const Intruder> intruders, StepResult& res) {
     } else if (s_.mode == Mode::kCharge) {
         // Lost sight: keep running straight until a wall stops the charge.
         if (g_->neighbour(me, s_.dir) < 0 || s_.timer >= static_cast<uint32_t>(eff_.sight_cells) + 4) {
-            s_.mode = Mode::kStunned;
-            s_.timer = eff_.stun_ticks;
+            end_charge(res);
         } else {
             ++s_.timer;  // cells run blind
         }
     } else if (heard != nullptr) {
+        chained_ = 0;  // the scent is all it has: the run of charges is over
         s_.goal = static_cast<uint16_t>(cell_of_cm(heard->x_cm, heard->y_cm));
         s_.target_id = heard->id;
         s_.mode = Mode::kTrack;
         s_.timer = eff_.track_memory_ticks;
     } else if (s_.mode == Mode::kTrack) {
         if (s_.timer > 0) --s_.timer;
-        if (s_.timer == 0 || me == s_.goal) { s_.mode = Mode::kPatrol; s_.goal = kNoCell; }
+        if (s_.timer == 0 || me == s_.goal) { s_.mode = Mode::kPatrol; s_.goal = kNoCell; chained_ = 0; }
     }
 
     if (s_.mode == Mode::kPatrol && (s_.goal == kNoCell || s_.goal == me)) pick_patrol_goal(me);
@@ -331,6 +340,7 @@ StepResult Minotaur::step(std::span<const Intruder> intruders) {
         if (best != nullptr) {
             res.hit = best->id;
             fail_attempt();
+            chained_ = 0;
             s_.mode = Mode::kStunned;
             s_.timer = eff_.feed_ticks;
             res.mode_changed = true;
@@ -346,11 +356,7 @@ StepResult Minotaur::step(std::span<const Intruder> intruders) {
 
     // Walk toward the next centre along dir, stopping exactly on it.
     if (at_centre() && g_->neighbour(cell(), s_.dir) < 0) {
-        if (s_.mode == Mode::kCharge) {  // ran into a wall
-            s_.mode = Mode::kStunned;
-            s_.timer = eff_.stun_ticks;
-            res.mode_changed = true;
-        }
+        if (s_.mode == Mode::kCharge) end_charge(res);  // ran into a wall
         return res;
     }
     int dir = s_.dir;

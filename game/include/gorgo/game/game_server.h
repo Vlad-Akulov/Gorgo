@@ -142,6 +142,7 @@ private:
     // The Labyrinth layer, all in maze_server.cpp.
     void maze_reset();
     void maze_rebuild();
+    void new_minotaur_entity();
     std::set<uint32_t> maze_below_;  // the heroes in the Labyrinth at the last tick
     void maze_tick();
     void maze_publish();

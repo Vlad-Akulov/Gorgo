@@ -123,8 +123,9 @@ void Sim::reset_maze_beast(uint32_t id, Vec2 at) {
     it->second = b;
 }
 
-void Sim::restore_boss() {
-    if (boss_.alive) boss_.hp = config_.objectives.minotaur_hp;
+void Sim::revive_boss() {
+    boss_.alive = true, boss_.respawn = 0;
+    boss_.hp = config_.objectives.minotaur_hp + 100 * std::min(boss_.deaths, 5);
 }
 
 void Sim::set_maze_map(std::shared_ptr<const GameMap> maze) {
@@ -428,6 +429,7 @@ bool Sim::hit_beast(uint32_t id, int damage, uint8_t attacker) {
     if (b.hp <= 0 && b.kind == kSpartos && !b.risen) {
         b.hp = 1, b.pile = kPileTime, b.risen = true, b.alt = 2, b.chasing = false;
         b.windup = b.rush_left = b.winded = b.burn = b.chill = 0;
+        b.combo = 0, b.combo_bit = false, b.rock_left = 0;
         return true;
     }
     if (b.hp <= 0) {

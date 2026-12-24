@@ -75,6 +75,8 @@ struct MinotaurConfig {
     uint32_t track_memory_ticks = 240;  // keep hunting a noise this long
     uint32_t stun_ticks = 30;           // after charging into a wall
     uint32_t feed_ticks = 40;           // pause after catching someone
+    uint32_t chain_charges = 0;         // charges it follows a missed one with, after only a short breather
+    uint32_t chain_stun_ticks = 14;     // that breather
     uint32_t melee_cm = 130;          // anyone this near is caught, whichever side of it they are
     uint32_t horns_cm = 340;          // and this far straight ahead: it gores from where its prey can see it coming
     int patrol_max_depth = 40;          // patrol targets within this many steps of the chamber
@@ -135,6 +137,7 @@ private:
     bool at_centre() const;
     uint32_t speed() const;
     void decide(std::span<const Intruder> intruders, StepResult& res);
+    void end_charge(StepResult& res);  // the charge ran out: the breather before the next, or the long stun
     void pick_patrol_goal(int from);
     uint64_t rand();
 
@@ -143,6 +146,7 @@ private:
     MinotaurConfig eff_;   // base values at the current level
     MinotaurState s_;
     std::vector<uint16_t> patrol_;  // cells eligible as patrol goals, ascending
+    uint32_t chained_ = 0;          // charges already followed up (server side only: not part of the state on the wire)
 };
 
 // Client dead reckoning between server states: walks along `dir` at the mode's
