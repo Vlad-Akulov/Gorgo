@@ -166,8 +166,8 @@ void Sim::tick_deals(float dt) {
         Deal& d = deals_[i];
         d.left -= dt;
         if (!d.active) {
-            if (players_[d.target].bot) {  // a bot seat takes what it can do (it cannot find its way in the Labyrinth)
-                deal_reply(d.target, d.terms.task != PactTask::Loot);
+            if (players_[d.target].bot) {  // a bot seat takes what it is offered
+                deal_reply(d.target, true);
             } else if (d.left <= 0) {  // it lapsed
                 if (d.from_gods) add_devotion(config_.gods.deal_cost);
                 else oracle_wait_[d.target] = config_.gods.pact_gap_s;

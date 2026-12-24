@@ -117,7 +117,7 @@ struct PactTerms {
     int amount = 1;      // of the boon's unit: extra shots, people, percent
 };
 // What one unit of a task is worth to a seat, in points: about what makes 27 points a minute's work, so that a pact of a
-// given size takes each seat about as long. From all-bot matches; the Spartan's prices are guesses (bots do not chase them).
+// given size takes each seat about as long. From all-bot matches (the Spartan's while it goes after the pact).
 struct TaskPrice {
     Faction who;
     PactTask task;
@@ -125,8 +125,8 @@ struct TaskPrice {
     int most;  // never ask for more than this
 };
 inline constexpr TaskPrice kTaskPrices[] = {
-    {Faction::Sparta, PactTask::Monsters, 15, 14},   {Faction::Sparta, PactTask::Soldiers, 8, 25},
-    {Faction::Sparta, PactTask::Douse, 60, 3},       {Faction::Sparta, PactTask::Loot, 60, 3},
+    {Faction::Sparta, PactTask::Monsters, 22, 10},   {Faction::Sparta, PactTask::Soldiers, 8, 25},
+    {Faction::Sparta, PactTask::Douse, 150, 2},       {Faction::Sparta, PactTask::Loot, 60, 3},
     {Faction::Thebes, PactTask::BeaconLit, 1, 180},  {Faction::Thebes, PactTask::Cargo, 10, 24},
     {Faction::Thebes, PactTask::Standards, 120, 2},  {Faction::Thebes, PactTask::Raise, 10, 18},
     {Faction::Athens, PactTask::Raise, 10, 18},      {Faction::Athens, PactTask::Cargo, 3, 70},

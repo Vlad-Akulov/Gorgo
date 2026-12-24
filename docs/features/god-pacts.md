@@ -17,7 +17,7 @@ Every offer is rolled fresh. First the reward, then a task worth about the same 
 
 | Seat | Rewards (points each, most a seat can hold) | Tasks (points each) |
 |---|---|---|
-| Spartan | extra javelin or cut (150, 2) · damage (2.4 per %, 75%) · armour (6 per %, 40%) · health (4 per %, 60%) | beast or monster 15 · soldier 8 · beacon put out 60 · Labyrinth treasure 60 (you are dropped in) |
+| Spartan | extra javelin or cut (150, 2) · damage (2.4 per %, 75%) · armour (6 per %, 40%) · health (4 per %, 60%) | beast or monster 22 · soldier 8 · beacon put out 150 · Labyrinth treasure 60 (you are dropped in) |
 | Thebes | room for people (12, 24) · sales paid back (1 per %, 200%) · soldier health (4 per %, 60%) | second of lit beacon 1 · cargo 10 · Standard razed 120 · person raised 10 |
 | Athens | room for people · sales paid back · soldier health · Workshop speed (2.4 per %, 100%) | person 10 · cargo 3 · Arm forged 8 |
 | Merchants | sales paid back · guard health · caravan and guard speed (4 per %, 60%) | cargo 3 · silver of counter cut 0.65 · caravan or guard 30 |
@@ -25,6 +25,7 @@ Every offer is rolled fresh. First the reward, then a task worth about the same 
 **What the Gods get:** 10 Devotion whenever any pact is taken; 45 when one of theirs is done (15 for the oracle's); 20
 and the curse when one of theirs is missed; their 30 back if it is passed.
 
-Bots take every pact but a Labyrinth one. Task prices are set so that 27 points is about a minute's work for each seat, measured in all-bot matches (the
-Spartan's are guesses, as bots do not chase them). Prices are in `kTaskPrices` and `kBoonPrices` in `gods.h`; code
+Bots take every pact, and the bot Spartan goes after its own (hunting, raiding, putting out beacons or going below).
+Task prices are set so that 27 points is about a minute's work for each seat, measured in all-bot matches. All prices
+are guesses (`kTaskPrices` and `kBoonPrices` in `gods.h`); code
 `game/src/god_pacts.cpp`, `client/scripts/deal_popup.gd`.
