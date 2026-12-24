@@ -599,6 +599,10 @@ func _on_world(w) -> void:
 		var city := Models.ATHENS_COLOR if owner == Models.ATHENS_PLAYER else (OWN_COLOR if own else Color(0.55, 0.42, 0.66))
 		if owner == Models.MERCHANT_PLAYER:
 			city = Models.MERCHANT_COLOR
+		if ents.has(id) and int(ents[id].get("owner", owner)) != owner:  # paid over: made again, in its new side's colours
+			ents[id].node.queue_free()
+			ents.erase(id)
+			selected.erase(id)
 		var e := _ensure(id, "unit", kind, Models.unit_entity(kind, owner), city, own)
 		e["owner"] = owner
 		_set_state(e, Vector3(float(row[1]), _gy(float(row[1]), float(row[2])), float(row[2])), float(row[4]), int(row[3]), MAX_HP["unit%d" % kind], int(row[6]))
