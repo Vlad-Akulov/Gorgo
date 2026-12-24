@@ -98,18 +98,19 @@ CommandResult Sim::god_command(uint8_t player_index, const Command& c) {
     if (info->targeted && (!std::isfinite(c.target.x) || !std::isfinite(c.target.y) || c.target.x < 0 || c.target.y < 0 || c.target.x > map_->world_width() ||
                            c.target.y > map_->world_height()))
         return CommandResult::Invalid;
+    // Before the price is looked at, so that the game does not save up for a Giant it may not send.
+    const bool giant = info->id == Power::GiantCrush || info->id == Power::GiantHunt;
+    const Faction giant_victim = giant ? giant_target() : Faction::None;
+    if (giant) {
+        const bool coming = std::any_of(omens_.begin(), omens_.end(), [](const Omen& o) { return o.power == Power::GiantCrush || o.power == Power::GiantHunt; });
+        if (!giants_.empty() || coming || giant_victim == Faction::None) return CommandResult::Invalid;  // one at a time
+    }
     if (god_cd_[size_t(info->id)] > 0) return CommandResult::OnCooldown;
     if (p.devotion < god_price(info->cost)) return CommandResult::CannotAfford;
     const GodConfig& g = config_.gods;
     int effect = 0;  // for the event: units hit, beasts summoned
-    const bool giant = info->id == Power::GiantCrush || info->id == Power::GiantHunt;
-    bool giant_coming = false;
     int summons_coming = 0;
-    for (const Omen& o : omens_) {
-        giant_coming = giant_coming || o.power == Power::GiantCrush || o.power == Power::GiantHunt;
-        summons_coming += o.power == Power::Summon;
-    }
-    if (giant && (!giants_.empty() || giant_coming || config_.match_seconds - seconds_left_ < g.giant_after_s)) return CommandResult::Invalid;  // late game only, one at a time
+    for (const Omen& o : omens_) summons_coming += o.power == Power::Summon;
     if (info->id == Power::WakeMinotaur && !maze_) return CommandResult::Invalid;
     if (info->id == Power::Summon) {
         for (const auto& [id, b] : beasts_) summons_coming += b.summoned && b.hp > 0;
@@ -136,6 +137,7 @@ CommandResult Sim::god_command(uint8_t player_index, const Command& c) {
     }
     p.devotion -= god_price(info->cost);
     god_cd_[size_t(info->id)] = info->cooldown_s;
+    if (giant) giant_again_[size_t(giant_victim)] = g.giant_again_s;
     emit({Event::Type::GodPower, uint32_t(info->id), player_index, info->targeted ? c.target : (omens_.empty() ? c.target : omens_.back().pos), {}, effect});  // 1 = cast
     return CommandResult::Ok;
 }
@@ -360,8 +362,20 @@ void Sim::strike(const Omen& o) {
 
 // ---- The Giant and the whispers -------------------------------------------------------------------------------------
 
+Faction Sim::giant_target() const {
+    if (config_.match_seconds - seconds_left_ < config_.gods.giant_after_s) return Faction::None;
+    Faction first = Faction::Sparta;
+    for (const Faction f : {Faction::Thebes, Faction::Athens, Faction::Merchants})
+        if (kleos(f) > kleos(first)) first = f;
+    int second = 0;
+    for (const Faction f : {Faction::Sparta, Faction::Thebes, Faction::Athens, Faction::Merchants})
+        if (f != first) second = std::max(second, kleos(f));
+    return kleos(first) - second >= config_.gods.giant_lead && giant_again_[size_t(first)] <= 0 ? first : Faction::None;
+}
+
 void Sim::tick_giants(float dt) {
     const GodConfig& g = config_.gods;
+    for (float& wait : giant_again_) wait = std::max(0.0f, wait - dt);
     for (Whisper& w : whispers_) w.left -= dt;
     whispers_.erase(std::remove_if(whispers_.begin(), whispers_.end(), [](const Whisper& w) { return w.left <= 0; }), whispers_.end());
     for (Giant& gt : giants_) {

@@ -632,6 +632,7 @@ public:
     void give_arms_for_tests(uint8_t player, int n) { if (player < players_.size()) players_[player].arms = n; }
     void give_pelts_for_tests(uint8_t player, int n) { players_[player].pelts = n; }
     void give_adamant_for_tests(uint8_t player, int n) { players_[player].adamant = n; }
+    void give_kleos_for_tests(Faction f, int n) { kleos_[size_t(f)] += n; }
     void give_silver_for_tests(uint8_t player, double n) { players_[player].bronze = n; }
     void damage_unit_for_tests(uint32_t id, int amount, uint8_t attacker) { if (Unit* u = find_unit(id)) damage_unit(*u, amount, attacker); }
     void damage_building_for_tests(uint32_t id, int amount, uint8_t attacker) { if (auto it = buildings_.find(id); it != buildings_.end()) damage_building(it->second, amount, attacker); }
@@ -972,6 +973,9 @@ private:
     bool stomp_lands(Vec2 at) const;  // is anything the Giant would hurt under its foot?
     void god_blow(Vec2 at, float radius, int unit_damage, int hero_damage, int beast_damage, int building_damage, float stun_s);
     std::vector<Giant> giants_;
+    // The side a Giant may be sent against now: the leader by giant_lead or more, not sent one lately. None if nobody.
+    Faction giant_target() const;
+    float giant_again_[size_t(Faction::Athens) + 1] = {};  // seconds before each side may be sent another
     std::vector<Whisper> whispers_;
     std::vector<Vec2> maze_goals_;
     std::vector<Deal> deals_;
