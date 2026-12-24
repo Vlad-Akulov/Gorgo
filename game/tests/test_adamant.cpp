@@ -30,6 +30,7 @@ struct Rig {
         c.match_seconds = 3000.0f;
         c.kleos_goal = 100000;
         c.adamant.ore_dig_s = dig_s;
+        c.world_events.enabled = false;  // nothing random: these follow one ore from end to end
         return c;
     }
     explicit Rig(float dig_s = 6.0f) : sim(arena(), cfg(dig_s)) {

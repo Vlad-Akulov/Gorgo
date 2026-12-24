@@ -106,6 +106,7 @@ float Sim::world_event_length(WorldEventKind k) const {
         case WorldEventKind::Tremors: return c.tremors_s;
         case WorldEventKind::PoseidonWrath: return c.flood_warn_s;
         case WorldEventKind::CirceDraught: return c.circe_warn_s + c.pigs_s;
+        case WorldEventKind::GorgonGaze: return c.gorgon_warn_s + c.gaze_s;
         default: return 0;
     }
 }
@@ -251,6 +252,7 @@ void Sim::start_world_event(WorldEventKind k, float at_most) {
         flood_done_ = true;
     }
     if (k == WorldEventKind::CirceDraught) e.total = c.circe_warn_s + c.pigs_s;  // never cut short
+    if (k == WorldEventKind::GorgonGaze) e.total = c.gorgon_warn_s + c.gaze_s;
     e.left = e.total;
     if (k == WorldEventKind::WolfPack) {
         for (int i = 0; i < c.wolves; ++i) {

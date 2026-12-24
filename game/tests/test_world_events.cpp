@@ -319,3 +319,37 @@ TEST(events_and_nations_take_turns_and_every_nation_gets_one) {
     CHECK_EQ(offered.size(), 4u);
     CHECK(rows.size() + 2 >= events && rows.size() <= events);  // about one nation turn to each event
 }
+
+TEST(the_gorgons_open_eye_turns_walkers_to_stone_and_spares_the_braced) {
+    SimConfig cfg;
+    cfg.world_events.first_s = 1000.0f;
+    Sim sim(load_map(), cfg);
+    sim.add_player(Faction::Sparta, "a", false);
+    sim.add_player(Faction::Thebes, "b", false);
+    sim.begin_match();
+    const Vec2 home = sim.map().start("thebes");
+    const uint32_t walker = sim.spawn_unit_for_tests(1, UnitKind::Runner, sim.map().nearest_walkable(home + Vec2{-4.0f, 10.0f}));
+    const uint32_t wary = sim.spawn_unit_for_tests(1, UnitKind::Runner, sim.map().nearest_walkable(home + Vec2{4.0f, 10.0f}));
+    sim.start_world_event(WorldEventKind::GorgonGaze);
+    Command go;
+    go.type = Command::Type::Move;
+    go.units = {walker, wary};
+    go.target = sim.map().nearest_walkable(home + Vec2{0.0f, 120.0f});
+    while (sim.gaze() != 1) sim.tick();
+    CHECK(sim.command(1, go) == CommandResult::Ok);
+    Command halt;
+    halt.type = Command::Type::Stop;
+    halt.units = {wary};
+    CHECK(sim.command(1, halt) == CommandResult::Ok);
+    const Vec2 held = sim.units().at(wary).pos;
+    while (sim.gaze() != 2) sim.tick();
+    for (int t = 0; t < 30; ++t) sim.tick();
+    CHECK(sim.units().at(walker).stone > 0);
+    CHECK(sim.units().at(wary).stone <= 0);
+    CHECK(distance(sim.units().at(wary).pos, held) < 0.5f);
+    while (sim.gaze() != 0) sim.tick();
+    for (int t = 0; t < 90; ++t) sim.tick();
+    CHECK(distance(sim.units().at(wary).pos, held) > 1.0f);  // it carries on with its order
+    for (int t = 0; t < int(cfg.world_events.stone_s * 60.0f); ++t) sim.tick();
+    CHECK(sim.units().at(walker).stone <= 0);
+}

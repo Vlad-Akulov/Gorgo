@@ -328,6 +328,8 @@ struct Unit {
     float cooldown = 0;
     float hurt = 0;
     float stun = 0;            // seconds left stunned by a war cry: no moving, no attacking
+    float stone = 0;           // seconds left as stone (Gorgon's gaze)
+    bool braced = false;       // told to stop while her eye stirred: holds still, then carries on with its order
     float burn = 0, burn_acc = 0;  // seconds of burning left, and damage not yet dealt
     uint8_t burn_owner = 0;
     float chill = 0;           // seconds left slowed to half speed
@@ -380,6 +382,7 @@ struct Projectile {
 };
 
 struct Hero {
+    float stone = 0;           // seconds left as stone (Gorgon's gaze)
     uint32_t id = 0;
     uint8_t owner = 0;
     Vec2 pos, vel;
@@ -785,6 +788,7 @@ public:
     };
     const std::vector<TileEdit>& tile_edits() const { return edits_; }
     const std::vector<TileEdit>& flood_marks() const { return flood_; }  // ground the rivers are about to take
+    int gaze() const;   // Gorgon's eye: 0 shut (or no gaze on), 1 stirring, 2 open
     bool pigs() const;  // Circe's draught has taken hold: everyone above ground is a pig
     Vec2 work_site(PactTask task) const;          // where a great work is done
     bool offer_great_work(uint8_t player);        // the next one the seat has not been offered; false: it has none left

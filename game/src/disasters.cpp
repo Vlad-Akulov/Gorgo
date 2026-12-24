@@ -111,6 +111,18 @@ void Sim::flood() {
 
 // Circe's draught: for a while everyone above ground, of every side, is a pig. Pigs can walk and nothing else: no
 // fighting, no work, no watch kept on a tower. Monsters come to feed on them.
+int Sim::gaze() const {
+    const WorldEventConfig& c = config_.world_events;
+    for (const WorldEvent& e : world_events_) {
+        if (e.kind != WorldEventKind::GorgonGaze) continue;
+        const float t = e.total - e.left - c.gorgon_warn_s;
+        if (t < 0) return 0;
+        const float at = std::fmod(t, c.eye_shut_s + c.eye_stirs_s + c.eye_open_s);
+        return at < c.eye_shut_s ? 0 : at < c.eye_shut_s + c.eye_stirs_s ? 1 : 2;
+    }
+    return 0;
+}
+
 bool Sim::pigs() const {
     for (const WorldEvent& e : world_events_)
         if (e.kind == WorldEventKind::CirceDraught && e.claimed) return true;

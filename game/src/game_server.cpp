@@ -356,6 +356,7 @@ void GameServer::publish() {
                   (u.order == Unit::Order::Attack && u.cooldown > 0 && u.cooldown <= kStrikeLead ? kFlagStrike : 0) |
                   (u.chill > 0 ? kFlagChilled : 0) | (u.burn > 0 ? kFlagBurning : 0);
         s.order = uint8_t((u.order == Unit::Order::Idle && (u.job || u.route[0]) ? kOrderBusy : uint8_t(u.order)) | (u.ore ? kOrderOre : 0) | (u.bar ? kOrderBar : 0) | (u.fire > 0 ? kOrderFire : 0));
+        if (u.stone > 0) s.order |= kOrderStone, s.flags = uint8_t(s.flags & ~(kFlagMoving | kFlagAttacking | kFlagStrike | kFlagWindup));
         s.owner = u.owner;
         s.pack(out);
         upsert(id, kTypeUnit, buf, kUnitStateSize, u.pos, u.owner, Faction::Thebes);
@@ -369,7 +370,7 @@ void GameServer::publish() {
         s.pitch = int16_t(std::clamp(int(h.pitch * (32767.0f / 1.5707963f)), -32767, 32767));
         s.hp = uint16_t(std::max(0, h.hp));
         s.rage = uint8_t(std::clamp(h.rage, 0, 255));
-        s.flags = (h.hurt > 0 ? kFlagHurt : 0) | (h.alive ? 0 : kFlagDead) | (h.z > sim_->map().ground_height(h.pos) + 0.05f ? kFlagAirborne : 0) | (length(h.vel) > 0.5f ? kFlagMoving : 0) | (h.bash_held ? kFlagBashHeld : 0);
+        s.flags = (h.hurt > 0 ? kFlagHurt : 0) | (h.alive ? 0 : kFlagDead) | (h.z > sim_->map().ground_height(h.pos) + 0.05f ? kFlagAirborne : 0) | (length(h.vel) > 0.5f ? kFlagMoving : 0) | (h.bash_held ? kFlagBashHeld : 0) | (h.stone > 0 ? kFlagWindup : 0);  // (for a hero the windup bit means stone)
         // while the bow is drawn the same bar fills with the draw
         s.cooldown = uint8_t(std::clamp(int((h.draw > 0 ? std::max(0.0f, 1.0f - h.draw / kBowFull) : h.javelin_cd / kJavelinPeriod) * 255.0f), 0, 255));
         s.owner = h.owner;
@@ -602,6 +603,7 @@ void GameServer::publish() {
         s.x_cm = to_cm(we.pos.x), s.y_cm = to_cm(we.pos.y);
         s.owner = kObjWorldEvent;
         s.progress = uint8_t(std::clamp(int(we.left / std::max(1.0f, we.total) * 100.0f), 0, 100));
+        if (we.kind == WorldEventKind::GorgonGaze) s.progress = uint8_t(sim_->gaze());
         s.reserved[0] = uint8_t(we.kind);
         s.reserved[1] = uint8_t(std::clamp(int(std::ceil(we.left)), 0, 255));
         s.pack(out);
