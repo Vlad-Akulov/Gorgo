@@ -600,6 +600,7 @@ func _on_world(w) -> void:
 		if owner == Models.MERCHANT_PLAYER:
 			city = Models.MERCHANT_COLOR
 		var e := _ensure(id, "unit", kind, Models.unit_entity(kind, owner), city, own)
+		e["owner"] = owner
 		_set_state(e, Vector3(float(row[1]), _gy(float(row[1]), float(row[2])), float(row[2])), float(row[4]), int(row[3]), MAX_HP["unit%d" % kind], int(row[6]))
 		e["strike"] = (int(row[6]) & 0x08) != 0  # schema.h kFlagStrike
 		var order := int(row[7])  # 4: standing, but a Worker with a job or a Trader with a route
@@ -2101,7 +2102,9 @@ func issue_at(screen: Vector2, type: String, then := false) -> void:
 		return
 	var beast = monster_at(screen)
 	var foe = _spot_under(screen, _foe_spots())
-	if beast != null:  # fighters ordered onto a monster: the server takes the spot it stands on to mean it
+	if beast == null:
+		beast = enemy_at(screen)
+	if beast != null:  # fighters ordered onto a monster or an enemy: the server takes the spot it stands on to mean it
 		g = beast
 		foe = beast
 	_order(g, job_at(screen), stop_at(screen), type, then, foe, _spot_under(screen, _visit_spots()))
@@ -2126,6 +2129,30 @@ func monster_at(screen: Vector2) -> Variant:
 			var d := mid.distance_to(screen)
 			if d < mid.distance_to(cam.unproject_position(at + cam.global_basis.x * 2.0)) and d < best_d:
 				best = foot
+				best_d = d
+	return best
+
+## The enemy unit or Spartan under the cursor when fighters are picked, else null: where the server last had it.
+func enemy_at(screen: Vector2) -> Variant:
+	if not _picked_fighters():
+		return null
+	var best = null
+	var best_d := 1e9
+	for id in ents:
+		var e = ents[id]
+		if e.own or not e.group in ["unit", "hero"] or not e.node.visible or e.dead or e.target.x >= map_size.x:
+			continue
+		var side := 1 if e.group == "hero" else (Net.FACTION_MERCHANTS if int(e.get("owner", 0)) == Models.MERCHANT_PLAYER else _side_of(e))
+		if not _at_war(side):
+			continue
+		for up in [0.4, 1.4]:
+			var at: Vector3 = e.node.position + Vector3(0, up, 0)
+			if cam.is_position_behind(at):
+				continue
+			var mid := cam.unproject_position(at)
+			var d := mid.distance_to(screen)
+			if d < mid.distance_to(cam.unproject_position(at + cam.global_basis.x * 1.0)) and d < best_d:
+				best = e.target
 				best_d = d
 	return best
 

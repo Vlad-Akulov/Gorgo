@@ -441,6 +441,19 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
                     const float d = distance(target, b.pos);
                     if (b.hp > 0 && !in_maze(b.pos) && d <= beast_kind(b.kind).body + kBeastClick && d < nearest) nearest = d, u->target = beast;
                 }
+                if (!u->target) {  // or onto an enemy this city can see: Spartan or unit
+                    nearest = 1e30f;
+                    const auto consider = [&](uint32_t foe, uint8_t owner, Vec2 pos, float body) {
+                        const float d = distance(target, pos);
+                        if (hostile(player_index, owner) && !in_maze(pos) && d <= body + kFoeClick && d < nearest && city_sees(player_index, pos))
+                            nearest = d, u->target = u->ordered = foe, u->post = pos;
+                    };
+                    for (const auto& [hid, h] : heroes_)
+                        if (h.alive) consider(hid, h.owner, h.pos, kHeroRadius);
+                    for (const auto& [uid, o] : units_)
+                        if (o.hp > 0) consider(uid, o.owner, o.pos, stats_of(o.kind).radius);
+                    if (u->target) u->resume_attack_move = c.type == Command::Type::AttackMove;
+                }
                 if (u->target) u->order = Unit::Order::Attack;
             }
             if (u->kind == UnitKind::Worker && !deep) {

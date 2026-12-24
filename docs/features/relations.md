@@ -6,7 +6,7 @@ seat's settings are public (the panel shows what each faction holds toward you).
 
 | Setting | What it does |
 |---|---|
-| Enemy | Your units, towers and guards attack that faction on sight (units, heroes, Standards; buildings when nobody is left to fight). Trade between you is shut; between Thebes and Athens, shared sight ends too (either side is enough). A city's fighters give up a chase once nothing of theirs can see the prey, and walk to where they lost it. |
+| Enemy | Your units, towers and guards attack that faction on sight (units, heroes, Standards; buildings when nobody is left to fight). Trade between you is shut; between Thebes and Athens, shared sight ends too (either side is enough). A city's fighters give up a chase once nothing of theirs can see the prey, and walk to where they lost it. A right click or attack-move onto an enemy unit or the Spartan is an order to kill it: the fighters follow it as far as your city can see it. |
 | Neutral | They hold fire. When that faction hits something of yours, you turn enemy by yourself. |
 | Friendly | They never attack, and your weapons and powers pass that faction by. If it hits you, you are warned and nothing changes. |
 
