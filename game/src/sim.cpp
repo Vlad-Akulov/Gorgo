@@ -504,9 +504,11 @@ void Sim::follow_escort(Unit& u) {
         u.escort = 0;
         return;
     }
-    if (u.order == Unit::Order::Attack) return;  // busy defending it
-    if (distance(u.pos, cart->pos) <= kEscortSlack) return;
-    if (u.order == Unit::Order::Idle || distance(u.goal, cart->pos) > kEscortRepath) {
+    const bool shield = u.kind == UnitKind::Shieldwall;  // it stays close, so that its aura covers the cart
+    if (u.order == Unit::Order::Attack && !(shield && distance(u.pos, cart->pos) > kShieldAura)) return;  // busy defending it
+    if (u.order == Unit::Order::Attack) u.order = Unit::Order::Idle, u.target = 0;
+    if (distance(u.pos, cart->pos) <= (shield ? 2.5f : kEscortSlack)) return;
+    if (u.order == Unit::Order::Idle || distance(u.goal, cart->pos) > (shield ? 1.5f : kEscortRepath)) {
         u.order = Unit::Order::AttackMove;
         u.goal = cart->pos;
         u.path.clear(), u.path_index = 0, u.repath_in = 0, u.stall = 0, u.stall_clock = 0, u.stall_ref = u.pos;

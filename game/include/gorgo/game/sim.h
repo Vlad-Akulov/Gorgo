@@ -845,6 +845,7 @@ private:
     WeaponDef hero_weapon(const Hero& h) const;
     void fire_javelin_dir(Hero& h, Vec2 dir, int damage_pct, const WeaponDef& w = {});
     void war_cry(Hero& h);
+    float walk_speed(const Unit& u) const;
     float drum_strength(const Unit& u) const;  // how much of the drummers' bonus it has: 0 with none near
     void bash_hit(Hero& h);
     void plant_standard(Hero& h);

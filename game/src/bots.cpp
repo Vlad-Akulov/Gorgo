@@ -335,6 +335,61 @@ void Bot::thebes_raid(Sim& sim, uint8_t player) {
     if (!c.units.empty()) sim.command(player, c);
 }
 
+void Bot::thebes_escorts(Sim& sim, uint8_t player) {
+    for (auto it = escorts_.begin(); it != escorts_.end();) {  // its cart is gone (or so is it): back to the army
+        const auto u = sim.units().find(*it);
+        if (u == sim.units().end() || !u->second.escort) dispatched_.erase(*it), it = escorts_.erase(it);
+        else ++it;
+    }
+    size_t shields = 0;  // half of them walk with carts, the rest stay with the army
+    for (const auto& [id, u] : sim.units()) shields += u.owner == player && u.kind == UnitKind::Shieldwall && u.hp > 0;
+    if (escorts_.size() >= (shields + 1) / 2) return;
+    for (const auto& [cart, t] : sim.units()) {
+        if (t.owner != player || t.kind != UnitKind::Trader || t.hp <= 0) continue;
+        bool guarded = false;
+        for (uint32_t id : escorts_) guarded |= sim.units().at(id).escort == cart;
+        if (guarded) continue;
+        uint32_t near = 0;
+        float best = 1e9f;
+        for (const auto& [id, u] : sim.units()) {
+            if (u.owner != player || u.kind != UnitKind::Shieldwall || u.hp <= 0 || u.escort) continue;
+            if (distance(u.pos, t.pos) < best) best = distance(u.pos, t.pos), near = id;
+        }
+        if (!near) return;
+        Command c;
+        c.type = Command::Type::Escort;
+        c.building = cart;
+        c.units = {near};
+        if (sim.command(player, c) != CommandResult::Ok) continue;
+        escorts_.insert(near), dispatched_.insert(near);
+        for (Wave& w : waves_) w.anchors.erase(std::remove(w.anchors.begin(), w.anchors.end(), near), w.anchors.end());
+        for (auto& [beacon, squad] : beacon_squads_) squad.erase(near);
+        star_squad_.erase(near);
+        return;  // one order per thought
+    }
+}
+
+// The first bar goes to a Ballista; after that a tower or two, out on the side the Spartan comes from.
+void Bot::thebes_tower(Sim& sim, uint8_t player) {
+    const Player& p = *sim.player(player);
+    int ballistas = 0;
+    for (const auto& [id, u] : sim.units()) ballistas += u.owner == player && u.kind == UnitKind::Ballista && u.hp > 0;
+    tower_wanted_ = sim.config().economy.tiered && towers_raised_ < 2 && ballistas > 0 && p.adamant > 0;
+    if (!tower_wanted_) return;
+    const Vec2 home = sim.map().start("thebes");
+    const Vec2 toward = normalized(sim.map().start("sparta") - home);
+    for (int i = 0; i < 8; ++i) {
+        const float aside = float((i + 1) / 2) * (i % 2 ? 9.0f : -9.0f);
+        Command c;
+        c.type = Command::Type::Build;
+        c.building = uint32_t(BuildingKind::Tower);
+        c.target = sim.map().nearest_walkable(home + toward * 22.0f + Vec2{-toward.y, toward.x} * aside);
+        const CommandResult r = sim.command(player, c);
+        if (r == CommandResult::Ok) ++towers_raised_, tower_wanted_ = false;
+        if (r != CommandResult::Invalid) return;  // (Invalid: something stands there, try beside it)
+    }
+}
+
 // A Theban unit goes to the Workshop that has Arms while Thebes hold few: an Arm stands in for the wood of a troop.
 void Bot::thebes_arms(Sim& sim, uint8_t player) {
     const Player& p = *sim.player(player);
@@ -778,6 +833,8 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
     }
 
     if (sim.config().economy.tiered) thebes_build(sim, player);
+    thebes_tower(sim, player);
+    thebes_escorts(sim, player);
     thebes_shop(sim, player);
 
     // Trade: one Trader for Grain and one on the paying road, once there is Bronze to spare; a third when the purse is fat.
@@ -812,15 +869,31 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
             if (b.kind == BuildingKind::ToothField) {
                 if (!sim.config().economy.scarce && (sim.player(player)->bronze < 200 || sim.population(player) >= 36) && (sim.upgrade_level(player, Item::ShieldwallDrill) == 0 || sim.upgrade_level(player, Item::BruteDrill) == 0)) continue;  // saving for a sawmill, blueprints and troop houses
                 c.kind = UnitKind::Runner;
+                int runners = 0;
+                bool pit = false;
+                for (const auto& [uid, u] : sim.units()) runners += u.owner == player && u.kind == UnitKind::Runner;
+                for (const auto& [bid, o] : sim.buildings()) pit |= o.owner == player && (o.kind == BuildingKind::Pit || o.kind == BuildingKind::Barracks) && o.build_left <= 0;
+                if (pit && runners >= 12) continue;  // leave room in the city for spears and the Pit's troops
             }
             else if (b.kind == BuildingKind::Barracks) {  // a Slinger to every three spears, counted: the shared sow counter can stick on one
                 int spears = 0, slings = 0;
                 for (const auto& [uid, u] : sim.units()) spears += u.owner == player && u.kind == UnitKind::Shieldwall, slings += u.owner == player && u.kind == UnitKind::Slinger;
+                bool pit = false;
+                int drummers = 0;
+                for (const auto& [bid, o] : sim.buildings()) pit |= o.owner == player && o.kind == BuildingKind::Pit && o.build_left <= 0;
+                for (const auto& [uid, u] : sim.units()) drummers += u.owner == player && u.kind == UnitKind::Drummer;
+                if (pit && spears >= 4 && drummers < 3 && sim.unit_unlocked(player, UnitKind::Drummer)) continue;  // the next place is a Drummer's
                 c.kind = (spears >= 3 * (slings + 1) && sim.unit_unlocked(player, UnitKind::Slinger)) ? UnitKind::Slinger : UnitKind::Shieldwall;
             }
-            else c.kind = (n % 3 == 2 && sim.unit_unlocked(player, UnitKind::Drummer)) ? UnitKind::Drummer : UnitKind::Brute;
-            if (c.kind == UnitKind::Brute && n % 2 == 0 && sim.player(player)->adamant > 0) c.kind = UnitKind::Ballista;  // every other bar goes to one
-            if (c.kind == UnitKind::Brute && sim.config().economy.scarce && sim.player(player)->adamant == 0 && sim.unit_unlocked(player, UnitKind::Drummer)) c.kind = UnitKind::Drummer;
+            else {  // the Pit: three Drummers first, then what adamantium buys (two Ballistas, then Brutes; a waiting tower comes before both)
+                int engines = 0, drummers = 0;
+                for (const auto& [uid, u] : sim.units()) engines += u.owner == player && u.kind == UnitKind::Ballista, drummers += u.owner == player && u.kind == UnitKind::Drummer;
+                const bool drum = sim.unit_unlocked(player, UnitKind::Drummer);
+                const bool bar = !sim.config().economy.scarce || (sim.player(player)->adamant > 0 && !tower_wanted_);
+                if (drum && (drummers < 3 || (!bar && drummers < 6))) c.kind = UnitKind::Drummer;
+                else if (bar) c.kind = engines < 2 && sim.player(player)->adamant > 0 ? UnitKind::Ballista : UnitKind::Brute;
+                else continue;
+            }
             if (sim.command(player, c) == CommandResult::Ok) ++sow_counter_;
             continue;
         }
@@ -960,11 +1033,30 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
         ids.erase(std::remove_if(ids.begin(), ids.end(), [&](uint32_t id) { return sim.units().count(id) == 0; }), ids.end());
     };
 
+    // A Drummer raised after its wave was mustered joins one still forming, or one near enough to catch: it never
+    // crosses the map alone.
+    for (auto w = waves_.rbegin(); w != waves_.rend(); ++w) {
+        const std::vector<uint32_t>& front = w->anchors.empty() ? w->swarm : w->anchors;
+        const auto lead = front.empty() ? sim.units().end() : sim.units().find(front.front());
+        if (lead == sim.units().end()) continue;
+        for (const auto& [id, u] : sim.units())
+            if (u.owner == player && u.kind == UnitKind::Drummer && !dispatched_.count(id) && (!w->launched || distance(u.pos, lead->second.pos) < 40.0f))
+                w->drums.push_back(id), dispatched_.insert(id);
+    }
+
     // Waves in flight: march to a staging point (units are different speeds, so they would
     // otherwise arrive one at a time and die one at a time), then hit together.
     for (Wave& w : waves_) {
         alive(w.anchors);
         alive(w.swarm);
+        alive(w.drums);
+        const std::vector<uint32_t>& front = w.anchors.empty() ? w.swarm : w.anchors;
+        if (!front.empty() && !w.drums.empty()) {  // well inside earshot, and the fighters between them and trouble
+            Vec2 middle{0, 0};
+            for (uint32_t id : front) middle = middle + sim.units().at(id).pos;
+            middle = middle * (1.0f / float(front.size()));
+            send(w.drums, Command::Type::Move, sim.map().nearest_walkable(middle - normalized(goal - middle) * 7.0f));
+        }
         if (w.launched) {
             // stragglers that went idle join the attack
             Command regroup;
@@ -985,6 +1077,9 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
             send(w.swarm, Command::Type::AttackMove, goal);
         }
     }
+    for (const Wave& w : waves_)
+        if (w.anchors.empty() && w.swarm.empty())
+            for (uint32_t id : w.drums) dispatched_.erase(id);  // nobody left to drum for: they join the next wave
     waves_.erase(std::remove_if(waves_.begin(), waves_.end(), [](const Wave& w) { return w.anchors.empty() && w.swarm.empty(); }), waves_.end());
 
     // A new wave forms once enough units stand at home.
@@ -996,7 +1091,8 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
     Wave w;
     w.t0 = clock_;
     for (uint32_t id : fresh) {
-        (sim.units().at(id).kind == UnitKind::Runner ? w.swarm : w.anchors).push_back(id);
+        const UnitKind kind = sim.units().at(id).kind;
+        (kind == UnitKind::Runner ? w.swarm : kind == UnitKind::Drummer ? w.drums : w.anchors).push_back(id);
         dispatched_.insert(id);
     }
     // Staging point: 60 m short of the goal along the real route.
@@ -1027,6 +1123,7 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
     }
     send(w.anchors, Command::Type::Move, w.stage);
     send(w.swarm, Command::Type::Move, w.stage_flank);
+    send(w.drums, Command::Type::Move, w.stage);
     waves_.push_back(std::move(w));
 }
 

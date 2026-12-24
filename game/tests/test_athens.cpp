@@ -668,3 +668,23 @@ TEST(corinths_caravans_buy_no_grain_across_an_enmity) {
     r.sim.tick();
     for (const Event& e : r.sim.take_events()) CHECK(e.type != Event::Type::GrainSold);
 }
+
+TEST(a_shieldwall_keeps_pace_with_the_cart_it_walks_with_and_keeps_it_covered) {
+    Rig r;
+    uint32_t field = 0;
+    for (const auto& [id, b] : r.sim.buildings())
+        if (b.owner == r.th && b.kind == BuildingKind::ToothField) field = id;
+    const Vec2 home = r.sim.buildings().at(field).pos;
+    const uint32_t cart = r.sim.spawn_unit(r.th, UnitKind::Trader, home);
+    const uint32_t shield = r.sim.spawn_unit(r.th, UnitKind::Shieldwall, home);
+    Command go;
+    go.type = Command::Type::Escort;
+    go.building = cart;
+    go.units = {shield};
+    CHECK(r.sim.command(r.th, go) == CommandResult::Ok);
+    order(r.sim, r.th, cart, home + Vec2{40.0f, 0.0f});
+    for (int s = 0; s < 8; ++s) {
+        run(r.sim, 1);
+        CHECK(distance(r.sim.units().at(shield).pos, r.sim.units().at(cart).pos) <= kShieldAura);
+    }
+}

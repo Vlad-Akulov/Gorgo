@@ -68,6 +68,11 @@ bool Sim::find_target(const Unit& u, float range, uint32_t& out) const {
     return found;
 }
 
+// A Shieldwall walking with a cart keeps the cart's pace, or it would fall behind and leave it uncovered.
+float Sim::walk_speed(const Unit& u) const {
+    return u.escort && u.kind == UnitKind::Shieldwall ? stats_of(UnitKind::Trader).speed * 1.1f : stats_of(u.kind).speed;
+}
+
 // A drummer left to itself edges away from the hero, so he has to get past the others to silence it.
 void Sim::keep_clear(Unit& u, float dt) {
     for (const auto& [id, h] : heroes_) {
@@ -237,7 +242,7 @@ void Sim::tick_unit(Unit& u, float dt) {
         tick_trader(u);
     } else if (u.kind != UnitKind::Drummer && (u.order == Unit::Order::Idle || u.order == Unit::Order::AttackMove)) {
         uint32_t t;
-        const float notice = u.kind == UnitKind::Ballista ? s.reach : u.order == Unit::Order::Idle ? kAggroIdle : kAggroAttackMove;  // a ballista shoots whatever it can reach
+        const float notice = u.escort && u.kind == UnitKind::Shieldwall ? 3.0f : u.kind == UnitKind::Ballista ? s.reach : u.order == Unit::Order::Idle ? kAggroIdle : kAggroAttackMove;  // a ballista shoots whatever it can reach
         if (find_target(u, notice, t)) {
             u.resume_attack_move = u.order == Unit::Order::AttackMove;
             u.order = Unit::Order::Attack;
@@ -270,7 +275,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                     return;
                 }
             }
-            follow_path(u, s.speed * beat_speed * (u.kind == UnitKind::Guard ? 1.0f : unit_speed_mult(u.owner) * (is_spearman(u.kind) ? 1.0f + 0.01f * float(config_.tannery.march_pct_per_level * march_level(u.owner)) : 1.0f)) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f) * (u.chill > 0 ? 0.5f : 1.0f) * god_pace(u.owner), dt);
+            follow_path(u, walk_speed(u) * beat_speed * (u.kind == UnitKind::Guard ? 1.0f : unit_speed_mult(u.owner) * (is_spearman(u.kind) ? 1.0f + 0.01f * float(config_.tannery.march_pct_per_level * march_level(u.owner)) : 1.0f)) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f) * (u.chill > 0 ? 0.5f : 1.0f) * god_pace(u.owner), dt);
             // Progress is judged on net displacement over short windows: a unit shoving into a crowd moves
             // every tick and is pushed back every tick, so per-tick movement would look like progress.
             u.stall_clock += dt;
@@ -387,7 +392,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                 u.path_index = 0;
                 u.repath_in = 0.4f;
             }
-            follow_path(u, s.speed * beat_speed * unit_speed_mult(u.owner) * (is_spearman(u.kind) ? 1.0f + 0.01f * float(config_.tannery.march_pct_per_level * march_level(u.owner)) : 1.0f) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f) * (u.chill > 0 ? 0.5f : 1.0f) * god_pace(u.owner), dt);
+            follow_path(u, walk_speed(u) * beat_speed * unit_speed_mult(u.owner) * (is_spearman(u.kind) ? 1.0f + 0.01f * float(config_.tannery.march_pct_per_level * march_level(u.owner)) : 1.0f) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f) * (u.chill > 0 ? 0.5f : 1.0f) * god_pace(u.owner), dt);
             if (hero && u.kind == UnitKind::Shieldwall && distance(u.pos, tpos) < kWallTo) u.heading = std::atan2(tpos.y - u.pos.y, tpos.x - u.pos.x);  // shields front, whichever way the feet go
             return;
         }
