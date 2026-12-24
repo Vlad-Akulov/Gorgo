@@ -311,7 +311,8 @@ void Sim::tick_unit(Unit& u, float dt) {
             }
             Beast* beast = nullptr;
             if (auto b = beasts_.find(u.target); b != beasts_.end() && b->second.hp > 0) beast = &b->second, tpos = beast->pos, tradius = std::max(beast_radius(*beast) - 0.1f, beast_kind(beast->kind).body - 1.0f);
-            if ((!hero && !building && !beast && !foe) || distance(u.pos, tpos) > kLeash) {
+            const bool ordered = u.ordered == u.target;
+            if ((!hero && !building && !beast && !foe) || (!ordered && distance(u.pos, tpos) > kLeash)) {
                 u.target = 0;
                 u.path.clear();
                 u.order = u.resume_attack_move ? Unit::Order::AttackMove : Unit::Order::Idle;
@@ -330,10 +331,11 @@ void Sim::tick_unit(Unit& u, float dt) {
                 u.repath_in = 0;
                 u.stall = 0;
                 if (u.resume_attack_move) u.order = Unit::Order::AttackMove;
-                else u.order = Unit::Order::Move, u.goal = nearest_open(u.pos + normalized(tpos - u.pos) * kCitySight);  // where it left their sight
+                else u.order = Unit::Order::Move, u.goal = nearest_open(ordered ? u.post : u.pos + normalized(tpos - u.pos) * kCitySight);  // where it left their sight
                 u.stall_clock = 0, u.stall_ref = u.pos;
                 return;
             }
+            if (ordered) u.post = tpos;  // where it was last seen
             // A monster can run or wander a long way: one who went for it unasked does not follow it over the whole map.
             if (beast && u.hunting && !deep) {
                 const Unit* cart = u.escort ? find_unit(u.escort) : nullptr;

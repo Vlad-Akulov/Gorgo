@@ -315,6 +315,7 @@ struct Unit {
     float stall_clock = 0;     // progress is checked in windows: time since this window began
     Vec2 stall_ref;            // where the unit was when this window began
     uint32_t target = 0;       // while attacking
+    uint32_t ordered = 0;      // the enemy the player pointed at: followed past the leash while it can be seen (post: where it was)
     bool resume_attack_move = false;  // go back to the AttackMove in `goal` when the target is gone
     bool hunting = false;      // went for a monster unasked: only so far from `post`, the spot it left
     Vec2 post;

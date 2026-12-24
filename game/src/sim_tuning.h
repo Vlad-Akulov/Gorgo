@@ -55,6 +55,7 @@ inline constexpr float kCitySight = 45.0f;  // how far a city's units and buildi
 inline constexpr float kBeastNotice = 12.0f;   // a soldier goes for a monster this close on its own
 inline constexpr float kBeastDefend = 30.0f;   // ... and this far off for one that is biting Workers or Traders
 inline constexpr float kBeastRaidS = 6.0f;     // how long after a bite it still counts
+inline constexpr float kFoeClick = 1.2f;      // the same for an enemy unit or the Spartan: he has moved a little since the click was aimed
 inline constexpr float kBeastClick = 0.6f;     // how far past its body an order still means the monster
 inline constexpr float kBeastChase = 40.0f;    // a soldier who went unasked gives up this far from where they stood
 inline constexpr float kBeastSpurnS = 8.0f;    // ... and, still marching, leaves monsters alone this long
