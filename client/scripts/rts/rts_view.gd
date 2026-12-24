@@ -966,7 +966,17 @@ func unit_price(kind: int) -> Array:
 		return [4, 0, 1]
 	return SCARCE_UNIT[kind]
 
+## A city's way out of a dead end (Sim::free_build): the first Sawmill, or a tooth field with neither one nor a Worker.
+func free_build(bk: int) -> bool:
+	if me().is_empty() or not is_tiered() or count_own(bk) > 0:
+		return false
+	if bk == 4:
+		return not athens
+	return bk == 2 and not _own_units().any(func(id): return int(ents[id].kind) == 4)
+
 func build_price(bk: int) -> Array:
+	if free_build(bk):
+		return [0, 0]
 	if not is_scarce():
 		return BUILD_COSTS[bk]
 	if athens and (bk == 2 or bk == 9):
@@ -1083,6 +1093,10 @@ func cancel_build() -> void:
 		_build_ghost.visible = false
 
 func _near_own(p: Vector2) -> bool:
+	if map_view:  # home can always be rebuilt on, even with nothing left
+		var city := "athens" if athens and map_view.starts.has("athens") else "thebes"
+		if map_view.starts.has(city) and p.distance_to((Vector2(map_view.starts[city][0], map_view.starts[city][1]) + Vector2(0.5, 0.5)) * map_view.tile_size) <= BUILD_RANGE_M:
+			return true
 	for id in ents:
 		var e = ents[id]
 		if e.own and e.group in ["field", "sawmill", "tower", "unit"] and Vector2(e.target.x, e.target.z).distance_to(p) <= BUILD_RANGE_M:

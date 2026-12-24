@@ -229,7 +229,7 @@ struct AbilityConfig {
 // The tiered Theban economy (docs/prototype.md, "Wood and blueprints"). Off by default so the old rules keep their tests;
 // the server turns it on (--classic-economy turns it off again). Every number is a guess.
 struct EconomyConfig {
-    int scarce_pop_cap = 30;        // scarce: a city stays small, so each person (and each bar of adamantium) counts
+    int scarce_pop_cap = 40;        // scarce: a city stays small, so each person (and each bar of adamantium) counts
     int scarce_elite_room = 6;      // scarce: troops that cost adamantium may stand this far above the cap
     float scarce_hero_regen = 2.0f; // scarce: a Spartan who gets clear heals this much a second
     bool tiered = false;
@@ -639,6 +639,10 @@ public:
     // Live plus queued units of a Theban player, and the cap Sow enforces.
     size_t population(uint8_t player) const;
     size_t population_cap() const;
+    // A city's way out of a dead end: a first Sawmill, or a tooth field when it has neither one nor a Worker, costs nothing.
+    bool free_build(uint8_t player, BuildingKind kind) const;
+    // No Worker alive and no finished tooth field to train one: a tooth field then raises itself.
+    bool stranded(uint8_t player) const;
     size_t population_cap(uint8_t player) const;  // with any pact's extra room
     double dt() const { return 1.0 / config_.tick_hz; }
 
@@ -835,6 +839,7 @@ private:
     uint32_t match_entity_ = 0;
     Hero* hero_of(uint8_t player);
     void spawn_hero(Player& p);
+    void raise_start_sawmill(uint8_t player, Vec2 start, Vec2 toward);
     // Where a fallen Spartan stands up (docs/features/respawn.md): `place` is a SpawnPlace he chose, or 0 for the safest.
     Vec2 spartan_spawn(uint8_t owner, int place) const;
     Vec2 spawn_anchor(uint8_t owner, int place) const;

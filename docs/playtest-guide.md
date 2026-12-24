@@ -40,7 +40,7 @@ Set `GODOT` if Godot 4.5 is not on your path. Pick a seat in the menu. **Esc** s
 Every trade choice has a key, and also opens when you click the thing it belongs to: a yard, a Trader, the port, a guard
 ([table](features/click-choices.md)). Did you find them that way, or did you still hunt for keys?
 
-You start with two Workers, a Runner, 4 silver and 4 wood.
+You start with a Sawmill, two Workers, a Runner, 4 silver and 4 wood.
 
 1. Your Workers wait for orders. Right click them onto a silver mine. Click a Worker to build a Sawmill, then a Barracks:
    the picked Workers raise it, and when it is done right click them onto the Sawmill.
@@ -58,7 +58,7 @@ Look for:
 
 - Is the opening slow enough, or just dull? Where did you wait with nothing to do?
 - Did you notice who got the Spartan's pelts, and did it change how you played?
-- Does 30 people feel like a city? Silver tends to pile up once it is full (bot matches reach 400+).
+- Does 40 people feel like a city? Silver tends to pile up once it is full (bot matches reach 400+).
 - Was making the Spartan a friend ever worth the price?
 
 When the hero slips out of sight a red ring stays where he was last seen (also a **?** on the minimap) for a minute.
