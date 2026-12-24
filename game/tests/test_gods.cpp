@@ -615,6 +615,31 @@ TEST(gods_aimed_blows_sink_merchant_ships_and_the_hunt_takes_any_side) {
     }
 }
 
+TEST(gods_a_giant_only_stomps_where_something_stands) {
+    AllSides r;
+    r.give(1000);
+    const Vec2 where = r.sim.heroes().at(r.hero).pos + Vec2{40.0f, 0};
+    const uint32_t id = r.sim.spawn_unit(r.th, UnitKind::Brute, where);
+    CHECK(r.cast(Power::GiantHunt, r.sim.units().at(id).pos) == CommandResult::Ok);
+    r.sim.take_events();
+    int stomps = 0, bare = 0;
+    for (int i = 0; i < int((r.sim.config().gods.giant_warn_s + 20.0f) * r.sim.config().tick_hz); ++i) {
+        r.sim.tick();
+        for (const Event& e : r.sim.take_events()) {
+            if (e.type != Event::Type::GodPower || e.a != uint32_t(Power::GiantHunt) || e.value != 2) continue;
+            ++stomps;
+            bool someone = false;  // (whoever it killed is gone by now: the dead count)
+            for (const auto& [uid, u] : r.sim.units()) someone |= distance(u.pos, e.pos) <= r.sim.config().gods.giant_radius + 1.0f;
+            for (const auto& [bid, b] : r.sim.buildings()) someone |= distance(b.pos, e.pos) <= r.sim.config().gods.giant_radius;
+            for (const auto& [bid, b] : r.sim.beasts()) someone |= distance(b.pos, e.pos) <= r.sim.config().gods.giant_radius + 1.0f;
+            someone |= distance(r.sim.heroes().at(r.hero).pos, e.pos) <= r.sim.config().gods.giant_radius + 1.0f;
+            bare += !someone;
+        }
+    }
+    CHECK(stomps > 0);
+    CHECK(bare <= 1);  // (the blow that kills the last one there leaves nobody to count)
+}
+
 TEST(gods_offer_athens_a_deal_and_only_athens_pays_for_breaking_it) {
     AllSides r;
     r.give(1000);
