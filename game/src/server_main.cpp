@@ -79,10 +79,10 @@ int main(int argc, char** argv) {
     // weapons on sale, the same Labyrinth and monster routes. It also told a client that stayed open that nothing had changed.
     cfg.base_seed = uint32_t(net::secure_random_u64());
     // One setting for the length of a match: the Kleos goal and the clock scale together (earn rates are the same, so a longer
-    // match is a bigger goal). quick = the old test pace (180 Kleos, 10 min), standard = 2x, long = 3x.
-    if (pace == "quick") cfg.sim.kleos_goal = 180, cfg.sim.match_seconds = 600.0f;
-    else if (pace == "long") cfg.sim.kleos_goal = 540, cfg.sim.match_seconds = 1800.0f;
-    else if (pace == "standard") cfg.sim.kleos_goal = 360, cfg.sim.match_seconds = 1200.0f;
+    // match is a bigger goal). quick = the old test pace (180 Kleos, 15 min), standard = 2x, long = 3x.
+    if (pace == "quick") cfg.sim.kleos_goal = 180, cfg.sim.match_seconds = 900.0f;
+    else if (pace == "long") cfg.sim.kleos_goal = 540, cfg.sim.match_seconds = 2100.0f;
+    else if (pace == "standard") cfg.sim.kleos_goal = 360, cfg.sim.match_seconds = 1500.0f;
     else {
         std::fprintf(stderr, "--pace must be quick, standard or long\n");
         return 2;

@@ -482,7 +482,7 @@ Until now the only goal inside the maze was to step into the chamber (30 Kleos o
 - Names float over the dock, posts, shrines, beacons, the Exchange and the Labyrinth gates in the strategy view (they scale with zoom), and the gates are red squares on the minimap.
 ## Match length (`--pace`)
 
-`gorgo_server --pace quick|standard|long` (or `tools/play.sh --pace quick`) sets the Kleos goal and the clock together: quick 180 Kleos / 10 min (the old testing pace, rushed matches end in about 5 minutes), standard 360 / 20 min (default), long 540 / 30 min. Earn rates are unchanged, so a bigger goal is a longer match. Tests and the headless playtests still use the library defaults (180 / 600).
+`gorgo_server --pace quick|standard|long` (or `tools/play.sh --pace quick`) sets the Kleos goal and the clock together: quick 180 Kleos / 15 min (the old testing pace, rushed matches end in about 5 minutes), standard 360 / 25 min (default), long 540 / 35 min. Earn rates are unchanged, so a bigger goal is a longer match. Tests and the headless playtests still use the library defaults (180 / 600).
 
 ## Gods deals (the Gods as patrons)
 

@@ -13,7 +13,7 @@ BUILD_FIRST=1
 GODOT_ARGS=()
 ARGO=
 JOIN=
-SERVER_ARGS=()   # --pace: quick = 180 Kleos / 10 min (testing), standard = 360 / 20 min (default), long = 540 / 30 min
+SERVER_ARGS=()   # --pace: quick = 180 Kleos / 15 min (testing), standard = 360 / 25 min (default), long = 540 / 35 min
 while [ $# -gt 0 ]; do
     case "$1" in
         --no-build) BUILD_FIRST=0 ;;
