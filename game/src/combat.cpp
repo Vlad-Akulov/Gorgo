@@ -21,7 +21,6 @@ float arc_pitch(float speed, float gravity, float reach, float rise) {
 constexpr float kSlamInto = 1.0f;     // metres of a shove cut short by rock or wall before it counts as a crash
 constexpr float kCrashPerMetre = 12.0f;    // damage per metre of shove the obstacle stopped
 constexpr float kCrashStun = 1.0f;
-constexpr float kShieldGuardMaxDescent = 6.0f;  // a shot falling faster than this comes down over the shield
 constexpr int kShieldFrontPct = 55;
 constexpr float kBurnSeconds = 3.0f, kBurnDps = 6.0f;
 constexpr float kChillSeconds = 3.0f;
