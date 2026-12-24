@@ -1,6 +1,6 @@
 extends PanelContainer
-## The builder's menu: click a Worker and this pops up in the bottom right corner with everything your city can raise, its price and
-## what it is for. Picking one starts placement; the same letter keys work as before. It is only a view: the server
+## The builder's menu: click a Worker and this pops up in the bottom right corner with a picture of everything your city can
+## raise; hovering one shows its price and what it is for. Picking one starts placement; the same letter keys work as before. It is only a view: the server
 ## still decides whether a building may go up.
 
 const SPECS_THEBES := [
@@ -19,28 +19,46 @@ const SPECS_ATHENS := [
 	{"kind": 10, "key": "M", "name": "Craftsman", "what": "Workers refine raw adamantium"},
 ]
 
+const IconButton := preload("res://scripts/ui/icon_button.gd")
+const Portraits := preload("res://scripts/ui/portraits.gd")
+
 var view                      # the RTS view (rts_view.gd)
-var _buttons := {}            # building kind -> Button
-var _title: Label
+var buttons := {}             # building kind -> IconButton
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	add_theme_stylebox_override("panel", UiKit.panel_style())
-	var col := VBoxContainer.new()
-	add_child(col)
-	_title = UiKit.label("Build", UiKit.FONT_BODY, UiKit.accent_text())
-	col.add_child(_title)
-	for spec in (SPECS_ATHENS if view.athens else SPECS_THEBES):
-		var b := Button.new()
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.custom_minimum_size = Vector2(330, 44)
-		b.focus_mode = Control.FOCUS_NONE
+	var grid := GridContainer.new()
+	grid.columns = 3
+	add_child(grid)
+	for spec in _specs():
 		var kind: int = spec.kind
+		var b := IconButton.new(spec.key, card.bind(kind))
+		b.set_picture(Portraits.building(kind, Models.ATHENS_PLAYER if view.athens else 0))
 		b.pressed.connect(func(): view.start_build(kind))
-		col.add_child(b)
-		_buttons[kind] = b
+		grid.add_child(b)
+		buttons[kind] = b
 	visible = false
+
+
+func _specs() -> Array:
+	return SPECS_ATHENS if view.athens else SPECS_THEBES
+
+
+## A building's pop-up: name, key, price, use and why not now.
+func card(kind: int) -> Dictionary:
+	var me: Dictionary = view.me()
+	var price: Array = view.build_price(kind)
+	var cost := [[view.coin(), price[0], int(me.get("bronze", 0)) < price[0]]]
+	if int(price[1]) > 0:
+		cost.append(["wood", price[1], int(me.get("wood", 0)) < price[1]])
+	if price.size() > 2:
+		cost.append(["adamant", price[2], int(me.get("adamant", 0)) < price[2]])
+	for spec in _specs():
+		if spec.kind == kind:
+			return {"title": spec.name, "key": spec.key, "cost": cost, "body": spec.what, "why": view.build_blocked(kind)}
+	return {}
 
 
 func _process(_dt: float) -> void:
@@ -48,13 +66,10 @@ func _process(_dt: float) -> void:
 	visible = builder != null and not view.build_mode and view.cam != null
 	if not visible:
 		return
-	for spec in (SPECS_ATHENS if view.athens else SPECS_THEBES):
-		var b: Button = _buttons[spec.kind]
+	for spec in _specs():
+		var b = buttons[spec.kind]
 		b.visible = spec.kind == 2 or view.is_scarce()
-		var why: String = view.build_blocked(spec.kind)
-		b.disabled = why != ""
-		b.tooltip_text = why
-		b.text = "%s  %s   %s\n     %s" % [spec.key, spec.name, view.price_text(view.build_price(spec.kind)), spec.what]
+		b.set_blocked(view.build_blocked(spec.kind) != "")
 	reset_size()
 	dock(self, view)
 

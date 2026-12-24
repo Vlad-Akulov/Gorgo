@@ -298,7 +298,7 @@ func _builder_menu() -> void:
 	view.selected.clear()
 	view.selected[workers[0]] = true
 	await frames(5)
-	click(button(view, "B  "), "builder menu")
+	click(view.hud.get_node("BuildMenu").buttons[2], "builder menu")
 	expect("Builder menu button places a building", view.build_mode and view.build_kind == 2)
 	view.build_valid = true
 	sent.clear()
@@ -414,13 +414,13 @@ func _route_panel(key: String, act: int) -> void:
 	var panel: Control = view.hud.get_node("RoutePanel")
 	expect("a picked Trader shows the route panel", panel.visible)
 	sent.clear()
-	click(button(panel, key), "trader switch '%s'" % key)
+	click(panel._switch, "trader switch '%s'" % key)
 	expect("the route panel's '%s' sends its order" % key, sent_cmd({"type": "trade", "act": act}) or sent_cmd({"type": "trade", "act": act - 1}))  # (whichever way it is not set now)
 	await frames(20)
-	click(button(panel, key), "switch back")  # leave it as it was
+	click(panel._switch, "switch back")  # leave it as it was
 	await frames(20)
 	sent.clear()
-	click(button(panel, "%s Trade post → " % IconText.icon("post")), "trade post route row")
+	click(_route(panel), "trade post route row")
 	expect("a route row sends both ends", sent.size() == 2 and sent_cmd({"type": "move"}) and sent[1].get("then", 0) == 1)
 
 
@@ -462,8 +462,8 @@ func _click_menus(rows: Array) -> void:
 	view.selected.clear()
 	mouse(view.cam.unproject_position(view.ents[home].node.position))
 	await frames(3)
-	expect("Clicking the %s opens its choices" % view.building_name(2), menu.visible and button(menu, "I  ") != null)
-	click(button(menu, "I  "), "hire row")
+	expect("Clicking the %s opens its choices" % view.building_name(2), menu.visible and _symbol(menu, "I") != null)
+	click(_symbol(menu, "I"), "hire row")
 	expect("The hire row hires", sent_cmd({"type": "trade", "act": 33}))
 	var port: Dictionary = view._world.get("port", {})
 	view.focus_on(Vector2(float(port.get("x", 0)), float(port.get("y", 0))))
@@ -475,7 +475,7 @@ func _click_menus(rows: Array) -> void:
 	for row in rows:  # [the thing, how its row starts, the command]
 		view.inspected = {"what": row[0], "at": view.focus, "units": []}
 		await frames(3)
-		click(button(menu, row[1]), "%s: %s" % row.slice(0, 2))
+		click(_symbol(menu, str(row[1]).split("  ")[0]), "%s: %s" % row.slice(0, 2))
 		# (a switch sends whichever way it is not set now)
 		var want: Dictionary = row[2]
 		if want.is_empty():  # a row that opens the relations panel
@@ -542,18 +542,26 @@ func _test_thebes() -> void:
 	view.selected.clear()
 	# the buttons
 	var hud: Node = view.hud
-	for s in [["1 Runner", 1], ["4 Worker", 4], ["7 Trader", 7]]:
-		click(button(hud, s[0]), s[0])
-		expect("%s button sows it" % s[0], sent_cmd({"type": "sow", "kind": s[1]}))
+	view.selected_field = 0
+	await frames(3)
+	expect("No troop icons until a building is picked", not hud.sow_buttons[1].is_visible_in_tree())
+	var field := 0
+	for id in view.ents:
+		var e = view.ents[id]
+		if e.group == "field" and e.own and int(e.kind) == 2:
+			field = id
+	await _troop_icons(field, [[1, "Runner"], [4, "Worker"], [7, "Trader"]], "sows")
+	view.selected_field = 0
+	await frames(10)
 	for i in 5:
 		var d: Button = hud.doctrine_buttons[i + 1]
 		click(d, "doctrine %d" % (i + 1))
 		expect("doctrine button %d" % (i + 1), sent_cmd({"type": "trade", "act": i + 1}))
 	view.select_all_own()
 	await frames(3)
-	click(button(hud, "G Shop"), "G Shop")
+	click(_symbol(hud, "G"), "G Shop")
 	expect("G Shop button moves the selection", sent_cmd({"type": "move"}))
-	click(button(hud, "H Buy Arms"), "H Buy Arms")
+	click(_symbol(hud, "H"), "H Buy Arms")
 	# the Exchange row shows once a unit stands at it
 	var first: int = _own()[0]
 	hook = func() -> void:
@@ -602,9 +610,46 @@ func _test_athens() -> void:
 	await _click_menus([["farm", "Y  ", {"type": "trade", "act": 28}],
 			["workshop", "Z  ", {"type": "trade", "act": 11}], ["workshop", "X  ", {"type": "trade", "act": 12}],
 			["spartan", "`  Relations", {}]])
-	for s in [["1 Worker", 4], ["2 Trader", 7], ["3 Slinger", 5]]:
-		click(button(view.hud, s[0]), s[0])
-		expect("%s button raises it" % s[0], sent_cmd({"type": "sow", "kind": s[1]}))
+	var agora := 0
+	for id in view.ents:
+		var e = view.ents[id]
+		if e.group == "field" and e.own and int(e.kind) == 2:
+			agora = id
+	await _troop_icons(agora, [[4, "Worker"], [7, "Trader"], [5, "Slinger"]], "raises")
+
+
+## The first route row out of a trade post.
+func _route(panel: Node) -> Button:
+	for i in panel._rows.size():
+		if str(panel._rows[i].title).begins_with("%s Trade post → " % IconText.icon("post")):
+			return panel._buttons[i]
+	return null
+
+
+## The button under this node with this key in its corner.
+func _symbol(hud: Node, key_name: String) -> Button:
+	for b in hud.find_children("*", "Button", true, false):
+		if b.has_method("set_symbol") and b.is_visible_in_tree() and b._key.text == key_name:
+			return b
+	return null
+
+
+## The bottom row of a picked building: each icon raises its troop, and hovering one shows its card.
+func _troop_icons(building: int, troops: Array, verb: String) -> void:
+	view.selected.clear()
+	view.inspected = {}
+	view.selected_field = building
+	await frames(10)
+	for s in troops:
+		var b: Button = view.hud.sow_buttons[s[0]]
+		click(b, "%s icon" % s[1])
+		expect("The %s icon %s it" % [s[1], verb], sent_cmd({"type": "sow", "kind": s[0]}))
+		var at := InputEventMouseMotion.new()
+		at.position = b.get_global_rect().get_center()
+		at.global_position = at.position
+		root.push_input(at, true)
+		await frames(3)
+		expect("Hovering the %s icon shows its card" % s[1], b.card() != null and b.card().visible and b.card().find_children("*", "Label", true, false)[0].text.begins_with(s[1]))
 
 
 ## The relations panel: ` opens it, a button says what we hold toward a faction, ` closes it.
@@ -696,7 +741,7 @@ func _test_merchants() -> void:
 			["guard", "G  ", {"type": "trade", "act": 4}]]:
 		view.inspected = {"what": row[0], "at": view.focus}
 		await frames(3)
-		click(button(menu, row[1]), "%s: %s" % row.slice(0, 2))
+		click(_symbol(menu, str(row[1]).split("  ")[0]), "%s: %s" % row.slice(0, 2))
 		expect("%s row '%s' sends its order" % row.slice(0, 2), sent_cmd(row[2]))
 	view.inspected = {}
 	var caravans := _own(7)
@@ -717,7 +762,7 @@ func _test_merchants() -> void:
 		press(KEY_S, {"type": "stop"}, "S stops the picked caravan instead of sending a ship")
 		expect("no ship goes with it", not sent_cmd({"type": "trade", "act": 3}))
 		sent.clear()
-		click(button(routes, "%s Trade post → " % IconText.icon("post")), "caravan post route row")
+		click(_route(routes), "caravan post route row")
 		expect("a caravan's route row sends both ends", sent.size() == 2 and sent_cmd({"type": "move"}) and sent[1].get("then", 0) == 1)
 		view.selected.clear()
 	_no_town_keys([KEY_P, KEY_V, KEY_K, KEY_U, KEY_T, KEY_R, KEY_Y, KEY_J, KEY_I])

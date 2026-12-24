@@ -21,7 +21,7 @@ const SPARTA := {
 		["T", "Trade: at the Exchange sell, buy upgrades and weapons with the mouse; posts, the dock and Traders buy goods"],
 		["1-4 while fallen", "Stand up: home, port, Exchange, map edge"],
 		["` (left of 1)", "Relations: friend, neutral or enemy toward each faction"],
-		["Enter / \\", "Take or pass an offered pact: a task for a lasting boon"],
+		["Enter / \\", "Take or pass a pact (hold Alt to read pact and event icons)"],
 		["Esc", "This help (the game keeps running)"],
 	],
 	"tips": [

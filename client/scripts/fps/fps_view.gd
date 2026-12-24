@@ -43,6 +43,7 @@ const EV_HERO_RESPAWNED := 6
 const EV_SOWN := 7
 const EV_MATCH_OVER := 8
 
+const Heading := preload("res://scripts/heading.gd")
 var _camera: Camera3D
 var _help: HelpOverlay
 var _relations: RelationsMenu
@@ -1195,7 +1196,7 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 						return body)
 					e["rigged"] = bk >= 4  # it strikes with its own necks, tail or breath, without tipping over
 					if e["fresh"] and str(kept.get("tag", "")).begins_with("beast"):
-						for k in ["yaw", "seen_hp", "winding"]:
+						for k in ["yaw", "seen_hp", "winding", "trod", "trod_ms"]:
 							if kept.has(k):
 								e[k] = kept[k]
 				e["max_hp"] = 100  # beasts send their health as a percentage
@@ -1205,12 +1206,13 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 				if e["span"] != Vector2.ZERO:  # over a dip its ends rest on the banks, not in them
 					var ahead := Vector3(-sin(e["yaw"]), 0, -cos(e["yaw"])) * (e["span"] as Vector2).x
 					pos.y = maxf(pos.y, (_gy(pos.x + ahead.x, pos.z + ahead.z) + _gy(pos.x - ahead.x, pos.z - ahead.z)) * 0.5)
-				var prev: Vector3 = e["target"]
-				var d := pos - prev
 				# a monster gathering or striking keeps its aim: shouldered back by the Spartan, it must not turn its back
 				var holding := bk > 4 and ((int(o[6]) & 8) != 0 or (int(o[5]) & 2) != 0)
-				if d.length() > 0.05 and not e["fresh"] and not holding and not w.get("shoved", {}).has(id):
-					e["yaw"] = atan2(-d.x, -d.z)
+				var now := Time.get_ticks_msec()
+				var way := Heading.step(e, pos, now)
+				if not is_nan(way) and not holding and not w.get("shoved", {}).has(id):
+					e["yaw"] = way
+				var still := Heading.standing(e, now)
 				_set_target(e, pos, 0.0, int(o[4]), false)
 				if bk == 10:  # the Spartos: in the air, or lying as bones
 					(e["node"] as Node3D).set_meta("state", (int(o[5]) >> 2) & 3)
@@ -1226,7 +1228,7 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 					e["bite_t"] = 0.0
 				e["biting"] = biting
 				# a monster's aim is fixed as it gathers itself, so it must not be seen turning after that
-				if (int(o[6]) & 1) != 0 and d.length() <= 0.05 and not (bk > 4 and (bool(e.get("winding", false)) or bool(e.get("biting", false)))):
+				if (int(o[6]) & 1) != 0 and still and not (bk > 4 and (bool(e.get("winding", false)) or bool(e.get("biting", false)))):
 					_face_prey(e, pos, w)
 				# the manticore backs away as it shoots: it keeps its face to whoever it is shooting at
 				if bk == 6 and (int(o[6]) & 1) != 0 and not (bool(e.get("winding", false)) or bool(e.get("biting", false))):
@@ -1235,7 +1237,7 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 				if bool(e.get("winding", false)) and not winding and e.get("anim") != null:
 					(e["anim"] as UnitAnim).trigger_attack()
 				e["winding"] = winding
-				e["winded"] = bk != 8 and (int(o[6]) & 16) != 0
+				e["winded"] = bk != 8 and bk != 4 and (int(o[6]) & 16) != 0  # the Hydra's bit is its open stumps
 				if bk == 8:  # the harpy's bit says it is making off with something
 					(e["node"] as Node3D).set_meta("laden", (int(o[6]) & 16) != 0)
 				e["burning"] = (int(o[6]) & 32) != 0

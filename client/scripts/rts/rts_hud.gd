@@ -3,6 +3,23 @@ extends CanvasLayer
 # field panel (sow buttons, queue), selection summary, minimap, selection box.
 
 const MinimapScript := preload("res://scripts/rts/rts_minimap.gd")
+const IconText := preload("res://scripts/icon_text.gd")
+const IconButton := preload("res://scripts/ui/icon_button.gd")
+const Portraits := preload("res://scripts/ui/portraits.gd")
+## What a troop is for, as its pop-up says it.
+const TROOP_HELP := {
+	1: "Cheap, light fighter.",
+	2: "Spearman: the shield stops what is thrown at its front.",
+	3: "Heavy champion, soft at the back.",
+	4: "Works mines, fields and building sites where you send them.",
+	5: "Ranged: fights from behind the others.",
+	6: "Drummer: troops near it move faster.",
+	7: "Carries goods along the route you set.",
+	9: "Hoplite: two side by side stop every throw.",
+	10: "Siege machine that shoots heavy bolts.",
+}
+const SHOP_SYMBOLS := {11: "phalanx", 12: "guard", 13: "march", 14: "plates"}
+const SHOP_HELP := {11: "Lets you raise Shieldwalls.", 12: "Lets you raise Brutes.", 13: "Your troops march faster, level by level.", 14: "Your troops take less damage, level by level."}
 const DOCTRINES := [
 	{"id": 1, "name": "Phalanx", "key": "Z", "what": "60 s: the hero deals 35% less damage to your units."},
 	{"id": 2, "name": "Sappers", "key": "X", "what": "60 s: your units wreck Spartan Standards more than twice as fast."},
@@ -48,7 +65,7 @@ var banner: Label
 var idle_button: Button
 var info_label: Label
 var hint_label: Label
-const HIRE_HELP := "Pay Corinth for a guard of your own (two at most). He takes no room under your population cap: right click a Trader to have them walk with it."
+const HIRE_HELP := "Pay Corinth for a guard of your own (two at most). They take no room under your population cap: right click a Trader to have them walk with it."
 var sow_hint: Label     # says what the panel is for, and why a button is greyed out
 var shop_row: Control   # the shop buttons, shown only while a unit stands at the shop
 var goal_label: Label   # the objective, shown for the first minute
@@ -64,19 +81,22 @@ var field_bar: ProgressBar
 var sow_buttons := {}
 var build_button: Button
 var house_buttons := {}  # building kind -> button (tiered economy)
-var doctrine_label: Label
 var doctrine_buttons := {}
 var policy_buttons: Array[Button] = []  # Athens: the price of Arms to Thebes
 var _doctrine_seen := 0
 var _doctrine_since := 0
 var _resting_since := 0
 var _was_resting := false
-var _last_result := ""  # what the last doctrine achieved: it stays in the report until the next one
 var shop_label: Label
+var _shop_info := {}  # item id -> {cost, why}, as of the last refresh
+var _pact_shut := ""
+var _threat_seen := 0
 var shop_buttons := {}
 var minimap
 var bottom_panel: Control  # the Theban order panel (hidden for the Gods)
 var box_layer: Control
+var _column: VBoxContainer  # the bottom panel's rows
+var _city: VBoxContainer    # the city's orders, put away while a building is picked
 var _toast_time := 0.0
 var _panel_bg_style: StyleBoxFlat
 
@@ -163,6 +183,7 @@ func _ready() -> void:
 	var col := VBoxContainer.new()
 	col.custom_minimum_size = Vector2(430, 0)
 	panel.add_child(col)
+	_column = col
 	var info_row := HBoxContainer.new()
 	col.add_child(info_row)
 	info_label = _label("Nothing selected", 18, Color.WHITE)
@@ -182,15 +203,17 @@ func _ready() -> void:
 	sow_hint = _label("", 14, Color(1, 0.9, 0.6))
 	sow_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(sow_hint)
-	var brow := HFlowContainer.new()  # wraps rather than run off a narrow screen
+	var brow := HBoxContainer.new()  # the picked building's troops
+	brow.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_child(brow)
 	for s in (SOW_ATHENS if view.athens else SOW):
-		var b := Button.new()
-		b.text = "%s %s\n%s" % [s.key, s.name, view.price_text(view.unit_price(s.kind))]
-		b.custom_minimum_size = Vector2(78, 46)
-		b.pressed.connect(func(): view.sow(s.kind))
+		var kind: int = s.kind
+		var b := IconButton.new(s.key, troop_card.bind(kind))
+		b.set_picture(Portraits.unit(kind, Models.ATHENS_PLAYER if view.athens else 0))
+		b.pressed.connect(func(): view.sow(kind))
+		b.visible = false  # until a building that raises them is picked
 		brow.add_child(b)
-		sow_buttons[s.kind] = b
+		sow_buttons[kind] = b
 	build_button = Button.new()
 	build_button.text = "B Field"
 	build_button.custom_minimum_size = Vector2(78, 46)
@@ -206,86 +229,39 @@ func _ready() -> void:
 		brow.add_child(bb)
 		bb.visible = false
 		house_buttons[bk] = bb
-	# Thebes' counter doctrines: what the scouts report, and three answers bought with Athenian Arms.
-	doctrine_label = _label("", 14, UiKit.accent_text() if view.athens else Color(1.0, 0.85, 0.5))
-	col.add_child(doctrine_label)
+	# The city's orders, one row of symbols. Thebes' counter doctrines are bought with Athenian Arms.
+	_city = VBoxContainer.new()  # everything the city as a whole can order
+	col.add_child(_city)
 	var drow := HBoxContainer.new()
-	col.add_child(drow)
-	drow.visible = not view.athens
-	# Athens reads this line too: there it is the market report (_update_market).
+	drow.alignment = BoxContainer.ALIGNMENT_CENTER
+	_city.add_child(drow)
 	if view.athens:
-		var prow := HBoxContainer.new()
-		col.add_child(prow)
-		for spec in [[1, "Z Fair price\n%d silver" % view.arm_price(0)], [2, "X Dear\n%d silver" % view.arm_price(1)]]:
-			var pb := Button.new()
-			pb.text = spec[1]
-			pb.custom_minimum_size = Vector2(104, 42)
-			pb.tooltip_text = "What Thebes pay you for an Arm. To stop selling altogether, set them as enemy in Relations (`)."
+		for spec in [[1, "Z"], [2, "X"]]:
 			var act: int = spec[0]
-			pb.pressed.connect(func(): view.arms_policy(act))
-			prow.add_child(pb)
+			var pb := _order(drow, spec[1], "arms", price_card.bind(act), func(): view.arms_policy(act))
 			policy_buttons.append(pb)
-		forge_button = Button.new()
-		forge_button.custom_minimum_size = Vector2(104, 42)
-		forge_button.tooltip_text = "Forge first feeds your Workshop and ships what is left. Market first ships it all: silver and Kleos now, no new Arms."
-		forge_button.pressed.connect(func(): view.market_policy())
-		prow.add_child(forge_button)
-	for d in DOCTRINES:
-		var db := Button.new()
-		db.text = "%s %s\n2 arms" % [d.key, d.name]
-		db.tooltip_text = d.what
-		db.custom_minimum_size = Vector2(96, 42)
-		var did: int = d.id
-		db.pressed.connect(func(): view.doctrine(did))
-		drow.add_child(db)
-		doctrine_buttons[did] = db
-	var arms_go := Button.new()
-	arms_go.text = "H Buy Arms\nsend units"
-	arms_go.custom_minimum_size = Vector2(104, 42)
-	arms_go.tooltip_text = "Send the selected units to Athens' workshop: it sells them an Arm while one stands there."
-	arms_go.pressed.connect(func(): view.send_to_workshop())
-	drow.add_child(arms_go)
-	pact_button = Button.new()
-	pact_button.text = "O Sign\nthe pact"
-	pact_button.custom_minimum_size = Vector2(96, 42)
+		forge_button = _order(drow, "Y", "workshop", forge_card, func(): view.market_policy())
+	else:
+		for d in DOCTRINES:
+			var did: int = d.id
+			doctrine_buttons[did] = _order(drow, d.key, str(d.name).to_lower(), doctrine_card.bind(did), func(): view.doctrine(did))
+		_order(drow, "H", "arms", arms_card, func(): view.send_to_workshop())
+		rations_button = _order(drow, "J", "grain", rations_card, func(): view.rations_policy())
+		_order(drow, "G", "exchange", func(): return {"title": "Corinthian Exchange", "key": "G", "body": "Send the selected units there; its shop opens while one stands at it."}, func(): view.send_to_shop())
+	hire_button = _order(drow, "I", "guard", hire_card, func(): view.hire_guard())
+	pact_button = _order(drow, "O", "pact", pact_card, func(): view.sign_pact())
 	pact_button.self_modulate = Color(1.6, 1.4, 0.6)
 	pact_button.visible = false
-	pact_button.pressed.connect(func(): view.sign_pact())
-	if view.athens:
-		policy_buttons[0].get_parent().add_child(pact_button)
-	else:
-		drow.add_child(pact_button)
 	shop_label = _label("", 14, Color(1.0, 0.7, 0.95))
 	shop_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	col.add_child(shop_label)
+	_city.add_child(shop_label)
 	var srow := HBoxContainer.new()
-	col.add_child(srow)
+	_city.add_child(srow)
 	srow.visible = false
 	for it in ShopItems.THEBES:
-		var sb := Button.new()
-		sb.text = it.name
-		sb.custom_minimum_size = Vector2(100, 36)
-		sb.pressed.connect(func(): view.buy(it.id))
-		srow.add_child(sb)
-		shop_buttons[it.id] = sb
-	rations_button = Button.new()
-	rations_button.custom_minimum_size = Vector2(96, 42)
-	rations_button.tooltip_text = "Your Traders buy Grain at Athenian Farms. Sell it at the port for silver, or bring it home: while fed, every Theban heals 2 health a second."
-	rations_button.pressed.connect(func(): view.rations_policy())
-	drow.add_child(rations_button)
-	hire_button = Button.new()
-	hire_button.text = "I Hire guard\n120 silver"
-	hire_button.custom_minimum_size = Vector2(104, 42)
-	hire_button.tooltip_text = HIRE_HELP
-	hire_button.pressed.connect(func(): view.hire_guard())
-	drow.add_child(hire_button)
-	var go := Button.new()
-	go.text = "G Shop"
-	go.custom_minimum_size = Vector2(78, 46)
-	go.tooltip_text = "Send the selected units to the Corinthian Exchange"
-	go.pressed.connect(func(): view.send_to_shop())
-	brow.add_child(go)
-	go.visible = not view.athens  # the Exchange sells to Thebes and Sparta only
+		var item: int = it.id
+		var sb := _order(srow, "", SHOP_SYMBOLS[item], shop_card.bind(item), func(): view.buy(item))
+		shop_buttons[item] = sb
 	shop_row = srow
 	hint_label = _label(UiKit.hint_for(int(view.net.me_faction) if (view.side_panel != null or view.athens) else Net.FACTION_THEBES), UiKit.FONT_SMALL, UiKit.MUTED)
 	col.add_child(hint_label)
@@ -315,6 +291,86 @@ func _ready() -> void:
 	add_child(box_layer)
 	for b in find_children("*", "Button", true, false):
 		(b as Button).focus_mode = Control.FOCUS_NONE  # a clicked button must not eat Space and repeat itself
+
+func _order(row: Control, key: String, symbol: String, describe: Callable, act: Callable) -> Button:
+	var b := IconButton.new(key, describe)
+	b.set_symbol(symbol)
+	b.pressed.connect(act)
+	row.add_child(b)
+	return b
+
+
+func _silver_cost(amount: int) -> Array:
+	return [view.coin(), amount, int(view.me().get("bronze", 0)) < amount]
+
+
+func doctrine_card(id: int) -> Dictionary:
+	var me: Dictionary = view.me()
+	var d: Dictionary = DOCTRINES[id - 1]
+	var active := clampi(int(me.get("doctrine", 0)), 0, 5)
+	var arms := int(me.get("arms", 0))
+	var why := ""
+	if id == active:
+		why = "In force now, %d s left." % _doctrine_left()
+	elif active > 0:
+		why = "Only one doctrine at a time: %s is in force." % DOCTRINES[active - 1].name
+	elif int(me.get("doctrine_cd", 0)) == 1:
+		why = "Your scholars rest for %d s." % maxi(0, REST_S - int((Time.get_ticks_msec() - _resting_since) / 1000.0))
+	elif arms < 2:
+		why = "Needs 2 Arms, you have %d: select a unit and press H to buy from Athens." % arms
+	var body: String = d.what
+	if clampi(int(me.get("threat", 0)), 0, 5) == id:
+		body += "\nScouts advise it: %s" % THREATS[id]
+	return {"title": d.name, "key": d.key, "cost": [["arm", 2, arms < 2]], "body": body, "why": why}
+
+
+func _doctrine_left() -> int:
+	return maxi(0, DOCTRINE_S - int((Time.get_ticks_msec() - _doctrine_since) / 1000.0))
+
+
+func arms_card() -> Dictionary:
+	var policy := clampi(int(view.match_state().get("arms_policy", 0)), 0, 2)
+	var source: String = ["Athens sells it at their Workshop.", "Athens has raised the price.", "You are enemies with Athens: it is smuggled through the Exchange."][policy]
+	return {"title": "Buy Arms", "key": "H", "cost": [_silver_cost(view.arm_price(policy))], "body": "Send the selected units for an Arm. %s" % source}
+
+
+func price_card(act: int) -> Dictionary:
+	var policy := clampi(int(view.match_state().get("arms_policy", 0)), 0, 2)
+	var body := "Thebes pay %d silver and you earn 4 Kleos for each Arm they fetch." % view.arm_price(act - 1)
+	var why := "Trade with Thebes is shut: they smuggle Arms through the Exchange and you earn nothing." if policy == 2 else ""
+	return {"title": "Fair price for Arms" if act == 1 else "Dear price for Arms", "key": "Z" if act == 1 else "X",
+			"body": body + ("\nThis is your price now." if act - 1 == policy else "") + "\nTo stop selling, make Thebes your enemy (`).", "why": why}
+
+
+func forge_card() -> Dictionary:
+	var market := int(view.match_state().get("market_first", 0)) == 1
+	var body := "Now: %s.\nForge first feeds your Workshop and ships what is left. Market first ships it all: silver and Kleos now, no new Arms." % ("market first" if market else "forge first")
+	body += "\nEvery Grain sold at the port or to Thebes is 1 Kleos."
+	body += "\nNo Theban timber while you are enemies." if int(view.match_state().get("timber_refused", 0)) == 1 else "\nWith Theban timber a Workshop gets 2 Arms from 2 Grain."
+	return {"title": "Where your Grain goes", "key": "Y", "body": body}
+
+
+func rations_card() -> Dictionary:
+	var army := int(view.match_state().get("rations", 0)) == 1
+	return {"title": "Where your Grain goes", "key": "J",
+			"body": "Now: %s.\nYour Traders buy Grain at Athenian Farms. Sell it at the port for silver, or bring it home: while fed, every Theban heals 2 health a second." % ("to the army" if army else "to the port")}
+
+
+func hire_card() -> Dictionary:
+	return {"title": "Hire a mercenary", "key": "I", "cost": [_silver_cost(120)], "body": HIRE_HELP + "\nShift+I hires a cutthroat.", "why": view.hire_why()}
+
+
+func pact_card() -> Dictionary:
+	return {"title": "Sign the pact", "key": "O", "body": "Agree to the delivery between the two cities; both must sign.", "why": _pact_shut}
+
+
+func shop_card(id: int) -> Dictionary:
+	for it in ShopItems.THEBES:
+		if it.id == id:
+			var info: Dictionary = _shop_info.get(id, {})
+			return {"title": it.name, "cost": info.get("cost", []), "body": SHOP_HELP[id], "why": info.get("why", "")}
+	return {}
+
 
 func _label(text: String, size: int, color: Color) -> Label:
 	var l := Label.new()
@@ -360,6 +416,16 @@ func _process(dt: float) -> void:
 		_shown = now
 		_refresh()
 	_make_room()
+
+
+## A container grows with its rows but does not shrink back by itself: the panel goes back to what it needs.
+func _shrink() -> void:
+	var need := bottom_panel.get_combined_minimum_size()
+	if not bottom_panel.size.is_equal_approx(need):
+		bottom_panel.offset_left = 0.0
+		bottom_panel.offset_right = 0.0
+		bottom_panel.offset_top = -10.0
+		bottom_panel.offset_bottom = -10.0
 
 
 ## With a unit at the Exchange the bottom panel is nearly as wide and tall as a 1280x720 window: the minimap and the
@@ -434,13 +500,11 @@ func _refresh() -> void:
 		_update_market(me)
 	var pop: int = int(me.get("pop", 0))
 	var pop_cap: int = int(me.get("pop_cap", 0))
-	rations_button.visible = not view.athens and view.is_tiered()
-	if not view.athens:
-		hire_button.visible = view.is_scarce()
-	var hire_no: String = view.hire_why()
-	hire_button.disabled = hire_no != ""
-	hire_button.tooltip_text = hire_no if hire_no != "" else HIRE_HELP
-	rations_button.text = "J Grain\n%s" % ("to the army" if int(view.match_state().get("rations", 0)) == 1 else "to the port")
+	if rations_button != null:
+		rations_button.visible = view.is_tiered()
+		rations_button.set_badge("army" if int(view.match_state().get("rations", 0)) == 1 else "port")
+	hire_button.visible = view.is_scarce()
+	hire_button.set_blocked(view.hire_why() != "")
 	var capped: bool = pop_cap > 0 and pop >= pop_cap
 	pop_label.visible = pop_cap > 0
 	pop_label.text = "Pop  %d/%d" % [pop, pop_cap]
@@ -475,24 +539,24 @@ func _refresh() -> void:
 		info_label.text += "   [attack-move: click a target]"
 
 	var field: Dictionary = view.active_field()
-	field_label.visible = not field.is_empty()
-	field_bar.visible = not field.is_empty()
-	if not field.is_empty():
-		var fname: String = view.building_name(int(field.get("bk", 2)))
-		field_label.text = "%s   queued %d / 4   hp %d" % [fname, int(field.queued), int(field.hp)]
-		field_bar.value = field.progress
-	if not field.is_empty() and field.get("building", false):
-		field_label.text = "%s being raised" % view.building_name(int(field.get("bk", 2)))
+	var picked := _picked_field()
+	field_label.visible = not picked.is_empty()
+	field_bar.visible = not picked.is_empty()
+	if not picked.is_empty():
+		field_label.text = "%s %d/4    %s %d" % [IconText.icon("queue"), int(picked.queued), IconText.icon("health"), int(picked.hp)]
+		field_bar.value = picked.progress
 	goal_label.visible = view.side_panel == null and not is_instance_valid(view.intro_banner) and view.selected_builder() == null and _age < 12.0 and int(m.get("phase", 1)) != 2
 	_update_scoring(m, me)
 	_update_trade(m, me)
-	var queued: int = int(field.get("queued", 0)) if not field.is_empty() else 0
-	var season_n := int((view._world.get("shop", {}) as Dictionary).get("season", 3)) if view._world.get("shop", null) is Dictionary else 3
+	# A picked building shows its troops and not the city's orders, so the panel stays low and the field in view.
+	var troops_only := not picked.is_empty()
+	_city.visible = not troops_only
+	_column.custom_minimum_size.x = 0.0 if troops_only else 430.0
+	var makes := _makes(picked)
 	for s in (SOW_ATHENS if view.athens else SOW):
-		var why := sow_why(s.kind)
-		sow_buttons[s.kind].disabled = why != ""
-		sow_buttons[s.kind].text = "%s %s\n%s" % [s.key, s.name, view.price_text(view.unit_price(s.kind))]  # (the economy is only known once the world arrives)
-		sow_buttons[s.kind].tooltip_text = why
+		var b = sow_buttons[s.kind]
+		b.visible = s.kind in makes
+		b.set_blocked(sow_why(s.kind) != "")
 	# One line that always says what to do, or what is in the way.
 	if view.wiped_out():  # the server only builds beside something of yours: with nothing left there is no way back
 		sow_hint.text = "Your city has fallen: nothing is left to rebuild from. The match plays on."
@@ -504,7 +568,7 @@ func _refresh() -> void:
 	elif field.get("building", false):
 		sow_hint.text = "%s being raised..." % view.building_name(int(field.get("bk", 2)))
 	elif capped:
-		sow_hint.text = "Population cap (%d/%d)." % [pop, pop_cap]
+		sow_hint.text = ""  # the top bar turns red, and a greyed troop says why
 		if view.is_scarce():  # a full city piles up silver: say what it is still good for
 			var places: int = pop_cap + view.ELITE_ROOM - pop  # adamantium troops have places of their own
 			var more := []
@@ -515,12 +579,10 @@ func _refresh() -> void:
 			if bronze >= 80:
 				more.append("P makes an offering for Kleos (%s)." % view.offering_price())
 			sow_hint.text = "City full (%d/%d). %s" % [pop, pop_cap, " ".join(more)]
-	elif queued >= 4:
-		sow_hint.text = "Queue full."
 	else:
 		sow_hint.text = ""  # nothing in the way: say nothing
 	sow_hint.visible = sow_hint.text != ""
-	hint_label.visible = _age < 20.0
+	hint_label.visible = _age < 20.0 and not troops_only
 	var tiered: bool = view.is_tiered()
 	build_button.disabled = view.build_blocked(2) != ""
 	build_button.text = "%s\n%s" % ["B Agora" if view.athens else "B Field", view.price_text(view.build_price(2))]
@@ -535,6 +597,7 @@ func _refresh() -> void:
 	if view.build_mode:
 		info_label.text = "Click a green spot for the %s (Esc cancels)" % view.building_name(view.build_kind).to_lower()
 	info_label.visible = info_label.text != ""
+	_shrink()
 
 
 func _update_shop(me: Dictionary, bronze: int) -> void:
@@ -557,31 +620,66 @@ func _update_shop(me: Dictionary, bronze: int) -> void:
 	var standing := int(me.get("standing", 0))
 	for it in ShopItems.THEBES:
 		var lv := int(me.get(it.lvl, 0))
-		var b: Button = shop_buttons[it.id]
+		var b = shop_buttons[it.id]
 		b.visible = not (view.is_scarce() and int(it.id) <= 12)  # no blueprints in the scarce economy
+		var cost := []
+		var why := ""
 		if lv >= it.cost.size():
-			b.text = "%s MAX" % it.name
-			b.disabled = true
-			b.tooltip_text = "You have every level of this."
+			why = "You have every level of this."
 		elif season_now < int(it.season[lv]):
-			b.text = "%s (season %d)" % [it.name, int(it.season[lv])]
-			b.disabled = true
-			b.tooltip_text = "The Exchange sells this from season %d." % int(it.season[lv])
+			why = "The Exchange sells this from season %d." % int(it.season[lv])
 		else:
 			var pct := ShopItems.markup(shop, 1)
 			var p := ShopItems.price(it, lv, standing, pct)
 			if view.is_scarce():
 				p = ShopItems.charged(maxi(1, int(it.cost[lv]) / 12), standing, pct)
-			b.text = "%s\n%d %s" % [it.name, p, view.coin().to_lower()]  # named like every other price
-			var why := ""
+			cost = [[view.coin(), p, bronze < p]]
 			if not bool(shop.get("open", true)):
 				why = "The Exchange is shut: it was looted."
 			elif int(shop.get("withheld", 0)) & 16:
 				why = "Corinth is boycotting you."
 			elif bronze < p:
 				why = "Not enough %s: it costs %d, you have %d." % [view.coin(), p, bronze]
-			b.disabled = why != ""  # (the row only shows with a unit at the Exchange)
-			b.tooltip_text = why
+		_shop_info[int(it.id)] = {"cost": cost, "why": why}
+		b.set_badge("%d/%d" % [lv, it.cost.size()] if it.cost.size() > 1 else "")
+		b.set_blocked(why != "")  # (the row only shows with a unit at the Exchange)
+
+
+## The building the player clicked, if it is one of theirs.
+func _picked_field() -> Dictionary:
+	var e: Dictionary = view.ents.get(view.selected_field, {})
+	return e if not e.is_empty() and e.group == "field" and e.own else {}
+
+
+## The troops the picked building raises: what the bottom row shows.
+func _makes(field: Dictionary) -> Array:
+	if field.is_empty() or field.get("building", false):
+		return []
+	if not view.is_tiered():
+		return SOW.map(func(s): return s.kind)
+	var kind := int(field.get("bk", 2))
+	var makes: Array = view.MAKES.get(kind, [])
+	return makes + [5] if view.athens and kind == 2 else makes
+
+
+## A troop's pop-up: name, key, price and why not now.
+func troop_card(kind: int) -> Dictionary:
+	var me: Dictionary = view.me()
+	var price: Array = view.unit_price(kind)
+	var cost := [[view.coin(), price[0], int(me.get("bronze", 0)) < price[0]]]
+	if int(price[1]) > 0:
+		cost.append(["wood", price[1], int(me.get("wood", 0)) < price[1] and int(me.get("arms", 0)) == 0])
+	if price.size() > 2:
+		cost.append(["adamant", price[2], int(me.get("adamant", 0)) < price[2]])
+	if view.athens and kind == 9:
+		cost.append(["arm", 1, int(_picked_field().get("stock", 0)) <= 0])
+	var body: String = "Heavy champion of the Workshop." if view.athens and kind == 3 else TROOP_HELP[kind]
+	var info := {"cost": cost, "body": body, "why": sow_why(kind)}
+	for s in (SOW_ATHENS if view.athens else SOW):
+		if s.kind == kind:
+			info.title = s.name
+			info.key = s.key
+	return info
 
 
 ## Troops that are not available yet: Shieldwalls and Brutes need their drill in the build-up (the shop sells them),
@@ -669,7 +767,8 @@ func _update_trade(m: Dictionary, me: Dictionary) -> void:
 		elif shut != "":
 			offer = shut
 		lines.append(offer)
-		pact_button.disabled = shut != ""
+		_pact_shut = shut
+		pact_button.set_blocked(shut != "")
 	else:
 		lines.append("PACT: %d/%d %s, %d s left" % [int(m.get("pact_done", 0)), need, thing, left])
 		if grain:
@@ -705,24 +804,15 @@ func _update_scoring(m: Dictionary, me: Dictionary) -> void:
 		"Replacements pay nothing",
 	])
 
-## Athens' side of the same line: not a threat to answer but a customer to supply.
-func _update_market(me: Dictionary) -> void:
-	if forge_button != null:
-		forge_button.visible = view.is_scarce()
-		if view.athens and hire_button.get_parent() != forge_button.get_parent():
-			hire_button.reparent(forge_button.get_parent())  # Athens has its own row of orders
-		hire_button.visible = view.is_scarce()
-		forge_button.text = "Y Grain to\n%s" % ("market" if int(view.match_state().get("market_first", 0)) == 1 else "the forge")
+## Athens' side of the row: what it charges Thebes and where its Grain goes.
+func _update_market(_me: Dictionary) -> void:
+	forge_button.visible = view.is_scarce()
+	forge_button.set_symbol("port" if int(view.match_state().get("market_first", 0)) == 1 else "workshop")
 	var policy := clampi(int(view.match_state().get("arms_policy", 0)), 0, 2)
 	for i in policy_buttons.size():
 		policy_buttons[i].self_modulate = Color(0.5, 1.9, 0.6) if i == policy else Color.WHITE
-	var arms := int(me.get("arms", 0))
-	var sale: String = "Thebes pay %d silver and 4 Kleos for each they fetch from a Workshop." % view.arm_price(policy) if policy < 2 else "Trade with Thebes is shut: they must smuggle Arms in through the Exchange, and you earn nothing from it."
-	var timber: String = "No Theban timber while you are enemies." if int(view.match_state().get("timber_refused", 0)) == 1 else "With Theban timber a Workshop gets 2 Arms from 2 Grain (your Traders fetch it)."
-	doctrine_label.text = "Market: %d Arm%s ready. %s\n%s\nEvery Grain sold at the port or to Thebes is 1 Kleos." % [arms, "" if arms == 1 else "s", sale, timber]
+		policy_buttons[i].set_badge(str(view.arm_price(i)))
 
-## The scouts' report and the counter to it: what the rival is doing, which doctrine answers it, its price, and how long
-## the one in force (or the rest after it) has left.
 ## Why another doctrine cannot be taken now: one is in force, or the scholars rest after it.
 func doctrine_busy() -> String:
 	var active := clampi(int(view.me().get("doctrine", 0)), 0, 5)
@@ -730,64 +820,27 @@ func doctrine_busy() -> String:
 		return "%s is in force: one doctrine at a time." % DOCTRINES[active - 1].name
 	return "Your scholars are still resting from the last doctrine."
 
+## The advised doctrine glows gold and the one in force green, with its seconds; a new threat is said once.
 func _update_doctrines(me: Dictionary) -> void:
 	var active := clampi(int(me.get("doctrine", 0)), 0, 5)
 	var resting := int(me.get("doctrine_cd", 0)) == 1
-	var arms := int(me.get("arms", 0))
 	var advised := clampi(int(me.get("threat", 0)), 0, 5)
 	var now := Time.get_ticks_msec()
 	if active != _doctrine_seen:
 		_doctrine_seen = active
 		_doctrine_since = now
-	if active > 0:
-		_last_result = ""
 	if resting != _was_resting:
 		_was_resting = resting
 		_resting_since = now
-	var policy := clampi(int(view.match_state().get("arms_policy", 0)), 0, 2)
-	var price: int = view.arm_price(policy)
-	var source: String = ["at Athens", "at Athens (they raised it)", "smuggled at the Exchange (you are enemies with Athens)"][policy]
-	var lines: PackedStringArray = ["Scouts: " + THREATS[advised]]
-	if active > 0:
-		var left := maxi(0, DOCTRINE_S - int((now - _doctrine_since) / 1000.0))
-		lines.append("%s holds for %d s: %s" % [DOCTRINES[active - 1].name, left, str(DOCTRINES[active - 1].what).trim_prefix("60 s: ")])
-	else:
-		if _last_result != "":
-			lines.append(_last_result)
-		if resting:
-			lines.append("Your scholars rest for %d s before the next doctrine." % maxi(0, REST_S - int((now - _resting_since) / 1000.0)))
-		elif advised > 0:
-			var d: Dictionary = DOCTRINES[advised - 1]
-			lines.append("Answer: %s (%s). %s" % [d.name, d.key, d.what])
-			if arms < 2:
-				lines.append("It costs 2 Arms and you have %d. Each is %d silver %s: select a unit and press H." % [arms, price, source])
-			else:
-				lines[lines.size() - 1] += " Costs 2 of your %d Arms." % arms
-		elif _last_result == "":
-			lines.append("Doctrines cost 2 Arms (%d silver each %s). You have %d." % [price, source, arms])
-	doctrine_label.text = "\n".join(lines)
-	# The one the scouts advise is gold; the one in force is green.
+	if advised != _threat_seen:
+		_threat_seen = advised
+		if advised > 0 and active == 0:
+			toast("Scouts: %s" % THREATS[advised])
 	for id in doctrine_buttons:
-		var tint := Color.WHITE
-		if id == active:
-			tint = Color(0.5, 1.9, 0.6)
-		elif active == 0 and id == advised:
-			tint = Color(1.9, 1.5, 0.45)
-		var button: Button = doctrine_buttons[id]
-		button.self_modulate = tint
-		button.text = "%s %s\n%s" % [DOCTRINES[id - 1].key, DOCTRINES[id - 1].name, "in force" if id == active else ("advised" if id == advised else "2 arms")]
-		var why := ""
-		if id == active:
-			why = "In force now."
-		elif active > 0:
-			why = "Only one doctrine at a time: %s is in force." % DOCTRINES[active - 1].name
-		elif resting:
-			why = "Your scholars are resting from the last doctrine."
-		elif arms < 2:
-			why = "Needs 2 Arms, you have %d: select a unit and press H to buy from Athens." % arms
-		button.disabled = why != ""
-		var what: String = DOCTRINES[id - 1].what
-		button.tooltip_text = what if why == "" else "%s\n%s" % [what, why]
+		var button = doctrine_buttons[id]
+		button.self_modulate = Color(0.5, 1.9, 0.6) if id == active else (Color(1.9, 1.5, 0.45) if active == 0 and id == advised else Color.WHITE)
+		button.set_badge("%ds" % _doctrine_left() if id == active else "")
+		button.set_blocked(active > 0 and id != active or resting or int(me.get("arms", 0)) < 2)
 
 
 func _on_hud_event(ev: Dictionary) -> void:
@@ -795,4 +848,4 @@ func _on_hud_event(ev: Dictionary) -> void:
 		view.delphi_rests_until = Time.get_ticks_msec() + 120000
 	if str(ev.get("type", "")) == "doctrine_result" and int(ev.get("b", -1)) == Net.me_player:
 		var id := int(ev.get("a", 0))
-		_last_result = preload("res://scripts/world_events_hud.gd").doctrine_result(id, int(ev.get("value", 0)))
+		toast(preload("res://scripts/world_events_hud.gd").doctrine_result(id, int(ev.get("value", 0))))

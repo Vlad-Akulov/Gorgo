@@ -1,0 +1,38 @@
+# Icon menus with pop-ups
+
+Menus show pictures instead of words. Hovering one opens a card with its name, key, price, use and, if it is greyed
+out, why. Once a player knows the pictures there is nothing to read.
+
+## Troops
+
+- **Troops (Thebes, Athens).** Click a tooth field, Agora, Barracks, Pit or Workshop: its troops stand in a row at the
+  bottom. While a building is picked the city's other orders (doctrines, market, Exchange) are put away, so the panel
+  stays small; click the ground to bring them back. The number keys work as before, picked or not.
+
+## The pieces
+
+- `client/scripts/ui/icon_button.gd` – the square button with its key in the corner.
+- `client/scripts/ui/hover_card.gd` – the pop-up. Red numbers are what you are short of.
+- `client/scripts/ui/portraits.gd` – pictures rendered at run time from the battlefield models.
+
+## Built next
+
+- **Buildings.** The builder's menu is a grid of building pictures.
+- **City orders.** Doctrines, arms, rations, hire, shop and pact are one row of symbols; amounts and seconds left sit in the corner. The scouts' advice glows gold, the doctrine in force green.
+
+## Pacts and world events
+
+- A world event is one symbol under the top bar with the seconds left, and who holds it. Hover for what it is and what to do.
+- A Gods' pact is a row of symbols: the task with its count, the boon with its amount, take and pass. Running tasks and won
+  boons stay as small symbols down the right side.
+- The Spartan's mouse is locked: **hold Alt** to read them.
+- Short news lines (sales, warnings) are still words: they carry amounts and fade by themselves.
+
+## Clicked buildings and Traders
+
+- Clicking a building shows its choices as symbols, after a tile that says what was clicked (its number: hands at work).
+- A picked Trader or caravan shows each run as two place symbols; hovering says what it pays.
+
+## Not yet
+
+Corinth's counter, Sparta's shop and HUD, the top-left score and trade boxes.
