@@ -132,6 +132,16 @@ func _draw() -> void:
 	for n in view.minimap_nodes():
 		if is_explored(n):
 			draw_circle(_to_px(n), 2.5, Color(0.95, 0.8, 0.2))
+	for o in view.minimap_ore():  # raw adamantium waiting: a blue diamond that beats, fog or not once the mine is known
+		if not is_explored(o):
+			continue
+		var at := _to_px(o)
+		var beat := fmod(Time.get_ticks_msec() / 1000.0, 1.0)
+		var gem := PackedVector2Array([at + Vector2(0, -6), at + Vector2(5, 0), at + Vector2(0, 6), at + Vector2(-5, 0)])
+		draw_colored_polygon(gem, Color(0.3, 0.65, 1.0))
+		gem.append(gem[0])
+		draw_polyline(gem, Color.WHITE, 1.2)
+		draw_arc(at, 6.0 + 5.0 * beat, 0.0, TAU, 20, Color(0.45, 0.75, 1.0, 1.0 - beat), 1.5)
 	for f in view.minimap_fields():
 		draw_rect(Rect2(_to_px(f) - Vector2(3, 3), Vector2(6, 6)), Color(0.75, 0.45, 1.0))
 	for u in view.minimap_units(true):

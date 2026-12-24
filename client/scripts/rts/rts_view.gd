@@ -688,6 +688,7 @@ func _on_world(w) -> void:
 		_update_mine(e, owner, prog)
 		e["hands"] = int(row[5]) if row.size() > 5 else 0
 		e["ore"] = row.size() > 6 and int(row[6]) != 0  # raw adamantium lying there
+		Models.set_ore_mark(e.node, e["ore"])
 		seen[id] = true
 	_update_trade_marks(w)
 	for id in ents.keys():
@@ -1583,6 +1584,14 @@ func focus_on(world: Vector2) -> void:
 	focus = Vector3(clampf(world.x, 0, map_size.x), 0, clampf(world.y, 0, map_size.y))
 
 # ---- queries used by the HUD ----------------------------------------------------------
+
+## Mines with a raw ore waiting to be picked up.
+func minimap_ore() -> Array:
+	var out := []
+	for e in ents.values():
+		if e.group == "node" and e.get("ore", false):
+			out.append(Vector2(e.node.position.x, e.node.position.z))
+	return out
 
 func minimap_nodes() -> Array:
 	return _positions("node", false, false)
