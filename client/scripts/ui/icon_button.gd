@@ -4,6 +4,7 @@ extends Button
 ## reason for greying out stay true.
 
 const HoverCard := preload("res://scripts/ui/hover_card.gd")
+const IconText := preload("res://scripts/icon_text.gd")
 const SIDE := 68
 const TILE := Color(0.62, 0.64, 0.7, 0.3)  # a lighter tile behind the picture, so dark models stand out
 
@@ -11,6 +12,8 @@ var about := Callable()
 var _card: PanelContainer
 var _picture: TextureRect
 var _key: Label
+var _symbol: Label
+var _badge: Label
 
 
 func _init(key := "", describe := Callable()) -> void:
@@ -44,10 +47,39 @@ func set_picture(texture: Texture2D) -> void:
 	_picture.texture = texture
 
 
+## One of the game's symbols (icon_text.gd) instead of a picture.
+func set_symbol(word: String) -> void:
+	if _symbol == null:
+		_symbol = UiKit.label("", 38)
+		_symbol.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_symbol.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_symbol.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		add_child(_symbol)
+		move_child(_symbol, _key.get_index())
+	_symbol.text = IconText.icon(word)
+
+
+## A small number or mark in the bottom right corner: an amount, seconds left, where something goes.
+func set_badge(text: String) -> void:
+	if _badge == null:
+		if text == "":
+			return
+		_badge = UiKit.outlined(UiKit.label("", UiKit.FONT_SMALL), 5)
+		_badge.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+		_badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		_badge.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		_badge.offset_right = -4
+		_badge.offset_bottom = -2
+		add_child(_badge)
+	_badge.text = text
+
+
 ## Greyed buttons stay hoverable: the card is where the reason is.
 func set_blocked(blocked: bool) -> void:
 	disabled = blocked
-	_picture.modulate = Color(0.6, 0.6, 0.64) if blocked else Color.WHITE
+	for part in [_picture, _symbol]:
+		if part != null:
+			part.modulate = Color(0.6, 0.6, 0.64) if blocked else Color.WHITE
 
 
 func card() -> PanelContainer:

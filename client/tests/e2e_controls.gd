@@ -298,7 +298,7 @@ func _builder_menu() -> void:
 	view.selected.clear()
 	view.selected[workers[0]] = true
 	await frames(5)
-	click(button(view, "B  "), "builder menu")
+	click(view.hud.get_node("BuildMenu").buttons[2], "builder menu")
 	expect("Builder menu button places a building", view.build_mode and view.build_kind == 2)
 	view.build_valid = true
 	sent.clear()
@@ -559,9 +559,9 @@ func _test_thebes() -> void:
 		expect("doctrine button %d" % (i + 1), sent_cmd({"type": "trade", "act": i + 1}))
 	view.select_all_own()
 	await frames(3)
-	click(button(hud, "G Shop"), "G Shop")
+	click(_symbol(hud, "G"), "G Shop")
 	expect("G Shop button moves the selection", sent_cmd({"type": "move"}))
-	click(button(hud, "H Buy Arms"), "H Buy Arms")
+	click(_symbol(hud, "H"), "H Buy Arms")
 	# the Exchange row shows once a unit stands at it
 	var first: int = _own()[0]
 	hook = func() -> void:
@@ -616,6 +616,14 @@ func _test_athens() -> void:
 		if e.group == "field" and e.own and int(e.kind) == 2:
 			agora = id
 	await _troop_icons(agora, [[4, "Worker"], [7, "Trader"], [5, "Slinger"]], "raises")
+
+
+## The city order with this key in its corner.
+func _symbol(hud: Node, key_name: String) -> Button:
+	for b in hud.bottom_panel.find_children("*", "Button", true, false):
+		if b.has_method("set_symbol") and b.is_visible_in_tree() and b._key.text == key_name:
+			return b
+	return null
 
 
 ## The bottom row of a picked building: each icon raises its troop, and hovering one shows its card.

@@ -3,7 +3,7 @@
 Menus show pictures instead of words. Hovering one opens a card with its name, key, price, use and, if it is greyed
 out, why. Once a player knows the pictures there is nothing to read.
 
-## Built so far
+## Troops
 
 - **Troops (Thebes, Athens).** Click a tooth field, Agora, Barracks, Pit or Workshop: its troops stand in a row at the
   bottom. While a building is picked the city's other orders (doctrines, market, Exchange) are put away, so the panel
@@ -15,7 +15,12 @@ out, why. Once a player knows the pictures there is nothing to read.
 - `client/scripts/ui/hover_card.gd` – the pop-up. Red numbers are what you are short of.
 - `client/scripts/ui/portraits.gd` – pictures rendered at run time from the battlefield models.
 
+## Built next
+
+- **Buildings.** The builder's menu is a grid of building pictures.
+- **City orders.** Doctrines, arms, rations, hire, shop and pact are one row of symbols; amounts and seconds left sit in the corner. The scouts' advice glows gold, the doctrine in force green.
+
 ## Not yet
 
-Buildings and city orders, pacts and world events, the other seats. The Spartan's mouse is locked, so that seat
+Pacts and world events, the clicked-building choices, the other seats. The Spartan's mouse is locked, so that seat
 needs something other than hovering.

@@ -21,6 +21,20 @@ static func unit(kind: int, owner: int) -> Texture2D:
 	return (_cache[key] as SubViewport).get_texture()
 
 
+static func building(kind: int, owner: int) -> Texture2D:
+	var key := "b%d:%d" % [kind, owner]
+	if not _cache.has(key):
+		var entity := str(Models.building_model(kind, owner)[0])
+		var node := Models.instance(entity)
+		if node == null:
+			node = Models.built(entity)
+		if node == null:
+			return null
+		Models.dress(node, entity)
+		_cache[key] = _studio(node)
+	return (_cache[key] as SubViewport).get_texture()
+
+
 ## A little studio of its own: the model, one light and an orthographic camera fitted to it, drawn a single time.
 static func _studio(model: Node3D) -> SubViewport:
 	var view := SubViewport.new()
