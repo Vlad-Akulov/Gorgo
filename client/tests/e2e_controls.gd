@@ -704,6 +704,8 @@ func _test_merchants() -> void:
 		await frames(3)
 		var routes: Control = view.hud.get_node("RoutePanel")
 		expect("a picked caravan shows the route panel", routes.visible)
+		press(KEY_S, {"type": "stop"}, "S stops the picked caravan instead of sending a ship")
+		expect("no ship goes with it", not sent_cmd({"type": "trade", "act": 3}))
 		sent.clear()
 		click(button(routes, "%s Trade post → " % IconText.icon("post")), "caravan post route row")
 		expect("a caravan's route row sends both ends", sent.size() == 2 and sent_cmd({"type": "move"}) and sent[1].get("then", 0) == 1)
