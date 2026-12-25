@@ -643,15 +643,15 @@ func _test_thebes() -> void:
 	view.select_all_own()
 	# The match is live: the Traders or every Theban fighter may be dead by now, so stand-ins take their place.
 	if cart == 0:
-		cart = -7
+		cart = 999997
 		view.ents[cart] = {"group": "unit", "kind": 7, "own": false}
 	if not view.selected.keys().any(func(u: int) -> bool: return view.ents.has(u) and not int(view.ents[u].kind) in [4, 7]):
-		view.ents[-8] = {"group": "unit", "kind": 1, "own": true}
-		view.selected[-8] = true
+		view.ents[999996] = {"group": "unit", "kind": 1, "own": true}
+		view.selected[999996] = true
 	sent.clear()
 	expect("fighters can escort a Trader", view.escort(cart) and sent_cmd({"type": "escort", "id": cart}))
-	view.ents.erase(-7)
-	view.ents.erase(-8)
+	view.ents.erase(999997)
+	view.ents.erase(999996)
 	view.selected.clear()
 	# the buttons
 	var hud: Node = view.hud
