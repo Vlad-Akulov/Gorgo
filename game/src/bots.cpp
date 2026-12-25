@@ -1617,6 +1617,29 @@ int crowd_at(const Sim& sim, Vec2 at, float range, Vec2* middle = nullptr, const
     if (n > 0 && middle) *middle = sum * (1.0f / float(n));
     return n;
 }
+// When raids happen and how hard he presses one.
+constexpr float kRaidAfterS = 300.0f;    // none in the opening minutes
+constexpr double kRaidRestS = 150.0;     // between raids, and up to a minute more
+constexpr double kRaidLastsS = 60.0;
+constexpr int kRaidStartPct = 80, kRaidLeavePct = 60;  // of his full health
+constexpr int kRaidMayStand = 2, kRaidFlees = 4;       // fighters by the building: to set out, and to give up
+constexpr float kRaidStandoffM = 20.0f, kRaidWatchM = 20.0f;  // and how near a building its defence counts
+constexpr size_t kRaidSpares = 2;        // a city this low on buildings is left what it has
+constexpr int kRaidBehindFrom = 60;      // Spartan Kleos from which a city with under half of it counts as far behind
+// The city's people who would fight him, within `radius` of a place.
+int defenders(const Sim& sim, Vec2 at, float radius, uint8_t owner) {
+    int n = 0;
+    for (const auto& [id, u] : sim.units())
+        n += u.hp > 0 && u.owner == owner && u.kind != UnitKind::Worker && u.kind != UnitKind::Trader && distance(u.pos, at) < radius;
+    return n;
+}
+// How many of a city's finished towers reach a place.
+int towers_over(const Sim& sim, Vec2 at, uint8_t owner) {
+    int n = 0;
+    for (const auto& [id, t] : sim.buildings())
+        n += t.kind == BuildingKind::Tower && t.hp > 0 && t.build_left <= 0 && t.owner == owner && distance(t.pos, at) < sim.config().tower.range + 2.0f;
+    return n;
+}
 // How far a goods errand feels: the walk, plus a long detour for every fighter standing about there.
 float risk(const Sim& sim, Vec2 to, Vec2 from) { return distance(to, from) + 12.0f * float(crowd_at(sim, to, 30.0f)); }
 // Ground an enemy tower shoots over: no errand there is worth it.
@@ -1626,6 +1649,107 @@ bool covered(const Sim& sim, Vec2 at, uint8_t player) {
     return false;
 }
 }  // namespace
+
+void Bot::plan_raid(const Sim& sim, uint8_t player, const Hero& h) {
+    const int full = sim.hero_max_hp(player);
+    const float elapsed = sim.config().match_seconds - sim.seconds_left();
+    const auto spared = [&](uint8_t owner) {  // friends, and a city already far behind
+        const Player& p = *sim.player(owner);
+        return sim.friendly(player, owner) || sim.friendly(owner, player) ||
+               (sim.kleos(Faction::Sparta) >= kRaidBehindFrom && sim.kleos(p.faction) * 2 < sim.kleos(Faction::Sparta));
+    };
+    const auto standing = [&](uint8_t owner) {
+        size_t n = 0;
+        for (const auto& [id, b] : sim.buildings()) n += b.owner == owner && b.hp > 0 && b.kind != BuildingKind::Tower;
+        return n;
+    };
+    if (raid_) {
+        const auto it = sim.buildings().find(raid_);
+        const bool over = it == sim.buildings().end() || it->second.hp <= 0 || clock_ > raid_until_ || h.hp * 100 < full * kRaidLeavePct ||
+                          spared(it->second.owner) || defenders(sim, it->second.pos, kRaidWatchM, it->second.owner) >= kRaidFlees;
+        if (over) raid_ = 0, route_.clear(), raid_next_ = clock_ + kRaidRestS + 60.0 * double(unit(rng_));
+        return;
+    }
+    const Player& me = *sim.player(player);
+    bool armed = me.spent > 0;
+    for (uint8_t fx : me.arsenal) armed |= fx != 0;
+    if (!style_.raid || !armed || elapsed < kRaidAfterS || clock_ < raid_next_ || h.hp * 100 < full * kRaidStartPct || sim.wintering()) return;
+    raid_next_ = clock_ + 10.0;  // nothing to be had now: look again shortly
+    float best = 1e30f;
+    for (const auto& [id, b] : sim.buildings()) {
+        if (b.hp <= 0 || b.faction != Faction::Thebes || b.kind == BuildingKind::Tower || spared(b.owner) || standing(b.owner) <= kRaidSpares) continue;
+        const int guards = defenders(sim, b.pos, kRaidWatchM, b.owner);
+        if (guards > kRaidMayStand) continue;
+        // Shot from the spot with the fewest towers over it, as far back as a throw reaches well; one is the most he takes on.
+        Vec2 from{};
+        int towers = 99;
+        float walk = 1e30f;
+        for (const float out : {kRaidStandoffM + 14.0f, kRaidStandoffM + 7.0f, kRaidStandoffM})
+            for (int k = 0; k < 16; ++k) {
+                const float a = float(k) * kTwoPi / 16.0f;
+                const Vec2 at = b.pos + Vec2{std::cos(a), std::sin(a)} * out;
+                if (!sim.map().walkable(at) || sim.map().ray_distance(at, normalized(b.pos - at), out) < out - 2.5f) continue;
+                const int over = towers_over(sim, at, b.owner);
+                if (over < towers || (over == towers && distance(h.pos, at) < walk)) from = at, towers = over, walk = distance(h.pos, at);
+            }
+        if (towers > 1) continue;
+        const float cost = distance(h.pos, from) + 200.0f * float(towers) + 40.0f * float(guards);
+        if (cost < best) best = cost, raid_ = id, raid_from_ = from;
+    }
+    if (raid_) raid_until_ = clock_ + kRaidLastsS + double(distance(h.pos, raid_from_)) / 10.0, route_.clear();
+}
+
+// Walk to the spot, then knock the building down from it. False: something is on top of him, fight that first.
+bool Bot::press_raid(Sim& sim, uint8_t player, const Hero& h, HeroInput& in) {
+    const Building& b = sim.buildings().at(raid_);
+    const GameMap& map = sim.map();
+    const WeaponStats& w = weapon_stats(WeaponBase(h.weapon));
+    const float d = distance(h.pos, b.pos);
+    const bool there = w.melee ? d < w.reach + 1.5f
+                               : d < kRaidStandoffM + 16.0f && distance(h.pos, raid_from_) < 4.0f && map.ray_distance(h.pos, normalized(b.pos - h.pos), d) >= d - 2.5f;
+    if (there) {
+        const Vec2 to = b.pos - h.pos;
+        const float flight = d / std::max(1.0f, w.melee ? 60.0f : w.speed);
+        const float drop = w.melee ? 0.0f : std::max(0.0f, 0.5f * w.gravity * flight * flight - 0.4f);
+        in.pitch = int16_t(std::clamp(std::atan2(drop, std::max(1.0f, d)) * (32767.0f / 1.5707963f), 0.0f, 12000.0f));
+        const float ang = std::atan2(to.y, to.x) + aim_error_ * 0.3f;
+        in.yaw = yaw_for({std::cos(ang), std::sin(ang)});
+        in.buttons = kBtnFire;
+        if (clock_ > strafe_flip_) strafe_flip_ = clock_ + 0.3 + 0.4 * double(unit(rng_)), strafe_ = -strafe_;
+        in.move_x = int8_t(90 * strafe_);
+        if (w.melee && d > w.reach) in.move_y = 127;
+    } else {
+        const Vec2 goal = w.melee ? map.nearest_walkable(b.pos) : raid_from_;
+        route_age_ += sim.dt();
+        if (route_.empty() || route_index_ >= route_.size() || distance(route_goal_, goal) > 1.0f || route_age_ > 2.0) {
+            route_ = map.find_path(h.pos, goal);
+            route_index_ = 0, route_goal_ = goal, route_age_ = 0;
+        }
+        while (route_index_ < route_.size() && distance(h.pos, route_[route_index_]) < 1.2f) ++route_index_;
+        const Vec2 next = route_index_ < route_.size() ? route_[route_index_] : goal;
+        Vec2 way = normalized(next - h.pos);
+        // Round a tower's reach rather than through it: along its edge while the way ahead leads deeper in.
+        const Building* tower = nullptr;
+        float far = sim.config().tower.range + 4.0f;
+        for (const auto& [tid, t] : sim.buildings())
+            if (t.kind == BuildingKind::Tower && t.hp > 0 && t.build_left <= 0 && t.owner == b.owner && distance(h.pos, t.pos) < far &&
+                distance(goal, t.pos) >= sim.config().tower.range)
+                tower = &t, far = distance(h.pos, t.pos);
+        if (tower && far > 0.1f) {
+            const Vec2 out = (h.pos - tower->pos) * (1.0f / far);
+            if (tuning::dot(way, out) < 0) {
+                Vec2 round{-out.y, out.x};
+                if (tuning::dot(round, raid_from_ - tower->pos) < 0) round = round * -1.0f;
+                const Vec2 bent = normalized(round + out * 0.3f);
+                if (map.ray_distance(h.pos, bent, 8.0f) >= 7.5f) way = bent;
+            }
+        }
+        in.yaw = yaw_for(way);
+        in.move_y = 127;
+    }
+    sim.set_hero_input(player, in);
+    return true;
+}
 
 // Where to go when nothing is in the way: the first of shop errands (spend, sell, loot), the relic and its delivery, shrines, the
 // riddle stones, trade posts and beasts that is worth the walk. Fighting always comes first (think_sparta handles targets).
@@ -2050,6 +2174,8 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
         if (score < best_score) best_score = score, best = d, target = &u;
     }
 
+    plan_raid(sim, player, h);
+
     // A tower that has him in sight leads its shots. He stays only while he is fresh and has something in the open to cut
     // down; else he gets out, never on a straight line for long.
     {
@@ -2061,7 +2187,8 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
                 away = away + normalized(h.pos - b.pos);
         }
         const bool under = length(away) > 0;
-        const bool worth = target && best < 14.0f && !sim.shielded(*target) && near_count < 6 && h.hp * 10 >= sim.hero_max_hp(player) * 7;
+        const bool worth = raid_ ? h.hp * 100 >= sim.hero_max_hp(player) * kRaidLeavePct
+                                 : target && best < 14.0f && !sim.shielded(*target) && near_count < 6 && h.hp * 10 >= sim.hero_max_hp(player) * 7;
         if (under && !worth) {
             if (clock_ > strafe_flip_) strafe_flip_ = clock_ + 0.3 + 0.4 * double(unit(rng_)), strafe_ = -strafe_;
             const float base = std::atan2(away.y, away.x);
@@ -2115,6 +2242,8 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
             return;
         }
     }
+    if (raid_ && !(target && best < 10.0f) && press_raid(sim, player, h, in)) return;
+
     // A Spartan on his way for goods (or to sell them) does not stop for every fight: only for what is on top of him.
     const bool scarce = sim.config().economy.scarce;
     if (target && best > 12.0f && scarce) {
