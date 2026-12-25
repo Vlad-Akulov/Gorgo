@@ -96,3 +96,21 @@ TEST(standard_planted_is_taken_by_holding_its_ground_not_by_blows) {
     CHECK(r.standing() == nullptr);
     CHECK_EQ(int(r.me().standards), 0);
 }
+
+TEST(standard_by_a_trade_post_takes_a_toll_of_passing_traders) {
+    Rig r;
+    CHECK(!r.sim.posts().empty());
+    r.sim.give_standard_for_tests(r.sp);
+    r.hero().pos = r.sim.posts()[0].pos + Vec2{-1.5f, 0};
+    r.hero().yaw = 0;
+    r.press_plant();
+    CHECK(r.standing() != nullptr);
+    CHECK(r.sim.standard_claim(*r.standing()) == Claim::Post);
+    const Vec2 at = r.standing()->pos;
+    r.hero().pos = at + Vec2{60, 0};
+    r.sim.give_silver_for_tests(r.th, 10);
+    r.sim.give_drachma_for_tests(r.sp, 0);
+    r.sim.spawn_unit_for_tests(r.th, UnitKind::Trader, at + Vec2{2, 0});
+    r.run(1.0);
+    CHECK(r.sim.player(r.sp)->drachma >= 5);
+}

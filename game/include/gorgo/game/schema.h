@@ -53,7 +53,7 @@ inline constexpr uint8_t kObjTrap = 25;  // Labyrinth: a trap room's middle, pro
 // progress = its health percent (0 = cut off), reserved[0] = which of the five (8 = burnt shut), reserved[1] = 1 winding up, 2 just struck.
 inline constexpr uint8_t kObjHydraHead = 27;
 // The Spartan's Standards: reserved[0] = 1 planted, else Banner (2 waiting at the dock, 3 carried, 4 fallen),
-// reserved[1] = the seat, progress = percent taken.
+// reserved[1] = the seat (a planted one: bits 0-3, and what it holds in bits 4-5, sim.h Claim), progress = percent taken.
 inline constexpr uint8_t kObjBanner = 33;
 inline constexpr uint8_t kObjFlood = 28;  // ground a river is about to take: x, y = the tile's middle, progress = warning left percent
 inline constexpr uint8_t kObjWork = 29;  // the site of a great work under way: progress = percent done, reserved[0] = PactTask, reserved[1] = the seat
