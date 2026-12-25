@@ -1006,7 +1006,10 @@ void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
         refund(u);
         cheat_death(u);
         bury(u.pos);
-        if (u.kind == UnitKind::Trader) emit({Event::Type::Raided, u.id, u.owner, u.pos, {}, u.cargo + u.timber});
+        if (u.kind == UnitKind::Trader) {  // the owner's news says who did it (0: a beast, fire, the gods) and what went with it
+            const float by = attacker_player < players_.size() ? float(int(players_[attacker_player].faction)) : 0.0f;
+            emit({Event::Type::Raided, u.id, u.owner, u.pos, {by, 0}, u.cargo + u.timber});
+        }
         if (u.bar && attacker_player < players_.size() && players_[attacker_player].faction != Faction::Merchants && players_[attacker_player].adamant < 255) {
             players_[attacker_player].adamant = std::min(255, players_[attacker_player].adamant + u.bar);  // finished bars are loot
             u.bar = 0;

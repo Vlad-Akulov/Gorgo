@@ -180,7 +180,7 @@ struct Event {
         GrainDelivered,   // a = trader unit id, b = the Athenian player, value = Grain put into the Workshop
         GrainSold,        // a = farm id, b = the Athenian player, value = Bronze a caravan paid for Grain
         ArmsBought,       // a = workshop id, b = the buying player, value = Bronze paid
-        Raided,           // a = trader unit id, b = its owner, value = cargo lost
+        Raided,           // a = trader unit id, b = its owner, value = cargo lost, dir.x = the killer's Faction (0: nobody's)
         PeltsSold,        // a = how many, b = the buying Faction, value = Drachma the Spartan was paid
         Tanned,           // a = tannery id, b = its owner, value = gear now worked (1..max)
         AdamantSold,      // a = bars, b = the buying Faction, value = Drachma the Spartan was paid
