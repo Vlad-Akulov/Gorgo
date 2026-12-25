@@ -181,7 +181,7 @@ func setup(p_map_name: String = "") -> void:
 		if seat_faction == Net.FACTION_MERCHANTS:
 			intro_banner = IntroBanner.make("You run the Exchange. Win by profit: every 6 Silver earned is a Kleos.", [
 				"Every sale over your counter pays you. Keys 1-5 raise a price (5 is your cut at the dock), Shift lowers it.",
-				"Press S to send a ship: 80 Silver out, 120 back.",
+				"Press S to send a ship: 80 Silver out, 110 back, and 10 more for each warehouse good aboard.",
 				"Press C for a caravan to work the trade posts, and G or H to hire a mercenary or a cutthroat, who cut what the Spartan can loot and attack your enemies (` sets them).",
 			])
 		elif athens:

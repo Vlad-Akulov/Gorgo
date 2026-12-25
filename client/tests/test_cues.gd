@@ -78,7 +78,7 @@ func _run() -> void:
 	for e in [["raided", 0, 4, 2], ["port_sale", 9, 4, 7], ["pelts_sold", 3, ATHENS, 45], ["port_sale", 9, 4, 9]]:
 		net.event_received.emit({"type": e[0], "a": e[1], "b": e[2], "value": e[3]})
 	var busy: String = hud.cue_text()
-	if not (busy.begins_with("Your Trader was raided!") and busy.ends_with("+16 silver")):
+	if not (busy.begins_with("Your Trader was killed in the wild") and busy.ends_with("+16 silver")):
 		failed += 1
 		print("FAIL busy moment: \"%s\"" % busy)
 	for i in 40:

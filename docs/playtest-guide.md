@@ -139,6 +139,8 @@ Loaded carts, sacks on porters' backs, spears and logs at a Workshop: could you 
 
 - **Corinth.** A ship now pays more when the port was busy while it was out, and one sails on credit if you are broke
   ([charters](features/charters.md)): did you watch the port, and were you ever stuck?
+  A ship also takes the warehouse's goods: did you ever hold one back to fill it, or raise the price of goods (4) to
+  choose between Thebes and your ships?
   Keys 1-5 raise a price (Shift lowers), S ship (stop, with units selected), C caravan, G guard, B boycott, V festival. Key 5 is the
   cut you take when either city sells at the port ([features/harbour-fee.md](features/harbour-fee.md)); a
   [festival](features/festival.md) costs more each time. Does Silver still pile up, and did either city notice your fee?

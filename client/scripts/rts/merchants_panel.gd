@@ -7,6 +7,10 @@ const GROUPS := ["Spartan upgrades", "Theban upgrades", "Weapons", "Goods to Tra
 const MIN_PCT := 50
 const MAX_PCT := 200
 const SHIP_COST := 80
+const SHIP_PAY := 110       # MerchantConfig in merchants.h, like the two below
+const SHIP_HOLD := 8
+const SHIP_GOOD_PAY := 10
+const GOODS_PRICE := 8      # a good to a Theban Trader at 100%
 const GUARD_COST := 70
 const KNIFE_COST := 40
 const MAX_HIRED := 4
@@ -133,7 +137,10 @@ func _note_row(b: Button, label: String, body: String, why: String = "") -> void
 	b.set_blocked(why != "")
 
 func _price_card(g: int) -> Dictionary:
-	return {"title": GROUPS[g], "key": str(g + 1), "body": "Your price: %d%%. Click raises it, Shift+click lowers it." % _price(g)}
+	var body := "Your price: %d%%. Click raises it, Shift+click lowers it." % _price(g)
+	if g == 3:  # the warehouse's two buyers, side by side
+		body += " Thebes' Traders pay %d Silver a good, and sell it on for their own gain; a ship takes it abroad for %d. Boycott it (B) to keep it for your ships." % [maxi(1, GOODS_PRICE * _price(g) / 100), SHIP_GOOD_PAY]
+	return {"title": GROUPS[g], "key": str(g + 1), "body": body}
 
 func _price(g: int) -> int:
 	var me: Dictionary = view.me()
@@ -182,8 +189,10 @@ func _process(dt: float) -> void:
 	var ships := int(me.get("ships", 0))
 	var credit := silver < SHIP_COST and ships == 0  # never stuck: one ship may sail on credit
 	var no_ship := _why("Both ships are at sea." if ships >= 2 else "", 0 if credit else SHIP_COST, silver)
-	_note_row(ship_button, "Send a ship on credit (pays back 40+)" if credit else "Send a ship (%d Silver, pays 120+)" % SHIP_COST,
-			"Pays 2 more for each good brought to the port while it is out (up to 40). %d of 2 at sea." % ships, no_ship)
+	var load := mini(int(me.get("warehouse", 0)), SHIP_HOLD)  # what would go aboard if it sailed now
+	var pays := SHIP_PAY + load * SHIP_GOOD_PAY - (SHIP_COST if credit else 0)
+	_note_row(ship_button, "Send a ship on credit (pays back %d+)" % pays if credit else "Send a ship (%d Silver, pays %d+)" % [SHIP_COST, pays],
+			"It takes %d of your warehouse's goods (%d Silver each, %d at most). Pays 2 more for each good the cities bring to port while it is out (up to 40). %d of 2 at sea." % [load, SHIP_GOOD_PAY, SHIP_HOLD, ships], no_ship)
 	ship_button.set_badge("%d/2" % ships)
 	for i in IMPORTS.size():
 		_note_row(import_buttons[i], "%s (%d Silver, +8 Kleos)" % [IMPORTS[i][1], IMPORT_COST], "The ship brings %s. You earn the Kleos, not the Silver." % IMPORTS[i][2],

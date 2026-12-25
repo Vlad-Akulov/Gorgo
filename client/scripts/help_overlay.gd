@@ -158,6 +158,7 @@ const MERCHANTS := {
 	],
 	"tips": [
 		"Under 80 Silver with no ship at sea, one still sails, on credit.",
+		"A ship takes up to 8 warehouse goods, 10 Silver each. Thebes buy the same goods at your price (4).",
 		"Guards attack your enemies on sight and can put out watch-fires. Enemy cities get no hired guards or imports.",
 		"Raise the price of what the leader needs; keep the trailing side buying.",
 		"Events and pacts show as symbols: hover them early, they say what to do. A great work is a big pact: its price buys a power for the whole match.",
