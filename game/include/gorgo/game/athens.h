@@ -93,9 +93,11 @@ struct Loan {
     LoanState state = LoanState::None;
     int owed = 0;
     float left = 0;            // of the offer, the term or the rest
+    int collected = 0;         // in default: how many of the debtor's people the Spartan has been paid for
 };
 // Event::Type::Loan, field a.
 enum LoanStep : uint32_t { kLoanOffered = 1, kLoanTaken = 2, kLoanPaid = 3, kLoanDefaulted = 4 };
+inline constexpr int kCollectorDrachma = 3, kCollectorMost = 5;  // the Spartan's fee for each of a defaulted city's people
 inline constexpr uint32_t kLoanAct = 37;  // Command::Type::Trade from a city: take the loan on offer, or pay off the debt
 
 // Pacts (docs/features/pacts.md): a delivery one city owes the other in a set time, signed by both.
