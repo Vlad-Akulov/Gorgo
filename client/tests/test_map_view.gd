@@ -63,5 +63,43 @@ func _run() -> void:
 		print("FAIL: legacy primitives path"); fails += 1
 	if legacy.height_at(128, 128) != mv.height_at(128, 128):
 		print("FAIL: gameplay height differs between modes"); fails += 1
+	# the Gods' fires, rivers and rocks: what is remade piece by piece must match a map made that way from scratch
+	var net = root.get_node("Net")
+	var cs: float = mv.tile_size
+	var row := func(id: int, x: int, y: int, ch: String) -> Array:
+		return [id, 14, (x + 0.5) * cs, (y + 0.5) * cs, 0, ch.unicode_at(0)]
+	var chars := {}
+	for ch: String in mv.legend:
+		chars[str(mv.legend[ch].get("name", ""))] = ch
+	var before := _ground_of(mv)
+	var edits := []
+	for i in 12:  # across the joins of the pieces, with water and new rock among it
+		edits.append(row.call(i, 10 + i, 16, chars["water"]))
+		edits.append(row.call(20 + i, 31, 26 + i, chars["mountain" if i % 2 == 0 else "grass"]))
+	net.world = {"ground": edits}
+	for i in 40:  # one piece is remade a frame
+		await process_frame
+	var after := _ground_of(mv)
+	var whole = view_script.new()
+	root.add_child(whole)
+	whole.load_map(path)
+	for i in 40:
+		await process_frame
+	if after == before:
+		print("FAIL: ground did not change"); fails += 1
+	if after != _ground_of(whole):
+		print("FAIL: ground remade in pieces differs from the whole"); fails += 1
+	net.world = {"ground": []}
+	for i in 40:
+		await process_frame
+	if _ground_of(mv) != before:
+		print("FAIL: ground not put back"); fails += 1
 	print("map_view tests: ", "ok" if fails == 0 else "%d failed" % fails)
 	quit(fails)
+
+## Every drawn point of the ground, piece by piece.
+func _ground_of(mv: Node) -> Array:
+	var out := []
+	for mi: MeshInstance3D in mv.get_node("Terrain").get_children():
+		out.append(mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
+	return out

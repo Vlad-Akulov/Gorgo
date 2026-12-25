@@ -56,6 +56,7 @@ func build_from(placements: Array, assets_dir: String) -> Node3D:
 				var mmi := MultiMeshInstance3D.new()
 				mmi.name = "%s_%d" % [entity, pi] if groups.size() == 1 else "%s_%d_%d" % [entity, pi, g]
 				mmi.multimesh = mm
+				mmi.set_meta("part", part["xform"])
 				node.add_child(mmi)
 		placed += list.size()
 	stats = {"props_placed": placed, "props_requested": placements.size(),
