@@ -215,11 +215,18 @@ struct Candidate {
                 t[size_t(y)][size_t(x)] = c;
                 r[size_t(y)][size_t(x)] = y < kH / 2 ? 'a' : 'b';
             }
-        // Lakes and hills, drawn separately for each half.
+        // Lakes and hills, drawn separately for each half. (One roll a statement: a seed must give one map whatever
+        // compiler built the game, and the order of a call's arguments is the compiler's choice.)
         for (int half = 0; half < 2; ++half) {
             const auto row = [half](int u) { return half == 0 ? u : kH - 1 - u; };  // u counts in from the map's edge
-            for (int i = dice.range(1, 2); i > 0; --i) blob({dice.range(8, 55), row(dice.range(13, 19))}, dice.range(10, 26), 'W', false);
-            for (int i = dice.range(2, 5); i > 0; --i) blob({dice.range(6, 57), row(dice.range(8, 22))}, dice.range(5, 12), 'H', true);
+            for (int i = dice.range(1, 2); i > 0; --i) {
+                const int size = dice.range(10, 26), x = dice.range(8, 55), y = row(dice.range(13, 19));
+                blob({x, y}, size, 'W', false);
+            }
+            for (int i = dice.range(2, 5); i > 0; --i) {
+                const int size = dice.range(5, 12), x = dice.range(6, 57), y = row(dice.range(8, 22));
+                blob({x, y}, size, 'H', true);
+            }
         }
         // The northern coast, so the Merchants' ships have open water to sail.
         for (int x = 0; x < kW; ++x) t[0][size_t(x)] = 'W';
@@ -429,7 +436,10 @@ std::vector<Prop> place_props(const Candidate& c, uint32_t seed) {
         for (int tx = 0; tx < kW; ++tx) {
             const char code = c.t[size_t(ty)][size_t(tx)];
             const int count = code == 'F' ? dice.range(2, 3) : (code == 'G' || code == 'H') && dice.percent(3) ? 1 : 0;
-            for (int i = 0; i < count; ++i) tree(tx * kTileCm + dice.range(0, kTileCm - 1), ty * kTileCm + dice.range(0, kTileCm - 1), dice.range(80, 130));
+            for (int i = 0; i < count; ++i) {
+                const int size = dice.range(80, 130), y = ty * kTileCm + dice.range(0, kTileCm - 1), x = tx * kTileCm + dice.range(0, kTileCm - 1);
+                tree(x, y, size);
+            }
         }
     return out;
 }
