@@ -1,6 +1,11 @@
 extends Node3D
 ## The Spartan's first-person view: draws the replicated world, sends hero input.
 
+const Scenery := preload("res://scripts/scenery.gd")
+const Shade := preload("res://scripts/shade.gd")
+const Sites := preload("res://scripts/sites.gd")
+const GoldenArrow := preload("res://scripts/fps/golden_arrow.gd")
+const FireFx := preload("res://scripts/fire_fx.gd")
 const Construction := preload("res://scripts/construction.gd")
 const EYE_HEIGHT := 1.6
 const PIG_EYE := 0.75  # as a pig (circe.gd)
@@ -58,6 +63,8 @@ var _shop: ShopScreen
 var _money_label: Label  # in the top bar; SpartanHints fills it
 var _intro: IntroBanner
 var _viewmodel: Node3D
+var _arrow: GoldenArrow
+var _arrow_asked := false
 var _pig := false
 var _drunk := false
 var _entities: Dictionary = {}  # id -> {"node": Node3D, "target": Vector3, "yaw": float, "bar": MeshInstance3D, "max_hp": int}
@@ -119,6 +126,9 @@ var _hitmarker := 0.0
 var _hp_bar: ProgressBar
 var _hp_label: Label
 var _hp_max := 100
+var _fire_fx := FireFx.new()
+var _me := Node3D.new()  # where his own hands would be seen from outside (never drawn)
+var _scoop := 0.0  # seconds of sand-throwing left to show in his own hands
 var _work_sites: Array = []  # mines, sawmills and farms in view, for the Workers' swing
 var _carried := Vector2i.ZERO   # pelts, adamantium held while last alive: what a death spilled is the difference
 var _cd_bar: ProgressBar
@@ -224,6 +234,8 @@ func _build_world() -> void:
 		_vm_spear.add_child(jt)
 		_vm_spear_rest = PRIM_REST
 	_viewmodel.add_child(_vm_spear)
+	_arrow = GoldenArrow.new()
+	_viewmodel.add_child(_arrow)
 	_vm_shield = Models.instance("spartan_fp_shield")
 	if _vm_shield != null:
 		_vm_shield.name = "Shield"
@@ -265,6 +277,74 @@ func _hold_weapon() -> void:
 	_vm_spear.visible = _vm_other == null
 
 
+## Watch-fires and the forge's fire (fire_fx.gd): whoever is at one turns to it and works at it, himself included.
+func _tend_fires(dt: float) -> void:
+	var crew := []
+	var bearers := []
+	for e in _entities.values():
+		e["tending"] = false
+		var tag := str(e.get("tag", ""))
+		if tag.begins_with("unit"):
+			var bits := tag.split(" ")
+			var kind := int(bits[0].trim_prefix("unit"))
+			var owner := int(bits[bits.size() - 1])
+			if not kind in [4, 7]:
+				crew.append({"node": e["node"], "theban": owner != Models.ATHENS_PLAYER and owner != Models.MERCHANT_PLAYER, "e": e})
+			elif owner == Models.MERCHANT_PLAYER:
+				bearers.append(e["node"])
+		elif tag == "hero" and (e["node"] as Node3D).visible:
+			crew.append({"node": e["node"], "theban": false, "e": e})
+	var hero: Array = Net.local_hero()
+	if hero.size() > 7 and (int(hero[7]) & FLAG_DEAD) == 0:
+		_me.position = Vector3(_eye.x, _eye.y - EYE_HEIGHT, _eye.z)
+		crew.append({"node": _me, "theban": false, "me": true})
+	for o in Net.world.get("objectives", []):
+		var mark = _post_marks.get(int(o[0]))
+		if int(o[1]) != 6 or mark == null:
+			continue
+		for c: Dictionary in _fire_fx.beacon(mark, o, crew, dt):
+			if c.get("me", false):
+				_scoop = 0.3
+				continue
+			var to: Vector3 = (mark as Node3D).position - (c.node as Node3D).position
+			c.e["yaw"] = _ground_yaw(atan2(to.z, to.x))
+			c.e["tending"] = true
+	for e in _entities.values():
+		if str(e.get("tag", "")) == "bld11":
+			_fire_fx.forge(e["node"], e.get("hearth", false), bearers, dt)
+
+
+## His shield scoops the earth and flings it, over and over, while he is putting a watch-fire out.
+func _scoop_hands(dt: float) -> void:
+	_scoop = maxf(0.0, _scoop - dt)
+	if _vm_shield == null or _scoop <= 0.0:
+		return
+	var phase := fmod(Time.get_ticks_msec() / 700.0, 1.0)
+	var down := sin(PI * clampf(phase / 0.5, 0.0, 1.0))
+	var fling := sin(PI * clampf((phase - 0.5) / 0.5, 0.0, 1.0))
+	_vm_shield.position += Vector3(0.12 * fling + 0.06 * down, -0.22 * down + 0.2 * fling, -0.18 * fling)
+	_vm_shield.rotation.x += -0.7 * down + 0.8 * fling
+
+
+## R raises Apollo's arrow in the shield hand. A bash or block takes the hand back, and it lies still under the earth.
+func _hold_arrow(dt: float) -> void:
+	var asked := Input.is_key_pressed(KEY_R) and not UiKit.covered(get_tree())
+	var at := Vector2(_eye.x, _eye.z)
+	var below := MazeView.inside(at.x) or HadesView.inside(at.x)
+	var sought: Dictionary = Sites.sought(Net.world, Net.me_player, at) if asked and not below else {}
+	if asked and not _arrow_asked:
+		var said := "Apollo's arrow lies still down here" if below else ("Apollo's arrow finds nothing to seek" if sought.is_empty() else "Apollo's arrow seeks %s" % sought.name)
+		WorldEventsHud.answer(said)
+	_arrow_asked = asked
+	var up: bool = not sought.is_empty() and not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not Input.is_key_pressed(KEY_SHIFT)
+	var bearing := 0.0
+	if not sought.is_empty():
+		bearing = wrapf(((sought.at as Vector2) - at).angle() - _yaw, -PI, PI)
+	_arrow.point(up, bearing, dt)
+	if _vm_shield != null:
+		_vm_shield.visible = not _arrow.raised()
+
+
 ## Weight in the camera: a step in the run, a lean into a sidestep, a dip on landing that grows with the fall. It only
 ## moves the picture; where the Spartan is and where he aims stay the server's and the mouse's.
 func _body_feel(dt: float) -> void:
@@ -294,6 +374,7 @@ func _animate_viewmodel(dt: float) -> void:
 		return
 	_viewmodel.visible = true
 	_hold_weapon()
+	_hold_arrow(dt)
 	var hero: Array = Net.local_hero()
 	var spd := 0.0
 	var air := false
@@ -606,7 +687,7 @@ func _build_hud() -> void:
 	if not _args.has("nointro"):
 		_intro = IntroBanner.make("You are the Spartan. Win by earning Kleos.", [
 			"Find a Theban mine (their guards gather there) and stand beside it for 4 s: strips it, +3 Kleos.",
-			"Press E to plant a Standard: it earns +1 Kleos every 5 s while it stands.",
+			"Order a Standard at the shop, collect it at the dock and plant it with E: +1 Kleos every 4 s until foes hold its ground.",
 			"Left click throws your javelin; right click bashes. Bash a Shieldwall to turn its back to you, then throw.",
 			"Hunt beasts for pelts and sell them at the Exchange (striped stalls): press T there. A city that wants them may let you by and pays half again, but its spearmen get the gear.",
 			"Press ` (left of 1) for Relations: bot cities start as your enemies; your weapons pass friends by.",
@@ -654,6 +735,8 @@ func _playing() -> bool:
 
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_me.free()
 	if what == NOTIFICATION_APPLICATION_FOCUS_IN and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE  # the window system can drop the lock while we are away: take it again
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -798,6 +881,7 @@ func _on_world() -> void:
 		Circe.dress(e["node"], [(e["node"] as Node3D).get_child(0)], Circe.active(w) and float(u[1]) < 2048.0, Circe.band(owner))
 		Gorgon.petrify((e["node"] as Node3D).get_child(0), (int(u[7]) & Gorgon.ORDER_STONE) != 0)
 		Gorgon.sicken((e["node"] as Node3D).get_child(0), u.size() > 9 and int(u[9]) != 0)
+		Shade.dress((e["node"] as Node3D).get_child(0), u.size() > 10 and int(u[10]) != 0)
 		if kind == 7:
 			Models.set_load(e["node"], ent, (int(u[6]) & Models.FLAG_LOADED) != 0, Models.precious(int(u[7])))
 		e["max_hp"] = [40, 60, 400, 40, 30, 80, 60, 240, 320, 200, 110][clampi(kind - 1, 0, 10)] * (5 if giant else 1)  # kinds 1..11, as in rts_view
@@ -827,7 +911,7 @@ func _on_world() -> void:
 			node.scale = Vector3.ONE * float(look[1])
 			Models.dress(node, look[0])
 			return node)
-		e["max_hp"] = 400 if kind == 1 else (600 if kind == 3 else 500)
+		e["max_hp"] = 600 if kind == 3 else 500
 		if int(b[3]) < int(e.get("hp_seen", 0)):
 			e["hurt_ms"] = Time.get_ticks_msec()
 		e["hp_seen"] = int(b[3])
@@ -838,6 +922,7 @@ func _on_world() -> void:
 			Models.set_logs(e["node"], (int(b[7]) & Models.FLAG_LOADED) != 0)
 		if kind == 11 and b.size() > 10:
 			Models.set_forge(e["node"], (int(b[7]) & Models.FLAG_LOADED) != 0, int(b[10]))
+			e["hearth"] = (int(b[7]) & Models.FLAG_LOADED) != 0
 		Construction.update(e["node"], int(b[6]), kind != 1 and (int(b[7]) & 0x20) != 0)
 		seen[id] = true
 	for n in w.get("nodes", []):
@@ -876,7 +961,7 @@ func _on_world() -> void:
 			_entities.erase(id)
 	_work_sites.clear()
 	for site in _entities.values():
-		if site.get("tag", "") in ["node", "bld4", "bld7"]:
+		if site.get("tag", "") in ["node", "bld4", "bld7", "bld10", "bld11"]:
 			_work_sites.append(site["target"])
 	_update_hud(mine)
 
@@ -1268,6 +1353,7 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 					e["yaw"] = way
 				var still := Heading.standing(e, now)
 				_set_target(e, pos, 0.0, int(o[4]), false)
+				Shade.dress(e["node"], FpsModels.is_shade(o))
 				if bk == 10:  # the Spartos: in the air, or lying as bones
 					(e["node"] as Node3D).set_meta("state", (int(o[5]) >> 2) & 3)
 				elif bk >= 8:  # a flier: its height, and its health bar with it
@@ -1301,8 +1387,18 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 					(e["bar"] as Node3D).visible = false
 			2:
 				e = _ensure(id, "relic", func() -> Node3D: return FpsModels.make("objective_relic", FpsModels.relic_placeholder))
-				_set_target(e, pos, 0.0, 100, false)
-				(e["node"] as Node3D).visible = int(o[5]) == 0 and int(o[4]) == 0
+				var held := int(o[5])  # relic.gd: on a city's bearer it rides over his head; on the Spartan it is out of sight
+				_set_target(e, pos + Vector3(0, 2.3 if held == 2 else 0.0, 0), 0.0, 100, false)
+				(e["node"] as Node3D).scale = Vector3.ONE * (0.45 if held == 2 else 1.0)
+				(e["node"] as Node3D).visible = held != 1
+			Scenery.KIND:  # an old building with something to give (scenery.gd)
+				if not _post_marks.has(id):
+					_post_marks[id] = Scenery.make(int(o[5]))
+					add_child(_post_marks[id])
+				(_post_marks[id] as Node3D).position = pos
+				Scenery.update(_post_marks[id], o)
+				seen[id] = true
+				continue
 			4:  # a trade post: crates show the stock
 				if not _post_marks.has(id):
 					_post_marks[id] = Landmarks.make("post")
@@ -1326,6 +1422,14 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 				if _maze != null:
 					_maze.set_exit(Vector3(pos.x, 0, pos.z), int(o[5]) == 0)
 				continue
+			33:  # a Standard not yet planted: waiting at the dock or lying where he fell (his own on his back he cannot see)
+				if int(o[5]) == 1:
+					continue  # (planted: its building row draws it)
+				e = _ensure(id, "banner", func() -> Node3D: return Models.banner(FpsModels.make("lambda_standard", FpsModels.standard_placeholder)))
+				_set_target(e, pos, 0.0, 100, false)
+				Models.set_banner(e["node"], int(o[5]))
+				if int(o[5]) == 3:
+					(e["node"] as Node3D).visible = false
 			26:  # the Argo's star: a gold shaft of light on the ground it hangs over
 				e = _ensure(id, "argostar", _make_star)
 				_set_target(e, pos, 0.0, 100, false)
@@ -1361,7 +1465,8 @@ func _update_hud(mine: Array) -> void:
 	_score_label.text = UiKit.score_line(mt, Net.FACTION_SPARTA, 0)  # (the clock line names the goal)
 	var left := int(mt.get("left", 0))
 	_clock_label.text = "%d:%02d     first to %d Kleos" % [left / 60, left % 60, goal]
-	_standards_label.text = "Standards  %d / 2" % int(me.get("standards", 0))
+	var banners := int(me.get("standards", 0))  # bits 0-1 planted, bits 2-4 where the next one is (sim.h Banner)
+	_standards_label.text = "Standards  %d / 3%s" % [banners & 3, ["" if banners & 3 == 3 else "  (order at the shop)", "  (one is on its way)", "  (one waits at the dock)", "  (one in hand: E plants)", "  (one lies where you fell)"][(banners >> 2) & 7]]
 	_doctrine_label.text = doctrine_warning(int(mt.get("doctrine", 0)))
 	var hp := 0
 	var flags := 0
@@ -1832,7 +1937,7 @@ func _process(dt: float) -> void:
 		if e.has("span"):
 			_lie_on_slope(e, node, dt)
 		if e.has("anim") and e["anim"] != null:
-			UnitMotion.drive(e, dt, int(e.get("order", 0)), int(e.get("hp_now", 1)), e.get("busy", false) and str(e.get("tag", "")).begins_with("unit4 ") and UnitMotion.at_work(node, _work_sites))
+			UnitMotion.drive(e, dt, int(e.get("order", 0)), int(e.get("hp_now", 1)), e.get("tending", false) or (e.get("busy", false) and str(e.get("tag", "")).begins_with("unit4 ") and UnitMotion.at_work(node, _work_sites)))
 	for f in _fx:
 		f["ttl"] -= dt
 		var n := f["node"] as MeshInstance3D
@@ -1871,7 +1976,9 @@ func _process(dt: float) -> void:
 	_fov_kick = move_toward(_fov_kick, 0.0, dt * 40.0)
 	_camera.fov = 78.0 + _fov_kick
 	_recoil = move_toward(_recoil, 0.0, dt * 7.0)
+	_tend_fires(dt)
 	_animate_viewmodel(dt)
+	_scoop_hands(dt)
 	_hitmarker = maxf(0.0, _hitmarker - dt)
 	if _hurt_flash:
 		_hurt_flash.color.a = move_toward(_hurt_flash.color.a, 0.0, dt * 1.5)
@@ -1891,7 +1998,7 @@ func _save_shot(path: String) -> void:
 ## What the Spartan is told while the Thebes hold a doctrine (0 = none).
 static func doctrine_warning(id: int) -> String:
 	const WHAT := ["", "Thebes hold a Phalanx: your blows do 35% less to them.", "Thebes muster Sappers: your Standards fall twice as fast.",
-		"Thebes loose the Hounds: they move 30% faster.", "Thebes pay a Hecatomb: the Gods' curse is off them.", "Thebes use Smugglers: Corinth cannot squeeze them."]
+		"Thebes loose the Hounds: they move 30% faster.", "Thebes offer the First Fruits: the Gods' curse is off them.", "Thebes use Smugglers: Corinth cannot squeeze them."]
 	if id < 1 or id >= WHAT.size():
 		return ""
 	return WHAT[id] + ("\nBreak it: war cry (Q) among 3 or more of them." if id <= 3 else "")

@@ -7,6 +7,7 @@ extends CanvasLayer
 signal opened
 signal closed
 
+const Relic := preload("res://scripts/relic.gd")
 const SHOP_REACH := 8.0      # trade.h shop_reach, spartan_market_reach
 const TRADER_REACH := 6.0    # trade.h trader_reach
 const MAX_GEAR := 4          # tannery.h
@@ -478,11 +479,44 @@ func _buying(me: Dictionary, shop: Dictionary) -> VBoxContainer:
 	var again := _button("Three other weapons   %d Drachma" % roll, func() -> void: _send([{"t": "cmd", "type": "buy", "item": 24}]), not open_now or purse < roll)  # weapons.h kRerollItem
 	again.name = "Reroll"
 	foot.add_child(again)
+	var banners := int(me.get("standards", 0))  # bits 0-1 planted, bits 2-4 where the next one is (sim.h Banner)
+	var at_hand: int = (banners >> 2) & 7
+	var short := purse < 40
+	var why: String = ["Three of yours stand already" if banners & 3 == 3 else "You need 40 Drachma" if short else "" if open_now else "The shop is closed", "Your Standard is on its way", "Your Standard waits at the dock", "You carry a Standard", "Your Standard lies out there"][at_hand]
+	var flag := _deed("Standard", "flag", "", "40" if at_hand == 0 else "✓", {"title": "Order a Standard", "cost": [["drachma", 40, short]] if at_hand == 0 else [], "why": why,
+		"body": "Lands at the dock 25 s later. Fetch it and plant it with E: 1 Kleos every 4 s while it stands. Plant up to three: with all three up only you earn Kleos. By a mine, a trade post or a town it takes from them too."},
+		25, not open_now or at_hand != 0 or banners & 3 == 3 or short)  # weapons.h kStandardItem
+	foot.add_child(flag)
+	_relic_gifts(foot, open_now)
 	if season >= 4:
 		var loot := _button("Loot the till (%d)" % int(shop.get("till", 0)), func() -> void: _send([{"t": "cmd", "type": "loot"}]), not open_now or int(shop.get("till", 0)) <= 0)
 		loot.name = "Loot"
 		foot.add_child(loot)
 	return col
+
+
+## While he carries the Palladium: hand it to a city, which pays him for it and has its boon from then on.
+func _relic_gifts(row: Control, open_now: bool) -> void:
+	if not Net.world.get("objectives", []).any(func(o: Array) -> bool: return int(o[1]) == Relic.KIND and int(o[5]) == Relic.HERO):
+		return
+	for side: int in [Relic.THEBES, Relic.ATHENS, Relic.CORINTH]:
+		var city: String = Relic.SIDES[side]
+		row.add_child(_deed("Relic%s" % city, {Relic.THEBES: "pop", Relic.ATHENS: "temple", Relic.CORINTH: "silver"}[side], city, "+60",
+			{"title": "Give the Palladium to %s" % city, "why": "" if open_now else "The shop is closed",
+			"body": "Costs you the Palladium. You are paid 60 Drachma and 5 Kleos. From then on %s. While you keep it: %s." % [Relic.BOONS[side], Relic.BOONS[Relic.SPARTA]]},
+			40 + side, not open_now))  # weapons.h kRelicGiftBase
+
+
+## A deed at the counter that is not a piece of gear: one of the game's symbols, its price (or pay) in the corner.
+func _deed(node: String, symbol: String, corner: String, badge: String, about: Dictionary, item: int, off: bool) -> IconButton:
+	var b := IconButton.new("", func() -> Dictionary: return about)
+	b.pressed.connect(func() -> void: _send([{"t": "cmd", "type": "buy", "item": item}]))
+	b.name = node
+	b.set_symbol(symbol)
+	b.set_level(corner)
+	b.set_badge(badge)
+	b.set_blocked(off)
+	return b
 
 
 ## One thing for sale: a square with its drawing, its level and its price. Hovering says the rest.

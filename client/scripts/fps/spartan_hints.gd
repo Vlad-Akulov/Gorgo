@@ -6,6 +6,7 @@ extends Control
 # Numbers match docs/prototype.md: mine strip 4 s alone within 8 m (+3 Kleos),
 # a held Standard +1 Kleos per 5 s, max 2 Standards.
 
+const Scenery := preload("res://scripts/scenery.gd")
 const IconText := preload("res://scripts/icon_text.gd")
 const MINE_RADIUS := 8.0
 const RAID_TIME := 4.0
@@ -34,6 +35,7 @@ var _maze_goal: Label      # what to do in the Labyrinth, empty on the surface
 const THREAD_COL := Color(1.0, 0.85, 0.3)
 const HEART_COL := Color(1.0, 0.35, 0.3)
 var _carrying := false
+var _taking := 0  # percent of the way to taking the Palladium from a shrine he stands at
 const WAY_OUT := ["silver and goods", "a chest of silver", "the glory of the bull (Kleos)", "a merchant's bales of goods"]  # maze_server.cpp kShares
 var _prize := 0  # which of them this visit's way out holds
 var _carried := []  # treasure not yet got out: silver, goods, Kleos
@@ -50,6 +52,7 @@ var _sale_note := ""
 var _bars := 0  # adamantium in hand, to notice the moment one is won
 const SHOP_REACH := 8.0
 const SHRINE_RADIUS := 5.0
+const Holy := preload("res://scripts/holy.gd")
 const BEAST_COL := Color(1.0, 0.45, 0.35)
 const RELIC_COL := Color(0.45, 0.95, 1.0)
 const STONE_COL := Color(1.0, 0.95, 0.5)
@@ -101,7 +104,7 @@ func _ready() -> void:
 	_objective = Label.new()
 	_objective.add_theme_font_size_override("font_size", 14)
 	_objective.add_theme_color_override("font_color", Color(0.95, 0.95, 1))
-	_objective.text = "Shrines: stand 6 s\nStrip Theban mines: 4 s\nPlant Standards: E\nTrade at the striped stalls: T\nLit Theban fire: stand alone in the ring\nEsc: help"
+	_objective.text = "Shrines: stand 6 s\nStrip Theban mines: 4 s\nStandards: order, fetch, E\nTrade at the striped stalls: T\nLit Theban fire: stand alone in the ring\nEsc: help"
 	panel.add_child(_objective)
 	_abilities = Label.new()
 	_abilities.position = Vector2(24, 560)
@@ -163,6 +166,7 @@ func _process(dt: float) -> void:
 	_maze_goal.text = ""
 	_maze_goal.visible = not is_instance_valid(intro)  # the first-run card stands in the same place
 	_carrying = false
+	_taking = 0
 	_shop_valid = false
 	var shop = w.get("shop", null)
 	var season := 1
@@ -230,7 +234,7 @@ func _process(dt: float) -> void:
 	for r in w.get("shrines", []):
 		if hp.distance_to(Vector2(float(r[1]), float(r[2]))) > 90.0 and int(r[4]) > 0:
 			continue
-		_shrines.append([Vector3(float(r[1]), 2.5, float(r[2])), int(r[3]), int(r[4])])
+		_shrines.append([Vector3(float(r[1]), 2.5, float(r[2])), int(r[3]), int(r[4]), int(r[5])])
 	var stone_next := 1
 	var maze_rows := 0
 	var shards_total := 0
@@ -240,18 +244,16 @@ func _process(dt: float) -> void:
 		var kind := int(o[1])
 		var p3 := Vector3(float(o[2]), 2.5, float(o[3]))
 		var d := hp.distance_to(Vector2(p3.x, p3.z))
-		if kind == 29 and int(o[6]) == Net.me_player and not MazeView.inside(hp.x):  # his great work: he has no map
-			_objs.append([Vector3(p3.x, 2.5, p3.z), Color.WHITE, "GREAT WORK  %dm" % int(d), true])
 		if kind == 15:
 			_prize = int(o[6])
 		if kind == 3:
-			riddle_rest = int(o[6]) == 1
+			riddle_rest = (int(o[6]) & 1) == 1
 			if int(o[5]) == 1:
 				stone_next = maxi(stone_next, int(o[4]) + 1)
 			if not riddle_rest and d < 70.0:
 				_objs.append([p3, STONE_COL if int(o[5]) == 0 else Color(0.6, 0.6, 0.6), "STONE %d%s" % [int(o[4]), " (done)" if int(o[5]) == 1 else ""]])
-		elif kind == 12 and [1, 2, 4, 5, 7, 8, 9, 11].has(int(o[5])) and not MazeView.inside(hp.x):  # a world event with a place, up in the light
-			var names := {1: "WOLF PACK", 2: "FALLEN STAR", 4: "ADAMANT VEIN", 5: "THE PORT (shut)", 7: "SPRING", 8: "THE PORT (fair)", 9: "GOLDEN FIELD", 11: "ARENA"}
+		elif kind == 12 and [1, 4, 5, 7, 8, 9, 11].has(int(o[5])) and not MazeView.inside(hp.x):  # a world event with a place, up in the light
+			var names := {1: "ARES' WOLF PACK", 4: "ADAMANT VEIN", 5: "THE PORT (shut)", 7: "SPRING", 8: "THE PORT (fair)", 9: "GOLDEN FIELD", 11: "ARENA"}
 			_objs.append([Vector3(p3.x, 2.5, p3.z), Color(1.0, 0.8, 0.4), "%s  %dm  %d s" % [names[int(o[5])], int(d), int(o[6])], true])
 		elif (kind == 7 or kind == 8) and d < 400.0 and not HadesView.inside(hp.x):  # Labyrinth goals: shards (4) and the heart of the maze
 			maze_rows += 1
@@ -276,9 +278,11 @@ func _process(dt: float) -> void:
 		elif kind == 24 and int(o[4]) == 0 and not HadesView.inside(hp.x):
 			_objs.append([Vector3(p3.x, 4.5, p3.z), Color(0.75, 0.5, 1.0), "HADES  %dm" % int(d)])
 		elif kind == 2:
-			_carrying = int(o[4]) == 1
-			if int(o[5]) == 0 and not _carrying and not MazeView.inside(hp.x):
-				_objs.append([p3, RELIC_COL, "RELIC  %dm" % int(d)])
+			_carrying = int(o[5]) == 1
+			if d <= 4.0 and int(o[5]) == 3 and int(o[6]) != 1:
+				_taking = int(o[4])
+			if (int(o[5]) == 0 or (int(o[5]) == 3 and int(o[6]) != 1)) and not MazeView.inside(hp.x):
+				_objs.append([p3, RELIC_COL, "PALLADIUM  %dm" % int(d)])
 	if maze_rows > 0:
 		_maze_goal.text = "LABYRINTH: open the shards (%d / %d) for loot and Kleos, reach THE HEART for a big Kleos prize. Find THE WAY OUT: this visit it holds %s and adamantium. Treasure grows room by room and is yours once you get out: gate (F) keeps it, the way out adds half. Death loses it, a goring spills half. Beware beasts and glowing floors; hallways move behind you." % [shards_taken, shards_total, WAY_OUT[_prize % WAY_OUT.size()]]
 		var sack := []
@@ -312,16 +316,25 @@ func _process(dt: float) -> void:
 	if port is Dictionary and hp.distance_to(Vector2(float(port.get("x", 0)), float(port.get("y", 0)))) <= market_d:
 		_market_name = "dock"
 	var at_shop := _shop_valid and _shop_dist <= SHOP_REACH
+	var near_stone = null
+	for o in w.get("objectives", []):
+		if int(o[1]) == 3 and (int(o[6]) & 1) == 0 and hp.distance_to(Vector2(float(o[2]), float(o[3]))) <= 8.0:
+			near_stone = o
+	var scenery := "" if below else _scenery_line(w, hp)
 	if at_shop:
 		prompt = "T: trade at the Exchange" if bool(shop.get("open", true)) else "The shop is closed (looted)"
 	elif _trader_id != 0 and _goods > 0:
 		prompt = "T: trade with the Trader"
 	elif _market_name != "" and _goods > 0:
 		prompt = "T: trade at the %s" % _market_name
-	elif _carrying:
-		prompt = "Relic: take it to the shop"
+	elif _taking > 0:
+		prompt = "Taking the Palladium: %d%%" % _taking
+	elif scenery != "" and near_stone == null and near_shrine == null:
+		prompt = scenery
+	elif near_stone != null:
+		prompt = "Stone %d. Light 1, 2, 3 for %s. Anyone may take the next" % [int(near_stone[4]), Holy.answer(int(near_stone[6]) >> 1)]
 	elif near_shrine != null:
-		prompt = "Shrine resting: %d s" % near_shrine[2] if near_shrine[2] > 0 else "Taking the shrine: %d%%" % near_shrine[1]
+		prompt = "%s's shrine rests: %d s" % [Holy.god(near_shrine[3]), near_shrine[2]] if near_shrine[2] > 0 else "%s's shrine: %d%%  (%s)" % [Holy.god(near_shrine[3]), near_shrine[1], Holy.gift(near_shrine[3])]
 	elif best != null and best_d <= MINE_RADIUS:
 		var blockers := 0
 		for u in w.get("units", []):
@@ -336,8 +349,8 @@ func _process(dt: float) -> void:
 		pass  # shops, Standards and mines are all up on the surface
 	elif _shop_valid and int(me.get("drachma", 0)) >= 40 and bool(shop.get("open", true)):
 		prompt = _idle_hint("shop", "You have %d Drachma: spend it at the SHOP (the Corinthian Exchange, %s)" % [int(me.get("drachma", 0)), _way(_shop_t)])
-	elif int(me.get("standards", 0)) < 2:
-		prompt = _idle_hint("standard", "Press E to plant a Standard" + ("   |   mines sit where Theban guards gather" if best != null else ""))
+	elif (int(me.get("standards", 0)) >> 2) & 7 == 3:  # one in hand
+		prompt = _idle_hint("standard", "Press E to plant your Standard" + ("   |   mines sit where Theban guards gather" if best != null else ""))
 	elif best != null:
 		prompt = _idle_hint("mine", "Explore for a Theban mine: guards gather around them")
 	var haul := []  # what is waiting to be sold: say which way the buyers are
@@ -461,3 +474,19 @@ func _marker(p: Vector3, col: Color, text: String, edge_arrow := false) -> void:
 	tp.x = clampf(tp.x, 4.0, sz.x - 264.0)  # wide: "THE PORT (shut)  90m" was cut off
 	draw_string_outline(font, tp, text, HORIZONTAL_ALIGNMENT_CENTER, 260, 14, 5, Color.BLACK)
 	draw_string(font, tp, text, HORIZONTAL_ALIGNMENT_CENTER, 260, 14, col)
+
+
+## The old building he is standing by, and what it does for him; "" away from them all.
+func _scenery_line(w: Dictionary, hp: Vector2) -> String:
+	for o in w.get("objectives", []):
+		if int(o[1]) != Scenery.KIND:
+			continue
+		var kind := int(o[5])
+		var d := hp.distance_to(Vector2(float(o[2]), float(o[3])))
+		var reach: float = [Scenery.VILLAGE_M, Scenery.TOWER_M + 4.0, Scenery.RUIN_M + 3.0][kind]
+		if d > reach or (kind == Scenery.VILLAGE and d <= Scenery.TOWER_M + 4.0):
+			continue
+		var rest := int(o[6]) * 2
+		var line: String = "%s: %s" % [Scenery.TITLES[kind], Scenery.what(kind, Net.FACTION_SPARTA)]
+		return "%s: nothing more for %d s" % [Scenery.TITLES[kind], rest] if rest > 0 else line
+	return ""

@@ -642,6 +642,8 @@ func _multimesh(mesh: Mesh, xforms: Array, nm: String) -> void:
 
 func _build_model_props(map_path: String) -> bool:
 	var assets := map_path.get_base_dir().path_join("../assets").simplify_path()
+	if not FileAccess.file_exists(assets.path_join("manifest.json")):  # a generated map lies a folder deeper
+		assets = map_path.get_base_dir().path_join("../../assets").simplify_path()
 	if not FileAccess.file_exists(assets.path_join("manifest.json")):
 		return false
 	var md := MapData.load_file(map_path)

@@ -189,6 +189,15 @@ static func solids(placements: Array) -> Array:
 	return out
 
 
+## The buildings the game gives a use (game/src/scenery.cpp): [entity, x, z], written beside the solids.
+static func sites(placements: Array) -> Array:
+	var out: Array = []
+	for p in placements:
+		if p["entity"] in ["athenian_house", "watch_tower"]:
+			out.append([p["entity"], snappedf(p["pos"].x, 0.01), snappedf(p["pos"].z, 0.01)])
+	return out
+
+
 ## A tree on open ground: kept off the tile's middle (paths run through it), out of the clearings, and not so near
 ## another solid that a pocket forms. One that does not fit is left out.
 static func _tree(m: MapData, out: Array, entity: String, p: Vector2, yaw: float, scale: float) -> void:

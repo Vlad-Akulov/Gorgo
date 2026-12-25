@@ -16,7 +16,6 @@ const PowerInfo kPowers[] = {
     {Power::Stillness, 60, 40.0f, false, "Stillness", "nothing is raised, grown, forged, sailed or recharged"},
     {Power::RouseBeasts, 50, 40.0f, false, "Rouse the beasts", "dead beasts return and every beast hunts from farther"},
     {Power::WakeMinotaur, 90, 60.0f, false, "Wake the Minotaur", "the Labyrinth's Minotaur returns now, stronger"},
-    {Power::Plague, 70, 45.0f, false, "Plague", "every fighter and beast on the map loses a quarter of its health"},
     {Power::SealShrines, 50, 40.0f, false, "Seal the shrines", "every shrine rests for a minute"},
     {Power::Smite, 120, 35.0f, true, "Smite", "a thunderbolt kills everything in a marked area"},
     {Power::GiantCrush, 200, 240.0f, true, "Giant: crush", "a giant descends and tramples whatever it finds"},
@@ -239,14 +238,6 @@ Sim::Omen Sim::make_omen(Power power, uint8_t caster, Vec2 aim) {
         case Power::MarketFever: o.pos = shop_.exists() ? shop_.pos : middle, o.radius = 10.0f; break;
         case Power::BadHarvest:
         case Power::Stillness: o.pos = city, o.radius = 20.0f; break;
-        case Power::Plague: {
-            Vec2 crowd{0, 0};
-            int m = 0;
-            for (const auto& [id, u] : units_)
-                if (u.hp > 0) crowd = crowd + u.pos, ++m;
-            o.pos = m ? crowd * (1.0f / float(m)) : city, o.radius = 20.0f;
-            break;
-        }
         default: o.pos = middle, o.radius = 0.0f; break;
     }
     // What is sent down to stand somewhere lands on open ground: mark that spot, not the rock or water beside it.
@@ -327,20 +318,6 @@ void Sim::strike(const Omen& o) {
             if (!boss_.alive) boss_.respawn = 0;  // back at once (tick_boss)
             effect = 1;
             break;
-        case Power::Plague: {
-            for (auto& [id, u] : units_) {
-                if (u.hp <= 0 || gods_spare(u.owner)) continue;
-                damage_unit(u, std::max(1, stats_of(u.kind).hp * g.plague_pct / 100), 255);
-                ++effect;
-            }
-            for (auto& [id, h] : heroes_)
-                if (h.alive && !gods_spare(h.owner) && !in_maze(h.pos)) damage_hero(h, std::max(1, hero_max_hp(h.owner) * g.plague_pct / 100), 0, false);
-            std::vector<std::pair<uint32_t, int>> sick;
-            for (const auto& [id, b] : beasts_)
-                if (b.hp > 0 && !in_maze(b.pos)) sick.push_back({id, std::max(1, beast_max_hp(b.kind) * g.plague_pct / 100)});
-            for (const auto& [id, dmg] : sick) hit_beast(id, dmg, 255);
-            break;
-        }
         case Power::SealShrines:
             for (auto& [id, s] : shrines_) {
                 s.cooldown = std::max(s.cooldown, g.seal_s);

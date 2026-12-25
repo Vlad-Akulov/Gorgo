@@ -6,28 +6,31 @@ Tunables: `WorldEventConfig` in `game/include/gorgo/game/world_events.h`.
 
 | Event | Lasts | Effect | Who reacts |
 |---|---|---|---|
-| Wolf Pack | 80 s | 3 extra beasts spawn at a marked spot | Spartan hunts them for loot; Thebes avoids the area |
-| Fallen Star | 60 s | Marked spot: first to stand there wins Drachma, Kleos, Bronze | Spartan hero (drachma/kleos) or 3+ Theban units (Bronze, +1 Kleos) |
+| Ares' Wolf Pack | 80 s | 3 extra beasts spawn at a marked spot | Spartan hunts them for loot; Thebes avoids the area |
+| Selene's Moonstone | 60 s | Marked spot: whoever claims it takes a bar of adamantium, with pay and Kleos | Spartan hero (30 Drachma, 2 Kleos) or a city with 3+ units there while the other has fewer (silver, 1 Kleos) |
 | Festival | 50 s | Shrine payouts doubled | Shrine holders, Merchants |
-| Sea Storm | 40 s | Docks closed: traders wait, Spartan dock sale refused | Merchants, Spartan |
-| Downpour | 40 s | Troops and beasts walk at 60%, the Spartan at full speed | Cities pull back, Spartan raids |
-| Fair at the Port | 45 s | Sales at the port pay double | Traders, Spartan ambushes |
-| Blood Moon | 50 s | Beasts bite 50% harder and pay double bounty | Spartan, anyone on the roads |
-| Favor of Olympus | 40 s | God powers cost half (only drawn when the Gods are played) | Gods |
+| Poseidon's Storm | 40 s | Docks closed: traders wait, Spartan dock sale refused | Merchants, Spartan |
+| Zeus' Downpour | 40 s | Troops and beasts walk at 60%, the Spartan at full speed | Cities pull back, Spartan raids |
+| Hermes' Fair | 45 s | Sales at the port pay double | Traders, Spartan ambushes |
+| Hecate's Blood Moon | 50 s | Beasts bite 50% harder and pay double bounty | Spartan, anyone on the roads |
+| The Hecatomb | 40 s | God powers cost half (only drawn when the Gods are played) | Gods |
 | Poseidon's Wrath | 20 s warning, then for good | Rivers with fords break out across the map (disasters.md) | Everyone |
 | Circe's Draught | 10 s warning, 50 s | Everyone is a pig and monsters come to feed (disasters.md) | Everyone |
-| The Gorgon's Gaze | 12 s warning, 64 s | Whoever moves while her eye is open turns to stone (disasters.md) | Everyone |
-| The Restless Dead | 12 s warning, 60 s | The fallen stand up and hunt the living (disasters.md) | Everyone |
+| Athena's Gorgon | 12 s warning, 64 s | Whoever moves while her eye is open turns to stone (disasters.md) | Everyone |
+| Hades' Restless Dead | 12 s warning, 60 s | The fallen rise as shades and hunt the living (disasters.md) | Everyone |
 | Dionysus' Revel | 10 s warning, 45 s | Drunk units drift and punch their neighbours (disasters.md) | Everyone |
 | Prometheus' Fire | 10 s warning, 60 s | The woods burn and stay burnt (disasters.md) | Everyone |
 | Boreas' Winter | 12 s warning, 60 s | Whoever is away from a building or a shrine freezes (disasters.md) | Everyone |
-| Tremors | 36 s | Three earthquakes at mines, shrines or the port, each marked on the ground 6 s ahead | Everyone |
+| Poseidon's Tremors | 36 s | Three earthquakes at mines, shrines or the port, each marked on the ground 6 s ahead | Everyone |
 
 Wire format: objective row kind 12 (`progress` = time-left %, `reserved[0]` = event kind, `reserved[1]` = seconds left). Bridge event `world_event` (value 1 began, 2 ended, 3 claimed). Client: `WorldEventsHud` banner and announcement, Spartan HUD marker, `event_horn` sound. Every event with a place stands in the world as itself, in every view (`client/scripts/site_props.gd`: wolf den, star in its crater, storm cloud or fair stalls over the port) and as a pulsing star on the minimap. None of it is solid.
 
-Bots: the Spartan bot and both cities go to a fallen star (a city only on its own half) (see docs/features/seat-bots.md).
+Bots: the Spartan bot and both cities go to the moonstone (a city only on its own half) (see docs/features/seat-bots.md).
 
 Each event also has its own light and weather over the 3D view (tint, rain, motes, flecks, glints) and an opening sound: `client/scripts/event_ambience.gd`. It draws no words, sits under the HUD and is off underground.
 
 The four "hold this ring for a reward" events (Adamant Vein, Healing Spring, Golden Field, Arena of Ares) are gone; their
 numbers in `WorldEventKind` (4, 7, 9, 11) stay unused. The bigger events that replaced them are in [disasters.md](disasters.md).
+
+Every power, event and pact is named for a god or a hero of myth; give a new one its god too. The event ids and code names
+keep their old words (`FallenStar`, `OlympusFavor`).

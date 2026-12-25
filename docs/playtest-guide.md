@@ -5,22 +5,33 @@ note whatever feels wrong.
 
 ## Try these first
 
-1. **Labyrinth:** take the king's gold, or wake the sown field. Is the risk worth the prize, and did you know what it asked?
-2. **Plague and truce** (when one comes up): did you make a friend to get cured? Did you break the oath, and was it worth it?
-3. **Towers** as the Spartan: can you learn to dodge them, and are villages still worth raiding?
-4. **Athens' first five minutes:** did the line at the bottom get you selling Grain and Arms without reading anything?
-5. **Sounds:** play with them on. Which are too loud, too frequent or unclear? Nobody has heard them yet.
-6. **Hired blades** at 12 and 7 silver: did you buy one, and did it change a fight?
+1. **The Palladium:** go and take it, or take it back. Is its boon worth a fight, and was it clear who had it?
+2. **The Standard:** buy one, fetch it and plant it by a mine, a post or a town. Was the carry worth 40 Drachma?
+3. **Golden arrow** (hold **R** as the Spartan): did it get you where you were sent without a map?
+4. **Shrines, riddle stones, old buildings:** as a city, did you send anyone? Did you know what you got?
+5. **Labyrinth:** the king's gold or the sown field. Is the risk worth the prize?
+6. **Plague and truce** (when one comes up): did you make a friend to get cured? Did you break the oath?
+7. **Towers** as the Spartan: can you learn to dodge them, and are villages still worth raiding?
+8. **Sounds and fire:** which sounds are too loud or unclear, and can you see a watch-fire being lit or put out?
 
 ## New since you last played
 
+- **Apollo's golden arrow:** hold **R** and it turns toward whatever you are sent to.
+- **The Standard** is now ordered at the shop, fetched and planted, and does more by a mine, a trade post or a town
+  ([standards](features/standards.md)).
+- **Shrines, watch-fires and riddle stones** have something for every side ([holy places](features/holy-places.md)).
+- **Corinth lend:** from the third minute they may offer a city 10 silver for 13 back ([loans](features/loans.md)).
+- **Gods:** every power, event and pact now carries a god's name, the weak risen dead are shades, the gods' Plague power
+  is gone, and Selene's moonstone gives whoever claims it a bar of adamantium.
+- **The Palladium** (the relic): each side gets its own boon from holding it, and it can be taken from them
+  ([boons](features/relic.md)).
 - **World events** now change the whole match: Poseidon's rivers, Circe's pigs, the Gorgon's gaze, the restless dead,
   Dionysus' revel, Prometheus' fire and Boreas' winter ([disasters](features/disasters.md)). They take turns with the nations' pacts.
 - **Great works:** each nation's first pact turns offer a heavy price for a power that lasts the match, three per
   nation and one drawn at random each turn ([list](features/great-works.md)). The newest: Zeus' Javelins, Dragon's
   Teeth, Demeter's Bounty and Hermes' Monopoly.
 - **Towers** now lead a running Spartan and shoot faster the longer they see him. Break their sight, turn, stop or
-  raise the shield. All buildings take only half from anything thrown or shot.
+  raise the shield. All buildings take only half from anything thrown, shot or swung.
 - **City bots** send a few nearby fighters after a Spartan who strikes their buildings, and a bot Spartan now and then
   raids an outlying one.
 - **Adamantium** can be made by two seats together: Theban raw ore or Corinth's (**O**) refined at Athens' Craftsman
@@ -29,6 +40,8 @@ note whatever feels wrong.
 - **The Library** (**L**): each city builds one, and only there do Thebes take doctrines and Athens set the price of
   Arms ([details](features/library.md)). Athens also take a stratagem there: **Z** Megarian Decree, **X** Public
   Porters, **C** Arms Convoy.
+- **Old buildings** ([what each does](features/scenery.md)): step to a village door, stand under a watch-tower, search
+  the fallen temples, or fight from the broken gate at the pass.
 - **Three watch-fires:** while all three are lit, only Thebes earn Kleos.
 - **Rally points:** pick a building that raises troops and right click where they should go.
 - **Two events that force deals** ([how they work](features/disasters.md)). Apollo's plague: your sick are cured only at
@@ -64,7 +77,7 @@ Nobody has played these. Say which felt wrong; one line each is enough.
 | Wildfire / winter | 6 health a second in the flames; cold takes 2 a second (Spartan 1) | Fair warning? |
 | Third great works | 6 kills; 14 people raised; 24 or 30 cargo delivered | Does any of them end the match? |
 | Towers | an early bolt takes 60 of 100 health, later 40; up to one every 0.35 s | Can you learn the dodge? |
-| Buildings | half harm from thrown and shot weapons | Is razing still worth his time? |
+| Buildings | half harm from every weapon | Is razing still worth his time? |
 | Sacred fire | burns 3 min in the forge; 4 silver | Can you get it there in time? |
 | Raw ore | about one per 1500 Worker-seconds underground (25 minutes for one Worker, 5 for five) | Too rare to bother? |
 | Three watch-fires | everyone else earns nothing; 5 s to douse one | Fair, or a match-ender? |
@@ -72,6 +85,8 @@ Nobody has played these. Say which felt wrong; one line each is enough.
 | Minotaur | 10% faster, 3 charges, a wall broken at most every 20 s | Can you dodge it? |
 | Pikemen | 60 hp, 10 damage, 3 silver + 1 Arm | Worth it against the Spartan? |
 | Spartos | two leaps, then splinters; 28 and 20 damage | Readable? |
+| Standard | 40 Drachma; 1 Kleos every 4 s; a foe takes it in 6 s | Can you keep one standing? |
+| Palladium | taken from a shrine in 6 s with no keeper within 10 m | Too easy or too hard to steal? |
 | Plague | 70 s; 1 in 3 sick; 2 health a second (Spartan 1); bots refuse a side 40+ Kleos ahead | Is being refused a cure fair? |
 | Olympic truce | 60 s; double sales; 20 Kleos to break, 15 for keeping it | Does anyone ever break it? |
 | King's gold / sown field | 150 silver + 25 Kleos / 60, 120, 240 silver | Which did you pick, and why? |
@@ -179,6 +194,7 @@ Loaded carts, sacks on porters' backs, spears and logs at a Workshop: could you 
 - A result card says who won, and a rematch starts clean.
 - **Space** looks where you are being attacked; double-click selects every unit of a kind.
 - The Spartan's death screen says what you dropped, and a Standard being torn down says so.
+- The Spartan's Standard is ordered at the shop, fetched at the dock and planted with E; foes take it by holding its ground, and with three standing only Sparta scores (docs/features/standards.md).
 
 ## Random events
 

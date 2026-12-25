@@ -28,6 +28,7 @@ struct Rig {
     uint32_t hero = 0;
     static SimConfig cfg(SimConfig c, float match_s) {
         c.match_seconds = match_s;
+        c.scenery.gate_cut_pct = 0;  // the arena's pass is mid-field, where these blows land
         return c;
     }
     explicit Rig(float match_s = 900.0f, SimConfig c = SimConfig{}) : sim(arena(), cfg(c, match_s)) {
@@ -224,16 +225,6 @@ TEST(gods_seal_the_shrines_makes_every_shrine_rest) {
     CHECK(r.cast(Power::SealShrines) == CommandResult::Ok);
     run(r.sim, r.sim.config().gods.warn_s + 0.05);  // the omen
     for (const auto& [id, s] : r.sim.shrines()) CHECK(s.cooldown >= r.sim.config().gods.seal_s - 0.1f);
-}
-
-TEST(gods_plague_takes_a_quarter_of_every_units_health) {
-    Rig r;
-    r.give(500);
-    const uint32_t u = r.sim.spawn_unit(r.th, UnitKind::Brute, {100.0f, 100.0f});
-    const int hp0 = r.sim.units().at(u).hp;
-    CHECK(r.cast(Power::Plague) == CommandResult::Ok);
-    run(r.sim, r.sim.config().gods.warn_s + 0.05);  // the omen
-    CHECK_EQ(r.sim.units().at(u).hp, hp0 - hp0 * r.sim.config().gods.plague_pct / 100);
 }
 
 TEST(gods_smite_lands_after_a_warning_and_only_where_aimed) {
@@ -493,7 +484,7 @@ struct AllSides : Rig {
 }  // namespace
 
 TEST(gods_every_harmful_blow_reaches_every_side_and_the_beasts) {
-    for (const Power power : {Power::Smite, Power::Earthquake, Power::Plague, Power::RaiseCrag, Power::River, Power::GiantCrush}) {
+    for (const Power power : {Power::Smite, Power::Earthquake, Power::RaiseCrag, Power::River, Power::GiantCrush}) {
         // Somewhere the power may be cast (a river needs a shore in reach, so look about).
         std::unique_ptr<AllSides> rig;
         AllSides::Crowd c{};

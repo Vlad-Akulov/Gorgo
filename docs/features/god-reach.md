@@ -6,7 +6,6 @@ Every side: the Spartan, Thebes, Athens (with its Traders), the Merchants' carav
 |---|---|
 | Smite, Earthquake, both Giants' stomps | hurt whoever is in the mark: heroes, units, beasts and buildings; a merchant ship caught in it sinks with its cargo |
 | Raise a crag, Loose a river | hurt heroes, units and beasts beside them (buildings are never buried or flooded) |
-| Plague | a quarter of maximum health from every hero, unit and beast on the surface |
 | Lame foot | slows the hero, every unit and every beast |
 | Bad harvest | halves Theban and Athenian income, the Merchants' sales and ships, and the Spartan's Drachma |
 | Stillness | no unit is raised, no Grain grown or Arm forged, ships lie becalmed, the war cry does not recharge |

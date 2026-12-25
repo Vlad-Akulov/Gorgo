@@ -351,7 +351,7 @@ void GameServer::publish() {
         s.hp = uint16_t(std::max(0, u.hp));
         s.heading = uint8_t(int(std::lround((u.heading < 0 ? u.heading + 6.2831853f : u.heading) * (255.0f / 6.2831853f))) & 0xFF);
         s.kind = uint8_t(u.kind);
-        s.faction = uint8_t(uint8_t(Faction::Thebes) | (u.sick ? kUnitSickBit : 0));
+        s.faction = uint8_t(uint8_t(Faction::Thebes) | (u.sick ? kUnitSickBit : 0) | (u.sown ? kUnitShadeBit : 0));
         s.flags = (u.hurt > 0 ? kFlagHurt : 0) | (u.moving ? kFlagMoving : 0) | (u.cargo > 0 || u.timber > 0 || u.ore || u.bar || u.fire > 0 ? kFlagLoaded : 0) | (u.order == Unit::Order::Attack && u.cooldown > 0 ? kFlagAttacking : 0) | (u.windup > 0 ? kFlagWindup : 0) |
                   (u.order == Unit::Order::Attack && u.cooldown > 0 && u.cooldown <= kStrikeLead ? kFlagStrike : 0) |
                   (u.chill > 0 ? kFlagChilled : 0) | (u.burn > 0 ? kFlagBurning : 0);
@@ -435,21 +435,23 @@ void GameServer::publish() {
         s.x_cm = to_cm(sh.pos.x), s.y_cm = to_cm(sh.pos.y);
         s.progress = uint8_t(std::clamp(int(sh.progress / std::max(0.1f, config_.sim.trade.shrine_capture_s) * 100.0f), 0, 100));
         s.reserved[0] = uint8_t(std::clamp(int(std::ceil(sh.cooldown)), 0, 255));
+        s.reserved[1] = uint8_t(sh.god);
         s.pack(out);
         upsert(id, kTypeShrine, buf, kNodeStateSize, sh.pos, 0, Faction::None);
     }
     // Objectives: owner = kind. Beast: progress = hp percent, reserved[0] = 1 while it is dead (waiting to return),
-    // reserved[1] = 1 while it chases. Relic: progress = 1 when carried, reserved[0] = 1 while hidden (cooldown).
+    // reserved[1] = 1 while it chases. Relic: see below.
     // Stone: progress = its number 1..3, reserved[0] = 1 when lit, reserved[1] = 1 while the riddle rests.
     for (const auto& [id, b] : sim_->beasts()) {
+        const uint8_t shown = b.restless ? kWireShade : b.kind;
         NodeState s;
         s.x_cm = to_cm(b.pos.x), s.y_cm = to_cm(b.pos.y);
         s.owner = kObjBeast;
         const int whole_hp = b.restless ? config_.sim.world_events.dead_hp : int(float(config_.sim.objectives.beast_hp) * beast_kind(b.kind).hp);
         s.progress = uint8_t(std::clamp(b.hp * 100 / std::max(1, whole_hp), 0, 100));
         // reserved[0]: 1 = dead, 2 = its jaws have just closed (the client lunges), 4|8 = a flier's height level, high four bits = a kind past the Hydra
-        s.reserved[0] = uint8_t(int(b.hp <= 0) | (b.hp > 0 && b.bite_cd > config_.sim.objectives.beast_bite_period - 0.35f ? 2 : 0) | (b.kind > kHydra ? b.kind << 4 : 0) | ((b.alt & 3) << 2));
-        s.reserved[1] = uint8_t(int(b.chasing) | ((int(b.kind) & 3) << 1) | (b.windup > 0 ? 8 : 0) | ((b.kind == kHarpy ? b.loot_drachma + b.loot_pelts > 0 : b.winded > 0) ? 16 : 0) | (b.burn > 0 ? 32 : 0) | (b.chill > 0 ? 64 : 0));
+        s.reserved[0] = uint8_t(int(b.hp <= 0) | (b.hp > 0 && b.bite_cd > config_.sim.objectives.beast_bite_period - 0.35f ? 2 : 0) | (shown > kHydra ? shown << 4 : 0) | ((b.alt & 3) << 2));
+        s.reserved[1] = uint8_t(int(b.chasing) | ((int(shown) & 3) << 1) | (b.windup > 0 ? 8 : 0) | ((b.kind == kHarpy ? b.loot_drachma + b.loot_pelts > 0 : b.winded > 0) ? 16 : 0) | (b.burn > 0 ? 32 : 0) | (b.chill > 0 ? 64 : 0));
         if (b.kind == kHydra)  // bit 128 marks it (the kind bits hold 0 to 3); 16 = stumps open
             s.reserved[1] = uint8_t(128 | int(b.chasing) | (std::any_of(std::begin(b.heads), std::end(b.heads), [](const HydraHead& h) { return h.windup > 0; }) ? 8 : 0) | (b.regrow > 0 ? 16 : 0) | (b.burn > 0 ? 32 : 0) | (b.chill > 0 ? 64 : 0));
         if (b.kind == kHydra)  // no flight and no other kind to tell: bits 4 to 252 hold which way its body is turned, in 64ths of a turn
@@ -476,17 +478,29 @@ void GameServer::publish() {
         NodeState s;
         s.x_cm = to_cm(r.pos.x), s.y_cm = to_cm(r.pos.y);
         s.owner = kObjRelic;
-        s.progress = r.carrier != 0;
-        s.reserved[0] = r.cooldown > 0;
+        // progress = how far a foe is through taking it, reserved[0] = RelicState, reserved[1] = whose (Faction; 0 nobody's)
+        s.progress = uint8_t(std::clamp(int(r.taking / std::max(0.1f, config_.sim.objectives.relic_take_s) * 100.0f), 0, 100));
+        s.reserved[0] = uint8_t(r.state());
+        s.reserved[1] = uint8_t(sim_->relic_side());
         s.pack(out);
         upsert(r.id, kTypeObjective, buf, kNodeStateSize, r.pos, 0, Faction::None);
+    }
+    for (const Site& site : sim_->sites()) {
+        NodeState s;
+        s.x_cm = to_cm(site.pos.x), s.y_cm = to_cm(site.pos.y);
+        s.owner = kObjScenery;
+        s.progress = uint8_t(site.watcher == kNoWatcher ? 0 : site.watcher + 1);
+        s.reserved[0] = uint8_t(site.kind);
+        s.reserved[1] = uint8_t(std::clamp(int(std::ceil(site.rest / 2.0f)), 0, 255));
+        s.pack(out);
+        upsert(site.id, kTypeObjective, buf, kNodeStateSize, site.pos, 0, Faction::None);
     }
     for (const Stone& st : sim_->stones()) {
         NodeState s;
         s.x_cm = to_cm(st.pos.x), s.y_cm = to_cm(st.pos.y);
         s.owner = kObjStone;
         s.progress = uint8_t(st.order);
-        s.reserved[0] = st.lit, s.reserved[1] = sim_->riddle_cooldown() > 0;
+        s.reserved[0] = st.lit, s.reserved[1] = uint8_t((sim_->riddle_cooldown() > 0 ? 1 : 0) | (int(sim_->riddle_answer()) << 1));
         s.pack(out);
         upsert(st.id, kTypeObjective, buf, kNodeStateSize, st.pos, 0, Faction::None);
     }
@@ -508,6 +522,35 @@ void GameServer::publish() {
         s.reserved[1] = uint8_t(std::clamp(int(bc.douse / std::max(0.1f, config_.sim.trade.beacons.douse_s) * 100.0f), 0, 100));
         s.pack(out);
         upsert(bc.id, kTypeObjective, buf, kNodeStateSize, bc.pos, 0, Faction::None);
+    }
+    for (uint8_t i = 0; i < sim_->player_count(); ++i) {  // a Standard not yet planted
+        const Player& sp = *sim_->player(i);
+        if (sp.banner == Banner::None || sp.banner == Banner::Coming) continue;
+        Vec2 at = sp.banner_at;
+        if (sp.banner == Banner::Carried) {
+            const auto hh = sim_->heroes().find(sp.hero);
+            if (hh == sim_->heroes().end()) continue;
+            at = hh->second.pos;
+        }
+        NodeState s;
+        s.x_cm = to_cm(at.x), s.y_cm = to_cm(at.y);
+        s.owner = kObjBanner;
+        s.progress = uint8_t(std::clamp(int(sp.banner_held / 6.0f * 100.0f), 0, 100));
+        s.reserved[0] = uint8_t(sp.banner);
+        s.reserved[1] = i;
+        s.pack(out);
+        upsert(sp.banner_id, kTypeObjective, buf, kNodeStateSize, at, 0, Faction::None);
+    }
+    for (const auto& [id, b] : sim_->buildings()) {  // planted ones: like the watch-fires, everyone knows where
+        if (b.kind != BuildingKind::Standard || b.hp <= 0) continue;
+        NodeState s;
+        s.x_cm = to_cm(b.pos.x), s.y_cm = to_cm(b.pos.y);
+        s.owner = kObjBanner;
+        s.progress = uint8_t(std::clamp(int(b.held / 6.0f * 100.0f), 0, 100));
+        s.reserved[0] = 1;
+        s.reserved[1] = uint8_t((b.owner & 15) | (uint8_t(sim_->standard_claim(b)) << 4));  // bits 4-5: what it holds
+        s.pack(out);
+        upsert(b.row, kTypeObjective, buf, kNodeStateSize, b.pos, 0, Faction::None);
     }
     for (const Sim::Giant& gt : sim_->giants()) {  // the Giant: kind 10, progress = time left percent, reserved[0] = 1 when hunting
         NodeState s;
@@ -715,6 +758,8 @@ void GameServer::publish() {
         s.faction = uint8_t(p->faction);
         s.seat = i;
         s.standards = uint8_t(p->standards);
+        if (p->faction == Faction::Sparta)  // bits 0-1 planted, bits 2-4 the next one (Banner)
+            s.standards = uint8_t((p->standards & 3) | (uint8_t(p->banner) << 2));
         s.goods = uint8_t(std::clamp(p->goods, 0, 255));
         s.adamant = uint8_t(std::clamp(p->adamant, 0, 255));
         s.pelts = uint8_t(p->faction == Faction::Sparta ? std::clamp(p->pelts, 0, 255) : std::min(p->pelts, 15) | std::min(p->gear, 15) << 4);
@@ -913,6 +958,15 @@ bool GameServer::interested(uint16_t client, const net::EntityInfo& e) const {
     if (v.type == kTypePlayer) return v.owner == peer.player;
     const Faction mine = sim_->player(peer.player)->faction;
     if (mine == Faction::Gods || mine == Faction::Merchants) return true;  // the gods see everything, and the merchants see the whole road
+
+    // A climbed watch-tower (scenery.cpp) shows its side everything far round it; cities not at war share the view.
+    const float tower_m = mine == Faction::Sparta ? config_.sim.scenery.spartan_view_m : config_.sim.scenery.view_m;
+    for (const Site& s : sim_->sites()) {
+        if (s.watcher == kNoWatcher || distance(s.pos, v.pos) > tower_m) continue;
+        const Faction theirs_eye = sim_->player(s.watcher)->faction;
+        const bool shared = (mine == Faction::Thebes || mine == Faction::Athens) && (theirs_eye == Faction::Thebes || theirs_eye == Faction::Athens) && !rival_city(peer.player, s.watcher);
+        if (s.watcher == peer.player || shared) return true;
+    }
 
     if (mine == Faction::Sparta) {
         if (v.type == kTypeBuilding || v.type == kTypeHero) return true;

@@ -848,3 +848,29 @@ TEST(the_truce_lets_a_march_go_on_and_forgives_an_old_fire) {
     CHECK(sim.units().at(b).hp < hp);
     CHECK(sim.truce_holds(th, at));
 }
+
+TEST(selenes_moonstone_gives_whoever_claims_it_a_bar) {
+    for (const Faction who : {Faction::Sparta, Faction::Thebes, Faction::Athens}) {
+        SimConfig cfg;
+        cfg.world_events.first_s = 10000.0f;
+        Sim sim(load_map(), cfg);
+        const uint8_t sp = sim.add_player(Faction::Sparta, "s", false);
+        const uint8_t th = sim.add_player(Faction::Thebes, "t", false);
+        const uint8_t at = sim.add_player(Faction::Athens, "a", false);
+        sim.begin_match();
+        sim.tick();
+        sim.start_world_event(WorldEventKind::FallenStar);
+        const Vec2 spot = sim.world_events().back().pos;
+        const uint8_t claimant = who == Faction::Sparta ? sp : who == Faction::Thebes ? th : at;
+        const int before = sim.player(claimant)->adamant;
+        if (who == Faction::Sparta) {
+            for (const auto& [id, h] : sim.heroes()) sim.teleport_hero(id, spot);
+        } else {
+            std::vector<uint32_t> ids;
+            for (int i = 0; i < 3; ++i) ids.push_back(sim.spawn_unit(claimant, UnitKind::Shieldwall, spot));
+        }
+        sim.tick();
+        CHECK(sim.world_events().back().claimed);
+        CHECK_EQ(sim.player(claimant)->adamant, before + 1);
+    }
+}

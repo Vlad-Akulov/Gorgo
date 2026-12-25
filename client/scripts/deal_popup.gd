@@ -5,11 +5,12 @@ extends CanvasLayer
 ## Rows: objective kind 9 = [id, 9, seat, pact_id, time_left_pct, state, done]; state 0 offered, 1 under way, 2 won, +4 = the Gods'.
 
 const IconButton := preload("res://scripts/ui/icon_button.gd")
+const Sites := preload("res://scripts/sites.gd")
 ## The words for a pact's terms. Tasks and boons number as PactTask and PactBoon in game/include/gorgo/game/gods.h.
 const TASKS := [  # [symbol, text]
 	["hounds", "Slay %d beasts or monsters"],
 	["swords", "Slay %d enemy soldiers"],
-	["offering", "Put out %d beacon(s)"],
+	["offering", "Put out %d watch-fire(s) (hold R to find one)"],
 	["maze", "Take %d treasure(s) in the Labyrinth (you are dropped in at once)"],
 	["queue", "Keep a beacon lit for %d s"],
 	["goods", "Deliver %d cargo"],
@@ -21,10 +22,10 @@ const TASKS := [  # [symbol, text]
 	["swords", "Lead %d Brutes (raised at a Pit, a bar of adamantium each) to the altar before Athens as a sacrifice"],
 	["moon", "Stand %d Pikemen together at the shrine marked on your map"],
 	["storm", "Lead %d hired blades to the shrine marked on your map, and give them up"],
-	["offering", "Stand at your great work's shrine (follow its marker) for %d seconds"],
+	["offering", "Stand at your great work's shrine for %d seconds (hold R to find it)"],
 	["temple", "Send Workers or Traders to the shrine marked on your map with %d Arms"],
 	["exchange", "Send your hired guards or cutthroats to the shrine marked on your map to hand over %d silver"],
-	["hounds", "Lay %d pelts at your great work's shrine (follow its marker)"]]
+	["hounds", "Lay %d pelts at your great work's shrine (hold R to find it)"]]
 const BOONS := [  # [symbol, name, text]
 	["bow", "Artemis' Hunt", "every shot looses %d more javelin or arrow, every cut is followed by another"],
 	["swords", "Ares' Wrath", "your blows and javelins do %d%% more damage"],
@@ -35,16 +36,16 @@ const BOONS := [  # [symbol, name, text]
 	["flag", "Ares' Banner", "your soldiers have %d%% more health"],
 	["workshop", "Hephaestus' Forge", "your Workshops work %d%% faster"],
 	["trident", "Poseidon's Tide", "your caravans and guards move %d%% faster"],
-	["exchange", "The Builders' Road", "a new trade post stands by that shrine, and every one of yours who falls gives back what they cost"],
+	["exchange", "Hades' Commission", "Hades has a work built: a new trade post by that shrine, and for it he lets your dead go, so each one who falls gives back what they cost"],
 	["bow", "Ares' Sure Bolts", "your ballistas reach twice as far and their bolts follow the Spartan"],
 	["march", "Hermes' Sandals", "everyone of yours walks a third faster"],
-	["hounds", "The Cyclopes' Oath", "two Cyclopes stand guard for you, each worth five of your blades"],
-	["comet", "The Titan's Bargain", "you give up half your health for good, and your javelins hit twice as hard"],
-	["temple", "The Long Walls", "a wall of rock with four gates rises round your city"],
-	["moon", "Sisyphus' Trick", "your hired blades cheat death: each is back at the counter soon after it falls"],
-	["offering", "The Nemean Hide", "arrows, stones, bolts and fire do you a third of the harm"],
+	["hounds", "Hephaestus' Cyclopes", "two Cyclopes stand guard for you, each worth five of your blades"],
+	["comet", "Atlas' Bargain", "you give up half your health for good, and your javelins hit twice as hard"],
+	["temple", "Athena's Long Walls", "a wall of rock with four gates rises round your city"],
+	["moon", "Thanatos in Chains", "Death is bound as Sisyphus left him: each hired blade is back at the counter soon after it falls"],
+	["offering", "Heracles' Nemean Hide", "arrows, stones, bolts and fire do you a third of the harm"],
 	["storm", "Zeus' Javelins", "lightning bursts where every javelin or arrow of yours lands, through any shield"],
-	["pop", "Dragon's Teeth", "every enemy soldier your city kills rises again as a soldier of yours"],
+	["pop", "Ares' Dragon Teeth", "every enemy soldier your city kills rises again as a shade that fights for you"],
 	["goods", "Demeter's Bounty", "your Farms grow with no Workers and your Workshops forge with no Grain"],
 	["silver", "Hermes' Monopoly", "whenever either city sells at the port or a post, you are paid half as much again as they are"]]
 
@@ -236,6 +237,10 @@ func _process(_dt: float) -> void:
 		words.insert(0, "%s  (%d s)\n%s\nFor the rest of the match %s.%s\nEnter takes it, \\ passes." % [p.name, left, body, p.boon, "\n" + why if why != "" else ""])
 	var spartan := int(Net.me_faction) == Net.FACTION_SPARTA
 	_words.visible = spartan and not words.is_empty() and Input.is_key_pressed(KEY_ALT)
+	if spartan:
+		for s: Dictionary in Sites.spartan(Net.world, Net.me_player):
+			if str(s.key).begins_with("work"):
+				words.append("The shrine is %s." % WorldEventsHud.whereabouts(s.at))
 	_words_text.text = "\n".join(words)
 
 

@@ -121,6 +121,8 @@ Sim::Sim(std::shared_ptr<const GameMap> map, const SimConfig& config) : map_(std
     }
     init_trade();
     init_objectives();
+    init_scenery();
+    for (const Feature* f : map_->features_of("chokepoint")) gates_.push_back(map_->tile_center(f->tx, f->ty));
     world_rng_ = 0x9E3779B97F4A7C15ull ^ (uint64_t(config_.weapon_seed) * 0xBF58476D1CE4E5B9ull);
     ore_rng_ = world_rng_ * 0x94D049BB133111EBull | 1;
     ore_next_ = config_.adamant.ore_dig_s;
@@ -641,9 +643,12 @@ void Sim::tick() {
     tick_units(dt);
     tick_status(dt);
     const bool swine = pigs();  // nobody works, keeps watch or takes a mine as a pig
+    tick_standards(dt);
+    tick_relic(dt);
     if (!swine) tick_buildings(dt), tick_mines(dt);
     tick_trade(dt);
     tick_objectives(dt);
+    tick_scenery(dt);
     tick_world_events(dt);
     tick_great_works(dt);
     tick_returns(dt);
@@ -677,7 +682,9 @@ void Sim::refresh_blocks() {
 }
 
 void Sim::add_kleos(Faction f, int amount, KleosFrom from) {
-    if (amount > 0 && f != Faction::Thebes && all_fires_lit()) return;  // the three fires: nobody else earns
+    // All three watch-fires lit: only Thebes earn. All three Standards up: only Sparta does. Both at once cancel.
+    const bool fires = all_fires_lit(), banners = all_standards_up();
+    if (amount > 0 && fires != banners && f != (fires ? Faction::Thebes : Faction::Sparta)) return;
     kleos_[size_t(f)] += amount;
     kleos_from_[size_t(f)][size_t(from)] += amount;
 }
@@ -802,6 +809,11 @@ void Sim::tick_hero(Hero& h, float dt) {
         return;
     }
     h.since_hurt += dt;
+    if (relic_blesses(h.owner) && h.hp < hero_max_hp(h.owner)) {
+        h.relic_acc += config_.objectives.relic_sparta_heal * dt;
+        const int whole = int(h.relic_acc);
+        if (whole > 0) h.hp = std::min(hero_max_hp(h.owner), h.hp + whole), h.relic_acc -= float(whole);
+    }
     if (h.since_hurt >= config_.trade.regen_delay_s && h.hp < hero_max_hp(h.owner)) {
         h.regen_acc += regen_per_s(h.owner) * dt;
         const int whole = int(h.regen_acc);
@@ -968,7 +980,7 @@ void Sim::bash_hit(Hero& h) {
 
 void Sim::plant_standard(Hero& h) {
     Player& p = players_[h.owner];
-    if (h.plant_cd > 0 || p.standards >= kMaxStandards) return;
+    if (h.plant_cd > 0 || p.banner != Banner::Carried || p.standards >= kMaxStandards) return;
     if (!map_->walkable(h.pos)) return;
     for (auto& [id, b] : buildings_)
         if (b.kind == BuildingKind::Standard && distance(b.pos, h.pos) < kStandardSpacing) return;
@@ -984,6 +996,8 @@ void Sim::plant_standard(Hero& h) {
     for (const Player& q : players_)  // a Standard is an act of war on the cities; it claims nothing of Corinth's
         if (q.faction != Faction::Merchants) provoke(q.index, h.owner);
     ++p.standards;
+    p.banner = Banner::None;
+    b.row = new_id();
     emit({Event::Type::StandardPlanted, b.id, h.owner, b.pos, {}, 0});
     buildings_[b.id] = b;
 }
@@ -991,8 +1005,12 @@ void Sim::plant_standard(Hero& h) {
 void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
     if (u.stone > 0) amount *= 2;  // stone breaks
     if (u.hp <= 0 || friendly(attacker_player, u.owner)) return;
+    if (favoured(attacker_player, Favour::Ares)) amount = amount * (100 + config_.trade.ares_pct) / 100;
+    if (favoured(u.owner, Favour::Athena) && amount > 0) amount = std::max(1, amount * (100 - config_.trade.athena_pct) / 100);
+    if (amount > 0 && in_gate(u.pos)) amount = std::max(1, amount * (100 - config_.scenery.gate_cut_pct) / 100);
     if (u.kind == UnitKind::Trader && u.owner < players_.size() && players_[u.owner].faction == Faction::Merchants) caravan_struck(attacker_player, u.owner);  // (before the blow sours them)
     provoke(u.owner, attacker_player);
+    if (u.kind == UnitKind::Trader && u.owner < players_.size() && players_[u.owner].faction == Faction::Athens && relic_blesses(u.owner)) return;  // nor its carts
     if (attacker_player < players_.size() && players_[attacker_player].faction == Faction::Sparta && u.owner < players_.size() && players_[u.owner].faction != Faction::Merchants) {
         if (players_[u.owner].faction == Faction::Thebes) intel_[0] += float(amount);  // the Thebes' scouts are watching
         if (doctrine_of(u.owner) == 1) {  // Phalanx
@@ -1048,29 +1066,19 @@ void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
 void Sim::damage_building(Building& b, int amount, uint8_t attacker_player) {
     if (b.hp <= 0 || friendly(attacker_player, b.owner)) return;
     provoke(b.owner, attacker_player);
-    if (b.kind == BuildingKind::Standard && attacker_player < players_.size() && doctrine_of(attacker_player) == 2) {  // Sappers
-        const int heavy = amount * config_.doctrine.sapper_standard_pct / 100;
-        players_[attacker_player].doctrine_tally += float(std::max(0, std::min(heavy, b.hp) - amount));
-        amount = heavy;
-    }
+    if (b.owner < players_.size() && players_[b.owner].faction == Faction::Athens && relic_blesses(b.owner)) return;  // the city that holds it cannot fall
+    if (b.kind == BuildingKind::Standard) return;  // not struck down: taken, by holding its ground (standard.cpp)
     b.hp -= amount;
     b.hurt = 0.15f;
     emit({Event::Type::Hit, b.id, attacker_player, b.pos, {}, amount});
     if (b.hp > 0) return;
-    if (b.kind == BuildingKind::Standard) {
-        if (b.owner < players_.size()) players_[b.owner].standards = std::max(0, players_[b.owner].standards - 1);
-        add_kleos(Faction::Thebes, kKleosStandardKill);
-        pact_progress(attacker_player, PactTask::Standards);
-        emit({Event::Type::StandardLost, b.id, b.owner, b.pos, {}, 0});
-    } else {
-        if ((b.kind == BuildingKind::Farm || b.kind == BuildingKind::Workshop) && attacker_player < players_.size() && players_[attacker_player].faction == Faction::Sparta) {
-            // The hero plunders what was stored: Grain and Arms become goods, to sell at the Exchange or back to a Theban Trader.
-            Player& sp = players_[attacker_player];
-            sp.goods = std::min(config_.trade.goods_cap, sp.goods + b.stock + b.input / 2);
-        }
-        add_kleos(Faction::Sparta, kKleosToothFieldKill);
-        emit({Event::Type::Kill, b.id, attacker_player, b.pos, {}, 100 + int(b.kind)});
+    if ((b.kind == BuildingKind::Farm || b.kind == BuildingKind::Workshop) && attacker_player < players_.size() && players_[attacker_player].faction == Faction::Sparta) {
+        // The hero plunders what was stored: Grain and Arms become goods, to sell at the Exchange or back to a Theban Trader.
+        Player& sp = players_[attacker_player];
+        sp.goods = std::min(config_.trade.goods_cap, sp.goods + b.stock + b.input / 2);
     }
+    add_kleos(Faction::Sparta, kKleosToothFieldKill);
+    emit({Event::Type::Kill, b.id, attacker_player, b.pos, {}, 100 + int(b.kind)});
 }
 
 bool Sim::hurt_hero(uint32_t hero_id, int amount, int kleos_pct) {
@@ -1119,7 +1127,9 @@ bool Sim::set_hero_speed_pct(uint32_t hero_id, int pct) {
 void Sim::damage_hero(Hero& h, int amount, int kleos_pct, bool armored, uint8_t attacker) {
     if (!h.alive || h.shield > 0 || friendly(attacker, h.owner)) return;
     provoke(h.owner, attacker);
+    if (favoured(attacker, Favour::Ares)) amount = amount * (100 + config_.trade.ares_pct) / 100;
     if (armored && amount > 0) amount = std::max(1, amount * (100 - armor_pct(h.owner)) / 100);
+    if (amount > 0 && in_gate(h.pos)) amount = std::max(1, amount * (100 - config_.scenery.gate_cut_pct) / 100);
     h.since_hurt = 0;
     h.regen_acc = 0;
     h.hp -= amount;
@@ -1157,6 +1167,7 @@ void Sim::tick_buildings(float dt) {
             if (b.kleos_in <= 0) {
                 b.kleos_in += kStandardKleosPeriod;
                 add_kleos(Faction::Sparta, 1, KleosFrom::Holdings);
+                if (b.owner < players_.size()) standard_pays(b);
             }
             continue;
         }
@@ -1166,7 +1177,7 @@ void Sim::tick_buildings(float dt) {
             Hero* target = nullptr;
             float best = config_.tower.range;
             for (auto& [hid, h] : heroes_) {
-                if (!h.alive || !at_arms(b.owner, h.owner)) continue;
+                if (!h.alive || !at_arms(b.owner, h.owner) || relic_blesses(h.owner)) continue;  // Troy would not loose on its own goddess
                 const float d = distance(h.pos, b.pos);
                 if (d >= best) continue;
                 const Vec2 dir = normalized(h.pos - b.pos);
@@ -1256,6 +1267,14 @@ void Sim::tick_buildings(float dt) {
         pact_progress(b.owner, PactTask::Raise);
         units_[u.id] = u;
         b.queue.pop_front();
+        // The relic in Thebes: every soldier comes up with a twin, while there is room (not the bronze-fed heavies).
+        const bool soldier = u.kind != UnitKind::Worker && u.kind != UnitKind::Trader && price_of(u.kind, false).adamant == 0;
+        if (soldier && b.owner < players_.size() && players_[b.owner].faction == Faction::Thebes && relic_blesses(b.owner) && population(b.owner) < population_cap(b.owner)) {
+            Unit twin = u;
+            twin.id = new_id();
+            emit({Event::Type::UnitSown, twin.id, b.owner, twin.pos, {}, int(twin.kind)});
+            units_[twin.id] = twin;
+        }
         b.sow_left = 0;
         if (b.rallies) {  // the order its owner would give: a Worker rallied onto a yard or mine with room goes to work there
             Command walk;
@@ -1280,8 +1299,13 @@ int Sim::workers_at(const Node& n) const { return workers_on(n.id, n.pos, kMineR
 
 float Sim::bronze_income() const {
     float income = config_.economy.tiered ? config_.economy.base_bronze : kBaseBronzePerSecond;
-    for (const auto& [id, n] : nodes_)
-        if (n.owner == Faction::Thebes) income += config_.economy.bronze_per_worker * float(std::min(workers_at(n), kWorkersPerMine));
+    for (const auto& [id, n] : nodes_) {
+        if (n.owner != Faction::Thebes) continue;
+        float held = 1.0f;  // a Standard planted by the mine stops half of what comes out of it
+        for (const auto& [bid, b] : buildings_)
+            if (b.kind == BuildingKind::Standard && b.hp > 0 && distance(b.pos, n.pos) <= kStandardMineM) held = 0.5f;
+        income += held * config_.economy.bronze_per_worker * float(std::min(workers_at(n), kWorkersPerMine));
+    }
     return harvest_left_ > 0 ? income * float(config_.gods.harvest_income_pct) / 100.0f : income;
 }
 

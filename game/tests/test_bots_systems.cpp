@@ -21,7 +21,7 @@ TEST(bots_every_seat_touches_its_systems_in_a_full_match) {
     // A single match is luck: one change to the event deck or another compiler's rounding sends it down a different course,
     // in which some seat never gets round to something. So a system counts as used if any of these matches saw it used.
     bool walked = false, spent = false, bought_any = false, traded = false, cast_widely = false, sailed = false;
-    for (const uint32_t seed : {5u, 3u, 9u}) {
+    for (const uint32_t seed : {5u, 3u, 9u, 10u, 8u}) {
     if (walked && spent && bought_any && traded && cast_widely && sailed) break;
     cfg.weapon_seed = seed;
     Sim sim(map, cfg);

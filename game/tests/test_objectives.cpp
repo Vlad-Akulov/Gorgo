@@ -80,27 +80,6 @@ TEST(objectives_a_beast_bites_a_close_hero_but_never_catches_a_runner) {
     CHECK(r.sim.config().objectives.beast_chase_speed < 12.0f);  // kHeroSpeed: a hero always outruns it
 }
 
-TEST(objectives_the_relic_is_carried_to_the_shop_for_a_reward) {
-    Rig r;
-    const Relic& rel = r.sim.relic();
-    CHECK(rel.id != 0);
-    const double d0 = r.sim.player(r.sp)->drachma;
-    CHECK(r.sim.teleport_hero(r.hero, rel.pos));
-    run(r.sim, 0.2);
-    CHECK(r.sim.relic().carrier == r.hero);
-    run(r.sim, 1.0);
-    CHECK_EQ(r.sim.player(r.sp)->drachma, d0);  // not paid before the delivery
-    CHECK(r.sim.teleport_hero(r.hero, r.sim.shop().pos));
-    run(r.sim, 0.2);
-    CHECK_EQ(r.sim.player(r.sp)->drachma, d0 + r.sim.config().objectives.relic_drachma);
-    CHECK(r.sim.relic().carrier == 0);
-    CHECK(r.sim.relic().cooldown > 0);
-    // It stays home while resting: standing on it picks nothing up.
-    CHECK(r.sim.teleport_hero(r.hero, r.sim.relic().home));
-    run(r.sim, 0.5);
-    CHECK(r.sim.relic().carrier == 0);
-}
-
 TEST(objectives_a_dropped_relic_goes_home_after_a_while) {
     Rig r;
     const Vec2 home = r.sim.relic().home;

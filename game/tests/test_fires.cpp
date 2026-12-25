@@ -63,7 +63,7 @@ TEST(athenian_and_corinthian_fighters_put_a_fire_out_and_everyone_earns_again) {
         r.run(8);
         CHECK(!r.sim.all_fires_lit());
         CHECK(!r.sim.beacons()[0].lit);
-        CHECK_EQ(r.sim.kleos(k ? Faction::Merchants : Faction::Athens), r.sim.config().trade.beacons.douse_kleos);
+        CHECK_EQ(r.sim.kleos(k ? Faction::Merchants : Faction::Athens), r.sim.config().trade.beacons.douse_kleos + (k ? 0 : r.sim.config().trade.douse_athens_kleos));  // (Athens sing of it)
     }
 }
 

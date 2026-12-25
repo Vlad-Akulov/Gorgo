@@ -224,6 +224,7 @@ void Sim::apply_weapon_hit(Unit& u, const WeaponDef& w, int dmg, Vec2 dir, uint8
         case WeaponEffect::Heavy: knock += kHeavyKnock, u.stun = std::max(u.stun, kHeavyStun); break;
         default: break;
     }
+    if (owner < players_.size() && players_[owner].brand > 0) u.burn = kBurnSeconds, u.burn_owner = owner;
     if (knock > 0) {
         const Vec2 from = u.pos;
         u.pos = slide(u.pos, dir * knock, stats_of(u.kind).radius);
@@ -250,7 +251,7 @@ void Sim::strike_beast(uint32_t id, const WeaponDef& w, int damage, Vec2 dir, ui
         if (w.effect == WeaponEffect::Thirst) slake(owner);
         return;
     }
-    if (w.effect == WeaponEffect::Burn) b.burn = kBurnSeconds, b.burn_owner = owner;
+    if (w.effect == WeaponEffect::Burn || (owner < players_.size() && players_[owner].brand > 0)) b.burn = kBurnSeconds, b.burn_owner = owner;
     if (w.effect == WeaponEffect::Chill) b.chill = kChillSeconds;
     if (w.effect == WeaponEffect::Heavy && b.kind != kHydra) {  // knocked back and off its stride: a rush it was gathering is lost
         if (!in_maze(b.pos)) b.pos = map_->move_and_slide(b.pos, dir * (kHeavyKnock * 0.5f), kBeastGirth);
@@ -341,7 +342,7 @@ void Sim::swing_weapon(Hero& h, const WeaponDef& w) {
                                                                               b.kind == kHydra ? hydra_head_toward(b, h.pos, dir) : -1);
         if (below && boss_.alive && boss_.hp > 0 && in_arc(boss_.pos, 0.9f)) hit_boss(amount, h.owner);
         for (auto& [id, b] : buildings_)
-            if (b.hp > 0 && b.faction == Faction::Thebes && !friendly(h.owner, b.owner) && in_arc(b.pos, 2.0f)) damage_building(b, amount, h.owner);
+            if (b.hp > 0 && b.faction == Faction::Thebes && !friendly(h.owner, b.owner) && in_arc(b.pos, 2.0f)) damage_building(b, amount * (100 - tuning::kBuildingArmourPct) / 100, h.owner);
     };
     strike(damage);
     if (blessed(h.owner, PactBoon::ExtraShot)) {  // Artemis' Hunt for a blade: a second cut follows at half the strength
@@ -473,7 +474,7 @@ void Sim::tick_projectiles(float dt) {
             for (auto& [id, b] : buildings_) {
                 if (b.hp <= 0 || b.faction != Faction::Thebes || friendly(p.owner, b.owner) || p.z - map_->ground_height(b.pos) > 5.0f) continue;
                 if (distance(b.pos, p.pos) > 2.2f) continue;
-                damage_building(b, p.damage * (100 - tuning::kBuildingRangedArmourPct) / 100, p.owner);  // blades hit in full
+                damage_building(b, p.damage * (100 - tuning::kBuildingArmourPct) / 100, p.owner);
                 done = true, what = 4;
                 break;
             }

@@ -798,19 +798,21 @@ func _test_merchants() -> void:
 		click(_symbol(menu, str(row[1]).split("  ")[0]), "%s: %s" % row.slice(0, 2))
 		expect("%s row '%s' sends its order" % row.slice(0, 2), sent_cmd(row[2]))
 	view.inspected = {}
-	var caravans := _own(7)
+	var caravans: Array = []
 	for i in 3000:  # (the bot may have spent the purse before the seat was taken: a ship brings more home)
+		caravans = _own(7)
 		if not caravans.is_empty():
-			break
+			view.selected.clear()
+			view.selected[caravans[0]] = true
+			await frames(3)
+			if view.ents.has(caravans[0]):
+				break
+			caravans = []  # the bot Spartan cut it down at the counter: raise another
 		if i % 40 == 0:
 			view.net.send_command({"t": "cmd", "type": "trade", "act": 5, "a": 0.0, "b": 0.0})
 		await frames(1)
-		caravans = _own(7)
 	expect("a caravan to send", not caravans.is_empty())
 	if not caravans.is_empty():
-		view.selected.clear()
-		view.selected[caravans[0]] = true
-		await frames(3)
 		var routes: Control = view.hud.get_node("RoutePanel")
 		expect("a picked caravan shows the route panel", routes.visible)
 		press(KEY_S, {"type": "stop"}, "S stops the picked caravan instead of sending a ship")
@@ -898,8 +900,12 @@ func _test_sparta() -> void:
 		expect("%s moves" % OS.get_keycode_string(code), view._read_input()[moves[code][0]] == moves[code][1])
 		hold(code, false)
 	hold(KEY_R, true)
-	expect("R does nothing now", view._read_input()["b"] == 0)
+	expect("R sends nothing to the server", view._read_input()["b"] == 0)
+	await frames(20)
+	expect("R raises Apollo's arrow", view._arrow.raised())
 	hold(KEY_R, false)
+	await frames(20)
+	expect("letting go lowers it", not view._arrow.raised())
 	for code in bits:
 		hold(code, true)
 		expect("%s does its action" % OS.get_keycode_string(code), view._read_input()["b"] == bits[code])
@@ -933,7 +939,7 @@ func _test_sparta() -> void:
 	expect("the trading screen fits the window", view.get_viewport().get_visible_rect().encloses(shop._center.get_child(0).get_global_rect()))
 	for want in [["SellAll", {"type": "sell"}], ["SellGoods", {"type": "sell"}], ["Sell_pelts_Athens", {"type": "sell", "pelts": net.FACTION_ATHENS}],
 			["Sell_adamant_Thebes", {"type": "sell", "adamant": net.FACTION_THEBES}], ["Buy_1", {"type": "buy", "item": 1}],
-			["Weapon_2", {"type": "buy", "item": 23}], ["Reroll", {"type": "buy", "item": 24}]]:
+			["Weapon_2", {"type": "buy", "item": 23}], ["Reroll", {"type": "buy", "item": 24}], ["Standard", {"type": "buy", "item": 25}]]:
 		var found: Array = shop.find_children(want[0], "Button", true, false)
 		sent.clear()
 		if found.size() == 1 and not found[0].disabled:

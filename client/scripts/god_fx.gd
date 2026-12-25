@@ -12,24 +12,23 @@ const LODE_KIND := 19  # ore laid bare by a cleaved pass
 
 ## power id -> [name, colour]
 const POWERS := {
-	1: ["LAME FOOT", Color(0.62, 0.35, 0.95)],
-	2: ["BAD HARVEST", Color(0.75, 0.55, 0.2)],
-	3: ["MARKET FEVER", Color(0.95, 0.75, 0.2)],
-	4: ["EARTHQUAKE", Color(0.95, 0.55, 0.2)],
-	5: ["A BEAST IS CALLED", Color(0.9, 0.2, 0.15)],
-	6: ["STILLNESS", Color(0.7, 0.75, 0.85)],
-	7: ["THE BEASTS ARE ROUSED", Color(0.9, 0.35, 0.2)],
-	8: ["THE MINOTAUR WAKES", Color(0.85, 0.15, 0.1)],
-	9: ["PLAGUE", Color(0.45, 0.9, 0.25)],
-	10: ["THE SHRINES ARE SEALED", Color(0.6, 0.65, 0.75)],
-	11: ["THUNDERBOLT", Color(0.3, 0.55, 1.0)],
-	15: ["A GIANT DESCENDS", Color(1.0, 0.3, 0.2)],
-	16: ["A GIANT DESCENDS", Color(1.0, 0.3, 0.2)],
-	19: ["THE EARTH HEAVES", Color(0.8, 0.65, 0.45)],
-	20: ["WATERS ARE COMING", Color(0.25, 0.65, 0.95)],
-	21: ["THE MOUNTAIN SPLITS", Color(0.95, 0.75, 0.4)],
-	22: ["THE LABYRINTH TURNS", Color(0.75, 0.6, 0.9)],
-	23: ["THE GROUND WILL OPEN", Color(0.55, 0.3, 0.75)],
+	1: ["HEPHAESTUS' LAME FOOT", Color(0.62, 0.35, 0.95)],
+	2: ["DEMETER'S BAD HARVEST", Color(0.75, 0.55, 0.2)],
+	3: ["HERMES' MARKET FEVER", Color(0.95, 0.75, 0.2)],
+	4: ["POSEIDON'S EARTHQUAKE", Color(0.95, 0.55, 0.2)],
+	5: ["ARTEMIS CALLS A BEAST", Color(0.9, 0.2, 0.15)],
+	6: ["THE STILLNESS OF HYPNOS", Color(0.7, 0.75, 0.85)],
+	7: ["PAN ROUSES THE BEASTS", Color(0.9, 0.35, 0.2)],
+	8: ["POSEIDON'S BULL WAKES", Color(0.85, 0.15, 0.1)],
+	10: ["THE PLYNTERIA CLOSES THE SHRINES", Color(0.6, 0.65, 0.75)],
+	11: ["ZEUS' THUNDERBOLT", Color(0.3, 0.55, 1.0)],
+	15: ["GAIA SENDS A GIANT", Color(1.0, 0.3, 0.2)],
+	16: ["GAIA SENDS A GIANT", Color(1.0, 0.3, 0.2)],
+	19: ["GAIA HEAVES THE EARTH", Color(0.8, 0.65, 0.45)],
+	20: ["ACHELOUS LOOSES A RIVER", Color(0.25, 0.65, 0.95)],
+	21: ["POSEIDON SPLITS THE MOUNTAIN", Color(0.95, 0.75, 0.4)],
+	22: ["HECATE TURNS THE LABYRINTH", Color(0.75, 0.6, 0.9)],
+	23: ["HADES OPENS THE GROUND", Color(0.55, 0.3, 0.75)],
 }
 
 var _ground: Callable  # (x, y) -> terrain height
@@ -885,7 +884,6 @@ func _on_event(ev: Dictionary) -> void:
 		6: _still(at)
 		7: _rouse()
 		8, 22: _minotaur(at)  # (both stir what is below: the gates show it)
-		9: _plague(at)
 		10: _seal(at)
 		20: _splash(at, maxf(radius, 6.0))
 		23: _swallow(at, maxf(radius, 6.0))
@@ -1063,18 +1061,6 @@ func _minotaur(at: Vector2) -> void:
 		_shock(p, 9.0, Color(0.85, 0.15, 0.1, 0.9), 0.9)
 		_light(p, Color(1.0, 0.25, 0.1), 1.6)
 		_jolt(p, 1.1, 60.0)
-
-
-## Plague: a green reek settles on every soldier, thick with flies.
-func _plague(at: Vector2) -> void:
-	for p: Vector2 in _targets("units", at, 40):
-		for i in 3:
-			var reek := _part(_sphere(randf_range(0.7, 1.2), 8), Color(0.35, 0.75, 0.2, 0.3), _ground_at(_around(p, 0.9), randf_range(0.5, 1.7)))
-			_bit(reek, randf_range(2.6, 3.8), Vector3(randf_range(-0.4, 0.4), 0.25, randf_range(-0.4, 0.4)), 0.0, 0.25)
-		for i in 5:
-			var fly := _box(_ground_at(_around(p, 1.4), randf_range(1.0, 2.6)), Vector3.ONE * 0.11, Color(0.05, 0.07, 0.02))
-			_bit(fly, randf_range(1.8, 3.0), Vector3(randf_range(-2, 2), randf_range(-0.8, 0.8), randf_range(-2, 2)))
-	_finish(at, Color(0.45, 0.9, 0.25))
 
 
 ## The shrines are sealed: a ring of stone falls over each.

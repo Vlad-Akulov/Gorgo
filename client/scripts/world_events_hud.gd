@@ -3,14 +3,16 @@ extends CanvasLayer
 ## line that says what happened and then what *your* seat can do about it, and the time left. Nothing floats over the
 ## middle of the view. The same text for every view, so it is an autoload.
 
+const Holy := preload("res://scripts/holy.gd")
+const Scenery := preload("res://scripts/scenery.gd")
 const NAMES := {
-	1: "WOLF PACK", 2: "FALLEN STAR", 3: "FESTIVAL OF THE GODS", 5: "SEA STORM",
-	6: "DOWNPOUR", 8: "FAIR AT THE PORT", 10: "BLOOD MOON",
-	12: "FAVOR OF OLYMPUS", 13: "TREMORS", 14: "POSEIDON'S WRATH", 15: "CIRCE'S DRAUGHT", 16: "THE GORGON'S GAZE", 17: "THE RESTLESS DEAD", 18: "DIONYSUS' REVEL", 19: "PROMETHEUS' FIRE", 20: "BOREAS' WINTER",
-	21: "APOLLO'S PLAGUE", 22: "THE OLYMPIC TRUCE",
+	1: "ARES' WOLF PACK", 2: "SELENE'S MOONSTONE", 3: "FESTIVAL OF HESTIA", 5: "POSEIDON'S STORM",
+	6: "ZEUS' DOWNPOUR", 8: "HERMES' FAIR", 10: "HECATE'S BLOOD MOON",
+	12: "THE HECATOMB", 13: "POSEIDON'S TREMORS", 14: "POSEIDON'S WRATH", 15: "CIRCE'S DRAUGHT", 16: "ATHENA'S GORGON", 17: "HADES' RESTLESS DEAD", 18: "DIONYSUS' REVEL", 19: "PROMETHEUS' FIRE", 20: "BOREAS' WINTER",
+	21: "APOLLO'S PLAGUE", 22: "ZEUS' OLYMPIC TRUCE",
 }
 const IconButton := preload("res://scripts/ui/icon_button.gd")
-const SYMBOLS := {1: "hounds", 2: "comet", 3: "offering", 5: "storm", 6: "rain", 8: "exchange", 10: "moon", 12: "temple", 13: "quake", 14: "storm", 15: "hounds", 16: "moon", 17: "swords", 18: "grain", 19: "comet", 20: "storm", 21: "temple", 22: "offering"}
+const SYMBOLS := {1: "hounds", 2: "moon", 3: "offering", 5: "storm", 6: "rain", 8: "exchange", 10: "moon", 12: "temple", 13: "quake", 14: "storm", 15: "hounds", 16: "moon", 17: "swords", 18: "grain", 19: "comet", 20: "storm", 21: "temple", 22: "offering"}
 const COLORS := {
 	1: Color(1.0, 0.45, 0.35), 2: Color(0.55, 0.9, 1.0), 3: Color(1.0, 0.85, 0.4), 5: Color(0.6, 0.7, 1.0),
 	6: Color(0.55, 0.75, 0.95), 8: Color(1.0, 0.9, 0.55), 10: Color(1.0, 0.3, 0.3),
@@ -19,29 +21,29 @@ const COLORS := {
 	21: Color(0.7, 0.85, 0.3), 22: Color(0.95, 0.95, 0.8),
 }
 const WHAT := {
-	1: "Wolves have come down on the open country.",
-	2: "A star has fallen; the crater holds a prize.",
-	3: "The shrines are blessed: they pay double.",
-	5: "A storm has shut the port: nothing sells there.",
-	6: "Heavy rain: troops and beasts wade, but not the Spartan.",
-	8: "A fair at the port: every sale there pays double.",
-	10: "A blood moon: beasts bite harder and pay a double bounty.",
-	12: "Olympus is generous: god powers cost half.",
-	13: "The earth shakes: watch for the marked ground and get out of it.",
+	1: "Ares looses his wolves on the open country.",
+	2: "A piece of Selene's moon, hard as adamant, has broken off and fallen. Whoever claims it takes a bar of adamantium.",
+	3: "Hestia's feast: her hearth burns at every shrine, and they pay double.",
+	5: "Poseidon's storm has shut the port: nothing sells there.",
+	6: "Zeus sends rain: troops and beasts wade, but not the Spartan.",
+	8: "Hermes holds a fair at the port: every sale there pays double.",
+	10: "Hecate reddens the moon: beasts bite harder and pay a double bounty.",
+	12: "A hecatomb: a hundred oxen go up in smoke and Olympus grows strong on it. God powers cost half.",
+	13: "Poseidon shakes the earth: watch for the marked ground and get out of it.",
 	14: "Poseidon splits the land: when the time runs out the marked ground becomes river, for the rest of the match. Cross at the fords.",
 	15: "Circe has poisoned the wells: ten seconds after this began, everyone becomes a pig for fifty seconds and monsters come to feed. Pigs cannot fight or work, only run.",
-	16: "The Gorgon is waking. When the eye above opens, whatever is moving turns to stone.",
-	17: "Everyone who has died is standing up where they fell. Bones show the places; in twelve seconds they rise and hunt the living for a minute.",
+	16: "Athena's curse, the Gorgon, is waking. When the eye above opens, whatever is moving turns to stone.",
+	17: "Hades lets the dead back to where they fell. Bones show the places; in twelve seconds their shades rise and hunt the living for a minute.",
 	18: "Dionysus pours for everyone: in ten seconds all are drunk for forty-five, staggering and swinging at whoever stands beside them, friend or foe.",
 	19: "Fire has been stolen: in ten seconds the woods catch. It spreads, sparks fly near your people, and what burns is bare for the rest of the match.",
 	20: "The north wind is coming: in twelve seconds, whoever is away from a building or a shrine freezes, for a minute.",
 	21: "Apollo's arrows carry sickness: in ten seconds one in three of every side, and the Spartan, begin to waste away. Only another faction cures them, at a building of theirs (or Corinth's counter, or the Spartan's camp), and only while that faction holds you a friend (` sets it). The host earns Kleos.",
-	22: "The Games: in ten seconds every weapon hangs for a minute and sales at the port and the posts pay double. Nothing attacks on its own. Whoever strikes anyway pays Kleos to the struck and loses the protection; those who keep the oath are rewarded at the end.",
+	22: "Zeus calls the Games: in ten seconds every weapon hangs for a minute and sales at the port and the posts pay double. Nothing attacks on its own. Whoever strikes anyway pays Kleos to the struck and loses the protection; those who keep the oath are rewarded at the end.",
 }
 ## What each kind of seat can do about it: [Spartan seats, Thebes, anyone else (Merchants, spectators), Athens].
 const TIPS := {
 	1: ["Hunt them for the bounty before they reach the roads.", "Keep Traders and workers away from the pack.", "Wolves threaten caravans and Traders; the Gods can rouse them further.", "Hold your Traders close; Pikemen can guard the road."],
-	2: ["Be first to the crater alone: Drachma and Kleos.", "Hold the crater with three units and no hero: silver.", "Sell to whoever wins it.", "Three Pikemen with no hero nearby can hold the crater: silver."],
+	2: ["Be first to the crater: a bar of adamantium, Drachma and Kleos.", "Hold the crater with three units, no hero and no Athenians: a bar and silver.", "Sell to whoever wins it.", "Hold the crater with three units, no hero and no Thebans: a bar and silver."],
 	3: ["Take shrines now: double Drachma and Kleos.", "The Spartan will race the shrines: set a trap.", "Watch who takes them: they will have money to spend.", "The hero will be busy at the shrines: a safe time to move Grain."],
 	5: ["Keep your goods; the dock is shut until it passes.", "Traders wait at the port; hold them back or guard them.", "Ships and caravans cannot sell at the port.", "Feed the Workshop instead: Arms still sell to Thebes."],
 	6: ["They are slow and you are not: raid now.", "Your troops wade: pull back or bunch up.", "Everyone wades: expect slow roads.", "Your Traders wade: guard them from the Spartan."],
@@ -52,7 +54,7 @@ const TIPS := {
 	14: ["Pick your side of the river now. A ford is the only way over, and every soldier must use one too.", "Get your army to the side you want it on. Fords are where your Traders can be ambushed.", "Your caravans must go round by the fords: guard them there.", "Get your people to the side you want them on. Guard the fords."],
 	15: ["As a pig you can only run and jump. Keep moving until it wears off.", "Keep your pigs moving away from the monsters. Standing still gets them eaten.", "Run your caravans' pigs from the monsters.", "Keep your pigs moving away from the monsters. Standing still gets them eaten."],
 	16: ["Stand still while the eye is open. Looking around is safe.", "When the eye stirs, select your people and press S: they hold, then carry on with their orders.", "When the eye stirs, select your guards and press S.", "When the eye stirs, select your people and press S: they hold, then carry on with their orders."],
-	17: ["They are slow and you are not. A javelin or two puts one down.", "Pull your Workers and Traders back to your fighters before the bones stand.", "Keep your caravans by their guards.", "Pull your villagers and Traders back to your fighters before the bones stand."],
+	17: ["They are slow and you are not. A javelin or two puts one down.", "Pull your Workers and Traders back to your fighters before the shades rise.", "Keep your caravans by their guards.", "Pull your villagers and Traders back to your fighters before the shades rise."],
 	18: ["Your feet wander. Their soldiers are beating each other: a good time to pick off the hurt.", "Spread your people out: only those standing apart are safe.", "Spread your guards out: only those standing apart are safe.", "Spread your people out: only those standing apart are safe."],
 	19: ["Watch where you step. The woods you hid in will be gone.", "Move your people off any burning ground, and off the woods.", "Keep your caravans out of the woods.", "Move your people off any burning ground, and off the woods."],
 	20: ["Stay by a shrine or a building until it passes.", "Bring your people home, or to a shrine, before it strikes.", "Bring your caravans and guards to the counter or a shrine.", "Bring your people home, or to a shrine, before it strikes."],
@@ -66,7 +68,14 @@ const BEGUN := {18: "The revel has begun: keep clear of one another", 19: "The w
 var _ambience: CanvasLayer  # its weather and light (event_ambience.gd)
 var _banner: VBoxContainer
 var _fires: Label  # the standing line while all the watch-fires burn
+var _sites_said := {}
+const Sites := preload("res://scripts/sites.gd")
+const Relic := preload("res://scripts/relic.gd")
+var _relic := []  # [state, faction, being taken] as last seen, to say when it changes
 var fires_lit := false
+var banners_up := false  # all three Standards planted: only the Spartan earns
+var _claimed := {}  # planted Standards already spoken of
+var _banner_state := -1  # where the Spartan's next Standard is, to say so when it changes
 var _icon: Button    # the event's symbol; its pop-up says what it is and what your seat can do about it
 var _about := {}     # what that pop-up says
 var warning_up := false  # a god power's warning is on screen (god_fx.gd): only urgent news shows beside it
@@ -96,7 +105,7 @@ const URGENT := 2
 const LAST_SECS := 120          # the clock warning
 const CLOSE_PCT := 80           # a side this far to the goal is announced, once
 const RACE := [["Sparta", "sparta", 1], ["Thebes", "thebes", 2], ["Athens", "athens", 8], ["Corinth", "merchants", 5]]
-const DOCTRINE_NAMES := ["", "Phalanx", "Sappers", "Hounds", "Hecatomb", "Smugglers"]
+const DOCTRINE_NAMES := ["", "Phalanx", "Sappers", "Hounds", "First Fruits", "Smugglers"]
 const STRATAGEM_NAMES := {6: "Megarian Decree", 7: "Public Porters", 8: "Arms Convoy"}  # Athens' (athens.h)
 
 
@@ -211,7 +220,7 @@ func _on_event(ev: Variant) -> void:
 			_say(BEGUN[kind], COLORS[kind], URGENT)
 		3 when kind == 2:
 			var side := int(ev.get("b", 0))
-			_say("The fallen star is taken by %s" % str(SIDES.get(side, "")), COLORS[kind], 1 if side == int(Net.me_faction) else 0)
+			_say("Selene's moonstone is taken by %s" % str(SIDES.get(side, "")), COLORS[kind], 1 if side == int(Net.me_faction) else 0)
 
 
 func _on_cue(ev: Dictionary) -> void:
@@ -313,6 +322,22 @@ func _on_cue(ev: Dictionary) -> void:
 				_say("A Corinthian ship brought you %s" % what, gold)
 			elif f == Net.FACTION_MERCHANTS:
 				_say("Your ship landed %s for %s: +8 Kleos" % [what, "Thebes" if a == 1 else "Athens"], gold)
+		"blessing":
+			if mine:
+				_say("%s blesses you for a minute: %s" % [Holy.god(value), Holy.gift(value)], gold)
+		"fire_spoils":
+			if mine:
+				var got: String = {Net.FACTION_SPARTA: "a burning brand: your javelins set alight for %d s", Net.FACTION_ATHENS: "Athens sing of it: +%d Kleos", Net.FACTION_MERCHANTS: "you sell the ash: +%d Silver"}.get(f, "")
+				if got != "":
+					_say("The watch-fire is out. " + got % value, gold)
+		"riddle":
+			var ours := mine or int(ev.get("b", -1)) == Net.me_player
+			_say("The riddle stones answer %s with %s" % ["you" if ours else "a rival", Holy.answer(value)], gold if ours else red)
+		"scenery":
+			if mine:
+				_say(Scenery.got(value, f), gold)
+				if f == Net.FACTION_SPARTA and value & 15 == Scenery.TOWER:  # he has no map: say what the view shows
+					get_tree().create_timer(0.7).timeout.connect(_tower_report.bind(Vector2(float(ev.get("x", 0)), float(ev.get("y", 0))), gold))
 		"offering":
 			if mine:
 				_say("Delphi accepts your offering: +%d Kleos" % value, gold)
@@ -613,7 +638,51 @@ func _watch_hydra(w: Dictionary) -> void:
 	_say("The Hydra has woken %s." % _which_way(at), Color(0.6, 1.0, 0.55), URGENT)
 
 
+## Which way and near what: for a Spartan, who has no map to look on.
+func whereabouts(at: Vector2) -> String:
+	var path := ProjectSettings.globalize_path("res://").path_join("../maps/%s.json" % str(Net.map_name))
+	var map = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+	return "%s, %s" % [_which_way(at), Sites.near(at, Net.world, map if map is Dictionary else {})]
+
+
+## Say once, as each place he is sent to appears, which light to walk toward.
+func _watch_sites(w: Dictionary) -> void:
+	if int(Net.me_faction) != Net.FACTION_SPARTA or w.is_empty() or get_viewport().get_camera_3d() == null:
+		return
+	var live := {}
+	for s: Dictionary in Sites.spartan(w, Net.me_player):
+		var key := str(s.key)
+		live[key] = true
+		if _sites_said.has(key):
+			continue
+		if key.begins_with("work"):
+			_say("Your great work's shrine is %s. Hold R: Apollo's arrow points the way" % whereabouts(s.at), Color(1.0, 0.8, 0.35), URGENT)
+		elif key.begins_with("star"):
+			_say("The moonstone fell %s. Hold R: Apollo's arrow points to it" % whereabouts(s.at), Color(0.85, 0.92, 1.0), URGENT)
+		elif not fires_lit:  # (with all of them lit, the standing line says it)
+			_say("A watch-fire burns %s (hold R)" % whereabouts(s.at), Color(1.0, 0.55, 0.35))
+	_sites_said = live
+
+
 ## From the Spartan's own eyes; on the map (north is up) for everyone else.
+## From a climbed tower: where the most soldiers are, out past what he could see on foot.
+func _tower_report(tower: Vector2, color: Color) -> void:
+	var best := Vector2.ZERO
+	var most := 0
+	var units: Array = Net.world.get("units", [])
+	for u in units:
+		var at := Vector2(float(u[1]), float(u[2]))
+		if at.distance_to(tower) > 220.0:  # SceneryConfig::spartan_view_m
+			continue
+		var n := 0
+		for v in units:
+			n += 1 if at.distance_to(Vector2(float(v[1]), float(v[2]))) <= 20.0 else 0
+		if n > most:
+			most = n
+			best = at
+	_say("Nobody moves in sight of the tower" if most == 0 else "From the tower: %d of their people %s, %d m off" % [most, _which_way(best), roundi(best.distance_to(tower))], color)
+
+
 func _which_way(at: Vector2) -> String:
 	var cam := get_viewport().get_camera_3d()
 	if _seat_group() == 0 and cam != null:
@@ -645,10 +714,10 @@ func _map_middle() -> Vector2:
 ## go while it lasts, and when it ends.
 ## The Spartan sees only his own pacts, so he is told when a city takes up a great work and when it gets it: some of
 ## them are turned on him. (Boons number as PactBoon; the great works are 9 to 20.)
-const WORKS := {9: ["The Builders' Road", "their dead now refund their cost"], 10: ["Ares' Sure Bolts", "their ballistas reach twice as far and their bolts follow you. Your shield still stops them"],
-	11: ["Hermes' Sandals", "everyone of theirs walks faster"], 12: ["The Cyclopes' Oath", "two Cyclopes now stand guard for them"],
-	14: ["The Long Walls", "a wall with four gates rises round their city"], 15: ["Sisyphus' Trick", "their hired blades come back after they fall"],
-	18: ["Dragon's Teeth", "every soldier they kill rises as one of theirs"], 19: ["Demeter's Bounty", "their Farms and Workshops now work by themselves"],
+const WORKS := {9: ["Hades' Commission", "their dead now refund their cost"], 10: ["Ares' Sure Bolts", "their ballistas reach twice as far and their bolts follow you. Your shield still stops them"],
+	11: ["Hermes' Sandals", "everyone of theirs walks faster"], 12: ["Hephaestus' Cyclopes", "two Cyclopes now stand guard for them"],
+	14: ["Athena's Long Walls", "a wall with four gates rises round their city"], 15: ["Thanatos in Chains", "their hired blades come back after they fall"],
+	18: ["Ares' Dragon Teeth", "every soldier they kill rises as a shade of theirs"], 19: ["Demeter's Bounty", "their Farms and Workshops now work by themselves"],
 	20: ["Hermes' Monopoly", "every sale the cities make now pays them too"]}
 
 
@@ -681,6 +750,70 @@ func _watch_works(w: Dictionary) -> void:
 			_say("%s has finished %s: %s" % [side, WORKS[boon][0], WORKS[boon][1]], Color(1.0, 0.45, 0.35), URGENT)
 
 
+func _watch_standards(objectives: Array) -> void:
+	var f := int(Net.me_faction)
+	var up := 0
+	for o in objectives:
+		if int(o[1]) == 33 and int(o[5]) == 1:
+			up += 1
+	if (up >= 3) != banners_up:
+		banners_up = up >= 3
+		if banners_up:
+			Sfx.play("event_horn", null, 3.0)
+			_say("ALL THREE STANDARDS STAND: only you earn Kleos until one is taken" if f == Net.FACTION_SPARTA else "ALL THREE STANDARDS STAND: only Sparta earns Kleos until one is taken", Color(1.0, 0.45, 0.3), URGENT)
+		else:
+			_say("A Standard is down: everyone earns Kleos again", Color(1.0, 0.85, 0.45), URGENT)
+	if f != Net.FACTION_SPARTA:
+		return
+	for o in objectives:
+		if int(o[1]) == 33 and int(o[5]) == 1 and not _claimed.has(int(o[0])):
+			_claimed[int(o[0])] = true
+			var held := (int(o[6]) >> 4) & 3
+			if held > 0:
+				_say(["", "Your Standard holds the mine: half its silver stops, and you are paid", "Your Standard holds the trade post: Traders passing pay you a toll", "Your Standard stands over a town: they pay you tribute"][held], Color(1.0, 0.75, 0.5))
+	var me = Net.world.get("me", null)
+	if not me is Dictionary:
+		return
+	var state := (int(me.get("standards", 0)) >> 2) & 7
+	if state != _banner_state and _banner_state >= 0 and state > 0:
+		_say(["", "Your Standard is on its way to the dock", "Your Standard has landed at the dock", "You take up your Standard: E plants it", "Your Standard lies where you fell"][state], Color(1.0, 0.75, 0.5))
+	_banner_state = state
+
+## News of the Palladium: who has it now, what that gives them, and a warning while yours is being taken.
+func _watch_relic(objectives: Array) -> void:
+	var rows := objectives.filter(func(o: Array) -> bool: return int(o[1]) == Relic.KIND)
+	if rows.is_empty():
+		return
+	var o: Array = rows[0]
+	var now := [int(o[5]), int(o[6]), int(o[4]) > 0]
+	var was: Array = _relic
+	_relic = now
+	if was.is_empty() or was == now:
+		return
+	var f := int(Net.me_faction)
+	var state: int = now[0]
+	var side: int = now[1]
+	var mine: bool = side == f
+	var who: String = Relic.SIDES.get(side, "Somebody")
+	if state == was[0] and side == was[1]:
+		if now[2] and mine and state == Relic.HOME:
+			Sfx.play("palladium", null, 2.0)
+			_say("Someone is taking your Palladium: get a fighter to it", Color(1.0, 0.45, 0.35), URGENT)
+		return
+	Sfx.play("palladium", null, 0.0)
+	var boon: String = Relic.BOONS.get(side, "")
+	var col := Color(0.55, 0.95, 1.0) if mine or state == Relic.LOOSE else Color(1.0, 0.55, 0.4)
+	match state:
+		Relic.LOOSE:
+			_say("The Palladium lies free: send someone to pick it up", col, URGENT)
+		Relic.HERO:
+			_say(("The Palladium is yours: %s. Keep it, or give it to a city at the Exchange" if mine else "The Spartan has the Palladium: %s. Cut him down to free it") % boon, col, URGENT)
+		Relic.BEARER:
+			_say("Your soldier has the Palladium: bring it home, and %s" % boon if mine else "%s are carrying the Palladium home: cut down the bearer to stop them" % who, col, URGENT)
+		Relic.HOME:
+			_say("The Palladium is in your keeping: %s. Guard it" % boon if mine else "%s hold the Palladium: %s. Stand at it unguarded to take it" % [who, boon], col, URGENT)
+
+
 func _watch_fires(w: Dictionary) -> void:
 	var objectives: Array = w.get("objectives", [])
 	if objectives.is_empty():
@@ -692,6 +825,8 @@ func _watch_fires(w: Dictionary) -> void:
 			total += 1
 			if int(o[5]) == 1:
 				lit.append(Vector2(float(o[2]), float(o[3])))
+	_watch_standards(objectives)
+	_watch_relic(objectives)
 	var all := total > 0 and lit.size() == total
 	var f := int(Net.me_faction)
 	if all != fires_lit:
@@ -715,7 +850,7 @@ func _watch_fires(w: Dictionary) -> void:
 			near = at
 	var how := "Hold all three with your fighters."
 	if f == Net.FACTION_SPARTA:
-		how = "Stand alone at one for 5 s. Nearest: %s." % _which_way(near)
+		how = "Stand alone at one for 5 s (hold R to find it). Nearest: %s." % whereabouts(near)
 	elif f in [Net.FACTION_ATHENS, Net.FACTION_MERCHANTS]:
 		how = "Put fighters at one with no Theban near it. They are marked on your map."
 	elif f != Net.FACTION_THEBES:
@@ -728,6 +863,7 @@ func _refresh() -> void:
 	_watch_hydra(w)
 	_watch_fires(w)
 	_watch_works(w)
+	_watch_sites(w)
 	var shown := false
 	active = 0
 	for o in w.get("objectives", []):
@@ -745,6 +881,10 @@ func _refresh() -> void:
 		_icon.self_modulate = (COLORS[kind] as Color).lightened(0.3)
 		var tip := str((TIPS[kind] as Array)[_seat_group()])
 		var body: String = WHAT[kind]
+		if spartan and kind == Sites.STAR_EVENT:
+			body += " It fell %s: hold R and Apollo's arrow points to it." % whereabouts(Vector2(float(o[2]), float(o[3])))
+		elif spartan and kind in [5, 8] and Net.world.get("port", null) is Dictionary:
+			body += " The port lies %s." % _which_way(Vector2(float(Net.world.port.x), float(Net.world.port.y)))
 		if not Net.get_meta("argo", false):  # the advice is for seats out in the world
 			body += "\n\n" + tip
 		_about = {"title": str(NAMES[kind]).capitalize(), "body": body}
@@ -778,7 +918,7 @@ static func doctrine_result(id: int, value: int) -> String:
 		3:
 			return "Hounds ended: he still raided %d mine%s" % [value, "" if value == 1 else "s"] if value > 0 else "Hounds ended: no mine was raided while they ran"
 		4:
-			return "Hecatomb ended: %d s of the Gods' curse lifted" % value if value > 0 else "Hecatomb ended: there was no curse to lift"
+			return "First Fruits ended: %d s of the Gods' curse lifted" % value if value > 0 else "First Fruits ended: there was no curse to lift"
 		5:
 			return "Smugglers ended: Corinth's prices are back"
 	return ""

@@ -678,6 +678,9 @@ TEST(maze_a_bot_spartan_visits_and_gets_out) {
     MemoryTransport smem{net, Address::ipv4(10, 0, 0, 1, 7000)}, cmem{net, Address::ipv4(10, 0, 0, 2, 7001)};
     GameServerConfig cfg;
     cfg.maze = true;
+    // Nothing to hunt up top: a bot chasing a far beast for minutes is not what this is about, and ate most of the time.
+    cfg.sim.objectives.beast_count = 0;
+    cfg.sim.objectives.hydra_at = 0;
     GameServer server(smem, arena(), cfg);
     GameClientConfig cc;
     cc.faction = Faction::Spectator;  // someone watching keeps a match of bots going

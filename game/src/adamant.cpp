@@ -312,10 +312,10 @@ CommandResult Sim::sell_bar(uint8_t player_index, Faction to) {
         city.bronze -= price;
         ++city.adamant;
         --p.adamant;
-        p.bronze += price;
+        p.bronze += price * corinth_mult();
         const int margin = std::max(0, price - config_.adamant.ore_price);  // counted double towards Kleos, as a caravan's is
-        merchant_.earned += double(margin * 2);
-        merchant_.kleos_carry += double(margin * 2);
+        merchant_.earned += double(margin * 2) * corinth_mult();
+        merchant_.kleos_carry += double(margin * 2) * corinth_mult();
         emit({Event::Type::Adamant, kOreSold, player_index, shop_.pos, {}, int(to)});
         return CommandResult::Ok;
     }

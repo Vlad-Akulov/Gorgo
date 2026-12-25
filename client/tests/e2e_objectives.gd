@@ -1,10 +1,10 @@
 extends SceneTree
-## Live check of the relic fetch quest against a real server and bridge:
+## Live check of the relic against a real server and bridge:
 ##   gorgo_server & gorgo_client_bridge --server 127.0.0.1:7000 --faction sparta &   (bridge started from the repo root)
 ##   a second bridge `--faction thebes` must be running so the match starts
 ##   xvfb-run -a godot --path client --rendering-driver opengl3 -s res://tests/e2e_trade.gd -- out.png
-## Walks the hero to the relic (objective kind 2), checks it is carried, walks to the shop and checks the reward
-## (60 Drachma by default) arrived; saves a screenshot of the Spartan HUD on the way. Exits 0 only on success.
+## Walks the hero to the relic (objective kind 2), checks it is carried, walks to the shop, gives it to Thebes and checks
+## the reward (60 Drachma by default) arrived; saves a screenshot of the Spartan HUD on the way. Exits 0 only on success.
 
 func _hero(net: Node) -> Array:
 	return net.local_hero()
@@ -60,7 +60,7 @@ func _run() -> void:
 	var carried := false
 	while not carried:
 		for o in net.world["objectives"]:
-			if int(o[1]) == 2 and int(o[4]) == 1: carried = true
+			if int(o[1]) == 2 and int(o[5]) == 1: carried = true
 		await process_frame
 		if Time.get_ticks_msec() - t0 > 5000:
 			print("e2e: relic was not picked up"); quit(1); return
@@ -69,6 +69,7 @@ func _run() -> void:
 	var sp := Vector2(float(shop["x"]), float(shop["y"]))
 	if not await _walk_to(net, Vector2(rp.x, rp.y + 26.0), 2.0, 30000) or not await _walk_to(net, Vector2(sp.x, rp.y + 26.0), 2.0, 60000) or not await _walk_to(net, sp, 3.0, 60000):
 		print("e2e: never reached the shop (hero hp ", _hero(net)[6], ")"); quit(1); return
+	net.send_command({"t": "cmd", "type": "buy", "item": 42})  # weapons.h kRelicGiftBase + Thebes
 	t0 = Time.get_ticks_msec()
 	while int(net.world["me"].get("drachma", 0)) < money + 60:
 		await process_frame

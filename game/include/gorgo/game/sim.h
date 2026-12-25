@@ -202,6 +202,10 @@ struct Event {
         Offering,         // a city made an offering at Delphi: b = the city's player, value = the Kleos it earned
         Voyage,           // the Argo's star: a = 1 it rose, 2 the Argo took it, 3 it was lost; b = the Faction it sails for, pos, value = Kleos
         Loan,             // Corinth's loans (docs/features/loans.md): a = a LoanStep, b = the city's player, value = Silver
+        ShrineBlessing,   // a shrine's god blesses a side: a = shrine id, b = player, value = the Favour
+        FireSpoils,       // a = watch-fire id, b = who put it out, value = what it got (seconds of brand, Kleos or Silver)
+        RiddleAnswered,   // the stones: a = the last stone, b = who solved them, value = the RiddleAnswer
+        SceneryFound,     // an old building gave something: a = site id, b = player, value = scenery_value(kind, what)
     };
     Type type = Type::Fire;
     uint32_t a = 0, b = 0;
@@ -277,6 +281,7 @@ struct SimConfig {
     int kleos_goal = 180;
     int start_bronze = 100;
     TradeConfig trade;
+    SceneryConfig scenery;
     uint32_t weapon_seed = 0;  // the match seed: picks the three weapons the shop sells
     ObjectiveConfig objectives;
     WorldEventConfig world_events;
@@ -361,6 +366,7 @@ struct Unit {
     int cargo = 0;             // goods a Trader carries
     int timber = 0;            // Theban wood an Athenian Trader carries
     bool grain = false;        // a Theban Trader's cargo is Athenian Grain (it can be eaten)
+    float toll_rest = 0;       // Trader: seconds before a Standard can take another toll of it
     uint32_t escort = 0;       // the Trader this unit walks with
     bool ore = false;          // a Trader carrying a raw adamantium ore (lost if it dies)
     bool turned_away = false;  // Corinth's caravan waiting out the Megarian Decree (counted once)
@@ -417,6 +423,7 @@ struct Hero {
     float shield = 0;  // seconds of respawn protection left: cannot be hurt, units ignore the hero
     float guard_for = 0;  // seconds since the bash button went down, while it stays down
     int deaths = 0;    // this match, for the diminishing reward
+    float relic_acc = 0;  // the relic's healing not yet given
     float javelin_cd = 0, bash_cd = 0, dash_left = 0, plant_cd = 0, hurt = 0;
     float cry_cd = 0;  // the war cry's cooldown, seconds
     uint8_t weapon = 0;               // in hand: 0 = javelin, else the WeaponBase of a bought weapon (Player::arsenal)
@@ -439,6 +446,9 @@ struct Hero {
 struct Building {
     uint32_t id = 0;
     BuildingKind kind = BuildingKind::Standard;
+    float held = 0;  // Standard: seconds a foe has held its ground (hp shows what is left)
+    uint32_t row = 0;  // Standard: its objective row's id, which every seat is sent
+    int paid = 0;      // Standard: payouts made
     Faction faction = Faction::None;
     uint8_t owner = 0;
     Vec2 pos;
@@ -469,7 +479,18 @@ struct Node {
     bool ore = false;              // a raw adamantium ore dug up here, waiting for a Theban Trader
 };
 
+// Where the Spartan's next Standard is: ordered at the counter, landed at the dock, carried, or dropped where he fell.
+enum class Banner : uint8_t { None = 0, Coming = 1, Waiting = 2, Carried = 3, Fallen = 4 };
+
+// What a planted Standard holds, by where it stands (docs/features/standards.md).
+enum class Claim : uint8_t { None = 0, Mine = 1, Post = 2, Town = 3 };
+
 struct Player {
+    Banner banner = Banner::None;
+    Vec2 banner_at;          // where it waits or lies
+    float banner_left = 0;   // Coming: seconds to the dock; Fallen: seconds before it is lost
+    float banner_held = 0;   // Fallen: how long a foe has stood over it
+    uint32_t banner_id = 0;  // its row id on the wire
     uint8_t index = 0;
     Faction faction = Faction::None;
     std::string name;
@@ -491,6 +512,9 @@ struct Player {
     float ration_acc = 0;
     float porter_acc = 0;               // Athens: toward the next load of the Public Porters
     float doctrine_tally = 0;           // what the doctrine in force has achieved (Event::Type::DoctrineResult)
+    float favour[kFavours] = {};        // seconds left of each god's blessing (holy.cpp)
+    float mend_acc = 0;                 // Apollo's mending, in part points of health
+    float brand = 0;                    // the Spartan: seconds his javelins still set alight
     int pelts = 0;                      // the Spartan: skins he carries. A city: skins waiting for its Tannery
     int gear = 0;                       // a city: pelts its Tannery has worked into gear for its spearmen (tannery.h)
     float tan = 0;                      // seconds worked on the next one
@@ -624,6 +648,8 @@ public:
     const std::map<uint32_t, Node>& nodes() const { return nodes_; }
     int kleos(Faction f) const { return kleos_[size_t(f)]; }
     CommandResult deal_reply_for_tests(uint8_t player, bool accept) { return deal_reply(player, accept); }
+    void give_standard_for_tests(uint8_t player) { players_[player].banner = Banner::Carried, players_[player].banner_id = new_id(); }
+    void give_drachma_for_tests(uint8_t player, double n) { players_[player].drachma = n; }
     void add_kleos_for_tests(Faction f, int n) { add_kleos(f, n); }
     int kleos_from(Faction f, KleosFrom from) const { return kleos_from_[size_t(f)][size_t(from)]; }
     int events_won(Faction f) const { return events_won_[size_t(f)]; }
@@ -716,6 +742,15 @@ public:
     bool drummed(uint32_t unit_id) const;  // inside a living drummer's aura (own side)
     float drum_strength_for_tests(uint32_t unit_id) const { return drum_strength(units_.at(unit_id)); }
     const std::map<uint32_t, Shrine>& shrines() const { return shrines_; }
+    // ---- holy places (holy.cpp)
+    bool favoured(uint8_t player, Favour f) const;
+    void bless(uint8_t player, Favour f, float seconds);  // shrines and the riddle call this; tests may too
+    int offering_cost(uint8_t player) const;               // wood, Grain or Silver by faction; 0 for the Spartan
+    RiddleAnswer riddle_answer() const { return riddle_answer_; }
+    const std::vector<Site>& sites() const { return sites_; }  // scenery.cpp
+    bool in_gate(Vec2 p) const;                                // at the broken gate, where harm is cut
+    void set_riddle_answer_for_tests(RiddleAnswer a) { riddle_answer_ = a; }
+    bool hit_unit_for_tests(uint32_t id, int amount, uint8_t attacker) { return hurt_unit(id, amount, attacker); }
     const Shop& shop() const { return shop_; }
     // What a sale by this Spartan would move now: goods to the buyer beside him, pelts and bars to each city (Thebes,
     // Athens). The last pair is the bars each could still pay for after buying the pelts, as "Sell everything" does.
@@ -727,7 +762,7 @@ public:
     const Port& port() const { return port_; }
     const std::vector<TradePost>& posts() const { return posts_; }
     // ---- trade routes (game/src/routes.cpp)
-    enum class PlaceKind : uint8_t { None, Post, Port, Exchange, Farm, Workshop, Sawmill, Home, Craftsman, Mine, Forge };
+    enum class PlaceKind : uint8_t { None, Post, Port, Exchange, Farm, Workshop, Sawmill, Home, Craftsman, Mine, Forge, Shrine };
     static constexpr uint32_t kForgeOrPort = 0xFFFFFFFFu;  // the far end of an Athenian Farm run
     static constexpr uint32_t kOreRun = 0xFFFFFFFEu;      // the far end of a run to a Craftsman: wherever raw ore waits
     static constexpr uint32_t kFireRun = 0xFFFFFFFDu;     // the far end of a run to a Theban forge: the sacred fire at the dock
@@ -902,6 +937,11 @@ public:
     WeaponDef weapon_on_sale(int slot) const;  // the counter's offers: new ones after each reroll
     int reroll_price() const;
     const Relic& relic() const { return relic_; }
+    Faction relic_side() const;  // whose it is, carried or enshrined (None: lying free)
+    int relic_master() const;                     // the seat whose boon it is now (-1: nobody's)
+    bool relic_blesses(uint8_t player) const { return relic_master() == int(player); }
+    Vec2 relic_shrine_of(uint8_t player) const;   // where that city sets it down
+    CommandResult give_relic(uint8_t player, Faction to, bool present);  // the Spartan hands it on at the counter
     const std::vector<Stone>& stones() const { return stones_; }
     int riddle_next() const { return riddle_next_; }  // the stone to step on next (1..3)
     float riddle_cooldown() const { return riddle_cooldown_; }
@@ -930,6 +970,8 @@ private:
     void tick_oracle(float dt);
     void push_offer(uint8_t player, const PactTerms& terms, bool from_gods);
     uint64_t pact_rng_ = 0;
+    // What Corinth's trading gains are paid at: double while the relic is theirs.
+    double corinth_mult() const { const int m = relic_master(); return m >= 0 && players_[size_t(m)].faction == Faction::Merchants ? config_.objectives.relic_corinth_pct / 100.0 : 1.0; }
     int sale_pay(uint8_t player, int pay) const;  // a sale of the seat's own, with any pact's bonus
     void monopoly_cut(uint8_t seller, int paid);           // Corinth's share of a city's sale, once theirs
     void sow_teeth(uint8_t player, Vec2 at);                // a foe's teeth come up a soldier of the city's
@@ -966,6 +1008,10 @@ private:
     float drum_strength(const Unit& u) const;  // how much of the drummers' bonus it has: 0 with none near
     void bash_hit(Hero& h);
     void plant_standard(Hero& h);
+    void tick_standards(float dt);
+    void tick_relic(float dt);
+    void standard_pays(Building& b);
+    bool foe_holds(uint8_t owner, Vec2 at, float radius, uint8_t& who) const;
     void use_portal(Hero& h);
     void init_trade();
     void tick_trader(Unit& u);
@@ -1150,6 +1196,9 @@ private:
 
 public:
     bool all_fires_lit() const;
+    bool all_standards_up() const;
+    Claim standard_claim(const Building& b) const;
+    CommandResult order_standard(uint8_t player, bool present);
     void light_beacon_for_tests(size_t i) { beacons_.at(i).lit = true; }
 
 private:
@@ -1247,6 +1296,22 @@ private:
     std::map<uint32_t, Beast> beasts_;
     Relic relic_;
     std::vector<Stone> stones_;
+    RiddleAnswer riddle_answer_ = RiddleAnswer::Hoard;
+    void tick_favours(float dt);
+    bool make_offering(Unit& u, uint32_t shrine);
+    void fire_spoils(uint8_t player, uint32_t beacon, Vec2 at);
+    bool fire_wards(const Unit& u) const;
+    std::vector<Site> sites_;
+    std::vector<Vec2> gates_;
+    void init_scenery();
+    void tick_scenery(float dt);
+    bool at_site(const Site& s, Vec2 p) const;
+    bool visit_village(Site& s, uint8_t player);
+    bool search_ruin(Site& s, uint8_t player);
+    void look_out(Site& s, uint8_t player);
+    void tick_riddle(float dt);
+    void answer_riddle(uint8_t player, const Stone& last);
+    void pay_spartan_riddle(uint8_t player, int drachma, int kleos);
     int riddle_next_ = 1;
     float riddle_time_ = 0, riddle_cooldown_ = 0;
     Shop shop_;

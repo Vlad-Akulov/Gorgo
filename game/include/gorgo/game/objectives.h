@@ -35,13 +35,20 @@ struct ObjectiveConfig {
     int minotaur_kleos = 45;
     int minotaur_goods = 12;
     float minotaur_respawn_s = 90.0f;
-    // Relic: touch it to carry it, bring it to the shop. It goes home if dropped, then comes back after a delivery.
+    // The relic, the Palladium (relic.cpp, docs/features/relic.md): whoever has it gets their side's boon. The Spartan
+    // carries it, keeping it or handing it to a city at the Exchange; a city's soldier carries it home; a foe who
+    // stands at an unguarded one takes it. All guesses.
     bool relic_enabled = true;
     float relic_pickup = 2.5f;
-    float relic_drop_return_s = 20.0f;
-    int relic_drachma = 60;
+    float relic_drop_return_s = 30.0f;   // left on the ground this long, it goes back where the match found it
+    float relic_shrine_reach = 4.0f;     // a bearer this near his city's shrine sets it down there
+    float relic_take_s = 6.0f;           // a foe stands by an enshrined one this long ...
+    float relic_guard_reach = 10.0f;     // ... with none of its keepers this near
+    int relic_drachma = 60;              // what the Exchange pays the Spartan for handing it on
     int relic_kleos = 5;
-    float relic_cooldown_s = 120.0f;
+    // The boons.
+    float relic_sparta_heal = 4.0f;      // health a second while he carries it; no tower shoots at him either
+    int relic_corinth_pct = 200;         // what every one of Corinth's trading gains is paid at
     // Riddle: three stones, lit in order 1 2 3 (numbers on the markers). A wrong stone, or running out the window,
     // starts over.
     bool riddle_enabled = true;
@@ -50,6 +57,9 @@ struct ObjectiveConfig {
     int riddle_drachma = 80;
     int riddle_kleos = 5;
     float riddle_cooldown_s = 150.0f;
+    int riddle_men = 4;              // the hoard, for Thebes: Runners sown at the last stone
+    int riddle_athens_silver = 15;
+    int riddle_corinth_silver = 20;
     std::vector<Vec2> beast_spots;     // empty = fixed fractions of the map
     bool has_relic_spot = false;
     Vec2 relic_spot;
@@ -190,12 +200,18 @@ inline bool beast_at_height(const Beast& b, float rise) {
     return up >= -0.4f && up <= 2.2f;
 }
 
+// Where the relic is, as it goes on the wire.
+enum class RelicState : uint8_t { Loose = 0, Hero = 1, Unit = 2, Enshrined = 3 };
+
 struct Relic {
     uint32_t id = 0;
     Vec2 pos, home;
-    uint32_t carrier = 0;   // hero id, 0 = lying on the ground
+    uint32_t carrier = 0;   // the hero who has it, 0 = none
+    uint32_t bearer = 0;    // the unit carrying it, 0 = none
+    int shrine = -1;        // the seat it stands enshrined for, -1 = none
     float dropped = 0;      // seconds since it was dropped away from home
-    float cooldown = 0;     // after a delivery
+    float taking = 0;       // seconds a foe has stood over an enshrined one
+    RelicState state() const { return carrier ? RelicState::Hero : bearer ? RelicState::Unit : shrine >= 0 ? RelicState::Enshrined : RelicState::Loose; }
 };
 
 struct Stone {
@@ -203,6 +219,11 @@ struct Stone {
     Vec2 pos;
     int order = 0;          // 1..3
     bool lit = false;
+    std::vector<uint32_t> on;  // units standing on it last tick: only stepping on counts
 };
+
+// What the stones answer with; it moves on to the next each time they are solved.
+enum class RiddleAnswer : uint8_t { Hoard = 0, Gorgon = 1, AllGods = 2 };
+inline constexpr int kRiddleAnswers = 3;
 
 }  // namespace gorgo::game

@@ -14,7 +14,7 @@ static func build(kind: int, at: Vector2, ground: Callable, ring: Color) -> Node
 	match kind:
 		1:  # a wolf den: trodden earth, a heap of boulders and what is left of their meals
 			_den(root, rng, at, ground)
-		2:  # a fallen star: a scorched crater with the glowing stone in it
+		2:  # Selene's moonstone: a pale crater with the piece of moon in it
 			root.add_child(_band(at, STAR_RADIUS - 0.14, STAR_RADIUS, ground, Color(ring, 0.65), 0.12))
 			_crater(root, rng, at, ground)
 		5:  # a storm over the port
@@ -116,18 +116,18 @@ static func _motes(root: Node3D, color: Color, pos: Vector3, spread: float, n: i
 
 
 static func _crater(root: Node3D, rng: RandomNumberGenerator, at: Vector2, ground: Callable) -> void:
-	root.add_child(_band(at, 0.0, 4.2, ground, Color(0.2, 0.15, 0.12, 0.55), 0.04))
-	root.add_child(_band(at, 0.0, 2.9, ground, Color(0.12, 0.09, 0.08), 0.06))
-	root.add_child(_band(at, 0.0, 1.9, ground, Color(0.95, 0.42, 0.1, 0.7), 0.08))
-	_rocks(root, rng, at, ground, 15, 3.1, 0.65, Color(0.42, 0.33, 0.26))  # the thrown-up rim
-	var iron := _stuff(Color(0.24, 0.2, 0.22))
-	var hot := _stuff(Color(1.0, 0.5, 0.08), "stone", 0.7)
-	_put(root, _rock(rng, Vector3(1.45, 1.2, 1.35)), iron, _on(at, ground, 0.85), Vector3(0.2, 0.7, 0.15))
-	for i in 7:  # the fire of it showing through the crust
+	root.add_child(_band(at, 0.0, 4.2, ground, Color(0.72, 0.76, 0.86, 0.45), 0.04))
+	root.add_child(_band(at, 0.0, 2.9, ground, Color(0.3, 0.33, 0.42), 0.06))
+	root.add_child(_band(at, 0.0, 1.9, ground, Color(0.75, 0.85, 1.0, 0.7), 0.08))
+	_rocks(root, rng, at, ground, 15, 3.1, 0.65, Color(0.6, 0.62, 0.68))  # the thrown-up rim
+	var pale := _stuff(Color(0.86, 0.88, 0.94), "stone", 0.15)
+	var shine := _stuff(Color(0.7, 0.84, 1.0), "stone", 0.8)
+	_put(root, _rock(rng, Vector3(1.45, 1.2, 1.35)), pale, _on(at, ground, 0.85), Vector3(0.2, 0.7, 0.15))
+	for i in 7:  # moonlight showing through its cracks
 		var d := Vector3(cos(i * 2.4), 0.25 + 0.6 * float(i % 3) * 0.5, sin(i * 2.4)).normalized()
-		_put(root, _rock(rng, Vector3.ONE * 0.42), hot, _on(at, ground, 0.85) + d * Vector3(1.2, 1.0, 1.15))
-	_light(root, Color(1.0, 0.65, 0.3), _on(at, ground, 2.8), 10.0)
-	_motes(root, Color(1.0, 0.72, 0.3), _on(at, ground, 0.6), 1.6, 30, 2.2, 2.0, Vector3.ONE * 0.13)
+		_put(root, _rock(rng, Vector3.ONE * 0.42), shine, _on(at, ground, 0.85) + d * Vector3(1.2, 1.0, 1.15))
+	_light(root, Color(0.75, 0.85, 1.0), _on(at, ground, 2.8), 10.0)
+	_motes(root, Color(0.85, 0.92, 1.0), _on(at, ground, 0.6), 1.6, 30, 2.2, 2.0, Vector3.ONE * 0.13)
 
 
 static func _den(root: Node3D, rng: RandomNumberGenerator, at: Vector2, ground: Callable) -> void:

@@ -24,7 +24,7 @@ const DOCTRINES := [
 	{"id": 1, "name": "Phalanx", "key": "Z", "what": "60 s: the hero deals 35% less damage to your units."},
 	{"id": 2, "name": "Sappers", "key": "X", "what": "60 s: your units wreck Spartan Standards more than twice as fast."},
 	{"id": 3, "name": "Hounds", "key": "C", "what": "60 s: your units move 30% faster."},
-	{"id": 4, "name": "Hecatomb", "key": "T", "what": "Lifts the Gods' bad harvest and holds it off for 60 s."},
+	{"id": 4, "name": "First Fruits", "key": "T", "what": "Lifts the Gods' bad harvest and holds it off for 60 s."},
 	{"id": 5, "name": "Smugglers", "key": "R", "what": "60 s: no Corinthian markup, raised port fee or boycott on Thebes."},
 ]
 # What the scouts see the rival doing; index = the threat, which is also the id of the doctrine that answers it.
@@ -434,8 +434,8 @@ func loan_card() -> Dictionary:
 		return {"title": "Borrow 10 Silver from Corinth", "body": "Pay back %d within 4 minutes. %s Ignore this to refuse (%d s)." % [l[1], rule, l[2]]}
 	var why := "" if held >= l[1] else "Needs %d Silver to pay it off now, you have %d." % [l[1], held]
 	if l[0] == 3:
-		return {"title": "In default: %d Silver owed" % l[1], "body": "Corinth takes every Silver you come by until it is paid.", "why": why}
-	return {"title": "Pay off Corinth now: %d Silver" % l[1], "body": "%d s left. %s" % [l[2], rule], "why": why}
+		return {"title": "In default: %d Silver owed" % l[1], "cost": [["silver", l[1], held < l[1]]], "body": "Corinth takes every Silver you come by until it is paid.", "why": why}
+	return {"title": "Pay off Corinth now", "cost": [["silver", l[1], held < l[1]]], "body": "%d s left. %s" % [l[2], rule], "why": why}
 
 
 func _update_loan() -> void:

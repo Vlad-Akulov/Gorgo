@@ -9,6 +9,7 @@
 #include <map>
 
 #include "sim_tuning.h"
+#include "gorgo/game/weapons.h"
 
 namespace gorgo::game {
 
@@ -78,7 +79,9 @@ void Bot::think(Sim& sim, uint8_t player) {
     else if (p->faction == Faction::Gods) think_gods(sim, player);
     else if (p->faction == Faction::Merchants) think_merchants(sim, player);
     else if (p->faction == Faction::Athens) think_athens(sim, player);
-    if (p->faction == Faction::Athens || p->faction == Faction::Merchants) break_fires(sim, player);
+    if (p->faction == Faction::Athens || p->faction == Faction::Merchants) break_fires(sim, player), break_standards(sim, player);
+    if (p->faction == Faction::Thebes || p->faction == Faction::Athens || p->faction == Faction::Merchants) seek_relic(sim, player);
+    if (p->faction == Faction::Thebes || p->faction == Faction::Athens || p->faction == Faction::Merchants) make_offerings(sim, player), walk_the_land(sim, player);
     seek_cure(sim, player);
     flee_flames(sim, player);  // last: it overrides wherever anyone was being sent
 }
@@ -391,6 +394,73 @@ void Bot::answer_raid(Sim& sim, uint8_t player) {
         if (u.order != Unit::Order::AttackMove || distance(u.goal, go.target) > 3.0f) go.units.push_back(id);
     }
     if (!go.units.empty()) sim.command(player, go);
+}
+
+// A Spartan Standard within reach: a few fighters with nothing to do go and hold its ground until it is taken.
+void Bot::break_standards(Sim& sim, uint8_t player) {
+    const Building* banner = nullptr;
+    const Vec2 home = sim.map().start(sim.player(player)->faction == Faction::Athens ? "athens" : "thebes");
+    for (const auto& [id, bld] : sim.buildings())
+        if (bld.kind == BuildingKind::Standard && bld.hp > 0 && distance(bld.pos, home) < 260.0f && (!banner || distance(bld.pos, home) < distance(banner->pos, home))) banner = &bld;
+    if (!banner) return;
+    Command c;
+    c.type = Command::Type::AttackMove;
+    c.target = banner->pos;
+    size_t there = 0;
+    for (const auto& [id, u] : sim.units()) {
+        if (u.owner != player || u.hp <= 0 || u.escort || u.kind == UnitKind::Worker || u.kind == UnitKind::Trader || dispatched_.count(id)) continue;
+        if (distance(u.pos, banner->pos) <= 6.0f) ++there;
+        else if (u.order == Unit::Order::Idle && c.units.size() < 4) c.units.push_back(id);
+    }
+    if (there < 2 && !c.units.empty()) sim.command(player, c);
+}
+
+// The relic (relic.cpp): carry it home, stand by it there, or send a party for it. It runs after the seat's other
+// orders, so that the party's and the bearer's orders are the ones that stand.
+void Bot::seek_relic(Sim& sim, uint8_t player) {
+    const Relic& r = sim.relic();
+    if (!r.id || clock_ < next_relic_) return;
+    next_relic_ = clock_ + 1.0;
+    auto order = [&](const std::vector<uint32_t>& who, Command::Type type, Vec2 at) {
+        if (who.empty()) return;
+        Command c;
+        c.type = type;
+        c.units = who;
+        c.target = at;
+        sim.command(player, c);
+    };
+    const Vec2 shrine = sim.relic_shrine_of(player);
+    if (const auto u = sim.units().find(r.bearer); u != sim.units().end() && u->second.owner == player) {
+        if (u->second.order != Unit::Order::Move || distance(u->second.goal, shrine) > 2.0f) order({r.bearer}, Command::Type::Move, shrine);
+        return;
+    }
+    const bool ours = r.shrine == int(player);
+    const Vec2 at = ours ? shrine : r.pos;
+    std::vector<std::pair<float, uint32_t>> free;
+    size_t fighters = 0, out = 0;
+    for (auto it = relic_party_.begin(); it != relic_party_.end();) it = sim.units().count(*it) ? std::next(it) : relic_party_.erase(it);
+    for (const auto& [id, u] : sim.units()) {
+        if (u.owner != player || u.hp <= 0 || u.escort || u.kind == UnitKind::Worker || u.kind == UnitKind::Trader || id == r.bearer) continue;
+        ++fighters;
+        if (relic_party_.count(id)) ++out;
+        else if (u.order == Unit::Order::Idle && !dispatched_.count(id) && !star_squad_.count(id) && !answerers_.count(id)) free.push_back({distance(u.pos, at), id});
+    }
+    // Lying free it is worth a run from the first; in another's keeping it takes an army and a settled city.
+    const bool loose = r.shrine < 0 && !r.carrier && !r.bearer;
+    const size_t want = ours ? 3 : loose ? 3 : fighters >= 6 && clock_ > 180.0 ? 6 : 0;
+    if (want == 0) {
+        relic_party_.clear();
+        return;
+    }
+    std::sort(free.begin(), free.end());
+    for (size_t i = 0; i < free.size() && out < want && (ours ? out * 3 < fighters : out * 2 < fighters + 1); ++i, ++out) relic_party_.insert(free[i].second);
+    std::vector<uint32_t> late;
+    for (uint32_t id : relic_party_) {
+        const Unit& u = sim.units().at(id);
+        const float off = distance(u.pos, at);
+        if (ours ? off > 7.0f && (u.order == Unit::Order::Idle) : off > 1.5f && (u.order == Unit::Order::Idle || distance(u.goal, at) > 4.0f)) late.push_back(id);
+    }
+    order(late, ours ? Command::Type::Move : Command::Type::AttackMove, at);
 }
 
 // With all the watch-fires lit only Thebes earn: the other cities send every fighter they have to the one nearest them.
@@ -814,7 +884,6 @@ void Bot::think_gods(Sim& sim, uint8_t player) {
         may(true, Power::BadHarvest);
         may(true, Power::Stillness);
         may(best >= 4, Power::LameFoot);
-        may(best >= 6, Power::Plague);
         may(army, Power::GiantCrush, crowd);
         may(army, Power::GiantHunt, crowd);
         may(army, Power::Smite, crowd);
@@ -948,6 +1017,7 @@ void Bot::route_caravans(Sim& sim, uint8_t player) {
     for (const auto& [id, u] : sim.units()) {
         if (u.owner != player || u.kind != UnitKind::Trader || u.hp <= 0) continue;
         const int slot = n++;
+        if (id == offering_cart_ || id == hand_) continue;
         if ((u.ore && u.route[1] == Sim::kOreRun) || u.bar || u.fire > 0 || id == fire_runner) continue;
         if (forge && (fire_coming || forge->bars_merchants > 0) && !fire_runner && !u.ore && sim.trade_open(Faction::Merchants, Faction::Thebes)) {
             fire_runner = id;
@@ -1231,7 +1301,7 @@ void Bot::route_traders(Sim& sim, uint8_t player) {
         }
     int n = 0;
     for (const auto& [id, u] : sim.units()) {
-        if (u.owner != player || u.kind != UnitKind::Trader || u.hp <= 0) continue;
+        if (u.owner != player || u.kind != UnitKind::Trader || u.hp <= 0 || id == offering_cart_ || id == hand_) continue;
         if (id == ore_runner) {
             if (u.route[1] != Sim::kOreRun || (!u.ore && u.route[0] != shop)) {
                 Command c;
@@ -1896,6 +1966,12 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
     };
     const bool shop_ok = sim.shop().exists() && sim.shop_open();
     const bool scarce = sim.config().economy.scarce;
+    // His Standard: fetch the one waiting or fallen; with it on his back, nothing but planting; else order the next.
+    if (p.banner == gorgo::game::Banner::Waiting || p.banner == gorgo::game::Banner::Fallen) return at(Errand::Banner, p.banner_at, 1.5f), plan;
+    if (p.banner == gorgo::game::Banner::Carried) return plan;
+    if (p.banner == gorgo::game::Banner::None && shop_ok && clock_ >= shop_block_until_ &&
+        ((p.standards == 0 && p.drachma >= tuning::kStandardPrice) || (p.standards < tuning::kMaxStandards && p.drachma >= 4 * tuning::kStandardPrice)))
+        return at(Errand::Shop, sim.shop().pos, t.shop_reach * 0.6f), plan;
     // 0. Carry pelts and bars to the Exchange and sell them.
     if (scarce && shop_ok && ((p.pelts > 0 && buyer_of(sim, false) != Faction::Spectator) || (p.adamant > 0 && buyer_of(sim, true) != Faction::Spectator))) {
         at(Errand::Shop, sim.shop().pos, t.shop_reach * 0.6f);
@@ -1963,6 +2039,10 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
                 if (b.respawn <= 0 && b.hp > 0 && !b.summoned && b.kind != kHydra && !in_maze(b.home) && !covered(sim, b.pos, player) && (!prey || risk(sim, b.pos, h.pos) < risk(sim, prey->pos, h.pos))) prey = &b;
         if (prey) return at(Errand::Beast, prey->pos, 22.0f, prey->id), plan;
     }
+    // A village binds his wounds.
+    if (h.hp * 10 < sim.hero_max_hp(player) * 7)
+        for (const Site& s : sim.sites())
+            if (s.kind == SiteKind::Village && s.rest <= 0 && distance(s.pos, h.pos) < 200.0f && !covered(sim, s.doors.front(), player)) return at(Errand::Site, s.doors.front(), 1.0f, s.id), plan;
     // 1. Spend: any wished item whose next tier is on sale and affordable at the best discount.
     if (shop_ok && clock_ >= shop_block_until_) {
         bool can_buy = false;
@@ -1986,10 +2066,10 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
             return plan;
         }
     }
-    // 2. The relic: carry it to the shop, or go and pick it up.
+    // 2. The relic: he keeps it once he has it (no tower shoots at him, and he heals); otherwise go and pick it up,
+    // or stand it out of its keepers' hands.
     const Relic& r = sim.relic();
-    if (r.id && r.carrier == p.hero && sim.shop().exists()) return at(Errand::Deliver, sim.shop().pos, t.shop_reach * 0.6f), plan;
-    if (r.id && r.carrier == 0 && r.cooldown <= 0 && distance(r.pos, h.pos) < 160.0f && !covered(sim, r.pos, player)) return at(Errand::Relic, r.pos, 1.5f), plan;
+    if (r.id && !r.carrier && !r.bearer && distance(r.pos, h.pos) < (r.shrine < 0 ? 160.0f : 260.0f) && !covered(sim, r.pos, player)) return at(Errand::Relic, r.pos, 1.5f), plan;
     for (const WorldEvent& e : sim.world_events())  // a fallen star: the first to stand there is paid
         if (e.kind == WorldEventKind::FallenStar && !e.claimed &&
             e.left > 6.0f && distance(e.pos, h.pos) < 220.0f && !covered(sim, e.pos, player)) return at(Errand::Star, e.pos, 2.5f), plan;
@@ -1998,6 +2078,8 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
     for (const auto& [id, s] : sim.shrines())
         if (s.cooldown <= 0 && !covered(sim, s.pos, player) && (!shrine || distance(s.pos, h.pos) < distance(shrine->pos, h.pos))) shrine = &s;
     if (shrine && distance(shrine->pos, h.pos) < 150.0f) return at(Errand::Shrine, shrine->pos, 2.0f, shrine->id), plan;
+    for (const Site& s : sim.sites())  // the old altar's gift, when it is not far out of his way
+        if (s.kind == SiteKind::Ruin && s.rest <= 0 && distance(s.pos, h.pos) < 110.0f && !covered(sim, s.pos, player)) return at(Errand::Site, s.pos, 1.0f, s.id), plan;
     // 4. The riddle: the next stone in order.
     if (!sim.stones().empty() && sim.riddle_cooldown() <= 0) {
         int lit = 0;
@@ -2041,7 +2123,13 @@ void Bot::shop_actions(Sim& sim, uint8_t player) {
     if (clock_ < next_shop_) return;
     next_shop_ = clock_ + 0.6;
     bool did = false;
+    Command order;
+    order.type = Command::Type::Buy;
+    order.building = kStandardItem;
+    // The first Standard comes before anything on the shelves; more only with money to spare.
+    if (sim.player(player)->standards == 0) did = sim.command(player, order) == CommandResult::Ok;
     for (uint32_t id : kSpartanWishes) {
+        if (did) break;
         Command c;
         c.type = Command::Type::Buy;
         c.building = id;
@@ -2050,6 +2138,7 @@ void Bot::shop_actions(Sim& sim, uint8_t player) {
             break;  // one purchase a tick keeps the order of wishes
         }
     }
+    if (!did && sim.player(player)->drachma >= 4 * tuning::kStandardPrice) did = sim.command(player, order) == CommandResult::Ok;
     Command sell;
     sell.type = Command::Type::Sell;
     sell.building = 0;
@@ -2431,10 +2520,7 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
 
     // No enemy in sight: run an errand (shop, relic, shrines, riddle, trade posts, beasts) before the standing plan.
     // (A hurt one goes home, except in the scarce economy: nothing there heals him, and he would stand there all match.)
-    // One out to plant does that before any errand: with beasts, posts and the shop there is always another, and
-    // some matches went by without a single Standard. (Only early on: a choke held against him must not stall him.)
-    const bool planting = style_.plant_first && sim.player(player)->standards == 0 && sim.config().match_seconds - sim.seconds_left() < 90.0f;
-    const Plan plan = hurt ? (scarce ? choose_errand(sim, player, h) : Plan{}) : (planting ? Plan{} : choose_errand(sim, player, h));
+    const Plan plan = hurt && !scarce ? Plan{} : choose_errand(sim, player, h);
     Vec2 goal = map.start("sparta");
     const auto chokes = map.features_of("chokepoint");
     if (!hurt && style_.plant_first && !chokes.empty()) {
@@ -2450,6 +2536,18 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
         for (const auto& [id, n] : sim.nodes())
             if (n.owner == Faction::Thebes && !covered(sim, n.pos, player) && (!mine || distance(n.pos, h.pos) < distance(mine->pos, h.pos))) mine = &n;
         if (mine) goal = mine->pos;
+    }
+    if (sim.player(player)->banner == gorgo::game::Banner::Carried && !hurt) {
+        // Plant it on ground worth holding: the nearest mine or trade post with no Standard of ours close by.
+        float best_spot = 1e30f;
+        auto consider = [&](Vec2 at) {
+            for (const auto& [id, b] : sim.buildings())
+                if (b.kind == BuildingKind::Standard && distance(b.pos, at) < tuning::kStandardSpacing + 4.0f) return;
+            if (distance(at, h.pos) < best_spot && !covered(sim, at, player)) best_spot = distance(at, h.pos), goal = at;
+        };
+        for (const auto& [id, n] : sim.nodes()) consider(n.pos);
+        for (const TradePost& tp : sim.posts()) consider(tp.pos);
+        if (!chokes.empty()) consider(map.tile_center(chokes[0]->tx, chokes[0]->ty));
     }
     if (plan.kind != Errand::None) goal = plan.pos;
     goal = map.nearest_walkable(goal);

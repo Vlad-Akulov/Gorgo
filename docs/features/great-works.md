@@ -10,22 +10,22 @@ costs nothing beyond what was already paid.
 
 | Seat | Work | Price | Reward |
 | --- | --- | --- | --- |
-| Thebes | The Builders' Road | 50 wood, handed over by Workers or Traders standing at the south-west shrine (about 2 a second each) | a new trade post there; every Theban who falls refunds what they cost |
+| Thebes | Hades' Commission | 50 wood, handed over by Workers or Traders standing at the south-west shrine (about 2 a second each) | a new trade post there; every Theban who falls refunds what they cost |
 | Athens | Hermes' Sandals | 4 Pikemen standing together at the shrine farthest from Athens | everyone of theirs walks 35% faster |
-| Corinth | The Cyclopes' Oath | 3 hired blades led to the shrine farthest from the counter, where they are gone | two Cyclopes: five times the health and three times the blow of a mercenary |
-| Sparta | The Titan's Bargain | the Spartan stands 10 s at the shrine farthest from his camp | half his health for good, and his javelins hit twice as hard. He keeps his shield |
+| Corinth | Hephaestus' Cyclopes | 3 hired blades led to the shrine farthest from the counter, where they are gone | two Cyclopes: five times the health and three times the blow of a mercenary |
+| Sparta | Atlas' Bargain | the Spartan stands 10 s at the shrine farthest from his camp | half his health for good, and his javelins hit twice as hard. He keeps his shield |
 | Thebes | Ares' Sure Bolts | 3 Brutes led to the altar in front of Athens, where they are gone. No time limit (each Brute costs a bar, and bars are rare), offered once Thebes have a Pit | ballistas reach twice as far; their bolts follow the Spartan (a shield or a wall still stops them) |
 
-| Athens | The Long Walls | 6 Arms carried to the shrine farthest from Athens by Workers or Traders | a square of rock rises 40 m round the city, with an 8 m gate in the middle of each side, for good |
-| Corinth | Sisyphus' Trick | 100 silver handed over by hired blades at the shrine farthest from the counter | every hired blade of theirs that falls is back at the counter 20 s later (a Cyclops as a Cyclops) |
-| Sparta | The Nemean Hide | 6 pelts laid at the shrine farthest from his camp (he has to stay there) | arrows, stones, bolts and fireballs do him a third of the harm. Monsters' blows are unchanged |
+| Athens | Athena's Long Walls | 6 Arms carried to the shrine farthest from Athens by Workers or Traders | a square of rock rises 40 m round the city, with an 8 m gate in the middle of each side, for good |
+| Corinth | Thanatos in Chains | 100 silver handed over by hired blades at the shrine farthest from the counter | every hired blade of theirs that falls is back at the counter 20 s later (a Cyclops as a Cyclops) |
+| Sparta | Heracles' Nemean Hide | 6 pelts laid at the shrine farthest from his camp (he has to stay there) | arrows, stones, bolts and fireballs do him a third of the harm. Monsters' blows are unchanged |
 
 Each nation also has a third work whose price is an ordinary task, only bigger:
 
 | Seat | Work | Price | Reward |
 | --- | --- | --- | --- |
 | Sparta | Zeus' Javelins | slay 6 beasts or monsters | every javelin and arrow bursts 6 m wide where it lands, through any shield |
-| Thebes | Dragon's Teeth | raise 14 people | every enemy soldier they kill rises as a Theban Runner, up to 12 past their population cap |
+| Thebes | Ares' Dragon Teeth | raise 14 people | every enemy soldier they kill rises as a shade (a Theban Runner, drawn see-through), up to 12 past their population cap |
 | Athens | Demeter's Bounty | deliver 24 cargo | Farms grow with no Workers and Workshops forge with no Grain |
 | Corinth | Hermes' Monopoly | deliver 30 cargo | when a city sells at the port or a post, Corinth is paid half as much again, from nowhere |
 
@@ -33,3 +33,11 @@ A turn draws one of the seat's works at random, so a match shows some of them an
 
 Code: `game/src/great_works.cpp`; the site marker is `kObjWork` (`_draw_works` in `god_fx.gd`). All numbers are
 unplayed guesses (`WorldEventConfig`).
+
+## Finding the place (the Spartan has no map)
+
+Hold **R** and Apollo's golden arrow lies in his off hand and turns toward what he is sent to: his great work's shrine,
+the relic's buyer while he carries it, a fallen star, a watch-fire he has cause to put out, the wolves or the port's
+fair, and with none of those the nearest trade post. It gives no distance and lies still in the Labyrinth. News and the
+Alt text name the place by which way it is and what it is near. Code: `client/scripts/sites.gd`,
+`client/scripts/fps/golden_arrow.gd`.

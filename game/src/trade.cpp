@@ -75,7 +75,7 @@ int Sim::unit_hp_bonus(uint8_t player, UnitKind kind) const {
 
 float Sim::javelin_range(uint8_t player) const { return kJavelinBaseRange + config_.trade.range_per_level * float(upgrade_level(player, Item::JavelinRange)); }
 int Sim::armor_pct(uint8_t player) const {
-    return std::min(80, config_.trade.armor_pct_per_level * upgrade_level(player, Item::Armor) + boon(player, PactBoon::Armour));
+    return std::min(80, config_.trade.armor_pct_per_level * upgrade_level(player, Item::Armor) + boon(player, PactBoon::Armour) + (favoured(player, Favour::Athena) ? config_.trade.athena_pct : 0));
 }
 float Sim::regen_per_s(uint8_t player) const {
     return config_.trade.regen_per_level * float(upgrade_level(player, Item::Regen)) + (config_.economy.scarce ? config_.economy.scarce_hero_regen : 0.0f);
@@ -83,7 +83,9 @@ float Sim::regen_per_s(uint8_t player) const {
 int Sim::bash_damage(uint8_t player) const { return kBashBaseDamage * (100 + config_.trade.bash_pct_per_level * upgrade_level(player, Item::BashPower)) / 100; }
 float Sim::respawn_mult(uint8_t player) const { return float(100 - std::min(80, config_.trade.respawn_cut_pct_per_level * upgrade_level(player, Item::Respawn))) / 100.0f; }
 // Drachma earned by a Spartan, with Merchant's eye applied.
-double Sim::spartan_income(uint8_t player, int base) const { return double(base) * (100 + config_.trade.spoils_pct_per_level * upgrade_level(player, Item::Spoils)) / 100.0 * lean_mult(player); }
+double Sim::spartan_income(uint8_t player, int base) const {
+    return double(base) * (100 + config_.trade.spoils_pct_per_level * upgrade_level(player, Item::Spoils)) / 100.0 * lean_mult(player) * (favoured(player, Favour::Hermes) ? (100 + config_.trade.hermes_pct) / 100.0 : 1.0);
+}
 int Sim::standing_pct(uint8_t player) const {
     if (player >= players_.size()) return 0;
     return std::min(config_.trade.standing_max_pct, int(players_[player].spent / std::max(1, config_.trade.standing_spend_per_pct)));
@@ -130,6 +132,7 @@ void Sim::init_trade() {
         Shrine sh;
         sh.id = new_id();
         sh.pos = map_->nearest_walkable(s);
+        sh.god = Favour(shrines_.size() % kFavours);
         shrines_[sh.id] = sh;
     }
     {
@@ -246,6 +249,7 @@ void Sim::tick_trade(float dt) {
         tp.regen += dt;
         if (tp.regen >= t.post_regen_s) tp.regen = 0, ++tp.stock;
     }
+    tick_favours(dt);
     tick_beacons(dt);
     for (auto& [id, s] : shrines_) {
         if (s.cooldown > 0) {
@@ -273,6 +277,8 @@ void Sim::tick_trade(float dt) {
         gods_share(drachma);
         add_kleos(taker->owner < players_.size() ? players_[taker->owner].faction : Faction::Sparta, kleos, KleosFrom::Holdings);
         emit({Event::Type::ShrineTaken, s.id, taker->owner, s.pos, {}, drachma});
+        bless(taker->owner, s.god, t.favour_s);
+        emit({Event::Type::ShrineBlessing, s.id, taker->owner, s.pos, {}, int(s.god)});
     }
 }
 
@@ -476,6 +482,8 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
         h->spawn_choice = uint8_t(c.building - kSpawnItemBase + 1);
         return CommandResult::Ok;
     }
+    if (c.building == kStandardItem) return order_standard(player_index, present);
+    if (c.building > kRelicGiftBase && c.building <= kRelicGiftBase + uint32_t(Faction::Athens)) return give_relic(player_index, Faction(c.building - kRelicGiftBase), present);
     if (c.building == kRerollItem) {  // other weapons on the counter; the ones already bought stay his
         if (p.faction != Faction::Sparta) return CommandResult::Invalid;
         if (!present) return CommandResult::OutOfReach;
@@ -634,6 +642,7 @@ void Sim::tick_beacons(float dt) {
             b.lit = false, b.douse = 0, b.light = 0;  // (first: with one out, its douser can be paid again)
             pact_progress(douser, PactTask::Douse);
             add_kleos(players_[douser].faction, bc.douse_kleos);
+            fire_spoils(douser, b.id, b.pos);
             emit({Event::Type::MineChanged, b.id, uint32_t(Faction::None), b.pos, {}, 2});
         }
     }

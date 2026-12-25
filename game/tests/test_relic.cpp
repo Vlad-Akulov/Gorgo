@@ -1,0 +1,160 @@
+// The relic (docs/features/relic.md): who gets it, what it does for them, and how it changes hands.
+#include <memory>
+
+#include "gorgo/game/sim.h"
+#include "gorgo/game/weapons.h"
+#include "test.h"
+
+using namespace gorgo::game;
+
+namespace {
+std::shared_ptr<const GameMap> island() {
+    std::string err;
+    auto m = GameMap::load_file(std::string(GORGO_MAPS_DIR) + "/proto0.json", &err);
+    if (!m) gorgo::test::fail(__FILE__, __LINE__, "cannot load map: " + err);
+    return std::make_shared<const GameMap>(std::move(*m));
+}
+struct Rig {
+    Sim sim;
+    uint8_t sp, th, at, co;
+    static SimConfig cfg() {
+        SimConfig c;
+        c.match_seconds = 3000.0f;
+        c.kleos_goal = 100000;
+        c.objectives.beast_count = 0;
+        c.objectives.hydra_at = 0;
+        return c;
+    }
+    Rig() : sim(island(), cfg()) {
+        sp = sim.add_player(Faction::Sparta, "s", false);
+        th = sim.add_player(Faction::Thebes, "t", false);
+        at = sim.add_player(Faction::Athens, "a", false);
+        co = sim.add_player(Faction::Merchants, "c", false);
+        sim.begin_match();
+    }
+    void run(double s) {
+        for (int i = 0, n = int(s * sim.config().tick_hz); i < n; ++i) sim.tick();
+    }
+    Hero& hero() { return const_cast<Hero&>(sim.heroes().begin()->second); }
+    void spartan_takes_it() {
+        hero().pos = sim.relic().pos;
+        run(0.2);
+        CHECK(sim.relic().carrier == hero().id);
+    }
+    CommandResult give(Faction to) {
+        Command c;
+        c.type = Command::Type::Buy;
+        c.building = kRelicGiftBase + uint32_t(to);
+        return sim.command(sp, c);
+    }
+};
+}  // namespace
+
+TEST(relic_the_spartan_keeps_it_and_heals) {
+    Rig r;
+    r.spartan_takes_it();
+    CHECK(r.sim.relic_blesses(r.sp));
+    r.hero().hp = 10;
+    r.run(2.0);
+    CHECK(r.hero().hp >= 16);
+}
+
+TEST(relic_he_hands_it_to_a_city_at_the_counter) {
+    Rig r;
+    r.spartan_takes_it();
+    CHECK(r.give(Faction::Athens) == CommandResult::OutOfReach);
+    r.hero().pos = r.sim.shop().pos;
+    const double d0 = r.sim.player(r.sp)->drachma;
+    CHECK(r.give(Faction::Athens) == CommandResult::Ok);
+    CHECK_EQ(r.sim.player(r.sp)->drachma, d0 + r.sim.config().objectives.relic_drachma);
+    CHECK(r.sim.relic().shrine == int(r.at));
+    CHECK(r.sim.relic_blesses(r.at));
+    CHECK(!r.sim.relic_blesses(r.sp));
+    r.run(1.0);
+    CHECK(r.sim.relic().shrine == int(r.at));  // and it stays there
+}
+
+TEST(relic_a_soldier_carries_it_home_and_a_foe_takes_it_from_an_unguarded_shrine) {
+    Rig r;
+    const Vec2 at = r.sim.relic().pos;
+    const uint32_t u = r.sim.spawn_unit_for_tests(r.th, UnitKind::Runner, at);
+    r.run(0.2);
+    CHECK(r.sim.relic().bearer == u);
+    CHECK(!r.sim.relic_blesses(r.th));  // not until it is home
+    for (int i = 0; i < 120 && r.sim.relic().shrine != int(r.th); ++i) r.run(1.0);
+    CHECK(r.sim.relic().shrine == int(r.th));
+    CHECK(r.sim.teleport_unit(u, r.sim.map().start("sparta")));  // the keeper gone
+    r.hero().pos = r.sim.relic().pos;
+    r.hero().shield = 100;
+    r.run(2.0);
+    CHECK(r.sim.relic().taking > 1.0f);
+    CHECK(r.sim.relic().shrine == int(r.th));
+    r.run(r.sim.config().objectives.relic_take_s);
+    CHECK(r.sim.relic().carrier == r.hero().id);
+}
+
+TEST(relic_it_falls_with_its_bearer) {
+    Rig r;
+    const uint32_t u = r.sim.spawn_unit_for_tests(r.co, UnitKind::Guard, r.sim.relic().pos);
+    r.run(0.2);
+    CHECK(r.sim.relic().bearer == u);
+    CHECK(r.sim.hurt_unit(u, 10000, r.sp));
+    r.run(0.2);
+    CHECK(r.sim.relic().bearer == 0);
+    CHECK(r.sim.relic().shrine < 0);
+}
+
+TEST(relic_in_thebes_a_soldier_comes_as_two) {
+    Rig r;
+    uint32_t field = 0;
+    for (const auto& [id, b] : r.sim.buildings())
+        if (b.kind == BuildingKind::ToothField && b.owner == r.th) field = id;
+    CHECK(field != 0);
+    r.spartan_takes_it();
+    r.hero().pos = r.sim.shop().pos;
+    CHECK(r.give(Faction::Thebes) == CommandResult::Ok);
+    const size_t before = r.sim.population(r.th);
+    Command sow;
+    sow.type = Command::Type::Sow;
+    sow.building = field;
+    sow.kind = UnitKind::Runner;
+    CHECK(r.sim.command(r.th, sow) == CommandResult::Ok);
+    r.run(6.0);
+    CHECK_EQ(r.sim.population(r.th), before + 2);
+}
+
+TEST(relic_in_corinth_trade_pays_double) {
+    Rig plain, blessed;
+    blessed.spartan_takes_it();
+    blessed.hero().pos = blessed.sim.shop().pos;
+    CHECK(blessed.give(Faction::Merchants) == CommandResult::Ok);
+    double gained[2] = {0, 0};
+    int i = 0;
+    for (Rig* r : {&plain, &blessed}) {
+        r->hero().pos = r->sim.shop().pos;
+        r->sim.give_drachma_for_tests(r->sp, 100);
+        const double before = r->sim.player(r->co)->bronze;
+        Command buy;
+        buy.type = Command::Type::Buy;
+        buy.building = kStandardItem;
+        CHECK(r->sim.command(r->sp, buy) == CommandResult::Ok);
+        gained[i++] = r->sim.player(r->co)->bronze - before;
+    }
+    CHECK(gained[0] > 0);
+    CHECK(gained[1] == 2 * gained[0]);
+}
+
+TEST(relic_is_not_lifted_from_a_shrine_under_the_olympic_truce) {
+    Rig r;
+    r.spartan_takes_it();
+    r.hero().pos = r.sim.shop().pos;
+    CHECK(r.give(Faction::Athens) == CommandResult::Ok);
+    r.sim.start_world_event(WorldEventKind::OlympicTruce);
+    r.run(11.0);
+    CHECK(r.sim.truce_on());
+    const uint32_t thief = r.sim.spawn_unit_for_tests(r.th, UnitKind::Runner, r.sim.relic().pos);
+    r.run(9.0);
+    CHECK(r.sim.relic().shrine == int(r.at));
+    CHECK(r.sim.relic().bearer != thief);
+    CHECK(r.sim.truce_holds(r.th, r.at));
+}
