@@ -423,7 +423,7 @@ More ways to earn Devotion (guesses, `GodConfig`): +15 when the Spartan dies; a 
 Five more powers (cost / rest), keys 7, 8, 9, 0 and minus in the panel (the first six are as above):
 - **7 Rouse the beasts** 50/40: every dead beast returns at once and, for 30 s, beasts notice and leash from twice as far.
 - **8 Wake the Minotaur** 90/60: a dead Minotaur returns now; an alive one gets a level stronger (faster, sees and hears farther); each wake also counts for every later respawn. Refused (nothing spent) on a server without the Labyrinth.
-- **9 Plague** 70/45: every Theban unit loses 25% of its maximum health (it can kill the weak; each death still costs Devotion).
+- **9** retired (was Plague; Apollo's plague is now a world event, features/disasters.md).
 - **10 Seal the shrines** 50/40: every shrine rests for 60 s and loses anyone's progress.
 - **11 Smite** 120/35 at a point: after a 2.5 s omen everything within 8 m dies (buildings take 200). See docs/features/god-omens.md.
 

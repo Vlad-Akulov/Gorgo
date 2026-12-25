@@ -52,8 +52,6 @@ struct GodConfig {
     // Rouse the beasts: dead beasts return at once, and for a while every beast notices and chases from twice as far.
     float rouse_s = 30.0f;
     float rouse_aggro_mult = 2.0f;
-    // Plague: every Theban unit loses this share of its maximum health.
-    int plague_pct = 25;
     // Seal the shrines: every shrine rests for this long (and loses anyone's progress).
     float seal_s = 60.0f;
     // Smite at a point: after the warning the bolt kills every hero and unit in the area. Easy to walk out of, deadly to stand in.
@@ -103,7 +101,7 @@ struct GodConfig {
     float whisper_distance_m = 12.0f;
 };
 
-enum class Power : uint8_t { LameFoot = 1, BadHarvest = 2, MarketFever = 3, Earthquake = 4, Summon = 5, Stillness = 6, RouseBeasts = 7, WakeMinotaur = 8, Plague = 9, SealShrines = 10, Smite = 11, GiantCrush = 15, GiantHunt = 16, Guide = 17, Mislead = 18, RaiseCrag = 19, River = 20, Pass = 21, Turn = 22, CastBelow = 23 };
+enum class Power : uint8_t { LameFoot = 1, BadHarvest = 2, MarketFever = 3, Earthquake = 4, Summon = 5, Stillness = 6, RouseBeasts = 7, WakeMinotaur = 8, SealShrines = 10, Smite = 11, GiantCrush = 15, GiantHunt = 16, Guide = 17, Mislead = 18, RaiseCrag = 19, River = 20, Pass = 21, Turn = 22, CastBelow = 23 };
 
 // Pacts ride the Power command: the Gods offer with `building` = kDealOffer + the seat (the order of kPactSeats), any
 // other seat answers with kDealAccept or kDealRefuse. They replicate as objective rows of kind 9 (see game_server.cpp).

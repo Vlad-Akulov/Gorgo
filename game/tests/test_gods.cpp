@@ -226,16 +226,6 @@ TEST(gods_seal_the_shrines_makes_every_shrine_rest) {
     for (const auto& [id, s] : r.sim.shrines()) CHECK(s.cooldown >= r.sim.config().gods.seal_s - 0.1f);
 }
 
-TEST(gods_plague_takes_a_quarter_of_every_units_health) {
-    Rig r;
-    r.give(500);
-    const uint32_t u = r.sim.spawn_unit(r.th, UnitKind::Brute, {100.0f, 100.0f});
-    const int hp0 = r.sim.units().at(u).hp;
-    CHECK(r.cast(Power::Plague) == CommandResult::Ok);
-    run(r.sim, r.sim.config().gods.warn_s + 0.05);  // the omen
-    CHECK_EQ(r.sim.units().at(u).hp, hp0 - hp0 * r.sim.config().gods.plague_pct / 100);
-}
-
 TEST(gods_smite_lands_after_a_warning_and_only_where_aimed) {
     Rig r;
     r.give(500);
@@ -493,7 +483,7 @@ struct AllSides : Rig {
 }  // namespace
 
 TEST(gods_every_harmful_blow_reaches_every_side_and_the_beasts) {
-    for (const Power power : {Power::Smite, Power::Earthquake, Power::Plague, Power::RaiseCrag, Power::River, Power::GiantCrush}) {
+    for (const Power power : {Power::Smite, Power::Earthquake, Power::RaiseCrag, Power::River, Power::GiantCrush}) {
         // Somewhere the power may be cast (a river needs a shore in reach, so look about).
         std::unique_ptr<AllSides> rig;
         AllSides::Crowd c{};

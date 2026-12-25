@@ -834,7 +834,6 @@ void Bot::think_gods(Sim& sim, uint8_t player) {
         may(true, Power::BadHarvest);
         may(true, Power::Stillness);
         may(best >= 4, Power::LameFoot);
-        may(best >= 6, Power::Plague);
         may(army, Power::GiantCrush, crowd);
         may(army, Power::GiantHunt, crowd);
         may(army, Power::Smite, crowd);
