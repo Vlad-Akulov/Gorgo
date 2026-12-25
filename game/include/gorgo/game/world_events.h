@@ -50,10 +50,10 @@ struct WorldEventConfig {
     float gorgon_warn_s = 12.0f;  // Gorgon's gaze: warned, then `gaze_s` of the eye shutting, stirring and opening
     float gaze_s = 64.0f;
     float eye_shut_s = 7.0f;
-    float eye_stirs_s = 2.0f;     // the warning of each opening
+    float eye_stirs_s = 4.0f;     // the warning of each opening: half open, time enough to stop
     float eye_open_s = 2.5f;
     float stone_s = 20.0f;        // a unit or beast caught moving stands as stone this long, and breaks twice as easily
-    float stone_hero_s = 4.0f;
+    float stone_hero_s = 10.0f;
     float dead_warn_s = 12.0f;   // the restless dead: their bones show where they fell, then they stand
     float dead_s = 60.0f;        // ...and hunt for this long before they crumble
     int dead_min = 16, dead_max = 40;  // how many rise, however few or many have died
@@ -131,11 +131,11 @@ struct WorldEventConfig {
     int ford_every = 13;          // tiles of river between one ford and the next
     int ford_width = 2;
     float circe_warn_s = 10.0f;    // time to gather or scatter before the change
-    float pigs_s = 50.0f;          // how long it lasts (the client shares this: circe.gd PIGS_S)
-    float pig_speed = 5.5f;        // every unit's pace as a pig, m/s
-    int pig_hero_pct = 60;         // the Spartan's pace as a pig
-    float feast_speed = 4.6f;      // a feeding monster after a pig ...
-    float feast_hero_speed = 6.4f; // ... and after the Spartan
+    float pigs_s = 20.0f;          // how long it lasts (the client shares this: circe.gd PIGS_S)
+    float pig_speed = 3.5f;        // every unit's pace as a pig, m/s
+    int pig_hero_pct = 40;         // the Spartan's pace as a pig
+    float feast_speed = 5.0f;      // a feeding monster after a pig ...
+    float feast_hero_speed = 6.0f; // ... and after the Spartan
     float feast_eat_s = 2.0f;      // it stops this long over each bite
     int feast_bite_pct = 55;       // of a unit's full health: two bites finish it
     int feast_hero_bite = 20;
@@ -158,7 +158,7 @@ struct WorldEventConfig {
     int blood_s = 10;              // Sparta: seconds he stands at the far shrine; half his health for twice the javelin
     float work_reach = 8.0f;       // how near the site counts
     int feast_share = 3;           // they finish off at most one in this many of a seat's people, so nobody is wiped out
-    float feast_from_m = 45.0f;    // how far off they appear
+    float feast_from_m = 20.0f;    // how far off they appear
 };
 
 struct WorldEvent {

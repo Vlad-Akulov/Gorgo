@@ -3,7 +3,7 @@ extends Node3D
 ## its side's colour, so a player can still tell their own apart. This node is one pig; the statics say when to use it.
 
 const KIND := 15
-const PIGS_S := 50.0  # WorldEventConfig::pigs_s: the last this-many seconds of the event are the change itself
+const PIGS_S := 20.0  # WorldEventConfig::pigs_s: the last this-many seconds of the event are the change itself
 const NAME := "CircePig"
 const PINK := Color(0.93, 0.6, 0.62)
 const DARK := Color(0.72, 0.4, 0.45)

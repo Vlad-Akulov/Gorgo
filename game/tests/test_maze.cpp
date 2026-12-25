@@ -722,6 +722,7 @@ TEST(maze_a_bot_spartan_tries_the_altar_and_the_race) {
     cfg.sim.objectives.hydra_at = 0;
     cfg.sim.match_seconds = 3600.0f;  // several visits
     cfg.sim.kleos_goal = 100000;
+    cfg.sim.world_events.enabled = false;  // a long run: no event should drag him off or turn him to stone
     GameServer server(smem, arena(), cfg);
     GameClientConfig cc;
     cc.faction = Faction::Spectator;

@@ -190,7 +190,7 @@ TEST(circes_pigs_light_no_watch_fires) {
     const int warned = int((cfg.world_events.circe_warn_s + 0.5f) * 60.0f);
     for (int t = 0; t < warned; ++t) sim.tick();
     for (int i = 0; i < 6; ++i) sim.spawn_unit_for_tests(th, UnitKind::Shieldwall, at + Vec2{float(i % 3), float(i / 3)});
-    for (int t = 0; t < 30 * 60; ++t) sim.tick();
+    for (int t = 0; t < int((cfg.world_events.pigs_s - 2.0f) * 60.0f); ++t) sim.tick();
     CHECK(sim.pigs());
     CHECK(!sim.beacons()[0].lit);
 }
