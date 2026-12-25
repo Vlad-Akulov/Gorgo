@@ -886,6 +886,22 @@ TEST(sim_a_full_health_hero_survives_the_first_tower_bolt) {
     CHECK_EQ(h.hp, full - s.config().tower.damage_early_hero);
 }
 
+TEST(sim_two_towers_do_not_open_fire_on_a_hero_as_one) {
+    Sim s(arena());
+    s.add_player(Faction::Sparta, "a", false);
+    s.add_player(Faction::Thebes, "b", false);
+    s.begin_match();
+    std::vector<const Building*> t;
+    for (auto& [id, b] : s.buildings()) if (b.kind == BuildingKind::Tower) t.push_back(&b);
+    CHECK_EQ(t.size(), size_t(2));
+    Hero& h = const_cast<Hero&>(s.heroes().begin()->second);
+    h.pos = s.map().nearest_walkable((t[0]->pos + t[1]->pos) * 0.5f);  // the same way from both
+    const int full = h.hp;
+    for (int i = 0; i < 180 && h.hp == full; ++i) s.tick();
+    CHECK(h.alive);
+    CHECK_EQ(h.hp, full - s.config().tower.damage_early_hero);
+}
+
 TEST(sim_towers_kill_a_hero_quickly_near_the_village) {
     Sim s(arena());
     s.add_player(Faction::Sparta, "a", false);

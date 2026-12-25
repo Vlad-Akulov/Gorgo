@@ -1177,6 +1177,12 @@ void Sim::tick_buildings(float dt) {
             }
             if (!target && b.heat > 0) --b.heat;
             if (!target && !foe) { b.kleos_in = 0.2f; continue; }
+            if (target && b.heat == 0) {  // towers do not open fire on him as one: there is time to move after the first bolt
+                float wait = 0.0f;
+                for (const Projectile& p : projectiles_)
+                    if (p.at_hero && p.hero_damage > 0) wait = std::max(wait, tuning::kTowerOpeningGap - p.age);
+                if (wait > 0) { b.kleos_in = wait; continue; }
+            }
             b.kleos_in = config_.tower.period;
             if (target) {  // the longer it sees him the faster it shoots, so standing his ground never works for long
                 const float wait = std::max(config_.tower.period_min, config_.tower.period * std::pow(config_.tower.quicken, float(b.heat)));
