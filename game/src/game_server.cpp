@@ -66,6 +66,8 @@ void GameServer::reset_match() {
     for (Peer& p : peers_) p = Peer{};
     live_.clear();
     previous_live_.clear();
+    work_ids_.clear();  // ids start again with the new world
+    relic_seen_id_ = relic_bearer_ = 0;
     over_since_ = empty_since_ = -1;
     tick_clock_ = -1;
     if (config_.monsters) {
@@ -328,7 +330,7 @@ void GameServer::flush_pending() {
     std::sort(pending_.begin(), pending_.end(), [](const Pending& a, const Pending& b) { return a.id < b.id; });
     for (const Pending& p : pending_) {
         if (!writer_->info(p.id)) {
-            writer_->spawn_as(p.id, p.type, p.state, p.tag);
+            if (!writer_->spawn_as(p.id, p.type, p.state, p.tag)) ++refused_rows_;
         } else {
             auto dst = writer_->state(p.id);
             std::copy(p.state.begin(), p.state.end(), dst.begin());
@@ -482,8 +484,20 @@ void GameServer::publish() {
         s.progress = uint8_t(std::clamp(int(r.taking / std::max(0.1f, config_.sim.objectives.relic_take_s) * 100.0f), 0, 100));
         s.reserved[0] = uint8_t(r.state());
         s.reserved[1] = uint8_t(sim_->relic_side());
+        // Everyone is told whose it is; where it is only while it stands or lies somewhere. On somebody's back it has
+        // no place in the row everyone gets, and a soldier carrying it shows it to those who can see him.
+        if (r.carrier || r.bearer) s.x_cm = s.y_cm = 0;
         s.pack(out);
         upsert(r.id, kTypeObjective, buf, kNodeStateSize, r.pos, 0, Faction::None);
+        if (r.bearer) {
+            if (relic_bearer_ != r.bearer) relic_bearer_ = r.bearer, relic_seen_id_ = sim_->reserve_ids(1);
+            s.x_cm = to_cm(r.pos.x), s.y_cm = to_cm(r.pos.y);
+            s.pack(out);
+            upsert(relic_seen_id_, kTypeObjective, buf, kNodeStateSize, r.pos, 0, Faction::None);
+            vis_.back().fogged = true;
+        } else {
+            relic_bearer_ = 0;
+        }
     }
     for (const Site& site : sim_->sites()) {
         NodeState s;
@@ -540,6 +554,7 @@ void GameServer::publish() {
         s.reserved[1] = i;
         s.pack(out);
         upsert(sp.banner_id, kTypeObjective, buf, kNodeStateSize, at, 0, Faction::None);
+        if (sp.banner == Banner::Carried) vis_.back().fogged = true;  // it shows where he is: only for those who can see him
     }
     for (const auto& [id, b] : sim_->buildings()) {  // planted ones: like the watch-fires, everyone knows where
         if (b.kind != BuildingKind::Standard || b.hp <= 0) continue;
@@ -954,7 +969,7 @@ bool GameServer::interested(uint16_t client, const net::EntityInfo& e) const {
     if (peer.spectator) return e.tag < vis_.size() && vis_[e.tag].type != kTypePlayer;  // everything public; nobody's private purse
     if (peer.player == kNone || e.tag >= vis_.size()) return false;
     const Vis& v = vis_[e.tag];
-    if (v.type == kTypeMatch || v.type == kTypeNode || v.type == kTypeShrine || v.type == kTypeShop || v.type == kTypePort || v.type == kTypeObjective || v.type == kTypeGodFx) return true;
+    if (!v.fogged && (v.type == kTypeMatch || v.type == kTypeNode || v.type == kTypeShrine || v.type == kTypeShop || v.type == kTypePort || v.type == kTypeObjective || v.type == kTypeGodFx)) return true;
     if (v.type == kTypePlayer) return v.owner == peer.player;
     const Faction mine = sim_->player(peer.player)->faction;
     if (mine == Faction::Gods || mine == Faction::Merchants) return true;  // the gods see everything, and the merchants see the whole road

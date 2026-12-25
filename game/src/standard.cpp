@@ -25,7 +25,6 @@ CommandResult Sim::order_standard(uint8_t player_index, bool present) {
     p.banner = Banner::Coming;
     p.banner_left = kStandardDeliveryS;
     p.banner_at = port_.pos;
-    p.banner_id = new_id();
     return CommandResult::Ok;
 }
 
@@ -83,7 +82,7 @@ void Sim::tick_standards(float dt) {
         const Hero* h = hero_of(p.index);
         if (p.banner == Banner::Coming) {
             p.banner_left -= dt;
-            if (p.banner_left <= 0) p.banner = Banner::Waiting;
+            if (p.banner_left <= 0) p.banner = Banner::Waiting, p.banner_id = new_id();  // (its row starts now: ids on the wire only go up)
             continue;
         }
         if (p.banner == Banner::Carried) {

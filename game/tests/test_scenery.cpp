@@ -141,3 +141,16 @@ TEST(scenery_corinth_can_claim_the_moonstone_with_two) {
     r.run(0.2);
     CHECK(r.sim->player(r.me)->adamant == bars + 1);
 }
+
+TEST(scenery_the_spartan_is_paid_for_the_raw_ore_off_a_carrier) {
+    Rig r;
+    auto kill = [&](bool ore) {
+        const double before = r.sim->player(r.sp)->drachma;
+        const uint32_t u = r.sim->spawn_unit_for_tests(r.th, UnitKind::Trader, r.site(SiteKind::Ruin).pos + Vec2{20.0f, 0.0f});
+        if (ore) r.sim->give_ore_for_tests(u);
+        r.sim->damage_unit_for_tests(u, 100000, r.sp);
+        return r.sim->player(r.sp)->drachma - before;
+    };
+    const double plain = kill(false);
+    CHECK_EQ(kill(true) - plain, double(r.sim->config().scenery.ore_fence_drachma));
+}

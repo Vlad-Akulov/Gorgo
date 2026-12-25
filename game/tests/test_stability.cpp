@@ -340,3 +340,111 @@ TEST(stability_a_late_watcher_gets_the_ground_as_it_stands) {
         wrong += late.client->ground()->terrain_at_tile(e.tx, e.ty)->name != sim.map().terrain_at_tile(e.tx, e.ty)->name;
     CHECK_EQ(wrong, 0);
 }
+
+namespace {
+std::vector<NodeState> rows(const Seats::Player& p, uint8_t kind) {
+    std::vector<NodeState> out;
+    for (const auto& o : p.client->world().objectives)
+        if (o.s.owner == kind) out.push_back(o.s);
+    return out;
+}
+uint8_t seat_of(const Seats::Player& p) { return p.client->welcome()->player; }
+bool order_standard(Sim& sim, uint8_t spartan) {
+    sim.give_drachma_for_tests(spartan, 500);
+    sim.place_hero_for_tests(sim.player(spartan)->hero, sim.shop().pos);
+    Command buy;
+    buy.type = Command::Type::Buy;
+    buy.building = kStandardItem;
+    return sim.command(spartan, buy) == CommandResult::Ok;
+}
+GameServerConfig quiet_game() {  // nothing happens by chance, so what is compared holds still
+    GameServerConfig cfg = full_game();
+    cfg.sim.world_events.first_s = 100000.0f;
+    cfg.sim.objectives.hydra_at = 0;
+    return cfg;
+}
+}  // namespace
+
+// The Standards, the Palladium, the riddle stones, the old buildings and the loans are all state: a lossy link, a late
+// watcher and a player who drops and comes back all end up with what a player who saw it happen has.
+TEST(stability_the_new_things_reach_late_and_returning_players_on_a_bad_link) {
+    LinkConditioner::Settings bad;
+    bad.latency = 0.08, bad.jitter = 0.03, bad.loss = 0.10, bad.duplicate = 0.02;
+    Seats s(bad, quiet_game());
+    for (Faction f : kAllSeats) s.add(f, 100 + uint64_t(f));
+    s.run(4.0);
+    Sim& sim = s.server->sim_for_tests();
+    const uint8_t sp = seat_of(*s.players[0]), th = seat_of(*s.players[1]);
+    CHECK(order_standard(sim, sp));
+    s.run(2.0);
+    sim.spawn_unit_for_tests(th, UnitKind::Runner, sim.map().start("thebes"));  // something newer than the order
+    s.run(26.0);
+    CHECK(sim.player(sp)->banner == Banner::Waiting);
+    CHECK_EQ(rows(*s.players[4], kObjBanner).size(), 1u);  // waiting at the dock, and seen to be
+    sim.place_hero_for_tests(sim.player(sp)->hero, sim.relic().pos);
+    s.run(1.0);
+    CHECK(sim.relic().carrier != 0);
+    sim.place_hero_for_tests(sim.player(sp)->hero, sim.player(sp)->banner_at);
+    s.run(1.0);
+    CHECK(sim.player(sp)->banner == Banner::Carried);
+
+    Seats::Player& late = s.add(Faction::Spectator);
+    s.players.erase(s.players.begin() + 1);  // Thebes drops out and comes back
+    s.add(Faction::Thebes, 100 + uint64_t(Faction::Thebes));
+    s.run(6.0);
+    const Seats::Player& watcher = *s.players[3];  // (the first spectator, one up since Thebes left)
+    for (uint8_t kind : {kObjRelic, kObjStone, kObjScenery, kObjBanner, kObjPost, kObjBeacon}) {
+        const auto want = rows(watcher, kind), got = rows(late, kind);
+        CHECK(!want.empty());
+        CHECK_EQ(got.size(), want.size());
+        for (size_t i = 0; i < want.size() && i < got.size(); ++i) {
+            CHECK_EQ(got[i].x_cm, want[i].x_cm);
+            CHECK_EQ(int(got[i].reserved[0]), int(want[i].reserved[0]));
+            CHECK_EQ(int(got[i].reserved[1]), int(want[i].reserved[1]));
+        }
+    }
+    const Seats::Player& back = *s.players.back();
+    CHECK(back.client->welcome().has_value() && back.client->world().match.has_value());
+    CHECK_EQ(rows(back, kObjRelic).size(), 1u);
+    CHECK_EQ(int(rows(back, kObjRelic)[0].reserved[0]), int(RelicState::Hero));
+    CHECK_EQ(rows(back, kObjScenery).size(), sim.sites().size());
+    CHECK_EQ(s.server->refused_rows_for_tests(), 0u);
+}
+
+// What is carried gives away where its carrier is, so its place goes only to those who can see them.
+TEST(stability_a_carried_palladium_or_standard_does_not_show_through_the_fog) {
+    LinkConditioner::Settings ok;
+    ok.latency = 0.03;
+    Seats s(ok, quiet_game());
+    for (Faction f : kAllSeats) s.add(f);
+    s.run(2.0);
+    Sim& sim = s.server->sim_for_tests();
+    const Seats::Player &spartan = *s.players[0], &thebes = *s.players[1], &watcher = *s.players[4];
+    const uint8_t sp = seat_of(spartan), th = seat_of(thebes);
+    sim.give_standard_for_tests(sp);
+    sim.place_hero_for_tests(sim.player(sp)->hero, sim.relic().pos);
+    s.run(1.0);
+    CHECK(sim.relic().carrier != 0);
+    CHECK_EQ(rows(watcher, kObjBanner).size(), 1u);
+    CHECK_EQ(rows(spartan, kObjBanner).size(), 1u);
+    CHECK_EQ(rows(thebes, kObjBanner).size(), 0u);  // he is out of their sight
+    CHECK_EQ(rows(thebes, kObjRelic).size(), 1u);   // whose it is, everyone is told
+    CHECK_EQ(int(rows(thebes, kObjRelic)[0].reserved[0]), int(RelicState::Hero));
+    CHECK_EQ(rows(thebes, kObjRelic)[0].x_cm, 0);
+    sim.place_hero_for_tests(sim.player(sp)->hero, sim.map().start("thebes"));
+    s.run(0.5);
+    CHECK_EQ(rows(thebes, kObjBanner).size(), 1u);  // now they can see him, and what he carries
+
+    // Cut him down so that it lies free, then let a Theban soldier pick it up: a long way from the Spartan.
+    sim.place_hero_for_tests(sim.player(sp)->hero, sim.map().start("sparta"));
+    s.run(0.2);
+    sim.damage_hero_for_tests(sim.player(sp)->hero, 100000);
+    s.run(1.0);
+    CHECK(sim.relic().state() == RelicState::Loose);
+    sim.spawn_unit_for_tests(th, UnitKind::Runner, sim.relic().pos);
+    s.run(1.0);
+    CHECK(sim.relic().state() == RelicState::Unit);
+    CHECK_EQ(rows(thebes, kObjRelic).size(), 2u);  // the public row, and the one on their soldier
+    CHECK_EQ(rows(watcher, kObjRelic).size(), 2u);
+    CHECK_EQ(s.server->refused_rows_for_tests(), 0u);
+}

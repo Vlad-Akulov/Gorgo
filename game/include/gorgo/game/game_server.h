@@ -95,6 +95,8 @@ public:
     const Sim& sim() const { return *sim_; }
     Sim& sim_for_tests() { return *sim_; }
     const MazeHost* maze_for_tests() const { return maze_.get(); }
+    // Rows the replication writer would not take (an id older than one already sent): nobody ever sees such a thing.
+    uint32_t refused_rows_for_tests() const { return refused_rows_; }
     struct Haul { int drachma = 0, goods = 0, kleos = 0, rooms = 0; };  // treasure a hero below has not yet got out
     Haul maze_haul(uint32_t hero) const { const auto it = maze_haul_.find(hero); return it == maze_haul_.end() ? Haul{} : it->second; }
     net::Server& net() { return server_; }
@@ -110,6 +112,7 @@ private:
         uint8_t owner = 0;
         Faction faction = Faction::None;
         float eyes = 0;  // sees farther than a city's usual fog radius (a ballista, out to its shot)
+        bool fogged = false;  // an objective row that is only sent to those who can see the spot (something carried)
     };
     struct Seat {
         uint16_t client = 0xFFFF;
@@ -181,6 +184,8 @@ private:
     std::unique_ptr<net::ReplicationWriter> writer_;
     std::vector<Seat> seats_;
     std::vector<Peer> peers_;
+    uint32_t refused_rows_ = 0;
+    uint32_t relic_seen_id_ = 0, relic_bearer_ = 0;  // the row that shows who is carrying the Palladium, and for whom it was made
     std::vector<Vis> vis_;  // rebuilt every tick; an entity's tag indexes into it
     std::vector<uint32_t> live_, previous_live_;
     std::vector<Pending> pending_;
