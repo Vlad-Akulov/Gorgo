@@ -2798,6 +2798,13 @@ func _send_to_units(order: Dictionary, ids: Array) -> void:
 var _disband_ms := -100000  # when Delete was first pressed
 var _disband_ids := []
 
+const BRUTE_KIND := 3  # UnitKind::Brute (schema.h)
+
+## Whether our sacrifice pact is under way (deal_popup.gd reads the same rows).
+func _owes_brutes() -> bool:
+	return _world.get("objectives", []).any(func(o: Array) -> bool:
+		return int(o[1]) == 9 and int(o[2]) == Net.me_player and int(o[5]) & 3 == 1 and int(DealPopup.terms(o).get("task_id", 0)) == DealPopup.SACRIFICE)
+
 ## Delete sends the selected units home for good. It takes two presses, on the same units, within 3 seconds.
 func disband() -> void:
 	var ids := []
@@ -2810,7 +2817,10 @@ func disband() -> void:
 	if ids != _disband_ids or Time.get_ticks_msec() - _disband_ms > 3000:
 		_disband_ids = ids
 		_disband_ms = Time.get_ticks_msec()
-		hud.toast("Press Delete again to remove %d unit%s (no refund)" % [ids.size(), "" if ids.size() == 1 else "s"])
+		var note := "Press Delete again to remove %d unit%s (no refund)" % [ids.size(), "" if ids.size() == 1 else "s"]
+		if _owes_brutes() and _world.get("units", []).any(func(u: Array) -> bool: return int(u[0]) in ids and int(u[5]) == BRUTE_KIND):
+			hud.alarm("Deleting a Brute does NOT sacrifice it. Walk it, alive, onto the altar south of Athens.")
+		hud.toast(note)
 		return
 	_disband_ids = []
 	net.send_command({"t": "cmd", "type": "disband", "units": ids})
