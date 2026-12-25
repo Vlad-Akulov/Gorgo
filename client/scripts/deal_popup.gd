@@ -227,7 +227,8 @@ func _process(_dt: float) -> void:
 		_task_icon.set_key("%d s" % left)  # (to answer in)
 		_boon_icon.set_symbol(p.boon_symbol)
 		_boon_icon.set_badge(p.amount)
-		_about[_task_icon] = {"title": "%s: the task" % ("The Gods' pact" if gods else "An oracle's pact"), "body": body, "why": why}
+		var from := "A great work" if ((int(round(float(offer[3]) * 100.0)) >> 5) & 31) >= FIRST_GREAT_WORK else ("The Gods' pact" if gods else "An oracle's pact")
+		_about[_task_icon] = {"title": "%s: the task" % from, "body": body, "why": why}
 		_about[_boon_icon] = {"title": p.name, "body": "For the rest of the match %s." % p.boon}
 		words.insert(0, "%s  (%d s)\n%s\nFor the rest of the match %s.%s\nEnter takes it, \\ passes." % [p.name, left, body, p.boon, "\n" + why if why != "" else ""])
 	var spartan := int(Net.me_faction) == Net.FACTION_SPARTA

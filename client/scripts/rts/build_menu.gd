@@ -4,22 +4,22 @@ extends PanelContainer
 ## still decides whether a building may go up.
 
 const SPECS_THEBES := [
-	{"kind": 2, "key": "B", "name": "Tooth field", "what": "Runners, Workers, Traders"},
-	{"kind": 4, "key": "V", "name": "Sawmill", "what": "Send Workers to cut wood"},
-	{"kind": 5, "key": "N", "name": "Barracks", "what": "Spearmen (Shieldwall) and archers (Slinger)"},
-	{"kind": 6, "key": "M", "name": "Pit", "what": "Brutes, Drummers and Ballistas"},
-	{"kind": 9, "key": "K", "name": "Tannery", "what": "Works pelts into gear for spearmen"},
+	{"kind": 2, "key": "B", "name": "Tooth field", "what": "Click it to raise Runners, Workers, Traders"},
+	{"kind": 4, "key": "V", "name": "Sawmill", "what": "Right click it with Workers: they cut wood"},
+	{"kind": 5, "key": "N", "name": "Barracks", "what": "Click it to raise Shieldwalls and Slingers"},
+	{"kind": 6, "key": "M", "name": "Pit", "what": "Click it to raise Brutes, Drummers, Ballistas"},
+	{"kind": 9, "key": "K", "name": "Tannery", "what": "Turns the Spartan's pelts into gear for spearmen"},
 	{"kind": 3, "key": "U", "name": "Tower", "what": "Shoots your enemies; 90 s of a Worker's work"},
-	{"kind": 11, "key": "Y", "name": "Cracked forge", "what": "Traders store raw ore here; Workers smelt it over Corinth's sacred fire"},
-	{"kind": 12, "key": "L", "name": "Library", "what": "Doctrines are taken here"},
+	{"kind": 11, "key": "Y", "name": "Cracked forge", "what": "Traders bring raw ore; ask Corinth for fire (Q); Workers smelt"},
+	{"kind": 12, "key": "L", "name": "Library", "what": "Click it for doctrines, 2 Arms each"},
 ]
 const SPECS_ATHENS := [
-	{"kind": 2, "key": "B", "name": "Agora", "what": "Workers, Traders, Slingers"},
-	{"kind": 7, "key": "V", "name": "Farm", "what": "Send Workers to grow Grain"},
-	{"kind": 8, "key": "N", "name": "Workshop", "what": "Turns Grain into Arms; raises Pikemen"},
-	{"kind": 9, "key": "K", "name": "Tannery", "what": "Works pelts into gear for Pikemen"},
-	{"kind": 10, "key": "M", "name": "Craftsman", "what": "Workers refine raw adamantium"},
-	{"kind": 12, "key": "L", "name": "Library", "what": "Athens' stratagems are taken here"},
+	{"kind": 2, "key": "B", "name": "Agora", "what": "Click it to raise Workers, Traders, Slingers"},
+	{"kind": 7, "key": "V", "name": "Farm", "what": "Right click it with Workers: they grow Grain"},
+	{"kind": 8, "key": "N", "name": "Workshop", "what": "Traders bring Grain, 2 make an Arm; raises Pikemen"},
+	{"kind": 9, "key": "K", "name": "Tannery", "what": "Turns the Spartan's pelts into gear for Pikemen"},
+	{"kind": 10, "key": "M", "name": "Craftsman", "what": "Send Workers: they refine raw ore that is brought here"},
+	{"kind": 12, "key": "L", "name": "Library", "what": "Click it for stratagems"},
 ]
 
 const IconButton := preload("res://scripts/ui/icon_button.gd")

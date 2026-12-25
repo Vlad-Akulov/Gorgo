@@ -189,7 +189,7 @@ func setup(p_map_name: String = "") -> void:
 				"Workers wait for orders: pick them and right click your Farm to grow Grain. Press 1 at your Agora for more.",
 				"Press 2 for a Trader, then right click your Farm with it: it runs Grain to your Workshop (Arms) and the port.",
 				"Everyone starts neutral: ` sets Friend or Enemy. Thebes buy your Arms. Select the Workshop and press 4 to raise a Pikeman (1 Arm) and guard the town from the Spartan.",
-				"Right click their Sawmill with a Trader to buy timber, doubling your Arms. Pacts (O) pay both cities Kleos.",
+				"Right click their Sawmill with a Trader to buy timber, doubling your Arms. A Library (L) holds your stratagems.",
 				"Traders are raided on the road: select Pikemen and right click a Trader to escort it.",
 			], 30.0)
 		else:
