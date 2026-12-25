@@ -878,6 +878,10 @@ func _at_the_shop() -> void:
 
 
 func _test_sparta() -> void:
+	var at: Array = net.my_hero()
+	var mid: Vector2 = view._map_view.world_size() * 0.5
+	var off := absf(angle_difference(view._yaw, atan2(mid.y - float(at[2]), mid.x - float(at[1]))))
+	expect("he starts facing into the map, not out past its edge", off < 0.2)
 	await _relations(view._relations, 2)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	var moves := {KEY_W: ["my", 127], KEY_S: ["my", -127], KEY_D: ["mx", 127], KEY_A: ["mx", -127]}

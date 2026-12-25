@@ -608,7 +608,7 @@ func _build_hud() -> void:
 			"Find a Theban mine (their guards gather there) and stand beside it for 4 s: strips it, +3 Kleos.",
 			"Press E to plant a Standard: it earns +1 Kleos every 5 s while it stands.",
 			"Left click throws your javelin; right click bashes. Bash a Shieldwall to turn its back to you, then throw.",
-			"Hunt beasts for pelts and sell them at the Exchange (striped stalls): press T there. The city you sell to can gear up its spearmen.",
+			"Hunt beasts for pelts and sell them at the Exchange (striped stalls): press T there. A city that wants them may let you by and pays half again, but its spearmen get the gear.",
 			"Press ` (left of 1) for Relations: bot cities start as your enemies; your weapons pass friends by.",
 		])
 		_intro.goal_for = Net.FACTION_SPARTA
@@ -895,7 +895,17 @@ func _fall(e: Dictionary) -> void:
 
 
 ## A rematch: entity ids start again, and last match's best health and carried goods say nothing about this one.
+## Toward the middle of the map, where the things to do are. The server's own facing is east, which from home looks
+## out past the edge. `given` is used where there is no map to measure.
+func _inland_yaw(at: Vector3, given: float) -> float:
+	if _map_view == null:
+		return wrapf(given, 0.0, TAU)
+	var mid: Vector2 = _map_view.call("world_size") * 0.5
+	return fposmod(atan2(mid.y - at.z, mid.x - at.x), TAU)
+
+
 func _on_new_match() -> void:
+	_have_view = false  # a rematch starts him at home again, facing inland
 	for id in _entities:
 		(_entities[id]["node"] as Node3D).queue_free()
 	_entities.clear()
@@ -1390,12 +1400,12 @@ func _update_hud(mine: Array) -> void:
 		var target := Vector3(float(mine[1]), float(mine[3]) + (0.4 if dead else PIG_EYE if _pig else EYE_HEIGHT), float(mine[2]))
 		if not _have_view:
 			_eye = target
-			_yaw = wrapf(float(mine[4]), 0.0, TAU)
+			_yaw = _inland_yaw(target, float(mine[4]))
 			_have_view = true
 		else:
 			_eye = target  # smoothed in _process
 		if _last_dead and not dead:
-			_yaw = wrapf(float(mine[4]), 0.0, TAU)
+			_yaw = _inland_yaw(target, float(mine[4]))
 		_last_dead = dead
 		_vm_dead = dead
 

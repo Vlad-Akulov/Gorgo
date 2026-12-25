@@ -8,7 +8,7 @@ signal closed
 
 const SPARTA := {
 	"title": "SPARTA: the Hero",
-	"goal": "One hero against Thebes. Be first to the Kleos goal shown at the top. If the clock runs out, whoever has the most Kleos wins. Kleos: strip a Theban mine (+3), hold planted Standards (+1 each per 5 s), kill Thebans and their tooth fields.",
+	"goal": "One hero against two cities, Thebes and Athens, with Corinth trading in the middle. Be first to the Kleos goal shown at the top. If the clock runs out, whoever has the most Kleos wins. Kleos: strip a Theban mine (+3), hold planted Standards (+1 each per 5 s), kill Thebans and their tooth fields.",
 	"controls": [
 		["W A S D / Space", "Move / jump"],
 		["Mouse", "Look (if it won't lock, hold it off centre; arrows also turn)"],
@@ -26,6 +26,7 @@ const SPARTA := {
 	],
 	"tips": [
 		"Friendly factions are passed by your weapons. Enemies attack on sight; a neutral turns enemy when you hit it.",
+		"Cities want your pelts and adamantium. While one is after yours it may turn friend: its fighters let you by and it pays half again. What you sell arms it.",
 		"Labyrinth treasure is yours once carried out (the way out adds half); death loses it and spills half your goods. Sidestep the Minotaur's charge.",
 		"Brutes are soft at the back. Nothing you throw gets past a Shieldwall or its aura: go in and bash it. Pikemen have no shield.",
 		"Put out a watch-fire by standing alone in its ring. With all three lit, only Thebes score.",
