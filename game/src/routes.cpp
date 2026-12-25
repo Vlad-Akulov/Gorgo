@@ -320,6 +320,8 @@ bool Sim::trade_at(Unit& u, uint32_t id) {
             if (u.timber > 0) return true;
             Building& mill = buildings_.at(id);
             if (mill.owner == u.owner) {  // our own wood, to carry to Athens (none while they have no Workshop to take it)
+                // (only for a Workshop: wood taken anywhere else would ride on the cart for good)
+                if (u.route[1] && PlaceKind(u.kinds[u.leg ^ 1]) != PlaceKind::Workshop) return true;
                 const int n = u.route[1] ? std::min(a.timber_load, int(owner.wood) - a.timber_reserve) : 0;
                 if (n <= 0) return false;
                 owner.wood -= n;
