@@ -1,8 +1,8 @@
 # Bots for every seat
 
-A seat nobody sits in is played by a bot (`game/src/bots.cpp`). Status:
+A seat nobody sits in is played by a bot (`game/src/bots.cpp`, with the Spartan in `bot_sparta.cpp` and Thebes in `bot_thebes.cpp`). Status:
 
-- **Sparta, Thebes, Merchants:** play their seat. The Spartan walks to a fallen star, hunts and sells pelts and goes into the Labyrinth for adamantium and treasure (adamantium.md); Thebes sends three units to a star on its own half, buys Arms (smuggled when refused) and takes up doctrines.
+- **Sparta, Thebes, Merchants:** play their seat. The Spartan walks to the moonstone, hunts and sells pelts and goes into the Labyrinth for adamantium and treasure (adamantium.md); Thebes sends three units to a star on its own half, buys Arms (smuggled when refused) and takes up doctrines.
 - **Athens:** builds, grows Grain, makes and sells Arms, and raises the price of Arms while Thebes lead it by more than 30 Kleos. It never refuses them.
 - **A city struck from range** (a javelin outreaches a tower): Thebes and Athens send up to six fighters standing within 120 m of the building after the Spartan. They follow him up to 70 m from it, and go back once he is off or has struck nothing for 12 s. Workers, Traders, Drummers, hired guards, escorts, units on another errand and armies already on the march stay where they are.
 - **Shrines, stones and old buildings** (`game/src/bot_errands.cpp`): every couple of minutes a city or Corinth bot that can spare the goods and has two Traders sends one with an offering. One spare fighter (Corinth: a guard or a second caravan) walks to a village, temple or Labyrinth mouth near home (at a mouth it waits to be paid), or in turn the riddle stones. The bot Spartan calls at a village when hurt and at a temple close by, besides his shrines and stones.

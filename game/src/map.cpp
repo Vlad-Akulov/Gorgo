@@ -608,9 +608,12 @@ std::vector<Vec2> GameMap::find_path(Vec2 from, Vec2 to, float radius) const {
     Vec2 anchor = from;
     size_t i = 0;
     while (i < tiles.size()) {
-        size_t far = i;
-        for (size_t j = i; j < tiles.size(); ++j)
-            if (clear_line(anchor, tiles[j])) far = j;
+        size_t far = i;  // the last one seen in a straight line: looked for from the end, where one look often finds it
+        for (size_t j = tiles.size(); j-- > i;)
+            if (clear_line(anchor, tiles[j])) {
+                far = j;
+                break;
+            }
         // A building across this leg: find the way round it, to this tile or one of the next few.
         if (far == i && !blocks_.empty() && !clear_line(anchor, tiles[i]) && crosses_block(anchor, tiles[i], radius - 0.03f)) {
             std::vector<Vec2> round;

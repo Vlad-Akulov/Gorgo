@@ -327,6 +327,15 @@ static func _beacon() -> Node3D:
 
 
 ## Lit: tall orange flame and a gold ring. Being lit up (percent 1..99): a small flame. Dark: no flame.
+## A sealed shrine is dimmed. Its meshes are looked for only when that changes.
+static func seal(node: Node3D, sealed: bool) -> void:
+	if bool(node.get_meta("sealed", false)) == sealed:
+		return
+	node.set_meta("sealed", sealed)
+	for mi in node.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).transparency = 0.6 if sealed else 0.0
+
+
 static func set_beacon(node: Node3D, lit: bool, percent: int) -> void:
 	var flame := node.get_node_or_null("flame") as MeshInstance3D
 	var ring := node.get_node_or_null("ring") as MeshInstance3D

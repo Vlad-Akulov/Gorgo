@@ -355,9 +355,9 @@ bool Sim::settled(Vec2 p) const {
 // A bitten fighter that is not under orders to march turns on the beast.
 void Sim::bite_unit(const Beast& b, Unit& u, int damage) {
     damage_unit(u, damage, 255);
-    if (u.kind == UnitKind::Worker || u.kind == UnitKind::Trader)
+    if (!is_fighter(u.kind))
         if (const auto it = beasts_.find(b.id); it != beasts_.end()) it->second.raiding = kBeastRaidS;
-    const bool fights = u.kind != UnitKind::Worker && u.kind != UnitKind::Trader && u.kind != UnitKind::Drummer;
+    const bool fights = is_fighter(u.kind) && u.kind != UnitKind::Drummer;
     if (u.hp <= 0 || !fights || u.order == Unit::Order::Move || u.order == Unit::Order::Attack) return;
     u.hunting = true, u.post = u.pos;
     u.resume_attack_move = u.order == Unit::Order::AttackMove;

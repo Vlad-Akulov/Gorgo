@@ -104,7 +104,7 @@ func _ready() -> void:
 	_objective = Label.new()
 	_objective.add_theme_font_size_override("font_size", 14)
 	_objective.add_theme_color_override("font_color", Color(0.95, 0.95, 1))
-	_objective.text = "Shrines: stand 6 s\nStrip Theban mines: 4 s\nStandards: order, fetch, E\nTrade at the striped stalls: T\nLit Theban fire: stand alone in the ring\nEsc: help"
+	_objective.text = "Shrines: stand 6 s\nStrip Theban mines: 4 s\nStandards: order, fetch, E\nLost? Hold R for the golden arrow\nTrade at the striped stalls: T\nLit Theban fire: stand alone in the ring\nEsc: help"
 	panel.add_child(_objective)
 	_abilities = Label.new()
 	_abilities.position = Vector2(24, 560)

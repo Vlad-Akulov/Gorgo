@@ -2,19 +2,23 @@ extends SceneTree
 ## Headless test for scripts/sfx.gd: every sound builds, is audible and not clipped to nothing.
 ##   godot --headless --path client --script tests/test_sfx.gd
 
-const NAMES := ["hammer", "thebes_select", "thebes_order", "athens_select", "athens_order", "throw", "hit", "kill", "crumble", "plant", "gong", "hero_down", "respawn", "horn", "event_horn", "fanfare", "pick", "bell",
-	"triumph", "roar", "daimon", "thunder", "quake", "godpower", "coins", "alarm", "whoosh", "thud", "swish", "tick", "buzz",
-	"beast_hurt", "beast_die", "beast_roar", "beacon_lit", "step", "wind", "hoof", "bellow", "swarm", "torrent",
-	"hydra_hiss", "hydra_sear", "hydra_regrow", "hydra_roar", "howl", "rain",
-	"tower", "fireball", "fireburst", "wallbreak", "oink", "squeal", "gorgon", "petrify", "moan", "bones", "revel", "wildfire", "gale", "crackle", "blizzard",
-	"ore", "anvil", "ignite", "snuff", "ship", "loss", "great_begun", "great_done", "plague", "truce", "oathbreak"]
 
 
 func _initialize() -> void:
 	var s: Node = load("res://scripts/sfx.gd").new()   # loaded here: it names the Net autoload, which is only known once the tree runs
 	s._rng.seed = 1
 	var failures := 0
-	for n in NAMES:
+	# Every sound _build knows must be in NAMES, or it is made mid-match, on the frame that first plays it.
+	var source := (s.get_script() as GDScript).source_code
+	var body := source.substr(source.find("func _build("), source.find("func _buf(") - source.find("func _build("))
+	var label := RegEx.create_from_string('(?m)^\t\t("[a-z_0-9]+"(?:, *"[a-z_0-9]+")*):')
+	var word := RegEx.create_from_string('[a-z_0-9]+')
+	for m in label.search_all(body):
+		for w_ in word.search_all(m.get_string(1)):
+			if not w_.get_string() in s.NAMES:
+				failures += 1
+				print("FAIL: ", w_.get_string(), " is not in sfx.gd NAMES")
+	for n in s.NAMES:
 		var w: AudioStreamWAV = s._stream(n)
 		var peak := 0
 		var d := w.data
@@ -65,5 +69,5 @@ func _initialize() -> void:
 	if not s._last_play.has("fireburst") or not s._last_play.has("thud"):
 		failures += 1
 		print("FAIL: fire and javelin landing ", s._last_play.keys())
-	print("sfx: ", NAMES.size(), " sounds built, failures ", failures)
+	print("sfx: ", s.NAMES.size(), " sounds built, failures ", failures)
 	quit(1 if failures > 0 else 0)

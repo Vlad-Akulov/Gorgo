@@ -24,12 +24,12 @@ const VISION_M := 45.0
 ## What a god's cast says to whoever is watching, by power id (game/src/gods.cpp). Both whispers read alike:
 ## which one it was is the Gods' secret.
 const GOD_ACTS := {
-	1: "The gods lame everyone", 2: "The gods curse the harvest: everyone earns less",
-	3: "Market fever: shop prices are up", 4: "The gods shake the earth", 5: "The gods summon a beast",
-	6: "The gods still all work", 7: "The gods rouse the beasts", 8: "The gods wake the Minotaur",
-	9: "A plague: every unit is hurt", 10: "The gods seal the shrines", 11: "The gods take aim: a bolt is falling",
-	15: "A Giant descends", 16: "A Giant goes hunting",
-	19: "The earth heaves: a crag is rising", 20: "The gods loose a river", 21: "The gods cleave the mountain", 22: "The gods turn the Labyrinth", 23: "The gods are opening the ground: clear the circle",
+	1: "Hephaestus lames everyone", 2: "Demeter blights the harvest: everyone earns less",
+	3: "Hermes' market fever: shop prices are up", 4: "Poseidon shakes the earth", 5: "Artemis calls a beast",
+	6: "Hypnos stills all work", 7: "Pan rouses the beasts", 8: "Poseidon wakes the Minotaur",
+	10: "The Plynteria: the shrines are closed", 11: "Zeus takes aim: a bolt is falling",
+	15: "Gaia sends a Giant", 16: "Gaia sends a Giant hunting",
+	19: "Gaia heaves the earth: a crag is rising", 20: "Achelous looses a river", 21: "Poseidon splits the mountain", 22: "Hecate turns the Labyrinth", 23: "Hades is opening the ground: clear the circle",
 	17: "A whisper sounds in the Labyrinth", 18: "A whisper sounds in the Labyrinth",
 }
 const MAX_HP := {"unit1": 40, "unit2": 60, "unit3": 400, "unit4": 40, "unit5": 30, "unit6": 80, "unit7": 60, "unit8": 240, "unit9": 320, "unit10": 200, "unit11": 110, "farm": 500, "field": 500, "sawmill": 500, "standard": 500, "tower": 600, "hero": 100}
@@ -37,7 +37,6 @@ const KIND_RADIUS := {9: 0.5, 1: 0.4, 2: 0.55, 3: 0.8, 4: 0.4, 5: 0.4, 6: 0.5, 7
 const OWN_COLOR := Color(0.62, 0.35, 0.85)
 const ENEMY_COLOR := Color(0.85, 0.15, 0.12)
 const ContextMenuScript := preload("res://scripts/rts/context_menu.gd")
-const BUILD_COST := 90
 const BUILD_RANGE_M := 30.0   # a new field must be this close to one of our fields or units
 const MAX_FIELDS := 4
 const MAX_AGORAS := 3   # AthensConfig::max_agoras (game/include/gorgo/game/athens.h)
@@ -72,6 +71,7 @@ var zoom := 70.0
 const PITCH := deg_to_rad(-58.0)
 
 const FireFx := preload("res://scripts/fire_fx.gd")
+var _tenders: Array[Dictionary] = []  # those turned to a fire last frame
 var _fire_fx := FireFx.new()
 var _work_sites: Array = []  # mines, sawmills and farms that stand: idle Workers beside them swing their tools
 var ents := {}          # id -> {node, kind, group, owner, target, heading, hp, own, px, pz}
@@ -85,6 +85,7 @@ var _tripods: Array[Node3D] = []  # offerings burning at the cities' homes
 var inspected := {}  # the thing clicked for its trade choices: {what, id or at, units} (context_menu.gd)
 var raid_at := Vector2.ZERO   # where our people were last hit off screen (Space looks there)
 var raid_ms := -100000
+var _told_escort := false  # said once, the first time a Trader is hit
 const RAID_QUIET_MS := 8000   # one warning per fight, not one per blow
 var attack_armed := false
 var _double_click := false  # the press that began this click was the second of a pair
@@ -101,7 +102,6 @@ var asset_files := {}   # entity name -> absolute file path
 var model_cache := {}   # entity name -> Node3D (template) or null
 var _setup_done := false
 var _world := {}
-var _last_toast := ""
 var _focused_once := false
 var driver
 var build_mode := false
@@ -194,17 +194,13 @@ func setup(p_map_name: String = "") -> void:
 				"Workers wait for orders: pick them and right click your Farm to grow Grain. Press 1 at your Agora for more.",
 				"Press 2 for a Trader, then right click your Farm with it: it runs Grain to your Workshop (Arms) and the port.",
 				"Everyone starts neutral: ` sets Friend or Enemy. Thebes buy your Arms. Select the Workshop and press 4 to raise a Pikeman (1 Arm) and guard the town from the Spartan.",
-				"Right click their Sawmill with a Trader to buy timber, doubling your Arms. A Library (L) holds your stratagems.",
-				"Traders are raided on the road: select Pikemen and right click a Trader to escort it.",
 			], 30.0)
 		else:
 			intro_banner = IntroBanner.make("You command Thebes. Win by earning Kleos.", [
 				"Drag a box to select units, right click to move them. Workers wait for orders: right click them onto a silver mine.",
 				"Click a Worker to build (a Sawmill first), then right click Workers onto it to cut wood. Press 4 for more Workers.",
 				"Kleos wins: tear down Standards and corner the hero. Building, training, held mines and watch-fires score too.",
-				"Athens sells Arms: select a unit, press H. For 2 Arms take a doctrine at your Library (L builds one); the Scouts say which one you need.",
-				"Right click an Athenian Farm with a Trader to buy Grain (J feeds it to the army). Right click your Sawmill with a Trader to sell Athens spare wood. ` sets who is friend or enemy (all start neutral).",
-				"Traders are raided on the road: select fighters and right click a Trader to escort it.",
+				"The squares at the bottom trade and hire (hover one to read it). ` sets who is friend or enemy: all start neutral.",
 			], 30.0)
 		intro_banner.top_y = 190.0
 		intro_banner.goal_for = seat_faction
@@ -899,7 +895,7 @@ func _update_trade_marks(w: Dictionary) -> void:
 				relic.scale = Vector3.ONE * (0.45 if held == 2 else 1.0)
 				if held == 2:
 					relic.position.y += 2.3
-				relic.visible = held != 1
+				relic.visible = held != 1 and at != Vector2.ZERO  # (carried: the row everyone gets has no place)
 			3:
 				_trade_mark(key, Color(0.55, 0.55, 0.6), 1.0, 0.8, at, "objective_stone")
 				var glow := (_trade_marks[key] as Node3D).find_child("Glow", true, false) as Node3D
@@ -949,8 +945,7 @@ func _update_trade_marks(w: Dictionary) -> void:
 	for r in w.get("shrines", []):
 		var skey := "shrine%d" % int(r[0])
 		_trade_mark(skey, Color(0.5, 1.0, 0.5) if int(r[4]) == 0 else Color(0.5, 0.5, 0.5), 0.9, 3.0, Vector2(float(r[1]), float(r[2])), "altar_shrine")
-		for mi in (_trade_marks[skey] as Node3D).find_children("*", "MeshInstance3D", true, false):  # a sealed shrine is dimmed
-			(mi as MeshInstance3D).transparency = 0.6 if int(r[4]) != 0 else 0.0
+		Landmarks.seal(_trade_marks[skey], int(r[4]) != 0)
 
 func _arc_mesh(radius: float, frac: float) -> ArrayMesh:
 	# a flat ring segment from 12 o'clock clockwise, `frac` of a full turn
@@ -1371,6 +1366,10 @@ func _fill_bar(bar: Node3D, frac: float, color: Color) -> void:
 	var fill: MeshInstance3D = bar.get_meta("fill")
 	var full := float(bar.get_meta("width"))
 	frac = clampf(frac, 0.02, 1.0)
+	var want := Color(color.r, color.g, color.b, frac)
+	if bar.get_meta("shown", Color.TRANSPARENT) == want:
+		return  # (resizing a quad rebuilds its mesh, and most bars do not change)
+	bar.set_meta("shown", want)
 	var quad := fill.mesh as QuadMesh
 	quad.size.x = full * frac
 	quad.center_offset.x = -full * (1.0 - frac) / 2.0
@@ -1398,6 +1397,9 @@ func _set_state(e: Dictionary, pos: Vector3, heading: float, hp: int, max_hp: in
 		_flash(e)
 		if e.get("own", false):
 			_raid_warning(e, pos)
+			if not _told_escort and hud != null and side_panel == null and e.group == "unit" and int(e.kind) == 7:
+				_told_escort = true
+				hud.toast("Your Trader is raided: select fighters and right click the Trader to escort it")
 
 func _health_color(frac: float) -> Color:
 	return Color(0.3, 0.9, 0.3).lerp(Color(0.95, 0.2, 0.15), 1.0 - frac)
@@ -1619,10 +1621,39 @@ func _javelin(from: Vector3, ev: Dictionary) -> void:
 
 ## Watch-fires and the forge's fire (fire_fx.gd): whoever is at one turns to it and works at it.
 func _tend_fires(dt: float) -> void:
+	for e: Dictionary in _tenders:
+		e["tending"] = false
+	_tenders.clear()
+	var rows: Array = net.render_world.get("objectives", []) if net != null else []
+	var forges := ents.values().filter(func(e: Dictionary) -> bool: return e.group == "sawmill" and int(e.kind) == 11)
+	var wanted := false  # sorting out who is who is only worth it while a fire is being worked
+	for o in rows:
+		if int(o[1]) == 6 and _trade_marks.has("obj%d" % int(o[0])):
+			wanted = wanted or _fire_fx.wanted(_trade_marks["obj%d" % int(o[0])], o)
+	for e: Dictionary in forges:
+		wanted = wanted or _fire_fx.forge_wanted(e.node, e.get("burning", false))
 	var crew := []
 	var bearers := []
+	if wanted:
+		_gather_crews(crew, bearers)
+	for o in rows:
+		if int(o[1]) != 6:
+			continue
+		var mark = _trade_marks.get("obj%d" % int(o[0]))
+		if mark == null:
+			continue
+		for c: Dictionary in _fire_fx.beacon(mark, o, crew, dt):
+			var to: Vector3 = (mark as Node3D).position - (c.node as Node3D).position
+			c.e.heading = atan2(to.z, to.x)
+			c.e["tending"] = true
+			_tenders.append(c.e)
+	for e: Dictionary in forges:
+		_fire_fx.forge(e.node, e.get("burning", false), bearers, dt)
+
+
+## Those who could be lighting or dousing (`crew`), and Corinth's porters, who carry the forge its fire.
+func _gather_crews(crew: Array, bearers: Array) -> void:
 	for e in ents.values():
-		e["tending"] = false
 		if e.group == "unit":
 			if not int(e.kind) in [4, 7]:
 				crew.append({"node": e.node, "theban": _side_of(e) == Net.FACTION_THEBES and int(e.get("owner", 0)) != Models.MERCHANT_PLAYER, "e": e})
@@ -1630,17 +1661,6 @@ func _tend_fires(dt: float) -> void:
 				bearers.append(e.node)
 		elif e.group == "hero" and e.node.visible:
 			crew.append({"node": e.node, "theban": false, "e": e})
-	for o in (net.render_world.get("objectives", []) if net != null else []):
-		var mark = _trade_marks.get("obj%d" % int(o[0]))
-		if int(o[1]) != 6 or mark == null:
-			continue
-		for c: Dictionary in _fire_fx.beacon(mark, o, crew, dt):
-			var to: Vector3 = (mark as Node3D).position - (c.node as Node3D).position
-			c.e.heading = atan2(to.z, to.x)
-			c.e["tending"] = true
-	for e in ents.values():
-		if e.group == "sawmill" and int(e.kind) == 11:
-			_fire_fx.forge(e.node, e.get("burning", false), bearers, dt)
 
 
 func _process(dt: float) -> void:
@@ -2754,19 +2774,26 @@ func order_below(world: Vector2, attack: bool) -> void:
 	if ids.is_empty():
 		return
 	_voice("order")
-	net.send_command({"t": "cmd", "type": "attack_move" if attack else "move", "units": ids.slice(0, 64), "x": world.x, "y": world.y})
+	_send_to_units({"t": "cmd", "type": "attack_move" if attack else "move", "x": world.x, "y": world.y}, ids)
 
 func command(type: String, target: Vector2, then := false) -> void:
 	var ids := []
 	for id in selected:
-		if ents.has(id) and ids.size() < 64:
+		if ents.has(id):
 			ids.append(id)
 	if ids.is_empty() or net == null:
 		return
-	var order := {"t": "cmd", "type": type, "units": ids, "x": target.x, "y": target.y}
+	var order := {"t": "cmd", "type": type, "x": target.x, "y": target.y}
 	if then:
 		order["then"] = 1
-	net.send_command(order)
+	_send_to_units(order, ids)
+
+## One order takes 64 units (kMaxCommandUnits): a bigger army is sent it in parts, so that none of it is left behind.
+func _send_to_units(order: Dictionary, ids: Array) -> void:
+	for i in range(0, ids.size(), 64):
+		var part := order.duplicate()
+		part["units"] = ids.slice(i, i + 64)
+		net.send_command(part)
 
 var _disband_ms := -100000  # when Delete was first pressed
 var _disband_ids := []

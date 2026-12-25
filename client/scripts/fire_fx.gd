@@ -61,6 +61,20 @@ func beacon(fire: Node3D, row: Array, crew: Array, dt: float) -> Array:
 	return out
 
 
+## Whether this watch-fire needs to be told who stands by it: its ring is filling, or a stream is still running.
+func wanted(fire: Node3D, row: Array) -> bool:
+	var st: Variant = _fires.get(fire.get_instance_id())
+	if st != null and (st.lighting > 0.0 or st.dousing > 0.0):
+		return true
+	return int(row[6]) > 0 if int(row[5]) == 1 and row.size() > 6 else int(row[4]) > 0
+
+
+## The same for the forge: its fire has just changed, or the handover is still being shown.
+func forge_wanted(node: Node3D, burning: bool) -> bool:
+	var st: Variant = _fires.get(node.get_instance_id())
+	return st != null and (st.dousing > 0.0 or (st.was_lit != null and st.was_lit != burning))
+
+
 ## The forge's fire. `bearers` are the nodes near it when it is handed over (Corinth's caravan).
 func forge(node: Node3D, burning: bool, bearers: Array, dt: float) -> void:
 	var st := _state(node, HEARTH)

@@ -5,14 +5,16 @@ note whatever feels wrong.
 
 ## Try these first
 
-1. **The Palladium:** go and take it, or take it back. Is its boon worth a fight, and was it clear who had it?
-2. **The Standard:** buy one, fetch it and plant it by a mine, a post or a town. Was the carry worth 40 Drachma?
-3. **Golden arrow** (hold **R** as the Spartan): did it get you where you were sent without a map?
-4. **Shrines, riddle stones, old buildings:** as a city, did you send anyone? Did you know what you got?
-5. **Labyrinth:** the king's gold or the sown field. Is the risk worth the prize?
-6. **Plague and truce** (when one comes up): did you make a friend to get cured? Did you break the oath?
-7. **Towers** as the Spartan: can you learn to dodge them, and are villages still worth raiding?
-8. **Sounds and fire:** which sounds are too loud or unclear, and can you see a watch-fire being lit or put out?
+1. **Your first five minutes,** on a seat you know least: did the intro card and hints tell you what to do next?
+2. **The Palladium:** take it, or take it back. Is its boon worth a fight, and was it clear who had it?
+3. **The Standard** (Spartan): buy one, fetch it, plant it by a mine, a post or a town. Was it worth 40 Drachma?
+4. **Golden arrow** (hold **R** as the Spartan): did it get you where you were sent without a map?
+5. **God pacts:** take one (**Enter**). Some now ask for the Palladium, the riddle, an old building or a Standard.
+6. **Shrines, riddle stones, old buildings:** as a city, did you send anyone? Did you know what you got?
+7. **Loans:** lend as Corinth, or borrow as a city. Is it worth doing at all, or should loans go?
+8. **Icon menus:** hover before you click. Is there a button you still cannot read?
+9. **A big army:** order everyone across the map. Does it move at once and smoothly?
+10. **Labyrinth and towers** (Spartan): are the king's gold and the sown field worth the risk, and can you dodge towers?
 
 ## New since you last played
 

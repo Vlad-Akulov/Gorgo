@@ -15,7 +15,7 @@
 
 It cannot be struck down. Any foe's fighter **holding its ground** (8 m) for 6 s takes it, for 10 Kleos, as long as the
 Spartan is not there too. Its health bar shows how far that has got. Sappers take it faster. Everyone is told where
-planted Standards stand.
+planted Standards stand; one on his back is sent only to those who can see him.
 
 If he dies carrying it, it **lies where he fell**: he can pick it up again, a foe standing over it for 6 s destroys it,
 and it is lost after 90 s. (Fallen below ground, it goes back to the dock.)

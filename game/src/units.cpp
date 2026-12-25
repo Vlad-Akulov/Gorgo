@@ -40,7 +40,7 @@ bool Sim::find_target(const Unit& u, float range, uint32_t& out) const {
     // Monsters are nobody's friends, whatever the relations menu says. Fighters go for one that comes near, from
     // farther off for one that has just bitten a Worker or a Trader, and for the Hydra or a den's beast on sight.
     for (const auto& [id, b] : beasts_) {
-        if (b.hp <= 0 || u.spurn > 0 || u.kind == UnitKind::Worker || u.kind == UnitKind::Trader || in_maze(u.pos) != in_maze(b.pos)) continue;
+        if (b.hp <= 0 || u.spurn > 0 || !is_fighter(u.kind) || in_maze(u.pos) != in_maze(b.pos)) continue;
         if (beast_aloft(b) && stats_of(u.kind).reach < 4.0f) continue;  // high on the wing: no blade reaches it yet
         const float away = distance(u.pos, b.pos), d = away - (beast_radius(b) - 0.1f);
         const float notice = in_maze(u.pos) || b.kind == kHydra ? range : b.raiding > 0 ? kBeastDefend : kBeastNotice;
@@ -144,6 +144,12 @@ Vec2 Sim::wall_point(const Unit& u, Vec2 prey) const {
     const Vec2 spot = push_clear(middle + front * kWallStep + Vec2{-front.y, front.x} * across, stats_of(u.kind).radius);
     const float reach = distance(u.pos, spot);
     return reach > 0.1f && sight(u.pos, (spot - u.pos) * (1.0f / reach), reach) >= reach - 0.1f ? spot : prey;
+}
+
+bool Sim::take_path_turn(const Unit& u) {
+    if (path_turns_ <= 0 && u.repath_in > -kPathWaitS) return false;
+    --path_turns_;
+    return true;
 }
 
 void Sim::follow_path(Unit& u, float speed, float dt) {
@@ -263,7 +269,7 @@ void Sim::tick_unit(Unit& u, float dt) {
     const float beat_speed = 1.0f + 0.01f * float(config_.abilities.drum_speed_pct) * beat;
     const int beat_damage = int(float(s.damage) * (1.0f + 0.01f * float(config_.abilities.drum_damage_pct) * beat)) * (u.giant ? config_.world_events.cyclops_hit_times : 1);
 
-    if (deep && (u.kind == UnitKind::Worker || u.kind == UnitKind::Trader)) {  // no work down here: orders only
+    if (deep && !is_fighter(u.kind)) {  // no work down here: orders only
         if (u.order == Unit::Order::Idle) return;
     } else if (u.kind == UnitKind::Worker) {  // workers never fight and never choose: idle, they only go back to their job
         if (u.order == Unit::Order::Idle) {
@@ -301,7 +307,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                 u.path.clear();
                 return;
             }
-            if (u.path_index >= u.path.size() && u.repath_in <= 0) {
+            if (u.path_index >= u.path.size() && u.repath_in <= 0 && take_path_turn(u)) {
                 u.path = path_between(u.pos, goal, s.radius);
                 u.path_index = 0;
                 u.repath_in = 0.5f;
@@ -424,7 +430,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                 }
                 return;
             }
-            if (u.repath_in <= 0 || u.path_index >= u.path.size()) {
+            if ((u.repath_in <= 0 || u.path_index >= u.path.size()) && take_path_turn(u)) {
                 // A straight line is the common case; only use the grid search when something is in the way.
                 u.path = path_between(u.pos, hero ? flank_point(u, tpos) : tpos, s.radius);
                 u.path_index = 0;

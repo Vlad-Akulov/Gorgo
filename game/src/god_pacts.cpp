@@ -3,6 +3,7 @@
 #include <cmath>
 
 #include "gorgo/game/sim.h"
+#include "sim_tuning.h"
 
 namespace gorgo::game {
 
@@ -38,7 +39,7 @@ int Sim::pact_most(uint8_t player, const TaskPrice& p) const {
         case PactTask::Soldiers: {  // only once there is an army to cut into
             int soldiers = 0;
             for (const auto& [id, u] : units_)
-                soldiers += u.hp > 0 && u.owner != player && u.kind != UnitKind::Worker && u.kind != UnitKind::Trader;
+                soldiers += u.hp > 0 && u.owner != player && is_fighter(u.kind);
             room = soldiers >= kPactMinSoldiers ? soldiers : 0;
             break;
         }
@@ -49,6 +50,26 @@ int Sim::pact_most(uint8_t player, const TaskPrice& p) const {
                 room = config_.merchants.max_caravans - caravans + config_.merchants.max_guards - merchant_.guards - int(returns_.size());
             }
             break;
+        case PactTask::Relic:  // only while it is not already theirs
+            room = relic_.id && relic_side() != players_[player].faction ? room : 0;
+            break;
+        case PactTask::Riddle: room = stones_.empty() ? 0 : room; break;
+        case PactTask::Visit:
+            room = std::any_of(sites_.begin(), sites_.end(), [](const Site& s) { return is_old_building(s.kind); }) ? room : 0;
+            break;
+        case PactTask::Apollo:
+            room = std::any_of(shrines_.begin(), shrines_.end(), [](const auto& s) { return s.second.god == Favour::Apollo; }) ? room : 0;
+            break;
+        case PactTask::MineStandard: {  // he can still plant one, and a mine has none by it
+            const Player& pl = players_[player];
+            const bool can = pl.standards < tuning::kMaxStandards && std::any_of(nodes_.begin(), nodes_.end(), [&](const auto& n) {
+                                 return std::none_of(buildings_.begin(), buildings_.end(), [&](const auto& b) {
+                                     return b.second.kind == BuildingKind::Standard && distance(b.second.pos, n.second.pos) <= tuning::kStandardMineM;
+                                 });
+                             });
+            room = can ? room : 0;
+            break;
+        }
         default: break;
     }
     return std::clamp(room, 0, p.most);
@@ -196,6 +217,7 @@ void Sim::tick_deals(float dt) {
     for (size_t i = deals_.size(); i-- > 0;) {
         Deal& d = deals_[i];
         d.left -= dt;
+        if (d.active && d.terms.task == PactTask::Relic && relic_master() == int(d.target)) d.done += dt;  // kept, in all
         if (!d.active) {
             if (players_[d.target].bot) {  // a bot seat takes what it is offered
                 deal_reply(d.target, true);

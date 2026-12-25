@@ -522,7 +522,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
             u->order = c.type == Command::Type::Move ? Unit::Order::Move : Unit::Order::AttackMove;
             // A goal inside a wall, water or off the map would never be reached: aim at the nearest ground.
             u->goal = nearest_open(target);
-            if (!deep && u->kind != UnitKind::Worker && u->kind != UnitKind::Trader && u->kind != UnitKind::Drummer) {
+            if (!deep && is_fighter(u->kind) && u->kind != UnitKind::Drummer) {
                 // An order onto a monster is an order to kill it (standing beside one is not enough to notice it).
                 float nearest = 1e30f;
                 for (const auto& [beast, b] : beasts_) {
@@ -579,7 +579,7 @@ CommandResult Sim::escort_command(uint8_t player_index, const Command& c) {
     int applied = 0;
     for (uint32_t id : c.units) {
         Unit* u = find_unit(id);
-        if (!u || u->owner != player_index || u->kind == UnitKind::Trader || u->kind == UnitKind::Worker) continue;
+        if (!u || u->owner != player_index || !is_fighter(u->kind)) continue;
         u->escort = cart->id;
         u->order = Unit::Order::Idle;
         u->target = 0;
@@ -637,6 +637,7 @@ void Sim::tick() {
     if (phase_ != kPhaseRunning) return;
     const float dt = float(1.0 / config_.tick_hz);
     ++tick_count_;
+    path_turns_ = kPathsPerTick;
     refresh_blocks();
     for (auto& [id, h] : heroes_) tick_hero(h, dt);
     tick_projectiles(dt);
@@ -1007,6 +1008,7 @@ void Sim::plant_standard(Hero& h) {
     p.banner = Banner::None;
     b.row = new_id();
     emit({Event::Type::StandardPlanted, b.id, h.owner, b.pos, {}, 0});
+    if (standard_claim(b) == Claim::Mine) pact_progress(h.owner, PactTask::MineStandard);
     buildings_[b.id] = b;
 }
 
@@ -1062,10 +1064,10 @@ void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
         if (attacker_player < players_.size() && players_[attacker_player].faction == Faction::Sparta && u.owner < players_.size()) collect_debt(u, attacker_player);
         emit({Event::Type::Kill, u.id, attacker_player, u.pos, {}, int(u.kind)});
         add_devotion(-config_.gods.per_follower_lost);  // a follower lost
-        if (attacker_player < players_.size() && u.owner < players_.size() && players_[attacker_player].faction != players_[u.owner].faction && u.kind != UnitKind::Worker && u.kind != UnitKind::Trader)
+        if (attacker_player < players_.size() && u.owner < players_.size() && players_[attacker_player].faction != players_[u.owner].faction && is_fighter(u.kind))
             pact_progress(attacker_player, PactTask::Soldiers);
         if (attacker_player < players_.size() && u.owner < players_.size() && players_[attacker_player].faction != players_[u.owner].faction &&
-            u.kind != UnitKind::Worker && u.kind != UnitKind::Trader && blessed(attacker_player, PactBoon::Teeth))
+            is_fighter(u.kind) && blessed(attacker_player, PactBoon::Teeth))
             sow_teeth(attacker_player, u.pos);
         if (attacker_player < players_.size() && players_[attacker_player].faction == Faction::Sparta) {
             Player& sp = players_[attacker_player];
@@ -1282,7 +1284,7 @@ void Sim::tick_buildings(float dt) {
         units_[u.id] = u;
         b.queue.pop_front();
         // The relic in Thebes: every soldier comes up with a twin, while there is room (not the bronze-fed heavies).
-        const bool soldier = u.kind != UnitKind::Worker && u.kind != UnitKind::Trader && price_of(u.kind, false).adamant == 0;
+        const bool soldier = is_fighter(u.kind) && price_of(u.kind, false).adamant == 0;
         if (soldier && b.owner < players_.size() && players_[b.owner].faction == Faction::Thebes && relic_blesses(b.owner) && population(b.owner) < population_cap(b.owner)) {
             Unit twin = u;
             twin.id = new_id();
@@ -1350,12 +1352,12 @@ float Sim::build_time(BuildingKind kind) { return kind == BuildingKind::Tower ? 
 bool Sim::can_make(const Building& b, UnitKind kind) const {
     if (b.owner < players_.size() && players_[b.owner].faction == Faction::Athens) {
         if (b.kind == BuildingKind::Workshop) return kind == UnitKind::Hoplite || (config_.economy.scarce && kind == UnitKind::Brute);  // Athens' champion
-        return b.kind == BuildingKind::ToothField && (kind == UnitKind::Worker || kind == UnitKind::Trader || kind == UnitKind::Slinger);
+        return b.kind == BuildingKind::ToothField && (!is_fighter(kind) || kind == UnitKind::Slinger);
     }
     if (b.kind == BuildingKind::Workshop) return false;
     if (!config_.economy.tiered) return b.kind == BuildingKind::ToothField;
     switch (b.kind) {
-        case BuildingKind::ToothField: return kind == UnitKind::Runner || kind == UnitKind::Worker || kind == UnitKind::Trader;
+        case BuildingKind::ToothField: return kind == UnitKind::Runner || !is_fighter(kind);
         case BuildingKind::Barracks: return kind == UnitKind::Shieldwall || kind == UnitKind::Slinger;
         case BuildingKind::Pit: return kind == UnitKind::Brute || kind == UnitKind::Drummer || kind == UnitKind::Ballista;
         default: return false;
@@ -1482,7 +1484,7 @@ void Sim::tick_mines(float dt) {
         const bool claiming = theban && !hero && n.owner != Faction::Thebes;
         const bool raiding = hero && !theban && n.owner == Faction::Thebes;
         if (!claiming && !raiding) {
-            n.capture = std::max(0.0f, n.capture - 0.5f * dt);
+            n.capture = drained(n.capture, dt);
             continue;
         }
         n.capture += dt;

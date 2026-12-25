@@ -21,7 +21,6 @@ const VM_SCALE := 0.5  # of the authored size; the manifest refit would otherwis
 const PRIM_REST := Vector3(0.32, -0.3, -0.75)     # primitive javelin, only if the spear model is missing
 const MOUSE_SENS := 0.0025
 const FLAG_HURT := 1
-const FLAG_MOVING := 4
 const FLAG_DEAD := 8
 const FLAG_AIRBORNE := 16
 const BTN_FIRE := 1
@@ -48,10 +47,6 @@ const EV_HIT := 1
 const EV_KILL := 2
 const EV_PLANTED := 3
 const EV_STANDARD_LOST := 4
-const EV_HERO_DIED := 5
-const EV_HERO_RESPAWNED := 6
-const EV_SOWN := 7
-const EV_MATCH_OVER := 8
 
 const Heading := preload("res://scripts/heading.gd")
 const HydraHeads := preload("res://scripts/hydra_heads.gd")
@@ -109,7 +104,6 @@ var _vm_guard := 0.0
 var _vm_fire := false
 var _vm_draw := 0.0  # how far the bow is drawn, for the hands (the bar under the crosshair is the server's word)
 var _fov_kick := 0.0
-var _plant_pressed := false
 var _args: Dictionary = {}
 var _maze: MazeView
 var _hades: HadesView  # the trial layer, only when the server runs it
@@ -126,6 +120,7 @@ var _hitmarker := 0.0
 var _hp_bar: ProgressBar
 var _hp_label: Label
 var _hp_max := 100
+var _tenders: Array[Dictionary] = []  # those turned to a fire last frame
 var _fire_fx := FireFx.new()
 var _me := Node3D.new()  # where his own hands would be seen from outside (never drawn)
 var _scoop := 0.0  # seconds of sand-throwing left to show in his own hands
@@ -279,10 +274,40 @@ func _hold_weapon() -> void:
 
 ## Watch-fires and the forge's fire (fire_fx.gd): whoever is at one turns to it and works at it, himself included.
 func _tend_fires(dt: float) -> void:
+	for e: Dictionary in _tenders:
+		e["tending"] = false
+	_tenders.clear()
+	var rows: Array = Net.world.get("objectives", [])
+	var forges := _entities.values().filter(func(e: Dictionary) -> bool: return str(e.get("tag", "")) == "bld11")
+	var wanted := false  # sorting out who is who is only worth it while a fire is being worked
+	for o in rows:
+		if int(o[1]) == 6 and _post_marks.has(int(o[0])):
+			wanted = wanted or _fire_fx.wanted(_post_marks[int(o[0])], o)
+	for e: Dictionary in forges:
+		wanted = wanted or _fire_fx.forge_wanted(e["node"], e.get("hearth", false))
 	var crew := []
 	var bearers := []
+	if wanted:
+		_gather_crews(crew, bearers)
+	for o in rows:
+		var mark = _post_marks.get(int(o[0]))
+		if int(o[1]) != 6 or mark == null:
+			continue
+		for c: Dictionary in _fire_fx.beacon(mark, o, crew, dt):
+			if c.get("me", false):
+				_scoop = 0.3
+				continue
+			var to: Vector3 = (mark as Node3D).position - (c.node as Node3D).position
+			c.e["yaw"] = _ground_yaw(atan2(to.z, to.x))
+			c.e["tending"] = true
+			_tenders.append(c.e)
+	for e: Dictionary in forges:
+		_fire_fx.forge(e["node"], e.get("hearth", false), bearers, dt)
+
+
+## Those who could be lighting or dousing (`crew`), and Corinth's porters, who carry the forge its fire.
+func _gather_crews(crew: Array, bearers: Array) -> void:
 	for e in _entities.values():
-		e["tending"] = false
 		var tag := str(e.get("tag", ""))
 		if tag.begins_with("unit"):
 			var bits := tag.split(" ")
@@ -298,20 +323,6 @@ func _tend_fires(dt: float) -> void:
 	if hero.size() > 7 and (int(hero[7]) & FLAG_DEAD) == 0:
 		_me.position = Vector3(_eye.x, _eye.y - EYE_HEIGHT, _eye.z)
 		crew.append({"node": _me, "theban": false, "me": true})
-	for o in Net.world.get("objectives", []):
-		var mark = _post_marks.get(int(o[0]))
-		if int(o[1]) != 6 or mark == null:
-			continue
-		for c: Dictionary in _fire_fx.beacon(mark, o, crew, dt):
-			if c.get("me", false):
-				_scoop = 0.3
-				continue
-			var to: Vector3 = (mark as Node3D).position - (c.node as Node3D).position
-			c.e["yaw"] = _ground_yaw(atan2(to.z, to.x))
-			c.e["tending"] = true
-	for e in _entities.values():
-		if str(e.get("tag", "")) == "bld11":
-			_fire_fx.forge(e["node"], e.get("hearth", false), bearers, dt)
 
 
 ## His shield scoops the earth and flings it, over and over, while he is putting a watch-fire out.
@@ -687,7 +698,7 @@ func _build_hud() -> void:
 	if not _args.has("nointro"):
 		_intro = IntroBanner.make("You are the Spartan. Win by earning Kleos.", [
 			"Find a Theban mine (their guards gather there) and stand beside it for 4 s: strips it, +3 Kleos.",
-			"Order a Standard at the shop, collect it at the dock and plant it with E: +1 Kleos every 4 s until foes hold its ground.",
+			"Order a Standard at the shop, collect it at the dock (hold R: the golden arrow points the way) and plant it with E: +1 Kleos every 4 s until foes hold its ground.",
 			"Left click throws your javelin; right click bashes. Bash a Shieldwall to turn its back to you, then throw.",
 			"Hunt beasts for pelts and sell them at the Exchange (striped stalls): press T there. A city that wants them may let you by and pays half again, but its spearmen get the gear.",
 			"Press ` (left of 1) for Relations: bot cities start as your enemies; your weapons pass friends by.",
@@ -1119,10 +1130,15 @@ func _set_target(e: Dictionary, pos: Vector3, heading: float, hp: int, rotate: b
 	var bar := e["bar"] as MeshInstance3D
 	var frac := clampf(float(hp) / float(e["max_hp"]), 0.0, 1.0)
 	bar.visible = frac < 0.999 and hp > 0
+	if not bar.visible:
+		return  # most are unhurt: no work for a bar nobody sees
 	var near := 1.0  # up close a bar stops growing on screen (it used to stretch across the whole view)
 	if _camera != null:
 		near = clampf(_camera.position.distance_to(pos) / BAR_FULL_M, 0.2, 1.0)
-	_set_bar(bar, maxf(frac, 0.02), (3.0 if e["tag"].begins_with("bld") else 1.5) * near, 0.12 * near)
+	var size := Vector3(maxf(frac, 0.02), (3.0 if e["tag"].begins_with("bld") else 1.5) * near, 0.12 * near)
+	if e.get("bar_size") != size:  # resizing a quad rebuilds its mesh
+		e["bar_size"] = size
+		_set_bar(bar, size.x, size.y, size.z)
 	bar.position = Vector3(0, 6.0 if e["tag"] == "bld1" else (3.2 if e["tag"].begins_with("bld") else (3.8 if str(e["tag"]).begins_with("beast4") else (3.5 if bool(e.get("rigged", false)) and not str(e["tag"]).begins_with("beast10") else 2.7))), 0)  # (the Hydra stands tall)
 	bar.rotation.y = -node.rotation.y
 
@@ -1305,8 +1321,7 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 			_shrine_nodes[sid] = sn
 		var shrine := _shrine_nodes[sid] as Node3D
 		shrine.position = Vector3(float(r[1]), _gy(float(r[1]), float(r[2])), float(r[2]))
-		for mi in shrine.find_children("*", "MeshInstance3D", true, false):
-			(mi as MeshInstance3D).transparency = 0.6 if int(r[4]) != 0 else 0.0
+		Landmarks.seal(shrine, int(r[4]) != 0)
 	var shop = w.get("shop", null)
 	if shop is Dictionary:
 		if _town == null:
@@ -1390,7 +1405,7 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 				var held := int(o[5])  # relic.gd: on a city's bearer it rides over his head; on the Spartan it is out of sight
 				_set_target(e, pos + Vector3(0, 2.3 if held == 2 else 0.0, 0), 0.0, 100, false)
 				(e["node"] as Node3D).scale = Vector3.ONE * (0.45 if held == 2 else 1.0)
-				(e["node"] as Node3D).visible = held != 1
+				(e["node"] as Node3D).visible = held != 1 and Vector2(pos.x, pos.z) != Vector2.ZERO  # (carried: no place in that row)
 			Scenery.KIND:  # an old building with something to give (scenery.gd)
 				if not _post_marks.has(id):
 					_post_marks[id] = Scenery.make(int(o[5]))

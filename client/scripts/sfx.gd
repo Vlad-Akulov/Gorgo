@@ -17,14 +17,25 @@ const HEAR_M := 160.0           # beyond this distance a sound is not played
 var enabled := true
 var master_db := -4.0
 
+## Every sound _build knows. They are all made on a worker thread as the game starts: made when first played, each
+## cost a frame 5 to 130 ms in the middle of a match (two seconds of work between them).
+const NAMES := ["throw", "hit", "kill", "hurt", "rattle", "screech", "snatch", "snarl", "mark", "trap_arm", "trap_spikes", "trap_fire", "sling", "ballista", "tock", "growl", "drum", "bird",
+	"cicada", "bash", "ready", "creak", "jump", "land", "clank", "twang", "heave", "crumble", "hoof", "bellow", "plant", "hammer", "gong", "thebes_select", "thebes_order", "athens_select",
+	"athens_order", "hero_down", "respawn", "palladium", "event_horn", "horn", "lament", "fanfare", "pick", "bell", "triumph", "roar", "shimmer", "omen", "thunder", "quake", "torrent",
+	"godpower", "coins", "alarm", "whoosh", "thud", "swish", "tick", "buzz", "beast_hurt", "beast_die", "beast_roar", "hydra_roar", "hydra_hiss", "hydra_sear", "hydra_regrow", "beacon_lit",
+	"step", "howl", "rain", "tower", "fireball", "fireburst", "wallbreak", "oink", "squeal", "gorgon", "petrify", "moan", "bones", "revel", "wildfire", "gale", "ore", "anvil", "ignite",
+	"snuff", "ship", "loss", "great_begun", "great_done", "crackle", "blizzard", "plague", "truce", "oathbreak", "wind"]
 var _cache: Dictionary = {}
+var _maker: Thread
+var _synth: Node
+var _stop_making := false
 var _players: Array = []
 var _next := 0
 var _rng := RandomNumberGenerator.new()
 var _ambience: AudioStreamPlayer
 var _last_play: Dictionary = {}   # name -> msec, so a crowd cannot stack one sound 50 times in a frame
 var _chimed := -100000            # msec of the last announcement sound
-const CHIMES := ["event_horn", "triumph", "gong", "daimon", "godpower", "bell", "great_begun", "great_done", "oathbreak", "palladium"]
+const CHIMES := ["event_horn", "triumph", "gong", "shimmer", "godpower", "bell", "great_begun", "great_done", "oathbreak", "palladium"]
 const CHIME_GAP_MS := 2000
 const GAP_MS := 45  # the least time between two of one sound; longer for the big ones below, so a crowd of them stays a sound
 const GAPS := {"tower": 130, "fireball": 150, "fireburst": 180, "wallbreak": 400, "anvil": 800, "ignite": 800, "snuff": 800, "ore": 600, "ship": 1500, "loss": 800, "oink": 250}
@@ -58,6 +69,23 @@ func _ready() -> void:
 	Net.event_received.connect(_on_event)
 	Net.command_result.connect(_on_command_result)
 	Net.world_updated.connect(_on_world)
+	_synth = (get_script() as GDScript).new()  # its own: the noise generator is not to be shared between threads
+	_synth._rng.seed = 90210
+	_maker = Thread.new()
+	_maker.start(_synth._make_all.bind(self), Thread.PRIORITY_LOW)
+
+
+## Runs on the worker thread, on a synthesiser that is in no tree: hands each sound back to the one that plays them.
+func _make_all(player: Node) -> void:
+	for n: String in NAMES:
+		if player._stop_making:
+			break
+		player._keep.call_deferred(n, _build(n))
+
+
+func _keep(name: String, s: AudioStreamWAV) -> void:
+	if not _cache.has(name):
+		_cache[name] = s
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -78,6 +106,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _exit_tree() -> void:  # quitting mid-sound: the streams would be listed as leaked
+	if _maker != null:
+		_stop_making = true
+		_maker.wait_to_finish()
+		_maker = null
+		_synth.free()
 	for p in _players + [_ambience]:
 		(p as AudioStreamPlayer).stop()
 		(p as AudioStreamPlayer).stream = null
@@ -184,9 +217,7 @@ func _on_event(ev: Variant) -> void:
 		"war_cry": play("roar", at, 2.0)
 		"god_power":
 			var power := int(ev.get("a", 0))
-			if power == 12:
-				play("daimon", at)
-			elif value != 2:  # the omen gathers
+			if value != 2:  # the omen gathers
 				play("omen", at, 1.0)
 			else:
 				match power:
@@ -194,7 +225,6 @@ func _on_event(ev: Variant) -> void:
 					4, 15, 16, 19, 21, 23: play("quake", at, -1.0)  # (the densest sound: still the loudest at this gain)
 					7: play("beast_roar", at, 3.0, 0.8)
 					8: play("bellow", at, 4.0, 0.85)
-					9: play("swarm", at, 1.0)
 					20: play("torrent", at, 1.0)
 					_: play("godpower", at)
 		"bought": play("coins", null)
@@ -339,10 +369,6 @@ func _on_world() -> void:
 				17:  # a Labyrinth shrine: it goes dark as it answers the Spartan
 					if int(o[5]) == 1 and int(prev[3]) == 0:
 						play("bell", at, 1.0)
-				5:
-					pass
-		elif kind == 5:
-			play("daimon", at)
 		elif kind == 1 and int(w.get("tick", 0)) > 120 and not hidden:
 			play("beast_roar", at)
 		_prev_obj[id] = [kind, hp, hidden, int(o[5]), int(o[6]) if o.size() > 6 else 0]
@@ -711,7 +737,7 @@ func _build(name: String) -> AudioStreamWAV:
 			_noise(b, 0.0, 1.0, 0.5, 0.12, 2.5, 0.08)
 			_tone(b, 0.0, 1.0, 180.0, 90.0, 0.5, 1, 2.0)
 			_tone(b, 0.0, 1.0, 94.0, 70.0, 0.4, 1, 2.0)
-		"daimon":    # a shimmering rising chime
+		"shimmer":   # a rising chime, for the moonstone
 			b = _buf(1.2)
 			for i in 5:
 				_bell(b, 0.07 * i, 784.0 * pow(1.1225, i), 0.22, 3.5)
@@ -728,11 +754,6 @@ func _build(name: String) -> AudioStreamWAV:
 			b = _buf(1.8)
 			_noise(b, 0.0, 1.7, 0.8, 0.04, 1.6, 0.2)
 			_tone(b, 0.0, 1.7, 45.0, 30.0, 0.8, 0, 1.4)
-		"swarm":     # a plague: a cloud of flies
-			b = _buf(1.8)
-			for i in 4:
-				_tone(b, 0.1 * i, 1.4, 190.0 + 23.0 * i, 150.0 + 31.0 * i, 0.22, 1, 1.1)
-			_noise(b, 0.0, 1.7, 0.2, 0.5, 1.2, 0.5)
 		"torrent":   # a river breaking loose: water rushing in and on
 			b = _buf(2.4)
 			_noise(b, 0.0, 2.3, 0.8, 0.22, 0.9, 0.7)

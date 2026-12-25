@@ -25,7 +25,6 @@ CommandResult Sim::order_standard(uint8_t player_index, bool present) {
     p.banner = Banner::Coming;
     p.banner_left = kStandardDeliveryS;
     p.banner_at = port_.pos;
-    p.banner_id = new_id();
     return CommandResult::Ok;
 }
 
@@ -35,7 +34,7 @@ bool Sim::foe_holds(uint8_t owner, Vec2 at, float radius, uint8_t& who) const {
     for (const auto& [id, h] : heroes_)
         if (h.owner == owner && h.alive && !in_maze(h.pos) && distance(h.pos, at) <= radius) return false;
     for (const auto& [id, u] : units_) {
-        if (u.hp <= 0 || u.kind == UnitKind::Worker || u.kind == UnitKind::Trader || u.owner >= players_.size() || friendly(u.owner, owner)) continue;
+        if (u.hp <= 0 || !is_fighter(u.kind) || u.owner >= players_.size() || friendly(u.owner, owner)) continue;
         if (truce_holds(u.owner, owner)) continue;  // standing by it is no blow anyone chose to strike
         if (distance(u.pos, at) > radius) continue;
         who = u.owner;
@@ -83,7 +82,7 @@ void Sim::tick_standards(float dt) {
         const Hero* h = hero_of(p.index);
         if (p.banner == Banner::Coming) {
             p.banner_left -= dt;
-            if (p.banner_left <= 0) p.banner = Banner::Waiting;
+            if (p.banner_left <= 0) p.banner = Banner::Waiting, p.banner_id = new_id();  // (its row starts now: ids on the wire only go up)
             continue;
         }
         if (p.banner == Banner::Carried) {
@@ -104,7 +103,7 @@ void Sim::tick_standards(float dt) {
         if (p.banner != Banner::Fallen) continue;
         uint8_t who = 255;
         if (foe_holds(p.index, p.banner_at, kStandardReach / 2, who)) p.banner_held += dt;
-        else p.banner_held = std::max(0.0f, p.banner_held - 0.5f * dt);
+        else p.banner_held = drained(p.banner_held, dt);
         p.banner_left -= dt;
         if (p.banner_held >= kStandardHoldS) {
             p.banner = Banner::None;
@@ -132,7 +131,7 @@ void Sim::tick_standards(float dt) {
             if (sappers) players_[who].doctrine_tally += dt * (rate - 1.0f);
             b.held += dt * rate;
         } else {
-            b.held = std::max(0.0f, b.held - 0.5f * dt);
+            b.held = drained(b.held, dt);
         }
         // Its health is what is left of the hold, so every view shows the taking with the bar it already has.
         b.hp = std::max(1, int(std::lround(float(kStandardHp) * std::max(0.0f, 1.0f - b.held / kStandardHoldS))));
