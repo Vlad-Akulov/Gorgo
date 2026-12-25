@@ -7,7 +7,7 @@ Tunables: `WorldEventConfig` in `game/include/gorgo/game/world_events.h`.
 | Event | Lasts | Effect | Who reacts |
 |---|---|---|---|
 | Ares' Wolf Pack | 80 s | 3 extra beasts spawn at a marked spot | Spartan hunts them for loot; Thebes avoids the area |
-| Selene's Moonstone | 60 s | Marked spot: first to stand there wins Drachma, Kleos, Bronze | Spartan hero (drachma/kleos) or 3+ Theban units (Bronze, +1 Kleos) |
+| Selene's Moonstone | 60 s | Marked spot: whoever claims it takes a bar of adamantium, with pay and Kleos | Spartan hero (30 Drachma, 2 Kleos) or a city with 3+ units there while the other has fewer (silver, 1 Kleos) |
 | Festival | 50 s | Shrine payouts doubled | Shrine holders, Merchants |
 | Poseidon's Storm | 40 s | Docks closed: traders wait, Spartan dock sale refused | Merchants, Spartan |
 | Zeus' Downpour | 40 s | Troops and beasts walk at 60%, the Spartan at full speed | Cities pull back, Spartan raids |

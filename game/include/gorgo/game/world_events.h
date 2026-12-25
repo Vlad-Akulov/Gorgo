@@ -107,9 +107,9 @@ struct WorldEventConfig {
     int wolves = 3;
     float star_s = 60.0f;
     float star_radius = 7.0f;
-    int star_drachma = 70;        // to a hero who gets there first
+    int star_drachma = 30;        // to a hero who gets there first, with a bar of adamantium (worth 40 more over the counter)
     int star_kleos = 2;
-    int star_bronze = 90;         // to Thebes when three or more of its units hold the crater and no hero does
+    int star_bronze = 40;         // to a city, with a bar, when three or more of its units hold the crater and no hero does
     int star_units = 3;
     float festival_s = 50.0f;
     int festival_pct = 200;       // shrine pay

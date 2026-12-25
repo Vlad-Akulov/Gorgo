@@ -200,23 +200,32 @@ void Sim::tick_world_events(float dt) {
             uint8_t hero_player = 255;
             for (const auto& [hid, h] : heroes_)
                 if (h.alive && !in_maze(h.pos) && distance(h.pos, e.pos) <= c.star_radius) hero_player = h.owner;
-            int theban_units = 0;
-            uint8_t theban_player = 255;
+            // A city holds it with three or more units while the other city has fewer: with both there it is nobody's yet.
+            int held[2] = {0, 0};  // Thebes, Athens
+            uint8_t city_player[2] = {255, 255};
             for (const auto& [uid, u] : units_) {
-                if (u.hp <= 0 || u.owner >= players_.size() || players_[u.owner].faction != Faction::Thebes) continue;
-                if (distance(u.pos, e.pos) <= c.star_radius) ++theban_units, theban_player = u.owner;
+                if (u.hp <= 0 || u.owner >= players_.size() || distance(u.pos, e.pos) > c.star_radius) continue;
+                const Faction f = players_[u.owner].faction;
+                if (f != Faction::Thebes && f != Faction::Athens) continue;
+                const int city = f == Faction::Athens;
+                ++held[city], city_player[city] = u.owner;
             }
+            // Whoever claims the piece of moon carries off a bar of adamantium with the rest.
             if (hero_player != 255) {  // a hero at the crater wins it outright
                 e.claimed = true;
+                ++players_[hero_player].adamant;
                 pay_spartan(hero_player, c.star_drachma, c.star_kleos, KleosFrom::Events);
                 event_won(e, Faction::Sparta);
                 emit({Event::Type::WorldEvent, uint32_t(e.kind), uint32_t(Faction::Sparta), e.pos, {}, 3});
-            } else if (theban_units >= c.star_units && theban_player != 255) {
+            } else if ((held[0] >= c.star_units) != (held[1] >= c.star_units)) {
+                const int city = held[1] >= c.star_units;
+                const Faction f = city ? Faction::Athens : Faction::Thebes;
                 e.claimed = true;
-                players_[theban_player].bronze += double(c.star_bronze);
-                add_kleos(Faction::Thebes, 1, KleosFrom::Events);
-                event_won(e, Faction::Thebes);
-                emit({Event::Type::WorldEvent, uint32_t(e.kind), uint32_t(Faction::Thebes), e.pos, {}, 3});
+                ++players_[city_player[city]].adamant;
+                players_[city_player[city]].bronze += double(c.star_bronze);
+                add_kleos(f, 1, KleosFrom::Events);
+                event_won(e, f);
+                emit({Event::Type::WorldEvent, uint32_t(e.kind), uint32_t(f), e.pos, {}, 3});
             }
             if (e.claimed) e.left = std::min(e.left, 4.0f);  // the crater fades shortly after
         }

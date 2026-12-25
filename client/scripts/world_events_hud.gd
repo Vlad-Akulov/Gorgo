@@ -20,7 +20,7 @@ const COLORS := {
 }
 const WHAT := {
 	1: "Ares looses his wolves on the open country.",
-	2: "A piece of Selene's moon, hard as adamant, has broken off and fallen; the crater holds a prize.",
+	2: "A piece of Selene's moon, hard as adamant, has broken off and fallen. Whoever claims it takes a bar of adamantium.",
 	3: "Hestia's feast: her hearth burns at every shrine, and they pay double.",
 	5: "Poseidon's storm has shut the port: nothing sells there.",
 	6: "Zeus sends rain: troops and beasts wade, but not the Spartan.",
@@ -41,7 +41,7 @@ const WHAT := {
 ## What each kind of seat can do about it: [Spartan seats, Thebes, anyone else (Merchants, spectators), Athens].
 const TIPS := {
 	1: ["Hunt them for the bounty before they reach the roads.", "Keep Traders and workers away from the pack.", "Wolves threaten caravans and Traders; the Gods can rouse them further.", "Hold your Traders close; Pikemen can guard the road."],
-	2: ["Be first to the crater alone: Drachma and Kleos.", "Hold the crater with three units and no hero: silver.", "Sell to whoever wins it.", "Three Pikemen with no hero nearby can hold the crater: silver."],
+	2: ["Be first to the crater: a bar of adamantium, Drachma and Kleos.", "Hold the crater with three units, no hero and no Athenians: a bar and silver.", "Sell to whoever wins it.", "Hold the crater with three units, no hero and no Thebans: a bar and silver."],
 	3: ["Take shrines now: double Drachma and Kleos.", "The Spartan will race the shrines: set a trap.", "Watch who takes them: they will have money to spend.", "The hero will be busy at the shrines: a safe time to move Grain."],
 	5: ["Keep your goods; the dock is shut until it passes.", "Traders wait at the port; hold them back or guard them.", "Ships and caravans cannot sell at the port.", "Feed the Workshop instead: Arms still sell to Thebes."],
 	6: ["They are slow and you are not: raid now.", "Your troops wade: pull back or bunch up.", "Everyone wades: expect slow roads.", "Your Traders wade: guard them from the Spartan."],
