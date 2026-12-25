@@ -452,7 +452,9 @@ func _ground_piece(tiles: Rect2i, mat: Material) -> ArrayMesh:
 ## what you bump into is something you can see (the smooth slope alone looked walkable all the way to the edge).
 func _build_cliffs() -> void:
 	if low_relief:
-		add_child(LowRock.build(self))
+		var rock := LowRock.build(self)
+		_add_banks(rock)
+		add_child(rock)
 		return
 	var verts := PackedVector3Array()
 	var cols := PackedColorArray()
@@ -482,6 +484,9 @@ func _build_cliffs() -> void:
 				var pb := Vector2(cb.x * cs, cb.y * cs)
 				var ha := _corner_h[ca.y * w + ca.x]
 				var hb := _corner_h[cb.y * w + cb.x]
+				if _kind(nb.x, nb.y) == "water":  # the face goes on down to the bed, or the mountain is open under its foot
+					ha = BED_Y
+					hb = BED_Y
 				for i in segs:
 					var t0 := float(i) / segs
 					var t1 := float(i + 1) / segs
@@ -554,6 +559,44 @@ func _build_cliffs() -> void:
 	mi.name = "Cliffs"
 	mi.mesh = mesh
 	add_child(mi)
+
+## Under the low rock: where a mountain meets water, the ground stops above the bed, and this closes the side of it.
+func _add_banks(to: Node3D) -> void:
+	var verts := PackedVector3Array()
+	var cs := tile_size
+	var w := width + 1
+	for ty in height:
+		for tx in width:
+			if _kind(tx, ty) != "mountain":
+				continue
+			# each side: the neighbour across it, then its two corners
+			for side in [[Vector2i(0, -1), Vector2i(0, 0), Vector2i(1, 0)], [Vector2i(0, 1), Vector2i(0, 1), Vector2i(1, 1)],
+					[Vector2i(-1, 0), Vector2i(0, 0), Vector2i(0, 1)], [Vector2i(1, 0), Vector2i(1, 0), Vector2i(1, 1)]]:
+				var nb := Vector2i(tx, ty) + (side[0] as Vector2i)
+				if nb.x < 0 or nb.y < 0 or nb.x >= width or nb.y >= height or _kind(nb.x, nb.y) != "water":
+					continue
+				var a := Vector2i(tx, ty) + (side[1] as Vector2i)
+				var b := Vector2i(tx, ty) + (side[2] as Vector2i)
+				var top_a := Vector3(a.x * cs, _corner_h[a.y * w + a.x], a.y * cs)
+				var top_b := Vector3(b.x * cs, _corner_h[b.y * w + b.x], b.y * cs)
+				var bed_a := Vector3(top_a.x, BED_Y, top_a.z)
+				var bed_b := Vector3(top_b.x, BED_Y, top_b.z)
+				verts.append_array([bed_a, bed_b, top_b, bed_a, top_b, top_a])
+	if verts.is_empty():
+		return
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var mat := _flat_mat(LowRock.STONE_FOOT)
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mesh.surface_set_material(0, mat)
+	var mi := MeshInstance3D.new()
+	mi.name = "Banks"
+	mi.mesh = mesh
+	to.add_child(mi)
 
 func _cliff_top(q: Vector2) -> float:
 	return 14.0 + 3.0 * _hash(int(q.x * 4.0), int(q.y * 4.0), 41)
