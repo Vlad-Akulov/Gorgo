@@ -34,6 +34,7 @@ var _maze_goal: Label      # what to do in the Labyrinth, empty on the surface
 const THREAD_COL := Color(1.0, 0.85, 0.3)
 const HEART_COL := Color(1.0, 0.35, 0.3)
 var _carrying := false
+var _taking := 0  # percent of the way to taking the Palladium from a shrine he stands at
 const WAY_OUT := ["silver and goods", "a chest of silver", "the glory of the bull (Kleos)", "a merchant's bales of goods"]  # maze_server.cpp kShares
 var _prize := 0  # which of them this visit's way out holds
 var _carried := []  # treasure not yet got out: silver, goods, Kleos
@@ -164,6 +165,7 @@ func _process(dt: float) -> void:
 	_maze_goal.text = ""
 	_maze_goal.visible = not is_instance_valid(intro)  # the first-run card stands in the same place
 	_carrying = false
+	_taking = 0
 	_shop_valid = false
 	var shop = w.get("shop", null)
 	var season := 1
@@ -275,9 +277,11 @@ func _process(dt: float) -> void:
 		elif kind == 24 and int(o[4]) == 0 and not HadesView.inside(hp.x):
 			_objs.append([Vector3(p3.x, 4.5, p3.z), Color(0.75, 0.5, 1.0), "HADES  %dm" % int(d)])
 		elif kind == 2:
-			_carrying = int(o[4]) == 1
-			if int(o[5]) == 0 and not _carrying and not MazeView.inside(hp.x):
-				_objs.append([p3, RELIC_COL, "RELIC  %dm" % int(d)])
+			_carrying = int(o[5]) == 1
+			if d <= 4.0 and int(o[5]) == 3 and int(o[6]) != 1:
+				_taking = int(o[4])
+			if (int(o[5]) == 0 or (int(o[5]) == 3 and int(o[6]) != 1)) and not MazeView.inside(hp.x):
+				_objs.append([p3, RELIC_COL, "PALLADIUM  %dm" % int(d)])
 	if maze_rows > 0:
 		_maze_goal.text = "LABYRINTH: open the shards (%d / %d) for loot and Kleos, reach THE HEART for a big Kleos prize. Find THE WAY OUT: this visit it holds %s and adamantium. Treasure grows room by room and is yours once you get out: gate (F) keeps it, the way out adds half. Death loses it, a goring spills half. Beware beasts and glowing floors; hallways move behind you." % [shards_taken, shards_total, WAY_OUT[_prize % WAY_OUT.size()]]
 		var sack := []
@@ -321,8 +325,8 @@ func _process(dt: float) -> void:
 		prompt = "T: trade with the Trader"
 	elif _market_name != "" and _goods > 0:
 		prompt = "T: trade at the %s" % _market_name
-	elif _carrying:
-		prompt = "Relic: take it to the shop"
+	elif _taking > 0:
+		prompt = "Taking the Palladium: %d%%" % _taking
 	elif near_stone != null:
 		prompt = "Stone %d. Light 1, 2, 3 for %s. Anyone may take the next" % [int(near_stone[4]), Holy.answer(int(near_stone[6]) >> 1)]
 	elif near_shrine != null:

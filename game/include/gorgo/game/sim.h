@@ -421,6 +421,7 @@ struct Hero {
     float shield = 0;  // seconds of respawn protection left: cannot be hurt, units ignore the hero
     float guard_for = 0;  // seconds since the bash button went down, while it stays down
     int deaths = 0;    // this match, for the diminishing reward
+    float relic_acc = 0;  // the relic's healing not yet given
     float javelin_cd = 0, bash_cd = 0, dash_left = 0, plant_cd = 0, hurt = 0;
     float cry_cd = 0;  // the war cry's cooldown, seconds
     uint8_t weapon = 0;               // in hand: 0 = javelin, else the WeaponBase of a bought weapon (Player::arsenal)
@@ -932,6 +933,11 @@ public:
     WeaponDef weapon_on_sale(int slot) const;  // the counter's offers: new ones after each reroll
     int reroll_price() const;
     const Relic& relic() const { return relic_; }
+    Faction relic_side() const;  // whose it is, carried or enshrined (None: lying free)
+    int relic_master() const;                     // the seat whose boon it is now (-1: nobody's)
+    bool relic_blesses(uint8_t player) const { return relic_master() == int(player); }
+    Vec2 relic_shrine_of(uint8_t player) const;   // where that city sets it down
+    CommandResult give_relic(uint8_t player, Faction to, bool present);  // the Spartan hands it on at the counter
     const std::vector<Stone>& stones() const { return stones_; }
     int riddle_next() const { return riddle_next_; }  // the stone to step on next (1..3)
     float riddle_cooldown() const { return riddle_cooldown_; }
@@ -960,6 +966,8 @@ private:
     void tick_oracle(float dt);
     void push_offer(uint8_t player, const PactTerms& terms, bool from_gods);
     uint64_t pact_rng_ = 0;
+    // What Corinth's trading gains are paid at: double while the relic is theirs.
+    double corinth_mult() const { const int m = relic_master(); return m >= 0 && players_[size_t(m)].faction == Faction::Merchants ? config_.objectives.relic_corinth_pct / 100.0 : 1.0; }
     int sale_pay(uint8_t player, int pay) const;  // a sale of the seat's own, with any pact's bonus
     void monopoly_cut(uint8_t seller, int paid);           // Corinth's share of a city's sale, once theirs
     void sow_teeth(uint8_t player, Vec2 at);                // a foe's teeth come up a soldier of the city's
@@ -997,6 +1005,7 @@ private:
     void bash_hit(Hero& h);
     void plant_standard(Hero& h);
     void tick_standards(float dt);
+    void tick_relic(float dt);
     void standard_pays(Building& b);
     bool foe_holds(uint8_t owner, Vec2 at, float radius, uint8_t& who) const;
     void use_portal(Hero& h);

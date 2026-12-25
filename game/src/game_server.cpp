@@ -440,7 +440,7 @@ void GameServer::publish() {
         upsert(id, kTypeShrine, buf, kNodeStateSize, sh.pos, 0, Faction::None);
     }
     // Objectives: owner = kind. Beast: progress = hp percent, reserved[0] = 1 while it is dead (waiting to return),
-    // reserved[1] = 1 while it chases. Relic: progress = 1 when carried, reserved[0] = 1 while hidden (cooldown).
+    // reserved[1] = 1 while it chases. Relic: see below.
     // Stone: progress = its number 1..3, reserved[0] = 1 when lit, reserved[1] = 1 while the riddle rests.
     for (const auto& [id, b] : sim_->beasts()) {
         const uint8_t shown = b.restless ? kWireShade : b.kind;
@@ -478,8 +478,10 @@ void GameServer::publish() {
         NodeState s;
         s.x_cm = to_cm(r.pos.x), s.y_cm = to_cm(r.pos.y);
         s.owner = kObjRelic;
-        s.progress = r.carrier != 0;
-        s.reserved[0] = r.cooldown > 0;
+        // progress = how far a foe is through taking it, reserved[0] = RelicState, reserved[1] = whose (Faction; 0 nobody's)
+        s.progress = uint8_t(std::clamp(int(r.taking / std::max(0.1f, config_.sim.objectives.relic_take_s) * 100.0f), 0, 100));
+        s.reserved[0] = uint8_t(r.state());
+        s.reserved[1] = uint8_t(sim_->relic_side());
         s.pack(out);
         upsert(r.id, kTypeObjective, buf, kNodeStateSize, r.pos, 0, Faction::None);
     }

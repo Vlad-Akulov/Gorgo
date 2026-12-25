@@ -29,7 +29,7 @@ bool Sim::withheld(bool weapon, int slot, Faction buyer) const {
 void Sim::merchant_sale(int paid, bool deed) {
     for (Player& p : players_) {
         if (p.faction != Faction::Merchants) continue;
-        const double cut = double(paid) * config_.merchants.cut_pct / 100.0 * lean_mult(p.index);
+        const double cut = double(paid) * config_.merchants.cut_pct / 100.0 * lean_mult(p.index) * corinth_mult();
         p.bronze += cut;
         merchant_.earned += cut;
         if (deed) merchant_.kleos_carry += cut;
@@ -71,11 +71,11 @@ void Sim::tick_merchants(float dt) {
             if (p.faction == Faction::Merchants) pact_progress(p.index, PactTask::Cargo, 5);
         if (cargo != Import::Silver && land_import(cargo)) continue;
         for (Player& p : players_)
-            if (p.faction == Faction::Merchants) p.bronze += std::max(0.0, double(sale_pay(p.index, pay)) * double(lean_mult(p.index)) - owed);
+            if (p.faction == Faction::Merchants) p.bronze += std::max(0.0, double(sale_pay(p.index, pay)) * double(lean_mult(p.index)) * corinth_mult() - owed);
         const bool lean = lean_left_ > 0 && !gods_spare_side(Faction::Merchants);
         const double profit = double(pay) * (lean ? double(config_.gods.harvest_income_pct) / 100.0 : 1.0) - double(m.ship_cost) - double(held * m.goods_buy_silver);
-        merchant_.earned += profit;
-        merchant_.kleos_carry += profit;
+        merchant_.earned += profit * corinth_mult();
+        merchant_.kleos_carry += profit * corinth_mult();
     }
     // A Theban Trader at the shop buys what the warehouse holds.
     if (merchant_.warehouse > 0 && shop_.exists() && (!((merchant_.withheld >> 5) & 1) || smuggling()) && shop_.closed <= 0) {
@@ -99,9 +99,9 @@ void Sim::tick_merchants(float dt) {
             emit({Event::Type::GoodsSold, u.id, u.owner, shop_.pos, {}, -n * price});  // (a negative value: bought from the warehouse)
             const double profit = double(n) * std::max(0, price - m.goods_buy_silver);
             for (Player& p : players_)
-                if (p.faction == Faction::Merchants) p.bronze += double(n) * price;  // Bronze changes hands at par for Silver
-            merchant_.earned += profit;
-            merchant_.kleos_carry += profit;
+                if (p.faction == Faction::Merchants) p.bronze += double(n) * price * corinth_mult();  // Bronze changes hands at par for Silver
+            merchant_.earned += profit * corinth_mult();
+            merchant_.kleos_carry += profit * corinth_mult();
         }
     }
     const int k = int(merchant_.kleos_carry / std::max(1, m.silver_per_kleos));
@@ -242,9 +242,9 @@ CommandResult Sim::hire_guard(uint8_t player_index, bool knife) {
     if (p.bronze < cost) return CommandResult::CannotAfford;
     p.bronze -= cost;
     for (Player& q : players_)
-        if (q.faction == Faction::Merchants) q.bronze += cost;
+        if (q.faction == Faction::Merchants) q.bronze += cost * corinth_mult();
     merchant_.earned += cost / 2;  // (the other half is the hireling's wages: no Kleos in it)
-    merchant_.kleos_carry += cost / 2;
+    merchant_.kleos_carry += cost / 2 * corinth_mult();
     const Vec2 home = map_->start(p.faction == Faction::Athens ? "athens" : "thebes");
     const uint32_t id = spawn_unit(player_index, knife ? UnitKind::Cutthroat : UnitKind::Guard, home + Vec2{4.0f, 6.0f});
     emit({Event::Type::GuardHired, id, player_index, home, {}, cost});

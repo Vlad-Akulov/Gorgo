@@ -10,7 +10,6 @@ const PACT_KIND := 9
 const DOUSE_TASK := 2  # PactTask::Douse
 const WOLF_EVENT := 1
 const FAIR_EVENT := 8
-const RELIC_KIND := 2  # o[4] is 1 while he carries it
 const POST_KIND := 4
 const BANNER_KIND := 33  # o[5] 2 waiting at the dock, 4 fallen; o[6] the seat
 
@@ -42,25 +41,22 @@ static func spartan(w: Dictionary, player: int) -> Array:
 	return out
 
 
-## What the arrow points at for one standing at `from`: {at, name}, or nothing. His great work before all, then the
-## relic he carries, a fallen star, a fire to put out, the wolves or a fair; with nowhere to be, the nearest trade post.
+## What the arrow points at for one standing at `from`: {at, name}, or nothing. His great work before all, then
+## his Standard, a fallen star, a fire to put out, the wolves or a fair; with nowhere to be, the nearest trade post.
 static func sought(w: Dictionary, player: int, from: Vector2) -> Dictionary:
 	var named := spartan(w, player)
-	var shop = w.get("shop", null)
 	var post := {}
 	var passing := {}
 	for o in w.get("objectives", []):
 		var kind := int(o[1])
 		var at := Vector2(float(o[2]), float(o[3]))
-		if kind == RELIC_KIND and int(o[4]) == 1 and shop is Dictionary:
-			named.append({"key": "relic", "at": Vector2(float(shop.get("x", 0)), float(shop.get("y", 0))), "name": "the Exchange, for your relic"})
-		elif kind == EVENT_KIND and int(o[5]) == WOLF_EVENT:
+		if kind == EVENT_KIND and int(o[5]) == WOLF_EVENT:
 			passing = {"at": at, "name": "the wolf pack"}
 		elif kind == EVENT_KIND and int(o[5]) == FAIR_EVENT:
 			passing = {"at": at, "name": "the fair at the port"}
 		elif kind == POST_KIND and (post.is_empty() or from.distance_to(at) < from.distance_to(post.at)):
 			post = {"at": at, "name": "the nearest trade post"}
-	for first: String in ["work", "relic", "banner", "star", "fire"]:
+	for first: String in ["work", "banner", "star", "fire"]:
 		var best := {}
 		for s: Dictionary in named:
 			if str(s.key).begins_with(first) and (best.is_empty() or from.distance_to(s.at) < from.distance_to(best.at)):
