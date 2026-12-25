@@ -642,8 +642,10 @@ func _watch_works(w: Dictionary) -> void:
 			continue
 		var side := str(SIDES.get(int(p.seat), ""))
 		if state == 1:
+			Sfx.play("great_begun", null, -3.0)
 			_say("%s has taken up a great work: %s" % [side, WORKS[boon][0]], Color(1.0, 0.8, 0.35))
 		else:
+			Sfx.play("great_done", null, -1.0)
 			_say("%s has finished %s: %s" % [side, WORKS[boon][0], WORKS[boon][1]], Color(1.0, 0.45, 0.35), URGENT)
 
 

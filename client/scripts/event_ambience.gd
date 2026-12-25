@@ -26,16 +26,18 @@ const LOOKS := {
 const OPENS := {
 	1: ["howl", 1.0], 2: ["daimon", 1.3], 3: ["bell", 1.2], 5: ["thunder", 0.8], 6: ["thunder", 1.0],
 	8: ["coins", 1.0], 10: ["howl", 0.65], 12: ["godpower", 1.2],
-	13: ["quake", 1.0], 14: ["quake", 0.7], 15: ["daimon", 0.6], 16: ["daimon", 0.45], 17: ["howl", 0.5], 18: ["horn", 0.7], 19: ["quake", 1.4], 20: ["howl", 1.3],
+	13: ["quake", 1.0], 14: ["quake", 0.7], 15: ["squeal", 1.0], 16: ["gorgon", 1.0], 17: ["moan", 1.0], 18: ["revel", 1.0], 19: ["wildfire", 1.0], 20: ["gale", 1.0],
 }
-const WET := [5, 6]
+## kind -> the sound that goes on for as long as it does, and how loud.
+const BEDS := {5: ["rain", -16.0], 6: ["rain", -13.0], 19: ["crackle", -17.0], 20: ["blizzard", -18.0]}
 const FADE_S := 2.0
 
 var kind := 0       # what is on screen now (it outlives the event by the fade)
 var strength := 0.0
 var _sky: Control
 var _bits: Array = []   # [x, y, speed, phase], x and y as fractions of the window
-var _rain: AudioStreamPlayer
+var _bed: AudioStreamPlayer
+var _bed_name := ""
 var _open_in := 0.0
 var _open_kind := 0
 var _t := 0.0
@@ -49,8 +51,8 @@ func _ready() -> void:
 	_sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_sky.draw.connect(_draw_sky)
 	add_child(_sky)
-	_rain = AudioStreamPlayer.new()
-	add_child(_rain)
+	_bed = AudioStreamPlayer.new()
+	add_child(_bed)
 
 
 ## An event has just begun: its own sound, a beat after the horn.
@@ -91,15 +93,17 @@ func _process(dt: float) -> void:
 
 
 func _sound() -> void:
-	var on := Sfx.enabled and strength > 0.0 and WET.has(kind)
+	var on := Sfx.enabled and strength > 0.0 and BEDS.has(kind)
 	if not on:
-		if _rain.playing:
-			_rain.stop()
+		if _bed.playing:
+			_bed.stop()
 		return
-	_rain.volume_db = lerpf(-40.0, -13.0 if kind == 6 else -16.0, strength) + Sfx.master_db
-	if not _rain.playing:
-		_rain.stream = Sfx._stream("rain")
-		_rain.play()
+	var bed: String = BEDS[kind][0]
+	_bed.volume_db = lerpf(-40.0, float(BEDS[kind][1]), strength) + Sfx.master_db
+	if not _bed.playing or _bed_name != bed:
+		_bed_name = bed
+		_bed.stream = Sfx._stream(bed)
+		_bed.play()
 
 
 func _scatter(n: int) -> void:
