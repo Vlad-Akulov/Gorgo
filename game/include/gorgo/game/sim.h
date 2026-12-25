@@ -1314,6 +1314,7 @@ private:
     bool visit_village(Site& s, uint8_t player);
     bool delve_mouth(Site& s, uint8_t player);          // false when a Spartan is below
     bool take_tripod(Site& s, uint8_t player);
+    void collect_debt(const Unit& u, uint8_t spartan);
     bool search_ruin(Site& s, uint8_t player);
     void look_out(Site& s, uint8_t player);
     void tick_riddle(float dt);

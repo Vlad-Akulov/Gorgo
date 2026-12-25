@@ -368,6 +368,8 @@ func _on_cue(ev: Dictionary) -> void:
 				_say("Your loan is taken: %d Silver to come back" % value, gold)
 			elif a == 3 and (mine or corinth):
 				_say("Your debt to Corinth is paid" if mine else "A loan is paid back: +%d Kleos" % value, gold)
+			elif a == 4 and f == Net.FACTION_SPARTA:
+				_say("A city defaulted on Corinth: 3 Drachma for each of its people you kill, up to 5", gold)
 			elif a == 4 and (mine or corinth):
 				_say("You defaulted: Corinth take your Silver until %d is paid" % value if mine else "A city defaulted: their Silver is yours until %d is paid" % value, red if mine else gold, URGENT)
 		"cart_seized":

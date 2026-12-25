@@ -852,6 +852,19 @@ TEST(a_loan_not_paid_in_time_takes_what_the_city_holds_and_then_its_income) {
     CHECK(r.state() == LoanState::None);
 }
 
+TEST(the_spartan_is_paid_for_a_defaulted_citys_people) {
+    LoanRig r;
+    const uint8_t sp = r.sim.add_player(Faction::Sparta, "s", false);
+    r.borrow();
+    r.player(r.th).bronze = 0;
+    run(r.sim, r.sim.config().loan.run_s + 1);
+    CHECK(r.state() == LoanState::Defaulted);
+    const double before = r.player(sp).drachma;
+    const uint32_t a = r.sim.spawn_unit_for_tests(r.th, UnitKind::Runner, r.sim.units().begin()->second.pos + Vec2{0, 6});
+    r.sim.damage_unit_for_tests(a, 100000, sp);
+    CHECK(r.player(sp).drachma >= before + r.sim.config().trade.kill_drachma + kCollectorDrachma);
+}
+
 TEST(a_debtor_who_strikes_a_caravan_defaults) {
     LoanRig r;
     r.borrow();
