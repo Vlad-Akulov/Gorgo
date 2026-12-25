@@ -783,3 +783,90 @@ TEST(no_scarce_price_or_reward_is_beyond_what_its_seat_earns) {
         CHECK(silver <= 30);
     for (const int silver : {m.ship_cost, m.import_cost, m.guard_cost, m.cutthroat_cost, m.caravan_cost, m.festival_cost + 4 * m.festival_step}) CHECK(silver <= 300);
 }
+
+struct LoanRig {
+    Sim sim;
+    uint8_t th, mc;
+    static SimConfig cfg() {
+        SimConfig c;
+        c.match_seconds = 3000.0f, c.kleos_goal = 100000;
+        c.economy.scarce = true;
+        apply_scarce(c);
+        c.loan.first_s = 0;
+        return c;
+    }
+    LoanRig() : sim(arena(), cfg()) {
+        sim.add_player(Faction::Sparta, "s", false);
+        th = sim.add_player(Faction::Thebes, "t", false);
+        mc = sim.add_player(Faction::Merchants, "m", false);
+        sim.begin_match();
+    }
+    Player& player(uint8_t i) { return const_cast<Player&>(*sim.player(i)); }
+    CommandResult trade(uint8_t who, uint32_t act, float x = 0) {
+        Command c;
+        c.type = Command::Type::Trade;
+        c.building = act;
+        c.target = {x, 0};
+        return sim.command(who, c);
+    }
+    LoanState state() const { return sim.loan(Faction::Thebes).state; }
+    void borrow() {
+        CHECK(trade(mc, uint32_t(MerchantAction::Lend), 1) == CommandResult::Ok);
+        CHECK(trade(th, kLoanAct) == CommandResult::Ok);
+    }
+};
+
+TEST(a_loan_is_offered_taken_and_paid_off) {
+    LoanRig r;
+    const LoanConfig& c = r.sim.config().loan;
+    r.player(r.th).bronze = 1;
+    const double corinth = r.player(r.mc).bronze;
+    CHECK(r.trade(r.th, kLoanAct) == CommandResult::Invalid);  // nothing on offer
+    r.borrow();
+    CHECK(r.player(r.th).bronze == 1 + c.silver);
+    CHECK(r.player(r.mc).bronze == corinth - c.silver);
+    CHECK(r.trade(r.mc, uint32_t(MerchantAction::Lend), 1) == CommandResult::OnCooldown);  // one at a time
+    CHECK(r.trade(r.th, kLoanAct) == CommandResult::CannotAfford);                          // 11 held, 13 owed
+    r.player(r.th).bronze = 20;
+    CHECK(r.trade(r.th, kLoanAct) == CommandResult::Ok);
+    CHECK(r.state() == LoanState::None);
+    CHECK(r.player(r.th).bronze == 20 - c.owed);
+    CHECK(r.player(r.mc).bronze == corinth - c.silver + c.owed);
+}
+
+TEST(a_loan_not_paid_in_time_takes_what_the_city_holds_and_then_its_income) {
+    LoanRig r;
+    const LoanConfig& c = r.sim.config().loan;
+    r.borrow();
+    r.player(r.th).bronze = 0;
+    run(r.sim, c.run_s - 1);
+    r.player(r.th).bronze = 3;
+    run(r.sim, 2);
+    CHECK(r.state() == LoanState::Defaulted);
+    CHECK(r.sim.loan(Faction::Thebes).owed == 15);  // 13 owed, 3 taken, half again on the other 10
+    r.player(r.th).bronze = 7;
+    run(r.sim, 0.1);
+    CHECK(r.player(r.th).bronze < 1);
+    r.player(r.th).bronze = 30;
+    run(r.sim, 0.1);
+    CHECK(r.state() == LoanState::None);
+}
+
+TEST(a_debtor_who_strikes_a_caravan_defaults) {
+    LoanRig r;
+    r.borrow();
+    const Vec2 at = r.sim.units().begin()->second.pos + Vec2{0, 6};
+    r.sim.spawn_unit_for_tests(r.mc, UnitKind::Trader, at);
+    const uint32_t spear = r.sim.spawn_unit_for_tests(r.th, UnitKind::Runner, at + Vec2{1, 0});
+    Command war;
+    war.type = Command::Type::Stance;
+    war.building = uint32_t(Faction::Merchants) | (uint32_t(Stance::Enemy) << 8);
+    CHECK(r.sim.command(r.th, war) == CommandResult::Ok);
+    Command strike;
+    strike.type = Command::Type::AttackMove;
+    strike.units = {spear};
+    strike.target = at;
+    CHECK(r.sim.command(r.th, strike) == CommandResult::Ok);
+    run(r.sim, 10);
+    CHECK(r.state() == LoanState::Defaulted);
+}

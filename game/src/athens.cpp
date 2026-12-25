@@ -107,6 +107,7 @@ int Sim::city_port_sale(uint8_t player, int load, bool grain) {
     const int got = harbour_fee(sale_pay(player, pay), owner.faction);
     owner.bronze += double(got);
     monopoly_cut(player, got);
+    repay_from_sale(player, got);
     if (grain) festival_sale(owner, load);
     port_.sold += load;
     if (athenian_grain) athens_sale(load, 0);
@@ -273,6 +274,7 @@ void Sim::tick_athens(float dt) {
             --w.stock;
             ++buyer.arms;
             players_[w.owner].bronze += price;
+            repay_from_sale(w.owner, price);
             athens_sale(0, 1);
             pact_delivery(PactKind::Arms, 1);
             emit({Event::Type::ArmsBought, w.id, buyer.index, w.pos, {}, price});

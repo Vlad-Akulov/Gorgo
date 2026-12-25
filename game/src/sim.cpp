@@ -343,6 +343,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
     if (c.type == Command::Type::Buy || c.type == Command::Type::Loot || c.type == Command::Type::Sell) return trade_command(player_index, c);
     if (c.type == Command::Type::Power && (c.building == kDealAccept || c.building == kDealRefuse)) return deal_reply(player_index, c.building == kDealAccept);
     if (c.type == Command::Type::Power) return god_command(player_index, c);
+    if (c.type == Command::Type::Trade && c.building == kLoanAct && (p.faction == Faction::Thebes || p.faction == Faction::Athens)) return loan_reply(player_index);
     if (c.type == Command::Type::Trade && p.faction == Faction::Athens) return arms_policy_command(player_index, c);
     if (c.type == Command::Type::Trade) return p.faction == Faction::Thebes ? doctrine_command(player_index, c) : merchant_command(player_index, c);
     if (c.type == Command::Type::Disband) return disband_command(player_index, c);
@@ -653,6 +654,7 @@ void Sim::tick() {
     if (!swine) tick_athens(dt);
     tick_rations(dt);
     tick_pact(dt);
+    tick_loans(dt);
     tick_doctrine(dt);
     if (!swine) tick_tannery(dt), tick_ore(dt);
     tick_economy(dt);
@@ -989,6 +991,7 @@ void Sim::plant_standard(Hero& h) {
 void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
     if (u.stone > 0) amount *= 2;  // stone breaks
     if (u.hp <= 0 || friendly(attacker_player, u.owner)) return;
+    if (u.kind == UnitKind::Trader && u.owner < players_.size() && players_[u.owner].faction == Faction::Merchants) caravan_struck(attacker_player, u.owner);  // (before the blow sours them)
     provoke(u.owner, attacker_player);
     if (attacker_player < players_.size() && players_[attacker_player].faction == Faction::Sparta && u.owner < players_.size() && players_[u.owner].faction != Faction::Merchants) {
         if (players_[u.owner].faction == Faction::Thebes) intel_[0] += float(amount);  // the Thebes' scouts are watching

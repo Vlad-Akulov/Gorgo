@@ -70,6 +70,7 @@ enum class MerchantAction : uint8_t {
     Ore = 8,       // pay for a raw adamantium ore to be shipped to the dock
     SellBar = 9,   // sell a bar of adamantium to a city: target.x = 1 Thebes, 2 Athens
     Fire = 10,     // pay for the sacred fire to be shipped to the dock
+    Lend = 11,     // offer a city a loan: target.x = 1 Thebes, 2 Athens
 };
 
 // One sailing of Corinth's, out and back.

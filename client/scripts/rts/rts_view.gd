@@ -2264,6 +2264,11 @@ func sign_pact() -> void:
 		_signed_at = Time.get_ticks_msec()
 		net.send_command({"t": "cmd", "type": "trade", "act": 31})
 
+## Take the loan Corinth offers, or pay off what is owed.
+func answer_loan() -> void:
+	if net != null and is_scarce() and side_panel == null:
+		net.send_command({"t": "cmd", "type": "trade", "act": 37})
+
 func send_to_shop() -> void:
 	if net == null or shop_pos().x < -1e8:
 		return

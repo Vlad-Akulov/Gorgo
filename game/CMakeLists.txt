@@ -26,7 +26,7 @@ add_library(gorgo_game
     src/terraform.cpp
     src/below.cpp
     src/hades.cpp
-    src/merchants.cpp
+    src/loans.cpp src/merchants.cpp
     src/athens.cpp
     src/adamant.cpp
     src/routes.cpp

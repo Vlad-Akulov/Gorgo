@@ -159,6 +159,7 @@ private:
     double next_works_ = 0;
     std::set<uint32_t> work_hands_;               // who it sent
     void task_workers(Sim& sim, uint8_t player);  // send builders to sites and put idle Workers to work
+    void take_loan(Sim& sim, uint8_t player);
     void route_traders(Sim& sim, uint8_t player);  // give Traders their routes
     void rivalry(Sim& sim, uint8_t player);        // war with the other city while it runs away with the match
     double next_rivalry_ = 0;

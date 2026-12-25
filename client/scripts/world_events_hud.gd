@@ -333,6 +333,16 @@ func _on_cue(ev: Dictionary) -> void:
 		"harbour_fee":
 			if f == Net.FACTION_THEBES or f == Net.FACTION_ATHENS:
 				_say("Corinth now keeps %d%% of what your Traders sell at the port" % value, gold)
+		"loan":
+			var corinth := f == Net.FACTION_MERCHANTS
+			if a == 1 and mine:
+				_say("Corinth offer you a loan of %d Silver: the coin by your orders, or ignore it" % value, gold)
+			elif a == 2 and corinth:
+				_say("Your loan is taken: %d Silver to come back" % value, gold)
+			elif a == 3 and (mine or corinth):
+				_say("Your debt to Corinth is paid" if mine else "A loan is paid back: +%d Kleos" % value, gold)
+			elif a == 4 and (mine or corinth):
+				_say("You defaulted: Corinth take your Silver until %d is paid" % value if mine else "A city defaulted: their Silver is yours until %d is paid" % value, red if mine else gold, URGENT)
 		"cart_seized":
 			if f == Net.FACTION_THEBES:
 				_say("Your fighters seized an Athenian cart's load", gold)
