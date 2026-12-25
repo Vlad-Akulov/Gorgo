@@ -31,6 +31,9 @@ The Theban mines moved with the village. On a map without an `athens` start Athe
 - **Pikemen** (Workshop, 3 silver + 1 Arm; `Hoplite` in code): 60 hp, 4.5 m/s, 10 damage, long reach, no shield. **Slingers**, Workers and Traders come from the Agora.
 - **Income**: 0.8 Bronze/s base, the port, and Thebes.
 
+The bottom panel names the next step of the loop until it has been taken: Workers on the Farm (or build one), a Trader
+routed from it, then a Workshop.
+
 ## What makes it coupled
 
 - **Escorts.** Right-click a city's Trader with fighters selected (yours or the other city's): they walk with it,
