@@ -796,6 +796,7 @@ static func inside(x: float) -> bool:
 func update_traps(objectives: Array) -> void:
 	if _rooms != null:
 		_rooms.update_traps(objectives)
+		_rooms.update_plates(objectives)
 
 
 ## The nearest gate the hero (world metres x, y) can use, as {"inside": bool}, or {} when none is in reach. Also shows
@@ -812,7 +813,16 @@ func update_hero(x: float, y: float, show: bool, barred_s: int = 0) -> Dictionar
 	_hero_room = Vector2i(clampi(roundi((x - SHIFT - 10.5) / 24.0), 0, 6), clampi(roundi((y - 10.5) / 24.0), 0, 6)) if here else Vector2i(-1, -1)
 	if _rooms != null:
 		_rooms.light_near(Vector3(x, 0, y))
-	_prompt.visible = show and not best.is_empty()
+	var text := ""
+	if not best.is_empty():
+		var gold := _rooms != null and _rooms.carries_gold
+		if here:
+			text = "F   leave the Labyrinth (the king's gold stays behind)" if gold else "F   leave the Labyrinth"
+		else:
+			text = "The door is barred: %d s" % barred_s if barred_s > 0 else "F   enter the Labyrinth (the Minotaur hunts here)"
+	elif here and _rooms != null:
+		text = _rooms.prompt_at(x, y)
+	_prompt.visible = show and text != ""
 	if _prompt.visible:
-		_prompt.text = "F   leave the Labyrinth" if here else ("The door is barred: %d s" % barred_s if barred_s > 0 else "F   enter the Labyrinth (the Minotaur hunts here)")
+		_prompt.text = text
 	return best

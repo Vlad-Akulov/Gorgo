@@ -317,7 +317,7 @@ void Sim::strike(const Omen& o) {
         case Power::RouseBeasts:
             rouse_left_ = g.rouse_s;
             for (auto& [id, b] : beasts_) {
-                if (b.hp > 0) continue;
+                if (b.hp > 0 || b.sown) continue;
                 b.hp = beast_max_hp(b.kind), b.pos = b.home, b.respawn = 0, b.chasing = false;
                 ++effect;
             }

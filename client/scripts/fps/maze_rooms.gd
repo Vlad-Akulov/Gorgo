@@ -4,7 +4,7 @@ extends Node3D
 ## message), so a hero can tell rooms apart while the hallways move. Everything here lies flat on the floor, hangs from
 ## the ceiling or is painted on a wall: none of it has a hitbox, so none of it may stand where a hero walks.
 
-enum { CHAMBER, DOOR, VAULT, DEN, SHRINE, TREASURE, FLOODED, GARDEN, OSSUARY, BULL, STARLIT, LAMPS, TRAP }
+enum { CHAMBER, DOOR, VAULT, DEN, SHRINE, TREASURE, FLOODED, GARDEN, OSSUARY, BULL, STARLIT, LAMPS, TRAP, KING, SOWN }
 
 ## A trap room's beat (maze_host.h): the floor glows from WARN to the end, the spikes are up just after 0.
 const TRAP_BEAT := 100
@@ -15,18 +15,24 @@ const TRAP_HALF := 3.5
 const FLOOR := MazeView.FLOOR_TOP
 const HALF := 5.45      # from a room's middle to just off its wall faces
 const PANEL_AT := 3.6   # wall paintings sit this far either side of a wall's middle, clear of the hallway mouth
+const KING_M := 2.0     # how near counts (maze_host.h)
+const SOWN_M := 2.5
+const PROMPT_M := 6.0   # this near the king's gold or the sown field, the hero is told what standing there does
 const LIGHTS := 4       # the compatibility renderer lights an object with few lamps: they follow the hero room to room
 
 ## Lamp colour per kind.
 const GLOW := {VAULT: Color(1.0, 0.8, 0.35), DEN: Color(1.0, 0.3, 0.2), SHRINE: Color(0.45, 0.7, 1.0),
 	TREASURE: Color(1.0, 0.75, 0.3), CHAMBER: Color(1.0, 0.45, 0.25), FLOODED: Color(0.3, 0.75, 0.9), GARDEN: Color(0.5, 0.95, 0.45),
-	OSSUARY: Color(0.75, 0.8, 0.9), BULL: Color(1.0, 0.55, 0.35), STARLIT: Color(0.65, 0.7, 1.0), LAMPS: Color(1.0, 0.7, 0.35), TRAP: Color(1.0, 0.45, 0.3)}
+	OSSUARY: Color(0.75, 0.8, 0.9), BULL: Color(1.0, 0.55, 0.35), STARLIT: Color(0.65, 0.7, 1.0), LAMPS: Color(1.0, 0.7, 0.35), TRAP: Color(1.0, 0.45, 0.3),
+	KING: Color(1.0, 0.72, 0.15), SOWN: Color(0.6, 1.0, 0.55)}
 
 var kinds := ""
 var _lamps: Array[OmniLight3D] = []
 var _lit: Array = []  # [room middle, colour]
 var _cache := {}
 var _traps := {}  # room -> {glow: a material per half, spikes, flames: a node per half, stage}
+var _plates := {}  # KING or SOWN -> {room, at, ring: material, chest, row: its objective row}
+var carries_gold := false
 
 
 ## Room middle in world metres.
@@ -54,6 +60,43 @@ func build(k: String) -> void:
 		l.visible = false
 		add_child(l)
 		_lamps.append(l)
+
+
+## The king's gold (kind 31) and the sown field (kind 32): [id, kind, x, y, held percent, taken or waves, up].
+func update_plates(objectives: Array) -> void:
+	for o in objectives:
+		var kind := KING if int(o[1]) == 31 else (SOWN if int(o[1]) == 32 else -1)
+		if kind < 0 or not _plates.has(kind):
+			continue
+		var p: Dictionary = _plates[kind]
+		var was: Array = p.row
+		p.row = o
+		(p.ring as StandardMaterial3D).albedo_color.a = 0.0 if int(o[4]) == 0 else 0.15 + 0.6 * float(o[4]) / 100.0
+		if kind == KING:
+			(p.chest as Node3D).visible = int(o[5]) == 0
+			carries_gold = int(o[5]) == 2
+			if not was.is_empty() and int(was[5]) == 0 and int(o[5]) != 0:
+				_sound("bellow", Vector2(float(o[2]), float(o[3])))  # he has heard it go
+
+
+## What standing where the hero is would do, or nothing.
+func prompt_at(x: float, y: float) -> String:
+	for kind in _plates:
+		var p: Dictionary = _plates[kind]
+		var o: Array = p.row
+		if o.is_empty() or Vector2(x - float(o[2]), y - float(o[3])).length() > PROMPT_M:
+			continue
+		if kind == KING and int(o[5]) == 0:
+			return "Stand by the gold to take it\nThe bull will know where you are, and only the way out pays"
+		if kind == SOWN and int(o[5]) < 3 and int(o[6]) == 0:
+			return "Stand in the middle to wake the dead\nWave %d of 3, worth %d silver" % [int(o[5]) + 1, 60 << int(o[5])]
+	return ""
+
+
+func _sound(name: String, at: Vector2) -> void:
+	var sfx := get_node_or_null("/root/Sfx")  # (looked up: tool scripts load this class without the autoloads)
+	if sfx != null:
+		sfx.call("play", name, at, 4.0)
 
 
 ## The trap rows of the world's objectives (kind 25): [id, kind, x, y, phase, ...].
@@ -149,6 +192,22 @@ func _trap(r: Node3D, room: int) -> void:
 	_traps[room] = {"glow": glow, "spikes": spikes, "flames": flames, "stage": 0}
 
 
+## The mark that fills in while the hero stands for it: dark until then.
+func _ring(r: Node3D, radius: float, c: Color) -> StandardMaterial3D:
+	var m := CylinderMesh.new()
+	m.top_radius = radius
+	m.bottom_radius = radius
+	m.height = 0.02
+	m.radial_segments = 32
+	var mat := StandardMaterial3D.new()
+	mat.render_priority = 1  # after the painted floor, which also blends
+	mat.albedo_color = Color(c, 0.0)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_mesh(r, m, mat).position.y = FLOOR + 0.03
+	return mat
+
+
 ## Puts the lamps in the rooms nearest `at`.
 func light_near(at: Vector3) -> void:
 	if _lit.is_empty() or _lamps.is_empty() or at.x < MazeView.SHIFT * 0.5:
@@ -166,6 +225,24 @@ func _dress(r: Node3D, kind: int, room: int) -> void:
 	match kind:
 		TRAP:
 			_trap(r, room)
+		KING:
+			_floor(r, _tex("gold"), 10.0, 0.012)
+			_panels(r, _tex("labrys"), Vector2(2.4, 3.0), 2.4)
+			var chest := MazeView.make_hoard()
+			r.add_child(chest)
+			_plates[KING] = {"ring": _ring(r, KING_M, Color(1.0, 0.8, 0.2)), "chest": chest, "row": []}
+		SOWN:  # turned earth, the dragon's teeth lying in it
+			_floor(r, _tex("earth"), 10.0, 0.012)
+			_panels(r, _tex("skulls"), Vector2(2.8, 2.8), 1.9)
+			var tooth := CylinderMesh.new()
+			tooth.top_radius = 0.0
+			tooth.bottom_radius = 0.09
+			tooth.height = 0.34
+			tooth.radial_segments = 5
+			for i in 40:
+				var at := Vector3(-3.6 + 1.8 * (i % 5) + rng.randf_range(-0.3, 0.3), FLOOR + 0.1, -3.5 + 1.0 * (i / 5) + rng.randf_range(-0.2, 0.2))
+				_mesh(r, tooth, _mat(Color(0.86, 0.83, 0.7), 0.1)).position = at
+			_plates[SOWN] = {"ring": _ring(r, SOWN_M, Color(0.55, 1.0, 0.45)), "chest": null, "row": []}
 		CHAMBER:
 			_bull_hall(r, rng)
 		FLOODED:
@@ -377,6 +454,11 @@ static func _paint(name: String, u: float, v: float, x: int, y: int, rng: Random
 		"moss":
 			var patch := sin(u * 5.3 + sin(v * 4.1) * 2.0) + sin(v * 6.7 + u * 2.3)
 			return Color(0.16, 0.3 + grain * 2.0, 0.1, clampf(patch + grain * 6.0, 0.0, 0.92))
+		"earth":
+			if maxf(absf(u), absf(v)) > 0.94:
+				return Color(0.45, 0.32, 0.18)
+			var furrow := 0.5 + 0.5 * sin(v * 22.0 + sin(u * 3.0) * 0.6)
+			return Color(0.13, 0.08, 0.05).lerp(Color(0.34, 0.22, 0.13), furrow).lightened(grain)
 		"slabs":
 			var seam := x % 32 < 2 or (y + (x / 32) * 16) % 32 < 2
 			return Color(0.2, 0.2, 0.22) if seam else Color(0.47 + grain, 0.46 + grain, 0.45 + grain)

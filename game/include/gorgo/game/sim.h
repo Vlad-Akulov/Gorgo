@@ -543,6 +543,8 @@ public:
     // A beast that lives in a Labyrinth room (`at` in the shifted frame). Javelins, pay and respawn are as outside.
     uint32_t add_maze_beast(Vec2 at, uint8_t kind);
     void reset_maze_beast(uint32_t id, Vec2 at);  // whole again, in a new den
+    void wake_sown(uint32_t id, Vec2 at);         // a sown Spartos rises at `at`; it takes a moment before it can leap
+    void sleep_sown(uint32_t id);                 // ... and lies unseen until then
     void revive_boss();         // whole again, dead or alive (a new visit to the Labyrinth), a level up per death
     void heal_hero(uint32_t hero_id);  // back to full health
     bool heal_unit(uint32_t unit_id);  // back to full health; false if it had no wound

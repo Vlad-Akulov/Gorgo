@@ -63,6 +63,7 @@ struct Intruder {
     uint16_t id = 0;
     int32_t x_cm = 0, y_cm = 0;
     bool loud = false;  // sprinting, shooting, fighting: heard from further away
+    bool marked = false;  // known wherever it is (it carries the king's gold)
 };
 
 struct MinotaurConfig {
