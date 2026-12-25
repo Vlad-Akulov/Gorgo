@@ -10,6 +10,16 @@
 #include "gorgo/net/nap.h"
 #include "gorgo/net/udp_socket.h"
 
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#endif
+
 using namespace gorgo;
 using namespace gorgo::game;
 using Clock = std::chrono::steady_clock;
@@ -17,6 +27,15 @@ using Clock = std::chrono::steady_clock;
 namespace {
 volatile std::sig_atomic_t g_stop = 0;
 void on_signal(int) { g_stop = 1; }
+#ifdef _WIN32
+// Ctrl+C, or the console window was closed. Windows kills the process as soon as this returns for a closed window,
+// so it holds on (on its own thread) while main says goodbye and exits.
+BOOL WINAPI on_console(DWORD) {
+    g_stop = 1;
+    Sleep(4000);
+    return TRUE;
+}
+#endif
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -109,8 +128,8 @@ int main(int argc, char** argv) {
 
     std::signal(SIGINT, on_signal);
     std::signal(SIGTERM, on_signal);
-#ifdef SIGBREAK
-    std::signal(SIGBREAK, on_signal);  // Windows: the console window was closed
+#ifdef _WIN32
+    SetConsoleCtrlHandler(on_console, TRUE);
 #endif
     std::error_code ignored;
     if (!stop_file.empty()) std::filesystem::remove(stop_file, ignored);  // left over from an earlier run
