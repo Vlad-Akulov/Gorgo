@@ -27,6 +27,17 @@ void Sim::init_scenery() {
     for (const Feature* f : map_->features_of("sanctuary")) add(SiteKind::Ruin, map_->tile_center(f->tx, f->ty));
 }
 
+std::vector<Vec2> Sim::scenery_places() const {
+    std::vector<Vec2> out = gates_;
+    for (const Site& s : sites_) {
+        if (!is_old_building(s.kind)) continue;
+        if (s.doors.empty()) out.push_back(s.pos);
+        else out.insert(out.end(), s.doors.begin(), s.doors.end());
+    }
+    for (const GameMap::Block& b : map_->fixed_blocks()) out.push_back(b.pos);  // the port's stoa, crane and shacks
+    return out;
+}
+
 bool Sim::in_gate(Vec2 p) const {
     for (const Vec2 g : gates_)
         if (distance(p, g) <= config_.scenery.gate_radius) return true;

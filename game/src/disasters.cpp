@@ -60,6 +60,7 @@ void Sim::trim_flood(std::vector<TileEdit>& plan) const {
     if (shop_.exists()) places.push_back(shop_.pos);
     if (port_.exists()) places.push_back(port_.pos);
     if (relic_.id) places.push_back(relic_.pos);
+    for (const Vec2 p : scenery_places()) places.push_back(p);
     for (const char* who : {"sparta", "thebes", "athens"})
         if (m.has_start(who)) places.push_back(m.start(who));
     const float clear = 1.5f * m.tile_size();
@@ -143,6 +144,8 @@ bool Sim::kindle(int tx, int ty) {
     if (!map_->walkable_tile(tx, ty) || fires_.size() >= size_t(c.fire_max)) return false;
     for (const Fire& f : fires_)
         if (f.tx == tx && f.ty == ty) return false;
+    for (const Vec2 p : scenery_places())  // burnt ground is cleared of what stood on it, so houses are spared
+        if (map_->tile_of(p.x) == tx && map_->tile_of(p.y) == ty) return false;
     fires_.push_back({tx, ty, c.fire_tile_s, new_id()});
     return true;
 }

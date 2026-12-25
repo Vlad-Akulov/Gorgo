@@ -883,3 +883,19 @@ TEST(selenes_moonstone_gives_whoever_claims_it_a_bar) {
         CHECK_EQ(sim.player(claimant)->adamant, before + 1);
     }
 }
+
+TEST(no_river_runs_under_an_old_building_the_gate_or_the_port) {
+    SimConfig cfg;
+    cfg.world_events.first_s = 1000.0f;
+    for (uint32_t seed = 1; seed <= 20; ++seed) {
+        cfg.weapon_seed = seed;
+        Sim sim(load_map(), cfg);
+        sim.add_player(Faction::Sparta, "a", false);
+        sim.add_player(Faction::Thebes, "b", false);
+        sim.begin_match();
+        sim.start_world_event(WorldEventKind::PoseidonWrath);
+        for (int t = 0; t < int((cfg.world_events.flood_warn_s + 1.0f) * 60.0f); ++t) sim.tick();
+        const GameMap& m = sim.map();
+        for (const Vec2 p : sim.scenery_places()) CHECK(m.walkable(p));
+    }
+}

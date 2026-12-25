@@ -74,6 +74,7 @@ std::vector<Sim::TileEdit> Sim::plan_terraform(Power power, Vec2 aim) const {
     if (shop_.exists()) places.push_back(shop_.pos);
     if (port_.exists()) places.push_back(port_.pos);
     if (relic_.id) places.push_back(relic_.pos);
+    for (const Vec2 p : scenery_places()) places.push_back(p);
     for (const char* who : {"sparta", "thebes"})
         if (m.has_start(who)) places.push_back(m.start(who));
     const float clear = m.tile_size();
