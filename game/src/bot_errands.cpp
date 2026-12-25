@@ -42,7 +42,8 @@ void Bot::make_offerings(Sim& sim, uint8_t player) {
         if (!sim.units().count(offering_cart_) || s == sim.shrines().end() || sim.favoured(player, s->second.god) || clock_ > offering_until_) release();
         return;
     }
-    if (clock_ < std::max(kFirstOffering, next_offering_)) return;
+    const bool apollo = pact_wants(sim, player, PactTask::Apollo);  // a pact does not wait for the usual time
+    if (clock_ < std::max(apollo ? 0.0 : kFirstOffering, next_offering_)) return;
     next_offering_ = clock_ + 10.0;
     const int cost = sim.offering_cost(player);
     // Only what can be spared, and somewhere to fetch it from.
@@ -68,7 +69,7 @@ void Bot::make_offerings(Sim& sim, uint8_t player) {
     const Vec2 home = home_of(sim, p.faction);
     const Shrine* to = nullptr;
     for (const auto& [id, s] : sim.shrines())
-        if (s.cooldown <= 0 && !sim.favoured(player, s.god) && distance(s.pos, home) < kShrineFromHome && (!to || distance(s.pos, home) < distance(to->pos, home))) to = &s;
+        if (s.cooldown <= 0 && (!apollo || s.god == Favour::Apollo) && !sim.favoured(player, s.god) && (apollo || distance(s.pos, home) < kShrineFromHome) && (!to || distance(s.pos, home) < distance(to->pos, home))) to = &s;
     if (!to) return;
     offering_cart_ = cart, offering_shrine_ = to->id;
     offering_until_ = clock_ + kOfferingGivesUp;
@@ -118,7 +119,8 @@ void Bot::walk_the_land(Sim& sim, uint8_t player) {
         } else if (u->second.order != Unit::Order::Move || distance(u->second.goal, to) > 1.0f) walk(sim, player, hand_, to);
         return;
     }
-    if (clock_ < std::max(kFirstErrand, next_errand_)) return;
+    const bool asked_riddle = pact_wants(sim, player, PactTask::Riddle), asked_visit = pact_wants(sim, player, PactTask::Visit);
+    if (clock_ < std::max(asked_riddle || asked_visit ? 0.0 : kFirstErrand, next_errand_)) return;
     next_errand_ = clock_ + 5.0;
     // Where to: the nearest building with something to give, else the stones.
     const Site* want = nullptr;
@@ -126,14 +128,15 @@ void Bot::walk_the_land(Sim& sim, uint8_t player) {
     for (const Site& s : sim.sites()) {
         if (s.rest > 0 || distance(s.pos, home) > kSiteFromHome) continue;
         if (s.kind == SiteKind::Village && (p.faction == Faction::Thebes || p.faction == Faction::Athens) && sim.population(player) >= sim.population_cap(player)) continue;
-        if (s.kind == SiteKind::Tower && p.faction != Faction::Merchants) continue;  // a bot sees the whole map already
+        if (s.kind == SiteKind::Tower && p.faction != Faction::Merchants && !asked_visit) continue;  // a bot sees the whole map already
+        if (asked_visit && !is_old_building(s.kind)) continue;
         if (s.kind == SiteKind::Tripod) continue;  // inside a city: not a place for a bot's spare hand
         if (s.kind == SiteKind::Mouth && (p.delve_cd > 0 || spartan_below)) continue;  // nothing to bring up
         if (!want || distance(s.pos, home) < distance(want->pos, home)) want = &s;
     }
     // The stones take turns with the buildings, or with something always to give the riddle would never be tried.
     const bool riddle = !sim.stones().empty() && sim.riddle_cooldown() <= 0;
-    if (riddle && (tried_stones_ = !tried_stones_)) want = nullptr;
+    if (riddle && (asked_riddle || (!asked_visit && (tried_stones_ = !tried_stones_)))) want = nullptr;
     Vec2 to{};
     if (want) to = want->pos;
     else if (riddle) to = sim.stones().front().pos;

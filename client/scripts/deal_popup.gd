@@ -18,6 +18,11 @@ const TASKS := [  # [symbol, text]
 	["pop", "Raise %d more people"],
 	["arms", "Forge %d Arms"],
 	["silver", "Earn %d silver from your cut at the counter"],
+	["temple", "Athena: keep the Palladium for %d s"],
+	["pact", "Hera: answer the Sphinx at the three riddle stones (%d)"],
+	["home", "Hermes: call at %d village(s), watch-tower(s) or fallen temple(s)"],
+	["offering", "Apollo: win the blessing of his shrine (%d)"],
+	["flag", "Ares: plant %d Standard by a mine"],
 	["home", "Send Workers or Traders to the far shrine, south-west, to hand over %d wood"],
 	["swords", "Lead %d Brutes (raised at a Pit, a bar of adamantium each) to the altar before Athens as a sacrifice"],
 	["moon", "Stand %d Pikemen together at the shrine marked on your map"],
@@ -70,7 +75,7 @@ static func terms(o: Array) -> Dictionary:
 
 const CURSE := {Net.FACTION_SPARTA: "you are slowed", Net.FACTION_THEBES: "your income is halved for a while", Net.FACTION_ATHENS: "your income is halved for a while", Net.FACTION_MERCHANTS: "prices rise for a while"}
 const TASK_S := 300.0  # GodConfig.deal_vow_s
-const LONG_TASK := 11  # the sacrifice: no time limit short of the match's end (WorldEventConfig.sacrifice_vow_s)
+const LONG_TASK := 16  # the sacrifice: no time limit short of the match's end (WorldEventConfig.sacrifice_vow_s)
 const LONG_TASK_S := 3600.0
 const OFFER_S := 40.0  # GodConfig.deal_offer_s
 
@@ -224,6 +229,7 @@ func _process(_dt: float) -> void:
 		var p := terms(offer)
 		var gods := (int(offer[5]) & 4) != 0
 		var left := int(ceil(float(offer[4]) / 100.0 * OFFER_S))
+		var hint := " Hold R: Apollo's arrow points the way." if int(Net.me_faction) == Net.FACTION_SPARTA and (int(round(float(offer[3]) * 100.0)) & 31) in Sites.ARROW_TASKS else ""
 		var body: String = "%s, any time before the match ends." % p.task if _window(offer) == LONG_TASK_S else "%s within %d minutes." % [p.task, int(_window(offer) / 60.0)]
 		var why: String = "If you take it and fail, %s." % CURSE.get(int(Net.me_faction), "you are cursed") if gods else ""
 		_task_icon.set_symbol(p.task_symbol)
@@ -232,6 +238,7 @@ func _process(_dt: float) -> void:
 		_boon_icon.set_symbol(p.boon_symbol)
 		_boon_icon.set_badge(p.amount)
 		var from := "A great work" if ((int(round(float(offer[3]) * 100.0)) >> 5) & 31) >= FIRST_GREAT_WORK else ("The Gods' pact" if gods else "An oracle's pact")
+		body += hint
 		_about[_task_icon] = {"title": "%s: the task" % from, "body": body, "why": why}
 		_about[_boon_icon] = {"title": p.name, "body": "For the rest of the match %s." % p.boon}
 		words.insert(0, "%s  (%d s)\n%s\nFor the rest of the match %s.%s\nEnter takes it, \\ passes." % [p.name, left, body, p.boon, "\n" + why if why != "" else ""])

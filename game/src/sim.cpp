@@ -1008,6 +1008,7 @@ void Sim::plant_standard(Hero& h) {
     p.banner = Banner::None;
     b.row = new_id();
     emit({Event::Type::StandardPlanted, b.id, h.owner, b.pos, {}, 0});
+    if (standard_claim(b) == Claim::Mine) pact_progress(h.owner, PactTask::MineStandard);
     buildings_[b.id] = b;
 }
 

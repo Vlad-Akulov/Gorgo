@@ -11,7 +11,18 @@ const DOUSE_TASK := 2  # PactTask::Douse
 const WOLF_EVENT := 1
 const FAIR_EVENT := 8
 const POST_KIND := 4
-const BANNER_KIND := 33  # o[5] 2 waiting at the dock, 4 fallen; o[6] the seat
+const BANNER_KIND := 33  # o[5] 2 waiting at the dock, 3 on his back, 4 fallen; o[6] the seat
+const RELIC_KIND := 2  # o[5] its state (1 the Spartan has it); at (0, 0) while carried unseen
+const STONE_KIND := 3  # o[4] its number, o[5] 1 lit, o[6] bit 0 the riddle rests
+const SCENERY_KIND := 34  # o[5] the SiteKind (1 watch-tower, 2 fallen temple), o[6] rest left
+const RELIC_TASK := 10  # PactTask::Relic, Riddle, Visit, Apollo, MineStandard
+const RIDDLE_TASK := 11
+const VISIT_TASK := 12
+const APOLLO_TASK := 13
+const MINE_TASK := 14
+const ARROW_TASKS := [DOUSE_TASK, RELIC_TASK, RIDDLE_TASK, VISIT_TASK, APOLLO_TASK, MINE_TASK]
+const APOLLO := 2  # Favour::Apollo
+const MINE_M := 14.0  # tuning::kStandardMineM
 
 
 ## [{key, at, name}] for what `player`, a Spartan, is being sent to now. Watch-fires count only while he has cause to
@@ -21,6 +32,8 @@ static func spartan(w: Dictionary, player: int) -> Array:
 	var lit := []
 	var beacons := 0
 	var douse := false
+	var tasks := {}  # his pacts under way
+	var carrying := false
 	for o in w.get("objectives", []):
 		var kind := int(o[1])
 		var at := Vector2(float(o[2]), float(o[3]))
@@ -35,14 +48,52 @@ static func spartan(w: Dictionary, player: int) -> Array:
 			if int(o[5]) == 1:
 				lit.append({"key": "fire%d" % int(o[0]), "at": at, "name": "a lit watch-fire"})
 		elif kind == PACT_KIND and int(o[2]) == player and int(o[5]) & 3 == 1:  # (a pact row: o[2] the player, o[3] the packed terms)
-			douse = douse or int(round(float(o[3]) * 100.0)) & 31 == DOUSE_TASK
+			tasks[int(round(float(o[3]) * 100.0)) & 31] = true
+			douse = tasks.has(DOUSE_TASK)
+		if kind == BANNER_KIND and int(o[6]) == player and int(o[5]) == 3:
+			carrying = true
 	if douse or (beacons > 0 and lit.size() == beacons):
 		out.append_array(lit)
+	out.append_array(_pact_places(w, tasks, carrying))
+	return out
+
+
+## Where his pacts send him: the Palladium, the next riddle stone, a tower or temple with something left, Apollo's
+## shrine, and, with a Standard on his back, a mine that has none.
+static func _pact_places(w: Dictionary, tasks: Dictionary, carrying: bool) -> Array:
+	var out := []
+	var lit := 0
+	var planted: Array[Vector2] = []
+	for o in w.get("objectives", []):
+		lit += 1 if int(o[1]) == STONE_KIND and int(o[5]) == 1 else 0
+		if int(o[1]) == BANNER_KIND and int(o[5]) == 1:  # (planted rows: o[5] is 1, as a Standard still coming has no row)
+			planted.append(Vector2(float(o[2]), float(o[3])))
+	for o in w.get("objectives", []):
+		var kind := int(o[1])
+		var at := Vector2(float(o[2]), float(o[3]))
+		var name := ""
+		if kind == RELIC_KIND and tasks.has(RELIC_TASK) and int(o[5]) != 1 and at != Vector2.ZERO:
+			name = "the Palladium"
+		elif kind == STONE_KIND and tasks.has(RIDDLE_TASK) and int(o[4]) == lit + 1 and int(o[6]) & 1 == 0:
+			name = "the next riddle stone"
+		elif kind == SCENERY_KIND and tasks.has(VISIT_TASK) and int(o[5]) in [1, 2] and int(o[6]) == 0:
+			name = "an old tower or temple"
+		if name != "":
+			out.append({"key": "pact%d" % int(o[0]), "at": at, "name": name})
+	if tasks.has(APOLLO_TASK):
+		for r in w.get("shrines", []):
+			if int(r[5]) == APOLLO:
+				out.append({"key": "pact%d" % int(r[0]), "at": Vector2(float(r[1]), float(r[2])), "name": "Apollo's shrine"})
+	if tasks.has(MINE_TASK) and carrying:
+		for n in w.get("nodes", []):
+			var at := Vector2(float(n[1]), float(n[2]))
+			if not planted.any(func(p: Vector2) -> bool: return p.distance_to(at) <= MINE_M):
+				out.append({"key": "pact%d" % int(n[0]), "at": at, "name": "a mine"})
 	return out
 
 
 ## What the arrow points at for one standing at `from`: {at, name}, or nothing. His great work before all, then
-## his Standard, a fallen star, a fire to put out, the wolves or a fair; with nowhere to be, the nearest trade post.
+## his Standard, a fallen star, a fire to put out, what a pact asks, the wolves or a fair; with nowhere to be, the nearest trade post.
 static func sought(w: Dictionary, player: int, from: Vector2) -> Dictionary:
 	var named := spartan(w, player)
 	var post := {}
@@ -56,7 +107,7 @@ static func sought(w: Dictionary, player: int, from: Vector2) -> Dictionary:
 			passing = {"at": at, "name": "the fair at the port"}
 		elif kind == POST_KIND and (post.is_empty() or from.distance_to(at) < from.distance_to(post.at)):
 			post = {"at": at, "name": "the nearest trade post"}
-	for first: String in ["work", "banner", "star", "fire"]:
+	for first: String in ["work", "banner", "star", "fire", "pact"]:
 		var best := {}
 		for s: Dictionary in named:
 			if str(s.key).begins_with(first) and (best.is_empty() or from.distance_to(s.at) < from.distance_to(best.at)):

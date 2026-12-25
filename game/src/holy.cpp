@@ -68,6 +68,7 @@ bool Sim::make_offering(Unit& u, uint32_t id) {
     s.progress = 0;
     bless(u.owner, s.god, config_.trade.favour_s);
     add_kleos(owner.faction, config_.trade.offer_kleos, KleosFrom::Holdings);
+    if (s.god == Favour::Apollo) pact_progress(u.owner, PactTask::Apollo);
     emit({Event::Type::ShrineBlessing, s.id, u.owner, s.pos, {}, int(s.god)});
     return true;
 }
@@ -177,6 +178,7 @@ void Sim::answer_riddle(uint8_t player, const Stone& last) {
             for (int f = 0; f < kFavours; ++f) bless(player, Favour(f), t.all_gods_s);
             break;
     }
+    pact_progress(player, PactTask::Riddle);
     pay_spartan_riddle(player, paid, c.riddle_kleos);
     emit({Event::Type::ObjectiveDone, last.id, player, last.pos, {}, paid});
     emit({Event::Type::RiddleAnswered, last.id, player, last.pos, {}, int(answer)});
