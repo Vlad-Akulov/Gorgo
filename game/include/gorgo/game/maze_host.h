@@ -55,10 +55,12 @@ enum class RoomKind : uint8_t {
     Chamber, Door, Vault, Den, Shrine, Treasure,
     Flooded, Garden, Ossuary, BullHall, Starlit, Lamps,  // quiet rooms: only their looks differ
     Trap,                                                // spikes under the floor, on a beat
+    King,                                                // the king's gold: take it and the Minotaur hunts you
+    Sown,                                                // dragon's teeth in the earth: wake them, wave by wave
 };
 struct RoomPlan {
     std::array<RoomKind, size_t(labyrinth::rooms::kRoomCount)> kind{};
-    std::vector<int> vaults, dens, shrines, hoards, traps;  // room indices, in the order the server numbers them
+    std::vector<int> vaults, dens, shrines, hoards, traps, kings, sown;  // room indices, in the order the server numbers them
     uint64_t rng = 0;                                // the deal's state afterwards, for the server's later draws
 };
 RoomPlan maze_room_plan(uint64_t match_seed, uint32_t season, uint8_t build = 0);
@@ -104,7 +106,29 @@ public:
         bool sealed = false;            // a den shut its hallways on a hero this step
         std::vector<uint32_t> mended;   // heroes a garden room's herbs gave a point of health
         std::vector<uint32_t> spiked;   // heroes standing on a trap when it struck
+        uint32_t gilded = 0;            // took the king's gold this step
+        uint32_t woke = 0;              // woke the sown field this step (its wave is sown_waves())
+        std::vector<std::pair<uint32_t, int>> reaped;  // (hero, wave 0..2) who outlived a wave: the doors are open again
+        bool slept = false;             // a wave ended unbeaten: its bones lie down again
     };
+    // The king's gold: stand by it for kKingTicks and it is yours. Only the way out pays for it (and pays more for
+    // everything else carried); a gate leaves it behind. From then on the Minotaur knows where you are.
+    static constexpr float kKingReachM = 2.0f;
+    static constexpr int kKingTicks = 20 * 2;
+    bool gilded(uint32_t hero) const { return gilded_.count(hero) != 0; }
+    bool king_taken() const { return king_taken_; }
+    Vec2 king_pos() const;
+    int king_hold_pct() const { return king_hold_ * 100 / kKingTicks; }
+    // The sown field: stand in its middle for kSowTicks and the doors shut while the dead rise, one more each wave. Doors
+    // open between waves, so every wave is a fresh choice. A wave not beaten in kWaveTicks pays nothing.
+    static constexpr int kWaves = 3;
+    static constexpr float kSowReachM = 2.5f;
+    static constexpr int kSowTicks = 30, kWaveTicks = 20 * 60;
+    Vec2 sown_pos() const;
+    int sown_waves() const { return waves_done_; }  // waves beaten on this visit
+    bool wave_up() const { return sealed_ >= 0 && sealed_den_ == kByBones; }
+    int sow_hold_pct() const { return sow_hold_ * 100 / kSowTicks; }
+    void set_sown_alive(int alive) { sown_alive_ = alive; }
     // A den shuts every hallway into its room when a hero walks in on its beast, and opens them when the beast dies, the
     // hero does, or after kSealTicks. Then it lets the next one pass for kDenRestTicks.
     static constexpr int kSealTicks = 20 * 30, kDenRestTicks = 20 * 90;
@@ -129,7 +153,7 @@ public:
     const labyrinth::rooms::Links& broken() const { return broken_; }
     // Deeds done on this visit (a den beast slain, a hoard or vault emptied): the way out pays for each.
     int deeds(uint32_t hero) const { const auto it = deeds_.find(hero); return it == deeds_.end() ? 0 : it->second; }
-    void forget(uint32_t hero) { deeds_.erase(hero), prizes_.erase(hero); }  // it died or left
+    void forget(uint32_t hero) { deeds_.erase(hero), prizes_.erase(hero), gilded_.erase(hero); }  // it died or left
     static constexpr float kExitReachM = 3.0f;
     // A trap room's spikes strike everyone on the middle of its floor once a beat; the floor glows for the last part of
     // the beat before. Its rim, where the hallways open, is always safe. (The client draws from the same numbers.)
@@ -196,8 +220,11 @@ private:
     std::array<Den, size_t(kDens)> den_state_{};
     RoomPlan plan_;
     std::map<uint32_t, int> resting_;  // ticks a hero has spent in a garden
+    std::set<uint32_t> gilded_;
+    bool king_taken_ = false;
+    int king_hold_ = 0, sow_hold_ = 0, waves_done_ = 0, sown_alive_ = 0;
     int sealed_ = -1, seal_left_ = 0;  // the shut room, or -1
-    static constexpr int kByGods = -1, kByChamber = -2;
+    static constexpr int kByGods = -1, kByChamber = -2, kByBones = -3;
     int sealed_den_ = kByGods;         // the den that shut it, or one of the above
     int chamber_rest_ = 0;
     bool beast_alive_ = true;

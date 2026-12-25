@@ -29,7 +29,7 @@ void GameServer::maze_reset() {
         return;
     }
     maze_entity_ = sim_->reserve_ids(1);
-    maze_vault_first_ = sim_->reserve_ids(uint32_t(maze_->vaults().size() + 3 + MazeHost::kShrines + MazeHost::kHoards + MazeHost::kTraps));  // vaults, heart, exit, hallways, shrines, hoards, traps
+    maze_vault_first_ = sim_->reserve_ids(uint32_t(maze_->vaults().size() + 3 + MazeHost::kShrines + MazeHost::kHoards + MazeHost::kTraps + 2));  // vaults, heart, exit, hallways, shrines, hoards, traps, king, field
     const std::vector<Vec2> inside = maze_->entrance_positions();
     std::vector<Vec2> surface = config_.maze_gates;
     if (surface.empty()) surface = default_maze_gates(*map_, inside.size());  // (guess: placement belongs to the map later)
@@ -43,6 +43,11 @@ void GameServer::maze_reset() {
     const std::vector<Vec2> dens = maze_->dens();
     maze_dens_.clear();
     for (size_t i = 0; i < dens.size(); ++i) maze_dens_.push_back(sim_->add_maze_beast(dens[i], kSpartos));  // the Labyrinth's own: nothing from the surface
+    maze_sown_.clear();
+    for (int i = 0; i < MazeHost::kWaves; ++i) {
+        maze_sown_.push_back(sim_->add_maze_beast(maze_->sown_pos(), kSpartos));
+        sim_->sleep_sown(maze_sown_.back());
+    }
 }
 
 // An entity that has gone cannot return under its old id once younger ones exist (flush_pending): a new one each time.
@@ -59,6 +64,7 @@ void GameServer::maze_rebuild() {
     sim_->set_maze_pits(std::move(pits));
     const std::vector<Vec2> dens = maze_->dens();
     for (size_t i = 0; i < maze_dens_.size() && i < dens.size(); ++i) sim_->reset_maze_beast(maze_dens_[i], dens[i]);
+    for (uint32_t id : maze_sown_) sim_->sleep_sown(id);
     // The Minotaur is there again on every visit, whole, and as strong as its deaths have made it.
     if (!sim_->boss().alive) {
         maze_->respawn(sim_->boss().deaths + sim_->boss().wakes);
@@ -112,6 +118,10 @@ void GameServer::maze_tick() {
             maze_haul_.erase(id);             // or dead, and it stays below
             maze_->forget(id);
         }
+    int sown_alive = 0;
+    for (uint32_t id : maze_sown_)
+        if (const auto it = sim_->beasts().find(id); it != sim_->beasts().end() && it->second.hp > 0) ++sown_alive;
+    maze_->set_sown_alive(sown_alive);
     const MazeHost::Outcome out = maze_->step(bodies);
     const bool turned = sim_->maze_turns() > maze_turns_ && maze_->turn(bodies);
     maze_turns_ = sim_->maze_turns();
@@ -122,6 +132,28 @@ void GameServer::maze_tick() {
         sim_->award_kleos(Faction::Sparta, config_.maze_shrine_kleos);
     }
     for (uint32_t id : out.mended) sim_->mend_hero(id, 1);
+    const uint32_t king_row = rooms_first + uint32_t(MazeHost::kShrines + MazeHost::kHoards + MazeHost::kTraps);
+    if (out.woke) {
+        const Vec2 spot[3] = {{4.0f, 0}, {-4.0f, -4.0f}, {-4.0f, 4.0f}};  // middles of floor cells: never inside a room's short walls
+        for (int i = 0; i <= maze_->sown_waves() && i < int(maze_sown_.size()); ++i) sim_->wake_sown(maze_sown_[size_t(i)], maze_->sown_pos() + spot[i]);
+    }
+    if (out.slept)
+        for (uint32_t id : maze_sown_) sim_->sleep_sown(id);
+    for (const auto& [id, wave] : out.reaped)
+        if (const auto it = sim_->heroes().find(id); it != sim_->heroes().end()) {
+            Haul& haul = maze_haul_[id];
+            haul.drachma += config_.maze_sown_drachma << wave;
+            haul.goods += config_.maze_sown_goods << wave;
+            haul.kleos += config_.maze_sown_kleos << wave;
+            sim_->maze_find(king_row + 1, it->second.owner);
+        }
+    if (out.gilded && !sim_->boss().alive) {  // the gold wakes him, even if he has been killed on this visit
+        maze_->respawn(sim_->boss().deaths + sim_->boss().wakes);
+        new_minotaur_entity();
+        sim_->revive_boss();
+        maze_->set_minotaur_alive(true);
+        maze_boss_alive_ = true;
+    }
     for (const auto& [id, h] : out.hoards)
         if (const auto it = sim_->heroes().find(id); it != sim_->heroes().end())
         {  // silver, bales, a bit of both, or honour: what this visit's hoard holds, and more for each one already carried
@@ -156,7 +188,13 @@ void GameServer::maze_tick() {
         sim_->pay_maze_loot(maze_vault_first_ + uint32_t(maze_->vaults().size() + 1), it->second.owner,
                             config_.maze_exit_drachma * k.drachma / 100 + deeds * config_.maze_deed_drachma,
                             config_.maze_exit_kleos * k.kleos / 100 + deeds * config_.maze_deed_kleos, config_.maze_exit_goods * k.goods / 100);
-        maze_bank(id, config_.maze_haul_exit_pct);
+        const bool gold = maze_->gilded(id);
+        if (gold) {
+            maze_bank(id, config_.maze_king_haul_pct);
+            sim_->pay_maze_loot(king_row, it->second.owner, config_.maze_king_drachma, config_.maze_king_kleos, 0, false, false);
+        } else {
+            maze_bank(id, config_.maze_haul_exit_pct);
+        }
         maze_->forget(id);
         sim_->teleport_hero(id, sim_->portals()[sim_->tick_count() % sim_->portals().size()].surface);  // out by some door
     }
@@ -259,6 +297,23 @@ void GameServer::maze_publish() {
         s.progress = uint8_t(maze_->trap_phase(i));
         s.reserved[0] = i >= MazeHost::kFireFrom;
         row(size_t(3 + MazeHost::kShrines + MazeHost::kHoards) + i, traps[i], s);
+    }
+    {
+        const size_t after = size_t(3 + MazeHost::kShrines + MazeHost::kHoards + MazeHost::kTraps);
+        NodeState king;
+        king.x_cm = to_cm(maze_->king_pos().x), king.y_cm = to_cm(maze_->king_pos().y);
+        king.owner = kObjKing;
+        king.progress = uint8_t(maze_->king_hold_pct());
+        king.reserved[0] = maze_->king_taken() ? 1 : 0;
+        for (uint32_t id : maze_below_)
+            if (maze_->gilded(id)) king.reserved[0] = 2;
+        row(after, maze_->king_pos(), king);
+        NodeState field;
+        field.x_cm = to_cm(maze_->sown_pos().x), field.y_cm = to_cm(maze_->sown_pos().y);
+        field.owner = kObjSown;
+        field.progress = uint8_t(maze_->sow_hold_pct());
+        field.reserved[0] = uint8_t(maze_->sown_waves()), field.reserved[1] = maze_->wave_up() ? 1 : 0;
+        row(after + 1, maze_->sown_pos(), field);
     }
     if (!maze_boss_alive_) return;  // (a dead Minotaur vanishes from the clients' world)
     uint8_t buf[net::kMaxEntityStateSize];

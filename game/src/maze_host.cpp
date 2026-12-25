@@ -166,6 +166,8 @@ RoomPlan maze_room_plan(uint64_t match_seed, uint32_t season, uint8_t build) {
     deal(p.shrines, MazeHost::kShrines, RoomKind::Shrine);
     deal(p.hoards, MazeHost::kHoards, RoomKind::Treasure);
     deal(p.traps, MazeHost::kTraps, RoomKind::Trap);
+    deal(p.kings, 1, RoomKind::King);
+    deal(p.sown, 1, RoomKind::Sown);
     // The quiet rooms take the six looks in turn (they are already shuffled).
     for (int k = 0; next < can.size(); ++next, ++k) p.kind[size_t(can[next])] = RoomKind(int(RoomKind::Flooded) + k % 6);
     return p;
@@ -205,7 +207,7 @@ void MazeHost::furnish() {
     den_rooms_ = plan.dens;
     for (int room : plan.shrines) shrines_.push_back({room_pos(room), 0, {}});
     for (int room : plan.hoards) hoards_.push_back({room_pos(room), false});
-    for (const auto* list : {&plan.dens, &plan.shrines, &plan.hoards, &plan.traps}) feature_rooms_.insert(feature_rooms_.end(), list->begin(), list->end());
+    for (const auto* list : {&plan.dens, &plan.shrines, &plan.hoards, &plan.traps, &plan.kings, &plan.sown}) feature_rooms_.insert(feature_rooms_.end(), list->begin(), list->end());
     move_exit();
 }
 
@@ -223,6 +225,7 @@ void MazeHost::regenerate() {
     den_state_ = {};
     sealed_ = -1, seal_left_ = 0, sealed_den_ = kByGods, chamber_rest_ = 0;
     resting_.clear(), in_room_.clear();
+    gilded_.clear(), king_taken_ = false, king_hold_ = sow_hold_ = waves_done_ = sown_alive_ = 0;
     broken_ = {}, ram_link_ = -1, ram_rest_ = 0;
     beat_ = 0;
     exit_rest_ = 0, rewarded_.clear();  // everything is to be won again: all but the vaults' adamantium, once a match each
@@ -234,6 +237,9 @@ std::vector<Vec2> MazeHost::traps() const {
     for (int room : plan_.traps) out.push_back(room_pos(room));
     return out;
 }
+
+Vec2 MazeHost::king_pos() const { return room_pos(plan_.kings[0]); }
+Vec2 MazeHost::sown_pos() const { return room_pos(plan_.sown[0]); }
 
 std::vector<Vec2> MazeHost::dens() const {
     std::vector<Vec2> out;
@@ -298,16 +304,22 @@ bool MazeHost::step_seal(const std::vector<Body>& heroes, Outcome& out) {
         if (d.rest > 0) --d.rest;
     if (sealed_ >= 0) {
         const Vec2 c = room_pos(sealed_);
-        const bool slain = sealed_den_ >= 0 ? !den_state_[size_t(sealed_den_)].alive : sealed_den_ == kByChamber && !beast_alive_;
+        const bool slain = sealed_den_ >= 0 ? !den_state_[size_t(sealed_den_)].alive
+                         : sealed_den_ == kByBones ? sown_alive_ <= 0 : sealed_den_ == kByChamber && !beast_alive_;
         const float hold_m = sealed_den_ == kByChamber ? 10.0f : 6.0f;
         bool held = false;
         for (const Body& b : heroes)
             if (within(b.pos, c, hold_m)) {
                 held = true;
                 if (slain) ++deeds_[b.id];
+                if (slain && sealed_den_ == kByBones) out.reaped.push_back({b.id, waves_done_});
             }
         if (!slain && held && --seal_left_ > 0) return false;
         const int by = sealed_den_;
+        if (by == kByBones) {
+            if (out.reaped.empty()) out.slept = true;
+            else ++waves_done_;
+        }
         const bool den = by >= 0;
         if (by == kByChamber) chamber_rest_ = kDenRestTicks;
         if (den) den_state_[size_t(sealed_den_)].rest = kDenRestTicks;
@@ -332,6 +344,19 @@ bool MazeHost::step_seal(const std::vector<Body>& heroes, Outcome& out) {
             out.sealed = true;
             return true;
         }
+    }
+    // The sown field: standing in its middle wakes the next wave behind shut doors.
+    const Vec2 field = sown_pos();
+    const Body* sower = nullptr;
+    for (const Body& b : heroes)
+        if (waves_done_ < kWaves && distance(b.pos, field) <= kSowReachM) sower = &b;
+    sow_hold_ = sower != nullptr ? std::min(sow_hold_ + 1, kSowTicks) : 0;
+    if (sower != nullptr && sow_hold_ == kSowTicks && !(beast_alive_ && distance(beast, field) < 12.0f) &&
+        shut(plan_.sown[0], kByBones, kWaveTicks, heroes)) {
+        sow_hold_ = 0, sown_alive_ = waves_done_ + 1;
+        out.woke = sower->id;
+        out.sealed = true;
+        return true;
     }
     return false;
 }
@@ -383,7 +408,7 @@ void MazeHost::aim_ram(const std::vector<Body>& heroes) {
             const int dir = across ? (his > mine ? 1 : 3) : (his > mine ? 2 : 0);
             const int cell = labyrinth::cell_index(rooms::centre_cell(mine % rooms::kRooms), rooms::centre_cell(mine / rooms::kRooms));
             minotaur_->ram(cell, dir, kRamTicks);
-            ram_link_ = k, ram_rest_ = kRamRestTicks;
+            ram_link_ = k, ram_rest_ = gilded(b.id) ? kRamRestTicks / 2 : kRamRestTicks;  // twice as often after the gold
             return;
         }
     }
@@ -485,6 +510,7 @@ MazeHost::Outcome MazeHost::step(const std::vector<Body>& heroes) {
         i.x_cm = int32_t((b.pos.x - kMazeWorldX - kNavOffsetM) * 100.0f);
         i.y_cm = int32_t((b.pos.y - kNavOffsetM) * 100.0f);
         i.loud = b.loud;
+        i.marked = gilded_.count(b.id) != 0;
         in.push_back(i);
         ids.push_back(b.id);
         if (in_chamber(b.pos) && rewarded_.insert(b.id).second) out.reached.push_back(b.id);
@@ -535,6 +561,15 @@ MazeHost::Outcome MazeHost::step(const std::vector<Body>& heroes) {
             moved = true;
         }
     in_room_ = std::move(now_in);
+    const Body* taker = nullptr;
+    for (const Body& b : heroes)
+        if (!king_taken_ && distance(b.pos, king_pos()) <= kKingReachM) taker = &b;
+    king_hold_ = taker != nullptr ? king_hold_ + 1 : 0;
+    if (king_hold_ >= kKingTicks) {
+        king_taken_ = true, king_hold_ = 0;
+        gilded_.insert(taker->id);
+        out.gilded = taker->id;
+    }
     const bool walls = step_seal(heroes, out);
     out.shifted = walls;
     if (sealed_ < 0 && !walls && (moved || stir)) {

@@ -117,6 +117,7 @@ struct Beast {
     float next_swing = 0;   // Hydra: seconds before another of its heads may start
     float pile = 0;         // Spartos: seconds it still lies as a heap of bones before it stands again
     bool risen = false;     // Spartos: it has stood up once, so the next fall is its last
+    bool sown = false;      // of the Labyrinth's sown field: once down it stays down until the field is woken again
     uint8_t combo = 0;      // Spartos: leaps made in the run it is on (the bones are thrown after the last)
     bool combo_bit = false; // Spartos: one of those leaps found something
 };
