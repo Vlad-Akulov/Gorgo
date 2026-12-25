@@ -749,4 +749,20 @@ TEST(a_theban_trader_sells_spare_wood_to_an_athenian_workshop) {
     at.bronze = 0;
     run(r.sim, 30);
     CHECK(wk.timber == 0);
+
+    // A route from the Sawmill to anywhere else carries no wood off: it would ride on the cart for good.
+    const uint32_t other = r.sim.spawn_unit_for_tests(r.th, UnitKind::Trader, mill.pos);
+    order(r.sim, r.th, other, mill.pos);
+    Command second;
+    second.type = Command::Type::Move;
+    second.units = {other};
+    second.target = r.sim.port().pos;
+    second.building = 1;
+    CHECK(r.sim.command(r.th, second) == CommandResult::Ok);
+    int carried = 0, seconds = 0;
+    for (; seconds < 180 && r.sim.units().count(other); ++seconds) {
+        run(r.sim, 1);
+        if (r.sim.units().count(other)) carried = std::max(carried, r.sim.units().at(other).timber);
+    }
+    CHECK(carried == 0);
 }

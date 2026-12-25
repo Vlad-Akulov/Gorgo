@@ -138,7 +138,7 @@ const MERCHANTS := {
 	"goal": "You run the Exchange: every sale pays you a cut and ships earn a profit. Every 6 Silver of profit is a Kleos. Be first to the goal, or have the most when the clock runs out.",
 	"controls": [
 		["1 - 5 / Shift", "Raise / lower that price by 10% (5: harbour fee)"],
-		["S", "Ship: 80 out, 120 back, +2 per good reaching port meanwhile"],
+		["S", "Ship: 80 out, 110 back, +10 per good aboard, +2 per good reaching port meanwhile"],
 		["S with units selected", "Stop them instead"],
 		["Z / X", "Ship Arms to Thebes / timber to Athens: 100 Silver, 8 Kleos"],
 		["C", "Raise a caravan (up to 3), then send it: right click a place, as a city sends Traders"],
