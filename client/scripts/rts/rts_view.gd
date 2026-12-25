@@ -71,6 +71,7 @@ var zoom := 70.0
 const PITCH := deg_to_rad(-58.0)
 
 const FireFx := preload("res://scripts/fire_fx.gd")
+var _tenders: Array[Dictionary] = []  # those turned to a fire last frame
 var _fire_fx := FireFx.new()
 var _work_sites: Array = []  # mines, sawmills and farms that stand: idle Workers beside them swing their tools
 var ents := {}          # id -> {node, kind, group, owner, target, heading, hp, own, px, pz}
@@ -947,8 +948,7 @@ func _update_trade_marks(w: Dictionary) -> void:
 	for r in w.get("shrines", []):
 		var skey := "shrine%d" % int(r[0])
 		_trade_mark(skey, Color(0.5, 1.0, 0.5) if int(r[4]) == 0 else Color(0.5, 0.5, 0.5), 0.9, 3.0, Vector2(float(r[1]), float(r[2])), "altar_shrine")
-		for mi in (_trade_marks[skey] as Node3D).find_children("*", "MeshInstance3D", true, false):  # a sealed shrine is dimmed
-			(mi as MeshInstance3D).transparency = 0.6 if int(r[4]) != 0 else 0.0
+		Landmarks.seal(_trade_marks[skey], int(r[4]) != 0)
 
 func _arc_mesh(radius: float, frac: float) -> ArrayMesh:
 	# a flat ring segment from 12 o'clock clockwise, `frac` of a full turn
@@ -1369,6 +1369,10 @@ func _fill_bar(bar: Node3D, frac: float, color: Color) -> void:
 	var fill: MeshInstance3D = bar.get_meta("fill")
 	var full := float(bar.get_meta("width"))
 	frac = clampf(frac, 0.02, 1.0)
+	var want := Color(color.r, color.g, color.b, frac)
+	if bar.get_meta("shown", Color.TRANSPARENT) == want:
+		return  # (resizing a quad rebuilds its mesh, and most bars do not change)
+	bar.set_meta("shown", want)
 	var quad := fill.mesh as QuadMesh
 	quad.size.x = full * frac
 	quad.center_offset.x = -full * (1.0 - frac) / 2.0
@@ -1617,10 +1621,39 @@ func _javelin(from: Vector3, ev: Dictionary) -> void:
 
 ## Watch-fires and the forge's fire (fire_fx.gd): whoever is at one turns to it and works at it.
 func _tend_fires(dt: float) -> void:
+	for e: Dictionary in _tenders:
+		e["tending"] = false
+	_tenders.clear()
+	var rows: Array = net.render_world.get("objectives", []) if net != null else []
+	var forges := ents.values().filter(func(e: Dictionary) -> bool: return e.group == "sawmill" and int(e.kind) == 11)
+	var wanted := false  # sorting out who is who is only worth it while a fire is being worked
+	for o in rows:
+		if int(o[1]) == 6 and _trade_marks.has("obj%d" % int(o[0])):
+			wanted = wanted or _fire_fx.wanted(_trade_marks["obj%d" % int(o[0])], o)
+	for e: Dictionary in forges:
+		wanted = wanted or _fire_fx.forge_wanted(e.node, e.get("burning", false))
 	var crew := []
 	var bearers := []
+	if wanted:
+		_gather_crews(crew, bearers)
+	for o in rows:
+		if int(o[1]) != 6:
+			continue
+		var mark = _trade_marks.get("obj%d" % int(o[0]))
+		if mark == null:
+			continue
+		for c: Dictionary in _fire_fx.beacon(mark, o, crew, dt):
+			var to: Vector3 = (mark as Node3D).position - (c.node as Node3D).position
+			c.e.heading = atan2(to.z, to.x)
+			c.e["tending"] = true
+			_tenders.append(c.e)
+	for e: Dictionary in forges:
+		_fire_fx.forge(e.node, e.get("burning", false), bearers, dt)
+
+
+## Those who could be lighting or dousing (`crew`), and Corinth's porters, who carry the forge its fire.
+func _gather_crews(crew: Array, bearers: Array) -> void:
 	for e in ents.values():
-		e["tending"] = false
 		if e.group == "unit":
 			if not int(e.kind) in [4, 7]:
 				crew.append({"node": e.node, "theban": _side_of(e) == Net.FACTION_THEBES and int(e.get("owner", 0)) != Models.MERCHANT_PLAYER, "e": e})
@@ -1628,17 +1661,6 @@ func _tend_fires(dt: float) -> void:
 				bearers.append(e.node)
 		elif e.group == "hero" and e.node.visible:
 			crew.append({"node": e.node, "theban": false, "e": e})
-	for o in (net.render_world.get("objectives", []) if net != null else []):
-		var mark = _trade_marks.get("obj%d" % int(o[0]))
-		if int(o[1]) != 6 or mark == null:
-			continue
-		for c: Dictionary in _fire_fx.beacon(mark, o, crew, dt):
-			var to: Vector3 = (mark as Node3D).position - (c.node as Node3D).position
-			c.e.heading = atan2(to.z, to.x)
-			c.e["tending"] = true
-	for e in ents.values():
-		if e.group == "sawmill" and int(e.kind) == 11:
-			_fire_fx.forge(e.node, e.get("burning", false), bearers, dt)
 
 
 func _process(dt: float) -> void:
