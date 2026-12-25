@@ -168,10 +168,10 @@ TEST(thebes_score_for_growing_in_halves_and_not_for_replacing_what_they_lost) {
     CHECK_EQ(r.sim.kleos(Faction::Thebes), 4);
 }
 
-TEST(a_mine_pays_kleos_only_while_a_theban_unit_holds_it_after_the_build_up) {
+TEST(a_mine_pays_kleos_from_the_start_while_a_theban_unit_holds_it) {
     SimConfig c;
     c.match_seconds = 3000, c.kleos_goal = 100000;
-    c.trade.buildup_seasons = 0, c.trade.goals.mine_period_s = 2.0f;
+    c.trade.goals.mine_period_s = 2.0f;  // (the build-up is still on)
     Sim sim(arena(), c);
     const uint8_t th = sim.add_player(Faction::Thebes, "t", false);
     sim.begin_match();

@@ -45,6 +45,7 @@ struct Beacon {
 // only for having more of a kind than it ever had, so replacing what was lost pays nothing. Every number is a guess.
 struct ThebanGoalsConfig {
     float mine_period_s = 60.0f;   // each Theban mine with a Theban unit at it gives 1 Kleos per this
+    int mine_from_season = 1;      // from the start; 3 would hold it back until the build-up is over
     // Halves of a Kleos by UnitKind: -, Runner, Shieldwall, Brute (adamantium), Worker, Slinger, Drummer, Trader, then
     // Guard (hired: nothing), Hoplite (Athens'), Ballista (adamantium)
     int unit_halves[11] = {0, 1, 1, 6, 1, 2, 3, 1, 0, 0, 6};
