@@ -39,8 +39,8 @@ Each visit has one of each, dealt at random like the rest. Neither is on any map
 standing there does.
 
 - **The king's gold.** Stand by the chest for 2 s to take it. The Minotaur then knows where you are for the rest of the
-  visit, smashes through walls twice as often, and wakes if you had killed him. Only the way out pays for the gold (250
-  silver and 25 Kleos), and it then pays everything else you carry three times over instead of half again. A gate leaves
+  visit, smashes through walls twice as often, and wakes if you had killed him. Only the way out pays for the gold (150
+  silver and 25 Kleos), and it then pays everything else you carry twice over instead of half again. A gate leaves
   the gold behind. Dying loses everything.
 - **The sown field.** Stand in the middle for 1.5 s. The doors shut and a Spartos rises. Beat it and the doors open. Stand
   again for two, then three. The waves add 60, 120 and 240 silver (with 2, 4, 8 goods and 3, 6, 12 Kleos) to what you
