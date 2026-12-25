@@ -893,7 +893,12 @@ func _update_trade_marks(w: Dictionary) -> void:
 					_beast_bar(_trade_marks[key], int(o[4]) / 100.0, up)
 			2:
 				_trade_mark(key, Color(0.4, 0.9, 1.0), 0.5, 3.0, at, "objective_relic")
-				(_trade_marks[key] as Node3D).visible = int(o[5]) == 0
+				var relic := _trade_marks[key] as Node3D
+				var held := int(o[5])  # relic.gd: it rides over a bearer's head, and is out of sight on the Spartan
+				relic.scale = Vector3.ONE * (0.45 if held == 2 else 1.0)
+				if held == 2:
+					relic.position.y += 2.3
+				relic.visible = held != 1
 			3:
 				_trade_mark(key, Color(0.55, 0.55, 0.6), 1.0, 0.8, at, "objective_stone")
 				var glow := (_trade_marks[key] as Node3D).find_child("Glow", true, false) as Node3D

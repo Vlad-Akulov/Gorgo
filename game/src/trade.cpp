@@ -483,6 +483,7 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
         return CommandResult::Ok;
     }
     if (c.building == kStandardItem) return order_standard(player_index, present);
+    if (c.building > kRelicGiftBase && c.building <= kRelicGiftBase + uint32_t(Faction::Athens)) return give_relic(player_index, Faction(c.building - kRelicGiftBase), present);
     if (c.building == kRerollItem) {  // other weapons on the counter; the ones already bought stay his
         if (p.faction != Faction::Sparta) return CommandResult::Invalid;
         if (!present) return CommandResult::OutOfReach;

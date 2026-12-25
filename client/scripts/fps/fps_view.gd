@@ -1387,8 +1387,10 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 					(e["bar"] as Node3D).visible = false
 			2:
 				e = _ensure(id, "relic", func() -> Node3D: return FpsModels.make("objective_relic", FpsModels.relic_placeholder))
-				_set_target(e, pos, 0.0, 100, false)
-				(e["node"] as Node3D).visible = int(o[5]) == 0 and int(o[4]) == 0
+				var held := int(o[5])  # relic.gd: on a city's bearer it rides over his head; on the Spartan it is out of sight
+				_set_target(e, pos + Vector3(0, 2.3 if held == 2 else 0.0, 0), 0.0, 100, false)
+				(e["node"] as Node3D).scale = Vector3.ONE * (0.45 if held == 2 else 1.0)
+				(e["node"] as Node3D).visible = held != 1
 			Scenery.KIND:  # an old building with something to give (scenery.gd)
 				if not _post_marks.has(id):
 					_post_marks[id] = Scenery.make(int(o[5]))

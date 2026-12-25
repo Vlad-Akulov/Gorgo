@@ -70,6 +70,8 @@ var _banner: VBoxContainer
 var _fires: Label  # the standing line while all the watch-fires burn
 var _sites_said := {}
 const Sites := preload("res://scripts/sites.gd")
+const Relic := preload("res://scripts/relic.gd")
+var _relic := []  # [state, faction, being taken] as last seen, to say when it changes
 var fires_lit := false
 var banners_up := false  # all three Standards planted: only the Spartan earns
 var _claimed := {}  # planted Standards already spoken of
@@ -777,6 +779,41 @@ func _watch_standards(objectives: Array) -> void:
 		_say(["", "Your Standard is on its way to the dock", "Your Standard has landed at the dock", "You take up your Standard: E plants it", "Your Standard lies where you fell"][state], Color(1.0, 0.75, 0.5))
 	_banner_state = state
 
+## News of the Palladium: who has it now, what that gives them, and a warning while yours is being taken.
+func _watch_relic(objectives: Array) -> void:
+	var rows := objectives.filter(func(o: Array) -> bool: return int(o[1]) == Relic.KIND)
+	if rows.is_empty():
+		return
+	var o: Array = rows[0]
+	var now := [int(o[5]), int(o[6]), int(o[4]) > 0]
+	var was: Array = _relic
+	_relic = now
+	if was.is_empty() or was == now:
+		return
+	var f := int(Net.me_faction)
+	var state: int = now[0]
+	var side: int = now[1]
+	var mine: bool = side == f
+	var who: String = Relic.SIDES.get(side, "Somebody")
+	if state == was[0] and side == was[1]:
+		if now[2] and mine and state == Relic.HOME:
+			Sfx.play("palladium", null, 2.0)
+			_say("Someone is taking your Palladium: get a fighter to it", Color(1.0, 0.45, 0.35), URGENT)
+		return
+	Sfx.play("palladium", null, 0.0)
+	var boon: String = Relic.BOONS.get(side, "")
+	var col := Color(0.55, 0.95, 1.0) if mine or state == Relic.LOOSE else Color(1.0, 0.55, 0.4)
+	match state:
+		Relic.LOOSE:
+			_say("The Palladium lies free: send someone to pick it up", col, URGENT)
+		Relic.HERO:
+			_say(("The Palladium is yours: %s. Keep it, or give it to a city at the Exchange" if mine else "The Spartan has the Palladium: %s. Cut him down to free it") % boon, col, URGENT)
+		Relic.BEARER:
+			_say("Your soldier has the Palladium: bring it home, and %s" % boon if mine else "%s are carrying the Palladium home: cut down the bearer to stop them" % who, col, URGENT)
+		Relic.HOME:
+			_say("The Palladium is in your keeping: %s. Guard it" % boon if mine else "%s hold the Palladium: %s. Stand at it unguarded to take it" % [who, boon], col, URGENT)
+
+
 func _watch_fires(w: Dictionary) -> void:
 	var objectives: Array = w.get("objectives", [])
 	if objectives.is_empty():
@@ -789,6 +826,7 @@ func _watch_fires(w: Dictionary) -> void:
 			if int(o[5]) == 1:
 				lit.append(Vector2(float(o[2]), float(o[3])))
 	_watch_standards(objectives)
+	_watch_relic(objectives)
 	var all := total > 0 and lit.size() == total
 	var f := int(Net.me_faction)
 	if all != fires_lit:

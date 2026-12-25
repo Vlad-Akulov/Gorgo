@@ -7,6 +7,7 @@ extends CanvasLayer
 signal opened
 signal closed
 
+const Relic := preload("res://scripts/relic.gd")
 const SHOP_REACH := 8.0      # trade.h shop_reach, spartan_market_reach
 const TRADER_REACH := 6.0    # trade.h trader_reach
 const MAX_GEAR := 4          # tannery.h
@@ -484,11 +485,28 @@ func _buying(me: Dictionary, shop: Dictionary) -> VBoxContainer:
 	var flag := _button(say, func() -> void: _send([{"t": "cmd", "type": "buy", "item": 25}]), not open_now or at_hand != 0 or banners & 3 == 3 or purse < 40)  # weapons.h kStandardItem
 	flag.name = "Standard"
 	foot.add_child(flag)
+	var out := _relic_gifts(open_now)
+	if out != null:
+		col.add_child(out)
 	if season >= 4:
 		var loot := _button("Loot the till (%d)" % int(shop.get("till", 0)), func() -> void: _send([{"t": "cmd", "type": "loot"}]), not open_now or int(shop.get("till", 0)) <= 0)
 		loot.name = "Loot"
 		foot.add_child(loot)
 	return col
+
+
+## While he carries the Palladium: hand it to a city, which pays him for it and has its boon from then on.
+func _relic_gifts(open_now: bool) -> HBoxContainer:
+	if not Net.world.get("objectives", []).any(func(o: Array) -> bool: return int(o[1]) == Relic.KIND and int(o[5]) == Relic.HERO):
+		return null
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	for side: int in [Relic.THEBES, Relic.ATHENS, Relic.CORINTH]:
+		var give := _button("Give the Palladium to %s" % Relic.SIDES[side], func() -> void: _send([{"t": "cmd", "type": "buy", "item": 40 + side}]), not open_now)  # weapons.h kRelicGiftBase
+		give.name = "Relic%s" % Relic.SIDES[side]
+		give.tooltip_text = "You are paid 60 Drachma and 5 Kleos. From then on %s. While you keep it: %s." % [Relic.BOONS[side], Relic.BOONS[Relic.SPARTA]]
+		row.add_child(give)
+	return row
 
 
 ## One thing for sale: a square with its drawing, its level and its price. Hovering says the rest.

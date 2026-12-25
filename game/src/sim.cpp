@@ -644,6 +644,7 @@ void Sim::tick() {
     tick_status(dt);
     const bool swine = pigs();  // nobody works, keeps watch or takes a mine as a pig
     tick_standards(dt);
+    tick_relic(dt);
     if (!swine) tick_buildings(dt), tick_mines(dt);
     tick_trade(dt);
     tick_objectives(dt);
@@ -808,6 +809,11 @@ void Sim::tick_hero(Hero& h, float dt) {
         return;
     }
     h.since_hurt += dt;
+    if (relic_blesses(h.owner) && h.hp < hero_max_hp(h.owner)) {
+        h.relic_acc += config_.objectives.relic_sparta_heal * dt;
+        const int whole = int(h.relic_acc);
+        if (whole > 0) h.hp = std::min(hero_max_hp(h.owner), h.hp + whole), h.relic_acc -= float(whole);
+    }
     if (h.since_hurt >= config_.trade.regen_delay_s && h.hp < hero_max_hp(h.owner)) {
         h.regen_acc += regen_per_s(h.owner) * dt;
         const int whole = int(h.regen_acc);
@@ -1004,6 +1010,7 @@ void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
     if (amount > 0 && in_gate(u.pos)) amount = std::max(1, amount * (100 - config_.scenery.gate_cut_pct) / 100);
     if (u.kind == UnitKind::Trader && u.owner < players_.size() && players_[u.owner].faction == Faction::Merchants) caravan_struck(attacker_player, u.owner);  // (before the blow sours them)
     provoke(u.owner, attacker_player);
+    if (u.kind == UnitKind::Trader && u.owner < players_.size() && players_[u.owner].faction == Faction::Athens && relic_blesses(u.owner)) return;  // nor its carts
     if (attacker_player < players_.size() && players_[attacker_player].faction == Faction::Sparta && u.owner < players_.size() && players_[u.owner].faction != Faction::Merchants) {
         if (players_[u.owner].faction == Faction::Thebes) intel_[0] += float(amount);  // the Thebes' scouts are watching
         if (doctrine_of(u.owner) == 1) {  // Phalanx
@@ -1059,6 +1066,7 @@ void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
 void Sim::damage_building(Building& b, int amount, uint8_t attacker_player) {
     if (b.hp <= 0 || friendly(attacker_player, b.owner)) return;
     provoke(b.owner, attacker_player);
+    if (b.owner < players_.size() && players_[b.owner].faction == Faction::Athens && relic_blesses(b.owner)) return;  // the city that holds it cannot fall
     if (b.kind == BuildingKind::Standard) return;  // not struck down: taken, by holding its ground (standard.cpp)
     b.hp -= amount;
     b.hurt = 0.15f;
@@ -1169,7 +1177,7 @@ void Sim::tick_buildings(float dt) {
             Hero* target = nullptr;
             float best = config_.tower.range;
             for (auto& [hid, h] : heroes_) {
-                if (!h.alive || !at_arms(b.owner, h.owner)) continue;
+                if (!h.alive || !at_arms(b.owner, h.owner) || relic_blesses(h.owner)) continue;  // Troy would not loose on its own goddess
                 const float d = distance(h.pos, b.pos);
                 if (d >= best) continue;
                 const Vec2 dir = normalized(h.pos - b.pos);
@@ -1259,6 +1267,14 @@ void Sim::tick_buildings(float dt) {
         pact_progress(b.owner, PactTask::Raise);
         units_[u.id] = u;
         b.queue.pop_front();
+        // The relic in Thebes: every soldier comes up with a twin, while there is room (not the bronze-fed heavies).
+        const bool soldier = u.kind != UnitKind::Worker && u.kind != UnitKind::Trader && price_of(u.kind, false).adamant == 0;
+        if (soldier && b.owner < players_.size() && players_[b.owner].faction == Faction::Thebes && relic_blesses(b.owner) && population(b.owner) < population_cap(b.owner)) {
+            Unit twin = u;
+            twin.id = new_id();
+            emit({Event::Type::UnitSown, twin.id, b.owner, twin.pos, {}, int(twin.kind)});
+            units_[twin.id] = twin;
+        }
         b.sow_left = 0;
         if (b.rallies) {  // the order its owner would give: a Worker rallied onto a yard or mine with room goes to work there
             Command walk;

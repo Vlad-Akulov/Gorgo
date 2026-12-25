@@ -26,6 +26,7 @@ const SPARTA := {
 		["Esc", "This help (the game keeps running)"],
 	],
 	"tips": [
+		"The Palladium (the relic): while you carry it no tower shoots you and you heal. Keep it, or give it to a city at the Exchange; each gets its own boon.",
 		"Friendly factions are passed by your weapons. Enemies attack on sight; a neutral turns enemy when you hit it.",
 		"Cities want your pelts and adamantium. While one is after yours it may turn friend: its fighters let you by and it pays half again. What you sell arms it.",
 		"Labyrinth treasure is yours once carried out (the way out adds half); death loses it and spills half your goods. Sidestep the Minotaur's charge.",
@@ -69,6 +70,7 @@ const ATHENS := {
 		["Esc", "Clear the selection; again for this help"],
 	],
 	"tips": [
+		"The Palladium (the relic): send a soldier to carry it home and no Athenian building or cart can be harmed. Guard it.",
 		"Workers do nothing until sent: right click a Farm (three per Farm) or a building site with them.",
 		"Trader on a trade post, then Shift + right click another post or the Exchange: the road pays free silver.",
 		"A Trader sent to your Farm takes Grain to the Workshop, then the port; sent to a Theban Sawmill, it buys timber.",
@@ -113,6 +115,7 @@ const THEBES := {
 		["Esc", "Clear the selection; again for this help"],
 	],
 	"tips": [
+		"The Palladium (the relic): send a soldier to carry it home and every soldier you raise comes as two. Guard it.",
 		"Workers do nothing until sent: right click a mine, Sawmill or site with them (3 per mine or Sawmill).",
 		"Corner the hero near a mine or a Standard; without Drummers, chasing him loses to his speed.",
 		"Old buildings help: a village house sends you a Worker, a temple ruin holds wood, a watch-tower shows you far off, the broken gate shelters you.",
@@ -165,6 +168,7 @@ const MERCHANTS := {
 		["Esc", "This help"],
 	],
 	"tips": [
+		"The Palladium (the relic): send a guard to carry it to the Exchange and your trading gains double. Guard it.",
 		"Under 80 Silver with no ship at sea, one still sails, on credit.",
 		"A ship takes up to 8 warehouse goods, 10 Silver each. Thebes buy the same goods at your price (4).",
 		"Guards attack your enemies on sight and can put out watch-fires. Enemy cities get no hired guards or imports.",
