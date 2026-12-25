@@ -1,6 +1,6 @@
 # Bots for every seat
 
-A seat nobody sits in is played by a bot (`game/src/bots.cpp`). Status:
+A seat nobody sits in is played by a bot (`game/src/bots.cpp`, with the Spartan in `bot_sparta.cpp` and Thebes in `bot_thebes.cpp`). Status:
 
 - **Sparta, Thebes, Merchants:** play their seat. The Spartan walks to the moonstone, hunts and sells pelts and goes into the Labyrinth for adamantium and treasure (adamantium.md); Thebes sends three units to a star on its own half, buys Arms (smuggled when refused) and takes up doctrines.
 - **Athens:** builds, grows Grain, makes and sells Arms, and raises the price of Arms while Thebes lead it by more than 30 Kleos. It never refuses them.
