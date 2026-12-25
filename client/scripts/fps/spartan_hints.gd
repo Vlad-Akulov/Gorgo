@@ -99,6 +99,7 @@ func _ready() -> void:
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", UiKit.panel_style(0.72))
 	panel.position = Vector2(14, 64)  # under the standard top bar
+	panel.add_to_group("top_left")  # the status icons stack below it (status_icons.gd)
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(panel)
 	_objective = Label.new()
@@ -184,15 +185,6 @@ func _process(dt: float) -> void:
 	if int(me.get("pelts", 0)) > 0: rare += "     Pelts %d" % int(me.get("pelts", 0))
 	if int(me.get("adamant", 0)) > 0: rare += "     Adamantium %d" % int(me.get("adamant", 0))
 	_money.text = "Drachma %d     Goods %d%s     Season %d%s" % [int(me.get("drachma", 0)), _goods, rare, season, "  (build-up)" if season <= 2 else ""]
-	var cur = w.get("curses", null)
-	if cur is Dictionary:  # the Gods' curses on the match: they fall on every side
-		var bits := []
-		if float(cur.get("lame", 0)) > 0: bits.append("LAME FOOT %ds" % ceili(float(cur.lame)))
-		if int(cur.get("market", 0)) > 0: bits.append("shop prices up %ds" % int(cur.market))
-		if float(cur.get("harvest", 0)) > 0: bits.append("bad harvest %ds" % ceili(float(cur.harvest)))
-		if int(cur.get("stillness", 0)) > 0: bits.append("all work stilled %ds" % int(cur.stillness))
-		if not bits.is_empty():
-			_money.text += "\nThe gods: " + ", ".join(bits)
 	if hero.size() < 8:
 		_prompt.text = ""
 		queue_redraw()

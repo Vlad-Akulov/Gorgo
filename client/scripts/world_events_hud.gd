@@ -117,6 +117,7 @@ func _ready() -> void:
 	_ambience = preload("res://scripts/event_ambience.gd").new()
 	add_child(_ambience)
 	add_child(preload("res://scripts/gorgon.gd").new())
+	add_child(preload("res://scripts/status_icons.gd").new())
 	_banner = VBoxContainer.new()
 	_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH

@@ -1,0 +1,11 @@
+# Status icons
+
+Every effect on your own seat has an icon at the top left (`client/scripts/status_icons.gd`), red when it works against
+you and gold when it helps, with the seconds left where the client knows them. Hover one to read it, or hold Alt to read
+them all.
+
+Shown: the gods' curses (Lame Foot, Bad Harvest, Market Fever, Stillness; not for a side a god is sparing), stone,
+freezing, plague and fire on the Spartan, how many of a city's people are stone or sick, Circe's pigs, the Gorgon's
+gaze, Downpour, Poseidon's Storm, the Blood Moon, the revel, the winter, the Olympic truce, and a shrine's blessing.
+
+The purple ring on everyone's feet is Hephaestus' Lame Foot: units and the Spartan walk at about half pace for 8 s.
