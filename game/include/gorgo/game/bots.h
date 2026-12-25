@@ -69,6 +69,12 @@ private:
     void walk_maze(Sim& sim, uint8_t player, const Hero& h);
     std::optional<MazeSight> sight_;
     bool below_ = false, going_below_ = false;  // in the Labyrinth; pressed Use at a mouth to get there
+    // A raid on a city's building: now and then, while he is fresh and has spent something on his arms.
+    void plan_raid(const Sim& sim, uint8_t player, const Hero& h);
+    bool press_raid(Sim& sim, uint8_t player, const Hero& h, HeroInput& in);
+    uint32_t raid_ = 0;  // the building he is after (0 = none)
+    Vec2 raid_from_;     // where he shoots it from
+    double raid_until_ = 0, raid_next_ = 0;
     int want_rooms_ = 0;                        // treasure rooms it means to empty before turning back
     double below_since_ = 0;
     std::optional<Vec2> below_goal_;
