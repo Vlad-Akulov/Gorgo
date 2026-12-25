@@ -2552,9 +2552,9 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
     if (plan.kind != Errand::None) goal = plan.pos;
     goal = map.nearest_walkable(goal);
 
-    if (plan.kind != Errand::None && distance(h.pos, plan.pos) < plan.reach + (plan.kind == Errand::Shop || plan.kind == Errand::Deliver ? 0.0f : 0.0f)) {
+    if (plan.kind != Errand::None && distance(h.pos, plan.pos) < plan.reach) {
         // Arrived: do the errand's part. Shrines, posts, the relic and the stones work by standing on them.
-        if (plan.kind == Errand::Shop || plan.kind == Errand::Deliver) shop_actions(sim, player);
+        if (plan.kind == Errand::Shop) shop_actions(sim, player);
         if (plan.kind == Errand::Delve && sight_) {
             going_below_ = true;
             in.buttons = (sim.tick_count() & 1) ? kBtnUse : 0;

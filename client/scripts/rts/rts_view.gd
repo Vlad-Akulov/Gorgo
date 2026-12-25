@@ -37,7 +37,6 @@ const KIND_RADIUS := {9: 0.5, 1: 0.4, 2: 0.55, 3: 0.8, 4: 0.4, 5: 0.4, 6: 0.5, 7
 const OWN_COLOR := Color(0.62, 0.35, 0.85)
 const ENEMY_COLOR := Color(0.85, 0.15, 0.12)
 const ContextMenuScript := preload("res://scripts/rts/context_menu.gd")
-const BUILD_COST := 90
 const BUILD_RANGE_M := 30.0   # a new field must be this close to one of our fields or units
 const MAX_FIELDS := 4
 const MAX_AGORAS := 3   # AthensConfig::max_agoras (game/include/gorgo/game/athens.h)
@@ -101,7 +100,6 @@ var asset_files := {}   # entity name -> absolute file path
 var model_cache := {}   # entity name -> Node3D (template) or null
 var _setup_done := false
 var _world := {}
-var _last_toast := ""
 var _focused_once := false
 var driver
 var build_mode := false

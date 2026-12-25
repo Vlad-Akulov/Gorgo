@@ -184,9 +184,7 @@ func _on_event(ev: Variant) -> void:
 		"war_cry": play("roar", at, 2.0)
 		"god_power":
 			var power := int(ev.get("a", 0))
-			if power == 12:
-				play("daimon", at)
-			elif value != 2:  # the omen gathers
+			if value != 2:  # the omen gathers
 				play("omen", at, 1.0)
 			else:
 				match power:
@@ -194,7 +192,6 @@ func _on_event(ev: Variant) -> void:
 					4, 15, 16, 19, 21, 23: play("quake", at, -1.0)  # (the densest sound: still the loudest at this gain)
 					7: play("beast_roar", at, 3.0, 0.8)
 					8: play("bellow", at, 4.0, 0.85)
-					9: play("swarm", at, 1.0)
 					20: play("torrent", at, 1.0)
 					_: play("godpower", at)
 		"bought": play("coins", null)
@@ -728,11 +725,6 @@ func _build(name: String) -> AudioStreamWAV:
 			b = _buf(1.8)
 			_noise(b, 0.0, 1.7, 0.8, 0.04, 1.6, 0.2)
 			_tone(b, 0.0, 1.7, 45.0, 30.0, 0.8, 0, 1.4)
-		"swarm":     # a plague: a cloud of flies
-			b = _buf(1.8)
-			for i in 4:
-				_tone(b, 0.1 * i, 1.4, 190.0 + 23.0 * i, 150.0 + 31.0 * i, 0.22, 1, 1.1)
-			_noise(b, 0.0, 1.7, 0.2, 0.5, 1.2, 0.5)
 		"torrent":   # a river breaking loose: water rushing in and on
 			b = _buf(2.4)
 			_noise(b, 0.0, 2.3, 0.8, 0.22, 0.9, 0.7)

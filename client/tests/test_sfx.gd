@@ -4,7 +4,7 @@ extends SceneTree
 
 const NAMES := ["hammer", "thebes_select", "thebes_order", "athens_select", "athens_order", "throw", "hit", "kill", "crumble", "plant", "gong", "hero_down", "respawn", "horn", "event_horn", "fanfare", "pick", "bell",
 	"triumph", "roar", "daimon", "thunder", "quake", "godpower", "coins", "alarm", "whoosh", "thud", "swish", "tick", "buzz",
-	"beast_hurt", "beast_die", "beast_roar", "beacon_lit", "step", "wind", "hoof", "bellow", "swarm", "torrent",
+	"beast_hurt", "beast_die", "beast_roar", "beacon_lit", "step", "wind", "hoof", "bellow", "torrent",
 	"hydra_hiss", "hydra_sear", "hydra_regrow", "hydra_roar", "howl", "rain",
 	"tower", "fireball", "fireburst", "wallbreak", "oink", "squeal", "gorgon", "petrify", "moan", "bones", "revel", "wildfire", "gale", "crackle", "blizzard",
 	"ore", "anvil", "ignite", "snuff", "ship", "loss", "great_begun", "great_done", "plague", "truce", "oathbreak"]

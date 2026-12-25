@@ -1,8 +1,8 @@
 // The authoritative game simulation: the shared world, with no networking in it.
 //
-// Both factions act on these same objects. The Spartan's javelins damage the
-// units the Theban commands; the Theban's units attack the Standard the
-// Spartan planted. Everything here is deterministic given the same inputs and
+// Every seat acts on these same objects: the Spartan's javelins damage the
+// units the cities command, and the cities' fighters take his Standard by
+// holding the ground round it. Everything here is deterministic given the same inputs and
 // map, which makes it testable without any network.
 //
 // Units: metres and seconds, positions from the map's top-left corner. Angles
@@ -171,7 +171,7 @@ struct Event {
         ShopLooted,       // b = player, value = Drachma taken
         WarCry,           // a hero shouted: pos, value = units stunned
         GodPower,         // a = Power id, b = the Gods' player, pos = where (targeted powers), value = units hit or beasts summoned
-        ObjectiveDone,    // a beast was slain, the relic delivered or the riddle solved: a = its id, b = player, value = Drachma paid
+        ObjectiveDone,    // a beast was slain, the relic handed on at the Exchange or the riddle solved: a = its id, b = player, value = Drachma paid
         ProjLaunch,       // a projectile left a hero: a = projectile id, b = weapon code, pos, dir = flat direction, value = pitch (0.1 deg + 900) << 16 | speed (dm/s)
         ProjLand,         // it stopped: a = projectile id, b = what (0 ground, 1 terrain, 2 unit, 3 blocked by a shield, 4 building, 5 beast), pos, value = height in cm
         Swing,            // a melee weapon swung: a = hero id, b = weapon code, pos, dir, value = reach in cm
@@ -802,7 +802,6 @@ public:
     int ore_at_mines() const;
     void dig_ore_for_tests(uint32_t node) { nodes_.at(node).ore = true; }
     void give_ore_for_tests(uint32_t unit) { units_.at(unit).ore = true; }
-    float walk_speed_for_tests(uint32_t unit) const { return walk_speed(units_.at(unit)); }
     // ---- the Merchants (merchants.h)
     bool has_merchants() const;
     bool has_athens() const { return athens_present(); }
@@ -1125,7 +1124,6 @@ private:
     std::vector<Deal> deals_;
     std::vector<Blessing> blessings_;
     float oracle_wait_[8] = {};
-    uint8_t oracle_next_[8] = {};
     float deal_cd_ = 0;
     float lame_left_ = 0, harvest_left_ = 0, market_left_ = 0, stillness_left_ = 0, rouse_left_ = 0;
     std::vector<Omen> omens_;
