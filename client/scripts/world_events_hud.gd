@@ -315,8 +315,8 @@ func _on_cue(ev: Dictionary) -> void:
 			if mine:
 				_sale("grain_sold", "A Theban caravan bought Grain: +%d silver", value)
 		"kleos_goal":  # Thebes scored for growing: buildings and Brutes are news, the rest shows in the score
-			if a >= 100 or a == 3:
-				var what: String = {102: "a Tooth field", 104: "a Sawmill", 105: "a Barracks", 106: "a Pit", 109: "a Tannery", 3: "a Brute"}.get(a, "a building")
+			if a >= 100 or a == 3 or a == 10:
+				var what: String = {102: "a Tooth field", 103: "a Tower", 104: "a Sawmill", 105: "a Barracks", 106: "a Pit", 109: "a Tannery", 111: "a Forge", 112: "a Library", 3: "a Brute", 10: "a Ballista"}.get(a, "a building")
 				var points := "%s%s" % [str(value / 2), ".5" if value % 2 == 1 else ""]
 				if f == Net.FACTION_THEBES:
 					_say("%s: +%s Kleos" % [what.substr(2), points], gold)
