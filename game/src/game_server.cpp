@@ -435,6 +435,7 @@ void GameServer::publish() {
         s.x_cm = to_cm(sh.pos.x), s.y_cm = to_cm(sh.pos.y);
         s.progress = uint8_t(std::clamp(int(sh.progress / std::max(0.1f, config_.sim.trade.shrine_capture_s) * 100.0f), 0, 100));
         s.reserved[0] = uint8_t(std::clamp(int(std::ceil(sh.cooldown)), 0, 255));
+        s.reserved[1] = uint8_t(sh.god);
         s.pack(out);
         upsert(id, kTypeShrine, buf, kNodeStateSize, sh.pos, 0, Faction::None);
     }
@@ -489,7 +490,7 @@ void GameServer::publish() {
         s.x_cm = to_cm(st.pos.x), s.y_cm = to_cm(st.pos.y);
         s.owner = kObjStone;
         s.progress = uint8_t(st.order);
-        s.reserved[0] = st.lit, s.reserved[1] = sim_->riddle_cooldown() > 0;
+        s.reserved[0] = st.lit, s.reserved[1] = uint8_t((sim_->riddle_cooldown() > 0 ? 1 : 0) | (int(sim_->riddle_answer()) << 1));
         s.pack(out);
         upsert(st.id, kTypeObjective, buf, kNodeStateSize, st.pos, 0, Faction::None);
     }

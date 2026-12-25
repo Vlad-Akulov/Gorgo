@@ -5,10 +5,11 @@ extends PanelContainer
 
 const BuildMenu := preload("res://scripts/rts/build_menu.gd")
 const IconButton := preload("res://scripts/ui/icon_button.gd")
+const Holy := preload("res://scripts/holy.gd")
 ## The symbol of the thing clicked, on the tile that says what it is.
 const PLACE_SYMBOLS := {"mine": "silver", "their_craftsman": "adamant", "sawmill": "sawmill", "home": "home", "port": "port", "their_farm": "farm",
 	"their_workshop": "workshop", "exchange": "exchange", "guard": "guard", "spartan": "swords", "blade": "guard", "farm": "farm", "workshop": "workshop",
-	"craftsman": "adamant", "their_sawmill": "sawmill", "forge": "offering", "their_forge": "offering", "library": "temple", "trader": "goods"}
+	"craftsman": "adamant", "shrine": "temple", "beacon": "offering", "stone": "comet", "their_sawmill": "sawmill", "forge": "offering", "their_forge": "offering", "library": "temple", "trader": "goods"}
 const HIRE_COST := 12    # what a city pays for a mercenary (apply_scarce in economy.cpp; only that economy hires)
 const KNIFE_COST := 7    # and for a cutthroat
 const POACH_PREMIUM := 4   # on top, to take one of Corinth's own
@@ -37,7 +38,7 @@ func _ready() -> void:
 
 func _process(_dt: float) -> void:
 	var at = view.inspected_at()
-	var page := {} if at == null or view.build_mode else _page(str(view.inspected.what))
+	var page := {} if at == null or view.build_mode else _holy(str(view.inspected.what)) if str(view.inspected.what) in ["shrine", "beacon", "stone"] else _page(str(view.inspected.what))
 	visible = not page.is_empty() and view.cam != null
 	if not visible:
 		return
@@ -365,6 +366,28 @@ func _thebes(what: String) -> Dictionary:
 		_:
 			return {}
 	return {"title": title, "note": note, "rows": rows, "count": _count(what)}
+
+
+## Shrines, watch-fires and riddle stones: what they are to the seat looking.
+func _holy(what: String) -> Dictionary:
+	var me: int = 4 if view.is_merchants() else (3 if view.athens else 2)
+	var title := ""
+	var note := ""
+	match what:
+		"shrine":
+			var god := int(view.inspected.get("god", 0))
+			title = "Shrine of %s" % Holy.god(god)
+			note = "Right click it with a Trader to offer %s. For a minute %s. The Spartan claims it by standing here." % [Holy.OFFERINGS[me], Holy.gift(god)]
+		"beacon":
+			title = "Watch-fire"
+			note = "Four of your fighters light it: silver and Kleos, and monsters leave your people by it alone. With all three lit only you earn Kleos." if me == 2 else "Stand a fighter here to put it out (%s). With all three lit only Thebes earn Kleos." % ("2 more Kleos, sung in Athens" if me == 3 else "you sell the ash for 8 Silver")
+		"stone":
+			var n := int(view.inspected.get("order", 1))
+			title = "Riddle stone %d" % n
+			note = "Walk one of yours onto stones 1, 2, 3 in turn. Anyone may light the next, and whoever lights the third wins %s." % Holy.answer(int(view.inspected.get("answer", 0)))
+			if int(view.inspected.get("answer", 0)) == 0:
+				note += " For you: %s." % Holy.HOARDS[me]
+	return {"title": title, "note": note, "rows": []}
 
 
 func _spartan() -> Dictionary:

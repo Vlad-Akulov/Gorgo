@@ -202,6 +202,9 @@ struct Event {
         Offering,         // a city made an offering at Delphi: b = the city's player, value = the Kleos it earned
         Voyage,           // the Argo's star: a = 1 it rose, 2 the Argo took it, 3 it was lost; b = the Faction it sails for, pos, value = Kleos
         Loan,             // Corinth's loans (docs/features/loans.md): a = a LoanStep, b = the city's player, value = Silver
+        ShrineBlessing,   // a shrine's god blesses a side: a = shrine id, b = player, value = the Favour
+        FireSpoils,       // a = watch-fire id, b = who put it out, value = what it got (seconds of brand, Kleos or Silver)
+        RiddleAnswered,   // the stones: a = the last stone, b = who solved them, value = the RiddleAnswer
     };
     Type type = Type::Fire;
     uint32_t a = 0, b = 0;
@@ -507,6 +510,9 @@ struct Player {
     float ration_acc = 0;
     float porter_acc = 0;               // Athens: toward the next load of the Public Porters
     float doctrine_tally = 0;           // what the doctrine in force has achieved (Event::Type::DoctrineResult)
+    float favour[kFavours] = {};        // seconds left of each god's blessing (holy.cpp)
+    float mend_acc = 0;                 // Apollo's mending, in part points of health
+    float brand = 0;                    // the Spartan: seconds his javelins still set alight
     int pelts = 0;                      // the Spartan: skins he carries. A city: skins waiting for its Tannery
     int gear = 0;                       // a city: pelts its Tannery has worked into gear for its spearmen (tannery.h)
     float tan = 0;                      // seconds worked on the next one
@@ -734,6 +740,13 @@ public:
     bool drummed(uint32_t unit_id) const;  // inside a living drummer's aura (own side)
     float drum_strength_for_tests(uint32_t unit_id) const { return drum_strength(units_.at(unit_id)); }
     const std::map<uint32_t, Shrine>& shrines() const { return shrines_; }
+    // ---- holy places (holy.cpp)
+    bool favoured(uint8_t player, Favour f) const;
+    void bless(uint8_t player, Favour f, float seconds);  // shrines and the riddle call this; tests may too
+    int offering_cost(uint8_t player) const;               // wood, Grain or Silver by faction; 0 for the Spartan
+    RiddleAnswer riddle_answer() const { return riddle_answer_; }
+    void set_riddle_answer_for_tests(RiddleAnswer a) { riddle_answer_ = a; }
+    bool hit_unit_for_tests(uint32_t id, int amount, uint8_t attacker) { return hurt_unit(id, amount, attacker); }
     const Shop& shop() const { return shop_; }
     // What a sale by this Spartan would move now: goods to the buyer beside him, pelts and bars to each city (Thebes,
     // Athens). The last pair is the bars each could still pay for after buying the pelts, as "Sell everything" does.
@@ -745,7 +758,7 @@ public:
     const Port& port() const { return port_; }
     const std::vector<TradePost>& posts() const { return posts_; }
     // ---- trade routes (game/src/routes.cpp)
-    enum class PlaceKind : uint8_t { None, Post, Port, Exchange, Farm, Workshop, Sawmill, Home, Craftsman, Mine, Forge };
+    enum class PlaceKind : uint8_t { None, Post, Port, Exchange, Farm, Workshop, Sawmill, Home, Craftsman, Mine, Forge, Shrine };
     static constexpr uint32_t kForgeOrPort = 0xFFFFFFFFu;  // the far end of an Athenian Farm run
     static constexpr uint32_t kOreRun = 0xFFFFFFFEu;      // the far end of a run to a Craftsman: wherever raw ore waits
     static constexpr uint32_t kFireRun = 0xFFFFFFFDu;     // the far end of a run to a Theban forge: the sacred fire at the dock
@@ -1279,6 +1292,14 @@ private:
     std::map<uint32_t, Beast> beasts_;
     Relic relic_;
     std::vector<Stone> stones_;
+    RiddleAnswer riddle_answer_ = RiddleAnswer::Hoard;
+    void tick_favours(float dt);
+    bool make_offering(Unit& u, uint32_t shrine);
+    void fire_spoils(uint8_t player, uint32_t beacon, Vec2 at);
+    bool fire_wards(const Unit& u) const;
+    void tick_riddle(float dt);
+    void answer_riddle(uint8_t player, const Stone& last);
+    void pay_spartan_riddle(uint8_t player, int drachma, int kleos);
     int riddle_next_ = 1;
     float riddle_time_ = 0, riddle_cooldown_ = 0;
     Shop shop_;

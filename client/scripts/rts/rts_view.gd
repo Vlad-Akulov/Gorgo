@@ -2010,6 +2010,14 @@ func _pick_place(screen: Vector2) -> Dictionary:
 			best_d = d
 	if not best.is_empty():
 		return best
+	for r in _world.get("shrines", []):
+		var s := Vector2(float(r[1]), float(r[2]))
+		if s.distance_to(at) <= 4.0:
+			return {"what": "shrine", "at": Vector3(s.x, _gy(s.x, s.y), s.y), "god": int(r[5])}
+	for o in _world.get("objectives", []):
+		var s := Vector2(float(o[2]), float(o[3]))
+		if int(o[1]) in [3, 6] and s.distance_to(at) <= (2.5 if int(o[1]) == 3 else 5.0):
+			return {"what": "stone" if int(o[1]) == 3 else "beacon", "at": Vector3(s.x, _gy(s.x, s.y), s.y), "order": int(o[4]), "answer": int(o[6]) >> 1}
 	for spot in [["port", _world.get("port", null), 12.0], ["exchange", _world.get("shop", null), 8.0]]:
 		if spot[1] is Dictionary:
 			var p := Vector2(float(spot[1].get("x", 0)), float(spot[1].get("y", 0)))
@@ -2377,6 +2385,8 @@ func _stop_spots() -> Array:
 	for o in _world.get("objectives", []):
 		if int(o[1]) == 4:
 			spots.append(Vector3(float(o[2]), _gy(float(o[2]), float(o[3])), float(o[3])))
+	for r in _world.get("shrines", []):
+		spots.append(Vector3(float(r[1]), _gy(float(r[1]), float(r[2])), float(r[2])))
 	for key in ["port", "shop"]:
 		var p = _world.get(key, null)
 		if p is Dictionary:
