@@ -80,6 +80,7 @@ void Bot::think(Sim& sim, uint8_t player) {
     else if (p->faction == Faction::Merchants) think_merchants(sim, player);
     else if (p->faction == Faction::Athens) think_athens(sim, player);
     if (p->faction == Faction::Athens || p->faction == Faction::Merchants) break_fires(sim, player), break_standards(sim, player);
+    if (p->faction == Faction::Thebes || p->faction == Faction::Athens || p->faction == Faction::Merchants) seek_relic(sim, player);
     seek_cure(sim, player);
     flee_flames(sim, player);  // last: it overrides wherever anyone was being sent
 }
@@ -411,6 +412,54 @@ void Bot::break_standards(Sim& sim, uint8_t player) {
         else if (u.order == Unit::Order::Idle && c.units.size() < 4) c.units.push_back(id);
     }
     if (there < 2 && !c.units.empty()) sim.command(player, c);
+}
+
+// The relic (relic.cpp): carry it home, stand by it there, or send a party for it. It runs after the seat's other
+// orders, so that the party's and the bearer's orders are the ones that stand.
+void Bot::seek_relic(Sim& sim, uint8_t player) {
+    const Relic& r = sim.relic();
+    if (!r.id || clock_ < next_relic_) return;
+    next_relic_ = clock_ + 1.0;
+    auto order = [&](const std::vector<uint32_t>& who, Command::Type type, Vec2 at) {
+        if (who.empty()) return;
+        Command c;
+        c.type = type;
+        c.units = who;
+        c.target = at;
+        sim.command(player, c);
+    };
+    const Vec2 shrine = sim.relic_shrine_of(player);
+    if (const auto u = sim.units().find(r.bearer); u != sim.units().end() && u->second.owner == player) {
+        if (u->second.order != Unit::Order::Move || distance(u->second.goal, shrine) > 2.0f) order({r.bearer}, Command::Type::Move, shrine);
+        return;
+    }
+    const bool ours = r.shrine == int(player);
+    const Vec2 at = ours ? shrine : r.pos;
+    std::vector<std::pair<float, uint32_t>> free;
+    size_t fighters = 0, out = 0;
+    for (auto it = relic_party_.begin(); it != relic_party_.end();) it = sim.units().count(*it) ? std::next(it) : relic_party_.erase(it);
+    for (const auto& [id, u] : sim.units()) {
+        if (u.owner != player || u.hp <= 0 || u.escort || u.kind == UnitKind::Worker || u.kind == UnitKind::Trader || id == r.bearer) continue;
+        ++fighters;
+        if (relic_party_.count(id)) ++out;
+        else if (u.order == Unit::Order::Idle && !dispatched_.count(id) && !star_squad_.count(id) && !answerers_.count(id)) free.push_back({distance(u.pos, at), id});
+    }
+    // Lying free it is worth a run from the first; in another's keeping it takes an army and a settled city.
+    const bool loose = r.shrine < 0 && !r.carrier && !r.bearer;
+    const size_t want = ours ? 3 : loose ? 3 : fighters >= 6 && clock_ > 180.0 ? 6 : 0;
+    if (want == 0) {
+        relic_party_.clear();
+        return;
+    }
+    std::sort(free.begin(), free.end());
+    for (size_t i = 0; i < free.size() && out < want && (ours ? out * 3 < fighters : out * 2 < fighters + 1); ++i, ++out) relic_party_.insert(free[i].second);
+    std::vector<uint32_t> late;
+    for (uint32_t id : relic_party_) {
+        const Unit& u = sim.units().at(id);
+        const float off = distance(u.pos, at);
+        if (ours ? off > 7.0f && (u.order == Unit::Order::Idle) : off > 1.5f && (u.order == Unit::Order::Idle || distance(u.goal, at) > 4.0f)) late.push_back(id);
+    }
+    order(late, ours ? Command::Type::Move : Command::Type::AttackMove, at);
 }
 
 // With all the watch-fires lit only Thebes earn: the other cities send every fighter they have to the one nearest them.
@@ -2011,10 +2060,10 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
             return plan;
         }
     }
-    // 2. The relic: carry it to the shop, or go and pick it up.
+    // 2. The relic: he keeps it once he has it (no tower shoots at him, and he heals); otherwise go and pick it up,
+    // or stand it out of its keepers' hands.
     const Relic& r = sim.relic();
-    if (r.id && r.carrier == p.hero && sim.shop().exists()) return at(Errand::Deliver, sim.shop().pos, t.shop_reach * 0.6f), plan;
-    if (r.id && r.carrier == 0 && r.cooldown <= 0 && distance(r.pos, h.pos) < 160.0f && !covered(sim, r.pos, player)) return at(Errand::Relic, r.pos, 1.5f), plan;
+    if (r.id && !r.carrier && !r.bearer && distance(r.pos, h.pos) < (r.shrine < 0 ? 160.0f : 260.0f) && !covered(sim, r.pos, player)) return at(Errand::Relic, r.pos, 1.5f), plan;
     for (const WorldEvent& e : sim.world_events())  // a fallen star: the first to stand there is paid
         if (e.kind == WorldEventKind::FallenStar && !e.claimed &&
             e.left > 6.0f && distance(e.pos, h.pos) < 220.0f && !covered(sim, e.pos, player)) return at(Errand::Star, e.pos, 2.5f), plan;

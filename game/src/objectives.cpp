@@ -314,32 +314,6 @@ void Sim::tick_objectives(float dt) {
         }
     }
     for (auto it = beasts_.begin(); it != beasts_.end();) it = ((it->second.summoned || it->second.kind == kHydra) && it->second.hp <= 0) ? beasts_.erase(it) : std::next(it);
-    // ---- relic
-    if (relic_.id) {
-        relic_.cooldown = std::max(0.0f, relic_.cooldown - dt);
-        auto carrier = heroes_.find(relic_.carrier);
-        if (relic_.carrier && (carrier == heroes_.end() || !carrier->second.alive || in_maze(carrier->second.pos))) {
-            if (carrier != heroes_.end()) relic_.pos = carrier->second.pos;
-            relic_.carrier = 0, relic_.dropped = 0;
-        } else if (relic_.carrier) {
-            relic_.pos = carrier->second.pos;
-            if (shop_open() && distance(relic_.pos, shop_.pos) <= config_.trade.shop_reach) {
-                pay_spartan(carrier->second.owner, c.relic_drachma, c.relic_kleos);
-                emit({Event::Type::ObjectiveDone, relic_.id, carrier->second.owner, relic_.pos, {}, c.relic_drachma});
-                relic_.carrier = 0, relic_.pos = relic_.home, relic_.cooldown = c.relic_cooldown_s, relic_.dropped = 0;
-            }
-        } else if (relic_.cooldown <= 0) {
-            if (distance(relic_.pos, relic_.home) > 0.5f) {
-                relic_.dropped += dt;
-                if (relic_.dropped >= c.relic_drop_return_s) relic_.pos = relic_.home;
-            }
-            for (auto& [hid, h] : heroes_)
-                if (h.alive && !in_maze(h.pos) && distance(h.pos, relic_.pos) <= c.relic_pickup) {
-                    relic_.carrier = hid;
-                    break;
-                }
-        }
-    }
     // ---- riddle
     if (!stones_.empty()) {
         riddle_cooldown_ = std::max(0.0f, riddle_cooldown_ - dt);

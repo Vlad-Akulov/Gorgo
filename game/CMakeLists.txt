@@ -12,7 +12,7 @@ add_library(gorgo_game
     src/monsters.cpp
     src/sim.cpp
     src/units.cpp
-    src/trade.cpp src/standard.cpp
+    src/trade.cpp src/standard.cpp src/relic.cpp
     src/world_events.cpp
     src/disasters.cpp
     src/great_works.cpp
@@ -118,7 +118,7 @@ if(GORGO_NET_TESTS)
         tests/test_deals.cpp
         tests/test_descent.cpp
         tests/test_fires.cpp
-        tests/test_standards.cpp
+        tests/test_standards.cpp tests/test_relic.cpp
     )
     target_include_directories(gorgo_game_tests PRIVATE ${CMAKE_SOURCE_DIR}/net/tests)
     target_compile_definitions(gorgo_game_tests PRIVATE GORGO_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/tests/data" GORGO_MAPS_DIR="${CMAKE_SOURCE_DIR}/maps" GORGO_BEHAVIOR_DIR="${CMAKE_SOURCE_DIR}/assets/behavior")

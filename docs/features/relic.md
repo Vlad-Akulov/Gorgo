@@ -1,0 +1,29 @@
+# The Palladium (the relic)
+
+The wooden Athena that Troy could not fall without, until Diomedes carried her off. She lies out in the country from
+the start. Whoever has her gets their side's boon, for as long as they keep her.
+
+## The boons
+
+| Who | How they get it | Boon |
+| --- | --- | --- |
+| Sparta | The Spartan walks to it and keeps it on him | No tower shoots at him; he heals 4 a second |
+| Thebes | A soldier sent to it carries it home | Every soldier they raise comes with a second one, while there is room (not Brutes or Ballistas) |
+| Athens | A soldier sent to it carries it home | No Athenian building or cart can be harmed |
+| Corinth | A guard carries it to the Exchange | Everything Corinth earns by trade is doubled |
+
+The Spartan may also hand it to any city at the Exchange, for 60 Drachma and 5 Kleos.
+
+## Changing hands
+
+- Carried by the Spartan or a soldier, it falls when its bearer does. A soldier's side has no boon until it is home.
+- At home it can be taken: an enemy fighter or the Spartan stands at it for 6 s with none of its keepers within 10 m.
+  Taking it makes the keeper your enemy. Friends cannot take it.
+- Left on the ground for 30 s, it goes back where the match found it.
+
+## Where to change it
+
+The numbers are in `ObjectiveConfig` (`game/include/gorgo/game/objectives.h`). The rules are in `game/src/relic.cpp`.
+Each boon is applied where its system lives: towers and healing and the Theban twin and Athenian buildings in
+`sim.cpp`, Corinth's gains through `Sim::corinth_mult`. The words for them are in `client/scripts/relic.gd`. Bots go
+for it in `Bot::seek_relic` and the Spartan bot's errands. All numbers are unplayed guesses.
