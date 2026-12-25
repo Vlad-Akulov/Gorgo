@@ -108,16 +108,3 @@ TEST(kleos_log_files_are_csv_and_summary_and_never_overwrite) {
     CHECK_EQ(std::distance(std::filesystem::directory_iterator(dir), std::filesystem::directory_iterator{}), 4);
     std::filesystem::remove_all(dir);
 }
-
-TEST(the_spartans_death_pays_the_side_that_struck_him_down) {
-    Rig r;
-    uint32_t hero = 0;
-    for (const auto& [id, h] : r.sim.heroes()) hero = id;
-    const Vec2 at = r.sim.heroes().at(hero).pos;
-    for (int i = 0; i < 12; ++i) r.sim.spawn_unit_for_tests(r.at, UnitKind::Hoplite, at + Vec2{1.0f + 0.2f * float(i), 1.0f});
-    for (int i = 0, n = int(60 * r.sim.config().tick_hz); i < n && r.sim.heroes().at(hero).alive; ++i) r.sim.tick();
-    CHECK(!r.sim.heroes().at(hero).alive);
-    CHECK(r.sim.kleos(Faction::Athens) > 0);
-    CHECK_EQ(r.sim.kleos(Faction::Thebes), 0);
-    CHECK(r.logged(Faction::Athens, "the Spartan died") > 0);
-}

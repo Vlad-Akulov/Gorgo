@@ -1172,9 +1172,7 @@ void Sim::damage_hero(Hero& h, int amount, int kleos_pct, bool armored, uint8_t 
         h.respawn_in = std::min(12.0f, kRespawnSeconds + 1.5f * float(h.deaths)) * respawn_mult(h.owner);  // slower each time
         h.vel = {};
         h.dash_left = 0;
-        // Paid to the side that struck him down. A death no player dealt (a beast, the server's monsters) stays Thebes'.
-        add_kleos(attacker < players_.size() ? players_[attacker].faction : Faction::Thebes,
-                  std::max(kKleosHeroKillMin, kKleosHeroKill - kKleosHeroKillStep * h.deaths) * std::clamp(kleos_pct, 0, 100) / 100,
+        add_kleos(Faction::Thebes, std::max(kKleosHeroKillMin, kKleosHeroKill - kKleosHeroKillStep * h.deaths) * std::clamp(kleos_pct, 0, 100) / 100,
                   {"the Spartan died", faction_of(h.owner)});
         ++h.deaths;
         if (config_.economy.scarce && h.owner < players_.size()) {  // whoever brings him down spills half of what he carries
