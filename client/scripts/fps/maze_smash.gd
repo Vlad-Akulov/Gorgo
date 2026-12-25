@@ -90,8 +90,7 @@ func burst() -> void:
 	var sfx := get_node_or_null("/root/Sfx")
 	if sfx != null:
 		var at := Vector2(_far.x, _far.z)
-		sfx.call("play", "crumble", at, 8.0)
-		sfx.call("play", "thud", at, 8.0)
+		sfx.call("play", "wallbreak", at, 8.0)
 
 
 func _stone(shade: float) -> StandardMaterial3D:

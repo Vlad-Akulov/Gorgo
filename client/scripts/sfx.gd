@@ -9,6 +9,7 @@ extends Node
 ##
 ## F8 mutes everything; F9 / F10 lower / raise the volume.
 
+const Circe := preload("res://scripts/circe.gd")
 const RATE := 22050
 const POOL := 24
 const HEAR_M := 160.0           # beyond this distance a sound is not played
@@ -23,8 +24,10 @@ var _rng := RandomNumberGenerator.new()
 var _ambience: AudioStreamPlayer
 var _last_play: Dictionary = {}   # name -> msec, so a crowd cannot stack one sound 50 times in a frame
 var _chimed := -100000            # msec of the last announcement sound
-const CHIMES := ["event_horn", "triumph", "gong", "daimon", "godpower", "bell"]
+const CHIMES := ["event_horn", "triumph", "gong", "daimon", "godpower", "bell", "great_begun", "great_done"]
 const CHIME_GAP_MS := 2000
+const GAP_MS := 45  # the least time between two of one sound; longer for the big ones below, so a crowd of them stays a sound
+const GAPS := {"tower": 130, "fireball": 150, "fireburst": 180, "wallbreak": 400, "anvil": 800, "ignite": 800, "snuff": 800, "ore": 600, "ship": 1500, "loss": 800, "oink": 250}
 var _prev_obj: Dictionary = {}    # objective id -> [kind, hp, hidden, flag]
 var _last_tick := -1
 var _step_t := 0.0
@@ -36,6 +39,8 @@ var _drum_t := 0.0
 var _winding: Dictionary = {}   # ids gathering themselves to rush, so each cries once
 var _hoof_t := 0.0
 var _bull_mode := 0             # the Minotaur's last mode (nav.h: 0 patrol, 1 track, 2 charge, 3 stunned)
+var _fireballs: Dictionary = {}  # projectile ids of the Hydra's fire in flight: they burst, where a javelin thuds
+var _oink_t := 0.0
 var _log := OS.get_environment("GORGO_SFX_LOG") != ""   # set it to print every sound played
 
 
@@ -93,7 +98,7 @@ func play(name: String, at: Variant = null, gain_db := 0.0, pitch := 1.0) -> voi
 	if not enabled:
 		return
 	var now := Time.get_ticks_msec()
-	if now - int(_last_play.get(name, -1000)) < 45:
+	if now - int(_last_play.get(name, -10000)) < int(GAPS.get(name, GAP_MS)):
 		return
 	var db := gain_db + master_db
 	if at is Vector2:
@@ -148,7 +153,7 @@ func _on_event(ev: Variant) -> void:
 	var at: Variant = Vector2(x, y) if (x != 0.0 or y != 0.0) else null
 	var value := int(ev.get("value", 0))
 	match t:
-		"fire": play("ballista" if _is_engine(int(ev.get("a", 0))) else "throw", at)
+		"fire": play(_shot_of(int(ev.get("a", 0))), at)
 		"hit":
 			var hero: Array = Net.local_hero()
 			if hero.size() > 0 and int(ev.get("a", -1)) == int(hero[0]):
@@ -217,12 +222,17 @@ func _on_event(ev: Variant) -> void:
 		"proj_launch":  # each weapon by its own sound
 			match int(ev.get("b", 0)) / 8:
 				6: play("sling", at, -1.0)      # a slinger's stone coming
-				7: play("ballista", at, 1.0)    # a tower's bolt
-				8: play("whoosh", at, 3.0, 0.5)  # the Hydra's fire
+				7: play("tower", at, 1.0)        # a tower's bolt
+				8:                              # the Hydra's fire
+					_fireballs[int(ev.get("a", 0))] = true
+					play("fireball", at, 2.0)
 				1: play("twang", at, -3.0)
 				2: play("whoosh", at, -2.0, 0.65)
 				_: play("whoosh", at, -3.0)
 		"proj_land":
+			if _fireballs.erase(int(ev.get("a", 0))):
+				play("fireburst", at, 1.0)
+				return
 			match int(ev.get("b", 0)):
 				0: play("thud", at, -5.0)       # into the ground
 				1: play("tock", at)             # off rock or a trunk
@@ -236,18 +246,49 @@ func _on_event(ev: Variant) -> void:
 		"world_event":
 			match int(ev.get("value", 0)):
 				1: play("event_horn", null, 1.0)
+				2:
+					if int(ev.get("a", 0)) == 14:  # the rivers break out
+						play("torrent", null, -1.0)
 				3: play("triumph", at)
+		"adamant": _adamant(int(ev.get("a", 0)), int(ev.get("b", -1)) == Net.me_player, value)
+		"pact":  # the cities' shared pact (`b`: 1 offered, 2 signed, 3 met, 4 and 5 missed)
+			if int(Net.me_faction) in [Net.FACTION_THEBES, Net.FACTION_ATHENS]:
+				match int(ev.get("b", 0)):
+					1, 2: play("bell", null, -10.0)
+					3: play("triumph", null)
+					4, 5: play("loss", null, -3.0)
 
 
-## A Ballista or a tower: what it looses is a bolt, not a javelin.
-func _is_engine(id: int) -> bool:
+## The raw ore's and the sacred fire's news (gorgo::game::OreStep), for whoever the line of news is for: the steps that
+## are yours (`mine`), and those told to your side. Everyone else hears nothing of it.
+func _adamant(step: int, mine: bool, value: int) -> void:
+	var f := int(Net.me_faction)
+	var told: bool = mine or (f == Net.FACTION_ATHENS and step <= 4) or (f == Net.FACTION_THEBES and step in [10, 11, 12, 16]) \
+			or (f == value and step in [7, 15]) or (f == Net.FACTION_MERCHANTS and step == 17)
+	if not told:
+		return
+	match step:
+		1: play("ore", null, -5.0)          # raw ore out of the rock
+		2: play("ore", null, -9.0, 0.8)     # it is at the Craftsman
+		3, 13, 14: play("anvil", null, -3.0)  # a bar made
+		4, 12, 15: play("loss", null, -2.0)
+		5, 8: play("ship", null, -5.0)      # a ship is on its way
+		6, 9: play("ship", null, -5.0, 1.3)  # it is in
+		7: play("coins", null)
+		10, 16: play("ignite", null, -4.0)
+		11: play("snuff", null, -4.0)
+		17: play("bell", null, -10.0)
+
+
+## What a shot sounds like leaving: a javelin from a hand, a bolt from a Ballista, a heavier one from a tower.
+func _shot_of(id: int) -> String:
 	for u in Net.render_world.get("units", []):
 		if int(u[0]) == id:
-			return int(u[5]) == 10  # UnitKind::Ballista
+			return "ballista" if int(u[5]) == 10 else "throw"  # UnitKind::Ballista
 	for b in Net.render_world.get("buildings", []):
 		if int(b[0]) == id:
-			return int(b[4]) == 3  # BuildingKind::Tower
-	return false
+			return "tower" if int(b[4]) == 3 else "throw"  # BuildingKind::Tower
+	return "throw"
 
 
 func _spartans_own(ev: Dictionary) -> bool:
@@ -379,6 +420,17 @@ func _voices(w: Dictionary, dt: float) -> void:
 		_bird_t = _rng.randf_range(5.0, 13.0)
 		if here.x < 4000.0:  # not in the Labyrinth (kMazeWorldX)
 			play("bird" if _rng.randf() < 0.6 else "cicada", null, -19.0, _rng.randf_range(0.8, 1.2))
+	_oink_t -= dt
+	if _oink_t <= 0.0:
+		_oink_t = _rng.randf_range(0.7, 2.0)
+		if Circe.active(w):  # one pig at a time, from among those near
+			var near: Array = []
+			for u in w.get("units", []):
+				var at := Vector2(float(u[1]), float(u[2]))
+				if at.distance_to(here) < 45.0:
+					near.append(at)
+			if not near.is_empty():
+				play("oink" if _rng.randf() < 0.85 else "squeal", near[_rng.randi() % near.size()], -2.0, _rng.randf_range(0.85, 1.25))
 	_growl_t -= dt
 	if _growl_t <= 0.0:
 		_growl_t = _rng.randf_range(2.5, 5.0)
@@ -388,7 +440,8 @@ func _voices(w: Dictionary, dt: float) -> void:
 				play("hydra_hiss", at, 3.0, _rng.randf_range(0.9, 1.1))  # five mouths: heard from farther than a beast
 				break
 			if int(o[1]) == 1 and (int(o[5]) & 1) == 0 and at.distance_to(here) < 30.0:
-				play("growl", at, 0.0, _rng.randf_range(0.8, 1.15))
+				var bony: bool = o.size() > 6 and FpsModels.beast_kind(o) == 10  # the Spartoi, and the restless dead
+				play("bones" if bony else "growl", at, 0.0, _rng.randf_range(0.8, 1.15))
 				break
 	_drum_t -= dt
 	if _drum_t <= 0.0:
@@ -761,6 +814,145 @@ func _build(name: String) -> AudioStreamWAV:
 			for i in 260:
 				_noise(b, _rng.randf() * 2.95, 0.015, 0.35, 0.8, 180.0, 0.0)
 			return _wav(b, true)
+		"tower":     # a tower's great bow: a heavier string than the Ballista's, the frame's knock, the bolt tearing off
+			b = _buf(0.6)
+			_tone(b, 0.0, 0.4, 165.0, 62.0, 0.65, 1, 8.0)
+			_noise(b, 0.0, 0.05, 0.8, 0.65, 45.0, 0.0)
+			_noise(b, 0.04, 0.5, 0.35, 0.4, 7.0, 0.06)
+			_bell(b, 0.0, 420.0, 0.12, 22.0)
+		"fireball":  # a gout of fire spat: a rush with crackling in it
+			b = _buf(0.8)
+			_noise(b, 0.0, 0.75, 0.6, 0.14, 3.0, 0.1)
+			_tone(b, 0.0, 0.5, 120.0, 60.0, 0.3, 1, 5.0)
+			_crackle(b, 0.05, 0.6, 16, 0.4)
+		"fireburst":  # and bursting where it lands
+			b = _buf(0.7)
+			_tone(b, 0.0, 0.3, 100.0, 40.0, 0.7, 0, 11.0)
+			_noise(b, 0.0, 0.6, 0.7, 0.2, 6.0, 0.0)
+			_crackle(b, 0.08, 0.55, 14, 0.4)
+		"wallbreak":  # horns through a stone wall: the crack, the weight behind it, and blocks tumbling
+			b = _buf(1.6)
+			_noise(b, 0.0, 0.12, 0.9, 0.75, 25.0, 0.0)
+			_tone(b, 0.0, 0.9, 72.0, 30.0, 0.8, 0, 4.0)
+			_noise(b, 0.0, 1.2, 0.55, 0.07, 2.5, 0.0)
+			for i in 14:
+				var t := 0.08 + 0.085 * i + 0.04 * _rng.randf()
+				_tone(b, t, 0.08, _rng.randf_range(180.0, 420.0), 110.0, 0.4 * (1.0 - i / 18.0), 0, 40.0)
+				_noise(b, t, 0.05, 0.5 * (1.0 - i / 18.0), 0.4, 50.0, 0.0)
+		"oink":      # two short grunts
+			b = _buf(0.34)
+			for i in 2:
+				_tone(b, 0.15 * i, 0.12, 190.0, 130.0, 0.5, 2, 12.0)
+				_noise(b, 0.15 * i, 0.1, 0.45, 0.2, 18.0, 0.01)
+		"squeal":    # a pig that has seen what is coming
+			b = _buf(0.9)
+			var from := [620.0, 1100.0, 1450.0, 1150.0]
+			var to := [1100.0, 1450.0, 1150.0, 780.0]
+			for i in from.size():
+				_tone(b, 0.17 * i, 0.19, from[i], to[i], 0.3, 1, 1.5)
+				_tone(b, 0.17 * i, 0.19, from[i] * 1.04, to[i] * 1.04, 0.2, 2, 2.0)
+			_noise(b, 0.0, 0.75, 0.15, 0.7, 2.0, 0.1)
+		"gorgon":    # snakes, many of them, over one cold low note
+			b = _buf(1.8)
+			for i in 6:
+				_noise(b, 0.13 * i, 0.75, 0.2, 0.82 - 0.05 * i, 3.5, 0.18)
+			_bell(b, 0.1, 104.0, 0.45, 1.8)
+			_tone(b, 0.0, 1.6, 62.0, 55.0, 0.3, 1, 1.0)
+		"petrify":   # flesh to stone: grinding that slows to a dead knock
+			b = _buf(1.2)
+			_noise(b, 0.0, 0.8, 0.65, 0.1, 1.5, 0.15)
+			_crackle(b, 0.0, 0.75, 30, 0.35)
+			_tone(b, 0.8, 0.35, 90.0, 38.0, 0.8, 0, 9.0)
+			_noise(b, 0.8, 0.07, 0.7, 0.45, 40.0, 0.0)
+		"moan":      # the dead getting up: hollow voices out of step, and bones
+			b = _buf(2.4)
+			_tone(b, 0.0, 1.9, 118.0, 86.0, 0.3, 1, 0.8)
+			_tone(b, 0.25, 1.9, 146.0, 104.0, 0.22, 1, 0.9)
+			_tone(b, 0.5, 1.7, 97.0, 70.0, 0.28, 0, 0.8)
+			_noise(b, 0.0, 2.2, 0.22, 0.06, 0.8, 0.8)
+			for i in 9:
+				_noise(b, 0.3 + 0.17 * i + 0.08 * _rng.randf(), 0.03, 0.4, 0.5, 70.0, 0.0)
+		"bones":     # one of the dead, near: a dry clatter
+			b = _buf(0.5)
+			for i in 7:
+				var t := 0.06 * i + 0.02 * _rng.randf()
+				_tone(b, t, 0.04, _rng.randf_range(700.0, 1300.0), 500.0, 0.3, 0, 70.0)
+				_noise(b, t, 0.02, 0.45, 0.6, 100.0, 0.0)
+		"revel":     # a reed pipe lurching over a skin drum
+			b = _buf(1.8)
+			var tune := [392.0, 523.0, 466.0, 587.0, 523.0, 349.0]
+			for i in tune.size():
+				_tone(b, 0.23 * i + 0.03 * (i % 2), 0.26, tune[i], tune[i] * 0.96, 0.22, 2, 3.0)
+				_tone(b, 0.23 * i, 0.14, 110.0, 70.0, 0.6 if i % 3 == 0 else 0.35, 0, 18.0)
+		"wildfire":  # a great fire catching: a rising rush full of snaps
+			b = _buf(2.4)
+			_noise(b, 0.0, 2.3, 0.7, 0.12, 0.8, 0.9)
+			_noise(b, 0.3, 2.0, 0.3, 0.5, 1.2, 0.5)
+			_tone(b, 0.0, 1.8, 50.0, 80.0, 0.35, 1, 0.9)
+			_crackle(b, 0.2, 2.1, 60, 0.5)
+		"gale":      # the north wind coming down: a swell with a thin whistle
+			b = _buf(2.6)
+			_noise(b, 0.0, 2.5, 0.75, 0.09, 0.7, 1.0)
+			_noise(b, 0.2, 2.2, 0.3, 0.55, 1.0, 1.1)
+			_tone(b, 0.5, 1.0, 640.0, 980.0, 0.09, 0, 0.8)
+			_tone(b, 1.45, 1.0, 980.0, 700.0, 0.08, 0, 1.8)
+		"ore":       # something rare struck out of the rock: a clink that keeps ringing
+			b = _buf(1.2)
+			_noise(b, 0.0, 0.04, 0.6, 0.7, 60.0, 0.0)
+			_bell(b, 0.0, 1180.0, 0.4, 5.0)
+			_bell(b, 0.14, 1570.0, 0.25, 5.0)
+		"anvil":     # a bar beaten out: three blows of a hammer on the anvil
+			b = _buf(1.3)
+			for i in 3:
+				_noise(b, 0.2 * i, 0.03, 0.55, 0.7, 80.0, 0.0)
+				_bell(b, 0.2 * i, 830.0, 0.25 + 0.08 * i, 14.0 if i < 2 else 5.0)
+		"ignite":    # the sacred fire taking hold
+			b = _buf(1.2)
+			_noise(b, 0.0, 1.1, 0.65, 0.1, 2.5, 0.12)
+			_tone(b, 0.0, 0.6, 90.0, 170.0, 0.3, 0, 4.0)
+			_crackle(b, 0.1, 1.0, 20, 0.4)
+			_bell(b, 0.15, 660.0, 0.15, 4.0)
+		"snuff":     # and going out: a hiss that sinks
+			b = _buf(1.0)
+			_noise(b, 0.0, 0.5, 0.55, 0.7, 5.0, 0.0)
+			_noise(b, 0.1, 0.85, 0.4, 0.15, 4.0, 0.05)
+			_tone(b, 0.0, 0.7, 220.0, 70.0, 0.25, 0, 4.0)
+		"ship":      # a ship's conch across the water
+			b = _buf(1.5)
+			_tone(b, 0.0, 0.6, 147.0, 150.0, 0.45, 1, 1.5)
+			_tone(b, 0.55, 0.9, 196.0, 192.0, 0.45, 1, 2.0)
+			_noise(b, 0.0, 1.4, 0.12, 0.1, 1.0, 0.2)
+		"loss":      # something of yours gone: two low strokes, the second lower
+			b = _buf(1.5)
+			_bell(b, 0.0, 246.0, 0.5, 4.0)
+			_bell(b, 0.35, 185.0, 0.55, 3.0)
+		"great_begun":  # a city sets out on a great work: slow drums and a climbing call
+			b = _buf(2.2)
+			for i in 3:
+				_tone(b, 0.42 * i, 0.3, 92.0, 55.0, 0.75, 0, 11.0)
+				_noise(b, 0.42 * i, 0.05, 0.3, 0.3, 40.0, 0.0)
+			_tone(b, 0.2, 0.7, 147.0, 147.0, 0.3, 1, 2.0)
+			_tone(b, 0.85, 1.2, 220.0, 220.0, 0.35, 1, 1.8)
+		"great_done":  # and finishes it: the gong, then horns and bronze together
+			b = _buf(2.6)
+			_bell(b, 0.0, 110.0, 0.5, 1.8)
+			var call := [220.0, 277.0, 330.0]
+			for i in call.size():
+				_tone(b, 0.35 + 0.22 * i, 1.6 - 0.22 * i, call[i], call[i], 0.22, 1, 1.4)
+				_bell(b, 0.35 + 0.22 * i, call[i] * 4.0, 0.12, 4.0)
+		"crackle":   # a loopable bed: a fire burning out in the country
+			b = _buf(4.0)
+			_noise(b, 0.0, 4.0, 0.35, 0.06, 0.0, 0.0)
+			_crackle(b, 0.0, 3.9, 110, 0.55)
+			return _wav(b, true)
+		"blizzard":  # a loopable bed: a hard wind that rises and drops
+			b = _buf(6.0)
+			_noise(b, 0.0, 6.0, 0.55, 0.12, 0.0, 0.0)
+			_noise(b, 0.0, 6.0, 0.14, 0.6, 0.0, 0.0)
+			for i in b.size():
+				var t := float(i) / RATE
+				b[i] *= 0.6 + 0.3 * sin(TAU * t / 3.0) + 0.1 * sin(TAU * t / 1.5 + 2.0)
+			return _wav(b, true)
 		"wind":      # a loopable bed: slow-moving low noise
 			b = _buf(6.0)
 			_noise(b, 0.0, 6.0, 0.7, 0.03, 0.0, 0.0)
@@ -821,6 +1013,12 @@ func _noise(b: PackedFloat32Array, t0: float, dur: float, amp: float, lp: float,
 		if swell > 0.0:
 			env *= minf(1.0, t / swell)
 		b[k] += y * amp * env * (1.0 + 2.5 * (1.0 - lp))
+
+
+## `n` small snaps of burning wood (or grit) scattered over `span` seconds from `t0`.
+func _crackle(b: PackedFloat32Array, t0: float, span: float, n: int, amp: float) -> void:
+	for i in n:
+		_noise(b, t0 + _rng.randf() * span, 0.012, amp * _rng.randf_range(0.4, 1.0), 0.6, 200.0, 0.0)
 
 
 ## A struck bell or bar: a fundamental and inharmonic partials, ringing out.
