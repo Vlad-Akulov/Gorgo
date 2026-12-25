@@ -199,7 +199,7 @@ func setup(p_map_name: String = "") -> void:
 			intro_banner = IntroBanner.make("You command Thebes. Win by earning Kleos.", [
 				"Drag a box to select units, right click to move them. Workers wait for orders: right click them onto a silver mine.",
 				"Click a Worker to build (a Sawmill first), then right click Workers onto it to cut wood. Press 4 for more Workers.",
-				"Kleos wins: tear down Standards and corner the hero. Building, training, held mines and watch-fires score too.",
+				"Kleos: 4 fighters light a watch-fire (3 a minute), O signs a pact with Athens, killing the hero gives up to 30.",
 				"The squares at the bottom trade and hire (hover one to read it). ` sets who is friend or enemy: all start neutral.",
 			], 30.0)
 		intro_banner.top_y = 190.0

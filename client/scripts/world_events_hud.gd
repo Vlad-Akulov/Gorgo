@@ -31,7 +31,7 @@ const WHAT := {
 	12: "A hecatomb: a hundred oxen go up in smoke and Olympus grows strong on it. God powers cost half.",
 	13: "Poseidon shakes the earth: watch for the marked ground and get out of it.",
 	14: "Poseidon splits the land: when the time runs out the marked ground becomes river, for the rest of the match. Cross at the fords.",
-	15: "Circe has poisoned the wells: ten seconds after this began, everyone becomes a pig for fifty seconds and monsters come to feed. Pigs cannot fight or work, only run.",
+	15: "Circe has poisoned the wells: ten seconds after this began, everyone becomes a pig for twenty seconds and monsters close in to feed. Pigs cannot fight or work, only run.",
 	16: "Athena's curse, the Gorgon, is waking. When the eye above opens, whatever is moving turns to stone.",
 	17: "Hades lets the dead back to where they fell. Bones show the places; in twelve seconds their shades rise and hunt the living for a minute.",
 	18: "Dionysus pours for everyone: in ten seconds all are drunk for forty-five, staggering and swinging at whoever stands beside them, friend or foe.",
@@ -117,6 +117,7 @@ func _ready() -> void:
 	_ambience = preload("res://scripts/event_ambience.gd").new()
 	add_child(_ambience)
 	add_child(preload("res://scripts/gorgon.gd").new())
+	add_child(preload("res://scripts/status_icons.gd").new())
 	_banner = VBoxContainer.new()
 	_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH

@@ -17,20 +17,20 @@ wide, with a ford every 13 tiles. Where they run is rolled per match.
 
 ## Circe's draught
 
-Ten seconds' warning, then for 50 s everyone above ground, of every side, is a pig.
+Ten seconds' warning, then for 20 s everyone above ground, of every side, is a pig.
 
-- Pigs walk (5.5 m/s) and nothing else: no fighting, no work, no building, no tower or mine, no lighting or putting
+- Pigs walk (3.5 m/s) and nothing else: no fighting, no work, no building, no tower or mine, no lighting or putting
   out watch-fires, no progress on a great work. The Spartan can run and
-  jump at 60% pace. Each pig wears a collar in its side's colour.
-- Monsters appear 45 m from each side's people and feed on whoever is nearest (4.6 m/s, so a pig that is kept moving
-  gets away). Two bites finish a soldier; they stop 2 s over each.
+  jump at 40% pace. Each pig wears a collar in its side's colour.
+- Monsters appear 20 m from each side's people and feed on whoever is nearest (5 m/s, a little faster than a pig,
+  so keep running: it is only 20 s). Two bites finish a soldier; they stop 2 s over each.
 - They finish off at most one in three of a side's people, so nobody is wiped out. The monsters leave with the spell.
 - Jobs and Trader routes are still there afterwards, unless the unit was sent elsewhere meanwhile.
 
 ## The Gorgon's gaze
 
-Warned for 12 s, then for 64 s an eye at the top of every view cycles: shut 7 s, stirring 2 s, open 2.5 s. A unit
-that walks while it is open is stone for 20 s (it cannot act, and takes double damage); the Spartan for 4 s. Standing
+Warned for 12 s, then for 64 s an eye at the top of every view cycles: shut 7 s, half open 4 s, open 2.5 s. A unit
+that walks while it is open is stone for 20 s (it cannot act, and takes double damage); the Spartan for 10 s. Standing
 still is safe, and so is looking around. City players select their people and press S while the eye stirs: they hold,
 then carry on with their orders. A unit that was caught forgets where it was marching. Corinth's caravans are blinkered and pass (nobody steers them). A Spartan who is stone sees grey. The numbers are unplayed guesses
 (`WorldEventConfig`).

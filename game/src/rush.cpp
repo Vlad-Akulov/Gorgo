@@ -97,7 +97,6 @@ bool Sim::tick_rush(Unit& u, float dt) {
 bool Sim::tick_beast_rush(Beast& b, const Hero* prey, float dt) {
     const Rush& r = beast_rush(b.kind);
     b.rush_cd = std::max(0.0f, b.rush_cd - dt);
-    b.dodge_cd = std::max(0.0f, b.dodge_cd - dt);
     if (b.winded > 0) {
         b.winded -= dt;
         return true;
@@ -146,21 +145,6 @@ bool Sim::tick_beast_rush(Beast& b, const Hero* prey, float dt) {
         b.stare = 0;
     }
     b.windup = r.windup;
-    return true;
-}
-
-bool Sim::beast_dodges(Beast& b, const Projectile& p) {
-    // the werewolf sees a throw from afar coming; up close, or while it is busy springing, it cannot get clear
-    if (b.kind != 3 || b.dodge_cd > 0 || b.windup > 0 || b.rush_left > 0 || b.winded > 0 || p.age < 0.14f || in_maze(b.pos)) return false;
-    const Vec2 along = normalized(p.vel);
-    Vec2 side{-along.y, along.x};
-    const Vec2 off = b.pos - p.pos;
-    if (off.x * side.x + off.y * side.y < 0) side = side * -1.0f;
-    const Vec2 from = b.pos;
-    b.pos = map_->move_and_slide(b.pos, side * 2.6f, kBeastGirth);
-    if (distance(from, b.pos) < 1.5f) return false;  // nowhere to go
-    b.seen = b.pos;
-    b.dodge_cd = 2.5f;
     return true;
 }
 

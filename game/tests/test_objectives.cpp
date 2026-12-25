@@ -254,7 +254,7 @@ TEST(objectives_a_flier_stays_high_until_it_swoops_and_comes_down_to_blade_heigh
         run(r.sim, 0.2);
         CHECK_EQ(int(r.sim.beasts().at(id).alt), 3);
         bool came_down = false;
-        for (int i = 0; i < 20; ++i) {
+        for (int i = 0, n = r.sim.config().tick_hz; i < n; ++i) {
             run(r.sim, 0.1);
             came_down |= r.sim.beasts().at(id).alt == 1;
         }
@@ -477,4 +477,36 @@ TEST(objectives_soldiers_give_up_a_long_chase_and_go_back) {
     run(r.sim, 30.0);
     CHECK(distance(r.sim.units().at(id).pos, post) < 4.0f);
     CHECK(r.sim.units().at(id).order == Unit::Order::Idle);
+}
+
+TEST(objectives_a_werewolf_is_hit_by_a_clean_throw_from_afar) {
+    Rig r;
+    const Vec2 at{60.0f, 60.0f};  // clear of the arena's own monsters
+    const uint32_t id = r.sim.add_maze_beast(at, 3);
+    CHECK(r.sim.teleport_hero(r.hero, at + Vec2{-14.0f, 0}));
+    const int hp = r.sim.beasts().at(id).hp;
+    HeroInput in;
+    in.buttons = kBtnFire;
+    r.sim.set_hero_input(r.sp, in);
+    run(r.sim, 0.5);
+    CHECK(r.sim.beasts().at(id).hp < hp);
+}
+
+TEST(objectives_a_cyclops_grown_from_a_soldier_is_hit_as_wide_as_it_is_drawn) {
+    for (const bool giant : {false, true}) {
+        Rig r;
+        CHECK(r.sim.teleport_hero(r.hero, {40.0f, 40.0f}));
+        const uint32_t id = r.sim.spawn_unit_for_tests(1, UnitKind::Brute, {45.0f, 41.35f});
+        r.sim.place_unit_for_tests(id, {45.0f, 41.35f});  // beside the line of the throw, clear of an ordinary soldier
+        if (giant) r.sim.make_giant_for_tests(id);
+        const int hp = r.sim.units().at(id).hp;
+        HeroInput in;
+        in.buttons = kBtnFire;
+        r.sim.set_hero_input(r.sp, in);
+        for (int i = 0, n = r.sim.config().tick_hz; i < n; ++i) {
+            r.sim.place_unit_for_tests(id, {45.0f, 41.35f});  // held where it is while the javelin goes by
+            r.sim.tick();
+        }
+        CHECK_EQ(r.sim.units().at(id).hp < hp, giant);
+    }
 }

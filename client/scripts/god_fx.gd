@@ -257,9 +257,12 @@ func _build_fire(at: Vector2, id: int) -> Node3D:
 
 
 ## Where a great work is under way (great_works.cpp): for the shrine, posts and a stack of timber that grows as it is
-## brought; for the sacrifice, a stone altar whose fire grows with each Brute given.
+## brought; else an offering fire that grows with what has been given. At a shrine it burns in the shrine's own brazier;
+## the sacrifice, out in the open, has an altar of its own for it.
 const WORK_KIND := 29
 const WOOD_TASK := 15  # PactTask::ShrineWood
+const BRAZIER_Y := 1.55   # the shrine model's own bowl (props.py altar_shrine); its roof starts at 2.7
+const ALTAR_TOP := 1.1
 var _works := {}  # row id -> {root, pile, fire}
 
 
@@ -271,21 +274,23 @@ func _draw_works(w: Dictionary) -> void:
 		var id := int(row[0])
 		live[id] = true
 		if not _works.has(id):
-			_works[id] = _build_work(Vector2(float(row[2]), float(row[3])), int(row[5]))
+			var at := Vector2(float(row[2]), float(row[3]))
+			var shrined: bool = (w.get("shrines", []) as Array).any(func(r: Array) -> bool: return Vector2(float(r[1]), float(r[2])).distance_to(at) < 1.0)
+			_works[id] = _build_work(at, int(row[5]), shrined)
 		var done := float(row[4]) / 100.0
 		var parts: Array = _works[id]["parts"]
 		for i in parts.size():
 			(parts[i] as Node3D).visible = float(i) / parts.size() < done
 		var flame := _works[id].get("fire") as Node3D
 		if flame != null:
-			flame.scale = Vector3.ONE * (0.4 + done + 0.08 * sin(Time.get_ticks_msec() / 90.0))
+			_flicker(flame, done)
 	for id in _works.keys():
 		if not live.has(id):
 			(_works[id]["root"] as Node).queue_free()
 			_works.erase(id)
 
 
-func _build_work(at: Vector2, task: int) -> Dictionary:
+func _build_work(at: Vector2, task: int, shrined: bool) -> Dictionary:
 	var root := Node3D.new()
 	add_child(root)
 	root.position = _ground_at(at)
@@ -312,20 +317,105 @@ func _build_work(at: Vector2, task: int) -> Dictionary:
 			log_part.rotation.x = PI / 2.0
 			parts.append(log_part)
 	else:
-		var slab := BoxMesh.new()
-		slab.size = Vector3(2.6, 0.9, 1.8)
-		_part(slab, Color(0.82, 0.8, 0.74), Vector3(0, 0.45, 0), 0.0, root)
-		var cap := BoxMesh.new()
-		cap.size = Vector3(3.0, 0.2, 2.1)
-		_part(cap, Color(0.9, 0.88, 0.82), Vector3(0, 1.0, 0), 0.0, root)
-		var tongue := CylinderMesh.new()
-		tongue.top_radius = 0.0
-		tongue.bottom_radius = 0.9
-		tongue.height = 2.2
-		tongue.radial_segments = 6
-		var flame := _part(tongue, Color(1.0, 0.45, 0.1, 0.9), Vector3(0, 2.2, 0), 3.0, root)
+		if not shrined:
+			var slab := BoxMesh.new()
+			slab.size = Vector3(2.6, 0.9, 1.8)
+			_part(slab, Color(0.82, 0.8, 0.74), Vector3(0, 0.45, 0), 0.0, root)
+			var cap := BoxMesh.new()
+			cap.size = Vector3(3.0, 0.2, 2.1)
+			_part(cap, Color(0.9, 0.88, 0.82), Vector3(0, 1.0, 0), 0.0, root)
+		# Under a shrine's roof the fire stays low enough to clear it; in the open it can stand tall.
+		var flame := _offering_fire(1.1 if shrined else 1.7)
+		flame.position.y = BRAZIER_Y if shrined else ALTAR_TOP
+		root.add_child(flame)
 		out["fire"] = flame
 	return out
+
+
+## A fire in a bowl, `size` metres tall at its fullest: red tongues round an orange body and a yellow heart, sparks going
+## up and a warm light on the stone round it. Its origin is where it sits.
+func _offering_fire(size: float) -> Node3D:
+	var fire := Node3D.new()
+	fire.set_meta("size", size)
+	var shape := _tongue_mesh()
+	# [offset across the bowl, height, width, colour]
+	for t: Array in [[Vector2.ZERO, 1.0, 0.44, Color(1.0, 0.32, 0.03, 0.55)], [Vector2.ZERO, 0.74, 0.32, Color(1.0, 0.58, 0.06, 0.8)],
+			[Vector2.ZERO, 0.46, 0.2, Color(1.0, 0.9, 0.35, 0.95)], [Vector2(0.17, 0.03), 0.6, 0.2, Color(1.0, 0.25, 0.02, 0.7)],
+			[Vector2(-0.14, 0.1), 0.52, 0.2, Color(1.0, 0.4, 0.04, 0.7)], [Vector2(-0.04, -0.17), 0.66, 0.18, Color(1.0, 0.3, 0.02, 0.7)]]:
+		var tongue := _part(shape, t[3], Vector3(t[0].x, 0.0, t[0].y) * size, 0.0, fire, true)
+		(tongue.material_override as StandardMaterial3D).render_priority = roundi(float(t[3].g) * 4.0)  # the hotter, the later: drawn over the red
+		tongue.set_meta("across", float(t[2]) * size)
+		tongue.set_meta("tall", float(t[1]) * size)
+	var sparks := CPUParticles3D.new()
+	sparks.amount = 10
+	sparks.lifetime = 0.9
+	sparks.preprocess = 0.9
+	sparks.position.y = 0.35 * size
+	sparks.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	sparks.emission_sphere_radius = 0.15 * size
+	sparks.direction = Vector3.UP
+	sparks.spread = 18.0
+	sparks.gravity = Vector3(0, 0.4, 0)
+	sparks.initial_velocity_min = 0.4 * size
+	sparks.initial_velocity_max = 0.8 * size
+	var fleck := BoxMesh.new()
+	fleck.size = Vector3.ONE * 0.04
+	fleck.material = _mat(Color(1.0, 0.75, 0.2), 2.0, false)
+	sparks.mesh = fleck
+	sparks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fire.add_child(sparks)
+	var light := OmniLight3D.new()
+	light.light_color = Color(1.0, 0.55, 0.2)
+	light.omni_range = 4.0 * size
+	light.light_energy = 1.2
+	light.position.y = 0.6 * size
+	fire.add_child(light)
+	return fire
+
+
+## Each tongue leaps and leans to its own beat; the whole fire stands taller the more has been given.
+func _flicker(fire: Node3D, done: float) -> void:
+	var t := Time.get_ticks_msec() / 1000.0
+	var fed := 0.65 + 0.35 * clampf(done, 0.0, 1.0)
+	var i := 0
+	for c in fire.get_children():
+		if not c.has_meta("tall"):
+			continue
+		var beat := 1.0 + 0.16 * sin(t * 9.0 + i * 2.1) + 0.08 * sin(t * 23.0 + i)
+		var tongue := c as Node3D
+		var across: float = tongue.get_meta("across") * fed
+		tongue.scale = Vector3(across, float(tongue.get_meta("tall")) * fed * beat, across)
+		tongue.rotation = Vector3(0.09 * sin(t * 6.0 + i * 1.3), float(i), 0.09 * sin(t * 7.3 + i * 0.7))
+		i += 1
+
+
+## A flame's outline turned on a lathe, one metre wide and tall: round at the foot, drawn out to a point.
+var _tongue: ArrayMesh
+
+
+func _tongue_mesh() -> ArrayMesh:
+	if _tongue != null:
+		return _tongue
+	const SIDES := 7
+	var outline := [Vector2(0.0, 0.0), Vector2(0.38, 0.06), Vector2(0.5, 0.22), Vector2(0.38, 0.45), Vector2(0.18, 0.72), Vector2(0.0, 1.0)]
+	var verts := PackedVector3Array()
+	for k in outline.size() - 1:
+		for i in SIDES:
+			var a := Vector2.from_angle(TAU * i / SIDES)
+			var b := Vector2.from_angle(TAU * (i + 1) / SIDES)
+			var lo: Vector2 = outline[k]
+			var hi: Vector2 = outline[k + 1]
+			var p := Vector3(a.x * lo.x, lo.y, a.y * lo.x)
+			var q := Vector3(b.x * lo.x, lo.y, b.y * lo.x)
+			var r := Vector3(b.x * hi.x, hi.y, b.y * hi.x)
+			var u := Vector3(a.x * hi.x, hi.y, a.y * hi.x)
+			verts.append_array([p, q, r, p, r, u])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	_tongue = ArrayMesh.new()
+	_tongue.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return _tongue
 
 
 ## The ground Poseidon is about to take (world_events.h): each marked tile washed blue, stronger as the time runs out.
