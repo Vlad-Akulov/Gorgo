@@ -36,7 +36,7 @@ add_library(gorgo_game
     src/doctrine.cpp
     src/pact.cpp
     src/messages.cpp
-    src/bots.cpp
+    src/bots.cpp src/bot_thebes.cpp src/bot_sparta.cpp
     src/game_server.cpp
     src/game_client.cpp
     src/pocket_wire.cpp
