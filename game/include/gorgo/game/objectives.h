@@ -1,5 +1,5 @@
-// Neutral objectives beyond the shrines (docs/prototype.md, "More neutral objectives"): bounty beasts, a relic to
-// fetch to the shop, and a stepping-stone riddle. They pay Drachma and Kleos to the Spartan hero in the build-up and
+// Neutral objectives beyond the shrines (docs/prototype.md, "More neutral objectives"): bounty beasts, the relic
+// (the Palladium) and a stepping-stone riddle. They pay Drachma and Kleos to the Spartan hero in the build-up and
 // after. Every number is a guess for the playtest to move; `*_spots` override where things stand (tests, maps).
 #pragma once
 

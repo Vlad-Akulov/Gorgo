@@ -21,7 +21,6 @@ const VM_SCALE := 0.5  # of the authored size; the manifest refit would otherwis
 const PRIM_REST := Vector3(0.32, -0.3, -0.75)     # primitive javelin, only if the spear model is missing
 const MOUSE_SENS := 0.0025
 const FLAG_HURT := 1
-const FLAG_MOVING := 4
 const FLAG_DEAD := 8
 const FLAG_AIRBORNE := 16
 const BTN_FIRE := 1
@@ -48,10 +47,6 @@ const EV_HIT := 1
 const EV_KILL := 2
 const EV_PLANTED := 3
 const EV_STANDARD_LOST := 4
-const EV_HERO_DIED := 5
-const EV_HERO_RESPAWNED := 6
-const EV_SOWN := 7
-const EV_MATCH_OVER := 8
 
 const Heading := preload("res://scripts/heading.gd")
 const HydraHeads := preload("res://scripts/hydra_heads.gd")
@@ -109,7 +104,6 @@ var _vm_guard := 0.0
 var _vm_fire := false
 var _vm_draw := 0.0  # how far the bow is drawn, for the hands (the bar under the crosshair is the server's word)
 var _fov_kick := 0.0
-var _plant_pressed := false
 var _args: Dictionary = {}
 var _maze: MazeView
 var _hades: HadesView  # the trial layer, only when the server runs it

@@ -22,7 +22,6 @@ struct AthensConfig {
     float arm_s = 7.0f;                // seconds to make one Arm
     int arms_cap = 10;
     float reach = 7.0f;                // a Trader this close can load, unload and sell
-    float farm_search_m = 800.0f;      // how far a Trader walks for Grain or timber: anywhere on the map
     int port_load = 4;                 // Grain an Athenian Trader waits for before making the long walk to the port
     // Theban timber: an Athenian Trader fetches it from a Sawmill; a Workshop that has it gets two Arms from a batch.
     int timber_price = 12;             // what Athens pay Thebes per wood
@@ -34,7 +33,6 @@ struct AthensConfig {
     float ration_s_per_grain = 12.0f;
     float ration_cap_s = 120.0f;
     int ration_heal = 2;               // health a second for every Theban unit while fed
-    float guard_reach = 9.0f;          // unless an Athenian fighter is this close to it
     int farm_price = 5;                // Bronze a Thebes Trader pays per Grain at an Athenian Farm (Athens keeps it)
     int arm_price = 22;                // Bronze a Theban pays per Arm at a Workshop
     int theban_arms_cap = 6;           // Arms a Theban can hold

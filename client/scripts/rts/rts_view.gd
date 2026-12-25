@@ -27,7 +27,7 @@ const GOD_ACTS := {
 	1: "The gods lame everyone", 2: "The gods curse the harvest: everyone earns less",
 	3: "Market fever: shop prices are up", 4: "The gods shake the earth", 5: "The gods summon a beast",
 	6: "The gods still all work", 7: "The gods rouse the beasts", 8: "The gods wake the Minotaur",
-	9: "A plague: every unit is hurt", 10: "The gods seal the shrines", 11: "The gods take aim: a bolt is falling",
+	10: "The gods seal the shrines", 11: "The gods take aim: a bolt is falling",
 	15: "A Giant descends", 16: "A Giant goes hunting",
 	19: "The earth heaves: a crag is rising", 20: "The gods loose a river", 21: "The gods cleave the mountain", 22: "The gods turn the Labyrinth", 23: "The gods are opening the ground: clear the circle",
 	17: "A whisper sounds in the Labyrinth", 18: "A whisper sounds in the Labyrinth",
@@ -37,7 +37,6 @@ const KIND_RADIUS := {9: 0.5, 1: 0.4, 2: 0.55, 3: 0.8, 4: 0.4, 5: 0.4, 6: 0.5, 7
 const OWN_COLOR := Color(0.62, 0.35, 0.85)
 const ENEMY_COLOR := Color(0.85, 0.15, 0.12)
 const ContextMenuScript := preload("res://scripts/rts/context_menu.gd")
-const BUILD_COST := 90
 const BUILD_RANGE_M := 30.0   # a new field must be this close to one of our fields or units
 const MAX_FIELDS := 4
 const MAX_AGORAS := 3   # AthensConfig::max_agoras (game/include/gorgo/game/athens.h)
@@ -101,7 +100,6 @@ var asset_files := {}   # entity name -> absolute file path
 var model_cache := {}   # entity name -> Node3D (template) or null
 var _setup_done := false
 var _world := {}
-var _last_toast := ""
 var _focused_once := false
 var driver
 var build_mode := false
