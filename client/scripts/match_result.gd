@@ -40,6 +40,9 @@ func _ready() -> void:
 	col.add_child(_rows)
 	_line(col, UiKit.FONT_SMALL).text = "The next match starts in a few seconds."
 	Net.world_updated.connect(_refresh)
+	Net.new_match.connect(func() -> void:  # no world comes to the menu to take the card down
+		_card.visible = false
+		_shown = "")
 
 
 ## "deeds 80 · trade 12 · events 6 (2 events won)": only what a side has.
@@ -109,8 +112,6 @@ func _refresh(_w: Variant = null) -> void:
 	for i in SIDES.size():
 		var s: Array = SIDES[i]
 		var score := int(m.get(s[1], 0))
-		if score <= 0 and me != int(s[2]) and s[1] != "sparta" and s[1] != "thebes":
-			continue  # a seat nobody took
 		var col := GOLD if winner == int(s[2]) else Color.WHITE
 		_rows.add_child(UiKit.label(str(s[0]) + (" (you)" if playing and me == int(s[2]) else ""), 20, col))
 		var bar := ProgressBar.new()

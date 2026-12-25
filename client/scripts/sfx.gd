@@ -69,6 +69,7 @@ func _ready() -> void:
 	Net.event_received.connect(_on_event)
 	Net.command_result.connect(_on_command_result)
 	Net.world_updated.connect(_on_world)
+	Net.new_match.connect(_forget_match)
 	_synth = (get_script() as GDScript).new()  # its own: the noise generator is not to be shared between threads
 	_synth._rng.seed = 90210
 	_maker = Thread.new()
@@ -122,6 +123,24 @@ func set_enabled(on: bool) -> void:
 		_ambience.stop()
 		for p in _players:
 			(p as AudioStreamPlayer).stop()
+
+
+## A new world counts its ticks from nothing and hands out the same ids again: what was remembered of the old one would
+## sound things that never happened, and silence the birds and beasts for as long as the last match ran.
+func _forget_match() -> void:
+	_last_tick = -1
+	_prev_obj.clear()
+	_winding.clear()
+	_fireballs.clear()
+	_bull_mode = 0
+	_was_airborne = false
+	_step_t = 0.0
+	_hoof_t = 0.0
+	_drum_t = 0.0
+	_bird_t = 4.0
+	_growl_t = 1.0
+	_oink_t = 1.0
+	_ambience.stop()  # the wind starts again with the next world
 
 
 # ---- playing ------------------------------------------------------------------------------

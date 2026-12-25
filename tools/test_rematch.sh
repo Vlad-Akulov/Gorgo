@@ -21,7 +21,7 @@ for seat in "${seats[@]}"; do
     "$BUILD/game/gorgo_client_bridge" --server "127.0.0.1:$PORT" > /tmp/gorgo_bridge.log 2>&1 & B=$!
     sleep 0.5
     timeout 200 "$GODOT" --path client --rendering-driver opengl3 -s res://tests/e2e_rematch.gd -- "$seat" > "/tmp/rematch_$seat.log" 2>&1 || status=1
-    grep -E "^FAIL|rematches|SCRIPT ERROR|Parse Error" "/tmp/rematch_$seat.log" | sort | uniq -c || { echo "$seat: no result (see /tmp/rematch_$seat.log)"; status=1; }
+    grep -E "^FAIL|^card:|rematches| then |SCRIPT ERROR|Parse Error" "/tmp/rematch_$seat.log" | sort | uniq -c || { echo "$seat: no result (see /tmp/rematch_$seat.log)"; status=1; }
     grep -qE "SCRIPT ERROR|Parse Error" "/tmp/rematch_$seat.log" && status=1
     kill $B $S 2>/dev/null; wait $B $S 2>/dev/null
 done
