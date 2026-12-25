@@ -46,7 +46,8 @@ if (-not [Gorgo.Win]::PostMessage(`$window, 0x10, [IntPtr]::Zero, [IntPtr]::Zero
 $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($closer))
 $c = Start-Process powershell -ArgumentList '-NoProfile', '-EncodedCommand', $encoded -PassThru -Wait -WindowStyle Hidden
 Write-Host "server window: $(Get-Content $seen -ErrorAction SilentlyContinue)"
-if ($c.ExitCode -ne 0) { Stop-Process -Id $p.Id -Force; Fail "could not close the server's window (step $($c.ExitCode))" }
+# Closing a console ends everything attached to it, the closer too, so only its own three failures mean anything.
+if ($c.ExitCode -in 2, 3, 4) { Stop-Process -Id $p.Id -Force; Fail "could not close the server's window (step $($c.ExitCode))" }
 if (-not $p.WaitForExit(10000)) { Stop-Process -Id $p.Id -Force; Fail 'closing the window did not end the server' }
 if ($p.ExitCode -ne 0) { Fail ('closing the window cut the server off (exit code 0x{0:X8}) before it told anyone' -f $p.ExitCode) }
 Expect-Gone 'after the window was closed'
