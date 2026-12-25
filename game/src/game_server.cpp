@@ -489,7 +489,7 @@ void GameServer::publish() {
         NodeState s;
         s.x_cm = to_cm(site.pos.x), s.y_cm = to_cm(site.pos.y);
         s.owner = kObjScenery;
-        s.progress = uint8_t(site.watcher == kNobody ? 0 : site.watcher + 1);
+        s.progress = uint8_t(site.watcher == kNoWatcher ? 0 : site.watcher + 1);
         s.reserved[0] = uint8_t(site.kind);
         s.reserved[1] = uint8_t(std::clamp(int(std::ceil(site.rest / 2.0f)), 0, 255));
         s.pack(out);
@@ -962,7 +962,7 @@ bool GameServer::interested(uint16_t client, const net::EntityInfo& e) const {
     // A climbed watch-tower (scenery.cpp) shows its side everything far round it; cities not at war share the view.
     const float tower_m = mine == Faction::Sparta ? config_.sim.scenery.spartan_view_m : config_.sim.scenery.view_m;
     for (const Site& s : sim_->sites()) {
-        if (s.watcher == kNobody || distance(s.pos, v.pos) > tower_m) continue;
+        if (s.watcher == kNoWatcher || distance(s.pos, v.pos) > tower_m) continue;
         const Faction theirs_eye = sim_->player(s.watcher)->faction;
         const bool shared = (mine == Faction::Thebes || mine == Faction::Athens) && (theirs_eye == Faction::Thebes || theirs_eye == Faction::Athens) && !rival_city(peer.player, s.watcher);
         if (s.watcher == peer.player || shared) return true;

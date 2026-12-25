@@ -210,7 +210,7 @@ struct SceneryConfig {
 };
 
 enum class SiteKind : uint8_t { Village = 0, Tower = 1, Ruin = 2 };
-inline constexpr uint8_t kNobody = 255;
+inline constexpr uint8_t kNoWatcher = 255;
 // The value of an Event::Type::SceneryFound: the SiteKind, and what was got above it.
 inline constexpr int scenery_value(SiteKind k, int got) { return int(k) | (got << 4); }
 
@@ -222,7 +222,7 @@ struct Site {
     float rest = 0;               // seconds until it has something again
     float climb = 0;              // a tower: seconds someone has been climbing
     float view_left = 0;          // ... and seconds left of the view
-    uint8_t watcher = kNobody;    // ... whose it is
+    uint8_t watcher = kNoWatcher;    // ... whose it is
     std::vector<uint32_t> on;     // who was there last tick: only stepping in counts
 };
 

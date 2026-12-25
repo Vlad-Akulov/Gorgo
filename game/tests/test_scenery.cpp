@@ -79,11 +79,11 @@ TEST(scenery_a_climbed_tower_gives_its_side_the_view_for_a_while) {
     Rig r;
     r.unit(r.th, r.site(SiteKind::Tower).pos + Vec2{3.0f, 0.0f});
     r.run(1.0);
-    CHECK(r.site(SiteKind::Tower).watcher == kNobody);  // still climbing
+    CHECK(r.site(SiteKind::Tower).watcher == kNoWatcher);  // still climbing
     r.run(3.0);
     CHECK(r.site(SiteKind::Tower).watcher == r.th);
     r.run(double(r.sim->config().scenery.view_s) + 1.0);
-    CHECK(r.site(SiteKind::Tower).watcher == kNobody);
+    CHECK(r.site(SiteKind::Tower).watcher == kNoWatcher);
 }
 
 TEST(scenery_the_broken_gate_cuts_harm) {

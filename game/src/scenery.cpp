@@ -45,7 +45,7 @@ void Sim::tick_scenery(float dt) {
     for (Site& s : sites_) {
         s.rest = std::max(0.0f, s.rest - dt);
         s.view_left = std::max(0.0f, s.view_left - dt);
-        if (s.view_left <= 0) s.watcher = kNobody;
+        if (s.view_left <= 0) s.watcher = kNoWatcher;
         std::vector<uint32_t> now;
         std::vector<std::pair<uint32_t, uint8_t>> here;  // {who, whose}: units first, then the Spartan
         for (const auto& [id, u] : units_)
