@@ -4,6 +4,7 @@
 #include <set>
 #include <vector>
 
+#include "gorgo/game/maze_host.h"
 #include "gorgo/game/bots.h"
 #include "gorgo/game/schema.h"
 #include "gorgo/game/sim.h"
@@ -244,8 +245,12 @@ TEST(the_builders_road_is_paid_for_in_wood_and_refunds_the_dead) {
     CHECK_EQ(sim.posts().size(), posts + 1);
     const uint32_t runner = sim.spawn_unit_for_tests(1, UnitKind::Runner, site);
     const double silver = sim.player(1)->bronze;
+    const MazeHost host{1, 0, true};
+    sim.set_maze(host.map(), {});
+    sim.open_hades(site);
     sim.damage_unit_for_tests(runner, 10000, 0);
     CHECK(sim.player(1)->bronze > silver);
+    CHECK(sim.shades().empty());  // Hades lets them go: none waits below to be sold back
 }
 
 TEST(three_brutes_buy_ballistas_that_reach_twice_as_far) {
@@ -649,8 +654,12 @@ TEST(the_sown_give_nothing_back_when_they_fall) {
         if (u.sown) sown = id;
     CHECK(sown != 0);
     const double silver = t.sim.player(1)->bronze;
+    const MazeHost host{1, 0, true};
+    t.sim.set_maze(host.map(), {});
+    t.sim.open_hades({80.0f, 80.0f});
     t.sim.damage_unit_for_tests(sown, 10000, 2);
     CHECK_EQ(t.sim.player(1)->bronze, silver);
+    CHECK(t.sim.shades().empty());  // nothing was paid for him, so there is nothing to buy back
 }
 
 TEST(demeters_bounty_runs_the_farms_and_forges_with_nobody_there) {
@@ -872,5 +881,21 @@ TEST(selenes_moonstone_gives_whoever_claims_it_a_bar) {
         sim.tick();
         CHECK(sim.world_events().back().claimed);
         CHECK_EQ(sim.player(claimant)->adamant, before + 1);
+    }
+}
+
+TEST(no_river_runs_under_an_old_building_the_gate_or_the_port) {
+    SimConfig cfg;
+    cfg.world_events.first_s = 1000.0f;
+    for (uint32_t seed = 1; seed <= 20; ++seed) {
+        cfg.weapon_seed = seed;
+        Sim sim(load_map(), cfg);
+        sim.add_player(Faction::Sparta, "a", false);
+        sim.add_player(Faction::Thebes, "b", false);
+        sim.begin_match();
+        sim.start_world_event(WorldEventKind::PoseidonWrath);
+        for (int t = 0; t < int((cfg.world_events.flood_warn_s + 1.0f) * 60.0f); ++t) sim.tick();
+        const GameMap& m = sim.map();
+        for (const Vec2 p : sim.scenery_places()) CHECK(m.walkable(p));
     }
 }

@@ -53,10 +53,11 @@ void GameClient::update(double now) {
             joined_sent_ = false;
             retry_at_ = now + 0.5;
             // A clean goodbye from the server (a new match) is not a problem.
-            if (ev.reason == net::DisconnectReason::TimedOut) problem_ = LinkProblem::Lost;
+            if (ev.reason == net::DisconnectReason::TimedOut && problem_ != LinkProblem::HostClosed) problem_ = LinkProblem::Lost;
             else if (ev.reason == net::DisconnectReason::WrongVersion) problem_ = LinkProblem::WrongVersion;
             else if (ev.reason == net::DisconnectReason::Denied) problem_ = LinkProblem::ServerFull;
-            else if (ev.reason == net::DisconnectReason::ConnectTimedOut && problem_ != LinkProblem::Lost) problem_ = LinkProblem::NoAnswer;
+            else if (ev.reason == net::DisconnectReason::ConnectTimedOut && problem_ != LinkProblem::Lost && problem_ != LinkProblem::HostClosed)
+                problem_ = LinkProblem::NoAnswer;
         } else {
             problem_ = LinkProblem::None;
         }
@@ -174,6 +175,9 @@ void GameClient::on_reliable(const std::vector<uint8_t>& m) {
             break;
         case DownMessage::Denied:
             denied_ = decode_denied(m);
+            break;
+        case DownMessage::Closing:
+            problem_ = LinkProblem::HostClosed;
             break;
         case DownMessage::Seats:
             if (auto s = decode_seats(m)) seats_ = std::move(*s);

@@ -80,6 +80,7 @@ var _banner_state := -1  # where the Spartan's next Standard is, to say so when 
 var _icon: Button    # the event's symbol; its pop-up says what it is and what your seat can do about it
 var _about := {}     # what that pop-up says
 var warning_up := false  # a god power's warning is on screen (god_fx.gd): only urgent news shows beside it
+var warning_top := 130.0  # where that warning stands, clear of what is above it
 var _cue: Label        # news: what another seat just did to you. Never more than one line; the next ones wait their turn
 var _cue_t := 0.0
 var _cue_rank := 0      # URGENT news is shown at once and nothing talks over it
@@ -133,6 +134,29 @@ func _ready() -> void:
 	Net.event_received.connect(_on_event)
 	Net.world_updated.connect(_refresh)
 	Net.world_updated.connect(_watch_the_end)
+	Net.new_match.connect(_forget_match)
+
+
+## This node outlives the match and the seat: nothing seen in one is news, or still on screen, in the next.
+func _forget_match() -> void:
+	active = 0
+	warning_up = false  # (the view that would have taken its warning down may be gone)
+	fires_lit = false
+	banners_up = false
+	_claimed.clear()
+	_told_standard = false
+	_banner_state = -1
+	_relic = []
+	_sites_said.clear()
+	_stretch.clear()
+	_works.clear()
+	_works_tick = -1
+	_hydra_seen = 1
+	_hydra_tick = 0
+	_took_ms = -100000
+	_banner.visible = false
+	_fires.visible = false
+	clear_cues()
 
 
 ## The build towards a finish: who is close to winning, and when the clock is nearly out. Each is said once a match.
@@ -610,12 +634,31 @@ func _process(dt: float) -> void:
 		_trade.modulate.a = clampf(_trade_t / 0.6, 0.0, 1.0)
 		if _trade_t <= 0.0:
 			_trade.visible = false
+	_stack_top()
 	# A god's warning has the top of the view: ordinary news steps out of its way, urgent news moves under it.
-	_cue.offset_top = 166.0 if warning_up else 136.0
 	if warning_up:
 		_trade.modulate.a = 0.0
 		if _cue_rank < URGENT:
 			_cue.modulate.a = 0.0
+
+
+## One thing under another down the middle of the top: the bar (and a town's first orders), the watch-fire line, the
+## event's symbol, a god's warning (god_fx.gd), then the news.
+func _stack_top() -> void:
+	var y := 44.0
+	for c: Control in get_tree().get_nodes_in_group("top_middle"):
+		if c.is_visible_in_tree():
+			y = maxf(y, c.get_global_rect().end.y)
+	y += 4.0
+	_fires.offset_top = y
+	if _fires.visible:
+		y += _fires.get_combined_minimum_size().y
+	_banner.offset_top = y
+	if _banner.visible:
+		y += _banner.get_combined_minimum_size().y
+	warning_top = maxf(130.0, y + 4.0)
+	_cue.offset_top = warning_top + 40.0 if warning_up else maxf(136.0, y + 8.0)
+	_trade.offset_top = _cue.offset_top + 30.0
 
 
 ## The Hydra's waking is news to every seat: a roar, and one line saying which way it lies.

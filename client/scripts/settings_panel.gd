@@ -63,6 +63,24 @@ func _ready() -> void:
 		Settings.window_size = "" if i == 0 else Settings.WINDOW_SIZES[i - 1]
 		Settings.apply_window())
 	_row(col, "Window size", sizes)
+	var menus := OptionButton.new()
+	menus.name = "MenuSize"
+	for s in Settings.MENU_SIZES:
+		menus.add_item("%d%%" % roundi(s * 100.0))
+	menus.selected = Settings.MENU_SIZES.find(Settings.menu_size)
+	var row := _row(col, "Menu size", menus)
+	var fits := UiKit.label("", UiKit.FONT_SMALL, UiKit.MUTED)
+	row.add_child(fits)
+	var say := func() -> void:
+		var room := Net.ui_scale(Vector2(get_tree().root.size), Settings.menu_size)
+		fits.text = "" if is_equal_approx(room, Settings.menu_size) else "this window fits %d%%" % floori(room * 100.0)
+	menus.item_selected.connect(func(i: int) -> void:
+		Settings.menu_size = Settings.MENU_SIZES[i]
+		Net.fit_window()
+		say.call())
+	get_tree().root.size_changed.connect(say)
+	tree_exiting.connect(func() -> void: get_tree().root.size_changed.disconnect(say))
+	say.call()
 
 	var done := Button.new()
 	done.text = "Done (Esc)"

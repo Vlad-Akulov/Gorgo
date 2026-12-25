@@ -33,6 +33,8 @@ void Sim::open_hades(Vec2 mouth) {
 
 void Sim::add_shade(const Unit& u) {
     if (u.owner >= players_.size() || in_hades(u.pos)) return;
+    // The sown cost nothing, so there is nothing to buy back; and under Hades' Commission he lets that city's dead go.
+    if (u.sown || blessed(u.owner, PactBoon::Builders)) return;
     const Faction f = players_[u.owner].faction;
     if ((f != Faction::Thebes && f != Faction::Athens) || is_hired(u.kind)) return;
     if (shades_.size() >= kShadesMax) {

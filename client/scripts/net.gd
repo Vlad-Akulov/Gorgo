@@ -5,7 +5,7 @@ extends Node
 signal world_updated
 signal event_received(ev: Dictionary)
 signal welcome_received(w: Dictionary)
-signal new_match  # the welcome names another match than the one we were in: drop what belongs to the old one
+signal new_match  # another match than the one we were in, or none (the menu is up): drop what belongs to the old one
 signal status_changed(s: Dictionary)
 signal seats_changed(seats: Dictionary)  # in the menu: faction number (as text) -> "bot", "player" or "held"
 signal command_result(r: Dictionary)
@@ -14,7 +14,7 @@ signal pocket_arena_received(a: Dictionary)
 signal pocket_state_received(s: Dictionary)
 signal maze_received(m: Dictionary)
 
-const BRIDGE_VERSION := 34  # game/src/bridge/bridge_json.h kBridgeVersion
+const BRIDGE_VERSION := 35  # game/src/bridge/bridge_json.h kBridgeVersion
 const BRIDGE_PORT := 7101  # we send here (override: --bridge-port=N)
 const LISTEN_PORT := 7102  # the bridge sends here (override: --listen-port=N)
 
@@ -82,6 +82,7 @@ func start_lobby() -> void:
 	maze = {}
 	status = {"connected": false}
 	interp.clear()
+	new_match.emit()
 	UiKit.set_seat(get_tree().root, 0)
 	_listen()
 	_send({"t": "lobby"})
@@ -188,19 +189,23 @@ func _notification(what: int) -> void:
 		_send({"t": "lobby"})
 
 
-## The screens are laid out for 1280 x 720: a smaller window shrinks them to fit instead of cutting panels off.
-static func ui_scale(window: Vector2) -> float:
-	return clampf(minf(window.x / 1280.0, window.y / 720.0), 0.4, 1.0)
+## The screens are laid out for 1280 x 720: a smaller window shrinks them to fit instead of cutting panels off. `asked` is
+## the Menu size the player picked: a bigger one is given only as far as 1280 x 720 of it still fits.
+static func ui_scale(window: Vector2, asked := 1.0) -> float:
+	return clampf(minf(window.x / 1280.0, window.y / 720.0), 0.4, asked)
 
 
-func _fit_window() -> void:
+func fit_window() -> void:
 	var root := get_tree().root
-	root.content_scale_factor = ui_scale(Vector2(root.size))
+	var settings := root.get_node_or_null("Settings")  # (not there yet while this node starts; it calls again once read)
+	var factor := ui_scale(Vector2(root.size), 1.0 if settings == null else float(settings.menu_size))
+	if not is_equal_approx(root.content_scale_factor, factor):  # (setting it says the size changed, which calls this)
+		root.content_scale_factor = factor
 
 
 func _ready() -> void:
-	get_tree().root.size_changed.connect(_fit_window)
-	_fit_window()
+	get_tree().root.size_changed.connect(fit_window)
+	fit_window()
 	UiKit.install(get_tree().root)  # one theme for every screen
 	var layer := CanvasLayer.new()
 	layer.layer = 100
@@ -349,6 +354,8 @@ func link_text(seat: String) -> String:
 			return "The server is a different version of the game: pull and rebuild both"
 		"lost":
 			return "Lost the server. Reconnecting..."
+		"host_closed":
+			return "The host closed the game"
 		"server_full":
 			return "The server is full. Retrying..."
 	return "Connecting to the server..." if status.has("t") else "Waiting for the bridge (start it with tools/play.sh)..."

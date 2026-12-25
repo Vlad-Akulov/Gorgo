@@ -24,7 +24,9 @@ const NAMES := ["throw", "hit", "kill", "hurt", "rattle", "screech", "snatch", "
 	"athens_order", "hero_down", "respawn", "palladium", "event_horn", "horn", "lament", "fanfare", "pick", "bell", "triumph", "roar", "shimmer", "omen", "thunder", "quake", "torrent",
 	"godpower", "coins", "alarm", "whoosh", "thud", "swish", "tick", "buzz", "beast_hurt", "beast_die", "beast_roar", "hydra_roar", "hydra_hiss", "hydra_sear", "hydra_regrow", "beacon_lit",
 	"step", "howl", "rain", "tower", "fireball", "fireburst", "wallbreak", "oink", "squeal", "gorgon", "petrify", "moan", "bones", "revel", "wildfire", "gale", "ore", "anvil", "ignite",
-	"snuff", "ship", "loss", "great_begun", "great_done", "crackle", "blizzard", "plague", "truce", "oathbreak", "wind"]
+	"snuff", "ship", "loss",
+	"standard_dock", "standard_fall", "bless_ares", "bless_athena", "bless_apollo", "bless_hermes", "bless_artemis", "riddle", "riddle_lost",
+	"village", "watchtower", "temple", "altar_gift", "race_stone", "race_touch", "race_won", "race_fail", "great_begun", "great_done", "crackle", "blizzard", "plague", "truce", "oathbreak", "wind"]
 var _cache: Dictionary = {}
 var _maker: Thread
 var _synth: Node
@@ -37,6 +39,8 @@ var _last_play: Dictionary = {}   # name -> msec, so a crowd cannot stack one so
 var _chimed := -100000            # msec of the last announcement sound
 const CHIMES := ["event_horn", "triumph", "gong", "shimmer", "godpower", "bell", "great_begun", "great_done", "oathbreak", "palladium"]
 const CHIME_GAP_MS := 2000
+const BLESSINGS := ["bless_ares", "bless_athena", "bless_apollo", "bless_hermes", "bless_artemis"]  # in the order of Holy.GODS
+const BUILDINGS := ["village", "watchtower", "temple"]  # by SiteKind (scenery.gd VILLAGE, TOWER, RUIN)
 const GAP_MS := 45  # the least time between two of one sound; longer for the big ones below, so a crowd of them stays a sound
 const GAPS := {"tower": 130, "fireball": 150, "fireburst": 180, "wallbreak": 400, "anvil": 800, "ignite": 800, "snuff": 800, "ore": 600, "ship": 1500, "loss": 800, "oink": 250}
 var _prev_obj: Dictionary = {}    # objective id -> [kind, hp, hidden, flag]
@@ -50,6 +54,7 @@ var _drum_t := 0.0
 var _winding: Dictionary = {}   # ids gathering themselves to rush, so each cries once
 var _hoof_t := 0.0
 var _bull_mode := 0             # the Minotaur's last mode (nav.h: 0 patrol, 1 track, 2 charge, 3 stunned)
+var _docked: Dictionary = {}     # row ids of Standards already heard arriving at the dock
 var _fireballs: Dictionary = {}  # projectile ids of the Hydra's fire in flight: they burst, where a javelin thuds
 var _oink_t := 0.0
 var _log := OS.get_environment("GORGO_SFX_LOG") != ""   # set it to print every sound played
@@ -69,6 +74,7 @@ func _ready() -> void:
 	Net.event_received.connect(_on_event)
 	Net.command_result.connect(_on_command_result)
 	Net.world_updated.connect(_on_world)
+	Net.new_match.connect(_forget_match)
 	_synth = (get_script() as GDScript).new()  # its own: the noise generator is not to be shared between threads
 	_synth._rng.seed = 90210
 	_maker = Thread.new()
@@ -122,6 +128,25 @@ func set_enabled(on: bool) -> void:
 		_ambience.stop()
 		for p in _players:
 			(p as AudioStreamPlayer).stop()
+
+
+## A new world counts its ticks from nothing and hands out the same ids again: what was remembered of the old one would
+## sound things that never happened, and silence the birds and beasts for as long as the last match ran.
+func _forget_match() -> void:
+	_last_tick = -1
+	_prev_obj.clear()
+	_winding.clear()
+	_fireballs.clear()
+	_docked.clear()
+	_bull_mode = 0
+	_was_airborne = false
+	_step_t = 0.0
+	_hoof_t = 0.0
+	_drum_t = 0.0
+	_bird_t = 4.0
+	_growl_t = 1.0
+	_oink_t = 1.0
+	_ambience.stop()  # the wind starts again with the next world
 
 
 # ---- playing ------------------------------------------------------------------------------
@@ -211,9 +236,23 @@ func _on_event(ev: Variant) -> void:
 		"match_over":  # a fanfare for the winner (and for a watcher); the losers hear it go the other way
 			var lost := value != 0 and value != int(Net.me_faction) and int(Net.me_faction) in [1, 2, 4, 5, 8]
 			play("lament" if lost else "fanfare", null, 2.0)
-		"mine_changed": play("pick", at)
+		"mine_changed":  # (a watch-fire's cue too: value 1 lit, which the beacon itself sounds; 2 put out)
+			if value == 2:
+				play("snuff", at)
+			elif value != 1:
+				play("pick", at)
+		"blessing": _for_side(ev, BLESSINGS[clampi(value, 0, 4)], at, -3.0)
+		"riddle":  # solved by you, or taken from under you
+			var mine := int(ev.get("b", -1)) == Net.me_player
+			_for_side(ev, "riddle" if mine else "riddle_lost", at, -2.0)
+		"scenery":  # the low four bits say which building; the rest of that event's kinds are sales
+			if (value & 15) < BUILDINGS.size():
+				_for_side(ev, BUILDINGS[value & 15], at, -4.0)
 		"shrine_taken": play("bell", at, 1.0)
-		"objective_done": play("triumph", at)
+		"objective_done":
+			var row: Array = _prev_obj.get(int(ev.get("a", 0)), [])
+			if row.is_empty() or int(row[0]) != 3:  # the riddle stones have their own
+				play("triumph", at)
 		"war_cry": play("roar", at, 2.0)
 		"god_power":
 			var power := int(ev.get("a", 0))
@@ -289,6 +328,14 @@ func _on_event(ev: Variant) -> void:
 					4, 5: play("loss", null, -3.0)
 
 
+## Yours is heard wherever you are looking; another's only from near where it happened, and more softly.
+func _for_side(ev: Dictionary, name: String, at: Variant, gain_db: float) -> void:
+	if int(ev.get("b", -1)) == Net.me_player:
+		play(name, null, gain_db)
+	else:
+		play(name, at, gain_db - 4.0)
+
+
 ## The raw ore's and the sacred fire's news (gorgo::game::OreStep), for whoever the line of news is for: the steps that
 ## are yours (`mine`), and those told to your side. Everyone else hears nothing of it.
 func _adamant(step: int, mine: bool, value: int) -> void:
@@ -341,6 +388,7 @@ func _on_world() -> void:
 	var tick := int(w.get("tick", 0))
 	if tick == _last_tick:
 		return
+	var first := _last_tick < 0  # what already stands in the first world has not just happened
 	var dt := 0.0 if _last_tick < 0 else float(tick - _last_tick) / float(maxi(Net.tick_hz, 1))
 	_last_tick = tick
 	_start_ambience()
@@ -353,6 +401,14 @@ func _on_world() -> void:
 		var hidden := (int(o[5]) & 1) != 0 if kind == 1 else int(o[5]) != 0
 		seen[id] = true
 		var prev: Array = _prev_obj.get(id, [])
+		if kind == 33 and o.size() > 6:  # schema.h kObjBanner: o[5] 2 waiting at the dock, 4 fallen; o[6] whose
+			var state := int(o[5])
+			if state == 2 and not _docked.has(id):
+				_docked[id] = true
+				if not first:
+					_for_side({"b": int(o[6])}, "standard_dock", at, -3.0)
+			elif state == 4 and not first and (prev.is_empty() or int(prev[3]) != 4):
+				_for_side({"b": int(o[6])}, "standard_fall", at, -1.0)
 		if not prev.is_empty():
 			match kind:
 				1:   # a beast: hurt when its hp falls, gone when it hides
@@ -366,6 +422,20 @@ func _on_world() -> void:
 				6:   # a beacon: the flag is 1 when lit
 					if int(o[5]) == 1 and int(prev[3]) != 1:
 						play("beacon_lit", at, 1.0)
+				35:  # Ares' altar: o[5] counts the gifts, each dearer than the last
+					if int(o[5]) > int(prev[3]):
+						play("altar_gift", at, 0.0, 1.08 - 0.08 * int(o[5]))
+				36:  # Hermes' race: o[5] the lit stone plus one (10: won, 0: dark), o[6] how many are touched
+					var lit := int(o[5])
+					var was := int(prev[3])
+					if lit == 10 and was != 10:
+						play("race_won", at)
+					elif o.size() > 6 and int(o[6]) > int(prev[4]):
+						play("race_touch", at, -2.0, 1.0 + 0.06 * int(o[6]))
+					elif lit > 0 and was == 0:
+						play("race_stone", at)
+					elif lit == 0 and was > 0 and was < 10:
+						play("race_fail", at)
 				17:  # a Labyrinth shrine: it goes dark as it answers the Spartan
 					if int(o[5]) == 1 and int(prev[3]) == 0:
 						play("bell", at, 1.0)
@@ -1001,6 +1071,93 @@ func _build(name: String) -> AudioStreamWAV:
 			_bell(b, 0.0, 156.0, 0.5, 3.2)
 			_noise(b, 0.0, 0.2, 0.6, 0.6, 18.0, 0.0)
 			_tone(b, 0.15, 0.8, 233.0, 175.0, 0.35, 2, 2.5)
+		"standard_dock":  # the Standard ashore: a crate set down and two calls of a bronze horn
+			b = _buf(1.3)
+			_tone(b, 0.0, 0.2, 110.0, 55.0, 0.7, 0, 16.0)
+			_noise(b, 0.0, 0.08, 0.5, 0.3, 35.0, 0.0)
+			_tone(b, 0.18, 0.3, 196.0, 196.0, 0.4, 1, 3.0)
+			_tone(b, 0.5, 0.7, 294.0, 294.0, 0.45, 1, 2.5)
+		"standard_fall":  # the pole striking the ground, and its bronze ringing lower
+			b = _buf(1.2)
+			_noise(b, 0.0, 0.12, 0.7, 0.4, 25.0, 0.0)
+			_tone(b, 0.0, 0.25, 120.0, 50.0, 0.7, 0, 14.0)
+			_bell(b, 0.03, 620.0, 0.4, 7.0)
+			_bell(b, 0.24, 415.0, 0.35, 5.0)
+		"bless_ares":    # two war-drum strokes and blades crossed
+			b = _buf(1.1)
+			for i in 2:
+				_tone(b, 0.25 + 0.2 * i, 0.3, 95.0, 55.0, 0.8, 0, 11.0)
+			_noise(b, 0.65, 0.06, 0.5, 0.8, 50.0, 0.0)
+			_bell(b, 0.65, 1040.0, 0.3, 7.0)
+		"bless_athena":  # her owl, then a clear note of bronze
+			b = _buf(1.5)
+			_tone(b, 0.25, 0.18, 420.0, 390.0, 0.45, 0, 4.0)
+			_tone(b, 0.5, 0.35, 420.0, 360.0, 0.45, 0, 4.0)
+			_bell(b, 0.85, 784.0, 0.3, 5.0)
+		"bless_apollo":  # a run up his lyre
+			b = _buf(1.4)
+			var strings := [392.0, 494.0, 587.0, 784.0]
+			for i in strings.size():
+				_tone(b, 0.25 + 0.11 * i, 0.6, strings[i], strings[i], 0.65, 1, 7.0)
+		"bless_hermes":  # winged sandals: quick beats climbing
+			b = _buf(1.0)
+			for i in 7:
+				_noise(b, 0.25 + 0.065 * i, 0.05, 0.4, 0.3 + 0.08 * i, 30.0, 0.01)
+				_tone(b, 0.25 + 0.065 * i, 0.08, 500.0 + 110.0 * i, 600.0 + 110.0 * i, 0.22, 0, 20.0)
+		"bless_artemis":  # a hunting horn's call and a bowstring
+			b = _buf(1.4)
+			_tone(b, 0.25, 0.25, 349.0, 349.0, 0.7, 1, 2.5)
+			_tone(b, 0.5, 0.6, 523.0, 520.0, 0.75, 1, 2.5)
+			_tone(b, 1.1, 0.2, 240.0, 215.0, 0.7, 1, 16.0)
+		"riddle":        # stone turning in the lock, then three notes up
+			b = _buf(1.6)
+			_noise(b, 0.0, 0.45, 0.45, 0.12, 2.0, 0.08)
+			for i in 3:
+				_bell(b, 0.4 + 0.18 * i, 440.0 * pow(1.335, i), 0.3, 4.0)
+		"riddle_lost":   # the same stone, and the notes going down without you
+			b = _buf(1.4)
+			_noise(b, 0.0, 0.45, 0.45, 0.1, 2.0, 0.08)
+			for i in 3:
+				_tone(b, 0.4 + 0.2 * i, 0.35, 392.0 * pow(0.794, i), 370.0 * pow(0.794, i), 0.4, 0, 6.0)
+		"village":       # a knock at a wooden door and a friendly pluck
+			b = _buf(0.8)
+			for i in 2:
+				_tone(b, 0.13 * i, 0.09, 230.0, 160.0, 0.6, 0, 35.0)
+				_noise(b, 0.13 * i, 0.03, 0.4, 0.4, 70.0, 0.0)
+			_tone(b, 0.32, 0.4, 523.0, 523.0, 0.3, 1, 9.0)
+			_tone(b, 0.42, 0.36, 659.0, 659.0, 0.3, 1, 9.0)
+		"watchtower":    # a ladder creaking and the lookout's short pipe
+			b = _buf(0.9)
+			_tone(b, 0.0, 0.35, 120.0, 175.0, 0.25, 2, 2.0)
+			_noise(b, 0.0, 0.35, 0.2, 0.3, 2.0, 0.1)
+			_tone(b, 0.38, 0.14, 740.0, 740.0, 0.3, 1, 3.0)
+			_tone(b, 0.54, 0.32, 988.0, 988.0, 0.3, 1, 4.0)
+		"temple":        # one soft stroke in an empty hall, with its echo
+			b = _buf(1.8)
+			_bell(b, 0.0, 349.0, 0.35, 3.0)
+			_bell(b, 0.28, 349.0, 0.12, 4.0)
+			_noise(b, 0.0, 1.5, 0.08, 0.06, 1.5, 0.5)
+		"altar_gift":    # Ares takes it: a heart beating twice under a dark stroke of bronze
+			b = _buf(1.3)
+			for i in 2:
+				_tone(b, 0.2 * i, 0.18, 80.0, 48.0, 0.8, 0, 18.0)
+			_bell(b, 0.42, 196.0, 0.45, 4.0)
+		"race_stone":    # a stone lights
+			b = _buf(0.3)
+			_tone(b, 0.0, 0.28, 880.0, 1320.0, 0.35, 0, 9.0)
+		"race_touch":    # touched in time
+			b = _buf(0.18)
+			_tone(b, 0.0, 0.16, 660.0, 990.0, 0.4, 1, 18.0)
+			_noise(b, 0.0, 0.02, 0.35, 0.7, 80.0, 0.0)
+		"race_won":      # Hermes pleased: a quick run to a high bell
+			b = _buf(1.2)
+			for i in 5:
+				_tone(b, 0.07 * i, 0.12, 523.0 * pow(1.189, i), 523.0 * pow(1.189, i), 0.3, 1, 8.0)
+			_bell(b, 0.36, 1319.0, 0.3, 5.0)
+		"race_fail":     # the light goes out: two dull falling notes
+			b = _buf(0.6)
+			_tone(b, 0.0, 0.25, 260.0, 220.0, 0.75, 1, 8.0)
+			_tone(b, 0.2, 0.35, 180.0, 130.0, 0.75, 1, 7.0)
 		"wind":      # a loopable bed: slow-moving low noise
 			b = _buf(6.0)
 			_noise(b, 0.0, 6.0, 0.7, 0.03, 0.0, 0.0)

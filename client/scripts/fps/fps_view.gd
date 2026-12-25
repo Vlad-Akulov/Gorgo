@@ -692,6 +692,7 @@ func _build_hud() -> void:
 	add_child(_shop)
 	_shop.opened.connect(_on_cover.bind(true))
 	_shop.closed.connect(_on_cover.bind(false))
+	MatchResult.cover_changed.connect(_on_cover)  # the result and server-gone cards have buttons to click
 	_whisper = WhisperCue.new()
 	add_child(_whisper)
 	add_child(DealPopup.new())  # pacts: Enter takes one, \ passes
@@ -716,7 +717,8 @@ func _refresh_status() -> void:
 	if Net.fake:
 		_status_label.text = "demo: no server"
 	else:
-		_status_label.text = Net.link_text("the Spartan")
+		# (cut off has its own card, match_result.gd)
+		_status_label.text = "" if MatchResult.CUT_OFF.has(str(Net.status.get("problem", ""))) else Net.link_text("the Spartan")
 
 
 # ---- input ------------------------------------------------------------------------
@@ -735,7 +737,7 @@ func _input(event: InputEvent) -> void:
 
 ## Takes the mouse: locked to the window, or left free where it steers instead (CursorLook).
 func _grab() -> void:
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if Settings.cursor_look else Input.MOUSE_MODE_CAPTURED
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if Settings.cursor_look or MatchResult.is_up() else Input.MOUSE_MODE_CAPTURED
 
 
 ## True while the keys and buttons belong to the hero (not to a menu over the game).
@@ -772,7 +774,7 @@ func _steer(dt: float) -> void:
 
 ## A panel over the game has the mouse.
 func _menu_up() -> bool:
-	return (_help != null and _help.is_open()) or (_relations != null and _relations.is_open()) or (_shop != null and _shop.is_open())
+	return (_help != null and _help.is_open()) or (_relations != null and _relations.is_open()) or (_shop != null and _shop.is_open()) or MatchResult.is_up()
 
 
 ## The relations panel and the trading screen need a free pointer; the lock comes back when they close.
@@ -781,7 +783,7 @@ func _on_cover(open: bool) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		if _intro != null and is_instance_valid(_intro):
 			_intro.dismiss()
-	elif not _args.has("shot") and not _menu_up():
+	elif not _args.has("shot") and not _menu_up() and is_inside_tree():
 		_grab()
 
 

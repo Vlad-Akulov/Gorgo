@@ -82,6 +82,16 @@ void GameServer::reset_match() {
     maze_reset();
 }
 
+void GameServer::announce_closing() {
+    for (uint16_t c = 0; c < peers_.size(); ++c)
+        if (peers_[c].connected) server_.send(c, kChannelReliable, encode_closing());
+}
+
+void GameServer::close() {
+    for (uint16_t c = 0; c < peers_.size(); ++c)
+        if (peers_[c].connected) server_.disconnect(c);
+}
+
 void GameServer::update(double now) {
     now_ = now;
     server_.update(now);

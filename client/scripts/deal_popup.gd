@@ -275,7 +275,8 @@ func _clear_of_maps() -> float:
 	return top
 
 
-## The city's pop-up menus stand in the bottom right and reach high: the pacts move left of one rather than cover it.
+## The panels in the bottom right reach high: the pacts move up clear of one, and only when there is no room left of it
+## (moving left puts them over the news down the middle).
 func _clear_of_menus() -> void:
 	var room := _stack.get_viewport_rect().size.x
 	var right := room - 8.0
@@ -283,6 +284,10 @@ func _clear_of_menus() -> void:
 		var r: Rect2 = menu.get_global_rect()
 		var here := Rect2(room - 8.0 - _stack.size.x, _stack.position.y, _stack.size.x, _stack.size.y)
 		if menu.is_visible_in_tree() and r.intersects(here):
-			right = minf(right, r.position.x - 8.0)
+			var lifted := r.position.y - 8.0 - _stack.size.y
+			if lifted >= 52.0 and _clear_of_maps() <= 150.0:
+				_stack.position.y = minf(_stack.position.y, lifted)
+			else:
+				right = minf(right, r.position.x - 8.0)
 	_stack.offset_left = right - room
 	_stack.offset_right = right - room

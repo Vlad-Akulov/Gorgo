@@ -5,6 +5,7 @@ extends Node
 const IconText := preload("res://scripts/icon_text.gd")
 const PATH := "user://settings.cfg"
 const WINDOW_SIZES := ["1280x720", "1600x900", "1920x1080", "2560x1440"]
+const MENU_SIZES := [1.0, 1.25, 1.5, 2.0]
 
 var path := PATH  # tests point this elsewhere
 const DEFAULT_VOLUME_DB := -4.0
@@ -16,12 +17,14 @@ var pan_speed := 1.0    # multiplies the strategy camera's scroll speed
 var edge_scroll := true
 var fullscreen := false
 var window_size := ""   # "" = leave the window as it was started
+var menu_size := 1.0    # multiplies every menu and line of text, as far as the window has room (net.gd ui_scale)
 
 
 func _ready() -> void:
 	IconText.install()
 	read()
 	apply_window()
+	Net.fit_window()
 
 
 func _exit_tree() -> void:
@@ -40,6 +43,8 @@ func read() -> void:
 	edge_scroll = bool(f.get_value("controls", "edge_scroll", edge_scroll))
 	fullscreen = bool(f.get_value("window", "fullscreen", fullscreen))
 	window_size = str(f.get_value("window", "size", window_size))
+	var asked := float(f.get_value("window", "menu_size", menu_size))
+	menu_size = asked if asked in MENU_SIZES else 1.0
 
 
 func save() -> void:
@@ -52,6 +57,7 @@ func save() -> void:
 	f.set_value("controls", "edge_scroll", edge_scroll)
 	f.set_value("window", "fullscreen", fullscreen)
 	f.set_value("window", "size", window_size)
+	f.set_value("window", "menu_size", menu_size)
 	if f.save(path) != OK:
 		push_warning("Settings: cannot write %s" % path)
 

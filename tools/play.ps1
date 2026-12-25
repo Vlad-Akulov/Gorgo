@@ -121,6 +121,9 @@ if ($stale) {
 }
 
 $started = @()
+# Making this file asks our server to say goodbye and exit. It is named relative to $root: a path through a user
+# folder with letters outside the Windows code page would not reach the server whole.
+$stopFile = "$BuildDir/gorgo_stop_$Port"
 # Runs a program in the background, and says why if it dies at once.
 function Start-Part($name, $path, $arguments) {
     $log = Join-Path $temp "gorgo_$name.log"
@@ -151,6 +154,7 @@ function Show-JoinLine {
 }
 
 $code = 1
+$hosting = $null
 try {
     if ($Join) {
         $server = if ($Join.Contains(':')) { $Join } else { "${Join}:$Port" }
@@ -160,7 +164,9 @@ try {
         if ($Argo) { $serverArgs += '--pocket-demo' }
         if ($Hades) { $serverArgs += '--hades' }
         if ($FreshMaps) { $serverArgs += '--fresh-maps' }
+        $serverArgs += @('--stop-file', "`"$stopFile`"")
         Start-Part 'server' (Find-Built 'gorgo_server') $serverArgs
+        $hosting = $script:started[-1]
         $server = "127.0.0.1:$Port"
         if ($onWindows) { Show-JoinLine }
     }
@@ -174,6 +180,11 @@ try {
         $code = Invoke-Godot $run
     }
 } finally {
+    # Let the server tell the friends on it that the host closed the game, before anything is killed.
+    if ($hosting -and -not $hosting.HasExited) {
+        Set-Content $stopFile 'stop'
+        $null = $hosting.WaitForExit(3000)
+    }
     foreach ($p in $started) { if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force } }
 }
 exit $code

@@ -95,6 +95,10 @@ public:
     // and as many fixed ticks as `now` calls for (at most a few, so that one
     // slow moment cannot turn into a spiral).
     void update(double now);
+    // The host is ending the game. announce_closing() tells everyone why the goodbye is coming; keep calling update() for
+    // a moment so that it arrives, then close() drops them all. A crashed server does neither, and clients keep trying.
+    void announce_closing();
+    void close();
 
     const Sim& sim() const { return *sim_; }
     Sim& sim_for_tests() { return *sim_; }

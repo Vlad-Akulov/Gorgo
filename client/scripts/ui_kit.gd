@@ -104,6 +104,7 @@ static func outlined(l: Label, outline: int = 6) -> Label:
 ## CanvasLayer or a full-rect Control.
 static func top_bar(left: Control, centre: Label, right: Label) -> PanelContainer:
 	var top := PanelContainer.new()
+	top.add_to_group("top_middle")  # the news stacks below it (world_events_hud.gd)
 	var bar := panel_style()
 	bar.border_width_bottom = int(pal().width) + 3   # a heavier accent line under the bar, in the seat's colour
 	top.add_theme_stylebox_override("panel", bar)

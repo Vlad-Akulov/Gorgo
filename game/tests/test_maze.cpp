@@ -712,6 +712,38 @@ TEST(maze_a_bot_spartan_visits_and_gets_out) {
     CHECK(came_back);
 }
 
+// And the rooms where he chooses his risk: over a few visits it gives blood at Ares' altar or runs Hermes' race.
+TEST(maze_a_bot_spartan_tries_the_altar_and_the_race) {
+    MemoryNetwork net;
+    MemoryTransport smem{net, Address::ipv4(10, 0, 0, 1, 7000)}, cmem{net, Address::ipv4(10, 0, 0, 2, 7001)};
+    GameServerConfig cfg;
+    cfg.maze = true;
+    cfg.sim.objectives.beast_count = 0;
+    cfg.sim.objectives.hydra_at = 0;
+    cfg.sim.match_seconds = 3600.0f;  // several visits
+    cfg.sim.kleos_goal = 100000;
+    GameServer server(smem, arena(), cfg);
+    GameClientConfig cc;
+    cc.faction = Faction::Spectator;
+    GameClient client(cmem, cc);
+    double t = 0;
+    client.connect(Address::ipv4(10, 0, 0, 1, 7000), t);
+    const auto step = [&] { t += 1.0 / 60.0, server.update(t), client.update(t); };
+    for (int i = 0; i < 120; ++i) step();
+    Sim& sim = server.sim_for_tests();
+    sim.begin_match();
+    for (size_t i = 1; i < sim.player_count(); ++i) sim.set_bot(uint8_t(i), false);
+    bool gave = false, ran = false;
+    int i = 0;
+    for (; i < 60 * 900 && !(gave && ran); ++i) {
+        step();
+        gave |= server.maze_for_tests()->blood_given() > 0;
+        ran |= server.maze_for_tests()->race_touched() > 0;
+    }
+    CHECK(gave);
+    CHECK(ran);  // (it wins too when it gets there, but this stops at the first stone)
+}
+
 TEST(maze_each_building_is_different_and_keeps_its_gates) {
     MazeHost host(12345, 0);
     const auto gates = host.entrance_positions();
@@ -1148,4 +1180,44 @@ TEST(maze_a_gift_of_blood_costs_health_and_is_carried) {
     const GameServerConfig c;
     CHECK_EQ(r.server->maze_haul(r.hero()).drachma, c.maze_blood_drachma);
     CHECK(sim.heroes().begin()->second.hp < before);
+}
+
+// The stones allow for a slow start: over many buildings, one who sets off half a second late wins, and one who takes a
+// second and a half does not.
+TEST(maze_hermes_race_forgives_half_a_second_and_not_one_and_a_half) {
+    const auto wins = [](float late_s) {
+        int won = 0;
+        for (uint64_t seed = 1; seed <= 40; ++seed) {
+            MazeHost host(seed, 0);
+            host.set_minotaur_alive(false);
+            const Vec2 shift{kMazeWorldX, 0};
+            HeroBody body;
+            body.pos = host.race_pos() - shift;
+            for (int t = 0; t < MazeHost::kRaceStartTicks; ++t) host.step({{1, body.pos + shift, false}});
+            int lit = -1;
+            float since = 0;
+            for (int tick = 0; host.race_stone() >= 0; ++tick, since += 1.0f / 60.0f) {
+                if (lit != host.race_stone()) lit = host.race_stone(), since = 0;
+                const Vec2 goal = host.stone_pos(lit) - shift;
+                Vec2 next = goal;
+                for (const Vec2& at : host.map()->find_path(body.pos, goal, 0.5f))
+                    if (distance(at, body.pos) > 0.8f) {
+                        next = at;
+                        break;
+                    }
+                HeroInput in;
+                if (since >= late_s) {
+                    const float turns = std::atan2(next.y - body.pos.y, next.x - body.pos.x) / 6.2831853f;
+                    in.yaw = uint16_t(int32_t(turns * 65536.0f) & 0xFFFF);
+                    in.move_y = 127;
+                }
+                hero_step(*host.map(), body, in, 1.0f / 60.0f);
+                if (tick % 3 == 2) host.step({{1, body.pos + shift, false}});  // the host runs at 20 Hz
+            }
+            won += host.race_won();
+        }
+        return won;
+    };
+    CHECK_EQ(wins(0.5f), 40);
+    CHECK(wins(1.5f) < 4);
 }
