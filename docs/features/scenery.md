@@ -31,4 +31,4 @@ Three small things so a side with nothing to do somewhere has something (our pic
   the pass about as far to walk from each city, and one south about that far from the Spartan. Never mirrored.
 
 ## Bots
-See seat-bots.md: bots call at villages and temples, and Corinth's at the towers.
+See seat-bots.md: bots call at villages, temples and Labyrinth mouths, and Corinth's at the towers.

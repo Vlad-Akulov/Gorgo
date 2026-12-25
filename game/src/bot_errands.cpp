@@ -98,11 +98,14 @@ void Bot::walk_the_land(Sim& sim, uint8_t player) {
         next_step_ = clock_ + 1.0;
         Vec2 to{};
         float near = 0;
+        bool waits = false;  // a mouth pays only one who stays at it
         if (hand_site_) {
             const Site* s = site(hand_site_);
             if (!s || s->rest > 0) return release();  // somebody has had it
+            waits = s->kind == SiteKind::Mouth;
+            if (waits && p.delve_cd > 0) return release();  // had from another mouth
             to = s->kind == SiteKind::Village ? s->doors.front() : s->pos;
-            near = 1.0f;
+            near = waits ? sim.config().scenery.mouth_radius * 0.5f : 1.0f;
         } else {
             if (sim.riddle_cooldown() > 0 || sim.stones().empty()) return release();
             for (const Stone& s : sim.stones())
@@ -110,18 +113,21 @@ void Bot::walk_the_land(Sim& sim, uint8_t player) {
             near = sim.config().objectives.riddle_stone_radius;
         }
         // Only stepping in counts: one already standing there steps off and comes again.
-        if (distance(u->second.pos, to) <= near) walk(sim, player, hand_, sim.map().nearest_walkable(to + Vec2{0.0f, 7.0f}));
-        else if (u->second.order != Unit::Order::Move || distance(u->second.goal, to) > 1.0f) walk(sim, player, hand_, to);
+        if (distance(u->second.pos, to) <= near) {
+            if (!waits) walk(sim, player, hand_, sim.map().nearest_walkable(to + Vec2{0.0f, 7.0f}));
+        } else if (u->second.order != Unit::Order::Move || distance(u->second.goal, to) > 1.0f) walk(sim, player, hand_, to);
         return;
     }
     if (clock_ < std::max(kFirstErrand, next_errand_)) return;
     next_errand_ = clock_ + 5.0;
     // Where to: the nearest building with something to give, else the stones.
     const Site* want = nullptr;
+    const bool spartan_below = std::any_of(sim.heroes().begin(), sim.heroes().end(), [](const auto& h) { return h.second.alive && in_maze(h.second.pos); });
     for (const Site& s : sim.sites()) {
         if (s.rest > 0 || distance(s.pos, home) > kSiteFromHome) continue;
         if (s.kind == SiteKind::Village && (p.faction == Faction::Thebes || p.faction == Faction::Athens) && sim.population(player) >= sim.population_cap(player)) continue;
         if (s.kind == SiteKind::Tower && p.faction != Faction::Merchants) continue;  // a bot sees the whole map already
+        if (s.kind == SiteKind::Mouth && (p.delve_cd > 0 || spartan_below)) continue;  // nothing to bring up
         if (!want || distance(s.pos, home) < distance(want->pos, home)) want = &s;
     }
     // The stones take turns with the buildings, or with something always to give the riddle would never be tried.
