@@ -160,6 +160,7 @@ func _ready() -> void:
 	goal_label.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.08))
 	goal_label.add_theme_constant_override("outline_size", 6)
 	goal_label.visible = false  # until the first world says which seat and phase this is
+	goal_label.add_to_group("top_middle")
 	add_child(goal_label)
 
 	# Top left, two symbols: what Thebes score by standing still, and the pact between the cities.
