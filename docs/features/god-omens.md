@@ -10,7 +10,7 @@ does it happen. Devotion and cooldown are paid at the cast.
 | Earthquake | 2.5 s | 14 m |
 | Summon beast | 2.5 s | 4 m |
 | Giant | 4 s | where it lands |
-| Curses (Lame foot, Bad harvest, Market fever, Stillness, Plague) | 2.5 s | around what they hit |
+| Curses (Lame foot, Bad harvest, Market fever, Stillness) | 2.5 s | around what they hit |
 | Rouse, Wake the Minotaur, Seal the shrines | 2.5 s | none: the sky and a line of text |
 
 When a curse lands it has its own shape, on what it takes hold of: iron rings and roots on the hero, brown leaves over
