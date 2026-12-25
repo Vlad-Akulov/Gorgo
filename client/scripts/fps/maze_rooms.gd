@@ -4,7 +4,7 @@ extends Node3D
 ## message), so a hero can tell rooms apart while the hallways move. Everything here lies flat on the floor, hangs from
 ## the ceiling or is painted on a wall: none of it has a hitbox, so none of it may stand where a hero walks.
 
-enum { CHAMBER, DOOR, VAULT, DEN, SHRINE, TREASURE, FLOODED, GARDEN, OSSUARY, BULL, STARLIT, LAMPS, TRAP, KING, SOWN }
+enum { CHAMBER, DOOR, VAULT, DEN, SHRINE, TREASURE, FLOODED, GARDEN, OSSUARY, BULL, STARLIT, LAMPS, TRAP, KING, SOWN, BLOOD, RACE }
 
 ## A trap room's beat (maze_host.h): the floor glows from WARN to the end, the spikes are up just after 0.
 const TRAP_BEAT := 100
@@ -17,21 +17,26 @@ const HALF := 5.45      # from a room's middle to just off its wall faces
 const PANEL_AT := 3.6   # wall paintings sit this far either side of a wall's middle, clear of the hallway mouth
 const KING_M := 2.0     # how near counts (maze_host.h)
 const SOWN_M := 2.5
-const PROMPT_M := 6.0   # this near the king's gold or the sown field, the hero is told what standing there does
+const PROMPT_M := 6.0   # this near a room's mark, the hero is told what standing there does
+const BLOOD_M := 2.0
+const STONE_M := 1.3
+const STONE_GAP := 4.0
 const LIGHTS := 4       # the compatibility renderer lights an object with few lamps: they follow the hero room to room
 
 ## Lamp colour per kind.
 const GLOW := {VAULT: Color(1.0, 0.8, 0.35), DEN: Color(1.0, 0.3, 0.2), SHRINE: Color(0.45, 0.7, 1.0),
 	TREASURE: Color(1.0, 0.75, 0.3), CHAMBER: Color(1.0, 0.45, 0.25), FLOODED: Color(0.3, 0.75, 0.9), GARDEN: Color(0.5, 0.95, 0.45),
 	OSSUARY: Color(0.75, 0.8, 0.9), BULL: Color(1.0, 0.55, 0.35), STARLIT: Color(0.65, 0.7, 1.0), LAMPS: Color(1.0, 0.7, 0.35), TRAP: Color(1.0, 0.45, 0.3),
-	KING: Color(1.0, 0.72, 0.15), SOWN: Color(0.6, 1.0, 0.55)}
+	KING: Color(1.0, 0.72, 0.15), SOWN: Color(0.6, 1.0, 0.55), BLOOD: Color(1.0, 0.18, 0.12), RACE: Color(0.55, 0.95, 0.9)}
+## The objective rows the marks answer to (schema.h kObjKing, kObjSown, kObjBlood, kObjRace).
+const MARKS := {31: KING, 32: SOWN, 35: BLOOD, 36: RACE}
 
 var kinds := ""
 var _lamps: Array[OmniLight3D] = []
 var _lit: Array = []  # [room middle, colour]
 var _cache := {}
 var _traps := {}  # room -> {glow: a material per half, spikes, flames: a node per half, stage}
-var _plates := {}  # KING or SOWN -> {room, at, ring: material, chest, row: its objective row}
+var _plates := {}  # a MARKS kind -> {ring: material, chest, row: its objective row, stones and beam for RACE}
 var carries_gold := false
 
 
@@ -44,7 +49,7 @@ static func middle(room: int) -> Vector3:
 func build(k: String) -> void:
 	kinds = k
 	for room in mini(k.length(), 49):
-		var kind := k.substr(room, 1).hex_to_int()
+		var kind := "0123456789abcdefg".find(k[room])  # maze_host.h RoomKind
 		if not GLOW.has(kind):
 			continue
 		var r := Node3D.new()
@@ -62,21 +67,56 @@ func build(k: String) -> void:
 		_lamps.append(l)
 
 
-## The king's gold (kind 31) and the sown field (kind 32): [id, kind, x, y, held percent, taken or waves, up].
+## The rooms' marks (MARKS): [id, kind, x, y, held or time-left percent, state, extra] (schema.h says which).
 func update_plates(objectives: Array) -> void:
 	for o in objectives:
-		var kind := KING if int(o[1]) == 31 else (SOWN if int(o[1]) == 32 else -1)
-		if kind < 0 or not _plates.has(kind):
+		var kind: int = MARKS.get(int(o[1]), -1)
+		if not _plates.has(kind):
 			continue
 		var p: Dictionary = _plates[kind]
 		var was: Array = p.row
 		p.row = o
+		if kind == RACE:
+			_update_race(p, o, was)
+			continue
+		if kind == BLOOD and not was.is_empty() and int(o[5]) > int(was[5]):
+			_sound("hurt", Vector2(float(o[2]), float(o[3])))
+			_sound("coins", Vector2(float(o[2]), float(o[3])))
 		(p.ring as StandardMaterial3D).albedo_color.a = 0.0 if int(o[4]) == 0 else 0.15 + 0.6 * float(o[4]) / 100.0
 		if kind == KING:
 			(p.chest as Node3D).visible = int(o[5]) == 0
 			carries_gold = int(o[5]) == 2
 			if not was.is_empty() and int(was[5]) == 0 and int(o[5]) != 0:
 				_sound("bellow", Vector2(float(o[2]), float(o[3])))  # he has heard it go
+
+
+## The middle ring fills as the start is held; then one stone at a time shines, dimming as its time runs out.
+func _update_race(p: Dictionary, o: Array, was: Array) -> void:
+	var at := Vector2(float(o[2]), float(o[3]))
+	var state := int(o[5])
+	var running := state >= 1 and state <= 9
+	var left := float(o[4]) / 100.0
+	(p.ring as StandardMaterial3D).albedo_color.a = 0.15 + 0.6 * left if state == 0 and left > 0.0 else 0.0
+	var stones: Array = p.stones
+	for i in 9:
+		var m: StandardMaterial3D = stones[i]
+		if m != null:
+			m.emission_energy_multiplier = 1.6 if running and i == state - 1 else (0.5 if state == 10 else 0.0)
+	var beam: Node3D = p.beam
+	beam.visible = running
+	if running:
+		var i := state - 1
+		beam.position = Vector3((i % 3 - 1) * STONE_GAP, 0, (i / 3 - 1) * STONE_GAP)
+		beam.scale = Vector3(0.3 + 0.7 * left, 1, 0.3 + 0.7 * left)
+	if was.is_empty():
+		return
+	var before := int(was[5])
+	if state == 10 and before != 10:
+		_sound("fanfare", at)
+	elif running and state != before:
+		_sound("bell", at)
+	elif state == 0 and before >= 1 and before <= 9:
+		_sound("buzz", at)
 
 
 ## What standing where the hero is would do, or nothing.
@@ -88,6 +128,14 @@ func prompt_at(x: float, y: float) -> String:
 			continue
 		if kind == KING and int(o[5]) == 0:
 			return "Stand by the gold to take it\nThe bull will know where you are, and only the way out pays"
+		if kind == BLOOD and int(o[5]) < 3:
+			if int(o[6]) == 1:
+				return "You are too weak to give any more"
+			return "Stand on the altar\nAres takes a third of your health\nGift %d of 3, worth %d silver" % [int(o[5]) + 1, 40 * (int(o[5]) + 1)]
+		if kind == RACE and int(o[5]) != 10:
+			if int(o[5]) == 0:
+				return "Stand in the middle to race Hermes\nTouch 8 lit stones in time\nfor 100 silver"
+			return "%d of 8" % int(o[6])
 		if kind == SOWN and int(o[5]) < 3 and int(o[6]) == 0:
 			return "Stand in the middle to wake the dead\nWave %d of 3, worth %d silver" % [int(o[5]) + 1, 60 << int(o[5])]
 	return ""
@@ -243,6 +291,38 @@ func _dress(r: Node3D, kind: int, room: int) -> void:
 				var at := Vector3(-3.6 + 1.8 * (i % 5) + rng.randf_range(-0.3, 0.3), FLOOR + 0.1, -3.5 + 1.0 * (i / 5) + rng.randf_range(-0.2, 0.2))
 				_mesh(r, tooth, _mat(Color(0.86, 0.83, 0.7), 0.1)).position = at
 			_plates[SOWN] = {"ring": _ring(r, SOWN_M, Color(0.55, 1.0, 0.45)), "chest": null, "row": []}
+		BLOOD:  # a bowl sunk flush in the floor, spears on the walls
+			_floor(r, _tex("blood"), 10.9, 0.012)
+			_panels(r, _tex("spears"), Vector2(2.6, 3.4), 2.1)
+			_disc(r, Vector3(0, FLOOR + 0.016, 0), BLOOD_M + 0.15, Color(0.62, 0.45, 0.18), 0.15)
+			_disc(r, Vector3(0, FLOOR + 0.022, 0), BLOOD_M - 0.25, Color(0.4, 0.02, 0.02), 0.35)
+			for p in [Vector2(-3, -3), Vector2(3, -3), Vector2(-3, 3), Vector2(3, 3)]:
+				_hanging_lamp(r, Vector3(p.x, 3.5, p.y), Color(1.0, 0.2, 0.1))
+			_plates[BLOOD] = {"ring": _ring(r, BLOOD_M, Color(1.0, 0.5, 0.4)), "chest": null, "row": []}
+		RACE:  # nine bronze stones flush in the floor, wings on the walls
+			_floor(r, _tex("slabs"), 10.9, 0.01)
+			_panels(r, _tex("wings"), Vector2(3.0, 2.0), 2.2)
+			var stones := []
+			for i in 9:
+				var at := Vector3((i % 3 - 1) * STONE_GAP, FLOOR + 0.02, (i / 3 - 1) * STONE_GAP)
+				_disc(r, at, STONE_M, Color(0.4, 0.3, 0.14), 0.0)
+				var face := StandardMaterial3D.new()
+				face.albedo_color = Color(0.66, 0.52, 0.26)
+				face.emission_enabled = true
+				face.emission = Color(0.55, 1.0, 0.85)
+				face.emission_energy_multiplier = 0.0
+				var disc := CylinderMesh.new()
+				disc.top_radius = STONE_M - 0.22
+				disc.bottom_radius = STONE_M - 0.22
+				disc.height = 0.02
+				_mesh(r, disc, face).position = at + Vector3(0, 0.008, 0)
+				stones.append(face)
+			var beam := Node3D.new()
+			beam.visible = false
+			r.add_child(beam)
+			_beam(beam, 0.9, 0.5, Color(0.55, 1.0, 0.85, 0.22))
+			var ring := _ring(r, STONE_M, Color(0.6, 1.0, 0.9))
+			_plates[RACE] = {"ring": ring, "chest": null, "row": [], "stones": stones, "beam": beam}
 		CHAMBER:
 			_bull_hall(r, rng)
 		FLOODED:
@@ -539,6 +619,24 @@ static func _paint(name: String, u: float, v: float, x: int, y: int, rng: Random
 			if head or horn or ear:
 				return Color(0.07, 0.05, 0.05)
 			return Color(0.5 + grain, 0.13, 0.09)
+		"spears":  # two crossed behind a round shield
+			var au := absf(u)
+			if d < 0.34:
+				return Color(0.72, 0.56, 0.24).lightened(grain) if d > 0.26 or d < 0.08 else Color(0.55, 0.1, 0.07).lightened(grain)
+			if absf(au - absf(v) * 0.75) < 0.028 and absf(v) < 0.95:
+				return Color(0.45, 0.3, 0.16)
+			if v < -0.68 and absf(au + v * 0.75) < 0.09 * (v + 0.98) / 0.3 and v > -0.98:
+				return Color(0.82, 0.8, 0.76)
+			return clear
+		"wings":  # a pair, either side of a winged staff
+			var au := absf(u)
+			if au < 0.04 and v > -0.7 and v < 0.85:
+				return Color(0.9, 0.74, 0.34)
+			for k in 4:
+				var along := (au - 0.1) / (0.85 - 0.12 * k)
+				if along > 0.0 and along < 1.0 and absf(v - (-0.45 + 0.22 * k) + 0.35 * along) < 0.085 * (1.0 - along * 0.7):
+					return Color(0.9 + grain, 0.92 + grain, 0.86)
+			return clear
 		"claws":
 			for k in 4:
 				var line := u + 0.45 - 0.3 * k + 0.35 * v

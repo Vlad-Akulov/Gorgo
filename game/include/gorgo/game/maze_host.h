@@ -57,10 +57,12 @@ enum class RoomKind : uint8_t {
     Trap,                                                // spikes under the floor, on a beat
     King,                                                // the king's gold: take it and the Minotaur hunts you
     Sown,                                                // dragon's teeth in the earth: wake them, wave by wave
+    Blood,                                               // Ares' altar: give health for silver, up to three times
+    Race,                                                // Hermes' stones: touch each lit one before it goes dark
 };
 struct RoomPlan {
     std::array<RoomKind, size_t(labyrinth::rooms::kRoomCount)> kind{};
-    std::vector<int> vaults, dens, shrines, hoards, traps, kings, sown;  // room indices, in the order the server numbers them
+    std::vector<int> vaults, dens, shrines, hoards, traps, kings, sown, altars, races;  // room indices, in the order the server numbers them
     uint64_t rng = 0;                                // the deal's state afterwards, for the server's later draws
 };
 RoomPlan maze_room_plan(uint64_t match_seed, uint32_t season, uint8_t build = 0);
@@ -84,6 +86,7 @@ public:
         uint32_t id = 0;
         Vec2 pos;          // world frame (shifted by kMazeWorldX)
         bool loud = false; // fighting or throwing
+        bool can_bleed = true;  // has health enough to give Ares some and live
     };
     // A Thread shard vault: one in a dead end of each quarter of the maze, deep (far from the entrances). The first hero
     // within kVaultReachM takes it. Deterministic from the match seed and season, so the clients need nothing but the row.
@@ -110,6 +113,8 @@ public:
         uint32_t woke = 0;              // woke the sown field this step (its wave is sown_waves())
         std::vector<std::pair<uint32_t, int>> reaped;  // (hero, wave 0..2) who outlived a wave: the doors are open again
         bool slept = false;             // a wave ended unbeaten: its bones lie down again
+        uint32_t bled = 0;              // gave blood at Ares' altar (which gift it was is blood_given())
+        uint32_t raced = 0;             // touched the last stone in time
     };
     // The king's gold: stand by it for kKingTicks and it is yours. Only the way out pays for it (and pays more for
     // everything else carried); a gate leaves it behind. From then on the Minotaur knows where you are.
@@ -129,6 +134,27 @@ public:
     bool wave_up() const { return sealed_ >= 0 && sealed_den_ == kByBones; }
     int sow_hold_pct() const { return sow_hold_ * 100 / kSowTicks; }
     void set_sown_alive(int alive) { sown_alive_ = alive; }
+    // Ares' altar: stand on it for kBloodTicks and it takes blood (kBloodPct of full health) for silver to carry. Each
+    // gift is worth more than the last; step off between them, so every one is chosen. Never takes the last of anyone.
+    static constexpr int kGifts = 3, kBloodPct = 30, kBloodTicks = 30;
+    static constexpr float kBloodReachM = 2.0f;
+    Vec2 blood_pos() const;
+    int blood_given() const { return gifts_; }
+    int blood_hold_pct() const { return blood_hold_ * 100 / kBloodTicks; }
+    bool blood_refused() const { return blood_weak_; }  // someone stands there with too little left to give
+    // Hermes' race: stand in the middle for kRaceStartTicks and stones light one at a time among the other eight. Each
+    // must be touched before it goes dark; the time allowed grows with the walk there. Step off the middle to try again.
+    static constexpr int kStones = 8, kRaceStartTicks = 20, kStoneBaseTicks = 16, kStoneStepTicks = 8;
+    static constexpr float kStoneReachM = 1.3f, kStoneGapM = 4.0f;
+    Vec2 race_pos() const;
+    Vec2 stone_pos(int stone) const;  // 0..8 row by row, 4 the middle
+    int race_stone() const { return stone_; }       // the lit one, -1 when no race is on
+    int race_touched() const { return touched_; }
+    bool race_won() const { return race_won_; }
+    // Idle: how far the start is held. Running: how much of the lit stone's time is left.
+    int race_pct() const {
+        return stone_ >= 0 ? stone_left_ * 100 / std::max(1, stone_time_) : race_hold_ * 100 / kRaceStartTicks;
+    }
     // A den shuts every hallway into its room when a hero walks in on its beast, and opens them when the beast dies, the
     // hero does, or after kSealTicks. Then it lets the next one pass for kDenRestTicks.
     static constexpr int kSealTicks = 20 * 30, kDenRestTicks = 20 * 90;
@@ -222,6 +248,15 @@ private:
     std::map<uint32_t, int> resting_;  // ticks a hero has spent in a garden
     std::set<uint32_t> gilded_;
     bool king_taken_ = false;
+    void step_altar(const std::vector<Body>& heroes, Outcome& out);
+    void step_race(const std::vector<Body>& heroes, Outcome& out);
+    int steps_to_stone(int from, int to) const;  // cells walked, round the room's short walls
+    void light_stone(int from);
+    int gifts_ = 0, blood_hold_ = 0;
+    bool blood_wait_ = false, blood_weak_ = false;
+    int stone_ = -1, stone_left_ = 0, stone_time_ = 0, touched_ = 0, race_hold_ = 0;
+    uint32_t racer_ = 0;
+    bool race_won_ = false, race_wait_ = false;
     int king_hold_ = 0, sow_hold_ = 0, waves_done_ = 0, sown_alive_ = 0;
     int sealed_ = -1, seal_left_ = 0;  // the shut room, or -1
     static constexpr int kByGods = -1, kByChamber = -2, kByBones = -3;

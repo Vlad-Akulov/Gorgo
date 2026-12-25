@@ -168,6 +168,8 @@ RoomPlan maze_room_plan(uint64_t match_seed, uint32_t season, uint8_t build) {
     deal(p.traps, MazeHost::kTraps, RoomKind::Trap);
     deal(p.kings, 1, RoomKind::King);
     deal(p.sown, 1, RoomKind::Sown);
+    deal(p.altars, 1, RoomKind::Blood);
+    deal(p.races, 1, RoomKind::Race);
     // The quiet rooms take the six looks in turn (they are already shuffled).
     for (int k = 0; next < can.size(); ++next, ++k) p.kind[size_t(can[next])] = RoomKind(int(RoomKind::Flooded) + k % 6);
     return p;
@@ -207,7 +209,7 @@ void MazeHost::furnish() {
     den_rooms_ = plan.dens;
     for (int room : plan.shrines) shrines_.push_back({room_pos(room), 0, {}});
     for (int room : plan.hoards) hoards_.push_back({room_pos(room), false});
-    for (const auto* list : {&plan.dens, &plan.shrines, &plan.hoards, &plan.traps, &plan.kings, &plan.sown}) feature_rooms_.insert(feature_rooms_.end(), list->begin(), list->end());
+    for (const auto* list : {&plan.dens, &plan.shrines, &plan.hoards, &plan.traps, &plan.kings, &plan.sown, &plan.altars, &plan.races}) feature_rooms_.insert(feature_rooms_.end(), list->begin(), list->end());
     move_exit();
 }
 
@@ -227,6 +229,8 @@ void MazeHost::regenerate() {
     resting_.clear(), in_room_.clear();
     gilded_.clear(), king_taken_ = false, king_hold_ = sow_hold_ = waves_done_ = sown_alive_ = 0;
     broken_ = {}, ram_link_ = -1, ram_rest_ = 0;
+    gifts_ = blood_hold_ = 0, blood_wait_ = blood_weak_ = false;
+    stone_ = -1, stone_left_ = stone_time_ = touched_ = race_hold_ = 0, racer_ = 0, race_won_ = race_wait_ = false;
     beat_ = 0;
     exit_rest_ = 0, rewarded_.clear();  // everything is to be won again: all but the vaults' adamantium, once a match each
     furnish();
@@ -240,6 +244,77 @@ std::vector<Vec2> MazeHost::traps() const {
 
 Vec2 MazeHost::king_pos() const { return room_pos(plan_.kings[0]); }
 Vec2 MazeHost::sown_pos() const { return room_pos(plan_.sown[0]); }
+
+Vec2 MazeHost::blood_pos() const { return room_pos(plan_.altars[0]); }
+Vec2 MazeHost::race_pos() const { return room_pos(plan_.races[0]); }
+Vec2 MazeHost::stone_pos(int stone) const { return race_pos() + Vec2{float(stone % 3 - 1), float(stone / 3 - 1)} * kStoneGapM; }
+
+void MazeHost::step_altar(const std::vector<Body>& heroes, Outcome& out) {
+    const Body* giver = nullptr;
+    for (const Body& b : heroes)
+        if (distance(b.pos, blood_pos()) <= kBloodReachM) giver = &b;
+    if (giver == nullptr) blood_wait_ = false;
+    const bool offering = giver != nullptr && !blood_wait_ && gifts_ < kGifts;
+    blood_weak_ = offering && !giver->can_bleed;
+    blood_hold_ = offering && giver->can_bleed ? blood_hold_ + 1 : 0;
+    if (blood_hold_ < kBloodTicks) return;
+    blood_hold_ = 0, blood_wait_ = true;
+    ++gifts_;
+    out.bled = giver->id;
+}
+
+int MazeHost::steps_to_stone(int from, int to) const {
+    const Vec2 first = stone_pos(0);
+    const int cx = int((first.x - kMazeWorldX) / 4.0f), cy = int(first.y / 4.0f);  // the room's north-west cell
+    std::array<int, 9> steps{};
+    steps.fill(-1);
+    steps[size_t(from)] = 0;
+    std::vector<int> queue{from};
+    for (size_t at = 0; at < queue.size(); ++at) {
+        const int here = queue[at], x = here % 3, y = here / 3;
+        const uint8_t open = layout_.walls[size_t((cy + y) * kSize + cx + x)];
+        const int nx[4] = {x, x + 1, x, x - 1}, ny[4] = {y - 1, y, y + 1, y};  // N E S W, the walls' bit order
+        for (int d = 0; d < 4; ++d) {
+            if (!((open >> d) & 1) || nx[d] < 0 || nx[d] > 2 || ny[d] < 0 || ny[d] > 2) continue;
+            const int next = ny[d] * 3 + nx[d];
+            if (steps[size_t(next)] < 0) steps[size_t(next)] = steps[size_t(here)] + 1, queue.push_back(next);
+        }
+    }
+    return steps[size_t(to)] < 0 ? 4 : steps[size_t(to)];
+}
+
+void MazeHost::light_stone(int from) {
+    int next = from;
+    while (next == from || next == 4) next = int(draw(rng_) % 9);
+    stone_ = next;
+    stone_time_ = stone_left_ = kStoneBaseTicks + kStoneStepTicks * steps_to_stone(from, next);
+}
+
+void MazeHost::step_race(const std::vector<Body>& heroes, Outcome& out) {
+    if (race_won_) return;
+    if (stone_ < 0) {
+        const Body* starter = nullptr;
+        for (const Body& b : heroes)
+            if (distance(b.pos, race_pos()) <= kStoneReachM) starter = &b;
+        if (starter == nullptr) race_wait_ = false;
+        race_hold_ = starter != nullptr && !race_wait_ ? race_hold_ + 1 : 0;
+        if (race_hold_ < kRaceStartTicks) return;
+        race_hold_ = 0, touched_ = 0, racer_ = starter->id;
+        light_stone(4);
+        return;
+    }
+    const Body* racer = nullptr;
+    for (const Body& b : heroes)
+        if (b.id == racer_) racer = &b;
+    if (racer != nullptr && distance(racer->pos, stone_pos(stone_)) <= kStoneReachM) {
+        if (++touched_ < kStones) return light_stone(stone_);
+        race_won_ = true, stone_ = -1;
+        ++deeds_[racer_];
+        out.raced = racer_;
+        return;
+    }
+    if (racer == nullptr || --stone_left_ <= 0) stone_ = -1, touched_ = 0, race_wait_ = true;  // too slow: dark again
+}
 
 std::vector<Vec2> MazeHost::dens() const {
     std::vector<Vec2> out;
@@ -570,6 +645,8 @@ MazeHost::Outcome MazeHost::step(const std::vector<Body>& heroes) {
         gilded_.insert(taker->id);
         out.gilded = taker->id;
     }
+    step_altar(heroes, out);
+    step_race(heroes, out);
     const bool walls = step_seal(heroes, out);
     out.shifted = walls;
     if (sealed_ < 0 && !walls && (moved || stir)) {
