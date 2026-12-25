@@ -257,6 +257,7 @@ func _process(dt: float) -> void:
 			busy = "You can lend to %s again in %d s." % [city, left]
 		_note_row(lend_buttons[i], "Lend %s %d Silver" % [city, LOAN_SILVER], "They pay back %d within 4 minutes, out of their sales: +%d Kleos for you. Attacking your caravans while in debt defaults them. No loans in the first 2 minutes." % [LOAN_OWED, LOAN_KLEOS],
 				_why(busy, LOAN_SILVER, silver))
+		lend_buttons[i].get_meta("card")["cost"] = [["silver", LOAN_SILVER, silver < LOAN_SILVER]]
 		lend_buttons[i].set_badge("%s %d" % [city.left(3), owed] if state >= 2 else city.left(3))
 	var parts := []
 	if bars > 0: parts.append("adamantium %d" % bars)

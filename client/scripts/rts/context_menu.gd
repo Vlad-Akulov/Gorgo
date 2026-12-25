@@ -44,8 +44,8 @@ func _process(_dt: float) -> void:
 	if not visible:
 		return
 	_rows = page.rows
-	_about = {"title": page.title, "body": page.note}
-	_about_tile.set_symbol(PLACE_SYMBOLS.get(str(view.inspected.what), "home"))
+	_about = {"title": page.title, "body": page.note, "cost": page.get("cost", [])}
+	_about_tile.set_symbol(page.get("symbol", PLACE_SYMBOLS.get(str(view.inspected.what), "home")))
 	_about_tile.set_badge(str(page.get("count", "")))
 	while _buttons.size() < _rows.size():
 		var b := IconButton.new("", _card.bind(_buttons.size()))
@@ -162,7 +162,12 @@ func _offering_row() -> Dictionary:
 		why = "Needs 25 Silver, you have %d." % int(me.get("bronze", 0))
 	elif not view.athens and int(me.get("arms", 0)) < 4:
 		why = "Needs 4 Arms from Athens."
-	return _row("offering", "P  Offering at Delphi (%s): 10 Kleos" % view.offering_price(), view.make_offering, false, why)
+	var row := _row("offering", "P  Offering at Delphi: 10 Kleos", view.make_offering, false, why)
+	var goods := ["wood", 3, false] if view.athens else ["arms", 4, int(me.get("arms", 0)) < 4]
+	var about := {"title": "Offering at Delphi", "key": row.key, "why": why, "cost": [["silver", 25, int(me.get("bronze", 0)) < 25], goods],
+		"body": "10 Kleos at once. %s Delphi then rests for two minutes." % ("The timber is taken from your Workshops." if view.athens else "The Arms come from Athens.")}
+	row.card = func() -> Dictionary: return about
+	return row
 
 
 func _pact_rows(rows: Array) -> void:
@@ -374,15 +379,20 @@ func _holy(what: String) -> Dictionary:
 	var me: int = 4 if view.is_merchants() else (3 if view.athens else 2)
 	var title := ""
 	var note := ""
+	var cost: Array = []
+	var symbol: String = PLACE_SYMBOLS[what]
 	match what:
 		"shrine":
 			var god := int(view.inspected.get("god", 0))
 			title = "Shrine of %s" % Holy.god(god)
-			note = "Right click it with a Trader to offer %s. For a minute %s. The Spartan claims it by standing here." % [Holy.OFFERINGS[me], Holy.gift(god)]
+			symbol = ["swords", "guard", "health", "march", "bow"][clampi(god, 0, 4)]  # Holy.GODS, by what each gives
+			cost = [[{2: "wood", 3: "grain", 4: "silver"}[me], {2: 3, 3: 4, 4: 6}[me], false]]
+			note = "Right click it with a Trader to offer %s. You get 1 Kleos, and for a minute %s. The Spartan claims it by standing here." % [Holy.OFFERINGS[me], Holy.gift(god)]
 		"scenery":
 			var kind := int(view.inspected.get("kind", 0))
 			title = Scenery.TITLES[kind]
 			note = Scenery.what(kind, me)
+			symbol = ["home", "flag", "offering", "guard"][clampi(kind, 0, 3)]  # village, tower, temple ruin, gate
 		"beacon":
 			title = "Watch-fire"
 			note = "Four of your fighters light it: silver and Kleos, and monsters leave your people by it alone. With all three lit only you earn Kleos." if me == 2 else "Stand a fighter here to put it out (%s). With all three lit only Thebes earn Kleos." % ("2 more Kleos, sung in Athens" if me == 3 else "you sell the ash for 8 Silver")
@@ -392,7 +402,7 @@ func _holy(what: String) -> Dictionary:
 			note = "Walk one of yours onto stones 1, 2, 3 in turn. Anyone may light the next, and whoever lights the third wins %s." % Holy.answer(int(view.inspected.get("answer", 0)))
 			if int(view.inspected.get("answer", 0)) == 0:
 				note += " For you: %s." % Holy.HOARDS[me]
-	return {"title": title, "note": note, "rows": []}
+	return {"title": title, "note": note, "rows": [], "cost": cost, "symbol": symbol}
 
 
 func _spartan() -> Dictionary:

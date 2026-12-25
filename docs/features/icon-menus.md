@@ -41,6 +41,9 @@ out, why. Once a player knows the pictures there is nothing to read.
 
 - Top left, Thebes' standing Kleos and the cities' pact are two symbols; hovering reads them.
 - The Spartan's shop sells squares with a drawing, level and price; what each does is in the pop-up.
+- The Standard order and the three Palladium gifts are squares too (cost or pay in the corner, effect in the pop-up).
+- A clicked shrine shows its god's symbol and what the offering costs; old buildings have their own symbol. The Delphi
+  offering and Corinth's loans show their price in the pop-up.
 - Corinth's counter is a grid of symbols; each price is a symbol with its percent and - / +.
 
 ## Layout
