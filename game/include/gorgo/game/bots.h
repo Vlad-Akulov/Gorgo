@@ -46,6 +46,8 @@ struct MazeSight {
     Vec2 minotaur;
     bool minotaur_alive = false;
     std::vector<Trap> traps;
+    std::optional<Vec2> altar, race;  // Ares' altar, no gift given yet; Hermes' race: its middle, or the lit stone
+    bool racing = false;
     int rooms = 0;  // treasure rooms this Spartan has emptied on this visit
 };
 
@@ -61,6 +63,7 @@ public:
     void see_maze(std::optional<MazeSight> sight) { sight_ = std::move(sight); }
 
 private:
+    std::set<uint32_t> standard_party_;  // fighters sent to take a Standard down
     double next_relic_ = 0;
     std::set<uint32_t> relic_party_;  // soldiers sent after the relic, or to stand by ours
     void run_from_the_feast(Sim& sim, uint8_t player);
