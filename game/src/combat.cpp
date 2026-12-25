@@ -436,7 +436,8 @@ void Sim::tick_projectiles(float dt) {
                         done = true, what = 6;  // rang off the shield
                     } else {
                         const bool hide = blessed(hero.owner, PactBoon::Nemean);  // the lion's hide turns most of it
-                        damage_hero(hero, hide ? std::max(1, p.damage * config_.world_events.hide_pct / 100) : p.damage, p.kleos_pct, p.armored, p.owner);
+                        const int hit = p.hero_damage ? p.hero_damage : p.damage;
+                        damage_hero(hero, hide ? std::max(1, hit * config_.world_events.hide_pct / 100) : hit, p.kleos_pct, p.armored, p.owner);
                         done = true, what = 7;
                     }
                     hit_unit = hid;
