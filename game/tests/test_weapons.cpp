@@ -96,6 +96,21 @@ TEST(weapons_a_javelin_takes_time_to_arrive_and_falls) {
     CHECK_EQ(r.sim.units().at(far_id).hp, far_hp);  // the javelin fell short of it
 }
 
+TEST(weapons_a_building_turns_aside_half_of_a_throw) {
+    Rig r;
+    uint32_t id = 0;
+    for (const auto& [bid, b] : r.sim.buildings())
+        if (b.owner == r.th) { id = bid; break; }
+    CHECK(id != 0);
+    const int hp = r.sim.buildings().at(id).hp;
+    r.sim.teleport_hero(r.hero, r.sim.buildings().at(id).pos - Vec2{10.0f, 0.0f});
+    r.hold_fire();
+    run(r.sim, 0.1);
+    r.release();
+    run(r.sim, 0.6);
+    CHECK_EQ(r.sim.buildings().at(id).hp, hp - kJavelinBaseDamage / 2);
+}
+
 TEST(weapons_a_javelin_aimed_high_goes_over_a_runners_head_and_lands_beyond) {
     Rig r;
     const uint32_t id = r.unit(UnitKind::Runner, 12.0f);

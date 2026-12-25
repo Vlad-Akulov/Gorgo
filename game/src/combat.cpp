@@ -471,7 +471,7 @@ void Sim::tick_projectiles(float dt) {
             for (auto& [id, b] : buildings_) {
                 if (b.hp <= 0 || b.faction != Faction::Thebes || friendly(p.owner, b.owner) || p.z - map_->ground_height(b.pos) > 5.0f) continue;
                 if (distance(b.pos, p.pos) > 2.2f) continue;
-                damage_building(b, p.damage, p.owner);
+                damage_building(b, p.damage * (100 - tuning::kBuildingRangedArmourPct) / 100, p.owner);  // blades hit in full
                 done = true, what = 4;
                 break;
             }
