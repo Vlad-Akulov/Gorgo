@@ -7,6 +7,7 @@ or `gorgo_server --hades`. Without that, nothing about the game changes. It need
 
 - Every Theban or Athenian soldier, worker or trader who is killed waits in Hades as a shade, in his city's colour.
   At most 24 wait; the oldest drifts away.
+  Sown soldiers (they cost nothing) do not wait there, and neither do the dead of a city holding Hades' Commission.
 - The Spartan goes down at the mouth near his camp (a ring of stones under a violet fire, marked HADES) with **F**.
 - Below is a cavern: the way up at one end, the Styx across the middle with two fords, the dead beyond it, Hades'
   throne at the far end, and Cerberus between.
