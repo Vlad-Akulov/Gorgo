@@ -38,6 +38,7 @@ const SiteProps := preload("res://scripts/site_props.gd")
 var _sites := {}       # row id -> what marks a world event's place to hold
 var _omens := {}       # row id -> {root, edge, fill, cloud, light, power, radius, pos, left}
 var _marks := {}       # lingering curses: key -> mesh instance
+var _flat_rings := {}  # inner radius over outer -> one ring of radius 1, shared by every mark on level ground
 var _giants := {}      # row id -> [where it last trod, seconds till it may again]
 var _lodes := {}       # row id -> the ore lying in a cleaved pass
 var _ships := {}
@@ -624,8 +625,40 @@ func _update_lodes(w: Dictionary, t: float) -> void:
 func _mark(key: String, at: Vector2, radius: float, color: Color, seen: Dictionary) -> void:
 	if not _marks.has(key):
 		_marks[key] = _part(ArrayMesh.new(), Color(color, 0.6), Vector3.ZERO, 1.0)
-	_band((_marks[key] as MeshInstance3D).mesh, at, radius * 0.8, radius, 0.18)
+	_ring(_marks[key], at, radius * 0.8, radius, 0.18)
 	seen[key] = true
+
+
+## What _band draws, but on level ground (nearly all of it) by placing and sizing a ring made once: an army's worth
+## of rings rebuilt point by point every frame cost several milliseconds.
+func _ring(mi: MeshInstance3D, at: Vector2, r0: float, r1: float, lift: float) -> void:
+	var h := _y(at.x, at.y)
+	for i in 8:
+		var p := at + Vector2.from_angle(TAU * i / 8.0) * r1
+		if _y(p.x, p.y) != h:  # a bank or a hill under it: lay this one on the ground point by point
+			if not mi.has_meta("own"):
+				mi.set_meta("own", ArrayMesh.new())
+			mi.mesh = mi.get_meta("own")
+			mi.position = Vector3.ZERO
+			mi.scale = Vector3.ONE
+			_band(mi.mesh, at, r0, r1, lift)
+			return
+	var ratio := snappedf(r0 / r1, 0.001)
+	if not _flat_rings.has(ratio):
+		var verts := PackedVector3Array()
+		for i in SEGMENTS + 1:
+			var dir := Vector2.from_angle(TAU * i / SEGMENTS)
+			for r in [ratio, 1.0]:
+				verts.append(Vector3(dir.x * r, 0.0, dir.y * r))
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = verts
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLE_STRIP, arrays)
+		_flat_rings[ratio] = mesh
+	mi.mesh = _flat_rings[ratio]
+	mi.position = Vector3(at.x, h + lift, at.y)
+	mi.scale = Vector3(r1, 1.0, r1)
 
 
 func _update_marks(w: Dictionary, t: float) -> void:
