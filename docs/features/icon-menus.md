@@ -13,8 +13,9 @@ out, why. Once a player knows the pictures there is nothing to read.
 
 - `client/scripts/ui/icon_button.gd` – the square button with its key in the corner.
 - `client/scripts/ui/hover_card.gd` – the pop-up. Red numbers are what you are short of.
-- `client/scripts/ui/portraits.gd` – unit pictures rendered at run time from the battlefield models, then cut to what
-  was drawn and centred, so they sit right whatever the renderer does.
+- `client/scripts/ui/portraits.gd` – unit pictures are ready-made PNGs in `client/assets/icons_units`, made from the
+  battlefield models by `client/tools/make_unit_icons.gd` (run it when a model or colour changes, and look at the
+  result). They are not rendered on the player's machine, where one once came out as scraps of each soldier.
 - `tools/make_building_icons.py` – draws the building icons into `client/assets/icons_buildings/`, one per model name
   from `Models.building_model()`. A new building adds a drawing there; `client/tests/test_portraits.gd` fails without it.
 

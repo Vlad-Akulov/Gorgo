@@ -1,6 +1,7 @@
 extends RefCounted
-## Button pictures of units and buildings, rendered once each from the same models the battlefield draws, so a picture
-## always matches the thing it stands for (docs/features/icon-menus.md).
+## Button pictures of units and buildings (docs/features/icon-menus.md). Units are ready-made pictures of the models
+## the battlefield draws (tools/make_unit_icons.gd), buildings are drawn icons: neither is rendered on the player's
+## machine, where a studio once drew from a camera left inside the model and showed only scraps of each soldier.
 
 const SIZE := 128
 const STUDIO := 256  # drawn large with room to spare, then cut down to what is there and centred
@@ -12,18 +13,28 @@ static var _cache := {}  # "entity:owner" -> Texture2D
 static func unit(kind: int, owner: int) -> Texture2D:
 	var key := "u%d:%d" % [kind, owner]
 	if not _cache.has(key):
-		var entity := Models.unit_entity(kind, owner)
-		var node := Models.instance(entity)
-		if node == null:
-			node = Models.built(entity)
-		if node == null:
-			return null
-		Models.dress_unit(node, kind, owner)
-		if node.has_method("pose"):
-			node.pose(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, false)  # standing, arms where the march has them
-		# The pikeman's pike is twice the man: fitted whole, he would be a speck, so its top runs out of the picture.
-		_cache[key] = _studio(node, 2.5 if entity == "athenian_hoplite" else INF)
+		var ready := unit_path(kind, owner)
+		_cache[key] = load(ready) if ResourceLoader.exists(ready) else render_unit(kind, owner)
 	return _cache[key]
+
+
+static func unit_path(kind: int, owner: int) -> String:
+	return "res://assets/icons_units/%s_%d.png" % ["athens" if owner == Models.ATHENS_PLAYER else "thebes", kind]
+
+
+## The unit's model drawn in a studio: how tools/make_unit_icons.gd makes the pictures.
+static func render_unit(kind: int, owner: int) -> ImageTexture:
+	var entity := Models.unit_entity(kind, owner)
+	var node := Models.instance(entity)
+	if node == null:
+		node = Models.built(entity)
+	if node == null:
+		return null
+	Models.dress_unit(node, kind, owner)
+	if node.has_method("pose"):
+		node.pose(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, false)  # standing, arms where the march has them
+	# The pikeman's pike is twice the man: fitted whole, he would be a speck, so its top runs out of the picture.
+	return _studio(node, 2.5 if entity == "athenian_hoplite" else INF)
 
 
 static func building(kind: int, owner: int) -> Texture2D:
