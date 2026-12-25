@@ -44,6 +44,12 @@ CommandResult Sim::sell_pelts(uint8_t player_index, Faction to) {
     const int pay = n * t.pelt_drachma * (100 + (safe ? kConductPayPct : 0)) / 100;
     p.drachma += spartan_income(player_index, pay);
     gods_share(pay);
+    for (const Player& q : players_) {  // sold over Corinth's counter: the broker's cut (no Kleos in it)
+        if (q.faction != Faction::Merchants) continue;
+        const int cut = n * config_.scenery.broker_silver;
+        players_[q.index].bronze += double(cut);
+        emit({Event::Type::SceneryFound, 0, q.index, shop_.pos, {}, scenery_value(SiteKind::Broker, cut)});
+    }
     emit({Event::Type::PeltsSold, uint32_t(n), uint32_t(to), shop_.pos, {}, pay});  // (b names the city, so every client can say which)
     return CommandResult::Ok;
 }

@@ -42,3 +42,29 @@ TEST(bot_cities_and_corinth_call_on_the_shrines_stones_and_old_buildings) {
     CHECK(!called.empty());
     CHECK(riddles > 0);
 }
+
+TEST(bot_waits_at_a_labyrinth_mouth_until_it_pays) {
+    std::string err;
+    auto m = GameMap::load_file(std::string(GORGO_MAPS_DIR) + "/proto0.json", &err);
+    if (!m) gorgo::test::fail(__FILE__, __LINE__, "cannot load proto0: " + err);
+    auto map = std::make_shared<const GameMap>(std::move(*m));
+    SimConfig cfg;
+    cfg.match_seconds = 600.0f;
+    cfg.kleos_goal = 100000;
+    cfg.objectives.beast_count = 0;
+    cfg.objectives.hydra_at = 0;
+    Sim sim(map, cfg);
+    const uint8_t mc = sim.add_player(Faction::Merchants, "m", true);
+    sim.begin_match();
+    // One mouth, next to home, and no monsters or heroes.
+    const Vec2 at = map->nearest_walkable(sim.shop().pos + Vec2{30.0f, 0.0f});
+    sim.set_maze(map, {MazePortal{at, at}});
+    Bot bot(1);
+    int paid = 0;
+    for (int i = 0, n = int(300 * cfg.tick_hz); i < n; ++i) {
+        bot.think(sim, mc);
+        sim.tick();
+        for (const Event& e : sim.take_events()) paid += e.type == Event::Type::SceneryFound && (e.value & 0xF) == int(SiteKind::Mouth);
+    }
+    CHECK(paid >= 1);
+}

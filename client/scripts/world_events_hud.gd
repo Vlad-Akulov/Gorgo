@@ -343,6 +343,8 @@ func _on_cue(ev: Dictionary) -> void:
 				_say("Delphi accepts your offering: +%d Kleos" % value, gold)
 			elif f == Net.FACTION_THEBES or f == Net.FACTION_ATHENS:
 				_say("%s made an offering at Delphi: +%d Kleos" % ["Athens" if f == Net.FACTION_THEBES else "Thebes", value], gold)
+			else:
+				_say("A city made an offering at Delphi: the silver on its tripod is yours if you get there", gold)
 		"voyage":
 			var whom: String = {Net.FACTION_SPARTA: "Sparta", Net.FACTION_THEBES: "Thebes", Net.FACTION_ATHENS: "Athens", Net.FACTION_MERCHANTS: "Corinth"}.get(int(ev.get("b", 0)), "nobody")
 			var ours := f == int(ev.get("b", 0))

@@ -392,7 +392,7 @@ func _holy(what: String) -> Dictionary:
 			var kind := int(view.inspected.get("kind", 0))
 			title = Scenery.TITLES[kind]
 			note = Scenery.what(kind, me)
-			symbol = ["home", "flag", "offering", "guard", "goods"][clampi(kind, 0, 4)]  # village, tower, temple ruin, gate, mouth
+			symbol = ["home", "flag", "offering", "guard", "goods", "goods", "offering"][clampi(kind, 0, 6)]  # village, tower, temple ruin, gate, mouth
 		"beacon":
 			title = "Watch-fire"
 			note = "Four of your fighters light it: silver and Kleos, and monsters leave your people by it alone. With all three lit only you earn Kleos." if me == 2 else "Stand a fighter here to put it out (%s). With all three lit only Thebes earn Kleos." % ("2 more Kleos, sung in Athens" if me == 3 else "you sell the ash for 8 Silver")

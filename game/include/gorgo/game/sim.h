@@ -1313,6 +1313,7 @@ private:
     bool at_site(const Site& s, Vec2 p) const;
     bool visit_village(Site& s, uint8_t player);
     bool delve_mouth(Site& s, uint8_t player);          // false when a Spartan is below
+    bool take_tripod(Site& s, uint8_t player);
     bool search_ruin(Site& s, uint8_t player);
     void look_out(Site& s, uint8_t player);
     void tick_riddle(float dt);

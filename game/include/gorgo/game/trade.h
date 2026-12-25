@@ -214,11 +214,14 @@ struct SceneryConfig {
     int mouth_silver = 6;         // Athens
     int mouth_corinth = 10;
     int hide_silver = 3;          // a city or Corinth sells the hide of a monster its fighters kill
+    int tripod_drachma = 15, tripod_silver = 5;  // from a city's offering tripod: the Spartan, Corinth
+    int ore_fence_drachma = 20;                  // the Spartan, for the raw ore off a carrier he kills
+    int broker_silver = 1;                       // Corinth, for each pelt sold over their counter
     int gate_cut_pct = 25;        // harm to anyone standing there is cut by this
 };
 
 // (3 is the broken gate, which only the client knows as a site. Hide is not a place: it is how a monster's hide is told.)
-enum class SiteKind : uint8_t { Village = 0, Tower = 1, Ruin = 2, Mouth = 4, Hide = 5 };
+enum class SiteKind : uint8_t { Village = 0, Tower = 1, Ruin = 2, Mouth = 4, Hide = 5, Tripod = 6, Fence = 7, Collect = 8, Broker = 9 };
 inline constexpr uint8_t kNoWatcher = 255;
 // The value of an Event::Type::SceneryFound: the SiteKind, and what was got above it.
 inline constexpr int scenery_value(SiteKind k, int got) { return int(k) | (got << 4); }
