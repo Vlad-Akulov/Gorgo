@@ -3,6 +3,7 @@ extends Node3D
 
 const Sites := preload("res://scripts/sites.gd")
 const GoldenArrow := preload("res://scripts/fps/golden_arrow.gd")
+const FireFx := preload("res://scripts/fire_fx.gd")
 const Construction := preload("res://scripts/construction.gd")
 const EYE_HEIGHT := 1.6
 const PIG_EYE := 0.75  # as a pig (circe.gd)
@@ -123,6 +124,9 @@ var _hitmarker := 0.0
 var _hp_bar: ProgressBar
 var _hp_label: Label
 var _hp_max := 100
+var _fire_fx := FireFx.new()
+var _me := Node3D.new()  # where his own hands would be seen from outside (never drawn)
+var _scoop := 0.0  # seconds of sand-throwing left to show in his own hands
 var _work_sites: Array = []  # mines, sawmills and farms in view, for the Workers' swing
 var _carried := Vector2i.ZERO   # pelts, adamantium held while last alive: what a death spilled is the difference
 var _cd_bar: ProgressBar
@@ -269,6 +273,55 @@ func _hold_weapon() -> void:
 	if _vm_other != null:
 		_viewmodel.add_child(_vm_other)
 	_vm_spear.visible = _vm_other == null
+
+
+## Watch-fires and the forge's fire (fire_fx.gd): whoever is at one turns to it and works at it, himself included.
+func _tend_fires(dt: float) -> void:
+	var crew := []
+	var bearers := []
+	for e in _entities.values():
+		e["tending"] = false
+		var tag := str(e.get("tag", ""))
+		if tag.begins_with("unit"):
+			var bits := tag.split(" ")
+			var kind := int(bits[0].trim_prefix("unit"))
+			var owner := int(bits[bits.size() - 1])
+			if not kind in [4, 7]:
+				crew.append({"node": e["node"], "theban": owner != Models.ATHENS_PLAYER and owner != Models.MERCHANT_PLAYER, "e": e})
+			elif owner == Models.MERCHANT_PLAYER:
+				bearers.append(e["node"])
+		elif tag == "hero" and (e["node"] as Node3D).visible:
+			crew.append({"node": e["node"], "theban": false, "e": e})
+	var hero: Array = Net.local_hero()
+	if hero.size() > 7 and (int(hero[7]) & FLAG_DEAD) == 0:
+		_me.position = Vector3(_eye.x, _eye.y - EYE_HEIGHT, _eye.z)
+		crew.append({"node": _me, "theban": false, "me": true})
+	for o in Net.world.get("objectives", []):
+		var mark = _post_marks.get(int(o[0]))
+		if int(o[1]) != 6 or mark == null:
+			continue
+		for c: Dictionary in _fire_fx.beacon(mark, o, crew, dt):
+			if c.get("me", false):
+				_scoop = 0.3
+				continue
+			var to: Vector3 = (mark as Node3D).position - (c.node as Node3D).position
+			c.e["yaw"] = _ground_yaw(atan2(to.z, to.x))
+			c.e["tending"] = true
+	for e in _entities.values():
+		if str(e.get("tag", "")) == "bld11":
+			_fire_fx.forge(e["node"], e.get("hearth", false), bearers, dt)
+
+
+## His shield scoops the earth and flings it, over and over, while he is putting a watch-fire out.
+func _scoop_hands(dt: float) -> void:
+	_scoop = maxf(0.0, _scoop - dt)
+	if _vm_shield == null or _scoop <= 0.0:
+		return
+	var phase := fmod(Time.get_ticks_msec() / 700.0, 1.0)
+	var down := sin(PI * clampf(phase / 0.5, 0.0, 1.0))
+	var fling := sin(PI * clampf((phase - 0.5) / 0.5, 0.0, 1.0))
+	_vm_shield.position += Vector3(0.12 * fling + 0.06 * down, -0.22 * down + 0.2 * fling, -0.18 * fling)
+	_vm_shield.rotation.x += -0.7 * down + 0.8 * fling
 
 
 ## R raises Apollo's arrow in the shield hand. A bash or block takes the hand back, and it lies still under the earth.
@@ -680,6 +733,8 @@ func _playing() -> bool:
 
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_me.free()
 	if what == NOTIFICATION_APPLICATION_FOCUS_IN and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE  # the window system can drop the lock while we are away: take it again
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -864,6 +919,7 @@ func _on_world() -> void:
 			Models.set_logs(e["node"], (int(b[7]) & Models.FLAG_LOADED) != 0)
 		if kind == 11 and b.size() > 10:
 			Models.set_forge(e["node"], (int(b[7]) & Models.FLAG_LOADED) != 0, int(b[10]))
+			e["hearth"] = (int(b[7]) & Models.FLAG_LOADED) != 0
 		Construction.update(e["node"], int(b[6]), kind != 1 and (int(b[7]) & 0x20) != 0)
 		seen[id] = true
 	for n in w.get("nodes", []):
@@ -902,7 +958,7 @@ func _on_world() -> void:
 			_entities.erase(id)
 	_work_sites.clear()
 	for site in _entities.values():
-		if site.get("tag", "") in ["node", "bld4", "bld7"]:
+		if site.get("tag", "") in ["node", "bld4", "bld7", "bld10", "bld11"]:
 			_work_sites.append(site["target"])
 	_update_hud(mine)
 
@@ -1858,7 +1914,7 @@ func _process(dt: float) -> void:
 		if e.has("span"):
 			_lie_on_slope(e, node, dt)
 		if e.has("anim") and e["anim"] != null:
-			UnitMotion.drive(e, dt, int(e.get("order", 0)), int(e.get("hp_now", 1)), e.get("busy", false) and str(e.get("tag", "")).begins_with("unit4 ") and UnitMotion.at_work(node, _work_sites))
+			UnitMotion.drive(e, dt, int(e.get("order", 0)), int(e.get("hp_now", 1)), e.get("tending", false) or (e.get("busy", false) and str(e.get("tag", "")).begins_with("unit4 ") and UnitMotion.at_work(node, _work_sites)))
 	for f in _fx:
 		f["ttl"] -= dt
 		var n := f["node"] as MeshInstance3D
@@ -1897,7 +1953,9 @@ func _process(dt: float) -> void:
 	_fov_kick = move_toward(_fov_kick, 0.0, dt * 40.0)
 	_camera.fov = 78.0 + _fov_kick
 	_recoil = move_toward(_recoil, 0.0, dt * 7.0)
+	_tend_fires(dt)
 	_animate_viewmodel(dt)
+	_scoop_hands(dt)
 	_hitmarker = maxf(0.0, _hitmarker - dt)
 	if _hurt_flash:
 		_hurt_flash.color.a = move_toward(_hurt_flash.color.a, 0.0, dt * 1.5)

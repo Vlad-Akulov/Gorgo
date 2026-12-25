@@ -68,6 +68,8 @@ var focus := Vector3(128, 0, 128)
 var zoom := 70.0
 const PITCH := deg_to_rad(-58.0)
 
+const FireFx := preload("res://scripts/fire_fx.gd")
+var _fire_fx := FireFx.new()
 var _work_sites: Array = []  # mines, sawmills and farms that stand: idle Workers beside them swing their tools
 var ents := {}          # id -> {node, kind, group, owner, target, heading, hp, own, px, pz}
 var selected := {}      # unit id -> true
@@ -678,6 +680,7 @@ func _on_world(w) -> void:
 			Models.set_logs(e.node, (int(row[7]) & Models.FLAG_LOADED) != 0)
 		if bk == 11:
 			Models.set_forge(e.node, (int(row[7]) & Models.FLAG_LOADED) != 0, stock)
+			e["burning"] = (int(row[7]) & Models.FLAG_LOADED) != 0
 		var raising: bool = (is_field or is_sawmill or bk == 3) and (int(row[7]) & 0x20) != 0   # still being built: progress is percent built
 		if e.get("building", false) and not raising and own:  # ours just finished: say so where it stands
 			hud.toast("%s is ready" % building_name(bk).capitalize())
@@ -1588,6 +1591,32 @@ func _javelin(from: Vector3, ev: Dictionary) -> void:
 
 # ---- frame update ----------------------------------------------------------------------
 
+## Watch-fires and the forge's fire (fire_fx.gd): whoever is at one turns to it and works at it.
+func _tend_fires(dt: float) -> void:
+	var crew := []
+	var bearers := []
+	for e in ents.values():
+		e["tending"] = false
+		if e.group == "unit":
+			if not int(e.kind) in [4, 7]:
+				crew.append({"node": e.node, "theban": _side_of(e) == Net.FACTION_THEBES and int(e.get("owner", 0)) != Models.MERCHANT_PLAYER, "e": e})
+			elif int(e.get("owner", 0)) == Models.MERCHANT_PLAYER:
+				bearers.append(e.node)
+		elif e.group == "hero" and e.node.visible:
+			crew.append({"node": e.node, "theban": false, "e": e})
+	for o in (net.render_world.get("objectives", []) if net != null else []):
+		var mark = _trade_marks.get("obj%d" % int(o[0]))
+		if int(o[1]) != 6 or mark == null:
+			continue
+		for c: Dictionary in _fire_fx.beacon(mark, o, crew, dt):
+			var to: Vector3 = (mark as Node3D).position - (c.node as Node3D).position
+			c.e.heading = atan2(to.z, to.x)
+			c.e["tending"] = true
+	for e in ents.values():
+		if e.group == "sawmill" and int(e.kind) == 11:
+			_fire_fx.forge(e.node, e.get("burning", false), bearers, dt)
+
+
 func _process(dt: float) -> void:
 	if cam == null:
 		return
@@ -1600,6 +1629,7 @@ func _process(dt: float) -> void:
 		var at_left: bool = int(net.me_faction) == Net.FACTION_MERCHANTS
 		lost_map.position = Vector2(12.0 if at_left else get_viewport().get_visible_rect().size.x - MazeMapHud.PX - 24.0, 90.0)
 		lost_map.update_map(net.world)
+	_tend_fires(dt)
 	var k := 1.0 - exp(-60.0 * dt)  # Net.render_world is already interpolated
 	var standing := 0 if (athens or side_panel != null) else clampi(int(me().get("doctrine", 0)), 0, 5)
 	for id in ents:
@@ -1609,7 +1639,7 @@ func _process(dt: float) -> void:
 		if e.group == "unit" or e.group == "hero":
 			n.rotation.y = lerp_angle(n.rotation.y, _yaw_for(e.heading), 1.0 - exp(-12.0 * dt))
 		if e.group == "unit":
-			UnitMotion.drive(e, dt, int(e.order), int(e.hp), int(e.kind) == 4 and e.get("busy", false) and UnitMotion.at_work(n, _work_sites))
+			UnitMotion.drive(e, dt, int(e.order), int(e.hp), e.get("tending", false) or (int(e.kind) == 4 and e.get("busy", false) and UnitMotion.at_work(n, _work_sites)))
 		e.ring.visible = selected.has(id) or (e.group == "field" and selected_field == id) or (e.group == "sawmill" and int(inspected.get("id", 0)) == id)
 		if e.group == "unit" and e.own:
 			_doctrine_mark(e, standing)
