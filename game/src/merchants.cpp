@@ -43,7 +43,7 @@ void Sim::tick_merchants(float dt) {
         if (merchant_.festival_left <= 0) {
             merchant_.festival_left = 0;
             merchant_.festival_rest = config_.merchants.festival_rest_s;
-            emit({Event::Type::Festival, 2, 255, port_.pos, {}, merchant_.festival_grain});
+            emit({Event::Type::Festival, 2, 255, port_.pos, {}, merchant_.festival_load});
         }
     }
     if (!has_merchants()) return;
@@ -197,7 +197,7 @@ CommandResult Sim::merchant_command(uint8_t player_index, const Command& c) {
             p.bronze -= festival_price();
             ++merchant_.festivals;
             merchant_.festival_left = m.festival_s;
-            merchant_.festival_grain = 0;
+            merchant_.festival_load = 0;
             emit({Event::Type::Festival, 1, player_index, port_.pos, {}, int(m.festival_s)});
             return CommandResult::Ok;
     }
@@ -222,14 +222,15 @@ bool Sim::land_import(Import cargo) {
     return false;
 }
 
-// A city's Grain reaching the port during a festival: the seller is paid as much again, and Corinth gets the glory.
-void Sim::festival_sale(Player& seller, int grain) {
-    if (merchant_.festival_left <= 0 || grain <= 0) return;
-    seller.bronze += double(grain * config_.trade.port_bronze);
-    const int per = std::max(1, config_.merchants.festival_grain_per_kleos);
-    const int before = merchant_.festival_grain / per;
-    merchant_.festival_grain += grain;
-    add_kleos(Faction::Merchants, merchant_.festival_grain / per - before, KleosFrom::Trade);
+// A city's load (or a caravan's Grain) reaching the port during a festival: the seller is paid as much again, and Corinth
+// gets the glory.
+void Sim::festival_sale(Player& seller, int load) {
+    if (merchant_.festival_left <= 0 || load <= 0) return;
+    seller.bronze += double(load * config_.trade.port_bronze);
+    const int per = std::max(1, config_.merchants.festival_load_per_kleos);
+    const int before = merchant_.festival_load / per;
+    merchant_.festival_load += load;
+    add_kleos(Faction::Merchants, merchant_.festival_load / per - before, KleosFrom::Trade);
 }
 
 // A city with Silver to spare buys a blade from the Merchants: a guard of its own, outside the population cap.

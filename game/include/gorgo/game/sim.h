@@ -545,7 +545,7 @@ private:
     CommandResult offering(uint8_t player_index);
     bool land_import(Import cargo);
     int stack_timber(uint8_t owner, int n);
-    void festival_sale(Player& seller, int grain);
+    void festival_sale(Player& seller, int load);
     CommandResult escort_command(uint8_t player, const Command& c);
     void follow_escort(Unit& u);
     bool bring_rations(Unit& u);

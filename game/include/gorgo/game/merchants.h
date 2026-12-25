@@ -42,12 +42,12 @@ struct MerchantConfig {
     int warehouse_cap = 120;
     int caravan_cost = 40;          // Silver: a caravan is a Trader unit the merchants own (it runs the posts and the port by itself)
     int max_caravans = 3;
-    // A festival at the port (docs/features/festival.md): a use for Silver. The cities' Grain sells for double while it lasts,
-    // and the Merchants earn Kleos from what is brought.
+    // A festival at the port (docs/features/festival.md): a use for Silver. Whatever the cities' Traders bring to sell there
+    // pays double while it lasts, and the Merchants earn Kleos from it.
     int festival_cost = 100;         // the first
-    int festival_step = 50;          // each one after costs this much more, four times at most (kept near what an import is worth)
+    int festival_step = 25;          // each one after costs this much more, four times at most (kept near what an import is worth)
     float festival_s = 90.0f, festival_rest_s = 60.0f;
-    int festival_grain_per_kleos = 2;
+    int festival_load_per_kleos = 2;
     // Imports (docs/features/imports.md): a ship that brings a city goods instead of Silver home. No profit, but glory.
     int import_cost = 100;
     int import_kleos = 8;
@@ -93,7 +93,7 @@ struct MerchantState {
     double kleos_carry = 0;
     int trips = 0;
     float festival_left = 0, festival_rest = 0;  // seconds of the festival running, and until another may be held
-    int festival_grain = 0;                      // Grain brought to this one
+    int festival_load = 0;                       // goods and Grain brought to this one
     int festivals = 0;                           // held so far: the price rises with each
     int ore_at_dock = 0;                         // raw ore waiting for a caravan
     float ore_due = 0;                           // seconds until the one on the way lands (0: none on the way)

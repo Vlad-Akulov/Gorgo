@@ -183,7 +183,7 @@ struct Event {
         TimberSold,       // a = sawmill id, b = the Theban player, value = Bronze Athens paid
         RationsIn,        // a = tooth field id, b = the Theban player, value = seconds the army is now fed for
         Pact,             // a = PactKind, b = what happened (kPactOffered.. in athens.h), value = how much is owed
-        Festival,         // at the port: a = 1 opened (value = seconds), 2 over (value = Grain brought)
+        Festival,         // at the port: a = 1 opened (value = seconds), 2 over (value = loads brought)
         Stance,           // a seat's view of a faction changed: a = that seat's Faction, b = the other, value = the Stance (| kStanceByBlow)
         CartSeized,       // Thebes took an Athenian cart\'s load: a = trader unit id, b = the Theban player, value = how much it carried
         HarbourFee,       // Corinth changed its cut of the cities\' port sales: value = percent
