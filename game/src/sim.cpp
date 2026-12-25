@@ -637,6 +637,7 @@ void Sim::tick() {
     if (phase_ != kPhaseRunning) return;
     const float dt = float(1.0 / config_.tick_hz);
     ++tick_count_;
+    path_turns_ = kPathsPerTick;
     refresh_blocks();
     for (auto& [id, h] : heroes_) tick_hero(h, dt);
     tick_projectiles(dt);

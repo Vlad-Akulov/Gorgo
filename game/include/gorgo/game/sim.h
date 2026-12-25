@@ -704,6 +704,8 @@ private:
     Vec2 push_clear(Vec2 p, float radius) const;
     float sight(Vec2 from, Vec2 dir, float range) const;
     std::vector<Vec2> path_between(Vec2 from, Vec2 to, float radius = 0.55f) const;
+    bool take_path_turn(const Unit& u);  // may this unit have its route worked out now (kPathsPerTick)
+    int path_turns_ = 0;                 // how many more may this tick
     int cast_below(Vec2 at);
     bool tick_below(Unit& u, float dt);
     std::vector<Vec2> maze_pits_;

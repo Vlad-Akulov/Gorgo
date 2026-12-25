@@ -146,6 +146,12 @@ Vec2 Sim::wall_point(const Unit& u, Vec2 prey) const {
     return reach > 0.1f && sight(u.pos, (spot - u.pos) * (1.0f / reach), reach) >= reach - 0.1f ? spot : prey;
 }
 
+bool Sim::take_path_turn(const Unit& u) {
+    if (path_turns_ <= 0 && u.repath_in > -kPathWaitS) return false;
+    --path_turns_;
+    return true;
+}
+
 void Sim::follow_path(Unit& u, float speed, float dt) {
     float budget = speed * dt;
     u.moving = false;
@@ -301,7 +307,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                 u.path.clear();
                 return;
             }
-            if (u.path_index >= u.path.size() && u.repath_in <= 0) {
+            if (u.path_index >= u.path.size() && u.repath_in <= 0 && take_path_turn(u)) {
                 u.path = path_between(u.pos, goal, s.radius);
                 u.path_index = 0;
                 u.repath_in = 0.5f;
@@ -424,7 +430,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                 }
                 return;
             }
-            if (u.repath_in <= 0 || u.path_index >= u.path.size()) {
+            if ((u.repath_in <= 0 || u.path_index >= u.path.size()) && take_path_turn(u)) {
                 // A straight line is the common case; only use the grid search when something is in the way.
                 u.path = path_between(u.pos, hero ? flank_point(u, tpos) : tpos, s.radius);
                 u.path_index = 0;

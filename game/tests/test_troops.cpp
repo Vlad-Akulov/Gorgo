@@ -121,3 +121,29 @@ TEST(spartan_war_cry_roots_nearby_units_and_then_rests) {
     CHECK(r.sim.heroes().at(r.hero).cry_cd > cd - 2.0f);
 }
 
+
+TEST(troops_an_army_ordered_at_once_has_its_routes_within_a_few_ticks) {
+    std::string err;
+    auto m = GameMap::load_file(std::string(GORGO_MAPS_DIR) + "/proto0.json", &err);
+    CHECK(m.has_value());
+    SimConfig c;
+    c.match_seconds = 3000.0f, c.kleos_goal = 100000;
+    Sim sim(std::make_shared<const GameMap>(std::move(*m)), c);
+    const uint8_t th = sim.add_player(Faction::Thebes, "t", false);
+    sim.begin_match();
+    Command go;
+    go.type = Command::Type::Move;
+    for (int i = 0; i < 64; ++i)
+        go.units.push_back(sim.spawn_unit_for_tests(th, UnitKind::Runner, sim.map().nearest_walkable(sim.map().start("thebes") + Vec2{float(i % 8) * 2.5f, float(i / 8) * 2.5f})));
+    go.target = sim.map().start("sparta");
+    CHECK(sim.command(th, go) == CommandResult::Ok);
+    auto routed = [&] {
+        int n = 0;
+        for (uint32_t id : go.units) n += !sim.units().at(id).path.empty();
+        return n;
+    };
+    sim.tick();
+    CHECK(routed() >= 1 && routed() < 64);  // not all in one tick
+    for (int i = 0; i < 10; ++i) sim.tick();
+    CHECK_EQ(routed(), 64);
+}
