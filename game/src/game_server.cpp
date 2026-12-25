@@ -537,7 +537,7 @@ void GameServer::publish() {
         s.owner = kObjBanner;
         s.progress = uint8_t(std::clamp(int(b.held / 6.0f * 100.0f), 0, 100));
         s.reserved[0] = 1;
-        s.reserved[1] = b.owner;
+        s.reserved[1] = uint8_t((b.owner & 15) | (uint8_t(sim_->standard_claim(b)) << 4));  // bits 4-5: what it holds
         s.pack(out);
         upsert(b.row, kTypeObjective, buf, kNodeStateSize, b.pos, 0, Faction::None);
     }

@@ -361,6 +361,7 @@ struct Unit {
     int cargo = 0;             // goods a Trader carries
     int timber = 0;            // Theban wood an Athenian Trader carries
     bool grain = false;        // a Theban Trader's cargo is Athenian Grain (it can be eaten)
+    float toll_rest = 0;       // Trader: seconds before a Standard can take another toll of it
     uint32_t escort = 0;       // the Trader this unit walks with
     bool ore = false;          // a Trader carrying a raw adamantium ore (lost if it dies)
     bool turned_away = false;  // Corinth's caravan waiting out the Megarian Decree (counted once)
@@ -442,6 +443,7 @@ struct Building {
     BuildingKind kind = BuildingKind::Standard;
     float held = 0;  // Standard: seconds a foe has held its ground (hp shows what is left)
     uint32_t row = 0;  // Standard: its objective row's id, which every seat is sent
+    int paid = 0;      // Standard: payouts made
     Faction faction = Faction::None;
     uint8_t owner = 0;
     Vec2 pos;
@@ -474,6 +476,9 @@ struct Node {
 
 // Where the Spartan's next Standard is: ordered at the counter, landed at the dock, carried, or dropped where he fell.
 enum class Banner : uint8_t { None = 0, Coming = 1, Waiting = 2, Carried = 3, Fallen = 4 };
+
+// What a planted Standard holds, by where it stands (docs/features/standards.md).
+enum class Claim : uint8_t { None = 0, Mine = 1, Post = 2, Town = 3 };
 
 struct Player {
     Banner banner = Banner::None;
@@ -988,6 +993,7 @@ private:
     void plant_standard(Hero& h);
     void tick_standards(float dt);
     void tick_relic(float dt);
+    void standard_pays(Building& b);
     bool foe_holds(uint8_t owner, Vec2 at, float radius, uint8_t& who) const;
     void use_portal(Hero& h);
     void init_trade();
@@ -1174,6 +1180,7 @@ private:
 public:
     bool all_fires_lit() const;
     bool all_standards_up() const;
+    Claim standard_claim(const Building& b) const;
     CommandResult order_standard(uint8_t player, bool present);
     void light_beacon_for_tests(size_t i) { beacons_.at(i).lit = true; }
 

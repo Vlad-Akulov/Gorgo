@@ -72,6 +72,7 @@ const Relic := preload("res://scripts/relic.gd")
 var _relic := []  # [state, faction, being taken] as last seen, to say when it changes
 var fires_lit := false
 var banners_up := false  # all three Standards planted: only the Spartan earns
+var _claimed := {}  # planted Standards already spoken of
 var _banner_state := -1  # where the Spartan's next Standard is, to say so when it changes
 var _icon: Button    # the event's symbol; its pop-up says what it is and what your seat can do about it
 var _about := {}     # what that pop-up says
@@ -728,6 +729,12 @@ func _watch_standards(objectives: Array) -> void:
 			_say("A Standard is down: everyone earns Kleos again", Color(1.0, 0.85, 0.45), URGENT)
 	if f != Net.FACTION_SPARTA:
 		return
+	for o in objectives:
+		if int(o[1]) == 33 and int(o[5]) == 1 and not _claimed.has(int(o[0])):
+			_claimed[int(o[0])] = true
+			var held := (int(o[6]) >> 4) & 3
+			if held > 0:
+				_say(["", "Your Standard holds the mine: half its silver stops, and you are paid", "Your Standard holds the trade post: Traders passing pay you a toll", "Your Standard stands over a town: they pay you tribute"][held], Color(1.0, 0.75, 0.5))
 	var me = Net.world.get("me", null)
 	if not me is Dictionary:
 		return

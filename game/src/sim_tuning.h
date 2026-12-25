@@ -49,6 +49,13 @@ inline constexpr float kStandardDeliveryS = 25.0f;  // ordered to landed at the 
 inline constexpr float kStandardHoldS = 6.0f;       // a foe holding its ground this long takes it down
 inline constexpr float kStandardReach = 8.0f;       // that ground, and how near the hero must stand to guard it
 inline constexpr float kStandardPickup = 3.0f;      // this near a waiting or fallen Standard, the hero takes it up
+inline constexpr float kStandardMineM = 14.0f;    // planted this near a mine, it holds the mine (half its silver stops)
+inline constexpr float kStandardPostM = 15.0f;    // ... a trade post: every Trader passing pays a toll
+inline constexpr float kStandardTownM = 30.0f;    // ... a city's buildings: the town pays tribute
+inline constexpr int kStandardMineDrachma = 2;    // to the Spartan each payout from a worked mine
+inline constexpr int kStandardTributeDrachma = 3, kStandardTributeEvery = 5;  // each payout; 1 silver every fifth
+inline constexpr int kStandardTollDrachma = 5;
+inline constexpr float kStandardTollRest = 30.0f;  // one Trader pays no oftener than this
 inline constexpr float kStandardFallenS = 90.0f;    // one left lying is lost after this long
 inline constexpr int kStandardHp = 500;
 inline constexpr float kStandardRadius = 1.0f;

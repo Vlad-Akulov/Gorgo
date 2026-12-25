@@ -1159,6 +1159,7 @@ void Sim::tick_buildings(float dt) {
             if (b.kleos_in <= 0) {
                 b.kleos_in += kStandardKleosPeriod;
                 add_kleos(Faction::Sparta, 1, KleosFrom::Holdings);
+                if (b.owner < players_.size()) standard_pays(b);
             }
             continue;
         }
@@ -1290,8 +1291,13 @@ int Sim::workers_at(const Node& n) const { return workers_on(n.id, n.pos, kMineR
 
 float Sim::bronze_income() const {
     float income = config_.economy.tiered ? config_.economy.base_bronze : kBaseBronzePerSecond;
-    for (const auto& [id, n] : nodes_)
-        if (n.owner == Faction::Thebes) income += config_.economy.bronze_per_worker * float(std::min(workers_at(n), kWorkersPerMine));
+    for (const auto& [id, n] : nodes_) {
+        if (n.owner != Faction::Thebes) continue;
+        float held = 1.0f;  // a Standard planted by the mine stops half of what comes out of it
+        for (const auto& [bid, b] : buildings_)
+            if (b.kind == BuildingKind::Standard && b.hp > 0 && distance(b.pos, n.pos) <= kStandardMineM) held = 0.5f;
+        income += held * config_.economy.bronze_per_worker * float(std::min(workers_at(n), kWorkersPerMine));
+    }
     return harvest_left_ > 0 ? income * float(config_.gods.harvest_income_pct) / 100.0f : income;
 }
 
