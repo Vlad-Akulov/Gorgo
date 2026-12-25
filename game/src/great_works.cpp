@@ -8,6 +8,10 @@
 
 namespace gorgo::game {
 
+// The client knows tasks by number: deal_popup.gd (TASKS, LONG_TASK), god_fx.gd (WOOD_TASK) and sites.gd.
+static_assert(int(PactTask::Relic) == 10 && int(PactTask::ShrineWood) == 15 && int(PactTask::Sacrifice) == 16 && int(PactTask::HidePelts) == 22,
+              "a task's number moved: move it in the client too");
+
 namespace {
 // Every great work: who is offered it, the task that pays for it (and how much of it, from the config), and the boon.
 // The client's words for them are in deal_popup.gd, the site markers and hand-overs below.
