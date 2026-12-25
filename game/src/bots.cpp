@@ -1919,7 +1919,8 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
     // His Standard: fetch the one waiting or fallen; with it on his back, nothing but planting; else order the next.
     if (p.banner == gorgo::game::Banner::Waiting || p.banner == gorgo::game::Banner::Fallen) return at(Errand::Banner, p.banner_at, 1.5f), plan;
     if (p.banner == gorgo::game::Banner::Carried) return plan;
-    if (p.banner == gorgo::game::Banner::None && p.standards < tuning::kMaxStandards && shop_ok && clock_ >= shop_block_until_ && p.drachma >= tuning::kStandardPrice)
+    if (p.banner == gorgo::game::Banner::None && shop_ok && clock_ >= shop_block_until_ &&
+        ((p.standards == 0 && p.drachma >= tuning::kStandardPrice) || (p.standards < tuning::kMaxStandards && p.drachma >= 4 * tuning::kStandardPrice)))
         return at(Errand::Shop, sim.shop().pos, t.shop_reach * 0.6f), plan;
     // 0. Carry pelts and bars to the Exchange and sell them.
     if (scarce && shop_ok && ((p.pelts > 0 && buyer_of(sim, false) != Faction::Spectator) || (p.adamant > 0 && buyer_of(sim, true) != Faction::Spectator))) {
@@ -2069,7 +2070,8 @@ void Bot::shop_actions(Sim& sim, uint8_t player) {
     Command order;
     order.type = Command::Type::Buy;
     order.building = kStandardItem;
-    did = sim.command(player, order) == CommandResult::Ok;
+    // The first Standard comes before anything on the shelves; more only with money to spare.
+    if (sim.player(player)->standards == 0) did = sim.command(player, order) == CommandResult::Ok;
     for (uint32_t id : kSpartanWishes) {
         if (did) break;
         Command c;
@@ -2080,6 +2082,7 @@ void Bot::shop_actions(Sim& sim, uint8_t player) {
             break;  // one purchase a tick keeps the order of wishes
         }
     }
+    if (!did && sim.player(player)->drachma >= 4 * tuning::kStandardPrice) did = sim.command(player, order) == CommandResult::Ok;
     Command sell;
     sell.type = Command::Type::Sell;
     sell.building = 0;

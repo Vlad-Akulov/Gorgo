@@ -19,6 +19,7 @@ CommandResult Sim::order_standard(uint8_t player_index, bool present) {
     if (p.drachma < kStandardPrice) return CommandResult::CannotAfford;
     p.drachma -= kStandardPrice;
     p.spent += kStandardPrice;
+    add_devotion(double(kStandardPrice) * config_.gods.tithe_pct / 100.0);  // the gods take their tithe
     shop_.till += kStandardPrice;
     merchant_sale(kStandardPrice, false);
     p.banner = Banner::Coming;
