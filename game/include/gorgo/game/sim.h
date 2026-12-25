@@ -180,6 +180,7 @@ public:
     void give_goods_for_tests(uint8_t player, int n) { if (player < players_.size()) players_[player].goods = n; }
     void place_unit_for_tests(uint32_t id, Vec2 at) { units_.at(id).pos = units_.at(id).seen = at; }
     void summon_beast_for_tests(Vec2 at) { summon_beast(at); }
+    void make_giant_for_tests(uint32_t id) { units_.at(id).giant = true; }
     uint32_t spawn_unit_for_tests(uint8_t owner, UnitKind kind, Vec2 at) { return spawn_unit(owner, kind, at); }
     bool hit_beast_for_tests(uint32_t id, int damage, uint8_t attacker) { return hit_beast(id, damage, attacker); }
     void set_cargo_for_tests(uint32_t unit_id, int cargo) { if (auto it = units_.find(unit_id); it != units_.end()) it->second.cargo = cargo; }
@@ -745,7 +746,6 @@ private:
     void spit_fire(Vec2 from, float from_height, Vec2 at, float at_z);
     void sear_hydra(Beast& b);
     bool hydra_come_ = false;
-    bool beast_dodges(Beast& b, const Projectile& p);       // start one, if this kind can from here
     bool tick_monster_move(Beast& b, const Hero* prey, const Unit* meat, float dt);  // a chimera's fire, a manticore's tail; true: it stands to do it
     void roll_rock(Beast& b, float dt);
     void fly_quills(Beast& b, float dt);

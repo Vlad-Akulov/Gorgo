@@ -312,5 +312,6 @@ struct UnitStats {
     int kleos;      // what the Spartan earns for killing one
 };
 const UnitStats& stats_of(UnitKind kind);
+inline constexpr float kGiantRadius = 1.2f, kGiantHeight = 4.4f;  // one grown into a Cyclops, as drawn (beast_radius)
 
 }  // namespace gorgo::game

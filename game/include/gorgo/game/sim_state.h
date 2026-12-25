@@ -71,6 +71,8 @@ struct Unit {
     float maul = 0;            // the Minotaur's harm not yet dealt
     bool empty_handed() const { return cargo == 0 && timber == 0 && !ore && !bar && fire <= 0; }  // a cart free for a new job
 };
+// How wide a unit is to anything that strikes it (it walks and stands at its ordinary kind's width).
+inline float hit_radius(const Unit& u) { return u.giant ? kGiantRadius : stats_of(u.kind).radius; }
 
 // A thrown weapon in flight: it has a position in the air, falls, and hits what it meets.
 struct Projectile {
