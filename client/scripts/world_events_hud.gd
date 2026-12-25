@@ -664,7 +664,7 @@ func _watch_sites(w: Dictionary) -> void:
 			_say("Your great work's shrine is %s. Hold R: Apollo's arrow points the way" % whereabouts(s.at), Color(1.0, 0.8, 0.35), URGENT)
 		elif key.begins_with("star"):
 			_say("The moonstone fell %s. Hold R: Apollo's arrow points to it" % whereabouts(s.at), Color(0.85, 0.92, 1.0), URGENT)
-		elif not fires_lit:  # (with all of them lit, the standing line says it)
+		elif key.begins_with("fire") and not fires_lit:  # (with all of them lit, the standing line says it)
 			_say("A watch-fire burns %s (hold R)" % whereabouts(s.at), Color(1.0, 0.55, 0.35))
 	_sites_said = live
 
