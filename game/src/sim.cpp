@@ -945,10 +945,15 @@ void Sim::fire_javelin_dir(Hero& h, Vec2 dir, int damage_pct, const WeaponDef& w
 
     const float travelled = best.id ? best.t : wall;
     emit({Event::Type::Fire, h.id, h.owner, h.pos, dir, int(travelled * 100.0f)});
-    if (!best.id) return;
-
     const int dmg = javelin_damage(h.owner) * damage_pct / 100;
     const Vec2 at = h.pos + dir * travelled;
+    if (blessed(h.owner, PactBoon::Thunder)) {  // Zeus' Javelins strike down here too: where the throw ends, hit or not
+        splash(at, config_.world_events.thunder_radius, dmg, {w.base, WeaponEffect::None}, h.owner, best.id, false);
+        if (maze_ && boss_.alive && boss_.hp > 0 && !best.boss && distance(boss_.pos, at) <= config_.world_events.thunder_radius + 0.9f) hit_boss(dmg, h.owner);
+        emit({Event::Type::ProjLand, 0, 8, at, {}, 100});
+    }
+    if (!best.id) return;
+
     if (best.boss) {
         hit_boss(dmg, h.owner);
     } else if (best.beast) {
