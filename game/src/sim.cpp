@@ -996,6 +996,8 @@ void Sim::plant_standard(Hero& h) {
 void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
     if (u.stone > 0) amount *= 2;  // stone breaks
     if (u.hp <= 0 || friendly(attacker_player, u.owner)) return;
+    if (favoured(attacker_player, Favour::Ares)) amount = amount * (100 + config_.trade.ares_pct) / 100;
+    if (favoured(u.owner, Favour::Athena) && amount > 0) amount = std::max(1, amount * (100 - config_.trade.athena_pct) / 100);
     if (u.kind == UnitKind::Trader && u.owner < players_.size() && players_[u.owner].faction == Faction::Merchants) caravan_struck(attacker_player, u.owner);  // (before the blow sours them)
     provoke(u.owner, attacker_player);
     if (attacker_player < players_.size() && players_[attacker_player].faction == Faction::Sparta && u.owner < players_.size() && players_[u.owner].faction != Faction::Merchants) {
@@ -1113,6 +1115,7 @@ bool Sim::set_hero_speed_pct(uint32_t hero_id, int pct) {
 void Sim::damage_hero(Hero& h, int amount, int kleos_pct, bool armored, uint8_t attacker) {
     if (!h.alive || h.shield > 0 || friendly(attacker, h.owner)) return;
     provoke(h.owner, attacker);
+    if (favoured(attacker, Favour::Ares)) amount = amount * (100 + config_.trade.ares_pct) / 100;
     if (armored && amount > 0) amount = std::max(1, amount * (100 - armor_pct(h.owner)) / 100);
     h.since_hurt = 0;
     h.regen_acc = 0;

@@ -217,6 +217,6 @@ void Sim::tick_deals(float dt) {
 }
 
 // A sale of the seat's own (at the port, a post, or a ship home) pays more while Hermes' Road is theirs.
-int Sim::sale_pay(uint8_t player, int pay) const { return pay * (100 + boon(player, PactBoon::SalesGold)) / 100; }
+int Sim::sale_pay(uint8_t player, int pay) const { return pay * (100 + boon(player, PactBoon::SalesGold) + (favoured(player, Favour::Hermes) ? config_.trade.hermes_pct : 0)) / 100; }
 
 }  // namespace gorgo::game

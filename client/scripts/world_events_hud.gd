@@ -3,6 +3,7 @@ extends CanvasLayer
 ## line that says what happened and then what *your* seat can do about it, and the time left. Nothing floats over the
 ## middle of the view. The same text for every view, so it is an autoload.
 
+const Holy := preload("res://scripts/holy.gd")
 const NAMES := {
 	1: "ARES' WOLF PACK", 2: "SELENE'S MOONSTONE", 3: "FESTIVAL OF HESTIA", 5: "POSEIDON'S STORM",
 	6: "ZEUS' DOWNPOUR", 8: "HERMES' FAIR", 10: "HECATE'S BLOOD MOON",
@@ -317,6 +318,17 @@ func _on_cue(ev: Dictionary) -> void:
 				_say("A Corinthian ship brought you %s" % what, gold)
 			elif f == Net.FACTION_MERCHANTS:
 				_say("Your ship landed %s for %s: +8 Kleos" % [what, "Thebes" if a == 1 else "Athens"], gold)
+		"blessing":
+			if mine:
+				_say("%s blesses you for a minute: %s" % [Holy.god(value), Holy.gift(value)], gold)
+		"fire_spoils":
+			if mine:
+				var got: String = {Net.FACTION_SPARTA: "a burning brand: your javelins set alight for %d s", Net.FACTION_ATHENS: "Athens sing of it: +%d Kleos", Net.FACTION_MERCHANTS: "you sell the ash: +%d Silver"}.get(f, "")
+				if got != "":
+					_say("The watch-fire is out. " + got % value, gold)
+		"riddle":
+			var ours := mine or int(ev.get("b", -1)) == Net.me_player
+			_say("The riddle stones answer %s with %s" % ["you" if ours else "a rival", Holy.answer(value)], gold if ours else red)
 		"offering":
 			if mine:
 				_say("Delphi accepts your offering: +%d Kleos" % value, gold)

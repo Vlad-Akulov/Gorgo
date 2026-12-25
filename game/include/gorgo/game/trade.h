@@ -64,6 +64,23 @@ struct TradeConfig {
     int shrine_drachma = 30;
     int shrine_kleos = 3;
     int kill_drachma = 2;           // per Theban unit the hero kills
+    // Holy places (docs/features/holy-places.md). A city's Trader carries an offering to a shrine; the Spartan claims it.
+    // Either way that shrine's god blesses the side for a while.
+    float favour_s = 60.0f;
+    int offer_wood = 3;             // Thebes
+    int offer_grain = 4;            // Athens
+    int offer_silver = 6;           // Corinth
+    int offer_kleos = 1;
+    int ares_pct = 25;              // harder blows on soldiers and the hero
+    int athena_pct = 20;            // less harm taken
+    float apollo_hp_per_s = 2.0f;   // the side's people and hero mend
+    int hermes_pct = 25;            // more for what it sells
+    float brand_s = 30.0f;          // the Spartan who puts a watch-fire out: his javelins set alight this long
+    int douse_athens_kleos = 2;     // Athens, on top of what anyone gets for putting one out
+    int douse_silver = 8;           // Corinth
+    float fire_ward_m = 14.0f;      // monsters leave Theban people this close to a lit fire alone
+    float gorgon_s = 6.0f;          // the riddle's Gorgon answer
+    float all_gods_s = 30.0f;       // ... and its All-the-gods answer
     // The shop.
     float shop_reach = 8.0f;        // metres: a hero, or a Theban unit, this close can trade
     int loot_percent = 60;          // of the till the Spartan takes
@@ -158,11 +175,16 @@ struct ItemInfo {
 // nullptr for an unknown id.
 const ItemInfo* item_info(uint32_t id);
 
+// Whose shrine it is, in the order shrines are laid out, and so which blessing it gives.
+enum class Favour : uint8_t { Ares = 0, Athena = 1, Apollo = 2, Hermes = 3, Artemis = 4 };
+inline constexpr int kFavours = 5;
+
 struct Shrine {
     uint32_t id = 0;
     Vec2 pos;
     float progress = 0;    // seconds of uncontested presence toward the reward
     float cooldown = 0;    // seconds until it can be taken again (0 = ready)
+    Favour god = Favour::Ares;
 };
 
 struct TradePost {

@@ -228,7 +228,7 @@ void Sim::tick_objectives(float dt) {
         const bool free = roams_free(b);
         const float leash = c.beast_leash * (rouse_left_ > 0 ? config_.gods.rouse_aggro_mult : 1.0f);
         for (auto& [hid, h] : heroes_) {
-            if (!h.alive || h.shield > 0 || in_maze(h.pos) != below) continue;
+            if (!h.alive || h.shield > 0 || in_maze(h.pos) != below || favoured(h.owner, Favour::Artemis)) continue;
             const float d = distance(h.pos, b.pos);
             if (below && d > 0.1f && sight(b.pos, (h.pos - b.pos) * (1.0f / d), d) < d - 0.1f) continue;  // not through walls
             if (d < best && (free || distance(h.pos, b.home) < leash)) best = d, prey = &h;
@@ -236,7 +236,7 @@ void Sim::tick_objectives(float dt) {
         // Every side's units are prey too: the nearest of hero or unit wins.
         Unit* meat = nullptr;
         for (auto& [uid, u] : units_) {
-            if (in_maze(u.pos) != below || u.hp <= 0) continue;
+            if (in_maze(u.pos) != below || u.hp <= 0 || favoured(u.owner, Favour::Artemis) || fire_wards(u)) continue;
             if (!below && (settled(u.pos) || (free && config_.match_seconds - seconds_left_ < c.beast_peace_s))) continue;  // the cities get their start in peace
             const float d = distance(u.pos, b.pos);
             if (below && d > 0.1f && sight(b.pos, (u.pos - b.pos) * (1.0f / d), d) < d - 0.1f) continue;
@@ -340,39 +340,7 @@ void Sim::tick_objectives(float dt) {
                 }
         }
     }
-    // ---- riddle
-    if (!stones_.empty()) {
-        riddle_cooldown_ = std::max(0.0f, riddle_cooldown_ - dt);
-        if (riddle_cooldown_ > 0) return;
-        if (riddle_next_ > 1) {
-            riddle_time_ += dt;
-            if (riddle_time_ > c.riddle_window_s) riddle_reset();
-        }
-        for (auto& [hid, h] : heroes_) {
-            if (!h.alive || in_maze(h.pos)) continue;
-            for (Stone& s : stones_) {
-                if (distance(h.pos, s.pos) > c.riddle_stone_radius) continue;
-                if (s.order == riddle_next_) {
-                    s.lit = true;
-                    if (++riddle_next_ > 3) {
-                        pay_spartan(h.owner, c.riddle_drachma, c.riddle_kleos);
-                        emit({Event::Type::ObjectiveDone, s.id, h.owner, s.pos, {}, c.riddle_drachma});
-                        riddle_reset();
-                        riddle_cooldown_ = c.riddle_cooldown_s;
-                    }
-                } else if (!s.lit) {
-                    riddle_reset();  // a wrong stone: back to the start
-                }
-                break;
-            }
-        }
-    }
-}
-
-void Sim::riddle_reset() {
-    for (Stone& s : stones_) s.lit = false;
-    riddle_next_ = 1;
-    riddle_time_ = 0;
+    tick_riddle(dt);
 }
 
 // Where a wandering beast is heading now: a path to some spot in its country, a short rest, then another.

@@ -92,6 +92,9 @@ const char* event_name(Event::Type t) {
         case Event::Type::ArmsBought: return "arms_bought";
         case Event::Type::Voyage: return "voyage";
         case Event::Type::Loan: return "loan";
+        case Event::Type::ShrineBlessing: return "blessing";
+        case Event::Type::FireSpoils: return "fire_spoils";
+        case Event::Type::RiddleAnswered: return "riddle";
         case Event::Type::Adamant: return "adamant";
         case Event::Type::Raided: return "raided";
         case Event::Type::PeltsSold: return "pelts_sold";
@@ -230,7 +233,7 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
     for (const auto& n : w.shrines) {
         if (!first) s += ',';
         first = false;
-        put(s, "[%u,%s,%s,%u,%u]", n.id, metres(n.s.x_cm).c_str(), metres(n.s.y_cm).c_str(), n.s.progress, unsigned(n.s.reserved[0]));
+        put(s, "[%u,%s,%s,%u,%u,%u]", n.id, metres(n.s.x_cm).c_str(), metres(n.s.y_cm).c_str(), n.s.progress, unsigned(n.s.reserved[0]), unsigned(n.s.reserved[1]));
     }
     // Beasts, relic, riddle stones: [id, kind (1 beast, 2 relic, 3 stone), x, y, progress, aux0, aux1] (game_server.cpp publish).
     s += "],\"objectives\":[";

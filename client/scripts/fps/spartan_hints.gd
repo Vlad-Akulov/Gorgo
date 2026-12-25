@@ -50,6 +50,7 @@ var _sale_note := ""
 var _bars := 0  # adamantium in hand, to notice the moment one is won
 const SHOP_REACH := 8.0
 const SHRINE_RADIUS := 5.0
+const Holy := preload("res://scripts/holy.gd")
 const BEAST_COL := Color(1.0, 0.45, 0.35)
 const RELIC_COL := Color(0.45, 0.95, 1.0)
 const STONE_COL := Color(1.0, 0.95, 0.5)
@@ -230,7 +231,7 @@ func _process(dt: float) -> void:
 	for r in w.get("shrines", []):
 		if hp.distance_to(Vector2(float(r[1]), float(r[2]))) > 90.0 and int(r[4]) > 0:
 			continue
-		_shrines.append([Vector3(float(r[1]), 2.5, float(r[2])), int(r[3]), int(r[4])])
+		_shrines.append([Vector3(float(r[1]), 2.5, float(r[2])), int(r[3]), int(r[4]), int(r[5])])
 	var stone_next := 1
 	var maze_rows := 0
 	var shards_total := 0
@@ -243,7 +244,7 @@ func _process(dt: float) -> void:
 		if kind == 15:
 			_prize = int(o[6])
 		if kind == 3:
-			riddle_rest = int(o[6]) == 1
+			riddle_rest = (int(o[6]) & 1) == 1
 			if int(o[5]) == 1:
 				stone_next = maxi(stone_next, int(o[4]) + 1)
 			if not riddle_rest and d < 70.0:
@@ -310,6 +311,10 @@ func _process(dt: float) -> void:
 	if port is Dictionary and hp.distance_to(Vector2(float(port.get("x", 0)), float(port.get("y", 0)))) <= market_d:
 		_market_name = "dock"
 	var at_shop := _shop_valid and _shop_dist <= SHOP_REACH
+	var near_stone = null
+	for o in w.get("objectives", []):
+		if int(o[1]) == 3 and (int(o[6]) & 1) == 0 and hp.distance_to(Vector2(float(o[2]), float(o[3]))) <= 8.0:
+			near_stone = o
 	if at_shop:
 		prompt = "T: trade at the Exchange" if bool(shop.get("open", true)) else "The shop is closed (looted)"
 	elif _trader_id != 0 and _goods > 0:
@@ -318,8 +323,10 @@ func _process(dt: float) -> void:
 		prompt = "T: trade at the %s" % _market_name
 	elif _carrying:
 		prompt = "Relic: take it to the shop"
+	elif near_stone != null:
+		prompt = "Stone %d. Light 1, 2, 3 for %s. Anyone may take the next" % [int(near_stone[4]), Holy.answer(int(near_stone[6]) >> 1)]
 	elif near_shrine != null:
-		prompt = "Shrine resting: %d s" % near_shrine[2] if near_shrine[2] > 0 else "Taking the shrine: %d%%" % near_shrine[1]
+		prompt = "%s's shrine rests: %d s" % [Holy.god(near_shrine[3]), near_shrine[2]] if near_shrine[2] > 0 else "%s's shrine: %d%%  (%s)" % [Holy.god(near_shrine[3]), near_shrine[1], Holy.gift(near_shrine[3])]
 	elif best != null and best_d <= MINE_RADIUS:
 		var blockers := 0
 		for u in w.get("units", []):

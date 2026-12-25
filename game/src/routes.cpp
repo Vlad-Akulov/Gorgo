@@ -21,6 +21,8 @@ Sim::PlaceKind Sim::place_kind(uint8_t player, uint32_t id) const {
     if (shop_.exists() && id == shop_.id) return PlaceKind::Exchange;
     for (const TradePost& tp : posts_)
         if (tp.id == id) return PlaceKind::Post;
+    if (shrines_.count(id))
+        return players_[player].faction == Faction::Thebes || players_[player].faction == Faction::Athens || players_[player].faction == Faction::Merchants ? PlaceKind::Shrine : PlaceKind::None;
     if (const auto n = nodes_.find(id); n != nodes_.end())  // a mine means something to a Trader only while ore lies there
         return players_[player].faction == Faction::Thebes && n->second.ore ? PlaceKind::Mine : PlaceKind::None;
     const auto it = buildings_.find(id);
@@ -52,6 +54,7 @@ Vec2 Sim::place_pos(uint32_t id) const {
     if (id == shop_.id) return shop_.pos;
     for (const TradePost& tp : posts_)
         if (tp.id == id) return tp.pos;
+    if (const auto s = shrines_.find(id); s != shrines_.end()) return s->second.pos;
     if (const auto n = nodes_.find(id); n != nodes_.end()) return n->second.pos;
     const auto it = buildings_.find(id);
     return it != buildings_.end() ? it->second.pos : Vec2{};
@@ -99,6 +102,7 @@ uint32_t Sim::place_at(uint8_t player, Vec2 at) const {
     for (const TradePost& tp : posts_) consider(tp.id, tp.pos, kPlacePick);
     for (const auto& [id, b] : buildings_) consider(id, b.pos, kPlacePick);
     for (const auto& [id, n] : nodes_) consider(id, n.pos, kPlacePick);
+    for (const auto& [id, s] : shrines_) consider(id, s.pos, kPlacePick);
     return best;
 }
 
@@ -121,6 +125,8 @@ uint32_t Sim::other_end(uint8_t player, uint32_t place) const {
         case PlaceKind::Home: return near_of(PlaceKind::Farm);
         case PlaceKind::Workshop: return near_of(players_[player].faction == Faction::Thebes ? PlaceKind::Sawmill : PlaceKind::Farm);
         case PlaceKind::Sawmill: return players_[player].faction == Faction::Merchants ? port_.id : near_of(PlaceKind::Workshop);
+        case PlaceKind::Shrine:  // where the offering is fetched from (Corinth's silver: the walk from their counter)
+            return players_[player].faction == Faction::Merchants ? shop_.id : near_of(athens ? PlaceKind::Farm : PlaceKind::Sawmill);
         default: return 0;
     }
 }
@@ -207,7 +213,9 @@ bool Sim::trade_at(Unit& u, uint32_t id) {
     Player& owner = players_[u.owner];
     const bool athens = owner.faction == Faction::Athens, caravan = owner.faction == Faction::Merchants;
     const int room = std::max(0, t.trader_cargo_cap - u.cargo);
+    const bool offering = place_kind(u.owner, u.route[1 - u.leg]) == PlaceKind::Shrine;  // this end fetches for a shrine
     switch (place_kind(u.owner, id)) {
+        case PlaceKind::Shrine: return make_offering(u, id);
         case PlaceKind::Port: {
             const int load = u.cargo + (caravan ? u.timber : 0);
             if (load <= 0) return true;
@@ -267,8 +275,17 @@ bool Sim::trade_at(Unit& u, uint32_t id) {
         }
         case PlaceKind::Exchange:  // tick_merchants loads any Trader standing here
             if (u.cargo > 0 && !u.from) u.from = id;
-            return u.cargo > 0;
+            return offering || u.cargo > 0;
         case PlaceKind::Farm: {
+            if (offering && athens) {  // exactly the offering, topped up from what is already aboard
+                Building& field = buildings_.at(id);
+                const int need = offering_cost(u.owner) - (u.grain ? u.cargo : 0);
+                if (need <= 0) return true;
+                if ((u.cargo > 0 && !u.grain) || field.stock < need || room < need) return false;
+                field.stock -= need;
+                u.cargo += need, u.grain = true, u.from = id;
+                return true;
+            }
             if (u.cargo > 0) return true;
             Building& farm = buildings_.at(id);
             if (athens) {
@@ -319,8 +336,16 @@ bool Sim::trade_at(Unit& u, uint32_t id) {
             return u.cargo <= 0;
         }
         case PlaceKind::Sawmill: {
-            if (u.timber > 0) return true;
             Building& mill = buildings_.at(id);
+            if (offering && mill.owner == u.owner) {
+                const int need = offering_cost(u.owner) - u.timber;
+                if (need <= 0) return true;
+                if (int(owner.wood) < need) return false;
+                owner.wood -= need;
+                u.timber += need;
+                return true;
+            }
+            if (u.timber > 0) return true;
             if (mill.owner == u.owner) {  // our own wood, to carry to Athens (none while they have no Workshop to take it)
                 // (only for a Workshop: wood taken anywhere else would ride on the cart for good)
                 if (u.route[1] && PlaceKind(u.kinds[u.leg ^ 1]) != PlaceKind::Workshop) return true;
@@ -406,6 +431,7 @@ void Sim::run_route(Unit& u) {
     const float reach = kind == PlaceKind::Port       ? config_.trade.port_reach
                         : kind == PlaceKind::Post     ? config_.trade.post_reach
                         : kind == PlaceKind::Exchange ? config_.trade.shop_reach
+                        : kind == PlaceKind::Shrine   ? config_.trade.shrine_radius
                                                       : config_.athens.reach;
     const float d = distance(u.pos, at);
     if (d > reach) {

@@ -50,6 +50,9 @@ struct ObjectiveConfig {
     int riddle_drachma = 80;
     int riddle_kleos = 5;
     float riddle_cooldown_s = 150.0f;
+    int riddle_men = 4;              // the hoard, for Thebes: Runners sown at the last stone
+    int riddle_athens_silver = 15;
+    int riddle_corinth_silver = 20;
     std::vector<Vec2> beast_spots;     // empty = fixed fractions of the map
     bool has_relic_spot = false;
     Vec2 relic_spot;
@@ -203,6 +206,11 @@ struct Stone {
     Vec2 pos;
     int order = 0;          // 1..3
     bool lit = false;
+    std::vector<uint32_t> on;  // units standing on it last tick: only stepping on counts
 };
+
+// What the stones answer with; it moves on to the next each time they are solved.
+enum class RiddleAnswer : uint8_t { Hoard = 0, Gorgon = 1, AllGods = 2 };
+inline constexpr int kRiddleAnswers = 3;
 
 }  // namespace gorgo::game

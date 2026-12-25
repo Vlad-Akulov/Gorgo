@@ -222,6 +222,8 @@ bool Sim::warm(Vec2 at) const {
         if (b.hp > 0 && distance(b.pos, at) <= c.warm_building_m) return true;
     for (const auto& [id, s] : shrines_)
         if (distance(s.pos, at) <= c.warm_shrine_m) return true;
+    for (const Beacon& b : beacons_)
+        if (b.lit && distance(b.pos, at) <= c.warm_shrine_m) return true;
     // The counter, the harbour and the Spartan's own hearth.
     if (shop_.exists() && distance(shop_.pos, at) <= c.warm_building_m) return true;
     if (port_.exists() && distance(port_.pos, at) <= c.warm_building_m) return true;
