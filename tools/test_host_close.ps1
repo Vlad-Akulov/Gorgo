@@ -25,20 +25,27 @@ foreach ($turn in 'first', 'second') {
 # 3: the host closes the console window. Windows kills whatever has not finished when its handler returns, with a
 # code other than 0. A second process does the closing, because it has to leave its own console to reach that one.
 $server = Get-ChildItem "$BuildDir\game" -Recurse -Filter gorgo_server.exe | Select-Object -First 1
-$p = Start-Process -FilePath $server.FullName -ArgumentList '--port', "$Port" -PassThru   # (a console of its own)
-$null = $p.Handle
+# Under conhost by name, so that it has a classic console window whatever this machine's default terminal is.
+Start-Process -FilePath conhost.exe -ArgumentList "`"$($server.FullName)`" --port $Port"
 Start-Sleep -Seconds 2
-if ($p.HasExited) { Fail 'the server for the window test did not start' }
+$p = Get-Process gorgo_server -ErrorAction SilentlyContinue
+if (-not $p) { Fail 'the server for the window test did not start' }
+$null = $p.Handle   # without this, ExitCode can come back empty
+$seen = Join-Path ([IO.Path]::GetTempPath()) 'gorgo_window.txt'
 $closer = @"
-Add-Type -Namespace Gorgo -Name Win -MemberDefinition '[DllImport("kernel32.dll")] public static extern bool FreeConsole(); [DllImport("kernel32.dll")] public static extern bool AttachConsole(int pid); [DllImport("kernel32.dll")] public static extern System.IntPtr GetConsoleWindow(); [DllImport("user32.dll")] public static extern bool PostMessage(System.IntPtr w, uint m, System.IntPtr a, System.IntPtr b);'
+Add-Type -Namespace Gorgo -Name Win -MemberDefinition '[DllImport("kernel32.dll")] public static extern bool FreeConsole(); [DllImport("kernel32.dll")] public static extern bool AttachConsole(int pid); [DllImport("kernel32.dll")] public static extern System.IntPtr GetConsoleWindow(); [DllImport("user32.dll")] public static extern bool PostMessage(System.IntPtr w, uint m, System.IntPtr a, System.IntPtr b); [DllImport("user32.dll", CharSet = CharSet.Auto)] public static extern int GetClassName(System.IntPtr w, System.Text.StringBuilder s, int n);'
 [void][Gorgo.Win]::FreeConsole()
 if (-not [Gorgo.Win]::AttachConsole($($p.Id))) { exit 2 }
 `$window = [Gorgo.Win]::GetConsoleWindow()
 if (`$window -eq [IntPtr]::Zero) { exit 3 }
+`$class = New-Object Text.StringBuilder 100
+[void][Gorgo.Win]::GetClassName(`$window, `$class, 100)
+Set-Content '$seen' "`$class"
 if (-not [Gorgo.Win]::PostMessage(`$window, 0x10, [IntPtr]::Zero, [IntPtr]::Zero)) { exit 4 }
 "@
 $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($closer))
 $c = Start-Process powershell -ArgumentList '-NoProfile', '-EncodedCommand', $encoded -PassThru -Wait -WindowStyle Hidden
+Write-Host "server window: $(Get-Content $seen -ErrorAction SilentlyContinue)"
 if ($c.ExitCode -ne 0) { Stop-Process -Id $p.Id -Force; Fail "could not close the server's window (step $($c.ExitCode))" }
 if (-not $p.WaitForExit(10000)) { Stop-Process -Id $p.Id -Force; Fail 'closing the window did not end the server' }
 if ($p.ExitCode -ne 0) { Fail ('closing the window cut the server off (exit code 0x{0:X8}) before it told anyone' -f $p.ExitCode) }
