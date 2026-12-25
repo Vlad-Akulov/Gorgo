@@ -520,6 +520,10 @@ func _test_thebes() -> void:
 	for d in [[KEY_Z, 1], [KEY_X, 2], [KEY_C, 3], [KEY_T, 4], [KEY_R, 5]]:
 		view.inspected = {"what": "library", "at": view.focus}
 		press(d[0], {"type": "trade", "act": d[1]}, "%s takes doctrine %d" % [OS.get_keycode_string(d[0]), d[1]])
+	view.inspected = {}
+	quiet(KEY_Q, "Q without the forge picked asks for nothing")
+	view.inspected = {"what": "forge", "at": view.focus}
+	press(KEY_Q, {"type": "trade", "act": 36}, "Q asks Corinth for the sacred fire")
 	await _relations(view.relations, 8)
 	press(KEY_J, {"type": "trade", "act": 24}, "J brings the Grain home")
 	press(KEY_O, {"type": "trade", "act": 31}, "O signs the pact")

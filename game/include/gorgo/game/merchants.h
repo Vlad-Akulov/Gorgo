@@ -71,6 +71,7 @@ enum class MerchantAction : uint8_t {
 };
 
 struct MerchantState {
+    bool fire_asked = false;                  // Thebes have asked for the sacred fire and none has been ordered since
     int price_pct[6] = {100, 100, 100, 100, 100, 100};  // indexed by group 1..5 (5 = the harbour fee)
     int warehouse = 0;                        // goods bought from the Spartan, waiting for a Trader
     uint8_t withheld = 0;                     // bits as in MerchantAction::Withhold

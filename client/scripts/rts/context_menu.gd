@@ -200,6 +200,17 @@ func _craftsman_note() -> String:
 	return text
 
 
+## Q on the forge: the wish Corinth see. It stands until they order a fire, and can be taken back.
+func _ask_fire_row() -> Dictionary:
+	var me: Dictionary = view.me()
+	var asked := int(me.get("fire_asked", 0)) != 0
+	var coming := false
+	for k in ["fire_left", "fire_dock", "fire_due", "fire_road"]:
+		coming = coming or int(me.get(k, 0)) > 0
+	var text := "Q  Take back your asking" if asked else "Q  Ask Corinth for the sacred fire"
+	return _row("offering", text, view.ask_fire, asked, "One is on its way or burning already." if coming and not asked else "", "?" if asked else "")
+
+
 ## What the forge holds and how long its fire has, or who is bringing one.
 func _forge_note() -> String:
 	var id := int(view.inspected.get("id", 0))
@@ -209,6 +220,8 @@ func _forge_note() -> String:
 	var me: Dictionary = view.me()
 	var ore := int(e.get("stock", 0))
 	var text := "Raw ore stored: %d. " % ore
+	if int(me.get("fire_asked", 0)) != 0:
+		text += "You have asked Corinth for the fire. "
 	var left := int(me.get("fire_left", 0))
 	if left > 0:
 		text += "The sacred fire burns for %d:%02d more" % [left / 60, left % 60]
@@ -311,6 +324,7 @@ func _thebes(what: String) -> Dictionary:
 		"forge":
 			title = "Cracked forge"
 			note = _forge_note()
+			rows = [_ask_fire_row()]
 		"their_craftsman":
 			title = "Athenian Craftsman"
 			note = "Right click it with a Trader: they carry each raw ore from your mines here, at half speed. Athens' Workers refine it, and each city gets a bar of adamantium."

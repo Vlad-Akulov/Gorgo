@@ -198,7 +198,28 @@ CommandResult Sim::order_fire(uint8_t player_index) {
     if (p.bronze < a.fire_price) return CommandResult::CannotAfford;
     p.bronze -= a.fire_price;
     merchant_.fire_due = a.fire_ship_s;
+    merchant_.fire_asked = false;
     emit({Event::Type::Adamant, kFireOrdered, player_index, port_.pos, {}, a.fire_price});
+    return CommandResult::Ok;
+}
+
+// Thebes call for the fire: only Corinth can bring one, so this puts the wish in front of them.
+CommandResult Sim::ask_fire(uint8_t player_index) {
+    bool corinth = false;
+    for (const Player& q : players_) corinth |= q.faction == Faction::Merchants;
+    const Building* forge = nullptr;
+    for (const auto& [id, b] : buildings_)
+        if (b.kind == BuildingKind::Forge && b.owner == player_index && b.hp > 0 && b.build_left <= 0) forge = &b;
+    if (!config_.economy.scarce || !corinth || !port_.exists() || !forge) return CommandResult::Invalid;
+    if (merchant_.fire_asked) {
+        merchant_.fire_asked = false;
+        return CommandResult::Ok;
+    }
+    bool coming = forge->fire > 0 || merchant_.fire_due > 0 || merchant_.fire_at_dock;
+    for (const auto& [id, u] : units_) coming |= u.fire > 0 && u.hp > 0;
+    if (coming) return CommandResult::QueueFull;
+    merchant_.fire_asked = true;
+    emit({Event::Type::Adamant, kFireAsked, player_index, forge->pos, {}, 0});
     return CommandResult::Ok;
 }
 

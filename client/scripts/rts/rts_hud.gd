@@ -79,6 +79,8 @@ var shop_row: Control   # the shop buttons, shown only while a unit stands at th
 var goal_label: Label   # the objective, shown for the first minute
 var scoring_tile: Button  # Thebes: what earns Kleos besides hunting, and how much it has
 var trade_tile: Button    # both cities: the pact between them and what is on the road
+var fire_tile: Button     # Thebes and Corinth: ore waiting in the forge, and the sacred fire for it
+var _fire_text := ""
 var _scoring_text := ""
 var _trade_text := ""
 var pact_button: Button
@@ -172,6 +174,10 @@ func _ready() -> void:
 	trade_tile.set_symbol("pact")
 	trade_tile.visible = false
 	corner.add_child(trade_tile)
+	fire_tile = IconButton.new("", func(): return {"title": "Sacred fire", "body": _fire_text})
+	fire_tile.set_symbol("offering")
+	fire_tile.visible = false
+	corner.add_child(fire_tile)
 
 	# Minimap, bottom left
 	var mm_frame := PanelContainer.new()
@@ -576,6 +582,7 @@ func _refresh() -> void:
 	goal_label.visible = view.side_panel == null and not is_instance_valid(view.intro_banner) and view.selected_builder() == null and _age < 12.0 and int(m.get("phase", 1)) != 2
 	_update_scoring(m, me)
 	_update_trade(m, me)
+	_update_fire_tile()
 	# A picked building shows its troops and not the city's orders, so the panel stays low and the field in view.
 	var troops_only := not picked.is_empty()
 	_city.visible = not troops_only
@@ -771,6 +778,53 @@ func _locked_why(kind: int) -> String:
 
 
 ## The pact between the two cities, and the carts on the road (docs/features/pacts.md).
+## One square for the fire: its picture says where things stand and its number is the ore waiting or the time left.
+func _update_fire_tile() -> void:
+	var me: Dictionary = view.me()
+	var corinth: bool = view.side_panel != null
+	var ore := int(me.get("fire_ore", 0))
+	var left := int(me.get("fire_left", 0))
+	var asked := int(me.get("fire_asked", 0)) != 0
+	var due := int(me.get("fire_due", 0))
+	var dock := int(me.get("fire_dock", 0)) != 0
+	var road := int(me.get("fire_road", 0)) != 0
+	var burning := left > 0
+	var on_the_way := burning or due > 0 or dock or road
+	fire_tile.visible = not view.athens and not goal_label.visible and not me.is_empty() and (ore > 0 or asked or on_the_way)
+	if not fire_tile.visible:
+		return
+	var symbol := "adamant"
+	var badge := str(ore)
+	var tint := Color.WHITE
+	var state := ""
+	if burning:
+		symbol = "offering"
+		badge = "%d:%02d" % [left / 60, left % 60]
+		tint = Color(1.8, 1.1, 0.5)
+		state = "It burns in the forge for %s more; %d%% of this ore is smelted." % [badge, int(me.get("fire_smelt", 0))]
+	elif road:
+		symbol = "goods"
+		state = "A caravan is carrying it to the forge."
+	elif dock:
+		symbol = "port"
+		state = "It waits at the dock. Right click the forge with a caravan." if corinth else "Corinth bought it; it waits at the dock."
+	elif due > 0:
+		symbol = "port"
+		badge = "%d s" % due
+		state = "A ship lands it at the dock in %d s." % due
+	elif asked:
+		symbol = "offering"
+		badge = "%d ?" % ore
+		tint = Color(1.6, 1.4, 0.6)
+		state = "Thebes ask for it. Press L at your shop to order one." if corinth else "You have asked Corinth for it."
+	else:
+		state = "No fire. Order one with L at your shop." if corinth else "No fire: click the forge and press Q to ask Corinth."
+	fire_tile.set_symbol(symbol)
+	fire_tile.set_badge(badge)
+	fire_tile.self_modulate = tint
+	_fire_text = "Raw ore waiting in %s forge: %d. %s" % ["Thebes'" if corinth else "your", ore, state]
+
+
 func _update_trade(m: Dictionary, me: Dictionary) -> void:
 	trade_tile.visible = view.is_scarce() and view.side_panel == null and not goal_label.visible and not me.is_empty() and int(m.get("phase", 1)) != 2
 	pact_button.visible = false

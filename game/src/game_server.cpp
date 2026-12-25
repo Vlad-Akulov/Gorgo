@@ -751,7 +751,7 @@ void GameServer::publish() {
         if (p->faction == Faction::Merchants || p->faction == Faction::Thebes) {
             // The sacred fire, in the bytes only a Spartan's buyers use: takes[0] = seconds it still burns in the forge, [1] =
             // percent of the ore being smelted, [2] = one waits at the dock, [3] = seconds until one lands, [4] = a caravan
-            // is bringing one, [5] = raw ore stored in the forge.
+            // is bringing one, [5] = raw ore stored in the forge, [6] = Thebes have asked for one.
             for (const auto& [id, b] : sim_->buildings()) {
                 if (b.kind != BuildingKind::Forge || b.hp <= 0) continue;
                 s.takes[0] = uint8_t(std::clamp(int(std::ceil(b.fire)), 0, 255));
@@ -761,6 +761,7 @@ void GameServer::publish() {
             for (const auto& [id, u] : sim_->units())
                 if (u.fire > 0 && u.hp > 0) s.takes[4] = 1;
             s.takes[2] = sim_->merchant().fire_at_dock;
+            s.takes[6] = sim_->merchant().fire_asked;
             s.takes[3] = uint8_t(std::clamp(int(std::ceil(sim_->merchant().fire_due)), 0, 255));
         }
         if (p->faction == Faction::Merchants) {
