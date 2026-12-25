@@ -207,6 +207,7 @@ void Sim::god_blow(Vec2 at, float radius, int unit_damage, int hero_damage, int 
         merchant_.cargo.erase(merchant_.cargo.begin() + long(i));
         merchant_.sailed_at.erase(merchant_.sailed_at.begin() + long(i));
         merchant_.on_credit.erase(merchant_.on_credit.begin() + long(i));
+        merchant_.aboard.erase(merchant_.aboard.begin() + long(i));
     }
 }
 

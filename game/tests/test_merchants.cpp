@@ -177,9 +177,22 @@ TEST(merchants_guards_blunt_a_loot_and_the_loot_costs_them) {
     CHECK(r.purse(r.mc).bronze < s0);
 }
 
+TEST(a_ship_takes_the_warehouse_goods_and_pays_for_each) {
+    Rig r;
+    const MerchantConfig m = r.sim.config().merchants;
+    r.purse(r.mc).bronze = 1000;
+    const_cast<MerchantState&>(r.sim.merchant()).warehouse = m.ship_hold + 3;
+    r.act(MerchantAction::Ship);
+    CHECK_EQ(r.sim.merchant().warehouse, 3);  // what did not fit stays
+    r.act(MerchantAction::Ship);
+    CHECK_EQ(r.sim.merchant().warehouse, 0);
+    run(r.sim, m.ship_s + 1);
+    CHECK_EQ(int(r.purse(r.mc).bronze), 1000 + 2 * (m.ship_pay - m.ship_cost) + (m.ship_hold + 3) * m.ship_good_pay);
+}
+
 TEST(merchants_reaching_the_goal_in_profit_wins) {
     SimConfig c;
-    c.kleos_goal = 4;
+    c.kleos_goal = 3;  // two empty ships clear 60 Silver
     Rig r(c);
     r.purse(r.mc).bronze = 1000;
     r.act(MerchantAction::Ship);
