@@ -212,7 +212,7 @@ struct Event {
 // the Merchants for Ordered, Landed and Sold.
 enum OreStep : uint32_t { kOreDug = 1, kOreDelivered = 2, kOreRefined = 3, kOreLost = 4, kOreOrdered = 5, kOreLanded = 6, kOreSold = 7,
     // The sacred fire (value: seconds it has left, or the Faction concerned).
-    kFireOrdered = 8, kFireLanded = 9, kFireTaken = 10, kFireOut = 11, kFireLost = 12, kFireSmelted = 13, kBarHome = 14, kBarRobbed = 15, kFireLit = 16 };
+    kFireOrdered = 8, kFireLanded = 9, kFireTaken = 10, kFireOut = 11, kFireLost = 12, kFireSmelted = 13, kBarHome = 14, kBarRobbed = 15, kFireLit = 16, kFireAsked = 17 };
 
 // ---- the world ------------------------------------------------------------------
 
@@ -950,6 +950,7 @@ private:
     void run_fire(Unit& u);
     uint32_t forge_of_thebes() const;  // a finished Theban forge, or 0
     void tick_fire(float dt);
+    CommandResult ask_fire(uint8_t player_index);
     CommandResult sell_bar(uint8_t player_index, Faction to);
     void set_route(Unit& u, uint32_t place, bool second);
     uint32_t other_end(uint8_t player, uint32_t place) const;

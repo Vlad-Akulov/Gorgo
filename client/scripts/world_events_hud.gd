@@ -452,6 +452,9 @@ func _adamant(step: int, value: int, mine: bool, f: int, gold: Color, red: Color
 		8:
 			if mine:
 				_say("A ship is bringing the sacred fire to the dock: about 30 s", gold)
+		17:
+			if f == Net.FACTION_MERCHANTS:
+				_say("Thebes ask for the sacred fire: order it with L at your shop", gold)
 		9:
 			if mine:
 				_say("The sacred fire is at the dock: right click Thebes' forge with a caravan (they must have built one)", gold)

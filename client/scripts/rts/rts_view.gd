@@ -2126,6 +2126,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_O: sign_pact()
 			KEY_I: hire_guard(ev.shift_pressed)
 			KEY_P: make_offering()
+			KEY_Q: ask_fire()
 
 # ---- shop -------------------------------------------------------------------------------
 
@@ -2156,6 +2157,12 @@ func _athens_key(n: int) -> void:
 		_library_key(stratagem.bind(n))
 
 ## An Athenian stratagem (1 Megarian Decree, 2 Public Porters, 3 Arms Convoy); the server checks the rest.
+## Thebes ask Corinth for the sacred fire (again takes it back), with the cracked forge picked.
+func ask_fire() -> void:
+	if athens or net == null or side_panel != null or inspected.get("what", "") != "forge":
+		return
+	net.send_command({"t": "cmd", "type": "trade", "act": 36})
+
 func stratagem(id: int) -> void:
 	if not athens or net == null:
 		return
