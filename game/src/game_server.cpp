@@ -1,4 +1,5 @@
 #include "gorgo/game/game_server.h"
+#include "gorgo/game/kleos_log.h"
 #include "gorgo/game/pocket_host.h"
 #include "gorgo/game/mapgen.h"
 
@@ -42,7 +43,18 @@ size_t GameServer::humans() const {
     return n;
 }
 
+void GameServer::save_kleos_log_once() {
+    if (config_.kleos_log_dir.empty() || !sim_ || kleos_log_saved_ || sim_->kleos_log().empty()) return;
+    kleos_log_saved_ = true;
+    const std::string path = save_kleos_log(config_.kleos_log_dir, *sim_);
+    if (path.empty()) std::fprintf(stderr, "gorgo_server: could not write the Kleos log into %s\n", config_.kleos_log_dir.c_str());
+    else std::printf("gorgo_server: Kleos log saved: %s (and .csv)\n", path.c_str());
+    std::fflush(stdout);
+}
+
 void GameServer::reset_match() {
+    save_kleos_log_once();  // (a match left before its end)
+    kleos_log_saved_ = false;
     // A new world. Anyone still connected is disconnected: they reconnect and are
     // welcomed into the new match, which keeps old and new snapshots apart.
     for (uint16_t c = 0; c < peers_.size(); ++c)
@@ -50,6 +62,7 @@ void GameServer::reset_match() {
     ++matches_started_;
     match_seed_ = uint32_t((uint64_t(config_.base_seed) * 2654435761u + matches_started_ * 40503u) & 0xFFFFFFFFu);
     SimConfig match_config = config_.sim;
+    match_config.kleos_log = !config_.kleos_log_dir.empty();
     match_config.weapon_seed = match_seed_;  // the shop's weapons differ every match
     if (config_.fresh_maps) {
         if (auto m = generate_map(match_seed_)) map_ = std::make_shared<const GameMap>(std::move(*m));
@@ -121,6 +134,7 @@ void GameServer::update(double now) {
 
     if (sim_->phase() == kPhaseOver) {
         if (over_since_ < 0) over_since_ = now;
+        save_kleos_log_once();
         if (now - over_since_ >= config_.result_screen_seconds) reset_match();
     }
     bool watched = humans() > 0;

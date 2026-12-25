@@ -240,7 +240,7 @@ void Sim::tick_trade(float dt) {
                 if (take <= 0) continue;
                 tp.stock -= take;
                 sp.goods += take;
-                if (take >= 4) add_kleos(players_[h.owner].faction, t.post_raid_kleos);
+                if (take >= 4) add_kleos(players_[h.owner].faction, t.post_raid_kleos, "trade post raided");
                 emit({Event::Type::GoodsSold, tp.id, h.owner, tp.pos, {}, 0});  // (reused as a pickup cue: value 0 = taken, not sold)
                 break;
             }
@@ -275,7 +275,7 @@ void Sim::tick_trade(float dt) {
         const int drachma = t.shrine_drachma * fest / 100, kleos = t.shrine_kleos * fest / 100;
         if (taker->owner < players_.size()) players_[taker->owner].drachma += spartan_income(taker->owner, drachma);
         gods_share(drachma);
-        add_kleos(taker->owner < players_.size() ? players_[taker->owner].faction : Faction::Sparta, kleos, KleosFrom::Holdings);
+        add_kleos(taker->owner < players_.size() ? players_[taker->owner].faction : Faction::Sparta, kleos, "shrine taken", KleosFrom::Holdings);
         emit({Event::Type::ShrineTaken, s.id, taker->owner, s.pos, {}, drachma});
         bless(taker->owner, s.god, t.favour_s);
         if (s.god == Favour::Apollo) pact_progress(taker->owner, PactTask::Apollo);
@@ -314,7 +314,7 @@ CommandResult Sim::loot_shop(uint8_t player_index) {
     for (Player& mp : players_)
         if (mp.faction == Faction::Merchants) mp.struck = 30.0f;  // robbery ends the truce at the counter
     p.drachma += take;
-    add_kleos(players_[player_index].faction, t.loot_kleos);
+    add_kleos(players_[player_index].faction, t.loot_kleos, {"shop looted", Faction::Merchants});
     emit({Event::Type::ShopLooted, shop_.id, player_index, shop_.pos, {}, take});
     return CommandResult::Ok;
 }
@@ -494,7 +494,7 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
         p.drachma -= price;
         p.spent += price;
         shop_.till += price;
-        merchant_sale(price, false);
+        merchant_sale(price, {"shop counter cut: reroll", Faction::Sparta}, false);
         p.rerolls = uint8_t(std::min(p.rerolls + 1, 255));
         emit({Event::Type::Bought, c.building, player_index, shop_.pos, {}, 1});
         return CommandResult::Ok;
@@ -513,7 +513,7 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
         p.drachma -= price;
         p.spent += price;
         shop_.till += price;
-        merchant_sale(price, false);
+        merchant_sale(price, {"shop counter cut: weapon", Faction::Sparta}, false);
         p.arsenal[size_t(offer.base)] = uint8_t(offer.effect);  // one of each kind: a new Bow replaces the old Bow
         if (Hero* h = hero_of(player_index)) h->weapon = uint8_t(offer.base);  // bought weapons go straight into the hand
         emit({Event::Type::Bought, c.building, player_index, shop_.pos, {}, 1});
@@ -537,7 +537,7 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
     p.spent += worth;
     add_devotion(double(worth) * config_.gods.tithe_pct / 100.0);  // the gods take their tithe
     shop_.till += worth;
-    merchant_sale(worth, p.faction != Faction::Sparta);
+    merchant_sale(worth, {"shop counter cut: upgrade bought", p.faction}, p.faction != Faction::Sparta);
     ++level;
     if (item->id == Item::HeroHp) {  // the extra health arrives at once, not at the next respawn
         if (Hero* h = hero_of(player_index)) h->hp += config_.trade.hero_hp_per_level;
@@ -580,7 +580,7 @@ void Sim::tick_theban_goals(float dt) {
         if (p.faction != Faction::Thebes) continue;
         if (season() >= g.mine_from_season) {
             mine_kleos_ += dt * float(manned_mines());
-            while (mine_kleos_ >= g.mine_period_s) mine_kleos_ -= g.mine_period_s, add_kleos(Faction::Thebes, 1, KleosFrom::Holdings);
+            while (mine_kleos_ >= g.mine_period_s) mine_kleos_ -= g.mine_period_s, add_kleos(Faction::Thebes, 1, "mine held", KleosFrom::Holdings);
         }
         int units[11] = {}, built[13] = {};
         for (const auto& [id, u] : units_)
@@ -592,7 +592,7 @@ void Sim::tick_theban_goals(float dt) {
                 if (!growth_started_ || best >= cap || halves <= 0) continue;
                 const int before = growth_halves_ / 2;
                 growth_halves_ += halves;
-                add_kleos(Faction::Thebes, growth_halves_ / 2 - before, KleosFrom::Holdings);
+                add_kleos(Faction::Thebes, growth_halves_ / 2 - before, "building or unit added", KleosFrom::Holdings);
                 emit({Event::Type::KleosGoal, what, p.index, {}, {}, halves});
             }
         };
@@ -634,14 +634,14 @@ void Sim::tick_beacons(float dt) {
         for (Player& p : players_)
             if (p.faction == Faction::Thebes) p.bronze += double(bc.bronze_per_s * dt);
         b.tick += dt;
-        if (b.tick >= bc.kleos_period_s) b.tick = 0, add_kleos(Faction::Thebes, 1, KleosFrom::Holdings);
+        if (b.tick >= bc.kleos_period_s) b.tick = 0, add_kleos(Faction::Thebes, 1, "watch-fire burning", KleosFrom::Holdings);
         const uint8_t douser = hero != kNobody ? hero : rival;
         if (douser != kNobody && theban == 0 && !pigs()) b.douse += dt;
         else b.douse = drained(b.douse, dt);
         if (b.douse >= bc.douse_s && douser != kNobody) {
             b.lit = false, b.douse = 0, b.light = 0;  // (first: with one out, its douser can be paid again)
             pact_progress(douser, PactTask::Douse);
-            add_kleos(players_[douser].faction, bc.douse_kleos);
+            add_kleos(players_[douser].faction, bc.douse_kleos, {"watch-fire doused", Faction::Thebes});
             fire_spoils(douser, b.id, b.pos);
             emit({Event::Type::MineChanged, b.id, uint32_t(Faction::None), b.pos, {}, 2});
         }

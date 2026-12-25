@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "gorgo/game/sim_state.h"
+#include "gorgo/game/kleos_log.h"
 
 namespace gorgo::game {
 
@@ -96,14 +97,18 @@ public:
     CommandResult set_stance(uint8_t player, Faction to, Stance want);
     const std::vector<MazePortal>& portals() const { return portals_; }
     // Kleos from outside the sim's own rules (a reward the server grants, e.g. the Labyrinth's chamber).
-    void award_kleos(Faction f, int amount) { add_kleos(f, amount); }
+    void award_kleos(Faction f, int amount, KleosWhy why = "award") { add_kleos(f, amount, why); }
+    // The debug record (empty unless SimConfig::kleos_log), and the match clock its rows use.
+    const std::vector<KleosRow>& kleos_log() const { return kleos_log_; }
+    float match_elapsed() const { return std::max(0.0f, config_.match_seconds - seconds_left_); }
     // The Argo pocket is the server's, not the sim's: it reports what happens to its star here.
     void voyage(uint32_t what, Faction patron, Vec2 at, int kleos) {
-        if (kleos > 0) add_kleos(patron, kleos);
+        if (kleos > 0) add_kleos(patron, kleos, "Argo star won");
         emit({Event::Type::Voyage, what, uint32_t(patron), at, {}, kleos});
     }
     // A Labyrinth vault opened by the Spartan player's hero: Drachma (Gods get their share), Kleos and monster goods.
-    void pay_maze_loot(uint32_t row_id, uint8_t player, int drachma, int kleos, int goods, bool adamantium = true, bool deed = true);
+    void pay_maze_loot(uint32_t row_id, uint8_t player, int drachma, int kleos, int goods, bool adamantium = true, bool deed = true,
+                       KleosWhy why = "Labyrinth prize");
     // A treasure room emptied into the hero's arms: it counts as a deed now, and is paid when it gets out.
     void maze_find(uint32_t row_id, uint8_t player);
     // Puts a hero somewhere (tests, and later mission drop-ins); clears its velocity.
@@ -139,7 +144,7 @@ public:
     CommandResult deal_reply_for_tests(uint8_t player, bool accept) { return deal_reply(player, accept); }
     void give_standard_for_tests(uint8_t player) { players_[player].banner = Banner::Carried, players_[player].banner_id = new_id(); }
     void give_drachma_for_tests(uint8_t player, double n) { players_[player].drachma = n; }
-    void add_kleos_for_tests(Faction f, int n) { add_kleos(f, n); }
+    void add_kleos_for_tests(Faction f, int n) { add_kleos(f, n, "test"); }
     int kleos_from(Faction f, KleosFrom from) const { return kleos_from_[size_t(f)][size_t(from)]; }
     int events_won(Faction f) const { return events_won_[size_t(f)]; }
     uint8_t phase() const { return phase_; }
@@ -579,7 +584,7 @@ private:
     void loan_paid(Loan& l, uint8_t city, int silver);
     void tick_loans(float dt);
     Loan loans_[2];
-    void merchant_sale(int paid, bool deed = true);                    // the counter took `paid`: the merchants keep their cut
+    void merchant_sale(int paid, KleosWhy why, bool deed = true);      // the counter took `paid`: the merchants keep their cut
     int markup_pct(bool weapon, Faction buyer) const;  // the merchants' price setting for what that buyer wants (100 = list price)
     bool withheld(bool weapon, int slot, Faction buyer) const;
     MerchantState merchant_;
@@ -679,7 +684,7 @@ private:
     void tick_objectives(float dt);
     void riddle_reset();
     bool hit_beast(uint32_t id, int damage, uint8_t attacker, int head = -1);
-    void pay_spartan(uint8_t player, int drachma, int kleos, KleosFrom from = KleosFrom::Deeds);
+    void pay_spartan(uint8_t player, int drachma, int kleos, KleosWhy why, KleosFrom from = KleosFrom::Deeds);
     void event_won(struct WorldEvent& e, Faction side);  // counts an event once for each side it paid
     void tick_plague(struct WorldEvent& e, float dt);
     void tick_truce(struct WorldEvent& e);
@@ -756,7 +761,10 @@ private:
     bool tick_flier(Beast& b, const Hero* prey, const Unit* meat, float dt);  // a harpy's or griffin's swoop
     void launch_at_hero(const Hero& h, Vec2 from, float from_height, uint8_t owner, uint8_t code, int damage, float lead, int kleos_pct, bool armored);
     static bool shield_faces(const Hero& h, Vec2 travel);  // is the raised shield between him and something moving along `travel`?
-    void add_kleos(Faction f, int amount, KleosFrom from = KleosFrom::Deeds);
+    void add_kleos(Faction f, int amount, KleosWhy why, KleosFrom from = KleosFrom::Deeds);
+    // Silver that counts toward Corinth's Deed; the Kleos follow once it adds up (tick_merchants).
+    void corinth_carry(double silver, KleosWhy why);
+    Faction faction_of(uint8_t player) const { return player < players_.size() ? players_[player].faction : Faction::None; }
     void emit(Event e) { events_.push_back(e); }
     Vec2 flank_point(const Unit& u, Vec2 prey) const;
     void keep_clear(Unit& u, float dt);
@@ -813,7 +821,7 @@ private:
     void look_out(Site& s, uint8_t player);
     void tick_riddle(float dt);
     void answer_riddle(uint8_t player, const Stone& last);
-    void pay_spartan_riddle(uint8_t player, int drachma, int kleos);
+    void pay_spartan_riddle(uint8_t player, int drachma, int kleos, KleosWhy why);
     int riddle_next_ = 1;
     float riddle_time_ = 0, riddle_cooldown_ = 0;
     Shop shop_;
@@ -853,6 +861,7 @@ private:
     std::vector<Projectile> projectiles_;
     uint32_t next_projectile_ = 1;
     int kleos_[9] = {};
+    std::vector<KleosRow> kleos_log_;
     int kleos_from_[9][kKleosSources] = {};  // where each side's Kleos came from, for the result screen
     int events_won_[9] = {};
     uint32_t next_id_ = 1;

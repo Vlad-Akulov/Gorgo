@@ -130,7 +130,7 @@ void GameServer::maze_tick() {
     const uint32_t rooms_first = maze_vault_first_ + uint32_t(maze_->vaults().size() + 3);
     for (uint32_t id : out.blessed) {
         sim_->heal_hero(id);
-        sim_->award_kleos(Faction::Sparta, config_.maze_shrine_kleos);
+        sim_->award_kleos(Faction::Sparta, config_.maze_shrine_kleos, "Labyrinth shrine");
     }
     for (uint32_t id : out.mended) sim_->mend_hero(id, 1);
     const uint32_t king_row = rooms_first + uint32_t(MazeHost::kShrines + MazeHost::kHoards + MazeHost::kTraps);
@@ -202,11 +202,11 @@ void GameServer::maze_tick() {
         const Share k = kShares[maze_->prize(id)];
         sim_->pay_maze_loot(maze_vault_first_ + uint32_t(maze_->vaults().size() + 1), it->second.owner,
                             config_.maze_exit_drachma * k.drachma / 100 + deeds * config_.maze_deed_drachma,
-                            config_.maze_exit_kleos * k.kleos / 100 + deeds * config_.maze_deed_kleos, config_.maze_exit_goods * k.goods / 100);
+                            config_.maze_exit_kleos * k.kleos / 100 + deeds * config_.maze_deed_kleos, config_.maze_exit_goods * k.goods / 100, true, true, "Labyrinth way out");
         const bool gold = maze_->gilded(id);
         if (gold) {
             maze_bank(id, config_.maze_king_haul_pct);
-            sim_->pay_maze_loot(king_row, it->second.owner, config_.maze_king_drachma, config_.maze_king_kleos, 0, false, false);
+            sim_->pay_maze_loot(king_row, it->second.owner, config_.maze_king_drachma, config_.maze_king_kleos, 0, false, false, "Labyrinth King's gold");
         } else {
             maze_bank(id, config_.maze_haul_exit_pct);
         }
@@ -215,7 +215,7 @@ void GameServer::maze_tick() {
     }
     for (const auto& [id, v] : out.looted) {
         if (const auto it = sim_->heroes().find(id); it != sim_->heroes().end())
-            sim_->pay_maze_loot(maze_vault_first_ + uint32_t(v), it->second.owner, config_.maze_vault_drachma, config_.maze_vault_kleos, config_.maze_vault_goods);
+            sim_->pay_maze_loot(maze_vault_first_ + uint32_t(v), it->second.owner, config_.maze_vault_drachma, config_.maze_vault_kleos, config_.maze_vault_goods, true, true, "Labyrinth vault");
     }
     for (uint32_t id : out.caught) {
         const auto it = sim_->heroes().find(id);
@@ -231,7 +231,7 @@ void GameServer::maze_tick() {
     for (uint32_t id : out.spiked)
         if (const auto it = sim_->heroes().find(id); it != sim_->heroes().end())
             sim_->hurt_hero(id, std::max(1, sim_->hero_max_hp(it->second.owner) * config_.maze_trap_pct / 100), 0);
-    for ([[maybe_unused]] uint32_t id : out.reached) sim_->award_kleos(Faction::Sparta, config_.maze_chamber_kleos);
+    for ([[maybe_unused]] uint32_t id : out.reached) sim_->award_kleos(Faction::Sparta, config_.maze_chamber_kleos, "Labyrinth chamber reached");
 }
 
 int GameServer::blood_price(uint8_t owner) const { return std::max(1, sim_->hero_max_hp(owner) * MazeHost::kBloodPct / 100); }
@@ -263,7 +263,7 @@ void GameServer::maze_bank(uint32_t hero, int pct) {
     const Haul& c = haul->second;
     if (c.drachma > 0 || c.goods > 0 || c.kleos > 0)
         sim_->pay_maze_loot(maze_vault_first_ + uint32_t(maze_->vaults().size() + 1), h->second.owner, c.drachma * pct / 100, c.kleos * pct / 100,
-                            c.goods * pct / 100, false, false);
+                            c.goods * pct / 100, false, false, "Labyrinth treasure carried out");
     maze_haul_.erase(haul);
 }
 

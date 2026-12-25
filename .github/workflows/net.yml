@@ -86,7 +86,7 @@ jobs:
         shell: cmd
         run: |
           chcp 437
-          call tools\play.bat -Check -BuildDir build
+          call tools\play.bat -Check -BuildDir build -Debug
           if errorlevel 1 exit /b 1
           rem The launcher must hand the terminal back as it found it: another code page makes cmd change its font.
           chcp

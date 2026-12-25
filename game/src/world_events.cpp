@@ -217,14 +217,14 @@ void Sim::tick_world_events(float dt) {
             if (hero_player != 255) {  // a hero at the crater wins it outright
                 e.claimed = true;
                 ++players_[hero_player].adamant;
-                pay_spartan(hero_player, c.star_drachma, c.star_kleos, KleosFrom::Events);
+                pay_spartan(hero_player, c.star_drachma, c.star_kleos, "moonstone claimed", KleosFrom::Events);
                 event_won(e, Faction::Sparta);
                 emit({Event::Type::WorldEvent, uint32_t(e.kind), uint32_t(Faction::Sparta), e.pos, {}, 3});
             } else if (corinth >= 2 && held[0] < c.star_units && held[1] < c.star_units) {
                 e.claimed = true;
                 ++players_[corinth_player].adamant;
                 players_[corinth_player].bronze += double(c.star_bronze);
-                add_kleos(Faction::Merchants, 1, KleosFrom::Events);
+                add_kleos(Faction::Merchants, 1, "moonstone claimed", KleosFrom::Events);
                 event_won(e, Faction::Merchants);
                 emit({Event::Type::WorldEvent, uint32_t(e.kind), uint32_t(Faction::Merchants), e.pos, {}, 3});
             } else if (corinth < 2 && (held[0] >= c.star_units) != (held[1] >= c.star_units)) {
@@ -233,7 +233,7 @@ void Sim::tick_world_events(float dt) {
                 e.claimed = true;
                 ++players_[city_player[city]].adamant;
                 players_[city_player[city]].bronze += double(c.star_bronze);
-                add_kleos(f, 1, KleosFrom::Events);
+                add_kleos(f, 1, "moonstone claimed", KleosFrom::Events);
                 event_won(e, f);
                 emit({Event::Type::WorldEvent, uint32_t(e.kind), uint32_t(f), e.pos, {}, 3});
             }

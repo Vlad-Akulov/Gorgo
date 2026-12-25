@@ -179,7 +179,7 @@ void Sim::complete_deal(size_t index) {
     if (boon == PactBoon::Health)
         if (Hero* h = hero_of(d.target); h && h->alive) h->hp = hero_max_hp(d.target);
     add_devotion(d.from_gods ? config_.gods.deal_kept_devotion : config_.gods.oracle_kept_devotion);
-    add_kleos(players_[d.target].faction, config_.gods.deal_kept_kleos, KleosFrom::Pacts);
+    add_kleos(players_[d.target].faction, config_.gods.deal_kept_kleos, "god pact kept", KleosFrom::Pacts);
     if (!d.from_gods) oracle_wait_[d.target] = config_.gods.pact_gap_s;
     end_deal(index);
     finish_great_work(d);

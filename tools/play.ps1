@@ -1,5 +1,6 @@
 # One command to play on Windows: builds if needed, starts the server and one bridge, opens Godot at the menu.
-#   tools\play.bat [-Pace quick|standard|long] [-Hades] [-FreshMaps] [-Argo] [-NoBuild]
+#   tools\play.bat [-Pace quick|standard|long] [-Hades] [-FreshMaps] [-Argo] [-NoBuild] [-Debug]
+#   -Debug (host only) writes where every Kleos point came from into kleos-logs\ after each match (docs/features/kleos-log.md)
 #   tools\play.bat -Join IP[:PORT]        play on someone else's server (starts only the bridge and Godot)
 # Godot 4.5 is taken from -Godot, $env:GODOT or your PATH, else downloaded once into %LOCALAPPDATA%\Gorgo.
 param(
@@ -17,6 +18,10 @@ param(
 )
 # Godot turns the console to UTF-8 (code page 65001) and leaves it so, and the old Windows console then changes its
 # font. Whatever happens below (a failed build, Ctrl+C), the finally at the end hands the terminal back as it was.
+# -Debug is PowerShell's own switch on every script with parameters like these, so it cannot be declared above. It also
+# turns on PowerShell's debug messages (which stop and ask on Windows PowerShell): we want only ours.
+$debugLog = $PSBoundParameters.ContainsKey('Debug')
+$DebugPreference = 'SilentlyContinue'
 $consoleWas = $null
 try { $consoleWas = @([Console]::OutputEncoding, [Console]::InputEncoding) } catch {}   # (no console: nothing to keep)
 try {
@@ -155,6 +160,7 @@ function Show-JoinLine {
 
 $code = 1
 $hosting = $null
+$logDir = $null
 try {
     if ($Join) {
         $server = if ($Join.Contains(':')) { $Join } else { "${Join}:$Port" }
@@ -164,6 +170,12 @@ try {
         if ($Argo) { $serverArgs += '--pocket-demo' }
         if ($Hades) { $serverArgs += '--hades' }
         if ($FreshMaps) { $serverArgs += '--fresh-maps' }
+        if ($debugLog) {
+            $serverArgs += @('--kleos-log', 'kleos-logs')   # (relative to $root, like the stop file below)
+            $logDir = Join-Path $root 'kleos-logs'
+            $logsBefore = @(Get-ChildItem $logDir -Filter 'kleos_*' -ErrorAction SilentlyContinue | ForEach-Object Name)
+            Write-Host "Debug: Kleos logs go into $logDir" -ForegroundColor Cyan
+        }
         $serverArgs += @('--stop-file', "`"$stopFile`"")
         Start-Part 'server' (Find-Built 'gorgo_server') $serverArgs
         $hosting = $script:started[-1]
@@ -176,6 +188,7 @@ try {
     } else {
         $run = @('--path', 'client', '--')
         if ($Argo) { $run += '--view=pocket' }
+        if ($logDir) { $run += "`"--kleos-logs=$($logDir -replace '\\', '/')`"" }
         if ($GodotArgs) { $run += $GodotArgs }
         $code = Invoke-Godot $run
     }
@@ -186,6 +199,11 @@ try {
         $null = $hosting.WaitForExit(3000)
     }
     foreach ($p in $started) { if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force } }
+    if ($logDir) {
+        $new = @(Get-ChildItem $logDir -Filter 'kleos_*' -ErrorAction SilentlyContinue | Where-Object { $logsBefore -notcontains $_.Name })
+        if ($new.Count) { Write-Host 'Kleos logs saved:' -ForegroundColor Cyan; $new | ForEach-Object { Write-Host "    $($_.FullName)" } }
+        else { Write-Host 'No Kleos log: nothing was earned in a match.' }
+    }
 }
 exit $code
 } finally {
