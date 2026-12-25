@@ -628,7 +628,7 @@ func _refresh() -> void:
 				more.append("P makes an offering for Kleos (%s)." % view.offering_price())
 			sow_hint.text = "City full (%d/%d). %s" % [pop, pop_cap, " ".join(more)]
 	else:
-		sow_hint.text = ""  # nothing in the way: say nothing
+		sow_hint.text = _athens_next_step()  # "" when nothing is in the way: say nothing
 	sow_hint.visible = sow_hint.text != ""
 	hint_label.visible = view.side_panel == null and _age < 20.0 and not troops_only
 	var tiered: bool = view.is_tiered()
@@ -646,6 +646,25 @@ func _refresh() -> void:
 		info_label.text = "Click a green spot for the %s (Esc cancels)" % view.building_name(view.build_kind).to_lower()
 	info_label.visible = info_label.text != ""
 	_shrink()
+
+
+## Athens score only by trade, and nothing on the map says how to start it: one line until each step has been taken.
+func _athens_next_step() -> String:
+	if not view.athens or view.side_panel != null or not view.is_scarce():
+		return ""
+	if view.count_own(7) == 0:
+		return "Athens score by selling Grain. Build a Farm (V, %s) and put Workers on it: a mine only holds 3." % view.price_text(view.build_price(7))
+	var tended: bool = view.ents.keys().any(func(id): return view.ents[id].own and view.ents[id].group == "sawmill" and int(view.ents[id].kind) == 7 and view.job_hands(id) > 0)
+	if not tended:
+		return "Right click your Farm with Workers: they grow the Grain that Athens score by selling."
+	var carts: Array = view._own_units().filter(func(id): return int(view.ents[id].kind) == 7)
+	if carts.is_empty():
+		return "Raise a Trader (2): only a Trader turns your Farm's Grain into silver and Kleos."
+	if carts.all(func(id): return view.ents[id].get("idle", false)):
+		return "Right click your Farm with a Trader to start selling its Grain."
+	if view.count_own(8) == 0:
+		return "Thebes buy Arms from you: a Workshop (N, %s) makes them out of Grain." % view.price_text(view.build_price(8))
+	return ""
 
 
 func _update_shop(me: Dictionary, bronze: int) -> void:
