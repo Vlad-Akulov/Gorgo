@@ -622,7 +622,7 @@ CommandResult Sim::disband_command(uint8_t player_index, const Command& c) {
         u->hp = 0;  // not a kill: nobody is paid for it
         ++gone;
         const size_t k = size_t(u->kind);
-        if (f != Faction::Thebes || k >= 8 || best_units_[k] <= start_units_[k]) continue;
+        if (f != Faction::Thebes || k >= 11 || best_units_[k] <= start_units_[k]) continue;
         --best_units_[k];
         const int halves = config_.trade.goals.unit_halves[k], before = growth_halves_ / 2;
         growth_halves_ -= halves;
