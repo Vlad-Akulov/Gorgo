@@ -236,6 +236,7 @@ public:
     int offering_cost(uint8_t player) const;               // wood, Grain or Silver by faction; 0 for the Spartan
     RiddleAnswer riddle_answer() const { return riddle_answer_; }
     const std::vector<Site>& sites() const { return sites_; }  // scenery.cpp
+    std::vector<Vec2> scenery_places() const;  // old buildings, the gate and the port: reshaped ground goes round them
     void add_site_for_tests(const Site& s) { sites_.push_back(s); }
     bool in_gate(Vec2 p) const;                                // at the broken gate, where harm is cut
     void set_riddle_answer_for_tests(RiddleAnswer a) { riddle_answer_ = a; }

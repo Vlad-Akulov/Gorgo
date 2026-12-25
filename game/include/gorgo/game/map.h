@@ -118,6 +118,7 @@ public:
         blocks.insert(blocks.end(), fixed_blocks_.begin(), fixed_blocks_.end());
         blocks_ = std::move(blocks);
     }
+    const std::vector<Block>& fixed_blocks() const { return fixed_blocks_; }  // the map's own, which never come down
     // Pushes a circle of `radius` at `p` out of any solid or block it overlaps.
     Vec2 push_out(Vec2 p, float radius) const;
     // Whether a walker of `radius` there stands in a building. (push_out cannot tell: between two that overlap, each
