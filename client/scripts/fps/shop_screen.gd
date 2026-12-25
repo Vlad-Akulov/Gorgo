@@ -151,6 +151,20 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if not visible and k != null and k.pressed and not k.echo and k.keycode == KEY_T and not UiKit.covered(get_tree()):
 		if open():
 			get_viewport().set_input_as_handled()
+		else:
+			_say_why_not()
+
+
+## T did nothing: say what is out of reach. Fallen, he has the countdown to tell him.
+func _say_why_not() -> void:
+	var hero := _hero()
+	var shop = Net.world.get("shop", null)
+	if hero.size() < 8 or (int(hero[7]) & 8) != 0 or int(hero[6]) <= 0 or not shop is Dictionary:
+		return
+	var at := Vector2(float(hero[1]), float(hero[2]))
+	var far := int(at.distance_to(Vector2(float(shop.get("x", 0)), float(shop.get("y", 0)))))
+	var why := "Nobody down here trades" if MazeView.inside(at.x) or HadesView.inside(at.x) else "Too far to trade: stand at the Exchange's stalls, %d m from here" % far
+	get_node("/root/WorldEventsHud").call("answer", why)
 
 
 func _process(_dt: float) -> void:

@@ -514,6 +514,12 @@ func _say(text: String, col: Color, rank := 1) -> void:
 	_cue_t = CUE_SECS
 
 
+## Why a key just pressed did nothing. Said on every press: the usual rule against repeats would leave the second unanswered.
+func answer(text: String) -> void:
+	_said.erase(text)
+	_say(text, UiKit.MUTED.lerp(Color.WHITE, 0.6))
+
+
 ## A sale or purchase line. A second one of the same kind while the first shows adds to its number.
 func _sale(key: String, fmt: String, amount: int) -> void:
 	var now := Time.get_ticks_msec()
