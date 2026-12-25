@@ -14,6 +14,9 @@ the start. Whoever has her gets their side's boon, for as long as they keep her.
 
 The Spartan may also hand it to any city at the Exchange, for 60 Drachma and 5 Kleos.
 
+While Athens has it, units, towers, monsters and bots that choose their own targets pass over its buildings and
+carts. A unit its player sends at one goes, and holds its blow; the Palladium's knell sounds as the order is given.
+
 ## Changing hands
 
 - Carried by the Spartan or a soldier, it falls when its bearer does. A soldier's side has no boon until it is home.

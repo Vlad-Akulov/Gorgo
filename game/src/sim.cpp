@@ -1018,7 +1018,7 @@ void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
     if (amount > 0 && in_gate(u.pos)) amount = std::max(1, amount * (100 - config_.scenery.gate_cut_pct) / 100);
     if (u.kind == UnitKind::Trader && u.owner < players_.size() && players_[u.owner].faction == Faction::Merchants) caravan_struck(attacker_player, u.owner);  // (before the blow sours them)
     provoke(u.owner, attacker_player);
-    if (u.kind == UnitKind::Trader && u.owner < players_.size() && players_[u.owner].faction == Faction::Athens && relic_blesses(u.owner)) return;  // nor its carts
+    if (untouchable(u)) return;  // nor its carts
     if (attacker_player < players_.size() && players_[attacker_player].faction == Faction::Sparta && u.owner < players_.size() && players_[u.owner].faction != Faction::Merchants) {
         if (players_[u.owner].faction == Faction::Thebes) intel_[0] += float(amount);  // the Thebes' scouts are watching
         if (doctrine_of(u.owner) == 1) {  // Phalanx
@@ -1079,7 +1079,7 @@ void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
 void Sim::damage_building(Building& b, int amount, uint8_t attacker_player) {
     if (b.hp <= 0 || friendly(attacker_player, b.owner)) return;
     provoke(b.owner, attacker_player);
-    if (b.owner < players_.size() && players_[b.owner].faction == Faction::Athens && relic_blesses(b.owner)) return;  // the city that holds it cannot fall
+    if (untouchable(b)) return;  // the city that holds it cannot fall
     if (b.kind == BuildingKind::Standard) return;  // not struck down: taken, by holding its ground (standard.cpp)
     b.hp -= amount;
     b.hurt = 0.15f;
@@ -1200,7 +1200,7 @@ void Sim::tick_buildings(float dt) {
             Unit* foe = nullptr;
             if (!target) {  // with no hero in sight, the bolts are for enemy units
                 for (auto& [uid, o] : units_) {
-                    if (o.hp <= 0 || !at_arms(b.owner, o.owner)) continue;
+                    if (o.hp <= 0 || !at_arms(b.owner, o.owner) || untouchable(o)) continue;
                     const float d = distance(o.pos, b.pos);
                     if (d >= best || d < 0.1f || map_->ray_distance(b.pos, normalized(o.pos - b.pos), d) < d - 0.5f) continue;
                     best = d, foe = &o;

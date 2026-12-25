@@ -8,6 +8,7 @@ extends Node3D
 #
 # World units are metres. Sim (x, y) is Godot (x, 0, y).
 
+const Relic := preload("res://scripts/relic.gd")
 const Scenery := preload("res://scripts/scenery.gd")
 const Shade := preload("res://scripts/shade.gd")
 const SiteProps := preload("res://scripts/site_props.gd")
@@ -2650,6 +2651,18 @@ func _foe_spots() -> Array:
 			spots.append(e.node.position)
 	return spots
 
+## Whether an enemy building or cart that the Palladium shelters stands where this order goes.
+func _sheltered_at(spot: Vector2) -> bool:
+	if athens or not _world.get("objectives", []).any(func(o: Array) -> bool: return int(o[1]) == Relic.KIND and int(o[5]) == Relic.HOME and int(o[6]) == Relic.ATHENS):
+		return false
+	for id in ents:
+		var e = ents[id]
+		var shelters: bool = e.group in ["field", "sawmill", "tower"] or (e.group == "unit" and int(e.kind) == 7)
+		if shelters and not e.own and _side_of(e) == Net.FACTION_ATHENS and Vector2(e.node.position.x, e.node.position.z).distance_to(spot) <= 5.0 and _at_war(Net.FACTION_ATHENS):
+			return true
+	return false
+
+
 ## Places worth standing by: the Exchange's shop, and for Thebes a Workshop that sells them Arms.
 func _visit_spots() -> Array:
 	var spots := []
@@ -2710,6 +2723,10 @@ func _order(g: Vector3, site: Variant, stop: Variant, type: String, then: bool, 
 		hud.toast("Shut to your Traders while you are enemies")
 		stop = null
 	command(type, Vector2(g.x, g.z), then)
+	# Athens with the Palladium: fighters sent at their buildings or carts go, but hold their blows. Its knell says why.
+	if site == null and stop == null and _picked_fighters() and _sheltered_at(Vector2(g.x, g.z)):
+		foe = null
+		Sfx.play("palladium", null, -4.0)
 	if net != null:
 		if site != null:
 			_order_flash(site, OrderFlash.WORK)
