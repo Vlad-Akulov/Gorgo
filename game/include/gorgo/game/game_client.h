@@ -28,6 +28,7 @@ struct GameClientConfig {
 enum class LinkProblem : uint8_t {
     None,
     NoAnswer,      // nothing at that address answers
+    HostClosed,    // the host ended the game (kept until a server is there again)
     WrongVersion,  // a server answered, built from a different version
     Lost,          // we were connected and stopped hearing from the server
     ServerFull,

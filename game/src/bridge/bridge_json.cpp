@@ -348,6 +348,7 @@ std::string status_json(bool connected, std::optional<DenyReason> denied, LinkPr
                        : problem == LinkProblem::WrongVersion ? "\"wrong_version\""
                        : problem == LinkProblem::Lost         ? "\"lost\""
                        : problem == LinkProblem::ServerFull   ? "\"server_full\""
+                       : problem == LinkProblem::HostClosed   ? "\"host_closed\""
                                                               : "null";
     std::string s;
     put(s, "{\"t\":\"status\",\"v\":%d,\"connected\":%s,\"denied\":%s,\"problem\":%s}", kBridgeVersion, connected ? "true" : "false", refused, link);

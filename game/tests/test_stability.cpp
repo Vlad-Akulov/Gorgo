@@ -225,6 +225,30 @@ TEST(stability_the_client_says_why_it_is_not_connected) {
     CHECK(lonely.link_problem() == LinkProblem::NoAnswer);
 }
 
+// Quitting the game that hosts is not a dropped connection: everyone on it is told which of the two it was.
+TEST(stability_friends_hear_that_the_host_closed_the_game) {
+    LinkConditioner::Settings bad;
+    bad.loss = 0.1f;
+    Seats s(bad, full_game());
+    auto& seated = s.add(Faction::Thebes, 7);
+    auto& watching = s.add(Faction::Spectator);
+    s.run(2.0);
+    CHECK(seated.client->link_problem() == LinkProblem::None);
+    s.server->announce_closing();
+    s.run(0.4);
+    s.server->close();
+    s.run(0.1);
+    s.server.reset();  // and nothing answers after that
+    for (int i = 0; i < 20 * 60; ++i)
+        for (auto& p : s.players) {
+            s.now += 1.0 / 60.0;
+            p->link->update(s.now);
+            p->client->update(s.now);
+        }
+    CHECK(seated.client->link_problem() == LinkProblem::HostClosed);
+    CHECK(watching.client->link_problem() == LinkProblem::HostClosed);
+}
+
 // A whole army falling on one tick is more events than one message holds: none may be lost, least of all the last.
 TEST(stability_a_burst_of_events_arrives_complete) {
     auto cfg = full_game();

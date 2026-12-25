@@ -77,11 +77,24 @@ func _leave_and_join(net: Node, seat: String, scene: Node) -> void:
 		_expect("the second match ends", false)
 		return
 	await create_timer(0.5).timeout
-	var help: Node = scene._help if seat == "sparta" else scene.help_overlay
-	help.open()
-	_button(help, "Quit to menu").pressed.emit()
+	# A real click on the card's button (the Spartan's mouse is locked until the card frees it).
+	if seat == "sparta":
+		_expect("the card frees the mouse", Input.mouse_mode == Input.MOUSE_MODE_VISIBLE)
+	var out_by := _button(root.get_node("MatchResult")._card, "Change side" if seat in ["sparta", "merchants", "spectate"] else "Quit to menu")
+	var at := out_by.get_global_rect().get_center()
+	var move := InputEventMouseMotion.new()
+	move.position = at
+	move.global_position = at
+	root.push_input(move, true)
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.position = at
+		e.global_position = at
+		e.pressed = down
+		root.push_input(e, true)
 	if not await _until(func() -> bool: return current_scene != null and current_scene.scene_file_path == "res://scenes/main.tscn", 10.0):
-		_expect("Quit to menu brings up the menu", false)
+		_expect("the card's button brings up the menu", false)
 		return
 	await create_timer(1.5).timeout
 	root.get_texture().get_image().save_png("/tmp/rematch_" + seat + "_menu.png")

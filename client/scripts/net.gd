@@ -14,7 +14,7 @@ signal pocket_arena_received(a: Dictionary)
 signal pocket_state_received(s: Dictionary)
 signal maze_received(m: Dictionary)
 
-const BRIDGE_VERSION := 34  # game/src/bridge/bridge_json.h kBridgeVersion
+const BRIDGE_VERSION := 35  # game/src/bridge/bridge_json.h kBridgeVersion
 const BRIDGE_PORT := 7101  # we send here (override: --bridge-port=N)
 const LISTEN_PORT := 7102  # the bridge sends here (override: --listen-port=N)
 
@@ -354,6 +354,8 @@ func link_text(seat: String) -> String:
 			return "The server is a different version of the game: pull and rebuild both"
 		"lost":
 			return "Lost the server. Reconnecting..."
+		"host_closed":
+			return "The host closed the game"
 		"server_full":
 			return "The server is full. Retrying..."
 	return "Connecting to the server..." if status.has("t") else "Waiting for the bridge (start it with tools/play.sh)..."

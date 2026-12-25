@@ -609,7 +609,7 @@ func _on_status(s) -> void:
 	var text: String = net.link_text(seat_name)
 	if s.get("denied", null) != null and is_instance_valid(intro_banner):
 		intro_banner.dismiss()  # no seat: the first steps would only hide the reason
-	if text != "":
+	if text != "" and not MatchResult.CUT_OFF.has(str(s.get("problem", ""))):  # (cut off has its own card)
 		hud.toast(text)
 
 var _festival_dress: Node3D  # the Merchants' festival at the port

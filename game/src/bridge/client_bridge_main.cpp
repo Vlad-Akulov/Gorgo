@@ -32,6 +32,7 @@ const char* problem_text(LinkProblem p) {
         case LinkProblem::WrongVersion: return "the server is a different version of the game: pull and rebuild both";
         case LinkProblem::Lost: return "lost the server, reconnecting";
         case LinkProblem::ServerFull: return "the server is full";
+        case LinkProblem::HostClosed: return "the host closed the game";
         case LinkProblem::None: break;
     }
     return "connected";

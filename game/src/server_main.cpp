@@ -31,6 +31,7 @@ int main(int argc, char** argv) {
     int monster_damage_pct = 100, monster_kleos_pct = 100;
     bool no_gods_bot = false;
     int match_seconds = 0;  // 0: what --pace says
+    std::string stop_file;  // the Windows launcher cannot signal us: it makes this file to ask for a clean shutdown
     std::string monsters_path, behavior_dir = "assets/behavior";
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
@@ -42,6 +43,7 @@ int main(int argc, char** argv) {
         else if (a == "--classic-economy") classic_economy = true;
         else if (a == "--pace" && i + 1 < argc) pace = argv[++i];
         else if (a == "--no-gods-bot") no_gods_bot = true;
+        else if (a == "--stop-file" && i + 1 < argc) stop_file = argv[++i];
         else if (a == "--match-seconds" && i + 1 < argc) match_seconds = std::atoi(argv[++i]);  // short matches, for testing match end and rematch
         else if (a == "--map" && i + 1 < argc) map_path = argv[++i];
         else if (a == "--port" && i + 1 < argc) port = std::atoi(argv[++i]);
@@ -50,7 +52,7 @@ int main(int argc, char** argv) {
         else if (a == "--monsters" && i + 1 < argc) monsters_path = argv[++i];
         else if (a == "--behavior-dir" && i + 1 < argc) behavior_dir = argv[++i];
         else {
-            std::fprintf(stderr, "usage: gorgo_server [--map maps/proto0.json] [--port 7000] [--pocket-demo] [--no-maze] [--hades] [--fresh-maps] [--no-gods-bot] [--match-seconds N] [--classic-economy] [--pace quick|standard|long] [--monsters maps/<name>/map.json] [--behavior-dir assets/behavior] [--monster-damage-pct 100] [--monster-kleos-pct 100]\n");
+            std::fprintf(stderr, "usage: gorgo_server [--map maps/proto0.json] [--port 7000] [--pocket-demo] [--no-maze] [--hades] [--fresh-maps] [--no-gods-bot] [--match-seconds N] [--stop-file PATH] [--classic-economy] [--pace quick|standard|long] [--monsters maps/<name>/map.json] [--behavior-dir assets/behavior] [--monster-damage-pct 100] [--monster-kleos-pct 100]\n");
             return 2;
         }
     }
@@ -107,11 +109,16 @@ int main(int argc, char** argv) {
 
     std::signal(SIGINT, on_signal);
     std::signal(SIGTERM, on_signal);
+#ifdef SIGBREAK
+    std::signal(SIGBREAK, on_signal);  // Windows: the console window was closed
+#endif
+    std::error_code ignored;
+    if (!stop_file.empty()) std::filesystem::remove(stop_file, ignored);  // left over from an earlier run
     std::printf("gorgo_server: map '%s' on UDP port %d\n", fresh_maps ? "fresh every match" : cfg.map_name.c_str(), port);
     std::fflush(stdout);
 
     const auto t0 = Clock::now();
-    double next_status = 10;
+    double next_status = 10, next_stop_look = 0;
     uint64_t other_versions = 0;
     while (!g_stop) {
         const double now = std::chrono::duration<double>(Clock::now() - t0).count();
@@ -129,8 +136,16 @@ int main(int argc, char** argv) {
                         (unsigned long long)server.matches_started());
             std::fflush(stdout);
         }
+        if (!stop_file.empty() && now >= next_stop_look) {
+            next_stop_look = now + 0.1;
+            if (std::filesystem::exists(stop_file, ignored)) g_stop = 1;
+        }
         net::nap();
     }
     std::printf("gorgo_server: shutting down\n");
+    server.announce_closing();  // so friends hear the host closed, and do not just see the connection drop
+    const auto seconds = [&] { return std::chrono::duration<double>(Clock::now() - t0).count(); };
+    for (const double until = seconds() + 0.4; seconds() < until; net::nap()) server.update(seconds());
+    server.close();
     return 0;
 }
