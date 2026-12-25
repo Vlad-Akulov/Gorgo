@@ -10,27 +10,27 @@ const Sites := preload("res://scripts/sites.gd")
 const TASKS := [  # [symbol, text]
 	["hounds", "Slay %d beasts or monsters"],
 	["swords", "Slay %d enemy soldiers"],
-	["offering", "Put out %d watch-fire(s) (hold R to find one)"],
+	["offering", "Put out %d watch-fire(s): stand a fighter alone at a burning one (the Spartan holds R to find one)"],
 	["maze", "Take %d treasure(s) in the Labyrinth (you are dropped in at once)"],
-	["queue", "Keep a beacon lit for %d s"],
-	["goods", "Deliver %d cargo"],
-	["flag", "Raze %d Standard(s)"],
+	["queue", "Keep a watch-fire burning for %d s (4 fighters standing by it light it)"],
+	["goods", "Deliver %d goods with your Traders and Workers"],
+	["flag", "Raze %d of the Spartan's Standard(s): keep a fighter beside it until it falls"],
 	["pop", "Raise %d more people"],
-	["arms", "Forge %d Arms"],
+	["arms", "Forge %d Arms at your Workshops"],
 	["silver", "Earn %d silver from your cut at the counter"],
-	["temple", "Athena: keep the Palladium for %d s"],
-	["pact", "Hera: answer the Sphinx at the three riddle stones (%d)"],
-	["home", "Hermes: call at %d village(s), watch-tower(s) or fallen temple(s)"],
-	["offering", "Apollo: win the blessing of his shrine (%d)"],
+	["temple", "Athena: take the Palladium (the statue) and keep it for %d s"],
+	["pact", "Hera: answer the Sphinx: step on the three riddle stones in their order (%d)"],
+	["home", "Hermes: walk to %d village door(s), watch-tower(s) or fallen temple(s)"],
+	["offering", "Apollo: win the blessing of his shrine (%d): a city sends a Trader with an offering, the Spartan stands there"],
 	["flag", "Ares: plant %d Standard by a mine"],
-	["home", "Send Workers or Traders to the far shrine, south-west, to hand over %d wood"],
-	["swords", "Lead %d Brutes (raised at a Pit, a bar of adamantium each) to the altar before Athens as a sacrifice"],
-	["moon", "Stand %d Pikemen together at the shrine marked on your map"],
-	["storm", "Lead %d hired blades to the shrine marked on your map, and give them up"],
-	["offering", "Stand at your great work's shrine for %d seconds (hold R to find it)"],
-	["temple", "Send Workers or Traders to the shrine marked on your map with %d Arms"],
-	["exchange", "Send your hired guards or cutthroats to the shrine marked on your map to hand over %d silver"],
-	["hounds", "Lay %d pelts at your great work's shrine (hold R to find it)"]]
+	["home", "Have Workers or Traders stand at the south-west shrine (lower left of the map) until they have handed over %d wood"],
+	["swords", "Walk %d living Brutes onto the stone altar just south of Athens (top left of the map). The altar takes each one that arrives. Deleted or killed Brutes do NOT count. Raise Brutes at a Pit, 1 adamantium each"],
+	["moon", "Walk %d Pikemen to the shrine farthest from Athens and have them all stand there at once. You keep them"],
+	["storm", "Walk %d hired blades (guards or cutthroats) to the shrine farthest from your counter. The shrine takes each one that arrives, for good"],
+	["offering", "Stand at the shrine farthest from your camp for %d seconds without leaving (hold R to find it)"],
+	["temple", "Send Workers or Traders to the shrine farthest from Athens. While they stand there they hand over %d Arms from your Workshops"],
+	["exchange", "Walk hired guards or cutthroats to the shrine farthest from your counter and keep them there: they hand over %d silver. You keep them"],
+	["hounds", "Stand at the shrine farthest from your camp until you have laid down %d pelts from your pack (hold R to find it)"]]
 const BOONS := [  # [symbol, name, text]
 	["bow", "Artemis' Hunt", "every shot looses %d more javelin or arrow, every cut is followed by another"],
 	["swords", "Ares' Wrath", "your blows and javelins do %d%% more damage"],
@@ -68,13 +68,17 @@ static func terms(o: Array) -> Dictionary:
 	if task >= TASKS.size() or boon >= BOONS.size():
 		return {}
 	var text := str(BOONS[boon][2])
-	return {"seat": (v >> 28) & 15, "name": BOONS[boon][1], "task": TASKS[task][1] % goal, "goal": goal, "boon": text % amount if "%d" in text else text,
+	return {"task_id": v & 31, "seat": (v >> 28) & 15, "name": BOONS[boon][1], "task": TASKS[task][1] % goal, "goal": goal, "boon": text % amount if "%d" in text else text,
 			"task_symbol": TASKS[task][0], "boon_symbol": BOONS[boon][0],
 			"amount": "" if boon >= FIRST_GREAT_WORK else ("+%d%%" if "%%" in text else "+%d") % amount}
 
 
 const CURSE := {Net.FACTION_SPARTA: "you are slowed", Net.FACTION_THEBES: "your income is halved for a while", Net.FACTION_ATHENS: "your income is halved for a while", Net.FACTION_MERCHANTS: "prices rise for a while"}
 const TASK_S := 300.0  # GodConfig.deal_vow_s
+const SACRIFICE := 16  # PactTask::Sacrifice and Tithe: the units walked there are taken
+const TITHE := 18
+const FIRST_WORK_TASK := 15  # from here on a task has a place to go
+const WORK_KIND := 29  # its row: [id, 29, x, y, progress, task, seat]
 const LONG_TASK := 16  # the sacrifice: no time limit short of the match's end (WorldEventConfig.sacrifice_vow_s)
 const LONG_TASK_S := 3600.0
 const OFFER_S := 40.0  # GodConfig.deal_offer_s
@@ -92,6 +96,7 @@ var _about := {}  # button -> what its pop-up says
 var _won_before := -1  # boons held last frame, and whether an offer stood: each change is heard
 var _offered := false
 var _great_before := 0
+var _sites := {}  # task icon -> where on the map its great work is done
 
 
 func _ready() -> void:
@@ -177,11 +182,13 @@ func _process(_dt: float) -> void:
 			2:
 				won.append(p)
 	var words: PackedStringArray = []
+	var plain: PackedStringArray = []  # shown to every seat without being asked: a great work must not be misread
 	while _tasks.get_child_count() < under.size():
 		var row := HBoxContainer.new()
 		row.alignment = BoxContainer.ALIGNMENT_END
 		_tasks.add_child(row)
-		_icon(row)
+		var first := _icon(row)
+		first.pressed.connect(_show_site.bind(first))
 		_icon(row)
 	for i in _tasks.get_child_count():
 		var row := _tasks.get_child(i) as Control
@@ -197,7 +204,14 @@ func _process(_dt: float) -> void:
 		boon.set_symbol(p.boon_symbol)
 		boon.set_badge(p.amount)
 		boon.self_modulate = Color(1, 1, 1, 0.65)  # not won yet
-		_about[task] = {"title": "Task", "body": "%s: %d of %d%s." % [p.task, under[i][1], p.goal, _left(under[i][2])]}
+		var site := _site(int(p.task_id))
+		_sites[task] = site
+		var look := " Click to look at the place." if site != Vector2.ZERO and get_parent().has_method("focus_on") else ""
+		_about[task] = {"title": "Task", "body": "%s: %d of %d%s.%s" % [p.task, under[i][1], p.goal, _left(under[i][2]), look]}
+		if int(p.task_id) == SACRIFICE:
+			plain.append("Sacrifice %d/%d: walk living Brutes onto the altar south of Athens. Deleting them does not count.%s" % [under[i][1], p.goal, " Click the sword to look." if look != "" else ""])
+		elif int(p.task_id) == TITHE:
+			plain.append("Given %d/%d: walk hired blades to the shrine farthest from your counter.%s" % [under[i][1], p.goal, " Click the storm to look." if look != "" else ""])
 		_about[boon] = {"title": p.name, "body": "When the task is done: %s." % p.boon}
 		words.append("%s: %s\n   %d / %d%s" % [p.name, p.task, under[i][1], p.goal, _left(under[i][2])])
 	while _won.get_child_count() < won.size():
@@ -230,7 +244,7 @@ func _process(_dt: float) -> void:
 		var gods := (int(offer[5]) & 4) != 0
 		var left := int(ceil(float(offer[4]) / 100.0 * OFFER_S))
 		var hint := " Hold R: Apollo's arrow points the way." if int(Net.me_faction) == Net.FACTION_SPARTA and (int(round(float(offer[3]) * 100.0)) & 31) in Sites.ARROW_TASKS else ""
-		var body: String = "%s, any time before the match ends." % p.task if _window(offer) == LONG_TASK_S else "%s within %d minutes." % [p.task, int(_window(offer) / 60.0)]
+		var body: String = "%s. There is no time limit." % p.task if _window(offer) == LONG_TASK_S else "%s within %d minutes." % [p.task, int(_window(offer) / 60.0)]
 		var why: String = "If you take it and fail, %s." % CURSE.get(int(Net.me_faction), "you are cursed") if gods else ""
 		_task_icon.set_symbol(p.task_symbol)
 		_task_icon.set_badge(str(p.goal))
@@ -241,14 +255,33 @@ func _process(_dt: float) -> void:
 		body += hint
 		_about[_task_icon] = {"title": "%s: the task" % from, "body": body, "why": why}
 		_about[_boon_icon] = {"title": p.name, "body": "For the rest of the match %s." % p.boon}
-		words.insert(0, "%s  (%d s)\n%s\nFor the rest of the match %s.%s\nEnter takes it, \\ passes." % [p.name, left, body, p.boon, "\n" + why if why != "" else ""])
+		var all := "%s  (%d s)\n%s\nFor the rest of the match %s.%s\nEnter takes it, \\ passes." % [p.name, left, body, p.boon, "\n" + why if why != "" else ""]
+		words.insert(0, all)
+		if int(p.task_id) >= FIRST_WORK_TASK:
+			plain.insert(0, all)
 	var spartan := int(Net.me_faction) == Net.FACTION_SPARTA
-	_words.visible = spartan and not words.is_empty() and Input.is_key_pressed(KEY_ALT)
+	var asked := spartan and not words.is_empty() and Input.is_key_pressed(KEY_ALT)
+	_words.visible = asked or not plain.is_empty()
 	if spartan:
 		for s: Dictionary in Sites.spartan(Net.world, Net.me_player):
 			if str(s.key).begins_with("work"):
 				words.append("The shrine is %s." % WorldEventsHud.whereabouts(s.at))
-	_words_text.text = "\n".join(words)
+	_words_text.text = "\n".join(words if asked else plain)
+
+
+## Where this seat's great work of `task` is being done, or zero.
+func _site(task: int) -> Vector2:
+	for o in Net.world.get("objectives", []):
+		if int(o[1]) == WORK_KIND and int(o[5]) == task and int(o[6]) == Net.me_player:
+			return Vector2(float(o[2]), float(o[3]))
+	return Vector2.ZERO
+
+
+## A click on a great work's task takes the city's camera there.
+func _show_site(icon: Button) -> void:
+	var at: Vector2 = _sites.get(icon, Vector2.ZERO)
+	if at != Vector2.ZERO and get_parent().has_method("focus_on"):
+		get_parent().call("focus_on", at)
 
 
 ## While an offer stands, Enter and \ answer it and go no further.
