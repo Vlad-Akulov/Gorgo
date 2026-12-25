@@ -69,7 +69,7 @@ float Sim::unit_speed_mult(uint8_t player) const {
     return 0.01f * float(100 + boon(player, PactBoon::March)) * (1.0f + 0.01f * float(config_.trade.unit_speed_pct_per_level * upgrade_level(player, Item::ForcedMarch))) * (doctrine_of(player) == 3 ? float(config_.doctrine.hounds_speed_pct) / 100.0f : 1.0f);
 }
 int Sim::unit_hp_bonus(uint8_t player, UnitKind kind) const {
-    const int banner = kind != UnitKind::Worker && kind != UnitKind::Trader ? boon(player, PactBoon::SoldierHealth) : 0;
+    const int banner = is_fighter(kind) ? boon(player, PactBoon::SoldierHealth) : 0;
     return stats_of(kind).hp * (config_.trade.unit_hp_pct_per_level * upgrade_level(player, Item::BronzePlates) + banner) / 100;
 }
 
@@ -265,7 +265,7 @@ void Sim::tick_trade(float dt) {
         if (taker && !contested && !pigs()) {
             s.progress += dt;
         } else {
-            s.progress = std::max(0.0f, s.progress - 0.5f * dt);  // leaving lets it drift back, slowly
+            s.progress = drained(s.progress, dt);  // leaving lets it drift back, slowly
             continue;
         }
         if (s.progress < t.shrine_capture_s) continue;
@@ -614,7 +614,7 @@ void Sim::tick_beacons(float dt) {
         int theban = 0;  // only Theban fighters light and hold a fire; anyone else's can put one out
         uint8_t rival = kNobody;
         for (const auto& [uid, u] : units_) {
-            if (u.hp <= 0 || u.kind == UnitKind::Worker || u.kind == UnitKind::Trader || u.owner >= players_.size() || distance(u.pos, b.pos) > bc.radius) continue;
+            if (u.hp <= 0 || !is_fighter(u.kind) || u.owner >= players_.size() || distance(u.pos, b.pos) > bc.radius) continue;
             if (players_[u.owner].faction == Faction::Thebes) ++theban;
             else rival = u.owner;
         }
@@ -624,7 +624,7 @@ void Sim::tick_beacons(float dt) {
         if (!b.lit) {
             if (pigs()) continue;  // pigs light no fires
             if (theban >= bc.min_units && hero == kNobody) b.light += dt;
-            else b.light = std::max(0.0f, b.light - 0.5f * dt);
+            else b.light = drained(b.light, dt);
             if (b.light >= bc.light_s) {
                 b.lit = true, b.light = 0, b.douse = 0, b.tick = 0;
                 emit({Event::Type::MineChanged, b.id, uint32_t(Faction::Thebes), b.pos, {}, 1});  // (reused as a cue)
@@ -637,7 +637,7 @@ void Sim::tick_beacons(float dt) {
         if (b.tick >= bc.kleos_period_s) b.tick = 0, add_kleos(Faction::Thebes, 1, KleosFrom::Holdings);
         const uint8_t douser = hero != kNobody ? hero : rival;
         if (douser != kNobody && theban == 0 && !pigs()) b.douse += dt;
-        else b.douse = std::max(0.0f, b.douse - 0.5f * dt);
+        else b.douse = drained(b.douse, dt);
         if (b.douse >= bc.douse_s && douser != kNobody) {
             b.lit = false, b.douse = 0, b.light = 0;  // (first: with one out, its douser can be paid again)
             pact_progress(douser, PactTask::Douse);

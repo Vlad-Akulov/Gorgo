@@ -9,8 +9,8 @@
 namespace gorgo::game {
 
 namespace {
-// Who can carry it for a city or for Corinth: a fighter, not a Worker or a Trader.
-bool bears(const Unit& u) { return u.hp > 0 && u.kind != UnitKind::Worker && u.kind != UnitKind::Trader; }
+// Who can carry it for a city or for Corinth.
+bool bears(const Unit& u) { return u.hp > 0 && is_fighter(u.kind); }
 }  // namespace
 
 int Sim::relic_master() const {
@@ -105,7 +105,7 @@ void Sim::tick_relic(float dt) {
     }
     if (r.shrine >= 0) {
         if (guarded || (!hero && !unit)) {
-            r.taking = std::max(0.0f, r.taking - 0.5f * dt);
+            r.taking = drained(r.taking, dt);
             return;
         }
         r.taking += dt;

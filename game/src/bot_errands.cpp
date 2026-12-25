@@ -62,7 +62,7 @@ void Bot::make_offerings(Sim& sim, uint8_t player) {
     for (const auto& [id, u] : sim.units()) {
         if (u.owner != player || u.kind != UnitKind::Trader || u.hp <= 0) continue;
         ++traders;
-        if (!cart && u.cargo == 0 && u.timber == 0 && !u.ore && !u.bar && u.fire <= 0 && u.route[1] != Sim::kOreRun && u.route[1] != Sim::kFireRun) cart = id;
+        if (!cart && u.empty_handed() && u.route[1] != Sim::kOreRun && u.route[1] != Sim::kFireRun) cart = id;
     }
     if (traders < 2 || !cart) return;  // never the only cart
     const Vec2 home = home_of(sim, p.faction);
@@ -146,7 +146,7 @@ void Bot::walk_the_land(Sim& sim, uint8_t player) {
         if (u.owner != player || u.hp <= 0 || u.stone > 0 || id == offering_cart_) continue;
         if (u.kind == UnitKind::Trader) {
             ++carts;
-            if (u.cargo == 0 && u.timber == 0 && !u.ore && !u.bar && u.fire <= 0) cart = id;
+            if (u.empty_handed()) cart = id;
             continue;
         }
         if (u.kind == UnitKind::Worker || u.kind == UnitKind::Drummer || u.order != Unit::Order::Idle || u.escort || u.job) continue;
