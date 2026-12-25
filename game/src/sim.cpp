@@ -1198,6 +1198,9 @@ void Sim::tick_buildings(float dt) {
             const uint64_t roll = splitmix64(tower_rng_);
             const float share = roll % tuning::kTowerOffOneIn ? 1.0f : float((roll >> 8) % (tuning::kTowerOffLeadPct + 1)) / 100.0f;
             launch_at_hero(*target, b.pos, kTowerMuzzle, b.owner, kBoltCode, early ? config_.tower.damage_early : config_.tower.damage, flight * share, 100, false);
+            // one bolt never takes him from full health, however early and however little health he has
+            const int hurt = early ? config_.tower.damage_early_hero : config_.tower.damage;
+            projectiles_.back().hero_damage = std::min(hurt, hero_max_hp(target->owner) - 1);
             continue;
         }
         if (b.build_left > 0) {  // it goes up only while a builder is at it

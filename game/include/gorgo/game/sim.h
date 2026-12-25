@@ -263,7 +263,8 @@ struct TowerConfig {
     float jitter = 0.2f;           // and no two waits at a hero are the same: this share more or less
     int heat_max = 8;              // out of its sight it cools by one of these every fifth of a second
     int damage = 40;               // a hero has 100 hp: three shots, about 2 seconds, and he is dead
-    int damage_early = 100;        // in the build-up window a single bolt kills
+    int damage_early = 100;        // in the build-up window a single bolt kills a unit
+    int damage_early_hero = 60;    // ... but not the Spartan: it takes two, and no bolt ever takes him from full health
     float early_seconds = 240.0f;
 };
 
@@ -383,6 +384,7 @@ struct Projectile {
     Vec2 pos, vel;        // metres, m/s along the ground
     float z = 0, vz = 0;  // height and vertical speed
     int damage = 0;
+    int hero_damage = 0;    // ... what it does to the Spartan instead, when that is less (a tower's bolt)
     float from_ground = 0;  // height of the ground it was thrown from: a throw down from a hill hits harder
     bool at_hero = false;   // an enemy's stone or bolt: hits only the Spartan
     uint8_t shot = 0;       // ... and which (kStoneCode, kBoltCode)

@@ -870,6 +870,22 @@ TEST(sim_a_tower_shoots_faster_the_longer_it_sees_a_hero_and_cools_off) {
     CHECK_EQ(t->heat, 0);
 }
 
+TEST(sim_a_full_health_hero_survives_the_first_tower_bolt) {
+    Sim s(arena());
+    s.add_player(Faction::Sparta, "a", false);
+    s.add_player(Faction::Thebes, "b", false);
+    s.begin_match();
+    Building* t = nullptr;
+    for (auto& [id, b] : const_cast<std::map<uint32_t, Building>&>(s.buildings()))
+        if (b.kind == BuildingKind::Tower) { if (t) t->hp = 0; t = &b; }
+    Hero& h = const_cast<Hero&>(s.heroes().begin()->second);
+    h.pos = s.map().nearest_walkable(t->pos + Vec2{10, 0});
+    const int full = h.hp;
+    for (int i = 0; i < 120 && h.hp == full; ++i) s.tick();  // the build-up: the worst bolt there is
+    CHECK(h.alive);
+    CHECK_EQ(h.hp, full - s.config().tower.damage_early_hero);
+}
+
 TEST(sim_towers_kill_a_hero_quickly_near_the_village) {
     Sim s(arena());
     s.add_player(Faction::Sparta, "a", false);
