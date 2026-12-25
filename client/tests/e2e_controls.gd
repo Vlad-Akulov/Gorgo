@@ -798,19 +798,21 @@ func _test_merchants() -> void:
 		click(_symbol(menu, str(row[1]).split("  ")[0]), "%s: %s" % row.slice(0, 2))
 		expect("%s row '%s' sends its order" % row.slice(0, 2), sent_cmd(row[2]))
 	view.inspected = {}
-	var caravans := _own(7)
+	var caravans: Array = []
 	for i in 3000:  # (the bot may have spent the purse before the seat was taken: a ship brings more home)
+		caravans = _own(7)
 		if not caravans.is_empty():
-			break
+			view.selected.clear()
+			view.selected[caravans[0]] = true
+			await frames(3)
+			if view.ents.has(caravans[0]):
+				break
+			caravans = []  # the bot Spartan cut it down at the counter: raise another
 		if i % 40 == 0:
 			view.net.send_command({"t": "cmd", "type": "trade", "act": 5, "a": 0.0, "b": 0.0})
 		await frames(1)
-		caravans = _own(7)
 	expect("a caravan to send", not caravans.is_empty())
 	if not caravans.is_empty():
-		view.selected.clear()
-		view.selected[caravans[0]] = true
-		await frames(3)
 		var routes: Control = view.hud.get_node("RoutePanel")
 		expect("a picked caravan shows the route panel", routes.visible)
 		press(KEY_S, {"type": "stop"}, "S stops the picked caravan instead of sending a ship")

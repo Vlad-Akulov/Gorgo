@@ -36,6 +36,7 @@ bool Sim::foe_holds(uint8_t owner, Vec2 at, float radius, uint8_t& who) const {
         if (h.owner == owner && h.alive && !in_maze(h.pos) && distance(h.pos, at) <= radius) return false;
     for (const auto& [id, u] : units_) {
         if (u.hp <= 0 || u.kind == UnitKind::Worker || u.kind == UnitKind::Trader || u.owner >= players_.size() || friendly(u.owner, owner)) continue;
+        if (truce_holds(u.owner, owner)) continue;  // standing by it is no blow anyone chose to strike
         if (distance(u.pos, at) > radius) continue;
         who = u.owner;
         return true;
@@ -118,7 +119,7 @@ void Sim::tick_standards(float dt) {
         if (b.kind != BuildingKind::Standard || b.hp <= 0 || b.owner >= players_.size()) continue;
         if (standard_claim(b) == Claim::Post && !pigs())
             for (auto& [uid, u] : units_) {
-                if (u.hp <= 0 || u.kind != UnitKind::Trader || u.toll_rest > 0 || u.owner >= players_.size() || friendly(u.owner, b.owner) || distance(u.pos, b.pos) > kStandardPostM) continue;
+                if (u.hp <= 0 || u.kind != UnitKind::Trader || u.toll_rest > 0 || u.owner >= players_.size() || friendly(u.owner, b.owner) || truce_holds(u.owner, b.owner) || distance(u.pos, b.pos) > kStandardPostM) continue;
                 u.toll_rest = kStandardTollRest;
                 players_[u.owner].bronze = std::max(0.0, players_[u.owner].bronze - 1.0);
                 players_[b.owner].drachma += spartan_income(b.owner, kStandardTollDrachma);

@@ -89,7 +89,8 @@ void Sim::tick_relic(float dt) {
     uint32_t hero = 0, unit = 0;
     bool guarded = false;
     const float reach = r.shrine < 0 ? c.relic_pickup : c.relic_shrine_reach;
-    auto foe = [&](uint8_t who) { return r.shrine < 0 || (who != uint8_t(r.shrine) && !friendly(who, uint8_t(r.shrine))); };
+    // (Under the Olympic truce nobody takes her from a shrine: a picket standing by would break the oath unasked.)
+    auto foe = [&](uint8_t who) { return r.shrine < 0 || (who != uint8_t(r.shrine) && !friendly(who, uint8_t(r.shrine)) && !truce_holds(who, uint8_t(r.shrine))); };
     for (const auto& [id, h] : heroes_) {
         if (!h.alive || in_maze(h.pos)) continue;
         guarded |= int(h.owner) == r.shrine && distance(h.pos, r.pos) <= c.relic_guard_reach;
