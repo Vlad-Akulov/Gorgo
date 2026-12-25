@@ -78,8 +78,8 @@ Nobody has played these. Say which felt wrong; one line each is enough.
 
 | What | Now | Ask yourself |
 | --- | --- | --- |
-| Circe's pigs | 50 s, monsters take up to 1 in 3 of your people | Tense, or too long? |
-| Gorgon's gaze | eye open 2.5 s in every 11.5, stone 20 s (Spartan 4 s) | Enough warning to stop? |
+| Circe's pigs | 20 s, monsters take up to 1 in 3 of your people | Tense, or too long? |
+| Gorgon's gaze | eye open 2.5 s in every 13.5, stone 20 s (Spartan 10 s), 4 s warning | Enough warning to stop? |
 | Revel / restless dead | 45 s / 60 s, at most half your units lost | Fun, or a tax? |
 | Poseidon's rivers | 16 m wide, a ford every 13 tiles, for good | Does it spoil your side of the map? |
 | Great works | 50 wood; 3 Brutes; 4 Pikemen; 3 hired blades; half the Spartan's health | Would you pay it? |
