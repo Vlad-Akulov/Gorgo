@@ -189,3 +189,42 @@ TEST(bots_a_spartan_raids_an_outlying_building_and_leaves_a_friend_alone) {
         else CHECK(late > 0);
     }
 }
+
+// A fighter on fire is left to run out of it, not ordered back after the raider through the flames.
+TEST(bots_a_city_does_not_send_burning_fighters_after_a_raider) {
+    std::string err;
+    auto m = GameMap::load_file(std::string(GORGO_MAPS_DIR) + "/proto0.json", &err);
+    if (!m) gorgo::test::fail(__FILE__, __LINE__, "cannot load proto0: " + err);
+    const auto map = std::make_shared<const GameMap>(std::move(*m));
+    Sim sim(map, SimConfig{});
+    const uint8_t sp = sim.add_player(Faction::Sparta, "s", false);
+    const uint8_t me = sim.add_player(Faction::Thebes, "t", true);
+    sim.begin_match();
+    sim.start_world_event(WorldEventKind::Wildfire);
+    for (int i = 0; i < 90 * 60 && sim.fires().empty(); ++i) sim.tick();
+    CHECK(!sim.fires().empty());
+    const float tile = map->tile_size();
+    const Vec2 flames{(float(sim.fires()[0].tx) + 0.5f) * tile, (float(sim.fires()[0].ty) + 0.5f) * tile};
+    CHECK(sim.burning(flames));
+    Building house;
+    house.id = 9000, house.kind = BuildingKind::ToothField, house.owner = me, house.faction = Faction::Thebes;
+    house.pos = map->nearest_walkable(flames + Vec2{30.0f, 0}), house.hp = 500;
+    sim.add_building_for_tests(house);
+    const uint32_t hid = sim.heroes().begin()->first;
+    sim.teleport_hero(hid, map->nearest_walkable(house.pos + Vec2{48.0f, 0}));
+    Bot bot(0);
+    bot.think(sim, me), sim.tick();  // the building is seen whole
+    const uint32_t man = sim.spawn_unit_for_tests(me, UnitKind::Runner, map->nearest_walkable(house.pos + Vec2{-6.0f, 0}));
+    sim.damage_building_for_tests(house.id, 10, sp);
+    for (int i = 0; i < 60; ++i) bot.think(sim, me), sim.tick();  // he is called out
+    sim.place_unit_for_tests(man, flames);                        // and his way takes him into the fire
+    int sent_back = 0;
+    for (int i = 0; i < 90; ++i) {
+        const bool before = sim.units().at(man).order == Unit::Order::AttackMove;
+        bot.think(sim, me);
+        const Unit& u = sim.units().at(man);
+        sent_back += !before && u.order == Unit::Order::AttackMove && sim.burning(u.pos);  // a fresh order, in the flames
+        sim.tick();
+    }
+    CHECK_EQ(sent_back, 0);
+}
