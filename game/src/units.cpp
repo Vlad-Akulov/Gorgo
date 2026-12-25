@@ -49,19 +49,19 @@ bool Sim::find_target(const Unit& u, float range, uint32_t& out) const {
     // Another seat's fighters and workers, if it is an enemy. Workers leave armies to the fighters.
     if (u.kind != UnitKind::Worker)
         for (const auto& [id, o] : units_) {
-            if (o.hp <= 0 || !at_arms(u.owner, o.owner) || in_maze(u.pos) != in_maze(o.pos)) continue;
+            if (o.hp <= 0 || !at_arms(u.owner, o.owner) || untouchable(o) || in_maze(u.pos) != in_maze(o.pos)) continue;
             const float away = distance(u.pos, o.pos), d = away - stats_of(o.kind).radius;
             if (d <= range && d < best && (away < 0.1f || sight(u.pos, normalized(o.pos - u.pos), away) >= away - 0.1f)) best = d, out = id, found = true;
         }
     for (const auto& [id, b] : buildings_) {
-        if (b.kind != BuildingKind::Standard || b.hp <= 0 || !at_arms(u.owner, b.owner)) continue;
+        if (b.kind != BuildingKind::Standard || b.hp <= 0 || !at_arms(u.owner, b.owner) || untouchable(b)) continue;
         const float d = distance(u.pos, b.pos) - kStandardRadius;
         if (d <= range && d < best) best = d, out = id, found = true;
     }
     // Walls and yards last: only when there is nobody left to fight.
     if (!found && u.kind != UnitKind::Worker)
         for (const auto& [id, b] : buildings_) {
-            if (b.kind == BuildingKind::Standard || b.hp <= 0 || !at_arms(u.owner, b.owner) || in_maze(u.pos)) continue;
+            if (b.kind == BuildingKind::Standard || b.hp <= 0 || !at_arms(u.owner, b.owner) || untouchable(b) || in_maze(u.pos)) continue;
             const float d = distance(u.pos, b.pos) - kToothFieldRadius;
             if (d <= range && d < best) best = d, out = id, found = true;
         }
@@ -352,6 +352,9 @@ void Sim::tick_unit(Unit& u, float dt) {
             Beast* beast = nullptr;
             if (auto b = beasts_.find(u.target); b != beasts_.end() && b->second.hp > 0) beast = &b->second, tpos = beast->pos, tradius = std::max(beast_radius(*beast) - 0.1f, beast_kind(beast->kind).body - 1.0f);
             const bool ordered = u.ordered == u.target;
+            // What the relic shelters: one who chose it himself turns elsewhere; one sent at it by his player stays, and holds his blow.
+            const bool shielded_target = (building && untouchable(*building)) || (foe && untouchable(*foe));
+            if (shielded_target && !ordered) building = nullptr, foe = nullptr;
             if ((!hero && !building && !beast && !foe) || (!ordered && distance(u.pos, tpos) > kLeash)) {
                 u.target = 0;
                 u.path.clear();
@@ -402,7 +405,7 @@ void Sim::tick_unit(Unit& u, float dt) {
             }
             if (edge <= reach_of(u) + 0.35f && clear) {  // a little slack so a crowd's shoving does not flip it between hit and step
                 u.heading = std::atan2(tpos.y - u.pos.y, tpos.x - u.pos.x);
-                if (u.cooldown <= 0) {
+                if (u.cooldown <= 0 && !shielded_target) {
                     u.cooldown = s.period;
                     if (s.reach >= 4.0f) emit({Event::Type::Fire, u.id, u.owner, u.pos, normalized(tpos - u.pos), int(distance(u.pos, tpos) * 100.0f)});  // the sling stone, for the client's tracer
                     if (beast && beast_aloft(*beast) && s.reach < 4.0f) {}  // out of a blade's reach: they wait under it
