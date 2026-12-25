@@ -107,7 +107,9 @@ func _ready() -> void:
 	_objective.text = "Shrines: stand 6 s\nStrip Theban mines: 4 s\nStandards: order, fetch, E\nLost? Hold R for the golden arrow\nTrade at the striped stalls: T\nLit Theban fire: stand alone in the ring\nEsc: help"
 	panel.add_child(_objective)
 	_abilities = Label.new()
-	_abilities.position = Vector2(24, 560)
+	_abilities.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)  # with the health and Standards below them, at any height
+	_abilities.offset_left = 24
+	_abilities.offset_top = -160
 	_abilities.add_theme_font_size_override("font_size", 17)
 	_abilities.add_theme_color_override("font_color", Color(0.95, 0.95, 1.0))
 	_abilities.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -117,7 +119,9 @@ func _ready() -> void:
 	_money = money_label  # the standard top bar's purse (made by the view)
 
 	_weapon = Label.new()
-	_weapon.position = Vector2(24, 596)
+	_weapon.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_weapon.offset_left = 24
+	_weapon.offset_top = -124
 	_weapon.add_theme_font_size_override("font_size", 18)
 	_weapon.add_theme_color_override("font_color", Color(0.85, 1.0, 0.85))
 	_weapon.add_theme_color_override("font_outline_color", Color.BLACK)
