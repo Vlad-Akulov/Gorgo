@@ -1354,7 +1354,7 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 								e[k] = kept[k]
 				e["max_hp"] = 100  # beasts send their health as a percentage
 				e["span"] = FpsModels.BEAST_SPANS.get(bk, Vector2.ZERO)
-				if bk >= 8 and ((int(o[5]) >> 2) & 3) != 0:
+				if (bk == 8 or bk == 9) and ((int(o[5]) >> 2) & 3) != 0:
 					e["span"] = Vector2.ZERO  # on the wing
 				if e["span"] != Vector2.ZERO:  # over a dip its ends rest on the banks, not in them
 					var ahead := Vector3(-sin(e["yaw"]), 0, -cos(e["yaw"])) * (e["span"] as Vector2).x
@@ -1370,10 +1370,9 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 					e["yaw"] = way
 				var still := Heading.standing(e, now)
 				_set_target(e, pos, 0.0, int(o[4]), false)
-				Shade.dress(e["node"], FpsModels.is_shade(o))
-				if bk == 10:  # the Spartos: in the air, or lying as bones
+				if bk == 10 or bk == 11:  # the Spartos: in the air, or lying as bones
 					(e["node"] as Node3D).set_meta("state", (int(o[5]) >> 2) & 3)
-				elif bk >= 8:  # a flier: its height, and its health bar with it
+				elif bk == 8 or bk == 9:  # a flier: its height, and its health bar with it
 					var up: float = FpsModels.FLIGHT_HEIGHT[(int(o[5]) >> 2) & 3]
 					(e["node"] as Node3D).set_meta("alt", up)
 					(e["bar"] as Node3D).position.y = up + 2.8
