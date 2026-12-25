@@ -108,3 +108,48 @@ TEST(bots_a_spartan_caught_under_a_tower_gets_out_of_its_reach) {
     }
     CHECK(out >= 6);
 }
+
+TEST(bots_a_city_sends_a_few_nearby_fighters_at_a_spartan_striking_a_building) {
+    std::string err;
+    auto m = GameMap::load_file(std::string(GORGO_MAPS_DIR) + "/proto0.json", &err);
+    if (!m) gorgo::test::fail(__FILE__, __LINE__, "cannot load proto0: " + err);
+    const auto map = std::make_shared<const GameMap>(std::move(*m));
+    for (const Faction side : {Faction::Thebes, Faction::Athens}) {
+        Sim sim(map, SimConfig{});
+        const uint8_t sp = sim.add_player(Faction::Sparta, "s", false);
+        const uint8_t me = sim.add_player(side, "c", true);
+        sim.begin_match();
+        Bot bot(0);
+        const Building* struck = nullptr;
+        for (const auto& [id, b] : sim.buildings())
+            if (b.owner == me && b.kind != BuildingKind::Tower) struck = &b;
+        CHECK(struck);
+        const uint32_t bid = struck->id;
+        const Vec2 at = struck->pos;
+        const uint32_t hid = sim.heroes().begin()->first;
+        const Vec2 from = map->nearest_walkable(at + normalized(Vec2{} - at) * 44.0f);
+        std::vector<uint32_t> near, far;
+        for (int i = 0; i < 10; ++i) near.push_back(sim.spawn_unit_for_tests(me, UnitKind::Slinger, map->nearest_walkable(at + Vec2{float(i % 5) * 2.0f, float(i / 5) * 2.0f + 8.0f})));
+        for (int i = 0; i < 2; ++i) far.push_back(sim.spawn_unit_for_tests(me, UnitKind::Slinger, map->nearest_walkable(at * -1.0f + Vec2{float(i) * 2.0f, 0})));
+        const uint32_t worker = sim.spawn_unit_for_tests(me, UnitKind::Worker, map->nearest_walkable(at + Vec2{-8.0f, 0}));
+        auto after_him = [&](uint32_t id) {
+            const auto u = sim.units().find(id);
+            return u != sim.units().end() && (u->second.order == Unit::Order::AttackMove || u->second.order == Unit::Order::Attack) && distance(u->second.goal, sim.heroes().at(hid).pos) < 4.0f;
+        };
+        auto chasing = [&](const std::vector<uint32_t>& ids) { return int(std::count_if(ids.begin(), ids.end(), after_him)); };
+        auto run = [&](float seconds) {
+            for (int i = 0; i < int(seconds * 60.0f); ++i) bot.think(sim, me), sim.tick();
+        };
+        sim.teleport_hero(hid, from);
+        run(1.0f);
+        CHECK_EQ(chasing(near), 0);  // standing about is no reason to march out
+        sim.damage_building_for_tests(bid, 10, sp);
+        run(1.0f);
+        CHECK_EQ(chasing(near), 6);  // a few of those at hand, and no more
+        CHECK_EQ(chasing(far), 0);   // nobody crosses the map for it
+        CHECK(!after_him(worker));
+        sim.teleport_hero(hid, map->nearest_walkable(at * -0.5f));  // he is off
+        run(1.0f);
+        CHECK_EQ(chasing(near), 0);
+    }
+}

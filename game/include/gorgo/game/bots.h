@@ -82,6 +82,12 @@ private:
     void think_athens(Sim& sim, uint8_t player);
     void thebes_escorts(Sim& sim, uint8_t player);  // a Shieldwall walks with each Trader: its aura covers the cart
     void thebes_tower(Sim& sim, uint8_t player);    // spare adamantium goes into a tower on the Spartan's side of town
+    void answer_raid(Sim& sim, uint8_t player);     // a city sends a few nearby fighters at a hero striking its buildings
+    std::map<uint32_t, int> building_hp_;           // as last seen, to notice a blow
+    std::map<uint32_t, Vec2> answerers_;            // the fighters sent, and where each was taken from
+    uint32_t attacker_ = 0;                         // the hero they are after (0: nobody)
+    Vec2 struck_at_{};
+    double answer_until_ = 0, next_answer_ = 0;
     std::set<uint32_t> escorts_;
     int towers_raised_ = 0;
     bool tower_wanted_ = false;
