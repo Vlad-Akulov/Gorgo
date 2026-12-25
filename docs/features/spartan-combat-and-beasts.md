@@ -5,7 +5,7 @@
 - **Tower fire:** a tower that keeps seeing the hero shoots faster with every bolt (from one in 0.9 s to one in 0.35 s), at uneven times. Break its line of sight or leave its reach and it cools off in under 2 s.
 - **Tower damage:** a bolt takes 40, or 60 of his 100 health in the first 4 minutes, so one never kills him from full health, and two towers open fire one after the other. Units still die to a single early bolt.
 - **Tower aim:** two bolts in three fly to where the hero will be if he holds his course; the third falls short of that. A turn, a stop or a bash makes a bolt miss.
-- **Ranged armour:** every building turns aside half of what the hero throws or shoots at it (javelin, bow, thrown axe). Blades, the maul and the spear hit it in full.
+- **Building armour:** every building turns aside half of the hero's blows, thrown, shot or swung.
 - **Raised towers:** Thebes can raise more watch towers (U in the Worker's build menu) for a bar of adamantium with 8 silver and 8 wood. A tower takes 90 s of a Worker's work, does not shoot until it is finished, and can be brought down while it goes up. Once up it has the same 600 health and 42 m reach as the village towers. The Spartan can still go round one through the Labyrinth.
 - **Drummers:** a unit near friendly Drummers gets the drum bonus (20% speed, 25% damage) times 0.6 for one Drummer, and times 1 + ln(n/2) for n of them: 1.0 for two, 1.4 for three, 1.7 for four, 1.9 for five, with no ceiling. Runners near many Drummers can outrun the Spartan; once out of earshot they are slower again.
 - **Shield bash:** a Shieldwall that is rammed is stunned for 3 s and spun round, so its back (double damage) faces the hero.
