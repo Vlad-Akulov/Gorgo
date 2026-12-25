@@ -114,3 +114,24 @@ TEST(standard_by_a_trade_post_takes_a_toll_of_passing_traders) {
     r.run(1.0);
     CHECK(r.sim.player(r.sp)->drachma >= 5);
 }
+
+TEST(standard_is_neither_taken_nor_takes_a_toll_under_the_olympic_truce) {
+    Rig r;
+    r.sim.give_standard_for_tests(r.sp);
+    r.hero().pos = r.sim.posts()[0].pos + Vec2{-1.5f, 0};
+    r.hero().yaw = 0;
+    r.press_plant();
+    CHECK(r.standing() != nullptr);
+    const Vec2 at = r.standing()->pos;
+    r.hero().pos = at + Vec2{60, 0};
+    r.sim.start_world_event(WorldEventKind::OlympicTruce);
+    r.run(11.0);
+    CHECK(r.sim.truce_on());
+    r.sim.give_drachma_for_tests(r.sp, 0);
+    r.sim.spawn_unit_for_tests(r.th, UnitKind::Runner, at);
+    r.sim.spawn_unit_for_tests(r.th, UnitKind::Trader, at + Vec2{2, 0});
+    r.run(10.0);
+    CHECK(r.standing() != nullptr);
+    CHECK_EQ(r.sim.player(r.sp)->drachma, 0);  // no toll taken
+    CHECK(r.sim.truce_holds(r.th, r.sp));
+}

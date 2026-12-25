@@ -143,3 +143,18 @@ TEST(relic_in_corinth_trade_pays_double) {
     CHECK(gained[0] > 0);
     CHECK(gained[1] == 2 * gained[0]);
 }
+
+TEST(relic_is_not_lifted_from_a_shrine_under_the_olympic_truce) {
+    Rig r;
+    r.spartan_takes_it();
+    r.hero().pos = r.sim.shop().pos;
+    CHECK(r.give(Faction::Athens) == CommandResult::Ok);
+    r.sim.start_world_event(WorldEventKind::OlympicTruce);
+    r.run(11.0);
+    CHECK(r.sim.truce_on());
+    const uint32_t thief = r.sim.spawn_unit_for_tests(r.th, UnitKind::Runner, r.sim.relic().pos);
+    r.run(9.0);
+    CHECK(r.sim.relic().shrine == int(r.at));
+    CHECK(r.sim.relic().bearer != thief);
+    CHECK(r.sim.truce_holds(r.th, r.at));
+}

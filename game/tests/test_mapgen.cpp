@@ -133,3 +133,13 @@ TEST(mapgen_every_fresh_map_has_two_fairly_placed_villages) {
     }
     CHECK(lopsided <= 3);
 }
+
+// Every build must make the same map from the same seed: a player on Windows and a server on Linux, say. CI runs this
+// under gcc, clang (Linux and macOS) and MSVC, so all four are held to one number. If the generator is changed on
+// purpose, run the test and put the new number here.
+TEST(mapgen_one_seed_gives_the_same_map_under_every_compiler) {
+    uint64_t hash = 1469598103934665603ull;  // FNV-1a over the documents of 100 seeds, small and large
+    for (uint32_t i = 1; i <= 100; ++i)
+        for (const char c : generate_map_json(i % 2 ? i : i * 2654435761u)) hash = (hash ^ uint8_t(c)) * 1099511628211ull;
+    CHECK_EQ(hash, 13293682283073461990ull);
+}
