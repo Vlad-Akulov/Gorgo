@@ -6,6 +6,7 @@ extends Control
 # Numbers match docs/prototype.md: mine strip 4 s alone within 8 m (+3 Kleos),
 # a held Standard +1 Kleos per 5 s, max 2 Standards.
 
+const Scenery := preload("res://scripts/scenery.gd")
 const IconText := preload("res://scripts/icon_text.gd")
 const MINE_RADIUS := 8.0
 const RAID_TIME := 4.0
@@ -319,6 +320,7 @@ func _process(dt: float) -> void:
 	for o in w.get("objectives", []):
 		if int(o[1]) == 3 and (int(o[6]) & 1) == 0 and hp.distance_to(Vector2(float(o[2]), float(o[3]))) <= 8.0:
 			near_stone = o
+	var scenery := "" if below else _scenery_line(w, hp)
 	if at_shop:
 		prompt = "T: trade at the Exchange" if bool(shop.get("open", true)) else "The shop is closed (looted)"
 	elif _trader_id != 0 and _goods > 0:
@@ -327,6 +329,8 @@ func _process(dt: float) -> void:
 		prompt = "T: trade at the %s" % _market_name
 	elif _taking > 0:
 		prompt = "Taking the Palladium: %d%%" % _taking
+	elif scenery != "" and near_stone == null and near_shrine == null:
+		prompt = scenery
 	elif near_stone != null:
 		prompt = "Stone %d. Light 1, 2, 3 for %s. Anyone may take the next" % [int(near_stone[4]), Holy.answer(int(near_stone[6]) >> 1)]
 	elif near_shrine != null:
@@ -470,3 +474,19 @@ func _marker(p: Vector3, col: Color, text: String, edge_arrow := false) -> void:
 	tp.x = clampf(tp.x, 4.0, sz.x - 264.0)  # wide: "THE PORT (shut)  90m" was cut off
 	draw_string_outline(font, tp, text, HORIZONTAL_ALIGNMENT_CENTER, 260, 14, 5, Color.BLACK)
 	draw_string(font, tp, text, HORIZONTAL_ALIGNMENT_CENTER, 260, 14, col)
+
+
+## The old building he is standing by, and what it does for him; "" away from them all.
+func _scenery_line(w: Dictionary, hp: Vector2) -> String:
+	for o in w.get("objectives", []):
+		if int(o[1]) != Scenery.KIND:
+			continue
+		var kind := int(o[5])
+		var d := hp.distance_to(Vector2(float(o[2]), float(o[3])))
+		var reach: float = [Scenery.VILLAGE_M, Scenery.TOWER_M + 4.0, Scenery.RUIN_M + 3.0][kind]
+		if d > reach or (kind == Scenery.VILLAGE and d <= Scenery.TOWER_M + 4.0):
+			continue
+		var rest := int(o[6]) * 2
+		var line: String = "%s: %s" % [Scenery.TITLES[kind], Scenery.what(kind, Net.FACTION_SPARTA)]
+		return "%s: nothing more for %d s" % [Scenery.TITLES[kind], rest] if rest > 0 else line
+	return ""

@@ -8,6 +8,7 @@ extends Node3D
 #
 # World units are metres. Sim (x, y) is Godot (x, 0, y).
 
+const Scenery := preload("res://scripts/scenery.gd")
 const Shade := preload("res://scripts/shade.gd")
 const SiteProps := preload("res://scripts/site_props.gd")
 const HudScript := preload("res://scripts/rts/rts_hud.gd")
@@ -374,6 +375,9 @@ func _build_fog() -> void:
 ## The main-view fog shader and the minimap fog both use these, so they always agree.
 func vision_circles() -> PackedVector4Array:
 	var circles := PackedVector4Array()
+	for o in _world.get("objectives", []):  # a tower of ours being watched from (game/src/scenery.cpp)
+		if int(o[1]) == Scenery.KIND and int(o[4]) == Net.me_player + 1:
+			circles.append(Vector4(float(o[2]), float(o[3]), Scenery.VIEW_M, 0))
 	for id in ents:
 		var en = ents[id]
 		if not en.own or not (en.group == "unit" or en.group == "field"):
@@ -914,6 +918,12 @@ func _update_trade_marks(w: Dictionary) -> void:
 					Models.set_banner(_trade_marks[key], int(o[5]))
 			26:  # the Argo's star: a tall gold shaft, to be stood on or kept clear
 				_trade_mark("obj%d" % int(o[0]), Color(1.0, 0.85, 0.3), 0.7, 12.0, at)
+			Scenery.KIND:  # an old building with something to give (scenery.gd)
+				if not _trade_marks.has(key):
+					_trade_marks[key] = Scenery.make(int(o[5]))
+					add_child(_trade_marks[key])
+				(_trade_marks[key] as Node3D).position = Vector3(at.x, _gy(at.x, at.y), at.y)
+				Scenery.update(_trade_marks[key], o)
 			6:  # a Theban beacon: lit by four fighters standing at it, put out by a lone hero
 				_landmark(key, "beacon", at)
 				Landmarks.set_beacon(_trade_marks[key], int(o[5]) == 1, int(o[4]))
@@ -2014,6 +2024,18 @@ func _pick_place(screen: Vector2) -> Dictionary:
 		var s := Vector2(float(r[1]), float(r[2]))
 		if s.distance_to(at) <= 4.0:
 			return {"what": "shrine", "at": Vector3(s.x, _gy(s.x, s.y), s.y), "god": int(r[5])}
+	for o in _world.get("objectives", []):
+		var s := Vector2(float(o[2]), float(o[3]))
+		if int(o[1]) == Scenery.KIND and int(o[5]) != Scenery.VILLAGE and s.distance_to(at) <= (Scenery.TOWER_M if int(o[5]) == Scenery.TOWER else Scenery.RUIN_M):
+			return {"what": "scenery", "at": Vector3(s.x, _gy(s.x, s.y), s.y), "kind": int(o[5])}
+	for h in Scenery.houses(map_view):
+		if h.distance_to(at) <= Scenery.DOOR_M:
+			return {"what": "scenery", "at": Vector3(h.x, _gy(h.x, h.y), h.y), "kind": Scenery.VILLAGE}
+	for f in map_view.features:
+		var tile: float = map_view.tile_size
+		var gap := Vector2(float(f.get("x", 0)) + 0.5, float(f.get("y", 0)) + 0.5) * tile
+		if str(f.get("type", "")) == "chokepoint" and gap.distance_to(at) <= Scenery.GATE_M:
+			return {"what": "scenery", "at": Vector3(gap.x, _gy(gap.x, gap.y), gap.y), "kind": Scenery.GATE}
 	for o in _world.get("objectives", []):
 		var s := Vector2(float(o[2]), float(o[3]))
 		if int(o[1]) in [3, 6] and s.distance_to(at) <= (2.5 if int(o[1]) == 3 else 5.0):

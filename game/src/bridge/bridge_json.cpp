@@ -95,6 +95,7 @@ const char* event_name(Event::Type t) {
         case Event::Type::ShrineBlessing: return "blessing";
         case Event::Type::FireSpoils: return "fire_spoils";
         case Event::Type::RiddleAnswered: return "riddle";
+        case Event::Type::SceneryFound: return "scenery";
         case Event::Type::Adamant: return "adamant";
         case Event::Type::Raided: return "raided";
         case Event::Type::PeltsSold: return "pelts_sold";

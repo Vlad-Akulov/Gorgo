@@ -243,7 +243,7 @@ std::optional<std::vector<Event>> decode_events(std::span<const uint8_t> m) {
     std::vector<Event> out(n);
     for (Event& e : out) {
         const uint8_t t = r.u8();
-        if (t > uint8_t(Event::Type::RiddleAnswered)) return std::nullopt;  // (the last kind there is)
+        if (t > uint8_t(Event::Type::SceneryFound)) return std::nullopt;  // (the last kind there is)
         e.type = Event::Type(t);
         e.a = r.u32();
         e.b = r.u8();

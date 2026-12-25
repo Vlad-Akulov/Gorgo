@@ -1,6 +1,7 @@
 extends Node3D
 ## The Spartan's first-person view: draws the replicated world, sends hero input.
 
+const Scenery := preload("res://scripts/scenery.gd")
 const Shade := preload("res://scripts/shade.gd")
 const Sites := preload("res://scripts/sites.gd")
 const GoldenArrow := preload("res://scripts/fps/golden_arrow.gd")
@@ -1390,6 +1391,14 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 				_set_target(e, pos + Vector3(0, 2.3 if held == 2 else 0.0, 0), 0.0, 100, false)
 				(e["node"] as Node3D).scale = Vector3.ONE * (0.45 if held == 2 else 1.0)
 				(e["node"] as Node3D).visible = held != 1
+			Scenery.KIND:  # an old building with something to give (scenery.gd)
+				if not _post_marks.has(id):
+					_post_marks[id] = Scenery.make(int(o[5]))
+					add_child(_post_marks[id])
+				(_post_marks[id] as Node3D).position = pos
+				Scenery.update(_post_marks[id], o)
+				seen[id] = true
+				continue
 			4:  # a trade post: crates show the stock
 				if not _post_marks.has(id):
 					_post_marks[id] = Landmarks.make("post")

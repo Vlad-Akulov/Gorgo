@@ -31,6 +31,8 @@ note whatever feels wrong.
 - **The Library** (**L**): each city builds one, and only there do Thebes take doctrines and Athens set the price of
   Arms ([details](features/library.md)). Athens also take a stratagem there: **Z** Megarian Decree, **X** Public
   Porters, **C** Arms Convoy.
+- **Old buildings** ([what each does](features/scenery.md)): step to a village door, stand under a watch-tower, search
+  the fallen temples, or fight from the broken gate at the pass.
 - **Three watch-fires:** while all three are lit, only Thebes earn Kleos.
 - **Rally points:** pick a building that raises troops and right click where they should go.
 - **Two events that force deals** ([how they work](features/disasters.md)). Apollo's plague: your sick are cured only at

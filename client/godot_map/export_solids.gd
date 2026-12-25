@@ -11,7 +11,8 @@ func _initialize() -> void:
 	var stale := 0
 	for name in MAPS:
 		var m := MapData.load_file(repo.path_join("maps/%s.json" % name))
-		var text := JSON.stringify({"solids": PropPlacer.solids(PropPlacer.place(m))}) + "\n"
+		var placed := PropPlacer.place(m)
+		var text := JSON.stringify({"solids": PropPlacer.solids(placed), "sites": PropPlacer.sites(placed)}) + "\n"
 		var path := repo.path_join("maps/%s.solids.json" % name)
 		if check:
 			if FileAccess.get_file_as_string(path) != text:

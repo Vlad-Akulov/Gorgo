@@ -121,6 +121,8 @@ Sim::Sim(std::shared_ptr<const GameMap> map, const SimConfig& config) : map_(std
     }
     init_trade();
     init_objectives();
+    init_scenery();
+    for (const Feature* f : map_->features_of("chokepoint")) gates_.push_back(map_->tile_center(f->tx, f->ty));
     world_rng_ = 0x9E3779B97F4A7C15ull ^ (uint64_t(config_.weapon_seed) * 0xBF58476D1CE4E5B9ull);
     ore_rng_ = world_rng_ * 0x94D049BB133111EBull | 1;
     ore_next_ = config_.adamant.ore_dig_s;
@@ -646,6 +648,7 @@ void Sim::tick() {
     if (!swine) tick_buildings(dt), tick_mines(dt);
     tick_trade(dt);
     tick_objectives(dt);
+    tick_scenery(dt);
     tick_world_events(dt);
     tick_great_works(dt);
     tick_returns(dt);
@@ -1004,6 +1007,7 @@ void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
     if (u.hp <= 0 || friendly(attacker_player, u.owner)) return;
     if (favoured(attacker_player, Favour::Ares)) amount = amount * (100 + config_.trade.ares_pct) / 100;
     if (favoured(u.owner, Favour::Athena) && amount > 0) amount = std::max(1, amount * (100 - config_.trade.athena_pct) / 100);
+    if (amount > 0 && in_gate(u.pos)) amount = std::max(1, amount * (100 - config_.scenery.gate_cut_pct) / 100);
     if (u.kind == UnitKind::Trader && u.owner < players_.size() && players_[u.owner].faction == Faction::Merchants) caravan_struck(attacker_player, u.owner);  // (before the blow sours them)
     provoke(u.owner, attacker_player);
     if (u.kind == UnitKind::Trader && u.owner < players_.size() && players_[u.owner].faction == Faction::Athens && relic_blesses(u.owner)) return;  // nor its carts
@@ -1125,6 +1129,7 @@ void Sim::damage_hero(Hero& h, int amount, int kleos_pct, bool armored, uint8_t 
     provoke(h.owner, attacker);
     if (favoured(attacker, Favour::Ares)) amount = amount * (100 + config_.trade.ares_pct) / 100;
     if (armored && amount > 0) amount = std::max(1, amount * (100 - armor_pct(h.owner)) / 100);
+    if (amount > 0 && in_gate(h.pos)) amount = std::max(1, amount * (100 - config_.scenery.gate_cut_pct) / 100);
     h.since_hurt = 0;
     h.regen_acc = 0;
     h.hp -= amount;

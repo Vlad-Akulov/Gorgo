@@ -34,6 +34,11 @@ struct TerrainType {
     int cover = 0;
 };
 
+struct Landmark {
+    std::string kind;  // a building the client draws that the game gives a use: "athenian_house", "watch_tower"
+    Vec2 pos;
+};
+
 struct Feature {
     std::string type;  // "chokepoint", "bronze_mine", "sanctuary", ...
     int tx = 0, ty = 0;
@@ -79,6 +84,8 @@ public:
     char terrain_char(int tx, int ty) const;                 // 0 outside the map
     const TerrainType* terrain_at_tile(int tx, int ty) const;  // nullptr outside the map
     bool walkable_tile(int tx, int ty) const;                // false outside the map
+    const std::vector<Landmark>& landmarks() const { return landmarks_; }  // from <map>.solids.json
+    void add_landmark(Landmark l) { landmarks_.push_back(std::move(l)); }
     char region_at_tile(int tx, int ty) const;               // 0 outside the map
     std::string region_name(char region) const;
     std::string region_kind(char region) const;
@@ -168,6 +175,7 @@ private:
     float tile_size_ = 4.0f;
     std::vector<char> terrain_, regions_;
     std::array<TerrainType, 256> legend_{};
+    std::vector<Landmark> landmarks_;
     std::vector<std::vector<Solid>> solids_;  // bucketed by tile
     // The way from `from` to `to` among buildings, on a half-metre grid near the two. Empty if there is none.
     std::vector<Vec2> detour(Vec2 from, Vec2 to, float radius) const;

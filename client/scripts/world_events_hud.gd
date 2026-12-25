@@ -4,6 +4,7 @@ extends CanvasLayer
 ## middle of the view. The same text for every view, so it is an autoload.
 
 const Holy := preload("res://scripts/holy.gd")
+const Scenery := preload("res://scripts/scenery.gd")
 const NAMES := {
 	1: "ARES' WOLF PACK", 2: "SELENE'S MOONSTONE", 3: "FESTIVAL OF HESTIA", 5: "POSEIDON'S STORM",
 	6: "ZEUS' DOWNPOUR", 8: "HERMES' FAIR", 10: "HECATE'S BLOOD MOON",
@@ -332,6 +333,11 @@ func _on_cue(ev: Dictionary) -> void:
 		"riddle":
 			var ours := mine or int(ev.get("b", -1)) == Net.me_player
 			_say("The riddle stones answer %s with %s" % ["you" if ours else "a rival", Holy.answer(value)], gold if ours else red)
+		"scenery":
+			if mine:
+				_say(Scenery.got(value, f), gold)
+				if f == Net.FACTION_SPARTA and value & 15 == Scenery.TOWER:  # he has no map: say what the view shows
+					get_tree().create_timer(0.7).timeout.connect(_tower_report.bind(Vector2(float(ev.get("x", 0)), float(ev.get("y", 0))), gold))
 		"offering":
 			if mine:
 				_say("Delphi accepts your offering: +%d Kleos" % value, gold)
@@ -659,6 +665,24 @@ func _watch_sites(w: Dictionary) -> void:
 
 
 ## From the Spartan's own eyes; on the map (north is up) for everyone else.
+## From a climbed tower: where the most soldiers are, out past what he could see on foot.
+func _tower_report(tower: Vector2, color: Color) -> void:
+	var best := Vector2.ZERO
+	var most := 0
+	var units: Array = Net.world.get("units", [])
+	for u in units:
+		var at := Vector2(float(u[1]), float(u[2]))
+		if at.distance_to(tower) > 220.0:  # SceneryConfig::spartan_view_m
+			continue
+		var n := 0
+		for v in units:
+			n += 1 if at.distance_to(Vector2(float(v[1]), float(v[2]))) <= 20.0 else 0
+		if n > most:
+			most = n
+			best = at
+	_say("Nobody moves in sight of the tower" if most == 0 else "From the tower: %d of their people %s, %d m off" % [most, _which_way(best), roundi(best.distance_to(tower))], color)
+
+
 func _which_way(at: Vector2) -> String:
 	var cam := get_viewport().get_camera_3d()
 	if _seat_group() == 0 and cam != null:

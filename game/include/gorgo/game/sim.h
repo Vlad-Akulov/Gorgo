@@ -205,6 +205,7 @@ struct Event {
         ShrineBlessing,   // a shrine's god blesses a side: a = shrine id, b = player, value = the Favour
         FireSpoils,       // a = watch-fire id, b = who put it out, value = what it got (seconds of brand, Kleos or Silver)
         RiddleAnswered,   // the stones: a = the last stone, b = who solved them, value = the RiddleAnswer
+        SceneryFound,     // an old building gave something: a = site id, b = player, value = scenery_value(kind, what)
     };
     Type type = Type::Fire;
     uint32_t a = 0, b = 0;
@@ -280,6 +281,7 @@ struct SimConfig {
     int kleos_goal = 180;
     int start_bronze = 100;
     TradeConfig trade;
+    SceneryConfig scenery;
     uint32_t weapon_seed = 0;  // the match seed: picks the three weapons the shop sells
     ObjectiveConfig objectives;
     WorldEventConfig world_events;
@@ -745,6 +747,8 @@ public:
     void bless(uint8_t player, Favour f, float seconds);  // shrines and the riddle call this; tests may too
     int offering_cost(uint8_t player) const;               // wood, Grain or Silver by faction; 0 for the Spartan
     RiddleAnswer riddle_answer() const { return riddle_answer_; }
+    const std::vector<Site>& sites() const { return sites_; }  // scenery.cpp
+    bool in_gate(Vec2 p) const;                                // at the broken gate, where harm is cut
     void set_riddle_answer_for_tests(RiddleAnswer a) { riddle_answer_ = a; }
     bool hit_unit_for_tests(uint32_t id, int amount, uint8_t attacker) { return hurt_unit(id, amount, attacker); }
     const Shop& shop() const { return shop_; }
@@ -1297,6 +1301,14 @@ private:
     bool make_offering(Unit& u, uint32_t shrine);
     void fire_spoils(uint8_t player, uint32_t beacon, Vec2 at);
     bool fire_wards(const Unit& u) const;
+    std::vector<Site> sites_;
+    std::vector<Vec2> gates_;
+    void init_scenery();
+    void tick_scenery(float dt);
+    bool at_site(const Site& s, Vec2 p) const;
+    bool visit_village(Site& s, uint8_t player);
+    bool search_ruin(Site& s, uint8_t player);
+    void look_out(Site& s, uint8_t player);
     void tick_riddle(float dt);
     void answer_riddle(uint8_t player, const Stone& last);
     void pay_spartan_riddle(uint8_t player, int drachma, int kleos);
