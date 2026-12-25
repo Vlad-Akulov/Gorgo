@@ -5,7 +5,7 @@ extends Node
 signal world_updated
 signal event_received(ev: Dictionary)
 signal welcome_received(w: Dictionary)
-signal new_match  # the welcome names another match than the one we were in: drop what belongs to the old one
+signal new_match  # another match than the one we were in, or none (the menu is up): drop what belongs to the old one
 signal status_changed(s: Dictionary)
 signal seats_changed(seats: Dictionary)  # in the menu: faction number (as text) -> "bot", "player" or "held"
 signal command_result(r: Dictionary)
@@ -82,6 +82,7 @@ func start_lobby() -> void:
 	maze = {}
 	status = {"connected": false}
 	interp.clear()
+	new_match.emit()
 	UiKit.set_seat(get_tree().root, 0)
 	_listen()
 	_send({"t": "lobby"})

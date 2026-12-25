@@ -134,6 +134,29 @@ func _ready() -> void:
 	Net.event_received.connect(_on_event)
 	Net.world_updated.connect(_refresh)
 	Net.world_updated.connect(_watch_the_end)
+	Net.new_match.connect(_forget_match)
+
+
+## This node outlives the match and the seat: nothing seen in one is news, or still on screen, in the next.
+func _forget_match() -> void:
+	active = 0
+	warning_up = false  # (the view that would have taken its warning down may be gone)
+	fires_lit = false
+	banners_up = false
+	_claimed.clear()
+	_told_standard = false
+	_banner_state = -1
+	_relic = []
+	_sites_said.clear()
+	_stretch.clear()
+	_works.clear()
+	_works_tick = -1
+	_hydra_seen = 1
+	_hydra_tick = 0
+	_took_ms = -100000
+	_banner.visible = false
+	_fires.visible = false
+	clear_cues()
 
 
 ## The build towards a finish: who is close to winning, and when the clock is nearly out. Each is said once a match.
