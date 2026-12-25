@@ -812,3 +812,39 @@ TEST(bots_open_their_hearths_and_walk_their_sick_to_one) {
     for (int i = 0; i < 20 * 60; ++i) bt.think(sim, th), ba.think(sim, at), sim.tick();
     CHECK(!sim.friendly(at, th));  // the hearth closes again
 }
+
+TEST(the_truce_lets_a_march_go_on_and_forgives_an_old_fire) {
+    Sim sim(load_map(), SimConfig{});
+    sim.add_player(Faction::Sparta, "s", false);
+    const uint8_t th = sim.add_player(Faction::Thebes, "t", true), at = sim.add_player(Faction::Athens, "a", false);
+    sim.begin_match();
+    sim.set_stance(th, Faction::Athens, Stance::Enemy);
+    sim.set_stance(at, Faction::Thebes, Stance::Enemy);
+    const Vec2 mid = sim.map().nearest_walkable(sim.map().start("thebes") + Vec2{0, 40.0f});
+    const uint32_t a = sim.spawn_unit_for_tests(th, UnitKind::Brute, mid);
+    sim.start_world_event(WorldEventKind::OlympicTruce);
+    for (int i = 0; i < 9 * 60; ++i) sim.tick();
+    const uint32_t b = sim.spawn_unit_for_tests(at, UnitKind::Brute, sim.map().nearest_walkable(mid + Vec2{3.0f, 0}));
+    Command march;
+    march.type = Command::Type::AttackMove;
+    march.units = {a};
+    march.target = sim.map().nearest_walkable(mid + Vec2{0, 30.0f});
+    CHECK(sim.command(th, march) == CommandResult::Ok);
+    for (int i = 0; i < 30; ++i) sim.tick();
+    CHECK(sim.units().at(a).order == Unit::Order::Attack);
+    for (int i = 0; i < 40; ++i) sim.tick();
+    CHECK(sim.truce_on());
+    CHECK(sim.units().at(a).order == Unit::Order::AttackMove);
+    // a bot ordered onto an enemy under the truce does not strike
+    march.target = sim.units().at(b).pos;
+    CHECK(sim.command(th, march) == CommandResult::Ok);
+    CHECK(sim.units().at(a).order == Unit::Order::AttackMove);
+    for (int i = 0; i < 5 * 60; ++i) sim.tick();
+    CHECK(sim.truce_holds(th, at));
+    // flames still on somebody from before cost nobody the oath
+    const int hp = sim.units().at(b).hp;
+    sim.burn_unit_for_tests(b, 3.0f, th);
+    for (int i = 0; i < 4 * 60; ++i) sim.tick();
+    CHECK(sim.units().at(b).hp < hp);
+    CHECK(sim.truce_holds(th, at));
+}

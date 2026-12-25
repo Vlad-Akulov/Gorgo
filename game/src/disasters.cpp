@@ -341,7 +341,11 @@ void Sim::tick_truce(WorldEvent& e) {
     // Whoever is at blows lets go; only a fresh order (or a javelin) breaks the oath from here on.
     for (auto& [id, u] : units_) {
         if (u.order != Unit::Order::Attack) continue;
-        if (units_.count(u.target) || heroes_.count(u.target) || buildings_.count(u.target)) u.order = Unit::Order::Idle, u.target = 0;
+        if (!units_.count(u.target) && !heroes_.count(u.target) && !buildings_.count(u.target)) continue;
+        u.order = u.resume_attack_move ? Unit::Order::AttackMove : Unit::Order::Idle;  // a march goes on
+        u.target = u.ordered = 0;
+        u.path.clear();
+        u.repath_in = 0;
     }
     emit({Event::Type::WorldEvent, uint32_t(e.kind), 0, e.pos, {}, 3});
 }
