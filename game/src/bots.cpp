@@ -72,6 +72,7 @@ void Bot::think(Sim& sim, uint8_t player) {
     if (p->faction == Faction::Thebes || p->faction == Faction::Athens) safe_passage(sim, player), hired_guard(sim, player);
     if (p->faction == Faction::Merchants) safe_passage(sim, player);
     if (p->faction == Faction::Thebes || p->faction == Faction::Athens) rivalry(sim, player);
+    if (p->faction == Faction::Thebes || p->faction == Faction::Athens) answer_raid(sim, player);
     if (p->faction == Faction::Sparta) think_sparta(sim, player);
     else if (p->faction == Faction::Thebes) think_thebes(sim, player);
     else if (p->faction == Faction::Gods) think_gods(sim, player);
@@ -288,6 +289,75 @@ void Bot::contest_event(Sim& sim, uint8_t player) {
     if (!c.units.empty()) sim.command(player, c);
 }
 
+// A javelin reaches further than a tower, so a building struck from outside the tower's reach needs somebody to walk out.
+// A few fighters standing nearby go after the hero, no further than a short way from what he struck, and go back to where
+// they were once he is off or has stopped.
+void Bot::answer_raid(Sim& sim, uint8_t player) {
+    if (clock_ < next_answer_) return;
+    next_answer_ = clock_ + 0.5;
+    constexpr size_t kSend = 6;
+    constexpr float kNoticeM = 60.0f;  // the one who struck is a hero this near the building
+    constexpr float kCallM = 120.0f;   // only fighters this near it are called: nobody crosses the map
+    constexpr float kChaseM = 70.0f;   // they follow him this far from it
+    constexpr double kQuietS = 12.0;   // and turn back once nothing has been struck for this long
+    for (const auto& [id, b] : sim.buildings()) {
+        if (b.owner != player) continue;
+        const auto seen = building_hp_.find(id);
+        if (seen != building_hp_.end() && b.hp < seen->second)
+            for (const auto& [hid, h] : sim.heroes())
+                if (h.alive && sim.hostile(player, h.owner) && distance(h.pos, b.pos) < kNoticeM) attacker_ = hid, struck_at_ = b.pos, answer_until_ = clock_ + kQuietS;
+        building_hp_[id] = b.hp;
+    }
+    for (auto it = answerers_.begin(); it != answerers_.end();)
+        if (sim.units().count(it->first)) ++it;
+        else dispatched_.erase(it->first), it = answerers_.erase(it);
+    if (!attacker_) return;
+    const auto h = sim.heroes().find(attacker_);
+    if (h == sim.heroes().end() || !h->second.alive || clock_ > answer_until_ || distance(h->second.pos, struck_at_) > kChaseM) {
+        for (const auto& [id, from] : answerers_) {  // back to where they were, and free to be called on again
+            Command back;
+            back.type = Command::Type::Move;
+            back.units = {id};
+            back.target = from;
+            sim.command(player, back);
+            dispatched_.erase(id);
+        }
+        answerers_.clear();
+        attacker_ = 0;
+        return;
+    }
+    if (answerers_.empty()) {
+        std::set<uint32_t> forming;  // a wave still gathering can spare some; one on the march cannot
+        for (const Wave& w : waves_)
+            if (!w.launched) forming.insert(w.anchors.begin(), w.anchors.end()), forming.insert(w.swarm.begin(), w.swarm.end());
+        std::vector<std::pair<float, uint32_t>> near;
+        for (const auto& [id, u] : sim.units()) {
+            if (u.owner != player || u.hp <= 0 || u.stone > 0 || u.escort || is_hired(u.kind)) continue;
+            if (u.kind == UnitKind::Worker || u.kind == UnitKind::Trader || u.kind == UnitKind::Drummer) continue;
+            if (dispatched_.count(id) && !forming.count(id)) continue;  // away on another errand
+            if (id == arms_runner_ || std::find(raiders_.begin(), raiders_.end(), id) != raiders_.end()) continue;
+            const float d = distance(u.pos, struck_at_);
+            if (d < kCallM) near.emplace_back(d, id);
+        }
+        std::sort(near.begin(), near.end());
+        near.resize(std::min(near.size(), kSend));  // (once per raid: the fallen are not replaced by a trickle)
+        for (const auto& [d, id] : near) {
+            answerers_[id] = sim.units().at(id).pos;
+            dispatched_.insert(id);
+            for (Wave& w : waves_) std::erase(w.anchors, id), std::erase(w.swarm, id);
+        }
+    }
+    Command go;
+    go.type = Command::Type::AttackMove;
+    go.target = h->second.pos;
+    for (const auto& [id, from] : answerers_) {
+        const Unit& u = sim.units().at(id);
+        if (u.order == Unit::Order::Attack) continue;  // already at blows: a fresh order would only restart the swing
+        if (u.order != Unit::Order::AttackMove || distance(u.goal, go.target) > 3.0f) go.units.push_back(id);
+    }
+    if (!go.units.empty()) sim.command(player, go);
+}
+
 // With all the watch-fires lit only Thebes earn: the other cities send every fighter they have to the one nearest them.
 void Bot::break_fires(Sim& sim, uint8_t player) {
     if (!sim.all_fires_lit()) return;
@@ -370,7 +440,7 @@ void Bot::think_athens(Sim& sim, uint8_t player) {
         if (u.owner != player || u.hp <= 0) continue;
         workers += u.kind == UnitKind::Worker;
         traders += u.kind == UnitKind::Trader;
-        if (u.kind == UnitKind::Hoplite && !star_squad_.count(id)) hoplites.push_back(id);  // (those away at a world event stay there)
+        if (u.kind == UnitKind::Hoplite && !star_squad_.count(id) && !answerers_.count(id)) hoplites.push_back(id);  // (those away at a world event stay there)
     }
     for (const auto& [id, b] : sim.buildings()) {
         if (b.owner != player || b.hp <= 0) continue;
