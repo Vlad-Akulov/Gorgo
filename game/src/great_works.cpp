@@ -199,6 +199,7 @@ void Sim::finish_great_work(const Deal& d) {
 
 // Hermes' Monopoly: what a city is paid for a sale, Corinth is paid a share of as well (new silver, not the city's).
 void Sim::monopoly_cut(uint8_t seller, int paid) {
+    if (players_[seller].faction == Faction::Athens && decreed()) return;  // the Megarian Decree: nothing of Athens' is Corinth's
     for (const Player& p : players_) {
         if (p.faction != Faction::Merchants || p.index == seller || !blessed(p.index, PactBoon::Monopoly)) continue;
         const double cut = double(paid) * config_.world_events.monopoly_pct / 100.0;
@@ -212,12 +213,13 @@ void Sim::monopoly_cut(uint8_t seller, int paid) {
 void Sim::sow_teeth(uint8_t player, Vec2 at) {
     if (population(player) >= population_cap(player) + size_t(config_.world_events.teeth_room)) return;
     const uint32_t id = spawn_unit(player, UnitKind::Runner, map_->nearest_walkable(at));
+    find_unit(id)->sown = true;
     emit({Event::Type::UnitSown, id, player, find_unit(id)->pos, {}, int(UnitKind::Runner)});
 }
 
 // The Builders' Road: a Theban who falls gives back what they cost.
 void Sim::refund(const Unit& u) {
-    if (u.owner >= players_.size() || !blessed(u.owner, PactBoon::Builders)) return;
+    if (u.sown || u.owner >= players_.size() || !blessed(u.owner, PactBoon::Builders)) return;  // the sown cost nothing
     const UnitPrice price = price_of(u.kind, false);
     Player& p = players_[u.owner];
     p.bronze += double(price.silver);
