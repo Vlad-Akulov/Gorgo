@@ -24,7 +24,7 @@ var _rng := RandomNumberGenerator.new()
 var _ambience: AudioStreamPlayer
 var _last_play: Dictionary = {}   # name -> msec, so a crowd cannot stack one sound 50 times in a frame
 var _chimed := -100000            # msec of the last announcement sound
-const CHIMES := ["event_horn", "triumph", "gong", "daimon", "godpower", "bell", "great_begun", "great_done", "oathbreak", "palladium"]
+const CHIMES := ["event_horn", "triumph", "gong", "shimmer", "godpower", "bell", "great_begun", "great_done", "oathbreak", "palladium"]
 const CHIME_GAP_MS := 2000
 const GAP_MS := 45  # the least time between two of one sound; longer for the big ones below, so a crowd of them stays a sound
 const GAPS := {"tower": 130, "fireball": 150, "fireburst": 180, "wallbreak": 400, "anvil": 800, "ignite": 800, "snuff": 800, "ore": 600, "ship": 1500, "loss": 800, "oink": 250}
@@ -336,10 +336,6 @@ func _on_world() -> void:
 				17:  # a Labyrinth shrine: it goes dark as it answers the Spartan
 					if int(o[5]) == 1 and int(prev[3]) == 0:
 						play("bell", at, 1.0)
-				5:
-					pass
-		elif kind == 5:
-			play("daimon", at)
 		elif kind == 1 and int(w.get("tick", 0)) > 120 and not hidden:
 			play("beast_roar", at)
 		_prev_obj[id] = [kind, hp, hidden, int(o[5]), int(o[6]) if o.size() > 6 else 0]
@@ -708,7 +704,7 @@ func _build(name: String) -> AudioStreamWAV:
 			_noise(b, 0.0, 1.0, 0.5, 0.12, 2.5, 0.08)
 			_tone(b, 0.0, 1.0, 180.0, 90.0, 0.5, 1, 2.0)
 			_tone(b, 0.0, 1.0, 94.0, 70.0, 0.4, 1, 2.0)
-		"daimon":    # a shimmering rising chime
+		"shimmer":   # a rising chime, for the moonstone
 			b = _buf(1.2)
 			for i in 5:
 				_bell(b, 0.07 * i, 784.0 * pow(1.1225, i), 0.22, 3.5)
