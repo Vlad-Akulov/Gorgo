@@ -828,3 +828,16 @@ TEST(gods_a_ship_that_goes_down_takes_its_papers_with_it) {
     CHECK(r.sim.merchant().ships.empty());
     CHECK(r.sim.player(r.mc)->bronze - before >= double(m.ship_pay));  // nothing taken back for the one that sank
 }
+
+TEST(gods_spare_last_place_and_the_badly_behind_on_the_score_that_was_reported) {
+    Rig r;
+    Sim& sim = r.sim;
+    sim.add_player(Faction::Athens, "a", false);
+    sim.add_player(Faction::Merchants, "m", false);
+    const auto score = [&](Faction f, int to) { sim.give_kleos_for_tests(f, to - sim.kleos(f)); };
+    score(Faction::Sparta, 102), score(Faction::Thebes, 5), score(Faction::Athens, 21), score(Faction::Merchants, 76);
+    CHECK(sim.far_behind(Faction::Thebes));
+    CHECK(sim.far_behind(Faction::Athens));
+    CHECK(!sim.far_behind(Faction::Merchants));
+    CHECK(!sim.far_behind(Faction::Sparta));
+}
