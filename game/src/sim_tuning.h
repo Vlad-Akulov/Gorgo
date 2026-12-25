@@ -28,6 +28,8 @@ inline constexpr float kWallFrom = 5.0f, kWallTo = 25.0f;  // Shieldwalls this f
 inline constexpr float kWallMates = 8.0f, kWallGap = 1.3f, kWallStep = 2.0f;
 inline constexpr float kGuardSpeed = 0.6f;    // of walking speed with the shield up: still 7 m/s
 inline constexpr float kTowerMuzzle = 6.0f;   // metres above the ground a tower's bolt leaves from
+inline constexpr int kTowerOffOneIn = 3;      // this share of a tower's bolts is not aimed at where he is heading,
+inline constexpr int kTowerOffLeadPct = 60;   // but at most this far of the way there
 inline constexpr float kBashSpeed = 22.0f;
 inline constexpr float kBashReach = 3.0f;
 inline constexpr float kBodyGap = 0.55f;    // metres kept between a unit and the Spartan (less than the slack in its reach)

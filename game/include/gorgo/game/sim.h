@@ -258,6 +258,10 @@ struct TowerConfig {
     int hp = 600;                  // a hero has to bring it down with javelins
     float range = 42.0f;           // metres; needs a clear line to the hero
     float period = 0.9f;           // seconds between shots
+    float quicken = 0.85f;         // each bolt at a hero makes the next one come sooner by this much,
+    float period_min = 0.35f;      // down to this
+    float jitter = 0.2f;           // and no two waits at a hero are the same: this share more or less
+    int heat_max = 8;              // out of its sight it cools by one of these every fifth of a second
     int damage = 40;               // a hero has 100 hp: three shots, about 2 seconds, and he is dead
     int damage_early = 100;        // in the build-up window a single bolt kills
     float early_seconds = 240.0f;
@@ -437,6 +441,7 @@ struct Building {
     std::deque<UnitKind> queue;  // tooth field
     float sow_left = 0;
     float kleos_in = 5.0f;       // standard: time until it next earns Kleos
+    int heat = 0;                // tower: how fast it has worked itself up to shoot at a hero it keeps seeing
     float build_left = 0;        // tooth field: seconds until it can sow (a new one is raised, not bought finished)
     int stock = 0;               // Athens: Grain on a Farm, Arms in a Workshop
     int input = 0;               // Athens: Grain a Workshop is waiting to work
@@ -1224,6 +1229,7 @@ private:
     std::vector<WorldEvent> world_events_;
     float next_world_event_ = 0;
     uint64_t world_rng_ = 0;
+    uint64_t tower_rng_ = 0;  // which bolts are aimed off
     uint64_t ore_rng_ = 0;
     float ore_work_ = 0, ore_next_ = 0;  // Theban Worker-seconds since the last ore, and how many the next one takes
     uint32_t world_event_count_ = 0;
