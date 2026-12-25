@@ -45,10 +45,11 @@ struct Beacon {
 // only for having more of a kind than it ever had, so replacing what was lost pays nothing. Every number is a guess.
 struct ThebanGoalsConfig {
     float mine_period_s = 60.0f;   // each Theban mine with a Theban unit at it gives 1 Kleos per this
-    // Halves of a Kleos by UnitKind: -, Runner, Shieldwall, Brute (adamantium), Worker, Slinger, Drummer, Trader
-    int unit_halves[8] = {0, 1, 1, 6, 1, 2, 3, 1};
-    // Halves by BuildingKind: -, -, Tooth field, -, Sawmill, Barracks, Pit, -, -, Tannery
-    int building_halves[10] = {0, 0, 6, 0, 2, 6, 10, 0, 0, 4};
+    // Halves of a Kleos by UnitKind: -, Runner, Shieldwall, Brute (adamantium), Worker, Slinger, Drummer, Trader, then
+    // Guard (hired: nothing), Hoplite (Athens'), Ballista (adamantium)
+    int unit_halves[11] = {0, 1, 1, 6, 1, 2, 3, 1, 0, 0, 6};
+    // Halves by BuildingKind: -, -, Tooth field, Tower, Sawmill, Barracks, Pit, -, -, Tannery, -, Forge, Library
+    int building_halves[13] = {0, 0, 6, 6, 2, 6, 10, 0, 0, 4, 0, 4, 4};
     int buildings_paid = 3;       // only the first few of a kind, or spare silver would buy the match
 };
 

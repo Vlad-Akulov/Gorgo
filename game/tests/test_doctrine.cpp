@@ -207,3 +207,16 @@ TEST(a_city_can_disband_its_own_units_for_no_refund_and_no_score) {
     r.sim.tick();
     CHECK_EQ(r.sim.kleos(Faction::Thebes), 1);  // earned once, not twice
 }
+
+TEST(thebes_score_for_the_later_buildings_and_the_ballista_too) {
+    Rig r;
+    const Vec2 home = r.sim.map().start("thebes");
+    r.sim.tick();
+    Building forge;
+    forge.id = 9000, forge.kind = BuildingKind::Forge, forge.owner = r.th, forge.hp = 100, forge.pos = home;
+    r.sim.add_building_for_tests(forge);
+    r.sim.spawn_unit(r.th, UnitKind::Ballista, home);
+    r.sim.tick();
+    CHECK_EQ(r.sim.theban_growth_halves(), 10);  // 2 and 3 Kleos
+    CHECK_EQ(r.sim.kleos(Faction::Thebes), 5);
+}
