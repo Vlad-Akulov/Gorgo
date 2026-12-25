@@ -1,6 +1,6 @@
 extends CanvasLayer
 # How a match ended, the same card from every seat: who won and why, whether that was you, and how far each side got.
-# It stands until the server starts the next match, or the player goes to the menu by one of its buttons. A second card
+# It stands until the server starts the next match, or the player goes to the menu by its button. A second card
 # says when the server is gone (the host closed the game, or the connection dropped), with the same way to the menu.
 
 const SIDES := [["Sparta", "sparta", 1], ["Thebes", "thebes", 2], ["Athens", "athens", 8], ["Corinth", "merchants", 5]]  # name, key, faction
@@ -38,12 +38,12 @@ func _ready() -> void:
 	_rows.add_theme_constant_override("h_separation", 16)
 	col.add_child(_rows)
 	_next = _line(col, UiKit.FONT_SMALL)
-	_buttons(col, ["Change side", "Quit to menu"])
+	_button(col, "Menu (change side or quit)")
 	_link = _panel()
 	col = _column(_link)
 	_link_title = _line(col, 30)
 	_link_line = _line(col, 18)
-	_buttons(col, ["Quit to menu"])
+	_button(col, "Quit to menu")
 	Net.world_updated.connect(_refresh)
 	Net.status_changed.connect(_on_status)
 	Net.new_match.connect(func() -> void:  # no world comes to the menu to take the cards down
@@ -80,19 +80,15 @@ func _column(panel: PanelContainer) -> VBoxContainer:
 	return col
 
 
-## The menu is where a side is chosen, and leaving for it keeps the server running: both names lead there.
-func _buttons(parent: Node, names: Array) -> void:
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 20)
-	parent.add_child(row)
-	for n: String in names:
-		var b := Button.new()
-		b.text = n
-		b.custom_minimum_size = Vector2(200, 44)
-		b.focus_mode = Control.FOCUS_NONE  # Space and Enter stay the game's
-		b.pressed.connect(_to_menu)
-		row.add_child(b)
+## The menu is where a side is chosen and where the game is quit; leaving for it keeps the server running.
+func _button(parent: Node, words: String) -> void:
+	var b := Button.new()
+	b.text = words
+	b.custom_minimum_size = Vector2(200, 44)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	b.focus_mode = Control.FOCUS_NONE  # Space and Enter stay the game's
+	b.pressed.connect(_to_menu)
+	parent.add_child(b)
 
 
 func _to_menu() -> void:
