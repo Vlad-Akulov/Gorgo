@@ -9,25 +9,29 @@
 namespace gorgo::game {
 
 namespace {
+// Every great work: who is offered it, the task that pays for it (and how much of it, from the config), and the boon.
+// The client's words for them are in deal_popup.gd, the site markers and hand-overs below.
 struct Work {
     Faction who;
     PactTask task;
+    int WorldEventConfig::* goal;
     PactBoon boon;
 };
 constexpr Work kWorks[] = {
-    {Faction::Thebes, PactTask::ShrineWood, PactBoon::Builders},
-    {Faction::Thebes, PactTask::Sacrifice, PactBoon::SureBolts},
-    {Faction::Athens, PactTask::Muster, PactBoon::Swift},
-    {Faction::Merchants, PactTask::Tithe, PactBoon::Cyclopes},
-    {Faction::Sparta, PactTask::BloodPrice, PactBoon::Titan},
-    {Faction::Athens, PactTask::WallArms, PactBoon::Walls},
-    {Faction::Merchants, PactTask::TollSilver, PactBoon::Sisyphus},
-    {Faction::Sparta, PactTask::HidePelts, PactBoon::Nemean},
-    {Faction::Sparta, PactTask::Monsters, PactBoon::Thunder},
-    {Faction::Thebes, PactTask::Raise, PactBoon::Teeth},
-    {Faction::Athens, PactTask::Cargo, PactBoon::Bounty},
-    {Faction::Merchants, PactTask::Cargo, PactBoon::Monopoly},
+    {Faction::Thebes, PactTask::ShrineWood, &WorldEventConfig::shrine_wood, PactBoon::Builders},
+    {Faction::Thebes, PactTask::Sacrifice, &WorldEventConfig::sacrifice_brutes, PactBoon::SureBolts},
+    {Faction::Athens, PactTask::Muster, &WorldEventConfig::muster_pikes, PactBoon::Swift},
+    {Faction::Merchants, PactTask::Tithe, &WorldEventConfig::tithe_guards, PactBoon::Cyclopes},
+    {Faction::Sparta, PactTask::BloodPrice, &WorldEventConfig::blood_s, PactBoon::Titan},
+    {Faction::Athens, PactTask::WallArms, &WorldEventConfig::walls_arms, PactBoon::Walls},
+    {Faction::Merchants, PactTask::TollSilver, &WorldEventConfig::toll_silver, PactBoon::Sisyphus},
+    {Faction::Sparta, PactTask::HidePelts, &WorldEventConfig::hide_pelts, PactBoon::Nemean},
+    {Faction::Sparta, PactTask::Monsters, &WorldEventConfig::thunder_kills, PactBoon::Thunder},
+    {Faction::Thebes, PactTask::Raise, &WorldEventConfig::teeth_people, PactBoon::Teeth},
+    {Faction::Athens, PactTask::Cargo, &WorldEventConfig::bounty_cargo, PactBoon::Bounty},
+    {Faction::Merchants, PactTask::Cargo, &WorldEventConfig::monopoly_cargo, PactBoon::Monopoly},
 };
+static_assert(std::size(kWorks) <= 32, "works_offered_ holds a bit for each");
 }  // namespace
 
 // Thebes' road goes to the shrine nearest the map's bottom left, and its sacrifice to the open ground before Athens.
@@ -71,13 +75,7 @@ bool Sim::offer_great_work(uint8_t player) {
     PactTerms t;
     t.task = kWorks[pick].task;
     t.boon = kWorks[pick].boon;
-    const WorldEventConfig& c = config_.world_events;
-    t.goal = t.task == PactTask::ShrineWood ? c.shrine_wood : t.task == PactTask::Sacrifice ? c.sacrifice_brutes : t.task == PactTask::Muster ? c.muster_pikes : t.task == PactTask::Tithe ? c.tithe_guards
-             : t.task == PactTask::WallArms ? c.walls_arms : t.task == PactTask::TollSilver ? c.toll_silver : t.task == PactTask::HidePelts ? c.hide_pelts : c.blood_s;
-    if (t.boon == PactBoon::Thunder) t.goal = c.thunder_kills;
-    if (t.boon == PactBoon::Teeth) t.goal = c.teeth_people;
-    if (t.boon == PactBoon::Bounty) t.goal = c.bounty_cargo;
-    if (t.boon == PactBoon::Monopoly) t.goal = c.monopoly_cargo;
+    t.goal = config_.world_events.*kWorks[pick].goal;
     t.amount = 1;  // there or not: the boon has no size
     push_offer(player, t, false);
     return true;

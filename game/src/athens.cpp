@@ -99,6 +99,20 @@ bool Sim::argo_provisions(bool consume) {
 }
 
 // Every sale a city makes at the port pays the Merchants a fee: their profit rides on others' trade.
+// What a city is paid for `load` sold at the port, by a Trader or its porters, and all that follows from the sale.
+int Sim::city_port_sale(uint8_t player, int load, bool grain) {
+    Player& owner = players_[player];
+    const bool athenian_grain = grain && owner.faction == Faction::Athens;
+    const int pay = load * config_.trade.port_bronze * (athenian_grain ? 100 + config_.athens.port_bonus_pct : 100) / 100 * event_pct(WorldEventKind::MarketDay) / 100;
+    const int got = harbour_fee(sale_pay(player, pay), owner.faction);
+    owner.bronze += double(got);
+    monopoly_cut(player, got);
+    if (grain) festival_sale(owner, load);
+    port_.sold += load;
+    if (athenian_grain) athens_sale(load, 0);
+    return got;
+}
+
 int Sim::harbour_fee(int pay, Faction seller) {
     if (!has_merchants()) return pay;
     // Smugglers slip past a raised fee as they do past a raised price.
