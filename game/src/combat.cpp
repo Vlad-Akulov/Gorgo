@@ -360,7 +360,8 @@ void Sim::tick_status(float dt) {
             if (u.burn_acc >= 3.0f) {
                 const int dmg = int(u.burn_acc);
                 u.burn_acc -= float(dmg);
-                damage_unit(u, dmg, u.burn_owner);
+                // (a fire lit before the Olympic truce is nobody's blow once it holds)
+                damage_unit(u, dmg, truce_holds(u.burn_owner, u.owner) ? 255 : u.burn_owner);
             }
         } else {
             u.burn_acc = 0;

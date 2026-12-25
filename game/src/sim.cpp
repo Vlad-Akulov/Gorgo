@@ -530,6 +530,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
                     nearest = 1e30f;
                     const auto consider = [&](uint32_t foe, uint8_t owner, Vec2 pos, float body) {
                         const float d = distance(target, pos);
+                        if (players_[player_index].bot && truce_holds(player_index, owner)) return;  // a bot keeps the oath
                         if (hostile(player_index, owner) && !in_maze(pos) && d <= body + kFoeClick && d < nearest && city_sees(player_index, pos))
                             nearest = d, u->target = u->ordered = foe, u->post = pos;
                     };

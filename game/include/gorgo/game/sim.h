@@ -678,6 +678,7 @@ public:
     void give_adamant_for_tests(uint8_t player, int n) { players_[player].adamant = n; }
     void give_kleos_for_tests(Faction f, int n) { kleos_[size_t(f)] += n; }
     void give_silver_for_tests(uint8_t player, double n) { players_[player].bronze = n; }
+    void burn_unit_for_tests(uint32_t id, float seconds, uint8_t by) { if (Unit* u = find_unit(id)) u->burn = seconds, u->burn_owner = by; }
     void damage_unit_for_tests(uint32_t id, int amount, uint8_t attacker) { if (Unit* u = find_unit(id)) damage_unit(*u, amount, attacker); }
     void damage_building_for_tests(uint32_t id, int amount, uint8_t attacker) { if (auto it = buildings_.find(id); it != buildings_.end()) damage_building(it->second, amount, attacker); }
     uint32_t spawn_unit(uint8_t owner, UnitKind kind, Vec2 pos);  // puts one on the map (starting people, tests)
