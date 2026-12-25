@@ -122,9 +122,9 @@ int Sim::harbour_fee(int pay, Faction seller) {
     const int fee = pay * config_.athens.harbour_fee_pct * pct / 10000;
     for (Player& p : players_) {
         if (p.faction != Faction::Merchants) continue;
-        p.bronze += double(fee);
-        merchant_.earned += fee;
-        merchant_.kleos_carry += fee;
+        p.bronze += double(fee) * corinth_mult();
+        merchant_.earned += fee * corinth_mult();
+        merchant_.kleos_carry += fee * corinth_mult();
     }
     return pay - fee;
 }

@@ -14,6 +14,8 @@ note whatever feels wrong.
 
 ## New since you last played
 
+- **The Palladium** (the relic): each side gets its own boon from holding it, and it can be taken from them
+  ([boons](features/relic.md)).
 - **World events** now change the whole match: Poseidon's rivers, Circe's pigs, the Gorgon's gaze, the restless dead,
   Dionysus' revel, Prometheus' fire and Boreas' winter ([disasters](features/disasters.md)). They take turns with the nations' pacts.
 - **Great works:** each nation's first pact turns offer a heavy price for a power that lasts the match, three per

@@ -24,7 +24,7 @@ var _rng := RandomNumberGenerator.new()
 var _ambience: AudioStreamPlayer
 var _last_play: Dictionary = {}   # name -> msec, so a crowd cannot stack one sound 50 times in a frame
 var _chimed := -100000            # msec of the last announcement sound
-const CHIMES := ["event_horn", "triumph", "gong", "daimon", "godpower", "bell", "great_begun", "great_done", "oathbreak"]
+const CHIMES := ["event_horn", "triumph", "gong", "daimon", "godpower", "bell", "great_begun", "great_done", "oathbreak", "palladium"]
 const CHIME_GAP_MS := 2000
 const GAP_MS := 45  # the least time between two of one sound; longer for the big ones below, so a crowd of them stays a sound
 const GAPS := {"tower": 130, "fireball": 150, "fireburst": 180, "wallbreak": 400, "anvil": 800, "ignite": 800, "snuff": 800, "ore": 600, "ship": 1500, "loss": 800, "oink": 250}
@@ -664,6 +664,13 @@ func _build(name: String) -> AudioStreamWAV:
 			b = _buf(0.9)
 			for i in 4:
 				_bell(b, 0.09 * i, 440.0 * pow(1.26, i), 0.35, 5.0)
+		"palladium":  # Athena's image moves: a low bronze knell under three rising, shimmering notes
+			b = _buf(1.6)
+			_tone(b, 0.0, 1.5, 98.0, 98.0, 0.35, 0, 2.0)
+			_tone(b, 0.0, 0.7, 392.0, 392.0, 0.3, 0, 3.5)
+			_tone(b, 0.22, 0.7, 523.0, 523.0, 0.3, 0, 3.5)
+			_tone(b, 0.44, 1.1, 659.0, 664.0, 0.35, 0, 2.5)
+			_tone(b, 0.46, 1.1, 1318.0, 1330.0, 0.1, 0, 3.0)
 		"event_horn":  # something is happening on the map: two rising horn calls
 			b = _buf(1.1)
 			_tone(b, 0.0, 0.45, 131.0, 147.0, 0.5, 1, 2.5)

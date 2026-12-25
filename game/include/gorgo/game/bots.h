@@ -61,6 +61,8 @@ public:
     void see_maze(std::optional<MazeSight> sight) { sight_ = std::move(sight); }
 
 private:
+    double next_relic_ = 0;
+    std::set<uint32_t> relic_party_;  // soldiers sent after the relic, or to stand by ours
     void run_from_the_feast(Sim& sim, uint8_t player);
     void huddle(Sim& sim, uint8_t player);       // Boreas: bring everyone in
     void flee_flames(Sim& sim, uint8_t player);  // Prometheus: step off the burning ground
@@ -82,6 +84,7 @@ private:
     void think_thebes(Sim& sim, uint8_t player);
     void break_fires(Sim& sim, uint8_t player);
     void break_standards(Sim& sim, uint8_t player);
+    void seek_relic(Sim& sim, uint8_t player);
     void think_gods(Sim& sim, uint8_t player);
     void think_merchants(Sim& sim, uint8_t player);
     static bool pact_wants(const Sim& sim, uint8_t player, PactTask task);  // it has a pact under way for this
