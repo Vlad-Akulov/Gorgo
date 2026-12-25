@@ -236,7 +236,7 @@ void Sim::tick_objectives(float dt) {
         // Every side's units are prey too: the nearest of hero or unit wins.
         Unit* meat = nullptr;
         for (auto& [uid, u] : units_) {
-            if (in_maze(u.pos) != below || u.hp <= 0 || favoured(u.owner, Favour::Artemis) || fire_wards(u)) continue;
+            if (in_maze(u.pos) != below || u.hp <= 0 || favoured(u.owner, Favour::Artemis) || fire_wards(u) || untouchable(u)) continue;
             if (!below && (settled(u.pos) || (free && config_.match_seconds - seconds_left_ < c.beast_peace_s))) continue;  // the cities get their start in peace
             const float d = distance(u.pos, b.pos);
             if (below && d > 0.1f && sight(b.pos, (u.pos - b.pos) * (1.0f / d), d) < d - 0.1f) continue;
