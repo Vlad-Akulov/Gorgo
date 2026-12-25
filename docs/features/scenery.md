@@ -16,8 +16,9 @@ unplayed guesses in `SceneryConfig`; the rules are in `game/src/scenery.cpp` and
   a tower while someone watches from it. Cities not at war share a tower's view.
 - The Spartan has no map, so from a tower he is also told where the most people in sight are.
 - Where the villages and towers stand comes from `maps/proto0.solids.json` (`"sites"`), written from what the client
-  draws by `godot_map/export_solids.gd`. Generated maps (`--fresh-maps`) have the temples and the gate but no villages
-  or towers yet.
+  draws by `godot_map/export_solids.gd`.
+- Generated maps (`--fresh-maps`) place two villages of their own (`Candidate::settle` in `mapgen.cpp`): one north of
+  the pass about as far to walk from each city, and one south about that far from the Spartan. Never mirrored.
 
 ## Not done
 Bots do not seek the buildings out; they only get what they walk into.

@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -31,8 +32,11 @@ struct Model {
     int radius_cm;
 };
 constexpr Model kModels[] = {{"cypress_flame", 100}, {"olive_mature", 35}, {"oak_small", 90}, {"oak_holm", 120},
-                             {"pine_stone", 40},     {"column_ruin", 50},  {"cover_low", 80}};
+                             {"pine_stone", 40},     {"column_ruin", 50},  {"cover_low", 80},
+                             {"athenian_house", 230}, {"watch_tower", 160}};
 constexpr int kTreeModels = 5;  // the first five
+constexpr int kHouseModel = 7, kTowerModel = 8;
+constexpr int kVillageTiles = 3;  // open ground this far round a village's tower (its houses stand within 25 m)
 // Where default_maze_gates (maze_host.cpp) looks for the Labyrinth's shaft doors: kept open, with nothing else there.
 constexpr int kShaftTiles[4][2] = {{14, 16}, {49, 16}, {14, 47}, {49, 47}};
 
@@ -77,6 +81,7 @@ struct Candidate {
     Pt sparta, thebes, athens, choke;
     std::vector<Mark> marks;
     std::vector<Pt> doors;
+    std::vector<Pt> villages;  // a watch-tower each, with houses round it (scenery.cpp)
     std::array<int, kW> top{}, bottom{};  // the ridge's two faces, column by column
     int score = 0;
     bool ok = false;
@@ -129,6 +134,51 @@ struct Candidate {
                 }
         }
         return d;
+    }
+
+    // Two villages, never mirrored: a northern one about as far to walk from each city, and a southern one about that
+    // far from the Spartan. Picked after the map has been judged, so they change nothing but the trees under them.
+    void settle(uint32_t salt) {
+        const std::vector<int> from[3] = {distances(thebes), distances(athens), distances(sparta)};
+        const auto room = [&](Pt p) {
+            if (std::abs(p.x - 8) + std::abs(p.y - 40) < 9) return false;  // (the riddle stones)
+            for (const Mark& m : marks)
+                if (std::abs(m.at.x - p.x) <= kVillageTiles + 1 && std::abs(m.at.y - p.y) <= kVillageTiles + 1) return false;
+            for (const Pt home : {sparta, thebes, athens})
+                if (std::abs(home.x - p.x) <= 8 && std::abs(home.y - p.y) <= 7) return false;
+            for (const auto& g : kShaftTiles)
+                if (std::abs(g[0] - p.x) <= kVillageTiles + 1 && std::abs(g[1] - p.y) <= kVillageTiles + 1) return false;
+            for (int y = p.y - kVillageTiles; y <= p.y + kVillageTiles; ++y)
+                for (int x = p.x - kVillageTiles; x <= p.x + kVillageTiles; ++x)
+                    if (!inside(x, y) || !open_ground(t[size_t(y)][size_t(x)]) || r[size_t(y)][size_t(x)] == 'c') return false;
+            return true;
+        };
+        Dice dice(uint64_t(salt) * 0xD6E8FEB86659FD93ull + 11);
+        // Any of the spots that are fair enough; failing that, the fairest one there is.
+        const auto pick = [&](bool north, const auto& unfairness) {
+            std::vector<Pt> fair;
+            Pt best{-1, -1};
+            int worst = 1 << 30;
+            for (int y = north ? 0 : kH / 2; y < (north ? kH / 2 : kH); ++y)
+                for (int x = 0; x < kW; ++x) {
+                    if (!room({x, y})) continue;
+                    const int u = unfairness(size_t(y * kW + x));
+                    if (u <= 10) fair.push_back({x, y});
+                    if (u < worst) worst = u, best = {x, y};
+                }
+            return fair.empty() ? best : fair[size_t(dice.range(0, int(fair.size()) - 1))];
+        };
+        const auto apart = [](int a, int b) { return std::abs(a - b) * 100 / std::max(1, std::max(a, b)); };
+        villages.clear();
+        int walk = 200;  // tenths of a tile: about 160 m
+        const Pt up = pick(true, [&](size_t i) {
+            const int mean = (from[0][i] + from[1][i]) / 2;
+            return apart(from[0][i], from[1][i]) + (mean < 130 ? 130 - mean : mean > 260 ? mean - 260 : 0);
+        });
+        if (up.x >= 0) villages.push_back(up), walk = (from[0][size_t(up.y * kW + up.x)] + from[1][size_t(up.y * kW + up.x)]) / 2;
+        const Pt down = pick(false, [&](size_t i) { return apart(from[2][i], walk); });
+        if (down.x >= 0) villages.push_back(down);
+        for (const Pt v : villages) clear(v, kVillageTiles, kVillageTiles, kVillageTiles, kVillageTiles);
     }
 
     void build(uint32_t salt) {
@@ -310,9 +360,10 @@ Candidate choose(uint32_t seed) {
     for (int i = 0; i < kCandidates; ++i) {
         Candidate c;
         c.build(seed * 64u + uint32_t(i));
-        if (c.ok) return c;
+        if (c.ok) return c.settle(seed), c;
         if (i == 0 || c.score < best.score) best = std::move(c);
     }
+    best.settle(seed);
     return best;
 }
 
@@ -338,10 +389,25 @@ std::vector<Prop> place_props(const Candidate& c, uint32_t seed) {
             if (near(p.x, p.y, centre(home), r + 3000)) return;
         for (const auto& g : kShaftTiles)
             if (near(p.x, p.y, centre({g[0], g[1]}), r + 1400)) return;
+        for (const Pt v : c.villages)  // the cook-fire that shows someone is home stays in sight (scenery.gd)
+            if (near(p.x, p.y, {centre(v).x + 700, centre(v).y + 300}, r + 300)) return;
         for (const Prop& o : out)
             if (near(p.x, p.y, {o.x, o.y}, r + radius(o) + 130)) return;
         out.push_back(p);
     };
+    // The villages: a tower in the middle and five houses round it, none on the middle of a tile, where paths run.
+    for (const Pt v : c.villages) {
+        const Pt at = centre(v);
+        out.push_back({kTowerModel, at.x, at.y, dice.range(0, 359), 100});
+        for (int k = 0; k < 5; ++k) {
+            const double a = k * 1.2566 + dice.range(0, 30) / 100.0, far = 2200.0 * dice.range(80, 115) / 100.0;
+            Pt p{at.x + int(std::cos(a) * far), at.y + int(std::sin(a) * far)};
+            const Pt mid = centre({p.x / kTileCm, p.y / kTileCm});
+            const int keep = kModels[kHouseModel].radius_cm + 100;
+            if (near(p.x, p.y, mid, keep)) p.x = mid.x + (p.x < mid.x ? -1 : 1) * (keep + 10);
+            out.push_back({kHouseModel, p.x, p.y, int(360.0 - a * 57.296 + 360.0) % 360, 100});
+        }
+    }
     // Ruins and cover at the pass and the sanctuaries.
     for (const Mark& m : c.marks) {
         const Pt at = centre(m.at);
@@ -419,7 +485,10 @@ std::optional<GameMap> parse_generated_map(const std::string& document, std::str
         const auto* p = row.as_array();
         if (!p || p->size() != 5 || !(*p)[0].as_string() || !(*p)[1].as_number() || !(*p)[2].as_number() || !(*p)[4].as_number()) continue;
         const float scale = float(*(*p)[4].as_number()) / 100.0f;
-        map->add_solid({{float(*(*p)[1].as_number()) / 100.0f, float(*(*p)[2].as_number()) / 100.0f}, solid_model_radius(*(*p)[0].as_string()) * scale});
+        const std::string& model = *(*p)[0].as_string();
+        const Vec2 at{float(*(*p)[1].as_number()) / 100.0f, float(*(*p)[2].as_number()) / 100.0f};
+        map->add_solid({at, solid_model_radius(model) * scale});
+        if (model == "athenian_house" || model == "watch_tower") map->add_landmark({model, at});
     }
     return map;
 }
