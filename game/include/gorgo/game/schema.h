@@ -64,6 +64,10 @@ inline constexpr uint8_t kObjFire = 30;  // a tile the wildfire has alight
 // Labyrinth: the king's gold (progress = how long he has stood for it, percent; reserved[0] = 1 once taken, 2 while a hero
 // below carries it) and the sown field (progress likewise; reserved[0] = waves beaten, reserved[1] = 1 while one is up).
 inline constexpr uint8_t kObjKing = 31, kObjSown = 32;
+// Ares' altar: progress = how long he has stood on it, percent; reserved[0] = gifts given, reserved[1] = 1 while whoever
+// stands there is too weak to give. Hermes' race: reserved[0] = 0 idle (progress = the start held), 1..9 the lit stone
+// plus one (progress = its time left), 10 won; reserved[1] = stones touched.
+inline constexpr uint8_t kObjBlood = 35, kObjRace = 36;
 inline constexpr uint8_t kObjLode = 19;  // ore laid bare in a cleaved pass
 inline constexpr uint8_t kObjAltar = 17, kObjHoard = 18;  // Labyrinth rooms: a shrine (reserved[0] = 1 while it rests), a treasure (1 once taken)
 inline constexpr uint8_t kObjWorldEvent = 12;  // a world event: progress = time left percent, reserved[0] = WorldEventKind, reserved[1] = seconds left (cap 255), x, y = where
