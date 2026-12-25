@@ -216,7 +216,7 @@ void Sim::chart_sea_lane() {
 // A ship sails out along the lane for the first half of its voyage and home along it for the second.
 bool Sim::ship_at(size_t i, Vec2& out) const {
     if (sea_lane_.empty() || i >= merchant_.ships.size()) return false;
-    const float gone = std::clamp(1.0f - merchant_.ships[i] / std::max(0.1f, config_.merchants.ship_s), 0.0f, 1.0f);
+    const float gone = std::clamp(1.0f - merchant_.ships[i].left / std::max(0.1f, config_.merchants.ship_s), 0.0f, 1.0f);
     const float along = (gone < 0.5f ? gone * 2.0f : 2.0f - gone * 2.0f) * float(sea_lane_.size() - 1);
     const size_t a = std::min(size_t(along), sea_lane_.size() - 1), b = std::min(a + 1, sea_lane_.size() - 1);
     out = sea_lane_[a] + (sea_lane_[b] - sea_lane_[a]) * (along - float(a));
