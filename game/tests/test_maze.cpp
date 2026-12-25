@@ -741,7 +741,7 @@ TEST(maze_a_bot_spartan_tries_the_altar_and_the_race) {
         ran |= server.maze_for_tests()->race_touched() > 0;
     }
     CHECK(gave);
-    CHECK(ran);  // (winning it is another matter: the bot is no sprinter)
+    CHECK(ran);  // (it wins too when it gets there, but this stops at the first stone)
 }
 
 TEST(maze_each_building_is_different_and_keeps_its_gates) {
@@ -1180,4 +1180,44 @@ TEST(maze_a_gift_of_blood_costs_health_and_is_carried) {
     const GameServerConfig c;
     CHECK_EQ(r.server->maze_haul(r.hero()).drachma, c.maze_blood_drachma);
     CHECK(sim.heroes().begin()->second.hp < before);
+}
+
+// The stones allow for a slow start: over many buildings, one who sets off half a second late wins, and one who takes a
+// second and a half does not.
+TEST(maze_hermes_race_forgives_half_a_second_and_not_one_and_a_half) {
+    const auto wins = [](float late_s) {
+        int won = 0;
+        for (uint64_t seed = 1; seed <= 40; ++seed) {
+            MazeHost host(seed, 0);
+            host.set_minotaur_alive(false);
+            const Vec2 shift{kMazeWorldX, 0};
+            HeroBody body;
+            body.pos = host.race_pos() - shift;
+            for (int t = 0; t < MazeHost::kRaceStartTicks; ++t) host.step({{1, body.pos + shift, false}});
+            int lit = -1;
+            float since = 0;
+            for (int tick = 0; host.race_stone() >= 0; ++tick, since += 1.0f / 60.0f) {
+                if (lit != host.race_stone()) lit = host.race_stone(), since = 0;
+                const Vec2 goal = host.stone_pos(lit) - shift;
+                Vec2 next = goal;
+                for (const Vec2& at : host.map()->find_path(body.pos, goal, 0.5f))
+                    if (distance(at, body.pos) > 0.8f) {
+                        next = at;
+                        break;
+                    }
+                HeroInput in;
+                if (since >= late_s) {
+                    const float turns = std::atan2(next.y - body.pos.y, next.x - body.pos.x) / 6.2831853f;
+                    in.yaw = uint16_t(int32_t(turns * 65536.0f) & 0xFFFF);
+                    in.move_y = 127;
+                }
+                hero_step(*host.map(), body, in, 1.0f / 60.0f);
+                if (tick % 3 == 2) host.step({{1, body.pos + shift, false}});  // the host runs at 20 Hz
+            }
+            won += host.race_won();
+        }
+        return won;
+    };
+    CHECK_EQ(wins(0.5f), 40);
+    CHECK(wins(1.5f) < 4);
 }

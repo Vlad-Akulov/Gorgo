@@ -144,7 +144,7 @@ public:
     bool blood_refused() const { return blood_weak_; }  // someone stands there with too little left to give
     // Hermes' race: stand in the middle for kRaceStartTicks and stones light one at a time among the other eight. Each
     // must be touched before it goes dark; the time allowed grows with the walk there. Step off the middle to try again.
-    static constexpr int kStones = 8, kRaceStartTicks = 20, kStoneBaseTicks = 16, kStoneStepTicks = 8;
+    static constexpr int kStones = 8, kRaceStartTicks = 20, kStoneBaseTicks = 22, kStoneStepTicks = 8;
     static constexpr float kStoneReachM = 1.3f, kStoneGapM = 4.0f;
     Vec2 race_pos() const;
     Vec2 stone_pos(int stone) const;  // 0..8 row by row, 4 the middle
