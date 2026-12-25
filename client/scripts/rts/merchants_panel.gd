@@ -216,9 +216,9 @@ func _process(dt: float) -> void:
 	guard_button.set_badge("%d/%d" % [guards, MAX_HIRED])
 	_note_row(knife_button, "Hire a cutthroat (%d Silver)" % KNIFE_COST, "A blade for hire that strikes from hiding.", _why(full, KNIFE_COST, silver))
 	var festival := int(match_d.get("festival", 0))
-	var price_now := FESTIVAL_COST + 50 * mini(int(me.get("festivals", 0)), 4)  # each costs more than the last
+	var price_now := FESTIVAL_COST + 25 * mini(int(me.get("festivals", 0)), 4)  # each costs more than the last
 	_note_row(festival_button, "Festival: about %d s left" % festival if festival > 0 else "Hold a festival (%d Silver)" % price_now,
-			"For 90 s the cities' Grain sells for double at the port, and every 2 brought is a Kleos for you.", _why("A festival is on." if festival > 0 else "", price_now, silver))
+			"For 90 s whatever the cities' Traders sell at the port pays them double, and every 2 loads are a Kleos for you.", _why("A festival is on." if festival > 0 else "", price_now, silver))
 	festival_button.set_badge("%ds" % festival if festival > 0 else "")
 	var bars := int(me.get("adamant", 0))
 	var dock := int(me.get("ore_dock", 0))
@@ -358,6 +358,9 @@ func key(code: int) -> bool:
 		return true
 	if code == KEY_S:
 		_ship()
+		return true
+	if code == KEY_V:
+		_festival()
 		return true
 	if code == KEY_Z or code == KEY_X:
 		_import(1 if code == KEY_Z else 2)

@@ -400,7 +400,7 @@ TEST(a_met_pact_pays_kleos_to_both_cities) {
     CHECK_EQ(r.sim.pact().streak, 0);
 }
 
-TEST(a_merchant_festival_pays_double_for_grain_and_gives_corinth_kleos) {
+TEST(a_merchant_festival_pays_double_for_loads_and_gives_corinth_kleos) {
     Rig r;
     const uint8_t mc = r.sim.add_player(Faction::Merchants, "m", false);
     Command hold;
@@ -420,6 +420,11 @@ TEST(a_merchant_festival_pays_double_for_grain_and_gives_corinth_kleos) {
     CHECK(r.sim.units().at(trader).cargo == 0);
     CHECK(r.sim.player(r.th)->bronze >= bronze + 1.8 * 6 * r.sim.config().trade.port_bronze - 1.0);  // (the harbour fee comes off the first half)
     CHECK(r.sim.kleos(Faction::Merchants) == before + 3);
+    const uint32_t goods = r.sim.spawn_unit(r.th, UnitKind::Trader, r.sim.port().pos);  // not only Grain
+    r.sim.set_cargo_for_tests(goods, 2);
+    order(r.sim, r.th, goods, r.sim.port().pos);
+    run(r.sim, 1);
+    CHECK(r.sim.kleos(Faction::Merchants) == before + 4);
     run(r.sim, r.sim.config().merchants.festival_s);
     CHECK(r.sim.merchant().festival_left == 0);
     CHECK(r.sim.command(mc, hold) != CommandResult::Ok);  // resting

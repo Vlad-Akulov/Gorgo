@@ -108,7 +108,7 @@ int Sim::city_port_sale(uint8_t player, int load, bool grain) {
     owner.bronze += double(got);
     monopoly_cut(player, got);
     repay_from_sale(player, got);
-    if (grain) festival_sale(owner, load);
+    festival_sale(owner, load);
     port_.sold += load;
     if (athenian_grain) athens_sale(load, 0);
     return got;

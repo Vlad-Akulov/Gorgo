@@ -153,7 +153,7 @@ const MERCHANTS := {
 		["Z / X", "Ship Arms to Thebes / timber to Athens: 100 Silver, 8 Kleos"],
 		["C", "Raise a caravan (up to 3), then send it: right click a place, as a city sends Traders"],
 		["G / H", "Hire a mercenary / a cutthroat (4 at most); they cut the hero's loot"],
-		["V", "Festival: port Grain sells double, and earns you Kleos"],
+		["V", "Festival: city loads sell double at the port, and earn you Kleos"],
 		["O", "Order raw adamantium (4 Silver), then right click Athens' Craftsman with a caravan"],
 		["L", "Order the sacred fire (4 Silver), then right click Thebes' forge with a caravan (?: Thebes ask)"],
 		["N / M", "Sell a bar of adamantium to Thebes / Athens (10 Silver)"],
