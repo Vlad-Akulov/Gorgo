@@ -1728,21 +1728,21 @@ bool Bot::press_raid(Sim& sim, uint8_t player, const Hero& h, HeroInput& in) {
         while (route_index_ < route_.size() && distance(h.pos, route_[route_index_]) < 1.2f) ++route_index_;
         const Vec2 next = route_index_ < route_.size() ? route_[route_index_] : goal;
         Vec2 way = normalized(next - h.pos);
-        // Round a tower's reach rather than through it: along its edge while the way ahead leads deeper in.
-        const Building* tower = nullptr;
-        float far = sim.config().tower.range + 4.0f;
-        for (const auto& [tid, t] : sim.buildings())
-            if (t.kind == BuildingKind::Tower && t.hp > 0 && t.build_left <= 0 && t.owner == b.owner && distance(h.pos, t.pos) < far &&
-                distance(goal, t.pos) >= sim.config().tower.range)
-                tower = &t, far = distance(h.pos, t.pos);
-        if (tower && far > 0.1f) {
-            const Vec2 out = (h.pos - tower->pos) * (1.0f / far);
-            if (tuning::dot(way, out) < 0) {
-                Vec2 round{-out.y, out.x};
-                if (tuning::dot(round, raid_from_ - tower->pos) < 0) round = round * -1.0f;
-                const Vec2 bent = normalized(round + out * 0.3f);
-                if (map.ray_distance(h.pos, bent, 8.0f) >= 7.5f) way = bent;
-            }
+        // Round a tower's reach rather than through it: along its edge until the straight way to the spot is clear of it.
+        const float edge = sim.config().tower.range + 4.0f;
+        const Vec2 straight = raid_from_ - h.pos;
+        for (const auto& [tid, t] : sim.buildings()) {
+            if (t.kind != BuildingKind::Tower || t.hp <= 0 || t.build_left > 0 || t.owner != b.owner) continue;
+            const float far = distance(h.pos, t.pos);
+            if (far < 0.1f || far > edge + 6.0f || distance(raid_from_, t.pos) < sim.config().tower.range) continue;
+            const float share = std::clamp(tuning::dot(t.pos - h.pos, straight) / std::max(1.0f, tuning::dot(straight, straight)), 0.0f, 1.0f);
+            if (distance(h.pos + straight * share, t.pos) >= edge - 3.0f) continue;
+            const Vec2 out = (h.pos - t.pos) * (1.0f / far);
+            Vec2 round{-out.y, out.x};
+            if (tuning::dot(round, raid_from_ - t.pos) < 0) round = round * -1.0f;
+            const Vec2 bent = normalized(round + out * std::clamp((edge - far) / 4.0f, -0.5f, 1.0f));
+            if (map.ray_distance(h.pos, bent, 8.0f) >= 7.5f) way = bent;
+            break;
         }
         in.yaw = yaw_for(way);
         in.move_y = 127;
