@@ -92,6 +92,12 @@ void Bot::walk_the_land(Sim& sim, uint8_t player) {
             if (s.id == id) return &s;
         return nullptr;
     };
+    // Silver burning on a city's tripod is worth Corinth's walk, wherever it is, and does not wait.
+    const Site* burning = nullptr;
+    if (p.faction == Faction::Merchants)
+        for (const Site& s : sim.sites())
+            if (s.kind == SiteKind::Tripod && s.view_left > 0) burning = &s;
+    if (hand_ && burning && hand_site_ != burning->id) hand_site_ = burning->id, hand_until_ = clock_ + kErrandGivesUp;
     if (hand_) {
         const auto u = sim.units().find(hand_);
         if (u == sim.units().end() || clock_ > hand_until_) return release();
@@ -120,7 +126,7 @@ void Bot::walk_the_land(Sim& sim, uint8_t player) {
         return;
     }
     const bool asked_riddle = pact_wants(sim, player, PactTask::Riddle), asked_visit = pact_wants(sim, player, PactTask::Visit);
-    if (clock_ < std::max(asked_riddle || asked_visit ? 0.0 : kFirstErrand, next_errand_)) return;
+    if (!burning && clock_ < std::max(asked_riddle || asked_visit ? 0.0 : kFirstErrand, next_errand_)) return;
     next_errand_ = clock_ + 5.0;
     // Where to: the nearest building with something to give, else the stones.
     const Site* want = nullptr;
@@ -130,13 +136,14 @@ void Bot::walk_the_land(Sim& sim, uint8_t player) {
         if (s.kind == SiteKind::Village && (p.faction == Faction::Thebes || p.faction == Faction::Athens) && sim.population(player) >= sim.population_cap(player)) continue;
         if (s.kind == SiteKind::Tower && p.faction != Faction::Merchants && !asked_visit) continue;  // a bot sees the whole map already
         if (asked_visit && !is_old_building(s.kind)) continue;
-        if (s.kind == SiteKind::Tripod) continue;  // inside a city: not a place for a bot's spare hand
+        if (s.kind == SiteKind::Tripod) continue;  // inside a city: a city has no use for one
         if (s.kind == SiteKind::Mouth && (p.delve_cd > 0 || spartan_below)) continue;  // nothing to bring up
         if (!want || distance(s.pos, home) < distance(want->pos, home)) want = &s;
     }
     // The stones take turns with the buildings, or with something always to give the riddle would never be tried.
     const bool riddle = !sim.stones().empty() && sim.riddle_cooldown() <= 0;
-    if (riddle && (asked_riddle || (!asked_visit && (tried_stones_ = !tried_stones_)))) want = nullptr;
+    if (riddle && !burning && (asked_riddle || (!asked_visit && (tried_stones_ = !tried_stones_)))) want = nullptr;
+    if (burning) want = burning;
     Vec2 to{};
     if (want) to = want->pos;
     else if (riddle) to = sim.stones().front().pos;

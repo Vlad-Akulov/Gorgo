@@ -62,7 +62,9 @@ void Bot::think(Sim& sim, uint8_t player) {
     else if (p->faction == Faction::Gods) think_gods(sim, player);
     else if (p->faction == Faction::Merchants) think_merchants(sim, player);
     else if (p->faction == Faction::Athens) think_athens(sim, player);
-    if (p->faction == Faction::Athens || p->faction == Faction::Merchants) break_fires(sim, player), break_standards(sim, player);
+    if (p->faction == Faction::Athens || p->faction == Faction::Merchants) break_fires(sim, player);
+    if (p->faction == Faction::Thebes || p->faction == Faction::Athens || p->faction == Faction::Merchants) break_standards(sim, player);
+    if (p->faction == Faction::Merchants) contest_event(sim, player);  // (the cities call it from their own turns)
     if (p->faction == Faction::Thebes || p->faction == Faction::Athens || p->faction == Faction::Merchants) seek_relic(sim, player);
     if (p->faction == Faction::Thebes || p->faction == Faction::Athens || p->faction == Faction::Merchants) make_offerings(sim, player), walk_the_land(sim, player);
     seek_cure(sim, player);
@@ -251,21 +253,29 @@ void Bot::contest_event(Sim& sim, uint8_t player) {
     for (auto it = star_squad_.begin(); it != star_squad_.end();)
         it = sim.units().count(*it) ? std::next(it) : star_squad_.erase(it);
     const bool athens = sim.player(player)->faction == Faction::Athens;
-    const Vec2 home = sim.map().start(athens && sim.map().has_start("athens") ? "athens" : "thebes");
+    const bool corinth = sim.player(player)->faction == Faction::Merchants;  // two guards are enough for Corinth
+    const Vec2 home = corinth && sim.shop().exists() ? sim.shop().pos : sim.map().start(athens && sim.map().has_start("athens") ? "athens" : "thebes");
     const WorldEvent* want = nullptr;
     for (const WorldEvent& e : sim.world_events()) {
         if (e.left <= 8.0f) continue;
-        const bool star = e.kind == WorldEventKind::FallenStar && !e.claimed && distance(e.pos, home) < distance(e.pos, sim.map().start("sparta"));
+        const bool star = e.kind == WorldEventKind::FallenStar && !e.claimed && (corinth || distance(e.pos, home) < distance(e.pos, sim.map().start("sparta")));
         if (star) want = &e;
     }
     if (!want) {
         for (uint32_t id : star_squad_) dispatched_.erase(id);  // it is over: they are fresh recruits again
+        if (corinth && !star_squad_.empty()) {  // nothing else would call Corinth's guards back
+            Command back;
+            back.type = Command::Type::Move;
+            back.units.assign(star_squad_.begin(), star_squad_.end());
+            back.target = sim.map().nearest_walkable(home + Vec2{0.0f, 8.0f});
+            sim.command(player, back);
+        }
         star_squad_.clear();
         return;
     }
     for (const auto& [id, u] : sim.units()) {
-        if (star_squad_.size() >= 4) break;
-        if (u.owner == player && is_fighter(u.kind) && u.hp > 0 && !dispatched_.count(id) && distance(u.pos, want->pos) < 600.0f)  // (the cities stand on opposite sides of a wide map)
+        if (star_squad_.size() >= (corinth ? 2u : 4u)) break;
+        if (u.owner == player && is_fighter(u.kind) && u.hp > 0 && !u.escort && !dispatched_.count(id) && distance(u.pos, want->pos) < 600.0f)  // (the cities stand on opposite sides of a wide map)
             star_squad_.insert(id), dispatched_.insert(id);
     }
     Command c;
@@ -379,23 +389,41 @@ void Bot::answer_raid(Sim& sim, uint8_t player) {
     if (!go.units.empty()) sim.command(player, go);
 }
 
-// A Spartan Standard within reach: a few fighters with nothing to do go and hold its ground until it is taken.
+// A Spartan Standard within reach: a few fighters go and hold its ground until it is taken, or stand over one that fell
+// with him. (Theban waves go for the planted ones themselves.)
 void Bot::break_standards(Sim& sim, uint8_t player) {
-    const Building* banner = nullptr;
-    const Vec2 home = sim.map().start(sim.player(player)->faction == Faction::Athens ? "athens" : "thebes");
-    for (const auto& [id, bld] : sim.buildings())
-        if (bld.kind == BuildingKind::Standard && bld.hp > 0 && distance(bld.pos, home) < 260.0f && (!banner || distance(bld.pos, home) < distance(banner->pos, home))) banner = &bld;
+    const Faction f = sim.player(player)->faction;
+    const Vec2 home = sim.map().start(f == Faction::Athens ? "athens" : "thebes");
+    std::optional<Vec2> banner;
+    float close = 6.0f;  // near enough that it counts
+    const auto consider = [&](Vec2 at, float within) {
+        if (distance(at, home) < 260.0f && (!banner || distance(at, home) < distance(*banner, home))) banner = at, close = within;
+    };
+    if (f != Faction::Thebes)
+        for (const auto& [id, bld] : sim.buildings())
+            if (bld.kind == BuildingKind::Standard && bld.hp > 0) consider(bld.pos, 6.0f);
+    for (size_t i = 0; i < sim.player_count(); ++i)
+        if (const Player& q = *sim.player(uint8_t(i)); q.faction == Faction::Sparta && q.banner == Banner::Fallen) consider(q.banner_at, 3.0f);
+    for (auto it = standard_party_.begin(); it != standard_party_.end();) {
+        const auto u = sim.units().find(*it);
+        if (banner && u != sim.units().end() && !u->second.escort) ++it;
+        else dispatched_.erase(*it), it = standard_party_.erase(it);
+    }
     if (!banner) return;
+    for (const auto& [id, u] : sim.units()) {
+        if (standard_party_.size() >= 3) break;
+        if (u.owner != player || u.hp <= 0 || u.escort || !is_fighter(u.kind) || dispatched_.count(id) || star_squad_.count(id) || answerers_.count(id) || relic_party_.count(id)) continue;
+        standard_party_.insert(id), dispatched_.insert(id);
+    }
     Command c;
     c.type = Command::Type::AttackMove;
-    c.target = banner->pos;
-    size_t there = 0;
-    for (const auto& [id, u] : sim.units()) {
-        if (u.owner != player || u.hp <= 0 || u.escort || !is_fighter(u.kind) || dispatched_.count(id)) continue;
-        if (distance(u.pos, banner->pos) <= 6.0f) ++there;
-        else if (u.order == Unit::Order::Idle && c.units.size() < 4) c.units.push_back(id);
+    c.target = *banner;
+    for (uint32_t id : standard_party_) {
+        const Unit& u = sim.units().at(id);
+        if (distance(u.pos, *banner) <= close || u.order == Unit::Order::Attack) continue;
+        if (u.order != Unit::Order::AttackMove || distance(u.goal, *banner) > 2.0f) c.units.push_back(id);
     }
-    if (there < 2 && !c.units.empty()) sim.command(player, c);
+    if (!c.units.empty()) sim.command(player, c);
 }
 
 // The relic (relic.cpp): carry it home, stand by it there, or send a party for it. It runs after the seat's other
@@ -529,7 +557,7 @@ void Bot::think_athens(Sim& sim, uint8_t player) {
         if (u.owner != player || u.hp <= 0) continue;
         workers += u.kind == UnitKind::Worker;
         traders += u.kind == UnitKind::Trader;
-        if (u.kind == UnitKind::Hoplite && !star_squad_.count(id) && !answerers_.count(id)) hoplites.push_back(id);  // (those away at a world event stay there)
+        if (u.kind == UnitKind::Hoplite && !star_squad_.count(id) && !answerers_.count(id) && !standard_party_.count(id)) hoplites.push_back(id);  // (those away at a world event stay there)
     }
     for (const auto& [id, b] : sim.buildings()) {
         if (b.owner != player || b.hp <= 0) continue;
