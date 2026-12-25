@@ -63,7 +63,7 @@ TEST(mapgen_maps_differ_from_each_other_and_are_never_mirrored) {
     for (int y = 0; y < a->height(); ++y)
         for (int x = 0; x < a->width(); ++x) {
             differ += a->terrain_char(x, y) != b->terrain_char(x, y);
-            lopsided += a->terrain_char(x, y) != a->terrain_char(a->width() - 1 - x, y);
+        lopsided += a->terrain_char(x, y) != a->terrain_char(a->width() - 1 - x, y);
         }
     CHECK(differ > 200);
     CHECK(lopsided > 200);
@@ -88,7 +88,7 @@ TEST(mapgen_the_generators_solid_radii_match_the_clients) {
     const std::string all = text.str();
     const size_t table = all.find("const SOLID");
     CHECK(table != std::string::npos);
-    for (const char* model : {"cypress_flame", "olive_mature", "oak_small", "oak_holm", "pine_stone", "column_ruin", "cover_low"}) {
+    for (const char* model : {"cypress_flame", "olive_mature", "oak_small", "oak_holm", "pine_stone", "column_ruin", "cover_low", "athenian_house", "watch_tower"}) {
         const size_t at = all.find('"' + std::string(model) + "\": ", table);
         CHECK(at != std::string::npos);
         CHECK(std::stof(all.substr(at + std::string(model).size() + 4)) == solid_model_radius(model));
@@ -110,4 +110,26 @@ TEST(mapgen_nothing_on_a_fresh_map_is_built_on_top_of_something_else) {
             for (size_t i = 0; i < list->size(); ++i)
                 for (size_t j = i + 1; j < list->size(); ++j) CHECK(distance((*list)[i], (*list)[j]) >= 7.0f);
     }
+}
+
+// Every fresh map has its two villages and towers, one each side of the pass, about as far from each city.
+TEST(mapgen_every_fresh_map_has_two_fairly_placed_villages) {
+    int lopsided = 0;
+    for (uint32_t seed = 1; seed <= 60; ++seed) {
+        const auto map = std::make_shared<const GameMap>(std::move(*generate_map(seed)));
+        const Sim sim(map, SimConfig{});
+        std::vector<Vec2> villages;
+        for (const Site& s : sim.sites())
+            if (s.kind == SiteKind::Village) {
+                CHECK_EQ(s.doors.size(), size_t(5));
+                for (const Vec2 d : s.doors) CHECK(map->path_length(map->start("sparta"), map->nearest_walkable(d + Vec2{3.5f, 0.0f})) >= 0);
+                villages.push_back(s.pos);
+            }
+        CHECK_EQ(villages.size(), size_t(2));
+        const float t = map->path_length(map->start("thebes"), villages[0]), a = map->path_length(map->start("athens"), villages[0]);
+        CHECK(std::abs(t - a) <= 0.25f * std::max(t, a));
+        const float s = map->path_length(map->start("sparta"), villages[1]);
+        lopsided += std::abs(s - (t + a) / 2) > 0.25f * std::max(s, (t + a) / 2);
+    }
+    CHECK(lopsided <= 3);
 }
