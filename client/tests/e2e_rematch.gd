@@ -80,7 +80,7 @@ func _leave_and_join(net: Node, seat: String, scene: Node) -> void:
 	# A real click on the card's button (the Spartan's mouse is locked until the card frees it).
 	if seat == "sparta":
 		_expect("the card frees the mouse", Input.mouse_mode == Input.MOUSE_MODE_VISIBLE)
-	var out_by := _button(root.get_node("MatchResult")._card, "Change side" if seat in ["sparta", "merchants", "spectate"] else "Quit to menu")
+	var out_by := _button(root.get_node("MatchResult")._card, "Menu")
 	var at := out_by.get_global_rect().get_center()
 	var move := InputEventMouseMotion.new()
 	move.position = at

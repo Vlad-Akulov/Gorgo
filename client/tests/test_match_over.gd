@@ -62,13 +62,13 @@ func _run() -> void:
 	net.start_lobby()
 	expect("nor a result card", not card._card.visible)
 
-	# The result card counts down, and both its buttons lead to the menu.
+	# The result card counts down, and its button leads to the menu.
 	net.in_menu = false
 	_show(net, {"tick": 300, "match": {"phase": 2, "winner": 2, "goal": 360, "left": 5, "thebes": 362}})
 	await process_frame
 	says = _text(card)
 	expect("it says when the next match comes: " + says, "starts in 10 s" in says or "starts in 9 s" in says)
-	for words in ["Change side", "Quit to menu"]:
+	for words in ["Menu (change side or quit)"]:
 		expect("it has a '%s' button" % words, _button(card._card, words) != null)
 
 	# The server gone: which way it went, and the same way out.

@@ -121,7 +121,9 @@ if ($stale) {
 }
 
 $started = @()
-$stopFile = Join-Path $temp "gorgo_stop_$Port"   # making it asks our server to say goodbye and exit
+# Making this file asks our server to say goodbye and exit. It is named relative to $root: a path through a user
+# folder with letters outside the Windows code page would not reach the server whole.
+$stopFile = "$BuildDir/gorgo_stop_$Port"
 # Runs a program in the background, and says why if it dies at once.
 function Start-Part($name, $path, $arguments) {
     $log = Join-Path $temp "gorgo_$name.log"

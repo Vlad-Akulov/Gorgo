@@ -504,6 +504,15 @@ func _route_panel(key: String, act: int) -> void:
 	await frames(20)
 	click(panel._switch, "switch back")  # leave it as it was
 	await frames(20)
+	# The match is live: the Trader may have died meanwhile, taking the panel with it. Pick another, or a stand-in.
+	if not panel.visible:
+		traders = _own(7)
+		if traders.is_empty():
+			view._ensure(999998, "unit", 7, "spartan_krypteia_scout", Color.GREEN, true)
+			traders = [999998]
+		view.selected.clear()
+		view.selected[traders[0]] = true
+		panel._process(0.0)
 	sent.clear()
 	click(_route(panel), "trade post route row")
 	expect("a route row sends both ends", sent.size() == 2 and sent_cmd({"type": "move"}) and sent[1].get("then", 0) == 1)
@@ -632,8 +641,17 @@ func _test_thebes() -> void:
 		if view.ents[id].group == "unit" and int(view.ents[id].kind) == 7:
 			cart = id
 	view.select_all_own()
+	# The match is live: the Traders or every Theban fighter may be dead by now, so stand-ins take their place.
+	if cart == 0:
+		cart = 999997
+		view.ents[cart] = {"group": "unit", "kind": 7, "own": false}
+	if not view.selected.keys().any(func(u: int) -> bool: return view.ents.has(u) and not int(view.ents[u].kind) in [4, 7]):
+		view.ents[999996] = {"group": "unit", "kind": 1, "own": true}
+		view.selected[999996] = true
 	sent.clear()
-	expect("fighters can escort a Trader", cart != 0 and view.escort(cart) and sent_cmd({"type": "escort", "id": cart}))
+	expect("fighters can escort a Trader", view.escort(cart) and sent_cmd({"type": "escort", "id": cart}))
+	view.ents.erase(999997)
+	view.ents.erase(999996)
 	view.selected.clear()
 	# the buttons
 	var hud: Node = view.hud
