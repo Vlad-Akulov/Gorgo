@@ -102,6 +102,7 @@ tools/play.sh --pace standard      # 360 Kleos or 25 minutes; bots fill the empt
 
 To join someone else's game instead: `tools/play.sh --join THEIR_IP` (see [features/joining.md](features/joining.md)).
 Set `GODOT` if Godot 4.5 is not on your path. Pick a seat in the menu. **Esc** shows that seat's keys.
+Text small on a big screen? **Esc**, Settings, **Menu size** (100% to 200%) makes every menu and line of text bigger.
 
 ## First: Thebes (10 minutes)
 

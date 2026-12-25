@@ -188,19 +188,23 @@ func _notification(what: int) -> void:
 		_send({"t": "lobby"})
 
 
-## The screens are laid out for 1280 x 720: a smaller window shrinks them to fit instead of cutting panels off.
-static func ui_scale(window: Vector2) -> float:
-	return clampf(minf(window.x / 1280.0, window.y / 720.0), 0.4, 1.0)
+## The screens are laid out for 1280 x 720: a smaller window shrinks them to fit instead of cutting panels off. `asked` is
+## the Menu size the player picked: a bigger one is given only as far as 1280 x 720 of it still fits.
+static func ui_scale(window: Vector2, asked := 1.0) -> float:
+	return clampf(minf(window.x / 1280.0, window.y / 720.0), 0.4, asked)
 
 
-func _fit_window() -> void:
+func fit_window() -> void:
 	var root := get_tree().root
-	root.content_scale_factor = ui_scale(Vector2(root.size))
+	var settings := root.get_node_or_null("Settings")  # (not there yet while this node starts; it calls again once read)
+	var factor := ui_scale(Vector2(root.size), 1.0 if settings == null else float(settings.menu_size))
+	if not is_equal_approx(root.content_scale_factor, factor):  # (setting it says the size changed, which calls this)
+		root.content_scale_factor = factor
 
 
 func _ready() -> void:
-	get_tree().root.size_changed.connect(_fit_window)
-	_fit_window()
+	get_tree().root.size_changed.connect(fit_window)
+	fit_window()
 	UiKit.install(get_tree().root)  # one theme for every screen
 	var layer := CanvasLayer.new()
 	layer.layer = 100

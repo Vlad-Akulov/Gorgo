@@ -21,6 +21,11 @@ func _initialize() -> void:
 		if not is_equal_approx(net.ui_scale(c[0]), c[1]):
 			print("FAIL: ui_scale ", c[0], " = ", net.ui_scale(c[0]))
 			failed += 1
+	# a picked Menu size is given as far as it fits
+	for c in [[Vector2(2560, 1440), 1.5, 1.5], [Vector2(2560, 1440), 2.0, 2.0], [Vector2(1366, 768), 1.5, 768.0 / 720.0], [Vector2(800, 600), 2.0, 0.625]]:
+		if not is_equal_approx(net.ui_scale(c[0], c[1]), c[2]):
+			print("FAIL: ui_scale ", c[0], " asked ", c[1], " = ", net.ui_scale(c[0], c[1]))
+			failed += 1
 	net.free()
 	print("menu packets: ", "ok" if failed == 0 else "%d failed" % failed)
 	quit(failed)
