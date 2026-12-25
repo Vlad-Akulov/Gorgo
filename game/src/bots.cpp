@@ -81,6 +81,7 @@ void Bot::think(Sim& sim, uint8_t player) {
     else if (p->faction == Faction::Athens) think_athens(sim, player);
     if (p->faction == Faction::Athens || p->faction == Faction::Merchants) break_fires(sim, player), break_standards(sim, player);
     if (p->faction == Faction::Thebes || p->faction == Faction::Athens || p->faction == Faction::Merchants) seek_relic(sim, player);
+    if (p->faction == Faction::Thebes || p->faction == Faction::Athens || p->faction == Faction::Merchants) make_offerings(sim, player), walk_the_land(sim, player);
     seek_cure(sim, player);
     flee_flames(sim, player);  // last: it overrides wherever anyone was being sent
 }
@@ -1016,6 +1017,7 @@ void Bot::route_caravans(Sim& sim, uint8_t player) {
     for (const auto& [id, u] : sim.units()) {
         if (u.owner != player || u.kind != UnitKind::Trader || u.hp <= 0) continue;
         const int slot = n++;
+        if (id == offering_cart_ || id == hand_) continue;
         if ((u.ore && u.route[1] == Sim::kOreRun) || u.bar || u.fire > 0 || id == fire_runner) continue;
         if (forge && (fire_coming || forge->bars_merchants > 0) && !fire_runner && !u.ore && sim.trade_open(Faction::Merchants, Faction::Thebes)) {
             fire_runner = id;
@@ -1299,7 +1301,7 @@ void Bot::route_traders(Sim& sim, uint8_t player) {
         }
     int n = 0;
     for (const auto& [id, u] : sim.units()) {
-        if (u.owner != player || u.kind != UnitKind::Trader || u.hp <= 0) continue;
+        if (u.owner != player || u.kind != UnitKind::Trader || u.hp <= 0 || id == offering_cart_ || id == hand_) continue;
         if (id == ore_runner) {
             if (u.route[1] != Sim::kOreRun || (!u.ore && u.route[0] != shop)) {
                 Command c;
@@ -2037,6 +2039,10 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
                 if (b.respawn <= 0 && b.hp > 0 && !b.summoned && b.kind != kHydra && !in_maze(b.home) && !covered(sim, b.pos, player) && (!prey || risk(sim, b.pos, h.pos) < risk(sim, prey->pos, h.pos))) prey = &b;
         if (prey) return at(Errand::Beast, prey->pos, 22.0f, prey->id), plan;
     }
+    // A village binds his wounds.
+    if (h.hp * 10 < sim.hero_max_hp(player) * 7)
+        for (const Site& s : sim.sites())
+            if (s.kind == SiteKind::Village && s.rest <= 0 && distance(s.pos, h.pos) < 200.0f && !covered(sim, s.doors.front(), player)) return at(Errand::Site, s.doors.front(), 1.0f, s.id), plan;
     // 1. Spend: any wished item whose next tier is on sale and affordable at the best discount.
     if (shop_ok && clock_ >= shop_block_until_) {
         bool can_buy = false;
@@ -2072,6 +2078,8 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
     for (const auto& [id, s] : sim.shrines())
         if (s.cooldown <= 0 && !covered(sim, s.pos, player) && (!shrine || distance(s.pos, h.pos) < distance(shrine->pos, h.pos))) shrine = &s;
     if (shrine && distance(shrine->pos, h.pos) < 150.0f) return at(Errand::Shrine, shrine->pos, 2.0f, shrine->id), plan;
+    for (const Site& s : sim.sites())  // the old altar's gift, when it is not far out of his way
+        if (s.kind == SiteKind::Ruin && s.rest <= 0 && distance(s.pos, h.pos) < 110.0f && !covered(sim, s.pos, player)) return at(Errand::Site, s.pos, 1.0f, s.id), plan;
     // 4. The riddle: the next stone in order.
     if (!sim.stones().empty() && sim.riddle_cooldown() <= 0) {
         int lit = 0;

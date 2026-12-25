@@ -90,6 +90,14 @@ private:
     static bool pact_wants(const Sim& sim, uint8_t player, PactTask task);  // it has a pact under way for this
     void route_caravans(Sim& sim, uint8_t player);  // send idle caravans out
     void think_athens(Sim& sim, uint8_t player);
+    // bot_errands.cpp: a Trader to a shrine now and then, and one spare hand to the stones and old buildings.
+    void make_offerings(Sim& sim, uint8_t player);
+    void walk_the_land(Sim& sim, uint8_t player);
+    uint32_t offering_cart_ = 0, offering_shrine_ = 0;  // the Trader away with an offering (0: none): routing leaves it be
+    double next_offering_ = 0, offering_until_ = 0;
+    uint32_t hand_ = 0, hand_site_ = 0;  // the one out walking, and to which building (0: the stones)
+    bool tried_stones_ = false;
+    double next_errand_ = 0, hand_until_ = 0, next_step_ = 0;
     void thebes_escorts(Sim& sim, uint8_t player);  // a Shieldwall walks with each Trader: its aura covers the cart
     void thebes_tower(Sim& sim, uint8_t player);    // spare adamantium goes into a tower on the Spartan's side of town
     void seek_cure(Sim& sim, uint8_t player);       // Apollo's plague: open the hearth, and send the sick to one
@@ -145,7 +153,7 @@ private:
     std::map<uint32_t, std::set<uint32_t>> beacon_squads_;  // beacon id -> units sent to hold it
     std::set<uint32_t> dispatched_;  // Theban units already sent out
     // Spartan errands: the systems beyond fighting (shop, goods, shrines, beasts, relic, riddle, trade posts).
-    enum class Errand : uint8_t { None, Shop, Shrine, Beast, Relic, Deliver, Stone, Post, Beacon, Star, Delve, Raid, Banner };
+    enum class Errand : uint8_t { None, Shop, Shrine, Beast, Relic, Deliver, Stone, Post, Beacon, Star, Delve, Raid, Banner, Site };
     struct Plan { Errand kind = Errand::None; Vec2 pos; float reach = 3.0f; uint32_t id = 0; };
     Plan choose_errand(const Sim& sim, uint8_t player, const Hero& h) const;
     void shop_actions(Sim& sim, uint8_t player);

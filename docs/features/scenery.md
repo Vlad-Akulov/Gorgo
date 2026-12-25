@@ -20,5 +20,5 @@ unplayed guesses in `SceneryConfig`; the rules are in `game/src/scenery.cpp` and
 - Generated maps (`--fresh-maps`) place two villages of their own (`Candidate::settle` in `mapgen.cpp`): one north of
   the pass about as far to walk from each city, and one south about that far from the Spartan. Never mirrored.
 
-## Not done
-Bots do not seek the buildings out; they only get what they walk into.
+## Bots
+See seat-bots.md: bots call at villages and temples, and Corinth's at the towers.
