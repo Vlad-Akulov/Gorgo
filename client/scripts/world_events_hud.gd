@@ -389,7 +389,14 @@ func _on_cue(ev: Dictionary) -> void:
 				_say("A Tannery has armed a city's spearmen", red)
 		"raided":
 			if mine:
-				_say("Your Trader was raided!" + ("  %d cargo lost" % value if value > 0 else ""), red, URGENT)
+				_say(raid_line(f, int(ev.get("dx", 0)), value), red, URGENT)
+
+
+## A dead Trader's news: who did it and what went with it.
+static func raid_line(seat: int, by: int, cargo: int) -> String:
+	var who := "Your caravan" if seat == Net.FACTION_MERCHANTS else "Your Trader"
+	var how: String = {Net.FACTION_SPARTA: "was cut down by the Spartan", Net.FACTION_THEBES: "was cut down by Thebes", Net.FACTION_ATHENS: "was cut down by Athens", Net.FACTION_MERCHANTS: "was cut down by Corinth"}.get(by, "was killed in the wild")
+	return "%s %s: %s" % [who, how, "%d cargo lost" % cargo if cargo > 0 else "it carried nothing"]
 
 
 ## One line of news at a time. Urgent news shows at once. Ordinary news waits its turn (the latest two). News about

@@ -263,6 +263,24 @@ TEST(corinth_is_not_charged_for_cargo_nobody_can_take) {
     CHECK(r.trade(r.me, MerchantAction::Fire) == CommandResult::Ok);
 }
 
+TEST(a_dead_caravan_says_who_killed_it_and_what_it_carried) {
+    Rig r(100000.0f);
+    for (const uint8_t killer : {r.th, uint8_t(255)}) {
+        const uint32_t cart = r.sim.spawn_unit_for_tests(r.me, UnitKind::Trader, r.sim.port().pos + Vec2{0, -8.0f});
+        const_cast<Unit&>(r.sim.units().at(cart)).cargo = 3;
+        r.sim.take_events();
+        r.sim.damage_unit_for_tests(cart, 100000, killer);
+        bool said = false;
+        for (const Event& e : r.sim.take_events())
+            if (e.type == Event::Type::Raided) {
+                said = true;
+                CHECK_EQ(int(e.dir.x), killer == 255 ? 0 : int(Faction::Thebes));
+                CHECK_EQ(e.value, 3);
+            }
+        CHECK(said);
+    }
+}
+
 TEST(thebes_ask_for_the_fire_and_a_bot_corinth_buys_it) {
     Rig r(100000.0f);
     Command ask;
