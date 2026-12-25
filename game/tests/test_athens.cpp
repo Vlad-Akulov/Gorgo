@@ -870,3 +870,25 @@ TEST(a_debtor_who_strikes_a_caravan_defaults) {
     run(r.sim, 10);
     CHECK(r.state() == LoanState::Defaulted);
 }
+
+TEST(athens_the_offering_tripods_silver_can_be_taken_once) {
+    SimConfig c;
+    c.economy.scarce = true;
+    Sim sim(arena(), c);
+    const uint8_t th = sim.add_player(Faction::Thebes, "t", false), sp = sim.add_player(Faction::Sparta, "s", false);
+    sim.begin_match();
+    const_cast<Player*>(sim.player(th))->bronze = 500;
+    const_cast<Player*>(sim.player(th))->arms = 5;
+    Command cmd;
+    cmd.type = Command::Type::Trade;
+    cmd.building = kOfferingAct;
+    CHECK(sim.command(th, cmd) == CommandResult::Ok);
+    Vec2 at{};
+    for (const Site& s : sim.sites())
+        if (s.kind == SiteKind::Tripod) at = s.pos;
+    const double before = sim.player(sp)->drachma;
+    sim.teleport_hero(sim.player(sp)->hero, at);
+    sim.tick();
+    CHECK(sim.player(sp)->drachma == before + sim.config().scenery.tripod_drachma);
+    for (const Site& s : sim.sites()) CHECK(s.kind != SiteKind::Tripod);  // gone once taken
+}

@@ -55,7 +55,10 @@ void Sim::tick_scenery(float dt) {
             if (h.alive && !in_maze(h.pos) && at_site(s, h.pos)) here.push_back({id, h.owner});
         for (const auto& [id, who] : here) now.push_back(id);
 
-        if (s.kind == SiteKind::Mouth) {
+        if (s.kind == SiteKind::Tripod) {
+            for (const auto& [id, who] : here)
+                if (s.view_left > 0 && take_tripod(s, who)) break;
+        } else if (s.kind == SiteKind::Mouth) {
             // The first city or Corinthian unit there with its turn come round; it must stay a moment.
             const auto it = std::find_if(here.begin(), here.end(), [&](const auto& v) {
                 const Faction f = players_[v.second].faction;
@@ -75,6 +78,20 @@ void Sim::tick_scenery(float dt) {
         }
         s.on = std::move(now);
     }
+    std::erase_if(sites_, [](const Site& s) { return s.kind == SiteKind::Tripod && s.view_left <= 0; });
+}
+
+// The silver on a city's offering tripod, for the Spartan or a Corinthian, once.
+bool Sim::take_tripod(Site& s, uint8_t player) {
+    Player& p = players_[player];
+    const SceneryConfig& c = config_.scenery;
+    int got = 0;
+    if (p.faction == Faction::Sparta) pay_spartan(player, c.tripod_drachma, 0), got = c.tripod_drachma;
+    else if (p.faction == Faction::Merchants) p.bronze += double(c.tripod_silver), got = c.tripod_silver;
+    else return false;
+    s.view_left = 0;
+    emit({Event::Type::SceneryFound, s.id, player, s.pos, {}, scenery_value(s.kind, got)});
+    return true;
 }
 
 // The people in the houses. False when they have nothing this side can use, and they wait for the next caller.

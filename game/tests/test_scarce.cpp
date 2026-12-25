@@ -288,6 +288,22 @@ TEST(safe_passage_keeps_a_loaded_spartan_alive_and_pays_him_more) {
     CHECK(!sim.offers_conduct(at));
 }
 
+TEST(corinth_takes_a_brokers_cut_on_pelts) {
+    Sim sim(arena(), scarce());
+    const uint8_t sp = sim.add_player(Faction::Sparta, "s", false), th = sim.add_player(Faction::Thebes, "t", false),
+                  mc = sim.add_player(Faction::Merchants, "m", false);
+    sim.begin_match();
+    sim.give_pelts_for_tests(sp, 3);
+    sim.give_silver_for_tests(th, 1000);
+    sim.teleport_hero(sim.player(sp)->hero, sim.shop().pos);
+    Command sell;
+    sell.type = Command::Type::Sell;
+    sell.building = kPeltsToThebes;
+    const double before = sim.player(mc)->bronze;
+    CHECK(sim.command(sp, sell) == CommandResult::Ok);
+    CHECK(sim.player(mc)->bronze == before + 3 * sim.config().scenery.broker_silver);
+}
+
 TEST(a_fully_geared_city_still_buys_a_few_pelts_and_makes_arms_of_them) {
     Sim sim(arena(), scarce());
     const uint8_t sp = sim.add_player(Faction::Sparta, "s", false), th = sim.add_player(Faction::Thebes, "t", false);

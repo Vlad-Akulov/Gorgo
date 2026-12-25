@@ -8,6 +8,9 @@ const RUIN := 2
 const GATE := 3  # not a row: the server cuts harm there, and the client only says so
 const MOUTH := 4  # a Labyrinth mouth (the gate itself is drawn by the landmarks)
 const HIDE := 5   # not a place: a monster's hide, sold
+const TRIPOD := 6  # a city's offering tripod, while its silver is there
+const FENCE := 7  # not places: the raw ore off a carrier, sold;
+const BROKER := 9 # the cut on pelts
 const MOUTH_M := 4.0
 const VIEW_M := 110.0  # SceneryConfig::view_m
 const DOOR_M := 5.0
@@ -15,7 +18,7 @@ const GATE_M := 10.0
 const RUIN_M := 6.0
 const TOWER_M := 4.5
 const VILLAGE_M := 30.0
-const TITLES := ["Old village", "Old watch-tower", "Fallen temple", "The broken gate", "Labyrinth mouth"]
+const TITLES := ["Old village", "Old watch-tower", "Fallen temple", "The broken gate", "Labyrinth mouth", "Hide", "Offering tripod"]
 
 
 ## What it does, to one of `faction` (Net.FACTION_*).
@@ -38,6 +41,10 @@ static func what(kind: int, faction: int) -> String:
 				return "Your way down. While you are below, nobody else can scavenge at a mouth."
 			var find: String = {Net.FACTION_THEBES: "8 wood", Net.FACTION_ATHENS: "6 Silver"}.get(faction, "10 Silver")
 			return "Keep a unit here 6 s to bring up %s, unless the Spartan is below. Once every 3 minutes." % find
+		TRIPOD:
+			if city:
+				return "A city's offering. Its silver is there for the Spartan or a Corinthian to take."
+			return "Stand here to take the silver off it: %s. Once." % ("15 Drachma" if faction == Net.FACTION_SPARTA else "5 Silver")
 	return "Anyone standing between the columns takes a quarter less harm."
 
 
@@ -53,6 +60,14 @@ static func got(value: int, faction: int) -> String:
 			return "Word from the tower sells: +%d Silver" % n if faction == Net.FACTION_MERCHANTS else "From the tower you see far around for %d s" % n
 	if value & 15 == MOUTH:
 		return "Brought up from the Labyrinth: +%d %s" % [n, "wood" if faction == Net.FACTION_THEBES else "Silver"]
+	if value & 15 == TRIPOD:
+		return "Silver off the offering tripod: +%d %s" % [n, "Drachma" if faction == Net.FACTION_SPARTA else "Silver"]
+	if value & 15 == FENCE:
+		return "A fence buys the raw ore off the carrier: +%d Drachma" % n
+	if value & 15 == 8:
+		return "Corinth pay you for making an example of a debtor: +%d Drachma" % n
+	if value & 15 == BROKER:
+		return "Your cut on the pelts sold at your counter: +%d Silver" % n
 	if value & 15 == HIDE:
 		return "The monster's hide sells: +%d Silver" % n
 	var coin := "Drachma" if faction == Net.FACTION_SPARTA else "wood" if faction == Net.FACTION_THEBES else "Silver"

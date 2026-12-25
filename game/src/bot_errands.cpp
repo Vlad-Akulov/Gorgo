@@ -127,6 +127,7 @@ void Bot::walk_the_land(Sim& sim, uint8_t player) {
         if (s.rest > 0 || distance(s.pos, home) > kSiteFromHome) continue;
         if (s.kind == SiteKind::Village && (p.faction == Faction::Thebes || p.faction == Faction::Athens) && sim.population(player) >= sim.population_cap(player)) continue;
         if (s.kind == SiteKind::Tower && p.faction != Faction::Merchants) continue;  // a bot sees the whole map already
+        if (s.kind == SiteKind::Tripod) continue;  // inside a city: not a place for a bot's spare hand
         if (s.kind == SiteKind::Mouth && (p.delve_cd > 0 || spartan_below)) continue;  // nothing to bring up
         if (!want || distance(s.pos, home) < distance(want->pos, home)) want = &s;
     }

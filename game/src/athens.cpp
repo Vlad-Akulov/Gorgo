@@ -323,6 +323,10 @@ CommandResult Sim::offering(uint8_t player_index) {
     add_kleos(p.faction, a.offering_kleos, KleosFrom::Trade);
     const Vec2 home = map_->start(p.faction == Faction::Athens ? "athens" : "thebes");  // where its tripod stands
     emit({Event::Type::Offering, 0, player_index, home, {}, a.offering_kleos});
+    Site tripod;  // where the client stands it: the silver on it is there to be taken while it burns
+    tripod.id = new_id(), tripod.kind = SiteKind::Tripod, tripod.pos = home + Vec2{-9.0f, -11.0f};
+    tripod.view_left = a.offering_rest_s;
+    sites_.push_back(tripod);
     return CommandResult::Ok;
 }
 

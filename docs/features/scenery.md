@@ -30,5 +30,10 @@ Three small things so a side with nothing to do somewhere has something (our pic
 - Generated maps (`--fresh-maps`) place two villages of their own (`Candidate::settle` in `mapgen.cpp`): one north of
   the pass about as far to walk from each city, and one south about that far from the Spartan. Never mirrored.
 
+## More small parts (our picks, easy to swap; numbers unplayed)
+- **Pelts:** Corinth takes 1 silver for each pelt the Spartan sells over their counter (no Kleos in it).
+- **Offering tripod:** while it burns, the Spartan can take 15 drachma off it, or a Corinthian 5 silver, once. Bots do not.
+- **Raw ore:** the Spartan is paid 20 drachma for killing a carrier of raw ore.
+
 ## Bots
 See seat-bots.md: bots call at villages, temples and Labyrinth mouths, and Corinth's at the towers.
