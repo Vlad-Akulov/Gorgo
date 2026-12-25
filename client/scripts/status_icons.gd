@@ -102,10 +102,7 @@ static func statuses(w: Dictionary, faction: int, player: int) -> Array:
 
 
 static func favour_status(favour: int, faction: int, secs: float) -> Dictionary:
-	var gift := Holy.gift(favour)
-	if faction == Net.FACTION_SPARTA:
-		gift = str(["your blows on soldiers land a quarter harder", "you take a fifth less harm", "you mend",
-			"what you sell or win pays a quarter more", "monsters leave you alone"][clampi(favour, 0, 4)])
+	var gift := Holy.gift(favour, faction == Net.FACTION_SPARTA)
 	return {"id": "favour%d" % favour, "symbol": "offering", "title": "%s%s blessing" % [Holy.god(favour), "'" if Holy.god(favour).ends_with("s") else "'s"], "body": gift.substr(0, 1).to_upper() + gift.substr(1) + ".",
 		"secs": ceili(secs), "good": true}
 

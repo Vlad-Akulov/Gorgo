@@ -330,7 +330,7 @@ func _process(dt: float) -> void:
 	elif near_stone != null:
 		prompt = "Stone %d. Light 1, 2, 3 for %s. Anyone may take the next" % [int(near_stone[4]), Holy.answer(int(near_stone[6]) >> 1)]
 	elif near_shrine != null:
-		prompt = "%s's shrine rests: %d s" % [Holy.god(near_shrine[3]), near_shrine[2]] if near_shrine[2] > 0 else "%s's shrine: %d%%  (%s)" % [Holy.god(near_shrine[3]), near_shrine[1], Holy.gift(near_shrine[3])]
+		prompt = "%s's shrine rests: %d s" % [Holy.god(near_shrine[3]), near_shrine[2]] if near_shrine[2] > 0 else "%s's shrine: %d%%  (%s)" % [Holy.god(near_shrine[3]), near_shrine[1], Holy.gift(near_shrine[3], true)]
 	elif best != null and best_d <= MINE_RADIUS:
 		var blockers := 0
 		for u in w.get("units", []):
