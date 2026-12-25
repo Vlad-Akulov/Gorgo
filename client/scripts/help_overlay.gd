@@ -30,7 +30,7 @@ const SPARTA := {
 		"Brutes are soft at the back. Nothing you throw gets past a Shieldwall or its aura: go in and bash it. Pikemen have no shield.",
 		"Put out a watch-fire by standing alone in its ring. With all three lit, only Thebes score.",
 		"The Hydra: cut off all five heads, and bash each stump up close so it stays off.",
-		"World events and great works show as symbols: hold Alt to read them. Against the Gorgon's open eye, stand still. Boreas' winter: stay by a building or a shrine. Prometheus' fire: keep off the flames.",
+		"Events and great works (big pacts for a match-long power) show as symbols: hold Alt to read them. Against the Gorgon's open eye, stand still. Boreas' winter: stay by a building or a shrine. Prometheus' fire: keep off the flames.",
 	],
 }
 
@@ -70,7 +70,7 @@ const ATHENS := {
 		"A Trader sent to your Farm takes Grain to the Workshop, then the port; sent to a Theban Sawmill, it buys timber.",
 		"The hero hunts Traders and Farms first: keep Pikemen by them. With all three watch-fires lit, only Thebes score: put one out.",
 		"Adamantium: Workers at your Craftsman refine raw ore (a Theban or Corinthian brings it), a bar for each of you.",
-		"Events and pacts show as symbols: hover them. When the Gorgon's eye stirs, select your people and press S. Boreas' winter: stay by a building or a shrine. Prometheus' fire: keep off the flames.",
+		"Events and pacts show as symbols: hover them early, they say what to do. A great work is a big pact: its price buys a power for the whole match.",
 	],
 }
 
@@ -110,8 +110,8 @@ const THEBES := {
 		"Workers do nothing until sent: right click a mine, Sawmill or site with them (3 per mine or Sawmill).",
 		"Corner the hero near a mine or a Standard; without Drummers, chasing him loses to his speed.",
 		"Out of Arms? Keep one unit standing at Athens' Workshop: it buys one when there is stock and silver.",
-		"Adamantium: a Trader takes a mine's raw ore to Athens' Craftsman, or to your cracked forge, where Workers smelt it once a caravan brings the sacred fire.",
-		"Events and pacts show as symbols: hover them. When the Gorgon's eye stirs, select your people and press S. Boreas' winter: stay by a building or a shrine. Prometheus' fire: keep off the flames.",
+		"Adamantium (Brutes, Ballistas, Towers): a Trader takes a mine's raw ore to Athens' Craftsman, or to your cracked forge. There, Q asks Corinth for the sacred fire and Workers smelt.",
+		"Events and pacts show as symbols: hover them early, they say what to do. A great work is a big pact: its price buys a power for the whole match.",
 	],
 }
 
@@ -144,7 +144,7 @@ const MERCHANTS := {
 		["G / H", "Hire a mercenary / a cutthroat (4 at most); they cut the hero's loot"],
 		["V", "Festival: port Grain sells double, and earns you Kleos"],
 		["O", "Order raw adamantium (4 Silver), then right click Athens' Craftsman with a caravan"],
-		["L", "Order the sacred fire (4 Silver), then right click Thebes' forge with a caravan"],
+		["L", "Order the sacred fire (4 Silver), then right click Thebes' forge with a caravan (?: Thebes ask)"],
 		["N / M", "Sell a bar of adamantium to Thebes / Athens (10 Silver)"],
 		["B", "Boycott a good: costs you sales, starves a side"],
 		["Click a hired blade", "Select it; right click moves, A then click attack-moves"],
@@ -160,7 +160,7 @@ const MERCHANTS := {
 		"Under 80 Silver with no ship at sea, one still sails, on credit.",
 		"Guards attack your enemies on sight and can put out watch-fires. Enemy cities get no hired guards or imports.",
 		"Raise the price of what the leader needs; keep the trailing side buying.",
-		"Events and pacts show as symbols: hover them. A great work's price buys a power for the whole match. Boreas' winter: stay by a building or a shrine. Prometheus' fire: keep off the flames.",
+		"Events and pacts show as symbols: hover them early, they say what to do. A great work is a big pact: its price buys a power for the whole match.",
 	],
 }
 
