@@ -19,5 +19,5 @@ unplayed guesses in `SceneryConfig`; the rules are in `game/src/scenery.cpp` and
   draws by `godot_map/export_solids.gd`. Generated maps (`--fresh-maps`) have the temples and the gate but no villages
   or towers yet.
 
-## Not done
-Bots do not seek the buildings out; they only get what they walk into.
+## Bots
+See seat-bots.md: bots call at villages and temples, and Corinth's at the towers.

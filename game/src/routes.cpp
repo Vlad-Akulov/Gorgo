@@ -155,6 +155,13 @@ void Sim::set_route(Unit& u, uint32_t place, bool second) {
         u.route[1] = place ? other_end(u.owner, place) : 0;
     }
     u.leg = second && place && u.route[1] == place ? 1 : 0;
+    // An offering is fetched before it is carried: a Trader with nothing for the shrine goes to the source first.
+    for (int i = 0; i < 2; ++i)
+        if (u.route[1] && place_kind(u.owner, u.route[i]) == PlaceKind::Shrine) {
+            const Faction f = players_[u.owner].faction;
+            const bool laden = f == Faction::Thebes ? u.timber >= offering_cost(u.owner) : f != Faction::Athens || (u.grain && u.cargo >= offering_cost(u.owner));
+            if (!laden) u.leg = uint8_t(1 - i);
+        }
     for (int i = 0; i < 2; ++i) u.kinds[i] = uint8_t(place_kind(u.owner, u.route[i]));
     u.blocked = 0, u.tried = 0, u.road_from = 0;
 }
@@ -281,7 +288,12 @@ bool Sim::trade_at(Unit& u, uint32_t id) {
                 Building& field = buildings_.at(id);
                 const int need = offering_cost(u.owner) - (u.grain ? u.cargo : 0);
                 if (need <= 0) return true;
-                if ((u.cargo > 0 && !u.grain) || field.stock < need || room < need) return false;
+                if (u.cargo > 0 && !u.grain) {  // other goods cannot ride with the Grain: they are sold back at what a post asks
+                    owner.bronze += double(u.cargo * t.post_buy_price);
+                    u.cargo = 0, u.from = 0;
+                    return false;
+                }
+                if (field.stock < need || room < need) return false;
                 field.stock -= need;
                 u.cargo += need, u.grain = true, u.from = id;
                 return true;

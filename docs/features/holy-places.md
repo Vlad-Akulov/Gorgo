@@ -17,7 +17,7 @@ Each shrine belongs to a god, in the order they are laid out. Whoever gets the s
 
 - **Sparta** claims it on foot, as before (30 Drachma and 3 Kleos come with it).
 - **Thebes, Athens, Corinth** right click it with a Trader. Thebes carry 3 wood from their Sawmill, Athens 4 Grain from
-  their Farm, Corinth 6 Silver (the walk starts at the Exchange). It earns 1 Kleos. The route repeats until re-ordered.
+  their Farm, Corinth 6 Silver (paid on arrival, then the caravan walks back to the Exchange and returns). It earns 1 Kleos. The route repeats until re-ordered.
 
 ## Watch-fires
 Thebes light them as before. Putting one out now leaves something: the Spartan takes a burning brand (javelins set alight
@@ -36,4 +36,4 @@ onto it. The answer moves on after each solve:
 Every solve is also 5 Kleos.
 
 ## Not done
-Bots make no offerings and only the bot Spartan walks the stones.
+Nothing for the Argo seat.
