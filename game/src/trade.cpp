@@ -415,7 +415,7 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
             int n = p.goods;
             int pay = 0;
             if (!tp) {
-                pay = n * t.port_sell_drachma * event_pct(WorldEventKind::MarketDay) / 100;
+                pay = n * t.port_sell_drachma * sale_pct() / 100;
                 port_.sold += n;
                 emit({Event::Type::GoodsSold, port_.id, player_index, port_.pos, {}, pay});
             } else {

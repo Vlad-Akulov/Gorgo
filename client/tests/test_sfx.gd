@@ -7,7 +7,7 @@ const NAMES := ["hammer", "thebes_select", "thebes_order", "athens_select", "ath
 	"beast_hurt", "beast_die", "beast_roar", "beacon_lit", "step", "wind", "hoof", "bellow", "swarm", "torrent",
 	"hydra_hiss", "hydra_sear", "hydra_regrow", "hydra_roar", "howl", "rain",
 	"tower", "fireball", "fireburst", "wallbreak", "oink", "squeal", "gorgon", "petrify", "moan", "bones", "revel", "wildfire", "gale", "crackle", "blizzard",
-	"ore", "anvil", "ignite", "snuff", "ship", "loss", "great_begun", "great_done"]
+	"ore", "anvil", "ignite", "snuff", "ship", "loss", "great_begun", "great_done", "plague", "truce", "oathbreak"]
 
 
 func _initialize() -> void:

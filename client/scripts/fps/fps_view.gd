@@ -797,6 +797,7 @@ func _on_world() -> void:
 		e["anim"] = e["node"]
 		Circe.dress(e["node"], [(e["node"] as Node3D).get_child(0)], Circe.active(w) and float(u[1]) < 2048.0, Circe.band(owner))
 		Gorgon.petrify((e["node"] as Node3D).get_child(0), (int(u[7]) & Gorgon.ORDER_STONE) != 0)
+		Gorgon.sicken((e["node"] as Node3D).get_child(0), u.size() > 9 and int(u[9]) != 0)
 		if kind == 7:
 			Models.set_load(e["node"], ent, (int(u[6]) & Models.FLAG_LOADED) != 0, Models.precious(int(u[7])))
 		e["max_hp"] = [40, 60, 400, 40, 30, 80, 60, 240, 320, 200, 110][clampi(kind - 1, 0, 10)] * (5 if giant else 1)  # kinds 1..11, as in rts_view

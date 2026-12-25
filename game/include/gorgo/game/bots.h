@@ -88,6 +88,9 @@ private:
     void think_athens(Sim& sim, uint8_t player);
     void thebes_escorts(Sim& sim, uint8_t player);  // a Shieldwall walks with each Trader: its aura covers the cart
     void thebes_tower(Sim& sim, uint8_t player);    // spare adamantium goes into a tower on the Spartan's side of town
+    void seek_cure(Sim& sim, uint8_t player);       // Apollo's plague: open the hearth, and send the sick to one
+    std::map<uint8_t, Stance> before_plague_;       // the stances it changed to do so, by faction
+    double next_cure_ = 0;
     void answer_raid(Sim& sim, uint8_t player);     // a city sends a few nearby fighters at a hero striking its buildings
     std::map<uint32_t, int> building_hp_;           // as last seen, to notice a blow
     std::map<uint32_t, Vec2> answerers_;            // the fighters sent, and where each was taken from

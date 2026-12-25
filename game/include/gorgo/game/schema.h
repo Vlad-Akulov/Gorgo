@@ -116,6 +116,8 @@ inline constexpr uint8_t kOrderBar = 0x20;  // ... a finished bar
 inline constexpr uint8_t kOrderFire = 0x40; // ... the sacred fire
 inline constexpr uint8_t kOrderGiant = 0x08;  // one of Corinth's Cyclopes
 inline constexpr uint8_t kOrderStone = 0x80;  // turned to stone by the Gorgon
+inline constexpr uint8_t kUnitSickBit = 0x80;  // over UnitState::faction: it has Apollo's plague (flags and order are full)
+inline constexpr uint8_t kHeroSickBit = 0x02;  // in HeroState::reserved, beside the bash held
 
 struct UnitState {
     int32_t x_cm = 0, y_cm = 0;

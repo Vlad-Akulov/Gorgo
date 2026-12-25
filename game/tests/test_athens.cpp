@@ -605,7 +605,9 @@ TEST(trader_roads_pay_by_distance_only_on_arrival) {
 }
 
 TEST(a_route_between_two_posts_trades_at_both_ends_and_finds_another_market_or_waits) {
-    Rig r;
+    SimConfig quiet;
+    quiet.world_events.enabled = false;  // the route is the subject: a plague or a flood would take the cart or the road
+    Rig r(quiet);
     const TradeConfig& t = r.sim.config().trade;
     CHECK(r.sim.posts().size() >= 2);
     const TradePost a = r.sim.posts()[0], b = r.sim.posts()[1];

@@ -1162,7 +1162,7 @@ void Sim::tick_buildings(float dt) {
             Hero* target = nullptr;
             float best = config_.tower.range;
             for (auto& [hid, h] : heroes_) {
-                if (!h.alive || !hostile(b.owner, h.owner)) continue;
+                if (!h.alive || !at_arms(b.owner, h.owner)) continue;
                 const float d = distance(h.pos, b.pos);
                 if (d >= best) continue;
                 const Vec2 dir = normalized(h.pos - b.pos);
@@ -1172,7 +1172,7 @@ void Sim::tick_buildings(float dt) {
             Unit* foe = nullptr;
             if (!target) {  // with no hero in sight, the bolts are for enemy units
                 for (auto& [uid, o] : units_) {
-                    if (o.hp <= 0 || !hostile(b.owner, o.owner)) continue;
+                    if (o.hp <= 0 || !at_arms(b.owner, o.owner)) continue;
                     const float d = distance(o.pos, b.pos);
                     if (d >= best || d < 0.1f || map_->ray_distance(b.pos, normalized(o.pos - b.pos), d) < d - 0.5f) continue;
                     best = d, foe = &o;

@@ -46,6 +46,7 @@ void Sim::draw_world_events() {
         if (k == WorldEventKind::OlympusFavor && !has_gods()) continue;
         if (world_event_retired(k)) continue;
         if (world_event_is_disaster(k) && config_.match_seconds < 300.0f) continue;  // no room for one (test matches)
+        if ((k == WorldEventKind::OlympicTruce || k == WorldEventKind::ApolloPlague) && players_.size() < 2) continue;  // nobody to deal with
         pool.push_back(k);
     }
     for (size_t i = pool.size(); i > 1; --i) std::swap(pool[i - 1], pool[std::min(i - 1, size_t(world_rand() * float(i)))]);
@@ -110,6 +111,8 @@ float Sim::world_event_length(WorldEventKind k) const {
         case WorldEventKind::DionysusRevel: return c.revel_warn_s + c.revel_s;
         case WorldEventKind::Wildfire: return c.fire_warn_s + c.fire_s;
         case WorldEventKind::BoreasWinter: return c.winter_warn_s + c.winter_s;
+        case WorldEventKind::ApolloPlague: return c.plague_warn_s + c.plague_s;
+        case WorldEventKind::OlympicTruce: return c.truce_warn_s + c.truce_s;
         default: return 0;
     }
 }
@@ -166,6 +169,7 @@ void Sim::start_world_event(WorldEventKind k, float at_most) {
     }
     if (world_event_is_disaster(k)) e.total = world_event_length(k);  // never cut short, warning and all
     if (k == WorldEventKind::RestlessDead) raise_dead();
+    if (k == WorldEventKind::OlympicTruce) oath_broken_ = 0;
     e.left = e.total;
     if (k == WorldEventKind::WolfPack) {
         for (int i = 0; i < c.wolves; ++i) {
@@ -221,6 +225,8 @@ void Sim::tick_world_events(float dt) {
         if (e.kind == WorldEventKind::DionysusRevel) tick_revel(e, dt);
         if (e.kind == WorldEventKind::Wildfire) tick_fire(e, dt);
         if (e.kind == WorldEventKind::BoreasWinter) tick_winter(e, dt);
+        if (e.kind == WorldEventKind::ApolloPlague) tick_plague(e, dt);
+        if (e.kind == WorldEventKind::OlympicTruce) tick_truce(e);
         if (e.kind == WorldEventKind::Tremors && e.quakes < c.tremors && e.total - e.left >= float(e.quakes) * e.total / float(std::max(1, c.tremors))) {
             ++e.quakes;
             mark_tremor();
@@ -233,6 +239,11 @@ void Sim::tick_world_events(float dt) {
         }
         if (it->kind == WorldEventKind::PoseidonWrath) flood();
         if (it->kind == WorldEventKind::Wildfire) fires_.clear();
+        if (it->kind == WorldEventKind::ApolloPlague) {
+            for (auto& [id, u] : units_) u.sick = false;
+            for (auto& [id, h] : heroes_) h.sick = false;
+        }
+        if (it->kind == WorldEventKind::OlympicTruce) end_truce();
         if (it->kind == WorldEventKind::BoreasWinter)
             for (auto& [id, h] : heroes_) h.freezing = false;
         if (it->kind == WorldEventKind::CirceDraught || it->kind == WorldEventKind::RestlessDead) end_circe();  // the conjured go
