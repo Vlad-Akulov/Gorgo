@@ -14,14 +14,11 @@ enum class WorldEventKind : uint8_t {
     WolfPack = 1,    // a pack of wolves descends on a spot: bounty for the hero, danger for traders and troops
     FallenStar = 2,  // a star falls: first side to stand at the crater takes the loot (hero alone, or three Theban units)
     Festival = 3,    // a festival: shrines pay double
-    RichVein = 4,    // an adamant vein: whoever holds it alone digs out bars
+    // (4, 7, 9 and 11 were places to hold for a reward. They are gone; the numbers stay unused.)
     SeaStorm = 5,    // a storm: the port is shut, nothing sells there
     Downpour = 6,    // heavy rain: troops and beasts wade, the Spartan does not
-    Springs = 7,     // a healing spring: the side that holds it alone mends fast
     MarketDay = 8,   // a fair at the port: sales there pay double
-    Harvest = 9,     // a golden field: the side that holds it alone reaps it
     BloodMoon = 10,  // beasts bite harder and pay a bigger bounty
-    AresGames = 11,  // an arena: the side that holds it alone earns Kleos
     OlympusFavor = 12,  // god powers cost half (only drawn when somebody plays the Gods)
     Tremors = 13,    // the earth shakes at contested places, each quake marked on the ground before it hits
     // Disasters (docs/features/disasters.md): they change the match, and at least every other event is one.
@@ -37,9 +34,8 @@ inline constexpr int kWorldEventKinds = 20;
 
 inline bool world_event_is_disaster(WorldEventKind k) { return int(k) >= int(WorldEventKind::PoseidonWrath); }
 
-inline bool world_event_is_site(WorldEventKind k) {
-    return k == WorldEventKind::RichVein || k == WorldEventKind::Springs || k == WorldEventKind::Harvest || k == WorldEventKind::AresGames;
-}
+// A number in the enum that no event has.
+inline bool world_event_retired(WorldEventKind k) { return int(k) == 4 || int(k) == 7 || int(k) == 9 || int(k) == 11; }
 
 struct WorldEventConfig {
     bool enabled = true;
@@ -47,7 +43,6 @@ struct WorldEventConfig {
     int count_min = 3;            // how many a match draws (each a different kind)
     int count_max = 10;
     float spacing_s = 110.0f;     // about how often one starts: a long match goes round its deck again
-    float site_radius = 8.0f;     // the ring of a place to hold (the client draws the same: site_props.gd RADIUS)
     bool take_turns = false;      // world events and the nations' pacts alternate, one nation a turn (the server sets it);
                                   // off, the oracle offers each seat pacts on its own clock
     float gorgon_warn_s = 12.0f;  // Gorgon's gaze: warned, then `gaze_s` of the eye shutting, stirring and opening
@@ -104,25 +99,14 @@ struct WorldEventConfig {
     int star_units = 3;
     float festival_s = 50.0f;
     int festival_pct = 200;       // shrine pay
-    float vein_s = 50.0f;
-    float vein_dig_s = 12.0f;     // held this long, a bar of adamantium comes up
     float storm_s = 40.0f;
     float downpour_s = 40.0f;
     int downpour_pct = 60;        // walking speed of troops and beasts
-    float springs_s = 40.0f;
-    int springs_hp_per_s = 8;
     float market_s = 45.0f;
     int market_pct = 200;         // what a sale at the port pays
-    float harvest_s = 50.0f;
-    float harvest_reap_s = 3.0f;  // held this long, one reaping
-    int harvest_hands = 4;        // a city's units that count towards a reaping
-    int harvest_drachma = 12;     // what a reaping is worth to the Spartan
     float moon_s = 50.0f;
     int moon_bite_pct = 150;
     int moon_bounty_pct = 200;
-    float ares_s = 50.0f;
-    float ares_hold_s = 6.0f;     // held this long, one Kleos
-    float ring_fight_devotion = 1.0f;  // Devotion a second to the Gods while two sides fight over a ring
     float favor_s = 40.0f;
     int favor_pct = 50;           // a god power's price
     float tremors_s = 36.0f;
@@ -170,9 +154,6 @@ struct WorldEvent {
     float left = 0, total = 1;
     bool claimed = false;  // a fallen star already taken
     int quakes = 0;        // Tremors: how many have been marked so far
-    float tick = 0;        // Springs: time towards the next mending
-    Faction holder = Faction::Spectator;  // a place to hold: who has it alone
-    float held = 0;        // ... and for how long towards the next payout
     uint16_t won = 0;      // the sides it has paid (a bit per Faction)
 };
 

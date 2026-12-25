@@ -257,8 +257,8 @@ void Bot::rivalry(Sim& sim, uint8_t player) {
 
 // ---- Athens: tend the farms, haul grain, make arms, raise hoplites, and answer a hero who comes near ----------------------
 
-// A world event worth sending people to (a fallen star, or a place to hold): a few fighters walk there and stand, and
-// rejoin the rest once it is gone. Each city goes for a star only on its own side of the map.
+// A fallen star on the city's own side of the map: a few fighters walk there and stand, and rejoin the rest once it is
+// gone.
 void Bot::contest_event(Sim& sim, uint8_t player) {
     for (auto it = star_squad_.begin(); it != star_squad_.end();)
         it = sim.units().count(*it) ? std::next(it) : star_squad_.erase(it);
@@ -268,7 +268,7 @@ void Bot::contest_event(Sim& sim, uint8_t player) {
     for (const WorldEvent& e : sim.world_events()) {
         if (e.left <= 8.0f) continue;
         const bool star = e.kind == WorldEventKind::FallenStar && !e.claimed && distance(e.pos, home) < distance(e.pos, sim.map().start("sparta"));
-        if (star || world_event_is_site(e.kind)) want = &e;
+        if (star) want = &e;
     }
     if (!want) {
         for (uint32_t id : star_squad_) dispatched_.erase(id);  // it is over: they are fresh recruits again
@@ -284,7 +284,7 @@ void Bot::contest_event(Sim& sim, uint8_t player) {
     c.type = Command::Type::Move;
     c.target = want->pos;
     for (uint32_t id : star_squad_)
-        if (distance(sim.units().at(id).pos, want->pos) > sim.config().world_events.site_radius * 0.6f) c.units.push_back(id);
+        if (distance(sim.units().at(id).pos, want->pos) > sim.config().world_events.star_radius * 0.6f) c.units.push_back(id);
     if (!c.units.empty()) sim.command(player, c);
 }
 
@@ -1723,7 +1723,7 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
     if (r.id && r.carrier == p.hero && sim.shop().exists()) return at(Errand::Deliver, sim.shop().pos, t.shop_reach * 0.6f), plan;
     if (r.id && r.carrier == 0 && r.cooldown <= 0 && distance(r.pos, h.pos) < 160.0f) return at(Errand::Relic, r.pos, 1.5f), plan;
     for (const WorldEvent& e : sim.world_events())  // a fallen star: the first to stand there is paid
-        if (((e.kind == WorldEventKind::FallenStar && !e.claimed) || (world_event_is_site(e.kind) && (e.kind != WorldEventKind::Springs || h.hp * 2 < sim.hero_max_hp(h.owner)))) &&
+        if (e.kind == WorldEventKind::FallenStar && !e.claimed &&
             e.left > 6.0f && distance(e.pos, h.pos) < 220.0f) return at(Errand::Star, e.pos, 2.5f), plan;
     // 3. Shrines ready to take (the nearest).
     const Shrine* shrine = nullptr;

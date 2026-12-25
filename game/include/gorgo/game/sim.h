@@ -1230,12 +1230,9 @@ private:
     float world_event_length(WorldEventKind k) const;
     int world_event_count() const;
     float world_event_slot() const;
-    Vec2 fair_spot();
-    void tick_site(WorldEvent& e, float dt);
     void draw_world_events();
     void schedule_world_event();
     void mark_tremor();
-    void mend_side(Faction side, Vec2 at, int hp);
     float world_rand();
     void tick_world_events(float dt);
     Boss boss_;
