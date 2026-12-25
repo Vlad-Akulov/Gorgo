@@ -287,6 +287,9 @@ struct SimConfig {
     TowerConfig tower;
 };
 
+// The next number from a seeded stream (splitmix64).
+uint64_t splitmix64(uint64_t& state);
+
 // Rewrites every price and income that touches the two cities' purses when economy.scarce is set.
 void apply_scarce(SimConfig& c);
 
@@ -994,6 +997,7 @@ private:
     Pact pact_;
     CommandResult build_athenian(uint8_t player, const Command& c);
     bool athens_present() const;
+    int city_port_sale(uint8_t player, int load, bool grain);
     int harbour_fee(int pay, Faction seller);  // what is left of a port sale after the Merchants' fee
     void athens_sale(int grain, int arms);   // trade that counts toward the Athenian Deed
     double athens_grain_progress_ = 0;  // Grain toward the next Kleos, weighted
@@ -1072,6 +1076,7 @@ private:
     void tick_returns(float dt);
     void plan_walls();           // Athens' Long Walls go up at once
     void raise_ground(std::vector<TileEdit>& plan);
+    void change_tile(const TileEdit& e);  // one tile, for good, and told to the clients
     void tick_fire(WorldEvent& e, float dt);
     bool kindle(int tx, int ty);
     void tick_winter(WorldEvent& e, float dt);

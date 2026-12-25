@@ -106,15 +106,17 @@ void Sim::flood() {
 void Sim::raise_ground(std::vector<TileEdit>& plan) {
     trim_flood(plan);  // something may have been raised on the marked ground since
     for (TileEdit& e : plan) {
-        map_->set_terrain(e.tx, e.ty, e.code);
-        const auto old = std::find_if(edits_.begin(), edits_.end(), [&](const TileEdit& o) { return o.tx == e.tx && o.ty == e.ty; });
-        if (old != edits_.end()) old->code = e.code;
-        else {
-            if (!e.id) e.id = new_id();
-            edits_.push_back(e), ++flooded_tiles_;
-        }
+        change_tile(e);
     }
     settle_ground();
+}
+
+// Change one tile for good, and remember it for the clients.
+void Sim::change_tile(const TileEdit& e) {
+    map_->set_terrain(e.tx, e.ty, e.code);
+    const auto old = std::find_if(edits_.begin(), edits_.end(), [&](const TileEdit& o) { return o.tx == e.tx && o.ty == e.ty; });
+    if (old != edits_.end()) old->code = e.code;
+    else edits_.push_back({e.tx, e.ty, e.code, e.id ? e.id : new_id()}), ++flooded_tiles_;
 }
 
 // Athens' Long Walls: a square of rock round the city with a gate in the middle of each side.
@@ -151,14 +153,14 @@ void Sim::tick_fire(WorldEvent& e, float dt) {
     if (e.total - e.left < c.fire_warn_s) return;
     const char forest = m.terrain_code("forest"), grass = m.terrain_code("grass");
     const auto wooded = [&](int x, int y) { return m.walkable_tile(x, y) && m.terrain_char(x, y) == forest; };
-    if (!e.claimed) {  // it breaks out in five woods
+    if (!e.claimed) {  // it breaks out in a few woods
         e.claimed = true;
         fire_spread_in_ = c.fire_spread_s, fire_spark_in_ = c.fire_spark_s;
         std::vector<std::pair<int, int>> woods;
         for (int y = 0; y < m.height(); ++y)
             for (int x = 0; x < m.width(); ++x)
                 if (wooded(x, y)) woods.push_back({x, y});
-        for (int i = 0; i < 5 && !woods.empty(); ++i) {
+        for (int i = 0; i < c.fire_starts && !woods.empty(); ++i) {
             const auto [x, y] = woods[std::min(woods.size() - 1, size_t(world_rand() * float(woods.size())))];
             kindle(x, y);
         }
@@ -194,10 +196,7 @@ void Sim::tick_fire(WorldEvent& e, float dt) {
     std::erase_if(fires_, [&](Fire& f) {
         if ((f.left -= dt) > 0) return false;
         if (wooded(f.tx, f.ty) && grass) {  // the wood is gone for good
-            map_->set_terrain(f.tx, f.ty, grass);
-            const auto old = std::find_if(edits_.begin(), edits_.end(), [&](const TileEdit& o) { return o.tx == f.tx && o.ty == f.ty; });
-            if (old != edits_.end()) old->code = grass;
-            else edits_.push_back({f.tx, f.ty, grass, new_id()}), ++flooded_tiles_;
+            change_tile({f.tx, f.ty, grass, 0});
             bared = true;
         }
         return true;

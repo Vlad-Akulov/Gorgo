@@ -229,14 +229,7 @@ bool Sim::trade_at(Unit& u, uint32_t id) {
                 emit({Event::Type::PortSale, u.id, u.owner, port_.pos, {}, pay});
                 return true;
             }
-            const bool athenian_grain = athens && u.grain;
-            const int pay = u.cargo * t.port_bronze * (athenian_grain ? 100 + a.port_bonus_pct : 100) / 100 * event_pct(WorldEventKind::MarketDay) / 100;
-            const int got = harbour_fee(sale_pay(u.owner, pay), owner.faction);
-            owner.bronze += double(got);
-            monopoly_cut(u.owner, got);
-            if (u.grain) festival_sale(owner, u.cargo);
-            port_.sold += u.cargo;
-            if (athenian_grain) athens_sale(u.cargo, 0);
+            const int got = city_port_sale(u.owner, u.cargo, u.grain);
             pact_progress(u.owner, PactTask::Cargo, float(u.cargo));
             u.cargo = 0, u.grain = false, u.from = 0;
             emit({Event::Type::PortSale, u.id, u.owner, port_.pos, {}, got});

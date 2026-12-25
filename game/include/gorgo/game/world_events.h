@@ -70,6 +70,7 @@ struct WorldEventConfig {
     float fire_tile_s = 7.0f;    // how long a tile burns
     float fire_spread_s = 2.0f;  // every so often each flame may take each forest beside it ...
     float fire_spread_chance = 0.3f;
+    int fire_starts = 5;         // woods alight when it breaks out
     float fire_spark_s = 6.0f;   // ... and a spark lands near somebody of every side
     int fire_max = 90;           // tiles alight at once
     int fire_dps = 6;

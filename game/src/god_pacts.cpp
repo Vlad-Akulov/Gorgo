@@ -59,12 +59,7 @@ int Sim::pact_most(uint8_t player, const TaskPrice& p) const {
 std::optional<PactTerms> Sim::roll_pact(uint8_t player) {
     if (player >= players_.size()) return std::nullopt;
     const Faction f = players_[player].faction;
-    const auto draw = [&](size_t n) {  // splitmix64, seeded by the match
-        uint64_t z = (pact_rng_ += 0x9E3779B97F4A7C15ull);
-        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
-        z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
-        return size_t((z ^ (z >> 31)) % n);
-    };
+    const auto draw = [&](size_t n) { return size_t(splitmix64(pact_rng_) % n); };
     std::vector<const BoonPrice*> boons;
     for (const BoonPrice& p : kBoonPrices)
         if (p.who == f && this->boon(player, p.boon) + p.step <= p.most) boons.push_back(&p);

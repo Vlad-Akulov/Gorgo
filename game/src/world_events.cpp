@@ -6,13 +6,15 @@
 
 namespace gorgo::game {
 
-float Sim::world_rand() {  // splitmix64: deterministic from the match seed
-    world_rng_ += 0x9E3779B97F4A7C15ull;
-    uint64_t z = world_rng_;
+uint64_t splitmix64(uint64_t& state) {
+    uint64_t z = (state += 0x9E3779B97F4A7C15ull);
     z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
     z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
-    z ^= z >> 31;
-    return float(double(z >> 11) / double(1ull << 53));
+    return z ^ (z >> 31);
+}
+
+float Sim::world_rand() {  // deterministic from the match seed
+    return float(double(splitmix64(world_rng_) >> 11) / double(1ull << 53));
 }
 
 bool Sim::world_event_active(WorldEventKind k) const {
@@ -157,18 +159,13 @@ void Sim::start_world_event(WorldEventKind k, float at_most) {
     if (e.total <= 0) return;
     if (k == WorldEventKind::PoseidonWrath) {
         if (flood_done_) return;  // the rivers are there already
-        e.total = c.flood_warn_s;  // the warning is never cut short
         flood_ = plan_flood();
         if (flood_.empty()) return;
         for (TileEdit& t : flood_) t.id = new_id();
         flood_done_ = true;
     }
-    if (k == WorldEventKind::CirceDraught) e.total = c.circe_warn_s + c.pigs_s;  // never cut short
-    if (k == WorldEventKind::GorgonGaze) e.total = c.gorgon_warn_s + c.gaze_s;
-    if (k == WorldEventKind::DionysusRevel) e.total = c.revel_warn_s + c.revel_s;
-    if (k == WorldEventKind::Wildfire) e.total = c.fire_warn_s + c.fire_s;
-    if (k == WorldEventKind::BoreasWinter) e.total = c.winter_warn_s + c.winter_s;
-    if (k == WorldEventKind::RestlessDead) e.total = c.dead_warn_s + c.dead_s, raise_dead();
+    if (world_event_is_disaster(k)) e.total = world_event_length(k);  // never cut short, warning and all
+    if (k == WorldEventKind::RestlessDead) raise_dead();
     e.left = e.total;
     if (k == WorldEventKind::WolfPack) {
         for (int i = 0; i < c.wolves; ++i) {
