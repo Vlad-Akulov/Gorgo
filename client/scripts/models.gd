@@ -237,6 +237,25 @@ static func unit_entity(kind: int, owner: int) -> String:
 		return ATHENIAN_UNITS[kind]
 	return THEBAN_UNITS.get(kind, "theban_runner")
 
+## The Spartan's Standard that is not planted (objective kind 33): waiting upright at the dock, lying where he fell,
+## or borne on his back. `state` as sim.h Banner: 2 waiting, 3 carried, 4 fallen.
+static func banner(pole: Node3D) -> Node3D:
+	var root := Node3D.new()
+	pole.name = "Pole"
+	root.add_child(pole)
+	return root
+
+
+static func set_banner(root: Node3D, state: int) -> void:
+	var pole := root.get_node_or_null("Pole") as Node3D
+	if pole == null:
+		return
+	root.visible = state >= 2
+	pole.rotation = Vector3(0, 0, PI * 0.47) if state == 4 else Vector3.ZERO
+	pole.position = Vector3(0, 0.25, 0) if state == 4 else (Vector3(0, 0.6, 0) if state == 3 else Vector3.ZERO)
+	pole.scale = Vector3.ONE * (0.7 if state == 3 else 1.0)
+
+
 ## [model, scale] for a building kind (gorgo::game::BuildingKind); the scale fits it to the ground it takes in the game.
 static func building_model(kind: int, owner: int) -> Array:
 	match kind:

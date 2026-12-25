@@ -8,7 +8,7 @@ signal closed
 
 const SPARTA := {
 	"title": "SPARTA: the Hero",
-	"goal": "One hero against two cities, Thebes and Athens, with Corinth trading in the middle. Be first to the Kleos goal shown at the top. If the clock runs out, whoever has the most Kleos wins. Kleos: strip a Theban mine (+3), hold planted Standards (+1 each per 5 s), kill Thebans and their tooth fields.",
+	"goal": "One hero against two cities, Thebes and Athens, with Corinth trading in the middle. Be first to the Kleos goal shown at the top. If the clock runs out, whoever has the most Kleos wins. Kleos: strip a Theban mine (+3), hold planted Standards (+1 each per 4 s), kill Thebans and their tooth fields.",
 	"controls": [
 		["W A S D / Space", "Move / jump"],
 		["Mouse", "Look (if it won't lock, hold it off centre; arrows also turn)"],
@@ -16,7 +16,7 @@ const SPARTA := {
 		["Right click / Shift", "Bash (in mid-air it dashes you forward); hold to block, raise just in time to send shots back"],
 		["Tab", "Next weapon you own"],
 		["R (hold)", "Apollo's golden arrow: it points where a pact or event sends you, else to a trade post"],
-		["E", "Plant a Standard (two at most, 20 m apart)"],
+		["E", "Plant the Standard you carry. Order one at the shop, fetch it at the dock; three up and only you score"],
 		["F", "Go in or out of the Labyrinth at a gate"],
 		["Q", "War cry (roots Thebans near you)"],
 		["T", "Trade: at the Exchange sell, buy upgrades and weapons with the mouse; posts, the dock and Traders buy goods"],
@@ -78,7 +78,7 @@ const ATHENS := {
 
 const THEBES := {
 	"title": "THEBES: the Sown Men",
-	"goal": "Be first to the Kleos goal. Kill the hero (less each time) and his Standards. Finished buildings, units raised, held mines and lit watch-fires score too; replacing losses does not. With all three watch-fires lit, nobody else earns Kleos. At time the most Kleos wins.",
+	"goal": "Be first to the Kleos goal. Kill the hero (less each time) and take his Standards by holding their ground. Finished buildings, units raised, held mines and lit watch-fires score too; replacing losses does not. With all three watch-fires lit, nobody else earns Kleos. At time the most Kleos wins.",
 	"controls": [
 		["Left click / drag", "Select a unit, or drag a box; double-click: all of that kind"],
 		["Right click", "Move, attack or set to work. On a Trader: fighters escort it"],

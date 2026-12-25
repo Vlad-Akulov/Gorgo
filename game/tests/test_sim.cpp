@@ -131,10 +131,19 @@ TEST(sim_hero_can_plant_but_not_too_many_or_too_close) {
     in.buttons = kBtnPlant;
     s.set_hero_input(sp, in);
     run(s, 0.1);
+    CHECK_EQ(standards(), 0);  // he has none with him: they are ordered and collected
+    in.buttons = 0;
+    s.set_hero_input(sp, in);
+    run(s, 0.1);
+    s.give_standard_for_tests(sp);
+    in.buttons = kBtnPlant;
+    s.set_hero_input(sp, in);
+    run(s, 0.1);
     CHECK_EQ(standards(), 1);
     in.buttons = 0;
     s.set_hero_input(sp, in);
     run(s, 0.1);
+    s.give_standard_for_tests(sp);
     in.buttons = kBtnPlant;  // pressed again in the same spot, cooling down
     s.set_hero_input(sp, in);
     run(s, 0.1);

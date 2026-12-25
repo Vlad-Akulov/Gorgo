@@ -30,7 +30,7 @@ const GOD_ACTS := {
 	19: "The earth heaves: a crag is rising", 20: "The gods loose a river", 21: "The gods cleave the mountain", 22: "The gods turn the Labyrinth", 23: "The gods are opening the ground: clear the circle",
 	17: "A whisper sounds in the Labyrinth", 18: "A whisper sounds in the Labyrinth",
 }
-const MAX_HP := {"unit1": 40, "unit2": 60, "unit3": 400, "unit4": 40, "unit5": 30, "unit6": 80, "unit7": 60, "unit8": 240, "unit9": 320, "unit10": 200, "unit11": 110, "farm": 500, "field": 500, "sawmill": 500, "standard": 400, "tower": 600, "hero": 100}
+const MAX_HP := {"unit1": 40, "unit2": 60, "unit3": 400, "unit4": 40, "unit5": 30, "unit6": 80, "unit7": 60, "unit8": 240, "unit9": 320, "unit10": 200, "unit11": 110, "farm": 500, "field": 500, "sawmill": 500, "standard": 500, "tower": 600, "hero": 100}
 const KIND_RADIUS := {9: 0.5, 1: 0.4, 2: 0.55, 3: 0.8, 4: 0.4, 5: 0.4, 6: 0.5, 7: 0.45, 8: 0.5, 11: 0.4}
 const OWN_COLOR := Color(0.62, 0.35, 0.85)
 const ENEMY_COLOR := Color(0.85, 0.15, 0.12)
@@ -900,6 +900,13 @@ func _update_trade_marks(w: Dictionary) -> void:
 				Landmarks.set_post_stock(_trade_marks[key], int(o[5]))
 			10:  # the Gods' Giant: a tall red pillar (no hero or unit can hurt it)
 				_trade_mark(key, Color(1.0, 0.35, 0.2), 3.0, 12.0, at, "gods_giant")
+			33:  # a Standard not yet planted: at the dock, on his back, or lying where he fell
+				if int(o[5]) != 1:  # (planted: its building row draws it)
+					if not _trade_marks.has(key):
+						_trade_marks[key] = Models.banner(_make_model("lambda_standard", ENEMY_COLOR))
+						add_child(_trade_marks[key])
+					(_trade_marks[key] as Node3D).position = Vector3(at.x, _gy(at.x, at.y), at.y)
+					Models.set_banner(_trade_marks[key], int(o[5]))
 			26:  # the Argo's star: a tall gold shaft, to be stood on or kept clear
 				_trade_mark("obj%d" % int(o[0]), Color(1.0, 0.85, 0.3), 0.7, 12.0, at)
 			6:  # a Theban beacon: lit by four fighters standing at it, put out by a lone hero

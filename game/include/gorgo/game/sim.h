@@ -439,6 +439,8 @@ struct Hero {
 struct Building {
     uint32_t id = 0;
     BuildingKind kind = BuildingKind::Standard;
+    float held = 0;  // Standard: seconds a foe has held its ground (hp shows what is left)
+    uint32_t row = 0;  // Standard: its objective row's id, which every seat is sent
     Faction faction = Faction::None;
     uint8_t owner = 0;
     Vec2 pos;
@@ -469,7 +471,15 @@ struct Node {
     bool ore = false;              // a raw adamantium ore dug up here, waiting for a Theban Trader
 };
 
+// Where the Spartan's next Standard is: ordered at the counter, landed at the dock, carried, or dropped where he fell.
+enum class Banner : uint8_t { None = 0, Coming = 1, Waiting = 2, Carried = 3, Fallen = 4 };
+
 struct Player {
+    Banner banner = Banner::None;
+    Vec2 banner_at;          // where it waits or lies
+    float banner_left = 0;   // Coming: seconds to the dock; Fallen: seconds before it is lost
+    float banner_held = 0;   // Fallen: how long a foe has stood over it
+    uint32_t banner_id = 0;  // its row id on the wire
     uint8_t index = 0;
     Faction faction = Faction::None;
     std::string name;
@@ -624,6 +634,8 @@ public:
     const std::map<uint32_t, Node>& nodes() const { return nodes_; }
     int kleos(Faction f) const { return kleos_[size_t(f)]; }
     CommandResult deal_reply_for_tests(uint8_t player, bool accept) { return deal_reply(player, accept); }
+    void give_standard_for_tests(uint8_t player) { players_[player].banner = Banner::Carried, players_[player].banner_id = new_id(); }
+    void give_drachma_for_tests(uint8_t player, double n) { players_[player].drachma = n; }
     void add_kleos_for_tests(Faction f, int n) { add_kleos(f, n); }
     int kleos_from(Faction f, KleosFrom from) const { return kleos_from_[size_t(f)][size_t(from)]; }
     int events_won(Faction f) const { return events_won_[size_t(f)]; }
@@ -966,6 +978,8 @@ private:
     float drum_strength(const Unit& u) const;  // how much of the drummers' bonus it has: 0 with none near
     void bash_hit(Hero& h);
     void plant_standard(Hero& h);
+    void tick_standards(float dt);
+    bool foe_holds(uint8_t owner, Vec2 at, float radius, uint8_t& who) const;
     void use_portal(Hero& h);
     void init_trade();
     void tick_trader(Unit& u);
@@ -1150,6 +1164,8 @@ private:
 
 public:
     bool all_fires_lit() const;
+    bool all_standards_up() const;
+    CommandResult order_standard(uint8_t player, bool present);
     void light_beacon_for_tests(size_t i) { beacons_.at(i).lit = true; }
 
 private:

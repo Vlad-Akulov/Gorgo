@@ -641,6 +641,7 @@ void Sim::tick() {
     tick_units(dt);
     tick_status(dt);
     const bool swine = pigs();  // nobody works, keeps watch or takes a mine as a pig
+    tick_standards(dt);
     if (!swine) tick_buildings(dt), tick_mines(dt);
     tick_trade(dt);
     tick_objectives(dt);
@@ -677,7 +678,9 @@ void Sim::refresh_blocks() {
 }
 
 void Sim::add_kleos(Faction f, int amount, KleosFrom from) {
-    if (amount > 0 && f != Faction::Thebes && all_fires_lit()) return;  // the three fires: nobody else earns
+    // All three watch-fires lit: only Thebes earn. All three Standards up: only Sparta does. Both at once cancel.
+    const bool fires = all_fires_lit(), banners = all_standards_up();
+    if (amount > 0 && fires != banners && f != (fires ? Faction::Thebes : Faction::Sparta)) return;
     kleos_[size_t(f)] += amount;
     kleos_from_[size_t(f)][size_t(from)] += amount;
 }
@@ -968,7 +971,7 @@ void Sim::bash_hit(Hero& h) {
 
 void Sim::plant_standard(Hero& h) {
     Player& p = players_[h.owner];
-    if (h.plant_cd > 0 || p.standards >= kMaxStandards) return;
+    if (h.plant_cd > 0 || p.banner != Banner::Carried || p.standards >= kMaxStandards) return;
     if (!map_->walkable(h.pos)) return;
     for (auto& [id, b] : buildings_)
         if (b.kind == BuildingKind::Standard && distance(b.pos, h.pos) < kStandardSpacing) return;
@@ -984,6 +987,8 @@ void Sim::plant_standard(Hero& h) {
     for (const Player& q : players_)  // a Standard is an act of war on the cities; it claims nothing of Corinth's
         if (q.faction != Faction::Merchants) provoke(q.index, h.owner);
     ++p.standards;
+    p.banner = Banner::None;
+    b.row = new_id();
     emit({Event::Type::StandardPlanted, b.id, h.owner, b.pos, {}, 0});
     buildings_[b.id] = b;
 }
@@ -1048,29 +1053,18 @@ void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
 void Sim::damage_building(Building& b, int amount, uint8_t attacker_player) {
     if (b.hp <= 0 || friendly(attacker_player, b.owner)) return;
     provoke(b.owner, attacker_player);
-    if (b.kind == BuildingKind::Standard && attacker_player < players_.size() && doctrine_of(attacker_player) == 2) {  // Sappers
-        const int heavy = amount * config_.doctrine.sapper_standard_pct / 100;
-        players_[attacker_player].doctrine_tally += float(std::max(0, std::min(heavy, b.hp) - amount));
-        amount = heavy;
-    }
+    if (b.kind == BuildingKind::Standard) return;  // not struck down: taken, by holding its ground (standard.cpp)
     b.hp -= amount;
     b.hurt = 0.15f;
     emit({Event::Type::Hit, b.id, attacker_player, b.pos, {}, amount});
     if (b.hp > 0) return;
-    if (b.kind == BuildingKind::Standard) {
-        if (b.owner < players_.size()) players_[b.owner].standards = std::max(0, players_[b.owner].standards - 1);
-        add_kleos(Faction::Thebes, kKleosStandardKill);
-        pact_progress(attacker_player, PactTask::Standards);
-        emit({Event::Type::StandardLost, b.id, b.owner, b.pos, {}, 0});
-    } else {
-        if ((b.kind == BuildingKind::Farm || b.kind == BuildingKind::Workshop) && attacker_player < players_.size() && players_[attacker_player].faction == Faction::Sparta) {
-            // The hero plunders what was stored: Grain and Arms become goods, to sell at the Exchange or back to a Theban Trader.
-            Player& sp = players_[attacker_player];
-            sp.goods = std::min(config_.trade.goods_cap, sp.goods + b.stock + b.input / 2);
-        }
-        add_kleos(Faction::Sparta, kKleosToothFieldKill);
-        emit({Event::Type::Kill, b.id, attacker_player, b.pos, {}, 100 + int(b.kind)});
+    if ((b.kind == BuildingKind::Farm || b.kind == BuildingKind::Workshop) && attacker_player < players_.size() && players_[attacker_player].faction == Faction::Sparta) {
+        // The hero plunders what was stored: Grain and Arms become goods, to sell at the Exchange or back to a Theban Trader.
+        Player& sp = players_[attacker_player];
+        sp.goods = std::min(config_.trade.goods_cap, sp.goods + b.stock + b.input / 2);
     }
+    add_kleos(Faction::Sparta, kKleosToothFieldKill);
+    emit({Event::Type::Kill, b.id, attacker_player, b.pos, {}, 100 + int(b.kind)});
 }
 
 bool Sim::hurt_hero(uint32_t hero_id, int amount, int kleos_pct) {

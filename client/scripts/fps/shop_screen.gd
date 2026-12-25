@@ -478,6 +478,12 @@ func _buying(me: Dictionary, shop: Dictionary) -> VBoxContainer:
 	var again := _button("Three other weapons   %d Drachma" % roll, func() -> void: _send([{"t": "cmd", "type": "buy", "item": 24}]), not open_now or purse < roll)  # weapons.h kRerollItem
 	again.name = "Reroll"
 	foot.add_child(again)
+	var banners := int(me.get("standards", 0))  # bits 0-1 planted, bits 2-4 where the next one is (sim.h Banner)
+	var at_hand: int = (banners >> 2) & 7
+	var say: String = "Order a Standard   40 Drachma" if at_hand == 0 else ["", "Your Standard is on its way", "Your Standard waits at the dock", "You carry a Standard", "Your Standard lies out there"][at_hand]
+	var flag := _button(say, func() -> void: _send([{"t": "cmd", "type": "buy", "item": 25}]), not open_now or at_hand != 0 or banners & 3 == 3 or purse < 40)  # weapons.h kStandardItem
+	flag.name = "Standard"
+	foot.add_child(flag)
 	if season >= 4:
 		var loot := _button("Loot the till (%d)" % int(shop.get("till", 0)), func() -> void: _send([{"t": "cmd", "type": "loot"}]), not open_now or int(shop.get("till", 0)) <= 0)
 		loot.name = "Loot"

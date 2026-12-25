@@ -12,6 +12,7 @@ const WOLF_EVENT := 1
 const FAIR_EVENT := 8
 const RELIC_KIND := 2  # o[4] is 1 while he carries it
 const POST_KIND := 4
+const BANNER_KIND := 33  # o[5] 2 waiting at the dock, 4 fallen; o[6] the seat
 
 
 ## [{key, at, name}] for what `player`, a Spartan, is being sent to now. Watch-fires count only while he has cause to
@@ -26,6 +27,8 @@ static func spartan(w: Dictionary, player: int) -> Array:
 		var at := Vector2(float(o[2]), float(o[3]))
 		if kind == WORK_KIND and int(o[6]) == player:
 			out.append({"key": "work%d" % int(o[0]), "at": at, "name": "your great work's shrine"})
+		elif kind == BANNER_KIND and int(o[6]) == player and int(o[5]) in [2, 4]:
+			out.append({"key": "banner%d" % int(o[0]), "at": at, "name": "your Standard at the dock" if int(o[5]) == 2 else "your fallen Standard"})
 		elif kind == EVENT_KIND and int(o[5]) == STAR_EVENT:
 			out.append({"key": "star%d" % int(o[0]), "at": at, "name": "the moonstone"})
 		elif kind == BEACON_KIND:
@@ -57,7 +60,7 @@ static func sought(w: Dictionary, player: int, from: Vector2) -> Dictionary:
 			passing = {"at": at, "name": "the fair at the port"}
 		elif kind == POST_KIND and (post.is_empty() or from.distance_to(at) < from.distance_to(post.at)):
 			post = {"at": at, "name": "the nearest trade post"}
-	for first: String in ["work", "relic", "star", "fire"]:
+	for first: String in ["work", "relic", "banner", "star", "fire"]:
 		var best := {}
 		for s: Dictionary in named:
 			if str(s.key).begins_with(first) and (best.is_empty() or from.distance_to(s.at) < from.distance_to(best.at)):

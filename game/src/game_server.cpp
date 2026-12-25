@@ -510,6 +510,35 @@ void GameServer::publish() {
         s.pack(out);
         upsert(bc.id, kTypeObjective, buf, kNodeStateSize, bc.pos, 0, Faction::None);
     }
+    for (uint8_t i = 0; i < sim_->player_count(); ++i) {  // a Standard not yet planted
+        const Player& sp = *sim_->player(i);
+        if (sp.banner == Banner::None || sp.banner == Banner::Coming) continue;
+        Vec2 at = sp.banner_at;
+        if (sp.banner == Banner::Carried) {
+            const auto hh = sim_->heroes().find(sp.hero);
+            if (hh == sim_->heroes().end()) continue;
+            at = hh->second.pos;
+        }
+        NodeState s;
+        s.x_cm = to_cm(at.x), s.y_cm = to_cm(at.y);
+        s.owner = kObjBanner;
+        s.progress = uint8_t(std::clamp(int(sp.banner_held / 6.0f * 100.0f), 0, 100));
+        s.reserved[0] = uint8_t(sp.banner);
+        s.reserved[1] = i;
+        s.pack(out);
+        upsert(sp.banner_id, kTypeObjective, buf, kNodeStateSize, at, 0, Faction::None);
+    }
+    for (const auto& [id, b] : sim_->buildings()) {  // planted ones: like the watch-fires, everyone knows where
+        if (b.kind != BuildingKind::Standard || b.hp <= 0) continue;
+        NodeState s;
+        s.x_cm = to_cm(b.pos.x), s.y_cm = to_cm(b.pos.y);
+        s.owner = kObjBanner;
+        s.progress = uint8_t(std::clamp(int(b.held / 6.0f * 100.0f), 0, 100));
+        s.reserved[0] = 1;
+        s.reserved[1] = b.owner;
+        s.pack(out);
+        upsert(b.row, kTypeObjective, buf, kNodeStateSize, b.pos, 0, Faction::None);
+    }
     for (const Sim::Giant& gt : sim_->giants()) {  // the Giant: kind 10, progress = time left percent, reserved[0] = 1 when hunting
         NodeState s;
         s.x_cm = to_cm(gt.pos.x), s.y_cm = to_cm(gt.pos.y);
@@ -716,6 +745,8 @@ void GameServer::publish() {
         s.faction = uint8_t(p->faction);
         s.seat = i;
         s.standards = uint8_t(p->standards);
+        if (p->faction == Faction::Sparta)  // bits 0-1 planted, bits 2-4 the next one (Banner)
+            s.standards = uint8_t((p->standards & 3) | (uint8_t(p->banner) << 2));
         s.goods = uint8_t(std::clamp(p->goods, 0, 255));
         s.adamant = uint8_t(std::clamp(p->adamant, 0, 255));
         s.pelts = uint8_t(p->faction == Faction::Sparta ? std::clamp(p->pelts, 0, 255) : std::min(p->pelts, 15) | std::min(p->gear, 15) << 4);
