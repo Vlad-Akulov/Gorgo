@@ -69,5 +69,31 @@ func _initialize() -> void:
 	if not s._last_play.has("fireburst") or not s._last_play.has("thud"):
 		failures += 1
 		print("FAIL: fire and javelin landing ", s._last_play.keys())
+	# The newer features: yours and another's, the watch-fire put out, the Standard's row, the Labyrinth's two rooms.
+	net.me_player = 1
+	for step in [[{"type": "blessing", "b": 1, "value": 2}, "bless_apollo"], [{"type": "riddle", "b": 1, "value": 0}, "riddle"],
+			[{"type": "riddle", "b": 2, "value": 0}, "riddle_lost"], [{"type": "scenery", "b": 1, "value": 1 | (8 << 4)}, "watchtower"],
+			[{"type": "scenery", "b": 1, "value": 5}, ""], [{"type": "mine_changed", "value": 2}, "snuff"], [{"type": "mine_changed", "value": 1}, ""]]:
+		s._last_play.clear()
+		s._chimed = -100000
+		s._on_event(step[0])
+		if s._last_play.keys() != ([step[1]] if step[1] != "" else []):
+			failures += 1
+			print("FAIL: ", step[0], " sounded ", s._last_play.keys())
+	s._forget_match()
+	var rows := [  # [objective rows of one world, what it should sound]
+		[[], ""], [[[9, 33, 0.0, 0.0, 0, 2, 1]], "standard_dock"], [[[9, 33, 0.0, 0.0, 0, 3, 1]], ""], [[[9, 33, 0.0, 0.0, 0, 4, 1]], "standard_fall"],
+		[[[5, 35, 0.0, 0.0, 0, 0, 0], [6, 36, 0.0, 0.0, 0, 0, 0]], ""], [[[5, 35, 0.0, 0.0, 0, 1, 0], [6, 36, 0.0, 0.0, 0, 0, 0]], "altar_gift"],
+		[[[6, 36, 0.0, 0.0, 0, 3, 0]], "race_stone"], [[[6, 36, 0.0, 0.0, 0, 5, 1]], "race_touch"], [[[6, 36, 0.0, 0.0, 0, 0, 0]], "race_fail"],
+		[[[6, 36, 0.0, 0.0, 0, 10, 8]], "race_won"]]
+	for step in rows:
+		tick += 1
+		s._last_play.clear()
+		net.render_world = {"tick": tick, "objectives": step[0], "units": []}
+		s._on_world()
+		var heard: Array = s._last_play.keys().filter(func(n: String) -> bool: return n.begins_with("standard") or n.begins_with("race") or n.begins_with("altar"))
+		if heard != ([step[1]] if step[1] != "" else []):
+			failures += 1
+			print("FAIL: rows ", step[0], " sounded ", heard)
 	print("sfx: ", s.NAMES.size(), " sounds built, failures ", failures)
 	quit(1 if failures > 0 else 0)
