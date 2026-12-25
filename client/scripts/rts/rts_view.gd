@@ -873,11 +873,10 @@ func _update_trade_marks(w: Dictionary) -> void:
 				var bk := FpsModels.beast_kind(o)
 				var model: String = FpsModels.BEAST_MODELS[bk]
 				var mark_key := "%s_%d" % [key, bk]
-				_trade_mark(mark_key, Color(0.9, 0.3, 0.25), 0.3 if bk == 10 else 0.8, 0.9 if bk == 10 else 1.6, at, model, bk != 4 and not w.get("shoved", {}).has(int(o[0])))
-				Shade.dress((_trade_marks[mark_key] as Node3D).get_child(0), FpsModels.is_shade(o))
-				if bk == 10:
+				_trade_mark(mark_key, Color(0.9, 0.3, 0.25), 0.3 if bk >= 10 else 0.8, 0.9 if bk >= 10 else 1.6, at, model, bk != 4 and not w.get("shoved", {}).has(int(o[0])))
+				if bk == 10 or bk == 11:
 					((_trade_marks[mark_key] as Node3D).get_child(0) as Node3D).set_meta("state", (int(o[5]) >> 2) & 3)
-				elif bk >= 8:  # a flier rides at the height the server gives it
+				elif bk == 8 or bk == 9:  # a flier rides at the height the server gives it
 					((_trade_marks[mark_key] as Node3D).get_child(0) as Node3D).set_meta("alt", FpsModels.FLIGHT_HEIGHT[(int(o[5]) >> 2) & 3])
 				key = "%s_%d" % [key, bk]
 				(_trade_marks[key] as Node3D).visible = (int(o[5]) & 1) == 0

@@ -1,7 +1,7 @@
 extends Object
-## The weak risen dead (the restless dead, and the soldiers Dragon's Teeth brings up) are shades: the same body, seen
-## through, pale at the edges, its feet gone to mist, swaying where it stands. The Labyrinth's and the dens' Spartoi
-## are solid bone and stay as they are.
+## Soldiers risen as shades (Dragon's Teeth) keep their own body, so a side can tell what each is, and are painted as
+## the restless dead are (monster_shade, tools/assets/blender/shade.py): dark as night, burning magenta at the edges,
+## the feet gone to mist, swaying where it stands. The Labyrinth's and the dens' Spartoi are bone and stay as they are.
 
 const CODE := """
 shader_type spatial;
@@ -15,8 +15,8 @@ void vertex() {
 }
 void fragment() {
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 1.5);
-	ALBEDO = mix(vec3(0.30, 0.55, 0.68), vec3(0.85, 0.98, 1.0), rim);
-	ALPHA = mix(0.30, 0.85, rim) * mix(0.15, 1.0, smoothstep(0.0, 0.9, high));
+	ALBEDO = mix(vec3(0.16, 0.02, 0.22), vec3(1.0, 0.12, 0.6), rim);
+	ALPHA = mix(0.80, 1.0, rim) * mix(0.15, 1.0, smoothstep(0.0, 0.9, high));
 }
 """
 

@@ -52,7 +52,7 @@ static func make(entity: String, fallback: Callable) -> Node3D:
 const HydraRig := preload("res://scripts/hydra_rig.gd")
 const MonsterRig := preload("res://scripts/monster_rig.gd")
 const SkinnedMonster := preload("res://scripts/skinned_monster.gd")
-const BEAST_MODELS := ["calydonian_boar", "wolf_pack_wolf", "nemean_lion", "lycaon_werewolf", "lernaean_hydra_small", "monster_chimera", "monster_manticore", "monster_cyclops", "monster_harpy", "monster_griffin", "monster_spartos"]
+const BEAST_MODELS := ["calydonian_boar", "wolf_pack_wolf", "nemean_lion", "lycaon_werewolf", "lernaean_hydra_small", "monster_chimera", "monster_manticore", "monster_cyclops", "monster_harpy", "monster_griffin", "monster_spartos", "monster_shade"]
 const FLIGHT_HEIGHT := [0.0, 1.2, 2.5, 4.0]  # kFlightHeight (objectives.h)
 ## The long-bodied beasts by their number in BEAST_MODELS: half length and half width of what stands on the ground.
 const BEAST_SPANS := {0: Vector2(1.0, 0.5), 1: Vector2(0.8, 0.35), 2: Vector2(1.2, 0.5), 4: Vector2(1.3, 0.9),
@@ -64,12 +64,12 @@ static func beast_kind(o: Array) -> int:
 	if (int(o[6]) & 128) != 0:
 		return 4
 	if is_shade(o):
-		return 10  # one of the restless dead: a Spartos in all but looks
+		return 11  # one of the restless dead: its own shape, a Spartos in how it moves
 	var past := int(o[5]) >> 4  # the kinds after the Hydra
 	return past if past > 4 and past < BEAST_MODELS.size() else (int(o[6]) >> 1) & 3
 
 
-## One of the restless dead (schema.h kWireShade): drawn see-through (shade.gd).
+## One of the restless dead (schema.h kWireShade).
 static func is_shade(o: Array) -> bool:
 	return (int(o[6]) & 128) == 0 and int(o[5]) >> 4 == 11
 
