@@ -81,6 +81,7 @@ private:
     const GameMap* below_map_ = nullptr;        // the walls the route was found on: they move
     void think_thebes(Sim& sim, uint8_t player);
     void break_fires(Sim& sim, uint8_t player);
+    void break_standards(Sim& sim, uint8_t player);
     void think_gods(Sim& sim, uint8_t player);
     void think_merchants(Sim& sim, uint8_t player);
     static bool pact_wants(const Sim& sim, uint8_t player, PactTask task);  // it has a pact under way for this
@@ -141,7 +142,7 @@ private:
     std::map<uint32_t, std::set<uint32_t>> beacon_squads_;  // beacon id -> units sent to hold it
     std::set<uint32_t> dispatched_;  // Theban units already sent out
     // Spartan errands: the systems beyond fighting (shop, goods, shrines, beasts, relic, riddle, trade posts).
-    enum class Errand : uint8_t { None, Shop, Shrine, Beast, Relic, Deliver, Stone, Post, Beacon, Star, Delve, Raid };
+    enum class Errand : uint8_t { None, Shop, Shrine, Beast, Relic, Deliver, Stone, Post, Beacon, Star, Delve, Raid, Banner };
     struct Plan { Errand kind = Errand::None; Vec2 pos; float reach = 3.0f; uint32_t id = 0; };
     Plan choose_errand(const Sim& sim, uint8_t player, const Hero& h) const;
     void shop_actions(Sim& sim, uint8_t player);

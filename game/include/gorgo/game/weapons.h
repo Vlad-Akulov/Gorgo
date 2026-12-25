@@ -17,6 +17,7 @@ inline constexpr int kWeaponBases = 6, kWeaponEffects = 8;  // eight is all a we
 inline constexpr int kWeaponOffers = 3;   // weapons for sale per match, bought with item ids kWeaponItemBase + slot
 inline constexpr uint32_t kWeaponItemBase = 21;
 inline constexpr uint32_t kRerollItem = 24;  // bought at the counter like a weapon: replaces all three offers
+inline constexpr uint32_t kStandardItem = 25;  // ordered at the counter, collected at the dock
 // Not for sale: a fallen Spartan picks where to stand up (items kSpawnItemBase + 0..3: home, the port, the Exchange,
 // the edge of the map).
 inline constexpr uint32_t kSpawnItemBase = 31;

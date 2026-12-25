@@ -179,6 +179,7 @@ Loaded carts, sacks on porters' backs, spears and logs at a Workshop: could you 
 - A result card says who won, and a rematch starts clean.
 - **Space** looks where you are being attacked; double-click selects every unit of a kind.
 - The Spartan's death screen says what you dropped, and a Standard being torn down says so.
+- The Spartan's Standard is ordered at the shop, fetched at the dock and planted with E; foes take it by holding its ground, and with three standing only Sparta scores (docs/features/standards.md).
 
 ## Random events
 

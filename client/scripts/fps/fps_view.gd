@@ -686,7 +686,7 @@ func _build_hud() -> void:
 	if not _args.has("nointro"):
 		_intro = IntroBanner.make("You are the Spartan. Win by earning Kleos.", [
 			"Find a Theban mine (their guards gather there) and stand beside it for 4 s: strips it, +3 Kleos.",
-			"Press E to plant a Standard: it earns +1 Kleos every 5 s while it stands.",
+			"Order a Standard at the shop, collect it at the dock and plant it with E: +1 Kleos every 4 s until foes hold its ground.",
 			"Left click throws your javelin; right click bashes. Bash a Shieldwall to turn its back to you, then throw.",
 			"Hunt beasts for pelts and sell them at the Exchange (striped stalls): press T there. A city that wants them may let you by and pays half again, but its spearmen get the gear.",
 			"Press ` (left of 1) for Relations: bot cities start as your enemies; your weapons pass friends by.",
@@ -910,7 +910,7 @@ func _on_world() -> void:
 			node.scale = Vector3.ONE * float(look[1])
 			Models.dress(node, look[0])
 			return node)
-		e["max_hp"] = 400 if kind == 1 else (600 if kind == 3 else 500)
+		e["max_hp"] = 600 if kind == 3 else 500
 		if int(b[3]) < int(e.get("hp_seen", 0)):
 			e["hurt_ms"] = Time.get_ticks_msec()
 		e["hp_seen"] = int(b[3])
@@ -1411,6 +1411,14 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 				if _maze != null:
 					_maze.set_exit(Vector3(pos.x, 0, pos.z), int(o[5]) == 0)
 				continue
+			33:  # a Standard not yet planted: waiting at the dock or lying where he fell (his own on his back he cannot see)
+				if int(o[5]) == 1:
+					continue  # (planted: its building row draws it)
+				e = _ensure(id, "banner", func() -> Node3D: return Models.banner(FpsModels.make("lambda_standard", FpsModels.standard_placeholder)))
+				_set_target(e, pos, 0.0, 100, false)
+				Models.set_banner(e["node"], int(o[5]))
+				if int(o[5]) == 3:
+					(e["node"] as Node3D).visible = false
 			26:  # the Argo's star: a gold shaft of light on the ground it hangs over
 				e = _ensure(id, "argostar", _make_star)
 				_set_target(e, pos, 0.0, 100, false)
@@ -1446,7 +1454,8 @@ func _update_hud(mine: Array) -> void:
 	_score_label.text = UiKit.score_line(mt, Net.FACTION_SPARTA, 0)  # (the clock line names the goal)
 	var left := int(mt.get("left", 0))
 	_clock_label.text = "%d:%02d     first to %d Kleos" % [left / 60, left % 60, goal]
-	_standards_label.text = "Standards  %d / 2" % int(me.get("standards", 0))
+	var banners := int(me.get("standards", 0))  # bits 0-1 planted, bits 2-4 where the next one is (sim.h Banner)
+	_standards_label.text = "Standards  %d / 3%s" % [banners & 3, ["" if banners & 3 == 3 else "  (order at the shop)", "  (one is on its way)", "  (one waits at the dock)", "  (one in hand: E plants)", "  (one lies where you fell)"][(banners >> 2) & 7]]
 	_doctrine_label.text = doctrine_warning(int(mt.get("doctrine", 0)))
 	var hp := 0
 	var flags := 0

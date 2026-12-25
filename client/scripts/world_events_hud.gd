@@ -69,6 +69,8 @@ var _fires: Label  # the standing line while all the watch-fires burn
 var _sites_said := {}
 const Sites := preload("res://scripts/sites.gd")
 var fires_lit := false
+var banners_up := false  # all three Standards planted: only the Spartan earns
+var _banner_state := -1  # where the Spartan's next Standard is, to say so when it changes
 var _icon: Button    # the event's symbol; its pop-up says what it is and what your seat can do about it
 var _about := {}     # what that pop-up says
 var warning_up := false  # a god power's warning is on screen (god_fx.gd): only urgent news shows beside it
@@ -709,6 +711,29 @@ func _watch_works(w: Dictionary) -> void:
 			_say("%s has finished %s: %s" % [side, WORKS[boon][0], WORKS[boon][1]], Color(1.0, 0.45, 0.35), URGENT)
 
 
+func _watch_standards(objectives: Array) -> void:
+	var f := int(Net.me_faction)
+	var up := 0
+	for o in objectives:
+		if int(o[1]) == 33 and int(o[5]) == 1:
+			up += 1
+	if (up >= 3) != banners_up:
+		banners_up = up >= 3
+		if banners_up:
+			Sfx.play("event_horn", null, 3.0)
+			_say("ALL THREE STANDARDS STAND: only you earn Kleos until one is taken" if f == Net.FACTION_SPARTA else "ALL THREE STANDARDS STAND: only Sparta earns Kleos until one is taken", Color(1.0, 0.45, 0.3), URGENT)
+		else:
+			_say("A Standard is down: everyone earns Kleos again", Color(1.0, 0.85, 0.45), URGENT)
+	if f != Net.FACTION_SPARTA:
+		return
+	var me = Net.world.get("me", null)
+	if not me is Dictionary:
+		return
+	var state := (int(me.get("standards", 0)) >> 2) & 7
+	if state != _banner_state and _banner_state >= 0 and state > 0:
+		_say(["", "Your Standard is on its way to the dock", "Your Standard has landed at the dock", "You take up your Standard: E plants it", "Your Standard lies where you fell"][state], Color(1.0, 0.75, 0.5))
+	_banner_state = state
+
 func _watch_fires(w: Dictionary) -> void:
 	var objectives: Array = w.get("objectives", [])
 	if objectives.is_empty():
@@ -720,6 +745,7 @@ func _watch_fires(w: Dictionary) -> void:
 			total += 1
 			if int(o[5]) == 1:
 				lit.append(Vector2(float(o[2]), float(o[3])))
+	_watch_standards(objectives)
 	var all := total > 0 and lit.size() == total
 	var f := int(Net.me_faction)
 	if all != fires_lit:

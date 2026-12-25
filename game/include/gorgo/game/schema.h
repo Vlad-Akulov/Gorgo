@@ -52,6 +52,9 @@ inline constexpr uint8_t kObjTrap = 25;  // Labyrinth: a trap room's middle, pro
 // A Hydra's head: x, y = where it hangs, or where its blow or fire is going while it winds up and strikes;
 // progress = its health percent (0 = cut off), reserved[0] = which of the five (8 = burnt shut), reserved[1] = 1 winding up, 2 just struck.
 inline constexpr uint8_t kObjHydraHead = 27;
+// The Spartan's Standards: reserved[0] = 1 planted, else Banner (2 waiting at the dock, 3 carried, 4 fallen),
+// reserved[1] = the seat, progress = percent taken.
+inline constexpr uint8_t kObjBanner = 33;
 inline constexpr uint8_t kObjFlood = 28;  // ground a river is about to take: x, y = the tile's middle, progress = warning left percent
 inline constexpr uint8_t kObjWork = 29;  // the site of a great work under way: progress = percent done, reserved[0] = PactTask, reserved[1] = the seat
 inline constexpr uint8_t kObjFire = 30;  // a tile the wildfire has alight

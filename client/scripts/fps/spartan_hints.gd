@@ -101,7 +101,7 @@ func _ready() -> void:
 	_objective = Label.new()
 	_objective.add_theme_font_size_override("font_size", 14)
 	_objective.add_theme_color_override("font_color", Color(0.95, 0.95, 1))
-	_objective.text = "Shrines: stand 6 s\nStrip Theban mines: 4 s\nPlant Standards: E\nTrade at the striped stalls: T\nLit Theban fire: stand alone in the ring\nEsc: help"
+	_objective.text = "Shrines: stand 6 s\nStrip Theban mines: 4 s\nStandards: order, fetch, E\nTrade at the striped stalls: T\nLit Theban fire: stand alone in the ring\nEsc: help"
 	panel.add_child(_objective)
 	_abilities = Label.new()
 	_abilities.position = Vector2(24, 560)
@@ -334,8 +334,8 @@ func _process(dt: float) -> void:
 		pass  # shops, Standards and mines are all up on the surface
 	elif _shop_valid and int(me.get("drachma", 0)) >= 40 and bool(shop.get("open", true)):
 		prompt = _idle_hint("shop", "You have %d Drachma: spend it at the SHOP (the Corinthian Exchange, %s)" % [int(me.get("drachma", 0)), _way(_shop_t)])
-	elif int(me.get("standards", 0)) < 2:
-		prompt = _idle_hint("standard", "Press E to plant a Standard" + ("   |   mines sit where Theban guards gather" if best != null else ""))
+	elif (int(me.get("standards", 0)) >> 2) & 7 == 3:  # one in hand
+		prompt = _idle_hint("standard", "Press E to plant your Standard" + ("   |   mines sit where Theban guards gather" if best != null else ""))
 	elif best != null:
 		prompt = _idle_hint("mine", "Explore for a Theban mine: guards gather around them")
 	var haul := []  # what is waiting to be sold: say which way the buyers are

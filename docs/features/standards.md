@@ -1,0 +1,16 @@
+# The Spartan's Standard
+
+1. **Order** it at the shop (40 Drachma). It lands at the dock 25 s later.
+2. **Fetch** it: walk up to it at the dock. He carries one at a time. Apollo's golden arrow points there.
+3. **Plant** it with E. It earns 1 Kleos every 4 s while it stands. At most three, 40 m apart.
+4. **All three standing:** only Sparta earns Kleos until one is taken (as with the three watch-fires; both at once cancel).
+
+It cannot be struck down. Any foe's fighter **holding its ground** (8 m) for 6 s takes it, for 10 Kleos, as long as the
+Spartan is not there too. Its health bar shows how far that has got. Sappers take it faster. Everyone is told where
+planted Standards stand.
+
+If he dies carrying it, it **lies where he fell**: he can pick it up again, a foe standing over it for 6 s destroys it,
+and it is lost after 90 s. (Fallen below ground, it goes back to the dock.)
+
+Bots: the Spartan bot orders, fetches and plants; Theban waves go for Standards; Athens sends idle fighters.
+Code: `game/src/standard.cpp`, numbers in `game/src/sim_tuning.h` (unplayed guesses).

@@ -937,7 +937,7 @@ func _test_sparta() -> void:
 	expect("the trading screen fits the window", view.get_viewport().get_visible_rect().encloses(shop._center.get_child(0).get_global_rect()))
 	for want in [["SellAll", {"type": "sell"}], ["SellGoods", {"type": "sell"}], ["Sell_pelts_Athens", {"type": "sell", "pelts": net.FACTION_ATHENS}],
 			["Sell_adamant_Thebes", {"type": "sell", "adamant": net.FACTION_THEBES}], ["Buy_1", {"type": "buy", "item": 1}],
-			["Weapon_2", {"type": "buy", "item": 23}], ["Reroll", {"type": "buy", "item": 24}]]:
+			["Weapon_2", {"type": "buy", "item": 23}], ["Reroll", {"type": "buy", "item": 24}], ["Standard", {"type": "buy", "item": 25}]]:
 		var found: Array = shop.find_children(want[0], "Button", true, false)
 		sent.clear()
 		if found.size() == 1 and not found[0].disabled:
