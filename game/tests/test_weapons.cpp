@@ -111,6 +111,22 @@ TEST(weapons_a_building_turns_aside_half_of_a_throw) {
     CHECK_EQ(r.sim.buildings().at(id).hp, hp - kJavelinBaseDamage / 2);
 }
 
+TEST(weapons_a_building_turns_aside_half_of_a_swing) {
+    Rig r;
+    r.equip(1);  // the blade on sale
+    uint32_t id = 0;
+    for (const auto& [bid, b] : r.sim.buildings())
+        if (b.owner == r.th) { id = bid; break; }
+    CHECK(id != 0);
+    const int hp = r.sim.buildings().at(id).hp;
+    const int full = r.sim.javelin_damage(r.sp) * weapon_stats(r.sim.weapon_on_sale(1).base).damage_pct / 100;
+    r.sim.teleport_hero(r.hero, r.sim.buildings().at(id).pos - Vec2{2.0f, 0.0f});
+    r.hold_fire();
+    run(r.sim, 0.1);
+    r.release();
+    CHECK_EQ(r.sim.buildings().at(id).hp, hp - full * 50 / 100);
+}
+
 TEST(weapons_a_javelin_aimed_high_goes_over_a_runners_head_and_lands_beyond) {
     Rig r;
     const uint32_t id = r.unit(UnitKind::Runner, 12.0f);

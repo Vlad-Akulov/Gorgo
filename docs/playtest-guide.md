@@ -20,7 +20,7 @@ note whatever feels wrong.
   nation and one drawn at random each turn ([list](features/great-works.md)). The newest: Zeus' Javelins, Dragon's
   Teeth, Demeter's Bounty and Hermes' Monopoly.
 - **Towers** now lead a running Spartan and shoot faster the longer they see him. Break their sight, turn, stop or
-  raise the shield. All buildings take only half from anything thrown or shot.
+  raise the shield. All buildings take only half from anything thrown, shot or swung.
 - **City bots** send a few nearby fighters after a Spartan who strikes their buildings, and a bot Spartan now and then
   raids an outlying one.
 - **Adamantium** can be made by two seats together: Theban raw ore or Corinth's (**O**) refined at Athens' Craftsman
@@ -64,7 +64,7 @@ Nobody has played these. Say which felt wrong; one line each is enough.
 | Wildfire / winter | 6 health a second in the flames; cold takes 2 a second (Spartan 1) | Fair warning? |
 | Third great works | 6 kills; 14 people raised; 24 or 30 cargo delivered | Does any of them end the match? |
 | Towers | an early bolt takes 60 of 100 health, later 40; up to one every 0.35 s | Can you learn the dodge? |
-| Buildings | half harm from thrown and shot weapons | Is razing still worth his time? |
+| Buildings | half harm from every weapon | Is razing still worth his time? |
 | Sacred fire | burns 3 min in the forge; 4 silver | Can you get it there in time? |
 | Raw ore | about one per 1500 Worker-seconds underground (25 minutes for one Worker, 5 for five) | Too rare to bother? |
 | Three watch-fires | everyone else earns nothing; 5 s to douse one | Fair, or a match-ender? |
