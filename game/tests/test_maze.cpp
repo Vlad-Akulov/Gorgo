@@ -991,7 +991,7 @@ TEST(maze_the_sown_field_shuts_wave_by_wave_and_pays_only_a_beaten_one) {
     CHECK_EQ(host.sown_waves(), 0);
 }
 
-TEST(maze_the_kings_gold_pays_at_the_way_out_and_trebles_the_haul) {
+TEST(maze_the_kings_gold_pays_at_the_way_out_and_doubles_the_haul) {
     MazeRig r;
     Sim& sim = r.sim();
     const MazeHost& host = *r.server->maze_for_tests();
@@ -1046,4 +1046,40 @@ TEST(maze_the_sown_dead_rise_one_more_each_wave_and_stay_down) {
     const GameServer::Haul haul = r.server->maze_haul(r.hero());
     const GameServerConfig c;
     CHECK_EQ(haul.drachma, c.maze_sown_drachma * 3);
+}
+
+TEST(maze_the_kings_gold_is_left_behind_at_a_gate_and_pays_only_once) {
+    MazeRig r;
+    Sim& sim = r.sim();
+    const MazeHost& host = *r.server->maze_for_tests();
+    const uint8_t sp = sim.heroes().begin()->second.owner;
+    const auto silver = [&] { return sim.player(sp)->drachma; };
+    const auto take_both = [&] {
+        CHECK(sim.teleport_hero(r.hero(), host.hoards()[0].pos));
+        r.run(6);
+        CHECK(sim.teleport_hero(r.hero(), host.king_pos()));
+        r.run(3 * 60);
+        CHECK(host.gilded(r.hero()));
+    };
+    r.walk_in();
+    take_both();
+    const GameServer::Haul haul = r.server->maze_haul(r.hero());
+    const auto before = silver();
+    CHECK(sim.teleport_hero(r.hero(), sim.maze_portals()[0].surface));
+    r.run(12);
+    CHECK_EQ(silver(), before + haul.drachma);  // no gold, no doubling
+    CHECK(!host.gilded(r.hero()));
+    // The next visit starts clean, and its way out pays the gold and the doubling once, with no adamantium of its own.
+    r.walk_in();
+    CHECK(!host.king_taken() && r.server->maze_haul(r.hero()).rooms == 0);
+    take_both();
+    const int bars = sim.player(sp)->adamant;
+    CHECK(sim.teleport_hero(r.hero(), host.exit_pos()));
+    r.run(12);
+    const GameServerConfig c;
+    CHECK(sim.player(sp)->adamant <= bars + sim.config().adamant.per_vault);  // the way out's own share only
+    const auto paid = silver();
+    r.run(60);
+    CHECK_EQ(silver(), paid);
+    CHECK(c.maze_king_haul_pct == 200);
 }
