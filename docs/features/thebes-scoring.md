@@ -7,7 +7,7 @@ Besides Standards and hero kills, Thebes earn Kleos steadily (`ThebanGoalsConfig
 | Building finished: Sawmill / Tannery / Forge / Library / Barracks / Tooth field / Tower / Pit | 1 / 2 / 2 / 2 / 3 / 3 / 3 / 5 |
 | Unit raised: Runner, Shieldwall, Worker, Trader | 0.5 |
 | Slinger / Drummer / Brute / Ballista (the last two cost adamantium) | 1 / 1.5 / 3 / 3 |
-| Each mine with a Theban unit at it, after the build-up | 1 per 60 s |
+| Each mine with a Theban unit at it, from the start (`mine_from_season`) | 1 per 60 s |
 | Each lit watch-fire | 1 per 20 s (was 25) |
 
 **Against farming:** Thebes are paid only for having more of a kind than they ever had at once, so rebuilding or

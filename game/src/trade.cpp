@@ -578,8 +578,7 @@ void Sim::tick_theban_goals(float dt) {
     const ThebanGoalsConfig& g = config_.trade.goals;
     for (const Player& p : players_) {
         if (p.faction != Faction::Thebes) continue;
-        // The mines pay once the build-up is over and the Spartan can do something about them.
-        if (season() > config_.trade.buildup_seasons) {
+        if (season() >= g.mine_from_season) {
             mine_kleos_ += dt * float(manned_mines());
             while (mine_kleos_ >= g.mine_period_s) mine_kleos_ -= g.mine_period_s, add_kleos(Faction::Thebes, 1, KleosFrom::Holdings);
         }

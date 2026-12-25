@@ -942,12 +942,10 @@ func _update_scoring(m: Dictionary, me: Dictionary) -> void:
 	var fires := 0
 	for o in view._world.get("objectives", []):
 		fires += int(int(o[1]) == 6 and int(o[5]) == 1)
-	var shop = view._world.get("shop", null)
-	var building_up: bool = shop is Dictionary and int(shop.get("season", 3)) <= 2
 	var growth := int(m.get("growth", 0))
 	scoring_tile.set_badge("%s%s" % [str(growth / 2), ".5" if growth % 2 == 1 else ""])
 	_scoring_text = "\n".join([
-		"Mines held: %d  (1 each per 60 s%s)" % [int(m.get("mines", 0)), ", after the build-up" if building_up else ""],
+		"Mines held: %d  (1 each per 60 s)" % int(m.get("mines", 0)),
 		"Watch-fires lit: %d  (1 each per 20 s)" % fires,
 		"Built and raised: %s%s" % [str(growth / 2), ".5" if growth % 2 == 1 else ""],
 		"Buildings 1 to 5, units 0.5 to 3 (Esc)",
