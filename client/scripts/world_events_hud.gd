@@ -40,6 +40,12 @@ const WHAT := {
 	21: "Apollo's arrows carry sickness: in ten seconds one in three of every side, and the Spartan, begin to waste away. Only another faction cures them, at a building of theirs (or Corinth's counter, or the Spartan's camp), and only while that faction holds you a friend (` sets it). The host earns Kleos.",
 	22: "Zeus calls the Games: in ten seconds every weapon hangs for a minute and sales at the port and the posts pay double. Nothing attacks on its own. Whoever strikes anyway pays Kleos to the struck and loses the protection; those who keep the oath are rewarded at the end.",
 }
+## What happened, where the line above speaks of an army or of others: said to the lone Spartan.
+const WHAT_SPARTA := {
+	6: "Zeus sends rain: troops and beasts wade, but you do not.",
+	19: "Fire has been stolen: in ten seconds the woods catch. It spreads, sparks fly near you, and what burns is bare for the rest of the match.",
+	21: "Apollo's arrows carry sickness: in ten seconds you, and one in three of every army, begin to waste away. Only another faction cures you, at a building of theirs or Corinth's counter, and only while they hold you a friend (` sets it). The host earns Kleos.",
+}
 ## What each kind of seat can do about it: [Spartan seats, Thebes, anyone else (Merchants, spectators), Athens].
 const TIPS := {
 	1: ["Hunt them for the bounty before they reach the roads.", "Keep Traders and workers away from the pack.", "Wolves threaten caravans and Traders; the Gods can rouse them further.", "Hold your Traders close; Pikemen can guard the road."],
@@ -243,7 +249,10 @@ func _on_event(ev: Variant) -> void:
 		3 when kind == 15:
 			_say("You are a pig. RUN", COLORS[kind], URGENT)
 		3 when kind in BEGUN:  # its warning is over (nobody has taken anything)
-			_say(BEGUN[kind], COLORS[kind], URGENT)
+			var begun: String = BEGUN[kind]
+			if kind == 18 and _seat_group() == 0:  # he has nobody to keep apart
+				begun = "The revel has begun: your feet wander, keep clear of soldiers"
+			_say(begun, COLORS[kind], URGENT)
 		3 when kind == 2:
 			var side := int(ev.get("b", 0))
 			_say("Selene's moonstone is taken by %s" % str(SIDES.get(side, "")), COLORS[kind], 1 if side == int(Net.me_faction) else 0)
@@ -350,7 +359,7 @@ func _on_cue(ev: Dictionary) -> void:
 				_say("Your ship landed %s for %s: +8 Kleos" % [what, "Thebes" if a == 1 else "Athens"], gold)
 		"blessing":
 			if mine:
-				_say("%s blesses you for a minute: %s" % [Holy.god(value), Holy.gift(value)], gold)
+				_say("%s blesses you for a minute: %s" % [Holy.god(value), Holy.gift(value, f == Net.FACTION_SPARTA)], gold)
 		"fire_spoils":
 			if mine:
 				var got: String = {Net.FACTION_SPARTA: "a burning brand: your javelins set alight for %d s", Net.FACTION_ATHENS: "Athens sing of it: +%d Kleos", Net.FACTION_MERCHANTS: "you sell the ash: +%d Silver"}.get(f, "")
@@ -857,7 +866,7 @@ func _watch_relic(objectives: Array) -> void:
 	var col := Color(0.55, 0.95, 1.0) if mine or state == Relic.LOOSE else Color(1.0, 0.55, 0.4)
 	match state:
 		Relic.LOOSE:
-			_say("The Palladium lies free: send someone to pick it up", col, URGENT)
+			_say("The Palladium lies free: %s" % ("walk over it to take it" if f == Net.FACTION_SPARTA else "send someone to pick it up"), col, URGENT)
 		Relic.HERO:
 			_say(("The Palladium is yours: %s. Keep it, or give it to a city at the Exchange" if mine else "The Spartan has the Palladium: %s. Cut him down to free it") % boon, col, URGENT)
 		Relic.BEARER:
@@ -932,7 +941,7 @@ func _refresh() -> void:
 		_icon.set_badge("%d s" % int(o[6]))
 		_icon.self_modulate = (COLORS[kind] as Color).lightened(0.3)
 		var tip := str((TIPS[kind] as Array)[_seat_group()])
-		var body: String = WHAT[kind]
+		var body: String = WHAT_SPARTA[kind] if spartan and WHAT_SPARTA.has(kind) else WHAT[kind]
 		if spartan and kind == Sites.STAR_EVENT:
 			body += " It fell %s: hold R and Apollo's arrow points to it." % whereabouts(Vector2(float(o[2]), float(o[3])))
 		elif spartan and kind in [5, 8] and Net.world.get("port", null) is Dictionary:
