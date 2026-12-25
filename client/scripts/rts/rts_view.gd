@@ -85,6 +85,7 @@ var _tripods: Array[Node3D] = []  # offerings burning at the cities' homes
 var inspected := {}  # the thing clicked for its trade choices: {what, id or at, units} (context_menu.gd)
 var raid_at := Vector2.ZERO   # where our people were last hit off screen (Space looks there)
 var raid_ms := -100000
+var _told_escort := false  # said once, the first time a Trader is hit
 const RAID_QUIET_MS := 8000   # one warning per fight, not one per blow
 var attack_armed := false
 var _double_click := false  # the press that began this click was the second of a pair
@@ -193,17 +194,13 @@ func setup(p_map_name: String = "") -> void:
 				"Workers wait for orders: pick them and right click your Farm to grow Grain. Press 1 at your Agora for more.",
 				"Press 2 for a Trader, then right click your Farm with it: it runs Grain to your Workshop (Arms) and the port.",
 				"Everyone starts neutral: ` sets Friend or Enemy. Thebes buy your Arms. Select the Workshop and press 4 to raise a Pikeman (1 Arm) and guard the town from the Spartan.",
-				"Right click their Sawmill with a Trader to buy timber, doubling your Arms. A Library (L) holds your stratagems.",
-				"Traders are raided on the road: select Pikemen and right click a Trader to escort it.",
 			], 30.0)
 		else:
 			intro_banner = IntroBanner.make("You command Thebes. Win by earning Kleos.", [
 				"Drag a box to select units, right click to move them. Workers wait for orders: right click them onto a silver mine.",
 				"Click a Worker to build (a Sawmill first), then right click Workers onto it to cut wood. Press 4 for more Workers.",
 				"Kleos wins: tear down Standards and corner the hero. Building, training, held mines and watch-fires score too.",
-				"Athens sells Arms: select a unit, press H. For 2 Arms take a doctrine at your Library (L builds one); the Scouts say which one you need.",
-				"Right click an Athenian Farm with a Trader to buy Grain (J feeds it to the army). Right click your Sawmill with a Trader to sell Athens spare wood. ` sets who is friend or enemy (all start neutral).",
-				"Traders are raided on the road: select fighters and right click a Trader to escort it.",
+				"The squares at the bottom trade and hire (hover one to read it). ` sets who is friend or enemy: all start neutral.",
 			], 30.0)
 		intro_banner.top_y = 190.0
 		intro_banner.goal_for = seat_faction
@@ -1400,6 +1397,9 @@ func _set_state(e: Dictionary, pos: Vector3, heading: float, hp: int, max_hp: in
 		_flash(e)
 		if e.get("own", false):
 			_raid_warning(e, pos)
+			if not _told_escort and hud != null and side_panel == null and e.group == "unit" and int(e.kind) == 7:
+				_told_escort = true
+				hud.toast("Your Trader is raided: select fighters and right click the Trader to escort it")
 
 func _health_color(frac: float) -> Color:
 	return Color(0.3, 0.9, 0.3).lerp(Color(0.95, 0.2, 0.15), 1.0 - frac)

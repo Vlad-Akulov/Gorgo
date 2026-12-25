@@ -75,6 +75,7 @@ var _relic := []  # [state, faction, being taken] as last seen, to say when it c
 var fires_lit := false
 var banners_up := false  # all three Standards planted: only the Spartan earns
 var _claimed := {}  # planted Standards already spoken of
+var _told_standard := false  # a city has been told how to take one
 var _banner_state := -1  # where the Spartan's next Standard is, to say so when it changes
 var _icon: Button    # the event's symbol; its pop-up says what it is and what your seat can do about it
 var _about := {}     # what that pop-up says
@@ -768,6 +769,9 @@ func _watch_standards(objectives: Array) -> void:
 		else:
 			_say("A Standard is down: everyone earns Kleos again", Color(1.0, 0.85, 0.45), URGENT)
 	if f != Net.FACTION_SPARTA:
+		if up > 0 and not _told_standard and f in [Net.FACTION_THEBES, Net.FACTION_ATHENS, Net.FACTION_MERCHANTS]:
+			_told_standard = true
+			_say("The Spartan has planted a Standard: hold its ground for 6 s without him there to take it (+10 Kleos)", Color(1.0, 0.75, 0.5), URGENT)
 		return
 	for o in objectives:
 		if int(o[1]) == 33 and int(o[5]) == 1 and not _claimed.has(int(o[0])):
@@ -780,7 +784,7 @@ func _watch_standards(objectives: Array) -> void:
 		return
 	var state := (int(me.get("standards", 0)) >> 2) & 7
 	if state != _banner_state and _banner_state >= 0 and state > 0:
-		_say(["", "Your Standard is on its way to the dock", "Your Standard has landed at the dock", "You take up your Standard: E plants it", "Your Standard lies where you fell"][state], Color(1.0, 0.75, 0.5))
+		_say(["", "Your Standard is on its way to the dock", "Your Standard has landed at the dock (hold R to find it)", "You take up your Standard: E plants it", "Your Standard lies where you fell"][state], Color(1.0, 0.75, 0.5))
 	_banner_state = state
 
 ## News of the Palladium: who has it now, what that gives them, and a warning while yours is being taken.
