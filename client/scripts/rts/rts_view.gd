@@ -899,7 +899,7 @@ func _update_trade_marks(w: Dictionary) -> void:
 				relic.scale = Vector3.ONE * (0.45 if held == 2 else 1.0)
 				if held == 2:
 					relic.position.y += 2.3
-				relic.visible = held != 1
+				relic.visible = held != 1 and at != Vector2.ZERO  # (carried: the row everyone gets has no place)
 			3:
 				_trade_mark(key, Color(0.55, 0.55, 0.6), 1.0, 0.8, at, "objective_stone")
 				var glow := (_trade_marks[key] as Node3D).find_child("Glow", true, false) as Node3D

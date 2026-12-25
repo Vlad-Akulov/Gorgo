@@ -801,6 +801,7 @@ public:
     bool ore_stop(const Unit& u, Vec2& at) const;  // where a Trader on an ore or fire run is bound just now; false: it waits
     int ore_at_mines() const;
     void dig_ore_for_tests(uint32_t node) { nodes_.at(node).ore = true; }
+    void give_ore_for_tests(uint32_t unit) { units_.at(unit).ore = true; }
     float walk_speed_for_tests(uint32_t unit) const { return walk_speed(units_.at(unit)); }
     // ---- the Merchants (merchants.h)
     bool has_merchants() const;

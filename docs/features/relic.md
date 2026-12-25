@@ -23,6 +23,7 @@ carts. A unit its player sends at one goes, and holds its blow; the Palladium's 
 - At home it can be taken: an enemy fighter or the Spartan stands at it for 6 s with none of its keepers within 10 m.
   Taking it makes the keeper your enemy. Friends cannot take it.
 - Left on the ground for 30 s, it goes back where the match found it.
+- Everyone is told whose it is. While somebody carries it, where it is goes only to those who can see them.
 
 ## Where to change it
 
