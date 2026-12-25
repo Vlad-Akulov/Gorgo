@@ -66,6 +66,8 @@ const BEGUN := {18: "The revel has begun: keep clear of one another", 19: "The w
 var _ambience: CanvasLayer  # its weather and light (event_ambience.gd)
 var _banner: VBoxContainer
 var _fires: Label  # the standing line while all the watch-fires burn
+var _sites_said := {}
+const Sites := preload("res://scripts/sites.gd")
 var fires_lit := false
 var _icon: Button    # the event's symbol; its pop-up says what it is and what your seat can do about it
 var _about := {}     # what that pop-up says
@@ -613,6 +615,32 @@ func _watch_hydra(w: Dictionary) -> void:
 	_say("The Hydra has woken %s." % _which_way(at), Color(0.6, 1.0, 0.55), URGENT)
 
 
+## Which way and near what: for a Spartan, who has no map to look on.
+func whereabouts(at: Vector2) -> String:
+	var path := ProjectSettings.globalize_path("res://").path_join("../maps/%s.json" % str(Net.map_name))
+	var map = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+	return "%s, %s" % [_which_way(at), Sites.near(at, Net.world, map if map is Dictionary else {})]
+
+
+## Say once, as each place he is sent to appears, which light to walk toward.
+func _watch_sites(w: Dictionary) -> void:
+	if int(Net.me_faction) != Net.FACTION_SPARTA or w.is_empty() or get_viewport().get_camera_3d() == null:
+		return
+	var live := {}
+	for s: Dictionary in Sites.spartan(w, Net.me_player):
+		var key := str(s.key)
+		live[key] = true
+		if _sites_said.has(key):
+			continue
+		if key.begins_with("work"):
+			_say("Your great work's shrine is %s. Hold R: Apollo's arrow points the way" % whereabouts(s.at), Color(1.0, 0.8, 0.35), URGENT)
+		elif key.begins_with("star"):
+			_say("The star fell %s. Hold R: Apollo's arrow points to it" % whereabouts(s.at), Color(0.85, 0.92, 1.0), URGENT)
+		elif not fires_lit:  # (with all of them lit, the standing line says it)
+			_say("A watch-fire burns %s (hold R)" % whereabouts(s.at), Color(1.0, 0.55, 0.35))
+	_sites_said = live
+
+
 ## From the Spartan's own eyes; on the map (north is up) for everyone else.
 func _which_way(at: Vector2) -> String:
 	var cam := get_viewport().get_camera_3d()
@@ -715,7 +743,7 @@ func _watch_fires(w: Dictionary) -> void:
 			near = at
 	var how := "Hold all three with your fighters."
 	if f == Net.FACTION_SPARTA:
-		how = "Stand alone at one for 5 s. Nearest: %s." % _which_way(near)
+		how = "Stand alone at one for 5 s (hold R to find it). Nearest: %s." % whereabouts(near)
 	elif f in [Net.FACTION_ATHENS, Net.FACTION_MERCHANTS]:
 		how = "Put fighters at one with no Theban near it. They are marked on your map."
 	elif f != Net.FACTION_THEBES:
@@ -728,6 +756,7 @@ func _refresh() -> void:
 	_watch_hydra(w)
 	_watch_fires(w)
 	_watch_works(w)
+	_watch_sites(w)
 	var shown := false
 	active = 0
 	for o in w.get("objectives", []):
@@ -745,6 +774,10 @@ func _refresh() -> void:
 		_icon.self_modulate = (COLORS[kind] as Color).lightened(0.3)
 		var tip := str((TIPS[kind] as Array)[_seat_group()])
 		var body: String = WHAT[kind]
+		if spartan and kind == Sites.STAR_EVENT:
+			body += " It fell %s: hold R and Apollo's arrow points to it." % whereabouts(Vector2(float(o[2]), float(o[3])))
+		elif spartan and kind in [5, 8] and Net.world.get("port", null) is Dictionary:
+			body += " The port lies %s." % _which_way(Vector2(float(Net.world.port.x), float(Net.world.port.y)))
 		if not Net.get_meta("argo", false):  # the advice is for seats out in the world
 			body += "\n\n" + tip
 		_about = {"title": str(NAMES[kind]).capitalize(), "body": body}
