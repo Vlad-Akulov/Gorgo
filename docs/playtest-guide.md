@@ -7,13 +7,19 @@ note whatever feels wrong.
 
 - **World events** now change the whole match: Poseidon's rivers, Circe's pigs, the Gorgon's gaze, the restless dead,
   Dionysus' revel, Prometheus' fire and Boreas' winter ([disasters](features/disasters.md)). They take turns with the nations' pacts.
-- **Great works:** each nation's first pact turns offer a heavy price for a power that lasts the match
-  ([list](features/great-works.md)).
+- **Great works:** each nation's first pact turns offer a heavy price for a power that lasts the match, three per
+  nation and one drawn at random each turn ([list](features/great-works.md)). The newest: Zeus' Javelins, Dragon's
+  Teeth, Demeter's Bounty and Hermes' Monopoly.
+- **Towers** now lead a running Spartan and shoot faster the longer they see him. Break their sight, turn, stop or
+  raise the shield. All buildings take only half from anything thrown or shot.
+- **City bots** send a few nearby fighters after a Spartan who strikes their buildings, and a bot Spartan now and then
+  raids an outlying one.
 - **Adamantium** can be made by two seats together: Theban raw ore or Corinth's (**O**) refined at Athens' Craftsman
   ([raw ore](features/adamantium-raw.md)), or Corinth's sacred fire (**L**) carried to the Theban cracked forge (**Y**)
-  ([sacred fire](features/sacred-fire.md)).
+  ([sacred fire](features/sacred-fire.md)). Thebes pick the forge and press **Q** to ask Corinth for the fire.
 - **The Library** (**L**): each city builds one, and only there do Thebes take doctrines and Athens set the price of
-  Arms ([details](features/library.md)).
+  Arms ([details](features/library.md)). Athens also take a stratagem there: **Z** Megarian Decree, **X** Public
+  Porters, **C** Arms Convoy.
 - **Three watch-fires:** while all three are lit, only Thebes earn Kleos.
 - **Rally points:** pick a building that raises troops and right click where they should go.
 - **Icon menus** replaced the words; hover for the name, price and key. As the Spartan hold **Alt**.
@@ -37,6 +43,9 @@ Nobody has played these. Say which felt wrong; one line each is enough.
 | Great works | 50 wood; 3 Brutes; 4 Pikemen; 3 hired blades; half the Spartan's health | Would you pay it? |
 | Second great works | 6 Arms (walls); 100 silver (blades come back); 6 pelts (thrown things do a third) | Too strong? |
 | Wildfire / winter | 6 health a second in the flames; cold takes 2 a second (Spartan 1) | Fair warning? |
+| Third great works | 6 kills; 14 people raised; 24 or 30 cargo delivered | Does any of them end the match? |
+| Towers | an early bolt takes 60 of 100 health, later 40; up to one every 0.35 s | Can you learn the dodge? |
+| Buildings | half harm from thrown and shot weapons | Is razing still worth his time? |
 | Sacred fire | burns 3 min in the forge; 4 silver | Can you get it there in time? |
 | Raw ore | about one per 1500 Worker-seconds underground (25 minutes for one Worker, 5 for five) | Too rare to bother? |
 | Three watch-fires | everyone else earns nothing; 5 s to douse one | Fair, or a match-ender? |

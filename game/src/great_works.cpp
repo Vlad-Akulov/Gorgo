@@ -9,21 +9,29 @@
 namespace gorgo::game {
 
 namespace {
+// Every great work: who is offered it, the task that pays for it (and how much of it, from the config), and the boon.
+// The client's words for them are in deal_popup.gd, the site markers and hand-overs below.
 struct Work {
     Faction who;
     PactTask task;
+    int WorldEventConfig::* goal;
     PactBoon boon;
 };
 constexpr Work kWorks[] = {
-    {Faction::Thebes, PactTask::ShrineWood, PactBoon::Builders},
-    {Faction::Thebes, PactTask::Sacrifice, PactBoon::SureBolts},
-    {Faction::Athens, PactTask::Muster, PactBoon::Swift},
-    {Faction::Merchants, PactTask::Tithe, PactBoon::Cyclopes},
-    {Faction::Sparta, PactTask::BloodPrice, PactBoon::Titan},
-    {Faction::Athens, PactTask::WallArms, PactBoon::Walls},
-    {Faction::Merchants, PactTask::TollSilver, PactBoon::Sisyphus},
-    {Faction::Sparta, PactTask::HidePelts, PactBoon::Nemean},
+    {Faction::Thebes, PactTask::ShrineWood, &WorldEventConfig::shrine_wood, PactBoon::Builders},
+    {Faction::Thebes, PactTask::Sacrifice, &WorldEventConfig::sacrifice_brutes, PactBoon::SureBolts},
+    {Faction::Athens, PactTask::Muster, &WorldEventConfig::muster_pikes, PactBoon::Swift},
+    {Faction::Merchants, PactTask::Tithe, &WorldEventConfig::tithe_guards, PactBoon::Cyclopes},
+    {Faction::Sparta, PactTask::BloodPrice, &WorldEventConfig::blood_s, PactBoon::Titan},
+    {Faction::Athens, PactTask::WallArms, &WorldEventConfig::walls_arms, PactBoon::Walls},
+    {Faction::Merchants, PactTask::TollSilver, &WorldEventConfig::toll_silver, PactBoon::Sisyphus},
+    {Faction::Sparta, PactTask::HidePelts, &WorldEventConfig::hide_pelts, PactBoon::Nemean},
+    {Faction::Sparta, PactTask::Monsters, &WorldEventConfig::thunder_kills, PactBoon::Thunder},
+    {Faction::Thebes, PactTask::Raise, &WorldEventConfig::teeth_people, PactBoon::Teeth},
+    {Faction::Athens, PactTask::Cargo, &WorldEventConfig::bounty_cargo, PactBoon::Bounty},
+    {Faction::Merchants, PactTask::Cargo, &WorldEventConfig::monopoly_cargo, PactBoon::Monopoly},
 };
+static_assert(std::size(kWorks) <= 32, "works_offered_ holds a bit for each");
 }  // namespace
 
 // Thebes' road goes to the shrine nearest the map's bottom left, and its sacrifice to the open ground before Athens.
@@ -50,8 +58,8 @@ bool Sim::offer_great_work(uint8_t player) {
     std::vector<int> open;
     for (int i = 0; i < int(std::size(kWorks)); ++i) {
         const Work& w = kWorks[i];
-        if (w.who != players_[player].faction || (works_offered_[player] & (1 << i))) continue;
-        if (w.task != PactTask::Sacrifice && shrines_.empty()) continue;
+        if (w.who != players_[player].faction || (works_offered_[player] & (1u << i))) continue;
+        if (w.task >= PactTask::ShrineWood && w.task != PactTask::Sacrifice && shrines_.empty()) continue;
         if (w.task == PactTask::ShrineWood && !config_.economy.tiered) continue;
         if ((w.task == PactTask::Tithe || w.task == PactTask::TollSilver) && !shop_.exists()) continue;
         if (w.task == PactTask::WallArms && !map_->has_start("athens")) continue;
@@ -63,13 +71,11 @@ bool Sim::offer_great_work(uint8_t player) {
     }
     if (open.empty()) return false;
     const int pick = open[std::min(open.size() - 1, size_t(world_rand() * float(open.size())))];
-    works_offered_[player] = uint8_t(works_offered_[player] | (1 << pick));
+    works_offered_[player] |= 1u << pick;
     PactTerms t;
     t.task = kWorks[pick].task;
     t.boon = kWorks[pick].boon;
-    const WorldEventConfig& c = config_.world_events;
-    t.goal = t.task == PactTask::ShrineWood ? c.shrine_wood : t.task == PactTask::Sacrifice ? c.sacrifice_brutes : t.task == PactTask::Muster ? c.muster_pikes : t.task == PactTask::Tithe ? c.tithe_guards
-             : t.task == PactTask::WallArms ? c.walls_arms : t.task == PactTask::TollSilver ? c.toll_silver : t.task == PactTask::HidePelts ? c.hide_pelts : c.blood_s;
+    t.goal = config_.world_events.*kWorks[pick].goal;
     t.amount = 1;  // there or not: the boon has no size
     push_offer(player, t, false);
     return true;
@@ -189,9 +195,29 @@ void Sim::finish_great_work(const Deal& d) {
     posts_.push_back(post);
 }
 
+// Hermes' Monopoly: what a city is paid for a sale, Corinth is paid a share of as well (new silver, not the city's).
+void Sim::monopoly_cut(uint8_t seller, int paid) {
+    if (players_[seller].faction == Faction::Athens && decreed()) return;  // the Megarian Decree: nothing of Athens' is Corinth's
+    for (const Player& p : players_) {
+        if (p.faction != Faction::Merchants || p.index == seller || !blessed(p.index, PactBoon::Monopoly)) continue;
+        const double cut = double(paid) * config_.world_events.monopoly_pct / 100.0;
+        players_[p.index].bronze += cut;
+        merchant_.earned += cut;
+        merchant_.kleos_carry += cut;
+    }
+}
+
+// Dragon's Teeth: where a foe's soldier falls, one of the city's comes up (no further past its cap than the config says).
+void Sim::sow_teeth(uint8_t player, Vec2 at) {
+    if (population(player) >= population_cap(player) + size_t(config_.world_events.teeth_room)) return;
+    const uint32_t id = spawn_unit(player, UnitKind::Runner, map_->nearest_walkable(at));
+    find_unit(id)->sown = true;
+    emit({Event::Type::UnitSown, id, player, find_unit(id)->pos, {}, int(UnitKind::Runner)});
+}
+
 // The Builders' Road: a Theban who falls gives back what they cost.
 void Sim::refund(const Unit& u) {
-    if (u.owner >= players_.size() || !blessed(u.owner, PactBoon::Builders)) return;
+    if (u.sown || u.owner >= players_.size() || !blessed(u.owner, PactBoon::Builders)) return;  // the sown cost nothing
     const UnitPrice price = price_of(u.kind, false);
     Player& p = players_[u.owner];
     p.bronze += double(price.silver);

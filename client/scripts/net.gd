@@ -267,6 +267,14 @@ func _handle(m: Dictionary) -> void:
 		return
 	match str(m.get("t", "")):
 		"world":
+			# The changed ground comes as objective rows of kind 14, hundreds of them in a late match. Kept apart, so
+			# they are not blended and searched through every frame with the things that move.
+			var ground := []
+			var others := []
+			for o: Array in m.get("objectives", []):
+				(ground if int(o[1]) == 14 else others).append(o)
+			m["objectives"] = others
+			m["ground"] = ground
 			world = m
 			var counter: Variant = m.get("shop", null)
 			if counter is Dictionary and counter.has("offers"):

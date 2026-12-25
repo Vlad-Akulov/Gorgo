@@ -12,6 +12,7 @@ const SiteProps := preload("res://scripts/site_props.gd")
 const HudScript := preload("res://scripts/rts/rts_hud.gd")
 const Construction := preload("res://scripts/construction.gd")
 const GodFx := preload("res://scripts/god_fx.gd")
+var _god_fx: GodFx
 const Circe := preload("res://scripts/circe.gd")
 const Gorgon := preload("res://scripts/gorgon.gd")
 const OrderFlash := preload("res://scripts/rts/order_flash.gd")
@@ -108,6 +109,7 @@ var _build_pending := false   # the last command sent was a Build (to explain a 
 
 func _ready() -> void:
 	var god_fx := GodFx.new()  # omens and strikes
+	_god_fx = god_fx
 	god_fx.setup(_gy, false)
 	add_child(god_fx)
 	setup()
@@ -187,7 +189,7 @@ func setup(p_map_name: String = "") -> void:
 				"Workers wait for orders: pick them and right click your Farm to grow Grain. Press 1 at your Agora for more.",
 				"Press 2 for a Trader, then right click your Farm with it: it runs Grain to your Workshop (Arms) and the port.",
 				"Everyone starts neutral: ` sets Friend or Enemy. Thebes buy your Arms. Select the Workshop and press 4 to raise a Pikeman (1 Arm) and guard the town from the Spartan.",
-				"Right click their Sawmill with a Trader to buy timber, doubling your Arms. Pacts (O) pay both cities Kleos.",
+				"Right click their Sawmill with a Trader to buy timber, doubling your Arms. A Library (L) holds your stratagems.",
 				"Traders are raided on the road: select Pikemen and right click a Trader to escort it.",
 			], 30.0)
 		else:
@@ -1441,6 +1443,8 @@ func _on_event(ev) -> void:
 			_fireball(ev)
 		return
 	if t == "proj_land":
+		if int(ev.get("b", 0)) == 8:
+			_god_fx.thunder(Vector2(p.x, p.z))
 		var ball: Dictionary = _fireballs.get(int(ev.get("a", 0)), {})
 		if not ball.is_empty():
 			_fireballs.erase(int(ev.get("a", 0)))

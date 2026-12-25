@@ -27,10 +27,17 @@ static func build(mv: Node3D) -> Node3D:
 	var now := {}
 	for cy in ceili(float(mv.height) / CHUNK):
 		for cx in ceili(float(mv.width) / CHUNK):
-			# all that a piece is made from: its own tiles and those just round it
+			# All that a piece is made from: which tiles just round it are mountain, and the lie of the ground there, to
+			# the half metre. A fire burns the forest at a mountain's foot without making the rock again (that takes long).
 			var key := "%d,%d:" % [cx, cy]
+			var rock := false
 			for ty in range(maxi(0, cy * CHUNK - 2), mini(mv.height, (cy + 1) * CHUNK + 2)):
-				key += mv.terrain[ty].substr(maxi(0, cx * CHUNK - 2), CHUNK + 4) + "/"
+				for tx in range(maxi(0, cx * CHUNK - 2), mini(mv.width, (cx + 1) * CHUNK + 2)):
+					var high: bool = mv._kind(tx, ty) == "mountain"
+					rock = rock or high
+					key += "^" if high else str(int(round(mv.height_at((tx + 0.5) * mv.tile_size, (ty + 0.5) * mv.tile_size) * 2.0)))
+			if not rock:
+				continue
 			# meshes are kept, not nodes: the old nodes are freed with the old ground
 			var piece: Array = kept[key] if kept.has(key) else _piece(mv, Rect2i(cx * CHUNK, cy * CHUNK, CHUNK, CHUNK).intersection(Rect2i(0, 0, mv.width, mv.height)))
 			now[key] = piece

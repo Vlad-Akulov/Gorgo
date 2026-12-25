@@ -28,6 +28,9 @@ inline constexpr float kWallFrom = 5.0f, kWallTo = 25.0f;  // Shieldwalls this f
 inline constexpr float kWallMates = 8.0f, kWallGap = 1.3f, kWallStep = 2.0f;
 inline constexpr float kGuardSpeed = 0.6f;    // of walking speed with the shield up: still 7 m/s
 inline constexpr float kTowerMuzzle = 6.0f;   // metres above the ground a tower's bolt leaves from
+inline constexpr int kTowerOffOneIn = 3;      // this share of a tower's bolts is not aimed at where he is heading,
+inline constexpr int kTowerOffLeadPct = 60;   // but at most this far of the way there
+inline constexpr float kTowerOpeningGap = 0.6f;  // seconds between the first bolts of two towers
 inline constexpr float kBashSpeed = 22.0f;
 inline constexpr float kBashReach = 3.0f;
 inline constexpr float kBodyGap = 0.55f;    // metres kept between a unit and the Spartan (less than the slack in its reach)
@@ -46,6 +49,7 @@ inline constexpr float kStandardRadius = 1.0f;
 inline constexpr int kToothFieldHp = 500;
 inline constexpr float kVillageRadius = 26.0f;   // Theban-side mines are pulled to within this of the start
 inline constexpr float kToothFieldRadius = 2.0f;
+inline constexpr int kBuildingRangedArmourPct = 50;  // how much of a throw or shot a building turns aside
 inline constexpr size_t kSowQueueMax = 4;
 inline constexpr size_t kMaxPlayers = 8;
 inline constexpr float kAggroIdle = 30.0f;

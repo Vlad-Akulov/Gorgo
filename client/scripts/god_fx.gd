@@ -732,6 +732,12 @@ func _bolt(at: Vector2, height: float, thick: float, life: float) -> void:
 		prev = next
 
 
+## Zeus' Javelins: the burst where one lands (WorldEventConfig.thunder_radius wide).
+func thunder(at: Vector2) -> void:
+	_bolt(at, 30.0, 0.3, 0.25)
+	_shock(at, 6.0, Color(0.55, 0.75, 1.0, 0.7), 0.35)
+
+
 func _shock(at: Vector2, radius: float, color: Color, life: float) -> void:
 	var ring := TorusMesh.new()
 	ring.inner_radius = 0.9

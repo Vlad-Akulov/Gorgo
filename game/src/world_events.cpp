@@ -6,13 +6,15 @@
 
 namespace gorgo::game {
 
-float Sim::world_rand() {  // splitmix64: deterministic from the match seed
-    world_rng_ += 0x9E3779B97F4A7C15ull;
-    uint64_t z = world_rng_;
+uint64_t splitmix64(uint64_t& state) {
+    uint64_t z = (state += 0x9E3779B97F4A7C15ull);
     z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
     z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
-    z ^= z >> 31;
-    return float(double(z >> 11) / double(1ull << 53));
+    return z ^ (z >> 31);
+}
+
+float Sim::world_rand() {  // deterministic from the match seed
+    return float(double(splitmix64(world_rng_) >> 11) / double(1ull << 53));
 }
 
 bool Sim::world_event_active(WorldEventKind k) const {
@@ -42,8 +44,7 @@ void Sim::draw_world_events() {
         const auto k = WorldEventKind(i);
         if ((k == WorldEventKind::SeaStorm || k == WorldEventKind::MarketDay) && !port_.exists()) continue;
         if (k == WorldEventKind::OlympusFavor && !has_gods()) continue;
-        // The "hold this ring for a reward" events are retired from the deck: they changed nothing about a match.
-        if (k == WorldEventKind::RichVein || k == WorldEventKind::Springs || k == WorldEventKind::Harvest || k == WorldEventKind::AresGames) continue;
+        if (world_event_retired(k)) continue;
         if (world_event_is_disaster(k) && config_.match_seconds < 300.0f) continue;  // no room for one (test matches)
         pool.push_back(k);
     }
@@ -96,14 +97,10 @@ float Sim::world_event_length(WorldEventKind k) const {
         case WorldEventKind::WolfPack: return c.wolves_s;
         case WorldEventKind::FallenStar: return c.star_s;
         case WorldEventKind::Festival: return c.festival_s;
-        case WorldEventKind::RichVein: return c.vein_s;
         case WorldEventKind::SeaStorm: return c.storm_s;
         case WorldEventKind::Downpour: return c.downpour_s;
-        case WorldEventKind::Springs: return c.springs_s;
         case WorldEventKind::MarketDay: return c.market_s;
-        case WorldEventKind::Harvest: return c.harvest_s;
         case WorldEventKind::BloodMoon: return c.moon_s;
-        case WorldEventKind::AresGames: return c.ares_s;
         case WorldEventKind::OlympusFavor: return c.favor_s;
         case WorldEventKind::Tremors: return c.tremors_s;
         case WorldEventKind::PoseidonWrath: return c.flood_warn_s;
@@ -130,98 +127,11 @@ void Sim::mark_tremor() {
     omens_.push_back(o);
 }
 
-// Open ground about as far from the Spartan's start as from each city's: the best of a handful of tries.
-Vec2 Sim::fair_spot() {
-    const float w = map_->world_width(), h = map_->world_height();
-    std::vector<Vec2> homes;
-    for (const char* side : {"sparta", "thebes", "athens"})
-        if (map_->has_start(side)) homes.push_back(map_->start(side));
-    Vec2 best{0.5f * w, 0.5f * h};
-    float best_spread = 1e30f;
-    for (int i = 0; i < 24; ++i) {
-        const Vec2 at = map_->nearest_walkable({(0.15f + 0.7f * world_rand()) * w, (0.2f + 0.65f * world_rand()) * h});
-        float near = 1e30f, far = 0;
-        for (const Vec2& home : homes) near = std::min(near, distance(at, home)), far = std::max(far, distance(at, home));
-        if (!homes.empty() && far - near < best_spread) best = at, best_spread = far - near;
-    }
-    return best;
-}
-
-// A place to hold: the side with people in its ring, and no other side, holds it and is paid for staying.
-void Sim::tick_site(WorldEvent& e, float dt) {
-    const WorldEventConfig& c = config_.world_events;
-    int hero_player = -1, city_player[3] = {-1, -1, -1}, hands[3] = {0, 0, 0};  // 0 = Thebes, 1 = Athens, 2 = the Merchants
-    for (const auto& [id, h] : heroes_)
-        if (h.alive && !in_maze(h.pos) && distance(h.pos, e.pos) <= c.site_radius) hero_player = h.owner;
-    for (const auto& [id, u] : units_) {
-        if (u.hp <= 0 || u.owner >= players_.size() || distance(u.pos, e.pos) > c.site_radius) continue;
-        const Faction f = players_[u.owner].faction;
-        if (f == Faction::Thebes) city_player[0] = u.owner, ++hands[0];
-        if (f == Faction::Athens) city_player[1] = u.owner, ++hands[1];
-        if (f == Faction::Merchants) city_player[2] = u.owner, ++hands[2];
-    }
-    const int sides = (hero_player >= 0) + (hands[0] > 0) + (hands[1] > 0) + (hands[2] > 0);
-    const Faction now = sides != 1 ? Faction::Spectator : hero_player >= 0 ? Faction::Sparta : hands[0] > 0 ? Faction::Thebes : hands[1] > 0 ? Faction::Athens : Faction::Merchants;
-    if (sides > 1) add_devotion(c.ring_fight_devotion * dt);  // the Gods love a contest
-    if (now != e.holder) {
-        e.holder = now, e.held = 0, e.tick = 0;
-        emit({Event::Type::WorldEvent, uint32_t(e.kind), uint32_t(now), e.pos, {}, 4});
-    }
-    if (now == Faction::Spectator) return;
-    const int city = now == Faction::Thebes ? 0 : now == Faction::Athens ? 1 : 2;
-    const int payee = now == Faction::Sparta ? hero_player : city_player[city];
-    e.held += dt;
-    switch (e.kind) {
-        case WorldEventKind::Springs:
-            for (e.tick += dt; e.tick >= 1.0f; e.tick -= 1.0f) mend_side(now, e.pos, c.springs_hp_per_s);
-            break;
-        case WorldEventKind::RichVein:
-            if (e.held < c.vein_dig_s) break;
-            e.held = 0;
-            players_[payee].adamant = std::min(15, players_[payee].adamant + 1);
-            event_won(e, now);
-            emit({Event::Type::WorldEvent, uint32_t(e.kind), uint32_t(now), e.pos, {}, 3});
-            break;
-        case WorldEventKind::Harvest: {
-            if (e.held < c.harvest_reap_s) break;
-            e.held = 0;
-            event_won(e, now);
-            if (now == Faction::Sparta) {
-                pay_spartan(uint8_t(payee), c.harvest_drachma, 0);
-                break;
-            }
-            const int n = std::min(hands[city], c.harvest_hands) * (config_.economy.scarce ? 1 : 8);  // (scarce prices are a few coins)
-            players_[payee].bronze += double(n);
-            if (now == Faction::Thebes) players_[payee].wood += double(n);
-            break;
-        }
-        case WorldEventKind::AresGames:
-            if (e.held < c.ares_hold_s) break;
-            e.held = 0;
-            add_kleos(now, 1, KleosFrom::Events);
-            event_won(e, now);
-            break;
-        default: break;
-    }
-}
-
 void Sim::event_won(WorldEvent& e, Faction side) {
     const uint16_t bit = uint16_t(1u << size_t(side));
     if (e.won & bit) return;
     e.won |= bit;
     ++events_won_[size_t(side)];
-}
-
-void Sim::mend_side(Faction side, Vec2 at, int hp) {
-    const float radius = config_.world_events.site_radius;
-    for (auto& [id, u] : units_) {
-        if (u.hp <= 0 || u.owner >= players_.size() || players_[u.owner].faction != side || distance(u.pos, at) > radius) continue;
-        const int full = stats_of(u.kind).hp + unit_hp_bonus(u.owner, u.kind);
-        if (u.hp < full) u.hp = std::min(full, u.hp + hp);
-    }
-    for (auto& [id, h] : heroes_)
-        if (side == Faction::Sparta && h.alive && !in_maze(h.pos) && distance(h.pos, at) <= radius && h.hp < hero_max_hp(h.owner))
-            h.hp = std::min(hero_max_hp(h.owner), h.hp + hp);
 }
 
 void Sim::start_world_event(WorldEventKind k, float at_most) {
@@ -243,26 +153,19 @@ void Sim::start_world_event(WorldEventKind k, float at_most) {
         case WorldEventKind::MarketDay:
             if (port_.exists()) e.pos = port_.pos;
             break;
-        default:
-            if (world_event_is_site(k)) e.pos = fair_spot();
-            break;
+        default: break;
     }
     e.total = std::min(world_event_length(k), at_most);
     if (e.total <= 0) return;
     if (k == WorldEventKind::PoseidonWrath) {
         if (flood_done_) return;  // the rivers are there already
-        e.total = c.flood_warn_s;  // the warning is never cut short
         flood_ = plan_flood();
         if (flood_.empty()) return;
         for (TileEdit& t : flood_) t.id = new_id();
         flood_done_ = true;
     }
-    if (k == WorldEventKind::CirceDraught) e.total = c.circe_warn_s + c.pigs_s;  // never cut short
-    if (k == WorldEventKind::GorgonGaze) e.total = c.gorgon_warn_s + c.gaze_s;
-    if (k == WorldEventKind::DionysusRevel) e.total = c.revel_warn_s + c.revel_s;
-    if (k == WorldEventKind::Wildfire) e.total = c.fire_warn_s + c.fire_s;
-    if (k == WorldEventKind::BoreasWinter) e.total = c.winter_warn_s + c.winter_s;
-    if (k == WorldEventKind::RestlessDead) e.total = c.dead_warn_s + c.dead_s, raise_dead();
+    if (world_event_is_disaster(k)) e.total = world_event_length(k);  // never cut short, warning and all
+    if (k == WorldEventKind::RestlessDead) raise_dead();
     e.left = e.total;
     if (k == WorldEventKind::WolfPack) {
         for (int i = 0; i < c.wolves; ++i) {
@@ -313,7 +216,6 @@ void Sim::tick_world_events(float dt) {
             }
             if (e.claimed) e.left = std::min(e.left, 4.0f);  // the crater fades shortly after
         }
-        if (world_event_is_site(e.kind)) tick_site(e, dt);
         if (e.kind == WorldEventKind::CirceDraught) tick_circe(e, dt);
         if (e.kind == WorldEventKind::RestlessDead) tick_feast(dt);
         if (e.kind == WorldEventKind::DionysusRevel) tick_revel(e, dt);

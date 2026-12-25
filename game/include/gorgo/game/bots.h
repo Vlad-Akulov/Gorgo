@@ -69,6 +69,12 @@ private:
     void walk_maze(Sim& sim, uint8_t player, const Hero& h);
     std::optional<MazeSight> sight_;
     bool below_ = false, going_below_ = false;  // in the Labyrinth; pressed Use at a mouth to get there
+    // A raid on a city's building: now and then, while he is fresh and has spent something on his arms.
+    void plan_raid(const Sim& sim, uint8_t player, const Hero& h);
+    bool press_raid(Sim& sim, uint8_t player, const Hero& h, HeroInput& in);
+    uint32_t raid_ = 0;  // the building he is after (0 = none)
+    Vec2 raid_from_;     // where he shoots it from
+    double raid_until_ = 0, raid_next_ = 0;
     int want_rooms_ = 0;                        // treasure rooms it means to empty before turning back
     double below_since_ = 0;
     std::optional<Vec2> below_goal_;
@@ -82,6 +88,12 @@ private:
     void think_athens(Sim& sim, uint8_t player);
     void thebes_escorts(Sim& sim, uint8_t player);  // a Shieldwall walks with each Trader: its aura covers the cart
     void thebes_tower(Sim& sim, uint8_t player);    // spare adamantium goes into a tower on the Spartan's side of town
+    void answer_raid(Sim& sim, uint8_t player);     // a city sends a few nearby fighters at a hero striking its buildings
+    std::map<uint32_t, int> building_hp_;           // as last seen, to notice a blow
+    std::map<uint32_t, Vec2> answerers_;            // the fighters sent, and where each was taken from
+    uint32_t attacker_ = 0;                         // the hero they are after (0: nobody)
+    Vec2 struck_at_{};
+    double answer_until_ = 0, next_answer_ = 0;
     std::set<uint32_t> escorts_;
     int towers_raised_ = 0;
     bool tower_wanted_ = false;

@@ -174,7 +174,8 @@ func _hands(what: String) -> String:
 	var id := int(view.inspected.get("id", 0))
 	if not view.ents.has(id):
 		return what + "."
-	return "Workers %d/%d. %s." % [view.job_hands(id), view.WORKER_ROOM, what]
+	var next := " Right click here with Workers." if view.job_hands(id) == 0 else ""
+	return "Workers %d/%d. %s.%s" % [view.job_hands(id), view.WORKER_ROOM, what, next]
 
 
 ## The number on the tile: hands at work where hands are counted.
@@ -231,7 +232,7 @@ func _forge_note() -> String:
 	elif int(me.get("fire_due", 0)) > 0 or int(me.get("fire_dock", 0)) > 0:
 		text += "Corinth has bought the sacred fire; it is not on its way here yet."
 	else:
-		text += "No fire: Corinth must bring one. Right click here with a Trader: they fetch each ore from your mines."
+		text += "No fire: Q asks Corinth for it. Right click here with a Trader: they fetch each ore from your mines."
 	if ore > 0 and view.job_hands(id) == 0:
 		text += " Right click here with Workers to smelt."
 	return "Workers %d/%d. " % [view.job_hands(id), view.WORKER_ROOM] + text
@@ -276,7 +277,7 @@ func _athens(what: String) -> Dictionary:
 			_pact_rows(rows)
 		"workshop":
 			title = "Workshop"
-			note = "What Thebes pay for an Arm."
+			note = "A Trader brings Farm Grain: 2 make an Arm, and each Pikeman (4) takes one. What Thebes pay:"
 			var policy := clampi(_flag("arms_policy"), 0, 2)
 			for act in [1, 2]:
 				var price := _row("arms", "%s  Arms" % ("Z" if act == 1 else "X"), view.arms_policy.bind(act), act - 1 == policy, "", str(view.arm_price(act - 1)))

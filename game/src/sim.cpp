@@ -125,6 +125,7 @@ Sim::Sim(std::shared_ptr<const GameMap> map, const SimConfig& config) : map_(std
     ore_rng_ = world_rng_ * 0x94D049BB133111EBull | 1;
     ore_next_ = config_.adamant.ore_dig_s;
     pact_rng_ = world_rng_ ^ 0x6A09E667F3BCC908ull;  // every match rolls its own pacts
+    tower_rng_ = world_rng_ ^ 0xBB67AE8584CAA73Bull;
     next_world_event_ = config_.world_events.first_s;
 }
 
@@ -1024,6 +1025,9 @@ void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
         add_devotion(-config_.gods.per_follower_lost);  // a follower lost
         if (attacker_player < players_.size() && u.owner < players_.size() && players_[attacker_player].faction != players_[u.owner].faction && u.kind != UnitKind::Worker && u.kind != UnitKind::Trader)
             pact_progress(attacker_player, PactTask::Soldiers);
+        if (attacker_player < players_.size() && u.owner < players_.size() && players_[attacker_player].faction != players_[u.owner].faction &&
+            u.kind != UnitKind::Worker && u.kind != UnitKind::Trader && blessed(attacker_player, PactBoon::Teeth))
+            sow_teeth(attacker_player, u.pos);
         if (attacker_player < players_.size() && players_[attacker_player].faction == Faction::Sparta) {
             Player& sp = players_[attacker_player];
             sp.goods = std::min(config_.trade.goods_cap, sp.goods + u.cargo + u.timber);  // a loaded trader's cargo is plunder
@@ -1171,8 +1175,21 @@ void Sim::tick_buildings(float dt) {
                     best = d, foe = &o;
                 }
             }
+            if (!target && b.heat > 0) --b.heat;
             if (!target && !foe) { b.kleos_in = 0.2f; continue; }
+            if (target && b.heat == 0) {  // towers do not open fire on him as one: there is time to move after the first bolt
+                float wait = 0.0f;
+                for (const Projectile& p : projectiles_)
+                    if (p.at_hero && p.hero_damage > 0) wait = std::max(wait, tuning::kTowerOpeningGap - p.age);
+                if (wait > 0) { b.kleos_in = wait; continue; }
+            }
             b.kleos_in = config_.tower.period;
+            if (target) {  // the longer it sees him the faster it shoots, so standing his ground never works for long
+                const float wait = std::max(config_.tower.period_min, config_.tower.period * std::pow(config_.tower.quicken, float(b.heat)));
+                const float luck = float(splitmix64(tower_rng_) % 201) / 100.0f - 1.0f;  // -1..1
+                b.kleos_in = wait * (1.0f + config_.tower.jitter * luck);
+                b.heat = std::min(b.heat + 1, config_.tower.heat_max);
+            }
             emit({Event::Type::Fire, b.id, b.owner, b.pos, normalized((target ? target->pos : foe->pos) - b.pos), int(best * 100.0f)});  // the far views' tracer
             const bool early = in_buildup() || config_.match_seconds - seconds_left_ < config_.tower.early_seconds;
             // bronze bolts punch through armor, but a shield turns them
@@ -1180,7 +1197,16 @@ void Sim::tick_buildings(float dt) {
                 damage_unit(*foe, early ? config_.tower.damage_early : config_.tower.damage, b.owner);
                 continue;
             }
-            launch_at_hero(*target, b.pos, kTowerMuzzle, b.owner, kBoltCode, early ? config_.tower.damage_early : config_.tower.damage, 0.15f, 100, false);
+            // Most bolts fly to where he will be if he holds his course; the rest fall short of it, so that stopping or
+            // doubling back is not a sure escape either.
+            float flight = 0.0f;
+            for (int i = 0; i < 3; ++i) flight = distance(b.pos, target->pos + target->vel * flight) / kBolt.speed;
+            const uint64_t roll = splitmix64(tower_rng_);
+            const float share = roll % tuning::kTowerOffOneIn ? 1.0f : float((roll >> 8) % (tuning::kTowerOffLeadPct + 1)) / 100.0f;
+            launch_at_hero(*target, b.pos, kTowerMuzzle, b.owner, kBoltCode, early ? config_.tower.damage_early : config_.tower.damage, flight * share, 100, false);
+            // one bolt never takes him from full health, however early and however little health he has
+            const int hurt = early ? config_.tower.damage_early_hero : config_.tower.damage;
+            projectiles_.back().hero_damage = std::min(hurt, hero_max_hp(target->owner) - 1);
             continue;
         }
         if (b.build_left > 0) {  // it goes up only while a builder is at it

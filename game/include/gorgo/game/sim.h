@@ -258,8 +258,13 @@ struct TowerConfig {
     int hp = 600;                  // a hero has to bring it down with javelins
     float range = 42.0f;           // metres; needs a clear line to the hero
     float period = 0.9f;           // seconds between shots
+    float quicken = 0.85f;         // each bolt at a hero makes the next one come sooner by this much,
+    float period_min = 0.35f;      // down to this
+    float jitter = 0.2f;           // and no two waits at a hero are the same: this share more or less
+    int heat_max = 8;              // out of its sight it cools by one of these every fifth of a second
     int damage = 40;               // a hero has 100 hp: three shots, about 2 seconds, and he is dead
-    int damage_early = 100;        // in the build-up window a single bolt kills
+    int damage_early = 100;        // in the build-up window a single bolt kills a unit
+    int damage_early_hero = 60;    // ... but not the Spartan: it takes two, and no bolt ever takes him from full health
     float early_seconds = 240.0f;
 };
 
@@ -286,6 +291,9 @@ struct SimConfig {
     EconomyConfig economy;
     TowerConfig tower;
 };
+
+// The next number from a seeded stream (splitmix64).
+uint64_t splitmix64(uint64_t& state);
 
 // Rewrites every price and income that touches the two cities' purses when economy.scarce is set.
 void apply_scarce(SimConfig& c);
@@ -333,6 +341,7 @@ struct Unit {
     float stun = 0;            // seconds left stunned by a war cry: no moving, no attacking
     float stone = 0;           // seconds left as stone (Gorgon's gaze)
     bool giant = false;        // one of Corinth's Cyclopes
+    bool sown = false;         // came up from Dragon's Teeth: paid nothing for
     float swing = 0;           // drunk: seconds to its next blow at a neighbour
     bool braced = false;       // told to stop while her eye stirred: holds still, then carries on with its order
     float burn = 0, burn_acc = 0;  // seconds of burning left, and damage not yet dealt
@@ -375,6 +384,7 @@ struct Projectile {
     Vec2 pos, vel;        // metres, m/s along the ground
     float z = 0, vz = 0;  // height and vertical speed
     int damage = 0;
+    int hero_damage = 0;    // ... what it does to the Spartan instead, when that is less (a tower's bolt)
     float from_ground = 0;  // height of the ground it was thrown from: a throw down from a hill hits harder
     bool at_hero = false;   // an enemy's stone or bolt: hits only the Spartan
     uint8_t shot = 0;       // ... and which (kStoneCode, kBoltCode)
@@ -433,6 +443,7 @@ struct Building {
     std::deque<UnitKind> queue;  // tooth field
     float sow_left = 0;
     float kleos_in = 5.0f;       // standard: time until it next earns Kleos
+    int heat = 0;                // tower: how fast it has worked itself up to shoot at a hero it keeps seeing
     float build_left = 0;        // tooth field: seconds until it can sow (a new one is raised, not bought finished)
     int stock = 0;               // Athens: Grain on a Farm, Arms in a Workshop
     int input = 0;               // Athens: Grain a Workshop is waiting to work
@@ -904,6 +915,8 @@ private:
     void push_offer(uint8_t player, const PactTerms& terms, bool from_gods);
     uint64_t pact_rng_ = 0;
     int sale_pay(uint8_t player, int pay) const;  // a sale of the seat's own, with any pact's bonus
+    void monopoly_cut(uint8_t seller, int paid);           // Corinth's share of a city's sale, once theirs
+    void sow_teeth(uint8_t player, Vec2 at);                // a foe's teeth come up a soldier of the city's
     int pact_most(uint8_t player, const TaskPrice& p) const;  // the most of a task the board allows now
     void apply_deal_wrath(const Deal& d);
     void end_deal(size_t index);
@@ -991,6 +1004,7 @@ private:
     Pact pact_;
     CommandResult build_athenian(uint8_t player, const Command& c);
     bool athens_present() const;
+    int city_port_sale(uint8_t player, int load, bool grain);
     int harbour_fee(int pay, Faction seller);  // what is left of a port sale after the Merchants' fee
     void athens_sale(int grain, int arms);   // trade that counts toward the Athenian Deed
     double athens_grain_progress_ = 0;  // Grain toward the next Kleos, weighted
@@ -1069,6 +1083,7 @@ private:
     void tick_returns(float dt);
     void plan_walls();           // Athens' Long Walls go up at once
     void raise_ground(std::vector<TileEdit>& plan);
+    void change_tile(const TileEdit& e);  // one tile, for good, and told to the clients
     void tick_fire(WorldEvent& e, float dt);
     bool kindle(int tx, int ty);
     void tick_winter(WorldEvent& e, float dt);
@@ -1090,7 +1105,7 @@ private:
     std::vector<uint8_t> turn_order_;  // the seats, in the order their turns come round
     size_t turns_taken_ = 0;
     float nation_turn_at_ = 0;         // on the world events' clock; 0: none pending
-    uint8_t works_offered_[8] = {};    // per seat: a bit for each great work it has been offered
+    uint32_t works_offered_[8] = {};    // per seat: a bit for each great work it has been offered
     std::vector<int> larder_;  // per seat: how many more of its people the feeding monsters may finish off
     void tick_omens(float dt);
     void strike(const Omen& o);
@@ -1216,6 +1231,7 @@ private:
     std::vector<WorldEvent> world_events_;
     float next_world_event_ = 0;
     uint64_t world_rng_ = 0;
+    uint64_t tower_rng_ = 0;  // which bolts are aimed off
     uint64_t ore_rng_ = 0;
     float ore_work_ = 0, ore_next_ = 0;  // Theban Worker-seconds since the last ore, and how many the next one takes
     uint32_t world_event_count_ = 0;
@@ -1227,12 +1243,9 @@ private:
     float world_event_length(WorldEventKind k) const;
     int world_event_count() const;
     float world_event_slot() const;
-    Vec2 fair_spot();
-    void tick_site(WorldEvent& e, float dt);
     void draw_world_events();
     void schedule_world_event();
     void mark_tremor();
-    void mend_side(Faction side, Vec2 at, int hp);
     float world_rand();
     void tick_world_events(float dt);
     Boss boss_;

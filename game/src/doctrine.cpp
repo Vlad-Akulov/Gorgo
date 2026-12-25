@@ -120,17 +120,13 @@ void Sim::tick_porters(Player& p, float dt) {
     p.porter_acc += dt;
     if (p.porter_acc < config_.stratagem.porter_s) return;
     p.porter_acc = 0;
-    const AthensConfig& a = config_.athens;
     for (auto& [id, farm] : buildings_) {
         if (farm.kind != BuildingKind::Farm || farm.owner != p.index || farm.hp <= 0 || farm.stock <= 0) continue;
         if (const uint32_t forge = hungry_forge(p.index, farm.pos)) {
             --farm.stock, ++buildings_.at(forge).input;
         } else if (p.market_first && port_.exists() && !world_event_active(WorldEventKind::SeaStorm)) {
             --farm.stock;
-            const int pay = config_.trade.port_bronze * (100 + a.port_bonus_pct) / 100;
-            p.bronze += double(harbour_fee(sale_pay(p.index, pay), p.faction));
-            port_.sold += 1;
-            athens_sale(1, 0);
+            city_port_sale(p.index, 1, true);
         } else {
             continue;
         }

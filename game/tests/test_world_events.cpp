@@ -133,27 +133,7 @@ TEST(a_long_match_goes_round_its_deck_again) {
     CHECK(longest_quiet < 130.0);
 }
 
-TEST(a_place_to_hold_pays_the_side_that_is_there_alone) {
-    SimConfig cfg;
-    cfg.world_events.first_s = 1000.0f;
-    Sim sim(load_map(), cfg);
-    sim.add_player(Faction::Sparta, "s", false);
-    sim.add_player(Faction::Thebes, "t", false);
-    sim.begin_match();
-    sim.start_world_event(WorldEventKind::AresGames);
-    const Vec2 at = sim.world_events()[0].pos;
-    const uint32_t hero = sim.heroes().begin()->first;
-    CHECK(sim.teleport_hero(hero, at));
-    const int before = sim.kleos(Faction::Sparta);
-    for (int t = 0; t < 60 * 13; ++t) sim.tick();
-    CHECK(sim.world_events()[0].holder == Faction::Sparta);
-    CHECK(sim.kleos(Faction::Sparta) >= before + 2);
-    // The result screen: the arena's Kleos is put down to events, and the arena counts as one event won.
-    CHECK(sim.kleos_from(Faction::Sparta, KleosFrom::Events) >= 2);
-    CHECK_EQ(sim.events_won(Faction::Sparta), 1);
-    int sum = 0;
-    for (size_t k = 0; k < kKleosSources; ++k) sum += sim.kleos_from(Faction::Sparta, KleosFrom(k));
-    CHECK_EQ(sum, sim.kleos(Faction::Sparta));
+TEST(a_match_state_carries_what_events_paid) {
     MatchState m;
     m.from[3][4] = 7, m.events_won[1] = 2;
     m.from[3][2] = 288;  // a long match's source is past a byte: the result screen's rows must still add up
@@ -162,30 +142,6 @@ TEST(a_place_to_hold_pays_the_side_that_is_there_alone) {
     const auto back = MatchState::unpack(buf);
     CHECK(back && back->from[3][4] == 7 && back->events_won[1] == 2);
     CHECK(back && back->from[3][2] == 288);
-    sim.spawn_unit_for_tests(1, UnitKind::Runner, at);
-    sim.tick();
-    CHECK(sim.world_events()[0].holder == Faction::Spectator);  // contested: nobody is paid
-}
-
-TEST(a_fight_over_a_ring_feeds_the_gods_and_caravans_can_hold_one) {
-    SimConfig cfg;
-    cfg.world_events.first_s = 1000.0f;
-    cfg.world_events.ring_fight_devotion = 100.0f;
-    Sim sim(load_map(), cfg);
-    sim.add_player(Faction::Sparta, "s", false);
-    sim.add_player(Faction::Thebes, "t", false);
-    const uint8_t gods = sim.add_player(Faction::Gods, "g", false);
-    const uint8_t corinth = sim.add_player(Faction::Merchants, "m", false);
-    sim.begin_match();
-    sim.start_world_event(WorldEventKind::Harvest);
-    const Vec2 at = sim.world_events()[0].pos;
-    sim.spawn_unit_for_tests(corinth, UnitKind::Trader, at);
-    sim.tick();
-    CHECK(sim.world_events()[0].holder == Faction::Merchants);
-    const double before = sim.player(gods)->devotion;
-    sim.spawn_unit_for_tests(1, UnitKind::Runner, at);
-    for (int t = 0; t < 30; ++t) sim.tick();
-    CHECK(sim.player(gods)->devotion > before + 30.0);
 }
 
 TEST(poseidons_rivers_are_marked_first_stay_and_cut_nothing_off) {
@@ -613,4 +569,148 @@ TEST(the_long_walls_leave_every_way_open) {
         const auto route = sim.map().find_path(home, sim.map().nearest_walkable(to));
         CHECK(!route.empty() && distance(route.back(), to) < 12.0f);
     }
+}
+
+namespace {
+// Each nation's third great work, on a map with all four: take it, finish its task by the shortest road, see what it does.
+struct Third {
+    SimConfig cfg;
+    Sim sim;
+    static SimConfig quiet() {
+        SimConfig c;
+        c.world_events.first_s = 1000.0f;
+        c.gods.oracle_pacts = false;
+        c.match_seconds = 3000.0f;
+        c.kleos_goal = 100000;
+        return c;
+    }
+    Third() : cfg(quiet()), sim(load_map(), cfg) {
+        sim.add_player(Faction::Sparta, "s", false);
+        sim.add_player(Faction::Thebes, "t", false);
+        sim.add_player(Faction::Athens, "a", false);
+        sim.add_player(Faction::Merchants, "m", false);
+        sim.begin_match();
+        sim.tick();
+    }
+    void run(double s) { for (int i = 0, n = int(s * 60.0); i < n; ++i) sim.tick(); }
+    // The seat is offered works until this one comes up; it is in the pool, and asks what the config says.
+    bool offered(uint8_t p, PactBoon boon, int goal) {
+        while (sim.offer_great_work(p)) {
+            const bool wanted = sim.deals().back().terms.boon == boon;
+            if (wanted) return sim.deals().back().terms.goal == goal;
+            sim.deal_reply_for_tests(p, false);
+        }
+        return false;
+    }
+    void bless(uint8_t p, PactBoon boon) {
+        sim.offer_pact(p, {PactTask::Monsters, 1, boon, 1});
+        sim.deal_reply_for_tests(p, true);
+        sim.summon_beast_for_tests(sim.map().start("thebes"));
+        sim.hit_beast_for_tests(sim.beasts().rbegin()->first, 100000, p);
+        sim.tick();
+    }
+    int count(uint8_t p, UnitKind k) const {
+        int n = 0;
+        for (const auto& [id, u] : sim.units()) n += u.owner == p && u.kind == k && u.hp > 0;
+        return n;
+    }
+};
+}  // namespace
+
+TEST(each_nation_can_be_offered_its_third_great_work) {
+    Third t;
+    const WorldEventConfig& c = t.cfg.world_events;
+    CHECK(t.offered(0, PactBoon::Thunder, c.thunder_kills));
+    CHECK(t.offered(1, PactBoon::Teeth, c.teeth_people));
+    CHECK(t.offered(2, PactBoon::Bounty, c.bounty_cargo));
+    CHECK(t.offered(3, PactBoon::Monopoly, c.monopoly_cargo));
+}
+
+TEST(dragons_teeth_raise_a_soldier_where_a_foe_falls) {
+    Third t;
+    t.bless(1, PactBoon::Teeth);
+    CHECK(t.sim.blessed(1, PactBoon::Teeth));
+    const int mine = t.count(1, UnitKind::Runner);
+    const Vec2 at = t.sim.map().start("athens");
+    t.sim.damage_unit_for_tests(t.sim.spawn_unit_for_tests(2, UnitKind::Shieldwall, at), 10000, 1);
+    CHECK_EQ(t.count(1, UnitKind::Runner), mine + 1);
+    t.sim.damage_unit_for_tests(t.sim.spawn_unit_for_tests(2, UnitKind::Worker, at), 10000, 1);  // not a soldier
+    CHECK_EQ(t.count(1, UnitKind::Runner), mine + 1);
+}
+
+TEST(the_sown_give_nothing_back_when_they_fall) {
+    Third t;
+    t.bless(1, PactBoon::Builders);
+    t.bless(1, PactBoon::Teeth);
+    const Vec2 at = t.sim.map().start("athens");
+    t.sim.damage_unit_for_tests(t.sim.spawn_unit_for_tests(2, UnitKind::Shieldwall, at), 10000, 1);
+    uint32_t sown = 0;
+    for (const auto& [id, u] : t.sim.units())
+        if (u.sown) sown = id;
+    CHECK(sown != 0);
+    const double silver = t.sim.player(1)->bronze;
+    t.sim.damage_unit_for_tests(sown, 10000, 2);
+    CHECK_EQ(t.sim.player(1)->bronze, silver);
+}
+
+TEST(demeters_bounty_runs_the_farms_and_forges_with_nobody_there) {
+    Third t;
+    uint32_t farm = 0, forge = 0;
+    for (const auto& [id, b] : t.sim.buildings()) {
+        if (b.owner == 2 && b.kind == BuildingKind::Farm) farm = id;
+        if (b.owner == 2 && b.kind == BuildingKind::Workshop) forge = id;
+    }
+    t.run(30);
+    CHECK_EQ(t.sim.buildings().at(forge).stock, 0);
+    t.bless(2, PactBoon::Bounty);
+    t.run(30);
+    CHECK(t.sim.buildings().at(farm).stock > 0);
+    CHECK(t.sim.buildings().at(forge).stock > 0);
+}
+
+TEST(hermes_monopoly_pays_corinth_when_a_city_sells) {
+    Third t;
+    t.bless(3, PactBoon::Monopoly);
+    const uint32_t trader = t.sim.spawn_unit_for_tests(1, UnitKind::Trader, t.sim.map().nearest_walkable(t.sim.port().pos + Vec2{2.0f, 0.0f}));
+    t.sim.give_cargo_for_tests(trader, 8);
+    const double silver = t.sim.player(3)->bronze;
+    Command c;
+    c.type = Command::Type::Move;
+    c.units = {trader};
+    c.target = t.sim.port().pos;
+    CHECK(t.sim.command(1, c) == CommandResult::Ok);
+    t.run(5);
+    CHECK_EQ(t.sim.units().at(trader).cargo, 0);
+    CHECK(t.sim.player(3)->bronze > silver);
+}
+
+TEST(zeus_javelins_burst_where_they_land) {
+    Third t;
+    const uint32_t hero = t.sim.heroes().begin()->first;
+    const Vec2 from = t.sim.heroes().begin()->second.pos;
+    // One throw at the ground ahead; where it came down.
+    auto throw_one = [&] {
+        t.sim.take_events();
+        HeroInput in;
+        in.pitch = -3000;
+        static uint32_t seq = 0;
+        for (int i = 0; i < 200; ++i) {
+            in.seq = ++seq;
+            in.buttons = i < 2 ? kBtnFire : 0;
+            t.sim.set_hero_input(0, in);
+            t.sim.tick();
+            for (const Event& e : t.sim.take_events())
+                if (e.type == Event::Type::ProjLand) return std::pair<Vec2, int>{e.pos, int(e.b)};
+        }
+        return std::pair<Vec2, int>{from, -1};
+    };
+    const auto first = throw_one();
+    CHECK(first.second >= 0 && first.second != 8);
+    t.bless(0, PactBoon::Thunder);
+    t.run(2);
+    t.sim.place_hero_for_tests(hero, from);
+    const uint32_t near = t.sim.spawn_unit_for_tests(1, UnitKind::Brute, t.sim.map().nearest_walkable(first.first + Vec2{0.0f, 4.0f}));
+    const int hp = t.sim.units().at(near).hp;
+    CHECK_EQ(throw_one().second, 8);
+    CHECK(t.sim.units().at(near).hp < hp);
 }

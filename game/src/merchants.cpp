@@ -31,7 +31,6 @@ void Sim::merchant_sale(int paid, bool deed) {
         if (p.faction != Faction::Merchants) continue;
         const double cut = double(paid) * config_.merchants.cut_pct / 100.0 * lean_mult(p.index);
         p.bronze += cut;
-        pact_progress(p.index, PactTask::Counter, float(cut));
         merchant_.earned += cut;
         if (deed) merchant_.kleos_carry += cut;
     }

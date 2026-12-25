@@ -831,6 +831,77 @@ TEST(sim_village_towers_shoot_a_hero_in_range_and_can_be_destroyed) {
     CHECK_EQ(t.hp, 600);
 }
 
+TEST(sim_tower_bolts_find_a_hero_who_runs_in_a_straight_line) {
+    Sim s(arena());
+    const uint8_t sp = s.add_player(Faction::Sparta, "a", false);
+    s.add_player(Faction::Thebes, "b", false);
+    s.begin_match();
+    Building* t = nullptr;
+    for (auto& [id, b] : const_cast<std::map<uint32_t, Building>&>(s.buildings()))
+        if (b.kind == BuildingKind::Tower) { if (t) t->hp = 0; t = &b; }  // one tower, so it is its aim that counts
+    Hero& h = const_cast<Hero&>(s.heroes().begin()->second);
+    h.pos = s.map().nearest_walkable(t->pos + Vec2{22, -18});
+    const int full = h.hp;
+    HeroInput in;
+    in.yaw = 16384;  // past the tower, along +y
+    in.move_y = 127;
+    const Vec2 from = h.pos;
+    for (int i = 0; i < 180 && h.alive; ++i) in.seq = uint32_t(i + 1), s.set_hero_input(sp, in), s.tick();
+    CHECK(distance(h.pos, from) > 20.0f);
+    CHECK(h.hp < full || !h.alive);
+}
+
+TEST(sim_a_tower_shoots_faster_the_longer_it_sees_a_hero_and_cools_off) {
+    Sim s(arena());
+    s.add_player(Faction::Sparta, "a", false);
+    s.add_player(Faction::Thebes, "b", false);
+    s.begin_match();
+    const Building* t = nullptr;
+    for (auto& [id, b] : s.buildings()) if (b.kind == BuildingKind::Tower) t = &b;
+    Hero& h = const_cast<Hero&>(s.heroes().begin()->second);
+    h.pos = s.map().nearest_walkable(t->pos + Vec2{10, 0});
+    h.hp = 1000000;
+    run(s, 8.0);
+    const TowerConfig& c = s.config().tower;
+    CHECK_EQ(t->heat, c.heat_max);
+    CHECK(t->kleos_in <= c.period_min * (1.0f + c.jitter));
+    h.pos = s.map().start("sparta");
+    run(s, 4.0);
+    CHECK_EQ(t->heat, 0);
+}
+
+TEST(sim_a_full_health_hero_survives_the_first_tower_bolt) {
+    Sim s(arena());
+    s.add_player(Faction::Sparta, "a", false);
+    s.add_player(Faction::Thebes, "b", false);
+    s.begin_match();
+    Building* t = nullptr;
+    for (auto& [id, b] : const_cast<std::map<uint32_t, Building>&>(s.buildings()))
+        if (b.kind == BuildingKind::Tower) { if (t) t->hp = 0; t = &b; }
+    Hero& h = const_cast<Hero&>(s.heroes().begin()->second);
+    h.pos = s.map().nearest_walkable(t->pos + Vec2{10, 0});
+    const int full = h.hp;
+    for (int i = 0; i < 120 && h.hp == full; ++i) s.tick();  // the build-up: the worst bolt there is
+    CHECK(h.alive);
+    CHECK_EQ(h.hp, full - s.config().tower.damage_early_hero);
+}
+
+TEST(sim_two_towers_do_not_open_fire_on_a_hero_as_one) {
+    Sim s(arena());
+    s.add_player(Faction::Sparta, "a", false);
+    s.add_player(Faction::Thebes, "b", false);
+    s.begin_match();
+    std::vector<const Building*> t;
+    for (auto& [id, b] : s.buildings()) if (b.kind == BuildingKind::Tower) t.push_back(&b);
+    CHECK_EQ(t.size(), size_t(2));
+    Hero& h = const_cast<Hero&>(s.heroes().begin()->second);
+    h.pos = s.map().nearest_walkable((t[0]->pos + t[1]->pos) * 0.5f);  // the same way from both
+    const int full = h.hp;
+    for (int i = 0; i < 180 && h.hp == full; ++i) s.tick();
+    CHECK(h.alive);
+    CHECK_EQ(h.hp, full - s.config().tower.damage_early_hero);
+}
+
 TEST(sim_towers_kill_a_hero_quickly_near_the_village) {
     Sim s(arena());
     s.add_player(Faction::Sparta, "a", false);

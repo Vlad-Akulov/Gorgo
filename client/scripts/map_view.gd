@@ -66,52 +66,84 @@ func load_map(path: String) -> bool:
 	_original = terrain.duplicate()
 	_map_path = path
 	_build_fields()
+	_loaded = true  # before anything is stood on the ground: height_at answers 0 until then
 	_build_terrain()
 	_build_water()
 	if not (use_model_props and _build_model_props(path)):
 		_build_trees()
 		_build_rocks()
 		_build_features()
-	_loaded = true
 	return true
 
 # ---- reshaped ground ---------------------------------------------------------
-## The Gods change tiles during a match (objective rows of kind 14: [id, 14, x, y, _, legend char code]). This view
+## The Gods change tiles during a match (Net.world.ground, rows [id, 14, x, y, _, legend char code]). This view
 ## redraws itself to match whatever the latest world says, which also puts the ground back when a new match starts.
 
 signal reshaped
 
 var _original := PackedStringArray()
 var _map_path := ""
-var _edit_sig := ""
+var _edits: Array = []
 
 func _process(_dt: float) -> void:
-	if not _loaded or not Net.world.has("objectives"):
+	if not _stale.is_empty():
+		_remake_piece(_stale.pop_back())
+	if not _loaded or not Net.world.has("ground") or Net.world["ground"] == _edits:
 		return
+	_edits = Net.world["ground"]
 	var rows := []
-	for o in Net.world["objectives"]:
-		if int(o[1]) == 14:
-			rows.append([int(float(o[2]) / tile_size), int(float(o[3]) / tile_size), String.chr(int(o[5]))])
-	var sig := str(rows)
-	if sig == _edit_sig:
-		return
-	_edit_sig = sig
+	for o in _edits:
+		rows.append([int(float(o[2]) / tile_size), int(float(o[3]) / tile_size), String.chr(int(o[5]))])
 	var next := _original.duplicate()
 	for r in rows:
 		if r[1] >= 0 and r[1] < height and r[0] >= 0 and r[0] < width and legend.has(r[2]):
 			var row: String = next[r[1]]
 			next[r[1]] = row.substr(0, r[0]) + r[2] + row.substr(r[0] + 1)
+	# Fire and water change the ground every few seconds: only what a change touches is made again, or each one stalls.
+	var changed: Array[Vector2i] = []
+	for ty in height:
+		if next[ty] != terrain[ty]:
+			for tx in width:
+				if next[ty][tx] != terrain[ty][tx]:
+					changed.append(Vector2i(tx, ty))
+	if changed.is_empty():
+		return
+	var cliffs_stale := changed.any(_by_mountain)
+	var peaks := _mountain_mask()
 	terrain = next
-	_build_fields()
-	for n in ["Terrain", "Cliffs", "Water"]:
-		var old := get_node_or_null(n)
-		if old != null:
-			remove_child(old)
-			old.queue_free()
+	cliffs_stale = cliffs_stale or changed.any(_by_mountain)
+	_update_fields(changed)
 	_build_terrain()
-	_build_water()
-	_rebuild_props()
+	if cliffs_stale:
+		_drop("Cliffs")
+		_build_cliffs()
+	if not has_node("Water"):
+		_build_water()
+	if peaks != _mountain_mask():
+		_rebuild_props()
+	_clear_props()
 	reshaped.emit()
+
+func _drop(n: String) -> void:
+	var old := get_node_or_null(n)
+	if old != null:
+		remove_child(old)
+		old.queue_free()
+
+func _by_mountain(t: Vector2i) -> bool:
+	for oy in [-1, 0, 1]:
+		for ox in [-1, 0, 1]:
+			if _kind(t.x + ox, t.y + oy) == "mountain":
+				return true
+	return false
+
+func _mountain_mask() -> PackedByteArray:
+	var m := PackedByteArray()
+	m.resize(width * height)
+	for ty in height:
+		for tx in width:
+			m[ty * width + tx] = 1 if _kind(tx, ty) == "mountain" else 0
+	return m
 
 # ---- queries ---------------------------------------------------------------
 
@@ -224,34 +256,48 @@ func _build_fields() -> void:
 	_corner_h.resize(w * (height + 1))
 	for cy in height + 1:
 		for cx in w:
-			# Same rule as the server (GameMap::corner_height): the mean of the WALKABLE tiles that meet at the corner, so the
-			# foot of a mountain is level with the land beside it and what walks there matches the ground; a corner with no
-			# walkable tile (deep mountain, open water) takes the mean of all four.
-			var s := 0.0
-			var n := 0
-			var sw := 0.0
-			var nw := 0
-			for oy in [-1, 0]:
-				for ox in [-1, 0]:
-					var tx: int = cx + ox
-					var ty: int = cy + oy
-					var th := 0.0
-					if tx < 0 or ty < 0 or tx >= width or ty >= height:
-						th = _tile_height(-1, -1) if _kind(tx, ty) == "water" else 0.0
-					else:
-						th = _tile_height(tx, ty)
-						if _walkable[ty * width + tx] == 1:
-							sw += th
-							nw += 1
-					s += th
-					n += 1
-			var hgt := (sw / nw) if nw > 0 else (s / n)
-			# craggy variation inside mountains only: never where anything can stand
-			if nw == 0 and hgt > 1.0:
-				hgt += (_hash(cx, cy, 3) - 0.5) * 3.2
-				if low_relief:
-					hgt = 0.0  # LowRock draws the rock over this
-			_corner_h[cy * w + cx] = hgt
+			_set_corner(cx, cy)
+
+## The same for a few changed tiles: their walkability and the corners round them.
+func _update_fields(changed: Array[Vector2i]) -> void:
+	for t in changed:
+		var e = legend.get(terrain[t.y][t.x], null)
+		_walkable[t.y * width + t.x] = 1 if (e != null and bool(e.get("walkable", false))) else 0
+	for t in changed:
+		for oy in [0, 1]:
+			for ox in [0, 1]:
+				_set_corner(t.x + ox, t.y + oy)
+
+func _set_corner(cx: int, cy: int) -> void:
+	var w := width + 1
+	# Same rule as the server (GameMap::corner_height): the mean of the WALKABLE tiles that meet at the corner, so the
+	# foot of a mountain is level with the land beside it and what walks there matches the ground; a corner with no
+	# walkable tile (deep mountain, open water) takes the mean of all four.
+	var s := 0.0
+	var n := 0
+	var sw := 0.0
+	var nw := 0
+	for oy in [-1, 0]:
+		for ox in [-1, 0]:
+			var tx: int = cx + ox
+			var ty: int = cy + oy
+			var th := 0.0
+			if tx < 0 or ty < 0 or tx >= width or ty >= height:
+				th = _tile_height(-1, -1) if _kind(tx, ty) == "water" else 0.0
+			else:
+				th = _tile_height(tx, ty)
+				if _walkable[ty * width + tx] == 1:
+					sw += th
+					nw += 1
+			s += th
+			n += 1
+	var hgt := (sw / nw) if nw > 0 else (s / n)
+	# craggy variation inside mountains only: never where anything can stand
+	if nw == 0 and hgt > 1.0:
+		hgt += (_hash(cx, cy, 3) - 0.5) * 3.2
+		if low_relief:
+			hgt = 0.0  # LowRock draws the rock over this
+	_corner_h[cy * w + cx] = hgt
 
 func _tile_color(tx: int, ty: int, hgt: float) -> Color:
 	var k := _kind(tx, ty)
@@ -313,14 +359,55 @@ func _add_water_bed(tx: int, ty: int, verts: PackedVector3Array, cols: PackedCol
 					cols.append(col)
 					norms.append(n)
 
+const CHUNK := 16  # tiles to a side of one piece of ground
+var _ground := {}  # piece -> [what it was made from, its node]
+var _stale: Array[Vector2i] = []  # pieces waiting to be made again
+
+## The ground, in pieces so that a fire or a new river remakes only the ones it touches, one of them a frame.
 func _build_terrain() -> void:
+	var holder := get_node_or_null("Terrain")
+	var fresh := holder == null
+	if fresh:
+		holder = Node3D.new()
+		holder.name = "Terrain"
+		add_child(holder)
+		_ground.clear()
+	_stale.clear()
+	for cy in ceili(float(height) / CHUNK):
+		for cx in ceili(float(width) / CHUNK):
+			var at := Vector2i(cx, cy)
+			if fresh:
+				var mi := MeshInstance3D.new()
+				holder.add_child(mi)
+				_ground[at] = ["", mi]
+				_remake_piece(at)
+			elif _ground[at][0] != _piece_key(at):
+				_stale.append(at)
+	if fresh:
+		_build_cliffs()
+
+## A tile's shape and colour depend on itself and its neighbours, up to two away through the corners.
+func _piece_key(at: Vector2i) -> String:
+	var key := ""
+	for ty in range(maxi(0, at.y * CHUNK - 2), mini(height, (at.y + 1) * CHUNK + 2)):
+		key += terrain[ty].substr(maxi(0, at.x * CHUNK - 2), CHUNK + 4) + "/"
+	return key
+
+func _remake_piece(at: Vector2i) -> void:
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 1.0
+	_ground[at][0] = _piece_key(at)
+	(_ground[at][1] as MeshInstance3D).mesh = _ground_piece(Rect2i(at * CHUNK, Vector2i(CHUNK, CHUNK)).intersection(Rect2i(0, 0, width, height)), mat)
+
+func _ground_piece(tiles: Rect2i, mat: Material) -> ArrayMesh:
 	var verts := PackedVector3Array()
 	var cols := PackedColorArray()
 	var norms := PackedVector3Array()
 	var w := width + 1
 	var cs := tile_size
-	for ty in height:
-		for tx in width:
+	for ty in range(tiles.position.y, tiles.end.y):
+		for tx in range(tiles.position.x, tiles.end.x):
 			if _kind(tx, ty) == "water":
 				_add_water_bed(tx, ty, verts, cols, norms)
 				continue
@@ -358,15 +445,8 @@ func _build_terrain() -> void:
 	arrays[Mesh.ARRAY_COLOR] = cols
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 1.0
 	mesh.surface_set_material(0, mat)
-	var mi := MeshInstance3D.new()
-	mi.name = "Terrain"
-	mi.mesh = mesh
-	add_child(mi)
-	_build_cliffs()
+	return mesh
 
 ## A sheer rock face along every edge where a mountain meets open ground, exactly on the line that blocks movement, so
 ## what you bump into is something you can see (the smooth slope alone looked walkable all the way to the edge).
@@ -587,7 +667,7 @@ var _placements: Array = []
 var _assets := ""
 var _builder: PropsBuilder
 
-## Trees and the like stay where they were, except on changed tiles; the mountains' rocks are laid again.
+## The mountains' rocks are laid again when a mountain comes or goes. The rest is laid out once and hidden or shown.
 func _rebuild_props() -> void:
 	var old := get_node_or_null("Props")
 	if old == null or _md == null:
@@ -597,17 +677,36 @@ func _rebuild_props() -> void:
 	var md := MapData.load_file(_map_path)
 	md.height_override = func(p: Vector2) -> float: return height_at(p.x, p.y)
 	md.set_terrain_rows(terrain)
-	var list := _placements.filter(func(p: Dictionary) -> bool:
-		if p["entity"] in PropPlacer.MOUNTAIN_MODELS:
-			return false
-		var tx := int(float(p["pos"].x) / tile_size)
-		var ty := int(float(p["pos"].z) / tile_size)
-		return tx < 0 or ty < 0 or tx >= width or ty >= height or terrain[ty][tx] == _original[ty][tx])
+	var list := _placements.filter(func(p: Dictionary) -> bool: return not p["entity"] in PropPlacer.MOUNTAIN_MODELS)
 	PropPlacer._mountain_tiles(md, list)
 	_lay_low(list, _assets)
 	var props := _builder.build_from(list, _assets)
 	props.name = "Props"
 	add_child(props)
+
+## Trees and the like stay where they were, except on changed tiles, where they are not drawn.
+func _clear_props() -> void:
+	var props := get_node_or_null("Props")
+	if props == null:
+		return
+	for mmi: MultiMeshInstance3D in props.get_children():
+		var mm := mmi.multimesh
+		if not mmi.has_meta("laid"):
+			var back := (mmi.get_meta("part") as Transform3D).affine_inverse()
+			var laid := []
+			for i in mm.instance_count:
+				var t := mm.get_instance_transform(i)
+				var at := (t * back).origin
+				laid.append([t, Vector2i(int(at.x / tile_size), int(at.z / tile_size)), true])
+			mmi.set_meta("laid", laid)
+		var list: Array = mmi.get_meta("laid")
+		for i in list.size():
+			var tile: Vector2i = list[i][1]
+			var shown := tile.x < 0 or tile.y < 0 or tile.x >= width or tile.y >= height or terrain[tile.y][tile.x] == _original[tile.y][tile.x]
+			if shown != list[i][2]:
+				list[i][2] = shown
+				var t: Transform3D = list[i][0]
+				mm.set_instance_transform(i, t if shown else Transform3D(Basis.from_scale(Vector3.ZERO), t.origin))
 
 ## Presses tall trees down for the views from above, and leaves the mountains' big rocks to LowRock.
 func _lay_low(list: Array, assets: String) -> void:

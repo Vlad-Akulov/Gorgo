@@ -327,10 +327,19 @@ func _silver_cost(amount: int) -> Array:
 	return [view.coin(), amount, int(view.me().get("bronze", 0)) < amount]
 
 
+## The doctrine or stratagem in force, as its id in `orders`; 0 is none.
+func _in_force(me: Dictionary, orders: Array) -> int:
+	return clampi(int(me.get("doctrine", 0)), 0, orders.size())
+
+
+func _rest_left() -> int:
+	return maxi(0, REST_S - int((Time.get_ticks_msec() - _resting_since) / 1000.0))
+
+
 func stratagem_card(id: int) -> Dictionary:
 	var me: Dictionary = view.me()
 	var d: Dictionary = STRATAGEMS[id - 1]
-	var active := clampi(int(me.get("doctrine", 0)), 0, 2)
+	var active := _in_force(me, STRATAGEMS)
 	var why := ""
 	var cost := []
 	if int(d.silver) > 0:
@@ -340,7 +349,7 @@ func stratagem_card(id: int) -> Dictionary:
 	elif active > 0:
 		why = "One stratagem at a time: %s is in force." % STRATAGEMS[active - 1].name
 	elif int(me.get("doctrine_cd", 0)) == 1:
-		why = "The Assembly rests for %d s." % maxi(0, REST_S - int((Time.get_ticks_msec() - _resting_since) / 1000.0))
+		why = "The Assembly rests for %d s." % _rest_left()
 	elif int(me.get("bronze", 0)) < int(d.silver):
 		why = "Needs %d silver." % d.silver
 	return {"title": d.name, "key": d.key, "cost": cost, "body": d.what, "why": why}
@@ -349,7 +358,7 @@ func stratagem_card(id: int) -> Dictionary:
 func doctrine_card(id: int) -> Dictionary:
 	var me: Dictionary = view.me()
 	var d: Dictionary = DOCTRINES[id - 1]
-	var active := clampi(int(me.get("doctrine", 0)), 0, 5)
+	var active := _in_force(me, DOCTRINES)
 	var arms := int(me.get("arms", 0))
 	var why := ""
 	if id == active:
@@ -357,7 +366,7 @@ func doctrine_card(id: int) -> Dictionary:
 	elif active > 0:
 		why = "Only one doctrine at a time: %s is in force." % DOCTRINES[active - 1].name
 	elif int(me.get("doctrine_cd", 0)) == 1:
-		why = "Your scholars rest for %d s." % maxi(0, REST_S - int((Time.get_ticks_msec() - _resting_since) / 1000.0))
+		why = "Your scholars rest for %d s." % _rest_left()
 	elif arms < 2:
 		why = "Needs 2 Arms, you have %d: select a unit and press H to buy from Athens." % arms
 	var body: String = d.what
@@ -905,16 +914,16 @@ func _update_market(_me: Dictionary) -> void:
 ## Why another doctrine cannot be taken now: one is in force, or the scholars rest after it.
 func doctrine_busy() -> String:
 	if view.athens:
-		var held := clampi(int(view.me().get("doctrine", 0)), 0, 2)
+		var held := _in_force(view.me(), STRATAGEMS)
 		return "%s is in force: one stratagem at a time." % STRATAGEMS[held - 1].name if held > 0 else "The Assembly is still resting from the last stratagem."
-	var active := clampi(int(view.me().get("doctrine", 0)), 0, 5)
+	var active := _in_force(view.me(), DOCTRINES)
 	if active > 0:
 		return "%s is in force: one doctrine at a time." % DOCTRINES[active - 1].name
 	return "Your scholars are still resting from the last doctrine."
 
 ## When the order in force began and when the rest after it did, for their countdowns.
 func _clock_orders(me: Dictionary) -> void:
-	var active := clampi(int(me.get("doctrine", 0)), 0, 5)
+	var active := _in_force(me, DOCTRINES)
 	var resting := int(me.get("doctrine_cd", 0)) == 1
 	var now := Time.get_ticks_msec()
 	if active != _doctrine_seen:
@@ -928,7 +937,7 @@ func _clock_orders(me: Dictionary) -> void:
 ## The advised doctrine glows gold and the one in force green, with its seconds; a new threat is said once.
 func _update_doctrines(me: Dictionary) -> void:
 	_clock_orders(me)
-	var active := clampi(int(me.get("doctrine", 0)), 0, 5)
+	var active := _in_force(me, DOCTRINES)
 	var resting := int(me.get("doctrine_cd", 0)) == 1
 	var advised := clampi(int(me.get("threat", 0)), 0, 5)
 	if advised != _threat_seen:

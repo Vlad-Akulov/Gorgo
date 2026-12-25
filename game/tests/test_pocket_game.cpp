@@ -507,7 +507,7 @@ TEST(pocket_the_argos_turn_does_not_slow_the_spartan_it_sails_for) {
                 const auto& a = *argo.pocket_arena();
                 const uint32_t hero = sim.heroes().begin()->first;
                 sim.teleport_hero(hero, {float(a.centre_x_cm) / 100.0f + 4.0f, float(a.centre_y_cm) / 100.0f});
-                slowest = std::min(slowest, sim.effective_speed_pct(hero));
+                slowest = std::min(slowest, sim.heroes().at(hero).speed_pct);  // the turn's slow alone, not the Gods' curses
             }
             server.update(now), argo.update(now);
         }

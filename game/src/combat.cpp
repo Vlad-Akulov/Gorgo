@@ -436,7 +436,8 @@ void Sim::tick_projectiles(float dt) {
                         done = true, what = 6;  // rang off the shield
                     } else {
                         const bool hide = blessed(hero.owner, PactBoon::Nemean);  // the lion's hide turns most of it
-                        damage_hero(hero, hide ? std::max(1, p.damage * config_.world_events.hide_pct / 100) : p.damage, p.kleos_pct, p.armored, p.owner);
+                        const int hit = p.hero_damage ? p.hero_damage : p.damage;
+                        damage_hero(hero, hide ? std::max(1, hit * config_.world_events.hide_pct / 100) : hit, p.kleos_pct, p.armored, p.owner);
                         done = true, what = 7;
                     }
                     hit_unit = hid;
@@ -471,7 +472,7 @@ void Sim::tick_projectiles(float dt) {
             for (auto& [id, b] : buildings_) {
                 if (b.hp <= 0 || b.faction != Faction::Thebes || friendly(p.owner, b.owner) || p.z - map_->ground_height(b.pos) > 5.0f) continue;
                 if (distance(b.pos, p.pos) > 2.2f) continue;
-                damage_building(b, p.damage, p.owner);
+                damage_building(b, p.damage * (100 - tuning::kBuildingRangedArmourPct) / 100, p.owner);  // blades hit in full
                 done = true, what = 4;
                 break;
             }
@@ -497,6 +498,10 @@ void Sim::tick_projectiles(float dt) {
                 if (u.hp > 0 && distance(u.pos, p.pos) <= kFireBurst + stats_of(u.kind).radius && p.z - map_->ground_height(u.pos) < 2.5f) damage_unit(u, kFireUnit, p.owner);
         }
         if (!p.at_hero && p.weapon.effect == WeaponEffect::Whirl) splash(p.pos, kWhirlRadius, p.damage * kWhirlPct / 100, p.weapon, p.owner, hit_unit, true);
+        if (!p.at_hero && blessed(p.owner, PactBoon::Thunder)) {  // Zeus' Javelins: a bolt where it lands, through any shield
+            splash(p.pos, config_.world_events.thunder_radius, p.damage, {p.weapon.base, WeaponEffect::None}, p.owner, hit_unit, false);
+            what = 8;
+        }
         emit({Event::Type::ProjLand, p.id, uint32_t(what), p.pos, {}, int(std::lround(std::max(0.0f, p.z) * 100.0f))});
         projectiles_.erase(projectiles_.begin() + std::ptrdiff_t(i));
     }

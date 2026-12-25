@@ -72,6 +72,7 @@ void Bot::think(Sim& sim, uint8_t player) {
     if (p->faction == Faction::Thebes || p->faction == Faction::Athens) safe_passage(sim, player), hired_guard(sim, player);
     if (p->faction == Faction::Merchants) safe_passage(sim, player);
     if (p->faction == Faction::Thebes || p->faction == Faction::Athens) rivalry(sim, player);
+    if (p->faction == Faction::Thebes || p->faction == Faction::Athens) answer_raid(sim, player);
     if (p->faction == Faction::Sparta) think_sparta(sim, player);
     else if (p->faction == Faction::Thebes) think_thebes(sim, player);
     else if (p->faction == Faction::Gods) think_gods(sim, player);
@@ -257,8 +258,8 @@ void Bot::rivalry(Sim& sim, uint8_t player) {
 
 // ---- Athens: tend the farms, haul grain, make arms, raise hoplites, and answer a hero who comes near ----------------------
 
-// A world event worth sending people to (a fallen star, or a place to hold): a few fighters walk there and stand, and
-// rejoin the rest once it is gone. Each city goes for a star only on its own side of the map.
+// A fallen star on the city's own side of the map: a few fighters walk there and stand, and rejoin the rest once it is
+// gone.
 void Bot::contest_event(Sim& sim, uint8_t player) {
     for (auto it = star_squad_.begin(); it != star_squad_.end();)
         it = sim.units().count(*it) ? std::next(it) : star_squad_.erase(it);
@@ -268,7 +269,7 @@ void Bot::contest_event(Sim& sim, uint8_t player) {
     for (const WorldEvent& e : sim.world_events()) {
         if (e.left <= 8.0f) continue;
         const bool star = e.kind == WorldEventKind::FallenStar && !e.claimed && distance(e.pos, home) < distance(e.pos, sim.map().start("sparta"));
-        if (star || world_event_is_site(e.kind)) want = &e;
+        if (star) want = &e;
     }
     if (!want) {
         for (uint32_t id : star_squad_) dispatched_.erase(id);  // it is over: they are fresh recruits again
@@ -284,8 +285,78 @@ void Bot::contest_event(Sim& sim, uint8_t player) {
     c.type = Command::Type::Move;
     c.target = want->pos;
     for (uint32_t id : star_squad_)
-        if (distance(sim.units().at(id).pos, want->pos) > sim.config().world_events.site_radius * 0.6f) c.units.push_back(id);
+        if (distance(sim.units().at(id).pos, want->pos) > sim.config().world_events.star_radius * 0.6f) c.units.push_back(id);
     if (!c.units.empty()) sim.command(player, c);
+}
+
+// A javelin reaches further than a tower, so a building struck from outside the tower's reach needs somebody to walk out.
+// A few fighters standing nearby go after the hero, no further than a short way from what he struck, and go back to where
+// they were once he is off or has stopped.
+void Bot::answer_raid(Sim& sim, uint8_t player) {
+    if (clock_ < next_answer_) return;
+    next_answer_ = clock_ + 0.5;
+    constexpr size_t kSend = 6;
+    constexpr float kNoticeM = 60.0f;  // the one who struck is a hero this near the building
+    constexpr float kCallM = 120.0f;   // only fighters this near it are called: nobody crosses the map
+    constexpr float kChaseM = 70.0f;   // they follow him this far from it
+    constexpr double kQuietS = 12.0;   // and turn back once nothing has been struck for this long
+    for (const auto& [id, b] : sim.buildings()) {
+        if (b.owner != player) continue;
+        const auto seen = building_hp_.find(id);
+        if (seen != building_hp_.end() && b.hp < seen->second)
+            for (const auto& [hid, h] : sim.heroes())
+                if (h.alive && sim.hostile(player, h.owner) && distance(h.pos, b.pos) < kNoticeM) attacker_ = hid, struck_at_ = b.pos, answer_until_ = clock_ + kQuietS;
+        building_hp_[id] = b.hp;
+    }
+    for (auto it = answerers_.begin(); it != answerers_.end();)
+        if (sim.units().count(it->first)) ++it;
+        else dispatched_.erase(it->first), it = answerers_.erase(it);
+    if (!attacker_) return;
+    const auto h = sim.heroes().find(attacker_);
+    if (h == sim.heroes().end() || !h->second.alive || clock_ > answer_until_ || distance(h->second.pos, struck_at_) > kChaseM) {
+        for (const auto& [id, from] : answerers_) {  // back to where they were, and free to be called on again
+            Command back;
+            back.type = Command::Type::Move;
+            back.units = {id};
+            back.target = from;
+            sim.command(player, back);
+            dispatched_.erase(id);
+        }
+        answerers_.clear();
+        attacker_ = 0;
+        return;
+    }
+    if (answerers_.empty()) {
+        std::set<uint32_t> forming;  // a wave still gathering can spare some; one on the march cannot
+        for (const Wave& w : waves_)
+            if (!w.launched) forming.insert(w.anchors.begin(), w.anchors.end()), forming.insert(w.swarm.begin(), w.swarm.end());
+        std::vector<std::pair<float, uint32_t>> near;
+        for (const auto& [id, u] : sim.units()) {
+            if (u.owner != player || u.hp <= 0 || u.stone > 0 || u.escort || is_hired(u.kind)) continue;
+            if (u.kind == UnitKind::Worker || u.kind == UnitKind::Trader || u.kind == UnitKind::Drummer) continue;
+            if (dispatched_.count(id) && !forming.count(id)) continue;  // away on another errand
+            if (id == arms_runner_ || std::find(raiders_.begin(), raiders_.end(), id) != raiders_.end()) continue;
+            const float d = distance(u.pos, struck_at_);
+            if (d < kCallM) near.emplace_back(d, id);
+        }
+        std::sort(near.begin(), near.end());
+        near.resize(std::min(near.size(), kSend));  // (once per raid: the fallen are not replaced by a trickle)
+        for (const auto& [d, id] : near) {
+            answerers_[id] = sim.units().at(id).pos;
+            dispatched_.insert(id);
+            for (Wave& w : waves_) std::erase(w.anchors, id), std::erase(w.swarm, id);
+        }
+    }
+    Command go;
+    go.type = Command::Type::AttackMove;
+    go.target = h->second.pos;
+    for (const auto& [id, from] : answerers_) {
+        const Unit& u = sim.units().at(id);
+        if (u.order == Unit::Order::Attack) continue;  // already at blows: a fresh order would only restart the swing
+        if (sim.burning(u.pos)) continue;              // flee_flames is getting them out: do not send them back in
+        if (u.order != Unit::Order::AttackMove || distance(u.goal, go.target) > 3.0f) go.units.push_back(id);
+    }
+    if (!go.units.empty()) sim.command(player, go);
 }
 
 // With all the watch-fires lit only Thebes earn: the other cities send every fighter they have to the one nearest them.
@@ -370,7 +441,7 @@ void Bot::think_athens(Sim& sim, uint8_t player) {
         if (u.owner != player || u.hp <= 0) continue;
         workers += u.kind == UnitKind::Worker;
         traders += u.kind == UnitKind::Trader;
-        if (u.kind == UnitKind::Hoplite && !star_squad_.count(id)) hoplites.push_back(id);  // (those away at a world event stay there)
+        if (u.kind == UnitKind::Hoplite && !star_squad_.count(id) && !answerers_.count(id)) hoplites.push_back(id);  // (those away at a world event stay there)
     }
     for (const auto& [id, b] : sim.buildings()) {
         if (b.owner != player || b.hp <= 0) continue;
@@ -522,7 +593,7 @@ void Bot::thebes_escorts(Sim& sim, uint8_t player) {
         uint32_t near = 0;
         float best = 1e9f;
         for (const auto& [id, u] : sim.units()) {
-            if (u.owner != player || u.kind != UnitKind::Shieldwall || u.hp <= 0 || u.escort) continue;
+            if (u.owner != player || u.kind != UnitKind::Shieldwall || u.hp <= 0 || u.escort || answerers_.count(id)) continue;  // (not one sent after a raider)
             if (distance(u.pos, t.pos) < best) best = distance(u.pos, t.pos), near = id;
         }
         if (!near) return;
@@ -1617,9 +1688,139 @@ int crowd_at(const Sim& sim, Vec2 at, float range, Vec2* middle = nullptr, const
     if (n > 0 && middle) *middle = sum * (1.0f / float(n));
     return n;
 }
+// When raids happen and how hard he presses one.
+constexpr float kRaidAfterS = 300.0f;    // none in the opening minutes
+constexpr double kRaidRestS = 150.0;     // between raids, and up to a minute more
+constexpr double kRaidLastsS = 60.0;
+constexpr int kRaidStartPct = 80, kRaidLeavePct = 60;  // of his full health
+constexpr int kRaidMayStand = 2, kRaidFlees = 4;       // fighters by the building: to set out, and to give up
+constexpr float kRaidStandoffM = 20.0f, kRaidWatchM = 20.0f;  // and how near a building its defence counts
+constexpr size_t kRaidSpares = 2;        // a city this low on buildings is left what it has
+constexpr int kRaidBehindFrom = 60;      // Spartan Kleos from which a city with under half of it counts as far behind
+// The city's people who would fight him, within `radius` of a place.
+int defenders(const Sim& sim, Vec2 at, float radius, uint8_t owner) {
+    int n = 0;
+    for (const auto& [id, u] : sim.units())
+        n += u.hp > 0 && u.owner == owner && u.kind != UnitKind::Worker && u.kind != UnitKind::Trader && distance(u.pos, at) < radius;
+    return n;
+}
+// How many of a city's finished towers reach a place.
+int towers_over(const Sim& sim, Vec2 at, uint8_t owner) {
+    int n = 0;
+    for (const auto& [id, t] : sim.buildings())
+        n += t.kind == BuildingKind::Tower && t.hp > 0 && t.build_left <= 0 && t.owner == owner && distance(t.pos, at) < sim.config().tower.range + 2.0f;
+    return n;
+}
 // How far a goods errand feels: the walk, plus a long detour for every fighter standing about there.
 float risk(const Sim& sim, Vec2 to, Vec2 from) { return distance(to, from) + 12.0f * float(crowd_at(sim, to, 30.0f)); }
+// Ground an enemy tower shoots over: no errand there is worth it.
+bool covered(const Sim& sim, Vec2 at, uint8_t player) {
+    for (const auto& [id, b] : sim.buildings())
+        if (b.kind == BuildingKind::Tower && b.hp > 0 && b.build_left <= 0 && sim.hostile(b.owner, player) && distance(b.pos, at) < sim.config().tower.range + 4.0f) return true;
+    return false;
+}
 }  // namespace
+
+void Bot::plan_raid(const Sim& sim, uint8_t player, const Hero& h) {
+    const int full = sim.hero_max_hp(player);
+    const float elapsed = sim.config().match_seconds - sim.seconds_left();
+    const auto spared = [&](uint8_t owner) {  // friends, and a city already far behind
+        const Player& p = *sim.player(owner);
+        return sim.friendly(player, owner) || sim.friendly(owner, player) ||
+               (sim.kleos(Faction::Sparta) >= kRaidBehindFrom && sim.kleos(p.faction) * 2 < sim.kleos(Faction::Sparta));
+    };
+    const auto standing = [&](uint8_t owner) {
+        size_t n = 0;
+        for (const auto& [id, b] : sim.buildings()) n += b.owner == owner && b.hp > 0 && b.kind != BuildingKind::Tower;
+        return n;
+    };
+    if (raid_) {
+        const auto it = sim.buildings().find(raid_);
+        const bool over = it == sim.buildings().end() || it->second.hp <= 0 || clock_ > raid_until_ || h.hp * 100 < full * kRaidLeavePct ||
+                          spared(it->second.owner) || defenders(sim, it->second.pos, kRaidWatchM, it->second.owner) >= kRaidFlees;
+        if (over) raid_ = 0, route_.clear(), raid_next_ = clock_ + kRaidRestS + 60.0 * double(unit(rng_));
+        return;
+    }
+    const Player& me = *sim.player(player);
+    bool armed = me.spent > 0;
+    for (uint8_t fx : me.arsenal) armed |= fx != 0;
+    if (!style_.raid || !armed || elapsed < kRaidAfterS || clock_ < raid_next_ || h.hp * 100 < full * kRaidStartPct || sim.wintering()) return;
+    raid_next_ = clock_ + 10.0;  // nothing to be had now: look again shortly
+    float best = 1e30f;
+    for (const auto& [id, b] : sim.buildings()) {
+        if (b.hp <= 0 || b.faction != Faction::Thebes || b.kind == BuildingKind::Tower || spared(b.owner) || standing(b.owner) <= kRaidSpares) continue;
+        const int guards = defenders(sim, b.pos, kRaidWatchM, b.owner);
+        if (guards > kRaidMayStand) continue;
+        // Shot from the spot with the fewest towers over it, as far back as a throw reaches well; one is the most he takes on.
+        Vec2 from{};
+        int towers = 99;
+        float walk = 1e30f;
+        for (const float out : {kRaidStandoffM + 14.0f, kRaidStandoffM + 7.0f, kRaidStandoffM})
+            for (int k = 0; k < 16; ++k) {
+                const float a = float(k) * kTwoPi / 16.0f;
+                const Vec2 at = b.pos + Vec2{std::cos(a), std::sin(a)} * out;
+                if (!sim.map().walkable(at) || sim.map().ray_distance(at, normalized(b.pos - at), out) < out - 2.5f) continue;
+                const int over = towers_over(sim, at, b.owner);
+                if (over < towers || (over == towers && distance(h.pos, at) < walk)) from = at, towers = over, walk = distance(h.pos, at);
+            }
+        if (towers > 1) continue;
+        const float cost = distance(h.pos, from) + 200.0f * float(towers) + 40.0f * float(guards);
+        if (cost < best) best = cost, raid_ = id, raid_from_ = from;
+    }
+    if (raid_) raid_until_ = clock_ + kRaidLastsS + double(distance(h.pos, raid_from_)) / 10.0, route_.clear();
+}
+
+// Walk to the spot, then knock the building down from it. False: something is on top of him, fight that first.
+bool Bot::press_raid(Sim& sim, uint8_t player, const Hero& h, HeroInput& in) {
+    const Building& b = sim.buildings().at(raid_);
+    const GameMap& map = sim.map();
+    const WeaponStats& w = weapon_stats(WeaponBase(h.weapon));
+    const float d = distance(h.pos, b.pos);
+    const bool there = w.melee ? d < w.reach + 1.5f
+                               : d < kRaidStandoffM + 16.0f && distance(h.pos, raid_from_) < 4.0f && map.ray_distance(h.pos, normalized(b.pos - h.pos), d) >= d - 2.5f;
+    if (there) {
+        const Vec2 to = b.pos - h.pos;
+        const float flight = d / std::max(1.0f, w.melee ? 60.0f : w.speed);
+        const float drop = w.melee ? 0.0f : std::max(0.0f, 0.5f * w.gravity * flight * flight - 0.4f);
+        in.pitch = int16_t(std::clamp(std::atan2(drop, std::max(1.0f, d)) * (32767.0f / 1.5707963f), 0.0f, 12000.0f));
+        const float ang = std::atan2(to.y, to.x) + aim_error_ * 0.3f;
+        in.yaw = yaw_for({std::cos(ang), std::sin(ang)});
+        in.buttons = kBtnFire;
+        if (clock_ > strafe_flip_) strafe_flip_ = clock_ + 0.3 + 0.4 * double(unit(rng_)), strafe_ = -strafe_;
+        in.move_x = int8_t(90 * strafe_);
+        if (w.melee && d > w.reach) in.move_y = 127;
+    } else {
+        const Vec2 goal = w.melee ? map.nearest_walkable(b.pos) : raid_from_;
+        route_age_ += sim.dt();
+        if (route_.empty() || route_index_ >= route_.size() || distance(route_goal_, goal) > 1.0f || route_age_ > 2.0) {
+            route_ = map.find_path(h.pos, goal);
+            route_index_ = 0, route_goal_ = goal, route_age_ = 0;
+        }
+        while (route_index_ < route_.size() && distance(h.pos, route_[route_index_]) < 1.2f) ++route_index_;
+        const Vec2 next = route_index_ < route_.size() ? route_[route_index_] : goal;
+        Vec2 way = normalized(next - h.pos);
+        // Round a tower's reach rather than through it: along its edge until the straight way to the spot is clear of it.
+        const float edge = sim.config().tower.range + 4.0f;
+        const Vec2 straight = raid_from_ - h.pos;
+        for (const auto& [tid, t] : sim.buildings()) {
+            if (t.kind != BuildingKind::Tower || t.hp <= 0 || t.build_left > 0 || t.owner != b.owner) continue;
+            const float far = distance(h.pos, t.pos);
+            if (far < 0.1f || far > edge + 6.0f || distance(raid_from_, t.pos) < sim.config().tower.range) continue;
+            const float share = std::clamp(tuning::dot(t.pos - h.pos, straight) / std::max(1.0f, tuning::dot(straight, straight)), 0.0f, 1.0f);
+            if (distance(h.pos + straight * share, t.pos) >= edge - 3.0f) continue;
+            const Vec2 out = (h.pos - t.pos) * (1.0f / far);
+            Vec2 round{-out.y, out.x};
+            if (tuning::dot(round, raid_from_ - t.pos) < 0) round = round * -1.0f;
+            const Vec2 bent = normalized(round + out * std::clamp((edge - far) / 4.0f, -0.5f, 1.0f));
+            if (map.ray_distance(h.pos, bent, 8.0f) >= 7.5f) way = bent;
+            break;
+        }
+        in.yaw = yaw_for(way);
+        in.move_y = 127;
+    }
+    sim.set_hero_input(player, in);
+    return true;
+}
 
 // Where to go when nothing is in the way: the first of shop errands (spend, sell, loot), the relic and its delivery, shrines, the
 // riddle stones, trade posts and beasts that is worth the walk. Fighting always comes first (think_sparta handles targets).
@@ -1650,7 +1851,7 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
         float best = 1e30f;
         uint32_t id = 0;
         const auto nearer = [&](Vec2 pos, uint32_t which) {
-            if (const float r = risk(sim, pos, h.pos); r < best) best = r, spot = pos, id = which;
+            if (const float r = risk(sim, pos, h.pos); r < best && !covered(sim, pos, player)) best = r, spot = pos, id = which;
         };
         if (d.terms.task == PactTask::Monsters) {
             for (const auto& [bid, b] : sim.beasts())
@@ -1680,19 +1881,19 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
         for (const auto& [id, b] : sim.buildings()) needed |= b.kind == BuildingKind::Standard && b.owner == player && crowd_at(sim, b.pos, 25.0f, nullptr, &h) > 0;
         const MazePortal* mouth = nullptr;
         for (const MazePortal& m : sim.maze_portals())
-            if (!mouth || risk(sim, m.surface, h.pos) < risk(sim, mouth->surface, h.pos)) mouth = &m;
+            if (!covered(sim, m.surface, player) && (!mouth || risk(sim, m.surface, h.pos) < risk(sim, mouth->surface, h.pos))) mouth = &m;
         if (!needed && mouth) return at(Errand::Delve, mouth->surface, kPortalReachM * 0.8f), plan;
     }
     if (scarce) {
         const MazePortal* mouth = nullptr;
         if (!sight_ && p.adamant == 0 && clock_ >= delve_next_)
             for (const MazePortal& m : sim.maze_portals())
-                if (!mouth || risk(sim, m.surface, h.pos) < risk(sim, mouth->surface, h.pos)) mouth = &m;
+                if (!covered(sim, m.surface, player) && (!mouth || risk(sim, m.surface, h.pos) < risk(sim, mouth->surface, h.pos))) mouth = &m;
         if (mouth) return at(Errand::Delve, mouth->surface, kPortalReachM), plan;
         const Beast* prey = nullptr;
         if (p.pelts == 0)
             for (const auto& [id, b] : sim.beasts())
-                if (b.respawn <= 0 && b.hp > 0 && !b.summoned && b.kind != kHydra && !in_maze(b.home) && (!prey || risk(sim, b.pos, h.pos) < risk(sim, prey->pos, h.pos))) prey = &b;
+                if (b.respawn <= 0 && b.hp > 0 && !b.summoned && b.kind != kHydra && !in_maze(b.home) && !covered(sim, b.pos, player) && (!prey || risk(sim, b.pos, h.pos) < risk(sim, prey->pos, h.pos))) prey = &b;
         if (prey) return at(Errand::Beast, prey->pos, 22.0f, prey->id), plan;
     }
     // 1. Spend: any wished item whose next tier is on sale and affordable at the best discount.
@@ -1721,27 +1922,27 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
     // 2. The relic: carry it to the shop, or go and pick it up.
     const Relic& r = sim.relic();
     if (r.id && r.carrier == p.hero && sim.shop().exists()) return at(Errand::Deliver, sim.shop().pos, t.shop_reach * 0.6f), plan;
-    if (r.id && r.carrier == 0 && r.cooldown <= 0 && distance(r.pos, h.pos) < 160.0f) return at(Errand::Relic, r.pos, 1.5f), plan;
+    if (r.id && r.carrier == 0 && r.cooldown <= 0 && distance(r.pos, h.pos) < 160.0f && !covered(sim, r.pos, player)) return at(Errand::Relic, r.pos, 1.5f), plan;
     for (const WorldEvent& e : sim.world_events())  // a fallen star: the first to stand there is paid
-        if (((e.kind == WorldEventKind::FallenStar && !e.claimed) || (world_event_is_site(e.kind) && (e.kind != WorldEventKind::Springs || h.hp * 2 < sim.hero_max_hp(h.owner)))) &&
-            e.left > 6.0f && distance(e.pos, h.pos) < 220.0f) return at(Errand::Star, e.pos, 2.5f), plan;
+        if (e.kind == WorldEventKind::FallenStar && !e.claimed &&
+            e.left > 6.0f && distance(e.pos, h.pos) < 220.0f && !covered(sim, e.pos, player)) return at(Errand::Star, e.pos, 2.5f), plan;
     // 3. Shrines ready to take (the nearest).
     const Shrine* shrine = nullptr;
     for (const auto& [id, s] : sim.shrines())
-        if (s.cooldown <= 0 && (!shrine || distance(s.pos, h.pos) < distance(shrine->pos, h.pos))) shrine = &s;
+        if (s.cooldown <= 0 && !covered(sim, s.pos, player) && (!shrine || distance(s.pos, h.pos) < distance(shrine->pos, h.pos))) shrine = &s;
     if (shrine && distance(shrine->pos, h.pos) < 150.0f) return at(Errand::Shrine, shrine->pos, 2.0f, shrine->id), plan;
     // 4. The riddle: the next stone in order.
     if (!sim.stones().empty() && sim.riddle_cooldown() <= 0) {
         int lit = 0;
         for (const Stone& s : sim.stones()) lit += s.lit;
         for (const Stone& s : sim.stones())
-            if (s.order == lit + 1 && distance(s.pos, h.pos) < 120.0f) return at(Errand::Stone, s.pos, 1.0f, s.id), plan;
+            if (s.order == lit + 1 && distance(s.pos, h.pos) < 120.0f && !covered(sim, s.pos, player)) return at(Errand::Stone, s.pos, 1.0f, s.id), plan;
     }
     // 4b. A lit Theban beacon with no fighters beside it: put it out. With all of them lit nobody else earns a thing, so
     // any of them will do, however far and however guarded: the least guarded, then the nearest.
     const Beacon* fire = nullptr;
     for (const Beacon& bc : sim.beacons()) {
-        if (!bc.lit || distance(bc.pos, h.pos) > 140.0f) continue;
+        if (!bc.lit || distance(bc.pos, h.pos) > 140.0f || covered(sim, bc.pos, player)) continue;
         int fighters = 0;
         for (const auto& [uid, u] : sim.units()) fighters += u.hp > 0 && distance(u.pos, bc.pos) <= 14.0f;
         if (fighters <= 2 && (!fire || distance(bc.pos, h.pos) < distance(fire->pos, h.pos))) fire = &bc;
@@ -1758,12 +1959,12 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
     // 5. A trade post with goods worth taking.
     const TradePost* post = nullptr;
     for (const TradePost& tp : sim.posts())
-        if (tp.stock - tp.sold >= 4 && (!post || distance(tp.pos, h.pos) < distance(post->pos, h.pos))) post = &tp;
+        if (tp.stock - tp.sold >= 4 && !covered(sim, tp.pos, player) && (!post || distance(tp.pos, h.pos) < distance(post->pos, h.pos))) post = &tp;
     if (post && distance(post->pos, h.pos) < 130.0f) return at(Errand::Post, post->pos, 2.5f, post->id), plan;
     // 6. A beast (goods and Drachma), shot from a distance.
     const Beast* beast = nullptr;
     for (const auto& [id, b] : sim.beasts())
-        if (b.respawn <= 0 && b.hp > 0 && !b.summoned && b.kind != kHydra && !in_maze(b.home) && (!beast || distance(b.pos, h.pos) < distance(beast->pos, h.pos))) beast = &b;
+        if (b.respawn <= 0 && b.hp > 0 && !b.summoned && b.kind != kHydra && !in_maze(b.home) && !covered(sim, b.pos, player) && (!beast || distance(b.pos, h.pos) < distance(beast->pos, h.pos))) beast = &b;
     if (beast && distance(beast->pos, h.pos) < 110.0f) return at(Errand::Beast, beast->pos, 22.0f, beast->id), plan;
     return plan;
 }
@@ -2022,6 +2223,7 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
     // Pick a target among what we can see: close ones first, but do not waste javelins on
     // a shield held up to us when something softer is in range; a brute that is not the
     // closest comes after runners (they are the ones that close fast).
+    bool jink = false;
     const Unit* target = nullptr;
     float best = 1e30f, best_score = 1e30f;
     int near_count = 0;
@@ -2043,7 +2245,40 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
         if (score < best_score) best_score = score, best = d, target = &u;
     }
 
-    // Scarce economy: no Spartan stands against an army. He is faster than anything in it, so he leaves.
+    plan_raid(sim, player, h);
+
+    // A tower that has him in sight leads its shots. He stays only while he is fresh and has something in the open to cut
+    // down; else he gets out, never on a straight line for long.
+    {
+        Vec2 away{0, 0};
+        for (const auto& [id, b] : sim.buildings()) {
+            if (b.kind != BuildingKind::Tower || b.hp <= 0 || b.build_left > 0 || !sim.hostile(b.owner, player)) continue;
+            const float d = distance(b.pos, h.pos);
+            if (d < sim.config().tower.range + 2.0f && d > 0.1f && map.ray_distance(b.pos, normalized(h.pos - b.pos), d) >= d - 0.5f)
+                away = away + normalized(h.pos - b.pos);
+        }
+        const bool under = length(away) > 0;
+        const bool worth = raid_ ? h.hp * 100 >= sim.hero_max_hp(player) * kRaidLeavePct
+                                 : target && best < 14.0f && !sim.shielded(*target) && near_count < 6 && h.hp * 10 >= sim.hero_max_hp(player) * 7;
+        if (under && !worth) {
+            if (clock_ > strafe_flip_) strafe_flip_ = clock_ + 0.3 + 0.4 * double(unit(rng_)), strafe_ = -strafe_;
+            const float base = std::atan2(away.y, away.x);
+            Vec2 way = normalized(away);
+            for (const float turn : {0.0f, 0.6f, -0.6f, 1.2f, -1.2f, 1.9f, -1.9f, 2.6f, -2.6f}) {  // straight out, else the nearest open way
+                way = {std::cos(base + turn), std::sin(base + turn)};
+                if (map.ray_distance(h.pos, way, 9.0f) >= 8.5f) break;
+            }
+            const float ang = std::atan2(way.y, way.x) + 0.7f * strafe_;
+            in.yaw = yaw_for({std::cos(ang), std::sin(ang)});
+            in.move_y = 127;
+            if (target && best < 3.5f && h.bash_cd <= 0) in.buttons = kBtnBash;
+            route_.clear();
+            sim.set_hero_input(player, in);
+            return;
+        }
+        jink = under;
+    }
+
     if (sim.config().economy.scarce) {
         Vec2 middle{0, 0};
         const int crowd = crowd_at(sim, h.pos, 18.0f, &middle, &h);
@@ -2078,6 +2313,8 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
             return;
         }
     }
+    if (raid_ && !(target && best < 10.0f) && press_raid(sim, player, h, in)) return;
+
     // A Spartan on his way for goods (or to sell them) does not stop for every fight: only for what is on top of him.
     const bool scarce = sim.config().economy.scarce;
     if (target && best > 12.0f && scarce) {
@@ -2092,7 +2329,8 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
     // and fro at the edge of his sight for the rest of the match. So only what is near is fought off.
     if (hurt && best > 20.0f) target = nullptr;
 
-    if (clock_ > strafe_flip_) strafe_flip_ = clock_ + 0.8 + 0.8 * double(unit(rng_)), strafe_ = -strafe_;
+    // Under a tower he changes his step often, and never stands.
+    if (clock_ > strafe_flip_) strafe_flip_ = clock_ + (jink ? 0.3 + 0.4 * double(unit(rng_)) : 0.8 + 0.8 * double(unit(rng_))), strafe_ = -strafe_;
 
     if (target) {
         // A javelin takes time to arrive and falls on the way: lead a moving target and aim a little high.
@@ -2116,7 +2354,7 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
         } else {
             in.move_y = best < want_min ? int8_t(-127) : (best > style_.hold_max ? int8_t(70) : int8_t(0));
         }
-        in.move_x = int8_t(100 * strafe_);
+        in.move_x = int8_t((jink ? 127 : 100) * strafe_);
         // jump now and then: an airborne target is no easier to hit, but it dodges melee
         if (best < 8.0f && (uint32_t(clock_ * 2.5) % 5) == 0) in.buttons |= kBtnJump;
         sim.set_hero_input(player, in);
@@ -2142,7 +2380,7 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
     if (style_.raid && !hurt && sim.player(player)->standards > 0) {
         const Node* mine = nullptr;
         for (const auto& [id, n] : sim.nodes())
-            if (n.owner == Faction::Thebes && (!mine || distance(n.pos, h.pos) < distance(mine->pos, h.pos))) mine = &n;
+            if (n.owner == Faction::Thebes && !covered(sim, n.pos, player) && (!mine || distance(n.pos, h.pos) < distance(mine->pos, h.pos))) mine = &n;
         if (mine) goal = mine->pos;
     }
     if (plan.kind != Errand::None) goal = plan.pos;

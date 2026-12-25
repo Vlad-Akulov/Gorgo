@@ -1,5 +1,6 @@
 #include <algorithm>
 // The bots use every system of their seat: a full bot-only match on the prototype map, checked for what each one touched.
+#include <cmath>
 #include <memory>
 #include <set>
 
@@ -75,4 +76,155 @@ TEST(bots_every_seat_touches_its_systems_in_a_full_match) {
     CHECK(traded);       // Thebes shops or trades
     CHECK(cast_widely);  // the gods cast, and not the same few cheap powers over and over
     CHECK(sailed);       // the merchants' ships come home
+}
+
+TEST(bots_a_spartan_caught_under_a_tower_gets_out_of_its_reach) {
+    std::string err;
+    auto m = GameMap::load_file(std::string(GORGO_MAPS_DIR) + "/proto0.json", &err);
+    if (!m) gorgo::test::fail(__FILE__, __LINE__, "cannot load proto0: " + err);
+    auto map = std::make_shared<const GameMap>(std::move(*m));
+    SimConfig cfg;
+    cfg.match_seconds = 900.0f;
+    cfg.economy.tiered = cfg.economy.scarce = true;
+    int out = 0;
+    for (int k = 0; k < 8; ++k) {  // from all round it
+        Sim sim(map, cfg);
+        const uint8_t sp = sim.add_player(Faction::Sparta, "s", true);
+        sim.add_player(Faction::Thebes, "t", true);
+        sim.begin_match();
+        const Building* tower = nullptr;
+        for (const auto& [id, b] : sim.buildings())
+            if (b.kind == BuildingKind::Tower && !tower) tower = &b;
+        CHECK(tower != nullptr);
+        const Hero& h = sim.heroes().begin()->second;
+        const float a = float(k) * 0.785f;
+        sim.teleport_hero(h.id, map->nearest_walkable(tower->pos + Vec2{std::cos(a), std::sin(a)} * 28.0f));
+        Bot bot(0);
+        for (int i = 0; i < 12 * 60 && h.deaths == 0; ++i) bot.think(sim, sp), sim.tick();
+        float nearest = 1e9f;
+        for (const auto& [id, b] : sim.buildings())
+            if (b.kind == BuildingKind::Tower) nearest = std::min(nearest, distance(b.pos, h.pos));
+        out += h.deaths == 0 && nearest > cfg.tower.range;
+    }
+    CHECK(out >= 6);
+}
+
+TEST(bots_a_city_sends_a_few_nearby_fighters_at_a_spartan_striking_a_building) {
+    std::string err;
+    auto m = GameMap::load_file(std::string(GORGO_MAPS_DIR) + "/proto0.json", &err);
+    if (!m) gorgo::test::fail(__FILE__, __LINE__, "cannot load proto0: " + err);
+    const auto map = std::make_shared<const GameMap>(std::move(*m));
+    for (const Faction side : {Faction::Thebes, Faction::Athens}) {
+        Sim sim(map, SimConfig{});
+        const uint8_t sp = sim.add_player(Faction::Sparta, "s", false);
+        const uint8_t me = sim.add_player(side, "c", true);
+        sim.begin_match();
+        Bot bot(0);
+        const Building* struck = nullptr;
+        for (const auto& [id, b] : sim.buildings())
+            if (b.owner == me && b.kind != BuildingKind::Tower) struck = &b;
+        CHECK(struck);
+        const uint32_t bid = struck->id;
+        const Vec2 at = struck->pos;
+        const uint32_t hid = sim.heroes().begin()->first;
+        const Vec2 from = map->nearest_walkable(at + normalized(Vec2{} - at) * 44.0f);
+        std::vector<uint32_t> near, far;
+        for (int i = 0; i < 10; ++i) near.push_back(sim.spawn_unit_for_tests(me, UnitKind::Slinger, map->nearest_walkable(at + Vec2{float(i % 5) * 2.0f, float(i / 5) * 2.0f + 8.0f})));
+        for (int i = 0; i < 2; ++i) far.push_back(sim.spawn_unit_for_tests(me, UnitKind::Slinger, map->nearest_walkable(at * -1.0f + Vec2{float(i) * 2.0f, 0})));
+        const uint32_t worker = sim.spawn_unit_for_tests(me, UnitKind::Worker, map->nearest_walkable(at + Vec2{-8.0f, 0}));
+        auto after_him = [&](uint32_t id) {
+            const auto u = sim.units().find(id);
+            return u != sim.units().end() && (u->second.order == Unit::Order::AttackMove || u->second.order == Unit::Order::Attack) && distance(u->second.goal, sim.heroes().at(hid).pos) < 4.0f;
+        };
+        auto chasing = [&](const std::vector<uint32_t>& ids) { return int(std::count_if(ids.begin(), ids.end(), after_him)); };
+        auto run = [&](float seconds) {
+            for (int i = 0; i < int(seconds * 60.0f); ++i) bot.think(sim, me), sim.tick();
+        };
+        sim.teleport_hero(hid, from);
+        run(1.0f);
+        CHECK_EQ(chasing(near), 0);  // standing about is no reason to march out
+        sim.damage_building_for_tests(bid, 10, sp);
+        run(1.0f);
+        CHECK_EQ(chasing(near), 6);  // a few of those at hand, and no more
+        CHECK_EQ(chasing(far), 0);   // nobody crosses the map for it
+        CHECK(!after_him(worker));
+        sim.teleport_hero(hid, map->nearest_walkable(at * -0.5f));  // he is off
+        run(1.0f);
+        CHECK_EQ(chasing(near), 0);
+    }
+}
+
+TEST(bots_a_spartan_raids_an_outlying_building_and_leaves_a_friend_alone) {
+    std::string err;
+    auto m = GameMap::load_file(std::string(GORGO_MAPS_DIR) + "/proto0.json", &err);
+    if (!m) gorgo::test::fail(__FILE__, __LINE__, "cannot load proto0: " + err);
+    auto map = std::make_shared<const GameMap>(std::move(*m));
+    SimConfig cfg;
+    cfg.match_seconds = 900.0f;
+    cfg.economy.tiered = cfg.economy.scarce = true;
+    for (const bool friends : {false, true}) {
+        Sim sim(map, cfg);
+        const uint8_t sp = sim.add_player(Faction::Sparta, "s", true), th = sim.add_player(Faction::Thebes, "t", true);
+        sim.begin_match();
+        if (friends) CHECK(sim.set_stance(th, Faction::Sparta, Stance::Friendly) == CommandResult::Ok);
+        Bot bot(0);
+        const auto harm = [&] {  // to everything of theirs that is not a tower
+            int lost = 0;
+            for (const Event& e : sim.take_events())
+                if (e.type == Event::Type::Hit)
+                    if (const auto it = sim.buildings().find(e.a); it != sim.buildings().end() && it->second.owner == th && it->second.kind != BuildingKind::Tower) lost += e.value;
+            return lost;
+        };
+        for (int i = 0; i < 290 * 60; ++i) sim.tick();  // a city that has raised no army
+        const_cast<Player*>(sim.player(sp))->spent = 100;  // he has bought something
+        int early = 0, late = 0;
+        const int deaths = sim.heroes().begin()->second.deaths;
+        for (int i = 0; i < 200 * 60; ++i) {
+            bot.think(sim, sp), sim.tick();
+            (sim.config().match_seconds - sim.seconds_left() < 300.0f ? early : late) += harm();
+        }
+        std::fprintf(stderr, "raid: friends %d, harm early %d, later %d, deaths %d\n", int(friends), early, late, sim.heroes().begin()->second.deaths - deaths);
+        CHECK_EQ(early, 0);
+        if (friends) CHECK_EQ(late, 0);
+        else CHECK(late > 0);
+    }
+}
+
+// A fighter on fire is left to run out of it, not ordered back after the raider through the flames.
+TEST(bots_a_city_does_not_send_burning_fighters_after_a_raider) {
+    std::string err;
+    auto m = GameMap::load_file(std::string(GORGO_MAPS_DIR) + "/proto0.json", &err);
+    if (!m) gorgo::test::fail(__FILE__, __LINE__, "cannot load proto0: " + err);
+    const auto map = std::make_shared<const GameMap>(std::move(*m));
+    Sim sim(map, SimConfig{});
+    const uint8_t sp = sim.add_player(Faction::Sparta, "s", false);
+    const uint8_t me = sim.add_player(Faction::Thebes, "t", true);
+    sim.begin_match();
+    sim.start_world_event(WorldEventKind::Wildfire);
+    for (int i = 0; i < 90 * 60 && sim.fires().empty(); ++i) sim.tick();
+    CHECK(!sim.fires().empty());
+    const float tile = map->tile_size();
+    const Vec2 flames{(float(sim.fires()[0].tx) + 0.5f) * tile, (float(sim.fires()[0].ty) + 0.5f) * tile};
+    CHECK(sim.burning(flames));
+    Building house;
+    house.id = 9000, house.kind = BuildingKind::ToothField, house.owner = me, house.faction = Faction::Thebes;
+    house.pos = map->nearest_walkable(flames + Vec2{30.0f, 0}), house.hp = 500;
+    sim.add_building_for_tests(house);
+    const uint32_t hid = sim.heroes().begin()->first;
+    sim.teleport_hero(hid, map->nearest_walkable(house.pos + Vec2{48.0f, 0}));
+    Bot bot(0);
+    bot.think(sim, me), sim.tick();  // the building is seen whole
+    const uint32_t man = sim.spawn_unit_for_tests(me, UnitKind::Runner, map->nearest_walkable(house.pos + Vec2{-6.0f, 0}));
+    sim.damage_building_for_tests(house.id, 10, sp);
+    for (int i = 0; i < 60; ++i) bot.think(sim, me), sim.tick();  // he is called out
+    sim.place_unit_for_tests(man, flames);                        // and his way takes him into the fire
+    int sent_back = 0;
+    for (int i = 0; i < 90; ++i) {
+        const bool before = sim.units().at(man).order == Unit::Order::AttackMove;
+        bot.think(sim, me);
+        const Unit& u = sim.units().at(man);
+        sent_back += !before && u.order == Unit::Order::AttackMove && sim.burning(u.pos);  // a fresh order, in the flames
+        sim.tick();
+    }
+    CHECK_EQ(sent_back, 0);
 }
