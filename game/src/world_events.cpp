@@ -203,9 +203,12 @@ void Sim::tick_world_events(float dt) {
             // A city holds it with three or more units while the other city has fewer: with both there it is nobody's yet.
             int held[2] = {0, 0};  // Thebes, Athens
             uint8_t city_player[2] = {255, 255};
+            int corinth = 0;  // Corinth have few to send: two will do, if neither city holds it
+            uint8_t corinth_player = 255;
             for (const auto& [uid, u] : units_) {
                 if (u.hp <= 0 || u.owner >= players_.size() || distance(u.pos, e.pos) > c.star_radius) continue;
                 const Faction f = players_[u.owner].faction;
+                if (f == Faction::Merchants) ++corinth, corinth_player = u.owner;
                 if (f != Faction::Thebes && f != Faction::Athens) continue;
                 const int city = f == Faction::Athens;
                 ++held[city], city_player[city] = u.owner;
@@ -217,7 +220,14 @@ void Sim::tick_world_events(float dt) {
                 pay_spartan(hero_player, c.star_drachma, c.star_kleos, KleosFrom::Events);
                 event_won(e, Faction::Sparta);
                 emit({Event::Type::WorldEvent, uint32_t(e.kind), uint32_t(Faction::Sparta), e.pos, {}, 3});
-            } else if ((held[0] >= c.star_units) != (held[1] >= c.star_units)) {
+            } else if (corinth >= 2 && held[0] < c.star_units && held[1] < c.star_units) {
+                e.claimed = true;
+                ++players_[corinth_player].adamant;
+                players_[corinth_player].bronze += double(c.star_bronze);
+                add_kleos(Faction::Merchants, 1, KleosFrom::Events);
+                event_won(e, Faction::Merchants);
+                emit({Event::Type::WorldEvent, uint32_t(e.kind), uint32_t(Faction::Merchants), e.pos, {}, 3});
+            } else if (corinth < 2 && (held[0] >= c.star_units) != (held[1] >= c.star_units)) {
                 const int city = held[1] >= c.star_units;
                 const Faction f = city ? Faction::Athens : Faction::Thebes;
                 e.claimed = true;

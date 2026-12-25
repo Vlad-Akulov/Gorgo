@@ -36,12 +36,13 @@ bool Sim::in_gate(Vec2 p) const {
 bool Sim::at_site(const Site& s, Vec2 p) const {
     const SceneryConfig& c = config_.scenery;
     if (s.kind == SiteKind::Village) return std::any_of(s.doors.begin(), s.doors.end(), [&](Vec2 d) { return distance(p, d) <= c.door_radius; });
-    return distance(p, s.pos) <= (s.kind == SiteKind::Tower ? c.tower_radius : c.ruin_radius);
+    return distance(p, s.pos) <= (s.kind == SiteKind::Tower ? c.tower_radius : s.kind == SiteKind::Mouth ? c.mouth_radius : c.ruin_radius);
 }
 
 // Villages and ruins answer whoever steps in (a picket standing there collects nothing); a tower must be climbed.
 void Sim::tick_scenery(float dt) {
     const SceneryConfig& c = config_.scenery;
+    for (Player& p : players_) p.delve_cd = std::max(0.0f, p.delve_cd - dt);
     for (Site& s : sites_) {
         s.rest = std::max(0.0f, s.rest - dt);
         s.view_left = std::max(0.0f, s.view_left - dt);
@@ -54,7 +55,15 @@ void Sim::tick_scenery(float dt) {
             if (h.alive && !in_maze(h.pos) && at_site(s, h.pos)) here.push_back({id, h.owner});
         for (const auto& [id, who] : here) now.push_back(id);
 
-        if (s.kind == SiteKind::Tower) {
+        if (s.kind == SiteKind::Mouth) {
+            // The first city or Corinthian unit there with its turn come round; it must stay a moment.
+            const auto it = std::find_if(here.begin(), here.end(), [&](const auto& v) {
+                const Faction f = players_[v.second].faction;
+                return (f == Faction::Thebes || f == Faction::Athens || f == Faction::Merchants) && players_[v.second].delve_cd <= 0;
+            });
+            if (s.rest > 0 || it == here.end() || pigs()) s.climb = 0;
+            else if ((s.climb += dt) >= c.mouth_wait_s) delve_mouth(s, it->second);
+        } else if (s.kind == SiteKind::Tower) {
             if (s.rest > 0 || here.empty() || pigs()) {
                 s.climb = 0;
             } else if ((s.climb += dt) >= c.climb_s) {
@@ -108,6 +117,21 @@ bool Sim::search_ruin(Site& s, uint8_t player) {
         default: return false;
     }
     s.rest = c.ruin_rest_s;
+    emit({Event::Type::SceneryFound, s.id, player, s.pos, {}, scenery_value(s.kind, got)});
+    return true;
+}
+
+// Something from just inside the dark. A Spartan down there keeps them out.
+bool Sim::delve_mouth(Site& s, uint8_t player) {
+    const SceneryConfig& c = config_.scenery;
+    for (const auto& [id, h] : heroes_)
+        if (h.alive && in_maze(h.pos)) return false;
+    Player& p = players_[player];
+    int got = p.faction == Faction::Thebes ? c.mouth_wood : p.faction == Faction::Athens ? c.mouth_silver : c.mouth_corinth;
+    if (p.faction == Faction::Thebes) p.wood += double(got);
+    else p.bronze += double(got);
+    s.rest = p.delve_cd = c.mouth_rest_s;
+    s.climb = 0;
     emit({Event::Type::SceneryFound, s.id, player, s.pos, {}, scenery_value(s.kind, got)});
     return true;
 }

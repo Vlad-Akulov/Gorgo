@@ -10,6 +10,16 @@ unplayed guesses in `SceneryConfig`; the rules are in `game/src/scenery.cpp` and
 | Fallen temple | step among the columns | 40 Drachma | 10 wood | 12 Silver | 12 Silver | 240 s |
 | Broken gate at the pass | stand between the columns | a quarter less harm | the same | the same | the same | always |
 
+## Labyrinth mouths, hides and the moonstone
+
+Three small things so a side with nothing to do somewhere has something (our picks, easy to swap; numbers unplayed).
+
+- **Labyrinth mouths** (`SceneryConfig::mouth_*`): a city or Corinthian unit that waits 6 s at one brings up 8 wood
+  (Thebes), 6 silver (Athens) or 10 silver (Corinth). Nothing while a Spartan is below. Once every 3 minutes a side.
+- **Hides** (`hide_silver`): a city or Corinth earns 3 silver for a monster its fighters kill (not the Hydra, which
+  pays adamantium).
+- **Selene's moonstone:** Corinth can claim it with 2 units there, if neither city has 3. See world-events.md.
+
 - Villages and ruins answer whoever **steps in**: standing there does not collect again. A side that has no use for a
   village (no room for a Worker, or a Spartan unhurt) leaves it for the next caller.
 - A cook-fire smokes in a village with something to give, and a gold bowl sits on a temple altar. A pennant flies from
