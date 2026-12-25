@@ -332,7 +332,7 @@ func _thebes(what: String) -> Dictionary:
 			rows = [_relations_row("Athens")]
 		"sawmill":
 			title = "Sawmill"
-			note = _hands("Workers here cut wood") + " Athenian Traders buy your wood here."
+			note = _hands("Workers here cut wood") + " Athenian Traders buy your wood here, or right click with your own Trader to carry it to them."
 			rows = [_relations_row("Athens")]
 			_pact_rows(rows)
 		"home":
@@ -350,7 +350,7 @@ func _thebes(what: String) -> Dictionary:
 		"their_workshop":
 			title = "Athenian Workshop"
 			var refused := _flag("arms_policy") == 2
-			note = "You are enemies: Arms are smuggled through the Exchange." if refused else "An Arm costs %d Silver here." % view.arm_price(clampi(_flag("arms_policy"), 0, 1))
+			note = "You are enemies: Arms are smuggled through the Exchange." if refused else "An Arm costs %d Silver here. A Trader sent here brings your spare wood to sell." % view.arm_price(clampi(_flag("arms_policy"), 0, 1))
 			rows = [_row("arms", "H  Send a unit for Arms", _send_unit.bind(view.send_to_workshop), false, "" if _runner() != 0 else "You have no fighter to send.")]
 			_pact_rows(rows)
 		"exchange":

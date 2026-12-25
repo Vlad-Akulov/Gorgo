@@ -212,6 +212,9 @@ func rows(at: Vector2) -> Array:
 		for id in view.ents:
 			if view.ents[id].group == "node" and view.ents[id].get("ore", false):
 				mine = Vector2(view.ents[id].node.position.x, view.ents[id].node.position.z)
+		var shops := _built(WORKSHOP, false)
+		out.append(_row("%s → %s" % [_place("sawmill", "Your Sawmill"), _place("workshop", "Athenian Workshop")], "your spare wood: Athens pay 1 silver each",
+				_nearest(_built(SAWMILL, true), at), _nearest(shops, at), war if war != "" else ("Athens have no Workshop yet." if shops.is_empty() else "")))
 		if mine != null or not _built(CRAFTSMAN, false).is_empty():  # nothing to say before there is either
 			out.append(_ore_row("Your mines", mine, at))
 	return out

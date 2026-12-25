@@ -19,8 +19,15 @@ is closed to them. Right clicking the port sends a caravan to a Farm if it can, 
 | Port | sell, fetch from the nearest post | sell, fetch from your Farm |
 | Athenian Farm / your Farm | buy Grain, sell at the port (home while J says so) | load Grain, to the Workshop while it has room, else the port |
 | Workshop | | fed from the nearest Farm |
-| Theban Sawmill | | buy timber for the nearest Workshop |
+| Theban Sawmill | carry your spare wood to an Athenian Workshop | buy timber for the nearest Workshop |
+| Athenian Workshop | the same run, from your nearest Sawmill | |
 | Your tooth field | Grain to eat, bought at the nearest Athenian Farm | |
+
+## Spare wood
+
+A Theban Trader on the Sawmill run loads 3 wood (Thebes keep 2) and Athens pay 1 silver a wood when it arrives, up to 6
+stacked at a Workshop and never taking Athens' last silver. Past that it waits there with the load. Athens can refuse
+by making Thebes an enemy. The Theban bot sends its first Trader on this run once it has wood to spare (4 or more).
 
 ## The route panel
 

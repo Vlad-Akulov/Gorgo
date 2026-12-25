@@ -1185,6 +1185,12 @@ void Bot::route_traders(Sim& sim, uint8_t player) {
     for (const auto& [id, b] : sim.buildings())
         bare_forge |= b.kind == BuildingKind::Workshop && b.owner == player && b.hp > 0 && b.build_left <= 0 && b.timber <= 0 && (b.input >= a.grain_per_arm || b.stock > 0);
     bare_forge |= sim.pact().state == PactState::Running && sim.pact().kind == PactKind::Timber;
+    // Thebes sell wood that is piling up, while Athens can pay and have a Workshop short of it.
+    bool sell_wood = false;
+    if (p.faction == Faction::Thebes && p.wood >= a.timber_reserve + 2 && sim.trade_open(Faction::Thebes, Faction::Athens))
+        for (const auto& [id, b] : sim.buildings())
+            sell_wood |= b.kind == BuildingKind::Workshop && b.hp > 0 && b.build_left <= 0 && b.timber < a.timber_wanted && sim.player(b.owner)->faction == Faction::Athens &&
+                         sim.player(b.owner)->bronze >= a.timber_silver_kept + a.timber_price;
     // Thebes: one Trader runs raw ore while there is any to carry: a couple banked in the forge for the sacred fire,
     // the rest to Athens' Craftsman.
     uint32_t ore_runner = 0, shop = 0;
@@ -1243,7 +1249,8 @@ void Bot::route_traders(Sim& sim, uint8_t player) {
             else wants = {Place::Farm, Place::Post};
         } else {
             const bool hungry = p.wants_rations || (sim.pact().state == PactState::Running && sim.pact().kind == PactKind::Grain);
-            if (hauling) wants = {Place::Post, Place::Farm};  // the short run, and the most loads
+            if (k == 0 && !hauling && sell_wood && !(sim.pact().state == PactState::Running && sim.pact().kind == PactKind::Grain)) wants = {Place::Sawmill, Place::Farm};
+            else if (hauling) wants = {Place::Post, Place::Farm};  // the short run, and the most loads
             else if (k == 0 || hungry) wants = {Place::Farm, Place::Post};
             else if (sim.merchant().warehouse > 0) wants = {Place::Exchange, Place::Post};
             else wants = {Place::Post, Place::Farm};
