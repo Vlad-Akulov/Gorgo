@@ -128,7 +128,9 @@ void Sim::tick_porters(Player& p, float dt) {
         } else if (p.market_first && port_.exists() && !world_event_active(WorldEventKind::SeaStorm)) {
             --farm.stock;
             const int pay = config_.trade.port_bronze * (100 + a.port_bonus_pct) / 100;
-            p.bronze += double(harbour_fee(sale_pay(p.index, pay), p.faction));
+            const int got = harbour_fee(sale_pay(p.index, pay), p.faction);
+            p.bronze += double(got);
+            monopoly_cut(p.index, got);
             port_.sold += 1;
             athens_sale(1, 0);
         } else {
