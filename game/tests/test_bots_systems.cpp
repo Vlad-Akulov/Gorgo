@@ -1,5 +1,6 @@
 #include <algorithm>
 // The bots use every system of their seat: a full bot-only match on the prototype map, checked for what each one touched.
+#include <cmath>
 #include <memory>
 #include <set>
 
@@ -75,4 +76,35 @@ TEST(bots_every_seat_touches_its_systems_in_a_full_match) {
     CHECK(traded);       // Thebes shops or trades
     CHECK(cast_widely);  // the gods cast, and not the same few cheap powers over and over
     CHECK(sailed);       // the merchants' ships come home
+}
+
+TEST(bots_a_spartan_caught_under_a_tower_gets_out_of_its_reach) {
+    std::string err;
+    auto m = GameMap::load_file(std::string(GORGO_MAPS_DIR) + "/proto0.json", &err);
+    if (!m) gorgo::test::fail(__FILE__, __LINE__, "cannot load proto0: " + err);
+    auto map = std::make_shared<const GameMap>(std::move(*m));
+    SimConfig cfg;
+    cfg.match_seconds = 900.0f;
+    cfg.economy.tiered = cfg.economy.scarce = true;
+    int out = 0;
+    for (int k = 0; k < 8; ++k) {  // from all round it
+        Sim sim(map, cfg);
+        const uint8_t sp = sim.add_player(Faction::Sparta, "s", true);
+        sim.add_player(Faction::Thebes, "t", true);
+        sim.begin_match();
+        const Building* tower = nullptr;
+        for (const auto& [id, b] : sim.buildings())
+            if (b.kind == BuildingKind::Tower && !tower) tower = &b;
+        CHECK(tower != nullptr);
+        const Hero& h = sim.heroes().begin()->second;
+        const float a = float(k) * 0.785f;
+        sim.teleport_hero(h.id, map->nearest_walkable(tower->pos + Vec2{std::cos(a), std::sin(a)} * 28.0f));
+        Bot bot(0);
+        for (int i = 0; i < 12 * 60 && h.deaths == 0; ++i) bot.think(sim, sp), sim.tick();
+        float nearest = 1e9f;
+        for (const auto& [id, b] : sim.buildings())
+            if (b.kind == BuildingKind::Tower) nearest = std::min(nearest, distance(b.pos, h.pos));
+        out += h.deaths == 0 && nearest > cfg.tower.range;
+    }
+    CHECK(out >= 6);
 }
