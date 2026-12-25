@@ -120,6 +120,11 @@ CommandResult Sim::god_command(uint8_t player_index, const Command& c) {
     }
     if ((info->id == Power::RaiseCrag || info->id == Power::River || info->id == Power::Pass) && plan_terraform(info->id, c.target).empty())
         return CommandResult::Invalid;  // nothing would change there, or it would bury or cut off something
+    // No mark is laid over the town of a side that is far behind, even to catch somebody else standing in it.
+    const float mark = info->id == Power::Smite ? g.smite_radius : info->id == Power::Earthquake ? g.quake_radius : info->id == Power::CastBelow ? g.cast_radius
+                       : info->id == Power::GiantCrush || info->id == Power::GiantHunt ? g.giant_radius : -1.0f;
+    if ((mark >= 0 && spared_town_within(c.target, mark + 4.0f)) || (info->id == Power::Summon && spared_town_within(c.target, g.pity_clear_m)))
+        return CommandResult::Invalid;
     if (info->id == Power::Turn && std::none_of(heroes_.begin(), heroes_.end(), [](const auto& h) { return h.second.alive && in_labyrinth(h.second.pos); }))
         return CommandResult::Invalid;  // nobody to turn it on
     if (info->id == Power::CastBelow && (!maze_ || maze_pits_.empty())) return CommandResult::Invalid;
@@ -175,31 +180,33 @@ bool Sim::stomp_lands(Vec2 at) const {
     return false;
 }
 
-void Sim::god_blow(Vec2 at, float radius, int unit_damage, int hero_damage, int beast_damage, int building_damage, float stun_s) {
+void Sim::god_blow(Vec2 at, float radius, int unit_damage, int hero_damage, int beast_damage, int building_damage, float stun_s, bool for_all) {
+    // A disaster (`for_all`) is nobody's choice of victim: only the Gods' friends are passed over.
+    const auto spared = [&](uint8_t owner) { return for_all ? gods_friend(owner) : gods_spare(owner); };
     std::vector<uint32_t> hit;
     for (const auto& [id, u] : units_)
-        if (u.hp > 0 && !gods_spare(u.owner) && distance(u.pos, at) <= radius) hit.push_back(id);
+        if (u.hp > 0 && !spared(u.owner) && distance(u.pos, at) <= radius) hit.push_back(id);
     for (uint32_t id : hit) {
         Unit& u = units_[id];
         if (stun_s > 0) u.stun = std::max(u.stun, stun_s), u.path.clear();
         damage_unit(u, unit_damage, 255);
     }
     for (auto& [id, h] : heroes_)
-        if (h.alive && !gods_spare(h.owner) && !in_maze(h.pos) && distance(h.pos, at) <= radius) damage_hero(h, hero_damage, 0, false);
+        if (h.alive && !spared(h.owner) && !in_maze(h.pos) && distance(h.pos, at) <= radius) damage_hero(h, hero_damage, 0, false);
     hit.clear();
     for (const auto& [id, b] : beasts_)
         if (b.hp > 0 && !in_maze(b.pos) && distance(b.pos, at) <= radius) hit.push_back(id);
     for (uint32_t id : hit) hit_beast(id, beast_damage, 255);  // no bounty: nobody's javelin did it
     hit.clear();
     for (const auto& [id, b] : buildings_)
-        if (b.hp > 0 && !gods_spare(b.owner) && distance(b.pos, at) <= radius) hit.push_back(id);
+        if (b.hp > 0 && !spared(b.owner) && distance(b.pos, at) <= radius) hit.push_back(id);
     for (uint32_t id : hit) {
         const auto it = buildings_.find(id);
         if (it != buildings_.end() && building_damage > 0) damage_building(it->second, building_damage, 255);
     }
     for (size_t i = merchant_.ships.size(); i-- > 0;) {  // a ship caught under it goes down with its cargo
         Vec2 ship;
-        if (unit_damage <= 0 || gods_spare_side(Faction::Merchants) || !ship_at(i, ship) || distance(ship, at) > radius + 2.0f) continue;
+        if (unit_damage <= 0 || (!for_all && gods_spare_side(Faction::Merchants)) || !ship_at(i, ship) || distance(ship, at) > radius + 2.0f) continue;
         emit({Event::Type::Hit, merchant_.ships[i].id, 255, ship, {}, unit_damage});
         merchant_.ships.erase(merchant_.ships.begin() + long(i));
     }
@@ -298,7 +305,7 @@ void Sim::strike(const Omen& o) {
         case Power::MarketFever: market_left_ = g.market_s; break;
         case Power::Stillness: stillness_left_ = g.stillness_s; break;
         case Power::Earthquake:
-            god_blow(o.aim, g.quake_radius, g.quake_unit_damage, g.quake_hero_damage, g.quake_unit_damage, g.quake_building_damage, g.quake_stun_s);
+            god_blow(o.aim, g.quake_radius, g.quake_unit_damage, g.quake_hero_damage, g.quake_unit_damage, g.quake_building_damage, g.quake_stun_s, o.caster == 255);  // 255: the Tremors, no god's own
             break;
         case Power::RouseBeasts:
             rouse_left_ = g.rouse_s;

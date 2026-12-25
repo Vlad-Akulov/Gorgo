@@ -227,10 +227,15 @@ void Sim::tick_objectives(float dt) {
         const bool below = maze_ != nullptr && in_maze(b.home);  // a Labyrinth room's beast: its own walls and prey
         const bool free = roams_free(b);
         const float leash = c.beast_leash * (rouse_left_ > 0 ? config_.gods.rouse_aggro_mult : 1.0f);
+        // Roused beasts look no farther than usual for those the Gods are sparing.
+        const auto unroused = [&](uint8_t owner, Vec2 at, float d) {
+            return rouse_left_ > 0 && gods_spare(owner) && (d >= c.beast_aggro * bk.aggro || (!free && distance(at, b.home) >= c.beast_leash));
+        };
         for (auto& [hid, h] : heroes_) {
             if (!h.alive || h.shield > 0 || in_maze(h.pos) != below || favoured(h.owner, Favour::Artemis)) continue;
             const float d = distance(h.pos, b.pos);
             if (below && d > 0.1f && sight(b.pos, (h.pos - b.pos) * (1.0f / d), d) < d - 0.1f) continue;  // not through walls
+            if (unroused(h.owner, h.pos, d)) continue;
             if (d < best && (free || distance(h.pos, b.home) < leash)) best = d, prey = &h;
         }
         // Every side's units are prey too: the nearest of hero or unit wins.
@@ -240,6 +245,7 @@ void Sim::tick_objectives(float dt) {
             if (!below && (settled(u.pos) || (free && config_.match_seconds - seconds_left_ < c.beast_peace_s))) continue;  // the cities get their start in peace
             const float d = distance(u.pos, b.pos);
             if (below && d > 0.1f && sight(b.pos, (u.pos - b.pos) * (1.0f / d), d) < d - 0.1f) continue;
+            if (unroused(u.owner, u.pos, d)) continue;
             if (d < best && (free || distance(u.pos, b.home) < leash)) best = d, meat = &u, prey = nullptr;
         }
         b.chasing = prey != nullptr || meat != nullptr;

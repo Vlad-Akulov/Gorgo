@@ -59,8 +59,32 @@ void Sim::provoke(uint8_t victim, uint8_t attacker) {
     }
 }
 
-// The Gods' strikes pass over those they hold friendly.
+// The Gods' strikes pass over those they hold friendly, and those who are far behind.
 bool Sim::gods_spare(uint8_t owner) const {
+    return gods_friend(owner) || (has_gods() && owner < players_.size() && far_behind(players_[owner].faction));
+}
+
+bool Sim::far_behind(Faction f) const {
+    int lead = 0, last = 0;
+    bool any = false;
+    for (const Player& p : players_) {
+        if (p.faction != Faction::Sparta && p.faction != Faction::Thebes && p.faction != Faction::Athens && p.faction != Faction::Merchants) continue;
+        const int k = kleos(p.faction);
+        lead = any ? std::max(lead, k) : k;
+        last = any ? std::min(last, k) : k;
+        any = true;
+    }
+    const int k = kleos(f);
+    return any && lead - k >= config_.gods.pity_gap && (k <= last || k * 100 < lead * config_.gods.pity_pct);
+}
+
+bool Sim::spared_town_within(Vec2 at, float reach) const {
+    for (const auto& [id, b] : buildings_)
+        if (b.hp > 0 && b.kind != BuildingKind::Standard && b.owner < players_.size() && far_behind(players_[b.owner].faction) && distance(b.pos, at) <= reach) return true;
+    return false;
+}
+
+bool Sim::gods_friend(uint8_t owner) const {
     for (const Player& p : players_)
         if (p.faction == Faction::Gods) return friendly(p.index, owner);
     return false;
