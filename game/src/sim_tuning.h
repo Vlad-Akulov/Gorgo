@@ -46,6 +46,7 @@ inline constexpr float kStandardRadius = 1.0f;
 inline constexpr int kToothFieldHp = 500;
 inline constexpr float kVillageRadius = 26.0f;   // Theban-side mines are pulled to within this of the start
 inline constexpr float kToothFieldRadius = 2.0f;
+inline constexpr int kBuildingRangedArmourPct = 50;  // how much of a throw or shot a building turns aside
 inline constexpr size_t kSowQueueMax = 4;
 inline constexpr size_t kMaxPlayers = 8;
 inline constexpr float kAggroIdle = 30.0f;
