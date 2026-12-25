@@ -166,7 +166,13 @@ std::string save_kleos_log(const std::string& dir, const Sim& sim) {
     std::filesystem::create_directories(dir, ec);
     const std::time_t now = std::time(nullptr);
     char stamp[32] = "unknown";
-    if (const std::tm* t = std::localtime(&now)) std::strftime(stamp, sizeof stamp, "%Y-%m-%d_%H-%M-%S", t);
+    std::tm local{};
+#ifdef _WIN32
+    const bool told = localtime_s(&local, &now) == 0;
+#else
+    const bool told = localtime_r(&now, &local) != nullptr;
+#endif
+    if (told) std::strftime(stamp, sizeof stamp, "%Y-%m-%d_%H-%M-%S", &local);
     std::string base = dir + "/kleos_" + stamp;
     for (int n = 2; std::filesystem::exists(base + ".csv", ec) || std::filesystem::exists(base + ".txt", ec); ++n)
         base = dir + "/kleos_" + stamp + "_" + std::to_string(n);
