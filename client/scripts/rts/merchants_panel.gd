@@ -20,6 +20,9 @@ const IMPORT_COST := 100
 const FIRE_COST := 4  # AdamantConfig in tannery.h
 const ORE_COST := 4       # AdamantConfig in tannery.h
 const BAR_SALE := 10
+const LOAN_SILVER := 10  # LoanConfig in athens.h, like the two below
+const LOAN_OWED := 13
+const LOAN_KLEOS := 3
 const IconButton := preload("res://scripts/ui/icon_button.gd")
 const IconText := preload("res://scripts/icon_text.gd")
 const GROUP_SYMBOLS := ["plates", "march", "bow", "goods", "port"]
@@ -41,6 +44,7 @@ var festival_button: Button
 var ore_button: Button
 var fire_button: Button
 var sell_buttons: Array[Button] = []
+var lend_buttons: Array[Button] = []  # to Thebes, to Athens
 var _sold_ms := -10000  # when a bar was last offered, and to whom
 var _sold_to := ""
 var import_buttons: Array[Button] = []
@@ -110,6 +114,8 @@ func _ready() -> void:
 	fire_button = _tile(grid, "L", "offering", _fire)
 	for i in 2:
 		sell_buttons.append(_tile(grid, ["N", "M"][i], "silver", _sell.bind(i + 1)))
+	for i in 2:
+		lend_buttons.append(_tile(grid, "", "pact", _lend.bind(i + 1)))
 	status_label = _label("", 14, Color(1, 0.85, 0.6))
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # (unwrapped, a long line widened the panel over the middle of the map)
 	status_label.custom_minimum_size = Vector2(310, 0)
@@ -234,6 +240,24 @@ func _process(dt: float) -> void:
 		var city: String = ["Thebes", "Athens"][i]
 		_note_row(sell_buttons[i], "Sell a bar to %s (%d)" % [city, BAR_SALE], "They pay %d Silver for one bar." % BAR_SALE, "You have no adamantium to sell." if bars <= 0 else "")
 		sell_buttons[i].set_badge(city.left(3))
+	var loans: Array = match_d.get("loans", [0, 0, 0, 0, 0, 0])
+	for i in 2:
+		var city: String = ["Thebes", "Athens"][i]
+		var state := int(loans[i * 3])
+		var owed := int(loans[i * 3 + 1])
+		var left := int(loans[i * 3 + 2])
+		var busy := ""
+		if state == 1:
+			busy = "%s have %d s to take your offer." % [city, left]
+		elif state == 2:
+			busy = "%s owe you %d, %d s left." % [city, owed, left]
+		elif state == 3:
+			busy = "%s defaulted: their Silver comes to you until %d is paid." % [city, owed]
+		elif left > 0:
+			busy = "You can lend to %s again in %d s." % [city, left]
+		_note_row(lend_buttons[i], "Lend %s %d Silver" % [city, LOAN_SILVER], "They pay back %d within 4 minutes, out of their sales: +%d Kleos for you. Attacking your caravans while in debt defaults them. No loans in the first 2 minutes." % [LOAN_OWED, LOAN_KLEOS],
+				_why(busy, LOAN_SILVER, silver))
+		lend_buttons[i].set_badge("%s %d" % [city.left(3), owed] if state >= 2 else city.left(3))
 	var parts := []
 	if bars > 0: parts.append("adamantium %d" % bars)
 	if dock > 0: parts.append("%d raw ore at the dock" % dock)
@@ -280,6 +304,9 @@ func sale_refused() -> String:
 
 func sale_full() -> String:
 	return "%s already holds 2 bars" % _sold_to if Time.get_ticks_msec() - _sold_ms < 1000 else ""
+
+func _lend(city: int) -> void:
+	_send(11, city, 0)
 
 func _ship() -> void:
 	_send(3, 0, 0)

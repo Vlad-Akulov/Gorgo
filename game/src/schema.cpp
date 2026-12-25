@@ -117,6 +117,9 @@ void MatchState::pack(std::span<uint8_t> out) const {
     for (const auto& side : from)
         for (uint16_t b : side) w.u16(b);
     for (uint8_t b : events_won) w.u8(b);
+    w.u8(loan_state);
+    for (uint8_t b : loan_owed) w.u8(b);
+    for (uint8_t b : loan_left) w.u8(b);
 }
 std::optional<MatchState> MatchState::unpack(std::span<const uint8_t> in) {
     if (in.size() != kMatchStateSize) return std::nullopt;
@@ -128,6 +131,9 @@ std::optional<MatchState> MatchState::unpack(std::span<const uint8_t> in) {
     for (auto& side : s.from)
         for (auto& b : side) b = r.u16();
     for (auto& b : s.events_won) b = r.u8();
+    s.loan_state = r.u8();
+    for (auto& b : s.loan_owed) b = r.u8();
+    for (auto& b : s.loan_left) b = r.u8();
     return r.ok() ? std::optional<MatchState>(s) : std::nullopt;
 }
 

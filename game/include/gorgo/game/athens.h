@@ -76,6 +76,28 @@ enum class ArmsPolicy : uint8_t { Fair = 0, Dear = 1 };
 inline constexpr uint32_t kArmsPolicyAct = 11;  // Command::Type::Trade from Athens: building = this + ArmsPolicy
 inline constexpr uint32_t kRationsAct = 23;     // ... : this = sell Athenian Grain at the port, this + 1 = bring it home to eat
 
+// Corinth's loans (docs/features/loans.md). Corinth earn far more than the cities do, so they can lend; a city takes the
+// offer or lets it lapse. Every number is a guess.
+struct LoanConfig {
+    int silver = 10;           // lent, out of Corinth's own purse
+    int owed = 13;             // to be paid back
+    float first_s = 120.0f;    // no loans in the first two minutes
+    float offer_s = 40.0f;     // an offer lapses
+    float run_s = 240.0f;      // to pay it back
+    float rest_s = 60.0f;      // between a loan (or a lapsed offer) and the next
+    int penalty_pct = 50;      // added to what is still owed on a default
+    int kleos = 3;             // to Corinth, for a loan paid back
+};
+enum class LoanState : uint8_t { None = 0, Offered = 1, Running = 2, Defaulted = 3 };
+struct Loan {
+    LoanState state = LoanState::None;
+    int owed = 0;
+    float left = 0;            // of the offer, the term or the rest
+};
+// Event::Type::Loan, field a.
+enum LoanStep : uint32_t { kLoanOffered = 1, kLoanTaken = 2, kLoanPaid = 3, kLoanDefaulted = 4 };
+inline constexpr uint32_t kLoanAct = 37;  // Command::Type::Trade from a city: take the loan on offer, or pay off the debt
+
 // Pacts (docs/features/pacts.md): a delivery one city owes the other in a set time, signed by both.
 struct PactConfig {
     float first_s = 90.0f, rest_s = 60.0f, offer_s = 45.0f, run_s = 180.0f;

@@ -84,6 +84,7 @@ var _fire_text := ""
 var _scoring_text := ""
 var _trade_text := ""
 var pact_button: Button
+var loan_button: Button  # Corinth's loan: shown while one is offered or owed
 var _age := 0.0
 var alarm_label: Label
 var _alarm_time := 0.0
@@ -273,6 +274,9 @@ func _ready() -> void:
 	pact_button = _order(drow, "O", "pact", pact_card, func(): view.sign_pact())
 	pact_button.self_modulate = Color(1.6, 1.4, 0.6)
 	pact_button.visible = false
+	loan_button = _order(drow, "", "silver", loan_card, func(): view.answer_loan())
+	loan_button.self_modulate = Color(1.6, 1.4, 0.6)
+	loan_button.visible = false
 	shop_label = _label("", 14, Color(1.0, 0.7, 0.95))
 	shop_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_city.add_child(shop_label)
@@ -413,6 +417,35 @@ func hire_card() -> Dictionary:
 
 func pact_card() -> Dictionary:
 	return {"title": "Sign the pact", "key": "O", "body": "Agree to the delivery between the two cities; both must sign.", "why": _pact_shut}
+
+
+## This city's loan from Corinth: [state, owed, seconds left] (docs/features/loans.md).
+func loan_state() -> Array:
+	var loans: Array = view.match_state().get("loans", [0, 0, 0, 0, 0, 0])
+	var at := 3 if view.athens else 0
+	return [int(loans[at]), int(loans[at + 1]), int(loans[at + 2])]
+
+
+func loan_card() -> Dictionary:
+	var l := loan_state()
+	var held := int(view.me().get("bronze", 0))
+	var rule := "Half of every sale goes to it, and the rest is taken when time is up. Miss that, or attack a Corinthian caravan, and the debt grows by half and Corinth takes all your Silver until it is paid."
+	if l[0] == 1:
+		return {"title": "Borrow 10 Silver from Corinth", "body": "Pay back %d within 4 minutes. %s Ignore this to refuse (%d s)." % [l[1], rule, l[2]]}
+	var why := "" if held >= l[1] else "Needs %d Silver to pay it off now, you have %d." % [l[1], held]
+	if l[0] == 3:
+		return {"title": "In default: %d Silver owed" % l[1], "body": "Corinth takes every Silver you come by until it is paid.", "why": why}
+	return {"title": "Pay off Corinth now: %d Silver" % l[1], "body": "%d s left. %s" % [l[2], rule], "why": why}
+
+
+func _update_loan() -> void:
+	var l := loan_state()
+	loan_button.visible = view.is_scarce() and l[0] != 0
+	if not loan_button.visible:
+		return
+	loan_button.set_badge("+10" if l[0] == 1 else "-%d" % l[1])
+	loan_button.set_blocked(l[0] != 1 and int(view.me().get("bronze", 0)) < l[1])
+	loan_button.self_modulate = Color(2.0, 0.6, 0.5) if l[0] == 3 else (Color(1.6, 1.4, 0.6) if l[0] == 1 else Color.WHITE)
 
 
 func shop_card(id: int) -> Dictionary:
@@ -591,6 +624,7 @@ func _refresh() -> void:
 	goal_label.visible = view.side_panel == null and not is_instance_valid(view.intro_banner) and view.selected_builder() == null and _age < 12.0 and int(m.get("phase", 1)) != 2
 	_update_scoring(m, me)
 	_update_trade(m, me)
+	_update_loan()
 	_update_fire_tile()
 	# A picked building shows its troops and not the city's orders, so the panel stays low and the field in view.
 	var troops_only := not picked.is_empty()

@@ -178,6 +178,11 @@ CommandResult Sim::merchant_command(uint8_t player_index, const Command& c) {
             pact_progress(player_index, PactTask::Raise);
             return CommandResult::Ok;
         }
+        case MerchantAction::Lend: {
+            const int to = int(std::lround(c.target.x));
+            if (!std::isfinite(c.target.x) || to < 1 || to > 2) return CommandResult::Invalid;
+            return offer_loan(player_index, to == 1 ? Faction::Thebes : Faction::Athens);
+        }
         case MerchantAction::Ore: return order_ore(player_index);
         case MerchantAction::Fire: return order_fire(player_index);
         case MerchantAction::SellBar: {

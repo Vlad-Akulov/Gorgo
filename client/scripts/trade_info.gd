@@ -30,6 +30,7 @@ const OTHER := [
 	["Supply ship → a city", "Corinth (Z X)", "100 silver: 4 Arms to Thebes or 6 timber to Athens, and 8 Kleos."],
 	["Caravan: Farm, Sawmill or post → Port", "Corinth (C, then right click)", "Buys at 1 silver, the port pays 3: no fee, double profit. A quarter slower than a Trader."],
 	["Hired blade → a city (I, Shift+I)", "Thebes, Athens", "The city pays Corinth 12 silver for a mercenary, 7 for a cutthroat. 4 more takes one of theirs (click it)."],
+	["Loan", "Corinth → Thebes, Athens", "10 silver, 13 back within 4 minutes out of sales. Miss it or attack a Corinthian caravan: half again, and all silver goes to Corinth until paid."],
 	["Offering → Delphi (P)", "Thebes, Athens", "25 silver and 4 Arms (Thebes) or 3 timber (Athens) for 10 Kleos, once every 2 minutes."],
 ]
 const NOTES := [

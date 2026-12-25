@@ -201,6 +201,7 @@ struct Event {
         Adamant,          // raw ore: a = an OreStep, b = a player, value = who shares the bar (a Faction) or the price
         Offering,         // a city made an offering at Delphi: b = the city's player, value = the Kleos it earned
         Voyage,           // the Argo's star: a = 1 it rose, 2 the Argo took it, 3 it was lost; b = the Faction it sails for, pos, value = Kleos
+        Loan,             // Corinth's loans (docs/features/loans.md): a = a LoanStep, b = the city's player, value = Silver
     };
     Type type = Type::Fire;
     uint32_t a = 0, b = 0;
@@ -284,6 +285,7 @@ struct SimConfig {
     MerchantConfig merchants;
     AthensConfig athens;
     PactConfig pact;
+    LoanConfig loan;
     DoctrineConfig doctrine;
     StratagemConfig stratagem;
     TanneryConfig tannery;
@@ -774,6 +776,8 @@ public:
     bool rations_wanted() const;              // by the Thebes
     float fed_left() const;                   // seconds the Theban army stays fed
     const Pact& pact() const { return pact_; }
+    // Corinth's loan to a city (0 Thebes, 1 Athens).
+    const Loan& loan(Faction city) const { return loans_[city == Faction::Athens ? 1 : 0]; }
     int loaded_carts(Faction city) const;     // that city's Traders on the road with something aboard
     int workshop_arm_price() const { return arms_policy() == ArmsPolicy::Dear ? config_.athens.dear_arm_price : config_.athens.arm_price; }
     // The Argo's provisions: with `consume` false, only whether the Farms hold enough; with true, take it and pay Athens.
@@ -1023,6 +1027,14 @@ private:
     // ---- the Merchants (merchants.h, game/src/merchants.cpp)
     void tick_merchants(float dt);
     CommandResult merchant_command(uint8_t player_index, const Command& c);
+    CommandResult offer_loan(uint8_t lender, Faction to);
+    CommandResult loan_reply(uint8_t player_index);        // the city takes the offer, or pays off what it owes
+    void repay_from_sale(uint8_t seller, int got);         // half of each sale goes to the loan
+    void caravan_struck(uint8_t city, uint8_t corinth);    // a debtor that attacks a caravan has defaulted
+    void loan_default(Loan& l, uint8_t city);
+    void loan_paid(Loan& l, uint8_t city, int silver);
+    void tick_loans(float dt);
+    Loan loans_[2];
     void merchant_sale(int paid, bool deed = true);                    // the counter took `paid`: the merchants keep their cut
     int markup_pct(bool weapon, Faction buyer) const;  // the merchants' price setting for what that buyer wants (100 = list price)
     bool withheld(bool weapon, int slot, Faction buyer) const;

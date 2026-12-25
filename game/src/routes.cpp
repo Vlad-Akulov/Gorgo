@@ -248,7 +248,7 @@ bool Sim::trade_at(Unit& u, uint32_t id) {
                 const int pay = sale_pay(u.owner, u.cargo * post_price(u.from, post->pos) * sale_pct() / 100);
                 const int got = caravan ? pay : harbour_fee(pay, owner.faction);
                 owner.bronze += double(got);
-                if (!caravan) monopoly_cut(u.owner, got);
+                if (!caravan) monopoly_cut(u.owner, got), repay_from_sale(u.owner, got);
                 pact_progress(u.owner, PactTask::Cargo, float(u.cargo));
                 u.cargo = 0, u.grain = false, u.from = 0;
                 sold = true;
@@ -282,6 +282,7 @@ bool Sim::trade_at(Unit& u, uint32_t id) {
                 if (n <= 0) return false;
                 owner.bronze -= double(n) * a.farm_price;
                 players_[farm.owner].bronze += double(n) * a.farm_price;
+                repay_from_sale(farm.owner, n * a.farm_price);
                 farm.stock -= n;
                 u.cargo = n;
                 athens_sale(n, 0);
@@ -300,6 +301,7 @@ bool Sim::trade_at(Unit& u, uint32_t id) {
                 if (n <= 0) return false;
                 buyer.bronze -= double(n * a.timber_price);
                 owner.bronze += double(n * a.timber_price);
+                repay_from_sale(u.owner, n * a.timber_price);
                 wk.timber += n, u.timber -= n;
                 pact_delivery(PactKind::Timber, n);
                 pact_progress(u.owner, PactTask::Cargo, float(n));
@@ -333,6 +335,7 @@ bool Sim::trade_at(Unit& u, uint32_t id) {
             if (n <= 0) return false;
             seller.wood -= n;
             seller.bronze += double(n * a.timber_price);
+            repay_from_sale(mill.owner, n * a.timber_price);
             owner.bronze -= double(n * a.timber_price);
             u.timber = n;
             if (!caravan) pact_delivery(PactKind::Timber, n);

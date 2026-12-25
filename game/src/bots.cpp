@@ -421,6 +421,7 @@ void Bot::think_athens(Sim& sim, uint8_t player) {
     contest_event(sim, player);
     task_workers(sim, player);
     route_traders(sim, player);
+    take_loan(sim, player);
     const AthensConfig& a = sim.config().athens;
     const Player& p = *sim.player(player);
     // Arm a rival that is pulling ahead less cheaply. (A bot never refuses outright: Arms sold are its own Kleos too.)
@@ -888,6 +889,12 @@ void Bot::think_merchants(Sim& sim, uint8_t player) {
     if (pact_wants(sim, player, PactTask::Raise) && sim.merchant().guards < sim.config().merchants.max_guards)
         act(MerchantAction::Guard, 1.0f);  // (a cutthroat: the cheaper)
     if (sim.shop().till >= 150 && sim.merchant().guards < 3 && act(MerchantAction::Guard, sim.merchant().guards == 1 ? 1.0f : 0.0f)) return;
+    // Lend to a city that has run short (it chooses whether to take it).
+    for (size_t i = 0; i < sim.player_count(); ++i) {
+        const Player& city = *sim.player(uint8_t(i));
+        if ((city.faction == Faction::Thebes || city.faction == Faction::Athens) && city.bronze < 6 && sim.player(player)->bronze >= 2 * sim.config().loan.silver)
+            act(MerchantAction::Lend, city.faction == Faction::Thebes ? 1.0f : 2.0f);
+    }
     // Silver to spare: supply whichever city is further behind, so the leader has company
     if (sim.player(player)->bronze >= sim.config().merchants.import_cost * 2)
         act(MerchantAction::Import, sim.kleos(Faction::Thebes) <= sim.kleos(Faction::Athens) ? 1.0f : 2.0f);
@@ -1175,6 +1182,20 @@ void Bot::task_workers(Sim& sim, uint8_t player) {
     }
 }
 
+// A city takes Corinth's loan when it is short of Silver and has a Trader out to earn it back with.
+void Bot::take_loan(Sim& sim, uint8_t player) {
+    const Player& p = *sim.player(player);
+    if (sim.loan(p.faction).state != LoanState::Offered || p.bronze >= 8) return;
+    for (const auto& [id, u] : sim.units()) {
+        if (u.owner != player || u.kind != UnitKind::Trader || u.hp <= 0) continue;
+        Command c;
+        c.type = Command::Type::Trade;
+        c.building = kLoanAct;
+        sim.command(player, c);
+        return;
+    }
+}
+
 // Traders only run the routes they are given, so a bot gives them: Athens' carry Grain from a Farm, or one goes for
 // timber when a forge is bare; Thebes' first buys Athenian Grain, the next works the Exchange or a post.
 void Bot::route_traders(Sim& sim, uint8_t player) {
@@ -1311,6 +1332,7 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
     next_decision_ = clock_ + 0.5;
     task_workers(sim, player);
     route_traders(sim, player);
+    take_loan(sim, player);
     thebes_arms(sim, player);
     thebes_raid(sim, player);
     thebes_doctrine(sim, player);
