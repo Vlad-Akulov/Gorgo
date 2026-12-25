@@ -638,6 +638,21 @@ TEST(dragons_teeth_raise_a_soldier_where_a_foe_falls) {
     CHECK_EQ(t.count(1, UnitKind::Runner), mine + 1);
 }
 
+TEST(the_sown_give_nothing_back_when_they_fall) {
+    Third t;
+    t.bless(1, PactBoon::Builders);
+    t.bless(1, PactBoon::Teeth);
+    const Vec2 at = t.sim.map().start("athens");
+    t.sim.damage_unit_for_tests(t.sim.spawn_unit_for_tests(2, UnitKind::Shieldwall, at), 10000, 1);
+    uint32_t sown = 0;
+    for (const auto& [id, u] : t.sim.units())
+        if (u.sown) sown = id;
+    CHECK(sown != 0);
+    const double silver = t.sim.player(1)->bronze;
+    t.sim.damage_unit_for_tests(sown, 10000, 2);
+    CHECK_EQ(t.sim.player(1)->bronze, silver);
+}
+
 TEST(demeters_bounty_runs_the_farms_and_forges_with_nobody_there) {
     Third t;
     uint32_t farm = 0, forge = 0;

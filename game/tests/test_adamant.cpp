@@ -271,6 +271,18 @@ TEST(thebes_ask_for_the_fire_and_a_bot_corinth_buys_it) {
     CHECK(r.sim.command(r.th, ask) == CommandResult::QueueFull);
 }
 
+TEST(thebes_request_for_the_fire_goes_with_the_forge) {
+    Rig r(100000.0f);
+    const Building* forge = raise_forge(r);
+    Command ask;
+    ask.type = Command::Type::Trade;
+    ask.building = kAskFireAct;
+    CHECK(r.sim.command(r.th, ask) == CommandResult::Ok);
+    r.sim.damage_building_for_tests(forge->id, 100000, 255);
+    r.sim.tick();
+    CHECK(!r.sim.merchant().fire_asked);
+}
+
 TEST(bots_run_the_sacred_fire) {
     Rig r(60.0f);
     raise_forge(r);  // (when a bot raises its own turns on how the whole match ran; the route is what is tested here)
@@ -450,4 +462,46 @@ TEST(the_athenian_bot_takes_a_stratagem) {
     Bot athens(3);
     athens.think(r.sim, r.at);
     CHECK(r.sim.doctrine_of(r.at) != 0);
+}
+
+namespace {
+// Corinth with Hermes' Monopoly (any pact task would do to get there).
+void bless_corinth(Rig& r) {
+    r.sim.offer_pact(r.me, {PactTask::Monsters, 1, PactBoon::Monopoly, 1});
+    r.sim.deal_reply_for_tests(r.me, true);
+    r.sim.summon_beast_for_tests(r.town(r.th));
+    r.sim.hit_beast_for_tests(r.sim.beasts().rbegin()->first, 100000, r.me);
+    r.sim.tick();
+}
+// What Corinth is paid while Athens sells one cargo at the port.
+double corinth_from_athens_sale(bool monopoly, bool decree, bool porters) {
+    Rig r;
+    athens_library(r);
+    if (monopoly) {
+        bless_corinth(r);
+        CHECK(r.sim.blessed(r.me, PactBoon::Monopoly));
+    }
+    r.p(r.at).bronze = 500;
+    if (decree) CHECK(stratagem(r, kMegarianDecree) == CommandResult::Ok);
+    const double before = r.p(r.me).bronze;
+    if (porters) {
+        r.p(r.at).market_first = true;
+        r.sim.give_grain_to_farm_for_tests(first_of(r, r.at, BuildingKind::Farm), 6);
+        r.sim.give_grain_to_workshop_for_tests(first_of(r, r.at, BuildingKind::Workshop), 100);  // wants no more
+        CHECK(stratagem(r, kPublicPorters) == CommandResult::Ok);
+    } else {
+        const uint32_t trader = r.sim.spawn_unit_for_tests(r.at, UnitKind::Trader, r.sim.port().pos);
+        r.sim.give_cargo_for_tests(trader, 8);
+        CHECK(r.order(r.at, {trader}, r.sim.port().pos) == CommandResult::Ok);
+    }
+    r.run(20);
+    return r.p(r.me).bronze - before;
+}
+}  // namespace
+
+TEST(hermes_monopoly_counts_the_porters_sales) { CHECK(corinth_from_athens_sale(true, false, true) > corinth_from_athens_sale(false, false, true)); }
+
+TEST(megarian_decree_keeps_athens_sales_from_hermes_monopoly) {
+    CHECK(corinth_from_athens_sale(true, false, false) > 0.0);
+    CHECK_EQ(corinth_from_athens_sale(true, true, false), 0.0);
 }

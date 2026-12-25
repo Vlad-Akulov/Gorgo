@@ -333,6 +333,7 @@ struct Unit {
     float stun = 0;            // seconds left stunned by a war cry: no moving, no attacking
     float stone = 0;           // seconds left as stone (Gorgon's gaze)
     bool giant = false;        // one of Corinth's Cyclopes
+    bool sown = false;         // came up from Dragon's Teeth: paid nothing for
     float swing = 0;           // drunk: seconds to its next blow at a neighbour
     bool braced = false;       // told to stop while her eye stirred: holds still, then carries on with its order
     float burn = 0, burn_acc = 0;  // seconds of burning left, and damage not yet dealt

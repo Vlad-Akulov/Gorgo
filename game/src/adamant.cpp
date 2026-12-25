@@ -147,6 +147,7 @@ void Sim::run_fire(Unit& u) {
 
 void Sim::tick_fire(float dt) {
     const AdamantConfig& a = config_.adamant;
+    if (merchant_.fire_asked && !forge_of_thebes()) merchant_.fire_asked = false;  // nowhere left to bring it
     if (merchant_.fire_due > 0) {
         merchant_.fire_due -= dt;
         if (merchant_.fire_due <= 0) {
