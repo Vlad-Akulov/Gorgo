@@ -6,7 +6,7 @@ extends CanvasLayer
 ## kind -> tint (alpha is its strength), what drifts, how many, its colour.
 const LOOKS := {
 	1: {"tint": Color(0.25, 0.18, 0.15, 0.08)},                                                                     # wolf pack
-	2: {"tint": Color(0.2, 0.3, 0.6, 0.10), "drift": "glint", "n": 26, "col": Color(0.75, 0.95, 1.0)},              # fallen star
+	2: {"tint": Color(0.2, 0.3, 0.6, 0.10), "drift": "glint", "n": 26, "col": Color(0.92, 0.95, 1.0)},              # the moonstone
 	3: {"tint": Color(1.0, 0.8, 0.3, 0.06), "drift": "fleck", "n": 60, "col": Color(1.0, 0.75, 0.35)},              # festival
 	5: {"tint": Color(0.1, 0.15, 0.3, 0.20), "drift": "rain", "n": 160, "col": Color(0.75, 0.82, 1.0)},             # sea storm
 	6: {"tint": Color(0.12, 0.18, 0.28, 0.22), "drift": "rain", "n": 300, "col": Color(0.8, 0.87, 1.0)},            # downpour

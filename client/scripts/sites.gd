@@ -27,7 +27,7 @@ static func spartan(w: Dictionary, player: int) -> Array:
 		if kind == WORK_KIND and int(o[6]) == player:
 			out.append({"key": "work%d" % int(o[0]), "at": at, "name": "your great work's shrine"})
 		elif kind == EVENT_KIND and int(o[5]) == STAR_EVENT:
-			out.append({"key": "star%d" % int(o[0]), "at": at, "name": "the fallen star"})
+			out.append({"key": "star%d" % int(o[0]), "at": at, "name": "the moonstone"})
 		elif kind == BEACON_KIND:
 			beacons += 1
 			if int(o[5]) == 1:

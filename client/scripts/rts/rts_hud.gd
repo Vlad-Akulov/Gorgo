@@ -24,7 +24,7 @@ const DOCTRINES := [
 	{"id": 1, "name": "Phalanx", "key": "Z", "what": "60 s: the hero deals 35% less damage to your units."},
 	{"id": 2, "name": "Sappers", "key": "X", "what": "60 s: your units wreck Spartan Standards more than twice as fast."},
 	{"id": 3, "name": "Hounds", "key": "C", "what": "60 s: your units move 30% faster."},
-	{"id": 4, "name": "Hecatomb", "key": "T", "what": "Lifts the Gods' bad harvest and holds it off for 60 s."},
+	{"id": 4, "name": "First Fruits", "key": "T", "what": "Lifts the Gods' bad harvest and holds it off for 60 s."},
 	{"id": 5, "name": "Smugglers", "key": "R", "what": "60 s: no Corinthian markup, raised port fee or boycott on Thebes."},
 ]
 # What the scouts see the rival doing; index = the threat, which is also the id of the doctrine that answers it.

@@ -41,7 +41,7 @@ func listen(world: Dictionary, cam: Camera3D, parent: Node3D) -> void:
 			var local := cam.global_transform.basis.inverse() * (at - cam.global_position)
 			var a := rad_to_deg(atan2(local.x, -local.z))
 			var where := "ahead" if absf(a) < 45.0 else ("to your right" if a >= 45.0 and a < 135.0 else ("to your left" if a <= -45.0 and a > -135.0 else "behind you"))
-			_label.text = "A voice of the gods whispers %s..." % where
+			_label.text = "A whisper %s: Athena's, or Apate's deceit..." % where
 			_shown = 3.0
 	_seen = live
 

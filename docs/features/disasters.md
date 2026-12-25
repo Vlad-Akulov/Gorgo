@@ -34,7 +34,9 @@ still is safe, and so is looking around. City players select their people and pr
 then carry on with their orders. A unit that was caught forgets where it was marching. Corinth's caravans are blinkered and pass (nobody steers them). A Spartan who is stone sees grey. The numbers are unplayed guesses
 (`WorldEventConfig`).
 
-## The restless dead
+## Hades' restless dead
+
+They are drawn as shades: see-through, pale and swaying (`client/scripts/shade.gd`, wire kind `kWireShade`).
 
 The match remembers where the last 40 units and Spartans fell. When this comes, bones show at those places (at least
 16, made up near the living if too few have died) for 12 s, then they stand and hunt anyone for 60 s. They are slower

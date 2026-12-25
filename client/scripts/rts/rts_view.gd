@@ -8,6 +8,7 @@ extends Node3D
 #
 # World units are metres. Sim (x, y) is Godot (x, 0, y).
 
+const Shade := preload("res://scripts/shade.gd")
 const SiteProps := preload("res://scripts/site_props.gd")
 const HudScript := preload("res://scripts/rts/rts_hud.gd")
 const Construction := preload("res://scripts/construction.gd")
@@ -644,6 +645,7 @@ func _on_world(w) -> void:
 		Circe.dress(e.node, [e.model], swine and float(row[1]) < 2048.0, city)
 		Gorgon.petrify(e.model, (int(row[7]) & Gorgon.ORDER_STONE) != 0)
 		Gorgon.sicken(e.model, row.size() > 9 and int(row[9]) != 0)
+		Shade.dress(e.model, row.size() > 10 and int(row[10]) != 0)
 		if kind == 4:
 			Construction.builder(e.node, order == 4)  # only one told to build it holds a hammer
 		e["idle"] = own and kind in [4, 7] and order == 0  # standing with nothing to do: it is waiting to be told
@@ -871,6 +873,7 @@ func _update_trade_marks(w: Dictionary) -> void:
 				var model: String = FpsModels.BEAST_MODELS[bk]
 				var mark_key := "%s_%d" % [key, bk]
 				_trade_mark(mark_key, Color(0.9, 0.3, 0.25), 0.3 if bk == 10 else 0.8, 0.9 if bk == 10 else 1.6, at, model, bk != 4 and not w.get("shoved", {}).has(int(o[0])))
+				Shade.dress((_trade_marks[mark_key] as Node3D).get_child(0), FpsModels.is_shade(o))
 				if bk == 10:
 					((_trade_marks[mark_key] as Node3D).get_child(0) as Node3D).set_meta("state", (int(o[5]) >> 2) & 3)
 				elif bk >= 8:  # a flier rides at the height the server gives it

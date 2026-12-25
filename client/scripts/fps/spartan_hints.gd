@@ -249,7 +249,7 @@ func _process(dt: float) -> void:
 			if not riddle_rest and d < 70.0:
 				_objs.append([p3, STONE_COL if int(o[5]) == 0 else Color(0.6, 0.6, 0.6), "STONE %d%s" % [int(o[4]), " (done)" if int(o[5]) == 1 else ""]])
 		elif kind == 12 and [1, 4, 5, 7, 8, 9, 11].has(int(o[5])) and not MazeView.inside(hp.x):  # a world event with a place, up in the light
-			var names := {1: "WOLF PACK", 4: "ADAMANT VEIN", 5: "THE PORT (shut)", 7: "SPRING", 8: "THE PORT (fair)", 9: "GOLDEN FIELD", 11: "ARENA"}
+			var names := {1: "ARES' WOLF PACK", 4: "ADAMANT VEIN", 5: "THE PORT (shut)", 7: "SPRING", 8: "THE PORT (fair)", 9: "GOLDEN FIELD", 11: "ARENA"}
 			_objs.append([Vector3(p3.x, 2.5, p3.z), Color(1.0, 0.8, 0.4), "%s  %dm  %d s" % [names[int(o[5])], int(d), int(o[6])], true])
 		elif (kind == 7 or kind == 8) and d < 400.0 and not HadesView.inside(hp.x):  # Labyrinth goals: shards (4) and the heart of the maze
 			maze_rows += 1
