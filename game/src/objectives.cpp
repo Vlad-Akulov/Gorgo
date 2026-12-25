@@ -406,7 +406,14 @@ bool Sim::hit_beast(uint32_t id, int damage, uint8_t attacker, int head) {
         if (b.kind == kHydra && attacker < players_.size())  // adamantium from its belly, for whoever killed it
             players_[attacker].adamant = std::min(15, players_[attacker].adamant + (players_[attacker].faction == Faction::Sparta ? kHydraBarsHero : kHydraBarsCity));
         pact_progress(attacker, PactTask::Monsters);
-        if (attacker >= players_.size() || players_[attacker].faction != Faction::Sparta) return true;  // the city's own defence earns no bounty
+        if (attacker >= players_.size() || players_[attacker].faction != Faction::Sparta) {  // no bounty for a city or Corinth, but the hide sells
+            const Faction f = attacker < players_.size() ? players_[attacker].faction : Faction::None;
+            if (b.kind != kHydra && (f == Faction::Thebes || f == Faction::Athens || f == Faction::Merchants)) {
+                players_[attacker].bronze += double(config_.scenery.hide_silver);
+                emit({Event::Type::SceneryFound, id, attacker, b.pos, {}, scenery_value(SiteKind::Hide, config_.scenery.hide_silver)});
+            }
+            return true;
+        }
         const float pay = beast_kind(b.kind).reward * (world_event_active(WorldEventKind::BloodMoon) ? float(config_.world_events.moon_bounty_pct) / 100.0f : 1.0f);
         const int drachma = int(float(config_.objectives.beast_drachma) * pay);
         pay_spartan(attacker, drachma, int(float(config_.objectives.beast_kleos) * pay));

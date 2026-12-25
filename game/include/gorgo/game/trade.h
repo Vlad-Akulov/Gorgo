@@ -206,10 +206,19 @@ struct SceneryConfig {
     int ruin_wood = 10;           // Thebes
     int ruin_silver = 12;         // Athens and Corinth
     float gate_radius = 10.0f;    // between the broken columns at the pass
+    // A Labyrinth mouth: a city's or Corinth's unit that waits at it brings something up, unless a Spartan is below.
+    float mouth_radius = 4.0f;
+    float mouth_wait_s = 6.0f;
+    float mouth_rest_s = 180.0f;  // for that mouth, and for that side at any mouth
+    int mouth_wood = 8;           // Thebes
+    int mouth_silver = 6;         // Athens
+    int mouth_corinth = 10;
+    int hide_silver = 3;          // a city or Corinth sells the hide of a monster its fighters kill
     int gate_cut_pct = 25;        // harm to anyone standing there is cut by this
 };
 
-enum class SiteKind : uint8_t { Village = 0, Tower = 1, Ruin = 2 };
+// (3 is the broken gate, which only the client knows as a site. Hide is not a place: it is how a monster's hide is told.)
+enum class SiteKind : uint8_t { Village = 0, Tower = 1, Ruin = 2, Mouth = 4, Hide = 5 };
 inline constexpr uint8_t kNoWatcher = 255;
 // The value of an Event::Type::SceneryFound: the SiteKind, and what was got above it.
 inline constexpr int scenery_value(SiteKind k, int got) { return int(k) | (got << 4); }

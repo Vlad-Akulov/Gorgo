@@ -6,13 +6,16 @@ const VILLAGE := 0
 const TOWER := 1
 const RUIN := 2
 const GATE := 3  # not a row: the server cuts harm there, and the client only says so
+const MOUTH := 4  # a Labyrinth mouth (the gate itself is drawn by the landmarks)
+const HIDE := 5   # not a place: a monster's hide, sold
+const MOUTH_M := 4.0
 const VIEW_M := 110.0  # SceneryConfig::view_m
 const DOOR_M := 5.0
 const GATE_M := 10.0
 const RUIN_M := 6.0
 const TOWER_M := 4.5
 const VILLAGE_M := 30.0
-const TITLES := ["Old village", "Old watch-tower", "Fallen temple", "The broken gate"]
+const TITLES := ["Old village", "Old watch-tower", "Fallen temple", "The broken gate", "Labyrinth mouth"]
 
 
 ## What it does, to one of `faction` (Net.FACTION_*).
@@ -30,6 +33,11 @@ static func what(kind: int, faction: int) -> String:
 		RUIN:
 			var prize: String = {Net.FACTION_SPARTA: "40 Drachma", Net.FACTION_THEBES: "10 wood"}.get(faction, "12 Silver")
 			return "An offering lies on the altar: %s to the first who comes." % prize
+		MOUTH:
+			if faction == Net.FACTION_SPARTA:
+				return "Your way down. While you are below, nobody else can scavenge at a mouth."
+			var find: String = {Net.FACTION_THEBES: "8 wood", Net.FACTION_ATHENS: "6 Silver"}.get(faction, "10 Silver")
+			return "Keep a unit here 6 s to bring up %s, unless the Spartan is below. Once every 3 minutes." % find
 	return "Anyone standing between the columns takes a quarter less harm."
 
 
@@ -43,6 +51,10 @@ static func got(value: int, faction: int) -> String:
 			return "The villagers buy your wares: +%d Silver" % n if faction == Net.FACTION_MERCHANTS else "A villager joins you as a Worker"
 		TOWER:
 			return "Word from the tower sells: +%d Silver" % n if faction == Net.FACTION_MERCHANTS else "From the tower you see far around for %d s" % n
+	if value & 15 == MOUTH:
+		return "Brought up from the Labyrinth: +%d %s" % [n, "wood" if faction == Net.FACTION_THEBES else "Silver"]
+	if value & 15 == HIDE:
+		return "The monster's hide sells: +%d Silver" % n
 	var coin := "Drachma" if faction == Net.FACTION_SPARTA else "wood" if faction == Net.FACTION_THEBES else "Silver"
 	return "An offering left in the temple: +%d %s" % [n, coin]
 
@@ -110,7 +122,7 @@ static func make(kind: int) -> Node3D:
 
 static func update(node: Node3D, o: Array) -> void:
 	var sign := node.get_node("Sign") as Node3D
-	sign.visible = int(o[4]) > 0 if int(o[5]) == TOWER else int(o[6]) == 0
+	sign.visible = int(o[4]) > 0 if int(o[5]) == TOWER else int(o[6]) == 0 and int(o[5]) != MOUTH
 
 
 static func _mat(c: Color, glow := 0.0) -> StandardMaterial3D:

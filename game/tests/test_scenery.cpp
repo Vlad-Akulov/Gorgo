@@ -101,3 +101,43 @@ TEST(scenery_the_new_event_crosses_the_wire) {
     const auto back = decode_events(encode_events(std::vector<Event>{e}));
     CHECK(back.has_value() && back->size() == 1 && (*back)[0].value == e.value);
 }
+
+TEST(scenery_a_labyrinth_mouth_gives_a_waiting_unit_something_once_in_a_while) {
+    Rig r;
+    const Vec2 a = r.sim->map().walkable({40.0f, 40.0f}) ? Vec2{40.0f, 40.0f} : r.sim->map().nearest_walkable({40.0f, 40.0f});
+    r.sim->set_maze(r.map, {MazePortal{a, a}, MazePortal{a + Vec2{30.0f, 0.0f}, a}});
+    const SceneryConfig& c = r.sim->config().scenery;
+    const double wood = r.sim->player(r.th)->wood;
+    r.unit(r.th, a);
+    r.run(double(c.mouth_wait_s) - 1.0);
+    CHECK(r.sim->player(r.th)->wood < wood + c.mouth_wood);  // it has to wait
+    r.run(1.5);
+    CHECK(r.sim->player(r.th)->wood >= wood + c.mouth_wood);
+    const double after = r.sim->player(r.th)->wood;
+    r.unit(r.th, a + Vec2{30.0f, 0.0f});  // no second mouth straight after
+    r.run(double(c.mouth_wait_s) + 1.0);
+    CHECK(r.sim->player(r.th)->wood < after + c.mouth_wood);
+}
+
+TEST(scenery_a_monsters_hide_sells_for_whoever_kills_it) {
+    Rig r;
+    const Vec2 at = r.sim->map().nearest_walkable({60.0f, 60.0f});
+    r.sim->summon_beast_for_tests(at);
+    const uint32_t beast = r.sim->beasts().rbegin()->first;
+    const double silver = r.sim->player(r.me)->bronze;
+    r.sim->hit_beast_for_tests(beast, 100000, r.me);
+    CHECK(r.sim->player(r.me)->bronze == silver + r.sim->config().scenery.hide_silver);
+}
+
+TEST(scenery_corinth_can_claim_the_moonstone_with_two) {
+    Rig r;
+    r.sim->start_world_event(WorldEventKind::FallenStar);
+    const Vec2 at = r.sim->world_events().back().pos;
+    const int bars = r.sim->player(r.me)->adamant;
+    r.unit(r.me, at);
+    r.run(0.2);
+    CHECK(r.sim->player(r.me)->adamant == bars);
+    r.unit(r.me, at);
+    r.run(0.2);
+    CHECK(r.sim->player(r.me)->adamant == bars + 1);
+}

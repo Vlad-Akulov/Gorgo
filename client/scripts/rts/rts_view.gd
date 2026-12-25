@@ -2027,7 +2027,7 @@ func _pick_place(screen: Vector2) -> Dictionary:
 			return {"what": "shrine", "at": Vector3(s.x, _gy(s.x, s.y), s.y), "god": int(r[5])}
 	for o in _world.get("objectives", []):
 		var s := Vector2(float(o[2]), float(o[3]))
-		if int(o[1]) == Scenery.KIND and int(o[5]) != Scenery.VILLAGE and s.distance_to(at) <= (Scenery.TOWER_M if int(o[5]) == Scenery.TOWER else Scenery.RUIN_M):
+		if int(o[1]) == Scenery.KIND and int(o[5]) != Scenery.VILLAGE and s.distance_to(at) <= (Scenery.TOWER_M if int(o[5]) == Scenery.TOWER else Scenery.MOUTH_M if int(o[5]) == Scenery.MOUTH else Scenery.RUIN_M):
 			return {"what": "scenery", "at": Vector3(s.x, _gy(s.x, s.y), s.y), "kind": int(o[5])}
 	for h in Scenery.houses(map_view):
 		if h.distance_to(at) <= Scenery.DOOR_M:

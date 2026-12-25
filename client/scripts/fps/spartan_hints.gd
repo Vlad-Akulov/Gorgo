@@ -482,6 +482,8 @@ func _scenery_line(w: Dictionary, hp: Vector2) -> String:
 		if int(o[1]) != Scenery.KIND:
 			continue
 		var kind := int(o[5])
+		if kind > Scenery.RUIN:  # (a Labyrinth mouth: he knows what it is for)
+			continue
 		var d := hp.distance_to(Vector2(float(o[2]), float(o[3])))
 		var reach: float = [Scenery.VILLAGE_M, Scenery.TOWER_M + 4.0, Scenery.RUIN_M + 3.0][kind]
 		if d > reach or (kind == Scenery.VILLAGE and d <= Scenery.TOWER_M + 4.0):

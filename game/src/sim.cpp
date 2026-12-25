@@ -874,6 +874,14 @@ void Sim::tick_hero(Hero& h, float dt) {
 void Sim::set_maze(std::shared_ptr<const GameMap> maze, std::vector<MazePortal> portals) {
     maze_ = std::move(maze);
     portals_ = std::move(portals);
+    std::erase_if(sites_, [](const Site& s) { return s.kind == SiteKind::Mouth; });
+    for (const MazePortal& m : portals_) {
+        Site s;
+        s.id = new_id();
+        s.kind = SiteKind::Mouth;
+        s.pos = m.surface;
+        sites_.push_back(s);
+    }
     boss_ = Boss{};
     boss_.hp = config_.objectives.minotaur_hp;
 }
