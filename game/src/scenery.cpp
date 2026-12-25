@@ -81,6 +81,11 @@ void Sim::tick_scenery(float dt) {
     std::erase_if(sites_, [](const Site& s) { return s.kind == SiteKind::Tripod && s.view_left <= 0; });
 }
 
+// Every view is told what a building gave, and to whom.
+void Sim::found(const Site& s, uint8_t player, int got) {
+    emit({Event::Type::SceneryFound, s.id, player, s.pos, {}, scenery_value(s.kind, got)});
+}
+
 // The silver on a city's offering tripod, for the Spartan or a Corinthian, once.
 bool Sim::take_tripod(Site& s, uint8_t player) {
     Player& p = players_[player];
@@ -90,7 +95,7 @@ bool Sim::take_tripod(Site& s, uint8_t player) {
     else if (p.faction == Faction::Merchants) p.bronze += double(c.tripod_silver), got = c.tripod_silver;
     else return false;
     s.view_left = 0;
-    emit({Event::Type::SceneryFound, s.id, player, s.pos, {}, scenery_value(s.kind, got)});
+    found(s, player, got);
     return true;
 }
 
@@ -117,7 +122,7 @@ bool Sim::visit_village(Site& s, uint8_t player) {
         default: return false;
     }
     s.rest = c.village_rest_s;
-    emit({Event::Type::SceneryFound, s.id, player, s.pos, {}, scenery_value(s.kind, got)});
+    found(s, player, got);
     return true;
 }
 
@@ -134,7 +139,7 @@ bool Sim::search_ruin(Site& s, uint8_t player) {
         default: return false;
     }
     s.rest = c.ruin_rest_s;
-    emit({Event::Type::SceneryFound, s.id, player, s.pos, {}, scenery_value(s.kind, got)});
+    found(s, player, got);
     return true;
 }
 
@@ -149,7 +154,7 @@ bool Sim::delve_mouth(Site& s, uint8_t player) {
     else p.bronze += double(got);
     s.rest = p.delve_cd = c.mouth_rest_s;
     s.climb = 0;
-    emit({Event::Type::SceneryFound, s.id, player, s.pos, {}, scenery_value(s.kind, got)});
+    found(s, player, got);
     return true;
 }
 
@@ -162,7 +167,7 @@ void Sim::look_out(Site& s, uint8_t player) {
     else s.watcher = player, s.view_left = c.view_s;
     s.rest = c.tower_rest_s;
     s.climb = 0;
-    emit({Event::Type::SceneryFound, s.id, player, s.pos, {}, scenery_value(s.kind, got)});
+    found(s, player, got);
 }
 
 }  // namespace gorgo::game

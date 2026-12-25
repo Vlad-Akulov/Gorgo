@@ -282,7 +282,7 @@ void Bot::contest_event(Sim& sim, uint8_t player) {
     }
     for (const auto& [id, u] : sim.units()) {
         if (star_squad_.size() >= 4) break;
-        if (u.owner == player && u.kind != UnitKind::Worker && u.kind != UnitKind::Trader && u.hp > 0 && !dispatched_.count(id) && distance(u.pos, want->pos) < 600.0f)  // (the cities stand on opposite sides of a wide map)
+        if (u.owner == player && is_fighter(u.kind) && u.hp > 0 && !dispatched_.count(id) && distance(u.pos, want->pos) < 600.0f)  // (the cities stand on opposite sides of a wide map)
             star_squad_.insert(id), dispatched_.insert(id);
     }
     Command c;
@@ -370,7 +370,7 @@ void Bot::answer_raid(Sim& sim, uint8_t player) {
         std::vector<std::pair<float, uint32_t>> near;
         for (const auto& [id, u] : sim.units()) {
             if (u.owner != player || u.hp <= 0 || u.stone > 0 || u.escort || is_hired(u.kind)) continue;
-            if (u.kind == UnitKind::Worker || u.kind == UnitKind::Trader || u.kind == UnitKind::Drummer) continue;
+            if (!is_fighter(u.kind) || u.kind == UnitKind::Drummer) continue;
             if (dispatched_.count(id) && !forming.count(id)) continue;  // away on another errand
             if (id == arms_runner_ || std::find(raiders_.begin(), raiders_.end(), id) != raiders_.end()) continue;
             const float d = distance(u.pos, struck_at_);
@@ -408,7 +408,7 @@ void Bot::break_standards(Sim& sim, uint8_t player) {
     c.target = banner->pos;
     size_t there = 0;
     for (const auto& [id, u] : sim.units()) {
-        if (u.owner != player || u.hp <= 0 || u.escort || u.kind == UnitKind::Worker || u.kind == UnitKind::Trader || dispatched_.count(id)) continue;
+        if (u.owner != player || u.hp <= 0 || u.escort || !is_fighter(u.kind) || dispatched_.count(id)) continue;
         if (distance(u.pos, banner->pos) <= 6.0f) ++there;
         else if (u.order == Unit::Order::Idle && c.units.size() < 4) c.units.push_back(id);
     }
@@ -440,7 +440,7 @@ void Bot::seek_relic(Sim& sim, uint8_t player) {
     size_t fighters = 0, out = 0;
     for (auto it = relic_party_.begin(); it != relic_party_.end();) it = sim.units().count(*it) ? std::next(it) : relic_party_.erase(it);
     for (const auto& [id, u] : sim.units()) {
-        if (u.owner != player || u.hp <= 0 || u.escort || u.kind == UnitKind::Worker || u.kind == UnitKind::Trader || id == r.bearer) continue;
+        if (u.owner != player || u.hp <= 0 || u.escort || !is_fighter(u.kind) || id == r.bearer) continue;
         ++fighters;
         if (relic_party_.count(id)) ++out;
         else if (u.order == Unit::Order::Idle && !dispatched_.count(id) && !star_squad_.count(id) && !answerers_.count(id)) free.push_back({distance(u.pos, at), id});
@@ -470,7 +470,7 @@ void Bot::break_fires(Sim& sim, uint8_t player) {
     c.type = Command::Type::AttackMove;
     Vec2 middle{};
     for (const auto& [id, u] : sim.units()) {
-        if (u.owner != player || u.hp <= 0 || u.kind == UnitKind::Worker || u.kind == UnitKind::Trader || c.units.size() >= 64) continue;
+        if (u.owner != player || u.hp <= 0 || !is_fighter(u.kind) || c.units.size() >= 64) continue;
         c.units.push_back(id);
         middle = middle + u.pos;
     }
@@ -1750,7 +1750,7 @@ void Bot::think_thebes(Sim& sim, uint8_t player) {
     // A new wave forms once enough units stand at home.
     std::vector<uint32_t> fresh;
     for (const auto& [id, u] : sim.units())
-        if (u.owner == player && u.kind != UnitKind::Worker && u.kind != UnitKind::Trader && !dispatched_.count(id)) fresh.push_back(id);  // Traders stay at their trade
+        if (u.owner == player && is_fighter(u.kind) && !dispatched_.count(id)) fresh.push_back(id);  // Traders stay at their trade
     if (int(fresh.size()) < style_.wave_size) return;
 
     Wave w;
@@ -1817,7 +1817,7 @@ int crowd_at(const Sim& sim, Vec2 at, float range, Vec2* middle = nullptr, const
     int n = 0;
     Vec2 sum{0, 0};
     for (const auto& [id, u] : sim.units())
-        if (u.hp > 0 && u.kind != UnitKind::Worker && u.kind != UnitKind::Trader && distance(u.pos, at) < range && !(spared && sim.friendly(u.owner, spared->owner))) ++n, sum = sum + u.pos;
+        if (u.hp > 0 && is_fighter(u.kind) && distance(u.pos, at) < range && !(spared && sim.friendly(u.owner, spared->owner))) ++n, sum = sum + u.pos;
     if (n > 0 && middle) *middle = sum * (1.0f / float(n));
     return n;
 }
@@ -1834,7 +1834,7 @@ constexpr int kRaidBehindFrom = 60;      // Spartan Kleos from which a city with
 int defenders(const Sim& sim, Vec2 at, float radius, uint8_t owner) {
     int n = 0;
     for (const auto& [id, u] : sim.units())
-        n += u.hp > 0 && u.owner == owner && u.kind != UnitKind::Worker && u.kind != UnitKind::Trader && distance(u.pos, at) < radius;
+        n += u.hp > 0 && u.owner == owner && is_fighter(u.kind) && distance(u.pos, at) < radius;
     return n;
 }
 // How many of a city's finished towers reach a place.

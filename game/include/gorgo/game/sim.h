@@ -322,6 +322,9 @@ struct UnitStats {
 };
 const UnitStats& stats_of(UnitKind kind);
 
+// A hold on a spot (a shrine, a mine, a fire, a Standard, the relic) slips back at half speed once nobody is holding it.
+inline float drained(float held, float dt) { return std::max(0.0f, held - 0.5f * dt); }
+
 struct Unit {
     uint32_t id = 0;
     UnitKind kind = UnitKind::Runner;
@@ -383,6 +386,7 @@ struct Unit {
     uint32_t from = 0;           // where the cargo was bought
     float lost = 0;            // in the Labyrinth: seconds without orders (then it looks for the way out)
     float maul = 0;            // the Minotaur's harm not yet dealt
+    bool empty_handed() const { return cargo == 0 && timber == 0 && !ore && !bar && fire <= 0; }  // a cart free for a new job
 };
 
 // A thrown weapon in flight: it has a position in the air, falls, and hits what it meets.
@@ -1308,6 +1312,7 @@ private:
     std::vector<Site> sites_;
     std::vector<Vec2> gates_;
     void init_scenery();
+    void found(const Site& s, uint8_t player, int got);
     void tick_scenery(float dt);
     bool at_site(const Site& s, Vec2 p) const;
     bool visit_village(Site& s, uint8_t player);

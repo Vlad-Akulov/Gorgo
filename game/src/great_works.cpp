@@ -119,7 +119,7 @@ void Sim::tick_great_works(float dt) {
             if (d.terms.task == PactTask::HidePelts)
                 for (const auto& [id, h] : heroes_) there |= h.owner == d.target && h.alive && distance(h.pos, site) <= c.work_reach;
             else
-                for (const auto& [id, u] : units_) there |= u.owner == d.target && u.hp > 0 && (u.kind == UnitKind::Worker || u.kind == UnitKind::Trader) && distance(u.pos, site) <= c.work_reach;
+                for (const auto& [id, u] : units_) there |= u.owner == d.target && u.hp > 0 && !is_fighter(u.kind) && distance(u.pos, site) <= c.work_reach;
             // His pelts are on him. An Athenian Arm is on a Workshop's rack, not in any purse.
             int* purse = &p.pelts;
             if (d.terms.task == PactTask::WallArms) {
@@ -160,7 +160,7 @@ void Sim::tick_great_works(float dt) {
                 if (d.terms.task == PactTask::Sacrifice ? u.kind != UnitKind::Brute : !is_hired(u.kind) || u.giant) continue;
                 u.hp = 0;  // given, not lost: nothing comes back for it
                 d.done += 1.0f;
-            } else if (u.kind == UnitKind::Worker || u.kind == UnitKind::Trader) {
+            } else if (!is_fighter(u.kind)) {
                 Player& p = players_[d.target];
                 const double give = std::min({p.wood, double(c.shrine_wood_per_s * dt), double(goal - d.done)});
                 if (give <= 0) continue;

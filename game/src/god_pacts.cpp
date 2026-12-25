@@ -38,7 +38,7 @@ int Sim::pact_most(uint8_t player, const TaskPrice& p) const {
         case PactTask::Soldiers: {  // only once there is an army to cut into
             int soldiers = 0;
             for (const auto& [id, u] : units_)
-                soldiers += u.hp > 0 && u.owner != player && u.kind != UnitKind::Worker && u.kind != UnitKind::Trader;
+                soldiers += u.hp > 0 && u.owner != player && is_fighter(u.kind);
             room = soldiers >= kPactMinSoldiers ? soldiers : 0;
             break;
         }

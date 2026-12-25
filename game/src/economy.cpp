@@ -53,7 +53,7 @@ void apply_scarce(SimConfig& c) {
 UnitPrice Sim::price_of(UnitKind kind, bool athenian) const {
     if (!config_.economy.scarce) {
         const int cost = stats_of(kind).cost;
-        const bool timber = !athenian && config_.economy.tiered && kind != UnitKind::Runner && kind != UnitKind::Worker && kind != UnitKind::Trader;
+        const bool timber = !athenian && config_.economy.tiered && kind != UnitKind::Runner && is_fighter(kind);
         return {cost, timber ? cost / 3 : 0, kind == UnitKind::Ballista ? 1 : 0};
     }
     switch (kind) {

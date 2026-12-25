@@ -40,7 +40,7 @@ bool Sim::find_target(const Unit& u, float range, uint32_t& out) const {
     // Monsters are nobody's friends, whatever the relations menu says. Fighters go for one that comes near, from
     // farther off for one that has just bitten a Worker or a Trader, and for the Hydra or a den's beast on sight.
     for (const auto& [id, b] : beasts_) {
-        if (b.hp <= 0 || u.spurn > 0 || u.kind == UnitKind::Worker || u.kind == UnitKind::Trader || in_maze(u.pos) != in_maze(b.pos)) continue;
+        if (b.hp <= 0 || u.spurn > 0 || !is_fighter(u.kind) || in_maze(u.pos) != in_maze(b.pos)) continue;
         if (beast_aloft(b) && stats_of(u.kind).reach < 4.0f) continue;  // high on the wing: no blade reaches it yet
         const float away = distance(u.pos, b.pos), d = away - (beast_radius(b) - 0.1f);
         const float notice = in_maze(u.pos) || b.kind == kHydra ? range : b.raiding > 0 ? kBeastDefend : kBeastNotice;
@@ -263,7 +263,7 @@ void Sim::tick_unit(Unit& u, float dt) {
     const float beat_speed = 1.0f + 0.01f * float(config_.abilities.drum_speed_pct) * beat;
     const int beat_damage = int(float(s.damage) * (1.0f + 0.01f * float(config_.abilities.drum_damage_pct) * beat)) * (u.giant ? config_.world_events.cyclops_hit_times : 1);
 
-    if (deep && (u.kind == UnitKind::Worker || u.kind == UnitKind::Trader)) {  // no work down here: orders only
+    if (deep && !is_fighter(u.kind)) {  // no work down here: orders only
         if (u.order == Unit::Order::Idle) return;
     } else if (u.kind == UnitKind::Worker) {  // workers never fight and never choose: idle, they only go back to their job
         if (u.order == Unit::Order::Idle) {
