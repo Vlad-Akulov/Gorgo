@@ -233,6 +233,7 @@ bool Sim::trade_at(Unit& u, uint32_t id) {
             const int pay = u.cargo * t.port_bronze * (athenian_grain ? 100 + a.port_bonus_pct : 100) / 100 * event_pct(WorldEventKind::MarketDay) / 100;
             const int got = harbour_fee(sale_pay(u.owner, pay), owner.faction);
             owner.bronze += double(got);
+            monopoly_cut(u.owner, got);
             if (u.grain) festival_sale(owner, u.cargo);
             port_.sold += u.cargo;
             if (athenian_grain) athens_sale(u.cargo, 0);
@@ -250,6 +251,7 @@ bool Sim::trade_at(Unit& u, uint32_t id) {
                 const int pay = sale_pay(u.owner, u.cargo * post_price(u.from, post->pos) * event_pct(WorldEventKind::MarketDay) / 100);
                 const int got = caravan ? pay : harbour_fee(pay, owner.faction);
                 owner.bronze += double(got);
+                if (!caravan) monopoly_cut(u.owner, got);
                 pact_progress(u.owner, PactTask::Cargo, float(u.cargo));
                 u.cargo = 0, u.grain = false, u.from = 0;
                 sold = true;

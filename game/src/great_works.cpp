@@ -23,6 +23,10 @@ constexpr Work kWorks[] = {
     {Faction::Athens, PactTask::WallArms, PactBoon::Walls},
     {Faction::Merchants, PactTask::TollSilver, PactBoon::Sisyphus},
     {Faction::Sparta, PactTask::HidePelts, PactBoon::Nemean},
+    {Faction::Sparta, PactTask::Monsters, PactBoon::Thunder},
+    {Faction::Thebes, PactTask::Raise, PactBoon::Teeth},
+    {Faction::Athens, PactTask::Cargo, PactBoon::Bounty},
+    {Faction::Merchants, PactTask::Cargo, PactBoon::Monopoly},
 };
 }  // namespace
 
@@ -50,8 +54,8 @@ bool Sim::offer_great_work(uint8_t player) {
     std::vector<int> open;
     for (int i = 0; i < int(std::size(kWorks)); ++i) {
         const Work& w = kWorks[i];
-        if (w.who != players_[player].faction || (works_offered_[player] & (1 << i))) continue;
-        if (w.task != PactTask::Sacrifice && shrines_.empty()) continue;
+        if (w.who != players_[player].faction || (works_offered_[player] & (1u << i))) continue;
+        if (w.task >= PactTask::ShrineWood && w.task != PactTask::Sacrifice && shrines_.empty()) continue;
         if (w.task == PactTask::ShrineWood && !config_.economy.tiered) continue;
         if ((w.task == PactTask::Tithe || w.task == PactTask::TollSilver) && !shop_.exists()) continue;
         if (w.task == PactTask::WallArms && !map_->has_start("athens")) continue;
@@ -63,13 +67,17 @@ bool Sim::offer_great_work(uint8_t player) {
     }
     if (open.empty()) return false;
     const int pick = open[std::min(open.size() - 1, size_t(world_rand() * float(open.size())))];
-    works_offered_[player] = uint8_t(works_offered_[player] | (1 << pick));
+    works_offered_[player] |= 1u << pick;
     PactTerms t;
     t.task = kWorks[pick].task;
     t.boon = kWorks[pick].boon;
     const WorldEventConfig& c = config_.world_events;
     t.goal = t.task == PactTask::ShrineWood ? c.shrine_wood : t.task == PactTask::Sacrifice ? c.sacrifice_brutes : t.task == PactTask::Muster ? c.muster_pikes : t.task == PactTask::Tithe ? c.tithe_guards
              : t.task == PactTask::WallArms ? c.walls_arms : t.task == PactTask::TollSilver ? c.toll_silver : t.task == PactTask::HidePelts ? c.hide_pelts : c.blood_s;
+    if (t.boon == PactBoon::Thunder) t.goal = c.thunder_kills;
+    if (t.boon == PactBoon::Teeth) t.goal = c.teeth_people;
+    if (t.boon == PactBoon::Bounty) t.goal = c.bounty_cargo;
+    if (t.boon == PactBoon::Monopoly) t.goal = c.monopoly_cargo;
     t.amount = 1;  // there or not: the boon has no size
     push_offer(player, t, false);
     return true;
@@ -187,6 +195,24 @@ void Sim::finish_great_work(const Deal& d) {
     post.pos = map_->nearest_walkable(work_site(d.terms.task) + Vec2{10.0f, 0.0f});
     post.stock = config_.trade.post_stock_cap / 2;
     posts_.push_back(post);
+}
+
+// Hermes' Monopoly: what a city is paid for a sale, Corinth is paid a share of as well (new silver, not the city's).
+void Sim::monopoly_cut(uint8_t seller, int paid) {
+    for (const Player& p : players_) {
+        if (p.faction != Faction::Merchants || p.index == seller || !blessed(p.index, PactBoon::Monopoly)) continue;
+        const double cut = double(paid) * config_.world_events.monopoly_pct / 100.0;
+        players_[p.index].bronze += cut;
+        merchant_.earned += cut;
+        merchant_.kleos_carry += cut;
+    }
+}
+
+// Dragon's Teeth: where a foe's soldier falls, one of the city's comes up (no further past its cap than the config says).
+void Sim::sow_teeth(uint8_t player, Vec2 at) {
+    if (population(player) >= population_cap(player) + size_t(config_.world_events.teeth_room)) return;
+    const uint32_t id = spawn_unit(player, UnitKind::Runner, map_->nearest_walkable(at));
+    emit({Event::Type::UnitSown, id, player, find_unit(id)->pos, {}, int(UnitKind::Runner)});
 }
 
 // The Builders' Road: a Theban who falls gives back what they cost.

@@ -904,6 +904,8 @@ private:
     void push_offer(uint8_t player, const PactTerms& terms, bool from_gods);
     uint64_t pact_rng_ = 0;
     int sale_pay(uint8_t player, int pay) const;  // a sale of the seat's own, with any pact's bonus
+    void monopoly_cut(uint8_t seller, int paid);           // Corinth's share of a city's sale, once theirs
+    void sow_teeth(uint8_t player, Vec2 at);                // a foe's teeth come up a soldier of the city's
     int pact_most(uint8_t player, const TaskPrice& p) const;  // the most of a task the board allows now
     void apply_deal_wrath(const Deal& d);
     void end_deal(size_t index);
@@ -1089,7 +1091,7 @@ private:
     std::vector<uint8_t> turn_order_;  // the seats, in the order their turns come round
     size_t turns_taken_ = 0;
     float nation_turn_at_ = 0;         // on the world events' clock; 0: none pending
-    uint8_t works_offered_[8] = {};    // per seat: a bit for each great work it has been offered
+    uint32_t works_offered_[8] = {};    // per seat: a bit for each great work it has been offered
     std::vector<int> larder_;  // per seat: how many more of its people the feeding monsters may finish off
     void tick_omens(float dt);
     void strike(const Omen& o);

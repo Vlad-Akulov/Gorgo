@@ -4,7 +4,7 @@ World events and the four nations take turns. Halfway from one event to the next
 order shuffled once per match, so every nation gets about as many as the others. This replaces the oracle's own timer
 in real matches (`world_events.take_turns`, set by the server).
 
-A nation's first turns offer its **great works**: a heavy price, 300 s to pay it, and a power that lasts the match.
+A nation's first turns offer its **great works** (three each): a heavy price, 300 s to pay it, and a power that lasts the match.
 Great works are pacts (`PactTask`/`PactBoon`), so they are offered, accepted and shown like any other. Missing one
 costs nothing beyond what was already paid.
 
@@ -20,7 +20,16 @@ costs nothing beyond what was already paid.
 | Corinth | Sisyphus' Trick | 100 silver handed over by hired blades at the shrine farthest from the counter | every hired blade of theirs that falls is back at the counter 20 s later (a Cyclops as a Cyclops) |
 | Sparta | The Nemean Hide | 6 pelts laid at the shrine farthest from his camp (he has to stay there) | arrows, stones, bolts and fireballs do him a third of the harm. Monsters' blows are unchanged |
 
-Each seat is offered each of its works once; after that its turns bring ordinary pacts.
+Each nation also has a third work whose price is an ordinary task, only bigger:
+
+| Seat | Work | Price | Reward |
+| --- | --- | --- | --- |
+| Sparta | Zeus' Javelins | slay 6 beasts or monsters | every javelin and arrow bursts 6 m wide where it lands, through any shield |
+| Thebes | Dragon's Teeth | raise 14 people | every enemy soldier they kill rises as a Theban Runner, up to 12 past their population cap |
+| Athens | Demeter's Bounty | deliver 24 cargo | Farms grow with no Workers and Workshops forge with no Grain |
+| Corinth | Hermes' Monopoly | deliver 30 cargo | when a city sells at the port or a post, Corinth is paid half as much again, from nowhere |
+
+A turn draws one of the seat's works at random, so a match shows some of them and not the same ones each time. Each seat is offered each of its works once; after that its turns bring ordinary pacts.
 
 Code: `game/src/great_works.cpp`; the site marker is `kObjWork` (`_draw_works` in `god_fx.gd`). All numbers are
 unplayed guesses (`WorldEventConfig`).

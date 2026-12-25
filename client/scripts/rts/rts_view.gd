@@ -12,6 +12,7 @@ const SiteProps := preload("res://scripts/site_props.gd")
 const HudScript := preload("res://scripts/rts/rts_hud.gd")
 const Construction := preload("res://scripts/construction.gd")
 const GodFx := preload("res://scripts/god_fx.gd")
+var _god_fx: GodFx
 const Circe := preload("res://scripts/circe.gd")
 const Gorgon := preload("res://scripts/gorgon.gd")
 const OrderFlash := preload("res://scripts/rts/order_flash.gd")
@@ -108,6 +109,7 @@ var _build_pending := false   # the last command sent was a Build (to explain a 
 
 func _ready() -> void:
 	var god_fx := GodFx.new()  # omens and strikes
+	_god_fx = god_fx
 	god_fx.setup(_gy, false)
 	add_child(god_fx)
 	setup()
@@ -1441,6 +1443,8 @@ func _on_event(ev) -> void:
 			_fireball(ev)
 		return
 	if t == "proj_land":
+		if int(ev.get("b", 0)) == 8:
+			_god_fx.thunder(Vector2(p.x, p.z))
 		var ball: Dictionary = _fireballs.get(int(ev.get("a", 0)), {})
 		if not ball.is_empty():
 			_fireballs.erase(int(ev.get("a", 0)))

@@ -215,15 +215,17 @@ void Sim::tick_athens(float dt) {
         if (stillness_left_ > 0 && !gods_spare(b.owner)) continue;  // the Gods hold the Farms and forges still
         const float harvest = athens_mult(b.owner);  // a bad harvest stunts the Farms too
         if (b.kind == BuildingKind::Farm) {
-            const int tenders = std::min(workers_on(id, b.pos, a.tend_radius), a.workers_per_farm);
+            // Demeter's Bounty: a Farm is as good as fully tended, with or without anyone at it.
+            const int tenders = blessed(b.owner, PactBoon::Bounty) ? a.workers_per_farm : std::min(workers_on(id, b.pos, a.tend_radius), a.workers_per_farm);
             if (b.stock >= a.farm_cap || tenders <= 0) continue;
             b.prod += dt * float(tenders) * harvest;
             if (b.prod >= a.grain_s) b.prod = 0, ++b.stock;
         } else if (b.kind == BuildingKind::Workshop) {
-            if (b.input < a.grain_per_arm || b.stock >= a.arms_cap) continue;
+            const bool bounty = blessed(b.owner, PactBoon::Bounty);  // ... and a forge needs no Grain
+            if ((b.input < a.grain_per_arm && !bounty) || b.stock >= a.arms_cap) continue;
             b.prod += dt * float(100 + boon(b.owner, PactBoon::ForgeSpeed)) / 100.0f;
             if (b.prod < a.arm_s) continue;
-            b.prod = 0, b.input -= a.grain_per_arm;
+            b.prod = 0, b.input = std::max(0, b.input - a.grain_per_arm);
             const int made = b.timber > 0 ? 2 : 1;  // Theban timber keeps the forge hot: twice the Arms from the same Grain
             if (b.timber > 0) --b.timber;
             pact_progress(b.owner, PactTask::ArmsForged, float(std::min(a.arms_cap - b.stock, made)));
