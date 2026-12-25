@@ -72,18 +72,22 @@ enum class MerchantAction : uint8_t {
     Fire = 10,     // pay for the sacred fire to be shipped to the dock
 };
 
+// One sailing of Corinth's, out and back.
+struct Ship {
+    uint32_t id = 0;              // the entity it is drawn as
+    float left = 0;               // seconds until it is home
+    Import cargo{};               // what it will bring
+    int sailed_at = 0;            // goods the port had taken in when it left
+    int aboard = 0;               // warehouse goods in the hold
+    bool on_credit = false;       // its cost comes out of what it brings home
+};
 struct MerchantState {
     bool fire_asked = false;                  // Thebes have asked for the sacred fire and none has been ordered since
     int price_pct[6] = {100, 100, 100, 100, 100, 100};  // indexed by group 1..5 (5 = the harbour fee)
     int warehouse = 0;                        // goods bought from the Spartan, waiting for a Trader
     uint8_t withheld = 0;                     // bits as in MerchantAction::Withhold
     int guards = 0;
-    std::vector<float> ships;                 // seconds left on each sailing
-    std::vector<uint32_t> ship_ids;           // the entity each sailing is drawn as (same order)
-    std::vector<Import> cargo;                // what each sailing will bring (same order)
-    std::vector<int> sailed_at;               // goods the port had taken in when it left (same order)
-    std::vector<int> aboard;                  // warehouse goods in each hold (same order)
-    std::vector<bool> on_credit;              // its cost comes out of what it brings home (same order)
+    std::vector<Ship> ships;                  // at sea
     double earned = 0;                        // profit so far
     double kleos_carry = 0;
     int trips = 0;

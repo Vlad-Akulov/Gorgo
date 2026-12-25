@@ -53,22 +53,19 @@ void Sim::tick_merchants(float dt) {
         guards += is_hired(gu.kind) && gu.hp > 0 && gu.owner < players_.size() && players_[gu.owner].faction == Faction::Merchants;
     merchant_.guards = guards;
     for (size_t i = 0; i < merchant_.ships.size();) {
-        if ((stillness_left_ <= 0 || gods_spare_side(Faction::Merchants)) && !(decreed() && merchant_.ships[i] <= dt)) merchant_.ships[i] -= dt;  // becalmed, or held off the port by Athens' Decree
-        if (merchant_.ships[i] > 0) {
+        float& left = merchant_.ships[i].left;
+        if ((stillness_left_ <= 0 || gods_spare_side(Faction::Merchants)) && !(decreed() && left <= dt)) left -= dt;  // becalmed, or held off the port by Athens' Decree
+        if (left > 0) {
             ++i;
             continue;
         }
-        const Import cargo = merchant_.cargo[i];
-        const int share = std::clamp((port_.sold - merchant_.sailed_at[i]) * m.ship_share, 0, m.ship_share_max);
-        const int owed = merchant_.on_credit[i] ? m.ship_cost : 0;
-        const int held = merchant_.aboard[i];
-        const int pay = m.ship_pay + share + held * m.ship_good_pay;
-        merchant_.aboard.erase(merchant_.aboard.begin() + long(i));
-        merchant_.sailed_at.erase(merchant_.sailed_at.begin() + long(i));
-        merchant_.on_credit.erase(merchant_.on_credit.begin() + long(i));
+        const Ship ship = merchant_.ships[i];
         merchant_.ships.erase(merchant_.ships.begin() + long(i));
-        merchant_.ship_ids.erase(merchant_.ship_ids.begin() + long(i));
-        merchant_.cargo.erase(merchant_.cargo.begin() + long(i));
+        const Import cargo = ship.cargo;
+        const int share = std::clamp((port_.sold - ship.sailed_at) * m.ship_share, 0, m.ship_share_max);
+        const int owed = ship.on_credit ? m.ship_cost : 0;
+        const int held = ship.aboard;
+        const int pay = m.ship_pay + share + held * m.ship_good_pay;
         ++merchant_.trips;
         for (const Player& p : players_)
             if (p.faction == Faction::Merchants) pact_progress(p.index, PactTask::Cargo, 5);
@@ -140,14 +137,9 @@ CommandResult Sim::merchant_command(uint8_t player_index, const Command& c) {
             const bool credit = p.bronze < m.ship_cost;
             if (credit && !merchant_.ships.empty()) return CommandResult::CannotAfford;
             if (!credit) p.bronze -= m.ship_cost;
-            merchant_.sailed_at.push_back(port_.sold);
-            merchant_.on_credit.push_back(credit);
-            merchant_.ships.push_back(m.ship_s);
-            merchant_.ship_ids.push_back(new_id());
-            merchant_.cargo.push_back(Import::Silver);
             const int load = std::min(merchant_.warehouse, m.ship_hold);
             merchant_.warehouse -= load;
-            merchant_.aboard.push_back(load);
+            merchant_.ships.push_back({new_id(), m.ship_s, Import::Silver, port_.sold, load, credit});
             return CommandResult::Ok;
         }
         case MerchantAction::Import: {
@@ -158,12 +150,7 @@ CommandResult Sim::merchant_command(uint8_t player_index, const Command& c) {
             if (int(merchant_.ships.size()) >= m.max_ships) return CommandResult::QueueFull;
             if (p.bronze < m.import_cost) return CommandResult::CannotAfford;
             p.bronze -= m.import_cost;
-            merchant_.ships.push_back(m.ship_s);
-            merchant_.ship_ids.push_back(new_id());
-            merchant_.cargo.push_back(Import(what));
-            merchant_.aboard.push_back(0);
-            merchant_.sailed_at.push_back(port_.sold);
-            merchant_.on_credit.push_back(false);
+            merchant_.ships.push_back({new_id(), m.ship_s, Import(what), port_.sold, 0, false});
             return CommandResult::Ok;
         }
         case MerchantAction::Caravan: {

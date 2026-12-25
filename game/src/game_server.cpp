@@ -553,9 +553,9 @@ void GameServer::publish() {
         NodeState s;
         s.x_cm = to_cm(at.x), s.y_cm = to_cm(at.y);
         s.owner = kObjShip;
-        if (i < sim_->merchant().cargo.size()) s.reserved[0] = uint8_t(sim_->merchant().cargo[i]);  // an Import, or 0 for Silver
+        s.reserved[0] = uint8_t(sim_->merchant().ships[i].cargo);  // an Import, or 0 for Silver
         s.pack(out);
-        upsert(sim_->merchant().ship_ids[i], kTypeObjective, buf, kNodeStateSize, at, 0, Faction::None);
+        upsert(sim_->merchant().ships[i].id, kTypeObjective, buf, kNodeStateSize, at, 0, Faction::None);
     }
     if (sim_->hades_open()) {
         const auto row = [&](uint32_t id, uint8_t kind, Vec2 at, uint8_t a, uint8_t b, uint8_t progress) {
@@ -779,7 +779,7 @@ void GameServer::publish() {
             s.hero_alive = uint8_t(std::clamp(m.warehouse, 0, 255));  // (the merchants have no hero: the two spare bytes carry the warehouse and the goods price)
             s.respawn_ds = uint8_t(std::clamp(m.price_pct[4], 0, 255));
             float soon = 255.0f;
-            for (float t : m.ships) soon = std::min(soon, t);
+            for (const Ship& ship : m.ships) soon = std::min(soon, ship.left);
             s.reserved[4] = m.ships.empty() ? 0 : uint8_t(std::clamp(int(std::ceil(soon)), 1, 255));
             s.standards = uint8_t((std::min(m.guards, 3)) | (std::min<int>(int(m.ships.size()), 3) << 2) | (std::min(m.trips, 15) << 4));
         }
