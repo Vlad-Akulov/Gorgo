@@ -34,6 +34,8 @@ Sim::PlaceKind Sim::place_kind(uint8_t player, uint32_t id) const {
     if (mine == Faction::Thebes) {
         if (b.kind == BuildingKind::Farm && theirs == Faction::Athens) return PlaceKind::Farm;
         if (b.kind == BuildingKind::ToothField && b.owner == player) return PlaceKind::Home;
+        if (b.kind == BuildingKind::Sawmill && b.owner == player) return PlaceKind::Sawmill;  // spare wood, sold to Athens
+        if (b.kind == BuildingKind::Workshop && theirs == Faction::Athens) return PlaceKind::Workshop;
     } else if (mine == Faction::Athens) {
         if (b.kind == BuildingKind::Farm && b.owner == player) return PlaceKind::Farm;
         if (b.kind == BuildingKind::Workshop && b.owner == player) return PlaceKind::Workshop;
@@ -59,7 +61,7 @@ Vec2 Sim::place_pos(uint32_t id) const {
 bool Sim::place_closed(uint8_t player, uint32_t id) const {
     const PlaceKind k = place_kind(player, id);
     if (k == PlaceKind::None) return true;
-    if (k == PlaceKind::Farm || k == PlaceKind::Sawmill || k == PlaceKind::Craftsman || k == PlaceKind::Forge) {
+    if (k == PlaceKind::Farm || k == PlaceKind::Sawmill || k == PlaceKind::Workshop || k == PlaceKind::Craftsman || k == PlaceKind::Forge) {
         const Faction mine = players_[player].faction, theirs = players_[buildings_.at(id).owner].faction;
         return mine != theirs && !trade_open(mine, theirs);
     }
@@ -117,8 +119,8 @@ uint32_t Sim::other_end(uint8_t player, uint32_t place) const {
             if (const uint32_t farm = near_of(PlaceKind::Farm); athens && farm) return farm;
             return near_of(PlaceKind::Post);
         case PlaceKind::Home: return near_of(PlaceKind::Farm);
-        case PlaceKind::Workshop: return near_of(PlaceKind::Farm);
-        case PlaceKind::Sawmill: return athens ? near_of(PlaceKind::Workshop) : port_.id;
+        case PlaceKind::Workshop: return near_of(players_[player].faction == Faction::Thebes ? PlaceKind::Sawmill : PlaceKind::Farm);
+        case PlaceKind::Sawmill: return players_[player].faction == Faction::Merchants ? port_.id : near_of(PlaceKind::Workshop);
         default: return 0;
     }
 }
@@ -179,6 +181,8 @@ uint32_t Sim::substitute(const Unit& u, uint32_t lost, PlaceKind kind) const {
     if (const uint32_t same = nearest_place(u.owner, kind, u.pos, lost, other)) return same;
     switch (kind) {
         case PlaceKind::Workshop:
+            if (players_[u.owner].faction == Faction::Thebes) return 0;  // its wood is no good anywhere else
+            [[fallthrough]];
         case PlaceKind::Home: return other == port_.id || lost == port_.id ? 0 : port_.id;
         case PlaceKind::Port:
         case PlaceKind::Exchange:
@@ -289,6 +293,19 @@ bool Sim::trade_at(Unit& u, uint32_t id) {
         }
         case PlaceKind::Workshop: {
             Building& wk = buildings_.at(id);
+            if (owner.faction == Faction::Thebes) {  // Athens pay for the wood: only up to what they want stacked, and never their last Silver
+                Player& buyer = players_[wk.owner];
+                const int n = std::min({u.timber, a.timber_wanted - wk.timber, (int(buyer.bronze) - a.timber_silver_kept) / std::max(1, a.timber_price)});
+                if (u.timber <= 0) return true;
+                if (n <= 0) return false;
+                buyer.bronze -= double(n * a.timber_price);
+                owner.bronze += double(n * a.timber_price);
+                wk.timber += n, u.timber -= n;
+                pact_delivery(PactKind::Timber, n);
+                pact_progress(u.owner, PactTask::Cargo, float(n));
+                emit({Event::Type::TimberSold, wk.id, u.owner, wk.pos, {}, n * a.timber_price});
+                return u.timber <= 0;
+            }
             if (const int n = std::min(u.timber, tuning::kTimberStack - wk.timber); n > 0) wk.timber += n, u.timber -= n, pact_progress(u.owner, PactTask::Cargo, float(n));
             if (u.cargo <= 0 || !u.grain) return true;
             const int n = std::min(u.cargo, a.workshop_grain_cap - wk.input);
@@ -302,6 +319,13 @@ bool Sim::trade_at(Unit& u, uint32_t id) {
         case PlaceKind::Sawmill: {
             if (u.timber > 0) return true;
             Building& mill = buildings_.at(id);
+            if (mill.owner == u.owner) {  // our own wood, to carry to Athens (none while they have no Workshop to take it)
+                const int n = u.route[1] ? std::min(a.timber_load, int(owner.wood) - a.timber_reserve) : 0;
+                if (n <= 0) return false;
+                owner.wood -= n;
+                u.timber = n;
+                return true;
+            }
             Player& seller = players_[mill.owner];
             const int n = std::min({caravan ? t.trader_cargo_cap - u.cargo : a.timber_load, int(seller.wood) - a.timber_reserve, int(owner.bronze) / std::max(1, a.timber_price)});
             if (n <= 0) return false;
@@ -344,7 +368,12 @@ void Sim::run_route(Unit& u) {
     if (!u.route[0]) return;
     if (u.route[1] == kOreRun) return run_ore(u);
     if (u.route[1] == kFireRun) return run_fire(u);
-    if (!u.route[1]) u.leg = 0;
+    if (!u.route[1]) {
+        u.leg = 0;
+        // A Theban Trader at its Sawmill waits for Athens to have a Workshop, then carries to it.
+        if (PlaceKind(u.kinds[0]) == PlaceKind::Sawmill && players_[u.owner].faction == Faction::Thebes)
+            if ((u.route[1] = other_end(u.owner, u.route[0]))) u.kinds[1] = uint8_t(PlaceKind::Workshop);
+    }
     uint32_t stop = u.route[u.leg];
     if (stop == kForgeOrPort) {  // an Athenian Farm run: the forge while it has room, the rest to the port
         const uint32_t forge = u.grain && u.cargo > 0 ? hungry_forge(u.owner, u.pos) : 0;

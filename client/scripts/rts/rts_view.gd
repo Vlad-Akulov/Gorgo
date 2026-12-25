@@ -198,7 +198,7 @@ func setup(p_map_name: String = "") -> void:
 				"Click a Worker to build (a Sawmill first), then right click Workers onto it to cut wood. Press 4 for more Workers.",
 				"Kleos wins: tear down Standards and corner the hero. Building, training, held mines and watch-fires score too.",
 				"Athens sells Arms: select a unit, press H. For 2 Arms take a doctrine at your Library (L builds one); the Scouts say which one you need.",
-				"Right click an Athenian Farm with a Trader to buy Grain (J feeds it to the army). Athens buys your timber. ` sets who is friend or enemy (all start neutral).",
+				"Right click an Athenian Farm with a Trader to buy Grain (J feeds it to the army). Right click your Sawmill with a Trader to sell Athens spare wood. ` sets who is friend or enemy (all start neutral).",
 				"Traders are raided on the road: select fighters and right click a Trader to escort it.",
 			], 30.0)
 		intro_banner.top_y = 190.0
@@ -1076,7 +1076,7 @@ func build_blocked(bk: int) -> String:
 		return "One Library is enough."
 	if athens:
 		if int(me().get("bronze", 0)) < cost[0]:
-			return "Needs %d %s." % [cost[0], coin()]
+			return "Needs %d %s, you have %d." % [cost[0], coin(), int(me().get("bronze", 0))]
 		if bk == 3 or bk == 4 or bk == 5 or bk == 6 or bk == 11:
 			return "Athens build agoras (B), farms (V) and workshops (N)."
 		if (bk == 2 and count_own(2) >= MAX_AGORAS) or (bk == 7 and count_own(7) >= 5) or (bk == 8 and count_own(8) >= 2) or (bk == 9 and count_own(9) >= 1) or (bk == 10 and count_own(10) >= 1):
@@ -1101,9 +1101,9 @@ func build_blocked(bk: int) -> String:
 	if cost.size() > 2 and int(me().get("adamant", 0)) < cost[2]:
 		return "A tower needs adamantium: the Spartan brings it out of the Labyrinth and sells it."
 	if int(me().get("bronze", 0)) < cost[0]:
-		return "Needs %d %s." % [cost[0], coin()]
+		return "Needs %d %s, you have %d." % [cost[0], coin(), int(me().get("bronze", 0))]
 	if is_tiered() and int(me().get("wood", 0)) < cost[1]:
-		return "Needs %d wood (build a sawmill and keep workers there)." % cost[1]
+		return "Needs %d wood, you have %d (build a sawmill and keep workers there)." % [cost[1], int(me().get("wood", 0))]
 	return ""
 
 ## The first selected Worker's node, or null: who has the build menu up.

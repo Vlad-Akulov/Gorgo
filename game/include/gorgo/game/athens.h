@@ -28,6 +28,8 @@ struct AthensConfig {
     int timber_price = 12;             // what Athens pay Thebes per wood
     int timber_load = 3;               // wood one Trader carries, and one Arm's batch uses one
     int timber_reserve = 4;            // Thebes never sell below this
+    int timber_wanted = 6;             // a Theban delivery stacks a Workshop no higher than this
+    int timber_silver_kept = 1;        // ...and never takes Athens' last Silver
     // Rations: a Theban Trader can bring Athenian Grain home instead of to the port. A fed army heals.
     float ration_s_per_grain = 12.0f;
     float ration_cap_s = 120.0f;

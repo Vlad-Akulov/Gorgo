@@ -722,3 +722,31 @@ TEST(athenian_pikemen_stop_nothing_and_are_weaker_and_dearer_than_the_theban_spe
     CHECK(pike.damage < spear.damage);
     CHECK(pike.cost > spear.cost);
 }
+
+TEST(a_theban_trader_sells_spare_wood_to_an_athenian_workshop) {
+    SimConfig c;
+    c.economy.scarce = true;
+    apply_scarce(c);
+    Rig r{c};
+    const AthensConfig& a = r.sim.config().athens;
+    Building mill;
+    mill.id = 9000, mill.kind = BuildingKind::Sawmill, mill.faction = Faction::Thebes, mill.owner = r.th, mill.hp = 500;
+    mill.pos = r.find(r.th, BuildingKind::ToothField)->pos + Vec2{8, 0};
+    const_cast<std::map<uint32_t, Building>&>(r.sim.buildings())[mill.id] = mill;
+    const uint32_t cart = r.sim.spawn_unit_for_tests(r.th, UnitKind::Trader, mill.pos);
+    Player& th = const_cast<Player&>(*r.sim.player(r.th));
+    Player& at = const_cast<Player&>(*r.sim.player(r.at));
+    th.wood = 20, th.bronze = 0, at.bronze = 20;
+    order(r.sim, r.th, cart, mill.pos);
+    run(r.sim, 180);
+    const Building& wk = *r.find(r.at, BuildingKind::Workshop);
+    CHECK(wk.timber == a.timber_wanted);  // stacked no higher
+    CHECK(th.bronze >= double(a.timber_wanted * a.timber_price));
+    CHECK(th.wood >= 20 - a.timber_wanted - a.timber_load);
+
+    // Athens nearly broke: nothing more is taken from them.
+    const_cast<Building&>(wk).timber = 0;
+    at.bronze = 0;
+    run(r.sim, 30);
+    CHECK(wk.timber == 0);
+}
