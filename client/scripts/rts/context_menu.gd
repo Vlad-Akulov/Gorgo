@@ -156,8 +156,8 @@ func _offering_row() -> Dictionary:
 	var why := ""
 	if rest > 0:
 		why = "Delphi is ready again in %d s." % rest
-	elif int(me.get("bronze", 0)) < 80:
-		why = "Needs 80 Silver."
+	elif int(me.get("bronze", 0)) < 25:
+		why = "Needs 25 Silver, you have %d." % int(me.get("bronze", 0))
 	elif not view.athens and int(me.get("arms", 0)) < 4:
 		why = "Needs 4 Arms from Athens."
 	return _row("offering", "P  Offering at Delphi (%s): 10 Kleos" % view.offering_price(), view.make_offering, false, why)

@@ -766,3 +766,20 @@ TEST(a_theban_trader_sells_spare_wood_to_an_athenian_workshop) {
     }
     CHECK(carried == 0);
 }
+
+// A scarce-economy city earns about 150 silver in ten minutes (Corinth about 1,000): a price left at the old scale shows here.
+TEST(no_scarce_price_or_reward_is_beyond_what_its_seat_earns) {
+    SimConfig c;
+    c.economy.scarce = c.economy.tiered = true;
+    apply_scarce(c);
+    const EconomyConfig& e = c.economy;
+    const AthensConfig& a = c.athens;
+    const MerchantConfig& m = c.merchants;
+    for (const int silver : {e.sawmill_bronze, e.barracks_bronze, e.pit_bronze, e.tower_bronze, e.forge_bronze, e.library_bronze, a.agora_cost, a.farm_cost, a.workshop_cost,
+                             a.library_silver, a.offering_silver, a.arm_price, a.dear_arm_price, a.smuggled_arm_price, c.stratagem.decree_silver, c.stratagem.porters_silver,
+                             m.hire_cost + m.poach_premium, m.cutthroat_hire + m.poach_premium, c.tannery.tannery_bronze, c.tannery.athens_tannery_bronze, c.tannery.pelt_price,
+                             c.adamant.price, c.adamant.craftsman_silver, c.adamant.ore_price, c.adamant.fire_price, c.adamant.bar_sale, c.pact.forfeit,
+                             c.world_events.star_bronze, c.gods.lode_bronze})
+        CHECK(silver <= 30);
+    for (const int silver : {m.ship_cost, m.import_cost, m.guard_cost, m.cutthroat_cost, m.caravan_cost, m.festival_cost + 4 * m.festival_step}) CHECK(silver <= 300);
+}

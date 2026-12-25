@@ -45,6 +45,8 @@ void apply_scarce(SimConfig& c) {
     a.grain_weight = 1.25f;               // Athens: 4 Grain sold are 5 Kleos
     c.merchants.silver_per_kleos = 6;     // Merchants: Silver of profit per Kleos
     c.world_events.star_bronze /= 8;
+    c.gods.lode_bronze /= 8;
+    a.offering_silver = 25;               // a couple of minutes' saving: 80 was nearly all a city earns in seven
     c.merchants.goods_sell_bronze = std::max(1, c.merchants.goods_sell_bronze / 6);
 }
 
