@@ -1059,6 +1059,7 @@ void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
             pay_spartan(attacker_player, pay, 0);
             emit({Event::Type::SceneryFound, 0, attacker_player, u.pos, {}, scenery_value(SiteKind::Fence, pay)});
         }
+        if (attacker_player < players_.size() && players_[attacker_player].faction == Faction::Sparta && u.owner < players_.size()) collect_debt(u, attacker_player);
         emit({Event::Type::Kill, u.id, attacker_player, u.pos, {}, int(u.kind)});
         add_devotion(-config_.gods.per_follower_lost);  // a follower lost
         if (attacker_player < players_.size() && u.owner < players_.size() && players_[attacker_player].faction != players_[u.owner].faction && u.kind != UnitKind::Worker && u.kind != UnitKind::Trader)

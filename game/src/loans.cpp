@@ -69,8 +69,19 @@ void Sim::repay_from_sale(uint8_t seller, int got) {
 
 void Sim::loan_default(Loan& l, uint8_t city) {
     l.owed += (l.owed * config_.loan.penalty_pct + 99) / 100;
-    l.state = LoanState::Defaulted, l.left = 0;
+    l.state = LoanState::Defaulted, l.left = 0, l.collected = 0;
     emit({Event::Type::Loan, kLoanDefaulted, city, {}, {}, l.owed});
+}
+
+// Corinth pay the Spartan to make an example of a debtor in default.
+void Sim::collect_debt(const Unit& u, uint8_t spartan) {
+    const Faction f = players_[u.owner].faction;
+    if (f != Faction::Thebes && f != Faction::Athens) return;
+    Loan& l = loans_[f == Faction::Athens ? 1 : 0];
+    if (l.state != LoanState::Defaulted || l.collected >= kCollectorMost) return;
+    ++l.collected;
+    pay_spartan(spartan, kCollectorDrachma, 0);
+    emit({Event::Type::SceneryFound, 0, spartan, u.pos, {}, scenery_value(SiteKind::Collect, kCollectorDrachma)});
 }
 
 // Only the city that starts it: fighting back once Corinth has made them an enemy breaks nothing.
