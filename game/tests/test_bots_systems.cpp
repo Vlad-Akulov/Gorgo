@@ -108,3 +108,39 @@ TEST(bots_a_spartan_caught_under_a_tower_gets_out_of_its_reach) {
     }
     CHECK(out >= 6);
 }
+
+TEST(bots_a_spartan_raids_an_outlying_building_and_leaves_a_friend_alone) {
+    std::string err;
+    auto m = GameMap::load_file(std::string(GORGO_MAPS_DIR) + "/proto0.json", &err);
+    if (!m) gorgo::test::fail(__FILE__, __LINE__, "cannot load proto0: " + err);
+    auto map = std::make_shared<const GameMap>(std::move(*m));
+    SimConfig cfg;
+    cfg.match_seconds = 900.0f;
+    cfg.economy.tiered = cfg.economy.scarce = true;
+    for (const bool friends : {false, true}) {
+        Sim sim(map, cfg);
+        const uint8_t sp = sim.add_player(Faction::Sparta, "s", true), th = sim.add_player(Faction::Thebes, "t", true);
+        sim.begin_match();
+        if (friends) CHECK(sim.set_stance(th, Faction::Sparta, Stance::Friendly) == CommandResult::Ok);
+        Bot bot(0);
+        const auto harm = [&] {  // to everything of theirs that is not a tower
+            int lost = 0;
+            for (const Event& e : sim.take_events())
+                if (e.type == Event::Type::Hit)
+                    if (const auto it = sim.buildings().find(e.a); it != sim.buildings().end() && it->second.owner == th && it->second.kind != BuildingKind::Tower) lost += e.value;
+            return lost;
+        };
+        for (int i = 0; i < 290 * 60; ++i) sim.tick();  // a city that has raised no army
+        const_cast<Player*>(sim.player(sp))->spent = 100;  // he has bought something
+        int early = 0, late = 0;
+        const int deaths = sim.heroes().begin()->second.deaths;
+        for (int i = 0; i < 200 * 60; ++i) {
+            bot.think(sim, sp), sim.tick();
+            (sim.config().match_seconds - sim.seconds_left() < 300.0f ? early : late) += harm();
+        }
+        std::fprintf(stderr, "raid: friends %d, harm early %d, later %d, deaths %d\n", int(friends), early, late, sim.heroes().begin()->second.deaths - deaths);
+        CHECK_EQ(early, 0);
+        if (friends) CHECK_EQ(late, 0);
+        else CHECK(late > 0);
+    }
+}
