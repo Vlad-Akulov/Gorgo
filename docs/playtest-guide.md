@@ -3,6 +3,15 @@
 For a person at the keyboard (for the bot harness see [playtest.md](playtest.md)). Nobody has played these numbers, so
 note whatever feels wrong.
 
+## Try these first
+
+1. **Labyrinth:** take the king's gold, or wake the sown field. Is the risk worth the prize, and did you know what it asked?
+2. **Plague and truce** (when one comes up): did you make a friend to get cured? Did you break the oath, and was it worth it?
+3. **Towers** as the Spartan: can you learn to dodge them, and are villages still worth raiding?
+4. **Athens' first five minutes:** did the line at the bottom get you selling Grain and Arms without reading anything?
+5. **Sounds:** play with them on. Which are too loud, too frequent or unclear? Nobody has heard them yet.
+6. **Hired blades** at 12 and 7 silver: did you buy one, and did it change a fight?
+
 ## New since you last played
 
 - **World events** now change the whole match: Poseidon's rivers, Circe's pigs, the Gorgon's gaze, the restless dead,
@@ -22,6 +31,16 @@ note whatever feels wrong.
   Porters, **C** Arms Convoy.
 - **Three watch-fires:** while all three are lit, only Thebes earn Kleos.
 - **Rally points:** pick a building that raises troops and right click where they should go.
+- **Two events that force deals** ([how they work](features/disasters.md)). Apollo's plague: your sick are cured only at
+  the building of another faction that holds you a friend. The Olympic truce: nobody attacks on their own and sales pay
+  double; whoever strikes anyway pays up to 20 Kleos.
+- **Two Labyrinth rooms** where you choose the risk, the king's gold and the sown field ([rooms](features/labyrinth-rooms.md)).
+- **Hired blades** cost a city 12 silver (cutthroat 7), and 4 more to take one of Corinth's.
+- **Thebes sell spare wood:** send a Trader onto your Sawmill and it carries wood to an Athenian Workshop.
+- **Athens** now see the next step at the bottom of the screen until the trade loop is running.
+- **Corinth:** ships take the warehouse's goods with them (10 silver more each), and you are told who killed your caravan.
+- **The Spartan** starts facing into the map, and **T** away from a buyer says how far the Exchange is.
+- **New sounds** for the disasters, great works, ore and fire, tower shots, the Hydra's fire and the Minotaur's wall.
 - **Icon menus** replaced the words; hover for the name, price and key. As the Spartan hold **Alt**.
 - **The Hydra** has five heads with their own health: three swing, two breathe fire ([how to fight it](features/hydra.md)).
 - **Labyrinth:** built anew for every visit, much bigger prizes, a skeleton warrior in the dens, and a Minotaur that
@@ -53,6 +72,10 @@ Nobody has played these. Say which felt wrong; one line each is enough.
 | Minotaur | 10% faster, 3 charges, a wall broken at most every 20 s | Can you dodge it? |
 | Pikemen | 60 hp, 10 damage, 3 silver + 1 Arm | Worth it against the Spartan? |
 | Spartos | two leaps, then splinters; 28 and 20 damage | Readable? |
+| Plague | 70 s; 1 in 3 sick; 2 health a second (Spartan 1); bots refuse a side 40+ Kleos ahead | Is being refused a cure fair? |
+| Olympic truce | 60 s; double sales; 20 Kleos to break, 15 for keeping it | Does anyone ever break it? |
+| King's gold / sown field | 150 silver + 25 Kleos / 60, 120, 240 silver | Which did you pick, and why? |
+| Wood sold to Athens | 1 silver a wood, up to 6 at a Workshop; Athens keep their last silver | Should Athens get to say no short of war? |
 
 ## Start
 
@@ -113,7 +136,8 @@ Right-click a loaded Trader with a few fighters selected. Did the escort arrive 
 
 As Thebes, try **J** (bring Grain home) with a few fighters hurt: was healing worth the silver you did not get?
 
-Send a Trader onto the Theban Sawmill and watch it fetch timber: did the doubled Arms matter? As Thebes, was Athens ever worth making an enemy to keep your wood?
+Send a Trader onto the Theban Sawmill and watch it fetch timber: did the doubled Arms matter? As Thebes, send a Trader
+onto your own Sawmill to sell them wood. Was Athens ever worth making an enemy to keep it?
 
 Thebes are now across the map from you, with the port between. Did you ever send anything to guard that road? Was the walk
 long enough to matter, or only slow?
@@ -127,8 +151,8 @@ still smuggle Arms at the Exchange for twice the price?
 As Athens, try **Y** (send Grain to the market, not the forge) during a festival. While you and Thebes are enemies, their
 fighters can seize your loaded carts: did you escort them?
 
-Once your city is full and Silver piles up, press **I** to [hire a Corinthian guard](features/hired-guards.md). Was 120
-silver the right price, and did you send him with a Trader or keep him at home?
+Press **I** to [hire a Corinthian guard](features/hired-guards.md) (12 silver, Shift+I a cutthroat for 7). Did you send
+him with a Trader or keep him at home?
 
 With Silver to spare and the other city's goods, press **P** for an [offering at Delphi](features/offering.md). Thebes:
 did you pick an offering or two doctrines? Athens: did you have the timber when you wanted it?
