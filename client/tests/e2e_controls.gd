@@ -732,6 +732,8 @@ func _no_town_keys(keys: Array) -> void:
 
 
 func _monied() -> void:
+	for k in ["forge_up", "craftsman_up"]:  # (somewhere for a fire and an ore to go)
+		view._world.get("me", {})[k] = 1
 	var me: Dictionary = view._world.get("me", {})
 	me["silver"] = 999
 	me["price"] = [100, 100, 100]
