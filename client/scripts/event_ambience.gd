@@ -26,7 +26,7 @@ const LOOKS := {
 }
 ## The sound each begins with, after the event horn: name in sfx.gd, pitch.
 const OPENS := {
-	1: ["howl", 1.0], 2: ["daimon", 1.3], 3: ["bell", 1.2], 5: ["thunder", 0.8], 6: ["thunder", 1.0],
+	1: ["howl", 1.0], 2: ["shimmer", 1.3], 3: ["bell", 1.2], 5: ["thunder", 0.8], 6: ["thunder", 1.0],
 	8: ["coins", 1.0], 10: ["howl", 0.65], 12: ["godpower", 1.2],
 	13: ["quake", 1.0], 14: ["quake", 0.7], 15: ["squeal", 1.0], 16: ["gorgon", 1.0], 17: ["moan", 1.0], 18: ["revel", 1.0], 19: ["wildfire", 1.0], 20: ["gale", 1.0], 21: ["plague", 1.0], 22: ["truce", 1.0],
 }
