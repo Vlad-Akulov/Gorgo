@@ -1,0 +1,46 @@
+name: controls
+
+# Presses every seat's keys and clicks its buttons through the real client against a live server, and fails when a key
+# the screen shows has nothing behind it (client/tests/e2e_controls.gd).
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  keys-and-buttons:
+    name: keys-and-buttons (${{ matrix.seats }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:  # about 10 minutes in one go, so split between runners
+        seats: ["sparta spectate argo", "thebes", "athens merchants"]
+    env:
+      GODOT_ZIP: Godot_v4.5-stable_linux.x86_64
+    steps:
+      - uses: actions/checkout@v4
+      - name: Display and OpenGL
+        run: sudo apt-get update -q && sudo apt-get install -y -q xvfb libgl1-mesa-dri
+      - name: Godot
+        run: |
+          curl -sSfL -o godot.zip "https://github.com/godotengine/godot/releases/download/4.5-stable/$GODOT_ZIP.zip"
+          unzip -q godot.zip -d "$RUNNER_TEMP/godot"
+      - uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: controls
+          max-size: 200M
+      - name: Build the server and bridge
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          cmake --build build --parallel --target gorgo_server gorgo_client_bridge
+      - name: Every seat's keys and buttons
+        env:
+          GALLIUM_OVERRIDE_CPU_CAPS: sse4.1  # llvmpipe can emit instructions the runner's CPU lacks
+        run: GODOT="$RUNNER_TEMP/godot/$GODOT_ZIP" tools/test_controls.sh ${{ matrix.seats }}
+      - name: Logs
+        if: failure()
+        run: tail -n 40 /tmp/controls_*.log /tmp/gorgo_server.log /tmp/gorgo_bridge.log
