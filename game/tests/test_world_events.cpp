@@ -133,27 +133,7 @@ TEST(a_long_match_goes_round_its_deck_again) {
     CHECK(longest_quiet < 130.0);
 }
 
-TEST(a_place_to_hold_pays_the_side_that_is_there_alone) {
-    SimConfig cfg;
-    cfg.world_events.first_s = 1000.0f;
-    Sim sim(load_map(), cfg);
-    sim.add_player(Faction::Sparta, "s", false);
-    sim.add_player(Faction::Thebes, "t", false);
-    sim.begin_match();
-    sim.start_world_event(WorldEventKind::AresGames);
-    const Vec2 at = sim.world_events()[0].pos;
-    const uint32_t hero = sim.heroes().begin()->first;
-    CHECK(sim.teleport_hero(hero, at));
-    const int before = sim.kleos(Faction::Sparta);
-    for (int t = 0; t < 60 * 13; ++t) sim.tick();
-    CHECK(sim.world_events()[0].holder == Faction::Sparta);
-    CHECK(sim.kleos(Faction::Sparta) >= before + 2);
-    // The result screen: the arena's Kleos is put down to events, and the arena counts as one event won.
-    CHECK(sim.kleos_from(Faction::Sparta, KleosFrom::Events) >= 2);
-    CHECK_EQ(sim.events_won(Faction::Sparta), 1);
-    int sum = 0;
-    for (size_t k = 0; k < kKleosSources; ++k) sum += sim.kleos_from(Faction::Sparta, KleosFrom(k));
-    CHECK_EQ(sum, sim.kleos(Faction::Sparta));
+TEST(a_match_state_carries_what_events_paid) {
     MatchState m;
     m.from[3][4] = 7, m.events_won[1] = 2;
     m.from[3][2] = 288;  // a long match's source is past a byte: the result screen's rows must still add up
@@ -162,30 +142,6 @@ TEST(a_place_to_hold_pays_the_side_that_is_there_alone) {
     const auto back = MatchState::unpack(buf);
     CHECK(back && back->from[3][4] == 7 && back->events_won[1] == 2);
     CHECK(back && back->from[3][2] == 288);
-    sim.spawn_unit_for_tests(1, UnitKind::Runner, at);
-    sim.tick();
-    CHECK(sim.world_events()[0].holder == Faction::Spectator);  // contested: nobody is paid
-}
-
-TEST(a_fight_over_a_ring_feeds_the_gods_and_caravans_can_hold_one) {
-    SimConfig cfg;
-    cfg.world_events.first_s = 1000.0f;
-    cfg.world_events.ring_fight_devotion = 100.0f;
-    Sim sim(load_map(), cfg);
-    sim.add_player(Faction::Sparta, "s", false);
-    sim.add_player(Faction::Thebes, "t", false);
-    const uint8_t gods = sim.add_player(Faction::Gods, "g", false);
-    const uint8_t corinth = sim.add_player(Faction::Merchants, "m", false);
-    sim.begin_match();
-    sim.start_world_event(WorldEventKind::Harvest);
-    const Vec2 at = sim.world_events()[0].pos;
-    sim.spawn_unit_for_tests(corinth, UnitKind::Trader, at);
-    sim.tick();
-    CHECK(sim.world_events()[0].holder == Faction::Merchants);
-    const double before = sim.player(gods)->devotion;
-    sim.spawn_unit_for_tests(1, UnitKind::Runner, at);
-    for (int t = 0; t < 30; ++t) sim.tick();
-    CHECK(sim.player(gods)->devotion > before + 30.0);
 }
 
 TEST(poseidons_rivers_are_marked_first_stay_and_cut_nothing_off) {

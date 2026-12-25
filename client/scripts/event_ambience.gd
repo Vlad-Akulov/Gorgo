@@ -8,14 +8,10 @@ const LOOKS := {
 	1: {"tint": Color(0.25, 0.18, 0.15, 0.08)},                                                                     # wolf pack
 	2: {"tint": Color(0.2, 0.3, 0.6, 0.10), "drift": "glint", "n": 26, "col": Color(0.75, 0.95, 1.0)},              # fallen star
 	3: {"tint": Color(1.0, 0.8, 0.3, 0.06), "drift": "fleck", "n": 60, "col": Color(1.0, 0.75, 0.35)},              # festival
-	4: {"tint": Color(1.0, 0.65, 0.2, 0.06), "drift": "glint", "n": 34, "col": Color(1.0, 0.8, 0.35)},              # rich vein
 	5: {"tint": Color(0.1, 0.15, 0.3, 0.20), "drift": "rain", "n": 160, "col": Color(0.75, 0.82, 1.0)},             # sea storm
 	6: {"tint": Color(0.12, 0.18, 0.28, 0.22), "drift": "rain", "n": 300, "col": Color(0.8, 0.87, 1.0)},            # downpour
-	7: {"tint": Color(0.2, 0.9, 0.5, 0.07), "drift": "rise", "n": 50, "col": Color(0.65, 1.0, 0.75)},               # springs
 	8: {"tint": Color(1.0, 0.85, 0.4, 0.05), "drift": "glint", "n": 22, "col": Color(1.0, 0.9, 0.55)},              # market day
-	9: {"tint": Color(1.0, 0.78, 0.2, 0.09), "drift": "fleck", "n": 55, "col": Color(0.95, 0.85, 0.35)},            # harvest
 	10: {"tint": Color(0.55, 0.0, 0.05, 0.22)},                                                                     # blood moon
-	11: {"tint": Color(1.0, 0.4, 0.1, 0.07), "drift": "rise", "n": 45, "col": Color(1.0, 0.55, 0.2)},               # games of Ares
 	12: {"tint": Color(0.55, 0.35, 1.0, 0.09), "drift": "rise", "n": 40, "col": Color(0.9, 0.82, 1.0)},             # favor of Olympus
 	13: {"tint": Color(0.45, 0.3, 0.15, 0.10), "drift": "fleck", "n": 40, "col": Color(0.55, 0.42, 0.28)},          # tremors
 	14: {"tint": Color(0.05, 0.2, 0.45, 0.16), "drift": "rain", "n": 120, "col": Color(0.6, 0.8, 1.0)},             # Poseidon
@@ -28,8 +24,8 @@ const LOOKS := {
 }
 ## The sound each begins with, after the event horn: name in sfx.gd, pitch.
 const OPENS := {
-	1: ["howl", 1.0], 2: ["daimon", 1.3], 3: ["bell", 1.2], 4: ["pick", 0.8], 5: ["thunder", 0.8], 6: ["thunder", 1.0],
-	7: ["daimon", 1.0], 8: ["coins", 1.0], 9: ["bell", 0.8], 10: ["howl", 0.65], 11: ["horn", 1.25], 12: ["godpower", 1.2],
+	1: ["howl", 1.0], 2: ["daimon", 1.3], 3: ["bell", 1.2], 5: ["thunder", 0.8], 6: ["thunder", 1.0],
+	8: ["coins", 1.0], 10: ["howl", 0.65], 12: ["godpower", 1.2],
 	13: ["quake", 1.0], 14: ["quake", 0.7], 15: ["daimon", 0.6], 16: ["daimon", 0.45], 17: ["howl", 0.5], 18: ["horn", 0.7], 19: ["quake", 1.4], 20: ["howl", 1.3],
 }
 const WET := [5, 6]

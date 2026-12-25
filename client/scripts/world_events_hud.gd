@@ -4,30 +4,26 @@ extends CanvasLayer
 ## middle of the view. The same text for every view, so it is an autoload.
 
 const NAMES := {
-	1: "WOLF PACK", 2: "FALLEN STAR", 3: "FESTIVAL OF THE GODS", 4: "ADAMANT VEIN", 5: "SEA STORM",
-	6: "DOWNPOUR", 7: "HEALING SPRING", 8: "FAIR AT THE PORT", 9: "GOLDEN FIELD", 10: "BLOOD MOON",
-	11: "ARENA OF ARES", 12: "FAVOR OF OLYMPUS", 13: "TREMORS", 14: "POSEIDON'S WRATH", 15: "CIRCE'S DRAUGHT", 16: "THE GORGON'S GAZE", 17: "THE RESTLESS DEAD", 18: "DIONYSUS' REVEL", 19: "PROMETHEUS' FIRE", 20: "BOREAS' WINTER",
+	1: "WOLF PACK", 2: "FALLEN STAR", 3: "FESTIVAL OF THE GODS", 5: "SEA STORM",
+	6: "DOWNPOUR", 8: "FAIR AT THE PORT", 10: "BLOOD MOON",
+	12: "FAVOR OF OLYMPUS", 13: "TREMORS", 14: "POSEIDON'S WRATH", 15: "CIRCE'S DRAUGHT", 16: "THE GORGON'S GAZE", 17: "THE RESTLESS DEAD", 18: "DIONYSUS' REVEL", 19: "PROMETHEUS' FIRE", 20: "BOREAS' WINTER",
 }
 const IconButton := preload("res://scripts/ui/icon_button.gd")
-const SYMBOLS := {1: "hounds", 2: "comet", 3: "offering", 4: "adamant", 5: "storm", 6: "rain", 7: "spring", 8: "exchange", 9: "grain", 10: "moon", 11: "swords", 12: "temple", 13: "quake", 14: "storm", 15: "hounds", 16: "moon", 17: "swords", 18: "grain", 19: "comet", 20: "storm"}
+const SYMBOLS := {1: "hounds", 2: "comet", 3: "offering", 5: "storm", 6: "rain", 8: "exchange", 10: "moon", 12: "temple", 13: "quake", 14: "storm", 15: "hounds", 16: "moon", 17: "swords", 18: "grain", 19: "comet", 20: "storm"}
 const COLORS := {
-	1: Color(1.0, 0.45, 0.35), 2: Color(0.55, 0.9, 1.0), 3: Color(1.0, 0.85, 0.4), 4: Color(1.0, 0.7, 0.3), 5: Color(0.6, 0.7, 1.0),
-	6: Color(0.55, 0.75, 0.95), 7: Color(0.5, 1.0, 0.65), 8: Color(1.0, 0.9, 0.55), 9: Color(0.75, 0.95, 0.4), 10: Color(1.0, 0.3, 0.3),
-	11: Color(1.0, 0.55, 0.25), 12: Color(0.85, 0.75, 1.0), 13: Color(0.8, 0.65, 0.45), 14: Color(0.35, 0.65, 1.0),
+	1: Color(1.0, 0.45, 0.35), 2: Color(0.55, 0.9, 1.0), 3: Color(1.0, 0.85, 0.4), 5: Color(0.6, 0.7, 1.0),
+	6: Color(0.55, 0.75, 0.95), 8: Color(1.0, 0.9, 0.55), 10: Color(1.0, 0.3, 0.3),
+	12: Color(0.85, 0.75, 1.0), 13: Color(0.8, 0.65, 0.45), 14: Color(0.35, 0.65, 1.0),
 	15: Color(1.0, 0.6, 0.75), 16: Color(0.75, 0.9, 0.35), 17: Color(0.82, 0.86, 0.8), 18: Color(0.85, 0.45, 0.9), 19: Color(1.0, 0.55, 0.15), 20: Color(0.75, 0.9, 1.0),
 }
 const WHAT := {
 	1: "Wolves have come down on the open country.",
 	2: "A star has fallen; the crater holds a prize.",
 	3: "The shrines are blessed: they pay double.",
-	4: "An adamant vein has broken open: hold it alone to dig out bars.",
 	5: "A storm has shut the port: nothing sells there.",
 	6: "Heavy rain: troops and beasts wade, but not the Spartan.",
-	7: "A healing spring: hold it alone and you mend fast.",
 	8: "A fair at the port: every sale there pays double.",
-	9: "A golden field: hold it alone and reap it.",
 	10: "A blood moon: beasts bite harder and pay a double bounty.",
-	11: "Ares opens an arena: hold it alone to win Kleos.",
 	12: "Olympus is generous: god powers cost half.",
 	13: "The earth shakes: watch for the marked ground and get out of it.",
 	14: "Poseidon splits the land: when the time runs out the marked ground becomes river, for the rest of the match. Cross at the fords.",
@@ -43,14 +39,10 @@ const TIPS := {
 	1: ["Hunt them for the bounty before they reach the roads.", "Keep Traders and workers away from the pack.", "Wolves threaten caravans and Traders; the Gods can rouse them further.", "Hold your Traders close; Pikemen can guard the road."],
 	2: ["Be first to the crater alone: Drachma and Kleos.", "Hold the crater with three units and no hero: silver.", "Sell to whoever wins it.", "Three Pikemen with no hero nearby can hold the crater: silver."],
 	3: ["Take shrines now: double Drachma and Kleos.", "The Spartan will race the shrines: set a trap.", "Watch who takes them: they will have money to spend.", "The hero will be busy at the shrines: a safe time to move Grain."],
-	4: ["Hold it alone for adamantium to sell.", "Hold it with troops: adamantium raises your best soldiers.", "The adamantium comes to market: watch who wins it.", "Send Pikemen: the adamantium is yours if you hold it."],
 	5: ["Keep your goods; the dock is shut until it passes.", "Traders wait at the port; hold them back or guard them.", "Ships and caravans cannot sell at the port.", "Feed the Workshop instead: Arms still sell to Thebes."],
 	6: ["They are slow and you are not: raid now.", "Your troops wade: pull back or bunch up.", "Everyone wades: expect slow roads.", "Your Traders wade: guard them from the Spartan."],
-	7: ["Hold it alone and mend, or cut down whoever drinks there.", "Fight from the spring: hold it alone and your troops mend.", "Armies will gather there: watch the roads.", "Hold it with Pikemen and they mend."],
 	8: ["Sell at the port, or ambush the road to it.", "Run your Traders to the port, under guard.", "The port road is crowded: a fine place to strike.", "Run your Traders to the port, under guard."],
-	9: ["Drive them off and reap the Drachma.", "Stand units in it for silver and wood.", "The winners will have money to spend.", "Stand units in it for silver."],
 	10: ["Hunt beasts for double bounty, and watch your health.", "Keep workers and Traders away from beasts.", "Guard your caravans from the beasts.", "Keep your Traders away from beasts."],
-	11: ["Hold it alone for Kleos.", "Hold it with troops for Kleos, and keep him out.", "See who takes it: that is the side to watch.", "Hold it with Pikemen for Kleos."],
 	12: ["The Gods can do twice as much: keep moving.", "Spread your units: powers come cheap.", "The gods strike more often now: stay spread out.", "Spread your people: powers come cheap."],
 	13: ["Get out of any marked circle.", "Move workers and troops out of marked ground.", "Keep your guards out of marked ground.", "Move workers and Traders out of marked ground."],
 	14: ["Pick your side of the river now. A ford is the only way over, and every soldier must use one too.", "Get your army to the side you want it on. Fords are where your Traders can be ambushed.", "Your caravans must go round by the fords: guard them there.", "Get your people to the side you want them on. Guard the fords."],
@@ -63,7 +55,6 @@ const TIPS := {
 }
 
 var active := 0  # the kind of the event now running, 0 = none
-var holder := 0  # a place to hold: the faction that has it alone, 0 = nobody
 const SIDES := {1: "Sparta", 2: "Thebes", 5: "Corinth", 8: "Athens"}
 const BEGUN := {18: "The revel has begun: keep clear of one another", 19: "The woods are burning: keep off the flames", 20: "The cold has come: stay by a building or a shrine"}
 var _ambience: CanvasLayer  # its weather and light (event_ambience.gd)
@@ -71,7 +62,6 @@ var _banner: VBoxContainer
 var _fires: Label  # the standing line while all the watch-fires burn
 var fires_lit := false
 var _icon: Button    # the event's symbol; its pop-up says what it is and what your seat can do about it
-var _holder: Label   # who has a place to hold
 var _about := {}     # what that pop-up says
 var warning_up := false  # a god power's warning is on screen (god_fx.gd): only urgent news shows beside it
 var _cue: Label        # news: what another seat just did to you. Never more than one line; the next ones wait their turn
@@ -120,9 +110,6 @@ func _ready() -> void:
 	_icon = IconButton.new("", func() -> Dictionary: return _about)
 	_icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_banner.add_child(_icon)
-	_holder = UiKit.outlined(UiKit.label("", UiKit.FONT_SMALL), 6)
-	_holder.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_banner.add_child(_holder)
 	_cue = _line(20, 136)
 	_trade = _line(18, 166)
 	_fires = _line(16, 48)
@@ -208,19 +195,14 @@ func _on_event(ev: Variant) -> void:
 			if kind == 14:
 				_say("The rivers have broken out: cross at the fords", COLORS[kind], URGENT)
 		1:
-			holder = 0
 			_ambience.opening(kind)
 		3 when kind == 15:
 			_say("You are a pig. RUN", COLORS[kind], URGENT)
 		3 when kind in BEGUN:  # its warning is over (nobody has taken anything)
 			_say(BEGUN[kind], COLORS[kind], URGENT)
-		3 when kind == 2 or kind == 4:
+		3 when kind == 2:
 			var side := int(ev.get("b", 0))
-			var who := str(SIDES.get(side, ""))
-			var mine := side == int(Net.me_faction)
-			_say(("Adamantium from the vein: %s" if kind == 4 else "The fallen star is taken by %s") % who, COLORS[kind], 1 if mine else 0)
-		4:
-			holder = int(ev.get("b", 0))
+			_say("The fallen star is taken by %s" % str(SIDES.get(side, "")), COLORS[kind], 1 if side == int(Net.me_faction) else 0)
 
 
 func _on_cue(ev: Dictionary) -> void:
@@ -625,7 +607,6 @@ func _map_middle() -> Vector2:
 
 
 ## A ring's advice for the Merchants, whose caravans can hold one too.
-const MERCHANT_RING_TIP := "Walk a caravan in: alone in the ring, it is paid like anyone."
 
 
 ## All of Thebes' watch-fires burning at once stops everyone else scoring, so every seat is told when it starts, where to
@@ -723,22 +704,15 @@ func _refresh() -> void:
 			continue
 		shown = true
 		active = kind
-		var ring: bool = [4, 7, 9, 11].has(kind)
 		var spartan := _seat_group() == 0
 		_icon.set_symbol(SYMBOLS[kind])
 		_icon.set_key("Alt" if spartan else "")
 		_icon.set_badge("%d s" % int(o[6]))
 		_icon.self_modulate = (COLORS[kind] as Color).lightened(0.3)
-		_holder.text = str(SIDES.get(holder, "")) if ring else ""
-		_holder.visible = _holder.text != ""
 		var tip := str((TIPS[kind] as Array)[_seat_group()])
-		if int(Net.me_faction) == Net.FACTION_MERCHANTS and ring:
-			tip = MERCHANT_RING_TIP
 		var body: String = WHAT[kind]
 		if not Net.get_meta("argo", false):  # the advice is for seats out in the world
 			body += "\n\n" + tip
-		if ring:
-			body += "\n" + ("Held by %s." % SIDES[holder] if SIDES.has(holder) else "Nobody holds it.")
 		_about = {"title": str(NAMES[kind]).capitalize(), "body": body}
 		break
 	_banner.visible = shown

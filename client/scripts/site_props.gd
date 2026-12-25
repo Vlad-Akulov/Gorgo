@@ -1,11 +1,9 @@
-## What stands in the world where an event is (world_events.h): the thing itself (a wolf den, a fallen star, a vein,
-## wheat, a spring, a sanded arena, the port's storm or fair). Where there is ground to hold, a thin ring exactly as wide
-## as what counts goes round it. Nothing here is solid.
+## What stands in the world where an event is (world_events.h): the thing itself (a wolf den, a fallen star, the port's
+## storm or fair). Round the star a thin ring exactly as wide as what counts goes. Nothing here is solid.
 
-const PLACED := [1, 2, 4, 5, 7, 8, 9, 11]  # the event kinds that have a place
+const PLACED := [1, 2, 5, 8]  # the event kinds that have a place
 const STAR_RADIUS := 7.0  # WorldEventConfig::star_radius
 const DetailTex := preload("res://scripts/detail_tex.gd")
-const RADIUS := 8.0  # WorldEventConfig::site_radius
 const SEGMENTS := 64
 
 
@@ -13,43 +11,16 @@ static func build(kind: int, at: Vector2, ground: Callable, ring: Color) -> Node
 	var root := Node3D.new()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(at.x * 13.0 + at.y * 7.0) + kind
-	if kind in [4, 7, 9, 11]:
-		root.add_child(_band(at, RADIUS - 0.14, RADIUS, ground, Color(ring, 0.65), 0.12))
 	match kind:
 		1:  # a wolf den: trodden earth, a heap of boulders and what is left of their meals
 			_den(root, rng, at, ground)
 		2:  # a fallen star: a scorched crater with the glowing stone in it
 			root.add_child(_band(at, STAR_RADIUS - 0.14, STAR_RADIUS, ground, Color(ring, 0.65), 0.12))
 			_crater(root, rng, at, ground)
-		4:  # an adamant vein: broken rock with tall crystals standing out of it
-			_vein(root, rng, at, ground)
 		5:  # a storm over the port
 			_storm(root, rng, at, ground)
 		8:  # a fair at the port: stalls round it
 			_fair(root, at, ground)
-		7:  # a spring: a pool with stones round it
-			root.add_child(_band(at, 0.0, 2.4, ground, Color(0.25, 0.75, 0.85, 0.85), 0.08))
-			root.add_child(_band(at, 1.3, 1.45, ground, Color(0.8, 1.0, 1.0, 0.7), 0.1))
-			var stone := SphereMesh.new()
-			stone.radius = 0.28
-			stone.height = 0.4
-			stone.radial_segments = 6
-			stone.rings = 3
-			for i in 14:
-				var p := at + Vector2.from_angle(TAU * i / 14.0) * 2.55
-				root.add_child(_one(stone, Color(0.62, 0.64, 0.62), Vector3(p.x, float(ground.call(p.x, p.y)) + 0.1, p.y)))
-		9:  # a golden field: standing wheat
-			var stalk := CylinderMesh.new()
-			stalk.top_radius = 0.09
-			stalk.bottom_radius = 0.02
-			stalk.height = 1.0
-			stalk.radial_segments = 4
-			_scatter(root, rng, at, ground, stalk, Color(0.95, 0.76, 0.22), 420, RADIUS - 0.8, Vector2(0.45, 0.75), 0.18, 0.15)
-		11:  # an arena: a sanded floor inside a second line
-			root.add_child(_band(at, 0.0, RADIUS - 0.5, ground, Color(0.85, 0.66, 0.42, 0.4), 0.06))
-			root.add_child(_band(at, 3.0, 3.14, ground, Color(0.55, 0.16, 0.1, 0.8), 0.09))
-			for i in 8:  # braziers round the sand
-				_brazier(root, _on(at + Vector2.from_angle(TAU * (i + 0.5) / 8.0) * (RADIUS - 0.7), ground))
 	return root
 
 
@@ -144,36 +115,6 @@ static func _motes(root: Node3D, color: Color, pos: Vector3, spread: float, n: i
 	root.add_child(p)
 
 
-static func _vein(root: Node3D, rng: RandomNumberGenerator, at: Vector2, ground: Callable) -> void:
-	root.add_child(_band(at, 0.0, 3.2, ground, Color(0.22, 0.2, 0.24), 0.05))
-	_rocks(root, rng, at, ground, 9, 2.6, 0.75, Color(0.36, 0.33, 0.4))
-	var mat := _stuff(Color(0.45, 0.85, 1.0), "stone", 0.55)
-	mat.metallic = 0.3
-	mat.roughness = 0.25
-	for i in 9:
-		var out := Vector2.from_angle(TAU * i / 8.0 + rng.randf() * 0.5) * (0.0 if i == 8 else rng.randf_range(0.8, 1.7))
-		var h := 3.6 if i == 8 else rng.randf_range(1.5, 2.7)
-		var w := h * 0.17
-		var side := CylinderMesh.new()  # a six-sided prism with a point on it
-		side.bottom_radius = w * 0.8
-		side.top_radius = w
-		side.height = h * 0.72
-		side.radial_segments = 6
-		side.rings = 0
-		var tip := CylinderMesh.new()
-		tip.bottom_radius = w
-		tip.top_radius = 0.0
-		tip.height = h * 0.28
-		tip.radial_segments = 6
-		tip.rings = 0
-		var lean := Basis(Vector3(out.y, 0, -out.x).normalized(), out.length() * 0.28) if out != Vector2.ZERO else Basis.IDENTITY
-		var base := _on(at + out, ground, -0.15)
-		_put(root, side, mat, base + lean * Vector3(0, h * 0.36, 0)).basis = lean
-		_put(root, tip, mat, base + lean * Vector3(0, h * 0.86, 0)).basis = lean
-	_light(root, Color(0.5, 0.85, 1.0), _on(at, ground, 3.0), 9.0)
-	_motes(root, Color(0.8, 0.97, 1.0), _on(at, ground, 0.5), 2.0, 24, 1.2, 2.2, Vector3.ONE * 0.12)
-
-
 static func _crater(root: Node3D, rng: RandomNumberGenerator, at: Vector2, ground: Callable) -> void:
 	root.add_child(_band(at, 0.0, 4.2, ground, Color(0.2, 0.15, 0.12, 0.55), 0.04))
 	root.add_child(_band(at, 0.0, 2.9, ground, Color(0.12, 0.09, 0.08), 0.06))
@@ -250,21 +191,6 @@ static func _fair(root: Node3D, at: Vector2, ground: Callable) -> void:
 		_put(stall, crate, wood, Vector3(0, 0.4, 0))
 
 
-static func _brazier(root: Node3D, at: Vector3) -> void:
-	var stem := CylinderMesh.new()
-	stem.top_radius = 0.35
-	stem.bottom_radius = 0.15
-	stem.height = 1.1
-	stem.radial_segments = 8
-	_put(root, stem, _stuff(Color(0.55, 0.38, 0.18)), at + Vector3(0, 0.55, 0))
-	var flame := CylinderMesh.new()
-	flame.top_radius = 0.0
-	flame.bottom_radius = 0.28
-	flame.height = 0.7
-	flame.radial_segments = 6
-	_put(root, flame, _mat(Color(1.0, 0.55, 0.12)), at + Vector3(0, 1.45, 0))
-
-
 static func _mat(color: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -282,26 +208,6 @@ static func _one(mesh: Mesh, color: Color, pos: Vector3) -> MeshInstance3D:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = pos
 	return mi
-
-
-## Many of one thing inside `spread`, each its own height (a unit-high mesh is stretched) and lean.
-static func _scatter(root: Node3D, rng: RandomNumberGenerator, at: Vector2, ground: Callable, mesh: Mesh, color: Color, n: int, spread: float,
-		high: Vector2, lean: float, spin: float) -> void:
-	var many := MultiMesh.new()
-	many.transform_format = MultiMesh.TRANSFORM_3D
-	many.mesh = mesh
-	many.instance_count = n
-	for i in n:
-		var p := at + Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * spread
-		var h := rng.randf_range(high.x, high.y)
-		var b := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-lean, lean))
-		b = b.scaled_local(Vector3(1.0 + rng.randf() * spin, h, 1.0 + rng.randf() * spin))
-		many.set_instance_transform(i, Transform3D(b, Vector3(p.x, float(ground.call(p.x, p.y)) + h * 0.45, p.y)))
-	var mm := MultiMeshInstance3D.new()
-	mm.multimesh = many
-	mm.material_override = _mat(color)
-	mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(mm)
 
 
 ## A flat band between radii r0 and r1 that lies on the terrain.
