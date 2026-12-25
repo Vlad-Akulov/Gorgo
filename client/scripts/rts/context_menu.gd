@@ -9,9 +9,9 @@ const IconButton := preload("res://scripts/ui/icon_button.gd")
 const PLACE_SYMBOLS := {"mine": "silver", "their_craftsman": "adamant", "sawmill": "sawmill", "home": "home", "port": "port", "their_farm": "farm",
 	"their_workshop": "workshop", "exchange": "exchange", "guard": "guard", "spartan": "swords", "blade": "guard", "farm": "farm", "workshop": "workshop",
 	"craftsman": "adamant", "their_sawmill": "sawmill", "forge": "offering", "their_forge": "offering", "library": "temple", "trader": "goods"}
-const HIRE_COST := 120   # what a city pays for a mercenary (MerchantConfig in merchants.h)
-const KNIFE_COST := 70   # and for a cutthroat
-const POACH_PREMIUM := 40  # on top, to take one of Corinth's own
+const HIRE_COST := 12    # what a city pays for a mercenary (apply_scarce in economy.cpp; only that economy hires)
+const KNIFE_COST := 7    # and for a cutthroat
+const POACH_PREMIUM := 4   # on top, to take one of Corinth's own
 const POACH_REACH := 15.0
 const MAX_HIRED := 2
 

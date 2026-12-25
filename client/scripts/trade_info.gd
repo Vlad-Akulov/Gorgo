@@ -29,7 +29,7 @@ const OTHER := [
 	["Cargo ship → abroad", "Corinth (S)", "80 silver out, 110 back, +10 per warehouse good aboard (8 at most), +2 per good reaching the port meanwhile (40 at most)."],
 	["Supply ship → a city", "Corinth (Z X)", "100 silver: 4 Arms to Thebes or 6 timber to Athens, and 8 Kleos."],
 	["Caravan: Farm, Sawmill or post → Port", "Corinth (C, then right click)", "Buys at 1 silver, the port pays 3: no fee, double profit. A quarter slower than a Trader."],
-	["Hired blade → a city (I, Shift+I)", "Thebes, Athens", "The city pays Corinth 120 silver for a mercenary, 70 for a cutthroat. 40 more takes one of theirs (click it)."],
+	["Hired blade → a city (I, Shift+I)", "Thebes, Athens", "The city pays Corinth 12 silver for a mercenary, 7 for a cutthroat. 4 more takes one of theirs (click it)."],
 	["Offering → Delphi (P)", "Thebes, Athens", "80 silver and 4 Arms (Thebes) or 3 timber (Athens) for 10 Kleos, once every 2 minutes."],
 ]
 const NOTES := [
