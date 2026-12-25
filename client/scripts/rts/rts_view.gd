@@ -24,12 +24,12 @@ const VISION_M := 45.0
 ## What a god's cast says to whoever is watching, by power id (game/src/gods.cpp). Both whispers read alike:
 ## which one it was is the Gods' secret.
 const GOD_ACTS := {
-	1: "The gods lame everyone", 2: "The gods curse the harvest: everyone earns less",
-	3: "Market fever: shop prices are up", 4: "The gods shake the earth", 5: "The gods summon a beast",
-	6: "The gods still all work", 7: "The gods rouse the beasts", 8: "The gods wake the Minotaur",
-	9: "A plague: every unit is hurt", 10: "The gods seal the shrines", 11: "The gods take aim: a bolt is falling",
-	15: "A Giant descends", 16: "A Giant goes hunting",
-	19: "The earth heaves: a crag is rising", 20: "The gods loose a river", 21: "The gods cleave the mountain", 22: "The gods turn the Labyrinth", 23: "The gods are opening the ground: clear the circle",
+	1: "Hephaestus lames everyone", 2: "Demeter blights the harvest: everyone earns less",
+	3: "Hermes' market fever: shop prices are up", 4: "Poseidon shakes the earth", 5: "Artemis calls a beast",
+	6: "Hypnos stills all work", 7: "Pan rouses the beasts", 8: "Poseidon wakes the Minotaur",
+	10: "The Plynteria: the shrines are closed", 11: "Zeus takes aim: a bolt is falling",
+	15: "Gaia sends a Giant", 16: "Gaia sends a Giant hunting",
+	19: "Gaia heaves the earth: a crag is rising", 20: "Achelous looses a river", 21: "Poseidon splits the mountain", 22: "Hecate turns the Labyrinth", 23: "Hades is opening the ground: clear the circle",
 	17: "A whisper sounds in the Labyrinth", 18: "A whisper sounds in the Labyrinth",
 }
 const MAX_HP := {"unit1": 40, "unit2": 60, "unit3": 400, "unit4": 40, "unit5": 30, "unit6": 80, "unit7": 60, "unit8": 240, "unit9": 320, "unit10": 200, "unit11": 110, "farm": 500, "field": 500, "sawmill": 500, "standard": 500, "tower": 600, "hero": 100}
