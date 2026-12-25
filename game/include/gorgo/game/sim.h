@@ -340,6 +340,7 @@ struct Unit {
     float hurt = 0;
     float stun = 0;            // seconds left stunned by a war cry: no moving, no attacking
     float stone = 0;           // seconds left as stone (Gorgon's gaze)
+    bool sick = false;         // Apollo's plague
     bool giant = false;        // one of Corinth's Cyclopes
     bool sown = false;         // came up from Dragon's Teeth: paid nothing for
     float swing = 0;           // drunk: seconds to its next blow at a neighbour
@@ -399,6 +400,7 @@ struct Projectile {
 struct Hero {
     bool freezing = false;     // out in Boreas' cold
     float stone = 0;           // seconds left as stone (Gorgon's gaze)
+    bool sick = false;         // Apollo's plague
     uint32_t id = 0;
     uint8_t owner = 0;
     Vec2 pos, vel;
@@ -543,6 +545,8 @@ public:
     // A beast that lives in a Labyrinth room (`at` in the shifted frame). Javelins, pay and respawn are as outside.
     uint32_t add_maze_beast(Vec2 at, uint8_t kind);
     void reset_maze_beast(uint32_t id, Vec2 at);  // whole again, in a new den
+    void wake_sown(uint32_t id, Vec2 at);         // a sown Spartos rises at `at`; it takes a moment before it can leap
+    void sleep_sown(uint32_t id);                 // ... and lies unseen until then
     void revive_boss();         // whole again, dead or alive (a new visit to the Labyrinth), a level up per death
     void heal_hero(uint32_t hero_id);  // back to full health
     bool heal_unit(uint32_t unit_id);  // back to full health; false if it had no wound
@@ -566,6 +570,12 @@ public:
     Stance stance(uint8_t from, Faction to) const;
     bool hostile(uint8_t from, uint8_t to) const;   // `from` holds `to` an enemy: attacked on sight
     bool friendly(uint8_t from, uint8_t to) const;  // ...a friend: never attacked, never hurt
+    // The Olympic truce (world_events.h): while it holds between two sides, nobody's weapons go to them on their own.
+    bool truce_on() const;
+    bool truce_holds(uint8_t a, uint8_t b) const;
+    bool at_arms(uint8_t from, uint8_t to) const { return hostile(from, to) && !truce_holds(from, to); }  // may be attacked unbidden
+    // Apollo's plague: the nearest place where `guest` would be cured (a friendly stranger's hearth), if there is one.
+    bool hearth(uint8_t guest, Vec2 from, Vec2& at, uint8_t& host) const;
     bool trade_open(Faction a, Faction b) const;    // neither side holds the other an enemy
     // A city friendly to the Spartan pays him the safe-passage price for what he brings.
     bool offers_conduct(uint8_t city) const;
@@ -668,6 +678,7 @@ public:
     void give_adamant_for_tests(uint8_t player, int n) { players_[player].adamant = n; }
     void give_kleos_for_tests(Faction f, int n) { kleos_[size_t(f)] += n; }
     void give_silver_for_tests(uint8_t player, double n) { players_[player].bronze = n; }
+    void burn_unit_for_tests(uint32_t id, float seconds, uint8_t by) { if (Unit* u = find_unit(id)) u->burn = seconds, u->burn_owner = by; }
     void damage_unit_for_tests(uint32_t id, int amount, uint8_t attacker) { if (Unit* u = find_unit(id)) damage_unit(*u, amount, attacker); }
     void damage_building_for_tests(uint32_t id, int amount, uint8_t attacker) { if (auto it = buildings_.find(id); it != buildings_.end()) damage_building(it->second, amount, attacker); }
     uint32_t spawn_unit(uint8_t owner, UnitKind kind, Vec2 pos);  // puts one on the map (starting people, tests)
@@ -1115,6 +1126,13 @@ private:
     bool hit_beast(uint32_t id, int damage, uint8_t attacker, int head = -1);
     void pay_spartan(uint8_t player, int drachma, int kleos, KleosFrom from = KleosFrom::Deeds);
     void event_won(struct WorldEvent& e, Faction side);  // counts an event once for each side it paid
+    void tick_plague(struct WorldEvent& e, float dt);
+    void tick_truce(struct WorldEvent& e);
+    void end_truce();
+    void break_oath(uint8_t victim, uint8_t attacker);
+    int sale_pct() const;          // what a sale at the port or a post pays just now, in percent
+    float plague_in_ = 0;
+    uint16_t oath_broken_ = 0;     // factions that broke the truce under way
     void tick_trade(float dt);
     void tick_beacons(float dt);
 

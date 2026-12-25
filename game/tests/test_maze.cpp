@@ -367,7 +367,7 @@ TEST(maze_rooms_hold_dens_shrines_and_treasure) {
     MazeRig r;
     Sim& sim = r.sim();
     int dens = 0;
-    for (const auto& [id, b] : sim.beasts()) dens += in_maze(b.home);
+    for (const auto& [id, b] : sim.beasts()) dens += in_maze(b.home) && !b.sown;  // (the sown field's lie asleep)
     CHECK(dens == MazeHost::kDens);
 
     MazeHost host(3, 0);
@@ -389,7 +389,7 @@ TEST(maze_rooms_hold_dens_shrines_and_treasure) {
     // A den's beast fights a hero in its room and can be killed there; surface heroes never draw it.
     const Beast* lair = nullptr;
     for (const auto& [id, b] : sim.beasts())
-        if (in_maze(b.home)) { lair = &b; break; }
+        if (in_maze(b.home) && !b.sown) { lair = &b; break; }
     CHECK(lair != nullptr);
     CHECK(sim.teleport_hero(r.hero(), lair->home + Vec2{1.0f, 0}));
     const Hero& h = sim.heroes().begin()->second;
@@ -403,12 +403,14 @@ TEST(maze_rooms_hold_dens_shrines_and_treasure) {
 TEST(maze_rooms_are_dealt_the_same_for_the_server_and_the_clients) {
     const MazeHost host(12345, 0);
     const RoomPlan plan = maze_room_plan(12345, 0);
-    int kinds[int(RoomKind::Trap) + 1] = {};
+    int kinds[int(RoomKind::Sown) + 1] = {};
     for (const RoomKind k : plan.kind) ++kinds[int(k)];
     CHECK_EQ(kinds[int(RoomKind::Den)], MazeHost::kDens);
     CHECK_EQ(kinds[int(RoomKind::Shrine)], MazeHost::kShrines);
     CHECK_EQ(kinds[int(RoomKind::Treasure)], MazeHost::kHoards);
     CHECK_EQ(kinds[int(RoomKind::Trap)], MazeHost::kTraps);
+    CHECK_EQ(kinds[int(RoomKind::King)], 1);
+    CHECK_EQ(kinds[int(RoomKind::Sown)], 1);
     for (int k = int(RoomKind::Flooded); k <= int(RoomKind::Lamps); ++k) CHECK(kinds[k] >= 3);
     CHECK_EQ(host.dens().size(), plan.dens.size());
     for (size_t i = 0; i < plan.dens.size(); ++i) CHECK_EQ(plan.dens[i] >= 0 && plan.kind[size_t(plan.dens[i])] == RoomKind::Den, true);
@@ -943,4 +945,141 @@ TEST(maze_stepping_aside_dodges_the_wall_charge) {
     CHECK(maze.broken().get(s->link));
     CHECK(maze.minotaur().mode == gorgo::labyrinth::Mode::kStunned);
     CHECK(!caught);
+}
+
+TEST(maze_the_kings_gold_is_taken_by_standing_for_it_and_marks_the_hero) {
+    MazeHost host(3, 0);
+    const Vec2 gold = host.king_pos();
+    for (int t = 0; t < MazeHost::kKingTicks - 1; ++t) CHECK_EQ(host.step({{1, gold, false}}).gilded, 0u);
+    host.step({});  // stepped away: it starts over
+    for (int t = 0; t < MazeHost::kKingTicks - 1; ++t) CHECK_EQ(host.step({{1, gold, false}}).gilded, 0u);
+    CHECK_EQ(host.step({{1, gold, false}}).gilded, 1u);
+    CHECK(host.gilded(1) && host.king_taken());
+    host.forget(1);
+    CHECK(!host.gilded(1) && host.king_taken());  // once a visit
+    host.regenerate();
+    CHECK(!host.king_taken());
+}
+
+TEST(maze_the_sown_field_shuts_wave_by_wave_and_pays_only_a_beaten_one) {
+    MazeHost host(3, 0);
+    host.set_minotaur_alive(false);
+    const Vec2 field = host.sown_pos();
+    const auto sow = [&] {
+        for (int t = 0; t < 2 * MazeHost::kSowTicks; ++t)
+            if (host.step({{1, field, false}}).woke == 1) return true;
+        return false;
+    };
+    for (int wave = 0; wave < MazeHost::kWaves; ++wave) {
+        CHECK(sow());
+        CHECK(host.wave_up());
+        CHECK(host.step({{1, field, false}}).reaped.empty());  // the dead still stand
+        host.set_sown_alive(0);
+        const auto out = host.step({{1, field, false}});
+        CHECK(out.reaped.size() == 1 && out.reaped[0].second == wave);
+        CHECK(!host.wave_up());
+    }
+    CHECK(!sow());  // reaped out until the next visit
+    host.regenerate();
+    host.set_minotaur_alive(false);
+    const Vec2 next = host.sown_pos();
+    for (int t = 0; t < 2 * MazeHost::kSowTicks && !host.wave_up(); ++t) host.step({{1, next, false}});
+    CHECK(host.wave_up());
+    bool slept = false;
+    for (int t = 0; t < MazeHost::kWaveTicks && !slept; ++t) slept = host.step({{1, next, false}}).slept;
+    CHECK(slept);
+    CHECK_EQ(host.sown_waves(), 0);
+}
+
+TEST(maze_the_kings_gold_pays_at_the_way_out_and_doubles_the_haul) {
+    MazeRig r;
+    Sim& sim = r.sim();
+    const MazeHost& host = *r.server->maze_for_tests();
+    const uint8_t sp = sim.heroes().begin()->second.owner;
+    const auto silver = [&] { return sim.player(sp)->drachma; };
+    r.walk_in();
+    CHECK(sim.teleport_hero(r.hero(), host.hoards()[0].pos));
+    r.run(6);
+    const GameServer::Haul haul = r.server->maze_haul(r.hero());
+    CHECK(haul.rooms == 1);
+    CHECK(sim.teleport_hero(r.hero(), host.king_pos()));
+    r.run(3 * 60);
+    CHECK(host.gilded(r.hero()));
+    const auto before = silver();
+    CHECK(sim.teleport_hero(r.hero(), host.exit_pos()));
+    r.run(6);
+    const GameServerConfig c;
+    CHECK(silver() >= before + c.maze_king_drachma + haul.drachma * c.maze_king_haul_pct / 100);
+    CHECK(r.server->maze_haul(r.hero()).rooms == 0);
+}
+
+TEST(maze_the_sown_dead_rise_one_more_each_wave_and_stay_down) {
+    MazeRig r;
+    Sim& sim = r.sim();
+    const MazeHost& host = *r.server->maze_for_tests();
+    const uint8_t sp = sim.heroes().begin()->second.owner;
+    const auto standing = [&] {
+        std::vector<uint32_t> out;
+        for (const auto& [id, b] : sim.beasts())
+            if (b.sown && b.hp > 0) out.push_back(id);
+        return out;
+    };
+    r.walk_in();
+    CHECK(standing().empty());
+    for (int wave = 0; wave < 2; ++wave) {
+        sim.heal_hero(r.hero());
+        CHECK(sim.teleport_hero(r.hero(), host.sown_pos()));
+        for (int i = 0; i < 60 && !host.wave_up(); ++i) r.run(3);
+        r.run(3);
+        CHECK_EQ(int(standing().size()), wave + 1);
+        for (uint32_t id : standing()) {
+            sim.hit_beast_for_tests(id, 10000, sp);  // down into a heap ...
+            CHECK(sim.teleport_hero(r.hero(), sim.beasts().at(id).pos + Vec2{-2.0f, 0}));
+        }
+        r.run(int(60 * (kPileTime + 0.3)));  // ... up once, and down for good
+        for (uint32_t id : standing()) sim.hit_beast_for_tests(id, 10000, sp);
+        r.run(12);
+        CHECK(standing().empty());
+        CHECK(!host.wave_up());
+        CHECK_EQ(host.sown_waves(), wave + 1);
+    }
+    const GameServer::Haul haul = r.server->maze_haul(r.hero());
+    const GameServerConfig c;
+    CHECK_EQ(haul.drachma, c.maze_sown_drachma * 3);
+}
+
+TEST(maze_the_kings_gold_is_left_behind_at_a_gate_and_pays_only_once) {
+    MazeRig r;
+    Sim& sim = r.sim();
+    const MazeHost& host = *r.server->maze_for_tests();
+    const uint8_t sp = sim.heroes().begin()->second.owner;
+    const auto silver = [&] { return sim.player(sp)->drachma; };
+    const auto take_both = [&] {
+        CHECK(sim.teleport_hero(r.hero(), host.hoards()[0].pos));
+        r.run(6);
+        CHECK(sim.teleport_hero(r.hero(), host.king_pos()));
+        r.run(3 * 60);
+        CHECK(host.gilded(r.hero()));
+    };
+    r.walk_in();
+    take_both();
+    const GameServer::Haul haul = r.server->maze_haul(r.hero());
+    const auto before = silver();
+    CHECK(sim.teleport_hero(r.hero(), sim.maze_portals()[0].surface));
+    r.run(12);
+    CHECK_EQ(silver(), before + haul.drachma);  // no gold, no doubling
+    CHECK(!host.gilded(r.hero()));
+    // The next visit starts clean, and its way out pays the gold and the doubling once, with no adamantium of its own.
+    r.walk_in();
+    CHECK(!host.king_taken() && r.server->maze_haul(r.hero()).rooms == 0);
+    take_both();
+    const int bars = sim.player(sp)->adamant;
+    CHECK(sim.teleport_hero(r.hero(), host.exit_pos()));
+    r.run(12);
+    const GameServerConfig c;
+    CHECK(sim.player(sp)->adamant <= bars + sim.config().adamant.per_vault);  // the way out's own share only
+    const auto paid = silver();
+    r.run(60);
+    CHECK_EQ(silver(), paid);
+    CHECK(c.maze_king_haul_pct == 200);
 }

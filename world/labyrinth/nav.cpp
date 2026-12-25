@@ -270,7 +270,7 @@ void Minotaur::decide(std::span<const Intruder> intruders, StepResult& res) {
         }
         int pd = field[static_cast<size_t>(ic)];
         int reach = in.loud ? eff_.hear_loud_cells : eff_.hear_quiet_cells;
-        if (pd >= 0 && pd <= reach && (pd < heard_len || (pd == heard_len && in.id < heard->id))) {
+        if (pd >= 0 && (in.marked || pd <= reach) && (pd < heard_len || (pd == heard_len && in.id < heard->id))) {
             heard = &in;
             heard_len = pd;
         }

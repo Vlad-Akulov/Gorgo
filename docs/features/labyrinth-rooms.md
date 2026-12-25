@@ -33,6 +33,21 @@ Which rooms are which is dealt out from the match seed and the visit; the rest a
 Adamantium still comes from the four vaults, the Minotaur and the way out. After an exit the way out rests 3 minutes, or until
 someone walks into a new Labyrinth. All numbers are guesses.
 
+## Two rooms where you choose the risk
+
+Each visit has one of each, dealt at random like the rest. Neither is on any map. A line in the Spartan's view says what
+standing there does.
+
+- **The king's gold.** Stand by the chest for 2 s to take it. The Minotaur then knows where you are for the rest of the
+  visit, smashes through walls twice as often, and wakes if you had killed him. Only the way out pays for the gold (150
+  silver and 25 Kleos), and it then pays everything else you carry twice over instead of half again. A gate leaves
+  the gold behind. Dying loses everything.
+- **The sown field.** Stand in the middle for 1.5 s. The doors shut and a Spartos rises. Beat it and the doors open. Stand
+  again for two, then three. The waves add 60, 120 and 240 silver (with 2, 4, 8 goods and 3, 6, 12 Kleos) to what you
+  carry, on top of each skeleton's usual bounty. A wave you leave unbeaten for 60 s, or die in, pays nothing.
+
+All numbers are untested guesses.
+
 ## Leave now or go deeper
 
 Treasure is not paid where it is found: the hero carries it. The second room on a visit is worth two shares and the

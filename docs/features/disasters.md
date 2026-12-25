@@ -58,3 +58,20 @@ the rest of the match, so the cover it gave is gone. The numbers are unplayed gu
 Twelve seconds' warning, then 60 s of cold. Warm: within 20 m of any building, the counter, the harbour or the
 Spartan's camp, or 14 m of a shrine, and below ground. Anyone else walks slower; units lose 2 health a second and the
 Spartan 1, with frost at the edges of his view. Beasts don't mind. The numbers are unplayed guesses.
+
+## Apollo's plague
+
+Ten seconds' warning, then for 70 s one in three of each side's people, and every Spartan, waste away (units 2 health a
+second, the Spartan 1; the sick are tinted green). The only cure is another faction's hearth, within 14 m: a building of
+theirs, Corinth's counter or the Spartan's camp, and only while that faction holds the sufferer a friend (the relations
+panel). The host earns 1 Kleos a cure, 5 for the Spartan. A host may turn on its guests; a guest may turn on the host.
+Bots open their hearths to everyone but a runaway leader, walk their sick to one, and afterwards go back to where they
+stood. The numbers are unplayed guesses.
+
+## The Olympic truce
+
+Ten seconds' warning, then for 60 s nobody's fighters or towers attack another faction on their own, and sales at the
+port and the posts pay double. A deliberate blow (an attack order, a javelin, a planted Standard) still lands: it costs
+the breaker up to 20 Kleos, paid to the one struck, and from then on everyone is free to attack it. A blow already in
+the air when the truce begins is forgiven. Each side that kept the oath earns 15 Kleos at the end. Bots keep it. The
+numbers are unplayed guesses.

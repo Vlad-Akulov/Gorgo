@@ -194,8 +194,8 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
         const UnitState& v = u.s;
         if (!first) s += ',';
         first = false;
-        put(s, "[%u,%s,%s,%u,%s,%u,%u,%u,%u]", u.id, metres(v.x_cm).c_str(), metres(v.y_cm).c_str(), v.hp, fnum(double(v.heading) * kTwoPi / 256.0).c_str(), v.kind,
-            v.flags, v.order, v.owner);
+        put(s, "[%u,%s,%s,%u,%s,%u,%u,%u,%u,%u]", u.id, metres(v.x_cm).c_str(), metres(v.y_cm).c_str(), v.hp, fnum(double(v.heading) * kTwoPi / 256.0).c_str(), v.kind,
+            v.flags, v.order, v.owner, unsigned((v.faction & kUnitSickBit) != 0));
     }
     s += "],\"heroes\":[";
     first = true;

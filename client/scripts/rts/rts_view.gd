@@ -641,6 +641,7 @@ func _on_world(w) -> void:
 		e["busy"] = order == 4
 		Circe.dress(e.node, [e.model], swine and float(row[1]) < 2048.0, city)
 		Gorgon.petrify(e.model, (int(row[7]) & Gorgon.ORDER_STONE) != 0)
+		Gorgon.sicken(e.model, row.size() > 9 and int(row[9]) != 0)
 		if kind == 4:
 			Construction.builder(e.node, order == 4)  # only one told to build it holds a hammer
 		e["idle"] = own and kind in [4, 7] and order == 0  # standing with nothing to do: it is waiting to be told
@@ -696,6 +697,7 @@ func _on_world(w) -> void:
 		e.node.visible = not e.dead
 		Circe.dress(e.node, [e.model], swine and float(row[1]) < 2048.0, Color(0.8, 0.15, 0.1))
 		Gorgon.petrify(e.model, (int(row[7]) & Gorgon.HERO_STONE) != 0)
+		Gorgon.sicken(e.model, row.size() > 12 and (int(row[12]) & Gorgon.HERO_SICK) != 0)
 		seen[id] = true
 	_update_sighting(w.get("heroes", []))
 	for row in w.get("nodes", []):

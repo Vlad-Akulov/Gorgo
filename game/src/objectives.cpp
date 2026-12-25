@@ -124,6 +124,16 @@ void Sim::reset_maze_beast(uint32_t id, Vec2 at) {
     it->second = b;
 }
 
+void Sim::wake_sown(uint32_t id, Vec2 at) {
+    reset_maze_beast(id, at);
+    if (const auto it = beasts_.find(id); it != beasts_.end()) it->second.sown = true, it->second.rush_cd = 1.2f;
+}
+
+void Sim::sleep_sown(uint32_t id) {
+    if (const auto it = beasts_.find(id); it != beasts_.end())
+        it->second.sown = true, it->second.hp = 0, it->second.pile = 0, it->second.chasing = false;
+}
+
 void Sim::revive_boss() {
     boss_.alive = true, boss_.respawn = 0;
     boss_.hp = config_.objectives.minotaur_hp + 100 * std::min(boss_.deaths, 5);
@@ -180,6 +190,7 @@ void Sim::tick_objectives(float dt) {
     for (auto& [id, b] : beasts_) {
         if (b.feast) continue;  // Circe's feeding monsters move to their own rule (disasters.cpp)
         if (b.hp <= 0) {
+            if (b.sown) continue;
             b.respawn -= dt;
             if (b.respawn <= 0) {
                 if (roams_free(b)) {  // back somewhere else, and as something else

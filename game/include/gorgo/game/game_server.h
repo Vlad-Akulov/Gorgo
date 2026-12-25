@@ -63,7 +63,11 @@ struct GameServerConfig {
     int maze_exit_kleos = 35, maze_exit_drachma = 250, maze_exit_goods = 8;  // finding the way out (guesses)
     int maze_deed_drachma = 75, maze_deed_kleos = 8;  // on top, per den beast slain and hoard or vault emptied that visit (guesses)
     int maze_unit_hoard_silver = 8;  // to the owner of a unit cast below that reaches a treasure room (guess)
-    int maze_hoard_drachma = 75, maze_hoard_goods = 3, maze_shrine_kleos = 3;  // treasure and shrine rooms (guesses)
+    int maze_hoard_drachma = 40, maze_hoard_goods = 3, maze_shrine_kleos = 3;  // treasure and shrine rooms (guesses)
+    // The king's gold pays at the way out only, and there makes everything else carried worth this much. (guesses)
+    int maze_king_drachma = 150, maze_king_kleos = 25, maze_king_haul_pct = 200;
+    // The sown field's first wave; the second is worth twice this and the third four times. Carried like a hoard. (guesses)
+    int maze_sown_drachma = 60, maze_sown_goods = 2, maze_sown_kleos = 3;
     // A hero's treasure is carried, not paid: each further room on a visit is worth another share (up to
     // maze_haul_shares of them), a gate banks it, the way out adds to it, a goring spills some and death all (guesses).
     int maze_haul_shares = 3, maze_haul_exit_pct = 150, maze_haul_spill_pct = 50;
@@ -208,6 +212,7 @@ private:
     int maze_wakes_ = 0;  // Gods' wake-the-Minotaur casts already applied to it
     uint32_t maze_casts_ = 0;  // Cast below, as last seen
     std::map<uint32_t, Haul> maze_haul_;
+    std::vector<uint32_t> maze_sown_;  // the sown field's Spartoi: one rises in the first wave, two, then three
     uint32_t match_seed_ = 0;
     uint32_t god_fx_id_ = 0;         // the Gods' lingering-effects entity
     uint32_t prices_id_ = 0;         // the shop's price multipliers (kObjPrices)

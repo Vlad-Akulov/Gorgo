@@ -530,6 +530,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
                     nearest = 1e30f;
                     const auto consider = [&](uint32_t foe, uint8_t owner, Vec2 pos, float body) {
                         const float d = distance(target, pos);
+                        if (players_[player_index].bot && truce_holds(player_index, owner)) return;  // a bot keeps the oath
                         if (hostile(player_index, owner) && !in_maze(pos) && d <= body + kFoeClick && d < nearest && city_sees(player_index, pos))
                             nearest = d, u->target = u->ordered = foe, u->post = pos;
                     };
@@ -1162,7 +1163,7 @@ void Sim::tick_buildings(float dt) {
             Hero* target = nullptr;
             float best = config_.tower.range;
             for (auto& [hid, h] : heroes_) {
-                if (!h.alive || !hostile(b.owner, h.owner)) continue;
+                if (!h.alive || !at_arms(b.owner, h.owner)) continue;
                 const float d = distance(h.pos, b.pos);
                 if (d >= best) continue;
                 const Vec2 dir = normalized(h.pos - b.pos);
@@ -1172,7 +1173,7 @@ void Sim::tick_buildings(float dt) {
             Unit* foe = nullptr;
             if (!target) {  // with no hero in sight, the bolts are for enemy units
                 for (auto& [uid, o] : units_) {
-                    if (o.hp <= 0 || !hostile(b.owner, o.owner)) continue;
+                    if (o.hp <= 0 || !at_arms(b.owner, o.owner)) continue;
                     const float d = distance(o.pos, b.pos);
                     if (d >= best || d < 0.1f || map_->ray_distance(b.pos, normalized(o.pos - b.pos), d) < d - 0.5f) continue;
                     best = d, foe = &o;

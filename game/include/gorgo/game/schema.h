@@ -55,6 +55,9 @@ inline constexpr uint8_t kObjHydraHead = 27;
 inline constexpr uint8_t kObjFlood = 28;  // ground a river is about to take: x, y = the tile's middle, progress = warning left percent
 inline constexpr uint8_t kObjWork = 29;  // the site of a great work under way: progress = percent done, reserved[0] = PactTask, reserved[1] = the seat
 inline constexpr uint8_t kObjFire = 30;  // a tile the wildfire has alight
+// Labyrinth: the king's gold (progress = how long he has stood for it, percent; reserved[0] = 1 once taken, 2 while a hero
+// below carries it) and the sown field (progress likewise; reserved[0] = waves beaten, reserved[1] = 1 while one is up).
+inline constexpr uint8_t kObjKing = 31, kObjSown = 32;
 inline constexpr uint8_t kObjLode = 19;  // ore laid bare in a cleaved pass
 inline constexpr uint8_t kObjAltar = 17, kObjHoard = 18;  // Labyrinth rooms: a shrine (reserved[0] = 1 while it rests), a treasure (1 once taken)
 inline constexpr uint8_t kObjWorldEvent = 12;  // a world event: progress = time left percent, reserved[0] = WorldEventKind, reserved[1] = seconds left (cap 255), x, y = where
@@ -113,6 +116,8 @@ inline constexpr uint8_t kOrderBar = 0x20;  // ... a finished bar
 inline constexpr uint8_t kOrderFire = 0x40; // ... the sacred fire
 inline constexpr uint8_t kOrderGiant = 0x08;  // one of Corinth's Cyclopes
 inline constexpr uint8_t kOrderStone = 0x80;  // turned to stone by the Gorgon
+inline constexpr uint8_t kUnitSickBit = 0x80;  // over UnitState::faction: it has Apollo's plague (flags and order are full)
+inline constexpr uint8_t kHeroSickBit = 0x02;  // in HeroState::reserved, beside the bash held
 
 struct UnitState {
     int32_t x_cm = 0, y_cm = 0;

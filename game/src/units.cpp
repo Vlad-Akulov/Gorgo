@@ -32,7 +32,7 @@ bool Sim::find_target(const Unit& u, float range, uint32_t& out) const {
     float best = 1e30f;
     bool found = false;
     for (const auto& [id, h] : heroes_) {
-        if (!h.alive || h.shield > 0 || !hostile(u.owner, h.owner) || counter_peace(u, h)) continue;
+        if (!h.alive || h.shield > 0 || !at_arms(u.owner, h.owner) || counter_peace(u, h)) continue;
         const float d = distance(u.pos, h.pos) - kHeroRadius;
         if (d <= range && d < best && (!in_maze(u.pos) || distance(u.pos, h.pos) < 0.1f || sight(u.pos, normalized(h.pos - u.pos), distance(u.pos, h.pos)) >= distance(u.pos, h.pos) - 0.1f))
             best = d, out = id, found = true;
@@ -49,19 +49,19 @@ bool Sim::find_target(const Unit& u, float range, uint32_t& out) const {
     // Another seat's fighters and workers, if it is an enemy. Workers leave armies to the fighters.
     if (u.kind != UnitKind::Worker)
         for (const auto& [id, o] : units_) {
-            if (o.hp <= 0 || !hostile(u.owner, o.owner) || in_maze(u.pos) != in_maze(o.pos)) continue;
+            if (o.hp <= 0 || !at_arms(u.owner, o.owner) || in_maze(u.pos) != in_maze(o.pos)) continue;
             const float away = distance(u.pos, o.pos), d = away - stats_of(o.kind).radius;
             if (d <= range && d < best && (away < 0.1f || sight(u.pos, normalized(o.pos - u.pos), away) >= away - 0.1f)) best = d, out = id, found = true;
         }
     for (const auto& [id, b] : buildings_) {
-        if (b.kind != BuildingKind::Standard || b.hp <= 0 || !hostile(u.owner, b.owner)) continue;
+        if (b.kind != BuildingKind::Standard || b.hp <= 0 || !at_arms(u.owner, b.owner)) continue;
         const float d = distance(u.pos, b.pos) - kStandardRadius;
         if (d <= range && d < best) best = d, out = id, found = true;
     }
     // Walls and yards last: only when there is nobody left to fight.
     if (!found && u.kind != UnitKind::Worker)
         for (const auto& [id, b] : buildings_) {
-            if (b.kind == BuildingKind::Standard || b.hp <= 0 || !hostile(u.owner, b.owner) || in_maze(u.pos)) continue;
+            if (b.kind == BuildingKind::Standard || b.hp <= 0 || !at_arms(u.owner, b.owner) || in_maze(u.pos)) continue;
             const float d = distance(u.pos, b.pos) - kToothFieldRadius;
             if (d <= range && d < best) best = d, out = id, found = true;
         }
