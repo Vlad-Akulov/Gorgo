@@ -251,6 +251,26 @@ TEST(sacred_fire_goes_out_and_thebes_keep_their_ore) {
     CHECK_EQ(r.p(r.th).adamant, 0);
 }
 
+TEST(thebes_ask_for_the_fire_and_a_bot_corinth_buys_it) {
+    Rig r(100000.0f);
+    Command ask;
+    ask.type = Command::Type::Trade;
+    ask.building = kAskFireAct;
+    CHECK(r.sim.command(r.th, ask) == CommandResult::Invalid);  // no forge to bring it to
+    raise_forge(r);
+    CHECK(r.sim.command(r.th, ask) == CommandResult::Ok);
+    CHECK(r.sim.merchant().fire_asked);
+    CHECK(r.sim.command(r.th, ask) == CommandResult::Ok);  // again takes it back
+    CHECK(!r.sim.merchant().fire_asked);
+    CHECK(r.sim.command(r.th, ask) == CommandResult::Ok);
+    r.p(r.me).bronze = r.sim.config().adamant.fire_price;  // only just enough, and no ore waiting yet
+    Bot corinth(4);
+    for (int i = 0; i < 100 && r.sim.merchant().fire_asked; ++i) corinth.think(r.sim, r.me), r.sim.tick();
+    CHECK(!r.sim.merchant().fire_asked);
+    CHECK(r.sim.merchant().fire_due > 0);
+    CHECK(r.sim.command(r.th, ask) == CommandResult::QueueFull);
+}
+
 TEST(bots_run_the_sacred_fire) {
     Rig r(60.0f);
     raise_forge(r);  // (when a bot raises its own turns on how the whole match ran; the route is what is tested here)

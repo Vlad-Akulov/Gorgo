@@ -796,8 +796,11 @@ void Bot::think_merchants(Sim& sim, uint8_t player) {
     bool firing = sim.merchant().fire_at_dock || sim.merchant().fire_due > 0;
     for (const auto& [id, u] : sim.units()) firing |= u.owner == player && u.hp > 0 && (u.fire > 0 || u.bar);
     const Building* forge = theban_forge(sim);
-    if (!firing && forge && forge->ore_thebes > 0 && forge->fire <= 0 && sim.player(player)->adamant < 2 && sim.player(player)->bronze >= sim.config().adamant.fire_price + 40 &&
-        sim.trade_open(Faction::Merchants, Faction::Thebes))
+    // Asked for it by Thebes, they buy as soon as they can pay.
+    const bool asked = sim.merchant().fire_asked;
+    if (!firing && forge && forge->fire <= 0 && sim.trade_open(Faction::Merchants, Faction::Thebes) &&
+        (asked ? sim.player(player)->bronze >= sim.config().adamant.fire_price
+               : forge->ore_thebes > 0 && sim.player(player)->adamant < 2 && sim.player(player)->bronze >= sim.config().adamant.fire_price + 40))
         act(MerchantAction::Fire);
     if (sim.player(player)->adamant > 0) {
         const float first = sim.kleos(Faction::Thebes) <= sim.kleos(Faction::Athens) ? 1.0f : 2.0f;
@@ -1039,6 +1042,12 @@ void Bot::task_workers(Sim& sim, uint8_t player) {
         // A fire in the forge and ore to smelt on it: hands to the forge while it burns, and back to work after.
         const Building* forge = theban_forge(sim);
         const bool fire_here = forge && forge->fire > 0 && forge->ore_thebes > 0;
+        if (forge && forge->ore_thebes > 0 && forge->fire <= 0 && !sim.merchant().fire_asked) {  // ore and no fire: ask Corinth
+            Command ask;
+            ask.type = Command::Type::Trade;
+            ask.building = kAskFireAct;
+            sim.command(player, ask);
+        }
         if (fire_here && u->job != forge->id && on[forge->id] < sim.config().adamant.forge_workers) {
             send(*u, forge->pos), ++on[forge->id];
             return;

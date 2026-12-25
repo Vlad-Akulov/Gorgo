@@ -22,4 +22,10 @@ the count, the fire's time left and who it is waiting on.
 Corinth sells a bar to a city for 10 silver (N, M); a city holding two is sold no more. The margin over the 4 paid counts
 double towards Corinth's Deed.
 
+**Asking for it.** With the forge picked, Thebes press Q to ask Corinth for a fire (again takes it back). The ask
+stands until Corinth order one. A square at the top left, for Thebes and Corinth only, shows where things stand: ore
+waiting (with a ? once asked), a ship or caravan on the way, or the burn time left; hover it for the words. Corinth's
+L button carries the same ?. A bot Corinth buys as soon as it can pay, unless the two are enemies; a bot Thebes asks
+whenever ore waits with no fire.
+
 Numbers are in `AdamantConfig` (tannery.h) and are unplayed guesses.
