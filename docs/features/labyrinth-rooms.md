@@ -48,6 +48,19 @@ standing there does.
 
 All numbers are untested guesses.
 
+## Ares' altar and Hermes' race
+
+Each visit also has one of each, dealt at random and on no map. Coordinator-picked, not asked for by the person.
+
+- **Ares' altar.** Stand on the bowl for 1.5 s: it takes a third of your full health and adds 40 silver, 1 goods and
+  3 Kleos to what you carry. Step off and back for a second gift (twice that) and a third (three times). It refuses
+  anyone who would not live through it.
+- **Hermes' race.** Stand in the middle for 1 s. Stones light one at a time around you; touch each before it goes dark.
+  The time for each grows with the walk there round the room's walls (0.8 s plus 0.4 s a cell). Eight in a row adds 100
+  silver, 4 goods and 6 Kleos to what you carry, once a visit. Miss one and you step off the middle and start again.
+
+All numbers are untested guesses.
+
 ## Leave now or go deeper
 
 Treasure is not paid where it is found: the hero carries it. The second room on a visit is worth two shares and the

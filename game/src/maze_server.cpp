@@ -29,7 +29,7 @@ void GameServer::maze_reset() {
         return;
     }
     maze_entity_ = sim_->reserve_ids(1);
-    maze_vault_first_ = sim_->reserve_ids(uint32_t(maze_->vaults().size() + 3 + MazeHost::kShrines + MazeHost::kHoards + MazeHost::kTraps + 2));  // vaults, heart, exit, hallways, shrines, hoards, traps, king, field
+    maze_vault_first_ = sim_->reserve_ids(uint32_t(maze_->vaults().size() + 3 + MazeHost::kShrines + MazeHost::kHoards + MazeHost::kTraps + 4));  // vaults, heart, exit, hallways, shrines, hoards, traps, king, field, altar, race
     const std::vector<Vec2> inside = maze_->entrance_positions();
     std::vector<Vec2> surface = config_.maze_gates;
     if (surface.empty()) surface = default_maze_gates(*map_, inside.size());  // (guess: placement belongs to the map later)
@@ -109,7 +109,8 @@ void GameServer::maze_tick() {
     if (entered && !stayed) maze_rebuild();
     std::vector<MazeHost::Body> bodies;
     for (const auto& [id, h] : sim_->heroes())
-        if (h.alive && h.shield <= 0 && in_labyrinth(h.pos)) bodies.push_back({id, h.pos, h.javelin_cd > kJavelinPeriod * 0.5f || h.dash_left > 0 || sim_->maze_lured()});
+        if (h.alive && h.shield <= 0 && in_labyrinth(h.pos))
+            bodies.push_back({id, h.pos, h.javelin_cd > kJavelinPeriod * 0.5f || h.dash_left > 0 || sim_->maze_lured(), h.hp > blood_price(h.owner)});
     for (size_t i = 0; i < maze_dens_.size(); ++i)
         if (const auto it = sim_->beasts().find(maze_dens_[i]); it != sim_->beasts().end()) maze_->set_den_beast(i, it->second.hp > 0, it->second.pos);
     for (const auto& [id, h] : sim_->heroes())
@@ -147,6 +148,20 @@ void GameServer::maze_tick() {
             haul.kleos += config_.maze_sown_kleos << wave;
             sim_->maze_find(king_row + 1, it->second.owner);
         }
+    if (const auto it = sim_->heroes().find(out.bled); it != sim_->heroes().end()) {  // Ares pays for what he drinks
+        const uint8_t owner = it->second.owner;
+        Haul& haul = maze_haul_[out.bled];
+        haul.drachma += config_.maze_blood_drachma * maze_->blood_given();
+        haul.goods += config_.maze_blood_goods * maze_->blood_given();
+        haul.kleos += config_.maze_blood_kleos * maze_->blood_given();
+        sim_->hurt_hero(out.bled, blood_price(owner), 0);
+        sim_->maze_find(king_row + 2, owner);
+    }
+    if (const auto it = sim_->heroes().find(out.raced); it != sim_->heroes().end()) {
+        Haul& haul = maze_haul_[out.raced];
+        haul.drachma += config_.maze_race_drachma, haul.goods += config_.maze_race_goods, haul.kleos += config_.maze_race_kleos;
+        sim_->maze_find(king_row + 3, it->second.owner);
+    }
     if (out.gilded && !sim_->boss().alive) {  // the gold wakes him, even if he has been killed on this visit
         maze_->respawn(sim_->boss().deaths + sim_->boss().wakes);
         new_minotaur_entity();
@@ -218,6 +233,8 @@ void GameServer::maze_tick() {
             sim_->hurt_hero(id, std::max(1, sim_->hero_max_hp(it->second.owner) * config_.maze_trap_pct / 100), 0);
     for ([[maybe_unused]] uint32_t id : out.reached) sim_->award_kleos(Faction::Sparta, config_.maze_chamber_kleos);
 }
+
+int GameServer::blood_price(uint8_t owner) const { return std::max(1, sim_->hero_max_hp(owner) * MazeHost::kBloodPct / 100); }
 
 MazeSight GameServer::maze_sight(uint32_t hero) const {
     MazeSight s;
@@ -314,6 +331,19 @@ void GameServer::maze_publish() {
         field.progress = uint8_t(maze_->sow_hold_pct());
         field.reserved[0] = uint8_t(maze_->sown_waves()), field.reserved[1] = maze_->wave_up() ? 1 : 0;
         row(after + 1, maze_->sown_pos(), field);
+        NodeState altar;
+        altar.x_cm = to_cm(maze_->blood_pos().x), altar.y_cm = to_cm(maze_->blood_pos().y);
+        altar.owner = kObjBlood;
+        altar.progress = uint8_t(maze_->blood_hold_pct());
+        altar.reserved[0] = uint8_t(maze_->blood_given()), altar.reserved[1] = maze_->blood_refused() ? 1 : 0;
+        row(after + 2, maze_->blood_pos(), altar);
+        NodeState race;
+        race.x_cm = to_cm(maze_->race_pos().x), race.y_cm = to_cm(maze_->race_pos().y);
+        race.owner = kObjRace;
+        race.progress = uint8_t(maze_->race_pct());
+        race.reserved[0] = uint8_t(maze_->race_stone() >= 0 ? maze_->race_stone() + 1 : (maze_->race_won() ? 10 : 0));
+        race.reserved[1] = uint8_t(maze_->race_touched());
+        row(after + 3, maze_->race_pos(), race);
     }
     if (!maze_boss_alive_) return;  // (a dead Minotaur vanishes from the clients' world)
     uint8_t buf[net::kMaxEntityStateSize];

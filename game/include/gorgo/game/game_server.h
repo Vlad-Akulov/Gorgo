@@ -68,6 +68,10 @@ struct GameServerConfig {
     int maze_king_drachma = 150, maze_king_kleos = 25, maze_king_haul_pct = 200;
     // The sown field's first wave; the second is worth twice this and the third four times. Carried like a hoard. (guesses)
     int maze_sown_drachma = 60, maze_sown_goods = 2, maze_sown_kleos = 3;
+    // Ares' altar, the first gift; the second is worth twice this and the third three times. Carried. (guesses)
+    int maze_blood_drachma = 40, maze_blood_goods = 1, maze_blood_kleos = 3;
+    // Hermes' race, once a visit. Carried. (guesses)
+    int maze_race_drachma = 100, maze_race_goods = 4, maze_race_kleos = 6;
     // A hero's treasure is carried, not paid: each further room on a visit is worth another share (up to
     // maze_haul_shares of them), a gate banks it, the way out adds to it, a goring spills some and death all (guesses).
     int maze_haul_shares = 3, maze_haul_exit_pct = 150, maze_haul_spill_pct = 50;
@@ -152,6 +156,7 @@ private:
     void new_minotaur_entity();
     std::set<uint32_t> maze_below_;  // the heroes in the Labyrinth at the last tick
     void maze_tick();
+    int blood_price(uint8_t owner) const;  // health Ares takes per gift
     void maze_publish();
     MazeSight maze_sight(uint32_t hero) const;  // for a bot Spartan
     void maze_bank(uint32_t hero, int pct);  // pays what `hero` carries, at pct percent, and empties it

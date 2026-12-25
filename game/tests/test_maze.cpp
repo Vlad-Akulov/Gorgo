@@ -403,7 +403,7 @@ TEST(maze_rooms_hold_dens_shrines_and_treasure) {
 TEST(maze_rooms_are_dealt_the_same_for_the_server_and_the_clients) {
     const MazeHost host(12345, 0);
     const RoomPlan plan = maze_room_plan(12345, 0);
-    int kinds[int(RoomKind::Sown) + 1] = {};
+    int kinds[int(RoomKind::Race) + 1] = {};
     for (const RoomKind k : plan.kind) ++kinds[int(k)];
     CHECK_EQ(kinds[int(RoomKind::Den)], MazeHost::kDens);
     CHECK_EQ(kinds[int(RoomKind::Shrine)], MazeHost::kShrines);
@@ -411,7 +411,9 @@ TEST(maze_rooms_are_dealt_the_same_for_the_server_and_the_clients) {
     CHECK_EQ(kinds[int(RoomKind::Trap)], MazeHost::kTraps);
     CHECK_EQ(kinds[int(RoomKind::King)], 1);
     CHECK_EQ(kinds[int(RoomKind::Sown)], 1);
-    for (int k = int(RoomKind::Flooded); k <= int(RoomKind::Lamps); ++k) CHECK(kinds[k] >= 3);
+    CHECK_EQ(kinds[int(RoomKind::Blood)], 1);
+    CHECK_EQ(kinds[int(RoomKind::Race)], 1);
+    for (int k = int(RoomKind::Flooded); k <= int(RoomKind::Lamps); ++k) CHECK(kinds[k] >= 2);
     CHECK_EQ(host.dens().size(), plan.dens.size());
     for (size_t i = 0; i < plan.dens.size(); ++i) CHECK_EQ(plan.dens[i] >= 0 && plan.kind[size_t(plan.dens[i])] == RoomKind::Den, true);
 }
@@ -1085,4 +1087,65 @@ TEST(maze_the_kings_gold_is_left_behind_at_a_gate_and_pays_only_once) {
     r.run(60);
     CHECK_EQ(silver(), paid);
     CHECK(c.maze_king_haul_pct == 200);
+}
+
+TEST(maze_ares_takes_blood_three_times_and_only_from_one_who_can_give) {
+    MazeHost host(3, 0);
+    host.set_minotaur_alive(false);
+    const Vec2 altar = host.blood_pos();
+    for (int t = 0; t < 2 * MazeHost::kBloodTicks; ++t) CHECK_EQ(host.step({{1, altar, false, false}}).bled, 0u);
+    CHECK(host.blood_refused());
+    for (int gift = 0; gift < MazeHost::kGifts; ++gift) {
+        host.step({{1, altar + Vec2{4.0f, 0}, false}});  // stepped off: the next one is chosen afresh
+        int taken = 0;
+        for (int t = 0; t < 3 * MazeHost::kBloodTicks; ++t) taken += host.step({{1, altar, false}}).bled == 1u;
+        CHECK_EQ(taken, 1);  // standing on does not give twice
+    }
+    host.step({{1, altar + Vec2{4.0f, 0}, false}});
+    for (int t = 0; t < 2 * MazeHost::kBloodTicks; ++t) CHECK_EQ(host.step({{1, altar, false}}).bled, 0u);
+    CHECK_EQ(host.blood_given(), MazeHost::kGifts);
+    host.regenerate();
+    CHECK_EQ(host.blood_given(), 0);
+}
+
+TEST(maze_hermes_race_is_won_by_touching_every_stone_in_time) {
+    MazeHost host(3, 0);
+    host.set_minotaur_alive(false);
+    const Vec2 mid = host.race_pos();
+    const auto start = [&] {
+        host.step({});
+        for (int t = 0; t < MazeHost::kRaceStartTicks; ++t) host.step({{1, mid, false}});
+        return host.race_stone();
+    };
+    CHECK(start() >= 0 && host.race_stone() != 4);
+    for (int t = 0; t < 20 * 10 && host.race_stone() >= 0; ++t) host.step({{1, mid, false}});  // too slow: dark
+    CHECK(host.race_stone() < 0 && !host.race_won());
+    for (int t = 0; t < 2 * MazeHost::kRaceStartTicks; ++t) host.step({{1, mid, false}});
+    CHECK(host.race_stone() < 0);  // step off the middle first
+    CHECK(start() >= 0);
+    uint32_t raced = 0;
+    for (int i = 0; i < MazeHost::kStones; ++i) {
+        const int lit = host.race_stone();
+        CHECK(lit >= 0 && lit != 4);
+        raced = host.step({{1, host.stone_pos(lit), false}}).raced;
+        CHECK(host.race_stone() != lit);
+    }
+    CHECK_EQ(raced, 1u);
+    CHECK(host.race_won());
+    CHECK_EQ(host.deeds(1), 1);
+    CHECK(start() < 0);  // once a visit
+}
+
+TEST(maze_a_gift_of_blood_costs_health_and_is_carried) {
+    MazeRig r;
+    Sim& sim = r.sim();
+    const MazeHost& host = *r.server->maze_for_tests();
+    r.walk_in();
+    const int before = sim.heroes().begin()->second.hp;
+    CHECK(sim.teleport_hero(r.hero(), host.blood_pos()));
+    for (int i = 0; i < 60 && host.blood_given() == 0; ++i) r.run(3);
+    CHECK_EQ(host.blood_given(), 1);
+    const GameServerConfig c;
+    CHECK_EQ(r.server->maze_haul(r.hero()).drachma, c.maze_blood_drachma);
+    CHECK(sim.heroes().begin()->second.hp < before);
 }
