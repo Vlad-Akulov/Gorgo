@@ -135,6 +135,7 @@ public:
     const std::map<uint32_t, Building>& buildings() const { return buildings_; }
     const std::map<uint32_t, Node>& nodes() const { return nodes_; }
     int kleos(Faction f) const { return kleos_[size_t(f)]; }
+    bool far_behind(Faction f) const;  // so far behind that the Gods leave this side alone
     CommandResult deal_reply_for_tests(uint8_t player, bool accept) { return deal_reply(player, accept); }
     void give_standard_for_tests(uint8_t player) { players_[player].banner = Banner::Carried, players_[player].banner_id = new_id(); }
     void give_drachma_for_tests(uint8_t player, double n) { players_[player].drachma = n; }
@@ -544,6 +545,8 @@ private:
     void tick_athens(float dt);
     void provoke(uint8_t victim, uint8_t attacker);
     bool gods_spare(uint8_t owner) const;
+    bool gods_friend(uint8_t owner) const;                // spared for friendship alone
+    bool spared_town_within(Vec2 at, float reach) const;  // a building of a side that is far behind
     CommandResult offering(uint8_t player_index);
     bool land_import(Import cargo);
     int stack_timber(uint8_t owner, int n);
@@ -603,7 +606,7 @@ private:
     // A blow from the sky at `at`: everyone of every side on the surface within `radius`, beasts and buildings included.
     bool find_prey(Vec2 from, const Faction* side, uint32_t& id, Faction& whose, Vec2& pos) const;
     bool stomp_lands(Vec2 at) const;  // is anything the Giant would hurt under its foot?
-    void god_blow(Vec2 at, float radius, int unit_damage, int hero_damage, int beast_damage, int building_damage, float stun_s);
+    void god_blow(Vec2 at, float radius, int unit_damage, int hero_damage, int beast_damage, int building_damage, float stun_s, bool for_all = false);
     std::vector<Giant> giants_;
     // The side a Giant may be sent against now: the leader by giant_lead or more, not sent one lately. None if nobody.
     Faction giant_target() const;

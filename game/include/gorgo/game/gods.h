@@ -63,6 +63,11 @@ struct GodConfig {
     // Every power but the whispers is an omen first: the sky gathers and the ground is marked for warn_s
     // seconds before anything happens (docs/features/god-omens.md).
     float warn_s = 2.5f;
+    // A side far behind is left alone (docs/features/god-reach.md): behind the leader by at least pity_gap Kleos, and
+    // either last or with less than pity_pct of the leader's. No harmful power touches it, and none is aimed near its town.
+    int pity_gap = 40;
+    int pity_pct = 50;
+    float pity_clear_m = 30.0f;       // no crag, river or summoned beast within this of its buildings
     float giant_warn_s = 4.0f;
     // Pacts (docs/features/god-pacts.md): a task for a lasting boon. The oracle offers them to every seat for free; the Gods
     // may offer one of their choosing, which carries a curse if the task is not done in time.

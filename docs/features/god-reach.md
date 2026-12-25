@@ -22,6 +22,14 @@ Merchant ships sail from the water nearest the port, out and back, so the Gods c
 **Pacts** (`god-pacts.md`) go to the Spartan, Thebes, Athens and the Merchants. A missed pact of the Gods' falls on that seat
 alone: a slowed hero, a halved income or dearer prices.
 
+## Sides far behind
+
+The Gods leave a side alone while it is at least 40 Kleos behind the leader and either last or on less than half the
+leader's score (`GodConfig::pity_*`, unplayed guesses). No harmful power hurts, slows or cheats it, map-wide curses
+included. No mark is laid over its town, and no crag, river or summoned beast comes within 30 m of its buildings, even
+if the leader is standing there. Seal the shrines, a pass, and a missed pact's curse are unchanged. So are the disasters,
+the Tremors among them, which hit everyone.
+
 ## Left limited on purpose or for now
 
 - **Wake the Minotaur, Turn the Labyrinth, the whispers** act underground, where only the Spartan goes. No surface blow reaches down there.

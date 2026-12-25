@@ -103,6 +103,8 @@ std::vector<Sim::TileEdit> Sim::plan_terraform(Power power, Vec2 aim) const {
         for (const Vec2 p : places) out.push_back(g.walkable(p) && seen[size_t(g.tile_of(p.y) * g.width() + g.tile_of(p.x))]);
         return out;
     };
+    for (const TileEdit& e : plan)  // ground spoiled for good beside a far-behind town is harm to it too
+        if (power != Power::Pass && spared_town_within(m.tile_center(e.tx, e.ty), config_.gods.pity_clear_m)) return {};
     if (places.empty()) return plan;
     GameMap after = m;
     for (const TileEdit& e : plan) after.set_terrain(e.tx, e.ty, e.code);
