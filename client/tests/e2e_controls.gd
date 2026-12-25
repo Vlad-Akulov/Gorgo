@@ -504,6 +504,15 @@ func _route_panel(key: String, act: int) -> void:
 	await frames(20)
 	click(panel._switch, "switch back")  # leave it as it was
 	await frames(20)
+	# The match is live: the Trader may have died meanwhile, taking the panel with it. Pick another, or a stand-in.
+	if not panel.visible:
+		traders = _own(7)
+		if traders.is_empty():
+			view._ensure(999998, "unit", 7, "spartan_krypteia_scout", Color.GREEN, true)
+			traders = [999998]
+		view.selected.clear()
+		view.selected[traders[0]] = true
+		panel._process(0.0)
 	sent.clear()
 	click(_route(panel), "trade post route row")
 	expect("a route row sends both ends", sent.size() == 2 and sent_cmd({"type": "move"}) and sent[1].get("then", 0) == 1)
