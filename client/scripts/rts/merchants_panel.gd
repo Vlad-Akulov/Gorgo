@@ -107,6 +107,8 @@ func _ready() -> void:
 	for i in 2:
 		sell_buttons.append(_tile(grid, ["N", "M"][i], "silver", _sell.bind(i + 1)))
 	status_label = _label("", 14, Color(1, 0.85, 0.6))
+	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # (unwrapped, a long line widened the panel over the middle of the map)
+	status_label.custom_minimum_size = Vector2(310, 0)
 	col.add_child(status_label)
 	hint_label = _label("Every 6 Silver of profit is a Kleos.", UiKit.FONT_SMALL, UiKit.MUTED)
 	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -207,11 +209,15 @@ func _process(dt: float) -> void:
 	var dock := int(me.get("ore_dock", 0))
 	var due := int(me.get("ore_due", 0))
 	var no_ore := "A ship is already bringing one." if due > 0 else ("Two raw ores are waiting at the dock already." if dock >= 2 else "")
+	if int(me.get("craftsman_up", 0)) == 0:
+		no_ore = "Athens have no Craftsman to take it yet."
 	_note_row(ore_button, "Order raw adamantium (%d Silver)" % ORE_COST, "It lands at the dock in 30 s. Send a caravan to Athens' Craftsman with it.", _why(no_ore, ORE_COST, silver))
 	var burning := int(me.get("fire_left", 0))
 	var at_dock := int(me.get("fire_dock", 0)) != 0
 	var landing := int(me.get("fire_due", 0))
 	var no_fire := "A ship is already bringing one." if landing > 0 else ("A sacred fire is waiting at the dock already." if at_dock else "")
+	if int(me.get("forge_up", 0)) == 0:
+		no_fire = "Thebes have no cracked forge to take it yet."
 	var wanted := " Thebes ask for it, with %d raw ore waiting." % int(me.get("fire_ore", 0)) if int(me.get("fire_asked", 0)) != 0 else (" Raw ore waiting in Thebes' forge: %d." % int(me.get("fire_ore", 0)))
 	_note_row(fire_button, "Order the sacred fire (%d Silver)" % FIRE_COST, "It lands at the dock in 30 s. Right click Thebes' forge with a caravan to take it there." + wanted, _why(no_fire, FIRE_COST, silver))
 	fire_button.set_badge("?" if int(me.get("fire_asked", 0)) != 0 else "")

@@ -151,6 +151,7 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
         if (!sparta && !gods) put(s, ",\"standing\":%u,\"shield_drill\":%u,\"brute_drill\":%u,\"march_lvl\":%u,\"plates_lvl\":%u,\"wood\":%u", unsigned(m.standards & 15), unsigned(m.reserved[4] & 1), unsigned((m.reserved[4] >> 1) & 1), unsigned((m.reserved[4] >> 2) & 3), unsigned((m.reserved[4] >> 4) & 3), unsigned(m.hero_alive | (m.respawn_ds << 8)));
         if (!sparta && m.faction != uint8_t(Faction::Gods)) put(s, ",\"fire_left\":%u,\"fire_smelt\":%u,\"fire_dock\":%u,\"fire_due\":%u,\"fire_road\":%u,\"fire_ore\":%u", unsigned(m.takes[0]), unsigned(m.takes[1]), unsigned(m.takes[2]), unsigned(m.takes[3]), unsigned(m.takes[4]), unsigned(m.takes[5]));
         if (!sparta && m.faction != uint8_t(Faction::Gods)) put(s, ",\"fire_asked\":%u", unsigned(m.takes[6]));
+        if (!sparta && m.faction != uint8_t(Faction::Gods)) put(s, ",\"forge_up\":%u,\"craftsman_up\":%u", unsigned(m.takes[7] & 1), unsigned(m.takes[7] >> 1));
         if (merchants) {  // `bronze` carried Silver; see game_server.cpp for the byte layout
             put(s, ",\"silver\":%u,\"price\":[%u,%u,%u],\"withheld\":%u,\"ship_s\":%u,\"guards\":%u,\"ships\":%u,\"trips\":%u,\"warehouse\":%u,\"goods_price\":%u", m.bronze, unsigned(m.reserved[0]), unsigned(m.reserved[1]),
                 unsigned(m.reserved[2]), unsigned(m.reserved[3]), unsigned(m.reserved[4]), unsigned(m.standards & 3), unsigned((m.standards >> 2) & 3), unsigned(m.standards >> 4), unsigned(m.hero_alive), unsigned(m.respawn_ds));

@@ -251,6 +251,18 @@ TEST(sacred_fire_goes_out_and_thebes_keep_their_ore) {
     CHECK_EQ(r.p(r.th).adamant, 0);
 }
 
+TEST(corinth_is_not_charged_for_cargo_nobody_can_take) {
+    Rig r(100000.0f);
+    r.p(r.me).bronze = 100;
+    CHECK(r.trade(r.me, MerchantAction::Ore) == CommandResult::NotAllowed);   // no Craftsman yet
+    CHECK(r.trade(r.me, MerchantAction::Fire) == CommandResult::NotAllowed);  // no forge yet
+    CHECK_EQ(int(r.p(r.me).bronze), 100);
+    r.craftsman();
+    raise_forge(r);
+    CHECK(r.trade(r.me, MerchantAction::Ore) == CommandResult::Ok);
+    CHECK(r.trade(r.me, MerchantAction::Fire) == CommandResult::Ok);
+}
+
 TEST(thebes_ask_for_the_fire_and_a_bot_corinth_buys_it) {
     Rig r(100000.0f);
     Command ask;

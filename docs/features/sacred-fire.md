@@ -4,7 +4,7 @@ Scarce economy only. The other two routes to adamantium run through Athens (adam
 
 1. Thebes build the **cracked forge** (Y, or the Worker's menu; 5 silver and 4 wood, one of them). A Theban Trader right
    clicked onto the forge fetches each raw ore that turns up in the mines, and any number wait there.
-2. Corinth buys a fire (L, 4 silver). A ship lands it at the dock 30 s later.
+2. Corinth buys a fire (L, 4 silver; only while Thebes have a finished forge to take it). A ship lands it at the dock 30 s later.
 3. A caravan right clicked onto the forge fetches it. The fire burns for 3 minutes from the moment it reaches the forge
    (not on the road).
 4. While it burns, up to three Theban Workers sent to the forge smelt the stored ores one after another, 30

@@ -745,6 +745,7 @@ public:
     bool shop_open() const;
     // ---- raw adamantium (game/src/adamant.cpp)
     uint32_t craftsman() const;  // Athens' finished Craftsman, or 0
+    uint32_t forge_of_thebes() const;  // a finished Theban forge, or 0
     uint32_t library_of(uint8_t player) const;  // their finished Library, or 0
     // Whether a city may give the orders its Library holds: Thebes' doctrines and Athens' price of Arms.
     bool may_order_city(uint8_t player) const { return !config_.economy.scarce || library_of(player) != 0; }
@@ -961,7 +962,6 @@ private:
     CommandResult order_ore(uint8_t player_index);
     CommandResult order_fire(uint8_t player_index);
     void run_fire(Unit& u);
-    uint32_t forge_of_thebes() const;  // a finished Theban forge, or 0
     void tick_fire(float dt);
     CommandResult ask_fire(uint8_t player_index);
     CommandResult sell_bar(uint8_t player_index, Faction to);

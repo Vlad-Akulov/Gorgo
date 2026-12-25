@@ -196,6 +196,7 @@ CommandResult Sim::order_fire(uint8_t player_index) {
     for (const Player& q : players_) thebes |= q.faction == Faction::Thebes;
     if (!config_.economy.scarce || !thebes || !port_.exists()) return CommandResult::Invalid;
     if (merchant_.fire_due > 0 || merchant_.fire_at_dock) return CommandResult::QueueFull;
+    if (!forge_of_thebes()) return CommandResult::NotAllowed;  // nowhere to take it: do not take their Silver
     if (p.bronze < a.fire_price) return CommandResult::CannotAfford;
     p.bronze -= a.fire_price;
     merchant_.fire_due = a.fire_ship_s;
@@ -291,6 +292,7 @@ CommandResult Sim::order_ore(uint8_t player_index) {
     const AdamantConfig& a = config_.adamant;
     if (!config_.economy.scarce || !athens_present() || !port_.exists()) return CommandResult::Invalid;
     if (merchant_.ore_due > 0 || merchant_.ore_at_dock >= a.ore_dock_max) return CommandResult::QueueFull;
+    if (!craftsman()) return CommandResult::NotAllowed;  // nowhere to take it: do not take their Silver
     if (p.bronze < a.ore_price) return CommandResult::CannotAfford;
     p.bronze -= a.ore_price;
     merchant_.ore_due = a.ore_ship_s;
