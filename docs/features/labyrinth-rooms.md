@@ -56,7 +56,7 @@ Each visit also has one of each, dealt at random and on no map. Coordinator-pick
   3 Kleos to what you carry. Step off and back for a second gift (twice that) and a third (three times). It refuses
   anyone who would not live through it.
 - **Hermes' race.** Stand in the middle for 1 s. Stones light one at a time around you; touch each before it goes dark.
-  The time for each grows with the walk there round the room's walls (0.8 s plus 0.4 s a cell). Eight in a row adds 100
+  The time for each grows with the walk there round the room's walls (1.1 s plus 0.4 s a cell, so a player half a second late to each stone still wins and a slow one mostly does not). Eight in a row adds 100
   silver, 4 goods and 6 Kleos to what you carry, once a visit. Miss one and you step off the middle and start again.
 
 All numbers are untested guesses.
