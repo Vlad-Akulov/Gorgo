@@ -108,6 +108,9 @@ enum class Power : uint8_t { LameFoot = 1, BadHarvest = 2, MarketFever = 3, Eart
 inline constexpr uint32_t kDealOffer = 101, kDealAccept = 200, kDealRefuse = 201;
 inline constexpr Faction kPactSeats[] = {Faction::Sparta, Faction::Thebes, Faction::Athens, Faction::Merchants};
 enum class PactTask : uint8_t { Monsters, Soldiers, Douse, Loot, BeaconLit, Cargo, Standards, Raise, ArmsForged, Counter,
+                                // The newer features: the Palladium (Athena), the riddle (Hera's Sphinx), the old buildings
+                                // (Hermes), Apollo's shrine, and a Standard by a mine (Ares).
+                                Relic, Riddle, Visit, Apollo, MineStandard,
                                 // Great works (great_works.cpp): never rolled, offered by name on a nation's turn.
                                 ShrineWood, Sacrifice, Muster, Tithe, BloodPrice, WallArms, TollSilver, HidePelts };
 enum class PactBoon : uint8_t { ExtraShot, Damage, Armour, Health, PopRoom, SalesGold, SoldierHealth, ForgeSpeed, March,
@@ -131,11 +134,20 @@ struct TaskPrice {
 inline constexpr TaskPrice kTaskPrices[] = {
     {Faction::Sparta, PactTask::Monsters, 22, 7},    {Faction::Sparta, PactTask::Soldiers, 12, 25},
     {Faction::Sparta, PactTask::Douse, 150, 2},       {Faction::Sparta, PactTask::Loot, 60, 3},
+    {Faction::Sparta, PactTask::Relic, 2.5f, 60},     {Faction::Sparta, PactTask::Riddle, 130, 1},
+    {Faction::Sparta, PactTask::Visit, 40, 3},        {Faction::Sparta, PactTask::Apollo, 115, 1},
+    {Faction::Sparta, PactTask::MineStandard, 150, 1},
     {Faction::Thebes, PactTask::BeaconLit, 1, 180},  {Faction::Thebes, PactTask::Cargo, 10, 14},
     {Faction::Thebes, PactTask::Standards, 120, 2},  {Faction::Thebes, PactTask::Raise, 10, 18},
     {Faction::Athens, PactTask::Raise, 10, 18},      {Faction::Athens, PactTask::Cargo, 5, 28},
     {Faction::Athens, PactTask::ArmsForged, 14, 10},  {Faction::Merchants, PactTask::Cargo, 4, 35},
     {Faction::Merchants, PactTask::Raise, 20, 6},
+    {Faction::Thebes, PactTask::Relic, 2.5f, 60},     {Faction::Thebes, PactTask::Riddle, 130, 1},
+    {Faction::Thebes, PactTask::Visit, 40, 3},        {Faction::Thebes, PactTask::Apollo, 115, 1},
+    {Faction::Athens, PactTask::Relic, 2.5f, 60},     {Faction::Athens, PactTask::Riddle, 130, 1},
+    {Faction::Athens, PactTask::Visit, 40, 3},        {Faction::Athens, PactTask::Apollo, 115, 1},
+    {Faction::Merchants, PactTask::Relic, 2.5f, 60},  {Faction::Merchants, PactTask::Riddle, 130, 1},
+    {Faction::Merchants, PactTask::Visit, 40, 3},     {Faction::Merchants, PactTask::Apollo, 115, 1},
 };
 // What one unit of a boon is worth, the most a seat may hold of it over a match, and the step amounts come in.
 struct BoonPrice {

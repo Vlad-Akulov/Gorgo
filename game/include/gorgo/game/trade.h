@@ -223,6 +223,8 @@ struct SceneryConfig {
 // (3 is the broken gate, which only the client knows as a site. Hide is not a place: it is how a monster's hide is told.)
 enum class SiteKind : uint8_t { Village = 0, Tower = 1, Ruin = 2, Mouth = 4, Hide = 5, Tripod = 6, Fence = 7, Collect = 8, Broker = 9 };
 inline constexpr uint8_t kNoWatcher = 255;
+// A village, watch-tower or fallen temple (not a Labyrinth mouth or anything set down during a match).
+inline constexpr bool is_old_building(SiteKind k) { return k == SiteKind::Village || k == SiteKind::Tower || k == SiteKind::Ruin; }
 // The value of an Event::Type::SceneryFound: the SiteKind, and what was got above it.
 inline constexpr int scenery_value(SiteKind k, int got) { return int(k) | (got << 4); }
 

@@ -83,6 +83,7 @@ void Sim::tick_scenery(float dt) {
 
 // Every view is told what a building gave, and to whom.
 void Sim::found(const Site& s, uint8_t player, int got) {
+    if (is_old_building(s.kind)) pact_progress(player, PactTask::Visit);
     emit({Event::Type::SceneryFound, s.id, player, s.pos, {}, scenery_value(s.kind, got)});
 }
 

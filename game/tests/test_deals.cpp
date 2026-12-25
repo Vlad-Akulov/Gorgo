@@ -243,3 +243,29 @@ TEST(pacts_soldiers_and_beacons_are_only_asked_when_there_are_some) {
     r.sim.light_beacon_for_tests(0);
     CHECK(asked(r.sp, PactTask::Douse) == 1);
 }
+
+TEST(pacts_the_newer_features_count_toward_their_tasks) {
+    Rig r;
+    const auto done = [&](uint8_t seat, PactTask task, int goal) {
+        r.sim.offer_pact(seat, {task, goal, PactBoon::Damage, 5});
+        CHECK(r.reply(seat, true) == CommandResult::Ok);
+    };
+    done(r.sp, PactTask::Apollo, 1);
+    const auto shrine = std::find_if(r.sim.shrines().begin(), r.sim.shrines().end(), [](const auto& s) { return s.second.god == Favour::Apollo; });
+    CHECK(shrine != r.sim.shrines().end());
+    CHECK(r.sim.teleport_hero(r.sim.player(r.sp)->hero, shrine->second.pos));
+    r.run(r.sim.config().trade.shrine_capture_s + 0.5);
+    CHECK(r.sim.deals().empty());  // done, and paid
+    CHECK(r.sim.blessings().size() == 1);
+}
+
+// Every side can draw each of the newer tasks it can do; the Standard by a mine is the Spartan's alone.
+TEST(pacts_the_newer_tasks_are_priced_for_the_sides_that_can_do_them) {
+    const auto priced = [](Faction f, PactTask t) {
+        return std::any_of(std::begin(kTaskPrices), std::end(kTaskPrices), [&](const TaskPrice& p) { return p.who == f && p.task == t; });
+    };
+    for (const Faction f : kPactSeats) {
+        for (const PactTask t : {PactTask::Relic, PactTask::Riddle, PactTask::Visit, PactTask::Apollo}) CHECK(priced(f, t));
+        CHECK(priced(f, PactTask::MineStandard) == (f == Faction::Sparta));
+    }
+}

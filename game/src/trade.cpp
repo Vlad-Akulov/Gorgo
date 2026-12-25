@@ -278,6 +278,7 @@ void Sim::tick_trade(float dt) {
         add_kleos(taker->owner < players_.size() ? players_[taker->owner].faction : Faction::Sparta, kleos, KleosFrom::Holdings);
         emit({Event::Type::ShrineTaken, s.id, taker->owner, s.pos, {}, drachma});
         bless(taker->owner, s.god, t.favour_s);
+        if (s.god == Favour::Apollo) pact_progress(taker->owner, PactTask::Apollo);
         emit({Event::Type::ShrineBlessing, s.id, taker->owner, s.pos, {}, int(s.god)});
     }
 }
