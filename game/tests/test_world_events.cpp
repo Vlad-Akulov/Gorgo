@@ -899,3 +899,35 @@ TEST(no_river_runs_under_an_old_building_the_gate_or_the_port) {
         for (const Vec2 p : sim.scenery_places()) CHECK(m.walkable(p));
     }
 }
+
+TEST(zeus_javelins_strike_in_the_labyrinth_too) {
+    Third t;
+    const MazeHost host{1, 0, true};
+    t.sim.set_maze(host.map(), {});
+    const uint32_t hero = t.sim.heroes().begin()->first;
+    t.bless(0, PactBoon::Thunder);
+    t.sim.hit_boss_for_tests(100000, 0);  // the Minotaur would not wait while he practises
+    const Vec2 from = maze_to_world_pos(maze_cell_centre(20, 20));
+    uint32_t seq = 0;
+    // One throw from the same spot; where the bolt came down.
+    auto throw_one = [&] {
+        t.sim.take_events();
+        for (int i = 0; i < 90; ++i) {
+            HeroInput in;
+            in.seq = ++seq;
+            in.buttons = i >= 60 && i < 63 ? kBtnFire : 0;  // a second with the hand down first, for the last throw to be over
+            t.sim.place_hero_for_tests(hero, from);
+            t.sim.set_hero_input(0, in);
+            t.sim.tick();
+            for (const Event& e : t.sim.take_events())
+                if (e.type == Event::Type::ProjLand && e.b == 8) return std::pair<bool, Vec2>{true, e.pos};
+        }
+        return std::pair<bool, Vec2>{false, from};
+    };
+    const auto first = throw_one();
+    CHECK(first.first);
+    const uint32_t id = t.sim.add_maze_beast(first.second + Vec2{0.0f, 3.0f}, kCyclops);  // off the line of the throw
+    const int hp = t.sim.beasts().at(id).hp;
+    CHECK(throw_one().first);
+    CHECK(t.sim.beasts().at(id).hp < hp);
+}

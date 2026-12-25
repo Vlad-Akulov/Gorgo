@@ -1597,9 +1597,21 @@ func _shot(ev: Dictionary, pos: Vector3) -> void:
 	var length := from.distance_to(to)
 	if length < 0.5:
 		return
+	if own:  # flat and straight, as far as the server says it got
+		var code := int(Net.world.get("me", {}).get("weapon", 0))
+		var shot := _thrown(code)
+		var node := shot["node"] as MeshInstance3D
+		node.position = from
+		node.look_at_from_position(from, to, Vector3.UP)
+		shot["pv"] = (to - from).normalized() * float(MAZE_THROW_SPEED[clampi(WeaponNames.base_of(code), 0, 2)])
+		shot["g"] = 0.0
+		shot["left"] = length
+		_maze_shots += 1
+		_proj[-_maze_shots] = shot
+		return
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(0.14, 0.14, 0.9)
-	var f := _fx_node(mesh, Color(0.95, 0.85, 0.55) if own else Color(1.0, 0.5, 0.2), length / 45.0)
+	var f := _fx_node(mesh, Color(1.0, 0.5, 0.2), length / 45.0)
 	var n := f["node"] as MeshInstance3D
 	n.position = from
 	n.look_at_from_position(from, to, Vector3.UP)
@@ -1662,6 +1674,8 @@ func _gy(x: float, y: float) -> float:
 
 var _map_view: Node3D = null
 var _proj: Dictionary = {}   # projectile id -> {"node", "vel", "g", "age"}
+var _maze_shots := 0           # our throws in the Labyrinth, which have no projectile id: they count down from -1
+const MAZE_THROW_SPEED := [62.0, 88.0, 40.0]  # javelin, bow, axe (weapons.cpp)
 
 
 func _proj_launch(ev: Dictionary) -> void:
@@ -1674,6 +1688,20 @@ func _proj_launch(ev: Dictionary) -> void:
 	if code == STONE_CODE or code == BOLT_CODE or code == SURE_BOLT_CODE or code == FIRE_CODE:
 		_enemy_launch(ev, code, d, speed, pitch)
 		return
+	var f := _thrown(code)
+	var n := f["node"] as MeshInstance3D
+	n.position = Vector3(float(ev.get("x", 0)), _gy(float(ev.get("x", 0)), float(ev.get("y", 0))) + 1.5, float(ev.get("y", 0)))
+	var thrower: Array = Net.local_hero()
+	if thrower.size() > 3 and Vector2(float(thrower[1]), float(thrower[2])).distance_to(Vector2(n.position.x, n.position.z)) < 2.0:
+		n.position.y = float(thrower[3]) + 1.5  # our own throw leaves from our height, jumping included
+	f["pv"] = Vector3(d.x * cos(pitch) * speed, sin(pitch) * speed, d.y * cos(pitch) * speed)
+	f["g"] = float(WeaponNames.GRAVITY[base])
+	_proj[int(ev.get("a", 0))] = f
+
+
+## The javelin, arrow or axe of weapon `code`, in its effect's colour, not yet placed or sent on its way.
+func _thrown(code: int) -> Dictionary:
+	var base := WeaponNames.base_of(code)
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(0.07, 0.07, 1.7) if base == 0 else (Vector3(0.04, 0.04, 0.9) if base == 1 else Vector3(0.5, 0.12, 0.5))
 	if base == 2:  # an axe: the haft, with the blade below added to it
@@ -1693,12 +1721,6 @@ func _proj_launch(ev: Dictionary) -> void:
 		mat.albedo_color = Color(0.75, 0.6, 1.0)
 	elif e == 7:
 		mat.albedo_color = Color(0.85, 0.15, 0.2)
-	n.position = Vector3(float(ev.get("x", 0)), _gy(float(ev.get("x", 0)), float(ev.get("y", 0))) + 1.5, float(ev.get("y", 0)))
-	var thrower: Array = Net.local_hero()
-	if thrower.size() > 3 and Vector2(float(thrower[1]), float(thrower[2])).distance_to(Vector2(n.position.x, n.position.z)) < 2.0:
-		n.position.y = float(thrower[3]) + 1.5  # our own throw leaves from our height, jumping included
-	f["pv"] = Vector3(d.x * cos(pitch) * speed, sin(pitch) * speed, d.y * cos(pitch) * speed)
-	f["g"] = float(WeaponNames.GRAVITY[base])
 	f["spin"] = e == 1 and base != 2
 	if base == 2:
 		var head := BoxMesh.new()
@@ -1708,7 +1730,7 @@ func _proj_launch(ev: Dictionary) -> void:
 			(n.get_child(0) as MeshInstance3D).material_override = FpsModels.mat(WeaponView.GLOW[e], 0.55)
 		mat.albedo_color = Color(0.55, 0.38, 0.2)
 		f["tumble"] = 0.0
-	_proj[int(ev.get("a", 0))] = f
+	return f
 
 
 ## A sling stone or a tower's bolt on its way: big and bright enough to see coming and step out of.
@@ -1856,7 +1878,9 @@ func _step_projectiles(dt: float) -> void:
 			else:
 				n.look_at(n.position + v, Vector3.UP)
 		f["ttl"] = 6.0
-		if n.position.y < -0.5:
+		if f.has("left"):
+			f["left"] = float(f["left"]) - v.length() * dt
+		if n.position.y < -0.5 or float(f.get("left", 1.0)) <= 0.0:
 			f["ttl"] = 0.0
 			_proj.erase(id)
 
