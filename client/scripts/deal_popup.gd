@@ -85,6 +85,7 @@ var _stack: VBoxContainer
 var _about := {}  # button -> what its pop-up says
 var _won_before := -1  # boons held last frame, and whether an offer stood: each change is heard
 var _offered := false
+var _great_before := 0
 
 
 func _ready() -> void:
@@ -207,13 +208,15 @@ func _process(_dt: float) -> void:
 	_won.visible = not won.is_empty()
 	_stack.position.y = _clear_of_maps()
 	_clear_of_menus()
+	var great_won := won.filter(func(b): return b.amount == "").size()  # (a great work has no size)
 	var sfx := get_node_or_null("/root/Sfx")
 	if sfx != null:
 		if _won_before >= 0 and won.size() > _won_before:
-			sfx.call("play", "triumph")
+			sfx.call("play", "great_done" if great_won > _great_before else "triumph")
 		elif not offer.is_empty() and not _offered:
 			sfx.call("play", "bell", null, -10.0)
 	_won_before = won.size()
+	_great_before = great_won
 	_offered = not offer.is_empty()
 	_panel.visible = not offer.is_empty()
 	if not offer.is_empty():

@@ -6,9 +6,15 @@ What plays, and when:
 - From bridge events: javelin throw, hit, kill (plus rubble for a building), Standard planted/lost, hero down/respawn, unit sown (horn), match over fanfare, mine claimed, shrine bell, objective done, war cry, god powers (smite thunder, earthquake rumble, flies for Plague, rushing water for a loosed river, a roar for Rouse Beasts, a bellow for waking the Minotaur, Daimon chime, a shimmer for the rest), shop/port/goods coins, shop looted alarm, projectile launch/land, melee swish.
 - From watching the world: a beast hurt / dying / first appearing, a Daimon arriving, a beacon being lit, the Spartan's own footsteps (from `local`), and a quiet wind bed that loops.
 - The Labyrinth's Minotaur is heard: hoofbeats while it walks, quicker when it hunts, and a bellow as it catches the scent.
+- A tower's bolt has its own heavy string, apart from a Ballista's; the Hydra's fire leaves with a crackling rush and bursts where it lands; the Minotaur breaking a wall is stone cracking and blocks tumbling.
+- World events open with their own sound after the horn: pigs squealing (Circe, with grunts from the pigs near you while it lasts), snakes (the Gorgon, and a grinding when her eye opens and turns people to stone), hollow voices and bones (the dead, who also rattle instead of growling), a reed pipe (the revel), fire catching (wildfire, then a crackling bed), a wind with a whistle (winter, then a blizzard bed). The rivers breaking out rush.
+- A great work taken up and finished (slow drums; a gong and horns), the cities' shared pact met or missed.
+- Raw adamantium and the sacred fire, only for the side the news is for: ore struck, the anvil when a bar is made, a ship's conch, the fire catching and going out, two low strokes for a loss.
 - From command results: a soft tick on success, a buzz on refusal.
 
 Distance: a sound with a position gets quieter with distance from the listener (the camera for the shooter, the ground under the screen centre for the strategy views) and is dropped beyond 160 m. Interface sounds have no position.
+
+Crowds: one sound never starts twice within 45 ms, and the big ones (tower, fireball, wall, anvil, fire, grunts) have longer gaps; announcements leave 2 s between them.
 
 Controls: F8 mute, F9 quieter, F10 louder. Set `GORGO_SFX_LOG=1` to print every sound played (stderr).
 

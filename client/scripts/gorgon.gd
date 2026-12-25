@@ -51,9 +51,9 @@ func _process(dt: float) -> void:
 		if int(row[1]) == WORLD_EVENT and int(row[5]) == KIND:
 			now = int(row[4])
 	if now == 1 and eye != 1:
-		Sfx.play("daimon", null, -2.0)
+		Sfx.play("gorgon", null, -2.0)
 	elif now == 2 and eye != 2:
-		Sfx.play("quake", null, -4.0)
+		Sfx.play("petrify", null, -2.0)
 	eye = now
 	var me: Array = Net.local_hero()
 	stoned = me.size() > 7 and (int(me[7]) & HERO_STONE) != 0
