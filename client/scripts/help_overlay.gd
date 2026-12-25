@@ -15,6 +15,7 @@ const SPARTA := {
 		["Left click", "Use your weapon; thrown ones arc, so aim a little high"],
 		["Right click / Shift", "Bash (in mid-air it dashes you forward); hold to block, raise just in time to send shots back"],
 		["Tab", "Next weapon you own"],
+		["R (hold)", "Apollo's golden arrow: it points where a pact or event sends you, else to a trade post"],
 		["E", "Plant a Standard (two at most, 20 m apart)"],
 		["F", "Go in or out of the Labyrinth at a gate"],
 		["Q", "War cry (roots Thebans near you)"],

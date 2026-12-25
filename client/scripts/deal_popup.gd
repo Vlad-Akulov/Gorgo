@@ -5,11 +5,12 @@ extends CanvasLayer
 ## Rows: objective kind 9 = [id, 9, seat, pact_id, time_left_pct, state, done]; state 0 offered, 1 under way, 2 won, +4 = the Gods'.
 
 const IconButton := preload("res://scripts/ui/icon_button.gd")
+const Sites := preload("res://scripts/sites.gd")
 ## The words for a pact's terms. Tasks and boons number as PactTask and PactBoon in game/include/gorgo/game/gods.h.
 const TASKS := [  # [symbol, text]
 	["hounds", "Slay %d beasts or monsters"],
 	["swords", "Slay %d enemy soldiers"],
-	["offering", "Put out %d beacon(s)"],
+	["offering", "Put out %d watch-fire(s) (hold R to find one)"],
 	["maze", "Take %d treasure(s) in the Labyrinth (you are dropped in at once)"],
 	["queue", "Keep a beacon lit for %d s"],
 	["goods", "Deliver %d cargo"],
@@ -21,10 +22,10 @@ const TASKS := [  # [symbol, text]
 	["swords", "Lead %d Brutes (raised at a Pit, a bar of adamantium each) to the altar before Athens as a sacrifice"],
 	["moon", "Stand %d Pikemen together at the shrine marked on your map"],
 	["storm", "Lead %d hired blades to the shrine marked on your map, and give them up"],
-	["offering", "Stand at your great work's shrine (follow its marker) for %d seconds"],
+	["offering", "Stand at your great work's shrine for %d seconds (hold R to find it)"],
 	["temple", "Send Workers or Traders to the shrine marked on your map with %d Arms"],
 	["exchange", "Send your hired guards or cutthroats to the shrine marked on your map to hand over %d silver"],
-	["hounds", "Lay %d pelts at your great work's shrine (follow its marker)"]]
+	["hounds", "Lay %d pelts at your great work's shrine (hold R to find it)"]]
 const BOONS := [  # [symbol, name, text]
 	["bow", "Artemis' Hunt", "every shot looses %d more javelin or arrow, every cut is followed by another"],
 	["swords", "Ares' Wrath", "your blows and javelins do %d%% more damage"],
@@ -236,6 +237,10 @@ func _process(_dt: float) -> void:
 		words.insert(0, "%s  (%d s)\n%s\nFor the rest of the match %s.%s\nEnter takes it, \\ passes." % [p.name, left, body, p.boon, "\n" + why if why != "" else ""])
 	var spartan := int(Net.me_faction) == Net.FACTION_SPARTA
 	_words.visible = spartan and not words.is_empty() and Input.is_key_pressed(KEY_ALT)
+	if spartan:
+		for s: Dictionary in Sites.spartan(Net.world, Net.me_player):
+			if str(s.key).begins_with("work"):
+				words.append("The shrine is %s." % WorldEventsHud.whereabouts(s.at))
 	_words_text.text = "\n".join(words)
 
 

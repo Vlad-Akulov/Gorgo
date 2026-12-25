@@ -1,6 +1,8 @@
 extends Node3D
 ## The Spartan's first-person view: draws the replicated world, sends hero input.
 
+const Sites := preload("res://scripts/sites.gd")
+const GoldenArrow := preload("res://scripts/fps/golden_arrow.gd")
 const Construction := preload("res://scripts/construction.gd")
 const EYE_HEIGHT := 1.6
 const PIG_EYE := 0.75  # as a pig (circe.gd)
@@ -58,6 +60,8 @@ var _shop: ShopScreen
 var _money_label: Label  # in the top bar; SpartanHints fills it
 var _intro: IntroBanner
 var _viewmodel: Node3D
+var _arrow: GoldenArrow
+var _arrow_asked := false
 var _pig := false
 var _drunk := false
 var _entities: Dictionary = {}  # id -> {"node": Node3D, "target": Vector3, "yaw": float, "bar": MeshInstance3D, "max_hp": int}
@@ -224,6 +228,8 @@ func _build_world() -> void:
 		_vm_spear.add_child(jt)
 		_vm_spear_rest = PRIM_REST
 	_viewmodel.add_child(_vm_spear)
+	_arrow = GoldenArrow.new()
+	_viewmodel.add_child(_arrow)
 	_vm_shield = Models.instance("spartan_fp_shield")
 	if _vm_shield != null:
 		_vm_shield.name = "Shield"
@@ -265,6 +271,25 @@ func _hold_weapon() -> void:
 	_vm_spear.visible = _vm_other == null
 
 
+## R raises Apollo's arrow in the shield hand. A bash or block takes the hand back, and it lies still under the earth.
+func _hold_arrow(dt: float) -> void:
+	var asked := Input.is_key_pressed(KEY_R) and not UiKit.covered(get_tree())
+	var at := Vector2(_eye.x, _eye.z)
+	var below := MazeView.inside(at.x) or HadesView.inside(at.x)
+	var sought: Dictionary = Sites.sought(Net.world, Net.me_player, at) if asked and not below else {}
+	if asked and not _arrow_asked:
+		var said := "Apollo's arrow lies still down here" if below else ("Apollo's arrow finds nothing to seek" if sought.is_empty() else "Apollo's arrow seeks %s" % sought.name)
+		WorldEventsHud.answer(said)
+	_arrow_asked = asked
+	var up: bool = not sought.is_empty() and not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not Input.is_key_pressed(KEY_SHIFT)
+	var bearing := 0.0
+	if not sought.is_empty():
+		bearing = wrapf(((sought.at as Vector2) - at).angle() - _yaw, -PI, PI)
+	_arrow.point(up, bearing, dt)
+	if _vm_shield != null:
+		_vm_shield.visible = not _arrow.raised()
+
+
 ## Weight in the camera: a step in the run, a lean into a sidestep, a dip on landing that grows with the fall. It only
 ## moves the picture; where the Spartan is and where he aims stay the server's and the mouse's.
 func _body_feel(dt: float) -> void:
@@ -294,6 +319,7 @@ func _animate_viewmodel(dt: float) -> void:
 		return
 	_viewmodel.visible = true
 	_hold_weapon()
+	_hold_arrow(dt)
 	var hero: Array = Net.local_hero()
 	var spd := 0.0
 	var air := false

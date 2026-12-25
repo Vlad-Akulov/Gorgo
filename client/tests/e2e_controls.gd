@@ -898,8 +898,12 @@ func _test_sparta() -> void:
 		expect("%s moves" % OS.get_keycode_string(code), view._read_input()[moves[code][0]] == moves[code][1])
 		hold(code, false)
 	hold(KEY_R, true)
-	expect("R does nothing now", view._read_input()["b"] == 0)
+	expect("R sends nothing to the server", view._read_input()["b"] == 0)
+	await frames(20)
+	expect("R raises Apollo's arrow", view._arrow.raised())
 	hold(KEY_R, false)
+	await frames(20)
+	expect("letting go lowers it", not view._arrow.raised())
 	for code in bits:
 		hold(code, true)
 		expect("%s does its action" % OS.get_keycode_string(code), view._read_input()["b"] == bits[code])
