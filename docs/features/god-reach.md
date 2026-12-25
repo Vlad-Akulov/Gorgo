@@ -12,8 +12,8 @@ Every side: the Spartan, Thebes, Athens (with its Traders), the Merchants' carav
 | Market fever | dearer at the Exchange for whoever buys |
 
 **When a Giant may come** (`GodConfig`): only after 10 minutes, only while the leading side is at least 50 Kleos ahead of
-the next, one at a time, and not against the same side again within 5 minutes. Nothing limits what it may trample. The
-other powers have no such rule.
+the next, one at a time, and not against the same side again within 5 minutes. Its mark is never laid near the town of
+a side far behind (below), and it does not trample that side.
 
 **Giant: hunt** is aimed: it goes after whoever stands nearest the mark, and when that one falls, another of the same side.
 

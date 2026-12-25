@@ -18,6 +18,14 @@ note whatever feels wrong.
 
 ## New since you last played
 
+- **The Gods leave a side far behind alone** (40 Kleos behind and last, or under half the lead): no harmful power hurts
+  it or is aimed near its town ([who they reach](features/god-reach.md)). Tremors and the other disasters still hit everyone.
+- **Sounds** for the Standard arriving and falling, shrine blessings, riddle stones, old buildings, a fire put out,
+  Ares' altar and Hermes' race ([sound](features/sound.md)).
+- **Hermes' race** gives 0.3 s more for each stone.
+- **Rivers, raised rock and wildfire** go round the villages, watch-towers, fallen temples, the broken gate and the port.
+- **City and Corinth bots** contest Standards and the Spartan bot visits the newer Labyrinth rooms ([bots](features/seat-bots.md)).
+- **Screen:** messages down the middle stack instead of overlapping, and unit buttons no longer show only scraps of a soldier.
 - **Apollo's golden arrow:** hold **R** and it turns toward whatever you are sent to.
 - **The Standard** is now ordered at the shop, fetched and planted, and does more by a mine, a trade post or a town
   ([standards](features/standards.md)).
@@ -62,7 +70,7 @@ note whatever feels wrong.
   returns each time, charges three times and smashes through a wall to reach you. No map or waypoints down there.
 - **Athenian pikemen** replace the shield wall: long reach, no shield.
 - **Thebes and Athens** hold up to 40 people, and Thebes start with a second Sawmill. No city can be left with no way back.
-- **The Stomping Giant** only comes after 10 minutes, against a side 50 Kleos ahead.
+- **The Stomping Giant** only comes after 10 minutes, against a side 50 Kleos ahead, and never near the town of a side far behind.
 
 ## Numbers we are least sure of
 
@@ -194,7 +202,8 @@ Loaded carts, sacks on porters' backs, spears and logs at a Workshop: could you 
 
 ## Also new since the first version
 
-- A result card says who won, and a rematch starts clean.
+- A result card says who won and lists every side. It counts down to the next match and has one **Menu** button (change
+  side or quit). If the host closes the game, a card says so, and you rejoin by yourself if they host again.
 - **Space** looks where you are being attacked; double-click selects every unit of a kind.
 - The Spartan's death screen says what you dropped, and a Standard being torn down says so.
 - The Spartan's Standard is ordered at the shop, fetched at the dock and planted with E; foes take it by holding its ground, and with three standing only Sparta scores (docs/features/standards.md).

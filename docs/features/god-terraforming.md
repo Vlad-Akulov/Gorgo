@@ -22,3 +22,5 @@ Whoever is standing on a changed tile is set down beside it, and units plan thei
 
 Beasts go round a new crag or river. The optional `--monsters` roaming mode (not used by `tools/play`) keeps its own
 fixed routes and does not yet take reshaped ground into account.
+
+The Gods raise no crag and loose no river within 30 m of the buildings of a side that is far behind ([god-reach.md](god-reach.md)).
