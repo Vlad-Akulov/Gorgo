@@ -344,7 +344,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                 building = &b->second, tpos = building->pos, tradius = building->kind == BuildingKind::Standard ? kStandardRadius : kToothFieldRadius;
             }
             Unit* foe = nullptr;
-            if (auto o = units_.find(u.target); o != units_.end() && o->second.hp > 0 && hostile(u.owner, o->second.owner)) foe = &o->second, tpos = foe->pos, tradius = stats_of(foe->kind).radius;
+            if (auto o = units_.find(u.target); o != units_.end() && o->second.hp > 0 && hostile(u.owner, o->second.owner)) foe = &o->second, tpos = foe->pos, tradius = hit_radius(*foe);
             // While razing a yard, a defender close by comes first.
             if (building && building->kind != BuildingKind::Standard && u.repath_in <= 0) {
                 uint32_t t = 0;

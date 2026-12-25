@@ -289,7 +289,7 @@ void Sim::splash(Vec2 at, float radius, int damage, const WeaponDef& w, uint8_t 
     for (auto& [id, u] : units_) {
         if (u.hp <= 0 || id == except || friendly(owner, u.owner) || (thrown && shielded(u))) continue;
         const float d = distance(u.pos, at);
-        if (d > radius + stats_of(u.kind).radius) continue;
+        if (d > radius + hit_radius(u)) continue;
         const Vec2 away = d > 0.01f ? normalized(u.pos - at) : Vec2{1, 0};
         WeaponDef plain = w;
         plain.effect = w.effect == WeaponEffect::Whirl ? WeaponEffect::None : w.effect;
@@ -331,7 +331,7 @@ void Sim::swing_weapon(Hero& h, const WeaponDef& w) {
     };
     auto strike = [&](int amount) {
         for (auto& [id, u] : units_) {
-            if (u.hp <= 0 || friendly(h.owner, u.owner) || !in_arc(u.pos, stats_of(u.kind).radius)) continue;
+            if (u.hp <= 0 || friendly(h.owner, u.owner) || !in_arc(u.pos, hit_radius(u))) continue;
             const Vec2 away = normalized(u.pos - h.pos);
             // a swing guarded by a shield from the front: a sword is turned aside, a maul is not
             apply_weapon_hit(u, w, amount, full_circle ? away : dir, h.owner, w.base != WeaponBase::Maul);
@@ -449,10 +449,10 @@ void Sim::tick_projectiles(float dt) {
             }
             for (auto& [id, u] : units_) {
                 if (u.hp <= 0 || u.owner == p.owner || friendly(p.owner, u.owner)) continue;
-                const float r = stats_of(u.kind).radius + 0.3f;
+                const float r = hit_radius(u) + 0.3f;
                 // anywhere it has been in the last moment counts: the player aims at a slightly old picture
                 if (segment_distance(p.pos, u.seen, u.pos) > r) continue;
-                if (p.z - map_->ground_height(u.pos) > unit_height(u.kind)) continue;  // sailed over its head
+                if (p.z - map_->ground_height(u.pos) > (u.giant ? kGiantHeight : unit_height(u.kind))) continue;  // sailed over its head
                 if (std::find(p.passed.begin(), p.passed.end(), id) != p.passed.end()) continue;
                 int dmg = p.damage;
                 if (p.from_ground - map_->ground_height(u.pos) > kHighGround) dmg = dmg * kHighGroundPct / 100;
@@ -481,7 +481,7 @@ void Sim::tick_projectiles(float dt) {
             if (done) break;
             for (auto& [id, b] : beasts_) {
                 if (b.hp <= 0 || !beast_at_height(b, p.z - map_->ground_height(b.pos)) || segment_distance(p.pos, b.seen, b.pos) > beast_radius(b) + 0.3f) continue;
-                if (std::find(p.passed.begin(), p.passed.end(), id) != p.passed.end() || beast_dodges(b, p)) continue;
+                if (std::find(p.passed.begin(), p.passed.end(), id) != p.passed.end()) continue;
                 strike_beast(id, p.weapon, p.damage, flat, p.owner, b.kind == kHydra ? hydra_head_on_line(b, p, map_->ground_height(b.pos)) : -1);
                 hit_unit = id;  // (a burst on landing does not hit it twice)
                 p.passed.push_back(id);
@@ -497,7 +497,7 @@ void Sim::tick_projectiles(float dt) {
         }
         if (p.at_hero && p.shot == kFireCode && what != 6) {  // a fireball bursts over whatever stands where it comes down
             for (auto& [id, u] : units_)
-                if (u.hp > 0 && distance(u.pos, p.pos) <= kFireBurst + stats_of(u.kind).radius && p.z - map_->ground_height(u.pos) < 2.5f) damage_unit(u, kFireUnit, p.owner);
+                if (u.hp > 0 && distance(u.pos, p.pos) <= kFireBurst + hit_radius(u) && p.z - map_->ground_height(u.pos) < 2.5f) damage_unit(u, kFireUnit, p.owner);
         }
         if (!p.at_hero && p.weapon.effect == WeaponEffect::Whirl) splash(p.pos, kWhirlRadius, p.damage * kWhirlPct / 100, p.weapon, p.owner, hit_unit, true);
         if (!p.at_hero && blessed(p.owner, PactBoon::Thunder)) {  // Zeus' Javelins: a bolt where it lands, through any shield

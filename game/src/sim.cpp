@@ -934,7 +934,7 @@ void Sim::fire_javelin_dir(Hero& h, Vec2 dir, int damage_pct, const WeaponDef& w
         if (hit_t < best.t) best = {std::max(0.0f, hit_t), id, is_unit, is_beast, is_boss};
     };
     for (auto& [id, u] : units_)
-        if (u.hp > 0 && !friendly(h.owner, u.owner)) consider(id, u.pos, stats_of(u.kind).radius, true);
+        if (u.hp > 0 && !friendly(h.owner, u.owner)) consider(id, u.pos, hit_radius(u), true);
     for (auto& [id, b] : buildings_)
         if (b.hp > 0 && b.faction == Faction::Thebes && !friendly(h.owner, b.owner)) consider(id, b.pos, kToothFieldRadius, false);
 
@@ -969,7 +969,7 @@ void Sim::bash_hit(Hero& h) {
         if (u.hp <= 0 || friendly(h.owner, u.owner)) continue;
         const Vec2 v = u.pos - h.pos;
         const float d = length(v);
-        if (d > kBashReach + stats_of(u.kind).radius || dot(normalized(v), dir) < 0.35f) continue;
+        if (d > kBashReach + hit_radius(u) || dot(normalized(v), dir) < 0.35f) continue;
         u.pos = slide(u.pos, dir * kBashKnockback, stats_of(u.kind).radius);
         u.path.clear();
         if (is_spearman(u.kind)) {  // rammed: stunned and spun round, so its back is to the Spartan
