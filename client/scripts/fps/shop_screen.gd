@@ -145,6 +145,14 @@ func _input(event: InputEvent) -> void:
 	if k.keycode == KEY_ESCAPE or k.keycode == KEY_T:
 		close()
 		get_viewport().set_input_as_handled()
+	elif k.keycode >= KEY_1 and k.keycode <= KEY_9:  # the number in an upgrade tile's corner buys it, as a click does
+		var card := _body.find_child("Buy_%d" % (k.keycode - KEY_0), true, false) as IconButton
+		if card != null:
+			if card.disabled:
+				_note.text = str(card.about.call().why)
+			else:
+				card.pressed.emit()
+		get_viewport().set_input_as_handled()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

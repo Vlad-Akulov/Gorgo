@@ -19,7 +19,7 @@ const SPARTA := {
 		["E", "Plant the Standard you carry. Order one at the shop, fetch it at the dock; three up and only you score"],
 		["F", "Go in or out of the Labyrinth at a gate"],
 		["Q", "War cry (roots Thebans near you)"],
-		["T", "Trade: at the Exchange sell, buy upgrades and weapons with the mouse; posts, the dock and Traders buy goods"],
+		["T", "Trade: at the Exchange sell, buy upgrades (or the number on the tile) and weapons with the mouse; posts, the dock and Traders buy goods"],
 		["1-4 while fallen", "Stand up: home, port, Exchange, map edge"],
 		["` (left of 1)", "Relations: friend, neutral or enemy toward each faction"],
 		["Enter / \\", "Take or pass a pact (hold Alt to read pact and event icons)"],
