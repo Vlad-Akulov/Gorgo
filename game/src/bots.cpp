@@ -353,6 +353,7 @@ void Bot::answer_raid(Sim& sim, uint8_t player) {
     for (const auto& [id, from] : answerers_) {
         const Unit& u = sim.units().at(id);
         if (u.order == Unit::Order::Attack) continue;  // already at blows: a fresh order would only restart the swing
+        if (sim.burning(u.pos)) continue;              // flee_flames is getting them out: do not send them back in
         if (u.order != Unit::Order::AttackMove || distance(u.goal, go.target) > 3.0f) go.units.push_back(id);
     }
     if (!go.units.empty()) sim.command(player, go);
@@ -592,7 +593,7 @@ void Bot::thebes_escorts(Sim& sim, uint8_t player) {
         uint32_t near = 0;
         float best = 1e9f;
         for (const auto& [id, u] : sim.units()) {
-            if (u.owner != player || u.kind != UnitKind::Shieldwall || u.hp <= 0 || u.escort) continue;
+            if (u.owner != player || u.kind != UnitKind::Shieldwall || u.hp <= 0 || u.escort || answerers_.count(id)) continue;  // (not one sent after a raider)
             if (distance(u.pos, t.pos) < best) best = distance(u.pos, t.pos), near = id;
         }
         if (!near) return;
