@@ -299,7 +299,7 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
         if (s.cooldown <= 0 && !covered(sim, s.pos, player) && (!shrine || distance(s.pos, h.pos) < distance(shrine->pos, h.pos))) shrine = &s;
     if (shrine && distance(shrine->pos, h.pos) < 150.0f) return at(Errand::Shrine, shrine->pos, 2.0f, shrine->id), plan;
     for (const Site& s : sim.sites())  // the old altar's gift, when it is not far out of his way
-        if (s.kind == SiteKind::Ruin && s.rest <= 0 && distance(s.pos, h.pos) < 110.0f && !covered(sim, s.pos, player)) return at(Errand::Site, s.pos, 1.0f, s.id), plan;
+        if ((s.kind == SiteKind::Ruin ? s.rest <= 0 : s.kind == SiteKind::Tripod && s.view_left > 0) && distance(s.pos, h.pos) < 110.0f && !covered(sim, s.pos, player)) return at(Errand::Site, s.pos, 1.0f, s.id), plan;
     // 4. The riddle: the next stone in order.
     if (!sim.stones().empty() && sim.riddle_cooldown() <= 0) {
         int lit = 0;
@@ -441,6 +441,9 @@ void Bot::walk_maze(Sim& sim, uint8_t player, const Hero& h) {
         for (const Vec2& at : sight_->treasure) wanted.push_back({at, distance(at, h.pos)});
         for (const Vec2& at : sight_->vaults) wanted.push_back({at, distance(at, h.pos) * (p.adamant == 0 ? 0.6f : 1.2f)});
         if (sight_->exit_open) wanted.push_back({sight_->exit, distance(sight_->exit, h.pos)});
+        // Ares' altar once, while he is all but whole; Hermes' race whenever it is still to be won.
+        if (sight_->altar && h.hp * 10 >= sim.hero_max_hp(player) * 9) wanted.push_back({*sight_->altar, distance(*sight_->altar, h.pos) * 0.5f});
+        if (sight_->race) wanted.push_back({*sight_->race, sight_->racing ? 0.0f : distance(*sight_->race, h.pos) * 0.5f});  // a lit stone does not wait
     }
     Vec2 goal = gate->inside;
     if (!wanted.empty()) {
@@ -766,8 +769,10 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
             if (distance(at, h.pos) < best_spot && !covered(sim, at, player)) best_spot = distance(at, h.pos), goal = at;
         };
         for (const auto& [id, n] : sim.nodes()) consider(n.pos);
-        for (const TradePost& tp : sim.posts()) consider(tp.pos);
-        if (!chokes.empty()) consider(map.tile_center(chokes[0]->tx, chokes[0]->ty));
+        const bool by_mine = pact_wants(sim, player, PactTask::MineStandard);
+        if (!by_mine)
+            for (const TradePost& tp : sim.posts()) consider(tp.pos);
+        if (!by_mine && !chokes.empty()) consider(map.tile_center(chokes[0]->tx, chokes[0]->ty));
     }
     if (plan.kind != Errand::None) goal = plan.pos;
     goal = map.nearest_walkable(goal);

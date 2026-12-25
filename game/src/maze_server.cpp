@@ -250,6 +250,9 @@ MazeSight GameServer::maze_sight(uint32_t hero) const {
     const std::vector<Vec2> traps = maze_->traps();
     for (size_t i = 0; i < traps.size(); ++i) s.traps.push_back({traps[i], maze_->trap_phase(i), i >= MazeHost::kFireFrom});
     s.rooms = maze_haul(hero).rooms;
+    if (maze_->blood_given() == 0) s.altar = maze_->blood_pos();
+    s.racing = maze_->race_stone() >= 0;
+    if (!maze_->race_won()) s.race = s.racing ? maze_->stone_pos(maze_->race_stone()) : maze_->race_pos();
     return s;
 }
 
