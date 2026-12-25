@@ -30,7 +30,7 @@ const OTHER := [
 	["Supply ship → a city", "Corinth (Z X)", "100 silver: 4 Arms to Thebes or 6 timber to Athens, and 8 Kleos."],
 	["Caravan: Farm, Sawmill or post → Port", "Corinth (C, then right click)", "Buys at 1 silver, the port pays 3: no fee, double profit. A quarter slower than a Trader."],
 	["Hired blade → a city (I, Shift+I)", "Thebes, Athens", "The city pays Corinth 12 silver for a mercenary, 7 for a cutthroat. 4 more takes one of theirs (click it)."],
-	["Offering → Delphi (P)", "Thebes, Athens", "80 silver and 4 Arms (Thebes) or 3 timber (Athens) for 10 Kleos, once every 2 minutes."],
+	["Offering → Delphi (P)", "Thebes, Athens", "25 silver and 4 Arms (Thebes) or 3 timber (Athens) for 10 Kleos, once every 2 minutes."],
 ]
 const NOTES := [
 	"Corinth keeps 15% of every sale a city makes at the port or a post (it can set 7 to 30%), and 40% of what is paid at their counter (the Spartan's share is silver only: it earns them no Kleos).",

@@ -2243,7 +2243,7 @@ func make_offering() -> void:
 
 ## What an offering costs this city, in words.
 func offering_price() -> String:
-	return "80 Silver + %s" % ("3 timber" if athens else "4 Arms")
+	return "25 Silver + %s" % ("3 timber" if athens else "4 Arms")
 
 ## Why O would sign nothing now, "" if there is a pact to sign.
 func pact_why() -> String:
