@@ -714,3 +714,101 @@ TEST(zeus_javelins_burst_where_they_land) {
     CHECK_EQ(throw_one().second, 8);
     CHECK(t.sim.units().at(near).hp < hp);
 }
+
+TEST(apollos_plague_is_cured_only_at_a_friendly_strangers_hearth) {
+    Sim sim(load_map(), SimConfig{});
+    sim.add_player(Faction::Sparta, "s", false);
+    const uint8_t th = sim.add_player(Faction::Thebes, "t", false), at = sim.add_player(Faction::Athens, "a", false);
+    sim.begin_match();
+    const Vec2 home = sim.map().start("thebes"), host = sim.map().start("athens");
+    std::vector<uint32_t> mine;
+    for (int i = 0; i < 9; ++i) mine.push_back(sim.spawn_unit_for_tests(th, UnitKind::Runner, home + Vec2{float(i % 3) * 2.0f, float(i / 3) * 2.0f + 6.0f}));
+    sim.start_world_event(WorldEventKind::ApolloPlague);
+    for (int i = 0; i < 12 * 60; ++i) sim.tick();
+    std::vector<uint32_t> sick;
+    for (const auto& [id, u] : sim.units())
+        if (u.owner == th && u.sick) sick.push_back(id);
+    CHECK(sick.size() >= 3);
+    const auto still = [&](uint32_t id) { return sim.units().at(id).sick; };
+    sim.tick();
+    CHECK(still(sick[0]));  // their own walls do nothing for them
+    Vec2 spot{};
+    uint8_t who = 255;
+    CHECK(!sim.hearth(th, home, spot, who));  // nobody holds them a friend yet
+    sim.teleport_unit(sick[0], sim.map().nearest_walkable(host + Vec2{6.0f, 6.0f}));
+    sim.tick();
+    CHECK(still(sick[0]));
+    CHECK(sim.set_stance(at, Faction::Thebes, Stance::Friendly) == CommandResult::Ok);
+    const int before = sim.kleos(Faction::Athens);
+    CHECK(sim.hearth(th, host, spot, who) && who == at);
+    sim.teleport_unit(sick[0], sim.map().nearest_walkable(spot + Vec2{6.0f, 0}));
+    sim.tick();
+    CHECK(!still(sick[0]));
+    CHECK(still(sick[1]));
+    CHECK(sim.kleos(Faction::Athens) > before);  // the host is paid
+    const int hp = sim.units().at(sick[1]).hp;
+    for (int i = 0; i < 3 * 60; ++i) sim.tick();
+    CHECK(sim.units().at(sick[1]).hp < hp);
+    (void)mine;
+    for (int i = 0; i < 70 * 60; ++i) sim.tick();
+    for (const auto& [id, u] : sim.units()) CHECK(!u.sick);
+}
+
+TEST(the_olympic_truce_holds_weapons_until_somebody_breaks_the_oath) {
+    Sim sim(load_map(), SimConfig{});
+    const uint8_t sp = sim.add_player(Faction::Sparta, "s", false);
+    const uint8_t th = sim.add_player(Faction::Thebes, "t", false), at = sim.add_player(Faction::Athens, "a", false);
+    sim.begin_match();
+    sim.set_stance(th, Faction::Athens, Stance::Enemy);
+    sim.set_stance(at, Faction::Thebes, Stance::Enemy);
+    sim.add_kleos_for_tests(Faction::Thebes, 50);
+    sim.start_world_event(WorldEventKind::OlympicTruce);
+    for (int i = 0; i < 10 * 60 + 5; ++i) sim.tick();
+    CHECK(sim.truce_on());
+    CHECK(sim.truce_holds(th, at) && !sim.at_arms(th, at) && sim.hostile(th, at));
+    const Vec2 mid = sim.map().nearest_walkable(sim.map().start("thebes") + Vec2{0, 40.0f});
+    const uint32_t a = sim.spawn_unit_for_tests(th, UnitKind::Runner, mid);
+    const uint32_t b = sim.spawn_unit_for_tests(at, UnitKind::Runner, sim.map().nearest_walkable(mid + Vec2{3.0f, 0}));
+    for (int i = 0; i < 3 * 60; ++i) sim.tick();
+    const int hp_a = sim.units().at(a).hp, hp_b = sim.units().at(b).hp;
+    for (int i = 0; i < 5 * 60; ++i) sim.tick();
+    CHECK_EQ(sim.units().at(a).hp, hp_a);  // enemies side by side, and nobody strikes
+    CHECK_EQ(sim.units().at(b).hp, hp_b);
+    const int thebes = sim.kleos(Faction::Thebes), athens = sim.kleos(Faction::Athens);
+    Command c;
+    c.type = Command::Type::AttackMove;  // an order onto him is an attack on him
+    c.units = {a};
+    c.target = sim.units().at(b).pos;
+    CHECK(sim.command(th, c) == CommandResult::Ok);
+    for (int i = 0; i < 3 * 60 && sim.truce_holds(th, at); ++i) sim.tick();
+    CHECK(!sim.truce_holds(th, at));
+    CHECK_EQ(sim.kleos(Faction::Thebes), thebes - 20);
+    CHECK_EQ(sim.kleos(Faction::Athens), athens + 20);
+    CHECK(sim.truce_holds(at, sp));  // the others still have their peace
+    for (int i = 0; i < 70 * 60; ++i) sim.tick();
+    CHECK(!sim.truce_on());
+    CHECK(sim.kleos(Faction::Athens) >= athens + 20 + 15);  // and are paid for keeping it
+}
+
+TEST(bots_open_their_hearths_and_walk_their_sick_to_one) {
+    Sim sim(load_map(), SimConfig{});
+    sim.add_player(Faction::Sparta, "s", false);
+    const uint8_t th = sim.add_player(Faction::Thebes, "t", true), at = sim.add_player(Faction::Athens, "a", true);
+    sim.begin_match();
+    for (int i = 0; i < 9; ++i) sim.spawn_unit_for_tests(th, UnitKind::Runner, sim.map().start("thebes") + Vec2{float(i % 3) * 2.0f, float(i / 3) * 2.0f + 6.0f});
+    Bot bt(0), ba(0);
+    sim.start_world_event(WorldEventKind::ApolloPlague);
+    int sickened = 0;
+    for (int i = 0; i < 70 * 60; ++i) {
+        bt.think(sim, th), ba.think(sim, at), sim.tick();
+        if (i == 11 * 60)
+            for (const auto& [id, u] : sim.units()) sickened += u.owner == th && u.sick;
+    }
+    CHECK(sickened > 0);
+    CHECK(sim.friendly(at, th));
+    int left = 0;
+    for (const auto& [id, u] : sim.units()) left += u.owner == th && u.sick;
+    CHECK_EQ(left, 0);
+    for (int i = 0; i < 20 * 60; ++i) bt.think(sim, th), ba.think(sim, at), sim.tick();
+    CHECK(!sim.friendly(at, th));  // the hearth closes again
+}

@@ -218,7 +218,7 @@ bool Sim::trade_at(Unit& u, uint32_t id) {
             if (caravan) u.turned_away = false;
             if (caravan) {  // Corinth's own caravan: no fee, double the margin, and the margin counts toward their Deed
                 const int margin = std::max(0, t.port_bronze - t.post_buy_price);
-                const int pay = sale_pay(u.owner, load * (t.port_bronze + margin) * event_pct(WorldEventKind::MarketDay) / 100);
+                const int pay = sale_pay(u.owner, load * (t.port_bronze + margin) * sale_pct() / 100);
                 owner.bronze += double(pay);
                 if (u.grain) festival_sale(owner, u.cargo);
                 merchant_.earned += double(load * margin * 2);
@@ -241,7 +241,7 @@ bool Sim::trade_at(Unit& u, uint32_t id) {
                 if (tp.id == id) post = &tp;
             bool sold = false;
             if (u.cargo > 0 && u.from != id) {
-                const int pay = sale_pay(u.owner, u.cargo * post_price(u.from, post->pos) * event_pct(WorldEventKind::MarketDay) / 100);
+                const int pay = sale_pay(u.owner, u.cargo * post_price(u.from, post->pos) * sale_pct() / 100);
                 const int got = caravan ? pay : harbour_fee(pay, owner.faction);
                 owner.bronze += double(got);
                 if (!caravan) monopoly_cut(u.owner, got);

@@ -29,8 +29,10 @@ enum class WorldEventKind : uint8_t {
     DionysusRevel = 18,  // drunk: everyone staggers and swings at whoever is beside them, friend or foe
     Wildfire = 19,       // the forests burn: the fire spreads, and what burns is bare ground for the rest of the match
     BoreasWinter = 20,   // a killing cold: whoever is away from buildings, shrines and hearths freezes
+    ApolloPlague = 21,   // a sickness that only another faction's hearth cures, and only if they hold you a friend
+    OlympicTruce = 22,   // weapons hang and trade pays double: break the oath at a price
 };
-inline constexpr int kWorldEventKinds = 20;
+inline constexpr int kWorldEventKinds = 22;
 
 inline bool world_event_is_disaster(WorldEventKind k) { return int(k) >= int(WorldEventKind::PoseidonWrath); }
 
@@ -78,6 +80,17 @@ struct WorldEventConfig {
     float winter_s = 60.0f;
     float warm_building_m = 20.0f, warm_shrine_m = 14.0f;
     int cold_dps = 2;
+    float plague_warn_s = 10.0f;  // Apollo's plague
+    float plague_s = 70.0f;
+    int plague_one_in = 3;        // of each side's people, and every Spartan
+    int plague_dps = 2, plague_hero_dps = 1;
+    float cure_reach = 14.0f;     // metres from a friendly stranger's building
+    int cure_kleos = 1, cure_hero_kleos = 5;  // the host's reward
+    float truce_warn_s = 10.0f;   // the Olympic truce
+    float truce_s = 60.0f;
+    int truce_sale_pct = 200;     // sales at the port and the posts
+    int oath_kleos = 20;          // the breaker pays this to the first it strikes
+    int truce_kept_kleos = 15;    // at the end, to each side that kept it
     int cold_hero_dps = 1;       // he has 100: the whole winter in the open leaves him standing
     int cold_hero_pct = 70;      // the Spartan's pace in the cold
     int walls_arms = 6;          // Athens: Arms carried to the far shrine, and the walls rise

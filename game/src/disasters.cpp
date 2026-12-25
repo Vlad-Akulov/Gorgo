@@ -271,6 +271,110 @@ void Sim::tick_winter(WorldEvent& e, float dt) {
     }
 }
 
+// ---- Apollo's plague ----
+// One in three of every side's people, and the Spartan, waste away. Only another faction's hearth cures, and only while
+// its owner holds the sufferer a friend: a building of theirs, Corinth's counter, the Spartan's camp.
+
+bool Sim::hearth(uint8_t guest, Vec2 from, Vec2& at, uint8_t& host) const {
+    float best = 1e30f;
+    const auto offer = [&](Vec2 pos, uint8_t owner) {
+        if (owner != guest && friendly(owner, guest) && distance(pos, from) < best) best = distance(pos, from), at = pos, host = owner;
+    };
+    for (const auto& [id, b] : buildings_)
+        if (b.hp > 0 && b.build_left <= 0) offer(b.pos, b.owner);
+    for (const Player& p : players_) {
+        if (p.faction == Faction::Merchants && shop_.exists()) offer(shop_.pos, p.index);
+        if (p.faction == Faction::Sparta && map_->has_start("sparta")) offer(map_->start("sparta"), p.index);
+    }
+    return best < 1e30f;
+}
+
+void Sim::tick_plague(WorldEvent& e, float dt) {
+    const WorldEventConfig& c = config_.world_events;
+    if (e.total - e.left < c.plague_warn_s) return;
+    if (!e.claimed) {
+        e.claimed = true, plague_in_ = 1.0f;
+        int count[256] = {};
+        for (auto& [id, u] : units_)
+            if (u.hp > 0 && !u.giant && count[u.owner]++ % std::max(1, c.plague_one_in) == 0) u.sick = true;
+        for (auto& [id, h] : heroes_) h.sick = h.alive;
+        emit({Event::Type::WorldEvent, uint32_t(e.kind), 0, e.pos, {}, 3});
+    }
+    const bool bite = (plague_in_ -= dt) <= 0;
+    if (bite) plague_in_ = 1.0f;
+    const auto cured = [&](uint8_t guest, Vec2 at, int kleos) {
+        Vec2 spot{};
+        uint8_t host = 255;
+        if (!hearth(guest, at, spot, host) || distance(spot, at) > c.cure_reach) return false;
+        add_kleos(players_[host].faction, kleos, KleosFrom::Events);
+        return true;
+    };
+    for (auto& [id, u] : units_) {
+        if (!u.sick || u.hp <= 0) continue;
+        if (cured(u.owner, u.pos, c.cure_kleos)) u.sick = false;
+        else if (bite) damage_unit(u, c.plague_dps, 255);
+    }
+    for (auto& [id, h] : heroes_) {
+        if (!h.alive) h.sick = false;
+        if (!h.sick || in_maze(h.pos)) continue;
+        if (cured(h.owner, h.pos, c.cure_hero_kleos)) h.sick = false;
+        else if (bite && h.shield <= 0) damage_hero(h, c.plague_hero_dps, 0, false, 255);
+    }
+}
+
+// ---- The Olympic truce ----
+
+bool Sim::truce_on() const {
+    for (const WorldEvent& e : world_events_)
+        if (e.kind == WorldEventKind::OlympicTruce) return e.claimed;
+    return false;
+}
+
+bool Sim::truce_holds(uint8_t a, uint8_t b) const {
+    if (a >= players_.size() || b >= players_.size() || players_[a].faction == players_[b].faction || !truce_on()) return false;
+    return !(oath_broken_ & (1u << size_t(players_[a].faction))) && !(oath_broken_ & (1u << size_t(players_[b].faction)));
+}
+
+void Sim::tick_truce(WorldEvent& e) {
+    if (e.claimed || e.total - e.left < config_.world_events.truce_warn_s) return;
+    e.claimed = true;
+    // Whoever is at blows lets go; only a fresh order (or a javelin) breaks the oath from here on.
+    for (auto& [id, u] : units_) {
+        if (u.order != Unit::Order::Attack) continue;
+        if (units_.count(u.target) || heroes_.count(u.target) || buildings_.count(u.target)) u.order = Unit::Order::Idle, u.target = 0;
+    }
+    emit({Event::Type::WorldEvent, uint32_t(e.kind), 0, e.pos, {}, 3});
+}
+
+// The first blow of a side under the truce: it pays the one struck, and from now on it is fair game.
+void Sim::break_oath(uint8_t victim, uint8_t attacker) {
+    for (const WorldEvent& e : world_events_) {
+        if (e.kind != WorldEventKind::OlympicTruce || !e.claimed) continue;
+        const Faction who = players_[attacker].faction;
+        const uint16_t bit = uint16_t(1u << size_t(who));
+        // (what was already in the air when the truce began is forgiven)
+        if ((oath_broken_ & bit) || (oath_broken_ & (1u << size_t(players_[victim].faction))) || e.total - e.left < config_.world_events.truce_warn_s + 1.5f) return;
+        oath_broken_ |= bit;
+        const int owed = std::clamp(kleos(who), 0, config_.world_events.oath_kleos);
+        add_kleos(who, -owed, KleosFrom::Events);
+        add_kleos(players_[victim].faction, owed, KleosFrom::Events);
+        emit({Event::Type::WorldEvent, uint32_t(e.kind), uint32_t(who), e.pos, {}, 4});
+    }
+}
+
+void Sim::end_truce() {
+    uint16_t paid = 0;
+    for (const Player& p : players_) {
+        const uint16_t bit = uint16_t(1u << size_t(p.faction));
+        if (p.faction == Faction::Gods || (oath_broken_ & bit) || (paid & bit)) continue;
+        paid |= bit;
+        add_kleos(p.faction, config_.world_events.truce_kept_kleos, KleosFrom::Events);
+    }
+    oath_broken_ = 0;
+}
+
+int Sim::sale_pct() const { return event_pct(WorldEventKind::MarketDay) * (truce_on() ? config_.world_events.truce_sale_pct : 100) / 100; }
+
 // ---- Sisyphus: Corinth's hired blades cheat death ----
 
 void Sim::cheat_death(const Unit& u) {

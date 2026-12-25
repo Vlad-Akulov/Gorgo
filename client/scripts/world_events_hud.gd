@@ -7,14 +7,16 @@ const NAMES := {
 	1: "WOLF PACK", 2: "FALLEN STAR", 3: "FESTIVAL OF THE GODS", 5: "SEA STORM",
 	6: "DOWNPOUR", 8: "FAIR AT THE PORT", 10: "BLOOD MOON",
 	12: "FAVOR OF OLYMPUS", 13: "TREMORS", 14: "POSEIDON'S WRATH", 15: "CIRCE'S DRAUGHT", 16: "THE GORGON'S GAZE", 17: "THE RESTLESS DEAD", 18: "DIONYSUS' REVEL", 19: "PROMETHEUS' FIRE", 20: "BOREAS' WINTER",
+	21: "APOLLO'S PLAGUE", 22: "THE OLYMPIC TRUCE",
 }
 const IconButton := preload("res://scripts/ui/icon_button.gd")
-const SYMBOLS := {1: "hounds", 2: "comet", 3: "offering", 5: "storm", 6: "rain", 8: "exchange", 10: "moon", 12: "temple", 13: "quake", 14: "storm", 15: "hounds", 16: "moon", 17: "swords", 18: "grain", 19: "comet", 20: "storm"}
+const SYMBOLS := {1: "hounds", 2: "comet", 3: "offering", 5: "storm", 6: "rain", 8: "exchange", 10: "moon", 12: "temple", 13: "quake", 14: "storm", 15: "hounds", 16: "moon", 17: "swords", 18: "grain", 19: "comet", 20: "storm", 21: "temple", 22: "offering"}
 const COLORS := {
 	1: Color(1.0, 0.45, 0.35), 2: Color(0.55, 0.9, 1.0), 3: Color(1.0, 0.85, 0.4), 5: Color(0.6, 0.7, 1.0),
 	6: Color(0.55, 0.75, 0.95), 8: Color(1.0, 0.9, 0.55), 10: Color(1.0, 0.3, 0.3),
 	12: Color(0.85, 0.75, 1.0), 13: Color(0.8, 0.65, 0.45), 14: Color(0.35, 0.65, 1.0),
 	15: Color(1.0, 0.6, 0.75), 16: Color(0.75, 0.9, 0.35), 17: Color(0.82, 0.86, 0.8), 18: Color(0.85, 0.45, 0.9), 19: Color(1.0, 0.55, 0.15), 20: Color(0.75, 0.9, 1.0),
+	21: Color(0.7, 0.85, 0.3), 22: Color(0.95, 0.95, 0.8),
 }
 const WHAT := {
 	1: "Wolves have come down on the open country.",
@@ -33,6 +35,8 @@ const WHAT := {
 	18: "Dionysus pours for everyone: in ten seconds all are drunk for forty-five, staggering and swinging at whoever stands beside them, friend or foe.",
 	19: "Fire has been stolen: in ten seconds the woods catch. It spreads, sparks fly near your people, and what burns is bare for the rest of the match.",
 	20: "The north wind is coming: in twelve seconds, whoever is away from a building or a shrine freezes, for a minute.",
+	21: "Apollo's arrows carry sickness: in ten seconds one in three of every side, and the Spartan, begin to waste away. Only another faction cures them, at a building of theirs (or Corinth's counter, or the Spartan's camp), and only while that faction holds you a friend (` sets it). The host earns Kleos.",
+	22: "The Games: in ten seconds every weapon hangs for a minute and sales at the port and the posts pay double. Nothing attacks on its own. Whoever strikes anyway pays Kleos to the struck and loses the protection; those who keep the oath are rewarded at the end.",
 }
 ## What each kind of seat can do about it: [Spartan seats, Thebes, anyone else (Merchants, spectators), Athens].
 const TIPS := {
@@ -52,11 +56,13 @@ const TIPS := {
 	18: ["Your feet wander. Their soldiers are beating each other: a good time to pick off the hurt.", "Spread your people out: only those standing apart are safe.", "Spread your guards out: only those standing apart are safe.", "Spread your people out: only those standing apart are safe."],
 	19: ["Watch where you step. The woods you hid in will be gone.", "Move your people off any burning ground, and off the woods.", "Keep your caravans out of the woods.", "Move your people off any burning ground, and off the woods."],
 	20: ["Stay by a shrine or a building until it passes.", "Bring your people home, or to a shrine, before it strikes.", "Bring your caravans and guards to the counter or a shrine.", "Bring your people home, or to a shrine, before it strikes."],
+	21: ["If you sicken, find a faction that holds you a friend and stand by their building.", "Make a friend (`), then walk your sick (tinted green) to their building. Theirs may come to yours.", "Make a friend (`), then walk your sick (tinted green) to their building, or host theirs at your counter.", "Make a friend (`), then walk your sick (tinted green) to their building. Theirs may come to yours."],
+	22: ["Sell while it pays double. A javelin now costs you Kleos, and frees every hand against you.", "Run every Trader you have. An attack order breaks the oath: worth it only for something big.", "Run your caravans: everything pays double. An attack order breaks the oath.", "Run every Trader you have. An attack order breaks the oath: worth it only for something big."],
 }
 
 var active := 0  # the kind of the event now running, 0 = none
 const SIDES := {1: "Sparta", 2: "Thebes", 5: "Corinth", 8: "Athens"}
-const BEGUN := {18: "The revel has begun: keep clear of one another", 19: "The woods are burning: keep off the flames", 20: "The cold has come: stay by a building or a shrine"}
+const BEGUN := {18: "The revel has begun: keep clear of one another", 19: "The woods are burning: keep off the flames", 20: "The cold has come: stay by a building or a shrine", 21: "The sickness is here: seek a friend's hearth", 22: "The truce holds: weapons hang, and trade pays double"}
 var _ambience: CanvasLayer  # its weather and light (event_ambience.gd)
 var _banner: VBoxContainer
 var _fires: Label  # the standing line while all the watch-fires burn
@@ -196,6 +202,9 @@ func _on_event(ev: Variant) -> void:
 				_say("The rivers have broken out: cross at the fords", COLORS[kind], URGENT)
 		1:
 			_ambience.opening(kind)
+		4:  # the oath of the truce is broken (`b`: by whom)
+			_say("%s broke the truce" % str(SIDES.get(int(ev.get("b", 0)), "")), Color(1.0, 0.35, 0.3), URGENT)
+			Sfx.play("oathbreak", null, -1.0)
 		3 when kind == 15:
 			_say("You are a pig. RUN", COLORS[kind], URGENT)
 		3 when kind in BEGUN:  # its warning is over (nobody has taken anything)

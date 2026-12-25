@@ -340,6 +340,7 @@ struct Unit {
     float hurt = 0;
     float stun = 0;            // seconds left stunned by a war cry: no moving, no attacking
     float stone = 0;           // seconds left as stone (Gorgon's gaze)
+    bool sick = false;         // Apollo's plague
     bool giant = false;        // one of Corinth's Cyclopes
     bool sown = false;         // came up from Dragon's Teeth: paid nothing for
     float swing = 0;           // drunk: seconds to its next blow at a neighbour
@@ -399,6 +400,7 @@ struct Projectile {
 struct Hero {
     bool freezing = false;     // out in Boreas' cold
     float stone = 0;           // seconds left as stone (Gorgon's gaze)
+    bool sick = false;         // Apollo's plague
     uint32_t id = 0;
     uint8_t owner = 0;
     Vec2 pos, vel;
@@ -568,6 +570,12 @@ public:
     Stance stance(uint8_t from, Faction to) const;
     bool hostile(uint8_t from, uint8_t to) const;   // `from` holds `to` an enemy: attacked on sight
     bool friendly(uint8_t from, uint8_t to) const;  // ...a friend: never attacked, never hurt
+    // The Olympic truce (world_events.h): while it holds between two sides, nobody's weapons go to them on their own.
+    bool truce_on() const;
+    bool truce_holds(uint8_t a, uint8_t b) const;
+    bool at_arms(uint8_t from, uint8_t to) const { return hostile(from, to) && !truce_holds(from, to); }  // may be attacked unbidden
+    // Apollo's plague: the nearest place where `guest` would be cured (a friendly stranger's hearth), if there is one.
+    bool hearth(uint8_t guest, Vec2 from, Vec2& at, uint8_t& host) const;
     bool trade_open(Faction a, Faction b) const;    // neither side holds the other an enemy
     // A city friendly to the Spartan pays him the safe-passage price for what he brings.
     bool offers_conduct(uint8_t city) const;
@@ -1117,6 +1125,13 @@ private:
     bool hit_beast(uint32_t id, int damage, uint8_t attacker, int head = -1);
     void pay_spartan(uint8_t player, int drachma, int kleos, KleosFrom from = KleosFrom::Deeds);
     void event_won(struct WorldEvent& e, Faction side);  // counts an event once for each side it paid
+    void tick_plague(struct WorldEvent& e, float dt);
+    void tick_truce(struct WorldEvent& e);
+    void end_truce();
+    void break_oath(uint8_t victim, uint8_t attacker);
+    int sale_pct() const;          // what a sale at the port or a post pays just now, in percent
+    float plague_in_ = 0;
+    uint16_t oath_broken_ = 0;     // factions that broke the truce under way
     void tick_trade(float dt);
     void tick_beacons(float dt);
 

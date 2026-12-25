@@ -79,6 +79,7 @@ void Bot::think(Sim& sim, uint8_t player) {
     else if (p->faction == Faction::Merchants) think_merchants(sim, player);
     else if (p->faction == Faction::Athens) think_athens(sim, player);
     if (p->faction == Faction::Athens || p->faction == Faction::Merchants) break_fires(sim, player);
+    seek_cure(sim, player);
     flee_flames(sim, player);  // last: it overrides wherever anyone was being sent
 }
 
@@ -216,7 +217,7 @@ void Bot::hired_guard(Sim& sim, uint8_t player) {
 // A bot city is the Spartan's enemy, unless it is not ahead, can pay and has a use for what he carries: then it is his
 // friend, for the safe-passage price. A friend that he strikes takes it back for a while.
 void Bot::safe_passage(Sim& sim, uint8_t player) {
-    if (clock_ < next_conduct_) return;
+    if (clock_ < next_conduct_ || sim.world_event_active(WorldEventKind::ApolloPlague)) return;  // seek_cure holds them
     next_conduct_ = clock_ + 3.0;
     const Player& p = *sim.player(player);
     const Faction rival = p.faction == Faction::Thebes ? Faction::Athens : Faction::Thebes;
@@ -239,7 +240,7 @@ void Bot::safe_passage(Sim& sim, uint8_t player) {
 // A city that sees the other running away with the match makes war on it: its Traders become fair game and trade shuts.
 // It makes peace once the gap has closed. A war a person started with their own blows is left alone.
 void Bot::rivalry(Sim& sim, uint8_t player) {
-    if (clock_ < next_rivalry_) return;
+    if (clock_ < next_rivalry_ || sim.world_event_active(WorldEventKind::ApolloPlague)) return;
     next_rivalry_ = clock_ + 5.0;
     const Faction mine = sim.player(player)->faction;
     const Faction them = mine == Faction::Thebes ? Faction::Athens : Faction::Thebes;
@@ -287,6 +288,39 @@ void Bot::contest_event(Sim& sim, uint8_t player) {
     for (uint32_t id : star_squad_)
         if (distance(sim.units().at(id).pos, want->pos) > sim.config().world_events.star_radius * 0.6f) c.units.push_back(id);
     if (!c.units.empty()) sim.command(player, c);
+}
+
+// While the plague runs a bot offers its hearth to everyone but a runaway leader (the host is paid in Kleos, and can
+// hardly ask for help it will not give), and walks its sick to the nearest hearth open to them. Afterwards it goes back
+// to where it stood with each.
+void Bot::seek_cure(Sim& sim, uint8_t player) {
+    const Player& p = *sim.player(player);
+    if (!sim.world_event_active(WorldEventKind::ApolloPlague)) {
+        for (const auto& [faction, was] : before_plague_)
+            if (sim.stance(player, Faction(faction)) == Stance::Friendly) sim.set_stance(player, Faction(faction), was);
+        before_plague_.clear();
+        return;
+    }
+    if (clock_ < next_cure_ || p.faction == Faction::Gods) return;
+    next_cure_ = clock_ + 2.0;
+    for (size_t i = 0; i < sim.player_count(); ++i) {
+        const Faction f = sim.player(uint8_t(i))->faction;
+        if (f == p.faction || f == Faction::Gods || before_plague_.count(uint8_t(f)) || sim.stance(player, f) == Stance::Friendly) continue;
+        if (sim.kleos(f) > sim.kleos(p.faction) + 40) continue;
+        before_plague_[uint8_t(f)] = sim.stance(player, f);
+        sim.set_stance(player, f, Stance::Friendly);
+    }
+    for (const auto& [id, u] : sim.units()) {
+        Vec2 at{};
+        uint8_t host = 255;
+        if (u.owner != player || !u.sick || u.hp <= 0 || !sim.hearth(player, u.pos, at, host)) continue;
+        if ((u.order == Unit::Order::Move) && distance(u.goal, at) < 8.0f) continue;
+        Command c;
+        c.type = Command::Type::Move;
+        c.units = {id};
+        c.target = sim.map().nearest_walkable(at + normalized(u.pos - at) * 5.0f);
+        sim.command(player, c);
+    }
 }
 
 // A javelin reaches further than a tower, so a building struck from outside the tower's reach needs somebody to walk out.
@@ -508,7 +542,7 @@ void Bot::think_athens(Sim& sim, uint8_t player) {
     // Defend: hoplites go for a hero near anything of ours, otherwise stand by the workshop.
     const Hero* hero = nullptr;
     for (const auto& [id, h] : sim.heroes())
-        if (h.alive && distance(h.pos, base) < 70.0f) hero = &h;
+        if (h.alive && !sim.truce_holds(player, h.owner) && distance(h.pos, base) < 70.0f) hero = &h;
     // Every Trader walks with a pair of pikemen to see off raiders.
     std::map<uint32_t, int> walking;
     std::erase_if(hoplites, [&](uint32_t id) {
@@ -552,7 +586,7 @@ void Bot::thebes_doctrine(Sim& sim, uint8_t player) {
 // At war with Athens, two Runners go after a loaded cart: the one who cuts it down keeps the load.
 void Bot::thebes_raid(Sim& sim, uint8_t player) {
     uint32_t cart = 0;
-    if (sim.stance(player, Faction::Athens) == Stance::Enemy)
+    if (sim.stance(player, Faction::Athens) == Stance::Enemy && !sim.truce_on())
         for (const auto& [id, u] : sim.units())
             if (u.kind == UnitKind::Trader && u.hp > 0 && (u.cargo > 0 || u.timber > 0) && sim.player(u.owner)->faction == Faction::Athens) {
                 cart = id;
@@ -1838,6 +1872,10 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
         at(Errand::Shop, sim.shop().pos, t.shop_reach * 0.6f);
         return plan;
     }
+    // Apollo's plague: to a hearth that will have him.
+    if (Vec2 at_hearth{}; h.sick) {
+        if (uint8_t host = 255; sim.hearth(player, h.pos, at_hearth, host)) return at(Errand::Beacon, at_hearth, 8.0f, 1), plan;
+    }
     // Boreas: he waits it out by a fire.
     if (sim.wintering()) {
         const Vec2 fire = sim.shelter(player, h.pos);
@@ -1859,7 +1897,7 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
             if (id) return at(Errand::Beast, spot, 22.0f, id), plan;
         } else if (d.terms.task == PactTask::Soldiers) {  // the thinnest crowd within a walk: he does not stand against armies
             for (const auto& [uid, u] : sim.units())
-                if (u.hp > 0 && !sim.friendly(u.owner, h.owner) && !sim.shielded(u)) nearer(u.pos, uid);
+                if (u.hp > 0 && !sim.friendly(u.owner, h.owner) && !sim.truce_holds(h.owner, u.owner) && !sim.shielded(u)) nearer(u.pos, uid);
             if (id) return at(Errand::Raid, spot, 14.0f, id), plan;
         } else if (d.terms.task == PactTask::BloodPrice || (d.terms.task == PactTask::HidePelts && p.pelts > 0)) {
             return at(Errand::Beacon, sim.work_site(d.terms.task), 3.0f, 1), plan;
@@ -2228,7 +2266,7 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
     float best = 1e30f, best_score = 1e30f;
     int near_count = 0;
     for (const auto& [id, u] : sim.units()) {
-        if (sim.friendly(u.owner, h.owner)) continue;  // friends: leave them be
+        if (sim.friendly(u.owner, h.owner) || sim.truce_holds(h.owner, u.owner)) continue;  // friends and the truce: leave them be
         const float d = distance(u.pos, h.pos);
         if (d < 12.0f) ++near_count;
         if (d > 40.0f) continue;
@@ -2246,13 +2284,14 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
     }
 
     plan_raid(sim, player, h);
+    if (sim.truce_on()) raid_ = {};
 
     // A tower that has him in sight leads its shots. He stays only while he is fresh and has something in the open to cut
     // down; else he gets out, never on a straight line for long.
     {
         Vec2 away{0, 0};
         for (const auto& [id, b] : sim.buildings()) {
-            if (b.kind != BuildingKind::Tower || b.hp <= 0 || b.build_left > 0 || !sim.hostile(b.owner, player)) continue;
+            if (b.kind != BuildingKind::Tower || b.hp <= 0 || b.build_left > 0 || !sim.at_arms(b.owner, player)) continue;
             const float d = distance(b.pos, h.pos);
             if (d < sim.config().tower.range + 2.0f && d > 0.1f && map.ray_distance(b.pos, normalized(h.pos - b.pos), d) >= d - 0.5f)
                 away = away + normalized(h.pos - b.pos);

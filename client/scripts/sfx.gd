@@ -24,7 +24,7 @@ var _rng := RandomNumberGenerator.new()
 var _ambience: AudioStreamPlayer
 var _last_play: Dictionary = {}   # name -> msec, so a crowd cannot stack one sound 50 times in a frame
 var _chimed := -100000            # msec of the last announcement sound
-const CHIMES := ["event_horn", "triumph", "gong", "daimon", "godpower", "bell", "great_begun", "great_done"]
+const CHIMES := ["event_horn", "triumph", "gong", "daimon", "godpower", "bell", "great_begun", "great_done", "oathbreak"]
 const CHIME_GAP_MS := 2000
 const GAP_MS := 45  # the least time between two of one sound; longer for the big ones below, so a crowd of them stays a sound
 const GAPS := {"tower": 130, "fireball": 150, "fireburst": 180, "wallbreak": 400, "anvil": 800, "ignite": 800, "snuff": 800, "ore": 600, "ship": 1500, "loss": 800, "oink": 250}
@@ -953,6 +953,26 @@ func _build(name: String) -> AudioStreamWAV:
 				var t := float(i) / RATE
 				b[i] *= 0.6 + 0.3 * sin(TAU * t / 3.0) + 0.1 * sin(TAU * t / 1.5 + 2.0)
 			return _wav(b, true)
+		"plague":    # a sour low drone, and people coughing
+			b = _buf(2.4)
+			_tone(b, 0.0, 2.3, 73.0, 69.0, 0.35, 1, 0.6)
+			_tone(b, 0.0, 2.3, 104.0, 97.0, 0.2, 1, 0.7)
+			for i in [0.35, 0.55, 1.25, 1.75, 1.92]:
+				_noise(b, i, 0.13, 0.7, 0.25, 25.0, 0.01)
+				_tone(b, i, 0.1, 210.0, 120.0, 0.25, 1, 20.0)
+		"truce":     # the Games proclaimed: three clear pipes over a struck bronze
+			b = _buf(2.2)
+			var peace := [392.0, 494.0, 587.0]
+			for i in peace.size():
+				_tone(b, 0.28 * i, 1.8 - 0.28 * i, peace[i], peace[i], 0.2, 1, 1.3)
+			_bell(b, 0.0, 294.0, 0.3, 2.5)
+			_bell(b, 0.84, 784.0, 0.2, 3.0)
+		"oathbreak":  # a cracked gong, and a harsh horn
+			b = _buf(1.6)
+			_bell(b, 0.0, 147.0, 0.55, 3.0)
+			_bell(b, 0.0, 156.0, 0.5, 3.2)
+			_noise(b, 0.0, 0.2, 0.6, 0.6, 18.0, 0.0)
+			_tone(b, 0.15, 0.8, 233.0, 175.0, 0.35, 2, 2.5)
 		"wind":      # a loopable bed: slow-moving low noise
 			b = _buf(6.0)
 			_noise(b, 0.0, 6.0, 0.7, 0.03, 0.0, 0.0)

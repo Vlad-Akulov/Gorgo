@@ -103,7 +103,7 @@ bool Sim::argo_provisions(bool consume) {
 int Sim::city_port_sale(uint8_t player, int load, bool grain) {
     Player& owner = players_[player];
     const bool athenian_grain = grain && owner.faction == Faction::Athens;
-    const int pay = load * config_.trade.port_bronze * (athenian_grain ? 100 + config_.athens.port_bonus_pct : 100) / 100 * event_pct(WorldEventKind::MarketDay) / 100;
+    const int pay = load * config_.trade.port_bronze * (athenian_grain ? 100 + config_.athens.port_bonus_pct : 100) / 100 * sale_pct() / 100;
     const int got = harbour_fee(sale_pay(player, pay), owner.faction);
     owner.bronze += double(got);
     monopoly_cut(player, got);

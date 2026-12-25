@@ -351,7 +351,7 @@ void GameServer::publish() {
         s.hp = uint16_t(std::max(0, u.hp));
         s.heading = uint8_t(int(std::lround((u.heading < 0 ? u.heading + 6.2831853f : u.heading) * (255.0f / 6.2831853f))) & 0xFF);
         s.kind = uint8_t(u.kind);
-        s.faction = uint8_t(Faction::Thebes);
+        s.faction = uint8_t(uint8_t(Faction::Thebes) | (u.sick ? kUnitSickBit : 0));
         s.flags = (u.hurt > 0 ? kFlagHurt : 0) | (u.moving ? kFlagMoving : 0) | (u.cargo > 0 || u.timber > 0 || u.ore || u.bar || u.fire > 0 ? kFlagLoaded : 0) | (u.order == Unit::Order::Attack && u.cooldown > 0 ? kFlagAttacking : 0) | (u.windup > 0 ? kFlagWindup : 0) |
                   (u.order == Unit::Order::Attack && u.cooldown > 0 && u.cooldown <= kStrikeLead ? kFlagStrike : 0) |
                   (u.chill > 0 ? kFlagChilled : 0) | (u.burn > 0 ? kFlagBurning : 0);
@@ -386,7 +386,7 @@ void GameServer::publish() {
         // Ability cooldowns for the HUD: the war cry in the high nibble, 15 = just used, 0 = ready.
         const AbilityConfig& ab = config_.sim.abilities;
         const int cry = h.cry_cd > 0 ? std::clamp(int(std::ceil(h.cry_cd / ab.cry_cooldown_s * 15.0f)), 1, 15) : 0;
-        s.reserved = uint8_t(cry << 4);
+        s.reserved = uint8_t((cry << 4) | (h.sick ? kHeroSickBit : 0));
         s.pack(out);
         upsert(id, kTypeHero, buf, kHeroStateSize, h.pos, h.owner, Faction::Sparta);
     }
