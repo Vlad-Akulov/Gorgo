@@ -17,7 +17,18 @@ const HEAR_M := 160.0           # beyond this distance a sound is not played
 var enabled := true
 var master_db := -4.0
 
+## Every sound _build knows. They are all made on a worker thread as the game starts: made when first played, each
+## cost a frame 5 to 130 ms in the middle of a match (two seconds of work between them).
+const NAMES := ["throw", "hit", "kill", "hurt", "rattle", "screech", "snatch", "snarl", "mark", "trap_arm", "trap_spikes", "trap_fire", "sling", "ballista", "tock", "growl", "drum", "bird",
+	"cicada", "bash", "ready", "creak", "jump", "land", "clank", "twang", "heave", "crumble", "hoof", "bellow", "plant", "hammer", "gong", "thebes_select", "thebes_order", "athens_select",
+	"athens_order", "hero_down", "respawn", "palladium", "event_horn", "horn", "lament", "fanfare", "pick", "bell", "triumph", "roar", "shimmer", "omen", "thunder", "quake", "torrent",
+	"godpower", "coins", "alarm", "whoosh", "thud", "swish", "tick", "buzz", "beast_hurt", "beast_die", "beast_roar", "hydra_roar", "hydra_hiss", "hydra_sear", "hydra_regrow", "beacon_lit",
+	"step", "howl", "rain", "tower", "fireball", "fireburst", "wallbreak", "oink", "squeal", "gorgon", "petrify", "moan", "bones", "revel", "wildfire", "gale", "ore", "anvil", "ignite",
+	"snuff", "ship", "loss", "great_begun", "great_done", "crackle", "blizzard", "plague", "truce", "oathbreak", "wind"]
 var _cache: Dictionary = {}
+var _maker: Thread
+var _synth: Node
+var _stop_making := false
 var _players: Array = []
 var _next := 0
 var _rng := RandomNumberGenerator.new()
@@ -58,6 +69,23 @@ func _ready() -> void:
 	Net.event_received.connect(_on_event)
 	Net.command_result.connect(_on_command_result)
 	Net.world_updated.connect(_on_world)
+	_synth = (get_script() as GDScript).new()  # its own: the noise generator is not to be shared between threads
+	_synth._rng.seed = 90210
+	_maker = Thread.new()
+	_maker.start(_synth._make_all.bind(self), Thread.PRIORITY_LOW)
+
+
+## Runs on the worker thread, on a synthesiser that is in no tree: hands each sound back to the one that plays them.
+func _make_all(player: Node) -> void:
+	for n: String in NAMES:
+		if player._stop_making:
+			break
+		player._keep.call_deferred(n, _build(n))
+
+
+func _keep(name: String, s: AudioStreamWAV) -> void:
+	if not _cache.has(name):
+		_cache[name] = s
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -78,6 +106,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _exit_tree() -> void:  # quitting mid-sound: the streams would be listed as leaked
+	if _maker != null:
+		_stop_making = true
+		_maker.wait_to_finish()
+		_maker = null
+		_synth.free()
 	for p in _players + [_ambience]:
 		(p as AudioStreamPlayer).stop()
 		(p as AudioStreamPlayer).stream = null
