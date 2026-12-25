@@ -12,7 +12,7 @@ add_library(gorgo_game
     src/monsters.cpp
     src/sim.cpp
     src/units.cpp
-    src/trade.cpp src/standard.cpp src/holy.cpp
+    src/trade.cpp src/standard.cpp src/holy.cpp src/scenery.cpp
     src/world_events.cpp
     src/disasters.cpp
     src/great_works.cpp
@@ -97,6 +97,7 @@ if(GORGO_NET_TESTS)
         tests/test_maze.cpp
         tests/test_trade.cpp
         tests/test_holy.cpp
+        tests/test_scenery.cpp
         tests/test_world_events.cpp
         tests/test_port.cpp
         tests/test_hydra.cpp

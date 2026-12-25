@@ -187,6 +187,45 @@ struct Shrine {
     Favour god = Favour::Ares;
 };
 
+// ---- the old buildings strewn about the map (scenery.cpp) ----
+struct SceneryConfig {
+    float village_span = 40.0f;   // houses this near a watch-tower are its village
+    float door_radius = 5.0f;     // stepping this near a house calls on the village (the house itself is 2.3 m)
+    float village_rest_s = 180.0f;
+    int village_silver = 10;      // Corinth sell the villagers wares
+    float tower_radius = 4.5f;
+    float climb_s = 3.0f;
+    float view_s = 45.0f;
+    float tower_rest_s = 90.0f;
+    float view_m = 110.0f;        // what a city sees round a tower it has climbed
+    float spartan_view_m = 220.0f;
+    int tower_silver = 8;         // Corinth, instead of the view
+    float ruin_radius = 6.0f;
+    float ruin_rest_s = 240.0f;
+    int ruin_drachma = 40;        // Sparta
+    int ruin_wood = 10;           // Thebes
+    int ruin_silver = 12;         // Athens and Corinth
+    float gate_radius = 10.0f;    // between the broken columns at the pass
+    int gate_cut_pct = 25;        // harm to anyone standing there is cut by this
+};
+
+enum class SiteKind : uint8_t { Village = 0, Tower = 1, Ruin = 2 };
+inline constexpr uint8_t kNobody = 255;
+// The value of an Event::Type::SceneryFound: the SiteKind, and what was got above it.
+inline constexpr int scenery_value(SiteKind k, int got) { return int(k) | (got << 4); }
+
+struct Site {
+    uint32_t id = 0;
+    SiteKind kind = SiteKind::Village;
+    Vec2 pos;
+    std::vector<Vec2> doors;      // a village's houses
+    float rest = 0;               // seconds until it has something again
+    float climb = 0;              // a tower: seconds someone has been climbing
+    float view_left = 0;          // ... and seconds left of the view
+    uint8_t watcher = kNobody;    // ... whose it is
+    std::vector<uint32_t> on;     // who was there last tick: only stepping in counts
+};
+
 struct TradePost {
     uint32_t id = 0;
     Vec2 pos;

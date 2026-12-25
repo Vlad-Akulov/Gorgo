@@ -185,6 +185,12 @@ std::optional<GameMap> GameMap::load_file(const std::string& path, std::string* 
     std::ostringstream es;
     es << extra.rdbuf();
     const auto doc = Json::parse(es.str());
+    if (const Json* sites = doc ? doc->find("sites") : nullptr; sites && sites->as_array())
+        for (const Json& row : *sites->as_array()) {
+            const auto* c = row.as_array();
+            if (!c || c->size() != 3 || !(*c)[0].as_string() || !(*c)[1].as_number() || !(*c)[2].as_number()) continue;
+            map->add_landmark({*(*c)[0].as_string(), {float(*(*c)[1].as_number()), float(*(*c)[2].as_number())}});
+        }
     const Json* list = doc ? doc->find("solids") : nullptr;
     if (!list || !list->as_array()) return map;
     for (const Json& row : *list->as_array()) {

@@ -28,6 +28,7 @@ struct Rig {
     uint32_t hero = 0;
     static SimConfig cfg(SimConfig c, float match_s) {
         c.match_seconds = match_s;
+        c.scenery.gate_cut_pct = 0;  // the arena's pass is mid-field, where these blows land
         return c;
     }
     explicit Rig(float match_s = 900.0f, SimConfig c = SimConfig{}) : sim(arena(), cfg(c, match_s)) {

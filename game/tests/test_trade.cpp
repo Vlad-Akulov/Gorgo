@@ -26,6 +26,7 @@ SimConfig quick() {
     c.trade.shrine_capture_s = 2.0f;
     c.trade.shrine_cooldown_s = 10.0f;
     c.match_seconds = 600.0f;
+    c.scenery.gate_cut_pct = 0;  // the arena's pass is mid-field, where these blows land
     return c;
 }
 
