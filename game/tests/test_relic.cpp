@@ -158,3 +158,39 @@ TEST(relic_is_not_lifted_from_a_shrine_under_the_olympic_truce) {
     CHECK(r.sim.relic().bearer != thief);
     CHECK(r.sim.truce_holds(r.th, r.at));
 }
+
+TEST(relic_in_athens_nobody_picks_their_carts_or_walls) {
+    Rig r;
+    r.spartan_takes_it();
+    r.hero().pos = r.sim.shop().pos;
+    CHECK(r.give(Faction::Athens) == CommandResult::Ok);
+    r.hero().pos = r.sim.map().start("sparta");
+    CHECK(r.sim.set_stance(r.th, Faction::Athens, Stance::Enemy) == CommandResult::Ok);
+    // Open ground far from everyone: a Theban Runner with an Athenian cart beside it.
+    const Vec2 at = r.sim.relic().home;
+    const uint32_t cart = r.sim.spawn_unit_for_tests(r.at, UnitKind::Trader, at);
+    const uint32_t raider = r.sim.spawn_unit_for_tests(r.th, UnitKind::Runner, at + Vec2{1.5f, 0});
+    r.run(2.0);
+    CHECK_EQ(r.sim.units().at(cart).hp, stats_of(UnitKind::Trader).hp);
+    CHECK(r.sim.units().at(raider).order != Unit::Order::Attack);
+    Command c;  // sent at it by its player, it goes and stands, and the order is still its own
+    c.type = Command::Type::AttackMove;
+    c.units = {raider};
+    c.target = r.sim.units().at(cart).pos;
+    CHECK(r.sim.command(r.th, c) == CommandResult::Ok);
+    r.run(2.0);
+    CHECK_EQ(r.sim.units().at(cart).hp, stats_of(UnitKind::Trader).hp);
+    CHECK(r.sim.units().at(raider).target == cart);
+
+    const Building* yard = nullptr;  // and beside their walls, with nobody else about, it stands
+    for (const auto& [id, b] : r.sim.buildings())
+        if (b.owner == r.at && b.kind != BuildingKind::Tower) yard = &b;
+    CHECK(yard != nullptr);
+    const uint32_t idler = r.sim.spawn_unit_for_tests(r.th, UnitKind::Shieldwall, yard->pos + Vec2{3.5f, 0});
+    for (int i = 0; i < 60; ++i) {
+        r.sim.tick();
+        const auto it = r.sim.units().find(idler);
+        if (it == r.sim.units().end()) break;
+        CHECK(it->second.target != yard->id);
+    }
+}

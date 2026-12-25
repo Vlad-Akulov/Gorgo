@@ -941,6 +941,10 @@ public:
     Faction relic_side() const;  // whose it is, carried or enshrined (None: lying free)
     int relic_master() const;                     // the seat whose boon it is now (-1: nobody's)
     bool relic_blesses(uint8_t player) const { return relic_master() == int(player); }
+    // Athens with the relic: its buildings and carts cannot be harmed, so nobody who picks a target picks them.
+    bool sheltered(uint8_t owner) const { return owner < players_.size() && players_[owner].faction == Faction::Athens && relic_blesses(owner); }
+    bool untouchable(const Unit& u) const { return u.kind == UnitKind::Trader && sheltered(u.owner); }
+    bool untouchable(const Building& b) const { return sheltered(b.owner); }
     Vec2 relic_shrine_of(uint8_t player) const;   // where that city sets it down
     CommandResult give_relic(uint8_t player, Faction to, bool present);  // the Spartan hands it on at the counter
     const std::vector<Stone>& stones() const { return stones_; }

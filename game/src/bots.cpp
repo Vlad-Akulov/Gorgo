@@ -659,7 +659,7 @@ void Bot::thebes_raid(Sim& sim, uint8_t player) {
     uint32_t cart = 0;
     if (sim.stance(player, Faction::Athens) == Stance::Enemy && !sim.truce_on())
         for (const auto& [id, u] : sim.units())
-            if (u.kind == UnitKind::Trader && u.hp > 0 && (u.cargo > 0 || u.timber > 0) && sim.player(u.owner)->faction == Faction::Athens) {
+            if (u.kind == UnitKind::Trader && u.hp > 0 && !sim.untouchable(u) && (u.cargo > 0 || u.timber > 0) && sim.player(u.owner)->faction == Faction::Athens) {
                 cart = id;
                 break;
             }
@@ -1870,7 +1870,7 @@ void Bot::plan_raid(const Sim& sim, uint8_t player, const Hero& h) {
     if (raid_) {
         const auto it = sim.buildings().find(raid_);
         const bool over = it == sim.buildings().end() || it->second.hp <= 0 || clock_ > raid_until_ || h.hp * 100 < full * kRaidLeavePct ||
-                          spared(it->second.owner) || defenders(sim, it->second.pos, kRaidWatchM, it->second.owner) >= kRaidFlees;
+                          spared(it->second.owner) || sim.untouchable(it->second) || defenders(sim, it->second.pos, kRaidWatchM, it->second.owner) >= kRaidFlees;
         if (over) raid_ = 0, route_.clear(), raid_next_ = clock_ + kRaidRestS + 60.0 * double(unit(rng_));
         return;
     }
@@ -1881,7 +1881,7 @@ void Bot::plan_raid(const Sim& sim, uint8_t player, const Hero& h) {
     raid_next_ = clock_ + 10.0;  // nothing to be had now: look again shortly
     float best = 1e30f;
     for (const auto& [id, b] : sim.buildings()) {
-        if (b.hp <= 0 || b.faction != Faction::Thebes || b.kind == BuildingKind::Tower || spared(b.owner) || standing(b.owner) <= kRaidSpares) continue;
+        if (b.hp <= 0 || b.faction != Faction::Thebes || b.kind == BuildingKind::Tower || sim.untouchable(b) || spared(b.owner) || standing(b.owner) <= kRaidSpares) continue;
         const int guards = defenders(sim, b.pos, kRaidWatchM, b.owner);
         if (guards > kRaidMayStand) continue;
         // Shot from the spot with the fewest towers over it, as far back as a throw reaches well; one is the most he takes on.
@@ -2384,7 +2384,7 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
     float best = 1e30f, best_score = 1e30f;
     int near_count = 0;
     for (const auto& [id, u] : sim.units()) {
-        if (sim.friendly(u.owner, h.owner) || sim.truce_holds(h.owner, u.owner)) continue;  // friends and the truce: leave them be
+        if (sim.friendly(u.owner, h.owner) || sim.truce_holds(h.owner, u.owner) || sim.untouchable(u)) continue;  // friends, the truce and the sheltered: leave them be
         const float d = distance(u.pos, h.pos);
         if (d < 12.0f) ++near_count;
         if (d > 40.0f) continue;
