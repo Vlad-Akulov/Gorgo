@@ -2752,19 +2752,26 @@ func order_below(world: Vector2, attack: bool) -> void:
 	if ids.is_empty():
 		return
 	_voice("order")
-	net.send_command({"t": "cmd", "type": "attack_move" if attack else "move", "units": ids.slice(0, 64), "x": world.x, "y": world.y})
+	_send_to_units({"t": "cmd", "type": "attack_move" if attack else "move", "x": world.x, "y": world.y}, ids)
 
 func command(type: String, target: Vector2, then := false) -> void:
 	var ids := []
 	for id in selected:
-		if ents.has(id) and ids.size() < 64:
+		if ents.has(id):
 			ids.append(id)
 	if ids.is_empty() or net == null:
 		return
-	var order := {"t": "cmd", "type": type, "units": ids, "x": target.x, "y": target.y}
+	var order := {"t": "cmd", "type": type, "x": target.x, "y": target.y}
 	if then:
 		order["then"] = 1
-	net.send_command(order)
+	_send_to_units(order, ids)
+
+## One order takes 64 units (kMaxCommandUnits): a bigger army is sent it in parts, so that none of it is left behind.
+func _send_to_units(order: Dictionary, ids: Array) -> void:
+	for i in range(0, ids.size(), 64):
+		var part := order.duplicate()
+		part["units"] = ids.slice(i, i + 64)
+		net.send_command(part)
 
 var _disband_ms := -100000  # when Delete was first pressed
 var _disband_ids := []

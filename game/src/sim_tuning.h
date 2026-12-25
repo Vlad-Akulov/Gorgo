@@ -108,6 +108,10 @@ inline constexpr int kKleosStandardKill = 10;     // to whoever takes one down, 
 inline constexpr int kKleosToothFieldKill = 15;
 inline constexpr float kStandardKleosPeriod = 4.0f;
 inline constexpr size_t kMaxCommandUnits = 64;
+// Routes worked out in one tick, so that an army ordered at once does not hold the tick up: the rest get theirs in the
+// next few. One that has waited kPathWaitS is served whatever the count, so nobody is passed over for good.
+inline constexpr int kPathsPerTick = 32;
+inline constexpr float kPathWaitS = 0.15f;
 inline constexpr size_t kMaxQueuedInputs = 6;
 inline constexpr size_t kDrainAbove = 2;      // more waiting than this: apply an extra input now and then
 inline constexpr uint64_t kDrainEvery = 6;    // ... on every sixth tick, so at most about 17% faster than real time
