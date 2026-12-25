@@ -259,7 +259,7 @@ func _build_fire(at: Vector2, id: int) -> Node3D:
 ## Where a great work is under way (great_works.cpp): for the shrine, posts and a stack of timber that grows as it is
 ## brought; for the sacrifice, a stone altar whose fire grows with each Brute given.
 const WORK_KIND := 29
-const WOOD_TASK := 10
+const WOOD_TASK := 15  # PactTask::ShrineWood
 var _works := {}  # row id -> {root, pile, fire}
 
 
