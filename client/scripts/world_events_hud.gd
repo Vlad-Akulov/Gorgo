@@ -4,13 +4,13 @@ extends CanvasLayer
 ## middle of the view. The same text for every view, so it is an autoload.
 
 const NAMES := {
-	1: "WOLF PACK", 2: "FALLEN STAR", 3: "FESTIVAL OF THE GODS", 5: "SEA STORM",
-	6: "DOWNPOUR", 8: "FAIR AT THE PORT", 10: "BLOOD MOON",
-	12: "FAVOR OF OLYMPUS", 13: "TREMORS", 14: "POSEIDON'S WRATH", 15: "CIRCE'S DRAUGHT", 16: "THE GORGON'S GAZE", 17: "THE RESTLESS DEAD", 18: "DIONYSUS' REVEL", 19: "PROMETHEUS' FIRE", 20: "BOREAS' WINTER",
-	21: "APOLLO'S PLAGUE", 22: "THE OLYMPIC TRUCE",
+	1: "ARES' WOLF PACK", 2: "SELENE'S MOONSTONE", 3: "FESTIVAL OF HESTIA", 5: "POSEIDON'S STORM",
+	6: "ZEUS' DOWNPOUR", 8: "HERMES' FAIR", 10: "HECATE'S BLOOD MOON",
+	12: "THE HECATOMB", 13: "POSEIDON'S TREMORS", 14: "POSEIDON'S WRATH", 15: "CIRCE'S DRAUGHT", 16: "ATHENA'S GORGON", 17: "HADES' RESTLESS DEAD", 18: "DIONYSUS' REVEL", 19: "PROMETHEUS' FIRE", 20: "BOREAS' WINTER",
+	21: "APOLLO'S PLAGUE", 22: "ZEUS' OLYMPIC TRUCE",
 }
 const IconButton := preload("res://scripts/ui/icon_button.gd")
-const SYMBOLS := {1: "hounds", 2: "comet", 3: "offering", 5: "storm", 6: "rain", 8: "exchange", 10: "moon", 12: "temple", 13: "quake", 14: "storm", 15: "hounds", 16: "moon", 17: "swords", 18: "grain", 19: "comet", 20: "storm", 21: "temple", 22: "offering"}
+const SYMBOLS := {1: "hounds", 2: "moon", 3: "offering", 5: "storm", 6: "rain", 8: "exchange", 10: "moon", 12: "temple", 13: "quake", 14: "storm", 15: "hounds", 16: "moon", 17: "swords", 18: "grain", 19: "comet", 20: "storm", 21: "temple", 22: "offering"}
 const COLORS := {
 	1: Color(1.0, 0.45, 0.35), 2: Color(0.55, 0.9, 1.0), 3: Color(1.0, 0.85, 0.4), 5: Color(0.6, 0.7, 1.0),
 	6: Color(0.55, 0.75, 0.95), 8: Color(1.0, 0.9, 0.55), 10: Color(1.0, 0.3, 0.3),
@@ -19,24 +19,24 @@ const COLORS := {
 	21: Color(0.7, 0.85, 0.3), 22: Color(0.95, 0.95, 0.8),
 }
 const WHAT := {
-	1: "Wolves have come down on the open country.",
-	2: "A star has fallen; the crater holds a prize.",
-	3: "The shrines are blessed: they pay double.",
-	5: "A storm has shut the port: nothing sells there.",
-	6: "Heavy rain: troops and beasts wade, but not the Spartan.",
-	8: "A fair at the port: every sale there pays double.",
-	10: "A blood moon: beasts bite harder and pay a double bounty.",
-	12: "Olympus is generous: god powers cost half.",
-	13: "The earth shakes: watch for the marked ground and get out of it.",
+	1: "Ares looses his wolves on the open country.",
+	2: "A piece of Selene's moon, hard as adamant, has broken off and fallen; the crater holds a prize.",
+	3: "Hestia's feast: her hearth burns at every shrine, and they pay double.",
+	5: "Poseidon's storm has shut the port: nothing sells there.",
+	6: "Zeus sends rain: troops and beasts wade, but not the Spartan.",
+	8: "Hermes holds a fair at the port: every sale there pays double.",
+	10: "Hecate reddens the moon: beasts bite harder and pay a double bounty.",
+	12: "A hecatomb: a hundred oxen go up in smoke and Olympus grows strong on it. God powers cost half.",
+	13: "Poseidon shakes the earth: watch for the marked ground and get out of it.",
 	14: "Poseidon splits the land: when the time runs out the marked ground becomes river, for the rest of the match. Cross at the fords.",
 	15: "Circe has poisoned the wells: ten seconds after this began, everyone becomes a pig for fifty seconds and monsters come to feed. Pigs cannot fight or work, only run.",
-	16: "The Gorgon is waking. When the eye above opens, whatever is moving turns to stone.",
-	17: "Everyone who has died is standing up where they fell. Bones show the places; in twelve seconds they rise and hunt the living for a minute.",
+	16: "Athena's curse, the Gorgon, is waking. When the eye above opens, whatever is moving turns to stone.",
+	17: "Hades lets the dead back to where they fell. Bones show the places; in twelve seconds their shades rise and hunt the living for a minute.",
 	18: "Dionysus pours for everyone: in ten seconds all are drunk for forty-five, staggering and swinging at whoever stands beside them, friend or foe.",
 	19: "Fire has been stolen: in ten seconds the woods catch. It spreads, sparks fly near your people, and what burns is bare for the rest of the match.",
 	20: "The north wind is coming: in twelve seconds, whoever is away from a building or a shrine freezes, for a minute.",
 	21: "Apollo's arrows carry sickness: in ten seconds one in three of every side, and the Spartan, begin to waste away. Only another faction cures them, at a building of theirs (or Corinth's counter, or the Spartan's camp), and only while that faction holds you a friend (` sets it). The host earns Kleos.",
-	22: "The Games: in ten seconds every weapon hangs for a minute and sales at the port and the posts pay double. Nothing attacks on its own. Whoever strikes anyway pays Kleos to the struck and loses the protection; those who keep the oath are rewarded at the end.",
+	22: "Zeus calls the Games: in ten seconds every weapon hangs for a minute and sales at the port and the posts pay double. Nothing attacks on its own. Whoever strikes anyway pays Kleos to the struck and loses the protection; those who keep the oath are rewarded at the end.",
 }
 ## What each kind of seat can do about it: [Spartan seats, Thebes, anyone else (Merchants, spectators), Athens].
 const TIPS := {
@@ -52,7 +52,7 @@ const TIPS := {
 	14: ["Pick your side of the river now. A ford is the only way over, and every soldier must use one too.", "Get your army to the side you want it on. Fords are where your Traders can be ambushed.", "Your caravans must go round by the fords: guard them there.", "Get your people to the side you want them on. Guard the fords."],
 	15: ["As a pig you can only run and jump. Keep moving until it wears off.", "Keep your pigs moving away from the monsters. Standing still gets them eaten.", "Run your caravans' pigs from the monsters.", "Keep your pigs moving away from the monsters. Standing still gets them eaten."],
 	16: ["Stand still while the eye is open. Looking around is safe.", "When the eye stirs, select your people and press S: they hold, then carry on with their orders.", "When the eye stirs, select your guards and press S.", "When the eye stirs, select your people and press S: they hold, then carry on with their orders."],
-	17: ["They are slow and you are not. A javelin or two puts one down.", "Pull your Workers and Traders back to your fighters before the bones stand.", "Keep your caravans by their guards.", "Pull your villagers and Traders back to your fighters before the bones stand."],
+	17: ["They are slow and you are not. A javelin or two puts one down.", "Pull your Workers and Traders back to your fighters before the shades rise.", "Keep your caravans by their guards.", "Pull your villagers and Traders back to your fighters before the shades rise."],
 	18: ["Your feet wander. Their soldiers are beating each other: a good time to pick off the hurt.", "Spread your people out: only those standing apart are safe.", "Spread your guards out: only those standing apart are safe.", "Spread your people out: only those standing apart are safe."],
 	19: ["Watch where you step. The woods you hid in will be gone.", "Move your people off any burning ground, and off the woods.", "Keep your caravans out of the woods.", "Move your people off any burning ground, and off the woods."],
 	20: ["Stay by a shrine or a building until it passes.", "Bring your people home, or to a shrine, before it strikes.", "Bring your caravans and guards to the counter or a shrine.", "Bring your people home, or to a shrine, before it strikes."],
@@ -98,7 +98,7 @@ const URGENT := 2
 const LAST_SECS := 120          # the clock warning
 const CLOSE_PCT := 80           # a side this far to the goal is announced, once
 const RACE := [["Sparta", "sparta", 1], ["Thebes", "thebes", 2], ["Athens", "athens", 8], ["Corinth", "merchants", 5]]
-const DOCTRINE_NAMES := ["", "Phalanx", "Sappers", "Hounds", "Hecatomb", "Smugglers"]
+const DOCTRINE_NAMES := ["", "Phalanx", "Sappers", "Hounds", "First Fruits", "Smugglers"]
 const STRATAGEM_NAMES := {6: "Megarian Decree", 7: "Public Porters", 8: "Arms Convoy"}  # Athens' (athens.h)
 
 
@@ -213,7 +213,7 @@ func _on_event(ev: Variant) -> void:
 			_say(BEGUN[kind], COLORS[kind], URGENT)
 		3 when kind == 2:
 			var side := int(ev.get("b", 0))
-			_say("The fallen star is taken by %s" % str(SIDES.get(side, "")), COLORS[kind], 1 if side == int(Net.me_faction) else 0)
+			_say("Selene's moonstone is taken by %s" % str(SIDES.get(side, "")), COLORS[kind], 1 if side == int(Net.me_faction) else 0)
 
 
 func _on_cue(ev: Dictionary) -> void:
@@ -635,7 +635,7 @@ func _watch_sites(w: Dictionary) -> void:
 		if key.begins_with("work"):
 			_say("Your great work's shrine is %s. Hold R: Apollo's arrow points the way" % whereabouts(s.at), Color(1.0, 0.8, 0.35), URGENT)
 		elif key.begins_with("star"):
-			_say("The star fell %s. Hold R: Apollo's arrow points to it" % whereabouts(s.at), Color(0.85, 0.92, 1.0), URGENT)
+			_say("The moonstone fell %s. Hold R: Apollo's arrow points to it" % whereabouts(s.at), Color(0.85, 0.92, 1.0), URGENT)
 		elif not fires_lit:  # (with all of them lit, the standing line says it)
 			_say("A watch-fire burns %s (hold R)" % whereabouts(s.at), Color(1.0, 0.55, 0.35))
 	_sites_said = live
@@ -673,10 +673,10 @@ func _map_middle() -> Vector2:
 ## go while it lasts, and when it ends.
 ## The Spartan sees only his own pacts, so he is told when a city takes up a great work and when it gets it: some of
 ## them are turned on him. (Boons number as PactBoon; the great works are 9 to 20.)
-const WORKS := {9: ["The Builders' Road", "their dead now refund their cost"], 10: ["Ares' Sure Bolts", "their ballistas reach twice as far and their bolts follow you. Your shield still stops them"],
-	11: ["Hermes' Sandals", "everyone of theirs walks faster"], 12: ["The Cyclopes' Oath", "two Cyclopes now stand guard for them"],
-	14: ["The Long Walls", "a wall with four gates rises round their city"], 15: ["Sisyphus' Trick", "their hired blades come back after they fall"],
-	18: ["Dragon's Teeth", "every soldier they kill rises as one of theirs"], 19: ["Demeter's Bounty", "their Farms and Workshops now work by themselves"],
+const WORKS := {9: ["Hades' Commission", "their dead now refund their cost"], 10: ["Ares' Sure Bolts", "their ballistas reach twice as far and their bolts follow you. Your shield still stops them"],
+	11: ["Hermes' Sandals", "everyone of theirs walks faster"], 12: ["Hephaestus' Cyclopes", "two Cyclopes now stand guard for them"],
+	14: ["Athena's Long Walls", "a wall with four gates rises round their city"], 15: ["Thanatos in Chains", "their hired blades come back after they fall"],
+	18: ["Ares' Dragon Teeth", "every soldier they kill rises as a shade of theirs"], 19: ["Demeter's Bounty", "their Farms and Workshops now work by themselves"],
 	20: ["Hermes' Monopoly", "every sale the cities make now pays them too"]}
 
 
@@ -811,7 +811,7 @@ static func doctrine_result(id: int, value: int) -> String:
 		3:
 			return "Hounds ended: he still raided %d mine%s" % [value, "" if value == 1 else "s"] if value > 0 else "Hounds ended: no mine was raided while they ran"
 		4:
-			return "Hecatomb ended: %d s of the Gods' curse lifted" % value if value > 0 else "Hecatomb ended: there was no curse to lift"
+			return "First Fruits ended: %d s of the Gods' curse lifted" % value if value > 0 else "First Fruits ended: there was no curse to lift"
 		5:
 			return "Smugglers ended: Corinth's prices are back"
 	return ""

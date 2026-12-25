@@ -24,7 +24,7 @@ std::string maze_json(const Welcome& w, const GameMap& surface, const labyrinth:
 std::string events_json(const std::vector<Event>& events);
 std::string cmd_result_json(CommandResult r);
 // Bump with any change to the JSON below that Godot must follow (client/scripts/net.gd has the same number).
-inline constexpr int kBridgeVersion = 31;
+inline constexpr int kBridgeVersion = 32;
 std::string seats_json(const std::vector<SeatInfo>& seats);
 std::string status_json(bool connected, std::optional<DenyReason> denied, LinkProblem problem = LinkProblem::None);
 

@@ -9,7 +9,7 @@ Thebes are the counter faction: the scouts report what the hero is doing, and Th
 | the hero is picking units off (90+ damage in the last ~45 s) | Phalanx (Z) | hero damage to Theban units is 65% |
 | Standards are planted | Sappers (X) | Theban units deal 220% damage to Standards |
 | a mine was just raided | Hounds (C) | Theban units move at 130% |
-| the Gods cursed the harvest | Hecatomb (T) | lifts the curse and holds it off |
+| the Gods cursed the harvest | First Fruits (T) | lifts the curse and holds it off |
 | the Merchants mark Thebes up or boycott them | Smugglers (R) | no markup, raised harbour fee or boycott for Thebes |
 
 2 Arms each, then 25 s of rest. Sent as `Command::Type::Trade` with `building` = 1..3 (bridge `{"type":"trade","act":n}`).
@@ -25,7 +25,7 @@ When the hero leaves Theban sight, a red ring marks where he was last seen, with
 ## Answering a doctrine
 
 The Spartan is told which doctrine is up (top right, from `MatchState`). A war cry that catches 3 or more Theban units
-breaks a Phalanx, Sappers or Hounds: the Arms are lost and the scholars rest as usual. Hecatomb and Smugglers are not on
+breaks a Phalanx, Sappers or Hounds: the Arms are lost and the scholars rest as usual. First Fruits and Smugglers are not on
 the field and cannot be broken. The Spartan bot cries in any crowd of 3, so it does this without being told.
 
 ## What the player sees
@@ -34,7 +34,7 @@ the field and cannot be broken. The Spartan bot cries in any crowd of 3, so it d
   Athens), then the seconds left while it holds or while the scholars rest.
 - Every Theban unit wears a ring in the doctrine's colour while it holds.
 - When it ends, the panel keeps what it achieved until the next one (`Event::Type::DoctrineResult`): Phalanx damage
-  turned aside, Sappers extra damage to Standards, Hounds mines still raided, Hecatomb seconds of curse lifted.
+  turned aside, Sappers extra damage to Standards, Hounds mines still raided, First Fruits seconds of curse lifted.
   Smugglers has no tally.
 - Athens has a market line in the same place (what Thebes and the port will pay), and each city has its own selection
   and order sound (drum for Thebes, lyre for Athens).

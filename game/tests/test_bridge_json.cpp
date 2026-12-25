@@ -42,7 +42,7 @@ TEST(bridge_world_json_is_valid_json_with_the_right_numbers) {
     CHECK_EQ(j->find("me")->find("pop_cap")->as_int().value(), 80);
     CHECK_EQ(j->find("match")->find("left")->as_int().value(), 540);
     const auto& unit = (*j->find("units")->as_array())[0].as_array();
-    CHECK(unit && unit->size() == 10);
+    CHECK(unit && unit->size() == 11);
     CHECK_EQ((*unit)[0].as_int().value(), 9);
     CHECK(std::fabs(*(*unit)[1].as_number() - 123.45) < 1e-6);
     CHECK(std::fabs(*(*unit)[2].as_number() + 0.5) < 1e-6);

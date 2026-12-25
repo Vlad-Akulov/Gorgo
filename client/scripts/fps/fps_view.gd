@@ -1,6 +1,7 @@
 extends Node3D
 ## The Spartan's first-person view: draws the replicated world, sends hero input.
 
+const Shade := preload("res://scripts/shade.gd")
 const Sites := preload("res://scripts/sites.gd")
 const GoldenArrow := preload("res://scripts/fps/golden_arrow.gd")
 const Construction := preload("res://scripts/construction.gd")
@@ -824,6 +825,7 @@ func _on_world() -> void:
 		Circe.dress(e["node"], [(e["node"] as Node3D).get_child(0)], Circe.active(w) and float(u[1]) < 2048.0, Circe.band(owner))
 		Gorgon.petrify((e["node"] as Node3D).get_child(0), (int(u[7]) & Gorgon.ORDER_STONE) != 0)
 		Gorgon.sicken((e["node"] as Node3D).get_child(0), u.size() > 9 and int(u[9]) != 0)
+		Shade.dress((e["node"] as Node3D).get_child(0), u.size() > 10 and int(u[10]) != 0)
 		if kind == 7:
 			Models.set_load(e["node"], ent, (int(u[6]) & Models.FLAG_LOADED) != 0, Models.precious(int(u[7])))
 		e["max_hp"] = [40, 60, 400, 40, 30, 80, 60, 240, 320, 200, 110][clampi(kind - 1, 0, 10)] * (5 if giant else 1)  # kinds 1..11, as in rts_view
@@ -1294,6 +1296,7 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 					e["yaw"] = way
 				var still := Heading.standing(e, now)
 				_set_target(e, pos, 0.0, int(o[4]), false)
+				Shade.dress(e["node"], FpsModels.is_shade(o))
 				if bk == 10:  # the Spartos: in the air, or lying as bones
 					(e["node"] as Node3D).set_meta("state", (int(o[5]) >> 2) & 3)
 				elif bk >= 8:  # a flier: its height, and its health bar with it
@@ -1917,7 +1920,7 @@ func _save_shot(path: String) -> void:
 ## What the Spartan is told while the Thebes hold a doctrine (0 = none).
 static func doctrine_warning(id: int) -> String:
 	const WHAT := ["", "Thebes hold a Phalanx: your blows do 35% less to them.", "Thebes muster Sappers: your Standards fall twice as fast.",
-		"Thebes loose the Hounds: they move 30% faster.", "Thebes pay a Hecatomb: the Gods' curse is off them.", "Thebes use Smugglers: Corinth cannot squeeze them."]
+		"Thebes loose the Hounds: they move 30% faster.", "Thebes offer the First Fruits: the Gods' curse is off them.", "Thebes use Smugglers: Corinth cannot squeeze them."]
 	if id < 1 or id >= WHAT.size():
 		return ""
 	return WHAT[id] + ("\nBreak it: war cry (Q) among 3 or more of them." if id <= 3 else "")
