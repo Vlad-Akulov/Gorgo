@@ -187,6 +187,8 @@ std::optional<CommandResult> decode_command_reply(std::span<const uint8_t> m) {
 
 std::vector<uint8_t> encode_denied(DenyReason r) { return {uint8_t(DownMessage::Denied), uint8_t(r)}; }
 
+std::vector<uint8_t> encode_closing() { return {uint8_t(DownMessage::Closing)}; }
+
 std::optional<DenyReason> decode_denied(std::span<const uint8_t> m) {
     if (m.size() != 2 || m[0] != uint8_t(DownMessage::Denied) || m[1] < 1 || m[1] > 3) return std::nullopt;
     return DenyReason(m[1]);

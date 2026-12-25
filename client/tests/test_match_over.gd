@@ -62,6 +62,33 @@ func _run() -> void:
 	net.start_lobby()
 	expect("nor a result card", not card._card.visible)
 
+	# The result card counts down, and both its buttons lead to the menu.
+	net.in_menu = false
+	_show(net, {"tick": 300, "match": {"phase": 2, "winner": 2, "goal": 360, "left": 5, "thebes": 362}})
+	await process_frame
+	says = _text(card)
+	expect("it says when the next match comes: " + says, "starts in 10 s" in says or "starts in 9 s" in says)
+	for words in ["Change side", "Quit to menu"]:
+		expect("it has a '%s' button" % words, _button(card._card, words) != null)
+
+	# The server gone: which way it went, and the same way out.
+	for case in [["host_closed", "The host closed the game"], ["lost", "Reconnecting"]]:
+		net.status_changed.emit({"t": "status", "connected": false, "problem": case[0]})
+		says = _text(card._link)
+		expect("%s is told: %s" % case, card._link.visible and case[1] in says and card.is_up())
+		expect("with a way to the menu", _button(card._link, "Quit to menu") != null)
+		expect("in place of the result", not card._card.visible)
+	net.status_changed.emit({"t": "status", "connected": true, "problem": null})
+	expect("back again, the card goes", not card._link.visible)
+
+	net.status_changed.emit({"t": "status", "connected": false, "problem": "host_closed"})
+	_button(card._link, "Quit to menu").pressed.emit()
+	await process_frame
+	await process_frame
+	await process_frame
+	expect("the button brings up the menu", current_scene != null and current_scene.scene_file_path == "res://scenes/main.tscn")
+	expect("with no card over it", not card.is_up())
+
 	print("match over: %d failed" % failed)
 	quit(1 if failed > 0 else 0)
 
@@ -70,6 +97,13 @@ func _show(net: Node, world: Dictionary) -> void:
 	net.world = world
 	net.render_world = world
 	net.world_updated.emit()
+
+
+func _button(under: Node, words: String) -> Button:
+	for b in under.find_children("*", "Button", true, false):
+		if b.text == words:
+			return b
+	return null
 
 
 func _text(card: Node) -> String:

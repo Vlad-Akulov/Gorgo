@@ -26,7 +26,7 @@ inline constexpr size_t kChannelReliable = 0, kChannelInput = 1, kChannelSnapsho
 std::vector<net::ChannelConfig> game_channels();
 
 enum class UpMessage : uint8_t { Join = 1, Command = 2, Input = 3, PocketOrders = 4, Lobby = 5 };
-enum class DownMessage : uint8_t { Welcome = 1, CommandReply = 2, Events = 3, Denied = 4, PocketArena = 5, PocketState = 6, Seats = 7 };
+enum class DownMessage : uint8_t { Welcome = 1, CommandReply = 2, Events = 3, Denied = 4, PocketArena = 5, PocketState = 6, Seats = 7, Closing = 8 };
 
 struct Join {
     Faction faction = Faction::Sparta;
@@ -70,6 +70,7 @@ std::vector<uint8_t> encode(const Welcome& m);
 std::vector<uint8_t> encode_command_reply(CommandResult r);
 std::vector<uint8_t> encode_denied(DenyReason r);
 std::vector<uint8_t> encode_lobby();
+std::vector<uint8_t> encode_closing();  // the host is ending the game (no body)
 std::vector<uint8_t> encode_seats(std::span<const SeatInfo> seats);
 std::vector<uint8_t> encode_events(std::span<const Event> events);
 
