@@ -201,13 +201,8 @@ void Sim::god_blow(Vec2 at, float radius, int unit_damage, int hero_damage, int 
     for (size_t i = merchant_.ships.size(); i-- > 0;) {  // a ship caught under it goes down with its cargo
         Vec2 ship;
         if (unit_damage <= 0 || gods_spare_side(Faction::Merchants) || !ship_at(i, ship) || distance(ship, at) > radius + 2.0f) continue;
-        emit({Event::Type::Hit, merchant_.ship_ids[i], 255, ship, {}, unit_damage});
+        emit({Event::Type::Hit, merchant_.ships[i].id, 255, ship, {}, unit_damage});
         merchant_.ships.erase(merchant_.ships.begin() + long(i));
-        merchant_.ship_ids.erase(merchant_.ship_ids.begin() + long(i));
-        merchant_.cargo.erase(merchant_.cargo.begin() + long(i));
-        merchant_.sailed_at.erase(merchant_.sailed_at.begin() + long(i));
-        merchant_.on_credit.erase(merchant_.on_credit.begin() + long(i));
-        merchant_.aboard.erase(merchant_.aboard.begin() + long(i));
     }
 }
 
