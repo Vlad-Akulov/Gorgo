@@ -8,6 +8,7 @@ signal opened
 signal closed
 
 const Relic := preload("res://scripts/relic.gd")
+const StatusIcons := preload("res://scripts/status_icons.gd")
 const SHOP_REACH := 8.0      # trade.h shop_reach, spartan_market_reach
 const TRADER_REACH := 6.0    # trade.h trader_reach
 const MAX_GEAR := 4          # tannery.h
@@ -227,18 +228,22 @@ func _look() -> void:
 
 # ---- what he can sell -------------------------------------------------------------------------------
 
-## Drachma for `n` things at `each`, with his Merchant's eye, and halved while the Gods' bad harvest lasts.
+## Drachma for `n` things at `each`, with his Merchant's eye and Hermes' blessing, and halved while the Gods' bad harvest lasts.
 func _pay(n: int, each: float) -> int:
 	var lv: Array = Net.world.get("me", {}).get("lv", [])
 	var eye := int(lv[6]) if lv.size() > 6 else 0
 	var lean := 0.5 if _takes(7) == 1 else 1.0  # gods.h harvest_income_pct
-	return int(n * each * (100 + 10 * eye) / 100.0 * lean)
+	var hermes := 1.25 if StatusIcons.favoured(3) else 1.0  # Favour::Hermes, TradeConfig::hermes_pct
+	return int(n * each * (100 + 10 * eye) / 100.0 * lean * hermes)
 
 
 ## What a good fetches where he stands: the fair at the port doubles the dock's price.
 func _goods_each() -> int:
 	var each: int = GOODS_PAY[_place]
-	if _place == "dock" and Net.world.get("objectives", []).any(func(o: Array) -> bool: return int(o[1]) == 12 and int(o[5]) == 8):
+	var events: Array = Net.world.get("objectives", []).filter(func(o: Array) -> bool: return int(o[1]) == 12)
+	if _place == "dock" and events.any(func(o: Array) -> bool: return int(o[5]) == 8):
+		each *= 2
+	if (_place == "dock" or _place == "post") and events.any(func(o: Array) -> bool: return int(o[5]) == 22 and int(o[6]) <= 60):  # the Olympic truce holds
 		each *= 2
 	return each
 

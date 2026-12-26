@@ -131,13 +131,13 @@ func prompt_at(x: float, y: float) -> String:
 		if kind == BLOOD and int(o[5]) < 3:
 			if int(o[6]) == 1:
 				return "You are too weak to give any more"
-			return "Stand on the altar\nAres takes a third of your health\nGift %d of 3, worth %d silver" % [int(o[5]) + 1, 40 * (int(o[5]) + 1)]
+			return "Stand on the altar\nAres takes a third of your health\nGift %d of 3, worth %d Drachma" % [int(o[5]) + 1, 40 * (int(o[5]) + 1)]
 		if kind == RACE and int(o[5]) != 10:
 			if int(o[5]) == 0:
-				return "Stand in the middle to race Hermes\nTouch 8 lit stones in time\nfor 100 silver"
+				return "Stand in the middle to race Hermes\nTouch 8 lit stones in time\nfor 100 Drachma"
 			return "%d of 8" % int(o[6])
 		if kind == SOWN and int(o[5]) < 3 and int(o[6]) == 0:
-			return "Stand in the middle to wake the dead\nWave %d of 3, worth %d silver" % [int(o[5]) + 1, 60 << int(o[5])]
+			return "Stand in the middle to wake the dead\nWave %d of 3, worth %d Drachma" % [int(o[5]) + 1, 60 << int(o[5])]
 	return ""
 
 

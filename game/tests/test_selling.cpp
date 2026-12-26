@@ -60,6 +60,23 @@ TEST(selling_at_a_trade_post_cannot_be_repeated_with_the_same_goods) {
     r.stays_empty();
 }
 
+TEST(selling_at_a_trade_post_pays_double_under_the_olympic_truce) {
+    double got[2];
+    for (int truce = 0; truce < 2; ++truce) {
+        Rig r;
+        CHECK(r.sim.teleport_hero(r.hero, r.sim.posts().front().pos));
+        if (truce) r.sim.start_world_event(WorldEventKind::OlympicTruce);
+        for (int i = 0, n = int((r.sim.config().world_events.truce_warn_s + 1) * r.sim.config().tick_hz); i < n; ++i) r.sim.tick();
+        CHECK(r.sim.teleport_hero(r.hero, r.sim.posts().front().pos));
+        r.sim.give_goods_for_tests(r.sp, 3);
+        const double before = r.sim.player(r.sp)->drachma;
+        CHECK(r.sell(0) == CommandResult::Ok);
+        got[truce] = r.sim.player(r.sp)->drachma - before;
+    }
+    CHECK(got[0] > 0);
+    CHECK_EQ(got[1], 2 * got[0]);
+}
+
 TEST(selling_at_the_dock_takes_the_goods) {
     Rig r;
     CHECK(r.sim.teleport_hero(r.hero, r.sim.port().pos));

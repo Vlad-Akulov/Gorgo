@@ -124,6 +124,7 @@ private:
         Faction faction = Faction::None;
         float eyes = 0;  // sees farther than a city's usual fog radius (a ballista, out to its shot)
         bool fogged = false;  // an objective row that is only sent to those who can see the spot (something carried)
+        int tell = -1;        // a seat that is sent it wherever it is (the Palladium's thief, to those robbed)
     };
     struct Seat {
         uint16_t client = 0xFFFF;

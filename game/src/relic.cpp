@@ -31,11 +31,11 @@ Faction Sim::relic_side() const {
     return seat >= 0 && size_t(seat) < players_.size() ? players_[size_t(seat)].faction : Faction::None;
 }
 
-// Each side's own spot, out from its door: far enough from the Exchange's counter and the port that nobody takes it
-// by shopping there.
+// Each side's own spot: a city's just out from its door, Corinth's in the ring of their market stalls, a few steps
+// from the counter.
 Vec2 Sim::relic_shrine_of(uint8_t player) const {
     const Faction f = player < players_.size() ? players_[player].faction : Faction::None;
-    if (f == Faction::Merchants) return map_->nearest_walkable(shop_.pos + Vec2{0.0f, -(config_.trade.shop_reach + config_.objectives.relic_guard_reach)});
+    if (f == Faction::Merchants) return map_->nearest_walkable(shop_.pos + Vec2{0.0f, -5.0f});  // in the middle of the market, in plain sight
     const char* start = f == Faction::Athens && map_->has_start("athens") ? "athens" : f == Faction::Sparta ? "sparta" : "thebes";
     return map_->nearest_walkable(map_->start(start) + Vec2{0.0f, -7.0f});
 }
@@ -49,7 +49,7 @@ CommandResult Sim::give_relic(uint8_t player, Faction to, bool present) {
     if (shop_.closed > 0) return CommandResult::ShopClosed;
     for (const Player& q : players_) {
         if (q.faction != to) continue;
-        relic_.carrier = 0, relic_.shrine = q.index, relic_.pos = relic_shrine_of(q.index), relic_.taking = 0;
+        relic_.carrier = 0, relic_.shrine = q.index, relic_.pos = relic_shrine_of(q.index), relic_.taking = 0, relic_.robbed = -1;
         pay_spartan(player, config_.objectives.relic_drachma, config_.objectives.relic_kleos, "Palladium taken");
         emit({Event::Type::ObjectiveDone, relic_.id, player, shop_.pos, {}, config_.objectives.relic_drachma});
         return CommandResult::Ok;
@@ -97,7 +97,7 @@ void Sim::tick_relic(float dt) {
         else {
             r.pos = u->second.pos;
             if (distance(r.pos, relic_shrine_of(u->second.owner)) <= c.relic_shrine_reach)
-                r.shrine = u->second.owner, r.pos = relic_shrine_of(u->second.owner), r.bearer = 0, r.taking = 0;
+                r.shrine = u->second.owner, r.pos = relic_shrine_of(u->second.owner), r.bearer = 0, r.taking = 0, r.robbed = -1;
         }
         return;
     }
@@ -118,7 +118,9 @@ void Sim::tick_relic(float dt) {
         if (!bears(u) || u.owner >= players_.size()) continue;
         guarded |= int(u.owner) == r.shrine && distance(u.pos, r.pos) <= c.relic_guard_reach;
         // Only one sent for it lifts it: a column marching past does not.
-        const bool meant = u.order == Unit::Order::Idle || distance(u.goal, r.pos) <= 6.0f;
+        // (In Corinth's market one has to be sent right onto it: a buyer at the counter beside it lifts nothing.)
+        const bool in_market = r.shrine >= 0 && players_[size_t(r.shrine)].faction == Faction::Merchants;
+        const bool meant = in_market ? distance(u.goal, r.pos) <= 2.5f : u.order == Unit::Order::Idle || distance(u.goal, r.pos) <= 6.0f;
         if (!unit && meant && foe(u.owner) && distance(u.pos, r.pos) <= reach) unit = id;
     }
     if (r.shrine >= 0) {
@@ -133,6 +135,7 @@ void Sim::tick_relic(float dt) {
         if (distance(r.pos, r.home) > 0.5f && (r.dropped += dt) >= c.relic_drop_return_s) r.pos = r.home, r.dropped = 0;
         return;
     }
+    if (r.shrine >= 0) r.robbed = r.shrine;
     r.shrine = -1, r.taking = 0, r.dropped = 0;
     if (hero) {
         r.carrier = hero;

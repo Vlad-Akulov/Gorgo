@@ -132,4 +132,5 @@ inline float yaw_to_radians(uint16_t yaw) { return float(yaw) * (2.0f * kPi / 65
 inline Vec2 direction_of(float angle) { return {std::cos(angle), std::sin(angle)}; }
 inline float dot(Vec2 a, Vec2 b) { return a.x * b.x + a.y * b.y; }
 
+inline constexpr int kPierceMax = 3;  // how many a piercing throw goes through
 }  // namespace gorgo::game::tuning

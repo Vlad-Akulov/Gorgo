@@ -797,9 +797,9 @@ func _map_middle() -> Vector2:
 ## them are turned on the rest. (Boons number as PactBoon; the great works are 9 to 20.)
 const WORKS := {9: ["Hades' Commission", "their dead now refund their cost"], 10: ["Ares' Sure Bolts", "their ballistas reach twice as far and their bolts follow the Spartan"],
 	11: ["Hermes' Sandals", "everyone of theirs walks faster"], 12: ["Hephaestus' Cyclopes", "two Cyclopes now stand guard for them"],
-	13: ["Atlas' Bargain", "the Spartan's javelins hit twice as hard, at half the health"],
+	13: ["Atlas' Bargain", "the Spartan's weapons hit twice as hard, at half the health"],
 	14: ["Athena's Long Walls", "a wall with four gates rises round their city"], 15: ["Thanatos in Chains", "their hired blades come back after they fall"],
-	16: ["Heracles' Nemean Hide", "arrows, stones, bolts and fire do the Spartan a third of the harm"],
+	16: ["Heracles' Nemean Hide", "arrows, slung stones, bolts and fireballs do the Spartan a third of the harm"],
 	17: ["Zeus' Javelins", "lightning bursts where the Spartan's javelins and arrows land, through any shield"],
 	18: ["Ares' Dragon Teeth", "every soldier they kill rises as a shade of theirs"], 19: ["Demeter's Bounty", "their Farms and Workshops now work by themselves"],
 	20: ["Hermes' Monopoly", "every sale the cities make now pays them too"]}

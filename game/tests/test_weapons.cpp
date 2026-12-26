@@ -692,3 +692,41 @@ TEST(a_unit_cannot_stand_inside_the_spartan) {
     run(r.sim, 2.0);
     CHECK(r.sim.heroes().at(r.hero).hp < kHeroBaseHp);  // and from there it can still reach him
 }
+
+TEST(weapons_a_piercing_throw_runs_through_in_the_labyrinth_too) {
+    for (const bool pierce : {false, true}) {
+        Rig r;
+        r.sim.set_maze(build_maze_map(gorgo::labyrinth::fair::generate(5, 0)), {});
+        const Vec2 hall = maze_to_world_pos(maze_cell_centre(20, 20));
+        r.sim.teleport_hero(r.hero, hall - Vec2{6.0f, 0});
+        const_cast<Player*>(r.sim.player(r.sp))->arsenal[size_t(WeaponBase::Axe)] = uint8_t(pierce ? WeaponEffect::Pierce : WeaponEffect::Chill);
+        const_cast<Hero&>(r.sim.heroes().at(r.hero)).weapon = uint8_t(WeaponBase::Axe);
+        const uint32_t near = r.sim.spawn_unit(r.th, UnitKind::Brute, hall);
+        const uint32_t far = r.sim.spawn_unit(r.th, UnitKind::Brute, hall);
+        r.sim.place_unit_for_tests(near, hall - Vec2{3.0f, 0});
+        r.sim.place_unit_for_tests(far, hall);
+        const int whole = r.sim.units().at(far).hp;
+        r.hold_fire();
+        r.sim.tick();
+        CHECK(r.sim.units().at(near).hp < whole);
+        CHECK(pierce == (r.sim.units().at(far).hp < whole));
+    }
+}
+
+TEST(weapons_a_thirsting_throw_whose_kill_is_the_wall_heals) {
+    Rig r;
+    const_cast<Player*>(r.sim.player(r.sp))->arsenal[size_t(WeaponBase::Maul)] = uint8_t(WeaponEffect::Thirst);
+    const_cast<Hero&>(r.sim.heroes().at(r.hero)).weapon = uint8_t(WeaponBase::Maul);
+    const Vec2 stand{60.0f, 11.0f};  // the arena's north edge is at 8 m
+    r.sim.teleport_hero(r.hero, stand);
+    const uint32_t id = r.sim.spawn_unit(r.th, UnitKind::Brute, stand + Vec2{0, -2.0f});
+    Hero& h = const_cast<Hero&>(r.sim.heroes().at(r.hero));
+    h.hp = 50;
+    // left standing by the blow itself, finished by the crash
+    const int blow = r.sim.javelin_damage(r.sp) * weapon_stats(WeaponBase::Maul).damage_pct / 100;
+    const_cast<Unit&>(r.sim.units().at(id)).hp = blow + 1;
+    r.hold_fire(0.75f);
+    r.sim.tick();
+    CHECK(r.sim.units().count(id) == 0 || r.sim.units().at(id).hp <= 0);
+    CHECK(h.hp > 50);
+}

@@ -341,6 +341,7 @@ void GameServer::step_monsters() {
 void GameServer::upsert(uint32_t id, uint8_t type, const uint8_t* state, size_t size, Vec2 pos, uint8_t owner, Faction f) {
     const uint32_t tag = uint32_t(vis_.size());
     vis_.push_back({type, pos, owner, f});
+    if (const Relic& r = sim_->relic(); r.id && (id == r.carrier || id == r.bearer)) vis_.back().tell = r.robbed;
     live_.push_back(id);
     Pending p;
     p.id = id, p.type = type, p.tag = tag;
@@ -513,12 +514,13 @@ void GameServer::publish() {
         if (r.carrier || r.bearer) s.x_cm = s.y_cm = 0;
         s.pack(out);
         upsert(r.id, kTypeObjective, buf, kNodeStateSize, r.pos, 0, Faction::None);
-        if (r.bearer) {
-            if (relic_bearer_ != r.bearer) relic_bearer_ = r.bearer, relic_seen_id_ = sim_->reserve_ids(1);
+        if (const uint32_t holder = r.bearer ? r.bearer : r.carrier; holder && (r.bearer || r.robbed >= 0)) {  // a second row with its place
+            if (relic_bearer_ != holder) relic_bearer_ = holder, relic_seen_id_ = sim_->reserve_ids(1);
             s.x_cm = to_cm(r.pos.x), s.y_cm = to_cm(r.pos.y);
             s.pack(out);
             upsert(relic_seen_id_, kTypeObjective, buf, kNodeStateSize, r.pos, 0, Faction::None);
             vis_.back().fogged = true;
+            vis_.back().tell = r.robbed;
         } else {
             relic_bearer_ = 0;
         }
@@ -994,6 +996,7 @@ bool GameServer::interested(uint16_t client, const net::EntityInfo& e) const {
     if (peer.spectator) return e.tag < vis_.size() && vis_[e.tag].type != kTypePlayer;  // everything public; nobody's private purse
     if (peer.player == kNone || e.tag >= vis_.size()) return false;
     const Vis& v = vis_[e.tag];
+    if (v.tell == int(peer.player)) return true;
     if (!v.fogged && (v.type == kTypeMatch || v.type == kTypeNode || v.type == kTypeShrine || v.type == kTypeShop || v.type == kTypePort || v.type == kTypeObjective || v.type == kTypeGodFx)) return true;
     if (v.type == kTypePlayer) return v.owner == peer.player;
     const Faction mine = sim_->player(peer.player)->faction;
