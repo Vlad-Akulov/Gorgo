@@ -86,8 +86,8 @@ void Sim::pact_delivery(PactKind kind, int n) {
     pact_.done = std::min(pact_.need, pact_.done + n);
     if (pact_.done < pact_.need) return;
     const int kleos = config_.pact.kleos + config_.pact.streak_kleos * pact_.streak;
-    add_kleos(Faction::Thebes, kleos, KleosFrom::Pacts);
-    add_kleos(Faction::Athens, kleos, KleosFrom::Pacts);
+    add_kleos(Faction::Thebes, kleos, {"city pact", Faction::Athens}, KleosFrom::Pacts);
+    add_kleos(Faction::Athens, kleos, {"city pact", Faction::Thebes}, KleosFrom::Pacts);
     pact_.streak = std::min(config_.pact.streak_max, pact_.streak + 1);
     emit({Event::Type::Pact, uint32_t(pact_.kind), kPactMet, {}, {}, kleos});
     pact_.state = PactState::Resting;

@@ -124,7 +124,7 @@ int Sim::harbour_fee(int pay, Faction seller) {
         if (p.faction != Faction::Merchants) continue;
         p.bronze += double(fee) * corinth_mult();
         merchant_.earned += fee * corinth_mult();
-        merchant_.kleos_carry += fee * corinth_mult();
+        corinth_carry(fee * corinth_mult(), {"harbour fee on a port sale", seller});
     }
     return pay - fee;
 }
@@ -138,7 +138,7 @@ void Sim::athens_sale(int grain, int arms) {
     const int whole = int(athens_grain_progress_ / per);
     athens_grain_progress_ -= whole * per;
     const int k = whole + arms * a.arm_kleos;
-    if (k > 0) add_kleos(Faction::Athens, k, KleosFrom::Trade);
+    if (k > 0) add_kleos(Faction::Athens, k, arms ? "Arms sold" : "Grain sold", KleosFrom::Trade);
 }
 
 CommandResult Sim::build_athenian(uint8_t player_index, const Command& c) {
@@ -264,7 +264,7 @@ void Sim::tick_athens(float dt) {
             if (!shop_open() || !standing_at(shop_.pos, config_.trade.shop_reach)) continue;
             buyer.bronze -= price;
             ++buyer.arms;
-            merchant_sale(price);
+            merchant_sale(price, {"shop counter cut: Arms smuggled", Faction::Thebes});
             emit({Event::Type::ArmsBought, 0, buyer.index, shop_.pos, {}, price});
             continue;
         }
@@ -320,7 +320,7 @@ CommandResult Sim::offering(uint8_t player_index) {
     }
     p.bronze -= a.offering_silver;
     p.offering_cd = a.offering_rest_s;
-    add_kleos(p.faction, a.offering_kleos, KleosFrom::Trade);
+    add_kleos(p.faction, a.offering_kleos, "Delphi offering", KleosFrom::Trade);
     const Vec2 home = map_->start(p.faction == Faction::Athens ? "athens" : "thebes");  // where its tripod stands
     emit({Event::Type::Offering, 0, player_index, home, {}, a.offering_kleos});
     Site tripod;  // where the client stands it: the silver on it is there to be taken while it burns

@@ -311,7 +311,7 @@ void Sim::tick_plague(WorldEvent& e, float dt) {
         Vec2 spot{};
         uint8_t host = 255;
         if (!hearth(guest, at, spot, host) || distance(spot, at) > c.cure_reach) return false;
-        add_kleos(players_[host].faction, kleos, KleosFrom::Events);
+        add_kleos(players_[host].faction, kleos, {"plague: a guest cured", faction_of(guest)}, KleosFrom::Events);
         return true;
     };
     for (auto& [id, u] : units_) {
@@ -365,8 +365,8 @@ void Sim::break_oath(uint8_t victim, uint8_t attacker) {
         if ((oath_broken_ & bit) || (oath_broken_ & (1u << size_t(players_[victim].faction))) || e.total - e.left < config_.world_events.truce_warn_s + 1.5f) return;
         oath_broken_ |= bit;
         const int owed = std::clamp(kleos(who), 0, config_.world_events.oath_kleos);
-        add_kleos(who, -owed, KleosFrom::Events);
-        add_kleos(players_[victim].faction, owed, KleosFrom::Events);
+        add_kleos(who, -owed, {"broke the Olympic truce", faction_of(victim)}, KleosFrom::Events);
+        add_kleos(players_[victim].faction, owed, {"struck during the Olympic truce", who}, KleosFrom::Events);
         emit({Event::Type::WorldEvent, uint32_t(e.kind), uint32_t(who), e.pos, {}, 4});
     }
 }
@@ -377,7 +377,7 @@ void Sim::end_truce() {
         const uint16_t bit = uint16_t(1u << size_t(p.faction));
         if (p.faction == Faction::Gods || (oath_broken_ & bit) || (paid & bit)) continue;
         paid |= bit;
-        add_kleos(p.faction, config_.world_events.truce_kept_kleos, KleosFrom::Events);
+        add_kleos(p.faction, config_.world_events.truce_kept_kleos, "Olympic truce kept", KleosFrom::Events);
     }
     oath_broken_ = 0;
 }

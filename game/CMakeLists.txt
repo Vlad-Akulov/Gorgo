@@ -13,7 +13,7 @@ add_library(gorgo_game
     src/sim.cpp
     src/units.cpp
     src/trade.cpp src/standard.cpp src/relic.cpp src/holy.cpp src/bot_errands.cpp src/scenery.cpp
-    src/world_events.cpp
+    src/world_events.cpp src/kleos_log.cpp
     src/disasters.cpp
     src/great_works.cpp
     src/weapons.cpp
@@ -120,7 +120,7 @@ if(GORGO_NET_TESTS)
         tests/test_goods.cpp
         tests/test_deals.cpp
         tests/test_descent.cpp
-        tests/test_fires.cpp
+        tests/test_fires.cpp tests/test_kleos_log.cpp
         tests/test_standards.cpp tests/test_relic.cpp
     )
     target_include_directories(gorgo_game_tests PRIVATE ${CMAKE_SOURCE_DIR}/net/tests)

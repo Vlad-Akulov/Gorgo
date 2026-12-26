@@ -20,6 +20,7 @@ var _why: Label
 var _rows: GridContainer
 var _shown := ""  # what the card says, so it is rebuilt only when that changes
 var _next: Label
+var _log_line: Label  # debug (play.bat -Debug): where this match's Kleos log went
 var _next_at := 0  # when the next match is due (ms), by this screen's count
 var _link: PanelContainer
 var _link_title: Label
@@ -38,6 +39,11 @@ func _ready() -> void:
 	_rows.add_theme_constant_override("h_separation", 16)
 	col.add_child(_rows)
 	_next = _line(col, UiKit.FONT_SMALL)
+	_log_line = Label.new()  # (a plain one: UiKit's colours "kleos" wherever it reads it, the file's name included)
+	_log_line.add_theme_font_size_override("font_size", UiKit.FONT_SMALL)
+	_log_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(_log_line)
+	_log_line.visible = false
 	_button(col, "Menu (change side or quit)")
 	_link = _panel()
 	col = _column(_link)
@@ -130,6 +136,21 @@ func _process(_dt: float) -> void:
 		return
 	var left := ceili((_next_at - Time.get_ticks_msec()) / 1000.0)
 	_next.text = "The next match starts in %d s" % left if left > 0 else "The next match is starting..."
+	if not _log_line.visible and left <= RESULT_SECS - 1:  # (a second's grace for the server to write it)
+		var said := kleos_log_line(str((Net.get_meta("args", {}) as Dictionary).get("kleos-logs", "")))
+		_log_line.text = said
+		_log_line.visible = said != ""
+
+
+## The newest log in `dir` (their names are date and time, so the last by name), "" when not debugging.
+static func kleos_log_line(dir: String) -> String:
+	if dir == "":
+		return ""
+	var newest := ""
+	for f in DirAccess.get_files_at(dir):
+		if f.begins_with("kleos_") and f.ends_with(".txt") and f > newest:
+			newest = f
+	return "" if newest == "" else "Debug log saved: " + dir.path_join(newest)
 
 
 ## "deeds 80 · trade 12 · events 6 (2 events won)": only what a side has.
@@ -169,6 +190,7 @@ func _refresh(_w: Variant = null) -> void:
 	_cover()
 	if not over:
 		_shown = ""
+		_log_line.visible = false
 		return
 	var me := int(Net.me_faction)
 	var says := "%s %d" % [str(m), me]

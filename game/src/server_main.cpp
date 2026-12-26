@@ -51,6 +51,7 @@ int main(int argc, char** argv) {
     bool no_gods_bot = false;
     int match_seconds = 0;  // 0: what --pace says
     std::string stop_file;  // the Windows launcher cannot signal us: it makes this file to ask for a clean shutdown
+    std::string kleos_log_dir;  // debug: a record of every Kleos point, one file per match
     std::string monsters_path, behavior_dir = "assets/behavior";
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
@@ -64,6 +65,7 @@ int main(int argc, char** argv) {
         else if (a == "--no-gods-bot") no_gods_bot = true;
         else if (a == "--stop-file" && i + 1 < argc) stop_file = argv[++i];
         else if (a == "--match-seconds" && i + 1 < argc) match_seconds = std::atoi(argv[++i]);  // short matches, for testing match end and rematch
+        else if (a == "--kleos-log" && i + 1 < argc) kleos_log_dir = argv[++i];
         else if (a == "--map" && i + 1 < argc) map_path = argv[++i];
         else if (a == "--port" && i + 1 < argc) port = std::atoi(argv[++i]);
         else if (a == "--monster-damage-pct" && i + 1 < argc) monster_damage_pct = std::atoi(argv[++i]);
@@ -71,7 +73,7 @@ int main(int argc, char** argv) {
         else if (a == "--monsters" && i + 1 < argc) monsters_path = argv[++i];
         else if (a == "--behavior-dir" && i + 1 < argc) behavior_dir = argv[++i];
         else {
-            std::fprintf(stderr, "usage: gorgo_server [--map maps/proto0.json] [--port 7000] [--pocket-demo] [--no-maze] [--hades] [--fresh-maps] [--no-gods-bot] [--match-seconds N] [--stop-file PATH] [--classic-economy] [--pace quick|standard|long] [--monsters maps/<name>/map.json] [--behavior-dir assets/behavior] [--monster-damage-pct 100] [--monster-kleos-pct 100]\n");
+            std::fprintf(stderr, "usage: gorgo_server [--map maps/proto0.json] [--port 7000] [--pocket-demo] [--no-maze] [--hades] [--fresh-maps] [--no-gods-bot] [--match-seconds N] [--stop-file PATH] [--kleos-log DIR] [--classic-economy] [--pace quick|standard|long] [--monsters maps/<name>/map.json] [--behavior-dir assets/behavior] [--monster-damage-pct 100] [--monster-kleos-pct 100]\n");
             return 2;
         }
     }
@@ -92,6 +94,7 @@ int main(int argc, char** argv) {
 
     GameServerConfig cfg;
     cfg.pocket_demo = pocket_demo;
+    cfg.kleos_log_dir = kleos_log_dir;
     if (pocket_demo) cfg.pocket_guards = 2, cfg.pocket_rest_s = 40.0f;  // one star after another, each defended
     cfg.maze = maze;
     cfg.hades = maze && hades;
@@ -165,6 +168,7 @@ int main(int argc, char** argv) {
     server.announce_closing();  // so friends hear the host closed, and do not just see the connection drop
     const auto seconds = [&] { return std::chrono::duration<double>(Clock::now() - t0).count(); };
     for (const double until = seconds() + 0.4; seconds() < until; net::nap()) server.update(seconds());
+    server.save_kleos_log_once();
     server.close();
     return 0;
 }

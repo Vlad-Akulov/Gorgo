@@ -158,17 +158,17 @@ void Sim::mend_hero(uint32_t hero_id, int hp) {
     if (auto it = heroes_.find(hero_id); it != heroes_.end() && it->second.alive) it->second.hp = std::min(it->second.hp + hp, hero_max_hp(it->second.owner));
 }
 
-void Sim::pay_spartan(uint8_t player, int drachma, int kleos, KleosFrom from) {
+void Sim::pay_spartan(uint8_t player, int drachma, int kleos, KleosWhy why, KleosFrom from) {
     if (player >= players_.size()) return;
     players_[player].drachma += spartan_income(player, drachma);
     gods_share(drachma);
-    add_kleos(players_[player].faction, kleos, from);
+    add_kleos(players_[player].faction, kleos, why, from);
 }
 
-void Sim::pay_maze_loot(uint32_t row_id, uint8_t player, int drachma, int kleos, int goods, bool adamantium, bool deed) {
+void Sim::pay_maze_loot(uint32_t row_id, uint8_t player, int drachma, int kleos, int goods, bool adamantium, bool deed, KleosWhy why) {
     if (deed) pact_progress(player, PactTask::Loot);
     if (player >= players_.size()) return;
-    pay_spartan(player, drachma, kleos);
+    pay_spartan(player, drachma, kleos, why);
     players_[player].goods += goods;
     if (adamantium) players_[player].adamant = std::min(15, players_[player].adamant + config_.adamant.per_vault);
     const Hero* h = hero_of(player);
@@ -422,7 +422,7 @@ bool Sim::hit_beast(uint32_t id, int damage, uint8_t attacker, int head) {
         }
         const float pay = beast_kind(b.kind).reward * (world_event_active(WorldEventKind::BloodMoon) ? float(config_.world_events.moon_bounty_pct) / 100.0f : 1.0f);
         const int drachma = int(float(config_.objectives.beast_drachma) * pay);
-        pay_spartan(attacker, drachma, int(float(config_.objectives.beast_kleos) * pay));
+        pay_spartan(attacker, drachma, int(float(config_.objectives.beast_kleos) * pay), "beast killed");
         if (attacker < players_.size() && players_[attacker].faction == Faction::Sparta)
             players_[attacker].goods = std::min(config_.trade.goods_cap, players_[attacker].goods + config_.trade.goods_per_beast);
         if (attacker < players_.size() && players_[attacker].faction == Faction::Sparta) players_[attacker].pelts = std::min(15, players_[attacker].pelts + config_.tannery.pelts_per_beast);
@@ -442,7 +442,7 @@ bool Sim::hit_boss(int damage, uint8_t attacker) {
     ++boss_.deaths;
     pact_progress(attacker, PactTask::Monsters);
     const ObjectiveConfig& c = config_.objectives;
-    pay_spartan(attacker, c.minotaur_drachma, c.minotaur_kleos);  // (shares with the Gods, like every deed)
+    pay_spartan(attacker, c.minotaur_drachma, c.minotaur_kleos, "Minotaur killed");  // (shares with the Gods, like every deed)
     if (attacker < players_.size() && players_[attacker].faction == Faction::Sparta)
         players_[attacker].goods = std::min(config_.trade.goods_cap, players_[attacker].goods + c.minotaur_goods);
     if (attacker < players_.size() && players_[attacker].faction == Faction::Sparta) players_[attacker].pelts = std::min(15, players_[attacker].pelts + config_.tannery.pelts_minotaur);

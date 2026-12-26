@@ -207,7 +207,7 @@ void Sim::monopoly_cut(uint8_t seller, int paid) {
         const double cut = double(paid) * config_.world_events.monopoly_pct / 100.0;
         players_[p.index].bronze += cut;
         merchant_.earned += cut;
-        merchant_.kleos_carry += cut;
+        corinth_carry(cut, {"Hermes' Monopoly share of a sale", faction_of(seller)});
     }
 }
 
