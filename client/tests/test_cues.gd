@@ -91,7 +91,7 @@ func _run() -> void:
 		return hud.cue_text()
 	told.call(1, [])
 	var steps := [
-		[[row.call(1, 4, ATHENS, 0, 1), row.call(2, 1, THEBES, 10, 1)], "Thebes has taken up a great work"],
+		[[row.call(1, 4, ATHENS, 0, 1), row.call(2, 1, THEBES, 10, 1)], "Thebes has taken up a great task"],
 		[[row.call(1, 4, ATHENS, 0, 2), row.call(2, 1, THEBES, 10, 1)], "Your task is done"],
 		[[row.call(2, 1, THEBES, 10, 2), row.call(3, 4, ATHENS, 1, 1)], "bolts follow the Spartan"],
 		[[], "Time is up"],
@@ -158,5 +158,14 @@ func _run() -> void:
 	if seek.call(3, ATHENS) != "the Palladium" or seek.call(3, MERCHANTS) != "the Palladium" or seek.call(1, SPARTA) != "" or seek.call(0, 0) != "":  # nothing to point at: the arrow spins
 		failed += 1
 		print("FAIL the arrow and the Palladium: %s / %s / %s" % [seek.call(3, ATHENS), seek.call(1, SPARTA), seek.call(0, 0)])
+	var gold := [5, 38, 60.0, 0.0, 0, 0, 0]
+	var deer := [6, 12, 0.0, 90.0, 50, 27, 60]
+	var fire := [7, 6, 10.0, 0.0, 0, 1, 0]
+	var chase := str(sites.sought({"objectives": [fire, deer]}, 0, Vector2.ZERO).get("name", ""))
+	var near := str(sites.sought({"objectives": [deer, gold]}, 0, Vector2.ZERO).get("name", ""))
+	var held := sites.sought({"objectives": [[8, 12, 1.0, 0.0, 50, 30, 60]]}, 0, Vector2.ZERO) as Dictionary
+	if chase != "the golden deer" or near != "a heap of gold" or not held.is_empty():  # the Fleece in his arms is no goal
+		failed += 1
+		print("FAIL the arrow and a chase: %s / %s / %s" % [chase, near, held])
 	print("cues: %d cases, %d failed" % [cases.size(), failed])
 	quit(0 if failed == 0 else 1)

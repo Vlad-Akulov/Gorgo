@@ -1,7 +1,7 @@
 # Turns and great works
 
-World events and the four nations take turns. Halfway from one event to the next, one seat is offered a pact, in an
-order shuffled once per match, so every nation gets about as many as the others. This replaces the oracle's own timer
+The four nations take turns. Every 80 s one seat is offered a pact, on a clock of its own and in an order shuffled once
+per match, so every nation gets about as many as the others, however far apart the world events are. This replaces the oracle's own timer
 in real matches (`world_events.take_turns`, set by the server).
 
 A nation's first turns offer its **great works** (three each): a heavy price, 300 s to pay it, and a power that lasts the match.
