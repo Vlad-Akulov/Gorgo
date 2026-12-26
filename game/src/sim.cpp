@@ -703,6 +703,7 @@ void Sim::tick() {
     tick_theban_goals(dt);
     tick_gods(dt);
     if (hades_open()) tick_hades(dt);
+    tick_blockade(dt);
     tick_merchants(dt);
     if (!swine) tick_athens(dt);
     tick_rations(dt);

@@ -28,7 +28,7 @@ add_library(gorgo_game
     src/terraform.cpp
     src/below.cpp
     src/hades.cpp
-    src/loans.cpp src/merchants.cpp
+    src/loans.cpp src/merchants.cpp src/blockade.cpp
     src/athens.cpp
     src/adamant.cpp
     src/routes.cpp
@@ -124,7 +124,7 @@ if(GORGO_NET_TESTS)
         tests/test_deals.cpp
         tests/test_descent.cpp
         tests/test_fires.cpp tests/test_bot_rivalry.cpp tests/test_kleos_log.cpp tests/test_chariots.cpp
-        tests/test_standards.cpp tests/test_relic.cpp
+        tests/test_standards.cpp tests/test_relic.cpp tests/test_blockade.cpp
     )
     target_include_directories(gorgo_game_tests PRIVATE ${CMAKE_SOURCE_DIR}/net/tests)
     target_compile_definitions(gorgo_game_tests PRIVATE GORGO_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/tests/data" GORGO_MAPS_DIR="${CMAKE_SOURCE_DIR}/maps" GORGO_BEHAVIOR_DIR="${CMAKE_SOURCE_DIR}/assets/behavior")

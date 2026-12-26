@@ -67,6 +67,7 @@ void Bot::think(Sim& sim, uint8_t player) {
     if (p->faction == Faction::Thebes || p->faction == Faction::Athens || p->faction == Faction::Merchants) seek_relic(sim, player);
     if (p->faction == Faction::Thebes || p->faction == Faction::Athens || p->faction == Faction::Merchants) make_offerings(sim, player), walk_the_land(sim, player);
     if (p->faction == Faction::Athens || p->faction == Faction::Merchants) break_fires(sim, player);  // after the rest: it takes their fighters
+    if (p->faction == Faction::Merchants) defend_port(sim, player);  // the trade comes before the fires and the errands
     seek_cure(sim, player);
     flee_flames(sim, player);  // last: it overrides wherever anyone was being sent
 }
@@ -273,9 +274,13 @@ void Bot::war_party(Sim& sim, uint8_t player) {
         if (sim.player(uint8_t(i))->faction == war_) foe = uint8_t(i);
     std::optional<Vec2> goal;
     Command::Type how = Command::Type::AttackMove;
+    bool blockading = false;
     if (foe != 255 && sim.hostile(player, foe) && !sim.truce_holds(player, foe) && !(mine != Faction::Thebes && sim.all_fires_lit())) {  // (the fires come first)
         float best = 1e30f;
+        // Against Corinth the port is the thing to take (docs/features/blockade.md).
+        if (war_ == Faction::Merchants && sim.port().exists()) goal = sim.port().pos, blockading = true;
         for (const auto& [id, u] : sim.units()) {
+            if (blockading) break;
             if (u.owner != foe || u.kind != UnitKind::Trader || u.hp <= 0 || sim.untouchable(u)) continue;
             const float rank = distance(u.pos, home) - (u.cargo > 0 || u.timber > 0 ? 10000.0f : 0.0f);  // the loaded ones first
             if (rank < best) best = rank, goal = u.pos;
@@ -306,14 +311,16 @@ void Bot::war_party(Sim& sim, uint8_t player) {
         if (u.owner != player || u.hp <= 0 || !is_fighter(u.kind) || u.kind == UnitKind::Drummer) continue;
         if (is_hired(u.kind) != (mine == Faction::Merchants)) continue;
         ++fighters;
-        bool busy = u.escort || u.stone > 0 || war_party_.count(id) || star_squad_.count(id) || answerers_.count(id) || standard_party_.count(id) || relic_party_.count(id) || fire_party_.count(id);
+        bool busy = u.escort || u.stone > 0 || war_party_.count(id) || star_squad_.count(id) || answerers_.count(id) || standard_party_.count(id) || relic_party_.count(id) || fire_party_.count(id) || port_party_.count(id);
         busy |= claimers_.count(id) > 0;
         for (const auto& [mine_id, guard] : mine_guards_) busy |= guard == id;
         for (const auto& [beacon, squad] : beacon_squads_) busy |= squad.count(id) > 0;
         if (!busy) free.emplace_back(distance(u.pos, *goal), id);
     }
     std::sort(free.begin(), free.end());
-    const size_t want = std::min(kParty, (fighters + 1) / 2);
+    // (A blockade needs numbers to take and to keep: more go, even from a small army.)
+    const size_t want = blockading ? std::min(kParty + 4, std::max((fighters + 1) / 2, std::min<size_t>(fighters, size_t(sim.config().merchants.blockade_fighters) + 2)))
+                                   : std::min(kParty, (fighters + 1) / 2);
     for (size_t i = 0; i < free.size() && war_party_.size() < want; ++i) {
         const uint32_t id = free[i].second;
         war_party_.insert(id), dispatched_.insert(id);
@@ -328,6 +335,47 @@ void Bot::war_party(Sim& sim, uint8_t player) {
         go.units.push_back(id);
     }
     if (!go.units.empty()) sim.command(player, go);
+}
+
+// Corinth clears its port: every hired blade goes, and more are taken on while there are not enough of them.
+void Bot::defend_port(Sim& sim, uint8_t player) {
+    if (clock_ < next_port_ || !sim.shop().exists()) return;
+    next_port_ = clock_ + 2.0;
+    std::erase_if(port_party_, [&](uint32_t id) {
+        const bool gone = !sim.units().count(id);
+        if (gone) dispatched_.erase(id);
+        return gone;
+    });
+    Command go;
+    if (sim.merchant().blockader >= sim.player_count() || sim.friendly(player, sim.merchant().blockader)) {
+        if (port_party_.empty()) return;
+        go.type = Command::Type::Move;
+        go.units.assign(port_party_.begin(), port_party_.end());
+        go.target = sim.shop().pos;
+        sim.command(player, go);
+        for (uint32_t id : port_party_) dispatched_.erase(id);
+        port_party_.clear();
+        return;
+    }
+    go.type = Command::Type::AttackMove;
+    go.target = sim.port().pos;
+    int blades = 0;
+    for (const auto& [id, u] : sim.units()) {
+        if (u.owner != player || u.hp <= 0 || !is_fighter(u.kind) || u.escort) continue;
+        ++blades;
+        port_party_.insert(id), dispatched_.insert(id);
+        war_party_.erase(id), relic_party_.erase(id), standard_party_.erase(id), star_squad_.erase(id), answerers_.erase(id), fire_party_.erase(id);
+        if (u.order == Unit::Order::Attack || (u.order != Unit::Order::Idle && distance(u.goal, go.target) <= 3.0f) || distance(u.pos, go.target) <= 6.0f) continue;
+        go.units.push_back(id);
+    }
+    if (!go.units.empty()) sim.command(player, go);
+    constexpr int kPortBlades = 8;
+    if (blades < kPortBlades) {
+        Command hire;
+        hire.type = Command::Type::Trade;
+        hire.building = uint32_t(MerchantAction::Guard);
+        sim.command(player, hire);
+    }
 }
 
 // ---- Athens: tend the farms, haul grain, make arms, raise hoplites, and answer a hero who comes near ----------------------

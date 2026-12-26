@@ -346,6 +346,7 @@ public:
         uint8_t withheld = 0;                                      // bits 0..2 the weapons, 3 Spartan upgrades, 4 Theban upgrades
     };
     ShopPrices shop_prices() const;
+    bool blockaded() const { return merchant_.blockaded; }  // rivals hold the port: Corinth earns nothing there
     bool decreed() const;    // the Megarian Decree stands: Corinth cannot use the port
     bool smuggling() const;  // the Smugglers doctrine: Thebes pay no markup and feel no boycott
     int doctrine_of(uint8_t player) const { return player < players_.size() && players_[player].doctrine_left > 0 ? players_[player].doctrine : 0; }
@@ -601,6 +602,8 @@ private:
     bool land_import(Import cargo);
     int stack_timber(uint8_t owner, int n);
     void festival_sale(Player& seller, int load);
+    void tick_blockade(float dt);
+    void seize_kleos(float dt);
     CommandResult posture_command(uint8_t player_index, const Command& c);
     CommandResult escort_command(uint8_t player, const Command& c);
     void follow_escort(Unit& u);

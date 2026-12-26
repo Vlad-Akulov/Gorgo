@@ -800,6 +800,16 @@ void GameServer::publish() {
         s.pack(out);
         upsert(sim_->port().id, kTypePort, buf, kNodeStateSize, sim_->port().pos, 0, Faction::None);
     }
+    if (const MerchantState& m = sim_->merchant(); m.blockade_held > 0 && m.blockader < sim_->player_count()) {
+        NodeState s;
+        s.x_cm = to_cm(sim_->port().pos.x), s.y_cm = to_cm(sim_->port().pos.y);
+        s.owner = kObjBlockade;
+        s.progress = uint8_t(std::clamp(int(m.blockade_held / std::max(0.1f, config_.sim.merchants.blockade_take_s) * 100.0f), 0, 100));
+        s.reserved[0] = uint8_t(sim_->player(m.blockader)->faction);
+        s.reserved[1] = m.blockaded;
+        s.pack(out);
+        upsert(m.blockade_row, kTypeObjective, buf, kNodeStateSize, sim_->port().pos, 0, Faction::None);
+    }
     if (sim_->shop().exists()) {
         const Shop& sp = sim_->shop();
         NodeState s;

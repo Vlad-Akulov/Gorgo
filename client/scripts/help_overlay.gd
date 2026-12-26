@@ -29,6 +29,7 @@ const SPARTA := {
 		"The Palladium (the relic): it cannot be taken in the first 5 minutes. While you carry it you slowly heal out of a fight. Keep it, or give it to a city at the Exchange; each gets its own boon.",
 		"Cities want your pelts and adamantium. While one is after yours it may turn friend: its fighters let you by and it pays half again. What you sell arms it.",
 		"Labyrinth treasure is yours once carried out (the way out adds half); death loses it, and half your pelts and adamantium. Sidestep the Minotaur's charge.",
+		"Corinth running away with it? Stand on their port for 10 s: their ships stop paying, and 50 Kleos ahead of you they lose Kleos to you.",
 		"Brutes are soft at the back. Nothing you throw gets past a Shieldwall or its aura: go in and bash it. Pikemen have no shield.",
 		"Put out a watch-fire by standing alone in its ring: it leaves you a burning brand. With all three lit, only Thebes score.",
 		"The Hydra: cut off all five heads, and bash each stump up close so it stays off.",
@@ -68,6 +69,7 @@ const ATHENS := {
 	],
 	"tips": [
 		"The Palladium (the relic): send a soldier to carry it home and no Athenian building or cart can be harmed. Guard it.",
+		"Corinth running away with it? Keep 4+ fighters on their port: their ships stop paying, and 50 Kleos ahead of you they lose Kleos to you.",
 		"Trader on a trade post, then Shift + right click another post or the Exchange: the road pays free silver.",
 		"The hero hunts Traders and Farms first: keep Pikemen by them. With all three watch-fires lit, only Thebes score: put one out.",
 		"Adamantium: Workers at your Craftsman refine raw ore (a Theban or Corinthian brings it), a bar for each of you.",
@@ -109,6 +111,7 @@ const THEBES := {
 	],
 	"tips": [
 		"The Palladium (the relic): send a soldier to carry it home and every soldier you raise comes as two. Guard it.",
+		"Corinth running away with it? Keep 4+ fighters on their port: their ships stop paying, and 50 Kleos ahead of you they lose Kleos to you.",
 		"Corner the hero near a mine or a Standard; without Drummers, chasing him loses to his speed.",
 		"Out of Arms? Keep one unit standing at Athens' Workshop: it buys one when there is stock and silver.",
 		"Adamantium (Brutes, Ballistas, Towers): a Trader takes a mine's raw ore to Athens' Craftsman, or to your cracked forge. There, Q asks Corinth for the sacred fire and Workers smelt.",
@@ -162,6 +165,7 @@ const MERCHANTS := {
 	],
 	"tips": [
 		"The Palladium (the relic): send a guard to carry it to the Exchange and your trading gains double. Guard it.",
+		"Rivals on your port stop your ships, harbour fee and chariot sales there. Put as many blades on it as they have fighters (the hero counts as 4).",
 		"Under 80 Silver with no ship at sea, one still sails, on credit.",
 		"A ship takes up to 8 warehouse goods, 10 Silver each. No ship profits more than 90. Thebes buy the same goods at your price (4).",
 		"Guards attack your enemies on sight and can put out watch-fires. Enemy cities get no hired guards or imports.",
