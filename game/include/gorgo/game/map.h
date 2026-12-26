@@ -114,14 +114,13 @@ public:
     // Buildings and mines: boxes that come and go during a match (footprint() below), replaced as a whole.
     struct Block {
         Vec2 pos, half;
+        bool shot = false;  // stops shots too (buildings do not: they are hit)
     };
-    void set_blocks(std::vector<Block> blocks) {  // what has been built this tick, on top of what the map itself has
-        blocks.insert(blocks.end(), fixed_blocks_.begin(), fixed_blocks_.end());
-        blocks_ = std::move(blocks);
-    }
+    void set_blocks(std::vector<Block> blocks);  // what has been built this tick, on top of what the map itself has
     const std::vector<Block>& fixed_blocks() const { return fixed_blocks_; }  // the map's own, which never come down
     // Adds the boxes of a building (or, kind 0, a mine) standing at `pos`. Tooth fields and wheat fields are walked
-    // over and add none, except Athens' tooth field, which is a market stall.
+    // over and add none, except Athens' tooth field, which is a market stall. Kinds 20 and up are the fixtures below.
+    static constexpr int kShrine = 20, kTradePost = 21, kWatchFire = 22, kRiddleStone = 23, kExchange = 24, kMazeGate = 25, kWolfDen = 26, kFair = 27;
     static void add_building_blocks(std::vector<Block>& out, int kind, bool athens, Vec2 pos);
     // Pushes a circle of `radius` at `p` out of any solid or block it overlaps.
     Vec2 push_out(Vec2 p, float radius) const;
@@ -193,6 +192,9 @@ private:
     // The way from `from` to `to` among buildings, on a half-metre grid near the two. Empty if there is none.
     std::vector<Vec2> detour(Vec2 from, Vec2 to, float radius) const;
     std::vector<Block> blocks_;
+    std::vector<std::vector<uint32_t>> blocks_near_;  // per tile: the blocks a walker there might touch
+    std::vector<size_t> blocks_tiles_;                // the tiles with any
+    void index_blocks();
     std::vector<Block> fixed_blocks_;  // the port's warehouse, shacks and cargo
     void add_port_blocks();            // if the port stands on the water
     bool crosses_block(Vec2 a, Vec2 b, float radius) const;

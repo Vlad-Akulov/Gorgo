@@ -114,6 +114,7 @@ void GameClient::set_maze(std::shared_ptr<const GameMap> maze) {
 
 void GameClient::set_map(std::shared_ptr<const GameMap> map) {
     map_ = std::move(map);
+    gates_.clear();
     ground_ = map_ ? std::make_shared<GameMap>(*map_) : nullptr;
     predictor_ = map_ ? std::make_unique<HeroPredictor>(ground_, welcome_ ? double(welcome_->tick_hz) : 60.0) : nullptr;
     if (predictor_) predictor_->set_maze(maze_);
@@ -125,13 +126,28 @@ std::vector<GameMap::Block> solid_blocks(const WorldView& world) {
     for (const auto& b : world.buildings) {
         if (b.s.hp > 0) GameMap::add_building_blocks(blocks, int(b.s.kind), b.s.owner == kAthensPlayer, {from_cm(b.s.x_cm), from_cm(b.s.y_cm)});
     }
-    for (const auto& n : world.nodes) GameMap::add_building_blocks(blocks, 0, false, {from_cm(n.s.x_cm), from_cm(n.s.y_cm)});
+    const auto put = [&](int kind, const NodeState& s) { GameMap::add_building_blocks(blocks, kind, false, {from_cm(s.x_cm), from_cm(s.y_cm)}); };
+    for (const auto& n : world.nodes) put(0, n.s);
+    for (const auto& s : world.shrines) put(GameMap::kShrine, s.s);
+    if (world.shop) put(GameMap::kExchange, *world.shop);
+    for (const auto& o : world.objectives) {
+        if (o.s.owner == kObjPost) put(GameMap::kTradePost, o.s);
+        if (o.s.owner == kObjBeacon) put(GameMap::kWatchFire, o.s);
+        if (o.s.owner == kObjStone) put(GameMap::kRiddleStone, o.s);
+        if (o.s.owner == kObjWorldEvent && o.s.reserved[0] == uint8_t(WorldEventKind::WolfPack)) put(GameMap::kWolfDen, o.s);
+        if (o.s.owner == kObjWorldEvent && o.s.reserved[0] == uint8_t(WorldEventKind::MarketDay)) put(GameMap::kFair, o.s);
+    }
     return blocks;
 }
 
 void GameClient::refresh_ground() {
     if (!ground_) return;
-    ground_->set_blocks(solid_blocks(world_));
+    std::vector<GameMap::Block> blocks = solid_blocks(world_);
+    // The Labyrinth's doorways stand where the server puts them (maze_server.cpp): the same from the same map and seed.
+    if (gates_.empty() && welcome_ && welcome_->maze)
+        gates_ = default_maze_gates(*map_, maze_entrances(maze_layout(welcome_->seed, welcome_->maze_season, maze_links_)).size());
+    for (const Vec2 at : gates_) GameMap::add_building_blocks(blocks, GameMap::kMazeGate, false, at);
+    ground_->set_blocks(std::move(blocks));
     for (const auto& o : world_.objectives) {
         if (o.s.owner != kObjTile) continue;
         const int tx = ground_->tile_of(from_cm(o.s.x_cm)), ty = ground_->tile_of(from_cm(o.s.y_cm));
@@ -163,6 +179,7 @@ void GameClient::on_reliable(const std::vector<uint8_t>& m) {
                 welcome_ = *w;
                 maze_links_ = w->maze ? labyrinth::rooms::initial(w->seed, w->maze_season) : labyrinth::rooms::Links{};
                 maze_build_ = 0;
+                gates_.clear();
                 set_maze(w->maze ? build_maze_map(maze_layout(w->seed, w->maze_season, maze_links_), w->hades) : nullptr);
             }
             break;

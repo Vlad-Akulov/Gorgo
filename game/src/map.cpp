@@ -40,7 +40,30 @@ void GameMap::add_building_blocks(std::vector<Block>& out, int kind, bool athens
     bool own = false;  // Athens has rows of its own for this kind
     for (const BuildingPart& p : kBuildingParts) own = own || (athens && p.kind == kind && p.athens == 1);
     for (const BuildingPart& p : kBuildingParts)
-        if (p.kind == kind && p.athens == (own ? 1 : 0)) out.push_back({pos + Vec2{p.x, p.z}, {p.hx, p.hz}});
+        if (p.kind == kind && p.athens == (own ? 1 : 0)) out.push_back({pos + Vec2{p.x, p.z}, {p.hx, p.hz}, kind >= kShrine});
+}
+
+void GameMap::set_blocks(std::vector<Block> blocks) {
+    blocks.insert(blocks.end(), fixed_blocks_.begin(), fixed_blocks_.end());
+    blocks_ = std::move(blocks);
+    index_blocks();
+}
+
+void GameMap::index_blocks() {
+    for (const size_t i : blocks_tiles_) blocks_near_[i].clear();
+    blocks_tiles_.clear();
+    if (blocks_.empty()) return;
+    blocks_near_.resize(size_t(width_) * size_t(height_));
+    for (uint32_t k = 0; k < blocks_.size(); ++k) {
+        const Block& b = blocks_[k];
+        const float fx = b.half.x + kWalkerReach, fy = b.half.y + kWalkerReach;
+        for (int y = std::max(0, tile_of(b.pos.y - fy)); y <= std::min(height_ - 1, tile_of(b.pos.y + fy)); ++y)
+            for (int x = std::max(0, tile_of(b.pos.x - fx)); x <= std::min(width_ - 1, tile_of(b.pos.x + fx)); ++x) {
+                const size_t i = size_t(y) * size_t(width_) + size_t(x);
+                if (blocks_near_[i].empty()) blocks_tiles_.push_back(i);
+                blocks_near_[i].push_back(k);
+            }
+    }
 }
 
 void GameMap::add_prop(std::string_view model, Vec2 pos, float yaw, float scale) {
@@ -345,6 +368,7 @@ void GameMap::add_port_blocks() {
         for (const auto& part : kParts) fixed_blocks_.push_back({shore + Vec2{-part[0], -part[1]}, {part[2], part[3]}});
     }
     blocks_ = fixed_blocks_;
+    index_blocks();
 }
 
 bool GameMap::on_dock(Vec2 p) const {
@@ -379,10 +403,18 @@ void GameMap::add_solid(Solid s, Vec2 origin) {
 }
 
 Vec2 GameMap::pushed_once(Vec2 p, float radius) const {
-    for (const Block& b : blocks_) {
+    const int bx = tile_of(p.x), by = tile_of(p.y);
+    static const std::vector<uint32_t> none;
+    for (const uint32_t k : !blocks_.empty() && in_bounds_tile(bx, by) ? blocks_near_[size_t(by) * size_t(width_) + size_t(bx)] : none) {
+        const Block& b = blocks_[k];
         const float hx = b.half.x + radius, hy = b.half.y + radius;
         const float dx = p.x - b.pos.x, dy = p.y - b.pos.y;
         if (std::fabs(dx) >= hx || std::fabs(dy) >= hy) continue;
+        if (b.shot) {  // a fixture: out along the line from its middle, so a walker slides round it as round a trunk
+            const float k2 = 1.0f / std::max({std::fabs(dx) / hx, std::fabs(dy) / hy, 1e-3f});
+            p = dx == 0 && dy == 0 ? Vec2{b.pos.x + hx, b.pos.y} : Vec2{b.pos.x + dx * k2, b.pos.y + dy * k2};
+            continue;
+        }
         // out through the nearest face
         if (hx - std::fabs(dx) < hy - std::fabs(dy)) p.x = b.pos.x + (dx < 0 ? -hx : hx);
         else p.y = b.pos.y + (dy < 0 ? -hy : hy);
@@ -424,7 +456,11 @@ Vec2 GameMap::push_out(Vec2 p, float radius) const {
 
 bool GameMap::in_solid(Vec2 p) const {
     const int cx = tile_of(p.x), cy = tile_of(p.y);
-    if (!solid_count_ || !in_bounds_tile(cx, cy)) return false;
+    if (!in_bounds_tile(cx, cy)) return false;
+    if (!blocks_.empty())
+        for (const uint32_t k : blocks_near_[size_t(cy) * size_t(width_) + size_t(cx)])
+            if (const Block& b = blocks_[k]; b.shot && std::fabs(p.x - b.pos.x) < b.half.x && std::fabs(p.y - b.pos.y) < b.half.y) return true;
+    if (!solid_count_) return false;
     for (const uint32_t k : near_[size_t(cy) * size_t(width_) + size_t(cx)]) {
         const Placed& o = solids_[k];
         if (o.gone) continue;
@@ -438,16 +474,25 @@ bool GameMap::in_solid(Vec2 p) const {
 }
 
 bool GameMap::crosses_block(Vec2 a, Vec2 b, float radius) const {
-    for (const Block& k : blocks_) {
+    if (blocks_.empty()) return false;
+    const Vec2 d = b - a;
+    const auto meets = [&](const Block& k) {
         const float hx = k.half.x + radius, hy = k.half.y + radius;
-        if (std::min(a.x, b.x) > k.pos.x + hx || std::max(a.x, b.x) < k.pos.x - hx || std::min(a.y, b.y) > k.pos.y + hy || std::max(a.y, b.y) < k.pos.y - hy) continue;
-        const Vec2 d = b - a;
+        if (std::min(a.x, b.x) > k.pos.x + hx || std::max(a.x, b.x) < k.pos.x - hx || std::min(a.y, b.y) > k.pos.y + hy || std::max(a.y, b.y) < k.pos.y - hy) return false;
         const int steps = std::max(1, int(std::ceil(length(d))));
         for (int i = 0; i <= steps; ++i) {
             const Vec2 p = a + d * (float(i) / float(steps));
             if (std::fabs(p.x - k.pos.x) < hx && std::fabs(p.y - k.pos.y) < hy) return true;
         }
-    }
+        return false;
+    };
+    const int x0 = std::max(0, tile_of(std::min(a.x, b.x))), x1 = std::min(width_ - 1, tile_of(std::max(a.x, b.x)));
+    const int y0 = std::max(0, tile_of(std::min(a.y, b.y))), y1 = std::min(height_ - 1, tile_of(std::max(a.y, b.y)));
+    if ((x1 - x0 + 1) * (y1 - y0 + 1) > 12) return std::any_of(blocks_.begin(), blocks_.end(), meets);  // a long line
+    for (int y = y0; y <= y1; ++y)
+        for (int x = x0; x <= x1; ++x)
+            for (const uint32_t k : blocks_near_[size_t(y) * size_t(width_) + size_t(x)])
+                if (meets(blocks_[k])) return true;
     return false;
 }
 
