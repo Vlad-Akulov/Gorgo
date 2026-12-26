@@ -2,7 +2,7 @@
 
 1. **Order** it at the shop (40 Drachma). It lands at the dock 25 s later.
 2. **Fetch** it: walk up to it at the dock. He carries one at a time. Apollo's golden arrow points there.
-3. **Plant** it with E. It earns 1 Kleos every 4 s while it stands. At most three, 40 m apart.
+3. **Plant** it with E. It earns 1 Kleos every 8 s while it stands. At most three, 40 m apart.
 4. **All three standing:** only Sparta earns Kleos until one is taken (as with the three watch-fires; both at once cancel).
 
 **Where it is planted** adds to that:
@@ -11,7 +11,7 @@
 | --- | --- |
 | a mine (14 m) | stops half the mine's silver and pays him 2 Drachma with each Kleos while it is worked |
 | a trade post (15 m) | takes a toll of every Trader passing (1 silver from its owner, 5 Drachma to him), Corinth's too |
-| a town (30 m) | takes tribute: 3 Drachma with each Kleos, and 1 silver from the city every 20 s |
+| a town (30 m) | takes tribute: 3 Drachma with each Kleos, and 1 silver from the city every 40 s |
 
 On the Spartan's screen a banner icon beside the shield bash shows the stage (at the shop, on its way, at the dock, in
 hand, fallen), and its three pips the Standards standing (`client/scripts/fps/standard_icon.gd`).
