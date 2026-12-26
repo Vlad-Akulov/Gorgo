@@ -49,7 +49,7 @@ void Sim::tick_bull(float dt) {
             if (b.repath_in <= 0 || b.path.empty()) b.path = map_->find_path(b.pos, to, kBeastGirth), b.repath_in = 0.6f;
             const Vec2 next = b.path.empty() ? to : b.path.front();
             const Vec2 d = next - b.pos;
-            const float len = length(d), step = c.bull_speed * chill_pace(b.chill) * dt;
+            const float len = length(d), step = c.bull_speed * chill_pace(b.chill) * field_pace(b.pos, 255) * dt;
             if (len <= step && !b.path.empty()) b.path.erase(b.path.begin());
             if (len > 0.05f) b.pos = map_->move_and_slide(b.pos, d * (std::min(len, step) / len), kBeastGirth);
         }

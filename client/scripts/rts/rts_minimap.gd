@@ -179,6 +179,13 @@ func _draw() -> void:
 	var home: Array = view.minimap_way_home()  # the one way up from the Labyrinth: a wreath, lit while prizes are on the way
 	if not home.is_empty():
 		WayHome.draw_icon(self, _to_px(home[0]), 7.0, home[1])
+	for c in view.minimap_camp():  # the Spartan's camp, fog or not: a red tent with his lambda
+		var at := _to_px(c)
+		var tent := PackedVector2Array([at + Vector2(0, -9), at + Vector2(8, 6), at + Vector2(-8, 6)])
+		draw_colored_polygon(tent, Color(0.75, 0.1, 0.13))
+		tent.append(tent[0])
+		draw_polyline(tent, Color.WHITE, 1.4)
+		draw_polyline(PackedVector2Array([at + Vector2(-3, 4), at + Vector2(0, -3), at + Vector2(3, 4)]), Color.WHITE, 1.6)
 	for s in view.minimap_stars():  # the Argo's star, fog or not
 		var p := _to_px(s)
 		draw_line(p + Vector2(-5, 0), p + Vector2(5, 0), Color(1.0, 0.85, 0.3), 2.0)

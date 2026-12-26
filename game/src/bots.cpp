@@ -809,12 +809,14 @@ void Bot::think_athens(Sim& sim, uint8_t player) {
             sim.command(player, c);
         }
     }
+    int priests = 0;
     std::vector<uint32_t> hoplites;
     Vec2 base{};
     for (const auto& [id, u] : sim.units()) {
         if (u.owner != player || u.hp <= 0) continue;
         workers += u.kind == UnitKind::Worker;
         traders += u.kind == UnitKind::Trader;
+        priests += u.kind == UnitKind::Priest;
         if (u.kind == UnitKind::Hoplite && !star_squad_.count(id) && !answerers_.count(id) && !standard_party_.count(id) && !war_party_.count(id) && !fire_party_.count(id)) hoplites.push_back(id);  // (those away at a world event stay there)
     }
     for (const auto& [id, b] : sim.buildings()) {
@@ -879,6 +881,7 @@ void Bot::think_athens(Sim& sim, uint8_t player) {
     else if (traders == 0 && sim.config().economy.scarce) sow(BuildingKind::ToothField, UnitKind::Trader);  // nothing moves without one
     else if (workers < std::min(3 * farms, 8)) sow(BuildingKind::ToothField, UnitKind::Worker);
     else if (traders < (sim.config().economy.scarce ? 3 : 2) + (farms >= 3)) sow(BuildingKind::ToothField, UnitKind::Trader);
+    else if (priests < 3 && sim.population(player) >= 8 && sow(BuildingKind::ToothField, UnitKind::Priest)) {}  // a few, once there is an army to make use of them
     else if (!(p.adamant > 0 && sow(BuildingKind::Workshop, UnitKind::Brute)) && !sow(BuildingKind::Workshop, UnitKind::Hoplite) && p.bronze > (sim.config().economy.scarce ? 12 : 250) && ++sow_counter_ % 3 == 0) sow(BuildingKind::ToothField, UnitKind::Slinger);
     // Defend: hoplites go for a hero near anything of ours, otherwise stand by the workshop.
     const Hero* hero = nullptr;

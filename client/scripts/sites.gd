@@ -2,7 +2,7 @@ extends RefCounted
 ## The places the Spartan is sent to by a pact, a great work or an event. He has no map and gets no marker: Apollo's
 ## golden arrow turns toward them in his hand (fps/golden_arrow.gd), and words name each by what lies near it.
 
-const WORK_KIND := 29  # its row's owner is in o[6]
+const WORK_KIND := 29  # its row's owner is in o[6], below 64 (the bits above are schema.h kWorkDropped, kWorkBearer)
 const EVENT_KIND := 12
 const STAR_EVENT := 2
 const BEACON_KIND := 6
@@ -54,7 +54,7 @@ static func spartan(w: Dictionary, player: int) -> Array:
 			out.append({"key": "home%d" % int(o[0]), "at": at, "name": "your camp"})
 		elif kind == GOLD_KIND:
 			out.append({"key": "chase%d" % int(o[0]), "at": at, "name": "a heap of gold"})
-		elif kind == WORK_KIND and int(o[6]) == player:
+		elif kind == WORK_KIND and int(o[6]) & 63 == player:
 			out.append({"key": "work%d" % int(o[0]), "at": at, "name": "where your task sends you"})
 		elif kind == BANNER_KIND and int(o[6]) == player and int(o[5]) in [2, 4]:
 			out.append({"key": "banner%d" % int(o[0]), "at": at, "name": "your Standard at the dock" if int(o[5]) == 2 else "your fallen Standard"})

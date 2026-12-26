@@ -187,7 +187,7 @@ void Sim::tick_hind(float dt) {
         b.chasing = chased && b.rest <= 0;
         if (!b.chasing) continue;
         const float way = std::atan2(b.pos.y - from.y, b.pos.x - from.x);
-        const float step = c.hind_speed * god_pace(255) * chill_pace(b.chill) * dt;
+        const float step = c.hind_speed * god_pace(255) * chill_pace(b.chill) * field_pace(b.pos, 255) * dt;
         for (const float turn : {0.0f, 0.8f, -0.8f, 1.6f, -1.6f, 2.4f, -2.4f}) {  // round whatever is in the way
             const Vec2 to = map_->move_and_slide(b.pos, Vec2{std::cos(way + turn), std::sin(way + turn)} * step, kBeastGirth);
             if (distance(to, b.pos) < step * 0.7f) continue;

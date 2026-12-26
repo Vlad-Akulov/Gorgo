@@ -181,6 +181,53 @@ func _viewer() -> Vector3:
 	return cam.global_position if cam != null else Vector3.ZERO
 
 
+## An Athenian priest's slowing field (kind 42): a violet haze lying on the ground, darker at its edge, with motes
+## turning slowly up out of it.
+const SLOW_KIND := 42
+const SLOW_COL := Color(0.62, 0.35, 0.95)  # as the Gods' Lame foot
+const SLOW_MOTES := 14
+var _slows := {}  # row id -> node
+var _mote_mesh: SphereMesh
+
+
+func _draw_slow_fields(w: Dictionary) -> void:
+	var live := {}
+	var t := Time.get_ticks_msec() / 1000.0
+	for row in w.get("objectives", []):
+		if int(row[1]) != SLOW_KIND:
+			continue
+		var id := int(row[0])
+		var at := Vector2(float(row[2]), float(row[3]))
+		var radius := float(row[5])
+		live[id] = true
+		if not _slows.has(id):
+			var root := Node3D.new()
+			add_child(root)
+			for band in [[0.0, 0.24, 0.12], [0.86, 0.26, 0.16]]:  # inner radius (of the whole), alpha, lift
+				var mesh := ArrayMesh.new()
+				_band(mesh, at, radius * float(band[0]), radius, float(band[2]))
+				_part(mesh, Color(SLOW_COL, float(band[1])), Vector3.ZERO, 0.6, root, true)
+			if _mote_mesh == null:
+				_mote_mesh = SphereMesh.new()
+				_mote_mesh.radius = 0.11
+				_mote_mesh.height = 0.22
+				_mote_mesh.radial_segments = 6
+				_mote_mesh.rings = 3
+			for i in SLOW_MOTES:
+				_part(_mote_mesh, Color(SLOW_COL.lightened(0.35), 0.85), _ground_at(at), 1.6, root, true)
+			_slows[id] = root
+		var parts := (_slows[id] as Node3D).get_children()
+		for i in SLOW_MOTES:
+			var rise := fmod(t * 0.3 + i * 0.37 + id * 0.13, 1.0)
+			var p := at + Vector2.from_angle(i * 2.4 + t * 0.7) * radius * (0.25 + 0.65 * fmod(i * 0.618, 1.0))
+			(parts[2 + i] as Node3D).position = _ground_at(p, 0.2 + rise * 1.8)
+			(parts[2 + i] as Node3D).scale = Vector3.ONE * (1.0 - rise * 0.7)
+	for id in _slows.keys():
+		if not live.has(id):
+			(_slows[id] as Node).queue_free()
+			_slows.erase(id)
+
+
 ## Ground the wildfire has alight (kind 30): a glow on the earth, thin tongues of flame leaping and smoke rising.
 const FIRE_KIND := 30
 const FIRE_TONGUES := 11
@@ -263,6 +310,7 @@ const WORK_KIND := 29
 const WOOD_TASK := 15  # PactTask::ShrineWood
 const QUARRY_TASKS := [24, 29]  # the animal itself is the mark
 const WORK_BEARER := 128  # on the row's seat: it follows whoever carries a quest's prize
+const WORK_DROPPED := 64  # ... a torch lying where its runner fell
 const BRAZIER_Y := 1.55   # the shrine model's own bowl (props.py altar_shrine); its roof starts at 2.7
 const ALTAR_TOP := 1.1
 var _works := {}  # row id -> {root, pile, fire}
@@ -275,10 +323,14 @@ func _draw_works(w: Dictionary) -> void:
 			continue
 		var id := int(row[0])
 		live[id] = true
+		var dropped := int(row[6]) & WORK_DROPPED != 0
+		if _works.has(id) and _works[id]["dropped"] != dropped:  # fallen, or picked up again: it looks different
+			(_works[id]["root"] as Node).queue_free()
+			_works.erase(id)
 		if not _works.has(id):
 			var at := Vector2(float(row[2]), float(row[3]))
 			var shrined: bool = (w.get("shrines", []) as Array).any(func(r: Array) -> bool: return Vector2(float(r[1]), float(r[2])).distance_to(at) < 1.0)
-			_works[id] = _build_work(at, int(row[5]), shrined, int(row[6]) & WORK_BEARER != 0)
+			_works[id] = _build_work(at, int(row[5]), shrined, int(row[6]) & WORK_BEARER != 0, dropped)
 		(_works[id]["root"] as Node3D).position = _ground_at(Vector2(float(row[2]), float(row[3])))  # a quest's place moves on
 		var done := float(row[4]) / 100.0
 		var parts: Array = _works[id]["parts"]
@@ -293,18 +345,29 @@ func _draw_works(w: Dictionary) -> void:
 			_works.erase(id)
 
 
-func _build_work(at: Vector2, task: int, shrined: bool, bearer: bool) -> Dictionary:
+func _build_work(at: Vector2, task: int, shrined: bool, bearer: bool, dropped: bool) -> Dictionary:
 	var root := Node3D.new()
 	add_child(root)
 	root.position = _ground_at(at)
 	var parts: Array = []
-	var out := {"root": root, "parts": parts}
+	var out := {"root": root, "parts": parts, "dropped": dropped}
 	var wood := Color(0.55, 0.38, 0.2)
 	if bearer:  # the prize, burning over its carrier's head
 		var prize := _offering_fire(0.8)
 		prize.position.y = 2.6
 		root.add_child(prize)
 		out["fire"] = prize
+	elif dropped:  # the torch itself, on the ground and still alight
+		var haft := CylinderMesh.new()
+		haft.top_radius = 0.09
+		haft.bottom_radius = 0.05
+		haft.height = 1.3
+		var stick := _part(haft, wood, Vector3(0, 0.2, 0), 0.0, root)
+		stick.rotation.z = -1.35  # its burning end a little off the ground, toward +x
+		var flame := _offering_fire(0.7)
+		flame.position = Vector3(0.63, 0.34, 0)
+		root.add_child(flame)
+		out["fire"] = flame
 	elif task in QUARRY_TASKS:
 		pass
 	elif task == WOOD_TASK:
@@ -503,6 +566,7 @@ func _process(dt: float) -> void:
 	_draw_flood(w)
 	_draw_works(w)
 	_draw_fires(w)
+	_draw_slow_fields(w)
 	var seen := {}
 	for row in w.get("objectives", []):
 		if int(row[1]) != OMEN_KIND:

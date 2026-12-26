@@ -149,12 +149,11 @@ TEST(maze_prizes_are_paid_at_the_camp_and_lost_on_the_way) {
     CHECK(sim.hurt_hero(r.hero(), 100000, 0));
     const int fallen = sim.kleos(Faction::Sparta);
     CHECK(sim.carried_kleos(0) == 0);
-    r.run(60 * 15);  // up again
-    const int before = sim.kleos(Faction::Sparta);
-    CHECK(before >= fallen);  // (other things may pay him meanwhile)
+    r.run(60 * 12);  // up again (a server nobody watches starts over after 15 s)
+    CHECK(sim.heroes().begin()->second.alive);
     CHECK(sim.teleport_hero(r.hero(), camp));
-    r.run(1);
-    CHECK(sim.kleos(Faction::Sparta) < before + 50);
+    r.run(5);
+    CHECK(sim.kleos(Faction::Sparta) == fallen);
 }
 
 TEST(maze_walls_hold_inside) {

@@ -36,7 +36,7 @@ const GOD_ACTS := {
 	17: "A whisper sounds in the Labyrinth", 18: "A whisper sounds in the Labyrinth",
 }
 const MAX_HP := {"farm": 500, "field": 500, "sawmill": 500, "standard": 500, "tower": 600, "hero": 100}
-const KIND_RADIUS := {9: 0.5, 1: 0.4, 2: 0.55, 3: 0.8, 4: 0.4, 5: 0.4, 6: 0.5, 7: 0.45, 8: 0.5, 11: 0.4}
+const KIND_RADIUS := {9: 0.5, 1: 0.4, 2: 0.55, 3: 0.8, 4: 0.4, 5: 0.4, 6: 0.5, 7: 0.45, 8: 0.5, 11: 0.4, 12: 0.45}
 const OWN_COLOR := Color(0.62, 0.35, 0.85)
 const ENEMY_COLOR := Color(0.85, 0.15, 0.12)
 const StatusIcons := preload("res://scripts/status_icons.gd")
@@ -49,8 +49,8 @@ const BUILD_CLEAR_M := 5.0  # no building goes up closer than this to another's 
 const BUILD_COSTS := {2: [90, 30], 3: [120, 60, 1], 4: [80, 0], 5: [70, 60], 6: [90, 80], 7: [100, 0], 8: [160, 0], 9: [60, 30], 10: [90, 0], 11: [90, 70], 12: [80, 60], 13: [80, 60, 1]}
 # The scarce economy, the server's default (game/src/economy.cpp): [silver, wood].
 const SCARCE_BUILD := {2: [6, 3], 3: [8, 8, 1], 4: [4, 0], 5: [5, 4], 6: [9, 6], 7: [5, 0], 8: [10, 0], 9: [4, 3], 10: [6, 0], 11: [5, 4], 12: [5, 3], 13: [4, 4, 1]}
-const SCARCE_UNIT := {1: [2, 0], 2: [1, 2], 3: [4, 3, 1], 4: [2, 0], 5: [3, 1], 6: [4, 2], 7: [2, 1], 9: [3, 0], 10: [2, 4, 1]}
-const RICH_UNIT := {1: [15, 0], 2: [30, 10], 3: [60, 20], 4: [12, 0], 5: [40, 13], 6: [70, 23], 7: [25, 0], 9: [70, 0], 10: [80, 26]}
+const SCARCE_UNIT := {1: [2, 0], 2: [1, 2], 3: [4, 3, 1], 4: [2, 0], 5: [3, 1], 6: [4, 2], 7: [2, 1], 9: [3, 0], 10: [2, 4, 1], 12: [5, 0]}
+const RICH_UNIT := {1: [15, 0], 2: [30, 10], 3: [60, 20], 4: [12, 0], 5: [40, 13], 6: [70, 23], 7: [25, 0], 9: [70, 0], 10: [80, 26], 12: [80, 0]}
 const BUILD_NAMES := {2: "tooth field", 3: "tower", 4: "sawmill", 5: "barracks", 6: "pit", 7: "farm", 8: "workshop", 9: "tannery", 10: "craftsman", 11: "cracked forge", 12: "library", 13: "house"}
 const ATHENS_NAMES := {2: "agora", 7: "farm", 8: "workshop", 9: "tannery", 10: "craftsman", 12: "library", 13: "house"}
 const Heading := preload("res://scripts/heading.gd")
@@ -880,6 +880,12 @@ func _landmark(key: String, kind: String, pos: Vector2) -> void:
 		_trade_marks[key] = n
 	(_trade_marks[key] as Node3D).position = Vector3(pos.x, _gy(pos.x, pos.y), pos.y)
 
+func minimap_camp() -> Array:
+	if not map_view.starts.has("sparta"):
+		return []
+	var s: Array = map_view.starts["sparta"]
+	return [(Vector2(float(s[0]), float(s[1])) + Vector2(0.5, 0.5)) * map_view.tile_size]
+
 func minimap_stars() -> Array:
 	var out: Array = []
 	for o in _world.get("objectives", []):
@@ -986,7 +992,7 @@ func minimap_works() -> Array:
 	var out: Array = []
 	for o in _world.get("objectives", []):
 		if int(o[1]) == GodFx.WORK_KIND:
-			out.append([Vector2(float(o[2]), float(o[3])), int(o[6]) == Net.me_player])  # another nation's work is not ours to pay
+			out.append([Vector2(float(o[2]), float(o[3])), int(o[6]) & 63 == Net.me_player])  # another nation's work is not ours to pay
 	return out
 
 
@@ -1105,12 +1111,15 @@ func _update_trade_marks(w: Dictionary) -> void:
 				_trade_mark(key, Color(1.0, 0.35, 0.2), 3.0, 12.0, at, "typhon", false)
 				(_trade_marks[key] as Node3D).get_child(0).call("tell", o, w)
 			33:  # a Standard not yet planted: at the dock, on his back, or lying where he fell
-				if int(o[5]) != 1:  # (planted: its building row draws it)
+				var seen_building := int(o[5]) == 1 and _standard_in_sight(at)  # then its building row draws it
+				if not seen_building:  # a planted one is known to all, however far from their own people
 					if not _trade_marks.has(key):
 						_trade_marks[key] = Models.banner(_make_model("lambda_standard", ENEMY_COLOR))
 						add_child(_trade_marks[key])
 					(_trade_marks[key] as Node3D).position = Vector3(at.x, _gy(at.x, at.y), at.y)
-					Models.set_banner(_trade_marks[key], int(o[5]))
+					Models.set_banner(_trade_marks[key], 2 if int(o[5]) == 1 else int(o[5]))
+				elif _trade_marks.has(key):
+					(_trade_marks[key] as Node3D).visible = false
 			26:  # the Argo's star: a tall gold shaft, to be stood on or kept clear
 				_trade_mark("obj%d" % int(o[0]), Color(1.0, 0.85, 0.3), 0.7, 12.0, at)
 			Scenery.KIND:  # an old building with something to give (scenery.gd)
@@ -2131,7 +2140,17 @@ func minimap_traders() -> Array:
 func minimap_enemies() -> Array:
 	var out := _positions("hero", false, false)
 	out.append_array(_positions("standard", false, false))
+	for o in _world.get("objectives", []):  # planted Standards out of sight: everyone is told where they stand
+		if int(o[1]) == 33 and int(o[5]) == 1 and not _standard_in_sight(Vector2(float(o[2]), float(o[3]))):
+			out.append(Vector2(float(o[2]), float(o[3])))
 	return out
+
+func _standard_in_sight(at: Vector2) -> bool:
+	for p in _positions("standard", false, false):
+		if (p as Vector2).distance_to(at) < 1.0:
+			return true
+	return false
+
 
 func _positions(group: String, own_only: bool, own_value: bool) -> Array:
 	var out := []
@@ -2194,7 +2213,7 @@ func field_for(kind: int) -> Dictionary:
 	var best := 0
 	for id in ents:
 		var e = ents[id]
-		if e.group != "field" or not e.own or e.get("building", false) or not ((MAKES.get(int(e.kind), []) as Array).has(kind) or (athens and int(e.kind) == 2 and kind == 5)):
+		if e.group != "field" or not e.own or e.get("building", false) or not ((MAKES.get(int(e.kind), []) as Array).has(kind) or (athens and int(e.kind) == 2 and kind in [5, 12])):
 			continue
 		if id == selected_field:
 			best = id
@@ -2531,12 +2550,12 @@ func _unhandled_input(ev: InputEvent) -> void:
 				defend_armed = false
 				selected.clear()
 				selected_field = 0
-			KEY_1: sow(4 if athens else 1)   # Athens: 1 Worker, 2 Trader, 3 Slinger, 4 Pikeman (UnitKind Hoplite)
+			KEY_1: sow(4 if athens else 1)   # Athens: 1 Worker, 2 Trader, 3 Slinger, 4 Pikeman (UnitKind Hoplite), 6 Priest
 			KEY_2: sow(7 if athens else 2)
 			KEY_3: sow(5 if athens else 3)
 			KEY_4: sow(9 if athens else 4)
 			KEY_5: sow(3 if athens else 5)
-			KEY_6: sow(6)
+			KEY_6: sow(12 if athens else 6)
 			KEY_7: sow(7)
 			KEY_8:
 				if not athens: sow(10)

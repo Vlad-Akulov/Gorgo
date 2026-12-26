@@ -291,7 +291,7 @@ func _process(_dt: float) -> void:
 ## Where this seat's great work of `task` is being done, or zero.
 func _site(task: int) -> Vector2:
 	for o in Net.world.get("objectives", []):
-		if int(o[1]) == WORK_KIND and int(o[5]) == task and int(o[6]) == Net.me_player:
+		if int(o[1]) == WORK_KIND and int(o[5]) == task and int(o[6]) & 63 == Net.me_player:
 			return Vector2(float(o[2]), float(o[3]))
 	return Vector2.ZERO
 

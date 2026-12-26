@@ -1,5 +1,6 @@
 class_name MapView
 extends Node3D
+const SpartanCamp := preload("res://scripts/spartan_camp.gd")
 ## Builds a shared-world map (maps/<name>.json) as a low-poly 3D landscape.
 ## Sim coordinates: x,y in metres from the top-left; here x -> Godot X, y -> Godot Z.
 ## One terrain mesh + a few MultiMeshes; never a node per tile.
@@ -73,6 +74,7 @@ func load_map(path: String) -> bool:
 		_build_trees()
 		_build_rocks()
 		_build_features()
+	_build_camp()
 	return true
 
 # ---- reshaped ground ---------------------------------------------------------
@@ -873,6 +875,13 @@ func _build_rocks() -> void:
 	rock.material = _flat_mat(Color("8d8678"))
 	if not _multimesh_species(["boulder_medium_a", "boulder_medium_b", "rock_medium", "rock_large", "boulder_mossy"], xf, "Rocks"):
 		_multimesh(rock, xf, "Rocks")
+
+## Nothing else marks where the Spartan starts (and comes back to), so every seat sees his camp.
+func _build_camp() -> void:
+	if not starts.has("sparta"):
+		return
+	var at := (Vector2(float(starts["sparta"][0]), float(starts["sparta"][1])) + Vector2(0.5, 0.5)) * tile_size
+	add_child(SpartanCamp.build(at, SpartanCamp.turned(at, world_size().y), height_at))
 
 func _build_features() -> void:
 	var root := Node3D.new()

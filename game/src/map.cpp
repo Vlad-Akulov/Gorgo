@@ -218,6 +218,7 @@ std::optional<GameMap> GameMap::parse(const Json& json, std::string* error) {
         }
     }
     m.add_port_blocks();
+    m.add_camp_blocks();
     return m;
 }
 
@@ -367,6 +368,20 @@ void GameMap::add_port_blocks() {
         const Vec2 shore = tile_center(f.tx, f.ty) + Vec2{0.0f, -4.0f};
         for (const auto& part : kParts) fixed_blocks_.push_back({shore + Vec2{-part[0], -part[1]}, {part[2], part[3]}});
     }
+    blocks_ = fixed_blocks_;
+    index_blocks();
+}
+
+// The Spartan's camp round the spot he starts on (client/scripts/spartan_camp.gd draws it). Its back is to the near edge
+// of the map, so the way inland stays open: on a map's north side the whole camp is turned about.
+void GameMap::add_camp_blocks() {
+    if (!has_start("sparta")) return;
+    const Vec2 home = start("sparta");
+    if (region_kind(region_at_tile(tile_of(home.x), tile_of(home.y))) == "maze") return;  // the Labyrinth's way in is no camp
+    const float turn = home.y < world_height() * 0.5f ? -1.0f : 1.0f;
+    std::vector<Block> camp;
+    add_building_blocks(camp, kSpartanCamp, false, {});
+    for (const Block& b : camp) fixed_blocks_.push_back({home + b.pos * turn, b.half, b.shot});
     blocks_ = fixed_blocks_;
     index_blocks();
 }

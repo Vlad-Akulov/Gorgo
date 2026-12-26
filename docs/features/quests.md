@@ -9,7 +9,7 @@ Each is offered once, so a match shows a different handful. They have 10 minutes
 | Sparta | Calydonian Boar | Artemis | slay a giant boar at the shrine farthest from camp, striking the last blow | every kill heals him 15 |
 | Thebes | Harmonia's Necklace | Hephaestus | one unit takes it at the farthest shrine and walks it home; if it falls, it goes back | a bar of adamantium every 90 s |
 | Thebes | Amphion's Lyre | Apollo | 3 Drummers together at the farthest shrine (needs a Pit) | buildings take half damage |
-| Athens | Torch race | Prometheus | a unit runs the torch from Athens to two shrines and home; if it falls, another picks it up there | soldiers' melee blows set soldiers alight |
+| Athens | Torch race | Prometheus | a unit runs the torch from Athens to two shrines and home; if it falls, it lies there alight until another picks it up | soldiers' melee blows set soldiers alight |
 | Athens | Delian League | Apollo | someone at the Exchange, in Thebes and at the Spartan's camp at once | 10 silver every 10 s |
 | Corinth | Chimera hunt | Athena | slay a great Chimera at the farthest shrine, striking the last blow | hired blades 50% faster |
 | Corinth | Isthmian Games | Poseidon | one cart drives to two shrines and back; if lost, start again | carts take a third of the harm |

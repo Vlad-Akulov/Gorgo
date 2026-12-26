@@ -759,9 +759,9 @@ func _test_athens() -> void:
 	await _task_trader()
 	await _builder_menu()
 	for s in [[KEY_1, 4, "1 raises a Worker"], [KEY_2, 7, "2 raises a Trader"], [KEY_3, 5, "3 raises a Slinger"],
-			[KEY_4, 9, "4 raises a Pikeman"], [KEY_5, 3, "5 raises a Champion"]]:
+			[KEY_4, 9, "4 raises a Pikeman"], [KEY_5, 3, "5 raises a Champion"], [KEY_6, 12, "6 raises a Priest"]]:
 		_sow(s[0], s[1], s[2])
-	_own_troops([[2, "4 5 7"], [8, "3 9"]])
+	_own_troops([[2, "4 5 7 12"], [8, "3 9"]])
 	for code in [KEY_T, KEY_R, KEY_H]:
 		view.cancel_build()
 		quiet(code, "%s orders nothing for Athens" % OS.get_keycode_string(code))
@@ -792,7 +792,7 @@ func _test_athens() -> void:
 		var e = view.ents[id]
 		if e.group == "field" and e.own and int(e.kind) == 2:
 			agora = id
-	await _troop_icons(agora, [[4, "Worker"], [7, "Trader"], [5, "Slinger"]], "raises")
+	await _troop_icons(agora, [[4, "Worker"], [7, "Trader"], [5, "Slinger"], [12, "Priest"]], "raises")
 
 
 ## The first route row out of a trade post.

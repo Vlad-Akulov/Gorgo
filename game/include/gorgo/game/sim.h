@@ -172,6 +172,15 @@ public:
     int march_level(uint8_t player) const;
     bool can_make(const Building& b, UnitKind kind) const;
     static float build_time(BuildingKind kind);  // seconds of a Worker's work to raise one
+    // Athenian priests' slowing fields (docs/features/athens.md): whoever is at arms with the thrower walks at the Gods'
+    // lame pace inside one.
+    struct SlowField {
+        uint32_t id = 0;
+        Vec2 pos{};
+        float left = 0;
+        uint8_t owner = 0;
+    };
+    const std::vector<SlowField>& slow_fields() const { return fields_; }
     static bool is_spearman(UnitKind k) { return k == UnitKind::Shieldwall || k == UnitKind::Hoplite; }
     static bool takes_workers(BuildingKind k) { return k == BuildingKind::Sawmill || k == BuildingKind::Farm || k == BuildingKind::Craftsman || k == BuildingKind::Forge; }
     static bool raises_units(BuildingKind k) { return k == BuildingKind::ToothField || k == BuildingKind::Barracks || k == BuildingKind::Pit || k == BuildingKind::Workshop; }
@@ -655,6 +664,11 @@ private:
     float lure_left_ = 0;
     // The parts of a curse that fall on every side (lame_left_ and harvest_left_ also serve a broken vow's lone oath-breaker).
     float slow_left_ = 0;  // Lame foot: every unit and beast
+    std::vector<SlowField> fields_;
+    void tick_fields(float dt);
+    bool in_field(Vec2 at, uint8_t owner) const;      // of a seat at arms with `owner` (255: a beast, any field)
+    bool field_thrown(Vec2 at, uint8_t owner) const;  // `owner`'s side already covers this spot
+    float field_pace(Vec2 at, uint8_t owner) const;   // what a field adds to a unit's or beast's pace
     float lean_left_ = 0;  // Bad harvest: the Spartan's and the Merchants' earnings
     // (What the Gods lay on everyone passes their friends by; a broken vow's curse does not.)
     bool gods_spare_side(Faction f) const;

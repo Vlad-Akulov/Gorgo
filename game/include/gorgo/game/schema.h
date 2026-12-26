@@ -63,6 +63,7 @@ inline constexpr uint8_t kObjScenery = 34;
 inline constexpr uint8_t kObjFlood = 28;  // ground a river is about to take: x, y = the tile's middle, progress = warning left percent
 inline constexpr uint8_t kObjWork = 29;  // the site of a great work under way: progress = percent done, reserved[0] = PactTask, reserved[1] = the seat
 inline constexpr uint8_t kWorkBearer = 0x80;  // on kObjWork's seat: this row is where a quest's prize is being carried
+inline constexpr uint8_t kWorkDropped = 0x40;  // ... this row is a torch lying where its runner fell
 inline constexpr uint8_t kObjFire = 30;  // a tile the wildfire has alight
 // Labyrinth: the king's gold (progress = how long he has stood for it, percent; reserved[0] = 1 once taken, 2 while a hero
 // below carries it) and the sown field (progress likewise; reserved[0] = waves beaten, reserved[1] = 1 while one is up).
@@ -82,16 +83,17 @@ inline constexpr uint8_t kObjTreasure = 39;  // a treasure to carry: reserved[0]
 inline constexpr uint8_t kObjRelicDrop = 40;  // where the Palladium's bearer has to take it, while a soldier carries it: reserved[1] = the Faction carrying
 // The one way up out of the Labyrinth: progress = what became of the last prizes (1 brought home, 2 lost), reserved[0] =
 // Kleos a Spartan carries from below and has not got home (cap 255). Always there, for everyone.
-inline constexpr uint8_t kObjWayHome = 42;
-inline constexpr uint8_t kObjCamp = 43;  // the Spartan's camp, only while there is something to bring to it
+inline constexpr uint8_t kObjWayHome = 43;
+inline constexpr uint8_t kObjCamp = 44;  // the Spartan's camp, only while there is something to bring to it
 inline constexpr uint8_t kObjTyphonRock = 37;  // where a mountain he throws will stand: progress = percent of the way, reserved[0] = 1 once in the air
 inline constexpr uint8_t kTyphonStomp = 1, kTyphonBrood = 2, kTyphonRock = 3;
 inline constexpr uint8_t kObjDeal = 9;  // a pact: x = the seat's player index (metres), y = pact id, progress = time left percent, reserved[0] = 0 offered / 1 under way / 2 done (+4: the Gods offered it), reserved[1] = how much of the task is done
 inline constexpr uint8_t kObjVault = 7, kObjHeart = 8;  // Labyrinth: a Thread shard vault (reserved[0] = 1 once taken), the chamber prize (reserved[0] = 1 once claimed)
+inline constexpr uint8_t kObjSlowField = 42;  // an Athenian priest's slowing field: progress = time left percent, reserved[0] = radius in metres, reserved[1] = the seat
 inline constexpr uint8_t kObjBeacon = 6;  // beacon (6): progress = percent lit, reserved[0] = 1 lit, reserved[1] = douse percent
 inline constexpr uint8_t kTypeMonster = 7; // a roaming neutral monster (world/wander), see monsters.h
 
-enum class UnitKind : uint8_t { Runner = 1, Shieldwall = 2, Brute = 3, Worker = 4, Slinger = 5, Drummer = 6, Trader = 7, Guard = 8, Hoplite = 9, Ballista = 10, Cutthroat = 11 };
+enum class UnitKind : uint8_t { Runner = 1, Shieldwall = 2, Brute = 3, Worker = 4, Slinger = 5, Drummer = 6, Trader = 7, Guard = 8, Hoplite = 9, Ballista = 10, Cutthroat = 11, Priest = 12 };
 // The Merchants' hired blades: Guard is the mercenary, Cutthroat the knife.
 inline bool is_hired(UnitKind k) { return k == UnitKind::Guard || k == UnitKind::Cutthroat; }
 // Everyone but the two who work for their living: who holds ground, carries the relic and can be sent to fight.

@@ -4,8 +4,8 @@ extends RefCounted
 ## flat so that nothing can be walked through, with a victory wreath laid in it. The wreath burns gold while the Spartan
 ## has prizes to get home, and every side sees that. The same wreath marks it on the minimaps.
 
-const KIND := 42  # schema.h kObjWayHome: o[4] what became of the last prizes (1 home, 2 lost), o[5] Kleos carried
-const CAMP_KIND := 43
+const KIND := 43  # schema.h kObjWayHome: o[4] what became of the last prizes (1 home, 2 lost), o[5] Kleos carried
+const CAMP_KIND := 44
 const GOLD := Color(1.0, 0.8, 0.25)
 const DULL := Color(0.62, 0.52, 0.3)
 
