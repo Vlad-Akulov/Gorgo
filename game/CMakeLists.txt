@@ -105,6 +105,7 @@ if(GORGO_NET_TESTS)
         tests/test_spartos.cpp
         tests/test_objectives.cpp
         tests/test_troops.cpp
+        tests/test_troop_orders.cpp
         tests/test_weapons.cpp
         tests/test_gods.cpp
         tests/test_hades.cpp

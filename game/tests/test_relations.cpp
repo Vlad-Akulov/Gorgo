@@ -122,6 +122,7 @@ TEST(relations_the_gods_curses_pass_their_friends_by) {
 
 TEST(relations_a_city_does_not_chase_what_it_can_no_longer_see) {
     Field f;
+    f.sim.set_bot(f.th, true);  // (a player's idle soldier would only go back to its spot)
     CHECK(f.sim.set_stance(f.th, Faction::Athens, Stance::Enemy) == CommandResult::Ok);
     const Vec2 mid{f.sim.map().world_width() * 0.5f, f.sim.map().world_height() * 0.5f};
     const Vec2 toward = (mid - f.open) * (1.0f / distance(mid, f.open));

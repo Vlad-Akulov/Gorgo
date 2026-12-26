@@ -95,7 +95,7 @@ std::optional<Command> decode_command(std::span<const uint8_t> m) {
     if (r.u8() != uint8_t(UpMessage::Command)) return std::nullopt;
     Command c;
     const uint8_t type = r.u8(), kind = r.u8();
-    if (type < 1 || type > 14) return std::nullopt;
+    if (type < 1 || type > 16) return std::nullopt;
     c.type = Command::Type(type);
     c.kind = UnitKind(kind);
     c.building = r.u32();

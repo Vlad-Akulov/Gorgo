@@ -26,6 +26,15 @@ struct Unit {
     uint32_t target = 0;       // while attacking
     uint32_t ordered = 0;      // the enemy the player pointed at: followed past the leash while it can be seen (post: where it was)
     bool resume_attack_move = false;  // go back to the AttackMove in `goal` when the target is gone
+    // How a fighter stands when it is not under way (docs/features/troop-orders.md). `anchor` is its spot: what it
+    // takes on unasked it may follow only so far from there, and it walks back after.
+    enum class Posture : uint8_t { Guard = 0, Hold = 1, Defend = 2 } posture = Posture::Guard;
+    Vec2 anchor;
+    bool anchored = false;
+    bool returning = false;    // walking to its spot, ready to fight on the way
+    bool strayed = false;      // it left the spot after an enemy, so it goes right back to it
+    uint32_t march = 0;        // the group it was ordered out with (0: alone)
+    float march_cap = 0;       // ... and the pace that group holds it to this tick (0: its own)
     bool hunting = false;      // went for a monster unasked: only so far from `post`, the spot it left
     Vec2 post;
     float spurn = 0;           // seconds left ignoring monsters, after giving up on one

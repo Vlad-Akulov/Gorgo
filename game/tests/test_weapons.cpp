@@ -488,6 +488,7 @@ TEST(weapons_a_shield_raised_just_in_time_sends_a_stone_back) {
 TEST(weapons_a_pack_comes_from_the_sides_and_a_crowded_slinger_gives_ground) {
     {
         Rig r;
+        r.sim.set_bot(r.th, true);  // a bot's soldiers hunt from where they stand; a player's mind their spot
         uint32_t ids[6];
         for (int i = 0; i < 6; ++i) ids[i] = r.unit(UnitKind::Runner, 18.0f + float(i) * 0.9f, 3.14159f);
         float widest = 0;
@@ -515,6 +516,7 @@ TEST(weapons_a_pack_comes_from_the_sides_and_a_crowded_slinger_gives_ground) {
 
 TEST(weapons_shieldwalls_form_a_line_across_the_way_to_him) {
     Rig r;
+    r.sim.set_bot(r.th, true);
     uint32_t ids[4];
     for (int i = 0; i < 4; ++i) ids[i] = r.unit(UnitKind::Shieldwall, 16.0f + float(i) * 1.2f, 3.14159f);  // queued, one behind another
     run(r.sim, 1.5);

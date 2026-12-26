@@ -560,6 +560,7 @@ private:
     bool land_import(Import cargo);
     int stack_timber(uint8_t owner, int n);
     void festival_sale(Player& seller, int load);
+    CommandResult posture_command(uint8_t player_index, const Command& c);
     CommandResult escort_command(uint8_t player, const Command& c);
     void follow_escort(Unit& u);
     bool bring_rations(Unit& u);
@@ -727,6 +728,16 @@ private:
     bool maze_exit_open_ = false;
     uint32_t casts_ = 0;
     void tick_unit(Unit& u, float dt);
+    void mind_spot(Unit& u);
+    void form_march(uint8_t player_index, const std::vector<uint32_t>& ids);
+    void set_march_paces();
+    float stride(const Unit& u) const;   // how fast it walks right now, on its own
+    float marched(const Unit& u) const;  // ... and held to its group's pace
+    void give_up_spot(Unit& u);
+    bool comes_to_help(const Unit& u, const Beast& b) const;
+    float leash_of(const Unit& u) const;
+    bool within_leash(const Unit& u, Vec2 at, float radius, float slack) const;
+    bool target_spot(uint32_t id, Vec2& at, float& radius) const;
     void tick_buildings(float dt);
     void tick_economy(float dt);
     std::vector<uint32_t> surplus_workers(uint8_t player, const std::vector<uint32_t>& ordered, Vec2 at) const;
@@ -775,7 +786,7 @@ private:
     Vec2 wall_point(const Unit& u, Vec2 prey) const;
     void follow_path(Unit& u, float speed, float dt);
     bool city_sees(uint8_t owner, Vec2 at) const;
-    bool find_target(const Unit& u, float range, uint32_t& out) const;
+    bool find_target(const Unit& u, float range, uint32_t& out, bool anywhere = false) const;  // anywhere: whatever its spot
     void separate_units();
     Unit* find_unit(uint32_t id);
 

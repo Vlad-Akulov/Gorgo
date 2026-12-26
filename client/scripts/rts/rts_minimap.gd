@@ -103,10 +103,14 @@ const PICK_PX := 7.0  # how near a mine or a post an order on the map means it
 
 func _gui_input(ev: InputEvent) -> void:
 	var click: bool = ev is InputEventMouseButton and ev.pressed
-	if view and click and not view.selected.is_empty() and (ev.button_index == MOUSE_BUTTON_RIGHT or (ev.button_index == MOUSE_BUTTON_LEFT and view.attack_armed)):
+	if view and click and not view.selected.is_empty() and (ev.button_index == MOUSE_BUTTON_RIGHT or (ev.button_index == MOUSE_BUTTON_LEFT and (view.attack_armed or view.defend_armed))):
 		var type: String = "attack_move" if view.attack_armed and ev.button_index == MOUSE_BUTTON_LEFT else "move"
-		view.issue_on_map(_to_world(ev.position), PICK_PX * map_size.x / size.x, type, ev.shift_pressed)
+		if view.defend_armed and ev.button_index == MOUSE_BUTTON_LEFT:
+			view.defend(_to_world(ev.position))
+		else:
+			view.issue_on_map(_to_world(ev.position), PICK_PX * map_size.x / size.x, type, ev.shift_pressed)
 		view.attack_armed = false
+		view.defend_armed = false
 		accept_event()
 		return
 	var press: bool = ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT
