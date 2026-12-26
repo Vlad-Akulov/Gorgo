@@ -213,3 +213,16 @@ TEST(map_the_spartans_camp_blocks_round_his_start_and_leaves_it_open) {
     CHECK(m.in_block(home + Vec2{8.5f, 3.0f} * turn, 0.6f));   // another
     CHECK(!m.in_block(home + Vec2{0.0f, -9.0f} * turn, 0.6f));  // the way inland
 }
+
+TEST(map_shots_fly_over_what_is_drawn_low_and_walkers_still_go_round) {
+    GameMap m = arena();
+    const Vec2 bush{60, 60}, tree{80, 60};
+    m.add_prop("shrub_myrtle_flowering", bush, 0.0f, 1.0f);  // ankle to knee
+    m.add_prop("oak_small", tree, 0.0f, 0.8f);               // a trunk, however small the tree
+    CHECK(m.in_solid(bush));
+    CHECK(m.in_solid(bush, 0.5f));
+    CHECK(!m.in_solid(bush, 1.5f));  // the height a spear leaves the hand
+    CHECK(m.in_solid(tree, 2.4f));
+    CHECK(!m.in_solid(tree, 2.6f));
+    CHECK(distance(m.push_out(bush, 0.5f), bush) > 0.5f);
+}

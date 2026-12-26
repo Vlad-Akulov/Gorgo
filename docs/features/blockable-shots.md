@@ -10,3 +10,4 @@
 
 Bash into a stone or bolt just before it lands (within 0.3 s of pressing, facing it) and it flies back at whoever threw
 it, hitting three times as hard. A shield already held up only stops it. Numbers in `game/src/combat.cpp`; guesses.
+- A solid thing stops a shot only up to its drawn height (last number of its row in `shapes.inc`, checked by `client/tests/test_hitboxes.gd`), 2.5 m at most. Walkers are blocked as before.

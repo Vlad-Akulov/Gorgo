@@ -7,6 +7,31 @@ const LOW := 0.45   # below this he steps over it (roots, kerbs, paving)
 const HIGH := 1.7   # above this it passes over his head (tree crowns, awnings)
 
 
+## cell (Vector2i) -> how high the drawing stands there, to STEP, from LOW up to `ceiling`: what a shot can meet.
+const STEP := 0.1
+
+static func tops(node: Node3D, ceiling: float) -> Dictionary:
+	var out := {}
+	var level := LOW
+	while level < ceiling - 0.001:
+		for c: Vector2i in of(node, level, 1000.0):
+			out[c] = minf(level + STEP, ceiling)
+		level += STEP
+	return out
+
+
+## How high a shape's drawing stands: of the drawn cells inside the rounded box [cx, cz, hx, hz, r], the height that
+## three quarters of them reach no higher than, so that one sprig or spike does not count for the whole.
+static func height_in(tops_: Dictionary, row: Array) -> float:
+	var found: Array[float] = []
+	for c: Vector2i in tops_:
+		var d := (centre(c) - Vector2(row[0], row[1])).abs() - Vector2(row[2], row[3])
+		if d.max(Vector2.ZERO).length() <= float(row[4]) + 0.001:
+			found.append(tops_[c])
+	found.sort()
+	return found[int((found.size() - 1) * 0.75)] if not found.is_empty() else 0.0
+
+
 ## cell (Vector2i) -> true. `node` stands at the origin on flat ground.
 static func of(node: Node3D, low := LOW, high := HIGH) -> Dictionary:
 	var cells := {}
