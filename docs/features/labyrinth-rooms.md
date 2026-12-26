@@ -65,7 +65,8 @@ All numbers are untested guesses.
 
 Treasure is not paid where it is found: the hero carries it. The second room on a visit is worth two shares and the
 third and later ones three. Leaving by a gate (F) banks what is carried; finding the way out banks it and half again;
-being gored by the Minotaur spills half; dying loses it all. The Labyrinth's panel says what is carried. Shard vaults,
+being gored by the Minotaur spills half; dying loses it all, and costs 80% of what he already
+holds and 40 Kleos (60% and 20 above ground). The Labyrinth's panel says what is carried. Shard vaults,
 the Heart, den beasts and adamantium pay at once, as before. All numbers are guesses.
 
 ## The doors close

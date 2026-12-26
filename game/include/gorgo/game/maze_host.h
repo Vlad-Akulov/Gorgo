@@ -181,7 +181,8 @@ public:
     bool turn(const std::vector<Body>& heroes);
     // A hero in the room next to the Minotaur's, with no hallway between them, is no safer for it: he paws and bellows
     // for kRamTicks, then smashes a way through and charges down it. The hole stays for the rest of the visit.
-    static constexpr int kRamTicks = 40, kRamRestTicks = 20 * 20;
+    static constexpr int kRamTicks = 40, kRamRestTicks = 20 * 12;
+    static constexpr int kScentTicks = 20 * 10;  // patrolling this long with someone below, he smells them out
     const labyrinth::rooms::Links& broken() const { return broken_; }
     // Deeds done on this visit (a den beast slain, a hoard or vault emptied): the way out pays for each.
     int deeds(uint32_t hero) const { const auto it = deeds_.find(hero); return it == deeds_.end() ? 0 : it->second; }
@@ -246,7 +247,7 @@ private:
     void apply(const labyrinth::rooms::Links& links);
     void aim_ram(const std::vector<Body>& heroes);
     labyrinth::rooms::Links broken_;  // hallways he has smashed open on this visit
-    int ram_link_ = -1, ram_rest_ = 0;
+    int ram_link_ = -1, ram_rest_ = 0, quiet_ = 0;
     bool step_seal(const std::vector<Body>& heroes, Outcome& out);  // true when the walls changed
     struct Den { bool alive = false, slain = false; Vec2 pos; int rest = 0; };
     std::array<Den, size_t(kDens)> den_state_{};

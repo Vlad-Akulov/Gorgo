@@ -130,7 +130,8 @@ var _fire_fx := FireFx.new()
 var _me := Node3D.new()  # where his own hands would be seen from outside (never drawn)
 var _scoop := 0.0  # seconds of sand-throwing left to show in his own hands
 var _work_sites: Array = []  # mines, sawmills and farms in view, for the Workers' swing
-var _carried := Vector2i.ZERO   # pelts, adamantium held while last alive: what a death spilled is the difference
+var _carried := Vector4i.ZERO   # drachma, goods, pelts, adamantium held while last alive: what a death cost is the difference
+var _fell_below := false        # died in the Labyrinth, where it costs more
 var _cd_bar: ProgressBar
 var _score_label: Label
 var _clock_label: Label
@@ -1032,7 +1033,7 @@ func _on_new_match() -> void:
 		(_entities[id]["node"] as Node3D).queue_free()
 	_entities.clear()
 	_hp_max = 100
-	_carried = Vector2i.ZERO
+	_carried = Vector4i.ZERO
 
 
 ## The Minotaur (a monster entity of kind 3). Every visit finds it whole: it heaves up out of the floor when the hero
@@ -1517,19 +1518,25 @@ func _update_hud(mine: Array) -> void:
 	_cd_bar.value = 255 - cd
 	var dead := (flags & FLAG_DEAD) != 0 or (mine.size() > 0 and hp <= 0)
 	if not dead and mine.size() > 0:
-		_carried = Vector2i(int(me.get("pelts", 0)), int(me.get("adamant", 0)))
+		_carried = Vector4i(int(me.get("drachma", 0)), int(me.get("goods", 0)), int(me.get("pelts", 0)), int(me.get("adamant", 0)))
+		_fell_below = mine.size() > 2 and MazeView.inside(float(mine[1]))
 	if (flags & FLAG_HURT) != 0:
 		_hurt_flash.color.a = 0.35
 	if int(mt.get("phase", 1)) == 2:
 		_center_label.text = ""  # the result card (MatchResult) says it
 	elif dead:
 		var rs := float(me.get("respawn_ds", 0)) / 10.0
-		var lost := []  # dying spills half of what only the Spartan can bring: say how much went
-		var pelts := _carried.x - int(me.get("pelts", 0))
-		var bars := _carried.y - int(me.get("adamant", 0))
+		var lost := []  # dying costs most of what he carries, and some Kleos: say how much went
+		var drachma := _carried.x - int(me.get("drachma", 0))
+		var goods := _carried.y - int(me.get("goods", 0))
+		var pelts := _carried.z - int(me.get("pelts", 0))
+		var bars := _carried.w - int(me.get("adamant", 0))
+		if drachma > 0: lost.append("%d drachma" % drachma)
+		if goods > 0: lost.append("%d goods" % goods)
 		if pelts > 0: lost.append("%d %s" % [pelts, "pelt" if pelts == 1 else "pelts"])
 		if bars > 0: lost.append("%d adamantium" % bars)
-		_center_label.text = "FALLEN\nreturning in %.1f%s" % [rs, "\nyou dropped " + " and ".join(lost) if not lost.is_empty() else ""]
+		lost.append("up to %d Kleos" % (40 if _fell_below else 20))  # (sim_tuning.h kDeathKleos, ...Below)
+		_center_label.text = "FALLEN%s\nreturning in %.1f\nyou lost %s" % [" IN THE LABYRINTH" if _fell_below else "", rs, ", ".join(lost)]
 	elif int(mt.get("phase", 1)) == 0:
 		_center_label.text = "waiting to begin"
 	else:

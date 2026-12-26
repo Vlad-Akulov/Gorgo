@@ -1275,11 +1275,15 @@ void Sim::damage_hero(Hero& h, int amount, int kleos_pct, bool armored, uint8_t 
                   std::max(kKleosHeroKillMin, kKleosHeroKill - kKleosHeroKillStep * h.deaths) * std::clamp(kleos_pct, 0, 100) / 100,
                   {"the Spartan died", faction_of(h.owner)});
         ++h.deaths;
-        if (config_.economy.scarce && h.owner < players_.size()) {  // whoever brings him down spills half of what he carries
+        if (h.owner < players_.size()) {  // and costs him: most of what he carries, and some of his name
             Player& p = players_[h.owner];
-            p.pelts -= (p.pelts + 1) / 2;
-            p.adamant -= (p.adamant + 1) / 2;
+            const bool below = in_labyrinth(h.pos);
+            const int pct = below ? kDeathLossPctBelow : kDeathLossPct;
+            const auto lose = [pct](int& n) { n -= (n * pct + 99) / 100; };
+            lose(p.goods), lose(p.pelts), lose(p.adamant);
+            p.drachma = p.drachma * (100 - pct) / 100;
             p.delve = 0;
+            add_kleos(p.faction, -std::min(kleos(p.faction), below ? kDeathKleosBelow : kDeathKleos), {below ? "died in the Labyrinth" : "died"});
         }
         add_devotion(config_.gods.hero_death_devotion);  // the gods are pleased
         emit({Event::Type::HeroDied, h.id, h.owner, h.pos, {}, 0});

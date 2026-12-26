@@ -114,6 +114,9 @@ inline constexpr float kFieldReach = 30.0f;       // a new field goes up within 
 inline constexpr int kKleosHeroKill = 30;        // first hero death; each later one is worth kKleosHeroKillStep less ...
 inline constexpr int kKleosHeroKillStep = 14;
 inline constexpr int kKleosHeroKillMin = 4;      // ... down to this, so hunting the hero is not a quick win
+// Dying costs him this share of his drachma, goods, pelts and adamantium (rounded up) and these Kleos; more below ground.
+inline constexpr int kDeathLossPct = 60, kDeathLossPctBelow = 80;
+inline constexpr int kDeathKleos = 20, kDeathKleosBelow = 40;
 inline constexpr float kRespawnShield = 3.0f;    // seconds a respawned hero cannot be hurt
 inline constexpr size_t kPopCap = 80;            // live plus queued Theban units per player
 inline constexpr int kKleosStandardKill = 10;     // to whoever takes one down, any faction

@@ -180,7 +180,10 @@ labyrinth::MinotaurConfig minotaur_config() {
     labyrinth::MinotaurConfig c;
     c.patrol_max_depth = 200;  // hallways make long walks; it may go anywhere it can reach
     // A tenth faster than the library's own pace (the person asked, 2026-12-24).
-    c.patrol_cm_per_tick = 24, c.track_cm_per_tick = 31, c.charge_cm_per_tick = 66;
+    // Then pressed harder (beta, 2026-12-26): quicker on the hunt, keener, slower to give up and quicker back up.
+    c.patrol_cm_per_tick = 28, c.track_cm_per_tick = 40, c.charge_cm_per_tick = 72;
+    c.sight_cells = 18, c.hear_quiet_cells = 14, c.hear_loud_cells = 18;
+    c.track_memory_ticks = 400, c.stun_ticks = 20, c.feed_ticks = 30, c.chain_stun_ticks = 11;
     c.chain_charges = 2;  // it charges, gathers itself for a moment and charges again, three times over, before it reels
     return c;
 }
@@ -228,7 +231,7 @@ void MazeHost::regenerate() {
     sealed_ = -1, seal_left_ = 0, sealed_den_ = kByGods, chamber_rest_ = 0;
     resting_.clear(), in_room_.clear();
     gilded_.clear(), king_taken_ = false, king_hold_ = sow_hold_ = waves_done_ = sown_alive_ = 0;
-    broken_ = {}, ram_link_ = -1, ram_rest_ = 0;
+    broken_ = {}, ram_link_ = -1, ram_rest_ = 0, quiet_ = 0;
     gifts_ = blood_hold_ = 0, blood_wait_ = blood_weak_ = false;
     stone_ = -1, stone_left_ = stone_time_ = touched_ = race_hold_ = 0, racer_ = 0, race_won_ = race_wait_ = false;
     beat_ = 0;
@@ -569,6 +572,9 @@ MazeHost::Outcome MazeHost::step(const std::vector<Body>& heroes) {
         for (size_t h = 0; h < hoards_.size(); ++h) hoards_[h].taken = false, hoard_kinds_[h] = int(draw(rng_) % kPrizes);
     }
     ++beat_;
+    // Quiet for too long and he catches the scent: he knows where someone stands, and comes.
+    quiet_ = !heroes.empty() && beast_alive_ && minotaur_->state().mode == labyrinth::Mode::kPatrol ? quiet_ + 1 : 0;
+    const bool scent = quiet_ >= kScentTicks;
     const std::vector<Vec2> pits = traps();
     for (size_t t = 0; t < pits.size(); ++t) {
         const bool fire = t >= kFireFrom, first = trap_phase(t) == 0;
@@ -590,7 +596,7 @@ MazeHost::Outcome MazeHost::step(const std::vector<Body>& heroes) {
         i.x_cm = int32_t((b.pos.x - kMazeWorldX - kNavOffsetM) * 100.0f);
         i.y_cm = int32_t((b.pos.y - kNavOffsetM) * 100.0f);
         i.loud = b.loud;
-        i.marked = gilded_.count(b.id) != 0;
+        i.marked = gilded_.count(b.id) != 0 || scent;
         in.push_back(i);
         ids.push_back(b.id);
         if (in_chamber(b.pos) && rewarded_.insert(b.id).second) out.reached.push_back(b.id);
