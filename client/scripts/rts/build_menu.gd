@@ -32,9 +32,12 @@ var buttons := {}             # building kind -> IconButton
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	add_theme_stylebox_override("panel", UiKit.panel_style())
+	var col := VBoxContainer.new()
+	add_child(col)
+	col.add_child(UiKit.label("Build", UiKit.FONT_SMALL, UiKit.accent_text()))  # (headed like Corinth's groups)
 	var grid := GridContainer.new()
 	grid.columns = 4  # two rows at most, so it stays low
-	add_child(grid)
+	col.add_child(grid)
 	for spec in _specs():
 		var kind: int = spec.kind
 		var b := IconButton.new(spec.key, card.bind(kind))

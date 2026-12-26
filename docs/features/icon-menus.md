@@ -45,7 +45,8 @@ out, why. Once a player knows the pictures there is nothing to read.
 - The Standard order and the three Palladium gifts are squares too (cost or pay in the corner, effect in the pop-up).
 - A clicked shrine shows its god's symbol and what the offering costs; old buildings have their own symbol. The Delphi
   offering and Corinth's loans show their price in the pop-up.
-- Corinth's counter is a grid of symbols; each price is a symbol with its percent and - / +.
+- Corinth's counter is symbols in named groups (Prices, Order by ship, Hire, Loans, Sell to cities, Other); each price is a
+  symbol with its percent and - / +.
 
 ## Layout
 

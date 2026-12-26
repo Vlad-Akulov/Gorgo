@@ -70,6 +70,7 @@ func _ready() -> void:
 	panel.add_child(col)
 	deed_label = _label("", UiKit.FONT_SMALL, UiKit.MUTED)
 	col.add_child(deed_label)
+	col.add_child(_heading("Prices"))
 	var prices := HBoxContainer.new()  # one column a price: what it is, its percent, and less or more
 	col.add_child(prices)
 	for g in range(5):
@@ -89,10 +90,32 @@ func _ready() -> void:
 			b.tooltip_text = "%s this price by 10%%" % ("Lower" if step[1] < 0 else "Raise")
 			b.pressed.connect(_nudge.bind(g + 1, step[1]))
 			pair.add_child(b)
-	var grid := GridContainer.new()  # everything else the counter does
-	grid.columns = 5
-	col.add_child(grid)
-	_boycott = _tile(grid, "B", "no", Callable())
+	# Everything else the counter does, each kind of thing under its own name.
+	var rows: Array[HBoxContainer] = []
+	for i in 3:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		col.add_child(row)
+		rows.append(row)
+	var shipped := _group(rows[0], "Order by ship")
+	var hires := _group(rows[1], "Hire")
+	var loans := _group(rows[1], "Loans")
+	var sales := _group(rows[2], "Sell to cities")
+	var other := _group(rows[2], "Other")
+	ship_button = _tile(shipped, "S", "port", _ship)
+	for i in IMPORTS.size():
+		import_buttons.append(_tile(shipped, IMPORTS[i][0], "arms" if i == 0 else "wood", _import.bind(i + 1)))
+	ore_button = _tile(shipped, "O", "adamant", _ore)
+	fire_button = _tile(shipped, "L", "offering", _fire)
+	caravan_button = _tile(hires, "C", "goods", _caravan)
+	guard_button = _tile(hires, "G", "guard", _guard)
+	knife_button = _tile(hires, "H", "swords", _knife)
+	for i in 2:
+		lend_buttons.append(_tile(loans, "", "pact", _lend.bind(i + 1)))
+	for i in 2:
+		sell_buttons.append(_tile(sales, ["N", "M"][i], "silver", _sell.bind(i + 1)))
+	festival_button = _tile(other, "V", "kleos", _festival)
+	_boycott = _tile(other, "B", "no", Callable())
 	_boycott.toggle_mode = true
 	_note_row(_boycott, "Boycott a good", "Refuse to sell something; it costs you sales.")
 	var wrow := HFlowContainer.new()
@@ -104,19 +127,6 @@ func _ready() -> void:
 		var b := _tile(wrow, "" if bit > 2 else str(bit + 1), GROUP_SYMBOLS[{3: 0, 4: 1, 5: 3}[bit]] if bit > 2 else WEAPON_SYMBOL, _toggle.bind(bit))
 		b.toggle_mode = true
 		withhold_buttons[bit] = b
-	ship_button = _tile(grid, "S", "port", _ship)
-	for i in IMPORTS.size():
-		import_buttons.append(_tile(grid, IMPORTS[i][0], "arms" if i == 0 else "wood", _import.bind(i + 1)))
-	caravan_button = _tile(grid, "C", "goods", _caravan)
-	guard_button = _tile(grid, "G", "guard", _guard)
-	knife_button = _tile(grid, "H", "swords", _knife)
-	festival_button = _tile(grid, "V", "kleos", _festival)
-	ore_button = _tile(grid, "O", "adamant", _ore)
-	fire_button = _tile(grid, "L", "offering", _fire)
-	for i in 2:
-		sell_buttons.append(_tile(grid, ["N", "M"][i], "silver", _sell.bind(i + 1)))
-	for i in 2:
-		lend_buttons.append(_tile(grid, "", "pact", _lend.bind(i + 1)))
 	status_label = _label("", 14, Color(1, 0.85, 0.6))
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # (unwrapped, a long line widened the panel over the middle of the map)
 	status_label.custom_minimum_size = Vector2(310, 0)
@@ -135,6 +145,26 @@ func _tile(row: Control, key_name: String, symbol: String, act: Callable) -> But
 		b.pressed.connect(act)
 	row.add_child(b)
 	return b
+
+func _heading(text: String) -> Label:
+	return _label(text, UiKit.FONT_SMALL, UiKit.accent_text())
+
+## A named box of tiles, so that kinds of thing are told apart at a glance.
+func _group(row: Control, title: String) -> HBoxContainer:
+	var box := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(1, 1, 1, 0.05)
+	style.set_corner_radius_all(6)
+	style.set_content_margin_all(4)
+	box.add_theme_stylebox_override("panel", style)
+	row.add_child(box)
+	var inner := VBoxContainer.new()
+	inner.add_theme_constant_override("separation", 1)
+	box.add_child(inner)
+	inner.add_child(_heading(title))
+	var tiles := HBoxContainer.new()
+	inner.add_child(tiles)
+	return tiles
 
 ## What a counter button says when hovered, and when its key is pressed while it is greyed.
 func _note_row(b: Button, label: String, body: String, why: String = "") -> void:
