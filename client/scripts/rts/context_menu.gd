@@ -201,7 +201,7 @@ func _craftsman_note() -> String:
 	var hands: int = view.job_hands(id)
 	var text := "Workers %d/%d. " % [hands, view.WORKER_ROOM]
 	if ore == 0:
-		return text + "No raw ore: waiting on a Theban Trader or a Corinthian caravan to bring one."
+		return text + "No raw ore: waiting on a Theban Trader or a Corinthian chariot to bring one."
 	text += "%d raw ore waiting, %d%% refined." % [ore, int(e.progress)]
 	if hands == 0:
 		text += " Right click here with Workers to refine it."
@@ -235,7 +235,7 @@ func _forge_note() -> String:
 		text += "The sacred fire burns for %d:%02d more" % [left / 60, left % 60]
 		text += ", this ore %d%% smelted." % int(e.progress) if ore > 0 else ": nothing stored to smelt."
 	elif int(me.get("fire_road", 0)) > 0:
-		text += "Corinth's caravan is bringing the sacred fire."
+		text += "Corinth's chariot is bringing the sacred fire."
 	elif int(me.get("fire_due", 0)) > 0 or int(me.get("fire_dock", 0)) > 0:
 		text += "Corinth has bought the sacred fire; it is not on its way here yet."
 	else:
@@ -457,7 +457,7 @@ func _merchants(what: String) -> Dictionary:
 				_row("port", "5  Raise the harbour fee", panel._nudge.bind(5, 10), false, "The fee is at its highest." if pct >= panel.MAX_PCT else "", "+"),
 				_row("port", "Shift+5  Lower the harbour fee", panel._nudge.bind(5, -10), false, "The fee is at its lowest." if pct <= panel.MIN_PCT else "", "-")]
 		"trader":
-			title = "Caravan"
+			title = "Chariot"
 			note = "Right click a Farm, Sawmill, post or the Exchange to send it."
 			rows = [mirror.call("goods", panel.caravan_button)]
 		"guard":
@@ -465,11 +465,11 @@ func _merchants(what: String) -> Dictionary:
 			rows = [mirror.call("guard", panel.guard_button), mirror.call("swords", panel.knife_button)]
 		"their_craftsman":
 			title = "Athenian Craftsman"
-			note = "Right click it with a caravan: they carry each raw ore from the dock here, at half speed. Athens' Workers refine it, and you and Athens each get a bar."
+			note = "Right click it with a chariot: they carry each raw ore from the dock here, at half speed. Athens' Workers refine it, and you and Athens each get a bar."
 			rows = [mirror.call("adamant", panel.ore_button)]
 		"their_forge":
 			title = "Theban forge"
-			note = "Right click it with a caravan: they take each sacred fire from the dock here. Theban Workers smelt their stored ore over it, and your bars come home with the caravan when it goes out."
+			note = "Right click it with a chariot: they take each sacred fire from the dock here. Theban Workers smelt their stored ore over it, and your bars come home with the chariot when it goes out."
 			rows = [mirror.call("offering", panel.fire_button)]
 		"exchange":
 			title = "Your counter"

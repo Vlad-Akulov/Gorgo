@@ -23,14 +23,14 @@ const OTHER := [
 	["Pelts → a city, at the Exchange", "Spartan (T)", "15 Drachma, the city pays 2 silver and its Tannery arms spearmen. A city friendly to Sparta pays 4, you get 22."],
 	["Adamantium → a city, at the Exchange", "Spartan (T)", "40 Drachma, the city pays 3 silver: it can raise its heaviest troops. Friendly city: 6 and 60."],
 	["Raw adamantium: mine → Craftsman", "Thebes, then Athens", "Miners dig one up now and then; a Trader carries it at half speed. 30 Worker-seconds there: a bar for each city."],
-	["Raw adamantium: dock → Craftsman", "Corinth (O), then Athens", "4 silver, lands in 30 s; a caravan carries it at half speed. A bar for Corinth and one for Athens."],
+	["Raw adamantium: dock → Craftsman", "Corinth (O), then Athens", "4 silver, lands in 30 s; a chariot carries it at half speed. A bar for Corinth and one for Athens."],
 	["Sacred fire: dock → Theban forge", "Thebes ask (Q), Corinth (L)", "4 silver, lands in 30 s and burns 3 min in the forge. 30 Worker-seconds per stored Theban ore: a bar each; Corinth's ride home at half speed."],
 	["Corinth's bar → a city (N, M)", "Corinth", "The city pays 10 silver. One holding 2 bars takes no more."],
 	["Cargo ship → abroad", "Corinth (S)", "80 silver out, 110 back, +10 per warehouse good aboard (8 at most), +2 per good reaching the port meanwhile (40 at most)."],
 	["Supply ship → a city", "Corinth (Z X)", "100 silver: 4 Arms to Thebes or 6 timber to Athens, and 8 Kleos."],
-	["Caravan: Farm, Sawmill or post → Port", "Corinth (C, then right click)", "Buys at 1 silver, the port pays 3: no fee, double profit. A quarter slower than a Trader."],
+	["Chariot: Farm, Sawmill or post → Port", "Corinth (C, then right click)", "Buys at 1 silver, the port pays 3: no fee, double profit. Far faster than a Trader."],
 	["Hired blade → a city (I, Shift+I)", "Thebes, Athens", "The city pays Corinth 12 silver for a mercenary, 7 for a cutthroat. 4 more takes one of theirs (click it)."],
-	["Loan", "Corinth → Thebes, Athens", "10 silver, 13 back within 4 minutes out of sales. Miss it or attack a Corinthian caravan: half again, and all silver goes to Corinth until paid."],
+	["Loan", "Corinth → Thebes, Athens", "10 silver, 13 back within 4 minutes out of sales. Miss it or attack a Corinthian chariot: half again, and all silver goes to Corinth until paid."],
 	["Offering → Delphi (P)", "Thebes, Athens", "25 silver and 4 Arms (Thebes) or 3 timber (Athens) for 10 Kleos, once every 2 minutes."],
 ]
 const NOTES := [
