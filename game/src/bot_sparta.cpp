@@ -187,6 +187,19 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
     };
     const bool shop_ok = sim.shop().exists() && sim.shop_open();
     const bool scarce = sim.config().economy.scarce;
+    // With every watch-fire burning only Thebes earn: put one out before anything else. The least guarded, then the
+    // nearest, and one out of a tower's reach if there is one.
+    if (sim.all_fires_lit() && h.hp * 100 >= sim.hero_max_hp(player) * 50) {
+        const Beacon* fire = nullptr;
+        float best = 1e30f;
+        for (const Beacon& bc : sim.beacons()) {
+            int fighters = 0;
+            for (const auto& [uid, u] : sim.units()) fighters += u.hp > 0 && is_fighter(u.kind) && !sim.friendly(u.owner, player) && distance(u.pos, bc.pos) <= 16.0f;
+            const float cost = float(fighters) * 40.0f + distance(bc.pos, h.pos) + (covered(sim, bc.pos, player) ? 10000.0f : 0.0f);
+            if (cost < best) best = cost, fire = &bc;
+        }
+        if (fire) return at(Errand::Beacon, fire->pos, 3.0f, fire->id), plan;
+    }
     // His Standard: fetch the one waiting or fallen; with it on his back, nothing but planting; else order the next.
     if (p.banner == gorgo::game::Banner::Waiting || p.banner == gorgo::game::Banner::Fallen) return at(Errand::Banner, p.banner_at, 1.5f), plan;
     if (p.banner == gorgo::game::Banner::Carried) return plan;
@@ -330,22 +343,13 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
         for (const Stone& s : sim.stones())
             if (s.order == lit + 1 && distance(s.pos, h.pos) < 120.0f && !covered(sim, s.pos, player)) return at(Errand::Stone, s.pos, 2.0f, s.id), plan;
     }
-    // 4b. A lit Theban beacon with no fighters beside it: put it out. With all of them lit nobody else earns a thing, so
-    // any of them will do, however far and however guarded: the least guarded, then the nearest.
+    // 4b. A lit Theban beacon with no fighters beside it: put it out.
     const Beacon* fire = nullptr;
     for (const Beacon& bc : sim.beacons()) {
         if (!bc.lit || distance(bc.pos, h.pos) > 140.0f || covered(sim, bc.pos, player)) continue;
         int fighters = 0;
         for (const auto& [uid, u] : sim.units()) fighters += u.hp > 0 && distance(u.pos, bc.pos) <= 14.0f;
         if (fighters <= 2 && (!fire || distance(bc.pos, h.pos) < distance(fire->pos, h.pos))) fire = &bc;
-    }
-    if (!fire && sim.all_fires_lit()) {
-        int best = 0;
-        for (const Beacon& bc : sim.beacons()) {
-            int fighters = 0;
-            for (const auto& [uid, u] : sim.units()) fighters += u.hp > 0 && distance(u.pos, bc.pos) <= 14.0f;
-            if (!fire || fighters < best) fire = &bc, best = fighters;
-        }
     }
     if (fire) return at(Errand::Beacon, fire->pos, 3.0f, fire->id), plan;
     // 5. A trade post with goods worth taking.
@@ -449,7 +453,7 @@ void Bot::walk_maze(Sim& sim, uint8_t player, const Hero& h) {
     }
 
     const bool hurt = h.hp * 100 < sim.hero_max_hp(player) * 55;
-    const bool leaving = !sight_ || want_rooms_ == 0 || hurt || sight_->rooms >= want_rooms_ || clock_ - below_since_ > 90.0;
+    const bool leaving = !sight_ || want_rooms_ == 0 || hurt || sim.all_fires_lit() || sight_->rooms >= want_rooms_ || clock_ - below_since_ > 90.0;
     const bool bull = sight_ && sight_->minotaur_alive;
     const auto gate_cost = [&](const MazePortal& m) {  // near, and not past the Minotaur
         return distance(m.inside, h.pos) + (bull ? std::max(0.0f, 40.0f - distance(sight_->minotaur, m.inside)) : 0.0f);
@@ -648,7 +652,7 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
     }
 
     plan_raid(sim, player, h);
-    if (sim.truce_on()) raid_ = {};
+    if (sim.truce_on() || sim.all_fires_lit()) raid_ = {};
 
     // A tower that has him in sight leads its shots. He stays only while he is fresh and has something in the open to cut
     // down; else he gets out, never on a straight line for long.
