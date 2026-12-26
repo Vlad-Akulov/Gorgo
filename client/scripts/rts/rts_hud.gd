@@ -704,10 +704,8 @@ func _refresh() -> void:
 	elif not view.athens and view.side_panel == null and int(me.get("fire_left", 0)) > 0:  # it will not wait
 		var burn := int(me.get("fire_left", 0))
 		sow_hint.text = "Sacred fire in your forge, %d:%02d left. Ore stored: %d, %d%% smelted. Workers on the forge do the smelting." % [burn / 60, burn % 60, int(me.get("fire_ore", 0)), int(me.get("fire_smelt", 0))]
-	elif not view.athens and view.side_panel == null and int(me.get("fire_road", 0)) > 0:
-		sow_hint.text = "Corinth is bringing the sacred fire to your forge. Ore stored: %d." % int(me.get("fire_ore", 0))
-	elif not view.athens and view.side_panel == null and (int(me.get("fire_due", 0)) > 0 or int(me.get("fire_dock", 0)) > 0):
-		sow_hint.text = "Corinth has bought the sacred fire. Ore stored in your forge: %d." % int(me.get("fire_ore", 0))
+	elif not view.athens and view.side_panel == null and fire_where(me) != "":
+		sow_hint.text = "%s Ore stored: %d." % [fire_where(me), int(me.get("fire_ore", 0))]
 	elif field.is_empty():
 		sow_hint.text = "No %s: click a Worker to build one, or press B (%s)." % ["agora" if view.athens else "tooth field", view.price_text(view.build_price(2))]
 	elif field.get("building", false):
@@ -902,6 +900,25 @@ func _locked_why(kind: int) -> String:
 	return "arrives when the build-up ends (season 3)." if kind >= 5 else "buy its drill at the Corinthian Exchange (G sends a unit there)."
 
 
+## Where a fire that has been paid for is and what it is waiting on, in Thebes' words. "" when none is on its way.
+func fire_where(me: Dictionary) -> String:
+	if int(me.get("fire_road", 0)) > 0:
+		return "A Corinth chariot is carrying the sacred fire to your forge."
+	var due := int(me.get("fire_due", 0))
+	var dock := int(me.get("fire_dock", 0)) > 0
+	if due <= 0 and not dock:
+		return ""
+	var where := "The sacred fire is still at sea, %d s from the dock." % due if due > 0 else "The sacred fire is waiting at the dock, not at your forge yet."
+	var m: Dictionary = view.match_state()
+	if RelationsMenu.stance_of(m, Net.FACTION_THEBES, Net.FACTION_MERCHANTS) == 2 or RelationsMenu.stance_of(m, Net.FACTION_MERCHANTS, Net.FACTION_THEBES) == 2:
+		return where + " You and Corinth are enemies, so no chariot will bring it until you are not."
+	if int(me.get("carts_up", 0)) == 0:
+		return where + " Corinth has no chariot to fetch it."
+	if int(me.get("fire_cart", 0)) == 0:
+		return where + " No Corinth chariot has been sent for it."
+	return where + (" A Corinth chariot will fetch it." if due > 0 else " A Corinth chariot is on its way to pick it up.")
+
+
 ## The pact between the two cities, and the carts on the road (docs/features/pacts.md).
 ## One square for the fire: its picture says where things stand and its number is the ore waiting or the time left.
 func _update_fire_tile() -> void:
@@ -932,11 +949,11 @@ func _update_fire_tile() -> void:
 		state = "A chariot is carrying it to the forge."
 	elif dock:
 		symbol = "port"
-		state = "It waits at the dock. Right click the forge with a chariot." if corinth else "Corinth bought it; it waits at the dock."
+		state = "It waits at the dock. Right click the forge with a chariot." if corinth else fire_where(me)
 	elif due > 0:
 		symbol = "port"
 		badge = "%d s" % due
-		state = "A ship lands it at the dock in %d s." % due
+		state = "A ship lands it at the dock in %d s." % due if corinth else fire_where(me)
 	elif asked:
 		symbol = "offering"
 		badge = "%d ?" % ore

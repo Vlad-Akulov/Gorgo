@@ -16,6 +16,11 @@ Scarce economy only. The other two routes to adamantium run through Athens (adam
 A caravan with the fire walks at its usual pace and carries a burning brazier. If it dies on the way the fire is lost.
 Whoever cuts down a caravan carrying bars takes them.
 
+A bot Corinth with a paid cargo waiting and no chariot left raises one before it spends Silver on anything else.
+
+While the fire is on its way, Thebes' bottom bar, the forge's menu and the square at the top left say where it is (at sea,
+at the dock, or on the road) and, until a chariot has it, why: none sent yet, none left, or the two are enemies.
+
 The forge shows its state: flames while the fire burns, a lump of ore for each one stored (four at most). Click it for
 the count, the fire's time left and who it is waiting on.
 

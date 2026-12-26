@@ -97,6 +97,7 @@ private:
     void think_merchants(Sim& sim, uint8_t player);
     static bool pact_wants(const Sim& sim, uint8_t player, PactTask task);  // it has a pact under way for this
     void route_caravans(Sim& sim, uint8_t player);  // send idle caravans out
+    static bool caravan_needed(const Sim& sim, uint8_t player);  // paid cargo waits and none is left to fetch it
     void think_athens(Sim& sim, uint8_t player);
     // bot_errands.cpp: a Trader to a shrine now and then, and one spare hand to the stones and old buildings.
     void make_offerings(Sim& sim, uint8_t player);
