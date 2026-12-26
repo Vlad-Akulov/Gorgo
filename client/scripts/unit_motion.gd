@@ -8,7 +8,7 @@ const DEATH_LINGER_S := 1.8
 const ATTACK_ORDER := 3  # UnitState.order: attacking
 ## Units seen to lose health in the last this-many seconds are assumed to have died (not just left view).
 const RECENT_HURT_MS := 700
-const WORK_REACH_M := 7.0  # the sim's tend and sawmill radius
+const WORK_REACH_M := 8.0  # the sim's mine radius, the widest a Worker works from
 const PRAY_M := 5.5        # the sim's shrine radius and a step
 const COUNTER_M := 9.0     # how near the Exchange or the port one stands to be doing business there
 

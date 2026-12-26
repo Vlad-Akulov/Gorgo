@@ -758,6 +758,73 @@ TEST(sim_a_group_sent_to_a_mine_sends_only_as_many_as_it_uses) {
     CHECK_EQ(s.hands_on(other->id), 3);
 }
 
+TEST(sim_a_builder_works_the_sawmill_it_built_or_moves_on_to_the_site_beside_it) {
+    for (const BuildingKind kind : {BuildingKind::Sawmill, BuildingKind::ToothField}) {
+        SimConfig cfg;
+        cfg.economy.tiered = true;
+        Sim s(arena(), cfg);
+        s.add_player(Faction::Sparta, "a", false);
+        const uint8_t th = s.add_player(Faction::Thebes, "b", false);
+        s.begin_match();
+        const_cast<Player*>(s.player(th))->bronze = 1000;
+        const_cast<Player*>(s.player(th))->wood = 1000;
+        const Vec2 near = s.map().nearest_walkable(s.buildings().begin()->second.pos + Vec2{0.0f, 8.0f});
+        const uint32_t hand = s.spawn_unit_for_tests(th, UnitKind::Worker, near);
+        const auto place = [&](BuildingKind k, Vec2 from) {
+            Command c;
+            c.type = Command::Type::Build;
+            c.building = uint32_t(k);
+            for (float r = 6.0f; r <= 14.0f; r += 2.0f)
+                for (int a = 0; a < 12; ++a) {
+                    c.target = from + Vec2{r * std::cos(float(a)), r * std::sin(float(a))};
+                    if (s.command(th, c) != CommandResult::Ok) continue;
+                    for (const auto& [id, b] : s.buildings())
+                        if (b.owner == th && b.kind == k && distance(b.pos, c.target) < 1.0f) return id;
+                }
+            return uint32_t(0);
+        };
+        const uint32_t first = place(kind, near);
+        CHECK(first != 0);
+        const uint32_t second = place(kind == BuildingKind::Sawmill ? BuildingKind::ToothField : BuildingKind::Sawmill, s.buildings().at(first).pos);
+        CHECK(second != 0);
+        Command send;
+        send.type = Command::Type::Move;
+        send.units = {hand};
+        send.target = s.buildings().at(first).pos;
+        CHECK(s.command(th, send) == CommandResult::Ok);
+        for (int i = 0; i < 120 && s.buildings().at(first).build_left > 0; ++i) run(s, 1);
+        CHECK(s.buildings().at(first).build_left <= 0);
+        CHECK_EQ(s.units().at(hand).job, kind == BuildingKind::Sawmill ? first : second);
+    }
+}
+
+TEST(sim_a_worker_sent_anywhere_around_a_job_works_it_from_that_side) {
+    Sim s(arena());
+    s.add_player(Faction::Sparta, "a", false);
+    const uint8_t th = s.add_player(Faction::Thebes, "b", false);
+    s.begin_match();
+    const Node& mine = s.nodes().begin()->second;
+    const uint32_t hand = s.spawn_unit_for_tests(th, UnitKind::Worker, s.map().nearest_walkable(mine.pos + Vec2{0.0f, 12.0f}));
+    Command send;
+    send.type = Command::Type::Move;
+    send.units = {hand};
+    int tried = 0;
+    for (const Vec2 side : {Vec2{1, 0}, Vec2{-1, 0}, Vec2{0, 1}, Vec2{0, -1}}) {
+        send.target = mine.pos + side * 7.5f;  // well out from the mine, but close enough to work it
+        if (!s.map().walkable(send.target)) continue;
+        ++tried;
+        CHECK(s.command(th, send) == CommandResult::Ok);
+        CHECK_EQ(s.units().at(hand).job, mine.id);
+        run(s, 30);
+        CHECK_EQ(s.workers_at(mine), 1);
+        CHECK(distance(s.units().at(hand).pos, mine.pos + side * 6.5f) < 3.0f);  // where it was sent, not a set spot
+    }
+    CHECK(tried >= 2);
+    send.target = mine.pos + Vec2{9.0f, 0.0f};  // beyond reach: it only walks there
+    CHECK(s.command(th, send) == CommandResult::Ok);
+    CHECK_EQ(s.units().at(hand).job, 0u);
+}
+
 TEST(sim_workers_mine_bronze_only_where_they_are_sent_three_per_mine) {
     SimConfig quiet;
     quiet.world_events.enabled = false;

@@ -560,7 +560,13 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
                 u->job = job_at(player_index, target);
                 Vec2 pos;
                 float reach = 0;
-                if (u->job && job_spot(*u, pos, reach)) u->goal = nearest_open(pos + direction_of(float(u->id) * 2.1f) * 3.5f);  // round it, not on one point
+                if (u->job && job_spot(*u, pos, reach)) {
+                    // To the side it was sent to, close enough to work from; sent onto the thing itself, round it, not on one point.
+                    const float d = distance(pos, target);
+                    const Vec2 off = d >= kWorkRing ? (target - pos) * (std::min(d, reach - kArriveRadius) / d)
+                                                    : direction_of(float(u->id) * 2.1f) * kWorkRing;
+                    u->goal = nearest_open(pos + off);
+                }
             }
             if (u->route[1] == kOreRun || u->route[1] == kFireRun) {
                 if (Vec2 at; ore_stop(*u, at)) u->goal = nearest_open(at);
@@ -1374,9 +1380,7 @@ void Sim::tick_buildings(float dt) {
         }
         if (b.build_left > 0) {  // it goes up only while a builder is at it
             if (workers_on(id, b.pos, kBuildWorkReach) > 0 || (b.kind == BuildingKind::ToothField && stranded(b.owner))) b.build_left -= dt;
-            if (b.build_left <= 0)
-                for (auto& [uid, u] : units_)
-                    if (u.job == id) next_job(u);  // done: on to what was queued, else wait for an order
+            if (b.build_left <= 0) builders_done(b);
             continue;
         }
         if (b.queue.empty()) {
@@ -1493,20 +1497,27 @@ bool Sim::can_make(const Building& b, UnitKind kind) const {
     }
 }
 
-// An order onto a building still going up, a Sawmill, a Farm or a mine puts a Worker to it (a site first).
+// How close a Worker has to be to a building to count as working it.
+float Sim::work_reach(const Building& b) const {
+    if (b.build_left > 0) return kBuildWorkReach;
+    return b.kind == BuildingKind::Sawmill ? config_.economy.sawmill_radius : config_.athens.tend_radius;
+}
+
+// An order anywhere around a building still going up, a Sawmill, a Farm or a mine (as far out as a Worker can work it
+// from) puts a Worker to it, a site first.
 uint32_t Sim::job_at(uint8_t player, Vec2 at) const {
     uint32_t job = 0;
-    float best = kJobPick;
+    float best = 1e30f;
     for (const auto& [id, b] : buildings_) {
         if (b.owner != player || b.hp <= 0) continue;
         const bool site = b.build_left > 0;
         if (!site && !takes_workers(b.kind)) continue;
-        const float d = distance(b.pos, at) - (site ? kJobPick : 0.0f);
-        if (d < best && distance(b.pos, at) <= kJobPick) best = d, job = id;
+        const float d = distance(b.pos, at), score = d - (site ? kMineRadius : 0.0f);
+        if (d <= work_reach(b) && score < best) best = score, job = id;
     }
     if (job || players_[player].faction != Faction::Thebes) return job;
     for (const auto& [id, n] : nodes_)
-        if (const float d = distance(n.pos, at); d < best) best = d, job = id;
+        if (const float d = distance(n.pos, at); d <= kMineRadius && d < best) best = d, job = id;
     return job;
 }
 
@@ -1564,9 +1575,7 @@ bool Sim::job_spot(const Unit& u, Vec2& pos, float& reach) const {
     const auto b = buildings_.find(u.job);
     if (b == buildings_.end() || b->second.hp <= 0) return false;
     pos = b->second.pos;
-    reach = b->second.build_left > 0                   ? kBuildWorkReach
-            : b->second.kind == BuildingKind::Farm || b->second.kind == BuildingKind::Craftsman || b->second.kind == BuildingKind::Forge ? config_.athens.tend_radius
-                                                       : config_.economy.sawmill_radius;
+    reach = work_reach(b->second);
     return true;
 }
 
@@ -1584,6 +1593,28 @@ void Sim::next_job(Unit& u) {
     u.repath_in = 0;
 }
 
+// What a building's builders do when it is finished: what was queued for them (Shift) comes first. Failing that they work
+// a Sawmill or Farm they built, if it has room, or else move on to an unfinished building standing beside it. With
+// neither they wait for an order.
+void Sim::builders_done(const Building& done) {
+    std::vector<Unit*> spare;
+    for (auto& [id, u] : units_) {
+        if (u.job != done.id) continue;
+        next_job(u);
+        if (!u.job) spare.push_back(&u);
+    }
+    for (Unit* u : spare) {
+        if ((done.kind == BuildingKind::Sawmill || done.kind == BuildingKind::Farm) && hands_on(done.id) < job_room(done.id)) {
+            u->job = done.id;
+            continue;
+        }
+        float best = kNextSiteM;
+        for (const auto& [id, b] : buildings_)
+            if (const float d = distance(b.pos, done.pos); b.owner == done.owner && b.hp > 0 && b.build_left > 0 && d <= best) best = d, u->job = id;
+        if (u->job) u->order = Unit::Order::Idle, u->path.clear(), u->path_index = 0;  // set off for it now
+    }
+}
+
 // A Worker goes back to the job it was given whenever something has moved it off; with no job it waits.
 void Sim::work(Unit& u) {
     Vec2 pos;
@@ -1594,7 +1625,7 @@ void Sim::work(Unit& u) {
     }
     if (distance(u.pos, pos) <= reach) return;
     u.order = Unit::Order::Move;
-    u.goal = map_->nearest_walkable(pos + direction_of(float(u.id) * 2.1f) * 3.5f);
+    u.goal = map_->nearest_walkable(pos + direction_of(float(u.id) * 2.1f) * kWorkRing);
     u.path.clear();
     u.path_index = 0;
     u.repath_in = 0;
