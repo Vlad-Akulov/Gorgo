@@ -1036,7 +1036,7 @@ void Sim::fire_javelin_dir(Hero& h, Vec2 dir, int damage_pct, const WeaponDef& w
     for (size_t i = 0; i < struck; ++i) {
         const Hit& hit = hits[i];
         if (hit.boss) {
-            hit_boss(dmg, h.owner);
+            strike_boss(w, dmg, h.owner);
         } else if (hit.beast) {
             const auto it = beasts_.find(hit.id);
             if (it != beasts_.end() && it->second.hp > 0)

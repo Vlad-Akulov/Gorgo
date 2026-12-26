@@ -556,7 +556,7 @@ void Bot::walk_maze(Sim& sim, uint8_t player, const Hero& h) {
         in.move_y = int8_t(std::lround(std::cos(turn) * 127.0f));
         in.move_x = int8_t(std::lround(std::sin(turn) * 127.0f));
     }
-    if (foe) in.buttons = kBtnFire;
+    if (foe && h.draw < kBowFull) in.buttons = kBtnFire;  // a bow is let go once full (other weapons never draw)
     sim.set_hero_input(player, in);
 }
 

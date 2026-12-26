@@ -89,7 +89,7 @@ std::vector<float> Sim::shot_fan(uint8_t player) const {
 // The bow is drawn while fire is held and looses on release: a snatched shot is slow and weak, a full one hits hard.
 bool Sim::tick_bow(Hero& h, bool held, float dt) {
     const WeaponDef w = hero_weapon(h);
-    if (w.base != WeaponBase::Bow || in_maze(h.pos)) {
+    if (w.base != WeaponBase::Bow) {
         h.draw = 0;
         return false;
     }
@@ -101,7 +101,11 @@ bool Sim::tick_bow(Hero& h, bool held, float dt) {
         const float power = std::min(1.0f, h.draw / kBowFull);
         h.draw = 0;
         h.javelin_cd = weapon_stats(w.base).period * javelin_period(h.owner) / kJavelinPeriod;
-        for (float off : shot_fan(h.owner)) launch_projectile(h, w, h.yaw + off, int(std::lround(60.0f + 180.0f * power * power)), 0.55f + 0.6f * power);
+        const int pct = int(std::lround(60.0f + 180.0f * power * power));
+        for (float off : shot_fan(h.owner)) {
+            if (in_maze(h.pos)) fire_javelin_dir(h, dir_of(h.yaw + off), pct, w);  // flat and instant down there
+            else launch_projectile(h, w, h.yaw + off, pct, 0.55f + 0.6f * power);
+        }
     }
     return true;
 }
@@ -241,6 +245,20 @@ void Sim::slake(uint8_t owner) {
     if (Hero* h = hero_of(owner); h && h->alive) h->hp = std::min(hero_max_hp(owner), h->hp + kThirstHeal);
 }
 
+// The weapon's effect tells on the Minotaur as on any beast. Heavy staggers him out of a rush, Chill slows him: the
+// Labyrinth's host reads both off Boss.
+void Sim::strike_boss(const WeaponDef& w, int damage, uint8_t owner) {
+    if (!hit_boss(damage, owner)) return;
+    if (w.effect == WeaponEffect::Arc) arc_from(boss_.pos, kMinotaurEventId, damage * kArcPct / 100, owner);
+    if (boss_.hp <= 0) {
+        if (w.effect == WeaponEffect::Thirst) slake(owner);
+        return;
+    }
+    if (w.effect == WeaponEffect::Burn || (owner < players_.size() && players_[owner].brand > 0)) boss_.burn = kBurnSeconds, boss_.burn_owner = owner;
+    if (w.effect == WeaponEffect::Chill) boss_.chill = kChillSeconds;
+    if (w.effect == WeaponEffect::Heavy) boss_.stagger = true;
+}
+
 void Sim::strike_beast(uint32_t id, const WeaponDef& w, int damage, Vec2 dir, uint8_t owner, int head) {
     if (!hit_beast(id, damage, owner, head)) return;
     auto it = beasts_.find(id);
@@ -340,7 +358,7 @@ void Sim::swing_weapon(Hero& h, const WeaponDef& w) {
         for (auto& [id, b] : beasts_)
             if (b.hp > 0 && !beast_aloft(b) && in_arc(b.pos, beast_radius(b))) strike_beast(id, w, amount, normalized(b.pos - h.pos), h.owner,
                                                                               b.kind == kHydra ? hydra_head_toward(b, h.pos, dir) : -1);
-        if (below && boss_.alive && boss_.hp > 0 && in_arc(boss_.pos, 0.9f)) hit_boss(amount, h.owner);
+        if (below && boss_.alive && boss_.hp > 0 && in_arc(boss_.pos, 0.9f)) strike_boss(w, amount, h.owner);
         for (auto& [id, b] : buildings_)
             if (b.hp > 0 && b.faction == Faction::Thebes && !friendly(h.owner, b.owner) && in_arc(b.pos, 2.0f)) damage_building(b, amount * (100 - tuning::kBuildingArmourPct) / 100, h.owner);
     };
@@ -385,6 +403,23 @@ void Sim::tick_status(float dt) {
         } else {
             b.burn_acc = 0;
         }
+    }
+    if (!boss_.alive || boss_.hp <= 0) {
+        boss_.burn = boss_.burn_acc = boss_.chill = 0;
+        boss_.stagger = false;
+        return;
+    }
+    boss_.chill = std::max(0.0f, boss_.chill - dt);
+    if (boss_.burn > 0) {
+        boss_.burn -= dt;
+        boss_.burn_acc += kBurnDps * dt;
+        if (boss_.burn_acc >= 3.0f) {
+            const int dmg = int(boss_.burn_acc);
+            boss_.burn_acc -= float(dmg);
+            hit_boss(dmg, boss_.burn_owner);
+        }
+    } else {
+        boss_.burn_acc = 0;
     }
 }
 

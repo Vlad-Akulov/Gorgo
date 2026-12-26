@@ -172,6 +172,9 @@ public:
     static constexpr int kChamberTicks = 20 * 20;
     static constexpr float kChamberInsideM = 7.0f;
     void set_minotaur_alive(bool alive) { beast_alive_ = alive; }  // dead: the rest of the Labyrinth carries on
+    // Weapon effects on the Minotaur (Sim::Boss).
+    void chill_minotaur(bool chilled) { minotaur_->set_chilled(chilled); }
+    void stagger_minotaur() { minotaur_->stagger(12); }  // 0.6 s at 20 Hz, as for a beast
     bool turn(const std::vector<Body>& heroes);
     // A hero in the room next to the Minotaur's, with no hallway between them, is no safer for it: he paws and bellows
     // for kRamTicks, then smashes a way through and charges down it. The hole stays for the rest of the visit.

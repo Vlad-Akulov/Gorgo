@@ -16,6 +16,7 @@
 #include <optional>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "gorgo/game/sim_state.h"
@@ -283,8 +284,12 @@ public:
         float respawn = 0;
         int deaths = 0;
         int wakes = 0;  // times the Gods woke it (each makes the next Minotaur one level stronger)
+        float burn = 0, burn_acc = 0, chill = 0;  // weapon effects on it
+        uint8_t burn_owner = 255;
+        bool stagger = false;  // a heavy blow the Labyrinth has yet to act on
     };
     const Boss& boss() const { return boss_; }
+    bool take_boss_stagger() { return std::exchange(boss_.stagger, false); }
     void set_boss_pos(Vec2 p) { boss_.pos = p; }
     bool hit_boss_for_tests(int damage, uint8_t attacker) { return hit_boss(damage, attacker); }
     int goods(uint8_t player) const { return player < players_.size() ? players_[player].goods : 0; }
@@ -494,6 +499,7 @@ private:
     void arc_from(Vec2 at, uint32_t struck, int damage, uint8_t owner);
     void slake(uint8_t owner);  // a thirsting weapon's kill heals its wielder
     void strike_beast(uint32_t id, const WeaponDef& w, int damage, Vec2 dir, uint8_t owner, int head = -1);  // hit_beast plus the effect
+    void strike_boss(const WeaponDef& w, int damage, uint8_t owner);  // the same for the Minotaur
     void splash(Vec2 at, float radius, int damage, const WeaponDef& w, uint8_t owner, uint32_t except, bool thrown = false);
     void cycle_weapon(Hero& h);
     WeaponDef hero_weapon(const Hero& h) const;
