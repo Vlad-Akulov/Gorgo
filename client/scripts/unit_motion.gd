@@ -75,6 +75,11 @@ static func drive(e: Dictionary, dt: float, order: int, hp: int, working := fals
 		anim.set_state(MonsterAnim.State.IDLE, 0.0)
 
 
+## The server says this one was killed: a single blow takes a unit before any loss of health is seen.
+static func killed(e: Dictionary) -> void:
+	e["hurt_ms"] = Time.get_ticks_msec()
+
+
 ## True when the unit that just vanished was probably killed (so play a death instead of popping out).
 static func looks_dead(e: Dictionary) -> bool:
 	return e.get("anim") != null and Time.get_ticks_msec() - int(e.get("hurt_ms", -100000)) < RECENT_HURT_MS
@@ -85,7 +90,7 @@ static func retire(e: Dictionary, host: Node) -> void:
 	var anim: UnitAnim = e["anim"]
 	anim.set_state(MonsterAnim.State.DEAD, 0.0)
 	for child in (e["node"] as Node3D).get_children():
-		if child is Node3D and child != anim:
+		if child is Node3D and child != anim and child != anim.pivot:  # (the body itself must be seen to fall)
 			(child as Node3D).visible = false  # hp bar, selection ring
 	host.get_tree().create_timer(DEATH_LINGER_S).timeout.connect(func() -> void:
 		if is_instance_valid(e["node"]):

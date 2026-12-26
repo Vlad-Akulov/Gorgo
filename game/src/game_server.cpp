@@ -597,6 +597,7 @@ void GameServer::publish() {
         s.owner = kObjGiant;
         s.progress = uint8_t(std::clamp(int(gt.left / std::max(1.0f, config_.sim.gods.giant_s) * 100.0f), 0, 100));
         s.reserved[0] = gt.hunt;
+        s.reserved[1] = gt.stomp > config_.sim.gods.giant_stomp_s - 0.5f;  // its foot has just come down (the client shows it)
         s.pack(out);
         upsert(gt.id, kTypeObjective, buf, kNodeStateSize, gt.pos, 0, Faction::None);
     }
