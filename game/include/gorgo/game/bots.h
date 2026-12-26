@@ -78,6 +78,11 @@ private:
     void plan_raid(const Sim& sim, uint8_t player, const Hero& h);
     bool press_raid(Sim& sim, uint8_t player, const Hero& h, HeroInput& in);
     uint32_t raid_ = 0;  // the building he is after (0 = none)
+    // Where he last had to get away from (a tower's reach, a crowd): for a while the way anywhere goes round it, or he
+    // walks straight back in and paces at its edge.
+    Vec2 shy_at_{};
+    float shy_radius_ = 0;
+    double shy_until_ = 0;
     Vec2 raid_from_;     // where he shoots it from
     double raid_until_ = 0, raid_next_ = 0;
     int want_rooms_ = 0;                        // treasure rooms it means to empty before turning back

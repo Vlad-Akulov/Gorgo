@@ -32,6 +32,41 @@ Faction buyer_of(const Sim& sim, bool bars) {
         }
     return Faction::Spectator;
 }
+// How far a walker setting off that way really gets: water and buildings stop him, though nothing is stopped from being
+// seen across them, so ray_distance will not do for feet.
+float run_along(const GameMap& map, Vec2 from, Vec2 way, float length) {
+    return tuning::dot(map.move_and_slide(from, way * length, tuning::kHeroRadius) - from, way);
+}
+// The way to get out of something's reach: straight `away`, else the nearest way round to it that is open. With none
+// open, whichever gets furthest.
+Vec2 escape_way(const GameMap& map, Vec2 from, Vec2 away) {
+    const float base = std::atan2(away.y, away.x);
+    Vec2 best = away;
+    float most = -1.0f;
+    for (const float turn : {0.0f, 0.6f, -0.6f, 1.2f, -1.2f, 1.9f, -1.9f, 2.6f, -2.6f}) {
+        const Vec2 way{std::cos(base + turn), std::sin(base + turn)};
+        const float got = run_along(map, from, way, 9.0f);
+        if (got >= 8.5f) return way;
+        if (got > most) most = got, best = way;
+    }
+    return best;
+}
+// The way to take instead of `way` so as to pass `danger` by at `radius`, not walk into it: along its edge, on the side
+// nearer `goal`, else the other. `way` itself if it leads clear, or if neither side is open.
+Vec2 way_past(const GameMap& map, Vec2 from, Vec2 way, Vec2 goal, Vec2 danger, float radius) {
+    const float far = distance(from, danger);
+    if (far < 0.1f || far > radius + 6.0f) return way;
+    const float share = std::clamp(tuning::dot(danger - from, way), 0.0f, distance(from, goal));
+    if (distance(from + way * share, danger) >= radius - 1.0f) return way;
+    const Vec2 out = (from - danger) * (1.0f / far);
+    Vec2 round{-out.y, out.x};
+    if (tuning::dot(round, goal - danger) < 0) round = round * -1.0f;
+    for (const Vec2 side : {round, round * -1.0f}) {
+        const Vec2 bent = normalized(side + out * std::clamp((radius - far) / 4.0f, -0.5f, 1.0f));
+        if (run_along(map, from, bent, 6.0f) >= 5.5f) return bent;
+    }
+    return way;
+}
 // Enemy fighters within `range` of a spot, and their middle.
 int crowd_at(const Sim& sim, Vec2 at, float range, Vec2* middle = nullptr, const Hero* spared = nullptr) {
     int n = 0;
@@ -166,7 +201,7 @@ bool Bot::press_raid(Sim& sim, uint8_t player, const Hero& h, HeroInput& in) {
             Vec2 round{-out.y, out.x};
             if (tuning::dot(round, raid_from_ - t.pos) < 0) round = round * -1.0f;
             const Vec2 bent = normalized(round + out * std::clamp((edge - far) / 4.0f, -0.5f, 1.0f));
-            if (map.ray_distance(h.pos, bent, 8.0f) >= 7.5f) way = bent;
+            if (run_along(map, h.pos, bent, 8.0f) >= 7.5f) way = bent;
             break;
         }
         in.yaw = yaw_for(way);
@@ -605,13 +640,7 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
         if (o.power != Power::Smite && o.power != Power::Earthquake && o.power != Power::RaiseCrag && o.power != Power::River && o.power != Power::CastBelow) continue;
         if (distance(h.pos, o.aim) > o.radius + 1.0f) continue;
         const Vec2 away = distance(h.pos, o.aim) < 0.1f ? Vec2{1, 0} : normalized(h.pos - o.aim);
-        const float base = std::atan2(away.y, away.x);
-        Vec2 way = away;
-        for (const float turn : {0.0f, 0.6f, -0.6f, 1.2f, -1.2f, 1.9f, -1.9f, 2.6f, -2.6f}) {
-            way = {std::cos(base + turn), std::sin(base + turn)};
-            if (map.ray_distance(h.pos, way, 9.0f) >= 8.5f) break;
-        }
-        in.yaw = yaw_for(way);
+        in.yaw = yaw_for(escape_way(map, h.pos, away));
         in.move_y = 127;
         route_.clear();
         sim.set_hero_input(player, in);
@@ -666,19 +695,15 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
             if (b.kind != BuildingKind::Tower || b.hp <= 0 || b.build_left > 0 || !sim.at_arms(b.owner, player)) continue;
             const float d = distance(b.pos, h.pos);
             if (d < sim.config().tower.range + 2.0f && d > 0.1f && map.ray_distance(b.pos, normalized(h.pos - b.pos), d) >= d - 0.5f)
-                away = away + normalized(h.pos - b.pos);
+                away = away + normalized(h.pos - b.pos), shy_at_ = b.pos, shy_radius_ = sim.config().tower.range + 4.0f;
         }
         const bool under = length(away) > 0;
         const bool worth = raid_ ? h.hp * 100 >= sim.hero_max_hp(player) * kRaidLeavePct
                                  : target && best < 14.0f && !sim.shielded(*target) && near_count < 6 && h.hp * 10 >= sim.hero_max_hp(player) * 7;
         if (under && !worth) {
             if (clock_ > strafe_flip_) strafe_flip_ = clock_ + 0.3 + 0.4 * double(unit(rng_)), strafe_ = -strafe_;
-            const float base = std::atan2(away.y, away.x);
-            Vec2 way = normalized(away);
-            for (const float turn : {0.0f, 0.6f, -0.6f, 1.2f, -1.2f, 1.9f, -1.9f, 2.6f, -2.6f}) {  // straight out, else the nearest open way
-                way = {std::cos(base + turn), std::sin(base + turn)};
-                if (map.ray_distance(h.pos, way, 9.0f) >= 8.5f) break;
-            }
+            const Vec2 way = escape_way(map, h.pos, normalized(away));
+            shy_until_ = clock_ + 20.0;
             const float ang = std::atan2(way.y, way.x) + 0.7f * strafe_;
             in.yaw = yaw_for({std::cos(ang), std::sin(ang)});
             in.move_y = 127;
@@ -695,14 +720,9 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
         const int crowd = crowd_at(sim, h.pos, 18.0f, &middle, &h);
         if (crowd >= (float(h.hp) < style_.retreat_hp ? 2 : 6)) {
             const Vec2 away = normalized(h.pos - middle);
-            const float base = std::atan2(away.y, away.x);
-            Vec2 way = away;
-            for (const float turn : {0.0f, 0.6f, -0.6f, 1.2f, -1.2f, 1.9f, -1.9f, 2.6f, -2.6f}) {  // straight away, else the nearest open way
-                way = {std::cos(base + turn), std::sin(base + turn)};
-                if (map.ray_distance(h.pos, way, 9.0f) >= 8.5f) break;
-            }
-            in.yaw = yaw_for(way);
+            in.yaw = yaw_for(escape_way(map, h.pos, away));
             in.move_y = 127;
+            shy_at_ = middle, shy_radius_ = 24.0f, shy_until_ = clock_ + 20.0;
             route_.clear();
             sim.set_hero_input(player, in);
             return;
@@ -844,7 +864,9 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
     }
     while (route_index_ < route_.size() && distance(h.pos, route_[route_index_]) < 1.2f) ++route_index_;
     if (route_index_ < route_.size()) {
-        in.yaw = yaw_for(route_[route_index_] - h.pos);
+        Vec2 way = normalized(route_[route_index_] - h.pos);
+        if (clock_ < shy_until_) way = way_past(map, h.pos, way, goal, shy_at_, shy_radius_);
+        in.yaw = yaw_for(way);
         in.move_y = 127;
     }
     sim.set_hero_input(player, in);
