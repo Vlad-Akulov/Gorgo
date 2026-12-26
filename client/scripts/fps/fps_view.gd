@@ -6,6 +6,8 @@ const Shade := preload("res://scripts/shade.gd")
 const Sites := preload("res://scripts/sites.gd")
 const GoldenArrow := preload("res://scripts/fps/golden_arrow.gd")
 const FireFx := preload("res://scripts/fire_fx.gd")
+const SiteProps := preload("res://scripts/site_props.gd")
+const Deer := preload("res://scripts/deer.gd")
 const Construction := preload("res://scripts/construction.gd")
 const EYE_HEIGHT := 1.6
 const PIG_EYE := 0.75  # as a pig (circe.gd)
@@ -1349,6 +1351,11 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 		var pos := Vector3(float(o[2]), _gy(float(o[2]), float(o[3])), float(o[3]))  # on the ground: a hill lifts it (beasts stood at 0 and waded into hills)
 		var e: Dictionary
 		match kind:
+			38:  # a heap of Midas' gold
+				e = _ensure(id, "gold", func() -> Node3D: return SiteProps.gold_heap())
+				(e["node"] as Node3D).position = pos
+				_set_target(e, pos, 0.0, 0, false)
+				seen[id] = true
 			1:
 				var bk := FpsModels.beast_kind(o)
 				if HadesView.inside(pos.x):
@@ -1360,6 +1367,8 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 						var body := FpsModels.make(model, FpsModels.beast_placeholder)
 						body.set_meta("legs", LegRig.rig_beast(model, body))
 						return body)
+					if bk == Deer.KIND:
+						Deer.dress(e["node"])
 					e["rigged"] = bk >= 4  # it strikes with its own necks, tail or breath, without tipping over
 					if e["fresh"] and str(kept.get("tag", "")).begins_with("beast"):
 						for k in ["yaw", "seen_hp", "winding", "trod", "trod_ms"]:

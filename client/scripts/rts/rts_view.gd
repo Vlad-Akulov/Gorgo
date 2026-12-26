@@ -12,6 +12,7 @@ const Relic := preload("res://scripts/relic.gd")
 const Scenery := preload("res://scripts/scenery.gd")
 const Shade := preload("res://scripts/shade.gd")
 const SiteProps := preload("res://scripts/site_props.gd")
+const Deer := preload("res://scripts/deer.gd")
 const HudScript := preload("res://scripts/rts/rts_hud.gd")
 const Construction := preload("res://scripts/construction.gd")
 const GodFx := preload("res://scripts/god_fx.gd")
@@ -987,12 +988,19 @@ func _update_trade_marks(w: Dictionary) -> void:
 		var at := Vector2(float(o[2]), float(o[3]))
 		var key := "obj%d" % int(o[0])
 		match int(o[1]):
+			38:  # a heap of Midas' gold
+				if not _trade_marks.has(key):
+					_trade_marks[key] = SiteProps.gold_heap()
+					add_child(_trade_marks[key])
+				(_trade_marks[key] as Node3D).position = Vector3(at.x, _gy(at.x, at.y), at.y)
 			1:
 				var bk := FpsModels.beast_kind(o)
 				var model: String = FpsModels.BEAST_MODELS[bk]
 				var mark_key := "%s_%d" % [key, bk]
 				var rolled_from := (_trade_marks[mark_key] as Node3D).position if _trade_marks.has(mark_key) else Vector3.INF
 				_trade_mark(mark_key, Color(0.9, 0.3, 0.25), 0.3 if bk >= 10 else 0.8, 0.9 if bk >= 10 else 1.6, at, model, bk != 4 and not w.get("shoved", {}).has(int(o[0])))
+				if bk == Deer.KIND:
+					Deer.dress((_trade_marks[mark_key] as Node3D).get_child(0) as Node3D)
 				if bk == 3:
 					_roll(_trade_marks[mark_key], rolled_from, ((int(o[5]) >> 2) & 3) != 0)
 				if bk == 10 or bk == 11:
@@ -1173,7 +1181,16 @@ func arm_price(policy: int) -> int:
 	return ([4, 6, 8] if is_scarce() else [22, 33, 44])[clampi(policy, 0, 2)]
 
 ## [silver, wood] to raise one of this kind.
+## A troop's price now: Hephaestus' forge halves the silver and wood (world event 25).
 func unit_price(kind: int) -> Array:
+	var p: Array = _list_price(kind).duplicate()
+	for o in _world.get("objectives", []):
+		if int(o[1]) == 12 and int(o[5]) == 25:
+			p[0] = int(p[0]) * 50 / 100  # WorldEventConfig::forge_pct
+			p[1] = int(p[1]) * 50 / 100
+	return p
+
+func _list_price(kind: int) -> Array:
 	if not is_scarce():
 		return [RICH_UNIT[kind][0], 0]
 	if athens and (kind == 5 or kind == 7):

@@ -28,6 +28,7 @@ struct Rig {
     uint32_t hero = 0;
     static SimConfig cfg(SimConfig c, float match_s) {
         c.match_seconds = match_s;
+        c.world_events.enabled = false;  // a pack or a deer would be counted with the beasts
         c.scenery.gate_cut_pct = 0;  // the arena's pass is mid-field, where these blows land
         return c;
     }

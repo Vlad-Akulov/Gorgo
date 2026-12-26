@@ -97,6 +97,12 @@ static func statuses(w: Dictionary, faction: int, player: int) -> Array:
 		add.call("revel", "swords", "Dionysus' Revel", "Your people stagger and hit whoever is beside them.", events[18])
 	if events.has(20) and events[20] <= 60 and not sparta:
 		add.call("cold", "storm", "Boreas' Winter", "Standing still away from a building or a shrine freezes you.", events[20])
+	if events.has(23):
+		add.call("sleep", "moon", "Hypnos' sleep", "No tower shoots.", events[23], true)
+	if events.has(24):
+		add.call("sandals", "rain", "Hermes' sandals", "Troops and beasts run faster.", events[24], not sparta)
+	if events.has(25) and not sparta:
+		add.call("forge", "temple", "Hephaestus' forge", "Units cost half the silver and wood.", events[25], true)
 	if events.has(22) and events[22] <= 60:
 		add.call("truce", "temple", "The Olympic truce", "Strike nobody first, or pay for the broken oath. " + ("What you sell at the port and the posts pays double." if sparta else "Sales pay double."), events[22])
 	return out
