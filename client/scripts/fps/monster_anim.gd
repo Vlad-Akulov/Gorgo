@@ -27,6 +27,8 @@ var pivot: Node3D
 var model: Node3D
 
 var _t := 0.0               ## animation clock (frozen once the death topple is done)
+var _cycle := 0.0           ## steps taken, added up frame by frame: rate times clock jumped whenever the speed changed
+var _flap := 0.0            ## and wing strokes, likewise
 var _walk_amt := 0.0        ## smoothed 0..1 weights so state changes blend
 var _chase_amt := 0.0
 var _attack_t := -1.0       ## < 0: no attack running
@@ -119,15 +121,21 @@ func tick(delta: float) -> void:
 			_stagger_t += delta
 			if _stagger_t > STAGGER_S:
 				_stagger_t = -1.0
+		_cycle += _step_rate() * delta
+		_flap += clampf(3.0 / sqrt(height_m), 0.6, 4.0) * (1.0 + 0.3 * _chase_amt) * delta
 	_apply()
 
 
 # ---------------------------------------------------------------------------------------------
 
+func _step_rate() -> float:
+	return _stride_hz()
+
+
 func _stride_hz() -> float:
 	# Steps scale with speed over body size; a giant strides slowly.
-	var stride_len := height_m * (0.9 if gait == "quadruped" else 0.7)
-	return clampf(speed_mps / stride_len, 0.25, 4.5) if speed_mps > 0.0 else 1.2 / sqrt(height_m)
+	var stride_len := height_m * (1.4 if gait == "quadruped" else 1.2)  # long, unhurried steps
+	return clampf(speed_mps / stride_len, 0.25, 2.6) if speed_mps > 0.0 else 1.2 / sqrt(height_m)
 
 
 func _apply() -> void:
@@ -149,11 +157,11 @@ func _apply() -> void:
 		scl = Vector3.ONE
 
 	var f := _stride_hz()
-	var ph := TAU * f * t
+	var ph := TAU * (_cycle + phase)
 	match gait:
 		"biped", "multi_headed":
 			pos.y += absf(sin(ph * 0.5)) * 0.03 * h * w * run
-			rot.z += sin(ph * 0.5) * 0.05 * w * run
+			rot.z += sin(ph * 0.5) * 0.1 * w * run  # a waddle
 			rot.x -= 0.10 * _chase_amt * w
 			if gait == "multi_headed":
 				rot.y += sin(TAU * 0.35 * t / sqrt(h) * 2.0) * 0.06 * (0.4 + w)
@@ -172,8 +180,7 @@ func _apply() -> void:
 				rot.x += sin(sh * 0.5) * 0.04 * a
 				pos.y += (0.5 + 0.5 * sin(sh * 0.5)) * 0.03 * h
 		"winged":
-			var fl := clampf(3.0 / sqrt(h), 0.6, 4.0) * (1.0 + 0.3 * _chase_amt)
-			var fp := TAU * fl * t
+			var fp := TAU * (_flap + phase)
 			pos.y += 0.08 * h + sin(fp) * 0.04 * h
 			rot.z += sin(fp * 0.5) * 0.08
 			rot.x -= 0.12 * _chase_amt * w

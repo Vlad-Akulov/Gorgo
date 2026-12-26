@@ -972,7 +972,7 @@ func _on_world() -> void:
 			elif gone["tag"] == "bld3" and Time.get_ticks_msec() - int(gone.get("hurt_ms", -100000)) < UnitMotion.RECENT_HURT_MS:
 				_fall(gone)  # a tower pulled down, not one that only passed out of sight
 			else:
-				if str(gone["tag"]).begins_with("beast") and (gone["node"] as Node3D).visible:
+				if (str(gone["tag"]).begins_with("beast") or gone["tag"] == "giant") and (gone["node"] as Node3D).visible:
 					_topple(gone)  # a summoned beast is struck off the list as it dies
 				(gone["node"] as Node3D).queue_free()
 			_entities.erase(id)
@@ -1194,24 +1194,9 @@ func _face_prey(e: Dictionary, pos: Vector3, w: Dictionary, reach := 6.0) -> voi
 		e["yaw"] = atan2(-(prey.x - at.x), -(prey.y - at.y))
 
 
-## A slain beast rolls over and sinks into the ground instead of blinking out. The body that falls is a copy: the
-## entity itself is kept (hidden) for when the beast comes back.
+## A slain beast flops over and sinks into the ground instead of blinking out (janky_roll.gd).
 func _topple(e: Dictionary) -> void:
-	var node := e["node"] as Node3D
-	var body := node.duplicate() as Node3D
-	var bar := body.get_node_or_null(node.get_path_to(e["bar"] as Node)) as Node3D
-	if bar != null:
-		bar.visible = false
-	if body.has_node("HeadBars"):
-		(body.get_node("HeadBars") as Node3D).visible = false
-	for mi in body.find_children("*", "MeshInstance3D", true, false):
-		(mi as MeshInstance3D).material_overlay = null
-	add_child(body)
-	var tw := body.create_tween()
-	tw.tween_property(body, "rotation:z", PI * 0.5, 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_interval(1.6)
-	tw.tween_property(body, "position:y", body.position.y - 1.6, 0.8)
-	tw.tween_callback(body.queue_free)
+	JankyRoll.topple(self, e["node"], e["bar"])
 
 
 ## The body's overlay: the white blink of a blow, else the frost of a chilling weapon. A burning one carries flames.
@@ -1444,6 +1429,9 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 			10:  # the Gods' Giant: huge, red, not to be fought
 				e = _ensure(id, "giant", func() -> Node3D: return FpsModels.make("gods_giant", FpsModels.giant_placeholder))
 				_set_target(e, pos, 0.0, 100, false)
+				if int(o[6]) != 0 and not bool(e.get("stomping", false)) and (e["node"] as Node3D).get_child_count() > 1:
+					JankyRoll.stomp((e["node"] as Node3D).get_child(0) as Node3D)
+				e["stomping"] = int(o[6]) != 0
 			15:  # the Labyrinth's way out: a ring of light and its prize; gone while it rests
 				if _maze != null:
 					_maze.set_exit(Vector3(pos.x, 0, pos.z), int(o[5]) == 0)
@@ -1567,6 +1555,8 @@ func _on_event(ev: Dictionary) -> void:
 	if etype == "swing":
 		_swing(ev)
 		return
+	if etype == "kill" and _entities.has(int(ev.get("a", 0))):
+		UnitMotion.killed(_entities[int(ev.get("a", 0))])
 	var mine := int(ev.get("b", -1)) == Net.me_player
 	match t:
 		EV_FIRE:
@@ -1649,6 +1639,8 @@ func _hurt_by(me: Vector2) -> void:
 			(best["anim"] as UnitAnim).trigger_attack()
 	if from == null and _minotaur != null and _minotaur.visible and me.distance_to(Vector2(_minotaur.position.x, _minotaur.position.z)) < 9.0:
 		from = Vector2(_minotaur.position.x, _minotaur.position.z)
+	elif from != null and best == null and _minotaur.anim != null and _minotaur.anim._attack_t < 0.0:
+		_minotaur.anim.trigger_attack()  # it gored him: it is seen to
 	if from != null and _combat != null:
 		_combat.hurt_from(from)
 
