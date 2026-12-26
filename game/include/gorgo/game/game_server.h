@@ -205,6 +205,7 @@ private:
     std::vector<Event> tick_events_;
     double now_ = 0, tick_clock_ = -1, over_since_ = -1, empty_since_ = -1;
     bool kleos_log_saved_ = false;
+    uint32_t over_ticks_ = 0;  // ticks the finished match has stayed up: snapshots go on counting
     uint64_t matches_started_ = 0;
     std::shared_ptr<PocketHost> pocket_;
     uint32_t pocket_ticks_ = 0;

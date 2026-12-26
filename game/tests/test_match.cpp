@@ -716,3 +716,29 @@ TEST(match_a_watchers_view_keeps_up_with_a_busy_world) {
     CHECK(c.world().units.size() > 40);  // busy enough that a picture fills a packet
     CHECK(rig.server->sim().tick_count() - c.world().tick < 30);
 }
+
+// Every seat must be shown how a match ended. The bridge passes a world on only when its tick is new, so the ticks
+// go on counting after the sim has stopped, and the snapshots keep the pace they had: when each tick of a finished match
+// sent one, every other one was lost, and the one carrying the result could be lost every time.
+TEST(match_end_reaches_every_seat_as_a_new_tick) {
+    for (const Faction seat : {Faction::Sparta, Faction::Thebes, Faction::Athens, Faction::Merchants, Faction::Spectator}) {
+        GameServerConfig cfg;
+        cfg.sim.match_seconds = 20;
+        cfg.sim.kleos_goal = 60000;
+        Rig rig({}, cfg);
+        GameClient& c = rig.add(seat, "p");
+        uint32_t tick = ~0u, ticks_after = 0;
+        int shown = -1;  // the phase in the last world a bridge would have passed on
+        double over_for = 0;
+        for (int i = 0; i < 60 * 30 && over_for < 2.0; ++i) {
+            rig.step(1.0 / 60.0);
+            if (rig.server->sim().phase() == kPhaseOver) over_for += 1.0 / 60.0;
+            if (!c.world().match || c.world().tick == tick) continue;
+            tick = c.world().tick;
+            shown = c.world().match->phase;
+            if (shown == kPhaseOver) ++ticks_after;
+        }
+        CHECK_EQ(shown, int(kPhaseOver));
+        CHECK(ticks_after > 10);
+    }
+}

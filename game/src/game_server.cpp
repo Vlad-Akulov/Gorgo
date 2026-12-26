@@ -82,6 +82,7 @@ void GameServer::reset_match() {
     work_ids_.clear();  // ids start again with the new world
     relic_seen_id_ = relic_bearer_ = 0;
     over_since_ = empty_since_ = -1;
+    over_ticks_ = 0;
     tick_clock_ = -1;
     if (config_.monsters) {
         std::string err;
@@ -1076,18 +1077,20 @@ bool GameServer::interested(uint16_t client, const net::EntityInfo& e) const {
 }
 
 void GameServer::send_snapshots() {
-    const uint64_t t = sim_->tick_count();
+    // The sim's clock stops when the match is over, but the snapshots' does not. A client's view only takes a world with
+    // a newer tick (the bridge and Godot's interpolation both), and the throttle below counts in ticks.
+    if (sim_->phase() == kPhaseOver) ++over_ticks_;
+    const uint64_t t = sim_->tick_count() + over_ticks_;
     const uint64_t theban_every = std::max<uint64_t>(1, uint64_t(std::lround(config_.sim.tick_hz / kThebanSnapshotHz)));
     const uint64_t watcher_every = std::max<uint64_t>(1, uint64_t(std::lround(config_.sim.tick_hz / kWatcherSnapshotHz)));
     for (uint16_t c = 0; c < peers_.size(); ++c) {
         const Peer& peer = peers_[c];
         if (peer.player == kNone && !peer.spectator) continue;
-        // (Not once the match is over: the tick stops counting then, and a seat off turn would never hear the result.)
         const bool throttled = peer.player != kNone && (sim_->player(peer.player)->faction == Faction::Thebes || sim_->player(peer.player)->faction == Faction::Athens);
         // Never more snapshots than packets: the Gods, the Merchants and spectators are sent 30 a second.
         const bool watcher = peer.spectator || sim_->player(peer.player)->faction != Faction::Sparta;
         const uint64_t every = throttled ? theban_every : watcher ? watcher_every : 1;
-        if (sim_->phase() != kPhaseOver && (t + c) % every != 0) continue;
+        if ((t + c) % every != 0) continue;
         auto snap = writer_->build_snapshot(c, uint32_t(t), [this](uint16_t client, const net::EntityInfo& e) { return interested(client, e); });
         if (!snap.empty()) server_.send(c, kChannelSnapshot, snap);
     }
