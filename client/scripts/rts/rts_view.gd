@@ -2511,11 +2511,11 @@ func escort(id: int) -> bool:
 		return false
 	var ids := []
 	for u in selected:
-		if ents.has(u) and ents[u].own and not int(ents[u].kind) in [4, 7] and ids.size() < 64:
+		if ents.has(u) and ents[u].own and not int(ents[u].kind) in [4, 7]:
 			ids.append(u)
 	if ids.is_empty():
 		return false
-	net.send_command({"t": "cmd", "type": "escort", "units": ids, "id": id})
+	_send_to_units({"t": "cmd", "type": "escort", "id": id}, ids)
 	_voice("order")
 	hud.toast("They ride with the chariot and keep up with it" if is_merchants() else "Escorting the Trader: they follow it and fight whoever comes at it")
 	return true

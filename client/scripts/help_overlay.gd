@@ -155,7 +155,7 @@ const MERCHANTS := {
 		["C", "Raise a chariot (up to 3), then send it: right click a Farm, post or Sawmill, and it runs that route"],
 		[".", "Select the next idle chariot"],
 		["Right click a chariot", "With blades selected: they ride with it and keep up"],
-		["G / H", "Hire a mercenary / a cutthroat (4 at most); they cut the hero's loot"],
+		["G / H", "Hire a mercenary / a cutthroat, as many as you can pay for; they cut the hero's loot"],
 		["V", "Festival: city loads sell double at the port, and earn you Kleos"],
 		["O", "Order raw adamantium (4 Silver), then right click Athens' Craftsman with a chariot"],
 		["L", "Order the sacred fire (4 Silver), then right click Thebes' forge with a chariot (?: Thebes ask)"],

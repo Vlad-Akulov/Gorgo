@@ -26,13 +26,16 @@ struct MerchantConfig {
     int max_ships = 2;
     int guard_cost = 70;            // a mercenary for the counter
     int cutthroat_cost = 40;
-    int max_guards = 4;             // mercenaries and cutthroats together
+    // Mercenaries and cutthroats together. Silver is meant to be the only limit: this is the ceiling that keeps a
+    // snapshot within one datagram to the client (under 60000 bytes), far past what a match can pay for.
+    int max_guards = 200;
     int hire_cost = 120;            // a city's price for a mercenary of its own, paid to the Merchants
     int cutthroat_hire = 70;        // ...and for a cutthroat
     int poach_premium = 40;         // paid on top of that to take one of the Merchants' own
     float poach_reach = 15.0f;      // a unit of the city must be this near to make the offer
     int hired_guards = 2;           // as many as one city keeps at once; they take no room under its population cap
     int guard_loot_cut_pct = 20;    // each guard takes this much off a loot
+    int guard_loot_max = 4;         // ... up to this many of them: however big the band, a loot is still worth something
     int loot_loss_pct = 50;         // of what the Spartan takes, the merchants lose from their purse too (never below 0)
     int silver_per_kleos = 20;
     // Goods: the Spartan sells beast goods across the counter (the merchants pay `goods_buy_silver` each, the Spartan still gets the
