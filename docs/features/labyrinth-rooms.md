@@ -25,8 +25,8 @@ buildings per match, taken in turn; the number travels with the hallway bits.
 
 Which rooms are which is dealt out from the match seed and the visit; the rest are quiet.
 
-- **6 dens.** A Spartos (docs/features/spartoi.md) that only sees through open floor. Javelins kill it and it pays as outside (silver,
-  Kleos, pelts, goods), then returns.
+- **6 dens.** A Spartos (docs/features/spartoi.md) that rises when you walk in. Javelins kill it and it pays as outside (silver,
+  Kleos, pelts, goods).
 - **3 shrines.** Stand by the altar for 3 s: full health and 3 Kleos, then it rests for 60 s.
 - **5 treasure rooms.** Silver, goods, both or Kleos. No adamantium. What they give is carried (below).
 
@@ -70,10 +70,11 @@ the Heart, den beasts and adamantium pay at once, as before. All numbers are gue
 
 ## The doors close
 
-Walk well into a den room while its beast is alive and every hallway into that room shuts. They open when the beast is
-slain, when the hero dies, or after 30 s; the den then lets heroes pass for 90 s. Emptying a treasure room redraws every
-hallway except the ones at the hero's own room. The way out pays 30 silver and 5 Kleos more for each den beast slain,
-treasure room and vault emptied on that visit. All numbers are guesses.
+A den stands empty until you are well inside it. Then its Spartos rises and every hallway into the room shuts, so there
+is nothing to shoot from a doorway. The doors open when the beast is slain (the den stays empty for the rest of the
+visit) or when the hero dies; after 90 s they open anyway and the beast lies down again. The den then lets heroes pass
+for 90 s. Emptying a treasure room redraws every hallway except the ones at the hero's own room. The way out pays 30
+silver and 5 Kleos more for each den beast slain, treasure room and vault emptied on that visit. All numbers are guesses.
 
 One of the quiet looks is worth finding: resting in a garden room heals 2 health a second.
 

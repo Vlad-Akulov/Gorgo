@@ -19,6 +19,13 @@ const SAME_AT_ONCE := 3         # out in the world, no more of one sound than th
 const WORLD_VOICES := 16        # ... nor more sounds than this in all: the rest of the pool is kept for your own
 const VARY_DB := 1.5            # each playing is this much louder or softer, at most
 
+const STEP_HEAR_M := 55.0       # the Minotaur's tread carries this far, through any wall
+
+signal bull_stepped(at: Vector2)
+
+## Line of sight from a listener to a sound (maze_view.gd `sees`), set by the Spartan's view: a sound in the world with
+## a wall between is not played at all.
+var sight := Callable()
 var enabled := true
 var master_db := -4.0
 
@@ -243,7 +250,7 @@ func play(name: String, at: Variant = null, gain_db := 0.0, pitch := 1.0) -> voi
 	var db := gain_db + master_db
 	if at is Vector2:
 		var d := (at as Vector2).distance_to(_listener())
-		if d > HEAR_M:
+		if d > HEAR_M or not _in_sight(at):
 			return
 		db -= 20.0 * log(1.0 + d / 18.0) / log(10.0)
 	if CHIMES.has(name):  # announcements do not talk over each other: the first is heard, the next is let go
@@ -264,6 +271,11 @@ func play(name: String, at: Variant = null, gain_db := 0.0, pitch := 1.0) -> voi
 	p.volume_db = db + VARY_DB * (2.0 * _rng.randf() - 1.0)
 	p.pitch_scale = pitch * (0.94 + 0.12 * _rng.randf())
 	p.play()
+
+
+## Short of the source by a little, so a blow on a wall's own face is heard. (The surface is all in sight.)
+func _in_sight(at: Vector2) -> bool:
+	return not sight.is_valid() or bool(sight.call(_listener(), at.move_toward(_listener(), 0.7)))
 
 
 ## Where the player is listening: the camera for a first-person view, the ground the camera looks at otherwise.
@@ -586,8 +598,8 @@ func _cry(now: Dictionary, id: int, at: Vector2, me: Vector2, name: String) -> v
 		play(name, at, 2.0)
 
 
-## The Minotaur is heard before it is seen: its hooves through the walls, quicker when it is after someone, and a
-## bellow as it catches the scent. Distance does the rest (play() fades it, and drops it beyond HEAR_M).
+## The Minotaur is heard before it is seen: his tread alone comes through the walls, louder the nearer he is and quicker
+## when he is after someone. His bellow, like everything else, needs a clear line (play()).
 func _minotaur_sounds(monsters: Array, dt: float) -> void:
 	for mo in monsters:
 		if int(mo[6]) != 3:
@@ -601,7 +613,7 @@ func _minotaur_sounds(monsters: Array, dt: float) -> void:
 			_hoof_t += dt
 			if _hoof_t >= 0.24:
 				_hoof_t = 0.0
-				play("hoof", at, 7.0)
+				_tread(at, 1.25)
 			_bull_mode = mode
 			continue
 		if hunting and _bull_mode != 1 and _bull_mode != 2 and _bull_mode != 4:
@@ -613,14 +625,27 @@ func _minotaur_sounds(monsters: Array, dt: float) -> void:
 			_hoof_t = 0.0
 			continue
 		_hoof_t += dt
-		if _hoof_t >= (0.32 if hunting else 0.62):
+		if _hoof_t >= (0.34 if hunting else 0.68):
 			_hoof_t = 0.0
-			play("hoof", at, 1.0)
+			_tread(at, 1.0)
+
+
+## One footfall of his, by distance alone: walls do not stop it.
+func _tread(at: Vector2, pitch: float) -> void:
+	var d := at.distance_to(_listener())
+	if d > STEP_HEAR_M:
+		return
+	var far := clampf((d - 3.0) / (STEP_HEAR_M - 3.0), 0.0, 1.0)
+	var db := lerpf(9.0, -22.0, sqrt(far))
+	play("hoof", null, db, 0.72 * pitch)
+	play("thud", null, db - 3.0, 0.5)  # the floor under it
+	bull_stepped.emit(at)
 
 
 ## What is near has a voice: beasts growl now and then, a drummer drums, and the open country has its birds.
 func _voices(w: Dictionary, dt: float) -> void:
 	var here := _listener()
+	_ambience.volume_db = -80.0 if here.x >= 4000.0 else -22.0 + master_db  # no wind under the ground
 	_bird_t -= dt
 	if _bird_t <= 0.0:
 		_bird_t = _rng.randf_range(5.0, 13.0)

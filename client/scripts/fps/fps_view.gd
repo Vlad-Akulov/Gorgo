@@ -150,6 +150,7 @@ func _ready() -> void:
 	var god_fx := GodFx.new()  # omens and strikes
 	_god_fx = god_fx
 	god_fx.setup(_gy, true)
+	Sfx.bull_stepped.connect(func(at: Vector2) -> void: god_fx._jolt(at, 0.45, 18.0))  # the floor jumps when he is close
 	add_child(god_fx)
 	if Net.has_meta("args"):
 		_args = Net.get_meta("args")
@@ -163,6 +164,7 @@ func _ready() -> void:
 	_maze = MazeView.new()
 	_maze.name = "Maze"
 	add_child(_maze)
+	Sfx.sight = _maze.sees  # underground, nothing is heard through a wall but his tread
 	Net.maze_received.connect(_maze.build)
 	if not Net.maze.is_empty():
 		_maze.build(Net.maze)
