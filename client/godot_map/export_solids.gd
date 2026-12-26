@@ -1,5 +1,5 @@
 extends SceneTree
-## Writes maps/<name>.solids.json, the circles the server treats as solid, from the client's own prop placement.
+## Writes maps/<name>.solids.json, the things the server treats as solid, from the client's own prop placement.
 ## Run after changing a map or PropPlacer:  godot --headless --path client -s res://godot_map/export_solids.gd
 ## With `-- --check` it writes nothing and fails if the file is out of date.
 
@@ -12,7 +12,7 @@ func _initialize() -> void:
 	for name in MAPS:
 		var m := MapData.load_file(repo.path_join("maps/%s.json" % name))
 		var placed := PropPlacer.place(m)
-		var text := JSON.stringify({"solids": PropPlacer.solids(placed), "sites": PropPlacer.sites(placed)}) + "\n"
+		var text := JSON.stringify({"props": PropPlacer.solids(placed), "sites": PropPlacer.sites(placed)}) + "\n"
 		var path := repo.path_join("maps/%s.solids.json" % name)
 		if check:
 			if FileAccess.get_file_as_string(path) != text:

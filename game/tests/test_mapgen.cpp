@@ -88,7 +88,8 @@ TEST(mapgen_the_generators_solid_radii_match_the_clients) {
     const std::string all = text.str();
     const size_t table = all.find("const SOLID");
     CHECK(table != std::string::npos);
-    for (const char* model : {"cypress_flame", "olive_mature", "oak_small", "oak_holm", "pine_stone", "column_ruin", "cover_low", "athenian_house", "watch_tower"}) {
+    for (const char* model : {"cypress_flame", "olive_mature", "oak_small", "oak_holm", "pine_stone", "column_ruin", "cover_low", "athenian_house", "watch_tower",
+                              "shrub_lentisk", "shrub_broom", "shrub_myrtle_flowering"}) {
         const size_t at = all.find('"' + std::string(model) + "\": ", table);
         CHECK(at != std::string::npos);
         CHECK(std::stof(all.substr(at + std::string(model).size() + 4)) == solid_model_radius(model));
@@ -126,9 +127,11 @@ TEST(mapgen_every_fresh_map_has_two_fairly_placed_villages) {
                 villages.push_back(s.pos);
             }
         CHECK_EQ(villages.size(), size_t(2));
-        const float t = map->path_length(map->start("thebes"), villages[0]), a = map->path_length(map->start("athens"), villages[0]);
+        // Over the ground alone, which is what the generator balances: the bends round a bush or a trunk are chance.
+        const GameMap ground = *GameMap::parse_text(generate_map_json(seed));
+        const float t = ground.path_length(ground.start("thebes"), villages[0]), a = ground.path_length(ground.start("athens"), villages[0]);
         CHECK(std::abs(t - a) <= 0.25f * std::max(t, a));
-        const float s = map->path_length(map->start("sparta"), villages[1]);
+        const float s = ground.path_length(ground.start("sparta"), villages[1]);
         lopsided += std::abs(s - (t + a) / 2) > 0.25f * std::max(s, (t + a) / 2);
     }
     CHECK(lopsided <= 3);
@@ -141,5 +144,5 @@ TEST(mapgen_one_seed_gives_the_same_map_under_every_compiler) {
     uint64_t hash = 1469598103934665603ull;  // FNV-1a over the documents of 100 seeds, small and large
     for (uint32_t i = 1; i <= 100; ++i)
         for (const char c : generate_map_json(i % 2 ? i : i * 2654435761u)) hash = (hash ^ uint8_t(c)) * 1099511628211ull;
-    CHECK_EQ(hash, 13293682283073461990ull);
+    CHECK_EQ(hash, 11462939722446687412ull);
 }

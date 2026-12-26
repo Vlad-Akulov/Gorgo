@@ -45,22 +45,17 @@ struct Feature {
     char region = 0;   // 0 if none
 };
 
-// Half the width (x) and depth (y) of what stands there, measured from the models the client draws. A tooth field's
-// teeth and a wheat field are walked over (zero), except Athens' tooth field, which is a market stall.
-inline Vec2 building_half(int kind, bool athens) {
-    switch (kind) {
-        case 1: return {0.4f, 0.4f};    // Standard
-        case 2: return athens ? Vec2{2.5f, 2.5f} : Vec2{};
-        case 3: return {1.3f, 1.35f};   // Tower
-        case 4: return {1.65f, 3.7f};   // Sawmill
-        case 5: return {3.0f, 3.0f};    // Barracks
-        case 6: return {3.1f, 2.7f};    // Pit
-        case 8: return {2.1f, 1.25f};   // Workshop
-        case 9: return {1.65f, 3.95f};  // Tannery
-        default: return {};             // Farm
-    }
-}
-inline constexpr Vec2 kMineHalf{2.6f, 2.2f};
+// What the models the client draws take up of the ground (shapes.inc): rounded boxes, round when both halves are 0.
+struct PropShape {
+    std::string_view model;
+    float x, z, hx, hz, r;  // at scale 1, in the model's own frame
+};
+struct BuildingPart {
+    int kind, athens;  // kind 0 is the mine
+    float x, z, hx, hz;
+};
+// How far from its origin a prop of this model reaches at scale 1 (0 if it blocks nothing).
+float prop_reach(std::string_view model);
 
 class GameMap {
 public:
@@ -98,16 +93,22 @@ public:
     // stopping dead. Never ends inside a blocked tile or outside the map.
     Vec2 move_and_slide(Vec2 from, Vec2 delta, float radius) const;
 
-    // Round things standing on open ground that nothing walks through (trees, columns, houses). Read from
-    // <map>.solids.json beside the map file, which the client writes from what it draws.
+    // Things standing on open ground that nothing walks through (trunks, bushes, columns, houses): a box of `half`
+    // turned by `yaw`, rounded by `radius`; a circle when `half` is zero. Read from <map>.solids.json beside the map
+    // file, which the client writes from what it draws.
     struct Solid {
         Vec2 pos;
         float radius = 0;
+        Vec2 half{};
+        float yaw = 0;  // as the client turns a model: about the up axis, radians
     };
     // Is `p` on the timber dock that runs out from the port (where the map's port faces the sea)?
     bool on_dock(Vec2 p) const;
-    void add_solid(Solid s);
-    // Is `p` inside the trunk or wall of one of them? Shots stop there.
+    void add_solid(Solid s) { add_solid(s, s.pos); }
+    void add_solid(Solid s, Vec2 origin);  // `origin`: where the thing it is part of stands (it goes when that ground does)
+    // Everything that blocks of one drawn model, at `pos`, turned and scaled as it is drawn.
+    void add_prop(std::string_view model, Vec2 pos, float yaw, float scale);
+    // Is `p` inside one of them? Shots stop there.
     bool in_solid(Vec2 p) const;
     size_t solid_count() const { return solid_count_; }
     // Buildings and mines: boxes that come and go during a match (footprint() below), replaced as a whole.
@@ -119,6 +120,9 @@ public:
         blocks_ = std::move(blocks);
     }
     const std::vector<Block>& fixed_blocks() const { return fixed_blocks_; }  // the map's own, which never come down
+    // Adds the boxes of a building (or, kind 0, a mine) standing at `pos`. Tooth fields and wheat fields are walked
+    // over and add none, except Athens' tooth field, which is a market stall.
+    static void add_building_blocks(std::vector<Block>& out, int kind, bool athens, Vec2 pos);
     // Pushes a circle of `radius` at `p` out of any solid or block it overlaps.
     Vec2 push_out(Vec2 p, float radius) const;
     // Whether a walker of `radius` there stands in a building. (push_out cannot tell: between two that overlap, each
@@ -177,7 +181,15 @@ private:
     std::vector<char> terrain_, regions_;
     std::array<TerrainType, 256> legend_{};
     std::vector<Landmark> landmarks_;
-    std::vector<std::vector<Solid>> solids_;  // bucketed by tile
+    struct Placed {
+        Solid s;
+        float cos = 1, sin = 0;
+        int tile = 0;  // where its thing stands
+        bool gone = false;
+    };
+    std::vector<Placed> solids_;
+    std::vector<std::vector<uint32_t>> near_;  // per tile: the solids a walker there might touch
+    Vec2 pushed_once(Vec2 p, float radius) const;
     // The way from `from` to `to` among buildings, on a half-metre grid near the two. Empty if there is none.
     std::vector<Vec2> detour(Vec2 from, Vec2 to, float radius) const;
     std::vector<Block> blocks_;

@@ -31,11 +31,13 @@ struct Model {
     const char* name;
     int radius_cm;
 };
-constexpr Model kModels[] = {{"cypress_flame", 100}, {"olive_mature", 35}, {"oak_small", 90}, {"oak_holm", 120},
-                             {"pine_stone", 40},     {"column_ruin", 50},  {"cover_low", 80},
-                             {"athenian_house", 230}, {"watch_tower", 160}};
+constexpr Model kModels[] = {{"cypress_flame", 135}, {"olive_mature", 45}, {"oak_small", 90}, {"oak_holm", 120},
+                             {"pine_stone", 50},      {"column_ruin", 55},  {"cover_low", 110},
+                             {"athenian_house", 290}, {"watch_tower", 190},
+                             {"shrub_lentisk", 75}, {"shrub_broom", 75}, {"shrub_myrtle_flowering", 55}};
 constexpr int kTreeModels = 5;  // the first five
 constexpr int kHouseModel = 7, kTowerModel = 8;
+constexpr int kShrubModel = 9, kShrubModels = 3;  // the bushes too tall to walk through
 constexpr int kVillageTiles = 3;  // open ground this far round a village's tower (its houses stand within 25 m)
 // Where default_maze_gates (maze_host.cpp) looks for the Labyrinth's shaft doors: kept open, with nothing else there.
 constexpr int kShaftTiles[4][2] = {{14, 16}, {49, 16}, {14, 47}, {49, 47}};
@@ -385,8 +387,8 @@ std::vector<Prop> place_props(const Candidate& c, uint32_t seed) {
         return dx * dx + dy * dy < static_cast<long long>(reach) * reach;
     };
     const auto radius = [](const Prop& p) { return kModels[p.model].radius_cm * p.scale / 100; };
-    const auto tree = [&](int x, int y, int scale) {
-        Prop p{dice.range(0, kTreeModels - 1), x, y, dice.range(0, 359), scale};
+    const auto plant = [&](int model, int x, int y, int scale) {
+        Prop p{model, x, y, dice.range(0, 359), scale};
         const int r = radius(p), tx = x / kTileCm, ty = y / kTileCm;
         const Pt mid = centre({tx, ty});
         if (near(p.x, p.y, mid, r + 100)) p.x = mid.x + (p.x < mid.x ? -1 : 1) * (r + 110);
@@ -399,7 +401,7 @@ std::vector<Prop> place_props(const Candidate& c, uint32_t seed) {
         for (const Pt v : c.villages)  // the cook-fire that shows someone is home stays in sight (scenery.gd)
             if (near(p.x, p.y, {centre(v).x + 700, centre(v).y + 300}, r + 300)) return;
         for (const Prop& o : out)
-            if (near(p.x, p.y, {o.x, o.y}, r + radius(o) + 130)) return;
+            if (near(p.x, p.y, {o.x, o.y}, r + radius(o) + 170)) return;  // a Brute is 1.6 m across
         out.push_back(p);
     };
     // The villages: a tower in the middle and five houses round it, none on the middle of a tile, where paths run.
@@ -438,8 +440,15 @@ std::vector<Prop> place_props(const Candidate& c, uint32_t seed) {
             const int count = code == 'F' ? dice.range(2, 3) : (code == 'G' || code == 'H') && dice.percent(3) ? 1 : 0;
             for (int i = 0; i < count; ++i) {
                 const int size = dice.range(80, 130), y = ty * kTileCm + dice.range(0, kTileCm - 1), x = tx * kTileCm + dice.range(0, kTileCm - 1);
-                tree(x, y, size);
+                plant(dice.range(0, kTreeModels - 1), x, y, size);
             }
+        }
+    for (int ty = 0; ty < kH; ++ty)
+        for (int tx = 0; tx < kW; ++tx) {
+            const char code = c.t[size_t(ty)][size_t(tx)];
+            if ((code != 'G' && code != 'H') || !dice.percent(12)) continue;
+            const int size = dice.range(90, 150), y = ty * kTileCm + dice.range(0, kTileCm - 1), x = tx * kTileCm + dice.range(0, kTileCm - 1);
+            plant(kShrubModel + dice.range(0, kShrubModels - 1), x, y, size);
         }
     return out;
 }
@@ -497,7 +506,8 @@ std::optional<GameMap> parse_generated_map(const std::string& document, std::str
         const float scale = float(*(*p)[4].as_number()) / 100.0f;
         const std::string& model = *(*p)[0].as_string();
         const Vec2 at{float(*(*p)[1].as_number()) / 100.0f, float(*(*p)[2].as_number()) / 100.0f};
-        map->add_solid({at, solid_model_radius(model) * scale});
+        const float yaw = (*p)[3].as_number() ? float(*(*p)[3].as_number()) * 3.14159265f / 180.0f : 0.0f;
+        map->add_prop(model, at, yaw, scale);
         if (model == "athenian_house" || model == "watch_tower") map->add_landmark({model, at});
     }
     return map;
