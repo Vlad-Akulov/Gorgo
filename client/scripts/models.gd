@@ -479,7 +479,7 @@ static func festival_dress() -> Node3D:
 		var pennant := MeshInstance3D.new()
 		pennant.mesh = flag
 		pennant.material_override = _glow(colours[i % colours.size()])
-		pennant.position = Vector3(0.82, 2.0, 0.0)
+		pennant.position = Vector3(0.55, 1.7, 0.0)  # its hoist on the pole, under the top
 		pennant.rotation.z = -PI / 2.0  # the point of the prism flies out from the pole
 		post.add_child(pennant)
 	return root

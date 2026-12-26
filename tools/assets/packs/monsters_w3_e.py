@@ -40,7 +40,7 @@ def bronze_automaton_guard(m, A, B):
     w.limb(A, (0.5, 0.0, 0.5), (0.5, 2.6, 0.5), 0.035, 0.035, 5)
     w.cone(B, (0.5, 2.45, 0.5), (0.5, 2.9, 0.5), 0.09, 5)
     # round shield on left arm
-    sh = (-0.62, 1.3, 0.45)
+    sh = (-0.62, 1.3, 0.38)  # on the fore-arm
     w.limb(A, (sh[0], sh[1], sh[2]), (sh[0], sh[1], sh[2] + 0.1), 0.5, 0.48, 12)
     w.ell(B, (sh[0], sh[1], sh[2] + 0.12), (0.14, 0.14, 0.08), rings=2, seg=6)        # boss
     for i in range(8):
