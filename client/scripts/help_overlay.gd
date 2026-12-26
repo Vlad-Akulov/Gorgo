@@ -8,7 +8,7 @@ signal closed
 
 const SPARTA := {
 	"title": "SPARTA: the Hero",
-	"goal": "One hero against two cities, Thebes and Athens, with Corinth trading in the middle. Be first to the Kleos goal shown at the top. If the clock runs out, whoever has the most Kleos wins. Kleos: hold planted Standards (+1 each per 4 s), open a Labyrinth shard vault (F at a gate, +20), break a tooth field (+15), strip a Theban mine (+3).",
+	"goal": "One hero against two cities, Thebes and Athens, with Corinth trading in the middle. Be first to the Kleos goal shown at the top. If the clock runs out, whoever has the most Kleos wins. Kleos: hold planted Standards (+1 each per 4 s), open a shard vault in the Labyrinth (go in with F at a gate, +20), raze a city's building (+15), strip a Theban mine (+3), kill their soldiers.",
 	"controls": [
 		["W A S D / Space", "Move / jump"],
 		["Mouse", "Look (if it won't lock, hold it off centre; arrows also turn)"],
@@ -18,7 +18,7 @@ const SPARTA := {
 		["R (hold)", "Apollo's golden arrow: to your waiting Standard or where a pact or event sends you, else a trade post"],
 		["E", "Plant the Standard you carry. Order one at the shop, fetch it at the dock; three up and only you score"],
 		["F", "Go in or out of the Labyrinth at a gate"],
-		["Q", "War cry (roots Thebans near you)"],
+		["Q", "War cry: stuns enemy units near you (above ground)"],
 		["T", "Trade: at the Exchange sell, buy upgrades (or the number on the tile) and weapons with the mouse; posts, the dock and Traders buy goods"],
 		["1-4 while fallen", "Stand up: home, port, Exchange, map edge"],
 		["` (left of 1)", "Relations: friend, neutral or enemy toward each faction"],
@@ -29,7 +29,7 @@ const SPARTA := {
 		"The Palladium (the relic): while you carry it no tower shoots you and you heal. Keep it, or give it to a city at the Exchange; each gets its own boon.",
 		"Friendly factions are passed by your weapons. Enemies attack on sight; a neutral turns enemy when you hit it.",
 		"Cities want your pelts and adamantium. While one is after yours it may turn friend: its fighters let you by and it pays half again. What you sell arms it.",
-		"Labyrinth treasure is yours once carried out (the way out adds half); death loses it and spills half your goods. Sidestep the Minotaur's charge.",
+		"Labyrinth treasure is yours once carried out (the way out adds half); death loses it, and half your pelts and adamantium. Sidestep the Minotaur's charge.",
 		"Brutes are soft at the back. Nothing you throw gets past a Shieldwall or its aura: go in and bash it. Pikemen have no shield.",
 		"Put out a watch-fire by standing alone in its ring: it leaves you a burning brand. With all three lit, only Thebes score.",
 		"Old buildings help: a village house heals you, a temple ruin holds 40 Drachma, a watch-tower shows you far off, the broken gate shelters you.",

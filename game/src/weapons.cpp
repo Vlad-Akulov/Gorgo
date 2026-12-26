@@ -10,7 +10,7 @@ namespace {
 constexpr WeaponStats kStats[kWeaponBases] = {
     {"Javelin", false, 0.75f, 100, 62.0f, 9.0f, 0, 0, 0.0f},   // the starting weapon: a balanced throw
     {"Bow", false, 0.42f, 55, 88.0f, 5.0f, 0, 0, 0.0f},        // fast and flat, light hits, a shield stops it dead
-    {"Axe", false, 1.25f, 200, 40.0f, 17.0f, 0, 0, 2.0f},      // a heavy lob that comes down steeply, over shields
+    {"Axe", false, 1.25f, 200, 40.0f, 17.0f, 0, 0, 2.0f},      // a heavy lob that comes down steeply
     {"Maul", true, 1.15f, 210, 0, 0, 3.4f, 110.0f, 6.0f},      // wide, slow, throws units about, breaks shields
     {"Sword", true, 0.36f, 65, 0, 0, 2.5f, 130.0f, 1.2f},      // fast and short: many small cuts
     {"Spear", true, 0.7f, 135, 0, 0, 4.8f, 28.0f, 2.5f},       // a long thrust in a narrow line

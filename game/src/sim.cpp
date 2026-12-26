@@ -944,12 +944,13 @@ void Sim::fire_javelin_dir(Hero& h, Vec2 dir, int damage_pct, const WeaponDef& w
     const float wall = sight(h.pos, dir, javelin_range(h.owner));
 
     struct Hit {
-        float t = 1e30f;
+        float t = 0;
         uint32_t id = 0;
         bool unit = false;
         bool beast = false;
         bool boss = false;
-    } best;
+    };
+    std::vector<Hit> hits;
     auto consider = [&](uint32_t id, Vec2 center, float radius, bool is_unit, bool is_beast = false, bool is_boss = false) {
         const Vec2 v = center - h.pos;
         const float t = dot(v, dir);
@@ -957,8 +958,7 @@ void Sim::fire_javelin_dir(Hero& h, Vec2 dir, int damage_pct, const WeaponDef& w
         const float perp = std::fabs(v.x * dir.y - v.y * dir.x);
         const float reach = radius + 0.25f;  // a little forgiveness
         if (perp > reach) return;
-        const float hit_t = t - std::sqrt(reach * reach - perp * perp);
-        if (hit_t < best.t) best = {std::max(0.0f, hit_t), id, is_unit, is_beast, is_boss};
+        hits.push_back({std::max(0.0f, t - std::sqrt(reach * reach - perp * perp)), id, is_unit, is_beast, is_boss});
     };
     for (auto& [id, u] : units_)
         if (u.hp > 0 && !friendly(h.owner, u.owner)) consider(id, u.pos, hit_radius(u), true);
@@ -969,29 +969,46 @@ void Sim::fire_javelin_dir(Hero& h, Vec2 dir, int damage_pct, const WeaponDef& w
         if (b.hp > 0) consider(id, b.pos, beast_radius(b), false, true);
 
     if (maze_ && boss_.alive && boss_.hp > 0) consider(kMinotaurEventId, boss_.pos, 0.9f, false, false, true);
+    std::stable_sort(hits.begin(), hits.end(), [](const Hit& a, const Hit& b) { return a.t < b.t; });
 
-    const float travelled = best.id ? best.t : wall;
+    // It stops in the first it meets; a piercing one goes on through men and beasts, as on the surface. A shield's aura,
+    // a building and the Minotaur stop it.
+    size_t struck = 0;
+    bool stopped = false;
+    while (struck < hits.size() && !stopped && int(struck) < (w.effect == WeaponEffect::Pierce ? tuning::kPierceMax : 1)) {
+        const Hit& hit = hits[struck++];
+        stopped = hit.unit ? shielded(units_.at(hit.id)) : !hit.beast;
+    }
+    const bool passes = w.effect == WeaponEffect::Pierce && !stopped && int(struck) < tuning::kPierceMax;
+    const Hit last = struck > 0 && !passes ? hits[struck - 1] : Hit{wall};
+    const float travelled = last.t;
     emit({Event::Type::Fire, h.id, h.owner, h.pos, dir, int(travelled * 100.0f)});
     const int dmg = javelin_damage(h.owner) * damage_pct / 100;
     const Vec2 at = h.pos + dir * travelled;
+    const uint32_t end_id = struck > 0 ? hits[struck - 1].id : 0;  // (what it struck last is not burst on twice)
+    const bool turned = struck > 0 && hits[struck - 1].unit && shielded(units_.at(end_id));
     if (blessed(h.owner, PactBoon::Thunder)) {  // Zeus' Javelins strike down here too: where the throw ends, hit or not
-        splash(at, config_.world_events.thunder_radius, dmg, {w.base, WeaponEffect::None}, h.owner, best.id, false);
-        if (maze_ && boss_.alive && boss_.hp > 0 && !best.boss && distance(boss_.pos, at) <= config_.world_events.thunder_radius + 0.9f) hit_boss(dmg, h.owner);
+        const bool boss_struck = struck > 0 && hits[struck - 1].boss;
+        splash(at, config_.world_events.thunder_radius, dmg, {w.base, WeaponEffect::None}, h.owner, turned ? 0 : end_id, false);
+        if (maze_ && boss_.alive && boss_.hp > 0 && !boss_struck && distance(boss_.pos, at) <= config_.world_events.thunder_radius + 0.9f) hit_boss(dmg, h.owner);
         emit({Event::Type::ProjLand, 0, 8, at, {}, 100});
     }
-    if (!best.id) return;
-
-    if (best.boss) {
-        hit_boss(dmg, h.owner);
-    } else if (best.beast) {
-        const Beast& struck = beasts_.at(best.id);
-        strike_beast(best.id, w, dmg, dir, h.owner, struck.kind == kHydra ? hydra_head_toward(struck, h.pos, dir) : -1);
-    } else if (best.unit) {
-        if (!shielded(units_[best.id])) apply_weapon_hit(units_[best.id], w, dmg, dir, h.owner, false);  // backs and the weapon's effect
-    } else {
-        damage_building(buildings_[best.id], dmg, h.owner);
+    for (size_t i = 0; i < struck; ++i) {
+        const Hit& hit = hits[i];
+        if (hit.boss) {
+            hit_boss(dmg, h.owner);
+        } else if (hit.beast) {
+            const auto it = beasts_.find(hit.id);
+            if (it != beasts_.end() && it->second.hp > 0)
+                strike_beast(hit.id, w, dmg, dir, h.owner, it->second.kind == kHydra ? hydra_head_toward(it->second, h.pos, dir) : -1);
+        } else if (hit.unit) {
+            const auto it = units_.find(hit.id);
+            if (it != units_.end() && it->second.hp > 0 && !shielded(it->second)) apply_weapon_hit(it->second, w, dmg, dir, h.owner, false);  // backs and the weapon's effect
+        } else if (const auto it = buildings_.find(hit.id); it != buildings_.end()) {
+            damage_building(it->second, dmg, h.owner);
+        }
     }
-    if (w.effect == WeaponEffect::Whirl) splash(at, kWhirlRadius, dmg * kWhirlPct / 100, w, h.owner, best.id, true);
+    if (w.effect == WeaponEffect::Whirl) splash(at, kWhirlRadius, dmg * kWhirlPct / 100, w, h.owner, end_id, true);
 }
 
 void Sim::bash_hit(Hero& h) {
