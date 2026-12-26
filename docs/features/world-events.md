@@ -1,6 +1,6 @@
 # World events
 
-Neutral happenings on the map that every seat can react to. Each match shuffles all the events below into its own order (none before 50 s, one at a time, about one every 110 s). A kind comes once; only a very long match goes round again, and never to a third time. In a short one the longer events are cut to fit.
+Neutral happenings on the map that every seat can react to. Each match shuffles all the events below into its own order (none before 50 s, one at a time, about one every two and a half minutes, so about nine in a 25 minute match, with quiet between them). No match sees them all, and no kind comes more than twice. In a short one the longer events are cut to fit.
 
 Tunables: `WorldEventConfig` in `game/include/gorgo/game/world_events.h`.
 
@@ -24,14 +24,16 @@ Tunables: `WorldEventConfig` in `game/include/gorgo/game/world_events.h`.
 | Hypnos' Sleep | 45 s | No tower shoots | Everyone: the time to raid, or to walk something past an enemy tower |
 | Hermes' Sandals | 45 s | Troops and beasts walk at 135% | Cities march and escort |
 | Hephaestus' Forge | 45 s | Units cost half their silver and wood | Cities buy |
-| Midas' Gold | 45 s | Heaps of gold fall near every side's people; walking over one takes it (12 drachma for the Spartan, 8 silver for others) | Everyone sends someone out |
-| Artemis' Golden Deer | 70 s | A golden deer runs from whoever comes near, stopping to graze. Bringing it down gives a bar of adamantium and 5 Kleos | Everyone who wants the bar |
-| Pandora's Jar | 60 s | Break it for 60 silver and 3 Kleos; five wolves fall on whoever leads among the other sides for 30 s | Anyone who wants to hurt the leader |
-| Ares' Bronze Bull | 60 s | Stands until struck, then charges whoever struck it last, hurting people and buildings it passes. Felling it gives a bar and 8 Kleos | Lure it through a rival's town |
-| The Golden Fleece | 90 s | Walk onto it to carry it; one side carrying it 30 s in all gets 10 Kleos and 60 silver. It drops when its carrier falls | Everyone chases the carrier |
-| Zeus' Thunderbolt | 60 s | Carried 5 s, it strikes the nearest foe within 40 m (the usual warned mark) | Carry it to your target; others get clear |
-| Eris' Apple | 45 s | Whoever touches it sets the two strongest other sides to war for 30 s (three sides or more) | A race to the apple |
+| Midas' Gold | 75 s | Heaps of gold fall near every side's people; walking over one takes it (12 drachma for the Spartan, 8 silver for others) | Everyone sends someone out |
+| Artemis' Golden Deer | 100 s | A golden deer runs from whoever comes near, stopping to graze. Bringing it down gives a bar of adamantium and 5 Kleos | Everyone who wants the bar |
+| Pandora's Jar | 100 s | Break it for 60 silver and 3 Kleos; five wolves fall on whoever leads among the other sides for 30 s | Anyone who wants to hurt the leader |
+| Ares' Bronze Bull | 100 s | Stands until struck, then charges whoever struck it last, hurting people and buildings it passes. Felling it gives a bar and 8 Kleos | Lure it through a rival's town |
+| The Golden Fleece | 110 s | Walk onto it to carry it; one side carrying it 30 s in all gets 10 Kleos and 60 silver. It drops when its carrier falls | Everyone chases the carrier |
+| Zeus' Thunderbolt | 100 s | Carried 5 s, it strikes the nearest foe within 40 m (the usual warned mark) | Carry it to your target; others get clear |
+| Eris' Apple | 100 s | Whoever touches it sets the two strongest other sides to war for 30 s (three sides or more) | A race to the apple |
 | Poseidon's Tremors | 36 s | Three earthquakes at mines, shrines or the port, each marked on the ground 6 s ahead | Everyone |
+
+While the deer, the jar, the bull, a treasure or Midas' gold is about, the Spartan's golden arrow (hold R) turns to the nearest of them before anything else.
 
 Wire format: objective row kind 12 (`progress` = time-left %, `reserved[0]` = event kind, `reserved[1]` = seconds left). Bridge event `world_event` (value 1 began, 2 ended, 3 claimed). Client: `WorldEventsHud` banner and announcement, Spartan HUD marker, `event_horn` sound. Every event with a place stands in the world as itself, in every view (`client/scripts/site_props.gd`: wolf den, star in its crater, storm cloud or fair stalls over the port) and as a pulsing star on the minimap. None of it is solid.
 

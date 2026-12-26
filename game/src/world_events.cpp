@@ -72,14 +72,14 @@ void Sim::draw_world_events() {
     world_drawn_ = true;
 }
 
-// The match is cut into equal slices, one event in each: at least one for every kind in the deck, and more (going round
-// the deck again, never past max_each) when the match is long enough that the deck alone would leave it quiet.
+// The match is cut into equal slices of about `spacing_s`, one event in each, with quiet after it. A deck has more kinds
+// than a match has slices, so matches differ; a short deck goes round again, never past max_each.
 int Sim::world_event_count() const {
     const WorldEventConfig& c = config_.world_events;
     if (world_deck_.empty()) return 0;
     const float window = config_.match_seconds - c.first_s - c.tail_s;
     const int deck = int(world_deck_.size());
-    return std::min(deck * std::max(1, c.max_each), std::max(deck, int(window / std::max(1.0f, c.spacing_s))));
+    return std::clamp(int(window / std::max(1.0f, c.spacing_s)), 1, deck * std::max(1, c.max_each));
 }
 
 float Sim::world_event_slot() const {
@@ -286,7 +286,7 @@ void Sim::tick_world_events(float dt) {
     if (!world_drawn_) draw_world_events(), schedule_world_event();
     world_clock_ += dt;
     if (strife_left_ > 0 && (strife_left_ -= dt) <= 0) end_strife();
-    if (c.take_turns && nation_turn_at_ > 0 && world_clock_ >= nation_turn_at_) nation_turn_at_ = 0, nation_turn();
+    if (c.take_turns && nation_turn_at_ > 0 && world_clock_ >= nation_turn_at_) nation_turn_at_ = world_clock_ + c.turn_s, nation_turn();
     for (WorldEvent& e : world_events_) {
         e.left -= dt;
         if (e.kind == WorldEventKind::FallenStar && !e.claimed) {
@@ -398,7 +398,7 @@ void Sim::tick_world_events(float dt) {
         next = world_deck_[(world_next_ + i) % world_deck_.size()];  // the rivers come only once
     // a short slice cuts an event short, so that there is a quiet spell before the next
     start_world_event(next, std::max(1.0f, world_event_slot() * 0.7f));
-    nation_turn_at_ = world_clock_ + 0.5f * world_event_slot();
+    if (nation_turn_at_ <= 0) nation_turn_at_ = world_clock_ + 0.5f * config_.world_events.turn_s;
     ++world_next_;
     schedule_world_event();
 }

@@ -6,6 +6,9 @@ const WORK_KIND := 29  # its row's owner is in o[6]
 const EVENT_KIND := 12
 const STAR_EVENT := 2
 const BEACON_KIND := 6
+const GOLD_KIND := 38  # a heap of Midas' gold
+## Events that are over soon and have somewhere to go: the arrow turns to them before anything else.
+const CHASES := {27: "the golden deer", 28: "Pandora's jar", 29: "the bronze bull", 30: "the Golden Fleece", 31: "Zeus' thunderbolt", 32: "Eris' apple"}
 const PACT_KIND := 9
 const DOUSE_TASK := 2  # PactTask::Douse
 const WOLF_EVENT := 1
@@ -45,7 +48,11 @@ static func spartan(w: Dictionary, player: int) -> Array:
 	for o in w.get("objectives", []):
 		var kind := int(o[1])
 		var at := Vector2(float(o[2]), float(o[3]))
-		if kind == WORK_KIND and int(o[6]) == player:
+		if kind == EVENT_KIND and CHASES.has(int(o[5])):
+			out.append({"key": "chase%d" % int(o[0]), "at": at, "name": CHASES[int(o[5])]})
+		elif kind == GOLD_KIND:
+			out.append({"key": "chase%d" % int(o[0]), "at": at, "name": "a heap of gold"})
+		elif kind == WORK_KIND and int(o[6]) == player:
 			out.append({"key": "work%d" % int(o[0]), "at": at, "name": "where your task sends you"})
 		elif kind == BANNER_KIND and int(o[6]) == player and int(o[5]) in [2, 4]:
 			out.append({"key": "banner%d" % int(o[0]), "at": at, "name": "your Standard at the dock" if int(o[5]) == 2 else "your fallen Standard"})
@@ -100,7 +107,8 @@ static func _pact_places(w: Dictionary, tasks: Dictionary, carrying: bool) -> Ar
 	return out
 
 
-## What the arrow points at for one standing at `from`: {at, name}, or nothing. His great work before all, then
+## What the arrow points at for one standing at `from`: {at, name}, or nothing. A passing chase before all (the
+## golden deer, a treasure), then his great work,
 ## his Standard, a fallen star, a fire to put out, what a pact asks, the wolves or a fair, then the Palladium in a
 ## city's or Corinth's hands. With nowhere to be, it spins.
 static func sought(w: Dictionary, player: int, from: Vector2) -> Dictionary:
@@ -116,9 +124,11 @@ static func sought(w: Dictionary, player: int, from: Vector2) -> Dictionary:
 			passing = {"at": at, "name": "the fair at the port"}
 		elif kind == RELIC_KIND and int(o[5]) in [2, 3] and int(o[6]) in [2, 5, 8] and at != Vector2.ZERO:
 			relic = {"at": at, "name": "the Palladium"}
-	for first: String in ["work", "banner", "star", "fire", "pact"]:
+	for first: String in ["chase", "work", "banner", "star", "fire", "pact"]:
 		var best := {}
 		for s: Dictionary in named:
+			if str(s.key).begins_with("chase") and from.distance_to(s.at) < 3.0:
+				continue  # he is there, or has it in his arms
 			if str(s.key).begins_with(first) and (best.is_empty() or from.distance_to(s.at) < from.distance_to(best.at)):
 				best = s
 		if not best.is_empty():

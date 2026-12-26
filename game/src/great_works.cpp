@@ -1,5 +1,5 @@
-// The nations' turns and their great works (docs/features/great-works.md). World events and the nations take turns:
-// after each event one seat is offered a pact, in a fixed order round the table. A nation's first turns bring its great
+// The nations' turns and their great works (docs/features/great-works.md). The nations take turns: every
+// `turn_s` one seat is offered a pact, in a fixed order round the table. A nation's first turns bring its great
 // works: a heavy price for a power that lasts the match.
 #include <algorithm>
 #include <cmath>

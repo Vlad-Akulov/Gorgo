@@ -7,7 +7,7 @@ The delivery contract between Thebes and Athens is `pacts.md`.)
 
 - **The oracle** offers one to every seat (Spartan, Thebes, Athens, Merchants) from 45 s in, and another 25 s after the
   last one is done, passed or run out. It costs nothing and there is no penalty. No Gods player is needed.
-  In real matches the seats take turns instead, between world events, and a nation's first turns bring its great works
+  In real matches the seats take turns instead, and a nation's first turns bring its great works
   ([great-works.md](great-works.md)).
 - **The Gods** may offer one of their choosing for 30 Devotion, on top of the oracle's. If it is taken and missed, the
   seat is cursed.

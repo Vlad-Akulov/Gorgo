@@ -24,7 +24,7 @@ TEST(world_event_starts_announces_and_ends) {
     SimConfig cfg;
     cfg.match_seconds = 60.0f;
     cfg.world_events.first_s = 1.0f;
-    cfg.world_events.spacing_s = 1000.0f;
+    cfg.world_events.spacing_s = 12.0f;
     cfg.world_events.count_min = cfg.world_events.count_max = 4;
     Sim sim(load_map(), cfg);
     sim.add_player(Faction::Sparta, "s", false);
@@ -271,7 +271,7 @@ TEST(three_brutes_buy_ballistas_that_reach_twice_as_far) {
     CHECK(sim.blessed(1, PactBoon::SureBolts));
 }
 
-TEST(events_and_nations_take_turns_and_every_nation_gets_one) {
+TEST(nations_take_turns_on_their_own_clock_however_few_the_events) {
     SimConfig cfg;
     cfg.match_seconds = 1500.0f;
     cfg.world_events.take_turns = true;
@@ -293,7 +293,7 @@ TEST(events_and_nations_take_turns_and_every_nation_gets_one) {
             if (rows.insert(d.row).second) offered.insert(d.target);
     }
     CHECK_EQ(offered.size(), 4u);
-    CHECK(rows.size() + 2 >= events && rows.size() <= events);  // about one nation turn to each event
+    CHECK(events == 9u && rows.size() >= 12);  // the quiet between events does not starve the nations of tasks
 }
 
 TEST(the_gorgons_open_eye_turns_walkers_to_stone_and_spares_the_braced) {
@@ -1139,4 +1139,21 @@ TEST(athenas_homecoming_lets_him_keep_what_he_carries_when_he_dies) {
         CHECK_EQ(t.sim.player(0)->drachma == 100, blessed);
         CHECK_EQ(t.sim.player(0)->pelts == 10, blessed);
     }
+}
+
+TEST(a_match_has_quiet_between_its_events) {
+    SimConfig cfg;
+    cfg.match_seconds = 1500.0f;
+    Sim sim(load_map(), cfg);
+    sim.add_player(Faction::Sparta, "s", false);
+    sim.add_player(Faction::Thebes, "t", false);
+    sim.begin_match();
+    int started = 0, quiet = 0;
+    for (int t = 0; t < 60 * 1500; ++t) {
+        sim.tick();
+        quiet += sim.world_events().empty();
+        for (const Event& e : sim.take_events()) started += e.type == Event::Type::WorldEvent && e.value == 1;
+    }
+    CHECK(started >= 7 && started <= 9);
+    CHECK(quiet > 60 * 700);  // about half the match or more
 }
