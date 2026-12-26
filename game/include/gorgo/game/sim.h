@@ -108,6 +108,12 @@ public:
         if (kleos > 0) add_kleos(patron, kleos, "Argo star won");
         emit({Event::Type::Voyage, what, uint32_t(patron), at, {}, kleos});
     }
+    // The Labyrinth's prizes are carried home: up by one place (chosen in set_maze, away from the gates and far from his
+    // camp), then overland. The Kleos is paid within kCampReachM of the camp and lost if he falls first.
+    static constexpr float kCampReachM = 14.0f;
+    Vec2 way_home() const { return way_home_; }
+    void carry_prize(uint8_t player, int kleos, const char* why);
+    int carried_kleos(uint8_t player) const;
     // A Labyrinth vault opened by the Spartan player's hero: Drachma (Gods get their share), Kleos and monster goods.
     void pay_maze_loot(uint32_t row_id, uint8_t player, int drachma, int kleos, int goods, bool adamantium = true, bool deed = true,
                        KleosWhy why = "Labyrinth prize");
@@ -796,6 +802,9 @@ private:
     int cast_below(Vec2 at);
     bool tick_below(Unit& u, float dt);
     std::vector<Vec2> maze_pits_;
+    void choose_way_home();
+    void tick_prizes();
+    Vec2 way_home_{};
     Vec2 maze_exit_{};
     bool maze_exit_open_ = false;
     uint32_t casts_ = 0;

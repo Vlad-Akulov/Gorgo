@@ -80,6 +80,10 @@ inline constexpr uint8_t kObjGiant = 10, kObjWhisper = 11;
 inline constexpr uint8_t kObjGold = 38;  // a heap of Midas' gold lying on the ground
 inline constexpr uint8_t kObjTreasure = 39;  // a treasure to carry: reserved[0] = 1 fleece, 2 thunderbolt, 3 apple; reserved[1] = 1 while carried
 inline constexpr uint8_t kObjRelicDrop = 40;  // where the Palladium's bearer has to take it, while a soldier carries it: reserved[1] = the Faction carrying
+// The one way up out of the Labyrinth: progress = what became of the last prizes (1 brought home, 2 lost), reserved[0] =
+// Kleos a Spartan carries from below and has not got home (cap 255). Always there, for everyone.
+inline constexpr uint8_t kObjWayHome = 42;
+inline constexpr uint8_t kObjCamp = 43;  // the Spartan's camp, only while there is something to bring to it
 inline constexpr uint8_t kObjTyphonRock = 37;  // where a mountain he throws will stand: progress = percent of the way, reserved[0] = 1 once in the air
 inline constexpr uint8_t kTyphonStomp = 1, kTyphonBrood = 2, kTyphonRock = 3;
 inline constexpr uint8_t kObjDeal = 9;  // a pact: x = the seat's player index (metres), y = pact id, progress = time left percent, reserved[0] = 0 offered / 1 under way / 2 done (+4: the Gods offered it), reserved[1] = how much of the task is done

@@ -712,6 +712,7 @@ void Sim::tick() {
     tick_doctrine(dt);
     if (!swine) tick_tannery(dt), tick_ore(dt);
     tick_economy(dt);
+    tick_prizes();
     tick_match(dt);
 
     for (auto it = units_.begin(); it != units_.end();) it = it->second.hp <= 0 ? units_.erase(it) : std::next(it);
@@ -946,6 +947,7 @@ void Sim::tick_hero(Hero& h, float dt) {
 void Sim::set_maze(std::shared_ptr<const GameMap> maze, std::vector<MazePortal> portals) {
     maze_ = std::move(maze);
     portals_ = std::move(portals);
+    choose_way_home();
     std::erase_if(sites_, [](const Site& s) { return s.kind == SiteKind::Mouth; });
     for (const MazePortal& m : portals_) {
         Site s;
@@ -967,7 +969,7 @@ void Sim::use_portal(Hero& h) {
     for (const MazePortal& p : portals_) {
         if (distance(h.pos, inside ? p.inside : p.surface) > kPortalReachM) continue;
         if (!inside && h.below_cd > 0) return;
-        h.pos = inside ? p.surface : p.inside;
+        h.pos = inside ? way_home_ : p.inside;  // whichever gate he takes below, there is one way up
         h.vel = {};
         h.dash_left = 0;
         return;
@@ -1291,6 +1293,11 @@ void Sim::damage_hero(Hero& h, int amount, int kleos_pct, bool armored, uint8_t 
                 p.drachma = p.drachma * (100 - pct) / 100;
             }
             p.delve = 0;
+            if (const int lost = carried_kleos(h.owner); lost > 0) {
+                if (config_.kleos_log) kleos_log_.push_back({match_elapsed(), p.faction, 0, 0, lost, KleosFrom::Deeds, "Labyrinth prizes lost on the way home", Faction::None, nullptr});
+                p.prizes.clear();
+                p.prize_fate = 2;
+            }
             add_kleos(p.faction, -std::min(kleos(p.faction), below ? kDeathKleosBelow : kDeathKleos), {below ? "died in the Labyrinth" : "died"});
         }
         add_devotion(config_.gods.hero_death_devotion);  // the gods are pleased

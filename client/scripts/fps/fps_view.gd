@@ -103,6 +103,8 @@ var _vm_dead := false
 var _vm_bash_prev := false
 var _bash_icon: BashCooldown
 var _standard_icon: StandardIcon
+var _prize_icon: PrizeIcon
+var _way_home: Node3D
 var _bash_cd := 0.0            # the predicted bash cooldown last seen, to tell when a bash really started
 var _dashing := false
 var _chill_mat: StandardMaterial3D
@@ -638,6 +640,8 @@ func _build_hud() -> void:
 	root.add_child(_bash_icon)
 	_standard_icon = StandardIcon.new()
 	root.add_child(_standard_icon)
+	_prize_icon = PrizeIcon.new()
+	root.add_child(_prize_icon)
 
 	# bottom left: health
 	var bl := Control.new()
@@ -1514,6 +1518,7 @@ func _update_hud(mine: Array) -> void:
 	_clock_label.text = "%d:%02d     first to %d Kleos" % [left / 60, left % 60, goal]
 	var banners := int(me.get("standards", 0))  # bits 0-1 planted, bits 2-4 where the next one is (sim.h Banner)
 	_standard_icon.show_state(banners & 3, (banners >> 2) & 7)
+	_update_way_home()
 	_doctrine_label.text = doctrine_warning(int(mt.get("doctrine", 0)))
 	var hp := 0
 	var flags := 0
@@ -1700,6 +1705,21 @@ func _lie_on_slope(e: Dictionary, node: Node3D, dt: float) -> void:
 		node.rotation.z = 0.0
 	node.rotation.x += slope.x
 	node.rotation.z += slope.y
+
+
+## The Labyrinth's way up, on the ground, and what he has to get home from it.
+func _update_way_home() -> void:
+	var carried := 0
+	for o in Net.world.get("objectives", []):
+		if int(o[1]) != WayHome.KIND:
+			continue
+		if _way_home == null:
+			_way_home = WayHome.make()
+			add_child(_way_home)
+		_way_home.position = Vector3(float(o[2]), _gy(float(o[2]), float(o[3])), float(o[3]))
+		carried = int(o[5])
+		WayHome.update(_way_home, carried)
+	_prize_icon.show_state(carried)
 
 
 func _gy(x: float, y: float) -> float:

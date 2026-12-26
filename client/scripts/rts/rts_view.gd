@@ -999,6 +999,14 @@ func minimap_flood() -> Array:
 	return out
 
 
+## [where the Labyrinth's way up is, Kleos being carried home from it], or nothing without a Labyrinth.
+func minimap_way_home() -> Array:
+	for o in _world.get("objectives", []):
+		if int(o[1]) == WayHome.KIND:
+			return [Vector2(float(o[2]), float(o[3])), int(o[5])]
+	return []
+
+
 func minimap_gates() -> Array:
 	var out: Array = []
 	for p in Net.maze.get("portals", []):
@@ -1027,6 +1035,12 @@ func _update_trade_marks(w: Dictionary) -> void:
 					add_child(_trade_marks[key])
 				(_trade_marks[key] as Node3D).position = Vector3(at.x, _gy(at.x, at.y), at.y)
 				(_trade_marks[key] as Node3D).visible = int(o[6]) == Net.me_faction
+			WayHome.KIND:
+				if not _trade_marks.has(key):
+					_trade_marks[key] = WayHome.make(true)
+					add_child(_trade_marks[key])
+				(_trade_marks[key] as Node3D).position = Vector3(at.x, _gy(at.x, at.y), at.y)
+				WayHome.update(_trade_marks[key], int(o[5]))
 			39:  # a treasure to carry
 				if not _trade_marks.has(key):
 					_trade_marks[key] = Deer.treasure(int(o[5]))

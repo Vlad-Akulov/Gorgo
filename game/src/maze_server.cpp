@@ -29,7 +29,7 @@ void GameServer::maze_reset() {
         return;
     }
     maze_entity_ = sim_->reserve_ids(1);
-    maze_vault_first_ = sim_->reserve_ids(uint32_t(maze_->vaults().size() + 3 + MazeHost::kShrines + MazeHost::kHoards + MazeHost::kTraps + 4));  // vaults, heart, exit, hallways, shrines, hoards, traps, king, field, altar, race
+    maze_vault_first_ = sim_->reserve_ids(uint32_t(maze_->vaults().size() + 3 + MazeHost::kShrines + MazeHost::kHoards + MazeHost::kTraps + 6));  // vaults, heart, exit, hallways, shrines, hoards, traps, king, field, altar, race, way home, camp
     const std::vector<Vec2> inside = maze_->entrance_positions();
     std::vector<Vec2> surface = config_.maze_gates;
     if (surface.empty()) surface = default_maze_gates(*map_, inside.size());  // (guess: placement belongs to the map later)
@@ -141,7 +141,7 @@ void GameServer::maze_tick() {
     const uint32_t rooms_first = maze_vault_first_ + uint32_t(maze_->vaults().size() + 3);
     for (uint32_t id : out.blessed) {
         sim_->heal_hero(id);
-        sim_->award_kleos(Faction::Sparta, config_.maze_shrine_kleos, "Labyrinth shrine");
+        if (const auto h = sim_->heroes().find(id); h != sim_->heroes().end()) sim_->carry_prize(h->second.owner, config_.maze_shrine_kleos, "Labyrinth shrine");
     }
     for (uint32_t id : out.mended) sim_->mend_hero(id, 1);
     const uint32_t king_row = rooms_first + uint32_t(MazeHost::kShrines + MazeHost::kHoards + MazeHost::kTraps);
@@ -222,7 +222,7 @@ void GameServer::maze_tick() {
             maze_bank(id, config_.maze_haul_exit_pct);
         }
         maze_->forget(id);
-        sim_->teleport_hero(id, sim_->portals()[sim_->tick_count() % sim_->portals().size()].surface);  // out by some door
+        sim_->teleport_hero(id, sim_->way_home());
     }
     for (const auto& [id, v] : out.looted) {
         if (const auto it = sim_->heroes().find(id); it != sim_->heroes().end())
@@ -242,7 +242,8 @@ void GameServer::maze_tick() {
     for (uint32_t id : out.spiked)
         if (const auto it = sim_->heroes().find(id); it != sim_->heroes().end())
             sim_->hurt_hero(id, std::max(1, sim_->hero_max_hp(it->second.owner) * config_.maze_trap_pct / 100), 0);
-    for ([[maybe_unused]] uint32_t id : out.reached) sim_->award_kleos(Faction::Sparta, config_.maze_chamber_kleos, "Labyrinth chamber reached");
+    for (uint32_t id : out.reached)
+        if (const auto h = sim_->heroes().find(id); h != sim_->heroes().end()) sim_->carry_prize(h->second.owner, config_.maze_chamber_kleos, "Labyrinth chamber reached");
 }
 
 int GameServer::blood_price(uint8_t owner) const { return std::max(1, sim_->hero_max_hp(owner) * MazeHost::kBloodPct / 100); }
@@ -302,6 +303,26 @@ void GameServer::maze_publish() {
         s.pack(std::span<uint8_t>(vbuf, net::kMaxEntityStateSize));
         upsert(maze_vault_first_ + uint32_t(maze_->vaults().size() + i), kTypeObjective, vbuf, kNodeStateSize, at, 0, Faction::None);
     };
+    for (uint8_t i = 0; i < sim_->player_count(); ++i) {  // the way up, and what is being carried home from it
+        const Player& p = *sim_->player(i);
+        if (p.faction != Faction::Sparta) continue;
+        const int carried = sim_->carried_kleos(i);
+        const size_t home = maze_->vaults().size() + 3 + MazeHost::kShrines + MazeHost::kHoards + MazeHost::kTraps + 4;
+        NodeState s;
+        s.x_cm = to_cm(sim_->way_home().x), s.y_cm = to_cm(sim_->way_home().y);
+        s.owner = kObjWayHome, s.progress = p.prize_fate;
+        s.reserved[0] = uint8_t(std::min(255, carried));
+        s.pack(std::span<uint8_t>(vbuf, net::kMaxEntityStateSize));
+        upsert(maze_vault_first_ + uint32_t(home), kTypeObjective, vbuf, kNodeStateSize, sim_->way_home(), 0, Faction::None);
+        if (carried > 0 && map_->has_start("sparta")) {
+            const Vec2 camp = map_->start("sparta");
+            s.x_cm = to_cm(camp.x), s.y_cm = to_cm(camp.y);
+            s.owner = kObjCamp;
+            s.pack(std::span<uint8_t>(vbuf, net::kMaxEntityStateSize));
+            upsert(maze_vault_first_ + uint32_t(home + 1), kTypeObjective, vbuf, kNodeStateSize, camp, 0, Faction::None);
+        }
+        break;
+    }
     NodeState exit;
     exit.x_cm = to_cm(maze_->exit_pos().x), exit.y_cm = to_cm(maze_->exit_pos().y);
     exit.owner = kObjExit, exit.reserved[0] = maze_->exit_resting();

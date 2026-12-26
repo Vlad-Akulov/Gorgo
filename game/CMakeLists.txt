@@ -48,6 +48,7 @@ add_library(gorgo_game
     src/maze_host.cpp
     src/maze_server.cpp
     src/predictor.cpp
+    src/prizes_home.cpp
 )
 add_library(gorgo::game ALIAS gorgo_game)
 target_include_directories(gorgo_game PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)

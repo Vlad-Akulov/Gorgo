@@ -28,7 +28,7 @@ const SPARTA := {
 		"Towers guard their town: your throws harm it, or them, only from within 30 m of a tower that can see you.",
 		"The Palladium (the relic): it cannot be taken in the first 5 minutes. While you carry it you slowly heal out of a fight. Keep it, or give it to a city at the Exchange; each gets its own boon.",
 		"Cities want your pelts and adamantium. While one is after yours it may turn friend: its fighters let you by and it pays half again. What you sell arms it.",
-		"Labyrinth treasure is yours once carried out (the way out adds half); death loses it, and half your pelts and adamantium. Sidestep the Minotaur's charge.",
+		"Labyrinth Kleos is paid at your camp: every way out climbs to the one wreath (lit for all to see), and death on the road loses it. Sidestep the charge.",
 		"Corinth running away with it? Stand on their port for 10 s: their ships stop paying, and 50 Kleos ahead of you they lose Kleos to you.",
 		"Brutes are soft at the back. Nothing you throw gets past a Shieldwall or its aura: go in and bash it. Pikemen have no shield.",
 		"Put out a watch-fire by standing alone in its ring: it leaves you a burning brand. With all three lit, only Thebes score.",

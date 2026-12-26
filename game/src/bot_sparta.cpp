@@ -217,6 +217,7 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
     const Player& p = *sim.player(player);
     const TradeConfig& t = sim.config().trade;
     Plan plan;
+    if (sim.carried_kleos(player) > 0) return plan;  // Labyrinth Kleos on his back: nothing but home
     auto at = [&](Errand k, Vec2 pos, float reach, uint32_t id = 0) {
         plan.kind = k, plan.pos = pos, plan.reach = reach, plan.id = id;
     };
@@ -753,6 +754,12 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
             return;
         }
     }
+    // With Labyrinth Kleos to get home he only fights what is in his way.
+    const bool homing = sim.carried_kleos(player) > 0;
+    if (homing) {
+        raid_ = 0;
+        if (target && best > 9.0f) target = nullptr;
+    }
     if (raid_ && !(target && best < 10.0f) && press_raid(sim, player, h, in)) return;
 
     // A Spartan on his way for goods (or to sell them) does not stop for every fight: only for what is on top of him.
@@ -834,6 +841,7 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
         if (!by_mine && !chokes.empty()) consider(map.tile_center(chokes[0]->tx, chokes[0]->ty));
     }
     if (plan.kind != Errand::None) goal = plan.pos;
+    if (homing) goal = map.start("sparta");
     goal = map.nearest_walkable(goal);
 
     if (plan.kind != Errand::None && distance(h.pos, plan.pos) < plan.reach) {
@@ -857,7 +865,7 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
         sim.set_hero_input(player, in);
         return;
     }
-    if (plan.kind == Errand::None && distance(h.pos, goal) < 4.0f) {
+    if (!homing && plan.kind == Errand::None && distance(h.pos, goal) < 4.0f) {
         in.buttons = (uint32_t(clock_ * 2.0) % 2) ? kBtnPlant : 0;
         in.yaw = yaw_for(map.start("thebes") - h.pos);
         sim.set_hero_input(player, in);
