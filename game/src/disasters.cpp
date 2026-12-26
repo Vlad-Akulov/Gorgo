@@ -150,6 +150,17 @@ bool Sim::kindle(int tx, int ty) {
     return true;
 }
 
+// Harm from the world and the gods. A unit made with adamantium is god-touched: it can be worn down to a quarter of its
+// health and no further, so a march of them arrives. The cold (`spare`) takes nobody below that.
+void Sim::harm_unit(Unit& u, int amount, bool spare) {
+    if (spare || u.kind == UnitKind::Brute || u.kind == UnitKind::Ballista) {
+        const int left = u.hp - (stats_of(u.kind).hp + unit_hp_bonus(u.owner, u.kind)) / 4;
+        amount = std::min(amount, u.stone > 0 ? left / 2 : left);  // (stone takes double)
+        if (amount <= 0) return;
+    }
+    damage_unit(u, amount, 255);
+}
+
 void Sim::tick_fire(WorldEvent& e, float dt) {
     const WorldEventConfig& c = config_.world_events;
     const GameMap& m = *map_;
@@ -211,7 +222,7 @@ void Sim::tick_fire(WorldEvent& e, float dt) {
         return !in_maze(at) && std::any_of(fires_.begin(), fires_.end(), [&](const Fire& f) { return f.tx == m.tile_of(at.x) && f.ty == m.tile_of(at.y); });
     };
     for (auto& [id, u] : units_)
-        if (u.hp > 0 && alight(u.pos)) damage_unit(u, c.fire_dps / 2, 255);
+        if (u.hp > 0 && alight(u.pos)) harm_unit(u, c.fire_dps / 2);
     for (auto& [id, h] : heroes_)
         if (h.alive && h.shield <= 0 && alight(h.pos)) damage_hero(h, c.fire_dps / 2, 0, false, 255);
 }
@@ -265,13 +276,17 @@ void Sim::tick_winter(WorldEvent& e, float dt) {
     const bool bite = (cold_in_ -= dt) <= 0;
     if (bite) cold_in_ = 1.0f;
     const bool over = e.left <= dt;
-    for (auto& [id, u] : units_) {
-        if (u.hp <= 0 || over || warm(u.pos)) continue;
-        u.chill = std::max(u.chill, 0.3f);  // slowed, and drawn frosted
-        if (bite) damage_unit(u, c.cold_dps, 255);
-    }
+    // The cold takes only those who stand still out in it: a march keeps the blood going, so no army dies on the road.
+    if (bite && !over)
+        for (auto& [id, u] : units_) {
+            const bool still = distance(u.pos, u.cold_at) < 0.5f;
+            u.cold_at = u.pos;
+            if (u.hp <= 0 || !still || warm(u.pos)) continue;
+            u.chill = std::max(u.chill, 1.0f);  // stiff, and drawn frosted
+            harm_unit(u, c.cold_dps, true);
+        }
     for (auto& [id, h] : heroes_) {
-        h.freezing = h.alive && !over && !warm(h.pos);
+        h.freezing = h.alive && !over && length(h.vel) < 1.0f && !warm(h.pos);
         if (h.freezing && bite && h.shield <= 0) damage_hero(h, c.cold_hero_dps, 0, false, 255);
     }
 }
@@ -317,7 +332,7 @@ void Sim::tick_plague(WorldEvent& e, float dt) {
     for (auto& [id, u] : units_) {
         if (!u.sick || u.hp <= 0) continue;
         if (cured(u.owner, u.pos, c.cure_kleos)) u.sick = false;
-        else if (bite) damage_unit(u, c.plague_dps, 255);
+        else if (bite) harm_unit(u, c.plague_dps);
     }
     for (auto& [id, h] : heroes_) {
         if (!h.alive) h.sick = false;
@@ -530,7 +545,7 @@ void Sim::tick_revel(WorldEvent& e, float dt) {
             if (oid != id && o.hp > 0 && distance(o.pos, u.pos) <= best && o.owner < larder_.size() && (o.hp > c.revel_punch || larder_[o.owner] > 0)) best = distance(o.pos, u.pos), by = &o;
         if (!by) continue;
         u.heading = std::atan2(by->pos.y - u.pos.y, by->pos.x - u.pos.x);
-        damage_unit(*by, c.revel_punch, 255);
+        harm_unit(*by, c.revel_punch);
         if (by->hp <= 0) --larder_[by->owner];
     }
 }
@@ -560,13 +575,13 @@ void Sim::tick_feast(float dt) {
             if (b.restless) {
                 if (man) damage_hero(*man, c.dead_hero_bite, 0, false, 255);
                 else {
-                    damage_unit(*meat, c.dead_bite, 255);
+                    harm_unit(*meat, c.dead_bite);
                     if (meat->hp <= 0) --larder_[meat->owner];
                 }
             }
             else if (man) damage_hero(*man, c.feast_hero_bite, 0, false, 255);
             else {
-                damage_unit(*meat, std::max(1, (stats_of(meat->kind).hp + unit_hp_bonus(meat->owner, meat->kind)) * c.feast_bite_pct / 100), 255);
+                harm_unit(*meat, std::max(1, (stats_of(meat->kind).hp + unit_hp_bonus(meat->owner, meat->kind)) * c.feast_bite_pct / 100));
                 if (meat->hp <= 0) --larder_[meat->owner];
             }
             continue;

@@ -51,6 +51,7 @@ struct Unit {
     float burn = 0, burn_acc = 0;  // seconds of burning left, and damage not yet dealt
     uint8_t burn_owner = 0;
     float chill = 0;           // seconds left slowed to half speed
+    Vec2 cold_at{};  // where Boreas' winter last looked: whoever has not moved since freezes
     float shield_broken = 0;   // shieldwall: seconds left with the shield knocked aside by a bash
     // The rush at the Spartan (rush.cpp): a Runner leaps, a Brute charges.
     float rush_cd = 0;         // until it may try again

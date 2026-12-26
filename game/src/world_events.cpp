@@ -36,7 +36,7 @@ int Sim::event_pct(WorldEventKind k) const {
     }
 }
 
-// This match's events: between count_min and count_max different kinds, shuffled by the match seed.
+// This match's events: every kind there is room for (count_min to count_max of them), shuffled by the match seed.
 void Sim::draw_world_events() {
     const WorldEventConfig& c = config_.world_events;
     std::vector<WorldEventKind> pool;
@@ -70,12 +70,13 @@ void Sim::draw_world_events() {
 }
 
 // The match is cut into equal slices, one event in each: at least one for every kind in the deck, and more (going round
-// the deck again) when the match is long enough that the deck alone would leave it quiet.
+// the deck again, never past max_each) when the match is long enough that the deck alone would leave it quiet.
 int Sim::world_event_count() const {
     const WorldEventConfig& c = config_.world_events;
     if (world_deck_.empty()) return 0;
     const float window = config_.match_seconds - c.first_s - c.tail_s;
-    return std::max(int(world_deck_.size()), int(window / std::max(1.0f, c.spacing_s)));
+    const int deck = int(world_deck_.size());
+    return std::min(deck * std::max(1, c.max_each), std::max(deck, int(window / std::max(1.0f, c.spacing_s))));
 }
 
 float Sim::world_event_slot() const {

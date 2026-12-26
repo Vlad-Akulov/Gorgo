@@ -189,7 +189,7 @@ void Sim::god_blow(Vec2 at, float radius, int unit_damage, int hero_damage, int 
     for (uint32_t id : hit) {
         Unit& u = units_[id];
         if (stun_s > 0) u.stun = std::max(u.stun, stun_s), u.path.clear();
-        damage_unit(u, unit_damage, 255);
+        harm_unit(u, unit_damage);
     }
     for (auto& [id, h] : heroes_)
         if (h.alive && !spared(h.owner) && !in_maze(h.pos) && distance(h.pos, at) <= radius) damage_hero(h, hero_damage, 0, false);

@@ -142,6 +142,7 @@ TEST(pacts_a_missed_one_of_the_gods_curses_and_an_ignored_offer_lapses) {
 
 TEST(pacts_the_oracle_offers_every_seat_one_with_no_gods_and_no_curse) {
     SimConfig c;
+    c.world_events.enabled = false;  // a cold or a quake would slow him for its own reasons
     Sim sim(arena(), c);
     const uint8_t sp = sim.add_player(Faction::Sparta, "s", false);
     const uint8_t th = sim.add_player(Faction::Thebes, "t", false);

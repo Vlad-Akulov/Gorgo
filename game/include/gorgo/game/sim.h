@@ -203,6 +203,7 @@ public:
     void give_kleos_for_tests(Faction f, int n) { kleos_[size_t(f)] += n; }
     void give_silver_for_tests(uint8_t player, double n) { players_[player].bronze = n; }
     void burn_unit_for_tests(uint32_t id, float seconds, uint8_t by) { if (Unit* u = find_unit(id)) u->burn = seconds, u->burn_owner = by; }
+    void harm_unit_for_tests(uint32_t id, int amount) { if (Unit* u = find_unit(id)) harm_unit(*u, amount); }
     void damage_unit_for_tests(uint32_t id, int amount, uint8_t attacker) { if (Unit* u = find_unit(id)) damage_unit(*u, amount, attacker); }
     void damage_building_for_tests(uint32_t id, int amount, uint8_t attacker) { if (auto it = buildings_.find(id); it != buildings_.end()) damage_building(it->second, amount, attacker); }
     uint32_t spawn_unit(uint8_t owner, UnitKind kind, Vec2 pos);  // puts one on the map (starting people, tests)
@@ -272,6 +273,7 @@ public:
     uint32_t nearest_place(uint8_t player, PlaceKind kind, Vec2 from, uint32_t not_a = 0, uint32_t not_b = 0) const;
     const std::vector<Beacon>& beacons() const { return beacons_; }
     const std::vector<WorldEvent>& world_events() const { return world_events_; }
+    bool slowed() const { return slow_left_ > 0 || world_event_active(WorldEventKind::Downpour); }  // nobody can hurry
     bool world_event_active(WorldEventKind k) const;
     void start_world_event(WorldEventKind k, float at_most = 1e9f);  // the timer calls this; tests and tools may too
     const std::vector<WorldEventKind>& world_event_deck() const { return world_deck_; }  // this match's, once it runs
@@ -765,6 +767,7 @@ private:
     void tick_mines(float dt);
     void tick_match(float dt);
     void damage_unit(Unit& u, int amount, uint8_t attacker_player);
+    void harm_unit(Unit& u, int amount, bool spare = false);  // damage from events and the gods (disasters.cpp)
     void damage_building(Building& b, int amount, uint8_t attacker_player);
     void damage_hero(Hero& h, int amount, int kleos_pct = 100, bool armored = true, uint8_t attacker = 255);
     // An enemy's shot in flight, aimed at where the hero is now (`lead` seconds of his movement ahead).

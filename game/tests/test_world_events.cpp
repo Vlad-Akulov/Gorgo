@@ -44,7 +44,7 @@ TEST(world_event_starts_announces_and_ends) {
     CHECK_EQ(ended, 4);
 }
 
-TEST(each_match_draws_three_to_ten_different_events) {
+TEST(each_match_shuffles_every_kind_into_its_own_order) {
     std::set<std::vector<WorldEventKind>> decks;
     for (uint32_t seed = 1; seed <= 20; ++seed) {
         SimConfig cfg;
@@ -55,7 +55,7 @@ TEST(each_match_draws_three_to_ten_different_events) {
         sim.begin_match();
         sim.tick();
         const auto& deck = sim.world_event_deck();
-        CHECK(deck.size() >= 3 && deck.size() <= 10);
+        CHECK(deck.size() >= 15);
         CHECK_EQ(std::set<WorldEventKind>(deck.begin(), deck.end()).size(), deck.size());
         for (WorldEventKind k : deck) CHECK(k != WorldEventKind::OlympusFavor);  // nobody plays the Gods here
         decks.insert(deck);
@@ -111,7 +111,7 @@ TEST(wolf_pack_summons_beasts_and_festival_doubles_shrines) {
     CHECK(sim.world_event_active(WorldEventKind::WolfPack));
 }
 
-TEST(a_long_match_goes_round_its_deck_again) {
+TEST(a_long_match_goes_round_its_deck_but_no_kind_comes_thrice) {
     SimConfig cfg;
     cfg.match_seconds = 1200.0f;
     cfg.world_events.count_min = cfg.world_events.count_max = 3;
@@ -121,17 +121,13 @@ TEST(a_long_match_goes_round_its_deck_again) {
     sim.begin_match();
     std::set<uint32_t> kinds;
     int started = 0;
-    double last = 0, longest_quiet = 0;
     for (int t = 0; t < 60 * 1190; ++t) {
         sim.tick();
-        if (!sim.world_events().empty()) last = t / 60.0;
-        else longest_quiet = std::max(longest_quiet, t / 60.0 - last);
         for (const Event& e : sim.take_events())
             if (e.type == Event::Type::WorldEvent && e.value == 1) ++started, kinds.insert(e.a);
     }
-    CHECK(started >= 9);
+    CHECK_EQ(started, 6);  // three kinds, twice each and no more
     CHECK_EQ(kinds.size(), size_t(3));
-    CHECK(longest_quiet < 130.0);
 }
 
 TEST(a_match_state_carries_what_events_paid) {
@@ -469,6 +465,27 @@ TEST(the_wildfire_bares_the_woods_for_good_and_winter_bites_those_away_from_shel
     for (int t = 0; t < int((cfg.world_events.winter_warn_s + 8.0f) * 60.0f); ++t) sim.tick();
     CHECK(sim.units().at(out).hp < whole);
     CHECK_EQ(sim.units().at(safe).hp, whole);
+}
+
+TEST(a_march_survives_the_cold_and_adamant_units_survive_the_gods) {
+    SimConfig cfg;
+    cfg.world_events.first_s = 1000.0f;
+    cfg.gods.oracle_pacts = false;
+    Sim sim(load_map(), cfg);
+    sim.add_player(Faction::Sparta, "a", false);
+    sim.add_player(Faction::Thebes, "b", false);
+    sim.begin_match();
+    const Vec2 out = sim.map().nearest_walkable(sim.map().start("thebes") + Vec2{-90.0f, 110.0f});
+    const uint32_t brute = sim.spawn_unit_for_tests(1, UnitKind::Brute, out);
+    const uint32_t spear = sim.spawn_unit_for_tests(1, UnitKind::Shieldwall, out);
+    const int full = sim.units().at(brute).hp;
+    sim.start_world_event(WorldEventKind::BoreasWinter);
+    for (int t = 0; t < int((cfg.world_events.winter_warn_s + cfg.world_events.winter_s) * 60.0f); ++t) sim.tick();
+    CHECK(sim.units().count(brute) && sim.units().count(spear));  // the cold alone kills nobody
+    for (int i = 0; i < 20; ++i) sim.harm_unit_for_tests(brute, 100);
+    CHECK(sim.units().count(brute) && sim.units().at(brute).hp >= full / 4 && sim.units().at(brute).hp < full);
+    for (int i = 0; i < 20; ++i) sim.harm_unit_for_tests(spear, 100);
+    CHECK(!sim.units().count(spear) || sim.units().at(spear).hp <= 0);
 }
 
 TEST(the_second_great_works_give_walls_a_way_past_death_and_a_lions_hide) {

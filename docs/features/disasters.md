@@ -3,6 +3,12 @@
 World events that change the whole match, instead of a spot to hold. At least every other world event is one (the deck
 takes them all before any of the smaller ones beyond its share). Numbers are in `WorldEventConfig` and are guesses.
 
+## God-touched units
+
+Brutes and Ballistae (made with adamantium) can be worn down by disasters and god powers (Smite and quakes included) to a
+quarter of their health, never killed by them. Enemies kill them as usual (`Sim::harm_unit`). The Gods also hold Smite and
+Earthquake while Lame foot or Zeus' Downpour is slowing people.
+
 ## Poseidon's wrath
 
 Rivers break out and stay for the rest of the match: two running east to west and one north to south, two tiles (16 m)
@@ -24,7 +30,7 @@ Ten seconds' warning, then for 20 s everyone above ground, of every side, is a p
   jump at 40% pace. Each pig wears a collar in its side's colour.
 - Monsters appear 20 m from each side's people and feed on whoever is nearest (5 m/s, a little faster than a pig,
   so keep running: it is only 20 s). Two bites finish a soldier; they stop 2 s over each.
-- They finish off at most one in three of a side's people, so nobody is wiped out. The monsters leave with the spell.
+- They finish off at most one in five of a side's people, so nobody is wiped out. The monsters leave with the spell.
 - Jobs and Trader routes are still there afterwards, unless the unit was sent elsewhere meanwhile.
 
 ## The Gorgon's gaze
@@ -58,9 +64,10 @@ the rest of the match, so the cover it gave is gone. The numbers are unplayed gu
 
 ## Boreas' winter
 
-Twelve seconds' warning, then 60 s of cold. Warm: within 20 m of any building, the counter, the harbour or the
-Spartan's camp, or 14 m of a shrine, and below ground. Anyone else walks slower; units lose 2 health a second and the
-Spartan 1, with frost at the edges of his view. Beasts don't mind. The numbers are unplayed guesses.
+Twelve seconds' warning, then 60 s of cold. Only those who **stand still** out in it suffer: a marching army loses nothing,
+and the cold alone never takes a unit below a quarter of its health. Warm: within 20 m of any building, the counter, the harbour or the
+Spartan's camp, or 14 m of a shrine, and below ground. Anyone else standing still stiffens; such units lose 2 health a second and a Spartan standing
+still 1, with frost at the edges of his view. Beasts don't mind. The numbers are unplayed guesses.
 
 ## Apollo's plague
 
