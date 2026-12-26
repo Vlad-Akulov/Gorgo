@@ -123,7 +123,37 @@ TEST(maze_enter_and_leave_by_choice) {
     sim.set_hero_input(0, use);
     for (int i = 0; i < 2; ++i) sim.tick();
     CHECK(!in_maze(h.pos));
-    CHECK(distance(h.pos, portal.surface) < 0.5f);
+    CHECK(distance(h.pos, sim.way_home()) < 0.5f);  // one way up, whichever gate he takes below
+}
+
+// docs/features/labyrinth-prizes.md: Kleos won below is paid at the camp, and lost with him on the way there.
+TEST(maze_prizes_are_paid_at_the_camp_and_lost_on_the_way) {
+    MazeRig r;
+    Sim& sim = r.sim();
+    const Vec2 camp = arena()->start("sparta"), home = sim.way_home();
+    CHECK(distance(home, camp) > Sim::kCampReachM * 3);
+    for (const MazePortal& p : sim.portals()) CHECK(distance(home, p.surface) > 20.0f);
+    const int kleos0 = sim.kleos(Faction::Sparta);
+    sim.carry_prize(0, 30, "a test");
+    CHECK(sim.teleport_hero(r.hero(), home));
+    r.run(5);
+    CHECK(sim.carried_kleos(0) == 30);
+    CHECK(sim.kleos(Faction::Sparta) == kleos0);
+    CHECK(sim.teleport_hero(r.hero(), camp));
+    r.run(5);
+    CHECK(sim.carried_kleos(0) == 0);
+    CHECK(sim.kleos(Faction::Sparta) == kleos0 + 30);
+    // Struck down on the road: it is gone, and the camp pays nothing for it afterwards.
+    sim.carry_prize(0, 50, "a test");
+    CHECK(sim.teleport_hero(r.hero(), home));
+    CHECK(sim.hurt_hero(r.hero(), 100000, 0));
+    const int fallen = sim.kleos(Faction::Sparta);
+    CHECK(sim.carried_kleos(0) == 0);
+    r.run(60 * 12);  // up again (a server nobody watches starts over after 15 s)
+    CHECK(sim.heroes().begin()->second.alive);
+    CHECK(sim.teleport_hero(r.hero(), camp));
+    r.run(5);
+    CHECK(sim.kleos(Faction::Sparta) == fallen);
 }
 
 TEST(maze_walls_hold_inside) {
@@ -157,12 +187,14 @@ TEST(maze_minotaur_catch_and_chamber_reward) {
     const Vec2 chamber = maze_to_world_pos(maze_cell_centre(20, 20));
     CHECK(sim.teleport_hero(r.hero(), chamber));
     r.run(60);
+    CHECK(sim.carried_kleos(0) == GameServerConfig{}.maze_chamber_kleos);
     const int after = sim.kleos(Faction::Sparta);
-    CHECK(after == kleos0 + GameServerConfig{}.maze_chamber_kleos);
+    CHECK(after == kleos0);  // carried, not yet paid
     CHECK(sim.teleport_hero(r.hero(), maze_to_world_pos(maze_cell_centre(20, 21))));
     CHECK(sim.teleport_hero(r.hero(), chamber));
     r.run(60);
     CHECK(sim.kleos(Faction::Sparta) == after - std::min(after, 40));  // dying below costs him his name too
+    CHECK(sim.carried_kleos(0) == 0);                                  // and what he had on him
     // The Minotaur lives in the chamber at the start; a hero there is within its reach soon enough to be killed.
     const Hero& h = sim.heroes().begin()->second;
     for (int i = 0; i < 20 * 60 && h.alive; ++i) {
@@ -228,7 +260,8 @@ TEST(maze_the_minotaur_dies_to_a_javelin_pays_the_spartan_and_comes_back_stronge
     CHECK(sim.hit_boss_for_tests(100000, 0));
     CHECK(!sim.boss().alive);
     CHECK(sim.player(0)->drachma >= drachma0 + sim.config().objectives.minotaur_drachma);
-    CHECK(sim.kleos(Faction::Sparta) == kleos0 + sim.config().objectives.minotaur_kleos);
+    CHECK(sim.carried_kleos(0) == sim.config().objectives.minotaur_kleos);
+    CHECK(sim.kleos(Faction::Sparta) == kleos0);
     CHECK(sim.goods(0) == sim.config().objectives.minotaur_goods);
     CHECK(!sim.hit_boss_for_tests(1, 0));  // already dead
     r.run(60 * 6);
@@ -306,11 +339,12 @@ TEST(maze_vaults_pay_once_and_a_catch_no_longer_kills_outright) {
     r.walk_in();
     CHECK(sim.teleport_hero(r.hero(), host.vaults()[0].pos));
     r.run(5);
-    CHECK(sim.kleos(Faction::Sparta) == kleos0 + GameServerConfig{}.maze_vault_kleos);
+    CHECK(sim.carried_kleos(0) == GameServerConfig{}.maze_vault_kleos);
+    CHECK(sim.kleos(Faction::Sparta) == kleos0);
     CHECK(sim.goods(0) == goods0 + GameServerConfig{}.maze_vault_goods);
     CHECK(sim.teleport_hero(r.hero(), host.vaults()[0].pos));
     r.run(5);
-    CHECK(sim.kleos(Faction::Sparta) == kleos0 + GameServerConfig{}.maze_vault_kleos);
+    CHECK(sim.carried_kleos(0) == GameServerConfig{}.maze_vault_kleos);
     // The first catch hurts but does not kill: the hero is still alive one second after reaching the chamber.
     const Hero& h = sim.heroes().begin()->second;
     const Vec2 chamber = maze_to_world_pos(maze_cell_centre(20, 20));

@@ -907,18 +907,24 @@ void GameServer::publish() {
             // The sacred fire, in the bytes only a Spartan's buyers use: takes[0] = seconds it still burns in the forge, [1] =
             // percent of the ore being smelted, [2] = one waits at the dock, [3] = seconds until one lands, [4] = a caravan
             // is bringing one, [5] = raw ore stored in the forge, [6] = Thebes have asked for one,
-            // [7] = who can take a cargo from Corinth (bit 0 a Theban forge stands, bit 1 Athens' Craftsman).
+            // [7] = who can take a cargo from Corinth (bit 0 a Theban forge stands, bit 1 Athens' Craftsman), and who is there
+            // to fetch a fire (bit 2 Corinth has a caravan, bit 3 one is on the fire run).
             for (const auto& [id, b] : sim_->buildings()) {
                 if (b.kind != BuildingKind::Forge || b.hp <= 0) continue;
                 s.takes[0] = uint8_t(std::clamp(int(std::ceil(b.fire)), 0, 255));
                 s.takes[1] = uint8_t(std::clamp(int(b.prod / config_.sim.adamant.smelt_s * 100.0f), 0, 100));
                 s.takes[5] = uint8_t(std::clamp(b.ore_thebes, 0, 255));
             }
-            for (const auto& [id, u] : sim_->units())
-                if (u.fire > 0 && u.hp > 0) s.takes[4] = 1;
+            uint8_t carts = 0;
+            for (const auto& [id, u] : sim_->units()) {
+                if (u.hp <= 0) continue;
+                if (u.fire > 0) s.takes[4] = 1;
+                if (u.kind != UnitKind::Trader || sim_->player(u.owner)->faction != Faction::Merchants) continue;
+                carts |= u.route[1] == Sim::kFireRun ? 4 | 8 : 4;
+            }
             s.takes[2] = sim_->merchant().fire_at_dock;
             s.takes[6] = sim_->merchant().fire_asked;
-            s.takes[7] = uint8_t((sim_->forge_of_thebes() ? 1 : 0) | (sim_->craftsman() ? 2 : 0));
+            s.takes[7] = uint8_t((sim_->forge_of_thebes() ? 1 : 0) | (sim_->craftsman() ? 2 : 0) | carts);
             s.takes[3] = uint8_t(std::clamp(int(std::ceil(sim_->merchant().fire_due)), 0, 255));
         }
         if (p->faction == Faction::Merchants) {

@@ -91,6 +91,9 @@ private:
     std::optional<Vec2> below_goal_;
     const GameMap* below_map_ = nullptr;        // the walls the route was found on: they move
     void think_thebes(Sim& sim, uint8_t player);
+    void waylay(Sim& sim, uint8_t player);       // the Spartan is carrying Labyrinth Kleos home: head him off
+    std::set<uint32_t> waylayers_;
+    double next_waylay_ = 0;
     void break_fires(Sim& sim, uint8_t player);
     void break_standards(Sim& sim, uint8_t player);
     void seek_relic(Sim& sim, uint8_t player);
@@ -99,6 +102,7 @@ private:
     void think_merchants(Sim& sim, uint8_t player);
     static bool pact_wants(const Sim& sim, uint8_t player, PactTask task);  // it has a pact under way for this
     void route_caravans(Sim& sim, uint8_t player);  // send idle caravans out
+    static bool caravan_needed(const Sim& sim, uint8_t player);  // paid cargo waits and none is left to fetch it
     void think_athens(Sim& sim, uint8_t player);
     // bot_errands.cpp: a Trader to a shrine now and then, and one spare hand to the stones and old buildings.
     void make_offerings(Sim& sim, uint8_t player);

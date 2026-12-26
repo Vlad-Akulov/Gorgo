@@ -564,3 +564,15 @@ TEST(a_house_costs_a_bar_and_makes_room_for_five_in_either_city) {
         CHECK(r.sim.population_cap(who) == cap + 5);
     }
 }
+
+// Seen as the fire lying at the dock for six minutes: the bot's last caravan was dead and its silver went on ships first.
+TEST(a_bot_corinth_with_no_caravan_left_raises_one_for_a_paid_fire_before_anything_else) {
+    Rig r(100000.0f);
+    const Building* forge = raise_forge(r);
+    stock_forge(r, forge);
+    r.p(r.me).bronze = 90;  // a ship would take 80 of it
+    CHECK(r.trade(r.me, MerchantAction::Fire) == CommandResult::Ok);
+    Bot corinth(4);
+    for (int i = 0, n = int(200 * r.sim.config().tick_hz); i < n && forge->fire <= 0; ++i) corinth.think(r.sim, r.me), r.sim.tick();
+    CHECK(forge->fire > 0);
+}

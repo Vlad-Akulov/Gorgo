@@ -1,6 +1,8 @@
 // What the simulation keeps: units, heroes, buildings, mines and the seats. Part of sim.h.
 #pragma once
 
+#include <utility>
+#include <vector>
 #include "gorgo/game/sim_types.h"
 
 namespace gorgo::game {
@@ -222,6 +224,9 @@ struct Player {
     int pelts = 0;                      // the Spartan: skins he carries. A city: skins waiting for its Tannery
     int gear = 0;                       // a city: pelts its Tannery has worked into gear for its spearmen (tannery.h)
     float tan = 0;                      // seconds worked on the next one
+    // Labyrinth Kleos on his back, by what it was for (docs/features/labyrinth-prizes.md): paid at his camp, lost with him.
+    std::vector<std::pair<const char*, int>> prizes;
+    uint8_t prize_fate = 0;             // the last of them: 0 none yet, 1 brought home, 2 lost
     int adamant = 0;                    // bars: carried by the Spartan, or held by a city for its heaviest troops
     std::array<Stance, kStanceSlots> toward{};  // toward each faction (relations.cpp)
     uint16_t by_blow = 0;                         // ... and which of those are enemies only because they struck first

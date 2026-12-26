@@ -50,6 +50,8 @@ static func spartan(w: Dictionary, player: int) -> Array:
 		var at := Vector2(float(o[2]), float(o[3]))
 		if kind == EVENT_KIND and CHASES.has(int(o[5])):
 			out.append({"key": "chase%d" % int(o[0]), "at": at, "name": CHASES[int(o[5])]})
+		elif kind == WayHome.CAMP_KIND:
+			out.append({"key": "home%d" % int(o[0]), "at": at, "name": "your camp"})
 		elif kind == GOLD_KIND:
 			out.append({"key": "chase%d" % int(o[0]), "at": at, "name": "a heap of gold"})
 		elif kind == WORK_KIND and int(o[6]) & 63 == player:
@@ -124,7 +126,7 @@ static func sought(w: Dictionary, player: int, from: Vector2) -> Dictionary:
 			passing = {"at": at, "name": "the fair at the port"}
 		elif kind == RELIC_KIND and int(o[5]) in [2, 3] and int(o[6]) in [2, 5, 8] and at != Vector2.ZERO:
 			relic = {"at": at, "name": "the Palladium"}
-	for first: String in ["chase", "work", "banner", "star", "fire", "pact"]:
+	for first: String in ["home", "chase", "work", "banner", "star", "fire", "pact"]:
 		var best := {}
 		for s: Dictionary in named:
 			if str(s.key).begins_with("chase") and from.distance_to(s.at) < 3.0:
