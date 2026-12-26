@@ -74,6 +74,7 @@ start() {
     echo "$name pid ${PIDS[${#PIDS[@]} - 1]} (log: $log)"
 }
 
+MENU_ARGS=()   # what the start menu needs to know: whether this machine hosts, or whom it joins
 if [ -n "$JOIN" ]; then
     case "$JOIN" in
         *:*) SERVER="$JOIN" ;;
@@ -86,6 +87,8 @@ else
     AT=$([ "$PORT" = 7000 ] || echo ":$PORT")
     MINE=$( (hostname -I || ipconfig getifaddr en0) 2>/dev/null | tr ' ' '\n' | grep -E '^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)' || true)
     for ip in $MINE; do echo "friends on the same home network can join with: tools/play.sh --join $ip$AT"; done
+    MENU_ARGS=(--hosting="$(for ip in $MINE; do printf '%s,' "$ip$AT"; done | sed 's/,$//')" --host-port="$PORT")
 fi
 start bridge /tmp/gorgo_bridge.log "$BUILD/game/gorgo_client_bridge" --server "$SERVER"
-"$GODOT" --path client ${GODOT_ARGS[@]+"${GODOT_ARGS[@]}"} -- ${ARGO:+--view=pocket} "$@"
+[ -n "$JOIN" ] && MENU_ARGS=(--join="$SERVER")
+"$GODOT" --path client ${GODOT_ARGS[@]+"${GODOT_ARGS[@]}"} -- ${ARGO:+--view=pocket} ${MENU_ARGS[@]+"${MENU_ARGS[@]}"} "$@"
