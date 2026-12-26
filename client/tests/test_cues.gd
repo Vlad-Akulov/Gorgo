@@ -61,6 +61,8 @@ func _run() -> void:
 		[THEBES, 1, ["goods_sold", 9, 1, -15], "bought goods at the Exchange for 15"],
 		[MERCHANTS, 3, ["goods_sold", 9, 1, -15], "from your warehouse: +15"],
 		[ATHENS, 4, ["goods_sold", 9, 1, -15], ""],
+		[SPARTA, 0, ["hit", 9, 0, -1], "The Palladium protects Athens"],
+		[SPARTA, 0, ["hit", 9, 0, 12], ""],
 	]
 	for c in cases:
 		net.me_faction = c[0]
@@ -119,5 +121,13 @@ func _run() -> void:
 		failed += 1
 		print("FAIL the held sales did not arrive as a total: \"%s\"" % hud.cue_text())
 
+	# The golden arrow: the Palladium in a city's hands, before a trade post, never while the Spartan has it.
+	var sites := load("res://scripts/sites.gd")
+	var post := [1, 4, 100.0, 100.0, 0, 0, 0]
+	var seek := func(state: int, side: int) -> String:
+		return str(sites.sought({"objectives": [post, [2, 2, 124.0, 45.0, 0, state, side]]}, 0, Vector2.ZERO).get("name", ""))
+	if seek.call(3, ATHENS) != "the Palladium" or seek.call(3, MERCHANTS) != "the Palladium" or seek.call(1, SPARTA) != "the nearest trade post" or seek.call(0, 0) != "the nearest trade post":
+		failed += 1
+		print("FAIL the arrow and the Palladium: %s / %s / %s" % [seek.call(3, ATHENS), seek.call(1, SPARTA), seek.call(0, 0)])
 	print("cues: %d cases, %d failed" % [cases.size(), failed])
 	quit(0 if failed == 0 else 1)

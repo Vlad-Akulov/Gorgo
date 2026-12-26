@@ -194,3 +194,35 @@ TEST(relic_in_athens_nobody_picks_their_carts_or_walls) {
         CHECK(it->second.target != yard->id);
     }
 }
+
+TEST(relic_athens_carts_say_they_are_warded_and_bleed_once_it_is_gone) {
+    Rig r;
+    r.spartan_takes_it();
+    r.hero().pos = r.sim.shop().pos;
+    CHECK(r.give(Faction::Athens) == CommandResult::Ok);
+    const uint32_t cart = r.sim.spawn_unit_for_tests(r.at, UnitKind::Trader, r.sim.map().start("sparta"));
+    r.sim.take_events();
+    r.sim.damage_unit_for_tests(cart, 5, r.sp);
+    CHECK_EQ(r.sim.units().at(cart).hp, stats_of(UnitKind::Trader).hp);
+    bool warded = false;
+    for (const Event& e : r.sim.take_events()) warded |= e.type == Event::Type::Hit && e.a == cart && e.b == r.sp && e.value == kHitWarded;
+    CHECK(warded);
+    // Lifted from their shrine by a Theban, the ward goes with it, before he has it home.
+    r.sim.spawn_unit_for_tests(r.th, UnitKind::Brute, r.sim.relic().pos);
+    r.run(r.sim.config().objectives.relic_take_s + 0.5);
+    CHECK(r.sim.relic().bearer != 0);
+    r.sim.damage_unit_for_tests(cart, 5, r.sp);
+    CHECK(r.sim.units().at(cart).hp < stats_of(UnitKind::Trader).hp);
+}
+
+TEST(relic_without_it_the_spartans_javelin_hurts_an_athenian_cart) {
+    Rig r;
+    const Vec2 at = r.hero().pos;
+    const uint32_t cart = r.sim.spawn_unit_for_tests(r.at, UnitKind::Trader, at + Vec2{8.0f, 0});
+    HeroInput in;
+    in.yaw = 0;  // +x
+    in.buttons = kBtnFire;
+    r.sim.set_hero_input(r.sp, in);
+    r.run(0.6);
+    CHECK(!r.sim.units().count(cart) || r.sim.units().at(cart).hp < stats_of(UnitKind::Trader).hp);
+}
