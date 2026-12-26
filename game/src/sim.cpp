@@ -675,10 +675,10 @@ void Sim::refresh_blocks() {
     std::vector<GameMap::Block> blocks;
     blocks.reserve(buildings_.size() + nodes_.size());
     for (const auto& [id, b] : buildings_) {
-        const Vec2 half = building_half(int(b.kind), b.owner < players_.size() && players_[b.owner].faction == Faction::Athens);
-        if (b.hp > 0 && half.x > 0) blocks.push_back({b.pos, half});
+        const bool athens = b.owner < players_.size() && players_[b.owner].faction == Faction::Athens;
+        if (b.hp > 0) GameMap::add_building_blocks(blocks, int(b.kind), athens, b.pos);
     }
-    for (const auto& [id, n] : nodes_) blocks.push_back({n.pos, kMineHalf});
+    for (const auto& [id, n] : nodes_) GameMap::add_building_blocks(blocks, 0, false, n.pos);
     map_->set_blocks(std::move(blocks));
 }
 
@@ -1177,7 +1177,9 @@ void Sim::damage_hero(Hero& h, int amount, int kleos_pct, bool armored, uint8_t 
         h.respawn_in = std::min(12.0f, kRespawnSeconds + 1.5f * float(h.deaths)) * respawn_mult(h.owner);  // slower each time
         h.vel = {};
         h.dash_left = 0;
-        add_kleos(Faction::Thebes, std::max(kKleosHeroKillMin, kKleosHeroKill - kKleosHeroKillStep * h.deaths) * std::clamp(kleos_pct, 0, 100) / 100,
+        // Paid to the side that struck him down. A death no player dealt (a beast, the server's monsters) stays Thebes'.
+        add_kleos(attacker < players_.size() ? players_[attacker].faction : Faction::Thebes,
+                  std::max(kKleosHeroKillMin, kKleosHeroKill - kKleosHeroKillStep * h.deaths) * std::clamp(kleos_pct, 0, 100) / 100,
                   {"the Spartan died", faction_of(h.owner)});
         ++h.deaths;
         if (config_.economy.scarce && h.owner < players_.size()) {  // whoever brings him down spills half of what he carries

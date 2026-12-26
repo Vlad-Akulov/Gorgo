@@ -156,7 +156,7 @@ private:
     std::map<uint32_t, std::set<uint32_t>> beacon_squads_;  // beacon id -> units sent to hold it
     std::set<uint32_t> dispatched_;  // Theban units already sent out
     // Spartan errands: the systems beyond fighting (shop, goods, shrines, beasts, relic, riddle, trade posts).
-    enum class Errand : uint8_t { None, Shop, Shrine, Beast, Relic, Stone, Post, Beacon, Star, Delve, Raid, Banner, Site };
+    enum class Errand : uint8_t { None, Shop, Shrine, Beast, Relic, Stone, Post, Beacon, Star, Delve, Raid, Banner, Site, Hunt };
     struct Plan { Errand kind = Errand::None; Vec2 pos; float reach = 3.0f; uint32_t id = 0; };
     Plan choose_errand(const Sim& sim, uint8_t player, const Hero& h) const;
     void shop_actions(Sim& sim, uint8_t player);
@@ -176,9 +176,11 @@ private:
     void task_workers(Sim& sim, uint8_t player);  // send builders to sites and put idle Workers to work
     void take_loan(Sim& sim, uint8_t player);
     void route_traders(Sim& sim, uint8_t player);  // give Traders their routes
-    void rivalry(Sim& sim, uint8_t player);        // war with the other city while it runs away with the match
-    double next_rivalry_ = 0;
-    bool at_war_ = false;
+    void rivalry(Sim& sim, uint8_t player);        // a city or Corinth turns on whichever of the other two runs away with the match
+    void war_party(Sim& sim, uint8_t player);      // and goes for what earns it: its Traders, then mines, then buildings
+    double next_rivalry_ = 0, next_war_ = 0;
+    Faction war_ = Faction::Spectator;             // whom it turned on (Spectator: nobody)
+    std::set<uint32_t> war_party_;
     float aim_error_ = 0;
     double aim_resample_ = 0;
 };

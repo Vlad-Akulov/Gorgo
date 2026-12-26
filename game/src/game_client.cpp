@@ -123,10 +123,9 @@ std::vector<GameMap::Block> solid_blocks(const WorldView& world) {
     constexpr uint8_t kAthensPlayer = 4;  // Athenian buildings carry the Theban side's tag (athens.cpp): tell them by owner
     std::vector<GameMap::Block> blocks;
     for (const auto& b : world.buildings) {
-        const Vec2 half = building_half(int(b.s.kind), b.s.owner == kAthensPlayer);
-        if (b.s.hp > 0 && half.x > 0) blocks.push_back({{from_cm(b.s.x_cm), from_cm(b.s.y_cm)}, half});
+        if (b.s.hp > 0) GameMap::add_building_blocks(blocks, int(b.s.kind), b.s.owner == kAthensPlayer, {from_cm(b.s.x_cm), from_cm(b.s.y_cm)});
     }
-    for (const auto& n : world.nodes) blocks.push_back({{from_cm(n.s.x_cm), from_cm(n.s.y_cm)}, kMineHalf});
+    for (const auto& n : world.nodes) GameMap::add_building_blocks(blocks, 0, false, {from_cm(n.s.x_cm), from_cm(n.s.y_cm)});
     return blocks;
 }
 

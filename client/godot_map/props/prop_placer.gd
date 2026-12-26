@@ -114,7 +114,12 @@ static func _ground_cover(m: MapData, out: Array) -> void:
 			if drift > 0.55 and _u(m.seed_value, tx, ty, 370) < 0.5:
 				var p2 := Vector2(tx + _u(m.seed_value, tx, ty, 371), ty + _u(m.seed_value, tx, ty, 372)) * m.tile_m
 				var shrub: String = COVER_SHRUB[_hash(m.seed_value, tx, ty, 373) % COVER_SHRUB.size()]
-				_add(m, out, shrub, p2, _u(m.seed_value, tx, ty, 374) * TAU, 0.9 + 0.6 * _u(m.seed_value, tx, ty, 375))
+				var yaw2 := _u(m.seed_value, tx, ty, 374) * TAU
+				var size2 := 0.9 + 0.6 * _u(m.seed_value, tx, ty, 375)
+				if SOLID.has(shrub):  # a bush stops a walker, so it is placed as carefully as a tree
+					_tree(m, out, shrub, p2, yaw2, size2)
+				else:
+					_add(m, out, shrub, p2, yaw2, size2)
 			if _u(m.seed_value, tx, ty, 380) < 0.03:
 				var p3 := Vector2(tx + _u(m.seed_value, tx, ty, 381), ty + _u(m.seed_value, tx, ty, 382)) * m.tile_m
 				_tree(m, out, LONE_TREES[_hash(m.seed_value, tx, ty, 383) % LONE_TREES.size()], p3, _u(m.seed_value, tx, ty, 384) * TAU, 0.9 + 0.4 * _u(m.seed_value, tx, ty, 385))
@@ -170,12 +175,14 @@ static func _clearance(m: MapData, p: Vector2, tx: int, ty: int) -> float:
 
 
 # ---- solid things ------------------------------------------------------------------------------------------------
-## What cannot be walked through on open ground: entity -> radius at scale 1 of the part at body height. The server
-## reads these circles from maps/<name>.solids.json (written by godot_map/export_solids.gd from this very list).
-const SOLID := {"cypress_flame": 1.0, "olive_mature": 0.35, "oak_small": 0.9, "oak_holm": 1.2, "pine_stone": 0.4,
-	"column_ruin": 0.5, "cover_low": 0.8, "athenian_house": 2.3, "watch_tower": 1.6}
+## What cannot be walked through on open ground: entity -> the room it takes at scale 1 when placed. The server reads
+## where they stand from maps/<name>.solids.json (written by godot_map/export_solids.gd from this very list) and knows
+## the shape of each from game/include/gorgo/game/shapes.inc. Grass and small plants are walked through.
+const SOLID := {"cypress_flame": 1.35, "olive_mature": 0.45, "oak_small": 0.9, "oak_holm": 1.2, "pine_stone": 0.5,
+	"column_ruin": 0.55, "cover_low": 1.1, "athenian_house": 2.9, "watch_tower": 1.9,
+	"shrub_lentisk": 0.75, "shrub_broom": 0.75, "shrub_myrtle_flowering": 0.55}
 const PORT_CLEAR_M := 24.0
-const UNIT_GAP := 1.3   # room between two solids for anything to pass
+const UNIT_GAP := 1.7   # room between two solids for anything to pass
 # Where default_maze_gates (maze_host.cpp) puts the doors on proto0, in tiles; a test there keeps them clear.
 const GATE_TILES := [Vector2(6.5, 24.5), Vector2(54.5, 37.5), Vector2(15.5, 18.5), Vector2(49.5, 16.5), Vector2(15.5, 47.5), Vector2(49.5, 47.5)]
 
@@ -185,7 +192,7 @@ static func solids(placements: Array) -> Array:
 	for p in placements:
 		if SOLID.has(p["entity"]):
 			var pos: Vector3 = p["pos"]
-			out.append([snappedf(pos.x, 0.01), snappedf(pos.z, 0.01), snappedf(float(SOLID[p["entity"]]) * float(p["scale"]), 0.01)])
+			out.append([p["entity"], snappedf(pos.x, 0.01), snappedf(pos.z, 0.01), snappedf(float(p["yaw"]), 0.001), snappedf(float(p["scale"]), 0.001)])
 	return out
 
 
