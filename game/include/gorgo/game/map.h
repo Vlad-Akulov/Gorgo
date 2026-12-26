@@ -46,13 +46,14 @@ struct Feature {
 };
 
 // What the models the client draws take up of the ground (shapes.inc): rounded boxes, round when both halves are 0.
+constexpr float kShotHeight = 2.5f;  // the most of a solid thing that stops a shot, in metres above the ground
 struct PropShape {
     std::string_view model;
-    float x, z, hx, hz, r;  // at scale 1, in the model's own frame
+    float x, z, hx, hz, r, h;  // at scale 1, in the model's own frame
 };
 struct BuildingPart {
     int kind, athens;  // kind 0 is the mine
-    float x, z, hx, hz;
+    float x, z, hx, hz, h;
 };
 // How far from its origin a prop of this model reaches at scale 1 (0 if it blocks nothing).
 float prop_reach(std::string_view model);
@@ -101,6 +102,7 @@ public:
         float radius = 0;
         Vec2 half{};
         float yaw = 0;  // as the client turns a model: about the up axis, radians
+        float top = kShotHeight;  // shots this high above the ground fly over it
     };
     // Is `p` on the timber dock that runs out from the port (where the map's port faces the sea)?
     bool on_dock(Vec2 p) const;
@@ -108,13 +110,14 @@ public:
     void add_solid(Solid s, Vec2 origin);  // `origin`: where the thing it is part of stands (it goes when that ground does)
     // Everything that blocks of one drawn model, at `pos`, turned and scaled as it is drawn.
     void add_prop(std::string_view model, Vec2 pos, float yaw, float scale);
-    // Is `p` inside one of them? Shots stop there.
-    bool in_solid(Vec2 p) const;
+    // Is `p` inside one of them? Given `above` (a shot's height over the ground), only things that reach higher count.
+    bool in_solid(Vec2 p, float above = 0) const;
     size_t solid_count() const { return solid_count_; }
     // Buildings and mines: boxes that come and go during a match (footprint() below), replaced as a whole.
     struct Block {
         Vec2 pos, half;
         bool shot = false;  // stops shots too (buildings do not: they are hit)
+        float top = kShotHeight;  // as Solid's
     };
     void set_blocks(std::vector<Block> blocks);  // what has been built this tick, on top of what the map itself has
     const std::vector<Block>& fixed_blocks() const { return fixed_blocks_; }  // the map's own, which never come down

@@ -38,7 +38,6 @@ Vec2 dir_of(float a) { return {std::cos(a), std::sin(a)}; }
 float dot2(Vec2 a, Vec2 b) { return a.x * b.x + a.y * b.y; }
 float unit_height(float radius) { return radius * 3.6f + 0.65f; }  // a little over the model's head
 float unit_height(UnitKind k) { return k == UnitKind::Ballista ? 1.5f : unit_height(stats_of(k).radius); }  // the ballista is long and low
-constexpr float kTrunkHeight = 2.5f;
 float segment_distance(Vec2 p, Vec2 a, Vec2 b) {
     const Vec2 ab = b - a;
     const float l2 = dot2(ab, ab);
@@ -459,7 +458,7 @@ void Sim::tick_projectiles(float dt) {
                 break;
             }
             if (p.z < map_->blocker_height_tile(map_->tile_of(p.pos.x), map_->tile_of(p.pos.y)) ||
-                (p.z - map_->ground_height(p.pos) < kTrunkHeight && map_->in_solid(p.pos))) {
+                map_->in_solid(p.pos, p.z - map_->ground_height(p.pos))) {
                 done = true, what = 1;
                 break;
             }

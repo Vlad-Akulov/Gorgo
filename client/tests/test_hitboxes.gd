@@ -5,6 +5,8 @@ extends SceneTree
 
 const UNDER := 0.25  # metres a drawn thing may stick out of what blocks
 const OVER := 0.25   # metres a shape may reach past the drawing
+const TALL := 2.5    # combat.cpp's kShotHeight: no shape stops a shot higher than this
+const OFF := 0.25    # metres the height in shapes.inc may differ from the drawn one
 ## Where the pieces are too many for boxes to follow: metres allowed instead of UNDER.
 const LOOSE := {"b6": 0.55, "exchange": 0.45}
 ## Building kind, owner tag (1 Thebes, 4 Athens) for each set of PART rows. Kind 0 is the mine.
@@ -22,9 +24,9 @@ func _initialize() -> void:
 			var f := line.trim_prefix("SHAPE(").trim_suffix(")").split(",")
 			var name := f[0].strip_edges().trim_prefix("\"").trim_suffix("\"")
 			shapes.get_or_add(name, []).append(_numbers(f.slice(1)))
-		elif line.begins_with("PART("):
-			var n := _numbers(line.trim_prefix("PART(").trim_suffix(")").split(","))
-			parts.get_or_add([int(n[0]), int(n[1])], []).append(n.slice(2) + [0.0])
+		elif line.begins_with("PART(") or line.begins_with("FIXTURE("):
+			var n := _numbers(line.get_slice("(", 1).trim_suffix(")").split(","))
+			parts.get_or_add([int(n[0]), int(n[1])], []).append(n.slice(2, 6) + [0.0] + n.slice(6))
 	_check(shapes.size() >= 12 and parts.size() >= 12, "shapes.inc was read")
 	for name in PropPlacer.SOLID:
 		_check(shapes.has(name), "%s is solid and has a shape" % name)
@@ -82,6 +84,13 @@ func _compare(name: String, node: Node3D, scale: float, rows: Array, high: float
 	var holder := Node3D.new()
 	holder.add_child(node)
 	var cells := Footprint.of(holder, Footprint.LOW, high)
+	# A shot is stopped only as high as the thing is drawn: the last number of a SHAPE or FIXTURE row.
+	var shot_rows := rows.filter(func(r: Array) -> bool: return r.size() > 5)
+	if not shot_rows.is_empty():
+		var tops := Footprint.tops(holder, TALL)
+		for r in shot_rows:
+			var drawn := Footprint.height_in(tops, r)
+			_check(absf(drawn - float(r[5])) <= OFF, "%s: stops shots up to %.1f m but is drawn to %.1f m, near (%.2f, %.2f)" % [name, r[5], drawn, r[0], r[1]])
 	holder.free()
 	var under := 0.0
 	var at := Vector2.ZERO
