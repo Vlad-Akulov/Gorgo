@@ -488,7 +488,7 @@ The Gods can offer a seat a boon with a vow. All numbers are guesses (`GodConfig
 - **Wire**: objective row kind 9 `[id, 9, target_player, deal_id, time_left_pct, vow_running, kleos_earned]` (the position carries the player and deal ids). Godot: `scripts/deal_popup.gd` on the first-person and strategy views (Y accepts, N refuses, the popup says what the deal does and what breaking it costs), five buttons and a status line on the Gods panel. The Gods bot offers the side that is behind a deal when it has 90 Devotion.
 - Tests: `test_deals.cpp`.
 
-## The Giant and the whispers (more Gods powers)
+## The Giant (now Typhon, docs/features/typhon.md) and the whispers
 
 All numbers are guesses (`GodConfig` giant_*, whisper_*).
 

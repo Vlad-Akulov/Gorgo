@@ -22,6 +22,7 @@ add_library(gorgo_game
     src/monster_moves.cpp
     src/objectives.cpp
     src/gods.cpp
+    src/typhon.cpp
   src/god_pacts.cpp
     src/terraform.cpp
     src/below.cpp

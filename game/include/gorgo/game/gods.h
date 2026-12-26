@@ -93,6 +93,14 @@ struct GodConfig {
     float giant_stomp_s = 0.6f;
     float giant_radius = 4.5f;
     int giant_unit_damage = 150, giant_building_damage = 100, giant_hero_damage = 60;
+    // He is Typhon (typhon.cpp): every attack is gathered in plain sight first. All guesses.
+    float typhon_stomp_wind = 0.5f, typhon_brood_wind = 1.2f, typhon_rock_wind = 1.8f, typhon_rock_flight = 1.0f;
+    float typhon_brood_every = 7.0f, typhon_rock_every = 9.0f;
+    float typhon_reach = 55.0f;         // how far off he throws at his quarry
+    int brood_count = 4, brood_max = 8;
+    float brood_speed = 15.0f;          // the hero runs 12
+    float brood_life_s = 8.0f;
+    int brood_hero_damage = 10, brood_unit_damage = 25;
     // Cast below (docs/features/cast-below.md): after a longer warning, everyone in the ring falls into the Labyrinth.
     float cast_warn_s = 4.0f;
     float cast_radius = 6.0f;

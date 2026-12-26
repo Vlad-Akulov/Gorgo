@@ -504,7 +504,7 @@ TEST(gods_every_harmful_blow_reaches_every_side_and_the_beasts) {
         c.guard = r.sim.spawn_unit(r.mc, UnitKind::Guard, r.spot), c.caravan = r.sim.spawn_unit(r.mc, UnitKind::Trader, r.spot);
         CHECK(r.sim.teleport_hero(r.hero, r.spot));
         const int t = r.hp(c.theban), a = r.hp(c.athenian), g = r.hp(c.guard), v = r.hp(c.caravan), b = r.beast_hp(c.beast), h = r.hero_hp();
-        run(r.sim, 0.1);
+        run(r.sim, power == Power::GiantCrush ? 0.1 + r.sim.config().gods.typhon_stomp_wind : 0.1);  // (his foot is raised first)
         const bool all = r.hp(c.theban) < t && r.hp(c.athenian) < a && r.hp(c.guard) < g && r.hp(c.caravan) < v && r.beast_hp(c.beast) < b && r.hero_hp() < h;
         if (!all) std::printf("      power %d: theban %d>%d athenian %d>%d guard %d>%d caravan %d>%d beast %d>%d hero %d>%d\n", int(power), t,
                               r.hp(c.theban), a, r.hp(c.athenian), g, r.hp(c.guard), v, r.hp(c.caravan), b, r.beast_hp(c.beast), h, r.hero_hp());
@@ -840,4 +840,30 @@ TEST(gods_spare_last_place_and_the_badly_behind_on_the_score_that_was_reported) 
     CHECK(sim.far_behind(Faction::Athens));
     CHECK(!sim.far_behind(Faction::Merchants));
     CHECK(!sim.far_behind(Faction::Sparta));
+}
+
+TEST(typhon_throws_runners_that_die_to_one_hit_and_mountains_that_stay) {
+    AllSides r;
+    r.give(1000);
+    const Vec2 where = r.sim.heroes().at(r.hero).pos + Vec2{40.0f, 0};
+    const uint32_t id = r.sim.spawn_unit(r.th, UnitKind::Brute, where);
+    CHECK(r.cast(Power::GiantHunt, r.sim.units().at(id).pos) == CommandResult::Ok);
+    int brood = 0;
+    float wound = 0;
+    bool raised = false;
+    for (int i = 0; i < int((r.sim.config().gods.giant_warn_s + 25.0f) * r.sim.config().tick_hz); ++i) {
+        r.sim.tick();
+        for (const auto& [bid, b] : r.sim.beasts()) {
+            if (!b.brood) continue;
+            ++brood;
+            CHECK(b.hp <= 10);
+        }
+        for (const Sim::Giant& gt : r.sim.giants())
+            if (gt.act == kTyphonRock) wound += 1.0f / float(r.sim.config().tick_hz);
+        for (const Sim::TileEdit& e : r.sim.tile_edits()) raised |= e.code == r.sim.map().terrain_code("mountain");
+        for (const auto& [uid, u] : r.sim.units()) CHECK(r.sim.map().walkable(u.pos));  // nobody is buried
+    }
+    CHECK(brood > 0);
+    CHECK(wound >= 1.5f);  // the mountain was seen being gathered
+    CHECK(raised);
 }
