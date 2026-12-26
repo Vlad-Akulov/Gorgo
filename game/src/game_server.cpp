@@ -469,15 +469,15 @@ void GameServer::publish() {
     // reserved[1] = 1 while it chases. Relic: see below.
     // Stone: progress = its number 1..3, reserved[0] = 1 when lit, reserved[1] = 1 while the riddle rests.
     for (const auto& [id, b] : sim_->beasts()) {
-        const uint8_t shown = b.restless ? kWireShade : b.kind;
+        static_assert(kWireShade == kShade);
         NodeState s;
         s.x_cm = to_cm(b.pos.x), s.y_cm = to_cm(b.pos.y);
         s.owner = kObjBeast;
         const int whole_hp = b.restless ? config_.sim.world_events.dead_hp : int(float(config_.sim.objectives.beast_hp) * beast_kind(b.kind).hp);
         s.progress = uint8_t(std::clamp(b.hp * 100 / std::max(1, whole_hp), 0, 100));
         // reserved[0]: 1 = dead, 2 = its jaws have just closed (the client lunges), 4|8 = a flier's height level, high four bits = a kind past the Hydra
-        s.reserved[0] = uint8_t(int(b.hp <= 0) | (b.hp > 0 && b.bite_cd > config_.sim.objectives.beast_bite_period - 0.35f ? 2 : 0) | (shown > kHydra ? shown << 4 : 0) | ((b.alt & 3) << 2));
-        s.reserved[1] = uint8_t(int(b.chasing) | ((int(shown) & 3) << 1) | (b.windup > 0 ? 8 : 0) | ((b.kind == kHarpy ? b.loot_drachma + b.loot_pelts > 0 : b.winded > 0) ? 16 : 0) | (b.burn > 0 ? 32 : 0) | (b.chill > 0 ? 64 : 0));
+        s.reserved[0] = uint8_t(int(b.hp <= 0) | (b.hp > 0 && b.bite_cd > config_.sim.objectives.beast_bite_period - 0.35f ? 2 : 0) | (b.kind > kHydra ? b.kind << 4 : 0) | ((b.alt & 3) << 2));
+        s.reserved[1] = uint8_t(int(b.chasing) | ((int(b.kind) & 3) << 1) | (b.windup > 0 ? 8 : 0) | ((b.kind == kHarpy ? b.loot_drachma + b.loot_pelts > 0 : b.winded > 0) ? 16 : 0) | (b.burn > 0 ? 32 : 0) | (b.chill > 0 ? 64 : 0));
         if (b.kind == kHydra)  // bit 128 marks it (the kind bits hold 0 to 3); 16 = stumps open
             s.reserved[1] = uint8_t(128 | int(b.chasing) | (std::any_of(std::begin(b.heads), std::end(b.heads), [](const HydraHead& h) { return h.windup > 0; }) ? 8 : 0) | (b.regrow > 0 ? 16 : 0) | (b.burn > 0 ? 32 : 0) | (b.chill > 0 ? 64 : 0));
         if (b.kind == kHydra)  // no flight and no other kind to tell: bits 4 to 252 hold which way its body is turned, in 64ths of a turn

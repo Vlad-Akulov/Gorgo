@@ -490,7 +490,7 @@ void Sim::raise_dead() {
     for (const Vec2 at : spots) {
         Beast b;
         b.id = new_id();
-        b.kind = kSpartos;
+        b.kind = kShade;  // not the Labyrinth's Spartos, which never comes above ground
         b.home = b.pos = map_->nearest_walkable(at);
         b.hp = c.dead_hp;
         b.summoned = b.feast = b.restless = b.risen = true;

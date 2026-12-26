@@ -531,3 +531,23 @@ TEST(objectives_a_cyclops_grown_from_a_soldier_is_hit_as_wide_as_it_is_drawn) {
         CHECK_EQ(r.sim.units().at(id).hp < hp, giant);
     }
 }
+
+TEST(objectives_a_monster_turns_on_whoever_is_right_beside_it_even_in_town) {
+    for (const float off : {5.0f, 11.0f}) {
+        SimConfig c;
+        c.objectives.beast_peace_s = 0;
+        Rig r(c);
+        CHECK(r.sim.teleport_hero(r.hero, {10.0f, 10.0f}));
+        Building house;
+        house.id = 9000;
+        house.owner = 1;
+        house.faction = Faction::Thebes;
+        house.pos = {60.0f, 60.0f};
+        house.hp = 100;
+        r.sim.add_building_for_tests(house);
+        const uint32_t unit = r.sim.spawn_unit_for_tests(1, UnitKind::Worker, {66.0f, 60.0f});
+        const uint32_t beast = r.sim.add_maze_beast({66.0f + off, 60.0f}, 2);
+        run(r.sim, 0.2);
+        CHECK_EQ(r.sim.beasts().at(beast).chasing, off < 8.0f);
+    }
+}

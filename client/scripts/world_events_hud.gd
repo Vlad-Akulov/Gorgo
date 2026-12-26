@@ -33,7 +33,7 @@ const WHAT := {
 	14: "Poseidon splits the land: when the time runs out the marked ground becomes river, for the rest of the match. Cross at the fords.",
 	15: "Circe has poisoned the wells: ten seconds after this began, everyone becomes a pig for twenty seconds and monsters close in to feed. Pigs cannot fight or work, only run.",
 	16: "Athena's curse, the Gorgon, is waking. When the eye above opens, whatever is moving turns to stone.",
-	17: "Hades lets the dead back to where they fell. Bones show the places; in twelve seconds their shades rise and hunt the living for a minute.",
+	17: "Hades lets the dead back to where they fell. Shadows stir at the places; in twelve seconds their shades rise and hunt the living for a minute.",
 	18: "Dionysus pours for everyone: in ten seconds all are drunk for forty-five, staggering and swinging at whoever stands beside them, friend or foe.",
 	19: "Fire has been stolen: in ten seconds the woods catch. It spreads, sparks fly near your people, and what burns is bare for the rest of the match.",
 	20: "The north wind is coming: in twelve seconds, whoever is away from a building or a shrine freezes, for a minute.",
