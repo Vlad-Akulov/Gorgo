@@ -33,6 +33,17 @@ static func stride(body: Node3D, moved: float) -> void:
 	body.rotation.z = sin(phase) * 0.07
 
 
+## Whether a unit's row differs from the one it was last made up from in nothing but where it stands and faces: then a
+## view need only move it, which for a big army is most of the work saved every frame.
+static func only_moved(was: Array, row: Array) -> bool:
+	if was.size() != row.size():
+		return false
+	for i in row.size():
+		if i != 1 and i != 2 and i != 4 and was[i] != row[i]:  # x, y, heading
+			return false
+	return true
+
+
 ## Call once per frame per unit. `order` is the snapshot's order, `hp` its current health.
 static func drive(e: Dictionary, dt: float, order: int, hp: int, working := false) -> void:
 	var anim: UnitAnim = e.get("anim")

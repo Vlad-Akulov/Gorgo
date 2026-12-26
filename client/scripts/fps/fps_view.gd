@@ -64,6 +64,8 @@ var _arrow: GoldenArrow
 var _arrow_asked := false
 var _pig := false
 var _drunk := false
+const Crowd := preload("res://scripts/crowd.gd")
+var _crowd := Crowd.new()  # draws the units many at a time
 var _entities: Dictionary = {}  # id -> {"node": Node3D, "target": Vector3, "yaw": float, "bar": MeshInstance3D, "max_hp": int}
 var _fx: Array = []             # {"node", "ttl", "life", "vel", "grow"}
 var _yaw := 0.0
@@ -144,6 +146,7 @@ var _last_dead := false
 
 
 func _ready() -> void:
+	add_child(_crowd)
 	var god_fx := GodFx.new()  # omens and strikes
 	_god_fx = god_fx
 	god_fx.setup(_gy, true)
@@ -883,8 +886,16 @@ func _on_world() -> void:
 	if _args.has("noents"):
 		w = {}
 	var seen: Dictionary = {}
+	var swine := Circe.active(w)
 	for u in w.get("units", []):
 		var id := int(u[0])
+		var known: Dictionary = _entities.get(id, {})
+		# (Not while its health bar is up, which follows the camera, nor turning to stone or back from a pig.)
+		if not swine and known.has("row") and not known.get("swine", false) and UnitMotion.only_moved(known["row"], u) and not (known["bar"] as Node3D).visible and (int(u[7]) & Gorgon.ORDER_STONE) == 0:
+			known["target"] = Vector3(float(u[1]), _gy(float(u[1]), float(u[2])), float(u[2]))
+			known["yaw"] = _ground_yaw(float(u[4]))
+			seen[id] = true
+			continue
 		var kind := int(u[5])
 		var owner := int(u[8])
 		var giant := (int(u[7]) & 0x08) != 0  # schema.h kOrderGiant: a Cyclops
@@ -895,7 +906,9 @@ func _on_world() -> void:
 			Models.dress_unit(model, kind, owner)  # (after: rigging the legs cuts new meshes)
 			return anim)
 		e["anim"] = e["node"]
-		Circe.dress(e["node"], [(e["node"] as Node3D).get_child(0)], Circe.active(w) and float(u[1]) < 2048.0, Circe.band(owner))
+		e["row"] = u
+		e["swine"] = swine
+		Circe.dress(e["node"], [(e["node"] as Node3D).get_child(0)], swine and float(u[1]) < 2048.0, Circe.band(owner))
 		Gorgon.petrify((e["node"] as Node3D).get_child(0), (int(u[7]) & Gorgon.ORDER_STONE) != 0)
 		Gorgon.sicken((e["node"] as Node3D).get_child(0), u.size() > 9 and int(u[9]) != 0)
 		Shade.dress((e["node"] as Node3D).get_child(0), u.size() > 10 and int(u[10]) != 0)
@@ -1110,6 +1123,9 @@ func _ensure(id: int, tag: String, make: Callable) -> Dictionary:
 		(_entities[id]["node"] as Node3D).queue_free()
 	var node: Node3D = make.call()
 	add_child(node)
+	if tag.begins_with("unit"):  # (the body only: the health bar below draws itself)
+		for child: Node3D in node.get_children():
+			_crowd.add(child)
 	# A dark backing at full width and the health left on top of it. The billboard ignores node scale, so the
 	# health is shown by resizing the quad itself (_set_bar).
 	var bar := _bar_quad(Color(0.08, 0.05, 0.05), 10)
@@ -1948,7 +1964,9 @@ func _process(dt: float) -> void:
 		var e: Dictionary = _entities[id]
 		var node := e["node"] as Node3D
 		var from := node.position
-		node.position = node.position.lerp(e["target"], k)
+		# (Writing a node's place, even the same one, has the engine redo everything under it: not for one standing still.)
+		if not node.position.is_equal_approx(e["target"]):
+			node.position = node.position.lerp(e["target"], k)
 		if e.get("tag", "") == "giant" and node.get_child_count() > 1:  # it has no heading of its own: face where it walks
 			var step: Vector3 = node.position - from
 			if Vector2(step.x, step.z).length() > 0.005:
@@ -1959,7 +1977,8 @@ func _process(dt: float) -> void:
 			e["walked"] = float(e.get("walked", 0.0)) + went
 			e["gait"] = move_toward(float(e.get("gait", 0.0)), 1.0 if went > 0.4 * dt else 0.0, dt * 5.0)
 			LegRig.trot(node.get_meta("legs"), e["walked"], e["gait"])
-		node.rotation.y = lerp_angle(node.rotation.y, e["yaw"], k)
+		if absf(angle_difference(node.rotation.y, e["yaw"])) > 0.001:
+			node.rotation.y = lerp_angle(node.rotation.y, e["yaw"], k)
 		if e.has("flash_until") or e.has("burning"):
 			_flash_body(e, Time.get_ticks_msec() < int(e.get("flash_until", 0)))
 		if e.has("winding"):  # gathering itself: it draws up tall, leaning back and shaking, then springs
@@ -1972,12 +1991,18 @@ func _process(dt: float) -> void:
 				lunge = sin(PI * clampf(float(e["bite_t"]) / 0.35, 0.0, 1.0))
 			node.set_meta("lunge", lunge)  # the Hydra strikes with its necks (hydra_rig.gd)
 			node.set_meta("rear", e["rear"])
-			node.rotation.x = 0.4 * float(e["rear"]) + 0.3 * flinch - (0.0 if bool(e.get("rigged", false)) else 0.35 * lunge)  # (head-on a lean barely shows: height and shake do the telling)
+			var lean := 0.4 * float(e["rear"]) + 0.3 * flinch - (0.0 if bool(e.get("rigged", false)) else 0.35 * lunge)  # (head-on a lean barely shows: height and shake do the telling)
+			if not is_equal_approx(node.rotation.x, lean):
+				node.rotation.x = lean
 			if not e.has("tall"):
 				e["tall"] = node.scale.y
-			node.scale.y = float(e["tall"]) * (1.0 + 0.22 * float(e["rear"]))
+			var tall := float(e["tall"]) * (1.0 + 0.22 * float(e["rear"]))
+			if not is_equal_approx(node.scale.y, tall):
+				node.scale.y = tall
 			var shake := sin(Time.get_ticks_msec() * 0.045) * 0.09 * float(e["rear"])
-			node.rotation.z = shake + (0.3 if e.get("winded", false) else 0.0)  # winded: listing, spent
+			var list := shake + (0.3 if e.get("winded", false) else 0.0)  # winded: listing, spent
+			if not is_equal_approx(node.rotation.z, list):
+				node.rotation.z = list
 		if e.has("span"):
 			_lie_on_slope(e, node, dt)
 		if e.has("roll_t"):

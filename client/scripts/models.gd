@@ -782,6 +782,8 @@ static func dress_unit(node: Node3D, kind: int, owner: int) -> void:
 	elif kind == 7 and owner == MERCHANT_PLAYER:  # a caravan: its pennant shows over heads and roofs
 		_pennant(node, side, Vector3(0.42, 0.7, 1.0), 3.0)
 
+static var _painted := {}
+
 ## Every model names its cloth "<entity>_primary"; the trim and skin keep their own colours.
 static func _paint_primary(node: Node3D, color: Color) -> void:
 	for m in node.find_children("*", "MeshInstance3D", true, false):
@@ -791,9 +793,12 @@ static func _paint_primary(node: Node3D, color: Color) -> void:
 		for s in mi.mesh.get_surface_count():
 			var base := mi.get_active_material(s) as StandardMaterial3D
 			if base != null and base.resource_name.ends_with("_primary"):
-				var c := base.duplicate() as StandardMaterial3D
-				c.albedo_color = color
-				mi.set_surface_override_material(s, c)
+				var key := [base, color]  # one paint pot for all who wear it, so they can be drawn together (crowd.gd)
+				if not _painted.has(key):
+					var c := base.duplicate() as StandardMaterial3D
+					c.albedo_color = color
+					_painted[key] = c
+				mi.set_surface_override_material(s, _painted[key])
 
 static func _pennant(node: Node3D, color: Color, foot: Vector3, height: float) -> void:
 	var pole := MeshInstance3D.new()
