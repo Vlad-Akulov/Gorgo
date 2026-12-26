@@ -931,3 +931,40 @@ TEST(zeus_javelins_strike_in_the_labyrinth_too) {
     CHECK(throw_one().first);
     CHECK(t.sim.beasts().at(id).hp < hp);
 }
+
+// The Labyrinth's skeletons stay below: nothing that puts a monster above ground may make one.
+TEST(no_labyrinth_beast_is_ever_above_ground) {
+    Sim sim(load_map(), SimConfig{});
+    sim.add_player(Faction::Sparta, "s", false);
+    const uint8_t th = sim.add_player(Faction::Thebes, "t", false);
+    sim.begin_match();
+    const MazeHost host{1, 0, true};
+    sim.set_maze(host.map(), {});
+    for (int i = 0; i < 6; ++i) sim.spawn_unit_for_tests(th, UnitKind::Runner, sim.map().start("thebes") + Vec2{float(i) * 2.0f, 6.0f});
+    const auto check = [&] {
+        int above = 0;
+        for (const auto& [id, b] : sim.beasts())
+            if (!in_maze(b.pos)) {
+                ++above;
+                CHECK(b.kind != kSpartos);
+            }
+        return above;
+    };
+    check();
+    for (const WorldEventKind kind : {WorldEventKind::RestlessDead, WorldEventKind::CirceDraught}) {
+        const int before = check();
+        sim.start_world_event(kind);
+        for (int i = 0; i < 60 * 20; ++i) sim.tick();
+        CHECK(check() > before);
+        for (int i = 0; i < 60 * 100; ++i) sim.tick();
+    }
+    for (int i = 0; i < 40; ++i) sim.summon_beast_for_tests(sim.map().start("athens"));
+    check();
+    for (int round = 0; round < 6; ++round) {  // and whatever the roaming ones come back as
+        std::vector<uint32_t> ids;
+        for (const auto& [id, b] : sim.beasts()) ids.push_back(id);
+        for (const uint32_t id : ids) sim.hit_beast_for_tests(id, 100000, 0);
+        for (int i = 0, n = int(sim.config().objectives.beast_respawn_s * 60) + 120; i < n; ++i) sim.tick();
+        check();
+    }
+}

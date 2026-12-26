@@ -11,6 +11,7 @@ namespace gorgo::game {
 using namespace tuning;
 
 namespace {
+constexpr float kRightBeside = 8.0f;  // a monster turns on anyone this close, wherever they stand
 constexpr float kSettledRadius = 30.0f;
 constexpr float kWorkedRadius = 15.0f;
 constexpr float kStartClear = 70.0f;     // a beast never appears this near a side's starting ground
@@ -242,8 +243,10 @@ void Sim::tick_objectives(float dt) {
         Unit* meat = nullptr;
         for (auto& [uid, u] : units_) {
             if (in_maze(u.pos) != below || u.hp <= 0 || favoured(u.owner, Favour::Artemis) || fire_wards(u) || untouchable(u)) continue;
-            if (!below && (settled(u.pos) || (free && config_.match_seconds - seconds_left_ < c.beast_peace_s))) continue;  // the cities get their start in peace
+            if (!below && free && config_.match_seconds - seconds_left_ < c.beast_peace_s) continue;  // the cities get their start in peace
             const float d = distance(u.pos, b.pos);
+            // It does not come looking among buildings and mines, but whoever is right beside it there is fair game.
+            if (!below && d > kRightBeside && settled(u.pos)) continue;
             if (below && d > 0.1f && sight(b.pos, (u.pos - b.pos) * (1.0f / d), d) < d - 0.1f) continue;
             if (unroused(u.owner, u.pos, d)) continue;
             if (d < best && (free || distance(u.pos, b.home) < leash)) best = d, meat = &u, prey = nullptr;
