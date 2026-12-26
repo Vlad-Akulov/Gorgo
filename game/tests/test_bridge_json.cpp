@@ -42,7 +42,7 @@ TEST(bridge_world_json_is_valid_json_with_the_right_numbers) {
     CHECK_EQ(j->find("me")->find("pop_cap")->as_int().value(), 80);
     CHECK_EQ(j->find("match")->find("left")->as_int().value(), 540);
     const auto& unit = (*j->find("units")->as_array())[0].as_array();
-    CHECK(unit && unit->size() == 11);
+    CHECK(unit && unit->size() == 12);
     CHECK_EQ((*unit)[0].as_int().value(), 9);
     CHECK(std::fabs(*(*unit)[1].as_number() - 123.45) < 1e-6);
     CHECK(std::fabs(*(*unit)[2].as_number() + 0.5) < 1e-6);
@@ -231,6 +231,8 @@ TEST(bridge_and_wire_carry_every_order_a_player_can_give) {
         carry(std::string(R"({"type":")") + type + R"(","units":[3],"x":1,"y":2,"then":1})");
     }
     carry(R"({"type":"stop","units":)" + units + "}");
+    carry(R"({"type":"hold","units":)" + units + "}");
+    carry(R"({"type":"defend","units":[3],"x":500.5,"y":499})");
     carry(R"({"type":"disband","units":[3]})");
     carry(R"({"type":"escort","units":[3],"id":900000})");
     carry(R"({"type":"loot"})");
@@ -262,10 +264,10 @@ TEST(bridge_and_wire_carry_every_order_a_player_can_give) {
     CHECK_EQ(wrong_blade, 0);
     if (lost) std::fprintf(stderr, "      %d of %d orders lost, the first: %s\n", lost, sent, first_lost.c_str());
     CHECK_EQ(lost, 0);
-    // All fourteen kinds of order went through. A new one needs its line above: this fails until the list here grows too.
-    CHECK_EQ(seen.size(), size_t(14));
+    // All sixteen kinds of order went through. A new one needs its line above: this fails until the list here grows too.
+    CHECK_EQ(seen.size(), size_t(16));
     Command beyond;
-    beyond.type = Command::Type(15);
+    beyond.type = Command::Type(17);
     CHECK(!decode_command(encode_command(beyond)).has_value());
 }
 

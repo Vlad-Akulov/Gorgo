@@ -200,8 +200,8 @@ std::string world_json(const WorldView& w, const std::optional<PredictedHero>& l
         const UnitState& v = u.s;
         if (!first) s += ',';
         first = false;
-        put(s, "[%u,%s,%s,%u,%s,%u,%u,%u,%u,%u,%u]", u.id, metres(v.x_cm).c_str(), metres(v.y_cm).c_str(), v.hp, fnum(double(v.heading) * kTwoPi / 256.0).c_str(), v.kind,
-            v.flags, v.order, v.owner, unsigned((v.faction & kUnitSickBit) != 0), unsigned((v.faction & kUnitShadeBit) != 0));
+        put(s, "[%u,%s,%s,%u,%s,%u,%u,%u,%u,%u,%u,%u]", u.id, metres(v.x_cm).c_str(), metres(v.y_cm).c_str(), v.hp, fnum(double(v.heading) * kTwoPi / 256.0).c_str(), v.kind,
+            v.flags, v.order, v.owner, unsigned((v.faction & kUnitSickBit) != 0), unsigned((v.faction & kUnitShadeBit) != 0), unsigned((v.faction >> kUnitPostureShift) & 3));
     }
     s += "],\"heroes\":[";
     first = true;
@@ -393,6 +393,8 @@ std::optional<Command> parse_command(const Json& j) {
     if (ty == "move") c.type = Command::Type::Move;
     else if (ty == "attack_move") c.type = Command::Type::AttackMove;
     else if (ty == "stop") c.type = Command::Type::Stop;
+    else if (ty == "hold") c.type = Command::Type::Hold;
+    else if (ty == "defend") c.type = Command::Type::Defend;
     else if (ty == "disband") c.type = Command::Type::Disband;
     else if (ty == "escort") c.type = Command::Type::Escort;
     else if (ty == "rally") c.type = Command::Type::Rally;
@@ -492,7 +494,7 @@ std::optional<Command> parse_command(const Json& j) {
         auto cart = int_in(j, "id", 1, 0xFFFFFFFFLL);
         if (!cart) return std::nullopt;
         c.building = uint32_t(*cart);
-    } else if (c.type != Command::Type::Stop && c.type != Command::Type::Disband) {
+    } else if (c.type != Command::Type::Stop && c.type != Command::Type::Disband && c.type != Command::Type::Hold) {
         auto x = num_in(j, "x"), y = num_in(j, "y");
         if (!x || !y) return std::nullopt;
         c.target = {float(*x), float(*y)};

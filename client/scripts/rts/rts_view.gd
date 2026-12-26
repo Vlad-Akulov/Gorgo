@@ -93,6 +93,7 @@ var raid_ms := -100000
 var _told_escort := false  # said once, the first time a Trader is hit
 const RAID_QUIET_MS := 8000   # one warning per fight, not one per blow
 var attack_armed := false
+var defend_armed := false  # D was pressed: the next click is the spot to guard
 var _double_click := false  # the press that began this click was the second of a pair
 var drag_active := false
 var drag_from := Vector2.ZERO
@@ -568,6 +569,7 @@ func _on_new_match() -> void:
 	_trade_marks.clear()
 	cancel_build()
 	attack_armed = false
+	defend_armed = false
 	drag_active = false
 	raid_ms = -100000
 	_clear_sighting()
@@ -655,6 +657,7 @@ func _on_world(w) -> void:
 		_set_state(e, Vector3(float(row[1]), _gy(float(row[1]), float(row[2])), float(row[2])), float(row[4]), int(row[3]), Models.UNIT_HP[kind - 1] * (5 if giant else 1), int(row[6]))
 		e["strike"] = (int(row[6]) & 0x08) != 0  # schema.h kFlagStrike
 		var precious := Models.precious(int(row[7]))
+		e["posture"] = int(row[11]) if row.size() > 11 else 0  # 0 guard, 1 hold, 2 defend (schema.h)
 		var order := int(row[7]) & 0x07  # 4: standing, but a Worker with a job or a Trader with a route
 		# One sent at something out of its reach has the attack order and strikes at nothing: only a unit that the
 		# server says is landing blows (schema.h kFlagAttacking) is seen to thrust.
@@ -1285,6 +1288,7 @@ func start_build(kind: int = 2) -> void:
 	build_kind = kind
 	build_mode = true
 	attack_armed = false
+	defend_armed = false
 	if _build_ghost != null and int(_build_ghost.get_meta("kind", -1)) != build_kind:  # the ghost is the thing being placed
 		_build_ghost.queue_free()
 		_build_ghost = null
@@ -2359,9 +2363,10 @@ func _unhandled_input(ev: InputEvent) -> void:
 		return
 	if ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode == KEY_ESCAPE:
 		# Esc: close help, else cancel what is active, else open help
-		if build_mode or attack_armed or not selected.is_empty() or selected_field != 0 or not inspected.is_empty():
+		if build_mode or attack_armed or defend_armed or not selected.is_empty() or selected_field != 0 or not inspected.is_empty():
 			cancel_build()
 			attack_armed = false
+			defend_armed = false
 			selected.clear()
 			selected_field = 0
 			inspected = {}
@@ -2392,9 +2397,13 @@ func _unhandled_input(ev: InputEvent) -> void:
 				drag_active = false
 				drag_to = mb.position  # the release position is authoritative (a fast drag may have no motion event in between)
 				var r := drag_rect()
-				if attack_armed and r.size.length() < 6:
+				if defend_armed and r.size.length() < 6:
+					defend_at(mb.position)
+					defend_armed = false
+				elif attack_armed and r.size.length() < 6:
 					issue_at(mb.position, "attack_move")
 					attack_armed = false
+					defend_armed = false
 				elif r.size.length() < 6:
 					if _double_click:
 						_select_kind(mb.position)
@@ -2405,19 +2414,22 @@ func _unhandled_input(ev: InputEvent) -> void:
 		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
 			if build_mode:
 				cancel_build()
-			elif attack_armed:
+			elif attack_armed or defend_armed:
 				attack_armed = false
+				defend_armed = false
 			elif not escort_at(mb.position):
 				issue_at(mb.position, "move", mb.shift_pressed)
 	elif ev is InputEventMouseMotion and drag_active:
 		drag_to = ev.position
 	elif ev is InputEventKey and ev.pressed and not ev.echo and not ev.ctrl_pressed:
 		# The Merchants and spectators have no town: only the keys that command a guard or move the eye.
-		if side_panel != null and not (ev.keycode in [KEY_A, KEY_S, KEY_F, KEY_SPACE] or (ev.keycode == KEY_PERIOD and is_merchants())):
+		if side_panel != null and not (ev.keycode in [KEY_A, KEY_S, KEY_E, KEY_D, KEY_F, KEY_SPACE] or (ev.keycode == KEY_PERIOD and is_merchants())):
 			return
 		match ev.keycode:
-			KEY_A: attack_armed = true
+			KEY_A: arm_attack()
 			KEY_S: command("stop", Vector2.ZERO)
+			KEY_E: hold_position()
+			KEY_D: arm_defend()
 			KEY_DELETE, KEY_BACKSPACE: disband()
 			KEY_F: select_all_own()
 			KEY_PERIOD: select_next_idle()
@@ -2435,6 +2447,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_ESCAPE:
 				cancel_build()
 				attack_armed = false
+				defend_armed = false
 				selected.clear()
 				selected_field = 0
 			KEY_1: sow(4 if athens else 1)   # Athens: 1 Worker, 2 Trader, 3 Slinger, 4 Pikeman (UnitKind Hoplite)
@@ -2631,6 +2644,43 @@ func buy(item: int) -> void:
 		net.send_command({"t": "cmd", "type": "buy", "item": item})
 
 # ---- commands -------------------------------------------------------------------------
+
+## The picked soldiers (not Workers or Traders): the ones who take Hold and Defend.
+func picked_fighters() -> Array:
+	return selected.keys().filter(func(id): return ents.has(id) and ents[id].group == "unit" and not int(ents[id].kind) in [4, 7])
+
+func arm_attack() -> void:
+	defend_armed = false
+	attack_armed = true
+
+func arm_defend() -> void:
+	if picked_fighters().is_empty():
+		return
+	attack_armed = false
+	defend_armed = true
+
+func hold_position() -> void:
+	var ids := picked_fighters()
+	if ids.is_empty() or net == null:
+		return
+	_voice("order")
+	_send_to_units({"t": "cmd", "type": "hold"}, ids)
+
+## Soldiers go to the clicked spot and guard around it.
+func defend_at(screen: Vector2) -> void:
+	var g = ground_point(screen)
+	if g != null:
+		defend(Vector2(g.x, g.z))
+
+func defend(spot: Vector2) -> void:
+	var ids := picked_fighters()
+	if ids.is_empty() or net == null:
+		return
+	_voice("order")
+	_send_to_units({"t": "cmd", "type": "defend", "x": spot.x, "y": spot.y}, ids)
+	var at := Vector3(spot.x, _gy(spot.x, spot.y), spot.y)
+	_order_flash(at, OrderFlash.WORK)
+	_burst(Vector3(spot.x, 0, spot.y), Color(0.5, 0.75, 1.0), 0.8)
 
 ## Where the work is, if Workers are picked and the click is on a job for them. Else null.
 func job_at(screen: Vector2) -> Variant:

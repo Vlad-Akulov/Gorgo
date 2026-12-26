@@ -486,7 +486,7 @@ static void crowd_through_the_chokepoint(float shift) {
             break;
         }
     }
-    CHECK(all_idle_at > 0 && all_idle_at < 90);  // every order finished, and not slowly
+    CHECK(all_idle_at > 0 && all_idle_at < 130);  // every order finished, and not slowly (the group goes at its slowest one's pace)
     CHECK(worst_still < 3 * 60);            // nobody stood with an open order for 3 s or more
     for (uint32_t id : c.units) {
         const Unit& u = s.units().at(id);
