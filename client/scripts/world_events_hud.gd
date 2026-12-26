@@ -1049,6 +1049,25 @@ static func doctrine_result(id: int, value: int) -> String:
 	return ""
 
 
+## Why a city or Corinth would declare war on this seat, read off the match as it stands ("" when nothing shows).
+func _why_war(who: int, f: int) -> String:
+	if who == Net.FACTION_SPARTA or f == Net.FACTION_SPARTA:
+		return ""
+	var fires := 0
+	var lit := 0
+	for o in Net.world.get("objectives", []):
+		if int(o[1]) == 6:
+			fires += 1
+			lit += int(int(o[5]) == 1)
+	if f == Net.FACTION_THEBES and fires > 0 and lit == fires:
+		return ", to put out your watch-fires"
+	var keys := {Net.FACTION_THEBES: "thebes", Net.FACTION_ATHENS: "athens", Net.FACTION_MERCHANTS: "merchants"}
+	var m: Dictionary = Net.world.get("match", {})
+	if keys.has(f) and keys.has(who) and int(m.get(keys[f], 0)) - int(m.get(keys[who], 0)) >= 50:
+		return ", because you are running away with the match"
+	return ""
+
+
 ## `who` changed what they hold toward `toward` (factions). Value: 0 neutral, 1 friendly, 2 enemy; +4 when a blow did it.
 func _relation(who: int, toward: int, value: int, f: int) -> void:
 	var red := Color("ff7060")
@@ -1060,6 +1079,6 @@ func _relation(who: int, toward: int, value: int, f: int) -> void:
 		if by_blow:
 			_say(("%s: you drew blood, and are now their enemy" if stance == 2 else "You hit %s, who hold you a friend") % them, red)
 		else:
-			_say(["%s are neutral toward you again", "%s hold you a friend", "%s declare you an enemy"][clampi(stance, 0, 2)] % them, red if stance == 2 else gold, URGENT if stance == 2 else 0)
+			_say(["%s are neutral toward you again", "%s hold you a friend", "%s declare you an enemy"][clampi(stance, 0, 2)] % them + (_why_war(who, f) if stance == 2 else ""), red if stance == 2 else gold, URGENT if stance == 2 else 0)
 	elif who == f and by_blow:
 		_say(("%s hit you and are now your enemy (` to change)" if stance == 2 else "%s hit you, and you hold them a friend (` to change)") % them, red, URGENT)

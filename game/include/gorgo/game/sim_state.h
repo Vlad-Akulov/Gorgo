@@ -224,6 +224,7 @@ struct Player {
     float tan = 0;                      // seconds worked on the next one
     int adamant = 0;                    // bars: carried by the Spartan, or held by a city for its heaviest troops
     std::array<Stance, kStanceSlots> toward{};  // toward each faction (relations.cpp)
+    uint16_t by_blow = 0;                         // ... and which of those are enemies only because they struck first
     uint8_t timber_refused = 0;                 // Thebes: who may not buy at their Sawmills (bit 0 Athens, bit 1 Corinth)
     float wronged = 0;                  // seconds left of a grievance against a friend who hit it
     float struck = 0;  // Merchants: seconds the guards go on defending the counter after a Spartan struck something of theirs

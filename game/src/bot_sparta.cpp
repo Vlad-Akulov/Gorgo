@@ -67,6 +67,15 @@ Vec2 way_past(const GameMap& map, Vec2 from, Vec2 way, Vec2 goal, Vec2 danger, f
     }
     return way;
 }
+// A step `way` while facing `face`: the movement keys are read against the way he looks.
+void step_facing(HeroInput& in, Vec2 face, Vec2 way) {
+    const Vec2 f = normalized(face), right{-f.y, f.x};
+    in.yaw = yaw_for(f);
+    in.move_y = int8_t(std::lround(127.0f * std::clamp(tuning::dot(way, f), -1.0f, 1.0f)));
+    in.move_x = int8_t(std::lround(127.0f * std::clamp(tuning::dot(way, right), -1.0f, 1.0f)));
+}
+constexpr float kDashFromM = 16.0f;   // chasers this near are worth a dash
+constexpr float kShootBackM = 30.0f;  // and this near a javelin over the shoulder
 // Enemy fighters within `range` of a spot, and their middle.
 int crowd_at(const Sim& sim, Vec2 at, float range, Vec2* middle = nullptr, const Hero* spared = nullptr) {
     int n = 0;
@@ -108,6 +117,36 @@ bool covered(const Sim& sim, Vec2 at, uint8_t player) {
     return false;
 }
 }  // namespace
+
+// Getting away from a crowd: he dashes (a jump and a bash together) whenever that is ready and they are close, and
+// between dashes runs facing back at the nearest of them, throwing as he goes. He is no slower backwards.
+void Bot::fighting_retreat(Sim& sim, uint8_t player, const Hero& h, Vec2 way, HeroInput& in) {
+    const GameMap& map = sim.map();
+    const Unit* mark = nullptr;     // the nearest a javelin can hurt
+    float near = 1e30f, open = kShootBackM;
+    for (const auto& [id, u] : sim.units()) {
+        if (u.hp <= 0 || !is_fighter(u.kind) || sim.friendly(u.owner, player) || sim.truce_holds(player, u.owner)) continue;
+        const float d = distance(u.pos, h.pos);
+        near = std::min(near, d);
+        if (d < open && !sim.shielded(u) && !sim.untouchable(u) && map.ray_distance(h.pos, normalized(u.pos - h.pos), d) >= d - 0.5f) open = d, mark = &u;
+    }
+    const bool grounded = h.z <= map.ground_height(h.pos) + 0.05f;
+    const bool dash = grounded && h.bash_cd <= 0 && !h.bash_held && near < kDashFromM && run_along(map, h.pos, way, 6.0f) >= 4.0f;
+    if (dash || h.dash_left > 0 || !mark) {  // a dash goes the way he faces
+        step_facing(in, way, way);
+        if (dash) in.buttons = kBtnJump | kBtnBash;
+        return;
+    }
+    const float flight = std::min(1.0f, open / 60.0f);
+    Vec2 aim_at = mark->pos;
+    if (mark->moving) aim_at = aim_at + Vec2{std::cos(mark->heading), std::sin(mark->heading)} * (sim.pace_of(*mark) * flight * 0.9f);
+    const Vec2 to = aim_at - h.pos;
+    const float drop = std::max(0.0f, 0.5f * 9.0f * flight * flight - 0.4f);
+    in.pitch = int16_t(std::clamp(std::atan2(drop, std::max(1.0f, length(to))) * (32767.0f / 1.5707963f), 0.0f, 12000.0f));
+    const float ang = std::atan2(to.y, to.x) + aim_error_;
+    step_facing(in, {std::cos(ang), std::sin(ang)}, way);
+    if (h.draw < kBowFull) in.buttons = kBtnFire;
+}
 
 void Bot::plan_raid(const Sim& sim, uint8_t player, const Hero& h) {
     const int full = sim.hero_max_hp(player);
@@ -680,6 +719,8 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
         const float d = distance(u.pos, h.pos);
         if (d < 12.0f) ++near_count;
         if (d > 40.0f) continue;
+        // With every watch-fire lit, a rival's soldier on its way to one is doing his work for him: only one at his side.
+        if (sim.all_fires_lit() && d > 8.0f && sim.player(u.owner)->faction != Faction::Thebes) continue;
         if (map.ray_distance(h.pos, normalized(u.pos - h.pos), d) < d - 0.5f) continue;
         float score = d;
         if (u.kind == UnitKind::Shieldwall) {
@@ -729,8 +770,7 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
         const int crowd = crowd_at(sim, h.pos, 18.0f, &middle, &h);
         if (crowd >= (float(h.hp) < style_.retreat_hp ? 2 : 6)) {
             const Vec2 away = normalized(h.pos - middle);
-            in.yaw = yaw_for(escape_way(map, h.pos, away));
-            in.move_y = 127;
+            fighting_retreat(sim, player, h, escape_way(map, h.pos, away), in);
             shy_at_ = middle, shy_radius_ = 24.0f, shy_until_ = clock_ + 20.0;
             route_.clear();
             sim.set_hero_input(player, in);
