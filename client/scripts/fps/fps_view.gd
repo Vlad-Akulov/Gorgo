@@ -904,6 +904,8 @@ func _on_world() -> void:
 		e["max_hp"] = Models.UNIT_HP[clampi(kind - 1, 0, 10)] * (5 if giant else 1)
 		e["busy"] = (int(u[7]) & 0x07) == 4
 		e["order"] = (int(u[7]) & 0x07) % 4  # (4: standing at a job or route)
+		if e["order"] == 3 and (int(u[6]) & 0x02) == 0:  # schema.h kFlagAttacking: no thrusts at what is out of reach
+			e["order"] = 2
 		if kind == 4:
 			Construction.builder(e["node"], (int(u[7]) & 0x07) == 4)
 		e["hp_now"] = int(u[3])
