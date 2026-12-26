@@ -30,7 +30,7 @@ const TASKS := [  # [symbol, text]
 	["offering", "Stand at the shrine farthest from your camp for %d seconds without leaving (hold R to find it)"],
 	["temple", "Send Workers or Traders to the shrine farthest from Athens. While they stand there they hand over %d Arms from your Workshops"],
 	["exchange", "Walk hired guards or cutthroats to the shrine farthest from your counter and keep them there: they hand over %d silver. You keep them"],
-	["hounds", "Stand at the shrine farthest from your camp until you have laid down %d pelts from your pack (hold R to find it)"]]
+	["pelt", "Stand at the shrine farthest from your camp until you have laid down %d pelts from your pack (hold R to find it)"]]
 const BOONS := [  # [symbol, name, text]
 	["bow", "Artemis' Hunt", "every shot looses %d more javelin or arrow, every cut is followed by another"],
 	["swords", "Ares' Wrath", "your blows and javelins do %d%% more damage"],
