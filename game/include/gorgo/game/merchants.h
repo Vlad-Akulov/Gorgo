@@ -42,6 +42,11 @@ struct MerchantConfig {
     int warehouse_cap = 120;
     int caravan_cost = 40;          // Silver: a caravan is a Trader unit the merchants own (it runs the posts and the port by itself)
     int max_caravans = 3;
+    // The caravans are chariots (docs/features/chariots.md). The Spartan runs at 12 m/s: he catches one while it loads,
+    // or slows it with a hit.
+    float chariot_speed = 20.0f;    // metres a second (a city's Trader walks at 5.5)
+    float chariot_load_s = 3.0f;    // it stands this long at each end of its route
+    float chariot_limp_s = 4.0f;    // struck, it goes at half speed this long
     // A festival at the port (docs/features/festival.md): a use for Silver. Whatever the cities' Traders bring to sell there
     // pays double while it lasts, and the Merchants earn Kleos from it.
     int festival_cost = 100;         // the first
@@ -71,7 +76,12 @@ enum class MerchantAction : uint8_t {
     SellBar = 9,   // sell a bar of adamantium to a city: target.x = 1 Thebes, 2 Athens
     Fire = 10,     // pay for the sacred fire to be shipped to the dock
     Lend = 11,     // offer a city a loan: target.x = 1 Thebes, 2 Athens
+    Standing = 12,  // keep the ships sailing: whenever a berth is free and the price is in the purse (again to stop)
 };
+
+// The bit of MerchantState::withheld (after the six boycott bits) that holds the standing order for ships: it rides to the
+// client with the rest of the byte.
+inline constexpr uint8_t kStandingShips = 0x40;
 
 // One sailing of Corinth's, out and back.
 struct Ship {

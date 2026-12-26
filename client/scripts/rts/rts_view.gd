@@ -186,9 +186,9 @@ func setup(p_map_name: String = "") -> void:
 	if not _oa.has("nointro") and seat_faction != Net.FACTION_SPECTATOR:
 		if seat_faction == Net.FACTION_MERCHANTS:
 			intro_banner = IntroBanner.make("You run the Exchange. Win by profit: every 6 Silver earned is a Kleos.", [
-				"Every sale over your counter pays you. Keys 1-5 raise a price (5 is your cut at the dock), Shift lowers it.",
-				"Press S to send a ship: 80 Silver out, 110 back, and 10 more for each warehouse good aboard.",
-				"Press C for a caravan to work the trade posts, and G or H to hire a mercenary or a cutthroat, who cut what the Spartan can loot and attack your enemies (` sets them).",
+				"Ships are your main earner. Press Shift+S once: they sail again and again whenever you have 80 Silver (S sends just one).",
+				"Press C for a chariot (up to 3). It waits until told: click it and right click an Athenian Farm or a trade post. \".\" finds an idle one.",
+				"With Silver to spare: Z or X import for a city, V holds a festival. G or H hire blades: right click a chariot to ride with it.",
 			])
 		elif athens:
 			intro_banner = IntroBanner.make("You run Athens. Win by trade: Grain and Arms sold earn Kleos.", [
@@ -1948,9 +1948,9 @@ func _own_units() -> Array:
 			out.append(id)
 	return out
 
-## Workers and Traders of ours with nothing to do (a town seat only: the Merchants' caravans run themselves).
+## Workers and Traders of ours with nothing to do (Corinth's are its chariots; a watcher has none).
 func idle_hands() -> Array:
-	if side_panel != null:
+	if side_panel != null and not is_merchants():
 		return []
 	var out := _own_units().filter(func(id): return ents[id].get("idle", false))
 	out.sort()
@@ -1962,7 +1962,7 @@ var _last_idle := 0
 func select_next_idle() -> void:
 	var idle := idle_hands()
 	if idle.is_empty():
-		hud.toast("No Worker or Trader is idle")
+		hud.toast("No chariot is idle" if is_merchants() else "No Worker or Trader is idle")
 		return
 	var next: int = idle[0]
 	for id in idle:
@@ -2200,7 +2200,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		drag_to = ev.position
 	elif ev is InputEventKey and ev.pressed and not ev.echo and not ev.ctrl_pressed:
 		# The Merchants and spectators have no town: only the keys that command a guard or move the eye.
-		if side_panel != null and not (ev.keycode in [KEY_A, KEY_S, KEY_F, KEY_SPACE]):
+		if side_panel != null and not (ev.keycode in [KEY_A, KEY_S, KEY_F, KEY_SPACE] or (ev.keycode == KEY_PERIOD and is_merchants())):
 			return
 		match ev.keycode:
 			KEY_A: attack_armed = true
@@ -2505,7 +2505,9 @@ func escort_at(screen: Vector2) -> bool:
 	return escort(_pick_at(screen))
 
 func escort(id: int) -> bool:
-	if side_panel != null or net == null or not ents.has(id) or ents[id].group != "unit" or int(ents[id].kind) != 7:
+	if (side_panel != null and not is_merchants()) or net == null or not ents.has(id) or ents[id].group != "unit" or int(ents[id].kind) != 7:
+		return false
+	if is_merchants() and not ents[id].own:  # Corinth's blades ride with Corinth's chariots only
 		return false
 	var ids := []
 	for u in selected:
@@ -2515,7 +2517,7 @@ func escort(id: int) -> bool:
 		return false
 	net.send_command({"t": "cmd", "type": "escort", "units": ids, "id": id})
 	_voice("order")
-	hud.toast("Escorting the Trader: they follow it and fight whoever comes at it")
+	hud.toast("They ride with the chariot and keep up with it" if is_merchants() else "Escorting the Trader: they follow it and fight whoever comes at it")
 	return true
 
 ## The Theban forge: an order onto it, from a caravan, is the fire run (from a Theban Trader, the ore run).
@@ -2755,11 +2757,13 @@ func _order(g: Vector3, site: Variant, stop: Variant, type: String, then: bool, 
 	if stop != null:  # Traders picked and a place to trade at clicked: that is their route (Shift: its other end)
 		g = stop
 		if _fire_spot(stop):
-			hud.toast("Fire run set: the caravan takes each sacred fire to this forge")
+			hud.toast("Fire run set: the chariot takes each sacred fire to this forge")
 		elif _ore_spot(stop):  # the ore run has no other end to set
 			hud.toast("Ore run set: each raw ore goes there" if _ore_has_home() else "Nowhere to take the ore yet: build a cracked forge (Y) or wait for Athens' Craftsman")
+		elif is_merchants() and Vector2(stop.x, stop.z).distance_to(shop_pos()) < 1.0 and int(me().get("warehouse", 0)) == 0:
+			hud.toast("Your warehouse is empty: the chariot waits here until the Spartan sells you goods. A Farm or a trade post pays now")
 		else:
-			hud.toast("Route changed: the Trader works between those two" if then else "Trade route set. Shift + right click another place to set its other end")
+			hud.toast("Route changed: it works between those two" if then else "Trade route set. Shift + right click another place to set its other end")
 	if stop != null and _shut(stop):
 		hud.toast("Shut to your Traders while you are enemies")
 		stop = null

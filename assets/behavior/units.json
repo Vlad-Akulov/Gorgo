@@ -443,6 +443,19 @@
    "lurch": 0.0,
    "notes": "porter pushing a cart: rattles, never swings"
   },
+  "corinth_chariot": {
+   "faction": "neutral",
+   "gait": "wheeled",
+   "march_hz": 2.0,
+   "run_hz": 3.2,
+   "lean_deg": 0,
+   "bob": 0.0,
+   "sway": 0.0,
+   "attack": "none",
+   "die": "collapse",
+   "lurch": 0.0,
+   "notes": "Corinth's caravan: moves itself (chariot_rig.gd)"
+  },
   "bronze_automaton_guard": {
    "faction": "neutral",
    "gait": "biped",

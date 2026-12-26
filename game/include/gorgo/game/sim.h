@@ -234,6 +234,7 @@ public:
     int item_price(uint8_t player, const ItemInfo& item, int level) const;
     float unit_speed_mult(uint8_t player) const;
     int unit_hp_bonus(uint8_t player, UnitKind kind) const;
+    float pace_of(const Unit& u) const { return walk_speed(u); }  // metres a second, for anyone who leads a throw
     bool drummed(uint32_t unit_id) const;  // inside a living drummer's aura (own side)
     float drum_strength_for_tests(uint32_t unit_id) const { return drum_strength(units_.at(unit_id)); }
     const std::map<uint32_t, Shrine>& shrines() const { return shrines_; }
@@ -575,6 +576,7 @@ private:
 
     // ---- the Merchants (merchants.h, game/src/merchants.cpp)
     void tick_merchants(float dt);
+    CommandResult send_ship(uint8_t player);
     CommandResult merchant_command(uint8_t player_index, const Command& c);
     CommandResult offer_loan(uint8_t lender, Faction to);
     CommandResult loan_reply(uint8_t player_index);        // the city takes the offer, or pays off what it owes

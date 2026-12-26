@@ -53,7 +53,7 @@ func _run() -> void:
 		[THEBES, 1, ["arms_bought", 9, 1, 4], "Bought Arms: 4"],
 		[ATHENS, 4, ["arms_bought", 9, 1, 4], "Thebes bought Arms: +4"],
 		[ATHENS, 4, ["port_sale", 9, 4, 12], "Trader sold at the port: +12"],
-		[MERCHANTS, 3, ["port_sale", 9, 3, 12], "caravan sold at the port: +12"],
+		[MERCHANTS, 3, ["port_sale", 9, 3, 12], "chariot sold at the port: +12"],
 		[THEBES, 1, ["port_sale", 9, 4, 12], ""],
 		[SPARTA, 0, ["goods_sold", 0, 0, 24], "+24 Drachma"],
 		[MERCHANTS, 3, ["goods_sold", 0, 0, 24], "into your warehouse"],

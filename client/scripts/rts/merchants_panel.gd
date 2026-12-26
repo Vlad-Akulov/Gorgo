@@ -15,6 +15,7 @@ const GUARD_COST := 70
 const KNIFE_COST := 40
 const MAX_HIRED := 4
 const CARAVAN_COST := 40
+const STANDING_BIT := 0x40  # merchants.h kStandingShips: the byte of boycotts carries it
 const FESTIVAL_COST := 100
 const IMPORT_COST := 100
 const FIRE_COST := 4  # AdamantConfig in tannery.h
@@ -198,9 +199,10 @@ func _process(dt: float) -> void:
 	var no_ship := _why("Both ships are at sea." if ships >= 2 else "", 0 if credit else SHIP_COST, silver)
 	var load := mini(int(me.get("warehouse", 0)), SHIP_HOLD)  # what would go aboard if it sailed now
 	var pays := SHIP_PAY + load * SHIP_GOOD_PAY - (SHIP_COST if credit else 0)
+	var standing := (wh & STANDING_BIT) != 0
 	_note_row(ship_button, "Send a ship on credit (pays back %d+)" % pays if credit else "Send a ship (%d Silver, pays %d+)" % [SHIP_COST, pays],
-			"It takes %d of your warehouse's goods (%d Silver each, %d at most). Pays 2 more for each good the cities bring to port while it is out (up to 40). %d of 2 at sea." % [load, SHIP_GOOD_PAY, SHIP_HOLD, ships], no_ship)
-	ship_button.set_badge("%d/2" % ships)
+			"It takes %d of your warehouse's goods (%d Silver each, %d at most). Pays 2 more for each good the cities bring to port while it is out (up to 40). %d of 2 at sea. %s" % [load, SHIP_GOOD_PAY, SHIP_HOLD, ships, "Standing order ON: they sail by themselves (Shift+click or Shift+S stops it)." if standing else "Shift+click or Shift+S: keep them sailing."], no_ship if not standing else "")
+	ship_button.set_badge("auto %d/2" % ships if standing else "%d/2" % ships)
 	for i in IMPORTS.size():
 		_note_row(import_buttons[i], "%s (%d Silver, +8 Kleos)" % [IMPORTS[i][1], IMPORT_COST], "The ship brings %s. You earn the Kleos, not the Silver." % IMPORTS[i][2],
 				_why("Both ships are at sea." if ships >= 2 else "", IMPORT_COST, silver))
@@ -210,8 +212,9 @@ func _process(dt: float) -> void:
 		if int(u[8]) == int(view.net.me_player):
 			caravans += 1 if int(u[5]) == 7 else 0
 			guards += 1 if int(u[5]) in [8, 11] else 0
-	_note_row(caravan_button, "Raise a caravan (%d Silver)" % CARAVAN_COST, "%d of 3 on the road." % caravans, _why("Three caravans are already on the road." if caravans >= 3 else "", CARAVAN_COST, silver))
-	caravan_button.set_badge("%d/3" % caravans)
+	var waiting: int = view.idle_hands().size()
+	_note_row(caravan_button, "Raise a chariot (%d Silver)" % CARAVAN_COST, "%d of 3. It is very fast, and waits for a route: click it, right click a Farm or a trade post.%s" % [caravans, " %d idle now (. finds one)." % waiting if waiting > 0 else ""], _why("You have all three chariots." if caravans >= 3 else "", CARAVAN_COST, silver))
+	caravan_button.set_badge("%d idle" % waiting if waiting > 0 else "%d/3" % caravans)
 	var full := "You have all %d hired blades." % MAX_HIRED if guards >= MAX_HIRED else ""
 	_note_row(guard_button, "Hire a mercenary (%d Silver)" % GUARD_COST, "%d of %d hired blades." % [guards, MAX_HIRED], _why(full, GUARD_COST, silver))
 	guard_button.set_badge("%d/%d" % [guards, MAX_HIRED])
@@ -227,7 +230,7 @@ func _process(dt: float) -> void:
 	var no_ore := "A ship is already bringing one." if due > 0 else ("Two raw ores are waiting at the dock already." if dock >= 2 else "")
 	if int(me.get("craftsman_up", 0)) == 0:
 		no_ore = "Athens have no Craftsman to take it yet."
-	_note_row(ore_button, "Order raw adamantium (%d Silver)" % ORE_COST, "It lands at the dock in 30 s. Send a caravan to Athens' Craftsman with it.", _why(no_ore, ORE_COST, silver))
+	_note_row(ore_button, "Order raw adamantium (%d Silver)" % ORE_COST, "It lands at the dock in 30 s. Send a chariot to Athens' Craftsman with it.", _why(no_ore, ORE_COST, silver))
 	var burning := int(me.get("fire_left", 0))
 	var at_dock := int(me.get("fire_dock", 0)) != 0
 	var landing := int(me.get("fire_due", 0))
@@ -235,7 +238,7 @@ func _process(dt: float) -> void:
 	if int(me.get("forge_up", 0)) == 0:
 		no_fire = "Thebes have no cracked forge to take it yet."
 	var wanted := " Thebes ask for it, with %d raw ore waiting." % int(me.get("fire_ore", 0)) if int(me.get("fire_asked", 0)) != 0 else (" Raw ore waiting in Thebes' forge: %d." % int(me.get("fire_ore", 0)))
-	_note_row(fire_button, "Order the sacred fire (%d Silver)" % FIRE_COST, "It lands at the dock in 30 s. Right click Thebes' forge with a caravan to take it there." + wanted, _why(no_fire, FIRE_COST, silver))
+	_note_row(fire_button, "Order the sacred fire (%d Silver)" % FIRE_COST, "It lands at the dock in 30 s. Right click Thebes' forge with a chariot to take it there." + wanted, _why(no_fire, FIRE_COST, silver))
 	fire_button.set_badge("?" if int(me.get("fire_asked", 0)) != 0 else "")
 	for i in 2:
 		var city: String = ["Thebes", "Athens"][i]
@@ -256,7 +259,7 @@ func _process(dt: float) -> void:
 			busy = "%s defaulted: their Silver comes to you until %d is paid." % [city, owed]
 		elif left > 0:
 			busy = "You can lend to %s again in %d s." % [city, left]
-		_note_row(lend_buttons[i], "Lend %s %d Silver" % [city, LOAN_SILVER], "They pay back %d within 4 minutes, out of their sales: +%d Kleos for you. Attacking your caravans while in debt defaults them. No loans in the first 2 minutes." % [LOAN_OWED, LOAN_KLEOS],
+		_note_row(lend_buttons[i], "Lend %s %d Silver" % [city, LOAN_SILVER], "They pay back %d within 4 minutes, out of their sales: +%d Kleos for you. Attacking your chariots while in debt defaults them. No loans in the first 2 minutes." % [LOAN_OWED, LOAN_KLEOS],
 				_why(busy, LOAN_SILVER, silver))
 		lend_buttons[i].get_meta("card")["cost"] = [["silver", LOAN_SILVER, silver < LOAN_SILVER]]
 		lend_buttons[i].set_badge("%s %d" % [city.left(3), owed] if state >= 2 else city.left(3))
@@ -310,14 +313,16 @@ func sale_full() -> String:
 func _lend(city: int) -> void:
 	_send(11, city, 0)
 
+## S or a click sends one ship; with Shift it starts or stops the standing order.
 func _ship() -> void:
-	_send(3, 0, 0)
+	_send(12 if Input.is_key_pressed(KEY_SHIFT) else 3, 0, 0)
 
 func _import(what: int) -> void:
 	_send(7, what, 0)
 
 func _caravan() -> void:
 	_send(5, 0, 0)
+	view.hud.toast("The chariot waits at your Exchange: click it (or press .) and right click a Farm or a trade post")
 
 func _guard() -> void:
 	_send(4, 0, 0)
@@ -353,6 +358,9 @@ func key(code: int) -> bool:
 		return true
 	if code == KEY_S and not view.selected.is_empty():  # with units picked S stops them, as it does for the cities
 		return false
+	if code == KEY_S and Input.is_key_pressed(KEY_SHIFT):  # (the order can be given with no berth free)
+		_ship()
+		return true
 	var greyed: Button = {KEY_S: ship_button, KEY_C: caravan_button, KEY_G: guard_button, KEY_H: knife_button, KEY_V: festival_button, KEY_Z: import_buttons[0], KEY_X: import_buttons[1], KEY_O: ore_button, KEY_L: fire_button, KEY_N: sell_buttons[0], KEY_M: sell_buttons[1]}.get(code)
 	if greyed != null and greyed.disabled:
 		view.hud.toast(str(greyed.get_meta("why", "")))

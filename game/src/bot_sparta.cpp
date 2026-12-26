@@ -727,7 +727,7 @@ void Bot::think_sparta(Sim& sim, uint8_t player) {
         // A javelin takes time to arrive and falls on the way: lead a moving target and aim a little high.
         const float flight = std::min(1.0f, distance(target->pos, h.pos) / 60.0f);
         Vec2 aim_at = target->pos;
-        if (target->moving) aim_at = aim_at + Vec2{std::cos(target->heading), std::sin(target->heading)} * (stats_of(target->kind).speed * flight * 0.9f);
+        if (target->moving) aim_at = aim_at + Vec2{std::cos(target->heading), std::sin(target->heading)} * (sim.pace_of(*target) * flight * 0.9f);
         const Vec2 to = aim_at - h.pos;
         const float drop = std::max(0.0f, 0.5f * 9.0f * flight * flight - 0.4f);
         in.pitch = int16_t(std::clamp(std::atan2(drop, std::max(1.0f, length(to))) * (32767.0f / 1.5707963f), 0.0f, 12000.0f));

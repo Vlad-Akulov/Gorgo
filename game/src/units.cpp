@@ -85,8 +85,16 @@ float Sim::city_pace(const Unit& u) const {
 
 // A spearman walking with a cart keeps the cart's pace, or it would fall behind and leave it.
 float Sim::walk_speed(const Unit& u) const {
-    if (u.ore || u.bar) return stats_of(u.kind).speed * 0.5f;  // adamantium is heavy: whoever carries it walks at half pace
-    return u.escort && is_spearman(u.kind) ? stats_of(UnitKind::Trader).speed * kEscortPace : stats_of(u.kind).speed;
+    const MerchantConfig& m = config_.merchants;
+    float base = u.chariot ? m.chariot_speed : stats_of(u.kind).speed;
+    if (u.chariot && u.limp > 0) base *= 0.5f;
+    if (u.ore || u.bar) return base * 0.5f;  // adamantium is heavy: whoever carries it goes at half pace
+    if (u.escort) {
+        const auto cart = units_.find(u.escort);
+        if (cart != units_.end() && cart->second.chariot) return m.chariot_speed * kEscortPace;  // a blade riding with a chariot keeps up
+        if (is_spearman(u.kind)) return stats_of(UnitKind::Trader).speed * kEscortPace;
+    }
+    return base;
 }
 
 // A drummer left to itself edges away from the hero, so he has to get past the others to silence it.
@@ -251,6 +259,8 @@ void Sim::tick_unit(Unit& u, float dt) {
     u.cooldown = std::max(0.0f, u.cooldown - dt);
     u.hurt = std::max(0.0f, u.hurt - dt);
     u.shield_broken = std::max(0.0f, u.shield_broken - dt);
+    u.loading = std::max(0.0f, u.loading - dt);
+    u.limp = std::max(0.0f, u.limp - dt);
     u.stun = std::max(0.0f, u.stun - dt);
     u.repath_in -= dt;
     u.spurn = std::max(0.0f, u.spurn - dt);

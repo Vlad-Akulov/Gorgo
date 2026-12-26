@@ -52,6 +52,9 @@ struct Unit {
     int cargo = 0;             // goods a Trader carries
     int timber = 0;            // Theban wood an Athenian Trader carries
     bool grain = false;        // a Theban Trader's cargo is Athenian Grain (it can be eaten)
+    bool chariot = false;      // one of Corinth's caravans: fast, and wider to strike
+    float loading = 0;         // a chariot standing at an end of its route: seconds before it sets off
+    float limp = 0;            // a chariot that was struck: seconds left at half speed
     float toll_rest = 0;       // Trader: seconds before a Standard can take another toll of it
     uint32_t escort = 0;       // the Trader this unit walks with
     bool ore = false;          // a Trader carrying a raw adamantium ore (lost if it dies)
@@ -72,7 +75,8 @@ struct Unit {
     bool empty_handed() const { return cargo == 0 && timber == 0 && !ore && !bar && fire <= 0; }  // a cart free for a new job
 };
 // How wide a unit is to anything that strikes it (it walks and stands at its ordinary kind's width).
-inline float hit_radius(const Unit& u) { return u.giant ? kGiantRadius : stats_of(u.kind).radius; }
+inline constexpr float kChariotRadius = 0.9f;  // the horse and car, as drawn
+inline float hit_radius(const Unit& u) { return u.giant ? kGiantRadius : u.chariot ? kChariotRadius : stats_of(u.kind).radius; }
 
 // A thrown weapon in flight: it has a position in the air, falls, and hits what it meets.
 struct Projectile {
