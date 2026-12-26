@@ -26,6 +26,9 @@ var lurch := 0.0
 var attack_style := "thrust"
 var die_style := "collapse"
 var legs: Array = []          # hip pivots, left and right (LegRig), for the models that have legs to swing
+## The small stiff motion of those at peace (UnitMotion.chore): "idle", "pray", "haggle", "haul", or "still" (stone).
+var chore := ""                 # (none until a view says)
+var _odd := randf()           # so that a crowd does not fidget in step
 
 
 ## All profiles keyed by entity (loaded once).
@@ -123,6 +126,9 @@ func _apply() -> void:
 	var ph := TAU * f * t if state == State.MARCH or state == State.RUN else TAU * (_cycle + phase)
 	if model.has_method("pose"):  # a jointed soldier moves itself; the pivot stays put
 		_pose_jointed(t, ph, w, c)
+		if gait == "biped" and not dead and _attack_t < 0.0 and _stagger_t < 0.0:
+			_apply_chore(Vector3.ZERO, Vector3.ZERO, h, t, ph, w)
+			pivot.transform = Transform3D(Basis.from_euler(_r), _p)
 		return
 	if not dead:
 		match gait:
@@ -188,6 +194,11 @@ func _apply() -> void:
 				rot.x += sin(ph) * 0.012 * w
 				rot.z += sin(ph * 0.5) * 0.015 * sway * w
 				rot.y += lurch * 0.03 * w * sin(ph * 0.5 + 1.0)
+
+	if gait == "biped" and not dead and _attack_t < 0.0 and _stagger_t < 0.0:
+		_apply_chore(pos, rot, h, t, ph, w)
+		pos = _p
+		rot = _r
 
 	if legs.size() == 2:  # one step for every half turn of ph, in time with the bob above
 		var stride := sin(ph * 0.5) * (0.5 + 0.25 * c) * w
@@ -258,6 +269,40 @@ func _pose_jointed(t: float, ph: float, w: float, c: float) -> void:
 
 var _p := Vector3.ZERO
 var _r := Vector3.ZERO
+
+
+## 0 -> 1 or -1 almost at once, held, and back: the stiff kind of movement.
+static func _snap(x: float) -> float:
+	return clampf(sin(x * TAU) * 3.0, -1.0, 1.0)
+
+
+## Adds the chore's motion onto pos/rot (results in _p/_r). Turns and moves only, never a scale: a squashed body
+## cannot be drawn in a batch (crowd.gd).
+func _apply_chore(pos: Vector3, rot: Vector3, h: float, t: float, ph: float, w: float) -> void:
+	var still := clampf(1.0 - w * 3.0, 0.0, 1.0)
+	match chore:
+		"haul":         # bent under the load, waddling wide
+			rot.x -= 0.22 * w
+			rot.z += sin(ph * 0.5) * 0.16 * w
+		"pray":         # deep bows, straight as a plank
+			var p := fmod(t / 1.8 + _odd, 1.0)
+			rot.x -= 0.42 * maxf(0.0, _snap(p)) * still
+			pos.y += 0.1 * h * maxf(0.0, -_snap(p * 2.0)) * maxf(0.0, -_snap(p)) * still  # and a hop between
+		"haggle":       # poke forward, shake, hop
+			var p := t / 1.4 + _odd
+			rot.x -= 0.38 * maxf(0.0, _snap(p)) * still
+			rot.z += 0.2 * _snap(p * 3.0) * maxf(0.0, -_snap(p)) * still
+			pos.y += 0.07 * h * absf(sin(p * TAU * 2.0)) * maxf(0.0, _snap(p)) * still
+		"idle":         # every few seconds: a look about, two hops or a rock from foot to foot
+			var turn := t / 5.0 + _odd * 3.0
+			var u := fmod(turn, 1.0) / 0.3
+			if u < 1.0:
+				match int(turn) % 3:
+					0: rot.y += 0.7 * _snap(u) * still
+					1: pos.y += 0.12 * h * absf(sin(u * TAU)) * still
+					2: rot.z += 0.2 * _snap(u * 2.0) * still
+	_p = pos
+	_r = rot
 
 
 ## Adds the attack offsets for the profile's style onto pos/rot (results in _p/_r).

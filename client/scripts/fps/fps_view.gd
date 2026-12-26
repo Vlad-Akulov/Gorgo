@@ -919,6 +919,9 @@ func _on_world() -> void:
 		e["order"] = (int(u[7]) & 0x07) % 4  # (4: standing at a job or route)
 		if e["order"] == 3 and (int(u[6]) & 0x02) == 0:  # schema.h kFlagAttacking: no thrusts at what is out of reach
 			e["order"] = 2
+		e["stone"] = (int(u[7]) & Gorgon.ORDER_STONE) != 0
+		e["trader"] = kind == 7
+		e["loaded"] = (int(u[6]) & Models.FLAG_LOADED) != 0
 		if kind == 4:
 			Construction.builder(e["node"], (int(u[7]) & 0x07) == 4)
 		e["hp_now"] = int(u[3])
@@ -991,6 +994,7 @@ func _on_world() -> void:
 					_topple(gone)  # a summoned beast is struck off the list as it dies
 				(gone["node"] as Node3D).queue_free()
 			_entities.erase(id)
+	UnitMotion.places(w)
 	_work_sites.clear()
 	for site in _entities.values():
 		if site.get("tag", "") in ["node", "bld4", "bld7", "bld10", "bld11"]:
