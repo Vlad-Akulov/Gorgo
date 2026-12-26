@@ -42,7 +42,10 @@ void GameServer::maze_reset() {
     sim_->set_maze_pits(std::move(pits));
     const std::vector<Vec2> dens = maze_->dens();
     maze_dens_.clear();
-    for (size_t i = 0; i < dens.size(); ++i) maze_dens_.push_back(sim_->add_maze_beast(dens[i], kSpartos));  // the Labyrinth's own: nothing from the surface
+    for (size_t i = 0; i < dens.size(); ++i) {
+        maze_dens_.push_back(sim_->add_maze_beast(dens[i], kSpartos));  // the Labyrinth's own: nothing from the surface
+        sim_->sleep_sown(maze_dens_.back());                            // nothing to shoot from a doorway
+    }
     maze_sown_.clear();
     for (int i = 0; i < MazeHost::kWaves; ++i) {
         maze_sown_.push_back(sim_->add_maze_beast(maze_->sown_pos(), kSpartos));
@@ -63,7 +66,10 @@ void GameServer::maze_rebuild() {
     for (const auto& v : maze_->vaults()) pits.push_back(v.pos);
     sim_->set_maze_pits(std::move(pits));
     const std::vector<Vec2> dens = maze_->dens();
-    for (size_t i = 0; i < maze_dens_.size() && i < dens.size(); ++i) sim_->reset_maze_beast(maze_dens_[i], dens[i]);
+    for (size_t i = 0; i < maze_dens_.size() && i < dens.size(); ++i) {
+        sim_->reset_maze_beast(maze_dens_[i], dens[i]);
+        sim_->sleep_sown(maze_dens_[i]);
+    }
     for (uint32_t id : maze_sown_) sim_->sleep_sown(id);
     // The Minotaur is there again on every visit, whole, and as strong as its deaths have made it.
     if (!sim_->boss().alive) {
@@ -129,6 +135,8 @@ void GameServer::maze_tick() {
     const bool turned = sim_->maze_turns() > maze_turns_ && maze_->turn(bodies);
     maze_turns_ = sim_->maze_turns();
     if (out.shifted || turned) sim_->set_maze_map(maze_->map());
+    if (out.roused >= 0 && size_t(out.roused) < maze_dens_.size()) sim_->wake_sown(maze_dens_[size_t(out.roused)], maze_->dens()[size_t(out.roused)]);
+    if (out.dozed >= 0 && size_t(out.dozed) < maze_dens_.size()) sim_->sleep_sown(maze_dens_[size_t(out.dozed)]);
     const uint32_t rooms_first = maze_vault_first_ + uint32_t(maze_->vaults().size() + 3);
     for (uint32_t id : out.blessed) {
         sim_->heal_hero(id);

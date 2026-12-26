@@ -367,8 +367,8 @@ TEST(maze_rooms_hold_dens_shrines_and_treasure) {
     MazeRig r;
     Sim& sim = r.sim();
     int dens = 0;
-    for (const auto& [id, b] : sim.beasts()) dens += in_maze(b.home) && !b.sown;  // (the sown field's lie asleep)
-    CHECK(dens == MazeHost::kDens);
+    for (const auto& [id, b] : sim.beasts()) dens += in_maze(b.home) && b.hp <= 0;  // nothing stands in a room nobody is in
+    CHECK(dens == MazeHost::kDens + MazeHost::kWaves);
 
     MazeHost host(3, 0);
     CHECK(host.shrines().size() == MazeHost::kShrines && host.hoards().size() == MazeHost::kHoards);
@@ -389,8 +389,9 @@ TEST(maze_rooms_hold_dens_shrines_and_treasure) {
     // A den's beast fights a hero in its room and can be killed there; surface heroes never draw it.
     const Beast* lair = nullptr;
     for (const auto& [id, b] : sim.beasts())
-        if (in_maze(b.home) && !b.sown) { lair = &b; break; }
+        if (in_maze(b.home)) { lair = &b; break; }
     CHECK(lair != nullptr);
+    sim.wake_sown(lair->id, lair->home);
     CHECK(sim.teleport_hero(r.hero(), lair->home + Vec2{1.0f, 0}));
     const Hero& h = sim.heroes().begin()->second;
     const int full = h.hp;
@@ -431,11 +432,10 @@ TEST(maze_a_den_shuts_its_hallways_until_the_beast_is_slain) {
         }
         return n;
     };
-    host.set_den_beast(0, true, den);
-    host.step({{1, den + Vec2{5.2f, 0}, false}});  // in the doorway: nothing closes on the hero
+    host.step({{1, den + Vec2{5.2f, 0}, false}});  // in the doorway: nothing closes on the hero, nothing rises
     CHECK_EQ(host.sealed_room(), -1);
     const MazeHost::Outcome in = host.step({{1, den, false}});
-    CHECK(in.sealed && in.shifted);
+    CHECK(in.sealed && in.shifted && in.roused == 0);
     CHECK_EQ(host.sealed_room(), room);
     CHECK_EQ(open_here(), 0);
     CHECK(!host.step({{1, den, false}}).shifted);
@@ -445,13 +445,15 @@ TEST(maze_a_den_shuts_its_hallways_until_the_beast_is_slain) {
     CHECK_EQ(host.sealed_room(), -1);
     CHECK(open_here() > 0);
     CHECK_EQ(host.deeds(1), 1);
-    // It rests, then shuts again; a hero who dies inside opens it.
-    host.set_den_beast(0, true, den);
-    CHECK(!host.step({{1, den, false}}).sealed);
+    // Slain, it stays empty. A beast nobody slew lies down again when the hero dies, and rises for the next one in.
     for (int i = 0; i < MazeHost::kDenRestTicks; ++i) host.step({});
-    CHECK(host.step({{1, den, false}}).sealed);
-    CHECK(host.step({}).shifted);
-    CHECK(open_here() > 0);
+    CHECK(!host.step({{1, den, false}}).sealed);
+    MazeHost again(3, 0);
+    CHECK(again.step({{1, den, false}}).roused == 0);
+    const MazeHost::Outcome gone = again.step({});
+    CHECK(gone.shifted && gone.dozed == 0);
+    for (int i = 0; i < MazeHost::kDenRestTicks; ++i) again.step({});
+    CHECK(again.step({{1, den, false}}).roused == 0);
 }
 
 TEST(maze_the_gods_can_turn_it_on_the_runner) {
@@ -740,6 +742,7 @@ TEST(maze_a_bot_spartan_tries_the_altar_and_the_race) {
         step();
         // He goes down for bars while he has none: spend them, so that he keeps visiting and the rooms are not down to luck.
         if (const Hero& h = sim.heroes().begin()->second; !in_maze(h.pos)) const_cast<Player*>(sim.player(h.owner))->adamant = 0;
+        else sim.heal_hero(sim.heroes().begin()->first);  // and whole: the altar is for a Spartan with blood to spare
         gave |= server.maze_for_tests()->blood_given() > 0;
         ran |= server.maze_for_tests()->race_touched() > 0;
     }
@@ -793,7 +796,7 @@ TEST(maze_every_visit_is_to_a_new_labyrinth_with_the_taken_vaults_still_empty) {
     const Beast& beast = sim.beasts().at(lair);
     bool in_a_den = false;
     for (const Vec2 den : host.dens()) in_a_den = in_a_den || distance(den, beast.home) < 0.1f;
-    CHECK(in_a_den && beast.hp > 0);
+    CHECK(in_a_den && beast.hp <= 0);
     for (const auto& [id, b] : sim.beasts())  // nothing from the surface lives down here
         CHECK(!in_maze(b.home) || b.kind == kSpartos);
 }

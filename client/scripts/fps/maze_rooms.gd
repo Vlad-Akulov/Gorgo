@@ -180,7 +180,8 @@ func _trap_sounds(room: int, fire: bool, phase: int, at: Vector2) -> void:
 	t.stage = now
 	var sfx := get_node_or_null("/root/Sfx")  # (looked up: tool scripts load this class without the autoloads)
 	if sfx != null and now > 0:
-		sfx.call("play", "trap_arm" if now == 1 else ("trap_fire" if fire else "trap_spikes"), at, 1.0)
+		var on_it: bool = (sfx.call("_listener") as Vector2).distance_to(at) < TRAP_HALF * 1.5  # then no pillar muffles it
+		sfx.call("play", "trap_arm" if now == 1 else ("trap_fire" if fire else "trap_spikes"), null if on_it else at, 1.0)
 
 
 ## Spikes under a slab floor: the plate they rise through is framed in bronze, so the safe rim is plain to see.

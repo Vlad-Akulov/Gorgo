@@ -107,6 +107,8 @@ public:
         std::vector<uint32_t> blessed;  // heroes a shrine room healed
         std::vector<std::pair<uint32_t, size_t>> hoards;  // (hero, hoard index) emptied
         bool sealed = false;            // a den shut its hallways on a hero this step
+        int roused = -1;                // the den whose beast rises now, the doors shut behind the hero
+        int dozed = -1;                 // the den whose doors opened on a beast nobody slew: it lies down again
         std::vector<uint32_t> mended;   // heroes a garden room's herbs gave a point of health
         std::vector<uint32_t> spiked;   // heroes standing on a trap when it struck
         uint32_t gilded = 0;            // took the king's gold this step
@@ -155,9 +157,10 @@ public:
     int race_pct() const {
         return stone_ >= 0 ? stone_left_ * 100 / std::max(1, stone_time_) : race_hold_ * 100 / kRaceStartTicks;
     }
-    // A den shuts every hallway into its room when a hero walks in on its beast, and opens them when the beast dies, the
-    // hero does, or after kSealTicks. Then it lets the next one pass for kDenRestTicks.
-    static constexpr int kSealTicks = 20 * 30, kDenRestTicks = 20 * 90;
+    // A den stands empty until a hero is well inside: then its beast rises and every hallway into the room shuts. They
+    // open when the beast dies (the den stays empty for the rest of the visit), the hero does, or after kSealTicks (the
+    // beast lies down again). Either way it lets the next one pass for kDenRestTicks.
+    static constexpr int kSealTicks = 20 * 90, kDenRestTicks = 20 * 90;
     // One quiet room is worth finding: resting in a garden heals.
     static constexpr float kGardenReachM = 5.0f;
     static constexpr int kMendTicks = 10;
@@ -245,7 +248,7 @@ private:
     labyrinth::rooms::Links broken_;  // hallways he has smashed open on this visit
     int ram_link_ = -1, ram_rest_ = 0;
     bool step_seal(const std::vector<Body>& heroes, Outcome& out);  // true when the walls changed
-    struct Den { bool alive = false; Vec2 pos; int rest = 0; };
+    struct Den { bool alive = false, slain = false; Vec2 pos; int rest = 0; };
     std::array<Den, size_t(kDens)> den_state_{};
     RoomPlan plan_;
     std::map<uint32_t, int> resting_;  // ticks a hero has spent in a garden
