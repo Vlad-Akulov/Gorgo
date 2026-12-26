@@ -176,6 +176,9 @@ func _draw() -> void:
 		var p := _to_px(s)
 		draw_line(p + Vector2(-5, 0), p + Vector2(5, 0), Color(1.0, 0.85, 0.3), 2.0)
 		draw_line(p + Vector2(0, -5), p + Vector2(0, 5), Color(1.0, 0.85, 0.3), 2.0)
+	for u in view.minimap_carriers():  # adamantium on the road, ours or anyone's we can see
+		var at := _to_px(u)
+		draw_arc(at, 5.0, 0.0, TAU, 16, Color(0.35, 0.7, 1.0), 2.0)
 	var cell := _to_px(Vector2(8, 8)) - _to_px(Vector2.ZERO)  # one map tile
 	for f in view.minimap_flood():  # where the rivers are about to run, fog or not
 		draw_rect(Rect2(_to_px(f) - cell * 0.5, cell), Color(0.25, 0.6, 1.0, 0.45 + 0.35 * sin(Time.get_ticks_msec() / 150.0)))
@@ -202,6 +205,9 @@ func _draw() -> void:
 		draw_arc(at, 8.0, 0.0, TAU, 24, ring, 2.5)
 		draw_rect(Rect2(at + Vector2(-2, -1), Vector2(4, 6)), Color(0.95, 0.8, 0.3))
 		draw_circle(at + Vector2(0, -3), 2.8, Color(0.4, 0.9, 1.0))
+		if r[3] > 0:  # someone is taking it
+			var beat := fmod(Time.get_ticks_msec() / 600.0, 1.0)
+			draw_arc(at, 9.0 + 9.0 * beat, 0.0, TAU, 24, Color(1.0, 0.2, 0.1, 1.0 - beat), 2.5)
 	for e in view.minimap_enemies():
 		if not is_visible_now(e):
 			continue  # last-known positions are not shown: the enemy is only on the map while we see it

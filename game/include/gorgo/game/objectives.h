@@ -211,6 +211,7 @@ struct Relic {
     uint32_t carrier = 0;   // the hero who has it, 0 = none
     uint32_t bearer = 0;    // the unit carrying it, 0 = none
     int shrine = -1;        // the seat it stands enshrined for, -1 = none
+    int robbed = -1;        // the seat it was taken from, until it stands somewhere again: they see the thief
     float dropped = 0;      // seconds since it was dropped away from home
     float taking = 0;       // seconds a foe has stood over an enshrined one
     RelicState state() const { return carrier ? RelicState::Hero : bearer ? RelicState::Unit : shrine >= 0 ? RelicState::Enshrined : RelicState::Loose; }

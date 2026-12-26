@@ -88,6 +88,30 @@ TEST(relic_the_spartan_bot_goes_for_a_leaders_before_his_other_errands) {
     CHECK(took);
 }
 
+TEST(relic_corinths_stands_by_the_counter_and_only_a_unit_sent_onto_it_lifts_it) {
+    Rig r;
+    r.spartan_takes_it();
+    r.hero().pos = r.sim.shop().pos;
+    CHECK(r.give(Faction::Merchants) == CommandResult::Ok);
+    CHECK(distance(r.sim.relic().pos, r.sim.shop().pos) < 8.0f);
+    r.hero().pos = r.sim.map().start("sparta");
+    const uint32_t u = r.sim.spawn_unit_for_tests(r.th, UnitKind::Runner, r.sim.shop().pos + Vec2{0.0f, 6.0f});
+    auto send = [&](Vec2 to) {
+        Command c;
+        c.type = Command::Type::Move;
+        c.units = {u};
+        c.target = to;
+        r.sim.command(r.th, c);
+    };
+    send(r.sim.shop().pos);
+    r.run(12.0);
+    CHECK(r.sim.relic().shrine == int(r.co));  // shopping beside it takes nothing
+    send(r.sim.relic().pos);
+    r.run(12.0);
+    CHECK(r.sim.relic().bearer == u);
+    CHECK(r.sim.relic().robbed == int(r.co));
+}
+
 TEST(relic_the_spartan_keeps_it_and_heals) {
     Rig r;
     r.spartan_takes_it();
