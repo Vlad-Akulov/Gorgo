@@ -53,6 +53,14 @@ CommandResult Sim::doctrine_command(uint8_t player_index, const Command& c) {
         p.wants_rations = c.building == kRationsAct + 1;
         return CommandResult::Ok;
     }
+    if (c.building >= kTimberAct && c.building < kTimberAct + 4) {  // who may buy our timber
+        const uint32_t n = c.building - kTimberAct;
+        const Faction buyer = n < 2 ? Faction::Athens : Faction::Merchants;
+        const uint8_t bit = uint8_t(n < 2 ? 1 : 2), was = p.timber_refused;
+        p.timber_refused = uint8_t((n & 1) ? was | bit : was & ~bit);
+        if (p.timber_refused != was) emit({Event::Type::TimberRefused, uint32_t(buyer), p.index, {}, {}, int(n & 1)});
+        return CommandResult::Ok;
+    }
     if (c.building < 1 || c.building > 5) return CommandResult::Invalid;
     if (!may_order_city(player_index)) return CommandResult::Locked;  // doctrines are taken at the Library
     if (p.doctrine_left > 0 || p.doctrine_cd > 0) return CommandResult::QueueFull;

@@ -658,6 +658,7 @@ func _test_thebes() -> void:
 	press(KEY_P, {"type": "trade", "act": 34}, "P makes an offering")
 	await _click_menus([["their_farm", "J  ", {"type": "trade", "act": 24}], ["their_workshop", "H  ", {"type": "move"}],
 			["exchange", "G  ", {"type": "move"}], ["spartan", "`  Relations", {}]])
+	await _timber_sales()
 	view.selected.clear()
 	quiet(KEY_G, "G with nothing selected only says so")
 	view.select_all_own()
@@ -719,6 +720,29 @@ func _test_thebes() -> void:
 		expect("Exchange button buys item %d" % id, sent_cmd({"type": "buy", "item": id}))
 	hook = _rich
 	await deals()
+
+
+## A Theban Sawmill has a switch for each side that could buy the timber.
+func _timber_sales() -> void:
+	var menu: Node = view.hud.get_node("ContextMenu")
+	var mill := 0
+	for id in view.ents:
+		var e = view.ents[id]
+		if e.group == "sawmill" and e.own and int(e.kind) == 4:
+			mill = id
+	view.focus_on(Vector2(view.ents[mill].node.position.x, view.ents[mill].node.position.z))
+	view.selected.clear()
+	await frames(3)
+	mouse(view.cam.unproject_position(view.ents[mill].node.position))
+	await frames(10)
+	var rows: Array = menu._page("sawmill").rows
+	for i in [[0, 39, "Athens"], [1, 41, "Corinth"]]:
+		expect("the Sawmill has a switch for %s" % i[2], rows.size() > i[0] and str(rows[i[0]].title).contains(i[2]))
+		click(menu._buttons[i[0]], "Sell timber to %s" % i[2])
+		expect("the %s switch refuses them" % i[2], sent_cmd({"type": "trade", "act": i[1]}))
+	await frames(30)
+	root.get_texture().get_image().save_png("/tmp/sawmill.png")
+	view.inspected = {}
 
 
 func _test_athens() -> void:

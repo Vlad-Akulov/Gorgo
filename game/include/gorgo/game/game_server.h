@@ -198,7 +198,7 @@ private:
     std::vector<Seat> seats_;
     std::vector<Peer> peers_;
     uint32_t refused_rows_ = 0;
-    uint32_t relic_seen_id_ = 0, relic_bearer_ = 0;  // the row that shows who is carrying the Palladium, and for whom it was made
+    uint32_t relic_seen_id_ = 0, relic_bearer_ = 0, relic_drop_id_ = 0;  // the row that shows who is carrying the Palladium, and for whom it was made
     std::vector<Vis> vis_;  // rebuilt every tick; an entity's tag indexes into it
     std::vector<uint32_t> live_, previous_live_;
     std::vector<Pending> pending_;

@@ -93,6 +93,7 @@ public:
     // Apollo's plague: the nearest place where `guest` would be cured (a friendly stranger's hearth), if there is one.
     bool hearth(uint8_t guest, Vec2 from, Vec2& at, uint8_t& host) const;
     bool trade_open(Faction a, Faction b) const;    // neither side holds the other an enemy
+    bool timber_refused(Faction buyer) const;       // Thebes will not sell this side timber (kTimberAct)
     // A city friendly to the Spartan pays him the safe-passage price for what he brings.
     bool offers_conduct(uint8_t city) const;
     CommandResult set_stance(uint8_t player, Faction to, Stance want);

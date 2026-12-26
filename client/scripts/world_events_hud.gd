@@ -407,6 +407,11 @@ func _on_cue(ev: Dictionary) -> void:
 				_say("A city defaulted on Corinth: 3 Drachma for each of its people you kill, up to 5", gold)
 			elif a == 4 and (mine or corinth):
 				_say("You defaulted: Corinth take your Silver until %d is paid" % value if mine else "A city defaulted: their Silver is yours until %d is paid" % value, red if mine else gold, URGENT)
+		"timber_refused":
+			if mine:
+				_say("%s may %s" % ["Athens" if a == Net.FACTION_ATHENS else "Corinth", "no longer buy your timber" if value == 1 else "buy your timber again"], gold)
+			elif f == a:
+				_say("Thebes will not sell you timber any more" if value == 1 else "Thebes sell you timber again", red if value == 1 else gold)
 		"cart_seized":
 			if f == Net.FACTION_THEBES:
 				_say("Your fighters seized an Athenian cart's load", gold)
@@ -906,7 +911,7 @@ func _watch_relic(objectives: Array) -> void:
 		Relic.HERO:
 			_say(("The Palladium is yours: %s. Keep it, or give it to a city at the Exchange" if mine else "The Spartan has the Palladium: %s. Cut him down to free it") % boon, col, URGENT)
 		Relic.BEARER:
-			_say("Your soldier has the Palladium: bring it home, and %s" % boon if mine else "%s are carrying the Palladium home: cut down the bearer to stop them" % who, col, URGENT)
+			_say("Your soldier has the Palladium: take it to the blue ring, and %s" % boon if mine else "%s are carrying the Palladium home: cut down the bearer to stop them" % who, col, URGENT)
 		Relic.HOME:
 			_say("The Palladium is in your keeping: %s. Guard it" % boon if mine else "%s hold the Palladium: %s. Stand at it unguarded to take it" % [who, boon], col, URGENT)
 

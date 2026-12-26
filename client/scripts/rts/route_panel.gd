@@ -178,7 +178,7 @@ func rows(at: Vector2) -> Array:
 	if view.is_merchants():
 		return [
 			_row("%s → %s" % [_place("farm", "Athenian Farm"), dock], "grain: pay 1 silver each, get 3 silver", _nearest(_built(FARM, false), at), port),
-			_row("%s → %s" % [_place("sawmill", "Theban Sawmill"), dock], "timber: pay 1 silver a wood, get 3 silver", _nearest(_built(SAWMILL, false), at), port),
+			_row("%s → %s" % [_place("sawmill", "Theban Sawmill"), dock], "timber: pay 1 silver a wood, get 3 silver", _nearest(_built(SAWMILL, false), at), port, _refused(2)),
 			_row("%s → %s" % [p, dock], "goods: pay 1 silver each, get 3 silver", post, port),
 			_row("%s → %s" % [market, dock], "goods the Spartan sold you, get 3 silver", shop, port),
 			_ore_row(dock, port, at),
@@ -203,7 +203,7 @@ func rows(at: Vector2) -> Array:
 		out.append(_row("%s → %s" % [_place("farm", "Your Farm"), dock], "free grain, get 2.5 silver each; 4 grain are 5 kleos", farm, port))
 		out.append(_row("%s → %s" % [_place("farm", "Your Farm"), _place("workshop", "Workshop")], "2 grain make 1 Arm (2 with timber)", farm, _nearest(_built(WORKSHOP, true), at)))
 		out.append(_row("%s → %s" % [_place("sawmill", "Theban Sawmill"), _place("workshop", "Workshop")], "pay 1 silver a wood; doubles the Arms",
-				_nearest(_built(SAWMILL, false), at), _nearest(_built(WORKSHOP, true), at), war))
+				_nearest(_built(SAWMILL, false), at), _nearest(_built(WORKSHOP, true), at), war if war != "" else _refused(1)))
 	else:
 		var farm = _nearest(_built(FARM, false), at)
 		out.append(_row("%s → %s" % [_place("farm", "Athenian Farm"), dock], "grain: pay 1 silver each, get 2 silver", farm, port, war))
@@ -240,6 +240,11 @@ func _ore_row(from: String, source: Variant, at: Vector2) -> Dictionary:
 	var row := _row("%s → Athenian Craftsman" % from, pays, shop, shop, why)
 	row["one"] = true
 	return row
+
+
+## Why timber cannot be bought: Thebes refuse this side (bit 1 Athens, 2 Corinth).
+func _refused(bit: int) -> String:
+	return "Thebes will not sell you timber." if int(view.match_state().get("timber_barred", 0)) & bit != 0 else ""
 
 
 func _at_war() -> bool:

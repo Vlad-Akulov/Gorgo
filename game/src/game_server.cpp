@@ -80,7 +80,7 @@ void GameServer::reset_match() {
     live_.clear();
     previous_live_.clear();
     work_ids_.clear();  // ids start again with the new world
-    relic_seen_id_ = relic_bearer_ = 0;
+    relic_seen_id_ = relic_bearer_ = relic_drop_id_ = 0;
     over_since_ = empty_since_ = -1;
     tick_clock_ = -1;
     if (config_.monsters) {
@@ -522,6 +522,16 @@ void GameServer::publish() {
             vis_.back().tell = r.robbed;
         } else {
             relic_bearer_ = 0;
+        }
+        if (const auto u = sim_->units().find(r.bearer); r.bearer && u != sim_->units().end()) {  // where he has to take it
+            if (!relic_drop_id_) relic_drop_id_ = sim_->reserve_ids(1);
+            const Vec2 drop = sim_->relic_shrine_of(u->second.owner);
+            s.x_cm = to_cm(drop.x), s.y_cm = to_cm(drop.y);
+            s.owner = kObjRelicDrop, s.progress = 0;
+            s.pack(out);
+            upsert(relic_drop_id_, kTypeObjective, buf, kNodeStateSize, drop, 0, Faction::None);
+        } else {
+            relic_drop_id_ = 0;
         }
     }
     for (const Site& site : sim_->sites()) {
@@ -998,6 +1008,7 @@ void GameServer::publish() {
             for (int k = 0; k < kRelationRows; ++k) bits = uint16_t(bits | (uint16_t(sim_->stance(a.index, kRelationFactions[k])) << (2 * k)));
             s.relations[row] = bits;
         }
+        s.loan_state = uint8_t((sim_->timber_refused(Faction::Athens) ? 16 : 0) | (sim_->timber_refused(Faction::Merchants) ? 32 : 0));
         for (int i = 0; i < 2; ++i) {
             const Loan& l = sim_->loan(i ? Faction::Athens : Faction::Thebes);
             s.loan_state = uint8_t(s.loan_state | (uint8_t(l.state) << (2 * i)));

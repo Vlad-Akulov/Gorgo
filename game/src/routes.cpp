@@ -60,13 +60,13 @@ Vec2 Sim::place_pos(uint32_t id) const {
     return it != buildings_.end() ? it->second.pos : Vec2{};
 }
 
-// Closed to this Trader: the other city shut its Farms, or is not selling its wood.
+// Closed to this Trader: the owner is an enemy, or (a Theban Sawmill) Thebes will not sell this side timber.
 bool Sim::place_closed(uint8_t player, uint32_t id) const {
     const PlaceKind k = place_kind(player, id);
     if (k == PlaceKind::None) return true;
     if (k == PlaceKind::Farm || k == PlaceKind::Sawmill || k == PlaceKind::Workshop || k == PlaceKind::Craftsman || k == PlaceKind::Forge) {
         const Faction mine = players_[player].faction, theirs = players_[buildings_.at(id).owner].faction;
-        return mine != theirs && !trade_open(mine, theirs);
+        return mine != theirs && (!trade_open(mine, theirs) || (k == PlaceKind::Sawmill && theirs == Faction::Thebes && timber_refused(mine)));
     }
     return false;
 }

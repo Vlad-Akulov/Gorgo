@@ -25,6 +25,8 @@ It cannot be taken in the first 5 minutes of a match (a fifth of a shorter one).
 - At home it can be taken: an enemy fighter or the Spartan stands at it for 6 s with none of its keepers within 10 m.
   Taking it makes the keeper your enemy. Friends cannot take it.
 - Left on the ground for 30 s, it goes back where the match found it.
+- While your soldier carries it, a pale blue ring beats on the ground and on the minimap where it has to go. A
+  carrier stopped within 10 m of it by a stall or a wall, having walked there, sets it down.
 - Everyone is told whose it is. While somebody carries it, where it is goes only to those who can see them.
 - Corinth's stands in the middle of their market, 5 m from the counter; to lift it there a unit must be sent onto it.
 - Whoever it is taken from sees the thief, through fog, until it stands somewhere again.
