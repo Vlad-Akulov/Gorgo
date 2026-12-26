@@ -122,3 +122,23 @@ TEST(bot_spartan_puts_a_fire_out_when_all_burn) {
     play(sim, bot, sp, 120.0);
     CHECK(!sim.all_fires_lit());
 }
+
+TEST(a_crew_bigger_than_four_lights_and_douses_a_fire_faster) {
+    const auto seconds = [](bool douse, int hands) {
+        Rig r;
+        if (douse) r.light_all();
+        r.stand(douse ? r.at : r.th, UnitKind::Shieldwall, 0, hands);
+        for (int i = 1; i <= int(20 * r.sim.config().tick_hz); ++i) {
+            r.sim.tick();
+            if (r.sim.beacons()[0].lit != douse) return float(i) / float(r.sim.config().tick_hz);
+        }
+        return 99.0f;
+    };
+    const BeaconConfig bc;
+    CHECK(std::abs(seconds(false, 4) - bc.light_s) < 0.2f);
+    CHECK(std::abs(seconds(false, 6) - bc.light_s / 1.5f) < 0.2f);
+    CHECK(std::abs(seconds(false, 12) - bc.light_s / bc.crew_max) < 0.2f);
+    CHECK(std::abs(seconds(true, 1) - bc.douse_s) < 0.2f);
+    CHECK(std::abs(seconds(true, 4) - bc.douse_s) < 0.2f);
+    CHECK(std::abs(seconds(true, 8) - bc.douse_s / bc.crew_max) < 0.2f);
+}
