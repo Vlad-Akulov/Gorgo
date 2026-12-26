@@ -133,6 +133,9 @@ public:
     // someone on the way there, or catching them, calls it off.
     void ram(int cell, int dir, uint32_t windup);
     bool ramming() const { return ram_cell_ >= 0 || s_.mode == Mode::kRam; }
+    // A heavy blow: stopped where it stands for a moment, any rush lost. Not while already stopped or breaking a wall.
+    void stagger(uint32_t ticks);
+    void set_chilled(bool chilled) { chilled_ = chilled; }  // moves at half pace (server side only)
     unsigned level() const { return s_.attempts < kMaxLevel ? s_.attempts : kMaxLevel; }
 
     const MinotaurState& state() const { return s_; }
@@ -155,6 +158,7 @@ private:
     int ram_cell_ = -1;             // where he is going to break through from (server side only, like chained_)
     uint8_t ram_dir_ = 0;
     uint32_t ram_ticks_ = 0;
+    bool chilled_ = false;
     uint32_t chained_ = 0;          // charges already followed up (server side only: not part of the state on the wire)
 };
 

@@ -19,7 +19,7 @@ const BLURB := {
 }
 ## The two effects that do something else in a melee weapon.
 const MELEE_BLURB := {"Spinning": "sweeps all around", "Piercing": "longer reach"}
-const TRICK := {1: "above ground hold to draw, let go to loose", 2: "the hardest throw, knocks men back", 3: "jump and swing to slam all round",
+const TRICK := {1: "hold to draw, let go to loose", 2: "the hardest throw, knocks men back", 3: "jump and swing to slam all round",
 	4: "every third cut sweeps all round", 5: "bash, then thrust for a lance blow"}
 const PRICES := [70, 110, 150]   # Drachma, shop slots 1..3
 

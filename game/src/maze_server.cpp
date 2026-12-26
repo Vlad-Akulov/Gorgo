@@ -98,6 +98,8 @@ void GameServer::maze_tick() {
     sim_->set_maze_goals(std::move(goals));
     sim_->set_maze_exit(maze_->exit_pos(), !maze_->exit_resting());
     maze_->set_minotaur_alive(maze_boss_alive_);
+    maze_->chill_minotaur(sim_->boss().chill > 0);
+    if (sim_->take_boss_stagger()) maze_->stagger_minotaur();
     // Every visit is to a new Labyrinth: built as a hero walks in, unless another is already below (it is never pulled
     // out from round anyone). Units the Gods cast down are set back on open floor by set_maze_map.
     std::set<uint32_t> below_now;
