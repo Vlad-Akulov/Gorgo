@@ -325,28 +325,22 @@ func _process(dt: float) -> void:
 		prompt = "T: trade at the %s" % _market_name
 	elif _taking > 0:
 		prompt = "Taking the Palladium: %d%%" % _taking
+	elif not below and best != null and best_d <= MINE_RADIUS:  # (before anything else near by: this is what standing here does)
+		prompt = mine_line(best, w.get("units", []), float(best[4]))
 	elif scenery != "" and near_stone == null and near_shrine == null:
 		prompt = scenery
 	elif near_stone != null:
 		prompt = "Stone %d. Light 1, 2, 3 for %s. Anyone may take the next" % [int(near_stone[4]), Holy.answer(int(near_stone[6]) >> 1)]
 	elif near_shrine != null:
 		prompt = "%s's shrine rests: %d s" % [Holy.god(near_shrine[3]), near_shrine[2]] if near_shrine[2] > 0 else "%s's shrine: %d%%  (%s)" % [Holy.god(near_shrine[3]), near_shrine[1], Holy.gift(near_shrine[3], true)]
-	elif best != null and best_d <= MINE_RADIUS:
-		var blockers := 0
-		for u in w.get("units", []):
-			if hp.distance_to(Vector2(float(u[1]), float(u[2]))) <= MINE_RADIUS + 1.0 and Vector2(float(u[1]), float(u[2])).distance_to(Vector2(float(best[1]), float(best[2]))) <= MINE_RADIUS:
-				blockers += 1
-		if blockers > 0:
-			prompt = "Clear the %d guards to strip this mine" % blockers
-		else:
-			var secs := float(best[4]) * RAID_TIME / 100.0
-			prompt = "Stripping the mine: %.1f / %.0f s" % [secs, RAID_TIME]
 	elif below:
 		pass  # shops, Standards and mines are all up on the surface
 	elif _shop_valid and int(me.get("drachma", 0)) >= 40 and bool(shop.get("open", true)):
 		prompt = _idle_hint("shop", "You have %d Drachma: spend it at the SHOP (the Corinthian Exchange, %s)" % [int(me.get("drachma", 0)), _way(_shop_t)])
 	elif (int(me.get("standards", 0)) >> 2) & 7 == 3:  # one in hand
 		prompt = _idle_hint("standard", "Press E to plant your Standard" + ("   |   mines sit where Theban guards gather" if best != null else ""))
+	elif not below and _near_a_mine(w, hp):
+		prompt = "Thebes do not hold this mine: nothing to strip"
 	elif best != null:
 		prompt = _idle_hint("mine", "Explore for a Theban mine: guards gather around them")
 	var haul := []  # what is waiting to be sold: say which way the buyers are
@@ -388,6 +382,33 @@ func _process(dt: float) -> void:
 		_sale_note = ""
 	_prompt.text = "" if int(w.get("match", {}).get("phase", 1)) == 2 else prompt  # the result card has the middle of the screen
 	queue_redraw()
+
+## What stands between him and stripping this mine. Every Theban or other unit within its ring counts, as the server
+## counts them, also one out of sight behind the rock: so say which way the nearest one is.
+func mine_line(mine: Array, units: Array, percent: float) -> String:
+	var at := Vector2(float(mine[1]), float(mine[2]))
+	var guards := 0
+	var nearest := Vector2.ZERO
+	var near_d := 1e9
+	var hero: Array = Net.local_hero()
+	var me := at if hero.size() < 3 else Vector2(float(hero[1]), float(hero[2]))
+	for u in units:
+		var p := Vector2(float(u[1]), float(u[2]))
+		if p.distance_to(at) > MINE_RADIUS:
+			continue
+		guards += 1
+		if me.distance_to(p) < near_d:
+			near_d = me.distance_to(p)
+			nearest = p
+	if guards == 0:
+		return "Stripping the mine: %.1f / %.0f s" % [percent * RAID_TIME / 100.0, RAID_TIME]
+	var where := "" if camera == null else ": " + _way(Vector3(nearest.x, 0, nearest.y))
+	return "Clear the %d %s still at this mine to strip it (nearest%s)" % [guards, "guard" if guards == 1 else "guards", where]
+
+
+func _near_a_mine(w: Dictionary, hp: Vector2) -> bool:
+	return w.get("nodes", []).any(func(n: Array) -> bool: return hp.distance_to(Vector2(float(n[1]), float(n[2]))) <= MINE_RADIUS)
+
 
 ## How far and which way, in words: "about 80 m, to your left".
 func _way(at: Vector3) -> String:
