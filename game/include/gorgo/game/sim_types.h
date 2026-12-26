@@ -126,6 +126,7 @@ struct Command {
 enum class Stance : uint8_t { Neutral = 0, Friendly = 1, Enemy = 2 };
 inline constexpr size_t kStanceSlots = 9;  // indexed by Faction
 inline constexpr int kStanceByBlow = 4;    // Event::Type::Stance value bit: a hit did it (or, from a friend, warned)
+inline constexpr int kHitWarded = -1;      // Event::Type::Hit value: the Palladium turned it aside (no harm done)
 
 enum class CommandResult : uint8_t {
     Ok,
