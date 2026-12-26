@@ -481,7 +481,7 @@ void Sim::tick_projectiles(float dt) {
             if (done) break;
             for (auto& [id, b] : beasts_) {
                 if (b.hp <= 0 || !beast_at_height(b, p.z - map_->ground_height(b.pos)) || segment_distance(p.pos, b.seen, b.pos) > beast_radius(b) + 0.3f) continue;
-                if (std::find(p.passed.begin(), p.passed.end(), id) != p.passed.end()) continue;
+                if (std::find(p.passed.begin(), p.passed.end(), id) != p.passed.end() || beast_dodges(b, p)) continue;
                 strike_beast(id, p.weapon, p.damage, flat, p.owner, b.kind == kHydra ? hydra_head_on_line(b, p, map_->ground_height(b.pos)) : -1);
                 hit_unit = id;  // (a burst on landing does not hit it twice)
                 p.passed.push_back(id);

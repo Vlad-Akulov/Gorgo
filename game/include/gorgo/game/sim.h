@@ -751,6 +751,7 @@ private:
     void spit_fire(Vec2 from, float from_height, Vec2 at, float at_z);
     void sear_hydra(Beast& b);
     bool hydra_come_ = false;
+    bool beast_dodges(Beast& b, const Projectile& p);       // start one, if this kind can from here
     bool tick_monster_move(Beast& b, const Hero* prey, const Unit* meat, float dt);  // a chimera's fire, a manticore's tail; true: it stands to do it
     void roll_rock(Beast& b, float dt);
     void fly_quills(Beast& b, float dt);

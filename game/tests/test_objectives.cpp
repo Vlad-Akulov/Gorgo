@@ -479,17 +479,38 @@ TEST(objectives_soldiers_give_up_a_long_chase_and_go_back) {
     CHECK(r.sim.units().at(id).order == Unit::Order::Idle);
 }
 
-TEST(objectives_a_werewolf_is_hit_by_a_clean_throw_from_afar) {
+// One javelin at a werewolf from `back` metres: how much it lost, how far it moved aside, and whether it rolled.
+struct Throw {
+    int lost;
+    float aside;
+    bool rolled;
+};
+static Throw at_werewolf(float back) {
     Rig r;
     const Vec2 at{60.0f, 60.0f};  // clear of the arena's own monsters
     const uint32_t id = r.sim.add_maze_beast(at, 3);
-    CHECK(r.sim.teleport_hero(r.hero, at + Vec2{-14.0f, 0}));
+    CHECK(r.sim.teleport_hero(r.hero, at + Vec2{-back, 0}));
     const int hp = r.sim.beasts().at(id).hp;
     HeroInput in;
     in.buttons = kBtnFire;
     r.sim.set_hero_input(r.sp, in);
-    run(r.sim, 0.5);
-    CHECK(r.sim.beasts().at(id).hp < hp);
+    Throw out{0, 0, false};
+    for (int i = 0, n = r.sim.config().tick_hz / 2; i < n; ++i) {
+        r.sim.tick();
+        out.rolled |= r.sim.beasts().at(id).alt == 1;
+    }
+    out.lost = hp - r.sim.beasts().at(id).hp;
+    out.aside = std::fabs(r.sim.beasts().at(id).pos.y - at.y);
+    return out;
+}
+
+TEST(objectives_a_werewolf_rolls_out_of_a_long_throw_and_is_hit_by_a_short_one) {
+    const Throw far = at_werewolf(20.0f), near = at_werewolf(6.0f);
+    CHECK(far.rolled);
+    CHECK(far.aside > 1.5f);
+    CHECK_EQ(far.lost, 0);
+    CHECK(!near.rolled);
+    CHECK(near.lost > 0);
 }
 
 TEST(objectives_a_cyclops_grown_from_a_soldier_is_hit_as_wide_as_it_is_drawn) {

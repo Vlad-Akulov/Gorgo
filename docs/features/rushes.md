@@ -18,7 +18,7 @@ straight line at where he stood when it set off. Numbers in `game/src/rush.cpp`;
 | Boar | charges 5-14 m | step aside: it stands winded (hits count double) |
 | Wolf | circles, darts in and out | hit it on the way in, or shield up |
 | Lion | pounces 3-9 m | shield toward it: it reels, winded |
-| Werewolf | springs from a little way off | step out of the line of it |
+| Werewolf | rolls out of the way of a throw from afar, then springs | throw up close, as it springs, or again once it has rolled |
 
 ## How the rest move
 
