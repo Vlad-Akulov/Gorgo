@@ -17,6 +17,8 @@ static func style_of(entity: String) -> String:
 	for k in FUR:
 		if e.contains(k):
 			return "fur"
+	if e.contains("harbour"):
+		return "mottle"  # its blocks are modelled: painted mortar would run over its columns and jars too
 	for k in STONE:
 		if e.contains(k):
 			return "stone"
@@ -40,7 +42,7 @@ static func apply(node: Node, entity: String) -> void:
 				var sm := mat as StandardMaterial3D
 				sm.albedo_texture = tex
 				sm.uv1_triplanar = true
-				sm.uv1_scale = Vector3.ONE * (0.7 if tex == _cache.get("stone") else 1.4)
+				sm.uv1_scale = Vector3.ONE * (0.7 if tex == _cache.get("stone") or tex == _cache.get("mottle") else 1.4)
 				sm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
@@ -65,6 +67,8 @@ static func texture(style: String) -> ImageTexture:
 			var b: float = ib.get_pixel(x, y).r
 			var v := 0.8
 			match style:
+				"mottle":  # stone's mottling without the mortar lines
+					v = 0.82 + a * 0.3 - b * 0.1
 				"stone":  # blocky mortar lines plus mottling
 					var row := int(y / 32)
 					var bx := (x + (16 if row % 2 else 0)) % 32

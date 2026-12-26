@@ -44,7 +44,15 @@ def add(points, polys, color):
     base = len(verts)
     verts.extend(points)
     cols.extend([color] * len(points))
-    faces.extend([[base + i for i in f] for f in polys])
+    seen = set()
+    for f in polys:
+        face = [base + i for i in f]
+        if frozenset(f) in seen:  # the back of a flat sheet needs its own points, or export() drops it as a double
+            face = list(range(len(verts), len(verts) + len(f)))
+            verts.extend(points[i] for i in f)
+            cols.extend([color] * len(f))
+        seen.add(frozenset(f))
+        faces.append(face)
 
 
 def block(x, y, z, sx, sy, sz, color, yaw=0.0, bevel=0.06, tilt=0.0, jitter=0.012):
@@ -396,6 +404,8 @@ def amphora(x, y, z, s=1.0, tilt=0.0, yaw=0.0):
     for side in (-1, 1):
         path = [V((x, y, z)) + rot @ V((side * px * s, py * s, 0)) for px, py in ((0.1, 1.18), (0.27, 1.14), (0.31, 0.98), (0.26, 0.84))]
         tube(path, [0.035 * s], c, sides=6)
+    if tilt == 0.0:  # a ring stand: on its pointed foot alone it looks to hover
+        lathe(x, y, z, [(0.24 * s, 0), (0.27 * s, 0.04 * s), (0.21 * s, 0.2 * s), (0.12 * s, 0.2 * s)], WOOD_D, sides=12)
 
 
 def sack(x, y, z, s=1.0):
@@ -541,14 +551,22 @@ def stoa():
                 block((a + x + w) / 2, y + 0.19, zb - 0.45, x + w - a - 0.02, 0.37, 0.4, shade(c, 0.05), bevel=0.04)
             x += w
         for sx in (x0 + 0.5, x1 - 0.5):
-            z = zf + 1.6 + (row % 2) * 0.3
+            z = zf + 1.6  # every course ends flush, the joints staggered behind
+            step = 0.5 if row % 2 else 0.8
             while z < zb - 0.7:
-                w = min(0.8, zb - 0.65 - z)
+                w = min(step, zb - 0.65 - z)
                 block(sx, y + 0.19, z + w / 2, 0.4, 0.37, w - 0.02, shade(c, 0.05), bevel=0.04)
                 z += w
+                step = 0.8
         y += 0.38
         row += 1
     top = y + 0.1
+    # a solid core inside the blocks, so the sky doesn't show through their joints or over the top course
+    for lo, hi, c in ((0.27, 1.42, OCHRE), (1.42, top + 0.03, PLASTER)):
+        dark = tuple(v * 0.7 for v in c)
+        block(mid, (lo + hi) / 2, zb - 0.45, x1 - x0 - 0.68, hi - lo, 0.2, dark, bevel=0.0, jitter=0.0)
+        for sx in (x0 + 0.5, x1 - 0.5):
+            block(sx, (lo + hi) / 2, (zf + 1.66 + zb - 0.45) / 2, 0.2, hi - lo, zb - zf - 2.11, dark, bevel=0.0, jitter=0.0)
     for z in (zf + 0.65, zb - 0.45):  # architrave and its painted frieze
         block(mid, top + 0.14, z, x1 - x0 - 0.4, 0.3, 0.6, MARBLE, bevel=0.04)
         block(mid, top + 0.42, z, x1 - x0 - 0.45, 0.26, 0.55, MARBLE, bevel=0.02)
@@ -556,7 +574,7 @@ def stoa():
             face = -0.29 if z < (zf + zb) / 2 else 0.29
             block(x0 + 0.55 + i * 0.53, top + 0.42, z + face, 0.2, 0.22, 0.05, BLUE, bevel=0.01)
     for sx in (x0 + 0.5, x1 - 0.5):
-        block(sx, top + 0.2, (zf + zb) / 2 + 0.05, 0.5, 0.36, zb - zf - 1.2, MARBLE, bevel=0.04)
+        block(sx, top + 0.3, (zf + zb) / 2 + 0.05, 0.5, 0.56, zb - zf - 1.2, MARBLE, bevel=0.04)  # up to the gable
     eave, ridge = top + 0.62, top + 1.75
     zm = (zf + zb) / 2 + 0.1
     for edge in (zf + 0.1, zb - 0.05):  # two slopes of overlapping tiles
@@ -574,8 +592,9 @@ def stoa():
         pts = [at(sx, eave - 0.05, zf + 0.25), at(sx, eave - 0.05, zb - 0.2), at(sx, ridge - 0.02, zm)]
         add(pts, [[0, 1, 2], [2, 1, 0]], PLASTER)
         lathe(sx + out * 0.06, eave + 0.45, zm, [(0.0, 0), (0.3, 0.0), (0.24, 0.06), (0.0, 0.1)], BRONZE, sides=14, tilt=-out * math.pi / 2)
+        verge = sx + out * 0.27  # past the sheet's edge, so it doesn't break through the underside
         for end in (zf + 0.1, zb - 0.05):
-            tube([(sx, eave, end), (sx, ridge + 0.08, zm)], [0.09], MARBLE, sides=6)
+            tube([(verge, eave, end), (verge, ridge + 0.08, zm)], [0.09], MARBLE, sides=6)
         lathe(sx, ridge + 0.1, zm, [(0.12, 0), (0.05, 0.12), (0.2, 0.3), (0.04, 0.55), (0.0, 0.56)], BRONZE, sides=8)
     for i, x in enumerate((-15.6, -14.7, -13.9, -11.6, -10.8)):  # stock under the roof
         if i < 3:
