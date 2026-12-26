@@ -664,6 +664,9 @@ func _on_world(w) -> void:
 		else:
 			e["order"] = 0 if order == 4 else order
 		e["busy"] = order == 4
+		e["stone"] = (int(row[7]) & Gorgon.ORDER_STONE) != 0
+		e["trader"] = kind == 7
+		e["loaded"] = (int(row[6]) & Models.FLAG_LOADED) != 0
 		Circe.dress(e.node, [e.model], swine and float(row[1]) < 2048.0, city)
 		Gorgon.petrify(e.model, (int(row[7]) & Gorgon.ORDER_STONE) != 0)
 		Gorgon.sicken(e.model, row.size() > 9 and int(row[9]) != 0)
@@ -720,6 +723,7 @@ func _on_world(w) -> void:
 		var e := _ensure(id, "hero", 0, "spartan_hero", ENEMY_COLOR, false)
 		_set_state(e, Vector3(float(row[1]), float(row[3]), float(row[2])), float(row[4]), int(row[6]), MAX_HP.hero, int(row[7]))
 		e.dead = (int(row[7]) & 8) != 0
+		e["stone"] = (int(row[7]) & Gorgon.HERO_STONE) != 0
 		e["owner"] = int(row[9]) if row.size() > 9 else 0
 		if e.dead and e.node.visible and _in_sight(e.node.position):
 			JankyRoll.topple(self, e.anim, null)
@@ -741,6 +745,7 @@ func _on_world(w) -> void:
 		Models.set_ore_mark(e.node, e["ore"])
 		seen[id] = true
 	_update_trade_marks(w)
+	UnitMotion.places(w)
 	for id in ents.keys():
 		if not seen.has(id):
 			_remove(id)
