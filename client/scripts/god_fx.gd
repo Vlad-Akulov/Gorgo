@@ -181,6 +181,53 @@ func _viewer() -> Vector3:
 	return cam.global_position if cam != null else Vector3.ZERO
 
 
+## An Athenian priest's slowing field (kind 41): a violet haze lying on the ground, darker at its edge, with motes
+## turning slowly up out of it.
+const SLOW_KIND := 41
+const SLOW_COL := Color(0.62, 0.35, 0.95)  # as the Gods' Lame foot
+const SLOW_MOTES := 14
+var _slows := {}  # row id -> node
+var _mote_mesh: SphereMesh
+
+
+func _draw_slow_fields(w: Dictionary) -> void:
+	var live := {}
+	var t := Time.get_ticks_msec() / 1000.0
+	for row in w.get("objectives", []):
+		if int(row[1]) != SLOW_KIND:
+			continue
+		var id := int(row[0])
+		var at := Vector2(float(row[2]), float(row[3]))
+		var radius := float(row[5])
+		live[id] = true
+		if not _slows.has(id):
+			var root := Node3D.new()
+			add_child(root)
+			for band in [[0.0, 0.24, 0.12], [0.86, 0.26, 0.16]]:  # inner radius (of the whole), alpha, lift
+				var mesh := ArrayMesh.new()
+				_band(mesh, at, radius * float(band[0]), radius, float(band[2]))
+				_part(mesh, Color(SLOW_COL, float(band[1])), Vector3.ZERO, 0.6, root, true)
+			if _mote_mesh == null:
+				_mote_mesh = SphereMesh.new()
+				_mote_mesh.radius = 0.11
+				_mote_mesh.height = 0.22
+				_mote_mesh.radial_segments = 6
+				_mote_mesh.rings = 3
+			for i in SLOW_MOTES:
+				_part(_mote_mesh, Color(SLOW_COL.lightened(0.35), 0.85), _ground_at(at), 1.6, root, true)
+			_slows[id] = root
+		var parts := (_slows[id] as Node3D).get_children()
+		for i in SLOW_MOTES:
+			var rise := fmod(t * 0.3 + i * 0.37 + id * 0.13, 1.0)
+			var p := at + Vector2.from_angle(i * 2.4 + t * 0.7) * radius * (0.25 + 0.65 * fmod(i * 0.618, 1.0))
+			(parts[2 + i] as Node3D).position = _ground_at(p, 0.2 + rise * 1.8)
+			(parts[2 + i] as Node3D).scale = Vector3.ONE * (1.0 - rise * 0.7)
+	for id in _slows.keys():
+		if not live.has(id):
+			(_slows[id] as Node).queue_free()
+			_slows.erase(id)
+
+
 ## Ground the wildfire has alight (kind 30): a glow on the earth, thin tongues of flame leaping and smoke rising.
 const FIRE_KIND := 30
 const FIRE_TONGUES := 11
@@ -503,6 +550,7 @@ func _process(dt: float) -> void:
 	_draw_flood(w)
 	_draw_works(w)
 	_draw_fires(w)
+	_draw_slow_fields(w)
 	var seen := {}
 	for row in w.get("objectives", []):
 		if int(row[1]) != OMEN_KIND:

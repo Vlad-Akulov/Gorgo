@@ -912,7 +912,7 @@ func _on_world() -> void:
 		Shade.dress((e["node"] as Node3D).get_child(0), u.size() > 10 and int(u[10]) != 0)
 		if kind == 7:
 			Models.set_load(e["node"], ent, (int(u[6]) & Models.FLAG_LOADED) != 0, Models.precious(int(u[7])))
-		e["max_hp"] = Models.UNIT_HP[clampi(kind - 1, 0, 10)] * (5 if giant else 1)
+		e["max_hp"] = Models.UNIT_HP[clampi(kind - 1, 0, 11)] * (5 if giant else 1)
 		e["busy"] = (int(u[7]) & 0x07) == 4
 		e["order"] = (int(u[7]) & 0x07) % 4  # (4: standing at a job or route)
 		if e["order"] == 3 and (int(u[6]) & 0x02) == 0:  # schema.h kFlagAttacking: no thrusts at what is out of reach

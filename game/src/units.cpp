@@ -12,6 +12,29 @@ using namespace tuning;
 
 // ---- units ---------------------------------------------------------------------
 
+bool Sim::in_field(Vec2 at, uint8_t owner) const {
+    for (const SlowField& f : fields_)
+        if (distance(f.pos, at) <= kFieldRadius && (owner >= players_.size() || (f.owner != owner && at_arms(f.owner, owner)))) return true;
+    return false;
+}
+
+bool Sim::field_thrown(Vec2 at, uint8_t owner) const {
+    for (const SlowField& f : fields_)
+        if (f.left > kFieldRenewS && distance(f.pos, at) <= 0.5f * kFieldRadius && (f.owner == owner || friendly(f.owner, owner))) return true;
+    return false;
+}
+
+// The same pace as the Gods' Lame foot, and no slower for standing in both.
+float Sim::field_pace(Vec2 at, uint8_t owner) const {
+    if (slow_left_ > 0 && !gods_spare(owner)) return 1.0f;
+    return in_field(at, owner) ? float(config_.gods.lame_speed_pct) / 100.0f : 1.0f;
+}
+
+void Sim::tick_fields(float dt) {
+    for (SlowField& f : fields_) f.left -= dt;
+    std::erase_if(fields_, [](const SlowField& f) { return f.left <= 0; });
+}
+
 // Whether a city has eyes on a spot: a unit or building of its own, or of the other city while the two are not at war.
 bool Sim::city_sees(uint8_t owner, Vec2 at) const {
     const auto city = [](Faction f) { return f == Faction::Thebes || f == Faction::Athens; };
@@ -56,12 +79,12 @@ bool Sim::find_target(const Unit& u, float range, uint32_t& out, bool anywhere) 
             if (d <= range && d < best && minds(o.pos, stats_of(o.kind).radius) && (away < 0.1f || sight(u.pos, normalized(o.pos - u.pos), away) >= away - 0.1f)) best = d, out = id, found = true;
         }
     for (const auto& [id, b] : buildings_) {
-        if (b.kind != BuildingKind::Standard || b.hp <= 0 || !at_arms(u.owner, b.owner) || untouchable(b)) continue;
+        if (u.kind == UnitKind::Priest || b.kind != BuildingKind::Standard || b.hp <= 0 || !at_arms(u.owner, b.owner) || untouchable(b)) continue;
         const float d = distance(u.pos, b.pos) - kStandardRadius;
         if (d <= range && d < best && minds(b.pos, kStandardRadius)) best = d, out = id, found = true;
     }
     // Walls and yards last: only when there is nobody left to fight.
-    if (!found && u.kind != UnitKind::Worker)
+    if (!found && u.kind != UnitKind::Worker && u.kind != UnitKind::Priest)
         for (const auto& [id, b] : buildings_) {
             if (b.kind == BuildingKind::Standard || b.hp <= 0 || !at_arms(u.owner, b.owner) || untouchable(b) || in_maze(u.pos)) continue;
             const float d = distance(u.pos, b.pos) - kToothFieldRadius;
@@ -104,7 +127,7 @@ float Sim::walk_speed(const Unit& u) const {
 void Sim::keep_clear(Unit& u, float dt) {
     for (const auto& [id, h] : heroes_) {
         if (!h.alive || !hostile(u.owner, h.owner) || distance(u.pos, h.pos) >= kDrummerCrowded) continue;
-        const float speed = stats_of(u.kind).speed * kBackpedal * chill_pace(u.chill) * god_pace(u.owner);
+        const float speed = stats_of(u.kind).speed * kBackpedal * chill_pace(u.chill) * god_pace(u.owner) * field_pace(u.pos, u.owner);
         const Vec2 next = slide(u.pos, normalized(u.pos - h.pos) * (speed * dt), stats_of(u.kind).radius);
         u.moving = distance(next, u.pos) > 1e-3f;
         u.heading = std::atan2(h.pos.y - u.pos.y, h.pos.x - u.pos.x);
@@ -195,7 +218,7 @@ void Sim::follow_path(Unit& u, float speed, float dt) {
 // How fast it walks right now: its kind, a drummer's beat, its city, and whatever is on it.
 float Sim::stride(const Unit& u) const {
     const float beat_speed = 1.0f + 0.01f * float(config_.abilities.drum_speed_pct) * drum_strength(u);
-    return walk_speed(u) * beat_speed * (is_hired(u.kind) ? 1.0f : city_pace(u)) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f) * chill_pace(u.chill) * god_pace(u.owner);
+    return walk_speed(u) * beat_speed * (is_hired(u.kind) ? 1.0f : city_pace(u)) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f) * chill_pace(u.chill) * god_pace(u.owner) * field_pace(u.pos, u.owner);
 }
 
 float Sim::marched(const Unit& u) const { return u.march_cap > 0 ? std::min(stride(u), u.march_cap) : stride(u); }
@@ -379,7 +402,7 @@ void Sim::tick_unit(Unit& u, float dt) {
         tick_trader(u);
     } else if (u.kind != UnitKind::Drummer && (u.order == Unit::Order::Idle || u.order == Unit::Order::AttackMove || (u.order == Unit::Order::Move && u.returning))) {
         uint32_t t;
-        const float notice = u.escort && is_spearman(u.kind) ? 3.0f : u.kind == UnitKind::Ballista ? reach_of(u) : u.order == Unit::Order::Idle ? kAggroIdle : kAggroAttackMove;  // a ballista shoots whatever it can reach
+        const float notice = u.escort && is_spearman(u.kind) ? 3.0f : u.kind == UnitKind::Ballista || u.kind == UnitKind::Priest ? reach_of(u) : u.order == Unit::Order::Idle ? kAggroIdle : kAggroAttackMove;  // a ballista shoots whatever it can reach
         const bool found = find_target(u, notice, t);  // (with a spot: only what it can deal with from around it)
         // One holding still turns its front (and its shield) to whoever is about.
         if (!found && u.posture == Unit::Posture::Hold && u.order == Unit::Order::Idle)
@@ -540,7 +563,12 @@ void Sim::tick_unit(Unit& u, float dt) {
             }
             if (edge <= reach_of(u) + 0.35f && clear) {  // a little slack so a crowd's shoving does not flip it between hit and step
                 u.heading = std::atan2(tpos.y - u.pos.y, tpos.x - u.pos.x);
-                if (u.cooldown <= 0 && !shielded_target) {
+                if (u.kind == UnitKind::Priest) {  // no blow: a field where the foe stands, which nothing turns aside
+                    if (u.cooldown <= 0 && (hero || foe || beast) && !deep && !field_thrown(tpos, u.owner)) {
+                        u.cooldown = kPriestRestS;
+                        fields_.push_back({new_id(), tpos, kFieldS, u.owner});
+                    }
+                } else if (u.cooldown <= 0 && !shielded_target) {
                     u.cooldown = s.period;
                     if (s.reach >= 4.0f) emit({Event::Type::Fire, u.id, u.owner, u.pos, normalized(tpos - u.pos), int(distance(u.pos, tpos) * 100.0f)});  // the sling stone, for the client's tracer
                     if (beast && beast_aloft(*beast) && s.reach < 4.0f) {}  // out of a blade's reach: they wait under it
@@ -554,9 +582,9 @@ void Sim::tick_unit(Unit& u, float dt) {
                     }
                     else damage_building(*building, beat_damage, u.owner);
                 }
-                if (hero && u.kind == UnitKind::Slinger && edge < kSlingerCrowded && !(u.anchored && u.posture == Unit::Posture::Hold)) {  // slower backwards than he is forwards
+                if (hero && (u.kind == UnitKind::Slinger || u.kind == UnitKind::Priest) && edge < kSlingerCrowded && !(u.anchored && u.posture == Unit::Posture::Hold)) {  // slower backwards than he is forwards
                     const Vec2 away = normalized(u.pos - tpos);
-                    const Vec2 next = slide(u.pos, away * (s.speed * kBackpedal * beat_speed * chill_pace(u.chill) * god_pace(u.owner) * dt), s.radius);
+                    const Vec2 next = slide(u.pos, away * (s.speed * kBackpedal * beat_speed * chill_pace(u.chill) * god_pace(u.owner) * field_pace(u.pos, u.owner) * dt), s.radius);
                     u.moving = distance(next, u.pos) > 1e-3f;
                     u.pos = next;
                 }

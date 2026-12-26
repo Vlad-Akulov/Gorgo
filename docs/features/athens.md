@@ -59,10 +59,10 @@ routed from it, then a Workshop.
 
 ## Wire and bridge
 
-- Faction 8; UnitKind 9 Hoplite; BuildingKind 7 Farm, 8 Workshop. `BuildingState.queued` = queue (low nibble) | stock (high nibble).
+- Faction 8; UnitKind 9 Hoplite, 12 Priest; objective kind 41 is a slowing field; BuildingKind 7 Farm, 8 Workshop. `BuildingState.queued` = queue (low nibble) | stock (high nibble).
 - Player state: Athens `reserved[4]` = Grain on the Farms, `goods` = Arms in the Workshops; a Thebes player's `goods` = Arms held.
 - Bridge JSON: building rows have an 11th element `stock`; `me` has `arms` and `grain`; build `kind` 7 and 8; sow `kind` 9.
-- Client: `--view=athens` (menu card "Athens"), keys 1-4 sow Worker/Trader/Slinger/Pikeman, B/V/N build Agora/Farm/Workshop.
+- Client: `--view=athens` (menu card "Athens"), keys 1-6 sow Worker/Trader/Slinger/Pikeman/Champion/Priest, B/V/N build Agora/Farm/Workshop.
 - Bot: `Bot::think_athens`; Theban bots send a Runner to a stocked Workshop (`Bot::thebes_arms`).
 
 Tests: `game/tests/test_athens.cpp`.
@@ -82,7 +82,16 @@ A Trader with goods aboard shows sacks and a crate, in the RTS view and to the S
 The Athenian spearman is a Macedonian-style pikeman with a two-handed sarissa. It moves and fights like the Theban
 spearman (lines abreast, a bash stuns it) but has no shield: nothing the Spartan throws or shoots is stopped by it, at
 its front or for anyone near it. It hits for 10 (the Theban 12), reaches 1.6 m past its body (0.6) and costs 3 silver and
-1 Arm (1 silver and 2 wood). How Athens answers the Spartan is still to be decided. Numbers are guesses.
+1 Arm (1 silver and 2 wood). Numbers are guesses.
+
+## The priests: Athens' answer to the Spartan
+
+Raised at the Agora (key 6, 5 silver; 80 in the classic economy). A priest has no blow. Against an enemy within 14 m he
+throws a **slowing field** where it stands: 5 m round, 6 s, then 9 s before he can throw again. It is there at once, so
+no shield, bash or dodge turns it aside. Inside it, every enemy of his (the Spartan, soldiers, monsters) walks at the pace
+of the Gods' Lame foot (55%); it does not add to Lame foot itself. A priest does not throw onto a spot his side already
+covers, and gives ground to a Spartan who closes. He has 70 hp. To be rid of the fields, the Spartan has to step out or
+kill the priests from range. Athens must be at war with a side for its priests to throw at it. Numbers are unplayed guesses.
 
 ## Athens' say over the Grain
 

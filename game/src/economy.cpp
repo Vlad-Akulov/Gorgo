@@ -68,6 +68,7 @@ UnitPrice Sim::price_of(UnitKind kind, bool athenian) const {
         case UnitKind::Drummer: return {4, 2};
         case UnitKind::Ballista: return {2, 4, 1};                                    // timber, and a bar of adamantium
         case UnitKind::Hoplite: return {3, 0};                                        // and one Arm
+        case UnitKind::Priest: return {5, 0};
         default: return {stats_of(kind).cost, 0};
     }
 }

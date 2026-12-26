@@ -47,6 +47,7 @@ const ATHENS := {
 		["Click a Worker", "Build menu (B Agora, V Farm, N Workshop, K Tannery, M Craftsman, L Library, W House)"],
 		["1 / 2 / 3", "Raise Worker / Trader / Slinger at an Agora"],
 		["4 / 5", "Workshop: Pikeman (1 Arm) / Champion (1 adamantium)"],
+		["6", "Agora: Priest, whose slowing field nothing dodges"],
 		["Z X C", "At your Library (L): Megarian Decree, Public Porters, Arms Convoy"],
 		["Z / X", "With a Workshop picked: sell Thebes Arms at the fair price / dear"],
 		["Y", "Your Grain: feed the forge first, or ship it all"],

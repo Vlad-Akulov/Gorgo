@@ -17,6 +17,7 @@ const TROOP_HELP := {
 	7: "Carries goods along the route you set.",
 	9: "Pikeman: a very long spear, no shield wall. Costs an Arm.",
 	10: "Siege machine that shoots heavy bolts.",
+	12: "Throws a field that slows enemies standing in it. No shield or dodge stops it. No blow of his own.",
 }
 const SHOP_SYMBOLS := {11: "phalanx", 12: "guard", 13: "march", 14: "plates"}
 const SHOP_HELP := {11: "Lets you raise Shieldwalls.", 12: "Lets you raise Brutes.", 13: "Your troops march faster, level by level.", 14: "Your troops take less damage, level by level."}
@@ -47,6 +48,7 @@ const SOW_ATHENS := [
 	{"kind": 5, "name": "Slinger", "cost": 40, "key": "3"},
 	{"kind": 9, "name": "Pikeman", "cost": 70, "key": "4"},
 	{"kind": 3, "name": "Champion", "cost": 0, "key": "5"},
+	{"kind": 12, "name": "Priest", "cost": 80, "key": "6"},
 ]
 const SOW := [
 	{"kind": 1, "name": "Runner", "cost": 15, "key": "1"},
@@ -653,7 +655,7 @@ func _refresh() -> void:
 	var counts = view.selection_counts()
 	var total := 0
 	var parts := []
-	var kind_names := {1: "Runner", 2: "Shieldwall", 3: "Brute", 4: "Worker", 5: "Slinger", 6: "Drummer", 7: "Trader", 9: "Pikeman", 10: "Ballista"}
+	var kind_names := {1: "Runner", 2: "Shieldwall", 3: "Brute", 4: "Worker", 5: "Slinger", 6: "Drummer", 7: "Trader", 9: "Pikeman", 10: "Ballista", 12: "Priest"}
 	for k in kind_names:
 		if counts.get(k, 0) > 0:
 			total += counts[k]
@@ -821,7 +823,7 @@ func _makes(field: Dictionary) -> Array:
 		return SOW.map(func(s): return s.kind)
 	var kind := int(field.kind)
 	var makes: Array = view.MAKES.get(kind, [])
-	return makes + [5] if view.athens and kind == 2 else makes
+	return makes + [5, 12] if view.athens and kind == 2 else makes
 
 
 ## A troop's pop-up: name, key, price and why not now.
