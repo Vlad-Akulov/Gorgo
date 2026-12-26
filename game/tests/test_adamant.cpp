@@ -317,7 +317,7 @@ TEST(thebes_request_for_the_fire_goes_with_the_forge) {
 }
 
 TEST(bots_run_the_sacred_fire) {
-    Rig r(60.0f);
+    Rig r(60.0f, false);  // no watch-fires: with all three lit Corinth goes to war over them, which shuts the route (test_fires.cpp)
     raise_forge(r);  // (when a bot raises its own turns on how the whole match ran; the route is what is tested here)
     Bot thebes(2), corinth(4);
     int smelted = 0, home = 0;
