@@ -31,10 +31,16 @@ enum class WorldEventKind : uint8_t {
     BoreasWinter = 20,   // a bitter cold: whoever stands still away from buildings, shrines and hearths freezes
     ApolloPlague = 21,   // a sickness that only another faction's hearth cures, and only if they hold you a friend
     OlympicTruce = 22,   // weapons hang and trade pays double: break the oath at a price
+    // Boons and chases (docs/features/world-events.md): none of them hurts anyone.
+    HypnosSleep = 23,    // the towers sleep: no bolt leaves one
+    WingedSandals = 24,  // troops and beasts run
+    Forge = 25,          // every unit is raised for half its silver and wood
+    MidasGold = 26,      // heaps of gold fall near everyone's people: walk over one to take it
+    GoldenHind = 27,     // Artemis' golden deer runs loose: whoever brings it down takes adamantium
 };
-inline constexpr int kWorldEventKinds = 22;
+inline constexpr int kWorldEventKinds = 27;
 
-inline bool world_event_is_disaster(WorldEventKind k) { return int(k) >= int(WorldEventKind::PoseidonWrath); }
+inline bool world_event_is_disaster(WorldEventKind k) { return int(k) >= int(WorldEventKind::PoseidonWrath) && int(k) <= int(WorldEventKind::OlympicTruce); }
 
 // A number in the enum that no event has.
 inline bool world_event_retired(WorldEventKind k) { return int(k) == 4 || int(k) == 7 || int(k) == 9 || int(k) == 11; }
@@ -103,6 +109,21 @@ struct WorldEventConfig {
     int hide_pelts = 6;          // Sparta: pelts laid at the far shrine, and thrown things barely hurt him
     float hide_pelts_per_s = 0.6f;
     int hide_pct = 33;
+    float sleep_s = 45.0f;       // Hypnos' sleep
+    float sandals_s = 45.0f;     // Hermes' sandals
+    int sandals_pct = 135;       // walking speed of troops and beasts
+    float forge_s = 45.0f;       // Hephaestus' forge
+    int forge_pct = 50;          // of a unit's silver and wood
+    float gold_s = 45.0f;        // Midas' gold
+    float gold_every_s = 3.0f;   // one heap for each side this often
+    int gold_max = 36;           // heaps lying at once
+    float gold_reach = 2.0f;
+    int gold_drachma = 12, gold_silver = 8;  // what a heap is worth to the Spartan, and to a side with silver
+    float hind_s = 70.0f;        // Artemis' golden deer
+    int hind_hp = 160;
+    float hind_speed = 7.0f;     // the Spartan outruns it (12), a troop does not
+    float hind_run_s = 5.0f, hind_graze_s = 3.0f;
+    int hind_kleos = 5;
     float tail_s = 10.0f;         // nothing starts or runs in the match's last seconds
     float wolves_s = 80.0f;
     int wolves = 3;

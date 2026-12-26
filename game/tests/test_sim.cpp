@@ -759,7 +759,9 @@ TEST(sim_a_group_sent_to_a_mine_sends_only_as_many_as_it_uses) {
 }
 
 TEST(sim_workers_mine_bronze_only_where_they_are_sent_three_per_mine) {
-    Sim s(arena());
+    SimConfig quiet;
+    quiet.world_events.enabled = false;
+    Sim s(arena(), quiet);
     s.add_player(Faction::Sparta, "a", false);
     const uint8_t th = s.add_player(Faction::Thebes, "b", false);
     s.begin_match();

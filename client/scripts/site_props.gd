@@ -1,7 +1,7 @@
 ## What stands in the world where an event is (world_events.h): the thing itself (a wolf den, a fallen star, the port's
 ## storm or fair). Round the star a thin ring exactly as wide as what counts goes. Nothing here is solid.
 
-const PLACED := [1, 2, 5, 8]  # the event kinds that have a place
+const PLACED := [1, 2, 5, 8, 27]  # the event kinds that have a place
 const STAR_RADIUS := 7.0  # WorldEventConfig::star_radius
 const DetailTex := preload("res://scripts/detail_tex.gd")
 const SEGMENTS := 64
@@ -21,6 +21,22 @@ static func build(kind: int, at: Vector2, ground: Callable, ring: Color) -> Node
 			_storm(root, rng, at, ground)
 		8:  # a fair at the port: stalls round it
 			_fair(root, at, ground)
+	return root
+
+
+## A heap of Midas' gold, with a shine that can be picked out across a field.
+static func gold_heap() -> Node3D:
+	var root := Node3D.new()
+	var mat := preload("res://scripts/deer.gd").gold()
+	var coin := CylinderMesh.new()
+	coin.top_radius = 0.22
+	coin.bottom_radius = 0.22
+	coin.height = 0.07
+	coin.radial_segments = 10
+	for i in 12:
+		var r := 0.12 * sqrt(float(i))
+		_put(root, coin, mat, Vector3(cos(i * 2.4) * r, 0.06 + 0.05 * (12 - i) / 2.0, sin(i * 2.4) * r), Vector3(0.25 * sin(i * 1.7), 0, 0.25 * cos(i * 2.3)))
+	_motes(root, Color(1.0, 0.9, 0.4), Vector3(0, 0.3, 0), 0.4, 6, 1.6, 1.4, Vector3.ONE * 0.09)
 	return root
 
 

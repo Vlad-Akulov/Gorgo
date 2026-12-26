@@ -113,6 +113,7 @@ struct Beast {
     std::vector<Vec2> path; // the way to where it is wandering
     size_t path_index = 0;
     float rest = 0;         // seconds it stands before wandering on
+    bool golden = false;  // Artemis' deer (world_events.h): it harms nobody and runs
     bool feast = false;  // one of Circe's: hunts pigs and nothing else, and goes when the draught wears off
     bool restless = false;  // one of the restless dead (a feast beast too): hunts anyone, pays nothing, crumbles with the event
     float repath_in = 0;

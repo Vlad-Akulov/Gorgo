@@ -276,6 +276,11 @@ public:
     bool slowed() const { return slow_left_ > 0 || world_event_active(WorldEventKind::Downpour); }  // nobody can hurry
     bool world_event_active(WorldEventKind k) const;
     void start_world_event(WorldEventKind k, float at_most = 1e9f);  // the timer calls this; tests and tools may too
+    struct Gold {
+        Vec2 pos;
+        uint32_t id = 0;
+    };
+    const std::vector<Gold>& gold() const { return gold_; }
     const std::vector<WorldEventKind>& world_event_deck() const { return world_deck_; }  // this match's, once it runs
     int god_price(int cost) const { return cost * event_pct(WorldEventKind::OlympusFavor) / 100; }
     // The Labyrinth's Minotaur as a javelin target: the server tells the sim where it stands (world frame) at 20 Hz.
@@ -633,7 +638,7 @@ private:
     float lean_left_ = 0;  // Bad harvest: the Spartan's and the Merchants' earnings
     // (What the Gods lay on everyone passes their friends by; a broken vow's curse does not.)
     bool gods_spare_side(Faction f) const;
-    float god_pace(uint8_t owner) const { return (owner < players_.size() && blessed(owner, PactBoon::Swift) ? float(config_.world_events.muster_speed_pct) / 100.0f : 1.0f) * (slow_left_ > 0 && !gods_spare(owner) ? float(config_.gods.lame_speed_pct) / 100.0f : 1.0f) * float(event_pct(WorldEventKind::Downpour)) / 100.0f; }
+    float god_pace(uint8_t owner) const { return (owner < players_.size() && blessed(owner, PactBoon::Swift) ? float(config_.world_events.muster_speed_pct) / 100.0f : 1.0f) * (slow_left_ > 0 && !gods_spare(owner) ? float(config_.gods.lame_speed_pct) / 100.0f : 1.0f) * float(event_pct(WorldEventKind::Downpour)) / 100.0f * float(event_pct(WorldEventKind::WingedSandals)) / 100.0f; }
     float forge_wrath_left_ = 0;  // Athens broke a vow: theirs alone is halved
     float athens_mult(uint8_t owner) const { return (lean_left_ > 0 && !gods_spare(owner)) || forge_wrath_left_ > 0 ? float(config_.gods.harvest_income_pct) / 100.0f : 1.0f; }
     std::vector<Vec2> sea_lane_;  // the water the Merchants' ships sail: from the port's berth out to sea (empty: no water there)
@@ -723,6 +728,10 @@ private:
     void pay_spartan(uint8_t player, int drachma, int kleos, KleosWhy why, KleosFrom from = KleosFrom::Deeds);
     void event_won(struct WorldEvent& e, Faction side);  // counts an event once for each side it paid
     void tick_plague(struct WorldEvent& e, float dt);
+    void tick_gold(WorldEvent& e, float dt);
+    void tick_hind(float dt);
+    std::vector<Gold> gold_;  // Midas' heaps lying about
+    float gold_in_ = 0;
     void tick_truce(struct WorldEvent& e);
     void end_truce();
     void break_oath(uint8_t victim, uint8_t attacker);

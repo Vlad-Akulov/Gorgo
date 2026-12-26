@@ -189,7 +189,7 @@ void Sim::tick_objectives(float dt) {
     // ---- beasts
     if (!hydra_come_ && c.hydra_at > 0 && c.beast_count > 0 && config_.match_seconds - seconds_left_ >= c.hydra_at * config_.match_seconds) wake_hydra();
     for (auto& [id, b] : beasts_) {
-        if (b.feast || b.brood) continue;  // Circe's feeding monsters and Typhon's runners move to their own rules
+        if (b.feast || b.brood || b.golden) continue;  // Circe's feeding monsters and Typhon's runners move to their own rules
         if (b.hp <= 0) {
             if (b.sown) continue;
             b.respawn -= dt;
@@ -395,6 +395,16 @@ bool Sim::hit_beast(uint32_t id, int damage, uint8_t attacker, int head) {
     }
     b.hp -= damage;
     emit({Event::Type::Hit, id, attacker, b.pos, {}, damage});
+    if (b.hp <= 0 && b.golden) {  // Artemis' deer: a bar of adamantium to whoever brought it down
+        b.hp = 0;
+        if (attacker < players_.size()) {
+            players_[attacker].adamant = std::min(15, players_[attacker].adamant + 1);
+            const Faction f = players_[attacker].faction;
+            add_kleos(f, config_.world_events.hind_kleos, "golden deer taken", KleosFrom::Events);
+            emit({Event::Type::WorldEvent, uint32_t(WorldEventKind::GoldenHind), uint32_t(f), b.pos, {}, 3});
+        }
+        return true;
+    }
     if (b.hp <= 0 && b.kind == kSpartos && !b.risen) {
         b.hp = 1, b.pile = kPileTime, b.risen = true, b.alt = 2, b.chasing = false;
         b.windup = b.rush_left = b.winded = b.burn = b.chill = 0;

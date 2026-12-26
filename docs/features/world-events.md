@@ -21,6 +21,11 @@ Tunables: `WorldEventConfig` in `game/include/gorgo/game/world_events.h`.
 | Dionysus' Revel | 10 s warning, 45 s | Drunk units drift and punch their neighbours (disasters.md) | Everyone |
 | Prometheus' Fire | 10 s warning, 60 s | The woods burn and stay burnt (disasters.md) | Everyone |
 | Boreas' Winter | 12 s warning, 60 s | Whoever stands still away from a building or a shrine freezes (disasters.md) | Everyone |
+| Hypnos' Sleep | 45 s | No tower shoots | Everyone: the time to raid, or to walk something past an enemy tower |
+| Hermes' Sandals | 45 s | Troops and beasts walk at 135% | Cities march and escort |
+| Hephaestus' Forge | 45 s | Units cost half their silver and wood | Cities buy |
+| Midas' Gold | 45 s | Heaps of gold fall near every side's people; walking over one takes it (12 drachma for the Spartan, 8 silver for others) | Everyone sends someone out |
+| Artemis' Golden Deer | 70 s | A golden deer runs from whoever comes near, stopping to graze. Bringing it down gives a bar of adamantium and 5 Kleos | Everyone who wants the bar |
 | Poseidon's Tremors | 36 s | Three earthquakes at mines, shrines or the port, each marked on the ground 6 s ahead | Everyone |
 
 Wire format: objective row kind 12 (`progress` = time-left %, `reserved[0]` = event kind, `reserved[1]` = seconds left). Bridge event `world_event` (value 1 began, 2 ended, 3 claimed). Client: `WorldEventsHud` banner and announcement, Spartan HUD marker, `event_horn` sound. Every event with a place stands in the world as itself, in every view (`client/scripts/site_props.gd`: wolf den, star in its crater, storm cloud or fair stalls over the port) and as a pulsing star on the minimap. None of it is solid.
