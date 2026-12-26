@@ -233,3 +233,54 @@ TEST(bots_a_city_does_not_send_burning_fighters_after_a_raider) {
     }
     CHECK_EQ(sent_back, 0);
 }
+
+// Fleeing a crowd with water at his back: water does not block sight, so he used to "flee" into it and stand on the beach.
+// (Nor may he walk straight back into what he fled from, a crowd or a tower's reach, and pace at its edge.)
+TEST(bots_a_spartan_fleeing_a_crowd_does_not_stick_on_the_shore) {
+    std::string err;
+    auto m = GameMap::load_file(std::string(GORGO_MAPS_DIR) + "/proto0.json", &err);
+    if (!m) gorgo::test::fail(__FILE__, __LINE__, "cannot load proto0: " + err);
+    auto map = std::make_shared<const GameMap>(std::move(*m));
+    SimConfig cfg;
+    cfg.match_seconds = 900.0f;
+    cfg.economy.tiered = cfg.economy.scarce = true;
+    // Shores with land behind them: water on one side, the crowd inland on the other.
+    int shores = 0, stuck = 0;
+    const float t = map->tile_size();
+    for (int ty = 2; ty < map->height() - 2 && shores < 12; ty += 3)
+        for (int tx = 2; tx < map->width() - 2 && shores < 12; ++tx) {
+            const Vec2 c = map->tile_center(tx, ty);
+            Vec2 sea{0, 0};
+            for (const Vec2 d : {Vec2{1, 0}, Vec2{-1, 0}, Vec2{0, 1}, Vec2{0, -1}}) {
+                const TerrainType* w = map->terrain_at_tile(tx + int(d.x), ty + int(d.y));
+                if (w && w->name == "water") sea = d;
+            }
+            const Vec2 at = c + sea * (t * 0.5f - 1.0f), inland = c - sea * 14.0f;
+            if ((sea.x == 0 && sea.y == 0) || !map->walkable(c) || !map->walkable(at) || !map->walkable(inland)) continue;
+            Sim sim(map, cfg);
+            const uint8_t sp = sim.add_player(Faction::Sparta, "s", true), th = sim.add_player(Faction::Thebes, "t", true);
+            sim.begin_match();
+            const Hero& h = sim.heroes().begin()->second;
+            sim.teleport_hero(h.id, at);
+            for (int i = 0; i < 8; ++i)
+                sim.spawn_unit_for_tests(th, UnitKind::Shieldwall, map->nearest_walkable(inland + Vec2{-sea.y, sea.x} * float(i - 4)));
+            Bot bot(0);
+            Vec2 was = h.pos;
+            int still = 0, worst = 0;  // seconds on end without getting anywhere
+            for (int i = 1; i <= 20 * 60; ++i) {
+                const_cast<Hero&>(h).hp = sim.hero_max_hp(sp);
+                bot.think(sim, sp), sim.tick();
+                if (i % 60) continue;
+                still = distance(h.pos, was) < 1.0f ? still + 1 : 0;
+                worst = std::max(worst, still);
+                was = h.pos;
+            }
+            ++shores;
+            stuck += worst >= 4;
+            if (worst >= 4) std::fprintf(stderr, "shore: stuck %d s at %.1f %.1f (tile %d %d)\n", worst, h.pos.x, h.pos.y, tx, ty);
+            tx += 3;
+        }
+    std::fprintf(stderr, "shore: %d of %d stuck\n", stuck, shores);
+    CHECK(shores >= 4);
+    CHECK_EQ(stuck, 0);
+}
