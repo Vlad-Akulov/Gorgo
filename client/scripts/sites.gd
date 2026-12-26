@@ -10,7 +10,6 @@ const PACT_KIND := 9
 const DOUSE_TASK := 2  # PactTask::Douse
 const WOLF_EVENT := 1
 const FAIR_EVENT := 8
-const POST_KIND := 4
 const BANNER_KIND := 33  # o[5] 2 waiting at the dock, 3 on his back, 4 fallen; o[6] the seat
 const RELIC_KIND := 2  # o[5] its state (1 the Spartan has it); at (0, 0) while carried unseen
 const STONE_KIND := 3  # o[4] its number, o[5] 1 lit, o[6] bit 0 the riddle rests
@@ -94,10 +93,9 @@ static func _pact_places(w: Dictionary, tasks: Dictionary, carrying: bool) -> Ar
 
 ## What the arrow points at for one standing at `from`: {at, name}, or nothing. His great work before all, then
 ## his Standard, a fallen star, a fire to put out, what a pact asks, the wolves or a fair, then the Palladium in a
-## city's or Corinth's hands; with nowhere to be, the nearest trade post.
+## city's or Corinth's hands. With nowhere to be, it spins.
 static func sought(w: Dictionary, player: int, from: Vector2) -> Dictionary:
 	var named := spartan(w, player)
-	var post := {}
 	var passing := {}
 	var relic := {}  # the Palladium, while a city or Corinth has it and it can be seen
 	for o in w.get("objectives", []):
@@ -109,8 +107,6 @@ static func sought(w: Dictionary, player: int, from: Vector2) -> Dictionary:
 			passing = {"at": at, "name": "the fair at the port"}
 		elif kind == RELIC_KIND and int(o[5]) in [2, 3] and int(o[6]) in [2, 5, 8] and at != Vector2.ZERO:
 			relic = {"at": at, "name": "the Palladium"}
-		elif kind == POST_KIND and (post.is_empty() or from.distance_to(at) < from.distance_to(post.at)):
-			post = {"at": at, "name": "the nearest trade post"}
 	for first: String in ["work", "banner", "star", "fire", "pact"]:
 		var best := {}
 		for s: Dictionary in named:
@@ -121,7 +117,7 @@ static func sought(w: Dictionary, player: int, from: Vector2) -> Dictionary:
 	for found: Dictionary in [passing, relic]:
 		if not found.is_empty():
 			return found
-	return post
+	return {}
 
 
 ## "near the Exchange": the landmark closest to `at`. `map` is the map file's contents, for where the sides start.

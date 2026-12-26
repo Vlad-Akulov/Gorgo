@@ -150,6 +150,7 @@ TEST(merchants_ship_ore_in_carry_it_over_and_sell_their_bar) {
     CHECK(r.trade(r.me, MerchantAction::Ore) == CommandResult::QueueFull);  // one on the way at a time
     const uint32_t cart = r.sim.spawn_unit_for_tests(r.me, UnitKind::Trader, r.sim.port().pos + Vec2{0, -10.0f});
     CHECK(r.order(r.me, {cart}, shop->pos) == CommandResult::Ok);
+    const_cast<Unit&>(r.sim.units().at(cart)).hp = 1000000;  // (beasts on the road are not what is tested)
     r.run(260);  // it waits at the dock for the landing, then walks it over at half speed
     CHECK_EQ(shop->ore_merchants, 1);
     const int athens_before = r.p(r.at).adamant;

@@ -135,6 +135,7 @@ private:
     // The surface as it stands now, which the prediction walks on: map_ plus what the server has put there this match
     // (mines and buildings, ground the Gods have reshaped).
     std::shared_ptr<GameMap> ground_;
+    std::vector<Vec2> gates_;  // the Labyrinth's doorways up here
     void refresh_ground();
     labyrinth::rooms::Links maze_links_;
     uint8_t maze_build_ = 0;
