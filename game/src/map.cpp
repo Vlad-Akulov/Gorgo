@@ -11,6 +11,47 @@ namespace gorgo::game {
 
 float length(Vec2 v) { return std::sqrt(v.x * v.x + v.y * v.y); }
 float distance(Vec2 a, Vec2 b) { return length(a - b); }
+namespace {
+constexpr PropShape kPropShapes[] = {
+#define SHAPE(model, x, z, hx, hz, r) {model, x, z, hx, hz, r},
+#define PART(kind, athens, x, z, hx, hz)
+#include "gorgo/game/shapes.inc"
+#undef SHAPE
+#undef PART
+};
+constexpr BuildingPart kBuildingParts[] = {
+#define SHAPE(model, x, z, hx, hz, r)
+#define PART(kind, athens, x, z, hx, hz) {kind, athens, x, z, hx, hz},
+#include "gorgo/game/shapes.inc"
+#undef SHAPE
+#undef PART
+};
+constexpr float kWalkerReach = 3.5f;  // no walker is wider: solids are listed in every tile this near them
+}  // namespace
+
+float prop_reach(std::string_view model) {
+    float far = 0;
+    for (const PropShape& s : kPropShapes)
+        if (s.model == model) far = std::max(far, std::hypot(std::fabs(s.x) + s.hx, std::fabs(s.z) + s.hz) + s.r);
+    return far;
+}
+
+void GameMap::add_building_blocks(std::vector<Block>& out, int kind, bool athens, Vec2 pos) {
+    bool own = false;  // Athens has rows of its own for this kind
+    for (const BuildingPart& p : kBuildingParts) own = own || (athens && p.kind == kind && p.athens == 1);
+    for (const BuildingPart& p : kBuildingParts)
+        if (p.kind == kind && p.athens == (own ? 1 : 0)) out.push_back({pos + Vec2{p.x, p.z}, {p.hx, p.hz}});
+}
+
+void GameMap::add_prop(std::string_view model, Vec2 pos, float yaw, float scale) {
+    const float c = std::cos(yaw), s = std::sin(yaw);
+    for (const PropShape& k : kPropShapes)
+        if (k.model == model) {
+            const Vec2 at = pos + Vec2{k.x * c + k.z * s, -k.x * s + k.z * c} * scale;
+            add_solid({at, k.r * scale, Vec2{k.hx, k.hz} * scale, yaw}, pos);
+        }
+}
+
 Vec2 normalized(Vec2 v) {
     const float l = length(v);
     return l < 1e-6f ? Vec2{} : Vec2{v.x / l, v.y / l};
@@ -191,12 +232,12 @@ std::optional<GameMap> GameMap::load_file(const std::string& path, std::string* 
             if (!c || c->size() != 3 || !(*c)[0].as_string() || !(*c)[1].as_number() || !(*c)[2].as_number()) continue;
             map->add_landmark({*(*c)[0].as_string(), {float(*(*c)[1].as_number()), float(*(*c)[2].as_number())}});
         }
-    const Json* list = doc ? doc->find("solids") : nullptr;
+    const Json* list = doc ? doc->find("props") : nullptr;
     if (!list || !list->as_array()) return map;
     for (const Json& row : *list->as_array()) {
-        const auto* c = row.as_array();
-        if (!c || c->size() != 3 || !(*c)[0].as_number() || !(*c)[1].as_number() || !(*c)[2].as_number()) continue;
-        map->add_solid({{float(*(*c)[0].as_number()), float(*(*c)[1].as_number())}, float(*(*c)[2].as_number())});
+        const auto* c = row.as_array();  // [model, x, y, yaw, scale], as the client draws it
+        if (!c || c->size() != 5 || !(*c)[0].as_string() || !(*c)[1].as_number() || !(*c)[2].as_number() || !(*c)[3].as_number() || !(*c)[4].as_number()) continue;
+        map->add_prop(*(*c)[0].as_string(), {float(*(*c)[1].as_number()), float(*(*c)[2].as_number())}, float(*(*c)[3].as_number()), float(*(*c)[4].as_number()));
     }
     return map;
 }
@@ -258,7 +299,9 @@ Vec2 GameMap::move_and_slide(Vec2 from, Vec2 delta, float radius) const {
                 const Vec2 side = normalized({-step.y, step.x}) * length(step);
                 out = push_out(out + side, radius);
             }
-            if (fits(*this, out, radius)) p = out;
+            // Wedged between two things, the push out of one ends inside the other: stay put rather than pass through.
+            if (fits(*this, out, radius) && (distance(pushed_once(out, radius - 0.02f), out) < 1e-4f || !(pushed_once(before, radius - 0.02f) == before)))
+                p = out;
             else p = before;
         }
     }
@@ -275,10 +318,9 @@ void GameMap::set_terrain(int tx, int ty, char code) {
     if (!in_bounds_tile(tx, ty) || !in_legend_[static_cast<unsigned char>(code)]) return;
     const size_t i = size_t(ty) * size_t(width_) + size_t(tx);
     terrain_[i] = code;
-    if (!solids_.empty()) {
-        solid_count_ -= solids_[i].size();
-        solids_[i].clear();
-    }
+    if (!near_.empty())
+        for (const uint32_t k : near_[i])
+            if (Placed& p = solids_[k]; !p.gone && p.tile == int(i)) p.gone = true, --solid_count_;
 }
 
 // What stands on the land of the port and stops a walker, where tools/assets/blender/harbour.py draws it: move one,
@@ -322,15 +364,21 @@ bool GameMap::on_dock(Vec2 p) const {
     return false;
 }
 
-void GameMap::add_solid(Solid s) {
-    const int tx = tile_of(s.pos.x), ty = tile_of(s.pos.y);
-    if (!in_bounds_tile(tx, ty) || !(s.radius > 0) || s.radius > tile_size_ * 0.75f) return;
-    if (solids_.empty()) solids_.resize(size_t(width_) * size_t(height_));
-    solids_[size_t(ty) * size_t(width_) + size_t(tx)].push_back(s);
+void GameMap::add_solid(Solid s, Vec2 origin) {
+    const int tx = tile_of(origin.x), ty = tile_of(origin.y);
+    const float reach = length(s.half) + s.radius;
+    if (!in_bounds_tile(tx, ty) || !(reach > 0) || reach > 12.0f) return;
+    if (near_.empty()) near_.resize(size_t(width_) * size_t(height_));
+    const uint32_t k = uint32_t(solids_.size());
+    solids_.push_back({s, std::cos(s.yaw), std::sin(s.yaw), ty * width_ + tx, false});
+    const float far = reach + kWalkerReach;
+    for (int y = std::max(0, tile_of(s.pos.y - far)); y <= std::min(height_ - 1, tile_of(s.pos.y + far)); ++y)
+        for (int x = std::max(0, tile_of(s.pos.x - far)); x <= std::min(width_ - 1, tile_of(s.pos.x + far)); ++x)
+            near_[size_t(y) * size_t(width_) + size_t(x)].push_back(k);
     ++solid_count_;
 }
 
-Vec2 GameMap::push_out(Vec2 p, float radius) const {
+Vec2 GameMap::pushed_once(Vec2 p, float radius) const {
     for (const Block& b : blocks_) {
         const float hx = b.half.x + radius, hy = b.half.y + radius;
         const float dx = p.x - b.pos.x, dy = p.y - b.pos.y;
@@ -339,29 +387,53 @@ Vec2 GameMap::push_out(Vec2 p, float radius) const {
         if (hx - std::fabs(dx) < hy - std::fabs(dy)) p.x = b.pos.x + (dx < 0 ? -hx : hx);
         else p.y = b.pos.y + (dy < 0 ? -hy : hy);
     }
-    if (!solid_count_) return p;
     const int cx = tile_of(p.x), cy = tile_of(p.y);
-    for (int ty = cy - 1; ty <= cy + 1; ++ty)
-        for (int tx = cx - 1; tx <= cx + 1; ++tx) {
-            if (!in_bounds_tile(tx, ty)) continue;
-            for (const Solid& s : solids_[size_t(ty) * size_t(width_) + size_t(tx)]) {
-                const float d = distance(p, s.pos), min = s.radius + radius;
-                if (d >= min) continue;
-                p = s.pos + (d > 0.001f ? (p - s.pos) * (1.0f / d) : Vec2{1, 0}) * min;
-            }
+    if (!solid_count_ || !in_bounds_tile(cx, cy)) return p;
+    for (const uint32_t k : near_[size_t(cy) * size_t(width_) + size_t(cx)]) {
+        const Placed& o = solids_[k];
+        if (o.gone) continue;
+        const Vec2 d = p - o.s.pos, h = o.s.half;
+        const float min = o.s.radius + radius;
+        if (std::fabs(d.x) >= h.x + h.y + min || std::fabs(d.y) >= h.x + h.y + min) continue;
+        Vec2 at{d.x * o.cos - d.y * o.sin, d.x * o.sin + d.y * o.cos};  // in its own frame
+        const auto gap = [h](Vec2 q) { return distance(q, {std::clamp(q.x, -h.x, h.x), std::clamp(q.y, -h.y, h.y)}); };
+        if (gap(at) >= min) continue;
+        // Out along the line from the middle, not by the nearest face: a walker then slides round a box as round a
+        // trunk, and cannot come to rest against the flat of a wall.
+        const Vec2 ray = length(at) > 1e-4f ? normalized(at) : Vec2{1, 0};
+        float in = length(at), out = in + h.x + h.y + min;
+        for (int i = 0; i < 14; ++i) {
+            const float mid = (in + out) * 0.5f;
+            (gap(ray * mid) < min ? in : out) = mid;
         }
+        at = ray * out;
+        p = o.s.pos + Vec2{at.x * o.cos + at.y * o.sin, -at.x * o.sin + at.y * o.cos};
+    }
+    return p;
+}
+
+// The parts of one thing overlap, so leaving one can lead into the next: go again until nothing moves.
+Vec2 GameMap::push_out(Vec2 p, float radius) const {
+    for (int pass = 0; pass < 4; ++pass) {
+        const Vec2 q = pushed_once(p, radius);
+        if (distance(q, p) < 1e-4f) break;
+        p = q;
+    }
     return p;
 }
 
 bool GameMap::in_solid(Vec2 p) const {
-    if (!solid_count_) return false;
     const int cx = tile_of(p.x), cy = tile_of(p.y);
-    for (int ty = cy - 1; ty <= cy + 1; ++ty)
-        for (int tx = cx - 1; tx <= cx + 1; ++tx) {
-            if (!in_bounds_tile(tx, ty)) continue;
-            for (const Solid& s : solids_[size_t(ty) * size_t(width_) + size_t(tx)])
-                if (distance(p, s.pos) < s.radius * 0.7f) return true;  // the radius is the body; only its heart stops a shot
-        }
+    if (!solid_count_ || !in_bounds_tile(cx, cy)) return false;
+    for (const uint32_t k : near_[size_t(cy) * size_t(width_) + size_t(cx)]) {
+        const Placed& o = solids_[k];
+        if (o.gone) continue;
+        const Vec2 d = p - o.s.pos, h = o.s.half;
+        const Vec2 at{d.x * o.cos - d.y * o.sin, d.x * o.sin + d.y * o.cos};
+        const Vec2 core{std::clamp(at.x, -h.x, h.x), std::clamp(at.y, -h.y, h.y)};
+        const float gap = distance(at, core);
+        if (gap < o.s.radius || (gap == 0 && h.x > 0 && h.y > 0)) return true;
+    }
     return false;
 }
 

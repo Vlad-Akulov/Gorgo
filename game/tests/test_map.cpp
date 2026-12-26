@@ -104,12 +104,9 @@ TEST(map_a_walker_against_a_building_gets_round_it) {
     if (!loaded) return;
     GameMap m = std::move(*loaded);
     std::vector<GameMap::Block> blocks;
-    blocks.push_back({{120.0f, 46.0f}, building_half(2, true)});
-    blocks.push_back({{120.0f, 58.0f}, building_half(2, true)});
-    blocks.push_back({{128.0f, 52.0f}, building_half(8, true)});
-    blocks.push_back({{127.79f, 63.38f}, building_half(3, true)});
-    blocks.push_back({{125.0f, 38.51f}, building_half(9, true)});
-    blocks.push_back({{111.34f, 43.55f}, building_half(8, true)});
+    for (const auto& [kind, x, y] : {std::tuple{2, 120.0f, 46.0f}, std::tuple{2, 120.0f, 58.0f}, std::tuple{8, 128.0f, 52.0f}, std::tuple{3, 127.79f, 63.38f},
+                                     std::tuple{9, 125.0f, 38.51f}, std::tuple{8, 111.34f, 43.55f}})
+        GameMap::add_building_blocks(blocks, kind, true, {x, y});
     m.set_blocks(std::move(blocks));
     const Vec2 goal = m.push_out({128, 52}, 0.45f);
     Vec2 p{109.9f, 45.246f};
@@ -137,7 +134,11 @@ TEST(map_buildings_leave_no_spot_to_stick_on) {
     CHECK(loaded.has_value());
     if (!loaded) return;
     GameMap m = std::move(*loaded);
-    m.set_blocks({{{394.4f, 74.2f}, building_half(9, false)}, {{400, 81.3f}, building_half(5, false)}, {{252, 420}, kMineHalf}});
+    std::vector<GameMap::Block> base;
+    GameMap::add_building_blocks(base, 9, false, {394.4f, 74.2f});
+    GameMap::add_building_blocks(base, 5, false, {400, 81.3f});
+    GameMap::add_building_blocks(base, 0, false, {252, 420});
+    m.set_blocks(std::move(base));
     struct Walk {
         Vec2 from, to;
         float radius;
@@ -169,7 +170,11 @@ TEST(map_a_walker_that_asks_again_keeps_going) {
     CHECK(loaded.has_value());
     if (!loaded) return;
     GameMap m = std::move(*loaded);
-    m.set_blocks({{{404.45f, 75.55f}, building_half(3, false)}, {{394.42f, 74.23f}, building_half(9, false)}, {{400.02f, 81.28f}, building_half(5, false)}});
+    std::vector<GameMap::Block> base;
+    GameMap::add_building_blocks(base, 3, false, {404.45f, 75.55f});
+    GameMap::add_building_blocks(base, 9, false, {394.42f, 74.23f});
+    GameMap::add_building_blocks(base, 5, false, {400.02f, 81.28f});
+    m.set_blocks(std::move(base));
     const Vec2 from{396.715f, 75.249f};
     Vec2 p = from;
     std::vector<Vec2> path;
