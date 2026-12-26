@@ -168,6 +168,17 @@ int main(int argc, char** argv) {
             if (!j || !j->is_object()) continue;
             const Json* t = j->find("t");
             if (!t || !t->as_string()) continue;
+            // {"t":"server","addr":"IP:PORT"}: the menu's choice of whose game to play. The next hello or lobby connects there.
+            if (*t->as_string() == "server") {
+                const Json* a = j->find("addr");
+                const auto want = a && a->as_string() ? net::Address::parse(*a->as_string()) : std::nullopt;
+                if (!want || want->to_string() == server_addr->to_string()) continue;
+                server_addr = want;
+                if (client_ptr) client_ptr->disconnect();
+                client_ptr.reset();
+                std::fprintf(stderr, "bridge: server %s\n", want->to_string().c_str());
+                continue;
+            }
             // {"t":"hello","faction":N}: join (or switch to) seat N. {"t":"lobby"}: the menu is up, so leave any seat
             // and only watch who holds which.
             const bool lobby = *t->as_string() == "lobby";

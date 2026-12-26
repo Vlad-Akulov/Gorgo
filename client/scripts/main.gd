@@ -21,7 +21,16 @@ func _ready() -> void:
 	if _args.has("view"):
 		_start(str(_args["view"]), _args.has("fake"))
 		return
-	_build_menu()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if Net.been_playing():  # out of a match: back to the choice of side
+		_page = "sides"
+	Net.start_lobby()
+	get_viewport().size_changed.connect(_fit_columns)
+	Net.seats_changed.connect(_on_seats)
+	Net.status_changed.connect(_on_status)
+	if _page == "":  # started to join someone (play --join): straight to the sides
+		_page = "sides" if _args.has("join") else "title"
+	_show(_page)
 
 
 # One card per seat: [palette seat id for its colours, title, blurb, view to start, offline demo?]. Adding a seat is one row.
@@ -34,17 +43,28 @@ const MENU_SEATS := [
 	[0, "Demo: Sparta, no server", "Try the Spartan offline against a scripted world.", "fps", true],
 ]
 
+const DEFAULT_PORT := 7000
+const JOIN_FILE := "user://join_address.txt"  # the last address joined, so it is typed once
+
+static var _page := ""  # "title", "join" or "sides"; kept, so leaving a match comes back to the side choice
+
 var _grid: GridContainer
+var _address: LineEdit
 var _seat_rows := {}  # faction -> [status label, Play button]
 var _server_line: Label
 var _have_seats := false
+var _seats := {}
 
 
-## The menu always fits the window: a title, a scrolling grid of seat cards (two columns, one when the window is
-## narrow) and a footer that stays on screen.
-func _build_menu() -> void:
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	Net.start_lobby()
+## The menu's three pages: the title (host, join), the address to join, and the choice of side. Each fits the window.
+func _show(page: String) -> void:
+	_page = page
+	for child in get_children():
+		child.queue_free()
+	_grid = null
+	_server_line = null
+	_address = null
+	_seat_rows.clear()
 	var bg := ColorRect.new()
 	bg.color = Color(0.05, 0.04, 0.08)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -63,6 +83,121 @@ func _build_menu() -> void:
 	var sub := UiKit.label("one world, many ways to play it", UiKit.FONT_BODY, UiKit.MUTED)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(sub)
+	match page:
+		"title":
+			_title_page(root)
+		"join":
+			_join_page(root)
+		_:
+			_sides_page(root)
+
+
+## A column in the middle of the screen, for the pages that are a few choices.
+func _middle(root: Control) -> VBoxContainer:
+	var center := CenterContainer.new()
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.add_child(center)
+	var col := VBoxContainer.new()
+	col.custom_minimum_size = Vector2(340, 0)
+	col.add_theme_constant_override("separation", 10)
+	center.add_child(col)
+	return col
+
+
+func _button(row: Control, text: String, act: Callable, size := Vector2(120, 36)) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = size
+	b.pressed.connect(act)
+	row.add_child(b)
+	return b
+
+
+func _title_page(root: Control) -> void:
+	var col := _middle(root)
+	var big := Vector2(340, 52)
+	var host := _button(col, "Host game", _host, big)
+	if _args.has("join"):  # started without a server of its own
+		host.disabled = true
+		col.add_child(_note("To host, start the game without -Join."))
+	_button(col, "Join game", _show.bind("join"), big)
+	_button(col, "Settings", func() -> void: SettingsPanel.open(get_tree()), big)
+	_button(col, "Quit", func() -> void: get_tree().quit(), big)
+
+
+func _join_page(root: Control) -> void:
+	var col := _middle(root)
+	col.add_child(UiKit.label("Host's address", UiKit.FONT_HEAD, UiKit.accent_text()))
+	_address = LineEdit.new()
+	_address.placeholder_text = "for example 192.168.1.20"
+	_address.text = str(_args.get("join", FileAccess.get_file_as_string(JOIN_FILE) if FileAccess.file_exists(JOIN_FILE) else ""))
+	_address.custom_minimum_size = Vector2(340, 40)
+	_address.text_submitted.connect(func(_t: String) -> void: _join())
+	col.add_child(_address)
+	_server_line = _note("The host sees it above their choice of side.")
+	col.add_child(_server_line)
+	_button(col, "Join", _join, Vector2(340, 44))
+	_button(col, "Back", _show.bind("title"), Vector2(340, 36))
+	_address.grab_focus.call_deferred()
+
+
+func _note(text: String) -> Label:
+	var l := UiKit.label(text, UiKit.FONT_SMALL, UiKit.MUTED)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(340, 0)
+	return l
+
+
+func _host() -> void:
+	Net.use_server("127.0.0.1:%d" % int(_args.get("host-port", DEFAULT_PORT)))
+	_have_seats = false
+	_show("sides")
+
+
+## "IP", "IP:PORT" or a computer's name, as the bridge wants it ("IP:PORT"); "" if it is none of these.
+static func server_address(typed: String) -> String:
+	var parts := typed.strip_edges().split(":")
+	if parts.size() > 2 or parts[0] == "":
+		return ""
+	var port := DEFAULT_PORT
+	if parts.size() == 2:
+		if not parts[1].is_valid_int() or int(parts[1]) < 1 or int(parts[1]) > 65535:
+			return ""
+		port = int(parts[1])
+	var ip := parts[0]
+	if not ip.is_valid_ip_address():
+		ip = IP.resolve_hostname(ip, IP.TYPE_IPV4) if not ip.replace(".", "").is_valid_int() else ""  # (not a mistyped IP)
+	return "%s:%d" % [ip, port] if ip != "" else ""
+
+
+func _join() -> void:
+	var addr := server_address(_address.text)
+	if addr == "":
+		_server_line.text = "That is not an address. Type the numbers the host sees, such as 192.168.1.20."
+		return
+	var file := FileAccess.open(JOIN_FILE, FileAccess.WRITE)
+	if file != null:
+		file.store_string(_address.text.strip_edges())
+	Net.use_server(addr)
+	_have_seats = false
+	_show("sides")
+
+
+## Who is hosting, for the top of the side choice.
+func _whose_game() -> String:
+	if Net.server_addr != "" and not Net.server_addr.begins_with("127.0.0.1:"):
+		return "Joining %s" % Net.server_addr.trim_suffix(":%d" % DEFAULT_PORT)
+	if _args.has("join"):
+		return "Joining %s" % str(_args["join"])
+	var at := str(_args.get("hosting", ""))
+	return "You are hosting. Friends join at %s" % at.replace(",", " or ") if at.contains(".") else "Your own game"
+
+
+func _sides_page(root: Control) -> void:
+	var whose := UiKit.label(_whose_game(), UiKit.FONT_BODY, UiKit.accent_text())
+	whose.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	root.add_child(whose)
 	_server_line = UiKit.label("", UiKit.FONT_SMALL, UiKit.MUTED)
 	_server_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(_server_line)
@@ -80,24 +215,17 @@ func _build_menu() -> void:
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", 20)
 	root.add_child(foot)
+	_button(foot, "Back", _show.bind("title"))
 	var hint := UiKit.label("Esc opens the help for your seat once you are in a match.", UiKit.FONT_SMALL, UiKit.MUTED)
 	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	foot.add_child(hint)
-	var settings := Button.new()
-	settings.text = "Settings"
-	settings.custom_minimum_size = Vector2(120, 36)
-	settings.pressed.connect(func() -> void: SettingsPanel.open(get_tree()))
-	foot.add_child(settings)
-	var quit := Button.new()
-	quit.text = "Quit"
-	quit.custom_minimum_size = Vector2(120, 36)
-	quit.pressed.connect(func() -> void: get_tree().quit())
-	foot.add_child(quit)
-	get_viewport().size_changed.connect(_fit_columns)
+	_button(foot, "Settings", func() -> void: SettingsPanel.open(get_tree()))
+	_button(foot, "Quit", func() -> void: get_tree().quit())
 	_fit_columns()
-	Net.seats_changed.connect(_on_seats)
-	Net.status_changed.connect(_on_status)
-	_on_status(Net.status)
+	if _have_seats:
+		_on_seats(_seats)
+	else:
+		_on_status(Net.status)
 
 
 func _fit_columns() -> void:
@@ -149,6 +277,9 @@ func _card(seat: int, title: String, blurb: String, view: String, fake: bool) ->
 
 func _on_seats(seats: Dictionary) -> void:
 	_have_seats = true
+	_seats = seats
+	if _grid == null:
+		return
 	_server_line.text = "Server found. Pick a seat."
 	for faction in _seat_rows:
 		var label: Label = _seat_rows[faction][0]
@@ -164,6 +295,8 @@ func _on_status(_s: Dictionary) -> void:
 	if _have_seats and fine:
 		return
 	_have_seats = false
+	if _grid == null:
+		return
 	var why := Net.link_text("")
 	if why == "" or why.begins_with("Connecting"):
 		why = "Looking for the server..."
