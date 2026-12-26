@@ -534,8 +534,8 @@ def stoa():
     for i in range(8):  # two steps
         for k in range(4):
             block(x0 + 0.5 + i, 0.07, zf + 0.5 + k, 0.97, 0.14, 0.97, shade(STONE_L, 0.07), bevel=0.04)
-    for i in range(7):
-        block(x0 + 0.95 + i * 1.02, 0.2, (zf + zb) / 2 + 0.2, 0.99, 0.14, 3.4, shade(STONE, 0.07), bevel=0.04)
+    for i in range(7):  # the floor runs on past the columns' feet on every side
+        block(x0 + 0.76 + i * 1.08, 0.2, (zf + zb) / 2 + 0.05, 1.05, 0.14, 3.8, shade(STONE, 0.07), bevel=0.04)
     h = 2.6
     for i in range(5):
         column(x0 + 0.65 + i * 1.675, zf + 0.65, h)
