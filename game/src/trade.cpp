@@ -613,17 +613,20 @@ void Sim::tick_beacons(float dt) {
     for (Beacon& b : beacons_) {
         int theban = 0;  // only Theban fighters light and hold a fire; anyone else's can put one out
         uint8_t rival = kNobody;
+        int rivals = 0;
         for (const auto& [uid, u] : units_) {
             if (u.hp <= 0 || !is_fighter(u.kind) || u.owner >= players_.size() || distance(u.pos, b.pos) > bc.radius) continue;
             if (players_[u.owner].faction == Faction::Thebes) ++theban;
-            else rival = u.owner;
+            else rival = u.owner, ++rivals;
         }
         uint8_t hero = kNobody;
         for (const auto& [hid, h] : heroes_)
             if (h.alive && !in_maze(h.pos) && distance(h.pos, b.pos) <= bc.radius) hero = h.owner;
+        // A crew bigger than it takes to light a fire works it faster, lighting or dousing.
+        const auto crew = [&](int n) { return std::min(1.0f + bc.crew_bonus * float(std::max(0, n - bc.min_units)), bc.crew_max); };
         if (!b.lit) {
             if (pigs()) continue;  // pigs light no fires
-            if (theban >= bc.min_units && hero == kNobody) b.light += dt;
+            if (theban >= bc.min_units && hero == kNobody) b.light += dt * crew(theban);
             else b.light = drained(b.light, dt);
             if (b.light >= bc.light_s) {
                 b.lit = true, b.light = 0, b.douse = 0, b.tick = 0;
@@ -636,7 +639,7 @@ void Sim::tick_beacons(float dt) {
         b.tick += dt;
         if (b.tick >= bc.kleos_period_s) b.tick = 0, add_kleos(Faction::Thebes, 1, "watch-fire burning", KleosFrom::Holdings);
         const uint8_t douser = hero != kNobody ? hero : rival;
-        if (douser != kNobody && theban == 0 && !pigs()) b.douse += dt;
+        if (douser != kNobody && theban == 0 && !pigs()) b.douse += dt * crew(rivals + (hero != kNobody));
         else b.douse = drained(b.douse, dt);
         if (b.douse >= bc.douse_s && douser != kNobody) {
             b.lit = false, b.douse = 0, b.light = 0;  // (first: with one out, its douser can be paid again)

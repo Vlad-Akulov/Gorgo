@@ -1373,7 +1373,9 @@ void Sim::tick_buildings(float dt) {
             continue;
         }
         if (b.build_left > 0) {  // it goes up only while a builder is at it
-            if (workers_on(id, b.pos, kBuildWorkReach) > 0 || (b.kind == BuildingKind::ToothField && stranded(b.owner))) b.build_left -= dt;
+            const int builders = workers_on(id, b.pos, kBuildWorkReach);
+            if (builders > 0) b.build_left -= dt * std::min(std::sqrt(float(builders)), kBuildCrewMax);
+            else if (b.kind == BuildingKind::ToothField && stranded(b.owner)) b.build_left -= dt;
             if (b.build_left <= 0)
                 for (auto& [uid, u] : units_)
                     if (u.job == id) next_job(u);  // done: on to what was queued, else wait for an order
