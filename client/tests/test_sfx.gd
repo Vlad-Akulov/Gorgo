@@ -95,5 +95,35 @@ func _initialize() -> void:
 		if heard != ([step[1]] if step[1] != "" else []):
 			failures += 1
 			print("FAIL: rows ", step[0], " sounded ", heard)
+	# Recordings: what is heard all match has several takes, none is heard twice running, and a crowd stays a sound.
+	for n in ["land", "step", "jump", "throw", "hit", "mark", "hurt", "kill", "bash", "clank"]:
+		if s.takes(n).size() < 5:
+			failures += 1
+			print("FAIL: ", n, " has ", s.takes(n).size(), " takes")
+	for n in s.NAMES:
+		for take: AudioStream in s.takes(n):
+			if take == null or take.get_length() < 0.05 or take.get_length() > 4.0:
+				failures += 1
+				print("FAIL: a take of ", n, " is missing, too short or too long")
+	var before: AudioStream = null
+	for i in 40:
+		var now: AudioStream = s._take("land")
+		if now == before:
+			failures += 1
+			print("FAIL: the same landing twice running")
+			break
+		before = now
+	for i in 12:
+		s._last_play.clear()
+		s.play("hit", Vector2(1, 1))
+	var ringing: int = s._players.filter(func(p: AudioStreamPlayer) -> bool: return p.playing and str(p.get_meta("sfx", "")) == "hit").size()
+	if ringing > s.SAME_AT_ONCE:
+		failures += 1
+		print("FAIL: ", ringing, " of one sound at once")
+	s._last_play.clear()
+	s.play("land")
+	if not s._players.any(func(p: AudioStreamPlayer) -> bool: return str(p.get_meta("sfx", "")) == "land"):
+		failures += 1
+		print("FAIL: your own sound gave way to the crowd")
 	print("sfx: ", s.NAMES.size(), " sounds built, failures ", failures)
 	quit(1 if failures > 0 else 0)
