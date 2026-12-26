@@ -304,7 +304,7 @@ CommandResult Sim::loot_shop(uint8_t player_index) {
     if (!shop_.exists()) return CommandResult::Invalid;
     if (season() < t.loot_season) return CommandResult::Locked;
     if (shop_.closed > 0 || shop_.till <= 0) return CommandResult::ShopClosed;
-    const int guarded = std::max(0, 100 - config_.merchants.guard_loot_cut_pct * merchant_.guards);
+    const int guarded = std::max(0, 100 - config_.merchants.guard_loot_cut_pct * std::min(merchant_.guards, config_.merchants.guard_loot_max));
     const int take = shop_.till * t.loot_percent / 100 * guarded / 100;
     shop_.till -= take;
     for (Player& mp : players_)

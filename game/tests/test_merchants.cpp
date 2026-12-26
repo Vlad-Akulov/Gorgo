@@ -362,18 +362,18 @@ TEST(merchants_guards_are_real_units_the_merchants_steer_and_they_fight_heroes) 
     CHECK(r.sim.heroes().at(r.hero).hp < hp0 || !r.sim.heroes().at(r.hero).alive);
 }
 
-TEST(merchants_hire_mercenaries_and_cutthroats_up_to_four) {
+TEST(merchants_hire_as_many_blades_as_they_can_pay_for) {
     Rig r;
     const MerchantConfig& m = r.sim.config().merchants;
-    r.purse(r.mc).bronze = 1000;
+    r.purse(r.mc).bronze = m.cutthroat_cost + 11 * m.guard_cost;
     CHECK(r.act(MerchantAction::Guard, 1.0f) == CommandResult::Ok);
-    CHECK_EQ(int(r.purse(r.mc).bronze), 1000 - m.cutthroat_cost);
-    for (int i = 1; i < m.max_guards; ++i) CHECK(r.act(MerchantAction::Guard) == CommandResult::Ok);
-    CHECK(r.act(MerchantAction::Guard, 1.0f) == CommandResult::Invalid);
+    CHECK_EQ(int(r.purse(r.mc).bronze), 11 * m.guard_cost);
+    for (int i = 0; i < 11; ++i) CHECK(r.act(MerchantAction::Guard) == CommandResult::Ok);
+    CHECK(r.act(MerchantAction::Guard, 1.0f) == CommandResult::CannotAfford);
     int knives = 0, spears = 0;
     for (const auto& [id, u] : r.sim.units()) knives += u.kind == UnitKind::Cutthroat, spears += u.kind == UnitKind::Guard;
     CHECK_EQ(knives, 1);
-    CHECK_EQ(spears, m.max_guards - 1);
+    CHECK_EQ(spears, 11);
 }
 
 TEST(merchants_a_city_hires_a_guard_of_its_own_outside_the_cap) {

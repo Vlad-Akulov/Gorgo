@@ -13,7 +13,6 @@ const SHIP_GOOD_PAY := 10
 const GOODS_PRICE := 8      # a good to a Theban Trader at 100%
 const GUARD_COST := 70
 const KNIFE_COST := 40
-const MAX_HIRED := 4
 const CARAVAN_COST := 40
 const STANDING_BIT := 0x40  # merchants.h kStandingShips: the byte of boycotts carries it
 const FESTIVAL_COST := 100
@@ -215,10 +214,9 @@ func _process(dt: float) -> void:
 	var waiting: int = view.idle_hands().size()
 	_note_row(caravan_button, "Raise a chariot (%d Silver)" % CARAVAN_COST, "%d of 3. It is very fast, and waits for a route: click it, right click a Farm or a trade post.%s" % [caravans, " %d idle now (. finds one)." % waiting if waiting > 0 else ""], _why("You have all three chariots." if caravans >= 3 else "", CARAVAN_COST, silver))
 	caravan_button.set_badge("%d idle" % waiting if waiting > 0 else "%d/3" % caravans)
-	var full := "You have all %d hired blades." % MAX_HIRED if guards >= MAX_HIRED else ""
-	_note_row(guard_button, "Hire a mercenary (%d Silver)" % GUARD_COST, "%d of %d hired blades." % [guards, MAX_HIRED], _why(full, GUARD_COST, silver))
-	guard_button.set_badge("%d/%d" % [guards, MAX_HIRED])
-	_note_row(knife_button, "Hire a cutthroat (%d Silver)" % KNIFE_COST, "A blade for hire that strikes from hiding.", _why(full, KNIFE_COST, silver))
+	_note_row(guard_button, "Hire a mercenary (%d Silver)" % GUARD_COST, "Hired blades: %d. Hire as many as you can pay for." % guards, _why("", GUARD_COST, silver))
+	guard_button.set_badge(str(guards))
+	_note_row(knife_button, "Hire a cutthroat (%d Silver)" % KNIFE_COST, "A blade for hire that strikes from hiding.", _why("", KNIFE_COST, silver))
 	var festival := int(match_d.get("festival", 0))
 	var price_now := FESTIVAL_COST + 25 * mini(int(me.get("festivals", 0)), 4)  # each costs more than the last
 	_note_row(festival_button, "Festival: about %d s left" % festival if festival > 0 else "Hold a festival (%d Silver)" % price_now,

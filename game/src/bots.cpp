@@ -1050,7 +1050,8 @@ void Bot::think_merchants(Sim& sim, uint8_t player) {
         act(MerchantAction::Withhold, 3.0f, s >= goal * 8 / 10 && s > th ? 1.0f : 0.0f);
     }
     // A pact to raise caravans or guards is met by raising them, whatever the till holds.
-    if (pact_wants(sim, player, PactTask::Raise) && sim.merchant().guards < sim.config().merchants.max_guards)
+    constexpr int kBotBlades = 4;  // the seat can hire without end: the bot keeps a small band and its silver
+    if (pact_wants(sim, player, PactTask::Raise) && sim.merchant().guards < kBotBlades)
         act(MerchantAction::Guard, 1.0f);  // (a cutthroat: the cheaper)
     if (sim.shop().till >= 150 && sim.merchant().guards < 3 && act(MerchantAction::Guard, sim.merchant().guards == 1 ? 1.0f : 0.0f)) return;
     // Lend to a city that has run short (it chooses whether to take it).
