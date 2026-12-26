@@ -34,6 +34,14 @@ constexpr Work kWorks[] = {
     {Faction::Thebes, PactTask::Raise, &WorldEventConfig::teeth_people, PactBoon::Teeth},
     {Faction::Athens, PactTask::Cargo, &WorldEventConfig::bounty_cargo, PactBoon::Bounty},
     {Faction::Merchants, PactTask::Cargo, &WorldEventConfig::monopoly_cargo, PactBoon::Monopoly},
+    {Faction::Sparta, PactTask::NightRaid, &WorldEventConfig::raid_stops, PactBoon::Homecoming},
+    {Faction::Sparta, PactTask::BoarHunt, &WorldEventConfig::quarry, PactBoon::Hunter},
+    {Faction::Thebes, PactTask::Necklace, &WorldEventConfig::necklace_legs, PactBoon::HarmoniaGift},
+    {Faction::Thebes, PactTask::Lyre, &WorldEventConfig::lyre_drums, PactBoon::AmphionWalls},
+    {Faction::Athens, PactTask::TorchRace, &WorldEventConfig::torch_legs, PactBoon::Firebrands},
+    {Faction::Athens, PactTask::League, &WorldEventConfig::league_places, PactBoon::Tribute},
+    {Faction::Merchants, PactTask::ChimeraHunt, &WorldEventConfig::quarry, PactBoon::Pegasus},
+    {Faction::Merchants, PactTask::Isthmian, &WorldEventConfig::lap_legs, PactBoon::Crown},
 };
 static_assert(std::size(kWorks) <= 32, "works_offered_ holds a bit for each");
 }  // namespace
@@ -63,7 +71,8 @@ bool Sim::offer_great_work(uint8_t player) {
     for (int i = 0; i < int(std::size(kWorks)); ++i) {
         const Work& w = kWorks[i];
         if (w.who != players_[player].faction || (works_offered_[player] & (1u << i))) continue;
-        if (w.task >= PactTask::ShrineWood && w.task != PactTask::Sacrifice && shrines_.empty()) continue;
+        if (w.task >= PactTask::ShrineWood && w.task < PactTask::NightRaid && w.task != PactTask::Sacrifice && shrines_.empty()) continue;
+        if (w.task >= PactTask::NightRaid && !quest_open(player, w.task)) continue;
         if (w.task == PactTask::ShrineWood && !config_.economy.tiered) continue;
         if ((w.task == PactTask::Tithe || w.task == PactTask::TollSilver) && !shop_.exists()) continue;
         if (w.task == PactTask::WallArms && !map_->has_start("athens")) continue;
@@ -109,6 +118,10 @@ void Sim::tick_great_works(float dt) {
     if (pigs()) return;  // a pig hauls no wood, stands to no muster and is no sacrifice
     for (Deal& d : deals_) {
         if (!d.active || d.terms.task < PactTask::ShrineWood) continue;
+        if (d.terms.task >= PactTask::NightRaid) {
+            tick_quest(d);
+            continue;
+        }
         const Vec2 site = work_site(d.terms.task);
         const float goal = float(d.terms.goal);
         if (d.terms.task == PactTask::BloodPrice) {  // he has to stay for all of it

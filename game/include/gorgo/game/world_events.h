@@ -198,6 +198,18 @@ struct WorldEventConfig {
     int monopoly_cargo = 30;       // Corinth: cargo delivered
     int monopoly_pct = 50;         // ...and then every sale a city makes pays Corinth this much of it too
     int blood_s = 10;              // Sparta: seconds he stands at the far shrine; half his health for twice the javelin
+    // Quests (quests.cpp). All numbers are unplayed guesses.
+    float quest_vow_s = 600.0f;                  // long roads: ten minutes
+    int raid_stops = 3, necklace_legs = 2, torch_legs = 4, lap_legs = 3, league_places = 3, lyre_drums = 3, quarry = 1;
+    float boar_might = 9.0f, chimera_might = 7.0f;  // times an ordinary one's health
+    float quarry_size = 1.6f;
+    int hunter_heal = 15;                        // health for each thing he kills
+    float harmonia_s = 90.0f;                    // seconds between her bars of adamantium
+    int amphion_pct = 50;                        // of a blow, what a Theban building takes
+    float tribute_s = 10.0f;                     // Athens' League: this often
+    int tribute_silver = 10;                     // ... this much
+    int pegasus_pct = 150;                       // hired blades' pace
+    int crown_pct = 33;                          // of a blow, what a Corinthian chariot takes
     float work_reach = 8.0f;       // how near the site counts
     int feast_share = 5;           // they finish off at most one in this many of a seat's people, so nobody is wiped out
     float feast_from_m = 20.0f;    // how far off they appear

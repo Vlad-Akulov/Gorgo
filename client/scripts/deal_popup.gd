@@ -30,7 +30,15 @@ const TASKS := [  # [symbol, text]
 	["offering", "Stand at the shrine farthest from your camp for %d seconds without leaving (hold R to find it)"],
 	["temple", "Send Workers or Traders to the shrine farthest from Athens. While they stand there they hand over %d Arms from your Workshops"],
 	["exchange", "Walk hired guards or cutthroats to the shrine farthest from your counter and keep them there: they hand over %d silver. You keep them"],
-	["pelt", "Stand at the shrine farthest from your camp until you have laid down %d pelts from your pack (hold R to find it)"]]
+	["pelt", "Stand at the shrine farthest from your camp until you have laid down %d pelts from your pack (hold R to find it)"],
+	["swords", "Night raid (%d places, one life): walk into the middle of Thebes, then of Athens, then back to your camp, without dying (hold R to find the way)"],
+	["hounds", "Slay the Calydonian Boar (%d): strike the last blow on the giant at the shrine farthest from your camp (hold R to find it)"],
+	["moon", "Harmonia's Necklace (%d places): send one of yours to the shrine farthest from Thebes to take it, then walk that same one home (if they fall, start again)"],
+	["march", "Walk %d Drummers (from a Pit) to the shrine farthest from Thebes and have them all stand there at once"],
+	["offering", "Torch race (%d places): one of yours takes the torch at the middle of Athens, runs it to the farthest shrine, then the shrine across the map, then home (if they fall, another picks it up)"],
+	["temple", "Have someone of yours at all %d places at once: the Exchange counter, the middle of Thebes and the Spartan's camp"],
+	["hounds", "Slay the Chimera (%d) at the shrine farthest from your counter: take plenty of hired blades, as one of yours must land the last blow"],
+	["trident", "Isthmian Games (%d places): drive one cart to the shrine farthest from your counter, on to the shrine across the map, then back to the counter (if it is lost, start again)"]]
 const BOONS := [  # [symbol, name, text]
 	["bow", "Artemis' Hunt", "every shot looses %d more javelin or arrow, every cut is followed by another"],
 	["swords", "Ares' Wrath", "your blows and javelins do %d%% more damage"],
@@ -52,7 +60,15 @@ const BOONS := [  # [symbol, name, text]
 	["storm", "Zeus' Javelins", "lightning bursts where every javelin or arrow of yours lands, through any shield"],
 	["pop", "Ares' Dragon Teeth", "every enemy soldier your city kills rises again as a shade that fights for you"],
 	["goods", "Demeter's Bounty", "your Farms grow with no Workers and your Workshops forge with no Grain"],
-	["silver", "Hermes' Monopoly", "whenever either city sells at the port or a post, you are paid half as much again as they are"]]
+	["silver", "Hermes' Monopoly", "whenever either city sells at the port or a post, you are paid half as much again as they are"],
+	["flag", "Athena's Homecoming", "dying no longer costs you drachma, goods, pelts or adamantium"],
+	["health", "Artemis' Favour", "every man or beast you kill heals you"],
+	["moon", "Hephaestus' Necklace", "a bar of adamantium comes to you every minute and a half"],
+	["home", "Apollo's Walls", "your buildings take half damage, as the walls that rose to Amphion's lyre"],
+	["offering", "Prometheus' Fire", "your soldiers' blows set enemy soldiers alight"],
+	["silver", "Apollo's Tribute", "you are paid 10 silver every 10 seconds"],
+	["march", "Athena's Bridle", "your hired blades move half again as fast"],
+	["trident", "Poseidon's Crown", "your carts take only a third of the harm"]]
 
 
 const FIRST_GREAT_WORK := 9  # PactBoon::Builders: from here on a boon has no size
@@ -81,6 +97,8 @@ const FIRST_WORK_TASK := 15  # from here on a task has a place to go
 const WORK_KIND := 29  # its row: [id, 29, x, y, progress, task, seat]
 const LONG_TASK := 16  # the sacrifice: no time limit short of the match's end (WorldEventConfig.sacrifice_vow_s)
 const LONG_TASK_S := 3600.0
+const FIRST_QUEST := 23  # PactTask::NightRaid: from here on a task is a quest
+const QUEST_S := 600.0  # WorldEventConfig.quest_vow_s
 const OFFER_S := 40.0  # GodConfig.deal_offer_s
 
 var _panel: PanelContainer  # the offer
@@ -149,12 +167,13 @@ func _ready() -> void:
 
 ## How long a row's task is given once taken.
 static func _window(o: Array) -> float:
-	return LONG_TASK_S if (int(round(float(o[3]) * 100.0)) & 31) == LONG_TASK else TASK_S
+	var task := int(round(float(o[3]) * 100.0)) & 31
+	return LONG_TASK_S if task == LONG_TASK else (QUEST_S if task >= FIRST_QUEST else TASK_S)
 
 
 ## The time left on a task, in words; nothing for one that has no real limit.
 static func _left(s: int) -> String:
-	return "" if s > int(TASK_S) else ", %d s left" % s
+	return "" if s > int(QUEST_S) else ", %d s left" % s
 
 
 func _icon(row: Control) -> Button:
@@ -199,7 +218,7 @@ func _process(_dt: float) -> void:
 		var task := row.get_child(0) as Button
 		var boon := row.get_child(1) as Button
 		task.set_symbol(p.task_symbol)
-		task.set_key("%d s" % under[i][2] if under[i][2] <= int(TASK_S) else "")
+		task.set_key("%d s" % under[i][2] if under[i][2] <= int(QUEST_S) else "")
 		task.set_badge("%d/%d" % [under[i][1], p.goal])
 		boon.set_symbol(p.boon_symbol)
 		boon.set_badge(p.amount)
@@ -243,7 +262,7 @@ func _process(_dt: float) -> void:
 		var p := terms(offer)
 		var gods := (int(offer[5]) & 4) != 0
 		var left := int(ceil(float(offer[4]) / 100.0 * OFFER_S))
-		var hint := " Hold R: Apollo's arrow points the way." if int(Net.me_faction) == Net.FACTION_SPARTA and (int(round(float(offer[3]) * 100.0)) & 31) in Sites.ARROW_TASKS else ""
+		var hint := " Hold R: Apollo's arrow points the way." if int(Net.me_faction) == Net.FACTION_SPARTA and ((int(round(float(offer[3]) * 100.0)) & 31) in Sites.ARROW_TASKS or (int(round(float(offer[3]) * 100.0)) & 31) >= FIRST_QUEST) else ""
 		var body: String = "%s. There is no time limit." % p.task if _window(offer) == LONG_TASK_S else "%s within %d minutes." % [p.task, int(_window(offer) / 60.0)]
 		var why: String = "If you take it and fail, %s." % CURSE.get(int(Net.me_faction), "you are cursed") if gods else ""
 		_task_icon.set_symbol(p.task_symbol)
@@ -251,7 +270,7 @@ func _process(_dt: float) -> void:
 		_task_icon.set_key("%d s" % left)  # (to answer in)
 		_boon_icon.set_symbol(p.boon_symbol)
 		_boon_icon.set_badge(p.amount)
-		var from := "A great work" if ((int(round(float(offer[3]) * 100.0)) >> 5) & 31) >= FIRST_GREAT_WORK else ("The Gods' pact" if gods else "An oracle's pact")
+		var from := "A quest" if (int(round(float(offer[3]) * 100.0)) & 31) >= FIRST_QUEST else "A great work" if ((int(round(float(offer[3]) * 100.0)) >> 5) & 31) >= FIRST_GREAT_WORK else ("The Gods' pact" if gods else "An oracle's pact")
 		body += hint
 		_about[_task_icon] = {"title": "%s: the task" % from, "body": body, "why": why}
 		_about[_boon_icon] = {"title": p.name, "body": "For the rest of the match %s." % p.boon}
@@ -265,7 +284,7 @@ func _process(_dt: float) -> void:
 	if spartan:
 		for s: Dictionary in Sites.spartan(Net.world, Net.me_player):
 			if str(s.key).begins_with("work"):
-				words.append("The shrine is %s." % WorldEventsHud.whereabouts(s.at))
+				words.append("It is %s." % WorldEventsHud.whereabouts(s.at))
 	_words_text.text = "\n".join(words if asked else plain)
 
 

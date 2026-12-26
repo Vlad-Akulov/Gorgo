@@ -16,7 +16,7 @@ add_library(gorgo_game
     src/world_events.cpp src/kleos_log.cpp
     src/disasters.cpp
     src/prizes.cpp
-    src/great_works.cpp
+    src/great_works.cpp src/quests.cpp
     src/weapons.cpp
     src/combat.cpp src/rush.cpp
     src/hydra.cpp

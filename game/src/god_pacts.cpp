@@ -148,6 +148,7 @@ CommandResult Sim::deal_reply(uint8_t player, bool accept) {
         }
         d.active = true;
         d.left = vow_s(d.terms.task);
+        begin_quest(d);
         add_devotion(config_.gods.deal_taken_devotion);
         if (d.terms.task == PactTask::Loot) {  // taken at its word: down into the Labyrinth, whole
             if (Hero* h = hero_of(player); h && h->alive && !portals_.empty()) {
@@ -196,7 +197,10 @@ void Sim::apply_deal_wrath(const Deal& d) {
     }
 }
 
-void Sim::end_deal(size_t index) { deals_.erase(deals_.begin() + std::ptrdiff_t(index)); }
+void Sim::end_deal(size_t index) {
+    end_quest(deals_[index]);
+    deals_.erase(deals_.begin() + std::ptrdiff_t(index));
+}
 
 // The oracle: every playing seat without a free pact hears of a fresh one.
 void Sim::tick_oracle(float dt) {
@@ -213,6 +217,7 @@ void Sim::tick_oracle(float dt) {
 
 void Sim::tick_deals(float dt) {
     deal_cd_ = std::max(0.0f, deal_cd_ - dt);
+    tick_quest_boons(dt);
     tick_oracle(dt);
     for (size_t i = deals_.size(); i-- > 0;) {
         Deal& d = deals_[i];

@@ -329,6 +329,7 @@ void Bot::do_works(Sim& sim, uint8_t player) {
         else ++it;
     }
     if (!work) return;
+    if (task >= PactTask::NightRaid) return do_quest(sim, player, *work);
     const size_t want = altar ? size_t(std::max(0.0f, float(work->terms.goal) - work->done)) : task == PactTask::Muster ? size_t(work->terms.goal) : 3;
     const auto fits = [&](const Unit& u) {
         if (task == PactTask::Sacrifice) return u.kind == UnitKind::Brute;
@@ -346,6 +347,35 @@ void Bot::do_works(Sim& sim, uint8_t player) {
         if (u.order == Unit::Order::Move && distance(u.goal, site) < 6.0f) continue;  // already on the way
         Command c;
         c.type = Command::Type::Move;
+        c.units = {id};
+        c.target = site;
+        sim.command(player, c);
+    }
+}
+
+// A quest, as a city or Corinth goes about it: one carrier sent from place to place, a unit to each place at once, or
+// whoever can fight sent at the animal.
+void Bot::do_quest(Sim& sim, uint8_t player, const Sim::Deal& d) {
+    const PactTask task = d.terms.task;
+    const bool hunt = task == PactTask::ChimeraHunt;
+    const auto fits = [&](const Unit& u) {
+        if (task == PactTask::Lyre) return u.kind == UnitKind::Drummer;
+        if (task == PactTask::Isthmian) return u.kind == UnitKind::Trader;
+        if (hunt) return is_hired(u.kind) || is_fighter(u.kind);
+        return u.kind != UnitKind::Trader;
+    };
+    const size_t want = hunt ? 12 : task == PactTask::Lyre || task == PactTask::League ? size_t(d.terms.goal) : 1;
+    if (d.bearer && sim.units().count(d.bearer) && !hunt) work_hands_.insert(d.bearer), dispatched_.insert(d.bearer);
+    for (const auto& [id, u] : sim.units())
+        if (work_hands_.size() < want && u.owner == player && u.hp > 0 && fits(u)) work_hands_.insert(id), dispatched_.insert(id);
+    int place = 0;
+    for (uint32_t id : work_hands_) {
+        const Unit& u = sim.units().at(id);
+        const Vec2 site = task == PactTask::League ? sim.quest_stop(task, place++ % d.terms.goal) : sim.deal_site(d);
+        if (distance(u.pos, site) <= (hunt ? 2.0f : sim.config().world_events.work_reach - 2.0f)) continue;
+        if (u.order != Unit::Order::Idle && distance(u.goal, site) < 6.0f) continue;  // already on the way
+        Command c;
+        c.type = hunt ? Command::Type::AttackMove : Command::Type::Move;
         c.units = {id};
         c.target = site;
         sim.command(player, c);

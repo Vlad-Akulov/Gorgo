@@ -1003,6 +1003,52 @@ TEST(no_labyrinth_beast_is_ever_above_ground) {
     }
 }
 
+TEST(a_carried_quest_walks_its_road_and_goes_back_when_the_carrier_falls) {
+    Third t;
+    CHECK(t.offered(1, PactBoon::HarmoniaGift, t.cfg.world_events.necklace_legs));
+    t.sim.deal_reply_for_tests(1, true);
+    const uint32_t first = t.sim.spawn_unit_for_tests(1, UnitKind::Runner, t.sim.quest_stop(PactTask::Necklace, 0));
+    t.run(0.1);
+    CHECK_EQ(int(t.sim.deals().back().done), 1);
+    t.sim.damage_unit_for_tests(first, 10000, 2);
+    t.run(0.1);
+    CHECK_EQ(int(t.sim.deals().back().done), 0);
+    t.sim.spawn_unit_for_tests(1, UnitKind::Runner, t.sim.quest_stop(PactTask::Necklace, 0));
+    t.run(0.1);
+    const Sim::Deal d = t.sim.deals().back();
+    CHECK(t.sim.teleport_unit(d.bearer, t.sim.quest_stop(PactTask::Necklace, 1)));
+    t.run(0.1);
+    CHECK(t.sim.blessed(1, PactBoon::HarmoniaGift));
+}
+
+TEST(a_hunt_is_won_by_the_last_blow_and_lost_to_anyone_else) {
+    for (const uint8_t killer : {uint8_t(0), uint8_t(1)}) {
+        Third t;
+        CHECK(t.offered(0, PactBoon::Hunter, 1));
+        t.sim.deal_reply_for_tests(0, true);
+        const uint32_t boar = t.sim.deals().back().bearer;
+        CHECK(t.sim.beasts().count(boar));
+        CHECK(t.sim.beasts().at(boar).hp > t.cfg.objectives.beast_hp);
+        t.sim.hit_beast_for_tests(boar, 100000, killer);
+        t.run(0.1);
+        CHECK_EQ(t.sim.blessed(0, PactBoon::Hunter), killer == 0);
+        for (const auto& d : t.sim.deals()) CHECK(d.terms.task != PactTask::BoarHunt);
+    }
+}
+
+TEST(every_quest_can_be_offered) {
+    const WorldEventConfig c;
+    const std::tuple<uint8_t, PactBoon, int> quests[] = {
+        {uint8_t(0), PactBoon::Homecoming, c.raid_stops}, {uint8_t(0), PactBoon::Hunter, c.quarry},
+        {uint8_t(1), PactBoon::HarmoniaGift, c.necklace_legs}, {uint8_t(2), PactBoon::Firebrands, c.torch_legs},
+        {uint8_t(2), PactBoon::Tribute, c.league_places}, {uint8_t(3), PactBoon::Pegasus, c.quarry},
+        {uint8_t(3), PactBoon::Crown, c.lap_legs}};
+    for (const auto& [seat, boon, goal] : quests) {
+        Third t;
+        CHECK(t.offered(seat, boon, goal));
+    }
+}
+
 TEST(the_boons_and_chases_do_what_they_say_and_hurt_nobody) {
     SimConfig cfg;
     cfg.world_events.first_s = 1000.0f;
@@ -1080,4 +1126,17 @@ TEST(the_prizes_are_fought_over_and_pay_who_wins_them) {
     sim.spawn_unit_for_tests(1, UnitKind::Shieldwall, sim.treasure().pos);
     for (int t = 0; t < 5; ++t) sim.tick();
     CHECK(sim.stance(0, Faction::Athens) == Stance::Enemy && sim.stance(2, Faction::Sparta) == Stance::Enemy);
+}
+
+TEST(athenas_homecoming_lets_him_keep_what_he_carries_when_he_dies) {
+    for (const bool blessed : {false, true}) {
+        Third t;
+        if (blessed) t.bless(0, PactBoon::Homecoming);
+        const uint32_t hero = t.sim.heroes().begin()->first;
+        t.sim.give_drachma_for_tests(0, 100);
+        t.sim.give_pelts_for_tests(0, 10);
+        t.sim.damage_hero_for_tests(hero, 100000);
+        CHECK_EQ(t.sim.player(0)->drachma == 100, blessed);
+        CHECK_EQ(t.sim.player(0)->pelts == 10, blessed);
+    }
 }

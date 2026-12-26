@@ -474,7 +474,7 @@ void GameServer::publish() {
         NodeState s;
         s.x_cm = to_cm(b.pos.x), s.y_cm = to_cm(b.pos.y);
         s.owner = kObjBeast;
-        const int whole_hp = b.prize == kPrizeHind ? config_.sim.world_events.hind_hp : b.prize == kPrizeJar ? config_.sim.world_events.jar_hp : b.prize == kPrizeBull ? config_.sim.world_events.bull_hp : b.restless ? config_.sim.world_events.dead_hp : int(float(config_.sim.objectives.beast_hp) * beast_kind(b.kind).hp);
+        const int whole_hp = b.prize == kPrizeHind ? config_.sim.world_events.hind_hp : b.prize == kPrizeJar ? config_.sim.world_events.jar_hp : b.prize == kPrizeBull ? config_.sim.world_events.bull_hp : b.restless ? config_.sim.world_events.dead_hp : int(float(config_.sim.objectives.beast_hp) * beast_kind(b.kind).hp * b.might);
         s.progress = uint8_t(std::clamp(b.hp * 100 / std::max(1, whole_hp), 0, 100));
         // reserved[0]: 1 = dead, 2 = its jaws have just closed (the client lunges), 4|8 = a flier's height level, high four bits = a kind past the Hydra
         s.reserved[0] = uint8_t(int(b.hp <= 0) | (b.hp > 0 && b.bite_cd > config_.sim.objectives.beast_bite_period - 0.35f ? 2 : 0) | (b.prize == kPrizeHind ? kWireHind << 4 : b.prize == kPrizeJar ? kWireJar << 4 : b.prize == kPrizeBull ? kWireBull << 4 : b.kind > kHydra ? b.kind << 4 : 0) | ((b.alt & 3) << 2));
@@ -682,7 +682,7 @@ void GameServer::publish() {
     }
     for (const Sim::Deal& d : sim_->deals()) {  // kind 29: where a great work is being done
         if (!d.active || d.terms.task < PactTask::ShrineWood) continue;
-        const Vec2 at = sim_->work_site(d.terms.task);
+        const Vec2 at = sim_->deal_site(d);
         NodeState s;
         s.x_cm = to_cm(at.x), s.y_cm = to_cm(at.y);
         s.owner = kObjWork;
@@ -692,6 +692,13 @@ void GameServer::publish() {
         s.pack(out);
         if (work_ids_.find(d.row) == work_ids_.end()) work_ids_[d.row] = sim_->reserve_ids(1);
         upsert(work_ids_[d.row], kTypeObjective, buf, kNodeStateSize, at, 0, Faction::None);
+        if (const std::optional<Vec2> held = sim_->carried(d)) {  // whoever is carrying a quest's prize is seen to
+            s.x_cm = to_cm(held->x), s.y_cm = to_cm(held->y);
+            s.reserved[1] = uint8_t(d.target | kWorkBearer);
+            s.pack(out);
+            if (bearer_ids_.find(d.row) == bearer_ids_.end()) bearer_ids_[d.row] = sim_->reserve_ids(1);
+            upsert(bearer_ids_[d.row], kTypeObjective, buf, kNodeStateSize, *held, 0, Faction::None);
+        }
     }
     if (const Sim::Treasure& t = sim_->treasure(); t.id) {  // kind 39
         NodeState s;

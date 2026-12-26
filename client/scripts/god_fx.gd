@@ -261,6 +261,8 @@ func _build_fire(at: Vector2, id: int) -> Node3D:
 ## the sacrifice, out in the open, has an altar of its own for it.
 const WORK_KIND := 29
 const WOOD_TASK := 15  # PactTask::ShrineWood
+const QUARRY_TASKS := [24, 29]  # the animal itself is the mark
+const WORK_BEARER := 128  # on the row's seat: it follows whoever carries a quest's prize
 const BRAZIER_Y := 1.55   # the shrine model's own bowl (props.py altar_shrine); its roof starts at 2.7
 const ALTAR_TOP := 1.1
 var _works := {}  # row id -> {root, pile, fire}
@@ -276,7 +278,8 @@ func _draw_works(w: Dictionary) -> void:
 		if not _works.has(id):
 			var at := Vector2(float(row[2]), float(row[3]))
 			var shrined: bool = (w.get("shrines", []) as Array).any(func(r: Array) -> bool: return Vector2(float(r[1]), float(r[2])).distance_to(at) < 1.0)
-			_works[id] = _build_work(at, int(row[5]), shrined)
+			_works[id] = _build_work(at, int(row[5]), shrined, int(row[6]) & WORK_BEARER != 0)
+		(_works[id]["root"] as Node3D).position = _ground_at(Vector2(float(row[2]), float(row[3])))  # a quest's place moves on
 		var done := float(row[4]) / 100.0
 		var parts: Array = _works[id]["parts"]
 		for i in parts.size():
@@ -290,14 +293,21 @@ func _draw_works(w: Dictionary) -> void:
 			_works.erase(id)
 
 
-func _build_work(at: Vector2, task: int, shrined: bool) -> Dictionary:
+func _build_work(at: Vector2, task: int, shrined: bool, bearer: bool) -> Dictionary:
 	var root := Node3D.new()
 	add_child(root)
 	root.position = _ground_at(at)
 	var parts: Array = []
 	var out := {"root": root, "parts": parts}
 	var wood := Color(0.55, 0.38, 0.2)
-	if task == WOOD_TASK:
+	if bearer:  # the prize, burning over its carrier's head
+		var prize := _offering_fire(0.8)
+		prize.position.y = 2.6
+		root.add_child(prize)
+		out["fire"] = prize
+	elif task in QUARRY_TASKS:
+		pass
+	elif task == WOOD_TASK:
 		var post := CylinderMesh.new()
 		post.top_radius = 0.14
 		post.bottom_radius = 0.18

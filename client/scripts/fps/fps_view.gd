@@ -1381,6 +1381,8 @@ func _update_objectives(w: Dictionary, seen: Dictionary) -> void:
 							if kept.has(k):
 								e[k] = kept[k]
 				e["max_hp"] = 100  # beasts send their health as a percentage
+				if bk == 0 or bk == 5:  # a quest's quarry stands bigger
+					(e["node"] as Node3D).scale = Vector3.ONE * Sites.quarry_size(w, Vector2(float(o[2]), float(o[3])))
 				e["span"] = FpsModels.BEAST_SPANS.get(bk, Vector2.ZERO)
 				if (bk == 8 or bk == 9) and ((int(o[5]) >> 2) & 3) != 0:
 					e["span"] = Vector2.ZERO  # on the wing
