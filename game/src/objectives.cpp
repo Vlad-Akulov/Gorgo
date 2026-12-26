@@ -169,7 +169,8 @@ void Sim::pay_spartan(uint8_t player, int drachma, int kleos, KleosWhy why, Kleo
 void Sim::pay_maze_loot(uint32_t row_id, uint8_t player, int drachma, int kleos, int goods, bool adamantium, bool deed, KleosWhy why) {
     if (deed) pact_progress(player, PactTask::Loot);
     if (player >= players_.size()) return;
-    pay_spartan(player, drachma, kleos, why);
+    pay_spartan(player, drachma, 0, why);
+    carry_prize(player, kleos, why.what);
     players_[player].goods += goods;
     if (adamantium) players_[player].adamant = std::min(15, players_[player].adamant + config_.adamant.per_vault);
     const Hero* h = hero_of(player);
@@ -492,7 +493,9 @@ bool Sim::hit_boss(int damage, uint8_t attacker) {
     ++boss_.deaths;
     pact_progress(attacker, PactTask::Monsters);
     const ObjectiveConfig& c = config_.objectives;
-    pay_spartan(attacker, c.minotaur_drachma, c.minotaur_kleos, "Minotaur killed");  // (shares with the Gods, like every deed)
+    const bool carried = attacker < players_.size() && players_[attacker].faction == Faction::Sparta;
+    pay_spartan(attacker, c.minotaur_drachma, carried ? 0 : c.minotaur_kleos, "Minotaur killed");  // (shares with the Gods, like every deed)
+    if (carried) carry_prize(attacker, c.minotaur_kleos, "Minotaur killed");
     if (attacker < players_.size() && players_[attacker].faction == Faction::Sparta)
         players_[attacker].goods = std::min(config_.trade.goods_cap, players_[attacker].goods + c.minotaur_goods);
     if (attacker < players_.size() && players_[attacker].faction == Faction::Sparta) players_[attacker].pelts = std::min(15, players_[attacker].pelts + config_.tannery.pelts_minotaur);

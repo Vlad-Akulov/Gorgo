@@ -71,6 +71,7 @@ std::vector<Sim::TileEdit> Sim::plan_terraform(Power power, Vec2 aim, std::vecto
     for (const TradePost& p : posts_) places.push_back(p.pos);
     for (const Beacon& b : beacons_) places.push_back(b.pos);
     for (const MazePortal& p : portals_) places.push_back(p.surface);
+    if (!portals_.empty()) places.push_back(way_home_);
     if (shop_.exists()) places.push_back(shop_.pos);
     if (port_.exists()) places.push_back(port_.pos);
     if (relic_.id) places.push_back(relic_.pos);

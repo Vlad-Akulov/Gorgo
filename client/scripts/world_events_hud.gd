@@ -78,6 +78,7 @@ const Sites := preload("res://scripts/sites.gd")
 const Relic := preload("res://scripts/relic.gd")
 var _relic := []  # [state, faction, being taken] as last seen, to say when it changes
 var fires_lit := false
+var _carried := -1  # Labyrinth Kleos the Spartan was carrying at the last snapshot
 var banners_up := false  # all three Standards planted: only the Spartan earns
 var _claimed := {}  # planted Standards already spoken of
 var _told_standard := false  # a city has been told how to take one
@@ -153,6 +154,7 @@ func _forget_match() -> void:
 	_told_standard = false
 	_banner_state = -1
 	_relic = []
+	_carried = -1
 	_sites_said.clear()
 	_stretch.clear()
 	_works.clear()
@@ -807,7 +809,7 @@ const WORKS := {9: ["Hades' Commission", "their dead now refund their cost"], 10
 	17: ["Zeus' Javelins", "lightning bursts where the Spartan's javelins and arrows land, through any shield"],
 	18: ["Ares' Dragon Teeth", "every soldier they kill rises as a shade of theirs"], 19: ["Demeter's Bounty", "their Farms and Workshops now work by themselves"],
 	20: ["Hermes' Monopoly", "every sale the cities make now pays them too"],
-	21: ["Athena's Homecoming", "the Spartan keeps what he carries when he dies"], 22: ["Artemis' Favour", "every kill heals the Spartan"],
+	21: ["Athena's Homecoming", "the Spartan keeps his drachma and goods when he dies"], 22: ["Artemis' Favour", "every kill heals the Spartan"],
 	23: ["Hephaestus' Necklace", "adamantium now comes to them by itself"], 24: ["Apollo's Walls", "their buildings take half damage"],
 	25: ["Prometheus' Fire", "their soldiers' blows set men alight"], 26: ["Apollo's Tribute", "silver now comes to them by itself"],
 	27: ["Athena's Bridle", "their hired blades move half again as fast"], 28: ["Poseidon's Crown", "their carts take only a third of the harm"]}
@@ -893,6 +895,25 @@ func _watch_standards(objectives: Array) -> void:
 		_say(["", "Your Standard is on its way to the dock", "Your Standard has landed at the dock (hold R to find it)", "You take up your Standard: E plants it", "Your Standard lies where you fell"][state], Color(1.0, 0.75, 0.5))
 	_banner_state = state
 
+## News of the Labyrinth's prizes on their way to the Spartan's camp.
+func _watch_prizes(objectives: Array) -> void:
+	for o in objectives:
+		if int(o[1]) != WayHome.KIND:
+			continue
+		var carried := int(o[5])
+		var was := _carried
+		_carried = carried
+		if was < 0 or (was > 0) == (carried > 0):
+			return
+		var mine := int(Net.me_faction) == Net.FACTION_SPARTA
+		if carried > 0:
+			_say("Labyrinth Kleos is paid at your camp, and lost if you fall first" if mine else "The Spartan carries Labyrinth Kleos: cut him down between the lit wreath and his camp", Color(1.0, 0.8, 0.35), URGENT)
+		elif int(o[4]) == 1:
+			_say("Your prizes are home: %d Kleos" % was if mine else "The Spartan got %d Labyrinth Kleos home" % was, Color(1.0, 0.8, 0.35) if mine else Color(1.0, 0.55, 0.4), URGENT)
+		else:
+			_say("%d Labyrinth Kleos lost on the way home" % was if mine else "The Spartan fell: his %d Labyrinth Kleos are lost" % was, Color(1.0, 0.55, 0.4) if mine else Color(0.55, 0.95, 1.0), URGENT)
+
+
 ## News of the Palladium: who has it now, what that gives them, and a warning while yours is being taken.
 func _watch_relic(objectives: Array) -> void:
 	var rows := objectives.filter(func(o: Array) -> bool: return int(o[1]) == Relic.KIND)
@@ -952,6 +973,7 @@ func _watch_fires(w: Dictionary) -> void:
 				lit.append(Vector2(float(o[2]), float(o[3])))
 	_watch_standards(objectives)
 	_watch_relic(objectives)
+	_watch_prizes(objectives)
 	var all := total > 0 and lit.size() == total
 	var f := int(Net.me_faction)
 	if all != fires_lit:

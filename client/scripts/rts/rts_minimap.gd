@@ -176,6 +176,9 @@ func _draw() -> void:
 	for gpos in view.minimap_gates():  # the Labyrinth gates: a red door always on the map
 		draw_rect(Rect2(_to_px(gpos) - Vector2(4, 4), Vector2(8, 8)), Color(0.9, 0.2, 0.15))
 		draw_rect(Rect2(_to_px(gpos) - Vector2(4, 4), Vector2(8, 8)), Color(1, 0.9, 0.8), false, 1.0)
+	var home: Array = view.minimap_way_home()  # the one way up from the Labyrinth: a wreath, lit while prizes are on the way
+	if not home.is_empty():
+		WayHome.draw_icon(self, _to_px(home[0]), 7.0, home[1])
 	for c in view.minimap_camp():  # the Spartan's camp, fog or not: a red tent with his lambda
 		var at := _to_px(c)
 		var tent := PackedVector2Array([at + Vector2(0, -9), at + Vector2(8, 6), at + Vector2(-8, 6)])

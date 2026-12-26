@@ -69,6 +69,7 @@ void Bot::think(Sim& sim, uint8_t player) {
     if (p->faction == Faction::Athens || p->faction == Faction::Merchants) break_fires(sim, player);  // after the rest: it takes their fighters
     if (p->faction == Faction::Merchants) defend_port(sim, player);  // the trade comes before the fires and the errands
     seek_cure(sim, player);
+    if (p->faction == Faction::Thebes || p->faction == Faction::Athens || p->faction == Faction::Merchants) waylay(sim, player);
     flee_flames(sim, player);  // last: it overrides wherever anyone was being sent
 }
 
@@ -524,6 +525,62 @@ void Bot::answer_raid(Sim& sim, uint8_t player) {
 
 // A Spartan Standard within reach: a few fighters go and hold its ground until it is taken, or stand over one that fell
 // with him. (Theban waves go for the planted ones themselves.)
+// A Spartan with Labyrinth Kleos to get home: fighters near enough go to meet him, at his own throat if he is close and
+// else ahead of him on the way to his camp (nobody outruns him). While he is still below, they wait at the way up.
+void Bot::waylay(Sim& sim, uint8_t player) {
+    if (clock_ < next_waylay_) return;
+    next_waylay_ = clock_ + 0.5;
+    constexpr int kWorthIt = 15;          // Kleos: less is not worth a march
+    constexpr size_t kSend = 8;
+    constexpr float kCallM = 220.0f, kCloseM = 35.0f, kAheadM = 70.0f;
+    const Hero* quarry = nullptr;
+    int carried = 0;
+    for (const auto& [id, h] : sim.heroes())
+        if (h.alive && sim.carried_kleos(h.owner) > carried && !sim.friendly(player, h.owner) && !sim.truce_holds(player, h.owner))
+            quarry = &h, carried = sim.carried_kleos(h.owner);
+    if (carried < kWorthIt || !sim.map().has_start("sparta")) {
+        for (uint32_t id : waylayers_) dispatched_.erase(id);
+        waylayers_.clear();
+        return;
+    }
+    std::erase_if(waylayers_, [&](uint32_t id) { return !sim.units().count(id); });
+    // Where on his way: a stretch ahead of him. From below, the way starts at the one place he can come up.
+    const bool below = in_maze(quarry->pos);
+    const Vec2 from = below ? sim.way_home() : quarry->pos;
+    Vec2 ahead = from;
+    if (!below) {
+        float walked = 0;
+        for (const Vec2& at : sim.map().find_path(from, sim.map().start("sparta"))) {
+            walked += distance(ahead, at);
+            ahead = at;
+            if (walked >= kAheadM) break;
+        }
+    }
+    if (waylayers_.empty()) {
+        std::vector<std::pair<float, uint32_t>> near;
+        for (const auto& [id, u] : sim.units()) {
+            if (u.owner != player || u.hp <= 0 || u.stone > 0 || u.escort || !is_fighter(u.kind) || u.kind == UnitKind::Drummer) continue;
+            if (dispatched_.count(id) || id == arms_runner_ || in_labyrinth(u.pos)) continue;
+            if (const float d = distance(u.pos, ahead); d < kCallM) near.emplace_back(d, id);
+        }
+        std::sort(near.begin(), near.end());
+        near.resize(std::min(near.size(), kSend));
+        for (const auto& [d, id] : near) {
+            waylayers_.insert(id), dispatched_.insert(id);
+            for (Wave& w : waves_) std::erase(w.anchors, id), std::erase(w.swarm, id);
+        }
+    }
+    for (uint32_t id : waylayers_) {
+        const Unit& u = sim.units().at(id);
+        if (u.order == Unit::Order::Attack || sim.burning(u.pos)) continue;
+        Command go;
+        go.type = Command::Type::AttackMove;
+        go.units = {id};
+        go.target = !below && distance(u.pos, quarry->pos) < kCloseM ? quarry->pos : ahead;
+        if (u.order != Unit::Order::AttackMove || distance(u.goal, go.target) > 4.0f) sim.command(player, go);
+    }
+}
+
 void Bot::break_standards(Sim& sim, uint8_t player) {
     const Faction f = sim.player(player)->faction;
     const Vec2 home = sim.map().start(f == Faction::Athens ? "athens" : "thebes");

@@ -90,6 +90,9 @@ private:
     std::optional<Vec2> below_goal_;
     const GameMap* below_map_ = nullptr;        // the walls the route was found on: they move
     void think_thebes(Sim& sim, uint8_t player);
+    void waylay(Sim& sim, uint8_t player);       // the Spartan is carrying Labyrinth Kleos home: head him off
+    std::set<uint32_t> waylayers_;
+    double next_waylay_ = 0;
     void break_fires(Sim& sim, uint8_t player);
     void break_standards(Sim& sim, uint8_t player);
     void seek_relic(Sim& sim, uint8_t player);
