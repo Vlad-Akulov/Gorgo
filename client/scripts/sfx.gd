@@ -304,7 +304,7 @@ func _on_event(ev: Variant) -> void:
 			if hero.size() > 0 and int(ev.get("a", -1)) == int(hero[0]):
 				play("hurt", null, -1.0)  # the Spartan's own wound sounds unlike anyone else's
 			else:
-				if value < 0:  # turned aside by the Palladium: nothing was harmed
+				if value < 0:  # turned aside by the Palladium or a guarding tower: nothing was harmed
 					play("clank", at, -4.0)
 					return
 				play("hit", at, -2.0)

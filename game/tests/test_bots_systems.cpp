@@ -167,6 +167,11 @@ TEST(bots_a_spartan_raids_an_outlying_building_and_leaves_a_friend_alone) {
         const uint8_t sp = sim.add_player(Faction::Sparta, "s", true), th = sim.add_player(Faction::Thebes, "t", true);
         sim.begin_match();
         if (friends) CHECK(sim.set_stance(th, Faction::Sparta, Stance::Friendly) == CommandResult::Ok);
+        std::vector<uint32_t> towers;  // a town with towers holds him off (towers_guard); this one has lost its own
+        for (const auto& [id, b] : sim.buildings())
+            if (b.kind == BuildingKind::Tower) towers.push_back(id);
+        for (const uint32_t id : towers) sim.damage_building_for_tests(id, 100000, sp);
+        sim.take_events();
         Bot bot(0);
         const auto harm = [&] {  // to everything of theirs that is not a tower
             int lost = 0;

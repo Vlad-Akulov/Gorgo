@@ -1,5 +1,5 @@
 ## The Palladium (docs/features/relic.md): what the relic's row says, and what it does for each side.
-## Its objective row: o[4] = how far a foe is through taking it, o[5] = where it is, o[6] = whose (a faction; 0 free).
+## Its objective row: o[4] = how far a foe is through taking it (lying free: half the seconds until it can first be taken), o[5] = where it is, o[6] = whose (a faction; 0 free).
 extends RefCounted
 
 const KIND := 2
@@ -26,7 +26,7 @@ static func line(state: int, side: int, me: int) -> String:
 	return "The Palladium: lying free"
 ## What it does for whoever has it (the numbers are objectives.h's).
 const BOONS := {
-	SPARTA: "no tower shoots at its bearer, who heals as he goes",
+	SPARTA: "its bearer slowly heals out of a fight",
 	THEBES: "every soldier Thebes raise comes as two",
 	CORINTH: "everything Corinth earn by trade is doubled",
 	ATHENS: "no Athenian building or cart can be harmed",

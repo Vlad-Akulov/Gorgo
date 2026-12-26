@@ -184,7 +184,8 @@ uint8_t Sim::add_player(Faction faction, const std::string& name, bool bot) {
         raise(BuildingKind::ToothField, start + Vec2{-4.0f * hand, 6.0f}, false);
         raise(BuildingKind::Farm, start + Vec2{-12.0f * hand, -2.0f}, false);
         raise(BuildingKind::Workshop, start + Vec2{4.0f * hand, 0.0f}, false);
-        raise(BuildingKind::Tower, start + toward * 12.0f, true);
+        // Two towers, one on each side of the approach, as Thebes have.
+            for (float lateral : {-13.0f, 13.0f}) raise(BuildingKind::Tower, start + toward * 12.0f + Vec2{-toward.y, toward.x} * lateral, true);
         if (config_.economy.scarce) {  // two to work the Farm, one to carry
             const uint8_t me = player.index;
             for (float dx : {-8.0f, -6.0f}) spawn_unit(me, UnitKind::Worker, map_->nearest_walkable(start + Vec2{dx * hand, 2.0f}));
@@ -877,7 +878,7 @@ void Sim::tick_hero(Hero& h, float dt) {
         return;
     }
     h.since_hurt += dt;
-    if (relic_blesses(h.owner) && h.hp < hero_max_hp(h.owner)) {
+    if (relic_blesses(h.owner) && h.since_hurt >= config_.objectives.relic_sparta_calm_s && h.hp < hero_max_hp(h.owner)) {
         h.relic_acc += config_.objectives.relic_sparta_heal * dt;
         const int whole = int(h.relic_acc);
         if (whole > 0) h.hp = std::min(hero_max_hp(h.owner), h.hp + whole), h.relic_acc -= float(whole);
@@ -1172,6 +1173,20 @@ void Sim::damage_unit(Unit& u, int amount, uint8_t attacker_player) {
     }
 }
 
+// A tower guards itself and every building of its city within its range. What it guards can only be harmed by a throw
+// made from close enough that the tower has a real shot back: within `guard_m` of it, with a clear line.
+bool Sim::towers_guard(const Building& b, Vec2 from) const {
+    if (b.kind == BuildingKind::Standard) return false;
+    bool guarded = false;
+    for (const auto& [id, t] : buildings_) {
+        if (t.kind != BuildingKind::Tower || t.hp <= 0 || t.build_left > 0 || t.owner != b.owner || distance(t.pos, b.pos) > config_.tower.range) continue;
+        guarded = true;
+        const float d = distance(t.pos, from);
+        if (d <= config_.tower.guard_m && (d < 0.1f || map_->ray_distance(t.pos, normalized(from - t.pos), d) >= d - 0.5f)) return false;
+    }
+    return guarded;
+}
+
 void Sim::damage_building(Building& b, int amount, uint8_t attacker_player) {
     if (b.hp <= 0 || friendly(attacker_player, b.owner)) return;
     provoke(b.owner, attacker_player);
@@ -1292,7 +1307,7 @@ void Sim::tick_buildings(float dt) {
             Hero* target = nullptr;
             float best = config_.tower.range;
             for (auto& [hid, h] : heroes_) {
-                if (!h.alive || !at_arms(b.owner, h.owner) || relic_blesses(h.owner)) continue;  // Troy would not loose on its own goddess
+                if (!h.alive || !at_arms(b.owner, h.owner)) continue;
                 const float d = distance(h.pos, b.pos);
                 if (d >= best) continue;
                 const Vec2 dir = normalized(h.pos - b.pos);

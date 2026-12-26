@@ -25,6 +25,7 @@ struct Rig {
         c.kleos_goal = 100000;
         c.objectives.beast_count = 0;
         c.objectives.hydra_at = 0;
+        c.objectives.relic_wake_s = 0;
         return c;
     }
     explicit Rig(bool log = false) : sim(island(), logged(cfg(), log)) {
@@ -112,13 +113,32 @@ TEST(relic_corinths_stands_by_the_counter_and_only_a_unit_sent_onto_it_lifts_it)
     CHECK(r.sim.relic().robbed == int(r.co));
 }
 
-TEST(relic_the_spartan_keeps_it_and_heals) {
+TEST(relic_the_spartan_keeps_it_and_heals_slowly_once_left_alone) {
     Rig r;
     r.spartan_takes_it();
     CHECK(r.sim.relic_blesses(r.sp));
     r.hero().hp = 10;
-    r.run(2.0);
-    CHECK(r.hero().hp >= 16);
+    r.hero().since_hurt = 0;
+    r.run(3.0);
+    CHECK_EQ(r.hero().hp, 10);  // not in a fight
+    r.run(6.0);
+    CHECK(r.hero().hp > 10);
+    CHECK(r.hero().hp <= 20);
+}
+
+TEST(relic_cannot_be_taken_at_the_start) {
+    SimConfig c = Rig::cfg();
+    c.objectives.relic_wake_s = 20;
+    Sim sim(island(), c);
+    const uint8_t sp = sim.add_player(Faction::Sparta, "s", false);
+    sim.begin_match();
+    Hero& h = const_cast<Hero&>(sim.heroes().begin()->second);
+    h.pos = sim.relic().pos;
+    for (int i = 0; i < int(10 * c.tick_hz); ++i) sim.tick();
+    CHECK(sim.relic().carrier == 0);
+    CHECK(sim.relic_wait() > 0);
+    for (int i = 0; i < int(11 * c.tick_hz); ++i) sim.tick();
+    CHECK(sim.relic_blesses(sp));
 }
 
 TEST(relic_he_hands_it_to_a_city_at_the_counter) {
@@ -287,4 +307,20 @@ TEST(relic_without_it_the_spartans_javelin_hurts_an_athenian_cart) {
     r.sim.set_hero_input(r.sp, in);
     r.run(0.6);
     CHECK(!r.sim.units().count(cart) || r.sim.units().at(cart).hp < stats_of(UnitKind::Trader).hp);
+}
+
+TEST(towers_guard_their_town_from_throws_made_far_off) {
+    Rig r;
+    const Building* tower = nullptr;
+    for (const auto& [id, b] : r.sim.buildings())
+        if (b.kind == BuildingKind::Tower && b.owner == r.th) tower = &b;
+    CHECK(tower != nullptr);
+    int towers[2] = {0, 0};
+    for (const auto& [id, b] : r.sim.buildings())
+        if (b.kind == BuildingKind::Tower) ++towers[b.owner == r.at];
+    CHECK_EQ(towers[0], 2);
+    const Vec2 far = tower->pos + normalized(r.sim.map().start("sparta") - tower->pos) * 40.0f;
+    const Vec2 near = tower->pos + normalized(r.sim.map().start("sparta") - tower->pos) * 10.0f;
+    CHECK(r.sim.towers_guard(*tower, far));
+    CHECK(!r.sim.towers_guard(*tower, near));
 }

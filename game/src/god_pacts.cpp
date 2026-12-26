@@ -51,7 +51,7 @@ int Sim::pact_most(uint8_t player, const TaskPrice& p) const {
             }
             break;
         case PactTask::Relic:  // only while it is not already theirs
-            room = relic_.id && relic_side() != players_[player].faction ? room : 0;
+            room = relic_.id && relic_wait() <= 0 && relic_side() != players_[player].faction ? room : 0;
             break;
         case PactTask::Riddle: room = stones_.empty() ? 0 : room; break;
         case PactTask::Visit:

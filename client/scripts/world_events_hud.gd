@@ -259,7 +259,9 @@ func _on_cue(ev: Dictionary) -> void:
 	var red := Color(1.0, 0.45, 0.35)
 	match t:
 		"hit":
-			if mine and value < 0:
+			if mine and value == -2:
+				_say("A tower guards it: throw from close by, where the tower can shoot back", gold)
+			elif mine and value < 0:
 				_say("The Palladium protects Athens", gold)
 		"standard_lost":  # `b` whose it was, the value who took it
 			var by := str(SIDES.get(value, "someone"))
@@ -860,7 +862,15 @@ func _watch_relic(objectives: Array) -> void:
 	var now := [int(o[5]), int(o[6]), int(o[4]) > 0]
 	var was: Array = _relic
 	_relic = now
+	if was.is_empty() and int(o[5]) == Relic.LOOSE and now[2]:
+		var left := int(o[4]) * 2
+		_say("The Palladium cannot be taken for another %d:%02d" % [left / 60, left % 60], Color(0.55, 0.95, 1.0))
+		return
 	if was.is_empty() or was == now:
+		return
+	if now[0] == Relic.LOOSE and was[0] == Relic.LOOSE and was[2] and not now[2]:
+		Sfx.play("palladium", null, 0.0)
+		_say("The Palladium can be taken now", Color(0.55, 0.95, 1.0), URGENT)
 		return
 	var f := int(Net.me_faction)
 	var state: int = now[0]

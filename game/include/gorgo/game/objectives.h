@@ -39,6 +39,7 @@ struct ObjectiveConfig {
     // carries it, keeping it or handing it to a city at the Exchange; a city's soldier carries it home; a foe who
     // stands at an unguarded one takes it. All guesses.
     bool relic_enabled = true;
+    float relic_wake_s = 300.0f;         // nobody can take it before this far into the match (or a fifth of a short one)
     float relic_pickup = 2.5f;
     float relic_drop_return_s = 30.0f;   // left on the ground this long, it goes back where the match found it
     float relic_shrine_reach = 4.0f;     // a bearer this near his city's shrine sets it down there
@@ -47,7 +48,8 @@ struct ObjectiveConfig {
     int relic_drachma = 60;              // what the Exchange pays the Spartan for handing it on
     int relic_kleos = 5;
     // The boons.
-    float relic_sparta_heal = 4.0f;      // health a second while he carries it; no tower shoots at him either
+    float relic_sparta_heal = 2.0f;      // health a second while he carries it ...
+    float relic_sparta_calm_s = 5.0f;    // ... once nothing has hurt him for this long
     int relic_corinth_pct = 200;         // what every one of Corinth's trading gains is paid at
     // Riddle: three stones, lit in order 1 2 3 (numbers on the markers). A wrong stone, or running out the window,
     // starts over.
