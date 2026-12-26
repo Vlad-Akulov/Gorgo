@@ -470,7 +470,7 @@ std::vector<Vec2> GameMap::way_round(Vec2 from, Vec2 to, float radius) const {
             std::reverse(way.begin(), way.end());
             return way;
         }
-        for (const auto [dx, dy] : {std::pair{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1}}) {
+        for (const auto& [dx, dy] : {std::pair{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1}}) {
             const int nx = x + dx, ny = y + dy;
             if (nx < 0 || ny < 0 || nx >= kSide || ny >= kSide) continue;
             const int n = ny * kSide + nx;
