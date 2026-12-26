@@ -197,6 +197,17 @@ Bot::Plan Bot::choose_errand(const Sim& sim, uint8_t player, const Hero& h) cons
         at(Errand::Shop, sim.shop().pos, t.shop_reach * 0.6f);
         return plan;
     }
+    // A Corinth running away with the match: hunt its caravans, where no crowd stands by one. (Fighting does the rest.)
+    const int corinth = sim.kleos(Faction::Merchants);
+    if (corinth >= sim.kleos(Faction::Sparta) + 30 && corinth >= sim.kleos(Faction::Thebes) && corinth >= sim.kleos(Faction::Athens) && h.hp * 100 >= sim.hero_max_hp(player) * 60) {
+        const Unit* cart = nullptr;
+        for (const auto& [id, u] : sim.units()) {
+            if (u.kind != UnitKind::Trader || u.hp <= 0 || u.owner >= sim.player_count() || sim.player(u.owner)->faction != Faction::Merchants) continue;
+            if (sim.friendly(u.owner, player) || sim.truce_holds(player, u.owner) || sim.untouchable(u) || defenders(sim, u.pos, kRaidWatchM, u.owner) > kRaidMayStand) continue;
+            if (!cart || distance(u.pos, h.pos) < distance(cart->pos, h.pos)) cart = &u;
+        }
+        if (cart) return at(Errand::Hunt, cart->pos, 12.0f, cart->id), plan;
+    }
     // Apollo's plague: to a hearth that will have him.
     if (Vec2 at_hearth{}; h.sick) {
         if (uint8_t host = 255; sim.hearth(player, h.pos, at_hearth, host)) return at(Errand::Beacon, at_hearth, 8.0f, 1), plan;

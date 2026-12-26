@@ -55,7 +55,7 @@ void Bot::think(Sim& sim, uint8_t player) {
     if (clock_ >= next_works_) next_works_ = clock_ + 0.5, do_works(sim, player);
     if (p->faction == Faction::Thebes || p->faction == Faction::Athens) safe_passage(sim, player), hired_guard(sim, player);
     if (p->faction == Faction::Merchants) safe_passage(sim, player);
-    if (p->faction == Faction::Thebes || p->faction == Faction::Athens) rivalry(sim, player);
+    if (p->faction == Faction::Thebes || p->faction == Faction::Athens || p->faction == Faction::Merchants) rivalry(sim, player), war_party(sim, player);
     if (p->faction == Faction::Thebes || p->faction == Faction::Athens) answer_raid(sim, player);
     if (p->faction == Faction::Sparta) think_sparta(sim, player);
     else if (p->faction == Faction::Thebes) think_thebes(sim, player);
@@ -225,24 +225,108 @@ void Bot::safe_passage(Sim& sim, uint8_t player) {
     if (sim.stance(player, Faction::Sparta) != stance) sim.set_stance(player, Faction::Sparta, stance);
 }
 
-// A city that sees the other running away with the match makes war on it: its Traders become fair game and trade shuts.
-// It makes peace once the gap has closed. A war a person started with their own blows is left alone.
+// A city, or Corinth, that sees one of the other two running away with the match makes war on it: its Traders become fair
+// game and trade shuts. Peace once the gap has closed, or when somebody else has run further. Only the front runner is
+// ever picked, so a side far behind is not ganged up on. A war a person started with their own blows is left alone.
 void Bot::rivalry(Sim& sim, uint8_t player) {
     if (clock_ < next_rivalry_ || sim.world_event_active(WorldEventKind::ApolloPlague)) return;
     next_rivalry_ = clock_ + 5.0;
+    constexpr int kWarGap = 50, kPeaceGap = 20;
     const Faction mine = sim.player(player)->faction;
-    const Faction them = mine == Faction::Thebes ? Faction::Athens : Faction::Thebes;
-    const Player* rival = nullptr;
-    for (size_t i = 0; i < sim.player_count(); ++i)
-        if (sim.player(uint8_t(i))->faction == them) rival = sim.player(uint8_t(i));
-    if (!rival) return;
-    const int gap = sim.kleos(them) - sim.kleos(mine), near = sim.config().kleos_goal * 6 / 10;
-    const bool hostile = sim.stance(player, them) == Stance::Enemy;
-    if (!hostile && gap >= 50 && sim.kleos(them) >= near && sim.pact().state != PactState::Running) {
-        if (sim.set_stance(player, them, Stance::Enemy) == CommandResult::Ok) at_war_ = true;
-    } else if (hostile && gap < 20 && (at_war_ || (rival->bot && sim.kleos(mine) - sim.kleos(them) < 20))) {
-        if (sim.set_stance(player, them, Stance::Neutral) == CommandResult::Ok) at_war_ = false;
+    const int own = sim.kleos(mine);
+    const auto rival_side = [&](Faction f) { return f != mine && (f == Faction::Thebes || f == Faction::Athens || f == Faction::Merchants); };
+    Faction leader = Faction::Spectator;
+    for (size_t i = 0; i < sim.player_count(); ++i) {
+        const Faction f = sim.player(uint8_t(i))->faction;
+        if (rival_side(f) && (leader == Faction::Spectator || sim.kleos(f) > sim.kleos(leader))) leader = f;
     }
+    if (leader == Faction::Spectator) return;
+    if (war_ != Faction::Spectator && (sim.kleos(war_) - own < kPeaceGap || sim.kleos(leader) - sim.kleos(war_) >= kPeaceGap)) {
+        sim.set_stance(player, war_, Stance::Neutral);
+        war_ = Faction::Spectator;
+    }
+    for (size_t i = 0; i < sim.player_count(); ++i) {  // blows traded with a bot that is about level are forgotten
+        const Player& o = *sim.player(uint8_t(i));
+        if (rival_side(o.faction) && o.faction != war_ && o.bot && std::abs(sim.kleos(o.faction) - own) < kPeaceGap && sim.stance(player, o.faction) == Stance::Enemy)
+            sim.set_stance(player, o.faction, Stance::Neutral);
+    }
+    const bool pact_partner = sim.pact().state == PactState::Running && mine != Faction::Merchants && leader != Faction::Merchants;
+    if (war_ == Faction::Spectator && sim.kleos(leader) - own >= kWarGap && sim.kleos(leader) >= sim.config().kleos_goal / 4 && !sim.truce_on() && !pact_partner)
+        if (sim.set_stance(player, leader, Stance::Enemy) == CommandResult::Ok) war_ = leader;
+}
+
+// Some of the fighters leave what they were doing for whatever earns the enemy its Kleos, and come home at the peace.
+void Bot::war_party(Sim& sim, uint8_t player) {
+    if (clock_ < next_war_) return;
+    next_war_ = clock_ + 2.0;
+    constexpr size_t kParty = 8;
+    const Faction mine = sim.player(player)->faction;
+    const Vec2 home = mine == Faction::Merchants ? sim.shop().pos : sim.map().start(mine == Faction::Athens ? "athens" : "thebes");
+    std::erase_if(war_party_, [&](uint32_t id) {
+        const bool gone = !sim.units().count(id);
+        if (gone) dispatched_.erase(id);
+        return gone;
+    });
+    uint8_t foe = 255;
+    for (size_t i = 0; i < sim.player_count(); ++i)
+        if (sim.player(uint8_t(i))->faction == war_) foe = uint8_t(i);
+    std::optional<Vec2> goal;
+    Command::Type how = Command::Type::AttackMove;
+    if (foe != 255 && sim.hostile(player, foe) && !sim.truce_holds(player, foe)) {
+        float best = 1e30f;
+        for (const auto& [id, u] : sim.units()) {
+            if (u.owner != foe || u.kind != UnitKind::Trader || u.hp <= 0 || sim.untouchable(u)) continue;
+            const float rank = distance(u.pos, home) - (u.cargo > 0 || u.timber > 0 ? 10000.0f : 0.0f);  // the loaded ones first
+            if (rank < best) best = rank, goal = u.pos;
+        }
+        if (!goal && war_ == Faction::Thebes)
+            for (const auto& [id, n] : sim.nodes())
+                if (n.owner == Faction::Thebes && distance(n.pos, home) < best) best = distance(n.pos, home), goal = n.pos, how = Command::Type::Move;
+        if (!goal)
+            for (const auto& [id, b] : sim.buildings())
+                if (b.owner == foe && b.hp > 0 && b.kind != BuildingKind::Standard && !sim.untouchable(b) && distance(b.pos, home) < best)
+                    best = distance(b.pos, home), goal = b.pos, how = Command::Type::AttackMove;
+    }
+    if (!goal) {
+        if (war_party_.empty()) return;
+        Command back;
+        back.type = Command::Type::Move;
+        back.units.assign(war_party_.begin(), war_party_.end());
+        back.target = home;
+        sim.command(player, back);
+        for (uint32_t id : war_party_) dispatched_.erase(id);
+        war_party_.clear();
+        return;
+    }
+    // Muster up to half the fighters (Corinth: of its hired blades), taking them out of any gathering wave.
+    size_t fighters = 0;
+    std::vector<std::pair<float, uint32_t>> free;
+    for (const auto& [id, u] : sim.units()) {
+        if (u.owner != player || u.hp <= 0 || !is_fighter(u.kind) || u.kind == UnitKind::Drummer) continue;
+        if (is_hired(u.kind) != (mine == Faction::Merchants)) continue;
+        ++fighters;
+        bool busy = u.escort || u.stone > 0 || war_party_.count(id) || star_squad_.count(id) || answerers_.count(id) || standard_party_.count(id) || relic_party_.count(id);
+        busy |= claimers_.count(id) > 0;
+        for (const auto& [mine_id, guard] : mine_guards_) busy |= guard == id;
+        for (const auto& [beacon, squad] : beacon_squads_) busy |= squad.count(id) > 0;
+        if (!busy) free.emplace_back(distance(u.pos, *goal), id);
+    }
+    std::sort(free.begin(), free.end());
+    const size_t want = std::min(kParty, (fighters + 1) / 2);
+    for (size_t i = 0; i < free.size() && war_party_.size() < want; ++i) {
+        const uint32_t id = free[i].second;
+        war_party_.insert(id), dispatched_.insert(id);
+        for (Wave& w : waves_) std::erase(w.anchors, id), std::erase(w.swarm, id);
+    }
+    Command go;
+    go.type = how;
+    go.target = *goal;
+    for (uint32_t id : war_party_) {
+        const Unit& u = sim.units().at(id);
+        if (u.order == Unit::Order::Attack || sim.burning(u.pos) || (u.order != Unit::Order::Idle && distance(u.goal, go.target) <= 3.0f)) continue;
+        go.units.push_back(id);
+    }
+    if (!go.units.empty()) sim.command(player, go);
 }
 
 // ---- Athens: tend the farms, haul grain, make arms, raise hoplites, and answer a hero who comes near ----------------------
@@ -557,7 +641,7 @@ void Bot::think_athens(Sim& sim, uint8_t player) {
         if (u.owner != player || u.hp <= 0) continue;
         workers += u.kind == UnitKind::Worker;
         traders += u.kind == UnitKind::Trader;
-        if (u.kind == UnitKind::Hoplite && !star_squad_.count(id) && !answerers_.count(id) && !standard_party_.count(id)) hoplites.push_back(id);  // (those away at a world event stay there)
+        if (u.kind == UnitKind::Hoplite && !star_squad_.count(id) && !answerers_.count(id) && !standard_party_.count(id) && !war_party_.count(id)) hoplites.push_back(id);  // (those away at a world event stay there)
     }
     for (const auto& [id, b] : sim.buildings()) {
         if (b.owner != player || b.hp <= 0) continue;
@@ -668,7 +752,7 @@ void Bot::thebes_doctrine(Sim& sim, uint8_t player) {
 // At war with Athens, two Runners go after a loaded cart: the one who cuts it down keeps the load.
 void Bot::thebes_raid(Sim& sim, uint8_t player) {
     uint32_t cart = 0;
-    if (sim.stance(player, Faction::Athens) == Stance::Enemy && !sim.truce_on())
+    if (war_ != Faction::Athens && sim.stance(player, Faction::Athens) == Stance::Enemy && !sim.truce_on())  // (in an open war the war party does it)
         for (const auto& [id, u] : sim.units())
             if (u.kind == UnitKind::Trader && u.hp > 0 && !sim.untouchable(u) && (u.cargo > 0 || u.timber > 0) && sim.player(u.owner)->faction == Faction::Athens) {
                 cart = id;
