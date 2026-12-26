@@ -192,23 +192,21 @@ func setup(p_map_name: String = "") -> void:
 	var _oa: Dictionary = Net.get_meta("args") if Net.has_meta("args") else {}
 	if not _oa.has("nointro") and seat_faction != Net.FACTION_SPECTATOR:
 		if seat_faction == Net.FACTION_MERCHANTS:
-			intro_banner = IntroBanner.make("You run the Exchange. Win by profit: every 6 Silver earned is a Kleos.", [
-				"Ships are your main earner. Press Shift+S once: they sail again and again whenever you have 80 Silver (S sends just one).",
-				"Press C for a chariot (up to 3). It waits until told: click it and right click an Athenian Farm or a trade post. \".\" finds an idle one.",
-				"With Silver to spare: Z or X import for a city, V holds a festival. G or H hire blades: right click a chariot to ride with it.",
+			intro_banner = IntroBanner.make("You run the Exchange. Every 6 Silver earned is a Kleos.", [
+				"Shift+S keeps your ships sailing: they are your main earner.",
+				"C raises a chariot. Click it, then right click a Farm or a trade post.",
 			])
 		elif athens:
-			intro_banner = IntroBanner.make("You run Athens. Win by trade: Grain and Arms sold earn Kleos.", [
-				"Workers wait for orders: pick them and right click your Farm to grow Grain. Press 1 at your Agora for more.",
-				"Press 2 for a Trader, then right click your Farm with it: it runs Grain to your Workshop (Arms) and the port.",
-				"Everyone starts neutral: ` sets Friend or Enemy. Thebes buy your Arms. Select the Workshop and press 4 to raise a Pikeman (1 Arm) and guard the town from the Spartan.",
+			intro_banner = IntroBanner.make("You run Athens. Grain and Arms sold earn Kleos.", [
+				"Right click your Farm with Workers to grow Grain.",
+				"Press 2 for a Trader and right click your Farm with it: it sells the Grain.",
+				"At the Workshop, 4 raises a Pikeman (1 Arm) to guard the town.",
 			], 30.0)
 		else:
-			intro_banner = IntroBanner.make("You command Thebes. Win by earning Kleos.", [
-				"Drag a box to select units, right click to move them. Workers wait for orders: right click them onto a silver mine.",
-				"Click a Worker to build (a Sawmill first), then right click Workers onto it to cut wood. Press 4 for more Workers.",
-				"Kleos: 4 fighters light a watch-fire (3 a minute), O signs a pact with Athens, killing the hero gives up to 30.",
-				"The squares at the bottom trade and hire (hover one to read it). ` sets who is friend or enemy: all start neutral.",
+			intro_banner = IntroBanner.make("You command Thebes.", [
+				"Drag to select, right click to move. Right click Workers onto a silver mine.",
+				"Click a Worker to build a Sawmill, then put Workers on it for wood.",
+				"Kleos: light a watch-fire with 4 fighters, sign pacts with Athens (O), kill the hero.",
 			], 30.0)
 		intro_banner.top_y = 190.0
 		intro_banner.goal_for = seat_faction

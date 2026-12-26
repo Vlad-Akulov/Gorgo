@@ -705,12 +705,10 @@ func _build_hud() -> void:
 	add_child(_whisper)
 	add_child(DealPopup.new())  # pacts: Enter takes one, \ passes
 	if not _args.has("nointro"):
-		_intro = IntroBanner.make("You are the Spartan. Win by earning Kleos.", [
-			"Find a Theban mine (their guards gather there) and stand beside it for 4 s: strips it, +3 Kleos.",
-			"Order a Standard at the shop, collect it at the dock (hold R: the golden arrow points the way) and plant it with E: +1 Kleos every 4 s until foes hold its ground.",
-			"Left click throws your javelin; right click bashes. Bash a Shieldwall to turn its back to you, then throw.",
-			"Hunt beasts for pelts and sell them at the Exchange (striped stalls): press T there. A city that wants them may let you by and pays half again, but its spearmen get the gear.",
-			"Press ` (left of 1) for Relations: bot cities start as your enemies; your weapons pass friends by.",
+		_intro = IntroBanner.make("You are the Spartan.", [
+			"Kleos: stand by a Theban mine to strip it, and plant Standards (order at the shop, E).",
+			"Left click throws, right click bashes. Bash a Shieldwall to turn it, then throw.",
+			"Hunt beasts for pelts and sell them at the Exchange (striped stalls, T).",
 		])
 		_intro.goal_for = Net.FACTION_SPARTA
 		add_child(_intro)

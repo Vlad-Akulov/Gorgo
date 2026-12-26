@@ -1,6 +1,7 @@
 extends Node
-## Sound for the whole game, made in code (no audio files): every sound is synthesised on first use from a few
-## layers (pitched tones with a sweep, filtered noise, a decay envelope) and cached as an AudioStreamWAV.
+## Sound for the whole game. Blows, steps, tools and clicks are recordings, several takes of each, in assets/sounds
+## (mixed by tools/assets/sounds/build.py; CREDITS.md there). The rest (horns, voices, weather, omens) is synthesised
+## on first use from a few layers and cached as an AudioStreamWAV, as is anything whose recording is missing.
 ##
 ## Added as the autoload "Sfx". It listens to Net.event_received (fire, hit, kill, shrines, shop, god powers ...)
 ## and watches the world for things that make no event (beasts being hurt, Daimons arriving, beacons lighting,
@@ -13,6 +14,10 @@ const Circe := preload("res://scripts/circe.gd")
 const RATE := 22050
 const POOL := 24
 const HEAR_M := 160.0           # beyond this distance a sound is not played
+const MAX_TAKES := 8            # files looked for: <name>_0.ogg, <name>_1.ogg ...
+const SAME_AT_ONCE := 3         # out in the world, no more of one sound than this rings at once
+const WORLD_VOICES := 16        # ... nor more sounds than this in all: the rest of the pool is kept for your own
+const VARY_DB := 1.5            # each playing is this much louder or softer, at most
 
 var enabled := true
 var master_db := -4.0
@@ -24,10 +29,13 @@ const NAMES := ["throw", "hit", "kill", "hurt", "rattle", "screech", "snatch", "
 	"athens_order", "hero_down", "respawn", "palladium", "event_horn", "horn", "lament", "fanfare", "pick", "bell", "triumph", "roar", "shimmer", "omen", "thunder", "quake", "torrent",
 	"godpower", "coins", "alarm", "whoosh", "thud", "swish", "tick", "buzz", "beast_hurt", "beast_die", "beast_roar", "typhon_roar", "hydra_roar", "hydra_hiss", "hydra_sear", "hydra_regrow", "beacon_lit",
 	"step", "howl", "rain", "tower", "fireball", "fireburst", "wallbreak", "oink", "squeal", "gorgon", "petrify", "moan", "bones", "revel", "wildfire", "gale", "ore", "anvil", "ignite",
-	"snuff", "ship", "loss",
+	"snuff", "ship", "loss", "parry",
 	"standard_dock", "standard_fall", "bless_ares", "bless_athena", "bless_apollo", "bless_hermes", "bless_artemis", "riddle", "riddle_lost",
 	"village", "watchtower", "temple", "altar_gift", "race_stone", "race_touch", "race_won", "race_fail", "great_begun", "great_done", "crackle", "blizzard", "plague", "truce", "oathbreak", "wind"]
 var _cache: Dictionary = {}
+var _takes: Dictionary = {}       # name -> its recordings (empty: synthesised)
+var _last_take: Dictionary = {}   # name -> the one heard last, so it is not heard twice running
+var _placed: Array = []           # per player: whether what it last played has a place in the world
 var _maker: Thread
 var _synth: Node
 var _stop_making := false
@@ -67,6 +75,9 @@ func _ready() -> void:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		_players.append(p)
+	_limit_master()
+	for n: String in NAMES:
+		takes(n)
 	_ambience = AudioStreamPlayer.new()
 	add_child(_ambience)
 	enabled = Settings.sound_on
@@ -86,7 +97,78 @@ func _make_all(player: Node) -> void:
 	for n: String in NAMES:
 		if player._stop_making:
 			break
-		player._keep.call_deferred(n, _build(n))
+		if takes(n).is_empty():
+			player._keep.call_deferred(n, _build(n))
+
+
+## A big fight adds many sounds together: keep the sum from breaking up.
+func _limit_master() -> void:
+	var master := AudioServer.get_bus_index("Master")
+	for i in AudioServer.get_bus_effect_count(master):
+		if AudioServer.get_bus_effect(master, i) is AudioEffectHardLimiter:
+			return
+	var limit := AudioEffectHardLimiter.new()
+	limit.ceiling_db = -1.0
+	AudioServer.add_bus_effect(master, limit)
+
+
+static func sound_dir() -> String:
+	return ProjectSettings.globalize_path("res://").path_join("../assets/sounds").simplify_path()
+
+
+## The recordings of `name`, empty when it is one of the synthesised ones.
+func takes(name: String) -> Array:
+	if not _takes.has(name):
+		var found: Array = []
+		for i in MAX_TAKES:
+			var path := sound_dir().path_join("%s_%d.ogg" % [name, i])
+			if not FileAccess.file_exists(path):
+				break
+			found.append(AudioStreamOggVorbis.load_from_file(path))
+		_takes[name] = found
+	return _takes[name]
+
+
+## A take of `name` other than the last one heard.
+func _take(name: String) -> AudioStream:
+	var all := takes(name)
+	if all.is_empty():
+		return _stream(name)
+	var last := int(_last_take.get(name, -1))
+	var i := _rng.randi() % all.size()
+	if i == last and all.size() > 1:
+		i = (i + 1 + _rng.randi() % (all.size() - 1)) % all.size()
+	_last_take[name] = i
+	return all[i]
+
+
+## The player for a new sound, or -1 to let it go: a sound out in the world gives way in a crowd, your own never does.
+func _voice(name: String, db: float, placed: bool) -> int:
+	_placed.resize(POOL)
+	var free := -1
+	var same := 0
+	var world := 0
+	var quietest := -1
+	for k in POOL:
+		var i := (_next + k) % POOL
+		var p := _players[i] as AudioStreamPlayer
+		if not p.playing:
+			if free < 0:
+				free = i
+			continue
+		if _placed[i]:
+			world += 1
+			if str(p.get_meta("sfx", "")) == name:
+				same += 1
+			if quietest < 0 or p.volume_db < (_players[quietest] as AudioStreamPlayer).volume_db:
+				quietest = i
+	if placed and same >= SAME_AT_ONCE:
+		return -1
+	if placed and world >= WORLD_VOICES or free < 0:
+		if quietest < 0:
+			return _next if not placed else -1
+		return quietest if not placed or db > (_players[quietest] as AudioStreamPlayer).volume_db else -1
+	return free
 
 
 func _keep(name: String, s: AudioStreamWAV) -> void:
@@ -168,13 +250,18 @@ func play(name: String, at: Variant = null, gain_db := 0.0, pitch := 1.0) -> voi
 		if now - _chimed < CHIME_GAP_MS:
 			return
 		_chimed = now
+	var at_i := _voice(name, db, at is Vector2) if not _players.is_empty() else -1
 	_last_play[name] = now
+	if at_i < 0:
+		return
 	if _log:
 		printerr("sfx ", name, " ", snappedf(db, 0.1), " dB")
-	var p := _players[_next] as AudioStreamPlayer
-	_next = (_next + 1) % POOL
-	p.stream = _stream(name)
-	p.volume_db = db
+	var p := _players[at_i] as AudioStreamPlayer
+	_next = (at_i + 1) % POOL
+	_placed[at_i] = at is Vector2
+	p.set_meta("sfx", name)
+	p.stream = _take(name)
+	p.volume_db = db + VARY_DB * (2.0 * _rng.randf() - 1.0)
 	p.pitch_scale = pitch * (0.94 + 0.12 * _rng.randf())
 	p.play()
 
@@ -307,6 +394,11 @@ func _on_event(ev: Variant) -> void:
 			elif int(ev.get("b", -1)) == Net.me_player and a == 4:
 				play("loss", null, -3.0)
 		"proj_launch":  # each weapon by its own sound
+			# an enemy's shot setting out from where the Spartan stands is one he has just sent back
+			var me: Array = Net.local_hero()
+			if int(Net.me_faction) == Net.FACTION_SPARTA and at != null and me.size() > 2 and int(ev.get("b", 0)) / 8 >= 6 \
+					and Vector2(float(me[1]), float(me[2])).distance_to(at) < 2.5:
+				play("parry", null)
 			match int(ev.get("b", 0)) / 8:
 				6: play("sling", at, -1.0)      # a slinger's stone coming
 				7: play("tower", at, 1.0)        # a tower's bolt
@@ -715,7 +807,7 @@ func _build(name: String) -> AudioStreamWAV:
 			_tone(b, 0.0, 0.2, 100.0, 48.0, 0.7, 0, 16.0)
 			_noise(b, 0.0, 0.09, 0.5, 0.2, 30.0, 0.0)
 			_bell(b, 0.03, 1900.0, 0.12, 30.0)
-		"clank":     # a javelin off a shield
+		"clank", "parry":     # a javelin off a shield
 			b = _buf(0.45)
 			_bell(b, 0.0, 780.0, 0.6, 9.0)
 			_noise(b, 0.0, 0.04, 0.6, 0.7, 45.0, 0.0)
