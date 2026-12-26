@@ -132,7 +132,8 @@ func _ready() -> void:
 	add_child(_prompt)
 
 	_maze_goal = Label.new()
-	_maze_goal.position = Vector2(20, 72)  # the surface reminder's place, which is hidden down here
+	_maze_goal.position = Vector2(20, 72)  # under the standard top bar
+	_maze_goal.add_to_group("top_left")  # the status icons stack below it (status_icons.gd)
 	_maze_goal.size = Vector2(420, 0)
 	_maze_goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_maze_goal.add_theme_font_size_override("font_size", 17)
@@ -274,6 +275,7 @@ func _process(dt: float) -> void:
 				sack.append("%d %s" % [_carried[k], ["Drachma", "goods", "Kleos"][k]])
 		if not sack.is_empty():
 			_maze_goal.text = "CARRYING %s\n%s" % [", ".join(sack), _maze_goal.text]
+	_maze_goal.visible = _maze_goal.visible and _maze_goal.text != ""  # an empty note holds no room in the corner
 	if shop is Dictionary:
 		_shop_valid = true
 		_shop_t = Vector3(float(shop.get("x", 0)), 3.0, float(shop.get("y", 0)))

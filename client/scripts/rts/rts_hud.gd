@@ -119,6 +119,8 @@ var bottom_panel: Control  # the Theban order panel (hidden for the Gods)
 var box_layer: Control
 var _column: VBoxContainer  # the bottom panel's rows
 var _city: VBoxContainer    # the city's orders, put away while a building is picked
+var _city_row: HBoxContainer  # ...and its row of symbols, put away while soldiers are picked too
+var _sends: Array[Button] = []  # Thebes' H and G send the picked units somewhere: they stay with the soldiers' orders
 var _toast_time := 0.0
 var _panel_bg_style: StyleBoxFlat
 
@@ -176,6 +178,8 @@ func _ready() -> void:
 	fire_tile.set_symbol("offering")
 	fire_tile.visible = false
 	corner.add_child(fire_tile)
+	for tile: Control in [scoring_tile, trade_tile, fire_tile]:
+		tile.add_to_group("top_left")  # the status icons stack below them (status_icons.gd)
 
 	# Minimap, bottom left
 	var mm_frame := PanelContainer.new()
@@ -214,11 +218,11 @@ func _ready() -> void:
 	idle_button.pressed.connect(func(): view.select_next_idle())
 	info_row.add_child(idle_button)
 	order_row = HBoxContainer.new()
+	order_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_child(order_row)
 	for o in SOLDIER_ORDERS:
 		var card := {"title": o[2], "key": o[1], "body": o[3]}
 		var ob := IconButton.new(o[1], func(): return card)
-		ob.custom_minimum_size = Vector2(52, 52)
 		ob.set_picture(load("res://assets/icons_orders/%s.svg" % o[0]))
 		order_row.add_child(ob)
 		order_buttons[o[0]] = ob
@@ -227,10 +231,9 @@ func _ready() -> void:
 	order_buttons["defend"].pressed.connect(func(): view.arm_defend())
 	order_buttons["stop"].pressed.connect(func(): view.command("stop", Vector2.ZERO))
 	order_label = _label("", 14, Color(1, 0.95, 0.75))
-	order_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	order_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	order_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	order_row.add_child(order_label)
+	order_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(order_label)  # under the buttons
 	order_row.visible = false
 	field_label = _label("Tooth field", 16, UiKit.accent_text())
 	col.add_child(field_label)
@@ -273,6 +276,7 @@ func _ready() -> void:
 	var drow := HBoxContainer.new()
 	drow.alignment = BoxContainer.ALIGNMENT_CENTER
 	_city.add_child(drow)
+	_city_row = drow
 	if view.athens:
 		for spec in [[1, "Z"], [2, "X"]]:
 			var act: int = spec[0]
@@ -283,9 +287,10 @@ func _ready() -> void:
 		for d in DOCTRINES:
 			var did: int = d.id
 			doctrine_buttons[did] = _order(drow, d.key, str(d.name).to_lower(), doctrine_card.bind(did), func(): view.doctrine(did))
-		_order(drow, "H", "arms", arms_card, func(): view.send_to_workshop())
+		_sends.append(_order(drow, "H", "arms", arms_card, func(): view.send_to_workshop()))
 		rations_button = _order(drow, "J", "grain", rations_card, func(): view.rations_policy())
-		_order(drow, "G", "exchange", func(): return {"title": "Corinthian Exchange", "key": "G", "body": "Send the selected units there; its shop opens while one stands at it."}, func(): view.send_to_shop())
+		var shop_order := _order(drow, "G", "exchange", func(): return {"title": "Corinthian Exchange", "key": "G", "body": "Send the selected units there; its shop opens while one stands at it."}, func(): view.send_to_shop())
+		_sends.append(shop_order)
 	hire_button = _order(drow, "I", "guard", hire_card, func(): view.hire_guard())
 	pact_button = _order(drow, "O", "pact", pact_card, func(): view.sign_pact())
 	pact_button.self_modulate = Color(1.6, 1.4, 0.6)
@@ -335,10 +340,22 @@ func _ready() -> void:
 	for b in find_children("*", "Button", true, false):
 		(b as Button).focus_mode = Control.FOCUS_NONE  # a clicked button must not eat Space and repeat itself
 
+func _place_sends(with_soldiers: bool) -> void:
+	var to := order_row if with_soldiers else _city_row
+	for i in _sends.size():
+		var b := _sends[i]
+		if b.get_parent() == to:
+			continue
+		b.reparent(to, false)
+		if not with_soldiers:  # back to their places: H before the grain switch, G after it
+			to.move_child(b, rations_button.get_index() + i)
+
+
 ## Which orders the picked soldiers are under, in words, and the button lit for the one they all share.
 func _update_orders() -> void:
 	var ids: Array = view.picked_fighters()
 	order_row.visible = not ids.is_empty()
+	order_label.visible = order_row.visible
 	if ids.is_empty():
 		return
 	var tally := {}
@@ -669,6 +686,11 @@ func _refresh() -> void:
 	var troops_only := not picked.is_empty()
 	_city.visible = not troops_only
 	_column.custom_minimum_size.x = 0.0 if troops_only else 430.0
+	# Picked soldiers take the bar over, as a picked building does: their orders, and no city business but an offer
+	# waiting for an answer.
+	var soldiers := order_row.visible and not troops_only
+	_city_row.visible = not soldiers or pact_button.visible or loan_button.visible
+	_place_sends(soldiers and not _city_row.visible)
 	var makes := _makes(picked)
 	for s in (SOW_ATHENS if view.athens else SOW):
 		var b = sow_buttons[s.kind]
@@ -702,7 +724,7 @@ func _refresh() -> void:
 			sow_hint.text = "City full (%d/%d). %s" % [pop, pop_cap, " ".join(more)]
 	else:
 		sow_hint.text = _athens_next_step()  # "" when nothing is in the way: say nothing
-	sow_hint.visible = sow_hint.text != ""
+	sow_hint.visible = sow_hint.text != "" and not soldiers
 	hint_label.visible = view.side_panel == null and _age < 20.0 and not troops_only
 	var tiered: bool = view.is_tiered()
 	build_button.disabled = view.build_blocked(2) != ""
