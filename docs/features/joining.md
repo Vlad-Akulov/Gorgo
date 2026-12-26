@@ -17,7 +17,8 @@ server or bridge, a lost connection, a seat already taken or held, or a full ser
 3. The first time, Windows asks whether `gorgo_server` may accept connections. Tick **Private networks** only. If the
    question never came and nobody can join, open "Allow an app through Windows Firewall" and allow `gorgo_server`
    there; your network must be set to Private.
-4. Each friend runs the printed line and picks a seat in the menu. A taken seat says so; pick another.
+4. Each friend runs the printed line and picks a seat in the menu. A taken seat says so; pick another. Or they run
+   `.\tools\play.bat` as is, choose **Join game** and type the address the host sees above the choice of side.
 
 The host's window has to stay open: closing the game stops the server. This is for a network you trust. The traffic is
 not encrypted, so do not forward the port on your router or otherwise open the server to the internet.

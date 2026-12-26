@@ -63,5 +63,11 @@ func _run() -> void:
 	_check(not is_instance_valid(panel), "Esc closes it")
 
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(settings.path))
+	var menu: Variant = load("res://scripts/main.gd")  # the address typed on the menu's Join page
+	for pair in [["192.168.1.20", "192.168.1.20:7000"], [" 10.0.0.5:7100 ", "10.0.0.5:7100"], ["10.0.0", ""], ["10.0.0.5:x", ""], ["", ""]]:
+		if menu.server_address(pair[0]) != pair[1]:
+			print("FAIL server_address(%s) gave '%s'" % [pair[0], menu.server_address(pair[0])])
+			_failed += 1
+		_checks += 1
 	print("test_settings: %d checks, %d failed" % [_checks, _failed])
 	quit(1 if _failed > 0 else 0)

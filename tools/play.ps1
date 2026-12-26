@@ -151,6 +151,7 @@ function Show-JoinLine {
     } catch { return }
     if ($mine.Count -eq 0) { return }
     $at = if ($Port -eq 7000) { '' } else { ":$Port" }
+    $script:hostAt = @($mine | ForEach-Object { "$_$at" }) -join ','   # the menu shows these above the choice of side
     Write-Host ''
     Write-Host 'Friends on the same home network can join with:' -ForegroundColor Cyan
     foreach ($ip in $mine) { Write-Host "    .\tools\play.bat -Join $ip$at" -ForegroundColor Cyan }
@@ -159,6 +160,7 @@ function Show-JoinLine {
 }
 
 $code = 1
+$hostAt = ''
 $hosting = $null
 $logDir = $null
 try {
@@ -187,6 +189,7 @@ try {
         $code = Invoke-Godot @('--headless', '--path', 'client', '-s', 'res://tests/smoke_join.gd')
     } else {
         $run = @('--path', 'client', '--')
+        if ($Join) { $run += "--join=$server" } else { $run += @("--hosting=$hostAt", "--host-port=$Port") }
         if ($Argo) { $run += '--view=pocket' }
         if ($logDir) { $run += "`"--kleos-logs=$($logDir -replace '\\', '/')`"" }
         if ($GodotArgs) { $run += $GodotArgs }

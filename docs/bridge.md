@@ -70,6 +70,8 @@ Commands (Theban player):
 
 `{"t":"lobby"}` from Godot (the menu) leaves any seat; the bridge then sends `{"t":"seats","seats":{"1":"bot","2":"player","8":"held",...}}` about once a second, keyed by faction.
 
+`{"t":"server","addr":"IP:PORT"}` from Godot (the menu) makes the bridge play on that server from the next `hello` or `lobby`; an address it cannot read is ignored.
+
 `status`, on change and once a second: `{"t":"status","v":3,"connected":true,"denied":null,"problem":null}`. `v` is the version of this JSON protocol. `denied` is `"seat_taken"` when that faction already has a human (join a different faction), `"seat_held"` while it waits for a player who lost connection, or `"bad_request"`. `problem` is `"no_answer"`, `"wrong_version"`, `"lost"`, `"server_full"` or null.
 
 ## Pocket (Argo tactics view)
