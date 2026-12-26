@@ -436,6 +436,34 @@ TEST(stability_the_new_things_reach_late_and_returning_players_on_a_bad_link) {
     CHECK_EQ(s.server->refused_rows_for_tests(), 0u);
 }
 
+// A carried quest's prize is a row of its own: it goes when the carrier falls, and the next carrier must show it again.
+TEST(stability_a_quest_prize_is_seen_again_on_its_next_carrier) {
+    LinkConditioner::Settings ok;
+    ok.latency = 0.03;
+    Seats s(ok, quiet_game());
+    for (Faction f : kAllSeats) s.add(f);
+    s.run(2.0);
+    Sim& sim = s.server->sim_for_tests();
+    const Seats::Player& watcher = *s.players[4];
+    const uint8_t th = seat_of(*s.players[1]);
+    bool offered = false;
+    while (!offered && sim.offer_great_work(th)) {
+        offered = sim.deals().back().terms.boon == PactBoon::HarmoniaGift;
+        if (!offered) sim.deal_reply_for_tests(th, false);
+    }
+    CHECK(offered);
+    sim.deal_reply_for_tests(th, true);
+    for (int carrier = 0; carrier < 3; ++carrier) {
+        const uint32_t id = sim.spawn_unit_for_tests(th, UnitKind::Runner, sim.quest_stop(PactTask::Necklace, 0));
+        s.run(1.0);
+        CHECK_EQ(rows(watcher, kObjWork).size(), 2u);  // where it goes, and who has it
+        sim.damage_unit_for_tests(id, 100000, seat_of(*s.players[0]));
+        s.run(1.0);
+        CHECK_EQ(rows(watcher, kObjWork).size(), 1u);
+    }
+    CHECK_EQ(s.server->refused_rows_for_tests(), 0u);
+}
+
 // What is carried gives away where its carrier is, so its place goes only to those who can see them.
 TEST(stability_a_carried_palladium_or_standard_does_not_show_through_the_fog) {
     LinkConditioner::Settings ok;

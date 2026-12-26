@@ -311,6 +311,7 @@ const WOOD_TASK := 15  # PactTask::ShrineWood
 const QUARRY_TASKS := [24, 29]  # the animal itself is the mark
 const WORK_BEARER := 128  # on the row's seat: it follows whoever carries a quest's prize
 const WORK_DROPPED := 64  # ... a torch lying where its runner fell
+const NECKLACE_TASK := 25  # PactTask::Necklace: it is drawn itself, where it lies or on whoever has it
 const BRAZIER_Y := 1.55   # the shrine model's own bowl (props.py altar_shrine); its roof starts at 2.7
 const ALTAR_TOP := 1.1
 var _works := {}  # row id -> {root, pile, fire}
@@ -324,13 +325,15 @@ func _draw_works(w: Dictionary) -> void:
 		var id := int(row[0])
 		live[id] = true
 		var dropped := int(row[6]) & WORK_DROPPED != 0
-		if _works.has(id) and _works[id]["dropped"] != dropped:  # fallen, or picked up again: it looks different
+		# The necklace taken from its temple: what is left is the way home, and no fire burns there.
+		var taken := int(row[5]) == NECKLACE_TASK and float(row[4]) > 0.0 and int(row[6]) & WORK_BEARER == 0
+		if _works.has(id) and (_works[id]["dropped"] != dropped or _works[id]["taken"] != taken):  # it looks different now
 			(_works[id]["root"] as Node).queue_free()
 			_works.erase(id)
 		if not _works.has(id):
 			var at := Vector2(float(row[2]), float(row[3]))
 			var shrined: bool = (w.get("shrines", []) as Array).any(func(r: Array) -> bool: return Vector2(float(r[1]), float(r[2])).distance_to(at) < 1.0)
-			_works[id] = _build_work(at, int(row[5]), shrined, int(row[6]) & WORK_BEARER != 0, dropped)
+			_works[id] = _build_work(at, int(row[5]), shrined, int(row[6]) & WORK_BEARER != 0, dropped, taken)
 		(_works[id]["root"] as Node3D).position = _ground_at(Vector2(float(row[2]), float(row[3])))  # a quest's place moves on
 		var done := float(row[4]) / 100.0
 		var parts: Array = _works[id]["parts"]
@@ -339,24 +342,29 @@ func _draw_works(w: Dictionary) -> void:
 		var flame := _works[id].get("fire") as Node3D
 		if flame != null:
 			_flicker(flame, done)
+		var necklace := _works[id].get("necklace") as Node3D
+		if necklace != null:
+			necklace.rotation.y = Time.get_ticks_msec() / 700.0
 	for id in _works.keys():
 		if not live.has(id):
 			(_works[id]["root"] as Node).queue_free()
 			_works.erase(id)
 
 
-func _build_work(at: Vector2, task: int, shrined: bool, bearer: bool, dropped: bool) -> Dictionary:
+func _build_work(at: Vector2, task: int, shrined: bool, bearer: bool, dropped: bool, taken: bool) -> Dictionary:
 	var root := Node3D.new()
 	add_child(root)
 	root.position = _ground_at(at)
 	var parts: Array = []
-	var out := {"root": root, "parts": parts, "dropped": dropped}
+	var out := {"root": root, "parts": parts, "dropped": dropped, "taken": taken}
 	var wood := Color(0.55, 0.38, 0.2)
 	if bearer:  # the prize, burning over its carrier's head
 		var prize := _offering_fire(0.8)
 		prize.position.y = 2.6
 		root.add_child(prize)
 		out["fire"] = prize
+		if task == NECKLACE_TASK:
+			out["necklace"] = _necklace(root, 3.9)
 	elif dropped:  # the torch itself, on the ground and still alight
 		var haft := CylinderMesh.new()
 		haft.top_radius = 0.09
@@ -397,12 +405,35 @@ func _build_work(at: Vector2, task: int, shrined: bool, bearer: bool, dropped: b
 			var cap := BoxMesh.new()
 			cap.size = Vector3(3.0, 0.2, 2.1)
 			_part(cap, Color(0.9, 0.88, 0.82), Vector3(0, 1.0, 0), 0.0, root)
+		if taken:
+			return out
+		if task == NECKLACE_TASK:  # over the shrine's roof, where it is seen from the street and from above
+			out["necklace"] = _necklace(root, 5.4 if shrined else 4.4)
+			(out["necklace"] as Node3D).scale = Vector3.ONE * 2.0  # it has no carrier to pick it out yet, and may lie in fog
 		# Under a shrine's roof the fire stays low enough to clear it; in the open it can stand tall.
 		var flame := _offering_fire(1.1 if shrined else 1.7)
 		flame.position.y = BRAZIER_Y if shrined else ALTAR_TOP
 		root.add_child(flame)
 		out["fire"] = flame
 	return out
+
+
+## Harmonia's necklace: a band of gold beads and a red stone, hung upright and turning.
+func _necklace(root: Node3D, height: float) -> Node3D:
+	var hung := Node3D.new()
+	hung.position.y = height
+	root.add_child(hung)
+	var bead := SphereMesh.new()
+	bead.radius = 0.11
+	bead.height = 0.22
+	for i in 18:
+		var a := TAU * i / 18.0
+		_part(bead, Color(1.0, 0.8, 0.2), Vector3(sin(a) * 0.6, cos(a) * 0.6, 0), 1.2, hung)
+	var stone := SphereMesh.new()
+	stone.radius = 0.24
+	stone.height = 0.48
+	_part(stone, Color(0.85, 0.08, 0.12), Vector3(0, -0.72, 0), 1.0, hung)
+	return hung
 
 
 ## A fire in a bowl, `size` metres tall at its fullest: red tongues round an orange body and a yellow heart, sparks going
