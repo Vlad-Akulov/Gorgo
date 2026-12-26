@@ -93,11 +93,13 @@ static func _pact_places(w: Dictionary, tasks: Dictionary, carrying: bool) -> Ar
 
 
 ## What the arrow points at for one standing at `from`: {at, name}, or nothing. His great work before all, then
-## his Standard, a fallen star, a fire to put out, what a pact asks, the wolves or a fair; with nowhere to be, the nearest trade post.
+## his Standard, a fallen star, a fire to put out, what a pact asks, the wolves or a fair, then the Palladium in a
+## city's or Corinth's hands; with nowhere to be, the nearest trade post.
 static func sought(w: Dictionary, player: int, from: Vector2) -> Dictionary:
 	var named := spartan(w, player)
 	var post := {}
 	var passing := {}
+	var relic := {}  # the Palladium, while a city or Corinth has it and it can be seen
 	for o in w.get("objectives", []):
 		var kind := int(o[1])
 		var at := Vector2(float(o[2]), float(o[3]))
@@ -105,6 +107,8 @@ static func sought(w: Dictionary, player: int, from: Vector2) -> Dictionary:
 			passing = {"at": at, "name": "the wolf pack"}
 		elif kind == EVENT_KIND and int(o[5]) == FAIR_EVENT:
 			passing = {"at": at, "name": "the fair at the port"}
+		elif kind == RELIC_KIND and int(o[5]) in [2, 3] and int(o[6]) in [2, 5, 8] and at != Vector2.ZERO:
+			relic = {"at": at, "name": "the Palladium"}
 		elif kind == POST_KIND and (post.is_empty() or from.distance_to(at) < from.distance_to(post.at)):
 			post = {"at": at, "name": "the nearest trade post"}
 	for first: String in ["work", "banner", "star", "fire", "pact"]:
@@ -114,7 +118,10 @@ static func sought(w: Dictionary, player: int, from: Vector2) -> Dictionary:
 				best = s
 		if not best.is_empty():
 			return best
-	return passing if not passing.is_empty() else post
+	for found: Dictionary in [passing, relic]:
+		if not found.is_empty():
+			return found
+	return post
 
 
 ## "near the Exchange": the landmark closest to `at`. `map` is the map file's contents, for where the sides start.

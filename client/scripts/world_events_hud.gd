@@ -269,6 +269,9 @@ func _on_cue(ev: Dictionary) -> void:
 	var gold := Color(1.0, 0.85, 0.45)
 	var red := Color(1.0, 0.45, 0.35)
 	match t:
+		"hit":
+			if mine and value < 0:
+				_say("The Palladium protects Athens", gold)
 		"doctrine_result":
 			if mine and a == 6:
 				_say("The Megarian Decree has lapsed: %d caravan%s turned away" % [value, "" if value == 1 else "s"], gold, URGENT)
