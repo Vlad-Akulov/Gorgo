@@ -71,7 +71,11 @@ inline constexpr uint8_t kObjBlood = 35, kObjRace = 36;
 inline constexpr uint8_t kObjLode = 19;  // ore laid bare in a cleaved pass
 inline constexpr uint8_t kObjAltar = 17, kObjHoard = 18;  // Labyrinth rooms: a shrine (reserved[0] = 1 while it rests), a treasure (1 once taken)
 inline constexpr uint8_t kObjWorldEvent = 12;  // a world event: progress = time left percent, reserved[0] = WorldEventKind, reserved[1] = seconds left (cap 255), x, y = where
-inline constexpr uint8_t kObjGiant = 10, kObjWhisper = 11;  // the Gods' Giant (reserved[0] = hunting) and a Labyrinth cue heard at x, y
+// Typhon, the Gods' Giant (reserved[0] = kTyphonStomp.. what he is winding up, reserved[1] = percent of it done), and a
+// Labyrinth cue heard at x, y
+inline constexpr uint8_t kObjGiant = 10, kObjWhisper = 11;
+inline constexpr uint8_t kObjTyphonRock = 37;  // where a mountain he throws will stand: progress = percent of the way, reserved[0] = 1 once in the air
+inline constexpr uint8_t kTyphonStomp = 1, kTyphonBrood = 2, kTyphonRock = 3;
 inline constexpr uint8_t kObjDeal = 9;  // a pact: x = the seat's player index (metres), y = pact id, progress = time left percent, reserved[0] = 0 offered / 1 under way / 2 done (+4: the Gods offered it), reserved[1] = how much of the task is done
 inline constexpr uint8_t kObjVault = 7, kObjHeart = 8;  // Labyrinth: a Thread shard vault (reserved[0] = 1 once taken), the chamber prize (reserved[0] = 1 once claimed)
 inline constexpr uint8_t kObjBeacon = 6;  // beacon (6): progress = percent lit, reserved[0] = 1 lit, reserved[1] = douse percent
@@ -129,6 +133,7 @@ inline constexpr uint8_t kOrderFire = 0x40; // ... the sacred fire
 inline constexpr uint8_t kOrderGiant = 0x08;  // one of Corinth's Cyclopes
 inline constexpr uint8_t kOrderStone = 0x80;  // turned to stone by the Gorgon
 inline constexpr uint8_t kUnitSickBit = 0x80;  // over UnitState::faction: it has Apollo's plague (flags and order are full)
+inline constexpr int kUnitPostureShift = 4;  // ... and its Unit::Posture, two bits
 inline constexpr uint8_t kUnitShadeBit = 0x40;  // ... and it is a shade: a soldier Dragon's Teeth brought up
 inline constexpr uint8_t kWireShade = 11;       // the beast kind sent for one of the restless dead (objectives.h kShade)
 inline constexpr uint8_t kHeroSickBit = 0x02;  // in HeroState::reserved, beside the bash held

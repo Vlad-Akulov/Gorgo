@@ -1,6 +1,7 @@
 // Sim's units: who they go for, how they walk and crowd, and what each does in a tick.
 #include <algorithm>
 #include <cmath>
+#include <map>
 
 #include "gorgo/game/sim.h"
 #include "sim_tuning.h"
@@ -28,13 +29,14 @@ bool Sim::city_sees(uint8_t owner, Vec2 at) const {
     return false;
 }
 
-bool Sim::find_target(const Unit& u, float range, uint32_t& out) const {
+bool Sim::find_target(const Unit& u, float range, uint32_t& out, bool anywhere) const {
     float best = 1e30f;
     bool found = false;
+    const auto minds = [&](Vec2 at, float radius) { return anywhere || !u.anchored || within_leash(u, at, radius, 0.0f); };
     for (const auto& [id, h] : heroes_) {
         if (!h.alive || h.shield > 0 || !at_arms(u.owner, h.owner) || counter_peace(u, h)) continue;
         const float d = distance(u.pos, h.pos) - kHeroRadius;
-        if (d <= range && d < best && (!in_maze(u.pos) || distance(u.pos, h.pos) < 0.1f || sight(u.pos, normalized(h.pos - u.pos), distance(u.pos, h.pos)) >= distance(u.pos, h.pos) - 0.1f))
+        if (d <= range && d < best && minds(h.pos, kHeroRadius) && (!in_maze(u.pos) || distance(u.pos, h.pos) < 0.1f || sight(u.pos, normalized(h.pos - u.pos), distance(u.pos, h.pos)) >= distance(u.pos, h.pos) - 0.1f))
             best = d, out = id, found = true;
     }
     // Monsters are nobody's friends, whatever the relations menu says. Fighters go for one that comes near, from
@@ -44,26 +46,26 @@ bool Sim::find_target(const Unit& u, float range, uint32_t& out) const {
         if (beast_aloft(b) && stats_of(u.kind).reach < 4.0f) continue;  // high on the wing: no blade reaches it yet
         const float away = distance(u.pos, b.pos), d = away - (beast_radius(b) - 0.1f);
         const float notice = in_maze(u.pos) || b.kind == kHydra ? range : b.raiding > 0 ? kBeastDefend : kBeastNotice;
-        if (d <= std::min(range, notice) && d < best && (away < 0.1f || sight(u.pos, normalized(b.pos - u.pos), away) >= away - 0.1f)) best = d, out = id, found = true;
+        if (d <= std::min(range, notice) && d < best && (comes_to_help(u, b) || minds(b.pos, beast_radius(b) - 0.1f)) && (away < 0.1f || sight(u.pos, normalized(b.pos - u.pos), away) >= away - 0.1f)) best = d, out = id, found = true;
     }
     // Another seat's fighters and workers, if it is an enemy. Workers leave armies to the fighters.
     if (u.kind != UnitKind::Worker)
         for (const auto& [id, o] : units_) {
             if (o.hp <= 0 || !at_arms(u.owner, o.owner) || untouchable(o) || in_maze(u.pos) != in_maze(o.pos)) continue;
             const float away = distance(u.pos, o.pos), d = away - stats_of(o.kind).radius;
-            if (d <= range && d < best && (away < 0.1f || sight(u.pos, normalized(o.pos - u.pos), away) >= away - 0.1f)) best = d, out = id, found = true;
+            if (d <= range && d < best && minds(o.pos, stats_of(o.kind).radius) && (away < 0.1f || sight(u.pos, normalized(o.pos - u.pos), away) >= away - 0.1f)) best = d, out = id, found = true;
         }
     for (const auto& [id, b] : buildings_) {
         if (b.kind != BuildingKind::Standard || b.hp <= 0 || !at_arms(u.owner, b.owner) || untouchable(b)) continue;
         const float d = distance(u.pos, b.pos) - kStandardRadius;
-        if (d <= range && d < best) best = d, out = id, found = true;
+        if (d <= range && d < best && minds(b.pos, kStandardRadius)) best = d, out = id, found = true;
     }
     // Walls and yards last: only when there is nobody left to fight.
     if (!found && u.kind != UnitKind::Worker)
         for (const auto& [id, b] : buildings_) {
             if (b.kind == BuildingKind::Standard || b.hp <= 0 || !at_arms(u.owner, b.owner) || untouchable(b) || in_maze(u.pos)) continue;
             const float d = distance(u.pos, b.pos) - kToothFieldRadius;
-            if (d <= range && d < best) best = d, out = id, found = true;
+            if (d <= range && d < best && minds(b.pos, kToothFieldRadius)) best = d, out = id, found = true;
         }
     return found;
 }
@@ -189,7 +191,59 @@ void Sim::follow_path(Unit& u, float speed, float dt) {
     }
 }
 
+// How fast it walks right now: its kind, a drummer's beat, its city, and whatever is on it.
+float Sim::stride(const Unit& u) const {
+    const float beat_speed = 1.0f + 0.01f * float(config_.abilities.drum_speed_pct) * drum_strength(u);
+    return walk_speed(u) * beat_speed * (is_hired(u.kind) ? 1.0f : city_pace(u)) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f) * chill_pace(u.chill) * god_pace(u.owner);
+}
+
+float Sim::marched(const Unit& u) const { return u.march_cap > 0 ? std::min(stride(u), u.march_cap) : stride(u); }
+
+// The soldiers among those a player has just sent off together are one group (bots' units walk as they always did).
+void Sim::form_march(uint8_t player_index, const std::vector<uint32_t>& ids) {
+    if (player_index >= players_.size() || players_[player_index].bot) return;
+    std::vector<Unit*> group;
+    for (uint32_t id : ids)
+        if (Unit* u = find_unit(id); u && u->owner == player_index && is_fighter(u->kind)) group.push_back(u);
+    // (An army too big for one command arrives in several on the same tick: they are still one group.)
+    const uint32_t name = uint32_t(tick_count_ + 1) * 16u + player_index;
+    // (All of one speed, they need no holding back.)
+    bool mixed = false;
+    for (const Unit* u : group) mixed |= stats_of(u->kind).speed != stats_of(group.front()->kind).speed;
+    for (Unit* u : group) u->march = mixed ? name : 0;
+}
+
+void Sim::set_march_paces() {
+    struct Step {
+        Unit* u;
+        float left, speed;
+    };
+    std::map<uint32_t, std::vector<Step>> groups;
+    for (auto& [id, u] : units_) {
+        u.march_cap = 0;
+        if (u.march == 0 || u.hp <= 0 || u.stun > 0 || u.stone > 0 || u.stall > 0) continue;  // one that is stuck holds nobody up
+        if (u.order == Unit::Order::Move || u.order == Unit::Order::AttackMove) {
+            // (Near the end of the road each goes as it likes, and a crowd settles as it always did.)
+            if (distance(u.pos, u.goal) > kBreakM) groups[u.march].push_back({&u, distance(u.pos, u.goal), stride(u)});
+        } else if (u.order == Unit::Order::Attack) {
+            Vec2 at;
+            float radius = 0;
+            if (target_spot(u.target, at, radius) && distance(u.pos, at) > kBreakM) groups[u.march].push_back({&u, distance(u.pos, at), stride(u)});
+        }
+    }
+    for (auto& [name, steps] : groups) {
+        std::sort(steps.begin(), steps.end(), [](const Step& a, const Step& b) { return a.left < b.left; });
+        const float middle = steps[steps.size() / 2].left;
+        float pace = 1e9f, rear = 0;
+        for (const Step& s : steps)
+            if (s.left <= middle + kMarchLost) pace = std::min(pace, s.speed), rear = std::max(rear, s.left);
+        for (const Step& s : steps)
+            if (s.left <= middle + kMarchLost) s.u->march_cap = s.left < rear - kMarchAhead ? pace * kMarchDawdle : pace;
+    }
+}
+
 void Sim::tick_units(float dt) {
+    set_march_paces();
     const float catch_up = std::min(1.0f, dt / kSeenLag);
     for (auto& [id, u] : units_) {
         if (distance(u.seen, u.pos) > 4.0f) u.seen = u.pos;  // new, or moved in one jump
@@ -253,6 +307,55 @@ void Sim::war_cry(Hero& h) {
     }
 }
 
+// A player's fighter has a spot it minds. Bots' units, escorts and everyone else have none.
+void Sim::mind_spot(Unit& u) {
+    if (!is_fighter(u.kind) || u.escort || u.owner >= players_.size() || players_[u.owner].bot) return;
+    // A drummer left alone steps back from the hero, so it has a spot only when told to.
+    if (u.kind == UnitKind::Drummer && u.posture == Unit::Posture::Guard) return;
+    if (u.order == Unit::Order::Idle) {
+        u.returning = false;
+        // New here, or carried far off (down to the Labyrinth and out, say): this is the spot now.
+        if (!u.anchored || in_maze(u.anchor) != in_maze(u.pos) || distance(u.pos, u.anchor) > kLeash) u.anchor = u.pos, u.anchored = true;
+        // Jostled by its own crowd it lets be; walking back for that would set the whole crowd churning.
+        const float slack = u.posture == Unit::Posture::Defend ? kDefendRadius : u.strayed ? kSpotSlack : kJostleSlack;
+        if (distance(u.pos, u.anchor) <= kSpotSlack) u.strayed = false;
+        if (distance(u.pos, u.anchor) > slack && u.repath_in <= 0) {  // moved off it: back
+            u.order = Unit::Order::Move, u.returning = true, u.goal = u.anchor;
+            u.path.clear(), u.path_index = 0, u.stall = u.stall_clock = 0, u.stall_ref = u.pos;
+        }
+    }
+}
+
+// It cannot get back (a crowd holds the place, say): where it is will do, or, guarding an area, it tries again later.
+void Sim::give_up_spot(Unit& u) {
+    u.returning = u.strayed = false;
+    if (u.posture == Unit::Posture::Defend) u.repath_in = 3.0f;
+    else u.anchor = u.pos;
+}
+
+float Sim::leash_of(const Unit& u) const {
+    return u.posture == Unit::Posture::Hold ? 0.0f : u.posture == Unit::Posture::Defend ? kDefendRadius : kGuardLeash;
+}
+
+// Whether it can strike at this without going farther from its spot than it may.
+bool Sim::within_leash(const Unit& u, Vec2 at, float radius, float slack) const {
+    const float spare = u.posture == Unit::Posture::Hold ? 0.35f : 0.0f;  // the same slack as a blow has
+    return distance(u.anchor, at) - radius - stats_of(u.kind).radius <= leash_of(u) + reach_of(u) + spare + slack;
+}
+
+// With no order, a soldier still runs to a monster that is biting Workers or Traders: that is no lure of the Spartan's.
+bool Sim::comes_to_help(const Unit& u, const Beast& b) const { return u.posture == Unit::Posture::Guard && b.raiding > 0; }
+
+// Where a target stands and how wide it is; false if it is none.
+bool Sim::target_spot(uint32_t id, Vec2& at, float& radius) const {
+    if (const auto h = heroes_.find(id); h != heroes_.end()) at = h->second.pos, radius = kHeroRadius;
+    else if (const auto o = units_.find(id); o != units_.end()) at = o->second.pos, radius = hit_radius(o->second);
+    else if (const auto b = beasts_.find(id); b != beasts_.end()) at = b->second.pos, radius = std::max(beast_radius(b->second) - 0.1f, beast_kind(b->second.kind).body - 1.0f);
+    else if (const auto y = buildings_.find(id); y != buildings_.end()) at = y->second.pos, radius = y->second.kind == BuildingKind::Standard ? kStandardRadius : kToothFieldRadius;
+    else return false;
+    return true;
+}
+
 void Sim::tick_unit(Unit& u, float dt) {
     if (u.hp <= 0) return;
     const UnitStats& s = stats_of(u.kind);
@@ -275,6 +378,7 @@ void Sim::tick_unit(Unit& u, float dt) {
     if (!deep && pigs()) return tick_pig(u, dt);
     if (tick_rush(u, dt)) return;
     if (u.escort) follow_escort(u);
+    mind_spot(u);
     const float beat = drum_strength(u);  // friendly drummers in earshot
     const float beat_speed = 1.0f + 0.01f * float(config_.abilities.drum_speed_pct) * beat;
     const int beat_damage = int(float(s.damage) * (1.0f + 0.01f * float(config_.abilities.drum_damage_pct) * beat)) * (u.giant ? config_.world_events.cyclops_hit_times : 1);
@@ -291,10 +395,20 @@ void Sim::tick_unit(Unit& u, float dt) {
         }
     } else if (u.kind == UnitKind::Trader) {  // traders never fight; loaded and idle they go to the port
         tick_trader(u);
-    } else if (u.kind != UnitKind::Drummer && (u.order == Unit::Order::Idle || u.order == Unit::Order::AttackMove)) {
+    } else if (u.kind != UnitKind::Drummer && (u.order == Unit::Order::Idle || u.order == Unit::Order::AttackMove || (u.order == Unit::Order::Move && u.returning))) {
         uint32_t t;
         const float notice = u.escort && is_spearman(u.kind) ? 3.0f : u.kind == UnitKind::Ballista ? reach_of(u) : u.order == Unit::Order::Idle ? kAggroIdle : kAggroAttackMove;  // a ballista shoots whatever it can reach
-        if (find_target(u, notice, t)) {
+        const bool found = find_target(u, notice, t);  // (with a spot: only what it can deal with from around it)
+        // One holding still turns its front (and its shield) to whoever is about.
+        if (!found && u.posture == Unit::Posture::Hold && u.order == Unit::Order::Idle)
+            if (uint32_t near; find_target(u, kWatchFacing, near, true)) {
+                Vec2 at;
+                float radius = 0;
+                if (target_spot(near, at, radius)) u.heading = std::atan2(at.y - u.pos.y, at.x - u.pos.x);
+            }
+        if (found) {
+            u.returning = false;
+            u.strayed = true;
             u.resume_attack_move = u.order == Unit::Order::AttackMove;
             u.order = Unit::Order::Attack;
             u.target = t;
@@ -306,7 +420,7 @@ void Sim::tick_unit(Unit& u, float dt) {
 
     switch (u.order) {
         case Unit::Order::Idle:
-            if (u.kind == UnitKind::Drummer) keep_clear(u, dt);
+            if (u.kind == UnitKind::Drummer && u.posture == Unit::Posture::Guard) keep_clear(u, dt);
             return;
         case Unit::Order::Move:
         case Unit::Order::AttackMove: {
@@ -323,15 +437,18 @@ void Sim::tick_unit(Unit& u, float dt) {
                 u.repath_in = 0.5f;
                 if (u.path.empty()) {
                     u.order = Unit::Order::Idle;  // no way there
+                    if (u.returning) give_up_spot(u);
                     return;
                 }
             }
-            follow_path(u, walk_speed(u) * beat_speed * (is_hired(u.kind) ? 1.0f : city_pace(u)) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f) * chill_pace(u.chill) * god_pace(u.owner), dt);
+            follow_path(u, marched(u), dt);
             // Progress is judged on net displacement over short windows: a unit shoving into a crowd moves
             // every tick and is pushed back every tick, so per-tick movement would look like progress.
             u.stall_clock += dt;
             if (u.stall_clock >= kStallWindow) {
-                if (distance(u.pos, u.stall_ref) < 0.25f * s.speed * u.stall_clock) u.stall += u.stall_clock;
+                // (In the crowd at the far end, only getting nearer is progress: units can circle each other there for ever.)
+                const float made = distance(u.pos, u.goal) <= kCrowdArrive ? distance(u.stall_ref, u.goal) - distance(u.pos, u.goal) : distance(u.pos, u.stall_ref);
+                if (made < 0.25f * (u.march_cap > 0 ? std::min(s.speed, u.march_cap) : s.speed) * u.stall_clock) u.stall += u.stall_clock;
                 else u.stall = 0;
                 // Caught between a tree and a shrine, say: find the way out on a fine grid.
                 if (u.stall > 0 && u.path_index < u.path.size() && !(maze_ && in_maze(u.pos))) {
@@ -348,6 +465,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                 u.order = Unit::Order::Idle;
                 u.path.clear();
                 u.stall = 0;
+                if (u.returning) give_up_spot(u);
             }
             return;
         }
@@ -386,8 +504,18 @@ void Sim::tick_unit(Unit& u, float dt) {
                 u.repath_in = 0;
                 u.stall = 0;
                 // The monster they went for is dead or gone: back to where they stood.
-                if (u.hunting && !u.resume_attack_move && !u.escort && !deep && distance(u.pos, u.post) > kArriveRadius) u.order = Unit::Order::Move, u.goal = u.post, u.stall_clock = 0, u.stall_ref = u.pos;
+                if (u.hunting && !u.anchored && !u.resume_attack_move && !u.escort && !deep && distance(u.pos, u.post) > kArriveRadius) u.order = Unit::Order::Move, u.goal = u.post, u.stall_clock = 0, u.stall_ref = u.pos;
                 u.hunting = false;
+                return;
+            }
+            // It was drawn too far from its spot (or the target never was in range of it): let it go, and go back.
+            if (u.anchored && !ordered && !(beast && comes_to_help(u, *beast)) && (!within_leash(u, tpos, tradius, 1.5f) || distance(u.pos, u.anchor) > leash_of(u) + kSpotSlack + 1.0f)) {
+                u.target = 0;
+                u.hunting = false;
+                u.path.clear();
+                u.order = Unit::Order::Idle;
+                u.repath_in = 0;
+                u.stall = 0;
                 return;
             }
             // A city cannot follow what it can no longer see: it makes for where that was last seen, and no farther.
@@ -398,6 +526,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                 u.repath_in = 0;
                 u.stall = 0;
                 if (u.resume_attack_move) u.order = Unit::Order::AttackMove;
+                else if (u.anchored && !ordered) u.order = Unit::Order::Idle;
                 else u.order = Unit::Order::Move, u.goal = nearest_open(ordered ? u.post : u.pos + normalized(tpos - u.pos) * kCitySight);  // where it left their sight
                 u.stall_clock = 0, u.stall_ref = u.pos;
                 return;
@@ -423,7 +552,7 @@ void Sim::tick_unit(Unit& u, float dt) {
             const float edge = distance(u.pos, tpos) - tradius - s.radius;
             // A ranged unit (slinger) needs a clear line; the others reach only a few steps.
             const bool clear = s.reach < 4.0f || sight(u.pos, normalized(tpos - u.pos), distance(u.pos, tpos)) >= distance(u.pos, tpos) - 0.1f;
-            if (hero) {
+            if (hero && !(u.anchored && u.posture == Unit::Posture::Hold)) {
                 maybe_rush(u, *hero);
                 if (u.windup > 0) return;
             }
@@ -440,12 +569,17 @@ void Sim::tick_unit(Unit& u, float dt) {
                     else if (foe) damage_unit(*foe, beat_damage, u.owner);
                     else damage_building(*building, beat_damage, u.owner);
                 }
-                if (hero && u.kind == UnitKind::Slinger && edge < kSlingerCrowded) {  // slower backwards than he is forwards
+                if (hero && u.kind == UnitKind::Slinger && edge < kSlingerCrowded && !(u.anchored && u.posture == Unit::Posture::Hold)) {  // slower backwards than he is forwards
                     const Vec2 away = normalized(u.pos - tpos);
                     const Vec2 next = slide(u.pos, away * (s.speed * kBackpedal * beat_speed * chill_pace(u.chill) * god_pace(u.owner) * dt), s.radius);
                     u.moving = distance(next, u.pos) > 1e-3f;
                     u.pos = next;
                 }
+                return;
+            }
+            if (u.anchored && !ordered && u.posture == Unit::Posture::Hold) {  // it does not take a step: look again for one in reach
+                u.order = Unit::Order::Idle;
+                u.target = 0;
                 return;
             }
             if ((u.repath_in <= 0 || u.path_index >= u.path.size()) && take_path_turn(u)) {
@@ -454,7 +588,7 @@ void Sim::tick_unit(Unit& u, float dt) {
                 u.path_index = 0;
                 u.repath_in = 0.4f;
             }
-            follow_path(u, walk_speed(u) * beat_speed * city_pace(u) * (u.shield_broken > 0 ? kBrokenSpeedFactor : 1.0f) * chill_pace(u.chill) * god_pace(u.owner), dt);
+            follow_path(u, marched(u), dt);
             if (hero && is_spearman(u.kind) && distance(u.pos, tpos) < kWallTo) u.heading = std::atan2(tpos.y - u.pos.y, tpos.x - u.pos.x);  // shields and points to the front, whichever way the feet go
             return;
         }

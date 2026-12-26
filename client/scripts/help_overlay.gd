@@ -8,7 +8,7 @@ signal closed
 
 const SPARTA := {
 	"title": "SPARTA: the Hero",
-	"goal": "One hero against two cities, Thebes and Athens, with Corinth trading in the middle. Be first to the Kleos goal shown at the top. If the clock runs out, whoever has the most Kleos wins. Kleos: hold planted Standards (+1 each per 4 s), open a shard vault in the Labyrinth (go in with F at a gate, +20), raze a city's building (+15), strip a Theban mine (+3), kill their soldiers.",
+	"goal": "Be first to the Kleos goal, or have the most when the clock runs out. Kleos come from planted Standards, shard vaults in the Labyrinth, razed buildings, stripped mines and dead soldiers.",
 	"controls": [
 		["W A S D / Space", "Move / jump"],
 		["Mouse", "Look (if it won't lock, hold it off centre; arrows also turn)"],
@@ -27,26 +27,23 @@ const SPARTA := {
 	],
 	"tips": [
 		"The Palladium (the relic): while you carry it no tower shoots you and you heal. Keep it, or give it to a city at the Exchange; each gets its own boon.",
-		"Friendly factions are passed by your weapons. Enemies attack on sight; a neutral turns enemy when you hit it.",
 		"Cities want your pelts and adamantium. While one is after yours it may turn friend: its fighters let you by and it pays half again. What you sell arms it.",
 		"Labyrinth treasure is yours once carried out (the way out adds half); death loses it, and half your pelts and adamantium. Sidestep the Minotaur's charge.",
 		"Brutes are soft at the back. Nothing you throw gets past a Shieldwall or its aura: go in and bash it. Pikemen have no shield.",
 		"Put out a watch-fire by standing alone in its ring: it leaves you a burning brand. With all three lit, only Thebes score.",
-		"Old buildings help: a village house heals you, a temple ruin holds 40 Drachma, a watch-tower shows you far off, the broken gate shelters you.",
-		"Claim a shrine for its god's blessing. Walk the riddle stones 1, 2, 3; a rival may take the last one from you.",
 		"The Hydra: cut off all five heads, and bash each stump up close so it stays off.",
-		"Events and great works (big pacts for a match-long power) show as symbols: hold Alt to read them. Against the Gorgon's open eye, stand still. Boreas' winter: stay by a building or a shrine. Prometheus' fire: keep off the flames.",
 	],
 }
 
 const ATHENS := {
 	"title": "ATHENS: the City League",
-	"goal": "Win by trade: be first to the Kleos goal, or have the most when the clock runs out. Every 4 Grain sold at the port or to Thebes are 5 Kleos, every Arm sold to Thebes 4. Farms grow Grain, Workshops turn 2 Grain into an Arm, and each Pikeman needs one.",
+	"goal": "Be first to the Kleos goal, or have the most when the clock runs out. Sell Grain and Arms: 4 Grain are 5 Kleos, an Arm sold to Thebes 4. Workshops turn 2 Grain into an Arm, and each Pikeman takes one.",
 	"controls": [
 		["Left click / drag", "Select a unit, or drag a box; double-click: all of that kind"],
 		["Right click", "Move, attack or set to work. On a Trader: fighters escort it"],
 		["Building, right click", "Rally point: its new units gather there (on the building: clear)"],
 		["A, then click", "Attack-move (S: stop)"],
+		["E / D, then click", "Soldiers hold where they stand / defend the clicked spot"],
 		["Click a Worker", "Build menu (B Agora, V Farm, N Workshop, K Tannery, M Craftsman, L Library)"],
 		["1 / 2 / 3", "Raise Worker / Trader / Slinger at an Agora"],
 		["4 / 5", "Workshop: Pikeman (1 Arm) / Champion (1 adamantium)"],
@@ -71,25 +68,21 @@ const ATHENS := {
 	],
 	"tips": [
 		"The Palladium (the relic): send a soldier to carry it home and no Athenian building or cart can be harmed. Guard it.",
-		"Workers do nothing until sent: right click a Farm (three per Farm) or a building site with them.",
 		"Trader on a trade post, then Shift + right click another post or the Exchange: the road pays free silver.",
-		"A Trader sent to your Farm takes Grain to the Workshop, then the port; sent to a Theban Sawmill, it buys timber.",
 		"The hero hunts Traders and Farms first: keep Pikemen by them. With all three watch-fires lit, only Thebes score: put one out.",
-		"Old buildings help: a village house sends you a Worker, a temple ruin holds Silver, a watch-tower shows you far off, the broken gate shelters you.",
-		"Right click a shrine with a Trader to offer Grain for a blessing. Walk a fighter onto the riddle stones 1, 2, 3 for a prize.",
 		"Adamantium: Workers at your Craftsman refine raw ore (a Theban or Corinthian brings it), a bar for each of you.",
-		"Events and pacts show as symbols: hover them early, they say what to do. A great work is a big pact: its price buys a power for the whole match.",
 	],
 }
 
 const THEBES := {
 	"title": "THEBES: the Sown Men",
-	"goal": "Be first to the Kleos goal, or have the most at time. Early on: 4+ fighters light a watch-fire (3 a minute each), pacts with Athens (O), the Delphi offering (P, 10) and killing the hero (30, less each time). Taking his Standards gives 10; buildings, units raised and held mines add a little, replacements nothing. With all three fires lit, nobody else earns Kleos.",
+	"goal": "Be first to the Kleos goal, or have the most at time. Early on: watch-fires (4+ fighters), pacts with Athens (O), the Delphi offering (P) and killing the hero. With all three fires lit, nobody else earns Kleos.",
 	"controls": [
 		["Left click / drag", "Select a unit, or drag a box; double-click: all of that kind"],
 		["Right click", "Move, attack or set to work. On a Trader: fighters escort it"],
 		["Building, right click", "Rally point: its new units gather there (on the building: clear)"],
 		["A, then click", "Attack-move (S: stop)"],
+		["E / D, then click", "Soldiers hold where they stand / defend the clicked spot"],
 		["Click a Worker", "Build menu (B field, V Sawmill, N Barracks, M Pit, K Tannery, U Tower, Y Cracked forge, L Library)"],
 		["1 / 4 / 7", "Sow Runner / Worker / Trader at a tooth field"],
 		["2 / 5", "Shieldwall / Slinger at a Barracks"],
@@ -116,13 +109,9 @@ const THEBES := {
 	],
 	"tips": [
 		"The Palladium (the relic): send a soldier to carry it home and every soldier you raise comes as two. Guard it.",
-		"Workers do nothing until sent: right click a mine, Sawmill or site with them (3 per mine or Sawmill).",
 		"Corner the hero near a mine or a Standard; without Drummers, chasing him loses to his speed.",
-		"Old buildings help: a village house sends you a Worker, a temple ruin holds wood, a watch-tower shows you far off, the broken gate shelters you.",
-		"Right click a shrine with a Trader to offer wood for a blessing. Walk a fighter onto the riddle stones 1, 2, 3 for a prize.",
 		"Out of Arms? Keep one unit standing at Athens' Workshop: it buys one when there is stock and silver.",
 		"Adamantium (Brutes, Ballistas, Towers): a Trader takes a mine's raw ore to Athens' Craftsman, or to your cracked forge. There, Q asks Corinth for the sacred fire and Workers smelt.",
-		"Events and pacts show as symbols: hover them early, they say what to do. A great work is a big pact: its price buys a power for the whole match.",
 	],
 }
 
@@ -162,7 +151,7 @@ const MERCHANTS := {
 		["N / M", "Sell a bar of adamantium to Thebes / Athens (10 Silver)"],
 		["Click a loan (the two sheets)", "Lend a city 10 Silver; 13 come back, +3 Kleos (after 2 minutes)"],
 		["B", "Boycott a good: costs you sales, starves a side"],
-		["Click a hired blade", "Select it; right click moves, A then click attack-moves"],
+		["Click a hired blade", "Select it; right click moves, A attack-moves, E holds, D defends a spot"],
 		["Click port, Exchange, chariot", "Its choices in a small panel"],
 		["Space", "Look where you are under attack"],
 		["` (left of 1)", "Relations: friend, neutral or enemy toward each faction"],
@@ -176,10 +165,6 @@ const MERCHANTS := {
 		"Under 80 Silver with no ship at sea, one still sails, on credit.",
 		"A ship takes up to 8 warehouse goods, 10 Silver each. No ship profits more than 90. Thebes buy the same goods at your price (4).",
 		"Guards attack your enemies on sight and can put out watch-fires. Enemy cities get no hired guards or imports.",
-		"Old buildings help: villagers buy your wares, temple ruins and watch-towers earn Silver, the broken gate shelters you.",
-		"Right click a shrine with a chariot to offer Silver for a blessing. Walk a guard or chariot onto the riddle stones 1, 2, 3.",
-		"Raise the price of what the leader needs; keep the trailing side buying.",
-		"Events and pacts show as symbols: hover them early, they say what to do. A great work is a big pact: its price buys a power for the whole match.",
 	],
 }
 

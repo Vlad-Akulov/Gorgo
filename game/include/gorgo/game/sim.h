@@ -16,6 +16,7 @@
 #include <optional>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "gorgo/game/sim_state.h"
@@ -283,8 +284,12 @@ public:
         float respawn = 0;
         int deaths = 0;
         int wakes = 0;  // times the Gods woke it (each makes the next Minotaur one level stronger)
+        float burn = 0, burn_acc = 0, chill = 0;  // weapon effects on it
+        uint8_t burn_owner = 255;
+        bool stagger = false;  // a heavy blow the Labyrinth has yet to act on
     };
     const Boss& boss() const { return boss_; }
+    bool take_boss_stagger() { return std::exchange(boss_.stagger, false); }
     void set_boss_pos(Vec2 p) { boss_.pos = p; }
     bool hit_boss_for_tests(int damage, uint8_t attacker) { return hit_boss(damage, attacker); }
     int goods(uint8_t player) const { return player < players_.size() ? players_[player].goods : 0; }
@@ -341,6 +346,12 @@ public:
         bool hunt = false;
         uint32_t prey = 0;                  // hunting: the hero, unit or beast it walks after
         Faction side = Faction::None;       // ... and whose it was, so it takes another of theirs when that one falls (None: beasts)
+        uint8_t act = 0;                    // Typhon (typhon.cpp): what he is gathering himself for (kTyphonStomp ..), 0 walking
+        float act_left = 0;                 // seconds of that wind-up left
+        float brood_in = 3.0f, rock_in = 6.0f;
+        float rock_left = 0;                // a mountain in the air: seconds until it lands
+        Vec2 aim;                           // where that mountain is going
+        uint32_t rock_row = 0;              // the replication id of its mark
     };
     struct Whisper {
         uint32_t id = 0;
@@ -467,6 +478,8 @@ private:
     CommandResult deal_reply(uint8_t player, bool accept);
     void tick_deals(float dt);
     void tick_giants(float dt);
+    bool typhon_acts(Giant& gt, Vec2 quarry, bool have, float dt);  // true while a wind-up holds him still
+    void tick_brood(float dt);
     CommandResult cast_whisper(bool guide);
     void complete_deal(size_t index);
     void tick_oracle(float dt);
@@ -494,6 +507,7 @@ private:
     void arc_from(Vec2 at, uint32_t struck, int damage, uint8_t owner);
     void slake(uint8_t owner);  // a thirsting weapon's kill heals its wielder
     void strike_beast(uint32_t id, const WeaponDef& w, int damage, Vec2 dir, uint8_t owner, int head = -1);  // hit_beast plus the effect
+    void strike_boss(const WeaponDef& w, int damage, uint8_t owner);  // the same for the Minotaur
     void splash(Vec2 at, float radius, int damage, const WeaponDef& w, uint8_t owner, uint32_t except, bool thrown = false);
     void cycle_weapon(Hero& h);
     WeaponDef hero_weapon(const Hero& h) const;
@@ -560,6 +574,7 @@ private:
     bool land_import(Import cargo);
     int stack_timber(uint8_t owner, int n);
     void festival_sale(Player& seller, int load);
+    CommandResult posture_command(uint8_t player_index, const Command& c);
     CommandResult escort_command(uint8_t player, const Command& c);
     void follow_escort(Unit& u);
     bool bring_rations(Unit& u);
@@ -634,8 +649,8 @@ private:
     void tick_lodes(float dt);
     // The ground does not change gently: whoever stands within `reach` of the tile is hurt and dazed.
     void heave(Vec2 at, float reach, int unit_damage, int hero_damage, float stun_s);
-    std::vector<TileEdit> plan_terraform(Power power, Vec2 aim) const;
-    void terraform(Power power, Vec2 aim);
+    std::vector<TileEdit> plan_terraform(Power power, Vec2 aim, std::vector<Vec2> also = {}) const;  // also: who must not be walled in
+    void terraform(Power power, Vec2 aim, std::vector<Vec2> also = {});
     void settle_ground();
     // ---- disasters (game/src/disasters.cpp)
     std::vector<TileEdit> plan_flood();
@@ -727,6 +742,16 @@ private:
     bool maze_exit_open_ = false;
     uint32_t casts_ = 0;
     void tick_unit(Unit& u, float dt);
+    void mind_spot(Unit& u);
+    void form_march(uint8_t player_index, const std::vector<uint32_t>& ids);
+    void set_march_paces();
+    float stride(const Unit& u) const;   // how fast it walks right now, on its own
+    float marched(const Unit& u) const;  // ... and held to its group's pace
+    void give_up_spot(Unit& u);
+    bool comes_to_help(const Unit& u, const Beast& b) const;
+    float leash_of(const Unit& u) const;
+    bool within_leash(const Unit& u, Vec2 at, float radius, float slack) const;
+    bool target_spot(uint32_t id, Vec2& at, float& radius) const;
     void tick_buildings(float dt);
     void tick_economy(float dt);
     std::vector<uint32_t> surplus_workers(uint8_t player, const std::vector<uint32_t>& ordered, Vec2 at) const;
@@ -775,7 +800,7 @@ private:
     Vec2 wall_point(const Unit& u, Vec2 prey) const;
     void follow_path(Unit& u, float speed, float dt);
     bool city_sees(uint8_t owner, Vec2 at) const;
-    bool find_target(const Unit& u, float range, uint32_t& out) const;
+    bool find_target(const Unit& u, float range, uint32_t& out, bool anywhere = false) const;  // anywhere: whatever its spot
     void separate_units();
     Unit* find_unit(uint32_t id);
 

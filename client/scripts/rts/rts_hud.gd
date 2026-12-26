@@ -59,6 +59,12 @@ const SOW := [
 	{"kind": 10, "name": "Ballista", "cost": 80, "key": "8"},
 ]
 
+const SOLDIER_ORDERS := [
+	["attack_move", "A", "Attack-move", "Click a spot: they march there and fight whatever they meet on the way."],
+	["hold", "E", "Hold position", "They stand exactly here and strike only what comes within reach. Nothing draws them off."],
+	["defend", "D", "Defend area", "Click a spot: they go there, fight anything that comes near it, never go far from it, and walk back."],
+	["stop", "S", "Stop", "Drop their orders. With no order a soldier goes a few steps after a near enemy, then walks back."],
+]
 var view
 var bronze_label: Label
 var hire_button: Button
@@ -71,12 +77,14 @@ var score_label: Label
 var clock_label: Label
 var banner: Label
 var idle_button: Button
+var order_row: HBoxContainer   # the soldiers' orders, up while any are picked
+var order_buttons := {}        # "attack_move", "hold", "defend", "stop" -> IconButton
+var order_label: Label         # what the picked soldiers are doing
 var info_label: Label
 var hint_label: Label
 const HIRE_HELP := "Pay Corinth for a guard of your own (two at most). They take no room under your population cap: right click a Trader to have them walk with it."
 var sow_hint: Label     # says what the panel is for, and why a button is greyed out
 var shop_row: Control   # the shop buttons, shown only while a unit stands at the shop
-var goal_label: Label   # the objective, shown for the first minute
 var scoring_tile: Button  # Thebes: what earns Kleos besides hunting, and how much it has
 var trade_tile: Button    # both cities: the pact between them and what is on the road
 var fire_tile: Button     # Thebes and Corinth: ore waiting in the forge, and the sacred fire for it
@@ -150,18 +158,6 @@ func _ready() -> void:
 	alarm_label.add_theme_constant_override("outline_size", 8)
 	add_child(alarm_label)
 
-	goal_label = _label("Sell Grain and Arms for Kleos: keep a Farm, a Trader and a Workshop working." if view.athens else "Sow Workers (4) for silver, then hunt the Spartan. Park 4+ fighters at a watch-fire to light it.", 20, Color(1, 0.95, 0.75))
-	goal_label.add_theme_stylebox_override("normal", UiKit.panel_style())  # it sits over the map: give it a backing
-	goal_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	goal_label.position = Vector2(-420, 56)
-	goal_label.custom_minimum_size = Vector2(840, 0)
-	goal_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	goal_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	goal_label.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.08))
-	goal_label.add_theme_constant_override("outline_size", 6)
-	goal_label.visible = false  # until the first world says which seat and phase this is
-	goal_label.add_to_group("top_middle")
-	add_child(goal_label)
 
 	# Top left, two symbols: what Thebes score by standing still, and the pact between the cities.
 	var corner := HBoxContainer.new()
@@ -217,6 +213,25 @@ func _ready() -> void:
 	idle_button.visible = false
 	idle_button.pressed.connect(func(): view.select_next_idle())
 	info_row.add_child(idle_button)
+	order_row = HBoxContainer.new()
+	col.add_child(order_row)
+	for o in SOLDIER_ORDERS:
+		var card := {"title": o[2], "key": o[1], "body": o[3]}
+		var ob := IconButton.new(o[1], func(): return card)
+		ob.custom_minimum_size = Vector2(52, 52)
+		ob.set_picture(load("res://assets/icons_orders/%s.svg" % o[0]))
+		order_row.add_child(ob)
+		order_buttons[o[0]] = ob
+	order_buttons["attack_move"].pressed.connect(func(): view.arm_attack())
+	order_buttons["hold"].pressed.connect(func(): view.hold_position())
+	order_buttons["defend"].pressed.connect(func(): view.arm_defend())
+	order_buttons["stop"].pressed.connect(func(): view.command("stop", Vector2.ZERO))
+	order_label = _label("", 14, Color(1, 0.95, 0.75))
+	order_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	order_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	order_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	order_row.add_child(order_label)
+	order_row.visible = false
 	field_label = _label("Tooth field", 16, UiKit.accent_text())
 	col.add_child(field_label)
 	field_bar = ProgressBar.new()
@@ -319,6 +334,27 @@ func _ready() -> void:
 	add_child(box_layer)
 	for b in find_children("*", "Button", true, false):
 		(b as Button).focus_mode = Control.FOCUS_NONE  # a clicked button must not eat Space and repeat itself
+
+## Which orders the picked soldiers are under, in words, and the button lit for the one they all share.
+func _update_orders() -> void:
+	var ids: Array = view.picked_fighters()
+	order_row.visible = not ids.is_empty()
+	if ids.is_empty():
+		return
+	var tally := {}
+	for id in ids:
+		var e: Dictionary = view.ents[id]
+		var doing: String = ["", "holding", "defending"][int(e.get("posture", 0))]
+		if doing == "":
+			doing = ["guarding", "moving", "attack-moving", "fighting"][clampi(int(e.order), 0, 3)]
+		tally[doing] = int(tally.get(doing, 0)) + 1
+	var parts := []
+	for doing in ["holding", "defending", "attack-moving", "moving", "fighting", "guarding"]:
+		if tally.has(doing):
+			parts.append("%d %s" % [tally[doing], doing])
+	order_label.text = ", ".join(parts)
+	for pair in [["hold", "holding"], ["defend", "defending"], ["attack_move", "attack-moving"]]:
+		order_buttons[pair[0]].self_modulate = Color(1.9, 1.6, 0.5) if int(tally.get(pair[1], 0)) == ids.size() else Color.WHITE
 
 func _order(row: Control, key: String, symbol: String, describe: Callable, act: Callable) -> Button:
 	var b := IconButton.new(key, describe)
@@ -495,7 +531,7 @@ func _process(dt: float) -> void:
 	# The panel reads the whole town several times over (every button asks what you own), so ten times a second is
 	# enough; a new selection or order mode still shows at once.
 	_refresh_in -= dt
-	var now := "%s %d %s %s" % [view.selected.keys(), view.selected_field, view.build_mode, view.attack_armed]
+	var now := "%s %d %s %s %s" % [view.selected.keys(), view.selected_field, view.build_mode, view.attack_armed, view.defend_armed]
 	if _refresh_in <= 0.0 or now != _shown:
 		_refresh_in = 0.1
 		_shown = now
@@ -614,6 +650,9 @@ func _refresh() -> void:
 		info_label.text += "   (%s idle)" % ("all" if picked_idle == total else str(picked_idle))
 	if view.attack_armed:
 		info_label.text += "   [attack-move: click a target]"
+	if view.defend_armed:
+		info_label.text += "   [defend: click the spot]"
+	_update_orders()
 
 	var field: Dictionary = view.active_field()
 	var picked := _picked_field()
@@ -622,7 +661,6 @@ func _refresh() -> void:
 	if not picked.is_empty():
 		field_label.text = "%s %d/4    %s %d" % [IconText.icon("queue"), int(picked.queued), IconText.icon("health"), int(picked.hp)]
 		field_bar.value = picked.progress
-	goal_label.visible = view.side_panel == null and not is_instance_valid(view.intro_banner) and view.selected_builder() == null and _age < 12.0 and int(m.get("phase", 1)) != 2
 	_update_scoring(m, me)
 	_update_trade(m, me)
 	_update_loan()
@@ -853,7 +891,7 @@ func _update_fire_tile() -> void:
 	var road := int(me.get("fire_road", 0)) != 0
 	var burning := left > 0
 	var on_the_way := burning or due > 0 or dock or road
-	fire_tile.visible = not view.athens and not goal_label.visible and not me.is_empty() and (ore > 0 or asked or on_the_way)
+	fire_tile.visible = not view.athens and not me.is_empty() and (ore > 0 or asked or on_the_way)
 	if not fire_tile.visible:
 		return
 	var symbol := "adamant"
@@ -889,7 +927,7 @@ func _update_fire_tile() -> void:
 
 
 func _update_trade(m: Dictionary, me: Dictionary) -> void:
-	trade_tile.visible = view.is_scarce() and view.side_panel == null and not goal_label.visible and not me.is_empty() and int(m.get("phase", 1)) != 2
+	trade_tile.visible = view.is_scarce() and view.side_panel == null and not me.is_empty() and int(m.get("phase", 1)) != 2
 	pact_button.visible = false
 	if not trade_tile.visible:
 		return
@@ -936,7 +974,7 @@ func _update_trade(m: Dictionary, me: Dictionary) -> void:
 
 ## Thebes' standing Kleos (game/include/gorgo/game/trade.h, ThebanGoalsConfig).
 func _update_scoring(m: Dictionary, me: Dictionary) -> void:
-	scoring_tile.visible = not goal_label.visible and view.side_panel == null and not view.athens and not me.is_empty() and int(m.get("phase", 1)) != 2
+	scoring_tile.visible = view.side_panel == null and not view.athens and not me.is_empty() and int(m.get("phase", 1)) != 2
 	if not scoring_tile.visible:
 		return
 	var fires := 0

@@ -120,6 +120,9 @@ struct Beast {
     bool chasing = false;
     float raiding = 0;      // seconds since it bit a Worker or a Trader, counted down: soldiers come from farther off
     bool summoned = false;  // called by the Gods: gone for good when killed
+    bool brood = false;     // one of Typhon's runners (typhon.cpp moves it): pays nothing
+    uint32_t prey = 0;      // ... whom it runs at
+    float air = 0, life = 0;  // ... seconds until it has landed, and until it withers
     uint8_t kind = 0;       // 0 boar, 1 wolf, 2 lion, 3 werewolf, 4 Hydra, 5 chimera, 6 manticore, 7 cyclops, 8 harpy, 9 griffin (kBeastKinds)
     float regrow = 0;       // Hydra: seconds until the open stumps grow their heads again
     HydraHead heads[kHydraHeads] = {};
@@ -138,7 +141,7 @@ struct BeastKind {
     float hp, bite, speed, aggro, reward;
     float body;  // metres from its middle to its nose as drawn: nothing stands closer to it than this
 };
-inline constexpr uint8_t kHydra = 4, kChimera = 5, kManticore = 6, kCyclops = 7, kHarpy = 8, kGriffin = 9, kSpartos = 10, kShade = 11, kBeastKindCount = 12;
+inline constexpr uint8_t kHydra = 4, kChimera = 5, kManticore = 6, kCyclops = 7, kHarpy = 8, kGriffin = 9, kSpartos = 10, kShade = 11, kBrood = 12, kBeastKindCount = 13;
 // The Spartos, the Labyrinth's own (never above ground): it stalks, leaps with an overhead chop, and falls into bones that stand up again
 // unless a shield bash scatters them. All guesses.
 inline constexpr float kChopNear = 3.0f, kChopFar = 9.0f, kChopWindup = 0.75f, kChopLeap = 0.4f, kChopRadius = 2.2f, kChopCooldown = 4.0f;
@@ -176,11 +179,12 @@ inline constexpr BeastKind kBeastKinds[kBeastKindCount] = {
     {"griffin", 1.5f, 1.2f, 1.2f, 1.2f, 1.9f, 1.7f},     // a long heavy stoop, then a moment on the ground
     {"spartos", 2.2f, 1.5f, 0.75f, 1.2f, 2.0f, 1.1f},    // tough and slow; leaps, and stands up again
     {"shade", 2.2f, 1.5f, 0.75f, 1.2f, 2.0f, 1.1f},      // one of the restless dead: its health, pace and bite are the event's own
+    {"brood", 0.05f, 0.5f, 1.3f, 1.0f, 0.0f, 0.8f},      // Typhon's runners: anything kills one (their pace and bite are his)
 };
 inline const BeastKind& beast_kind(uint8_t k) { return kBeastKinds[k < kBeastKindCount ? k : 0]; }
 // How far from a Spartan (middle to middle) it pulls up to strike him, so that he sees all of it: about its nose plus
 // the room its height takes to fit in his view. He can still walk in to `body`, and a blade or a bash reaches as ever.
-inline constexpr float kBeastStand[kBeastKindCount] = {4.2f, 3.2f, 4.5f, 3.5f, 4.3f, 4.5f, 4.3f, 5.3f, 3.2f, 5.0f, 2.6f, 2.6f};
+inline constexpr float kBeastStand[kBeastKindCount] = {4.2f, 3.2f, 4.5f, 3.5f, 4.3f, 4.5f, 4.3f, 5.3f, 3.2f, 5.0f, 2.6f, 2.6f, 1.6f};
 inline float beast_stand(uint8_t k) { return kBeastStand[k < kBeastKindCount ? k : 0]; }
 // Whether a charge or a swoop going `dir` has arrived: within `girth` of him, or about to be at its standing distance.
 inline bool beast_arrives(Vec2 from, Vec2 dir, Vec2 him, uint8_t kind, float girth) {
@@ -191,7 +195,7 @@ inline bool beast_arrives(Vec2 from, Vec2 dir, Vec2 him, uint8_t kind, float gir
 // Metres a monster keeps from walls as it moves: less than it is drawn, save for the Hydra.
 inline constexpr float kBeastGirth = 0.6f;
 inline float beast_girth(const Beast& b) { return b.kind == kHydra ? kHydraGirth : kBeastGirth; }
-inline float beast_radius(const Beast& b) { return b.kind == kHydra ? 1.9f : b.kind == kCyclops ? 1.2f : b.kind == kSpartos || b.kind == kShade ? 0.6f : 0.9f; }  // as drawn
+inline float beast_radius(const Beast& b) { return b.kind == kHydra ? 1.9f : b.kind == kCyclops ? 1.2f : b.kind == kSpartos || b.kind == kShade || b.kind == kBrood ? 0.6f : 0.9f; }  // as drawn
 inline float beast_height(const Beast& b) { return b.pile > 0 ? 0.7f : b.kind == kCyclops ? 4.4f : b.kind == kHydra ? 3.2f : 2.5f; }  // (a heap of bones is low)  // a throw above this flies over
 // High on the wing: no blade reaches it, and neither does anything that bursts on the ground.
 inline bool beast_aloft(const Beast& b) { return beast_flies(b.kind) && b.alt >= 2; }  // (the Spartos uses alt for its stance)

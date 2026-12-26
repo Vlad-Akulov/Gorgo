@@ -14,7 +14,7 @@ signal pocket_arena_received(a: Dictionary)
 signal pocket_state_received(s: Dictionary)
 signal maze_received(m: Dictionary)
 
-const BRIDGE_VERSION := 35  # game/src/bridge/bridge_json.h kBridgeVersion
+const BRIDGE_VERSION := 36  # game/src/bridge/bridge_json.h kBridgeVersion
 const BRIDGE_PORT := 7101  # we send here (override: --bridge-port=N)
 const LISTEN_PORT := 7102  # the bridge sends here (override: --listen-port=N)
 
@@ -41,6 +41,7 @@ var map_name: String = "proto0"
 var status: Dictionary = {"connected": false}
 var fake: bool = false
 var in_menu := false  # no seat: only watching who holds which (start_lobby)
+var server_addr := ""  # "IP:PORT" chosen in the menu; "" leaves the bridge where it was started
 var _lobby_t := 0.0
 var tick_hz: int = 60
 var pocket_arena: Dictionary = {}  # last arena message, for a view that starts late
@@ -68,6 +69,25 @@ func start_real(faction: int = FACTION_SPARTA, bridge_host: String = "127.0.0.1"
 	# The bridge joins the seat we ask for (it needs no --faction); the welcome tells us what we got. The hello is repeated
 	# with every "not connected" status, so it works whichever of Godot and the bridge starts first.
 	_send({"t": "hello", "faction": faction})
+
+
+## Whose game the bridge should play on. Repeated with every lobby message, in case the bridge was not up yet.
+func use_server(addr: String) -> void:
+	server_addr = addr
+	if _listening:
+		status = {"connected": false}
+		_tell_server()
+		_send({"t": "lobby"})
+
+
+func _tell_server() -> void:
+	if server_addr != "":
+		_send({"t": "server", "addr": server_addr})
+
+
+## Whether a seat has been taken (or the demo played) since the game was opened.
+func been_playing() -> bool:
+	return me_faction != 0 and (_listening or fake)
 
 
 ## The menu is up: leave any seat and hear who holds which (seats_changed, status_changed).
@@ -253,6 +273,7 @@ func _process(delta: float) -> void:
 		_lobby_t -= delta
 		if _lobby_t <= 0.0:
 			_lobby_t = 1.0
+			_tell_server()
 			_send({"t": "lobby"})
 	while _udp.get_available_packet_count() > 0:
 		var text := _udp.get_packet().get_string_from_utf8()

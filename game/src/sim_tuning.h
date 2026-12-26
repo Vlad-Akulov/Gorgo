@@ -68,6 +68,18 @@ inline constexpr size_t kMaxPlayers = 8;
 inline constexpr float kAggroIdle = 30.0f;
 inline constexpr float kAggroAttackMove = 20.0f;
 inline constexpr float kLeash = 60.0f;
+// A player's fighters and the spot they stand on (docs/features/troop-orders.md): how far from it they will go after
+// what they took on unasked, and how far they can be moved off it before they walk back.
+inline constexpr float kGuardLeash = 10.0f;     // no order: a short way, then back
+inline constexpr float kDefendRadius = 16.0f;   // told to defend: anywhere within this of the spot
+inline constexpr float kSpotSlack = 2.0f;
+inline constexpr float kJostleSlack = 5.0f;    // ... or this far, if it was only shoved there
+// Soldiers ordered out together march at the slowest one's pace.
+inline constexpr float kBreakM = 20.0f;        // this near an enemy they were sent at, each charges at its own
+inline constexpr float kMarchAhead = 5.0f;     // one this far ahead of the rearmost slows, so they close up
+inline constexpr float kMarchDawdle = 0.6f;    // ... to this much of the pace
+inline constexpr float kMarchLost = 25.0f;     // one this far behind the middle of them is not waited for
+inline constexpr float kWatchFacing = 25.0f;    // one holding turns its front to an enemy this near
 inline constexpr float kCitySight = 45.0f;  // how far a city's units and buildings see (GameServerConfig::theban_view_m)
 inline constexpr float kBeastNotice = 12.0f;   // a soldier goes for a monster this close on its own
 inline constexpr float kBeastDefend = 30.0f;   // ... and this far off for one that is biting Workers or Traders

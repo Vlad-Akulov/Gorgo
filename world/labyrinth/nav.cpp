@@ -225,11 +225,19 @@ uint64_t Minotaur::rand() { return splitmix_next(s_.rng); }
 
 bool Minotaur::at_centre() const { return on_centre(s_.x, s_.y); }
 
+void Minotaur::stagger(uint32_t ticks) {
+    if (s_.mode == Mode::kStunned || s_.mode == Mode::kRam) return;
+    chained_ = 0;
+    s_.mode = Mode::kStunned;
+    s_.timer = ticks;
+}
+
 uint32_t Minotaur::speed() const {
+    const uint32_t half = chilled_ ? 2 : 1;
     switch (s_.mode) {
-        case Mode::kPatrol: return eff_.patrol_cm_per_tick;
-        case Mode::kTrack: return eff_.track_cm_per_tick;
-        case Mode::kCharge: return eff_.charge_cm_per_tick;
+        case Mode::kPatrol: return eff_.patrol_cm_per_tick / half;
+        case Mode::kTrack: return eff_.track_cm_per_tick / half;
+        case Mode::kCharge: return eff_.charge_cm_per_tick / half;
         default: return 0;
     }
 }

@@ -304,6 +304,7 @@ func _common_rts() -> void:
 	sent.clear()
 	mouse(Vector2(640, 260))
 	expect("A then click attack-moves", sent_cmd({"type": "attack_move"}))
+	await _soldier_orders()
 	view.selected.clear()
 	var u: int = units[0]
 	view.focus_on(Vector2(view.ents[u].node.position.x, view.ents[u].node.position.z))
@@ -323,6 +324,36 @@ func _common_rts() -> void:
 	view.selected_field = 0
 	await camera()
 	await help_toggles(view.help_overlay)
+
+
+## E and D, and the buttons beside them: only soldiers take these, and the panel says what each is doing.
+func _soldier_orders() -> void:
+	view.select_all_own()
+	await frames(3)
+	var stand_in := 0  # no soldiers yet: a Worker is dressed as one, to see what the keys send
+	if view.picked_fighters().is_empty():
+		if _own(4).is_empty():
+			return  # (the merchants, say, before hiring)
+		stand_in = _own(4)[0]
+		view.ents[stand_in].kind = 9
+		await frames(3)
+	press(KEY_E, {"type": "hold"}, "E holds position")
+	key(KEY_D)
+	expect("D arms Defend", view.defend_armed)
+	sent.clear()
+	mouse(Vector2(640, 260))
+	expect("D then click defends the spot", sent_cmd({"type": "defend"}))
+	click(view.hud.order_buttons["hold"], "Hold button")
+	expect("Hold button holds", sent_cmd({"type": "hold"}))
+	if stand_in != 0:
+		view.ents[stand_in].kind = 4
+		return  # (the server knows it for a Worker and will not have it)
+	var held := await until(func() -> bool: return view.picked_fighters().all(func(i): return int(view.ents[i].get("posture", 0)) == 1), 5.0)
+	await frames(8)
+	expect("the panel says they are holding", held and "holding" in view.hud.order_label.text)
+	sent.clear()
+	click(view.hud.order_buttons["stop"], "Stop button")
+	expect("Stop button stops", sent_cmd({"type": "stop"}))
 
 
 func _build_keys(keys: Array) -> void:

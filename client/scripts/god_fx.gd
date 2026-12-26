@@ -22,8 +22,8 @@ const POWERS := {
 	8: ["POSEIDON'S BULL WAKES", Color(0.85, 0.15, 0.1)],
 	10: ["THE PLYNTERIA CLOSES THE SHRINES", Color(0.6, 0.65, 0.75)],
 	11: ["ZEUS' THUNDERBOLT", Color(0.3, 0.55, 1.0)],
-	15: ["GAIA SENDS A GIANT", Color(1.0, 0.3, 0.2)],
-	16: ["GAIA SENDS A GIANT", Color(1.0, 0.3, 0.2)],
+	15: ["GAIA LOOSES TYPHON", Color(1.0, 0.3, 0.2)],
+	16: ["GAIA LOOSES TYPHON", Color(1.0, 0.3, 0.2)],
 	19: ["GAIA HEAVES THE EARTH", Color(0.8, 0.65, 0.45)],
 	20: ["ACHELOUS LOOSES A RIVER", Color(0.25, 0.65, 0.95)],
 	21: ["POSEIDON SPLITS THE MOUNTAIN", Color(0.95, 0.75, 0.4)],
@@ -572,9 +572,9 @@ static func pulse_on(t: float) -> bool:
 	return fmod(t, 0.3) < 0.15
 
 
-# ---- the Giant's tread ---------------------------------------------------------------------------------------------
+# ---- Typhon's passing ----------------------------------------------------------------------------------------------
 
-## Every few strides the ground jumps under it: dust, a ring, and a shake for whoever is near.
+## Every few strides the ground jumps under him for whoever is near. (No dust: at arm's length it blinded the Spartan.)
 func _update_giants(w: Dictionary, dt: float) -> void:
 	var seen := {}
 	for row in w.get("objectives", []):
@@ -586,10 +586,7 @@ func _update_giants(w: Dictionary, dt: float) -> void:
 		var g: Array = _giants.get(id, [at, 0.0])
 		g[1] = float(g[1]) - dt
 		if float(g[1]) <= 0.0 and at.distance_to(g[0]) > 2.0:
-			_shock(at, 4.5, Color(0.75, 0.6, 0.45, 0.8), 0.5)
-			_scatter(at, 2.5, 10, Color(0.6, 0.5, 0.38, 0.55), 0.8, 2.5, 3.0, 1.1)
-			_scorch(at, 1.6, Color(0.12, 0.08, 0.05, 0.5), 5.0)
-			_jolt(at, 0.75, 45.0)
+			_jolt(at, 0.55, 45.0)
 			g = [at, 0.55]
 		_giants[id] = g
 	for id in _giants.keys():
@@ -931,7 +928,7 @@ func _quake(at: Vector2, radius: float) -> void:
 
 func _stomp(at: Vector2, radius: float) -> void:
 	_shock(at, radius, Color(0.85, 0.6, 0.4, 0.85), 0.45)
-	_scatter(at, radius, 12, Color(0.6, 0.5, 0.38, 0.5), 0.9, 3.0, 2.0, 1.2)
+	_scatter(at, radius, 12, Color(0.6, 0.5, 0.38, 0.3), 0.35, 2.0, 5.0, 0.6)  # low and brief: he stands in it
 	_jolt(at, 0.6, 50.0)
 
 

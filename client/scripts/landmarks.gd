@@ -187,13 +187,16 @@ static func _trade_post() -> Node3D:
 	root.name = "trade_post"
 	for x in [-1.6, 1.6]:
 		for z in [-1.1, 1.1]:
-			_post(root, Vector3(x, 0, z), 2.4)
+			_post(root, Vector3(x, 0, z), 2.5 - z * sin(0.18))  # up to the sloping awning, no higher
 	var awning := _box(root, Vector3(4.0, 0.12, 3.0), Vector3(0, 2.5, 0), "awning", Vector3(1, 1, 1))
 	awning.rotation.x = 0.18
 	_box(root, Vector3(3.0, 0.9, 1.0), Vector3(0, 0.45, -0.3), "planks", Vector3(2, 1, 1))  # the counter
 	_box(root, Vector3(0.12, 2.6, 0.12), Vector3(-2.0, 1.3, 1.3), "planks")  # a flag pole
-	var flag := _box(root, Vector3(0.05, 0.6, 1.0), Vector3(-2.0, 2.4, 1.8), "awning")
+	var flag := Node3D.new()  # turns about the pole, so the cloth's inner edge stays on it
 	flag.name = "flag"
+	flag.position = Vector3(-2.0, 2.28, 1.3)
+	root.add_child(flag)
+	_box(flag, Vector3(0.05, 0.6, 1.0), Vector3(0, 0, 0.54), "awning")
 	var crates := Node3D.new()
 	crates.name = "crates"
 	root.add_child(crates)

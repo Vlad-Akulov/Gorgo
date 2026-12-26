@@ -1,5 +1,12 @@
 # Menu and settings
 
+## Start screen
+
+The title page offers **Host game**, **Join game**, Settings and Quit. Join takes the host's address (`192.168.1.20`,
+with `:port` if it is not 7000) and remembers it. Either way the choice of side follows; when hosting it shows the
+address friends type. The menu tells the bridge whose server to play on (`{"t":"server","addr":"IP:PORT"}`), so there is
+one client for both. `play -Join IP` still starts without a server and goes straight to the sides.
+
 ## Seat picker
 
 While the menu is up the bridge holds no seat (`{"t":"lobby"}`). It connects to the server, asks who holds each seat

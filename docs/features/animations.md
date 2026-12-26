@@ -7,7 +7,7 @@ The look is meant to be janky and charming (stiff and silly is fine). The models
 - Monsters: they jab as their jaws close and rear while they gather (the `lunge` and `rear` metas). A slain one hops,
   flops and sinks (`janky_roll.gd`), in the Spartan's view and from above.
 - The Spartan seen from a city throws when a shot leaves his hand and flops when he dies.
-- The Gods' Giant rears and slams with each stomp.
+- Typhon rears and slams with each stamp (docs/features/typhon.md).
 - Steps and wing strokes are added up frame by frame. Multiplying a changing rate by the clock made legs shake, worse
   the longer a match ran.
 

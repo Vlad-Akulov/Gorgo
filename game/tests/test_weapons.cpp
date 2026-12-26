@@ -488,6 +488,7 @@ TEST(weapons_a_shield_raised_just_in_time_sends_a_stone_back) {
 TEST(weapons_a_pack_comes_from_the_sides_and_a_crowded_slinger_gives_ground) {
     {
         Rig r;
+        r.sim.set_bot(r.th, true);  // a bot's soldiers hunt from where they stand; a player's mind their spot
         uint32_t ids[6];
         for (int i = 0; i < 6; ++i) ids[i] = r.unit(UnitKind::Runner, 18.0f + float(i) * 0.9f, 3.14159f);
         float widest = 0;
@@ -515,6 +516,7 @@ TEST(weapons_a_pack_comes_from_the_sides_and_a_crowded_slinger_gives_ground) {
 
 TEST(weapons_shieldwalls_form_a_line_across_the_way_to_him) {
     Rig r;
+    r.sim.set_bot(r.th, true);
     uint32_t ids[4];
     for (int i = 0; i < 4; ++i) ids[i] = r.unit(UnitKind::Shieldwall, 16.0f + float(i) * 1.2f, 3.14159f);  // queued, one behind another
     run(r.sim, 1.5);
@@ -673,6 +675,13 @@ TEST(weapons_a_bought_weapon_works_in_the_labyrinth_too) {
         bool swung = false;
         r.hold_fire(0.25f * float(open));
         r.sim.tick();
+        if (r.sim.weapon_on_sale(slot).base == WeaponBase::Bow) {  // drawn, then let go
+            run(r.sim, 0.9);
+            HeroInput in;
+            in.yaw = uint16_t(0.25f * float(open) * 65536.0f);  // still facing it
+            r.sim.set_hero_input(r.sp, in);
+            r.sim.tick();
+        }
         for (const auto& e : r.sim.take_events()) swung |= e.type == Event::Type::Swing;
         CHECK(swung == weapon_stats(r.sim.weapon_on_sale(slot).base).melee);
         CHECK(r.sim.beasts().at(id).hp < whole);
@@ -727,4 +736,30 @@ TEST(weapons_a_thirsting_throw_whose_kill_is_the_wall_heals) {
     r.sim.tick();
     CHECK(r.sim.units().count(id) == 0 || r.sim.units().at(id).hp <= 0);
     CHECK(h.hp > 50);
+}
+
+TEST(weapons_the_bow_draws_in_the_labyrinth_and_its_effect_tells_on_the_minotaur) {
+    Rig r(seed_with(WeaponBase::Bow, 0));
+    r.sim.set_maze(build_maze_map(gorgo::labyrinth::fair::generate(5, 0)), {});
+    const Vec2 hall = maze_to_world_pos(maze_cell_centre(20, 20));
+    r.sim.teleport_hero(r.hero, hall - Vec2{6.0f, 0});
+    r.sim.set_boss_pos(hall);
+    r.equip(0);
+    const_cast<Player*>(r.sim.player(r.sp))->arsenal[size_t(WeaponBase::Bow)] = uint8_t(WeaponEffect::Burn);
+    const int whole = r.sim.boss().hp;
+    r.hold_fire();
+    run(r.sim, 0.9);
+    CHECK_EQ(r.sim.boss().hp, whole);  // nothing flies while the string is held
+    r.release();
+    r.sim.tick();
+    const int struck = r.sim.boss().hp;
+    CHECK(struck < whole);
+    run(r.sim, 2.0);
+    CHECK(r.sim.boss().hp < struck);  // and he burns
+    const_cast<Player*>(r.sim.player(r.sp))->arsenal[size_t(WeaponBase::Bow)] = uint8_t(WeaponEffect::Heavy);
+    r.hold_fire();
+    run(r.sim, 0.9);
+    r.release();
+    r.sim.tick();
+    CHECK(r.sim.take_boss_stagger());
 }

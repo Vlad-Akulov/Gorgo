@@ -29,7 +29,7 @@ const GOD_ACTS := {
 	3: "Hermes' market fever: shop prices are up", 4: "Poseidon shakes the earth", 5: "Artemis calls a beast",
 	6: "Hypnos stills all work", 7: "Pan rouses the beasts", 8: "Poseidon wakes the Minotaur",
 	10: "The Plynteria: the shrines are closed", 11: "Zeus takes aim: a bolt is falling",
-	15: "Gaia sends a Giant", 16: "Gaia sends a Giant hunting",
+	15: "Gaia looses Typhon", 16: "Gaia looses Typhon to hunt",
 	19: "Gaia heaves the earth: a crag is rising", 20: "Achelous looses a river", 21: "Poseidon splits the mountain", 22: "Hecate turns the Labyrinth", 23: "Hades is opening the ground: clear the circle",
 	17: "A whisper sounds in the Labyrinth", 18: "A whisper sounds in the Labyrinth",
 }
@@ -52,6 +52,7 @@ const RICH_UNIT := {1: [15, 0], 2: [30, 10], 3: [60, 20], 4: [12, 0], 5: [40, 13
 const BUILD_NAMES := {2: "tooth field", 3: "tower", 4: "sawmill", 5: "barracks", 6: "pit", 7: "farm", 8: "workshop", 9: "tannery", 10: "craftsman", 11: "cracked forge", 12: "library"}
 const ATHENS_NAMES := {2: "agora", 7: "farm", 8: "workshop", 9: "tannery", 10: "craftsman"}
 const Heading := preload("res://scripts/heading.gd")
+const Typhon := preload("res://scripts/typhon.gd")
 const Crowd := preload("res://scripts/crowd.gd")
 const HydraHeads := preload("res://scripts/hydra_heads.gd")
 var athens := false  # we are the Athens seat: same view, its own buildings and troops
@@ -93,6 +94,7 @@ var raid_ms := -100000
 var _told_escort := false  # said once, the first time a Trader is hit
 const RAID_QUIET_MS := 8000   # one warning per fight, not one per blow
 var attack_armed := false
+var defend_armed := false  # D was pressed: the next click is the spot to guard
 var _double_click := false  # the press that began this click was the second of a pair
 var drag_active := false
 var drag_from := Vector2.ZERO
@@ -190,23 +192,21 @@ func setup(p_map_name: String = "") -> void:
 	var _oa: Dictionary = Net.get_meta("args") if Net.has_meta("args") else {}
 	if not _oa.has("nointro") and seat_faction != Net.FACTION_SPECTATOR:
 		if seat_faction == Net.FACTION_MERCHANTS:
-			intro_banner = IntroBanner.make("You run the Exchange. Win by profit: every 6 Silver earned is a Kleos.", [
-				"Ships are your main earner. Press Shift+S once: they sail again and again whenever you have 80 Silver (S sends just one).",
-				"Press C for a chariot (up to 3). It waits until told: click it and right click an Athenian Farm or a trade post. \".\" finds an idle one.",
-				"With Silver to spare: Z or X import for a city, V holds a festival. G or H hire blades: right click a chariot to ride with it.",
+			intro_banner = IntroBanner.make("You run the Exchange. Every 6 Silver earned is a Kleos.", [
+				"Shift+S keeps your ships sailing: they are your main earner.",
+				"C raises a chariot. Click it, then right click a Farm or a trade post.",
 			])
 		elif athens:
-			intro_banner = IntroBanner.make("You run Athens. Win by trade: Grain and Arms sold earn Kleos.", [
-				"Workers wait for orders: pick them and right click your Farm to grow Grain. Press 1 at your Agora for more.",
-				"Press 2 for a Trader, then right click your Farm with it: it runs Grain to your Workshop (Arms) and the port.",
-				"Everyone starts neutral: ` sets Friend or Enemy. Thebes buy your Arms. Select the Workshop and press 4 to raise a Pikeman (1 Arm) and guard the town from the Spartan.",
+			intro_banner = IntroBanner.make("You run Athens. Grain and Arms sold earn Kleos.", [
+				"Right click your Farm with Workers to grow Grain.",
+				"Press 2 for a Trader and right click your Farm with it: it sells the Grain.",
+				"At the Workshop, 4 raises a Pikeman (1 Arm) to guard the town.",
 			], 30.0)
 		else:
-			intro_banner = IntroBanner.make("You command Thebes. Win by earning Kleos.", [
-				"Drag a box to select units, right click to move them. Workers wait for orders: right click them onto a silver mine.",
-				"Click a Worker to build (a Sawmill first), then right click Workers onto it to cut wood. Press 4 for more Workers.",
-				"Kleos: 4 fighters light a watch-fire (3 a minute), O signs a pact with Athens, killing the hero gives up to 30.",
-				"The squares at the bottom trade and hire (hover one to read it). ` sets who is friend or enemy: all start neutral.",
+			intro_banner = IntroBanner.make("You command Thebes.", [
+				"Drag to select, right click to move. Right click Workers onto a silver mine.",
+				"Click a Worker to build a Sawmill, then put Workers on it for wood.",
+				"Kleos: light a watch-fire with 4 fighters, sign pacts with Athens (O), kill the hero.",
 			], 30.0)
 		intro_banner.top_y = 190.0
 		intro_banner.goal_for = seat_faction
@@ -568,6 +568,7 @@ func _on_new_match() -> void:
 	_trade_marks.clear()
 	cancel_build()
 	attack_armed = false
+	defend_armed = false
 	drag_active = false
 	raid_ms = -100000
 	_clear_sighting()
@@ -655,6 +656,7 @@ func _on_world(w) -> void:
 		_set_state(e, Vector3(float(row[1]), _gy(float(row[1]), float(row[2])), float(row[2])), float(row[4]), int(row[3]), Models.UNIT_HP[kind - 1] * (5 if giant else 1), int(row[6]))
 		e["strike"] = (int(row[6]) & 0x08) != 0  # schema.h kFlagStrike
 		var precious := Models.precious(int(row[7]))
+		e["posture"] = int(row[11]) if row.size() > 11 else 0  # 0 guard, 1 hold, 2 defend (schema.h)
 		var order := int(row[7]) & 0x07  # 4: standing, but a Worker with a job or a Trader with a route
 		# One sent at something out of its reach has the attack order and strikes at nothing: only a unit that the
 		# server says is landing blows (schema.h kFlagAttacking) is seen to thrust.
@@ -778,7 +780,9 @@ var _town: Node3D  # the merchants' trading post at the shop spot
 func _trade_mark(key: String, color: Color, radius: float, height: float, pos: Vector2, entity := "", turns := true) -> void:
 	if not _trade_marks.has(key) and entity != "":
 		var model: Node3D
-		if entity in FpsModels.BEAST_MODELS or entity.begins_with("lernaean_hydra"):  # as the Spartan sees them: sized and moving
+		if entity == "typhon":
+			model = Typhon.new(_gy)
+		elif entity in FpsModels.BEAST_MODELS or entity.begins_with("lernaean_hydra"):  # as the Spartan sees them: sized and moving
 			model = FpsModels.make(entity, FpsModels.beast_placeholder)
 		else:
 			model = Models.instance(entity)
@@ -812,9 +816,7 @@ func _trade_mark(key: String, color: Color, radius: float, height: float, pos: V
 	if turns and not is_nan(way):
 		mark.rotation.y = way
 	if turns and from.distance_to(mark.position) > 0.001 and from != Vector3.ZERO:  # it walks however short the step
-		if entity == "gods_giant":
-			UnitMotion.stride(mark.get_child(0) as Node3D, from.distance_to(mark.position))
-		elif mark.get_child(0).has_meta("legs"):
+		if mark.get_child(0).has_meta("legs"):
 			var walked := float(mark.get_meta("walked", 0.0)) + from.distance_to(mark.position)
 			mark.set_meta("walked", walked)
 			LegRig.trot(mark.get_child(0).get_meta("legs"), walked, 1.0)
@@ -1030,13 +1032,9 @@ func _update_trade_marks(w: Dictionary) -> void:
 			4:  # a trade post: its crates show the stock (o[5])
 				_landmark(key, "post", at)
 				Landmarks.set_post_stock(_trade_marks[key], int(o[5]))
-			10:  # the Gods' Giant: a tall red pillar (no hero or unit can hurt it)
-				_trade_mark(key, Color(1.0, 0.35, 0.2), 3.0, 12.0, at, "gods_giant")
-				var giant := _trade_marks[key] as Node3D
-				var down := int(o[6]) != 0
-				if down and not bool(giant.get_meta("stomping", false)):
-					JankyRoll.stomp(giant.get_child(0) as Node3D)
-				giant.set_meta("stomping", down)
+			10:  # Typhon (no hero or unit can hurt him)
+				_trade_mark(key, Color(1.0, 0.35, 0.2), 3.0, 12.0, at, "typhon", false)
+				(_trade_marks[key] as Node3D).get_child(0).call("tell", o, w)
 			33:  # a Standard not yet planted: at the dock, on his back, or lying where he fell
 				if int(o[5]) != 1:  # (planted: its building row draws it)
 					if not _trade_marks.has(key):
@@ -1285,6 +1283,7 @@ func start_build(kind: int = 2) -> void:
 	build_kind = kind
 	build_mode = true
 	attack_armed = false
+	defend_armed = false
 	if _build_ghost != null and int(_build_ghost.get_meta("kind", -1)) != build_kind:  # the ghost is the thing being placed
 		_build_ghost.queue_free()
 		_build_ghost = null
@@ -2359,9 +2358,10 @@ func _unhandled_input(ev: InputEvent) -> void:
 		return
 	if ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode == KEY_ESCAPE:
 		# Esc: close help, else cancel what is active, else open help
-		if build_mode or attack_armed or not selected.is_empty() or selected_field != 0 or not inspected.is_empty():
+		if build_mode or attack_armed or defend_armed or not selected.is_empty() or selected_field != 0 or not inspected.is_empty():
 			cancel_build()
 			attack_armed = false
+			defend_armed = false
 			selected.clear()
 			selected_field = 0
 			inspected = {}
@@ -2392,9 +2392,13 @@ func _unhandled_input(ev: InputEvent) -> void:
 				drag_active = false
 				drag_to = mb.position  # the release position is authoritative (a fast drag may have no motion event in between)
 				var r := drag_rect()
-				if attack_armed and r.size.length() < 6:
+				if defend_armed and r.size.length() < 6:
+					defend_at(mb.position)
+					defend_armed = false
+				elif attack_armed and r.size.length() < 6:
 					issue_at(mb.position, "attack_move")
 					attack_armed = false
+					defend_armed = false
 				elif r.size.length() < 6:
 					if _double_click:
 						_select_kind(mb.position)
@@ -2405,19 +2409,22 @@ func _unhandled_input(ev: InputEvent) -> void:
 		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
 			if build_mode:
 				cancel_build()
-			elif attack_armed:
+			elif attack_armed or defend_armed:
 				attack_armed = false
+				defend_armed = false
 			elif not escort_at(mb.position):
 				issue_at(mb.position, "move", mb.shift_pressed)
 	elif ev is InputEventMouseMotion and drag_active:
 		drag_to = ev.position
 	elif ev is InputEventKey and ev.pressed and not ev.echo and not ev.ctrl_pressed:
 		# The Merchants and spectators have no town: only the keys that command a guard or move the eye.
-		if side_panel != null and not (ev.keycode in [KEY_A, KEY_S, KEY_F, KEY_SPACE] or (ev.keycode == KEY_PERIOD and is_merchants())):
+		if side_panel != null and not (ev.keycode in [KEY_A, KEY_S, KEY_E, KEY_D, KEY_F, KEY_SPACE] or (ev.keycode == KEY_PERIOD and is_merchants())):
 			return
 		match ev.keycode:
-			KEY_A: attack_armed = true
+			KEY_A: arm_attack()
 			KEY_S: command("stop", Vector2.ZERO)
+			KEY_E: hold_position()
+			KEY_D: arm_defend()
 			KEY_DELETE, KEY_BACKSPACE: disband()
 			KEY_F: select_all_own()
 			KEY_PERIOD: select_next_idle()
@@ -2435,6 +2442,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_ESCAPE:
 				cancel_build()
 				attack_armed = false
+				defend_armed = false
 				selected.clear()
 				selected_field = 0
 			KEY_1: sow(4 if athens else 1)   # Athens: 1 Worker, 2 Trader, 3 Slinger, 4 Pikeman (UnitKind Hoplite)
@@ -2631,6 +2639,43 @@ func buy(item: int) -> void:
 		net.send_command({"t": "cmd", "type": "buy", "item": item})
 
 # ---- commands -------------------------------------------------------------------------
+
+## The picked soldiers (not Workers or Traders): the ones who take Hold and Defend.
+func picked_fighters() -> Array:
+	return selected.keys().filter(func(id): return ents.has(id) and ents[id].group == "unit" and not int(ents[id].kind) in [4, 7])
+
+func arm_attack() -> void:
+	defend_armed = false
+	attack_armed = true
+
+func arm_defend() -> void:
+	if picked_fighters().is_empty():
+		return
+	attack_armed = false
+	defend_armed = true
+
+func hold_position() -> void:
+	var ids := picked_fighters()
+	if ids.is_empty() or net == null:
+		return
+	_voice("order")
+	_send_to_units({"t": "cmd", "type": "hold"}, ids)
+
+## Soldiers go to the clicked spot and guard around it.
+func defend_at(screen: Vector2) -> void:
+	var g = ground_point(screen)
+	if g != null:
+		defend(Vector2(g.x, g.z))
+
+func defend(spot: Vector2) -> void:
+	var ids := picked_fighters()
+	if ids.is_empty() or net == null:
+		return
+	_voice("order")
+	_send_to_units({"t": "cmd", "type": "defend", "x": spot.x, "y": spot.y}, ids)
+	var at := Vector3(spot.x, _gy(spot.x, spot.y), spot.y)
+	_order_flash(at, OrderFlash.WORK)
+	_burst(Vector3(spot.x, 0, spot.y), Color(0.5, 0.75, 1.0), 0.8)
 
 ## Where the work is, if Workers are picked and the click is on a job for them. Else null.
 func job_at(screen: Vector2) -> Variant:

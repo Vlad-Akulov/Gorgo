@@ -1,6 +1,8 @@
 # Sound
 
-`client/scripts/sfx.gd` (autoload `Sfx`) makes every sound in code, so there are no audio files to license or download. Sounds are synthesised on first use from layers (pitched tones with a sweep, filtered noise, ringing bell partials) into `AudioStreamWAV`s and cached. `tests/test_sfx.gd` builds all of them headless.
+`client/scripts/sfx.gd` (autoload `Sfx`) plays all sound. Blows, steps, the Spartan's landing and weapons, tools, coins, clicks and the heavy impacts are recordings in `assets/sounds` (Kenney's CC0 packs, mixed in layers by `tools/assets/sounds/build.py`; sources and licence in `assets/sounds/CREDITS.md`). Horns, voices, weather and omens are still synthesised in code, as is anything whose recording is missing.
+
+Variety: each recorded sound has 2 to 6 takes, the same take is not heard twice running, and every playing varies a little in pitch and volume.
 
 What plays, and when:
 - From bridge events: javelin throw, hit, kill (plus rubble for a building), Standard planted/lost, hero down/respawn, unit sown (horn), match over fanfare, mine claimed, shrine bell, objective done, war cry, god powers (smite thunder, earthquake rumble, flies for Plague, rushing water for a loosed river, a roar for Rouse Beasts, a bellow for waking the Minotaur, Daimon chime, a shimmer for the rest), shop/port/goods coins, shop looted alarm, projectile launch/land, melee swish.
@@ -15,8 +17,8 @@ What plays, and when:
 
 Distance: a sound with a position gets quieter with distance from the listener (the camera for the shooter, the ground under the screen centre for the strategy views) and is dropped beyond 160 m. Interface sounds have no position.
 
-Crowds: one sound never starts twice within 45 ms, and the big ones (tower, fireball, wall, anvil, fire, grunts) have longer gaps; announcements leave 2 s between them.
+Crowds: out in the world no more than three of one sound and sixteen sounds in all ring at once (your own are never dropped for them), a limiter on the output stops the sum breaking up, one sound never starts twice within 45 ms, and the big ones (tower, fireball, wall, anvil, fire, grunts) have longer gaps; announcements leave 2 s between them.
 
 Controls: F8 mute, F9 quieter, F10 louder. Set `GORGO_SFX_LOG=1` to print every sound played (stderr).
 
-Not done: music, unit voices, per-weapon variants, stereo panning (everything is mono and unpanned).
+Nobody has listened to the recorded mixes yet: they were checked by level and length only. Not done: music, unit voices, per-weapon variants, stereo panning (everything is mono and unpanned).

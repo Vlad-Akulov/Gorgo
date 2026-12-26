@@ -350,7 +350,8 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
     if (c.type == Command::Type::Trade) return p.faction == Faction::Thebes ? doctrine_command(player_index, c) : merchant_command(player_index, c);
     if (c.type == Command::Type::Disband) return disband_command(player_index, c);
     if (c.type == Command::Type::Escort) return escort_command(player_index, c);
-    const bool orders_only = c.type == Command::Type::Move || c.type == Command::Type::AttackMove || c.type == Command::Type::Stop;
+    const bool orders_only = c.type == Command::Type::Move || c.type == Command::Type::AttackMove || c.type == Command::Type::Stop ||
+                             c.type == Command::Type::Hold || c.type == Command::Type::Defend;
     if (p.faction != Faction::Thebes && p.faction != Faction::Athens && !(p.faction == Faction::Merchants && orders_only)) return CommandResult::NotAllowed;  // the Merchants steer their guards, nothing else
     if (c.type == Command::Type::Build && p.faction == Faction::Athens) return build_athenian(player_index, c);
 
@@ -460,6 +461,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         return CommandResult::Ok;
     }
 
+    if (c.type == Command::Type::Hold || c.type == Command::Type::Defend) return posture_command(player_index, c);
     if (c.type != Command::Type::Move && c.type != Command::Type::AttackMove && c.type != Command::Type::Stop) return CommandResult::Invalid;
     if (c.units.empty() || c.units.size() > kMaxCommandUnits) return CommandResult::Invalid;
     if (c.type != Command::Type::Stop && (!std::isfinite(c.target.x) || !std::isfinite(c.target.y))) return CommandResult::Invalid;
@@ -489,6 +491,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
             if (const Unit* u = find_unit(id); u && !queues(*u)) now.push_back(id);
         surplus = surplus_workers(player_index, now, target);
     }
+    if (c.type != Command::Type::Stop) form_march(player_index, c.units);
     int applied = 0;
     for (uint32_t id : c.units) {
         if (std::find(surplus.begin(), surplus.end(), id) != surplus.end()) continue;
@@ -510,6 +513,8 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         u->path.clear();
         u->path_index = 0;
         u->escort = 0;  // a new order ends the escort
+        u->posture = Unit::Posture::Guard, u->anchored = u->returning = false;  // ... and any post: it stands where it ends up
+        if (c.type == Command::Type::Stop) u->march = 0, u->march_cap = 0;
         u->job = 0;     // ... and the job
         const Faction city = players_[player_index].faction;
         if (u->kind == UnitKind::Trader && (city == Faction::Thebes || city == Faction::Athens || city == Faction::Merchants) && !deep) {
@@ -567,6 +572,40 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
     return applied > 0 ? CommandResult::Ok : CommandResult::Invalid;
 }
 
+// Hold: stand on the spot where it is. Defend: go to the spot clicked and fight whatever comes near it. Only fighters
+// take these; whoever else is picked keeps its order.
+CommandResult Sim::posture_command(uint8_t player_index, const Command& c) {
+    const bool hold = c.type == Command::Type::Hold;
+    if (c.units.empty() || c.units.size() > kMaxCommandUnits) return CommandResult::Invalid;
+    if (!hold && (!std::isfinite(c.target.x) || !std::isfinite(c.target.y))) return CommandResult::Invalid;
+    const bool deep = !hold && maze_ && in_maze(c.target);
+    if (!hold) form_march(player_index, c.units);
+    int applied = 0;
+    for (uint32_t id : c.units) {
+        Unit* u = find_unit(id);
+        if (!u || u->owner != player_index || !is_fighter(u->kind)) continue;
+        if (!hold && in_maze(u->pos) != deep) continue;
+        u->posture = hold ? Unit::Posture::Hold : Unit::Posture::Defend;
+        u->target = 0;
+        u->resume_attack_move = u->hunting = u->braced = false;
+        u->escort = 0;
+        if (hold) u->march = 0;
+        u->path.clear(), u->path_index = 0, u->repath_in = 0;
+        u->stall = u->stall_clock = 0, u->stall_ref = u->pos;
+        u->anchored = true;
+        if (hold) {
+            u->order = Unit::Order::Idle, u->anchor = u->pos, u->returning = false;
+        } else {
+            Vec2 spot{std::clamp(c.target.x, 0.0f, map_->world_width() - 0.01f), std::clamp(c.target.y, 0.0f, map_->world_height() - 0.01f)};
+            if (deep) spot = {std::clamp(c.target.x, kMazeWorldX, kMazeWorldX + maze_->world_width() - 0.01f), std::clamp(c.target.y, 0.0f, maze_->world_height() - 0.01f)};
+            u->anchor = u->goal = nearest_open(spot);
+            u->order = Unit::Order::Move, u->returning = true;
+        }
+        ++applied;
+    }
+    return applied > 0 ? CommandResult::Ok : CommandResult::Invalid;
+}
+
 // Fighters walk with a city's Trader (their own or the other city's) until it dies or they get another order.
 // c.building = the Trader's unit id.
 CommandResult Sim::escort_command(uint8_t player_index, const Command& c) {
@@ -582,6 +621,7 @@ CommandResult Sim::escort_command(uint8_t player_index, const Command& c) {
         Unit* u = find_unit(id);
         if (!u || u->owner != player_index || !is_fighter(u->kind)) continue;
         u->escort = cart->id;
+        u->posture = Unit::Posture::Guard, u->anchored = u->returning = false;
         u->order = Unit::Order::Idle;
         u->target = 0;
         u->hunting = false;
@@ -996,7 +1036,7 @@ void Sim::fire_javelin_dir(Hero& h, Vec2 dir, int damage_pct, const WeaponDef& w
     for (size_t i = 0; i < struck; ++i) {
         const Hit& hit = hits[i];
         if (hit.boss) {
-            hit_boss(dmg, h.owner);
+            strike_boss(w, dmg, h.owner);
         } else if (hit.beast) {
             const auto it = beasts_.find(hit.id);
             if (it != beasts_.end() && it->second.hp > 0)

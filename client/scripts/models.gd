@@ -479,7 +479,7 @@ static func festival_dress() -> Node3D:
 		var pennant := MeshInstance3D.new()
 		pennant.mesh = flag
 		pennant.material_override = _glow(colours[i % colours.size()])
-		pennant.position = Vector3(0.82, 2.0, 0.0)
+		pennant.position = Vector3(0.55, 1.7, 0.0)  # its hoist on the pole, under the top
 		pennant.rotation.z = -PI / 2.0  # the point of the prism flies out from the pole
 		post.add_child(pennant)
 	return root
@@ -709,15 +709,6 @@ static func built(entity: String) -> Node3D:
 			plate.material_override = _glow(Color(1.0, 0.65, 0.15))
 			plate.position = Vector3(0, 1.95, 0.48)  # units face -z: this is the back
 			root.add_child(plate)
-		return root
-	if entity == "gods_giant":  # the Gods' Giant: a dragon-tooth giant twice the usual size, in their angry red
-		var giant := instance("theban_dragon_tooth_giant")
-		if giant == null:
-			root.free()
-			return null
-		giant.scale = Vector3.ONE * 2.2
-		tint(giant, Color(0.75, 0.18, 0.12), 0.65)
-		root.add_child(giant)
 		return root
 	if entity == "objective_relic":  # the relic on its pedestal, with the pale blue light its marker uses
 		var plinth := instance("relic_pedestal")

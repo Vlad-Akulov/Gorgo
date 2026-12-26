@@ -22,6 +22,7 @@ add_library(gorgo_game
     src/monster_moves.cpp
     src/objectives.cpp
     src/gods.cpp
+    src/typhon.cpp
   src/god_pacts.cpp
     src/terraform.cpp
     src/below.cpp
@@ -105,6 +106,7 @@ if(GORGO_NET_TESTS)
         tests/test_spartos.cpp
         tests/test_objectives.cpp
         tests/test_troops.cpp
+        tests/test_troop_orders.cpp
         tests/test_weapons.cpp
         tests/test_gods.cpp
         tests/test_hades.cpp

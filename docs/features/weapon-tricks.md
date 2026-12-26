@@ -16,7 +16,8 @@ Code: `Sim::tick_bow`, `Sim::swing_weapon` (game/src/combat.cpp). Numbers are gu
 **Crashes:** a unit shoved by a heavy blow into rock, a wall or the water's edge is hurt again for the distance it could
 not travel (12 per metre, from 1 m) and stunned for 1 s. Line them up with something solid behind.
 
-**In the Labyrinth** the bought weapons work too: melee ones swing (walls stop them), a bow or axe flies flat and instantly.
+**In the Labyrinth** the bought weapons work too: melee ones swing (walls stop them), a bow (drawn as above) or axe flies flat and
+instantly. Their effects tell on the Minotaur: it burns, a Chilling blow halves its pace, a Heavy one stops it for 0.6 s (not while it breaks a wall), Arcing jumps from it and Thirsting feeds on its death.
 
 **In the hand:** a bought weapon is held by an arm; a maul slams down from overhead and a sword slashes from alternate sides.
 
