@@ -31,3 +31,6 @@ The numbers are in `ObjectiveConfig` (`game/include/gorgo/game/objectives.h`). T
 Each boon is applied where its system lives: towers and healing and the Theban twin and Athenian buildings in
 `sim.cpp`, Corinth's gains through `Sim::corinth_mult`. The words for them are in `client/scripts/relic.gd`. Bots go
 for it in `Bot::seek_relic` and the Spartan bot's errands. All numbers are unplayed guesses.
+
+Hitting something it protects says so to whoever struck ("The Palladium protects Athens"), with a clank. While a city or
+Corinth has it, the Spartan's golden arrow (hold R) points to it when nothing else is asking for him.
