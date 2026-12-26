@@ -124,6 +124,8 @@ struct Beast {
     Vec2 anchor;
     uint32_t roams = 0;     // how many places it has picked: seeds the next
     bool chasing = false;
+    uint32_t foe = 0;       // whoever hurt it last and it has turned on: a hero or a unit ...
+    float grudge = 0;       // ... for this much longer, however far off (kBeastGrudge)
     float raiding = 0;      // seconds since it bit a Worker or a Trader, counted down: soldiers come from farther off
     float might = 1.0f, size = 1.0f;  // a quest's quarry: times its kind's health, and how much bigger it stands
     bool quarry = false;    // ... and it is one (quests.cpp)
@@ -142,6 +144,9 @@ struct Beast {
     uint8_t combo = 0;      // Spartos: leaps made in the run it is on (the bones are thrown after the last)
     bool combo_bit = false; // Spartos: one of those leaps found something
 };
+
+// Seconds a hurt beast stays after whoever did it, counted from the last blow.
+inline constexpr float kBeastGrudge = 10.0f;
 
 // Per-kind multipliers on the ObjectiveConfig beast numbers. All guesses.
 struct BeastKind {

@@ -87,6 +87,7 @@ public:
         Vec2 pos;          // world frame (shifted by kMazeWorldX)
         bool loud = false; // fighting or throwing
         bool can_bleed = true;  // has health enough to give Ares some and live
+        bool angered = false;   // hurt the Minotaur a moment ago: it knows where they are
     };
     // A Thread shard vault: one in a dead end of each quarter of the maze, deep (far from the entrances). The first hero
     // within kVaultReachM takes it. Deterministic from the match seed and season, so the clients need nothing but the row.

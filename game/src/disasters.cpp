@@ -567,6 +567,14 @@ void Sim::tick_feast(float dt) {
             if (u.hp > 0 && u.owner < larder_.size() && larder_[u.owner] > 0 && !in_maze(u.pos) && distance(u.pos, b.pos) < best) best = distance(u.pos, b.pos), meat = &u;
         for (auto& [hid, h] : heroes_)
             if (h.alive && h.shield <= 0 && !in_maze(h.pos) && distance(h.pos, b.pos) < best) best = distance(h.pos, b.pos), man = &h, meat = nullptr;
+        b.grudge = std::max(0.0f, b.grudge - dt);
+        Hero* sore_hero = nullptr;
+        Unit* sore_unit = nullptr;
+        beast_foe(b, sore_hero, sore_unit);
+        if (sore_hero || sore_unit) {  // hurt, it drops what it was after
+            man = sore_hero, meat = sore_unit;
+            best = distance(man ? man->pos : meat->pos, b.pos);
+        }
         if (!meat && !man) continue;
         const Vec2 at = man ? man->pos : meat->pos;
         if (best <= beast_radius(b) + 1.2f) {
