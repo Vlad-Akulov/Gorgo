@@ -400,7 +400,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         const EconomyConfig& ec = config_.economy;
         BuildingKind kind = BuildingKind::ToothField;
         if (c.building != 0) {
-            if (c.building < 2 || c.building == 7 || c.building == 8 || c.building == 10 || c.building > 12) return CommandResult::Invalid;
+            if (c.building < 2 || c.building == 7 || c.building == 8 || c.building == 10 || c.building > 13) return CommandResult::Invalid;
             kind = BuildingKind(c.building);
             if (kind != BuildingKind::ToothField && !ec.tiered) return CommandResult::Invalid;
             if (kind == BuildingKind::Forge && !ec.scarce) return CommandResult::Invalid;  // only the scarce economy has raw ore
@@ -408,7 +408,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         size_t fields = 0, of_kind = 0;
         bool near_own = false;
         for (const auto& [id, b] : buildings_) {
-            if (!raises_units(b.kind) && b.kind != BuildingKind::Sawmill && b.kind != BuildingKind::Tannery && b.kind != BuildingKind::Forge && b.kind != BuildingKind::Library) continue;
+            if (!raises_units(b.kind) && b.kind != BuildingKind::Sawmill && b.kind != BuildingKind::Tannery && b.kind != BuildingKind::Forge && b.kind != BuildingKind::Library && b.kind != BuildingKind::House) continue;
             if (b.owner != player_index || b.hp <= 0) continue;
             if (b.kind == BuildingKind::ToothField) ++fields;
             if (b.kind == kind) ++of_kind;
@@ -420,6 +420,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         if (kind == BuildingKind::ToothField && fields >= kMaxFields) return CommandResult::Invalid;
         if (kind == BuildingKind::Sawmill && int(of_kind) >= ec.max_sawmills) return CommandResult::Invalid;
         if ((kind == BuildingKind::Tannery || kind == BuildingKind::Forge || kind == BuildingKind::Library) && of_kind >= 1) return CommandResult::Invalid;
+        if (kind == BuildingKind::House && int(of_kind) >= ec.max_houses) return CommandResult::Invalid;
         if (kind == BuildingKind::Barracks && int(of_kind) >= ec.max_barracks) return CommandResult::Invalid;
         if (kind == BuildingKind::Pit && int(of_kind) >= ec.max_pits) return CommandResult::Invalid;
         for (const auto& [id, b] : buildings_)
@@ -431,6 +432,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
             else if (kind == BuildingKind::Sawmill) bronze = ec.sawmill_bronze;
             else if (kind == BuildingKind::Forge) bronze = ec.forge_bronze, wood = ec.forge_wood;
             else if (kind == BuildingKind::Library) bronze = ec.library_bronze, wood = ec.library_wood;
+            else if (kind == BuildingKind::House) bronze = ec.house_bronze, wood = ec.house_wood;
             else if (kind == BuildingKind::Tannery) bronze = config_.tannery.tannery_bronze, wood = config_.tannery.tannery_wood;
             else if (kind == BuildingKind::Barracks) {
                 if (!ec.scarce && upgrade_level(player_index, Item::ShieldwallDrill) == 0) return CommandResult::Locked;  // the blueprint
@@ -443,7 +445,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
             }
         }
         if (free_build(player_index, kind)) bronze = 0, wood = 0;
-        const int bars = kind == BuildingKind::Tower ? 1 : 0;
+        const int bars = kind == BuildingKind::Tower || kind == BuildingKind::House ? 1 : 0;
         if (p.bronze < bronze || p.wood < wood || p.adamant < bars) return CommandResult::CannotAfford;
         p.bronze -= bronze;
         p.wood -= wood;
@@ -782,7 +784,9 @@ size_t Sim::population(uint8_t player) const {
 }
 
 size_t Sim::population_cap(uint8_t player) const {
-    return population_cap() + size_t(boon(player, PactBoon::PopRoom));
+    int houses = 0;
+    for (const auto& [id, b] : buildings_) houses += b.kind == BuildingKind::House && b.owner == player && b.hp > 0 && b.build_left <= 0;
+    return population_cap() + size_t(boon(player, PactBoon::PopRoom) + houses * config_.economy.house_room);
 }
 
 size_t Sim::population_cap() const { return config_.economy.scarce ? size_t(config_.economy.scarce_pop_cap) : size_t(kPopCap); }

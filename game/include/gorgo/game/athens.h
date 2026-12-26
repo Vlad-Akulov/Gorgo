@@ -11,6 +11,7 @@ struct AthensConfig {
     double start_bronze = 160.0;
     float base_bronze = 0.8f;          // per second, a trickle (Thebes' mines give far more; Athens live off trade)
     int agora_cost = 90, farm_cost = 100, workshop_cost = 160;
+    int house_silver = 140;     // a house (Athens cut no wood, so silver stands for it), and a bar of adamantium
     int library_silver = 100;   // the Library, where the price of Arms is set (needed in the scarce economy)
     int max_farms = 5, max_workshops = 2, max_agoras = 3;
     float tend_radius = 7.0f;          // workers this close to a Farm tend it

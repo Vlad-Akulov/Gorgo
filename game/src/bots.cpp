@@ -680,6 +680,7 @@ void Bot::think_athens(Sim& sim, uint8_t player) {
     else if (workshops < 2 && p.bronze >= a.workshop_cost + 120 * k) build(BuildingKind::Workshop);
     else if (ore_partner && !sim.craftsman() && !shop_going_up && p.bronze >= sim.config().adamant.craftsman_silver) build(BuildingKind::Craftsman);
     else if (sim.config().economy.scarce && !library && workshops > 0 && p.bronze >= a.library_silver) build(BuildingKind::Library);
+    else if (p.adamant > 0 && p.bronze >= a.house_silver && sim.population(player) + 3 >= sim.population_cap(player)) build(BuildingKind::House);
     else if (farms < a.max_farms && p.bronze >= a.farm_cost + 150 * k) build(BuildingKind::Farm);
     // Put silver by while the Spartan carries something worth buying.
     bool save = false;

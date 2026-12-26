@@ -275,6 +275,7 @@ static func building_model(kind: int, owner: int) -> Array:
 		10: return ["athenian_pottery_kiln", 0.65]  # the Craftsman's furnace
 		11: return ["theban_cracked_forge", 1.0]
 		12: return ["athenian_library", 1.0] if owner == ATHENS_PLAYER else ["theban_library", 1.0]
+		13: return ["athenian_house", 1.0]
 	return ["agora_market", 0.75] if owner == ATHENS_PLAYER else ["tooth_field", 1.0]
 
 const FLAG_LOADED := 0x40  # gorgo::game::kFlagLoaded: a Trader with goods on it

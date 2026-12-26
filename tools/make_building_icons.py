@@ -124,6 +124,11 @@ def library(trim):  # a columned hall with a scroll before it
             shape("M52 78 H76 V81 H52 Z M52 87 H76 V90 H52 Z", INK, 0)]
 
 
+def house():  # a house with a pitched roof and its door
+    return [shape("M14 62 L64 18 L114 62 Z", "#c0563a"), shape("M24 62 H104 V116 H24 Z", "#e6dfcc"),
+            shape("M54 116 V86 H74 V116 Z", INK, 2), shape("M32 74 H46 V88 H32 Z", "#f2dc9c", 3), shape("M82 74 H96 V88 H82 Z", "#f2dc9c", 3)]
+
+
 def theban_library():
     return library(PURPLE)
 
@@ -137,7 +142,7 @@ DRAWINGS = {
     "tannery": tannery, "watch_tower": watch_tower, "agora_market": agora_market, "wheat_field_patch": wheat_field_patch,
     "athenian_workshop_forge": athenian_workshop_forge, "athenian_pottery_kiln": athenian_pottery_kiln,
     "theban_cracked_forge": theban_cracked_forge,
-    "theban_library": theban_library, "athenian_library": athenian_library,
+    "theban_library": theban_library, "athenian_library": athenian_library, "athenian_house": house,
 }
 
 if __name__ == "__main__":

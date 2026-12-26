@@ -102,6 +102,7 @@ PART(11, 0, -0.45f, -0.25f, 1.65f, 1.25f)
 PART(11, 0, -1.70f, 1.35f, 0.50f, 0.45f)
 PART(11, 0, 1.55f, 0.80f, 0.65f, 0.40f)
 PART(12, 0, 0.00f, 0.00f, 2.10f, 1.90f)
+PART(13, 0, 0.05f, 0.00f, 2.05f, 2.10f)
 // Things the map and the world events put down, which stop shots too. Kinds: 20 shrine, 21 trade post, 22 watch-fire,
 // 23 riddle stone, 24 the Exchange's stalls, 25 Labyrinth gate, 26 wolf den, 27 the fair's stalls.
 PART(20, 0, -0.05f, -0.10f, 1.85f, 1.90f)

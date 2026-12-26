@@ -43,6 +43,7 @@ const char* building_label(BuildingKind k) {
         case BuildingKind::Craftsman: return "Craftsman";
         case BuildingKind::Forge: return "Forge";
         case BuildingKind::Library: return "Library";
+        case BuildingKind::House: return "house";
     }
     return "building";
 }

@@ -90,6 +90,8 @@ void Bot::thebes_build(Sim& sim, uint8_t player) {
     else if (ec.scarce && count[int(BuildingKind::Library)] == 0 && count[int(BuildingKind::Barracks)] > 0 && athens_plays && has(ec.library_bronze, ec.library_wood)) want = BuildingKind::Library, any = true;
     // (The first Tannery is worth Kleos, so it goes up once the town stands, pelts or no pelts.)
     else if (ec.scarce && count[int(BuildingKind::Tannery)] == 0 && count[int(BuildingKind::Barracks)] > 0 && sim.population(player) >= 14 && has(tc.tannery_bronze, tc.tannery_wood)) want = BuildingKind::Tannery, any = true;
+    // Room running out and a bar to spare: a house.
+    else if (count[int(BuildingKind::Barracks)] > 0 && count[int(BuildingKind::House)] < ec.max_houses && p.adamant > 0 && sim.population(player) + 3 >= sim.population_cap(player) && has(ec.house_bronze, ec.house_wood)) want = BuildingKind::House, any = true;
     else if (count[int(BuildingKind::Sawmill)] == 1 && workers >= 6 && has(ec.scarce ? 10 : 200, 0)) want = BuildingKind::Sawmill, any = true;
     // Scarce: hold the fighters back until the wood and the spear house stand.
     saving_ = ec.scarce && workers >= 2 && (count[int(BuildingKind::Sawmill)] == 0 || (count[int(BuildingKind::Barracks)] == 0 && workers >= 3));

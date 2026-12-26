@@ -12,6 +12,7 @@ const SPECS_THEBES := [
 	{"kind": 3, "key": "U", "name": "Tower", "what": "Shoots your enemies; 90 s of a Worker's work"},
 	{"kind": 11, "key": "Y", "name": "Cracked forge", "what": "Traders bring raw ore; ask Corinth for fire (Q); Workers smelt"},
 	{"kind": 12, "key": "L", "name": "Library", "what": "Click it for doctrines, 2 Arms each"},
+	{"kind": 13, "key": "W", "name": "House", "what": "Room for 5 more people (12 houses at most)"},
 ]
 const SPECS_ATHENS := [
 	{"kind": 2, "key": "B", "name": "Agora", "what": "Click it to raise Workers, Traders, Slingers"},
@@ -20,6 +21,7 @@ const SPECS_ATHENS := [
 	{"kind": 9, "key": "K", "name": "Tannery", "what": "Turns the Spartan's pelts into gear for Pikemen"},
 	{"kind": 10, "key": "M", "name": "Craftsman", "what": "Send Workers: they refine raw ore that is brought here"},
 	{"kind": 12, "key": "L", "name": "Library", "what": "Click it for stratagems"},
+	{"kind": 13, "key": "W", "name": "House", "what": "Room for 5 more people (12 houses at most)"},
 ]
 
 const IconButton := preload("res://scripts/ui/icon_button.gd")
@@ -36,7 +38,7 @@ func _ready() -> void:
 	add_child(col)
 	col.add_child(UiKit.label("Build", UiKit.FONT_SMALL, UiKit.accent_text()))  # (headed like Corinth's groups)
 	var grid := GridContainer.new()
-	grid.columns = 4  # two rows at most, so it stays low
+	grid.columns = maxi(4, ceili(_specs().size() / 2.0))  # two rows at most, so it stays low
 	col.add_child(grid)
 	for spec in _specs():
 		var kind: int = spec.kind
