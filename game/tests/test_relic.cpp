@@ -1,6 +1,8 @@
 // The relic (docs/features/relic.md): who gets it, what it does for them, and how it changes hands.
 #include <memory>
 
+#include "gorgo/game/bots.h"
+#include "gorgo/game/kleos_log.h"
 #include "gorgo/game/sim.h"
 #include "gorgo/game/weapons.h"
 #include "test.h"
@@ -25,12 +27,16 @@ struct Rig {
         c.objectives.hydra_at = 0;
         return c;
     }
-    Rig() : sim(island(), cfg()) {
+    explicit Rig(bool log = false) : sim(island(), logged(cfg(), log)) {
         sp = sim.add_player(Faction::Sparta, "s", false);
         th = sim.add_player(Faction::Thebes, "t", false);
         at = sim.add_player(Faction::Athens, "a", false);
         co = sim.add_player(Faction::Merchants, "c", false);
         sim.begin_match();
+    }
+    static SimConfig logged(SimConfig c, bool log) {
+        c.kleos_log = log;
+        return c;
     }
     void run(double s) {
         for (int i = 0, n = int(s * sim.config().tick_hz); i < n; ++i) sim.tick();
@@ -49,6 +55,38 @@ struct Rig {
     }
 };
 }  // namespace
+
+TEST(relic_the_debug_log_notes_each_change_of_holder) {
+    Rig r(true);
+    r.run(0.2);
+    r.spartan_takes_it();
+    r.hero().pos = r.sim.shop().pos;
+    CHECK(r.give(Faction::Merchants) == CommandResult::Ok);
+    r.run(2.0);
+    std::vector<Faction> holders;
+    for (const KleosRow& row : r.sim.kleos_log())
+        if (row.relic) holders.push_back(row.side);
+    CHECK(holders == (std::vector<Faction>{Faction::Sparta, Faction::Merchants}));
+    CHECK(kleos_summary(r.sim).find("Corinth: it stands at home") != std::string::npos);
+}
+
+TEST(relic_the_spartan_bot_goes_for_a_leaders_before_his_other_errands) {
+    Rig r;
+    r.sim.spawn_unit_for_tests(r.co, UnitKind::Guard, r.sim.relic().pos);
+    for (int i = 0; i < 60 && r.sim.relic().shrine != int(r.co); ++i) r.run(1.0);
+    CHECK(r.sim.relic().shrine == int(r.co));
+    for (const auto& [id, u] : r.sim.units())
+        if (u.owner == r.co) r.sim.damage_unit_for_tests(id, 100000, 255);
+    r.sim.add_kleos_for_tests(Faction::Merchants, 100);
+    r.sim.spawn_unit_for_tests(r.co, UnitKind::Trader, r.sim.map().start("sparta") + Vec2{-30.0f, 0.0f});  // something else to hunt
+    Bot bot;
+    bool took = false;
+    for (int i = 0; i < 60 * 90 && !took; ++i) {
+        bot.think(r.sim, r.sp), r.sim.tick();
+        took = r.sim.relic().carrier == r.hero().id;
+    }
+    CHECK(took);
+}
 
 TEST(relic_the_spartan_keeps_it_and_heals) {
     Rig r;

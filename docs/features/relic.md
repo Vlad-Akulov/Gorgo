@@ -24,6 +24,9 @@ carts. A unit its player sends at one goes, and holds its blow; the Palladium's 
   Taking it makes the keeper your enemy. Friends cannot take it.
 - Left on the ground for 30 s, it goes back where the match found it.
 - Everyone is told whose it is. While somebody carries it, where it is goes only to those who can see them.
+- The minimap marks where it stands or lies, ringed in the holder's colour; hovering says who has it. A carried one
+  shows only to those who can see the carrier.
+- `play.bat -Debug` logs each change of holder in the points files.
 
 ## Where to change it
 

@@ -57,6 +57,24 @@ CommandResult Sim::give_relic(uint8_t player, Faction to, bool present) {
     return CommandResult::Invalid;
 }
 
+void Sim::log_relic() {
+    if (!config_.kleos_log || !relic_.id) return;
+    const RelicState state = relic_.state();
+    const Faction side = relic_side();
+    const int now = int(state) * 16 + int(side);
+    if (now == relic_logged_) return;
+    const bool first = relic_logged_ < 0;
+    relic_logged_ = now;
+    if (first && state == RelicState::Loose) return;  // (where the match found it)
+    KleosRow row;
+    row.time = match_elapsed();
+    row.side = side;
+    row.relic = true;
+    row.what = state == RelicState::Hero ? "the Spartan is carrying it" : state == RelicState::Unit ? "a soldier is carrying it home"
+               : state == RelicState::Enshrined ? "it stands at home, its boon is theirs" : "it lies free";
+    kleos_log_.push_back(row);
+}
+
 void Sim::tick_relic(float dt) {
     Relic& r = relic_;
     if (!r.id) return;

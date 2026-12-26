@@ -101,7 +101,7 @@ std::string kleos_csv(const std::vector<KleosRow>& rows) {
         char head[64];
         std::snprintf(head, sizeof head, "%.1f,%s,", double(r.time), clock_text(r.time).c_str());
         out += head;
-        out += std::string(side_label(r.side)) + "," + number(r.kleos) + "," + from_label(r.from) + ",\"" + r.what + "\"," + (r.item ? r.item : "") + "," +
+        out += std::string(side_label(r.side)) + "," + number(r.kleos) + "," + (r.relic ? "palladium" : from_label(r.from)) + ",\"" + r.what + "\"," + (r.item ? r.item : "") + "," +
                side_label(r.other) + "," + (r.silver != 0 ? number(r.silver) : "") + "," + (r.refused ? std::to_string(r.refused) : "") + "\n";
     }
     return out;
@@ -120,7 +120,7 @@ std::string kleos_summary(const Sim& sim) {
         struct Sum { double kleos = 0, silver = 0; int times = 0, refused = 0; };
         std::map<std::string, Sum> by_source;
         for (const KleosRow& r : rows) {
-            if (r.side != side) continue;
+            if (r.side != side || r.relic) continue;
             std::string key = source_text(r);
             if (r.other != Faction::None) key += std::string(" (") + side_label(r.other) + ")";
             Sum& s = by_source[key];
@@ -135,6 +135,12 @@ std::string kleos_summary(const Sim& sim) {
             if (s.refused) out += "  (" + std::to_string(s.refused) + " refused)";
             out += "\n";
         }
+    }
+    out += "\nThe Palladium, each time it changed hands\n";
+    for (const KleosRow& r : rows) {
+        if (!r.relic) continue;
+        std::snprintf(line, sizeof line, "  %6s  %s%s%s\n", clock_text(r.time).c_str(), side_label(r.side), r.side == Faction::None ? "" : ": ", r.what);
+        out += line;
     }
     out += "\nBy minute (Kleos gained minus lost in that minute, then each side's running total)\n";
     out += "  minute   Sparta          Thebes          Athens          Corinth\n";

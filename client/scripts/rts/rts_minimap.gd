@@ -1,4 +1,5 @@
 extends Control
+const Relic := preload("res://scripts/relic.gd")
 # Minimap for the Theban view: terrain picture, dots for what we can see, and
 # the camera's footprint. Click or drag to move the camera; right click to send the selected units there.
 
@@ -114,6 +115,14 @@ func _gui_input(ev: InputEvent) -> void:
 		view.focus_on(_to_world(ev.position))
 		accept_event()
 
+## Hovering the Palladium's mark says who has it.
+func _get_tooltip(at_position: Vector2) -> String:
+	if view:
+		for r in view.minimap_relic():
+			if at_position.distance_to(_to_px(r[0])) <= 10.0:
+				return Relic.line(r[2], r[1], Net.me_faction)
+	return ""
+
 func _process(dt: float) -> void:
 	_fog_clock += dt
 	if view and _fog_clock >= 1.0 / FOG_HZ:
@@ -186,6 +195,13 @@ func _draw() -> void:
 		star.append(star[0])
 		draw_polyline(star, Color(0.05, 0.05, 0.08), 1.2)
 		draw_arc(at, 7.0 + 4.0 * beat, 0.0, TAU, 20, Color(WorldEventsHud.COLORS.get(ev[1], Color.WHITE), 1.0 - beat), 1.5)
+	for r in view.minimap_relic():  # the Palladium: a little statue's plinth and orb, ringed in its holder's colour
+		var at := _to_px(r[0])
+		var ring: Color = UiKit.PALETTES[r[1]].border if UiKit.PALETTES.has(r[1]) and r[1] != 0 else Color(0.75, 0.95, 1.0)
+		draw_circle(at, 8.0, Color(0.05, 0.05, 0.08, 0.85))
+		draw_arc(at, 8.0, 0.0, TAU, 24, ring, 2.5)
+		draw_rect(Rect2(at + Vector2(-2, -1), Vector2(4, 6)), Color(0.95, 0.8, 0.3))
+		draw_circle(at + Vector2(0, -3), 2.8, Color(0.4, 0.9, 1.0))
 	for e in view.minimap_enemies():
 		if not is_visible_now(e):
 			continue  # last-known positions are not shown: the enemy is only on the map while we see it
