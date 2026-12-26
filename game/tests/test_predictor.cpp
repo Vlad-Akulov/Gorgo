@@ -412,6 +412,8 @@ TEST(predictor_stops_at_mines_and_buildings_like_the_server) {
         client.set_input(in);
         client.update(now);
         server.update(now);
+        const auto& heroes = server.sim().heroes();  // a Theban runner can reach him: a respawn is no misprediction
+        if (!heroes.empty() && !heroes.begin()->second.alive) break;
         if (auto q = client.predicted_hero(); q && i > 120) worst = std::max(worst, q->correction_m);
     }
     std::printf("      nearest mine %.1f m, worst correction %.3f m\n", nearest, worst);
