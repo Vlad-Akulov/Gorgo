@@ -676,6 +676,10 @@ func _on_world(w) -> void:
 		e["idle"] = own and kind in [4, 7] and order == 0  # standing with nothing to do: it is waiting to be told
 		if kind == 7:
 			Models.set_load(e.node, Models.unit_entity(kind, owner), (int(row[6]) & Models.FLAG_LOADED) != 0, precious)
+		if precious == "ore" or precious == "bar":
+			_set_beam(e.node, Color(0.3, 0.65, 1.0))
+		elif e.node.has_node("Beam"):
+			e.node.get_node("Beam").free()
 		seen[id] = true
 	for row in w.get("buildings", []):
 		var id := int(row[0])
@@ -887,15 +891,51 @@ func minimap_events() -> Array:
 			out.append([Vector2(float(o[2]), float(o[3])), int(o[5])])
 	return out
 
-## The Palladium, as [place, whose, state]: standing or lying, or on the back of a soldier we can see (the row
+## Whoever we can see carrying adamantium.
+func minimap_carriers() -> Array:
+	var out: Array = []
+	for id in ents:
+		var e = ents[id]
+		if e.group == "unit" and e.node.has_node("Beam"):
+			out.append(Vector2(e.node.position.x, e.node.position.z))
+	return out
+
+## The Palladium, as [place, whose, state, how far through being taken]: standing or lying, or on the back of a soldier we can see (the row
 ## everyone gets has no place while it is carried).
 func minimap_relic() -> Array:
 	var out: Array = []
 	for o in _world.get("objectives", []):
 		var at := Vector2(float(o[2]), float(o[3]))
 		if int(o[1]) == Relic.KIND and at != Vector2.ZERO:
-			out.append([at, int(o[6]), int(o[5])])
+			out.append([at, int(o[6]), int(o[5]), int(o[4])])
 	return out
+
+## A ring on the ground and a thin shaft of light over something worth hunting (the Palladium, adamantium on its way),
+## so that it shows from above behind roofs and in a crowd.
+func _set_beam(node: Node3D, color: Color) -> void:
+	var beam := node.get_node_or_null("Beam") as Node3D
+	if beam == null:
+		beam = Node3D.new()
+		beam.name = "Beam"
+		node.add_child(beam)
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		var ring := TorusMesh.new()
+		ring.inner_radius = 1.2
+		ring.outer_radius = 1.55
+		var shaft := CylinderMesh.new()
+		shaft.top_radius = 0.18
+		shaft.bottom_radius = 0.18
+		shaft.height = 9.0
+		for part: Array in [[ring, 0.25], [shaft, 7.5]]:
+			var mi := MeshInstance3D.new()
+			mi.mesh = part[0]
+			mi.material_override = mat
+			mi.position.y = part[1]
+			beam.add_child(mi)
+	var mat := (beam.get_child(0) as MeshInstance3D).material_override as StandardMaterial3D
+	mat.albedo_color = Color(color, 0.75)
 
 ## Ground the wildfire has alight.
 func minimap_blaze() -> Array:
@@ -973,10 +1013,15 @@ func _update_trade_marks(w: Dictionary) -> void:
 				_trade_mark(key, Color(0.4, 0.9, 1.0), 0.5, 3.0, at, "objective_relic")
 				var relic := _trade_marks[key] as Node3D
 				var held := int(o[5])  # relic.gd: it rides over a bearer's head, and is out of sight on the Spartan
-				relic.scale = Vector3.ONE * (0.45 if held == 2 else 1.0)
-				if held == 2:
-					relic.position.y += 2.3
-				relic.visible = held != 1 and at != Vector2.ZERO  # (carried: the row everyone gets has no place)
+				var carried := held == Relic.HERO or held == Relic.BEARER
+				(relic.get_child(0) as Node3D).scale = Vector3.ONE * (0.6 if carried else 1.0)
+				(relic.get_child(0) as Node3D).position.y = 2.3 if carried else 0.0
+				relic.visible = at != Vector2.ZERO  # (carried: the row everyone gets has no place)
+				var side := int(o[6])
+				var tint: Color = UiKit.PALETTES[side].border if side != 0 and UiKit.PALETTES.has(side) else Color(0.75, 0.95, 1.0)
+				if int(o[4]) > 0:  # being taken: the ring at its foot beats red
+					tint = Color(1.0, 0.2, 0.1) if (Time.get_ticks_msec() / 250) % 2 == 0 else Color(1.0, 0.85, 0.3)
+				_set_beam(relic, tint)
 			3:
 				_trade_mark(key, Color(0.55, 0.55, 0.6), 1.0, 0.8, at, "objective_stone")
 				var glow := (_trade_marks[key] as Node3D).find_child("Glow", true, false) as Node3D
