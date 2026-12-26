@@ -105,7 +105,7 @@ TEST(hostile_commands_from_either_city_are_refused) {
     Rig r;
     const Building* agora = r.find(r.at, BuildingKind::ToothField);
     for (int k = 0; k < 256; ++k)
-        if (k != int(UnitKind::Worker) && k != int(UnitKind::Trader) && k != int(UnitKind::Hoplite) && k != int(UnitKind::Slinger)) CHECK(r.sow(r.at, *agora, UnitKind(k)) != CommandResult::Ok);
+        if (k != int(UnitKind::Worker) && k != int(UnitKind::Trader) && k != int(UnitKind::Hoplite) && k != int(UnitKind::Slinger) && k != int(UnitKind::Priest)) CHECK(r.sow(r.at, *agora, UnitKind(k)) != CommandResult::Ok);
     CHECK(r.sow(r.th, *agora, UnitKind::Worker) != CommandResult::Ok);  // someone else's building
     Command t;
     t.type = Command::Type::Trade;
@@ -955,4 +955,32 @@ TEST(client_health_bars_measure_every_unit_against_its_real_health) {
         list >> hp >> comma;
         CHECK_EQ(hp, stats_of(UnitKind(k)).hp);
     }
+}
+
+TEST(a_priest_lays_a_field_that_slows_the_spartan_and_it_fades) {
+    Rig r;
+    const Building* agora = r.find(r.at, BuildingKind::ToothField);
+    CHECK(r.sim.spawn_unit_for_tests(r.at, UnitKind::Priest, agora->pos + Vec2{6.0f, 0.0f}) != 0);
+    const uint32_t hero = r.sim.player(r.sp)->hero;
+    r.sim.place_hero_for_tests(hero, agora->pos + Vec2{14.0f, 0.0f});
+    CHECK(r.sim.set_stance(r.at, Faction::Sparta, Stance::Neutral) == CommandResult::Ok);
+    run(r.sim, 1.0);
+    CHECK(r.sim.slow_fields().empty());  // a city at peace with him throws nothing
+    CHECK(r.sim.set_stance(r.at, Faction::Sparta, Stance::Enemy) == CommandResult::Ok);
+    r.sim.place_hero_for_tests(hero, agora->pos + Vec2{14.0f, 0.0f});
+    run(r.sim, 0.5);
+    CHECK_EQ(r.sim.slow_fields().size(), size_t(1));
+    CHECK_EQ(r.sim.effective_speed_pct(hero), r.sim.config().gods.lame_speed_pct);
+    r.sim.place_hero_for_tests(hero, agora->pos + Vec2{60.0f, 0.0f});  // out of it he walks as before
+    CHECK_EQ(r.sim.effective_speed_pct(hero), 100);
+    run(r.sim, 7.0);
+    CHECK(r.sim.slow_fields().empty());
+}
+
+TEST(only_athens_raise_priests) {
+    Rig r;
+    r.sim.give_silver_for_tests(r.at, 1000);
+    CHECK(r.sow(r.at, *r.find(r.at, BuildingKind::ToothField), UnitKind::Priest) == CommandResult::Ok);
+    r.sim.give_silver_for_tests(r.th, 1000);
+    CHECK(r.sow(r.th, *r.find(r.th, BuildingKind::ToothField), UnitKind::Priest) != CommandResult::Ok);
 }

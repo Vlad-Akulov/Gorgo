@@ -222,9 +222,9 @@ static func tint(node: Node, color: Color, amount := 0.35) -> void:
 # ---- which model stands for what ------------------------------------------------
 # Shared by the strategy and first-person views, so a thing looks the same from every seat.
 
-# Full health by unit kind, 1..11: the server's kStats (sim.cpp), which the health bars are measured against. A game test
+# Full health by unit kind, 1..12: the server's kStats (sim.cpp), which the health bars are measured against. A game test
 # reads this line and fails if the two differ.
-const UNIT_HP := [40, 60, 400, 40, 30, 80, 60, 240, 160, 200, 110]
+const UNIT_HP := [40, 60, 400, 40, 30, 80, 60, 240, 160, 200, 110, 70]
 const ATHENS_PLAYER := 4  # its player index: the order of add_player in GameServer::reset_match
 const ATHENS_COLOR := Color(0.3, 0.55, 0.95)
 const MERCHANT_PLAYER := 3
@@ -233,7 +233,7 @@ const MERCHANT_COLOR := Color(0.5, 0.72, 0.28)  # the counter's green: caravans 
 const THEBAN_UNITS := {1: "theban_runner", 2: "theban_shieldwall", 3: "theban_brute_heavy", 4: "theban_sower", 5: "theban_bone_slinger", 6: "theban_war_drum_carrier", 7: "theban_trader", 8: "argonaut_hoplite",  # (7 is code-built; 8 and 11 are the Merchants' mercenary and cutthroat)
 	 11: "spartan_krypteia_scout",
 	 9: "theban_shieldwall", 10: "theban_bone_ballista"}
-const ATHENIAN_UNITS := {3: "athenian_strategos_hero", 4: "athenian_farmer_with_scythe", 5: "athenian_archer", 7: "athenian_porter", 9: "athenian_hoplite"}
+const ATHENIAN_UNITS := {3: "athenian_strategos_hero", 4: "athenian_farmer_with_scythe", 5: "athenian_archer", 7: "athenian_porter", 9: "athenian_hoplite", 12: "athenian_philosopher"}
 
 static func unit_entity(kind: int, owner: int) -> String:
 	if kind == 7 and owner == MERCHANT_PLAYER:

@@ -25,6 +25,7 @@ const char* unit_label(UnitKind k) {
         case UnitKind::Hoplite: return "Hoplite";
         case UnitKind::Ballista: return "Ballista";
         case UnitKind::Cutthroat: return "Cutthroat";
+        case UnitKind::Priest: return "Priest";
     }
     return "unit";
 }

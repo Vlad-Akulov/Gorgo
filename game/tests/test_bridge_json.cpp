@@ -284,6 +284,6 @@ TEST(bridge_no_building_raises_a_troop_the_sim_would_turn_away) {
             for (int k = 0; k <= 255; ++k) {
                 Building b;
                 b.owner = owner, b.kind = BuildingKind(bk);
-                if (sim.can_make(b, UnitKind(k))) CHECK(k >= int(UnitKind::Runner) && k <= int(UnitKind::Ballista) && k != int(UnitKind::Guard));
+                if (sim.can_make(b, UnitKind(k))) CHECK((k >= int(UnitKind::Runner) && k <= int(UnitKind::Ballista) && k != int(UnitKind::Guard)) || k == int(UnitKind::Priest));
             }
 }

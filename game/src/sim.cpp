@@ -24,6 +24,7 @@ const UnitStats kStats[] = {
     {160, 4.5f, 0.55f, 10, 0.9f, 1.6f, 70, 4.5f, 1},   // pikeman (Hoplite): long pike, no shield, hits less hard than the spearman, tougher and dearer
     {200, 3.0f, 0.9f, 35, 3.5f, 55.0f, 80, 8.0f, 3},    // ballista: slow, outranges his 45 m throw, costs a bar of adamantium (guess)
     {110, 10.0f, 0.4f, 18, 0.55f, 0.6f, 40, 2.0f, 2},  // cutthroat: hired knife, fast and frail, quick strikes (slower than a hero, 12 m/s)
+    {70, 5.5f, 0.45f, 0, 1.0f, 14.0f, 80, 4.0f, 3},    // Athenian priest: no blow; `reach` is how far he throws his slowing field
 };
 
 }  // namespace
@@ -373,7 +374,7 @@ CommandResult Sim::command(uint8_t player_index, const Command& c) {
         if (field.owner != player_index) return CommandResult::NotAllowed;
         if (!can_make(field, c.kind)) return CommandResult::Invalid;
         if (field.build_left > 0) return CommandResult::Invalid;  // still being raised
-        if (c.kind < UnitKind::Runner || c.kind > UnitKind::Ballista || c.kind == UnitKind::Guard) return CommandResult::Invalid;
+        if (c.kind < UnitKind::Runner || (c.kind > UnitKind::Ballista && c.kind != UnitKind::Priest) || c.kind == UnitKind::Guard) return CommandResult::Invalid;
         if (!unit_unlocked(player_index, c.kind)) return CommandResult::Locked;
         if (field.queue.size() >= kSowQueueMax) return CommandResult::QueueFull;
         const bool elite = config_.economy.scarce && price_of(c.kind, p.faction == Faction::Athens).adamant > 0;
@@ -687,6 +688,7 @@ void Sim::tick() {
     refresh_blocks();
     for (auto& [id, h] : heroes_) tick_hero(h, dt);
     tick_projectiles(dt);
+    tick_fields(dt);
     tick_units(dt);
     tick_status(dt);
     const bool swine = pigs();  // nobody works, keeps watch or takes a mine as a pig
@@ -1479,9 +1481,9 @@ float Sim::build_time(BuildingKind kind) { return kind == BuildingKind::Tower ? 
 bool Sim::can_make(const Building& b, UnitKind kind) const {
     if (b.owner < players_.size() && players_[b.owner].faction == Faction::Athens) {
         if (b.kind == BuildingKind::Workshop) return kind == UnitKind::Hoplite || (config_.economy.scarce && kind == UnitKind::Brute);  // Athens' champion
-        return b.kind == BuildingKind::ToothField && (!is_fighter(kind) || kind == UnitKind::Slinger);
+        return b.kind == BuildingKind::ToothField && (!is_fighter(kind) || kind == UnitKind::Slinger || kind == UnitKind::Priest);
     }
-    if (b.kind == BuildingKind::Workshop) return false;
+    if (b.kind == BuildingKind::Workshop || kind == UnitKind::Priest) return false;  // priests serve Athena alone
     if (!config_.economy.tiered) return b.kind == BuildingKind::ToothField;
     switch (b.kind) {
         case BuildingKind::ToothField: return kind == UnitKind::Runner || !is_fighter(kind);
