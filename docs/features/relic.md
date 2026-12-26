@@ -42,3 +42,10 @@ for it in `Bot::seek_relic` and the Spartan bot's errands. All numbers are unpla
 
 Hitting something it protects says so to whoever struck ("The Palladium protects Athens"), with a clank. While a city or
 Corinth has it, the Spartan's golden arrow (hold R) points to it when nothing else is asking for him.
+
+## Towers guard their town
+
+A standing tower guards itself and its city's buildings within its range. The Spartan's throws harm them only when made
+from within `TowerConfig::guard_m` (30 m) of a tower that guards them, with a clear line from it. Otherwise they clatter
+off and the client says why. This holds with the double javelin and Zeus' Javelins too (Zeus' bursts never harmed
+buildings). Buildings with no tower near are as open as before.
