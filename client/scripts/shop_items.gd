@@ -10,10 +10,10 @@ const SPARTAN := [
 	{"id": 1, "key": KEY_1, "name": "Linothorax", "what": "+20 hp", "cost": [40, 70, 110, 170, 250], "season": [1, 1, 2, 3, 4]},
 	{"id": 2, "key": KEY_2, "name": "Whetted bronze", "what": "harder hits, every weapon", "cost": [50, 80, 120, 180, 260], "season": [1, 1, 2, 3, 4]},
 	{"id": 3, "key": KEY_3, "name": "Leather grip", "what": "attack 8% sooner, every weapon", "cost": [40, 70, 110, 170, 250], "season": [1, 1, 2, 3, 4]},
-	{"id": 4, "key": KEY_4, "name": "Bronze greaves", "what": "-6% damage taken (not towers)", "cost": [60, 100, 160, 240], "season": [1, 2, 3, 4]},
+	{"id": 4, "key": KEY_4, "name": "Bronze greaves", "what": "-6% damage (not bolts, gods or disasters)", "cost": [60, 100, 160, 240], "season": [1, 2, 3, 4]},
 	{"id": 5, "key": KEY_5, "name": "Healing salve", "what": "+1 hp/s after 4 s unhurt", "cost": [70, 120, 190], "season": [1, 2, 3]},
 	{"id": 6, "key": KEY_6, "name": "Ram shield", "what": "+25% bash damage", "cost": [50, 90, 150], "season": [1, 2, 3]},
-	{"id": 7, "key": KEY_7, "name": "Merchant's eye", "what": "+10% drachma earned", "cost": [60, 110, 180], "season": [2, 3, 4]},
+	{"id": 7, "key": KEY_7, "name": "Merchant's eye", "what": "+10% Drachma from kills, sales and prizes", "cost": [60, 110, 180], "season": [2, 3, 4]},
 	{"id": 8, "key": KEY_8, "name": "Hearth vow", "what": "-15% respawn time", "cost": [50, 90, 150], "season": [1, 2, 3]},
 	{"id": 9, "key": KEY_9, "name": "Long cord", "what": "+6 m range for throws and arrows", "cost": [50, 90, 150], "season": [1, 2, 3]},
 ]

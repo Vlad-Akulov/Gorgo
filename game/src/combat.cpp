@@ -33,7 +33,6 @@ constexpr float kSlamReach = 4.5f, kSlamStun = 1.5f;
 constexpr float kComboWindow = 0.8f;
 constexpr float kHighGround = 1.2f;     // metres of hill between thrower and target ...
 constexpr int kHighGroundPct = 150;     // ... make the throw land this much harder
-constexpr int kPierceMax = 3;
 
 Vec2 dir_of(float a) { return {std::cos(a), std::sin(a)}; }
 float dot2(Vec2 a, Vec2 b) { return a.x * b.x + a.y * b.y; }
@@ -233,6 +232,7 @@ void Sim::apply_weapon_hit(Unit& u, const WeaponDef& w, int dmg, Vec2 dir, uint8
         if (stopped >= kSlamInto) {  // hurled into rock or a wall
             u.stun = std::max(u.stun, kCrashStun);
             damage_unit(u, int(stopped * kCrashPerMetre), owner);
+            if (u.hp <= 0 && w.effect == WeaponEffect::Thirst) slake(owner);  // the wall's kill is the thrower's too
         }
     }
 }
@@ -466,7 +466,7 @@ void Sim::tick_projectiles(float dt) {
                 apply_weapon_hit(u, p.weapon, dmg, flat, p.owner, false);  // no shield in the way, or it would have stopped
                 hit_unit = id;
                 p.passed.push_back(id);
-                if (p.weapon.effect == WeaponEffect::Pierce && ++p.pierced < kPierceMax) continue;
+                if (p.weapon.effect == WeaponEffect::Pierce && ++p.pierced < tuning::kPierceMax) continue;
                 done = true, what = 2;
                 break;
             }
@@ -485,7 +485,7 @@ void Sim::tick_projectiles(float dt) {
                 strike_beast(id, p.weapon, p.damage, flat, p.owner, b.kind == kHydra ? hydra_head_on_line(b, p, map_->ground_height(b.pos)) : -1);
                 hit_unit = id;  // (a burst on landing does not hit it twice)
                 p.passed.push_back(id);
-                if (p.weapon.effect == WeaponEffect::Pierce && ++p.pierced < kPierceMax) continue;
+                if (p.weapon.effect == WeaponEffect::Pierce && ++p.pierced < tuning::kPierceMax) continue;
                 done = true, what = 5;
                 break;
             }

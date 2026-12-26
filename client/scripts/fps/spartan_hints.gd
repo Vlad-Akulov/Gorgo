@@ -4,7 +4,7 @@ extends Control
 # prompts (stripping a mine, plant a Standard, respawn), and markers / edge
 # arrows pointing at the nearest Theban mine and the player's own Standards.
 # Numbers match docs/prototype.md: mine strip 4 s alone within 8 m (+3 Kleos),
-# a held Standard +1 Kleos per 5 s, max 2 Standards.
+# a held Standard +1 Kleos per 4 s, max 2 Standards.
 
 const Scenery := preload("res://scripts/scenery.gd")
 const IconText := preload("res://scripts/icon_text.gd")
@@ -36,7 +36,7 @@ const THREAD_COL := Color(1.0, 0.85, 0.3)
 const HEART_COL := Color(1.0, 0.35, 0.3)
 var _carrying := false
 var _taking := 0  # percent of the way to taking the Palladium from a shrine he stands at
-const WAY_OUT := ["silver and goods", "a chest of silver", "the glory of the bull (Kleos)", "a merchant's bales of goods"]  # maze_server.cpp kShares
+const WAY_OUT := ["Drachma and goods", "a chest of Drachma", "the glory of the bull (Kleos)", "a merchant's bales of goods"]  # maze_server.cpp kShares
 var _prize := 0  # which of them this visit's way out holds
 var _carried := []  # treasure not yet got out: silver, goods, Kleos
 var _shop_valid := false
@@ -280,11 +280,11 @@ func _process(dt: float) -> void:
 			if (int(o[5]) == 0 or (int(o[5]) == 3 and int(o[6]) != 1)) and not MazeView.inside(hp.x):
 				_objs.append([p3, RELIC_COL, "PALLADIUM  %dm" % int(d)])
 	if maze_rows > 0:
-		_maze_goal.text = "LABYRINTH: open the shards (%d / %d) for loot and Kleos, reach THE HEART for a big Kleos prize. Find THE WAY OUT: this visit it holds %s and adamantium. Treasure grows room by room and is yours once you get out: gate (F) keeps it, the way out adds half. Death loses it, a goring spills half. Beware beasts and glowing floors; hallways move behind you." % [shards_taken, shards_total, WAY_OUT[_prize % WAY_OUT.size()]]
+		_maze_goal.text = "LABYRINTH: open the shards (%d / %d) for loot and Kleos, reach THE HEART for Kleos. Find THE WAY OUT: this visit it holds %s and adamantium. Treasure grows room by room and is yours once you get out: gate (F) keeps it, the way out adds half. Death loses it, a goring spills half. Beware beasts and glowing floors; hallways move behind you." % [shards_taken, shards_total, WAY_OUT[_prize % WAY_OUT.size()]]
 		var sack := []
 		for k in _carried.size():
 			if int(_carried[k]) > 0:
-				sack.append("%d %s" % [_carried[k], ["silver", "goods", "Kleos"][k]])
+				sack.append("%d %s" % [_carried[k], ["Drachma", "goods", "Kleos"][k]])
 		if not sack.is_empty():
 			_maze_goal.text = "CARRYING %s\n%s" % [", ".join(sack), _maze_goal.text]
 	if shop is Dictionary:

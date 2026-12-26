@@ -430,7 +430,7 @@ CommandResult Sim::trade_command(uint8_t player_index, const Command& c) {
                 if (n <= 0) return CommandResult::Invalid;  // the stall is full
                 tp->stock += n;
                 tp->sold += n;
-                pay = n * t.post_sell_drachma;
+                pay = n * t.post_sell_drachma * (truce_on() ? config_.world_events.truce_sale_pct : 100) / 100;
                 emit({Event::Type::GoodsSold, tp->id, player_index, tp->pos, {}, pay});
             }
             p.goods -= n;

@@ -13,7 +13,7 @@ costs nothing beyond what was already paid.
 | Thebes | Hades' Commission | 50 wood, handed over by Workers or Traders standing at the south-west shrine (about 2 a second each) | a new trade post there; every Theban who falls refunds what they cost |
 | Athens | Hermes' Sandals | 4 Pikemen standing together at the shrine farthest from Athens | everyone of theirs walks 35% faster |
 | Corinth | Hephaestus' Cyclopes | 3 hired blades led to the shrine farthest from the counter, where they are gone | two Cyclopes: five times the health and three times the blow of a mercenary |
-| Sparta | Atlas' Bargain | the Spartan stands 10 s at the shrine farthest from his camp | half his health for good, and his javelins hit twice as hard. He keeps his shield |
+| Sparta | Atlas' Bargain | the Spartan stands 10 s at the shrine farthest from his camp | half his health for good, and his weapons hit twice as hard. He keeps his shield |
 | Thebes | Ares' Sure Bolts | 3 living Brutes walked onto the altar just south of Athens, which takes each one that arrives (deleting or losing a Brute does not count; Delete warns of this while the pact is under way). No time limit (each Brute costs a bar, and bars are rare), offered once Thebes have a Pit | ballistas reach twice as far; their bolts follow the Spartan (a shield or a wall still stops them) |
 
 | Athens | Athena's Long Walls | 6 Arms carried to the shrine farthest from Athens by Workers or Traders | a square of rock rises 40 m round the city, with an 8 m gate in the middle of each side, for good |
