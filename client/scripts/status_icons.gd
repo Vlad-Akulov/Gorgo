@@ -9,12 +9,13 @@ const Holy := preload("res://scripts/holy.gd")
 const WORLD_EVENT := 12  # schema.h kObjWorldEvent; [id, 12, x, y, progress, kind, seconds left]
 const FIRE := 30         # schema.h kObjFire: a tile alight
 const FAVOUR_S := 60.0   # TradeConfig::favour_s
+const ALL_GODS_S := 30.0  # TradeConfig::all_gods_s: the riddle's "every god at once"
 const BAD := Color(1.0, 0.6, 0.55)
 const GOOD := Color(0.95, 0.85, 0.45)
 
 var _buttons: Array[Button] = []
 var _about := {}   # button -> what its pop-up says
-var _favours := {}  # Favour -> the tick (ms) it runs out
+static var favours := {}  # Favour -> the tick (ms) it runs out (the trading screen reads it too)
 var _words: PanelContainer
 var _words_text: Label
 
@@ -66,7 +67,7 @@ static func statuses(w: Dictionary, faction: int, player: int) -> Array:
 		if int(curses.get("market", 0)) > 0:
 			add.call("market", "drachma", "Hermes' Market Fever", "Everything at the Exchange costs more.", float(curses.market))
 		if int(curses.get("stillness", 0)) > 0:
-			add.call("stillness", "queue", "The Stillness of Hypnos", ("Your javelins and skills do not recharge." if sparta else "Nothing of yours is raised, grown, forged or sailed."), float(curses.stillness))
+			add.call("stillness", "queue", "The Stillness of Hypnos", ("Your war cry does not recharge." if sparta else "Nothing of yours is raised, grown, forged or sailed."), float(curses.stillness))
 
 	if hero.size() > 12:
 		if (int(hero[7]) & Gorgon.HERO_STONE) != 0:
@@ -97,7 +98,7 @@ static func statuses(w: Dictionary, faction: int, player: int) -> Array:
 	if events.has(20) and events[20] <= 60 and not sparta:
 		add.call("cold", "storm", "Boreas' Winter", "Whoever is away from a building or a shrine freezes.", events[20])
 	if events.has(22) and events[22] <= 60:
-		add.call("truce", "temple", "The Olympic truce", "Strike nobody first, or pay for the broken oath. Sales pay double.", events[22])
+		add.call("truce", "temple", "The Olympic truce", "Strike nobody first, or pay for the broken oath. " + ("What you sell at the port and the posts pays double." if sparta else "Sales pay double."), events[22])
 	return out
 
 
@@ -121,22 +122,29 @@ func _ready() -> void:
 	_words_text.custom_minimum_size = Vector2(340, 0)
 	_words.add_child(_words_text)
 	Net.event_received.connect(_on_event)
-	Net.new_match.connect(func() -> void: _favours.clear())
+	Net.new_match.connect(func() -> void: favours.clear())
 
 
 func _on_event(ev: Variant) -> void:
 	if ev is Dictionary and str(ev.get("type", "")) == "blessing" and int(ev.get("b", -1)) == int(Net.me_player):
-		_favours[int(ev.get("value", 0))] = Time.get_ticks_msec() + int(FAVOUR_S * 1000.0)
+		favours[int(ev.get("value", 0))] = Time.get_ticks_msec() + int(FAVOUR_S * 1000.0)
+	elif ev is Dictionary and str(ev.get("type", "")) == "riddle" and int(ev.get("value", -1)) == 2 and int(ev.get("b", -1)) == int(Net.me_player):
+		for god in Holy.GIFTS_SPARTA.size():  # holy.gd ANSWERS 2: all of them, with no blessing news of their own
+			favours[god] = maxi(int(favours.get(god, 0)), Time.get_ticks_msec() + int(ALL_GODS_S * 1000.0))
+
+
+static func favoured(god: int) -> bool:
+	return Time.get_ticks_msec() < int(favours.get(god, 0))
 
 
 func _process(_dt: float) -> void:
 	var now := Time.get_ticks_msec()
 	var list := statuses(Net.world, int(Net.me_faction), int(Net.me_player))
-	for f: int in _favours.keys():
-		if now >= int(_favours[f]):
-			_favours.erase(f)
+	for f: int in favours.keys():
+		if now >= int(favours[f]):
+			favours.erase(f)
 		else:
-			list.append(favour_status(f, int(Net.me_faction), (int(_favours[f]) - now) / 1000.0))
+			list.append(favour_status(f, int(Net.me_faction), (int(favours[f]) - now) / 1000.0))
 	while _buttons.size() < list.size():
 		var b := IconButton.new()
 		b.about = func() -> Dictionary: return _about.get(b, {})

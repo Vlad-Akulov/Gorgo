@@ -5,8 +5,8 @@ const GODS := ["Ares", "Athena", "Apollo", "Hermes", "Artemis"]
 const GIFTS := ["your blows on soldiers and the Spartan land a quarter harder", "you take a fifth less harm",
 	"your people mend", "what you sell or win pays a quarter more", "monsters leave you alone"]
 # The same, said to the lone Spartan.
-const GIFTS_SPARTA := ["your blows on soldiers land a quarter harder", "you take a fifth less harm",
-	"you mend", "what you sell or win pays a quarter more", "monsters leave you alone"]
+const GIFTS_SPARTA := ["your blows on soldiers land a quarter harder", "you take a fifth less harm (not from bolts, gods or disasters)",
+	"you mend", "what you sell or win pays a quarter more", "beasts and monsters leave you alone (the Minotaur will not)"]
 const ANSWERS := ["the Sphinx's hoard", "the Gorgon's stare: every rival turns to stone", "every god's blessing at once"]
 ## What a side carries to a shrine, by faction (the Spartan claims it on foot).
 const OFFERINGS := {2: "3 wood from your Sawmill", 3: "4 Grain from your Farm", 4: "6 Silver"}
